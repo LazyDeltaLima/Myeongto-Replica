@@ -19,8 +19,9 @@
 // Sound (bubbleCue): each bubble pops with its own official cue as it starts, every player's — the leader-damage
 // emojis name theirs on the prefab (autochess_system_emoji_damage_1/2/3 `_audioSignal` ON_AUTOCHESS_POPDAMAGE_20/40/80),
 // the others are the client's AudioSignals ON_AUTOCHESS_POPNOREDUCE (完美作战), _POPUPGRADE (a 调度中心 level) and
-// _POPGOFIRST (out — the last season's own-elimination dialog plays its GOFIRST) [ASSUMED·CN: matched by name, the code
-// that plays them is not readable]; the elite bubble has no cue of its own and takes POPUPGRADE [ASSUMED·CN].
+// _POPGOFIRST (out — the last season's own-elimination dialog plays its GOFIRST), matched by name (the code that plays
+// them is not readable) and then by ear against an official recording (maintainer, 2026-11-27); the elite bubble has no
+// cue of its own and takes POPUPGRADE, as the recording sounds.
 
 import { useEffect, useState } from '../../vendor/hooks.module.js';
 import { audio } from '../audio.js';

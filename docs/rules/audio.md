@@ -1259,9 +1259,9 @@
 
 - 공식(CN 클라): 보스 타격 말풍선의 이모티콘 프리팹 `autochess_system_emoji_damage_1|2|3`(`[uc]autochessbattle.ab`·`[uc]autochesstemplateshop.ab`)이 `_audioSignal` 필드로 `ON_AUTOCHESS_POPDAMAGE_20`·`_40`·`_80`을 단다(단계 1·2·3 — 화면의 숫자 20 / 50 / 80 %와 이름이 다르지만 단계 순서대로). 다른 말풍선 넷(완벽 작전·정예·상점 레벨·탈락)의 프리팹·이모티콘·클립에는 소리 필드도 `EventPlayUI` 이벤트도 없다 — 코드가 내는 소리다. CN 메타데이터의 `AudioSignals` 상수로 이 모드의 말풍선 뱅크는 `ON_AUTOCHESS_POPNOREDUCE`·`_POPUPGRADE`·`_POPGOFIRST` 셋뿐(zh_CN `audio_data.json`: `ui.` 뱅크, `PersistSE/autochess/autochess_b_ui_pop*`, 한 번에 3·popOldest, 보스 타격 셋은 2).
 - 우리(`public/js/ui/statusBubbles.js bubbleCue`·`cueBubble`): 완벽 작전 → `popNoReduce`(전투 결과 `BATTLEOVER_NOREDUCE`와 같은 「누수 없음」), 상점 레벨 → `popUpgrade`(`SHOP_UPGRADE`와 같은 이름), 탈락 → `popGoFirst`(공식 클라에서 확인: 지난 시즌의 `GOFIRST`는 자기 탈락 창 `AutoChessBattleUISelfDeadDialog.OnRender`가 낸다), 보스 타격 → 단계의 `popDamage20|40|80`, 정예 → `popUpgrade`. 말풍선이 처음 그려질 때(시작에서 0.5초 안) 한 번 — 재접속·늦게 본 화면의 지난 말풍선, 같은 말풍선을 다시 그리는 것은 무음. 차례를 기다린 말풍선은 제 차례에(목록이 0.25초마다 다시 그림). 뱅크의 동시 상한·popOldest는 채널 `ui:<키>`로(`audio.sfx`의 `channel` → `_play`가 매니페스트 `sfx.bank` 값을 씀). 음량은 다른 UI 효과음의 기본 0.9.
-- [추정·CN] 넷의 짝은 이름으로 맞춘 것이다 — 그 소리를 내는 CN 코드 본문은 읽을 수 없다. 정예 말풍선에는 이름이 맞는 뱅크가 없어 `POPUPGRADE`를 같이 쓴다(공식 영상에서 정예화 소리가 상점 레벨 소리와 다르게 들리면 여기부터 의심).
+- 넷의 짝은 이름으로 맞춘 뒤(그 소리를 내는 CN 코드 본문은 읽을 수 없다) 관리자가 공식 영상과 들어서 비교해 같음을 확인했다(2026-11-27). 정예 말풍선은 이름이 맞는 뱅크가 없어 `POPUPGRADE`를 상점 레벨과 같이 쓴다 — 영상의 정예화 소리도 그것이다.
 - 파일은 다른 UI 효과음처럼 웹 자료에서 받는다(`tools/assets/audio.mjs UI_SFX`, `fetch-assets`).
-- 확인: `test/ui/status-bubbles.test.js` 「each bubble pops with its official cue」(종류·단계마다 뱅크, 매니페스트에 파일과 상한)·「a bubble pops once」(한 번·늦으면 무음·차례). 단계 짝을 바꾸면 둘 실패. [화면 미확인: 실제 판에서 들어 보지 않음]
+- 확인: `test/ui/status-bubbles.test.js` 「each bubble pops with its official cue」(종류·단계마다 뱅크, 매니페스트에 파일과 상한)·「a bubble pops once」(한 번·늦으면 무음·차례). 단계 짝을 바꾸면 둘 실패.
 
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
