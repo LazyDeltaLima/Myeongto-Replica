@@ -7,7 +7,9 @@ import { getData } from '../../server/data.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { makeMatch } from '../match/harness.js';
 import { FakeBattle } from '../match/fakeBattle.js';
-import { BUBBLE_MS, scheduleBubbles, statusBubbleFields, stripHides } from '../../public/js/ui/statusBubbles.js';
+import { readFileSync } from 'node:fs';
+import { BUBBLE_KIND, BUBBLE_MS, bubbleCue, cueBubble, scheduleBubbles, statusBubbleFields, stripHides } from '../../public/js/ui/statusBubbles.js';
+import { UI_SFX } from '../../tools/assets/audio.mjs';
 import { seasonFeature } from '../../shared/seasons.js';
 
 const quiet = { warn() {}, error() {}, info() {}, debug() {} };
@@ -101,4 +103,47 @@ test('a player\'s bubbles queue 2.5 s each; a newer leader-damage step replaces 
   assert.equal(s.shown.get('c').step, 2, 'the waiting 20 % gave way to the 50 % that came before its turn');
   assert.equal(scheduleBubbles(hits, at + BUBBLE_MS + 10, 10).shown.size, 0, 'a finished round\'s leader-damage bubbles go');
   assert.equal(scheduleBubbles([L(8, 'SHOP_LEVEL', 'd', 0)], at + 60000, 9).shown.size, 0, 'old lines are history');
+});
+
+// docs/rules/audio.md 「규정 아바타 말풍선 소리」
+test('each bubble pops with its official cue: the leader-damage emojis\' prefab banks, the others by the client\'s names', () => {
+  const bank = (/** @type {string|null} */ k) => (k ? /** @type {Record<string, { bank?: string }>} */ (UI_SFX)[k]?.bank : undefined);
+  assert.equal(bank(bubbleCue({ kind: 'boss', step: 1 })), 'ui.ON_AUTOCHESS_POPDAMAGE_20');
+  assert.equal(bank(bubbleCue({ kind: 'boss', step: 2 })), 'ui.ON_AUTOCHESS_POPDAMAGE_40');
+  assert.equal(bank(bubbleCue({ kind: 'boss', step: 3 })), 'ui.ON_AUTOCHESS_POPDAMAGE_80');
+  assert.equal(bank(bubbleCue({ kind: 'perfect' })), 'ui.ON_AUTOCHESS_POPNOREDUCE');
+  assert.equal(bank(bubbleCue({ kind: 'shop' })), 'ui.ON_AUTOCHESS_POPUPGRADE');
+  assert.equal(bank(bubbleCue({ kind: 'gold' })), 'ui.ON_AUTOCHESS_POPUPGRADE');
+  assert.equal(bank(bubbleCue({ kind: 'dead' })), 'ui.ON_AUTOCHESS_POPGOFIRST');
+  // every bubble kind has one, and the committed manifest has its file with the bank's cap
+  const man = JSON.parse(readFileSync(new URL('../../data/assets.json', import.meta.url), 'utf8'));
+  for (const kind of new Set(Object.values(BUBBLE_KIND))) {
+    for (const step of kind === 'boss' ? [1, 2, 3] : [undefined]) {
+      const key = bubbleCue({ kind, step });
+      assert.ok(key && bank(key), `the ${kind} bubble has no cue in UI_SFX`);
+      const url = man.audio?.sfx?.ui?.[/** @type {string} */ (key)];
+      assert.equal(typeof url, 'string', `data/assets.json lacks sfx.ui.${key} (node tools/fetch-assets.mjs)`);
+      assert.ok(Array.isArray(man.audio.sfx.bank?.[url]), `data/assets.json lacks the play values of ${url}`);
+    }
+  }
+});
+
+test('a bubble pops once, as it is drawn at its start; one drawn late (a reconnect) or again stays silent', () => {
+  /** @type {[string, string][]} */
+  const played = [];
+  const play = (/** @type {string} */ key, /** @type {{ channel: string }} */ o) => { played.push([key, o.channel]); };
+  const t0 = 1_000_000;
+  const b = { id: 9001, kind: 'boss', step: 2, start: t0 };
+  assert.equal(cueBubble(b, t0 + 120, play), true);
+  assert.equal(cueBubble(b, t0 + 300, play), false, 'a re-mount of the same bubble');
+  assert.equal(cueBubble({ id: 9002, kind: 'perfect', start: t0 }, t0 + 2000, play), false, 'drawn 2 s late');
+  // a queued one: drawn at its turn, 2.5 s after its line came
+  const lines = [
+    { id: 9003, at: t0, type: 'SHOP_LEVEL', playerId: 'p1', args: ['p1', '4'] },
+    { id: 9004, at: t0 + 100, type: 'PLAYER_OUT', playerId: 'p1' },
+  ];
+  const second = scheduleBubbles(lines, t0 + BUBBLE_MS + 200).shown.get('p1');
+  assert.equal(second?.kind, 'dead');
+  assert.equal(cueBubble(/** @type {NonNullable<typeof second>} */ (second), t0 + BUBBLE_MS + 200, play), true);
+  assert.deepEqual(played, [['popDamage40', 'ui:popDamage40'], ['popGoFirst', 'ui:popGoFirst']]);
 });

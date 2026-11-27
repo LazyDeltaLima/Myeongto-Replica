@@ -1752,14 +1752,15 @@ export class AudioManager {
   /**
    * UI sound by name (sfx.ui keys). Unknown names are ignored. `bondUp` plays on its own channel (_bondCue).
    * @param {string} name
-   * @param {{ volume?: number, scope?: 'prep' | 'battle' }} [o]
+   * @param {{ volume?: number, scope?: 'prep' | 'battle', channel?: string }} [o]
    */
   sfx(name, o = {}) {
     try {
       const url = this.getManifest()?.audio?.sfx?.ui?.[name];
       if (typeof url !== 'string') return;
       if (name === 'bondUp') this._bondCue(url, o.volume ?? BOND_VOLUME, o.scope);
-      else this._play(url, { volume: o.volume ?? 0.9 });
+      // `channel`: the official bank's cap (its sfx.bank maxSoundAllowed / popOldest) instead of the shared UI voices
+      else this._play(url, { volume: o.volume ?? 0.9, channel: o.channel ?? null });
     } catch { /* ignore */ }
   }
 

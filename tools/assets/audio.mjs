@@ -359,6 +359,14 @@ export const UI_SFX = Object.freeze({
   load: { bank: 'ui.ON_ACT1AUTOCHESS_LOAD' },
   // 规程's hub entry clip autochess_entry_season_on plays this one (EventPlayUI at 0 s; public/js/ui/clipFilm.js)
   load3: { bank: 'ui.ON_AUTOCHESS_LOAD3' },
+  // 规程's avatar bubbles (public/js/ui/statusBubbles.js bubbleCue): the leader-damage emojis' own _audioSignal (prefab
+  // autochess_system_emoji_damage_1/2/3), the others by the client's AudioSignals names
+  popNoReduce: { bank: 'ui.ON_AUTOCHESS_POPNOREDUCE' },
+  popUpgrade: { bank: 'ui.ON_AUTOCHESS_POPUPGRADE' },
+  popGoFirst: { bank: 'ui.ON_AUTOCHESS_POPGOFIRST' },
+  popDamage20: { bank: 'ui.ON_AUTOCHESS_POPDAMAGE_20' },
+  popDamage40: { bank: 'ui.ON_AUTOCHESS_POPDAMAGE_40' },
+  popDamage80: { bank: 'ui.ON_AUTOCHESS_POPDAMAGE_80' },
   start: { bank: 'ui.ON_ACT1AUTOCHESS_START' },
   matchSucceed: { bank: 'ui.ON_ACT1AUTOCHESS_MATCH_SUCCEED' },
   matchFail: { bank: 'ui.ON_ACT1AUTOCHESS_MATCH_FAIL' },

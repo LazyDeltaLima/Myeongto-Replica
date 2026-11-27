@@ -16,8 +16,14 @@
 // the bubbles at 1280×720), timelines from the bubbles' Animation clips (alpha in by .167 s, held to 2.0, gone at 2.5) —
 // css/hud-art.css 「규정 아바타 말풍선」. A player's bubbles queue, 2.5 s each [ASSUMED·CN: the client's queueing — the
 // code that shows them is not readable]; one beside an emote bubble draws over it [ASSUMED·CN].
+// Sound (bubbleCue): each bubble pops with its own official cue as it starts, every player's — the leader-damage
+// emojis name theirs on the prefab (autochess_system_emoji_damage_1/2/3 `_audioSignal` ON_AUTOCHESS_POPDAMAGE_20/40/80),
+// the others are the client's AudioSignals ON_AUTOCHESS_POPNOREDUCE (完美作战), _POPUPGRADE (a 调度中心 level) and
+// _POPGOFIRST (out — the last season's own-elimination dialog plays its GOFIRST) [ASSUMED·CN: matched by name, the code
+// that plays them is not readable]; the elite bubble has no cue of its own and takes POPUPGRADE [ASSUMED·CN].
 
-import { useState } from '../../vendor/hooks.module.js';
+import { useEffect, useState } from '../../vendor/hooks.module.js';
+import { audio } from '../audio.js';
 import { html } from './components.js';
 import { fieldedAvatarUrl } from './gameComponents.js';
 import { playerSkins } from './skins.js';
@@ -136,6 +142,46 @@ export function scheduleBubbles(lines, now, round = null, ms = BUBBLE_MS) {
   return { shown, pending };
 }
 
+/** The sfx.ui key each bubble pops with (tools/assets/audio.mjs UI_SFX, the banks' file-level caps in sfx.bank). */
+const CUE = Object.freeze(/** @type {Record<string, string>} */ ({
+  perfect: 'popNoReduce', gold: 'popUpgrade', shop: 'popUpgrade', dead: 'popGoFirst',
+}));
+const DAMAGE_CUE = Object.freeze(['popDamage20', 'popDamage40', 'popDamage80']);
+
+/**
+ * The sound of a bubble: its kind's cue, a leader-damage step its emoji's (1 → _20, 2 → _40, 3 → _80).
+ * @param {{ kind: string, step?: number }} b
+ * @returns {string|null}
+ */
+export function bubbleCue(b) {
+  if (!b) return null;
+  if (b.kind === 'boss') return DAMAGE_CUE[Math.min(3, Math.max(1, b.step || 1)) - 1];
+  return CUE[b.kind] ?? null;
+}
+
+/** A bubble first drawn this long after its start is history (a reconnect, a late screen): no pop. The list re-renders
+ * every 250 ms while a bubble waits, so a queued one is drawn within that of its turn. */
+const CUE_LATE_MS = 500;
+/** The lines that already popped (a re-mount of the same bubble stays silent). */
+const cued = new Set();
+
+/**
+ * Plays a bubble's pop once, when it is drawn at its start (the official bank's cap: channel `ui:<key>`).
+ * @param {{ id: number, kind: string, start: number, step?: number }} b
+ * @param {number} [now]
+ * @param {(key: string, o: { channel: string }) => void} [play]
+ * @returns {boolean} whether it played
+ */
+export function cueBubble(b, now = Date.now(), play = (key, o) => audio.sfx(key, o)) {
+  if (!b || cued.has(b.id) || now < b.start - 50 || now - b.start > CUE_LATE_MS) return false;
+  const key = bubbleCue(b);
+  if (!key) return false;
+  cued.add(b.id);
+  if (cued.size > 256) cued.delete(cued.values().next().value);
+  play(key, { channel: `ui:${key}` });
+  return true;
+}
+
 /**
  * One bubble on a team-panel avatar (inside its button: css/hud-art.css places it in the card's units). Its clip runs
  * from the bubble's start, so a bubble drawn late (a re-render, a queue) picks up where it is.
@@ -144,6 +190,7 @@ export function scheduleBubbles(lines, now, round = null, ms = BUBBLE_MS) {
  */
 export function StatusBubble({ b, art, self = false, players = [] }) {
   const [delay] = useState(() => Math.max(0, Date.now() - b.start) / 1000);
+  useEffect(() => { cueBubble(b); }, [b.id]);
   /** @type {string[]} */
   const vars = [`--sb-t:-${delay.toFixed(3)}s`];
   const put = (/** @type {string} */ v, /** @type {string} */ name) => { const u = art(name); if (u) vars.push(`--sb-${v}:url("${u}")`); };
