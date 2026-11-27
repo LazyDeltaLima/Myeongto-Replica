@@ -57,9 +57,9 @@ import { enemyRecordMode } from '../../shared/skill-modes.js'; // 2026-10-23: an
 import { mediaUrl } from './media.js';
 import { officialGain, groupGain, battleGain, modeEntry, BATTLE_GROUP, VOICE_GAIN, startSkillLoop, stopSkillLoop, stopSkillLoops, skillLoopOf, loopGain, stopUnitLoops, skillExtrasOf, castCuesOf, skillBeginOf, dollSwitchSfx, bankPlayOf, playPitch, skillEndOf, modeOn, roleGroup, cueSetOf, cueAbility, pickVariant, cuesAt, cueFile } from './audioOfficial.js'; // local patch: official mix + skill-mode sounds + skill loops / extras + bank play values
 /**
- * @typedef {{ [key: string]: any }} SoundUnit a tracked battle unit (AudioManager._track: def, defId, kind, side, skillIndex …)
+ * @typedef {{ [key: string]: any }} SoundUnit a tracked battle unit (AudioManager._track: def, defId, kind, side, skillIndex …) (any: read field by field)
  *   and what the event handlers keep on it, read field by field
- * @typedef {{ [key: string]: any } | null | undefined} FxExtra a sim fx event's extra (its 5th field)
+ * @typedef {{ [key: string]: any } | null | undefined} FxExtra a sim fx event's extra (its 5th field) (any: read field by field)
  * @typedef {(id: unknown) => (SoundUnit | undefined)} UnitOf the tracked unit of a battle unit id
  * @typedef {{ volume?: number, rate?: number | null, limited?: boolean, bank?: string | null, unitKey?: string | number | null,
  *   pop?: { max: number, pop?: boolean } | null, delay?: number | null, channel?: string | null }} PlayOpts AudioManager._play's
@@ -73,6 +73,12 @@ import { holdSnapshot, sfxOut, snapshotHookOf } from './audioSnapshot.js'; // lo
 const MAX_VOICES = 32;
 /** A bank the manifest has no values for: the official majority (maxSoundAllowed 2, popOldest — 9,950 of 13,000 banks). */
 const DEFAULT_BANK = Object.freeze([1, 1, 2, 1]);
+/**
+ * 2026-11-28, docs/rules/audio.md 「배치 효과음」: the seasons whose items arriving in the hand / 装备区 sound as an operator
+ * piece placed (ON_UNIT_BORN `.char`, b_char_set) — 规程, from an official recording (an equipped operator sold, its
+ * equipment back in the 装备区); the last season's client makes them token dummies (`.token`, b_char_tokenset).
+ */
+const CHAR_ITEM_SEASONS = new Set(['act3autochess']);
 /**
  * The bond layer-up cue (`bondUp`, upstream #482; docs/rules/audio.md 「맹약 층 효과음」): the official bank
  * battle.ON_ACT1AUTOCHESS_ADD_BOND holds one sound (maxSoundAllowed 1, popOldest) — one channel, a new cue cuts the one on
@@ -336,7 +342,7 @@ const DOLL_FORM_FX = new Set(['substitute', 'persona', 'swap', 'dollEnd']);
  * picks it by the 结构性原理's deploy direction and its left / right facing (CheckFaceLOrR): UP → _up facing left, else
  * _up_right; DOWN → _down / _down_right; sideways → the plain one / _right. _up_right and _down_right have no banks (zh_CN
  * audio_data), so an up / down charge facing right is silent.
- * @param {Record<string, any>} ex
+ * @param {Record<string, any>} ex (any: data read field by field)
  */
 export function mcnistChargeSounds(ex) {
   return !((ex.dir === 'UP' || ex.dir === 'DOWN') && !ex.left);
@@ -378,8 +384,8 @@ export function statusSoundKey(key, sourceDef = null) {
 /**
  * local patch: the `sfx.kit` key of a kit's skill hit (tools/assets/kit-sfx.mjs) for a battle.fx event, or null.
  * @param {string} fx the fx kind (b.ev ['fx', kind, x, y, extra])
- * @param {any} ex its extra
- * @param {(id: any) => ({ def?: string, skillIndex?: number|null, over?: boolean }|undefined)} unitOf the tracked unit of an id
+ * @param {any} ex its extra (any: data read field by field)
+ * @param {(id: any) => ({ def?: string, skillIndex?: number|null, over?: boolean }|undefined)} unitOf the tracked unit of an id (any: read field by field)
  */
 export function kitHitKey(fx, ex, unitOf) {
   if (!ex || typeof ex !== 'object') return null;
@@ -513,7 +519,7 @@ export function kitHitKey(fx, ex, unitOf) {
  * (ON_PROJECTILE_BEHAVIOUR_TRIGGER, p_atk_stwctps_h). A 跟子 landing (summon fx `follower`): ON_PROJECTILE_BORN.
  * 2026-11-01: 魂灵之影's strike — its skill's RangedAttack ON (the shot; its HIT is kitHitKey's 'wisdel:token'); 凯尔希·思衡托's
  * S3 landing — the respawn's RespawnBorn buff (beside the flight's REACH); 本能的召唤's attract ability on each enemy it lures.
- * @param {(id: any) => ({ def?: string }|undefined)} [unitOf] the tracked unit of an id
+ * @param {(id: any) => ({ def?: string }|undefined)} [unitOf] the tracked unit of an id (any: read field by field)
  * @returns {string|null} sfx.kit key
  * @param {string} fx @param {FxExtra} ex @param {UnitOf} [unitOf]
  */
@@ -911,7 +917,7 @@ const SKILL_MODE_FILE = /_(d|h|s)\d*\.mp3$/i;
 /**
  * BGM key for a route + match phase.
  * @param {'title'|'lobby'|'room'|'game'|string} route
- * @param {any} pub m.public (may be null)
+ * @param {any} pub m.public (may be null) (any: data read field by field)
  * @param {0|1|null} [combatTrack] the round's own 开战 track index into `bgm.combatAlts` (combatTrackFor; omitted ⇒
  *   plain 'combat', i.e. the manifest's default combat track)
  * @returns {string|null} 'lobby' | 'prep' | 'combat' | 'combat:<i>' | 'unite' | 'boss' | 'boss:<bossId>' | null
@@ -948,7 +954,7 @@ export function bgmKeyFor(route, pub, combatTrack = null) {
  * room's, else the one picked on the title; ui/season.js activeSeason) reads that season's own tracks first
  * (`audio.seasonBgm[season]`: `lobby`, `combatAlts`, `bossBgm` — tools/assets/plan.mjs SEASON_BGM), the default's
  * where it has none.
- * @param {any} manifest
+ * @param {any} manifest (any: data read field by field)
  * @param {string|null} key
  * @param {string|null} [season]
  * @returns {{ intro: string|null, loop: string }|null}
@@ -1019,7 +1025,7 @@ const WALKER_SWITCH = Object.freeze({ enemy_9024_acsgnt: Object.freeze({ SnowyMo
 /** 假想敌：鳍 (隐秘核心): its storm talent's sound as it comes (AudioManager 'spawn'). */
 const ACEEL_STORM = 'enemy_9037_aceel_2';
 
-/** @param {any} mgr the AudioManager @param {unknown} id */
+/** @param {any} mgr the AudioManager @param {unknown} id (any: its private fields, set where they are first used) */
 function shellFalls(mgr, id) {
   const m = (mgr._shellFalls ||= new Map());
   if (!m.has(id)) m.set(id, []);
@@ -1028,7 +1034,7 @@ function shellFalls(mgr, id) {
 
 /**
  * URL of the generic token death sound (b_char_tokendead): sfx.battle.tokenDie, else next to charDie.
- * @param {any} manifest data/assets.json
+ * @param {any} manifest data/assets.json (any: data read field by field)
  */
 function tokenDieUrl(manifest) {
   const b = manifest?.audio?.sfx?.battle;
@@ -1041,7 +1047,7 @@ function tokenDieUrl(manifest) {
  * operators play the operator-knocked-down sound (charDie). A summon that fired and was used up (香槟炸弹: its
  * explosion is the sound) is silent, and so is an operator leaving without being knocked out, when the event says so
  * (`reason` ≠ 'killed').
- * @param {any} manifest data/assets.json
+ * @param {any} manifest data/assets.json (any: data read field by field)
  * @param {{ side?: string, kind?: string, defId?: string, def?: string, boss?: boolean }|null} info
  * @param {{ consumed?: boolean, reason?: string|null }} [o]
  * @returns {string|null} sound URL
@@ -1062,7 +1068,7 @@ export function deathSfxUrl(manifest, info, { consumed = false, reason = null } 
  * Deployment sound of an allied unit ('deploy' event): its own ON_UNIT_BORN sound, else operators b_char_set
  * (sfx.battle.deploy), summons b_char_tokenset (tokenDeploy); stage devices have none.
  * @returns {string|null}
- * @param {any} manifest data/assets.json @param {Parameters<typeof unitSoundClass>[0]} info
+ * @param {any} manifest data/assets.json @param {Parameters<typeof unitSoundClass>[0]} info (any: data read field by field)
  */
 export function deploySfxUrl(manifest, info) {
   if (!info || info.side === 'enemy') return null;
@@ -1080,7 +1086,7 @@ export function deploySfxUrl(manifest, info) {
  * by its skill index) — `sfx.units[def].dub[lang]` (浊心斯卡蒂: the tide / deploy sound with her line mixed in; the client
  * replaces the bank, VoiceLangManager.TryHookAudioByFxLang) — one line drawn at random; null without a dub or with the
  * voice off (the base sound then).
- * @param {any} entry sfx.units[def] @param {'born'|'skill'} kind @param {number|null|undefined} skillIndex
+ * @param {any} entry sfx.units[def] @param {'born'|'skill'} kind @param {number|null|undefined} skillIndex (any: data read field by field)
  * @param {string|null|undefined} lang the voice language (public/js/voice.js: 'kr' | 'jp' | 'off') @param {() => number} [random]
  * @returns {string|null}
  */
@@ -1330,7 +1336,7 @@ function isAudioResponse(res) {
 }
 export class AudioManager {
   /**
-   * @param {{ getManifest?: () => any, win?: any, random?: () => number }} [opts]
+   * @param {{ getManifest?: () => any, win?: any, random?: () => number }} [opts] (any: read field by field)
    */
   constructor(opts = {}) {
     this.getManifest = typeof opts.getManifest === 'function' ? opts.getManifest : () => null;
@@ -1357,7 +1363,7 @@ export class AudioManager {
     this.warned = new Set();
     this.limiter = new SfxLimiter();
     // (any: voice.js puts the official gate in — voicePolicy.js OfficialVoiceGate, which takes the line type as well)
-    this.voiceGate = /** @type {any} */ (new VoiceGate());
+    this.voiceGate = /** @type {any} */ (new VoiceGate()); // any: voice.js swaps in OfficialVoiceGate (the comment above)
     this.voiceNode = null;    // { src, gain, url, token } of the line on air
     this.voiceToken = 0;
     this.startVoiceDone = false; // 行动出发 of this field (the first operator deployed says it)
@@ -1365,6 +1371,8 @@ export class AudioManager {
     this.bondCue = null;      // { scope: 'prep' | 'battle', at } of the last bond layer-up cue (BOND_BANK)
     this.wantBgm = null;      // desired key (kept while locked)
     this.bgmSeason = null;    // the season whose tracks the key resolves to (resolveBgm)
+    /** @type {string | null} the season on screen (installAudio follows it): its own UI sounds (sfx), its item placement (prepDeploy) */
+    this.season = null;
     this.bgm = null;          // { key, loopUrl, nodes: [{src, gain}], gain }
     this.bgmToken = 0;
     this.lastBgmKey = null;   // the key the screen asked for last (ui/entryFilm.js holdBgm starts it after the film)
@@ -1504,11 +1512,11 @@ export class AudioManager {
     } catch { /* ignore */ }
   }
 
-  /** @param {string} key @param {any} err */
+  /** @param {string} key @param {unknown} err */
   _warn(key, err) {
     if (this.warned.has(key)) return;
     this.warned.add(key);
-    try { console.warn(`[audio] ${key} unavailable`, err?.message || err || ''); } catch { /* ignore */ }
+    try { console.warn(`[audio] ${key} unavailable`, err instanceof Error ? err.message : err || ''); } catch { /* ignore */ }
   }
 
   /**
@@ -1751,17 +1759,26 @@ export class AudioManager {
 
   /**
    * UI sound by name (sfx.ui keys). Unknown names are ignored. `bondUp` plays on its own channel (_bondCue).
+   * 2026-11-28, docs/rules/audio.md 「시즌별 UI 소리」: the season's own sound first (`sfx.seasonUi[season][name]`,
+   * tools/assets/audio.mjs SEASON_UI_SFX — `o.season`, else the one on screen), held to its bank's cap (channel
+   * `ui:<name>`); a key only there is silent in the other seasons. Returns whether the name has a sound, so a caller
+   * can fall back to another (`audio.sfx('strategyDetail') || audio.sfx('tab')`).
    * @param {string} name
-   * @param {{ volume?: number, scope?: 'prep' | 'battle', channel?: string }} [o]
+   * @param {{ volume?: number, scope?: 'prep' | 'battle', channel?: string, season?: string | null }} [o]
+   * @returns {boolean}
    */
   sfx(name, o = {}) {
     try {
-      const url = this.getManifest()?.audio?.sfx?.ui?.[name];
-      if (typeof url !== 'string') return;
+      const sfx = this.getManifest()?.audio?.sfx;
+      const season = o.season !== undefined ? o.season : this.season;
+      const own = typeof season === 'string' && season ? sfx?.seasonUi?.[season]?.[name] : undefined;
+      const url = typeof own === 'string' ? own : sfx?.ui?.[name];
+      if (typeof url !== 'string') return false;
       if (name === 'bondUp') this._bondCue(url, o.volume ?? BOND_VOLUME, o.scope);
       // `channel`: the official bank's cap (its sfx.bank maxSoundAllowed / popOldest) instead of the shared UI voices
-      else this._play(url, { volume: o.volume ?? 0.9, channel: o.channel ?? null });
-    } catch { /* ignore */ }
+      else this._play(url, { volume: o.volume ?? 0.9, channel: o.channel ?? (url === own ? `ui:${name}` : null) });
+      return true;
+    } catch { return false; }
   }
 
   // ---- bond layer-up cue (upstream #482) -------------------------------------------------------------------------
@@ -1906,7 +1923,7 @@ export class AudioManager {
 
   /**
    * 2026-10-10: a running mode's own ON sound (`modes[i].on`, null = the mode has none).
-   * @param {string} defId @param {any} u sfx.units[defId] @param {string | null} url @param {number | null} mode
+   * @param {string} defId @param {any} u sfx.units[defId] @param {string | null} url @param {number | null} mode (any: data read field by field)
    */
   _unitOn(defId, u, url, mode) {
     if (typeof url !== 'string') return false;
@@ -1932,7 +1949,7 @@ export class AudioManager {
   /**
    * Play one cue of unit model `def` (audioOfficial.js cueFile: one file of the bank, drawn by weight): its chance, its mixer
    * group × bank volume, its bank's cap (`def:at:url`). Returns whether a cue was there.
-   * @param {string} def @param {any} c a cue (audioOfficial.js cueSetOf) @param {boolean} mode @param {number} [after]
+   * @param {string} def @param {any} c a cue (audioOfficial.js cueSetOf) @param {boolean} mode @param {number} [after] (any: data read field by field)
    * @param {Array<() => void> | null} [held]
    */
   _playCue(def, c, mode, after = 0, held = null) {
@@ -2018,7 +2035,7 @@ export class AudioManager {
    * sounds the skill's (`kd`: its projectile's HIT / REACH or its ability's HIT — 斥罪 S1, 鸿雪 S2, 艾雅法拉 S2, 塑心 S1, 妮芙 S2,
    * whose skill can end before the shot lands, so the swing says which skill). Once per target: a strike's second damage
    * instance is the same HIT. Not for the kits whose damage sounds through sfx.kit.
-   * @param {SoundUnit} au @param {Record<string, any>} sw its swing (_swingOf) @param {unknown} target @param {number} now
+   * @param {SoundUnit} au @param {Record<string, any>} sw its swing (_swingOf) @param {unknown} target @param {number} now (any: data read field by field)
    */
   _strikeSkillImpact(au, sw, target, now) {
     if (!sw.set?.mode || !Number.isInteger(sw.mode) || KIT_SOUND_DEF.test(String(au.def)) || skillDamageKey(au.def, sw.mode) != null) return false;
@@ -2063,8 +2080,8 @@ export class AudioManager {
 
   /**
    * Play the cues at moment `at` of swing `sw` (spell index `sp`).
-   * @param {SoundUnit} su @param {Record<string, any>} sw its swing (_swingOf) @param {string} at @param {number | null} [sp]
-   * @param {((c: any) => boolean) | null} [keep]
+   * @param {SoundUnit} su @param {Record<string, any>} sw its swing (_swingOf) @param {string} at @param {number | null} [sp] (any: data read field by field)
+   * @param {((c: any) => boolean) | null} [keep] (any: read field by field)
    */
   _swingCues(su, sw, at, sp, keep = null) {
     let any = false;
@@ -2097,7 +2114,7 @@ export class AudioManager {
    * 炎佑's 祛恶之焰 = its Skill_2) sounds that enemy ability's banks (sfx.units[id].sk): START as it starts, the looping ON
    * (`loop`) held while it runs and cut as it ends — its ON_ABILITY_END bank is only a ctrlStop of that loop (0.2 s fade).
    * 2026-11-11: a walking ally's 'skill' names its ability (`ability`: 谢拉格's giant's Skills/Attract → `attract`).
-   * @param {unknown} id @param {SoundUnit} su @param {any} ue sfx.units[su.def] @param {boolean} on @param {number} now
+   * @param {unknown} id @param {SoundUnit} su @param {any} ue sfx.units[su.def] @param {boolean} on @param {number} now (any: data read field by field)
    * @param {string | null} [ability]
    */
   _enemyRecordSkill(id, su, ue, on, now, ability = null) {
@@ -2338,7 +2355,7 @@ export class AudioManager {
     return this._enemies?.size ? 0 : now - (this._noEnemySince ?? -Infinity);
   }
 
-  /** @param {Record<string, any> | null | undefined} u UnitInfo */
+  /** @param {Record<string, any> | null | undefined} u UnitInfo (any: data read field by field) */
   _track(u) {
     if (!u || typeof u !== 'object' || u.id == null) return;
     // UnitInfo.spine is the model id (charId / tokenId / enemyId) — the key of sfx.units; kind/defId pick the
@@ -2406,7 +2423,8 @@ export class AudioManager {
       if (unit.kind === 'item') {
         if (unit.golden && unit.itemType === 'EQUIP') this.sfx('itemMerge');
         if (unit.itemType === 'MAGIC') this._play(this.getManifest()?.audio?.sfx?.ui?.buy, { volume: groupGain('Battle_UI_Important'), limited: true, bank: 'b:magicHand' });
-        else if (typeof (unit.trapId || unit.defId) === 'string') this.playDeploySfx({ def: unit.trapId || unit.defId, defId: unit.trapId || unit.defId, kind: 'token', side: 'ally' }, `prep:${uid}`);
+        // 2026-11-28: 规程 sounds it as an operator piece (b_char_set — an official recording, docs/rules/audio.md 「배치 효과음」)
+        else if (typeof (unit.trapId || unit.defId) === 'string') this.playDeploySfx({ def: unit.trapId || unit.defId, defId: unit.trapId || unit.defId, kind: CHAR_ITEM_SEASONS.has(this.season ?? '') ? 'char' : 'token', side: 'ally' }, `prep:${uid}`);
         return;
       }
       const def = unit.spine || unit.defId;
@@ -2517,7 +2535,7 @@ export class AudioManager {
 
   /**
    * React to `b.ev` tuples (DESIGN §8.2).
-   * @param {any[]} ev
+   * @param {any[]} ev (any: data read field by field)
    */
   handleBattleEvents(ev) {
     if (!this.ctx || !Array.isArray(ev)) return;
@@ -3021,11 +3039,13 @@ let manifestGetter = () => null;
 /** App-wide audio manager. */
 export const audio = new AudioManager({ getManifest: () => manifestGetter() });
 
+/** @typedef {any} StateAny the store state / the manifest (any: read field by field) */
+
 /**
  * Wire the singleton to the app (called once by main.js): manifest source, settings and store-driven BGM. Without
  * `subscribe` / `getState` (the debug page's arena) no BGM follows a store and `selectRoute` is not read.
- * @param {{ getManifest: () => any, subscribe?: (fn: (s:any, prev:any) => void) => () => void, getState?: () => any,
- *   selectRoute?: (s:any) => string, selectSeason?: (s:any) => string|null,
+ * @param {{ getManifest: () => StateAny, subscribe?: (fn: (s:StateAny, prev:StateAny) => void) => () => void, getState?: () => StateAny,
+ *   selectRoute?: (s:StateAny) => string, selectSeason?: (s:StateAny) => string|null,
  *   settings?: { bgm?: number, sfx?: number, voice?: number, muted?: boolean } }} deps
  */
 export function installAudio(deps) {
@@ -3034,21 +3054,22 @@ export function installAudio(deps) {
     audio.install();
     if (deps?.settings) audio.setVolumes(deps.settings);
     if (typeof deps?.subscribe === 'function' && typeof deps?.getState === 'function') {
-      const seasonOf = (/** @type {any} */ s) => (typeof deps.selectSeason === 'function' ? deps.selectSeason(s) : null);
-      const sync = (/** @type {any} */ s) => {
+      const seasonOf = (/** @type {any} */ s) => (typeof deps.selectSeason === 'function' ? deps.selectSeason(s) : null); // any: a store state, read field by field
+      const sync = (/** @type {any} */ s) => { // any: a store state, read field by field
         try {
           const pub = s.match?.public ?? null;
           // 开战 BGM: the round's own track out of bgm.combatAlts (骑士之日 / 无畏者 are fixed per round, not drawn),
           // so every client of a room hears the same one, a mid-fight re-render (or a teammate view) never switches,
           // and the next round moves on by the table. 联防 shares its round ⇒ same key ⇒ the loop keeps playing.
           // 2026-11-11: in the season's own tracks (the room's, else the picked one — resolveBgm)
-          audio.playBgm(bgmKeyFor(/** @type {(s: any) => string} */ (deps.selectRoute)(s), pub, combatTrackFor(pub?.round)), seasonOf(s));
+          audio.season = seasonOf(s) ?? null; // its own UI sounds (sfx) and item placement (prepDeploy)
+          audio.playBgm(bgmKeyFor(/** @type {(s: any) => string} */ (deps.selectRoute)(s), pub, combatTrackFor(pub?.round)), seasonOf(s)); // any: a store state, read field by field
           // a skill's held sounds never outlive its battle: a battle that ends sends no skill off / 'die' for the units
           // still on the field, so 薄绿's field loop played on through the 休整期 (maintainer report 2026-10-10)
           if (!pub?.phase || !BATTLE_PHASES.has(pub.phase)) stopSkillLoops(audio);
           // upstream #482: the layer-up cue stays in the game screen; a battle's cue ends with its battle (a prep gain's
           // m.layer can come before the m.public of the phase it belongs to — only the battle's cue is cut)
-          if (/** @type {(s: any) => string} */ (deps.selectRoute)(s) !== 'game') audio.stopBondCue();
+          if (/** @type {(s: any) => string} */ (deps.selectRoute)(s) !== 'game') audio.stopBondCue(); // any: a store state, read field by field
           else if (!pub?.phase || !BATTLE_PHASES.has(pub.phase)) audio.stopBondCue('battle');
         } catch { /* ignore */ }
       };

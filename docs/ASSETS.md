@@ -263,6 +263,9 @@ All paths are URL paths relative to the site root, for example `/assets/char/ava
                 defenceStart, defenceUnite, battleOverReduce, battleOverNoReduce, battleOverNormal, goFirst,
                 disconnect, settlementSucceed, settlementFail, settlementTeam, settlementBossSign,
                 goodEvaluation, load, start, matchSucceed, matchFail, matchCancel, joinRoom },
+      seasonUi?: { [seasonId]: { [key]: url } },
+               // another season's own UI sounds (tools/assets/audio.mjs SEASON_UI_SFX): audio.js sfx reads the season
+               // on screen (or the caller's) first, held to its bank's cap; a key only here is silent elsewhere
       battle: { deploy, tokenDeploy, charDie, enemyDie, enemyDieHeavy, enemyHit, heal, leak, win, lose, killCoin },
       units:  { [charId|tokenId|enemyId]: { attack?, hit?, skill?, skills?: {[skillIndex]: url}, die?, born?,
                 mix?: { [attack|hit|die|born]: { p?, vol? } } } }

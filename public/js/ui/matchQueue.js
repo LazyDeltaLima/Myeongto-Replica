@@ -102,6 +102,19 @@ export function queueCue(kind, prev, msg) {
   return msg?.reason === 'left' || msg?.reason === 'declined' ? 'matchCancel' : 'matchFail';
 }
 
+/**
+ * 2026-11-28, docs/rules/audio.md 「시즌별 UI 소리」: a formed group seated (room.state ending a queue whose group was
+ * found — every member accepted) plays its season's ADMISSION: the official shows the matched players (准备就绪！) with
+ * it, after the 搜寻成功 of matchSucceed (an official recording). Only 规程 has the sound (sfx.seasonUi); the others none.
+ * @param {{ found?: { season?: unknown } | null, season?: unknown } | null | undefined} queue ui.queue before the message
+ * @returns {{ key: 'admission', season: string | null } | null}
+ */
+export function seatedCue(queue) {
+  if (!queue?.found) return null;
+  const season = queue.found.season ?? queue.season;
+  return { key: 'admission', season: typeof season === 'string' && season ? season : null };
+}
+
 /** The tab title blinking while a formed group waits for a player on another tab (stops on return or when it ends). */
 /** @type {{ stop: () => void } | null} */
 let titleFlash = null;
@@ -162,7 +175,13 @@ export function installMatchQueue({ net: n = net } = {}) {
     });
   });
   // a seat taken (the group's room, an offered public room, the list's 参加): the queue is over
-  n.on('room.state', () => { if (store.get().ui.queue) setQueue(null); });
+  n.on('room.state', () => {
+    const q = store.get().ui.queue;
+    if (!q) return;
+    const c = seatedCue(q);
+    if (c) audio.sfx(c.key, { season: c.season });
+    setQueue(null);
+  });
   // the public room list (ui/publicRooms.js), while 同盟匹配's screen watches it
   n.on('lobby.rooms', (/** @type {{ rooms?: unknown }} */ msg) => store.patch('ui', { publicRooms: Array.isArray(msg.rooms) ? msg.rooms : [] }));
   // the waiting Doctors of every queue (the lobby's 同盟匹配 card): { [ruleset]: { [difficulty]: n } }, of the 8-player queues too

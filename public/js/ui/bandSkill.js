@@ -30,6 +30,7 @@ import { data } from '../data.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { GEO, PHASE } from '../../../shared/constants.js';
 import { bandSkillTiles, tileKey } from './gameLogic.js';
+import { audio } from '../audio.js';
 
 const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
 
@@ -58,6 +59,30 @@ const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ')
 
 /** The pointed target's tile (render/tiles.js style; its own group so the placement highlights stay). */
 export const BAND_SKILL_HL = Object.freeze({ color: 0xffffff, fill: 0.32, line: 1, group: 'bandSkill' });
+/**
+ * @typedef {{ phase: string, bandId: string | null, command: string | null, stage: number | null, cost: number,
+ *   usesLeft: number | null, cooldown: number | null }} BandCueState  what bandSkillCues compares
+ */
+
+/**
+ * The 指令's own sounds as its state changes (sfx keys; 2026-11-28, docs/rules/audio.md 「시즌별 UI 소리」 — 规程's
+ * ACTIVATION / SKILLSWAP, by an official recording; a use's ACTIVATION is the g.bandSkill success, ui/gameActions.js):
+ * - skillSwap: the 指令 replaced (更换指令: another commandBandId — “追随者们”'s pick at each 休整期, an item that changes
+ *   it) [ASSUMED·CN: the maintainer's reading of the official game; no client data names the moment];
+ * - activation: its cost lowered within one phase while its uses and cooldown stay (怒潮凛冬: each 乌萨斯 piece bought)
+ *   [ASSUMED·CN: seen for 怒潮凛冬; the other strategies' lowered costs are taken to sound the same].
+ * A first state (a mount, a reconnect) and a new phase (the round's reset) sound nothing.
+ * @param {BandCueState | null} prev @param {BandCueState | null} next
+ * @returns {string[]}
+ */
+export function bandSkillCues(prev, next) {
+  if (!prev || !next || prev.bandId !== next.bandId) return [];
+  if (prev.command !== next.command) return ['skillSwap'];
+  if (prev.phase !== next.phase || prev.stage !== next.stage || next.phase !== PHASE.PREP) return [];
+  if (prev.usesLeft !== next.usesLeft || prev.cooldown !== next.cooldown) return [];
+  return next.cost < prev.cost ? ['activation'] : [];
+}
+
 /** Pointer travel (px) before a press on the portrait becomes a drag. */
 const DRAG_START = 8;
 
@@ -231,6 +256,15 @@ export function BandSkill({ view, priv, phase, combat, place = null }) {
   useEffect(() => { if (!canUse && press.current) stop(); }, [canUse]);
   // a layout effect: the 'legal' tint is the placement drag's too, and Preact 11 would clear it after the next paint
   useLayoutEffect(() => () => { mark(null); if (area.current) showArea(null); }, [view]);
+  // its sounds as its state changes (bandSkillCues)
+  const cueState = /** @type {BandCueState | null} */ (bs ? { phase, bandId: typeof priv?.bandId === 'string' ? priv.bandId : null,
+    command: bs.commandBandId || null, stage: Number.isInteger(bs.stage) ? bs.stage : null, cost: Number(bs.cost) || 0,
+    usesLeft: bs.usesLeft ?? null, cooldown: bs.cooldown ?? null } : null);
+  const lastCue = useRef(/** @type {BandCueState | null} */ (null));
+  useEffect(() => {
+    for (const key of bandSkillCues(lastCue.current, cueState)) audio.sfx(key);
+    lastCue.current = cueState;
+  }, [cueState?.phase, cueState?.bandId, cueState?.command, cueState?.stage, cueState?.cost, cueState?.usesLeft, cueState?.cooldown]);
   useEffect(() => {
     if (!drag) return undefined;
     const onKey = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') stop(); };
@@ -272,6 +306,7 @@ export function BandSkill({ view, priv, phase, combat, place = null }) {
       if (!canUse || target === 'NO_TARGET' || Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < DRAG_START) return;
       p.moved = true;
       setOpen(false);
+      audio.sfx('cursorDrag'); // 规程's ON_AUTOCHESS_CURSORDRAG as the drag starts (an official recording; sfx.seasonUi)
       // without the stage (no placement context) nothing is tinted and the server alone judges the tile
       if (target === 'MAP_TILE' && place?.stage) showArea(bandSkillTiles(place, bs.target.filter, bs.chests));
     }

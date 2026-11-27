@@ -362,7 +362,7 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     assert.ok(a.played.every((p, i) => close(p.volume, GROUP_GAIN.Battle_UI_Important * (i === 1 ? 0.75 : 1))), 'Battle_UI_Important (× 余\'s bank volume 0.75)');
   });
 
-  test('an item arriving in the hand / 装备区 (every item of both seasons): MAGIC → ON_ACT1AUTOCHESS_MAGIC_PLACE_HAND, any other type → its token dummy\'s ON_UNIT_BORN (.token)', async () => {
+  test('an item arriving in the hand / 装备区 (every item of both seasons): MAGIC → ON_ACT1AUTOCHESS_MAGIC_PLACE_HAND, any other type → its token dummy\'s ON_UNIT_BORN (.token; 规程 .char)', async () => {
     const why = 'docs/rules/audio.md 「배치 효과음」: the client\'s _PlayAudioWhenCharacterPlaced plays MAGIC_PLACE_HAND for a MAGIC piece '
       + 'placed in the hand and ON_UNIT_BORN (a token dummy: `.token`) for any other — render/app.js prepDeployed must pass items '
       + 'with their itemType, audio.js prepDeploy must sound them';
@@ -370,12 +370,13 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     assert.equal(UI_SFX.buy?.bank, 'battle.ON_ACT1AUTOCHESS_MAGIC_PLACE_HAND', `sfx.ui.buy is that bank — ${why}`);
     assert.equal(file(manifest.audio.sfx.ui.buy), 'b_char_tokenset.mp3', why);
     const items = new Map();
-    for (const f of ['items.json', path.join('seasons', 'act3autochess', 'items.json')]) {
-      for (const r of Object.values(JSON.parse(readFileSync(path.join(ROOT, 'data', f), 'utf8')))) items.set(r.id, r);
+    for (const [season, f] of [['act2autochess', 'items.json'], ['act3autochess', path.join('seasons', 'act3autochess', 'items.json')]]) {
+      for (const r of Object.values(JSON.parse(readFileSync(path.join(ROOT, 'data', f), 'utf8')))) items.set(`${season}:${r.id}`, { ...r, season });
     }
-    const seen = { MAGIC: 0, EQUIP: 0 };
+    const seen = { MAGIC: 0, EQUIP: 0, act3: 0 };
     for (const r of items.values()) {
       const a = manager();
+      a.season = r.season; // the room's (installAudio follows the season on screen)
       // the piece info render/app.js pieceInfo builds for an item
       a.prepDeploy({ kind: 'item', defId: r.id, trapId: r.trapId, itemType: r.itemType, golden: !!r.isGolden }, 1);
       const magic = r.itemType === 'MAGIC';
@@ -384,12 +385,16 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
       const bonus = !!r.isGolden && r.itemType === 'EQUIP' ? 1 : 0;
       assert.equal(a.played.length, 1 + bonus, `${r.id} (${r.itemType}): one placement sound — ${why}`);
       const p = a.played[bonus];
-      assert.equal(p.bank, magic ? 'b:magicHand' : 'b:born:token', `${r.id}: its bank — ${why}`);
-      assert.equal(file(p.url), 'b_char_tokenset.mp3', `${r.id}: no item trap has an ON_UNIT_BORN bank of its own — ${why}`);
+      // 规程 sounds an item as an operator piece placed (an official recording, 2026-11-28): ON_UNIT_BORN `.char`
+      const act3 = r.season === 'act3autochess';
+      if (act3) seen.act3 += 1;
+      assert.equal(p.bank, magic ? 'b:magicHand' : act3 ? 'b:born:char' : 'b:born:token', `${r.id} (${r.season}): its bank — ${why}`);
+      assert.equal(file(p.url), magic || !act3 ? 'b_char_tokenset.mp3' : 'b_char_set.mp3', `${r.id} (${r.season}): no item trap has an ON_UNIT_BORN bank of its own — ${why}`);
       assert.ok(close(p.volume, GROUP_GAIN.Battle_UI_Important), `${r.id}: Battle_UI_Important (both banks, volume 1)`);
     }
     assert.equal(seen.MAGIC, 3, '神秘顾客 / 画卷 / 教鞭 (chess_item_6_0*_m) ran');
     assert.ok(seen.EQUIP > 100, `the equipment of both seasons ran (${seen.EQUIP})`);
+    assert.ok(seen.act3 > 100, `规程's equipment ran (${seen.act3})`);
   });
 
   test('a golden EQUIP arriving in the hand / 装备区 (an item merge, a 规程 组合) sounds ON_ACT1AUTOCHESS_EQUIP_BONUS once, before its placement sound; no other item does', async () => {

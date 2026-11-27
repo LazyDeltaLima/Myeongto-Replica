@@ -128,6 +128,12 @@ const SKIP_ARROW = Object.freeze({ x: 19, y: 9, w: 23, h: 16, bg: 38 /* the caps
 let skipArrow = null;
 
 /**
+ * Another strategy picked in the list: 规程's STRATEGYDETAIL (the clip band_choose_main_stretch_switch's EventPlayUI as
+ * the detail switches; sfx.seasonUi), the tab sound in the other seasons (docs/rules/audio.md 「시즌별 UI 소리」).
+ */
+export const pickCue = () => { if (!audio.sfx('strategyDetail')) audio.sfx('tab', { volume: 0.5 }); };
+
+/**
  * The official 跳过 arrow, cut once out of bandChoose/btn_skip (the client draws it inside the capsule; no sprite of its
  * own) into a white glyph on transparency for a CSS mask, so the button tints it like its other icons: the glyph's
  * brightness above the capsule's becomes the alpha. Resolves null without a canvas or when the image fails.
@@ -850,7 +856,7 @@ export function BandDraftScreen() {
           return [...head, html`<button key=${b.bandId} type="button" role="option" aria-selected=${on ? 'true' : 'false'} data-band=${b.bandId}
               aria-disabled=${isTaken ? 'true' : 'false'} title=${isTaken ? t('队友已选') : offNames.length ? bandOffLine(offNames) : b.name}
               class=${cx('dband', on && 'is-sel', myPick === b.bandId && 'is-mine', isTaken && 'is-taken', offNames.length && 'is-off')} style=${`--n:${Math.min(i, 15)}`}
-              onClick=${() => { setSel(b.bandId); audio.sfx('tab', { volume: 0.5 }); }}>
+              onClick=${() => { setSel(b.bandId); pickCue(); }}>
             <span class="dband__frame"><${BandIcon} bandId=${b.bandId} size="lg" /></span>
             <span class="dband__name">${b.name}</span>
             <${BandOffTag} names=${offNames} />

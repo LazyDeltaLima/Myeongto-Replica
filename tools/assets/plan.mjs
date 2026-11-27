@@ -23,7 +23,7 @@
 
 import { RAW, joinUrl, safeName, urlBase, urlDir } from './sources.mjs';
 import { kindOf } from './formats.mjs';
-import { pickUnitSfx, UI_SFX, BATTLE_SFX, resolveSpec, indexVoice, VOICE_DIRS, VOICE_BATTLE_SLOTS, assetToPath } from './audio.mjs';
+import { pickUnitSfx, UI_SFX, SEASON_UI_SFX, BATTLE_SFX, resolveSpec, indexVoice, VOICE_DIRS, VOICE_BATTLE_SLOTS, assetToPath } from './audio.mjs';
 import { literal } from './manifest.mjs';
 import { EMOTE_CATALOG } from '../../shared/constants.js';
 import { voiceTwin, VOICE_TWINS } from './voice.mjs'; // local patch
@@ -819,6 +819,13 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
   }
   const sfxUi = {};
   for (const [name, spec] of Object.entries(UI_SFX)) { const l = soundLeaf(resolveSpec(spec, audio.bank)); if (l) sfxUi[name] = l; else notes.push(`UI SFX ${name}: no sound`); }
+  // the other seasons' own UI sounds (SEASON_UI_SFX — public/js/audio.js sfx reads them first)
+  const seasonUi = {};
+  for (const [season, specs] of Object.entries(SEASON_UI_SFX)) {
+    const own = {};
+    for (const [name, spec] of Object.entries(specs)) { const l = soundLeaf(resolveSpec(spec, audio.bank)); if (l) own[name] = l; else notes.push(`UI SFX ${season}.${name}: no sound`); }
+    if (Object.keys(own).length) seasonUi[season] = own;
+  }
   const sfxBattle = {};
   for (const [name, spec] of Object.entries(BATTLE_SFX)) { const l = soundLeaf(resolveSpec(spec, audio.bank)); if (l) sfxBattle[name] = l; else notes.push(`battle SFX ${name}: no sound`); }
 
@@ -863,7 +870,7 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
       bossBgm: Object.fromEntries(Object.entries(bossBgm).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))),
       ...(Object.keys(seasonBgm).length ? { seasonBgm } : {}),
       voice,
-      sfx: { ui: sfxUi, battle: sfxBattle, units: unitsSfx },
+      sfx: { ui: sfxUi, ...(Object.keys(seasonUi).length ? { seasonUi } : {}), battle: sfxBattle, units: unitsSfx },
     },
   };
   for (const [key, lang] of Object.entries(VOICE_TWINS)) template.audio[key] = voiceTwin(voice, voiceLang, lang); // local patch: the other dub (tools/assets/voice.mjs)

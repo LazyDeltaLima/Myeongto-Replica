@@ -374,6 +374,30 @@ export const UI_SFX = Object.freeze({
   joinRoom: { bank: 'ui.ON_ACT1AUTOCHESS_PLAYER_JOINROOM' },
 });
 
+/**
+ * 2026-11-28, docs/rules/audio.md 「시즌별 UI 소리」: the UI sounds of the other 卫戍协议 seasons (shared/seasons.js ids)
+ * where they differ from UI_SFX (public/js/audio.js `sfx` reads `audio.sfx.seasonUi[<season>]` first, the default's where
+ * it has none; a key only here is silent in the other seasons). 规程 (act3autochess) plays its own `ui.ON_AUTOCHESS_*`
+ * banks; every other one of them has the same file and play values as its UI_SFX bank (zh_CN audio_data.json), so those
+ * keys stay the default's. Here: the one bank whose cap differs (YOURTURN: one at a time, popOldest — the last season's
+ * has none) and the sounds only 规程 has.
+ */
+export const SEASON_UI_SFX = Object.freeze({
+  act3autochess: Object.freeze({
+    yourTurn: { bank: 'ui.ON_AUTOCHESS_YOURTURN' },
+    // a matched group seated, every member having accepted (public/js/ui/matchQueue.js seatedCue; official recording)
+    admission: { bank: 'ui.ON_AUTOCHESS_ADMISSION' },
+    // the strategy pick and the 自选编队 confirmed (ui/gameActions.js g.band, g.diyReady; official recording)
+    standbyCheck: { bank: 'ui.ON_AUTOCHESS_STANDBYCHECK' },
+    // another strategy picked in the draft: the clip band_choose_main_stretch_switch's EventPlayUI (screens/bandDraft.js)
+    strategyDetail: { bank: 'ui.ON_AUTOCHESS_STRATEGYDETAIL' },
+    // the active 指令 used, or its cost lowered; dragged from its portrait; replaced (ui/bandSkill.js bandSkillCues)
+    activation: { bank: 'ui.ON_AUTOCHESS_ACTIVATION' },
+    cursorDrag: { bank: 'ui.ON_AUTOCHESS_CURSORDRAG' },
+    skillSwap: { bank: 'ui.ON_AUTOCHESS_SKILLSWAP' },
+  }),
+});
+
 /** In-battle generic SFX: name → { bank } or { path }. */
 export const BATTLE_SFX = Object.freeze({
   deploy: { path: 'battle/b_char/b_char_set.mp3' },
