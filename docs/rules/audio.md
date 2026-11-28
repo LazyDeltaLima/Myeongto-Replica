@@ -469,7 +469,14 @@
     HIT를 내고 시전 능력 소리는 `castCues`가 낸다. 스킬 자신의 피해(`_skillImpact`)는 그대로 항목의 큐를 본다. 지금 필드의 모드 없는 시전형은 다 시전과 함께 끝나 들리는 차이가 없고, 지속형(블레이즈 디 이그나이팅 스파크 S1 등 —
     필드에 없음)부터 Default로 난다. 매니페스트에서 바뀐 것: 35개 항목(30 유닛)의 `cast`·역할 소리, `cues`는 그대로. 남은 것: `deferStart`는 항목의 큐가 시작음 파일을 내는지로 정해져
     (비르투오사 S1) 키트가 시전을 공격으로 치지 않는 지속형이면 시작음이 끝까지 기다릴 수 있다 — 지금 그런 스킬 없음. [화면 미확인]
-- 확인: `test/audio-skill-cast-cues.test.js`(빌더·매니페스트 11건 + 공용 시작음 START 10건 + 모드 없는 시전 6건, 키트 키 제외, 모드 공격 큐에서 빠짐·`deferStart` 없음, `cast` 표시·역할 소리 없음(빌더·매니페스트 전부), 블레이즈 디 이그나이팅 스파크 S1 지속 중 공격은 Default·시전 타격은 아님, 실제 매치 경로: 님프 S2 'swing' 10번째 칸과 그 소리, 관리자 경로 토스카 S1, 다른 길이 내는 뱅크 제외, `castCuesOf` 대기, 벤델라 `e`·노시스 HIT 지연, 실제 매치 경로: 레온하르트 S2
+  - 시작음의 가중 변형(2026-11-28): 시작음 뱅크도 다른 뱅크처럼 파일이 여럿이면 울릴 때마다 가중 무작위로 하나를 고른다(`SoundFXBank._GenerateWeightedRandomSound`, 위
+    「공격 소리 신호」의 시점 줄). 전에는 빌더(`plan.mjs`)가 시작음을 뱅크의 파일 목록 한 잎으로 실어 늘 첫 파일만 났다. 이제 `skill-sfx.mjs skillStartBank`가 시작음
+    뱅크 이름을 주고 `skill-mode-sfx.mjs bankOr`(큐의 `or`와 같은 꼴 `[{ u, w, v?, dl? }]`)가 매니페스트 `sfx.units[id].skillOr[스킬 번호]`(소환물은 한 키)에 싣고,
+    `audio.js unit('skill')`이 `cueFile`로 하나를 고른다(그 파일의 볼륨·지연; 더빙 시작음은 그대로). 바뀐 것: 토가와 사키코 S1 `ON_ABILITY_START.skchr_oblvns_1`
+    d1·d2·d3(가중 40·30·30), S3 `ON_CUSTOM_TRIGGER.skchr_oblvns_3[start]` s1·s2(50·50), 비르투오사 S1 `ON_ABILITY_ON.skchr_cello_1` 대체 시작음 s_1·s_2·s_3(30·30·40 —
+    끝에서 기다리는 `deferStart`도 같은 길). 매니페스트에서 바뀐 것은 이 두 유닛의 `skillOr`뿐. 재발 방지: `test/audio-skill-cast-cues.test.js` 「a skill start bank of several
+    files」(공식 스킬 표의 여러 파일 시작음 뱅크 전부 ↔ 매니페스트 `skillOr`, 관리자 경로 토가와 사키코 S1·S3). [화면 미확인]
+- 확인: `test/audio-skill-cast-cues.test.js`(빌더·매니페스트 11건 + 공용 시작음 START 10건 + 모드 없는 시전 6건, 시작음 가중 변형(공식 스킬 표 전부 ↔ `skillOr`, 토가와 사키코 S1·S3), 키트 키 제외, 모드 공격 큐에서 빠짐·`deferStart` 없음, `cast` 표시·역할 소리 없음(빌더·매니페스트 전부), 블레이즈 디 이그나이팅 스파크 S1 지속 중 공격은 Default·시전 타격은 아님, 실제 매치 경로: 님프 S2 'swing' 10번째 칸과 그 소리, 관리자 경로 토스카 S1, 다른 길이 내는 뱅크 제외, `castCuesOf` 대기, 벤델라 `e`·노시스 HIT 지연, 실제 매치 경로: 레온하르트 S2
   이벤트의 `[타격, 끝]` = `castTiming()`과 그 대기, 민트 키). [화면 미확인]
 
 ## 스킬 타격음 전수 (2026-11-04, 관리자 요청 — 페페 S3·지마 더 레이징 타이드 S3 무음의 재발 방지)

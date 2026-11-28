@@ -27,8 +27,8 @@ import { pickUnitSfx, UI_SFX, SEASON_UI_SFX, BATTLE_SFX, resolveSpec, indexVoice
 import { literal } from './manifest.mjs';
 import { EMOTE_CATALOG } from '../../shared/constants.js';
 import { voiceTwin, VOICE_TWINS } from './voice.mjs'; // local patch
-import { skillStartSounds, skillStartIsFallback } from './skill-sfx.mjs'; // local patch
-import { loadCharModes, loadSkillCast, castCues, dropCastCues, skillModeIndex, skillModes, modeNamesFile, unitGroups, skillLoops, skillExtras, defaultModeBanks, snapshotSfx, dubbedSfx, skillEnds, bankPlayTable, loadCharAudio, soundSet, heldModeSets, skillHitCues, spineCues, enemySkillCues, enemyModeSets, tokenModeSets, tokenSkillModes, loadTokenSkills, loadSkillBegin, skillBeginLeads } from './skill-mode-sfx.mjs'; // local patch
+import { skillStartSounds, skillStartIsFallback, skillStartBank } from './skill-sfx.mjs'; // local patch
+import { loadCharModes, loadSkillCast, castCues, dropCastCues, skillModeIndex, skillModes, modeNamesFile, unitGroups, skillLoops, skillExtras, defaultModeBanks, snapshotSfx, dubbedSfx, skillEnds, bankPlayTable, loadCharAudio, soundSet, heldModeSets, skillHitCues, spineCues, enemySkillCues, enemyModeSets, tokenModeSets, tokenSkillModes, loadTokenSkills, loadSkillBegin, skillBeginLeads, bankOr } from './skill-mode-sfx.mjs'; // local patch
 import { kitHitSfx, kitHitGroups, kitHitLimits, KIT_HIT_BANKS } from './kit-sfx.mjs'; // local patch
 
 /**
@@ -475,6 +475,8 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     const skillSfx = {};
     const skillPaths = {}; // local patch: start sound paths per index (their mixer groups, skill-mode-sfx.mjs unitGroups)
     const skillMix = {}; // local patch: their bank mix (audioOfficial.js officialGain: skill start volume)
+    // 2026-11-28, docs/rules/audio.md 「스킬 시전 능력 소리」: a start bank of several files, one drawn by weight (丰川祥子 S1 d1 / d2 / d3)
+    const skillOr = {};
     for (const i of idx) {
       const s = (o.skills || []).find((k) => k.index === i);
       if (!s) { notes.push(`${id}: skill index ${i} missing in research data`); continue; }
@@ -485,6 +487,8 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
       if (ss?.length) { skillSfx[String(i)] = soundLeaf(ss); skillPaths[String(i)] = ss; } // local patch: skillPaths
       const sm = ss?.length && typeof audio.mixOf === 'function' ? audio.mixOf(ss) : null; // local patch: its bank volume
       if (sm) skillMix[String(i)] = sm;
+      const so = ss?.length ? bankOr(audio, skillStartBank(audio, s.skillId), soundLeaf) : null;
+      if (so) skillOr[String(i)] = so;
     }
     const primarySkill = skillSfx[String(idx[0])];
     if (primarySkill) u.skill = primarySkill;
@@ -522,6 +526,7 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     const grp = unitGroups(audio, sfx, skillPaths);
     if (grp) u.grp = grp;
     if (Object.keys(skillMix).length) u.skillMix = skillMix;
+    if (Object.keys(skillOr).length) u.skillOr = skillOr;
     const loops = skillLoops(audio, id, (o.skills || []).filter((k) => idx.includes(k.index)), soundLeaf, skillPaths); // local patch
     if (loops) u.loops = loops;
     const extras = skillExtras(audio, id, (o.skills || []).filter((k) => idx.includes(k.index)), soundLeaf, skillPaths); // local patch
@@ -613,6 +618,8 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     const tsk = (tokenSkills && tokenSkills[id]) || null;
     const tss = tsk ? skillStartSounds(audio, tsk) : null;
     if (tss?.length) u.skill = soundLeaf(tss);
+    const tso = tss?.length ? bankOr(audio, skillStartBank(audio, tsk), soundLeaf) : null;
+    if (tso) u.skillOr = { 0: tso }; // its one skill (audio.js unit 'skill': no `skills` = the one key)
     const tsp = spineCues(audio, id, soundLeaf);
     if (tsp) u.spine = tsp;
     if (Object.keys(u).length) unitsSfx[id] = u;

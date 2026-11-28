@@ -1920,17 +1920,25 @@ export class AudioManager {
       const dub = kind === 'skill' && !m ? unitDub(u, 'skill', skillIndex, this.voiceLang?.(), this.random) : null;
       // 2026-11-03: a listed skill without a start sound of its own sounds none (not the unit's first skill's)
       if (kind === 'skill' && Number.isInteger(skillIndex) && u?.skills && typeof own !== 'string' && dub == null) return false;
-      const url = m ? m[kind] : dub ?? (typeof own === 'string' ? own : u?.[kind]);
+      let url = m ? m[kind] : dub ?? (typeof own === 'string' ? own : u?.[kind]);
       if (typeof url !== 'string') return false;
       if (!m && (kind === 'attack' || kind === 'hit') && !normalAttackSfx(defId, url)) return false;
       // the official bank's mix (header): a silent roll still counts as the unit's own sound (no generic fallback)
       const mix = m ? m.mix?.[kind] : kind === 'skill' ? null : u?.mix?.[kind];
       if (!unitSoundPlays(mix, this.random())) return true;
+      let smix = kind === 'skill' ? u?.skillMix?.[/** @type {number} */ (skillIndex)] : mix;
+      let delay = null;
+      // 2026-11-28, docs/rules/audio.md 「스킬 시전 능력 소리」: a start bank of several files draws one by weight
+      // (SoundFXBank._GenerateWeightedRandomSound — 丰川祥子 S1 d1 / d2 / d3); `skillOr` is keyed by the skill index, a unit
+      // without `skills` has one sounding skill and so one key
+      const sor = kind === 'skill' && dub == null && u?.skillOr ? u.skillOr[typeof own === 'string' ? /** @type {number} */ (skillIndex) : Object.keys(u.skillOr)[0]] : null;
+      const f = Array.isArray(sor) ? cueFile({ or: sor }, this.random) : null;
+      if (f) { url = f.url; smix = { ...smix, vol: f.vol }; delay = f.delay; }
       // local patch: the official mixer group × bank volume (audioOfficial.js) instead of unitGain(0.55 | 0.8, mix)
-      const volume = officialGain(defId, kind, u, kind === 'skill' ? u?.skillMix?.[/** @type {number} */ (skillIndex)] : mix, m ? { grp: m.grp, mode: true } : { skillIndex });
+      const volume = officialGain(defId, kind, u, smix, m ? { grp: m.grp, mode: true } : { skillIndex });
       // 2026-10-10: the bank — every unit of a model shares it (one per role / skill / mode, like the client's
       // battle.<EVENT>.<id>.<ability>), not one per unit
-      this._play(url, { volume, limited: true, bank: `${defId}:${kind}${kind === 'skill' ? `:${skillIndex ?? ''}` : m ? `:m${mode}` : ''}` });
+      this._play(url, { volume, limited: true, delay, bank: `${defId}:${kind}${kind === 'skill' ? `:${skillIndex ?? ''}` : m ? `:m${mode}` : ''}` });
       return true;
     } catch { return false; }
   }

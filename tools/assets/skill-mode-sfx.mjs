@@ -695,21 +695,34 @@ export function bankCue(audio, name, at, soundLeaf, extra = {}) {
   if (m && Number.isFinite(m.vol)) c.v = m.vol;
   if (m && Number.isFinite(m.p)) c.p = m.p;
   const snd = typeof audio.soundsOf === 'function' ? audio.soundsOf(name).filter((x) => x.path) : [];
-  const files = [...new Set(snd.map((x) => x.path))];
   // the sound's own delay (s; SoundFXBank.Play waits delay / timeScale — 텍사스 디 오메르토사's START 0.27 s): this bank's, not
   // the first bank that shares the file (sfx.bank)
   const d0 = snd.find((x) => x.path === paths[0])?.delay;
   if (d0 > 0) c.dl = d0;
-  if (files.length > 1) {
-    c.or = files.map((p) => {
-      const xs = snd.filter((x) => x.path === p);
-      const o = { u: soundLeaf([p]), w: Math.round(xs.reduce((a, x) => a + x.w, 0) * 1000) / 1000 };
-      if (xs[0].vol !== 1) o.v = xs[0].vol;
-      if (xs[0].delay > 0) o.dl = xs[0].delay;
-      return o;
-    });
-  }
+  const or = bankOr(audio, name, soundLeaf);
+  if (or) c.or = or;
   return Object.assign(c, extra);
+}
+
+/**
+ * The files of bank `name` with their weights, when it has several (null otherwise): [{ u, w, v?, dl? }] —
+ * SoundFXBank._GenerateWeightedRandomSound draws one per play (public/js/audioOfficial.js cueFile). A cue's `or`
+ * (bankCue) and a skill start's (plan.mjs sfx.units[id].skillOr, 2026-11-28).
+ * @param {{ soundsOf?: (name: string) => { path: string, w: number, vol: number, delay: number }[] }} audio
+ * @param {string|null|undefined} name @param {(paths: string[]) => any} soundLeaf
+ */
+export function bankOr(audio, name, soundLeaf) {
+  if (!name || typeof audio.soundsOf !== 'function') return null;
+  const snd = audio.soundsOf(name).filter((x) => x.path);
+  const files = [...new Set(snd.map((x) => x.path))];
+  if (files.length < 2) return null;
+  return files.map((p) => {
+    const xs = snd.filter((x) => x.path === p);
+    const o = { u: soundLeaf([p]), w: Math.round(xs.reduce((a, x) => a + x.w, 0) * 1000) / 1000 };
+    if (xs[0].vol !== 1) o.v = xs[0].vol;
+    if (xs[0].delay > 0) o.dl = xs[0].delay;
+    return o;
+  });
 }
 
 /** The pick rule of a conditional group's children by name (public/js/audio.js: melee strike / ranged / the mode's first attack). */

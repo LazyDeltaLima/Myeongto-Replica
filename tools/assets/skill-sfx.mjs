@@ -2,8 +2,9 @@
 // battle.ON_SKILL_START.<skillId> for many skills, but for others only under the ability the skill fires —
 // ON_ABILITY_START.<skillId> (often numbered .1 / .2: 缄默德克萨斯 S3, 维什戴尔 S1, 仇白 S2), ON_CUSTOM_TRIGGER.<skillId>[start]
 // (丰川祥子 S3), ON_ABILITY_ON / ON_ABILITY_HIT (流星 S2, 古米 S1). plan.mjs took ON_SKILL_START only, so 34 operators had
-// no skill sound for their default skill. The fallbacks below keep ON_SKILL_START first; the client plays the first
-// path once when the skill starts (public/js/audio.js unit 'skill').
+// no skill sound for their default skill. The fallbacks below keep ON_SKILL_START first; the client plays the bank
+// once when the skill starts (public/js/audio.js unit 'skill'; 2026-11-28: a bank of several files draws one by weight —
+// sfx.units[id].skillOr, docs/rules/audio.md 「스킬 시전 능력 소리」).
 
 const EVENTS = ['ON_SKILL_START', 'ON_ABILITY_START', 'ON_CUSTOM_TRIGGER', 'ON_ABILITY_ON', 'ON_ABILITY_HIT'];
 const SUFFIXES = ['', '.1', '.2', '[start]'];
@@ -27,15 +28,27 @@ const START_BANKS = Object.freeze({
  * @returns {string[]|null}
  */
 export function skillStartSounds(audio, skillId) {
+  const name = skillStartBank(audio, skillId);
+  if (!name) return null;
+  const own = name === `battle.ON_SKILL_START.${skillId}` ? audio.skillBanks?.get(skillId)?.get('ON_SKILL_START') : null;
+  return own?.length ? own : audio.bank(name);
+}
+
+/**
+ * 2026-11-28, docs/rules/audio.md 「스킬 시전 능력 소리」 (시작음의 가중 변형): the name of the bank skillStartSounds sounds —
+ * its weighted files (skill-mode-sfx.mjs bankOr: 丰川祥子 S1's d1 / d2 / d3) are that bank's.
+ * @param {{ skillBanks: Map<string, Map<string, string[]>>, bank: (name: string) => string[] }} audio
+ * @param {string} skillId
+ * @returns {string|null}
+ */
+export function skillStartBank(audio, skillId) {
   if (!skillId) return null;
-  const fixed = START_BANKS[skillId] ? audio.bank(START_BANKS[skillId]) : null;
-  if (fixed?.length) return fixed;
-  const own = audio.skillBanks?.get(skillId)?.get('ON_SKILL_START');
-  if (own?.length) return own;
+  if (START_BANKS[skillId] && audio.bank(START_BANKS[skillId])?.length) return START_BANKS[skillId];
+  if (audio.skillBanks?.get(skillId)?.get('ON_SKILL_START')?.length) return `battle.ON_SKILL_START.${skillId}`;
   for (const ev of EVENTS) {
     for (const suf of SUFFIXES) {
       const p = audio.bank(`battle.${ev}.${skillId}${suf}`);
-      if (p && p.length) return p;
+      if (p && p.length) return `battle.${ev}.${skillId}${suf}`;
     }
   }
   return null;

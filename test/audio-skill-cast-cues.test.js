@@ -13,9 +13,9 @@ import { fileURLToPath } from 'node:url';
 import { AudioManager, kitHitKey } from '../public/js/audio.js';
 import { castCuesOf } from '../public/js/audioOfficial.js';
 import { indexAudio } from '../tools/assets/audio.mjs';
-import { castCues, dropCastCues, loadSkillCast } from '../tools/assets/skill-mode-sfx.mjs';
+import { bankOr, castCues, dropCastCues, loadSkillCast } from '../tools/assets/skill-mode-sfx.mjs';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
-import { skillStartSounds } from '../tools/assets/skill-sfx.mjs';
+import { skillStartBank, skillStartSounds } from '../tools/assets/skill-sfx.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OFFICIAL = path.join(ROOT, '.cache', 'gamedata', 'excel', 'audio_data.json');
@@ -284,5 +284,46 @@ describe('薄绿 S2: ON_ABILITY_ATTACK_FINISH as the skill ends', () => {
     assert.equal(file(manifest.audio.sfx.kit['glady:s3']), 'p_skill_seasummon.mp3');
     assert.equal(kitHitKey('tornado', { id: 7, tgt: 2 }, () => ({ def: 'char_474_glady' })), 'glady:s3');
     assert.equal(kitHitKey('tornado', { id: 7 }, () => ({ def: 'char_1028_texas2' })), null);
+  });
+});
+
+// 2026-11-28, docs/rules/audio.md 「스킬 시전 능력 소리」 (시작음의 가중 변형): a skill start bank of several files draws one by
+// weight per play (SoundFXBank._GenerateWeightedRandomSound) — the start leaf alone kept only the first file (丰川祥子 S1 d1).
+describe('a skill start bank of several files: one drawn by weight', () => {
+  const SKILLS = path.join(ROOT, '.cache', 'gamedata', 'excel', 'skill_table.json');
+  test('every multi-file start bank of a manifest unit\'s start sound is its `skillOr`, with the bank\'s weights', { skip: NO_DATA || (!existsSync(SKILLS) && 'no skill_table') }, () => {
+    const audio = indexAudio(JSON.parse(readFileSync(OFFICIAL, 'utf8')));
+    const units = Object.entries(manifest.audio.sfx.units);
+    const seen = [];
+    for (const sid of Object.keys(JSON.parse(readFileSync(SKILLS, 'utf8')))) {
+      const or = bankOr(audio, skillStartBank(audio, sid), (p) => p[0]);
+      if (!or) continue;
+      const want = or.map((x) => [file(x.u).toLowerCase(), x.w]);
+      for (const [id, u] of units) {
+        const starts = u.skills ? Object.entries(u.skills) : typeof u.skill === 'string' ? [[Object.keys(u.skillOr ?? {})[0] ?? '?', u.skill]] : [];
+        for (const [i, url] of starts) {
+          if (typeof url !== 'string' || file(url).toLowerCase() !== want[0][0]) continue;
+          seen.push(`${id}:${i}`);
+          const got = (u.skillOr?.[i] || []).map((x) => [file(x.u).toLowerCase(), x.w]);
+          assert.deepEqual(got, want, `${id} skill ${i} (${sid}): its start bank's files, else the manager plays only ${want[0][0]} — plan.mjs skillOr, docs/rules/audio.md 「스킬 시전 능력 소리」`);
+        }
+      }
+    }
+    for (const k of ['char_4182_oblvns:0', 'char_4182_oblvns:2', 'char_245_cello:0']) assert.ok(seen.includes(k), `${k} was checked (${seen.join(', ')})`);
+  });
+
+  test('the manager: 丰川祥子 S1 sounds d1 / d2 / d3 by the roll (40·30·30), S3 s1 / s2 (50·50) — one file per start', () => {
+    const run = (skillIndex, r) => {
+      const a = manager();
+      a.random = () => r;
+      a.setFieldUnits([{ id: 1, kind: 'op', side: 'ally', spine: 'char_4182_oblvns', defId: 'char_4182_oblvns', skillIndex }]);
+      a.handleBattleEvents([['skill', 1, 1]]);
+      return a.played.map((p) => p.f).filter((f) => /^p_skill_mjckyrd(glsnt_d|slnt_s)\d/.test(f));
+    };
+    assert.deepEqual(run(0, 0), ['p_skill_mjckyrdglsnt_d1.mp3']);
+    assert.deepEqual(run(0, 0.5), ['p_skill_mjckyrdglsnt_d2.mp3']);
+    assert.deepEqual(run(0, 0.8), ['p_skill_mjckyrdglsnt_d3.mp3']);
+    assert.deepEqual(run(2, 0.2), ['p_skill_mjckyrdslnt_s1.mp3']);
+    assert.deepEqual(run(2, 0.6), ['p_skill_mjckyrdslnt_s2.mp3']);
   });
 });
