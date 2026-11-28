@@ -11,7 +11,7 @@ import { buildPose, imageStyle, makePack, indexIds, effectStyle, effectScroll, e
 import { hudStatus, hudBinds, countdownStatus, cornerOffset, staticText, themeBondBacks } from '../../public/js/ui/prefab/hud.js';
 import { sampleClip, nodeKeyframes, keptFrames, KEYFRAME_TOLERANCE } from '../../public/js/ui/prefab/player.js';
 import { clipPeak, scriptAnim, bannerText, packBanners } from '../../public/js/ui/prefab/banners.js';
-import { OFFICIAL_THEMES, matchTheme, themeAssetUrl, unknownPrefabFields, DRAWN_PREFABS } from '../../public/js/ui/prefab/theme.js';
+import { OFFICIAL_THEMES, matchTheme, themeAssetUrl, unknownPrefabFields, DRAWN_PREFABS, packSlot } from '../../public/js/ui/prefab/theme.js';
 import { sanitizeSettings, DEFAULT_SETTINGS } from '../../public/js/ui/gameLogic/settings.js';
 
 const R = (size, pos = [0, 0], extra = {}) => ({ anchors: { min: [0.5, 0.5], max: [0.5, 0.5] }, pivot: [0.5, 0.5], sizeDelta: size, anchoredPosition: pos, ...extra });
@@ -526,5 +526,22 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     assert.ok(glyph, 'css/prefab-theme.css: the lit glyph rule');
     assert.equal(glyph[1].toUpperCase(), doc().colors?.bondIconColor,
       'css/prefab-theme.css .bond__glyph repeats prefabs.json colors.bondIconColor (docs/rules/ui.md 「우르수스 단결단 테마 HUD」): change both, and the icon filter');
+  });
+
+  test('the 🔍 and 强化效果 buttons come from the theme\'s skin_config slots, the count colours from their `_count` slots', () => {
+    const d = doc();
+    const sl = /** @type {Record<string, { sprite?: string }>} */ (/** @type {any} */ (d).slots);
+    const groups = { 'themes/ac_n_iron': Object.fromEntries(Object.values(sl).filter((e) => e.sprite).map((e) => [e.sprite, { path: `/assets/local/themes/ac_n_iron/${e.sprite}` }])) };
+    const pack = makePack(groups, 'themes/ac_n_iron', d);
+    for (const [slot, file] of [['img_check_player', 'btn_check_player_normal'], ['img_check_enemy', 'btn_check_enemy'],
+      ['img_check_buff_normal', 'buff_btn_clickable'], ['img_check_buff_back', 'buff_btn_opened']]) {
+      assert.ok(packSlot(pack, slot)?.url.includes(file), `${slot} draws ${file}`);
+    }
+    assert.equal(packSlot(pack, 'img_check_buff_normal_count')?.color, '#03FBB9');
+    assert.equal(packSlot(pack, 'img_check_buff_back_count')?.color, '#02140F');
+    assert.equal(packSlot(pack, 'no_such_slot'), null);
+    assert.equal(packSlot(null, 'img_check_player'), null);
+    const css = readFileSync(new URL('../../public/css/screens/game.css', import.meta.url), 'utf8');
+    assert.ok(/\.buffs__n \{[^}]*color: var\(--buff-n, #03fbb9\)/.test(css), 'css/screens/game.css: the count colour reads --buff-n (effectsList.js sets it from the slot)');
   });
 });

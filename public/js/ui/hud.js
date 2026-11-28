@@ -32,6 +32,7 @@ import { Spectators, spectatorCount } from './spectators.js';
 import { CapsuleTransHost, PingPanel, ModePanel, battleArt, modePanelArt } from './battleArt.js';
 import { PHASE } from '../../../shared/constants.js';
 import { html, Button, Icon, PingPill, Countdown, Tooltip, MicroLabel, DifficultyTag, useTicker, hasDeadline } from './components.js';
+import { packSlot } from './prefab/theme.js';
 import { RegHudBand, RegReadyFace, RegDeadlineCountdown, packHud, cornerOffset } from './prefab/hud.js';
 import { Sprite, LpTower, GIcon, LocalSprite } from './gameComponents.js';
 import { data, localAsset } from '../data.js';
@@ -331,13 +332,25 @@ export function checkButtons({ pen, penAvail, infoOpen }) {
   return { left, right };
 }
 
+/** 🔍 button state → the skin_config slot of the match theme that draws it (the theme has no slot for the other states). */
+const CHECK_SLOT = Object.freeze({ btn_check_player_normal: 'img_check_player', btn_check_enemy: 'img_check_enemy' });
+
+/** @param {import('./prefab/view.js').Pack|null|undefined} pack @param {string} sprite @returns {string} */
+function packCheckSprite(pack, sprite) {
+  const slot = Object.hasOwn(CHECK_SLOT, sprite) ? /** @type {Record<string, string>} */ (CHECK_SLOT)[sprite] : '';
+  return (slot && packSlot(pack, slot)?.url) || '';
+}
+
 /**
  * The sprite of a 🔍 button state: a later season's UI theme's own (`seasonSkin/*`: 规程 has btn_check_player_normal and
  * btn_check_enemy, drawn with no bg_check_btn plate — the theme's skin_config img_check_player / img_check_enemy, 73×41
  * 6 units down), else the local-client one. The states the theme lacks keep theirs.
- * @param {string} sprite @returns {{ url: string|null, theme: boolean }}
+ * A match's own UI theme (乌萨斯齐心团) comes first, for the two states its skin_config has.
+ * @param {string} sprite @param {import('./prefab/view.js').Pack|null} [pack] @returns {{ url: string|null, theme: boolean }}
  */
-export function checkSprite(sprite) {
+export function checkSprite(sprite, pack = null) {
+  const own = packCheckSprite(pack, sprite);
+  if (own) return { url: own, theme: true };
   const theme = uiUrl(data.get('assets'), `seasonSkin/${sprite}`);
   return theme ? { url: theme, theme: true } : { url: localAsset('ui/battle', sprite), theme: false };
 }
@@ -345,10 +358,10 @@ export function checkSprite(sprite) {
 /**
  * One official 🔍 button: the sprite when installed, a CSS look-alike (icon + chevrons) otherwise; `hotkey` = the key label under it.
  * @param {{ sprite: string, cls?: string, label: string, chev?: string | null, on?: boolean, disabled?: boolean, onClick?: Function,
- *   testid?: string, hotkey?: string | null }} props
+ *   testid?: string, hotkey?: string | null, pack?: import('./prefab/view.js').Pack|null }} props
  */
-function CheckBtn({ sprite, cls, label, chev, on, disabled, onClick, testid, hotkey = null }) {
-  const { url, theme } = checkSprite(sprite);
+function CheckBtn({ sprite, cls, label, chev, on, disabled, onClick, testid, hotkey = null, pack = null }) {
+  const { url, theme } = checkSprite(sprite, pack);
   return html`<button type="button" class=${cx(cls, 'tapx', url && 'has-sprite', chev && 'is-wide', on && 'is-on', theme && 'is-theme')}
       style=${url ? `--chk-sprite:url("${url}")` : ''} aria-label=${label} aria-disabled=${disabled ? 'true' : 'false'}
       data-sprite=${sprite} data-testid=${testid} onClick=${onClick}>
@@ -476,10 +489,10 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
     </div>
 
     <div class=${cx('gtop__center brackets', watchers > 0 && 'has-spectators')}>
-      <${BuffButton} effects=${effects} />
+      <${BuffButton} effects=${effects} theme=${theme} />
       <${Tooltip} text=${btn.left.tip} placement="bottom">
         <${CheckBtn} sprite=${btn.left.sprite} cls=${cx('gtop__iconbtn', btn.left.back && 'is-back')} label=${btn.left.label}
-          chev=${btn.left.back ? '◀◀' : null} on=${!!drawer && !pen} onClick=${onLeft} testid="check-player" />
+          chev=${btn.left.back ? '◀◀' : null} on=${!!drawer && !pen} onClick=${onLeft} testid="check-player" pack=${theme} />
       <//>
       ${pf.band && theme ? html`<div class="gtop__band--pf" role="status" title=${lpTip || undefined}
           aria-label=${`${t('回合')} ${roundText} · ${t('目标生命值')} ${Number.isFinite(lp) ? lp : '--'}`}>
@@ -495,7 +508,7 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
       <${Tooltip} text=${btn.right.tip} placement="bottom">
         <${CheckBtn} sprite=${btn.right.sprite} cls=${cx('enemybtn', btn.right.grey && 'is-grey')} label=${btn.right.label}
           chev=${btn.right.grey ? null : '▶▶'} disabled=${btn.right.grey && !pen} onClick=${onRight} testid="check-enemy"
-          hotkey=${hotkeyLabelOf('viewEnemy')} />
+          hotkey=${hotkeyLabelOf('viewEnemy')} pack=${theme} />
       <//>
       ${watchers > 0 ? html`<${Spectators} />` : null}
     </div>

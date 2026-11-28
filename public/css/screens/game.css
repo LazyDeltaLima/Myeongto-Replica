@@ -385,9 +385,9 @@
 }
 .buffs__btn.has-sprite { border: 0; border-radius: 0; background: var(--buff-sprite) center / 100% 100% no-repeat; padding-right: calc(var(--bu) * 6); }
 .buffs__ic { width: calc(var(--bu) * 20); height: calc(var(--bu) * 20); color: #03fbb9; }
-.buffs__n { min-width: calc(var(--bu) * 24); text-align: center; font-size: calc(var(--bu) * 19); line-height: 1; color: #03fbb9; }
+.buffs__n { min-width: calc(var(--bu) * 24); text-align: center; font-size: calc(var(--bu) * 19); line-height: 1; color: var(--buff-n, #03fbb9); }
 .buffs.is-open .buffs__btn:not(.has-sprite) { background: #03fbb9; }
-.buffs.is-open .buffs__n, .buffs.is-open .buffs__ic { color: #02140f; }
+.buffs.is-open .buffs__n, .buffs.is-open .buffs__ic { color: var(--buff-n, #02140f); }
 .buffs__btn:hover { filter: brightness(1.15); }
 .buffs__dlg {
   position: absolute; left: calc(var(--bu) * -102.5); top: calc(100% + var(--bu) * 2); width: calc(var(--bu) * 417); max-height: calc(var(--bu) * 410);

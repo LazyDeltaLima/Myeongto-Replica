@@ -168,3 +168,15 @@ export function unknownPrefabFields(doc, names = DRAWN_PREFABS) {
   }
   return out;
 }
+
+/**
+ * One sprite slot of a theme pack's skin_config (prefabs.json `slots`): its picture ('' on a text slot) and its text colour (count slots).
+ * @param {import('./view.js').Pack|null|undefined} pack @param {string} slot @returns {{ url: string, color: string|null }|null} null when the pack has no such slot
+ */
+export function packSlot(pack, slot) {
+  const e = /** @type {{ slots?: Record<string, { sprite?: string, color?: string }> }|undefined} */ (/** @type {unknown} */ (pack?.doc))?.slots?.[slot];
+  if (!pack || !e) return null;
+  const file = typeof e.sprite === 'string' ? e.sprite : '';
+  const url = file ? pack.sprite(file.replace(/^.*\/|\.webp$/g, ''), file) : '';
+  return { url, color: typeof e.color === 'string' ? e.color : null };
+}

@@ -13,6 +13,7 @@ import { effectIconUrl, uiUrl } from './assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t, tName, N_ } from '../../../shared/i18n.js';
 import { sentText } from './lang.js';
+import { packSlot } from './prefab/theme.js';
 
 /** @type {Record<string, string>} */
 const KIND = { band: N_('策略'), choice: N_('机变'), team: N_('团队增益'), item: N_('道具'), garrison: N_('特质') };
@@ -91,9 +92,10 @@ export function buffBtnSprite(m, open) {
  * @typedef {{ id?: string, effectId?: string, iconId?: string, iconKind?: string, name?: string, desc?: string,
  *   counterText?: unknown, counter?: number | string | null, roundFunds?: number, stack?: number,
  *   [key: string]: unknown }} EffectEntry  an entry of m.private.effects (server/match/player/views.js effectsView)
- * @param {{ effects: EffectEntry[]|null|undefined }} props
+ * @param {{ effects: EffectEntry[]|null|undefined, theme?: import('./prefab/view.js').Pack|null }} props  theme: the match's UI theme
+ *   (乌萨斯齐心团), whose skin_config draws the button (img_check_buff_normal / _back and the count colours of their `_count` slots)
  */
-export function BuffButton({ effects }) {
+export function BuffButton({ effects, theme = null }) {
   const [open, setOpen] = useState(false);
   const root = useRef(/** @type {HTMLElement | null} */ (null));
   const list = (Array.isArray(effects) ? effects : []).filter((e) => e && (e.name || e.desc));
@@ -108,10 +110,12 @@ export function BuffButton({ effects }) {
   useEffect(() => { if (!list.length && open) setOpen(false); }, [list.length, open]);
   if (!list.length) return null;
   const m = data.get('assets');
-  const sprite = buffBtnSprite(m, open);
+  const own = packSlot(theme, open ? 'img_check_buff_back' : 'img_check_buff_normal');
+  const sprite = own?.url || buffBtnSprite(m, open);
+  const ink = packSlot(theme, open ? 'img_check_buff_back_count' : 'img_check_buff_normal_count');
   const bg = localAsset('ui/battle', 'bg_player_info');
   return html`<div class=${open ? 'buffs is-open' : 'buffs'} ref=${root}>
-    <button type="button" class=${sprite ? 'buffs__btn tapx has-sprite' : 'buffs__btn tapx'} style=${sprite ? `--buff-sprite:url("${sprite}")` : undefined}
+    <button type="button" class=${sprite ? 'buffs__btn tapx has-sprite' : 'buffs__btn tapx'} style=${sprite ? `--buff-sprite:url("${sprite}")${ink?.color ? `;--buff-n:${ink.color}` : ''}` : undefined}
       aria-expanded=${open} aria-label=${t('生效中的效果')} title=${t('生效中的效果')} data-testid="check-buff"
       onKeyDown=${(/** @type {KeyboardEvent} */ e) => { if (e.key === ' ') e.stopPropagation(); }} onClick=${() => setOpen((o) => !o)}>
       ${sprite ? null : html`<${GIcon} name="bolt" class="buffs__ic" />`}<b class="buffs__n num">${list.length}</b>
