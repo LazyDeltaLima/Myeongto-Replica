@@ -391,7 +391,8 @@ export function kitHitKey(fx, ex, unitOf) {
   if (!ex || typeof ex !== 'object') return null;
   const def = (/** @type {unknown} */ id) => unitOf(id)?.def || '';
   switch (fx) {
-    case 'kitHit': return typeof ex.k === 'string' ? ex.k : null;
+    // 2026-11-28: W's D12 sounds its HIT on each enemy it hits (`n`, the more of them below) — none when its target fell alone
+    case 'kitHit': return typeof ex.k !== 'string' || (ex.k === 'cqbw:bombHit' && ex.n === 0) ? null : ex.k;
     // local patch (maintainer report 2026-10-07): S1's impact is its DoT's (kitHit wang:1, every tick — client
     // wang_stone1_t[damage_audio]); the pop itself sounds through kitStartKey
     case 'zone': return ex.token === 'token_10064_wang_stone1' && [2, 3].includes(ex.skill) ? `wang:${ex.skill}`

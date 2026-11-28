@@ -207,6 +207,13 @@ export const KIT_HIT_BANKS = Object.freeze({
   // 2026-11-17: 焰影苇草 S3's spread — a 灼痕 enemy killed during S3 (reed2_t_1[skill_3_diffuse] ON_OWNER_KILLED) gets the
   // projectile of its blackboard `projectile` at its FOOT, which reaches at once (reed2_debuff_boom_01: the kit's fx scorchBurst)
   'reed2:s3boom': 'battle.ON_PROJECTILE_REACH.projectile_chr_reed2_aoe_effect',
+  // 2026-11-28: W. 此面向敌's mine (token skill sktok_cqbw_token: an attack ability, `_timeMode` 2 with `_preDelay` 1.5 and no
+  // attack event) arms as its cast starts (no START bank) and spells on 1.5 s later — its ON (e_skill_wc4explo) is the blast,
+  // the kit's 'cqbw:mineHit'. S3's D12 (projectile_chr_cqbw_s3, `_immediatelyReach`, `_delayAfterReached` 3 s): its REACH as
+  // it sticks ('cqbw:bomb'), its HIT on each enemy it hits as it stops ('cqbw:bombHit' `n`; `_onlyCheckHitWhenStop`)
+  'cqbw:mineHit': 'battle.ON_ABILITY_ON.sktok_cqbw_token',
+  'cqbw:bomb': 'battle.ON_PROJECTILE_REACH.projectile_chr_cqbw_s3',
+  'cqbw:bombHit': 'battle.ON_PROJECTILE_HIT.projectile_chr_cqbw_s3',
   // 2026-11-01 冻河 (CN buff templates: the audioSignal of the buffs they create; public/js/audio.js statusSoundKey / kitHitKey):
   // S1 屏障, S2 attack speed, S3 ATK bonus (SHOW_EFFECT), S3 triggered effect (START); S2's projectile reaching its ally
   'tocka:s1shield': 'battle.ON_BUFF_SHOW_EFFECT.tocka_s1_shield_start_audio',
@@ -555,10 +562,11 @@ export const KIT_HIT_BANKS = Object.freeze({
 /**
  * sfx.kit: key → sound leaf (keys whose bank has no file are left out).
  * @param {{ bank: (name: string) => string[] }} audio indexed audio_data (tools/assets/audio.mjs indexAudio)
- * @param {(paths: string[]) => any} soundLeaf plan.mjs leaf builder
+ * @param {(paths: string[]) => unknown} soundLeaf plan.mjs leaf builder
  * @param {string[]} [notes] plan notes (a missing bank is reported)
  */
 export function kitHitSfx(audio, soundLeaf, notes = []) {
+  /** @type {Record<string, unknown>} */
   const out = {};
   for (const [key, bank] of Object.entries(KIT_HIT_BANKS)) {
     const paths = audio.bank(bank);

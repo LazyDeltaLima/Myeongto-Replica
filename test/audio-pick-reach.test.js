@@ -216,6 +216,11 @@ describe('every bank of a 선발 operator is reached by her own sounds', { skip:
     has('char_4244_tocka', 'ON_ABILITY_ON.skchr_tocka_2');
     has('char_400_weedy', 'ON_ABILITY_ON.skchr_weedy_3');
     has('char_113_cqbw', 'ON_ABILITY_ON.skchr_cqbw_1');
+    // W's kit sounds (tools/assets/kit-sfx.mjs; docs/rules/audio.md 「선발 소리 뱅크 커버리지」 「W의 지뢰·D12」): 此面向敌's blast is its
+    // token skill's ON (1.5 s after it arms), S3's D12 its projectile's REACH as it sticks and HIT on the enemies it hits
+    has('char_113_cqbw', 'ON_ABILITY_ON.sktok_cqbw_token');
+    has('char_113_cqbw', 'ON_PROJECTILE_REACH.projectile_chr_cqbw_s3');
+    has('char_113_cqbw', 'ON_PROJECTILE_HIT.projectile_chr_cqbw_s3');
   });
 
   test('the list names picks and banks that exist, in its grammar', () => {

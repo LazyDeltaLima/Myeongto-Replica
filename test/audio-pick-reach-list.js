@@ -159,13 +159,6 @@ export const OUT_OF_REACH = {
   char_4009_irene: {
     'ON_SPINE_EVENT_TRIGGER.char_4009_irene.Skill_3_Attack': SPINE,
   },
-  char_113_cqbw: {
-    // the key of the enemy W's grenade (projectile_enemy_cqbw_s1 has the same file), as projectile_cqbw in UNREACHED
-    'ON_PROJECTILE_REACH.projectile_cqbw_s1': 'none: no client node carries the key — S1\'s grenade is projectile_chr_cqbw_s1 (skills:skchr_cqbw_1 _projectileKey, its REACH sounds)',
-    'ON_ABILITY_ON.sktok_cqbw_token': 'gap: 此面向敌 goes off (kitHit cqbw:mineArm, then cqbw:mineHit 1.5 s later) and only its leaving (b_char_tokendead) sounds, not its ability ON',
-    'ON_PROJECTILE_REACH.projectile_chr_cqbw_s3': 'gap: S3\'s D12 bombs stick (kitHit cqbw:bomb) as S3 ends, and nothing sounds — kd[2] holds this REACH and plays only on damage while the skill runs',
-    'ON_PROJECTILE_HIT.projectile_chr_cqbw_s3': 'gap: the D12 bombs go off 3 s after S3 ended (kitHit cqbw:bombHit), and nothing sounds — kd[2] plays only while the skill runs',
-  },
   char_1031_slent2: {
     'ON_BUFF_START.slent2_shallow_grave_audio': `S3 keeps an operator of her range alive on lethal damage, and ${NO_HIT}`,
   },

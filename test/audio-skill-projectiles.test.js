@@ -295,3 +295,104 @@ describe('焰影苇草 S3 spread sound', () => {
     });
   });
 });
+
+// 2026-11-28 (docs/rules/audio.md 「선발 소리 뱅크 커버리지」 「W의 지뢰·D12」): W's kit sounds. 此面向敌's mine (token skill
+// sktok_cqbw_token, `_preDelay` 1.5 with no attack event) spells on 1.5 s after it arms — its ON (e_skill_wc4explo) is the
+// blast, nothing as it arms. S3's D12 (projectile_chr_cqbw_s3): its REACH (e_skill_wcountdown) as each bomb sticks, its HIT
+// (e_skill_wc4explo) on each enemy it hits as it stops — at most the bank's two, none when its target fell alone.
+describe('W mine and D12 sounds', () => {
+  const W = (skillIndex) => ({ uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId: 'char_113_cqbw', skillIndex, uniEquipId: null }, row: 10, col: 5 });
+  const BLAST = 'e_skill_wc4explo.mp3', TICK = 'e_skill_wcountdown.mp3';
+
+  test('the keys', () => {
+    assert.equal(KIT_HIT_BANKS['cqbw:mineHit'], 'battle.ON_ABILITY_ON.sktok_cqbw_token');
+    assert.equal(KIT_HIT_BANKS['cqbw:bomb'], 'battle.ON_PROJECTILE_REACH.projectile_chr_cqbw_s3');
+    assert.equal(KIT_HIT_BANKS['cqbw:bombHit'], 'battle.ON_PROJECTILE_HIT.projectile_chr_cqbw_s3');
+    assert.equal(KIT_HIT_BANKS['cqbw:mineArm'], undefined, 'the mine has no START bank');
+    for (const [k, f] of [['cqbw:mineHit', BLAST], ['cqbw:bomb', TICK], ['cqbw:bombHit', BLAST]]) assert.equal(file(manifest.audio.sfx.kit[k]), f, `manifest ${k}`);
+    assert.equal(kitHitKey('kitHit', { k: 'cqbw:bombHit', n: 0 }, () => undefined), null, 'a bomb that hits nobody');
+    assert.equal(kitHitKey('kitHit', { k: 'cqbw:bombHit', n: 3 }, () => undefined), 'cqbw:bombHit');
+  });
+
+  /** A battle of W (skill `skillIndex`) and speedless dummies at `pos`; `run` steps it, its kitHit fx and the files played per tick. */
+  async function wField(skillIndex, pos) {
+    const { makeBattle, enemyRec } = await import('./helpers/battleHarness.js');
+    const dummy = enemyRec({ key: 'e_d', hp: 1e9, speed: 0, mass: 0, def: 0, res: 0 });
+    const h = makeBattle({ defs: { enemies: { e_d: dummy } }, timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 }, captureNoisy: true, units: [W(skillIndex)] });
+    h.step();
+    const u = h.unit(1);
+    assert.equal(u.def.charId, 'char_113_cqbw');
+    for (const p of pos) h.spawn('e_d', { pos: p });
+    const a = manager();
+    a.setFieldUnits([...h.b.allyUnits, ...h.b.enemies].filter((x) => x.alive).map((x) => (x.side === 'enemy'
+      ? { id: x.id, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' }
+      : { id: x.id, kind: 'op', side: 'ally', spine: x.def.charId, skillIndex })));
+    /** @type {{ ks: { k: string, n?: number }[], f: string[] }[]} */
+    const ticks = [];
+    let t = 0;
+    const run = (secs, f) => {
+      for (let i = 0, n = Math.round(secs / h.b.dt); i < n; i++) {
+        f?.();
+        h.step();
+        a.ctx.currentTime = t += h.b.dt;
+        const ev = h.events.splice(0);
+        const from = a.played.length;
+        a.handleBattleEvents(ev);
+        ticks.push({ ks: ev.filter((e) => e[0] === 'fx' && e[1] === 'kitHit' && /^cqbw:/.test(e[4]?.k)).map((e) => e[4]), f: a.played.slice(from).map((p) => p.f) });
+      }
+    };
+    return { h, u, a, ticks, run };
+  }
+
+  test('S2: the mine sounds its blast once, 1.5 s after it arms, nothing as it arms', async () => {
+    const { onBattleClock } = await import('./helpers/audio-sweep.js');
+    const w = await wField(1, [[10, 6], [10, 7]]);
+    onBattleClock((tick) => {
+      const run = (s, f) => { w.run(s, f); tick(w.ticks.length * w.h.b.dt); };
+      w.u.skill.gainSp?.(999);
+      run(8);
+      const arm = w.ticks.findIndex((x) => x.ks.some((k) => k.k === 'cqbw:mineArm'));
+      const hit = w.ticks.findIndex((x) => x.ks.some((k) => k.k === 'cqbw:mineHit'));
+      assert.ok(arm >= 0 && hit > arm, `a mine armed (${arm}) and went off (${hit})`);
+      assert.ok(Math.abs((hit - arm) * w.h.b.dt - 1.5) < 0.1, `1.5 s apart: ${(hit - arm) * w.h.b.dt}`);
+      assert.ok(!w.ticks[arm].f.includes(BLAST), `nothing of the blast as it arms: ${w.ticks[arm].f}`);
+      const blasts = w.ticks[hit].f.filter((f) => f === BLAST).length;
+      assert.equal(blasts, w.ticks[hit].ks.filter((k) => k.k === 'cqbw:mineHit').length, `one ON per mine: ${w.ticks[hit].f}`);
+    });
+  });
+
+  test('S3: each bomb ticks as it sticks and blasts on the enemies it hits (at most two), none when its target fell alone', async () => {
+    const { onBattleClock } = await import('./helpers/audio-sweep.js');
+    // a pair (each bomb's blast hits both) and one apart (a bomb on it hits it alone)
+    const w = await wField(2, [[10, 6], [10, 7], [8, 7]]);
+    onBattleClock((tick) => {
+      const run = (s, f) => { w.run(s, f); tick(w.ticks.length * w.h.b.dt); };
+      run(1);   // (the dummies just spawned are no targets yet)
+      w.u.skill.gainSp?.(999);
+      w.ticks.length = 0;
+      run(1.5, () => { if (!w.u.skill.active && !w.ticks.some((x) => x.ks.length)) w.u.skill.activate?.('test'); });
+      const stuck = w.ticks.filter((x) => x.ks.some((k) => k.k === 'cqbw:bomb'));
+      assert.equal(stuck.length, 1, 'the bombs stick at one moment');
+      const nb = stuck[0].ks.filter((k) => k.k === 'cqbw:bomb').length;
+      assert.equal(nb, 3, `a bomb on each dummy: ${nb}`);
+      assert.equal(stuck[0].f.filter((f) => f === TICK).length, nb, `one REACH per bomb: ${stuck[0].f}`);
+      assert.ok(!stuck[0].f.includes(BLAST), 'no blast yet');
+      // the one apart falls: its bomb goes off at once, on nobody
+      const lone = w.h.enemies().find((e) => e.alive && e.y < 9.5);
+      assert.ok(lone, 'the dummy apart');
+      const from = w.ticks.length;
+      w.h.b.kill(lone, w.u);
+      run(0.3);
+      const early = w.ticks.slice(from).find((x) => x.ks.some((k) => k.k === 'cqbw:bombHit'));
+      assert.ok(early, 'its bomb goes off as it falls');
+      assert.deepEqual(early.ks.map((k) => k.n), [0], 'on nobody');
+      assert.ok(!early.f.includes(BLAST), `no HIT: ${early.f}`);
+      run(4);
+      const late = w.ticks.slice(from).filter((x) => x.ks.some((k) => k.k === 'cqbw:bombHit' && k.n > 0));
+      assert.equal(late.length, 1, 'the pair\'s bombs go off together');
+      const ns = late[0].ks.map((k) => k.n);
+      assert.deepEqual(ns, [2, 2], 'each hits both');
+      assert.equal(late[0].f.filter((f) => f === BLAST).length, 4, `a HIT on each enemy each bomb hits: ${late[0].f}`);
+    });
+  });
+});

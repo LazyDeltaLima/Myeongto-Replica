@@ -588,7 +588,15 @@
     공격 전에 끝나면 시작음만 남(토스카 S1 ON·HIT·S2 ON, 위디 S3 ON·HIT, W S1 ON), ② W 키트 fx의 소리 없음(적 방향(`token_10008_cqbw_box`) 지뢰 `sktok_cqbw_token` ON — 떠나는
     소리만, D12 폭탄 붙음·터짐 `projectile_chr_cqbw_s3` REACH·HIT — 스킬이 끝난 뒤라 `kd[2]`가 안 받음), ③ 토가와 사키코 음표의 탄생(재능 지속 공격의 빈 음표가
     RangedMulti 공격 큐 `_h`를 냄, S3 오르간 음표 둘은 탄생 소리 없음), ④ 나이팅게일 S2 아츠 실드 치료의 능력 HIT(`b_char_addshield`) — 아래 치료 착탄과 같은 꼴(2026-11-28 이음).
-    ①은 2026-11-28 이음(위 「스킬 시전 능력 소리」 모드 없는 시전형 스킬). 안 한 것: ②·③ 잇기(묶음 줄).
+    ①은 2026-11-28 이음(위 「스킬 시전 능력 소리」 모드 없는 시전형 스킬), ②도 같은 날 이음(아래 「W의 지뢰·D12」). 안 한 것: ③ 잇기(묶음 줄).
+  - **W의 지뢰·D12**(2026-11-28, 공식 클라 스킬·투사체 프리팹): 적 방향(`token_10008_cqbw_box`) 지뢰의 토큰 스킬 `sktok_cqbw_token`은 공격 능력이다 — `_timeMode` 2(SPECIFIED),
+    `_preDelay` 1.5, `_waitForAttackEvent` 0이라 시전 시작(적이 다가와 켜짐, 시전 이펙트 `cqbw_skill_02_start` = 사건 2) 1.5초 뒤 `OnSpellStart`(사건 4, 이펙트 `cqbw_skill_02_hit_01`)에서
+    ON을 낸다. 그 뱅크 `ON_ABILITY_ON.sktok_cqbw_token`(`e_skill_wc4explo`)은 켜질 때가 아니라 **터질 때**다(START 뱅크는 없음 — 켜질 때는 무음). 키트 fx `cqbw:mineHit`에 잇는다.
+    S3 D12 폭탄 `projectile_chr_cqbw_s3`(`_immediatelyReach`, `_delayAfterReached` 3초, `_onlyCheckHitWhenStop`, 맞힘 수 `_hitNumType` INFINITY): 붙는 순간 REACH(`e_skill_wcountdown`,
+    키트 fx `cqbw:bomb` — 폭탄마다), 멈출 때 그 자리 둘레에서 맞힌 적마다 HIT(`e_skill_wc4explo`, `cqbw:bombHit`의 `n` = 맞힌 적 수, 뱅크 한도 2·`popOldest`). 대상이 쓰러져 일찍 터졌는데
+    둘레에 적이 없으면(`n` 0) HIT도 없다(그림 `cqbw_skill_03_hit`은 멈출 때라 그대로 남). 전에는 셋 다 무음이었다 — 폭탄은 스킬이 끝난 뒤 붙고 터져 `kd[2]`가 안 받았다.
+    도달 목록에서 W 항목이 다 빠졌다: 지뢰·D12가 `e_skill_wc4explo`를 내자 적 W의 키 `ON_PROJECTILE_REACH.projectile_cqbw_s1`(클라 노드 없음, 같은 파일)도 파일로 「닿음」이 되어 그 `none` 줄도 지웠다.
+    재발 방지: `test/audio-skill-projectiles.test.js` 「W mine and D12 sounds」, `test/audio-pick-reach.test.js`. [화면 미확인]
   - **치료 착탄 뱅크**(2026-11-17 찾음, 2026-11-28 이음): 치료 투사체가 아군에 닿을 때 우리는 공용 `ON_MODIFIER_HEAL`(`sfx.battle.heal`, `p_imp_heal_n`)만 내고, 그 투사체의
     자기 HIT·REACH 뱅크는 내지 않았다 — Mon3tr 일반·S1·S2 치료, 하루카 S1·S3(스킬 중 공격은 치료), 켈시 에스페란타 S2의 아군 사격, 나이팅게일 S2 아츠 실드의 능력 HIT(`b_char_addshield`).
     공식 클라에서 확인: 둘 다 난다. `Projectile.OnHitTarget`은 투사체 종류(`Projectile.Type`)가 2(ONLY_GRAPHIC)가 아니면 맞은 대상 자리에서 `ON_PROJECTILE_HIT`을 내고(위

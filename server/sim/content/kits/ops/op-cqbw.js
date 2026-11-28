@@ -146,7 +146,7 @@ function mineTile(battle, unit) {
 /**
  * 此面向敌's kit (header). `owner` = W, `def` = the token def of her pick (the S2 blackboard of the form; ART-X: the
  * token trait atk_scale).
- * @param {Unit} owner @param {Record<string, any> | null} def @returns {KitSpec}
+ * @param {Unit} owner @param {ReturnType<Battle['tokenDef']>} def @returns {KitSpec}
  */
 function mineKit(owner, def) {
   const sk = def?.skill?.bb ?? {};
@@ -188,8 +188,11 @@ function plantBomb(battle, unit, e, cached, b3, blocked) {
   /** @param {number} x @param {number} y */
   const burst = (x, y) => {
     const mul = up(unit) ? blocked : 1; // a withdrawn W lends her bombs no module
-    battle.fx('kitHit', { x, y, id: unit.id, src: unit.id, target: e.id, k: 'cqbw:bombHit' });
-    for (const v of battle.foesInRadius(x, y, BOMB_RADIUS, true)) {
+    const foes = battle.foesInRadius(x, y, BOMB_RADIUS, true);
+    // `n`: the enemies it hits — the bomb checks its hits as it stops (`_onlyCheckHitWhenStop`, no hit cap), and its HIT sounds
+    // on each of them (none when its target fell alone)
+    battle.fx('kitHit', { x, y, id: unit.id, src: unit.id, target: e.id, k: 'cqbw:bombHit', n: foes.length });
+    for (const v of foes) {
       const m = mul !== 1 && v.blockedBy ? mul : 1;
       battle.dealDamage(unit, v, { amount: cached * scale * m, type: 'phys', sourceless: true, isSkill: true, tags: ['skill', D12_TAG] });
       if (stun > 0 && hasHp(v)) battle.applyStatus(v, 'stun', { duration: stun, source: unit });
