@@ -152,7 +152,7 @@ import { unionAreas } from './board3d/layout.js';
 import { layoutPen, penSignature } from './pen.js';
 import { IDENTITY, bossPrepField, tilesToDisp, leaderStand } from './prepfield.js';
 import { pickOnTile, pickBattle, hitTiles } from './pick.js';
-import { promotionsOf, newElitesOf, remadeOf } from './promote.js';
+import { promotionsOf, newElitesOf, remadeOf, placementSoundsOf, dummyTypeOf } from './promote.js';
 import { createFxLayer, stageTileFx, stageCannons } from './fxgame.js'; // local patch: official battle effects
 import { syncStatusFx, statusSource } from './fxstatus.js'; // local patch: official status effects
 import { ensurePixi } from './app/pixi.js';
@@ -1070,11 +1070,21 @@ export async function createFieldView(host, options = {}) {
    * server-given reward, bench → board; the board again when the prep returns after a battle — not board → bench) —
    * screens/game.js plays its deploy sound. A merge's elite too, after its promotion cue. An item arriving in the hand / the
    * temp row (规程's 装备区) sounds too — bought, a reward, a strategy's grant, a "神秘顾客" handed over: the client's
-   * placement sound by item type (audio.js prepDeploy; docs/rules/audio.md 「배치 효과음」).
+   * placement sound by item type (audio.js prepDeploy; docs/rules/audio.md 「배치 효과음」). Collected while setPrep walks
+   * the state and emitted after it (flushDeploys): the client sounds only the last dummy of each item type it builds for
+   * one state (render/promote.js placementSoundsOf); the others are emitted `queued` (no placement sound, the rest stays).
    * @param {PrepEntry} e @param {unknown} info
    */
   function prepDeployed(e, info) {
-    emit('pieceDeploy', { uid: e.uid, area: e.area, unit: info });
+    deployBatch.push({ e, info });
+  }
+  /** @type {Array<{ e: PrepEntry, info: unknown }>} this setPrep's drop-ins with a sound (prepDeployed) */
+  let deployBatch = [];
+  function flushDeploys() {
+    const batch = deployBatch;
+    deployBatch = [];
+    const sounding = placementSoundsOf(batch.map(({ e, info }) => ({ uid: e.uid, area: e.area, type: dummyTypeOf(/** @type {{ kind?: string }} */ (info)) })));
+    for (const { e, info } of batch) emit('pieceDeploy', { uid: e.uid, area: e.area, unit: info, queued: !sounding.has(e.uid) });
   }
 
   /** @param {PrepPiece} piece @param {string} area @param {Map<number, PrepPiece> | null} [byUid] @returns {PieceInfo} */
@@ -1206,6 +1216,7 @@ export async function createFieldView(host, options = {}) {
     // kept pieces the client builds again (render/promote.js remadeOf): an in-place promotion, a board → board move or
     // turn — they drop in and sound their placement (docs/rules/audio.md 「합성 정예의 배치음」)
     const remade = remadeOf(before, list);
+    deployBatch = [];
     for (const e of list) {
       if (seen.has(e.uid)) continue; // duplicate uid in bad state: keep the first
       seen.add(e.uid);
@@ -1279,6 +1290,7 @@ export async function createFieldView(host, options = {}) {
       // the stored facing (a piece held by the direction step shows the wheel's preview instead)
       if (e.area === 'board' && info.dir && !held.has(e.uid) && typeof v.setDir === 'function') v.setDir(info.dir);
     }
+    flushDeploys(); // the placement sounds of this state: the last of each item type (prepDeployed)
     for (const k of [...views.keys()]) if (String(k).startsWith('p:') && !seen.has(Number(String(k).slice(2)))) dropView(k);
     // the 外勤医疗 reserve medic stands on the field in prep but is no board piece (upstream PR #451): its board-space
     // slot goes to the displayed half like the own pieces; the boss round's pair partner's board on its half of the boss

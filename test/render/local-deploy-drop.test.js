@@ -182,7 +182,7 @@ describe('official deploy drop-in (units.js onDeploy)', () => {
     assert.match(app, /if \(prepPieces\.length === seen\.size\) prepSynced = true;/);
     // an item arriving in the hand / 装备区 sounds too (docs/rules/audio.md 「배치 효과음」: the client's placement sound by
     // item type — audio.js prepDeploy needs its type, pieceInfo carries it)
-    assert.match(app, /function prepDeployed\(e, info\) \{\n\s+emit\('pieceDeploy', \{ uid: e\.uid, area: e\.area, unit: info \}\);\n\s+\}/,
+    assert.match(app, /emit\('pieceDeploy', \{ uid: e\.uid, area: e\.area, unit: info, queued: !sounding\.has\(e\.uid\) \}\)/,
       'docs/rules/audio.md 「배치 효과음」: every prep drop-in, items included, reaches audio.prepDeploy');
     assert.match(app, /return \{ kind: 'item', defId: piece\.id, trapId: rec\?\.trapId \|\| null, itemType: rec\?\.itemType \|\| null,/,
       'docs/rules/audio.md 「배치 효과음」: an item\'s piece info carries its itemType (MAGIC → MAGIC_PLACE_HAND)');

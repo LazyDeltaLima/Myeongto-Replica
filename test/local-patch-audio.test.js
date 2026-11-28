@@ -568,6 +568,70 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
       `a move the direction wheel held on its tile is not taken for a state before the server applied it — ${why}`);
   });
 
+  test('several drop-ins in one prep state sound only the last of each item type (CHAR · TOKEN · EQUIP · MAGIC); the others keep EQUIP_BONUS and the 部署 line (real match path)', async () => {
+    const why = 'docs/rules/audio.md 「배치 효과음」 「합성 정예의 배치음」: the client queues a dummy per changed tile (board tiles, then the hand) '
+      + 'and its _PlayAudioWhenCharacterPlaced skips the sound while the queue holds one of the same AutoChessItemType — '
+      + 'render/promote.js placementSoundsOf picks the last of each type, render/app.js setPrep collects its drop-ins (prepDeployed) '
+      + 'and emits them after its loop with `queued`, audio.js prepDeploy sounds no placement for a queued one';
+    const { placementSoundsOf, dummyTypeOf } = await import('../public/js/render/promote.js');
+    const { makeMatch, chessOfTier, legalTileFor, giveItem } = await import('./match/harness.js');
+    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 23 }).start();
+    let drops;
+    let ids;
+    try {
+      h.toPrep(1);
+      const ps = h.ps('p_0');
+      for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+      ps.board.clear();
+      ps.hand.fill(null);
+      ps.recompute();
+      const picks = chessOfTier(1, (r) => !r.isDiy && r.position === 'MELEE').filter((id) => h.m.pool.left(id) >= 1).slice(0, 3);
+      assert.equal(picks.length, 3, 'three tier-1 melee operators');
+      const pieces = picks.map((id) => ps.acquireChess(id, { source: 'grant' }));
+      const before = new Set([...ps.hand.filter(Boolean), ...ps.board.values()].map((p) => p.uid));
+      // one state: three bench → board placements and two items into the hand (an auto-deploy, a reward's handful)
+      for (const p of pieces) {
+        const t = legalTileFor(h.m, ps, p.id);
+        assert.deepEqual(h.m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: t[0], col: t[1] }, dir: 'RIGHT' }), { ok: true });
+      }
+      const e1 = giveItem(h.m, ps, 'chess_item_1_01_e_a');
+      const e2 = giveItem(h.m, ps, 'chess_item_1_01_e_b');
+      const pv = ps.privateView();
+      // setPrep's order (hand, temp, board) and its sounding branches: new on the board, new in the hand
+      drops = ['hand', 'temp', 'board'].flatMap((area) => (pv[area] || []).filter((p) => p && (area === 'board' || !before.has(p.uid)))
+        .map((p) => ({ uid: p.uid, area, type: dummyTypeOf(p.kind === 'item' ? { kind: 'item', itemType: h.m.gd.item(p.id)?.itemType } : { kind: p.kind === 'token' ? 'token' : 'op' }) })));
+      ids = { board: pv.board.map((p) => p.uid), e1: e1.uid, e2: e2.uid };
+    } finally { h.m.dispose(); }
+    assert.equal(drops.length, 5, 'three operators and two items dropped in');
+    assert.deepEqual([...placementSoundsOf(drops)].sort(), [ids.board[ids.board.length - 1], ids.e2].sort(),
+      `the last operator on the board and the last item in the hand sound, the other three are skipped — ${why}`);
+    // the queue goes through the board tiles before the hand: a board piece after a bench arrival in setPrep's order is not last
+    assert.deepEqual([...placementSoundsOf([{ uid: 1, area: 'board', type: 'CHAR' }, { uid: 2, area: 'hand', type: 'CHAR' }, { uid: 3, area: 'board', type: 'CHAR' }])], [2], `the hand after the board — ${why}`);
+    assert.deepEqual([...placementSoundsOf([{ uid: 1, area: 'board', type: 'CHAR' }, { uid: 2, area: 'board', type: 'TOKEN' }, { uid: 3, area: 'hand', type: 'MAGIC' }, { uid: 4, area: 'hand', type: 'EQUIP' }])].sort(), [1, 2, 3, 4],
+      `one of each type: every one sounds — ${why}`);
+    assert.deepEqual([dummyTypeOf({ kind: 'op' }), dummyTypeOf({ kind: 'token' }), dummyTypeOf({ kind: 'item', itemType: 'MAGIC' }), dummyTypeOf({ kind: 'item', itemType: 'EQUIP' })], ['CHAR', 'TOKEN', 'MAGIC', 'EQUIP'], why);
+    // a queued drop-in: no placement sound; a golden EQUIP's EQUIP_BONUS (ChessMapInfo, another path) stays
+    const a = manager();
+    a.prepDeploy({ kind: 'op', defId: 'chess_diy_wang_6_a', spine: 'char_2027_wang' }, 1, true);
+    a.prepDeploy({ kind: 'token', defId: 'token_10064_wang_stone1', spine: 'token_10064_wang_stone1' }, 2, true);
+    a.prepDeploy({ kind: 'item', defId: 'chess_item_6_01_m', itemType: 'MAGIC' }, 3, true);
+    a.prepDeploy({ kind: 'item', defId: 'chess_item_1_01_e_a', trapId: 'chess_item_1_01_e_a', itemType: 'EQUIP' }, 4, true);
+    assert.deepEqual(a.played, [], `queued: no placement sound — ${why}`);
+    a.prepDeploy({ kind: 'item', defId: 'chess_item_1_01_e_b', trapId: 'chess_item_1_01_e_b', itemType: 'EQUIP', golden: true }, 5, true);
+    assert.deepEqual(a.played.map((p) => p.url), [manifest.audio.sfx.ui.itemMerge], `a queued golden EQUIP keeps its EQUIP_BONUS — ${why}`);
+    a.prepDeploy({ kind: 'op', defId: 'chess_diy_wang_6_a', spine: 'char_2027_wang' }, 6);
+    assert.equal(file(a.played[1].url), 'b_char_stwctpbn.mp3', `the last one sounds its own bank — ${why}`);
+    const app = readFileSync(path.join(ROOT, 'public', 'js', 'render', 'app.js'), 'utf8');
+    assert.match(app, /function prepDeployed\(e, info\) \{\n\s+deployBatch\.push\(\{ e, info \}\);\n\s+\}/, `prepDeployed collects — ${why}`);
+    assert.match(app, /const sounding = placementSoundsOf\([^\n]*dummyTypeOf\([^\n]*\n\s+for \(const \{ e, info \} of batch\) emit\('pieceDeploy', \{ uid: e\.uid, area: e\.area, unit: info, queued: !sounding\.has\(e\.uid\) \}\);/,
+      `flushDeploys emits every drop-in, the skipped ones queued — ${why}`);
+    const loopEnd = app.indexOf('    flushDeploys();');
+    assert.ok(loopEnd > app.indexOf('const remade = remadeOf(before, list);\n    deployBatch = [];') && loopEnd < app.indexOf("if (String(k).startsWith('p:') && !seen.has("),
+      `setPrep flushes after its loop over the pieces — ${why}`);
+    const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');
+    assert.match(game, /audio\.prepDeploy\(e\?\.unit, e\?\.uid, !!e\?\.queued\);/, `the game screen passes it on (the 部署 line stays) — ${why}`);
+  });
+
   test('an Art (MAGIC: 神秘顾客 / 画卷 / 教鞭) the server accepts on the field sounds ON_ACT1AUTOCHESS_MAGIC_PLACE_BATTLE once; a refused one only the error', async () => {
     const why = 'docs/rules/audio.md 「배치 효과음」: the client plays …_MAGIC_PLACE_BATTLE when a MAGIC piece is placed to the battle '
       + '(_PlayAudioWhenCharacterPlaced); here g.art\'s success sound (ui/gameActions.js SUCCESS_SFX → sfx.ui.artPlace)';

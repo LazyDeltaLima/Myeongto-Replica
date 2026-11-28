@@ -999,7 +999,7 @@ function MatchScreen() {
   // as it lands on the board
   const placedRef = useRef(new Map()); // uid → Date.now() of a committed bench → board placement
   useEffect(() => (view ? view.on('pieceDeploy', (e) => {
-    audio.prepDeploy(e?.unit, e?.uid);
+    audio.prepDeploy(e?.unit, e?.uid, !!e?.queued); // `queued`: not the last of its item type in this state (no placement sound)
     const at = e?.area === 'board' ? placedRef.current.get(e.uid) : undefined;
     if (at === undefined) return;
     placedRef.current.delete(e.uid);

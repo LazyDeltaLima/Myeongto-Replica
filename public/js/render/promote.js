@@ -97,3 +97,38 @@ export function newElitesOf(prev, next, chessOf) {
   }
   return out;
 }
+
+/** The client's queue order of one prep refresh: MainGameInPrepare._Refresh walks the battle-field tiles, then the hand's. */
+const QUEUE_RANK = { board: 0, hand: 1, temp: 2 };
+
+/**
+ * The client's item type of a prep piece's dummy (`AutoChessBattleUtil.GetChessType` → `AutoChessItemType`): an
+ * operator CHAR, a summon TOKEN, an item its table `itemType` (EQUIP / MAGIC).
+ * @param {{ kind?: string, itemType?: string | null } | null | undefined} info the piece info (render/app.js pieceInfo)
+ * @returns {string}
+ */
+export function dummyTypeOf(info) {
+  if (info?.kind === 'token') return 'TOKEN';
+  if (info?.kind === 'item') return info.itemType || 'EQUIP';
+  return 'CHAR';
+}
+
+/**
+ * Which drop-ins of one prep state sound their placement. The official client queues a dummy for every tile that
+ * changed (MainGameInPrepare._Refresh: the battle-field tiles, then the hand's), builds one per tick
+ * (AutoChessDummyManager.OnTick) and its _PlayAudioWhenCharacterPlaced returns silently while the queue still holds a
+ * dummy of the same item type — so a state that brings several sounds only the last of each type (an auto-deploy of
+ * 8–12 pieces, two merges at once, a swap, the board after a battle). Within an area our state's order stands in for the
+ * tile set's [추정·엔진: the tile indexer's set order is not read]; the hand's 临时整备区 row goes after the hand.
+ * docs/rules/audio.md 「배치 효과음」 「합성 정예의 배치음」.
+ * @param {Array<{ uid: number, area: string, type: string }>} drops this state's drop-ins with a sound, in setPrep's order
+ * @returns {Set<number>} the uids that sound
+ */
+export function placementSoundsOf(drops) {
+  /** @type {Map<string, number>} */
+  const last = new Map();
+  const order = drops.map((d, i) => ({ d, i, r: QUEUE_RANK[/** @type {keyof typeof QUEUE_RANK} */ (d.area)] ?? 3 }))
+    .sort((x, y) => x.r - y.r || x.i - y.i);
+  for (const { d } of order) last.set(d.type, d.uid);
+  return new Set(last.values());
+}

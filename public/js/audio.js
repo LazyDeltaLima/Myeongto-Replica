@@ -2453,21 +2453,25 @@ export class AudioManager {
    * bank when it has one, else `.token` (b_char_tokenset). A golden (进阶) EQUIP — an item merge's or a 规程 组合's result, or
    * one gained golden — first sounds ON_ACT1AUTOCHESS_EQUIP_BONUS (sfx.ui.itemMerge): the client's
    * ChessMapInfo._OnSelfGainedNewChess plays it for every new golden equip instance of the own map in the prep.
+   * `queued`: the state brought a later piece of the same item type — the client's _PlayAudioWhenCharacterPlaced skips
+   * the placement sound while its create queue holds one (render/promote.js placementSoundsOf); EQUIP_BONUS stays.
    * @param {{ kind?: string, defId?: string, spine?: string|null, trapId?: string|null, itemType?: string|null, golden?: boolean }} unit
    * @param {number|string} uid
+   * @param {boolean} [queued]
    */
-  prepDeploy(unit, uid) {
+  prepDeploy(unit, uid, queued = false) {
     try {
       if (!this.ctx || !unit) return;
       if (unit.kind === 'item') {
         if (unit.golden && unit.itemType === 'EQUIP') this.sfx('itemMerge');
+        if (queued) return;
         if (unit.itemType === 'MAGIC') this._play(this.getManifest()?.audio?.sfx?.ui?.buy, { volume: groupGain('Battle_UI_Important'), limited: true, bank: 'b:magicHand' });
         // 2026-11-28: 规程 sounds it as an operator piece (b_char_set — an official recording, docs/rules/audio.md 「배치 효과음」)
         else if (typeof (unit.trapId || unit.defId) === 'string') this.playDeploySfx({ def: unit.trapId || unit.defId, defId: unit.trapId || unit.defId, kind: CHAR_ITEM_SEASONS.has(this.season ?? '') ? 'char' : 'token', side: 'ally' }, `prep:${uid}`);
         return;
       }
       const def = unit.spine || unit.defId;
-      if (typeof def !== 'string') return;
+      if (queued || typeof def !== 'string') return;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (this.playDeploySfx({ def, defId: unit.defId ?? null, kind: unit.kind === 'token' ? 'token' : 'char', side: 'ally' }, `prep:${uid}`)) {
         (this._prepDeployAt ||= new Map()).set(def, now);
