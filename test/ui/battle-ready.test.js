@@ -136,6 +136,80 @@ describe('who the screen draws (public/js/ui/battleReady.js)', () => {
   });
 });
 
+describe('the Spine slots\' light columns: the UI-Fx-Common shader (public/js/ui/fxCommon.js)', () => {
+  const COLUMNS = `${RULES} 「빛 기둥」`;
+  // the player slot film's behind column as extracted (season_ui.py screen_film): material, textures, the clip's offset
+  const HAND = {
+    nodes: [{ p: '', raw: null }, { p: 'root_fx_behind', raw: null },
+      { p: 'root_fx_behind/fx', raw: { color: [1, 1, 1, 1], mat: 'spine_fx_behind' } }, { p: 'root_spine', raw: null },
+      { p: 'root_fx_front', raw: null }, { p: 'root_fx_front/fx', raw: { color: [1, 1, 1, 0.8], mat: 'spine_fx_front' } }],
+    materials: Object.fromEntries(['spine_fx_behind', 'spine_fx_front'].map((m) => [m, { shader: 'Torappu/UI/UI-Fx-Common', keywords: [],
+      floats: { _BaseTex_Channel: 0, _BaseTex_SpeedU: 0, _BaseTex_SpeedV: 0, _ClampV: 0, _Dissolve: 1, _Dissolve1_Invert: 0,
+        _Dissolve1_Smoothness: 1, _Dissolve1_Threshold: -0.06, _Dissolve2_Invert: 0, _Dissolve2_Smoothness: m.endsWith('front') ? 1 : 0.3,
+        _Dissolve2_Threshold: -0.17, _Distortion: 0, _Dst: 1, _HG_UI_ANM_ON: 0, _Intensity: 1, _Mask: 1, _Mask_Invert: 1, _RgbCtrl: 0, _UseUIAlphaClip: 0 },
+      colors: { _Color: [0.28627, 0.83922, 0.6902, 1], _Dissolve_Speed: [0, 0, 0, 0] },
+      textures: { _BaseTex: { tex: 'tex_img_uifx_sweep_03', scale: [1, 0.5], offset: [0, 0.25] },
+        _Dissolve1_Tex: { tex: 'tex_img_uifx_basicmask_01', scale: [1, 1], offset: [0, 0] },
+        _Dissolve2_Tex: { tex: 'tex_img_uifx_basicmask_05', scale: [1, 1], offset: [0, 0] },
+        _Mask_Tex: { tex: 'tex_img_uifx_alphamask_01', scale: [1, 20], offset: [0, 0.03] } } }])),
+    sprites: Object.fromEntries(['tex_img_uifx_sweep_03', 'tex_img_uifx_basicmask_01', 'tex_img_uifx_basicmask_05', 'tex_img_uifx_alphamask_01']
+      .map((n) => [n, { w: 256, h: 256, wrap: [1, 1], filter: 1 }])),
+    offset: [[0, -0.4], [0.05, -0.29844], [0.1, -0.01], [0.21667, 0.42601], [0.5, 0.732]], // _textureProperty1.offset.y
+  };
+  const FILMS = ['player', 'enemy'].map((s) => new URL(`film_autochess_battle_ready_${s}_spine_item.json`, STATE_FILM));
+  let fx, br;
+  before(async () => { fx = await import('../../public/js/ui/fxCommon.js'); br = await import('../../public/js/ui/battleReady.js'); });
+
+  test('both slot materials are drawn as the shader (additive, the four textures), the model between behind and front', () => {
+    const real = FILMS.filter((u) => existsSync(u)).map((u) => JSON.parse(readFileSync(u, 'utf8')));
+    const local = json('data/local-assets.json').groups['season/act3autochess/battleready'] || {};
+    let n = 0;
+    for (const film of [HAND, ...real]) {
+      const raws = film.nodes.filter((x) => x.raw);
+      assert.equal(raws.length, 2, 'a slot has its behind and front column');
+      for (const x of raws) {
+        const p = fx.fxCommonParams(film, x.raw.mat);
+        assert.ok(p, `${x.p} (${x.raw.mat}): fxCommon.js no longer draws this material — a setting it does not know came in (${COLUMNS})`);
+        assert.equal(p.add, true, `${x.raw.mat}: _Dst 1 is additive`);
+        assert.deepEqual(fx.fxTextures(p).sort(), ['tex_img_uifx_alphamask_01', 'tex_img_uifx_basicmask_01', 'tex_img_uifx_basicmask_05', 'tex_img_uifx_sweep_03']);
+        if (film !== HAND) for (const t of fx.fxTextures(p)) assert.ok(local[t], `${t} is not in data/local-assets.json — the column cannot be drawn`);
+        n++;
+      }
+      assert.equal(br.spineIndex(film, raws), 1, 'root_spine sits between root_fx_behind and root_fx_front: the model between the columns');
+      if (film !== HAND) {
+        const c = film.clips.autochess_show_spine.curves.find((k) => k.p === 'root_fx_behind/fx' && k.a === '_textureProperty1.offset.y');
+        assert.deepEqual(c.k.map((k) => [k[0], k[1]]), HAND.offset, 'the clip moves the base texture\'s v offset as the hand copy says');
+        assert.equal(film.nodes.find((x) => x.p === 'root_fx_behind/fx').scripts[0].fields._textureProperty1.name, '_BaseTex');
+      }
+    }
+    assert.ok(n >= 2, 'the hand copy was checked');
+    const bad = (patch) => fx.fxCommonParams({ ...HAND, materials: { m: { ...HAND.materials.spine_fx_behind, ...patch } } }, 'm');
+    assert.equal(bad({ keywords: ['_HG_UI_ANM_ON'] }), null, 'a keyword it does not draw: left out');
+    assert.equal(bad({ floats: { ...HAND.materials.spine_fx_behind.floats, _Distortion: 1 } }), null, 'distortion: left out');
+  });
+
+  test('the light sweeps down: its bright edge falls as the clip raises the base texture\'s v offset (maintainer report 2026-11-29)', () => {
+    const p = fx.fxCommonParams(HAND, 'spine_fx_behind');
+    // the textures' profiles (Unity v from the bottom row): sweep_03 rises 0 → 1 by v 0.18, then falls to 0 at 1;
+    // basicmask_01 r = 1 − v; basicmask_05 a bell across u; alphamask_01 a = 1 − v; all clamped
+    const cl = (x) => Math.min(1, Math.max(0, x));
+    const tex = { tex_img_uifx_sweep_03: (u, v) => (v < 0.18 ? cl(v / 0.18) : cl((1 - v) / 0.82)),
+      tex_img_uifx_basicmask_01: (u, v) => 1 - cl(v), tex_img_uifx_basicmask_05: (u) => Math.sin(Math.PI * cl(u)), tex_img_uifx_alphamask_01: (u, v) => 1 - cl(v) };
+    const sample = (name, u, v) => (name === 'tex_img_uifx_alphamask_01' ? [1, 1, 1, tex[name](u, v)] : [tex[name](u, v), tex[name](u, v), tex[name](u, v), 1]);
+    const brightest = (offY) => {
+      let best = -1, at = -1;
+      for (let v = 0; v <= 1.0001; v += 0.01) { const [, g] = fx.fxPixel(p, [1, 1, 1, 1], 0.5, v, offY, sample); if (g > best) { best = g; at = v; } }
+      return at;
+    };
+    const vs = HAND.offset.slice(1, 4).map(([, o]) => brightest(o));
+    assert.ok(vs[0] > vs[1] && vs[1] > vs[2], `the brightest row at the clip's keys ${vs.map((v) => v.toFixed(2))}: top to bottom (${COLUMNS})`);
+    const src = readFileSync(new URL('../../public/js/ui/fxCommon.js', import.meta.url), 'utf8');
+    const reads = src.match(/texture2D\([^;]*/g) || [];
+    assert.ok(reads.length >= 3 && reads.every((r) => r.includes('im(')),
+      `every texture read of the shader flips v (Unity v runs up from the bottom row, PIXI uploads the top row first) — without it the sweep runs upwards (${COLUMNS})`);
+  });
+});
+
 describe('the work ahead of BATTLE_CHECK (public/js/ui/beforeBattle.js)', () => {
   test('a warmer runs in the briefing, the draft and 确定自选编队 — not in BATTLE_CHECK or later — and stops when told', async () => {
     const { beforeBattle } = await import('../../public/js/ui/beforeBattle.js');

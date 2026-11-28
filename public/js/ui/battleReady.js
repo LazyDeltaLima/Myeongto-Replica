@@ -23,8 +23,10 @@
 // facing left; the leader drawn in front. A Spine that has not loaded 2 s after the screen opened stays out
 // (_spineLoadTimeout): its slot keeps only its light column.
 //
-// Shader layers are not shaders here: what each material draws is approximated in CSS (paint below; sizes and places
-// are the prefab's), and the scene behind the state (group_common_bg, the previous screen) is a dark teal field.
+// The Spine slots' light columns (RawImages with the UI-Fx-Common material) are the shader itself, drawn in the Spine
+// canvas between each slot's model (ui/fxCommon.js); the state's other shader layers are approximated in CSS (paintOf
+// below; sizes and places are the prefab's), and the scene behind the state (group_common_bg, the previous screen) is a
+// dark teal field.
 // [ASSUMED·CN: the card list's spacing is the prefab's 59 units; the official capture shows ≈ 56.9 — not explained]
 // Card names on a short screen (maintainer decision 2026-11-28): never under NAME_MIN_PX, grown upwards off the dots
 // row, the box widening away from its aligned side so a 12-character name is not cut.
@@ -36,6 +38,7 @@ import { useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { data, localAsset } from '../data.js';
 import { avatarUrl, spineEntry, loadSpineData } from '../assets.js';
 import { evalCurve, sampleClip, rectOf, canvasFit, setter } from './clipFilm.js';
+import { fxCommonParams, fxLayer, fxTextures } from './fxCommon.js';
 import { reducedMotion } from './device.js';
 import { settingsStore } from './settings.js';
 import { factionTypes } from './gameLogic/enemies.js';
@@ -49,6 +52,7 @@ import { playerName } from '../../../shared/botNames.js';
 import { t } from '../../../shared/i18n.js';
 /** @import { ClipCurve, CurveKey, KeyValue, ClipValues, StyleKey } from './clipFilm.js' */
 /** @import { CardEntry } from '../../../shared/cardOperators.js' */
+/** @import { FilmMaterial, FilmSprite, FxLayer } from './fxCommon.js' */
 
 /**
  * The film files of this screen (season_ui.py screen_film), the fields read.
@@ -56,9 +60,11 @@ import { t } from '../../../shared/i18n.js';
  * @typedef {{ color: number[], mat?: string }} VsRaw
  * @typedef {{ size: number, align: number, color: number[] }} VsText
  * @typedef {{ p: string, active: boolean, amin: number[], amax: number[], pos: number[], size: number[], piv: number[],
- *   scale: number[], rot?: number[], alpha?: number, img?: VsImage, raw?: VsRaw, text?: VsText }} VsNode
+ *   scale: number[], rot?: number[], alpha?: number, img?: VsImage, raw?: VsRaw, text?: VsText,
+ *   scripts?: { class: string, fields?: Record<string, unknown> }[] }} VsNode
  * @typedef {{ length: number, curves: ClipCurve[] }} VsClip
- * @typedef {{ version: number, canvas: number[], nodes: VsNode[], clips: Record<string, VsClip> }} VsFilm
+ * @typedef {{ version: number, canvas: number[], nodes: VsNode[], clips: Record<string, VsClip>,
+ *   materials?: Record<string, FilmMaterial>, sprites?: Record<string, FilmSprite> }} VsFilm
  * @typedef {{ state: VsFilm, card: VsFilm, player: VsFilm, enemy: VsFilm }} VsFilms
  * @typedef {{ skel: string, anims?: { idle?: unknown } | null, [key: string]: unknown }} VsSpine  a data/assets.json Spine entry
  * @typedef {{ name: string, avatar: string | null, spine: VsSpine | null, playerId: string, skinId?: unknown,
@@ -234,15 +240,23 @@ function loadImg(url) {
   return rec.p;
 }
 
-/** The sprites a film draws (the stripe's tile too). @param {VsFilm} f */
+/** The sprites a film draws (the stripe's tile, the textures of the shader-drawn RawImages too). @param {VsFilm} f */
 function spritesOf(f) {
   /** @type {Set<string>} */
   const out = new Set();
   for (const n of f.nodes) {
     if (n.img?.sprite) out.add(n.img.sprite);
     if (n.img?.mat === 'm_stripeline') out.add('tex_bg_stripe_repeat');
+    const fx = n.raw ? fxCommonParams(f, n.raw.mat) : null;
+    if (fx) for (const t of fxTextures(fx)) out.add(t);
   }
   return out;
+}
+
+/** A texture entry of the screen's group as its decoded image (null: not loaded). @param {string} name */
+function vsImage(name) {
+  const url = localAsset(VS_GROUP, name);
+  return (url && pictures.get(url)?.im) || null;
 }
 
 /** True when the screen's films and sprites are all in (screens/game.js shows the loading screen alone until then). */
@@ -410,6 +424,11 @@ export async function prewarmBattleReady(players, pub, gd, season, myId) {
   const { app } = got;
   app.renderer.resize(innerWidth, innerHeight);
   for (const s of spines) if (s) app.stage.addChild(s.sp);
+  // and the slots' light columns once (fxCommon.js): their shader is compiled and their textures go up here
+  const vsFilms = /** @type {VsFilms} */ (films);
+  for (const film of [vsFilms.player, vsFilms.enemy]) {
+    for (const l of fxLayersOf(P, film)) { l.layer.set(0, 0, 1, 1, [1, 1, 1, 0], null, 0); app.stage.addChild(l.layer.mesh); }
+  }
   app.render();
   app.stage.removeChildren();
 }
@@ -437,26 +456,16 @@ const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 const parentOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 
 /**
- * One node's Image / RawImage / Text, under its children: what the prefab and its material say; the shader layers in
- * CSS (header). Static styles once, the colour's per-frame part through a setter.
+ * One node's Image / Text, under its children: what the prefab and its material say; the Image shader layers in CSS
+ * (header). Static styles once, the colour's per-frame part through a setter. (The RawImages — the Spine slots' light
+ * columns — are drawn in the Spine canvas: fxCommon.js.)
  * @param {VsNode} n @param {HTMLDivElement} layer @param {(name: string) => string | null} sprite
- * @returns {null | ((c: number[], fx: number | undefined) => void)}
+ * @returns {null | ((c: number[]) => void)}
  */
 function paintOf(n, layer, sprite) {
   const st = layer.style;
   const set = setter(layer);
-  const raw = n.raw, img = n.img;
-  if (raw) { // a Spine slot's light column (spine_fx_behind / _front: sweep_03 × alphamask_01 ×20, offset.y sweeps it)
-    layer.className = 'vsr__i vsr__i--fx';
-    const k = raw.mat === 'spine_fx_front' ? 0.45 : 0.85;
-    st.opacity = String(+((raw.color[3] ?? 1) * k).toFixed(3));
-    return (_c, fx) => {
-      const band = clamp((((fx ?? -0.4) + 0.4) / 1.132) * 100, 0, 100);
-      set('background', `linear-gradient(to top,rgba(73,214,176,0) 0%,rgba(73,214,176,.55) ${Math.max(0, band - 35).toFixed(1)}%,`
-        + `rgba(160,255,225,.95) ${band.toFixed(1)}%,rgba(73,214,176,0) ${Math.min(100, band + 6).toFixed(1)}%),`
-        + 'repeating-linear-gradient(to top,rgba(73,214,176,.18) 0 2px,transparent 2px 5px)');
-    };
-  }
+  const img = n.img;
   if (!img) return null;
   const url = img.sprite ? sprite(img.sprite) : null;
   const pic = url ? `url("${url}")` : '';
@@ -524,9 +533,48 @@ function paintOf(n, layer, sprite) {
 }
 
 /**
+ * A slot film's RawImages drawn with their UI-Fx-Common material (fxCommon.js), in the prefab's order, each with the
+ * clip key that moves its base texture's v offset (UIRawImageMatAnimWrapper: the texture property named _BaseTex — the
+ * wrapper sets the material's texture offset from it). A material this cannot draw is left out, said once.
+ * @param {any} P PIXI (any: the classic-script global) @param {VsFilm} film
+ * @returns {{ n: VsNode, layer: FxLayer, offY: string | null }[]}
+ */
+function fxLayersOf(P, film) {
+  /** @type {{ n: VsNode, layer: FxLayer, offY: string | null }[]} */
+  const out = [];
+  for (const n of film.nodes) {
+    if (!n.raw) continue;
+    const prm = fxCommonParams(film, n.raw.mat);
+    const layer = prm ? fxLayer(P, prm, vsImage) : null;
+    if (!layer) {
+      if (!fxWarned.has(n.raw.mat ?? '')) { fxWarned.add(n.raw.mat ?? ''); console.warn('[battle-ready] not drawn:', n.p, n.raw.mat); }
+      continue;
+    }
+    const w = n.scripts?.find((c) => c.class === 'Torappu.UI.UIRawImageMatAnimWrapper')?.fields || {};
+    const k = [1, 2, 3, 4, 5].find((i) => {
+      const tp = /** @type {{ name?: unknown, enable?: unknown } | undefined} */ (w[`_textureProperty${i}`]);
+      return tp?.name === '_BaseTex' && !!tp.enable;
+    });
+    out.push({ n, layer, offY: k ? `_textureProperty${k}.offset.y` : null });
+  }
+  return out;
+}
+/** @type {Set<string>} */
+const fxWarned = new Set();
+
+/**
+ * Where a slot's model goes among its drawn RawImages: after those before root_spine in the prefab.
+ * @param {VsFilm} film @param {readonly VsNode[]} drawn
+ */
+export const spineIndex = (film, drawn) => {
+  const at = film.nodes.findIndex((n) => n.p === 'root_spine');
+  return drawn.filter((n) => film.nodes.indexOf(n) < at).length;
+};
+
+/**
  * One laid-out node.
  * @typedef {{ n: VsNode, el: HTMLDivElement, layer: HTMLDivElement | null, set: (k: StyleKey, v: string) => void,
- *   paint: null | ((c: number[], fx: number | undefined) => void), kids: VsRec[], x: number, y: number, w: number, h: number }} VsRec
+ *   paint: null | ((c: number[]) => void), kids: VsRec[], x: number, y: number, w: number, h: number }} VsRec
  */
 
 /**
@@ -547,7 +595,7 @@ function instance(film, host, sprite, opts = {}) {
     el.className = 'vsr__n';
     el.dataset.p = n.p || '<root>';
     let layer = null, paint = null;
-    if (n.img || n.raw) {
+    if (n.img) {
       layer = document.createElement('div');
       paint = paintOf(n, layer, sprite);
       el.append(layer);
@@ -601,8 +649,8 @@ function instance(film, host, sprite, opts = {}) {
     const cg = o.m_Alpha ?? n.alpha;
     rec.set('opacity', cg === undefined ? '' : String(+clamp(cg).toFixed(4)));
     if (rec.paint) {
-      const c = /** @type {number[]} */ ((n.img || n.raw)?.color || [1, 1, 1, 1]);
-      rec.paint([o['m_Color.r'] ?? c[0], o['m_Color.g'] ?? c[1], o['m_Color.b'] ?? c[2], o['m_Color.a'] ?? c[3]], o['_textureProperty1.offset.y']);
+      const c = /** @type {number[]} */ (n.img?.color || [1, 1, 1, 1]);
+      rec.paint([o['m_Color.r'] ?? c[0], o['m_Color.g'] ?? c[1], o['m_Color.b'] ?? c[2], o['m_Color.a'] ?? c[3]]);
     }
     if (n.text && rec.layer) { // the card name's least size (header): grown upwards, the box widening away from its side
       const min = opts.nameMin?.() ?? 0;
@@ -623,7 +671,10 @@ function instance(film, host, sprite, opts = {}) {
 
   return {
     byPath,
-    /** @param {number} t clip second @param {number} pw @param {number} ph @param {number} ox @param {number} oy @param {number} [tl] the loops' second */
+    /**
+     * @param {number} t clip second @param {number} pw @param {number} ph @param {number} ox @param {number} oy @param {number} [tl] the loops' second
+     * @returns {Map<string, ClipValues>} the clip's values at t, by node path
+     */
     update(t, pw, ph, ox, oy, tl = t) {
       const a = sampleClip(curves, Math.max(0, t));
       for (const l of loops) {
@@ -637,6 +688,7 @@ function instance(film, host, sprite, opts = {}) {
         rot.set(c.p, (2 * Math.atan2(z, w) * 180) / Math.PI);
       }
       for (const r of roots) layout(r, pw, ph, ox, oy, a, rot);
+      return a;
     },
     /** Only the loops' nodes, once the clip is over (the dots of 正在连接). @param {number} tl */
     loop(tl) {
@@ -744,19 +796,25 @@ export function mountBattleReady(host, f, model, opts = {}) {
     return { ...c, inst, root };
   });
 
-  // Spine slots: the item prefab in root_1…8, the light columns around one canvas (behind < Spine < front)
+  // Spine slots: the item prefab in root_1…8 laid out as divs; what it draws — the light columns (RawImages with the
+  // UI-Fx-Common material: fxCommon.js) and the model — goes into the one Spine canvas, each slot's in its prefab's
+  // order (behind column, model, front column), the slots in the models' order
   const gs = el('group_spine');
   const entries = slotEntries(model, opts.skin);
-  /** @type {{ side: 'p' | 'e', i: number, rootP: string, inst: ReturnType<typeof instance>, entry: VsSpine | null,
-   *   spine: any, k: number, back: boolean }[]} */ // any: a pixi-spine Spine (a classic-script global without types)
+  /**
+   * @type {{ side: 'p' | 'e', i: number, rootP: string, film: VsFilm, inst: ReturnType<typeof instance>, entry: VsSpine | null,
+   *   spine: any, box: any, k: number, back: boolean, fx: { n: VsNode, layer: FxLayer, offY: string | null }[] }[]} any: a pixi-spine Spine, a PIXI.Container (classic-script globals)
+   */
   const slots = [...model.people.map((_p, i) => ({ side: /** @type {'p'} */ ('p'), i, entry: entries[i] })),
     ...model.enemies.map((_e, i) => ({ side: /** @type {'e'} */ ('e'), i, entry: entries[model.people.length + i] }))].map((s) => {
     const rootP = `group_spine/${s.side === 'p' ? 'group_player' : 'group_enemy'}/root_${s.i + 1}`;
-    const inst = instance(s.side === 'p' ? f.player : f.enemy, el(rootP), sprite, { clip: 'autochess_show_spine' });
-    /** @type {VsRec} */ (inst.byPath.get('root_fx_behind')).el.style.zIndex = '0';
-    /** @type {VsRec} */ (inst.byPath.get('root_fx_front')).el.style.zIndex = '2';
-    return { ...s, rootP, inst, spine: null, k: 1, back: s.side === 'p' && s.i >= MAX_SIDE };
+    const film = s.side === 'p' ? f.player : f.enemy;
+    const inst = instance(film, el(rootP), sprite, { clip: 'autochess_show_spine' });
+    return { ...s, rootP, film, inst, spine: null, k: 1, back: s.side === 'p' && s.i >= MAX_SIDE, box: null, fx: [] };
   });
+  // draw order: the back row, the front row left to right, the enemies with the leader (root_1) in front
+  const drawOrder = [...slots.filter((s) => s.back), ...slots.filter((s) => s.side === 'p' && !s.back),
+    ...slots.filter((s) => s.side === 'e').reverse()];
   /** @type {any} */ // any: the PIXI.Application of the classic-script global
   let app = null;
   let dead = false;
@@ -769,6 +827,15 @@ export function mountBattleReady(host, f, model, opts = {}) {
     cv = /** @type {HTMLCanvasElement} */ (app.view);
     cv.className = 'vsr__spine';
     gs.append(cv);
+    for (const s of drawOrder) {
+      s.box = new P.Container();
+      s.fx = fxLayersOf(P, s.film);
+      for (const l of s.fx) s.box.addChild(l.layer.mesh);
+      app.stage.addChild(s.box);
+    }
+    // the columns' shader and textures go up now (made ahead: already there), not when the first slot shows
+    for (const s of slots) for (const l of s.fx) l.layer.set(0, 0, 1, 1, [1, 1, 1, 0], null, 0);
+    app.render();
     lastT = -1; // placed on the next frame
     // the models (made ahead, or loaded) join after the screen's first frame: no slot shows before 1.26 s
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -789,14 +856,13 @@ export function mountBattleReady(host, f, model, opts = {}) {
     }));
     for (const w of warmed?.spines || []) if (w && !slots.some((s) => s.spine === w.sp)) w.sp.destroy({ children: true });
     if (dead || !app) return;
-    // draw order: the back row, the front row left to right, the enemies with the leader (root_1) in front
-    for (const s of slots) if (s.spine && s.back) app.stage.addChild(s.spine);
-    for (const s of slots) if (s.spine && s.side === 'p' && !s.back) app.stage.addChild(s.spine);
-    for (const s of [...slots].reverse()) if (s.spine && s.side === 'e') app.stage.addChild(s.spine);
+    // each model between its slot's columns (the prefab's root_spine sits between root_fx_behind and root_fx_front)
+    for (const s of slots) if (s.spine) s.box.addChildAt(s.spine, spineIndex(s.film, s.fx.map((l) => l.n)));
     lastT = -1; // place them on the next frame
   }).catch((err) => console.warn('[battle-ready] no Spine', err));
 
   let vw = 0, vh = 0, lastT = -1, settled = false;
+  const vc = [1, 1, 1, 1];
   return {
     /** @param {number} t the screen's second */
     render(t) {
@@ -825,10 +891,26 @@ export function mountBattleReady(host, f, model, opts = {}) {
         const at = s.side === 'p' ? personAt(s.i) : slotAt(s.i);
         const on = t >= at;
         /** @type {VsRec} */ (s.inst.byPath.get('')).set('visibility', on ? '' : 'hidden');
-        s.inst.update(Math.min(t, VS_END) - at, r.w, r.h, r.x, r.y);
+        const vals = s.inst.update(Math.min(t, VS_END) - at, r.w, r.h, r.x, r.y);
+        // the slot root's scale for the back row (about its centre, the feet stay) and x −1 for the enemies (uv mirrored)
+        const cx = r.x + r.w / 2, cy = r.y + r.h / 2, kb = s.back ? VS_BACK.k : 1;
+        for (const l of s.fx) {
+          const rec = /** @type {VsRec} */ (s.inst.byPath.get(l.n.p));
+          const o = vals.get(l.n.p) || {};
+          const c = /** @type {VsRaw} */ (l.n.raw).color;
+          // the vertex colour: the Graphic's colour × its CanvasGroup's alpha
+          const va = (o['m_Color.a'] ?? c[3] ?? 1) * clamp(o.m_Alpha ?? l.n.alpha ?? 1);
+          const shown = on && va > 0 && (o.m_IsActive !== undefined ? o.m_IsActive > 0.5 : l.n.active);
+          l.layer.mesh.visible = shown;
+          if (!shown) continue;
+          const x = cx + (rec.x - cx) * kb, y = cy + (rec.y - cy) * kb, w = rec.w * kb, h = rec.h * kb;
+          const flip = s.side === 'e';
+          vc[0] = o['m_Color.r'] ?? c[0]; vc[1] = o['m_Color.g'] ?? c[1]; vc[2] = o['m_Color.b'] ?? c[2]; vc[3] = va;
+          l.layer.set((flip ? x + w : x) * fit.s, y * fit.s, (flip ? -w : w) * fit.s, h * fit.s, vc, l.offY ? o[l.offY] ?? null : null, t);
+        }
         if (!s.spine) continue;
         const rs = /** @type {VsRec} */ (s.inst.byPath.get('root_spine'));
-        const o = sampleClip(/** @type {VsFilm} */ (s.side === 'p' ? f.player : f.enemy).clips.autochess_show_spine.curves, Math.max(0, Math.min(t, VS_END) - at)).get('root_spine') || {};
+        const o = vals.get('root_spine') || {};
         const sc = o.scale || [1, 1];
         const a = o.m_Alpha ?? 1;
         s.spine.visible = on;
@@ -838,8 +920,7 @@ export function mountBattleReady(host, f, model, opts = {}) {
         s.spine.position.set(px, py);
         s.spine.scale.set((s.side === 'e' ? -1 : 1) * sc[0] * s.k * fit.s, sc[1] * s.k * fit.s);
         if (s.back) { // the slot root's scale: the clip's y rise (root_spine) shrinks with it about the feet (the root's centre)
-          const cx = (r.x + r.w / 2) * fit.s, cy = (r.y + r.h / 2) * fit.s;
-          s.spine.position.set(cx + (px - cx) * VS_BACK.k, cy + (py - cy) * VS_BACK.k);
+          s.spine.position.set(cx * fit.s + (px - cx * fit.s) * VS_BACK.k, cy * fit.s + (py - cy * fit.s) * VS_BACK.k);
         }
       }
       if (t >= VS_END) settled = true;

@@ -12,11 +12,10 @@
 .vsr__i { position: absolute; inset: 0; pointer-events: none; background-size: 100% 100%; background-repeat: no-repeat;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .vsr__i--add { mix-blend-mode: screen; }
-.vsr__i--fx { mix-blend-mode: screen; }
 .vsr__t { position: absolute; inset: 0; display: flex; align-items: center; white-space: nowrap; line-height: 1;
   font-family: var(--font-cjk); font-weight: 500; }
 .vsr__t--title { font-weight: 900; }
-/* the Spine canvas between the slots' light columns (z 0 behind, 2 front): group_spine is their stacking context */
+/* the Spine canvas: the models and the slots' light columns (ui/fxCommon.js); group_spine is its stacking context */
 [data-p="group_spine"] { isolation: isolate; }
 .vsr__spine { position: absolute; z-index: 1; pointer-events: none; }
 /* the card's avatar (the card operator's, maintainer decision 2026-11-28) in its 44-unit holder, and the type icon */
