@@ -146,6 +146,33 @@ test('规程: plate (name in the mode colour) | divider | character | bubble 「
   assert.doesNotMatch(src, /stephead__center|stephead__title|btn_game_detail/, `the centred title and its micro label are gone; the 本局信息 button stays out of the header (${RULE})`);
 });
 
+test('规程 with the 乌萨斯齐心团 theme: the character is the theme pack\'s char_spine_outer slot (maintainer decision 2026-11-18)', async (t) => {
+  const groups = localJson?.groups;
+  const entry = groups?.['themes/ac_n_iron']?.['prefabs.json'];
+  if (!entry || !groups?.[`season/${ACT3}/skin`]) { t.skip('no local client extract (data/local-assets.json themes/ac_n_iron, season/act3autochess/skin)'); return; }
+  const { makePack } = await import('../../public/js/ui/prefab/view.js');
+  const doc = JSON.parse(read(`public${entry.path}`));
+  const slot = doc?.slots?.char_spine_outer;
+  assert.ok(slot?.sprite, `the theme extract carries skin_config char_spine_outer as a still picture (tools/local-extract/autochess_themes.py; ${RULE} 테마)`);
+  const pack = makePack(groups, 'themes/ac_n_iron', doc);
+  await withSeason(ACT3, async () => {
+    const own = stepHeadArt(1, 'FAST', ACT3, { pack }).char;
+    assert.ok(own && own !== stepHeadArt(1, 'FAST', ACT3).char, `the worn theme draws its own character, not the default theme's (${RULE} 테마)`);
+    assert.equal(own, groups['themes/ac_n_iron'][slot.sprite]?.path, 'the picture the slot names, from the theme\'s own group');
+    for (const step of [2, 3]) assert.equal(stepHeadArt(step, 'FAST', ACT3, { pack }).char, own, `step ${step} too`);
+    assert.equal(stepHeadArt(1, 'FAST', ACT3, { pack: null }).char, '', 'while the pack loads: an empty cell, not the default theme\'s picture');
+    const pub = { modeId: 'mode_single_5', difficulty: 'NORMAL' };
+    const chain = StepChain({ step: 1, of: 3, title: '确认本局信息', pub, season: ACT3, theme: { pack } });
+    assert.equal(find(chain, 'sh-char').props.style, `--char:url("${own}")`);
+    const loading = StepChain({ step: 1, of: 3, title: '确认本局信息', pub, season: ACT3, theme: { pack: null } });
+    assert.deepEqual(parts(loading), ['sh-mode', 'sh-split', 'sh-char', 'sh-bub'], 'the cell keeps its place while the pack loads');
+    assert.equal(find(loading, 'sh-char').props.style, null);
+  });
+  await withSeason(DEFAULT_SEASON, async () => {
+    assert.equal(stepHeadArt(1, 'NORMAL', DEFAULT_SEASON, { pack }).char, null, '盟约 has no character cell, theme or not');
+  });
+});
+
 test('盟约: plate | divider | 「n/3 title」, no character or bubble — its 3/3 too (maintainer decision 2026-11-19)', async () => {
   const { startStepCount } = await import('../../public/js/ui/gameLogic.js');
   await withSeason(DEFAULT_SEASON, async () => {

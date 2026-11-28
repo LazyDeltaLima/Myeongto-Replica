@@ -11,6 +11,9 @@ import { useState } from '../../vendor/hooks.module.js';
 import { html, Button, Modal, PingPill, DifficultyTag, Countdown, MicroLabel, Icon, gradeName } from './components.js';
 import { data, localAsset } from '../data.js';
 import { seasonArt } from './seasonArt.js';
+import { settingsStore } from './settings.js';
+import { matchTheme, packSlot } from './prefab/theme.js';
+import { usePrefabPack, prefabPackUrl } from './prefab/view.js';
 import { actions } from './gameActions.js';
 import { toastError } from './toasts.js';
 import { net } from '../net.js';
@@ -223,8 +226,10 @@ const PLATE_NAME = Object.freeze({ 1: { TRAINING: 'guide' }, 2: { TRAINING: 'tra
  * header then draws its CSS stand-in). A later season (规程) reads its own extract: step 1 the stage-info view's
  * (season/<id>/stageinfo img_title_mode_<difficulty>, img_split_line, img_chat_babble), steps 2–3 the 3/3 screen's
  * (season/<id>/diychoose mode_<difficulty>; pop for step 3's bubble — the 选择策略 bar has the stage-info divider and
- * bubble), and the theme's character (season/<id>/skin img_char_spine_outer: the default theme ac_n_initial's still
- * picture, which the prefab's img_char_spine takes from the theme's skin_config `char_spine_outer`). 盟约 step 1 reads the
+ * bubble), and the theme's character: the prefab's img_char_spine takes the still picture of the worn theme's skin_config
+ * `char_spine_outer` — the default theme ac_n_initial's from season/<id>/skin img_char_spine_outer, an official theme's
+ * (乌萨斯齐心团, maintainer decision 2026-11-18) from its pack's slot (prefabs.json `slots`, ui/prefab/theme.js packSlot;
+ * '' while the pack loads: the cell keeps its place, empty). 盟约 step 1 reads the
  * EN client's (ui/outer), then the public mirror (stageInfo/*); steps 2–3 only the mirror's bandChoose/mode_*, the
  * 选择策略 screen's own sprites: ui/outer is one flat name space where the mode list's 147×40 buttons mode_normal /
  * mode_abyss took those names, and the 68-high plate's slices stretched them (maintainer report 2026-11-18). It has no
@@ -232,9 +237,11 @@ const PLATE_NAME = Object.freeze({ 1: { TRAINING: 'guide' }, 2: { TRAINING: 'tra
  * of 盟约 and step 3 of 规程 draw a flat divider (split_line without a sprite, #e4e4e4 at 0.2).
  * @param {number} step 1–3 @param {string|null|undefined} difficulty the mode's modeDifficulty (config.modes[].difficulty)
  * @param {unknown} season
+ * @param {{ pack: import('./prefab/view.js').Pack|null }|null} [theme] the official theme the match wears (its pack, null
+ *   while it loads), null for the default look
  * @returns {{ cn: boolean, plate: string|null, split: string|null, bubble: string|null, char: string|null }}
  */
-export function stepHeadArt(step, difficulty, season) {
+export function stepHeadArt(step, difficulty, season, theme = null) {
   const id = seasonOf(season);
   const cn = id !== DEFAULT_SEASON;
   const first = step === 1;
@@ -249,7 +256,8 @@ export function stepHeadArt(step, difficulty, season) {
       plate: name ? seasonArt(id, first ? 'stageinfo' : 'diychoose', first ? `img_title_mode_${name}` : `mode_${name}`) : null,
       split: step === 3 ? null : seasonArt(id, 'stageinfo', 'img_split_line'),
       bubble: step === 3 ? seasonArt(id, 'diychoose', 'pop') : seasonArt(id, 'stageinfo', 'img_chat_babble'),
-      char: seasonArt(id, 'skin', 'img_char_spine_outer'),
+      char: !theme ? seasonArt(id, 'skin', 'img_char_spine_outer')
+        : theme.pack ? packSlot(theme.pack, 'char_spine_outer')?.url || seasonArt(id, 'skin', 'img_char_spine_outer') : '',
     };
   }
   const plate = !name ? null : first ? outer(`img_title_mode_${name}`) || mirror(`stageInfo/img_title_mode_${name}`)
@@ -264,15 +272,16 @@ export function stepHeadArt(step, difficulty, season) {
  * the divider | (规程) the theme's character and the speech bubble 「n/N title」 / (盟约) 「n/N title」. The 本局信息
  * button the official bars put between the plate and the divider is left out (maintainer decision 2026-11-18). Without
  * the plate's picture, the difficulty tag. Positions and sizes in prefab units (css/screens/briefing.css .stephead__chain).
- * @param {{ step: number, of: number, title: string, pub: Pub | null | undefined, season?: unknown }} props
+ * @param {{ step: number, of: number, title: string, pub: Pub | null | undefined, season?: unknown,
+ *   theme?: { pack: import('./prefab/view.js').Pack|null } | null }} props theme: the official theme the match wears (StepHeader)
  */
-export function StepChain({ step, of, title, pub, season = data.season() }) {
+export function StepChain({ step, of, title, pub, season = data.season(), theme = null }) {
   const rules = resolveRuleset(pub?.ruleset);
   const config = data.get('config');
   const mode = pub?.modeId ? config?.modes?.[pub.modeId] : null;
   const grade = pub?.modeId ? modeGrade(pub.modeId, season) : null;
   const difficulty = grade !== null ? gradeDifficulty(grade) : pub?.difficulty || null;
-  const art = stepHeadArt(step, mode?.difficulty || difficulty, season);
+  const art = stepHeadArt(step, mode?.difficulty || difficulty, season, theme);
   const first = step === 1;
   const name = grade !== null ? gradeName(grade) : /** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty] ? t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty]) : mode?.name ? t(mode.name) : '';
   const color = /^#[0-9a-f]{6}$/i.test(mode?.color || '') ? mode.color : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty] || null;
@@ -284,7 +293,7 @@ export function StepChain({ step, of, title, pub, season = data.season() }) {
     ${plate}
     ${rules.preset !== 'classic' ? html`<span class="stephead__tags"><span class=${`rtag rtag--${rules.preset}`} data-testid="match-ruleset">${t(/** @type {Record<string, string>} */ (PRESET_LABELS)[rules.preset])}</span></span>` : null}
     <i class=${`sh-split${art.split ? '' : ' is-flat'}`} style=${art.split ? `--split:url("${art.split}")` : null} aria-hidden="true"></i>
-    ${art.cn && art.char ? html`<i class="sh-char" style=${`--char:url("${art.char}")`} aria-hidden="true"></i>` : null}
+    ${art.cn && art.char !== null ? html`<i class="sh-char" style=${art.char ? `--char:url("${art.char}")` : null} aria-hidden="true"></i>` : null}
     ${art.cn
       ? html`<span class=${`sh-bub${step === 3 ? ' is-pop' : ''}${art.bubble ? '' : ' no-art'}`} style=${art.bubble ? `--bub:url("${art.bubble}")` : null}>${num}<span class="sh-title">${title}</span></span>`
       : html`<h1 class="sh-plain">${num}<span class="sh-title">${title}</span></h1>`}
@@ -302,10 +311,16 @@ export function StepChain({ step, of, title, pub, season = data.season() }) {
 export function StepHeader({ step, of, title, pub, total, config = null, onExit }) {
   const conn = useStore((s) => s.connection, shallowEqual);
   const myId = useStore((s) => s.me.playerId);
+  // the official UI theme the match wears (ui/prefab/theme.js; screens/game.js reads it the same way): its character in the
+  // chain; a theme whose extract is missing here draws the default look, as the HUD does
+  const groups = data.get('local')?.groups;
+  const worn = matchTheme(useStore((s) => s.uiTheme, Object.is, settingsStore), data.season());
+  const wornId = worn && prefabPackUrl(groups, worn.id) ? worn.id : null;
+  const pack = usePrefabPack(groups, wornId);
   return html`<header class="stephead">
     <div class="stephead__left">
       <${ExitTile} onClick=${onExit} label=${t('离开')} ping=${conn.ping} online=${conn.status === 'online'} />
-      <${StepChain} step=${step} of=${of} title=${title} pub=${pub} />
+      <${StepChain} step=${step} of=${of} title=${title} pub=${pub} theme=${wornId ? { pack } : null} />
     </div>
     <div class="stephead__right">
       <${GuideButton} class="stephead__guide" variant="secondary" />
