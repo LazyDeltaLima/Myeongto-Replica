@@ -16,6 +16,8 @@
 //   (+ cues / sel, and sub: { [fx kind]: { cues, sel? } } — 2026-10-29, shared/skill-modes.js SKILL_SUB_MODES)
 //   deferStart: the skill's start sound is only a fallback (skill-sfx.mjs, no ON_SKILL_START) and the skill has attack /
 //   impact sounds of its own — the client plays that start sound only for a skill that ends without an attack.
+//   cast: 1 (2026-11-28, dropCastCues) — a CastSkill without a mode: `cues` sound only its cast's strike, its other attacks
+//   are the Default's.
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -443,6 +445,11 @@ export function castCues(audio, skills, cast, soundLeaf, startPaths = {}, kitBan
  * START (plan.mjs: then never held, deferStart). A kit that strikes the cast as an attack of the skill (鸿雪 S2, 塔露拉 S1) sounded
  * those banks on that attack; with the cast's cues they would sound twice. `cues: []` then: that attack sounds none (its damage
  * still sounds the skill's HIT, kd). In place; returns `modes`.
+ * 2026-11-28: such a skill switches no mode, so the attacks it runs are its mode's — the Default's (`Character.get_attack` = the
+ * current mode's `_attack`; the cast is no attack): the entry is marked `cast: 1` and its cues sound only the attack the sim
+ * names the cast's strike ('swing' 10th field 1 — a kit that strikes the cast as an attack of the skill), its other attacks the
+ * Default's cues (audioOfficial.js cueSetOf). Its role sounds (attack / on / hit, mix, grp) go: the role path then sounds the
+ * Default's, and the cast's own banks are castCues. Its `cues` is always a list (`[]`: the cast's strike sounds no attack cue).
  * @param {Record<string, any>|null} modes sfx.units[id].modes (skillModes)
  * @param {Record<string, any[]>|null} cast sfx.units[id].castCues (castCues)
  * @param {Record<string, any>} starts skill index → the start sound's leaf, for the skills whose start is the ability's START
@@ -450,9 +457,11 @@ export function castCues(audio, skills, cast, soundLeaf, startPaths = {}, kitBan
  */
 export function dropCastCues(modes, cast, starts, owned) {
   for (const [i, m] of Object.entries(modes || {})) {
-    if (!Array.isArray(m?.cues) || !owned(Number(i))) continue;
+    if (!m || typeof m !== 'object' || !owned(Number(i))) continue;
     const drop = new Set([...(cast?.[i] ?? []).map((c) => JSON.stringify(c.u)), ...(starts[i] != null ? [JSON.stringify(starts[i])] : [])]);
-    if (drop.size) m.cues = m.cues.filter((c) => !drop.has(JSON.stringify(c?.u)));
+    m.cues = (Array.isArray(m.cues) ? m.cues : []).filter((c) => !drop.has(JSON.stringify(c?.u)));
+    for (const k of ['attack', 'on', 'hit', 'mix', 'grp', 'noHit']) delete m[k];
+    m.cast = 1;
   }
   return modes;
 }

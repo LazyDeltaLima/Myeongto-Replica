@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { AudioManager, kitHitKey } from '../public/js/audio.js';
 import { castCuesOf } from '../public/js/audioOfficial.js';
 import { indexAudio } from '../tools/assets/audio.mjs';
-import { castCues, loadSkillCast } from '../tools/assets/skill-mode-sfx.mjs';
+import { castCues, dropCastCues, loadSkillCast } from '../tools/assets/skill-mode-sfx.mjs';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { skillStartSounds } from '../tools/assets/skill-sfx.mjs';
 
@@ -105,6 +105,86 @@ describe('castCues: a CastSkill\'s own ability banks', () => {
       assert.ok(!units[id].modes[i].deferStart, `${id} S${i + 1}: its START start sound sounds as it casts`);
     }
     assert.ok(units.char_245_cello.modes[0].deferStart, '塑心 S1: an ON fallback start still waits (not the ability\'s START)');
+  });
+
+  // 2026-11-28: such a skill switches no mode, so the attacks it runs are the Default's (`Character.get_attack` = the current
+  // mode's `_attack`); only the attack a kit strikes the cast as (the sim's 'swing' 10th field 1) keeps the entry's cues
+  test('a CastSkill without a mode is marked `cast` and loses its role sounds (the builder, every such entry of the manifest)', () => {
+    const leaf = (u) => ({ u, at: 'a' });
+    const modes = { 0: { cues: [leaf('x'), leaf('y')], attack: 'x', on: 'y', hit: 'z', grp: { attack: 'g' }, mix: { attack: {} }, deferStart: true }, 1: { cues: [leaf('m')], attack: 'm' } };
+    dropCastCues(modes, { 0: [{ u: 'x', at: 'a' }] }, {}, (i) => i === 0);
+    assert.deepEqual(modes[0], { cues: [leaf('y')], deferStart: true, cast: 1 }, 'cast: 1, the cast\'s cue out, no attack / on / hit / grp / mix');
+    assert.deepEqual(modes[1], { cues: [leaf('m')], attack: 'm' }, 'a skill with a mode keeps its entry');
+    const bare = { 0: { attack: 'x' } };
+    dropCastCues(bare, null, {}, () => true);
+    assert.deepEqual(bare[0], { cues: [], cast: 1 }, 'no cue list of its own: [] (its cast\'s strike sounds no attack cue)');
+    const units = manifest.audio.sfx.units;
+    let n = 0;
+    for (const [id, u] of Object.entries(units)) for (const [i, m] of Object.entries(u.modes || {})) {
+      if (!m?.cast) continue;
+      n++;
+      assert.ok(Array.isArray(m.cues), `${id} S${+i + 1}: a cue list`);
+      for (const k of ['attack', 'on', 'hit', 'grp', 'mix', 'noHit']) assert.ok(!(k in m), `${id} S${+i + 1}: no ${k} — its other attacks are the Default's`);
+    }
+    assert.ok(n >= 30, `the CastSkills without a mode carry the mark (${n})`);
+    for (const [id, i] of [['char_1040_blaze2', 0], ['char_4244_tocka', 0], ['char_4146_nymph', 1], ['char_4055_bgsnow', 1], ['char_4247_oxi', 0]]) assert.equal(units[id].modes[i].cast, 1, `${id} S${i + 1}`);
+    assert.ok(!units.char_1040_blaze2.modes[1].cast, '烛煌 S2 switches to its mode: no mark');
+  });
+
+  test('the manager: during 烛煌 S1 an attack sounds the Default\'s cues; the strike the sim names the cast\'s sounds none of them', () => {
+    const a = manager();
+    a.setFieldUnits([{ id: 1, kind: 'op', side: 'ally', spine: 'char_1040_blaze2', defId: 'char_1040_blaze2', skillIndex: 0 }, { id: 2, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' }]);
+    a.handleBattleEvents([['skill', 1, 1]]);
+    a.played.length = 0;
+    a.handleBattleEvents([['swing', 1, 0.3, 'none'], ['atk', 1, 2, 'none'], ['dmg', 2, 100, 'phys', 0, 1]]);
+    assert.deepEqual(a.played.map((p) => p.f).filter((f) => /hcnsrfr/.test(f)), ['p_atk_hcnsrfr_n.mp3', 'p_imp_hcnsrfr_n.mp3'], 'a normal attack while S1 runs');
+    a.played.length = 0;
+    a.handleBattleEvents([['swing', 1, 0.3, 'none', 0, null, 0, 0, null, 1], ['atk', 1, 2, 'none'], ['dmg', 2, 100, 'phys', 0, 1]]);
+    assert.deepEqual(a.played.map((p) => p.f).filter((f) => /hcnsrfr_n/.test(f)), [], 'the cast\'s strike: none of the Default\'s');
+    // 烛煌 S2 switches to its mode: its attacks keep sounding that mode's
+    a.handleBattleEvents([['skill', 1, 0]]);
+    a.setFieldUnits([{ id: 1, kind: 'op', side: 'ally', spine: 'char_1040_blaze2', defId: 'char_1040_blaze2', skillIndex: 1 }, { id: 2, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' }]);
+    a.handleBattleEvents([['skill', 1, 1]]);
+    a.played.length = 0;
+    a.handleBattleEvents([['swing', 1, 0.3, 'none'], ['atk', 1, 2, 'none']]);
+    assert.deepEqual(a.played.map((p) => p.f).filter((f) => /hcnsrfr/.test(f)), ['p_atk_hcnsrfr_h.mp3']);
+  });
+
+  test('real match path: 妮芙 S2 — the attack it waits for carries the 10th field, sounds no attack cue; her other attacks the Default\'s', async () => {
+    const { makeMatch, give, legalTileFor } = await import('./match/harness.js');
+    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
+    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
+    h.toPrep(4);
+    const m = h.m, ps = h.ps('p_0');
+    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    give(m, ps, 'chess_char_5_22_a', 'board', legalTileFor(m, ps, 'chess_char_5_22_a'));
+    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
+    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    b.start();
+    m.dispose?.();
+    const nymph = b.allyUnits.find((u) => u.def?.charId === 'char_4146_nymph');
+    assert.ok(nymph, 'she is on the field');
+    const a = manager();
+    a.setFieldUnits([{ id: nymph.id, kind: 'op', side: 'ally', spine: 'char_4146_nymph', defId: 'chess_char_5_22_a', skillIndex: 1 }, ...b.enemies.map((e) => ({ id: e.id, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' }))]);
+    let casts = 0, normal = 0, on = false;
+    while (!b.finished && b.time < 150 && (casts < 1 || normal < 2)) {
+      b.step();
+      const ev = b.drainEvents();
+      for (const x of ev) {
+        if (x[0] === 'spawn' && x[1]?.side === 'enemy') a.handleBattleEvents([x]);
+        if (x[1] !== nymph.id) continue;
+        if (x[0] === 'skill') on = !!x[2];
+        if (x[0] !== 'swing') { if (x[0] === 'skill') a.handleBattleEvents([x]); continue; }
+        a.played.length = 0;
+        a.handleBattleEvents([x]);
+        const starts = a.played.map((p) => p.f).filter((f) => f === 'p_atk_scbslck_n.mp3');
+        if (x[9] === 1) { casts++; assert.ok(on && nymph.skill.pending, 'only the attack S2 waits for'); assert.deepEqual(starts, [], 'the cast\'s strike: no Default START'); }
+        else { normal++; assert.deepEqual(starts, ['p_atk_scbslck_n.mp3'], 'a normal attack: the Default START'); }
+      }
+    }
+    assert.ok(casts >= 1 && normal >= 2, `her S2 was cast as an attack (${casts}) beside normal attacks (${normal})`);
   });
 
   test('the manager: 冻河 S1 — START as it casts, ON and the ally\'s HIT at the strike, once', () => {

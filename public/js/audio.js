@@ -1987,12 +1987,16 @@ export class AudioManager {
    * The swing of tracked unit `su` (id `id`) as it starts — its mode's cue set, the ability (melee 'combat' / ranged
    * 'attack') and the group child it sounds (audioOfficial.js pickVariant) — or null without cues (the role path).
    * `kind` = the swing / strike's projectile kind ('none' = a melee strike); `signal` = the child ability the sim says took
-   * the swing ('swing' 9th field: an AbilityFirstSucceedGroup's, pickVariant `first`).
+   * the swing ('swing' 9th field: an AbilityFirstSucceedGroup's, pickVariant `first`). `cast`: the swing is the strike of the
+   * skill's cast (the sim's 'swing' 10th field) — 2026-11-28, docs/rules/audio.md 「스킬 시전 능력 소리」: a CastSkill without a
+   * mode (`modes[i].cast`) switches none, so only that strike sounds its entry's cues and its other attacks the Default's.
    * @param {SoundUnit} su @param {string} kind @param {number} now @param {number} [windup] @param {string | null} [signal]
+   * @param {boolean} [cast]
    */
-  _swingOf(su, kind, now, windup = 0, signal = null) {
+  _swingOf(su, kind, now, windup = 0, signal = null, cast = false) {
     const ue = this.getManifest()?.audio?.sfx?.units?.[su.def];
     const mode = su.skillOn ? su.skillIndex : null;
+    const own = Number.isInteger(mode) && !!ue?.modes?.[/** @type {number} */ (mode)]?.cast && !cast;   // (the Default's set: its key 'd')
     // an enemy in another prefab mode (enemyMode): that mode's attack signals
     const em = Number.isInteger(su.emode) && su.emode > 0 ? ue?.em?.[su.emode] : null;
     // 2026-10-11: a summon in a named prefab mode (tokenModeName: 뮤엘시스's 流形 after its copy)
@@ -2003,7 +2007,7 @@ export class AudioManager {
     const hm = !em && !tm && typeof su.hform === 'string' && Number.isInteger(su.skillIndex) ? ue?.hm?.[su.skillIndex]?.[su.hform] : null;
     const set = em && Array.isArray(em.cues) ? { cues: em.cues, sel: em.sel, mode: true }
       : tm && Array.isArray(tm.cues) ? { cues: tm.cues, sel: tm.sel, mode: false }
-        : hm && Array.isArray(hm.cues) ? { cues: hm.cues, sel: hm.sel, mode: true } : cueSetOf(ue, mode, su.skillOn ? su.sub : null);
+        : hm && Array.isArray(hm.cues) ? { cues: hm.cues, sel: hm.sel, mode: true } : cueSetOf(ue, own ? null : mode, su.skillOn ? su.sub : null);
     if (!set) return null;
     const melee = kind === 'none' || kind == null;
     const ab = cueAbility(set, melee);
@@ -2674,7 +2678,7 @@ export class AudioManager {
           // 2026-10-30: a talent ability cast in place of the attack (9th field) — its own START, none of the attack's cues
           const tsk = e.length > 8 ? talentSwingKeys(su.def, e[8]) : null;
           if (tsk) { su.sw = null; for (const k of tsk) this._kitSound(k); continue; }
-          su.sw = this._swingOf(su, e[3], now, e[2], e.length > 8 ? e[8] : null);
+          su.sw = this._swingOf(su, e[3], now, e[2], e.length > 8 ? e[8] : null, e[9] === 1);
           if (su.sw) this._swingCues(su, su.sw, 's');
           this._kitSound(signalAttackKey(su, 's', e[3] === 'none' || e[3] == null)); // 2026-10-10: its buff's swing sound
           continue;

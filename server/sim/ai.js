@@ -302,6 +302,15 @@ function tickAlly(b, u, dt) {
       u.atkSpellExit = b.time + action + (attackClipOf(u)?.esc ?? 0);
     }
   }
+  // the 10th field 1: this attack is the one an instant / charges skill waits for (`pending` — its kit strikes the skill's
+  // cast as an attack: 鸿雪 S2, 塔露拉 S1, 塑心 S1, 妮芙 S2); the fields before it are filled (base, null, combat, first, signal).
+  // A display field: the view sounds that strike as the cast's, a CastSkill without a mode's other attacks as the Default's
+  // (public/js/audio.js, docs/rules/audio.md 「스킬 시전 능력 소리」)
+  if (prof.isSkill && sk && sk.active && !sk.isTimed && sk.pending) {
+    const pad = [base, null, combat, fa, null];
+    while (swingEv.length < 9) swingEv.push(pad[swingEv.length - 4]);
+    swingEv.push(1);
+  }
   b._ev(swingEv);
   noteAttackEnd(b, u);   // (the last cast's end, this tick)
   u.atkCast = true;

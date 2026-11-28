@@ -529,7 +529,8 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     // 2026-10-29, docs/rules/audio.md 「스킬 시전 능력 소리」: a CastSkill's own ability signals (skill-mode-sfx.mjs castCues)
     const cc = castCues(audio, (o.skills || []).filter((k) => idx.includes(k.index)), skillCast, soundLeaf, skillPaths, kitBanks);
     if (cc) u.castCues = cc;
-    // 2026-11-28: a CastSkill without a mode keeps those banks (and its START start sound) out of its skill's attack cues
+    // 2026-11-28: a CastSkill without a mode keeps those banks (and its START start sound) out of its skill's attack cues, which
+    // sound only its cast's strike (`cast: 1`) — its other attacks are the Default's
     const ownCast = (o.skills || []).filter((k) => idx.includes(k.index) && skillCast[k.skillId]?.cls === 'cast' && !(info && skillModeIndex(info.modes, k.index, info.skillMode) > 0));
     if (modes && ownCast.length) {
       dropCastCues(modes, cc, Object.fromEntries(ownCast.filter((k) => castStart(k.skillId)).map((k) => [String(k.index), skillSfx[String(k.index)]])), (i) => ownCast.some((k) => k.index === i));
