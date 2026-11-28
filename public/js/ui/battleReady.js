@@ -23,10 +23,12 @@
 // facing left; the leader drawn in front. A Spine that has not loaded 2 s after the screen opened stays out
 // (_spineLoadTimeout): its slot keeps only its light column.
 //
-// The Spine slots' light columns (RawImages with the UI-Fx-Common material) are the shader itself, drawn in the Spine
-// canvas between each slot's model (ui/fxCommon.js); the state's other shader layers are approximated in CSS (paintOf
-// below; sizes and places are the prefab's), and the scene behind the state (group_common_bg, the previous screen) is a
-// dark teal field.
+// Every graphic under the name cards is drawn with its official material (ui/uiMaterial.js: the shaders' own
+// arithmetic) — the Spine slots' light columns in the Spine canvas between each slot's model, and all of
+// group_common_bg, group_bg and group_chain_line (the mattes, stripe, terrain, rings, Rhodes logo, glows, chain lines) in
+// one backdrop canvas below the cards, in the prefab's order (their divs stay for the layout, unpainted). That canvas
+// first lays a dark teal field (VS_BACKDROP) for the scene behind the state (the previous screen in the client), so its
+// additive layers add to what lies under them as the official ones do.
 // [ASSUMED·CN: the card list's spacing is the prefab's 59 units; the official capture shows ≈ 56.9 — not explained]
 // Card names on a short screen (maintainer decision 2026-11-28): never under NAME_MIN_PX, grown upwards off the dots
 // row, the box widening away from its aligned side so a 12-character name is not cut.
@@ -38,7 +40,7 @@ import { useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { data, localAsset } from '../data.js';
 import { avatarUrl, spineEntry, loadSpineData } from '../assets.js';
 import { evalCurve, sampleClip, rectOf, canvasFit, setter } from './clipFilm.js';
-import { fxCommonParams, fxLayer, fxTextures } from './fxCommon.js';
+import { graphicMaterial, materialTextures, radialLayer, uiLayer } from './uiMaterial.js';
 import { reducedMotion } from './device.js';
 import { settingsStore } from './settings.js';
 import { factionTypes } from './gameLogic/enemies.js';
@@ -52,7 +54,8 @@ import { playerName } from '../../../shared/botNames.js';
 import { t } from '../../../shared/i18n.js';
 /** @import { ClipCurve, CurveKey, KeyValue, ClipValues, StyleKey } from './clipFilm.js' */
 /** @import { CardEntry } from '../../../shared/cardOperators.js' */
-/** @import { FilmMaterial, FilmSprite, FxLayer } from './fxCommon.js' */
+/** @import { FilmMaterial, FilmSprite } from './fxCommon.js' */
+/** @import { UiLayer, UiMat } from './uiMaterial.js' */
 
 /**
  * The film files of this screen (season_ui.py screen_film), the fields read.
@@ -104,6 +107,28 @@ export const VS_BACK = { dx: 50, dy: 100, k: 0.8 };
 /** The players' card list's VerticalLayoutGroup: padding top 21, left 5, spacing −1 → 59 a row (cards 206 × 60). */
 const LIST_TOP = 21, LIST_LEFT = 5, ROW = 59, CARD_W = 206, CARD_H = 60;
 const PLAYER_SPINE = /^group_spine\/group_player\/root_(\d)$/, ENEMY_SPINE = /^group_spine\/group_enemy\/root_(\d)$/;
+/** @param {string} h #rrggbb @returns {number[]} rgb 0–1 */
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+/**
+ * The dark teal field behind the state (③: the client shows the previous screen there): an elliptical gradient, radii
+ * 120 % × 90 % of the screen about (55 %, 45 %) — the backdrop canvas draws it (uiMaterial.js radialLayer), the page's
+ * CSS (VS_BACKDROP_CSS) is the same gradient under it while that canvas is not there.
+ */
+export const VS_BACKDROP = { at: [0.55, 0.45], r: [1.2, 0.9], stops: [{ at: 0, hex: '#16302a' }, { at: 0.45, hex: '#12231f' }, { at: 1, hex: '#0e1816' }]
+  .map((x) => ({ ...x, rgb: hexRgb(x.hex) })) };
+export const VS_BACKDROP_CSS = `radial-gradient(${VS_BACKDROP.r[0] * 100}% ${VS_BACKDROP.r[1] * 100}% at ${VS_BACKDROP.at[0] * 100}% ${VS_BACKDROP.at[1] * 100}%, `
+  + `${VS_BACKDROP.stops.map((x) => `${x.hex} ${x.at * 100}%`).join(', ')})`;
+
+/**
+ * The state film's graphics the backdrop canvas draws (header): every Image under the top-level nodes before
+ * group_name_card (group_common_bg, its two mattes, group_bg, group_chain_line), in the film's order — the order Unity
+ * draws them.
+ * @param {readonly VsNode[]} nodes @returns {VsNode[]}
+ */
+export function vsBackdropNodes(nodes) {
+  const stop = nodes.findIndex((n) => n.p === 'group_name_card');
+  return nodes.slice(0, Math.max(0, stop)).filter((n) => n.p && n.img);
+}
 
 // ---- who is drawn (pure) --------------------------------------------------------------------------------------------
 
@@ -240,15 +265,15 @@ function loadImg(url) {
   return rec.p;
 }
 
-/** The sprites a film draws (the stripe's tile, the textures of the shader-drawn RawImages too). @param {VsFilm} f */
+/** The sprites a film draws and the textures its materials read. @param {VsFilm} f */
 function spritesOf(f) {
   /** @type {Set<string>} */
   const out = new Set();
   for (const n of f.nodes) {
     if (n.img?.sprite) out.add(n.img.sprite);
-    if (n.img?.mat === 'm_stripeline') out.add('tex_bg_stripe_repeat');
-    const fx = n.raw ? fxCommonParams(f, n.raw.mat) : null;
-    if (fx) for (const t of fxTextures(fx)) out.add(t);
+    const g = n.img || n.raw;
+    const m = g?.mat ? graphicMaterial(f, g, !n.img) : null;
+    if (m) for (const t of materialTextures(m)) out.add(t);
   }
   return out;
 }
@@ -317,9 +342,10 @@ export function whenBattleReady(fn) {
 // screen (takeWarmApp); the parsed models stay in PIXI.Assets, so the screen's own loads find them.
 
 /**
- * The renderer made ahead and the slots' models built for it (in slotEntries order, null where none), until a screen
- * takes them (any: the PIXI.Application and pixi-spine Spines of the classic-script global).
- * @typedef {{ app: any, spines: ({ skel: string, sp: any } | null)[] }} VsWarm  any: classic-script PIXI objects
+ * The renderers made ahead — the Spine canvas's with the slots' models built for it (in slotEntries order, null where
+ * none), and the backdrop canvas's — until a screen takes them (any: the PIXI.Applications and pixi-spine Spines of the
+ * classic-script global).
+ * @typedef {{ app: any, bg: any, spines: ({ skel: string, sp: any } | null)[] }} VsWarm  any: classic-script PIXI objects
  */
 /** @type {Promise<VsWarm> | null} */
 let warmApp = null;
@@ -402,7 +428,7 @@ export async function prewarmBattleReady(players, pub, gd, season, myId) {
   const entries = slotEntries(model, vsSkin(gate, myId));
   const P = await ensurePixi();
   if (warmKey !== key) return;
-  const appP = warmApp || (warmApp = Promise.resolve().then(() => ({ app: newApp(P), spines: [] })));
+  const appP = warmApp || (warmApp = Promise.resolve().then(() => ({ app: newApp(P), bg: newApp(P), spines: [] })));
   const got = await appP;
   /** @type {VsWarm['spines']} */
   const spines = [];
@@ -424,13 +450,22 @@ export async function prewarmBattleReady(players, pub, gd, season, myId) {
   const { app } = got;
   app.renderer.resize(innerWidth, innerHeight);
   for (const s of spines) if (s) app.stage.addChild(s.sp);
-  // and the slots' light columns once (fxCommon.js): their shader is compiled and their textures go up here
+  // and the slots' light columns once (uiMaterial.js): their shader is compiled and their textures go up here
   const vsFilms = /** @type {VsFilms} */ (films);
   for (const film of [vsFilms.player, vsFilms.enemy]) {
-    for (const l of fxLayersOf(P, film)) { l.layer.set(0, 0, 1, 1, [1, 1, 1, 0], null, 0); app.stage.addChild(l.layer.mesh); }
+    for (const l of rawLayersOf(P, film)) { l.layer.set(UNIT_Q, CLEAR, 0, null, 1, 1); app.stage.addChild(l.layer.mesh); }
   }
   app.render();
   app.stage.removeChildren();
+  // the backdrop canvas the same way: its every material's stage compiled, its pictures on its GPU, its size set
+  got.bg.renderer.resize(innerWidth, innerHeight);
+  got.bg.stage.addChild(radialLayer(P, VS_BACKDROP).mesh);
+  for (const l of backdropLayersOf(P, vsFilms.state, vsBackdropNodes(vsFilms.state.nodes))) {
+    l.layer.set(UNIT_Q, CLEAR, 0, null, 1, 1);
+    got.bg.stage.addChild(l.layer.mesh);
+  }
+  got.bg.render();
+  got.bg.stage.removeChildren();
 }
 
 /** The store watch's warmer: a 规程 match in a step before BATTLE_CHECK, once the game data is in. @param {import('../store.js').AppState} s */
@@ -456,9 +491,9 @@ const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 const parentOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 
 /**
- * One node's Image / Text, under its children: what the prefab and its material say; the Image shader layers in CSS
- * (header). Static styles once, the colour's per-frame part through a setter. (The RawImages — the Spine slots' light
- * columns — are drawn in the Spine canvas: fxCommon.js.)
+ * One node's plain Image under its children, in CSS (the name cards, the title's decoration, 正在连接): its sprite
+ * tinted by its colour. Static styles once, the colour's per-frame part through a setter. (The graphics under the name
+ * cards and the Spine slots' light columns are drawn in the canvases with their materials: uiMaterial.js.)
  * @param {VsNode} n @param {HTMLDivElement} layer @param {(name: string) => string | null} sprite
  * @returns {null | ((c: number[]) => void)}
  */
@@ -472,84 +507,31 @@ function paintOf(n, layer, sprite) {
   /** @param {string} u @param {number[]} c */
   const tint = (u, c) => { st.webkitMaskImage = st.maskImage = u; st.webkitMaskSize = st.maskSize = '100% 100%'; set('backgroundColor', rgb(c)); };
   layer.className = 'vsr__i';
-  switch (img.mat) {
-    case 'm_wipe_black_matte': // the dissolve wipe as a plain fade
-      st.background = '#000';
-      return (c) => set('opacity', String(c[3]));
-    case 'm_stripeline': { // tex_bg_stripe_repeat tiled (12 × 296 units)
-      const tile = sprite('tex_bg_stripe_repeat');
-      if (tile) { st.backgroundImage = `url("${tile}")`; st.backgroundSize = '12px 296px'; st.backgroundRepeat = 'repeat-x'; }
-      return (c) => set('opacity', String(+clamp(c[3] * 1.6).toFixed(4)));
-    }
-    case 'm_terrain_1': // the contour map in the material's teal; the vertex colour drives only the dissolve
-      if (pic) tint(pic, [0.094, 0.737, 0.588]);
-      st.opacity = '0.62';
-      return null;
-    case 'm_wipe_circle_big': // tex_bg_mask's profile round the circle: a soft teal band
-      return (c) => {
-        const k = c[3] / 0.12;
-        set('background', `radial-gradient(circle closest-side,transparent 61%,rgba(24,188,150,${+(0.2 * k).toFixed(3)}) 63%,`
-          + `rgba(24,188,150,${+(0.34 * k).toFixed(3)}) 70%,rgba(24,188,150,${+(0.16 * k).toFixed(3)}) 74.5%,transparent 76%)`);
-      };
-    case 'm_wipe_circle': // a burst ring's outer band: a thin circle line
-      st.borderRadius = '50%';
-      return (c) => { set('boxShadow', `inset 0 0 0 1.4px ${rgba(c)}`); /* the colour's own alpha too: a faint line */ set('opacity', String(+clamp(c[3] * 4).toFixed(4))); };
-    case 'chain_line': // the line out of a chain dot, fading (basicmask_02; vertex G = the dissolve threshold)
-      st.background = 'linear-gradient(to left,rgba(73,214,176,.85),rgba(73,214,176,.35) 55%,rgba(73,214,176,0))';
-      return (c) => set('opacity', String(+clamp((1 - c[1]) * 2).toFixed(4)));
-    case 'chain_line_fx':
-      st.background = 'linear-gradient(to left,rgba(120,240,210,.35),rgba(73,214,176,0) 70%)';
-      layer.classList.add('vsr__i--add');
-      return (c) => set('opacity', String(+clamp((1 - c[1]) * 2).toFixed(4)));
-    case 'm_wipe_circle_polar': // bg_ring through a polar wipe: whole, at the colour's alpha
-    case 'm_wipe_rhodes':
-      if (pic) st.backgroundImage = pic;
-      return (c) => set('opacity', String(+c[3].toFixed(4)));
-    case 'm_wipe_rhodes_glow': case 'm_wipe_rhodes_outline':
-      if (pic) st.backgroundImage = pic;
-      layer.classList.add('vsr__i--add');
-      return (c) => set('opacity', String(+c[3].toFixed(4)));
-    case 'm_wipe_out_glow': // an expanding outer band in the material's teal
-      layer.classList.add('vsr__i--add');
-      return (c) => set('background', `radial-gradient(circle closest-side,transparent 48%,rgba(0,199,137,${+(0.5 * c[3]).toFixed(3)}) 58%,`
-        + `rgba(0,199,137,${+(0.2 * c[3]).toFixed(3)}) 66%,transparent 72%)`);
-    case 'm_wipe_rhodes_add': case 'm_add': case 'm_add2':
-      layer.classList.add('vsr__i--add');
-      return (c) => {
-        if (pic && isWhite(c)) set('backgroundImage', pic); else if (pic) tint(pic, c);
-        set('opacity', String(+c[3].toFixed(4)));
-      };
-    default:
-      if (!pic) {
-        if (/(avatar_holder|icon_enemy)$/.test(n.p)) return null; // filled by the screen (the avatar, the type icon)
-        return (c) => set('background', rgba(c));
-      }
-      if (img.type === 2) { st.backgroundImage = pic; st.backgroundRepeat = 'repeat'; st.backgroundSize = 'auto'; }
-      return (c) => {
-        if (img.type !== 2) { if (isWhite(c)) set('backgroundImage', pic); else tint(pic, c); }
-        set('opacity', String(+c[3].toFixed(4)));
-      };
+  if (!pic) {
+    if (/(avatar_holder|icon_enemy)$/.test(n.p)) return null; // filled by the screen (the avatar, the type icon)
+    return (c) => set('background', rgba(c));
   }
+  if (img.type === 2) { st.backgroundImage = pic; st.backgroundRepeat = 'repeat'; st.backgroundSize = 'auto'; }
+  return (c) => {
+    if (img.type !== 2) { if (isWhite(c)) set('backgroundImage', pic); else tint(pic, c); }
+    set('opacity', String(+c[3].toFixed(4)));
+  };
 }
 
 /**
- * A slot film's RawImages drawn with their UI-Fx-Common material (fxCommon.js), in the prefab's order, each with the
+ * A slot film's RawImages drawn with their UI-Fx-Common material (uiMaterial.js), in the prefab's order, each with the
  * clip key that moves its base texture's v offset (UIRawImageMatAnimWrapper: the texture property named _BaseTex — the
  * wrapper sets the material's texture offset from it). A material this cannot draw is left out, said once.
  * @param {any} P PIXI (any: the classic-script global) @param {VsFilm} film
- * @returns {{ n: VsNode, layer: FxLayer, offY: string | null }[]}
+ * @returns {{ n: VsNode, layer: UiLayer, offY: string | null }[]}
  */
-function fxLayersOf(P, film) {
-  /** @type {{ n: VsNode, layer: FxLayer, offY: string | null }[]} */
+function rawLayersOf(P, film) {
+  /** @type {{ n: VsNode, layer: UiLayer, offY: string | null }[]} */
   const out = [];
   for (const n of film.nodes) {
     if (!n.raw) continue;
-    const prm = fxCommonParams(film, n.raw.mat);
-    const layer = prm ? fxLayer(P, prm, vsImage) : null;
-    if (!layer) {
-      if (!fxWarned.has(n.raw.mat ?? '')) { fxWarned.add(n.raw.mat ?? ''); console.warn('[battle-ready] not drawn:', n.p, n.raw.mat); }
-      continue;
-    }
+    const layer = drawnLayer(P, film, n, n.raw, true);
+    if (!layer) continue;
     const w = n.scripts?.find((c) => c.class === 'Torappu.UI.UIRawImageMatAnimWrapper')?.fields || {};
     const k = [1, 2, 3, 4, 5].find((i) => {
       const tp = /** @type {{ name?: unknown, enable?: unknown } | undefined} */ (w[`_textureProperty${i}`]);
@@ -559,8 +541,41 @@ function fxLayersOf(P, film) {
   }
   return out;
 }
+
+/**
+ * The backdrop canvas's layers (vsBackdropNodes), in their order; a graphic this cannot draw is left out, said once.
+ * @param {any} P PIXI (any: the classic-script global) @param {VsFilm} film @param {readonly VsNode[]} nodes
+ * @returns {{ n: VsNode, layer: UiLayer }[]}
+ */
+function backdropLayersOf(P, film, nodes) {
+  /** @type {{ n: VsNode, layer: UiLayer }[]} */
+  const out = [];
+  for (const n of nodes) {
+    const layer = n.img ? drawnLayer(P, film, n, n.img, false) : null;
+    if (layer) out.push({ n, layer });
+  }
+  return out;
+}
+
+/**
+ * A graphic's layer with its material (uiMaterial.js), or null — said once per material — when that is not drawn.
+ * @param {any} P PIXI (any: the classic-script global) @param {VsFilm} film @param {VsNode} n
+ * @param {VsImage | VsRaw} g @param {boolean} raw the Spine canvas's RawImage (it lies over the page)
+ * @returns {UiLayer | null}
+ */
+function drawnLayer(P, film, n, g, raw) {
+  const m = graphicMaterial(film, g, raw);
+  const layer = m ? uiLayer(P, m, vsImage, raw) : null;
+  if (!layer) {
+    const key = g.mat ?? `${n.p}`;
+    if (!fxWarned.has(key)) { fxWarned.add(key); console.warn('[battle-ready] not drawn:', n.p, g.mat ?? '(no material)'); }
+  }
+  return layer;
+}
 /** @type {Set<string>} */
 const fxWarned = new Set();
+/** The unit quad as is (a pixel at the corner) and a clear colour: the draws ahead that compile a stage. */
+const UNIT_Q = [1, 0, 0, 1, 0, 0], CLEAR = [1, 1, 1, 0];
 
 /**
  * Where a slot's model goes among its drawn RawImages: after those before root_spine in the prefab.
@@ -572,17 +587,41 @@ export const spineIndex = (film, drawn) => {
 };
 
 /**
- * One laid-out node.
+ * One laid-out node: its div, its box on the stage (x, y, w, h — its rect, before any transform), and what the canvases
+ * draw it from — `m` its matrix on the stage (node units, y down, from its rect's top left: x' = m0 x + m2 y + m4,
+ * y' = m1 x + m3 y + m5; its rotations and scales and its parents' included), `ga` its CanvasGroups' alpha (its own and
+ * its parents', multiplied), `vc` its Graphic's colour, `seen` the update that last laid it out (a node in a hidden
+ * subtree keeps an older one).
  * @typedef {{ n: VsNode, el: HTMLDivElement, layer: HTMLDivElement | null, set: (k: StyleKey, v: string) => void,
- *   paint: null | ((c: number[]) => void), kids: VsRec[], x: number, y: number, w: number, h: number }} VsRec
+ *   paint: null | ((c: number[]) => void), kids: VsRec[], x: number, y: number, w: number, h: number,
+ *   m: Float64Array, ga: number, vc: number[], seen: number }} VsRec
  */
+
+/**
+ * A node's matrix on the stage (VsRec `m`): its parent's `pm` × its div's transform — placed at its rect, rotated by
+ * the Unity z angle `deg` (counter-clockwise, y up: clockwise −deg on the y-down page) then scaled, both about its pivot.
+ * @param {ArrayLike<number>} pm @param {{ left: number, top: number, w: number, h: number }} r its rect in the parent's box
+ * @param {number[]} piv @param {number} deg @param {number} sx @param {number} sy @param {Float64Array} out
+ * @returns {Float64Array} out
+ */
+export function vsNodeMatrix(pm, r, piv, deg, sx, sy, out) {
+  const rad = (-deg * Math.PI) / 180, cs = Math.cos(rad), sn = Math.sin(rad);
+  const la = cs * sx, lb = sn * sx, lc = -sn * sy, ld = cs * sy;
+  const qx = piv[0] * r.w, qy = (1 - piv[1]) * r.h;
+  const le = r.left + qx - (la * qx + lc * qy), lf = r.top + qy - (lb * qx + ld * qy);
+  const a = pm[0] * la + pm[2] * lb, b = pm[1] * la + pm[3] * lb, c = pm[0] * lc + pm[2] * ld, d = pm[1] * lc + pm[3] * ld;
+  const e = pm[0] * le + pm[2] * lf + pm[4], f = pm[1] * le + pm[3] * lf + pm[5];
+  out[0] = a; out[1] = b; out[2] = c; out[3] = d; out[4] = e; out[5] = f;
+  return out;
+}
 
 /**
  * One prefab instance as nested divs under `host`; update(t, pw, ph, ox, oy) lays it out at clip second t in a parent
  * box pw × ph whose top left is (ox, oy) on the stage, and keeps each node's stage box (x, y, w, h).
  * @param {VsFilm} film @param {HTMLElement} host @param {(name: string) => string | null} sprite
+ * `bare` names the nodes a canvas draws: their divs stay unpainted.
  * @param {{ clip?: string, loops?: { clip: string, prefix: string, period: number }[], hide?: (p: string) => boolean,
- *   flat?: (p: string) => boolean, text?: (p: string) => string | null, nameMin?: () => number,
+ *   flat?: (p: string) => boolean, text?: (p: string) => string | null, nameMin?: () => number, bare?: (p: string) => boolean,
  *   box?: (p: string, r: { left: number, top: number, w: number, h: number }) => { left: number, top: number, w: number, h: number } | null }} [opts]
  */
 function instance(film, host, sprite, opts = {}) {
@@ -595,7 +634,7 @@ function instance(film, host, sprite, opts = {}) {
     el.className = 'vsr__n';
     el.dataset.p = n.p || '<root>';
     let layer = null, paint = null;
-    if (n.img) {
+    if (n.img && !opts.bare?.(n.p)) {
       layer = document.createElement('div');
       paint = paintOf(n, layer, sprite);
       el.append(layer);
@@ -611,7 +650,8 @@ function instance(film, host, sprite, opts = {}) {
       el.append(layer);
     }
     /** @type {VsRec} */
-    const rec = { n, el, layer, set: setter(el), paint, kids: [], x: 0, y: 0, w: 0, h: 0 };
+    const rec = { n, el, layer, set: setter(el), paint, kids: [], x: 0, y: 0, w: 0, h: 0, m: new Float64Array([1, 0, 0, 1, 0, 0]), ga: 1,
+      vc: [1, 1, 1, 1], seen: 0 };
     const parent = n.p ? byPath.get(parentOf(n.p)) : null;
     if (parent) { parent.kids.push(rec); parent.el.append(el); } else { roots.push(rec); host.append(el); }
     byPath.set(n.p, rec);
@@ -624,11 +664,15 @@ function instance(film, host, sprite, opts = {}) {
   /** @param {number} a @returns {(v: KeyValue | null) => number | null} */
   const axis = (a) => (v) => (Array.isArray(v) ? v[a] : v);
 
+  /** The update count (VsRec `seen`) and the roots' parent matrix (a translation to the parent box's top left). */
+  let gen = 0;
+  const top = new Float64Array([1, 0, 0, 1, 0, 0]);
   /**
    * @param {VsRec} rec @param {number} pw @param {number} ph @param {number} ox @param {number} oy
-   * @param {Map<string, ClipValues>} a @param {Map<string, number>} rot
+   * @param {Map<string, ClipValues>} a @param {Map<string, number>} rot @param {Float64Array} pm the parent's matrix
+   * @param {number} pga the parent's CanvasGroups' alpha
    */
-  function layout(rec, pw, ph, ox, oy, a, rot) {
+  function layout(rec, pw, ph, ox, oy, a, rot, pm, pga) {
     const n = rec.n;
     const o = /** @type {ClipValues} */ (a.get(n.p) || {});
     const active = (o.m_IsActive !== undefined ? o.m_IsActive > 0.5 : n.active) && !opts.hide?.(n.p);
@@ -643,14 +687,20 @@ function instance(film, host, sprite, opts = {}) {
     /** @type {string[]} */
     const tf = [];
     if (Math.abs(deg) > 1e-3) tf.push(`rotate(${(-deg).toFixed(3)}deg)`);
-    if (!opts.flat?.(n.p) && (Math.abs(sc[0] - 1) > 1e-4 || Math.abs(sc[1] - 1) > 1e-4)) tf.push(`scale(${+sc[0].toFixed(4)},${+sc[1].toFixed(4)})`);
+    const flat = !!opts.flat?.(n.p);
+    if (!flat && (Math.abs(sc[0] - 1) > 1e-4 || Math.abs(sc[1] - 1) > 1e-4)) tf.push(`scale(${+sc[0].toFixed(4)},${+sc[1].toFixed(4)})`);
     rec.set('transformOrigin', `${n.piv[0] * 100}% ${(1 - n.piv[1]) * 100}%`);
     rec.set('transform', tf.join(' '));
     const cg = o.m_Alpha ?? n.alpha;
     rec.set('opacity', cg === undefined ? '' : String(+clamp(cg).toFixed(4)));
-    if (rec.paint) {
-      const c = /** @type {number[]} */ (n.img?.color || [1, 1, 1, 1]);
-      rec.paint([o['m_Color.r'] ?? c[0], o['m_Color.g'] ?? c[1], o['m_Color.b'] ?? c[2], o['m_Color.a'] ?? c[3]]);
+    // the same transform as a matrix, after its parent's
+    const m = vsNodeMatrix(pm, r, n.piv, deg, flat ? 1 : sc[0], flat ? 1 : sc[1], rec.m);
+    rec.ga = pga * (cg === undefined ? 1 : clamp(cg));
+    rec.seen = gen;
+    if (n.img) {
+      const c = n.img.color, vc = rec.vc;
+      vc[0] = o['m_Color.r'] ?? c[0]; vc[1] = o['m_Color.g'] ?? c[1]; vc[2] = o['m_Color.b'] ?? c[2]; vc[3] = o['m_Color.a'] ?? c[3];
+      rec.paint?.(vc);
     }
     if (n.text && rec.layer) { // the card name's least size (header): grown upwards, the box widening away from its side
       const min = opts.nameMin?.() ?? 0;
@@ -666,11 +716,13 @@ function instance(film, host, sprite, opts = {}) {
         } else Object.assign(ls, { lineHeight: '', inset: '', top: '', height: '', minWidth: '', width: '', left: '', right: '' });
       }
     }
-    for (const k of rec.kids) layout(k, r.w, r.h, rec.x, rec.y, a, rot);
+    for (const k of rec.kids) layout(k, r.w, r.h, rec.x, rec.y, a, rot, m, rec.ga);
   }
 
   return {
     byPath,
+    /** The last update's count (VsRec `seen`). */
+    get gen() { return gen; },
     /**
      * @param {number} t clip second @param {number} pw @param {number} ph @param {number} ox @param {number} oy @param {number} [tl] the loops' second
      * @returns {Map<string, ClipValues>} the clip's values at t, by node path
@@ -687,7 +739,9 @@ function instance(film, host, sprite, opts = {}) {
         const z = evalCurve(/** @type {CurveKey[]} */ (c.k), Math.max(0, t), axis(2)), w = evalCurve(/** @type {CurveKey[]} */ (c.k), Math.max(0, t), axis(3));
         rot.set(c.p, (2 * Math.atan2(z, w) * 180) / Math.PI);
       }
-      for (const r of roots) layout(r, pw, ph, ox, oy, a, rot);
+      gen++;
+      top[4] = ox; top[5] = oy;
+      for (const r of roots) layout(r, pw, ph, ox, oy, a, rot, top, 1);
       return a;
     },
     /** Only the loops' nodes, once the clip is over (the dots of 正在连接). @param {number} tl */
@@ -730,7 +784,11 @@ export function mountBattleReady(host, f, model, opts = {}) {
     return null;
   };
   const stateFilm = { ...f.state, nodes: vsBackNodes(f.state.nodes, model.people.length) };
+  // the graphics under the name cards: drawn in the backdrop canvas (below), their divs only laid out
+  const bgNodes = vsBackdropNodes(stateFilm.nodes);
+  const bare = new Set(bgNodes.map((n) => n.p));
   const main = instance(stateFilm, stage, sprite, {
+    bare: (p) => bare.has(p),
     clip: 'autochess_ready_entry', loops: [{ clip: 'autochess_ready_connect_loop', prefix: 'root_connect/root_point/', period: 2 }],
     box, text: (p) => texts[/** @type {keyof typeof texts} */ (p)] ?? null,
     // the slots past the side's count stay empty; the enemy slots' x −1 is the Spine's own (the light columns are symmetric)
@@ -803,7 +861,7 @@ export function mountBattleReady(host, f, model, opts = {}) {
   const entries = slotEntries(model, opts.skin);
   /**
    * @type {{ side: 'p' | 'e', i: number, rootP: string, film: VsFilm, inst: ReturnType<typeof instance>, entry: VsSpine | null,
-   *   spine: any, box: any, k: number, back: boolean, fx: { n: VsNode, layer: FxLayer, offY: string | null }[] }[]} any: a pixi-spine Spine, a PIXI.Container (classic-script globals)
+   *   spine: any, box: any, k: number, back: boolean, fx: { n: VsNode, layer: UiLayer, offY: string | null }[] }[]} any: a pixi-spine Spine, a PIXI.Container (classic-script globals)
    */
   const slots = [...model.people.map((_p, i) => ({ side: /** @type {'p'} */ ('p'), i, entry: entries[i] })),
     ...model.enemies.map((_e, i) => ({ side: /** @type {'e'} */ ('e'), i, entry: entries[model.people.length + i] }))].map((s) => {
@@ -821,20 +879,39 @@ export function mountBattleReady(host, f, model, opts = {}) {
   const opened = performance.now();
   /** The Spine canvas: the renderer's made ahead (prewarmBattleReady), else one of its own. @type {HTMLCanvasElement | null} */
   let cv = null;
+  /** The backdrop canvas and its renderer (made ahead, else its own), its field and layers. @type {any} */ // any: a PIXI.Application
+  let bgApp = null;
+  /** @type {HTMLCanvasElement | null} */
+  let bgCv = null;
+  /** @type {ReturnType<typeof radialLayer> | null} */
+  let backdrop = null;
+  /** @type {{ rec: VsRec, layer: UiLayer }[]} */
+  const bgLayers = [];
   void Promise.all([ensurePixi(), takeWarmApp()]).then(async ([P, warmed]) => {
-    if (dead) { try { warmed?.app.destroy(true, { children: true }); } catch { /* gone */ } return; }
+    if (dead) { try { warmed?.app.destroy(true, { children: true }); warmed?.bg.destroy(true, { children: true }); } catch { /* gone */ } return; }
+    // the backdrop canvas under the stage: the field, then every graphic under the name cards in the prefab's order
+    bgApp = warmed?.bg || newApp(P);
+    bgCv = /** @type {HTMLCanvasElement} */ (bgApp.view);
+    bgCv.className = 'vsr__bg';
+    host.prepend(bgCv);
+    backdrop = radialLayer(P, VS_BACKDROP);
+    bgApp.stage.addChild(backdrop.mesh);
+    for (const l of backdropLayersOf(P, stateFilm, bgNodes)) {
+      bgLayers.push({ rec: /** @type {VsRec} */ (main.byPath.get(l.n.p)), layer: l.layer });
+      bgApp.stage.addChild(l.layer.mesh);
+    }
     app = warmed?.app || newApp(P);
     cv = /** @type {HTMLCanvasElement} */ (app.view);
     cv.className = 'vsr__spine';
     gs.append(cv);
     for (const s of drawOrder) {
       s.box = new P.Container();
-      s.fx = fxLayersOf(P, s.film);
+      s.fx = rawLayersOf(P, s.film);
       for (const l of s.fx) s.box.addChild(l.layer.mesh);
       app.stage.addChild(s.box);
     }
     // the columns' shader and textures go up now (made ahead: already there), not when the first slot shows
-    for (const s of slots) for (const l of s.fx) l.layer.set(0, 0, 1, 1, [1, 1, 1, 0], null, 0);
+    for (const s of slots) for (const l of s.fx) l.layer.set(UNIT_Q, CLEAR, 0, null, 1, 1);
     app.render();
     lastT = -1; // placed on the next frame
     // the models (made ahead, or loaded) join after the screen's first frame: no slot shows before 1.26 s
@@ -863,6 +940,35 @@ export function mountBattleReady(host, f, model, opts = {}) {
 
   let vw = 0, vh = 0, lastT = -1, settled = false;
   const vc = [1, 1, 1, 1];
+  /** A layer's quad on its canvas (uiMaterial.js UiLayer set), reused. */
+  const q = [1, 0, 0, 1, 0, 0];
+  /** True while a shown backdrop layer moves with the clock alone (the stripe, the terrain's distortion). */
+  let bgMoves = false;
+  /**
+   * The backdrop canvas at second t: each graphic from its node as the last update laid it out (seen in it, its vertex
+   * α above 0), and drawn — every frame of the clip, then only while a shown layer moves.
+   * @param {number} t @param {boolean} laid the state was laid out this frame
+   */
+  const drawBackdrop = (t, laid) => {
+    if (!bgApp || !backdrop || (!laid && !bgMoves)) return;
+    const k = fit.s;
+    q[0] = vw; q[1] = 0; q[2] = 0; q[3] = vh; q[4] = 0; q[5] = 0;
+    backdrop.set(q);
+    bgMoves = false;
+    for (let i = 0; i < bgLayers.length; i++) {
+      const r = bgLayers[i].rec, layer = bgLayers[i].layer;
+      const va = r.vc[3] * r.ga;
+      const shown = r.seen === main.gen && va > 0 && r.w > 0 && r.h > 0;
+      layer.mesh.visible = shown;
+      if (!shown) continue;
+      const m = r.m;
+      q[0] = k * m[0] * r.w; q[1] = k * m[1] * r.w; q[2] = k * m[2] * r.h; q[3] = k * m[3] * r.h; q[4] = k * m[4]; q[5] = k * m[5];
+      vc[0] = r.vc[0]; vc[1] = r.vc[1]; vc[2] = r.vc[2]; vc[3] = va;
+      layer.set(q, vc, t, null, r.w, r.h);
+      if (layer.moves) bgMoves = true;
+    }
+    bgApp.render();
+  };
   return {
     /** @param {number} t the screen's second */
     render(t) {
@@ -873,7 +979,7 @@ export function mountBattleReady(host, f, model, opts = {}) {
         stage.style.width = `${fit.w}px`; stage.style.height = `${fit.h}px`; stage.style.transform = `scale(${fit.s})`;
         settled = false;
       }
-      if (settled && t >= VS_END && lastT >= VS_END) { main.loop(t); return; }
+      if (settled && t >= VS_END && lastT >= VS_END) { main.loop(t); drawBackdrop(t, false); return; }
       main.update(Math.min(t, VS_END), fit.w, fit.h, 0, 0, t);
       for (const c of cards) {
         const g = /** @type {VsRec} */ (main.byPath.get(c.side === 'p' ? 'group_name_card/group_player' : 'group_name_card/group_enemy'));
@@ -882,6 +988,11 @@ export function mountBattleReady(host, f, model, opts = {}) {
         c.inst.update(Math.min(t, VS_END) - at, g.w, g.h, g.x, g.y);
       }
       const gsr = /** @type {VsRec} */ (main.byPath.get('group_spine'));
+      if (bgCv && (resized || lastT < 0)) {
+        Object.assign(bgCv.style, { width: `${vw}px`, height: `${vh}px` });
+        if (bgApp && (bgApp.renderer.screen.width !== vw || bgApp.renderer.screen.height !== vh)) bgApp.renderer.resize(vw, vh);
+      }
+      drawBackdrop(t, true);
       if (cv && (resized || lastT < 0)) {
         Object.assign(cv.style, { left: `${-gsr.x}px`, top: `${-gsr.y}px`, width: `${fit.w}px`, height: `${fit.h}px` });
         if (app && (app.renderer.screen.width !== vw || app.renderer.screen.height !== vh)) app.renderer.resize(vw, vh);
@@ -906,7 +1017,8 @@ export function mountBattleReady(host, f, model, opts = {}) {
           const x = cx + (rec.x - cx) * kb, y = cy + (rec.y - cy) * kb, w = rec.w * kb, h = rec.h * kb;
           const flip = s.side === 'e';
           vc[0] = o['m_Color.r'] ?? c[0]; vc[1] = o['m_Color.g'] ?? c[1]; vc[2] = o['m_Color.b'] ?? c[2]; vc[3] = va;
-          l.layer.set((flip ? x + w : x) * fit.s, y * fit.s, (flip ? -w : w) * fit.s, h * fit.s, vc, l.offY ? o[l.offY] ?? null : null, t);
+          q[0] = (flip ? -w : w) * fit.s; q[1] = 0; q[2] = 0; q[3] = h * fit.s; q[4] = (flip ? x + w : x) * fit.s; q[5] = y * fit.s;
+          l.layer.set(q, vc, t, l.offY ? o[l.offY] ?? null : null, w, h);
         }
         if (!s.spine) continue;
         const rs = /** @type {VsRec} */ (s.inst.byPath.get('root_spine'));
@@ -938,7 +1050,10 @@ export function mountBattleReady(host, f, model, opts = {}) {
       try { app?.destroy(false, { children: true, texture: false, baseTexture: false }); } catch { /* gone with the page */ }
       app = null;
       stage.remove();
+      try { bgApp?.destroy(false, { children: true, texture: false, baseTexture: false }); } catch { /* gone with the page */ }
+      bgApp = null;
       cv?.remove();
+      bgCv?.remove();
     },
   };
 }
@@ -1001,6 +1116,6 @@ export function BattleReady({ players, pub, gd, season, myId = null, leaving = f
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); scene.destroy(); };
   }, []);
-  return html`<div ref=${ref} class=${'vsr' + (leaving ? ' is-leaving' : '')} role="status" aria-live="polite" aria-label=${t('协议启动！')}
+  return html`<div ref=${ref} class=${'vsr' + (leaving ? ' is-leaving' : '')} style=${`background:${VS_BACKDROP_CSS}`} role="status" aria-live="polite" aria-label=${t('协议启动！')}
     data-testid="battle-ready"></div>`;
 }

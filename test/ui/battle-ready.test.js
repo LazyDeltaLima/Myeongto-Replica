@@ -185,7 +185,8 @@ describe('the Spine slots\' light columns: the UI-Fx-Common shader (public/js/ui
     assert.ok(n >= 2, 'the hand copy was checked');
     const bad = (patch) => fx.fxCommonParams({ ...HAND, materials: { m: { ...HAND.materials.spine_fx_behind, ...patch } } }, 'm');
     assert.equal(bad({ keywords: ['_HG_UI_ANM_ON'] }), null, 'a keyword it does not draw: left out');
-    assert.equal(bad({ floats: { ...HAND.materials.spine_fx_behind.floats, _Distortion: 1 } }), null, 'distortion: left out');
+    assert.ok(bad({ floats: { ...HAND.materials.spine_fx_behind.floats, _Distortion: 1 } })?.distortion, 'distortion is a value, drawn (not a keyword)');
+    assert.equal(bad({ floats: { ...HAND.materials.spine_fx_behind.floats, _UseUIAlphaClip: 1 } }), null, 'alpha clip: left out');
   });
 
   test('the light sweeps down: its bright edge falls as the clip raises the base texture\'s v offset (maintainer report 2026-11-29)', () => {
@@ -207,6 +208,123 @@ describe('the Spine slots\' light columns: the UI-Fx-Common shader (public/js/ui
     const reads = src.match(/texture2D\([^;]*/g) || [];
     assert.ok(reads.length >= 3 && reads.every((r) => r.includes('im(')),
       `every texture read of the shader flips v (Unity v runs up from the bottom row, PIXI uploads the top row first) — without it the sweep runs upwards (${COLUMNS})`);
+  });
+});
+
+// The graphics under the name cards (docs/rules/ui.md 「협의 가동 VS 화면」 「셰이더 층」): drawn in the backdrop canvas with
+// their materials as the CN client's shaders compute them (public/js/ui/uiMaterial.js, fxCommon.js)
+describe('the backdrop canvas: every graphic with its official material (public/js/ui/uiMaterial.js)', () => {
+  const LAYERS = `${RULES} 「셰이더 층」`;
+  let um, fx, br;
+  before(async () => {
+    um = await import('../../public/js/ui/uiMaterial.js');
+    fx = await import('../../public/js/ui/fxCommon.js');
+    br = await import('../../public/js/ui/battleReady.js');
+  });
+  const near = (a, b, msg) => assert.ok(a.every((x, i) => Math.abs(x - b[i]) < 1e-9), `${msg}: ${a.map((x) => +x.toFixed(6))} ≠ ${b.map((x) => +x.toFixed(6))} (${LAYERS})`);
+  const sp = (w = 256) => ({ w, h: w, wrap: [1, 1], filter: 1 });
+
+  test('every graphic under the name cards of the extracted state film has a stage this draws, in the prefab\'s order', () => {
+    if (!existsSync(STATE_FILM)) return; // the local extracts are absent: the hand cases below run
+    const film = JSON.parse(readFileSync(STATE_FILM, 'utf8'));
+    const nodes = br.vsBackdropNodes(film.nodes);
+    const kinds = {};
+    for (const n of nodes) {
+      const m = um.graphicMaterial(film, n.img);
+      assert.ok(m, `${n.p} (${n.img.mat ?? 'no material'}): uiMaterial.js does not draw it any more — a shader, keyword or setting it does not know came in (${LAYERS})`);
+      kinds[m.kind] = (kinds[m.kind] || 0) + 1;
+      for (const t of um.materialTextures(m)) assert.ok(film.sprites[t], `${n.p}: its texture ${t} is not in the film`);
+    }
+    for (const k of ['ui', 'dd', 'ab', 'fx']) assert.ok(kinds[k] > 0, `the film has ${k} graphics (${JSON.stringify(kinds)})`);
+    assert.deepEqual([nodes[0].p, nodes[1].p], ['common_bg_matte', 'black_matte'], 'the mattes first');
+    assert.ok(nodes.every((n) => !n.p.startsWith('group_name_card') && !n.p.startsWith('group_spine') && !n.p.startsWith('group_title')),
+      'nothing at or above the name cards');
+    assert.ok(nodes.some((n) => n.p === 'group_chain_line/root_enemy/root_enemy4/point/root_fx/point_fx1'), 'the chain lines\' points too');
+    const terrain = um.graphicMaterial(film, film.nodes.find((n) => n.p === 'group_bg/group_map/root_rotate/terrain_map').img);
+    assert.ok(terrain.distortion && terrain.d1.distort === 1 && terrain.d2.distort === 0 && terrain.main.tex === 'bg_terrain' && terrain.dist.tex,
+      'm_terrain_1: the distortion drawn, the first dissolve on the distorted uv, the sprite as _MainTex');
+    assert.ok(um.materialMoves(terrain), 'the terrain moves with the clock (the distortion scrolls)');
+  });
+
+  test('UI-DoubleDissolve-Tex: thresholds from vertex R / G, revert, _ColIntensity on all four, _Color not the vertex rgb', () => {
+    const film = { sprites: { pic: { w: 32, h: 32 }, d1: sp(), d2: sp() }, materials: { m: { shader: um.DOUBLE_DISSOLVE, keywords: [],
+      floats: { _ColIntensity: 1.5, _Dissolve1Clip: -1, _Dissolve1Smooth: 0.5, _Dissolve2Clip: -1, _Dissolve2Smooth: 0.25, _Dst: 10, _ImageControl: 1,
+        _Revert1: 1, _Revert2: 0 }, colors: { _Color: [0.2, 0.4, 0.6, 0.1] },
+      textures: { _DissolveTex1: { tex: 'd1', scale: [2, 1], offset: [0.1, 0] }, _DissolveTex2: { tex: 'd2', scale: [1, 1], offset: [0, 0] } } } } };
+    const p = um.graphicMaterial(film, { type: 0, color: [1, 1, 1, 1], sprite: 'pic', mat: 'm' });
+    assert.equal(p.kind, 'dd');
+    // the textures: d1.r = its u, d2.r = its v; the picture (0.5, 0.25, 1, 0.8)
+    const seen = [];
+    const sample = (n, u, v) => { seen.push([n, u, v]); return n === 'pic' ? [0.5, 0.25, 1, 0.8] : n === 'd1' ? [u, 0, 0, 1] : [v, 0, 0, 1]; };
+    const vc = [0.6, 0.3, 0.9, 0.5]; // thresholds 2·0.6 − 1 = 0.2 and 2·0.3 − 1 = −0.4
+    const px = um.materialPixel(p, vc, 0.1, 0.7, sample);
+    const s01 = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+    const m1 = s01((1 - (0.1 * 2 + 0.1) - 0.2) / 0.5), m2 = s01((0.7 + 0.4) / 0.25);
+    near(px, [0.5 * 1.5 * 0.2, 0.25 * 1.5 * 0.4, 1 * 1.5 * 0.6, m1 * m2 * 0.8 * 1.5 * 0.5], 'the pixel');
+    assert.deepEqual(seen.find(([n]) => n === 'd1').slice(1).map((x) => +x.toFixed(9)), [0.3, 0.7], 'the dissolve texture at uv0 · ST.xy + ST.zw');
+    const q = um.materialPixel({ ...p, imageControl: false }, vc, 0.1, 0.7, sample);
+    near(q.slice(0, 3), [0.5 * 1.5 * 0.6, 0.25 * 1.5 * 0.3, 1 * 1.5 * 0.9], 'without _ImageControl: the vertex rgb');
+    near([q[3]], [s01((0.7 + 1) / 0.5) * s01((0.7 + 1) / 0.25) * 0.8 * 1.5 * 0.5], 'without _ImageControl: the materials\' clips');
+    // a sprite's place in its texture: uv0 over the rect (the film's `uv`)
+    const placed = um.graphicMaterial({ ...film, sprites: { ...film.sprites, pic: { w: 32, h: 32, uv: [32 / 36, 32 / 36, 1 / 36, 1 / 36] } } },
+      { type: 0, color: [1, 1, 1, 1], sprite: 'pic', mat: 'm' });
+    seen.length = 0;
+    um.materialPixel(placed, vc, 0, 1, sample);
+    near(seen.find(([n]) => n === 'd2').slice(1), [1 / 36, 33 / 36], 'the dissolve reads the sprite\'s place in its texture');
+    near(seen.find(([n]) => n === 'pic').slice(1), [0, 1], 'the picture over the rect');
+  });
+
+  test('AlphaBlend: 2 · picture · vertex colour · _TintColor, alpha saturated, nothing under 0.001; additive saturates before adding', () => {
+    const film = { sprites: { glow: { w: 128, h: 128 } }, materials: { m: { shader: um.ALPHA_BLEND, keywords: [], floats: { _DstBlend: 1 },
+      colors: { _TintColor: [0.5, 0.5, 0.5, 1] }, textures: {} } } };
+    const p = um.graphicMaterial(film, { type: 0, color: [1, 1, 1, 1], sprite: 'glow', mat: 'm' });
+    assert.ok(p.kind === 'ab' && p.add, '_DstBlend 1 adds');
+    const px = um.materialPixel(p, [0, 0.9, 0.7, 0.6], 0.5, 0.5, () => [0.8, 1, 0.5, 0.5]);
+    near(px, [0, 2 * 0.9 * 0.5, 2 * 0.5 * 0.7 * 0.5, 0.5 * 0.6], 'the pixel');
+    near(um.materialPixel(p, [1, 1, 1, 0.001], 0.5, 0.5, () => [1, 1, 1, 0.5]), [0, 0, 0, 0], 'c.a under 0.001: dropped');
+    // Unity writes to an 8-bit target: 2 · 0.9 = 1.8 lands as 1, then × α
+    near(um.blendOver(p, [1.8, 0.5, 0, 0.5], [0.1, 0.1, 0.1]), [0.1 + 0.5, 0.1 + 0.25, 0.1], 'additive: saturate(rgb) · α + dst');
+    near(um.blendOver({ add: false }, [1.8, 0.5, 0, 0.5], [0.1, 0.1, 0.1]), [0.5 + 0.05, 0.25 + 0.05, 0.05], 'alpha: saturate(rgb) · α + dst · (1 − α)');
+    assert.equal(um.graphicMaterial({ ...film, materials: { m: { ...film.materials.m, colors: {} } } }, { type: 0, color: [1, 1, 1, 1], sprite: 'glow', mat: 'm' }), null,
+      'no _TintColor: left out, not guessed');
+  });
+
+  test('UI-Fx-Common: the distortion is a value, _MainTex (the sprite) multiplies the base at its uv, the channel switch takes both', () => {
+    const film = { sprites: { pic: { w: 100, h: 100 }, dist: { ...sp(), wrap: [0, 0] }, d1: sp(), d2: sp(), base: sp() }, materials: { m: { shader: fx.FX_COMMON, keywords: [],
+      floats: { _BaseTex_Channel: 0, _BaseTex_SpeedU: 0.5, _BaseTex_SpeedV: 0, _Dissolve: 1, _Dissolve1_Distortion: 1, _Dissolve1_Smoothness: 1, _Dissolve1_Threshold: 0,
+        _Dissolve2_Distortion: 0, _Dissolve2_Smoothness: 1, _Dissolve2_Threshold: 0, _Distortion: 1, _Distortion_Dir: 1, _Distortion_IntensityU: 0.1, _Distortion_IntensityV: 0.2,
+        _Distortion_SpeedU: 1, _Distortion_SpeedV: 0, _Dst: 10, _Intensity: 1, _Mask: 0, _RgbCtrl: 1 },
+      colors: { _Color: [1, 1, 1, 1], _Dissolve_Speed: [0, 0, 0, 0] },
+      textures: { _BaseTex: { tex: 'base', scale: [2, 1], offset: [0, 0] }, _Distortion_Tex: { tex: 'dist', scale: [1, 1], offset: [0, 0] },
+        _Dissolve1_Tex: { tex: 'd1', scale: [1, 1], offset: [0, 0] }, _Dissolve2_Tex: { tex: 'd2', scale: [1, 1], offset: [0, 0] } } } } };
+    const p = um.graphicMaterial(film, { type: 0, color: [1, 1, 1, 1], sprite: 'pic', mat: 'm' });
+    assert.ok(p.kind === 'fx' && p.distortion && p.main.tex === 'pic');
+    const at = {};
+    const sample = (n, u, v) => { at[n] = [u, v]; return n === 'dist' ? [0.75, 0, 0, 1] : n === 'pic' ? [0.5, 0.5, 0.5, 0.5] : [1, 1, 1, 1]; };
+    const vc = [0.4, 0.5, 0.5, 1]; // R scales the distortion (lerp(1, R, _RgbCtrl)); G / B the thresholds 0
+    const px = um.materialPixel(p, vc, 0.3, 0.6, sample, 2);
+    near(at.dist, [0.3 + 2, 0.6], 'the distortion texture scrolls by its speed · time');
+    const s = (2 * 0.75 - 1) * 0.4; // _Distortion_Dir 1: 2s − 1, × vertex R
+    const du = 0.3 + 0.1 * s, dv = 0.6 + 0.2 * s;
+    near(at.base, [du * 2 + 0.5 * 2, dv], 'the base at the distorted uv · ST + speed · time');
+    near(at.pic, at.base, '_MainTex (the sprite) at the base\'s uv');
+    near(at.d1, [du, dv], 'the first dissolve (_Dissolve1_Distortion) at the distorted uv');
+    near(at.d2, [0.3, 0.6], 'the second at uv0');
+    near(px.slice(0, 3), [0.5 * 0.6, 0.5 * 0.5, 0.5 * 0.5], 'rgb = base · main · _Color · (1 − vertex rgb)');
+    const ch = um.materialPixel({ ...p, channel: 1 }, vc, 0.3, 0.6, (n) => (n === 'pic' ? [0.5, 0.1, 0.1, 0.9] : n === 'dist' ? [0.5, 0, 0, 1] : [0.8, 0.2, 0.2, 0.3]));
+    near([ch[0], ch[1]], [0.8 * 0.5 * 0.6, 0.8 * 0.5 * 0.5], '_BaseTex_Channel 1: the base\'s and the picture\'s red as all four');
+  });
+
+  test('a node\'s matrix on the stage: pivot, rotation (Unity z, counter-clockwise), scale, after its parent\'s', () => {
+    const out = new Float64Array(6);
+    const at = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+    // a 100 × 50 rect at (10, 20), pivot centre, turned 90° counter-clockwise: its top left goes to the bottom left
+    const m = br.vsNodeMatrix([1, 0, 0, 1, 0, 0], { left: 10, top: 20, w: 100, h: 50 }, [0.5, 0.5], 90, 1, 1, out);
+    near(at(m, 0, 0), [10 + 50 - 25, 20 + 25 + 50], 'the top left corner');
+    near(at(m, 50, 25), [60, 45], 'the pivot stays');
+    const parent = [2, 0, 0, 2, 5, 5]; // a parent scaled 2 at (5, 5)
+    const k = br.vsNodeMatrix(parent, { left: 10, top: 20, w: 100, h: 50 }, [0, 1], 0, 0.5, 0.5, new Float64Array(6));
+    near(at(k, 100, 50), [5 + 2 * (10 + 50), 5 + 2 * (20 + 25)], 'scaled about its top-left pivot, then the parent');
   });
 });
 
