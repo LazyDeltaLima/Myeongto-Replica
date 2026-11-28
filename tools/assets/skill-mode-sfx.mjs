@@ -920,17 +920,29 @@ export function loadTokenSkills(root = process.cwd()) {
  * BORN / HIT / REACH, as cues (public/js/audio.js plays them when the sim names the skill — docs/SIM.md). null without any.
  * 2026-11-28: the signal is `<owner>.<Name>` only for a skill whose EnemySkill sets `_addEnemyIdToSignalId`, else the bare
  * `<Name>` (EnemySkill.AssignData; local-char-audio.json `skillSig`, 0 = bare) — “自在”'s CrossAttackMarkReborn sounds
- * battle.ON_ABILITY_START.CrossAttackMarkReborn.1. An entry the extraction has not given `skillSig` yet keeps the owner prefix
- * (docs/rules/audio.md 「적 소리」 적 스킬의 신호 id).
+ * battle.ON_ABILITY_START.CrossAttackMarkReborn.1 (a bare skill's `.<k>` banks only up to its group children, `skillKids`). A
+ * skill without its `skillSig` stops the build: guessing the form made the
+ * bare-name skills silent before (re-extract the enemy: char_audio.py --id, docs/rules/audio.md 「적 소리」 적 스킬의 신호 id).
  */
 export function enemySkillCues(audio, owner, entry, soundLeaf) {
   const out = {};
-  const sig = entry?.skillSig && typeof entry.skillSig === 'object' ? entry.skillSig : null;
+  const sig = entry?.skillSig && typeof entry.skillSig === 'object' ? entry.skillSig : {};
   for (const [name, proj] of Object.entries(entry?.skills || {})) {
     const cues = [];
-    const id = sig && sig[name] === 0 ? name : `${owner}.${name}`;
+    if (sig[name] !== 0 && sig[name] !== 1) {
+      throw new Error(`enemySkillCues: ${owner} skill ${name} has no skillSig in tools/assets/local-char-audio.json — re-extract it `
+        + `(tools/local-extract/char_audio.py --id <enemy id>; CN-only enemies with --client <CN client>): its signal is `
+        + `'<enemy id>.${name}' or the bare '${name}' by its EnemySkill _addEnemyIdToSignalId (docs/rules/audio.md 「적 소리」 적 스킬의 신호 id)`);
+    }
+    const bare = sig[name] === 0, id = bare ? name : `${owner}.${name}`;
+    // a bare name is shared by every enemy's skill of that name: its `.<k>` banks are a group's children (`skillKids`), so a
+    // skill that is one ability owns none of them (锋盔骑士团学徒's AtkDesWeaken and battle.ON_ABILITY_HIT.AtkDesWeaken.1 / .2)
+    const kids = bare ? Number(entry?.skillKids?.[name]) || 0 : Infinity;
+    const own = (nm, base) => { const k = Number(nm.slice(base.length).split('.')[0]); return Number.isInteger(k) && k >= 1 && k <= kids; };
     for (const [ev, at] of Object.entries(EV_AT)) {
-      const names = [`battle.${ev}.${id}`, ...(typeof audio.namesWithPrefix === 'function' ? audio.namesWithPrefix(`battle.${ev}.${id}.`) : [])];
+      const base = `battle.${ev}.${id}.`;
+      const subs = typeof audio.namesWithPrefix === 'function' ? audio.namesWithPrefix(base) : [];
+      const names = [`battle.${ev}.${id}`, ...(bare ? subs.filter((nm) => own(nm, base)) : subs)];
       // `loop`: a looping bank (炎佑 Skill_2's ON), held while the skill runs (public/js/audio.js enemyRecordSkill)
       for (const nm of names) { const c = bankCue(audio, nm, at, soundLeaf, typeof audio.isLoop === 'function' && audio.isLoop(nm) ? { loop: 1 } : {}); if (c) cues.push(c); }
     }

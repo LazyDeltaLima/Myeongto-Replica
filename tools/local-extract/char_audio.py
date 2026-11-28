@@ -23,8 +23,10 @@ when, so tools/assets/plan.mjs reads them from tools/assets/local-char-audio.jso
                                                      of its prefab in battle/prefabs/[uc]skills.ab (+ sub-projectiles)
       "talentProj": [key, …],                        the projectiles of the unit's Talents / other abilities outside its modes
       "skills": { name: [key, …] },                  an enemy's skills (its Skills/<name> GameObjects): their projectiles
-      "skillSig": { name: 0 | 1 } } }                an enemy skill's EnemySkill `_addEnemyIdToSignalId`: EnemySkill.AssignData
+      "skillSig": { name: 0 | 1 },                   an enemy skill's EnemySkill `_addEnemyIdToSignalId`: EnemySkill.AssignData
                                                      signals it as `'{enemy id}.{name}'` when 1, as its bare `name` when 0
+      "skillKids": { name: n } } }                   an enemy skill that is an ability group (`_abilities` / `_abilityConfigs`):
+                                                     its n children signal `'{signal}.{i + 1}'`; absent = one ability
 
 Usage (from the repo root): .venv-extract/bin/python tools/local-extract/char_audio.py [--client <…/Arknights_Data>] [--id …]…
 Without --id: every operator char_modes.py covers + the summons of data/tokens.json. Everything is (c) Hypergryph;
@@ -175,6 +177,18 @@ def skill_sig(out, name, d):
     sig[name] = v
 
 
+def skill_kids(out, name, d, script=None):
+    """(2026-11-28) An enemy skill whose root is an ability group (AbilityParallelGroup / random / first-succeed /
+    conditional): its children's count. Their signals are `'{signal}.{i + 1}'` (AbilityParallelGroup.DoSetData and the
+    others'), so only such a skill owns the `.<n>` banks of a bare name — 锋盔骑士团学徒's AtkDesWeaken (one
+    AnimatedActionToTargetAbility) is not the owner of battle.ON_ABILITY_HIT.AtkDesWeaken.1 / .2."""
+    if script == EXTRA_ABILITIES:
+        return
+    kids = d.get('_abilities') if isinstance(d.get('_abilities'), list) else d.get('_abilityConfigs')
+    if isinstance(kids, list) and kids:
+        out.setdefault('skillKids', {})[name] = len(kids)
+
+
 def unit_audio(tree, prefab_root=''):
     """The unit's entry (see the header) from one prefab tree, or None without `_modes`."""
     by_pid = {pid: gp for gp, _, pid in tree}
@@ -199,6 +213,7 @@ def unit_audio(tree, prefab_root=''):
                 proj_keys(d, out.setdefault('skills', {}).setdefault(parts[2], []))
                 if len(parts) == 3:
                     skill_sig(out, parts[2], d)
+                    skill_kids(out, parts[2], d, (d.get('m_Script') or {}).get('m_PathID'))
             continue
         if gp == mode_paths[i] and '_addIndexToSignalId' in d:
             out['sig'][i] = [1 if d.get('_addIndexToSignalId') == 1 else 0, 1 if d.get('_includeIndexZero') == 1 else 0]
@@ -210,6 +225,7 @@ def unit_audio(tree, prefab_root=''):
             proj_keys(d, out.setdefault('skills', {}).setdefault(rel[2], []))
             if len(rel) == 3:
                 skill_sig(out, rel[2], d)
+                skill_kids(out, rel[2], d, (d.get('m_Script') or {}).get('m_PathID'))
         proj_keys(d, out['proj'][i])
     # the attack abilities: Body/Attack → `attack`, Body/Combat → `combat` (their signal suffix); a mode with neither signals
     # its one Body ability as `attack` (荒芜拉普兰德's M0FunnelsNormalAttack → attack.0)
@@ -360,6 +376,7 @@ def main():
         if not k.startswith('enemy_'):
             e.pop('skills', None)
             e.pop('skillSig', None)
+            e.pop('skillKids', None)
     doc = {'$comment': 'Sound signal facts of the operators and summons (mode signal flags, attack ability groups, the '
                        'projectiles of each mode / skill / talent). Written by tools/local-extract/char_audio.py from the '
                        'local client; read by tools/assets/plan.mjs (skill-mode-sfx.mjs). docs/rules/audio.md 「공격 소리 신호」.'}

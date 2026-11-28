@@ -932,8 +932,17 @@
   - **적 스킬의 신호 id** (2026-11-28, 공식 클라에서 확인 — `EnemySkill.AssignData`·`AbilityParallelGroup.DoSetData`; 이전: 늘 `<적 id>.<이름>`만
     찾아, 적 id가 없는 뱅크를 쓰는 스킬은 무음): 적 스킬 능력의 신호는 그 `EnemySkill`이 `_addEnemyIdToSignalId`를 켰을 때만 `<적 id>.<GameObject 이름>`,
     아니면 이름만이다. 묶음 능력의 자식은 `<신호>.<i + 1>`(병렬 묶음도 `AbilityFirstSucceedGroup`처럼). `char_audio.py`가 적 스킬마다 그 깃발을
-    `local-char-audio.json` `skillSig`(1 = 적 id, 0 = 이름만)로 기록하고 `enemySkillCues`가 그것으로 뱅크를 찾는다. `skillSig`가 아직 없는 항목(다시 뽑지
-    않은 적)은 예전처럼 적 id를 붙인다 — 남은 적은 bundles 줄. '즈자이'(`enemy_1517_xi`): 방벽 `ShieldBurst`·`ShieldBurstReborn`만 적 id가 붙고, 십자 공격·
+    `local-char-audio.json` `skillSig`(1 = 적 id, 0 = 이름만)로 기록하고 `enemySkillCues`가 그것으로 뱅크를 찾는다. (2026-11-28 둘째) 모든 적을 다시 뽑았다
+    (EN 전체 + EN에 없는 규정 적 11종은 CN `--client`; 다른 필드는 그대로임을 JSON 비교): 스킬 있는 적 99종 모두 `skillSig`가 있고, `skillSig`가 없는 스킬은
+    매니페스트 생성이 멈춘다(오류에 다시 뽑는 명령). 이름만 쓰는 이름은 그 이름의 모든 적 스킬이 함께 쓰므로, 그 이름의 `.<k>` 뱅크는 스킬 뿌리가 능력 묶음
+    (`_abilities`·`_abilityConfigs`)일 때 그 자식 수까지만 제 것이다 — `char_audio.py`가 `skillKids`(자식 수)로 기록. 이름만인 스킬 15개 중 새로 소리가 붙은 것:
+    폭탄새 `Boomb` START `e_atk_uav_nbomb`, 래트킹 `DriftSand`·`SandStorm` START·ON(`_cast` + 반복 없는 본음, 상한 없음), 머드락 `RefreshShield` START
+    `e_skill_refreshshield`(0.5초 늦게)·`Occupy` START·HIT, 살카즈 후예 기술자 `charge_gunctrl` ON `e_atk_chargevibe`, 살카즈 부패의 전차 `PollutedRangedAtk`
+    START `e_atk_cannonrot`, 래트킹 `Mark` HIT `Mark.1`(자식 1 `MaxHpAsc`). 지금 sim이 시전(`enemySkill`)을 내는 것은 폭탄새·래트킹 둘·머드락 `RefreshShield`이고,
+    머드락 `Occupy`(sim에 그 스킬이 없음)·기술자(이 모드에 부포가 없어 시전 안 함)·전차(스킬 사격을 일반 공격 소리로 냄)는 시전 사건이 없어 그대로다. 블레이드헬멧 견습
+    기사단원·'좌완의 기사' 타이터스 토폴라의 `AtkDesWeaken`은 묶음이 아닌 능력 하나(`AnimatedActionToTargetAbility`, HIT 신호 재정의 없음)라 HIT 신호가 이름
+    그대로 `AtkDesWeaken`이고 그 뱅크가 없어 공식도 무음이다 — `AtkDesWeaken.1`·`.2`(`e_imp_magic_m`)는 그 적들 것이 아니다(EN·CN 적 프리팹 어디에도 그 이름의
+    묶음이 없음). '즈자이'(`enemy_1517_xi`): 방벽 `ShieldBurst`·`ShieldBurstReborn`만 적 id가 붙고, 십자 공격·
     두 표식 스킬은 이름만이다. 둘째 형태의 표식 `CrossAttackMarkReborn`(병렬 묶음: `MaxDist` `.1`·`MinDist` `.2`)의 자식 1이 시전될 때
     (`GloballUniqueBuffAbility` → `AbilityStandard.OnCastStart`의 START) `battle.ON_ABILITY_START.CrossAttackMarkReborn.1`(`e_skill_burst`, 상한 없음,
     `Battle_Skill_Important`)이 '즈자이' 자리에서 난다 → `sk.crossattackmarkreborn`, sim의 그 시전 `enemySkill`에 한 번. 첫 형태의 `CrossAttackMark`와 `.2`에는

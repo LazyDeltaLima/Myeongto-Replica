@@ -4,6 +4,7 @@
 // tools/assets/skill-mode-sfx.mjs enemySkillCues). “自在” (enemy_1517_xi): its second form's 纬地经天 mark
 // (CrossAttackMarkReborn, an AbilityParallelGroup — child i signals `.{i + 1}`) sounds battle.ON_ABILITY_START.CrossAttackMarkReborn.1
 // as it is cast; the mark buffs' own audioSignal enemy_xi_mark_audio has no bank, so the marks themselves are silent.
+// Every enemy skill carries its form; a bare skill owns the name's `.<k>` banks only as a group's children (`skillKids`).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,9 +30,72 @@ test('enemySkillCues: the bare skill name for a skill without _addEnemyIdToSigna
   };
   const audio = indexAudio({ soundFXBanks: Object.entries(banks).map(([name, f]) => ({ name, sounds: [{ asset: `Audio/Sound_Beta_2/Enemy/e_skill/${f}`, weight: 1 }], maxSoundAllowed: 1, customMixerGroup: 'Battle_Skill_Important' })) });
   const got = (entry) => Object.fromEntries(Object.entries(enemySkillCues(audio, 'enemy_x', entry, leaf) ?? {}).map(([k, cs]) => [k, cs.map((c) => `${c.at}:${file(c.u)}`)]));
-  assert.deepEqual(got({ skills: { Mark: [], Boom: [] }, skillSig: { Mark: 0, Boom: 1 } }), { mark: ['s:bare_start.mp3'], boom: ['a:own_on.mp3'] });
-  // an entry the extraction has not given `skillSig` yet keeps the enemy id (the form before 2026-11-28)
-  assert.deepEqual(got({ skills: { Mark: [], Boom: [] } }), { mark: ['s:own_start.mp3'], boom: ['a:own_on.mp3'] });
+  // Mark is a group of two (skillKids): its bare `.1` is its child's; Boom is flagged: the enemy id before it
+  assert.deepEqual(got({ skills: { Mark: [], Boom: [] }, skillSig: { Mark: 0, Boom: 1 }, skillKids: { Mark: 2 } }), { mark: ['s:bare_start.mp3'], boom: ['a:own_on.mp3'] });
+  // a bare skill that is one ability owns none of the name's `.<k>` banks (another enemy's group children)
+  assert.deepEqual(got({ skills: { Mark: [] }, skillSig: { Mark: 0 } }), {});
+  // a skill without its `skillSig` stops the build — guessing the form was what left the bare-name skills silent
+  assert.throws(() => enemySkillCues(audio, 'enemy_x', { skills: { Mark: [], Boom: [] } }, leaf), /enemy_x skill Mark has no skillSig.*char_audio\.py.*적 스킬의 신호 id/);
+});
+
+test('local-char-audio.json: every enemy skill has its signal form (skillSig) — the manifest build stops on one without', () => {
+  const all = loadCharAudio(ROOT);
+  const missing = [];
+  let n = 0;
+  for (const [id, e] of Object.entries(all)) {
+    for (const name of Object.keys(e.skills || {})) { n++; if (e.skillSig?.[name] !== 0 && e.skillSig?.[name] !== 1) missing.push(`${id}:${name}`); }
+    for (const [name, k] of Object.entries(e.skillKids || {})) assert.ok(name in (e.skills || {}) && Number.isInteger(k) && k > 1, `${id} skillKids.${name}`);
+  }
+  assert.ok(n > 150, `the enemy skills were read (${n})`);
+  assert.deepEqual(missing, [], 're-extract them: tools/local-extract/char_audio.py --id <enemy> (CN-only enemies with --client <CN client>) — docs/rules/audio.md 「적 소리」 적 스킬의 신호 id');
+  assert.equal(all.enemy_1509_mousek?.skillKids?.Mark, 2, '鼠王\'s Mark (MaxHpAsc / MaxHpDes)');
+  assert.equal(all.enemy_1104_lfkght?.skillSig?.AtkDesWeaken, 0);
+  assert.equal(all.enemy_1104_lfkght?.skillKids?.AtkDesWeaken, undefined, '锋盔骑士团学徒\'s AtkDesWeaken is one ability');
+});
+
+test('the bare-name skills sound their official banks in the manifest (暴鸰, 鼠王, 泥岩, 萨卡兹子裔工匠); 锋盔骑士团学徒 none', { skip: NO_DATA }, () => {
+  const u = manifest.audio.sfx.units;
+  const cues = (id, k) => (u[id]?.sk?.[k] ?? []).map((c) => `${c.at}:${file(c.u)}`);
+  const hint = ' — rebuild with tools/fetch-assets.mjs (--add-only when the file is missing)';
+  assert.deepEqual(cues('enemy_1040_bombd', 'boomb'), ['s:e_atk_uav_nbomb.mp3', 'd:e_imp_uav_nbomb.mp3'], `暴鸰 Boomb START (bare) + its bomb's HIT${hint}`);
+  assert.deepEqual(cues('enemy_1509_mousek', 'driftsand'), ['s:e_skill_driftsand_cast.mp3', 'a:e_skill_driftsand.mp3'], `鼠王 DriftSand${hint}`);
+  assert.deepEqual(cues('enemy_1509_mousek', 'sandstorm'), ['s:e_skill_sandstorm_cast.mp3', 'a:e_skill_sandstorm.mp3', 'd:e_imp_mousek_n.mp3'], `鼠王 SandStorm${hint}`);
+  assert.deepEqual(cues('enemy_1511_mdrock', 'refreshshield'), ['s:e_skill_refreshshield.mp3'], `泥岩 RefreshShield${hint}`);
+  assert.deepEqual(cues('enemy_1223_dmech', 'charge_gunctrl'), ['a:e_atk_chargevibe.mp3', 'd:e_skill_chargeloop.mp3'], `萨卡兹子裔工匠 charge_gunctrl ON${hint}`);
+  assert.equal(u.enemy_1104_lfkght?.sk, undefined, 'AtkDesWeaken signals its bare name, which has no bank: .1 / .2 are not its own');
+});
+
+test('real match path: 泥岩\'s shield refresh sounds e_skill_refreshshield once per cast', async () => {
+  const { makeMatch, give } = await import('./match/harness.js');
+  const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+  const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
+  mh.toPrep(3);
+  const m = mh.m, ps = mh.ps('p_0');
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  give(m, ps, 'chess_char_1_03_a', 'board', [10, 5]);
+  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'mdrock-shield-sound', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 90,
+    spawns: [{ time: 0, enemyKey: 'enemy_1511_mdrock', routeIndex: 0, count: 1, interval: 0, pos: [10, 7], mods: { speedMul: 0 } }] });
+  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const a = new AudioManager({ win: null, getManifest: () => manifest, random: () => 0 });
+  a.ctx = { currentTime: 0 };
+  a.voice = () => false;
+  const played = [];
+  a._play = (url) => { played.push({ f: file(url), t: b.time }); };
+  a.setFieldUnits([]);
+  const casts = [];
+  b.start();
+  for (const u of b.allyUnits) if (u.kind === 'op') b.addBuff(u, { key: 'test:tough', duration: Infinity, flags: { invulnerable: true } });
+  while (b.time < 40) {
+    b.step();
+    const ev = b.drainEvents();
+    for (const x of ev) if (x[0] === 'fx' && x[1] === 'enemySkill' && x[4]?.ability === 'RefreshShield') casts.push(b.time);
+    a.handleBattleEvents(ev);
+  }
+  assert.ok(casts.length >= 1, 'the shield is refreshed');
+  assert.deepEqual(played.filter((p) => p.f === 'e_skill_refreshshield.mp3').map((p) => p.t), casts, 'once, at each cast');
+  assert.deepEqual(b.errors.map((x) => x.error?.message), []);
+  m.dispose?.();
 });
 
 test('“自在”: its skills\' signal forms from the prefab — ShieldBurst / ShieldBurstReborn with the enemy id, the cross and the marks bare', () => {
