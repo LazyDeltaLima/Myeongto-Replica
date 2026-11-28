@@ -283,3 +283,136 @@ test('the real _playCue and its limiter: 텍사스\'s normal impact cuts none of
   a._playCue('char_102_texas', hit, false); await tick();
   assert.deepEqual(sources.map((s) => s.stopped), [false, false, false, true, false, false], 'its own third cuts its own oldest');
 });
+
+// The sounds outside the cues are held to their bank's list too (2026-11-28): a unit's named sound carries its bank's number at
+// the same path of `sfx.units[id].bk`, an extra one-shot and an end sound their own `b` (skill-mode-sfx.mjs cueBanks), and
+// audio.js plays them under `bank:<b>` — one list for every model that plays the bank and for its cues (SoundFXBank.Play).
+test('bankPlayTable numbers a unit\'s named sounds (`bk`), its extra one-shots and end sounds (`b`) in the cues\' list', () => {
+  const snd = (rel) => ({ asset: `Audio/Sound_Beta_2/Player/p_imp/${rel}`, weight: 1, minPitch: 1, maxPitch: 1, minVolume: 1, maxVolume: 1 });
+  const audio = indexAudio({ soundFXBanks: [
+    { name: 'battle.ON_ABILITY_HIT.char_a.attack', sounds: [snd('p_imp_x')], maxSoundAllowed: 2, popOldest: true },
+    { name: 'battle.ON_SKILL_START.skcom_x', sounds: [snd('p_imp_y')], maxSoundAllowed: 1, popOldest: true },
+    { name: 'battle.ON_SKILL_FINISH.skchr_a_1', sounds: [snd('p_imp_z')], maxSoundAllowed: 1, popOldest: true },
+  ] });
+  const hit = audio.bank('battle.ON_ABILITY_HIT.char_a.attack'), start = audio.bank('battle.ON_SKILL_START.skcom_x');
+  const fin = audio.bank('battle.ON_SKILL_FINISH.skchr_a_1');
+  const lp = new WeakMap();
+  const f = (/** @type {string[]} */ p) => leafOf(lp, `audio/sfx/${p[0]}`, p);
+  const tree = /** @type {any} */ ({ units: { // any: the tree with the written values
+    char_a: { hit: f(hit), skills: { 1: f(start) }, modes: { 1: { hit: f(hit) } }, cues: [{ at: 'd', u: f(hit) }],
+      extras: { 1: [{ url: f(start) }, { url: f(start), stop: 0.2 }] }, ends: { 1: { url: f(fin) } },
+      dub: { kr: { skills: { 1: { url: f(start) } } } }, attack: leafOf(lp, 'audio/sfx/p.mp3', ['p.mp3']) },
+    char_b: { skill: f(start) },
+  } });
+  bankPlayTable(audio, lp, tree);
+  const { char_a: a, char_b: b } = tree.units;
+  assert.ok(Number.isInteger(a.bk?.hit), `a named sound: its bank at the same path of bk — ${WHY}`);
+  assert.equal(a.bk.hit, a.cues[0].b, 'a named sound and a cue of one bank: one list');
+  assert.equal(a.bk.modes[1].hit, a.bk.hit);
+  assert.equal(b.bk.skill, a.bk.skills[1], 'a shared skill start: one list for every model that casts it');
+  assert.equal(a.extras[1][0].b, a.bk.skills[1], 'an extra one-shot: its own b');
+  assert.equal(a.extras[1][1].b, undefined, 'a held extra (startSkillLoop, no cap): none');
+  assert.ok(Number.isInteger(a.ends[1].b) && a.ends[1].b !== a.bk.hit, 'an end sound: its own bank');
+  assert.equal(a.dub.kr.skills[1].b, undefined, 'a dub: none (another bank)');
+  assert.equal(a.bk.attack, undefined, 'a leaf of no known bank (a path-only spec): none');
+});
+
+test('the committed manifest: every named, extra and end sound of a unit plays under its bank\'s limiter list', () => {
+  /** @type {string[]} */
+  const bad = [];
+  let n = 0;
+  /** @param {string} what @param {unknown} b @param {{ bank?: string | null }[]} played */
+  const check = (what, b, played) => {
+    if (!Number.isInteger(b)) { bad.push(`${what}: no bank number`); return; }
+    if (!played.some((p) => p.bank === `bank:${b}`)) bad.push(`${what}: ${played.map((p) => p.bank).join()}`);
+    n += 1;
+  };
+  for (const [id, u] of Object.entries(sfx.units)) {
+    const x = /** @type {any} */ (u); // any: a manifest unit entry, read field by field
+    for (const k of ['attack', 'hit', 'skill']) {
+      if (typeof x[k] !== 'string' || x.skillOr) continue;
+      const { a, played } = recorder();
+      a.unit(id, /** @type {any} */ (k), 1, null); // any: the role names of the manifest
+      if (!played.length && (k === 'attack' || k === 'hit')) continue; // a skill-mode file (normalAttackSfx) or a silent roll
+      check(`${id} ${k}`, x.bk?.[k], played);
+    }
+    for (const [i, url] of Object.entries(x.skills ?? {})) {
+      if (typeof url !== 'string' || x.skillOr) continue;
+      const { a, played } = recorder();
+      a.unit(id, 'skill', 1, Number(i));
+      if (played.length) check(`${id} skills[${i}]`, x.bk?.skills?.[i], played);
+    }
+    for (const [m, o] of Object.entries(x.modes ?? {})) {
+      for (const r of ['attack', 'hit', 'on']) {
+        if (typeof o?.[r] !== 'string') continue;
+        const { a, played } = recorder();
+        a.unit(id, /** @type {any} */ (r), 1, null, Number(m)); // any: the role names of the manifest
+        if (played.length) check(`${id} modes[${m}].${r}`, x.bk?.modes?.[m]?.[r], played);
+      }
+    }
+    if (typeof x.die === 'string') {
+      const { a, played } = recorder();
+      const kind = id.startsWith('enemy_') ? 'enemy' : id.startsWith('token_') || id.startsWith('trap_') ? 'token' : 'op';
+      a.handleBattleEvents([['spawn', { id: 1, spine: id, defId: id, kind, side: kind === 'enemy' ? 'enemy' : 'ally' }], ['die', 1, 'killed']]);
+      if (played.some((p) => p.url === x.die)) check(`${id} die`, x.bk?.die, played.filter((p) => p.url === x.die));
+    }
+    if (typeof x.born === 'string' && !id.startsWith('enemy_')) {
+      const { a, played } = recorder();
+      a.playDeploySfx({ def: id, side: 'ally', kind: id.startsWith('char_') ? 'op' : 'token' });
+      if (played.some((p) => p.url === x.born)) check(`${id} born`, x.bk?.born, played.filter((p) => p.url === x.born));
+    }
+    for (const [i, l] of Object.entries(x.extras ?? {})) {
+      for (const e of l) {
+        if (Number.isFinite(e.stop)) continue;
+        const { a, played } = recorder();
+        a.setFieldUnits([{ id: 1, kind: 'op', side: 'ally', spine: id, defId: 'chess_x', skillIndex: Number(i) }]);
+        a.handleBattleEvents([['skill', 1, 1]]);
+        check(`${id} extras[${i}]`, e.b, played.filter((p) => p.url === e.url));
+      }
+    }
+    for (const [i, e] of Object.entries(x.ends ?? {})) {
+      const { a, played } = recorder();
+      a.setFieldUnits([{ id: 1, kind: 'op', side: 'ally', spine: id, defId: 'chess_x', skillIndex: Number(i) }]);
+      a.handleBattleEvents([['skill', 1, 1]]);
+      played.length = 0;
+      a.handleBattleEvents([['skill', 1, 0]]);
+      check(`${id} ends[${i}]`, e.b, played.filter((p) => p.url === e.url));
+    }
+  }
+  assert.deepEqual(bad, [], `a unit's sound outside the cues on its model's list cuts or is cut by the wrong sounds — ${WHY}`);
+  assert.ok(n > 1500, `${n} sounds played`);
+});
+
+test('the real limiter: 고프닉 and its variant share one attack bank (cap 2, popOldest); 텍사스\'s hit and its impact cue one list', async () => {
+  /** @type {{ stopped: boolean, onended: (() => void) | null }[]} */
+  const sources = [];
+  const a = new AudioManager({ win: null, getManifest: () => man, random: () => 0 });
+  a.ctx = /** @type {any} */ ({ // any: a stand-in AudioContext with the calls _play makes
+    currentTime: 0,
+    createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }),
+    createBufferSource: () => {
+      const s = { buffer: null, playbackRate: { value: 1 }, onended: /** @type {(() => void) | null} */ (null), stopped: false,
+        connect() {}, disconnect() {}, start() {}, stop() { this.stopped = true; this.onended?.(); } };
+      sources.push(s);
+      return s;
+    },
+  });
+  a.sfxGain = /** @type {any} */ ({}); // any: a stand-in output node
+  a._buffer = async () => /** @type {any} */ ({ duration: 0 }); // any: a stand-in AudioBuffer
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const g1 = /** @type {any} */ (sfx.units.enemy_2002_bearmi), g2 = /** @type {any} */ (sfx.units.enemy_2002_bearmi_2); // any: manifest entries
+  assert.ok(Number.isInteger(g1.bk?.attack) && g1.bk.attack === g2.bk?.attack, 'one bank (battle.ON_ABILITY_START …bearmi)');
+  a.unit('enemy_2002_bearmi', 'attack', 1); await tick();
+  a.unit('enemy_2002_bearmi_2', 'attack', 2); await tick();
+  a.unit('enemy_2002_bearmi', 'attack', 3); await tick();
+  assert.deepEqual(sources.map((s) => s.stopped), [true, false, false], `two models, one bank: the third cuts the oldest — ${WHY}`);
+  assert.equal(a.limiter.count(`bank:${g1.bk.attack}`), 2);
+  const t = /** @type {any} */ (sfx.units.char_102_texas); // any: a manifest entry
+  const cue = t.cues.find((/** @type {any} */ c) => c.at === 'd'); // any: a manifest cue
+  assert.equal(t.bk?.hit, cue.b, '텍사스\'s hit and its impact cue: one bank');
+  sources.length = 0;
+  a._playCue('char_102_texas', cue, false); await tick();
+  a.unit('char_102_texas', 'hit', 'h1'); await tick();
+  a._playCue('char_102_texas', cue, false); await tick();
+  assert.deepEqual(sources.map((s) => s.stopped), [true, false, false], 'its third (cap 2, popOldest) cuts the oldest across both');
+});

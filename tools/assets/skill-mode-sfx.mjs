@@ -662,25 +662,49 @@ export function bankPlayTable(audio, leafPaths, sfx) {
  * enemy and its `_2` variant share their projectile's): 텍사스's normal impact (its attack's HIT bank) and its skill impact
  * (the sword rain projectile's HIT bank) play the same file under two caps. A skill start's weighted files (`skillOr`) are
  * read by the unit's skill sound, one bank per skill already. A leaf of no known bank (a path-only spec) carries none.
- * @param {{ nameOf?: (paths: string[]) => string|null }} audio @param {WeakMap<object, string[]>} leafPaths @param {any} sfx
+ * 2026-11-28: the sounds outside the cues are numbered in the same list, so one bank is one list wherever it plays — a unit's
+ * named sound (`attack` … `skills[i]`, `modes[i].attack|hit|on`, as sitePlays places its `pl`) at the same path of
+ * `sfx.units[id].bk` (a shared skill start such as `battle.ON_SKILL_START.skcom_quickattack[3]` is one list for every model
+ * that casts it; 텍사스's `hit` and its 'd' cue are one bank and one list), an extra one-shot (`extras[i][k]`, not a held one —
+ * startSkillLoop has no cap) and an end sound (`ends[i]`) as their own `b`. A dub's file is another bank (the client hooks it
+ * in), so it carries none.
+ * @param {{ nameOf?: (paths: string[]) => string|null }} audio @param {WeakMap<object, string[]>} leafPaths
+ * @param {{ units?: Record<string, Record<string, unknown>> }} sfx the built sfx tree (its units)
  */
 function cueBanks(audio, leafPaths, sfx) {
   if (typeof audio.nameOf !== 'function' || !sfx?.units) return;
-  /** @type {{ o: any, name: string }[]} */
+  /** @type {{ o: Record<string, unknown>, name: string, key?: string[] }[]} */ // o: the object that carries `b` (a cue, an extra / end entry) or `bk` (a unit)
   const found = [];
+  const isLeaf = (l) => !!l && typeof l === 'object' && Array.isArray(l.alts);
+  const nameAt = (l) => (isLeaf(l) ? audio.nameOf(leafPaths.get(l)) : null);
   const walk = (o, key) => {
     if (!o || typeof o !== 'object' || key === 'skillOr' || key === 'pl') return;
-    if (!Array.isArray(o) && o.u && typeof o.u === 'object' && Array.isArray(o.u.alts)) {
-      const name = audio.nameOf(leafPaths.get(o.u));
+    if (!Array.isArray(o) && isLeaf(o.u)) {
+      const name = nameAt(o.u);
       if (name) found.push({ o, name });
     }
     for (const [k, x] of Object.entries(o)) if (k !== 'u') walk(x, k);
   };
-  for (const u of Object.values(sfx.units)) walk(u, '');
+  for (const u of Object.values(sfx.units)) {
+    walk(u, '');
+    if (!u || typeof u !== 'object') continue;
+    const named = (/** @type {unknown} */ l, /** @type {string[]} */ key) => { const name = nameAt(l); if (name) found.push({ o: u, name, key }); };
+    for (const r of ['attack', 'hit', 'die', 'born', 'on', 'skill']) named(u[r], [r]);
+    for (const [i, l] of Object.entries(u.skills ?? {})) named(l, ['skills', i]);
+    for (const [i, m] of Object.entries(u.modes ?? {})) for (const r of ['attack', 'hit', 'on']) named(m?.[r], ['modes', i, r]);
+    const own = (/** @type {{ url?: unknown, stop?: unknown } | null | undefined} */ x) => { const name = x && !Number.isFinite(x.stop) ? nameAt(x.url) : null; if (name) found.push({ o: x, name }); };
+    for (const l of Object.values(u.extras ?? {})) if (Array.isArray(l)) l.forEach(own);
+    for (const x of Object.values(u.ends ?? {})) own(x);
+  }
   if (!found.length) return;
   const names = [...new Set(found.map((f) => f.name))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const at = new Map(names.map((n, i) => [n, i]));
-  for (const { o, name } of found) o.b = at.get(name);
+  for (const { o, name, key } of found) {
+    if (!key) { o.b = at.get(name); continue; }
+    let t = (o.bk ||= {});
+    for (const k of key.slice(0, -1)) t = (t[k] ||= {});
+    t[key[key.length - 1]] = at.get(name);
+  }
 }
 
 const samePlay = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);

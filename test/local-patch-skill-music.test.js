@@ -19,12 +19,14 @@ const UNITS = manifest.audio.sfx.units;
 const OFFICIAL = path.join(ROOT, '.cache', 'gamedata', 'excel', 'audio_data.json');
 const file = (u) => String(u).split('/').pop();
 /**
- * Whether a played sound's limiter key is one of model `def`'s: its role sounds (`<def>:…`) or the bank of one of its cues
- * (`bank:<b>`, audio.js _playCue — 2026-11-28, docs/rules/audio.md 「효과음 재생: 피치·동시 재생 상한」).
+ * Whether a played sound's limiter key is one of model `def`'s: its role sounds of no known bank (`<def>:…`) or the bank of one
+ * of its sounds (`bank:<b>` — a cue's or an extra / end sound's `b`, a named sound's number in `bk`; audio.js bankKey —
+ * 2026-11-28, docs/rules/audio.md 「효과음 재생: 피치·동시 재생 상한」).
  */
 function ownBank(def) {
   const bs = new Set();
-  const walk = (o) => { if (!o || typeof o !== 'object') return; if (Number.isInteger(o.b) && typeof o.u === 'string') bs.add(`bank:${o.b}`); for (const x of Object.values(o)) walk(x); };
+  const all = (o) => { if (Number.isInteger(o)) bs.add(`bank:${o}`); else if (o && typeof o === 'object') for (const x of Object.values(o)) all(x); };
+  const walk = (o) => { if (!o || typeof o !== 'object') return; if (Number.isInteger(o.b)) bs.add(`bank:${o.b}`); all(o.bk); for (const x of Object.values(o)) walk(x); };
   walk(UNITS[def]);
   return (p) => String(p.bank).startsWith(`${def}:`) || bs.has(String(p.bank));
 }
@@ -129,7 +131,7 @@ describe('real match path → audio.js (maintainer report)', () => {
     // screens/game.js: the opening buffer's spawn / deploy / skill
     a.handleBattleEvents(early.filter((e) => e[0] === 'spawn' || e[0] === 'deploy' || e[0] === 'skill'));
     assert.equal(a.units.get(u.id)?.skillOn, true, 'S2 runs for the audio');
-    assert.ok(a.played.some((p) => p.bank === 'char_1028_texas2:skill:1' && file(p.url) === 'p_skill_reticentsword_h.mp3'), 'its start sound');
+    assert.ok(a.played.some((p) => p.bank === `bank:${UNITS.char_1028_texas2.bk.skills['1']}` && file(p.url) === 'p_skill_reticentsword_h.mp3'), 'its start sound');
     a.played.length = 0;
     u.skill.timeLeft = 120; // the enemies of this field reach her after S2's 8 s: keep it running until a few attacks landed
     run(a, b, () => a.played.filter((p) => file(p.url) === 'p_imp_reticentsword_h.mp3').length >= 3, 90);

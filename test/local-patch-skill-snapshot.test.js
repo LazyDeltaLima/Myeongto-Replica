@@ -140,7 +140,7 @@ describe('耀骑士临光 S2 (activateOnDeploy)', () => {
     a.handleBattleEvents(b.drainEvents());
     run(a, b, () => b.time > 1);
     assert.equal(u.skill.active, true);
-    assert.ok(played.some((p) => file(p.url) === 'p_skill_goldspearboost.mp3' && p.bank === 'char_1014_nearl2:x1:0'), played.map((p) => file(p.url)).join());
+    assert.ok(played.some((p) => file(p.url) === 'p_skill_goldspearboost.mp3' && p.bank === `bank:${manifest.audio.sfx.units.char_1014_nearl2.extras['1'][0].b}`), played.map((p) => file(p.url)).join());
   });
 });
 

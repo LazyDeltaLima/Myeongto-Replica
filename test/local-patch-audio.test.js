@@ -140,7 +140,8 @@ describe('the official mix and mode sounds in audio.js (audioOfficial.js)', () =
     a.handleBattleEvents([['skill', 1, 0]]);
     a.played.length = 0;
     a.handleBattleEvents([['skill', 1, 1], ['skill', 1, 0]]);
-    assert.deepEqual(a.played.map((p) => p.bank), ['char_4132_ascln:skill:0'], 'ended without an attack: the start sound then');
+    // (2026-11-28: a named sound plays under its bank's limiter list, `bank:<bk>`, docs/rules/audio.md 「효과음 재생: 피치·동시 재생 상한」)
+    assert.deepEqual(a.played.map((p) => p.bank), [`bank:${U.bk.skills['0']}`], 'ended without an attack: the start sound then');
   });
 
   test('skill loops: 丰川祥子 S3\'s music runs while the skill does, stops at its end / a new field; a looping start bank plays only as the loop', () => {
@@ -153,7 +154,7 @@ describe('the official mix and mode sounds in audio.js (audioOfficial.js)', () =
     a.setFieldUnits([{ id: 1, kind: 'op', side: 'ally', spine: 'char_4182_oblvns', defId: 'chess_x', skillIndex: 2 }]);
     a.handleBattleEvents([['skill', 1, 1]]);
     assert.ok(a._skillLoops?.has(1), 'loop started');
-    assert.deepEqual(a.played.map((p) => p.bank), ['char_4182_oblvns:skill:2'], 'and its start sound');
+    assert.deepEqual(a.played.map((p) => p.bank), [`bank:${U.bk.skills['2']}`], 'and its start sound');
     a.handleBattleEvents([['skill', 1, 0]]);
     assert.ok(!a._skillLoops.has(1), 'stopped with the skill');
     a.handleBattleEvents([['skill', 1, 1]]);
@@ -179,7 +180,7 @@ describe('the official mix and mode sounds in audio.js (audioOfficial.js)', () =
     a.handleBattleEvents([['skill', 1, 1]]);
     assert.ok(!a.played.some((p) => file(p.url) === 'b_char_tactboost.mp3'), 'not at its start');
     a.handleBattleEvents([['skill', 1, 0]]);
-    const end = a.played.filter((p) => p.bank === 'char_172_svrash:end:1');
+    const end = a.played.filter((p) => p.bank === `bank:${UNITS.char_172_svrash.ends['1'].b}`);
     assert.deepEqual(end.map((p) => file(p.url)), ['b_char_tactboost.mp3'], 'at its end');
     assert.ok(close(end[0].volume, GROUP_GAIN[UNITS.char_172_svrash.ends['1'].grp]), 'its bank\'s mixer group');
   });
@@ -324,7 +325,7 @@ describe('every bank plays like the official SoundFXBank.Play: popOldest / maxSo
     for (const id of [1, 2, 3]) { a.unit('char_4132_ascln', 'attack', id); await tick(); }
     assert.equal(started.filter((s) => s.buffer).length, 3, 'all three start — three units, one bank, no 160 ms gap');
     assert.equal(stopped.length, 1, 'the oldest was cut');
-    assert.equal(a.limiter.count('char_4132_ascln:attack'), 2);
+    assert.equal(a.limiter.count(`bank:${UNITS.char_4132_ascln.bk.attack}`), 2);
     const b = live();
     b.a.getManifest = () => ({ ...manifest, audio: { ...manifest.audio, sfx: { ...manifest.audio.sfx, bank: { '/x/hit.mp3': [1, 1, 2, 0] } } } });
     for (let i = 0; i < 3; i++) { b.a._play('/x/hit.mp3', { limited: true, bank: 'x' }); await tick(); }
