@@ -10,7 +10,11 @@ For each theme of THEMES it reads two bundles of the CN client (SP_CLIENT_CN, to
 newer copy in PersistentData/Bundles, a hot update, wins over StreamingAssets/AB/Windows) and writes:
 
   themes/<id>/prefabs.json   one JSON, no indentation: {spPrefabs: 1, id, colors, slots, hubs, fonts, clips, textures,
-                             prefabs}
+                             prefabs, voice}
+                             - voice: trigger → {probability, cd, priority, lines}: the activity table's
+                               skinVoiceTriggerDataDict rows with the theme's lines of skinSoundPreviewDict (placeType =
+                               the trigger, voiceId = the clip below), in priority order (theme_voice; the page's
+                               ui/themeVoice.js plays them)
                              - colors: the theme's row of the activity table's autoChessData.skinColorDataDict
                                (skinDarkColor, bondIconColor, bondColor, chessNameColor …: key → #RRGGBB[AA]), read
                                from the season's cached table (--activity-table, default
@@ -41,8 +45,8 @@ newer copy in PersistentData/Bundles, a hot update, wins over StreamingAssets/AB
                              icon: image.from names the bundle), and tex_<texture>.webp for a material or font texture no
                              full-size sprite wraps
   themes/<id>/voice/<clip>.mp3  the theme's effect voices (audio/autochess_skin_se/<id>.ab: CN_001 …), MP3 through
-                             ffmpeg (--ffmpeg, SP_FFMPEG or ffmpeg on PATH); which trigger plays which clip is the
-                             activity table's skinVoiceTriggerDataDict, not this tool's
+                             ffmpeg (--ffmpeg, SP_FFMPEG or ffmpeg on PATH); which trigger plays which clip is
+                             prefabs.json `voice`
 
 and the group `themes/<id>` of data/local-assets.json, keyed by the path under the theme folder ('prefabs.json',
 'sprites/char_2.webp', 'voice/cn_001.mp3'; the other groups are kept, and a full extract.py run keeps this one).
@@ -53,7 +57,8 @@ Another bundle's object is found by its CAB through the CN client's CAB index (-
 The walk stops with an error, not a default, on what it does not know: a component type or script no reader takes and
 IGNORED_SCRIPTS does not list, a layout group / tween / clip curve of an unknown script (ui_components.UnknownUI), a
 skin_config key or slot asset it cannot place, an unreadable object, a missing activity table or colour row, a colour that
-is not #RRGGBB[AA]. Extend the readers or the lists, with the reason.
+is not #RRGGBB[AA], a voice trigger row or line it cannot read or place (theme_voice). Extend the readers or the lists,
+with the reason.
 
 Usage:
   .venv-extract/bin/python tools/local-extract/autochess_themes.py [--theme ac_n_iron] [--game <CN Arknights_Data>]
@@ -191,6 +196,61 @@ def theme_colors(table, theme_id):
     if not out:
         raise ThemeError(f'skinColorDataDict {theme_id} has no colours')
     return out
+
+
+VOICE_SIGNAL = 'ON_AC_SKIN_SE'  # the audio signal of every theme voice row (audio_data.json battle.ON_AC_SKIN_SE.<id>.<clip>)
+VOICE_TRIGGER_KEYS = frozenset({'trigger', 'probability', 'cd', 'priority'})
+
+
+def _activity(table):
+    if not isinstance(table, dict):
+        path = Path(table)
+        if not path.exists():
+            raise ThemeError(f'{path}: no activity table (node tools/build-data.mjs --season <season> downloads it)')
+        table = json.loads(path.read_text(encoding='utf-8'))
+    return table.get('autoChessData') or {}
+
+
+def theme_voice(table, theme_id, voices):
+    """The theme's effect voices by trigger: autoChessData.skinVoiceTriggerDataDict (probability, cd, priority — the same
+    rows for every theme) with the theme's lines of skinSoundPreviewDict (placeType = the trigger, voiceId = the clip)
+    → {trigger: {probability, cd, priority, lines: ['voice/cn_001.mp3', …]}} in priority order; a trigger the theme has
+    no line for is left out. voices: the voice files export_voice wrote. ThemeError on a missing dict or row, a trigger
+    row of unknown keys or values, a line of an unknown trigger, another signal, a clip that was not extracted, or an
+    extracted clip no line plays."""
+    data = _activity(table)
+    rows = data.get('skinVoiceTriggerDataDict')
+    if not isinstance(rows, dict) or not rows:
+        raise ThemeError('activity table: no autoChessData.skinVoiceTriggerDataDict')
+    triggers = {}
+    for key, row in rows.items():
+        if not isinstance(row, dict) or set(row) != VOICE_TRIGGER_KEYS or row.get('trigger') != key:
+            raise ThemeError(f'skinVoiceTriggerDataDict {key}: {row!r} is not {{trigger, probability, cd, priority}}')
+        p, cd, pri = row['probability'], row['cd'], row['priority']
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (p, cd, pri)) \
+                or not 0 < p <= 1 or cd < 0 or pri != int(pri):
+            raise ThemeError(f'skinVoiceTriggerDataDict {key}: probability {p!r}, cd {cd!r}, priority {pri!r}')
+        triggers[key] = {'probability': p, 'cd': cd, 'priority': int(pri), 'lines': []}
+    lines = (data.get('skinSoundPreviewDict') or {}).get(theme_id)
+    if not isinstance(lines, list) or not lines:
+        raise ThemeError(f'skinSoundPreviewDict has no lines for {theme_id}')
+    have = set(voices)
+    used = set()
+    for line in sorted(lines, key=lambda r: r.get('sortId', 0) if isinstance(r, dict) else 0):
+        voice_id = str((line or {}).get('voiceId') or '')
+        rel = f'voice/{voice_id.lower()}.mp3'
+        where = f'skinSoundPreviewDict {theme_id} {voice_id or repr(line)}'
+        if line.get('placeType') not in triggers:
+            raise ThemeError(f'{where}: placeType {line.get("placeType")!r} is no skinVoiceTriggerDataDict trigger')
+        if line.get('sfxPlaySignal') != VOICE_SIGNAL or line.get('sfxSubSignal') != f'{theme_id}.{voice_id.lower()}':
+            raise ThemeError(f'{where}: signal {line.get("sfxPlaySignal")!r} {line.get("sfxSubSignal")!r}')
+        if rel not in have:
+            raise ThemeError(f'{where}: {rel} is not in the voice bundle')
+        triggers[line['placeType']]['lines'].append(rel)
+        used.add(rel)
+    if have - used:
+        raise ThemeError(f'{theme_id}: voices no skinSoundPreviewDict line plays: {sorted(have - used)}')
+    return {k: v for k, v in sorted(triggers.items(), key=lambda kv: kv[1]['priority']) if v['lines']}
 
 
 def asset_key(path):
@@ -1076,8 +1136,9 @@ def export_theme(theme_id, game, out_root, ffmpeg, cab_index, log=print, table=N
         'textures': material_textures(env, objects, sprites, book, done),
         'prefabs': prefabs,
     }
-    (tmp / 'prefabs.json').write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
     voices = export_voice(bundle_path(game, spec['voice']), tmp / 'voice', ffmpeg)
+    doc['voice'] = theme_voice(table or season_table(spec['season']), theme_id, voices)
+    (tmp / 'prefabs.json').write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
     if dest.exists():
         shutil.rmtree(dest)
     tmp.rename(dest)

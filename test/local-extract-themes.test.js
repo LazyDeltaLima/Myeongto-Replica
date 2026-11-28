@@ -168,6 +168,40 @@ print(json.dumps({
     assert.match(r.null || '', /obIconColor None is not #RRGGBB/);
     assert.equal(r.season, true);
   });
+
+  test('skinVoiceTriggerDataDict + skinSoundPreviewDict → `voice`; an unknown row, trigger, signal or clip stops', () => {
+    const r = py(`
+trig = lambda k, p=1, cd=0, pri=1: {'trigger': k, 'probability': p, 'cd': cd, 'priority': pri}
+line = lambda vid, place, sig='ON_AC_SKIN_SE', sub=None: {'voiceId': vid, 'placeType': place, 'sfxPlaySignal': sig,
+    'sfxSubSignal': sub or 'ac_n_iron.' + vid.lower(), 'sortId': int(vid[3:])}
+tab = lambda t, l: {'autoChessData': {'skinVoiceTriggerDataDict': t, 'skinSoundPreviewDict': {'ac_n_iron': l}}}
+T2 = {'A_FREEZE': trig('A_FREEZE', 0.5, 15, 13), 'A_START': trig('A_START'), 'A_NONE': trig('A_NONE', 1, 0, 2)}
+L2 = [line('CN_002', 'A_START'), line('CN_001', 'A_START'), line('CN_021', 'A_FREEZE')]
+V = ['voice/cn_001.mp3', 'voice/cn_002.mp3', 'voice/cn_021.mp3']
+print(json.dumps({
+  'voice': list(T.theme_voice(tab(T2, L2), 'ac_n_iron', V).items()),
+  'noDict': stops(lambda: T.theme_voice({'autoChessData': {}}, 'ac_n_iron', V)),
+  'extraKey': stops(lambda: T.theme_voice(tab({'A_START': {**trig('A_START'), 'weight': 1}}, L2), 'ac_n_iron', V)),
+  'badP': stops(lambda: T.theme_voice(tab({**T2, 'A_START': trig('A_START', 0)}, L2), 'ac_n_iron', V)),
+  'noLines': stops(lambda: T.theme_voice(tab(T2, []), 'ac_n_iron', V)),
+  'place': stops(lambda: T.theme_voice(tab(T2, [*L2, line('CN_009', 'A_HIDDEN')]), 'ac_n_iron', [*V, 'voice/cn_009.mp3'])),
+  'signal': stops(lambda: T.theme_voice(tab(T2, [*L2[:2], line('CN_021', 'A_FREEZE', 'ON_UI')]), 'ac_n_iron', V)),
+  'clip': stops(lambda: T.theme_voice(tab(T2, L2), 'ac_n_iron', V[:2])),
+  'unplayed': stops(lambda: T.theme_voice(tab(T2, L2), 'ac_n_iron', [*V, 'voice/cn_030.mp3'])),
+}))`);
+    assert.deepEqual(r.voice, [
+      ['A_START', { probability: 1, cd: 0, priority: 1, lines: ['voice/cn_001.mp3', 'voice/cn_002.mp3'] }],
+      ['A_FREEZE', { probability: 0.5, cd: 15, priority: 13, lines: ['voice/cn_021.mp3'] }],
+    ], 'priority order, the lines by sortId, a trigger without a line left out');
+    assert.match(r.noDict || '', /no autoChessData\.skinVoiceTriggerDataDict/);
+    assert.match(r.extraKey || '', /A_START: .* is not \{trigger, probability, cd, priority\}/);
+    assert.match(r.badP || '', /A_START: probability 0/);
+    assert.match(r.noLines || '', /skinSoundPreviewDict has no lines for ac_n_iron/);
+    assert.match(r.place || '', /placeType 'A_HIDDEN' is no skinVoiceTriggerDataDict trigger/);
+    assert.match(r.signal || '', /CN_021: signal 'ON_UI'/);
+    assert.match(r.clip || '', /voice\/cn_021\.mp3 is not in the voice bundle/);
+    assert.match(r.unplayed || '', /voices no skinSoundPreviewDict line plays: \['voice\/cn_030\.mp3'\]/);
+  });
 });
 
 const manifest = (() => { try { return JSON.parse(readFileSync(path.join(ROOT, 'data/local-assets.json'), 'utf8')); } catch { return null; } })();
@@ -215,6 +249,17 @@ describe('the extracted 乌萨斯齐心团 theme', { skip: !group && 'no themes/
     delete row.autochessSkinId;
     assert.deepEqual(doc.colors, row, 'prefabs.json colors is the official row: re-run tools/local-extract/autochess_themes.py');
     assert.equal(doc.colors.skinDarkColor, '#BAD7CF');
+  });
+
+  test('voice: the cached 规程 table\'s 13 trigger rows, every one with its lines', { skip: !existsSync(table) && 'no cached 规程 activity table' }, () => {
+    const act = JSON.parse(readFileSync(table, 'utf8')).autoChessData;
+    const rows = act.skinVoiceTriggerDataDict;
+    assert.deepEqual(Object.keys(doc.voice).sort(), Object.keys(rows).sort(), 'prefabs.json voice: re-run tools/local-extract/autochess_themes.py');
+    for (const [k, v] of Object.entries(doc.voice)) {
+      assert.deepEqual([v.probability, v.cd, v.priority], [rows[k].probability, rows[k].cd, rows[k].priority], k);
+      for (const rel of v.lines) assert.ok(group[rel], `${k}: ${rel} listed in data/local-assets.json`);
+    }
+    assert.equal(Object.values(doc.voice).reduce((n, v) => n + v.lines.length, 0), act.skinSoundPreviewDict.ac_n_iron.length);
   });
 
   test('the 19 effect voices are MP3 files the manifest lists', () => {

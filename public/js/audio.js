@@ -2321,6 +2321,29 @@ export class AudioManager {
     }, () => { if (token === this.voiceToken) this.voiceGate.release(); });
   }
 
+  /**
+   * A UI theme's effect voice (ui/themeVoice.js; docs/rules/audio.md 「테마 효과 음성」): the bank
+   * battle.ON_AC_SKIN_SE.<theme>.<clip> of audio_data.json — mixer group Voice (the 干员语音 volume), volume and pitch 1,
+   * no delay, no cap. It is no battle voice type, so it bypasses VoiceGate and leaves an operator's line on air alone.
+   * @param {string} url @returns {boolean} whether it started (muted or the voice volume at 0: silent)
+   */
+  themeVoice(url) {
+    try {
+      if (!this.ctx || !this.voiceGain || this.volumes.muted || this.volumes.voice <= 0 || typeof url !== 'string' || !url) return false;
+      this._buffer(url).then((buf) => {
+        if (!buf || !this.ctx || !this.voiceGain) return;
+        try {
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(this.voiceGain);
+          src.onended = () => { try { src.disconnect(); } catch { /* ignore */ } };
+          src.start();
+        } catch (err) { this._warn('theme-voice', err); }
+      }, () => {});
+      return true;
+    } catch (err) { this._warn('theme-voice', err); return false; }
+  }
+
   /** Fade the line on air out (a higher priority line is taking the channel over). */
   _stopVoice() {
     const cur = this.voiceNode;

@@ -1411,6 +1411,25 @@
   - 남은 것: `READYTOPLAY`는 어느 화면인지 모르고, 적 탈출 `ENEMY_ESCAPE`·`_FINAL`은 신호를 내는 곳을 못 찾았다(묶음 audio-B). 방송 띠는 규정 공식이 `ON_ACT1VAUTOCHESS_BROADCASTHINT`(다른 모드의 파일)를 내는데 그 파일이 웹 자료에 없어 지난 시즌 소리 그대로다.
 - 재발 방지: `test/ui/season-ui-sfx.test.js`(매니페스트의 시즌 표·상한, `sfx`의 시즌 읽기, 기본 표 전부의 채널 훑기와 실제 `_play`의 popOldest, `seatedCue`, `bandSkillCues`, 성공음 목록·끌기·목록 소리 자리).
 
+## 테마 효과 음성 (2026-11-29, 관리자 결정 2026-11-15 「받음, 음성 포함, 공식을 따름」)
+
+- 공식 표: 규정 활동 표 `autoChessData.skinVoiceTriggerDataDict`가 트리거 13자리마다 `probability`·`cd`·`priority`를 준다(테마와 무관한 한 벌). 어느 테마가 어느 줄을 내는지는 `skinSoundPreviewDict[<테마>]`의 줄(`placeType` = 트리거, `voiceId` = 음성 클립, 소리 신호 `ON_AC_SKIN_SE` `<테마>.<클립>`)이다. 우르수스 단결단(`ac_n_iron`)은 19줄로 13자리를 모두 채운다(게임 시작 셋, 완벽/비완벽 작전 둘씩, 상점 레벨 둘, 승급 기회 둘, 나머지 하나씩). zh_CN `audio_data.json`의 뱅크 `battle.ON_AC_SKIN_SE.ac_n_iron.cn_0NN`은 믹서 그룹 `Voice`, 음량·피치 1, 지연 0, 동시 상한 없음(`maxSoundAllowed` 0)이다.
+- 표는 손으로 옮기지 않는다: 추출기 `tools/local-extract/autochess_themes.py theme_voice`가 두 표를 테마 prefabs.json `voice`(트리거 → 확률·cd·우선순위·줄 파일, 우선순위 차례)로 쓰고, 모르는 열·값, 표에 없는 트리거, 다른 신호, 뽑히지 않은 클립, 어느 줄도 내지 않는 클립에서 멈춘다. 화면(`public/js/ui/themeVoice.js themeVoiceTable`)은 그것을 읽는다.
+- 소리: `audio.themeVoice` — 음성 채널(설정 「干员语音」 음량, 음소거·0이면 무음)로 한 번 낸다. 전투 음성 일정(`battleVoice.voiceTypeOptions`)의 종류가 아니라서 오퍼레이터 음성의 `VoiceGate`를 거치지 않고, 오퍼레이터 대사도 끊지 않는다. 내 테마로만 말한다(다른 좌석의 테마는 맹약 원판만 바꿈). 관전자·탈락한 플레이어는 듣지 않는다. 기본 테마는 무음.
+- 고르기(`ThemeVoiceGate`): 한 번의 확인에서 일어난 트리거를 우선순위 숫자가 작은 것부터 본다. 쿨다운 중이면 굴리지 않고 넘어가고, 준비된 것은 확률을 굴려 처음 붙은 하나만 낸 뒤 그 트리거의 쿨다운을 건다. 공식 클라에서 확인한 것은 이름뿐이다(`AutoChessStylizedBattleVoiceTriggers`의 `CheckTriggers`·`_IsVoiceCdReady`·`StartVoiceCd`, 트리거별 타이머 `m_voiceCDTimers`). `cd`는 초로 읽는다 [추정·CN: 단위 이름이 없음, 값 0·5·10·15·200이 초로 자연스러움]. 건너뛰기·굴리기·고르기의 차례는 우리 것 [추정·CN: 본문은 CN 전용이라 못 읽음]. 서로 다른 확인의 줄은 겹칠 수 있다(뱅크에 상한이 없음).
+- 트리거의 순간(공식 클래스 이름 `AutoChessStylized<…>VoiceTrigger`와 필드 이름으로 맞춤, 본문 [추정·CN]):
+  - 처음 보는 값은 기준으로만 삼는다(`UNINITIALIZED_SHOP_LEVEL`·`UNINITIALIZED_REFRESH_SEQ`·`_SyncBondBaseline`). 재접속·늦게 연 화면은 그때의 상태·단계에서 말하지 않는다.
+  - `GAME_START`: 1라운드의 协议启动(전투 준비 → 라운드 시작, `ui/battleArt.js opensGame`).
+  - `REST_BOSS`·`REST_HIDDEN_BOSS`: 보스 라운드·숨은 라운드의 정비(PREP)에 들어갈 때. 둘 다인 라운드는 둘 다 일어나고 우선순위가 보스 줄을 고른다.
+  - `REST_NO_HP_LOSS`·`REST_HP_LOSS`: 전투 뒤 첫 정비. 그 전투가 열릴 때의 LP(공유 LP 판이면 팀 LP)보다 줄었으면 비완벽, 아니면 완벽. 판의 첫 정비(전투 전)는 무음.
+  - `COUNTDOWN`: 카운트다운 경고음(「카운트다운 경고음」)과 같은 순간, 마감마다 한 번.
+  - `SHOP_UPGRADE`: 상점 레벨이 오름. `FREEZE`: 동결이 켜짐(꺼질 때는 무음, `m_wasFrozen`).
+  - `MERGE_TRIPLE`(晋升成功): 내 합성 수(`m.private stats.merges`)가 오름.
+  - `ALLIANCE_LEVEL`(盟约叠加): 활성 맹약의 단계(`tier`)가 그 맹약이 이번 판에 이미 알린 가장 높은 단계를 넘음(`m_triggeredLevelIdxByBond` — 내려갔다 다시 오른 단계는 무음) [추정·CN: 「LevelIdx」를 활성 단계로 봄, 중첩이 아님].
+  - `BUY_OPERATOR_HIGH`/`_LOW`(调度干员): 같은 새로 고침 수에서 오퍼레이터 칸이 팔림으로 바뀜(`_TryDetectCharShopBuy`·`m_lastShopSlots`·`m_lastRefreshSeq`). 단계 4 이상이 HIGH(`LEVEL_HIGH_THRESHOLD`) [추정·CN: 값은 못 읽음, 6단계의 반으로 봄]. 한 번의 갱신에 한 번.
+  - `SAME_OPERATOR`(晋升机会): 상점에 이미 가진 오퍼레이터(상점 카드의 합성 눈금이 켜지는 것, `gameLogic/shop.js mergeProgress`)의 팔리지 않은 카드가 새로 생김 — 새로 고침·새 라운드 상점, 또는 산 뒤 남은 같은 카드(`_HasSameOperatorInShop`) [추정·CN: 이름과 줄 제목 「晋升机会」로 봄; upstream은 「이미 가진 것을 산 때」]. 같은 확인에서 구매와 함께 일어나면 우선순위(10 < 11·12)로 이쪽이 먼저 굴린다.
+- 재발 방지: `test/local-extract-themes.test.js`(추출기의 멈춤, 추출물 `voice`가 캐시된 규정 표와 같음), `test/ui/theme-voice.test.js`(고르기, 트리거 순간, 실제 판 경로의 구매·상점 레벨·동결, 음성 채널, 표의 트리거가 화면이 내는 13자리와 같음 — `THEME_VOICE_TRIGGERS`).
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 소리 코드(`public/js/audio.js`·`audioOfficial.js`, `tools/assets/kit-sfx.mjs`)와 소리 시험을 고치기 전에 읽는 목록. 쓰는 법은 `fx.md` 「함정」과 같다.

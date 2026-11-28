@@ -99,6 +99,7 @@ import { RoundDamage } from '../ui/roundDamage.js';
 import { CombatHud } from '../ui/combatHud.js';
 import { SettingsModal, settingsStore } from '../ui/settings.js';
 import { matchTheme } from '../ui/prefab/theme.js';
+import { themeVoiceTable, useThemeVoice } from '../ui/themeVoice.js';
 import { usePrefabPack } from '../ui/prefab/view.js';
 import { RegRoundStart, RegRoundResult, RegHelpBattle, packBanners } from '../ui/prefab/banners.js';
 import { themeBondBacks, useSeatBondBacks } from '../ui/prefab/hud.js';
@@ -1064,7 +1065,12 @@ function MatchScreen() {
   // the countdown cue (official ON_ACT1AUTOCHESS_COUNTDOWN, maintainer decision 2026-10-14): once, when the HUD countdown
   // turns orange at the phase's warning time (gameLogic countdownWarnAt), ready or not — upstream ticked every second
   // of the last 10, and only for a player not ready yet or on their own 机变 pick
-  const timerCue = () => audio.sfx('timer');
+  // the own UI theme's effect voices (ui/themeVoice.js, docs/rules/audio.md 「테마 효과 음성」): 13 triggers, the countdown
+  // warning's among them; the default look and other seats' themes say nothing
+  const themeVoiceRows = useMemo(() => themeVoiceTable(themePack?.doc, themePack ? data.get('local')?.groups?.[themePack.group] : null), [themePack]);
+  const themeCountdown = useThemeVoice({ table: themeVoiceRows, on: alive && !spectator, phase, round: Number(pub?.round) || 0,
+    combat: isCombatPhase(phase), pub, priv, lp: sharedLp ?? priv?.lp, getChess: gd.chess });
+  const timerCue = () => { audio.sfx('timer'); themeCountdown(); };
 
   // your turn cue in the 机变 draft
   const spMine = !!sp && !solo && sp.turnPid === myId && !sp.pickOf.has(myId);
