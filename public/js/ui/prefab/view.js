@@ -335,8 +335,10 @@ function playContext(root, laid, prefab, pack, still) {
   for (const el of root.querySelectorAll('[data-pi]')) els.set(Number(el.getAttribute('data-pi')), /** @type {HTMLElement} */ (el));
   /** @param {PNode} node */
   const elOf = (node) => { const i = idx.get(node); return i == null ? null : els.get(i) || null; };
+  const relay = layoutRelay(prefab, laid.box, laid.pose, pack?.fonts || null);
   return {
     refs,
+    relay,
     clips: pack?.doc?.clips || {},
     ids: indexIds(prefab),
     // a loop runs only where it shows (an invisible layer's animation cannot go to the compositor); a one-shot clip
@@ -347,6 +349,48 @@ function playContext(root, laid, prefab, pack, still) {
     /** @param {PNode} node */
     refOf: (node) => refs.get(node) || null,
   };
+}
+
+/**
+ * The drawn prefab laid out again for the clip player (ui/prefab/player.js Relay): its drawn boxes, the boxes after a
+ * change to a copy of its pose, and a soft mask's size for a box.
+ * @param {PNode} prefab @param {Box} box what was drawn @param {Pose} pose its pose @param {Record<string, BitmapFont>|null} fonts the pack's bitmap fonts
+ * @returns {import('./player.js').Relay}
+ */
+export function layoutRelay(prefab, box, pose, fonts) {
+  return {
+    base: rectsOf(box),
+    boxesAt(apply) {
+      const p = copyPose(pose);
+      apply(p);
+      const opts = { pose: p, measure: (/** @type {string} */ text, /** @type {PNode} */ node) => measureText(text, node, fonts), skip: (/** @type {PNode} */ node) => !!node.fx };
+      return rectsOf(layoutPrefab(prefab, opts).box);
+    },
+    // a soft mask's image is sized to its box (WAAPI takes the prefixed name camel-cased from `webkit`)
+    extra: (node, b) => {
+      if (!node.mask?.rect || 'overflow' in maskStyle(node.mask, b)) return null;
+      const st = maskSizeStyle(node.mask, b);
+      return { maskSize: st.maskSize, webkitMaskSize: st.WebkitMaskSize };
+    },
+  };
+}
+
+/** Node → its laid box (relative to the parent's). @param {Box} box @param {Map<PNode, import('./player.js').Rect>} [out] */
+function rectsOf(box, out = new Map()) {
+  out.set(box.node, { left: box.left, top: box.top, w: box.w, h: box.h });
+  for (const c of box.children) rectsOf(c, out);
+  return out;
+}
+
+/** A pose to change without touching the drawn one: its maps, and the size / position pairs a clip writes into. @param {Pose} pose */
+function copyPose(pose) {
+  const out = createPose();
+  for (const key of /** @type {(keyof Pose)[]} */ (Object.keys(out))) {
+    const from = /** @type {Map<PNode, unknown>} */ (pose[key]);
+    const into = /** @type {Map<PNode, unknown>} */ (out[key]);
+    for (const [n, v] of from) into.set(n, Array.isArray(v) ? [...v] : v);
+  }
+  return out;
 }
 
 /** prefers-reduced-motion right now (no clip playback then). */
@@ -544,31 +588,45 @@ function BitmapText({ text, font, align }) {
 /**
  * A RectMask2D's clip: the box (overflow hidden), or, with padding or softness, a mask image over the padded rect whose
  * edges fade over the softness — outside the image nothing shows (no-repeat), so the padded rect clips as Unity's does.
- * @param {import('./layout.js').PMask} mask @param {Box} box @returns {Record<string, string>}
+ * Each softened edge is its own ramp of fixed length, the ramps multiplied (intersect), so the image does not change
+ * with the box: a clip that resizes the mask moves only its size (maskSizeStyle).
+ * @param {import('./layout.js').PMask} mask @param {{ w: number, h: number }} box @returns {Record<string, string>}
  */
 export function maskStyle(mask, box) {
   const pad = Array.isArray(mask.pad) ? mask.pad.map((v) => num(v, 0)) : [0, 0, 0, 0];
   const soft = Array.isArray(mask.soft) ? mask.soft.map((v) => Math.max(0, num(v, 0))) : [0, 0];
   if (!(box.w > 0 && box.h > 0) || (!pad.some(Boolean) && !soft[0] && !soft[1])) return { overflow: 'hidden' };
-  // padding [left, bottom, right, top]: positive shrinks the rect, negative grows it
-  const [pl, pb, pr, pt] = pad;
-  const w = Math.max(0, box.w - pl - pr);
-  const h = Math.max(0, box.h - pt - pb);
-  const fx = w > 0 ? Math.min(50, (soft[0] / w) * 100) : 0;
-  const fy = h > 0 ? Math.min(50, (soft[1] / h) * 100) : 0;
-  const grads = [
-    fx > 0 ? `linear-gradient(90deg, transparent, #000 ${fx}%, #000 ${100 - fx}%, transparent)` : 'linear-gradient(#000, #000)',
-    fy > 0 ? `linear-gradient(180deg, transparent, #000 ${fy}%, #000 ${100 - fy}%, transparent)` : 'linear-gradient(#000, #000)',
-  ].join(', ');
-  const size = `${rem(w)} ${rem(h)}`;
-  const at = `${rem(pl)} ${rem(pt)}`;
+  const [pl, , , pt] = pad;
+  const ramp = (/** @type {number} */ deg, /** @type {number} */ len) => `linear-gradient(${deg}deg, transparent, #000 ${rem(len)})`;
+  const layers = [];
+  if (soft[0]) layers.push(ramp(90, soft[0]), ramp(270, soft[0]));
+  if (soft[1]) layers.push(ramp(180, soft[1]), ramp(0, soft[1]));
+  if (!layers.length) layers.push('linear-gradient(#000, #000)');
+  const each = (/** @type {string} */ v) => layers.map(() => v).join(', ');
+  const at = each(`${rem(pl)} ${rem(pt)}`);
   return {
-    WebkitMaskImage: grads, maskImage: grads,
-    WebkitMaskSize: `${size}, ${size}`, maskSize: `${size}, ${size}`,
-    WebkitMaskPosition: `${at}, ${at}`, maskPosition: `${at}, ${at}`,
-    WebkitMaskRepeat: 'no-repeat, no-repeat', maskRepeat: 'no-repeat, no-repeat',
-    WebkitMaskComposite: 'source-in', maskComposite: 'intersect',
+    WebkitMaskImage: layers.join(', '), maskImage: layers.join(', '),
+    ...maskSizeStyle(mask, box, layers.length),
+    WebkitMaskPosition: at, maskPosition: at,
+    WebkitMaskRepeat: each('no-repeat'), maskRepeat: each('no-repeat'),
+    WebkitMaskComposite: each('source-in'), maskComposite: each('intersect'),
   };
+}
+
+/**
+ * The part of a soft mask's style that follows its box: the padded rect's size, once per mask layer.
+ * @param {import('./layout.js').PMask} mask @param {{ w: number, h: number }} box @param {number} [layers]
+ * @returns {Record<string, string>}
+ */
+export function maskSizeStyle(mask, box, layers = 0) {
+  const pad = Array.isArray(mask.pad) ? mask.pad.map((v) => num(v, 0)) : [0, 0, 0, 0];
+  const soft = Array.isArray(mask.soft) ? mask.soft.map((v) => Math.max(0, num(v, 0))) : [0, 0];
+  const n = layers || Math.max(1, (soft[0] ? 2 : 0) + (soft[1] ? 2 : 0));
+  // padding [left, bottom, right, top]: positive shrinks the rect, negative grows it
+  const w = Math.max(0, box.w - pad[0] - pad[2]);
+  const h = Math.max(0, box.h - pad[3] - pad[1]);
+  const size = Array.from({ length: n }, () => `${rem(w)} ${rem(h)}`).join(', ');
+  return { WebkitMaskSize: size, maskSize: size };
 }
 
 /** @param {{ box: Box, pack: Pack, fit: Map<PNode, number>, pose: Pose, idx: Map<PNode, number> }} props */
@@ -805,7 +863,7 @@ export function PrefabView({ pack, prefab, texts = null, status = null, active =
       const clip = ctx.clips[node.autoClip];
       if (clip) jobs.push({ clip, on: node, loop: clip.wrap === 2 || clip.wrap === 4 });
     }
-    const anims = jobs.length ? runClips(jobs, ctx.elOfShown, ctx.refOf) : [];
+    const anims = jobs.length ? runClips(jobs, ctx.elOfShown, ctx.refOf, ctx.relay) : [];
     return () => cancelAll(anims);
   }, [prefab, pack, statusKey, posesKey, hideKey, still, auto]);
   // once: a status entered since the last drawing plays its clips (a switch clip shown backwards in reverse; a fast op
@@ -833,7 +891,7 @@ export function PrefabView({ pack, prefab, texts = null, status = null, active =
       const on = (Number.isInteger(p.on) ? ctx.ids.get(/** @type {number} */ (p.on)) : null) || prefab;
       if (clip) jobs.push({ clip, on, reverse: !!p.reverse, delay: p.delay || 0, rate: p.rate || 1 });
     }
-    const anims = jobs.length ? runClips(jobs, ctx.elOf, ctx.refOf) : [];
+    const anims = jobs.length ? runClips(jobs, ctx.elOf, ctx.refOf, ctx.relay) : [];
     return () => cancelAll(anims);
   }, [prefab, pack, statusKey, playKey, still]);
   if (!laid || !pack || !prefab) return null;

@@ -104,8 +104,7 @@ export const PREFAB_FIELDS = Object.freeze({
   prop: Object.freeze({
     alpha: true, active: true, ax: true, ay: true, sw: true, sh: true, scale: true, rot: true, euler: true, rz: true,
     'img.r': true, 'img.g': true, 'img.b': true, 'img.a': true, 'txt.r': true, 'txt.g': true, 'txt.b': true, 'txt.a': true,
-    'raw.r': true, 'raw.g': true, 'raw.b': true, 'raw.a': true,
-    maxw: 'a LayoutElement width the clip moves: laid out at the clip\'s pose, not played frame by frame (the round start\'s gains row opens at once) [추정·화면]',
+    'raw.r': true, 'raw.g': true, 'raw.b': true, 'raw.a': true, maxw: true,
     'mat.float1': 'the upgrade box\'s level-up matte intensity: that clip is not played',
     'mat.texture1.offset.y': 'the same matte\'s texture scroll: that clip is not played',
   }),

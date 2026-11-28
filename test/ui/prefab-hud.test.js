@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { layoutPrefab, applySliders, scriptRef } from '../../public/js/ui/prefab/layout.js';
 import { createPose, evalKeys, evalVecKeys, clipTime, resolvePath, clipPose, applyStatuses } from '../../public/js/ui/prefab/anim.js';
-import { buildPose, imageStyle, makePack, indexIds, effectStyle, effectScroll, effectImageStyle, maskStyle, prefabPackUrl } from '../../public/js/ui/prefab/view.js';
+import { buildPose, imageStyle, makePack, indexIds, effectStyle, effectScroll, effectImageStyle, maskStyle, prefabPackUrl, layoutRelay } from '../../public/js/ui/prefab/view.js';
 import { hudStatus, hudBinds, countdownStatus, cornerOffset, staticText, themeBondBacks } from '../../public/js/ui/prefab/hud.js';
-import { sampleClip, nodeKeyframes, keptFrames, KEYFRAME_TOLERANCE } from '../../public/js/ui/prefab/player.js';
+import { sampleClip, nodeKeyframes, keptFrames, KEYFRAME_TOLERANCE, resizesLikeScale, relaidNodes, runClips } from '../../public/js/ui/prefab/player.js';
 import { clipPeak, scriptAnim, bannerText, packBanners } from '../../public/js/ui/prefab/banners.js';
 import { OFFICIAL_THEMES, matchTheme, themeAssetUrl, unknownPrefabFields, DRAWN_PREFABS, packSlot } from '../../public/js/ui/prefab/theme.js';
 import { sanitizeSettings, DEFAULT_SETTINGS } from '../../public/js/ui/gameLogic/settings.js';
@@ -388,6 +388,46 @@ describe('clip playback and banners', () => {
     }
   });
 
+  test('a size clip scales only what scaling draws the same; a mask, a sliced frame or anchored children are laid out per frame', () => {
+    const stretch = { anchors: { min: [0, 0], max: [1, 1] }, pivot: [0.5, 0.5], sizeDelta: [0, 0], anchoredPosition: [0, 0] };
+    assert.equal(resizesLikeScale({ name: 'light', image: { type: 'simple', sprite: 'l' }, children: [{ name: 'add', image: { type: 'simple', sprite: 'l' }, rect: stretch }] }), true,
+      'a plain picture whose child fills it (the ready button\'s light loop stays a compositor scale)');
+    assert.equal(resizesLikeScale({ name: 'bg', image: { type: 'sliced', sprite: 's', slice: [0, 9, 0, 9] } }), false, 'a sliced frame keeps its borders');
+    assert.equal(resizesLikeScale({ name: 'm', mask: { rect: 1 } }), false);
+    assert.equal(resizesLikeScale({ name: 'g', children: [{ name: 't', rect: R([10, 10]) }] }), false, 'a child at its own size');
+    // a mask growing from its left edge (pivot 0) over a text anchored at its left: the mask widens, the text stays
+    const textRect = { anchors: { min: [0, 0.5], max: [0, 0.5] }, pivot: [0.5, 0.5], sizeDelta: [100, 20], anchoredPosition: [50, 0] };
+    const root = { name: 'w', rect: R([400, 100]), children: [
+      { name: 'mask', mask: { rect: 1, soft: [10, 0] }, rect: { ...R([100, 20]), pivot: [0, 0.5] }, children: [{ name: 'text', text: { text: 'ROUND', fontSize: 10 }, rect: textRect }] },
+      { name: 'light', image: { type: 'simple', sprite: 'l' }, rect: R([50, 10]) },
+    ] };
+    const clip = { len: 1, wrap: 0, curves: [['mask', 'sw', [[0, 1, 0, 0], [1, 100, 0, 0]]], ['light', 'sw', [[0, 25, 0, 0], [1, 50, 0, 0]]]] };
+    assert.deepEqual([...relaidNodes(clip, root)].map((n) => n.name), ['mask']);
+    const pose = createPose();
+    const { box } = layoutPrefab(root, { pose, measure });
+    const relay = layoutRelay(root, box, pose, null);
+    const calls = new Map();
+    const el = (name) => ({ animate: (kf) => { calls.set(name, [...(calls.get(name) || []), kf]); return { cancel() {} }; }, querySelector: () => null });
+    const els = new Map();
+    const elOf = (n) => { if (!els.has(n)) els.set(n, el(n.name)); return els.get(n); };
+    const refs = new Map();
+    (function walk(b) { refs.set(b.node, { pos: b.node.rect?.anchoredPosition || [0, 0], size: [b.w, b.h], scale: [1, 1], rot: 0, alpha: 1, color: null, tinted: false, text: !!b.node.text }); b.children.forEach(walk); })(box);
+    runClips([{ clip, on: root }], elOf, (n) => refs.get(n) || null, relay);
+    const [maskKf] = calls.get('mask');
+    assert.equal(maskKf[0].width, '0.01rem');
+    assert.equal(maskKf.at(-1).width, '1rem');
+    assert.equal(maskKf[0].left, maskKf.at(-1).left, 'the left edge holds (pivot 0)');
+    assert.equal(maskKf.at(-1).maskSize, '1rem 0.2rem, 1rem 0.2rem', 'the soft mask image follows the box');
+    assert.ok(maskKf.every((k) => !k.transform), 'the mask is resized, never scaled');
+    assert.equal(calls.get('text'), undefined, 'the text inside is not stretched: its box never changes');
+    const [lightKf] = calls.get('light');
+    assert.match(lightKf[0].transform, /scale\(0\.5, 1\)$/, 'a plain picture still scales on the compositor');
+    // without a relay (no drawn prefab) the old scale stands in
+    calls.clear();
+    runClips([{ clip, on: root }], elOf, (n) => refs.get(n) || null);
+    assert.match(calls.get('mask')[0][0].transform, /scale\(0\.01, 1\)$/);
+  });
+
   test('a banner lays out at its show clip\'s peak: the end of an in clip, the middle of one that comes and goes', () => {
     const inClip = { len: 1.2, curves: [['', 'alpha', [[0, 0, 0, 0], [1.2, 1, 0, 0]]]] };
     const showClip = { len: 3, curves: [['', 'alpha', [[0, 0, 0, 0], [0.5, 1, 0, 0], [2.5, 1, 0, 0], [3, 0, 0, 0]]]] };
@@ -413,7 +453,10 @@ describe('ours beyond upstream', () => {
     const st = maskStyle({ rect: 1, pad: [-24, 0, -24, 0], soft: [24, 0] }, { w: 140, h: 20 });
     assert.equal(st.maskSize, '1.88rem 0.2rem, 1.88rem 0.2rem', '24 units wider on each side');
     assert.equal(st.maskPosition, '-0.24rem 0rem, -0.24rem 0rem');
-    assert.match(st.maskImage, /^linear-gradient\(90deg, transparent, #000 12\.7/);
+    assert.equal(st.maskImage, 'linear-gradient(90deg, transparent, #000 0.24rem), linear-gradient(270deg, transparent, #000 0.24rem)',
+      'each soft edge a ramp of its own length, so a clip resizing the mask changes only its size');
+    assert.equal(st.maskComposite, 'intersect, intersect');
+    assert.equal(maskStyle({ rect: 1, pad: [-24, 0, -24, 0], soft: [24, 0] }, { w: 1, h: 20 }).maskImage, st.maskImage);
     assert.equal(st.overflow, undefined);
   });
 
@@ -472,6 +515,36 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     const d = doc();
     for (const name of DRAWN_PREFABS) assert.ok(d.prefabs[name], `${name} extracted`);
     assert.deepEqual(unknownPrefabFields(d), [], 'a field ui/prefab/ does not know: draw it or list it in theme.js PREFAB_FIELDS with its reason');
+  });
+
+  test('the round start\'s in clip lays its mask, sliced plate and gains row out per frame (the text is uncovered, not stretched)', () => {
+    const d = doc();
+    const pack = makePack({}, 'themes/ac_n_iron', d);
+    const prefab = d.prefabs['banner/round_start'];
+    const show = scriptAnim(prefab, '_inAnim');
+    const clip = d.clips[show.clip];
+    const on = indexIds(prefab).get(show.on);
+    assert.deepEqual([...relaidNodes(clip, on)].map((n) => n.name).sort(), ['bg', 'group_sources', 'mask'], 'the two lights stay a scale');
+    const pose = buildPose(pack, prefab, { poses: [{ on: show.on, clip: show.clip, at: clipPeak(clip) }], texts: new Map([[7, '3']]), textFor: bannerText });
+    const { box } = layoutPrefab(prefab, { pose, measure, skip: (n) => !!n.fx });
+    const relay = layoutRelay(prefab, box, pose, null);
+    const calls = new Map();
+    const els = new Map();
+    const elOf = (n) => { if (!els.has(n)) els.set(n, { animate: (kf) => { calls.set(n, [...(calls.get(n) || []), kf]); return { cancel() {} }; }, querySelector: () => null }); return els.get(n); };
+    const refs = new Map();
+    (function walk(b) { refs.set(b.node, { pos: b.node.rect?.anchoredPosition || [0, 0], size: [b.w, b.h], scale: [1, 1], rot: 0, alpha: 1, color: null, tinted: false, text: !!b.node.text }); b.children.forEach(walk); })(box);
+    runClips([{ clip, on }], elOf, (n) => refs.get(n) || null, relay);
+    const named = (path) => resolvePath(on, path);
+    const widths = (path) => (calls.get(named(path)) || []).flat().filter((k) => k.width).map((k) => k.width);
+    assert.equal(widths('round_countdown/mask')[0], '0.01rem', 'the mask opens from 1 unit');
+    assert.equal(widths('round_countdown/mask').at(-1), '1.4rem');
+    assert.equal(widths('round_countdown/mask/text_round').length, 0, '第 N 回合 keeps its size inside');
+    assert.equal(widths('round_countdown/bg').at(-1), '3.84rem', 'the sliced plate widens to 384');
+    assert.equal(widths('panel_sources/group_sources')[0], '0rem', 'the gains row starts closed (maxw 0)');
+    assert.ok(Number.parseFloat(widths('panel_sources/group_sources').at(-1)) > 0, 'and opens');
+    for (const path of ['round_countdown/mask', 'round_countdown/bg']) {
+      for (const k of (calls.get(named(path)) || []).flat()) assert.ok(!/scale\((?!1, 1\))/.test(k.transform || ''), `${path} is not scaled: ${k.transform}`);
+    }
   });
 
   test('group_hud: each status shows its own panel, the round number sits right of 回合, the boss bar fills', () => {
