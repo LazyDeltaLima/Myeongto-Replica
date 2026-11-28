@@ -518,6 +518,16 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     assert.equal(themeBondBacks(makePack(groups, 'themes/ac_n_iron', { ...d, colors: undefined })), null, 'no prefabs.json colors: no theme discs');
   });
 
+  test('the bond detail dialog draws the theme board for the own bond (BondPopup theme → bpop--pf)', () => {
+    const src = readFileSync(new URL('../../public/js/ui/bondStrip.js', import.meta.url), 'utf8');
+    assert.match(src, /bondBoardOf\(th, count, active, theme\)/, 'BondPopup passes its theme to bondBoardOf (docs/rules/ui.md 「우르수스 단결단 테마 HUD」)');
+    assert.match(src, /theme && 'bpop--pf'/, 'the themed dialog wears bpop--pf, the class css/prefab-theme.css hangs its disc rules on');
+    const game = readFileSync(new URL('../../public/js/screens/game.js', import.meta.url), 'utf8');
+    assert.match(game, /theme=\$\{bondPop\.self \? bondTheme : null\}/, 'only the own bond dialog gets the theme');
+    const css = readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8');
+    assert.match(css, /\.bpop--pf \.bpop__disc::before/, 'the dialog disc ring rules');
+  });
+
   test('the bond glyph colour css/prefab-theme.css writes by hand is the extract\'s bondIconColor', () => {
     // the lit glyph's colour (and the filter chain lifting the icon to it) stays hand-written CSS: hold it to the official
     // skinColorDataDict row the extractor wrote into prefabs.json `colors`

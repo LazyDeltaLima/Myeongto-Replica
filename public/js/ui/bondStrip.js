@@ -242,7 +242,7 @@ export function swappedBond(b, effectId, eff) {
  * @param {{ bondId: string, entry?: StripBond | null, priv?: PopupPriv | null, banned?: string[], onClose: () => void,
  *   onMember?: (chessId:string, items?:string[]|null, standInFor?:string|null, diy?:unknown)=>void,
  *   place?: 'left'|'beside'|'besideR'|'right'|null, over?: boolean, beside?: 'left'|'right'|null, owner?: string|null, off?: boolean,
- *   skins?: Record<string, string>|null }} props —
+ *   skins?: Record<string, string>|null, theme?: { on: string, off: string, total: string, lit: string }|null }} props —
  *   `place`: where it opens (gameLogic bondPopupPlace; `beside: 'left'` = the older spelling of 'beside'); `over`: above the
  *   detail card; `owner`: the watched teammate's name (`entry` / `priv` are then theirs: ui/watchBonds.js); `onMember`
  *   gets a 变形同构体 row's item ids too (its card shows the pair and the granted chip), null for a plain member, and a
@@ -254,7 +254,7 @@ export function swappedBond(b, effectId, eff) {
  *   rows' icons wear (the own rows wear this browser's); `entry.harmony` (the server's bond views: the +1 调和 added to
  *   `count`): 在场 n（含调和 +1） and the 调和 row
  */
-export function BondPopup({ bondId, entry, priv, banned = [], onClose, onMember, place = null, over = false, beside = null, owner = null, off = false, skins = null }) {
+export function BondPopup({ bondId, entry, priv, banned = [], onClose, onMember, place = null, over = false, beside = null, owner = null, off = false, skins = null, theme = null }) {
   const base = data.lookup('bonds', bondId);
   if (!base) return null;
   const swapTo = priv?.bandSkill?.bondSwaps?.[bondId] || null;
@@ -295,11 +295,12 @@ export function BondPopup({ bondId, entry, priv, banned = [], onClose, onMember,
   const harmonyName = data.lookup('bonds', HARMONY_BOND)?.name || tName('调和');
   const harmonyText = harmonyBy.length ? t('{names} 在场：核心盟约激活人数 +{harmony}', { names: harmonyBy.map((x) => x.name), harmony })
     : t('{harmonyName}已激活：核心盟约激活人数 +{harmony}', { harmonyName, harmony });
-  return html`<div class=${cx('bpop', 'brackets', `bpop--${at}`, over && 'is-over', owner && 'is-other')} data-place=${at} data-owner=${owner || null}
+  const board = bondBoardOf(th, count, active, theme);
+  return html`<div class=${cx('bpop', 'brackets', `bpop--${at}`, over && 'is-over', owner && 'is-other', theme && 'bpop--pf')} data-place=${at} data-owner=${owner || null}
       role="dialog" aria-label=${owner ? t('{owner} 的盟约：{name}', { owner, name: b.name }) : t('盟约：{name}', { name: b.name })}>
     <button type="button" class="bpop__close" aria-label=${t('关闭')} onClick=${onClose}><${Icon} name="close" /></button>
     <header class="bpop__head">
-      <div class=${cx('bpop__disc', active && 'is-active')} style=${bondBoardOf(th, count, active).style /* local patch */}
+      <div class=${cx('bpop__disc', active && 'is-active')} style=${board.style /* local patch */}
           data-full=${active ? '1' : null}><${BondGlyph} bondId=${bondId} /></div>
       <div class="bpop__titles">
         <${MicroLabel} tone="mint">${b.isCore ? t('CORE BOND // 核心盟约') : t('ADD-ON BOND // 附加盟约')}</${MicroLabel}>
