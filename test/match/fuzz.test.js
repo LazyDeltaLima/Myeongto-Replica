@@ -36,6 +36,7 @@ function randomIntent(rng, m, ps) {
     case 'g.watch': return { t, fieldId: rng.pick(['n:p_0', 'n:p_1', 'n:ai_0', 'u', 'b1', 'b2', 'zz', '']) };
     case 'g.autoplay': return { t, on: rng() < 0.05 };
     case 'g.pause': return { t, on: rng() < 0.5 };
+    case 'g.theme': return { t, theme: rng() < 0.5 ? 'ac_n_iron' : '' };
     // a proposal can end the match at once (a single human): rare, so the matches still run long
     case 'g.restart': return { t, op: rng() < 0.02 ? 'propose' : rng.pick(['yes', 'no', 'cancel']) };
     // a battle's surrender: a live field's token mostly, else a stale one (WRONG_PHASE); a proposal can end the battle: rare

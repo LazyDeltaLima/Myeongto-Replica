@@ -36,6 +36,9 @@ const STAGE_ID = params.get('stage') || (SEASON === 'act3autochess' ? 'act3autoc
 // ?theme=ac_n_iron: the official UI theme (settings.uiTheme; it shows in a 规程 room: ?season=act3autochess), ?themeMotion=0
 // still (ui/prefab/, docs/rules/ui.md 「우르수스 단결단 테마 HUD」)
 if (params.has('theme')) updateSettings({ uiTheme: params.get('theme') || '', themeMotion: params.get('themeMotion') !== '0' });
+// ?seatTheme=ac_n_iron: the teammate Doctor·B (p3) wears that theme (m.public players[].theme — their bond discs in the
+// 队员信息 dialog, their strip and bond dialog)
+const SEAT_THEME = params.get('seatTheme') || '';
 
 // ---- deterministic rng ----------------------------------------------------------------------------------
 let seed = 20260927;
@@ -276,6 +279,7 @@ function buildState() {
     ready: [false, true, false, false][i], bonds: [], fieldId: `n:${p.playerId}`, status: ['acting', 'ready', 'acting', 'acting'][i],
   }));
   players[3].connected = false;
+  if (SEAT_THEME) players[2].theme = SEAT_THEME;
   // boss-round prep (最终攻势 prep on the own half of the boss field): `boss` = the left half; `bossR` = seats swapped so
   // I am the second of the first pair → the mirrored right half (no bossPairs here: the client pairs by seat, camera.js bossPairOf)
   if (VARIANTS.has('bossR')) { players[0].seat = 1; players[1].seat = 0; }
@@ -993,6 +997,7 @@ async function mockRequest(t, f = {}) {
       }
       return {};
     }
+    case 'g.theme': { const me = pub.players.find((x) => x.playerId === ME); if (f.theme) me.theme = f.theme; else delete me.theme; pushPublic(); return {}; }
     case 'g.autoplay': case 'g.leave': case 'room.leave': return {};
     default: return {};
   }

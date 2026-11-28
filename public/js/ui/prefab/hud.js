@@ -11,13 +11,15 @@ import { html, useTicker, secondsLeft, warnCue } from '../components.js';
 import { t } from '../../../../shared/i18n.js';
 import { PHASE } from '../../../../shared/constants.js';
 import { isCombatPhase, isBossPhase, prepCapsuleLabel, bossFrac } from '../gameLogic.js';
-import { PrefabView, buildPose, scaled } from './view.js';
+import { PrefabView, buildPose, scaled, usePrefabPack } from './view.js';
+import { OFFICIAL_THEMES, matchTheme } from './theme.js';
 import { scriptRef, layoutPrefab } from './layout.js';
 import { parseHex } from './color.js';
 
 /**
  * @typedef {import('./layout.js').PNode} PNode
  * @typedef {import('./view.js').Pack} Pack
+ * @typedef {{ on: string, off: string, total: string, lit: string }} BondBacks  a theme's bond disc board parts (themeBondBacks; ui/hudArt.js bondBoardStyle)
  * @typedef {{ resolved?: number, killed?: number, total?: number|null, [key: string]: unknown }} HudFrame  gameLogic snapHud
  * @typedef {{ hp?: number, max?: number, [key: string]: unknown }} BossPool
  */
@@ -261,7 +263,7 @@ export function RegDeadlineCountdown({ pack, deadline = null, frozen = null, tot
  * while the bond is on, img_inactive `bg_inactive` otherwise — the view's _activeToggle; bg_total's colour for every
  * segment, the theme's skinDarkColor for the lit ones — prefabs.json `colors`, its skinColorDataDict row); null without them.
  * @param {Pack|null} pack
- * @returns {{ on: string, off: string, total: string, lit: string }|null}
+ * @returns {BondBacks|null}
  */
 export function themeBondBacks(pack) {
   const prefab = pack?.doc?.prefabs?.['bondicon/bond_icon_view_item'];
@@ -276,6 +278,54 @@ export function themeBondBacks(pack) {
     total: `rgb(${r} ${g} ${b} / ${Number(a.toFixed(3))})`, lit: colors.skinDarkColor,
   };
   return parts.on && parts.off ? parts : null;
+}
+
+/**
+ * The official theme each other seat wears (useSeatBondBacks): playerId → theme id, the default look left out — a theme
+ * outside the match's season too (matchTheme: 规程 only), whatever the server sent.
+ * @param {readonly { playerId?: unknown, theme?: unknown }[]|null|undefined} players m.public players
+ * @param {string|null|undefined} season @param {string|null|undefined} myId
+ * @returns {Map<unknown, string>}
+ */
+export function seatThemes(players, season, myId) {
+  /** @type {Map<unknown, string>} */
+  const worn = new Map();
+  for (const p of Array.isArray(players) ? players : []) {
+    const theme = p && p.playerId !== myId ? matchTheme(typeof p.theme === 'string' ? p.theme : null, season) : null;
+    if (theme) worn.set(p.playerId, theme.id);
+  }
+  return worn;
+}
+
+const BACKS_OF = /** @type {WeakMap<Pack, BondBacks|null>} */ (new WeakMap());
+/** themeBondBacks once per pack (the same parts while the pack stays). @param {Pack|null} pack @returns {BondBacks|null} */
+function packBondBacks(pack) {
+  if (!pack) return null;
+  if (!BACKS_OF.has(pack)) BACKS_OF.set(pack, themeBondBacks(pack));
+  return BACKS_OF.get(pack) ?? null;
+}
+
+/**
+ * The bond disc boards of each seat's own theme (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 다른 플레이어): a teammate's
+ * m.public players[].theme as the match's season wears it (matchTheme — 规程 only), its pack loaded while someone wears
+ * it; the default look → null. Mine is `mine` (my settings' theme at once, not the server's echo of g.theme).
+ * @param {import('./view.js').Groups|null|undefined} groups data.get('local').groups
+ * @param {readonly { playerId?: unknown, theme?: unknown }[]|null|undefined} players m.public players
+ * @param {string|null|undefined} season the room's season @param {string|null|undefined} myId @param {BondBacks|null} mine
+ * @returns {(playerId: unknown) => BondBacks|null}
+ */
+export function useSeatBondBacks(groups, players, season, myId, mine) {
+  const worn = seatThemes(players, season, myId);
+  const wanted = new Set(worn.values());
+  /** @type {Record<string, BondBacks|null>} */
+  const byTheme = {};
+  // one pack hook per official theme, always in the same order; a theme nobody else wears loads nothing
+  for (const id of Object.keys(OFFICIAL_THEMES)) byTheme[id] = packBondBacks(usePrefabPack(groups, wanted.has(id) ? id : null));
+  return (playerId) => {
+    if (playerId === myId) return mine;
+    const id = worn.get(playerId);
+    return id ? byTheme[id] ?? null : null;
+  };
 }
 
 /** Which of these pieces a pack draws. @param {Pack|null} pack */

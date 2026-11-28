@@ -101,7 +101,7 @@ import { SettingsModal, settingsStore } from '../ui/settings.js';
 import { matchTheme } from '../ui/prefab/theme.js';
 import { usePrefabPack } from '../ui/prefab/view.js';
 import { RegRoundStart, RegRoundResult, RegHelpBattle, packBanners } from '../ui/prefab/banners.js';
-import { themeBondBacks } from '../ui/prefab/hud.js';
+import { themeBondBacks, useSeatBondBacks } from '../ui/prefab/hud.js';
 import { ExitModal, AwayOverlay, awayStore, SeatReserveButton } from '../ui/matchChrome.js';
 import { RestartVoteBanner } from '../ui/restartVote.js';
 import { SurrenderVoteBanner } from '../ui/surrender.js';
@@ -411,6 +411,9 @@ function MatchScreen() {
   const themePack = usePrefabPack(data.get('local')?.groups, matchUiTheme?.id);
   const themeBanners = packBanners(themePack);
   const bondTheme = useMemo(() => themeBondBacks(themePack), [themePack]);
+  // each player's bond discs in that player's theme (m.public players[].theme, told with g.theme below): the 队员信息
+  // rows, a teammate's strip and bond dialog; mine in my theme at once
+  const seatBacks = useSeatBondBacks(data.get('local')?.groups, pub?.players, roomSeason, myId, bondTheme);
   // which screen (settings → 画面 「协议启动 VS 画面」): read when a cover starts and kept in it, so a switch flipped meanwhile
   // applies from the next one
   const bootArt = bootScreen(useStore((s) => s.vsLoading !== false, Object.is, settingsStore));
@@ -440,6 +443,15 @@ function MatchScreen() {
   // a reserved seat comes at the match's end, while its ending still plays here: that match has no row and no m.private
   // for the new player, who goes on watching it (server/lobby.js fillReservedSeats)
   const spectator = spectatorSeat || (!!pub && !priv && !meP);
+  // g.theme (server match/intents.js setUiTheme): the theme this page wears, so teammates draw my discs in it — sent when
+  // it differs from what m.public says I wear (a setting changed, a reload, a restarted match); again at most once a
+  // round while they still differ (a request lost to a reconnect)
+  const wornTheme = spectator || !meP ? null : (matchUiTheme?.id || '');
+  const servedTheme = meP ? (typeof meP.theme === 'string' ? meP.theme : '') : null;
+  useEffect(() => {
+    if (wornTheme == null || wornTheme === servedTheme) return;
+    net.request('g.theme', { theme: wornTheme }).catch(() => { /* cosmetic: the next round tries again */ });
+  }, [wornTheme, servedTheme, pub?.round]);
   // a spectator seat watches like an eliminated player (it has no m.private and no row in m.public)
   const alive = spectator ? false : priv ? priv.alive !== false : meP?.alive !== false;
   const home = homeFieldId(pub, myId);
@@ -1824,6 +1836,8 @@ function MatchScreen() {
   const watchedP = watchingOther ? (players.find((p) => p.playerId !== myId && (watching === ownFieldId(p.playerId) || (watching === p.fieldId && String(watching).startsWith('n:')))) || null) : null;
   const watchedName = watchingOther ? (watchedP?.name || players.find((p) => watching === p.fieldId)?.name || t('队友')) : null;
   const stripBonds = strip.bonds;
+  // the strip's discs in the theme of the player whose bonds it shows (mine: my theme)
+  const stripBacks = strip.self ? bondTheme : seatBacks(strip.ownerId);
   // a popup opened from the strip closes when the strip changes hands (another teammate scouted / a ‹ › half / back to
   // the own bonds); one opened from a card's chip keeps its unit owner (it carries its own player either way)
   const stripOwnerRef = useRef(strip.ownerId);
@@ -1986,7 +2000,7 @@ function MatchScreen() {
     ${/* the player list and its emote bubbles: a layer of their own under the HUD panels, lifted above the 机变 / 悬赏
         screen while it is open (css/phase-art.css .gm__side) */ ''}
     <div class="gm__side">
-      <${TeamPanel} pub=${pub} myId=${myId} watching=${watchingNow} bubbles=${bubbles} onWatch=${watchPlayer} cap=${lpCap} uniteLocal=${uniteLocal}
+      <${TeamPanel} pub=${pub} myId=${myId} watching=${watchingNow} bubbles=${bubbles} onWatch=${watchPlayer} cap=${lpCap} uniteLocal=${uniteLocal} bondBacks=${seatBacks}
         self=${Number.isFinite(priv?.lp) ? { lp: priv.lp, pending: liveLpNow.pending, unite: liveLpNow.unite, left: liveLpNow.left } : null}
         observe=${cc ? { canObserve: (/** @type {Parameters<typeof observeTarget>[0]} */ p) => observeTarget(p, pub, myId, { observing: watchingOther }), observing: watchingOther, onBack: backHome } : null}
         after=${html`<${RoundDamage} pub=${pub} priv=${priv} myId=${myId} place="phone" spectator=${spectator} />`} />
@@ -2004,7 +2018,7 @@ function MatchScreen() {
       <${SurrenderVoteBanner} pub=${pub} myId=${myId} />
     `}${hudParts < 2 ? null : html`
 
-      <div class=${bondTheme ? 'gm__bonds gm__bonds--pf' : 'gm__bonds'}>
+      <div class=${stripBacks ? 'gm__bonds gm__bonds--pf' : 'gm__bonds'}>
         <button type="button" class="bonds-toggle" aria-expanded=${!bondsCollapsed} aria-controls="match-bond-strip"
           aria-label=${bondsCollapsed ? t('展开盟约') : t('收起盟约')} title=${bondsCollapsed ? t('展开盟约') : t('收起盟约')}
           onKeyDown=${(/** @type {KeyboardEvent} */ e) => {
@@ -2017,7 +2031,7 @@ function MatchScreen() {
           }}><${Icon} name=${bondsCollapsed ? 'chevronRight' : 'chevronLeft'} /><span>${bondsCollapsed ? t('盟约') : t('收起')}</span></button>
         <div id="match-bond-strip" class="gm__bond-list" hidden=${bondsCollapsed}>
           <${BondStrip} bonds=${stripBonds} layersDisabled=${layersDisabled} openId=${bondPop && bondPop.ownerId === strip.ownerId ? bondPop.bondId : null}
-            owner=${strip.name} swaps=${strip.ownerId === myId ? priv?.bandSkill?.bondSwaps || null : null} theme=${bondTheme} onOpen=${(/** @type {string} */ id) => openBond(id, strip.ownerId, 'strip')} />
+            owner=${strip.name} swaps=${strip.ownerId === myId ? priv?.bandSkill?.bondSwaps || null : null} theme=${stripBacks} onOpen=${(/** @type {string} */ id) => openBond(id, strip.ownerId, 'strip')} />
           ${layersDisabled && hudLook.cls ? html`<span class="bpause" role="status">${t('暂停叠层')}</span>` : null}
         </div>
       </div>
@@ -2063,7 +2077,7 @@ function MatchScreen() {
 
       ${bondPop ? html`<${BondPopup} bondId=${bondPop.bondId} entry=${bondPop.entry} priv=${bondPop.priv} banned=${pub?.bannedChess || []} owner=${bondPop.name}
         skins=${bondPop.self ? null : playerSkins(pub?.players, bondPop.ownerId, settingsStore.get().otherSkins !== false)}
-        off=${offBonds.has(bondPop.bondId)} theme=${bondPop.self ? bondTheme : null}
+        off=${offBonds.has(bondPop.bondId)} theme=${bondPop.self ? bondTheme : seatBacks(bondPop.ownerId)}
         place=${bpPlace} over=${!!resolved && bpPlace === dSide}
         onClose=${() => setBondOpen(null)} onMember=${(/** @type {string} */ id, /** @type {unknown[] | null | undefined} */ items, /** @type {string | null | undefined} */ standInFor, /** @type {unknown} */ diy) => setDetail({ kind: 'chess', id, owner: bondPop.ownerId, items: items || null, standInFor: standInFor || null, diy: diy || null, from: 'bond' })} />` : null}
       ${bondPop && hudLook.cls && bondPop.ownerId === strip.ownerId ? html`<${BondNav} bonds=${stripBonds} id=${bondPop.bondId} onOpen=${(/** @type {string} */ id) => openBond(id, strip.ownerId, 'strip')} />` : null /* local patch: the popup's < > (ui/hudArt.js) */}

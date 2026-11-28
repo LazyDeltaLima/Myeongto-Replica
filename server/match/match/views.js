@@ -21,6 +21,7 @@ import { bossFieldPaths } from '../bossPath.js';
 import { battleProgress, bossTopUnits, BOSS_TOP_ROWS } from '../../sim/spec.js';
 import { seasonFeature } from '../../../shared/seasons.js';
 import { DRAFT_CONFIRM_SECONDS, INFO_CHECK_SECONDS } from './common.js';
+import { seatUiTheme } from './intents.js';
 
 /**
  * A scouted operator's potential (below 6) and 练度 (0.2.2), like the sim's UnitInfo: PlayerState.loadoutFor's
@@ -251,6 +252,9 @@ export class MatchViews {
         ...(ps.skins && Object.keys(ps.skins).length ? { skins: ps.skins } : {}),
         // 名片干员 (PlayerState.card): PUBLIC — the operator the 协议启动！ screen draws for a human player; omitted for bots
         ...(ps.card ? { card: ps.card } : {}),
+        // the official UI theme the player's page wears (g.theme, intents.js setUiTheme): PUBLIC — teammates draw that
+        // player's bond discs in it (the 队员信息 dialog's rows); omitted for the default look and for bots
+        ...(seatUiTheme(ps) ? { theme: seatUiTheme(ps) } : {}),
       })),
       fields: this.fields.map((f) => {
         /** @type {{ fieldId: string, kind: string, players: string[], live: boolean, battleId?: string | null, surrendering?: true, surrenderVote?: Record<string, unknown>, progress?: Record<string, unknown> }} */

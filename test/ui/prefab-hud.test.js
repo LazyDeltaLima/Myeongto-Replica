@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { layoutPrefab, applySliders, scriptRef } from '../../public/js/ui/prefab/layout.js';
 import { createPose, evalKeys, evalVecKeys, clipTime, resolvePath, clipPose, applyStatuses } from '../../public/js/ui/prefab/anim.js';
 import { buildPose, imageStyle, makePack, indexIds, effectStyle, effectScroll, effectImageStyle, maskStyle, prefabPackUrl, layoutRelay } from '../../public/js/ui/prefab/view.js';
-import { hudStatus, hudBinds, countdownStatus, cornerOffset, staticText, themeBondBacks } from '../../public/js/ui/prefab/hud.js';
+import { hudStatus, hudBinds, countdownStatus, cornerOffset, staticText, themeBondBacks, seatThemes } from '../../public/js/ui/prefab/hud.js';
 import { sampleClip, nodeKeyframes, keptFrames, KEYFRAME_TOLERANCE, resizesLikeScale, relaidNodes, runClips } from '../../public/js/ui/prefab/player.js';
 import { clipPeak, scriptAnim, bannerText, packBanners } from '../../public/js/ui/prefab/banners.js';
 import { OFFICIAL_THEMES, matchTheme, themeAssetUrl, unknownPrefabFields, DRAWN_PREFABS, packSlot } from '../../public/js/ui/prefab/theme.js';
@@ -596,7 +596,7 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     assert.match(src, /bondBoardOf\(th, count, active, theme\)/, 'BondPopup passes its theme to bondBoardOf (docs/rules/ui.md 「우르수스 단결단 테마 HUD」)');
     assert.match(src, /theme && 'bpop--pf'/, 'the themed dialog wears bpop--pf, the class css/prefab-theme.css hangs its disc rules on');
     const game = readFileSync(new URL('../../public/js/screens/game.js', import.meta.url), 'utf8');
-    assert.match(game, /theme=\$\{bondPop\.self \? bondTheme : null\}/, 'only the own bond dialog gets the theme');
+    assert.match(game, /theme=\$\{bondPop\.self \? bondTheme : seatBacks\(bondPop\.ownerId\)\}/, 'the own bond dialog in my theme, a teammate\'s in theirs (m.public players[].theme)');
     const css = readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8');
     assert.match(css, /\.bpop--pf \.bpop__disc::before/, 'the dialog disc ring rules');
   });
@@ -605,7 +605,7 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     // the lit glyph's colour (and the filter chain lifting the icon to it) stays hand-written CSS: hold it to the official
     // skinColorDataDict row the extractor wrote into prefabs.json `colors`
     const css = readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8');
-    const glyph = /\.gm__bonds--pf \.bslot\[data-full\] \.bond__glyph \{ color: (#[0-9A-Fa-f]{6}); \}/.exec(css);
+    const glyph = /\.gm__bonds--pf \.bslot\[data-full\] \.bond__glyph, \.pdetail__bonds--pf \.bslot\[data-full\] \.bond__glyph \{ color: (#[0-9A-Fa-f]{6}); \}/.exec(css);
     assert.ok(glyph, 'css/prefab-theme.css: the lit glyph rule');
     assert.equal(glyph[1].toUpperCase(), doc().colors?.bondIconColor,
       'css/prefab-theme.css .bond__glyph repeats prefabs.json colors.bondIconColor (docs/rules/ui.md 「우르수스 단결단 테마 HUD」): change both, and the icon filter');
@@ -627,4 +627,21 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     const css = readFileSync(new URL('../../public/css/screens/game.css', import.meta.url), 'utf8');
     assert.ok(/\.buffs__n \{[^}]*color: var\(--buff-n, #03fbb9\)/.test(css), 'css/screens/game.css: the count colour reads --buff-n (effectsList.js sets it from the slot)');
   });
+});
+
+test('other players wear their own theme (m.public players[].theme): 规程 only, mine from my settings, unknown ids none', () => {
+  const players = [
+    { playerId: 'me', theme: 'ac_n_iron' }, { playerId: 'b', theme: 'ac_n_iron' }, { playerId: 'c' },
+    { playerId: 'd', theme: 'ac_n_closure' }, { playerId: 'e', theme: '' },
+  ];
+  assert.deepEqual([...seatThemes(players, 'act3autochess', 'me')], [['b', 'ac_n_iron']],
+    'a teammate in 乌萨斯齐心团; the default look, an unknown id and my own row (my settings draw mine) left out');
+  assert.equal(seatThemes(players, 'act2autochess', 'me').size, 0, '盟约: every seat on the default look (maintainer decision 2026-11-15)');
+  assert.equal(seatThemes(null, 'act3autochess', 'me').size, 0);
+  const game = readFileSync(new URL('../../public/js/screens/game.js', import.meta.url), 'utf8');
+  assert.match(game, /net\.request\('g\.theme', \{ theme: wornTheme \}\)/, 'the page tells the server the theme it wears (g.theme)');
+  assert.match(game, /const stripBacks = strip\.self \? bondTheme : seatBacks\(strip\.ownerId\)/, 'a teammate\'s strip in their theme');
+  assert.match(game, /<\$\{TeamPanel\}[^\n]*bondBacks=\$\{seatBacks\}/, 'the 队员信息 rows get each player\'s board');
+  const css = readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8');
+  assert.match(css, /\.pdetail__bonds--pf \.bslot \.bond__disc::before/, 'the 队员信息 rows\' theme ring rules (docs/rules/ui.md 「우르수스 단결단 테마 HUD」)');
 });

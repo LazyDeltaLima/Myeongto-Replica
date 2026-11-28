@@ -62,19 +62,21 @@
 
 /* ---- bond discs: the theme's own backs (bond_icon_view_item bg_active / bg_inactive, `--bb`) under the white ring
    pieces — every segment (`--bbt`) in the prefab's bg_total colour, the lit ones (`--bba`) in the theme's skinDarkColor —
-   all 75 units in the 80-unit board, as the default theme's composed boards (ui/hudArt.js bondBoardStyle) ---- */
+   all 75 units in the 80-unit board, as the default theme's composed boards (ui/hudArt.js bondBoardStyle); the strip, the
+   bond dialog and each 队员信息 row (.pdetail__bonds--pf) in the theme of the player whose bonds they are ---- */
 .gm__bonds--pf .bslot .bond__disc::before, .gm__bonds--pf .bslot .bond__disc::after,
+.pdetail__bonds--pf .bslot .bond__disc::before, .pdetail__bonds--pf .bslot .bond__disc::after,
 .bpop--pf .bpop__disc::before, .bpop--pf .bpop__disc::after {
   /* z-index −1 inside the disc's own stacking context (its translate): over its back, under its glyph and count */
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   -webkit-mask: var(--bbt) center / 93.75% 93.75% no-repeat; mask: var(--bbt) center / 93.75% 93.75% no-repeat;
   background: var(--bbt-c, rgb(83 83 83 / .8));
 }
-.gm__bonds--pf .bslot .bond__disc::after, .bpop--pf .bpop__disc::after { -webkit-mask-image: var(--bba, none); mask-image: var(--bba, none); background: var(--bba-c, #BAD7CF); }
+.gm__bonds--pf .bslot .bond__disc::after, .pdetail__bonds--pf .bslot .bond__disc::after, .bpop--pf .bpop__disc::after { -webkit-mask-image: var(--bba, none); mask-image: var(--bba, none); background: var(--bba-c, #BAD7CF); }
 /* the lit glyph in the theme's bondIconColor #BAD7CF (the default theme's is #031712, drawn black): the glyph sprite is a
    white mask turned black, lifted to that colour (a filter chain within one level of 255 on each channel) */
-.gm__bonds--pf .bslot[data-full] .bond__icon { filter: brightness(0) invert(.73) sepia(.55) hue-rotate(115deg) saturate(.7); }
-.gm__bonds--pf .bslot[data-full] .bond__glyph { color: #BAD7CF; }
+.gm__bonds--pf .bslot[data-full] .bond__icon, .pdetail__bonds--pf .bslot[data-full] .bond__icon { filter: brightness(0) invert(.73) sepia(.55) hue-rotate(115deg) saturate(.7); }
+.gm__bonds--pf .bslot[data-full] .bond__glyph, .pdetail__bonds--pf .bslot[data-full] .bond__glyph { color: #BAD7CF; }
 /* the bond detail dialog's disc (autochess_hud_bond_detail_dialog title_group/icon_view): the same theme board, own bond only */
 .gm.has-hud-art .bpop--pf .bpop__disc { isolation: isolate; }
 .gm.has-hud-art .bpop--pf .bpop__disc[data-full] .bglyph img { filter: brightness(0) invert(.73) sepia(.55) hue-rotate(115deg) saturate(.7); }

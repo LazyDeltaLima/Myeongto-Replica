@@ -6,7 +6,7 @@ import { isDroppableChess } from './standIn.js';
 import { diySlotIds, validateDiyPicks } from './diy.js';
 import { extendProtocol } from './local.js'; // local patch: room chat, chat factions, emote sets
 import { isRulePreset, isQueuePreset, CUSTOM_MAX_JSON } from './ruleset.js';
-import { isSeasonId } from './seasons.js';
+import { isSeasonId, seasonOf } from './seasons.js';
 import { cultivatedStats, isPotential, isCultivate, POTENTIAL_DEFAULT, CULTIVATE_DEFAULT } from './potential.js';
 
 /** @import { ChessRecord, SkillRecord } from './loadoutRecord.js' */
@@ -383,6 +383,25 @@ export function checkSkinSelection(skins, hasOperator) {
   return { ok: true, skins: out, dropped };
 }
 
+// ---- official UI themes (乌萨斯齐心团; docs/rules/ui.md 「우르수스 단결단 테마 HUD」): g.theme { theme } -----------------
+
+/**
+ * The official UI themes this server draws (public/js/ui/prefab/theme.js OFFICIAL_THEMES), by official skin id
+ * (activity_table autoChessData.skinDataDict) → the seasons whose matches wear it: ac_n_iron is a 规程 skin
+ * (maintainer decision 2026-11-15: 规程 only). '' is the default look and is not listed.
+ */
+export const UI_THEME_SEASONS = Object.freeze({ ac_n_iron: Object.freeze(['act3autochess']) });
+/** A `g.theme` value: '' (the default look) or a listed theme id — anything else is refused, never read as ''. */
+export const isUiThemeId = (/** @type {unknown} */ v) => v === '' || (typeof v === 'string' && Object.hasOwn(UI_THEME_SEASONS, v));
+/**
+ * The theme a seat wears in a match of `season`: `theme` when the season wears it, else '' (the default look).
+ * @param {unknown} theme @param {unknown} season
+ */
+export function wornUiTheme(theme, season) {
+  if (typeof theme !== 'string' || !theme || !Object.hasOwn(UI_THEME_SEASONS, theme)) return '';
+  return UI_THEME_SEASONS[/** @type {keyof typeof UI_THEME_SEASONS} */ (theme)].includes(seasonOf(season)) ? theme : '';
+}
+
 // ---- operator ownership (干员持有, 0.2.0 补位): room.ownership { notOwned } -------------------------------------------
 
 /**
@@ -682,6 +701,9 @@ export const C2S = {
   // solo pause (official PauseUp / ResumeUp, DESIGN §14): freezes the running battle (field clock, deadlines, the
   // browser's local runner) — solo matches only (co-op ⇒ WRONG_PHASE), only while a battle runs; m.public.paused
   'g.pause': { on: isBool },
+  // the official UI theme the player's page wears ('' = the default look; UI_THEME_SEASONS): PUBLIC as m.public
+  // players[].theme, display only, any phase (server/match/match/intents.js setUiTheme); an unknown id is BAD_MSG
+  'g.theme': { theme: isUiThemeId },
   // the stats the own board's units start their next battle with (user playtest #4 item 7; prep phases): answered by
   // the push m.unitStats { seq, round, units: [unitStatsEntry] }; `seq` is echoed so the client keeps the newest answer
   'g.unitStats': { seq: (v) => isInt(v, 0, 2 ** 31), $optional: ['seq'] },

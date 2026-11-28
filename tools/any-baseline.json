@@ -156,7 +156,6 @@
  "server/match/match/common.js": 2,
  "server/match/match/diyChoose.js": 3,
  "server/match/match/infra.js": 5,
- "server/match/match/intents.js": 1,
  "server/match/match/messaging.js": 13,
  "server/match/match/reports.js": 4,
  "server/match/match/settle.js": 6,

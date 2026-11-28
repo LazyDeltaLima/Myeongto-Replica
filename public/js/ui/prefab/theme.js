@@ -14,6 +14,7 @@
 //   unknownPrefabFields(doc) what the drawn prefabs carry that the renderer neither draws nor lists with a reason
 
 import { seasonOf } from '../../../../shared/seasons.js';
+import { UI_THEME_SEASONS } from '../../../../shared/protocol.js';
 
 /**
  * The themes, by official skin id (activity_table autoChessData.skinDataDict). `seasons`: the seasons whose matches wear
@@ -25,7 +26,7 @@ export const OFFICIAL_THEMES = Object.freeze({
   ac_n_iron: Object.freeze({
     id: 'ac_n_iron',
     group: 'themes/ac_n_iron',
-    seasons: Object.freeze(['act3autochess']),
+    seasons: UI_THEME_SEASONS.ac_n_iron, // (the server's list for g.theme, shared/protocol.js)
   }),
 });
 

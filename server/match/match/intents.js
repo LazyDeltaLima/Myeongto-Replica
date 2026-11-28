@@ -6,7 +6,7 @@
 
 /** @import { Match } from '../Match.js' */
 /** @import { PlayerState } from '../PlayerState.js' */
-import { unitStatsEntry } from '../../../shared/protocol.js';
+import { unitStatsEntry, isUiThemeId, wornUiTheme } from '../../../shared/protocol.js';
 import { PHASE, ERR, EMOTES, EMOTE_COOLDOWN_MS, GEO } from '../../../shared/constants.js';
 import { deriveSeed } from '../../sim/rng.js';
 import { OK, fail } from './common.js';
@@ -15,10 +15,15 @@ import { emoteSet } from '../../../shared/emote-art.js'; // local patch: user em
 import { simRuleFlags } from '../../../shared/ruleset.js';
 import { seasonFeature } from '../../../shared/seasons.js';
 
+/** g.theme (setUiTheme): the theme each seat wears, '' (absent) = the default look; m.public reads it (seatUiTheme). */
+const SEAT_THEMES = /** @type {WeakMap<PlayerState, string>} */ (new WeakMap());
+/** The official UI theme a seat wears in this match (g.theme), '' for the default look. @param {PlayerState} ps */
+export const seatUiTheme = (ps) => SEAT_THEMES.get(ps) || '';
+
 export class MatchIntents {
   /**
    * @param {PlayerState} ps
-   * @param {any} msg an intent as shared/protocol.js C2S checked it: its fields depend on `t` (handle's own is `{ t }`)
+   * @param {any} msg an intent as shared/protocol.js C2S checked it: its fields depend on `t` (handle's own is `{ t }`) — any: one shape per `t`, each checked by C2S before it gets here
    * @this {Match}
    */
   _handle(ps, msg) {
@@ -65,6 +70,8 @@ export class MatchIntents {
       case 'g.watch': return this.watch(ps, msg.fieldId, msg.playerId ?? null);
       case 'g.autoplay': return this.setAutoplay(ps, !!msg.on);
       case 'g.pause': return this.setPause(ps, !!msg.on);
+      // the official UI theme the player's page wears (docs/rules/ui.md 「우르수스 단결단 테마 HUD」): public, display only
+      case 'g.theme': return this.setUiTheme(ps, msg.theme);
       // the stats the board's units start their next battle with (the detail card in prep, user playtest #4 item 7)
       case 'g.unitStats': return this.unitStats(ps, msg.seq ?? null);
       case 'g.leave': this.onLeave(ps.playerId); return OK;
@@ -84,6 +91,24 @@ export class MatchIntents {
     // an AI teammate can react to a human's emote (server/match/botEmotes.js, SP_BOT_EMOTES=0 silences it), a user-set
     // picture too, by the id it was sent under
     onHumanEmote(this, ps.playerId, id);
+    return OK;
+  }
+
+  /**
+   * g.theme { theme }: the official UI theme this player's page wears (settings.uiTheme — ui/prefab/theme.js matchTheme), so
+   * teammates draw that player's bond discs in it (m.public players[].theme; the 队员信息 dialog's rows, official — and a
+   * teammate's bond strip and bond dialog). Any phase, eliminated players too; display only, no rule reads it. A theme
+   * this match's season does not wear (ac_n_iron outside 规程) is kept as '' — the default look. An unknown id never
+   * gets here (C2S isUiThemeId: BAD_MSG).
+   * @param {PlayerState} ps @param {unknown} theme @this {Match}
+   */
+  setUiTheme(ps, theme) {
+    if (!isUiThemeId(theme)) return fail(ERR.BAD_MSG, 'unknown theme');
+    const worn = wornUiTheme(theme, this.season);
+    if ((SEAT_THEMES.get(ps) || '') === worn) return OK;
+    if (worn) SEAT_THEMES.set(ps, worn);
+    else SEAT_THEMES.delete(ps);
+    this.markPublic();
     return OK;
   }
 

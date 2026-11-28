@@ -66,6 +66,30 @@ test('one row per player at the measured places; an eliminated player is covered
   assert.ok(lvl, 'the shop level');
 });
 
+test("each row's bond discs wear the theme its player wears (official: the row's own theme board)", async () => {
+  const players = [
+    { playerId: 'p_0', name: 'A', alive: true, shopLevel: 3, bonds: [{ bondId: 'x', active: true, layers: 2, count: 3 }], lineup: [] },
+    { playerId: 'p_1', name: 'B', alive: true, shopLevel: 3, bonds: [{ bondId: 'x', active: true, layers: 2, count: 3 }], lineup: [] },
+  ];
+  const geo = { left: 0, top: 0, width: 900, height: 200, k: 1,
+    rows: [{ top: 0, height: 100, hole: 98, at: 10, ah: 80 }, { top: 100, height: 100, hole: 98, at: 10, ah: 80 }] };
+  const iron = { on: '/assets/on.webp', off: '/assets/off.webp', total: 'rgb(1 2 3 / 1)', lit: '#123456' };
+  // the ring pieces (ui/hudArt.js boardPiece) from the local extract; the bond has no record here: a 1-segment ring
+  const { data } = await import('../../public/js/data.js');
+  const get = data.get;
+  data.get = (n) => (n === 'local' ? { groups: { 'season/act3autochess/bondboardicon': { '1_1': { path: '/assets/r/1_1.webp' } } } } : get.call(data, n));
+  /** @type {any[]} any: preact vnodes */ let lists; /** @type {any[]} any: preact vnodes */ let slots;
+  try {
+    const v = PlayerDetail({ players, myId: 'p_0', geo, bondBacks: (id) => (id === 'p_1' ? iron : null) });
+    const rows = [...walk(v)].filter((n) => hasClass(n, 'pdetail__row'));
+    lists = rows.map((row) => [...walk(row)].find((n) => hasClass(n, 'pdetail__bonds')));
+    slots = rows.map((row) => [...walk(row)].find((n) => hasClass(n, 'bslot')));
+  } finally { data.get = get; }
+  assert.ok(!hasClass(lists[0], 'pdetail__bonds--pf') && !/--bbt/.test(slots[0].props.style), 'my row: the default look');
+  assert.ok(hasClass(lists[1], 'pdetail__bonds--pf'), "the teammate's row wears the theme class css/prefab-theme.css hangs its rules on");
+  assert.match(slots[1].props.style, /--bb:url\("\/assets\/on\.webp"\).*--bba-c:#123456/, 'their theme board (a lit bond: the on back)');
+});
+
 test('wiring: an avatar tap toggles the dialog (no watch), 前往查看 is the dialog tag, the stylesheet is linked', () => {
   const panel = read('public/js/ui/teamPanel.js');
   const at = panel.indexOf('<button type="button" class="team__btn"');

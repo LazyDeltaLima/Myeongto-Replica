@@ -87,15 +87,15 @@ function NoInfo() {
   return html`<i class=${cx('pdetail__noinfo', u && 'has-sprite')} style=${u ? `--pd-noinfo:url("${u}")` : undefined}>${u ? null : 'NO INFO'}</i>`;
 }
 
-/** @param {{ bonds: PdBond[], unit: string }} props */
-function Bonds({ bonds, unit }) {
+/** @param {{ bonds: PdBond[], unit: string, backs?: import('./prefab/hud.js').BondBacks | null }} props backs: the row player's theme board */
+function Bonds({ bonds, unit, backs = null }) {
   const m = data.get('assets');
   if (!bonds.length) return html`<${NoInfo} />`;
-  return html`<div class="pdetail__list pdetail__bonds" style=${`--u:${unit}px`} ...${H_SCROLL}>
+  return html`<div class=${cx('pdetail__list', 'pdetail__bonds', backs && 'pdetail__bonds--pf')} style=${`--u:${unit}px`} ...${H_SCROLL}>
     ${bonds.map((b) => {
       const rec = data.lookup('bonds', b.bondId);
       const th = Array.isArray(rec?.thresholds) ? rec.thresholds : [];
-      const board = bondBoardOf(th, b.count ?? 0, true);
+      const board = bondBoardOf(th, b.count ?? 0, true, backs);
       return html`<div key=${b.bondId} data-bond=${b.bondId} style=${board.style} data-full=${board.full ? '1' : null} class="bslot is-active">
         <${BondDisc} name=${rec?.name || b.bondId} icon=${bondIconUrl(m, b.bondId)} layers=${rec?.noStack ? undefined : b.layers ?? 0}
           tier=${b.tier ?? 0} maxTier=${Math.max(1, th.length)} active=${true} size="sm" showName=${true} />
@@ -132,9 +132,12 @@ function Operators({ lineup, own, skins }) {
 /**
  * The dialog: one row per player, at the list rows' places (`geo`, measured by ui/teamPanel.js against the list).
  * @param {{ players: PdPlayer[], myId: string, geo: { left: number, top: number, width: number, height: number, k: number,
- *   rows: Array<{ top: number, height: number, hole: number, at: number, ah: number }> } }} props
+ *   rows: Array<{ top: number, height: number, hole: number, at: number, ah: number }> },
+ *   bondBacks?: ((playerId: unknown) => import('./prefab/hud.js').BondBacks | null) | null }} props
+ *   bondBacks: each row's bond discs in the theme its player wears (official: the row's own theme board — docs/rules/ui.md
+ *   「우르수스 단결단 테마 HUD」 다른 플레이어; ui/prefab/hud.js useSeatBondBacks), null = the default look for every row
  */
-export function PlayerDetail({ players, myId, geo }) {
+export function PlayerDetail({ players, myId, geo, bondBacks = null }) {
   const others = settingsStore.get().otherSkins !== false;
   const m = data.get('assets');
   const eqArt = (/** @type {string} */ name, /** @type {string} */ sprite) => { const u = localAsset('ui/battlecommon', sprite); return u ? `--pd-${name}:url("${u}");` : ''; };
@@ -163,7 +166,7 @@ export function PlayerDetail({ players, myId, geo }) {
           <i class=${cx('pdetail__shop', lvlArt && 'has-sprite')} style=${lvlArt ? `--pd-shop:url("${lvlArt}")` : undefined}
             title=${t('调度中心等级 {n}', { n: lvl })}>${lvlArt ? null : html`<small>LEVEL</small>${ROMAN[lvl]}`}</i>
         </div>
-        <div class="pdetail__part is-bonds"><${Bonds} bonds=${bonds} unit=${(g.ah * 0.82 / 84).toFixed(3)} /><i class="pdetail__more" aria-hidden="true"></i></div>
+        <div class="pdetail__part is-bonds"><${Bonds} bonds=${bonds} unit=${(g.ah * 0.82 / 84).toFixed(3)} backs=${bondBacks ? bondBacks(p.playerId) : null} /><i class="pdetail__more" aria-hidden="true"></i></div>
         <div class="pdetail__part is-ops"><${Operators} lineup=${lineup} own=${own} skins=${own ? null : playerSkins(players, p.playerId, others)} /><i class="pdetail__more" aria-hidden="true"></i></div>
         <div class="pdetail__band" title=${band?.name || undefined}>
           <span class="pdetail__bandimg"><${Img} src=${bandArt} /></span>
