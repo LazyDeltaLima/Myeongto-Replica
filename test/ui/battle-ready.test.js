@@ -74,6 +74,24 @@ describe('who the screen draws (public/js/ui/battleReady.js)', () => {
   });
 });
 
+describe('the work ahead of BATTLE_CHECK (public/js/ui/beforeBattle.js)', () => {
+  test('a warmer runs in the briefing, the draft and 确定自选编队 — not in BATTLE_CHECK or later — and stops when told', async () => {
+    const { beforeBattle } = await import('../../public/js/ui/beforeBattle.js');
+    const { store, emptyMatch } = await import('../../public/js/store.js');
+    const seen = [];
+    const at = (phase) => store.set({ match: { ...emptyMatch(), public: { phase } } });
+    at('INFO_CHECK');
+    const stop = beforeBattle((s) => seen.push(s.match.public?.phase));
+    assert.deepEqual(seen, ['INFO_CHECK'], 'a warmer registered inside a step runs at once (docs/rules/ui.md 「협의 가동 VS 화면」)');
+    for (const p of ['BAND_DRAFT', 'DIY_CHOOSE', 'BATTLE_CHECK', 'ROUND_START', 'PREP']) at(p);
+    assert.deepEqual(seen, ['INFO_CHECK', 'BAND_DRAFT', 'DIY_CHOOSE'], 'only the steps before BATTLE_CHECK warm: the screens BATTLE_CHECK opens run then');
+    stop();
+    at('INFO_CHECK');
+    assert.equal(seen.length, 3, 'a stopped warmer is not called again');
+    store.set({ match: emptyMatch() });
+  });
+});
+
 describe('m.public players[].card on the real match path (server/lobby.js matchCard)', () => {
   let srv;
   let url;
