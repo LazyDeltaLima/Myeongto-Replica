@@ -99,6 +99,7 @@ export function indexAudio(audioData) {
   const pathPlays = new Map(); // a path → the play values of the first bank (battle.* first) that sounds it
   const rawSounds = new Map(); // 2026-10-10: bank name → its sounds [{ path, w, vol }] (a bank of several files)
   const rawBanks = new Map(); // 2026-11-28: bank name → the bank whose sounds rawSounds lists (fileOf)
+  const listNames = new WeakMap(); // 2026-11-28: a bank's path list (bank / fileOf hand out the very array) → the bank's name (nameOf)
   for (const b of Array.isArray(audioData?.soundFXBanks) ? audioData.soundFXBanks : []) {
     if (!b || typeof b.name !== 'string') continue;
     if (!rawSounds.has(b.name)) {
@@ -111,7 +112,7 @@ export function indexAudio(audioData) {
       }));
     }
     const paths = (Array.isArray(b.sounds) ? b.sounds : []).map((s) => assetToPath(s?.asset)).filter(Boolean);
-    if (!banks.has(b.name)) banks.set(b.name, []);
+    if (!banks.has(b.name)) { banks.set(b.name, []); listNames.set(banks.get(b.name), b.name); }
     const list = banks.get(b.name);
     for (const p of paths) if (!list.includes(p)) list.push(p);
     if (list.length && !mixes.has(list)) { const m = bankMix(b.sounds, list[0]); if (m) mixes.set(list, m); }
@@ -205,9 +206,13 @@ export function indexAudio(audioData) {
     const b = rawBanks.get(name);
     if (!b || !rawSounds.get(name).some((x) => x.path === path)) return depth < 4 && typeof alias[name] === 'string' ? fileOf(alias[name], path, depth + 1) : [path];
     const k = `${b.name}\n${path}`;
-    if (!fileLists.has(k)) { const l = [path]; plays.set(l, bankPlay(b, path)); fileLists.set(k, l); }
+    if (!fileLists.has(k)) { const l = [path]; plays.set(l, bankPlay(b, path)); listNames.set(l, b.name); fileLists.set(k, l); }
     return fileLists.get(k);
   };
+  // 2026-11-28, docs/rules/audio.md 「효과음 재생: 피치·동시 재생 상한」: the name of the bank a path list came from (bank, an
+  // alias resolved to the bank it names; fileOf), null for a list built elsewhere (a path-only spec) — skill-mode-sfx.mjs
+  // bankPlayTable: a cue's bank, its SfxLimiter key
+  const nameOf = (paths) => (paths && typeof paths === 'object' && listNames.get(paths)) || null;
   const namesWithPrefix = (prefix) => {
     let lo = 0, hi = names.length;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (names[mid] < prefix) lo = mid + 1; else hi = mid; }
@@ -215,7 +220,7 @@ export function indexAudio(audioData) {
     for (let i = lo; i < names.length && names[i].startsWith(prefix); i++) out.push(names[i]);
     return out;
   };
-  return { bank, bgm, unitBanks, skillBanks, mixOf, groupOf, limitOf, loopBanks, stopOf, isLoop, ctrlStops, snapshots, snapshotOf, dubsOf, playOf, soundsOf, fileOf, namesWithPrefix };
+  return { bank, bgm, unitBanks, skillBanks, mixOf, groupOf, limitOf, loopBanks, stopOf, isLoop, ctrlStops, snapshots, snapshotOf, dubsOf, playOf, soundsOf, fileOf, nameOf, namesWithPrefix };
 }
 
 /** Sort key for ability sub-keys: plain first, then numeric suffixes ascending. */

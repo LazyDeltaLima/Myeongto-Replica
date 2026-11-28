@@ -83,9 +83,9 @@ test('the committed manifest: 포로 풀림 keeps its cap of 2 beside 머드락\
 function recorder() {
   const a = new AudioManager({ win: null, getManifest: () => man, random: () => 0 });
   a.ctx = /** @type {any} */ ({ currentTime: 0 }); // any: a stand-in context, _play is replaced
-  /** @type {{ url: string, play: unknown }[]} */
+  /** @type {{ url: string, play: unknown, bank?: string | null }[]} */
   const played = [];
-  a._play = (/** @type {string} */ url, /** @type {{ play?: unknown }} */ o) => { played.push({ url, play: o?.play ?? null }); return () => {}; };
+  a._play = (/** @type {string} */ url, /** @type {{ play?: unknown, bank?: string | null }} */ o) => { played.push({ url, play: o?.play ?? null, bank: o?.bank ?? null }); return () => {}; };
   return { a, played };
 }
 
@@ -183,4 +183,103 @@ test('the real _play and its limiter: 포로 풀림 twice keeps both, the third 
   a._kitSound('liberty:force'); await tick();
   assert.deepEqual(sources.map((s) => s.stopped), [true, false, false], 'the third cuts the oldest (popOldest)');
   assert.equal(a.limiter.count('kit:liberty:force'), 2);
+});
+
+// One unit's two cues of one file from two banks keep two limiter lists (2026-11-28): the cue carries its bank (`b`,
+// tools/assets/skill-mode-sfx.mjs cueBanks) and audio.js _playCue holds it to that bank's list — the client caps in the bank
+// (SoundFXBank.Play), not per model and file.
+test('bankPlayTable gives every cue the bank its leaf came from (`b`): one per bank, the same across units, none for skillOr', () => {
+  const snd = (rel) => ({ asset: `Audio/Sound_Beta_2/Player/p_imp/${rel}`, weight: 1, minPitch: 1, maxPitch: 1, minVolume: 1, maxVolume: 1 });
+  const audio = indexAudio({ soundFXBanks: [
+    { name: 'battle.ON_ABILITY_HIT.char_a.attack', sounds: [snd('p_imp_x')], maxSoundAllowed: 2, popOldest: true },
+    { name: 'battle.ON_PROJECTILE_HIT.projectile_rain', sounds: [snd('p_imp_x'), snd('p_imp_y')], maxSoundAllowed: 5, popOldest: false },
+  ] });
+  const hitBank = audio.bank('battle.ON_ABILITY_HIT.char_a.attack'), rain = 'battle.ON_PROJECTILE_HIT.projectile_rain';
+  assert.equal(audio.nameOf(hitBank), 'battle.ON_ABILITY_HIT.char_a.attack');
+  assert.equal(audio.nameOf(['player/p_imp/p_imp_x.mp3']), null, 'a list of no bank (a path-only spec)');
+  const lp = new WeakMap();
+  const f = 'audio/sfx/player/p_imp/p_imp_x.mp3';
+  const or = /** @type {any[]} */ (bankOr(audio, rain, (p) => p)).map((x) => ({ ...x, u: leafOf(lp, `audio/sfx/${x.u[0]}`, x.u) })); // any: bankOr's entries, their u a path list here
+  const tree = /** @type {any} */ ({ units: { // any: the tree with the written values
+    char_a: { cues: [{ at: 'd', u: leafOf(lp, f, hitBank) }], kd: { 1: [{ at: 'd', u: leafOf(lp, f, audio.bank(rain)) }] },
+      skillOr: { 0: [{ u: leafOf(lp, f, audio.bank(rain)), w: 1 }] } },
+    enemy_b: { cues: [{ at: 'd', u: leafOf(lp, f, audio.bank(rain)), or }] },
+  } });
+  bankPlayTable(audio, lp, tree);
+  const { char_a: a, enemy_b: b } = tree.units;
+  assert.ok(Number.isInteger(a.cues[0].b) && Number.isInteger(a.kd[1][0].b), 'both cues carry a bank');
+  assert.notEqual(a.cues[0].b, a.kd[1][0].b, `the attack's HIT and the projectile's HIT are two banks of one file — ${WHY}`);
+  assert.equal(b.cues[0].b, a.kd[1][0].b, 'one bank, one list: another model that plays it shares it');
+  assert.deepEqual(b.cues[0].or.map((/** @type {any} */ x) => x.b), [a.kd[1][0].b, a.kd[1][0].b], 'a weighted file: its own bank (audio.mjs fileOf)'); // any: a written entry
+  assert.equal(a.skillOr[0][0].b, undefined, 'skillOr: the skill sound reads it, one bank per skill already');
+  assert.equal(tree.banks, undefined, 'only an identity: no names in the manifest');
+});
+
+test('the committed manifest: 텍사스\'s normal impact and skill impact are one file of two banks; every cue carries its bank', () => {
+  const t = sfx.units.char_102_texas;
+  const hit = t.cues.find((/** @type {any} */ c) => c.at === 'd'), kd = t.kd['1'][0]; // any: a manifest cue
+  assert.equal(hit.u, kd.u, 'p_imp_sword_n');
+  assert.ok(Number.isInteger(hit.b) && Number.isInteger(kd.b) && hit.b !== kd.b, `two banks, two lists — ${WHY}`);
+  /** @type {string[]} */
+  const missing = [];
+  let n = 0;
+  const walk = (/** @type {any} */ o, /** @type {string} */ at, /** @type {string} */ k) => { // any: any manifest node
+    if (!o || typeof o !== 'object' || k === 'skillOr' || k === 'pl') return;
+    if (!Array.isArray(o) && typeof o.u === 'string') { n += 1; if (!Number.isInteger(o.b)) missing.push(at); }
+    for (const [kk, x] of Object.entries(o)) walk(x, `${at}.${kk}`, kk);
+  };
+  for (const [id, u] of Object.entries(sfx.units)) walk(u, id, '');
+  assert.deepEqual(missing, [], `a cue without its bank shares the model+file list (audio.js _playCue) — audio.mjs nameOf does not know the list it was built from; ${WHY}`);
+  assert.ok(n > 2000, `${n} cues`);
+});
+
+test('every cue of the committed manifest plays under its bank\'s limiter list (_playCue → bank:<b>)', () => {
+  let n = 0;
+  for (const [id, u] of Object.entries(sfx.units)) {
+    const walk = (/** @type {any} */ o, /** @type {string} */ k) => { // any: any manifest node
+      if (!o || typeof o !== 'object' || k === 'skillOr' || k === 'pl') return;
+      if (!Array.isArray(o) && typeof o.u === 'string' && Number.isInteger(o.b)) {
+        const cues = Array.isArray(o.or) ? o.or.map((/** @type {any} */ x) => ({ at: o.at ?? 'a', or: [x], want: x.b ?? o.b })) : [{ ...o, at: o.at ?? 'a', p: 1, want: o.b }]; // any: a weighted file
+        for (const c of cues) {
+          const { a, played } = recorder();
+          a._playCue(id, c, true);
+          assert.equal(played[0]?.bank, `bank:${c.want}`, `${id}: ${played[0]?.url ?? o.u} — its bank's list — ${WHY}`);
+          n += 1;
+        }
+      }
+      for (const [kk, x] of Object.entries(o)) if (kk !== 'or') walk(x, kk);
+    };
+    walk(u, '');
+  }
+  assert.ok(n > 2000, `${n} cues played`);
+});
+
+test('the real _playCue and its limiter: 텍사스\'s normal impact cuts none of its skill impacts (two banks, not one list)', async () => {
+  /** @type {{ stopped: boolean, onended: (() => void) | null }[]} */
+  const sources = [];
+  const a = new AudioManager({ win: null, getManifest: () => man, random: () => 0 });
+  a.ctx = /** @type {any} */ ({ // any: a stand-in AudioContext with the calls _play makes
+    currentTime: 0,
+    createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }),
+    createBufferSource: () => {
+      const s = { buffer: null, playbackRate: { value: 1 }, onended: /** @type {(() => void) | null} */ (null), stopped: false,
+        connect() {}, disconnect() {}, start() {}, stop() { this.stopped = true; this.onended?.(); } };
+      sources.push(s);
+      return s;
+    },
+  });
+  a.sfxGain = /** @type {any} */ ({}); // any: a stand-in output node
+  a._buffer = async () => /** @type {any} */ ({ duration: 0 }); // any: a stand-in AudioBuffer
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const t = sfx.units.char_102_texas;
+  const hit = t.cues.find((/** @type {any} */ c) => c.at === 'd'), kd = t.kd['1'][0]; // any: a manifest cue
+  for (let i = 0; i < 3; i += 1) { a._playCue('char_102_texas', kd, true); await tick(); }
+  a._playCue('char_102_texas', hit, false); await tick();
+  a._playCue('char_102_texas', hit, false); await tick();
+  assert.deepEqual(sources.map((s) => s.stopped), [false, false, false, false, false],
+    `the normal impact (cap 2, popOldest) cuts none of the three skill impacts — ${WHY}`);
+  assert.equal(a.limiter.count(`bank:${kd.b}`), 3);
+  assert.equal(a.limiter.count(`bank:${hit.b}`), 2);
+  a._playCue('char_102_texas', hit, false); await tick();
+  assert.deepEqual(sources.map((s) => s.stopped), [false, false, false, true, false, false], 'its own third cuts its own oldest');
 });

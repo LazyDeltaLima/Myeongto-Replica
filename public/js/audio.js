@@ -1983,7 +1983,10 @@ export class AudioManager {
 
   /**
    * Play one cue of unit model `def` (audioOfficial.js cueFile: one file of the bank, drawn by weight): its chance, its mixer
-   * group × bank volume, its bank's cap (`def:at:url`). Returns whether a cue was there.
+   * group × bank volume, its bank's cap. 2026-11-28, docs/rules/audio.md 「효과음 재생: 피치·동시 재생 상한」: the cap is the
+   * bank's (SoundFXBank.Play), so the cue's bank `b` is the limiter list (`bank:<b>`, every model that plays the bank, all its
+   * files) — 텍사스's normal impact and its skill impact are one file of two banks; `def:at:url` only for a cue of no known
+   * bank. Returns whether a cue was there.
    * @param {string} def @param {any} c a cue (audioOfficial.js cueSetOf) @param {boolean} mode @param {number} [after] (any: data read field by field)
    * @param {Array<() => void> | null} [held]
    */
@@ -1999,7 +2002,10 @@ export class AudioManager {
     const role = c.at === 'd' ? 'hit' : 'attack';
     const volume = groupGain(typeof c.g === 'string' ? c.g : roleGroup(def, role, mode)) * (f.vol > 0 ? f.vol : 1);
     const delay = (Number(f.delay) > 0 ? Number(f.delay) : 0) + (after > 0 ? after : 0); // `after`: castCuesOf
-    const cancel = this._play(f.url, { volume, limited: true, bank: `${def}:${c.at}:${f.url}`, delay: delay > 0 ? delay : f.delay, play: f.pl });
+    // (a weighted file carries its own bank, `or[i].b`; the files of one `or` are distinct)
+    const b = Array.isArray(c.or) ? (c.or.find((/** @type {{ u?: unknown }} */ x) => x?.u === f.url)?.b ?? c.b) : c.b;
+    const bank = Number.isInteger(b) ? `bank:${b}` : `${def}:${c.at}:${f.url}`;
+    const cancel = this._play(f.url, { volume, limited: true, bank, delay: delay > 0 ? delay : f.delay, play: f.pl });
     if (held && cancel) held.push(cancel);   // (`held`: the caller may cancel it before it starts — a cast lost in its begin clip)
     return true;
   }

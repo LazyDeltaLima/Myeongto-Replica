@@ -18,6 +18,16 @@ const manifest = JSON.parse(readFileSync(path.join(ROOT, 'data', 'assets.json'),
 const UNITS = manifest.audio.sfx.units;
 const OFFICIAL = path.join(ROOT, '.cache', 'gamedata', 'excel', 'audio_data.json');
 const file = (u) => String(u).split('/').pop();
+/**
+ * Whether a played sound's limiter key is one of model `def`'s: its role sounds (`<def>:…`) or the bank of one of its cues
+ * (`bank:<b>`, audio.js _playCue — 2026-11-28, docs/rules/audio.md 「효과음 재생: 피치·동시 재생 상한」).
+ */
+function ownBank(def) {
+  const bs = new Set();
+  const walk = (o) => { if (!o || typeof o !== 'object') return; if (Number.isInteger(o.b) && typeof o.u === 'string') bs.add(`bank:${o.b}`); for (const x of Object.values(o)) walk(x); };
+  walk(UNITS[def]);
+  return (p) => String(p.bank).startsWith(`${def}:`) || bs.has(String(p.bank));
+}
 
 /**
  * An audio manager recording its one-shots (`played`) and its held sounds (`held`: { url, loop, key, stop: fade|null }) —
@@ -125,7 +135,7 @@ describe('real match path → audio.js (maintainer report)', () => {
     run(a, b, () => a.played.filter((p) => file(p.url) === 'p_imp_reticentsword_h.mp3').length >= 3, 90);
     u.skill.end('test');
     b.step(); a.handleBattleEvents(b.drainEvents());
-    const during = a.played.filter((p) => String(p.bank).startsWith('char_1028_texas2:')).map((p) => file(p.url));
+    const during = a.played.filter(ownBank('char_1028_texas2')).map((p) => file(p.url));
     assert.ok(during.includes('p_imp_reticentsword_h.mp3'), `S2 attack sound (${during.slice(0, 6)})`);
     assert.ok(!during.includes('p_atk_reticentsword_n.mp3'), 'no Default impact while S2 runs');
     assert.equal(a.units.get(u.id).skillOn, false, 'ended');
@@ -141,7 +151,7 @@ describe('real match path → audio.js (maintainer report)', () => {
     run(a, b, () => b.time > 1);
     u.skill.activate('manual', { free: true });
     run(a, b, () => b.time > 2);
-    const urls = a.played.filter((p) => String(p.bank).startsWith('char_1014_nearl2:')).map((p) => file(p.url));
+    const urls = a.played.filter(ownBank('char_1014_nearl2')).map((p) => file(p.url));
     assert.ok(urls.includes('b_char_atkboost.mp3') && urls.includes('p_skill_goldspearboost1.mp3'), urls.join());
   });
 

@@ -145,9 +145,16 @@
       소환물 배치음 `tokenDeploy`는 MAGIC 손에 놓기 `buy`(1)와 같은 `b_char_tokenset`이어도 2, 텍사스 스킬 타격 `kd`는 5·popOldest 없음, 살카즈 후예 재생 소환음
       (`bloodsucker_summon[audio]`·`enemy_summon_dzoms`)은 제 소리의 `delay` 1초. 생성기는 `audio.js`가 읽지 않는 자리(`PLAY_SITES` 밖)와, 한 파일을 다른 값으로 내는
       두 전투 소리에서 오류로 멈춘다. 재발 방지: `test/audio-bank-site-play.test.js`(매니페스트의 모든 `pl` 자리가 `_play`에 그 값을 넘기는지 훑기 + 실제 `_play`·`SfxLimiter`).
-      한 유닛의 두 큐가 같은 파일을 다른 뱅크로 낼 때(텍사스 일반 타격 `hit`와 스킬 타격 `kd`) `SfxLimiter` 키(`<모델>:<at>:<url>`)는 아직 하나를 나눠 쓴다 — 공식은 뱅크마다 따로(남은 일).
+    - 큐의 동시 상한 목록 (2026-11-28): 상한은 뱅크 객체가 지키므로(`SoundFXBank.Play`) 큐는 제 뱅크를 싣는다 — `skill-mode-sfx.mjs cueBanks`가 `sfx.units[id]` 아래
+      잎(`u`)이 있는 모든 객체(`cues`·`kd`·`sk`·`em`·`spine`·`castCues`·`sub`와 그 안의 가중 파일 `or`)에 `b` = 그 잎을 만든 뱅크(`audio.mjs nameOf`)의 번호(큐 뱅크 이름을
+      정렬한 순서; 이름 2,000여 개는 매니페스트에 싣지 않음 — 구별만 하면 됨)를 적고, `audio.js _playCue`는 `SfxLimiter` 키 `bank:<b>`를 쓴다. 그래서 텍사스 일반 타격
+      (`battle.ON_ABILITY_HIT.char_102_texas.attack`, 상한 2·popOldest)과 스킬 타격(`battle.ON_PROJECTILE_HIT.projectile_sword_rain`, 5·popOldest 없음)은 같은
+      `p_imp_sword_n`이어도 목록이 둘이고, 한 뱅크의 여러 파일은 한 목록, 한 뱅크를 내는 다른 모델(적과 그 `_2` 변형의 투사체 뱅크 등 70개)도 한 목록이다.
+      예전 키 `<모델>:<at>:<url>`은 뱅크를 모르는 큐(경로로만 만든 잎)에만 남는다(2026-11-28 매니페스트에 0개). 스킬 시작의 가중 파일(`skillOr`)은 유닛의 스킬 소리
+      키(스킬마다 한 뱅크)로 낸다. 재발 방지: `test/audio-bank-site-play.test.js`(매니페스트의 모든 큐가 `b`를 갖는지 + 모든 큐가 `_playCue`에서 `bank:<b>`로 나는지 훑기
+      + 실제 `_playCue`·`SfxLimiter`로 텍사스 일반 타격이 스킬 타격을 끊지 않음).
     - 재생: `audio.js _play` — `audioOfficial.js bankPlayOf`/`playPitch`로 `playbackRate`(유니티 pitch처럼 길이도 바뀜), `SfxLimiter.acquire(뱅크 키, max, pop)`.
-      뱅크 키 = 유닛 모델 + 역할(+ 스킬 번호·모드) — 같은 모델의 유닛 모두가 한 뱅크를 공유(공식 `battle.<EVENT>.<id>.<ability>`), 이름 있는 전투 소리는
+      뱅크 키 = 큐는 제 뱅크(`bank:<b>`, 위), 유닛의 이름 있는 소리는 유닛 모델 + 역할(+ 스킬 번호·모드) — 같은 모델의 유닛 모두가 한 뱅크를 공유(공식 `battle.<EVENT>.<id>.<ability>`), 이름 있는 전투 소리는
       `b:<이름>`, kit 소리는 `kit:<키>`. 표에 없는 파일은 (2, popOldest), 피치 1. 스킬 루프·끊을 수 있는 한 번 재생(`startSkillLoop`)도 피치만 같은 규칙.
     - 뺀 것(공식 근거 없음): 유닛별 160 ms 간격, 같은 URL 45 ms 간격, 「URL당 2개, 넘으면 새 것을 버림」. 전체 동시 재생은 8 → 32
       (공식 클라의 `AudioManager` 설정 `m_RealVoiceCount` 32, 2026-11-04 확인). 사운드 항목의 `delay`(예: 텍사스 START 0.27초)는 2026-10-10부터 쓴다 —

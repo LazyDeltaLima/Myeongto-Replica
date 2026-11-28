@@ -614,10 +614,11 @@ export function skillEnds(audio, skills, soundLeaf, charId = null, info = null, 
  * SoundFXBank.Play, SoundFXBank.SoundFX._SetAudioChannel). Every sfx leaf of the built tree
  * whose paths `leafPaths` knows (plan.mjs soundLeaf) — the bank's own list, else the bank that sounds its first path.
  * A file two banks share keeps the first bank's values there; 2026-11-28: every other place that plays it from a bank with
- * other values carries its own (sitePlays) — the client caps and pitches by bank, not by file.
- * @param {{ playOf?: (paths: string[]) => [number, number, number, number]|null }} audio
+ * other values carries its own (sitePlays) — the client caps and pitches by bank, not by file. And every cue carries its
+ * bank (cueBanks: `b`), the SfxLimiter list audio.js _playCue holds it to.
+ * @param {{ playOf?: (paths: string[]) => [number, number, number, number]|null, nameOf?: (paths: string[]) => string|null }} audio
  * @param {WeakMap<object, string[]>} leafPaths leaf → the path list it was built from
- * @param {object} sfx the built sfx tree (template.audio.sfx); sitePlays writes into it
+ * @param {object} sfx the built sfx tree (template.audio.sfx); sitePlays and cueBanks write into it
  * @returns {Record<string, [number, number, number, number]>|null}
  */
 export function bankPlayTable(audio, leafPaths, sfx) {
@@ -648,7 +649,38 @@ export function bankPlayTable(audio, leafPaths, sfx) {
     }
   }
   sitePlays(sfx, sites.filter((s) => leafUrls(s.leaf).some((u) => !samePlay(out[u], s.v))));
+  cueBanks(audio, leafPaths, sfx);
   return Object.keys(out).length ? Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : null;
+}
+
+/**
+ * 2026-11-28, docs/rules/audio.md 「효과음 재생: 피치·동시 재생 상한」: the client caps a bank's sounds in the bank
+ * (SoundFXBank.Play), so a cue (an object of `sfx.units[id]` with a leaf at `u`: cues, kd, sk, em, spine, castCues, sub, and the
+ * weighted files `or` in them) carries the bank its leaf came from (audio.mjs nameOf) as `b`, the bank's place in the sorted
+ * list of the cues' bank names — only an identity: the names stay out of the manifest (2,000 of them, 115 KB), audio.js
+ * _playCue needs none. It holds the cue to that bank's list (`bank:<b>`), across models too (the bank is one object: an
+ * enemy and its `_2` variant share their projectile's): 텍사스's normal impact (its attack's HIT bank) and its skill impact
+ * (the sword rain projectile's HIT bank) play the same file under two caps. A skill start's weighted files (`skillOr`) are
+ * read by the unit's skill sound, one bank per skill already. A leaf of no known bank (a path-only spec) carries none.
+ * @param {{ nameOf?: (paths: string[]) => string|null }} audio @param {WeakMap<object, string[]>} leafPaths @param {any} sfx
+ */
+function cueBanks(audio, leafPaths, sfx) {
+  if (typeof audio.nameOf !== 'function' || !sfx?.units) return;
+  /** @type {{ o: any, name: string }[]} */
+  const found = [];
+  const walk = (o, key) => {
+    if (!o || typeof o !== 'object' || key === 'skillOr' || key === 'pl') return;
+    if (!Array.isArray(o) && o.u && typeof o.u === 'object' && Array.isArray(o.u.alts)) {
+      const name = audio.nameOf(leafPaths.get(o.u));
+      if (name) found.push({ o, name });
+    }
+    for (const [k, x] of Object.entries(o)) if (k !== 'u') walk(x, k);
+  };
+  for (const u of Object.values(sfx.units)) walk(u, '');
+  if (!found.length) return;
+  const names = [...new Set(found.map((f) => f.name))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const at = new Map(names.map((n, i) => [n, i]));
+  for (const { o, name } of found) o.b = at.get(name);
 }
 
 const samePlay = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
