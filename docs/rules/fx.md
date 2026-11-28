@@ -4112,6 +4112,8 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
   (정예 칸의 선택·보충 오퍼레이터의 것·선발 정예 폼의 것; 일반 폼 선발은 없음 — 정의의 `module.active`). 렌더 `flushDeploys` → `moduleFx`; 【이동】은
   사건이 같아서 퇴장(`die`) 없이 다시 온 `deploy`로 가린다. 모스티마 S2 범위의 모듈 변형(`equipVariant`)도 `equip`으로(전에는 일반 폼 선발이 고른
   모듈도 셈).
+- 2026-11-29 고침: 화면이 유닛 정보를 받는 `render/app/info.js renderInfo`가 `equip`을 버리고 있어서, 실제 판에서는 위의 모듈 배치 이펙트와
+  `equipVariant`가 그려지지 않았다(렌더 시험은 뷰를 손으로 만들었다). 이제 넘긴다(render.md 「함정」 「유닛 정보는 renderInfo를 지나야 화면에 닿는다」). [화면 미확인]
 - 선발 키트 순간(`render/fx/kitofficial.js`, 버프 템플릿 그대로):
   - 헬라그 SBL-Y 「쓰러지지 않음」: `helage_trait_e[heal]`(0.01초 버프) `ON_BUFF_FINISH`의 회복과 `uniequip_002_musha_02`(그에게, 묶음 `uniequip`) — 키트 `undying`.
   - 하루카 비눗방울 깨짐: `haruka_t_1_delay` `ON_BUFF_TRIGGER` — 소리(조건 없음)와 `haruka_talent_02_hit`(보유자에게, 재능 2 치유 `heal_scale` > 0일 때만).
@@ -4653,7 +4655,8 @@ sim.md 「규정 적·보스」 「수배 카드가 부르는 본편 적」 아�
 - 시즌: 규정만(`shared/seasons.js` `bountyMark`). 맹약 시즌의 공식 클라(EN)에는 이 프리팹이 없다(EN `map.ab`의 `map_067_*`는 다른 그림뿐).
 - 길: 매치가 수배 카드의 소환 명세(`mods.bountyId`)에 `bountyMark`를 단다(`server/match/waves.js markBounties`, 일반 전투·최종 공세 둘 다). 시뮬의 `UnitInfo` `bounty`가 그 적을 화면에 알리고(분열·소환된 자식은 카드를 잃어 없음 — `modsWithoutBounty`), `fxgame.js stepBountyMarks`가 프레임마다 그 화면에 표식을 붙여 둔다(전투 중에 만든 화면도, 불러오기 실패면 1초 뒤 다시). 쓰러지면 `die`가 끈다(`stopOwned`). 추출이 없으면 아무것도 안 그린다(대체 그림 없음).
 - 추출: CN 클라에서 `fx_extract.py --client cn --bundle map --match '^map_067_reward_01$'`(git 밖 소재 — 배포 때 로컬 추출 비교로 올라감).
-- 시험 `test/render/bounty-mark.test.js`(시즌 구분, 실제 매치 경로의 소환 사건, 렌더 층) — `fxgame.js`·`snapshot.js`를 각각 되돌리면 실패. [화면 미확인]
+- 2026-11-29 고침: 화면이 유닛 정보를 받는 `render/app/info.js renderInfo`가 `bounty`를 버리고 있어서, 2026-11-14부터 실제 판에서는 표식이 한 번도 그려지지 않았다(관리자 제보 2026-11-29) — 렌더 층 시험이 손으로 만든 뷰를 써서 이 길을 안 지났다. 이제 `renderInfo`가 `bounty`를 넘긴다(render.md 「함정」 「유닛 정보는 renderInfo를 지나야 화면에 닿는다」).
+- 시험 `test/render/bounty-mark.test.js`(시즌 구분, 실제 매치 경로의 소환 사건, 렌더 층, 실제 소환 정보 → `renderInfo` → 렌더 층) — `fxgame.js`·`snapshot.js`·`renderInfo`를 각각 되돌리면 실패. [화면 미확인]
 
 ## 규정 대포 「염괴포」 (2026-11-12, 공식 클라에서 확인)
 

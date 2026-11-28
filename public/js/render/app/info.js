@@ -11,9 +11,17 @@ export const FORCED_EXIT = 'forcedExit';
  * Generic death particles for a battle unit's 'die' event: never for stage devices, nor for a summon used up by its
  * own effect (user playtest #2 item 4: 香槟炸弹's blast — sim fx `{ consumed: true, id }` before its 'die' — is its end,
  * not a knock-out), nor for an operator entering the battle knocked out (FORCED_EXIT).
- * @param {any} info the view's info (renderInfo) @param {boolean} [consumed] @param {string | null} [reason] the 'die' reason
+ * @param {{ kind?: unknown } | null | undefined} info the view's info (renderInfo) @param {boolean} [consumed] @param {string | null} [reason] the 'die' reason
  */
 export const showsDeathFx = (info, consumed = false, reason = null) => !consumed && reason !== FORCED_EXIT && info?.kind !== 'device';
+
+/**
+ * A UnitInfo as renderInfo reads it: the wire types sim snapshot.js unitInfo writes for the fields copied as they are,
+ * `unknown` for the ones checked here.
+ * @typedef {{ id?: unknown, uid?: unknown, kind?: string, side?: unknown, ownerId?: number | string | null, defId?: string,
+ *   name?: string, tier?: number, golden?: unknown, spine?: string | null, avatar?: string | null, facing?: unknown, motion?: string,
+ *   diy?: { charId?: unknown, skillIndex?: unknown, uniEquipId?: unknown } | null, [key: string]: unknown }} RenderInfoSource
+ */
 
 /**
  * The views' info of a battle unit from its UnitInfo (m.field / fieldMeta `units`, a 'spawn' event; snapshot.js
@@ -22,13 +30,15 @@ export const showsDeathFx = (info, consumed = false, reason = null) => !consumed
  * professions.js) — makes a view built mid-battle (a teammate's
  * field watched later, 联防 observers, a reconnect, server-run watchers: no fx of the change is replayed) start on that
  * clip set (render/units.js FORMS); it used to be dropped here, so such views drew the first form (player report #5).
- * @param {{ [key: string]: any, items?: unknown }} u a UnitInfo (`items` typed so its filter callback is)
+ * Every UnitInfo field is kept or listed with its reason (test/render/render-info-fields.test.js): a field dropped here
+ * reaches tests that build views by hand but never a real match (`walks`, then `bounty` and `equip`).
+ * @param {RenderInfoSource} u a UnitInfo
  */
 export function renderInfo(u) {
   if (!u || typeof u !== 'object' || (typeof u.id !== 'number' && typeof u.id !== 'string')) return null;
   return {
-    id: u.id, uid: u.uid ?? null, kind: u.kind || 'enemy', side: u.side === 'ally' ? 'ally' : 'enemy', ownerId: u.ownerId ?? null,
-    defId: u.defId ?? null, name: u.name ?? '', tier: u.tier ?? 1, golden: !!u.golden, spine: u.spine ?? u.defId ?? null,
+    id: u.id, uid: typeof u.uid === 'number' ? u.uid : null, kind: u.kind || 'enemy', side: u.side === 'ally' ? 'ally' : 'enemy', ownerId: u.ownerId ?? null,
+    defId: typeof u.defId === 'string' ? u.defId : '', name: u.name ?? '', tier: u.tier ?? 1, golden: !!u.golden, spine: u.spine ?? u.defId ?? null,
     avatar: u.avatar ?? u.defId ?? null, x: Number(u.x) || 0, y: Number(u.y) || 0, facing: u.facing === -1 ? -1 : 1,
     maxHp: Number(u.maxHp) || 1, boss: !!u.boss, motion: u.motion,
     // deploy direction of allies (UnitInfo.dir, DESIGN §3): the model (Back for UP, mirrored for LEFT) and the
@@ -40,9 +50,20 @@ export function renderInfo(u) {
     // unitInfo): drawn as that enemy (render/units.js enemyModel, fxgame.js erec). 2026-11-12: it was dropped here, so a
     // real match drew them as plain summons — only views built straight from UnitInfo in tests saw it
     walks: u.walks === true ? true : undefined,
+    // a 悬赏 card's enemy in 规程 (UnitInfo `bounty`, match/waves.js markBounties): fxgame.js stepBountyMarks keeps the 悬赏
+    // mark over its head. 2026-11-29: it was dropped here, so no real match drew the mark (docs/rules/fx.md 「규정 수배 적
+    // 머리 위 표식」)
+    bounty: u.bounty === true ? true : undefined,
+    // the module an ally operator fights with (UnitInfo `equip`): its deploy effects and equipFx variants (fxgame.js
+    // moduleFx, equipVariant). 2026-11-29: it was dropped here, so a real match drew no module effect
+    equip: typeof u.equip === 'string' && u.equip ? u.equip : undefined,
+    // 0.2.2: a teammate operator's potential below 6 and its 练度 tier (UnitInfo `potential` / `cultivate`): the detail card
+    // of a tapped battle unit shows its owner's numbers (ui/gameLogic/loadout.js). 2026-11-29: dropped here before
+    potential: typeof u.potential === 'number' && Number.isInteger(u.potential) ? u.potential : undefined,
+    cultivate: typeof u.cultivate === 'number' && Number.isInteger(u.cultivate) ? u.cultivate : undefined,
     // DESIGN §16 loadout of an ally (UnitInfo.skillIndex / moduleId): the Spine actor plays that skill's clip, and a
     // tap hands them to the detail card (a teammate's unit shows its owner's skill / module)
-    skillIndex: Number.isInteger(u.skillIndex) ? u.skillIndex : undefined,
+    skillIndex: typeof u.skillIndex === 'number' && Number.isInteger(u.skillIndex) ? u.skillIndex : undefined,
     moduleId: typeof u.moduleId === 'string' ? u.moduleId : undefined,
     // Scouted hand and temp units have details but no field attack range.
     area: typeof u.area === 'string' ? u.area : undefined,
@@ -56,7 +77,7 @@ export function renderInfo(u) {
     // 0.2.0 自选编队: the pick of a DIY slot's unit (UnitInfo.diy { charId, skillIndex, uniEquipId }; spine / avatar / name
     // are already the operator's) — the detail card composes the operator from it, the data lookups follow it
     diy: u.diy && typeof u.diy === 'object' && typeof u.diy.charId === 'string'
-      ? { charId: u.diy.charId, skillIndex: Number.isInteger(u.diy.skillIndex) ? u.diy.skillIndex : null, uniEquipId: typeof u.diy.uniEquipId === 'string' ? u.diy.uniEquipId : null }
+      ? { charId: u.diy.charId, skillIndex: typeof u.diy.skillIndex === 'number' && Number.isInteger(u.diy.skillIndex) ? u.diy.skillIndex : null, uniEquipId: typeof u.diy.uniEquipId === 'string' ? u.diy.uniEquipId : null }
       : undefined,
     // operator skins (UnitInfo.skin: the owning player's skinId, a summon its owner operator's): display only — the view
     // draws it when the skin gate lets it (render/skin-gate.js, docs/rules/render.md 「스킨 렌더 게이트」)
@@ -68,7 +89,8 @@ export function renderInfo(u) {
  * 2026-11-12 (docs/rules/fx.md 「규정 액티브 전략의 표식·칸 이펙트」): a device made of an enemy record `rec` (宝藏探机's chest
  * enemy_9038_achest — the client's ally unit) as the view draws it: the walking-ally path (`walks`: that enemy's model, size
  * and bindings, an ally's bars) with the record's model and names. Any other unit (no record) unchanged — a DeviceView box.
- * @param {any} info the view's info (renderInfo) @param {any} rec
+ * @template {{ kind?: unknown, name?: unknown, defId?: unknown } | null | undefined} I
+ * @param {I} info the view's info (renderInfo) @param {{ name?: unknown, spine?: unknown, iconId?: unknown, avatar?: unknown } | null | undefined} rec
  */
 export function deviceAsEnemy(info, rec) {
   if (!info || info.kind !== 'device' || !rec || typeof rec !== 'object') return info;

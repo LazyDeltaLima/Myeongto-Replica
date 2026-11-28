@@ -1394,7 +1394,7 @@ export async function createFieldView(host, options = {}) {
    * 2026-11-12: a device made of an enemy record (宝藏探机's chest, enemy_9038_achest: an ally unit of the client) is drawn
    * as that enemy's model — the walking-ally path (UnitInfo `walks`: the record's model, size and bindings, an ally's
    * bars) — with the record's names; any other device stays a DeviceView box.
-   * @param {{ kind?: unknown, defId?: unknown, [key: string]: unknown }} info
+   * @param {UnitInfo} info
    */
   function deviceInfo(info) {
     return deviceAsEnemy(info, info.kind === 'device' && info.defId ? data.enemy(info.defId) : null);
