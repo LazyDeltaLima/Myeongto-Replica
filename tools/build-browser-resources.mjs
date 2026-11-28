@@ -105,10 +105,17 @@ for await (const abs of walk(ASSETS)) {
 // entry by entry), and so does a path two of them name
 const skinRemote = {};
 const listedPaths = new Set(files.map((f) => f.p));
+const skinIndex = join(ASSETS, SKIN_LOCAL, 'skins.json');
+/** @type {string[]} the skins the extraction wrote (skins.json), each of which both remote indexes must name */
+const extractedSkins = existsSync(skinIndex) ? Object.keys(JSON.parse(await readFile(skinIndex, 'utf8')).skins ?? {}) : [];
 for (const index of SKIN_REMOTE) {
   if (!existsSync(join(ASSETS, index))) continue;
   const doc = JSON.parse(await readFile(join(ASSETS, index), 'utf8'));
   const tool = index.endsWith('art.json') ? 'tools/fetch-skin-art.mjs' : 'tools/fetch-skin-models.mjs';
+  // a skin of skins.json that the index neither lists nor names as missing was extracted after the index was made: its
+  // model / avatar / portrait would silently be the default one's (docs/rules/render.md 「스킨 모델 소재」)
+  const stale = extractedSkins.filter((k) => !Object.hasOwn(doc.skins ?? {}, k) && !Object.hasOwn(doc.missing ?? {}, k));
+  if (stale.length) throw new Error(`${index} lacks ${stale.length} skin(s) of skins.json, e.g. ${stale.slice(0, 3).join(', ')} — run node ${tool} again (with --ref <its pinned commit> to keep the other entries)`);
   skinRemote[index] = 0;
   for (const f of doc.files ?? []) {
     const ok = typeof f?.p === 'string' && f.p.startsWith(PACKS.skin[0]) && /^[A-Za-z0-9_./-]+$/.test(f.p) && !f.p.includes('..')
