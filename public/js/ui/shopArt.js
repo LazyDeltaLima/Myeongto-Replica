@@ -85,6 +85,18 @@ const IRON_NODES = Object.freeze({
   '--sa-card-disable': ['shop/autochess_shop_card_item', 'root/panel_main/btn_card/disable_matte'],
   '--sa-card-icematte': ['shop/autochess_shop_card_item', 'root/panel_main/btn_card/state_fx_frozen/matte'],
   '--sa-card-ice': ['shop/autochess_shop_card_item', 'root/panel_main/btn_card/state_fx_frozen/ice'],
+  // the first tap (btn_double_check): group_able / group_disable layers (the card's own `char`, not the close plate's)
+  '--sa-dc-matte': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_able/matte'],
+  '--sa-dc-glow': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_able/glow'],
+  '--sa-dc-deco': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_able/deco'],
+  '--sa-dc-char': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_able/char'],
+  '--sa-dc-bdeco': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_able/bottom_deco'],
+  '--sa-dc-bar': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_able/bottom'],
+  '--sa-dcx-matte': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_disable/matte'],
+  '--sa-dcx-deco': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_disable/deco'],
+  '--sa-dcx-char': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_disable/char'],
+  '--sa-dcx-bdeco': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_disable/bottom_deco'],
+  '--sa-dcx-bar': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_disable/bottom'],
   '--sa-close': ['shop/panel_shop_main', 'state_unfold/group_bg/bg'],
   '--sa-char': ['shop/panel_shop_main', 'state_unfold/group_bg/char'],
   '--sa-deco-left': ['shop/panel_shop_main', 'state_unfold/group_bg/deco_left'],
@@ -121,6 +133,13 @@ const IRON_HUBS = Object.freeze({
 });
 /** CSS variable → skinColorDataDict field (prefabs.json `colors`): the card's name, its bond rows, its watermark tint. */
 const IRON_COLORS = Object.freeze({ '--sa-name': 'chessNameColor', '--sa-bond': 'bondColor', '--sa-garrison': 'garrisonIconColor1' });
+/** CSS variable → [prefab, node path, which colour]: a colour a prefab node holds itself (its image tint or its text). */
+const IRON_NODE_COLORS = Object.freeze({
+  '--sa-dc-bar-color': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_able/bottom', 'image'],
+  '--sa-dc-text': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_able/text', 'text'],
+  '--sa-dcx-bar-color': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_disable/bottom', 'image'],
+  '--sa-dcx-text': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_disable/text', 'text'],
+});
 /** What the look cannot go without: the card frames, the upgrade box and the close plate. */
 const IRON_NEEDS = Object.freeze(['--sa-card-frame1', '--sa-up-normal', '--sa-close', '--sa-char', '--sa-refresh', '--sa-frozen']);
 
@@ -154,6 +173,11 @@ export function ironShopVars(pack) {
   const colors = /** @type {Record<string, unknown> | undefined} */ (/** @type {{ colors?: unknown }} */ (doc).colors);
   for (const [k, field] of Object.entries(IRON_COLORS)) {
     const c = colors?.[field];
+    if (typeof c === 'string' && /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(c)) vars.push(`${k}:${c}`);
+  }
+  for (const [k, [prefab, path, kind]] of Object.entries(IRON_NODE_COLORS)) {
+    const n = /** @type {{ image?: { color?: unknown }, text?: { color?: unknown } } | undefined} */ (findPath(doc.prefabs[prefab], path));
+    const c = kind === 'text' ? n?.text?.color : n?.image?.color;
     if (typeof c === 'string' && /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(c)) vars.push(`${k}:${c}`);
   }
   return vars;

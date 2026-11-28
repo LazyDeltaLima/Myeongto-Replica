@@ -42,6 +42,14 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
     assert.equal(vars.get('--sa-name'), p.doc.colors?.chessNameColor);
     assert.equal(vars.get('--sa-bond'), p.doc.colors?.bondColor);
     assert.equal(vars.get('--sa-garrison'), p.doc.colors?.garrisonIconColor1);
+    // the first tap's (btn_double_check) layers: the card's own `char`, not the close box's, and the node's own colours
+    assert.equal(file('--sa-dc-char'), 'sprites/char.webp');
+    assert.equal(file('--sa-dc-matte'), 'sprites/matte.webp');
+    assert.equal(file('--sa-dcx-char'), 'sprites/char_grey.webp');
+    assert.equal(vars.get('--sa-dc-bar-color'), '#BCFCEA');
+    assert.equal(vars.get('--sa-dc-text'), '#BCFCEA');
+    assert.equal(vars.get('--sa-dcx-bar-color'), '#6F6F6F');
+    assert.equal(vars.get('--sa-dcx-text'), '#A3A3A3');
   });
 
   test('css/shop-art.css 「乌萨斯齐心团」 reads only variables the bar sets', () => {

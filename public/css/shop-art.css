@@ -441,3 +441,36 @@
   transform: translate(calc(-50% + var(--u) * 4.2), calc(-50% - var(--u) * 41)); }
 .shopbar.has-shop-iron .funds__collapse .icon { width: calc(var(--u) * 6); height: calc(var(--u) * 13); background: var(--sa-tip-arrow) center / 100% 100% no-repeat; }
 .shopbar.has-shop-iron .funds__collapse:hover { color: #fff; filter: brightness(1.15); }
+/* first tap (btn_double_check, 155×187 over the card): group_able — matte 155×186, matte_glow 155×187, bg_deco 125×146 (15 left,
+   10 up), the card's own `char` 104×109 (25.5 right), bottom_deco 148×9 (4 up), bottom_bar 156×17 (10 under) tinted by the
+   node, the text 19 Heavy 66 under the centre (27.5 over the bottom) in the node's colour; group_disable (cannot buy) the
+   grey twins, bar #6F6F6F, text #A3A3A3. The matte darkens, so the art is not dimmed again; our 「再次点击」 hint stays under */
+.gm.has-hud-art .shopbar.has-shop-iron.has-shop-art .scard.is-armed .scard__art { filter: none; }
+.gm.has-hud-art .shopbar.has-shop-iron.has-shop-art .scard__confirm {
+  --dc-bar: var(--sa-dc-bar-color, #bcfcea); --dc-text: var(--sa-dc-text, #bcfcea);
+  top: 0; bottom: auto; height: calc(var(--u) * 187); padding: 0; justify-content: flex-start; color: var(--dc-text);
+  -webkit-mask-image: none; mask-image: none; overflow: visible;
+  background:
+    var(--sa-dc-bdeco) calc(var(--u) * 3.5) calc(var(--u) * 174) / calc(var(--u) * 148) calc(var(--u) * 9) no-repeat,
+    var(--sa-dc-char) calc(var(--u) * 51) calc(var(--u) * 79) / calc(var(--u) * 104) calc(var(--u) * 109) no-repeat,
+    var(--sa-dc-deco) calc(var(--u) * 0) calc(var(--u) * 31) / calc(var(--u) * 125) calc(var(--u) * 146) no-repeat,
+    var(--sa-dc-glow) 0 0 / 100% 100% no-repeat,
+    var(--sa-dc-matte) 0 calc(var(--u) * 1) / calc(var(--u) * 155) calc(var(--u) * 186) no-repeat;
+}
+.gm.has-hud-art .shopbar.has-shop-iron.has-shop-art .scard__confirm::before {
+  content: ''; position: absolute; left: 0; top: calc(var(--u) * 180); width: calc(var(--u) * 156); height: calc(var(--u) * 17); pointer-events: none;
+  background: var(--dc-bar); -webkit-mask: var(--sa-dc-bar) center / 100% 100% no-repeat; mask: var(--sa-dc-bar) center / 100% 100% no-repeat;
+}
+.gm.has-hud-art .shopbar.has-shop-iron.has-shop-art .scard__confirm b {
+  position: absolute; left: 50%; top: calc(var(--u) * 142); width: calc(var(--u) * 100); height: calc(var(--u) * 34); transform: translateX(-50%);
+  display: flex; align-items: center; justify-content: center; font-size: calc(var(--u) * 19); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm.has-hud-art .shopbar.has-shop-iron.has-shop-art .scard__confirm small { position: absolute; left: 0; right: 0; top: calc(var(--u) * 168); font-size: calc(var(--u) * 10); line-height: 1; }
+.gm.has-hud-art .shopbar.has-shop-iron.has-shop-art .scard__confirm.is-no {
+  --dc-bar: var(--sa-dcx-bar-color, #6f6f6f); --dc-text: var(--sa-dcx-text, #a3a3a3);
+  background:
+    var(--sa-dcx-bdeco) calc(var(--u) * 3.5) calc(var(--u) * 174) / calc(var(--u) * 148) calc(var(--u) * 9) no-repeat,
+    var(--sa-dcx-char) calc(var(--u) * 49.7) calc(var(--u) * 79) / calc(var(--u) * 107) calc(var(--u) * 104) no-repeat,
+    var(--sa-dcx-deco) calc(var(--u) * 0) calc(var(--u) * 31) / calc(var(--u) * 125) calc(var(--u) * 146) no-repeat,
+    var(--sa-dcx-matte) 0 calc(var(--u) * 1) / calc(var(--u) * 155) calc(var(--u) * 186) no-repeat; }
+.gm.has-hud-art .shopbar.has-shop-iron.has-shop-art .scard__confirm.is-no::before { -webkit-mask-image: var(--sa-dcx-bar); mask-image: var(--sa-dcx-bar); }
+.gm.has-hud-art .shopbar.has-shop-iron.has-shop-art .scard__confirm.is-no small { color: var(--dc-text); max-width: none; white-space: normal; text-align: center; top: calc(var(--u) * 168); }
