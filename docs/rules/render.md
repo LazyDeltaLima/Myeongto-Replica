@@ -1162,6 +1162,12 @@ ON_BUFF_FINISH에 대상이 살아 있을 때만(`IfTarget _checkTargetAlive`) +
   (`view.isReady()`). 마운트 뒤 `READY_MAX_MS` 6초면 그대로 연다(남은 것은 예전처럼 그 프레임에). `[ASSUMED]` 6 ms·6초. 경기 화면
   (`screens/game.js`)은 `ready`까지 로딩 화면·`LOADING FIELD`를 유지한다 — 멈춘 필드 대신 움직이는 로딩 화면, 대신 유닛 모델이 다 올 때까지
   (최대 6초) 로딩 화면이 더 길 수 있다. 간이 보기(DOM)는 바로 준비, 간이 보기에서 넘겨받는 늦은 엔진도 로딩 화면을 다시 띄우지 않는다.
+- 미리 만든 필드(2026-11-28, `view.park`): BATTLE_CHECK 앞 단계에서 미리 만든 view(`ui/fieldHost.js prewarmField`, 관리자 노트 「협의
+  가동(VS) 화면 시안」 「끊김 측정」 — `ui.md` 「협의 가동 VS 화면」 「끊김 없이 열기」)는 `parked`로 태어난다: 위 문이 열리지 않은 채(6초 시계도
+  안 돎) 프레임마다 텍스처를 올리다 두 프레임 연속 올릴 것이 없으면 ticker를 멈춘다(그 뒤 보드 그림·3D 보드·무대 씬이 오면 다시 돌려 올림),
+  부하 단계·자동 품질은 그동안 재지 않는다(다른 화면의 프레임이다). `park(false)`에서 ticker가 돌고 문의 시계가 시작돼, 경기 화면은 갓 마운트한
+  view처럼 손·보드 기물이 올라올 때까지 로딩 화면을 지킨다. 보고서 `mount:`의 시각은 미리 만든 때부터라 `arrived:`의 `unparked`가 화면이 받은
+  때다. 재발 방지: `test/ui/fieldHost-lifecycle.test.js` 「made ahead」(브라우저의 멈춤·다시 돎은 `SP_REAL_E2E` 실제 판).
 - 처리 ② 계측: `mount:` 줄의 `setup`이 부분을 나열한다(`setup 9.5 (app …, fx layer …, backdrop …, tiles …, effects …, 3d …, fonts …, input …,
   layout …, rest …)`, 0.05초 미만은 생략; `diag.js mountTimer` `part`). `arrived:`에 `frame n s (js, draw ms)`(마운트 시작 뒤 첫 PIXI 그리기 —
   world는 아직 안 그림)와 `shown n s (텍스처 n개 n s, 가장 긴 한 개 ms, 보인 프레임 js·draw ms[, cut at 6 s][, 3d still warming])`.

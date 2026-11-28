@@ -63,6 +63,8 @@
 //   view.setSettings({ damageNumbers, quality: 'auto'|'high'|'medium'|'low', frameLimit: 0|30|60|120 }) ; view.resize() ; view.destroy()
 //   view.isReady() → false while the first frame is held back (its textures go up behind the loading screen); then
 //        emits ready (no payload) after the first frame that draws the field ("first frame" below)
+//   view.park(on)  a view made ahead behind another screen (ui/fieldHost.js prewarmField; `parked` option from the start):
+//        its textures go up, then it draws no frames until park(false), which starts the first-frame gate ("first frame")
 //   view.stats() → { fps, frameMs, cpuMs, renderMs, parts, units, particles, impostor, impostorAtlas, itemModels, boardArt, … } (dev / perf)
 //   view.census() → { objs, shown, tex, base, ticker, views, pen, gone, fxLive, fxNotes, fxTrails, topUnits, topFx, lodSec,
 //        lodSteps, fxSkip, b3, fxGl, fxLib, spine } (perf: what the page holds; since the last call the costliest unit views
@@ -237,7 +239,7 @@ import { createRouteCursors, createBattleCursors } from './fxroute.js'; // the b
  * @typedef {(payload?: unknown) => void} Listener
  * @typedef {{ left: number, top: number, right: number, bottom: number, width: number, height: number, x: number,
  *   y: number }} ScreenRect
- * @typedef {{ x: number, y: number, s: number, poly: number[][], mirror: boolean }} TileScreen
+ * @typedef {{ x: number, y: number, s: number, poly: Array<[number, number]>, mirror: boolean }} TileScreen
  * @typedef {{
  *   setStage(st: unknown): boolean, setCamera(kind: unknown, options?: CamOpts | null): boolean,
  *   setPrep(ps: unknown, options?: { editable?: unknown, canPlace?: unknown } | null): boolean, isReady(): boolean,
@@ -255,7 +257,7 @@ import { createRouteCursors, createBattleCursors } from './fxroute.js'; // the b
  *   setPieceDir(uid: unknown, dir: unknown): boolean,
  *   setSettings(s: { damageNumbers?: unknown, eliteBadge?: unknown, otherSkins?: unknown, frameLimit?: unknown,
  *     quality?: unknown } | null | undefined): void,
- *   resize(): void, setBoardMode(m: string): Promise<boolean>, destroy(): void,
+ *   resize(): void, park(on: boolean): boolean, setBoardMode(m: string): Promise<boolean>, destroy(): void,
  *   uploadCheck(): (ReturnType<typeof uploadCheck> & { losses: number }) | null, stats(): Record<string, unknown>,
  *   census(): Record<string, unknown>, takePeaks(): { js: number, draw: number, b3: number | null },
  *   readonly mode: string, debug: Record<string, unknown> }} FieldView
@@ -286,7 +288,7 @@ const HUD_ZOOM_MIN = 0.45;
  *           assets?: unknown, audio?: { spineEvent?(id: UnitId, name: string | null, value: unknown): void,
  *             enemyMode?(id: unknown, defId: string, mode: number | null, prev: number | null | undefined): void } | null,
  *           settings?: { damageNumbers?: boolean, quality?: string, eliteBadge?: boolean, otherSkins?: boolean, frameLimit?: number, [k: string]: unknown },
- *           signal?: AbortSignal, deadline?: number, timing?: MountTiming | null, skinGate?: ReturnType<typeof pageSkinGate>, board?: string, antialias?: boolean,
+ *           signal?: AbortSignal, deadline?: number, parked?: boolean, timing?: MountTiming | null, skinGate?: ReturnType<typeof pageSkinGate>, board?: string, antialias?: boolean,
  *           padding?: Padding|((kind:string, size:{width:number,height:number}) => Padding | null | undefined),
  *           hud?: {top:number,bottom:number}|((kind:'prep'|'bossPrep', size:{width:number,height:number}, o?:{shop:boolean}) => {top:number,bottom:number}|null) }} [options]
  */
@@ -348,6 +350,8 @@ export async function createFieldView(host, options = {}) {
   // dispose only the resources acquired by this attempt, never another view's host contents.
   const setupCleanup = [];
   let destroyed = false;
+  /** Made ahead behind another screen (park): no frames once its textures are up, the first-frame gate not started. */
+  let parked = !!opts.parked;
   /** @type {FieldView | null} */
   let view = null;
   /** @type {(() => void) | undefined} */
@@ -610,7 +614,7 @@ export async function createFieldView(host, options = {}) {
   // the real board art of the local client (optional): wait briefly so the first frame already uses it; a late
   // arrival swaps the atlas in place
   const artPromise = loadBoardArt(assets).then((art) => {
-    if (art && !destroyed) { tiles.setArt(art); tiles.project(cam, true); timing?.late('art'); }
+    if (art && !destroyed) { tiles.setArt(art); tiles.project(cam, true); timing?.late('art'); wakeParked(); }
     return art;
   }, () => null);
 
@@ -645,6 +649,7 @@ export async function createFieldView(host, options = {}) {
         // the official scene's tile heights (style.js tileTop): the units, picking and highlights follow them
         onOfficial: (info) => {
           timing?.late('scene');
+          wakeParked();
           fxGame.setStageCamera(info?.camera ? [info.camera] : []); // 2026-11-11: the level's camera effect (规程's ice stages)
           const h = info?.highland ?? null;
           const p = info?.platform ?? null;  // the official 射击台 model's plate (style.js tileTop 'platform')
@@ -704,6 +709,7 @@ export async function createFieldView(host, options = {}) {
       tiles.project(cam, true);
       noteRender('3d on', recover.count ? `after ${recover.count} lost` : null);
       timing?.late('3d');
+      wakeParked();
       for (const [g, r] of hlReq) drawHighlight(r.tiles, r.style, g);
     });
   }
@@ -2603,7 +2609,7 @@ export async function createFieldView(host, options = {}) {
     const dt = Math.min(0.1, Math.max(0, dtRaw));
     if (dtRaw < 0.25) frameMs = frameMs * 0.9 + dtRaw * 1000 * 0.1;
     fps = 1000 / Math.max(1, frameMs);
-    adaptLoad(dtRaw);
+    if (!parked) adaptLoad(dtRaw); // a view made ahead would judge the other screen's frames
     vp.width = Math.max(1, host.clientWidth || 1); vp.height = Math.max(1, host.clientHeight || 1);
     clock += dt;
     if ((globalThis.devicePixelRatio || 1) !== lastDpr) { lastDpr = globalThis.devicePixelRatio || 1; resize(); }
@@ -2831,7 +2837,7 @@ export async function createFieldView(host, options = {}) {
     return !!leader?.view?._spineBusy;
   };
   function firstFrames() {
-    if (!gate.open || !gate.since || gate.reveal || destroyed) return;
+    if (!gate.open || (!gate.since && !parked) || gate.reveal || destroyed) return;
     const t0 = performance.now();
     const todo = texturesToUpload();
     let up = 0;
@@ -2844,6 +2850,13 @@ export async function createFieldView(host, options = {}) {
       gate.ms += ms;
       if (ms > gate.max) { gate.max = ms; gate.maxOf = textureLabel(bt); }
       up++;
+    }
+    if (parked) {
+      // made ahead behind another screen: once what it holds is up for two frames, it draws nothing more until it is
+      // shown (park(false) starts the gate) — art that lands meanwhile starts it again (wakeParked)
+      gate.quiet = up === todo.size ? gate.quiet + 1 : 0;
+      if (gate.quiet >= 2) { gate.quiet = 0; app.ticker.stop(); }
+      return;
     }
     // a battle's units come with its first snapshot (enterBattle alone draws an empty field); the prep's with setPrep
     const staged = mode === 'battle' ? gate.synced : mode === 'prep';
@@ -2886,6 +2899,34 @@ export async function createFieldView(host, options = {}) {
   function afterRender(ms) {
     if (!gate.frameNoted) { gate.frameNoted = true; timing?.late('frame', [`js ${Math.round(lastJs)}, draw ${Math.round(ms)} ms`, gate.pending].filter(Boolean).join(', ')); }
     if (gate.reveal) closeGate(ms);
+  }
+  /** A parked view draws again until what just landed (board art, the 3D board, the stage scene) is up. */
+  function wakeParked() {
+    if (parked && !destroyed) app.ticker.start();
+  }
+  /**
+   * Made ahead behind another screen (ui/fieldHost.js prewarmField) or shown: parked, the textures go up and the ticker
+   * stops (firstFrames); shown, the ticker runs and the first-frame gate starts as for a view just mounted — the game
+   * keeps its loading screen until the prep or the battle it is given is up (isReady / 'ready').
+   * @param {boolean} on
+   */
+  function park(on) {
+    if (destroyed) return false;
+    const next = !!on;
+    if (next === parked) return true;
+    parked = next;
+    gate.quiet = 0;
+    if (parked) {
+      clearTimeout(gate.timer);
+      gate.timer = 0;
+      if (gate.open && !gate.reveal) gate.since = 0; // firstFrames uploads, then stops the ticker
+      else app.ticker.stop();
+      return true;
+    }
+    timing?.late('unparked');
+    app.ticker.start();
+    if (gate.open && !gate.since && !gate.reveal) openGate();
+    return true;
   }
   /** The mount is done: the gate's clock starts (a page hidden meanwhile draws no frame: the cut closes it). */
   function openGate() {
@@ -2971,6 +3012,7 @@ export async function createFieldView(host, options = {}) {
     setPrep,
     /** False while the first frame is held back behind the loading screen (textures going up); 'ready' ends it. */
     isReady: () => !gate.open,
+    park,
     /** Enemy preview pen: a list in m.private.nextEnemies shape, or null to empty it (setPrep does this itself). */
     setPen(list) { if (destroyed) return false; setPenList(Array.isArray(list) ? list : null); return true; },
     enterBattle,
@@ -3031,7 +3073,7 @@ export async function createFieldView(host, options = {}) {
       const r = canvas.getBoundingClientRect();
       const c = cam.project(d.col, d.row, z);
       if (!c || !Number.isFinite(c.x) || !Number.isFinite(c.y)) return null;
-      const corner = (/** @type {number} */ dx, /** @type {number} */ dy) => { const p = cam.project(d.col + dx, d.row + dy, z); return [r.left + p.x, r.top + p.y]; };
+      const corner = (/** @type {number} */ dx, /** @type {number} */ dy) => { const p = cam.project(d.col + dx, d.row + dy, z); return /** @type {[number, number]} */ ([r.left + p.x, r.top + p.y]); };
       return { x: r.left + c.x, y: r.top + c.y, s: c.s, poly: [corner(-0.5, 0.5), corner(0.5, 0.5), corner(0.5, -0.5), corner(-0.5, -0.5)], mirror: mode === 'prep' && prepXf.mirror };
     },
     /**
@@ -3193,7 +3235,7 @@ export async function createFieldView(host, options = {}) {
   await waitStep('skins', skinsReady, waitCap(1500));
   if (want3d) await waitStep('3d', boardReady, waitCap(6000));
   signal?.throwIfAborted();
-  openGate();
+  if (!parked) openGate();
   return view;
   } catch (err) {
     if (view) view.destroy();

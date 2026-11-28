@@ -135,7 +135,7 @@ test('the lit tile has a group of its own (the placement highlights stay)', () =
 
 test('wiring: the field host passes pickAt on; both views have it; the drag sends g.bandSkill', () => {
   // without it in the host's list the hosted view has no pickAt and no drag ever finds a target
-  assert.match(read('public/js/ui/fieldHost.js'), /const OPTIONAL = \[[^\]]*'pickAt'/);
+  assert.match(read('public/js/ui/fieldHost.js'), /const OPTIONAL = (?:\/\*\* @type \{const\} \*\/ \()?\[[^\]]*'pickAt'/);
   assert.match(read('public/js/render/app.js'), /\n {4}pickAt\(clientX, clientY\) \{/);
   assert.match(read('public/js/ui/fallbackField.js'), /\n {4}pickAt\(clientX, clientY\) \{/);
   assert.match(read('public/js/ui/gameActions.js'), /bandSkill: \(fields = \{\}\) => act\('g\.bandSkill', fields/);

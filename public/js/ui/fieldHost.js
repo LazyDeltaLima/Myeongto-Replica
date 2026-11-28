@@ -10,14 +10,25 @@
 //
 // `?render=fallback` (or globalThis.__SP_RENDER__ = 'fallback') skips the engine (dev / mock harness);
 // `?render=engine` never falls back silently (errors are logged and the fallback still mounts).
+//
+// Made ahead (prewarmField): while the match is in a step before BATTLE_CHECK (ui/beforeBattle.js) the field view of
+// that match is mounted into a host element of its own in a hidden holder, its stage set, parked (render/app.js park: its
+// textures go up, then no frames). The match screen's useFieldView takes it: the host moves into `.gm__field`, the view is
+// unparked and resized — the engine's import, its renderer, the board art and the 3D board were made before the VS
+// screen's first frames, where they blocked the main thread (the screen drawn frame by frame stuttered). A mount still on
+// its way is taken as it is (its late engine, its fallback); leaving the match throws an untaken one away.
 
 // relative, like every other client module (the import map only resolves to this same URL; no bare specifier here)
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { createFallbackView } from './fallbackField.js';
 import { data } from '../data.js';
 import { audio } from '../audio.js';
+import { store } from '../store.js';
 import { settingsStore } from './settings.js';
+import { beforeBattle } from './beforeBattle.js';
 import { noteRender, mountTimer } from '../diag.js';
+/** @import { FieldView } from '../render/app.js' */
+/** @import { AppState } from '../store.js' */
 
 const LOAD_TIMEOUT_MS = 12000;
 /**
@@ -33,13 +44,13 @@ const FALLBACK_RETRY_MS = 5000;
 const LATE_MAX_MS = 60000;
 /** The simplified view stays on top this long after its late engine took over, while the game screen enters the engine. */
 const SWAP_HOLD_MS = 150;
-const METHODS = ['setStage', 'setCamera', 'setPrep', 'enterBattle', 'pushSnapshot', 'pushEvents', 'highlightTiles', 'on', 'resize', 'destroy'];
+const METHODS = /** @type {const} */ (['setStage', 'setCamera', 'setPrep', 'enterBattle', 'pushSnapshot', 'pushEvents', 'highlightTiles', 'on', 'resize', 'destroy']);
 // direction-step hooks (ui/facingWheel.js): optional — the wheel falls back to the engine's dev hooks when absent;
 // setPen (enemy preview pen list), prepField ({ kind, side, mirror } of the Final Assault prep), stripesUnder (the view
 // stripes range previews under the units itself), isReady (false while the engine's first frame is still held back
 // behind the loading screen, its 'ready' event ends it) — render/app.js; the DOM fallback lacks them (→ null); pickAt (the
-// piece / tile under a client point: ui/bandSkill.js's drag)
-const OPTIONAL = ['pieceScreenRect', 'setSettings', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'isReady', 'pickAt'];
+// piece / tile under a client point: ui/bandSkill.js's drag), park (a view made ahead: prewarmField)
+const OPTIONAL = /** @type {const} */ (['pieceScreenRect', 'setSettings', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'isReady', 'pickAt', 'park']);
 
 /**
  * Camera padding (px) that keeps the field clear of the DOM HUD (top bar + bond strip, team panel, shop bar /
@@ -152,6 +163,9 @@ function renderPref() {
   return globalThis.__SP_RENDER__ === 'fallback' ? 'fallback' : 'auto';
 }
 
+/** An error's message for the console and the report. @param {unknown} err */
+const errText = (err) => (err instanceof Error ? err.message : String(err));
+
 /** @param {AbortSignal | undefined} signal */
 function abortError(signal) {
   return signal?.reason ?? new DOMException('Field view initialization cancelled', 'AbortError');
@@ -172,48 +186,57 @@ function withTimeout(p, ms, what, signal) {
     let settled = false;
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     let timer;
-    const finish = (/** @type {(v: any) => void} */ done, /** @type {unknown} */ value) => {
+    const finish = (/** @type {() => void} */ settle) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
-      done(value);
+      settle();
     };
-    const onAbort = () => finish(reject, abortError(signal));
+    const onAbort = () => finish(() => reject(abortError(signal)));
     signal?.addEventListener('abort', onAbort, { once: true });
-    timer = setTimeout(() => finish(reject, Object.assign(new Error(`${what} timed out`), { timeout: true })), ms);
+    timer = setTimeout(() => finish(() => reject(Object.assign(new Error(`${what} timed out`), { timeout: true }))), ms);
     // Keep a rejection handler attached even when cancellation wins before this promise settles.
-    Promise.resolve(p).then((value) => finish(resolve, value), (err) => finish(reject, err));
+    Promise.resolve(p).then((value) => finish(() => resolve(value)), (err) => finish(() => reject(err)));
     if (signal?.aborted) onAbort();
   });
 }
 
 /**
- * A mounted field view as the screens hold it (guardView): every METHODS / OPTIONAL method, which never throws; `raw` the
- * view itself; a late fallback's `upgrade` (the engine view on its way, null if it failed) and `cancelUpgrade()`.
- * @typedef {{ kind: 'engine' | 'fallback', raw: any, upgrade?: Promise<GuardedView | null>, cancelUpgrade?: () => void,
- *   on: (event: string, fn: (e: any) => void) => () => void, isReady: () => boolean | undefined, destroy: () => void,
- *   [key: string]: any }} GuardedView
+ * @typedef {typeof METHODS[number] | typeof OPTIONAL[number]} ViewMethod
+ * @typedef {Partial<FieldView> & { [key: string]: unknown }} RawView the engine view (render/app.js createFieldView) or the
+ *   DOM view (fallbackField.js), which has only some of the methods
+ * @typedef {any} FieldEvent any: the field's events carry no payload types yet (render/app.js Listener is unknown); the screens read them field by field
+ */
+/**
+ * A mounted field view as the screens hold it (guardView): every METHODS / OPTIONAL method, which never throws (null when
+ * the view lacks it or it threw); `raw` the view itself; a late fallback's `upgrade` (the engine view on its way, null if
+ * it failed) and `cancelUpgrade()`.
+ * @typedef {{ [K in Exclude<ViewMethod, 'on' | 'isReady'>]: (...args: Parameters<FieldView[K]>) => ReturnType<FieldView[K]> | null }
+ *   & { kind: 'engine' | 'fallback', raw: RawView, upgrade?: Promise<GuardedView | null>, cancelUpgrade?: () => void,
+ *   on: (event: string, fn: (e: FieldEvent) => void) => () => void, isReady: () => boolean | undefined }} GuardedView
  */
 
 /**
  * Wrap a view so no method can throw into the UI (each failing method is logged once).
- * @param {any} view
+ * @param {RawView | ReturnType<typeof createFallbackView>} view the DOM view stands as a RawView: of what the screens
+ *   read of `raw` (optional methods, called with `?.`) it has some and lacks the rest
  * @param {'engine'|'fallback'} kind
  * @returns {GuardedView}
  */
 export function guardView(view, kind) {
   /** @type {Set<string>} */
   const warned = new Set();
-  const safe = /** @type {GuardedView} */ ({ kind, raw: view });
+  const raw = /** @type {RawView} */ (/** @type {unknown} */ (view));
+  const safe = /** @type {Record<string, unknown>} */ ({ kind, raw });
   for (const name of [...METHODS, ...OPTIONAL]) {
-    safe[name] = (/** @type {any[]} */ ...args) => {
-      const fn = view && view[name];
+    safe[name] = (/** @type {unknown[]} */ ...args) => {
+      const fn = /** @type {unknown} */ (raw?.[name]);
       if (typeof fn !== 'function') return name === 'on' ? () => {} : null;
       try {
-        const out = fn.apply(view, args);
+        const out = fn.apply(raw, args);
         if (out && typeof out.then === 'function') out.catch((/** @type {unknown} */ err) => { if (!warned.has(name)) { warned.add(name); console.warn(`[field] ${name} failed`, err); } });
-        if (name === 'on') return typeof out === 'function' ? out : () => { try { view.off?.(args[0], args[1]); } catch { /* ignore */ } };
+        if (name === 'on') return typeof out === 'function' ? out : () => { try { raw.off?.(/** @type {string} */ (args[0]), /** @type {(payload?: unknown) => void} */ (args[1])); } catch { /* ignore */ } };
         return out;
       } catch (err) {
         if (!warned.has(name)) { warned.add(name); console.warn(`[field] ${kind} view ${name} failed`, err); }
@@ -221,7 +244,7 @@ export function guardView(view, kind) {
       }
     };
   }
-  return safe;
+  return /** @type {GuardedView} */ (/** @type {unknown} */ (safe));
 }
 
 /**
@@ -230,11 +253,11 @@ export function guardView(view, kind) {
  * the manifest a second time — after a page reload (a phone browser discarding a background tab, Chrome's Memory Saver)
  * that second download was the one createFieldView waited ≤ 4 s for, and a slow or failed one left every operator the
  * image-less placeholder (public issue #8 item 5). Without a copy the store fetches and retries by itself.
- * @param {{ seed?: (m: any) => boolean, seedLocal?: (m: any) => boolean }} store public/js/assets.js store
+ * @param {{ seed?(m: unknown): boolean, seedLocal?(m: unknown): boolean }} store public/js/assets.js store (not the app store)
  */
 export function seedAssets(store) {
   if (!store) return;
-  const give = (/** @type {string} */ name, /** @type {((m: any) => boolean) | undefined} */ fn) => {
+  const give = (/** @type {string} */ name, /** @type {((m: unknown) => boolean) | undefined} */ fn) => {
     if (typeof fn !== 'function') return;
     const now = data.get(name);
     if (now) { fn(now); return; }
@@ -268,40 +291,42 @@ function lateFallback(host, opts) {
 /**
  * Create a field view in `host`: the render engine when available, else the DOM fallback.
  * @param {HTMLElement} host
- * @param {{ signal?: AbortSignal, late?: boolean }} [options] `signal` cancels a pending mount without creating a
- *   fallback. `late`: when the engine only ran out of time, the returned fallback carries `upgrade`, a promise of the
- *   guarded engine view once it is ready (null if it fails), and `cancelUpgrade()`; the caller swaps the views.
- * @returns {Promise<ReturnType<typeof guardView>>}
+ * @param {{ signal?: AbortSignal, late?: boolean, parked?: boolean }} [options] `signal` cancels a pending mount without
+ *   creating a fallback. `late`: when the engine only ran out of time, the returned fallback carries `upgrade`, a promise
+ *   of the guarded engine view once it is ready (null if it fails), and `cancelUpgrade()`; the caller swaps the views.
+ *   `parked`: the engine views start parked (render/app.js park; prewarmField)
+ * @returns {Promise<GuardedView>}
  */
-export async function mountFieldView(host, { signal, late = false } = {}) {
+export async function mountFieldView(host, { signal, late = false, parked = false } = {}) {
   checkActive(signal);
   const pref = renderPref();
-  const opts = { data, assets: data.get('assets'), audio, settings: settingsStore.get(), padding: hudPadding, hud: hudBands };
+  const opts = { data, assets: data.get('assets'), audio, settings: settingsStore.get(), parked, padding: hudPadding, hud: hudBands };
   if (pref !== 'fallback') {
     const controller = new AbortController();
     const onAbort = () => controller.abort(abortError(signal));
     signal?.addEventListener('abort', onAbort, { once: true });
     if (signal?.aborted) onAbort();
-    /** @type {any} */
+    /** @type {RawView | null} */
     let engineView = null;
     /** `late`: the engine view still on its way after the race was lost */
-    /** @type {Promise<any>|null} */
+    /** @type {Promise<RawView>|null} */
     let upgrade = null;
-    const dispose = (/** @type {any} */ view) => { try { view?.destroy?.(); } catch { /* ignore */ } };
+    const dispose = (/** @type {RawView | null} */ view) => { try { view?.destroy?.(); } catch { /* ignore */ } };
     const timing = mountTimer(); // the report's `mount:` line (diag.js): which stage a slow field load spent its time in
     // the factory's stages count while the race runs; what arrives after it was lost is noted as `late` only
     let racing = true;
     const stages = { step: (/** @type {string} */ name, /** @type {boolean | undefined} */ cut) => { if (racing) timing.step(name, cut); }, part: (/** @type {string} */ name) => { if (racing) timing.part?.(name); }, late: (/** @type {string} */ name, /** @type {string | undefined} */ detail) => timing.late(name, detail), done: (/** @type {string} */ kind) => timing.done(kind) };
     // A factory that ignores cancellation still belongs to this attempt when it eventually returns.
     // `deadline`: the engine cuts its optional waits (art, 3D board) to fit this race instead of losing it
-    const start = (/** @type {any} */ mod, /** @type {number} */ budget) => {
-      if (typeof mod?.createFieldView !== 'function') throw new Error('createFieldView missing');
-      return Promise.resolve(mod.createFieldView(host, { ...opts, signal: controller.signal, deadline: Date.now() + budget, timing: stages })).then((/** @type {any} */ view) => {
+    const start = (/** @type {{ createFieldView?: unknown } | null | undefined} */ mod, /** @type {number} */ budget) => {
+      const create = mod?.createFieldView;
+      if (typeof create !== 'function') throw new Error('createFieldView missing');
+      return Promise.resolve(create(host, { ...opts, signal: controller.signal, deadline: Date.now() + budget, timing: stages })).then((/** @type {RawView} */ view) => {
         if (controller.signal.aborted) dispose(view); else engineView = view;
         return view;
       });
     };
-    const complete = (/** @type {any} */ view) => {
+    const complete = (/** @type {RawView} */ view) => {
       const missing = METHODS.filter((k) => typeof view?.[k] !== 'function');
       if (missing.length) throw new Error(`view lacks ${missing.join(', ')}`);
       return view;
@@ -339,12 +364,12 @@ export async function mountFieldView(host, { signal, late = false } = {}) {
       complete(view);
       timing.done('engine');
       return guardView(view, 'engine');
-    } catch (/** @type {any} */ err) {
+    } catch (err) {
       racing = false;
       timing.done(signal?.aborted ? 'cancelled' : 'fallback');
       if (upgrade && !signal?.aborted) {
-        console.warn('[field] render engine still loading, using the simplified view meanwhile:', err?.message || err);
-        noteRender('simplified view', `${err?.message || err}; the engine keeps loading`);
+        console.warn('[field] render engine still loading, using the simplified view meanwhile:', errText(err));
+        noteRender('simplified view', `${errText(err)}; the engine keeps loading`);
         /** @type {GuardedView} */
         let fallback;
         try {
@@ -356,19 +381,19 @@ export async function mountFieldView(host, { signal, late = false } = {}) {
           throw e;
         }
         let handedOver = false;
-        fallback.upgrade = /** @type {Promise<any>} */ (upgrade).then((view) => {
+        fallback.upgrade = /** @type {Promise<RawView>} */ (upgrade).then((view) => {
           checkActive(controller.signal);
           complete(view);
           handedOver = true;
           timing.late('engine');
           return guardView(view, 'engine');
-        }).catch((/** @type {any} */ e) => {
+        }).catch((/** @type {unknown} */ e) => {
           // once handed over, aborting would destroy the engine (its factory listens to this signal until destroy)
           controller.abort();
           dispose(engineView);
           if (!signal?.aborted) {
-            console.warn('[field] late render engine unavailable:', e?.message || e);
-            noteRender('engine late failed', String(e?.message || e));
+            console.warn('[field] late render engine unavailable:', errText(e));
+            noteRender('engine late failed', errText(e));
           }
           return null;
         }).finally(() => signal?.removeEventListener('abort', onAbort));
@@ -379,8 +404,8 @@ export async function mountFieldView(host, { signal, late = false } = {}) {
       controller.abort();
       dispose(engineView);
       checkActive(signal);
-      console.warn('[field] render engine unavailable, using the simplified view:', err?.message || err);
-      noteRender('simplified view', String(err?.message || err));
+      console.warn('[field] render engine unavailable, using the simplified view:', errText(err));
+      noteRender('simplified view', errText(err));
     } finally {
       if (!upgrade) signal?.removeEventListener('abort', onAbort);
     }
@@ -388,6 +413,94 @@ export async function mountFieldView(host, { signal, late = false } = {}) {
   checkActive(signal);
   return guardView(createFallbackView(host, { ...opts, assets: data.get('assets') }), 'fallback');
 }
+
+/**
+ * The field view made ahead for a match (prewarmField): its host element (in `holder`, hidden, the viewport's size, until
+ * a match screen takes it), the mount on its way, the settings it was made with, the store watch that throws it away.
+ * @typedef {{ key: string, holder: HTMLElement, host: HTMLElement, controller: AbortController,
+ *   mount: Promise<GuardedView>, settings: unknown, unsub: () => void }} WarmField
+ */
+/** @type {WarmField | null} */
+let warm = null;
+
+/**
+ * Which match a view made ahead belongs to: the room and its stage while the room is in a match (null otherwise — left,
+ * or back in the room's lobby).
+ * @param {AppState} s
+ */
+function matchKey(s) {
+  const pub = s.match?.public;
+  if (!pub || !s.room?.inMatch) return null;
+  return JSON.stringify([s.room.code ?? null, pub.stageId ?? null]);
+}
+
+/** Throw away the view made ahead (its match is gone, or another one is being made). */
+function discardWarm() {
+  const w = warm;
+  if (!w) return;
+  warm = null;
+  w.unsub();
+  w.controller.abort(); // a mount on its way stops and disposes what it made
+  w.mount.then((v) => { v.cancelUpgrade?.(); v.destroy(); }, () => {});
+  w.holder.remove();
+}
+
+/**
+ * Make the field view of the match in `s` ahead (file header): mounted in a hidden holder, parked, its stage set. Once per
+ * match; nothing when the engine is off (`?render=fallback`) or the game data is not in yet.
+ * @param {AppState} s
+ */
+export function prewarmField(s) {
+  const key = matchKey(s);
+  if (!key || warm?.key === key || typeof document === 'undefined' || !document.body || renderPref() === 'fallback' || !data.get('assets')) return;
+  discardWarm();
+  // under the screen and out of sight, the viewport's size (the match screen's .gm__field is the whole screen); inline,
+  // so the hiding does not wait for a stylesheet
+  const holder = document.createElement('div');
+  holder.className = 'fh-warm';
+  holder.setAttribute('aria-hidden', 'true');
+  holder.style.cssText = 'position:fixed;inset:0;z-index:-1;visibility:hidden;pointer-events:none;overflow:hidden';
+  const host = document.createElement('div');
+  host.className = 'fh-host';
+  host.style.cssText = 'position:absolute;inset:0';
+  holder.appendChild(host);
+  document.body.appendChild(holder);
+  const controller = new AbortController();
+  const mount = mountFieldView(host, { signal: controller.signal, late: true, parked: true });
+  /** @type {WarmField} */
+  const w = { key, holder, host, controller, mount, settings: settingsStore.get(), unsub: () => {} };
+  warm = w;
+  // a room still in its match whose m.public is gone for a moment (a reconnect resets it) keeps the view
+  w.unsub = store.subscribe((st) => {
+    const now = matchKey(st);
+    if (warm === w && now !== key && (now !== null || !st.room?.inMatch)) discardWarm();
+  });
+  mount.then((view) => {
+    if (warm !== w) return; // taken (the match screen sets the stage itself) or thrown away
+    const stage = data.lookup('stages', store.get().match.public?.stageId);
+    if (stage) view.setStage(stage);
+  }, (err) => { if (!controller.signal.aborted) console.warn('[field] made ahead', err); });
+}
+
+/**
+ * The view made ahead for the match on screen, its host moved into `target` (null when there is none, or it was another
+ * match's: thrown away).
+ * @param {HTMLElement} target
+ * @returns {WarmField | null}
+ */
+function takeWarm(target) {
+  const w = warm;
+  if (!w) return null;
+  if (w.key !== matchKey(store.get())) { discardWarm(); return null; }
+  warm = null;
+  w.unsub();
+  target.appendChild(w.host);
+  w.holder.remove();
+  return w;
+}
+
+// the steps before BATTLE_CHECK make the field view ahead (a page in a browser: the module is also read by node tests)
+if (typeof document !== 'undefined') beforeBattle(prewarmField);
 
 /**
  * Preact hook: mount a field view into `hostRef`; returns { view, kind, upgrading } (view null while loading). A mount
@@ -409,7 +522,17 @@ export function useFieldView(hostRef) {
     const host = hostRef.current;
     if (!host) return undefined;
     setState({ view: null, kind: 'loading', upgrading: false });
-    const controller = new AbortController();
+    // the view made ahead in the steps before (prewarmField), on the first mount only: a retry mounts afresh
+    const made = attempt === 0 ? takeWarm(host) : null;
+    const controller = made ? made.controller : new AbortController();
+    /** A view made ahead is shown: it draws again at this host's size, with the settings changed meanwhile. */
+    const unpark = (/** @type {GuardedView} */ v) => {
+      if (!made) return;
+      v.park(false);
+      v.resize();
+      const now = settingsStore.get();
+      if (now !== made.settings) v.setSettings(/** @type {Parameters<GuardedView['setSettings']>[0]} */ (now));
+    };
     const awaitUpgrade = (/** @type {GuardedView} */ fallback) => {
       upgrading = true;
       lateTimer = setTimeout(() => fallback.cancelUpgrade?.(), LATE_MAX_MS);
@@ -423,6 +546,7 @@ export function useFieldView(hostRef) {
           return;
         }
         noteRender('engine late', 'replaced the simplified view');
+        unpark(engine);
         viewRef.current = engine;
         retries.current = 0;
         globalThis.__SP_VIEW__ = engine;
@@ -431,8 +555,9 @@ export function useFieldView(hostRef) {
         holdTimer = setTimeout(() => { retiring?.destroy(); retiring = null; }, SWAP_HOLD_MS);
       });
     };
-    mountFieldView(host, { signal: controller.signal, late: true }).then((view) => {
+    (made ? made.mount : mountFieldView(host, { signal: controller.signal, late: true })).then((view) => {
       if (dead) { view.cancelUpgrade?.(); view.destroy(); return; }
+      unpark(view);
       viewRef.current = view;
       if (view.kind === 'engine') retries.current = 0;
       globalThis.__SP_VIEW__ = view; // dev / E2E introspection (view.raw.stats?.())
@@ -474,6 +599,7 @@ export function useFieldView(hostRef) {
       viewRef.current = null;
       retiring?.destroy();
       retiring = null;
+      made?.host.remove();
     };
   }, [attempt]);
   return state;

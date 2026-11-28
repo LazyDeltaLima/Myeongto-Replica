@@ -15,8 +15,27 @@ const source = readFileSync(sourcePath, 'utf8')
 const METHODS = ['setStage', 'setCamera', 'setPrep', 'enterBattle', 'pushSnapshot', 'pushEvents', 'highlightTiles', 'on', 'resize'];
 const flush = async () => { for (let i = 0; i < 16; i++) await Promise.resolve(); };
 
-function fixture({ slowApp = false } = {}) {
+/** A DOM element enough for the hidden holder of a view made ahead (prewarmField). */
+function element(tag) {
+  return {
+    tag, className: '', style: { cssText: '' }, attrs: {}, children: [], parent: null,
+    setAttribute(k, v) { this.attrs[k] = v; },
+    appendChild(node) { node.parent?.children.splice(node.parent.children.indexOf(node), 1); node.parent = this; this.children.push(node); },
+    remove() { if (this.parent) { this.parent.children.splice(this.parent.children.indexOf(this), 1); this.parent = null; } },
+  };
+}
+
+/** The app store as fieldHost reads it: get / subscribe, and `set` for the test. */
+function appStore(state) {
+  const subs = new Set();
+  return { get: () => state, subscribe(fn) { subs.add(fn); return () => subs.delete(fn); }, set(next) { state = next; for (const fn of [...subs]) fn(state); }, subs };
+}
+
+function fixture({ slowApp = false, page = false } = {}) {
   const timers = new Map(), requests = [], fallbacks = [], warnings = [], mounts = [];
+  const body = element('body');
+  const warmers = [];
+  const store = appStore({ room: null, match: { public: null } });
   let appArrives = null;
   let timerId = 0;
   const unrelated = { name: 'unrelated' };
@@ -38,7 +57,10 @@ function fixture({ slowApp = false } = {}) {
   const context = vm.createContext({
     AbortController, DOMException, URLSearchParams, Promise,
     console: { warn: (...args) => warnings.push(args) },
-    audio: {}, data: { get() { return null; } }, settingsStore: { get() { return {}; } }, noteRender: () => {},
+    audio: {}, data: { get(name) { return page && name === 'assets' ? {} : null; }, lookup: (kind, id) => ({ kind, id, rows: [] }) },
+    settingsStore: { get() { return {}; } }, noteRender: () => {},
+    store, beforeBattle: (fn) => { warmers.push(fn); return () => {}; },
+    ...(page ? { document: { body, createElement: element } } : {}),
     mountTimer() { const m = { steps: [], kind: null, late: [] }; mounts.push(m); return { step: (n) => m.steps.push(n), late: (n) => m.late.push(n), done: (k) => { m.kind ??= k; } }; },
     setTimeout(fn) { timers.set(++timerId, fn); return timerId; },
     clearTimeout(id) { timers.delete(id); },
@@ -48,7 +70,7 @@ function fixture({ slowApp = false } = {}) {
       return {
         createFieldView(_host, opts) {
           // Deliberately ignore cancellation: the host must still dispose a factory's late return value.
-          return new Promise((resolve, reject) => requests.push({ resolve, reject, signal: opts.signal, deadline: opts.deadline, timing: opts.timing }));
+          return new Promise((resolve, reject) => requests.push({ resolve, reject, signal: opts.signal, deadline: opts.deadline, timing: opts.timing, parked: opts.parked }));
         },
       };
     },
@@ -60,7 +82,7 @@ function fixture({ slowApp = false } = {}) {
   });
   vm.runInContext(source + '\nglobalThis.mount = mountFieldView;', context, { filename: sourcePath.pathname });
   return {
-    host, unrelated, timers, requests, fallbacks, warnings, view, mounts,
+    host, unrelated, timers, requests, fallbacks, warnings, view, mounts, body, store, warmers, context,
     mount: (signal) => context.mount(host, { signal }),
     mountLate: (signal) => context.mount(host, { signal, late: true }),
     arrive: () => appArrives(),
@@ -282,4 +304,70 @@ test('late: an engine that fails outright still mounts the plain fallback, witho
   assert.equal(fallback.upgrade, undefined);
   assert.equal(f.requests[0].signal.aborted, true);
   fallback.destroy();
+});
+
+// ---- made ahead (prewarmField): the steps before BATTLE_CHECK mount the match's field view, the match screen takes it ----
+
+const inMatch = (code, stageId = 'level_a') => ({ room: { code, inMatch: true }, match: { public: { phase: 'DIY_CHOOSE', stageId } } });
+
+test('made ahead: one parked mount per match in a hidden holder, its stage set; leaving the match throws it away', async () => {
+  const f = fixture({ page: true });
+  assert.equal(f.warmers.length, 1, 'the module registers its warmer for the steps before BATTLE_CHECK');
+  assert.ok(f.warmers[0] === f.context.prewarmField, 'the warmer is prewarmField');
+  f.store.set(inMatch('R1'));
+  f.warmers[0](f.store.get());
+  f.warmers[0](f.store.get()); // every store change in those steps: the same match is made once
+  await flush();
+  assert.equal(f.requests.length, 1);
+  assert.equal(f.requests[0].parked, true, 'the engine view starts parked (render/app.js park)');
+  const holder = f.body.children[0];
+  assert.ok(holder && /visibility:hidden/.test(holder.style.cssText) && /pointer-events:none/.test(holder.style.cssText), 'out of sight, untouchable');
+  const raw = f.view('engine');
+  const stages = [];
+  raw.setStage = (st) => stages.push(st);
+  f.requests[0].resolve(raw);
+  await flush();
+  assert.deepEqual(stages.map((st) => st.id), ['level_a']);
+  f.store.set({ room: { code: 'R1', inMatch: true }, match: { public: null } }); // m.public gone for a moment (a reconnect)
+  await flush();
+  assert.equal(raw.destroyCalls, 0, 'a room still in its match keeps the view');
+  f.store.set({ room: null, match: { public: null } }); // left the room
+  await flush();
+  assert.equal(raw.destroyCalls, 1, 'an untaken view of a match that is gone is destroyed');
+  assert.equal(f.body.children.length, 0, 'and its holder removed');
+  assert.equal(f.store.subs.size, 0, 'with its store watch');
+});
+
+test('made ahead: the match screen takes it (the host moves in, the mount as it is); another match\'s is thrown away', async () => {
+  const f = fixture({ page: true });
+  f.store.set(inMatch('R1'));
+  f.context.prewarmField(f.store.get());
+  await flush();
+  const target = element('div');
+  const taken = f.context.takeWarm(target);
+  assert.ok(taken && target.children[0] === taken.host, 'the host is in the match screen\'s field');
+  assert.equal(f.body.children.length, 0, 'the holder is gone');
+  assert.equal(f.store.subs.size, 0, 'a taken view is the screen\'s: no store watch throws it away');
+  assert.equal(f.context.takeWarm(element('div')), null, 'taken once');
+  const raw = f.view('engine');
+  f.requests[0].resolve(raw);
+  const view = await taken.mount;
+  assert.equal(view.kind, 'engine');
+  view.destroy();
+
+  f.context.prewarmField(f.store.get());
+  await flush();
+  f.store.set(inMatch('R2')); // another match before a screen took it
+  await flush();
+  assert.equal(f.requests[1].signal.aborted, true, 'the old match\'s mount is cancelled');
+  assert.equal(f.context.takeWarm(element('div')), null);
+});
+
+test('made ahead: nothing without a page, the game data or the engine', async () => {
+  const off = fixture();
+  off.store.set(inMatch('R1'));
+  assert.equal(off.warmers.length, 0, 'no page (node): no warmer');
+  off.context.prewarmField(off.store.get());
+  await flush();
+  assert.equal(off.requests.length, 0);
 });
