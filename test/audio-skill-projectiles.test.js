@@ -491,3 +491,57 @@ describe('丰川祥子 note births', () => {
     for (const x of blank) assert.ok(count(x.f, S3) === 1 && !x.f.includes(S3START) && !x.f.includes(ON), `_s3_phy BORN once, no START — ${x.f}`);
   });
 });
+
+// 2026-11-28 (docs/rules/audio.md 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S3): the area (projectile_chr_thorn2_s3_polygon) reaching
+// sounds its PolygonSelectorHitBehaviour `_audioSignal` thorn2_polygon_appear when it has two tiles or more — the kit's 'seaArea',
+// its `delay` (the area's reach) after the strike; her tile alone sounds none.
+describe('引星棘刺 S3 area sound', () => {
+  const AREA = 'p_atk_trshldacyl_s.mp3';
+
+  test('the key', { skip }, () => {
+    const audio = indexAudio(JSON.parse(readFileSync(OFFICIAL, 'utf8')));
+    assert.equal(KIT_HIT_BANKS['thorn2:s3area'], 'battle.ON_CUSTOM_TRIGGER.thorn2_polygon_appear');
+    assert.equal(file(audio.bank(KIT_HIT_BANKS['thorn2:s3area'])?.[0]), AREA);
+    assert.equal(file(manifest.audio.sfx.kit['thorn2:s3area']), AREA, 'manifest');
+    assert.deepEqual(manifest.audio.sfx.kitLimit['thorn2:s3area'], { max: 2, pop: true }, 'its bank\'s maxSoundAllowed 2, popOldest');
+  });
+
+  /** Her S3 cast on the real battle, with `extra` operators beside her: the 'seaArea' fx and the area sounds played. */
+  async function cast(extra) {
+    const { makeBattle, enemyRec } = await import('./helpers/battleHarness.js');
+    const dummy = enemyRec({ key: 'e_d', hp: 1e9, speed: 0, mass: 0, def: 0, res: 0 });
+    const h = makeBattle({ defs: { enemies: { e_d: dummy } }, timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 }, captureNoisy: true,
+      units: [{ uid: 1, chessId: 'chess_char_5_15_a', skillIndex: 2, row: 10, col: 5 }, ...extra] });
+    h.step();
+    const u = h.unit(1);
+    assert.equal(u.skill.id, 'skchr_thorn2_3');
+    h.spawn('e_d', { pos: [10, 6] });
+    const a = manager();
+    a.setFieldUnits([...h.b.allyUnits, ...h.b.enemies].filter((x) => x.alive).map((x) => (x.side === 'enemy'
+      ? { id: x.id, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' }
+      : { id: x.id, kind: 'op', side: 'ally', spine: x.def.charId, ...(x === u ? { skillIndex: 2 } : null) })));
+    const areas = [];
+    for (let i = 0, n = Math.round(3 / h.b.dt); i < n; i++) {
+      if (!u.skill.activations) u.skill.gainSp?.(999);
+      h.step();
+      const ev = h.events.splice(0);
+      areas.push(...ev.filter((e) => e[0] === 'fx' && e[1] === 'seaArea').map((e) => e[4]));
+      a.handleBattleEvents(ev);
+    }
+    assert.ok(u.skill.activations > 0, 'S3 cast');
+    return { areas, sounds: a.played.filter((p) => p.f === AREA) };
+  }
+
+  test('two tiles: once, as the area reaches', async () => {
+    const { areas, sounds } = await cast([{ uid: 2, chessId: 'chess_char_1_18_b', row: 9, col: 5 }]);
+    assert.equal(areas.length, 1, 'one area');
+    assert.deepEqual(sounds, [{ f: AREA, bank: 'kit:thorn2:s3area', delay: areas[0].delay }], 'one thorn2_polygon_appear at the reach');
+    assert.equal(areas[0].delay, 0.5, 'AttachToTarget _delayToStart');
+  });
+
+  test('her tile alone: none', async () => {
+    const { areas, sounds } = await cast([]);
+    assert.equal(areas.length, 0);
+    assert.deepEqual(sounds, []);
+  });
+});

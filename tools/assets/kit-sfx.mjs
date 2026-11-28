@@ -182,6 +182,9 @@ export const KIT_HIT_BANKS = Object.freeze({
   'whitw2:s3lock': 'battle.ON_PROJECTILE_HIT.projectile_chr_whitw2_funnel_s3_attach',
   // 引星棘刺 S3: each alchemy unit thrown at an operator (skill prefab Token → projectile_chr_thorn2_s3, STOP)
   'thorn2:s3': 'battle.ON_PROJECTILE_STOP.projectile_chr_thorn2_s3',
+  // 2026-11-28: its area reaching over two tiles or more (projectile_chr_thorn2_s3_polygon's PolygonSelectorHitBehaviour
+  // `_audioSignal`, as the polygon reaches; public/js/audio.js 'seaArea')
+  'thorn2:s3area': 'battle.ON_CUSTOM_TRIGGER.thorn2_polygon_appear',
   // 2026-11-04: 引星棘刺 S2's unit landing and each tick on an enemy (thorn2_s2_damage PlayAudio); 维什戴尔 S1's shot; 乌尔比安 S3's
   // anchor landing, enemies or none (the skill's AOEAttack projectile)
   'thorn2:s2': 'battle.ON_PROJECTILE_REACH.projectile_chr_thorn2_s2',

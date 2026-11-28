@@ -3003,6 +3003,9 @@ export class AudioManager {
             for (let i = 0; i < Math.min(Math.max(1, (Number(e[4].z) - Number(e[4].a) + 1) || 1), max); i++) if (!this._kitSound('oxi:s3fire')) break;
           }
           if (e[1] === 'link' && e[4]?.id != null) for (let i = haloLinkCount(unitOf(e[4].id), e[4].ids); i > 0; i--) this._kitSound('halo2:s3link');
+          // 2026-11-28: 引星棘刺 S3's area reaching `delay` s after the strike (PolygonSelectorHitBehaviour.OnProjectileReached sounds
+          // its `_audioSignal` thorn2_polygon_appear when the area has two tiles or more — the sim's 'seaArea' comes only then)
+          if (e[1] === 'seaArea' && e[4]?.id != null && unitOf(e[4].id)?.def === 'char_1039_thorn2') this._kitSound('thorn2:s3area', Math.max(0, Number(e[4].delay) || 0));
           for (const [k, d, n] of enemyBuffSounds(e[1], e[4], unitOf)) if (n) this._kitSounds(k, n); else this._kitSound(k, d);
           for (const [k, d] of seasonSounds(e[1], e[4], unitOf)) this._kitSound(k, d);   // 2026-11-12
           // 2026-11-13: a 傀儡师's form from now on (its attacks: the held mode's signals, _swingOf) and 结城理's switch / heal sounds

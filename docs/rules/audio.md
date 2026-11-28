@@ -654,7 +654,10 @@
     `…_attach` HIT `p_imp_whtolfdrkslfnl_s`(fx `drone`에 `lock` 1; 전에는 순항 투사체 HIT `p_imp_whtolfdrksltr_s`가 났다 — 그것은 이제 돌아다니는 늑대의
     1초 펄스만).
   - 쏜즈 더 로드스타 S3: 스킬 프리팹 `Token` 능력이 오퍼레이터마다 던지는 `projectile_chr_thorn2_s3`(수명 0.5초)의 STOP `p_atk_trshldacyd_h` →
-    S3 시전의 fx `zone`에 `thrown` 1. 다각형 `projectile_chr_thorn2_s3_polygon`의 `_audioSignal` `thorn2_polygon_appear`는 sim에 다각형이 없어 안 냄.
+    S3 시전의 fx `zone`에 `thrown` 1. 영역(다각형 `projectile_chr_thorn2_s3_polygon`)이 닿을 때 칸이 둘 이상이면 그 `PolygonSelectorHitBehaviour`가
+    `_audioSignal` `thorn2_polygon_appear`(`p_atk_trshldacyl_s`, 상한 2·popOldest)를 낸다(`OnProjectileReached`, 공식 클라에서 확인) → 키트 fx `seaArea`(칸이
+    둘 이상일 때만 옴)의 `delay`(0.5초, 영역이 닿는 때) 뒤에 키 `thorn2:s3area`; 그녀 칸 하나뿐이면 무음(2026-11-28, 전에는 늘 무음).
+    재발 방지: `test/audio-skill-projectiles.test.js` 「引星棘刺 S3 area sound」.
   - 위셔델(선발) S3: 공격 묶음(`_mainAbility`, 자식 모두)의 `AimEff`가 대상에 `wisdel_s_3_mark[target]`(audioSignal `WISDEL_S3_MARK`, `p_atk_dkmrcaygnam`)
     → 휘두름마다(`MainAttack`과 달리 `AimEff`에는 `_waitForAttackEvent`가 없어 시전 순간에 붙음, 공식 클라에서 확인). `WISDEL_S3_BOMB_EFF`는 그 신호를 내는 곳이 EN 클라 캐릭터·스킬·투사체
     프리팹과 버프 템플릿에 없다 — 안 냄.
