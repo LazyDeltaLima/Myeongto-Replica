@@ -1,0 +1,175 @@
+// tools/local-extract/autochess_themes.py + ui_components.py: the official 乌萨斯齐心团 theme (ac_n_iron) of the CN client
+// → public/assets/local/themes/ac_n_iron/{prefabs.json, sprites, voice} and the themes/ac_n_iron group of
+// data/local-assets.json. The generator stops on what it does not know (CONTRIBUTING section 2): a component no reader
+// takes, a layout group / tween / clip curve of an unknown script, a skin_config key or asset it cannot place. The
+// helpers run on duck-typed fakes (no UnityPy); the real-output checks skip when nothing was extracted on this machine.
+
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const TOOL = path.join(ROOT, 'tools/local-extract');
+const PY = ['python3', 'python'].find((bin) => spawnSync(bin, ['--version']).status === 0);
+const ENV = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
+
+/** Run python code with the theme tool as `T` and ui_components as `U`, plus fake Unity objects; returns its JSON. */
+function py(code) {
+  const src = `import sys, json
+sys.path.insert(0, ${JSON.stringify(TOOL)})
+import autochess_themes as T, ui_components as U
+class Ty:
+    def __init__(self, name): self.name = name
+class Obj:
+    def __init__(self, pid, typ, tree): self.path_id, self.type, self._tree = pid, Ty(typ), tree
+    def read_typetree(self): return self._tree
+def P(pid): return {'m_FileID': 0, 'm_PathID': pid}
+def go(objects, pid, name, comps):
+    objects[pid] = Obj(pid, 'GameObject', {'m_Name': name, 'm_IsActive': 1, 'm_Component': [{'component': P(c)} for c in comps]})
+def rect(objects, pid, owner, kids=()):
+    objects[pid] = Obj(pid, 'RectTransform', {'m_GameObject': P(owner), 'm_Children': [P(k) for k in kids],
+        'm_AnchorMin': {'x': 0, 'y': 0}, 'm_AnchorMax': {'x': 1, 'y': 1}, 'm_Pivot': {'x': .5, 'y': .5},
+        'm_SizeDelta': {'x': 10, 'y': 20}, 'm_AnchoredPosition': {'x': 0, 'y': 0}, 'm_LocalScale': {'x': 1, 'y': 1, 'z': 1}})
+def mono(objects, pid, script, fields):
+    objects[pid] = Obj(pid, 'MonoBehaviour', {'m_Script': {'m_FileID': 1, 'm_PathID': script}, 'm_Name': '', **fields})
+def stops(fn):
+    try:
+        fn()
+    except (T.ThemeError, U.UnknownUI) as err:
+        return str(err)
+    return None
+book = T.SpriteBook(None)
+${code}`;
+  const r = spawnSync(PY, ['-c', src], { encoding: 'utf8', env: ENV });
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(r.stdout);
+}
+
+describe('autochess_themes.py stops on what it does not know (no UnityPy needed)', { skip: !PY && 'no python3' }, () => {
+  test('a MonoBehaviour no reader takes stops the walk with its script id; an IGNORED_SCRIPTS one passes', () => {
+    const r = py(`
+o = {}
+go(o, 1, 'root', [2, 3]); rect(o, 2, 1); mono(o, 3, 123456789, {'_whatever': 1})
+unknown = stops(lambda: T.walk_gameobject(o[1], o, book, 'p'))
+o2 = {}
+go(o2, 1, 'root', [2, 3]); rect(o2, 2, 1); mono(o2, 3, -9182154752451157865, {'m_Color': {}})
+print(json.dumps({'unknown': unknown, 'ignored': T.walk_gameobject(o2[1], o2, book, 'p')}))`);
+    assert.match(r.unknown || '', /^p: MonoBehaviour of script 123456789 no reader takes/,
+      'an unknown script must stop the extractor (docs: tools/local-extract/autochess_themes.py IGNORED_SCRIPTS)');
+    assert.equal(r.ignored.name, 'root');
+    assert.deepEqual(r.ignored.rect.sizeDelta, [10, 20]);
+  });
+
+  test('a component type no reader takes stops the walk; CanvasRenderer does not', () => {
+    const r = py(`
+o = {}
+go(o, 1, 'root', [2, 3]); rect(o, 2, 1); o[3] = Obj(3, 'Light', {})
+bad = stops(lambda: T.walk_gameobject(o[1], o, book, 'p'))
+o[3] = Obj(3, 'CanvasRenderer', {})
+print(json.dumps({'bad': bad, 'ok': T.walk_gameobject(o[1], o, book, 'p')['name']}))`);
+    assert.match(r.bad || '', /component type Light/);
+    assert.equal(r.ok, 'root');
+  });
+
+  test('layout groups, tweens and clip curves of an unknown script stop instead of being guessed', () => {
+    const r = py(`
+lg = {'m_ChildAlignment': 4, 'm_Spacing': 2, 'm_Padding': {}}
+tw = {'_from': 0, '_to': 1, '_duration': 1}
+clip = lambda cls, attr, sid=0: {'m_Name': 'c', 'm_Legacy': 1, 'm_FloatCurves': [{'classID': cls, 'attribute': attr,
+    'path': 'a', 'script': {'m_PathID': sid}, 'curve': {'m_Curve': [{'time': 0, 'value': 1, 'inSlope': 0, 'outSlope': 0}]}}]}
+print(json.dumps({
+  'layout': stops(lambda: U.layout_group(lg, 42)),
+  'layoutH': U.layout_group(lg, -3229211799126679632)['axis'],
+  'tween': stops(lambda: U.tween(tw, 42)),
+  'tweenAlpha': U.tween(tw, -7396670433381408218)['kind'],
+  'curve': stops(lambda: U.clip_info(clip(224, 'm_Pivot.x'))),
+  'skipped': U.clip_info(clip(114, 'm_Enabled', 5350083703478588915))['curves'],
+  'mat': U.clip_info(clip(114, '_textureProperty1.offset.y', U.MAT_ANIM_SCRIPT))['curves'][0][1],
+}))`);
+    assert.match(r.layout || '', /unknown script 42 \(LAYOUT_AXIS\)/);
+    assert.equal(r.layoutH, 'h');
+    assert.match(r.tween || '', /unknown script 42 \(TWEEN_KIND\)/);
+    assert.equal(r.tweenAlpha, 'alpha');
+    assert.match(r.curve || '', /224\/0\.m_Pivot\.x/);
+    assert.deepEqual(r.skipped, [], 'a CLIP_SKIPPED curve is left out');
+    assert.equal(r.mat, 'mat.texture1.offset.y');
+  });
+
+  test('skin_config: own prefab / sprite placed, another theme borrowed, an unknown key or a missing asset stops', () => {
+    const r = py(`
+cfg = {'hud_player_info': {'prefab': 'UI/AutoChess/AutoChessVariantSkin/[UC]ac_n_iron/Prefabs/group_hud', 'size': {'x': 510.0, 'y': 68.0}},
+       'win_streak': {'prefab': 'UI/AutoChess/AutoChessVariantSkin/[UC]ac_n_initial/Prefabs/PlayerAvatar/panel_win_streak'},
+       'img_check_enemy': {'sprite': 'UI/AutoChess/AutoChessVariantSkin/[UC]ac_n_iron/Arts/HUD/btn_check_enemy', 'color': '#FFFFFFFF'},
+       'count': {'color': '#02140F80', 'fontSize': 19}}
+files = {'ui/autochess/autochessvariantskin/[uc]ac_n_iron/arts/hud/btn_check_enemy': 'sprites/btn_check_enemy.webp'}
+print(json.dumps({
+  'slots': T.parse_slots(cfg, 'ac_n_iron', {'group_hud'}, files.get),
+  'extra': stops(lambda: T.parse_slots({'a': {'prefab': 'x/[UC]ac_n_iron/Prefabs/a', 'scale': 1}}, 'ac_n_iron', {'a'}, files.get)),
+  'missing': stops(lambda: T.parse_slots({'a': {'prefab': 'x/[UC]ac_n_iron/Prefabs/b'}}, 'ac_n_iron', {'a'}, files.get)),
+  'stranger': stops(lambda: T.parse_slots({'a': {'sprite': 'x/[UC]ac_x_new/Arts/a'}}, 'ac_n_iron', set(), files.get)),
+  'key': T.prefab_key('dyn/ui/autochess/autochessvariantskin/[uc]ac_n_iron/prefabs/banner/round_start.prefab'),
+  'merged': list(T.merge_groups({'ui/battle': {}, 'themes/ac_n_iron': {'old': {}}}, {'themes/ac_n_iron': {'new': {}}}).items()),
+}))`);
+    assert.deepEqual(r.slots.hud_player_info, { size: { x: 510, y: 68 }, prefab: 'group_hud' });
+    assert.equal(r.slots.win_streak.borrowedFrom, 'ac_n_initial');
+    assert.deepEqual(r.slots.img_check_enemy, { color: '#FFFFFF', sprite: 'sprites/btn_check_enemy.webp' });
+    assert.deepEqual(r.slots.count, { color: '#02140F80', fontSize: 19 });
+    assert.match(r.extra || '', /unknown keys \['scale'\]/);
+    assert.match(r.missing || '', /not in the theme bundle/);
+    assert.match(r.stranger || '', /names no known theme/);
+    assert.equal(r.key, 'banner/round_start');
+    assert.deepEqual(r.merged, [['themes/ac_n_iron', { new: {} }], ['ui/battle', {}]]);
+  });
+});
+
+const manifest = (() => { try { return JSON.parse(readFileSync(path.join(ROOT, 'data/local-assets.json'), 'utf8')); } catch { return null; } })();
+const group = manifest?.groups?.['themes/ac_n_iron'];
+
+describe('the extracted 乌萨斯齐心团 theme', { skip: !group && 'no themes/ac_n_iron extract (tools/local-extract/autochess_themes.py)' }, () => {
+  const dir = path.join(ROOT, 'public/assets/local/themes/ac_n_iron');
+  const doc = group && JSON.parse(readFileSync(path.join(dir, 'prefabs.json'), 'utf8'));
+
+  test('prefabs.json carries the prefabs the HUD pass draws, with every reference resolved', () => {
+    assert.equal(doc.spPrefabs, 1);
+    for (const key of ['group_hud', 'panel_countdown', 'panel_countdown_effect_choose', 'panel_prep_ready', 'banner/round_start',
+      'banner/round_result', 'banner/help_battle', 'banner/effect_choose_self_select', 'bondicon/bond_icon_view_item',
+      'shop/panel_shop_main', 'shop/autochess_shop_card_item']) assert.ok(doc.prefabs[key], key);
+    const count = (n) => 1 + (n.children || []).reduce((s, c) => s + count(c), 0);
+    assert.equal(count(doc.prefabs.group_hud), 102, 'group_hud has 102 nodes in the client');
+    const files = new Set();
+    const walk = (n) => {
+      assert.ok(!n.image?.external && !n.clipsExternal, `${n.name}: an unresolved reference into another bundle`);
+      if (n.image?.sprite) files.add(n.image.file);
+      for (const c of n.clips || []) assert.ok(doc.clips[c], `${n.name}: clip ${c}`);
+      (n.children || []).forEach(walk);
+    };
+    Object.values(doc.prefabs).forEach(walk);
+    for (const f of doc.fonts) files.add(f.file);
+    for (const t of Object.values(doc.textures)) files.add(t.file);
+    for (const rows of Object.values(doc.hubs)) for (const [, f] of rows) files.add(f);
+    for (const f of files) {
+      assert.ok(group[f], `${f} listed in data/local-assets.json`);
+      assert.ok(existsSync(path.join(dir, f)), `${f} on disk`);
+    }
+  });
+
+  test('skin_config slots: the theme lends 连胜 / 首领伤害 / drag-to-sell / the outer countdown from ac_n_initial', () => {
+    const borrowed = Object.entries(doc.slots).filter(([, s]) => s.borrowedFrom).map(([k]) => k).sort();
+    assert.deepEqual(borrowed.filter((k) => !k.startsWith('img_shop_sell_')), ['boss_damage', 'countdown_outer', 'win_streak']);
+    assert.ok(borrowed.some((k) => k.startsWith('img_shop_sell_')));
+    for (const [k, s] of Object.entries(doc.slots)) if (s.prefab) assert.ok(doc.prefabs[s.prefab], k);
+    assert.equal(doc.slots.hud_player_info.prefab, 'group_hud');
+  });
+
+  test('the 19 effect voices are MP3 files the manifest lists', () => {
+    const voices = Object.keys(group).filter((k) => k.startsWith('voice/'));
+    assert.equal(voices.length, 19);
+    for (const v of voices) {
+      const head = readFileSync(path.join(dir, v)).subarray(0, 3);
+      assert.ok(head.toString('latin1') === 'ID3' || (head[0] === 0xff && (head[1] & 0xe0) === 0xe0), `${v} is MP3`);
+    }
+  });
+});

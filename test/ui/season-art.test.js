@@ -97,9 +97,9 @@ describe('season art', () => {
 });
 
 describe('the full local extract keeps the season groups', () => {
-  test('extract.py keeps season/* of the previous manifest on a run without --only', () => {
+  test('extract.py keeps season/* and themes/* of the previous manifest on a run without --only', () => {
     const src = readFileSync(path.join(ROOT, 'tools/local-extract/extract.py'), 'utf8');
-    assert.match(src, /if not args\.only:\n\s+#[^\n]*\n\s+old = \{g: v for g, v in old\.items\(\) if g\.startswith\('season\/'\)\}/);
+    assert.match(src, /if not args\.only:\n(\s+#[^\n]*\n)+\s+old = \{g: v for g, v in old\.items\(\) if g\.startswith\(\('season\/', 'themes\/'\)\)\}/);
   });
 });
 
