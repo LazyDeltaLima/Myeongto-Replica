@@ -41,8 +41,6 @@ export const UNREACHED = {
  * from her hand summons missing on the board; then 凯尔希·思衡托, 遥, 结城理, Mon3tr and 涤火杰西卡; then the other 20); a bank
  * without a reason fails, and so does an entry whose bank her runs reach now.
  */
-/** A heal's landing (the 'heal' event) sounds the common sfx.battle.heal (ON_MODIFIER_HEAL) only, never her shot's own bank. */
-const HEAL_LANDING = 'gap: it lands on an ally as a heal, and a heal sounds only the common ON_MODIFIER_HEAL (audio.js \'heal\'), not the heal projectile\'s own bank';
 const NO_HIT = 'no dummy deals damage';
 const NO_MOVE = 'the dummies never move';
 /** The runs field her and her summons only. */
@@ -63,28 +61,20 @@ export const OUT_OF_REACH = {
   char_1052_kalts2: {
     // S2's HealAlly child (op-kalts2.js s2CanAttack): with no enemy to select in her y-11
     'ON_ABILITY_ON.char_1052_kalts2.attack.4.2': 'S2 shoots an ally only with no enemy in her range, and the dummies stand until her 10 S2 shots are spent',
-    'ON_PROJECTILE_REACH.projectile_chr_kalts2_s2_heal': `S2's shot at an ally (no enemy in her range while S2 runs) — and ${HEAL_LANDING}`,
-    'ON_PROJECTILE_STOP.projectile_chr_kalts2_s2_sub_heal': `S2's shot at an ally (no enemy in her range while S2 runs) — and ${HEAL_LANDING}`,
+    'ON_PROJECTILE_REACH.projectile_chr_kalts2_s2_heal': 'S2\'s shot at an ally (its heal\'s impact, audio.js _healImpact), and only with no enemy in her range while S2 runs',
+    'ON_PROJECTILE_STOP.projectile_chr_kalts2_s2_sub_heal': 'S2\'s shot at an ally (its heal\'s impact, audio.js _healImpact), and only with no enemy in her range while S2 runs',
   },
   char_4202_haruka: {
     // T1: a bubble breaks 0.5 s after an enemy's damage lowered its holder's HP; S3 levitates that enemy
     'ON_CUSTOM_TRIGGER.haruka_shield_break_ally': `a bubble breaks on an enemy's damage to its holder (op-haruka.js T1), and ${NO_HIT}`,
     'ON_BUFF_START.haruka_shield_start_enemy': `S3 levitates the enemy whose damage set a bubble off, and ${NO_HIT}`,
     'ON_BUFF_TRIGGER.haruka_shield_start_enemy': `the damage ticks on that levitated enemy (S3), and ${NO_HIT}`,
-    // the trait: while a skill runs every attack heals
-    'ON_PROJECTILE_HIT.projectile_chr_haruka_s1': `S1's attacks heal (the trait) — ${HEAL_LANDING}`,
-    'ON_PROJECTILE_HIT.projectile_chr_haruka_s3': `S3's attacks heal (the trait) — ${HEAL_LANDING}`,
   },
   char_4217_makoto: {
     'ON_CUSTOM_TRIGGER.makoto_skill_02_execute': 'S2 塔纳托斯 knocks out a feared enemy under kill_atk_scale × ATK HP, and the dummies keep 1e9 HP',
     // the switch to 俄耳甫斯: a lethal hit on his S3 <替身>
     'ON_CUSTOM_TRIGGER.makoto_skill_03_2_range_appear': `S3 switches to 俄耳甫斯 on a lethal hit, and ${NO_HIT}`,
     'ON_CUSTOM_TRIGGER.makoto_skill_03_heal_hit': `S3 俄耳甫斯's heals, after the switch on a lethal hit, and ${NO_HIT}`,
-  },
-  char_4179_monstr: {
-    'ON_PROJECTILE_HIT.projectile_chr_monstr': `her attack heals (链愈师) — ${HEAL_LANDING}`,
-    'ON_PROJECTILE_HIT.projectile_chr_monstr_s1': `S1's heal — ${HEAL_LANDING}`,
-    'ON_PROJECTILE_HIT.projectile_chr_monstr_s2': `S2's heal — ${HEAL_LANDING}`,
   },
   char_1034_jesca2: {
     // a Spine event value of her model's clips (render/spine.js → AudioManager.spineEvent)
@@ -117,9 +107,6 @@ export const OUT_OF_REACH = {
     // 铁钳号·原型机 (S3's device): its skill charges only from the attacks that select it, after every real enemy (嘲讽 −2)
     'ON_ABILITY_START.sktok_ironmn_pile3': '铁钳号·原型机 gains SP only from attacks at it, and an attack takes it only with no real enemy (嘲讽 −2): the dummies stand till the kill phase, and then its skill has no enemy',
     'ON_PROJECTILE_REACH.projectile_chr_ironmn_pile3': '铁钳号·原型机\'s shot — its skill is never cast (the START above)',
-  },
-  char_179_cgbird: {
-    'ON_ABILITY_HIT.skchr_cgbird_2': 'gap: S2\'s heal gives each ally it heals a 法术护盾 (its skill ability HIT, b_char_addshield) — a heal sounds only the common ON_MODIFIER_HEAL (audio.js \'heal\')',
   },
   char_4133_logos: {
     'ON_CUSTOM_TRIGGER.logos_s1_kill': `S1 executes an enemy of his range under kill_atk_scale × ATK HP, and ${DUMMY_HP}`,

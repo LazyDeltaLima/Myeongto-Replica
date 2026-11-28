@@ -578,12 +578,17 @@
     `gap:` 12개는 판이 닿는데 우리 소리가 다른 파일을 내는 곳이다: ① 시전형 스킬 능력의 ON·HIT가 그 스킬 모드의 공격 큐(`modes[i]`)에만 있고 `castCues`가 없어 시전이
     공격 전에 끝나면 시작음만 남(토스카 S1 ON·HIT·S2 ON, 위디 S3 ON·HIT, W S1 ON), ② W 키트 fx의 소리 없음(적 방향(`token_10008_cqbw_box`) 지뢰 `sktok_cqbw_token` ON — 떠나는
     소리만, D12 폭탄 붙음·터짐 `projectile_chr_cqbw_s3` REACH·HIT — 스킬이 끝난 뒤라 `kd[2]`가 안 받음), ③ 토가와 사키코 음표의 탄생(재능 지속 공격의 빈 음표가
-    RangedMulti 공격 큐 `_h`를 냄, S3 오르간 음표 둘은 탄생 소리 없음), ④ 나이팅게일 S2 아츠 실드 치료의 능력 HIT(`b_char_addshield`) — 아래 치료 착탄과 같은 꼴.
-    안 한 것: 넷 다 잇기(묶음 줄).
-  - **치료 착탄 뱅크**(같은 날 찾음, `gap:` 이유): 치료 투사체가 아군에 닿을 때 우리는 공용 `ON_MODIFIER_HEAL`(`sfx.battle.heal`, `p_imp_heal_n`)만 내고, 그 투사체의
-    자기 HIT·REACH 뱅크는 내지 않는다 — Mon3tr 일반·S1·S2 치료, 하루카 S1·S3(스킬 중 공격은 치료), 켈시 에스페란타 S2의 아군 사격. 공식 `Projectile.OnHitTarget`은 투사체
-    종류가 2가 아니면 맞은 대상 위치에서 `ON_PROJECTILE_HIT`을 낸다(공식 클라에서 확인, 위 「공식 소리 신호 잇기」 `_playAudioWhenSelect`). 보통 의료의 치료 투사체 HIT 뱅크는
-    공용 파일과 같아(`projectile_chr_rmedic`·`_amedic` → `p_imp_heal_n`) 차이가 안 들린다. 안 한 것: 치료 투사체의 종류 값과 치료 때 둘 다 나는지 확인, 잇기.
+    RangedMulti 공격 큐 `_h`를 냄, S3 오르간 음표 둘은 탄생 소리 없음), ④ 나이팅게일 S2 아츠 실드 치료의 능력 HIT(`b_char_addshield`) — 아래 치료 착탄과 같은 꼴(2026-11-28 이음).
+    안 한 것: ①~③ 잇기(묶음 줄).
+  - **치료 착탄 뱅크**(2026-11-17 찾음, 2026-11-28 이음): 치료 투사체가 아군에 닿을 때 우리는 공용 `ON_MODIFIER_HEAL`(`sfx.battle.heal`, `p_imp_heal_n`)만 내고, 그 투사체의
+    자기 HIT·REACH 뱅크는 내지 않았다 — Mon3tr 일반·S1·S2 치료, 하루카 S1·S3(스킬 중 공격은 치료), 켈시 에스페란타 S2의 아군 사격, 나이팅게일 S2 아츠 실드의 능력 HIT(`b_char_addshield`).
+    공식 클라에서 확인: 둘 다 난다. `Projectile.OnHitTarget`은 투사체 종류(`Projectile.Type`)가 2(ONLY_GRAPHIC)가 아니면 맞은 대상 자리에서 `ON_PROJECTILE_HIT`을 내고(위
+    「공식 소리 신호 잇기」 `_playAudioWhenSelect`), `BattleController.CreateProjectile`은 보통 투사체를 종류 0(NORMAL)으로 만든다 — 2는 투사체를 가로챈 유닛(`TryHookProjectile`)의
+    그림 사본뿐이고 그 논리 사본(1)이 HIT을 낸다. 치료라고 다른 종류가 아니다. 따로 `Entity.OnAppliedModifier`가 치료 수정치마다(`IS_CONTINUOUS` 깃발이 없으면) 그 유닛 자리에서
+    `ON_MODIFIER_HEAL`을 낸다. 이제 `audio.js _healImpact`: 치료자의 'atk'이 아군을 겨누면(`lastHealer`) 그 아군의 'heal'(e[3] = 치료자)에서 휘두름의 `d` 큐를 내고, 그 모드에 착탄
+    큐가 없으면 스킬의 `kd`(Mon3tr S1 `projectile_chr_monstr_s1`) — 피해의 착탄과 같은 규칙. 연쇄 치료의 튕김('chainHeal')은 HIT만(`r` 빼고)·연쇄음은 그 순간 한 번(「연쇄 공격 소리」와 같음).
+    치료 공격이 겨누지 않은 치료(재능·스킬 자체의 치료·재생)는 공용음만. 보통 의료의 치료 투사체 HIT 뱅크는 공용 파일과 같아(`projectile_chr_rmedic`·`_amedic` → `p_imp_heal_n`)
+    같은 파일이 두 뱅크로 겹쳐 난다(공식도 같음). 도달 시험의 `gap:` 6개가 닿음으로 바뀌었고, 켈시 에스페란타 S2 둘은 판 한계(범위에 적이 없을 때만 아군을 쏨)만 남음. [화면 미확인]
   - 재발 방지: `test/audio-pick-reach.test.js`.
 
 ## 공식 소리 신호 잇기 (2026-11-07, 연결 작업표 `link_sheet.py` + 공식 클라)

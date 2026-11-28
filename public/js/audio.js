@@ -1379,6 +1379,7 @@ export class AudioManager {
     this.units = new Map();   // battle unit id → defId
     this.lastAttacker = new Map(); // target id → { def, at } of the hostile attack last aimed at it (its impact sound)
     this.chainStruck = new Map(); // unit id → time a chain bounce struck it (sim 'atk' 'chain': its 'dmg' is a bounce's)
+    this.lastHealer = new Map(); // ally id → { at, sw, id, mode } of the heal attack last aimed at it (its shot's HIT, _healImpact)
     this.consumed = new Set();     // summons used up by their own effect (香槟炸弹 exploded): no death sound
     this.installed = false;
     this._unlock = this._unlock.bind(this);
@@ -2079,6 +2080,33 @@ export class AudioManager {
   }
 
   /**
+   * 2026-11-28, docs/rules/audio.md 「선발 소리 뱅크 커버리지」 「치료 착탄 뱅크」: a heal that lands from its healer's attack sounds
+   * that shot's own HIT / REACH (the swing's 'd' cues, else the skill's kd: Mon3tr's projectile_chr_monstr and _s1, 遥's skill shots,
+   * 夜莺 S2's 法术护盾) besides
+   * the common ON_MODIFIER_HEAL — the client's Projectile.OnHitTarget sounds ON_PROJECTILE_HIT for every projectile but a
+   * graphic-only copy (type 2; a heal shot is NORMAL), and Entity.OnAppliedModifier sounds ON_MODIFIER_HEAL for every heal not
+   * flagged continuous. A chain heal's bounce ('chainHeal') sounds the HIT only and the chain sound once per moment, as a
+   * damage chain's does. A heal with no heal attack aimed at that ally (a talent's, a skill's own, a regeneration) sounds none.
+   * @param {SoundUnit} hu the healer @param {unknown} target the healed unit's id @param {unknown} hid the healer's id @param {number} now
+   */
+  _healImpact(hu, target, hid, now) {
+    if (this.chainStruck.get(target) === now) {
+      this.chainStruck.delete(target);
+      const sw = hu.sw;
+      if (!sw) return;
+      this._swingCues(hu, sw, 'd', sw.h++, (c) => !c.r);
+      if (hu.lastChainAt !== now) { hu.lastChainAt = now; this._swingCues(hu, sw, 'c'); }
+      return;
+    }
+    const by = this.lastHealer.get(target);
+    if (!by || by.id !== hid || now - by.at > IMPACT_WINDOW_MS) return;
+    this.lastHealer.delete(target); // one impact per shot
+    // as a damage's (the 'dmg' branch): a mode with no impact of its own sounds the skill's projectile (kd — Mon3tr S1's)
+    if (by.sw) { if (!this._swingCues(hu, by.sw, 'd', by.sw.h++)) this._strikeSkillImpact(hu, by.sw, target, now); }
+    else this.unit(hu.def, 'hit', `h${target}`, undefined, by.mode);
+  }
+
+  /**
    * Play the cues at moment `at` of swing `sw` (spell index `sp`).
    * @param {SoundUnit} su @param {Record<string, any>} sw its swing (_swingOf) @param {string} at @param {number | null} [sp] (any: data read field by field)
    * @param {((c: any) => boolean) | null} [keep] (any: read field by field)
@@ -2281,6 +2309,7 @@ export class AudioManager {
     this._shellFalls?.clear();
     this.lastAttacker.clear();
     this.chainStruck.clear();
+    this.lastHealer.clear();
     this.consumed.clear();
     // a new field is a new battle: the first operator deployed says 行动出发 again and no cooldown carries over
     this.startVoiceDone = false;
@@ -2690,11 +2719,13 @@ export class AudioManager {
             // 2026-10-22: a shell fired at a spot (kind 'mortar') hits by itself 3 s later as 无来源 damage, sounding its own banks
             // (kitHitKey 'bombard') — no impact of this attack for that damage to take (at a high game speed it fell inside the window)
             if (tgt && tgt.side !== src.side && e[3] !== 'mortar') this.lastAttacker.set(e[2], { def: src.def, at: now, mode, sw, id: e[1] });
+            else if (tgt && tgt.side === src.side) this.lastHealer.set(e[2], { at: now, sw, id: e[1], mode });
             // (2026-10-22: a shell fired at a spot — kind 'mortar' — sounds its own banks: kitHitKey 'emppnt:aim')
             if (src.side === 'enemy' && e[3] !== 'mortar' && !sw.set.cues.some((/** @type {{ at?: string }} */ c) => c.at === 's' || c.at === 'a')) this.battle('enemyHit', { volume: 0.35 });
             continue;
           }
           if (tgt && tgt.side !== src.side && e[3] !== 'mortar') this.lastAttacker.set(e[2], { def: src.def, at: now, mode, id: e[1] });
+          else if (tgt && tgt.side === src.side) this.lastHealer.set(e[2], { at: now, sw: null, id: e[1], mode });
           if (!this.unit(src.def, 'attack', e[1], undefined, mode) && src.side === 'enemy' && e[3] !== 'mortar') this.battle('enemyHit', { volume: 0.35 });
           this.unit(src.def, 'on', e[1], undefined, mode); // 2026-10-10: its ON bank too (START and ON both sound)
         } else if (kind === 'dmg') {
@@ -2756,8 +2787,9 @@ export class AudioManager {
           else this.unit(by.def, 'hit', `h${e[1]}`, undefined, by.mode); // local patch: by.mode
         } else if (kind === 'heal') {
           this.battle('heal', { volume: 0.35 });
-          // 2026-11-13: 结城理 S1 俄耳甫斯's heal — its hit effect makoto_skill_01_heal_01 on the ally, whose OnPlayAudioPlayer waits 0.5 s
           const hu = e[3] != null ? this.units.get(e[3]) : null;
+          if (hu) this._healImpact(hu, e[1], e[3], now);
+          // 2026-11-13: 结城理 S1 俄耳甫斯's heal — its hit effect makoto_skill_01_heal_01 on the ally, whose OnPlayAudioPlayer waits 0.5 s
           if (hu?.def === MAKOTO && hu.hform === 'doll' && hu.skillIndex === 0) this._kitSound('makoto:s1heal', MAKOTO_AT.s1heal, (hu.mkHeld ||= []));
         } else if (kind === 'skill' && e[2]) {
           const u = this.units.get(e[1]);

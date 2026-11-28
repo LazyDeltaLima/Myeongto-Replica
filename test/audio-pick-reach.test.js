@@ -203,6 +203,12 @@ describe('every bank of a 선발 operator is reached by her own sounds', { skip:
     has('char_4217_makoto', 'ON_CUSTOM_TRIGGER.makoto_allout_start');
     // reach: her DP kept up (a 商人 stays to see his S2 mark burst)
     has('char_322_lmlee', 'ON_PROJECTILE_REACH.projectile_chr_lmlee_s2');
+    // a heal shot's own HIT as it lands, besides the common ON_MODIFIER_HEAL (audio.js _healImpact; docs/rules/audio.md
+    // 「선발 소리 뱅크 커버리지」 「치료 착탄 뱅크」): the swing's impact cue, the skill's (kd) when the mode has none, a skill ability's
+    has('char_4179_monstr', 'ON_PROJECTILE_HIT.projectile_chr_monstr');
+    has('char_4179_monstr', 'ON_PROJECTILE_HIT.projectile_chr_monstr_s1');
+    has('char_4202_haruka', 'ON_PROJECTILE_HIT.projectile_chr_haruka_s1');
+    has('char_179_cgbird', 'ON_ABILITY_HIT.skchr_cgbird_2');
   });
 
   test('the list names picks and banks that exist, in its grammar', () => {
