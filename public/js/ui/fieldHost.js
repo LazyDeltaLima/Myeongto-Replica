@@ -12,10 +12,10 @@
 // `?render=engine` never falls back silently (errors are logged and the fallback still mounts).
 //
 // Made ahead (prewarmField): while the match is in a step before BATTLE_CHECK (ui/beforeBattle.js) the field view of
-// that match is mounted into a host element of its own in a hidden holder, its stage set, parked (render/app.js park: its
-// textures go up, then no frames). The match screen's useFieldView takes it: the host moves into `.gm__field`, the view is
-// unparked and resized — the engine's import, its renderer, the board art and the 3D board were made before the VS
-// screen's first frames, where they blocked the main thread (the screen drawn frame by frame stuttered). A mount still on
+// that match is mounted into a host element of its own in a hidden holder, its stage and the player's pieces set (not
+// editable), parked (render/app.js park: its textures go up, then no frames). The match screen's useFieldView takes it:
+// the host moves into `.gm__field`, the view is unparked and resized — the engine's import, its renderer, the board art,
+// the 3D board and the pieces' Spine models were made before the VS screen's first frames, where they blocked the main thread (the screen drawn frame by frame stuttered). A mount still on
 // its way is taken as it is (its late engine, its fallback); leaving the match throws an untaken one away.
 
 // relative, like every other client module (the import map only resolves to this same URL; no bare specifier here)
@@ -416,9 +416,10 @@ export async function mountFieldView(host, { signal, late = false, parked = fals
 
 /**
  * The field view made ahead for a match (prewarmField): its host element (in `holder`, hidden, the viewport's size, until
- * a match screen takes it), the mount on its way, the settings it was made with, the store watch that throws it away.
+ * a match screen takes it), the mount on its way and the view once it came, the settings it was made with, the store
+ * watch that throws it away, the player's prep state it was last given (warmPrep).
  * @typedef {{ key: string, holder: HTMLElement, host: HTMLElement, controller: AbortController,
- *   mount: Promise<GuardedView>, settings: unknown, unsub: () => void }} WarmField
+ *   mount: Promise<GuardedView>, view: GuardedView | null, settings: unknown, unsub: () => void, priv: unknown }} WarmField
  */
 /** @type {WarmField | null} */
 let warm = null;
@@ -446,13 +447,28 @@ function discardWarm() {
 }
 
 /**
- * Make the field view of the match in `s` ahead (file header): mounted in a hidden holder, parked, its stage set. Once per
- * match; nothing when the engine is off (`?render=fallback`) or the game data is not in yet.
+ * The player's pieces on the view made ahead (not editable), as the match screen's prep shows them: their Spine models
+ * are read and their textures go up in the steps before, not on the VS screen's first frames. The view takes it as a
+ * page's first state (render/app.js setPrep while parked: no drop-in, no placement sound — nothing listens yet).
+ * @param {WarmField} w @param {AppState} s
+ */
+function warmPrep(w, s) {
+  const priv = s.match?.private;
+  if (!w.view || !priv || priv === w.priv) return;
+  w.priv = priv;
+  w.view.setPrep(priv, { editable: false });
+}
+
+/**
+ * Make the field view of the match in `s` ahead (file header): mounted in a hidden holder, parked, its stage and the
+ * player's pieces set (warmPrep, again on each change). Once per match; nothing when the engine is off
+ * (`?render=fallback`) or the game data is not in yet.
  * @param {AppState} s
  */
 export function prewarmField(s) {
   const key = matchKey(s);
-  if (!key || warm?.key === key || typeof document === 'undefined' || !document.body || renderPref() === 'fallback' || !data.get('assets')) return;
+  if (key && warm?.key === key) { warmPrep(warm, s); return; }
+  if (!key || typeof document === 'undefined' || !document.body || renderPref() === 'fallback' || !data.get('assets')) return;
   discardWarm();
   // under the screen and out of sight, the viewport's size (the match screen's .gm__field is the whole screen); inline,
   // so the hiding does not wait for a stylesheet
@@ -468,7 +484,7 @@ export function prewarmField(s) {
   const controller = new AbortController();
   const mount = mountFieldView(host, { signal: controller.signal, late: true, parked: true });
   /** @type {WarmField} */
-  const w = { key, holder, host, controller, mount, settings: settingsStore.get(), unsub: () => {} };
+  const w = { key, holder, host, controller, mount, view: null, settings: settingsStore.get(), unsub: () => {}, priv: null };
   warm = w;
   // a room still in its match whose m.public is gone for a moment (a reconnect resets it) keeps the view
   w.unsub = store.subscribe((st) => {
@@ -476,9 +492,12 @@ export function prewarmField(s) {
     if (warm === w && now !== key && (now !== null || !st.room?.inMatch)) discardWarm();
   });
   mount.then((view) => {
-    if (warm !== w) return; // taken (the match screen sets the stage itself) or thrown away
-    const stage = data.lookup('stages', store.get().match.public?.stageId);
+    if (warm !== w) return; // taken (the match screen sets the stage and the prep itself) or thrown away
+    w.view = view;
+    const st = store.get();
+    const stage = data.lookup('stages', st.match.public?.stageId);
     if (stage) view.setStage(stage);
+    warmPrep(w, st);
   }, (err) => { if (!controller.signal.aborted) console.warn('[field] made ahead', err); });
 }
 

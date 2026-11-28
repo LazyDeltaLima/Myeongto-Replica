@@ -1168,6 +1168,16 @@ ON_BUFF_FINISH에 대상이 살아 있을 때만(`IfTarget _checkTargetAlive`) +
   부하 단계·자동 품질은 그동안 재지 않는다(다른 화면의 프레임이다). `park(false)`에서 ticker가 돌고 문의 시계가 시작돼, 경기 화면은 갓 마운트한
   view처럼 손·보드 기물이 올라올 때까지 로딩 화면을 지킨다. 보고서 `mount:`의 시각은 미리 만든 때부터라 `arrived:`의 `unparked`가 화면이 받은
   때다. 재발 방지: `test/ui/fieldHost-lifecycle.test.js` 「made ahead」(브라우저의 멈춤·다시 돎은 `SP_REAL_E2E` 실제 판).
+  세운 view에는 앞 단계의 손·보드 기물도 넣는다(`prewarmField` → `setPrep(m.private, { editable: false })`, m.private가 바뀔 때마다 다시 —
+  기물의 Spine 파싱이 VS 첫 0.3초에서 앞 단계로 옮겨감). 세운 동안 받은 prep은 「페이지의 첫 상태」다(`render/app.js` `quietPrep`): 떨어지는
+  연출·배치 소리(`pieceDeploy`)·정예 합성음(`eliteGained`)·합성 연출이 없고 기물은 제자리에 선다 — 갓 마운트한 view가 첫 setPrep에서 그러듯.
+  화면에 보인 뒤 경기 화면의 첫 `setPrep`도 같다(그때 마운트했다면 그것이 첫 상태였다; 안에서 다시 넣는 것 — prep 필드·늦은 자원·데이터 —
+  은 그 조용함을 끝내지 않음), 그다음 상태부터 새 기물이 소리와 함께 떨어진다. 세운 동안 모델을 받는 중이면 ticker를 멈추지 않고(받은 모델의
+  텍스처까지 올림), `setPrep`은 멈춘 ticker를 다시 돌린다. 보인 뒤 첫 `setCamera`는 곧바로 선다(갓 마운트한 view는 mode `idle`이라 그랬다 —
+  미리 만든 view는 이미 `prep`이라 날아가던 것). `view.setStage`에 지금 보드의 레코드를 다시 주면 아무것도 안 한다(전엔 같은 레코드에도 보드를
+  다시 깔고 적 미리보기 칸의 모델을 다 다시 만들었다 — 미리 만든 view에서는 그것이 VS 첫 프레임에 왔음); 전투 진입이 다른 무대로 바꾸면 그
+  기억은 지운다. 재발 방지: `test/render/made-ahead.browser.test.js`(`RENDER_E2E`), `test/ui/fieldHost-lifecycle.test.js` 「made ahead: the
+  player's pieces」.
 - 처리 ② 계측: `mount:` 줄의 `setup`이 부분을 나열한다(`setup 9.5 (app …, fx layer …, backdrop …, tiles …, effects …, 3d …, fonts …, input …,
   layout …, rest …)`, 0.05초 미만은 생략; `diag.js mountTimer` `part`). `arrived:`에 `frame n s (js, draw ms)`(마운트 시작 뒤 첫 PIXI 그리기 —
   world는 아직 안 그림)와 `shown n s (텍스처 n개 n s, 가장 긴 한 개 ms, 보인 프레임 js·draw ms[, cut at 6 s][, 3d still warming])`.

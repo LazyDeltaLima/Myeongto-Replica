@@ -64,7 +64,9 @@
 //   view.isReady() → false while the first frame is held back (its textures go up behind the loading screen); then
 //        emits ready (no payload) after the first frame that draws the field ("first frame" below)
 //   view.park(on)  a view made ahead behind another screen (ui/fieldHost.js prewarmField; `parked` option from the start):
-//        its textures go up, then it draws no frames until park(false), which starts the first-frame gate ("first frame")
+//        its textures go up, then it draws no frames until park(false), which starts the first-frame gate ("first frame");
+//        a prep it is given (setPrep) loads its pieces' models meanwhile and is a page's first state — no drop-in, no
+//        placement sound — up to the screen's own first setPrep once shown, and its first camera once shown is instant
 //   view.stats() → { fps, frameMs, cpuMs, renderMs, parts, units, particles, impostor, impostorAtlas, itemModels, boardArt, … } (dev / perf)
 //   view.census() → { objs, shown, tex, base, ticker, views, pen, gone, fxLive, fxNotes, fxTrails, topUnits, topFx, lodSec,
 //        lodSteps, fxSkip, b3, fxGl, fxLib, spine } (perf: what the page holds; since the last call the costliest unit views
@@ -465,6 +467,12 @@ export async function createFieldView(host, options = {}) {
   // local patch (maintainer report 2026-10-07): a prep sync already ran in this view — with nothing before it (round 1's
   // empty board and bench) the next piece is a new arrival, not the first build of a loaded / reconnected page
   let prepSynced = false;
+  // a view made ahead (parked: ui/fieldHost.js prewarmField) takes its prep as a page's first state — no drop-in, no
+  // placement sound, no promotion cue, pieces set on their slots — and so does the screen's own first setPrep once it is
+  // shown: the state a view mounted at that moment would have been given first (its models were read while it was parked)
+  let quietPrep = parked;
+  // and its first camera once shown is set at once, as a view just mounted (mode 'idle') takes it
+  let firstShownCam = parked;
   // a scouted prep board's pieces as last shown { fieldId, at: Map(id → 'x,y'), prev } — re-entering the same board (the
   // teammate moved a piece: a new m.field) drops in only what is new or moved
   /** @type {{ fieldId: unknown, at: Map<unknown, string>, prev: Map<unknown, string> | null } | null} */
@@ -893,7 +901,9 @@ export async function createFieldView(host, options = {}) {
     camMs = Number.isFinite(o.ms) && /** @type {number} */ (o.ms) >= 0 ? /** @type {number} */ (o.ms) : (vk === 'pen' || prevView === 'pen' ? PEN_CAMERA_MS : CAMERA_MS);
     // the official rig's two clocks (stepCamera); the pen's flight is one of them
     camTurnMs = Number.isFinite(o.turnMs) && /** @type {number} */ (o.turnMs) > 0 ? o.turnMs : vk === 'pen' || prevView === 'pen' ? SIDE_BY.turnMs : 0;
-    if (o.instant || camMs === 0 || mode === 'idle' && !camTo) {
+    const first = firstShownCam;
+    if (!parked) firstShownCam = false;
+    if (o.instant || camMs === 0 || (mode === 'idle' || first) && !camTo) {
       board3d?.setArea(boardArea(vk, shownWide()));
       cam = target; camFrom = camTo = null;
       tiles.setView(band, focus, field);
@@ -924,7 +934,7 @@ export async function createFieldView(host, options = {}) {
     if (next.kind === prepXf.kind && next.side === prepXf.side) return;
     prepXf = next;
     if (mode !== 'prep') return;
-    if (lastPrep) setPrep(lastPrep.ps, lastPrep.o);
+    if (lastPrep) applyPrep(lastPrep.ps, lastPrep.o, true);
     for (const e of prepPieces) {
       const v = views.get(e.key);
       if (e.area === 'board' && v && typeof v.setDir === 'function') v.setDir(prepXf.dirToDisp(pieceDirOf(e.piece) || 'RIGHT'));
@@ -993,6 +1003,21 @@ export async function createFieldView(host, options = {}) {
     if (!st || typeof st !== 'object' || !Array.isArray(st.rows)) return false;
     stageBase = /** @type {AppStage} */ (st);
     return showStage();
+  }
+  /** The stage record the screen last set (view.setStage) while it is the one on the board (null: the view chose another). */
+  let stageGiven = /** @type {unknown} */ (null);
+  /**
+   * view.setStage: the same record set again changes nothing — the board, the official scene's heights laid over it
+   * and the pen stay (a view made ahead was given the stage before the screen sets it: its pen was laid out again,
+   * a Spine model rebuilt per figure, on the VS screen's first frames).
+   * @param {{ rows?: unknown, [key: string]: unknown } | null | undefined} st
+   */
+  function setStageShown(st) {
+    if (destroyed) return false;
+    if (st && st === stageGiven && stageBase) return true;
+    const ok = setStage(st);
+    stageGiven = ok ? st : null;
+    return ok;
   }
 
   /**
@@ -1162,7 +1187,16 @@ export async function createFieldView(host, options = {}) {
 
   /** @param {unknown} ps @param {{ editable?: unknown, canPlace?: unknown } | null} [options] */
   function setPrep(ps, options) {
+    return applyPrep(ps, options, false);
+  }
+  /**
+   * setPrep, and its re-applies from inside the view (`again`: the prep field, late assets or data changed — they keep a
+   * quiet first state quiet, quietPrep).
+   * @param {unknown} ps @param {{ editable?: unknown, canPlace?: unknown } | null | undefined} options @param {boolean} again
+   */
+  function applyPrep(ps, options, again) {
     if (destroyed) return false;
+    const quiet = quietPrep;
     /** @type {{ editable?: unknown, canPlace?: unknown }} */
     const o = options && typeof options === 'object' ? options : {};
     if (mode !== 'prep') enterPrepMode();
@@ -1186,6 +1220,8 @@ export async function createFieldView(host, options = {}) {
     };
     /** @type {PrivState} */
     const src = ps && typeof ps === 'object' ? /** @type {PrivState} */ (ps) : {};
+    // a page's first state (quietPrep): nothing before it — no drop-in, sound, promotion or elite cue below
+    if (quiet) { prepPieces = []; promoBase = []; prepSynced = false; }
     standInList = Array.isArray(src.standIns) ? src.standIns.filter((x) => typeof x === 'string') : [];
     diyPicks = src.diy && typeof src.diy === 'object' ? src.diy : {};
     ownPen = Array.isArray(src.nextEnemies) ? src.nextEnemies : null;
@@ -1265,7 +1301,11 @@ export async function createFieldView(host, options = {}) {
       } else {
         const prevHome = v._home;
         const moved = !prevHome || prevHome.x !== w.x || prevHome.y !== w.y || prevHome.z !== w.z;
-        if (dragState && dragState.key === key) {
+        if (quiet) {
+          // a page's first state (quietPrep): kept from the parked prep, set on its slot without a slide or drop-in
+          pending.delete(key);
+          v._tween = null; v.lift = 0; v.x = w.x; v.y = w.y; v.z = w.z;
+        } else if (dragState && dragState.key === key) {
           dragState.home = w;                       // being dragged: only its home slot changes
           if (v instanceof ItemView) { v.x = w.x; v.y = w.y; v.z = w.z; } // an item stays in its slot (its copy is dragged)
         } else if (pending.has(key) && !moved && !splitLanded(e, pending.get(key).board, list) && !(e.area === 'board' && !prevBoard.has(e.uid)) && !remade.has(e.uid)) {
@@ -1320,6 +1360,8 @@ export async function createFieldView(host, options = {}) {
     if (prepPieces.length === seen.size) prepSynced = true; // local patch: every piece found its slot (the scene is up)
     if (dragState && !views.has(dragState.key)) { drag.reset(); endDragVisual(false); }
     holdScene(false); // the prep pieces reference their models now (a battle's hold ends here)
+    if (!parked && !again) quietPrep = false; // the screen's own first state was this one
+    wakeParked(); // parked: the new pieces' models load and their textures go up (firstFrames)
     return true;
   }
 
@@ -1986,7 +2028,7 @@ export async function createFieldView(host, options = {}) {
     battleCursors.load(battleMeta.prep ? null : /** @type {Parameters<typeof battleCursors.load>[0]} */ (meta.routeCursors));
     if (meta.stageId && (!stageRec || stageRec.id !== meta.stageId)) {
       const st = data.stage(meta.stageId);
-      if (st) setStage(st);
+      if (st) { stageGiven = null; setStage(st); }
     } else if ((stageRec?._wide || 0) !== battleMeta.wide) showStage();
     tiles.setBattleRect(rect);
     board3d?.setBattleRect(rect);
@@ -2852,9 +2894,10 @@ export async function createFieldView(host, options = {}) {
       up++;
     }
     if (parked) {
-      // made ahead behind another screen: once what it holds is up for two frames, it draws nothing more until it is
-      // shown (park(false) starts the gate) — art that lands meanwhile starts it again (wakeParked)
-      gate.quiet = up === todo.size ? gate.quiet + 1 : 0;
+      // made ahead behind another screen: once what it holds is up for two frames (its prep pieces' models loaded), it
+      // draws nothing more until it is shown (park(false) starts the gate) — art that lands meanwhile starts it again
+      // (wakeParked)
+      gate.quiet = up === todo.size && !modelsLoading() ? gate.quiet + 1 : 0;
       if (gate.quiet >= 2) { gate.quiet = 0; app.ticker.stop(); }
       return;
     }
@@ -2974,7 +3017,7 @@ export async function createFieldView(host, options = {}) {
     if (destroyed) return;
     loadShadow();
     loadMountains();
-    if (mode === 'prep' && lastPrep) setPrep(lastPrep.ps, lastPrep.o);
+    if (mode === 'prep' && lastPrep) applyPrep(lastPrep.ps, lastPrep.o, true);
     for (const v of views.values()) v.retryAssets?.();
     for (const v of penViews.values()) v.retryAssets?.();
     leader?.view.retryAssets?.();
@@ -2988,7 +3031,7 @@ export async function createFieldView(host, options = {}) {
   const offData = typeof opts.data?.subscribe === 'function' ? opts.data.subscribe((name) => {
     if (destroyed || !PREP_FILES.has(name) || mode !== 'prep' || !lastPrep) return;
     if (typeof /** @type {NonNullable<typeof opts.data>} */ (opts.data).status === 'function' && /** @type {(name: string) => unknown} */ (/** @type {NonNullable<typeof opts.data>} */ (opts.data).status)(name) !== 'ready') return; // not while it is refetched
-    setPrep(lastPrep.ps, lastPrep.o);
+    applyPrep(lastPrep.ps, lastPrep.o, true);
   }) : null;
   setupCleanup.push(() => offData?.());
   const onVisible = () => {
@@ -3007,7 +3050,7 @@ export async function createFieldView(host, options = {}) {
   // ---- public API ---------------------------------------------------------------------------------------------
 
   view = {
-    setStage,
+    setStage: setStageShown,
     setCamera,
     setPrep,
     /** False while the first frame is held back behind the loading screen (textures going up); 'ready' ends it. */

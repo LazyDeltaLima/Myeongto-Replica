@@ -371,3 +371,28 @@ test('made ahead: nothing without a page, the game data or the engine', async ()
   await flush();
   assert.equal(off.requests.length, 0);
 });
+
+test('made ahead: the player\'s pieces are set on it, not editable, again on each change until a screen takes it', async () => {
+  const f = fixture({ page: true });
+  const priv = { hand: [{ uid: 1, kind: 'chess', id: 'c1' }], board: [] };
+  f.store.set({ ...inMatch('R1'), match: { public: { phase: 'INFO_CHECK', stageId: 'level_a' }, private: priv } });
+  f.context.prewarmField(f.store.get());
+  await flush();
+  const raw = f.view('engine');
+  const preps = [];
+  raw.setPrep = (ps, o) => preps.push({ ps, editable: o?.editable });
+  f.requests[0].resolve(raw);
+  await flush();
+  assert.equal(preps.length, 1, 'the mount sets the prep the steps before have (ui/fieldHost.js warmPrep: the pieces\' Spine models are read there, not on the VS screen\'s first frames)');
+  assert.ok(preps[0].ps === priv && preps[0].editable === false, 'the player\'s m.private, not editable');
+  f.context.prewarmField(f.store.get()); // another store change, the same m.private
+  assert.equal(preps.length, 1, 'an unchanged m.private is not set again');
+  const next = { ...priv, hand: [...priv.hand, { uid: 2, kind: 'chess', id: 'c2' }] };
+  f.store.set({ ...f.store.get(), match: { ...f.store.get().match, private: next } });
+  f.context.prewarmField(f.store.get());
+  assert.ok(preps.length === 2 && preps[1].ps === next, 'a changed one is');
+  f.context.takeWarm(element('div'));
+  f.store.set({ ...f.store.get(), match: { ...f.store.get().match, public: { phase: 'BATTLE_CHECK', stageId: 'level_a' }, private: { ...next } } });
+  await flush();
+  assert.equal(preps.length, 2, 'a taken view is the screen\'s: it sets the prep itself');
+});
