@@ -10,7 +10,13 @@
 // withSeasonArt): they replace the same-named ones, the three card frames by the theme's names, and the bar takes
 // `has-shop-theme` (the theme prefabs' geometry, css/shop-art.css 「规程 default theme」).
 //
-//   shopArt()            { cls, style } for the <section class="shopbar"> (ui/shopBar.js)
+// 乌萨斯齐心团 (ac_n_iron, a 规程 UI theme the player picks — maintainer decision 2026-11-15; ui/prefab/theme.js) draws the
+// shop from its own panel_shop_main / autochess_shop_card_item: the match's theme pack (ui/prefab/view.js usePrefabPack)
+// hands its sprites — each read from the prefab node that shows it, as the same name can be two sprites (`char`) — and
+// its skinColorDataDict colours (prefabs.json `colors`) to the same variables plus its own, and the bar takes
+// `has-shop-iron` over `has-shop-theme` (css/shop-art.css 「乌萨斯齐心团」).
+//
+//   shopArt(pack)        { cls, style } for the <section class="shopbar"> (ui/shopBar.js); pack: the match's theme or null
 //   garrisonMarkUrl(c)   the card watermark: the type icon of the chess' 特质 (garrison eventTypeIcon — the prefab's
 //                        `garrison_icon`, 65×65 at 35 % alpha, its sprite set at run time through the card's
 //                        `_garrisonIcon`; matched against in-game screenshots 2026-10-06 — 刺玫 differs there, see the doc)
@@ -71,14 +77,106 @@ const THEME_NAME = Object.freeze({
  * card's grey matte (disable_matte) and the upgrade box's inner plate (inner_bg). */
 const THEME_ONLY = Object.freeze({ '--sa-card-mask': 'mask_char', '--sa-card-disable': 'disable_color', '--sa-up-matte': 'frame_matte' });
 
-/** @type {{ m: unknown, l: unknown, v: { cls: string, style: string } | null }} */
-let cache = { m: null, l: null, v: null };
+/** CSS variable → [prefab, node path under its root]: the 乌萨斯齐心团 sprites, each the one its prefab node shows. */
+const IRON_NODES = Object.freeze({
+  '--sa-card-empty': ['shop/autochess_shop_card_item', 'root/state_empty'],
+  '--sa-card-deco': ['shop/autochess_shop_card_item', 'root/panel_main/btn_card/group_equip/bg_deco'],
+  '--sa-card-item': ['shop/autochess_shop_card_item', 'root/panel_main/btn_card/group_equip/root_name/icon'],
+  '--sa-card-disable': ['shop/autochess_shop_card_item', 'root/panel_main/btn_card/disable_matte'],
+  '--sa-card-icematte': ['shop/autochess_shop_card_item', 'root/panel_main/btn_card/state_fx_frozen/matte'],
+  '--sa-card-ice': ['shop/autochess_shop_card_item', 'root/panel_main/btn_card/state_fx_frozen/ice'],
+  '--sa-close': ['shop/panel_shop_main', 'state_unfold/group_bg/bg'],
+  '--sa-char': ['shop/panel_shop_main', 'state_unfold/group_bg/char'],
+  '--sa-deco-left': ['shop/panel_shop_main', 'state_unfold/group_bg/deco_left'],
+  '--sa-shadow-total': ['shop/panel_shop_main', 'state_unfold/group_bg/bg_shadow'],
+  '--sa-refresh': ['shop/panel_shop_main', 'state_unfold/panel_ctrl_btn/btn_refresh/group_normal/bg'],
+  '--sa-refresh-lock': ['shop/panel_shop_main', 'state_unfold/panel_ctrl_btn/btn_refresh/group_lock/bg'],
+  '--sa-free': ['shop/panel_shop_main', 'state_unfold/panel_ctrl_btn/btn_refresh/root_cost/group_free/bg'],
+  '--sa-frozen': ['shop/panel_shop_main', 'state_unfold/panel_ctrl_btn/btn_frozen/group_lock/bg'],
+  '--sa-frozen-on': ['shop/panel_shop_main', 'state_unfold/panel_ctrl_btn/btn_frozen/group_unlock/bg'],
+  '--sa-frozen-lock': ['shop/panel_shop_main', 'state_unfold/panel_ctrl_btn/btn_frozen/group_disable/bg'],
+  '--sa-up-normal': ['shop/panel_shop_main', 'state_unfold/panel_unfold/root_layout/group_upgrade/group_normal/root_bg/bg'],
+  '--sa-up-level': ['shop/panel_shop_main', 'state_unfold/panel_unfold/root_layout/group_upgrade/group_normal/root_bg/root_content/level'],
+  '--sa-up-frame1': ['shop/panel_shop_main', 'state_unfold/panel_unfold/root_layout/group_upgrade/group_normal/root_bg/root_content/frame1'],
+  '--sa-up-frame2': ['shop/panel_shop_main', 'state_unfold/panel_unfold/root_layout/group_upgrade/group_normal/root_bg/root_content/frame2'],
+  '--sa-up-glow-on': ['shop/panel_shop_main', 'state_unfold/panel_unfold/root_layout/group_upgrade/group_normal/root_double_check/glow'],
+  '--sa-up-level-on': ['shop/panel_shop_main', 'state_unfold/panel_unfold/root_layout/group_upgrade/group_normal/root_double_check/level'],
+  '--sa-up-frame1-on': ['shop/panel_shop_main', 'state_unfold/panel_unfold/root_layout/group_upgrade/group_normal/root_double_check/frame1'],
+  '--sa-up-frame2-on': ['shop/panel_shop_main', 'state_unfold/panel_unfold/root_layout/group_upgrade/group_normal/root_double_check/frame2'],
+  '--sa-up-disable': ['shop/panel_shop_main', 'state_unfold/panel_unfold/root_layout/group_upgrade/group_disable/bg'],
+  '--sa-up-max': ['shop/panel_shop_main', 'state_unfold/panel_unfold/root_layout/group_upgrade/group_max/bg'],
+  '--sa-tip': ['shop/panel_shop_main', 'btn_close/tip_bg'],
+  '--sa-tip-arrow': ['shop/panel_shop_main', 'btn_close/open_arrow'],
+});
+/** CSS variable → [hub (skin_config sprite hubs, prefabs.json `hubs`), sprite]: the card frame by tier (the card's
+ * _imgFrame), the tier badge (_imgTier) and the upgrade box's level numeral (its _levelImages, upgrade_lv_N). */
+const IRON_HUBS = Object.freeze({
+  '--sa-card-frame1': ['chess_frame_hub', 'chess_frame_normal'],
+  '--sa-card-frame2': ['chess_frame_hub', 'chess_frame_level_five'],
+  '--sa-card-frame3': ['chess_frame_hub', 'chess_frame_level_six'],
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].flatMap((n) => [
+    [`--sa-tier${n}`, ['chess_level_icon_hub', `chess_level_icon_${n}`]],
+    [`--sa-up-lv${n}`, ['shop_level_text_hub', `upgrade_lv_${n}`]],
+  ])),
+});
+/** CSS variable → skinColorDataDict field (prefabs.json `colors`): the card's name, its bond rows, its watermark tint. */
+const IRON_COLORS = Object.freeze({ '--sa-name': 'chessNameColor', '--sa-bond': 'bondColor', '--sa-garrison': 'garrisonIconColor1' });
+/** What the look cannot go without: the card frames, the upgrade box and the close plate. */
+const IRON_NEEDS = Object.freeze(['--sa-card-frame1', '--sa-up-normal', '--sa-close', '--sa-char', '--sa-refresh', '--sa-frozen']);
 
-/** { cls, style } of the shop bar: `has-shop-art` and the sprite variables, or nothing when the manifest lacks them. */
-export function shopArt() {
+/**
+ * The 乌萨斯齐心团 shop variables of a theme pack, or null when the pack lacks a sprite the look needs.
+ * @param {import('./prefab/view.js').Pack} pack
+ * @returns {string[] | null}
+ */
+export function ironShopVars(pack) {
+  const doc = pack?.doc;
+  if (!doc?.prefabs) return null;
+  /** @type {Record<string, string>} */
+  const urls = {};
+  for (const [k, [prefab, path]] of Object.entries(IRON_NODES)) {
+    const img = findPath(doc.prefabs[prefab], path)?.image;
+    const u = img ? pack.sprite(img.sprite, img.file || null) : '';
+    if (u) urls[k] = u;
+  }
+  // the portrait's soft mask (root_char SoftMask: mask_char, red channel)
+  const softMask = /** @type {{ softMask?: { sprite?: string } } | undefined} */ (findPath(doc.prefabs['shop/autochess_shop_card_item'], 'root/panel_main/btn_card/group_char/root_char'))?.softMask;
+  const maskUrl = typeof softMask?.sprite === 'string' ? pack.sprite(softMask.sprite.replace(/^.*\/|\.webp$/g, ''), softMask.sprite) : '';
+  if (maskUrl) urls['--sa-card-mask'] = maskUrl;
+  const hubs = /** @type {Record<string, [string, string][]> | undefined} */ (/** @type {{ hubs?: unknown }} */ (doc).hubs);
+  for (const [k, [hub, name]] of Object.entries(IRON_HUBS)) {
+    const hit = Array.isArray(hubs?.[hub]) ? hubs[hub].find((e) => e?.[0] === name) : null;
+    const u = hit ? pack.sprite(name, hit[1]) : '';
+    if (u) urls[k] = u;
+  }
+  if (IRON_NEEDS.some((k) => !urls[k])) return null;
+  const vars = Object.entries(urls).map(([k, u]) => `${k}:url("${u}")`);
+  const colors = /** @type {Record<string, unknown> | undefined} */ (/** @type {{ colors?: unknown }} */ (doc).colors);
+  for (const [k, field] of Object.entries(IRON_COLORS)) {
+    const c = colors?.[field];
+    if (typeof c === 'string' && /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(c)) vars.push(`${k}:${c}`);
+  }
+  return vars;
+}
+
+/** A node under a prefab root by its path of names. @param {import('./prefab/layout.js').PNode | undefined} root @param {string} path */
+function findPath(root, path) {
+  let n = root;
+  for (const name of path.split('/')) n = n?.children?.find((c) => c.name === name);
+  return n;
+}
+
+/** @type {{ m: unknown, l: unknown, p: unknown, v: { cls: string, style: string } | null }} */
+let cache = { m: null, l: null, p: null, v: null };
+
+/**
+ * { cls, style } of the shop bar: `has-shop-art` and the sprite variables, or nothing when the manifest lacks them.
+ * @param {import('./prefab/view.js').Pack | null} [pack] the match's official UI theme (乌萨斯齐心团), or null
+ */
+export function shopArt(pack = null) {
   const m = data.get('assets');
   const l = data.get('local');
-  if (cache.m === m && cache.l === l && cache.v) return cache.v;
+  if (cache.m === m && cache.l === l && cache.p === pack && cache.v) return cache.v;
   /** @type {string[]} */
   const vars = [];
   const theme = !!uiUrl(m, 'seasonSkin/chess_frame_normal');
@@ -104,8 +202,11 @@ export function shopArt() {
   // the frames, the close box and the buttons carry the look: without them stay on upstream's CSS
   const ok = !!((themed('shopCard/frame_lv1') || uiUrl(m, 'shopCard/frame_lv1')) && (themed('shopPanel/bg_close') || uiUrl(m, 'shopPanel/bg_close'))
     && (themed('shopPanel/refresh_bg_normal') || uiUrl(m, 'shopPanel/refresh_bg_normal')));
-  const v = ok ? { cls: `has-shop-art${cost ? ' has-shop-cost' : ''}${theme ? ' has-shop-theme' : ''}`, style: vars.join(';') } : { cls: '', style: '' };
-  cache = { m, l, v };
+  // the theme's sprites over the default ones (same variables), and its own
+  const iron = ok && pack ? ironShopVars(pack) : null;
+  if (iron) vars.push(...iron);
+  const v = ok ? { cls: `has-shop-art${cost ? ' has-shop-cost' : ''}${theme || iron ? ' has-shop-theme' : ''}${iron ? ' has-shop-iron' : ''}`, style: vars.join(';') } : { cls: '', style: '' };
+  cache = { m, l, p: pack, v };
   return v;
 }
 

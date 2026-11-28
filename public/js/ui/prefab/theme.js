@@ -51,11 +51,12 @@ export function themeAssetUrl(entry) {
   return path;
 }
 
-/** The prefabs this server draws (prefabs.json keys) — the field check below walks these. */
+/** The prefabs this server draws (prefabs.json keys) — the field check below walks these. The HUD ones through
+ * ui/prefab/view.js; the two shop ones through css/shop-art.css, which ui/shopArt.js hands their nodes' sprites. */
 export const DRAWN_PREFABS = Object.freeze([
   'group_hud', 'panel_countdown', 'panel_countdown_effect_choose', 'panel_prep_ready',
   'banner/round_start', 'banner/round_result', 'banner/help_battle', 'banner/effect_choose_self_select',
-  'bondicon/bond_icon_view_item',
+  'bondicon/bond_icon_view_item', 'shop/panel_shop_main', 'shop/autochess_shop_card_item',
 ]);
 
 /**
@@ -70,6 +71,12 @@ export const PREFAB_FIELDS = Object.freeze({
     fx: 'a particle holder (UIParticle): not drawn, its place kept',
     clips: 'the Animation component\'s clip list: what plays comes from the status drivers, the controllers\' clip fields and autoClip',
     colorGroup: 'a button\'s press / hover colour group: our button\'s own :hover / :active styles stand in',
+    softMask: 'the shop card portrait\'s soft mask (root_char): css/shop-art.css draws it as the portrait\'s mask (ui/shopArt.js --sa-card-mask)',
+    softMaskable: 'the portrait under that soft mask: the same CSS mask',
+    atlas: 'the shop card portrait\'s atlas image, its sprite set at run time: our card draws the operator\'s portrait',
+    listOf: 'a list holder\'s item prefab (the shop slots, the card\'s bond rows): our shop builds its own cards and rows',
+    raw: 'a RawImage: the upgrade box\'s level-up matte, whose clip (btn_upgrade_level_up) is not played',
+    matAnim: 'that matte\'s material animation wrapper: not drawn, as above',
   }),
   rect: Object.freeze({ anchors: true, pivot: true, sizeDelta: true, anchoredPosition: true }),
   image: Object.freeze({
@@ -98,7 +105,9 @@ export const PREFAB_FIELDS = Object.freeze({
     alpha: true, active: true, ax: true, ay: true, sw: true, sh: true, scale: true, rot: true, euler: true, rz: true,
     'img.r': true, 'img.g': true, 'img.b': true, 'img.a': true, 'txt.r': true, 'txt.g': true, 'txt.b': true, 'txt.a': true,
     'raw.r': true, 'raw.g': true, 'raw.b': true, 'raw.a': true,
-    maxw: 'a LayoutElement width the clip moves: laid out at the clip\'s pose, not played frame by frame (the round start\'s 获得 row opens at once) [추정·화면]',
+    maxw: 'a LayoutElement width the clip moves: laid out at the clip\'s pose, not played frame by frame (the round start\'s gains row opens at once) [추정·화면]',
+    'mat.float1': 'the upgrade box\'s level-up matte intensity: that clip is not played',
+    'mat.texture1.offset.y': 'the same matte\'s texture scroll: that clip is not played',
   }),
 });
 

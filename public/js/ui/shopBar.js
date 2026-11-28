@@ -121,11 +121,12 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
   const lo = si ? standInLoadout(si, LOOKUPS.getChess, data.get('backups')) : c ? chessLoadout(c, priv?.loadout, dr ? diyGetter(LOOKUPS.getChess, priv, diyData) : LOOKUPS.getChess, { ops: priv?.ops ?? null, effects: data.get('effects') }) : null;
   const tap = () => { if (onTap) onTap(idx); else if (!disabled) onBuy(idx); else onDetail(slot.id, 'chess', hint); };
   const name = `${c?.name || t('干员')}${si ? t('（{note}）', { note: standInForText(c0.name) }) : ''}`;
+  const mark = garrisonMarkUrl(c);
   const card = html`<button type="button" class=${cx('scard', `scard--t${tier}`, frozen && 'is-frozen', disabled && 'is-disabled', willMerge && 'is-merge', armed && 'is-armed', si && 'is-standin')} data-slot=${idx}
       onClick=${tap} onContextMenu=${(/** @type {Event} */ e) => { e.preventDefault(); onDetail(slot.id, 'chess', hint); }}
       aria-label=${`${t('{name}，价格 {price}', { name, price: slot.price })}${armed ? (disabled ? t('，无法购买') : t('，再次点击确认')) : ''}`} aria-pressed=${onTap ? String(!!armed) : undefined}>
     <span class="scard__bg" aria-hidden="true"></span>
-    <span class="scard__water" aria-hidden="true">${garrisonMarkUrl(c) ? html`<${Img} src=${garrisonMarkUrl(c)} class="scard__mark" />` /* local patch: 特质 type icon, as the client */ : bonds[0] ? html`<${BondGlyph} bondId=${bonds[0]} />` : null}</span>
+    <span class="scard__water" aria-hidden="true" style=${mark ? { '--mark': `url("${mark}")` } /* a theme tints it (css/shop-art.css 乌萨斯齐心团) */ : undefined}>${mark ? html`<${Img} src=${mark} class="scard__mark" />` /* 特质 type icon, as the client */ : bonds[0] ? html`<${BondGlyph} bondId=${bonds[0]} />` : null}</span>
     <${Img} src=${(c && skinPic(c, 'portrait', sk, { own: true })) || chessPortraitUrl(m, c)} class="scard__art" />
     <span class="scard__top">
       <${TierChip} tier=${tier} size="md" />
@@ -221,7 +222,7 @@ function LevelCard({ shop, reason, armed = false, onTap }) {
   const lv = shop?.level ?? 1;
   const max = lv >= (shop?.maxLevel ?? 6);
   const price = shop?.upgradePrice ?? 0;
-  return html`<button type="button" class=${cx('lvcard', max && 'is-max', reason && 'is-disabled', armed && 'is-armed')} onClick=${() => !reason && onTap()}
+  return html`<button type="button" class=${cx('lvcard', max && 'is-max', reason && 'is-disabled', armed && 'is-armed')} data-lv=${lv} onClick=${() => !reason && onTap()}
       title=${reason || (armed ? t('再次点击确认升级（{price} 资金）', { price }) : t('升级调度中心（{price} 资金） · {key}', { price, key: hotkeyLabelOf('levelUp') }))} aria-disabled=${reason ? 'true' : 'false'}
       aria-pressed=${String(!!armed)}>
     ${!max ? html`<${HexBadge} value=${price} tone=${reason && reason !== t('调度中心已达最高等级') ? 'dark' : 'gold'} size="md" class="lvcard__price" />` : null}
@@ -330,11 +331,12 @@ const SPECIAL_ROLL_MS = 1400; // card_whole_refresh_special's particle_ctrl stay
  *   onFreeze: () => void, onDetail: OnDetail, onDetailClose?: () => void, onRefuse?: (reason: string) => void,
  *   barRef: unknown, reward?: RewardOffer | null, onReward: (idx: number) => void, onRewardLater?: () => void,
  *   onArm?: ((slot: { kind: string, id: string } | null) => void) | null,
- *   offBonds?: Set<string>|null }} props — offBonds:
- *   the bonds this mode never activates (gameLogic modeOffBonds), struck through on the operator cards
+ *   offBonds?: Set<string>|null, theme?: import('./prefab/view.js').Pack | null }} props — offBonds:
+ *   the bonds this mode never activates (gameLogic modeOffBonds), struck through on the operator cards; theme: the match's
+ *   official UI theme (乌萨斯齐心团), whose shop sprites shopArt hands to css/shop-art.css
  */
 export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollapse, onBuy, onLevel, onRefresh, onFreeze, onDetail, onDetailClose, onRefuse, barRef,
-  reward = null, onReward, onRewardLater, onArm = null, offBonds = null }) {
+  reward = null, onReward, onRewardLater, onArm = null, offBonds = null, theme = null }) {
   const shop = /** @type {ShopState} */ (priv?.shop || {});
   const slots = Array.isArray(shop.slots) ? shop.slots : [];
   // the slots in the server's display order (player/economy.js rollShop: the item on the left after a roll; a level-up's
@@ -432,7 +434,7 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
     </div>`;
   }
 
-  const art = shopArt(); // local patch: the official sprites (shopArt.js, css/shop-art.css)
+  const art = shopArt(theme); // the official sprites (shopArt.js, css/shop-art.css)
   const hk = { refresh: hotkeyLabelOf('refresh'), freeze: hotkeyLabelOf('freeze') }; // the player's keys (设置 → 快捷键)
   return html`<section class=${cx('shopbar', frozen && 'is-frozen', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed', art.cls)} style=${art.style} ref=${barRef} aria-label=${t('调度中心')}>
     <div class="shopbar__tools">

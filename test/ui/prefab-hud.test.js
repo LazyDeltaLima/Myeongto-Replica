@@ -452,13 +452,13 @@ describe('ours beyond upstream', () => {
   });
 
   test('the field check names what the renderer does not know (a newer extractor), and a layout scale over a scaled child', () => {
-    const doc = { spPrefabs: 1, clips: { c: { len: 1, wrap: 0, curves: [['', 'alpha', []], ['', 'mat.float1', []]] } }, prefabs: {
-      group_hud: { name: 'group_hud', rect: R([1, 1]), autoClip: 'c', softMask: { source: 1 }, image: { type: 'simple', color: '#FFFFFF', sprite: null, wobble: 1 },
+    const doc = { spPrefabs: 1, clips: { c: { len: 1, wrap: 0, curves: [['', 'alpha', []], ['', 'mat.float9', []]] } }, prefabs: {
+      group_hud: { name: 'group_hud', rect: R([1, 1]), autoClip: 'c', glowMask: { source: 1 }, image: { type: 'simple', color: '#FFFFFF', sprite: null, wobble: 1 },
         layout: { axis: 'h', scale: [1, 0] }, children: [{ name: 'k', scale: [2, 1] }] },
     } };
     assert.deepEqual(unknownPrefabFields(doc).sort(), [
       'image.wobble @ group_hud/group_hud', 'layout.scale over a scaled child @ group_hud/group_hud/k',
-      'node.softMask @ group_hud/group_hud', 'prop.mat.float1 @ clip c/',
+      'node.glowMask @ group_hud/group_hud', 'prop.mat.float9 @ clip c/',
     ]);
   });
 });

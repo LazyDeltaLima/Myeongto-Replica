@@ -309,3 +309,135 @@
 .shopbar.has-shop-theme .funds__collapse { background-size: calc(var(--u) * 122) calc(var(--u) * 68); }
 .shopbar.has-shop-theme .funds__collapse .icon { width: calc(var(--u) * 18); height: calc(var(--u) * 18); }
 .shopbar.has-shop-theme .shopbar__row, .shopbar.has-shop-theme .shopbar__cards { gap: calc(var(--u) * 7); }
+
+/* ---- 乌萨斯齐心团 (ac_n_iron: the theme's own panel_shop_main + autochess_shop_card_item; js/ui/shopArt.js puts the sprites
+   its prefab nodes show, and its skinColorDataDict colours, in the variables and sets `has-shop-iron` over `has-shop-theme`
+   — maintainer decision 2026-11-15, 规程 only; docs/rules/ui.md 「우르수스 단결단 테마 HUD」). Rects are the prefabs', in
+   the same units as above. ---- */
+/* deco_left (back_left 863×112) at the bottom-left corner of the full-width panel, under everything of the bar */
+.shopbar.has-shop-iron { isolation: isolate; }
+.shopbar.has-shop-iron::before {
+  content: ''; position: absolute; z-index: -1; right: -.26rem; bottom: -.2rem; width: 100vw; height: calc(var(--u) * 112); pointer-events: none;
+  background: var(--sa-deco-left) left bottom / calc(var(--u) * 863) 100% no-repeat;
+}
+/* the card has no backing: its tier frame (group_frame/frame 173×200, 1 right of and 4 under the card's centre — a paper face
+   with the name strip) is drawn first, the watermark, portrait, bonds and name over it */
+.shopbar.has-shop-iron .scard { background: none; }
+.shopbar.has-shop-iron .scard:not(.scard--sold)::before {
+  z-index: 0; inset: auto; left: calc(var(--u) * -8); top: calc(var(--u) * -2.5); width: calc(var(--u) * 173); height: calc(var(--u) * 200); }
+/* root_char is 150 wide (155 in the default theme): its soft mask 2.5 in from the card's left */
+.shopbar.has-shop-iron .scard__art { z-index: 1;
+  -webkit-mask-position: calc(var(--u) * -50) calc(var(--u) * 29.5); mask-position: calc(var(--u) * -50) calc(var(--u) * 29.5);
+  -webkit-mask-size: calc(var(--u) * 150) calc(var(--u) * 187); mask-size: calc(var(--u) * 150) calc(var(--u) * 187); }
+/* the watermark in garrisonIconColor (#4C412A80): the type icon as a mask over that colour */
+.shopbar.has-shop-iron .scard__water { z-index: 1; }
+.shopbar.has-shop-iron .scard__water[style*="--mark"] { opacity: 1; background: var(--sa-garrison, rgba(76, 65, 42, .5));
+  -webkit-mask: var(--mark) center / contain no-repeat; mask: var(--mark) center / contain no-repeat; }
+.shopbar.has-shop-iron .scard__water[style*="--mark"] > * { visibility: hidden; }
+/* the tier badge (operator and item cards): chess_level_icon_N 59×34 (root_tier, its centre 32.3 right of / 9.9 under the top-left corner); the price
+   (root_cost) 35 right of and 86 above the card's centre */
+.shopbar.has-shop-iron .scard__top { left: calc(var(--u) * 2.8); right: calc(var(--u) * 2.8); top: calc(var(--u) * -7.1); }
+.shopbar.has-shop-iron .scard__top .tier {
+  width: calc(var(--u) * 59); height: calc(var(--u) * 34); clip-path: none; font-size: 0; color: transparent; filter: none;
+  background: var(--sa-tier, none) center / 100% 100% no-repeat; }
+.shopbar.has-shop-iron .scard__top .tier > *, .shopbar.has-shop-iron .scard__top .tier::before, .shopbar.has-shop-iron .scard__top .tier::after { display: none; }
+.shopbar.has-shop-iron .scard__top .tier--1 { --sa-tier: var(--sa-tier1); }
+.shopbar.has-shop-iron .scard__top .tier--2 { --sa-tier: var(--sa-tier2); }
+.shopbar.has-shop-iron .scard__top .tier--3 { --sa-tier: var(--sa-tier3); }
+.shopbar.has-shop-iron .scard__top .tier--4 { --sa-tier: var(--sa-tier4); }
+.shopbar.has-shop-iron .scard__top .tier--5 { --sa-tier: var(--sa-tier5); }
+.shopbar.has-shop-iron .scard__top .tier--6 { --sa-tier: var(--sa-tier6); }
+.shopbar.has-shop-iron .scard__price { left: calc(50% + var(--u) * 35); top: calc(var(--u) * -2.9); }
+.shopbar.has-shop-iron .scard__free { left: calc(50% + var(--u) * 35); top: calc(var(--u) * -1); }
+/* root_name 7 higher than the default theme's (32 above the bottom, its text 2 up): the name in chessNameColor 39 from the
+   left, the 22-unit profession icon centred 18 from it; the bond rows (bond_list, as the default theme) in bondColor */
+.shopbar.has-shop-iron .scard__body { padding-bottom: calc(var(--u) * 22); }
+.shopbar.has-shop-iron .scard__bonds { padding-bottom: 0; }
+.shopbar.has-shop-iron .scard__name, .shopbar.has-shop-iron .scard--item .scard__name { padding-left: calc(var(--u) * 37); color: var(--sa-name, #efebdf); }
+.shopbar.has-shop-iron .scard__class { bottom: calc(var(--u) * 23); left: calc(var(--u) * 7); }
+.shopbar.has-shop-iron .scard__prof { width: calc(var(--u) * 22); height: calc(var(--u) * 22); }
+.shopbar.has-shop-iron .scard__bond { color: var(--sa-bond, #efebdf); }
+.shopbar.has-shop-iron .scard__bond .bglyph { filter: brightness(0) invert(.92); opacity: 1; } /* ≈ bondColor #EFEBDF, the icon in its row's colour */
+.shopbar.has-shop-iron .scard__skill { bottom: calc(var(--u) * 51); }
+/* item card: deco_item 99×99 12 above the centre, the 93×93 icon 17 above it, icon_item 18×18 in the name row */
+.shopbar.has-shop-iron .scard--item .scard__bg { background: var(--sa-card-deco) center calc(50% - var(--u) * 12) / calc(var(--u) * 99) calc(var(--u) * 99) no-repeat; }
+.shopbar.has-shop-iron .scard__itemart { top: calc(var(--u) * 30); }
+.shopbar.has-shop-iron .scard--item .scard__name::before { left: calc(var(--u) * 7); width: calc(var(--u) * 18); height: calc(var(--u) * 18); }
+/* sold / empty: state_empty card_empty 173×200, 4 under the centre */
+.shopbar.has-shop-iron .scard--sold { width: calc(var(--u) * 155); background: none; }
+.shopbar.has-shop-iron .scard--sold::before {
+  content: ''; position: absolute; left: calc(var(--u) * -9); top: calc(var(--u) * -2.5); width: calc(var(--u) * 173); height: calc(var(--u) * 200);
+  pointer-events: none; background: var(--sa-card-empty) center / 100% 100% no-repeat; }
+/* upgrade (group_upgrade 112×188): the plate upgrade_normal / _disable / _max 136×205 6.8 left of the centre, and on the
+   normal one the LEVEL caption (85×25, 68 up), frame1 (73×80, 19.5 up) and frame2 (89×41, 40.1 down) — root_double_check's
+   glow and *_certain set once armed. The level is upgrade_lv_N (68×44, 20 up; the box's _levelImages) in the prefab's
+   img_num colour, 升级 16 Heavy 40.33 down, the price (root_cost) 85 up */
+.shopbar.has-shop-iron .lvcard, .shopbar.has-shop-iron .lvcard.is-disabled, .shopbar.has-shop-iron .lvcard.is-max, .shopbar.has-shop-iron .lvcard.is-armed { background: none; box-shadow: none; }
+.shopbar.has-shop-iron .lvcard::before, .shopbar.has-shop-iron .lvcard.is-disabled::before, .shopbar.has-shop-iron .lvcard.is-max::before {
+  display: block; inset: auto; left: calc(var(--u) * -18.8); top: calc(var(--u) * -8.5); width: calc(var(--u) * 136); height: calc(var(--u) * 205); opacity: 1;
+  background:
+    var(--sa-up-level) calc(var(--u) * 32.3) calc(var(--u) * 22) / calc(var(--u) * 85) calc(var(--u) * 25) no-repeat,
+    var(--sa-up-frame1) calc(var(--u) * 38.3) calc(var(--u) * 43) / calc(var(--u) * 73) calc(var(--u) * 80) no-repeat,
+    var(--sa-up-frame2) calc(var(--u) * 30.3) calc(var(--u) * 122.1) / calc(var(--u) * 89) calc(var(--u) * 41) no-repeat,
+    var(--sa-up-normal) 0 0 / 100% 100% no-repeat;
+}
+.shopbar.has-shop-iron .lvcard.is-armed::before {
+  background:
+    var(--sa-up-level-on) calc(var(--u) * 32.3) calc(var(--u) * 22) / calc(var(--u) * 85) calc(var(--u) * 25) no-repeat,
+    var(--sa-up-frame1-on) calc(var(--u) * 38.3) calc(var(--u) * 43) / calc(var(--u) * 73) calc(var(--u) * 80) no-repeat,
+    var(--sa-up-frame2-on) calc(var(--u) * 30.3) calc(var(--u) * 122.1) / calc(var(--u) * 89) calc(var(--u) * 41) no-repeat,
+    var(--sa-up-glow-on) calc(var(--u) * 31.3) calc(var(--u) * 18.3) / calc(var(--u) * 87) calc(var(--u) * 149) no-repeat,
+    var(--sa-up-normal) 0 0 / 100% 100% no-repeat;
+}
+.shopbar.has-shop-iron .lvcard.is-disabled::before { background: var(--sa-up-disable) 0 0 / 100% 100% no-repeat; }
+.shopbar.has-shop-iron .lvcard.is-max::before { background: var(--sa-up-max) 0 0 / 100% 100% no-repeat; }
+.shopbar.has-shop-iron .lvcard__frame, .shopbar.has-shop-iron .lvcard.is-disabled .lvcard__frame, .shopbar.has-shop-iron .lvcard.is-max .lvcard__frame {
+  top: calc(var(--u) * 34.5); width: calc(var(--u) * 73); height: calc(var(--u) * 80); background: none; }
+.shopbar.has-shop-iron .lvcard__frame::before, .shopbar.has-shop-iron .lvcard__micro { display: none; }
+.shopbar.has-shop-iron .lvcard__num, .shopbar.has-shop-iron .lvcard.is-disabled .lvcard__num, .shopbar.has-shop-iron .lvcard.is-max .lvcard__num {
+  left: 50%; right: auto; top: calc(var(--u) * 39.5); width: calc(var(--u) * 68); height: calc(var(--u) * 44); transform: translate(-50%, -50%);
+  font-size: 0; color: transparent; background: var(--up-tint, #b8e1d6);
+  -webkit-mask: var(--up-lv, none) center / 100% 100% no-repeat; mask: var(--up-lv, none) center / 100% 100% no-repeat; }
+.shopbar.has-shop-iron .lvcard.is-disabled { --up-tint: #e3e3e3; }
+.shopbar.has-shop-iron .lvcard.is-max { --up-tint: #809e96; }
+.shopbar.has-shop-iron .lvcard[data-lv="1"] { --up-lv: var(--sa-up-lv1); }
+.shopbar.has-shop-iron .lvcard[data-lv="2"] { --up-lv: var(--sa-up-lv2); }
+.shopbar.has-shop-iron .lvcard[data-lv="3"] { --up-lv: var(--sa-up-lv3); }
+.shopbar.has-shop-iron .lvcard[data-lv="4"] { --up-lv: var(--sa-up-lv4); }
+.shopbar.has-shop-iron .lvcard[data-lv="5"] { --up-lv: var(--sa-up-lv5); }
+.shopbar.has-shop-iron .lvcard[data-lv="6"] { --up-lv: var(--sa-up-lv6); }
+.shopbar.has-shop-iron .lvcard__label { top: calc(var(--u) * 134.3); font-size: calc(var(--u) * 16); font-weight: 900; color: #caf7eb; letter-spacing: .1em; padding-left: .1em; }
+.shopbar.has-shop-iron .lvcard.is-disabled .lvcard__label { color: #8a8a8a; }
+.shopbar.has-shop-iron .lvcard.is-max .lvcard__label { color: #caf7eb; }
+.shopbar.has-shop-iron .lvcard.is-armed .lvcard__label { color: #fff; }
+.shopbar.has-shop-iron .lvcard__price { top: calc(var(--u) * -8.5); }
+/* 冻结 / 刷新: the glyph is in the plate (no icon node); refresh 178×83, freeze 177×81, 14 under the button's centre (the
+   button sits 5 lower than its hotspot, our box); text 26 / 20.5 right (88 / 90 wide), the freeze text #F4EEE2 (#A09D96
+   disabled); the refresh price 5 lower than the default theme's */
+.shopbar.has-shop-iron .toolbtn__img { display: none; }
+.shopbar.has-shop-iron .toolbtn::before, .shopbar.has-shop-iron .toolbtn--amber:not(:disabled)::before {
+  width: calc(var(--u) * 178); height: calc(var(--u) * 83); transform: translate(-50%, calc(-50% + var(--u) * 14)); }
+.shopbar.has-shop-iron .toolbtn--ice::before { width: calc(var(--u) * 177); height: calc(var(--u) * 81); }
+.shopbar.has-shop-iron .toolbtn--amber:disabled { --tb-art: var(--sa-refresh-lock); }
+.shopbar.has-shop-iron .toolbtn--ice, .shopbar.has-shop-iron .toolbtn--ice.is-on { color: #f4eee2; }
+.shopbar.has-shop-iron .toolbtn--ice:disabled { --tb-art: var(--sa-frozen-lock); color: #a09d96; }
+.shopbar.has-shop-iron .toolbtn > span:not([class]) { left: calc(50% + var(--u) * 26); width: calc(var(--u) * 88); }
+.shopbar.has-shop-iron .toolbtn--ice > span:not([class]) { left: calc(50% + var(--u) * 20.5); width: calc(var(--u) * 90); }
+.shopbar.has-shop-iron .toolbtn--amber .hex, .shopbar.has-shop-iron .toolbtn__free { transform: translate(-50%, calc(-50% - var(--u) * 10)); }
+/* close box: btn_big_close 186×207 (its centre 96 left / 103.5 up of the panel's bottom-right) with the 127×157 portrait
+   char_2 (group_bg/char; the card's double-check `char` is another sprite) 77.5 left / 120.5 up; 收起 is btn_close's pill —
+   bg_close (32×25, sliced 15 | 15) behind the 18 Heavy white text and arrow_close, centred 92 left / 61 up, padding 20 | 12
+   — and the whole box is its hotspot (fold_hot_spot 182×205.5) */
+.shopbar.has-shop-iron .funds { background: none; }
+.shopbar.has-shop-iron .funds::before {
+  content: ''; position: absolute; z-index: 0; left: calc(var(--u) * -5); top: calc(var(--u) * -2); width: calc(var(--u) * 186); height: calc(var(--u) * 207); pointer-events: none;
+  background: var(--sa-char) calc(var(--u) * 48) calc(var(--u) * 8) / calc(var(--u) * 127) calc(var(--u) * 157) no-repeat, var(--sa-close) 0 0 / 100% 100% no-repeat; }
+.shopbar.has-shop-iron .funds__collapse {
+  z-index: 1; align-self: center; height: calc(var(--u) * 25); margin-bottom: calc(var(--u) * 48.5); gap: calc(var(--u) * 4);
+  padding: 0 calc(var(--u) * 12) 0 calc(var(--u) * 20); font-size: calc(var(--u) * 18); font-weight: 900; color: #fff; letter-spacing: 0; line-height: 1;
+  background: none; border-style: solid; border-width: 0; border-image: var(--sa-tip) 0 15 fill / 0 calc(var(--u) * 15) / 0 stretch; }
+.shopbar.has-shop-iron .funds__collapse::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 182); height: calc(var(--u) * 205.5);
+  transform: translate(calc(-50% + var(--u) * 4.2), calc(-50% - var(--u) * 41)); }
+.shopbar.has-shop-iron .funds__collapse .icon { width: calc(var(--u) * 6); height: calc(var(--u) * 13); background: var(--sa-tip-arrow) center / 100% 100% no-repeat; }
+.shopbar.has-shop-iron .funds__collapse:hover { color: #fff; filter: brightness(1.15); }
