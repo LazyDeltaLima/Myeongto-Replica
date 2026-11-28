@@ -1329,12 +1329,13 @@
 
 ## 시즌별 UI 소리 (2026-11-28)
 
-- 공식(zh_CN `audio_data.json`, CN 클라 `AudioSignals`): 규정은 이 모드의 UI 소리를 `ui.ON_AUTOCHESS_*`(파일 `PersistSE/autochess/autochess_*`)로 낸다. CN 메타데이터에는 `ON_ACT1AUTOCHESS_`가 하나도 없다. 지난 시즌 `ON_ACT1AUTOCHESS_*`와 짝이 맞는 43쌍은 파일이 바이트까지 같고 재생 값도 같다. 다른 점은 셋이다.
+- 공식(zh_CN `audio_data.json`, CN 클라 `AudioSignals`): 규정은 이 모드의 UI 소리를 `ui.ON_AUTOCHESS_*`(파일 `PersistSE/autochess/autochess_*`)로 낸다. CN 메타데이터에는 `ON_ACT1AUTOCHESS_`가 하나도 없다. 지난 시즌 `ON_ACT1AUTOCHESS_*`와 짝이 맞는 43쌍은 파일이 바이트까지 같고 재생 값도 같다. 다른 점은 넷이다.
   - 방어 시작 `DEFENCE_START`는 다시 인코딩된 같은 소리라서 지난 시즌 파일을 그대로 쓴다(관리자 결정 2026-11-28).
   - 내 차례 `YOURTURN`은 규정에서 한 번에 하나만 나고 새 소리가 앞 소리를 끊는다(popOldest). 지연은 0.2초다.
   - MAGIC 놓기 둘(`MAGIC_PLACE_HAND`·`_BATTLE`)은 규정에 MAGIC 아이템이 없어서 날 일이 없다(「배치 효과음」).
-  - 준비 완료 `PLAYER_READY`의 상한(지난 시즌 1, 규정 없음)은 그대로 둔다. 우리 UI 소리는 지금 뱅크 상한을 쓰지 않아서 규정 값과 같다.
-- 우리: 생성 도구 `tools/assets/audio.mjs SEASON_UI_SFX`가 매니페스트에 `audio.sfx.seasonUi[<시즌>]`을 만들고, `audio.sfx(name)`이 그 시즌의 키를 먼저 읽는다(`resolveBgm`처럼 시즌 자리만 덮음). 시즌은 `o.season`, 없으면 화면의 시즌(`audio.season`)이다. 시즌 표의 소리는 뱅크 상한을 채널 `ui:<키>`로 지킨다. 시즌 표에만 있는 키는 다른 시즌에서 나지 않는다. `sfx`는 소리가 있었는지를 돌려주므로 「규정 키, 없으면 기본 키」로 쓴다(`gameActions` 성공음 목록, `bandDraft` `pickCue`). 짝이 같은 나머지 키는 기본 표(`UI_SFX`) 그대로다. 같은 파일을 한 벌 더 받을 이유가 없다.
+  - 준비 완료 `PLAYER_READY`는 파일이 바이트까지 같지만 상한이 다르다(지난 시즌 한 번에 하나·popOldest, 규정 상한 없음). UI 소리가 뱅크 상한을 지키므로(아래 「동시 상한」) 규정은 시즌 표에서 제 뱅크 `ui.ON_AUTOCHESS_PLAYER_READY`를 낸다. 상한은 파일 단위 표(`sfx.bank[url]`)에 실리므로, 바이트가 같은 파일을 제 경로로 한 벌 더 받는다.
+- 우리: 생성 도구 `tools/assets/audio.mjs SEASON_UI_SFX`가 매니페스트에 `audio.sfx.seasonUi[<시즌>]`을 만들고, `audio.sfx(name)`이 그 시즌의 키를 먼저 읽는다(`resolveBgm`처럼 시즌 자리만 덮음). 시즌은 `o.season`, 없으면 화면의 시즌(`audio.season`)이다. 시즌 표에만 있는 키는 다른 시즌에서 나지 않는다. `sfx`는 소리가 있었는지를 돌려주므로 「규정 키, 없으면 기본 키」로 쓴다(`gameActions` 성공음 목록, `bandDraft` `pickCue`). 짝이 같은 나머지 키는 기본 표(`UI_SFX`)를 그대로 쓴다. 파일도 재생 값도 같으니 한 벌 더 받을 까닭이 없다.
+- 동시 상한(2026-11-28): `audio.sfx`는 소리 파일의 뱅크 값(`sfx.bank[url]`, 위 「효과음 재생: 피치·동시 재생 상한」)에 상한이 있으면(`maxSoundAllowed` > 0) 채널 `ui:<키>`로 그 상한·popOldest를 지킨다. 기본 표에서는 준비 완료 `PLAYER_READY`·상점 잠금 `SHOP_LOCK`·좋은 평가 `GOODEVALUATION`·방 입장 `PLAYER_JOINROOM`이 한 번에 하나(popOldest), MAGIC 전장 놓기 `artPlace`가 둘이다(zh_CN `audio_data.json`). 상한 없는 소리와 표에 값이 없는 파일은 공용 UI 목소리 12개를 나눠 쓴다. 값이 없는 파일을 `_play`의 기본값(2, popOldest)으로 막지 않기 위해서다. 경로로 받은 소리(`click` 등)의 값은 그 파일을 내는 첫 뱅크의 것이고, 지금은 모두 상한 0이다. 맹약 층 소리 `bondUp`은 따로 처리한다(「맹약 층 효과음」).
 - 규정에만 있는 소리와 그 자리. 「영상」은 관리자가 공식 영상·게임에서 본 것이다.
   - `ADMISSION`: 매칭이 되고 모두 수락해 매칭된 플레이어들을 보여 주는 화면(「准备就绪！」)에서 난다(영상). 그 앞 「搜寻成功！」에서는 `MATCH_SUCCEED`가 난다. 우리는 그룹이 방에 앉는 순간(대기열을 끝내는 `room.state`)에 그룹의 시즌으로 낸다(`ui/matchQueue.js seatedCue`).
   - `STANDBYCHECK`: 전략 고르기 확정과 선발 확정 뒤(영상) — `g.band` 성공(지난 시즌은 `confirm` 그대로), `g.diyReady`(취소는 무음).
@@ -1343,7 +1344,7 @@
   - `CURSORDRAG`: 지령 초상화에서 끌기를 시작할 때(영상).
   - `SKILLSWAP`: 지령이 바뀔 때(`commandBandId` — “추종자들” `band_random`의 휴식기 고르기, 지령을 바꾸는 장비) [추정·CN: 관리자의 추정, 그 순간을 적은 공식 자료가 없음].
   - 남은 것: `READYTOPLAY`는 어느 화면인지 모르고, 적 탈출 `ENEMY_ESCAPE`·`_FINAL`은 신호를 내는 곳을 못 찾았다(묶음 audio-B). 방송 띠는 규정 공식이 `ON_ACT1VAUTOCHESS_BROADCASTHINT`(다른 모드의 파일)를 내는데 그 파일이 웹 자료에 없어 지난 시즌 소리 그대로다.
-- 재발 방지: `test/ui/season-ui-sfx.test.js`(매니페스트의 시즌 표·상한, `sfx`의 시즌 읽기, `seatedCue`, `bandSkillCues`, 성공음 목록·끌기·목록 소리 자리).
+- 재발 방지: `test/ui/season-ui-sfx.test.js`(매니페스트의 시즌 표·상한, `sfx`의 시즌 읽기, 기본 표 전부의 채널 훑기와 실제 `_play`의 popOldest, `seatedCue`, `bandSkillCues`, 성공음 목록·끌기·목록 소리 자리).
 
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 

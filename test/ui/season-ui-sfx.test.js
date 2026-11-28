@@ -36,6 +36,8 @@ test('规程\'s own UI sounds are in the committed manifest with their banks\' p
   const cap = man.audio.sfx.bank[own.yourTurn];
   assert.equal(cap[2], 1, 'ON_AUTOCHESS_YOURTURN holds one sound');
   assert.equal(cap[3], 1, '… and a new one cuts it (popOldest)');
+  assert.equal(man.audio.sfx.bank[own.ready][2], 0, `规程's PLAYER_READY has no cap (the last season's: one) — ${WHY}`);
+  assert.equal(man.audio.sfx.bank[man.audio.sfx.ui.ready][2], 1);
   // the season-only keys are not default UI sounds: the other seasons stay silent there
   for (const k of ['admission', 'standbyCheck', 'strategyDetail', 'activation', 'cursorDrag', 'skillSwap']) {
     assert.equal(/** @type {Record<string, unknown>} */ (UI_SFX)[k], undefined, `${k} is 规程's only`);
@@ -50,16 +52,79 @@ test('audio.sfx plays the season\'s own sound first, on its bank\'s channel; the
   played.length = 0;
   assert.equal(a.sfx('confirm'), true);
   assert.deepEqual(played, [{ url: man.audio.sfx.ui.confirm, channel: null }], 'a key the season lacks: the default sound');
+  played.length = 0;
+  a.sfx('ready');
+  assert.deepEqual(played, [{ url: own.ready, channel: null }], `规程's PLAYER_READY: its own bank, uncapped — ${WHY}`);
 
   ({ a, played } = manager('act2autochess'));
   assert.equal(a.sfx('yourTurn'), true);
   assert.deepEqual(played, [{ url: man.audio.sfx.ui.yourTurn, channel: null }], 'the last season: its own bank, as before');
   played.length = 0;
+  a.sfx('ready');
+  assert.deepEqual(played, [{ url: man.audio.sfx.ui.ready, channel: 'ui:ready' }], 'the last season\'s PLAYER_READY: one at a time');
+  played.length = 0;
   for (const k of ['admission', 'standbyCheck', 'strategyDetail', 'activation', 'cursorDrag', 'skillSwap']) assert.equal(a.sfx(k), false, `${k}: no sound outside 规程`);
   assert.equal(played.length, 0);
   // a caller's season (the matched group's) wins over the one on screen
   assert.equal(a.sfx('admission', { season: ACT3 }), true);
-  assert.deepEqual(played, [{ url: own.admission, channel: 'ui:admission' }]);
+  assert.deepEqual(played, [{ url: own.admission, channel: null }], 'ADMISSION has no cap: the shared UI voices');
+});
+
+test('every UI sound whose official bank caps it plays on its own channel; an uncapped one, or one without values, does not', () => {
+  const { a, played } = manager();
+  const bank = man.audio.sfx.bank;
+  const capped = [];
+  for (const k of Object.keys(UI_SFX)) {
+    if (k === 'bondUp') continue; // its own channel (_bondCue, test/ui/bond-audio.test.js)
+    played.length = 0;
+    assert.equal(a.sfx(k), true, `${k}: a sound in the manifest`);
+    const url = man.audio.sfx.ui[k];
+    const max = bank[url]?.[2] ?? 0;
+    assert.deepEqual(played, [{ url, channel: max > 0 ? `ui:${k}` : null }], `${k}: cap ${max} — ${WHY}`);
+    if (max > 0) capped.push(k);
+  }
+  // the official ones (zh_CN audio_data.json maxSoundAllowed 1, popOldest): the sweep really met them
+  for (const k of ['ready', 'freeze', 'goodEvaluation', 'joinRoom']) {
+    assert.ok(capped.includes(k), `${k}: its bank holds one sound — ${WHY}`);
+    assert.deepEqual(bank[man.audio.sfx.ui[k]].slice(2, 4), [1, 1], `${k}: one at a time, popOldest`);
+  }
+  assert.ok(!capped.includes('click'), 'a path-only sound whose bank is uncapped keeps the shared voices');
+  // a file the table has no values for: no channel, so not DEFAULT_BANK's cap of 2
+  const b = new AudioManager({ win: null, getManifest: () => ({ audio: { sfx: { ui: { ready: '/r.mp3' } } } }) });
+  b.ctx = /** @type {any} */ ({}); // any: a stand-in context, _play is replaced
+  /** @type {(string | null)[]} */
+  const ch = [];
+  b._play = (/** @type {string} */ _url, /** @type {{ channel?: string | null }} */ o) => { ch.push(o.channel ?? null); };
+  b.sfx('ready');
+  assert.deepEqual(ch, [null]);
+});
+
+test('PLAYER_READY twice: the second cuts the first (one at a time, popOldest) — the real _play and its limiter', async () => {
+  /** @type {{ started: boolean, stopped: boolean, onended: (() => void) | null }[]} */
+  const sources = [];
+  const a = new AudioManager({ win: null, getManifest: () => man, random: () => 0 });
+  a.ctx = /** @type {any} */ ({ // any: a stand-in AudioContext with the calls _play makes
+    currentTime: 0,
+    createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }),
+    createBufferSource: () => {
+      const s = { buffer: null, playbackRate: { value: 1 }, onended: /** @type {(() => void) | null} */ (null), started: false, stopped: false,
+        connect() {}, disconnect() {}, start() { this.started = true; }, stop() { this.stopped = true; this.onended?.(); } };
+      sources.push(s);
+      return s;
+    },
+  });
+  a.sfxGain = /** @type {any} */ ({}); // any: a stand-in output node
+  a._buffer = async () => /** @type {any} */ ({ duration: 0 }); // any: a stand-in AudioBuffer
+  a.sfx('ready'); await new Promise((r) => setTimeout(r, 0));
+  a.sfx('ready'); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(sources.length, 2);
+  assert.equal(sources[0].stopped, true, `the first PLAYER_READY is cut for the new one — ${WHY}`);
+  assert.equal(sources[1].stopped, false);
+  assert.equal(a.limiter.count('ui:ready'), 1);
+  for (let i = 0; i < 3; i++) a.sfx('click');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(sources.slice(2).filter((s) => s.stopped).length, 0, 'clicks have no cap');
+  assert.equal(a.limiter.count('ui:click'), 0, '… and stay off the limiter');
 });
 
 test('a formed group seated sounds its season\'s ADMISSION once; a queue without a group, nothing', () => {

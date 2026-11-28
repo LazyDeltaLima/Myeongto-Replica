@@ -379,12 +379,14 @@ export const UI_SFX = Object.freeze({
  * where they differ from UI_SFX (public/js/audio.js `sfx` reads `audio.sfx.seasonUi[<season>]` first, the default's where
  * it has none; a key only here is silent in the other seasons). 规程 (act3autochess) plays its own `ui.ON_AUTOCHESS_*`
  * banks; every other one of them has the same file and play values as its UI_SFX bank (zh_CN audio_data.json), so those
- * keys stay the default's. Here: the one bank whose cap differs (YOURTURN: one at a time, popOldest — the last season's
- * has none) and the sounds only 规程 has.
+ * keys stay the default's. Here: the two banks whose cap differs (public/js/audio.js sfx holds a UI sound to its bank's
+ * cap — YOURTURN: one at a time, popOldest, the last season's has none; PLAYER_READY: no cap, the last season's one at a
+ * time) and the sounds only 规程 has.
  */
 export const SEASON_UI_SFX = Object.freeze({
   act3autochess: Object.freeze({
     yourTurn: { bank: 'ui.ON_AUTOCHESS_YOURTURN' },
+    ready: { bank: 'ui.ON_AUTOCHESS_PLAYER_READY' },
     // a matched group seated, every member having accepted (public/js/ui/matchQueue.js seatedCue; official recording)
     admission: { bank: 'ui.ON_AUTOCHESS_ADMISSION' },
     // the strategy pick and the 自选编队 confirmed (ui/gameActions.js g.band, g.diyReady; official recording)

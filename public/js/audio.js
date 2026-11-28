@@ -1771,9 +1771,12 @@ export class AudioManager {
   /**
    * UI sound by name (sfx.ui keys). Unknown names are ignored. `bondUp` plays on its own channel (_bondCue).
    * 2026-11-28, docs/rules/audio.md 「시즌별 UI 소리」: the season's own sound first (`sfx.seasonUi[season][name]`,
-   * tools/assets/audio.mjs SEASON_UI_SFX — `o.season`, else the one on screen), held to its bank's cap (channel
-   * `ui:<name>`); a key only there is silent in the other seasons. Returns whether the name has a sound, so a caller
-   * can fall back to another (`audio.sfx('strategyDetail') || audio.sfx('tab')`).
+   * tools/assets/audio.mjs SEASON_UI_SFX — `o.season`, else the one on screen); a key only there is silent in the other
+   * seasons. Any sound whose bank caps it (`sfx.bank` maxSoundAllowed > 0: PLAYER_READY, SHOP_LOCK, GOODEVALUATION,
+   * PLAYER_JOINROOM … one at a time, popOldest) is held to that cap on channel `ui:<name>`, the official
+   * SoundFXBank.Play; an uncapped one, or a file the table has no values for (not DEFAULT_BANK's 2), shares the UI
+   * voices. Returns whether the name has a sound, so a caller can fall back to another
+   * (`audio.sfx('strategyDetail') || audio.sfx('tab')`).
    * @param {string} name
    * @param {{ volume?: number, scope?: 'prep' | 'battle', channel?: string, season?: string | null }} [o]
    * @returns {boolean}
@@ -1787,7 +1790,7 @@ export class AudioManager {
       if (typeof url !== 'string') return false;
       if (name === 'bondUp') this._bondCue(url, o.volume ?? BOND_VOLUME, o.scope);
       // `channel`: the official bank's cap (its sfx.bank maxSoundAllowed / popOldest) instead of the shared UI voices
-      else this._play(url, { volume: o.volume ?? 0.9, channel: o.channel ?? (url === own ? `ui:${name}` : null) });
+      else this._play(url, { volume: o.volume ?? 0.9, channel: o.channel ?? ((bankPlayOf(this.getManifest(), url)?.[2] ?? 0) > 0 ? `ui:${name}` : null) });
       return true;
     } catch { return false; }
   }
