@@ -1,16 +1,18 @@
 // The 规程 「协议启动！」 VS screen (public/js/ui/battleReady.js, docs/rules/ui.md 「협의 가동 VS 화면」): the hand table of
 // 特训敌人 type → enemy (shared/battleReady.js) kept whole against the season's factions, every card operator's body with
 // a battle Front Idle, the server's players[].card on the real match path (the waiting room's default card), and who the
-// screen draws (humans only, the leader then the types but 特异).
+// screen draws (humans only — up to eight, five or more in two rows and two card columns —, the leader then the types
+// but 特异).
 import { describe, test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { startServer } from '../../server/index.js';
 import { TestClient } from '../helpers/wsClient.js';
 import { getData } from '../../server/data.js';
 import { VS_TYPE_ENEMIES, VS_SKIP_TYPE, vsTypeEnemies } from '../../shared/battleReady.js';
 import { cardPool, defaultCard, hash32 } from '../../shared/cardOperators.js';
 
+const STATE_FILM = new URL('../../public/assets/local/season/act3autochess/battleready/film_autochess_battle_ready_state.json', import.meta.url);
 const json = (p) => JSON.parse(readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8'));
 const SEASON = 'act3autochess';
 const RULES = 'docs/rules/ui.md 「협의 가동 VS 화면」';
@@ -57,12 +59,72 @@ describe('who the screen draws (public/js/ui/battleReady.js)', () => {
   let mod;
   before(async () => { mod = await import('../../public/js/ui/battleReady.js'); });
 
-  test('the humans only, at most four, in order; a player\'s card is the server\'s, else the seat card\'s default', () => {
+  test('the humans only, at most eight, in order; a player\'s card is the server\'s, else the seat card\'s default', () => {
     const players = [{ playerId: 'p1', isBot: false }, { playerId: 'ai_2', isBot: true }, { playerId: 'p3' }, { playerId: 'p4' }, { playerId: 'p5' }, { playerId: 'p6' }];
-    assert.deepEqual(mod.vsPeople(players).map((p) => p.playerId), ['p1', 'p3', 'p4', 'p5']);
+    assert.deepEqual(mod.vsPeople(players).map((p) => p.playerId), ['p1', 'p3', 'p4', 'p5', 'p6']);
+    const nine = [{ playerId: 'ai_0', isBot: true }, ...Array.from({ length: 9 }, (_, i) => ({ playerId: `h${i + 1}` }))];
+    assert.deepEqual(mod.vsPeople(nine).map((p) => p.playerId), ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8'], 'an 8-seat room: eight, the ninth left out');
     assert.equal(mod.vsCard({ playerId: 'p1', card: 'char_291_aglina' }, cards, SEASON).charId, 'char_291_aglina');
     const pool = cardPool(cards.operators, SEASON);
     assert.equal(mod.vsCard({ playerId: 'p9' }, cards, SEASON).charId, pool[hash32('p9') % pool.length].charId);
+  });
+
+  // five or more people (docs/rules/ui.md 「협의 가동 VS 화면」 「칸에 드는 사람」): a back row and a second card column
+  test('five or more people: the back row root_5… (half a slot right, one slot up, 0.8), two card columns; four keep the official layout', () => {
+    // the prefab's player slots (film order: root_4 first, so root_1 lies on top), group_player 510 wide from x 0
+    const slot = (i, x) => ({ p: `group_spine/group_player/root_${i}`, active: true, amin: [0.5, 0.5], amax: [0.5, 0.5], pos: [x, -113], size: [100, 100], piv: [0.5, 0.5], scale: [1, 1] });
+    const prefab = [{ p: 'group_spine', pos: [0, 0], size: [0, 0], scale: [1, 1] }, { p: 'group_spine/group_player', pos: [0, 0], size: [510, 386], scale: [1, 1] },
+      slot(4, 148), slot(3, 48), slot(2, -52), slot(1, -152), { p: 'group_spine/group_enemy', pos: [0, 0], size: [510, 386], scale: [1, 1] }];
+    const real = existsSync(STATE_FILM) ? JSON.parse(readFileSync(STATE_FILM, 'utf8')).nodes : null;
+    if (real) { // the extracted film has the same four slots (absent without the local extracts: the hand copy above runs)
+      const rows = (ns) => ns.filter((n) => n.p.startsWith('group_spine/group_player/')).map((n) => [n.p, n.pos, n.size, n.scale]);
+      assert.deepEqual(rows(real), rows(prefab), 'film_autochess_battle_ready_state: the player slots root_1…4');
+    }
+    for (const nodes0 of real ? [prefab, real] : [prefab]) {
+      const copy = JSON.stringify(nodes0);
+      assert.deepEqual(mod.vsBackNodes(nodes0, 4), nodes0, 'four people: the nodes as they are');
+      const nodes = mod.vsBackNodes(nodes0, 8);
+      assert.equal(JSON.stringify(nodes0), copy, 'the shared film is not changed');
+      assert.equal(nodes.length, nodes0.length + 4);
+      const at = (p) => nodes.findIndex((n) => n.p === p);
+      const fronts = [1, 2, 3, 4].map((i) => at(`group_spine/group_player/root_${i}`));
+      for (let i = 5; i <= 8; i++) {
+        const b = nodes[at(`group_spine/group_player/root_${i}`)], f = nodes[at(`group_spine/group_player/root_${i - 4}`)];
+        assert.deepEqual([b.pos[0] - f.pos[0], b.pos[1] - f.pos[1], ...b.scale, ...b.size, ...b.amin, ...b.piv], [50, 100, 0.8, 0.8, ...f.size, ...f.amin, ...f.piv], `root_${i}`);
+        // the slot centre (= the feet): group_player's centre 255 + pos — front 103 / 203 / 303 / 403, back 153 / 253 / 353 / 453
+        assert.equal(255 + b.pos[0], 153 + (i - 5) * 100, `root_${i} centre`);
+        assert.ok(fronts.every((j) => at(`group_spine/group_player/root_${i}`) < j), `root_${i} drawn under the front row`);
+      }
+      const back6 = mod.vsBackNodes(nodes0, 6).filter((n) => /group_player\/root_[5-8]$/.test(n.p)).map((n) => n.p).sort();
+      assert.deepEqual(back6, ['group_spine/group_player/root_5', 'group_spine/group_player/root_6'], 'six people: two back slots');
+    }
+    assert.deepEqual(mod.VS_BACK, { dx: 50, dy: 100, k: 0.8 });
+    // the cards: one column of rows; with five or more the second column follows the first column's names
+    const cardNodes = [{ p: '', pos: [0, 0], size: [206, 60], amin: [0, 0], amax: [0, 0], piv: [0.5, 0.5], scale: [1, 1] },
+      { p: 'group_left', pos: [0, 0], size: [206, 60], amin: [0.5, 0.5], amax: [0.5, 0.5], piv: [0.5, 0.5], scale: [1, 1] },
+      { p: 'group_left/text_name', pos: [-48, 7], size: [226.5, 28], amin: [0.5, 0.5], amax: [0.5, 0.5], piv: [0, 0.5], scale: [1, 1], text: { size: 19, align: 3 } },
+      { p: 'group_left/card_deco_left', pos: [-9, -11], size: [76, 12], amin: [0.5, 0.5], amax: [0.5, 0.5], piv: [0.5, 0.5], scale: [1, 1] }];
+    const CARD_FILM = new URL('film_autochess_ready_name_card_item.json', STATE_FILM);
+    const realCard = existsSync(CARD_FILM) ? JSON.parse(readFileSync(CARD_FILM, 'utf8')).nodes : null;
+    for (const ns of realCard ? [cardNodes, realCard] : [cardNodes]) {
+      assert.deepEqual(mod.vsCardGeom(ns), { nameLeft: 55, nameBox: 226.5, nameSize: 19, decoRight: 132 }, 'the card film: name at 55, 226.5 wide, 19; decoration to 132');
+    }
+    const g = mod.vsCardGeom(cardNodes);
+    assert.equal(mod.vsColumnLeft(g, 19, 226.5), 281.5, 'at most the name box\'s right end (the 12-character limit)');
+    assert.equal(mod.vsColumnLeft(g, 19, 300), 281.5);
+    assert.equal(mod.vsColumnLeft(g, 19, 120), 55 + 120 + 5, 'the widest name\'s end + the list\'s left padding');
+    assert.equal(mod.vsColumnLeft(g, 19, 20), 132 + 5, 'never over the first column\'s decoration');
+    assert.equal(mod.vsColumnLeft(g, 14, 120), 55 + 120 + 5, 'a name size under the prefab\'s counts as the prefab\'s');
+    const k = 25.85 / 19; // a phone: the name grown to 14 px = 25.85 units
+    assert.ok(Math.abs(mod.vsColumnLeft(g, 25.85, 226.5) - (55 + 226.5 * k)) < 1e-9 && Math.abs(55 + 226.5 * k - 363.2) < 0.1, 'a phone: at most 363');
+    assert.ok(Math.abs(mod.vsColumnLeft(g, 25.85, 120) - (55 + 120 * k + 5)) < 1e-9, 'a phone: the grown name');
+    assert.equal(mod.vsColumnLeft(null, 19, 120), 206 + 5, 'no card film: next to the card');
+    assert.deepEqual(mod.vsCardCell(3, 4, 200), { left: 5, top: 21 + 3 * 59, w: 206, h: 60 }, 'four people: one column');
+    assert.deepEqual(mod.vsCardCell(4, 8, 180), { left: 5 + 180, top: 21, w: 206, h: 60 });
+    assert.deepEqual(mod.vsCardCell(7, 8, 180), { left: 5 + 180, top: 21 + 3 * 59, w: 206, h: 60 });
+    assert.deepEqual(mod.vsCardCell(2, 6, 180), { left: 5, top: 21 + 2 * 59, w: 206, h: 60 });
+    // the entry: person i with its front partner i mod 4
+    assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(mod.vsEntryIndex), [0, 1, 2, 3, 0, 1, 2, 3]);
   });
 
   test('the leader first, then the types but 特异, each as its table enemy', () => {
@@ -132,6 +194,33 @@ describe('m.public players[].card on the real match path (server/lobby.js matchC
     const want = defaultCard(cardPool(getData().cards.operators, SEASON), id);
     assert.ok(want, 'the season has a default card pool');
     assert.equal(row.card, want.charId, 'players[].card = shared/cardOperators.js defaultCard (public/js/ui/seatArt.js seatOperator draws the same)');
+  });
+
+  test('an 8-seat co-op room of eight Doctors: every row has its card (the VS screen\'s eight slots)', async () => {
+    const cs = [];
+    for (let i = 0; i < 8; i++) {
+      const c = await TestClient.connect(url);
+      open.push(c);
+      cs.push({ c, id: (await c.hello(`E${i + 1}`)).playerId });
+    }
+    const [host] = cs;
+    assert.equal((await host.c.request({ t: 'room.create', mode: 'coop', difficulty: 'NORMAL', ruleset: 'classic', season: SEASON, size: 8 }, W)).t, 'ok');
+    const st = await host.c.waitFor('room.state', (x) => x.hostId === host.id, W);
+    assert.equal(st.size, 8);
+    for (const [i, g] of cs.slice(1).entries()) {
+      assert.equal((await g.c.request({ t: 'room.join', code: st.code }, W)).t, 'ok');
+      assert.equal((await g.c.request({ t: 'room.ready', ready: true }, W)).t, 'ok');
+      await host.c.waitFor('room.state', (x) => x.seats[i + 1]?.playerId === g.id && x.seats[i + 1].ready, W);
+    }
+    assert.equal((await host.c.request({ t: 'room.start' }, W)).t, 'ok');
+    const pub = await host.c.waitFor('m.public', (x) => x.players?.length === 8, W);
+    const pool = cardPool(getData().cards.operators, SEASON);
+    for (const { id } of cs) {
+      const row = pub.players.find((x) => x.playerId === id);
+      assert.equal(row?.card, defaultCard(pool, id)?.charId, `${id}: players[].card`);
+    }
+    const mod = await import('../../public/js/ui/battleReady.js');
+    assert.equal(mod.vsPeople(pub.players).length, 8, 'the screen draws all eight');
   });
 
   test('a picked card rides into the match as it is', async () => {

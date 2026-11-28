@@ -8,6 +8,9 @@
 // card's autochess_show_name_card and each slot's autochess_show_spine, player i's and enemy i's slot and card at
 // 1.26 s + i × 0.05 s (_slotEnterStartDelay, _slotEnterInterval) [ASSUMED·CN: the order — the official group view that
 // picks it is CN-only, not read; maintainer check 2026-11-28]. Docs: docs/rules/ui.md 「협의 가동 VS 화면」.
+// Five to eight people (an 8-seat co-op room; maintainer decisions 2026-11-28, 2026-11-29) take a back row of Spine
+// slots and a second column of cards, person i entering with person i − 4 (VS_BACK below) [ASSUMED·화면: the official
+// prefab and screens stop at four]; four or fewer keep the official layout.
 //
 // Who is drawn (maintainer decisions 2026-11-28): the human players only, in m.public order from root_1 (no AI seat, a
 // solo run one slot); each one's card operator — m.public players[].card, the server's (the seat card, else its default
@@ -82,18 +85,90 @@ const PLAYER_SCALE = 0.5, ENEMY_SCALE = 0.375, ENEMY_BOX = [420, 390];
 /** The card name's least size in CSS px (header). */
 export const NAME_MIN_PX = 14;
 const MAX_SIDE = 4;
+/** At most this many people: an 8-seat co-op room. Five or more take two rows of Spines and two columns of cards (below). */
+const MAX_PEOPLE = 8;
+/**
+ * Five or more people (maintainer decisions 2026-11-28, 2026-11-29; four or fewer keep the official layout) [ASSUMED·화면:
+ * the official prefab and screens stop at four]: people 5–8 are a back row — the front slot root_1…4 moved half its
+ * 100-unit pitch right and one slot height (100) up, its root scaled 0.8 (the model and its light columns with it, the
+ * feet in place), drawn behind the front row and not darkened (provisional) — and a second column of cards
+ * (vsColumnLeft). Person i enters with its front partner i mod 4.
+ */
+export const VS_BACK = { dx: 50, dy: 100, k: 0.8 };
+/** The players' card list's VerticalLayoutGroup: padding top 21, left 5, spacing −1 → 59 a row (cards 206 × 60). */
+const LIST_TOP = 21, LIST_LEFT = 5, ROW = 59, CARD_W = 206, CARD_H = 60;
 const PLAYER_SPINE = /^group_spine\/group_player\/root_(\d)$/, ENEMY_SPINE = /^group_spine\/group_enemy\/root_(\d)$/;
 
 // ---- who is drawn (pure) --------------------------------------------------------------------------------------------
 
 /**
- * The players the screen draws: the humans of m.public players (in that order), at most four (maintainer decision
- * 2026-11-28: no AI slot).
+ * The players the screen draws: the humans of m.public players (in that order), at most eight — five or more in two
+ * rows (VS_BACK) — (maintainer decisions 2026-11-28: no AI slot).
  * @template {VsPlayer} P @param {readonly P[] | null | undefined} players @returns {P[]}
  */
 export function vsPeople(players) {
-  return (Array.isArray(players) ? players : []).filter((p) => p && p.isBot !== true && typeof p.playerId === 'string').slice(0, MAX_SIDE);
+  return (Array.isArray(players) ? players : []).filter((p) => p && p.isBot !== true && typeof p.playerId === 'string').slice(0, MAX_PEOPLE);
 }
+
+/**
+ * The state film's nodes with the back row's slots root_5…root_n (n people, five or more; else the nodes as they are):
+ * copies of root_1…4 moved and scaled by VS_BACK (Unity's y up), right after group_player so the front row lies over
+ * them. A new list; the film itself is shared and stays as it is.
+ * @param {readonly VsNode[]} nodes @param {number} n @returns {VsNode[]}
+ */
+export function vsBackNodes(nodes, n) {
+  const out = [...nodes];
+  if (n <= MAX_SIDE) return out;
+  const at = out.findIndex((x) => x.p === 'group_spine/group_player') + 1;
+  const back = [];
+  for (let i = MAX_SIDE; i < Math.min(n, MAX_PEOPLE); i++) {
+    const fr = out.find((x) => x.p === `group_spine/group_player/root_${i - MAX_SIDE + 1}`);
+    if (fr) back.push({ ...fr, p: `group_spine/group_player/root_${i + 1}`, pos: [fr.pos[0] + VS_BACK.dx, fr.pos[1] + VS_BACK.dy], scale: [VS_BACK.k, VS_BACK.k] });
+  }
+  out.splice(at, 0, ...back.reverse());
+  return out;
+}
+
+/**
+ * The player card's name box and decoration in the card (units), from the card film: group_left/text_name (its left,
+ * width and size) and group_left/card_deco_left (its right end); null when the film lacks them.
+ * @param {readonly VsNode[]} nodes @returns {{ nameLeft: number, nameBox: number, nameSize: number, decoRight: number } | null}
+ */
+export function vsCardGeom(nodes) {
+  const name = nodes.find((x) => x.p === 'group_left/text_name'), deco = nodes.find((x) => x.p === 'group_left/card_deco_left');
+  if (!name?.text || !deco) return null;
+  const nr = rectOf(name, CARD_W, CARD_H), dr = rectOf(deco, CARD_W, CARD_H); // group_left fills the 206 × 60 card
+  return { nameLeft: nr.left, nameBox: nr.w, nameSize: name.text.size, decoRight: dr.left + dr.w };
+}
+
+/**
+ * Where the second card column starts, from the list's left padding (maintainer decision 2026-11-29: it follows the
+ * first column's names): the first column's widest card — its name's right end (`nameW`, the widest of the four names
+ * measured at the prefab size; grown with the name where that is under NAME_MIN_PX: `nameUnits`), never left of the
+ * card's decoration — plus the list's own left padding, so the second column stands off the first as the first stands
+ * off the list's edge; at most the name box's right end (a 12-character name). [ASSUMED·화면: the official screens stop
+ * at four]
+ * @param {ReturnType<typeof vsCardGeom>} g @param {number} nameUnits @param {number} nameW
+ */
+export function vsColumnLeft(g, nameUnits, nameW) {
+  if (!g) return CARD_W + LIST_LEFT;
+  const k = Math.max(g.nameSize, nameUnits) / g.nameSize;
+  return Math.min(g.nameLeft + g.nameBox * k, Math.max(g.decoRight, g.nameLeft + nameW * k) + LIST_LEFT);
+}
+
+/**
+ * Person i's name card cell in the players' list (canvas units) of n people: one column of rows; five or more people
+ * take two columns of four, the second one at `colLeft` (vsColumnLeft) right of the first.
+ * @param {number} i @param {number} n @param {number} [colLeft] @returns {{ left: number, top: number, w: number, h: number }}
+ */
+export function vsCardCell(i, n, colLeft = 0) {
+  const two = n > MAX_SIDE;
+  const col = two ? Math.floor(i / MAX_SIDE) : 0, row = two ? i % MAX_SIDE : i;
+  return { left: LIST_LEFT + col * colLeft, top: LIST_TOP + row * ROW, w: CARD_W, h: CARD_H };
+}
+
+/** The entry order: person i enters with its front partner i mod 4 (maintainer decision 2026-11-29). @param {number} i */
+export const vsEntryIndex = (i) => i % MAX_SIDE;
 
 /**
  * A player's card operator: m.public players[].card (the server's), else the same default the seat card draws (an
@@ -602,7 +677,8 @@ export function mountBattleReady(host, f, model, opts = {}) {
     if (p === 'root_connect/root_point') return { left: 26 + connectW, top: (80 - 44) / 2, w: 20, h: 44 };
     return null;
   };
-  const main = instance(f.state, stage, sprite, {
+  const stateFilm = { ...f.state, nodes: vsBackNodes(f.state.nodes, model.people.length) };
+  const main = instance(stateFilm, stage, sprite, {
     clip: 'autochess_ready_entry', loops: [{ clip: 'autochess_ready_connect_loop', prefix: 'root_connect/root_point/', period: 2 }],
     box, text: (p) => texts[/** @type {keyof typeof texts} */ (p)] ?? null,
     // the slots past the side's count stay empty; the enemy slots' x −1 is the Spine's own (the light columns are symmetric)
@@ -615,18 +691,44 @@ export function mountBattleReady(host, f, model, opts = {}) {
   connectText = /** @type {VsRec} */ (main.byPath.get('root_connect/text_connect')).layer;
   if (connectText) connectText.style.width = 'max-content';
   // the text's width once the page font is in (measured in units: the stage's scale is a transform)
-  void document.fonts?.ready.then(() => { connectW = 0; settled = false; lastT = -1; });
+  // the second card column follows the first column's names (vsColumnLeft): measured once, again when a font comes in
+  const geom = model.people.length > MAX_SIDE ? vsCardGeom(f.card.nodes) : null;
+  let nameW = -1;
+  /** @type {CanvasRenderingContext2D | null} */
+  let measure = null;
+  const firstNameW = () => {
+    if (nameW >= 0) return nameW;
+    nameW = 0;
+    for (const c of cards) {
+      if (c.side !== 'p' || c.i >= MAX_SIDE || !c.name) continue;
+      const layer = /** @type {VsRec} */ (c.inst.byPath.get('group_left/text_name')).layer;
+      if (!layer || !geom) continue;
+      measure = measure || document.createElement('canvas').getContext('2d');
+      if (!measure) break;
+      const cs = getComputedStyle(layer);
+      measure.font = `${cs.fontStyle} ${cs.fontWeight} ${geom.nameSize}px ${cs.fontFamily}`;
+      nameW = Math.max(nameW, measure.measureText(c.name).width);
+    }
+    return nameW;
+  };
+  const fontsIn = () => { connectW = 0; nameW = -1; settled = false; lastT = -1; };
+  void document.fonts?.ready.then(fontsIn);
+  document.fonts?.addEventListener?.('loadingdone', fontsIn);
   const el = (/** @type {string} */ p) => /** @type {VsRec} */ (main.byPath.get(p)).el;
   const slotAt = (/** @type {number} */ i) => SLOT_AT + i * SLOT_STEP;
+  /** A person's entry second: with its front partner (vsEntryIndex). */
+  const personAt = (/** @type {number} */ i) => slotAt(vsEntryIndex(i));
 
   // name cards: the lists' VerticalLayoutGroup (padding top 21, left 5 for the players, spacing −1), cards 206 × 60
   const cards = [...model.people.map((p, i) => ({ side: 'p', i, name: p.name, pic: p.avatar })),
     ...model.enemies.map((e, i) => ({ side: 'e', i, name: e.name, pic: e.icon }))].map((c) => {
     const list = el(c.side === 'p' ? 'group_name_card/group_player' : 'group_name_card/group_enemy');
     const left = c.side === 'p';
-    const cell = { left: left ? 5 : 0, top: 21 + c.i * 59, w: 206, h: 60 };
+    // a function: the second column's place follows the first column's names and their size on this screen
+    const cell = () => (left ? vsCardCell(c.i, model.people.length, geom ? vsColumnLeft(geom, NAME_MIN_PX / fit.s, firstNameW()) : 0)
+      : { left: 0, top: LIST_TOP + c.i * ROW, w: CARD_W, h: CARD_H });
     const inst = instance(f.card, list, sprite, {
-      box: (p) => (p ? null : cell), // the root's rect is the layout group's cell, whatever its own RectTransform says
+      box: (p) => (p ? null : cell()), // the root's rect is the layout group's cell, whatever its own RectTransform says
       clip: 'autochess_show_name_card', hide: (p) => (left ? p.startsWith('group_right') : p.startsWith('group_left')),
       text: (p) => (p.endsWith('/text_name') ? c.name : null), nameMin: () => NAME_MIN_PX / fit.s,
     });
@@ -642,18 +744,18 @@ export function mountBattleReady(host, f, model, opts = {}) {
     return { ...c, inst, root };
   });
 
-  // Spine slots: the item prefab in root_1…4, the light columns around one canvas (behind < Spine < front)
+  // Spine slots: the item prefab in root_1…8, the light columns around one canvas (behind < Spine < front)
   const gs = el('group_spine');
   const entries = slotEntries(model, opts.skin);
   /** @type {{ side: 'p' | 'e', i: number, rootP: string, inst: ReturnType<typeof instance>, entry: VsSpine | null,
-   *   spine: any, k: number }[]} */ // any: a pixi-spine Spine (a classic-script global without types)
+   *   spine: any, k: number, back: boolean }[]} */ // any: a pixi-spine Spine (a classic-script global without types)
   const slots = [...model.people.map((_p, i) => ({ side: /** @type {'p'} */ ('p'), i, entry: entries[i] })),
     ...model.enemies.map((_e, i) => ({ side: /** @type {'e'} */ ('e'), i, entry: entries[model.people.length + i] }))].map((s) => {
     const rootP = `group_spine/${s.side === 'p' ? 'group_player' : 'group_enemy'}/root_${s.i + 1}`;
     const inst = instance(s.side === 'p' ? f.player : f.enemy, el(rootP), sprite, { clip: 'autochess_show_spine' });
     /** @type {VsRec} */ (inst.byPath.get('root_fx_behind')).el.style.zIndex = '0';
     /** @type {VsRec} */ (inst.byPath.get('root_fx_front')).el.style.zIndex = '2';
-    return { ...s, rootP, inst, spine: null, k: 1 };
+    return { ...s, rootP, inst, spine: null, k: 1, back: s.side === 'p' && s.i >= MAX_SIDE };
   });
   /** @type {any} */ // any: the PIXI.Application of the classic-script global
   let app = null;
@@ -680,14 +782,16 @@ export function mountBattleReady(host, f, model, opts = {}) {
         const b = sp.getLocalBounds();
         let k = s.side === 'p' ? PLAYER_SCALE : ENEMY_SCALE;
         if (s.side === 'e' && b.width > 0 && b.height > 0) k *= Math.min(1, ENEMY_BOX[0] / (b.width * k), ENEMY_BOX[1] / (b.height * k));
+        if (s.back) k *= VS_BACK.k;
         s.k = k;
         s.spine = sp;
       } catch (err) { console.warn('[battle-ready] spine', s.entry.skel, err); }
     }));
     for (const w of warmed?.spines || []) if (w && !slots.some((s) => s.spine === w.sp)) w.sp.destroy({ children: true });
     if (dead || !app) return;
-    // draw order: the players left to right, the enemies with the leader (root_1) in front
-    for (const s of slots) if (s.spine && s.side === 'p') app.stage.addChild(s.spine);
+    // draw order: the back row, the front row left to right, the enemies with the leader (root_1) in front
+    for (const s of slots) if (s.spine && s.back) app.stage.addChild(s.spine);
+    for (const s of slots) if (s.spine && s.side === 'p' && !s.back) app.stage.addChild(s.spine);
     for (const s of [...slots].reverse()) if (s.spine && s.side === 'e') app.stage.addChild(s.spine);
     lastT = -1; // place them on the next frame
   }).catch((err) => console.warn('[battle-ready] no Spine', err));
@@ -707,8 +811,9 @@ export function mountBattleReady(host, f, model, opts = {}) {
       main.update(Math.min(t, VS_END), fit.w, fit.h, 0, 0, t);
       for (const c of cards) {
         const g = /** @type {VsRec} */ (main.byPath.get(c.side === 'p' ? 'group_name_card/group_player' : 'group_name_card/group_enemy'));
-        c.root.set('visibility', t >= slotAt(c.i) ? '' : 'hidden');
-        c.inst.update(Math.min(t, VS_END) - slotAt(c.i), g.w, g.h, g.x, g.y);
+        const at = c.side === 'p' ? personAt(c.i) : slotAt(c.i);
+        c.root.set('visibility', t >= at ? '' : 'hidden');
+        c.inst.update(Math.min(t, VS_END) - at, g.w, g.h, g.x, g.y);
       }
       const gsr = /** @type {VsRec} */ (main.byPath.get('group_spine'));
       if (cv && (resized || lastT < 0)) {
@@ -717,12 +822,13 @@ export function mountBattleReady(host, f, model, opts = {}) {
       }
       for (const s of slots) {
         const r = /** @type {VsRec} */ (main.byPath.get(s.rootP));
-        const on = t >= slotAt(s.i);
+        const at = s.side === 'p' ? personAt(s.i) : slotAt(s.i);
+        const on = t >= at;
         /** @type {VsRec} */ (s.inst.byPath.get('')).set('visibility', on ? '' : 'hidden');
-        s.inst.update(Math.min(t, VS_END) - slotAt(s.i), r.w, r.h, r.x, r.y);
+        s.inst.update(Math.min(t, VS_END) - at, r.w, r.h, r.x, r.y);
         if (!s.spine) continue;
         const rs = /** @type {VsRec} */ (s.inst.byPath.get('root_spine'));
-        const o = sampleClip(/** @type {VsFilm} */ (s.side === 'p' ? f.player : f.enemy).clips.autochess_show_spine.curves, Math.max(0, Math.min(t, VS_END) - slotAt(s.i))).get('root_spine') || {};
+        const o = sampleClip(/** @type {VsFilm} */ (s.side === 'p' ? f.player : f.enemy).clips.autochess_show_spine.curves, Math.max(0, Math.min(t, VS_END) - at)).get('root_spine') || {};
         const sc = o.scale || [1, 1];
         const a = o.m_Alpha ?? 1;
         s.spine.visible = on;
@@ -731,6 +837,10 @@ export function mountBattleReady(host, f, model, opts = {}) {
         const px = (rs.x + rs.w * rs.n.piv[0]) * fit.s, py = (rs.y + rs.h * (1 - rs.n.piv[1])) * fit.s;
         s.spine.position.set(px, py);
         s.spine.scale.set((s.side === 'e' ? -1 : 1) * sc[0] * s.k * fit.s, sc[1] * s.k * fit.s);
+        if (s.back) { // the slot root's scale: the clip's y rise (root_spine) shrinks with it about the feet (the root's centre)
+          const cx = (r.x + r.w / 2) * fit.s, cy = (r.y + r.h / 2) * fit.s;
+          s.spine.position.set(cx + (px - cx) * VS_BACK.k, cy + (py - cy) * VS_BACK.k);
+        }
       }
       if (t >= VS_END) settled = true;
       lastT = t;
@@ -743,6 +853,7 @@ export function mountBattleReady(host, f, model, opts = {}) {
     },
     destroy() {
       dead = true;
+      document.fonts?.removeEventListener?.('loadingdone', fontsIn);
       try { app?.destroy(false, { children: true, texture: false, baseTexture: false }); } catch { /* gone with the page */ }
       app = null;
       stage.remove();

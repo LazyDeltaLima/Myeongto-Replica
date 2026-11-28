@@ -411,6 +411,23 @@ function setPhase(phase, variant) {
         pub.bossId = 'boss_11';
         pub.factions = ['DOT', 'TIMES', 'INVISIBLE', 'SPECIAL'];
       }
+      // vs8 / vs6: an 8-seat co-op room's VS with eight / six Doctors (two rows, two card columns), in seat order; the
+      // second one's name at the 12-character limit; vsshort: short names only (the second column comes nearer)
+      if (VARIANTS.has('vs8') || VARIANTS.has('vs6')) {
+        const n = VARIANTS.has('vs8') ? 8 : 6;
+        const cards = ['char_002_amiya', 'char_291_aglina', 'char_103_angel', 'char_2025_shu', 'char_2015_dusk', 'char_1012_skadi2', 'char_1016_agoat2', 'char_179_cgbird'];
+        const names = VARIANTS.has('vsshort') ? ['켈시', 'Doctor·B', '잿빛', '로도스의별', '박사', 'Mon3tr', '하얀늑대', 'A']
+          : ['켈시', '닥터청록하늘아래푸른숲길', 'Doctor·B', '잿빛', '로도스의별', 'Mon3tr', '하얀늑대', '박사'];
+        const base = pub.players[2];
+        const list = [];
+        for (let i = 0; i < n; i++) {
+          const src = pub.players[i] || { ...base, lineup: base.lineup, bonds: base.bonds };
+          list.push({ ...src, playerId: i === 0 ? ME : `p${i + 1}`, seat: i, name: names[i], isBot: false, card: cards[i], connected: true });
+        }
+        pub.players = list;
+        pub.bossId = 'boss_11';
+        pub.factions = ['DOT', 'TIMES', 'INVISIBLE', 'SPECIAL'];
+      }
       break;
     case PHASE.ROUND_START: // local patch: the round-start banner (ui/phaseArt.js) — round 3, the round's income credited
       pub.round = 3; pub.deadline = Date.now() + 2000;
