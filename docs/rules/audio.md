@@ -615,6 +615,16 @@
     치료 공격이 겨누지 않은 치료(재능·스킬 자체의 치료·재생)는 공용음만. 보통 의료의 치료 투사체 HIT 뱅크는 공용 파일과 같아(`projectile_chr_rmedic`·`_amedic` → `p_imp_heal_n`)
     같은 파일이 두 뱅크로 겹쳐 난다(공식도 같음). 도달 시험의 `gap:` 6개가 닿음으로 바뀌었고, 켈시 에스페란타 S2 둘은 판 한계(범위에 적이 없을 때만 아군을 쏨)만 남음. [화면 미확인]
   - 재발 방지: `test/audio-pick-reach.test.js`.
+  - **지속 치료**(2026-11-28, 공식 클라에서 확인): `Entity.OnAppliedModifier`는 치료 수정치에 `IS_CONTINUOUS` 깃발(`Modifier.SharedFlagIndex` 0)이 없을 때만
+    `ON_MODIFIER_HEAL`을 낸다. 그 깃발은 `Modifier.NewHeal(isCont)`만 달고, 참을 넘기는 것은 `ApplyHeal` 노드의 `_isCont`뿐이다(다른 치료 노드 —
+    `AdvancedApplyHeal`·`FixedValueHeal`·`HealViaMaxHpRatio`·`AOEHeal` 등 — 은 늘 거짓). 버프 템플릿(EN·CN)의 체력 치료 노드에는 참이 없고(원소 치료 셋뿐),
+    치료 능력(`Heal`과 그 하위, `Heal.NewHealNode`가 `_isCont`를 `ApplyHeal`에 넘김)에서 참인 것은 이 모드의 오퍼레이터·소환물 중 프틸롭시스(`char_128_plosis` Default·S2
+    `Body/Heal`)와 메딕프로브(`token_10000_silent_healrb`, 사일런스 S2)뿐이다. 그래서 둘의 치료에는 공용 치료음이 없고, 착탄음(위 「치료 착탄 뱅크」, 프틸롭시스의
+    `p_imp_heal_n` HIT)은 그대로 난다. 재생(`hpRecoveryPerSec`)은 `Entity._UpdateHpRecovery`가 체력을 바로 올려 수정치가 없으므로 공용음도 없다 — 우리 재생 틱은
+    전부터 `silent`라 같다. 초당 회복 버프(루멘 재능의 비, 에이야퍄들라 더 크비트 아스카 재능의 안개, 우쿠시크 S2 `continues_heal` 등)는 `AdvancedApplyHeal`이라 공식도 틱마다 공용음을 낸다.
+    `_skipModifierEvent` 치료도 `OnAppliedModifier`의 치료음 갈래는 그 깃발을 보지 않아 공용음이 난다. 데이터: `tools/local-extract/attack_timing.py`가 능력의
+    `_isCont`를 `cont` 1로 → `build-data.mjs abilityTiming` → `attackAnim…cont` → `ai.js doHeal`의 치료 옵션 `cont` → 'heal' 사건 6번째 칸 1 → `audio.js`가 공용음을 뺌.
+    재발 방지: 원인 제거 — 추출기가 프리팹의 `_isCont`를 읽음; `test/audio-heal-continuous.test.js`(실제 매치 경로, 공용음 갈래). [화면 미확인]
 
 ## 공식 소리 신호 잇기 (2026-11-07, 연결 작업표 `link_sheet.py` + 공식 클라)
 - **스킬 시작음의 `deferStart`**: 전에는 ON_SKILL_START가 없는 스킬의 시작음을 모두 대체음으로 보고, 공격이 있으면 끝까지 안 냈다. 그런데 그 뱅크가 `b_char_atkboost` 같은 강화음이면 모드의 공격이 그 파일을 내지 않으므로, 공격하는 스킬에서는 시작음이 아예 없었다(엑시아 S2·S3, 프로스트리프 S2, 폰사이러스 S2 등 45곳). 이제 모드가 그 파일을 낼 때만 기다린다(`skill-mode-sfx.mjs modeNamesFile`, `plan.mjs`). 아스카론 S1처럼 공격이 같은 파일을 내는 스킬은 그대로. 근거는 시전형 스킬이 켜질 때 자기 능력을 시전하고 그 START가 나는 것(위 「스킬 시전 능력 소리」). [화면 미확인]

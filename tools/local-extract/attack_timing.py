@@ -90,6 +90,11 @@ def ability(d):
             out[o] = num(v)
     if any(f in d for f in FACE_FLAGS):
         out['face'] = next((i + 1 for i, f in enumerate(FACE_FLAGS) if d.get(f)), 0)
+    # a heal ability (`Heal` and its subclasses) with `_isCont`: its heal node builds every heal flagged IS_CONTINUOUS
+    # (`Heal.NewHealNode` → `ApplyHeal` → `Modifier.NewHeal(isCont)`), and `Entity.OnAppliedModifier` sounds no
+    # ON_MODIFIER_HEAL for such a heal (docs/rules/audio.md 「선발 소리 뱅크 커버리지」 지속 치료) — 白面鸮, 医疗探机
+    if d.get('_isCont'):
+        out['cont'] = 1
     return out
 
 

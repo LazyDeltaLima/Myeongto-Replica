@@ -2831,7 +2831,9 @@ function enemyModeAnims(ctx, spineId, key, applyWay, base) {
 /**
  * The timing fields of an attack ability (tools/assets/local-attack-timing.json, tools/local-extract/attack_timing.py) as
  * `attackAnim` carries them: `max` = `_maxAnimScale` (−1 = no bound), `pre` = `_preDelay` (only when not 0), `wait: 0`
- * when `_waitForAttackEvent` is off, `sel` = `_selectTargetTiming` (only when not 0) — server/sim/ai.js attackTiming.
+ * when `_waitForAttackEvent` is off, `sel` = `_selectTargetTiming` (only when not 0) — server/sim/ai.js attackTiming;
+ * `cont: 1` = a heal ability with `_isCont`, whose heals are flagged continuous (server/sim/ai.js doHeal → the 'heal'
+ * event's 6th field: no common heal sound, docs/rules/audio.md 「선발 소리 뱅크 커버리지」).
  */
 function abilityTiming(t) {
   if (!t || typeof t !== 'object') return {};
@@ -2840,6 +2842,7 @@ function abilityTiming(t) {
     ...(t.pre > 0 ? { pre: t.pre } : {}),
     ...(t.wait === 0 ? { wait: 0 } : {}),
     ...(Number.isInteger(t.sel) && t.sel !== 0 ? { sel: t.sel } : {}),
+    ...(t.cont === 1 ? { cont: 1 } : {}),
   };
 }
 

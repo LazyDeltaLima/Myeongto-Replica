@@ -361,7 +361,7 @@ export function immuneSet(v, extra = null) {
 /**
  * normAttackAnim's record.
  * @typedef {{ dur: number, born?: number, hit: number | null, max: number, pre: number, wait: boolean, sel: number,
- *   face: number, begin: number, esc: number, det: boolean, ranged?: AttackAnim | null, combat?: AttackAnim | null,
+ *   face: number, begin: number, esc: number, det: boolean, cont?: boolean, ranged?: AttackAnim | null, combat?: AttackAnim | null,
  *   sub?: AttackAnim | null, noClip?: boolean, mode0?: any, modes?: Record<string, AttackAnim | null> }} AttackAnim
  */
 
@@ -398,6 +398,8 @@ export function normAttackAnim(a) {
     esc: Number.isFinite(esc) && esc > 0 ? esc : 0,
     // a mode switch detaching the ability cuts its swing (`_interruptAbilityOnDetach`; ai.js updateAlly)
     det: a.det === 1,
+    // a heal ability with `_isCont`: its heals are flagged continuous (ai.js doHeal → the 'heal' event's `cont`)
+    ...(a.cont === 1 ? { cont: true } : null),
     // a 要塞's ranged swing, when its clip times differently from the melee one (ai.js attackTiming)
     ...(a.ranged ? { ranged: normAttackAnim(a.ranged) } : null),
     // a mode's separate `_combat` ability: its own cooldown and clip while the unit blocks or is blocked (ai.js syncCombat)

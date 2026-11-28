@@ -2803,7 +2803,9 @@ export class AudioManager {
           if (by.sw) { const au = this.units.get(by.id); if (au) this._swingCues(au, by.sw, 'd', by.sw.h++); }
           else this.unit(by.def, 'hit', `h${e[1]}`, undefined, by.mode); // local patch: by.mode
         } else if (kind === 'heal') {
-          this.battle('heal', { volume: 0.35 });
+          // the common heal sound (ON_MODIFIER_HEAL) — not for a heal flagged continuous (e[5] 1: a heal ability with
+          // `_isCont`, 白面鸮 / 医疗探机): Entity.OnAppliedModifier sounds it only without IS_CONTINUOUS
+          if (e[5] !== 1) this.battle('heal', { volume: 0.35 });
           const hu = e[3] != null ? this.units.get(e[3]) : null;
           if (hu) this._healImpact(hu, e[1], e[3], now);
           // 2026-11-13: 结城理 S1 俄耳甫斯's heal — its hit effect makoto_skill_01_heal_01 on the ally, whose OnPlayAudioPlayer waits 0.5 s

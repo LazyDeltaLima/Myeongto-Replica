@@ -774,9 +774,14 @@ export function heal(battle, source, target, amount, opts = {}) {
   }
   // + the healer (null without one): the renderer plays a heal shot's hit effects on its ally by it
   // (2026-10-24) + its effect moments (fxField: a kit's `moment` key, owned by the healer)
+  // + `cont` 1 (6th field): a heal of a heal ability with `_isCont` (opts.cont, ai.js doHeal), flagged IS_CONTINUOUS — the
+  // client sounds no common heal sound for it (Entity.OnAppliedModifier; docs/rules/audio.md 「선발 소리 뱅크 커버리지」)
   if (actual >= 0.5 && !opts.silent) {
     const fx = fxField(opts.moment, source);
-    battle._ev(fx ? ['heal', target.id, Math.round(actual), source ? source.id : null, fx] : ['heal', target.id, Math.round(actual), source ? source.id : null]);
+    const ev = ['heal', target.id, Math.round(actual), source ? source.id : null];
+    if (fx || opts.cont) ev.push(fx ?? null);
+    if (opts.cont) ev.push(1);
+    battle._ev(ev);
   }
   return actual;
 }

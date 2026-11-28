@@ -1115,7 +1115,7 @@ export function chainHealNext(b, healer, prev, seen, opts = null) {
  * (乌啾 T1). `each(unit)`: every unit of the chain as it is healed, whether or not it lost HP.
  * @param {Battle} b @param {Unit} u @param {Unit} main @param {number} base the main unit's heal
  * @param {{ falloff?: number, count?: number, upScale?: number, free?: ((u: Unit) => unknown) | null, up?: ((u: Unit) => unknown) | null }} h
- *   the heal record (profile `heal`) @param {{ isSkill?: boolean } | undefined} hopts
+ *   the heal record (profile `heal`) @param {{ isSkill?: boolean, cont?: boolean } | undefined} hopts
  * @param {((unit: Unit) => void) | null} [each]
  */
 export function chainHealWalk(b, u, main, base, h, hopts, each = null) {
@@ -1154,7 +1154,9 @@ function doHeal(b, u, prof, t, skillOn = !!(u.skill && u.skill.active)) {
   if (h.elementHealRatio) reduceElement(t, atk * h.elementHealRatio * (sc && Number.isFinite(sc.ep) ? sc.ep : 1));
   // `isSkill`: a skill's heal (its profile at the attack), for a 'heal' handler that scales by it when the shot lands
   // after the skill (莎草 巧思乍现's next heal: the barrier ×shield_scale_skill)
-  const hopts = prof.isSkill ? { isSkill: true } : undefined;
+  // `cont`: the attack ability's heals are flagged continuous (`_isCont`, data attackAnim `cont`): no common heal sound
+  const cont = !!attackRecordOf(u)?.cont;
+  const hopts = prof.isSkill || cont ? { ...(prof.isSkill ? { isSkill: true } : null), ...(cont ? { cont: true } : null) } : undefined;
   if (h.mode === 'chain' && h.free) chainHealWalk(b, u, t, amount, h, hopts);
   else b.heal(u, t, amount, hopts);
   if (h.mode === 'chain' && !h.free) {
