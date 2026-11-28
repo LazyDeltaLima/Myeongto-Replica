@@ -6126,6 +6126,78 @@
    }
   ]
  },
+ "char_134_ifrit": {
+  "modes": [
+   "Default"
+  ],
+  "proj": [
+   []
+  ],
+  "cast": [
+   [
+    "ifrit_attack_01_start"
+   ]
+  ],
+  "hit": [
+   [
+    "common_firemagic_hit_01"
+   ]
+  ],
+  "trail": [
+   []
+  ],
+  "attach": [
+   []
+  ],
+  "castOpt": [
+   {
+    "ifrit_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   }
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "common_ignite_attack"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [
+     "ifrit_skill_02_start",
+     "ifrit_skill_02_trail"
+    ],
+    "castLoop": [
+     "ifrit_skill_02_range"
+    ],
+    "buff": [],
+    "target": [
+     "common_firemagic_hit_01"
+    ],
+    "targetBuff": [
+     "buff_burn"
+    ]
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "ifrit_skill_03_buff"
+    ],
+    "target": [],
+    "targetBuff": [],
+    "channel": [
+     "ifrit_skill_03_start"
+    ]
+   }
+  ]
+ },
  "char_135_halo": {
   "modes": [
    "Default",
@@ -12597,6 +12669,393 @@
    "lionhd_skill_02_range"
   ]
  },
+ "char_377_gdglow": {
+  "modes": [
+   "Default",
+   "S1",
+   "S2",
+   "S3"
+  ],
+  "proj": [
+   [
+    "projectile_chr_gdglow",
+    "projectile_chr_gdglow_funnel"
+   ],
+   [
+    "projectile_chr_gdglow_s1",
+    "projectile_chr_gdglow_funnel_s1_2",
+    "projectile_chr_gdglow_funnel_s1_1"
+   ],
+   [
+    "projectile_chr_gdglow_s2",
+    "projectile_chr_gdglow_funnel_s2_1",
+    "projectile_chr_gdglow_funnel_s2_2"
+   ],
+   [
+    "projectile_chr_gdglow_funnel_s3_1",
+    "projectile_chr_gdglow_funnel_s3_3",
+    "projectile_chr_gdglow_funnel_s3_2"
+   ]
+  ],
+  "cast": [
+   [
+    "gdglow_attack_start_01"
+   ],
+   [],
+   [
+    "gdglow_skill_02_start_01"
+   ],
+   []
+  ],
+  "hit": [
+   [
+    "gdglow_hit_01"
+   ],
+   [
+    "gdglow_hit_01"
+   ],
+   [
+    "gdglow_hit_01"
+   ],
+   []
+  ],
+  "trail": [
+   [
+    "gdglow_attack_trail_01"
+   ],
+   [
+    "gdglow_attack_trail_01"
+   ],
+   [
+    "gdglow_skill_02_trail_01"
+   ],
+   []
+  ],
+  "attach": [
+   [
+    "gdglow_token_01"
+   ],
+   [],
+   [],
+   []
+  ],
+  "castOpt": [
+   {
+    "gdglow_attack_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {},
+   {
+    "gdglow_skill_02_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {}
+  ],
+  "funnels": [
+   [
+    {
+     "idle": [
+      "gdglow_token_01"
+     ]
+    },
+    {
+     "proj": "projectile_chr_gdglow_funnel",
+     "from": 6,
+     "trail": [
+      "gdglow_token_attack_trail_01"
+     ],
+     "hit": [
+      "gdglow_hit_01"
+     ],
+     "speed": 10.0
+    }
+   ],
+   [
+    {
+     "idle": [
+      "gdglow_token_skill_01"
+     ],
+     "hide": [
+      "gdglow_token_hide_01"
+     ],
+     "show": [
+      "gdglow_token_hide_01"
+     ],
+     "proj": "projectile_chr_gdglow_funnel_s1_1",
+     "from": 2,
+     "wait": 1,
+     "trail": [],
+     "hit": [],
+     "lock": 1,
+     "attach": 1,
+     "seq": [
+      [
+       "gdglow_token_hit_L_01"
+      ],
+      [
+       "gdglow_token_hit_L_02"
+      ],
+      [
+       "gdglow_token_hit_R_01"
+      ],
+      [
+       "gdglow_token_hit_R_02"
+      ]
+     ]
+    },
+    {
+     "idle": [
+      "gdglow_token_skill_02"
+     ],
+     "hide": [
+      "gdglow_token_hide_02"
+     ],
+     "show": [
+      "gdglow_token_hide_02"
+     ],
+     "proj": "projectile_chr_gdglow_funnel_s1_2",
+     "from": 2,
+     "wait": 1,
+     "trail": [],
+     "hit": [],
+     "lock": 1,
+     "attach": 1,
+     "seq": [
+      [
+       "gdglow_token_hit_L_01"
+      ],
+      [
+       "gdglow_token_hit_L_02"
+      ],
+      [
+       "gdglow_token_hit_R_01"
+      ],
+      [
+       "gdglow_token_hit_R_02"
+      ]
+     ]
+    }
+   ],
+   [
+    {
+     "idle": [
+      "gdglow_token_skill_01"
+     ],
+     "hide": [
+      "gdglow_token_hide_01"
+     ],
+     "show": [
+      "gdglow_token_hide_01"
+     ],
+     "proj": "projectile_chr_gdglow_funnel_s2_1",
+     "from": 2,
+     "wait": 1,
+     "trail": [],
+     "hit": [],
+     "seq": [
+      [
+       "gdglow_token_hit_L_01"
+      ],
+      [
+       "gdglow_token_hit_L_02"
+      ],
+      [
+       "gdglow_token_hit_R_01"
+      ],
+      [
+       "gdglow_token_hit_R_02"
+      ]
+     ],
+     "attach": 1,
+     "lock": 1
+    },
+    {
+     "idle": [
+      "gdglow_token_skill_02"
+     ],
+     "hide": [
+      "gdglow_token_hide_02"
+     ],
+     "show": [
+      "gdglow_token_hide_02"
+     ],
+     "proj": "projectile_chr_gdglow_funnel_s2_2",
+     "from": 2,
+     "wait": 1,
+     "trail": [],
+     "hit": [],
+     "attach": 1,
+     "seq": [
+      [
+       "gdglow_token_hit_L_01"
+      ],
+      [
+       "gdglow_token_hit_L_02"
+      ],
+      [
+       "gdglow_token_hit_R_01"
+      ],
+      [
+       "gdglow_token_hit_R_02"
+      ]
+     ],
+     "lock": 1
+    }
+   ],
+   [
+    {
+     "idle": [
+      "gdglow_token_skill_01"
+     ],
+     "hide": [
+      "gdglow_token_hide_01"
+     ],
+     "show": [
+      "gdglow_token_hide_01"
+     ],
+     "proj": "projectile_chr_gdglow_funnel_s3_1",
+     "from": 2,
+     "wait": 1,
+     "trail": [],
+     "hit": [],
+     "lock": 1,
+     "attach": 1,
+     "seq": [
+      [
+       "gdglow_token_hit_L_01"
+      ],
+      [
+       "gdglow_token_hit_L_02"
+      ],
+      [
+       "gdglow_token_hit_R_01"
+      ],
+      [
+       "gdglow_token_hit_R_02"
+      ]
+     ]
+    },
+    {
+     "idle": [
+      "gdglow_token_skill_02"
+     ],
+     "hide": [
+      "gdglow_token_hide_02"
+     ],
+     "show": [
+      "gdglow_token_hide_02"
+     ],
+     "proj": "projectile_chr_gdglow_funnel_s3_2",
+     "from": 2,
+     "wait": 1,
+     "trail": [],
+     "hit": [],
+     "lock": 1,
+     "seq": [
+      [
+       "gdglow_token_hit_L_01"
+      ],
+      [
+       "gdglow_token_hit_L_02"
+      ],
+      [
+       "gdglow_token_hit_R_01"
+      ],
+      [
+       "gdglow_token_hit_R_02"
+      ]
+     ],
+     "attach": 1
+    },
+    {
+     "idle": [
+      "gdglow_token_skill_03"
+     ],
+     "hide": [
+      "gdglow_token_hide_03"
+     ],
+     "show": [
+      "gdglow_token_hide_03"
+     ],
+     "proj": "projectile_chr_gdglow_funnel_s3_3",
+     "from": 2,
+     "wait": 1,
+     "trail": [],
+     "hit": [],
+     "seq": [
+      [
+       "gdglow_token_hit_L_01"
+      ],
+      [
+       "gdglow_token_hit_L_02"
+      ],
+      [
+       "gdglow_token_hit_R_01"
+      ],
+      [
+       "gdglow_token_hit_R_02"
+      ]
+     ],
+     "attach": 1,
+     "lock": 1
+    }
+   ]
+  ],
+  "skillMode": [
+   1,
+   2,
+   3
+  ],
+  "switchTo": [
+   [
+    1
+   ],
+   [
+    2
+   ],
+   [
+    3
+   ]
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "common_ignite_attack",
+     "gdglow_weapon_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "gdglow_weapon_02",
+     "gdglow_skill_02_buff_front_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "gdglow_skill_03_buff_01",
+     "gdglow_weapon_02"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
  "char_381_bubble": {
   "modes": [
    "Default",
@@ -18714,6 +19173,252 @@
     "castLoop": [],
     "buff": [
      "udflow_skill_02_buff_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_4138_narant": {
+  "modes": [
+   "Default",
+   "S1",
+   "S2",
+   "S2[Down]",
+   "S3",
+   "S3[Down]"
+  ],
+  "proj": [
+   [
+    "projectile_chr_narant"
+   ],
+   [
+    "projectile_chr_narant_s1"
+   ],
+   [
+    "projectile_chr_narant_s2"
+   ],
+   [
+    "projectile_chr_narant_s2"
+   ],
+   [
+    "projectile_chr_narant_s3"
+   ],
+   [
+    "projectile_chr_narant_s3"
+   ]
+  ],
+  "cast": [
+   [
+    "narant_attack_01_start"
+   ],
+   [
+    "narant_skill_01_start_01"
+   ],
+   [
+    "narant_skill_02_start_01"
+   ],
+   [
+    "narant_skill_02_start_01"
+   ],
+   [
+    "narant_skill_03_start_01"
+   ],
+   [
+    "narant_skill_03_start_01"
+   ]
+  ],
+  "hit": [
+   [
+    "narant_attack_01_hit"
+   ],
+   [
+    "narant_skill_01_hit_01"
+   ],
+   [
+    "narant_skill_02_hit_01"
+   ],
+   [
+    "narant_skill_02_hit_01"
+   ],
+   [
+    "narant_skill_03_hit_01"
+   ],
+   [
+    "narant_skill_03_hit_01"
+   ]
+  ],
+  "trail": [
+   [
+    "narant_attack_01_trail"
+   ],
+   [
+    "narant_skill_01_trail_01"
+   ],
+   [
+    "narant_skill_02_trail_01"
+   ],
+   [
+    "narant_skill_02_trail_01"
+   ],
+   [
+    "narant_skill_03_trail_01"
+   ],
+   [
+    "narant_skill_03_trail_01"
+   ]
+  ],
+  "attach": [
+   [],
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "castOpt": [
+   {
+    "narant_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "narant_skill_01_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "narant_skill_02_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "narant_skill_02_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "narant_skill_03_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "narant_skill_03_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   }
+  ],
+  "hitGroups": [
+   null,
+   null,
+   null,
+   null,
+   {
+    "g": [
+     [
+      "narant_skill_03_hit_01"
+     ],
+     [
+      "narant_skill_03_hit_03"
+     ],
+     [
+      "narant_skill_03_hit_02"
+     ]
+    ],
+    "base": [],
+    "shots": [
+     [
+      "narant_skill_03_trail_01"
+     ],
+     [
+      "narant_skill_03_trail_02"
+     ],
+     [
+      "narant_skill_03_trail_02"
+     ]
+    ]
+   },
+   {
+    "g": [
+     [
+      "narant_skill_03_hit_01"
+     ],
+     [
+      "narant_skill_03_hit_03"
+     ],
+     [
+      "narant_skill_03_hit_02"
+     ]
+    ],
+    "base": [],
+    "shots": [
+     [
+      "narant_skill_03_trail_01"
+     ],
+     [
+      "narant_skill_03_trail_02"
+     ],
+     [
+      "narant_skill_03_trail_02"
+     ]
+    ]
+   }
+  ],
+  "switchTo": [
+   [],
+   [
+    2,
+    3
+   ],
+   [
+    4,
+    5
+   ]
+  ],
+  "downMode": [
+   0,
+   1,
+   3,
+   3,
+   5,
+   5
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "narant_skill_01_buff_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "narant_skill_02_buff_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "narant_skill_03_buff_01"
     ],
     "target": [],
     "targetBuff": []
@@ -25954,6 +26659,123 @@
     "buff": [
      "aroma_skill_02_range_01",
      "aroma_skill_02_buff_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_450_necras": {
+  "modes": [
+   "Default",
+   "S3"
+  ],
+  "proj": [
+   [
+    "projectile_chr_necras"
+   ],
+   [
+    "projectile_chr_necras_s3"
+   ]
+  ],
+  "cast": [
+   [
+    "necras_attack_start_01"
+   ],
+   [
+    "necras_skill_03_start_02",
+    "necras_skill_03_start_03"
+   ]
+  ],
+  "hit": [
+   [
+    "necras_attack_hit_01"
+   ],
+   [
+    "necras_skill_03_hit_01"
+   ]
+  ],
+  "trail": [
+   [
+    "necras_attack_trail_01"
+   ],
+   []
+  ],
+  "attach": [
+   [],
+   []
+  ],
+  "castOpt": [
+   {
+    "necras_attack_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   },
+   {
+    "necras_skill_03_hit_01": {
+     "s": 4,
+     "e": 3,
+     "o": 1,
+     "t": 3
+    },
+    "necras_skill_03_start_02": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    },
+    "necras_skill_03_start_03": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   }
+  ],
+  "start": "necras_birth_01",
+  "skillMode": [
+   null,
+   null,
+   1
+  ],
+  "switchTo": [
+   [],
+   [],
+   [
+    1
+   ]
+  ],
+  "skills": [
+   {
+    "cast": [
+     "necras_skill_01_start_01"
+    ],
+    "castLoop": [],
+    "buff": [],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [
+     "necras_skill_02_start_01"
+    ],
+    "castLoop": [],
+    "buff": [
+     "necras_skill_02_buff_01"
+    ],
+    "target": [
+     "necras_skill_02_hit_01"
+    ],
+    "targetBuff": [
+     "buff_sleep"
+    ]
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "necras_skill_03_buff_01",
+     "necras_skill_03_buff_02"
     ],
     "target": [],
     "targetBuff": []

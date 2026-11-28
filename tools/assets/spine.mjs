@@ -171,8 +171,15 @@ const clipOf = (loop, via) => (via ? { begin: null, loop, end: null, via } : { b
  * - 凯尔希·思衡托's 战术锚点 (token_10068_kalts2_mtship): its Start / Idle / Die clips hide its one attachment (the official
  *   battle shows the anchor through other means), so it would be an empty tile; it stays on the 0 s Default pose, the
  *   skeleton's own white anchor mark, and fades out as it goes [ASSUMED] (upstream's fix).
+ * - 死芒's 悲叹的仆役 (token_10043_necras_skeltn): its prefab's Default mode (the normal form) swaps Born / Idle / Die / Stun for
+ *   Start_2 / Idle_2 / Die_2 / Stun_2 (`_replaceAnimPairs`) and attacks with `_animKey` Attack_2; the unnumbered set is the
+ *   special form's (mode Dragon), the Skill_* channel its 怨火缠身 (mode Skill). The view draws the normal form; the other two
+ *   modes are not drawn as forms yet (anim_keys.py reads the modes of web token models only).
  */
 export const LOCAL_SPINE_ROLES = Object.freeze({
+  token_10043_necras_skeltn: {
+    idle: 'Idle_2', deploy: 'Start_2', attack: clipOf('Attack_2'), stun: clipOf('Stun_2'), die: 'Die_2',
+  },
   token_10068_kalts2_mtship: {
     idle: 'Default', deploy: 'Default', attack: clipOf('Default', 'idle'), skill: { ...clipOf('Default', 'attack'), index: 0, idle: null },
     die: null,

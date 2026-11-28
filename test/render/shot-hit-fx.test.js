@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const MODES = JSON.parse(readFileSync(path.join(ROOT, 'tools/assets/local-char-modes.json'), 'utf8'));
 const B = 'char_1040_blaze2';
 
-test('extracted: the hits of an emitter beside a shooting ability are castOpt t 3 — 烛煌 S3, 录武官, 能天使 S2 / S3 only', () => {
+test('extracted: the hits of an emitter beside a shooting ability are castOpt t 3 — 烛煌 S3, 录武官, 能天使 S2 / S3, 死芒 S3 only', () => {
   const got = [];
   for (const [id, m] of Object.entries(MODES)) {
     if (id === '$comment') continue;
@@ -25,6 +25,7 @@ test('extracted: the hits of an emitter beside a shooting ability are castOpt t 
     'char_103_angel/S2-3/angle_attack_02_hit',
     'char_1040_blaze2/S3/blaze2_skill_03_hit', 'char_1040_blaze2/S3/blaze2_skill_03_hit_02',
     'char_4196_reckpr/Default/reckpr_attack_hit',
+    'char_450_necras/S3/necras_skill_03_hit_01',
   ]);
   assert.deepEqual(MODES[B].castOpt[3].blaze2_skill_03_hit, { s: 4, e: 3, o: 1, t: 3 });
   // the Default shot's hit is its projectile's (_effectsWhenHit): at the hit, as before

@@ -12,10 +12,10 @@ const OP = 'char_136_hsguma';
 const settle = () => new Promise((r) => setTimeout(r, 20));
 const MODES_FILE = new URL('../../public/assets/local/fx/modes.json', import.meta.url);
 
-test('the extraction reads 星熊 S3\'s emitter as her `channel`, and only hers in the pool', { skip: !existsSync(MODES_FILE) }, () => {
+test('the extraction reads 星熊 S3\'s emitter as her `channel`, and 伊芙利特 S3\'s (灼地) the same way — only those in the pool', { skip: !existsSync(MODES_FILE) }, () => {
   const modes = JSON.parse(readFileSync(MODES_FILE, 'utf8'));
   const got = Object.entries(modes).flatMap(([id, m]) => (m.skills || []).flatMap((s, i) => (s?.channel ? [[id, i, s.channel]] : [])));
-  assert.deepEqual(got, [[OP, 2, [NAME]]]);
+  assert.deepEqual(got, [['char_134_ifrit', 2, ['ifrit_skill_03_start']], [OP, 2, [NAME]]]);
 });
 
 test('a channel effect is no activation effect, though its name is a `_start`', () => {

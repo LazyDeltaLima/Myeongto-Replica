@@ -50,6 +50,10 @@ const DUMMY_HP = 'the dummies keep 1e9 HP';
 const SPINE = 'a Spine event of her model, and the runs draw none; the stand-in for a model without events (audio.js _spineStrike) takes only Attack_<n> / Skill_<k>_<n> values';
 
 export const OUT_OF_REACH = {
+  char_450_necras: {
+    // 死芒 (2026-11-29): S3's mode attack (Modes/S3 _allowNoTarget) is the kit's own strike pair (op-necras.js S3 strike)
+    'ON_ABILITY_ON.char_450_necras.attack.1': 'gap: S3 冠死以冕\'s two strikes are the kit\'s own, not her mode attack; its ON bank is not sounded yet',
+  },
   char_4230_mcnist: {
     'ON_CUSTOM_TRIGGER.mcnist_s_2_shield': 'the break of an S2 屏障 (audio.js shieldBreak → mcnist:s2shield), and no dummy deals damage',
   },

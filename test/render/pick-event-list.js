@@ -80,4 +80,18 @@ export const PICK_EVENTS = Object.freeze({
   'mcnist|shield': "official: S2's 屏障 is mcnist_s_2_shield, its mcnist_skill_02_buff_01 held by the status path (fxstatus.js KEY_FX); T2 生命方程's mcnist_t_2 has no effect of its own, so no barrier look either (KIT_NO_STAND_IN)",
   'slent2|shield': "stand-in: the generic barrier look; BLS-Y's 屏障 is stage 3, not in 规程",
   'hbound|dodge': "stand-in: the same miss mark as every other missed attack (T1 hit rate; standin-acsupo.js sends it too); no prefab of hers is named for it",
+  // 娜仁图亚·澄闪·死芒·伊芙利特 (2026-11-29): the generic looks until their official prefabs are wired (bundle fx-V)
+  'narant|dodge': 'stand-in: the same miss mark as every other missed attack (婀娜虚影); no prefab of hers is named for it',
+  'narant|bounce': "stand-in: S1 旋刃's bounce flight, until wired (fx-V): the official look is the boomerang projectile's own trail",
+  'narant|aoe': "stand-in: S3 吞日's recall blast, until narant_s_3[AOE]'s narant_skill_03_slash_01 is wired (fx-V)",
+  'gdglow|drones': "official: fxgame.js droneFx draws her skill modes' funnels going out (gdglow_token_skill_01 … _03, modes.json funnels; fx golden diy-077)",
+  'gdglow|droneLock': 'stand-in: a drone locking its enemy, until wired (fx-V)',
+  'gdglow|drone': "official: fxgame.js droneFx draws each locked hit with her funnels' hit prefabs (gdglow_token_hit_L / R_0N)",
+  'gdglow|explode': "stand-in: 信标的愤怒's self-destruct blast, until gdglow_token_explosion_01 is wired (fx-V)",
+  'necras|summon': "official: flushDeploys draws the 悲叹的仆役's own token_necras_skeltn1_birth_01; `id` is the token, the stand-in off for her",
+  'necras|aoe': "stand-in: S1's strike of a summon made, S3's strikes and 怨火缠身's ticks, until wired (fx-V)",
+  'necras|grow': "stand-in: a 悲叹的仆役's upgrade (复燃 / S3), until necras_t_1[upgrade] / necras_upgrade_dragon are wired (fx-V)",
+  'necras|sleep': "stand-in: S2's linked sleep, until necras_s_2's buff_sleep / necras_skill_02_hit_01 are wired (fx-V)",
+  'ifrit|aoe': "stand-in: S2 炎爆's cast, until wired (fx-V)",
+  'ifrit|flame': "stand-in: S3 灼地's ticks, until her channel ifrit_skill_03_start and hits are wired (fx-V)",
 });

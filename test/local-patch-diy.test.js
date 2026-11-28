@@ -41,7 +41,9 @@ const PICKS = [...Object.values(CHAR), 'char_1052_kalts2', 'char_4231_clemnt', '
   'char_113_cqbw', 'char_4027_heyak', 'char_4228_closur', 'char_4246_dminon', 'char_4217_makoto',
   'char_1031_slent2', 'char_4088_hodrer', 'char_4230_mcnist',
   // 焰影苇草, 新约能天使 and 缇缇 (2026-11-14): 盟约 chess, 规程 picks only (test/content/diy_act2_chess_picks.test.js)
-  'char_1020_reed2', 'char_1041_angel2', 'char_4056_titi'];
+  'char_1020_reed2', 'char_1041_angel2', 'char_4056_titi',
+  // 娜仁图亚, 澄闪, 死芒, 伊芙利特 (2026-11-29): picks of both seasons
+  'char_4138_narant', 'char_377_gdglow', 'char_450_necras', 'char_134_ifrit'];
 /** The picks 盟约 offers: PICKS less its own chess (test/helpers/seasonPicks.js). */
 const HERE = seasonPicks(CHESS);
 const STONE = 'token_10064_wang_stone1';
@@ -66,7 +68,7 @@ const battle = (key, sk, r, c, extra = [], secs = 25) => {
 const POS = { wang: [11, 3], chen3: [10, 4], wisdel: [11, 4], oblvns: [10, 4], ascln: [10, 4] };
 
 describe('선발 picks on upstream 自选 (shared/local-diy.js, server/lobby.js welcome / room.diy, tools/build-data.mjs)', () => {
-  test('offered: the welcome\'s diyKitted is exactly the owner\'s forty-two in that order — the client picker (diyPool kitted) shows them only', async () => {
+  test('offered: the welcome\'s diyKitted is exactly the owner\'s forty-six in that order — the client picker (diyPool kitted) shows them only', async () => {
     const { Lobby } = await import('../server/lobby.js');
     assert.deepEqual([...LOCAL_DIY_PICKS], PICKS);
     const kitted = Lobby.prototype.welcomeInfo.call({}).diyKitted;
@@ -78,7 +80,7 @@ describe('선발 picks on upstream 自选 (shared/local-diy.js, server/lobby.js 
     assert.equal(isPrototypePick(DATA, 6, 'char_609_acguad'), false, 'a stand-in is no 自选 prototype here');
     assert.deepEqual(diyPool(6, { data: DATA, kitted: KITTED_CHARS }), HERE, 'diyPool with the whole kit list: still our picks');
     assert.equal(isLocalDiyPick('char_112_siege'), false);
-    assert.deepEqual(Object.keys(OPERATOR_KITS).sort(), [...PICKS].sort(), 'a kit (ops/op-<codename>.js) for each of the forty-two, no other');
+    assert.deepEqual(Object.keys(OPERATOR_KITS).sort(), [...PICKS].sort(), 'a kit (ops/op-<codename>.js) for each of the forty-six, no other');
   });
 
   test('accepted: room.diy keeps the five and drops anyone else (another owned 6★, a prototype, a reserve) — the seat never holds one', async () => {

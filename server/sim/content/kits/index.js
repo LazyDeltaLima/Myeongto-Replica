@@ -132,6 +132,10 @@ export const OPERATOR_KIT_FILES = Object.freeze([
   'op-reed2.js', // 焰影苇草, 新约能天使, 缇缇: 盟约 chess, 规程 picks only (their chess kits, the same builders)
   'op-angel2.js',
   'op-titi.js',
+  'op-narant.js',
+  'op-gdglow.js',
+  'op-necras.js',
+  'op-ifrit.js',
 ]);
 
 /**

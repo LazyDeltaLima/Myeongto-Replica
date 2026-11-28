@@ -88,6 +88,10 @@ test('the derived bonds of the data: each pick its core bonds or 协防 — 望 
     char_1031_slent2: ['emptyShip'],      // 淬羽赫默 协防 (哥伦比亚 / 莱茵生命 in no core bond)
     char_4088_hodrer: ['emptyShip'],      // 赫德雷 协防 (巴别塔)
     char_4230_mcnist: ['emptyShip'],      // 机械师 协防 (罗德岛 / 精英干员 / 哥伦比亚)
+    char_4138_narant: ['sargonShip'],     // 娜仁图亚 萨尔贡
+    char_377_gdglow: ['victoriaShip'],    // 澄闪 维多利亚
+    char_450_necras: ['victoriaShip'],    // 死芒 维多利亚 (维多利亚 / 塔拉)
+    char_134_ifrit: ['emptyShip'],        // 伊芙利特 协防 (哥伦比亚 / 莱茵生命)
   });
   assert.deepEqual(DATA.backups.diy.prototypes, { 5: [], 6: [] });
 });

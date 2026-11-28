@@ -226,7 +226,9 @@ def fins(rec):
 
 def put_fin_lives(ops, games):
     """Give each `fin` its projectile's life (enemy_projectiles.projectiles: the LIMITED `_lifeTime`), from the first client
-    that has the prefab; one no client has, or one without a life, stops the run (its channel would wait for nothing)."""
+    that has the prefab; one no client has, or one without a life, stops the run (its channel would wait for nothing). A
+    projectile whose life is the ability's blackboard value (`_getLifeTimeFromBB`, 死芒 S2) gets `lifeBB` instead: the
+    generator stops on it only where it needs a number (a closing channel, anim-keys.mjs keyRoles)."""
     left = [f for rec in ops.values() for f in fins(rec)]
     if not left:
         return
@@ -235,11 +237,15 @@ def put_fin_lives(ops, games):
         allp = ep.projectiles(Path(game))
         for f in left:
             p = allp.get(f['proj'])
-            if 'life' not in f and p and isinstance(p.get('life'), (int, float)) and p['life'] > 0:
+            if 'life' in f or 'lifeBB' in f or not p:
+                continue
+            if p.get('lifeBB'):
+                f['lifeBB'] = 1
+            elif isinstance(p.get('life'), (int, float)) and p['life'] > 0:
                 f['life'] = round(p['life'], 4)
-        if all('life' in f for f in left):
+        if all('life' in f or 'lifeBB' in f for f in left):
             return
-    raise SystemExit('anim_keys: no projectile life for ' + ', '.join(sorted({f['proj'] for f in left if 'life' not in f}))
+    raise SystemExit('anim_keys: no projectile life for ' + ', '.join(sorted({f['proj'] for f in left if 'life' not in f and 'lifeBB' not in f}))
                      + ' (a waiting channel ends with it: docs/rules/render.md 「스킬 끝 채널의 루프」)')
 
 

@@ -23,6 +23,11 @@ const SECS = 12;
 const FALLBACK_MAX = 6;
 /** The cases above it, what their fallback impacts are, and their most. An entry that no longer applies fails. */
 const REPEATED = Object.freeze({
+  // 娜仁图亚 / 澄闪 (自选, 2026-11-29): each boomerang / drone hit is a projectile's HIT of its own
+  'char_4138_narant S2': [8, "strikes: S2 恶魇's boomerang hit and its way back's hits"],
+  'char_4138_narant S3': [11, 'strikes: S3 吞日\'s three boomerangs per attack'],
+  'char_377_gdglow S1': [12, 'strikes: each skill drone hit (her funnels, one each attack interval) beside her own shot'],
+  'char_377_gdglow S2': [9, 'strikes: each skill drone hit (her funnels) beside her own shot'],
   'char_4009_irene S3': [10, 'strikes: the skill\'s run of slashes'],
   // (10: since its begin clip — skills.js _beginCast — the first slash comes as the skill starts, after the cast's 'skill' event)
   chess_char_6_19_b: [10, 'strikes: 锏 S3\'s run of slashes'],

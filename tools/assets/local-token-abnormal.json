@@ -425,6 +425,31 @@
    "held": [],
    "other": []
   },
+  "token_10043_necras_skeltn": {
+   "modes": [
+    "Default",
+    "Dragon",
+    "Skill"
+   ],
+   "held": [
+    {
+     "at": "Others/Direction/CommonAbilities/Ability0",
+     "buff": "skeltn_block_skill",
+     "flags": [
+      1,
+      12
+     ]
+    },
+    {
+     "at": "Others/Direction/CommonAbilities/Ability0",
+     "buff": "skeltn_heal_free",
+     "flags": [
+      7
+     ]
+    }
+   ],
+   "other": []
+  },
   "token_10050_monstr_prosts": {
    "modes": [
     "Route",

@@ -152,6 +152,19 @@ const UNPLAYED = {
   'mlyss_wtrman_s_3[effect]|token_10030_mlyss_wtrman_c1_skill_buff_01': 'cond',
   'bgsnow_s3[eff_up]|token_bgsnow_subbow_skill_03_buff_01_up': 'directional',          // 鸿雪 the typewriter's S3 copy
   'bgsnow_s3[eff_down]|token_bgsnow_subbow_skill_03_buff_01_down': 'directional',
+  // 娜仁图亚 S3's recall slash and 死芒's 悲叹的仆役 (upgrade, special form, 怨火缠身), 2026-11-29: kit events not wired to their template rows yet (bundle fx-V)
+  'narant_s_3[AOE]|narant_skill_03_slash_01': 'cond',
+  'necras_t_1[upgrade_mark]|token_necras_skeltn1_buff_01': 'cond',
+  'necras_t_1[upgrade]|token_necras_skeltn1_levelup_01': 'cond',
+  'necras_t_3|token_necras_skeltn1_range_01': 'unconditional',
+  'necras_t_4|token_necras_skeltn2_birth_01': 'cond',
+  'necras_dragon[one_shot_fx][core]|token_necras_skeltn2_buff_00': 'unconditional',
+  'necras_upgrade_dragon[vfx][2]|token_necras_skeltn2_buff_01_02': 'condOther',
+  'necras_upgrade_dragon[vfx]|token_necras_skeltn2_buff_01': 'condOther',
+  'necras_upgrade_dragon[vfx][2]|token_necras_skeltn2_buff_02_02': 'condOther',
+  'necras_upgrade_dragon[vfx]|token_necras_skeltn2_buff_02': 'condOther',
+  'necras_upgrade_dragon|token_necras_skeltn2_levelup_01': 'unconditional',
+  'necras_upgrade_dragon|token_necras_skeltn2_treat_01': 'unconditional',
 };
 
 const entries = () => [

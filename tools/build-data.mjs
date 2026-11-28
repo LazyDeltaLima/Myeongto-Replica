@@ -1665,10 +1665,12 @@ function enemyAsTokenStats(e) {
 const ABNORMAL_FLAGS = Object.freeze({
   7: 'healFree', 15: 'isolated',
   // the flags below are not `abnormal` effects: each is given, where this mode has it, by the summon's kit or rule
+  1: null,  // SP_RECOVER_STOPPED — the kits (死芒's 悲叹的仆役: its normal form only, its special form holds none — PRTS)
   3: null,  // BLOCK_FREE — a summon's block count is its stats' (blockCnt 0)
   5: null,  // INVINCIBLE — the kits (content/tokens.js COUNTDOWN_SUMMONS, the robrta / skadi2 / ulpia kits …; docs/SIM.md §3)
   6: null,  // UNDEADABLE — the kits (the 援军 states, 不死)
   8: null,  // UNBALANCE_IMMUNE — the sim has no 失衡
+  12: null, // SILENCED — the kits (死芒's 悲叹的仆役, as SP_RECOVER_STOPPED)
   18: null, // FORCE_DISARMED — the kits (the 援军 states)
   21: null, // ELEMENT_FREE_ALL — elemental damage to a summon is the kits' (铁钳号·原型机)
   27: null, // NOT_WITHDRAWABLE — a summon is never withdrawn by hand in this mode

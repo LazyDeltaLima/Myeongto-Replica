@@ -1564,6 +1564,25 @@
    "reset": 0,
    "state": 1
   },
+  "skchr_gdglow_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_gdglow_2": {
+   "ability": null,
+   "begin": "Skill2_Start",
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_gdglow_3": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
   "skchr_ghost2_1": {
    "ability": {
     "anim": "Skill_1",
@@ -2159,6 +2178,46 @@
    "begin": "Skill_2_Begin",
    "cls": "cast",
    "reset": 0,
+   "state": 1
+  },
+  "skchr_ifrit_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_ifrit_2": {
+   "ability": {
+    "anim": "Attack",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 0,
+    "max": 1,
+    "pre": 1.25,
+    "time": 1,
+    "wait": 0
+   },
+   "cls": "replace"
+  },
+  "skchr_ifrit_3": {
+   "ability": {
+    "anim": "",
+    "cd": 0,
+    "cdKey": "duration",
+    "chan": {
+     "begin": "Skill_2_Begin",
+     "end": "Skill_2_End",
+     "loop": "Skill_2_Loop"
+    },
+    "face": 2,
+    "max": -1,
+    "pre": 0,
+    "time": 1,
+    "wait": 1
+   },
+   "aim": 0,
+   "cls": "cast",
+   "reset": 1,
    "state": 1
   },
   "skchr_indigo_1": {
@@ -3068,6 +3127,28 @@
     }
    ]
   },
+  "skchr_narant_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_narant_2": {
+   "ability": null,
+   "begin": "Skill_2_Begin",
+   "beginDown": "Skill_Down_2_Begin",
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_narant_3": {
+   "ability": null,
+   "begin": "Skill_3_Begin",
+   "beginDown": "Skill_Down_3_Begin",
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
   "skchr_nearl2_1": {
    "ability": null,
    "cls": "cast",
@@ -3095,6 +3176,50 @@
    "cls": "cast",
    "reset": 0,
    "state": 0
+  },
+  "skchr_necras_1": {
+   "ability": {
+    "anim": "Skill_1",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 1,
+    "max": 1,
+    "pre": 0,
+    "time": 1,
+    "wait": 1
+   },
+   "aim": 0,
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_necras_2": {
+   "ability": {
+    "anim": "",
+    "cd": 0,
+    "cdKey": "duration",
+    "chan": {
+     "begin": "Skill_2_Begin",
+     "end": "Skill_2_End",
+     "loop": "Skill_2_Loop"
+    },
+    "face": 1,
+    "max": 1,
+    "pre": 0.63,
+    "time": 3,
+    "wait": 0
+   },
+   "aim": 0,
+   "cls": "cast",
+   "reset": 1,
+   "state": 1
+  },
+  "skchr_necras_3": {
+   "ability": null,
+   "begin": "Skill_3_Begin",
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
   },
   "skchr_nothin_1": {
    "ability": null,

@@ -175,6 +175,9 @@ def projectiles(C):
                 r['link'] = num(d['_linkDuration'])
             if '_lifeTime' in d and '_lifeTimeType' in d:
                 r['life'] = num(d['_lifeTime'])
+            if d.get('_getLifeTimeFromBB'):
+                # its life is a value of the casting ability's blackboard (死芒 S2's link: hit_duration), not `_lifeTime`
+                r['lifeBB'] = 1
             for k in ('_subProjectileKey', '_childProjectileKey'):
                 if isinstance(d.get(k), str) and d[k]:
                     r.setdefault('sub', []).append(d[k])

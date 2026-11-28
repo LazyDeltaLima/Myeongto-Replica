@@ -12,6 +12,48 @@
 // after they joined; the 涤火杰西卡 / 鸿雪 and 棘刺 ones (2026-11-04) the same day; the 结城理 ones (2026-11-12) the day after.
 
 export const UNSOUNDED = {
+  // 娜仁图亚·澄闪·死芒 (2026-11-29, picks of both seasons): their kits' sound moments not wired yet (the audio line of the pick bundle)
+  char_4138_narant: {
+    'ON_CUSTOM_TRIGGER.narant_projectile_comeback': "todo: 娜仁图亚's kit does not sound it yet",
+    'ON_PROJECTILE_STOP.projectile_chr_narant_s3': "todo: 娜仁图亚's kit does not sound it yet",
+  },
+  char_377_gdglow: {
+    'ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel': "todo: 澄闪's kit does not sound it yet",
+    'ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel_s1': "todo: 澄闪's kit does not sound it yet",
+    'ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_gdglow_funnel_s1': "todo: 澄闪's kit does not sound it yet",
+    'ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel_s2': "todo: 澄闪's kit does not sound it yet",
+    'ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_gdglow_funnel_s2': "todo: 澄闪's kit does not sound it yet",
+    'ON_PROJECTILE_STOP.projectile_chr_gdglow_funnel_s12_boom': "todo: 澄闪's kit does not sound it yet",
+    'ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel_s3': "todo: 澄闪's kit does not sound it yet",
+    'ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_gdglow_funnel_s3': "todo: 澄闪's kit does not sound it yet",
+    'ON_PROJECTILE_STOP.projectile_chr_gdglow_funnel_s3_boom': "todo: 澄闪's kit does not sound it yet",
+    'ON_ABILITY_ON.char_377_gdglow.attack_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_PROJECTILE_HIT.projectile_chr_gdglow_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_PROJECTILE_HIT.projectile_chr_gdglow_s1_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel_s1_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_gdglow_funnel_s1_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_ABILITY_START.skchr_gdglow_2_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_PROJECTILE_HIT.projectile_chr_gdglow_s2_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel_s2_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_gdglow_funnel_s2_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_PROJECTILE_STOP.projectile_chr_gdglow_funnel_s12_boom_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_ABILITY_START.skchr_gdglow_3_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel_s3_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_gdglow_funnel_s3_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+    'ON_PROJECTILE_STOP.projectile_chr_gdglow_funnel_s3_boom_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
+  },
+  char_450_necras: {
+    'ON_BUFF_START.necras_skill_2_begin': "todo: 死芒's kit does not sound it yet",
+    'ON_CUSTOM_TRIGGER.necras_skill_dot': "todo: 死芒's kit does not sound it yet",
+    'ON_CUSTOM_TRIGGER.necras_explode': "todo: 死芒's kit does not sound it yet",
+    'ON_CUSTOM_TRIGGER.necras_upgrade': "todo: 死芒's kit does not sound it yet",
+    'ON_ABILITY_START.token_10043_necras_skeltn.attack.1': "todo: 死芒's kit does not sound it yet",
+    'ON_ABILITY_HIT.token_10043_necras_skeltn.attack.1': "todo: 死芒's kit does not sound it yet",
+    'ON_ABILITY_START.token_10043_necras_skeltn.attack.2': "todo: 死芒's kit does not sound it yet",
+    'ON_ABILITY_ON.token_10043_necras_skeltn.attack.2': "todo: 死芒's kit does not sound it yet",
+    'ON_ABILITY_HIT.token_10043_necras_skeltn.attack.2': "todo: 死芒's kit does not sound it yet",
+  },
   // 新约能天使 (2026-11-14, a 规程 pick of 盟约's chess kits; its 盟约 chess the same). 焰影苇草's S3 spread
   // (projectile_chr_reed2_aoe_effect REACH) was wired 2026-11-17: kit key reed2:s3boom on the kit's fx scorchBurst
   char_1041_angel2: {

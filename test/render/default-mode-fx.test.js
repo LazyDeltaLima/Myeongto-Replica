@@ -28,6 +28,7 @@ test('extracted: the Default mode attach of every operator that has one', () => 
     char_344_beewax: ['beewax_buff_01_start'],      // Modes/Default itself: beewax_c_disarmed
     char_388_mint: ['mint_buff_01_range'],          // Default/Talent/1 AuraAbility `_effects`
     char_4013_kjera: ['kjera_token_default'],       // a drone's look (droneIdle)
+    char_377_gdglow: ['gdglow_token_01'],           // a drone's look (droneIdle)
     char_4040_rockr: ['rockr_token_01'],
     char_4054_malist: ['malist_drone'],
     char_4134_cetsyr: ['cetsyr_buff_01'],           // Default/Body/CommonAbility/Effect cetsyr_common_effect
