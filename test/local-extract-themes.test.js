@@ -65,6 +65,25 @@ print(json.dumps({'unknown': unknown, 'ignored': T.walk_gameobject(o2[1], o2, bo
     assert.deepEqual(r.ignored.rect.sizeDelta, [10, 20]);
   });
 
+  test('a RawImage keeps its own material: the level-up matte\'s base texture, its tiling, offset and mask', () => {
+    const r = py(`
+o = {}
+go(o, 1, 'matte', [2, 3]); rect(o, 2, 1)
+mono(o, 3, 42, {'m_Texture': P(0), 'm_UVRect': {'x': 0, 'y': 0, 'width': 1, 'height': 1}, 'm_Color': {'r': 1, 'g': 1, 'b': 1, 'a': 1}, 'm_Material': P(4)})
+o[4] = Obj(4, 'Material', {'m_Name': 'm_lvlup', 'm_SavedProperties': {
+    'm_TexEnvs': [['_BaseTex', {'m_Texture': P(5), 'm_Scale': {'x': 1, 'y': 0.8}, 'm_Offset': {'x': 0, 'y': 0.98}}],
+                  ['_Mask_Tex', {'m_Texture': P(6), 'm_Scale': {'x': 1, 'y': 1}, 'm_Offset': {'x': 0, 'y': 0}}]],
+    'm_Floats': [['_Dst', 1.0]], 'm_Colors': []}})
+o[5] = Obj(5, 'Texture2D', {'m_Name': 'matte_grad'}); o[6] = Obj(6, 'Texture2D', {'m_Name': 'mask_screen'})
+o2 = {}
+go(o2, 1, 'matte', [2, 3]); rect(o2, 2, 1)
+mono(o2, 3, 42, {'m_Texture': P(0), 'm_UVRect': {'x': 0, 'y': 0, 'width': 1, 'height': 1}, 'm_Color': {}, 'm_Material': {'m_FileID': 2, 'm_PathID': 9}})
+print(json.dumps({'raw': T.walk_gameobject(o[1], o, book, 'p')['raw'], 'ext': stops(lambda: T.walk_gameobject(o2[1], o2, book, 'p'))}))`);
+    assert.deepEqual(r.raw.material, { name: 'm_lvlup', fx: 1, blend: 'add', base: 'matte_grad', tile: [1, 0.8], offset: [0, 0.98], mask: 'mask_screen' },
+      'ui/shopArt.js ironLevelUp draws the matte from this material (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)');
+    assert.match(r.ext || '', /a RawImage material in another bundle/);
+  });
+
   test('a component type no reader takes stops the walk; CanvasRenderer does not', () => {
     const r = py(`
 o = {}

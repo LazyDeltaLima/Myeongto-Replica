@@ -23,6 +23,8 @@
 
 import { data, localAsset } from '../data.js';
 import { uiUrl } from './assetUrls.js';
+import { sampleClip, keptFrames, KEYFRAME_TOLERANCE } from './prefab/player.js';
+import { parseHex } from './prefab/color.js';
 
 /** CSS variable → web manifest ui key (`shopPanel/…`, `shopCard/…`). */
 const WEB = Object.freeze({
@@ -181,6 +183,141 @@ export function ironShopVars(pack) {
     if (typeof c === 'string' && /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(c)) vars.push(`${k}:${c}`);
   }
   return vars;
+}
+
+/** The upgrade box's level-up light: its node and the clip group_upgrade's controller (_upgradeAnim) plays on it. */
+const IRON_LEVEL_UP = Object.freeze({ prefab: 'shop/panel_shop_main', path: 'state_unfold/panel_unfold/root_layout/group_upgrade/fx_level_up' });
+
+/**
+ * @typedef {{ name?: string, blend?: string, fx?: number, base?: string, mask?: string, tile?: number[], offset?: number[] }} LvMaterial
+ * @typedef {{ name: string, style: string, frames: Keyframe[] }} LvLayer
+ * @typedef {{ ms: number, style: string, layers: LvLayer[] }} LvFx  ms: the clip's length; style: the light's own box in the level card
+ */
+
+/** `calc(var(--u) * n)` — the shop's prefab unit (css/shop-art.css). @param {number} n */
+const u = (n) => `calc(var(--u) * ${Number(n.toFixed(3))})`;
+
+/**
+ * Where a centre-anchored child sits in its parent's box (prefab units, CSS top-left): Unity's y points up.
+ * @param {number[]} parent [w, h] @param {import('./prefab/layout.js').PRect | undefined} rect
+ * @returns {{ left: number, top: number, w: number, h: number } | null} null for another anchoring
+ */
+function centred(parent, rect) {
+  const a = rect?.anchors;
+  if (!a?.min || !a.max || a.min[0] !== 0.5 || a.min[1] !== 0.5 || a.max[0] !== 0.5 || a.max[1] !== 0.5) return null;
+  const [w, h] = (rect?.sizeDelta || [0, 0]).map(Number);
+  const [x, y] = (rect?.anchoredPosition || [0, 0]).map(Number);
+  const [px, py] = (rect?.pivot || [0.5, 0.5]).map(Number);
+  return { left: parent[0] / 2 + x - px * w, top: parent[1] / 2 - y - (1 - py) * h, w, h };
+}
+
+/**
+ * The 乌萨斯齐心团 upgrade box's level-up light (`fx_level_up`): its controller plays `btn_upgrade_level_up` when the
+ * shop level rises after the box's first render (AutoChessBattleShopUpgradeView, 공식 클라에서 확인). One layer per
+ * child the browser can draw, each with keyframes sampled from the clip (ui/prefab/player.js sampleClip — the
+ * browser interpolates the kept frames linearly):
+ *  - a RawImage with an effect material (`matte`, m_lvlup): the base texture (matte_grad, clamped, tiled 1 × 0.8) as a
+ *    luminance mask, scrolled by the clip's `mat.texture1.offset.y`, cut by the material's alpha mask (mask_screen); its
+ *    colour × the clip's `mat.float1` (_Intensity) is the light, added like the other effect layers (mix-blend screen);
+ *  - an additive sprite (`add`, m_add): the colour through the sprite's alpha;
+ *  - a sprite with an effect material of no base (`frame`, m_lvlup_frame — _BaseTex_Channel 1, a normal blend): the
+ *    colour through the sprite's red channel [추정·엔진: the shader's channel switch read as 「red is the alpha」 — the
+ *    sprite is opaque, its red draws a frame];
+ *  - a sprite-less effect layer (`noise`, a dissolve on a noise texture of another bundle) is left out, as
+ *    ui/prefab/view.js leaves out every such layer.
+ * Null when the pack lacks the node, its clip or a texture a layer needs.
+ * @param {import('./prefab/view.js').Pack | null | undefined} pack @returns {LvFx | null}
+ */
+export function ironLevelUp(pack) {
+  if (!pack) return null;
+  if (!LV_CACHE.has(pack)) LV_CACHE.set(pack, buildLevelUp(pack));
+  return LV_CACHE.get(pack) || null;
+}
+/** @type {WeakMap<object, LvFx | null>} */
+const LV_CACHE = new WeakMap();
+
+/** ironLevelUp's work, once per pack. @param {import('./prefab/view.js').Pack} pack @returns {LvFx | null} */
+function buildLevelUp(pack) {
+  const doc = pack?.doc;
+  const node = findPath(doc?.prefabs?.[IRON_LEVEL_UP.prefab], IRON_LEVEL_UP.path);
+  const group = findPath(doc?.prefabs?.[IRON_LEVEL_UP.prefab], IRON_LEVEL_UP.path.replace(/\/[^/]+$/, ''));
+  const anim = /** @type {{ anims?: Record<string, { clip?: string }> }[] | undefined} */ (group?.scripts)
+    ?.map((s) => s?.anims?._upgradeAnim?.clip).find(Boolean);
+  const clip = anim ? doc?.clips?.[anim] : null;
+  if (!pack || !node || !clip) return null;
+  const size = (node.rect?.sizeDelta || [0, 0]).map(Number);
+  // the light in the upgrade box (group_upgrade, our .lvcard: its LayoutElement size)
+  const own = centred((group?.element?.pref || size).map(Number), node.rect);
+  if (!own) return null;
+  const { frames, tracks } = sampleClip(clip, node);
+  const T = KEYFRAME_TOLERANCE;
+  const offsetAt = (/** @type {number} */ i) => (frames ? i / frames : 0);
+  /** @type {LvLayer[]} */
+  const layers = [];
+  for (const c of node.children || []) {
+    const box = centred(size, c.rect);
+    if (!box || c.active === false) continue;
+    const tr = tracks.get(c) || {};
+    const raw = /** @type {{ color?: string, material?: LvMaterial } | undefined} */ (c.raw);
+    const img = c.image;
+    const m = /** @type {LvMaterial | undefined} */ (raw ? raw.material : img?.material);
+    const g = raw ? 'raw' : 'img';
+    /** @type {string[]} */
+    const css = [`left:${u(box.left)}`, `top:${u(box.top)}`, `width:${u(box.w)}`, `height:${u(box.h)}`];
+    let scroll = null;
+    if (raw && m?.base) {
+      const base = pack.texture(m.base);
+      const mask = m.mask ? pack.texture(m.mask) : '';
+      const tileY = Number(m.tile?.[1]) || 1;
+      if (!base || (m.mask && !mask) || tileY === 1) continue;
+      const layers2 = mask ? `url("${base}"), url("${mask}")` : `url("${base}")`;
+      css.push(`-webkit-mask-image:${layers2}`, `mask-image:${layers2}`, `mask-mode:${mask ? 'luminance, alpha' : 'luminance'}`,
+        `-webkit-mask-size:100% ${Number((100 / tileY).toFixed(3))}%${mask ? ', 100% 100%' : ''}`, `mask-size:100% ${Number((100 / tileY).toFixed(3))}%${mask ? ', 100% 100%' : ''}`,
+        `-webkit-mask-repeat:no-repeat`, `mask-repeat:no-repeat`, 'mix-blend-mode:screen');
+      if (mask) css.push('-webkit-mask-composite:source-in', 'mask-composite:intersect');
+      // the texture's top edge sits (1 − (1 − v) / tileY) of the box below the box's top for a v offset; as a mask-position
+      // percentage of (box − texture) — the texture is clamped (no repeat), so outside it nothing shows
+      const v0 = Number(m.offset?.[1]) || 0;
+      const vs = tr['mat.texture1.offset.y'] || null;
+      const pct = (/** @type {number} */ v) => Number((((1 - (1 - v) / tileY) / (1 - 1 / tileY)) * 100).toFixed(3));
+      scroll = Array.from({ length: frames + 1 }, (_, i) => pct(vs ? Number(vs[i]) : v0));
+      if (!vs) css.push(`mask-position:0 ${scroll[0]}%${mask ? ', 0 0' : ''}`, `-webkit-mask-position:0 ${scroll[0]}%${mask ? ', 0 0' : ''}`);
+    } else if (img?.sprite && !m?.fx) {
+      const url = pack.sprite(img.sprite, img.file || null);
+      if (!url) continue;
+      css.push(`-webkit-mask:url("${url}") 0 0 / 100% 100% no-repeat`, `mask:url("${url}") 0 0 / 100% 100% no-repeat`);
+      if (m?.blend === 'add' || /(^|_)add(_|$)/i.test(m?.name || '')) css.push('mix-blend-mode:screen');
+    } else if (img?.sprite && m?.fx && !m.base) {
+      const url = pack.sprite(img.sprite, img.file || null);
+      if (!url) continue;
+      css.push(`-webkit-mask:url("${url}") 0 0 / 100% 100% no-repeat luminance`, `mask:url("${url}") 0 0 / 100% 100% no-repeat luminance`);
+      if (m.blend === 'add') css.push('mix-blend-mode:screen');
+    } else continue;
+    const [r0, g0, b0, a0] = parseHex((raw ? raw.color : img?.color) || '#FFFFFF');
+    const ch = (/** @type {string} */ k, /** @type {number} */ base) => Array.from({ length: frames + 1 }, (_, i) => (tr[`${g}.${k}`] ? Number(tr[`${g}.${k}`][i]) : base));
+    const k = raw ? (tr['mat.float1'] || null) : null;
+    const k0 = raw ? Number(/** @type {{ matAnim?: { slot?: string, value?: number }[] }} */ (c).matAnim?.find((e) => e?.slot === 'float1')?.value ?? 1) : 1;
+    const gain = Array.from({ length: frames + 1 }, (_, i) => (k ? Number(k[i]) : k0));
+    const a = ch('a', a0).map((v) => Math.max(0, Math.min(1, v)));
+    const rgb = [ch('r', r0 / 255), ch('g', g0 / 255), ch('b', b0 / 255)].map((col) => col.map((v, i) => Math.max(0, Math.min(1, v * gain[i]))));
+    const channels = [{ v: a, eps: T.alpha }, ...rgb.map((v) => ({ v, eps: T.color }))];
+    if (scroll) channels.push({ v: scroll.map((p) => p / 100), eps: T.alpha });
+    const kept = keptFrames(channels, frames);
+    const tail = m?.mask && raw ? ', 0 0' : '';
+    layers.push({
+      name: c.name,
+      style: css.join(';'),
+      frames: kept.map((i) => {
+        /** @type {Keyframe} */
+        const f = { offset: offsetAt(i), opacity: String(Number(a[i].toFixed(4))), backgroundColor: `rgb(${rgb.map((col) => Math.round(col[i] * 255)).join(' ')})` };
+        if (scroll && tr['mat.texture1.offset.y']) { f.maskPosition = `0 ${scroll[i]}%${tail}`; f.webkitMaskPosition = `0 ${scroll[i]}%${tail}`; }
+        return f;
+      }),
+    });
+  }
+  if (!layers.length) return null;
+  const style = [`left:${u(own.left)}`, `top:${u(own.top)}`, `width:${u(own.w)}`, `height:${u(own.h)}`, node.mask?.rect ? 'overflow:hidden' : ''].filter(Boolean).join(';');
+  return { ms: Math.round((Number(clip.len) || 0) * 1000), style, layers };
 }
 
 /** A node under a prefab root by its path of names. @param {import('./prefab/layout.js').PNode | undefined} root @param {string} path */

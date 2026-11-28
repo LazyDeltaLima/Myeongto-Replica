@@ -402,6 +402,18 @@ def _resolve_refs(root, ctx):
     fix(root)
 
 
+def _material(tree, objects, what):
+    """A graphic's own material (m_Material): uic.material_info with its textures by name, None when it has the default.
+    ThemeError on one of another bundle."""
+    mat_file, mat_path = _pptr(tree.get('m_Material'))
+    if not mat_path:
+        return None
+    if mat_file or mat_path not in objects:
+        raise ThemeError(f'{what} material in another bundle ({mat_file}, {mat_path}): read it as the sprites are '
+                         '(Externals)')
+    return uic.material_info(_tree(objects[mat_path], 'material'), lambda p: _object_name(p, objects))
+
+
 def _image_info(tree, objects, book):
     """An Image (m_Sprite + m_Type): type, colour, fill, material, and the sprite with its own file (by the sprite object,
     so two sprites of one name keep their own pictures). None when the component is no Image."""
@@ -415,13 +427,9 @@ def _image_info(tree, objects, book):
         info['fillAmount'] = num(tree.get('m_FillAmount'))
         info['fillMethod'] = tree.get('m_FillMethod')
     info.update(uic.image_extras(tree))
-    mat_file, mat_path = _pptr(tree.get('m_Material'))
-    if mat_path:
-        if mat_file or mat_path not in objects:
-            raise ThemeError(f'an Image material in another bundle ({mat_file}, {mat_path}): read it as the sprites are '
-                             '(Externals)')
-        else:
-            info['material'] = uic.material_info(_tree(objects[mat_path], 'material'), lambda p: _object_name(p, objects))
+    material = _material(tree, objects, 'an Image')
+    if material:
+        info['material'] = material
     file_id, path_id = _pptr(tree.get('m_Sprite'))
     if file_id and path_id:
         # a sprite of another bundle (the shared UI atlases): named by its CAB and object, drawn by no theme file
@@ -492,8 +500,9 @@ def _clip_names(tree, objects):
     return names, external
 
 
-def _ui_component(node, ctree, script_id, ref, name_of, sprite_ref):
-    """The UI pieces past Image / Text (ui_components.py). True when ctree was one of them."""
+def _ui_component(node, ctree, script_id, ref, name_of, sprite_ref, objects=None):
+    """The UI pieces past Image / Text (ui_components.py). True when ctree was one of them. A RawImage keeps its own
+    material (the upgrade box's level-up matte samples its base texture through it; objects: the bundle's)."""
     font = uic.font_binding(ctree)
     if font:
         node['_font'] = font
@@ -522,6 +531,8 @@ def _ui_component(node, ctree, script_id, ref, name_of, sprite_ref):
         return True
     for key, value in (('spine', uic.spine_graphic(ctree, name_of)), ('raw', uic.raw_image(ctree, name_of))):
         if value is not None:
+            if key == 'raw' and objects is not None and (material := _material(ctree, objects, 'a RawImage')):
+                value['material'] = material
             node[key] = value
             return True
     if uic.is_particles(ctree):
@@ -633,7 +644,7 @@ def walk_gameobject(obj, objects, book, where, seen=None, depth=0, ctx=None):
                 node['text'] = text
             else:
                 script = _pptr(ctree.get('m_Script'))[1]
-                if not _ui_component(node, ctree, script, ref, name_of, sprite_ref) and script not in IGNORED_SCRIPTS:
+                if not _ui_component(node, ctree, script, ref, name_of, sprite_ref, objects) and script not in IGNORED_SCRIPTS:
                     fields = sorted(k for k in ctree if not k.startswith('m_'))
                     raise ThemeError(f'MonoBehaviour of script {script} no reader takes (fields {fields}); '
                                      'add a reader or an IGNORED_SCRIPTS line with the reason')

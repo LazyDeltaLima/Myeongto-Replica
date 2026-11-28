@@ -75,8 +75,8 @@ export const PREFAB_FIELDS = Object.freeze({
     softMaskable: 'the portrait under that soft mask: the same CSS mask',
     atlas: 'the shop card portrait\'s atlas image, its sprite set at run time: our card draws the operator\'s portrait',
     listOf: 'a list holder\'s item prefab (the shop slots, the card\'s bond rows): our shop builds its own cards and rows',
-    raw: 'a RawImage: the upgrade box\'s level-up matte, whose clip (btn_upgrade_level_up) is not played',
-    matAnim: 'that matte\'s material animation wrapper: not drawn, as above',
+    raw: 'a RawImage: the upgrade box\'s level-up matte is drawn by ui/shopArt.js ironLevelUp (its material\'s base texture as a scrolled mask); the card\'s same-chess glow (state_fx_triple) is not drawn yet',
+    matAnim: 'a RawImage\'s material animation wrapper: its slots are the clip\'s mat.* props, which ui/shopArt.js ironLevelUp reads from the clip (the wrapper\'s own values only as the start)',
   }),
   rect: Object.freeze({ anchors: true, pivot: true, sizeDelta: true, anchoredPosition: true }),
   image: Object.freeze({
@@ -84,7 +84,9 @@ export const PREFAB_FIELDS = Object.freeze({
     fillAmount: true, fillMethod: true, fillOrigin: true, clockwise: true, external: true, ppu: true,
     from: 'the bundle a borrowed sprite came from: the extractor copied it to `file`',
   }),
-  material: Object.freeze({ name: true, blend: true, fx: true, rgbCtrl: true, tint: true, base: true, mask: true, tile: true, speed: true, maskTile: true }),
+  material: Object.freeze({ name: true, blend: true, fx: true, rgbCtrl: true, tint: true, base: true, mask: true, tile: true, speed: true, maskTile: true,
+    offset: 'the base texture\'s offset: drawn only on the level-up matte (ui/shopArt.js ironLevelUp), whose clip moves it' }),
+  raw: Object.freeze({ tex: true, color: true, material: true, uv: 'a RawImage\'s UV rect: no drawn RawImage has one' }),
   text: Object.freeze({
     text: true, textId: true, font: true, fontSize: true, color: true, align: true, style: true, bestFit: true, minSize: true, maxSize: true,
     rich: 'rich text off: our text layer draws plain text anyway',
@@ -105,8 +107,7 @@ export const PREFAB_FIELDS = Object.freeze({
     alpha: true, active: true, ax: true, ay: true, sw: true, sh: true, scale: true, rot: true, euler: true, rz: true,
     'img.r': true, 'img.g': true, 'img.b': true, 'img.a': true, 'txt.r': true, 'txt.g': true, 'txt.b': true, 'txt.a': true,
     'raw.r': true, 'raw.g': true, 'raw.b': true, 'raw.a': true, maxw: true,
-    'mat.float1': 'the upgrade box\'s level-up matte intensity: that clip is not played',
-    'mat.texture1.offset.y': 'the same matte\'s texture scroll: that clip is not played',
+    'mat.float1': true, 'mat.texture1.offset.y': true,
   }),
 });
 
@@ -134,6 +135,8 @@ export function unknownPrefabFields(doc, names = DRAWN_PREFABS) {
       keys('rect', n.rect, at);
       keys('image', n.image, at);
       keys('material', n.image?.material, at);
+      keys('raw', n.raw, at);
+      keys('material', /** @type {{ material?: unknown } | undefined} */ (n.raw)?.material, at);
       keys('text', n.text, at);
       keys('mask', n.mask, at);
       keys('layout', n.layout, at);

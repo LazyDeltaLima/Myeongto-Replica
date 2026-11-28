@@ -5,7 +5,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { makePack } from '../../public/js/ui/prefab/view.js';
-import { ironShopVars, shopArt } from '../../public/js/ui/shopArt.js';
+import { ironShopVars, shopArt, ironLevelUp } from '../../public/js/ui/shopArt.js';
 
 const IRON = new URL('../../public/assets/local/themes/ac_n_iron/prefabs.json', import.meta.url);
 const LOCAL = new URL('../../data/local-assets.json', import.meta.url);
@@ -78,5 +78,29 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
         'the theme frame comes after (and so over) the default one');
       assert.doesNotMatch(shopArt(null).cls, /has-shop-iron/);
     } finally { data.get = get; }
+  });
+
+  test('the upgrade box\'s level-up light comes from fx_level_up and the clip its controller plays (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)', () => {
+    const p = pack();
+    const doc = /** @type {{ clips: Record<string, { len: number }> }} */ (/** @type {unknown} */ (p.doc));
+    const fx = ironLevelUp(p);
+    assert.ok(fx, 'the theme pack draws a level-up light');
+    assert.equal(fx.ms, Math.round(doc.clips.btn_upgrade_level_up.len * 1000), 'as long as group_upgrade\'s _upgradeAnim clip');
+    assert.deepEqual(fx.layers.map((l) => l.name), ['matte', 'add', 'frame'], 'noise (a dissolve on another bundle\'s texture) is left out');
+    const matte = /** @type {import('../../public/js/ui/shopArt.js').LvLayer} */ (fx.layers.find((l) => l.name === 'matte'));
+    assert.match(matte.style, /mask-image:url\("[^"]*matte_grad[^"]*"\), url\("[^"]*mask_screen[^"]*"\)/, 'the RawImage material\'s base texture (extractor: raw.material), cut by its mask');
+    assert.match(matte.style, /mask-mode:luminance, alpha/);
+    const pos = matte.frames.map((f) => String(f.maskPosition));
+    assert.equal(pos[0], '0 -430%, 0 0', 'offset.y 1.06 of a 0.8 tile: the gradient starts just under the box');
+    assert.notEqual(pos.at(-1), pos[0], 'the clip scrolls it');
+    assert.equal(matte.frames[0].backgroundColor, 'rgb(70 163 136)', 'raw colour × _Intensity at 0 s, from the clip');
+    for (const l of fx.layers) {
+      assert.equal(l.frames[0].offset, 0);
+      assert.equal(l.frames.at(-1)?.offset, 1);
+      assert.ok(l.frames.length < 40, `${l.name}: frames the straight line reproduces are dropped (${l.frames.length})`);
+      assert.doesNotMatch(JSON.stringify(l.frames), /var\(/, 'keyframes hold plain values');
+    }
+    assert.equal(ironLevelUp(p), fx, 'built once per pack');
+    assert.match(CSS, /\.lvcard__lvup\[hidden\] \{ display: none; \}/, 'idle, the light is hidden and nothing animates');
   });
 });

@@ -33,7 +33,7 @@ import { priceTone, mergeProgress, mergeTarget, shopBlockReason, chessLoadout, o
 import { chessPortraitUrl, itemIconUrl, profIconUrl, uiUrl, skillIconUrl, skillRecordIconUrl, moduleTypeIconUrl } from './assetUrls.js';
 import { skinArt, skinPic } from './skins.js';
 import { data } from '../data.js';
-import { shopArt, garrisonMarkUrl } from './shopArt.js'; // local patch: the official shop look (css/shop-art.css)
+import { shopArt, garrisonMarkUrl, ironLevelUp } from './shopArt.js'; // local patch: the official shop look (css/shop-art.css)
 import { RollFx } from './shopRollFx.js';
 import { hotkeyLabelOf } from './settings.js';
 import { t } from '../../../shared/i18n.js';
@@ -217,8 +217,37 @@ function SoldCard({ item = false }) {
   </div>`;
 }
 
-/** @param {{ shop: ShopState, reason: string | null, armed?: boolean, onTap: () => void }} props */
-function LevelCard({ shop, reason, armed = false, onTap }) {
+/** prefers-reduced-motion right now (the theme's light does not play then). */
+function reducedMotion() {
+  try { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+}
+
+/**
+ * The theme's level-up light over the upgrade box (shopArt.js ironLevelUp): played once when the level rises after the
+ * box's first render, as the official upgrade view does; hidden (nothing animating) the rest of the time.
+ * @param {{ fx: import('./shopArt.js').LvFx, lv: number }} props
+ */
+function LevelUpFx({ fx, lv }) {
+  const ref = useRef(/** @type {HTMLElement | null} */ (null));
+  const seen = useRef(0);
+  useEffect(() => {
+    const was = seen.current;
+    seen.current = lv;
+    const el = ref.current;
+    if (!el || !(was > 0 && lv > was) || reducedMotion() || typeof el.animate !== 'function') return undefined;
+    el.hidden = false;
+    const runs = [...el.children].map((c, i) => /** @type {HTMLElement} */ (c).animate(fx.layers[i]?.frames || [], { duration: fx.ms, fill: 'both' }));
+    let alive = true;
+    Promise.all(runs.map((a) => a.finished)).then(() => { if (alive) { el.hidden = true; runs.forEach((a) => a.cancel()); } }, () => {});
+    return () => { alive = false; runs.forEach((a) => a.cancel()); el.hidden = true; };
+  }, [lv, fx]);
+  return html`<span class="lvcard__lvup" ref=${ref} hidden aria-hidden="true" style=${fx.style}>
+    ${fx.layers.map((l) => html`<span class="lvcard__lvup-layer" data-layer=${l.name} style=${l.style}></span>`)}
+  </span>`;
+}
+
+/** @param {{ shop: ShopState, reason: string | null, armed?: boolean, onTap: () => void, fx?: import('./shopArt.js').LvFx | null }} props */
+function LevelCard({ shop, reason, armed = false, onTap, fx = null }) {
   const lv = shop?.level ?? 1;
   const max = lv >= (shop?.maxLevel ?? 6);
   const price = shop?.upgradePrice ?? 0;
@@ -232,6 +261,7 @@ function LevelCard({ shop, reason, armed = false, onTap }) {
     </span>
     <span class="lvcard__label">${max ? t('已满级') : armed ? t('确认升级') : t('升级')}</span>
     <kbd class="lvcard__key">${hotkeyLabelOf('levelUp')}</kbd>
+    ${fx ? html`<${LevelUpFx} fx=${fx} lv=${lv} />` : null}
   </button>`;
 }
 
@@ -331,12 +361,13 @@ const SPECIAL_ROLL_MS = 1400; // card_whole_refresh_special's particle_ctrl stay
  *   onFreeze: () => void, onDetail: OnDetail, onDetailClose?: () => void, onRefuse?: (reason: string) => void,
  *   barRef: unknown, reward?: RewardOffer | null, onReward: (idx: number) => void, onRewardLater?: () => void,
  *   onArm?: ((slot: { kind: string, id: string } | null) => void) | null,
- *   offBonds?: Set<string>|null, theme?: import('./prefab/view.js').Pack | null }} props — offBonds:
+ *   offBonds?: Set<string>|null, theme?: import('./prefab/view.js').Pack | null, themeStill?: boolean }} props — offBonds:
  *   the bonds this mode never activates (gameLogic modeOffBonds), struck through on the operator cards; theme: the match's
- *   official UI theme (乌萨斯齐心团), whose shop sprites shopArt hands to css/shop-art.css
+ *   official UI theme (乌萨斯齐心团), whose shop sprites shopArt hands to css/shop-art.css; themeStill: that theme's motion
+ *   is off (设置「主题动画」), so its level-up light does not play
  */
 export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollapse, onBuy, onLevel, onRefresh, onFreeze, onDetail, onDetailClose, onRefuse, barRef,
-  reward = null, onReward, onRewardLater, onArm = null, offBonds = null, theme = null }) {
+  reward = null, onReward, onRewardLater, onArm = null, offBonds = null, theme = null, themeStill = false }) {
   const shop = /** @type {ShopState} */ (priv?.shop || {});
   const slots = Array.isArray(shop.slots) ? shop.slots : [];
   // the slots in the server's display order (player/economy.js rollShop: the item on the left after a roll; a level-up's
@@ -435,6 +466,8 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
   }
 
   const art = shopArt(theme); // the official sprites (shopArt.js, css/shop-art.css)
+  // the theme's level-up light (shopArt.js ironLevelUp), only when its sprites dress the bar and its motion is on
+  const lvFx = theme && !themeStill && art.cls.includes('has-shop-iron') ? ironLevelUp(theme) : null; // cached per pack
   const hk = { refresh: hotkeyLabelOf('refresh'), freeze: hotkeyLabelOf('freeze') }; // the player's keys (设置 → 快捷键)
   return html`<section class=${cx('shopbar', frozen && 'is-frozen', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed', art.cls)} style=${art.style} ref=${barRef} aria-label=${t('调度中心')}>
     <div class="shopbar__tools">
@@ -452,7 +485,7 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
       </button>
     </div>
     <div class="shopbar__row">
-      <${LevelCard} shop=${shop} reason=${lvReason} armed=${armed === levelKey} onTap=${tapLevel} />
+      <${LevelCard} shop=${shop} reason=${lvReason} armed=${armed === levelKey} onTap=${tapLevel} fx=${lvFx} />
       ${showReward ? html`<${RewardCards} offer=${reward} priv=${priv} editable=${editable} onPick=${onReward} onDetail=${showDetail} onLater=${onRewardLater}
           armed=${armed} onTap=${tapCard} offBonds=${offBonds} rolled=${offerRolled} />`
         : html`<div key=${`roll${rolls}`} class=${cx('shopbar__cards', rolled && 'is-rolled')}>
