@@ -19,7 +19,7 @@ export const COND_GROUPS = Object.freeze({
   'char_4039_horn|BlockedMeleeAttack,RangedAttack,MeleeAttack': { plain: ['RangedAttack'], melee: 'MeleeAttack', others: { BlockedMeleeAttack: 'same: the melee child at a blocked enemy, the same bank' } },
   'char_4039_horn|BlockedRangedAttack,RangedAttack,SelfRangedAttack': { plain: ['RangedAttack'], others: { BlockedRangedAttack: 'same: only child 2 has banks', SelfRangedAttack: 'same: only child 2 has banks' } },
   'char_4042_lumen|Special,Common': { plain: ['Common'], others: { Special: 'signal: S3 at an ally with an abnormal status (kit swing hook)' } },
-  'char_4182_oblvns|RangedMulti,RangedAlways': { plain: ['RangedMulti'], others: { RangedAlways: 'none: the no-target fallback (its selector takes a tile); an attack of ours always has a target' } },
+  'char_4182_oblvns|RangedMulti,RangedAlways': { plain: ['RangedMulti'], others: { RangedAlways: 'key oblvns:talentBorn: 持续攻击 with no enemy in range (op-oblvns.js names it, \'atk\' 5th field) — no ability bank, its note\'s birth sounds its projectile\'s BORN by her mode (oblvns:<kind>Born)' } },
   'char_4202_haruka|AttackAndShield,ShieldOnly': { plain: ['AttackAndShield'], others: { ShieldOnly: 'signal: nothing to attack or heal, the attack is the bubble (fx shield `only`, audio.js)' } },
   'char_4207_branch|FirstAttack,AbilityName': { plain: ['AbilityName'], others: { FirstAttack: 'same: `first` picks it on the mode\'s first attack' } },
   'char_420_flamtl|Attack_T1+,Attack_T1,Attack': { plain: ['Attack'], others: { 'Attack_T1+': 'same: the sounds of Attack_T1, the swing names that one', Attack_T1: 'signal: on flamtl_t_1[evade], after a dodge (kit swing hook)' } },

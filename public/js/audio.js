@@ -381,6 +381,8 @@ export function statusSoundKey(key, sourceDef = null) {
   return STATUS_SOUNDS[key] ?? STATUS_SOUNDS[key.replace(/:\d+$/, '')] ?? SOURCE_STATUS_SOUNDS[/** @type {string} */ (sourceDef)]?.[key] ?? null;
 }
 
+/** 丰川祥子's note kinds whose birth has a BORN bank of its own (kitHitKey 'oblvnsNote', sfx.kit `oblvns:<kind>Born`). */
+const NOTE_BORN = new Set(['talent', 'piano', 'organ', 's3', 's3m']);
 /**
  * local patch: the `sfx.kit` key of a kit's skill hit (tools/assets/kit-sfx.mjs) for a battle.fx event, or null.
  * @param {string} fx the fx kind (b.ev ['fx', kind, x, y, extra])
@@ -448,7 +450,10 @@ export function kitHitKey(fx, ex, unitOf) {
     // same projectile, not a new one]
     case 'dash': return def(ex.id) === 'char_1015_aglna2' ? 'aglna2:s2fly' : null;
     case 'aglnaFlight': return ex.on !== 1 || def(ex.id) !== 'char_1015_aglna2' ? null : ex.signal === 'comeback' ? 'aglna2:restart' : 'aglna2:s3fly';
-    case 'oblvnsNote': return ex.e === 'hit' && typeof ex.m === 'string' ? `oblvns:${ex.m}` : null;
+    // 2026-11-28: a note's birth sounds its projectile's BORN where it has one — S3's organ notes (_s3_mag) and a 持续攻击 note
+    // (`b`: _talent, _s2_t, _s2_slow_t, _s3_phy); an attack's own note's BORN is its attack cue (S3's _s3_phy), or it has none
+    case 'oblvnsNote': return typeof ex.m !== 'string' ? null : ex.e === 'hit' ? `oblvns:${ex.m}`
+      : ex.e === 'born' && (ex.b === 1 || ex.m === 's3m') && NOTE_BORN.has(ex.m) ? `oblvns:${ex.m}Born` : null;
     case 'drone': {
       const u = unitOf(ex.id);
       // 2026-10-22: 洛洛 S2's released drone hitting (rockr_s_2[funnel_hit_audio] on its target: the _overload signal
@@ -561,6 +566,10 @@ const TALENT_ATTACK_KEYS = Object.freeze({
   char_1021_kroos2: Object.freeze({ 'T.1': Object.freeze(['kroos2:t1']) }),
   // 2026-11-07: 慕斯's 连击 — its ability's HIT at each of its two hits (no START / ON bank)
   char_185_frncat: Object.freeze({ 'T.1': Object.freeze(['frncat:t1hit']) }),
+  // 2026-11-28, docs/rules/audio.md 「선발 소리 뱅크 커버리지」 「토가와 사키코 음표의 탄생」: 丰川祥子's 持续攻击 — the attack group's
+  // RangedAlways child (no enemy in range), which has no ability bank: none of the attack's cues (RangedMulti's ON); her
+  // note's birth sounds its projectile's BORN (kitHitKey 'oblvnsNote' `b`)
+  char_4182_oblvns: Object.freeze({ RangedAlways: Object.freeze([]) }),
 });
 /**
  * 2026-10-30, docs/rules/audio.md 「재능·소환물 능력 소리」: the sfx.kit keys a talent ability sounds as its swing starts — sim

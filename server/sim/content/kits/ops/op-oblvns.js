@@ -103,7 +103,7 @@ export const OBLVNS_NOTE = NOTE;
 /** @typedef {keyof typeof NOTE} NoteMode */
 /**
  * @typedef {{ id: number, mode: NoteMode, x: number, y: number, dx: number, dy: number, age: number, state: string,
- *   target: Unit | null, seekT: number, outT: number, w: number, hit: (t: Unit, n: OblvnsNote) => unknown, fan: number }} OblvnsNote
+ *   target: Unit | null, seekT: number, outT: number, w: number, hit: (t: Unit, n: OblvnsNote) => unknown, fan: number, blank: boolean }} OblvnsNote
  */
 
 /** @type {KitFn} */
@@ -158,19 +158,20 @@ function sakiko(bb, chess, def) {
   /** @param {Battle} battle @param {Unit} unit @param {OblvnsNote} n @param {string} e @param {Record<string, unknown> | null} [extra] */
   const noteFx = (battle, unit, n, e, extra = null) => battle.fx('oblvnsNote', {
     x: n.x, y: n.y, id: unit.id, n: n.id, e, m: n.mode, a: Math.round((atan2(n.dy, n.dx) * 180) / Math.PI),
-    ...(n.target ? { t: n.target.id } : null), ...(n.w > 1 ? { w: n.w } : null), ...(n.fan ? { i: n.fan } : null), ...extra,
+    ...(n.target ? { t: n.target.id } : null), ...(n.w > 1 ? { w: n.w } : null), ...(n.fan ? { i: n.fan } : null), ...(n.blank ? { b: 1 } : null), ...extra,
   });
   /**
    * A new note from her position: `deg` its free-flight heading off her facing (default: random ±NOTE_ARC), `target`
-   * the attack's target (traced after the free flight), `hit(target)` its damage, `w` how many notes it stands for.
-   * @param {Battle} battle @param {Unit} unit @param {{ mode: NoteMode, target?: Unit  |  null, hit: (t: Unit, n: OblvnsNote) => unknown, w?: number, deg?: number  |  null, fan?: number }} opts
+   * the attack's target (traced after the free flight), `hit(target)` its damage, `w` how many notes it stands for, `blank`
+   * a 持续攻击 note (fx `b` 1: audio.js kitHitKey sounds its projectile's birth).
+   * @param {Battle} battle @param {Unit} unit @param {{ mode: NoteMode, target?: Unit  |  null, hit: (t: Unit, n: OblvnsNote) => unknown, w?: number, deg?: number  |  null, fan?: number, blank?: boolean }} opts
    */
-  const spawnNote = (battle, unit, { mode, target = null, hit, w = 1, deg = null, fan = 0 }) => {
+  const spawnNote = (battle, unit, { mode, target = null, hit, w = 1, deg = null, fan = 0, blank = false }) => {
     const [dr, dc] = dirVec(unit.dir);
     const off = ((deg ?? (battle.rng() * 2 - 1) * NOTE_ARC) * Math.PI) / 180;
     const base = atan2(dr, dc);
     const n = { id: ++noteSeq, mode, x: unit.x, y: unit.y, dx: cos(base + off), dy: sin(base + off), age: 0, state: 'free',
-      target: target && target.alive ? target : null, seekT: 0, outT: 0, w, hit, fan };
+      target: target && target.alive ? target : null, seekT: 0, outT: 0, w, hit, fan, blank };
     notesOf(unit).push(n);
     noteFx(battle, unit, n, 'born');
     return n;
@@ -327,11 +328,13 @@ function sakiko(bb, chess, def) {
           // the skill-applied profile (ai.js effectiveProfile — S3's atk_scale / hits / phys are a skill override; review
           // 2026-10-06: unit.profile is the base one, so S3 blank notes were 1 hit at 1.0 × ATK)
           const prof = battle.effectiveProfile(unit);
-          battle._ev(['atk', unit.id, null, prof.projectile || 'arrow']);   // the attack clip, no target
+          // the attack clip, no target; 'RangedAlways' (the 'atk' 5th field) names the attack group's child the client casts
+          // here — it has no ability bank, so audio.js sounds none of the attack's cues, only the note's birth (fx `b`)
+          battle._ev(['atk', unit.id, null, prof.projectile || 'arrow', 'RangedAlways']);
           // the cached ATK × attack scale of this attack; S2 organ: arts (its profile copy); S2 Fever / S3: two hits
           const atk = unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1);
           const type = prof.dmgType === 'arts' ? 'arts' : 'phys', hits = Math.max(1, num(prof.hits, 1));
-          spawnNote(battle, unit, { mode: modeOf(unit, true), w: hits, hit: (t) => {
+          spawnNote(battle, unit, { mode: modeOf(unit, true), w: hits, blank: true, hit: (t) => {
             const dm = prof.dmgMul;
             const cut = skillNoRangedCut && unit.skill?.active ? 1 : num(typeof dm === 'function' ? dm(battle, /** @type {ProfiledUnit} */ (unit), t) : dm, 1);
             for (let h = 0; h < hits && t.alive; h++) battle.dealDamage(unit, t, { amount: atk * cut, type, isAttack: true, tags: ['note', 'blankNote'] });

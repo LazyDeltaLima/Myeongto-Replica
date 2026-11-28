@@ -76,12 +76,6 @@ export const OUT_OF_REACH = {
     'ON_SPINE_EVENT_TRIGGER.char_1034_jesca2.skill_1': SPINE,
     'ON_SPINE_EVENT_TRIGGER.char_1034_jesca2.skill_3': SPINE,
   },
-  char_4182_oblvns: {
-    // T1 持续攻击: with no enemy in her range she plays a note at the tile she faces (op-oblvns.js; 'atk' with no target)
-    'ON_PROJECTILE_BORN.projectile_chr_oblvns_talent': 'gap: her 持续攻击 note (no enemy in range, no skill — reached after the dummies fall) sounds her RangedMulti attack cue p_atk_mjckyrdnt_h, not this birth (the attack group\'s RangedAlways child, test/audio-cond-group-list.js \'none\')',
-    'ON_PROJECTILE_BORN.projectile_chr_oblvns_s2_slow_t': 'S2\'s organ note with no enemy in her range (持续攻击 while S2 runs), and the dummies stand until S2 ends — when they fall, as the talent note above',
-    'ON_PROJECTILE_BORN.projectile_chr_oblvns_s3_mag': 'gap: S3\'s two organ notes of each attack (fx oblvnsNote born, m \'s3m\') sound nothing as they leave; only her attack\'s _s3_phy birth (mode 2 cue) sounds',
-  },
   char_1042_phatm2: {
     'ON_ABILITY_START.sktok_phatm2_encdool_2.extra.0': `the Boom of 本能的召唤: an enemy it lures reaches it (op-phatm2.js \`callBoom\`), and ${NO_MOVE}`,
   },

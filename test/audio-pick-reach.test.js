@@ -221,6 +221,11 @@ describe('every bank of a 선발 operator is reached by her own sounds', { skip:
     has('char_113_cqbw', 'ON_ABILITY_ON.sktok_cqbw_token');
     has('char_113_cqbw', 'ON_PROJECTILE_REACH.projectile_chr_cqbw_s3');
     has('char_113_cqbw', 'ON_PROJECTILE_HIT.projectile_chr_cqbw_s3');
+    // 丰川祥子's note births (docs/rules/audio.md 「선발 소리 뱅크 커버리지」 「토가와 사키코 음표의 탄생」): a 持续攻击 note after the
+    // dummies fall (Default; S2 left in organ), S3's organ notes
+    has('char_4182_oblvns', 'ON_PROJECTILE_BORN.projectile_chr_oblvns_talent');
+    has('char_4182_oblvns', 'ON_PROJECTILE_BORN.projectile_chr_oblvns_s2_slow_t');
+    has('char_4182_oblvns', 'ON_PROJECTILE_BORN.projectile_chr_oblvns_s3_mag');
   });
 
   test('the list names picks and banks that exist, in its grammar', () => {

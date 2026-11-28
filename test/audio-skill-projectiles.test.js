@@ -396,3 +396,98 @@ describe('W mine and D12 sounds', () => {
     });
   });
 });
+
+describe('丰川祥子 note births', () => {
+  const SAKIKO = (skillIndex) => ({ uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId: 'char_4182_oblvns', skillIndex, uniEquipId: null }, row: 10, col: 5 });
+  const ON = 'p_atk_mjckyrdnt_h.mp3', TALENT = 'p_atk_mjckyrdnt.mp3', ORGAN = 'p_atk_mjckyrdnt_p.mp3', S3 = 'p_atk_mjckyrdnt_r.mp3', S3START = 'p_atk_mjckyrdslnt.mp3';
+  const count = (fs, f) => fs.filter((x) => x === f).length;
+
+  test('the keys', () => {
+    for (const [k, n, f] of [['oblvns:talentBorn', 'talent', TALENT], ['oblvns:pianoBorn', 's2_t', S3], ['oblvns:organBorn', 's2_slow_t', ORGAN], ['oblvns:s3Born', 's3_phy', S3], ['oblvns:s3mBorn', 's3_mag', ORGAN]]) {
+      assert.equal(KIT_HIT_BANKS[k], `battle.ON_PROJECTILE_BORN.projectile_chr_oblvns_${n}`, k);
+      assert.equal(file(manifest.audio.sfx.kit[k]), f, `manifest ${k}`);
+    }
+    const of = () => ({ def: 'char_4182_oblvns' });
+    assert.equal(kitHitKey('oblvnsNote', { e: 'born', m: 's3m', id: 1 }, of), 'oblvns:s3mBorn', 'S3\'s organ notes, attack or not');
+    assert.equal(kitHitKey('oblvnsNote', { e: 'born', m: 'organ', b: 1, id: 1 }, of), 'oblvns:organBorn', 'a 持续攻击 note');
+    for (const m of ['base', 'piano', 'organ', 's3', 's1']) assert.equal(kitHitKey('oblvnsNote', { e: 'born', m, id: 1 }, of), null, `an attack's ${m} note: its attack cue`);
+    assert.equal(kitHitKey('oblvnsNote', { e: 'born', m: 's1', b: 1, id: 1 }, of), null, 'no BORN bank');
+  });
+
+  /** Her battle (skill `skillIndex`): per tick the note births and the files played; `cast` casts it, `clear` kills the dummies. */
+  async function sakikoField(skillIndex) {
+    const { makeBattle, enemyRec } = await import('./helpers/battleHarness.js');
+    const dummy = enemyRec({ key: 'e_d', hp: 1e9, speed: 0, mass: 0, def: 0, res: 0 });
+    const h = makeBattle({ defs: { enemies: { e_d: dummy } }, timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 }, captureNoisy: true, units: [SAKIKO(skillIndex)] });
+    h.step();
+    const u = h.unit(1);
+    assert.equal(u.def.charId, 'char_4182_oblvns');
+    for (const p of [[10, 6], [10, 7]]) h.spawn('e_d', { pos: p });
+    const a = manager();
+    a.setFieldUnits([...h.b.allyUnits, ...h.b.enemies].filter((x) => x.alive).map((x) => (x.side === 'enemy'
+      ? { id: x.id, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' }
+      : { id: x.id, kind: 'op', side: 'ally', spine: x.def.charId, skillIndex })));
+    /** @type {{ born: { m: string, b?: number }[], f: string[] }[]} */
+    const ticks = [];
+    const { onBattleClock } = await import('./helpers/audio-sweep.js');
+    const run = (secs, f) => onBattleClock((tick) => {
+      for (let i = 0, n = Math.round(secs / h.b.dt); i < n; i++) {
+        f?.();
+        h.step();
+        tick(ticks.length * h.b.dt);
+        a.ctx.currentTime = ticks.length * h.b.dt;
+        const ev = h.events.splice(0);
+        const from = a.played.length;
+        a.handleBattleEvents(ev);
+        ticks.push({ born: ev.filter((e) => e[0] === 'fx' && e[1] === 'oblvnsNote' && e[4]?.id === u.id && e[4].e === 'born').map((e) => e[4]), f: a.played.slice(from).map((p) => p.f) });
+      }
+    });
+    const cast = () => { if (!u.skill.active && !u.skill.activations) { u.skill.gainSp?.(999); u.skill.activate?.('test'); } };
+    const clear = () => { for (const e of h.enemies()) h.b.kill(e, u); };
+    return { h, u, ticks, run, cast, clear };
+  }
+
+  test('a 持续攻击 note sounds its birth and none of the attack\'s cues; an attack\'s note its ON', async () => {
+    const s = await sakikoField(0);
+    s.run(3);
+    const atk = s.ticks.filter((x) => x.born.some((n) => n.m === 'base'));
+    assert.ok(atk.length >= 2, `her attacks: ${atk.length}`);
+    for (const x of atk) assert.ok(count(x.f, ON) === 1 && !x.f.includes(TALENT), `an attack's note: its ON only — ${x.f}`);
+    s.clear();
+    s.run(4);
+    const blank = s.ticks.filter((x) => x.born.some((n) => n.m === 'talent'));
+    assert.ok(blank.length >= 2, `持续攻击 notes: ${blank.length}`);
+    for (const x of blank) {
+      assert.ok(x.born.every((n) => n.b === 1), 'marked');
+      assert.ok(count(x.f, TALENT) === 1 && !x.f.includes(ON), `projectile_chr_oblvns_talent BORN once, no RangedMulti ON — ${x.f}`);
+    }
+  });
+
+  test('S2 left in organ: its 持续攻击 note sounds the organ one\'s birth', async () => {
+    const s = await sakikoField(1);
+    s.run(1);
+    s.run(1, s.cast);
+    const from = s.ticks.length;
+    s.clear();
+    s.run(4);
+    const blank = s.ticks.slice(from).filter((x) => x.born.some((n) => n.b === 1));
+    assert.ok(blank.length >= 2 && blank.every((x) => x.born.every((n) => n.m === 'organ')), `organ 持续攻击 notes: ${blank.length}`);
+    for (const x of blank) assert.ok(count(x.f, ORGAN) === 1 && !x.f.includes(ON), `projectile_chr_oblvns_s2_slow_t BORN once — ${x.f}`);
+  });
+
+  test('S3: each organ note sounds its birth; a 持续攻击 attack its _s3_phy birth without the attack\'s START', async () => {
+    const s = await sakikoField(2);
+    s.run(1);
+    s.run(3, s.cast);
+    const organ = s.ticks.filter((x) => x.born.some((n) => n.m === 's3m'));
+    assert.ok(organ.length >= 4, `organ notes: ${organ.length}`);
+    for (const x of organ) assert.equal(count(x.f, ORGAN), x.born.filter((n) => n.m === 's3m').length, `one _s3_mag BORN per organ note — ${x.f}`);
+    assert.ok(s.u.skill.active, 'S3 still on');
+    const from = s.ticks.length;
+    s.clear();
+    s.run(3);
+    const blank = s.ticks.slice(from).filter((x) => x.born.some((n) => n.m === 's3' && n.b === 1));
+    assert.ok(blank.length >= 2, `S3 持续攻击: ${blank.length}`);
+    for (const x of blank) assert.ok(count(x.f, S3) === 1 && !x.f.includes(S3START) && !x.f.includes(ON), `_s3_phy BORN once, no START — ${x.f}`);
+  });
+});
