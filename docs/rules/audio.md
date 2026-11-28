@@ -620,6 +620,11 @@
     `oblvnsNote` born에 실은 `b` 1로 `kitHitKey`가 그 모드의 BORN을 낸다(`kit-sfx.mjs` `oblvns:<종류>Born`; 피아노·오르간은 스킬이 꺼진 뒤의 음색이라 공격 큐의 모드로는
     못 가림). S3 오르간 음표(`ExtraAttackMagic`의 두 자식 모두 `_s3_mag`)는 공격이든 빈 공격이든 음표마다 `_s3_mag` BORN(`p_atk_MJCkyrdnt_p`) — 전엔 무음. 공격의 음표 BORN은
     전처럼 공격 큐(S3 `_s3_phy`), 나머지 공격 투사체는 BORN 뱅크가 없다. 재발 방지: `test/audio-skill-projectiles.test.js` 「丰川祥子 note births」, `test/audio-pick-reach.test.js`. [화면 미확인]
+    착탄은 음표 하나에 HIT 한 번이다(2026-11-28): 공식 `Projectile.OnHitTarget`이 투사체마다 `ON_PROJECTILE_HIT`을 한 번 내고, 그 뱅크는 음표 종류마다 키트 키
+    `oblvns:<종류>`(`kitHitKey` 'oblvnsNote' hit)가 낸다. 전에는 그녀의 피해('dmg')마다 휘두름의 'd' 큐도 났다 — 일반 공격 `projectile_chr_oblvns` HIT 두 번, S3 두 타의
+    `p_imp_mjckyrdslnt` 세 번, S2는 한순간 시전 뒤라 Default 큐 `p_imp_mjckyrdnt`(틀린 파일)까지, S1·S3 오르간 음표는 그녀의 지난 공격 착탄을 가져가 `p_imp_mjckyrdnt`.
+    그녀의 피해는 전부 음표에서 오므로 `audio.js KIT_PROJECTILE_DEF`가 그녀의 'dmg'에서 착탄 소리를 내지 않는다(지속 공격 음표의 HIT `_t` 뱅크는 공격 음표와 같은 파일·상한).
+    재발 방지: 같은 시험 「each note that lands sounds its projectile's HIT once」(S1·S2·S3).
   - **치료 착탄 뱅크**(2026-11-17 찾음, 2026-11-28 이음): 치료 투사체가 아군에 닿을 때 우리는 공용 `ON_MODIFIER_HEAL`(`sfx.battle.heal`, `p_imp_heal_n`)만 내고, 그 투사체의
     자기 HIT·REACH 뱅크는 내지 않았다 — Mon3tr 일반·S1·S2 치료, 하루카 S1·S3(스킬 중 공격은 치료), 켈시 에스페란타 S2의 아군 사격, 나이팅게일 S2 아츠 실드의 능력 HIT(`b_char_addshield`).
     공식 클라에서 확인: 둘 다 난다. `Projectile.OnHitTarget`은 투사체 종류(`Projectile.Type`)가 2(ONLY_GRAPHIC)가 아니면 맞은 대상 자리에서 `ON_PROJECTILE_HIT`을 내고(위

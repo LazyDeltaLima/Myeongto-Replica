@@ -871,6 +871,13 @@ const IMPACT_WINDOW_MS = 2500;
  */
 const KIT_SOUND_DEF = /^(char_\d+_(wang|chen3|wisdel|oblvns|whitw2|lemuen|ghost2)|token_\d+_(wang|wisdel|oblvns|whitw2|lemuen|ghost2)\w*)$/;
 /**
+ * 2026-11-28, docs/rules/audio.md 「선발 소리 뱅크 커버리지」 「토가와 사키코 음표의 탄생」: the kits whose every damage lands from a
+ * projectile the kit flies itself and whose HIT sounds through sfx.kit as it lands (kitHitKey) — 丰川祥子's notes ('oblvnsNote' hit:
+ * the attack's, the 持续攻击 ones, S1's, S3's organ notes). Their 'dmg' sounds no impact of its own: the client's
+ * Projectile.OnHitTarget sounds one ON_PROJECTILE_HIT per projectile, not one per damage instance nor the attack's cue again.
+ */
+const KIT_PROJECTILE_DEF = new Set(['char_4182_oblvns']);
+/**
  * 2026-10-10: a skill-damage impact (a 'dmg' carrying its attacker with no attack of its own, docs/SIM.md) of one
  * attacker at most this often (real ms) [추정·자료 없음: the client sounds a skill's own impacts through its projectiles / abilities,
  * not per damage tick]. A DoT tick credited to its applier never gets here (2026-10-11: the 'dmg' 7th field, skipped first).
@@ -2785,6 +2792,7 @@ export class AudioManager {
             const own = by && by.id === aid && now - by.at <= IMPACT_WINDOW_MS ? by : null;
             if (own) this.lastAttacker.delete(e[1]);
             if (own?.talent) continue; // 2026-10-11: a talent attack's impact (its ability has no HIT bank)
+            if (KIT_PROJECTILE_DEF.has(String(au.def))) continue; // 2026-11-28: its projectile's HIT is the kit's (kitHitKey), once per projectile
             // 2026-11-04 (docs/rules/audio.md 「스킬 타격음 전수」): a charge skill ends on its strike and takes the open swing with it, so
             // the strike's other hits take the swing of its first impact (至简 S2's second shot, 艾雅法拉 S2's splash)
             const heir = !own && !au.sw && Number.isInteger(au.impactSw?.mode) && now - (au.lastImpactAt ?? -Infinity) <= 100 ? au.impactSw : null;

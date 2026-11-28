@@ -427,7 +427,7 @@ describe('丰川祥子 note births', () => {
     a.setFieldUnits([...h.b.allyUnits, ...h.b.enemies].filter((x) => x.alive).map((x) => (x.side === 'enemy'
       ? { id: x.id, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' }
       : { id: x.id, kind: 'op', side: 'ally', spine: x.def.charId, skillIndex })));
-    /** @type {{ born: { m: string, b?: number }[], f: string[] }[]} */
+    /** @type {{ born: { m: string, b?: number }[], hit: { m: string }[], f: string[] }[]} */
     const ticks = [];
     const { onBattleClock } = await import('./helpers/audio-sweep.js');
     const run = (secs, f) => onBattleClock((tick) => {
@@ -439,7 +439,8 @@ describe('丰川祥子 note births', () => {
         const ev = h.events.splice(0);
         const from = a.played.length;
         a.handleBattleEvents(ev);
-        ticks.push({ born: ev.filter((e) => e[0] === 'fx' && e[1] === 'oblvnsNote' && e[4]?.id === u.id && e[4].e === 'born').map((e) => e[4]), f: a.played.slice(from).map((p) => p.f) });
+        const note = (k) => ev.filter((e) => e[0] === 'fx' && e[1] === 'oblvnsNote' && e[4]?.id === u.id && e[4].e === k).map((e) => e[4]);
+        ticks.push({ born: note('born'), hit: note('hit'), f: a.played.slice(from).map((p) => p.f) });
       }
     });
     const cast = () => { if (!u.skill.active && !u.skill.activations) { u.skill.gainSp?.(999); u.skill.activate?.('test'); } };
@@ -490,6 +491,24 @@ describe('丰川祥子 note births', () => {
     assert.ok(blank.length >= 2, `S3 持续攻击: ${blank.length}`);
     for (const x of blank) assert.ok(count(x.f, S3) === 1 && !x.f.includes(S3START) && !x.f.includes(ON), `_s3_phy BORN once, no START — ${x.f}`);
   });
+  // 2026-11-28: one HIT per note — the kit's (kitHitKey `oblvns:<kind>`), never again as the attack's 'd' cue for its damage (S3's two
+  // hits sounded it twice more, S2's attack after its instant cast the Default's projectile_chr_oblvns HIT, S1's notes took her last
+  // attack's impact)
+  for (const [skill, kinds] of [[0, ['base', 's1']], [1, ['piano', 'organ']], [2, ['base', 's3', 's3m']]]) {
+    test(`S${skill + 1}: each note that lands sounds its projectile's HIT once and nothing else`, async () => {
+      const s = await sakikoField(skill);
+      s.run(2);
+      s.run(skill === 1 ? 1 : 4, s.cast);
+      s.run(3);
+      const seen = new Set();
+      for (const x of s.ticks) {
+        const imp = x.f.filter((f) => f.startsWith('p_imp_')).sort();
+        const want = x.hit.map((n) => (seen.add(n.m), file(manifest.audio.sfx.kit[`oblvns:${n.m}`]))).sort();
+        assert.deepEqual(imp, want, `a HIT per landing note (${x.hit.map((n) => n.m)})`);
+      }
+      for (const k of kinds) assert.ok(seen.has(k), `${k} notes landed: ${[...seen]}`);
+    });
+  }
 });
 
 // 2026-11-28 (docs/rules/audio.md 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S3): the area (projectile_chr_thorn2_s3_polygon) reaching
