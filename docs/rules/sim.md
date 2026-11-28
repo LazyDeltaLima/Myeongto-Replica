@@ -1822,7 +1822,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     **'즈자이'의 표식**(2026-11-21, 공식 클라에서 확인 — 적 프리팹 `enemy_1517_xi`·`enemy_database`; 이전: 키트가 이 스킬을 안 써 표식도 그 시전도 없었다): 모드마다
     표식 스킬이 하나 있다 — Default `CrossAttackMark`(`GloballUniqueBuffAbility`, 버프 `enemy_xi_mark[a]`를 가장 가까운 유닛에, 선택자 `_postFilter` 11·필드 전체), Reborn
     `CrossAttackMarkReborn`(`AbilityParallelGroup`: `MaxDist` `enemy_xi_mark[a]` 가장 먼 유닛·`MinDist` `enemy_xi_mark[b]` 가장 가까운 유닛). 버프 템플릿이 `empty`라 수치는
-    없고, 이펙트 `enemy_xi_skill_01_buff_02`와 소리 `enemy_xi_mark_audio`로 다음 [경천위지]가 갈 유닛(십자 공격의 선택자와 같은 거름)을 보여 준다. 스킬은 우선순위 1(십자·방벽은 0)·
+    없고, 이펙트 `enemy_xi_skill_01_buff_02`(소리 신호 `enemy_xi_mark_audio`는 뱅크가 없어 무음 — 둘째 형태의 시전음은 audio.md 「적 소리」 적 스킬의 신호 id)로 다음 [경천위지]가 갈 유닛(십자 공격의 선택자와 같은 거름)을 보여 준다. 스킬은 우선순위 1(십자·방벽은 0)·
     처음 쿨 0·`_maxTriggerTime` 1이라, 형태마다 필드에 유닛이 있는 첫 공격 차례에 일반 공격 대신 한 번 시전된다 — 클립이 없고 `_timeMode` 2·`_cooldown` 0이라 서 있는 시간은
     없지만 시전 끝에 일반 공격 쿨이 처음부터 다시 돈다(`_resetMainAbilityCdWhenCastEnd`·`_resetCdWaitFirstPeriod`): 첫 일반 공격이 공격 간격 하나 늦다. 능력은 주문에서
     시작만 하고(`OnSpellStart` → `m_startCheck`) 그 뒤 매 틱(`OnTick` → `_DoUpdateTarget`) 선택자의 첫 유닛으로 버프를 옮긴다 — 다른 유닛이 골라지거나 지니던 유닛이 사라지면

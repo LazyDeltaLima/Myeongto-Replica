@@ -929,6 +929,17 @@
   START·ON·BORN을 내고, 3초 안의 그 적의 공격 없는 피해에 HIT·REACH(`_skillImpact`). (2026-11-26) 반복 뱅크(`loop`)의 START는 `<id>:esk` 반복으로
   붙잡아 그 능력의 `enemySkillEnd`·쓰러짐에 끊고, `swing: 1`인 시전은 다음 타격 'atk'에 일반 공격 소리를 안 내 그 피해가 스킬 피해 길로 간다 —
   수둔 닌자 회전·액젓 추천자 내려찍기, render.md 「적 프리팹 모드의 클립 — 액젓 추천자·수둔 닌자」 두 적의 스킬 이펙트·소리.
+  - **적 스킬의 신호 id** (2026-11-28, 공식 클라에서 확인 — `EnemySkill.AssignData`·`AbilityParallelGroup.DoSetData`; 이전: 늘 `<적 id>.<이름>`만
+    찾아, 적 id가 없는 뱅크를 쓰는 스킬은 무음): 적 스킬 능력의 신호는 그 `EnemySkill`이 `_addEnemyIdToSignalId`를 켰을 때만 `<적 id>.<GameObject 이름>`,
+    아니면 이름만이다. 묶음 능력의 자식은 `<신호>.<i + 1>`(병렬 묶음도 `AbilityFirstSucceedGroup`처럼). `char_audio.py`가 적 스킬마다 그 깃발을
+    `local-char-audio.json` `skillSig`(1 = 적 id, 0 = 이름만)로 기록하고 `enemySkillCues`가 그것으로 뱅크를 찾는다. `skillSig`가 아직 없는 항목(다시 뽑지
+    않은 적)은 예전처럼 적 id를 붙인다 — 남은 적은 bundles 줄. '즈자이'(`enemy_1517_xi`): 방벽 `ShieldBurst`·`ShieldBurstReborn`만 적 id가 붙고, 십자 공격·
+    두 표식 스킬은 이름만이다. 둘째 형태의 표식 `CrossAttackMarkReborn`(병렬 묶음: `MaxDist` `.1`·`MinDist` `.2`)의 자식 1이 시전될 때
+    (`GloballUniqueBuffAbility` → `AbilityStandard.OnCastStart`의 START) `battle.ON_ABILITY_START.CrossAttackMarkReborn.1`(`e_skill_burst`, 상한 없음,
+    `Battle_Skill_Important`)이 '즈자이' 자리에서 난다 → `sk.crossattackmarkreborn`, sim의 그 시전 `enemySkill`에 한 번. 첫 형태의 `CrossAttackMark`와 `.2`에는
+    뱅크가 없다. 표식 버프 `enemy_xi_mark[a]`·`[b]`의 `audioSignal` `enemy_xi_mark_audio`는 `Entity.OnBuffStart`가 표식이 붙거나 옮겨 갈 때마다
+    `ON_BUFF_START`로 내지만 그 이름의 뱅크가 `audio_data`에 없어 공식도 무음이다(`TorappuAudioMiddleware.PlayEvent`는 대체 뱅크가 없음, 위 「스킬
+    효과음」). 그래서 표식 'status'(`ab:xiMark`·`ab:xiMark2[a]`·`[b]`)에는 소리를 안 붙인다. 재발 방지: `test/audio-enemy-skill-signal.test.js`.
 - 모드 전환 (2026-10-10 저녁): 공식 `Unit.SwitchMode`는 이전 모드 `InactiveMode`·새 모드 `ActivateMode`(능력 Detach/Attach)뿐 자기 소리가
   없다(적 뱅크에 모드 전환 이벤트도 없음). 바뀌는 것은 그 모드 능력의 신호(`<능력>.<모드 번호>`, `UnitMode.GenerateSignalId`)와 전환 클립의 스파인 이벤트다.
   → plan이 적의 모드 1 이후 공격 신호를 `sfx.units[id].em[n] = { cues, sel? }`로(모드 0과 같으면 생략, 뱅크 없으면 `cues: []` = 그 모드 공격은 무음 — 37종),

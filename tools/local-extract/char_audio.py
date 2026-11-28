@@ -21,7 +21,10 @@ when, so tools/assets/plan.mjs reads them from tools/assets/local-char-audio.jso
                                                      the sub-projectiles those spawn)
       "skillProj": [[key, …], …],                    per skill (skill order of data/chess.json / backups.json): the projectiles
                                                      of its prefab in battle/prefabs/[uc]skills.ab (+ sub-projectiles)
-      "talentProj": [key, …] } }                     the projectiles of the unit's Talents / other abilities outside its modes
+      "talentProj": [key, …],                        the projectiles of the unit's Talents / other abilities outside its modes
+      "skills": { name: [key, …] },                  an enemy's skills (its Skills/<name> GameObjects): their projectiles
+      "skillSig": { name: 0 | 1 } } }                an enemy skill's EnemySkill `_addEnemyIdToSignalId`: EnemySkill.AssignData
+                                                     signals it as `'{enemy id}.{name}'` when 1, as its bare `name` when 0
 
 Usage (from the repo root): .venv-extract/bin/python tools/local-extract/char_audio.py [--client <…/Arknights_Data>] [--id …]…
 Without --id: every operator char_modes.py covers + the summons of data/tokens.json. Everything is (c) Hypergryph;
@@ -158,6 +161,20 @@ def ability_info(tree, by_pid, gp, d):
     return info
 
 
+def skill_sig(out, name, d):
+    """(2026-11-28) An enemy skill's signal form, from its EnemySkill component (the one with `_addEnemyIdToSignalId`):
+    EnemySkill.AssignData gives its ability the signal `'{enemy id}.{name}'` when the flag is set, else the bare GameObject
+    name — “自在”'s CrossAttackMarkReborn (unflagged) sounds battle.ON_ABILITY_START.CrossAttackMarkReborn.1."""
+    if '_addEnemyIdToSignalId' not in d:
+        return
+    v = 1 if d.get('_addEnemyIdToSignalId') == 1 else 0
+    sig = out.setdefault('skillSig', {})
+    if name in sig and sig[name] != v:
+        print(f'skillSig {name}: modes disagree ({sig[name]} / {v}), kept {sig[name]}', file=sys.stderr)
+        return
+    sig[name] = v
+
+
 def unit_audio(tree, prefab_root=''):
     """The unit's entry (see the header) from one prefab tree, or None without `_modes`."""
     by_pid = {pid: gp for gp, _, pid in tree}
@@ -180,6 +197,8 @@ def unit_audio(tree, prefab_root=''):
             parts = gp.split('/')
             if len(parts) >= 3 and parts[1] == 'Skills':   # an enemy's skill ability (its signal suffix = the GameObject name)
                 proj_keys(d, out.setdefault('skills', {}).setdefault(parts[2], []))
+                if len(parts) == 3:
+                    skill_sig(out, parts[2], d)
             continue
         if gp == mode_paths[i] and '_addIndexToSignalId' in d:
             out['sig'][i] = [1 if d.get('_addIndexToSignalId') == 1 else 0, 1 if d.get('_includeIndexZero') == 1 else 0]
@@ -189,6 +208,8 @@ def unit_audio(tree, prefab_root=''):
         # a mode's own enemy skill (炎佑 Modes/2/Body/Skills/Skill_2): signalled by its name like a root one
         if len(rel) >= 3 and rel[0] == 'Body' and rel[1] == 'Skills':
             proj_keys(d, out.setdefault('skills', {}).setdefault(rel[2], []))
+            if len(rel) == 3:
+                skill_sig(out, rel[2], d)
         proj_keys(d, out['proj'][i])
     # the attack abilities: Body/Attack → `attack`, Body/Combat → `combat` (their signal suffix); a mode with neither signals
     # its one Body ability as `attack` (荒芜拉普兰德's M0FunnelsNormalAttack → attack.0)
@@ -338,6 +359,7 @@ def main():
         e.pop('_from', None)
         if not k.startswith('enemy_'):
             e.pop('skills', None)
+            e.pop('skillSig', None)
     doc = {'$comment': 'Sound signal facts of the operators and summons (mode signal flags, attack ability groups, the '
                        'projectiles of each mode / skill / talent). Written by tools/local-extract/char_audio.py from the '
                        'local client; read by tools/assets/plan.mjs (skill-mode-sfx.mjs). docs/rules/audio.md 「공격 소리 신호」.'}

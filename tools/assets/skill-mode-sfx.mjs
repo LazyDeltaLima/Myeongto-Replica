@@ -918,13 +918,19 @@ export function loadTokenSkills(root = process.cwd()) {
  * An enemy's skill sounds by ability name (lower case: data/enemies.json `skills[].prefabKey` names the prefab's `Skills/<Name>`
  * — 'boomb' ↔ Boomb): its `battle.ON_ABILITY_START|ON|HIT.<owner>.<Name>[.<sub>…]` banks (any mixer group) and its projectiles'
  * BORN / HIT / REACH, as cues (public/js/audio.js plays them when the sim names the skill — docs/SIM.md). null without any.
+ * 2026-11-28: the signal is `<owner>.<Name>` only for a skill whose EnemySkill sets `_addEnemyIdToSignalId`, else the bare
+ * `<Name>` (EnemySkill.AssignData; local-char-audio.json `skillSig`, 0 = bare) — “自在”'s CrossAttackMarkReborn sounds
+ * battle.ON_ABILITY_START.CrossAttackMarkReborn.1. An entry the extraction has not given `skillSig` yet keeps the owner prefix
+ * (docs/rules/audio.md 「적 소리」 적 스킬의 신호 id).
  */
 export function enemySkillCues(audio, owner, entry, soundLeaf) {
   const out = {};
+  const sig = entry?.skillSig && typeof entry.skillSig === 'object' ? entry.skillSig : null;
   for (const [name, proj] of Object.entries(entry?.skills || {})) {
     const cues = [];
+    const id = sig && sig[name] === 0 ? name : `${owner}.${name}`;
     for (const [ev, at] of Object.entries(EV_AT)) {
-      const names = [`battle.${ev}.${owner}.${name}`, ...(typeof audio.namesWithPrefix === 'function' ? audio.namesWithPrefix(`battle.${ev}.${owner}.${name}.`) : [])];
+      const names = [`battle.${ev}.${id}`, ...(typeof audio.namesWithPrefix === 'function' ? audio.namesWithPrefix(`battle.${ev}.${id}.`) : [])];
       // `loop`: a looping bank (炎佑 Skill_2's ON), held while the skill runs (public/js/audio.js enemyRecordSkill)
       for (const nm of names) { const c = bankCue(audio, nm, at, soundLeaf, typeof audio.isLoop === 'function' && audio.isLoop(nm) ? { loop: 1 } : {}); if (c) cues.push(c); }
     }
