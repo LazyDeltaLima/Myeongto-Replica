@@ -13,10 +13,6 @@ export const UNPLAYED_LOCAL = Object.freeze({
     .map(([p, n]) => [`projectile_chr_horn_s2_${p}|horn_skill_02_${n}`, "ok: 号角 S2's Full Burst shot (rules/fx.md 「투사체 정지 이펙트·스킬 투사체 명중」): never in the auto battle"]))),
   "projectile_chr_svash2_s3_bird|svash2_skill_03_trail_left_01": "ok: 凛御银灰 S3's bird on an ally (BirdAttack_Ally): only the ally the player hands 风雪之眼 to (svash2_s_3[target_bird_onuse] → [summon_bird], CreateBuffToCardUidCharacter) fires it — the auto battle never hands it out (kits chess_char_5_14-svash2.js)",
   "projectile_chr_svash2_s3_bird|svash2_skill_03_trail_right_01": "ok: 凛御银灰 S3's bird on an ally (BirdAttack_Ally): only the ally the player hands 风雪之眼 to (svash2_s_3[target_bird_onuse] → [summon_bird], CreateBuffToCardUidCharacter) fires it — the auto battle never hands it out (kits chess_char_5_14-svash2.js)",
-  // 澄闪 (自选, 2026-11-29): her funnels' blast shots — S1/S2Funnel and S3Funnel list them in `_extraProjectileKeys` (only gathered
-  // to preload, as 洛洛's); which node fires them at 信标的愤怒's self-destruct is not read: the kit's 'explode' draws a stand-in
-  ...Object.fromEntries([['12', ['3', '4', '5', '6']], ['3', ['4', '5', '6', '7']]].flatMap(([k, ns]) => ns.flatMap((i, j) => [`gdglow_token_exp_${['L_01', 'L_02', 'R_01', 'R_02'][j]}`, 'gdglow_token_explosion_01']
-    .map((n) => [`projectile_chr_gdglow_funnel_s${k}_${i}|${n}`, 'todo: 澄闪 T1 信标的愤怒 blast (fx-V)'])))),
   'narant_t_1[steal]|narant_buff_01': "todo: 娜仁图亚 T1 “我见，我得”: the steal's buff look on her (fx-V)",
   'necras_t_2|necras_buff_01': 'todo: 死芒 T2 回光黯淡: its buff look (fx-V)',
 });

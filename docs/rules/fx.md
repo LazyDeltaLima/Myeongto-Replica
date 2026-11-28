@@ -3335,6 +3335,8 @@
   + 퇴장·등장·S2 명중 7씩(기본 모습은 꺼짐); 락락 `rockr_token_01`(기본·S2)·드론 꼬리·명중 8씩·S2 퇴장·등장 11씩; 라플란드 더 데카덴차 S1
   `whitw2_token_01`·`_02`(드론 둘)·드론 명중 13씩. [화면 미확인: 실제 판, 드론 자리·뒷모습·숨김 시점을 공식 녹화와]
 
+- **골든글로우(선발 `char_377_gdglow`) 스킬 드론** (2026-11-29, 관리자 제보: S3 드론의 모습·타격·소리가 안 나고 대체 표시만): 세 스킬의 `S1Funnel`·`S2Funnel`·`S3Funnel`은 모두 잠그는 드론(투사체 `projectile_chr_gdglow_funnel_s1_1`…`_s3_3`, `AttachToTarget`, 몸체 비어 있음 — 적에게 붙은 드론의 모습은 `SequenceEffectBehaviour`의 `gdglow_token_hit_L_01`…`R_02` 차례)이고 S3에는 그녀 공격이 없다. 그래서 쉐라·락락처럼 키트의 `drone` 사건이 드론을 그린다(`fxgame.js LOCK_BY_FX`): 없을 때는 `drone`이 대체 퍼프만 꺼진 채 아무것도 안 그렸고 `droneLock`에는 조준 표시가 그려졌다. 잠그는 순간(`droneLock`)은 따로 그리지 않는다(숨김·첫 타격이 뒤따르는 `drone`). 재능 1 자폭(`explode` `skill` `gdglow:blast`): `GdglowHitBehaviour`가 `_projectileKeys`(S1·S2 `…_s12_3`~`_6`, S3 `…_s3_4`~`_7`)에서 고르는 번호가 타격마다 0부터 하나씩 넘어가 타격 차례와 같으므로 그 타격의 칸 `gdglow_token_exp_L_01`·`_L_02`·`_R_01`·`_R_02`와 `gdglow_token_explosion_01`을 대상에(`EffectBehaviour _effectsToTargetWhenStart`), 드론은 그녀에게 돌아온다(`droneBlastFx`). 공식 클라에서 확인.
+
 ### 伺夜 늑대 무리 — 토큰의 버프 템플릿 (2026-10-16, 이펙트 연결 전수 묶음 3)
 
 - 원인: 늑대 무리(`token_10028_vigil_wolf`)의 이펙트 19개가 안 나왔다 — 토큰엔 모드 바인딩이 없고, 클라는 추가 늑대를 모델이 아니라 이펙트로 그린다.

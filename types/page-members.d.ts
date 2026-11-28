@@ -99,6 +99,8 @@ declare module '../public/js/render/units.js' {
     /** its drones (droneIdle) and this moment's shots of them */
     _fxDrone?: DroneRec | null;
     _fxDroneAt?: { t: number, i: number, used: Set<unknown> };
+    /** 2026-11-29: the last locked-drone hit of this moment (fxgame.js droneShot → droneBlastFx): drone, hit slot, target */
+    _fxDroneHit?: { t: number, j: number, g: number, tid: unknown };
     _fxAtkAt?: { t: number, n: number };
     /** the stages of a stacking talent / buff (alpha wolves, souls) */
     _fxAlpha?: number;

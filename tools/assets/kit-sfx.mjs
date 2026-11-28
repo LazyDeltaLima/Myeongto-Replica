@@ -168,10 +168,22 @@ export const KIT_HIT_BANKS = Object.freeze({
   'whitw2:funnel': 'battle.ON_PROJECTILE_HIT.projectile_chr_whitw2_funnel',
   'whitw2:funnelS1': 'battle.ON_PROJECTILE_HIT.projectile_chr_whitw2_funnel_s1_1',
   'rockr:funnelN': 'battle.ON_PROJECTILE_HIT.projectile_chr_rockr_funnel',
+  'gdglow:funnel': 'battle.ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel',
   // 耶拉 S2's released drone Funnel_0 (projectile_chr_kjera_funnel_s2_1; Funnel_1's …_s2_2 has none): each hit, and its
   // TriggerAudioSignalBehaviour (OnHitTarget: `_preDelay` 0.6 s ÷ the ability's playback speed after each hit)
   'kjera:s2': 'battle.ON_PROJECTILE_HIT.projectile_chr_kjera_funnel_s2_1',
   'kjera:s2end': 'battle.ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_kjera_funnel_s2_1',
+  // 澄闪's skill drones (projectile_chr_gdglow_funnel_s1_1 … s3_3, `_overrideAudioSignal` projectile_chr_gdglow_funnel_s1 /
+  // _s2 / _s3): each locked hit, its TriggerAudioSignalBehaviour 0.6 s after it (as 耶拉's), and 信标的愤怒's blast — the
+  // boom projectile (…_s12_3–6 / …_s3_4–7, `_overrideAudioSignal` …_s12_boom / …_s3_boom) stopping 0.32 s after it starts
+  'gdglow:s1': 'battle.ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel_s1',
+  'gdglow:s1end': 'battle.ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_gdglow_funnel_s1',
+  'gdglow:s2': 'battle.ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel_s2',
+  'gdglow:s2end': 'battle.ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_gdglow_funnel_s2',
+  'gdglow:s3': 'battle.ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel_s3',
+  'gdglow:s3end': 'battle.ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_gdglow_funnel_s3',
+  'gdglow:boom12': 'battle.ON_PROJECTILE_STOP.projectile_chr_gdglow_funnel_s12_boom',
+  'gdglow:boom3': 'battle.ON_PROJECTILE_STOP.projectile_chr_gdglow_funnel_s3_boom',
   // 至简 S2: the second shot of the next attack (skchr_malist_2 `_additionalProjectile`; the first, …_s1s2, has no bank)
   'malist:s2': 'battle.ON_PROJECTILE_HIT.projectile_chr_malist_s2_2',
   // 荒芜拉普兰德 S3: the wolves released (cruise projectiles …_funnel_s3_<n>, `_overrideAudioSignal` …_funnel_s3: BORN), a

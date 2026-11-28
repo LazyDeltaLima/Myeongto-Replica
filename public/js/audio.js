@@ -437,7 +437,9 @@ export function kitHitKey(fx, ex, unitOf) {
     // 2026-11-01: 冻河 — S3's triggered effect put on an ally (tocka_s3[trigger], audioSignal tocka_s3_trigger_start_audio), S2's
     // projectile reaching its ally (projectile_chr_tocka_s2 HIT)
     case 'tockaFx': return def(ex.src) !== 'char_4244_tocka' ? null : ex.s === 3 ? 'tocka:s3trigger' : ex.s === 2 && ex.shot ? 'tocka:s2hit' : null;
-    case 'explode': return def(ex.by) === 'char_1035_wisdel' ? 'wisdel:bomb'
+    // 2026-11-29: 澄闪 T1 信标的愤怒's blast — its boom projectile's STOP (…_s12_boom for S1 / S2, …_s3_boom for S3)
+    case 'explode': return ex.skill === 'gdglow:blast' && def(ex.id) === 'char_377_gdglow' ? (unitOf(ex.id)?.skillIndex === 2 ? 'gdglow:boom3' : 'gdglow:boom12')
+      : def(ex.by) === 'char_1035_wisdel' ? 'wisdel:bomb'
       // 2026-11-07: 가상적: 관's and 현's shot arriving (projectile_enemy_acduml / _acdumm REACH, its burst)
       : ex.kind === 'acdumlHit' ? 'acduml:reach' : ex.kind === 'acdummHit' ? 'acdumm:reach' : null;
     // 2026-11-07: their strike: 관's phase 2 START (attack.0.1 / .2, one file), 현's ON (.attack.0.1 / .2, one file); 관's phase 1 has no bank for it
@@ -469,6 +471,9 @@ export function kitHitKey(fx, ex, unitOf) {
       // 2026-10-29: 耶拉 S2 — only Funnel_0's projectile (drone `i` 0) has banks; 荒芜拉普兰德 S3 — a locked wolf's strike is its
       // attached projectile (`lock`), a roaming one's pulse its cruise projectile
       if (u?.def === 'char_4013_kjera') return ex.i === 0 ? 'kjera:s2' : null;
+      // 2026-11-29: 澄闪's skill drones — each locked hit is her skill's funnel projectile HIT (`_overrideAudioSignal`
+      // projectile_chr_gdglow_funnel_s1 / _s2 / _s3, every drone of the skill)
+      if (u?.def === 'char_377_gdglow' && Number.isInteger(u.skillIndex)) return `gdglow:s${/** @type {number} */ (u.skillIndex) + 1}`;
       if (u?.def === 'char_1038_whitw2' && u.skillIndex === 2 && ex.lock) return 'whitw2:s3lock';
       return u?.def === 'char_1038_whitw2' && Number.isInteger(u.skillIndex) ? `whitw2:s${/** @type {number} */ (u.skillIndex) + 1}` : null;
     }
@@ -667,8 +672,11 @@ export function funnelHitKey(su) {
   if (!su) return null;
   return su.skillOn ? FUNNEL_SKILL_HIT_KEYS[su.def]?.[su.skillIndex] ?? null : FUNNEL_HIT_KEYS[su.def] ?? null;
 }
+/** 2026-11-29: kit sounds that start after their event — 澄闪's boom projectiles stop 0.32 s after they start (AttachToTarget
+ *  `_delayTime`), and the STOP is their sound. @type {Readonly<Record<string, number>>} */
+const KIT_SOUND_DELAY = Object.freeze({ 'gdglow:boom12': 0.32, 'gdglow:boom3': 0.32 });
 /** @type {Readonly<Record<string, string>>} */
-const FUNNEL_HIT_KEYS = Object.freeze({ char_4013_kjera: 'kjera:funnel', char_1038_whitw2: 'whitw2:funnel', char_4040_rockr: 'rockr:funnelN' });
+const FUNNEL_HIT_KEYS = Object.freeze({ char_4013_kjera: 'kjera:funnel', char_1038_whitw2: 'whitw2:funnel', char_4040_rockr: 'rockr:funnelN', char_377_gdglow: 'gdglow:funnel' });
 /** @type {Readonly<Record<string, Readonly<Record<number, string>>>>} */
 const FUNNEL_SKILL_HIT_KEYS = Object.freeze({ char_4013_kjera: Object.freeze({ 0: 'kjera:funnel' }), char_1038_whitw2: Object.freeze({ 0: 'whitw2:funnelS1' }), char_4040_rockr: Object.freeze({ 0: 'rockr:funnelN' }) });
 /**
@@ -3039,7 +3047,9 @@ export class AudioManager {
             if (tu && e[1] === 'split') tu.split = true; // 2026-11-03: a split copy (mlyssS3Range)
           }
           for (const hk of [kitStartKey(e[1], e[4], unitOf), kitHitKey(e[1], e[4], unitOf), signalFxKey(e[1], e[4], unitOf)]) {
-            this._kitSound(hk);
+            this._kitSound(hk, KIT_SOUND_DELAY[/** @type {string} */ (hk)] ?? null);
+            // 2026-11-29: 澄闪's drones — their TriggerAudioSignalBehaviour too (`_preDelay` 0.6 s after each hit, as 耶拉's)
+            if (typeof hk === 'string' && /^gdglow:s[123]$/.test(hk)) this._kitSound(`${hk}end`, 0.6);
             // 2026-10-29: 耶拉 S2's Funnel_0 — its TriggerAudioSignalBehaviour after each hit (`_preDelay` 0.6 s) [추정·엔진: the
             // ability's playback speed, which divides it, taken as 1]
             if (hk === 'kjera:s2') this._kitSound('kjera:s2end', 0.6);

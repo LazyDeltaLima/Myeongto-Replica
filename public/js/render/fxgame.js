@@ -4735,7 +4735,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * drones follow those events, one per drone (the client's Funnel_0 / Funnel_1 lock a target each, `_alwaysIncludeTarget`:
    * both on a lone enemy), not her body's attacks, which locked one drone only.
    */
-  const LOCK_BY_FX = new Set(['kjera', 'rockr']);
+  // (2026-11-29, maintainer report: 澄闪 S3's drones drew nothing but stand-ins) 澄闪's skill drones too (kits/ops op-gdglow.js):
+  // each S1Funnel / S2Funnel / S3Funnel locks a target of its own, and under S3 she does not attack at all
+  const LOCK_BY_FX = new Set(['kjera', 'rockr', 'gdglow']);
   /** @param {View | null | undefined} v */
   const lockByFx = (v) => LOCK_BY_FX.has(fxBundleOf(v?.info?.spine || v?.info?.defId));
   /**
@@ -4801,6 +4803,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       const groups = (src._fxSkillFlags?.has('overDrones') && x.overSeq) || x.seq;
       const g = groups ? (rec?.seq.get(j) ?? 0) % groups.length : 0;
       if (groups && rec) rec.seq.set(j, g + 1);
+      if (x.lock && rec) src._fxDroneHit = { t: clockS, j, g, tid };   // the hit a blast of this moment comes from (droneBlastFx)
       const hits = [...(x.hit || []), ...(groups ? groups[g] : [])].filter(has);
       // a lock's hits are its projectile's: ended with it (its target's 'die', the skill's end: stopBuffs, a re-lock)
       const entry = x.lock ? { owner: id, buff: true, on: tid, tag: `droneHit:${j}`, until: null } : { owner: null, buff: false };
@@ -4826,6 +4829,29 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (!tgt) return false;
     ownFx.add(e);
     droneShot(src, tgt, modeNow(src), 'lock');
+    return true;
+  }
+  /**
+   * 2026-11-29: 澄闪 T1 信标的愤怒's blast ('fx' 'explode' `skill` 'gdglow:blast' at the drone's target, right after its hit) —
+   * official client: the skill funnel's GdglowHitBehaviour emits _projectileKeys[i] (…_s12_3–6 under S1 / S2, …_s3_4–7 under
+   * S3), its index moving on with each hit from 0 as the hit sequence does, so the blast's look is that hit's slot; the boom
+   * projectile's EffectBehaviour `_effectsToTargetWhenStart` plays gdglow_token_exp_<slot> and gdglow_token_explosion_01 on
+   * the target, and the drone comes back to her (the kit frees its lock).
+   * @param {Ev} e
+   * @param {Views} views
+   */
+  function droneBlastFx(e, views) {
+    const src = views.get(/** @type {FxRec} */ (e[4]).id), b = src ? bundleOf(src) : null;
+    if (!src || !b || failed || fxBundleOf(src.info?.spine || src.info?.defId) !== 'gdglow') return false;
+    const last = src._fxDroneHit?.t === clockS ? src._fxDroneHit : null;
+    const rec = src._fxDrone;
+    const tgt = last ? [...views.values()].find((v) => ownerOf(v) === last.tid) : null;
+    if (!last || !tgt) return false;
+    const exp = ['gdglow_token_exp_L_01', 'gdglow_token_exp_L_02', 'gdglow_token_exp_R_01', 'gdglow_token_exp_R_02'][last.g % 4];
+    for (const nm of [exp, 'gdglow_token_explosion_01']) if (b.prefabs.includes(nm)) spawn(b.bundle, nm, tgt, { owner: null, buff: false }, { hook: src });
+    const x = rec ? funnelsOf(src, rec.n)[last.j] : null;
+    if (rec && x) droneBack(src, rec, x, last.j);
+    ownFx.add(e);
     return true;
   }
   /**
@@ -9895,6 +9921,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if ((e[1] === 'substitute' || e[1] === 'swap' || e[1] === 'dollEnd' || e[1] === 'persona') && e[4]) dollFx(e, views); // local patch: the 替身's own effects (2026-11-12: 结城理's persona change)
           if (standInOff(e, views)) ownFx.add(e); // local patch: no old procedural stand-in for an operator with official effects
           if (e[1] === 'drone' && e[4] && lockDroneFx(e, views)) return;   // 2026-10-21: 耶拉 / 洛洛 S2's locked drones
+          if (e[1] === 'explode' && e[4]?.skill === 'gdglow:blast' && droneBlastFx(e, views)) return;   // 2026-11-29: 澄闪 T1's blast
+          // 2026-11-29: a lock drone's lock draws nothing of its own — its hide and first hit are the 'drone' that follows (澄闪)
+          if (e[1] === 'droneLock' && e[4] && lockByFx(views.get(/** @type {FxRec} */ (e[4]).src)) && bundleOf(views.get(/** @type {FxRec} */ (e[4]).src))) { ownFx.add(e); return; }
           if ((e[1] === 'drone' || e[1] === 'drones') && e[4] && wolvesOn() && wolves.has(e[4].id)) {   // her wolves: no generic puff
             ownFx.add(e);
             if (e[1] === 'drone') playNoteHit(WOLF.bundle, WOLF.hit, { x: Number(e[2]), y: Number(e[3]), z: WOLF.z });

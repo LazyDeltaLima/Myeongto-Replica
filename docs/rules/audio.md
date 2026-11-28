@@ -753,6 +753,8 @@
     가림: 자기 새(`[bird_on_self]`)가 S3 공격마다 돈다 — 위 「재능·소환물 능력 소리」의 실버애쉬 줄.
 - 확인: `test/audio-skill-projectiles.test.js`(뱅크·매니페스트, 키, AudioManager 재생, 실제 매치 경로: 쉐라 드론 피해의 7번째 칸 2와 S2 드론 `i`; 클레멘티아 2026-10-29 같은 날 추가). [화면 미확인]
 
+- **골든글로우(선발) 드론** (2026-11-29): 스킬 드론 투사체의 `_overrideAudioSignal`이 스킬마다 `projectile_chr_gdglow_funnel_s1`·`_s2`·`_s3`라 잠근 타격마다 그 HIT(`gdglow:s1`…`s3`), `TriggerAudioSignalBehaviour` `_preDelay` 0.6초 뒤 BEHAVIOUR_TRIGGER(`…end`, 쉐라 S2와 같음). 재능 1 자폭은 자폭 투사체(`_overrideAudioSignal` `…_s12_boom`·`…_s3_boom`)가 `AttachToTarget _delayTime` 0.32초 뒤 멈출 때의 STOP(`gdglow:boom12`·`boom3`, `audio.js KIT_SOUND_DELAY`). 평타의 특성 드론 추가 피해는 Default 모드 `Funnel` 투사체 HIT(`gdglow:funnel`, `FUNNEL_HIT_KEYS`); 스킬 중에는 `OverrideTrait`가 특성 드론을 꺼서 없음. 공식 클라에서 확인.
+
 ## 버프·커스텀 트리거 소리 (2026-10-10 저녁, 공식 클라 + EN 클라 버프 템플릿)
 - 공식: 버프가 붙을 때 `Entity.OnBuffStart`가 그 버프의 `audioSignal`(빈 값이면 없음)로 `ON_BUFF_START`를 낸다(`OnBuffTrigger`·
   `OnBuffShowEffect`/`AddBuffEffect`·`ON_BUFF_FINISH`도 같은 방식). `ON_CUSTOM_TRIGGER`는 버프 그래프의 `Action.Nodes.PlayAudio.Execute`와

@@ -18,8 +18,7 @@ export const SILENT_SKILLS = {
   chess_char_6_04_b: 'silent none: 浊心斯卡蒂 S3 — no impact bank carries her code; the periodic damage sounds its p_skill_tidesurging',
   'char_188_helage S3': 'silent none: 赫拉格 S3 — its strike is ON attack.2 p_skill_huirenzhan, a skill-group file, and it plays',
   'char_4072_ironmn S2': `silent none: 白铁 S2 — ${NO_BANK}`,
-  // 澄闪 / 伊芙利特 (自选, 2026-11-29)
-  'char_377_gdglow S3': "silent todo: 澄闪 S3 — her S3 funnels' ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel_s3 bank is not wired to the kit's drone hits (test/audio-bank-coverage-list.js)",
+  // 伊芙利特 (自选, 2026-11-29; 澄闪 S3 sounds its drones since the same day)
   'char_134_ifrit S1': `silent none: 伊芙利特 S1 — ${NO_BANK}`,
   'char_134_ifrit S3': `silent none: 伊芙利特 S3 — ${NO_BANK}; 灼地's ticks are a skill buff's damage`,
   'char_4182_oblvns S2': 'other none: 丰川祥子 S2 — its one hit in the window is the _r shot; the _p bank is the slow shot, not reached here',
