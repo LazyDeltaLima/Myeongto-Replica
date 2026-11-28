@@ -328,6 +328,32 @@ describe('the backdrop canvas: every graphic with its official material (public/
   });
 });
 
+describe('the CSS the screen paints mid-way: no paint the browser compiles a new raster pipeline for', () => {
+  // A CSS gradient, blend mode, filter, clip or rounded shape that first shows while the screen runs makes Chrome's
+  // raster (Graphite / Dawn) compile a pipeline in the GPU process: 147 ms for the burst circles' radial gradient under
+  // their node transform, one frame of 113–156 ms at about 1.3 s in a browser's first VS (2026-11-29). Such looks are
+  // drawn in the canvases with their materials (prewarmBattleReady compiles them); the CSS paints pictures, masks,
+  // flat colours and opacity only.
+  const WHY = `${RULES} 「끊김 없이 열기」 ⑤`;
+  const BAD = /gradient\(|mix-blend|mixBlendMode|(^|[^-])filter\s*[:=]|[Ff]ilter\s*=|box-?[Ss]hadow|border-?[Rr]adius|clip-?[Pp]ath|backdrop-?[Ff]ilter/;
+  // the exceptions, with why: the field behind the state is on the page from the mount (its frame-0 paint, not mid-way);
+  // the avatar's inset line is four flat rectangles (no radius) — neither made a slow compile in a cold-GPU trace
+  const OK_JS = [/^export const VS_BACKDROP_CSS = `radial-gradient\(/];
+  const OK_CSS = [/^\.vsr__avatar \{.*box-shadow: 0 0 0 1\.2px rgba\([^)]*\) inset; \}$/];
+
+  test('battleReady.js sets no such style, battle-ready.css declares none (the exceptions say why)', () => {
+    const js = readFileSync(new URL('../../public/js/ui/battleReady.js', import.meta.url), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).split('\n').map((l) => l.replace(/\/\/.*$/, '').trim());
+    const css = readFileSync(new URL('../../public/css/screens/battle-ready.css', import.meta.url), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+      .replace(/\{[^}]*\}/g, (b) => b.replace(/\n\s*/g, ' ')).split('\n').map((l) => l.trim());
+    const bad = [...js.map((l, i) => ['battleReady.js', i, l, OK_JS]), ...css.map((l, i) => ['battle-ready.css', i, l, OK_CSS])]
+      .filter(([, , l, ok]) => BAD.test(l) && !ok.some((r) => r.test(l))).map(([f, , l]) => `${f}: ${l.slice(0, 120)}`);
+    assert.ok(js.some((l) => OK_JS[0].test(l)) && css.some((l) => OK_CSS[0].test(l)), 'the exceptions still match (else drop them)');
+    assert.deepEqual(bad, [], `a CSS look that makes the browser compile a raster pipeline while the VS runs — draw it in the backdrop or Spine canvas with its material (uiMaterial.js) instead (${WHY})`);
+  });
+});
+
 describe('the work ahead of BATTLE_CHECK (public/js/ui/beforeBattle.js)', () => {
   test('a warmer runs in the briefing, the draft and 确定自选编队 — not in BATTLE_CHECK or later — and stops when told', async () => {
     const { beforeBattle } = await import('../../public/js/ui/beforeBattle.js');
