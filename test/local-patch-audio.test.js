@@ -508,6 +508,66 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     assert.deepEqual(a.played.map((p) => file(p.url)), ['b_char_stwctpbn.mp3', 'b_char_set.mp3'], `an elite's placement: its own bank, else b_char_set — ${why}`);
   });
 
+  test('a kept piece the client builds again drops in with its placement sound: an in-place promotion, a board → board move, a swap, a turn on its tile (real match path)', async () => {
+    const why = 'docs/rules/audio.md 「배치 효과음」 「합성 정예의 배치음」: the client\'s MainGameInPrepare._UpdateDummyOnTile makes a new dummy '
+      + '(born animation + ON_UNIT_BORN) when a tile\'s piece has another chess id, or a board piece another direction; a dragged '
+      + 'dummy goes back to its first tile (MarkReturned), so a moved piece\'s new tile is built again — render/promote.js remadeOf '
+      + 'picks them, render/app.js setPrep drops them in and calls prepDeployed (both where the view is rebuilt and where it is kept)';
+    const { remadeOf } = await import('../public/js/render/promote.js');
+    const { makeMatch, DATA, chessOfTier, legalTileFor } = await import('./match/harness.js');
+    const entries = (pv) => ['hand', 'temp', 'board'].flatMap((area) => (pv[area] || []).filter(Boolean)
+      .map((piece) => (area === 'board' ? { uid: piece.uid, area, row: piece.row, col: piece.col, piece } : { uid: piece.uid, area, piece })));
+    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 23 }).start();
+    try {
+      h.toPrep(1);
+      const ps = h.ps('p_0');
+      for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+      ps.board.clear();
+      ps.hand.fill(null);
+      ps.recompute();
+      const [a, b, c] = chessOfTier(1, (r) => !r.isDiy && !!r.goldenId && r.position === 'MELEE').filter((id) => h.m.pool.left(id) >= 3);
+      assert.ok(c, 'three tier-1 melee operators with an elite form');
+      const pa = ps.acquireChess(a, { source: 'grant' });
+      const pb = ps.acquireChess(b, { source: 'grant' });
+      const pc = ps.acquireChess(c, { source: 'grant' });
+      const move = (uid, to, dir = 'RIGHT') => assert.deepEqual(h.m.handle('p_0', { t: 'g.move', uid, to, dir }), { ok: true });
+      const t1 = legalTileFor(h.m, ps, a);
+      move(pa.uid, { area: 'board', row: t1[0], col: t1[1] });
+      const t2 = legalTileFor(h.m, ps, b);
+      move(pb.uid, { area: 'board', row: t2[0], col: t2[1] });
+      let last = entries(ps.privateView());
+      const step = () => { const next = entries(ps.privateView()); const got = [...remadeOf(last, next)].sort(); last = next; return got; };
+      assert.deepEqual(step(), [], 'nothing changed: none');
+      const t3 = legalTileFor(h.m, ps, a);
+      move(pa.uid, { area: 'board', row: t3[0], col: t3[1] });
+      assert.deepEqual(step(), [pa.uid], `a board → board move: the moved piece — ${why}`);
+      move(pa.uid, { area: 'board', row: t3[0], col: t3[1] }, 'LEFT');
+      assert.deepEqual(step(), [pa.uid], `a turn on its own tile: built again — ${why}`);
+      move(pa.uid, { area: 'board', row: t3[0], col: t3[1] }, 'LEFT');
+      assert.deepEqual(step(), [], 'dropped back on its tile facing the same way: none (the client keeps the dummy)');
+      move(pa.uid, { area: 'board', row: t2[0], col: t2[1] }, 'LEFT');
+      assert.deepEqual(step(), [pa.uid, pb.uid].sort(), `a swap: both pieces on their new tiles — ${why}`);
+      move(pb.uid, { area: 'hand', idx: 5 });
+      assert.deepEqual(step(), [], 'board → bench: setPrep\'s own branch (dropped in silently, maintainer report 2026-10-08)');
+      move(pb.uid, { area: 'board', row: t3[0], col: t3[1] });
+      assert.deepEqual(step(), [], 'bench → board: setPrep\'s own branch (it sounds as a new board piece)');
+      assert.ok(ps.promote(pa), 'an in-place promotion on the board (博士投影, PlayerState.promote)');
+      assert.ok(DATA.chess[pa.id]?.isGolden, 'its chess id is the elite\'s now');
+      assert.deepEqual(step(), [pa.uid], `an in-place promotion on the board: its new chess id builds it again — ${why}`);
+      assert.ok(ps.promote(pc), 'an in-place promotion on the bench');
+      assert.deepEqual(step(), [pc.uid], `on the bench too — ${why}`);
+      assert.deepEqual([...remadeOf([], last)], [], 'no previous state (a page\'s first sync): none');
+    } finally { h.m.dispose(); }
+    const app = readFileSync(path.join(ROOT, 'public', 'js', 'render', 'app.js'), 'utf8');
+    assert.match(app, /const remade = remadeOf\(before, list\);/, `setPrep compares with the previous state — ${why}`);
+    assert.match(app, /else if \(remade\.has\(e\.uid\)\) \{ v\.onDeploy\?\.\(\); fx\.deploy\(v\); prepDeployed\(e, info\); \}[^\n]*\n\s+(?:\/\/[^\n]*\n\s+)*else if \(backFromBattle\)/,
+      `a rebuilt view (an in-place promotion: its model key changed) drops in and sounds, before the back-from-battle branch — ${why}`);
+    assert.match(app, /else if \(remade\.has\(e\.uid\) && v\.onDeploy\) \{ dropped = v\.onDeploy\(\); fx\.deploy\(v\); prepDeployed\(e, info\); \}/,
+      `a kept view moved or turned on the board drops in on its tile and sounds — ${why}`);
+    assert.match(app, /!\(e\.area === 'board' && !prevBoard\.has\(e\.uid\)\) && !remade\.has\(e\.uid\)\) \{/,
+      `a move the direction wheel held on its tile is not taken for a state before the server applied it — ${why}`);
+  });
+
   test('an Art (MAGIC: 神秘顾客 / 画卷 / 教鞭) the server accepts on the field sounds ON_ACT1AUTOCHESS_MAGIC_PLACE_BATTLE once; a refused one only the error', async () => {
     const why = 'docs/rules/audio.md 「배치 효과음」: the client plays …_MAGIC_PLACE_BATTLE when a MAGIC piece is placed to the battle '
       + '(_PlayAudioWhenCharacterPlaced); here g.art\'s success sound (ui/gameActions.js SUCCESS_SFX → sfx.ui.artPlace)';

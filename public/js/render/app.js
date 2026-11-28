@@ -152,7 +152,7 @@ import { unionAreas } from './board3d/layout.js';
 import { layoutPen, penSignature } from './pen.js';
 import { IDENTITY, bossPrepField, tilesToDisp, leaderStand } from './prepfield.js';
 import { pickOnTile, pickBattle, hitTiles } from './pick.js';
-import { promotionsOf, newElitesOf } from './promote.js';
+import { promotionsOf, newElitesOf, remadeOf } from './promote.js';
 import { createFxLayer, stageTileFx, stageCannons } from './fxgame.js'; // local patch: official battle effects
 import { syncStatusFx, statusSource } from './fxstatus.js'; // local patch: official status effects
 import { ensurePixi } from './app/pixi.js';
@@ -1203,6 +1203,9 @@ export async function createFieldView(host, options = {}) {
     // of a page (the same gate as the bench arrivals below)
     if (before.length || prepSynced) for (const uid of newElitesOf(before, list, (id) => data.chess(id))) emit('eliteGained', { uid });
     const byUid = new Map(list.map((e) => [e.uid, e.piece])); // local patch: summon → owner (pieceInfo chip)
+    // kept pieces the client builds again (render/promote.js remadeOf): an in-place promotion, a board → board move or
+    // turn — they drop in and sound their placement (docs/rules/audio.md 「합성 정예의 배치음」)
+    const remade = remadeOf(before, list);
     for (const e of list) {
       if (seen.has(e.uid)) continue; // duplicate uid in bad state: keep the first
       seen.add(e.uid);
@@ -1234,6 +1237,7 @@ export async function createFieldView(host, options = {}) {
           if (promotions.length > 20) promotions.shift();
         } else if (e.area === 'board' && ((prevBoard.size && !prevBoard.has(e.uid)) || (prepSynced && !before.length))) { v.onDeploy?.(); fx.deploy(v); prepDeployed(e, info); }
         else if ((before.length || prepSynced) && (e.area === 'hand' || e.area === 'temp') && !before.some((g) => g.uid === e.uid)) { v.onDeploy?.(); fx.deploy(v); prepDeployed(e, info); } // local patch: onDeploy — a bench arrival drops in too
+        else if (remade.has(e.uid)) { v.onDeploy?.(); fx.deploy(v); prepDeployed(e, info); } // its body changed: an in-place promotion
         // the whole lineup drops in again (maintainer 2026-10-08 「공식은 배치 연출이 있어」; the bench too [추정: the client's
         // prep pieces are dummies made on their tile / slot]), the board pieces with their sound
         else if (backFromBattle) { v.onDeploy?.(); fx.deploy(v); if (e.area === 'board' && backSounds) prepDeployed(e, info); }
@@ -1243,11 +1247,11 @@ export async function createFieldView(host, options = {}) {
         if (dragState && dragState.key === key) {
           dragState.home = w;                       // being dragged: only its home slot changes
           if (v instanceof ItemView) { v.x = w.x; v.y = w.y; v.z = w.z; } // an item stays in its slot (its copy is dragged)
-        } else if (pending.has(key) && !moved && !splitLanded(e, pending.get(key).board, list) && !(e.area === 'board' && !prevBoard.has(e.uid))) {
+        } else if (pending.has(key) && !moved && !splitLanded(e, pending.get(key).board, list) && !(e.area === 'board' && !prevBoard.has(e.uid)) && !remade.has(e.uid)) {
           // dropped, but this state predates the server applying the move: stay at the drop target. Not a piece this
           // state shows newly on the board — the move was applied (the direction wheel's holdPiece already made the
           // tile its home, so `moved` is false): it drops in with its sound below (maintainer 2026-10-08 「오퍼를 벤치에서
-          // 보드에 배치시, 배치 효과음이 안나와」)
+          // 보드에 배치시, 배치 효과음이 안나와」); nor one moved or turned on the board against the previous state (remade)
         } else {
           pending.delete(key);
           if (moved || Math.abs(v.x - w.x) + Math.abs(v.y - w.y) > 1e-3) v._tween = { fx: v.x, fy: v.y, fz: v.z, tx: w.x, ty: w.y, tz: w.z, t: 0 };
@@ -1255,6 +1259,8 @@ export async function createFieldView(host, options = {}) {
           /** @type {boolean | void} */
           let dropped = false; // local patch: the official drop-in (units.js onDeploy → true)
           if (e.area === 'board' && !prevBoard.has(e.uid) && v.onDeploy) { dropped = v.onDeploy(); fx.deploy(v); prepDeployed(e, info); }
+          // a board → board move, a swap or a turn: the client's new dummy on its tile (remade) drops in with its sound
+          else if (remade.has(e.uid) && v.onDeploy) { dropped = v.onDeploy(); fx.deploy(v); prepDeployed(e, info); }
           // local patch: a piece sent back from the board to the bench drops in on its slot too (official capture), silently
           // (maintainer 2026-10-08 「벤치로 되돌릴 때는 배치음이 안나오는게 일단 맞는 것 같아」)
           else if ((e.area === 'hand' || e.area === 'temp') && prevBoard.has(e.uid) && v.onDeploy) dropped = v.onDeploy();
