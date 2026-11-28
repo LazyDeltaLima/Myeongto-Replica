@@ -296,8 +296,8 @@
         "enemy_2010_csdcr": [1,1,0,1553,9600]
       },
       "hooks": [1,103,3992,637,637,1522,1494,925,84,90,38,37,0,26879,99,55,84,0,1,84,0,0,0],
-      "events": {"atk":788,"bounty":6,"castHit":3,"deploy":19,"die":90,"dmg":1451,"engage":7,"face":92,"fx":195,"heal":111,"skill":75,"spawn":97,"status":392,"swing":687},
-      "fx": {"counter":1,"drone":78,"enemySkill":5,"explode":11,"expose":18,"overload":2,"parry":29,"phase":1,"shield":7,"shieldBreak":16,"sleep":6,"stacks":4,"summon":6,"telegraph":5,"zone":6},
+      "events": {"atk":788,"bounty":6,"castHit":3,"deploy":19,"die":90,"dmg":1451,"engage":7,"face":92,"fx":197,"heal":111,"skill":75,"spawn":97,"status":392,"swing":687},
+      "fx": {"counter":1,"drone":78,"enemySkill":5,"enemySkillHit":2,"explode":11,"expose":18,"overload":2,"parry":29,"phase":1,"shield":7,"shieldBreak":16,"sleep":6,"stacks":4,"summon":6,"telegraph":5,"zone":6},
       "snaps": "4f664145 6bea5d61 fd4dd18c f34de278 1a458126 7cefb527 a98058aa d5e117e3 e08da2b9 1bc54540 09787eb2 5fb8fadc 9d63cbc7 362f3d69"
     },
     "roster-006": {
@@ -1881,8 +1881,8 @@
         "enemy_9006_actoxi": [1,0,1,0,0]
       },
       "hooks": [1,92,5100,465,465,662,669,186,36,87,27,27,0,5434,11,32,62,50,1,38,0,0,23],
-      "events": {"atk":494,"deploy":30,"die":37,"dmg":650,"engage":11,"face":5,"fx":95,"leak":50,"skill":54,"spawn":75,"status":303,"swing":504},
-      "fx": {"camouflage":1,"crit":5,"dodge":23,"dp":4,"enemySkill":4,"parry":2,"phase":3,"pulse":15,"revive":2,"sentry":10,"shadowWeave":5,"shield":4,"shieldBreak":2,"summon":2,"telegraph":2,"volley":6,"wolfCount":1,"wolfShadowLost":3,"zone":1},
+      "events": {"atk":494,"deploy":30,"die":37,"dmg":650,"engage":11,"face":5,"fx":97,"leak":50,"skill":54,"spawn":75,"status":303,"swing":504},
+      "fx": {"camouflage":1,"crit":5,"dodge":23,"dp":4,"enemySkill":4,"enemySkillHit":2,"parry":2,"phase":3,"pulse":15,"revive":2,"sentry":10,"shadowWeave":5,"shield":4,"shieldBreak":2,"summon":2,"telegraph":2,"volley":6,"wolfCount":1,"wolfShadowLost":3,"zone":1},
       "snaps": "435369b1 f0b1afb7 a02b4acb 39a694ff 08a8f169 bd9d94f6 73450638 7de97d46 604cf71d 83889202 0d5102cf d43bbf57 2a123be3 0bf18260 42895617 782337dc 067adebd"
     },
     "roster-029": {

@@ -253,12 +253,21 @@ function kitLeaderMisc(key, ab, e) {
       // `_preDelay` of MaxHpDes is not read); a cast cut before then marks no one and is not cast again (`CastToTarget`
       // counts the trigger as the cast starts). No `_resetMainAbilityCdWhenCastEnd`: the main attack's interval runs from
       // the cast's start. Until 2026-11-21 neither was cast.
+      // (2026-11-28, 공식 클라에서 확인) Each child's spell signals its HIT on its cast target (AbilityStandard.OnSpellStart →
+      // DoCastOnTargets → OnCastOnTarget): the unit its selector took as the cast began (`_selectTargetTiming` 0), if it is
+      // still alive on the field — fx 'enemySkillHit' { id, ability, sub: the child (its `.<k>`), tgt }, the sound of
+      // battle.ON_ABILITY_HIT.Mark.1 (MaxHpAsc's; MaxHpDes's .2 has no bank). The mark moving later signals nothing.
       const mA = uniqueBuff('ab:mousekMark[a]', 'buff:mousek_mark[a]', lowest), mB = uniqueBuff('ab:mousekMark[b]', 'buff:mousek_mark[b]', highest);
       const M = { marked: false };
       const mark = skill(mk, (b, e2) => {
         M.marked = true;
         const subs = (mk.cast && mk.cast.subs) || [];
-        [mA, mB].forEach((m, i) => atCastEvent(b, e2, mk, () => m.start(), subs[i] ? castStrikeAt(e2, subs[i], mk.bb) : null));
+        const picks = [lowest(b, e2), highest(b, e2)];
+        [mA, mB].forEach((m, i) => atCastEvent(b, e2, mk, () => {
+          m.start();
+          const t = picks[i];
+          if (t && t.alive && t.deployed) b.fx('enemySkillHit', { x: t.x, y: t.y, id: e2.id, ability: mk.name, sub: i + 1, tgt: t.id });
+        }, subs[i] ? castStrikeAt(e2, subs[i], mk.bb) : null));
       }, { cond: (b, e2) => !M.marked && allTargets(b, e2).length > 0 });
       /** @type {EnemyAbility} */
       const track = {

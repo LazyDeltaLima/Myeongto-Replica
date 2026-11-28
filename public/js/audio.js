@@ -2949,6 +2949,15 @@ export class AudioManager {
             const eu = this.units.get(e[4].id);
             if (eu?.eskill?.loop && eu.eskill.name === e[4].ability.toLowerCase()) { stopSkillLoop(this, `${e[4].id}:esk`); eu.eskill.loop = false; }
           }
+          // 2026-11-28, docs/rules/audio.md 「적 소리」: a skill ability's HIT on its cast target with no damage of its own (sim fx
+          // 'enemySkillHit' { id, ability, sub? }: 鼠王's Mark children) — the HIT banks of that child (`k` = `sub`; none = the
+          // skill's own), not its projectiles'
+          if (e[1] === 'enemySkillHit' && e[4]?.id != null && typeof e[4].ability === 'string') {
+            const eu = this.units.get(e[4].id);
+            const cues = eu ? this.getManifest()?.audio?.sfx?.units?.[eu.def]?.sk?.[e[4].ability.toLowerCase()] : null;
+            const sub = Number(e[4].sub) || 0;
+            if (eu && Array.isArray(cues)) for (const c of cues) if (c.at === 'd' && (Number(c.k) || 0) === sub) this._playCue(eu.def, c, true);
+          }
           if (e[1] === 'telegraph' && e[4]?.caster != null) { const eu = this.units.get(e[4].caster); if (eu?.eskill) eu.eskill.held = true; }
           // local patch (maintainer report): a dollkeeper's form switch (归溟幽灵鲨: to the 替身 and back, audioOfficial.js)
           const ds = e[4]?.id != null ? dollSwitchSfx(this.units.get(e[4].id)?.def, e[1]) : null;

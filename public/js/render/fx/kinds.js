@@ -132,6 +132,9 @@ export const FX_KINDS = Object.freeze({
   // an enemy skill's ready hint on / off (the prefab's ReadyEnemySkillEffect — 萨卡兹子裔责罚者: enemies/reborn.js kitPunisher):
   // { id, ability, on }
   enemySkillReady: { a: 'none', c: 0xffffff },
+  // an enemy skill ability's HIT on its cast target with no damage (鼠王's Mark children, enemies/leaders.js): { id, ability, sub, tgt }
+  // — a sound only (public/js/audio.js), nothing drawn
+  enemySkillHit: { a: 'none', c: 0xffffff },
   // an enemy ability's official projectile leaving (sim enemies/helpers.js shoot: { id, from?, tgt, key, move, speed, t }) —
   // drawn by the official-effect layer when it knows `key`; nothing procedural (the kit's own fx stay)
   enemyShot: { a: 'none', c: 0xffffff },

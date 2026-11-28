@@ -1533,7 +1533,9 @@ Unknown subprofessions fall back to the profession default (test `professions.te
   starting now (its kit's `swingClip`: 咸鳞汁推荐者's BlockedBoom, `content/enemies/special.js`) — that swing's strike is the cast's, no normal
   attack's; a kit's own skill may send its `enemySkillEnd` as it ends (水遁忍者's SwitchModeTrigger, its looping START held to then); `enemySkillReady` `{ id, ability, on }`: an enemy skill's
   ready hint on (1, its SP full) / off (0, its cast finished or cut — the client's OnCastFinish) — the prefab's `ReadyEnemySkillEffect` (萨卡兹子裔责罚者's StunAttack, `content/enemies/reborn.js
-  kitPunisher`); none is sent when the enemy falls; `enemyShot` `{ id, from?, tgt, key, move, speed, t }`: an enemy content ability's official projectile leaves
+  kitPunisher`); none is sent when the enemy falls; `enemySkillHit` `{ id, ability, sub, tgt }`: an enemy skill's child ability signals its HIT on
+  its cast target without dealing damage (鼠王's `Skills/Mark` children at their spell, `content/enemies/leaders.js`; `sub` = the child, its
+  signal's `.<sub>`) — a sound only, nothing is drawn; `enemyShot` `{ id, from?, tgt, key, move, speed, t }`: an enemy content ability's official projectile leaves
   (`content/enemies/helpers.js shoot` — `id` the shooter, `from` the unit it leaves when that is not the shooter (a chain / bounce hop), `key` the
   projectile prefab, `t` its flight in game seconds; its effect lands then; `zone` 1 when it lands as an area whose fx `zone` { id, ability }
   carries its reach effects — 假想敌：蚀裂's 毒雾, 2026-10-31) — nothing procedural is drawn; a fx `zone` or `explode` that names `id` and

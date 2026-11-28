@@ -943,8 +943,14 @@ export function enemySkillCues(audio, owner, entry, soundLeaf) {
       const base = `battle.${ev}.${id}.`;
       const subs = typeof audio.namesWithPrefix === 'function' ? audio.namesWithPrefix(base) : [];
       const names = [`battle.${ev}.${id}`, ...(bare ? subs.filter((nm) => own(nm, base)) : subs)];
-      // `loop`: a looping bank (炎佑 Skill_2's ON), held while the skill runs (public/js/audio.js enemyRecordSkill)
-      for (const nm of names) { const c = bankCue(audio, nm, at, soundLeaf, typeof audio.isLoop === 'function' && audio.isLoop(nm) ? { loop: 1 } : {}); if (c) cues.push(c); }
+      // `loop`: a looping bank (炎佑 Skill_2's ON), held while the skill runs (public/js/audio.js enemyRecordSkill); `k`: the
+      // group child a HIT bank `.<k>` is (2026-11-28 — AbilityStandard.OnCastOnTarget signals each child's HIT on its own cast
+      // targets: the sim names the child, fx 'enemySkillHit' `sub`; 鼠王's Mark.1 is MaxHpAsc's)
+      for (const nm of names) {
+        const k = nm.startsWith(base) ? Number(nm.slice(base.length).split('.')[0]) : 0;
+        const c = bankCue(audio, nm, at, soundLeaf, { ...(typeof audio.isLoop === 'function' && audio.isLoop(nm) ? { loop: 1 } : null), ...(at === 'd' && k >= 1 ? { k } : null) });
+        if (c) cues.push(c);
+      }
     }
     for (const key of proj || []) for (const [ev, at] of Object.entries(PROJ_AT)) {
       const c = bankCue(audio, `battle.${ev}.${key}`, at, soundLeaf);

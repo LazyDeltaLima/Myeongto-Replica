@@ -371,8 +371,8 @@
         "enemy_9040_accrit": [1,1,0,1421,12672]
       },
       "hooks": [1,70,3300,767,767,1377,1471,4895,57,59,25,24,0,22671,111,36,51,0,1,66,4,0,0],
-      "events": {"atk":856,"bounty":6,"castHit":8,"deploy":19,"die":59,"dmg":1377,"engage":10,"face":40,"fx":171,"heal":48,"layer":4,"skill":49,"spawn":66,"status":145,"swing":820,"tplfx":4},
-      "fx": {"aoe":2,"camouflage":1,"disappear":2,"dp":24,"enemySkill":6,"explode":1,"garrison":2,"juExtra":21,"kitHit":55,"mitmReborn":2,"mitmSkill":2,"phase":1,"revive":2,"saltWard":2,"summon":10,"takeoff":2,"telegraph":2,"tileBind":5,"zone":29},
+      "events": {"atk":856,"bounty":6,"castHit":8,"deploy":19,"die":59,"dmg":1377,"engage":10,"face":40,"fx":173,"heal":48,"layer":4,"skill":49,"spawn":66,"status":145,"swing":820,"tplfx":4},
+      "fx": {"aoe":2,"camouflage":1,"disappear":2,"dp":24,"enemySkill":6,"enemySkillHit":2,"explode":1,"garrison":2,"juExtra":21,"kitHit":55,"mitmReborn":2,"mitmSkill":2,"phase":1,"revive":2,"saltWard":2,"summon":10,"takeoff":2,"telegraph":2,"tileBind":5,"zone":29},
       "snaps": "e39e8b75 23c5ca15 fa8a7973 6b5c2c5c 97f5ac67 bea1d6d3 5b85620c 7c5039e6 326b7fb3 6d8cfb6a 4ae1f104"
     },
     "roster-006": {
@@ -2830,8 +2830,8 @@
         "enemy_9025_aclts": [1,1,0,0,14824]
       },
       "hooks": [1,91,5582,839,838,3990,3979,351,47,76,105,103,0,22179,1311,15,60,26,1,47,2,2,0],
-      "events": {"atk":843,"bounty":4,"deploy":31,"die":50,"dmg":3979,"engage":10,"face":34,"fx":234,"heal":216,"layer":2,"leak":26,"skill":210,"spawn":76,"status":814,"swing":857,"tplfx":743},
-      "fx": {"buff":5,"burst":2,"ember":1,"emergency":1,"enemySkill":8,"explode":1,"frostNova":18,"garrison":2,"healField":15,"hpShare":2,"kitHit":14,"mysticStore":23,"parry":26,"phase":1,"revive":2,"shieldBreak":1,"stacks":80,"substitute":2,"summon":2,"swap":2,"telegraph":6,"turnDir":10,"veenVolley":8,"zone":2},
+      "events": {"atk":843,"bounty":4,"deploy":31,"die":50,"dmg":3979,"engage":10,"face":34,"fx":236,"heal":216,"layer":2,"leak":26,"skill":210,"spawn":76,"status":814,"swing":857,"tplfx":743},
+      "fx": {"buff":5,"burst":2,"ember":1,"emergency":1,"enemySkill":8,"enemySkillHit":2,"explode":1,"frostNova":18,"garrison":2,"healField":15,"hpShare":2,"kitHit":14,"mysticStore":23,"parry":26,"phase":1,"revive":2,"shieldBreak":1,"stacks":80,"substitute":2,"summon":2,"swap":2,"telegraph":6,"turnDir":10,"veenVolley":8,"zone":2},
       "snaps": "5ae29dca 28583b02 baceae61 88ee92d4 0bdb89a2 e1d1b825 37097a4a ee8581c8 c01ac5e0 37b9c194 9c503e76 f826c531 40ceb040 c7da170e 4dbd5e28 47c4ea67 91def92b c30d0ae9 5456340f"
     },
     "roster-040": {

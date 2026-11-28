@@ -938,7 +938,7 @@
     (`_abilities`·`_abilityConfigs`)일 때 그 자식 수까지만 제 것이다 — `char_audio.py`가 `skillKids`(자식 수)로 기록. 이름만인 스킬 15개 중 새로 소리가 붙은 것:
     폭탄새 `Boomb` START `e_atk_uav_nbomb`, 래트킹 `DriftSand`·`SandStorm` START·ON(`_cast` + 반복 없는 본음, 상한 없음), 머드락 `RefreshShield` START
     `e_skill_refreshshield`(0.5초 늦게)·`Occupy` START·HIT, 살카즈 후예 기술자 `charge_gunctrl` ON `e_atk_chargevibe`, 살카즈 부패의 전차 `PollutedRangedAtk`
-    START `e_atk_cannonrot`, 래트킹 `Mark` HIT `Mark.1`(자식 1 `MaxHpAsc`). 지금 sim이 시전(`enemySkill`)을 내는 것은 폭탄새·래트킹 둘·머드락 `RefreshShield`이고,
+    START `e_atk_cannonrot`, 래트킹 `Mark` HIT `Mark.1`(자식 1 `MaxHpAsc`, 아래). 지금 sim이 시전(`enemySkill`)을 내는 것은 폭탄새·래트킹 둘·머드락 `RefreshShield`이고,
     머드락 `Occupy`(sim에 그 스킬이 없음)·기술자(이 모드에 부포가 없어 시전 안 함)·전차(스킬 사격을 일반 공격 소리로 냄)는 시전 사건이 없어 그대로다. 블레이드헬멧 견습
     기사단원·'좌완의 기사' 타이터스 토폴라의 `AtkDesWeaken`은 묶음이 아닌 능력 하나(`AnimatedActionToTargetAbility`, HIT 신호 재정의 없음)라 HIT 신호가 이름
     그대로 `AtkDesWeaken`이고 그 뱅크가 없어 공식도 무음이다 — `AtkDesWeaken.1`·`.2`(`e_imp_magic_m`)는 그 적들 것이 아니다(EN·CN 적 프리팹 어디에도 그 이름의
@@ -949,6 +949,15 @@
     뱅크가 없다. 표식 버프 `enemy_xi_mark[a]`·`[b]`의 `audioSignal` `enemy_xi_mark_audio`는 `Entity.OnBuffStart`가 표식이 붙거나 옮겨 갈 때마다
     `ON_BUFF_START`로 내지만 그 이름의 뱅크가 `audio_data`에 없어 공식도 무음이다(`TorappuAudioMiddleware.PlayEvent`는 대체 뱅크가 없음, 위 「스킬
     효과음」). 그래서 표식 'status'(`ab:xiMark`·`ab:xiMark2[a]`·`[b]`)에는 소리를 안 붙인다. 재발 방지: `test/audio-enemy-skill-signal.test.js`.
+    **래트킹의 표식 소리**(2026-11-28, 공식 클라에서 확인 — `AbilityStandard.OnSpellStart`·`DoCastOnTargets`·`OnCastOnTarget`·`DoEmitAudioSignalForHit`,
+    `GloballUniqueBuffAbility`(재정의는 `OnSpellStart`뿐), 프리팹 `enemy_1509_mousek`, zh_CN `audio_data.json`; 이전: `sk.mark`의 HIT 큐가 피해를 기다려 늘 무음):
+    `Skills/Mark` 병렬 묶음의 `_abilities` 순서가 `MaxHpAsc`(최대 HP가 가장 낮은 유닛, `mousek_mark[a]`) → `MaxHpDes`라 `battle.ON_ABILITY_HIT.Mark.1`
+    (`e_skill_mousekmarkhigh`, 상한 1, `Battle_Skill_Important`)은 `MaxHpAsc`의 것이고 `.2`에는 뱅크가 없다. 자식의 주문(클립 공격 이벤트, 1.967초)이
+    `DoCastOnTargets`로 시전 대상마다 `OnCastOnTarget` → HIT를 그 대상 자리에서 낸다 — 시전 대상은 시전이 시작될 때 선택자가 고른 유닛(`_selectTargetTiming` 0)이고,
+    주문 때 살아 필드에 있을 때만(`ValidAndAlive`). 표식이 다른 유닛으로 옮겨 가는 것(`OnTick` → `_DoUpdateTarget`)은 신호를 안 낸다. 지금: 키트(`enemies/leaders.js`)가
+    자식마다 주문 때 fx `enemySkillHit` `{ id, ability, sub, tgt }`(`sub` = 자식 번호)를 내고, 매니페스트 생성(`skill-mode-sfx.mjs enemySkillCues`)이 묶음 자식의
+    HIT 뱅크 `.<k>`에 `k`를 실어, `audio.js`가 그 스킬의 HIT 큐 중 `k`가 `sub`와 같은 것을 낸다. '즈자이' 표식도 같은 클래스지만 HIT 뱅크가 없어 그 사건을 안 낸다.
+    재발 방지: `test/audio-enemy-skill-signal.test.js` 「real match path: 鼠王's mark sounds e_skill_mousekmarkhigh once…」(앞 `audio.js`로 실패를 보고 복원).
 - 모드 전환 (2026-10-10 저녁): 공식 `Unit.SwitchMode`는 이전 모드 `InactiveMode`·새 모드 `ActivateMode`(능력 Detach/Attach)뿐 자기 소리가
   없다(적 뱅크에 모드 전환 이벤트도 없음). 바뀌는 것은 그 모드 능력의 신호(`<능력>.<모드 번호>`, `UnitMode.GenerateSignalId`)와 전환 클립의 스파인 이벤트다.
   → plan이 적의 모드 1 이후 공격 신호를 `sfx.units[id].em[n] = { cues, sel? }`로(모드 0과 같으면 생략, 뱅크 없으면 `cues: []` = 그 모드 공격은 무음 — 37종),

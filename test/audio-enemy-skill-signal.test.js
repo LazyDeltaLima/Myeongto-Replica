@@ -159,3 +159,97 @@ test('real match path: “自在”\'s second-form mark sounds e_skill_burst onc
   assert.deepEqual(b.errors.map((x) => x.error?.message), []);
   m.dispose?.();
 });
+
+// 鼠王 (enemy_1509_mousek) Skills/Mark (docs/rules/audio.md 「적 소리」 적 스킬의 신호 id, 2026-11-28): each child's spell signals its HIT on
+// its cast target (AbilityStandard.OnCastOnTarget) — battle.ON_ABILITY_HIT.Mark.1 is the first child's (MaxHpAsc, the lowest max
+// HP: its `_abilities[0]`), MaxHpDes's .2 has no bank; the sim names the child (fx 'enemySkillHit' `sub`), the manifest the
+// bank's child (`k`). Before, the cue waited for damage the mark never deals: silent.
+test('enemySkillCues: a group child\'s HIT bank carries its child index (k); START / ON and the skill\'s own HIT none', () => {
+  const banks = {
+    'battle.ON_ABILITY_HIT.Mark.1': 'hit1', 'battle.ON_ABILITY_START.Mark.2': 'start2', 'battle.ON_ABILITY_HIT.enemy_x.Boom': 'own_hit',
+  };
+  const audio = indexAudio({ soundFXBanks: Object.entries(banks).map(([name, f]) => ({ name, sounds: [{ asset: `Audio/Sound_Beta_2/Enemy/e_skill/${f}`, weight: 1 }], maxSoundAllowed: 1, customMixerGroup: 'Battle_Skill_Important' })) });
+  const got = enemySkillCues(audio, 'enemy_x', { skills: { Mark: [], Boom: [] }, skillSig: { Mark: 0, Boom: 1 }, skillKids: { Mark: 2 } }, leaf);
+  assert.deepEqual(got.mark.map((c) => `${c.at}:${file(c.u)}:${c.k ?? '-'}`), ['s:start2.mp3:-', 'd:hit1.mp3:1']);
+  assert.deepEqual(got.boom.map((c) => `${c.at}:${file(c.u)}:${c.k ?? '-'}`), ['d:own_hit.mp3:-']);
+});
+
+test('鼠王\'s Mark: the manifest\'s HIT cue is MaxHpAsc\'s (Mark.1 → k 1, e_skill_mousekmarkhigh)', { skip: NO_DATA }, () => {
+  const sk = manifest.audio.sfx.units.enemy_1509_mousek?.sk ?? {};
+  assert.deepEqual((sk.mark ?? []).map((c) => `${c.at}:${file(c.u)}:${c.k}`), ['d:e_skill_mousekmarkhigh.mp3:1'],
+    'sfx.units.enemy_1509_mousek.sk.mark — rebuild with tools/fetch-assets.mjs (--add-only)');
+});
+
+test('AudioManager: fx enemySkillHit plays only the HIT cues of the child it names', () => {
+  const man = { audio: { sfx: { units: { enemy_y: { sk: { mark: [{ at: 'd', u: '/x/one.mp3', k: 1 }, { at: 'd', u: '/x/two.mp3', k: 2 }, { at: 's', u: '/x/start.mp3' }, { at: 'd', u: '/x/own.mp3' }] } } } } } };
+  const a = new AudioManager({ win: null, getManifest: () => man, random: () => 0 });
+  a.ctx = { currentTime: 0 };
+  a.voice = () => false;
+  const played = [];
+  a._play = (url) => { played.push(file(url)); };
+  a.setFieldUnits([]);
+  a.units.set(7, { def: 'enemy_y', side: 'enemy' });
+  a.handleBattleEvents([['fx', 'enemySkillHit', 0, 0, { id: 7, ability: 'Mark', sub: 1, tgt: 3 }]]);
+  assert.deepEqual(played, ['one.mp3']);
+  a.handleBattleEvents([['fx', 'enemySkillHit', 0, 0, { id: 7, ability: 'Mark', sub: 2, tgt: 3 }]]);
+  assert.deepEqual(played, ['one.mp3', 'two.mp3']);
+  a.handleBattleEvents([['fx', 'enemySkillHit', 0, 0, { id: 7, ability: 'Mark', tgt: 3 }]]);
+  assert.deepEqual(played, ['one.mp3', 'two.mp3', 'own.mp3']);
+});
+
+test('real match path: 鼠王\'s mark sounds e_skill_mousekmarkhigh once, at the spell on the lowest-max-HP unit; the mark moving sounds nothing', { skip: NO_DATA }, async () => {
+  const { makeMatch, give } = await import('./match/harness.js');
+  const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+  const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
+  mh.toPrep(3);
+  const m = mh.m, ps = mh.ps('p_0');
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  give(m, ps, 'chess_char_1_03_a', 'board', [10, 5]);
+  give(m, ps, 'chess_char_1_01_a', 'board', [12, 5]);
+  give(m, ps, 'chess_char_1_02_a', 'board', [8, 5]);
+  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'mousek-mark-sound', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 90,
+    spawns: [{ time: 0, enemyKey: 'enemy_1509_mousek', routeIndex: 0, count: 1, interval: 0, pos: [10, 7], mods: { speedMul: 0 } }] });
+  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const a = new AudioManager({ win: null, getManifest: () => manifest, random: () => 0 });
+  a.ctx = { currentTime: 0 };
+  a.voice = () => false;
+  const played = [];
+  a._play = (url) => { played.push({ f: file(url), t: b.time }); };
+  a.setFieldUnits([]);
+  const casts = [], hits = [], moves = [];
+  b.start();
+  const ops = b.allyUnits.filter((u) => u.kind === 'op');
+  assert.equal(ops.length, 3);
+  for (const u of ops) b.addBuff(u, { key: 'test:tough', duration: Infinity, flags: { invulnerable: true } });
+  const step = () => {
+    b.step();
+    const ev = b.drainEvents();
+    for (const x of ev) {
+      if (x[0] === 'fx' && x[1] === 'enemySkill' && x[4]?.ability === 'Mark') casts.push(b.time);
+      if (x[0] === 'fx' && x[1] === 'enemySkillHit') hits.push({ t: b.time, sub: x[4].sub, tgt: x[4].tgt });
+      if (x[0] === 'status' && x[2] === 'ab:mousekMark[a]' && x[3] === 1) moves.push(x[1]);
+    }
+    a.handleBattleEvents(ev);
+  };
+  while (b.time < 20 && !casts.length) step();
+  assert.equal(casts.length, 1, 'the mark is cast');
+  while (b.time < casts[0] + 3) step();
+  // (the marks' selectors: the lowest / highest max HP among the units its skill selector can take)
+  const low = ops.find((u) => u.findBuff('ab:mousekMark[a]')), high = ops.find((u) => u.findBuff('ab:mousekMark[b]'));
+  assert.ok(low && high && low !== high, 'two units marked');
+  assert.equal(low, [...ops].sort((p, q) => p.s.maxHp - q.s.maxHp)[0], '[a] on the lowest max HP');
+  assert.deepEqual(hits.map((h) => [h.sub, h.tgt]), [[1, low.id], [2, high.id]], 'each child\'s HIT on its cast target');
+  assert.deepEqual(moves, [low.id], 'mousek_mark[a] on the lowest max HP');
+  // the mark moves to the next lowest once its unit leaves (GloballUniqueBuffAbility._DoUpdateTarget): no HIT, no sound
+  b.removeBuff(low, 'test:tough');
+  b.kill(low, null);
+  const t1 = b.time;
+  while (b.time < t1 + 3) step();
+  assert.equal(moves.length, 2, 'the mark moved');
+  const snd = played.filter((p) => p.f === 'e_skill_mousekmarkhigh.mp3');
+  assert.deepEqual(snd.map((p) => p.t), [hits[0].t], 'once, at the first child\'s spell');
+  assert.equal(hits.length, 2);
+  assert.deepEqual(b.errors.map((x) => x.error?.message), []);
+  m.dispose?.();
+});

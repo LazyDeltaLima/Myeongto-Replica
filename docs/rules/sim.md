@@ -1845,6 +1845,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     '즈자이'와 달리 `_resetMainAbilityCdWhenCastEnd`가 없어 일반 공격 간격은 시전 시작부터 돈다. 표식은 모드 밖(`Skills`)에 있어 방벽이 깨진 모드 전환에도 남고 퇴장 때 지워진다.
     코드 `enemies/leaders.js` `kitLeaderMisc` `enemy_1509_mousek`(`uniqueBuff`, 표식 키 `ab:mousekMark[a]`·`[b]`, `fxTag` `buff:mousek_mark[a]`·`[b]`). 재발 방지:
     `test/content/enemies_bosses.test.js` 「casts Skills/Mark once」·「real match path: 鼠王 casts Skills/Mark」.
+    주문 때 자식마다 시전 시작에 고른 대상(살아 필드에 있으면)에 HIT 신호를 낸다(fx `enemySkillHit`, 2026-11-28) — 소리는 audio.md 「적 소리」 래트킹의 표식 소리.
     화면은 위 '즈자이'와 같은 길(2026-11-26): `mousek_mark[a]` → `mousek_skill_02_buff`, `[b]` → `mousek_skill_01_buff`가 출처 바인딩으로 표식받은 유닛 위에. [화면 미확인]
     재발 방지: `test/render/xi-mark-fx.test.js`.
     데이터: `build-data.mjs enemySkillCast`가 `wait` 0·`pre`(`_preDelay`, 채널도)와 채널 클립의 `chanBegin`·`chanLoop`·`chanEnd`(`dur`·`hit`)를 싣는다(`attack_timing.py cast_fields`가
