@@ -259,13 +259,14 @@ export function RegDeadlineCountdown({ pack, deadline = null, frozen = null, tot
 /**
  * The theme's bond disc board parts for ui/hudArt.js bondBoardStyle (bondicon/bond_icon_view_item: img_active `bg_active`
  * while the bond is on, img_inactive `bg_inactive` otherwise — the view's _activeToggle; bg_total's colour for every
- * segment, the theme's skinDarkColor for the lit ones); null without them.
- * @param {Pack|null} pack @param {{ skinDarkColor?: string }|null|undefined} colors ui/prefab/theme.js OFFICIAL_THEMES colors
+ * segment, the theme's skinDarkColor for the lit ones — prefabs.json `colors`, its skinColorDataDict row); null without them.
+ * @param {Pack|null} pack
  * @returns {{ on: string, off: string, total: string, lit: string }|null}
  */
-export function themeBondBacks(pack, colors) {
+export function themeBondBacks(pack) {
   const prefab = pack?.doc?.prefabs?.['bondicon/bond_icon_view_item'];
-  if (!pack || !prefab || !colors?.skinDarkColor) return null;
+  const colors = pack?.doc?.colors;
+  if (!pack || !prefab || typeof colors?.skinDarkColor !== 'string') return null;
   const node = (/** @type {string} */ name) => (prefab.children || []).find((c) => c.name === name);
   const on = node('img_active')?.image;
   const off = node('img_inactive')?.image;

@@ -9,7 +9,14 @@ what the prefab renderer reads: no theme.json / layout.json packs, thumbnails, s
 For each theme of THEMES it reads two bundles of the CN client (SP_CLIENT_CN, tools/local-extract/client_path.py; a
 newer copy in PersistentData/Bundles, a hot update, wins over StreamingAssets/AB/Windows) and writes:
 
-  themes/<id>/prefabs.json   one JSON, no indentation: {spPrefabs: 1, id, slots, hubs, fonts, clips, textures, prefabs}
+  themes/<id>/prefabs.json   one JSON, no indentation: {spPrefabs: 1, id, colors, slots, hubs, fonts, clips, textures,
+                             prefabs}
+                             - colors: the theme's row of the activity table's autoChessData.skinColorDataDict
+                               (skinDarkColor, bondIconColor, bondColor, chessNameColor …: key → #RRGGBB[AA]), read
+                               from the season's cached table (--activity-table, default
+                               .cache/gamedata-<season>/excel/activity_table.json: node tools/build-data.mjs --season
+                               <season> downloads it); the page takes the theme's colours from here, not from a table
+                               of its own
                              - prefabs: every prefab of the theme bundle by its path under Prefabs/ (lower case:
                                group_hud, panel_countdown, banner/round_start, shop/panel_shop_main …) as a node tree:
                                RectTransform (anchors, pivot, size, position, scale, z rotation), active flag,
@@ -45,12 +52,13 @@ Another bundle's object is found by its CAB through the CN client's CAB index (-
 
 The walk stops with an error, not a default, on what it does not know: a component type or script no reader takes and
 IGNORED_SCRIPTS does not list, a layout group / tween / clip curve of an unknown script (ui_components.UnknownUI), a
-skin_config key or slot asset it cannot place, an unreadable object. Extend the readers or the lists, with the reason.
+skin_config key or slot asset it cannot place, an unreadable object, a missing activity table or colour row, a colour that
+is not #RRGGBB[AA]. Extend the readers or the lists, with the reason.
 
 Usage:
   .venv-extract/bin/python tools/local-extract/autochess_themes.py [--theme ac_n_iron] [--game <CN Arknights_Data>]
       [--out public/assets/local] [--manifest data/local-assets.json] [--cab-index .cache/fx-cab-index-cn.json]
-      [--ffmpeg <ffmpeg>]
+      [--ffmpeg <ffmpeg>] [--activity-table <activity_table.json>]
 Everything extracted is (c) Hypergryph; for private, non-commercial fan use only. Nothing extracted is committed.
 """
 import argparse
@@ -71,6 +79,7 @@ THEMES = {
     'ac_n_iron': {
         'skin': 'ui/autochess/autochessvariantskin/[uc]ac_n_iron.ab',
         'voice': 'audio/autochess_skin_se/ac_n_iron.ab',
+        'season': 'act3autochess',  # its colours are this season's activity table (the 盟约 table has no skin data)
     },
 }
 # the themes a slot may borrow from: named in a skin_config asset path, never extracted here
@@ -147,12 +156,41 @@ def color_hex(color):
     return f'#{red:02X}{green:02X}{blue:02X}{alpha:02X}'
 
 
-def normalize_hex(value):
-    """skin_config colour (#RRGGBBAA) → #RRGGBB when opaque, else #RRGGBBAA; ThemeError when it is not one."""
+def normalize_hex(value, what='skin_config colour'):
+    """A colour (#RRGGBB or #RRGGBBAA) → #RRGGBB when opaque, else #RRGGBBAA; ThemeError when it is not one."""
     text = str(value or '').strip().upper()
-    if not re.fullmatch(r'#[0-9A-F]{6}([0-9A-F]{2})?', text):
-        raise ThemeError(f'skin_config colour {value!r} is not #RRGGBB[AA]')
+    if not isinstance(value, str) or not re.fullmatch(r'#[0-9A-F]{6}([0-9A-F]{2})?', text):
+        raise ThemeError(f'{what} {value!r} is not #RRGGBB[AA]')
     return text[:7] if len(text) == 9 and text.endswith('FF') else text
+
+
+def season_table(season):
+    """The season's cached activity table (tools/build-data.mjs --season <season>; tools/gamedata-url.mjs SEASON_GAMEDATA)."""
+    return ROOT / '.cache' / f'gamedata-{season}' / 'excel' / 'activity_table.json'
+
+
+def theme_colors(table, theme_id):
+    """The theme's row of autoChessData.skinColorDataDict → {key: #RRGGBB[AA]} in the table's order, autochessSkinId
+    left out. table: the activity table (a dict) or its path. ThemeError on a missing table, dict or row, a row of
+    another id, a value that is not a colour."""
+    if not isinstance(table, dict):
+        path = Path(table)
+        if not path.exists():
+            raise ThemeError(f'{path}: no activity table (node tools/build-data.mjs --season <season> downloads it)')
+        table = json.loads(path.read_text(encoding='utf-8'))
+    colors = (table.get('autoChessData') or {}).get('skinColorDataDict')
+    if not isinstance(colors, dict):
+        raise ThemeError('activity table: no autoChessData.skinColorDataDict')
+    row = colors.get(theme_id)
+    if not isinstance(row, dict):
+        raise ThemeError(f'skinColorDataDict has no row {theme_id} (rows: {sorted(colors)})')
+    if row.get('autochessSkinId') != theme_id:
+        raise ThemeError(f'skinColorDataDict {theme_id}: autochessSkinId is {row.get("autochessSkinId")!r}')
+    out = {key: normalize_hex(value, f'skinColorDataDict {theme_id}.{key}')
+           for key, value in row.items() if key != 'autochessSkinId'}
+    if not out:
+        raise ThemeError(f'skinColorDataDict {theme_id} has no colours')
+    return out
 
 
 def asset_key(path):
@@ -993,11 +1031,13 @@ def bundle_path(game, rel):
     raise ThemeError(f'{rel}: not in {game} (is this the CN client with the 规程 season?)')
 
 
-def export_theme(theme_id, game, out_root, ffmpeg, cab_index, log=print):
-    """Write themes/<theme_id>/ (module docstring); returns its manifest group {rel: entry}."""
+def export_theme(theme_id, game, out_root, ffmpeg, cab_index, log=print, table=None):
+    """Write themes/<theme_id>/ (module docstring); returns its manifest group {rel: entry}. table: the activity table's
+    path (default: the theme season's cached one, season_table)."""
     import aklz4  # noqa: F401  (registers the client's LZ4 variant with UnityPy)
     import UnityPy
     spec = THEMES[theme_id]
+    colors = theme_colors(table or season_table(spec['season']), theme_id)  # first: a missing table stops before the bundles
     group = f'{THEME_SUB}/{theme_id}'
     dest = Path(out_root) / THEME_SUB / theme_id
     tmp = dest.with_name(dest.name + '.part')
@@ -1017,6 +1057,7 @@ def export_theme(theme_id, game, out_root, ffmpeg, cab_index, log=print):
     doc = {
         'spPrefabs': 1,
         'id': theme_id,
+        'colors': colors,
         'slots': parse_slots(text_named(env, 'skin_config'), theme_id, set(prefabs), book.file_of),
         'hubs': hub_rows(read_hubs(env), theme_id, book.file_of),
         'fonts': read_fonts(env, objects, sprites, book, done),
@@ -1054,6 +1095,8 @@ def main(argv=None):
                     help='the CN client\'s CAB index (fx_extract.py --build-cab-index), for the sprites and clips the '
                          'prefabs take from other bundles')
     ap.add_argument('--ffmpeg', help='the ffmpeg that encodes the voices (default: SP_FFMPEG, else ffmpeg on PATH)')
+    ap.add_argument('--activity-table', help='the activity table whose skinColorDataDict gives the colours (default: '
+                                             'the theme season\'s cached one, .cache/gamedata-<season>/excel/)')
     args = ap.parse_args(argv)
     ensure_extract_env()
     game = args.game or client_data_cn()
@@ -1064,7 +1107,7 @@ def main(argv=None):
         ffmpeg = find_ffmpeg(args.ffmpeg)
         new = {}
         for theme_id in args.theme or sorted(THEMES):
-            new.update(export_theme(theme_id, game, args.out, ffmpeg, args.cab_index))
+            new.update(export_theme(theme_id, game, args.out, ffmpeg, args.cab_index, table=args.activity_table))
     except ThemeError as err:
         print(f'stopped: {err}', file=sys.stderr)
         return 1

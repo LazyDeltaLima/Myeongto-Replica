@@ -411,7 +411,7 @@ function MatchScreen() {
   const matchUiTheme = matchTheme(themeId, roomSeason);
   const themePack = usePrefabPack(data.get('local')?.groups, matchUiTheme?.id);
   const themeBanners = packBanners(themePack);
-  const bondTheme = useMemo(() => themeBondBacks(themePack, matchUiTheme?.colors), [themePack, matchUiTheme]);
+  const bondTheme = useMemo(() => themeBondBacks(themePack), [themePack]);
   const bootArt = bootScreen(roomSeason);
   const bootKey = phase === PHASE.BATTLE_CHECK ? `boot:${pub?.round}` : null;
   const [boot, setBoot] = useState(() => (bootKey && bootArt.ready() ? { key: bootKey, at: Date.now() } : null));

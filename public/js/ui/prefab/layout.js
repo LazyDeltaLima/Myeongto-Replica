@@ -38,7 +38,7 @@
  * @typedef {{ char: number, uv: number[], vert?: number[], advance?: number }} PGlyph
  * @typedef {{ name?: string, file?: string, w?: number, h?: number, glyphs?: PGlyph[] }} PFont
  * @typedef {{ spPrefabs?: number, id?: string, prefabs?: Record<string, PNode>, clips?: Record<string, PClip>,
- *   textures?: Record<string, { file?: string }>, fonts?: PFont[], [key: string]: unknown }} PDoc
+ *   textures?: Record<string, { file?: string }>, fonts?: PFont[], colors?: Record<string, string>, [key: string]: unknown }} PDoc
  * @typedef {{ min: number, pref: number, flex: number }} AxisSize
  * @typedef {Map<PNode, Record<number, AxisSize>>} SizeMemo
  * @typedef {{ node: PNode, left: number, top: number, w: number, h: number, pivot: number[], alpha: number, shown: boolean,

@@ -3,6 +3,8 @@
 // data/local-assets.json. The generator stops on what it does not know (CONTRIBUTING section 2): a component no reader
 // takes, a layout group / tween / clip curve of an unknown script, a skin_config key or asset it cannot place. The
 // helpers run on duck-typed fakes (no UnityPy); the real-output checks skip when nothing was extracted on this machine.
+// The theme's colours come from the season's activity table (skinColorDataDict) into prefabs.json `colors`, so the page
+// keeps no colour table of its own (docs/rules/ui.md 「우르수스 단결단 테마 HUD」).
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -123,6 +125,30 @@ print(json.dumps({
     assert.equal(r.key, 'banner/round_start');
     assert.deepEqual(r.merged, [['themes/ac_n_iron', { new: {} }], ['ui/battle', {}]]);
   });
+
+  test('skinColorDataDict: the theme\'s row becomes `colors`; a missing table / row, another id or a non-colour stops', () => {
+    const r = py(`
+row = {'autochessSkinId': 'ac_n_iron', 'bondColor': '#efebdf', 'garrisonIconColor1': '#4C412A80', 'skinDarkColor': '#BAD7CFFF'}
+tab = lambda d: {'autoChessData': {'skinColorDataDict': d}}
+print(json.dumps({
+  'colors': T.theme_colors(tab({'ac_n_iron': row}), 'ac_n_iron'),
+  'noTable': stops(lambda: T.theme_colors('/nonexistent/activity_table.json', 'ac_n_iron')),
+  'noDict': stops(lambda: T.theme_colors({'autoChessData': {}}, 'ac_n_iron')),
+  'noRow': stops(lambda: T.theme_colors(tab({'ac_n_initial': {**row, 'autochessSkinId': 'ac_n_initial'}}), 'ac_n_iron')),
+  'otherId': stops(lambda: T.theme_colors(tab({'ac_n_iron': {**row, 'autochessSkinId': 'ac_x'}}), 'ac_n_iron')),
+  'bad': stops(lambda: T.theme_colors(tab({'ac_n_iron': {**row, 'skinLightColor': 'teal'}}), 'ac_n_iron')),
+  'null': stops(lambda: T.theme_colors(tab({'ac_n_iron': {**row, 'obIconColor': None}}), 'ac_n_iron')),
+  'season': str(T.season_table('act3autochess')).replace(chr(92), '/').endswith('.cache/gamedata-act3autochess/excel/activity_table.json'),
+}))`);
+    assert.deepEqual(r.colors, { bondColor: '#EFEBDF', garrisonIconColor1: '#4C412A80', skinDarkColor: '#BAD7CF' });
+    assert.match(r.noTable || '', /no activity table/, 'a missing activity table must stop the extractor, not leave `colors` out');
+    assert.match(r.noDict || '', /no autoChessData\.skinColorDataDict/);
+    assert.match(r.noRow || '', /no row ac_n_iron/);
+    assert.match(r.otherId || '', /autochessSkinId is 'ac_x'/);
+    assert.match(r.bad || '', /skinLightColor 'teal' is not #RRGGBB/);
+    assert.match(r.null || '', /obIconColor None is not #RRGGBB/);
+    assert.equal(r.season, true);
+  });
 });
 
 const manifest = (() => { try { return JSON.parse(readFileSync(path.join(ROOT, 'data/local-assets.json'), 'utf8')); } catch { return null; } })();
@@ -162,6 +188,14 @@ describe('the extracted 乌萨斯齐心团 theme', { skip: !group && 'no themes/
     assert.ok(borrowed.some((k) => k.startsWith('img_shop_sell_')));
     for (const [k, s] of Object.entries(doc.slots)) if (s.prefab) assert.ok(doc.prefabs[s.prefab], k);
     assert.equal(doc.slots.hud_player_info.prefab, 'group_hud');
+  });
+
+  const table = path.join(ROOT, '.cache/gamedata-act3autochess/excel/activity_table.json');
+  test('colors: the theme\'s skinColorDataDict row of the cached 规程 activity table', { skip: !existsSync(table) && 'no cached 规程 activity table' }, () => {
+    const row = { ...JSON.parse(readFileSync(table, 'utf8')).autoChessData.skinColorDataDict.ac_n_iron };
+    delete row.autochessSkinId;
+    assert.deepEqual(doc.colors, row, 'prefabs.json colors is the official row: re-run tools/local-extract/autochess_themes.py');
+    assert.equal(doc.colors.skinDarkColor, '#BAD7CF');
   });
 
   test('the 19 effect voices are MP3 files the manifest lists', () => {

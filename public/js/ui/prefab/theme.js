@@ -7,7 +7,7 @@
 //
 // Pure: no DOM, no store (the tests import it).
 //
-//   OFFICIAL_THEMES          id → { group, seasons, colors }
+//   OFFICIAL_THEMES          id → { group, seasons } (the theme's colours are its prefabs.json `colors`)
 //   matchTheme(id, season)   the theme a match of that season wears for the setting `uiTheme`, or null
 //   themeAssetUrl(entry)     an extract entry's URL (data/local-assets.json `{ path }`), or ''
 //   DRAWN_PREFABS            the prefabs this server draws, and where (docs/rules/ui.md 「우르수스 단결단 테마 HUD」)
@@ -18,15 +18,14 @@ import { seasonOf } from '../../../../shared/seasons.js';
 /**
  * The themes, by official skin id (activity_table autoChessData.skinDataDict). `seasons`: the seasons whose matches wear
  * it — ac_n_iron is a 规程 skin (its bundle sits under the season's `autochessvariantskin`; got from the season shop
- * 功勋兑换处) and the 盟约 client has no skin system. `colors`: the theme's row of autoChessData.skinColorDataDict (the
- * keys this server reads); test/ui/prefab-hud.test.js compares them with the cached table.
+ * 功勋兑换处) and the 盟约 client has no skin system. Its colours (autoChessData.skinColorDataDict) are not repeated here:
+ * the extractor writes the theme's row into prefabs.json `colors` (pack.doc.colors).
  */
 export const OFFICIAL_THEMES = Object.freeze({
   ac_n_iron: Object.freeze({
     id: 'ac_n_iron',
     group: 'themes/ac_n_iron',
     seasons: Object.freeze(['act3autochess']),
-    colors: Object.freeze({ skinDarkColor: '#BAD7CF', bondIconColor: '#BAD7CF' }),
   }),
 });
 

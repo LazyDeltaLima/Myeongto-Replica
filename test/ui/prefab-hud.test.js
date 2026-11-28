@@ -513,16 +513,18 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     const d = doc();
     const at = (/** @type {string} */ f) => ({ path: `/assets/local/themes/ac_n_iron/${f}` });
     const groups = { 'themes/ac_n_iron': { 'sprites/bg_active.webp': at('sprites/bg_active.webp'), 'sprites/bg_inactive.webp': at('sprites/bg_inactive.webp') } };
-    const parts = themeBondBacks(makePack(groups, 'themes/ac_n_iron', d), OFFICIAL_THEMES.ac_n_iron.colors);
+    const parts = themeBondBacks(makePack(groups, 'themes/ac_n_iron', d));
     assert.deepEqual(parts, { on: at('sprites/bg_active.webp').path, off: at('sprites/bg_inactive.webp').path, total: 'rgb(83 83 83 / 0.8)', lit: '#BAD7CF' });
+    assert.equal(themeBondBacks(makePack(groups, 'themes/ac_n_iron', { ...d, colors: undefined })), null, 'no prefabs.json colors: no theme discs');
   });
 
-  const table = ['gamedata-act3autochess', 'gamedata'].map((dir) => new URL(`../../.cache/${dir}/excel/activity_table.json`, import.meta.url)).find((u) => existsSync(u));
-  test('the theme colours are the official skinColorDataDict row', { skip: !table && 'no cached activity table' }, () => {
-    const dict = JSON.parse(readFileSync(/** @type {URL} */ (table), 'utf8'))?.autoChessData?.skinColorDataDict;
-    if (!dict) return;
-    for (const [id, theme] of Object.entries(OFFICIAL_THEMES)) {
-      for (const [k, v] of Object.entries(theme.colors)) assert.equal(v, dict[id]?.[k], `${id}.${k}: ui/prefab/theme.js OFFICIAL_THEMES repeats the official table`);
-    }
+  test('the bond glyph colour css/prefab-theme.css writes by hand is the extract\'s bondIconColor', () => {
+    // the lit glyph's colour (and the filter chain lifting the icon to it) stays hand-written CSS: hold it to the official
+    // skinColorDataDict row the extractor wrote into prefabs.json `colors`
+    const css = readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8');
+    const glyph = /\.gm__bonds--pf \.bslot\[data-full\] \.bond__glyph \{ color: (#[0-9A-Fa-f]{6}); \}/.exec(css);
+    assert.ok(glyph, 'css/prefab-theme.css: the lit glyph rule');
+    assert.equal(glyph[1].toUpperCase(), doc().colors?.bondIconColor,
+      'css/prefab-theme.css .bond__glyph repeats prefabs.json colors.bondIconColor (docs/rules/ui.md 「우르수스 단결단 테마 HUD」): change both, and the icon filter');
   });
 });
