@@ -509,15 +509,17 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     assert.deepEqual(a.played.map((p) => file(p.url)), ['b_char_stwctpbn.mp3', 'b_char_set.mp3'], `an elite's placement: its own bank, else b_char_set — ${why}`);
   });
 
-  test('a kept piece the client builds again drops in with its placement sound: an in-place promotion, a board → board move, a swap, a turn on its tile (real match path)', async () => {
+  test('a kept piece the client builds again drops in with its placement sound: an in-place promotion, a board → board move, a swap, a turn on its tile, a hand slot move, a return to the hand; on the board with its 部署 line (real match path)', async () => {
     const why = 'docs/rules/audio.md 「배치 효과음」 「합성 정예의 배치음」: the client\'s MainGameInPrepare._UpdateDummyOnTile makes a new dummy '
       + '(born animation + ON_UNIT_BORN) when a tile\'s piece has another chess id, or a board piece another direction; a dragged '
-      + 'dummy goes back to its first tile (MarkReturned), so a moved piece\'s new tile is built again — render/promote.js remadeOf '
-      + 'picks them, render/app.js setPrep drops them in and calls prepDeployed (both where the view is rebuilt and where it is kept)';
+      + 'dummy goes back to its first tile (MarkReturned), so a moved piece\'s new tile is built again, on the hand tiles too — '
+      + 'render/promote.js remadeOf picks them, render/app.js setPrep drops them in and calls prepDeployed (both where the view is '
+      + 'rebuilt and where it is kept); one built on a battle-field tile says 部署 (_OnCharacterPlaced → ON_PLACE_AT_BATTLE_FIELD → '
+      + 'AutoChessGameModeVoicePlugin._OnCharacterPlacedAtBattle; 「오퍼레이터 음성」)';
     const { remadeOf } = await import('../public/js/render/promote.js');
     const { makeMatch, DATA, chessOfTier, legalTileFor } = await import('./match/harness.js');
     const entries = (pv) => ['hand', 'temp', 'board'].flatMap((area) => (pv[area] || []).filter(Boolean)
-      .map((piece) => (area === 'board' ? { uid: piece.uid, area, row: piece.row, col: piece.col, piece } : { uid: piece.uid, area, piece })));
+      .map((piece) => (area === 'board' ? { uid: piece.uid, area, row: piece.row, col: piece.col, piece } : { uid: piece.uid, area, idx: (pv[area] || []).indexOf(piece), piece })));
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 23 }).start();
     try {
       h.toPrep(1);
@@ -549,7 +551,14 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
       move(pa.uid, { area: 'board', row: t2[0], col: t2[1] }, 'LEFT');
       assert.deepEqual(step(), [pa.uid, pb.uid].sort(), `a swap: both pieces on their new tiles — ${why}`);
       move(pb.uid, { area: 'hand', idx: 5 });
-      assert.deepEqual(step(), [], 'board → bench: setPrep\'s own branch (dropped in silently, maintainer report 2026-10-08)');
+      assert.deepEqual(step(), [pb.uid], `board → bench: a new dummy on the hand tile (no longer silent: maintainer decision 2026-11-28 「공식처럼」) — ${why}`);
+      const pcIdx = ps.hand.indexOf(pc);
+      move(pc.uid, { area: 'hand', idx: pcIdx === 7 ? 8 : 7 });
+      assert.deepEqual(step(), [pc.uid], `a move to another hand slot: built again there — ${why}`);
+      move(pc.uid, { area: 'hand', idx: 5 });
+      assert.deepEqual(step(), [pb.uid, pc.uid].sort(), `a swap in the hand: both on their new slots — ${why}`);
+      move(pc.uid, { area: 'hand', idx: 5 });
+      assert.deepEqual(step(), [], 'dropped back on its own slot: none');
       move(pb.uid, { area: 'board', row: t3[0], col: t3[1] });
       assert.deepEqual(step(), [], 'bench → board: setPrep\'s own branch (it sounds as a new board piece)');
       assert.ok(ps.promote(pa), 'an in-place promotion on the board (博士投影, PlayerState.promote)');
@@ -563,8 +572,14 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     assert.match(app, /const remade = remadeOf\(before, list\);/, `setPrep compares with the previous state — ${why}`);
     assert.match(app, /else if \(remade\.has\(e\.uid\)\) \{ v\.onDeploy\?\.\(\); fx\.deploy\(v\); prepDeployed\(e, info\); \}[^\n]*\n\s+(?:\/\/[^\n]*\n\s+)*else if \(backFromBattle\)/,
       `a rebuilt view (an in-place promotion: its model key changed) drops in and sounds, before the back-from-battle branch — ${why}`);
-    assert.match(app, /else if \(remade\.has\(e\.uid\) && v\.onDeploy\) \{ dropped = v\.onDeploy\(\); fx\.deploy\(v\); prepDeployed\(e, info\); \}/,
-      `a kept view moved or turned on the board drops in on its tile and sounds — ${why}`);
+    assert.match(app, /else if \(remade\.has\(e\.uid\)\) \{ dropped = v\.onDeploy\?\.\(\); fx\.deploy\(v\); prepDeployed\(e, info\); \}/,
+      `a kept view moved or turned on the board, moved in the hand or back from the board drops in on its tile and sounds (an item too) — ${why}`);
+    assert.doesNotMatch(app, /prevBoard\.has\(e\.uid\) && v\.onDeploy\) dropped = v\.onDeploy\(\);/, `no silent board → bench branch left — ${why}`);
+    assert.match(app, /flushDeploys\(backFromBattle \? null : remade\);/, `the drop-ins carry which were built again (not the lineup after a battle) — ${why}`);
+    assert.match(app, /queued: !sounding\.has\(e\.uid\), remade: !!remade\?\.has\(e\.uid\) \}\);/, why);
+    const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');
+    assert.match(game, /if \(e\?\.area === 'board' && \(e\.remade \|\| \(at !== undefined && Date\.now\(\) - at <= PLACE_VOICE_MS\)\)\) voiceForPlace\(e\.unit, e\.uid\);/,
+      `a piece built again on the board says its 部署 line, a bench → board placement as before — ${why}`);
     assert.match(app, /!\(e\.area === 'board' && !prevBoard\.has\(e\.uid\)\) && !remade\.has\(e\.uid\)\) \{/,
       `a move the direction wheel held on its tile is not taken for a state before the server applied it — ${why}`);
   });
@@ -624,9 +639,9 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     assert.equal(file(a.played[1].url), 'b_char_stwctpbn.mp3', `the last one sounds its own bank — ${why}`);
     const app = readFileSync(path.join(ROOT, 'public', 'js', 'render', 'app.js'), 'utf8');
     assert.match(app, /function prepDeployed\(e, info\) \{\n\s+deployBatch\.push\(\{ e, info \}\);\n\s+\}/, `prepDeployed collects — ${why}`);
-    assert.match(app, /const sounding = placementSoundsOf\([^\n]*dummyTypeOf\([^\n]*\n\s+for \(const \{ e, info \} of batch\) emit\('pieceDeploy', \{ uid: e\.uid, area: e\.area, unit: info, queued: !sounding\.has\(e\.uid\) \}\);/,
+    assert.match(app, /const sounding = placementSoundsOf\([^\n]*dummyTypeOf\([^\n]*\n\s+for \(const \{ e, info \} of batch\) emit\('pieceDeploy', \{ uid: e\.uid, area: e\.area, unit: info, queued: !sounding\.has\(e\.uid\), remade: !!remade\?\.has\(e\.uid\) \}\);/,
       `flushDeploys emits every drop-in, the skipped ones queued — ${why}`);
-    const loopEnd = app.indexOf('    flushDeploys();');
+    const loopEnd = app.indexOf('    flushDeploys(backFromBattle ? null : remade);');
     assert.ok(loopEnd > app.indexOf('const remade = remadeOf(before, list);\n    deployBatch = [];') && loopEnd < app.indexOf("if (String(k).startsWith('p:') && !seen.has("),
       `setPrep flushes after its loop over the pieces — ${why}`);
     const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');

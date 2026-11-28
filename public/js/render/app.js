@@ -1073,6 +1073,8 @@ export async function createFieldView(host, options = {}) {
    * placement sound by item type (audio.js prepDeploy; docs/rules/audio.md 「배치 효과음」). Collected while setPrep walks
    * the state and emitted after it (flushDeploys): the client sounds only the last dummy of each item type it builds for
    * one state (render/promote.js placementSoundsOf); the others are emitted `queued` (no placement sound, the rest stays).
+   * A piece the client builds again on a battle-field tile (`remade`: a board move or swap, a turn, an in-place promotion)
+   * says its 部署 line too (screens/game.js; docs/rules/audio.md 「오퍼레이터 음성」).
    * @param {PrepEntry} e @param {unknown} info
    */
   function prepDeployed(e, info) {
@@ -1080,11 +1082,12 @@ export async function createFieldView(host, options = {}) {
   }
   /** @type {Array<{ e: PrepEntry, info: unknown }>} this setPrep's drop-ins with a sound (prepDeployed) */
   let deployBatch = [];
-  function flushDeploys() {
+  /** @param {Set<number> | null} remade the kept pieces built again (render/promote.js remadeOf), null back from a battle */
+  function flushDeploys(remade) {
     const batch = deployBatch;
     deployBatch = [];
     const sounding = placementSoundsOf(batch.map(({ e, info }) => ({ uid: e.uid, area: e.area, type: dummyTypeOf(/** @type {{ kind?: string }} */ (info)) })));
-    for (const { e, info } of batch) emit('pieceDeploy', { uid: e.uid, area: e.area, unit: info, queued: !sounding.has(e.uid) });
+    for (const { e, info } of batch) emit('pieceDeploy', { uid: e.uid, area: e.area, unit: info, queued: !sounding.has(e.uid), remade: !!remade?.has(e.uid) });
   }
 
   /** @param {PrepPiece} piece @param {string} area @param {Map<number, PrepPiece> | null} [byUid] @returns {PieceInfo} */
@@ -1214,7 +1217,8 @@ export async function createFieldView(host, options = {}) {
     if (before.length || prepSynced) for (const uid of newElitesOf(before, list, (id) => data.chess(id))) emit('eliteGained', { uid });
     const byUid = new Map(list.map((e) => [e.uid, e.piece])); // local patch: summon → owner (pieceInfo chip)
     // kept pieces the client builds again (render/promote.js remadeOf): an in-place promotion, a board → board move or
-    // turn — they drop in and sound their placement (docs/rules/audio.md 「합성 정예의 배치음」)
+    // turn, a move to another hand slot or back from the board — they drop in and sound their placement
+    // (docs/rules/audio.md 「합성 정예의 배치음」)
     const remade = remadeOf(before, list);
     deployBatch = [];
     for (const e of list) {
@@ -1270,11 +1274,9 @@ export async function createFieldView(host, options = {}) {
           /** @type {boolean | void} */
           let dropped = false; // local patch: the official drop-in (units.js onDeploy → true)
           if (e.area === 'board' && !prevBoard.has(e.uid) && v.onDeploy) { dropped = v.onDeploy(); fx.deploy(v); prepDeployed(e, info); }
-          // a board → board move, a swap or a turn: the client's new dummy on its tile (remade) drops in with its sound
-          else if (remade.has(e.uid) && v.onDeploy) { dropped = v.onDeploy(); fx.deploy(v); prepDeployed(e, info); }
-          // local patch: a piece sent back from the board to the bench drops in on its slot too (official capture), silently
-          // (maintainer 2026-10-08 「벤치로 되돌릴 때는 배치음이 안나오는게 일단 맞는 것 같아」)
-          else if ((e.area === 'hand' || e.area === 'temp') && prevBoard.has(e.uid) && v.onDeploy) dropped = v.onDeploy();
+          // a board → board move, a swap, a turn, a move to another hand slot, a return from the board: the client's new
+          // dummy on its tile (remade) drops in with its sound (an item has no drop-in: its flash and sound)
+          else if (remade.has(e.uid)) { dropped = v.onDeploy?.(); fx.deploy(v); prepDeployed(e, info); }
           // local patch: the drop-in starts on the target tile — no slide from where it was
           if (dropped === true) { v._tween = null; v.x = w.x; v.y = w.y; v.z = w.z; }
         }
@@ -1290,7 +1292,7 @@ export async function createFieldView(host, options = {}) {
       // the stored facing (a piece held by the direction step shows the wheel's preview instead)
       if (e.area === 'board' && info.dir && !held.has(e.uid) && typeof v.setDir === 'function') v.setDir(info.dir);
     }
-    flushDeploys(); // the placement sounds of this state: the last of each item type (prepDeployed)
+    flushDeploys(backFromBattle ? null : remade); // the placement sounds of this state: the last of each item type (prepDeployed)
     for (const k of [...views.keys()]) if (String(k).startsWith('p:') && !seen.has(Number(String(k).slice(2)))) dropView(k);
     // the 外勤医疗 reserve medic stands on the field in prep but is no board piece (upstream PR #451): its board-space
     // slot goes to the displayed half like the own pieces; the boss round's pair partner's board on its half of the boss

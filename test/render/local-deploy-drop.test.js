@@ -162,8 +162,9 @@ describe('official deploy drop-in (units.js onDeploy)', () => {
     assert.match(fx, /deploy\(view\) \{\n\s+if \(!view\) return;\n\s+if \(view\.bornOfficial\) return;/);
     const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
     assert.match(app, /\(e\.area === 'hand' \|\| e\.area === 'temp'\) && !before\.some\(\(g\) => g\.uid === e\.uid\)\) \{ v\.onDeploy\?\.\(\); fx\.deploy\(v\); prepDeployed\(e, info\); \}/);
-    // maintainer 2026-10-08: a board → bench return drops in silently; the board sounds again when the prep returns after a battle
-    assert.match(app, /prevBoard\.has\(e\.uid\) && v\.onDeploy\) dropped = v\.onDeploy\(\);/);
+    // a board → bench return drops in with its sound, a new dummy on the hand tile (maintainer decision 2026-11-28 「공식처럼」,
+    // withdraws the silent return of 2026-10-08 — render/promote.js remadeOf); the board sounds again when the prep returns after a battle
+    assert.match(app, /else if \(remade\.has\(e\.uid\)\) \{ dropped = v\.onDeploy\?\.\(\); fx\.deploy\(v\); prepDeployed\(e, info\); \}/);
     assert.match(app, /const backFromBattle = !prepPieces\.length && promoBase\.length > 0;/);
     // maintainer 2026-10-08: back from a battle / a scouted board the lineup drops in again; the board pieces sound only
     // after a real battle (maintainer decision 2026-10-11: a camera switch between boards is no SetCharacter)
@@ -182,7 +183,7 @@ describe('official deploy drop-in (units.js onDeploy)', () => {
     assert.match(app, /if \(prepPieces\.length === seen\.size\) prepSynced = true;/);
     // an item arriving in the hand / 装备区 sounds too (docs/rules/audio.md 「배치 효과음」: the client's placement sound by
     // item type — audio.js prepDeploy needs its type, pieceInfo carries it)
-    assert.match(app, /emit\('pieceDeploy', \{ uid: e\.uid, area: e\.area, unit: info, queued: !sounding\.has\(e\.uid\) \}\)/,
+    assert.match(app, /emit\('pieceDeploy', \{ uid: e\.uid, area: e\.area, unit: info, queued: !sounding\.has\(e\.uid\), remade: !!remade\?\.has\(e\.uid\) \}\)/,
       'docs/rules/audio.md 「배치 효과음」: every prep drop-in, items included, reaches audio.prepDeploy');
     assert.match(app, /return \{ kind: 'item', defId: piece\.id, trapId: rec\?\.trapId \|\| null, itemType: rec\?\.itemType \|\| null,/,
       'docs/rules/audio.md 「배치 효과음」: an item\'s piece info carries its itemType (MAGIC → MAGIC_PLACE_HAND)');

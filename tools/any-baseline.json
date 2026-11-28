@@ -123,7 +123,6 @@
  "public/js/ui/skins.js": 27,
  "public/js/ui/spectators.js": 1,
  "public/js/ui/toasts.js": 7,
- "public/js/voice.js": 7,
  "public/js/voicePolicy.js": 5,
  "server/data.js": 15,
  "server/feedback-relay.js": 7,

@@ -46,14 +46,16 @@ export function promotionsOf(prev, next, chessOf) {
 /**
  * The pieces whose dummy the official client makes again although the instance stays (same uid): its chess id changed
  * (an in-place promotion, 博士投影 / 升华 — PlayerState.promote), or it stays on the board on another tile or facing
- * another way (a board → board move, a swap, a turn on its own tile). The client's MainGameInPrepare._UpdateDummyOnTile
+ * another way (a board → board move, a swap, a turn on its own tile), or it lands on another hand slot (a move or a swap
+ * in the hand, one from the temp row, a withdrawal from the board). The client's MainGameInPrepare._UpdateDummyOnTile
  * compares every tile's dummy with the map's piece (instId, chess id, token or not, and the direction of a piece on the
  * battle field) and makes a new one for any difference; a dragged dummy goes back to its first tile (MarkReturned), so a
- * moved piece's new tile has none. The new dummy drops in (born animation) and sounds ON_UNIT_BORN like any placement.
- * Pieces that change area have their own branches in render/app.js setPrep (bench → board sounds, board → bench drops
- * in silently: maintainer report 2026-10-08). docs/rules/audio.md 「배치 효과음」 「합성 정예의 배치음」.
- * @param {Array<{ uid: number, area: string, row?: number | null, col?: number | null, piece: PromotePiece }>} prev entries of the previous setPrep
- * @param {Array<{ uid: number, area: string, row?: number | null, col?: number | null, piece: PromotePiece }>} next entries of this setPrep
+ * moved piece's new tile has none — on the hand tiles as on the battle field. The new dummy drops in (born animation) and
+ * sounds ON_UNIT_BORN like any placement (_PlayAudioWhenCharacterPlaced does not tell the battle field from the hand).
+ * A bench → board placement has its own branch in render/app.js setPrep (a new board piece). docs/rules/audio.md
+ * 「배치 효과음」 「합성 정예의 배치음」.
+ * @param {Array<{ uid: number, area: string, row?: number | null, col?: number | null, idx?: number | null, piece: PromotePiece }>} prev entries of the previous setPrep
+ * @param {Array<{ uid: number, area: string, row?: number | null, col?: number | null, idx?: number | null, piece: PromotePiece }>} next entries of this setPrep
  * @returns {Set<number>} their uids
  */
 export function remadeOf(prev, next) {
@@ -68,6 +70,8 @@ export function remadeOf(prev, next) {
     if (!g || !e.piece || !g.piece) continue;
     if (g.piece.id !== e.piece.id) out.add(e.uid);
     else if (g.area === 'board' && e.area === 'board' && (g.row !== e.row || g.col !== e.col || dirOf(g.piece) !== dirOf(e.piece))) out.add(e.uid);
+    // a hand slot it did not stand on: a move or a swap in the hand, from the temp row, back from the board
+    else if (e.area === 'hand' && (g.area !== 'hand' || g.idx !== e.idx)) out.add(e.uid);
   }
   return out;
 }

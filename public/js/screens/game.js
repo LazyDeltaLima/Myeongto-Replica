@@ -995,15 +995,15 @@ function MatchScreen() {
   useEffect(() => (view ? view.on('eliteGained', () => audio.sfx('merge')) : undefined), [view]);
   // local patch (maintainer report 2026-10-07): an own operator dropped in on the prep board / bench — bought, a reward the
   // server gave, moved to the board or back to the bench — plays its deploy sound (render/app.js prepDeployed)
-  // LOCAL-PATCH.md 「오퍼레이터 음성」 (2-5, owner 2026-10-08): one the player placed from the bench (commitFacing → placedRef) says its 部署 line
-  // as it lands on the board
+  // docs/rules/audio.md 「오퍼레이터 음성」: an operator whose dummy the client builds on a battle-field tile says its 部署
+  // line as it lands — one the player placed from the bench (commitFacing → placedRef), and one the board keeps but the
+  // client builds again (`remade`: a move or a swap on the board, a turn on its tile, an in-place promotion)
   const placedRef = useRef(new Map()); // uid → Date.now() of a committed bench → board placement
   useEffect(() => (view ? view.on('pieceDeploy', (e) => {
     audio.prepDeploy(e?.unit, e?.uid, !!e?.queued); // `queued`: not the last of its item type in this state (no placement sound)
     const at = e?.area === 'board' ? placedRef.current.get(e.uid) : undefined;
-    if (at === undefined) return;
-    placedRef.current.delete(e.uid);
-    if (Date.now() - at <= PLACE_VOICE_MS) voiceForPlace(e.unit, e.uid);
+    if (at !== undefined) placedRef.current.delete(e.uid);
+    if (e?.area === 'board' && (e.remade || (at !== undefined && Date.now() - at <= PLACE_VOICE_MS))) voiceForPlace(e.unit, e.uid);
   }) : undefined), [view]);
   // 2026-10-10, docs/rules/audio.md 「오퍼레이터 음성」: an official route preview cursor of the battle's start appeared
   // (render/fxroute.js createBattleCursors) on a field of the player's own → 行动开始 by an operator of the own board
@@ -1505,7 +1505,8 @@ function MatchScreen() {
     setFacing(null);
     const intent = facingIntent(f.piece, { row: f.row, col: f.col }, dir);
     heldRef.current.set(f.uid, { row: f.row, col: f.col, t: Date.now() });
-    // 2-5: a bench → board placement says its 部署 line when it lands (pieceDeploy) — not a move on the board
+    // 2-5: a bench → board placement says its 部署 line when it lands (pieceDeploy); a move on the board says it as a
+    // piece built again there (render/app.js `remade`)
     const from = live.current.placeCtx?.pieces.get(f.uid)?.area;
     if (f.piece.kind === 'chess' && from && from !== 'board') placedRef.current.set(f.uid, Date.now());
     const ok = intent.t === 'g.art'

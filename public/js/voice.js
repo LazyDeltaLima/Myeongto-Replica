@@ -7,7 +7,7 @@
 //   * 选中干员 `select` (upstream keeps the prep silent; the owner wants it): when the player taps an own operator on the
 //     board / bench — again on a tap of the one already selected — and a battle unit. Not when a drag to place starts,
 //     and no 部署 `place` line when an operator is bought / rewarded (only its deploy SFX) — the owner's 卫戍协议 videos,
-//     2026-10-08. The 部署 line when the player places one from the bench on the board (voiceForPlace, 2-5 2026-10-08). They go through the same gate as the battle lines (a 选中 line never cuts a skill line: priority).
+//     2026-10-08. The 部署 line when the player places one from the bench on the board (voiceForPlace, 2-5 2026-10-08), and when a board piece is built again on its tile (a move, a swap, a turn, an in-place promotion). They go through the same gate as the battle lines (a 选中 line never cuts a skill line: priority).
 //   * The official scheduling (voicePolicy.js, owner 2026-10-06; official client 2026-10-10): no global gap, priority /
 //     same-priority overlap / cooldown per official voice type (shared by every operator, from the line's end), a random
 //     作战中; at each battle start (after the opening drop-in) a random own piece's 部署. 行动出发 / 行动开始 never: 卫戍协议
@@ -15,7 +15,7 @@
 //
 //   <VoiceSetting />           the settings row (ui/settings.js): language
 //   voiceForPiece(piece, shown) screens/game.js: a tapped board / bench piece (shown = the record it shows: 自选 / 补位)
-//   voiceForPlace(unit, uid)   screens/game.js: an operator the player placed from the bench on the board (部署)
+//   voiceForPlace(unit, uid)   screens/game.js: an operator built on a battle-field tile in the prep (部署)
 //   voiceForUnit(info, id)     screens/game.js: a tapped battle unit
 //   voiceForRoutePreview(ids)  screens/game.js: a battle-start route preview cursor appeared (render/fxroute.js) → 行动开始
 //                              where the card list is on (never in 卫戍协议)
@@ -34,6 +34,8 @@ import { audio } from './audio.js';
 import { data } from './data.js';
 import { OfficialVoiceGate, createVoicePolicy } from './voicePolicy.js';
 import { unitForm } from '../../shared/standIn.js';
+/** @import { ChessRecord } from '../../shared/loadoutRecord.js' */
+/** @import { Backups } from '../../shared/standIn.js' */
 import { t, tc, N_ } from '../../shared/i18n.js';
 
 const PREF = 'voice';
@@ -42,32 +44,39 @@ export const VOICE_LANGS = Object.freeze([['off', N_('关闭')], ['kr', N_('韩�
 /** A voice language's label. 'off' is the switch sense of 关闭 (toggle::关闭: Off / 꺼짐), not the close button's. */
 export const voiceLangLabel = (/** @type {string} */ id, /** @type {string} */ label) => (id === 'off' ? tc('toggle', '关闭') : t(label));
 
-/** @param {any} raw @returns {{ lang: 'off'|'kr'|'jp' }} */
+/** @param {unknown} raw @returns {{ lang: 'off'|'kr'|'jp' }} */
 export function sanitizeVoice(raw) {
-  return { lang: VOICE_LANGS.some(([id]) => id === raw?.lang) ? raw.lang : 'kr' };
+  const lang = raw && typeof raw === 'object' ? /** @type {{ lang?: unknown }} */ (raw).lang : undefined;
+  return { lang: VOICE_LANGS.some(([id]) => id === lang) ? /** @type {'off'|'kr'|'jp'} */ (lang) : 'kr' };
 }
 
 export const voiceStore = createStore(sanitizeVoice(loadPref(PREF, null)));
 voiceStore.subscribe((s) => savePref(PREF, sanitizeVoice(s)));
 
-/** @param {any} lines @returns {boolean} */
+/**
+ * The manifest's voice tables (data/assets.json `audio.voice` / `audio.voiceJp`: charId → its lines).
+ * @typedef {Record<string, Record<string, unknown>>} VoiceTable
+ * @typedef {{ audio?: { voice?: VoiceTable | null, voiceJp?: VoiceTable | null, [key: string]: unknown } | null, [key: string]: unknown }} VoiceManifest
+ */
+/** @param {unknown} lines @returns {boolean} */
 const hasLines = (lines) => !!lines && typeof lines === 'object' && Object.keys(lines).length > 0;
-/** @type {WeakMap<object, { jp: any, table: object }>} the Korean table with its fallbacks, per manifest table */
+/** @type {WeakMap<object, { jp: VoiceTable | null, table: VoiceTable }>} the Korean table with its fallbacks, per manifest table */
 const KR_TABLES = new WeakMap();
 
 /**
  * The Korean table with the Japanese lines of every operator the Korean dub lacks altogether (not on the KR server yet:
  * the voice source has no Korean file of it), maintainer decision 2026-11-13 — per operator, never per line, so an
  * operator never mixes two dubs. Built once per manifest table.
- * @param {any} manifest data/assets.json
- * @returns {{ table: object }|null}
+ * @param {VoiceManifest | null | undefined} manifest data/assets.json
+ * @returns {{ table: VoiceTable }|null}
  */
 function koreanWithFallback(manifest) {
   const kr = manifest?.audio?.voice || null, jp = manifest?.audio?.voiceJp || null;
   if (!kr && !jp) return null;
-  const key = kr || jp;
+  const key = /** @type {VoiceTable} */ (kr || jp);
   const hit = KR_TABLES.get(key);
   if (hit && hit.jp === jp) return hit;
+  /** @type {VoiceTable} */
   const table = { ...(kr || {}) };
   for (const [charId, lines] of Object.entries(jp || {})) if (!hasLines(table[charId]) && hasLines(lines)) table[charId] = lines;
   const out = { jp, table };
@@ -78,7 +87,7 @@ function koreanWithFallback(manifest) {
 /**
  * The voice table of a language in the manifest (null when off). Korean takes the Japanese lines of an operator it
  * lacks (koreanWithFallback).
- * @param {any} manifest data/assets.json
+ * @param {VoiceManifest | null | undefined} manifest data/assets.json
  * @param {string} [lang]
  */
 export function voiceTableOf(manifest, lang = voiceStore.get().lang) {
@@ -110,8 +119,8 @@ store.subscribe((s, prev) => { if (!!s.match?.public !== !!prev?.match?.public) 
  * or a 补位 chess (its record holds the replaced operator's skills) → the skill of that character's form at the chess's
  * status (data/backups.json — the form shared/diy.js / shared/standIn.js compose the fielded record from), by the unit's
  * skill index. 2026-10-08: 望 S1 / S2, 维什戴尔 S1, 阿斯卡纶 S1 (AUTO) were typed SKILL_ACTIVE.
- * @param {any} rec data/chess.json record @param {string|null|undefined} def @param {number|null|undefined} skillIndex
- * @param {any} backups data/backups.json
+ * @param {ChessRecord | null | undefined} rec data/chess.json record @param {string|null|undefined} def @param {number|null|undefined} skillIndex
+ * @param {Backups | null | undefined} backups data/backups.json
  */
 export function unitSkillOf(rec, def, skillIndex, backups) {
   if (!rec) return null;
@@ -177,12 +186,13 @@ export function voiceForPiece(piece, shown = null) {
 }
 
 /**
- * An operator the player placed from the bench on the board (screens/game.js: a committed direction-wheel placement whose
- * piece then drops in on its tile — render/app.js pieceDeploy): its 部署 line. User re-report 2026-10-08 2-5 「오퍼가 보드에
- * 배치될 때 배치 대사가 안 나옴」, owner decision 2026-10-08: bench → board only (not a move on the board, a return to the
- * bench, the lineup dropping in again after a battle, the server's auto placement). Client: the prep's piece manager
- * AutoChessDummyManager `_OnCharacterPlaced(placeToBattle, placeToHand)` → `_PlayAudioWhenCharacterPlaced` (names only —
- * that its sound includes the line is [추정], from the maintainer's play). Not a summon's (no voice bank).
+ * An operator whose dummy the official client builds on a battle-field tile in the prep (screens/game.js: a committed
+ * bench → board placement, or a piece the board keeps that render/app.js builds again — a move or a swap on the board, a
+ * turn on its tile, an in-place promotion — as it drops in, pieceDeploy): its 部署 line. The client's
+ * AutoChessDummyManager._OnCharacterPlaced emits ON_PLACE_AT_BATTLE_FIELD for every dummy it sets on a battle-field tile
+ * outside the battle, and AutoChessGameModeVoicePlugin._OnCharacterPlacedAtBattle plays PLACE_CHAR for a character with
+ * `playStartVocal` in the main prep state — a return to the bench (the hand's event) says nothing. Not a summon's (no
+ * voice bank). docs/rules/audio.md 「오퍼레이터 음성」.
  * @param {{ kind?: string, spine?: string|null, defId?: string|null }|null|undefined} unit render piece info
  * @param {string|number|null} [uid]
  */
