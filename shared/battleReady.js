@@ -7,7 +7,7 @@
 // 「협의 가동 VS 화면」).
 //
 // The one table serves every season (maintainer decision 2026-11-29): each 盟约 type is a 规程 type too, and the test
-// asserts it. Which screen covers BATTLE_CHECK is the player's choice, not the season's: settings → 画面 「VS 加载画面」
+// asserts it. Which screen covers BATTLE_CHECK is the player's choice, not the season's: settings → 画面 「协议启动 VS 画面」
 // (public/js/ui/gameLogic/settings.js vsLoading, on by default); off keeps the older 协议启动！ card screen
 // (public/js/ui/protocolBoot.js) in every season.
 

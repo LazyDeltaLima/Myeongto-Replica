@@ -401,8 +401,8 @@ export function SettingsModal({ open, onClose }) {
           </div>
         </div>
         <p class="set-hint">${t('拿起或选中棋子时，镜头侧转观察棋盘。自动：盟约开启，规程关闭（与各赛季的官方画面相同）。')}</p>
-        <${Toggle} label=${t('VS 加载画面')} micro="VS LOADING" value=${s.vsLoading} onChange=${(/** @type {boolean} */ v) => updateSettings({ vsLoading: v })} />
-        <p class="set-hint">${t('开启时，作战开始前显示双方阵容的 VS 画面（规程的官方画面，盟约也使用）；关闭时显示「协议启动！」画面。')}</p>
+        <${Toggle} label=${t('协议启动 VS 画面')} micro="VS SCREEN" value=${s.vsLoading} onChange=${(/** @type {boolean} */ v) => updateSettings({ vsLoading: v })} />
+        <p class="set-hint">${t('开启：作战前的「协议启动！」显示我方干员与敌人对峙的 VS 画面（规程赛季的官方画面）。关闭：只显示参战者卡片。不分赛季。')}</p>
         <!-- maintainer decision 2026-11-07: no such choice in the official game; the fold always applies.
         <${Toggle} label=${t('拿起棋子时收起商店')} micro="DEPLOY FOLD" value=${s.deployFold} onChange=${(/** @type {boolean} */ v) => updateSettings({ deployFold: v })} />
         -->

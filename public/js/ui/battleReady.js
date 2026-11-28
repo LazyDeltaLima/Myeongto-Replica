@@ -1,5 +1,5 @@
 // 「协议启动！」 VS — the 规程 season's battle-ready screen over BATTLE_CHECK (screens/game.js), in every season while
-// settings → 画面 「VS 加载画面」 is on (the default; off = ui/protocolBoot.js; maintainer decisions 2026-11-28, 2026-11-29). It is the official prefab autochess_battle_ready_state with its
+// settings → 画面 「协议启动 VS 画面」 is on (the default; off = ui/protocolBoot.js; maintainer decisions 2026-11-28, 2026-11-29). It is the official prefab autochess_battle_ready_state with its
 // name card (autochess_ready_name_card_item) and Spine slots (autochess_battle_ready_player_spine_item /
 // _enemy_spine_item), drawn from the film JSONs tools/local-extract/season_ui.py extracts (data/local-assets.json group
 // season/act3autochess/battleready): every node is a div laid out by its RectTransform (ui/clipFilm.js rectOf, on the
@@ -468,7 +468,7 @@ export async function prewarmBattleReady(players, pub, gd, season, myId) {
 }
 
 /**
- * The store watch's warmer: a match in a step before BATTLE_CHECK while settings → 画面 「VS 加载画面」 is on, once the
+ * The store watch's warmer: a match in a step before BATTLE_CHECK while settings → 画面 「协议启动 VS 画面」 is on, once the
  * game data is in. @param {import('../store.js').AppState} s
  */
 function warmFromStore(s) {
