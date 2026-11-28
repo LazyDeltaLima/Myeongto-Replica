@@ -48,11 +48,6 @@ const ALONE = 'the runs field no other operator';
 const DUMMY_HP = 'the dummies keep 1e9 HP';
 /** Her model's clip events (render/spine.js → AudioManager.spineEvent); the runs draw no model. */
 const SPINE = 'a Spine event of her model, and the runs draw none; the stand-in for a model without events (audio.js _spineStrike) takes only Attack_<n> / Skill_<k>_<n> values';
-/**
- * A cast skill whose skill ability's ON / HIT her manifest entry keeps as the attack cues of the skill's mode (modes[i]), with
- * no castCues entry: the cast ends before any attack of that mode, and only its start sounds (modes[i].deferStart).
- */
-const CAST_IN_MODE = (what) => `gap: ${what} — her entry keeps it among the attack cues of the skill's mode (modes[i]), no castCues, and the cast ends before any attack: only its start sounds`;
 
 export const OUT_OF_REACH = {
   char_4230_mcnist: {
@@ -91,10 +86,7 @@ export const OUT_OF_REACH = {
     'ON_ABILITY_START.sktok_phatm2_encdool_2.extra.0': `the Boom of 本能的召唤: an enemy it lures reaches it (op-phatm2.js \`callBoom\`), and ${NO_MOVE}`,
   },
   char_4244_tocka: {
-    'ON_ABILITY_ON.skchr_tocka_1': CAST_IN_MODE('S1\'s skill ability ON (modes[0])'),
-    'ON_ABILITY_HIT.skchr_tocka_1': CAST_IN_MODE('S1\'s skill ability HIT on the ally it marks (modes[0], kd[0])'),
     'ON_BUFF_SHOW_EFFECT.tocka_s1_shield_start_audio': `S1's 屏障 starts on the first damage its ally takes, and ${NO_HIT}`,
-    'ON_ABILITY_ON.skchr_tocka_2': CAST_IN_MODE('S2\'s skill ability ON (modes[1])'),
     'ON_PROJECTILE_HIT.projectile_chr_tocka_s2': `S2's shot flies to the latest deployed other operator (none: she takes it herself, no shot), and ${ALONE}`,
     'ON_BUFF_START.tocka_s3_trigger_start_audio': `S3 puts its effect on an operator of her range but herself, and ${ALONE}`,
     'ON_BUFF_SHOW_EFFECT.tocka_s3_bonus_start_audio': `S3's effect goes off as its holder (not she) starts a skill, and ${ALONE}`,
@@ -167,13 +159,9 @@ export const OUT_OF_REACH = {
   char_4009_irene: {
     'ON_SPINE_EVENT_TRIGGER.char_4009_irene.Skill_3_Attack': SPINE,
   },
-  char_400_weedy: {
-    'ON_ABILITY_ON.skchr_weedy_3': CAST_IN_MODE('S3\'s skill ability ON (modes[2])'),
-  },
   char_113_cqbw: {
     // the key of the enemy W's grenade (projectile_enemy_cqbw_s1 has the same file), as projectile_cqbw in UNREACHED
     'ON_PROJECTILE_REACH.projectile_cqbw_s1': 'none: no client node carries the key — S1\'s grenade is projectile_chr_cqbw_s1 (skills:skchr_cqbw_1 _projectileKey, its REACH sounds)',
-    'ON_ABILITY_ON.skchr_cqbw_1': CAST_IN_MODE('S1\'s skill ability ON (modes[0])'),
     'ON_ABILITY_ON.sktok_cqbw_token': 'gap: 此面向敌 goes off (kitHit cqbw:mineArm, then cqbw:mineHit 1.5 s later) and only its leaving (b_char_tokendead) sounds, not its ability ON',
     'ON_PROJECTILE_REACH.projectile_chr_cqbw_s3': 'gap: S3\'s D12 bombs stick (kitHit cqbw:bomb) as S3 ends, and nothing sounds — kd[2] holds this REACH and plays only on damage while the skill runs',
     'ON_PROJECTILE_HIT.projectile_chr_cqbw_s3': 'gap: the D12 bombs go off 3 s after S3 ended (kitHit cqbw:bombHit), and nothing sounds — kd[2] plays only while the skill runs',

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { AudioManager, kitHitKey } from '../public/js/audio.js';
 import { castCuesOf } from '../public/js/audioOfficial.js';
 import { indexAudio } from '../tools/assets/audio.mjs';
-import { castCues, loadCharModes, loadSkillCast, skillModeIndex } from '../tools/assets/skill-mode-sfx.mjs';
+import { castCues, loadSkillCast } from '../tools/assets/skill-mode-sfx.mjs';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { skillStartSounds } from '../tools/assets/skill-sfx.mjs';
 
@@ -47,6 +47,14 @@ const CASES = [
   ['char_341_sntlla', 1, 'skchr_sntlla_2', [['b_char_atkboost', 's']]],
   ['char_199_yak', 0, 'skchr_yak_1', [['b_char_healboost', 's']]],
   ['char_199_yak', 1, 'skchr_yak_2', [['b_char_defboost', 's']]],
+  // 2026-11-28: a CastSkill without a mode — its ability's banks sat among its mode's attack cues (abilityCues), and the cast
+  // ends before any attack; the HIT of a cast that picks allies (trig.side 1) lands on the ally (冻河 S1's mark, 褐果 S1's heal)
+  ['char_4244_tocka', 0, 'skchr_tocka_1', [['p_atk_rylntbwfr_d', 'a'], ['p_imp_rylntbw_d', 'a']]], // START = her start sound
+  ['char_4244_tocka', 1, 'skchr_tocka_2', [['p_atk_rylntbwfr_h', 'a']]],
+  ['char_400_weedy', 2, 'skchr_weedy_3', [['p_skill_bigwatercannon', 'a']]], // HIT: an impact group, its damage (kd)
+  ['char_113_cqbw', 0, 'skchr_cqbw_1', [['p_atk_grenade3_h', 'a']]],
+  ['char_4041_chnut', 0, 'skchr_chnut_1', [['p_atk_staff_d', 'a'], ['p_imp_staff_d', 'a']]],
+  ['char_258_podego', 1, 'skchr_podego_2', [['p_skill_flowerbullet_cast', 's']]],
 ];
 
 function manager() {
@@ -62,12 +70,11 @@ describe('castCues: a CastSkill\'s own ability banks', () => {
   test('the builder: START at the cast, ON / HIT at the strike, a sequence child after the clip at the end', { skip: NO_DATA }, () => {
     const audio = indexAudio(JSON.parse(readFileSync(OFFICIAL, 'utf8')));
     const cast = loadSkillCast(ROOT);
-    const charModes = loadCharModes(ROOT);
+    const kit = new Set(Object.values(KIT_HIT_BANKS));
     const leaf = (p) => p[0];
     for (const [charId, index, skillId, want] of CASES) {
-      const info = charModes[charId];
       const start = skillStartSounds(audio, skillId); // the start sound (plan.mjs skillPaths: 벤델라 S2's is its .1 START)
-      const out = castCues(audio, [{ index, skillId }], cast, (i) => !!info && skillModeIndex(info.modes, i, info.skillMode) > 0, leaf, start?.length ? { [index]: start } : {});
+      const out = castCues(audio, [{ index, skillId }], cast, leaf, start?.length ? { [index]: start } : {}, kit);
       const built = (out?.[String(index)] || []).map((c) => [file(c.u).replace(/\.mp3$/, ''), c.at]);
       assert.deepEqual(built, want, `${charId} S${index + 1} (builder)`);
       const got = (manifest.audio.sfx.units[charId]?.castCues?.[index] || []).map((c) => [file(c.u).replace(/\.mp3$/, ''), c.at]);
@@ -80,6 +87,34 @@ describe('castCues: a CastSkill\'s own ability banks', () => {
     assert.ok(!files('char_213_mostma', 1).includes('p_skill_blacktimewand_layer.mp3'), 'an extra (skillExtras)');
     assert.ok(!files('char_420_flamtl', 1).includes('p_imp_lightsword_n.mp3'), 'an impact-group HIT (skillHitCues)');
     assert.ok(!files('char_1050_chen3', 1).includes('b_char_atkboost.mp3'), 'the start sound');
+    // 2026-11-28: a bank a kit key sounds at the kit's moment (그레이디어 S2 greyy2:s2on, 리젤로테 S2 liesel:s2on)
+    assert.deepEqual(files('char_1027_greyy2', 1), [], 'greyy2:s2on (kit-sfx.mjs)');
+    assert.deepEqual(files('char_4031_liesel', 1), [], 'liesel:s2on (kit-sfx.mjs)');
+  });
+
+  test('a CastSkill without a mode: its cast\'s banks leave the skill\'s attack cues, and a START start sound is never held', () => {
+    const units = manifest.audio.sfx.units;
+    const modeFiles = (id, i) => (units[id]?.modes?.[i]?.cues || []).map((c) => file(c.u));
+    // a kit that strikes the cast as an attack (鸿雪 S2) would sound it twice
+    for (const [id, i, f] of [['char_4244_tocka', 0, 'p_atk_rylntbwfr_d.mp3'], ['char_4244_tocka', 0, 'p_atk_rylntbw_d.mp3'], ['char_4055_bgsnow', 1, 'p_atk_penarrow_h.mp3'], ['char_400_weedy', 2, 'p_skill_bigwatercannon.mp3'], ['char_4247_oxi', 0, 'p_atk_xtlfgbw_d.mp3']]) {
+      assert.ok(Array.isArray(units[id]?.modes?.[i]?.cues), `${id} S${i + 1} keeps its mode cue list`);
+      assert.ok(!modeFiles(id, i).includes(f), `${id} S${i + 1}: ${f} is the cast's, not an attack's`);
+    }
+    assert.ok(modeFiles('char_400_weedy', 2).includes('p_imp_bigwatercannon.mp3'), 'an impact-group HIT stays with the damage');
+    for (const [id, i] of [['char_4244_tocka', 0], ['char_4244_tocka', 1], ['char_4247_oxi', 0], ['char_1040_blaze2', 0]]) {
+      assert.ok(!units[id].modes[i].deferStart, `${id} S${i + 1}: its START start sound sounds as it casts`);
+    }
+    assert.ok(units.char_245_cello.modes[0].deferStart, '塑心 S1: an ON fallback start still waits (not the ability\'s START)');
+  });
+
+  test('the manager: 冻河 S1 — START as it casts, ON and the ally\'s HIT at the strike, once', () => {
+    const a = manager();
+    a.gameSpeed = () => 1;
+    a.setFieldUnits([{ id: 1, kind: 'op', side: 'ally', spine: 'char_4244_tocka', defId: 'char_4244_tocka', skillIndex: 0 }]);
+    a.handleBattleEvents([['skill', 1, 1, null, [0.367, 1.167]]]);
+    a.handleBattleEvents([['castHit', 1], ['skill', 1, 0]]);
+    assert.deepEqual(a.played.filter((p) => /rylntbw/.test(p.f)).map((p) => [p.f, p.delay]),
+      [['p_atk_rylntbwfr_d.mp3', 0.367], ['p_imp_rylntbw_d.mp3', 0.367], ['p_atk_rylntbw_d.mp3', 0]]);
   });
 
   test('a group skill ability is its first child with a clip (인포서 S2: knock_back `Skill`, not the clip-less aura)', () => {

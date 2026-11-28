@@ -209,6 +209,13 @@ describe('every bank of a 선발 operator is reached by her own sounds', { skip:
     has('char_4179_monstr', 'ON_PROJECTILE_HIT.projectile_chr_monstr_s1');
     has('char_4202_haruka', 'ON_PROJECTILE_HIT.projectile_chr_haruka_s1');
     has('char_179_cgbird', 'ON_ABILITY_HIT.skchr_cgbird_2');
+    // a CastSkill without a mode casts its skill ability once, before any attack: its ON at the strike, the HIT on the ally a
+    // cast that picks allies marks (castCues; docs/rules/audio.md 「스킬 시전 능력 소리」 — they sat among the mode's attack cues)
+    has('char_4244_tocka', 'ON_ABILITY_ON.skchr_tocka_1');
+    has('char_4244_tocka', 'ON_ABILITY_HIT.skchr_tocka_1');
+    has('char_4244_tocka', 'ON_ABILITY_ON.skchr_tocka_2');
+    has('char_400_weedy', 'ON_ABILITY_ON.skchr_weedy_3');
+    has('char_113_cqbw', 'ON_ABILITY_ON.skchr_cqbw_1');
   });
 
   test('the list names picks and banks that exist, in its grammar', () => {

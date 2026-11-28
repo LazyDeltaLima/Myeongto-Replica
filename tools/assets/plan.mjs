@@ -28,8 +28,8 @@ import { literal } from './manifest.mjs';
 import { EMOTE_CATALOG } from '../../shared/constants.js';
 import { voiceTwin, VOICE_TWINS } from './voice.mjs'; // local patch
 import { skillStartSounds, skillStartIsFallback } from './skill-sfx.mjs'; // local patch
-import { loadCharModes, loadSkillCast, castCues, skillModeIndex, skillModes, modeNamesFile, unitGroups, skillLoops, skillExtras, defaultModeBanks, snapshotSfx, dubbedSfx, skillEnds, bankPlayTable, loadCharAudio, soundSet, heldModeSets, skillHitCues, spineCues, enemySkillCues, enemyModeSets, tokenModeSets, tokenSkillModes, loadTokenSkills, loadSkillBegin, skillBeginLeads } from './skill-mode-sfx.mjs'; // local patch
-import { kitHitSfx, kitHitGroups, kitHitLimits } from './kit-sfx.mjs'; // local patch
+import { loadCharModes, loadSkillCast, castCues, dropCastCues, skillModeIndex, skillModes, modeNamesFile, unitGroups, skillLoops, skillExtras, defaultModeBanks, snapshotSfx, dubbedSfx, skillEnds, bankPlayTable, loadCharAudio, soundSet, heldModeSets, skillHitCues, spineCues, enemySkillCues, enemyModeSets, tokenModeSets, tokenSkillModes, loadTokenSkills, loadSkillBegin, skillBeginLeads } from './skill-mode-sfx.mjs'; // local patch
+import { kitHitSfx, kitHitGroups, kitHitLimits, KIT_HIT_BANKS } from './kit-sfx.mjs'; // local patch
 
 /**
  * The voice slots are read from the zh_CN charword table, whose voiceIds are always `CN_*`: the other dubs
@@ -434,6 +434,7 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
   const skills = {};
   const skillsById = {};
   const unitsSfx = {};
+  const kitBanks = new Set(Object.values(KIT_HIT_BANKS)); // castCues: a bank a kit key sounds at the kit's moment
   const known = assets07?.operators || {};
   const extraOps = {};
   for (const [id, x] of Object.entries(extraOperators || {})) if (/^char_\d+_[a-z0-9]+$/i.test(id) && !known[id]) extraOps[id] = patternOperator(id, x);
@@ -494,7 +495,10 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     if (Object.keys(skillSfx).length && (idx.length > 1 || !primarySkill)) u.skills = skillSfx;
     if (mix) u.mix = mix;
     // local patch: skill-mode attack / impact sounds and the mixer groups (tools/assets/skill-mode-sfx.mjs)
-    const modes = skillModes(audio, id, (o.skills || []).filter((k) => idx.includes(k.index)), charModes[id], soundLeaf, (sid, e) => skillStartIsFallback(audio, sid) && (skillStartSounds(audio, sid) ?? []).some((p) => modeNamesFile(e, p)), charAudio[id]);
+    // 2026-11-28, docs/rules/audio.md 「스킬 시전 능력 소리」: a CastSkill whose start sound is its ability's START sounds it as it
+    // casts (CastSkill.DoCast), whatever its attacks do — never held for the skill's end (deferStart)
+    const castStart = (sid) => skillCast[sid]?.cls === 'cast' && audio.bank(`battle.ON_ABILITY_START.${sid}`) === skillStartSounds(audio, sid);
+    const modes = skillModes(audio, id, (o.skills || []).filter((k) => idx.includes(k.index)), charModes[id], soundLeaf, (sid, e) => skillStartIsFallback(audio, sid) && !castStart(sid) && (skillStartSounds(audio, sid) ?? []).some((p) => modeNamesFile(e, p)), charAudio[id]);
     if (modes) u.modes = modes;
     // 2026-10-10, docs/rules/audio.md 「공격 소리 신호」: the Default mode's attack signals (START at the swing, ON
     // and the projectiles' BORN at the strike, HIT / REACH on the hit — variants, melee / ranged), the skills' own damage, the
@@ -523,8 +527,13 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     const extras = skillExtras(audio, id, (o.skills || []).filter((k) => idx.includes(k.index)), soundLeaf, skillPaths); // local patch
     if (extras) u.extras = extras;
     // 2026-10-29, docs/rules/audio.md 「스킬 시전 능력 소리」: a CastSkill's own ability signals (skill-mode-sfx.mjs castCues)
-    const cc = castCues(audio, (o.skills || []).filter((k) => idx.includes(k.index)), skillCast, (i) => !!info && skillModeIndex(info.modes, i, info.skillMode) > 0, soundLeaf, skillPaths);
+    const cc = castCues(audio, (o.skills || []).filter((k) => idx.includes(k.index)), skillCast, soundLeaf, skillPaths, kitBanks);
     if (cc) u.castCues = cc;
+    // 2026-11-28: a CastSkill without a mode keeps those banks (and its START start sound) out of its skill's attack cues
+    const ownCast = (o.skills || []).filter((k) => idx.includes(k.index) && skillCast[k.skillId]?.cls === 'cast' && !(info && skillModeIndex(info.modes, k.index, info.skillMode) > 0));
+    if (modes && ownCast.length) {
+      dropCastCues(modes, cc, Object.fromEntries(ownCast.filter((k) => castStart(k.skillId)).map((k) => [String(k.index), skillSfx[String(k.index)]])), (i) => ownCast.some((k) => k.index === i));
+    }
     // 2026-11-12, docs/rules/audio.md 「스킬 효과음」: the begin clip a 'state' cast plays before its skill ability is cast — the
     // ability's START (extras, castCues 's') sounds that long after the 'skill' event (skill-mode-sfx.mjs skillBeginLeads)
     const begin = skillBeginLeads((o.skills || []).filter((k) => idx.includes(k.index)), skillBegin,

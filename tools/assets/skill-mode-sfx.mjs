@@ -382,15 +382,19 @@ export function skillBeginLeads(skills, begin, used) {
  * (local-skill-cast.json `subs`); a sequence group casts a child as the one before it finishes, so a child after the
  * animated one starts as the cast ends. Cue `at`: 's' the cast's start, 'a' its strike, 'e' its end — the sim's 'skill'
  * event carries the strike / end (server/sim/skills.js _evOn). Left out: the banks the start sound, skillExtras, skillLoops,
- * the attack cues (abilityCues: a skill without a mode) and the skill-damage cues (skillHitCues: impact groups) already sound.
+ * a kit key (kit-sfx.mjs KIT_HIT_BANKS: the kit's own moment) and the skill-damage cues (skillHitCues: impact groups) already
+ * sound — but the HIT of a cast whose trigger picks allies (local-skill-cast.json `trig.side` 1, SideType ALLY: 冻河 S1's
+ * mark, 褐果 S1's heal) lands on an ally and deals no damage, so it sounds at the strike here. 2026-11-28: a skill without a
+ * mode kept its ability's START / ON out as the attack cues of its mode entry (abilityCues), and a CastSkill's ability is no
+ * attack — the cast ends before any attack of the skill (冻河 S1 / S2, 温蒂 S3, W S1 sounded only their start).
  * @param {ReturnType<import('./audio.mjs').indexAudio>} audio
  * @param {{ index: number, skillId?: string }[]} skills
  * @param {Record<string, any>} cast local-skill-cast.json `skills`
- * @param {(index: number) => boolean} hasMode the skill switches the unit to a mode (skillModeIndex > 0)
  * @param {(paths: string[]) => any} soundLeaf
  * @param {Record<string, string[]>} [startPaths] skill index → its start sound paths (plan.mjs skillPaths)
+ * @param {Set<string>} [kitBanks] the bank names a kit key sounds (kit-sfx.mjs KIT_HIT_BANKS values)
  */
-export function castCues(audio, skills, cast, hasMode, soundLeaf, startPaths = {}) {
+export function castCues(audio, skills, cast, soundLeaf, startPaths = {}, kitBanks = new Set()) {
   const groupOf = (p) => (typeof audio.groupOf === 'function' ? audio.groupOf(p) : null);
   const isLoop = (n) => (typeof audio.isLoop === 'function' ? audio.isLoop(n) : false);
   const names = (ev, sid) => [`battle.${ev}.${sid}`, ...(typeof audio.namesWithPrefix === 'function' ? audio.namesWithPrefix(`battle.${ev}.${sid}.`) : [])];
@@ -399,7 +403,7 @@ export function castCues(audio, skills, cast, hasMode, soundLeaf, startPaths = {
     const c = s?.skillId ? cast?.[s.skillId] : null;
     if (!c || c.cls !== 'cast' || !Number.isInteger(s.index)) continue;
     const start = startPaths[String(s.index)];
-    const mode = hasMode(s.index);
+    const allyHit = c.trig?.side === 1;
     const list = [];
     for (const [ev, role] of [['ON_ABILITY_START', 's'], ['ON_ABILITY_ON', 'a'], ['ON_ABILITY_HIT', 'd']]) {
       for (const name of names(ev, s.skillId)) {
@@ -408,10 +412,9 @@ export function castCues(audio, skills, cast, hasMode, soundLeaf, startPaths = {
         const p = audio.bank(name);
         // a shared start cue (b_char_…) is the ability's own signal too (나이팅게일 S3: START b_char_defboost after the field
         // loop) — only the start sound's own file is left out, so one moment never plays the same file twice
-        if (!p?.length || sameSound(p, start) || isLoop(name)) continue;
+        if (!p?.length || sameSound(p, start) || isLoop(name) || kitBanks.has(name)) continue;
         const g = groupOf(p);
-        if (role === 'd' && IMPACT_GROUPS.has(g)) continue; // skillHitCues
-        if (!mode && (role === 's' ? ATTACK_GROUPS.has(g) : role === 'a' && (ATTACK_GROUPS.has(g) || IMPACT_GROUPS.has(g)))) continue; // abilityCues
+        if (role === 'd' && IMPACT_GROUPS.has(g) && !allyHit) continue; // skillHitCues
         if (!sub && role === 's' && EXTRA_GROUPS.has(g) && !GENERIC_CUE.test(p[0])) continue; // skillExtras
         let at;
         if (!sub) at = role === 's' || !c.ability ? 's' : 'a';
@@ -432,6 +435,26 @@ export function castCues(audio, skills, cast, hasMode, soundLeaf, startPaths = {
     if (list.length) out[String(s.index)] = list;
   }
   return Object.keys(out).length ? out : null;
+}
+
+/**
+ * 2026-11-28, docs/rules/audio.md 「스킬 시전 능력 소리」: the attack cues of a CastSkill without a mode (`modes[i].cues`, its own
+ * ability's banks — abilityCues) lose what its cast sounds once: its castCues and its start sound when that is the ability's
+ * START (plan.mjs: then never held, deferStart). A kit that strikes the cast as an attack of the skill (鸿雪 S2, 塔露拉 S1) sounded
+ * those banks on that attack; with the cast's cues they would sound twice. `cues: []` then: that attack sounds none (its damage
+ * still sounds the skill's HIT, kd). In place; returns `modes`.
+ * @param {Record<string, any>|null} modes sfx.units[id].modes (skillModes)
+ * @param {Record<string, any[]>|null} cast sfx.units[id].castCues (castCues)
+ * @param {Record<string, any>} starts skill index → the start sound's leaf, for the skills whose start is the ability's START
+ * @param {(index: number) => boolean} owned the skill is a CastSkill without a mode (local-skill-cast.json cls 'cast', skillModeIndex 0)
+ */
+export function dropCastCues(modes, cast, starts, owned) {
+  for (const [i, m] of Object.entries(modes || {})) {
+    if (!Array.isArray(m?.cues) || !owned(Number(i))) continue;
+    const drop = new Set([...(cast?.[i] ?? []).map((c) => JSON.stringify(c.u)), ...(starts[i] != null ? [JSON.stringify(starts[i])] : [])]);
+    if (drop.size) m.cues = m.cues.filter((c) => !drop.has(JSON.stringify(c?.u)));
+  }
+  return modes;
 }
 
 /** The mixer groups outside the BattleGameSound bus a snapshot filters (MainMixer: Independent / _2 under ~FX_VolumeControl). */
