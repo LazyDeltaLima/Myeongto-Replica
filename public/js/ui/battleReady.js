@@ -1,5 +1,5 @@
-// 「协议启动！」 VS — the 规程 season's battle-ready screen over BATTLE_CHECK (screens/game.js; the 盟约 season keeps
-// ui/protocolBoot.js: maintainer decision 2026-11-28). It is the official prefab autochess_battle_ready_state with its
+// 「协议启动！」 VS — the 规程 season's battle-ready screen over BATTLE_CHECK (screens/game.js), in every season while
+// settings → 画面 「VS 加载画面」 is on (the default; off = ui/protocolBoot.js; maintainer decisions 2026-11-28, 2026-11-29). It is the official prefab autochess_battle_ready_state with its
 // name card (autochess_ready_name_card_item) and Spine slots (autochess_battle_ready_player_spine_item /
 // _enemy_spine_item), drawn from the film JSONs tools/local-extract/season_ui.py extracts (data/local-assets.json group
 // season/act3autochess/battleready): every node is a div laid out by its RectTransform (ui/clipFilm.js rectOf, on the
@@ -48,7 +48,7 @@ import { sortedPlayers } from './gameLogic/shared.js';
 import { ensurePixi } from '../render/app/pixi.js';
 import { pageSkinGate } from '../render/skin-gate.js';
 import { beforeBattle } from './beforeBattle.js';
-import { vsTypeEnemies, VS_SKIP_TYPE } from '../../../shared/battleReady.js';
+import { VS_TYPE_ENEMIES, VS_SKIP_TYPE } from '../../../shared/battleReady.js';
 import { cardPool, defaultCard } from '../../../shared/cardOperators.js';
 import { playerName } from '../../../shared/botNames.js';
 import { t } from '../../../shared/i18n.js';
@@ -215,15 +215,14 @@ export function vsCard(p, file, season) {
 
 /**
  * The enemy side (header): the leader, then the match's 特训敌人 types but 特异 — at most three — each as its enemy of the
- * season's table. A type the table lacks is left out (test/ui/battle-ready.test.js keeps the table whole).
+ * table (one for every season). A type the table lacks is left out (test/ui/battle-ready.test.js keeps the table whole).
  * @param {{ bossId?: unknown, factions?: unknown }} pub m.public
  * @param {{ boss: (id: string) => { enemyKey?: unknown, name?: unknown } | null | undefined,
  *   factions?: { types?: Record<string, { name?: unknown, icon?: unknown }> } | null }} gd the page's game data (names localized)
- * @param {unknown} season
  * @returns {{ enemy: string, name: string, icon: string, leader: boolean }[]}
  */
-export function vsEnemyList(pub, gd, season) {
-  const table = vsTypeEnemies(season) || {};
+export function vsEnemyList(pub, gd) {
+  const table = /** @type {Readonly<Record<string, string>>} */ (VS_TYPE_ENEMIES);
   /** @type {{ enemy: string, name: string, icon: string, leader: boolean }[]} */
   const out = [];
   const boss = typeof pub.bossId === 'string' && pub.bossId ? gd.boss(pub.bossId) : null;
@@ -468,11 +467,14 @@ export async function prewarmBattleReady(players, pub, gd, season, myId) {
   got.bg.stage.removeChildren();
 }
 
-/** The store watch's warmer: a 规程 match in a step before BATTLE_CHECK, once the game data is in. @param {import('../store.js').AppState} s */
+/**
+ * The store watch's warmer: a match in a step before BATTLE_CHECK while settings → 画面 「VS 加载画面」 is on, once the
+ * game data is in. @param {import('../store.js').AppState} s
+ */
 function warmFromStore(s) {
   const season = s.room?.season;
   const pub = s.match.public;
-  if (!pub || !vsTypeEnemies(season) || !data.get('assets') || !data.get('cards') || !data.get('factions')) return;
+  if (!pub || !settingsStore.get().vsLoading || !data.get('assets') || !data.get('cards') || !data.get('factions')) return;
   const gd = { m: data.get('assets'), boss: (/** @type {string} */ id) => data.lookup('bosses', id), factions: data.get('factions') };
   void prewarmBattleReady(sortedPlayers(pub), pub, gd, season, s.me.playerId).catch((err) => console.warn('[battle-ready] warm', err));
 }
@@ -1078,7 +1080,7 @@ export function battleReadyModel(players, pub, gd, season) {
       spine: body ? /** @type {VsSpine | null} */ (spineEntry(m, body)) : null,
       skinId: card && p.skins && typeof p.skins === 'object' ? /** @type {Record<string, unknown>} */ (p.skins)[card.charId] : null, body };
   });
-  const enemies = vsEnemyList(pub, gd, season).map((e) => ({
+  const enemies = vsEnemyList(pub, gd).map((e) => ({
     name: e.name, leader: e.leader, icon: e.icon ? localAsset(VS_ICONS, e.icon) : null,
     spine: /** @type {VsSpine | null} */ (spineEntry(m, e.enemy, { local })),
   }));

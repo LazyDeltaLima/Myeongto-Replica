@@ -28,12 +28,14 @@ export const CHAT_COOLDOWN = Object.freeze({ def: 2, min: 1, max: 5 });
  * 「其他玩家的皮肤」, usable once the skin data is chosen — resources.js SkinPackSetting; upstream's 显示其他玩家的皮肤).
  * uiTheme: the official UI theme a 规程 match wears ('' = the default look; ui/prefab/theme.js THEME_IDS — no settings row
  * yet, docs/rules/ui.md 「우르수스 단결단 테마 HUD」). themeMotion: that theme's clips and tweens play (设置「主题动画」; false
- * draws them still, as the system's reduce-motion does).
+ * draws them still, as the system's reduce-motion does). vsLoading: BATTLE_CHECK is covered by the 规程 VS screen in every
+ * season (ui/battleReady.js; settings → 画面 「VS 加载画面」, maintainer decision 2026-11-29); off = the older 协议启动！
+ * card screen (ui/protocolBoot.js) everywhere.
  */
 export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, muted: false, damageNumbers: true, quality: 'high', keys: DEFAULT_HOTKEYS,
   chatSound: true, chatVolume: 0.5, chatCooldown: CHAT_COOLDOWN.def, chatFactionAlerts: false, chatShowTime: true, chatPinRecent: false,
   eliteBadge: false, matchNotices: true, numberUnits: null, roundDamage: true, roundDamageStyle: 'auto', frameLimit: 0, deployFold: true,
-  sideCamera: 'auto', screenWakeLock: 'combat', otherSkins: true, uiTheme: '', themeMotion: true });
+  sideCamera: 'auto', screenWakeLock: 'combat', otherSkins: true, uiTheme: '', themeMotion: true, vsLoading: true });
 /** 画面质量: 'auto' steps between high and medium by the load (render/auto-quality.js); a touch-only device starts there (ui/settings.js). */
 const QUALITIES = ['auto', 'high', 'medium', 'low'];
 /** The round damage panel's looks (settings → 画面 「伤害统计样式」): automatic, every row's name and share, avatars and bars only. */
@@ -52,7 +54,7 @@ export const SCREEN_WAKE_MODES = Object.freeze(['off', 'combat', 'always']);
  *   keys: Record<'refresh'|'freeze'|'levelUp'|'shop'|'ready'|'sell'|'viewEnemy'|'retreat'|'pause', string>, chatSound: boolean, chatVolume: number,
  *   chatCooldown: number, chatFactionAlerts: boolean, chatShowTime: boolean, chatPinRecent: boolean, eliteBadge: boolean, matchNotices: boolean,
  *   numberUnits: 'myriad'|'thousand'|'full'|null, roundDamage: boolean, roundDamageStyle: 'auto'|'full'|'compact', frameLimit: number, deployFold: boolean,
- *   sideCamera: 'auto'|'on'|'off', screenWakeLock: 'off'|'combat'|'always', otherSkins: boolean, uiTheme: string, themeMotion: boolean }}
+ *   sideCamera: 'auto'|'on'|'off', screenWakeLock: 'off'|'combat'|'always', otherSkins: boolean, uiTheme: string, themeMotion: boolean, vsLoading: boolean }}
  */
 export function sanitizeSettings(raw) {
   const r = isObj(raw) ? raw : {};
@@ -83,6 +85,7 @@ export function sanitizeSettings(raw) {
     otherSkins: typeof r.otherSkins === 'boolean' ? r.otherSkins : DEFAULT_SETTINGS.otherSkins,
     uiTheme: THEME_IDS.includes(r.uiTheme) ? r.uiTheme : DEFAULT_SETTINGS.uiTheme,
     themeMotion: typeof r.themeMotion === 'boolean' ? r.themeMotion : DEFAULT_SETTINGS.themeMotion,
+    vsLoading: typeof r.vsLoading === 'boolean' ? r.vsLoading : DEFAULT_SETTINGS.vsLoading,
   };
 }
 

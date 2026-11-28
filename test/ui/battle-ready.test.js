@@ -1,5 +1,5 @@
-// The 规程 「协议启动！」 VS screen (public/js/ui/battleReady.js, docs/rules/ui.md 「협의 가동 VS 화면」): the hand table of
-// 特训敌人 type → enemy (shared/battleReady.js) kept whole against the season's factions, every card operator's body with
+// The 「协议启动！」 VS screen (public/js/ui/battleReady.js, docs/rules/ui.md 「협의 가동 VS 화면」): the hand table of
+// 特训敌人 type → enemy (shared/battleReady.js) kept whole against 规程's factions and covering 盟约's, every card operator's body with
 // a battle Front Idle, the server's players[].card on the real match path (the waiting room's default card), and who the
 // screen draws (humans only — up to eight, five or more in two rows and two card columns —, the leader then the types
 // but 特异).
@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { startServer } from '../../server/index.js';
 import { TestClient } from '../helpers/wsClient.js';
 import { getData } from '../../server/data.js';
-import { VS_TYPE_ENEMIES, VS_SKIP_TYPE, vsTypeEnemies } from '../../shared/battleReady.js';
+import { VS_TYPE_ENEMIES, VS_SKIP_TYPE } from '../../shared/battleReady.js';
 import { cardPool, defaultCard, hash32 } from '../../shared/cardOperators.js';
 
 const STATE_FILM = new URL('../../public/assets/local/season/act3autochess/battleready/film_autochess_battle_ready_state.json', import.meta.url);
@@ -22,7 +22,7 @@ const factions = json(`data/seasons/${SEASON}/factions.json`);
 
 describe('the VS type → enemy table (shared/battleReady.js)', () => {
   test('every 特训敌人 type of the season has its enemy, from its pool, with a battle Spine; no key the season lacks', () => {
-    const table = VS_TYPE_ENEMIES[SEASON];
+    const table = VS_TYPE_ENEMIES;
     const types = Object.keys(factions.types).filter((k) => k !== VS_SKIP_TYPE);
     assert.ok(types.length >= 8, `${types.length} types`);
     for (const k of types) {
@@ -35,13 +35,24 @@ describe('the VS type → enemy table (shared/battleReady.js)', () => {
     for (const k of Object.keys(table)) {
       assert.ok(Object.hasOwn(factions.types, k), `VS_TYPE_ENEMIES has ${k}, which ${SEASON} factions.json no longer has — the season's table changed (${RULES})`);
     }
-    assert.equal(vsTypeEnemies('act2autochess'), null, '盟约 keeps the older 协议启动！ screen');
+  });
+
+  test('the 盟约 season uses the same table: each of its types is a 规程 type with the same name and icon', () => {
+    const act2 = json('data/factions.json');
+    const types = Object.keys(act2.types).filter((k) => k !== VS_SKIP_TYPE);
+    assert.ok(types.length >= 6, `${types.length} 盟约 types`);
+    for (const k of types) {
+      assert.ok(VS_TYPE_ENEMIES[k], `盟约 type ${k} has no VS enemy: the one table of shared/battleReady.js no longer covers it — `
+        + `the 盟约 VS screen would leave the type out (${RULES})`);
+      assert.equal(act2.types[k].icon, factions.types[k]?.icon, `${k}: the 盟约 type icon differs from 规程's (${RULES})`);
+      assert.equal(act2.types[k].name, factions.types[k]?.name, `${k}: the 盟约 type name differs from 规程's (${RULES})`);
+    }
   });
 });
 
 describe('the card operators\' bodies (cards.json `body`, data/assets.json)', () => {
-  test('every 规程 card operator — pool and picks — fights as a body with a battle Front Idle', () => {
-    const list = cards.operators.filter((o) => o.seasons.includes(SEASON));
+  test('every card operator of both seasons — pool and picks — fights as a body with a battle Front Idle', () => {
+    const list = cards.operators.filter((o) => o.seasons.includes(SEASON) || o.seasons.includes('act2autochess'));
     assert.ok(list.length > 100, `${list.length} card operators`);
     let amiya = false;
     for (const o of list) {
@@ -130,7 +141,7 @@ describe('who the screen draws (public/js/ui/battleReady.js)', () => {
   test('the leader first, then the types but 特异, each as its table enemy', () => {
     const gd = { boss: (id) => (id === 'boss_11' ? { enemyKey: 'enemy_9029_acfnc', name: '가상적: 기계' } : null),
       factions: { types: { DOT: { name: '특훈 적 - 지속', icon: 'dot_icon' }, TIMES: { name: '특훈 적 - 빈도', icon: 'times_icon' } } } };
-    const list = mod.vsEnemyList({ bossId: 'boss_11', factions: ['SPECIAL', 'DOT', { type: 'TIMES' }] }, gd, SEASON);
+    const list = mod.vsEnemyList({ bossId: 'boss_11', factions: ['SPECIAL', 'DOT', { type: 'TIMES' }] }, gd);
     assert.deepEqual(list.map((e) => [e.enemy, e.leader, e.icon]), [['enemy_9029_acfnc', true, 'autochess_icon_boss'],
       ['enemy_9006_actoxi', false, 'dot_icon'], ['enemy_9010_acpupp', false, 'times_icon']]);
   });

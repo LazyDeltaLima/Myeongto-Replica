@@ -75,7 +75,7 @@ export const useSettings = () => useStore((s) => s, Object.is, settingsStore);
  */
 export const hotkeyLabelOf = (action) => hotkeyLabel(settingsStore.get().keys?.[action]);
 
-/** @param {{ label: any, micro?: string, value: number, onInput: (v: number) => void, icon: string }} props */
+/** @param {{ label: string, micro?: string, value: number, onInput: (v: number) => void, icon: string }} props */
 function Slider({ label, micro, value, onInput, icon }) {
   const pct = Math.round(value * 100);
   return html`<label class="set-row">
@@ -86,7 +86,7 @@ function Slider({ label, micro, value, onInput, icon }) {
   </label>`;
 }
 
-/** @param {{ label: any, micro?: string, value: unknown, onChange: (v: boolean) => void }} props */
+/** @param {{ label: string, micro?: string, value: unknown, onChange: (v: boolean) => void }} props */
 function Toggle({ label, micro = '', value, onChange }) {
   return html`<div class="set-row">
     <span class="set-row__label">${label}${micro ? html`<${MicroLabel}>${micro}<//>` : null}</span>
@@ -322,7 +322,7 @@ function WakeLockSetting({ s }) {
 /**
  * One tab's rows: 通用 (language), 资源 (the resource download, the skin data), 声音, 聊天提示, 画面 (maintainer decision 2026-10-14), 快捷键,
  * 问题反馈 — the last two keep their own heads (each with its button).
- * @param {{ id: string, children?: any }} props
+ * @param {{ id: string, children?: unknown }} props
  */
 function SetPanel({ id, children }) {
   return html`<section class=${`set-sec set-sec--${id}`} role="tabpanel" aria-label=${t(/** @type {string[]} */ (SETTINGS_TABS.find(([k]) => k === id))[1])}
@@ -401,6 +401,8 @@ export function SettingsModal({ open, onClose }) {
           </div>
         </div>
         <p class="set-hint">${t('拿起或选中棋子时，镜头侧转观察棋盘。自动：盟约开启，规程关闭（与各赛季的官方画面相同）。')}</p>
+        <${Toggle} label=${t('VS 加载画面')} micro="VS LOADING" value=${s.vsLoading} onChange=${(/** @type {boolean} */ v) => updateSettings({ vsLoading: v })} />
+        <p class="set-hint">${t('开启时，作战开始前显示双方阵容的 VS 画面（规程的官方画面，盟约也使用）；关闭时显示「协议启动！」画面。')}</p>
         <!-- maintainer decision 2026-11-07: no such choice in the official game; the fold always applies.
         <${Toggle} label=${t('拿起棋子时收起商店')} micro="DEPLOY FOLD" value=${s.deployFold} onChange=${(/** @type {boolean} */ v) => updateSettings({ deployFold: v })} />
         -->

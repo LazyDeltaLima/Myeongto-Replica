@@ -144,7 +144,6 @@ import { phaseArt, RoundStartBanner, BattleEndBanner, useRoundGold, roundsToBoss
 import { battleArt, loadingArt, LoadingScreen, GameStartBanner, opensGame, BottomTips, bottomTipType, WaitingDialog, HelpBattleBanner, BossPrepare, bossOpening, SettleEnding, endingOf, ENDINGS, SelfDead, ReadyTipDialog, OnlyConfirmDialog, soloResumeDue, preloadBattleArt } from '../ui/battleArt.js'; // the official 卫戍协议 dialogs (css/battle-art.css)
 import { ProtocolBoot, preloadBootArt, bootArtReady, whenBootArt, BOOT_LEAVE_MS } from '../ui/protocolBoot.js'; // 协议启动！ (css/screens/protocol-boot.css)
 import { BattleReady, preloadBattleReady, battleReadyArt, whenBattleReady } from '../ui/battleReady.js'; // 协议启动！ VS, 规程 (css/screens/battle-ready.css)
-import { vsTypeEnemies } from '../../../shared/battleReady.js';
 import { placingDetail } from '../ui/detailArt.js'; // local patch: the unit card while placing
 import { audio, resultSpeaker, resultVoiceSlot } from '../audio.js';
 import { battleOverOf, battleLossOf } from '../audioOfficial.js'; // local patch: round_result_dialog sound
@@ -170,17 +169,17 @@ const PLACE_VOICE_MS = 3000;
  * sprites the loading screen alone covers BATTLE_CHECK, as before. [ASSUMED·화면] BOOT_MIN_MS: upstream holds the draft
  * 0.7 s and shows 协议启动！ 2.3 s (read off the event's video); this client does not hold the draft, so 协议启动！ has the
  * step's whole 3 s.
- * A season with a VS table (shared/battleReady.js: 规程) shows its official battle-ready screen instead (ui/battleReady.js,
- * maintainer decision 2026-11-28), by the same rules: its films and sprites in place of the sprites, BOOT_MIN_MS and
+ * While settings → 画面 「VS 加载画面」 is on (the default; maintainer decision 2026-11-29) every season shows the 规程
+ * official battle-ready screen instead (ui/battleReady.js, maintainer decision 2026-11-28), by the same rules: its films and sprites in place of the sprites, BOOT_MIN_MS and
  * BOOT_LEAVE_MS alike (the step ends inside its 3.73 s entry clip, as the official state hands over when the step does).
  */
 export const BOOT_MIN_MS = 2300;
 
 /**
- * The 协议启动！ screen of a season: its art's preload, readiness and wait. The VS screen where the season has a table.
- * @param {unknown} season
+ * The 协议启动！ screen: its art's preload, readiness and wait. The VS screen while 「VS 加载画面」 is on (settings.vsLoading).
+ * @param {boolean} vs
  */
-const bootScreen = (season) => (vsTypeEnemies(season)
+const bootScreen = (vs) => (vs
   ? { vs: true, preload: () => { void preloadBattleReady(); }, ready: battleReadyArt, when: whenBattleReady }
   : { vs: false, preload: preloadBootArt, ready: bootArtReady, when: whenBootArt });
 
@@ -228,8 +227,8 @@ export function GameScreen() {
   const gd = useGameData();
   // 协议启动！'s official sprites (ui/protocolBoot.js; the VS screen's films, ui/battleReady.js), fetched while the
   // briefing and the band draft run
-  const bootSeason = useStore((s) => s.room?.season);
-  useEffect(() => { if (gd.ready) bootScreen(bootSeason).preload(); }, [gd.ready, bootSeason]);
+  const bootVs = useStore((s) => s.vsLoading !== false, Object.is, settingsStore);
+  useEffect(() => { if (gd.ready) bootScreen(bootVs).preload(); }, [gd.ready, bootVs]);
   // room chat (local patch) on the briefing / draft / result screens; the match screen has its own in the corner
   const coopRoom = useStore((s) => s.room?.mode === 'coop');
   const [chatOpen, setChatOpen] = useState(false);
@@ -412,14 +411,17 @@ function MatchScreen() {
   const themePack = usePrefabPack(data.get('local')?.groups, matchUiTheme?.id);
   const themeBanners = packBanners(themePack);
   const bondTheme = useMemo(() => themeBondBacks(themePack), [themePack]);
-  const bootArt = bootScreen(roomSeason);
+  // which screen (settings → 画面 「VS 加载画面」): read when a cover starts and kept in it, so a switch flipped meanwhile
+  // applies from the next one
+  const bootArt = bootScreen(useStore((s) => s.vsLoading !== false, Object.is, settingsStore));
   const bootKey = phase === PHASE.BATTLE_CHECK ? `boot:${pub?.round}` : null;
-  const [boot, setBoot] = useState(() => (bootKey && bootArt.ready() ? { key: bootKey, at: Date.now() } : null));
+  const [boot, setBoot] = useState(() => (bootKey && bootArt.ready() ? { key: bootKey, at: Date.now(), vs: bootArt.vs } : null));
   const [bootLeaving, setBootLeaving] = useState(false);
   useEffect(() => {
     if (!bootKey || boot?.key === bootKey) return undefined;
     bootArt.preload();
-    return bootArt.when(() => setBoot({ key: bootKey, at: Date.now() }));
+    const vs = bootArt.vs;
+    return bootArt.when(() => setBoot({ key: bootKey, at: Date.now(), vs }));
   }, [bootKey, boot?.key]);
   const bootDone = !!boot && phase !== PHASE.BATTLE_CHECK;
   useEffect(() => {
@@ -2107,7 +2109,7 @@ function MatchScreen() {
     `}</div>
 
     ${loadArt ? html`<${LoadingScreen} show=${(phase === PHASE.BATTLE_CHECK || (fieldLoading && phase !== PHASE.RESULT)) && !bootUp} art=${loadArt} tips=${gd.config?.tips} />` : null}
-    ${boot && bootArt.vs ? html`<${BattleReady} key=${boot.key} players=${players} pub=${pub} gd=${gd} season=${roomSeason} myId=${myId} leaving=${bootLeaving} />`
+    ${boot && boot.vs ? html`<${BattleReady} key=${boot.key} players=${players} pub=${pub} gd=${gd} season=${roomSeason} myId=${myId} leaving=${bootLeaving} />`
       : boot ? html`<${ProtocolBoot} key=${boot.key} players=${players} myId=${myId} leaving=${bootLeaving} />` : null}
     <${BottomTips} type=${tipType} shopOpen=${shopOpen} />
     <${WaitingDialog} phase=${phase} deadline=${pub?.deadline} paused=${paused} now=${serverNow} />
