@@ -98,6 +98,10 @@ import { BandSkill } from '../ui/bandSkill.js';
 import { RoundDamage } from '../ui/roundDamage.js';
 import { CombatHud } from '../ui/combatHud.js';
 import { SettingsModal, settingsStore } from '../ui/settings.js';
+import { matchTheme } from '../ui/prefab/theme.js';
+import { usePrefabPack } from '../ui/prefab/view.js';
+import { RegRoundStart, RegRoundResult, RegHelpBattle, packBanners } from '../ui/prefab/banners.js';
+import { themeBondBacks } from '../ui/prefab/hud.js';
 import { ExitModal, AwayOverlay, awayStore, SeatReserveButton } from '../ui/matchChrome.js';
 import { RestartVoteBanner } from '../ui/restartVote.js';
 import { SurrenderVoteBanner } from '../ui/surrender.js';
@@ -400,6 +404,14 @@ function MatchScreen() {
   // 协议启动！ (BOOT_MIN_MS): { key, at } while it shows, from the first frame of this BATTLE_CHECK; a page opened inside it
   // (a reload) shows it once its sprites arrive, while BATTLE_CHECK lasts, and the loading screen until then
   const roomSeason = useStore((s) => s.room?.season);
+  // the official UI theme this match wears (ui/prefab/theme.js: 乌萨斯齐心团, 规程 only; maintainer decision 2026-11-15):
+  // its own top bar, countdown, ready button, banners and bond discs; null = the default look
+  const themeId = useStore((s) => s.uiTheme, Object.is, settingsStore);
+  const themeStill = useStore((s) => s.themeMotion === false, Object.is, settingsStore);
+  const matchUiTheme = matchTheme(themeId, roomSeason);
+  const themePack = usePrefabPack(data.get('local')?.groups, matchUiTheme?.id);
+  const themeBanners = packBanners(themePack);
+  const bondTheme = useMemo(() => themeBondBacks(themePack, matchUiTheme?.colors), [themePack, matchUiTheme]);
   const bootArt = bootScreen(roomSeason);
   const bootKey = phase === PHASE.BATTLE_CHECK ? `boot:${pub?.round}` : null;
   const [boot, setBoot] = useState(() => (bootKey && bootArt.ready() ? { key: bootKey, at: Date.now() } : null));
@@ -501,7 +513,7 @@ function MatchScreen() {
     audio.sfx(over.sfx);
     resultSeq.current += 1;
     const key = `result:${round}:${resultSeq.current}`;
-    if (phaseArt('result').cls) setBanner({ key, result: { perfect: over.kind === 'perfect', lost: over.lost } });
+    if (phaseArt('result').cls || themeBanners.roundResult) setBanner({ key, result: { perfect: over.kind === 'perfect', lost: over.lost } });
     else setResultBox({ ...roundResultBox(over.lost), key });
   };
 
@@ -1979,7 +1991,7 @@ function MatchScreen() {
     </div>
 
     <div class="gm__hud" ref=${hudElRef}>${hudParts < 1 ? null : html`
-      <${TopBar} pub=${pub} priv=${priv} total=${total} drawer=${drawer} myId=${myId}
+      <${TopBar} pub=${pub} priv=${priv} total=${total} drawer=${drawer} myId=${myId} theme=${themePack} themeStill=${themeStill}
         onExit=${() => setExitOpen(true)} onDrawer=${(/** @type {string} */ t) => setDrawer((d) => (d ? null : t))} onReady=${toggleReady}
         readyBusy=${readyBusy} readyCount=${readyCount} playerCount=${solo ? 1 : aliveCount}
         pen=${pen} penAvail=${penAvail} onPen=${togglePen} config=${gd.config} frozenAt=${frozenAt} onTimerWarn=${timerCue}
@@ -1990,7 +2002,7 @@ function MatchScreen() {
       <${SurrenderVoteBanner} pub=${pub} myId=${myId} />
     `}${hudParts < 2 ? null : html`
 
-      <div class="gm__bonds">
+      <div class=${bondTheme ? 'gm__bonds gm__bonds--pf' : 'gm__bonds'}>
         <button type="button" class="bonds-toggle" aria-expanded=${!bondsCollapsed} aria-controls="match-bond-strip"
           aria-label=${bondsCollapsed ? t('展开盟约') : t('收起盟约')} title=${bondsCollapsed ? t('展开盟约') : t('收起盟约')}
           onKeyDown=${(/** @type {KeyboardEvent} */ e) => {
@@ -2003,7 +2015,7 @@ function MatchScreen() {
           }}><${Icon} name=${bondsCollapsed ? 'chevronRight' : 'chevronLeft'} /><span>${bondsCollapsed ? t('盟约') : t('收起')}</span></button>
         <div id="match-bond-strip" class="gm__bond-list" hidden=${bondsCollapsed}>
           <${BondStrip} bonds=${stripBonds} layersDisabled=${layersDisabled} openId=${bondPop && bondPop.ownerId === strip.ownerId ? bondPop.bondId : null}
-            owner=${strip.name} swaps=${strip.ownerId === myId ? priv?.bandSkill?.bondSwaps || null : null} onOpen=${(/** @type {string} */ id) => openBond(id, strip.ownerId, 'strip')} />
+            owner=${strip.name} swaps=${strip.ownerId === myId ? priv?.bandSkill?.bondSwaps || null : null} theme=${bondTheme} onOpen=${(/** @type {string} */ id) => openBond(id, strip.ownerId, 'strip')} />
           ${layersDisabled && hudLook.cls ? html`<span class="bpause" role="status">${t('暂停叠层')}</span>` : null}
         </div>
       </div>
@@ -2067,7 +2079,7 @@ function MatchScreen() {
         skill=${ufSkill} skillRange=${skillRangeOn} onSkillRange=${(/** @type {boolean} */ on) => setSkillRangeOf(on ? sel : null)} />` : null}
     `}</div>
 
-    ${sp ? html`<${ChoiceOverlay} pub=${pub} sp=${sp} myId=${myId} solo=${solo} busyIdx=${spBusy} total=${total}
+    ${sp ? html`<${ChoiceOverlay} pub=${pub} sp=${sp} myId=${myId} solo=${solo} busyIdx=${spBusy} total=${total} theme=${themePack} themeStill=${themeStill}
       onPick=${async (/** @type {number} */ i) => { setSpBusy(i); await actions.choice(i); setSpBusy(null); }} />` : null}
     ${personalChoice ? html`<${ChoiceOverlay} key=${personalChoice.id} pub=${pub} sp=${personalChoice} myId=${myId} solo=${solo} personal=${true}
       busyIdx=${personalBusy?.choiceId === personalChoice.id ? /** @type {{ idx: number }} */ (personalBusy).idx : null} total=${total}
@@ -2102,10 +2114,17 @@ function MatchScreen() {
     ${opening && !bootUp ? html`<${GameStartBanner} onDone=${() => { setOpening(false); audio.sfx('roundStart'); }} />` : null}
     ${bossOpen && !opening ? html`<${BossPrepare} key=${`boss:${pub?.round}`} kind=${bossOpen} portrait=${bossPortrait} team=${bossTeam}
       onDone=${() => { setBossOpen(null); audio.sfx('roundStart'); }} />` : null}
-    ${opening || bossOpen ? null : banner?.result ? html`<${BattleEndBanner} key=${banner.key} perfect=${banner.result.perfect} lost=${banner.result.lost} onDone=${() => setBanner(null)} />`
+    ${opening || bossOpen ? null : banner?.result ? (themeBanners.roundResult
+        ? html`<${RegRoundResult} key=${banner.key} pack=${themePack} perfect=${banner.result.perfect} lost=${banner.result.lost} still=${themeStill} onDone=${() => setBanner(null)} />`
+        : html`<${BattleEndBanner} key=${banner.key} perfect=${banner.result.perfect} lost=${banner.result.lost} onDone=${() => setBanner(null)} />`)
+      : banner && String(banner.key).startsWith(`${PHASE.ROUND_START}:`) && themeBanners.roundStart
+        ? html`<${RegRoundStart} key=${banner.key} pack=${themePack} round=${pub?.round} gold=${roundGold} watching=${spectator || !alive} still=${themeStill}
+            remain=${roundsToBoss(pub?.round, pub?.bossRound ?? getMode(pub?.modeId)?.bossRound, gd.config?.constants?.bossTrailerStartRound ?? 3)} onDone=${() => setBanner(null)} />`
       : banner && String(banner.key).startsWith(`${PHASE.ROUND_START}:`) && phaseArt('round').cls
         ? html`<${RoundStartBanner} key=${banner.key} round=${pub?.round} gold=${roundGold} watching=${spectator || !alive}
             remain=${roundsToBoss(pub?.round, pub?.bossRound ?? getMode(pub?.modeId)?.bossRound, gd.config?.constants?.bossTrailerStartRound ?? 3)} onDone=${() => setBanner(null)} />` /* local patch: ui/phaseArt.js */
+      : banner && String(banner.key).startsWith(`${PHASE.UNITE}:`) && themeBanners.helpBattle
+        ? html`<${RegHelpBattle} key=${banner.key} pack=${themePack} still=${themeStill} onDone=${() => setBanner(null)} />`
       : banner && String(banner.key).startsWith(`${PHASE.UNITE}:`) && battleArt('help').cls
         ? html`<${HelpBattleBanner} key=${banner.key} onDone=${() => setBanner(null)} />`
         : banner && !(String(banner.key).startsWith(`${PHASE.SP_DRAFT}:`) && phaseArt('choose').cls) ? html`<${PhaseBanner} key=${banner.key} mode="overlay" title=${banner.title} sub=${banner.sub} micro=${banner.micro}

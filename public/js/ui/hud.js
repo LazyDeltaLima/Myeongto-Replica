@@ -27,11 +27,12 @@
 // 准备就绪 is refused while the temp overflow row (临时整备区) holds pieces: the reason shows under the button
 // (user playtest #3 item 3; the row's own label is ui/underframe.js TempRowNotice).
 
-import { useRef } from '../../vendor/hooks.module.js';
+import { useMemo, useRef } from '../../vendor/hooks.module.js';
 import { Spectators, spectatorCount } from './spectators.js';
 import { CapsuleTransHost, PingPanel, ModePanel, battleArt, modePanelArt } from './battleArt.js';
 import { PHASE } from '../../../shared/constants.js';
-import { html, Button, Icon, PingPill, Countdown, Tooltip, MicroLabel, DifficultyTag, useTicker } from './components.js';
+import { html, Button, Icon, PingPill, Countdown, Tooltip, MicroLabel, DifficultyTag, useTicker, hasDeadline } from './components.js';
+import { RegHudBand, RegReadyFace, RegDeadlineCountdown, packHud, cornerOffset } from './prefab/hud.js';
 import { Sprite, LpTower, GIcon, LocalSprite } from './gameComponents.js';
 import { data, localAsset } from '../data.js';
 import { uiUrl } from './assetUrls.js';
@@ -43,6 +44,11 @@ import { BuffButton } from './effectsList.js';
 import { t, tParts } from '../../../shared/i18n.js';
 import { SurrenderButton } from './surrender.js';
 
+/**
+ * @typedef {import('./gameLogic/shared.js').Pub} Pub
+ * @typedef {import('./gameLogic/shared.js').Bag} Bag
+ */
+
 /** @param {...unknown} p */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
@@ -51,15 +57,15 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
  * frames (screens/game.js). A store of their own so only the capsule and the DP counter redraw with them, not the whole
  * match screen: on a phone each of those redraws cost 2–10 ms, 5× a second in battle (`render.md` 「성능 표시」).
  */
-export const battleHud = createStore(/** @type {{ hud: any }} */ ({ hud: null }));
+export const battleHud = createStore(/** @type {{ hud: Bag | null }} */ ({ hud: null }));
 
-/** Whether two HUD frames draw the same phase capsule (the DP alone moving leaves it as it is). @param {any} a @param {any} b */
+/** Whether two HUD frames draw the same phase capsule (the DP alone moving leaves it as it is). @param {Bag | null | undefined} a @param {Bag | null | undefined} b */
 export const sameCapsule = (a, b) => a === b || (!!a && !!b && a.resolved === b.resolved && a.killed === b.killed
   && a.total === b.total && a.boss?.hp === b.boss?.hp && a.boss?.max === b.boss?.max);
 
 /**
  * The phase capsule on the live HUD numbers (battleHud) — a `hud` prop (a fixed frame) wins.
- * @param {{ pub:any, hud?:any, miss?:number|null }} props
+ * @param {{ pub:Pub, hud?:Bag|null, miss?:number|null }} props
  */
 export function LiveCapsule({ pub, hud, miss = null }) {
   const live = useStore((s) => s.hud, sameCapsule, battleHud);
@@ -68,7 +74,7 @@ export function LiveCapsule({ pub, hud, miss = null }) {
 
 /**
  * Phase capsule: prep label, kills n/m (combat/unite), kills + boss HP bar (boss rounds).
- * @param {{ pub:any, hud:any, miss?:number|null }} props
+ * @param {{ pub:Pub, hud:Bag|null|undefined, miss?:number|null }} props
  */
 export function PhaseCapsule({ pub, hud, miss = null }) {
   const phase = pub?.phase;
@@ -151,12 +157,12 @@ export function pendingLoss(leaks, cap = 10) {
 /**
  * The per-round LP cap of a match (server/match/gamedata.js lpCapPerRound): data/config.json lpCapPerRound (10), or
  * Infinity under a co-op custom ruleset's 「解除上限」 (m.public.ruleset).
- * @param {any} pub m.public @param {any} config data/config.json
+ * @param {Pub | null | undefined} pub m.public @param {Bag | null | undefined} config data/config.json
  */
 export function matchLpCap(pub, config) {
   const solo = typeof pub?.modeId === 'string' && pub.modeId.startsWith('mode_single');
   if (pub?.ruleset?.preset === 'custom' && pub.ruleset.custom?.flow?.lpCapOff === true && !solo) return Infinity;
-  return Number(config?.lpCapPerRound) > 0 ? Number(config.lpCapPerRound) : 10;
+  return Number(config?.lpCapPerRound) > 0 ? Number(config?.lpCapPerRound) : 10;
 }
 
 /**
@@ -165,10 +171,10 @@ export function matchLpCap(pub, config) {
  * ~1 Hz; the recorded result in 联防). Both only grow during a round, so the further one wins: a display replica stands
  * still while the player watches a teammate's field (the server's count moves on), the server's lags the local one by
  * up to a second. Missing / invalid values count as 0.
- * @param {any} local @param {any} server
+ * @param {unknown} local @param {unknown} server
  */
 export function ownLeaks(local, server) {
-  const n = (/** @type {number} */ v) => (Number.isFinite(v) && v > 0 ? Math.trunc(v) : 0);
+  const n = (/** @type {unknown} */ v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.trunc(v) : 0);
   return Math.max(n(local), n(server));
 }
 
@@ -179,11 +185,11 @@ export function ownLeaks(local, server) {
  * once the field is done). The count falls as the helpers strike enemies down and rises when one splits or summons, so
  * neither source bounds the other: the replica wins while it runs, the server's value fills in without one (not loaded
  * yet, not on screen). null when neither is known (not a leaker, or nothing yet).
- * @param {any} local @param {any} server
+ * @param {unknown} local @param {unknown} server
  * @returns {number|null}
  */
 export function uniteRemaining(local, server) {
-  for (const v of [local, server]) if (Number.isFinite(v) && v >= 0) return Math.trunc(v);
+  for (const v of [local, server]) if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return Math.trunc(v);
   return null;
 }
 
@@ -199,14 +205,14 @@ export function uniteRemaining(local, server) {
  * `uniteLeft` (not a leaker, or no count yet) the own battle's count stays on show. The pending part goes when the
  * settlement lands. `shown` stays the settled lp (upstream #479: the client never draws lp − pending). Boss rounds are
  * bossLp's.
- * @param {{ round: any, lp: number, statsLeaks: number|null } | null} base
- * @param {{ phase: string, round: any, lp: any, statsLeaks?: any, leaks?: any, cap?: number, alive?: boolean, uniteLeft?: number|null }} s
- * @returns {{ base: { round: any, lp: number, statsLeaks: number|null } | null, pending: number, shown: number|null, unite: boolean, left: number|null }}
+ * @param {{ round: unknown, lp: number, statsLeaks: number|null } | null} base
+ * @param {{ phase: string | undefined, round: unknown, lp: number | null | undefined, statsLeaks?: number | null, leaks?: number, cap?: number, alive?: boolean, uniteLeft?: number|null }} s
+ * @returns {{ base: { round: unknown, lp: number, statsLeaks: number|null } | null, pending: number, shown: number|null, unite: boolean, left: number|null }}
  */
 export function liveLp(base, { phase, round, lp, statsLeaks = null, leaks = 0, cap = 10, alive = true, uniteLeft = null }) {
-  if (!Number.isFinite(lp)) return { base: null, pending: 0, shown: null, unite: false, left: null };
-  if (!LEAK_PHASES.has(phase) || alive === false) return { base: null, pending: 0, shown: lp, unite: false, left: null };
-  const sl = Number.isFinite(statsLeaks) ? statsLeaks : null;
+  if (typeof lp !== 'number' || !Number.isFinite(lp)) return { base: null, pending: 0, shown: null, unite: false, left: null };
+  if (!phase || !LEAK_PHASES.has(phase) || alive === false) return { base: null, pending: 0, shown: lp, unite: false, left: null };
+  const sl = typeof statsLeaks === 'number' && Number.isFinite(statsLeaks) ? statsLeaks : null;
   const b = base && base.round === round ? base : { round, lp, statsLeaks: sl };
   const landed = lp !== b.lp || (sl != null && b.statsLeaks != null && sl !== b.statsLeaks);
   const left = phase === PHASE.UNITE && Number.isFinite(uniteLeft) && /** @type {number} */ (uniteLeft) >= 0 && !landed ? Math.trunc(/** @type {number} */ (uniteLeft)) : null;
@@ -222,11 +228,11 @@ export function liveLp(base, { phase, round, lp, statsLeaks = null, leaks = 0, c
  * { key: phase:round, lp }. A team LP above the base (never in a fight) restarts it; a reconnect mid-fight starts from
  * the value it sees [ASSUMED]. Outside the boss phases the live value shows.
  * @param {{ key: string, lp: number } | null} base
- * @param {{ phase: string, round: any, teamLp: any }} s
+ * @param {{ phase: string | undefined, round: unknown, teamLp: number | null | undefined }} s
  * @returns {{ base: { key: string, lp: number } | null, lp: number|null, pending: number }}
  */
 export function bossLp(base, { phase, round, teamLp }) {
-  if (!Number.isFinite(teamLp)) return { base: null, lp: null, pending: 0 };
+  if (typeof teamLp !== 'number' || !Number.isFinite(teamLp)) return { base: null, lp: null, pending: 0 };
   if (!isBossPhase(phase)) return { base: null, lp: teamLp, pending: 0 };
   const key = `${phase}:${round}`;
   const b = base && base.key === key && teamLp <= base.lp ? base : { key, lp: teamLp };
@@ -267,7 +273,7 @@ export function pendingTip(lp, pending, { unite = false, cap = 10, left = null, 
 
 /**
  * Pieces waiting in the temp overflow row (m.private temp): how many, and how many are items.
- * @param {any} priv m.private
+ * @param {Bag | null | undefined} priv m.private
  * @returns {{ count: number, items: number }}
  */
 export function tempInfo(priv) {
@@ -281,21 +287,24 @@ export function tempInfo(priv) {
  * hover): "请先完成教鞭选择". Pieces in the temp row do not disable it (the official client asks first, then readies —
  * screens/game.js toggleReady, gameLogic readyOverflowPrompt): "临时整备区 N 个单位待处理" still shows under it as a
  * reminder (maintainer playtest #3 item 3).
- * @param {{ priv:any, onToggle:(ready:boolean)=>void, busy?:boolean, readyCount?:number, total?:number }} props
+ * @param {{ priv:Bag|null|undefined, onToggle:(ready:boolean)=>void, busy?:boolean, readyCount?:number, total?:number,
+ *   pack?: import('./prefab/view.js').Pack|null, still?: boolean, corner?: boolean }} props  pack: the match theme's ready face
+ *   (ui/prefab/hud.js RegReadyFace; the words stay for screen readers); corner: it sits on the theme's countdown
  */
-export function ReadyToggle({ priv, onToggle, busy, readyCount, total }) {
+export function ReadyToggle({ priv, onToggle, busy, readyCount, total, pack = null, still = false, corner = false }) {
   const ready = !!priv?.ready;
   const temp = tempInfo(priv);
   const choice = !!priv?.personalChoice;
   const reason = !ready ? shopBlockReason('ready', { priv, editable: true }) : null;
   const why = !ready && (choice || temp.count > 0);
-  const btn = html`<button type="button" class=${cx('readybtn', 'tapx', ready && 'is-on', busy && 'is-busy')} disabled=${!!reason || busy}
+  const face = !!pack && packHud(pack).ready;
+  const btn = html`<button type="button" class=${cx('readybtn', 'tapx', ready && 'is-on', busy && 'is-busy', face && 'readybtn--pf')} disabled=${!!reason || busy}
       aria-pressed=${ready ? 'true' : 'false'} aria-describedby=${why ? 'readywrap-why' : undefined} onClick=${() => onToggle(!ready)}>
-    <span class="readybtn__box">${ready ? html`<${Icon} name="check" />` : null}</span>
+    ${face && pack ? html`<${RegReadyFace} pack=${pack} ready=${ready} still=${still} />` : html`<span class="readybtn__box">${ready ? html`<${Icon} name="check" />` : null}</span>`}
     <span class="readybtn__label">${ready ? t('取消准备') : t('准备就绪')}</span>
     <kbd class="readybtn__key">${hotkeyLabelOf('ready')}</kbd>
   </button>`;
-  return html`<div class=${cx('readywrap', ready && 'is-ready')}>
+  return html`<div class=${cx('readywrap', ready && 'is-ready', corner && 'readywrap--pf')}>
     ${reason ? html`<${Tooltip} text=${reason} placement="bottom">${btn}<//>` : btn}
     ${why ? html`<span class="readywrap__why" id="readywrap-why" role="status" data-testid="ready-why">
       <${Icon} name="warn" />${choice ? html`<span>${reason}</span>`
@@ -394,19 +403,22 @@ export function PauseButton({ paused, busy = false, onToggle }) {
 
 /**
  * Top bar.
- * @param {{ pub:any, priv:any, hud?:any, total:number|null, drawer:string|null, onExit:Function, onDrawer:(tab:string)=>void,
+ * @param {{ pub:Pub|null|undefined, priv:Bag|null|undefined, hud?:Bag|null, total:number|null, drawer:string|null, onExit:Function, onDrawer:(tab:string)=>void,
  *   onReady:(r:boolean)=>void, readyBusy?:boolean, readyCount?:number, playerCount?:number,
- *   pen?:boolean, penAvail?:boolean, onPen?:(on:boolean)=>void, config?: any, frozenAt?: number|null, onTimerWarn?: Function,
+ *   pen?:boolean, penAvail?:boolean, onPen?:(on:boolean)=>void, config?: Bag|null, frozenAt?: number|null, onTimerWarn?: Function,
  *   pause?: { show: boolean, paused: boolean, busy?: boolean, onToggle: () => void } | null,
  *   live?: { pending: number, unite: boolean, left?: number|null } | null, myId?: string|null, spectator?: boolean,
- *   effects?: any[]|null, watchingOther?: boolean }} props
+ *   effects?: unknown[]|null, watchingOther?: boolean, theme?: import('./prefab/view.js').Pack|null, themeStill?: boolean }} props
+ *   theme: the match's official UI theme (ui/prefab/theme.js): its own band (group_hud) replaces the round box, the phase
+ *     capsule and the LP tower, its countdown and ready button the hand-made ones (ui/prefab/hud.js); themeStill: 主题动画 off
  *   frozenAt: the server time every clock shows while the solo match is paused (null = live)
  *   onTimerWarn: the countdown turned orange at the phase's warning time (countdownWarnAt) — the countdown cue
  *   live: the own battle's pending LP loss (liveLp): the tower shows lp with a −N tick, 联防中 during 联防;
  *     `left` (a leaker in 联防): its enemies still standing — the capsule's ×N tag
  */
 export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onReady, readyBusy, readyCount, playerCount, pen = false, penAvail = false, onPen = () => {},
-  config = null, frozenAt = null, pause = null, live = null, spectator = false, onTimerWarn, effects = null, myId = null, watchingOther = false }) {
+  config = null, frozenAt = null, pause = null, live = null, spectator = false, onTimerWarn, effects = null, myId = null, watchingOther = false,
+  theme = null, themeStill = false }) {
   const phase = pub?.phase;
   const boss = isBossPhase(phase);
   const warnAt = countdownWarnAt(pub, config);
@@ -418,11 +430,13 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
   // a custom 「共享」 match (m.public teamLp outside the boss rounds): the tower is the alliance's one LP, the −N tick the
   // own battle's leaks so far (each teammate's row keeps its own)
   const shared = !boss && team.lp != null;
-  const lp = (boss || shared) && team.lp != null ? team.lp : Number.isFinite(priv?.lp) ? priv.lp : null;
-  const pending = !Number.isFinite(lp) ? 0 : boss ? (team.lp != null ? team.pending : 0)
+  const ownLp = priv?.lp;
+  const lp = (boss || shared) && team.lp != null ? team.lp : typeof ownLp === 'number' && Number.isFinite(ownLp) ? ownLp : null;
+  const pending = lp == null ? 0 : boss ? (team.lp != null ? team.pending : 0)
     : live && live.pending > 0 ? Math.min(lp, live.pending) : 0;
-  const hidden = phase === PHASE.HIDDEN_CORE || (Number.isFinite(pub?.lastRound) && pub.round > pub.lastRound);
-  const roundText = hidden ? '??' : pub?.round > 0 ? String(pub.round) : '--';
+  const round = Number(pub?.round) || 0;
+  const hidden = phase === PHASE.HIDDEN_CORE || (Number.isFinite(pub?.lastRound) && round > Number(pub?.lastRound));
+  const roundText = hidden ? '??' : round > 0 ? String(round) : '--';
   // a spectator seat (no m.private, community report #26) never readies
   const showReady = phase === PHASE.PREP && !spectator && priv?.alive !== false;
   // boss rounds: the overtime warning follows the clock (4 Hz while live; frozen while paused)
@@ -431,7 +445,7 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
   const now = Number.isFinite(frozenAt) ? frozenAt : serverNow();
   const ot = otLive ? overtimeState(pub, /** @type {number} */ (now), { perSec: overtimeDrainPerSec(config, pub) }) : null;
   const draining = ot?.state === 'drain';
-  const lowLp = (Number.isFinite(lp) && lp - pending <= 5) || draining;
+  const lowLp = (lp != null && lp - pending <= 5) || draining;
   const cap = matchLpCap(pub, config);
   const frozenSecs = Number.isFinite(frozenAt) ? remainAt(pub?.deadline, /** @type {number} */ (frozenAt)) : null;
   const btn = checkButtons({ pen, penAvail, infoOpen: !!drawer });
@@ -442,11 +456,20 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
   const modeArt = modePanelArt(pub?.modeId);
   // the spectator button (PR #19) only while someone watches; `has-spectators` narrows the bar for it on small phones
   const watchers = useStore((s) => spectatorCount(s.room));
-  return html`<header class=${cx('gtop', pen && 'is-pen')}>
+  // the match theme's own pieces (ui/prefab/hud.js); the ready face sits on its countdown where both prefabs' roots meet
+  const pf = packHud(theme);
+  const corner = useMemo(() => (pf.countdown && pf.ready ? cornerOffset(theme) : null), [theme, pf.countdown, pf.ready]);
+  const miss = !boss && Number.isFinite(live?.left) ? /** @type {{ left: number }} */ (live).left : null;
+  const lpTip = pendingTip(lp, pending, { unite: !boss && !!live?.unite, cap, left: live?.left ?? null, boss });
+  // untimed: the solo rest shows the theme's single-player picture (content_single_plain); elsewhere nothing, as the
+  // hand-made countdown
+  const untimed = phase === PHASE.PREP && (playerCount ?? 1) <= 1;
+  const cornerReady = !!corner && showReady && (hasDeadline(pub?.deadline) || untimed);
+  return html`<header class=${cx('gtop', pen && 'is-pen', pf.band && 'gtop--pf')}>
     <div class="gtop__left">
       <${Button} variant="danger" size="lg" square=${true} icon="exit" onClick=${onExit} aria-label=${t('离开')} title=${t('离开 / 暂离')} class="gtop__exit tapx" />
       <div class=${cx('gtop__meta', modeArt && 'has-mode')}>
-        ${modeArt ? html`<${ModePanel} modeId=${pub.modeId} art=${modeArt} difficulty=${pub.difficulty} />` : null}
+        ${modeArt ? html`<${ModePanel} modeId=${pub?.modeId} art=${modeArt} difficulty=${pub?.difficulty} />` : null}
         <${LivePing} />
         ${!modeArt && pub?.difficulty ? html`<${DifficultyTag} difficulty=${pub.difficulty} modeId=${pub.modeId} size="sm" />` : null}
       </div>
@@ -458,13 +481,17 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
         <${CheckBtn} sprite=${btn.left.sprite} cls=${cx('gtop__iconbtn', btn.left.back && 'is-back')} label=${btn.left.label}
           chev=${btn.left.back ? '◀◀' : null} on=${!!drawer && !pen} onClick=${onLeft} testid="check-player" />
       <//>
-      <div class="roundbox">
+      ${pf.band && theme ? html`<div class="gtop__band--pf" role="status" title=${lpTip || undefined}
+          aria-label=${`${t('回合')} ${roundText} · ${t('目标生命值')} ${Number.isFinite(lp) ? lp : '--'}`}>
+        <${LiveRegBand} pack=${theme} pub=${pub} hud=${hud} round=${roundText} lp=${Number.isFinite(lp) ? lp : null} pending=${pending}
+          miss=${phase === PHASE.UNITE ? miss : null} still=${themeStill} />
+      </div>` : html`<div class="roundbox">
         <span class="roundbox__label">${t('回合')}</span>
         <b class="roundbox__num num">${roundText}</b>
       </div>
-      <${LiveCapsule} pub=${pub} hud=${hud} miss=${!boss && Number.isFinite(live?.left) ? /** @type {{ left: number }} */ (live).left : null} />
+      <${LiveCapsule} pub=${pub} hud=${hud} miss=${miss} />
       <${LpTower} value=${lp} size="lg" tone=${lowLp ? 'danger' : boss || shared ? 'team' : null} pending=${pending}
-        note=${pending > 0 && !boss && live?.unite ? t('联防中') : null} tip=${pendingTip(lp, pending, { unite: !boss && !!live?.unite, cap, left: live?.left ?? null, boss })} />
+        note=${pending > 0 && !boss && live?.unite ? t('联防中') : null} tip=${lpTip} />`}
       <${Tooltip} text=${btn.right.tip} placement="bottom">
         <${CheckBtn} sprite=${btn.right.sprite} cls=${cx('enemybtn', btn.right.grey && 'is-grey')} label=${btn.right.label}
           chev=${btn.right.grey ? null : '▶▶'} disabled=${btn.right.grey && !pen} onClick=${onRight} testid="check-enemy"
@@ -474,17 +501,36 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
     </div>
 
     <div class="gtop__right">
-      <div class="gtop__clock">
-        ${frozenSecs != null
-          ? html`<${Countdown} seconds=${frozenSecs} total=${total ?? undefined} warnAt=${warnAt} size="md" label="PAUSED" />`
-          : html`<${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} warnAt=${warnAt} onWarn=${onTimerWarn} size="md" />`}
+      <div class=${cx('gtop__clock', pf.countdown && 'gtop__clock--pf')} style=${corner ? { '--pf-rx': corner.x, '--pf-ry': corner.y } : null}>
+        ${pf.countdown && theme
+          ? html`<${RegDeadlineCountdown} pack=${theme} deadline=${pub?.deadline} frozen=${frozenSecs} total=${total} warnAt=${warnAt}
+              ready=${showReady && !!priv?.ready} still=${themeStill} onWarn=${onTimerWarn ?? null} untimed=${untimed} />`
+          : frozenSecs != null
+            ? html`<${Countdown} seconds=${frozenSecs} total=${total ?? undefined} warnAt=${warnAt} size="md" label="PAUSED" />`
+            : html`<${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} warnAt=${warnAt} onWarn=${onTimerWarn} size="md" />`}
         ${pause && (pause.show || pause.paused) ? html`<${PauseButton} paused=${!!pause.paused} busy=${pause.busy} onToggle=${pause.onToggle} />` : null}
+        ${cornerReady ? html`<${ReadyToggle} priv=${priv} onToggle=${onReady} busy=${readyBusy} readyCount=${readyCount} total=${playerCount}
+          pack=${theme} still=${themeStill} corner=${true} />` : null}
       </div>
       <${OvertimeWarning} ot=${ot} />
-      ${showReady ? html`<${ReadyToggle} priv=${priv} onToggle=${onReady} busy=${readyBusy} readyCount=${readyCount} total=${playerCount} />` : null}
+      ${showReady && !cornerReady ? html`<${ReadyToggle} priv=${priv} onToggle=${onReady} busy=${readyBusy} readyCount=${readyCount} total=${playerCount}
+        pack=${pf.ready ? theme : null} still=${themeStill} />` : null}
       ${!spectator && !watchingOther ? html`<${SurrenderButton} pub=${pub} myId=${myId} />` : null}
     </div>
   </header>`;
+}
+
+/**
+ * The match theme's band (ui/prefab/hud.js RegHudBand) on the live HUD numbers (battleHud), as LiveCapsule — a `hud` prop
+ * (a fixed frame) wins.
+ * @param {{ pack: import('./prefab/view.js').Pack, pub: Pub|null|undefined, hud?: Bag|null, round: string, lp: number|null, pending: number,
+ *   miss: number|null, still: boolean }} props
+ */
+function LiveRegBand({ pack, pub, hud, round, lp, pending, miss, still }) {
+  const liveHud = useStore((s) => s.hud, sameCapsule, battleHud);
+  const h = hud === undefined ? liveHud : hud;
+  return html`<${RegHudBand} pack=${pack} phase=${pub?.phase} round=${round} lp=${lp} pending=${pending} hud=${h} miss=${miss}
+    boss=${h?.boss || pub?.bossHp || null} still=${still} />`;
 }
 
 /** The ping on the connection store: a heartbeat (every 4 s) redraws only this, not the top bar or the match screen. */

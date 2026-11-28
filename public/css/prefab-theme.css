@@ -1,0 +1,76 @@
+/* Official UI themes drawn from their own prefabs (js/ui/prefab/: 乌萨斯齐心团, 规程 only; docs/rules/ui.md
+   「우르수스 단결단 테마 HUD」). One prefab unit is the hand-made HUD's unit (`--pf-k` × .01rem = css/hud-art.css `--ui-u`,
+   measured by js/ui/prefab/view.js installPrefabUnit). The boxes nest like the Unity hierarchy; the tweens and clips
+   animate opacity or the individual translate / rotate / scale properties, with literal keyframes. */
+.pf { position: relative; display: block; flex: none; pointer-events: none; }
+.pf__stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.pf__root { position: absolute; }
+.pf__n { position: absolute; box-sizing: border-box; }
+.pf__g { position: absolute; inset: 0; display: block; box-sizing: border-box; font-style: normal; }
+.pf__t { display: flex; white-space: nowrap; line-height: 1.15; letter-spacing: 0; }
+.pf__btext { display: flex; width: 100%; height: 100%; }
+.pf__glyph { display: block; flex: none; background-repeat: no-repeat; }
+/* 设置「主题动画」 off, or the system's reduce-motion: drawn still (ui/prefab/view.js also skips the clips) */
+.pf--still .pf__n, .pf--still .pf__fx { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .pf .pf__n, .pf .pf__fx { animation: none !important; }
+}
+
+/* ---- the top bar: group_hud (510×68) in place of the round box, the phase capsule and the LP tower. Its centre sits
+   34 units under the screen's top as the hand-made bar's (player_info_view: top-anchored, 156 tall, the group 44 above
+   its centre); the 🔍 buttons and the strengthen button stay ours on either side. ---- */
+.gtop--pf .gtop__center, .gm.has-hud-art .gtop--pf .gtop__center {
+  /* the 🔍 buttons where the hand-made bar has them (692 units apart, css/hud-art.css), the band in the middle */
+  height: calc(var(--ui-u, .015rem) * 68); width: calc(var(--ui-u, .015rem) * 692); margin-top: -.2rem; padding: 0; gap: 0;
+  justify-content: space-between; background: none; border: 0; box-shadow: none;
+}
+.gtop--pf .gtop__center.brackets::before, .gtop--pf .gtop__center.brackets::after,
+.gm.has-hud-art .gtop--pf .gtop__center::before, .gm.has-hud-art .gtop--pf .gtop__center::after { content: none; display: none; }
+.gtop__band--pf { position: relative; z-index: 0; display: block; flex: none; line-height: 0; }
+.gtop--pf .gtop__center > :not(.gtop__band--pf) { position: relative; z-index: 1; }
+
+/* ---- the countdown (panel_countdown) and, on it, the ready button (panel_prep_ready) where both roots meet
+   (ui/prefab/hud.js cornerOffset). The countdown's root is a point, so its drawn union is the box. ---- */
+.gtop__clock--pf { position: relative; align-items: flex-start; }
+.pfclock { display: block; line-height: 0; }
+.readywrap.readywrap--pf { position: absolute; left: var(--pf-rx, 0); top: var(--pf-ry, 100%); z-index: 3; align-items: flex-start; }
+.readybtn.readybtn--pf, .gm.has-hud-art .readybtn.readybtn--pf {
+  position: relative; width: auto; height: auto; min-width: 0; min-height: 0; padding: 0; border: 0; border-image: none;
+  background: none; box-shadow: none; line-height: 0;
+}
+.gm.has-hud-art .readybtn.readybtn--pf::before { content: none; }
+.readybtn.readybtn--pf:hover:not(:disabled), .gm.has-hud-art .readybtn.readybtn--pf:hover:not(:disabled) { background: none; box-shadow: none; filter: brightness(1.08); }
+.readybtn.readybtn--pf.is-on, .gm.has-hud-art .readybtn.readybtn--pf.is-on { background: none; border-image: none; }
+.readybtn.readybtn--pf:disabled, .gm.has-hud-art .readybtn.readybtn--pf:disabled { background: none; border-image: none; filter: grayscale(.6) brightness(.8); }
+.readybtn.readybtn--pf:focus-visible { outline: 2px solid var(--mint-400); outline-offset: .03rem; }
+/* the words stay for screen readers: the prefab draws its own (准备就绪 / 取消准备) */
+.readybtn--pf .readybtn__label {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.readybtn--pf .readybtn__key, .gm.has-hud-art .readybtn--pf .readybtn__key {
+  position: absolute; left: auto; right: calc(var(--ui-u, .015rem) * 10); top: auto; bottom: calc(var(--ui-u, .015rem) * 2); transform: none;
+  line-height: 1.2; color: #e8e8e8; background: rgba(0, 0, 0, .55);
+}
+@media (pointer: coarse), (hover: none) { .readybtn--pf .readybtn__key { display: none; } }
+
+/* ---- banners (ui/prefab/banners.js): in the middle of the field, where the hand-made plates sit (.parb) ---- */
+.mpop--pf { position: fixed; inset: 0; z-index: var(--z-banner); display: grid; place-items: center; pointer-events: none; overflow: hidden; }
+.mpop--pf.is-leaving { animation: parb-out .26s var(--ease-in) both; }
+/* the 机变 turn: over the cards, as the hand-made 「轮到你了」 flash */
+.spov__pfturn { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; }
+.spov__pfturn > .mpop--pf { position: absolute; }
+
+/* ---- bond discs: the theme's own backs (bond_icon_view_item bg_active / bg_inactive, `--bb`) under the white ring
+   pieces — every segment (`--bbt`) in the prefab's bg_total colour, the lit ones (`--bba`) in the theme's skinDarkColor —
+   all 75 units in the 80-unit board, as the default theme's composed boards (ui/hudArt.js bondBoardStyle) ---- */
+.gm__bonds--pf .bslot .bond__disc::before, .gm__bonds--pf .bslot .bond__disc::after {
+  /* z-index −1 inside the disc's own stacking context (its translate): over its back, under its glyph and count */
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  -webkit-mask: var(--bbt) center / 93.75% 93.75% no-repeat; mask: var(--bbt) center / 93.75% 93.75% no-repeat;
+  background: var(--bbt-c, rgb(83 83 83 / .8));
+}
+.gm__bonds--pf .bslot .bond__disc::after { -webkit-mask-image: var(--bba, none); mask-image: var(--bba, none); background: var(--bba-c, #BAD7CF); }
+/* the lit glyph in the theme's bondIconColor #BAD7CF (the default theme's is #031712, drawn black): the glyph sprite is a
+   white mask turned black, lifted to that colour (a filter chain within one level of 255 on each channel) */
+.gm__bonds--pf .bslot[data-full] .bond__icon { filter: brightness(0) invert(.73) sepia(.55) hue-rotate(115deg) saturate(.7); }
+.gm__bonds--pf .bslot[data-full] .bond__glyph { color: #BAD7CF; }

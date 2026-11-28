@@ -35,6 +35,9 @@ import { t, tName } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
 import { sentText } from './lang.js';
 import { fillShowTag, itemShowValue } from '../../../shared/showTag.js';
+import { RegDeadlineCountdown, packHud } from './prefab/hud.js';
+import { RegYourTurn, packBanners } from './prefab/banners.js';
+/** @typedef {import('./prefab/view.js').Pack} Pack */
 
 const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
 
@@ -202,7 +205,7 @@ export function armedCard(armed, sp, o) {
 /**
  * The overlay: keeps the two-tap selection and renders ChoiceView. `onPick(idx)` sends the confirmed card (g.choice).
  * @param {{ pub: Pub | null | undefined, sp: SpView | null | undefined, myId: string, solo: boolean, personal?: boolean,
- *   onPick: (idx: number) => void, busyIdx?: number | null, total?: number | null }} props
+ *   onPick: (idx: number) => void, busyIdx?: number | null, total?: number | null, theme?: Pack | null, themeStill?: boolean }} props
  */
 export function ChoiceOverlay(props) {
   const { sp, myId, solo, busyIdx = null, onPick } = props;
@@ -280,9 +283,12 @@ function CardScroll({ children }) {
  * The overlay's view (pure: no hooks — test/ui renders it as a function).
  * @param {{ pub: Pub | null | undefined, sp: SpView | null | undefined, myId: string, solo: boolean, personal?: boolean,
  *   busyIdx?: number | null, total?: number | null, armed?: number | null, onTap?: (idx: number) => void, onConfirm?:()=>void, onDisarm?:()=>void, turnFlash?:boolean,
- *   onCollapse?:(() => void)|null }} props
+ *   onCollapse?:(() => void)|null, theme?: Pack | null, themeStill?: boolean }} props  theme: the match's official UI theme
+ *   (ui/prefab/theme.js): 乌萨斯齐心团's own 机变 countdown (panel_countdown_effect_choose) and turn banner
+ *   (effect_choose_self_select) in place of the hand-made ones
  */
-export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = null, total = null, armed = null, onTap = () => {}, onConfirm = () => {}, onDisarm = () => {}, turnFlash = false, onCollapse = null }) {
+export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = null, total = null, armed = null, onTap = () => {}, onConfirm = () => {}, onDisarm = () => {}, turnFlash = false, onCollapse = null,
+  theme = null, themeStill = false }) {
   if (!sp) return null;
   const art = phaseArt('choose'); // local patch: the official look (ui/phaseArt.js)
   const fam = data.get('choices')?.families?.[/** @type {string} */ (sp.family)] || null;
@@ -323,7 +329,9 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
             : html`<span class="spov__turntxt">${t('{turnName} 正在决策…', { turnName })}<${Icon} name="hourglass" /></span>`}
           ${armed != null ? html`<${Button} variant="primary" size="lg" icon="check" class="spov__confirm" data-testid="sp-confirm"
               title=${armedName ? t('确认选择「{armedName}」（再次点击卡牌亦可）', { armedName }) : t('确认选择')} onClick=${onConfirm}>${t('确认选择')}<//>` : null}
-          ${timed ? html`<${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} size="sm" />` : null}
+          ${timed ? (packHud(theme).choose && theme
+            ? html`<${RegDeadlineCountdown} pack=${theme} deadline=${pub?.deadline} total=${total} still=${themeStill} prefabKey="panel_countdown_effect_choose" />`
+            : html`<${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} size="sm" />`) : null}
         </div>
       </header>
       ${order.length ? html`<div class=${cx('spov__order', order.length > 4 && 'is-8')} aria-label=${t('决策顺序')}>
@@ -343,7 +351,8 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
       ${command ? html`<div class="spov__now">${now ? html`<${Img} src=${bandIconUrl(data.get('assets'), now.bandId)} class="spov__nowicon" fallback=${html`<span class="spov__nowicon is-glyph">${[...(now.bandName || '?')][0]}</span>`} />
           <span>${t('当前指令')} <b>${now.name}</b> · ${now.bandName}</span><em>${t('→ 将被替换')}</em>`
         : html`<span>${t('当前没有指令')}</span>`}</div>` : null}
-      ${turnFlash && art.cls ? html`<${YourTurn} />` : null}
+      ${turnFlash && theme && packBanners(theme).yourTurn ? html`<div class="spov__pfturn"><${RegYourTurn} pack=${theme} still=${themeStill} /></div>`
+        : turnFlash && art.cls ? html`<${YourTurn} />` : null}
       <div class=${cx('spov__grid', sp.cards.length <= 3 && 'spov__grid--3', sp.cards.length > 6 && 'spov__grid--12')}>
         ${sp.cards.map((card) => {
           const r = resolveSpCard(card, sp.family);

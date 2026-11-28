@@ -168,16 +168,35 @@ export function hudArt() {
 }
 
 /**
+ * The ring pieces a theme's board is laid from: the white bondboardicon/<max>_<n> of the 规程 battle bundle (season_ui.py
+ * extracts them as 75-unit squares). @param {number} max @param {number} n
+ */
+const boardPiece = (max, n) => localAsset('season/act3autochess/bondboardicon', `${max}_${n}`);
+
+/**
  * The official disc board of a bond slot (`--bb`, and `data-full` when the top tier is reached: its icon turns black).
  * A later season with its own UI theme draws the theme's boards (`seasonBondBoard/<max>_<n>`, n = 0 too: the
  * extract composes bond_icon_view_item's layers, tools/local-extract/season_ui.py): one 75-unit picture per state in
  * the 80-unit board, `--bb-sz` 93.75 % (the EN rings are tight 65-unit textures, the CSS default 84.2 %).
+ * A match theme drawn from its own prefabs (ui/prefab/theme.js: 乌萨斯齐心团) lays the same board out in CSS from its
+ * bond_icon_view_item: its own back (`bg_active` full, else `bg_inactive`) as `--bb`, the ring of every segment
+ * (`--bbt`, the <max>_<max> piece) in the prefab's bg_total colour and the lit ones (`--bba`) in the theme's skinDarkColor
+ * (css/prefab-theme.css `.gm__bonds--pf`) — as season_ui.py composes the default theme's boards.
  * @param {number} maxTier the bond's tier count (thresholds) @param {number} tier the reached tier (0 = inactive)
+ * @param {{ on: string, off: string, total: string, lit: string }|null} [backs] the match theme's board parts (ui/prefab/hud.js themeBondBacks)
  * @returns {{ style: string, full: boolean }}
  */
-export function bondBoardStyle(maxTier, tier) {
+export function bondBoardStyle(maxTier, tier, backs = null) {
   const max = Math.max(1, Math.min(4, Math.trunc(Number(maxTier)) || 1));
   const t = Math.max(0, Math.min(max, Math.trunc(Number(tier)) || 0));
+  if (backs) {
+    const total = boardPiece(max, max);
+    const lit = t > 0 ? boardPiece(max, t) : null;
+    if (total) {
+      const back = t > 0 && t === max ? backs.on : backs.off;
+      return { style: `--bb:url("${back}");--bb-sz:93.75%;--bbt:url("${total}");--bbt-c:${backs.total};--bba-c:${backs.lit}${lit ? `;--bba:url("${lit}")` : ''}`, full: t > 0 && t === max };
+    }
+  }
   const m = data.get('assets');
   const theme = uiUrl(m, `seasonBondBoard/${max}_${t}`);
   if (theme) return { style: `--bb:url("${theme}");--bb-sz:93.75%`, full: t > 0 && t === max };
@@ -192,11 +211,12 @@ export function bondBoardStyle(maxTier, tier) {
  * present light them, and an active bond is the full disc whatever its tier. Inactive with nobody counted (or a
  * downward bond over its cap): the grey `1_0` ring.
  * @param {number[]} thresholds @param {number} count units counted (调和's +1 included) @param {boolean} active
+ * @param {{ on: string, off: string, total: string, lit: string }|null} [theme] (bondBoardStyle)
  */
-export function bondBoardOf(thresholds, count, active) {
+export function bondBoardOf(thresholds, count, active, theme = null) {
   const need = Math.max(1, Math.min(4, Math.trunc(Number(Array.isArray(thresholds) ? thresholds[0] : 0)) || 1));
   const n = Math.max(0, Math.trunc(Number(count)) || 0);
-  return bondBoardStyle(need, active ? need : Math.min(n, need - 1));
+  return bondBoardStyle(need, active ? need : Math.min(n, need - 1), theme);
 }
 
 /**

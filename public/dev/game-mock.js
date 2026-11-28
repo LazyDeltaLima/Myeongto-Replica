@@ -15,7 +15,7 @@ import { store, emptyMatch, selectRoute } from '/js/store.js';
 import { net, NetError } from '/js/net.js';
 import { data } from '/js/data.js';
 import { installAudio } from '/js/audio.js';
-import { settingsStore } from '/js/ui/settings.js';
+import { settingsStore, updateSettings } from '/js/ui/settings.js';
 import { awayStore } from '/js/ui/matchChrome.js';
 import { GAME_FILES } from '/js/ui/gameComponents.js';
 import { initLang } from '/js/ui/lang.js';
@@ -33,6 +33,9 @@ const SEASON = params.get('season') || null;
 const BAND_SKILL = params.get('bandSkill') || null;
 const COMMAND = Number.parseInt(params.get('command') ?? '', 10) || 0; // ?command=<n>: a 更换指令 choice of n 指令 open at the start
 const STAGE_ID = params.get('stage') || (SEASON === 'act3autochess' ? 'act3autochess_m01' : 'act2autochess_m01'); // local patch: ?stage= (e.g. a desert stage)
+// ?theme=ac_n_iron: the official UI theme (settings.uiTheme; it shows in a 规程 room: ?season=act3autochess), ?themeMotion=0
+// still (ui/prefab/, docs/rules/ui.md 「우르수스 단결단 테마 HUD」)
+if (params.has('theme')) updateSettings({ uiTheme: params.get('theme') || '', themeMotion: params.get('themeMotion') !== '0' });
 
 // ---- deterministic rng ----------------------------------------------------------------------------------
 let seed = 20260927;

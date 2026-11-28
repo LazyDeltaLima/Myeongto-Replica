@@ -154,10 +154,11 @@ function OwnerTag({ owner }) {
 
 /**
  * @param {{ bonds: StripBond[], layersDisabled?: boolean, onOpen:(bondId:string)=>void, openId?: string|null, max?: number,
- *   owner?: string|null, swaps?: Record<string, string>|null }} props — owner: the watched teammate's name (null = your
- *   own bonds); swaps: your strategy's direction switches (m.private.bandSkill.bondSwaps — a teammate's are not sent)
+ *   owner?: string|null, swaps?: Record<string, string>|null, theme?: { on: string, off: string, total: string, lit: string }|null }} props — owner: the
+ *   watched teammate's name (null = your own bonds); swaps: your strategy's direction switches (m.private.bandSkill.bondSwaps —
+ *   a teammate's are not sent); theme: the match theme's board parts (hudArt.js bondBoardStyle) — your own bonds only
  */
-export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null, max = 14, owner = null, swaps = null }) {
+export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null, max = 14, owner = null, swaps = null, theme = null }) {
   // (a plain read, not a hook: the room's season never changes in a match, and tests call these views as functions)
   const phase = seasonFeature(store.get().room?.season, 'bondPhase');
   const sorted = sortBonds(bonds, (id) => data.lookup('bonds', id));
@@ -179,7 +180,7 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
       if (b.off) {
         // a bond the mode never activates, with members: the briefing's grey ✕ disc, no stack count, 本局禁用 under it
         const name = rec?.name || b.bondId;
-        return html`<div key=${b.bondId} role="listitem" data-bond=${b.bondId} data-off="1" style=${bondBoardStyle(th.length, 0).style /* local patch */}
+        return html`<div key=${b.bondId} role="listitem" data-bond=${b.bondId} data-off="1" style=${bondBoardStyle(th.length, 0, owner ? null : theme).style /* local patch */}
             class=${cx('bslot', 'is-off', openId === b.bondId && 'is-open')}>
           <${BondDisc} name=${name} icon=${bondIconUrl(m, b.bondId)} tier=${0} maxTier=${Math.max(1, th.length)} active=${false}
             disabled=${true} size="sm" showName=${true} layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)}
@@ -189,7 +190,7 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
       }
       const next = nextThreshold(b.count ?? 0, th);
       const need = bondRequireCount(rec, th); // the client's m: the bond's one activeCount (gameLogic bondRequireCount)
-      const board = bondBoardOf(th, b.count ?? 0, !!b.active); // local patch: the official disc board (hudArt.js)
+      const board = bondBoardOf(th, b.count ?? 0, !!b.active, owner ? null : theme); // local patch: the official disc board (hudArt.js)
       // 临时层数 in the shown count (the battle's live layers: ui/watchBonds.js withLiveLayers `tempLayers`): the official
       // HUD draws the whole count in yellow (CN capture 2026-11-11; docs/rules/ui.md 「임시 중첩 표시」)
       const temp = /** @type {number} */ (b.tempLayers) > 0 && !rec?.noStack ? b.tempLayers : 0;
