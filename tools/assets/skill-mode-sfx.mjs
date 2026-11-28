@@ -613,26 +613,77 @@ export function skillEnds(audio, skills, soundLeaf, charId = null, info = null, 
  * maxSoundAllowed, popOldest] of the bank each played sound file comes from (audio.mjs bankPlay; the client's
  * SoundFXBank.Play, SoundFXBank.SoundFX._SetAudioChannel). Every sfx leaf of the built tree
  * whose paths `leafPaths` knows (plan.mjs soundLeaf) — the bank's own list, else the bank that sounds its first path.
- * A file two banks share keeps the first bank's values.
+ * A file two banks share keeps the first bank's values there; 2026-11-28: every other place that plays it from a bank with
+ * other values carries its own (sitePlays) — the client caps and pitches by bank, not by file.
  * @param {{ playOf?: (paths: string[]) => [number, number, number, number]|null }} audio
  * @param {WeakMap<object, string[]>} leafPaths leaf → the path list it was built from
- * @param {object} sfx the built sfx tree (template.audio.sfx)
+ * @param {object} sfx the built sfx tree (template.audio.sfx); sitePlays writes into it
  * @returns {Record<string, [number, number, number, number]>|null}
  */
 export function bankPlayTable(audio, leafPaths, sfx) {
   if (typeof audio.playOf !== 'function') return null;
   const out = {};
-  const walk = (o) => {
+  /** @type {{ leaf: object, v: number[], path: string[], parent: any, key: string }[]} */
+  const sites = [];
+  const walk = (o, path, parent, key) => {
     if (!o || typeof o !== 'object') return;
     if (Array.isArray(o.alts)) {
       const v = audio.playOf(leafPaths.get(o));
-      if (v) for (const u of leafUrls(o)) if (!out[u]) out[u] = v;
+      if (v) {
+        for (const u of leafUrls(o)) if (!out[u]) out[u] = v;
+        sites.push({ leaf: o, v, path, parent, key });
+      }
       return;
     }
-    for (const x of Object.values(o)) walk(x);
+    for (const [k, x] of Object.entries(o)) walk(x, [...path, k], o, k);
   };
-  walk(sfx);
+  walk(sfx, [], null, '');
+  // a deploy / death sound is known by its url only (audio.js battleSitePlay): two battle sounds of one file must agree
+  const battleUrl = new Map();
+  for (const { leaf, v, path } of sites) {
+    if (path[0] !== 'battle') continue;
+    for (const u of leafUrls(leaf)) {
+      if (battleUrl.has(u) && !samePlay(battleUrl.get(u), v)) throw new Error(`bankPlayTable: two battle sounds play ${u} with different bank values — public/js/audio.js battleSitePlay finds a battle sound's values by its url`);
+      battleUrl.set(u, v);
+    }
+  }
+  sitePlays(sfx, sites.filter((s) => leafUrls(s.leaf).some((u) => !samePlay(out[u], s.v))));
   return Object.keys(out).length ? Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : null;
+}
+
+const samePlay = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
+
+/**
+ * 2026-11-28, docs/rules/audio.md 「효과음 재생: 피치·동시 재생 상한」: where a sound plays with its own bank's values beside
+ * the file table (`sfx.bank`, the first bank's) — public/js/audio.js reads them before the table (audioOfficial.js sitePlayOf).
+ * A cue, a weighted file or a loop / extra / end entry (an object holding the leaf at `u` / `url`): its `pl`. A unit's named
+ * sound (`attack` … `skills[i]`, `modes[i].hit` …): `sfx.units[id].pl` at the same path, like its `grp`. A named UI / battle /
+ * kit sound: `sfx.pl` at the same path. Any other place stops the build: audio.js would not read it.
+ */
+const PLAY_SITES = Object.freeze([
+  /^units\.[^.]+\.(.+\.)?u$/, // cueFile: cues, kd, sk, em, spine, castCues, sub, or, skillOr
+  /^units\.[^.]+\.(loops|ends)\.\d+\.url$/, /^units\.[^.]+\.extras\.\d+\.\d+\.url$/,
+  /^units\.[^.]+\.(attack|hit|die|born|on|skill)$/, /^units\.[^.]+\.skills\.\d+$/, /^units\.[^.]+\.modes\.\d+\.(attack|hit|on)$/,
+  /^(ui|battle|kit)\.[^.]+$/, /^seasonUi\.[^.]+\.[^.]+$/,
+]);
+
+/** @param {any} sfx @param {{ leaf: object, v: number[], path: string[], parent: any, key: string }[]} sites */
+function sitePlays(sfx, sites) {
+  const put = (root, path, v) => {
+    let o = root;
+    for (const k of path.slice(0, -1)) o = (o[k] ||= {});
+    o[path[path.length - 1]] = v;
+  };
+  for (const { v, path, parent, key } of sites) {
+    const at = path.join('.');
+    if (!PLAY_SITES.some((re) => re.test(at))) {
+      throw new Error(`bankPlayTable: ${at} plays its bank's values ${JSON.stringify(v)}, not those of the file's first bank in sfx.bank — `
+        + 'public/js/audio.js has no reader for this place; give it one and list it in PLAY_SITES (docs/rules/audio.md 「효과음 재생: 피치·동시 재생 상한」)');
+    }
+    if ((key === 'u' || key === 'url') && parent && !Array.isArray(parent)) parent.pl = v;
+    else if (path[0] === 'units') put((sfx.units[path[1]].pl ||= {}), path.slice(2), v);
+    else put((sfx.pl ||= {}), path, v);
+  }
 }
 
 // ---- attack sound signals (2026-10-10, docs/rules/audio.md 「공격 소리 신호」) -----------------------------------
@@ -708,7 +759,7 @@ export function bankCue(audio, name, at, soundLeaf, extra = {}) {
  * The files of bank `name` with their weights, when it has several (null otherwise): [{ u, w, v?, dl? }] —
  * SoundFXBank._GenerateWeightedRandomSound draws one per play (public/js/audioOfficial.js cueFile). A cue's `or`
  * (bankCue) and a skill start's (plan.mjs sfx.units[id].skillOr, 2026-11-28).
- * @param {{ soundsOf?: (name: string) => { path: string, w: number, vol: number, delay: number }[] }} audio
+ * @param {{ soundsOf?: (name: string) => { path: string, w: number, vol: number, delay: number }[], fileOf?: (name: string, path: string) => string[] }} audio
  * @param {string|null|undefined} name @param {(paths: string[]) => any} soundLeaf
  */
 export function bankOr(audio, name, soundLeaf) {
@@ -718,7 +769,8 @@ export function bankOr(audio, name, soundLeaf) {
   if (files.length < 2) return null;
   return files.map((p) => {
     const xs = snd.filter((x) => x.path === p);
-    const o = { u: soundLeaf([p]), w: Math.round(xs.reduce((a, x) => a + x.w, 0) * 1000) / 1000 };
+    // its own bank's values for this file (audio.mjs fileOf → bankPlayTable), not the first bank that sounds it
+    const o = { u: soundLeaf(typeof audio.fileOf === 'function' ? audio.fileOf(name, p) : [p]), w: Math.round(xs.reduce((a, x) => a + x.w, 0) * 1000) / 1000 };
     if (xs[0].vol !== 1) o.v = xs[0].vol;
     if (xs[0].delay > 0) o.dl = xs[0].delay;
     return o;

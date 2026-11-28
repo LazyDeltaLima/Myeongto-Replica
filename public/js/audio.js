@@ -55,14 +55,14 @@
 import { PHASE, PREBUILT_INTERVAL, UF } from '../../shared/constants.js';
 import { enemyRecordMode } from '../../shared/skill-modes.js'; // 2026-10-23: an ally from an enemy record (炎佑)
 import { mediaUrl } from './media.js';
-import { officialGain, groupGain, battleGain, modeEntry, BATTLE_GROUP, VOICE_GAIN, startSkillLoop, stopSkillLoop, stopSkillLoops, skillLoopOf, loopGain, stopUnitLoops, skillExtrasOf, castCuesOf, skillBeginOf, dollSwitchSfx, bankPlayOf, playPitch, skillEndOf, modeOn, roleGroup, cueSetOf, cueAbility, pickVariant, cuesAt, cueFile } from './audioOfficial.js'; // local patch: official mix + skill-mode sounds + skill loops / extras + bank play values
+import { officialGain, groupGain, battleGain, modeEntry, BATTLE_GROUP, VOICE_GAIN, startSkillLoop, stopSkillLoop, stopSkillLoops, skillLoopOf, loopGain, stopUnitLoops, skillExtrasOf, castCuesOf, skillBeginOf, dollSwitchSfx, bankPlayOf, sitePlayOf, battleSitePlay, playPitch, skillEndOf, modeOn, roleGroup, cueSetOf, cueAbility, pickVariant, cuesAt, cueFile } from './audioOfficial.js'; // local patch: official mix + skill-mode sounds + skill loops / extras + bank play values
 /**
  * @typedef {{ [key: string]: any }} SoundUnit a tracked battle unit (AudioManager._track: def, defId, kind, side, skillIndex …) (any: read field by field)
  *   and what the event handlers keep on it, read field by field
  * @typedef {{ [key: string]: any } | null | undefined} FxExtra a sim fx event's extra (its 5th field) (any: read field by field)
  * @typedef {(id: unknown) => (SoundUnit | undefined)} UnitOf the tracked unit of a battle unit id
  * @typedef {{ volume?: number, rate?: number | null, limited?: boolean, bank?: string | null, unitKey?: string | number | null,
- *   pop?: { max: number, pop?: boolean } | null, delay?: number | null, channel?: string | null }} PlayOpts AudioManager._play's
+ *   pop?: { max: number, pop?: boolean } | null, delay?: number | null, channel?: string | null, play?: unknown }} PlayOpts AudioManager._play's
  */
 import { holdSnapshot, sfxOut, snapshotHookOf } from './audioSnapshot.js'; // local patch: mixer snapshots (归溟幽灵鲨's 替身 switch)
 
@@ -1727,12 +1727,13 @@ export class AudioManager {
    * pitch in the range on every play (playbackRate, like Unity's AudioSource.pitch it also changes the length), and for a
    * `limited` (battle) sound its bank's cap: `bank` names the bank (default: the URL), `pop` = a kit key's { max, pop }
    * when the table has no values for the file. `channel` holds a UI sound to its bank's cap the same way, under that key
-   * (the bond layer-up cue, BOND_BANK).
+   * (the bond layer-up cue, BOND_BANK). 2026-11-28: `play` = the place's own bank values (audioOfficial.js sitePlayOf: a
+   * cue's `pl`, sfx.units[id].pl, sfx.pl), before the file table — which holds the first bank's when two banks share a file.
    * @param {string} url @param {PlayOpts} [o]
    */
-  _play(url, { volume = 1, rate = null, limited = false, bank = null, unitKey = null, pop = null, delay: ownDelay = null, channel = null } = {}) {
+  _play(url, { volume = 1, rate = null, limited = false, bank = null, unitKey = null, pop = null, delay: ownDelay = null, channel = null, play = null } = {}) {
     if (!this.ctx || !url || this.volumes.muted || this.volumes.sfx <= 0) return;
-    const info = bankPlayOf(this.getManifest(), url) ?? (pop && Number.isInteger(pop.max) ? [1, 1, pop.max, pop.pop ? 1 : 0] : DEFAULT_BANK);
+    const info = sitePlayOf(play) ?? bankPlayOf(this.getManifest(), url) ?? (pop && Number.isInteger(pop.max) ? [1, 1, pop.max, pop.pop ? 1 : 0] : DEFAULT_BANK);
     const pitch = Number.isFinite(rate) && /** @type {number} */ (rate) > 0 ? /** @type {number} */ (rate) : playPitch(info, Math.random);
     // 2026-10-10, docs/rules/audio.md 「공격 소리 신호」: the sound's own delay — SoundFXBank.Play
     // waits `delay / Time.timeScale` (a battle sound: the game speed; a UI one plays at time scale 1)
@@ -1795,9 +1796,11 @@ export class AudioManager {
       const own = typeof season === 'string' && season ? sfx?.seasonUi?.[season]?.[name] : undefined;
       const url = typeof own === 'string' ? own : sfx?.ui?.[name];
       if (typeof url !== 'string') return false;
-      if (name === 'bondUp') this._bondCue(url, o.volume ?? BOND_VOLUME, o.scope);
+      // 2026-11-28: its own bank's values where the file table holds another bank's (sfx.pl)
+      const play = sitePlayOf(typeof own === 'string' ? sfx?.pl?.seasonUi?.[/** @type {string} */ (season)]?.[name] : sfx?.pl?.ui?.[name]);
+      if (name === 'bondUp') this._bondCue(url, o.volume ?? BOND_VOLUME, o.scope, play);
       // `channel`: the official bank's cap (its sfx.bank maxSoundAllowed / popOldest) instead of the shared UI voices
-      else this._play(url, { volume: o.volume ?? 0.9, channel: o.channel ?? ((bankPlayOf(this.getManifest(), url)?.[2] ?? 0) > 0 ? `ui:${name}` : null) });
+      else this._play(url, { volume: o.volume ?? 0.9, play, channel: o.channel ?? (((play ?? bankPlayOf(this.getManifest(), url))?.[2] ?? 0) > 0 ? `ui:${name}` : null) });
       return true;
     } catch { return false; }
   }
@@ -1834,12 +1837,12 @@ export class AudioManager {
     this.limiter.cut(BOND_BANK);
   }
 
-  /** @param {string} url @param {number} volume @param {string | null | undefined} scope */
-  _bondCue(url, volume, scope) {
+  /** @param {string} url @param {number} volume @param {string | null | undefined} scope @param {unknown} [play] its own bank values (sfx.pl) */
+  _bondCue(url, volume, scope, play = null) {
     if (!this.ctx || this.volumes.muted || this.volumes.sfx <= 0) return;
     this.bondCue = { scope: scope === 'battle' ? 'battle' : 'prep', at: typeof performance !== 'undefined' ? performance.now() : Date.now() };
     // the bank's cap (1, popOldest) cuts the cue on air, or one still loading, for this one
-    this._play(url, { volume, channel: BOND_BANK, pop: BOND_POP });
+    this._play(url, { volume, channel: BOND_BANK, pop: BOND_POP, play });
   }
 
   // ---- chat notification ------------------------------------------------------------------------------------
@@ -1899,7 +1902,7 @@ export class AudioManager {
     try {
       const url = this.getManifest()?.audio?.sfx?.battle?.[name];
       const volume = Object.hasOwn(BATTLE_GROUP, name) ? battleGain(name) : (o.volume ?? 0.7); // local patch: official mix
-      if (typeof url === 'string') this._play(url, { volume, limited: true, bank: `b:${name}` }); // one bank per name
+      if (typeof url === 'string') this._play(url, { volume, limited: true, bank: `b:${name}`, play: this.getManifest()?.audio?.sfx?.pl?.battle?.[name] }); // one bank per name
     } catch { /* ignore */ }
   }
 
@@ -1929,6 +1932,9 @@ export class AudioManager {
       if (kind === 'skill' && Number.isInteger(skillIndex) && u?.skills && typeof own !== 'string' && dub == null) return false;
       let url = m ? m[kind] : dub ?? (typeof own === 'string' ? own : u?.[kind]);
       if (typeof url !== 'string') return false;
+      // 2026-11-28: its own bank's values where the file table holds another bank's (sfx.units[id].pl, like `grp`; a dub has
+      // its own file)
+      let play = dub != null ? null : m ? u?.pl?.modes?.[/** @type {number} */ (mode)]?.[kind] : typeof own === 'string' ? u?.pl?.skills?.[/** @type {number} */ (skillIndex)] : u?.pl?.[kind];
       if (!m && (kind === 'attack' || kind === 'hit') && !normalAttackSfx(defId, url)) return false;
       // the official bank's mix (header): a silent roll still counts as the unit's own sound (no generic fallback)
       const mix = m ? m.mix?.[kind] : kind === 'skill' ? null : u?.mix?.[kind];
@@ -1940,12 +1946,12 @@ export class AudioManager {
       // without `skills` has one sounding skill and so one key
       const sor = kind === 'skill' && dub == null && u?.skillOr ? u.skillOr[typeof own === 'string' ? /** @type {number} */ (skillIndex) : Object.keys(u.skillOr)[0]] : null;
       const f = Array.isArray(sor) ? cueFile({ or: sor }, this.random) : null;
-      if (f) { url = f.url; smix = { ...smix, vol: f.vol }; delay = f.delay; }
+      if (f) { url = f.url; smix = { ...smix, vol: f.vol }; delay = f.delay; play = f.pl ?? null; }
       // local patch: the official mixer group × bank volume (audioOfficial.js) instead of unitGain(0.55 | 0.8, mix)
       const volume = officialGain(defId, kind, u, smix, m ? { grp: m.grp, mode: true } : { skillIndex });
       // 2026-10-10: the bank — every unit of a model shares it (one per role / skill / mode, like the client's
       // battle.<EVENT>.<id>.<ability>), not one per unit
-      this._play(url, { volume, limited: true, delay, bank: `${defId}:${kind}${kind === 'skill' ? `:${skillIndex ?? ''}` : m ? `:m${mode}` : ''}` });
+      this._play(url, { volume, limited: true, delay, play, bank: `${defId}:${kind}${kind === 'skill' ? `:${skillIndex ?? ''}` : m ? `:m${mode}` : ''}` });
       return true;
     } catch { return false; }
   }
@@ -1957,7 +1963,7 @@ export class AudioManager {
   _unitOn(defId, u, url, mode) {
     if (typeof url !== 'string') return false;
     const m = u.modes[/** @type {number} */ (mode)];
-    this._play(url, { volume: officialGain(defId, 'on', u, m.mix?.on, { grp: m.grp, mode: true }), limited: true, bank: `${defId}:on:m${mode}` });
+    this._play(url, { volume: officialGain(defId, 'on', u, m.mix?.on, { grp: m.grp, mode: true }), limited: true, bank: `${defId}:on:m${mode}`, play: u.pl?.modes?.[/** @type {number} */ (mode)]?.on });
     return true;
   }
 
@@ -1993,7 +1999,7 @@ export class AudioManager {
     const role = c.at === 'd' ? 'hit' : 'attack';
     const volume = groupGain(typeof c.g === 'string' ? c.g : roleGroup(def, role, mode)) * (f.vol > 0 ? f.vol : 1);
     const delay = (Number(f.delay) > 0 ? Number(f.delay) : 0) + (after > 0 ? after : 0); // `after`: castCuesOf
-    const cancel = this._play(f.url, { volume, limited: true, bank: `${def}:${c.at}:${f.url}`, delay: delay > 0 ? delay : f.delay });
+    const cancel = this._play(f.url, { volume, limited: true, bank: `${def}:${c.at}:${f.url}`, delay: delay > 0 ? delay : f.delay, play: f.pl });
     if (held && cancel) held.push(cancel);   // (`held`: the caller may cancel it before it starts — a cast lost in its begin clip)
     return true;
   }
@@ -2188,7 +2194,7 @@ export class AudioManager {
       if (c.at === 'd') continue;
       if (!c.loop) { this._playCue(su.def, c, true); continue; }
       const f = cueFile(c, this.random);
-      if (f) startSkillLoop(this, key, f.url, groupGain(c.g) * (f.vol > 0 ? f.vol : 1), { fade: 0.2 });
+      if (f) startSkillLoop(this, key, f.url, groupGain(c.g) * (f.vol > 0 ? f.vol : 1), { fade: 0.2, play: f.pl });
     }
     su.eskill = { name, at: now };
   }
@@ -2399,7 +2405,7 @@ export class AudioManager {
     if (!su || su.side === 'enemy' || su.skillOn) return;
     su.skillOn = true;
     const loop = skillLoopOf(this.getManifest()?.audio?.sfx?.units?.[su.def], su.skillIndex);
-    if (loop) startSkillLoop(this, id, loop.url, loopGain(loop));
+    if (loop) startSkillLoop(this, id, loop.url, loopGain(loop), { play: loop.pl });
   }
 
   /** 2026-10-10: an enemy is on the field. @param {unknown} id */
@@ -2438,10 +2444,10 @@ export class AudioManager {
 
   /**
    * Play a resolved battle sound for a unit event, limited like unit sounds.
-   * @param {string} url @param {string} bank @param {number} [volume]
+   * @param {string} url @param {string} bank @param {number} [volume] @param {unknown} [play] its own bank values (sitePlayOf)
    */
-  _playUnitUrl(url, bank, volume = 0.8) {
-    if (typeof url === 'string') this._play(url, { volume, limited: true, bank }); // `bank` (was a unit key)
+  _playUnitUrl(url, bank, volume = 0.8, play = null) {
+    if (typeof url === 'string') this._play(url, { volume, limited: true, bank, play }); // `bank` (was a unit key)
   }
 
   /**
@@ -2462,7 +2468,9 @@ export class AudioManager {
     const mix = own ? m.audio.sfx.units[/** @type {string} */ (u.def)].mix?.born : null;
     if (!unitSoundPlays(mix, this.random())) return false;
     // local patch: the official mix (audioOfficial.js) instead of unitGain(0.8, mix) / 0.5
-    this._playUnitUrl(url, own ? `${u.def}:born` : `b:born:${unitSoundClass(u)}`, own ? officialGain(/** @type {string} */ (u.def), 'born', m.audio.sfx.units[/** @type {string} */ (u.def)], mix) : battleGain('deploy')); // the bank
+    // 2026-11-28: its own bank's values where the file table holds another bank's (b_char_tokenset: MAGIC's 손에 놓기 first, cap 1)
+    const play = dub ? null : own ? m.audio.sfx.units[/** @type {string} */ (u.def)].pl?.born : battleSitePlay(m, url);
+    this._playUnitUrl(url, own ? `${u.def}:born` : `b:born:${unitSoundClass(u)}`, own ? officialGain(/** @type {string} */ (u.def), 'born', m.audio.sfx.units[/** @type {string} */ (u.def)], mix) : battleGain('deploy'), play); // the bank
     return true;
   }
 
@@ -2487,7 +2495,7 @@ export class AudioManager {
       if (unit.kind === 'item') {
         if (unit.golden && unit.itemType === 'EQUIP') this.sfx('itemMerge');
         if (queued) return;
-        if (unit.itemType === 'MAGIC') this._play(this.getManifest()?.audio?.sfx?.ui?.buy, { volume: groupGain('Battle_UI_Important'), limited: true, bank: 'b:magicHand' });
+        if (unit.itemType === 'MAGIC') this._play(this.getManifest()?.audio?.sfx?.ui?.buy, { volume: groupGain('Battle_UI_Important'), limited: true, bank: 'b:magicHand', play: this.getManifest()?.audio?.sfx?.pl?.ui?.buy });
         // 2026-11-28: 规程 sounds it as an operator piece (b_char_set — an official recording, docs/rules/audio.md 「배치 효과음」)
         else if (typeof (unit.trapId || unit.defId) === 'string') this.playDeploySfx({ def: unit.trapId || unit.defId, defId: unit.trapId || unit.defId, kind: CHAR_ITEM_SEASONS.has(this.season ?? '') ? 'char' : 'token', side: 'ally' }, `prep:${uid}`);
         return;
@@ -2518,7 +2526,8 @@ export class AudioManager {
     const sfx = hk ? this.getManifest()?.audio?.sfx : null;
     const url = sfx?.kit?.[/** @type {string} */ (hk)];
     if (typeof url !== 'string') return false;
-    const cancel = this._play(url, { volume: groupGain(sfx.kitGrp?.[/** @type {string} */ (hk)] ?? 'Battle_P_SImp'), limited: true, bank: `kit:${hk}`, pop: sfx.kitLimit?.[/** @type {string} */ (hk)] ?? null, delay });
+    // 2026-11-28: its own bank's values where the file table holds another bank's (sfx.pl.kit: 포로 풀림 liberty:force, cap 2)
+    const cancel = this._play(url, { volume: groupGain(sfx.kitGrp?.[/** @type {string} */ (hk)] ?? 'Battle_P_SImp'), limited: true, bank: `kit:${hk}`, pop: sfx.kitLimit?.[/** @type {string} */ (hk)] ?? null, delay, play: sfx.pl?.kit?.[/** @type {string} */ (hk)] });
     if (held && cancel) held.push(cancel); // `held`: the caller's list of sounds it may cancel before they start
     return true;
   }
@@ -2594,8 +2603,8 @@ export class AudioManager {
     const sfx = this.getManifest()?.audio?.sfx;
     const gain = (/** @type {string} */ k) => groupGain(sfx?.kitGrp?.[k] ?? 'Battle_Skill_Important');
     if (ds.stop) stopSkillLoop(this, `${id}:doll`);
-    for (const k of ds.play) if (typeof sfx?.kit?.[k] === 'string') this._play(sfx.kit[k], { volume: gain(k), limited: true, bank: `kit:${k}` });
-    if (ds.hold && typeof sfx?.kit?.[ds.hold.key] === 'string') startSkillLoop(this, `${id}:doll`, sfx.kit[ds.hold.key], gain(ds.hold.key), { loop: false, fade: ds.hold.fade });
+    for (const k of ds.play) if (typeof sfx?.kit?.[k] === 'string') this._play(sfx.kit[k], { volume: gain(k), limited: true, bank: `kit:${k}`, play: sfx.pl?.kit?.[k] });
+    if (ds.hold && typeof sfx?.kit?.[ds.hold.key] === 'string') startSkillLoop(this, `${id}:doll`, sfx.kit[ds.hold.key], gain(ds.hold.key), { loop: false, fade: ds.hold.fade, play: sfx.pl?.kit?.[ds.hold.key] });
   }
 
   /**
@@ -2646,7 +2655,7 @@ export class AudioManager {
             if (su.erec) this._enemyRecordSkill(e[1], su, ue, !!e[2], now);
             else if (su.walks) this._enemyRecordSkill(e[1], su, ue, !!e[2], now, typeof e[3] === 'string' ? e[3] : null);
             const loop = skillLoopOf(ue, su.skillIndex); // its looping bank (music, field)
-            if (loop && e[2]) startSkillLoop(this, e[1], loop.url, loopGain(loop));
+            if (loop && e[2]) startSkillLoop(this, e[1], loop.url, loopGain(loop), { play: loop.pl });
             else if (!e[2]) stopSkillLoop(this, e[1]);
             // 2026-11-12, docs/rules/audio.md 「스킬 효과음」: a cast with a begin clip casts its skill ability once the clip has
             // played (`begin`, skill-mode-sfx.mjs skillBeginLeads) — the ability's START waits it, and a cast lost meanwhile
@@ -2660,9 +2669,9 @@ export class AudioManager {
             if (e[2]) {
               skillExtrasOf(ue, su.skillIndex).forEach((x, k) => {
                 const gain = loopGain(x);
-                if (Number.isFinite(x.stop)) startSkillLoop(this, `${e[1]}:x${k}`, x.url, gain, { loop: false, fade: x.stop });
+                if (Number.isFinite(x.stop)) startSkillLoop(this, `${e[1]}:x${k}`, x.url, gain, { loop: false, fade: x.stop, play: x.pl });
                 else {
-                  const cancel = this._play(x.url, { volume: gain, limited: true, bank: `${su.def}:x${su.skillIndex}:${k}`, delay: lead > 0 ? lead : null });
+                  const cancel = this._play(x.url, { volume: gain, limited: true, bank: `${su.def}:x${su.skillIndex}:${k}`, delay: lead > 0 ? lead : null, play: x.pl });
                   if (held && cancel) held.push(cancel);
                 }
               });
@@ -2679,7 +2688,7 @@ export class AudioManager {
             // (2026-10-29: `mode` = the START of the mode its end switches to — 蒂比's landing, 蕾缪安 S3's closing call — which
             // a unit leaving the field in this batch never casts)
             const fin = !e[2] ? skillEndOf(ue, su.skillIndex) : null;
-            if (fin && !(fin.mode && ev.some((x) => x[0] === 'die' && x[1] === e[1]))) this._play(fin.url, { volume: loopGain(fin), limited: true, bank: `${su.def}:end:${su.skillIndex}` });
+            if (fin && !(fin.mode && ev.some((x) => x[0] === 'die' && x[1] === e[1]))) this._play(fin.url, { volume: loopGain(fin), limited: true, bank: `${su.def}:end:${su.skillIndex}`, play: fin.pl });
             // 2026-10-29, docs/rules/audio.md 「스킬 시전 능력 소리」: 薄绿 S2 — its skill ability's ON_ABILITY_ATTACK_FINISH as the
             // end clip starts (the skill's three-part animation fires the attack-finish event then), not at the burst 0.6 s later
             if (!e[2] && ATTACK_FINISH_SOUNDS[su.def]?.[su.skillIndex] && !ev.some((x) => x[0] === 'die' && x[1] === e[1])) this._kitSound(ATTACK_FINISH_SOUNDS[su.def][su.skillIndex]);
@@ -2885,7 +2894,8 @@ export class AudioManager {
           const mix = own ? m.audio.sfx.units[u.def].mix?.die : null;
           if (!unitSoundPlays(mix, this.random())) continue;
           // local patch: the official mix (audioOfficial.js) instead of unitGain(0.8, mix) / 0.7
-          this._playUnitUrl(url, own ? `${u.def}:die` : `b:die:${unitSoundClass(u)}`, own ? officialGain(u.def, 'die', m.audio.sfx.units[u.def], mix) : battleGain(u.side === 'enemy' ? 'enemyDie' : 'charDie')); // the bank
+          this._playUnitUrl(url, own ? `${u.def}:die` : `b:die:${unitSoundClass(u)}`, own ? officialGain(u.def, 'die', m.audio.sfx.units[u.def], mix) : battleGain(u.side === 'enemy' ? 'enemyDie' : 'charDie'),
+            own ? m.audio.sfx.units[u.def].pl?.die : battleSitePlay(m, url)); // the bank (2026-11-28: its own values, sitePlayOf)
         } else if (kind === 'leak') {
           // 漏怪: an enemy reached its goal (Battle.leak emits the sim's own EV.LEAK — it is NOT a `die`, so until now a
           // leak was completely silent, for the player's own field and for a 联防 the helpers could not hold alike).
@@ -2963,7 +2973,7 @@ export class AudioManager {
               for (const c of cues) {
                 if (c.at === 'd' || (perShot && c.at === 'a')) continue;
                 const f = c.loop ? cueFile(c, this.random) : null;
-                if (f) startSkillLoop(this, `${e[4].id}:esk`, f.url, groupGain(c.g) * (f.vol > 0 ? f.vol : 1), { fade: 0.2 });
+                if (f) startSkillLoop(this, `${e[4].id}:esk`, f.url, groupGain(c.g) * (f.vol > 0 ? f.vol : 1), { fade: 0.2, play: f.pl });
                 else this._playCue(eu.def, c, true);
               }
               // (2026-11-26) `swing`: the cast is its swing now (咸鳞汁推荐者's BlockedBoom) — its strike is the cast's (the 'atk' below)

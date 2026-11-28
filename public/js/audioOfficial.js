@@ -119,6 +119,27 @@ export function bankPlayOf(manifest, url) {
 }
 
 /**
+ * 2026-11-28, docs/rules/audio.md 「효과음 재생: 피치·동시 재생 상한」: the play values a place carries of its own bank
+ * (tools/assets/skill-mode-sfx.mjs sitePlays: a cue's / loop's `pl`, `sfx.units[id].pl`, `sfx.pl`) where they differ from
+ * the file table's first bank (bankPlayOf) — the client caps and pitches by bank, not by file. Null when there are none.
+ * @param {unknown} v @returns {[number, number, number, number]|null}
+ */
+export function sitePlayOf(v) {
+  return Array.isArray(v) && v.length >= 4 && v.every(Number.isFinite) ? /** @type {[number, number, number, number]} */ (v) : null;
+}
+
+/**
+ * The own values of the battle sound (`sfx.battle[name]`) that plays `url` — a deploy or death sound known by its url only
+ * (deploySfxUrl, deathSfxUrl); the build stops when two battle sounds of one file differ. Null when it has none.
+ * @param {any} manifest data/assets.json @param {string} url
+ */
+export function battleSitePlay(manifest, url) {
+  const sfx = manifest?.audio?.sfx;
+  for (const [k, v] of Object.entries(sfx?.pl?.battle ?? {})) if (sfx?.battle?.[k] === url) return sitePlayOf(v);
+  return null;
+}
+
+/**
  * The pitch of one play: uniform in [minPitch, maxPitch] (the client's `RandomUtil.Range(minPitch, maxPitch)` →
  * AudioChannel.pitch; most battle sounds 0.8–1.2). 1 without values.
  * @param {readonly number[]|null|undefined} info bankPlayOf ([minPitch, maxPitch, maxSoundAllowed, popOldest])
@@ -142,7 +163,8 @@ const LOOP_FADE_S = 0.25;
  * `o.loop` false = a one-shot held under that key so the skill's end can cut it (塑心 S3's melody: its ctrlStop bank),
  * `o.fade` = the fade (s) stopSkillLoop cuts it with (default LOOP_FADE_S).
  * @param {any} mgr the AudioManager @param {unknown} key @param {unknown} url @param {number} gain
- * @param {{ loop?: boolean, fade?: number }} [o]
+ * `o.play` = the place's own bank values (sitePlayOf), else the file table's.
+ * @param {{ loop?: boolean, fade?: number, play?: unknown }} [o]
  */
 export function startSkillLoop(mgr, key, url, gain, o = {}) {
   if (!mgr?.ctx || typeof url !== 'string' || mgr.volumes?.muted) return;
@@ -155,7 +177,7 @@ export function startSkillLoop(mgr, key, url, gain, o = {}) {
     try {
       const src = mgr.ctx.createBufferSource();
       src.buffer = buf;
-      if (src.playbackRate) src.playbackRate.value = playPitch(bankPlayOf(mgr.getManifest?.(), url)); // 2026-10-10: its bank's pitch range
+      if (src.playbackRate) src.playbackRate.value = playPitch(sitePlayOf(o.play) ?? bankPlayOf(mgr.getManifest?.(), url)); // 2026-10-10: its bank's pitch range
       src.loop = o.loop !== false;
       if (!src.loop) src.onended = () => { if (loops.get(key) === rec) loops.delete(key); };
       const g = mgr.ctx.createGain();
@@ -378,7 +400,8 @@ export function cuesAt(set, at, ab, k, sp) {
 
 /**
  * The file one play of a cue sounds, its bank volume and its delay (s): one of `or` drawn by weight
- * (SoundFXBank._GenerateWeightedRandomSound), else `u`. null when the cue has none.
+ * (SoundFXBank._GenerateWeightedRandomSound), else `u`. null when the cue has none. `pl`: that file's own bank values when
+ * they differ from the file table's (sitePlayOf).
  * @param {any} c a cue of cueSetOf @param {() => number} [random]
  */
 export function cueFile(c, random = Math.random) {
@@ -389,7 +412,7 @@ export function cueFile(c, random = Math.random) {
     let r = random() * (tot || or.length);
     let x = or[or.length - 1];
     for (const y of or) { r -= tot ? (y.w > 0 ? y.w : 0) : 1; if (r < 0) { x = y; break; } }
-    return { url: x.u, vol: Number.isFinite(x.v) ? x.v : (Number.isFinite(c.v) ? c.v : 1), delay: Number(x.dl) > 0 ? Number(x.dl) : 0 };
+    return { url: x.u, vol: Number.isFinite(x.v) ? x.v : (Number.isFinite(c.v) ? c.v : 1), delay: Number(x.dl) > 0 ? Number(x.dl) : 0, ...(x.pl ? { pl: x.pl } : {}) };
   }
-  return typeof c?.u === 'string' ? { url: c.u, vol: Number.isFinite(c.v) ? c.v : 1, delay: Number(c.dl) > 0 ? Number(c.dl) : 0 } : null;
+  return typeof c?.u === 'string' ? { url: c.u, vol: Number.isFinite(c.v) ? c.v : 1, delay: Number(c.dl) > 0 ? Number(c.dl) : 0, ...(c.pl ? { pl: c.pl } : {}) } : null;
 }

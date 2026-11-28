@@ -135,8 +135,17 @@
       `pitch = RandomUtil.Range(minPitch, maxPitch)` — 소리별 데이터 범위에서 무작위(zh_CN `audio_data.json` `battle.*` 소리 12,543개 중 0.8–1.2가 8,875개,
       1.0 고정 3,024개, 0.9–1.1 452개). 유닛별·URL별 시간 간격 같은 것은 없다. 데이터의 뱅크 (popOldest, max): (true, 2) 9,950 · (false, 0) 1,977 · (true, 1) 732 …
     - 생성: `tools/assets/audio.mjs bankPlay`·`indexAudio playOf` → `skill-mode-sfx.mjs bankPlayTable` → 매니페스트 `sfx.bank[url] = [minPitch, maxPitch,
-      maxSoundAllowed, popOldest]`(재생하는 파일 928개; 두 뱅크가 같은 파일을 쓰면 먼저 나온 뱅크 값). 경로로만 지정한 소리(`BATTLE_SFX` path)는 그 파일을
+      maxSoundAllowed, popOldest]`(재생하는 파일 928개; 두 뱅크가 같은 파일을 쓰면 표에는 먼저 나온 뱅크 값). 경로로만 지정한 소리(`BATTLE_SFX` path)는 그 파일을
       내는 첫 `battle.*` 뱅크의 값.
+    - 한 파일을 두 뱅크가 쓸 때 (2026-11-28): 공식은 뱅크 단위라, 표와 값(피치·상한·popOldest·delay)이 다른 뱅크로 그 파일을 내는 자리는 제 값을 싣는다
+      (`skill-mode-sfx.mjs bankPlayTable` → `sitePlays`) — 큐·가중 파일·루프·추가음·종료음 객체는 제 `pl`, 유닛의 이름 있는 소리(`attack`·`hit`·`die`·`born`·`on`·`skill`·
+      `skills[i]`·`modes[i].attack|hit|on`)는 `sfx.units[id].pl`의 같은 경로(`grp`처럼), UI·전투·kit 소리는 `sfx.pl`의 같은 경로. `audio.js`는 이 값을 표보다 먼저
+      쓴다(`audioOfficial.js sitePlayOf`, 배치·사망음처럼 url로만 아는 전투 소리는 `battleSitePlay`). 가중 파일(`or`)은 제 뱅크의 그 파일 값(`audio.mjs fileOf`).
+      2026-11-28 매니페스트에서 321곳 — 예: 포로 풀림 `ON_BUFF_START.enemy_liberty_force`(kit `liberty:force`)는 머드락 `Occupy` HIT(상한 1)가 먼저 와도 제 상한 2,
+      소환물 배치음 `tokenDeploy`는 MAGIC 손에 놓기 `buy`(1)와 같은 `b_char_tokenset`이어도 2, 텍사스 스킬 타격 `kd`는 5·popOldest 없음, 살카즈 후예 재생 소환음
+      (`bloodsucker_summon[audio]`·`enemy_summon_dzoms`)은 제 소리의 `delay` 1초. 생성기는 `audio.js`가 읽지 않는 자리(`PLAY_SITES` 밖)와, 한 파일을 다른 값으로 내는
+      두 전투 소리에서 오류로 멈춘다. 재발 방지: `test/audio-bank-site-play.test.js`(매니페스트의 모든 `pl` 자리가 `_play`에 그 값을 넘기는지 훑기 + 실제 `_play`·`SfxLimiter`).
+      한 유닛의 두 큐가 같은 파일을 다른 뱅크로 낼 때(텍사스 일반 타격 `hit`와 스킬 타격 `kd`) `SfxLimiter` 키(`<모델>:<at>:<url>`)는 아직 하나를 나눠 쓴다 — 공식은 뱅크마다 따로(남은 일).
     - 재생: `audio.js _play` — `audioOfficial.js bankPlayOf`/`playPitch`로 `playbackRate`(유니티 pitch처럼 길이도 바뀜), `SfxLimiter.acquire(뱅크 키, max, pop)`.
       뱅크 키 = 유닛 모델 + 역할(+ 스킬 번호·모드) — 같은 모델의 유닛 모두가 한 뱅크를 공유(공식 `battle.<EVENT>.<id>.<ability>`), 이름 있는 전투 소리는
       `b:<이름>`, kit 소리는 `kit:<키>`. 표에 없는 파일은 (2, popOldest), 피치 1. 스킬 루프·끊을 수 있는 한 번 재생(`startSkillLoop`)도 피치만 같은 규칙.
