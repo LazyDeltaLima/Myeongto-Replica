@@ -49,6 +49,17 @@ id of shared/seasons.js:
                                   (tangents kept: Unity's Hermite curves), the hub's own nodes included — one JSON
   season/<id>/entry/<sprite>      the sprites the film's images show, at their rect, and the textures its flipbook
                                   materials sample (`tex_<texture>`)
+  season/<id>/<group>/film_<prefab>  a screen prefab drawn with its clips (SEASONS[id]['films']), one JSON: every node
+                                  (RectTransform, local rotation, CanvasGroup alpha; Image sprite, type, fill, colour and
+                                  material; RawImage texture, uv and material; Text size, colour, alignment; mask;
+                                  particles; the Animation and its clips; every other script by class with its fields —
+                                  timings such as a slot's enter delay, the material animation wrapper's properties),
+                                  every material it uses (shader name, keywords, floats, colours, textures with scale /
+                                  offset) and every clip of its Animations (float curves with their class and script,
+                                  position / scale / euler / rotation and PPtr curves, events, wrap, length). Pictures and
+                                  textures of other bundles are followed through --cab-index; the pictures sit beside the
+                                  film in the same group (textures as `tex_<texture>`, a second picture of one name as
+                                  `<name>__2`)
 
 into <out>/season/<id>/… and the groups `season/<id>/…` of data/local-assets.json (the other groups are kept; a full
 tools/local-extract/extract.py run keeps these). The page looks them up with localAsset('season/<id>/<group>', name).
@@ -142,6 +153,23 @@ SEASONS = {
             # the 自选编队 tab (public/js/screens/diy.js): the lineup window's tier rows (its tags and the diy_icon) and its
             # empty slot pop_diy_item_add — the slot holds the 3/3 card (auto_chess_deploy_char_item_view, in diychoose)
             ('ui/autochess/[uc]autochessouter.ab', 'diylineup', ['auto_chess_deploy_diy_lineup_state', 'auto_chess_deploy_diy_lineup_slot_view']),
+            # the 协议启动 screen before the loading (autochess_battle_ready_state: the four players' and the enemies' Spine
+            # slots, their name cards, the hologram in the middle) and the result's two pages (personal, then the
+            # team's cards) — their glows are sprites of another bundle, read through the CAB index (`ext`)
+            ('ui/autochess/[uc]autochessouter.ab', 'battleready', ['autochess_battle_ready_state', 'autochess_battle_ready_player_spine_item',
+                                                                   'autochess_battle_ready_enemy_spine_item', 'autochess_ready_name_card_item'],
+             {'ext': True}),
+            ('ui/autochess/[uc]autochessouter.ab', 'settlegame', ['auto_chess_settle_game_state', 'auto_chess_settle_game_char_item',
+                                                                  'auto_chess_settle_game_player_item', 'auto_chess_settle_player_title_item'],
+             {'ext': True}),
+        ],
+        # screens drawn with their clips (season/<id>/<group>/film_<prefab>): (bundle, group, prefabs) — every node,
+        # clip, material and picture of each prefab, for a page that plays them as the client does
+        'films': [
+            ('ui/autochess/[uc]autochessouter.ab', 'battleready', ['autochess_battle_ready_state', 'autochess_battle_ready_player_spine_item',
+                                                                   'autochess_battle_ready_enemy_spine_item', 'autochess_ready_name_card_item']),
+            ('ui/autochess/[uc]autochessouter.ab', 'settlegame', ['auto_chess_settle_game_state', 'auto_chess_settle_game_char_item',
+                                                                  'auto_chess_settle_game_player_item', 'auto_chess_settle_player_title_item']),
         ],
         # pictures the client sets at run time, so no prefab names them: (bundle, group, names), each at its rect — the
         # card's left column (obj_left_info_part) shows the promotion phase (img_char_pharse_normal / _golden:
@@ -263,11 +291,41 @@ def sprites_by_folder(env, folders, full=False):
     return out
 
 
-def prefab_sprites(env, roots):
+class External:
+    """Objects another bundle holds, found through the client's CAB index (fx_extract.py --build-cab-index): `get(holder,
+    ref)` is the object a PPtr of `holder` points at, in its own file or in the bundle its m_FileID names. Stops on a
+    CAB the index lacks (an index older than the client: build it again)."""
+
+    def __init__(self, game, cab_index):
+        self.game, self.index, self.files = game, cab_index, {}
+
+    def get(self, holder, ref):
+        fid, pid = (ref or {}).get('m_FileID', 0), (ref or {}).get('m_PathID', 0)
+        if not pid:
+            return None
+        if fid == 0:
+            return holder.assets_file.objects.get(pid)
+        cab = holder.assets_file.externals[fid - 1].path.split('/')[-1]
+        rel = self.index.get(cab) or self.index.get(cab.upper()) or self.index.get(cab.lower())
+        if not rel:
+            raise SystemExit(f'{cab} is not in the CAB index (an index older than the client: fx_extract.py --build-cab-index)')
+        if rel not in self.files:
+            import UnityPy
+            p = Path(self.game) / rel
+            # a hot update keeps the newer copy of the same bundle in PersistentData/Bundles
+            for sub in ('StreamingAssets/AB/Windows/', 'PersistentData/Bundles/'):
+                if rel.startswith(sub):
+                    p = bundle_path(self.game, rel[len(sub):]) or p
+            self.files[rel] = {o.path_id: o for o in UnityPy.load(str(p)).objects}
+        return self.files[rel].get(pid)
+
+
+def prefab_sprites(env, roots, ext=None):
     """{name: image} of every picture the images under the GameObjects `roots` show: a plain Image's m_Sprite (at its
     rect), or an atlas image's sprite — the client's atlas component: `_initAtlas` (its `_sprites` name / guid / rect,
     the rect from the bottom left, and `_atlases` textures with a separate alpha texture) and `_initSpriteId` (a guid).
-    Only references inside the bundle are followed (a picture of another bundle is drawn by its own screen)."""
+    Only references inside the bundle are followed (a picture of another bundle is drawn by its own screen), unless
+    `ext` (an External) is given: then a plain Image's sprite of another bundle is read from there too."""
     from PIL import Image
     objs = {o.path_id: o for o in env.objects}
     atlases = {}
@@ -286,11 +344,16 @@ def prefab_sprites(env, roots):
 
     out = {}
 
-    def picture(ct):
+    def picture(ct, co):
         sp = ct.get('m_Sprite')
         if sp and sp['m_FileID'] == 0 and sp['m_PathID'] in objs:
             d = objs[sp['m_PathID']].read()
             return d.m_Name, full_rect(d)
+        if sp and sp['m_FileID'] and sp['m_PathID'] and ext is not None:
+            o = ext.get(co, sp)
+            if o is not None and o.type.name == 'Sprite':
+                d = o.read()
+                return d.m_Name, full_rect(d)
         ref, sid = ct.get('_initAtlas'), ct.get('_initSpriteId')
         if sid and ref and ref['m_FileID'] == 0 and ref['m_PathID'] in objs:
             sprites, tex = atlas(ref['m_PathID'])
@@ -315,7 +378,7 @@ def prefab_sprites(env, roots):
                 children = co.read_typetree()['m_Children']
             elif co.type.name == 'MonoBehaviour':
                 try:
-                    got = picture(co.read_typetree())
+                    got = picture(co.read_typetree(), co)
                 except Exception:  # a component without a type tree
                     got = None
                 if got and got[0] not in out:
@@ -493,6 +556,255 @@ def entry_film(env, spec):
     film = {'version': 1, 'panel': spec['panel'], 'clip': spec['clip'], 'canvas': [1280, 720], 'length': _r(length, 5),
             'film': spec['film'], 'cover': spec['cover'], 'events': events, 'nodes': nodes, 'materials': mats,
             'sprites': sprites, 'curves': curves}
+    return pictures, film
+
+
+def _plain(v, name_of):
+    """A script field as JSON: numbers, strings and lists as they are, a PPtr as the name of what it points at (`name_of`;
+    None when unset or in another bundle)."""
+    if isinstance(v, dict):
+        if set(v) == {'m_FileID', 'm_PathID'}:
+            return name_of(v)
+        return {k: _plain(x, name_of) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_plain(x, name_of) for x in v]
+    if isinstance(v, float):
+        return _r(v, 5)
+    return v
+
+
+def screen_film(env, root_name, ext):
+    """One screen prefab with everything its animations need, for drawing it as the client does: (pictures, film JSON).
+    See the module doc, season/<id>/<group>/film_<prefab>. Unlike entry_film it walks the whole prefab, reads pictures
+    and materials of other bundles through `ext` (an External), and keeps every clip of every Animation in it."""
+    import math
+    objs = {o.path_id: o for o in env.objects}
+    cache = {}
+
+    def tt(pid):
+        if pid not in cache:
+            o = objs.get(pid)
+            try:
+                cache[pid] = o.read_typetree() if o is not None else None
+            except Exception:
+                cache[pid] = None
+        return cache[pid]
+
+    def name_of(ref):
+        if not ref.get('m_PathID') or ref.get('m_FileID', 0) != 0:
+            return None
+        t = tt(ref['m_PathID']) or {}
+        if t.get('m_Name'):
+            return t['m_Name']
+        go = t.get('m_GameObject')
+        return (tt(go['m_PathID']) or {}).get('m_Name') if go else None
+
+    scripts = {}
+
+    def class_of(o, mb):
+        ref = mb.get('m_Script') or {}
+        key = (ref.get('m_FileID'), ref.get('m_PathID'))
+        if key not in scripts:
+            s = ext.get(o, ref)
+            st = s.read_typetree() if s is not None else {}
+            scripts[key] = '.'.join(x for x in (st.get('m_Namespace'), st.get('m_ClassName')) if x) or None
+        return scripts[key]
+
+    root = next((o for o in env.objects if o.type.name == 'GameObject' and (tt(o.path_id) or {}).get('m_Name') == root_name), None)
+    if root is None:
+        raise SystemExit(f'film: no {root_name} in the bundle')
+    pictures, sprites, sprite_pid, mats, textures, clip_refs, nodes = {}, {}, {}, {}, {}, {}, []
+
+    def sprite(holder, ref):
+        o = ext.get(holder, ref)
+        if o is None or o.type.name != 'Sprite':
+            return None
+        key = (id(o.assets_file), o.path_id)
+        if key not in sprite_pid:
+            d = o.read()
+            name = d.m_Name
+            n = 2
+            while name in sprites:  # two pictures with one name (title_deco 209 × 21 and 208 × 24)
+                name, n = f'{d.m_Name}__{n}', n + 1
+            sprite_pid[key] = name
+            pictures[name] = full_rect(d)
+            b = d.m_Border
+            sprites[name] = {'w': round(d.m_Rect.width), 'h': round(d.m_Rect.height), 'border': [_r(b.x), _r(b.y), _r(b.z), _r(b.w)]}
+        return sprite_pid[key]
+
+    def texture(holder, ref):
+        o = ext.get(holder, ref)
+        if o is None or o.type.name not in ('Texture2D', 'Sprite'):
+            return None
+        d = o.read()
+        if o.type.name == 'Sprite':
+            return sprite(holder, ref)
+        key = f'tex_{d.m_Name}'
+        if key not in textures:
+            textures[key] = (id(o.assets_file), o.path_id)
+            st = d.m_TextureSettings
+            pictures[key] = d.image.convert('RGBA')
+            sprites[key] = {'w': d.m_Width, 'h': d.m_Height, 'wrap': [st.m_WrapU, st.m_WrapV], 'filter': st.m_FilterMode}
+        return key
+
+    def material(holder, ref):
+        o = ext.get(holder, ref)
+        if o is None or o.type.name != 'Material':
+            return None
+        m = o.read_typetree()
+        name = m['m_Name']
+        if name in mats:
+            return name
+        sh = ext.get(o, m.get('m_Shader'))
+        shader = None
+        if sh is not None:
+            try:
+                shader = sh.read_typetree()['m_ParsedForm']['m_Name']
+            except Exception:
+                shader = getattr(sh.read(), 'm_Name', None)
+        props = m['m_SavedProperties']
+        tex = {}
+        for k, v in props['m_TexEnvs']:
+            if v['m_Texture'].get('m_PathID'):
+                tex[k] = {'tex': texture(o, v['m_Texture']), 'scale': [_r(v['m_Scale'][a]) for a in 'xy'],
+                          'offset': [_r(v['m_Offset'][a]) for a in 'xy']}
+        kw = m.get('m_ValidKeywords') or (m.get('m_ShaderKeywords') or '').split()
+        mats[name] = dict(material_draw(m), shader=shader, keywords=kw, queue=m.get('m_CustomRenderQueue'),
+                          floats={k: _r(v, 5) for k, v in props['m_Floats']},
+                          colors={k: [_r(v[a], 5) for a in 'rgba'] for k, v in props['m_Colors']}, textures=tex)
+        return name
+
+    def colour(c):
+        return [_r(c[a]) for a in 'rgba']
+
+    def node(go_obj, path):
+        go = tt(go_obj.path_id)
+        n = {'p': path, 'active': bool(go.get('m_IsActive', 1))}
+        rt = None
+        for c in go.get('m_Component', []):
+            o = ext.get(go_obj, c['component'])
+            if o is None:
+                continue
+            t = o.type.name
+            if t == 'RectTransform':
+                rt = o.read_typetree()
+                q = rt['m_LocalRotation']
+                n.update(amin=[_r(rt['m_AnchorMin'][a]) for a in 'xy'], amax=[_r(rt['m_AnchorMax'][a]) for a in 'xy'],
+                         pos=[_r(rt['m_AnchoredPosition'][a], 3) for a in 'xy'], size=[_r(rt['m_SizeDelta'][a], 3) for a in 'xy'],
+                         piv=[_r(rt['m_Pivot'][a]) for a in 'xy'], scale=[_r(rt['m_LocalScale'][a]) for a in 'xy'])
+                if abs(q['x']) > 1e-6 or abs(q['y']) > 1e-6 or abs(q['z']) > 1e-6:
+                    n['rot'] = [_r(q[a], 5) for a in 'xyzw']
+            elif t == 'CanvasGroup':
+                n['alpha'] = _r(o.read_typetree()['m_Alpha'])
+            elif t == 'ParticleSystem':
+                n['particles'] = True
+            elif t == 'Animation':
+                a = o.read_typetree()
+                names = []
+                for ref in a['m_Animations']:
+                    clip = ext.get(o, ref)
+                    if clip is not None:
+                        cname = clip.read_typetree()['m_Name']
+                        names.append(cname)
+                        clip_refs.setdefault(cname, (path, clip))
+                d = ext.get(o, a['m_Animation'])
+                n['anim'] = {'clips': names, 'default': d.read_typetree()['m_Name'] if d is not None else None,
+                             'auto': bool(a['m_PlayAutomatically'])}
+            elif t == 'MonoBehaviour':
+                try:
+                    m = o.read_typetree()
+                except Exception:
+                    m = None
+                if not m:
+                    continue
+                cls = class_of(o, m)
+                if 'm_Sprite' in m and 'm_Color' in m:
+                    img = {'type': int(m.get('m_Type', 0)), 'color': colour(m['m_Color'])}
+                    if m['m_Sprite'].get('m_PathID'):
+                        img['sprite'] = sprite(o, m['m_Sprite'])
+                    if m.get('m_Material', {}).get('m_PathID'):
+                        img['mat'] = material(o, m['m_Material'])
+                    if int(m.get('m_Type', 0)) == 3:
+                        img['fill'] = {'method': m.get('m_FillMethod'), 'amount': _r(m.get('m_FillAmount', 1)),
+                                       'origin': m.get('m_FillOrigin'), 'clockwise': bool(m.get('m_FillClockwise', 1))}
+                    if m.get('m_PreserveAspect'):
+                        img['preserveAspect'] = True
+                    if cls and cls != 'UnityEngine.UI.Image':
+                        img['class'] = cls
+                    n['img'] = img
+                elif 'm_Texture' in m and 'm_UVRect' in m:
+                    uv = m['m_UVRect']
+                    raw = {'color': colour(m['m_Color']), 'uv': [_r(uv[k]) for k in ('x', 'y', 'width', 'height')]}
+                    if m['m_Texture'].get('m_PathID'):
+                        raw['tex'] = texture(o, m['m_Texture'])
+                    if m.get('m_Material', {}).get('m_PathID'):
+                        raw['mat'] = material(o, m['m_Material'])
+                    n['raw'] = raw
+                elif 'm_FontData' in m and 'm_Text' in m:
+                    fd = m['m_FontData']
+                    n['text'] = {'size': fd['m_FontSize'], 'align': fd['m_Alignment'], 'style': fd['m_FontStyle'],
+                                 'lineSpacing': _r(fd['m_LineSpacing']), 'color': colour(m['m_Color']), 'text': m['m_Text']}
+                elif 'm_ShowMaskGraphic' in m or 'm_Softness' in m:
+                    n['mask'] = True
+                else:
+                    fields = {k: _plain(v, name_of) for k, v in m.items()
+                              if k not in ('m_GameObject', 'm_Enabled', 'm_Script', 'm_Name', 'm_ObjectHideFlags',
+                                           'm_CorrespondingSourceObject', 'm_PrefabInstance', 'm_PrefabAsset', 'm_EditorHideFlags',
+                                           'm_EditorClassIdentifier')}
+                    for k, v in m.items():  # a texture a script sets on its material (the material animation wrapper)
+                        if isinstance(v, dict) and v.get('enable') and isinstance(v.get('texture'), dict) and v['texture'].get('m_PathID'):
+                            fields[k]['texture'] = texture(o, v['texture'])
+                    n.setdefault('scripts', []).append({'class': cls, 'enabled': bool(m.get('m_Enabled', 1)), 'fields': fields})
+        nodes.append(n)
+        if rt:
+            for ch in rt['m_Children']:
+                ct = ext.get(go_obj, ch)
+                if ct is None:
+                    continue
+                g = ext.get(ct, ct.read_typetree()['m_GameObject'])
+                node(g, f"{path}/{tt(g.path_id)['m_Name']}" if path else tt(g.path_id)['m_Name'])
+
+    node(root, '')
+
+    def keys(cv, vec=None):
+        out = []
+        for k in cv['curve']['m_Curve']:
+            if vec:
+                out.append([_r(k['time'], 5), [_r(k['value'][a], 5) for a in vec], [_slope(k['inSlope'][a]) for a in vec],
+                            [_slope(k['outSlope'][a]) for a in vec]])
+            else:
+                out.append([_r(k['time'], 5), _r(k['value'], 5), _slope(k['inSlope']), _slope(k['outSlope'])])
+        return out
+
+    clips = {}
+    for cname, (owner, clip) in sorted(clip_refs.items()):
+        c = clip.read_typetree()
+        curves = []
+        for cv in c.get('m_FloatCurves', []):
+            row = {'p': cv['path'], 'a': cv['attribute'], 'cls': cv['classID'], 'k': keys(cv)}
+            if cv['classID'] == 114 and cv.get('script', {}).get('m_PathID'):
+                row['script'] = class_of(clip, {'m_Script': cv['script']})
+            curves.append(row)
+        for field, attr, vec in (('m_PositionCurves', 'position', 'xyz'), ('m_ScaleCurves', 'scale', 'xyz'),
+                                 ('m_EulerCurves', 'euler', 'xyz'), ('m_RotationCurves', 'rotation', 'xyzw')):
+            for cv in c.get(field, []):
+                curves.append({'p': cv['path'], 'a': attr, 'k': keys(cv, vec)})
+        for cv in c.get('m_PPtrCurves', []):
+            curves.append({'p': cv['path'], 'a': cv['attribute'], 'cls': cv['classID'],
+                           'pptr': [[_r(k['time'], 5), sprite(clip, k['value']) or name_of(k['value'])] for k in cv['curve']]})
+        times = [k[0] for cv in curves for k in cv.get('k', cv.get('pptr', []))]
+        st = c.get('m_MuscleClip', {})
+        stop = st.get('m_StopTime') if isinstance(st, dict) else None
+        length = max(times, default=0)
+        if isinstance(stop, (int, float)) and math.isfinite(stop) and stop > length:
+            length = stop
+        clips[cname] = {'owner': owner, 'legacy': bool(c.get('m_Legacy')), 'wrap': c.get('m_WrapMode'),
+                        'sampleRate': _r(c.get('m_SampleRate', 60)), 'length': _r(length, 5),
+                        'events': [[_r(e['time'], 5), e['functionName'], e.get('data') or '', _r(e.get('floatParameter', 0)),
+                                    e.get('intParameter', 0)] for e in c.get('m_Events', [])],
+                        'curves': curves}
+    film = {'version': 1, 'root': root_name, 'canvas': [1280, 720], 'nodes': nodes, 'materials': mats,
+            'sprites': sprites, 'clips': clips}
     return pictures, film
 
 
@@ -898,6 +1210,16 @@ def main(argv=None):
         (out_root / sub / f'{name}.json').write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         groups.setdefault(sub, {})[name] = {'path': f'/assets/local/{sub}/{name}.json', 'kind': 'Data'}
 
+    cab_cache = []
+
+    def external():
+        if not cab_cache:
+            cab_path = Path(args.cab_index)
+            if not cab_path.exists():
+                raise SystemExit(f'{cab_path}: missing (the CAB index of this client: fx_extract.py --build-cab-index)')
+            cab_cache.append(External(game, json.loads(cab_path.read_text(encoding='utf-8'))))
+        return cab_cache[0]
+
     env = load(game, spec['bundle'])
     names = {n for n, _ in spec['backdrop']['layers']} | set(spec['logos'])
     if spec.get('banner'):
@@ -960,9 +1282,17 @@ def main(argv=None):
                 print(f'warn: {rel} has no arts/{folder}', file=sys.stderr)
             for name, im in sorted(found.get(folder, {}).items()):
                 save(folder, name, im)
-    for rel, group, roots in spec.get('prefabs', []):
-        for name, im in sorted(prefab_sprites(load(game, rel), roots).items()):
+    for rel, group, roots, *opt in spec.get('prefabs', []):
+        ext = external() if opt and opt[0].get('ext') else None
+        for name, im in sorted(prefab_sprites(load(game, rel), roots, ext).items()):
             save(group, name, im)
+    for rel, group, roots in spec.get('films', []):
+        fenv = load(game, rel)
+        for root_name in roots:
+            pictures, film = screen_film(fenv, root_name, external())
+            for name, im in sorted(pictures.items()):
+                save(group, name, im)
+            save_json(group, f'film_{root_name}', film)
     for rel, group, names in spec.get('named', []):
         for name, im in sorted(sprites_by_name(load(game, rel), set(names), full=True).items()):
             save(group, name, im)
