@@ -29,7 +29,7 @@
 // is made in the steps before BATTLE_CHECK (prewarmBattleReady, ui/beforeBattle.js): the screen is drawn frame by
 // frame, so a long task there shows as stutter.
 import { html } from './components.js';
-import { useEffect, useRef } from '../../vendor/hooks.module.js';
+import { useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { data, localAsset } from '../data.js';
 import { avatarUrl, spineEntry, loadSpineData } from '../assets.js';
 import { evalCurve, sampleClip, rectOf, canvasFit, setter } from './clipFilm.js';
@@ -785,7 +785,9 @@ export function battleReadyModel(players, pub, gd, season) {
  */
 export function BattleReady({ players, pub, gd, season, myId = null, leaving = false }) {
   const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
-  useEffect(() => {
+  // built in the commit that mounts it (not after its first paint): the browser lays its pages out in that frame, so the
+  // match screen's effects below it (the field's resize) find the layout done
+  useLayoutEffect(() => {
     const host = ref.current;
     if (!host || !films) return undefined;
     const model = battleReadyModel(players, pub, gd, season);

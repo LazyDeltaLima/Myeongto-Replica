@@ -180,13 +180,47 @@ const bootScreen = (season) => (vsTypeEnemies(season)
   ? { vs: true, preload: () => { void preloadBattleReady(); }, ready: battleReadyArt, when: whenBattleReady }
   : { vs: false, preload: preloadBootArt, ready: bootArtReady, when: whenBootArt });
 
+/**
+ * The HUD under 协议启动！ when the match screen mounts beneath it (useUnderCover): its parts join one by one, the first
+ * UNDER_COVER_FRAMES frames after the mount and each next one UNDER_COVER_GAP frames later.
+ */
+export const UNDER_COVER_FRAMES = 30;
+export const UNDER_COVER_GAP = 8;
+
+/**
+ * How many of `parts` parts of what a cover hides are drawn: all of them at once on a mount without the cover; on a mount
+ * under it (协议启动！ up at the first render) none, then one more every few frames (UNDER_COVER_FRAMES, UNDER_COVER_GAP)
+ * — and all of them at once when the cover goes, so nothing shows late. The match screen mounts at the first BATTLE_CHECK
+ * under the VS screen, which draws every frame in JS: the HUD's first render (its styles and layout, the mode badge's
+ * text fit pulling that layout at once) would otherwise join the VS screen's mount in one long frame, and in one piece it
+ * still makes one (docs/rules/ui.md 「협의 가동 VS 화면」 「끊김 없이 열기」).
+ * @param {boolean} cover @param {number} parts
+ */
+function useUnderCover(cover, parts) {
+  const [shown, setShown] = useState(cover ? 0 : parts);
+  useEffect(() => {
+    if (shown >= parts) return undefined;
+    let n = 0, k = 0;
+    const step = () => {
+      n += 1;
+      if (n >= UNDER_COVER_FRAMES + k * UNDER_COVER_GAP) { k += 1; setShown(k); }
+      if (k < parts) raf = requestAnimationFrame(step);
+    };
+    let raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  const gone = useRef(!cover); // once the cover went, everything stays (a hidden tab holds the frames back)
+  if (!cover) gone.current = true;
+  return gone.current ? parts : shown;
+}
+
 export function GameScreen() {
   const pub = useStore((s) => s.match.public);
   const hasResult = useStore((s) => !!s.match.result);
   const ended = useStore((s) => !!s.room && !s.room.inMatch && !!s.match.public);
   const lostBox = useStore((s) => s.ui.serverLost);
   const away = useStore((s) => s.away, Object.is, awayStore);
-  const autoplay = useStore((s) => !!(Array.isArray(s.match.public?.players) && s.match.public.players.find((/** @type {any} */ p) => p && p.playerId === s.me.playerId)?.autoplay));
+  const autoplay = useStore((s) => !!(Array.isArray(s.match.public?.players) && s.match.public.players.find((/** @type {Fields} */ p) => p && p.playerId === s.me.playerId)?.autoplay));
   const gd = useGameData();
   // 协议启动！'s official sprites (ui/protocolBoot.js; the VS screen's films, ui/battleReady.js), fetched while the
   // briefing and the band draft run
@@ -240,14 +274,16 @@ export function GameScreen() {
 // ---- match screen ----------------------------------------------------------------------------------------
 
 /**
- * @typedef {{ on: (event: string, fn: (e: any) => void) => () => void, isReady: () => boolean | undefined, [key: string]: any }} FieldView
- *   the mounted field view (ui/fieldHost.js useFieldView: render/app.js createFieldView or the DOM view), read method by method
- * @typedef {{ kind: 'piece' | 'chess' | 'item' | 'enemy' | 'unit' | 'token' | 'device', from?: string, [key: string]: any }} GameDetail
+ * @typedef {import('../ui/fieldHost.js').GuardedView} FieldView
+ *   the mounted field view (ui/fieldHost.js useFieldView: render/app.js createFieldView or the DOM view)
+ * @typedef {{ kind: 'piece' | 'chess' | 'item' | 'enemy' | 'unit' | 'token' | 'device', from?: string, id?: string, uid?: number, unitId?: unknown,
+ *   count?: number, foreign?: boolean, owner?: string, device?: { unitId?: unknown, [key: string]: unknown }, [key: string]: unknown }} GameDetail
  *   the detail card's target (ui/detailPanel.js resolveDetail; `from`: the window that opened it)
- * @typedef {{ key: string, [key: string]: any }} KeyedBox a banner or the result box (phaseBanner, roundResultBox), re-keyed per show
- * @typedef {{ key: string, terrain: any, again?: boolean }} TileTip a special tile's toast (ui/tileToast.js)
- * @typedef {{ uid: number, piece: any, row: number, col: number, grid: any, heal: any, name: string }} FacingStep the direction step
- * @typedef {{ request: any, resolve: (uid: number | null) => void }} ReplaceAsk the equip-replace dialog (ui/equipReplace.js)
+ * @typedef {{ key: string, result?: { perfect: boolean, lost: number }, [key: string]: unknown }} KeyedBox a banner or the result box (phaseBanner, roundResultBox), re-keyed per show
+ * @typedef {NonNullable<Parameters<typeof TileToast>[0]['tip']>} TileTip a special tile's toast (ui/tileToast.js)
+ * @typedef {{ uid: number, piece: import('../ui/facing.js').FacePiece, row: number, col: number, grid: ReturnType<typeof previewGrid>, heal: unknown, name: string }} FacingStep the direction step
+ * @typedef {{ request: NonNullable<ReturnType<typeof replaceRequest>>, resolve: (uid: number | null) => void }} ReplaceAsk the equip-replace dialog (ui/equipReplace.js)
+ * @typedef {{ [key: string]: unknown }} Fields a record read field by field (a row of m.public, a field unit, a message)
  * @typedef {NonNullable<ReturnType<typeof battleOverOf>>} BattleOver the own battle's end (audioOfficial.js battleOverOf)
  * @typedef {import('../store.js').Bag} Bag
  * @typedef {import('../net.js').WireMsg} WireMsg
@@ -344,7 +380,7 @@ function MatchScreen() {
   const [pen, setPen] = useState(false);                 // the camera shows the enemy preview pen (research 09 §2)
   const [camKind, setCamKind] = useState('prep');        // kind of the last camera request (data-camera)
   const [replace, setReplace] = useState(/** @type {ReplaceAsk | null} */ (null));          // equip-replace dialog: { request, resolve }
-  const [eqHover, setEqHover] = useState(/** @type {Record<string, any> | null} */ (null));          // local patch: the equip-slot popup (ui/equipHover.js)
+  const [eqHover, setEqHover] = useState(/** @type {Record<string, unknown> | null} */ (null));          // local patch: the equip-slot popup (ui/equipHover.js)
   const [pauseBusy, setPauseBusy] = useState(false);
   const [armedCard, setArmedCard] = useState(/** @type {{ kind: string, id: string } | null} */ (null));     // the shop bar's armed card { kind, id } (merge tile cue)
   const cc = isClientCombat(pub);
@@ -353,7 +389,7 @@ function MatchScreen() {
   const phase = pub?.phase;
   const roundGoldNow = useRoundGold(phase, priv?.funds, priv?.roundGold, pub?.round); // local patch: the round-start banner's 获得 (ui/phaseArt.js)
   // kept for the round: round 1's banner mounts after game_start_dialog, when ROUND_START (and useRoundGold) is over
-  const roundGoldRef = useRef(/** @type {{ round: any, gold: number | null } | null} */ (null));
+  const roundGoldRef = useRef(/** @type {{ round: unknown, gold: number | null } | null} */ (null));
   if (Number.isFinite(roundGoldNow)) roundGoldRef.current = { round: pub?.round, gold: roundGoldNow };
   const roundGold = roundGoldNow ?? (roundGoldRef.current?.round === pub?.round ? /** @type {{ gold: number | null }} */ (roundGoldRef.current).gold : null);
   const mode = phaseMode(phase);
@@ -384,6 +420,9 @@ function MatchScreen() {
     return () => { clearTimeout(id); clearTimeout(out); };
   }, [bootDone]);
   const bootUp = !!boot && !bootLeaving; // 协议启动！ covers the screen (the loading screen and the opening wait under it)
+  // mounted under 协议启动！ (the first BATTLE_CHECK): the HUD's three parts — the top bar, the other panels, the corner
+  // buttons — join one by one a few frames later, still under it
+  const hudParts = useUnderCover(bootUp, 3);
   // a reserved seat comes at the match's end, while its ending still plays here: that match has no row and no m.private
   // for the new player, who goes on watching it (server/lobby.js fillReservedSeats)
   const spectator = spectatorSeat || (!!pub && !priv && !meP);
@@ -443,7 +482,7 @@ function MatchScreen() {
   // count reads 0. A per-round MAXIMUM — leaks only grow within a round, and a frame that lands after the settlement must
   // not wipe a real count — and only for a player in the round (a spectator seat or an eliminated player fights nothing
   // and gets no announcement).
-  const roundLossRef = useRef(/** @type {{ round: any, leaks: number, cap: number } | null} */ (null));
+  const roundLossRef = useRef(/** @type {{ round: unknown, leaks: number, cap: number } | null} */ (null));
   if (isCombatPhase(phase) && alive) {
     const prev = roundLossRef.current;
     const same = !!prev && prev.round === pub?.round;
@@ -454,7 +493,7 @@ function MatchScreen() {
   // the official round_result_dialog (ui/phaseArt.js BattleEndBanner; without its local art the plain box) and its
   // BATTLEOVER sound. `over` = audioOfficial.js battleOverOf / settleBattleEnd { kind, lost, sfx }.
   const battleEndRound = useRef(/** @type {number | null} */ (null));                   // the round whose battle end was announced
-  const heldEndRef = useRef(/** @type {{ round: any, over: BattleOver } | null} */ (null));                       // { round, over }: a co-op result held for SETTLE (holdsBattleEnd)
+  const heldEndRef = useRef(/** @type {{ round: unknown, over: BattleOver } | null} */ (null));                       // { round, over }: a co-op result held for SETTLE (holdsBattleEnd)
   const resultSeq = useRef(0);                           // re-keys the plain result box
   /** @param {{ kind: string, lost: number, sfx: string }} over @param {number} round */
   const announceBattleEnd = (over, round) => {
@@ -467,8 +506,10 @@ function MatchScreen() {
   };
 
   // latest values for event handlers bound once
-  /** @type {{ current: Record<string, any> }} */
-  const live = useRef({});
+  // (this render's values, `liveNow` below, and what is set after them on the way down)
+  /** @typedef {typeof liveNow & { penAvail: boolean, showShop: boolean, shopLocked: boolean, terrainStage: typeof ownStage | typeof baseStage,
+   *   terrainTile: (row: number, col: number) => number[], deviceBattle: boolean, showPrep: boolean }} LiveNow */
+  const live = useRef(/** @type {LiveNow} */ ({}));
   // the field the own pieces are deployed on: the own board, or the player's half of the boss field in a boss round's
   // prep (user playtest #5 item 7: legality and the legal-tile highlights read THOSE tiles, like the server)
   const deployField = deployFieldOf(pub, myId);
@@ -486,7 +527,8 @@ function MatchScreen() {
     ...placementRecords(data, priv), // the Chinese rule records whatever the language: the 高台 trait check (upstream #676)
     getToken: gd.token, getItem: gd.item, getEffect: gd.effect,
   }), [priv, pub?.stageId, editable, gd.ready, deployField]);
-  live.current = { pub, priv, field, editable, hasPersonalChoice, placeCtx, watching, watchWho, home, myId, alive, spectator, detail, drawer, bondOpen, emoteOpen, settingsOpen, exitOpen, drag, facing, sel, selBusy, pen, tileTip, collapsedNow: collapsed, canPause: false, paused, cap: lpCap };
+  const liveNow = { pub, priv, field, editable, hasPersonalChoice, placeCtx, watching, watchWho, home, myId, alive, spectator, detail, drawer, bondOpen, emoteOpen, settingsOpen, exitOpen, drag, facing, sel, selBusy, pen, tileTip, collapsedNow: collapsed, canPause: false, paused, cap: lpCap };
+  live.current = /** @type {LiveNow} */ (liveNow);
 
   // ---- camera: every request goes through setCam, which remembers it for the pen's way back -----------------------
   // the own prep board: the normal board, or — in the prep of a boss round — the player's half of the boss field
@@ -496,13 +538,13 @@ function MatchScreen() {
   const prepCam = prepCamera(pub, myId);
   const prepCamKey = `${prepCam.kind}:${prepCam.opts.side}`;
   const prepCamSeen = useRef(prepCamKey);                // the prep camera last requested
-  const camRef = useRef(/** @type {{ kind: string, opts: Record<string, any> }} */ ({ kind: 'prep', opts: { rect: { ...GEO.NORMAL_RECT }, side: 'L' } }));
+  const camRef = useRef(/** @type {{ kind: string, opts: Record<string, unknown> }} */ ({ kind: 'prep', opts: { rect: { ...GEO.NORMAL_RECT }, side: 'L' } }));
   const penRef = useRef({ on: false, collapsed: false });
   // 准备就绪 folds the shop bar, cancelling it unfolds the bar again (GitHub #138; gameLogic readyShopFold): the board is set,
   // the fight is what to look at — the board camera follows the fold like a hand-made one (the effect below). Inside the pen
   // the bar is folded for itself: the state it returns to is the one that changes. The official 접기 상자 (shop art) is the
   // same `collapsed` state, so it folds with it (maintainer decision 2026-10-09: the game folds the shop on ready too).
-  const readySeen = useRef(/** @type {{ round: any, ready: boolean } | null} */ (null));
+  const readySeen = useRef(/** @type {{ round: unknown, ready: boolean } | null} */ (null));
   useEffect(() => {
     const cur = phase === PHASE.PREP && priv && alive && !watchingOther ? { round: pub?.round, ready: !!priv.ready } : null;
     const change = readyShopFold(readySeen.current, cur);
@@ -512,7 +554,7 @@ function MatchScreen() {
     else setCollapsed(change === 'fold');
   }, [phase, pub?.round, priv?.ready, !!priv, alive, watchingOther]);
   const cancelFacingRef = useRef(() => {});
-  const setCam = useCallback((/** @type {string} */ kind, /** @type {Record<string, any> | undefined} */ opts) => {
+  const setCam = useCallback((/** @type {string} */ kind, /** @type {Record<string, unknown> | undefined} */ opts) => {
     // what the camera frames, for the way back from the pen and the next comparison; not how this flight goes
     const { ms: _ms, turnMs: _turnMs, instant: _instant, ...framing } = opts || {};
     camRef.current = { kind, opts: framing };
@@ -567,7 +609,7 @@ function MatchScreen() {
   // the shown battle's device units (crates / “双眼皮” turrets: UnitInfo by id) — the meta's `units` plus the 'spawn' events,
   // for the tap on a device (gameLogic.deviceTipAt); the renderer's pick skips devices, a tap on one lands in tileClick
   const deviceUnitsRef = useRef(new Map());
-  const hudRef = useRef(/** @type {any} */ (null)); // snapHud(…), or null (ui/hud.js battleHud's `hud`)
+  const hudRef = useRef(/** @type {ReturnType<typeof snapHud> | null} */ (null)); // snapHud(…), or null (ui/hud.js battleHud's `hud`)
   // b.ev / b.snap that arrive before the UI entered their field (the battle's first ticks race the m.public /
   // m.field re-render): kept per fieldId and replayed on enter so no unit's 'spawn' UnitInfo is ever lost.
   const evBufRef = useRef(new Map());   // fieldId → ev tuples since that field's m.field
@@ -600,7 +642,7 @@ function MatchScreen() {
   // own board (prep, or a battle field the player fights on) → the stage with the player's overrides; a teammate's
   // board → the plain stage (their overrides are not known here)
   const shownField = showPrep ? null : field;
-  const shownMembers = shownField ? ((Array.isArray(pub?.fields) ? pub.fields : []).find((/** @type {any} */ f) => f && f.fieldId === shownField.fieldId)?.players
+  const shownMembers = shownField ? ((Array.isArray(pub?.fields) ? pub.fields : []).find((/** @type {Fields} */ f) => f && f.fieldId === shownField.fieldId)?.players
     || (Array.isArray(shownField.players) ? shownField.players : null)) : null;
   const ownView = showPrep || (shownField ? (shownMembers ? shownMembers.includes(myId) : shownField.fieldId === ownFieldId(myId)) : !watchingOther);
   // every field is fought on the round's battlefield — 联防 too, its terrain, crates and water included (0.2.1, the
@@ -691,7 +733,7 @@ function MatchScreen() {
     // a scouted prep board frames like the own prep with the shop folded (the bench row included, app.js camRect);
     // 'prep' expands the rect's top to the hand row
     const kind = field.prep ? 'prep' : (field.kind === 'hidden' ? 'boss' : field.kind || 'normal');
-    const pf = (Array.isArray(pub?.fields) ? pub.fields : []).find((/** @type {any} */ f) => f && f.fieldId === field.fieldId);
+    const pf = (Array.isArray(pub?.fields) ? pub.fields : []).find((/** @type {Fields} */ f) => f && f.fieldId === field.fieldId);
     const members = Array.isArray(pf?.players) ? pf.players : Array.isArray(field.players) ? field.players : [];
     const sides = field.sides && typeof field.sides === 'object' ? field.sides : null;
     // a scouted board of a boss round's prep (Match.prepFieldMeta: the boss-field rows, `side` = the scouted player's
@@ -718,7 +760,7 @@ function MatchScreen() {
       // enters the field): its deploy sounds / lines play — maintainer re-report 2026-10-08 「작전 시작할 때 배치 효과음이 안 들림」
       const opening = combat && !watchingOther && !(earlySnap && Number(earlySnap.gt) > 2);
       // + its deploy-time skills (缄默德克萨斯 S2's mode sounds, maintainer report — audio.js holds them for the unit's deploy)
-      audio.handleBattleEvents(early.filter((/** @type {any[]} */ e) => e[0] === 'spawn' || (opening && (e[0] === 'deploy' || e[0] === 'skill'))));
+      audio.handleBattleEvents(early.filter((/** @type {unknown[]} */ e) => e[0] === 'spawn' || (opening && (e[0] === 'deploy' || e[0] === 'skill'))));
       if (!opening) audio.resumeSkills(early); // a late entry: the skills that run keep their sounds, without their starts
     }
     if (!earlySnap && (field.prep || !combat) && Array.isArray(field.units)) {
@@ -726,14 +768,14 @@ function MatchScreen() {
       // above and places the units again, including an empty board (GitHub #87).
       view.pushSnapshot({
         fieldId: field.fieldId, gt: 0,
-        units: field.units.filter((/** @type {any} */ u) => u && u.id != null).map((/** @type {any} */ u) => [u.id, Number(u.x) || 0, Number(u.y) || 0, u.maxHp || 1, u.maxHp || 1, 0, 0, 0, 0]),
+        units: field.units.filter((/** @type {Fields} */ u) => u && u.id != null).map((/** @type {Fields} */ u) => [u.id, Number(u.x) || 0, Number(u.y) || 0, u.maxHp || 1, u.maxHp || 1, 0, 0, 0, 0]),
       });
     }
     if (earlySnap) {
       audio.syncRunningSkills(earlySnap.units);
       view.pushSnapshot(earlySnap);
       if (Array.isArray(earlySnap.units)) {
-        snapUnitsRef.current = new Map(earlySnap.units.filter(Array.isArray).map((/** @type {any[]} */ t) => [t[0], t]));
+        snapUnitsRef.current = new Map(earlySnap.units.filter(Array.isArray).map((/** @type {unknown[]} */ t) => [t[0], t]));
       }
       hudRef.current = snapHud(earlySnap);
       battleHud.set({ hud: hudRef.current });
@@ -745,7 +787,7 @@ function MatchScreen() {
   // time travels as `gt` and the render engine reads it (render/interp.js frameTime).
   useEffect(() => {
     let last = 0;
-    /** @type {any} */
+    /** @type {ReturnType<typeof setTimeout> | null} */
     let pending = null;
     const flush = () => { pending = null; last = performance.now(); battleHud.set({ hud: hudRef.current }); };
     /** @param {WireMsg} msg */
@@ -843,7 +885,7 @@ function MatchScreen() {
         net.request('g.watch', { fieldId: field.fieldId, ...(who ? { playerId: who } : {}) }).catch(() => {});
       }
     }
-    return () => { for (const off of offs) { try { off(); } catch { /* ignore */ } } clearTimeout(pending); };
+    return () => { for (const off of offs) { try { off(); } catch { /* ignore */ } } if (pending) clearTimeout(pending); };
   }, [view]);
   useEffect(() => () => battleHud.set({ hud: null }), []); // a later match starts without this one's numbers
 
@@ -1028,7 +1070,7 @@ function MatchScreen() {
   useEffect(() => (view ? view.on('routePreview', (e) => {
     const f = live.current.field;
     if (!f || (e?.fieldId != null && f.fieldId !== e.fieldId) || !Array.isArray(f.players) || !f.players.includes(live.current.myId)) return;
-    const board = /** @type {any[]} */ (Array.isArray(live.current.priv?.board) ? live.current.priv.board : []);
+    const board = /** @type {Array<{ kind?: unknown, id: string }>} */ (Array.isArray(live.current.priv?.board) ? live.current.priv.board : []);
     const ids = board.filter((p) => p && p.kind === 'chess').map((p) => { const r = ownShown(p.id); return r?.assets?.spine || r?.charId || null; });
     voiceForRoutePreview(ids);
   }) : undefined), [view]);
@@ -1040,7 +1082,7 @@ function MatchScreen() {
     if (!view) return;
     try { view.highlightTiles(mergeAt ? [[mergeAt.row, mergeAt.col]] : [], MERGE_HL); } catch { /* cosmetic */ }
   }, [view, mergeAtKey]);
-  const activeBonds = (priv?.bonds || []).filter((/** @type {any} */ b) => b && b.active).length;
+  const activeBonds = (priv?.bonds || []).filter((/** @type {Fields} */ b) => b && b.active).length;
   const prevActive = useRef(activeBonds);
   useEffect(() => {
     // upstream #482: a layer gain of the same update (m.layer, main.js) already started the cue — keep it, don't restart it
@@ -1072,7 +1114,7 @@ function MatchScreen() {
   const askingReady = useRef(false);
   const toggleReady = useCallback(async (/** @type {boolean} */ r) => {
     const L = live.current;
-    const me = Array.isArray(L.pub?.players) ? L.pub.players.find((/** @type {any} */ p) => p && p.playerId === L.myId) : null;
+    const me = Array.isArray(L.pub?.players) ? L.pub.players.find((/** @type {Fields} */ p) => p && p.playerId === L.myId) : null;
     const asks = r ? /** @type {[string, NonNullable<ReturnType<typeof readyOverflowPrompt>>][]} */ (/** @type {[string, ReturnType<typeof readyOverflowPrompt>][]} */ ([
       ['overflow', readyOverflowPrompt(L.priv, { autoplay: !!me?.autoplay })],
       ['gold', goldTipOff.current ? null : readyFundsPrompt(L.priv, { keptBands: data.get('config')?.economy?.leftoverFundsKeptByBands, autoplay: !!me?.autoplay })],
@@ -1149,7 +1191,7 @@ function MatchScreen() {
       // the field it shows — g.watch of a field that does not exist would only be refused (an error toast); an
       // eliminated player / spectator seat has no prep board of its own either
       const combatNow = isCombatPhase(L.pub?.phase);
-      const exists = combatNow ? (!isClientCombat(L.pub) || (Array.isArray(L.pub?.fields) && L.pub.fields.some((/** @type {any} */ f) => f && f.fieldId === target)))
+      const exists = combatNow ? (!isClientCombat(L.pub) || (Array.isArray(L.pub?.fields) && L.pub.fields.some((/** @type {Fields} */ f) => f && f.fieldId === target)))
         : (L.alive && !L.spectator);
       if (exists) actions.watch(target);
     }
@@ -1210,16 +1252,20 @@ function MatchScreen() {
     let moveOff = null;
     // the drop target is the tile under the pointer (render/drag.js; an item dropped on a unit's tile equips that unit —
     // user playtest #4 item 1); `tile` = the last target tile (tileHover), `released` = the pointer went up (not a cancel)
-    const ptr = /** @type {{ released: boolean, tile: any }} */ ({ released: false, tile: null });
+    const ptr = /** @type {{ released: boolean, tile: { row: number, col: number, area: string, idx?: number } | null }} */ ({ released: false, tile: null });
     // local patch: the item being dragged (its equip-slot popup over the operator under it) and the popup's last state
-    const eq = /** @type {{ uid: number | null, state: Record<string, any> | null }} */ ({ uid: null, state: null });
-    /** @param {Record<string, any> | null} st */
+    const eq = /** @type {{ uid: number | null, state: Record<string, unknown> | null }} */ ({ uid: null, state: null });
+    /** @param {Record<string, unknown> | null} st */
     const setEq = (st) => { eq.state = st; setEqHover(st); };
     const lookups = { getChess: ownChess, getToken: gd.token, getItem: gd.item, chessRecord: (/** @type {Parameters<typeof deployedRecord>[0]} */ rec) => deployedRecord(rec, live.current.priv, ownChess, gd.backups) };
-    /** @param {any} intent a drop's or the wheel's intent (gameLogic dropIntent; confirmReplace when both slots are used) */
+    /**
+     * @param {{ t: 'g.move', fields: { uid: number, to: unknown } } | { t: 'g.art', fields: { itemUid: number, row: number, col: number } }
+     *   | { t: 'g.equip', fields: { itemUid: number, targetUid: number }, confirmReplace?: boolean }} intent a drop's or the
+     *   wheel's intent (gameLogic dropIntent; confirmReplace when both slots are used)
+     */
     const runIntent = async (intent) => {
       const L = live.current;
-      if (intent.confirmReplace) {
+      if (intent.t === 'g.equip' && intent.confirmReplace) {
         // both slots used: the player picks the equipped item to destroy (cancel ⇒ nothing is sent)
         const request = replaceRequest(L.placeCtx, intent, ownShown, gd.item);
         if (request) {
@@ -1230,10 +1276,9 @@ function MatchScreen() {
           return;
         }
       }
-      const f = intent.fields;
-      if (intent.t === 'g.move') await actions.move(f.uid, f.to);
-      else if (intent.t === 'g.equip') await actions.equip(f.itemUid, f.targetUid);
-      else if (intent.t === 'g.art') await actions.art(f.itemUid, f.row, f.col);
+      if (intent.t === 'g.move') await actions.move(intent.fields.uid, intent.fields.to);
+      else if (intent.t === 'g.equip') await actions.equip(intent.fields.itemUid, intent.fields.targetUid);
+      else if (intent.t === 'g.art') await actions.art(intent.fields.itemUid, intent.fields.row, intent.fields.col);
     };
     /** @param {string | null | undefined} reason */
     const refuse = (reason) => {
@@ -1249,7 +1294,7 @@ function MatchScreen() {
     };
     /**
      * Open the direction wheel for a legal board drop (the piece stays on the tile meanwhile).
-     * @param {any} entry the placement entry (placeCtx.pieces) @param {{ row: number, col: number }} t
+     * @param {import('../ui/facing.js').FaceEntry} entry the placement entry (placeCtx.pieces) @param {{ row: number, col: number }} t
      */
     const openFacing = (entry, t) => {
       const piece = entry.piece;
@@ -1313,7 +1358,7 @@ function MatchScreen() {
           if (res.code && res.code !== 'ALREADY') refuse(res.reason);
           return;
         }
-        await runIntent(intent);
+        await runIntent(/** @type {Parameters<typeof runIntent>[0]} */ (intent)); // dropIntent's `fields: object`, by its `t`
       }),
       view.on('pieceDragEnd', (e) => {
         // a cancelled drag (no pieceDrop) must not leave the highlights behind; a release on a tile that takes nothing
@@ -1400,7 +1445,7 @@ function MatchScreen() {
     setReplace(null);
     try { cur.resolve(Number.isInteger(uid) ? uid : null); } catch { /* ignore */ }
   }, []);
-  const openReplaceRef = useRef(/** @type {((request: any) => Promise<number | null>) | null} */ (null));
+  const openReplaceRef = useRef(/** @type {((request: ReplaceAsk['request']) => Promise<number | null>) | null} */ (null));
   openReplaceRef.current = (request) => new Promise((resolve) => {
     if (replaceRef.current) { try { replaceRef.current.resolve(null); } catch { /* ignore */ } }
     const next = { request, resolve };
@@ -1415,7 +1460,7 @@ function MatchScreen() {
     const r = replace.request;
     const target = placeCtx.pieces.get(r.targetUid)?.piece;
     const items = Array.isArray(target?.items) ? target.items : [];
-    const still = editable && !!target && !!placeCtx.pieces.get(r.item.uid) && r.options.every((/** @type {any} */ o) => items.some((/** @type {any} */ x) => x && x.uid === o.uid));
+    const still = editable && !!target && !!placeCtx.pieces.get(r.item.uid) && r.options.every((/** @type {Fields} */ o) => items.some((/** @type {Fields} */ x) => x && x.uid === o.uid));
     if (!still) closeReplace(null);
   }, [replace, placeCtx, editable]);
   useEffect(() => () => { const cur = replaceRef.current; replaceRef.current = null; try { cur?.resolve(null); } catch { /* ignore */ } }, []);
@@ -1568,7 +1613,7 @@ function MatchScreen() {
     const L = live.current;
     const uid = L.sel?.uid;
     const to = uid != null ? retreatSlot(L.placeCtx, uid) : null;
-    if (!to) { matchToast(t('整备区已满'), 'warn'); audio.sfx('error', { volume: 0.5 }); return; }
+    if (uid == null || !to) { matchToast(t('整备区已满'), 'warn'); audio.sfx('error', { volume: 0.5 }); return; }
     setSelBusy(true);
     if (await actions.move(uid, to)) {
       setSel(null);
@@ -1587,7 +1632,7 @@ function MatchScreen() {
   // unit clicks from the engine may only carry an id: resolve through m.field / spawn infos
   const detailTarget = useMemo(() => {
     if (detail?.kind !== 'unit' || detail.unit) return detail;
-    const u = (Array.isArray(field?.units) ? field.units : []).find((/** @type {any} */ x) => x && x.id === detail.unitId);
+    const u = (Array.isArray(field?.units) ? field.units : []).find((/** @type {Fields} */ x) => x && x.id === detail.unitId);
     return u ? { ...detail, unit: u } : detail;
   }, [detail, field]);
   const resolved = useMemo(() => resolveDetail(detailTarget, placeCtx.pieces, { priv, backups: gd.backups }), [detailTarget, placeCtx, gd.ready, data.locale()]);
@@ -1610,11 +1655,11 @@ function MatchScreen() {
   // battle on screen: own, a teammate's, an enemy). Prep: an own board unit's stats at the start of its next battle,
   // asked from the server (g.unitStats → m.unitStats; only the newest request's answer counts) whenever m.private or the
   // phase changes while such a card is open — the last answer stays on show until the next one lands
-  const [unitStats, setUnitStats] = useState(/** @type {{ seq: number, round: number, units: Map<number, any> } | null} */ (null));      // m.unitStats: { seq, round, units: Map<uid, entry> }
+  const [unitStats, setUnitStats] = useState(/** @type {{ seq: number, round: number, units: Map<number, Fields> } | null} */ (null));      // m.unitStats: { seq, round, units: Map<uid, entry> }
   const statsSeqRef = useRef(0);
   useEffect(() => net.on('m.unitStats', (msg) => {
     if (!msg || msg.seq !== statsSeqRef.current || !Array.isArray(msg.units)) return;
-    setUnitStats({ seq: msg.seq, round: msg.round, units: new Map(msg.units.filter((/** @type {any} */ u) => u && Number.isInteger(u.uid)).map((/** @type {any} */ u) => [u.uid, u])) });
+    setUnitStats({ seq: msg.seq, round: msg.round, units: new Map(msg.units.filter((/** @type {Fields} */ u) => u && Number.isInteger(u.uid)).map((/** @type {Fields} */ u) => [u.uid, u])) });
   }), []);
   const prepStatsUid = (phase === PHASE.PREP || phase === PHASE.SP_DRAFT || phase === PHASE.ROUND_START) && showPrep && alive
     && !!resolved?.piece && (resolved.type === 'chess' || resolved.type === 'token') && placeCtx.pieces.get(resolved.piece.uid)?.area === 'board'
@@ -1799,7 +1844,7 @@ function MatchScreen() {
   const windowCard = openedFromWindow(detail) ? /** @type {GameDetail} */ (detail).from : null;
   useEffect(() => {
     if (!windowCard) return undefined;
-    const onDown = (/** @type {Event & { target: any }} */ e) => setDetail((d) => (closesOnOutsidePress(d, e.target) ? null : d));
+    const onDown = (/** @type {Event} */ e) => setDetail((d) => (closesOnOutsidePress(d, /** @type {Element | null} */ (e.target)) ? null : d));
     window.addEventListener('pointerdown', onDown, true);
     return () => window.removeEventListener('pointerdown', onDown, true);
   }, [windowCard]);
@@ -1807,8 +1852,8 @@ function MatchScreen() {
   // opened, a dialog and the left 🔍 that toggles it keep it: gameLogic/shortcuts.js drawerClosesOnPress)
   useEffect(() => {
     if (!drawer) return undefined;
-    /** @param {Event & { target: any }} e */
-    const onDown = (e) => { if (drawerClosesOnPress(e.target)) setDrawer(null); };
+    /** @param {Event} e */
+    const onDown = (e) => { if (drawerClosesOnPress(/** @type {Element | null} */ (e.target))) setDrawer(null); };
     window.addEventListener('pointerdown', onDown, true);
     return () => window.removeEventListener('pointerdown', onDown, true);
   }, [!!drawer]);
@@ -1933,7 +1978,7 @@ function MatchScreen() {
         after=${html`<${RoundDamage} pub=${pub} priv=${priv} myId=${myId} place="phone" spectator=${spectator} />`} />
     </div>
 
-    <div class="gm__hud" ref=${hudElRef}>
+    <div class="gm__hud" ref=${hudElRef}>${hudParts < 1 ? null : html`
       <${TopBar} pub=${pub} priv=${priv} total=${total} drawer=${drawer} myId=${myId}
         onExit=${() => setExitOpen(true)} onDrawer=${(/** @type {string} */ t) => setDrawer((d) => (d ? null : t))} onReady=${toggleReady}
         readyBusy=${readyBusy} readyCount=${readyCount} playerCount=${solo ? 1 : aliveCount}
@@ -1943,6 +1988,7 @@ function MatchScreen() {
       ${/* the in-match 重新开始 vote, under the bond strip (ui/restartVote.js) */ ''}
       <${RestartVoteBanner} pub=${pub} myId=${myId} />
       <${SurrenderVoteBanner} pub=${pub} myId=${myId} />
+    `}${hudParts < 2 ? null : html`
 
       <div class="gm__bonds">
         <button type="button" class="bonds-toggle" aria-expanded=${!bondsCollapsed} aria-controls="match-bond-strip"
@@ -2005,7 +2051,7 @@ function MatchScreen() {
         skins=${bondPop.self ? null : playerSkins(pub?.players, bondPop.ownerId, settingsStore.get().otherSkins !== false)}
         off=${offBonds.has(bondPop.bondId)}
         place=${bpPlace} over=${!!resolved && bpPlace === dSide}
-        onClose=${() => setBondOpen(null)} onMember=${(/** @type {string} */ id, /** @type {any[] | null | undefined} */ items, /** @type {string | null | undefined} */ standInFor, /** @type {any} */ diy) => setDetail({ kind: 'chess', id, owner: bondPop.ownerId, items: items || null, standInFor: standInFor || null, diy: diy || null, from: 'bond' })} />` : null}
+        onClose=${() => setBondOpen(null)} onMember=${(/** @type {string} */ id, /** @type {unknown[] | null | undefined} */ items, /** @type {string | null | undefined} */ standInFor, /** @type {unknown} */ diy) => setDetail({ kind: 'chess', id, owner: bondPop.ownerId, items: items || null, standInFor: standInFor || null, diy: diy || null, from: 'bond' })} />` : null}
       ${bondPop && hudLook.cls && bondPop.ownerId === strip.ownerId ? html`<${BondNav} bonds=${stripBonds} id=${bondPop.bondId} onOpen=${(/** @type {string} */ id) => openBond(id, strip.ownerId, 'strip')} />` : null /* local patch: the popup's < > (ui/hudArt.js) */}
 
       ${resolved ? html`<${DetailPanel} detail=${resolved} snapHp=${snapHp}
@@ -2019,7 +2065,7 @@ function MatchScreen() {
         name=${(selEntry.piece.kind === 'item' ? gd.item(selEntry.piece.id) : selEntry.piece.kind === 'token' ? gd.token(selEntry.piece.id) : ownShown(selEntry.piece.id))?.name || ''}
         onRetreat=${retreatSel} onSell=${sellSel} onDestroy=${sellSel}
         skill=${ufSkill} skillRange=${skillRangeOn} onSkillRange=${(/** @type {boolean} */ on) => setSkillRangeOf(on ? sel : null)} />` : null}
-    </div>
+    `}</div>
 
     ${sp ? html`<${ChoiceOverlay} pub=${pub} sp=${sp} myId=${myId} solo=${solo} busyIdx=${spBusy} total=${total}
       onPick=${async (/** @type {number} */ i) => { setSpBusy(i); await actions.choice(i); setSpBusy(null); }} />` : null}
@@ -2032,7 +2078,7 @@ function MatchScreen() {
         setPersonalBusy((b) => b?.choiceId === choiceId ? null : b);
       }} />` : null}
 
-    <div class=${sp || personalChoice ? 'gm__corner is-over-choice' : 'gm__corner'}>${/* local patch (maintainer report): out of .gm__hud, above the 机变 / 悬赏 screen (css/phase-art.css) */ ''}
+    <div class=${sp || personalChoice ? 'gm__corner is-over-choice' : 'gm__corner'}>${/* local patch (maintainer report): out of .gm__hud, above the 机变 / 悬赏 screen (css/phase-art.css) */ ''}${hudParts < 3 ? null : html`
       ${spectator ? null : html`<${EmoteWheel} open=${emoteOpen} onToggle=${setEmoteOpen} onSend=${(/** @type {string} */ id, /** @type {string} */ set) => actions.emote(id, set)} disabled=${!online} />`}
       ${solo ? null : html`<${GameChat} open=${chatOpen} onToggle=${(/** @type {boolean} */ v) => { setChatOpen(v); if (v) setEmoteOpen(false); }} disabled=${!online} />`}
       ${/* phones (css/devices.css): ⚙ / 📖 / ⛶ fold behind one ⋯ button so the corner stops covering the bottom row of
@@ -2046,7 +2092,7 @@ function MatchScreen() {
       </span>
       ${/* a spectator seat's reservation, in every phase of this screen (the 观战中 pill hides in battle) */ ''}
       ${spectatorSeat ? html`<${SeatReserveButton} reserved=${reserved} size="sm" />` : null}
-    </div>
+    `}</div>
 
     ${loadArt ? html`<${LoadingScreen} show=${(phase === PHASE.BATTLE_CHECK || (fieldLoading && phase !== PHASE.RESULT)) && !bootUp} art=${loadArt} tips=${gd.config?.tips} />` : null}
     ${boot && bootArt.vs ? html`<${BattleReady} key=${boot.key} players=${players} pub=${pub} gd=${gd} season=${roomSeason} myId=${myId} leaving=${bootLeaving} />`

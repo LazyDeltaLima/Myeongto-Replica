@@ -69,7 +69,7 @@ describe('the 本局信息 / 敌方情报 drawer closes on a press outside it', 
     }
   });
   test('the match screen wires it', () => {
-    assert.match(read('public/js/screens/game.js'), /const onDown = \(e\) => \{ if \(drawerClosesOnPress\(e\.target\)\) setDrawer\(null\); \};/);
+    assert.match(read('public/js/screens/game.js').replace(INLINE_TYPES, ''), /const onDown = \(e\) => \{ if \(drawerClosesOnPress\(\(?e\.target\)?\)\) setDrawer\(null\); \};/);
   });
 });
 
@@ -82,7 +82,7 @@ describe('the match screen wires it', () => {
   });
   test('a window press closes it, its window closing closes it, Esc closes a bond member\'s card before its popup', () => {
     assert.match(game, /window\.addEventListener\('pointerdown', onDown, true\);/);
-    assert.match(game, /setDetail\(\(d\) => \(closesOnOutsidePress\(d, e\.target\) \? null : d\)\)/);
+    assert.match(game.replace(INLINE_TYPES, ''), /setDetail\(\(d\) => \(closesOnOutsidePress\(d, \(?e\.target\)?\) \? null : d\)\)/);
     assert.match(game, /setDetail\(\(d\) => \(windowCardGone\(d, \{ drawer, bond: bondOpen \}\) \? null : d\)\);/);
     assert.ok(game.indexOf("else if (L.detail?.from === 'bond') setDetail(null);") < game.indexOf('else if (L.bondOpen) setBondOpen(null);'));
     assert.match(game, /'\.bpop, \.bpop-nav, \.bslot, \[data-bond\], \.modal, \.dpanel'/, 'a press in the member card keeps its popup');
