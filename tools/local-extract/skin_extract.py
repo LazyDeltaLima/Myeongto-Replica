@@ -194,11 +194,24 @@ def load_table(path=TABLE, url=TABLE_URL, log=print):
     return json.loads(path.read_text(encoding='utf-8'))
 
 
+def card_only(root=ROOT):
+    """shared/cardOperators.js CARD_EXTRA_OPERATORS: the seat-card operators no season fields. They have a battle Front
+    model only for the 协议启动！ screen, and a seat wears a skin only of its room's season's operators, so no skin of
+    theirs is ever drawn. Stops when the list is not found (a renamed constant would otherwise extract their skins)."""
+    src = (Path(root) / 'shared/cardOperators.js').read_text(encoding='utf-8')
+    m = re.search(r'CARD_EXTRA_OPERATORS = Object\.freeze\(\[([^\]]*)\]\)', src)
+    if not m:
+        raise SystemExit('skin_extract: CARD_EXTRA_OPERATORS not found in shared/cardOperators.js')
+    return set(re.findall(r"'(char_[^']+)'", m.group(1)))
+
+
 def roster(root=ROOT):
-    """(operator ids, summon ids) of data/assets.json: the operators with a battle model, every summon."""
+    """(operator ids, summon ids) of data/assets.json: the operators with a battle model but the card-only ones
+    (card_only), every summon."""
     a = json.loads((Path(root) / 'data/assets.json').read_text(encoding='utf-8'))
+    skip = card_only(root)
     chars = sorted(c for c, v in (a.get('chars') or {}).items()
-                   if c.startswith('char_') and ((v.get('spine') or {}).get('front')))
+                   if c.startswith('char_') and c not in skip and ((v.get('spine') or {}).get('front')))
     return chars, sorted(a.get('tokens') or {})
 
 

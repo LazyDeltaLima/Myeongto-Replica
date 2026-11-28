@@ -6,11 +6,22 @@
 // [ASSUMED·자료 없음] The event's card shows the account's assistant (名片形象): this remake has no accounts, so the pick
 // is made on one's own seat card and kept in this browser (CARD_PREF 'room.card').
 // [ASSUMED·자료 없음] With no pick, a 5★/6★ operator is chosen by hash32(playerId) — a remake rule, so that every card has
-// art as in the event's room and every client draws the same one.
+// art as in the event's room and every client draws the same one. The rule is shared/cardOperators.js cardPool /
+// defaultCard: the server draws the same one for the match's players[].card (the 协议启动！ screen, ui/battleReady.js).
 
 import { createStore, loadPref, savePref } from '../store.js';
 import { ownerSkin } from './skins.js';
 import { illustEntry } from '../illust-res.js';
+import { cardPool, defaultCard, hash32 } from '../../../shared/cardOperators.js';
+/** @import { CardEntry } from '../../../shared/cardOperators.js' */
+
+export { hash32 };
+
+/**
+ * A seat as these rules read it (room.state seat; m.public players[] the same fields).
+ * @typedef {{ playerId?: string | null, isBot?: boolean, card?: string | null, skins?: Record<string, string> | null }} CardSeat
+ * @typedef {{ x: number, y: number, w: number, h: number }} FrameRect
+ */
 
 /** 名片干员: the player's own pick (a localStorage pref, sent as room.card). */
 export const CARD_PREF = 'room.card';
@@ -37,24 +48,17 @@ export function setCard(charId) {
   cardStore.set({ [CARD_KEY]: next });
 }
 
-/** FNV-1a of a string (the default portrait: the same operator for a player on every client). @param {unknown} s */
-export function hash32(s) {
-  let h = 0x811c9dc5;
-  for (const ch of String(s)) { h ^= /** @type {number} */ (ch.codePointAt(0)); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h >>> 0;
-}
-
 /**
  * The operators a seat card can show (data/cards.json, shared/cardOperators.js — the server's room.card whitelist, any
  * room's season: maintainer request 2026-11-18): those of a season in `seasons` (the ones the server offers), named in
  * the current locale (`localeName`, the overlays' Chinese → name map: the same names the chess records show), 6★ first,
  * then by name.
- * @param {any} file data/cards.json
+ * @param {{ operators?: unknown } | null | undefined} file data/cards.json
  * @param {{ seasons?: readonly string[], localeName?: (zh: string) => string }} [opts]
- * @returns {any[]}
+ * @returns {CardEntry[]}
  */
 export function cardOperators(file, { seasons = [], localeName = (zh) => zh } = {}) {
-  const ops = file && Array.isArray(file.operators) ? file.operators : [];
+  const ops = /** @type {(CardEntry | null)[]} */ (file && Array.isArray(file.operators) ? file.operators : []);
   const out = [];
   for (const o of ops) {
     if (!o || typeof o.charId !== 'string' || !Array.isArray(o.seasons) || !o.seasons.some((/** @type {string} */ s) => seasons.includes(s))) continue;
@@ -67,26 +71,22 @@ export function cardOperators(file, { seasons = [], localeName = (zh) => zh } = 
  * What the seat cards draw from: the pickable operators by charId and the default pool — the operators whose `pool`
  * names the room's season (5★ / 6★ chess records of it), by charId so every client orders it the same. Another season's
  * operators never join the pool: a card nobody picked shows the same operator whatever seasons the server offers.
- * @param {any[]} list cardOperators()
+ * @param {CardEntry[]} list cardOperators()
  * @param {{ pending?: boolean, season?: string }} [opts] pending: data/cards.json is still loading — a pick waits for it
  *   instead of drawing a default operator for a moment. season: the room's season (the page's data season)
  */
 export function cardContext(list, { pending = false, season = '' } = {}) {
-  return {
-    pending,
-    byChar: new Map(list.map((c) => [c.charId, c])),
-    pool: list.filter((c) => Array.isArray(c.pool) && c.pool.includes(season)).sort((a, b) => (a.charId < b.charId ? -1 : a.charId > b.charId ? 1 : 0)),
-  };
+  return { pending, byChar: new Map(list.map((c) => [c.charId, c])), pool: cardPool(list, season) };
 }
 
 /**
  * The operator on a seat card: the player's pick (one's own seat shows the local pick at once, the others the server's
  * seats[].card), else one of the pool chosen by the player id [ASSUMED, see the header]. null for an empty seat, a bot,
  * or before the data loads.
- * @param {any} seat room.state seat
- * @param {{ byChar: Map<string, any>, pool: any[], pending?: boolean }} ctx cardContext()
- * @param {{ myId?: any, myCard?: string }} [own]
- * @returns {{ chess: any, picked: boolean } | null}
+ * @param {CardSeat | null | undefined} seat room.state seat
+ * @param {{ byChar: Map<string, CardEntry>, pool: CardEntry[], pending?: boolean }} ctx cardContext()
+ * @param {{ myId?: unknown, myCard?: string }} [own]
+ * @returns {{ chess: CardEntry, picked: boolean } | null}
  */
 export function seatOperator(seat, { byChar, pool, pending = false }, { myId, myCard } = {}) {
   if (!seat || seat.playerId == null || seat.isBot) return null;
@@ -94,8 +94,8 @@ export function seatOperator(seat, { byChar, pool, pending = false }, { myId, my
   const rec = pick && byChar ? byChar.get(pick) : null;
   if (rec) return { chess: rec, picked: true };
   if (pick && pending) return null;
-  if (!Array.isArray(pool) || !pool.length) return null;
-  return { chess: pool[hash32(seat.playerId) % pool.length], picked: false };
+  const chess = Array.isArray(pool) ? defaultCard(pool, seat.playerId) : null;
+  return chess ? { chess, picked: false } : null;
 }
 
 /**
@@ -113,9 +113,9 @@ export function seatArtSrc(srcs, failed = []) {
 /**
  * The seat card's pictures as `{ src, frame }` (frame: the 立绘's RectTransform, room.css draws it by that; null for a
  * 180×360 portrait): the first of `pics` whose src has not failed in this card, else null (the avatar frame).
- * @param {({ src?: string|null, frame?: any } | null | undefined)[]} pics in order of preference
+ * @param {({ src?: string|null, frame?: unknown } | null | undefined)[]} pics in order of preference
  * @param {readonly string[]} [failed]
- * @returns {{ src: string, frame: { x: number, y: number, w: number, h: number } | null } | null}
+ * @returns {{ src: string, frame: FrameRect | null } | null}
  */
 export function seatPicture(pics, failed = []) {
   for (const p of Array.isArray(pics) ? pics : []) {
@@ -124,25 +124,29 @@ export function seatPicture(pics, failed = []) {
   return null;
 }
 
-/** @param {any} f a frame record (data/local-assets.json `rect`) or anything @returns {{ x: number, y: number, w: number, h: number } | null} */
-const rectOf = (f) => (f && typeof f === 'object' && [f.x, f.y, f.w, f.h].every(Number.isFinite) && f.w > 0 && f.h > 0
-  ? { x: f.x, y: f.y, w: f.w, h: f.h } : null);
+/** @param {unknown} v a frame record (data/local-assets.json `rect`) or anything @returns {FrameRect | null} */
+const rectOf = (v) => {
+  const f = /** @type {Partial<Record<keyof FrameRect, unknown>> | null} */ (v && typeof v === 'object' ? v : null);
+  return f && [f.x, f.y, f.w, f.h].every(Number.isFinite) && /** @type {number} */ (f.w) > 0 && /** @type {number} */ (f.h) > 0
+    ? /** @type {FrameRect} */ ({ x: f.x, y: f.y, w: f.w, h: f.h }) : null;
+};
 
 /**
  * The seat card's 立绘 of operator record `chess`: the local art (data/local-assets.json `chararts`, keyed by tmplId /
  * charId; the chosen copy, illustEntry) by its RectTransform frame (`rect`, tools/local-extract/chararts_extract.py
  * illust_rect: the frame the official player card draws it by, docs/rules/ui.md 「명함 오퍼레이터」). null without the
  * art or the frame: the card falls back to the 180×360 portrait.
- * @param {any} local data/local-assets.json @param {any} chess @param {boolean} [hi] the original-resolution copy
- * @returns {{ src: string, frame: { x: number, y: number, w: number, h: number } } | null}
+ * @param {{ groups?: { chararts?: Record<string, unknown> } } | null | undefined} local data/local-assets.json
+ * @param {{ tmplId?: unknown, charId?: unknown } | null | undefined} chess @param {boolean} [hi] the original-resolution copy
+ * @returns {{ src: string, frame: FrameRect } | null}
  */
 export function seatIllust(local, chess, hi) {
   const id = (typeof chess?.tmplId === 'string' && chess.tmplId) || chess?.charId;
-  const e = typeof id === 'string' && id ? local?.groups?.chararts?.[id] : null;
+  const e = /** @type {{ rect?: unknown } | null | undefined} */ (typeof id === 'string' && id ? local?.groups?.chararts?.[id] : null);
   const frame = rectOf(e?.rect);
   const src = frame ? illustEntry(e, hi)?.path : null;
   // `src` is read only when the frame is there
-  return typeof src === 'string' && src ? /** @type {{ src: string, frame: { x: number, y: number, w: number, h: number } }} */ ({ src, frame }) : null;
+  return typeof src === 'string' && src ? { src, frame: /** @type {FrameRect} */ (frame) } : null;
 }
 
 /**
@@ -150,8 +154,8 @@ export function seatIllust(local, chess, hi) {
  * card this browser's choice at once (`localSkins`), another Doctor's the choice the seat published (room.state
  * seats[].skins) unless 其他玩家的皮肤 is off, and nobody's without the skin data (`pack`). null = the default portrait.
  * An AI seat and an empty one wear nothing.
- * @param {any} seat room.state seat @param {string|null|undefined} charId the card's operator
- * @param {{ myId?: any, localSkins?: Record<string, string>, otherSkins?: boolean, pack?: boolean }} [ctx]
+ * @param {CardSeat | null | undefined} seat room.state seat @param {string|null|undefined} charId the card's operator
+ * @param {{ myId?: unknown, localSkins?: Record<string, string>, otherSkins?: boolean, pack?: boolean }} [ctx]
  * @returns {string|null}
  */
 export function seatCardSkin(seat, charId, { myId = null, localSkins = {}, otherSkins = true, pack = false } = {}) {

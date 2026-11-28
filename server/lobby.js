@@ -134,8 +134,11 @@
 //     stored one stays). Stored on the session (it
 //     follows the player into the next room) and the seat; the room's members see it as room.state seats[].card (human
 //     seats with a card only). Checked again when the player takes a seat (humanSeat): a card no offered season has is
-//     left off the seat, never cleared from the session. Cosmetic: any phase, spectators too (stored on the session),
-//     never handed to a match. [ASSUMED·자료 없음:
+//     left off the seat, never cleared from the session. Cosmetic: any phase, spectators too (stored on the session).
+//     A match gets it as the human seat's `card` (startMatch, matchCard): the seat's card, else the default card of the
+//     room's season (shared/cardOperators.js cardPool / defaultCard — the one the waiting room's card shows), public as
+//     m.public players[].card for the 协议启动！ screen (public/js/ui/battleReady.js); it reads no match random number
+//     and no rule reads it. [ASSUMED·자료 없음:
 //     the event's card shows the account's assistant (名片形象); this remake has no accounts, so the pick is made on
 //     one's own seat card and kept in the browser — ui/seatArt.js]
 //   * Operator skins (upstream 0.3.1 / 0.3.2 by hand; docs/rules/upstream.md 「오퍼레이터 스킨」): room.skins { skins } —
@@ -215,6 +218,7 @@ import { Match as DefaultMatch } from './match/Match.js';
 import * as localPatch from './local-patch.js'; // local patch: room chat, chat factions, SP_MAX_BOTS
 import { isLocalDiyPick } from '../shared/local-diy.js'; // local patch: the 自选 picks offered
 import { KITTED_CHARS } from './sim/content/kits/index.js';
+import { cardPool, defaultCard } from '../shared/cardOperators.js';
 import { Matchmaker } from './matchmaking.js';
 import { resolveRuleset, sameRuleset, rulesetWire } from '../shared/ruleset.js';
 import { borrowSeasons, fitCustomToSeason } from '../shared/seasonBorrow.js';
@@ -322,6 +326,30 @@ function cardSeasons(data) {
   }
   CARD_SEASONS.set(file, m);
   return m;
+}
+
+/** data/cards.json's default card pool per season (shared/cardOperators.js cardPool). @type {WeakMap<object, Map<string, { charId: string }[]>>} */
+const CARD_POOLS = new WeakMap();
+/**
+ * The 名片干员 a human seat takes into a match (header 「名片干员」): its card, else the default card of the room's season
+ * for the player (the waiting room's card); null without cards.json or a pool.
+ * @param {{ cards?: unknown } | null | undefined} data the default season's data (cards.json is one file) @param {string} season
+ * @param {{ playerId: string, card?: string | null }} seat
+ * @returns {string | null}
+ */
+function matchCard(data, season, seat) {
+  if (typeof seat.card === 'string' && seat.card) return seat.card;
+  const file = data?.cards && typeof data.cards === 'object' ? /** @type {{ operators?: unknown }} */ (data.cards) : null;
+  if (!file || !Array.isArray(file.operators)) return null;
+  let pools = CARD_POOLS.get(file);
+  if (!pools) CARD_POOLS.set(file, (pools = new Map()));
+  let pool = pools.get(season);
+  if (!pool) {
+    /** @type {{ charId: string, pool?: unknown }[]} */
+    const ops = file.operators.filter((/** @type {unknown} */ o) => !!o && typeof (/** @type {{ charId?: unknown }} */ (o)).charId === 'string');
+    pools.set(season, (pool = cardPool(ops, season)));
+  }
+  return defaultCard(pool, seat.playerId)?.charId ?? null;
 }
 
 /**
@@ -1545,6 +1573,8 @@ export class Lobby {
       diy: s.isBot ? null : s.diy || null,
       // operator skins (header): the outfits the human wears, by operator charId (bots: the default models)
       skins: s.isBot ? null : s.skins || null,
+      // 名片干员 (header): the operator of the human's seat card, the default one when none is picked (bots: none)
+      card: s.isBot ? null : matchCard(this.safeData(DEFAULT_SEASON), room.season, s),
     }));
     // lastPublic / results: the latest m.public broadcast and the m.result frames (encoded), kept for the replay.
     /** @type {MatchCtx} */

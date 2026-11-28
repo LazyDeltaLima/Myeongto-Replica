@@ -476,7 +476,7 @@ async function main() {
     localTokenSpines,
     localItemSpines,
     extraOperators: extras.extraOperators,
-    cardOperators: [...CARD_EXTRA_OPERATORS], // the seat card's avatar and portrait only (plan.mjs)
+    cardOperators: [...CARD_EXTRA_OPERATORS], // the seat card's avatar, portrait and battle Front model only (plan.mjs)
     moduleTypes: extras.moduleTypes,
     statsTemplate,
   });

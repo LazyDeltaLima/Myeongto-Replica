@@ -25,7 +25,8 @@
 //                            loadout?: { [baseChessId]: { skill: index, module: uniEquipId|'none'|null } } | null,
 //                            ops?: { [charId]: { potential: 1–6, cultivate: 0–3 } } | null,
 //                            notOwned?: string[] | null,
-//                            diy?: { [slotBaseId]: { charId, skillIndex, uniEquipId } } | null }>
+//                            diy?: { [slotBaseId]: { charId, skillIndex, uniEquipId } } | null,
+//                            skins?: { [charId]: skinId } | null, card?: charId | null }>
 //                    sorted by seat, 1–4 entries, ≥ 1 human; solo ⇒ exactly 1 human and no bots.
 //                    Bot playerIds start with 'ai_'. Seat indexes may have gaps (e.g. seats 0 and 2).
 //                    `loadout` (DESIGN §16, optional): the human's operator loadout, already checked by the lobby
@@ -40,6 +41,9 @@
 //                    shop (PlayerState setDiy / initDiyStock). In a season with 确定自选编队 (规程, GameData.diyChoose)
 //                    they are the seat's lineup, and the match fields only the ones that step chooses
 //                    (match/diyChoose.js).
+//                    `skins` (optional): the operator outfits the human wears (PlayerState setSkins; public, display only).
+//                    `card` (optional): the human's 名片干员 (server/lobby.js matchCard: the seat card's operator, the
+//                    default one when none is picked) — public as players[].card for the 协议启动！ screen, display only.
 //   opts.spectators  string[] (optional)        the room's spectator seats (remake feature, community report #26;
 //                                              server/lobby.js): never players — see addSpectator below
 //   opts.factionOf(playerId) → string|null (optional)  the chat faction the player picked (server/local-patch.js,

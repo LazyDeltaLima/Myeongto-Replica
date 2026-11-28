@@ -70,9 +70,10 @@ describe('the manifest (data/assets.json)', () => {
     const withFall = backs.filter(([, c]) => dieClipDur(c.spine.back) > 0).map(([id]) => id).sort();
     assert.ok(backs.length >= 130, `${backs.length} Back skeletons`);
     assert.deepEqual(withFall, ['char_322_lmlee', 'char_388_mint', 'char_4064_mlynar', 'char_4182_oblvns', 'char_440_pinecn', 'char_602_cdfend'], '丰川祥子 and 老鲤 (自选 picks) too');
-    // a seat card operator no season fields (CARD_EXTRA_OPERATORS) has its pictures only, no model (tools/assets/plan.mjs cardOperators)
+    // a seat card operator no season fields (CARD_EXTRA_OPERATORS) has a Front model only, for the 协议启动！ screen
+    // (tools/assets/plan.mjs cardOperators)
     for (const [id, c] of Object.entries(M.chars)) {
-      if (CARD_EXTRA_OPERATORS.includes(id)) { assert.equal(c.spine, undefined, `${id}: a card-only operator has no model`); continue; }
+      if (CARD_EXTRA_OPERATORS.includes(id)) assert.equal(c.spine?.back, undefined, `${id}: a card-only operator has no Back model`);
       assert.ok(dieClipDur(c.spine.front) > 0, `${id} Front has a Die clip`);
     }
     assert.ok(CARD_EXTRA_OPERATORS.some((id) => M.chars[id]), 'a card-only operator is in the manifest (the exception ran)');

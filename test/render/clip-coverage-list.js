@@ -19,6 +19,15 @@
 // client key calls are listed like any other.
 
 export const UNPLAYED = {
+  char_4170_hdbell: {
+    Skill_2_Begin: 'none: a seat-card operator no season fields (shared/cardOperators.js CARD_EXTRA_OPERATORS) — only the 协议启动！ screen draws it, in Idle (public/js/ui/battleReady.js)',
+    Skill_2_End: 'none: a seat-card operator no season fields (shared/cardOperators.js CARD_EXTRA_OPERATORS) — only the 协议启动！ screen draws it, in Idle (public/js/ui/battleReady.js)',
+    Skill_2_Idle: 'none: a seat-card operator no season fields (shared/cardOperators.js CARD_EXTRA_OPERATORS) — only the 协议启动！ screen draws it, in Idle (public/js/ui/battleReady.js)',
+    Skill_2_Loop: 'none: a seat-card operator no season fields (shared/cardOperators.js CARD_EXTRA_OPERATORS) — only the 协议启动！ screen draws it, in Idle (public/js/ui/battleReady.js)',
+  },
+  char_4215_buddy: {
+    Attack_B: 'none: a seat-card operator no season fields (shared/cardOperators.js CARD_EXTRA_OPERATORS) — only the 协议启动！ screen draws it, in Idle (public/js/ui/battleReady.js)',
+  },
   char_4177_brigid: {
     Skill_2_Begin: 'none: no client key names it (abilities, mode pairs, skin key table: no mix; skchr_brigid_2 `_playSkillBeginAnim` off)',
     Skill_2_End: 'none: no client key names it (abilities, mode pairs, skin key table: no mix)',

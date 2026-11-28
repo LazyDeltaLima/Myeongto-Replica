@@ -231,7 +231,7 @@ const CSS = `.spa-clip{position:absolute;inset:0;overflow:hidden;pointer-events:
  * Writes a style property only when its text changed (a frame touches only what moved).
  * @param {HTMLElement} el @returns {(k: StyleKey, v: string) => void}
  */
-function setter(el) {
+export function setter(el) {
   /** @type {Record<string, string>} */
   const last = {};
   return (k, v) => { if (last[k] !== v) { last[k] = v; el.style[k] = v; } };

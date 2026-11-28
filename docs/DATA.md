@@ -790,10 +790,12 @@ field), 助战 borrows (`borrowCount` 20), and a player's potential / 练度 per
 Written by `tools/build-data.mjs` (`writeCards`, after the season's own files) through `shared/cardOperators.js`
 `buildCards`: that run's chess / backups and the other seasons' as they are in `data/` (a season's own file, else the
 default's; a season with no folder yet is left out), so building either season writes the same file. It sits in `data/`
-only (one file for every season). `Card` = `{ charId, name, appellation, rarity, assets: { avatar, portrait }, seasons,
-pool }`, sorted by charId: an operator is listed for a season with a visible, non-自选 chess record of it (the golden
+only (one file for every season). `Card` = `{ charId, name, appellation, rarity, assets: { avatar, portrait }, body?, seasons,
+pool }`, sorted by charId (`body`: the chess record's `tmplId` where it is not the charId — the model the operator fights
+as, which the 规程 协议启动！ screen draws, public/js/ui/battleReady.js): an operator is listed for a season with a visible, non-自选 chess record of it (the golden
 form's art) or a 自选 pick this server offers (`backups.diy.ownedPool` ∩ `shared/local-diy.js`, art `<charId>_2`);
-`pool` = the seasons where it is a 5★ / 6★ chess record (the default seat card's pool). The operators of
+`pool` = the seasons where it is a 5★ / 6★ chess record (the default seat card's pool: `shared/cardOperators.js`
+`cardPool` / `defaultCard`, which the seat cards and the match's `players[].card` both draw by). The operators of
 `CARD_EXTRA_OPERATORS` (maintainer decision 2026-11-20: no season fields them) are listed for every season with an empty
 `pool` and their E0 art (`assets` = the charId); their `name` / `appellation` / `rarity` come from this run's
 character_table (`cardExtra`, which stops the build on an id the table lacks). `name` is the Chinese (the

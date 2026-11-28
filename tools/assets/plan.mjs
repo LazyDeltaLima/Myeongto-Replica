@@ -397,7 +397,8 @@ export function collectEnemyIds({ assets07, enemies05, maps05, ops03 }) {
  *   of characters research 07 does not list (the 自选 owned-6★ picks, data/backups.json `units`): planned like the pool
  *   operators from patternOperator
  * @param {string[]} [p.cardOperators] charIds that only a waiting-room seat card shows (shared/cardOperators.js
- *   CARD_EXTRA_OPERATORS): `chars[id]` = its avatar and portrait from patternOperator, no model, skills or sounds
+ *   CARD_EXTRA_OPERATORS): `chars[id]` = its avatar, portrait and battle Front model (the 协议启动！ screen) from
+ *   patternOperator, no Back model, skills or sounds
  * @param {string[]} [p.moduleTypes] module type icon ids (`typeIcon`, e.g. 'sol-x') → manifest `modules[typeIcon]`, the
  *   official type icon (arts/ui/uniequiptype) the 干员调配 / 自选 module tiles draw when the local-client art lacks it
  * @returns {{ template: any, models: Map<string, any>, notes: string[] }}
@@ -558,6 +559,10 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     cardOnly.add(id);
     const o = patternOperator(id);
     chars[id] = { avatar: leaf(alt(`char/avatar/${id}.png`, o.avatar.e0e1.url)), portrait: leaf(alt(`char/portrait/${id}_1.png`, o.portrait.e0e1.url)) };
+    // its battle Front model too (maintainer decision 2026-11-28): the 协议启动！ screen draws a player's card operator
+    // (public/js/ui/battleReady.js) — the fexli files the other operators come from; no Back, skills or sounds
+    const front = fexliModel(`op:${id}:front`, 'op', `spine/op/${id}/front/`, o.battleSpine.front, [0]);
+    if (front) chars[id].spine = { front };
   }
 
   // --- tokens --------------------------------------------------------------

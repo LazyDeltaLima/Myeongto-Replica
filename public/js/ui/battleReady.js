@@ -1,0 +1,676 @@
+// 「协议启动！」 VS — the 规程 season's battle-ready screen over BATTLE_CHECK (screens/game.js; the 盟约 season keeps
+// ui/protocolBoot.js: maintainer decision 2026-11-28). It is the official prefab autochess_battle_ready_state with its
+// name card (autochess_ready_name_card_item) and Spine slots (autochess_battle_ready_player_spine_item /
+// _enemy_spine_item), drawn from the film JSONs tools/local-extract/season_ui.py extracts (data/local-assets.json group
+// season/act3autochess/battleready): every node is a div laid out by its RectTransform (ui/clipFilm.js rectOf, on the
+// 1280×720 canvas expanded to the screen: canvasFit) and every clip is sampled at its second (clipFilm.js sampleClip /
+// evalCurve): the entry clip autochess_ready_entry (3.73 s), the dots' loop autochess_ready_connect_loop (2 s), each
+// card's autochess_show_name_card and each slot's autochess_show_spine, player i's and enemy i's slot and card at
+// 1.26 s + i × 0.05 s (_slotEnterStartDelay, _slotEnterInterval) [ASSUMED·CN: the order — the official group view that
+// picks it is CN-only, not read; maintainer check 2026-11-28]. Docs: docs/rules/ui.md 「협의 가동 VS 화면」.
+//
+// Who is drawn (maintainer decisions 2026-11-28): the human players only, in m.public order from root_1 (no AI seat, a
+// solo run one slot); each one's card operator — m.public players[].card, the server's (the seat card, else its default
+// one: shared/cardOperators.js defaultCard) — as the battle Front model of the body it fights as (cards.json `body`,
+// wearing the seat's skin of it when the skin data allows: render/skin-gate.js) playing Idle [ASSUMED·CN: the official
+// slot's adapter is CN-only; the battle Front Idle is what the official shots show], at the slot's _spineScale 0.5, and
+// its avatar on the card (the official card shows the account's; there are no accounts). The enemy side: the leader
+// (m.public bossId, its icon autochess_icon_boss) then up to three 特训敌人 types (m.public factions, 特异 left out), each
+// as its type's enemy of shared/battleReady.js (a hand table) at 0.375 fitted inside 420 × 390 (_spineBoundsMaxSize),
+// facing left; the leader drawn in front. A Spine that has not loaded 2 s after the screen opened stays out
+// (_spineLoadTimeout): its slot keeps only its light column.
+//
+// Shader layers are not shaders here: what each material draws is approximated in CSS (paint below; sizes and places
+// are the prefab's), and the scene behind the state (group_common_bg, the previous screen) is a dark teal field.
+// [ASSUMED·CN: the card list's spacing is the prefab's 59 units; the official capture shows ≈ 56.9 — not explained]
+// Card names on a short screen (maintainer decision 2026-11-28): never under NAME_MIN_PX, grown upwards off the dots
+// row, the box widening away from its aligned side so a 12-character name is not cut.
+import { html } from './components.js';
+import { useEffect, useRef } from '../../vendor/hooks.module.js';
+import { data, localAsset } from '../data.js';
+import { avatarUrl, spineEntry, loadSpineData } from '../assets.js';
+import { evalCurve, sampleClip, rectOf, canvasFit, setter } from './clipFilm.js';
+import { reducedMotion } from './device.js';
+import { settingsStore } from './settings.js';
+import { factionTypes } from './gameLogic/enemies.js';
+import { ensurePixi } from '../render/app/pixi.js';
+import { pageSkinGate } from '../render/skin-gate.js';
+import { vsTypeEnemies, VS_SKIP_TYPE } from '../../../shared/battleReady.js';
+import { cardPool, defaultCard } from '../../../shared/cardOperators.js';
+import { playerName } from '../../../shared/botNames.js';
+import { t } from '../../../shared/i18n.js';
+/** @import { ClipCurve, CurveKey, KeyValue, ClipValues, StyleKey } from './clipFilm.js' */
+/** @import { CardEntry } from '../../../shared/cardOperators.js' */
+
+/**
+ * The film files of this screen (season_ui.py screen_film), the fields read.
+ * @typedef {{ type: number, color: number[], sprite?: string | null, mat?: string }} VsImage
+ * @typedef {{ color: number[], mat?: string }} VsRaw
+ * @typedef {{ size: number, align: number, color: number[] }} VsText
+ * @typedef {{ p: string, active: boolean, amin: number[], amax: number[], pos: number[], size: number[], piv: number[],
+ *   scale: number[], rot?: number[], alpha?: number, img?: VsImage, raw?: VsRaw, text?: VsText }} VsNode
+ * @typedef {{ length: number, curves: ClipCurve[] }} VsClip
+ * @typedef {{ version: number, canvas: number[], nodes: VsNode[], clips: Record<string, VsClip> }} VsFilm
+ * @typedef {{ state: VsFilm, card: VsFilm, player: VsFilm, enemy: VsFilm }} VsFilms
+ * @typedef {{ skel: string, anims?: { idle?: unknown } | null, [key: string]: unknown }} VsSpine  a data/assets.json Spine entry
+ * @typedef {{ name: string, avatar: string | null, spine: VsSpine | null, playerId: string, skinId?: unknown,
+ *   body?: string | null }} VsPerson  `skinId` the seat's skin of the card operator, `body` the model it fights as
+ * @typedef {{ name: string, icon: string | null, spine: VsSpine | null, leader: boolean }} VsEnemy
+ * @typedef {{ people: VsPerson[], enemies: VsEnemy[] }} VsModel
+ * @typedef {{ playerId?: unknown, name?: unknown, isBot?: unknown, card?: unknown, skins?: unknown }} VsPlayer  a
+ *   m.public players[] row, the fields read
+ */
+
+/** The local art group of the screen and of the 特训敌人 type icons. */
+export const VS_GROUP = 'season/act3autochess/battleready';
+export const VS_ICONS = 'season/act3autochess/enemytypeicon';
+const FILMS = /** @type {const} */ ({ state: 'film_autochess_battle_ready_state', card: 'film_autochess_ready_name_card_item',
+  player: 'film_autochess_battle_ready_player_spine_item', enemy: 'film_autochess_battle_ready_enemy_spine_item' });
+/** _slotEnterStartDelay / _slotEnterInterval (AutoChessBattleReadyState, AutoChessBattleReadyGroupView). */
+const SLOT_AT = 1.26, SLOT_STEP = 0.05;
+/** Every clip is over (the entry 3.73 s; the last slot's 1 s from 1.41 s): from here only the dots and the Spine idle run. */
+export const VS_END = 3.8;
+/** _spineLoadTimeout (s): a Spine loaded later stays out. */
+const SPINE_TIMEOUT = 2;
+/** _spineScale of the player slot; the enemy slot's scale and the box its model is fitted in (_spineBoundsMaxSize). */
+const PLAYER_SCALE = 0.5, ENEMY_SCALE = 0.375, ENEMY_BOX = [420, 390];
+/** The card name's least size in CSS px (header). */
+export const NAME_MIN_PX = 14;
+const MAX_SIDE = 4;
+const PLAYER_SPINE = /^group_spine\/group_player\/root_(\d)$/, ENEMY_SPINE = /^group_spine\/group_enemy\/root_(\d)$/;
+
+// ---- who is drawn (pure) --------------------------------------------------------------------------------------------
+
+/**
+ * The players the screen draws: the humans of m.public players (in that order), at most four (maintainer decision
+ * 2026-11-28: no AI slot).
+ * @template {VsPlayer} P @param {readonly P[] | null | undefined} players @returns {P[]}
+ */
+export function vsPeople(players) {
+  return (Array.isArray(players) ? players : []).filter((p) => p && p.isBot !== true && typeof p.playerId === 'string').slice(0, MAX_SIDE);
+}
+
+/**
+ * A player's card operator: m.public players[].card (the server's), else the same default the seat card draws (an
+ * older server's view); null without cards.json.
+ * @param {VsPlayer} p @param {{ operators?: unknown } | null | undefined} file data/cards.json @param {unknown} season
+ * @returns {CardEntry | null}
+ */
+export function vsCard(p, file, season) {
+  const ops = /** @type {CardEntry[]} */ (Array.isArray(file?.operators) ? file.operators.filter((o) => o && typeof o.charId === 'string') : []);
+  const id = typeof p.card === 'string' ? p.card : '';
+  return (id && ops.find((o) => o.charId === id)) || defaultCard(cardPool(ops, season), p.playerId);
+}
+
+/**
+ * The enemy side (header): the leader, then the match's 特训敌人 types but 特异 — at most three — each as its enemy of the
+ * season's table. A type the table lacks is left out (test/ui/battle-ready.test.js keeps the table whole).
+ * @param {{ bossId?: unknown, factions?: unknown }} pub m.public
+ * @param {{ boss: (id: string) => { enemyKey?: unknown, name?: unknown } | null | undefined,
+ *   factions?: { types?: Record<string, { name?: unknown, icon?: unknown }> } | null }} gd the page's game data (names localized)
+ * @param {unknown} season
+ * @returns {{ enemy: string, name: string, icon: string, leader: boolean }[]}
+ */
+export function vsEnemyList(pub, gd, season) {
+  const table = vsTypeEnemies(season) || {};
+  /** @type {{ enemy: string, name: string, icon: string, leader: boolean }[]} */
+  const out = [];
+  const boss = typeof pub.bossId === 'string' && pub.bossId ? gd.boss(pub.bossId) : null;
+  if (boss && typeof boss.enemyKey === 'string') out.push({ enemy: boss.enemyKey, name: String(boss.name ?? ''), icon: 'autochess_icon_boss', leader: true });
+  const types = gd.factions?.types || {};
+  for (const k of factionTypes(pub.factions)) {
+    if (k === VS_SKIP_TYPE || !table[k] || out.length >= MAX_SIDE) continue;
+    const ty = types[k] || {};
+    out.push({ enemy: table[k], name: String(ty.name ?? k), icon: typeof ty.icon === 'string' ? ty.icon : '', leader: false });
+  }
+  return out;
+}
+
+// ---- the art --------------------------------------------------------------------------------------------------------
+
+/** The four films with every sprite loaded, null: not (yet). @type {VsFilms | null} */
+let films = null;
+/** @type {Promise<VsFilms | null> | null} */
+let loading = null;
+/** Callers waiting for the art (whenBattleReady). @type {Set<() => void>} */
+const waiting = new Set();
+
+/** @param {string} url @returns {Promise<void>} */
+const loadImg = (url) => new Promise((resolve, reject) => {
+  const im = new Image();
+  im.onload = () => resolve();
+  im.onerror = () => reject(new Error(`load ${url}`));
+  im.src = url;
+});
+
+/** The sprites a film draws (the stripe's tile too). @param {VsFilm} f */
+function spritesOf(f) {
+  /** @type {Set<string>} */
+  const out = new Set();
+  for (const n of f.nodes) {
+    if (n.img?.sprite) out.add(n.img.sprite);
+    if (n.img?.mat === 'm_stripeline') out.add('tex_bg_stripe_repeat');
+  }
+  return out;
+}
+
+/** True when the screen's films and sprites are all in (screens/game.js shows the loading screen alone until then). */
+export const battleReadyArt = () => !!films;
+
+/**
+ * Fetch the films and their sprites once per page (screens/game.js, while the briefing and the draft run). A missing
+ * file never makes the art ready: the loading screen alone covers BATTLE_CHECK then.
+ * @returns {Promise<VsFilms | null>}
+ */
+export function preloadBattleReady() {
+  if (films) return Promise.resolve(films);
+  if (!loading && typeof Image === 'function') {
+    loading = (async () => {
+      await data.load('local');
+      /** @type {Partial<VsFilms>} */
+      const out = {};
+      for (const [k, name] of /** @type {[keyof VsFilms, string][]} */ (Object.entries(FILMS))) {
+        const url = localAsset(VS_GROUP, name);
+        if (!url) return null;
+        const f = /** @type {VsFilm} */ (await (await fetch(url)).json());
+        if (f?.version !== 1) return null;
+        out[k] = f;
+      }
+      const all = /** @type {VsFilms} */ (out);
+      const names = new Set(Object.values(all).flatMap((f) => [...spritesOf(f)]));
+      await Promise.all([...names].map((n) => {
+        const u = localAsset(VS_GROUP, n);
+        return u ? loadImg(u) : Promise.reject(new Error(`no ${n}`));
+      }));
+      films = all;
+      for (const fn of [...waiting]) fn();
+      waiting.clear();
+      return all;
+    })().catch((err) => { console.warn('[battle-ready] art not loaded', err); loading = null; return null; });
+  }
+  return loading || Promise.resolve(null);
+}
+
+/**
+ * Call `fn` once the art is in (at once when it is); returns the unsubscribe — screens/game.js waits this way inside
+ * BATTLE_CHECK, as for ui/protocolBoot.js whenBootArt.
+ * @param {() => void} fn
+ */
+export function whenBattleReady(fn) {
+  if (films) { fn(); return () => {}; }
+  waiting.add(fn);
+  void preloadBattleReady();
+  return () => { waiting.delete(fn); };
+}
+
+// ---- drawing --------------------------------------------------------------------------------------------------------
+
+/** @param {number[]} c @param {number} [a] */
+const rgba = (c, a = 1) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${+((c[3] ?? 1) * a).toFixed(4)})`;
+/** @param {number[]} c */
+const rgb = (c) => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
+/** @param {number[]} c */
+const isWhite = (c) => c[0] > 0.98 && c[1] > 0.98 && c[2] > 0.98;
+/** @param {number} v @param {number} [lo] @param {number} [hi] */
+const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+/** @param {string} p */
+const parentOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+
+/**
+ * One node's Image / RawImage / Text, under its children: what the prefab and its material say; the shader layers in
+ * CSS (header). Static styles once, the colour's per-frame part through a setter.
+ * @param {VsNode} n @param {HTMLDivElement} layer @param {(name: string) => string | null} sprite
+ * @returns {null | ((c: number[], fx: number | undefined) => void)}
+ */
+function paintOf(n, layer, sprite) {
+  const st = layer.style;
+  const set = setter(layer);
+  const raw = n.raw, img = n.img;
+  if (raw) { // a Spine slot's light column (spine_fx_behind / _front: sweep_03 × alphamask_01 ×20, offset.y sweeps it)
+    layer.className = 'vsr__i vsr__i--fx';
+    const k = raw.mat === 'spine_fx_front' ? 0.45 : 0.85;
+    st.opacity = String(+((raw.color[3] ?? 1) * k).toFixed(3));
+    return (_c, fx) => {
+      const band = clamp((((fx ?? -0.4) + 0.4) / 1.132) * 100, 0, 100);
+      set('background', `linear-gradient(to top,rgba(73,214,176,0) 0%,rgba(73,214,176,.55) ${Math.max(0, band - 35).toFixed(1)}%,`
+        + `rgba(160,255,225,.95) ${band.toFixed(1)}%,rgba(73,214,176,0) ${Math.min(100, band + 6).toFixed(1)}%),`
+        + 'repeating-linear-gradient(to top,rgba(73,214,176,.18) 0 2px,transparent 2px 5px)');
+    };
+  }
+  if (!img) return null;
+  const url = img.sprite ? sprite(img.sprite) : null;
+  const pic = url ? `url("${url}")` : '';
+  /** @param {string} u @param {number[]} c */
+  const tint = (u, c) => { st.webkitMaskImage = st.maskImage = u; st.webkitMaskSize = st.maskSize = '100% 100%'; set('backgroundColor', rgb(c)); };
+  layer.className = 'vsr__i';
+  switch (img.mat) {
+    case 'm_wipe_black_matte': // the dissolve wipe as a plain fade
+      st.background = '#000';
+      return (c) => set('opacity', String(c[3]));
+    case 'm_stripeline': { // tex_bg_stripe_repeat tiled (12 × 296 units)
+      const tile = sprite('tex_bg_stripe_repeat');
+      if (tile) { st.backgroundImage = `url("${tile}")`; st.backgroundSize = '12px 296px'; st.backgroundRepeat = 'repeat-x'; }
+      return (c) => set('opacity', String(+clamp(c[3] * 1.6).toFixed(4)));
+    }
+    case 'm_terrain_1': // the contour map in the material's teal; the vertex colour drives only the dissolve
+      if (pic) tint(pic, [0.094, 0.737, 0.588]);
+      st.opacity = '0.62';
+      return null;
+    case 'm_wipe_circle_big': // tex_bg_mask's profile round the circle: a soft teal band
+      return (c) => {
+        const k = c[3] / 0.12;
+        set('background', `radial-gradient(circle closest-side,transparent 61%,rgba(24,188,150,${+(0.2 * k).toFixed(3)}) 63%,`
+          + `rgba(24,188,150,${+(0.34 * k).toFixed(3)}) 70%,rgba(24,188,150,${+(0.16 * k).toFixed(3)}) 74.5%,transparent 76%)`);
+      };
+    case 'm_wipe_circle': // a burst ring's outer band: a thin circle line
+      st.borderRadius = '50%';
+      return (c) => { set('boxShadow', `inset 0 0 0 1.4px ${rgba(c)}`); /* the colour's own alpha too: a faint line */ set('opacity', String(+clamp(c[3] * 4).toFixed(4))); };
+    case 'chain_line': // the line out of a chain dot, fading (basicmask_02; vertex G = the dissolve threshold)
+      st.background = 'linear-gradient(to left,rgba(73,214,176,.85),rgba(73,214,176,.35) 55%,rgba(73,214,176,0))';
+      return (c) => set('opacity', String(+clamp((1 - c[1]) * 2).toFixed(4)));
+    case 'chain_line_fx':
+      st.background = 'linear-gradient(to left,rgba(120,240,210,.35),rgba(73,214,176,0) 70%)';
+      layer.classList.add('vsr__i--add');
+      return (c) => set('opacity', String(+clamp((1 - c[1]) * 2).toFixed(4)));
+    case 'm_wipe_circle_polar': // bg_ring through a polar wipe: whole, at the colour's alpha
+    case 'm_wipe_rhodes':
+      if (pic) st.backgroundImage = pic;
+      return (c) => set('opacity', String(+c[3].toFixed(4)));
+    case 'm_wipe_rhodes_glow': case 'm_wipe_rhodes_outline':
+      if (pic) st.backgroundImage = pic;
+      layer.classList.add('vsr__i--add');
+      return (c) => set('opacity', String(+c[3].toFixed(4)));
+    case 'm_wipe_out_glow': // an expanding outer band in the material's teal
+      layer.classList.add('vsr__i--add');
+      return (c) => set('background', `radial-gradient(circle closest-side,transparent 48%,rgba(0,199,137,${+(0.5 * c[3]).toFixed(3)}) 58%,`
+        + `rgba(0,199,137,${+(0.2 * c[3]).toFixed(3)}) 66%,transparent 72%)`);
+    case 'm_wipe_rhodes_add': case 'm_add': case 'm_add2':
+      layer.classList.add('vsr__i--add');
+      return (c) => {
+        if (pic && isWhite(c)) set('backgroundImage', pic); else if (pic) tint(pic, c);
+        set('opacity', String(+c[3].toFixed(4)));
+      };
+    default:
+      if (!pic) {
+        if (/(avatar_holder|icon_enemy)$/.test(n.p)) return null; // filled by the screen (the avatar, the type icon)
+        return (c) => set('background', rgba(c));
+      }
+      if (img.type === 2) { st.backgroundImage = pic; st.backgroundRepeat = 'repeat'; st.backgroundSize = 'auto'; }
+      return (c) => {
+        if (img.type !== 2) { if (isWhite(c)) set('backgroundImage', pic); else tint(pic, c); }
+        set('opacity', String(+c[3].toFixed(4)));
+      };
+  }
+}
+
+/**
+ * One laid-out node.
+ * @typedef {{ n: VsNode, el: HTMLDivElement, layer: HTMLDivElement | null, set: (k: StyleKey, v: string) => void,
+ *   paint: null | ((c: number[], fx: number | undefined) => void), kids: VsRec[], x: number, y: number, w: number, h: number }} VsRec
+ */
+
+/**
+ * One prefab instance as nested divs under `host`; update(t, pw, ph, ox, oy) lays it out at clip second t in a parent
+ * box pw × ph whose top left is (ox, oy) on the stage, and keeps each node's stage box (x, y, w, h).
+ * @param {VsFilm} film @param {HTMLElement} host @param {(name: string) => string | null} sprite
+ * @param {{ clip?: string, loops?: { clip: string, prefix: string, period: number }[], hide?: (p: string) => boolean,
+ *   flat?: (p: string) => boolean, text?: (p: string) => string | null, nameMin?: () => number,
+ *   box?: (p: string, r: { left: number, top: number, w: number, h: number }) => { left: number, top: number, w: number, h: number } | null }} [opts]
+ */
+function instance(film, host, sprite, opts = {}) {
+  /** @type {Map<string, VsRec>} */
+  const byPath = new Map();
+  /** @type {VsRec[]} */
+  const roots = [];
+  for (const n of film.nodes) {
+    const el = document.createElement('div');
+    el.className = 'vsr__n';
+    el.dataset.p = n.p || '<root>';
+    let layer = null, paint = null;
+    if (n.img || n.raw) {
+      layer = document.createElement('div');
+      paint = paintOf(n, layer, sprite);
+      el.append(layer);
+    } else if (n.text) {
+      layer = document.createElement('div');
+      layer.className = 'vsr__t';
+      const tx = n.text;
+      layer.style.justifyContent = ['flex-start', 'center', 'flex-end'][tx.align % 3];
+      layer.style.color = rgba(tx.color);
+      layer.style.fontSize = `${tx.size}px`;
+      layer.textContent = opts.text?.(n.p) ?? '';
+      if (n.p.endsWith('text_title')) layer.classList.add('vsr__t--title');
+      el.append(layer);
+    }
+    /** @type {VsRec} */
+    const rec = { n, el, layer, set: setter(el), paint, kids: [], x: 0, y: 0, w: 0, h: 0 };
+    const parent = n.p ? byPath.get(parentOf(n.p)) : null;
+    if (parent) { parent.kids.push(rec); parent.el.append(el); } else { roots.push(rec); host.append(el); }
+    byPath.set(n.p, rec);
+  }
+  const clip = opts.clip ? film.clips[opts.clip] : null;
+  const rotCurves = (clip?.curves || []).filter((c) => c.a === 'rotation');
+  const curves = (clip?.curves || []).filter((c) => c.a !== 'rotation');
+  /** @type {{ curves: ClipCurve[], prefix: string, period: number }[]} */
+  const loops = (opts.loops || []).map((l) => ({ curves: film.clips[l.clip]?.curves || [], prefix: l.prefix, period: l.period }));
+  /** @param {number} a @returns {(v: KeyValue | null) => number | null} */
+  const axis = (a) => (v) => (Array.isArray(v) ? v[a] : v);
+
+  /**
+   * @param {VsRec} rec @param {number} pw @param {number} ph @param {number} ox @param {number} oy
+   * @param {Map<string, ClipValues>} a @param {Map<string, number>} rot
+   */
+  function layout(rec, pw, ph, ox, oy, a, rot) {
+    const n = rec.n;
+    const o = /** @type {ClipValues} */ (a.get(n.p) || {});
+    const active = (o.m_IsActive !== undefined ? o.m_IsActive > 0.5 : n.active) && !opts.hide?.(n.p);
+    rec.set('display', active ? '' : 'none');
+    if (!active) return;
+    let r = rectOf(n, pw, ph, o);
+    r = opts.box?.(n.p, r) || r;
+    rec.set('left', `${r.left}px`); rec.set('top', `${r.top}px`); rec.set('width', `${r.w}px`); rec.set('height', `${r.h}px`);
+    rec.x = ox + r.left; rec.y = oy + r.top; rec.w = r.w; rec.h = r.h;
+    const sc = o.scale || n.scale || [1, 1];
+    const deg = rot.has(n.p) ? /** @type {number} */ (rot.get(n.p)) : n.rot ? (2 * Math.atan2(n.rot[2], n.rot[3]) * 180) / Math.PI : 0;
+    /** @type {string[]} */
+    const tf = [];
+    if (Math.abs(deg) > 1e-3) tf.push(`rotate(${(-deg).toFixed(3)}deg)`);
+    if (!opts.flat?.(n.p) && (Math.abs(sc[0] - 1) > 1e-4 || Math.abs(sc[1] - 1) > 1e-4)) tf.push(`scale(${+sc[0].toFixed(4)},${+sc[1].toFixed(4)})`);
+    rec.set('transformOrigin', `${n.piv[0] * 100}% ${(1 - n.piv[1]) * 100}%`);
+    rec.set('transform', tf.join(' '));
+    const cg = o.m_Alpha ?? n.alpha;
+    rec.set('opacity', cg === undefined ? '' : String(+clamp(cg).toFixed(4)));
+    if (rec.paint) {
+      const c = /** @type {number[]} */ ((n.img || n.raw)?.color || [1, 1, 1, 1]);
+      rec.paint([o['m_Color.r'] ?? c[0], o['m_Color.g'] ?? c[1], o['m_Color.b'] ?? c[2], o['m_Color.a'] ?? c[3]], o['_textureProperty1.offset.y']);
+    }
+    if (n.text && rec.layer) { // the card name's least size (header): grown upwards, the box widening away from its side
+      const min = opts.nameMin?.() ?? 0;
+      const big = n.p.endsWith('/text_name') && n.text.size < min;
+      const fs = big ? min : n.text.size;
+      const ls = rec.layer.style;
+      if (ls.fontSize !== `${fs}px`) {
+        ls.fontSize = `${fs}px`;
+        if (big) {
+          const lh = fs * 1.45, up = (fs - n.text.size) / 2;
+          Object.assign(ls, { lineHeight: '1.45', inset: 'auto 0', top: `calc(50% - ${lh / 2 + up}px)`, height: `${lh}px`, minWidth: '100%', width: 'max-content' });
+          if (n.text.align % 3 === 2) { ls.left = 'auto'; ls.right = '0'; } else ls.right = 'auto';
+        } else Object.assign(ls, { lineHeight: '', inset: '', top: '', height: '', minWidth: '', width: '', left: '', right: '' });
+      }
+    }
+    for (const k of rec.kids) layout(k, r.w, r.h, rec.x, rec.y, a, rot);
+  }
+
+  return {
+    byPath,
+    /** @param {number} t clip second @param {number} pw @param {number} ph @param {number} ox @param {number} oy @param {number} [tl] the loops' second */
+    update(t, pw, ph, ox, oy, tl = t) {
+      const a = sampleClip(curves, Math.max(0, t));
+      for (const l of loops) {
+        const lt = ((tl % l.period) + l.period) % l.period;
+        for (const [p, v] of sampleClip(l.curves, lt)) a.set(l.prefix + p, { ...a.get(l.prefix + p), ...v });
+      }
+      /** @type {Map<string, number>} */
+      const rot = new Map();
+      for (const c of rotCurves) {
+        const z = evalCurve(/** @type {CurveKey[]} */ (c.k), Math.max(0, t), axis(2)), w = evalCurve(/** @type {CurveKey[]} */ (c.k), Math.max(0, t), axis(3));
+        rot.set(c.p, (2 * Math.atan2(z, w) * 180) / Math.PI);
+      }
+      for (const r of roots) layout(r, pw, ph, ox, oy, a, rot);
+    },
+    /** Only the loops' nodes, once the clip is over (the dots of 正在连接). @param {number} tl */
+    loop(tl) {
+      for (const l of loops) {
+        const lt = ((tl % l.period) + l.period) % l.period;
+        for (const [p, v] of sampleClip(l.curves, lt)) {
+          const rec = byPath.get(l.prefix + p);
+          if (rec && v.m_IsActive !== undefined) rec.set('display', v.m_IsActive > 0.5 ? '' : 'none');
+        }
+      }
+    },
+  };
+}
+
+/**
+ * The screen mounted in `host`: render(t) shows second t of it (clips and Spine placement; the Spine models advance by
+ * tick(dt)), destroy() takes it down. Spine loading starts at once (the 2 s window, header).
+ * @param {HTMLElement} host @param {VsFilms} f @param {VsModel} model
+ * @param {{ skin?: (p: VsPerson, base: VsSpine) => VsSpine | null }} [opts]
+ */
+export function mountBattleReady(host, f, model, opts = {}) {
+  const sprite = (/** @type {string} */ name) => localAsset(VS_GROUP, name);
+  const stage = document.createElement('div');
+  stage.className = 'vsr__stage';
+  host.append(stage);
+  let fit = canvasFit(1, 1);
+  const texts = { 'group_title/text_title': t('协议启动！'), 'root_connect/text_connect': t('正在连接') };
+  // 正在连接: HorizontalLayoutGroup (padding 26 / 26, MiddleRight) + ContentSizeFitter — 26 + the text + the dots' 20 + 26
+  let connectW = 0;
+  /** @type {HTMLElement | null} */
+  let connectText = null;
+  const box = (/** @type {string} */ p, /** @type {{ left: number, top: number, w: number, h: number }} */ r) => {
+    if (!p.startsWith('root_connect')) return null;
+    if (!connectW && connectText) connectW = connectText.scrollWidth;
+    if (p === 'root_connect') { const w = 26 + connectW + 20 + 26; return { ...r, left: r.left + r.w - w, w }; }
+    if (p === 'root_connect/text_connect') return { left: 26, top: (80 - 44) / 2, w: connectW, h: 44 };
+    if (p === 'root_connect/root_point') return { left: 26 + connectW, top: (80 - 44) / 2, w: 20, h: 44 };
+    return null;
+  };
+  const main = instance(f.state, stage, sprite, {
+    clip: 'autochess_ready_entry', loops: [{ clip: 'autochess_ready_connect_loop', prefix: 'root_connect/root_point/', period: 2 }],
+    box, text: (p) => texts[/** @type {keyof typeof texts} */ (p)] ?? null,
+    // the slots past the side's count stay empty; the enemy slots' x −1 is the Spine's own (the light columns are symmetric)
+    hide: (p) => {
+      const m = PLAYER_SPINE.exec(p) || ENEMY_SPINE.exec(p);
+      return !!m && (p.includes('player') ? model.people.length : model.enemies.length) < Number(m[1]);
+    },
+    flat: (p) => ENEMY_SPINE.test(p),
+  });
+  connectText = /** @type {VsRec} */ (main.byPath.get('root_connect/text_connect')).layer;
+  if (connectText) connectText.style.width = 'max-content';
+  // the text's width once the page font is in (measured in units: the stage's scale is a transform)
+  void document.fonts?.ready.then(() => { connectW = 0; settled = false; lastT = -1; });
+  const el = (/** @type {string} */ p) => /** @type {VsRec} */ (main.byPath.get(p)).el;
+  const slotAt = (/** @type {number} */ i) => SLOT_AT + i * SLOT_STEP;
+
+  // name cards: the lists' VerticalLayoutGroup (padding top 21, left 5 for the players, spacing −1), cards 206 × 60
+  const cards = [...model.people.map((p, i) => ({ side: 'p', i, name: p.name, pic: p.avatar })),
+    ...model.enemies.map((e, i) => ({ side: 'e', i, name: e.name, pic: e.icon }))].map((c) => {
+    const list = el(c.side === 'p' ? 'group_name_card/group_player' : 'group_name_card/group_enemy');
+    const left = c.side === 'p';
+    const cell = { left: left ? 5 : 0, top: 21 + c.i * 59, w: 206, h: 60 };
+    const inst = instance(f.card, list, sprite, {
+      box: (p) => (p ? null : cell), // the root's rect is the layout group's cell, whatever its own RectTransform says
+      clip: 'autochess_show_name_card', hide: (p) => (left ? p.startsWith('group_right') : p.startsWith('group_left')),
+      text: (p) => (p.endsWith('/text_name') ? c.name : null), nameMin: () => NAME_MIN_PX / fit.s,
+    });
+    const root = /** @type {VsRec} */ (inst.byPath.get(''));
+    root.el.dataset.card = `${c.side}${c.i + 1}`;
+    const holder = /** @type {VsRec} */ (inst.byPath.get(left ? 'group_left/player_avatar_holder' : 'group_right/icon_enemy'));
+    if (c.pic) {
+      const pic = document.createElement('i');
+      pic.className = left ? 'vsr__avatar' : 'vsr__icon';
+      pic.style.backgroundImage = `url("${c.pic}")`;
+      holder.el.append(pic);
+    }
+    return { ...c, inst, root };
+  });
+
+  // Spine slots: the item prefab in root_1…4, the light columns around one canvas (behind < Spine < front)
+  const gs = el('group_spine');
+  /** @type {{ side: 'p' | 'e', i: number, rootP: string, inst: ReturnType<typeof instance>, entry: VsSpine | null,
+   *   spine: any, k: number }[]} */ // any: a pixi-spine Spine (a classic-script global without types)
+  const slots = [...model.people.map((p, i) => ({ side: /** @type {'p'} */ ('p'), i, entry: p.spine ? (opts.skin?.(p, p.spine) || p.spine) : null })),
+    ...model.enemies.map((e, i) => ({ side: /** @type {'e'} */ ('e'), i, entry: e.spine }))].map((s) => {
+    const rootP = `group_spine/${s.side === 'p' ? 'group_player' : 'group_enemy'}/root_${s.i + 1}`;
+    const inst = instance(s.side === 'p' ? f.player : f.enemy, el(rootP), sprite, { clip: 'autochess_show_spine' });
+    /** @type {VsRec} */ (inst.byPath.get('root_fx_behind')).el.style.zIndex = '0';
+    /** @type {VsRec} */ (inst.byPath.get('root_fx_front')).el.style.zIndex = '2';
+    return { ...s, rootP, inst, spine: null, k: 1 };
+  });
+  /** @type {any} */ // any: the PIXI.Application of the classic-script global
+  let app = null;
+  let dead = false;
+  const opened = performance.now();
+  const cv = document.createElement('canvas');
+  cv.className = 'vsr__spine';
+  gs.append(cv);
+  void ensurePixi().then(async (P) => {
+    if (dead) return;
+    app = new P.Application({ view: cv, width: 1, height: 1, backgroundAlpha: 0, antialias: true, autoStart: false,
+      resolution: Math.min(2, globalThis.devicePixelRatio || 1), autoDensity: false });
+    await Promise.all(slots.map(async (s) => {
+      if (!s.entry) return;
+      try {
+        const sd = await loadSpineData(s.entry);
+        if (dead || !app || performance.now() - opened > SPINE_TIMEOUT * 1000) return; // _spineLoadTimeout: the slot stays empty
+        const sp = new P.spine.Spine(sd);
+        sp.autoUpdate = false;
+        const want = s.entry.anims?.idle;
+        const idle = typeof want === 'string' ? want : 'Idle';
+        const name = sd.animations.some((/** @type {{ name: string }} */ a) => a.name === idle) ? idle : sd.animations[0]?.name;
+        if (name) sp.state.setAnimation(0, name, true);
+        sp.update(0.5 + s.i * 0.37); // the slots out of step
+        const b = sp.getLocalBounds();
+        let k = s.side === 'p' ? PLAYER_SCALE : ENEMY_SCALE;
+        if (s.side === 'e' && b.width > 0 && b.height > 0) k *= Math.min(1, ENEMY_BOX[0] / (b.width * k), ENEMY_BOX[1] / (b.height * k));
+        s.k = k;
+        s.spine = sp;
+      } catch (err) { console.warn('[battle-ready] spine', s.entry.skel, err); }
+    }));
+    if (dead || !app) return;
+    // draw order: the players left to right, the enemies with the leader (root_1) in front
+    for (const s of slots) if (s.spine && s.side === 'p') app.stage.addChild(s.spine);
+    for (const s of [...slots].reverse()) if (s.spine && s.side === 'e') app.stage.addChild(s.spine);
+    lastT = -1; // place them on the next frame
+  }).catch((err) => console.warn('[battle-ready] no Spine', err));
+
+  let vw = 0, vh = 0, lastT = -1, settled = false;
+  return {
+    /** @param {number} t the screen's second */
+    render(t) {
+      const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight;
+      const resized = w !== vw || h !== vh;
+      if (resized) {
+        vw = w; vh = h; fit = canvasFit(w, h, f.state.canvas);
+        stage.style.width = `${fit.w}px`; stage.style.height = `${fit.h}px`; stage.style.transform = `scale(${fit.s})`;
+        settled = false;
+      }
+      if (settled && t >= VS_END && lastT >= VS_END) { main.loop(t); return; }
+      main.update(Math.min(t, VS_END), fit.w, fit.h, 0, 0, t);
+      for (const c of cards) {
+        const g = /** @type {VsRec} */ (main.byPath.get(c.side === 'p' ? 'group_name_card/group_player' : 'group_name_card/group_enemy'));
+        c.root.set('visibility', t >= slotAt(c.i) ? '' : 'hidden');
+        c.inst.update(Math.min(t, VS_END) - slotAt(c.i), g.w, g.h, g.x, g.y);
+      }
+      const gsr = /** @type {VsRec} */ (main.byPath.get('group_spine'));
+      if (resized || lastT < 0) {
+        Object.assign(cv.style, { left: `${-gsr.x}px`, top: `${-gsr.y}px`, width: `${fit.w}px`, height: `${fit.h}px` });
+        app?.renderer.resize(vw, vh);
+      }
+      for (const s of slots) {
+        const r = /** @type {VsRec} */ (main.byPath.get(s.rootP));
+        const on = t >= slotAt(s.i);
+        /** @type {VsRec} */ (s.inst.byPath.get('')).set('visibility', on ? '' : 'hidden');
+        s.inst.update(Math.min(t, VS_END) - slotAt(s.i), r.w, r.h, r.x, r.y);
+        if (!s.spine) continue;
+        const rs = /** @type {VsRec} */ (s.inst.byPath.get('root_spine'));
+        const o = sampleClip(/** @type {VsFilm} */ (s.side === 'p' ? f.player : f.enemy).clips.autochess_show_spine.curves, Math.max(0, Math.min(t, VS_END) - slotAt(s.i))).get('root_spine') || {};
+        const sc = o.scale || [1, 1];
+        const a = o.m_Alpha ?? 1;
+        s.spine.visible = on;
+        s.spine.alpha = on ? clamp(a) : 0;
+        // root_spine's pivot (bottom centre) is the feet; the enemy roots' x −1 turns the model to face left
+        const px = (rs.x + rs.w * rs.n.piv[0]) * fit.s, py = (rs.y + rs.h * (1 - rs.n.piv[1])) * fit.s;
+        s.spine.position.set(px, py);
+        s.spine.scale.set((s.side === 'e' ? -1 : 1) * sc[0] * s.k * fit.s, sc[1] * s.k * fit.s);
+      }
+      if (t >= VS_END) settled = true;
+      lastT = t;
+    },
+    /** Advance the Spine models and draw them. @param {number} dt seconds */
+    tick(dt) {
+      if (!app) return;
+      for (const s of slots) if (s.spine) s.spine.update(dt);
+      app.render();
+    },
+    destroy() {
+      dead = true;
+      try { app?.destroy(false, { children: true, texture: false, baseTexture: false }); } catch { /* gone with the page */ }
+      app = null;
+      stage.remove();
+      cv.remove();
+    },
+  };
+}
+
+// ---- the component --------------------------------------------------------------------------------------------------
+
+/**
+ * What the screen draws for this match (header), from the page's data.
+ * @param {readonly VsPlayer[]} players m.public players (sorted) @param {{ bossId?: unknown, factions?: unknown }} pub
+ * @param {Parameters<typeof vsEnemyList>[1] & { m?: unknown }} gd @param {unknown} season
+ * @returns {VsModel}
+ */
+export function battleReadyModel(players, pub, gd, season) {
+  const m = gd.m ?? data.get('assets');
+  const local = data.get('local');
+  const file = /** @type {{ operators?: unknown } | null} */ (data.get('cards'));
+  const people = vsPeople(players).map((p) => {
+    const card = vsCard(p, file, season);
+    const body = card ? card.body || card.charId : null;
+    return { playerId: /** @type {string} */ (p.playerId), name: String(playerName(p.name) ?? ''),
+      avatar: card ? avatarUrl(m, card.assets.avatar) : null,
+      spine: body ? /** @type {VsSpine | null} */ (spineEntry(m, body)) : null,
+      skinId: card && p.skins && typeof p.skins === 'object' ? /** @type {Record<string, unknown>} */ (p.skins)[card.charId] : null, body };
+  });
+  const enemies = vsEnemyList(pub, gd, season).map((e) => ({
+    name: e.name, leader: e.leader, icon: e.icon ? localAsset(VS_ICONS, e.icon) : null,
+    spine: /** @type {VsSpine | null} */ (spineEntry(m, e.enemy, { local })),
+  }));
+  return { people, enemies };
+}
+
+/** The skin gate this screen asks (render/skin-gate.js), made on first use. @type {ReturnType<typeof pageSkinGate> | null} */
+let skinGate = null;
+
+/**
+ * 「协议启动！」 VS. `leaving` fades it out (screens/game.js keeps it mounted BOOT_LEAVE_MS meanwhile).
+ * @param {{ players: readonly VsPlayer[], pub: { bossId?: unknown, factions?: unknown }, gd: Parameters<typeof battleReadyModel>[2],
+ *   season: unknown, myId?: unknown, leaving?: boolean }} props
+ */
+export function BattleReady({ players, pub, gd, season, myId = null, leaving = false }) {
+  const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
+  useEffect(() => {
+    const host = ref.current;
+    if (!host || !films) return undefined;
+    const model = battleReadyModel(players, pub, gd, season);
+    skinGate = skinGate || pageSkinGate(() => settingsStore.get().otherSkins !== false);
+    const gate = skinGate;
+    gate.scene();
+    const scene = mountBattleReady(host, films, model, {
+      skin: (p, base) => {
+        const rec = /** @type {VsPerson & { skinId?: unknown, body?: string | null }} */ (p);
+        if (typeof rec.skinId !== 'string' || !rec.skinId) return null;
+        const got = gate.model({ skin: rec.skinId, side: 'ally', ownerId: p.playerId, mine: p.playerId === myId, spine: rec.body, defId: rec.body }, () => base);
+        return /** @type {VsSpine | null} */ (got?.front ?? null);
+      },
+    });
+    const still = reducedMotion();
+    const t0 = performance.now();
+    let last = t0, raf = 0;
+    const frame = (/** @type {number} */ now) => {
+      const t = still ? VS_END : (now - t0) / 1000;
+      scene.render(t);
+      scene.tick(Math.min(0.05, (now - last) / 1000));
+      last = now;
+      raf = requestAnimationFrame(frame);
+    };
+    scene.render(still ? VS_END : 0);
+    host.dataset.ready = '1';
+    raf = requestAnimationFrame(frame);
+    return () => { cancelAnimationFrame(raf); scene.destroy(); };
+  }, []);
+  return html`<div ref=${ref} class=${'vsr' + (leaving ? ' is-leaving' : '')} role="status" aria-live="polite" aria-label=${t('协议启动！')}
+    data-testid="battle-ready"></div>`;
+}

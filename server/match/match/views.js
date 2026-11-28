@@ -249,6 +249,8 @@ export class MatchViews {
         // operator skins (docs/rules/upstream.md 「오퍼레이터 스킨」): PUBLIC — how teammates see this player's outfits
         // (a seat card, a unit whose UnitInfo they re-read); omitted when empty
         ...(ps.skins && Object.keys(ps.skins).length ? { skins: ps.skins } : {}),
+        // 名片干员 (PlayerState.card): PUBLIC — the operator the 协议启动！ screen draws for a human player; omitted for bots
+        ...(ps.card ? { card: ps.card } : {}),
       })),
       fields: this.fields.map((f) => {
         /** @type {{ fieldId: string, kind: string, players: string[], live: boolean, battleId?: string | null, surrendering?: true, surrenderVote?: Record<string, unknown>, progress?: Record<string, unknown> }} */

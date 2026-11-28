@@ -138,7 +138,8 @@ import { PlayerDiy, DiyStock } from './player/diy.js';
 export class PlayerState {
   /**
    * @param {import('./Match.js').Match} m owning match
-   * @param {{ seat: number, playerId: string, name: string, isBot: boolean, connected: boolean, loadout?: any, ops?: any, notOwned?: any, diy?: any, skins?: any }} seat
+   * @param {{ seat: number, playerId: string, name: string, isBot: boolean, connected: boolean, loadout?: unknown, ops?: unknown,
+   *   notOwned?: unknown, diy?: unknown, skins?: unknown, card?: string | null }} seat (checked by the setters below)
    */
   constructor(m, seat) {
     this.m = m;
@@ -197,6 +198,11 @@ export class PlayerState {
      */
     this.skins = /** @type {Readonly<Record<string, string>>} */ (Object.freeze({}));
     if (!this.isBot && seat.skins) this.setSkins(seat.skins);
+    /**
+     * 名片干员 (server/lobby.js 「名片干员」): the operator of the human's seat card (the default one when none was picked),
+     * null for a bot or a match made without one. PUBLIC (m.public players[].card, the 协议启动！ screen); display only.
+     */
+    this.card = !this.isBot && typeof seat.card === 'string' && seat.card ? seat.card : null;
     /**
      * the 调度中心: its level and upgrade price, the cards on sale (display order; `kinds` the kind of every position,
      * empty ones included, `layout` an older state's counts: player/economy.js _shopKinds), the freeze, free refreshes

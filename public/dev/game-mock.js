@@ -401,6 +401,16 @@ function setPhase(phase, variant) {
       pub.round = 0; pub.deadline = Date.now() + 3000;
       // ?variant=auto: on to round 1's ROUND_START in place after the 3 s (the loading screen, then game_start_dialog)
       if (VARIANTS.has('auto')) setTimeout(() => { S.pub.phase = PHASE.ROUND_START; S.pub.round = 1; S.pub.deadline = Date.now() + 2000; pushPublic(); }, 3000);
+      // ?season=act3autochess&variant=vs4: the 规程 VS screen (ui/battleReady.js) in the state of the official bright
+      // capture — four Doctors with their card operators (players[].card), the leader 假想敌：械 and 持续·频次·隐匿;
+      // vslong: every name at the 12-character limit
+      if (VARIANTS.has('vs4') || VARIANTS.has('vslong')) {
+        const cards = ['char_002_amiya', 'char_291_aglina', 'char_103_angel', 'char_2025_shu'];
+        const long = ['닥터청록하늘아래푸른숲길', '눈꽃이내리는겨울밤의끝', 'ABCDEFGHIJKL', 'WWWWWWWWWWWW'];
+        pub.players.forEach((p, i) => { p.isBot = false; p.card = cards[i]; if (VARIANTS.has('vslong')) p.name = long[i]; });
+        pub.bossId = 'boss_11';
+        pub.factions = ['DOT', 'TIMES', 'INVISIBLE', 'SPECIAL'];
+      }
       break;
     case PHASE.ROUND_START: // local patch: the round-start banner (ui/phaseArt.js) — round 3, the round's income credited
       pub.round = 3; pub.deadline = Date.now() + 2000;
