@@ -30,8 +30,11 @@
 .gtop--pf .gtop__center > :not(.gtop__band--pf) { position: relative; z-index: 1; }
 
 /* ---- the countdown (panel_countdown) and, on it, the ready button (panel_prep_ready) where both roots meet
-   (ui/prefab/hud.js cornerOffset). The countdown's root is a point, so its drawn union is the box. ---- */
-.gtop__clock--pf { position: relative; align-items: flex-start; }
+   (ui/prefab/hud.js cornerOffset). The countdown's root is a point, so its drawn union is the box. Its corner is the
+   HUD layer's top right corner: the official holder (the battle page's panel_countdown) stretches over the page and the
+   theme's auto_chess_countdown_view hangs from its top right at (0, 0) — .gtop's padding (.2rem top, .3rem right,
+   screens/game.css) taken back, as the band does (css/hud-art.css). ---- */
+.gtop__clock--pf { position: relative; align-items: flex-start; margin: -.2rem -.3rem 0 0; }
 .pfclock { display: block; line-height: 0; }
 .readywrap.readywrap--pf { position: absolute; left: var(--pf-rx, 0); top: var(--pf-ry, 100%); z-index: 3; align-items: flex-start; }
 .readybtn.readybtn--pf, .gm.has-hud-art .readybtn.readybtn--pf {

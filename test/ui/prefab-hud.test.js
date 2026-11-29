@@ -296,6 +296,27 @@ describe('规程 HUD bindings', () => {
     // tv box: x −100…0, y −40…40 (y down); button: x −70…−10, y 40…60 → offset (30, 80) units in the HUD unit
     assert.deepEqual(cornerOffset(pack), { x: 'calc(0.3rem * var(--pf-k, 1.5))', y: 'calc(0.8rem * var(--pf-k, 1.5))' });
   });
+
+  test('the theme countdown hangs from the HUD layer\'s top right corner: the top bar\'s padding is taken back', () => {
+    // a maintainer report: the countdown stood .2rem / .3rem off the corner (.gtop's padding), where the official
+    // holder stretches over the page and the view hangs from its top right at (0, 0)
+    const strip = (/** @type {string} */ s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
+    const block = (/** @type {string} */ text, /** @type {string} */ sel) => {
+      const m = [...strip(text).matchAll(/([^{}]+)\{([^}]*)\}/g)].find((r) => r[1].split(',').map((x) => x.trim()).includes(sel));
+      return m ? m[2] : '';
+    };
+    const four = (/** @type {string} */ decl, /** @type {string} */ v) => {
+      const parts = (v.match(new RegExp(`(?:^|;)\\s*${decl}\\s*:\\s*([^;]+)`)) || [])[1]?.trim().split(/\s+/) || [];
+      const [t, r = t, b = t, l = r] = parts;
+      return { t, r, b, l };
+    };
+    const pad = four('padding', block(readFileSync(new URL('../../public/css/screens/game.css', import.meta.url), 'utf8'), '.gtop'));
+    const margin = four('margin', block(readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8'), '.gtop__clock--pf'));
+    const neg = (/** @type {string|undefined} */ v) => (v == null ? null : v === '0' ? '0' : v.startsWith('-') ? v.slice(1) : `-${v}`);
+    assert.ok(pad.t && pad.r, 'screens/game.css still pads .gtop');
+    assert.equal(neg(margin.t), pad.t, '.gtop__clock--pf takes back .gtop\'s top padding (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 자리)');
+    assert.equal(neg(margin.r), pad.r, '.gtop__clock--pf takes back .gtop\'s right padding (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 자리)');
+  });
 });
 
 describe('clip playback and banners', () => {
@@ -643,6 +664,10 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
       const differs = [...last.alpha.keys(), ...last.active.keys()].some((n) => last.alpha.get(n) !== normal.alpha.get(n) || last.active.get(n) !== normal.active.get(n));
       assert.ok(differs, `${key}: cd_color_last changes the picture`);
       assert.equal(typeof scriptRef(cd, '_textCountDown'), 'number');
+      // the root stretches over the holder and the drawn view hangs from its top right: css/prefab-theme.css puts that
+      // corner on the HUD layer's (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 자리)
+      const b = layoutPrefab(cd, { skip: (n) => !!n.fx, pose: buildPose(pack, cd, { status: countdownStatus({ remain: 30, ready: false }), hide: ['root_sp'] }) }).bounds;
+      assert.ok(Math.abs(b.top) < 1e-6 && Math.abs(b.left + b.w) < 1e-6, `${key}: the drawn view's top right is the root's (${JSON.stringify(b)})`);
     }
     assert.ok(d.clips.btn_ready_switch, 'the ready button\'s switch clip');
     assert.deepEqual(scriptAnim(d.prefabs['banner/effect_choose_self_select'], '_showAnim'), { clip: 'iron_panel_your_turn_show', on: 1 });
