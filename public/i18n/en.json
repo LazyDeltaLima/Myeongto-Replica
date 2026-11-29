@@ -2189,5 +2189,6 @@
   "卫戍语音": "Stronghold voice",
   "设置主题": "Set theme",
   "使用中": "In use",
-  "仅适用于规程模拟。": "Applies to Regulation simulations only."
+  "仅适用于规程模拟。": "Applies to Regulation simulations only.",
+  "这个主题已损坏，已回到卫戍协议终端。": "This theme is broken; switched back to Stronghold Protocol Terminal."
 }

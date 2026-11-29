@@ -10,6 +10,9 @@
 //   OFFICIAL_THEMES          id → { group, seasons } (the theme's colours are its prefabs.json `colors`)
 //   matchTheme(id, season)   the theme a match of that season wears for the setting `uiTheme`, or null
 //   themeAssetUrl(entry)     an extract entry's URL (data/local-assets.json `{ path }`), or ''
+//   themeServed(id, groups)  whether a manifest serves that official theme (its group's prefabs.json)
+//   recheckTheme(id, groups) the setting after the settings' 主题 tab read the manifest again ('' + broken when not served)
+//   canWearTheme(id, groups) whether a card press may wear that setting
 //   DRAWN_PREFABS            the prefabs this server draws, and where (docs/rules/ui.md 「우르수스 단결단 테마 HUD」)
 //   unknownPrefabFields(doc) what the drawn prefabs carry that the renderer neither draws nor lists with a reason
 
@@ -50,6 +53,36 @@ export function themeAssetUrl(entry) {
   const path = entry && typeof entry === 'object' ? entry.path : null;
   if (typeof path !== 'string' || !path.startsWith('/assets/') || path.includes('..') || /["'\\()\s]/.test(path)) return '';
   return path;
+}
+
+/**
+ * Whether a manifest serves an official theme: its group lists a prefabs.json with a local-asset path.
+ * @param {string} themeId @param {Record<string, Record<string, { path?: unknown }>>|null|undefined} groups data/local-assets.json `groups`
+ */
+export function themeServed(themeId, groups) {
+  const theme = Object.hasOwn(OFFICIAL_THEMES, themeId) ? OFFICIAL_THEMES[/** @type {keyof typeof OFFICIAL_THEMES} */ (themeId)] : null;
+  return !!theme && !!themeAssetUrl(groups?.[theme.group]?.['prefabs.json']);
+}
+
+/**
+ * The setting `uiTheme` after the art manifest is read again (the settings' 主题 tab, each time it opens — upstream
+ * `f2fea2d80` prepareTheme recheck): a worn official theme whose group the manifest no longer serves falls back to ''
+ * (the default look) and is reported broken. `groups` null (the re-read failed) keeps what is in effect.
+ * @param {string} uiTheme @param {Record<string, Record<string, { path?: unknown }>>|null|undefined} groups
+ * @returns {{ uiTheme: string, broken: boolean }}
+ */
+export function recheckTheme(uiTheme, groups) {
+  if (!uiTheme || groups == null || themeServed(uiTheme, groups)) return { uiTheme, broken: false };
+  return { uiTheme: '', broken: true };
+}
+
+/**
+ * A press on a theme card: whether it may wear that setting — the default always; an official theme only while the
+ * manifest serves it (upstream prepareTheme: a group not served is not worn). `groups` null (not read yet) lets it.
+ * @param {string} setting @param {Record<string, Record<string, { path?: unknown }>>|null|undefined} groups
+ */
+export function canWearTheme(setting, groups) {
+  return !setting || groups == null || themeServed(setting, groups);
 }
 
 /** The prefabs this server draws (prefabs.json keys) — the field check below walks these. The HUD ones through

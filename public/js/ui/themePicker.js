@@ -6,7 +6,10 @@
 //
 //   ThemeSection({ worn, onWear })  the tab: the two official list cards (auto_chess_variant_skin_list_item — one press
 //                                    wears that theme, the check moves), 主题预览 (opens the picker on the worn theme)
-//                                    and the one-line note that the themes apply to 规程 only
+//                                    and the one-line note that the themes apply to 规程 only; each time it opens it reads
+//                                    the art manifest again (rereadGroups) and a worn theme no longer served falls back
+//                                    to the default with the broken notice (upstream f2fea2d80, prefab/theme.js recheckTheme)
+//   rereadGroups(fetchImpl?)         data/local-assets.json `groups`, asked of the server again (no-cache); null on a failure
 //   ThemePicker(o)                   the full screen (auto_chess_variant_skin_list_state at the HUD unit): the preview of
 //                                    the theme looked at, the card list (a press looks at it), the bottom bar — its name
 //                                    and text, 卫戍语音, 设置主题 / 使用中 — and the back tile (our exit tile, no ping)
@@ -19,7 +22,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from '../../vendor/h
 import { createPortal } from '../../vendor/preact.module.js';
 import { html, Modal, Button, MicroLabel, Icon } from './components.js';
 import { data, localAsset, useData } from '../data.js';
-import { OFFICIAL_THEMES, THEME_IDS } from './prefab/theme.js';
+import { OFFICIAL_THEMES, THEME_IDS, canWearTheme, recheckTheme } from './prefab/theme.js';
 import { usePrefabPack } from './prefab/view.js';
 import { THEME_VOICE_TRIGGERS, themeVoiceTable } from './themeVoice.js';
 import { audio } from '../audio.js';
@@ -72,6 +75,26 @@ export function listThemes(rec) {
 export function wornId(themes, uiTheme) {
   if (uiTheme && themes.some((x) => x.id === uiTheme)) return uiTheme;
   return themes.find((x) => !themeSetting(x.id))?.id || '';
+}
+
+/**
+ * The art manifest's groups, read again past the cache (the data store's copy stays: the page's other art keeps drawing
+ * while this is in flight, and a failed re-read changes nothing — upstream loadAssetManifest(refresh)).
+ * @param {typeof fetch} [fetchImpl]
+ * @returns {Promise<import('./prefab/view.js').Groups|null>} null when the server did not answer with a manifest
+ */
+export async function rereadGroups(fetchImpl = globalThis.fetch) {
+  if (typeof fetchImpl !== 'function') return null;
+  try {
+    const res = await fetchImpl('/data/local-assets.json', { cache: 'no-cache' });
+    if (!res?.ok) return null;
+    const doc = /** @type {{ groups?: unknown } | null} */ (await res.json());
+    if (!doc || typeof doc !== 'object') return null;
+    const groups = doc.groups;
+    return groups && typeof groups === 'object' ? /** @type {import('./prefab/view.js').Groups} */ (groups) : {};
+  } catch {
+    return null;
+  }
 }
 
 /** The themes of the theme season's config, re-rendered as its store loads it (the page's own store in that season). */
@@ -202,16 +225,41 @@ export function ThemePicker({ themes, worn, onWear, onClose }) {
 /**
  * The 主题 tab's theme rows (ui/settings.js): the worn theme's name, the two cards (a press wears it, maintainer decision
  * 2026-11-29), 主题预览 (the picker, on the worn theme) and the note that the themes are 规程's. The settings' 主题动画 row
- * follows in settings.js.
+ * follows in settings.js. Each opening (the tab mounts it) reads the manifest again: a worn theme whose group is no longer
+ * served falls back to the default with the broken notice (upstream bootUiThemes → revalidateActiveTheme), a press on a
+ * theme not served is refused (upstream prepareTheme 'missing') with the same notice — upstream lists only served themes,
+ * this tab lists the table's, so the refusal says why — and a valid press clears it.
  * @param {{ uiTheme: string, onWear: (setting: string) => void }} props
  */
 export function ThemeSection({ uiTheme, onWear }) {
   useData('local');
   const themes = useThemes();
   const [open, setOpen] = useState(false);
+  const [broken, setBroken] = useState(false);
+  /** the groups of this opening's re-read (null until it answers) */
+  const served = useRef(/** @type {import('./prefab/view.js').Groups|null} */ (null));
+  const current = useRef(uiTheme);
+  current.current = uiTheme;
+  useEffect(() => {
+    let live = true;
+    rereadGroups().then((groups) => {
+      if (!live || !groups) return;
+      served.current = groups;
+      const r = recheckTheme(current.current, groups);
+      if (r.broken) { onWear(r.uiTheme); setBroken(true); }
+    });
+    return () => { live = false; };
+  }, []);
   const worn = wornId(themes, uiTheme);
   const wornTheme = themes.find((x) => x.id === worn);
-  const wear = (/** @type {string} */ id) => onWear(themeSetting(id));
+  // a theme the manifest does not serve is not worn (the notice says why); a valid choice clears the notice
+  const wear = (/** @type {string} */ id) => {
+    const setting = themeSetting(id);
+    const groups = served.current ?? /** @type {{ groups?: import('./prefab/view.js').Groups } | null | undefined} */ (data.get('local'))?.groups ?? null;
+    if (!canWearTheme(setting, groups)) { setBroken(true); return; }
+    onWear(setting);
+    setBroken(false);
+  };
   return html`<div class="set-row tm-head">
       <span class="set-row__label">${t('主题')}<${MicroLabel}>UI THEME<//></span>
       <span class="tm-cur">${wornTheme?.name || ''}</span>
@@ -221,6 +269,7 @@ export function ThemeSection({ uiTheme, onWear }) {
         <${ThemeCard} th=${x} worn=${x.id === worn} chosen=${x.id === worn} onPress=${() => wear(x.id)} />
       </div>`)}
     </div>` : null}
+    ${broken ? html`<p class="set-keys__note is-warn" role="status" data-testid="theme-broken">${t('这个主题已损坏，已回到卫戍协议终端。')}</p>` : null}
     <div class="tm-foot">
       <p class="set-hint">${t('仅适用于规程模拟。')}</p>
       ${themes.length ? html`<${Button} variant="primary" class="tm-open" onClick=${() => setOpen(true)} data-testid="theme-preview">${t('主题预览')}<//>` : null}

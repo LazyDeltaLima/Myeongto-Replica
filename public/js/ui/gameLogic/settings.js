@@ -26,8 +26,8 @@ export const CHAT_COOLDOWN = Object.freeze({ def: 2, min: 1, max: 5 });
  * sideCameraOn). screenWakeLock: when the screen is kept on — SCREEN_WAKE_MODES ('combat' = a match's combat phases;
  * main.js App, ui/device.js useScreenWakeLock). otherSkins: the skins other players chose are drawn (settings → 资源
  * 「其他玩家的皮肤」, usable once the skin data is chosen — resources.js SkinPackSetting; upstream's 显示其他玩家的皮肤).
- * uiTheme: the official UI theme a 规程 match wears ('' = the default look; ui/prefab/theme.js THEME_IDS — no settings row
- * yet, docs/rules/ui.md 「우르수스 단결단 테마 HUD」). themeMotion: that theme's clips and tweens play (设置「主题动画」; false
+ * uiTheme: the official UI theme a 规程 match wears ('' = the default look; ui/prefab/theme.js THEME_IDS — settings → 主题,
+ * ui/themePicker.js, docs/rules/ui.md 「우르수스 단결단 테마 HUD」 고르기). themeMotion: that theme's clips and tweens play (设置「主题动画」; false
  * draws them still, as the system's reduce-motion does). vsLoading: BATTLE_CHECK is covered by the 规程 VS screen in every
  * season (ui/battleReady.js; settings → 画面 「协议启动画面」, maintainer decision 2026-11-29); off = the older 协议启动！
  * card screen (ui/protocolBoot.js) everywhere.
