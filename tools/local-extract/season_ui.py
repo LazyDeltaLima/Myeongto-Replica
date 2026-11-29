@@ -168,6 +168,10 @@ SEASONS = {
             ('ui/autochess/[uc]autochessouter.ab', 'settlegame', ['auto_chess_settle_game_state', 'auto_chess_settle_game_char_item',
                                                                   'auto_chess_settle_game_player_item', 'auto_chess_settle_player_title_item'],
              {'ext': True}),
+            # the theme picker (主题: the list state — the preview, the 更新时间 sort box, the bottom bar's 卫戍语音 /
+            # 效果预览 / 设置主题 buttons — and its list card: frame, name plate, the applied check, the chosen frame)
+            ('ui/autochess/[uc]autochessouter.ab', 'themeselect', ['auto_chess_variant_skin_list_state',
+                                                                   'auto_chess_variant_skin_list_item']),
         ],
         # screens drawn with their clips (season/<id>/<group>/film_<prefab>): (bundle, group, prefabs) — every node,
         # clip, material and picture of each prefab, for a page that plays them as the client does
@@ -184,6 +188,11 @@ SEASONS = {
         'named': [
             ('ui/autochess/[uc]autochessouter.ab', 'diylineup', [f'char_elite_{k}_{n}' for k in ('base', 'gold') for n in range(3)]),
             ('arts/potential_hub.ab', 'diylineup', [f'potential_{n}_small' for n in range(6)]),
+            # the theme picker's card picture (img_thumbnail) and big preview (img_preview): activity_table
+            # autoChessData.skinDataDict thumbnailPicId / previewPicId of the themes this server offers — the default and
+            # 乌萨斯齐心团, not 可露希尔 (ac_s_closur, never offered: maintainer decision 2026-11-15)
+            ('ui/autochess/[uc]autochessouter.ab', 'themeselect', ['thumbnail_ac_n_initial', 'thumbnail_ac_n_iron',
+                                                                   'skin_pre_initial', 'skin_pre_iron']),
         ],
         # activity_table autoChessData.skinConsts.defaultAutoChessSkinId
         'skin': 'ui/autochess/autochessvariantskin/[uc]ac_n_initial.ab',
