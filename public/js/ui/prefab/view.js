@@ -237,7 +237,8 @@ const RADIAL_START = Object.freeze([180, 90, 0, 270]);
 
 /**
  * Inline style of a node's image layer; null when it is not drawn: an external sprite, or a sprite-less Image with a
- * material of its own and no base texture (a shader effect: dissolve, flow, masks — [추정·엔진] left out).
+ * material of its own and no base texture (a shader effect: dissolve, flow, masks — left out; the dissolve's per-pixel
+ * threshold of UI-Fx-Common is known, docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점, but not drawn yet).
  * @param {PImage} img @param {(name: string|null|undefined, file?: string|null) => string} sprite @param {ColorOver|null} [over]  pose colour channels
  * @param {number|null} [fillAmount] @param {((name: string|null|undefined) => string)|null} [texture]  effect material textures
  * @returns {Record<string, string>|null}
