@@ -1,0 +1,89 @@
+/* The settings' 主题 tab and its full-screen picker (js/ui/themePicker.js; docs/rules/ui.md 「우르수스 단결단 테마 HUD」).
+   The boxes below the base rules are the official prefabs' RectTransforms — auto_chess_variant_skin_list_state (.tps) and
+   its list card auto_chess_variant_skin_list_item (.tpc), each node a .tmn--<name> box nested as in the prefab, placed
+   from its anchors, anchored position, size and pivot in canvas units (--tu) — generated from their layout, not measured
+   by eye; the sprites come as var(--tpa-<sprite>) from the season UI extract (season/<id>/themeselect, set by the JS).
+   The picker's unit is the HUD's (--ui-u, css/hud-art.css); the tab's cards share the panel's width at most at it. */
+
+.tmn { position: absolute; box-sizing: border-box; min-width: 0; min-height: 0; }
+button.tmn { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tm-hit:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 2px; }
+.tps, .tpc { font-family: var(--font-cjk); color: #fff; white-space: nowrap; }
+.tpc { position: absolute; inset: 0; }
+.tps .tmn--text_skin_desc { white-space: normal; }
+.tmn--text_skin_name { overflow: hidden; }
+/* a label's line box is its font size: the official text boxes are the font size plus a margin (22 / 30 units for 18 / 26),
+   lower than our face's content area (~1.45 em) — each box grows 6 units up and down, its middle (where the text sits)
+   staying the official one */
+.tps .tmn--text_label { line-height: 1; margin: calc(var(--tu) * -6) 0; }
+/* the names' line box inside their official boxes (27 in 36, 19 in 28 units): the Korean face's normal line box is taller */
+.tmn--text_skin_name { line-height: 1.25; }
+.tmn--img_thumbnail { background: center / 100% 100% no-repeat; }
+.tmn--img_preview { background: center / contain no-repeat; }
+/* a press darkens the drawn button under the hit area, as the official colour group does */
+.tm-hit:active:not([aria-disabled]) { background: rgba(0, 0, 0, .18); }
+.tmn--grp_confirm .tm-hit[aria-disabled] { cursor: default; }
+
+/* ---- the official boxes (generated) ---- */
+.tps .tmn--panel_left_preview { left: calc(var(--tu) * 0); right: calc(var(--tu) * 318); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 110); }
+.tps .tmn--img_preview { left: calc(50% + var(--tu) * -500.7); right: calc(50% - var(--tu) * 461.3); top: calc(50% - var(--tu) * 273); bottom: calc(50% + var(--tu) * -291); }
+.tps .tmn--obj_topmenu_back { left: calc(var(--tu) * 0); right: calc(100% - var(--tu) * 168); top: calc(var(--tu) * 0); bottom: calc(100% + var(--tu) * -73); }
+.tps .tmn--panel_right_list { left: calc(100% + var(--tu) * -340); right: calc(var(--tu) * 0); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 0); }
+.tps .tmn--img_list_bg { left: calc(100% + var(--tu) * -388); right: calc(var(--tu) * 0); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 0); border-style: solid; border-image-source: var(--tpa-list-bottom-mask, none); border-image-slice: 50 0 65 0 fill; border-image-width: calc(var(--tu) * 50) calc(var(--tu) * 0) calc(var(--tu) * 65) calc(var(--tu) * 0); }
+.tps .tmn--list_scroll { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(var(--tu) * 77.995); bottom: calc(var(--tu) * 103.335); }
+.tps .tmn--viewport { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 0); }
+.tps .tmn--content { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(var(--tu) * 0); bottom: calc(100% + var(--tu) * -252); }
+.tps .tmn--cell { left: calc(var(--tu) * 24); width: calc(var(--tu) * 284); height: calc(var(--tu) * 115); }
+.tps .tmn--panel_bottom_bar { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(100% - var(--tu) * 155); bottom: calc(var(--tu) * 0); }
+.tps .tmn--img_bottom_bg { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(100% - var(--tu) * 147.84); bottom: calc(var(--tu) * 0); background: var(--tpa-variant-skin-bottom-bg, none) 0 0 / 100% 100% no-repeat; }
+.tps .tmn--panel_owned { left: calc(var(--tu) * 0); right: calc(100% - var(--tu) * 627); top: calc(100% - var(--tu) * 155); bottom: calc(var(--tu) * 0); }
+.tps .tmn--panel_owned > .tmn--text_skin_name { left: calc(var(--tu) * 32.2); right: calc(100% - var(--tu) * 532.2); top: calc(100% - var(--tu) * 84); bottom: calc(var(--tu) * 48); display: flex; align-items: flex-start; justify-content: flex-start; text-align: left; font-size: calc(var(--tu) * 27); font-weight: 900; color: #ffffff; }
+.tps .tmn--text_skin_desc { left: calc(var(--tu) * 31.9); right: calc(100% - var(--tu) * 531.9); top: calc(100% - var(--tu) * 45.2); bottom: calc(var(--tu) * 5.2); display: flex; align-items: flex-start; justify-content: flex-start; text-align: left; font-size: calc(var(--tu) * 18); font-weight: 500; color: #ffffff; opacity: 0.4; }
+.tps .tmn--obj_voice_preview { left: calc(100% + var(--tu) * -652.9); right: calc(var(--tu) * 502.9); top: calc(100% - var(--tu) * 78); bottom: calc(var(--tu) * 18); }
+.tps .tmn--obj_voice_preview > .tmn--img_bkg { left: calc(50% + var(--tu) * -89); right: calc(50% - var(--tu) * 89); top: calc(50% - var(--tu) * 40); bottom: calc(50% + var(--tu) * -40); background: var(--tpa-variant-skin-btn-small, none) 0 0 / 100% 100% no-repeat; }
+.tps .tmn--img_icon { left: calc(50% + var(--tu) * -53.7); right: calc(50% - var(--tu) * -33.7); top: calc(50% - var(--tu) * 19.25); bottom: calc(50% + var(--tu) * -9.75); background: var(--tpa-variant-skin-voice-icon, none) 0 0 / 100% 100% no-repeat; }
+.tps .tmn--obj_voice_preview > .tmn--text_label { left: calc(50% + var(--tu) * -30.7); right: calc(50% - var(--tu) * 59.3); top: calc(50% - var(--tu) * 15.75); bottom: calc(50% + var(--tu) * -6.25); display: flex; align-items: center; justify-content: center; text-align: center; font-size: calc(var(--tu) * 18); font-weight: 500; color: #ffffff; }
+.tps .tmn--obj_voice_preview > .tmn--hotspot { left: calc(var(--tu) * -5); right: calc(var(--tu) * -5); top: calc(var(--tu) * -5); bottom: calc(var(--tu) * 5); }
+.tps .tmn--grp_confirm { left: calc(100% + var(--tu) * -330); right: calc(var(--tu) * 0); top: calc(100% - var(--tu) * 100); bottom: calc(var(--tu) * 0); }
+.tps .tmn--toggle_confirm { left: calc(50% + var(--tu) * -163.7); right: calc(50% - var(--tu) * 150.3); top: calc(50% - var(--tu) * 36); bottom: calc(50% + var(--tu) * -56); }
+.tps .tmn--obj_first_select { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 0); }
+.tps .tmn--obj_first_select > .tmn--img_bkg { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 0); background: var(--tpa-variant-skin-btn-confirm, none) 0 0 / 100% 100% no-repeat; }
+.tps .tmn--obj_first_select > .tmn--text_label { left: calc(50% + var(--tu) * -88); right: calc(50% - var(--tu) * 132); top: calc(50% - var(--tu) * 28); bottom: calc(50% + var(--tu) * -2); display: flex; align-items: center; justify-content: flex-start; text-align: left; font-size: calc(var(--tu) * 26); font-weight: 900; color: #1e1e1e; }
+.tps .tmn--obj_second_select { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 0); }
+.tps .tmn--obj_second_select > .tmn--img_bkg { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 0); background: var(--tpa-variant-skin-btn-selected, none) 0 0 / 100% 100% no-repeat; }
+.tps .tmn--obj_second_select > .tmn--text_label { left: calc(50% + var(--tu) * -88); right: calc(50% - var(--tu) * 132); top: calc(50% - var(--tu) * 28); bottom: calc(50% + var(--tu) * -2); display: flex; align-items: center; justify-content: flex-start; text-align: left; font-size: calc(var(--tu) * 26); font-weight: 900; color: #1e1e1e; }
+.tps .tmn--btn_confirm { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 0); }
+.tps .tmn--btn_confirm > .tmn--hotspot { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 0); }
+.tpc .tmn--panel_back_rect { left: calc(50% + var(--tu) * -147.8); right: calc(50% - var(--tu) * 150.24); top: calc(50% - var(--tu) * 59.295); bottom: calc(50% + var(--tu) * -72.675); border-style: solid; border-image-source: var(--tpa-variant-skin-panel-back, none); border-image-slice: 44 21 44 21 fill; border-image-width: calc(var(--tu) * 44) calc(var(--tu) * 21) calc(var(--tu) * 44) calc(var(--tu) * 21); }
+.tpc .tmn--img_thumbnail { left: calc(50% + var(--tu) * -142); right: calc(50% - var(--tu) * 142); top: calc(50% - var(--tu) * 57.5); bottom: calc(50% + var(--tu) * -57.5); }
+.tpc .tmn--img_name_bg { left: calc(50% + var(--tu) * -97); right: calc(50% - var(--tu) * 142); top: calc(100% - var(--tu) * 46); bottom: calc(var(--tu) * 0); background: var(--tpa-variant-skin-item-name-bg, none) 0 0 / 100% 100% no-repeat; }
+.tpc .tmn--text_skin_name { left: calc(100% + var(--tu) * -242); right: calc(var(--tu) * 16); top: calc(100% - var(--tu) * 36); bottom: calc(var(--tu) * 8); display: flex; align-items: center; justify-content: flex-end; text-align: right; font-size: calc(var(--tu) * 19); font-weight: 500; color: #ffffff; }
+.tpc .tmn--panel_set { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 0); }
+.tpc .tmn--img_applied_icon { left: calc(50% + var(--tu) * -134.4); right: calc(50% - var(--tu) * -87.4); top: calc(50% - var(--tu) * 27.2); bottom: calc(50% + var(--tu) * -24.8); background: var(--tpa-variant-skin-applied-icon, none) 0 0 / 100% 100% no-repeat; }
+.tpc .tmn--panel_selected { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 0); }
+.tpc .tmn--img_select_frame { left: calc(var(--tu) * -1); right: calc(var(--tu) * -22); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 0); border-style: solid; border-image-source: var(--tpa-variant-skin-select-frame, none); border-image-slice: 38 44 38 30 fill; border-image-width: calc(var(--tu) * 38) calc(var(--tu) * 44) calc(var(--tu) * 38) calc(var(--tu) * 30); }
+.tpc .tmn--btn_click { left: calc(var(--tu) * 0); right: calc(var(--tu) * 0); top: calc(var(--tu) * 0); bottom: calc(var(--tu) * 0); }
+
+/* ---- the tab: the two cards side by side at the official card size, then the note and 主题预览 ---- */
+.tm-head { align-items: center; }
+.tm-cur { font-size: .15rem; color: var(--text-hi, #f2f2f2); font-weight: 700; }
+.tm-cards { display: flex; gap: .2rem; justify-content: center; padding: .1rem 0 .14rem; }
+/* the unit: the HUD's, at most what lets two cards (284 + a 26-unit margin each) and the gap share the settings body
+   (the modal's 7.4rem less its .3rem paddings, ui/settings.js) */
+.tm-cell { --tu: min(var(--ui-u, .015rem), calc((7.4rem - .6rem - .2rem) / 2 / 310)); position: relative; flex: none; width: calc(var(--tu) * 284); height: calc(var(--tu) * 115); }
+.tm-foot { display: flex; align-items: center; justify-content: space-between; gap: .16rem; }
+.tm-foot .set-hint { margin: 0; flex: 1 1 auto; }
+.tm-open { flex: none; }
+
+/* ---- the full screen over the settings (a Modal of its own: Escape and the focus stay in it) ---- */
+.modal.tm-full { padding: 0; background: rgba(8, 9, 10, .94); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.modal__box.tm-full__box { position: absolute; inset: 0; width: auto; max-height: none; background: none; border: 0; box-shadow: none; animation: none; }
+.tm-full__box::after, .tm-full__box > .modal__stripe { display: none; }
+.tm-full__box > .modal__body { position: absolute; inset: 0; padding: 0; overflow: visible; }
+.tps { --tu: var(--ui-u, .015rem); position: absolute; inset: var(--sa-t, 0px) var(--sa-r, 0px) var(--sa-b, 0px) var(--sa-l, 0px); }
+/* the back: our exit tile where the waiting room has it (room.css .rs-top padding), no ping (maintainer decision 2026-11-29) */
+.tps .tm-back { position: absolute; left: .22rem; top: .16rem; }
+/* a press reaches 44 px around the small official buttons (docs/rules/ui.md 「디자인 원칙」; the css/devices.css way) */
+.tm-full .tm-hit::before, .tm-full .exit-tile__btn::before { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+.tm-full .exit-tile__btn { position: relative; }
+@media (max-height: 520px) { .tps .tm-back { top: 6px; } }

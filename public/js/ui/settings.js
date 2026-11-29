@@ -1,6 +1,6 @@
 // Player settings (BGM/SFX/voice volume, mute, the chat notification, damage numbers, render quality, the match notices, the shortcut keys): a tiny observable
 // store persisted in localStorage (`sp.pref.settings`), applied to the audio manager on every change, plus
-// the settings modal, in tabs by function (SETTINGS_TABS: 通用 / 资源 / 声音 / 聊天提示 / 画面 / 快捷键 / 问题反馈; the sections of
+// the settings modal, in tabs by function (SETTINGS_TABS: 通用 / 资源 / 声音 / 聊天提示 / 画面 / 主题 / 快捷键 / 问题反馈; the sections of
 // maintainer decision 2026-10-14, one tab each since 2026-10-24 as the list had grown long) — 通用 holds the language switch (ui/lang.js; kept apart in `sp.pref.lang`; under it a note
 // while the current language's pack is a machine translation, `_meta.machineTranslated`); 资源 the resource download and
 // the skin data (resources.js; shown where the download works — maintainer decision 2026-11-16, the approved layout); after
@@ -22,6 +22,7 @@ import { ResourceSetting, SkinPackSetting, resStore } from '../resources.js';
 import { VoiceSetting } from '../voice.js'; // local patch
 import { UiScaleSetting } from './hudArt.js'; // local patch: 界面大小 (the PC client's UI_SCALER)
 import { NumberStyleSetting } from './numberStyleSetting.js'; // local patch
+import { ThemeSection } from './themePicker.js';
 import { LangToggle, machineTranslationNote } from './lang.js';
 import { t, tc, N_, langInfo } from '../../../shared/i18n.js';
 import { errorCount, currentBattle, diagnosticsText } from '../diag.js';
@@ -296,7 +297,7 @@ function DiagSection() {
 
 /** The tabs of the settings modal, by what their rows set (msgids: translated when shown). */
 const SETTINGS_TABS = [['general', N_('通用')], ['resources', N_('资源')], ['sound', N_('声音')], ['chat', N_('聊天提示')], ['display', N_('画面')],
-  ['keys', N_('快捷键')], ['diag', N_('问题反馈')]];
+  ['theme', N_('主题')], ['keys', N_('快捷键')], ['diag', N_('问题反馈')]];
 /** The tab the modal opened on last (this page only): the modal reopens where the player left it. */
 let lastTab = 'general';
 
@@ -322,7 +323,8 @@ function WakeLockSetting({ s }) {
 }
 
 /**
- * One tab's rows: 通用 (language), 资源 (the resource download, the skin data), 声音, 聊天提示, 画面 (maintainer decision 2026-10-14), 快捷键,
+ * One tab's rows: 通用 (language), 资源 (the resource download, the skin data), 声音, 聊天提示, 画面 (maintainer decision 2026-10-14),
+ * 主题 (the official UI themes and 主题动画, ui/themePicker.js — maintainer decision 2026-11-29), 快捷键,
  * 问题反馈 — the last two keep their own heads (each with its button).
  * @param {{ id: string, children?: unknown }} props
  */
@@ -429,6 +431,10 @@ export function SettingsModal({ open, onClose }) {
         <p class="set-hint">${t('关闭后对局中不再弹出任何通知：获得干员、盟约资金等提示，干员退回整备区、淘汰等警告，以及操作无法执行的原因。')}</p>
         <${UiScaleSetting} />${/* local patch */ ''}
         <${GpuNote} />
+      <//>` : null}
+      ${tab === 'theme' ? html`<${SetPanel} id="theme">
+        <${ThemeSection} uiTheme=${s.uiTheme} onWear=${(/** @type {string} */ v) => updateSettings({ uiTheme: v })} />
+        <${Toggle} label=${t('主题动画')} micro="THEME MOTION" value=${s.themeMotion} onChange=${(/** @type {boolean} */ v) => updateSettings({ themeMotion: v })} />
       <//>` : null}
       ${tab === 'keys' ? html`<${SetPanel} id="keys">
         <${HotkeySection} keys=${s.keys} touchUi=${touchUi} />
