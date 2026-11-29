@@ -135,6 +135,15 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
     }
     assert.equal(ironLevelUp(p), fx, 'built once per pack');
     assert.match(CSS, /\.lvcard__lvup\[hidden\] \{ display: none; \}/, 'idle, the light is hidden and nothing animates');
+    // the added layers (screen) light the board under them: no stacking context between them and the box (else screen blends
+    // inside an empty box and lands as plain alpha) — the layers carry the box's z order themselves (css/shop-art.css)
+    const STACKING = /(?:^|[;{\s])(?:z-index|opacity|transform|filter|isolation|will-change|mix-blend-mode|contain|mask|-webkit-mask|clip-path|perspective|backdrop-filter)\s*:/;
+    const cause = 'creates a stacking context, so the level-up light\'s screen blend no longer reaches the upgrade board (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)';
+    const rules = [...CSS.matchAll(/\.shopbar\.has-shop-iron \.lvcard__lvup \{([^}]*)\}/g)].map((m) => m[1]);
+    assert.ok(rules.length, '.lvcard__lvup: its rule in css/shop-art.css');
+    for (const r of rules) assert.doesNotMatch(r.replace(/isolation: auto;/, ''), STACKING, `.lvcard__lvup { ${r.trim()} } ${cause}`);
+    assert.doesNotMatch(`;${fx.style}`, STACKING, `the light's inline box ${cause}`);
+    assert.match(CSS, /\.shopbar\.has-shop-iron \.lvcard__lvup-layer \{[^}]*z-index: 4;/, 'the layers carry the box\'s z order (over the board)');
   });
 
   test('the card\'s same-chess light comes from state_fx_triple and its own loop, moved by compositor properties only (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)', () => {
