@@ -640,6 +640,21 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     assert.equal(themeBondBacks(makePack(groups, 'themes/ac_n_iron', { ...d, colors: { ...d.colors, bondIconColor: undefined } })), null, 'no bondIconColor: no theme discs');
   });
 
+  test('the ring pieces the theme board lays over its back are whole sprite rects, the size of bg_total / bg_actual', (t) => {
+    // css/prefab-theme.css masks each piece over the whole board (93.75 %): a piece packed tight (3_1 is a 27×40 texture
+    // at (10, 10) of its 75×75 rect) is stretched over the disc and its arc lands at the wrong angle
+    const man = new URL('../../data/local-assets.json', import.meta.url);
+    if (!existsSync(man)) return t.skip('no local manifest');
+    const pieces = JSON.parse(readFileSync(man, 'utf8')).groups?.['season/act3autochess/bondboardicon'];
+    if (!pieces) return t.skip('no 规程 season extract');
+    const view = doc().prefabs['bondicon/bond_icon_view_item'];
+    const [w, h] = (view.children.find((/** @type {{ name: string }} */ c) => c.name === 'bg_total')).rect.sizeDelta;
+    assert.ok(Object.keys(pieces).length >= 10, 'every <max>_<n> piece');
+    for (const [name, e] of Object.entries(pieces)) {
+      assert.deepEqual([e.w, e.h], [w, h], `bondboardicon/${name} is not at its sprite rect: tools/local-extract/season_ui.py saves it with {'full': True} (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 원판)`);
+    }
+  });
+
   test('the bond detail dialog draws the theme board for the own bond (BondPopup theme → bpop--pf)', () => {
     const src = readFileSync(new URL('../../public/js/ui/bondStrip.js', import.meta.url), 'utf8');
     assert.match(src, /bondBoardOf\(th, count, active, theme\)/, 'BondPopup passes its theme to bondBoardOf (docs/rules/ui.md 「우르수스 단결단 테마 HUD」)');

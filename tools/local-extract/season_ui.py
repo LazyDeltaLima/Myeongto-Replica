@@ -28,7 +28,10 @@ id of shared/seasons.js:
                                   given once as --logo-upscaled; it is kept in .cache/season-ui-upscaled/ under the
                                   sprite's pixel hash, so later runs (and a changed sprite: none) find it
   season/<id>/<dir>/<sprite>      every sprite of the icon folders the season's tables point at (SEASONS[id]['icons']),
-                                  by folder: one name can be in two folders with two pictures (modeicon / modeselecticon)
+                                  by folder: one name can be in two folders with two pictures (modeicon / modeselecticon);
+                                  the texture as packed (the glyph sizes are computed from it), except an entry marked
+                                  {'full': True}: at its sprite rect (bondboardicon — a theme lays the pieces over its
+                                  own board by CSS, ui/hudArt.js bondBoardStyle, so each must sit where it is in the rect)
   season/<id>/skin/<sprite>       the sprites of the season's default UI theme bundle (SEASONS[id]['skin']), each at its
                                   sprite rect: a texture packed tight is put back where it sits in the rect; and the
                                   textures its materials draw that no sprite wraps, by texture name (damage_fx_scan_light)
@@ -112,7 +115,10 @@ SEASONS = {
         'icons': [
             ('ui/autochess/[uc]autochesscommon.ab', ['bandicon', 'bondicon', 'shopitemicon', 'modeicon', 'modeselecticon', 'garrisontypeicon']),
             ('ui/autochess/[uc]autochessouter.ab', ['medalicon', 'enemytypeicon', 'diychooselevelsprite', 'shoplevelsprite', 'chesslevelsprite']),
-            ('ui/autochess/[uc]autochessbattle.ab', ['bondphaseicon', 'bufficon', 'modeinfotitle', 'bondboardicon']),
+            ('ui/autochess/[uc]autochessbattle.ab', ['bondphaseicon', 'bufficon', 'modeinfotitle']),
+            # the white ring pieces of bond_icon_view_item's bg_total / bg_actual (Simple images 75×75 the controller
+            # fills at run time): packed tight (3_1 is 27×40 at (10, 10) of its 75×75 rect), so kept at the rect
+            ('ui/autochess/[uc]autochessbattle.ab', ['bondboardicon'], {'full': True}),
             # the 队员信息 dialog's shop level (img_shop_rank, set at run time from the theme): the default theme's own
             # folder — its names (shop_level_1…6) are the shop's too, so the theme's `skin` group holds the other picture
             ('ui/autochess/autochessvariantskin/[uc]ac_n_initial.ab', ['playerdetailshoplevel']),
@@ -1275,8 +1281,8 @@ def main(argv=None):
             save('logo', f"{ls['sprite']}_{k}x", im)
             if lk and lk['sprite'] == ls['sprite']:
                 save('logo', f"{lk['sprite']}_ko_{k}x", korean_logo(im, lk, font, ko, k))
-    for rel, folders in spec['icons']:
-        found = sprites_by_folder(load(game, rel), set(folders))
+    for rel, folders, *opt in spec['icons']:
+        found = sprites_by_folder(load(game, rel), set(folders), full=bool(opt and opt[0].get('full')))
         for folder in folders:
             if folder not in found:
                 print(f'warn: {rel} has no arts/{folder}', file=sys.stderr)
