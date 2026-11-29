@@ -5,6 +5,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { makePack } from '../../public/js/ui/prefab/view.js';
+import { tintFilter } from '../../public/js/ui/prefab/color.js';
 import { ironShopVars, shopArt, ironLevelUp, ironTriple } from '../../public/js/ui/shopArt.js';
 import { sameChessLit, ChessCard, ItemCard } from '../../public/js/ui/shopBar.js';
 
@@ -73,6 +74,7 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
     assert.equal(vars.get('--sa-name'), p.doc.colors?.chessNameColor);
     assert.equal(vars.get('--sa-bond'), p.doc.colors?.bondColor);
     assert.equal(vars.get('--sa-garrison'), p.doc.colors?.garrisonIconColor1);
+    assert.equal(vars.get('--sa-bond-f'), tintFilter(p.doc.colors?.bondColor), 'the bond glyph is painted bondColor by the filter, not a hand grey');
     // the first tap's (btn_double_check) layers: the card's own `char`, not the close box's, and the node's own colours
     assert.equal(file('--sa-dc-char'), 'sprites/char.webp');
     assert.equal(file('--sa-dc-matte'), 'sprites/matte.webp');

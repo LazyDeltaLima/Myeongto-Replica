@@ -357,7 +357,7 @@
 .shopbar.has-shop-iron .scard__class { bottom: calc(var(--u) * 23); left: calc(var(--u) * 7); }
 .shopbar.has-shop-iron .scard__prof { width: calc(var(--u) * 22); height: calc(var(--u) * 22); }
 .shopbar.has-shop-iron .scard__bond { color: var(--sa-bond, #efebdf); }
-.shopbar.has-shop-iron .scard__bond .bglyph { filter: brightness(0) invert(.92); opacity: 1; } /* ≈ bondColor #EFEBDF, the icon in its row's colour */
+.shopbar.has-shop-iron .scard__bond .bglyph { filter: var(--sa-bond-f, none); opacity: 1; } /* bondColor on the white glyph: tintFilter(colors.bondColor) from ui/shopArt.js */
 .shopbar.has-shop-iron .scard__skill { bottom: calc(var(--u) * 51); }
 /* item card: deco_item 99×99 12 above the centre, the 93×93 icon 17 above it, icon_item 18×18 in the name row */
 .shopbar.has-shop-iron .scard--item .scard__bg { background: var(--sa-card-deco) center calc(50% - var(--u) * 12) / calc(var(--u) * 99) calc(var(--u) * 99) no-repeat; }

@@ -24,7 +24,7 @@
 import { data, localAsset } from '../data.js';
 import { uiUrl } from './assetUrls.js';
 import { sampleClip, keptFrames, KEYFRAME_TOLERANCE } from './prefab/player.js';
-import { parseHex } from './prefab/color.js';
+import { parseHex, tintFilter } from './prefab/color.js';
 
 /** CSS variable → web manifest ui key (`shopPanel/…`, `shopCard/…`). */
 const WEB = Object.freeze({
@@ -177,6 +177,9 @@ export function ironShopVars(pack) {
     const c = colors?.[field];
     if (typeof c === 'string' && /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(c)) vars.push(`${k}:${c}`);
   }
+  // the bond glyph is a white sprite: the filter that paints it bondColor (ui/prefab/color.js), as the disc's glyph is
+  const bondFilter = tintFilter(typeof colors?.bondColor === 'string' ? colors.bondColor : null);
+  if (bondFilter) vars.push(`--sa-bond-f:${bondFilter}`);
   for (const [k, [prefab, path, kind]] of Object.entries(IRON_NODE_COLORS)) {
     const n = /** @type {{ image?: { color?: unknown }, text?: { color?: unknown } } | undefined} */ (findPath(doc.prefabs[prefab], path));
     const c = kind === 'text' ? n?.text?.color : n?.image?.color;
