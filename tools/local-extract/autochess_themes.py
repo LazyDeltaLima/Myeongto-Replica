@@ -5,7 +5,8 @@ Only 乌萨斯齐心团 (`ac_n_iron`, the 规程 season's reward theme) is read 
 page's own hand-built HUD, and 可露希尔 (`ac_s_closur`) is not offered (maintainer decision 2026-11-15). Of the default
 theme only the shop effects are read (PARTS, export_part: the card's same-chess light and the upgrade box's level-up light,
 drawn after the official prefab — maintainer decision 2026-11-29): its themes/ac_n_initial/prefabs.json has `part` 1 and
-only those prefabs, each the root down to its effect node. Ported by hand
+only those prefabs, each the root down to its effect node. 盟约's default look is read the same way from the EN client's
+battle bundle (PARTS autochessbattle → themes/autochessbattle; --game-en, --cab-index-en). Ported by hand
 from upstream (sganggs/Stronghold-Protocol v0.4.0 tools/local-extract/autochess_themes.py and ui_components.py), cut to
 what the prefab renderer reads: no theme.json / layout.json packs, thumbnails, summary or canvas shop documents.
 
@@ -81,7 +82,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from client_path import ROOT, ensure_extract_env, client_data_cn  # noqa: E402
+from client_path import ROOT, ensure_extract_env, client_data, client_data_cn  # noqa: E402
 import ui_components as uic  # noqa: E402
 import fx_extract  # noqa: E402
 
@@ -97,17 +98,35 @@ THEMES = {
 OTHER_THEMES = ('ac_n_initial', 'ac_s_closur')
 # A theme read only in part (export_part): the page draws the default theme's HUD by hand, but the shop effects it shows
 # are the official prefab's own nodes, clips and particles (maintainer decision 2026-11-29). theme id → its bundle, its
-# colour season and {prefab key: the effect node's path under the prefab root}: the node is walked whole, its ancestors
-# only as the boxes it sits in (part_shell). Written as themes/<id>/prefabs.json with `part` set and only those prefabs.
+# colour season (None: no skin colour row), the client it is read from (cn: SP_CLIENT_CN and --cab-index; en: SP_CLIENT
+# and --cab-index-en), the asset key prefix its prefabs are keyed under (None: Prefabs/, prefab_key) and {prefab key:
+# the effect node's path under the prefab root}: the node is walked whole, its ancestors only as the boxes it sits in
+# (part_shell). Written as themes/<id>/prefabs.json with `part` set and only those prefabs, with only the sprites,
+# materials and clips those nodes use (part_objects).
 PARTS = {
     'ac_n_initial': {
         'skin': 'ui/autochess/autochessvariantskin/[uc]ac_n_initial.ab',
         'season': 'act3autochess',
+        'client': 'cn',
+        'root': None,
         'nodes': {
             # the shop card's same-chess light (AutoChessBattleShopCardView._repeatedFxNode)
             'shop/autochess_shop_card_item': 'root/panel_main/btn_card/state_fx_triple',
             # the upgrade box's level-up light (AutoChessBattleShopUpgradeView._upgradeAnim)
             'shop/panel_shop_main': 'state_unfold/panel_unfold/root_layout/group_upgrade/fx_level_up',
+        },
+    },
+    # 盟约's default look: the battle bundle of the EN client (the CN client has moved on to 规程) — the same effect nodes,
+    # materials, sprites and clip curves as ac_n_initial's, their boxes, particle places and the arrow's curve apart
+    # (공식 클라에서 확인); the 盟约 activity table has no skin colour row
+    'autochessbattle': {
+        'skin': 'ui/autochess/[uc]autochessbattle.ab',
+        'season': None,
+        'client': 'en',
+        'root': 'ui/autochess/[uc]autochessbattle/',
+        'nodes': {
+            'shop/autochess_shop_card_item': 'root/panel_main/btn_card/state_fx_triple',
+            'shop/autochess_shop': 'main_view/state_unfold/panel_unfold/root_layout/group_upgrade/fx_level_up',
         },
     },
 }
@@ -282,9 +301,14 @@ def asset_key(path):
     return low[len('dyn/'):] if low.startswith('dyn/') else low
 
 
-def prefab_key(container_path):
-    """A prefab's key: its path under Prefabs/, lower case, no extension (banner/round_start, group_hud)."""
+def prefab_key(container_path, root=None):
+    """A prefab's key: its path under Prefabs/ (under `root`, an asset key prefix, for a bundle that keeps its prefabs
+    elsewhere — 盟约's battle bundle), lower case, no extension (banner/round_start, group_hud, shop/autochess_shop)."""
     low = asset_key(container_path)
+    if root is not None:
+        if not low.startswith(root):
+            raise ThemeError(f'prefab {container_path} is not under {root}')
+        return low[len(root):]
     marker = low.rfind('/prefabs/')
     if marker < 0:
         raise ThemeError(f'prefab {container_path} is not under Prefabs/')
@@ -945,15 +969,17 @@ class SpriteBook:
                 'size': image.size}
 
 
-def export_sprites(env, objects, dest_dir):
-    """Every Sprite of the bundle → sprites/<name>[_n].webp. Returns a SpriteBook."""
+def export_sprites(env, objects, dest_dir, only=None):
+    """Every Sprite of the bundle (only those of `only`, a set of path ids) → sprites/<name>[_n].webp. Returns a
+    SpriteBook."""
     book = SpriteBook(dest_dir)
     keys = {}
     for path, pointer in env.container.items():
         pid = getattr(pointer, 'path_id', None)
         if pid in objects and objects[pid].type.name == 'Sprite':
             keys[pid] = asset_key(path)
-    for obj in sorted((o for o in env.objects if o.type.name == 'Sprite'), key=lambda o: o.path_id):
+    for obj in sorted((o for o in env.objects if o.type.name == 'Sprite' and (only is None or o.path_id in only)),
+                      key=lambda o: o.path_id):
         sprite = obj.read()
         rec = book.add(sprite)
         size = rec.pop('size')
@@ -1131,12 +1157,13 @@ def export_texture(objects, pointer, dest_dir, book, done, what):
     return out
 
 
-def material_textures(env, objects, dest_dir, book, done):
-    """{texture name: {file, w, h}} of every texture the bundle's Materials sample (ui/prefab/view.js draws a material's
-    base / mask / addition / sheet by name). ThemeError when two textures share a name."""
+def material_textures(env, objects, dest_dir, book, done, only=None):
+    """{texture name: {file, w, h}} of every texture the bundle's Materials (those of `only`, a set of path ids) sample
+    (ui/prefab/view.js draws a material's base / mask / addition / sheet by name). ThemeError when two textures share a
+    name."""
     out = {}
     for obj in env.objects:
-        if obj.type.name != 'Material':
+        if obj.type.name != 'Material' or (only is not None and obj.path_id not in only):
             continue
         tree = _tree(obj, 'material')
         for slot, rec in uic._saved(tree, 'm_TexEnvs').items():
@@ -1183,13 +1210,17 @@ def read_fonts(env, objects, dest_dir, book, done):
     return fonts
 
 
-def read_clips(env):
+def read_clips(env, names=None):
+    """{name: clip_info} of every AnimationClip of the bundle, or only of those named in `names` (a part: 盟约's battle
+    bundle holds clips of the whole match UI, some with curves no reader takes — switch_synergy_list's m_BlocksRaycasts)."""
     clips = {}
     for obj in env.objects:
         if obj.type.name != 'AnimationClip':
             continue
         tree = _tree(obj, 'clip')
         name = tree.get('m_Name')
+        if names is not None and name not in names:
+            continue
         try:
             info = uic.clip_info(tree)
         except uic.UnknownUI as err:
@@ -1230,8 +1261,8 @@ def text_named(env, name):
     raise ThemeError(f'TextAsset {name} missing')
 
 
-def index_prefabs(env, objects):
-    """{key: root GameObject} of every prefab container of the bundle."""
+def index_prefabs(env, objects, root=None):
+    """{key: root GameObject} of every prefab container of the bundle (prefab_key, under `root` when given)."""
     out = {}
     for path, pointer in env.container.items():
         if not str(path).lower().endswith('.prefab'):
@@ -1239,7 +1270,7 @@ def index_prefabs(env, objects):
         obj = objects.get(getattr(pointer, 'path_id', None))
         if obj is None or obj.type.name != 'GameObject':
             raise ThemeError(f'prefab {path}: its container does not name a GameObject')
-        key = prefab_key(path)
+        key = prefab_key(path, root)
         if key in out:
             raise ThemeError(f'two prefabs keyed {key}')
         out[key] = obj
@@ -1410,9 +1441,47 @@ def walk_part(root, objects, book, key, path):
     return node
 
 
-def part_clips(node, clips):
-    """The clips a walked node and its children name (Animation clips, status drivers' anim ops) — ThemeError when one is
-    not in the bundle's."""
+def part_objects(root, objects, key, path):
+    """{'Sprite': path ids, 'Material': path ids} of this bundle that a part's effect node (root's descendant at path) and
+    the nodes under it point at from any component field: a part writes only those (盟约's battle bundle holds the whole
+    match UI). The page reads the effect node alone, so nothing else of the bundle is needed."""
+    found = {'Sprite': set(), 'Material': set()}
+
+    def scan(value):
+        if isinstance(value, dict):
+            if 'm_FileID' in value and 'm_PathID' in value:
+                file_id, path_id = _pptr(value)
+                obj = objects.get(path_id) if not file_id else None
+                if obj is not None and obj.type.name in found:
+                    found[obj.type.name].add(path_id)
+                return
+            for v in value.values():
+                scan(v)
+        elif isinstance(value, list):
+            for v in value:
+                scan(v)
+
+    go, here = root, key
+    for name in path.split('/'):
+        _tree_, _transform, kids = _go_children(go, objects, here)
+        if name not in kids:
+            raise ThemeError(f'{here}: no child {name} (the part path {path})')
+        go, here = kids[name], f'{here}/{name}'
+    stack = [(go, here)]
+    while stack:
+        go, here = stack.pop()
+        tree, _transform, kids = _go_children(go, objects, here)
+        for entry in tree.get('m_Component') or []:
+            cobj = _local(objects, entry.get('component') if isinstance(entry, dict) and 'component' in entry else entry,
+                          f'{here} component')
+            if cobj is not None:
+                scan(_tree(cobj, here))
+        stack.extend((c, f'{here}/{n}') for n, c in kids.items())
+    return found
+
+
+def part_clip_names(node):
+    """The clip names a walked node and its children name (Animation clips, status drivers' anim ops)."""
     names = set()
 
     def walk(n):
@@ -1424,6 +1493,12 @@ def part_clips(node, clips):
         for c in n.get('children') or []:
             walk(c)
     walk(node)
+    return names
+
+
+def part_clips(node, clips):
+    """The clips a walked node and its children name (part_clip_names) — ThemeError when one is not in the bundle's."""
+    names = part_clip_names(node)
     missing = sorted(names - set(clips))
     if missing:
         raise ThemeError(f'{node.get("name")}: clips not in the bundle: {missing}')
@@ -1431,13 +1506,14 @@ def part_clips(node, clips):
 
 
 def export_part(theme_id, game, out_root, cab_index, log=print, table=None):
-    """Write themes/<theme_id>/ for a PARTS theme: prefabs.json with `part` 1, the theme's colours, only the PARTS
-    prefabs (walk_part), the clips their nodes play, the textures their materials and particles sample, and the
-    bundle's sprites (no slots, hubs, fonts or voices). Returns its manifest group, as export_theme."""
+    """Write themes/<theme_id>/ for a PARTS theme: prefabs.json with `part` 1, the theme's colours (when its spec names a
+    season), only the PARTS prefabs (walk_part), the clips their nodes play, the textures their materials and particles
+    sample and the sprites they show (part_objects; no slots, hubs, fonts or voices). `game` is the spec's client.
+    Returns its manifest group, as export_theme."""
     import aklz4  # noqa: F401  (registers the client's LZ4 variant with UnityPy)
     import UnityPy
     spec = PARTS[theme_id]
-    colors = theme_colors(table or season_table(spec['season']), theme_id)
+    colors = theme_colors(table or season_table(spec['season']), theme_id) if spec['season'] else None
     group = f'{THEME_SUB}/{theme_id}'
     dest = Path(out_root) / THEME_SUB / theme_id
     tmp = dest.with_name(dest.name + '.part')
@@ -1448,14 +1524,19 @@ def export_part(theme_id, game, out_root, cab_index, log=print, table=None):
     env = UnityPy.load(str(skin))
     objects = {o.path_id: o for o in env.objects}
     sprites = tmp / 'sprites'
-    book = export_sprites(env, objects, sprites)
-    roots = index_prefabs(env, objects)
-    prefabs = {}
+    roots = index_prefabs(env, objects, spec['root'])
+    used = {'Sprite': set(), 'Material': set()}
     for key, path in spec['nodes'].items():
         if key not in roots:
             raise ThemeError(f'{theme_id}: no prefab {key}')
-        prefabs[key] = walk_part(roots[key], objects, book, key, path)
-    all_clips = read_clips(env)
+        for kind, pids in part_objects(roots[key], objects, key, path).items():
+            used[kind] |= pids
+    book = export_sprites(env, objects, sprites, used['Sprite'])
+    prefabs = {key: walk_part(roots[key], objects, book, key, path) for key, path in spec['nodes'].items()}
+    names = set()
+    for node in prefabs.values():
+        names |= part_clip_names(node)
+    all_clips = read_clips(env, names)
     clips = {}
     for node in prefabs.values():
         clips.update(part_clips(node, all_clips))
@@ -1467,9 +1548,9 @@ def export_part(theme_id, game, out_root, cab_index, log=print, table=None):
         'spPrefabs': 1,
         'id': theme_id,
         'part': 1,
-        'colors': colors,
+        **({'colors': colors} if colors is not None else {}),
         'clips': dict(sorted(clips.items())),
-        'textures': merge_textures(material_textures(env, objects, sprites, book, done), ext_textures),
+        'textures': merge_textures(material_textures(env, objects, sprites, book, done, used['Material']), ext_textures),
         'prefabs': prefabs,
     }
     (tmp / 'prefabs.json').write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
@@ -1499,22 +1580,35 @@ def main(argv=None):
     ap.add_argument('--cab-index', default=str(ROOT / '.cache/fx-cab-index-cn.json'),
                     help='the CN client\'s CAB index (fx_extract.py --build-cab-index), for the sprites and clips the '
                          'prefabs take from other bundles')
+    ap.add_argument('--game-en', help='the EN client\'s Arknights_Data, for the PARTS read from it (default: SP_CLIENT, '
+                                      'client_path.py)')
+    ap.add_argument('--cab-index-en', default=str(ROOT / '.cache/fx-cab-index.json'),
+                    help='the EN client\'s CAB index (fx_extract.py --build-cab-index), for those PARTS')
     ap.add_argument('--ffmpeg', help='the ffmpeg that encodes the voices (default: SP_FFMPEG, else ffmpeg on PATH)')
     ap.add_argument('--activity-table', help='the activity table whose skinColorDataDict gives the colours (default: '
                                              'the theme season\'s cached one, .cache/gamedata-<season>/excel/)')
     args = ap.parse_args(argv)
     ensure_extract_env()
-    game = args.game or client_data_cn()
-    if not game:
-        print('No CN client: set SP_CLIENT_CN (tools/local-extract/client_path.py) or pass --game.', file=sys.stderr)
-        return 2
+    themes = args.theme or ([] if args.part else sorted(THEMES))
+    parts = args.part or ([] if args.theme else sorted(PARTS))
+    clients = {'cn': (args.game or client_data_cn(), args.cab_index), 'en': (args.game_en or client_data(), args.cab_index_en)}
+    need = {'cn'} if themes else set()
+    need |= {PARTS[p]['client'] for p in parts}
+    for name in sorted(need):
+        game = clients[name][0]
+        if not game or not Path(game).is_dir():
+            flag, key = ('--game', 'SP_CLIENT_CN') if name == 'cn' else ('--game-en', 'SP_CLIENT')
+            print(f'No {name.upper()} client: set {key} (tools/local-extract/client_path.py) or pass {flag}.', file=sys.stderr)
+            return 2
+    game = clients['cn'][0]
     try:
-        ffmpeg = find_ffmpeg(args.ffmpeg) if args.theme or not args.part else None  # only the whole themes have voices
+        ffmpeg = find_ffmpeg(args.ffmpeg) if themes else None  # only the whole themes have voices
         new = {}
-        for theme_id in args.theme or ([] if args.part else sorted(THEMES)):
+        for theme_id in themes:
             new.update(export_theme(theme_id, game, args.out, ffmpeg, args.cab_index, table=args.activity_table))
-        for theme_id in args.part or ([] if args.theme else sorted(PARTS)):
-            new.update(export_part(theme_id, game, args.out, args.cab_index, table=args.activity_table))
+        for theme_id in parts:
+            part_game, part_index = clients[PARTS[theme_id]['client']]
+            new.update(export_part(theme_id, part_game, args.out, part_index, table=args.activity_table))
     except ThemeError as err:
         print(f'stopped: {err}', file=sys.stderr)
         return 1

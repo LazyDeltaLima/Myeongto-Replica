@@ -119,8 +119,18 @@ function TripleFx({ fx, still = false, idx = 0 }) {
   </span>`;
 }
 
-/** The default theme's part extract (data/local-assets.json group): its shop effect nodes (ui/prefab/view.js useGroupPack). */
-const DEFAULT_FX_GROUP = 'themes/ac_n_initial';
+/**
+ * The default look's part extract (data/local-assets.json group): its shop effect nodes (ui/prefab/view.js useGroupPack) —
+ * the 规程 default theme's (has-shop-theme), or 盟约's battle bundle's (has-shop-art alone).
+ */
+const DEFAULT_FX_GROUP = Object.freeze({ theme: 'themes/ac_n_initial', art: 'themes/autochessbattle' });
+/**
+ * The part extract a shop bar without a theme pack takes its effects from, by the default look's classes (shopArt(null).cls).
+ * @param {string} cls @returns {string} the data/local-assets.json group, '' for none (upstream's CSS look)
+ */
+export function defaultFxGroup(cls) {
+  return /(^|\s)has-shop-theme(\s|$)/.test(cls) ? DEFAULT_FX_GROUP.theme : /(^|\s)has-shop-art(\s|$)/.test(cls) ? DEFAULT_FX_GROUP.art : '';
+}
 
 /** Data lookups (merge progress / target, the loadout; shopBlockReason ignores them — a full hand refuses every purchase). */
 const LOOKUPS = { getChess: (/** @type {string} */ id) => data.lookup('chess', id), getItem: (/** @type {string} */ id) => data.lookup('items', id) };
@@ -516,9 +526,10 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
     onLevel();
   };
 
-  // the default theme's shop effects for the 规程 default look (has-shop-theme without a theme: themes/ac_n_initial, the
-  // part of the theme tools/local-extract/autochess_themes.py PARTS reads); a hook, so before the folded tab returns
-  const defaultFx = useGroupPack(data.get('local')?.groups, !theme && shopArt(null).cls.includes('has-shop-theme') ? DEFAULT_FX_GROUP : '');
+  // the default look's shop effects without a theme — 规程's (has-shop-theme: themes/ac_n_initial) or 盟约's (has-shop-art
+  // alone: themes/autochessbattle), the parts tools/local-extract/autochess_themes.py PARTS reads; a hook, so before the
+  // folded tab returns
+  const defaultFx = useGroupPack(data.get('local')?.groups, theme ? '' : defaultFxGroup(shopArt(null).cls));
 
   if (collapsed) {
     return html`<div class="shopbar-tab" ref=${barRef}>

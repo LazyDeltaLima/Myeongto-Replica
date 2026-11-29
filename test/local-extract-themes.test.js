@@ -88,6 +88,25 @@ print(json.dumps({'part': part, 'missing': missing, 'inside': inside, 'clips': c
     assert.match(r.clips || '', /clips not in the bundle: \['loop'\]/);
   });
 
+  test('a part writes only what its effect node uses: the sprites and materials its own components point at, not its ancestors\' nor the rest of the bundle\'s', () => {
+    const r = py(`
+o = {}
+go(o, 1, 'root', [2, 3]); rect(o, 2, 1, [5]); mono(o, 3, 99, {'m_Sprite': P(10)})
+go(o, 4, 'fx', [5, 6]); rect(o, 5, 4, [8]); mono(o, 6, 42, {'m_Sprite': P(11), 'm_Material': P(12), 'm_Other': {'m_FileID': 3, 'm_PathID': 13}})
+go(o, 7, 'kid', [8, 9]); rect(o, 8, 7); mono(o, 9, 42, {'m_Sprite': P(14), 'm_Material': P(0)})
+o[10] = Obj(10, 'Sprite', {}); o[11] = Obj(11, 'Sprite', {}); o[12] = Obj(12, 'Material', {}); o[14] = Obj(14, 'Sprite', {}); o[15] = Obj(15, 'Sprite', {})
+used = T.part_objects(o[1], o, 'shop/card', 'fx')
+print(json.dumps({'sprites': sorted(used['Sprite']), 'materials': sorted(used['Material']),
+  'missing': stops(lambda: T.part_objects(o[1], o, 'shop/card', 'nope')),
+  'key': T.prefab_key('dyn/ui/autochess/[uc]autochessbattle/shop/autochess_shop.prefab', 'ui/autochess/[uc]autochessbattle/'),
+  'outside': stops(lambda: T.prefab_key('dyn/ui/other/x.prefab', 'ui/autochess/[uc]autochessbattle/'))}))`);
+    assert.deepEqual(r.sprites, [11, 14], 'the node\'s and its children\'s sprites (not the ancestor\'s 10, not the unused 15)');
+    assert.deepEqual(r.materials, [12]);
+    assert.match(r.missing || '', /shop\/card: no child nope/);
+    assert.equal(r.key, 'shop/autochess_shop', '盟约\'s battle bundle keys its prefabs under the bundle root, not Prefabs/');
+    assert.match(r.outside || '', /not under ui\/autochess\/\[uc\]autochessbattle\//);
+  });
+
   test('a RawImage keeps its own material: the level-up matte\'s base texture, its tiling, offset and mask', () => {
     const r = py(`
 o = {}
@@ -435,5 +454,34 @@ describe('the default theme read in part (themes/ac_n_initial)', { skip: !initia
       assert.ok(initial[f], `${f} listed in data/local-assets.json`);
       assert.ok(existsSync(path.join(dir, f)), `${f} on disk`);
     }
+  });
+});
+
+const battle = manifest?.groups?.['themes/autochessbattle'];
+describe('盟约\'s battle bundle read in part (themes/autochessbattle)', { skip: !battle && 'no themes/autochessbattle part extract (tools/local-extract/autochess_themes.py --part autochessbattle, the EN client)' }, () => {
+  test('prefabs.json holds the two shop effect nodes keyed under the bundle root, only the clips they play, no skin colours, every reference resolved and listed', () => {
+    const dir = path.join(ROOT, 'public/assets/local/themes/autochessbattle');
+    const doc = JSON.parse(readFileSync(path.join(dir, 'prefabs.json'), 'utf8'));
+    assert.equal(doc.part, 1);
+    assert.equal(doc.colors, undefined, 'the 盟约 activity table has no skin colour row');
+    assert.deepEqual(Object.keys(doc.prefabs).sort(), ['shop/autochess_shop', 'shop/autochess_shop_card_item']);
+    const down = (n, p) => p.reduce((m, name) => m?.children?.find((c) => c.name === name), n);
+    assert.ok(down(doc.prefabs['shop/autochess_shop_card_item'], ['root', 'panel_main', 'btn_card', 'state_fx_triple'])?.children?.some((c) => c.name === 'particle_ctrl'));
+    const group = down(doc.prefabs['shop/autochess_shop'], ['main_view', 'state_unfold', 'panel_unfold', 'root_layout', 'group_upgrade']);
+    assert.deepEqual(group?.element?.pref, [111, 175], 'the upgrade box keeps its LayoutElement size');
+    assert.ok(group.children[0].name === 'fx_level_up' && group.children[0].children?.some((c) => c.name === 'root_arrow'));
+    assert.deepEqual(Object.keys(doc.clips).sort(), ['btn_upgrade_level_up', 'loop_line'], 'only the clips the nodes play (the bundle has others no reader takes)');
+    const files = new Set(Object.values(doc.textures).map((t) => t.file));
+    const walk = (n) => {
+      assert.ok(!n.image?.external && !n.clipsExternal && !n.raw?.material?.baseExternal && !n.image?.material?.shaderExternal, `${n.name}: an unresolved reference into another bundle`);
+      if (n.image?.sprite) files.add(n.image.file);
+      (n.children || []).forEach(walk);
+    };
+    Object.values(doc.prefabs).forEach(walk);
+    for (const f of files) {
+      assert.ok(battle[f], `${f} listed in data/local-assets.json`);
+      assert.ok(existsSync(path.join(dir, f)), `${f} on disk`);
+    }
+    assert.equal(Object.keys(battle).length, files.size + 1, 'nothing else of the battle bundle is written (prefabs.json and the files the nodes use)');
   });
 });

@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { makePack } from '../../public/js/ui/prefab/view.js';
 import { tintFilter } from '../../public/js/ui/prefab/color.js';
 import { ironShopVars, shopArt, ironLevelUp, cardTriple, ironRoll } from '../../public/js/ui/shopArt.js';
-import { sameChessLit, ChessCard, ItemCard } from '../../public/js/ui/shopBar.js';
+import { sameChessLit, ChessCard, ItemCard, defaultFxGroup } from '../../public/js/ui/shopBar.js';
 
 const IRON = new URL('../../public/assets/local/themes/ac_n_iron/prefabs.json', import.meta.url);
 const LOCAL = new URL('../../data/local-assets.json', import.meta.url);
@@ -157,11 +157,11 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
     // inside an empty box and lands as plain alpha) — the layers carry the box's z order themselves (css/shop-art.css)
     const STACKING = /(?:^|[;{\s])(?:z-index|opacity|transform|filter|isolation|will-change|mix-blend-mode|contain|mask|-webkit-mask|clip-path|perspective|backdrop-filter)\s*:/;
     const cause = 'creates a stacking context, so the level-up light\'s screen blend no longer reaches the upgrade board (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)';
-    const rules = [...CSS.matchAll(/\.shopbar\.has-shop-theme \.lvcard__lvup \{([^}]*)\}/g)].map((m) => m[1]);
+    const rules = [...CSS.matchAll(/\.shopbar\.has-shop-art \.lvcard__lvup \{([^}]*)\}/g)].map((m) => m[1]);
     assert.ok(rules.length, '.lvcard__lvup: its rule in css/shop-art.css');
     for (const r of rules) assert.doesNotMatch(r.replace(/isolation: auto;/, ''), STACKING, `.lvcard__lvup { ${r.trim()} } ${cause}`);
     assert.doesNotMatch(`;${fx.style}`, STACKING, `the light's inline box ${cause}`);
-    assert.match(CSS, /\.shopbar\.has-shop-theme \.lvcard__lvup-layer \{[^}]*z-index: 4;/, 'the layers carry the box\'s z order (over the board)');
+    assert.match(CSS, /\.shopbar\.has-shop-art \.lvcard__lvup-layer \{[^}]*z-index: 4;/, 'the layers carry the box\'s z order (over the board)');
   });
 
   test('the card\'s same-chess light comes from state_fx_triple and its own loop, moved by compositor properties only (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)', () => {
@@ -207,14 +207,14 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
     const STACKING = /(?:^|[;{\s])(?:z-index|opacity|transform|filter|isolation|will-change|mix-blend-mode|contain|mask|-webkit-mask|clip-path|perspective|backdrop-filter)\s*:/;
     const cause = 'creates a stacking context, so the same-chess light\'s screen blend no longer reaches the card art (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)';
     for (const sel of ['.scard__triple', '.scard__triple-fx']) {
-      const rules = [...CSS.matchAll(new RegExp(`\\.shopbar\\.has-shop-theme ${sel.replace(/[.-]/g, '\\$&')} \\{([^}]*)\\}`, 'g'))].map((m) => m[1]);
+      const rules = [...CSS.matchAll(new RegExp(`\\.shopbar\\.has-shop-art ${sel.replace(/[.-]/g, '\\$&')} \\{([^}]*)\\}`, 'g'))].map((m) => m[1]);
       assert.ok(rules.length, `${sel}: its rule in css/shop-art.css`);
       for (const r of rules) assert.doesNotMatch(r, STACKING, `${sel} { ${r.trim()} } ${cause}`);
     }
     assert.doesNotMatch(`;${fx.style}`, STACKING, `the light's inline box ${cause}`);
     assert.doesNotMatch(`;${pf.style}`, STACKING, `the particle holder's inline box ${cause}`);
-    assert.match(CSS, /\.shopbar\.has-shop-theme \.scard__triple-layer \{[^}]*z-index: 2;/, 'the RawImage layers carry the card\'s z order (over the name, under the badge)');
-    assert.match(CSS, /\.shopbar\.has-shop-theme \.scard__triple-fx > span \{[^}]*z-index: 2;/, 'so do the particle blend layers');
+    assert.match(CSS, /\.shopbar\.has-shop-art \.scard__triple-layer \{[^}]*z-index: 2;/, 'the RawImage layers carry the card\'s z order (over the name, under the badge)');
+    assert.match(CSS, /\.shopbar\.has-shop-art \.scard__triple-fx > span \{[^}]*z-index: 2;/, 'so do the particle blend layers');
   });
 
   test('the special refresh\'s stars: root_layout\'s _refreshSpecAnim switches root_fx/particle_ctrl on and off, its three one-shot systems burst (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자)', () => {
@@ -294,5 +294,49 @@ describe('the default theme\'s shop effects (local part extract; skipped without
     assert.ok(Math.max(...op) > 0.35 && Math.max(...op) <= 0.3922, 'img.a 0 → 0.392 while the threshold is still under the noise');
     assert.equal(op.at(-1), 0, 'img.r 0 → 1 lifts the threshold past the noise: dissolved away by the end');
     for (const l of fx.layers) assert.doesNotMatch(JSON.stringify(l.frames), /var\(/, 'keyframes hold plain values');
+  });
+});
+
+test('a shop bar without a theme takes the part extract of its default look: 规程\'s ac_n_initial, 盟约\'s battle bundle (docs/rules/ui.md 「상점 화면」)', () => {
+  assert.equal(defaultFxGroup('has-shop-art has-shop-cost has-shop-theme'), 'themes/ac_n_initial');
+  assert.equal(defaultFxGroup('has-shop-art has-shop-cost'), 'themes/autochessbattle', '盟约\'s default look (has-shop-art alone) plays its own bundle\'s effects');
+  assert.equal(defaultFxGroup(''), '', 'upstream\'s CSS look: none');
+});
+
+// 盟约's default look: the same nodes of the EN client's battle bundle (tools/local-extract/autochess_themes.py PARTS →
+// themes/autochessbattle), drawn by the same code from their own boxes and curves (maintainer decision 2026-11-29)
+const BATTLE = new URL('../../public/assets/local/themes/autochessbattle/prefabs.json', import.meta.url);
+describe('盟约\'s default shop effects (local part extract of the battle bundle; skipped without it)', { skip: !(existsSync(BATTLE) && existsSync(LOCAL)) && 'no local autochessbattle part extract' }, () => {
+  const pack = () => makePack(JSON.parse(readFileSync(LOCAL, 'utf8')).groups, 'themes/autochessbattle', JSON.parse(readFileSync(BATTLE, 'utf8')));
+
+  test('the 盟约 default card\'s same-chess light is the battle bundle\'s state_fx_triple: its 155 × 131 node 20 under the card centre, its layers 158 × 175 flipped about their centre, its own loop (docs/rules/ui.md 「상점 화면」)', () => {
+    const p = pack();
+    const doc = /** @type {{ part?: number, clips: Record<string, { len: number }> }} */ (/** @type {unknown} */ (p.doc));
+    assert.equal(doc.part, 1);
+    const fx = cardTriple(p);
+    assert.ok(fx, 'the part pack draws the light');
+    assert.equal(fx.ms, Math.round(doc.clips.loop_line.len * 1000), 'the node\'s own clip, loop_line (规程: loop_triple)');
+    assert.match(fx.style, /left:calc\(var\(--u\) \* 1\.5\);top:calc\(var\(--u\) \* 42\.5\);width:calc\(var\(--u\) \* 155\);height:calc\(var\(--u\) \* 131\)/, 'the node in the 158 × 176 btn_card');
+    assert.deepEqual(fx.layers.map((l) => l.name), ['fx_loop', 'fx_outline']);
+    for (const l of fx.layers) {
+      assert.match(l.style, /left:calc\(var\(--u\) \* -1\.5\);top:calc\(var\(--u\) \* -42\);width:calc\(var\(--u\) \* 158\);height:calc\(var\(--u\) \* 175\)/, `${l.name}: centred over the card`);
+      assert.match(l.style, /transform:scale\(1,-1\);transform-origin:50% 50%/, `${l.name}: flipped about its centre pivot`);
+    }
+    assert.match(fx.layers[1].style, /mask:url\("[^"]*frame_outline_notag[^"]*"\)/);
+    assert.match(fx.particles?.style || '', /top:calc\(var\(--u\) \* 72\.5\)/, 'particle_ctrl at the node\'s centre (规程: 57 under it)');
+  });
+
+  test('the 盟约 default upgrade box\'s level-up light is the battle bundle\'s fx_level_up under autochess_shop/main_view: its 112 × 176 box, its own arrow curve (docs/rules/ui.md 「상점 화면」)', () => {
+    const p = pack();
+    const doc = /** @type {{ clips: Record<string, { len: number }> }} */ (/** @type {unknown} */ (p.doc));
+    const fx = ironLevelUp(p);
+    assert.ok(fx, 'the part pack draws the light');
+    assert.equal(fx.ms, Math.round(doc.clips.btn_upgrade_level_up.len * 1000));
+    assert.deepEqual(fx.layers.map((l) => l.name), ['matte', 'grad', 'arrow1', 'arrow2', 'outline']);
+    assert.match(fx.style, /left:calc\(var\(--u\) \* -0\.5\);top:calc\(var\(--u\) \* -0\.5\);width:calc\(var\(--u\) \* 112\);height:calc\(var\(--u\) \* 176\);overflow:hidden/, 'centred on the 111 × 175 group_upgrade');
+    const by = Object.fromEntries(fx.layers.map((l) => [l.name, l]));
+    const ty = (/** @type {Keyframe} */ f) => Number(/translate\(0%, (-?[\d.]+)%\)/.exec(String(f.transform))?.[1]);
+    for (const a of [by.arrow1, by.arrow2]) assert.equal(ty(a.frames[0]), Number((((-160.9 + 169.95) * -1) / 72 * 100).toFixed(3)), `${a.name}: root_arrow's own ay at 0 s (规程: -165.99)`);
+    assert.ok(by.outline.frames.every((f) => f.backgroundColor === 'rgb(223 255 250)'), 'the same double-dissolve outline');
   });
 });

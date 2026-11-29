@@ -189,8 +189,14 @@ export function ironShopVars(pack) {
   return vars;
 }
 
-/** The upgrade box's level-up light: its node and the clip group_upgrade's controller (_upgradeAnim) plays on it. */
-const IRON_LEVEL_UP = Object.freeze({ prefab: 'shop/panel_shop_main', path: 'state_unfold/panel_unfold/root_layout/group_upgrade/fx_level_up' });
+/**
+ * The upgrade box's level-up light: its node and the clip group_upgrade's controller (_upgradeAnim) plays on it — in a
+ * theme bundle's panel_shop_main, or in 盟约's battle bundle under the shop root's main_view (autochess_shop).
+ */
+const IRON_LEVEL_UP = Object.freeze([
+  Object.freeze({ prefab: 'shop/panel_shop_main', path: 'state_unfold/panel_unfold/root_layout/group_upgrade/fx_level_up' }),
+  Object.freeze({ prefab: 'shop/autochess_shop', path: 'main_view/state_unfold/panel_unfold/root_layout/group_upgrade/fx_level_up' }),
+]);
 
 /**
  * @typedef {{ ctrl?: number, smooth?: number[], revert?: number[], clip?: number[], tex?: number[], k?: number }} LvDissolve
@@ -270,8 +276,9 @@ function ddCover(dd, i, th) {
 /** ironLevelUp's work, once per pack. @param {import('./prefab/view.js').Pack} pack @returns {LvFx | null} */
 function buildLevelUp(pack) {
   const doc = pack?.doc;
-  const node = findPath(doc?.prefabs?.[IRON_LEVEL_UP.prefab], IRON_LEVEL_UP.path);
-  const group = findPath(doc?.prefabs?.[IRON_LEVEL_UP.prefab], IRON_LEVEL_UP.path.replace(/\/[^/]+$/, ''));
+  const at = IRON_LEVEL_UP.find((w) => doc?.prefabs?.[w.prefab]);
+  const node = at ? findPath(doc?.prefabs?.[at.prefab], at.path) : undefined;
+  const group = at ? findPath(doc?.prefabs?.[at.prefab], at.path.replace(/\/[^/]+$/, '')) : undefined;
   const anim = /** @type {{ anims?: Record<string, { clip?: string }> }[] | undefined} */ (group?.scripts)
     ?.map((s) => s?.anims?._upgradeAnim?.clip).find(Boolean)
     // a part extract keeps the ancestors as boxes only: the node's own Animation and its one clip — the default theme's
@@ -437,7 +444,8 @@ function rectIn(parent, rect) {
 
 /**
  * The shop card's same-chess light (`state_fx_triple`) of a theme pack — 乌萨斯齐心团's, or the default theme's part
- * (themes/ac_n_initial, the 规程 default look; tools/local-extract/autochess_themes.py PARTS): the card controller shows its _repeatedFxNode when
+ * (themes/ac_n_initial, the 规程 default look; themes/autochessbattle, 盟约's — its own boxes, places and clip name
+ * loop_line; tools/local-extract/autochess_themes.py PARTS): the card controller shows its _repeatedFxNode when
  * the card's chess can combine (`canComb` — every operator; an item whose upgradeNum is under 100) and the player owns
  * the same chess (`hasSame`: the data center's count of that chessId among the player's own chesses > 0) — 공식 클라에서
  * 확인; the node loops its own `loop_triple` (2.5 s). One layer per RawImage child with an effect material whose base

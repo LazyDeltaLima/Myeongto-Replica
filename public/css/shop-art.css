@@ -474,23 +474,23 @@
     var(--sa-dcx-matte) 0 calc(var(--u) * 1) / calc(var(--u) * 155) calc(var(--u) * 186) no-repeat; }
 .gm.has-hud-art .shopbar.has-shop-iron.has-shop-art .scard__confirm.is-no::before { -webkit-mask-image: var(--sa-dcx-bar); mask-image: var(--sa-dcx-bar); }
 .gm.has-hud-art .shopbar.has-shop-iron.has-shop-art .scard__confirm.is-no small { color: var(--dc-text); max-width: none; white-space: normal; text-align: center; top: calc(var(--u) * 168); }
-/* the upgrade box's level-up light (fx_level_up, 乌萨斯齐心团's and the 规程 default look's, played once when the level rises — js/ui/shopArt.js ironLevelUp writes each
+/* the upgrade box's level-up light (fx_level_up, 乌萨斯齐心团's and the 规程 and 盟约 default looks', played once when the level rises — js/ui/shopArt.js ironLevelUp writes each
    layer's box, masks and blend inline, and its keyframes from the clip); idle it is hidden, so nothing animates. Its added
    layers (mix-blend screen) must light the board art under them, so the light's own box forms no stacking context (no
    z-index, opacity, transform, filter or isolation there — one would blend them inside its empty box and lay them on the
    board as plain alpha); the layers that blend carry the box's z order (over the board and the price) themselves */
-.shopbar.has-shop-theme .lvcard__lvup { position: absolute; pointer-events: none; isolation: auto; }
-.shopbar.has-shop-theme .lvcard__lvup[hidden] { display: none; }
-.shopbar.has-shop-theme .lvcard__lvup-layer { position: absolute; z-index: 4; opacity: 0; }
-/* the card's same-chess light (state_fx_triple, js/ui/shopArt.js cardTriple — 乌萨斯齐心团's and the 规程 default look's): over the portrait and name, under the frost
+.shopbar.has-shop-art .lvcard__lvup { position: absolute; pointer-events: none; isolation: auto; }
+.shopbar.has-shop-art .lvcard__lvup[hidden] { display: none; }
+.shopbar.has-shop-art .lvcard__lvup-layer { position: absolute; z-index: 4; opacity: 0; }
+/* the card's same-chess light (state_fx_triple, js/ui/shopArt.js cardTriple — 乌萨斯齐心团's and the 规程 and 盟约 default looks'): over the portrait and name, under the frost
    and the tier badge, as in the card prefab; each RawImage box clips its sweep, which moves by transform only. Its added
    materials (mix-blend screen) must light the card art under them, so neither the light's box nor the particle holder
    forms a stacking context (no z-index, opacity, transform, filter or isolation there — one would blend them inside
    their own empty box and lay them on the card as plain alpha); the layers that blend carry the card's z order instead */
-.shopbar.has-shop-theme .scard__triple { position: absolute; pointer-events: none; }
-.shopbar.has-shop-theme .scard__triple-layer { position: absolute; z-index: 2; overflow: hidden; }
-.shopbar.has-shop-theme .scard__triple-sweep { position: absolute; left: 0; top: 0; width: 100%; opacity: 0; will-change: transform, opacity; }
+.shopbar.has-shop-art .scard__triple { position: absolute; pointer-events: none; }
+.shopbar.has-shop-art .scard__triple-layer { position: absolute; z-index: 2; overflow: hidden; }
+.shopbar.has-shop-art .scard__triple-sweep { position: absolute; left: 0; top: 0; width: 100%; opacity: 0; will-change: transform, opacity; }
 /* its particles (particle_ctrl, js/ui/prefab/particles.js): the holder's box, blend and slots are inline; the sparks rise
    past the RawImage boxes, so the holder does not clip */
-.shopbar.has-shop-theme .scard__triple-fx { overflow: visible; }
-.shopbar.has-shop-theme .scard__triple-fx > span { z-index: 2; }
+.shopbar.has-shop-art .scard__triple-fx { overflow: visible; }
+.shopbar.has-shop-art .scard__triple-fx > span { z-index: 2; }

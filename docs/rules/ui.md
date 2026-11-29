@@ -432,9 +432,17 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   (155×131, 20 아래)·입자 자리가 또 다르다. 우리: 규정 기본 판(`has-shop-theme`, 테마 없음)이 추출기의 기본 테마 부분 추출
   (`tools/local-extract/autochess_themes.py` `PARTS` → `themes/ac_n_initial/prefabs.json`, `part` 1 — 효과 노드는 통째로, 조상은 상자만)을
   `ui/prefab/view.js useGroupPack`으로 받아 `shopArt.js cardTriple`(우르수스와 같은 함수 — 자리·마스크·입자는 팩에서)로 그림; 뒤집기는 Unity처럼 피벗을
-  축으로(`transform-origin`). 「主题动画」 설정은 테마에만 걸림(기본 판은 reduce-motion만). 맹약 하반기 기본 판(EN 클라)은 아직 안 함(관리자 메모의
-  남은 일). 화면(2026-11-29, 모의 화면 규정 PREP, 데스크톱·휴대폰 터치): `research/ui/2026-11-29-ursus-theme-hud/triple-default-spec.json`
-  `measure` 실패 0(층 둘·입자 14–15칸). 재발 방지: `test/ui/shop-iron.test.js` 「the 规程 default card's same-chess light is ac_n_initial's …」(피벗 축을
+  축으로(`transform-origin`). 「主题动画」 설정은 테마에만 걸림(기본 판은 reduce-motion만). 맹약 하반기 기본 판(2026-11-29): EN 클라의 전투 번들
+  `ui/autochess/[uc]autochessbattle.ab`(CN 클라는 규정으로 넘어감)의 같은 노드 — 재질·그림·입자 기록·클립 곡선이 같고(클립 이름만 `loop_line`), 노드는
+  158×176 `btn_card` 안 155×131(가운데에서 20 아래), 층 둘은 158×175 가운데 피벗으로 뒤집기, `particle_ctrl`은 노드 가운데(공식 클라에서 확인). 우리:
+  추출기 `PARTS`의 `autochessbattle`(EN 클라·EN CAB 색인, 프리팹 키는 번들 뿌리 밑 `shop/…` — `Prefabs/` 밑이 아님, 쓰는 클립만 읽음 — 번들의 다른
+  클립에 읽는 이가 없는 곡선이 있음, 효과 노드가 가리키는 그림·재질만 씀)이 `themes/autochessbattle/prefabs.json`을 쓰고, 테마 없는 상점 막대가
+  `has-shop-art`만이면 그 팩을 받아(`shopBar.js defaultFxGroup`) 같은 `cardTriple`이 그 판의 상자·자리로 그린다; 빛 CSS(`.scard__triple*`·
+  `.lvcard__lvup*`)는 `.has-shop-art` 밑. 화면(2026-11-29, 모의 화면 맹약 PREP): `triple-act2-default-spec.json` `measure` 실패 0. 규정 화면(2026-11-29,
+  모의 화면 규정 PREP, 데스크톱·휴대폰 터치): `research/ui/2026-11-29-ursus-theme-hud/triple-default-spec.json`
+  `measure` 실패 0(층 둘·입자 14–15칸). 재발 방지: `test/ui/shop-iron.test.js` 「a shop bar without a theme takes the part extract of its default
+  look …」·「the 盟约 default card's same-chess light is the battle bundle's state_fx_triple …」, `test/local-extract-themes.test.js` 「a part writes
+  only what its effect node uses …」·「盟约's battle bundle read in part …」, `test/ui/shop-iron.test.js` 「the 规程 default card's same-chess light is ac_n_initial's …」(피벗 축을
   빼면 실패하는 것을 봄), `test/local-extract-themes.test.js` 「a theme read in part …」·「the default theme read in part …」.
 - 레벨 업 빛 — 기본 테마(2026-11-29, 같은 관리자 결정): 승급 칸 컨트롤러는 기본 테마에서도 상점 레벨이 오르면 `_upgradeAnim` = `btn_upgrade_level_up`을
   튼다(규정 `ac_n_initial`·EN 맹약 `autochessbattle.ab` 모두 — 공식 클라에서 확인). 노드 `fx_level_up`은 우르수스 판과 전혀 다르다: RectMask2D 상자
@@ -452,7 +460,10 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   그림 알파 × 틴트 색. 녹이기는 CSS에 낱 칸 문턱이 없어 잡음을 0–1 고른 분포로 본 평균 남김을 α에 곱해 그린다(테두리가 알갱이째가 아니라 흐려지며
   사라짐 — 낱 칸 녹이기는 관리자 메모의 남은 일). 「主题动画」은 테마에만, 기본 판은 reduce-motion만. 맹약 하반기 기본 판의 같은 노드는 짜임·재질·
   클립 이름이 같고 상자(112×176, 0)·`matte` 자리(−68.43)·`outline` 높이(175)·`root_arrow` 곡선 값(−160.9 → 149.7)만 다르다(공식 클라에서 확인) — 같은
-  함수가 그 판의 팩을 그대로 그린다(그 판 추출은 남은 일). 화면(2026-11-29, 모의 화면 규정 PREP, 승급 칸을 두 번 눌러 80 ms 뒤, 데스크톱·휴대폰 터치):
+  함수가 그 판의 팩(`themes/autochessbattle`, 위 같은 기물 빛 — 노드는 `autochess_shop`의 `main_view/state_unfold/…`, 꺼져 있음)을 그대로 그린다
+  (2026-11-29, 맹약 PREP `levelup-act2-default-spec.json` `measure` 실패 0 — 휴대폰 보기에서 0.333초 클립의 80 ms 순간에 층이 둘만 잡힌 적이 한 번
+  있음, 잼 때의 시각 탓; 재발 방지 `test/ui/shop-iron.test.js` 「the 盟约 default upgrade box's level-up light …」 — 두 번째 자리를 빼면 실패하는 것을
+  봄). 화면(2026-11-29, 모의 화면 규정 PREP, 승급 칸을 두 번 눌러 80 ms 뒤, 데스크톱·휴대폰 터치):
   `research/ui/2026-11-29-ursus-theme-hud/levelup-default-spec.json` `measure` 실패 0(층 다섯). [화면 미확인: 공식 화면과 나란히 본 적 없음]
   재발 방지: `test/ui/shop-iron.test.js` 「the 规程 default upgrade box's level-up light is ac_n_initial's fx_level_up …」(`dd` 처리를 끄면 실패하는 것을 봄),
   `test/local-extract-themes.test.js` 「a material keeps the double-dissolve controls only when its shader is that one …」(셰이더 검사를 빼면 실패하는 것을 봄).
