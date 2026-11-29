@@ -73,12 +73,15 @@ test('what particles.js does not draw yet is skipped with its reason, not drawn 
   assert.equal(unsupported(sys({ bursts: [{ t: 0, n: 5 }] })), 'bursts on a looping system');
   assert.equal(unsupported(sys({ loop: false })), 'one-shot (loop off) without bursts');
   assert.equal(unsupported(sys({ loop: false, prewarm: false, bursts: [{ t: 0, n: { m: 0, s: 1 }, cycles: 1 }] })), 'one-shot with an emission rate');
-  assert.equal(unsupported(sys({ speedMul: 2 })), 'simulation speed 2');
-  assert.equal(unsupported(sys({ mods: { limit: {} } })), 'limit');
+  assert.equal(unsupported(sys({ speedMul: 0 })), 'simulation speed 0');
+  assert.equal(unsupported(sys({ scaling: 2 })), 'scaling mode 2');
+  assert.equal(unsupported(sys({ mods: { limit: { mag: { m: 1, s: 1, c: [] } } } })), 'limit velocity mode');
+  assert.equal(unsupported(sys({ mods: { trails: {} } })), 'trails');
   assert.equal(unsupported(sys({ mods: { velOL: { x: { m: 1, s: 1, c: [] } } } })), 'velocity over lifetime mode');
   assert.equal(unsupported(sys({ mods: { velOL: { y: { m: 0, s: 1 }, radial: { m: 0, s: 2 } } } })), 'velocity over lifetime mode');
   assert.equal(unsupported(sys({ mods: { colorOL: { m: 1, g: { c: [[0, 1, 1, 0.4], [1, 1, 0.5, 0]], a: [[0, 1], [1, 0]] } } } })), 'colour over lifetime');
-  assert.equal(unsupported(sys({ shape: { type: 4, angle: 25 } })), 'shape 4');
+  assert.equal(unsupported(sys({ shape: { type: 10 } })), 'shape 10');
+  assert.equal(unsupported(sys({ shape: { ...sys().shape, randDir: 0.5 } })), 'shape spread or random direction');
   const fx = particleHolder(pack, holder([sys(), sys({ bursts: [{ t: 0 }] })]), { len });
   assert.deepEqual(fx?.skipped, [{ name: 'p2', why: 'bursts on a looping system' }]);
   assert.equal(particleHolder(pack, { name: 'x' }, { len }), null, 'no UIParticle, nothing');
@@ -133,4 +136,57 @@ test('a one-shot burst system: one slot per particle its bursts emit, played onc
   const box2 = Number(/width:([\d.]+)px/.exec(s2)?.[1]);
   const m2 = /left:(-?[\d.]+)px;top:calc\(50% \+ (-?[\d.]+)px\)/.exec(s2);
   assert.ok(m2 && Math.abs(Number(m2[1]) - (139.5 - box2 / 2)) < 0.01 && Math.abs(Number(m2[2]) - (-61.5 - box2 / 2)) < 0.01, `star2 at the left edge: ${s2}`);
+});
+
+/** A one-shot burst like the round start's spot: cone base, simulation speed 2, limit velocity, scaled by the hierarchy. @param {object} [over] */
+const spot = (over = {}) => sys({
+  loop: false, prewarm: false, rate: { m: 0, s: 0 }, speedMul: 2, scaling: 0, max: 20,
+  life: { m: 3, s: 0.3, n: 0.68 }, speed: { m: 3, s: 12, n: 1 }, size: { m: 3, s: 0.2, n: 0.4 }, color: { m: 0, a: [0.97, 0.72, 0.04, 1] },
+  bursts: [{ t: 0, n: { m: 0, s: 6 }, cycles: 1, interval: 0.01, p: 1 }, { t: 0.14, n: { m: 0, s: 6 }, cycles: 1, interval: 0.01, p: 1 },
+    { t: 0.26, n: { m: 0, s: 10 }, cycles: 1, interval: 0.01, p: 1 }],
+  shape: { type: 4, radius: 0.54, angle: 6.1, arc: 360, thick: 0, length: 3, pos: [0, 0, 0], rotE: [0, 0, 0], scale: [2.7, 1.14, 0] },
+  mods: {
+    sizeOL: { x: { m: 1, s: 1, c: [[0, 0.74, 0, 0], [0.14, 1, 0, 0], [1, 0.68, 0, 0]] } },
+    colorOL: { m: 1, g: { c: [[0, 1, 1, 1], [1, 1, 1, 1]], a: [[0, 0], [0.1324, 1], [0.2912, 0], [0.4676, 1], [0.6794, 0], [0.8177, 1], [1, 0]], mode: 0 } },
+    limit: { mag: { m: 3, s: 4, n: 1 }, dampen: 0.88, drag: { m: 0, s: 6.9 } },
+  },
+  render: { mode: 0, order: 0, mat: { name: 'mat_fx_spot', tex: 'white' } },
+  ...over,
+});
+/** The round start's holder: a 100 × 100 UIParticle with the system on a plain node of scale 20. @param {object} fx @param {number[]} [scale] */
+const spotHolder = (fx, scale = [20, 20, 0]) => ({ name: 'ui_particle', uiParticle: { scale: [1, 1, 1] }, rect: { sizeDelta: [100, 100] },
+  children: [{ name: 'spot', scale, fx }] });
+
+test('a burst at simulation speed 2 with limit velocity on a cone base, scaled by its node (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자)', () => {
+  assert.equal(unsupported(spot()), null);
+  const fx = particleHolder(pack, spotHolder(spot()), { len });
+  assert.ok(fx);
+  assert.deepEqual(fx.skipped, []);
+  assert.doesNotMatch(fx.layers[0].style, /mix-blend-mode/, 'an alpha-blend material, no screen');
+  const slots = fx.layers.flatMap((l) => l.slots);
+  assert.equal(slots.length, 20, '6 + 6 + 10 emitted, no more than max 20 alive at once');
+  assert.deepEqual([...new Set(slots.map((s) => s.delay))], [0, 70, 130], 'burst times at twice the speed');
+  for (const s of slots) {
+    assert.ok(s.once && s.ms >= 150 && s.ms <= 340, `${s.name}: one life of 0.3–0.68 s at twice the speed (${s.ms} ms)`);
+    const w = Number(/width:([\d.]+)px/.exec(s.style)?.[1]);
+    assert.ok(w >= 0.2 * 20 - 0.01 && w <= 0.4 * 20 + 0.01, `the hierarchy scale 20 is the unit, not PARTICLE_UNIT (${w})`);
+    assert.equal(Math.max(...s.frames.map((f) => Number(f.opacity))), 1, 'the flicker reaches its alpha keys');
+  }
+  // on the ellipse 0.54 × (2.7, 1.14) × 20 round the holder's centre, moving outward and slowed by the limit
+  const at = (/** @type {typeof slots[0]} */ s, /** @type {number} */ i) => {
+    const [, x, y] = /translate\((-?[\d.]+)%,(-?[\d.]+)%\)/.exec(s.frames[i].transform) || [];
+    const w = Number(/width:([\d.]+)px/.exec(s.style)?.[1]);
+    return [Number(x) * w / 100, -Number(y) * w / 100];
+  };
+  /** Mean distance moved over a life. @param {typeof slots} set */
+  const moved = (set) => set.reduce((sum, s) => { const [x0, y0] = at(s, 0); const [x1, y1] = at(s, s.frames.length - 1); return sum + Math.hypot(x1 - x0, y1 - y0); }, 0) / set.length;
+  for (const [j, s] of slots.entries()) {
+    const [x0, y0] = at(s, 0);
+    assert.ok(Math.abs((x0 / 29.16) ** 2 + (y0 / 12.31) ** 2 - 1) < 0.01, `${s.name} ${j} starts on the base's edge: ${x0}, ${y0}`);
+    const [x1, y1] = at(s, s.frames.length - 1);
+    assert.ok(x1 * x0 + y1 * y0 > x0 * x0 + y0 * y0, 'it moves outward');
+  }
+  const free = particleHolder(pack, spotHolder(spot({ mods: { ...spot().mods, limit: undefined } })), { len })?.layers[0].slots || [];
+  assert.ok(moved(slots) < moved(free) / 2, `the limit and drag slow it (${moved(slots)} vs ${moved(free)} free)`);
+  assert.deepEqual(particleHolder(pack, spotHolder(spot(), [20, 10, 1]), { len })?.skipped, [{ name: 'spot', why: 'a node scale that differs between x and y' }]);
 });

@@ -17,9 +17,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../../
 import { html } from '../components.js';
 import { OFFICIAL_THEMES, themeAssetUrl, unknownPrefabFields } from './theme.js';
 import { layoutPrefab, applySliders } from './layout.js';
-import { createPose, applyStatuses, clipPose } from './anim.js';
+import { createPose, applyStatuses, clipPose, resolvePath } from './anim.js';
 import { parseHex, mixColor } from './color.js';
 import { runClips } from './player.js';
+import { particleHolder, ParticleHolder } from './particles.js';
 
 /**
  * @typedef {import('./layout.js').PNode} PNode
@@ -630,7 +631,64 @@ export function maskSizeStyle(mask, box, layers = 0) {
 }
 
 /** @param {{ box: Box, pack: Pack, fit: Map<PNode, number>, pose: Pose, idx: Map<PNode, number> }} props */
-function PNodeView({ box, pack, fit, pose, idx }) {
+/** @type {WeakMap<object, WeakMap<PNode, import('./particles.js').ParticleFx | null>>} */
+const HOLDERS = new WeakMap();
+/** Whether a node is a UIParticle holder (the extract's `uiParticle`). @param {PNode|null|undefined} n */
+const isHolder = (n) => !!(/** @type {{ uiParticle?: unknown } | null | undefined} */ (n)?.uiParticle);
+
+/**
+ * A UIParticle holder's particles in a pack (ui/prefab/particles.js particleHolder, in prefab units — the stage scales
+ * them), built once per pack and node; null when it draws nothing.
+ * @param {Pack|null} pack @param {PNode} node
+ */
+export function holderParticles(pack, node) {
+  if (!pack || !isHolder(node)) return null;
+  let byNode = HOLDERS.get(pack);
+  if (!byNode) { byNode = new WeakMap(); HOLDERS.set(pack, byNode); }
+  if (!byNode.has(node)) {
+    byNode.set(node, particleHolder(pack, /** @type {import('./particles.js').PsNode} */ (/** @type {unknown} */ (node)), { len: rem }));
+  }
+  return byNode.get(node) || null;
+}
+
+/**
+ * When the once-played clips start each UIParticle holder they switch: ms from the play (its rate and delay taken) of the
+ * first key of the holder's m_IsActive step curve that turns it on — the key's own time, as a 60 fps sample would start it
+ * a frame late; its systems play on awake (the round start's `panel_sources/ui_particle` at 0.83 s of
+ * iron_round_start_in). False for a holder a played clip switches off without turning it on (the out clip: its
+ * particles do not play again). A holder no played clip switches plays from the drawing.
+ * @param {PNode} prefab @param {Record<string, import('./layout.js').PClip>} clips
+ * @param {{ clip: string, on?: number|null, reverse?: boolean, delay?: number, rate?: number }[]|null|undefined} play
+ * @returns {Map<PNode, number|false>}
+ */
+export function particleStarts(prefab, clips, play) {
+  /** @type {Map<PNode, number|false>} */
+  const out = new Map();
+  if (!prefab || !play?.length) return out;
+  const ids = indexIds(prefab);
+  for (const p of play) {
+    const clip = clips?.[p?.clip];
+    if (!clip || p.reverse) continue;
+    const on = (Number.isInteger(p.on) ? ids.get(/** @type {number} */ (p.on)) : null) || prefab;
+    for (const [path, prop, keys] of clip.curves || []) {
+      if (prop !== 'active' || !Array.isArray(keys)) continue;
+      const node = resolvePath(on, String(path));
+      if (!node || !isHolder(node) || out.has(node)) continue;
+      const first = /** @type {number[][]} */ (keys).find((k) => Number(k[1]) >= 0.5);
+      out.set(node, first ? Math.round((Number(first[0]) * 1000) / Math.max(0.1, Number(p.rate) || 1) + (Number(p.delay) || 0)) : false);
+    }
+  }
+  return out;
+}
+
+/** The particle holder box over its node's box. */
+const HOLDER_STYLE = 'position:absolute;left:0;top:0;pointer-events:none';
+
+/**
+ * @param {{ box: Box, pack: Pack, fit: Map<PNode, number>, pose: Pose, idx: Map<PNode, number>,
+ *   starts?: Map<PNode, number|false>|null, still?: boolean }} props
+ */
+function PNodeView({ box, pack, fit, pose, idx, starts = null, still = false }) {
   const n = box.node;
   // a tween under a hidden group (alpha 0: the countdown's spare pictures) does not run: the browser cannot hand an
   // invisible layer's animation to the compositor and would restyle it every frame
@@ -681,9 +739,15 @@ function PNodeView({ box, pack, fit, pose, idx }) {
       }}>${box.text}</i>`;
     }
   }
+  // a UIParticle holder (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자): its systems from when the clip switches it on
+  const holder = isHolder(n) && box.shown;
+  const at = holder ? starts?.get(n) : undefined;
+  const fx = holder && at !== false ? holderParticles(pack, n) : null;
+  const particles = fx?.layers.length ? html`<${ParticleHolder} fx=${fx} at=${at || 0} still=${still} className="pf__ps" style=${HOLDER_STYLE} />` : null;
   return html`<div class="pf__n" data-n=${n.name} data-pi=${idx.get(n)} style=${style}>
     ${graphic}
-    ${box.children.map((c, i) => html`<${PNodeView} key=${i} box=${c} pack=${pack} fit=${fit} pose=${pose} idx=${idx} />`)}
+    ${particles}
+    ${box.children.map((c, i) => html`<${PNodeView} key=${i} box=${c} pack=${pack} fit=${fit} pose=${pose} idx=${idx} starts=${starts} still=${still} />`)}
   </div>`;
 }
 
@@ -894,14 +958,16 @@ export function PrefabView({ pack, prefab, texts = null, status = null, active =
     const anims = jobs.length ? runClips(jobs, ctx.elOf, ctx.refOf, ctx.relay) : [];
     return () => cancelAll(anims);
   }, [prefab, pack, statusKey, playKey, still]);
+  const starts = useMemo(() => (prefab ? particleStarts(prefab, pack?.doc?.clips || {}, play) : null), [prefab, pack, playKey]);
   if (!laid || !pack || !prefab) return null;
   const { box, bounds, fit, pose } = laid;
   const idx = nodeIndex(prefab);
+  const calm = still || reducedMotionNow();
   return html`<div class=${`pf ${still ? 'pf--still' : ''} ${className}`.trim()} role=${label ? 'img' : undefined} aria-label=${label || undefined}
       aria-hidden=${label ? undefined : 'true'} style=${{ width: scaled(bounds.w, scale), height: scaled(bounds.h, scale) }}>
     <div class="pf__stage" style=${{ width: rem(bounds.w), height: rem(bounds.h), transform: `scale(${scale ?? 'var(--pf-k, 1.5)'})` }}>
       <div class="pf__root" ref=${rootRef} style=${{ left: rem(-bounds.left), top: rem(-bounds.top) }}>
-        <${PNodeView} box=${box} pack=${pack} fit=${fit} pose=${pose} idx=${idx} />
+        <${PNodeView} box=${box} pack=${pack} fit=${fit} pose=${pose} idx=${idx} starts=${starts} still=${calm} />
       </div>
     </div>
   </div>`;

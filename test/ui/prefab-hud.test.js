@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { layoutPrefab, applySliders, scriptRef } from '../../public/js/ui/prefab/layout.js';
 import { createPose, evalKeys, evalVecKeys, clipTime, resolvePath, clipPose, applyStatuses } from '../../public/js/ui/prefab/anim.js';
-import { buildPose, imageStyle, makePack, indexIds, effectStyle, effectScroll, effectImageStyle, maskStyle, prefabPackUrl, layoutRelay } from '../../public/js/ui/prefab/view.js';
+import { buildPose, imageStyle, makePack, indexIds, effectStyle, effectScroll, effectImageStyle, maskStyle, prefabPackUrl, layoutRelay, holderParticles, particleStarts } from '../../public/js/ui/prefab/view.js';
 import { hudStatus, hudBinds, countdownStatus, cornerOffset, staticText, themeBondBacks, seatThemes } from '../../public/js/ui/prefab/hud.js';
 import { sampleClip, nodeKeyframes, keptFrames, KEYFRAME_TOLERANCE, resizesLikeScale, relaidNodes, runClips } from '../../public/js/ui/prefab/player.js';
 import { clipPeak, scriptAnim, bannerText, packBanners } from '../../public/js/ui/prefab/banners.js';
@@ -592,6 +592,27 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     for (const path of ['round_countdown/mask', 'round_countdown/bg']) {
       for (const k of (calls.get(named(path)) || []).flat()) assert.ok(!/scale\((?!1, 1\))/.test(k.transform || ''), `${path} is not scaled: ${k.transform}`);
     }
+  });
+
+  test('the round start\'s gains sparks (panel_sources/ui_particle → spot) draw from when the in clip switches the holder on (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자)', () => {
+    const d = doc();
+    // the extract's own texture table (the manifest that serves the files is not needed here)
+    const pack = { ...makePack({}, 'themes/ac_n_iron', d), texture: (/** @type {string} */ n) => (d.textures?.[n]?.file ? `/t/${n}` : '') };
+    const prefab = d.prefabs['banner/round_start'];
+    const show = scriptAnim(prefab, '_inAnim');
+    const out = scriptAnim(prefab, '_outAnim');
+    const holder = resolvePath(indexIds(prefab).get(show.on), 'panel_sources/ui_particle');
+    assert.ok(holder?.uiParticle, 'the holder');
+    const fx = holderParticles(pack, holder);
+    assert.ok(fx, 'the holder draws');
+    assert.deepEqual(fx.skipped, [], 'spot is drawn: bursts, simulation speed 2, limit velocity, a cone base');
+    const slots = fx.layers.flatMap((l) => l.slots);
+    assert.ok(slots.length === 20 && slots.every((s) => s.name === 'spot' && s.once), `spot's 6 + 6 + 10 under its max 20 (${slots.length})`);
+    assert.deepEqual([...new Set(slots.map((s) => s.delay))], [0, 70, 130], 'its bursts at 0, 0.14, 0.26 s of its time, twice as fast');
+    assert.equal(holderParticles(pack, holder), fx, 'built once per pack');
+    assert.equal(particleStarts(prefab, d.clips, [{ clip: show.clip, on: show.on }]).get(holder), 833, 'iron_round_start_in switches it on at 0.8333 s');
+    assert.equal(particleStarts(prefab, d.clips, [{ clip: out.clip, on: out.on, rate: 2 }]).get(holder), false, 'the out clip switches it off: no replay');
+    assert.equal(particleStarts(prefab, d.clips, [{ clip: show.clip, on: show.on, rate: 2, delay: 100 }]).get(holder), 517, 'rate and delay taken');
   });
 
   test('group_hud: each status shows its own panel, the round number sits right of 回合, the boss bar fills', () => {

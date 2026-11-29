@@ -69,7 +69,7 @@ export const PREFAB_FIELDS = Object.freeze({
   node: Object.freeze({
     name: true, id: true, rect: true, children: true, active: true, alpha: true, scale: true, rot: true, image: true, text: true,
     mask: true, layout: true, fit: true, element: true, slider: true, status: true, scripts: true, tweens: true, autoClip: true,
-    fx: 'a ParticleSystem (the effect extractor\'s record and its texture): drawn by ui/prefab/particles.js where a place asks for it (the shop card\'s same-chess light); elsewhere its place kept',
+    fx: 'a ParticleSystem (the effect extractor\'s record and its texture): drawn by ui/prefab/particles.js — the drawn prefabs\' holders through view.js (the round start\'s sparks), the shop\'s where shopArt.js asks (the card\'s same-chess light, the special refresh); a system it cannot draw yet is skipped with its reason',
     uiParticle: 'the UIParticle that draws its own and its children\'s ParticleSystems (`fx`): ui/prefab/particles.js particleHolder',
     clips: 'the Animation component\'s clip list: what plays comes from the status drivers, the controllers\' clip fields and autoClip',
     colorGroup: 'a button\'s press / hover colour group: our button\'s own :hover / :active styles stand in',

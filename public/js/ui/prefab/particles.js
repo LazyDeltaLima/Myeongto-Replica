@@ -25,46 +25,57 @@
 // A one-shot system (loop off) that only bursts has one slot per particle its bursts emit (each cycle with its
 // probability, at most max alive at once), playing its one life once from its burst time. Velocity over lifetime of
 // constants (one or two per axis, the system's own space) adds to the start velocity; a size curve of two curves takes a
-// seeded share between them per particle.
+// seeded share between them per particle. Limit velocity (a magnitude of one or two constants, its dampen, a drag by the
+// particle's size and speed) is stepped as the engine does at 60 frames a second and the places kept per keyframe; a
+// simulation speed scales the system's time (its lives, bursts and steps run that much faster).
+//
+// Units: a system scaled by the hierarchy (scaling 0) is drawn at its node's scale under the holder, one scaled only by
+// itself (scaling 1, local) at PARTICLE_UNIT — both times the holder's UIParticle scale [추정·엔진: the UI canvas's own
+// scale (taken as 1/100: what the card's local systems fit) divides out of a hierarchy-scaled system, as the holder bakes
+// it in its own space; UIParticle's scale is not read].
 //
 // Not drawn yet — a system using one goes to `.skipped` with the reason (the places that need them are bundle lines):
-// bursts on a looping system, a one-shot one with an emission rate, a colour change over the life, limit velocity and any
-// other module, velocity over lifetime curves / radial / orbital / world space, a simulation speed other than 1, start
-// delay / rotation / gravity, shapes other than a sphere, a box and a cone volume of angle 0, a render mode other than
-// billboard, a system below a child of the holder.
+// bursts on a looping system, a one-shot one with an emission rate, a colour change over the life, any other module,
+// limit velocity curves, velocity over lifetime curves / radial / orbital / world space, start delay / rotation / gravity,
+// shapes other than a sphere, a box and a cone (base or volume), a shape's random direction or spread, a scaling mode
+// other than hierarchy / local, a node scale that differs between x and y, a render mode other than billboard, a system
+// below a child of the holder.
 
 import { useEffect, useRef } from '../../../vendor/hooks.module.js';
 import { html } from '../components.js';
 import { evalKeys } from './anim.js';
 import { parseHex } from './color.js';
 
-/** Canvas units per particle unit (the card's particles: its box shape 1.43 × 1.63 ↔ the light's 156 × 190) [추정·엔진: the UI camera and canvas scale are not read]. */
+/** Canvas units per particle unit of a system scaled only by itself (the card's particles: its box shape 1.43 × 1.63 ↔ the light's 156 × 190) [추정·엔진: the UI camera and canvas scale are not read]. */
 export const PARTICLE_UNIT = 100;
 /** Particles one after another in each slot's loop. */
 const LIVES = 4;
 /** Keyframe steps per life (the size and alpha curves have up to seven keys). */
 const STEPS = 12;
 /** The modules drawn. */
-const MODS = new Set(['sizeOL', 'colorOL', 'noise', 'velOL']);
+const MODS = new Set(['sizeOL', 'colorOL', 'noise', 'velOL', 'limit']);
+/** Engine steps a second of the system's own time, before its simulation speed (the limit's dampen and drag are per step). */
+const SIM_FPS = 60;
 
 /**
  * @typedef {{ m?: number, s?: number, n?: number, c?: import('./layout.js').PKey[], d?: import('./layout.js').PKey[] }} MinMax
  * @typedef {{ c?: number[][], a?: number[][], mode?: number }} Grad
  * @typedef {{ name?: string, blend?: string, tex?: string, tint?: string }} PsMat  a billboard material
  * @typedef {{ type?: number, radius?: number, angle?: number, arc?: number, thick?: number, length?: number, pos?: number[],
- *   rotE?: number[], scale?: number[] }} PsShape
+ *   rotE?: number[], scale?: number[], arcMode?: number, arcSpread?: number, randDir?: number, sphDir?: number, randPos?: number }} PsShape
  * @typedef {{ str?: MinMax, strY?: unknown, strZ?: unknown, freq?: number, damping?: boolean, scroll?: MinMax, posAmt?: MinMax }} PsNoise
  * @typedef {{ x?: MinMax, y?: MinMax, z?: MinMax, world?: boolean, radial?: MinMax, orbZ?: MinMax, orbX?: MinMax, orbY?: MinMax,
  *   orbOff?: unknown, speedMul?: MinMax, on?: number }} PsVel  velocity over lifetime (fx_extract.py vel_ol)
  * @typedef {{ t?: number, n?: MinMax, cycles?: number, interval?: number, p?: number }} PsBurst
+ * @typedef {{ mag?: MinMax, dampen?: number, drag?: MinMax }} PsLimit  limit velocity (fx_extract.py: one magnitude, no separate axes)
  * @typedef {{ sizeOL?: { x?: MinMax, y?: unknown, z?: unknown }, colorOL?: { m?: number, g?: Grad }, noise?: PsNoise, velOL?: PsVel,
- *   [key: string]: unknown }} PsMods
- * @typedef {{ loop?: boolean, prewarm?: boolean, speedMul?: number, seed?: number, max?: number, delay?: MinMax, rot?: MinMax,
+ *   limit?: PsLimit, [key: string]: unknown }} PsMods
+ * @typedef {{ loop?: boolean, prewarm?: boolean, speedMul?: number, scaling?: number, seed?: number, max?: number, delay?: MinMax, rot?: MinMax,
  *   gravity?: MinMax, life?: MinMax, speed?: MinMax, size?: MinMax, rate?: MinMax, size3?: unknown, rot3?: unknown,
  *   color?: { m?: number, a?: number[], b?: number[] }, bursts?: PsBurst[], shape?: PsShape, mods?: PsMods,
  *   render?: { mode?: number, order?: number, mat?: PsMat | null } }} PsSystem  the extract's `fx` (fx_extract.py particle_system)
  * @typedef {{ name?: string, active?: boolean, fx?: PsSystem, uiParticle?: { scale?: number[] }, rect?: import('./layout.js').PRect,
- *   children?: PsNode[] }} PsNode  a prefab node as the particles read it
+ *   scale?: number[], children?: PsNode[] }} PsNode  a prefab node as the particles read it
  * @typedef {{ o: number[], x: number[], y: number[], s: number[], a: number[] }} Track  offsets and values per keyframe
  *   (x, y: % of the slot box; s: scale; a: opacity)
  * @typedef {{ name: string, style: string, ms: number, delay: number, fixed: boolean, once: boolean, track: Track, frames: Keyframe[] }} ParticleSlot
@@ -144,7 +155,8 @@ export function unsupported(fx) {
       if (!(Number(b.cycles) >= 1) || (b.n && b.n.m !== 0 && b.n.m !== 3)) return 'burst cycles or count mode';
     }
   } else if (!fx.rate || !(most(fx.rate) > 0)) return 'no emission rate';
-  if ((Number(fx.speedMul) || 1) !== 1) return `simulation speed ${fx.speedMul}`;
+  if (!(Number(fx.speedMul ?? 1) > 0)) return `simulation speed ${fx.speedMul}`;
+  if (fx.scaling != null && fx.scaling !== 0 && fx.scaling !== 1) return `scaling mode ${fx.scaling}`;
   /** @type {[string, MinMax | undefined][]} */
   const zero = [['start delay', fx.delay], ['start rotation', fx.rot], ['gravity', fx.gravity]];
   for (const [k, mm] of zero) {
@@ -158,7 +170,7 @@ export function unsupported(fx) {
   if (fx.size3 || fx.rot3) return 'separate axes';
   if (fx.color && fx.color.m !== 0 && fx.color.m !== 2) return `start colour mode ${fx.color.m}`;
   for (const k of Object.keys(fx.mods || {})) if (!MODS.has(k)) return k;
-  const { sizeOL, colorOL, noise, velOL } = fx.mods || {};
+  const { sizeOL, colorOL, noise, velOL, limit } = fx.mods || {};
   if (sizeOL && (sizeOL.y || sizeOL.z || ![0, 1, 2].includes(Number(sizeOL.x?.m)))) return 'size over lifetime axes or mode';
   if (colorOL) {
     const keys = colorOL.g?.c || [];
@@ -171,8 +183,13 @@ export function unsupported(fx) {
     const mul = !velOL.speedMul || (velOL.speedMul.m === 0 && Number(velOL.speedMul.s) === 1);
     if (!consts || !still || !mul || velOL.world || velOL.orbOff) return 'velocity over lifetime mode';
   }
+  if (limit) {
+    const two = (/** @type {MinMax | undefined} */ mm) => !mm || mm.m === 0 || mm.m === 3;
+    if (!two(limit.mag) || !two(limit.drag) || Object.keys(limit).some((k) => !['mag', 'dampen', 'drag'].includes(k))) return 'limit velocity mode';
+  }
   const sh = fx.shape || {};
-  if (!(sh.type === 0 || sh.type === 5 || (sh.type === 8 && !Number(sh.angle)))) return `shape ${sh.type}${sh.type === 8 ? ` angle ${sh.angle}` : ''}`;
+  if (![0, 4, 5, 8].includes(Number(sh.type))) return `shape ${sh.type}`;
+  if (sh.arcMode || sh.arcSpread || sh.randDir || sh.sphDir || sh.randPos || (sh.type === 0 && (sh.arc ?? 360) !== 360)) return 'shape spread or random direction';
   return null;
 }
 
@@ -189,41 +206,50 @@ function turner(e) {
 }
 
 /**
- * A spawn place and direction in particle units, the screen's x right and y up (the UI camera looks along +z).
+ * A spawn place in particle units and a unit direction, the screen's x right and y up (the UI camera looks along +z: z
+ * is kept for the speed a limit meets, not drawn).
  * @param {PsShape} sh @param {(v: number[]) => number[]} turn @param {() => number} rand
  */
 function spawn(sh, turn, rand) {
   const sc = (sh.scale || [1, 1, 1]).map(Number);
+  const pos = (sh.pos || [0, 0, 0]).map(Number);
+  const keep = 1 - Math.max(0, Math.min(1, Number(sh.thick ?? 1)));
   /** @type {number[]} */
   let p;
-  if (sh.type === 8) {
-    // cone volume, angle 0: the outer `thick` of the radius (area-uniform), anywhere along its length, moving along +z
+  /** @type {number[]} */
+  let d;
+  if (sh.type === 4 || sh.type === 8) {
+    // cone along +z (as the battle effect player's StartCone / StartConeVolume, official client): the base point at
+    // ρ = √lerp(1, max(0.01, 1 − thickness), rand) of the radius round its arc, the direction (ρ sin a cos θ, ρ sin a sin θ,
+    // cos a) normalised; a volume (8) moves the point rand × length along it. The shape's scale takes the point only.
     const R = Number(sh.radius) || 0;
-    const inner = 1 - Math.max(0, Math.min(1, Number(sh.thick) || 0));
-    const r = R * Math.sqrt(inner * inner + (1 - inner * inner) * rand());
+    const rho = Math.sqrt(1 + (Math.max(0.01, keep) - 1) * rand());
     const f = rand() * Math.PI * 2 * ((Number(sh.arc) || 360) / 360);
-    p = [r * Math.cos(f), r * Math.sin(f), rand() * (Number(sh.length) || 0)];
+    const a = (Number(sh.angle) || 0) * Math.PI / 180;
+    const bx = Math.cos(f) * rho, by = Math.sin(f) * rho;
+    const dir = [bx * Math.sin(a), by * Math.sin(a), Math.cos(a)];
+    const l = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+    d = dir.map((v) => v / l);
+    p = [bx * R, by * R, 0];
+    const run = sh.type === 8 ? rand() * (Number(sh.length) || 0) : 0;
+    if (run) p = p.map((v, i) => v + d[i] * run);
+    p = p.map((v, i) => v * sc[i]);
   } else if (sh.type === 0) {
     // sphere: the outer `thick` of its radius (volume-uniform), moving outward from its centre
-    const R = Number(sh.radius) || 0;
-    const inner = 1 - Math.max(0, Math.min(1, Number(sh.thick) || 0));
-    const r = R * Math.cbrt(inner ** 3 + (1 - inner ** 3) * rand());
+    const r = (Number(sh.radius) || 0) * Math.cbrt(keep ** 3 + (1 - keep ** 3) * rand());
     const z = rand() * 2 - 1;
     const f = rand() * Math.PI * 2;
     const w = Math.sqrt(1 - z * z);
-    const dir = [w * Math.cos(f), w * Math.sin(f), z];
-    const pos = (sh.pos || [0, 0, 0]).map(Number);
-    const q = turn(dir.map((v, i) => v * r * sc[i]));
-    const d = turn(dir);
-    return { x: q[0] + pos[0], y: q[1] + pos[1], dx: d[0], dy: d[1] };
+    d = [w * Math.cos(f), w * Math.sin(f), z];
+    p = d.map((v, i) => v * r * sc[i]);
   } else {
     // box: anywhere in its volume (scale = its size), moving along +z
-    p = [rand() - 0.5, rand() - 0.5, rand() - 0.5];
+    p = [rand() - 0.5, rand() - 0.5, rand() - 0.5].map((v, i) => v * sc[i]);
+    d = [0, 0, 1];
   }
-  const pos = (sh.pos || [0, 0, 0]).map(Number);
-  const q = turn(p.map((v, i) => v * sc[i]));
-  const d = turn([0, 0, 1]);
-  return { x: q[0] + pos[0], y: q[1] + pos[1], dx: d[0], dy: d[1] };
+  const q = turn(p);
+  const e = turn(d);
+  return { x: q[0] + pos[0], y: q[1] + pos[1], dx: e[0], dy: e[1], dz: e[2] };
 }
 
 /**
@@ -275,8 +301,10 @@ function systemSlots(fx, origin, k, tex, len, name) {
   const once = !fx.loop;
   const full = !once && mean(fx.rate) * mean(fx.life) >= max;
   const turn = turner(fx.shape?.rotE || [0, 0, 0]);
-  const { sizeOL, colorOL, noise, velOL } = fx.mods || {};
+  const { sizeOL, colorOL, noise, velOL, limit } = fx.mods || {};
   const vel = velOL && velOL.on !== 0 ? velOL : null;
+  // the system's own time runs `sim` times the page's (its lives, bursts and steps)
+  const sim = Number(fx.speedMul ?? 1) || 1;
   let olMax = 0;
   for (let i = 0; i <= 40; i++) olMax = Math.max(olMax, sizeOL ? Math.max(curve(sizeOL.x, i / 40, 0), curve(sizeOL.x, i / 40, 1)) : 1);
   // the noise as one drift for the system (particle units / s): strength (÷ frequency when damped, × it back for the
@@ -291,7 +319,11 @@ function systemSlots(fx, origin, k, tex, len, name) {
   const tint = parseHex(fx.render?.mat?.tint || '#FFFFFF');
   const meanGap = 1 / Math.max(1e-3, mean(fx.rate));
   const phase = once ? 0 : rand();
-  /** One particle's life: its start, velocity (particle units / s), start size and size-curve share. */
+  /**
+   * One particle's life: its start, its own velocity (particle units / s of its time: the start speed along the shape's
+   * direction) and the animated one added each step (the noise's drift, velocity over lifetime), start size, size-curve
+   * share, and its limit (magnitude, drag) when the system has one.
+   */
   const life1 = (/** @type {(() => number) | null} */ spanOf) => {
     const life = Math.max(0.05, pick(fx.life, rand()));
     const speed = pick(fx.speed, rand());
@@ -302,7 +334,48 @@ function systemSlots(fx, origin, k, tex, len, name) {
     const vx = vel ? pick(vel.x, rand()) : 0;
     const vy = vel ? pick(vel.y, rand()) : 0;
     const share = sizeOL?.x?.m === 2 ? rand() : 1;
-    return { life, span: Math.max(life, span), size, share, x: p.x, y: p.y, vx: p.dx * speed + drift.x + vx, vy: p.dy * speed + drift.y + vy };
+    const lim = limit ? { mag: pick(limit.mag, rand()), drag: pick(limit.drag, rand()) } : null;
+    return { life, span: Math.max(life, span), size, share, x: p.x, y: p.y, own: [p.dx * speed, p.dy * speed, p.dz * speed],
+      anim: [drift.x + vx, drift.y + vy, 0], lim };
+  };
+  // the ages each life is keyed at: STEPS even ones, and the colour-over-lifetime alpha keys (a flicker's peaks)
+  const ages = [...new Set([...Array.from({ length: STEPS + 1 }, (_, s) => s / STEPS),
+    ...(colorOL?.g?.a || []).map((key) => Number(key[0])).filter((a) => a > 0 && a < 1)].map((a) => fix(a, 4)))].sort((a, b) => a - b);
+  /**
+   * Where a particle is at each of `ages` (particle units). Without a limit it moves straight; with one, stepped as
+   * the battle effect player does (official client MagnitudeUpdate / DragUpdate): over the magnitude the speed of its own
+   * and animated velocity goes toward it by 1 − (1 − dampen)^(30 dt) a step, then the drag takes drag × π (size / 2)² ×
+   * speed² × dt off it (multiplied by the particle's size and speed — both on in the theme's systems, checked in the
+   * client), and its own velocity keeps the difference.
+   * @param {ReturnType<typeof life1>} l @returns {number[][]}
+   */
+  const placesOf = (l) => {
+    const at = (/** @type {number} */ t) => [l.x + (l.own[0] + l.anim[0]) * t, l.y + (l.own[1] + l.anim[1]) * t];
+    if (!l.lim) return ages.map((a) => at(l.life * a));
+    const h = sim / SIM_FPS;
+    const damp = 1 - Math.pow(1 - Math.min(1, Math.max(0, Number(limit?.dampen) || 0)), 30 * h);
+    const v = [...l.own];
+    let x = l.x, y = l.y, t = 0;
+    /** @type {number[][]} */
+    const out = [];
+    for (const a of ages) {
+      const end = l.life * a;
+      while (t + h <= end + 1e-9) {
+        const tot = v.map((c, i) => c + l.anim[i]);
+        let sp = Math.hypot(tot[0], tot[1], tot[2]);
+        if (sp > l.lim.mag && sp > 0) { const ns = sp + (l.lim.mag - sp) * damp; for (let i = 0; i < 3; i++) tot[i] *= ns / sp; sp = ns; }
+        if (l.lim.drag && sp > 0) {
+          const r = 0.5 * Math.abs(l.size * (sizeOL ? curve(sizeOL.x, t / l.life, l.share) : 1));
+          const kd = Math.max(0, sp - l.lim.drag * Math.PI * r * r * sp * sp * h) / sp;
+          for (let i = 0; i < 3; i++) tot[i] *= kd;
+        }
+        for (let i = 0; i < 3; i++) v[i] = tot[i] - l.anim[i];
+        x += tot[0] * h; y += tot[1] * h; t += h;
+      }
+      const u = end - t;
+      out.push([x + (v[0] + l.anim[0]) * u, y + (v[1] + l.anim[1]) * u]);
+    }
+    return out;
   };
   /** @type {{ lives: ReturnType<typeof life1>[], delay: number, col: number[] }[]} */
   const plan = [];
@@ -359,11 +432,12 @@ function systemSlots(fx, origin, k, tex, len, name) {
     let t0 = 0;
     for (const l of lives) {
       let last = null;
-      for (let s = 0; s <= STEPS; s++) {
-        const age = s / STEPS;
+      const at = placesOf(l);
+      for (let s = 0; s < ages.length; s++) {
+        const age = ages[s];
         const t = l.life * age;
-        const x = ((l.x + l.vx * t) * k / box) * 100;
-        const y = (-(l.y + l.vy * t) * k / box) * 100;
+        const x = (at[s][0] * k / box) * 100;
+        const y = (-at[s][1] * k / box) * 100;
         const sc = Math.max(0, (sizeOL ? curve(sizeOL.x, age, l.share) : 1) * l.size * k / box);
         const al = Math.max(0, Math.min(1, (Number(col[3]) || 0) * (colorOL ? gradAlpha(colorOL.g, age) : 1)));
         push((t0 + t) / total, x, y, sc, al);
@@ -374,16 +448,28 @@ function systemSlots(fx, origin, k, tex, len, name) {
       t0 += l.span;
     }
     tr.o[tr.o.length - 1] = 1;
-    const ms = Math.round(total * 1000);
+    const ms = Math.round(total * 1000 / sim);
     const rgb = col.slice(0, 3).map((v, i) => Math.round(Math.max(0, Math.min(1, v * (tint[i] / 255))) * 255));
     const style = [`position:absolute`, `left:${place(origin.fx, origin.x - box / 2, len)}`, `top:${place(origin.fy, origin.y - box / 2, len)}`,
       `width:${len(box)}`, `height:${len(box)}`,
       `background-color:rgb(${rgb.join(' ')})`, `-webkit-mask:url("${tex}") center / 100% 100% no-repeat`, `mask:url("${tex}") center / 100% 100% no-repeat`,
       'opacity:0', 'pointer-events:none'].join(';');
     const frames = tr.o.map((o, i) => ({ offset: fix(o, 5), transform: transformOf({ x: tr.x[i], y: tr.y[i], s: tr.s[i] }), opacity: String(fix(tr.a[i])) }));
-    slots.push({ name, style, ms, delay, fixed: typeof fx.seed === 'number' && Number.isFinite(fx.seed), once, track: tr, frames });
+    slots.push({ name, style, ms, delay: Math.round(delay / sim), fixed: typeof fx.seed === 'number' && Number.isFinite(fx.seed), once, track: tr, frames });
   }
   return slots;
+}
+
+/**
+ * Canvas units per particle unit of a system (see the head): its node's scale under the holder when the hierarchy scales
+ * it, PARTICLE_UNIT × its own scale when only it does, times the holder's UIParticle scale; null for a node scale that
+ * differs between x and y.
+ * @param {PsSystem} fx @param {PsNode | null} node the system's node under the holder (null: the holder's own system) @param {number} ui
+ */
+function unitOf(fx, node, ui) {
+  const [sx, sy] = (node?.scale || [1, 1, 1]).map(Number);
+  if (Math.abs(sx - sy) > 1e-6) return null;
+  return ui * (fx.scaling === 0 ? sx : PARTICLE_UNIT * sx);
 }
 
 /** A CSS length: a share f of the box plus n prefab units. @param {number} f @param {number} n @param {(n: number) => string} len */
@@ -402,7 +488,7 @@ const place = (f, n, len) => (f ? `calc(${fix(f * 100)}% + ${len(n)})` : len(n))
  */
 export function particleHolder(pack, holder, { len }) {
   if (!pack || !holder?.uiParticle) return null;
-  const k = PARTICLE_UNIT * (Number(holder.uiParticle.scale?.[0]) || 1);
+  const ui = Number(holder.uiParticle.scale?.[0]) || 1;
   const sd = (holder.rect?.sizeDelta || [0, 0]).map(Number);
   const amin = (holder.rect?.anchors?.min || [0.5, 0.5]).map(Number);
   const amax = (holder.rect?.anchors?.max || [0.5, 0.5]).map(Number);
@@ -410,7 +496,7 @@ export function particleHolder(pack, holder, { len }) {
   const own = [0, 1].map((i) => (amin[i] === amax[i] ? sd[i] : null));
   /** @type {{ name: string, why: string }[]} */
   const skipped = [];
-  /** @type {{ node: PsNode, fx: PsSystem, origin: Place, order: number, i: number }[]} */
+  /** @type {{ node: PsNode, fx: PsSystem, origin: Place, order: number, i: number, k: number | null }[]} */
   const systems = [];
   const visit = (/** @type {PsNode} */ node, /** @type {number} */ depth) => {
     if (depth && node.active === false) return;
@@ -418,7 +504,7 @@ export function particleHolder(pack, holder, { len }) {
     if (fx && draws(fx)) {
       const name = node.name || '';
       if (depth > 1) skipped.push({ name, why: 'below a child of the holder' });
-      else systems.push({ node, fx, origin: pivotIn(own, depth ? node.rect : undefined), order: Number(fx.render?.order) || 0, i: systems.length });
+      else systems.push({ node, fx, origin: pivotIn(own, depth ? node.rect : undefined), order: Number(fx.render?.order) || 0, i: systems.length, k: unitOf(fx, depth ? node : null, ui) });
     }
     for (const c of node.children || []) visit(c, depth + 1);
   };
@@ -426,13 +512,13 @@ export function particleHolder(pack, holder, { len }) {
   systems.sort((a, b) => a.order - b.order || a.i - b.i);
   /** @type {ParticleLayer[]} */
   const layers = [];
-  for (const { node, fx, origin } of systems) {
+  for (const { node, fx, origin, k } of systems) {
     const name = node.name || '';
     const mat = fx.render?.mat || {};
-    const why = unsupported(fx);
+    const why = unsupported(fx) || (k == null ? 'a node scale that differs between x and y' : null);
     const tex = why ? '' : pack.texture(mat.tex || '');
     if (why || !tex) { skipped.push({ name, why: why || `texture ${mat.tex} missing` }); continue; }
-    const slots = systemSlots(fx, origin, k, tex, len, name);
+    const slots = systemSlots(fx, origin, /** @type {number} */ (k), tex, len, name);
     const style = mat.blend === 'add' ? 'position:absolute;inset:0;mix-blend-mode:screen' : 'position:absolute;inset:0';
     if (layers.length && layers[layers.length - 1].style === style) layers[layers.length - 1].slots.push(...slots);
     else layers.push({ style, slots });
