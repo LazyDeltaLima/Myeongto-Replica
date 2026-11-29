@@ -173,7 +173,8 @@ describe('the Spine slots\' light columns: the UI-Fx-Common shader (public/js/ui
 
   test('both slot materials are drawn as the shader (additive, the four textures), the model between behind and front', () => {
     const real = FILMS.filter((u) => existsSync(u)).map((u) => JSON.parse(readFileSync(u, 'utf8')));
-    const local = json('data/local-assets.json').groups['season/act3autochess/battleready'] || {};
+    // the served-art manifest is a local extract too (git-ignored): read only when the extracted films are here to check
+    const local = real.length ? json('data/local-assets.json').groups['season/act3autochess/battleready'] || {} : {};
     let n = 0;
     for (const film of [HAND, ...real]) {
       const raws = film.nodes.filter((x) => x.raw);
