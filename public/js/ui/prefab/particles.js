@@ -36,6 +36,10 @@
 // (official client) — the countdown's light (scale 10, node 104) is one 104 quad of its 104 × 104 texture
 // [추정·엔진: the UI canvas's own scale (taken as 1/100: what the card's local systems fit) is not read].
 //
+// Places: a system on a RectTransform sits at its pivot in the holder's box; one on a plain Transform (no rect — the
+// countdown's light) at the holder's pivot plus its local position `pos`. A system without a shape (its shape module off)
+// emits every particle from its origin along +z.
+//
 // Not drawn yet — a system using one goes to `.skipped` with the reason (the places that need them are bundle lines):
 // bursts on a looping system, a one-shot one with an emission rate, a colour change over the life, any other module,
 // limit velocity curves, velocity over lifetime curves / radial / orbital / world space, start delay / rotation / gravity,
@@ -77,7 +81,8 @@ const SIM_FPS = 60;
  *   color?: { m?: number, a?: number[], b?: number[] }, bursts?: PsBurst[], shape?: PsShape, mods?: PsMods,
  *   render?: { mode?: number, order?: number, mat?: PsMat | null } }} PsSystem  the extract's `fx` (fx_extract.py particle_system)
  * @typedef {{ name?: string, active?: boolean, fx?: PsSystem, uiParticle?: { scale?: number[] }, rect?: import('./layout.js').PRect,
- *   scale?: number[], children?: PsNode[] }} PsNode  a prefab node as the particles read it
+ *   scale?: number[], pos?: number[], children?: PsNode[] }} PsNode  a prefab node as the particles read it (pos: a plain
+ *   Transform's local position from its parent's pivot, x right and y up — no rect)
  * @typedef {{ o: number[], x: number[], y: number[], s: number[], a: number[] }} Track  offsets and values per keyframe
  *   (x, y: % of the slot box; s: scale; a: opacity)
  * @typedef {{ name: string, style: string, ms: number, delay: number, fixed: boolean, once: boolean, track: Track, frames: Keyframe[] }} ParticleSlot
@@ -189,7 +194,9 @@ export function unsupported(fx) {
     const two = (/** @type {MinMax | undefined} */ mm) => !mm || mm.m === 0 || mm.m === 3;
     if (!two(limit.mag) || !two(limit.drag) || Object.keys(limit).some((k) => !['mag', 'dampen', 'drag'].includes(k))) return 'limit velocity mode';
   }
-  const sh = fx.shape || {};
+  // no shape (its module off): every particle from the system's origin along +z (spawn)
+  const sh = fx.shape;
+  if (!sh) return null;
   if (![0, 4, 5, 8].includes(Number(sh.type))) return `shape ${sh.type}`;
   if (sh.arcMode || sh.arcSpread || sh.randDir || sh.sphDir || sh.randPos || (sh.type === 0 && (sh.arc ?? 360) !== 360)) return 'shape spread or random direction';
   return null;
@@ -209,10 +216,11 @@ function turner(e) {
 
 /**
  * A spawn place in particle units and a unit direction, the screen's x right and y up (the UI camera looks along +z: z
- * is kept for the speed a limit meets, not drawn).
- * @param {PsShape} sh @param {(v: number[]) => number[]} turn @param {() => number} rand
+ * is kept for the speed a limit meets, not drawn). No shape (its module off, the countdown's light): the origin, along +z.
+ * @param {PsShape | undefined} sh @param {(v: number[]) => number[]} turn @param {() => number} rand
  */
 function spawn(sh, turn, rand) {
+  if (!sh) return { x: 0, y: 0, dx: 0, dy: 0, dz: 1 };
   const sc = (sh.scale || [1, 1, 1]).map(Number);
   const pos = (sh.pos || [0, 0, 0]).map(Number);
   const keep = 1 - Math.max(0, Math.min(1, Number(sh.thick ?? 1)));
@@ -273,6 +281,19 @@ function pivotIn(parent, rect) {
   return { fx: w == null ? fx : 0, x: w == null ? x : fx * w + x, fy: h == null ? fy : 0, y: h == null ? -y : fy * h - y };
 }
 
+/**
+ * A plain Transform node (no rect) in its parent's box: the parent's pivot plus its local position (x right, y up in
+ * prefab units — the countdown's light (−4.6, −4.1) under its holder).
+ * @param {(number | null)[]} parent @param {import('./layout.js').PRect | undefined} prect the parent's rect @param {number[] | undefined} pos
+ * @returns {Place}
+ */
+function transformIn(parent, prect, pos) {
+  const [px, py] = (prect?.pivot || [0.5, 0.5]).map(Number);
+  const [x, y] = (pos || [0, 0, 0]).map((v) => Number(v) || 0);
+  const [w, h] = parent;
+  return { fx: w == null ? px : 0, x: w == null ? x : px * w + x, fy: h == null ? 1 - py : 0, y: h == null ? -y : (1 - py) * h - y };
+}
+
 /** @param {number} v @param {number} [d] */
 const fix = (v, d = 3) => Number(v.toFixed(d));
 
@@ -330,7 +351,7 @@ function systemSlots(fx, origin, k, tex, len, name) {
     const life = Math.max(0.05, pick(fx.life, rand()));
     const speed = pick(fx.speed, rand());
     const size = pick(fx.size, rand());
-    const p = spawn(fx.shape || {}, turn, rand);
+    const p = spawn(fx.shape, turn, rand);
     const span = spanOf ? spanOf() : life;
     // velocity over lifetime: constants of the system's own space (screen x right, y up), one per particle
     const vx = vel ? pick(vel.x, rand()) : 0;
@@ -505,7 +526,7 @@ export function particleHolder(pack, holder, { len }) {
     if (fx && draws(fx)) {
       const name = node.name || '';
       if (depth > 1) skipped.push({ name, why: 'below a child of the holder' });
-      else systems.push({ node, fx, origin: pivotIn(own, depth ? node.rect : undefined), order: Number(fx.render?.order) || 0, i: systems.length, k: unitOf(fx, depth ? node : null) });
+      else systems.push({ node, fx, origin: !depth || node.rect ? pivotIn(own, depth ? node.rect : undefined) : transformIn(own, holder.rect, node.pos), order: Number(fx.render?.order) || 0, i: systems.length, k: unitOf(fx, depth ? node : null) });
     }
     for (const c of node.children || []) visit(c, depth + 1);
   };

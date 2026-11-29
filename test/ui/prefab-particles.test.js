@@ -195,3 +195,31 @@ test('a burst at simulation speed 2 with limit velocity on a cone base, scaled b
   assert.deepEqual(tenfold.map((s) => s.style), slots.map((s) => s.style),
     'UIParticle scale 10 draws as 1 — see docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자 (단위)');
 });
+
+test('a system on a plain Transform sits at the holder\'s pivot plus its pos; without a shape it emits from its origin along +z (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자)', () => {
+  // the countdown's light: one particle of life 0.6 at speed 1, no shape module, its node a Transform (no rect) at
+  // (−4.6, −4.1) with scale 104 under a 0 × 0 holder of UIParticle scale 10
+  const light = sys({
+    loop: false, prewarm: false, rate: { m: 0, s: 0 }, scaling: 0, max: 1, life: { m: 0, s: 0.6 }, speed: { m: 0, s: 1 }, size: { m: 0, s: 1 },
+    color: { m: 0, a: [1, 1, 1, 1] }, bursts: [{ t: 0, n: { m: 0, s: 1 }, cycles: 1, interval: 0.01, p: 1 }], shape: undefined, seed: -920240111,
+    mods: { colorOL: { m: 1, g: { c: [[0, 1, 1, 1], [1, 1, 1, 1]], a: [[0, 0], [0.222, 1], [0.5603, 1], [0.8254, 0.298], [1, 0]], mode: 0 } } },
+    render: { mode: 0, order: 0, mat: { name: 'mat_fx_ready_filled', tex: 'ready' } },
+  });
+  assert.equal(unsupported(light), null, 'no shape is not "shape undefined"');
+  const h = (/** @type {number[]} */ pivot) => ({ name: 'ui_particle', uiParticle: { scale: [10, 10, 10] },
+    rect: { anchors: { min: [0.5, 0.5], max: [0.5, 0.5] }, pivot, sizeDelta: [0, 0], anchoredPosition: [0, 0] },
+    children: [{ name: 'light', fx: light, pos: [-4.6, -4.1, 0], scale: [104, 104, 1] }] });
+  const fx = particleHolder(pack, h([0.5, 0.5]), { len });
+  assert.ok(fx);
+  assert.deepEqual(fx.skipped, []);
+  const slots = fx.layers.flatMap((l) => l.slots);
+  assert.equal(slots.length, 1, 'one particle');
+  const [s] = slots;
+  assert.ok(s.once && s.ms === 600 && s.delay === 0, `played once for its life 0.6 s from 0 (${s.ms}, ${s.delay})`);
+  // one 104 quad centred 4.6 left and 4.1 up (CSS down −4.1) of the holder's pivot
+  assert.match(s.style, /left:-56\.6px;top:-47\.9px;width:104px;height:104px/, `placed by pos, not at the holder's centre: ${s.style}`);
+  assert.ok(s.frames.every((f) => /^translate\(0%,0%\)/.test(String(f.transform))), 'along +z: it does not move on the canvas');
+  // the parent's pivot, not its centre: a holder of 40 × 20 pivoted at its left bottom
+  const off = particleHolder(pack, { ...h([0, 0]), rect: { ...h([0, 0]).rect, sizeDelta: [40, 20] } }, { len })?.layers[0].slots[0];
+  assert.match(String(off?.style), /left:-56\.6px;top:-27\.9px;/, `from the pivot (0, 20 down) of the holder box, 4.1 up: ${off?.style}`);
+});

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { layoutPrefab, applySliders, scriptRef } from '../../public/js/ui/prefab/layout.js';
 import { createPose, evalKeys, evalVecKeys, clipTime, resolvePath, clipPose, applyStatuses } from '../../public/js/ui/prefab/anim.js';
-import { buildPose, imageStyle, makePack, indexIds, effectStyle, effectScroll, effectImageStyle, maskStyle, prefabPackUrl, layoutRelay, holderParticles, particleStarts } from '../../public/js/ui/prefab/view.js';
+import { buildPose, imageStyle, makePack, indexIds, effectStyle, effectScroll, effectImageStyle, maskStyle, prefabPackUrl, layoutRelay, holderParticles, particleStarts, enteredClips, carryStarts } from '../../public/js/ui/prefab/view.js';
 import { hudStatus, hudBinds, countdownStatus, cornerOffset, staticText, themeBondBacks, seatThemes } from '../../public/js/ui/prefab/hud.js';
 import { sampleClip, nodeKeyframes, keptFrames, KEYFRAME_TOLERANCE, resizesLikeScale, relaidNodes, runClips } from '../../public/js/ui/prefab/player.js';
 import { clipPeak, scriptAnim, bannerText, packBanners } from '../../public/js/ui/prefab/banners.js';
@@ -681,6 +681,40 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     assert.equal(particleStarts(prefab, d.clips, [{ clip: show.clip, on: show.on }]).get(holder), 833, 'iron_round_start_in switches it on at 0.8333 s');
     assert.equal(particleStarts(prefab, d.clips, [{ clip: out.clip, on: out.on, rate: 2 }]).get(holder), false, 'the out clip switches it off: no replay');
     assert.equal(particleStarts(prefab, d.clips, [{ clip: show.clip, on: show.on, rate: 2, delay: 100 }]).get(holder), 517, 'rate and delay taken');
+  });
+
+  test('the countdowns\' light (bg_2/ui_particle → light): placed by its Transform pos, from its origin, switched on 33 ms into ready_continue and not replayed by the colour switch (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자)', () => {
+    const d = doc();
+    const pack = { ...makePack({}, 'themes/ac_n_iron', d), texture: (/** @type {string} */ n) => (d.textures?.[n]?.file ? `/t/${n}` : '') };
+    for (const key of ['panel_countdown', 'panel_countdown_effect_choose']) {
+      const prefab = d.prefabs[key];
+      const holder = resolvePath(prefab, 'auto_chess_countdown_view/group_countdown/state/bg_2/ui_particle');
+      assert.ok(holder?.uiParticle, `${key}: the holder`);
+      const light = holder.children?.find((c) => c.name === 'light');
+      assert.ok(light && !light.rect && light.pos && !light.fx.shape, `${key}: light is a plain Transform with pos and no shape`);
+      // its colour over the life is the material's dissolve threshold, drawn by the next bundle line; until then it is the
+      // one thing that holds it back (not its place or its shape)
+      assert.deepEqual(holderParticles(pack, holder)?.skipped, [{ name: 'light', why: 'colour over lifetime' }], key);
+      const flat = { ...light, fx: { ...light.fx, mods: { colorOL: { ...light.fx.mods.colorOL, g: { ...light.fx.mods.colorOL.g, c: [[0, 1, 1, 1], [1, 1, 1, 1]] } } } } };
+      const fx = holderParticles(pack, { ...holder, children: [flat] });
+      const slots = fx?.layers.flatMap((l) => l.slots) || [];
+      assert.equal(slots.length, 1, `${key}: one particle`);
+      const [s] = slots;
+      assert.ok(s.once && s.ms === 600 && s.delay === 0, `${key}: once, for 0.6 s (${s.ms}, ${s.delay})`);
+      const [x, y, w] = ['left', 'top', 'width'].map((k) => Number(new RegExp(`${k}:(-?[\\d.]+)rem`).exec(s.style)?.[1]) * 100);
+      assert.ok(Math.abs(w - 104) < 0.01, `${key}: one 104 quad (${w})`);
+      assert.ok(Math.abs(x + w / 2 - light.pos[0]) < 0.01 && Math.abs(y + w / 2 + light.pos[1]) < 0.01, `${key}: centred at pos (${light.pos}) of the 0 × 0 holder: ${s.style}`);
+      assert.ok(s.frames.every((f) => /^translate\(0%,0%\)/.test(String(f.transform))), `${key}: along +z, still on the canvas`);
+      // the holder's switch: countdown_continue_switch forward on entering ready_continue (its key at 0.0333 s)
+      const cd = (/** @type {boolean} */ ready, remain = 50) => countdownStatus({ remain, ready });
+      const at = (/** @type {string[]} */ status, /** @type {string[]|null} */ before) => particleStarts(prefab, d.clips, enteredClips(prefab, status, before)).get(holder);
+      assert.equal(at(cd(true), cd(false)), 33, `${key}: ready_continue switches it on at 0.0333 s`);
+      assert.equal(at(cd(true), null), undefined, `${key}: drawn straight in ready, it plays from the drawing`);
+      assert.equal(at(cd(false), cd(true)), undefined, `${key}: back to countdown the switch runs backwards — no start`);
+      const held = carryStarts(new Map(), prefab, d.clips, cd(true), cd(false));
+      carryStarts(held, prefab, d.clips, cd(true, 5), cd(true));
+      assert.equal(held.get(holder), 33, `${key}: the last seconds' colour does not replay it`);
+    }
   });
 
   test('group_hud: each status shows its own panel, the round number sits right of 回合, the boss bar fills', () => {

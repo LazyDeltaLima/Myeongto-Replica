@@ -334,6 +334,27 @@ function statusEntry(root, name) {
 }
 
 /**
+ * The clips the statuses entered since the last drawing play once (none on the first drawing, `before` null): each
+ * entered status's switch clips — a switch shown backwards (t 3 without `show`) in reverse; a fast op is already at its
+ * end and plays none. `on`: the clip's root node id, null for the prefab's root.
+ * @param {PNode} prefab @param {string[]|null|undefined} status @param {string[]|null} before
+ * @returns {{ clip: string, on: number|null, reverse: boolean }[]}
+ */
+export function enteredClips(prefab, status, before) {
+  /** @type {{ clip: string, on: number|null, reverse: boolean }[]} */
+  const out = [];
+  if (!before || !prefab) return out;
+  for (const name of status || []) {
+    if (before.includes(name)) continue;
+    for (const op of statusEntry(prefab, name)?.ops || []) {
+      if (!op.anim?.clip || op.fast) continue;
+      out.push({ clip: op.anim.clip, on: Number.isInteger(op.anim.on) ? /** @type {number} */ (op.anim.on) : null, reverse: op.t === 3 && !op.show });
+    }
+  }
+  return out;
+}
+
+/**
  * What a clip run needs on the drawn prefab: node → element, node → what the layout drew, the clips, the id index.
  * Null while still, under reduced motion, or before the first drawing.
  * @param {HTMLElement|null} root @param {Laid|null} laid @param {PNode} prefab @param {Pack|null} pack @param {boolean} still
@@ -663,7 +684,7 @@ export function holderParticles(pack, node) {
 }
 
 /**
- * When the once-played clips start each UIParticle holder they switch: ms from the play (its rate and delay taken) of the
+ * When once-played clips (the `play` requests, or an entered status's, enteredClips) start each UIParticle holder they switch: ms from the play (its rate and delay taken) of the
  * first key of the holder's m_IsActive step curve that turns it on — the key's own time, as a 60 fps sample would start it
  * a frame late; its systems play on awake (the round start's `panel_sources/ui_particle` at 0.83 s of
  * iron_round_start_in). False for a holder a played clip switches off without turning it on (the out clip: its
@@ -690,6 +711,19 @@ export function particleStarts(prefab, clips, play) {
     }
   }
   return out;
+}
+
+/**
+ * The holder starts of a drawing's statuses, carried on as they change: the holders the newly entered statuses' clips
+ * switch (particleStarts of enteredClips) take their new start, the others keep theirs — the countdown's light, switched
+ * on by ready_continue at 33 ms, is not replayed when the last seconds' colour enters later. On the first drawing
+ * (`before` null) nothing is set: its holders play from the drawing. Updates and returns `held`.
+ * @param {Map<PNode, number|false>} held @param {PNode} prefab @param {Record<string, import('./layout.js').PClip>} clips
+ * @param {string[]|null|undefined} status @param {string[]|null} before
+ */
+export function carryStarts(held, prefab, clips, status, before) {
+  for (const [n, at] of particleStarts(prefab, clips, enteredClips(prefab, status, before))) held.set(n, at);
+  return held;
 }
 
 /** The particle holder box over its node's box. */
@@ -950,16 +984,10 @@ export function PrefabView({ pack, prefab, texts = null, status = null, active =
     const ctx = playContext(rootRef.current, laidRef.current, prefab, pack, still);
     if (!ctx) return undefined;
     const jobs = [];
-    if (before) {
-      for (const name of status || []) {
-        if (before.includes(name)) continue;
-        for (const op of statusEntry(prefab, name)?.ops || []) {
-          if (!op.anim?.clip || op.fast) continue;
-          const clip = ctx.clips[op.anim.clip];
-          const on = (Number.isInteger(op.anim.on) ? ctx.ids.get(/** @type {number} */ (op.anim.on)) : null) || prefab;
-          if (clip) jobs.push({ clip, on, reverse: op.t === 3 && !op.show });
-        }
-      }
+    for (const e of enteredClips(prefab, status, before)) {
+      const clip = ctx.clips[e.clip];
+      const on = (e.on != null ? ctx.ids.get(e.on) : null) || prefab;
+      if (clip) jobs.push({ clip, on, reverse: e.reverse });
     }
     for (const p of play || []) {
       const clip = ctx.clips[p?.clip];
@@ -969,7 +997,22 @@ export function PrefabView({ pack, prefab, texts = null, status = null, active =
     const anims = jobs.length ? runClips(jobs, ctx.elOf, ctx.refOf, ctx.relay) : [];
     return () => cancelAll(anims);
   }, [prefab, pack, statusKey, playKey, still]);
-  const starts = useMemo(() => (prefab ? particleStarts(prefab, pack?.doc?.clips || {}, play) : null), [prefab, pack, playKey]);
+  // when the clips start the particle holders they switch on: an entered status's (carryStarts — read before the layout
+  // effect above moves prevStatus on) and each `play` request's, which win
+  const held = useRef(/** @type {{ of: unknown[], key: string|null, map: Map<PNode, number|false> }} */ ({ of: [], key: null, map: new Map() }));
+  const hs = held.current;
+  if (hs.of[0] !== prefab || hs.of[1] !== pack) Object.assign(hs, { of: [prefab, pack], key: null, map: new Map() });
+  if (hs.key !== statusKey) {
+    if (prefab) carryStarts(hs.map, prefab, pack?.doc?.clips || {}, status, prevStatus.current);
+    hs.key = statusKey;
+  }
+  const playStarts = useMemo(() => (prefab ? particleStarts(prefab, pack?.doc?.clips || {}, play) : null), [prefab, pack, playKey]);
+  const starts = useMemo(() => {
+    if (!playStarts?.size) return hs.map;
+    const m = new Map(hs.map);
+    for (const [n, at] of playStarts) m.set(n, at);
+    return m;
+  }, [playStarts, hs.map, statusKey]);
   if (!laid || !pack || !prefab) return null;
   const { box, bounds, fit, pose } = laid;
   const idx = nodeIndex(prefab);
