@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Extract an official 卫戍协议 in-match UI theme (AUTOCHESS_SKIN) from the local CN client (optional, host-side).
 
-Only 乌萨斯齐心团 (`ac_n_iron`, the 规程 season's reward theme) is read; the default theme `ac_n_initial` is the
-page's own hand-built HUD, and 可露希尔 (`ac_s_closur`) is not offered (maintainer decision 2026-11-15). Ported by hand
+Only 乌萨斯齐心团 (`ac_n_iron`, the 规程 season's reward theme) is read whole; the default theme `ac_n_initial` is the
+page's own hand-built HUD, and 可露希尔 (`ac_s_closur`) is not offered (maintainer decision 2026-11-15). Of the default
+theme only the shop effects are read (PARTS, export_part: the card's same-chess light and the upgrade box's level-up light,
+drawn after the official prefab — maintainer decision 2026-11-29): its themes/ac_n_initial/prefabs.json has `part` 1 and
+only those prefabs, each the root down to its effect node. Ported by hand
 from upstream (sganggs/Stronghold-Protocol v0.4.0 tools/local-extract/autochess_themes.py and ui_components.py), cut to
 what the prefab renderer reads: no theme.json / layout.json packs, thumbnails, summary or canvas shop documents.
 
@@ -63,7 +66,7 @@ is not #RRGGBB[AA], a voice trigger row or line it cannot read or place (theme_v
 with the reason.
 
 Usage:
-  .venv-extract/bin/python tools/local-extract/autochess_themes.py [--theme ac_n_iron] [--game <CN Arknights_Data>]
+  .venv-extract/bin/python tools/local-extract/autochess_themes.py [--theme ac_n_iron] [--part ac_n_initial] [--game <CN Arknights_Data>]
       [--out public/assets/local] [--manifest data/local-assets.json] [--cab-index .cache/fx-cab-index-cn.json]
       [--ffmpeg <ffmpeg>] [--activity-table <activity_table.json>]
 Everything extracted is (c) Hypergryph; for private, non-commercial fan use only. Nothing extracted is committed.
@@ -90,8 +93,24 @@ THEMES = {
         'season': 'act3autochess',  # its colours are this season's activity table (the 盟约 table has no skin data)
     },
 }
-# the themes a slot may borrow from: named in a skin_config asset path, never extracted here
+# the themes a slot may borrow from: named in a skin_config asset path, never extracted whole here
 OTHER_THEMES = ('ac_n_initial', 'ac_s_closur')
+# A theme read only in part (export_part): the page draws the default theme's HUD by hand, but the shop effects it shows
+# are the official prefab's own nodes, clips and particles (maintainer decision 2026-11-29). theme id → its bundle, its
+# colour season and {prefab key: the effect node's path under the prefab root}: the node is walked whole, its ancestors
+# only as the boxes it sits in (part_shell). Written as themes/<id>/prefabs.json with `part` set and only those prefabs.
+PARTS = {
+    'ac_n_initial': {
+        'skin': 'ui/autochess/autochessvariantskin/[uc]ac_n_initial.ab',
+        'season': 'act3autochess',
+        'nodes': {
+            # the shop card's same-chess light (AutoChessBattleShopCardView._repeatedFxNode)
+            'shop/autochess_shop_card_item': 'root/panel_main/btn_card/state_fx_triple',
+            # the upgrade box's level-up light (AutoChessBattleShopUpgradeView._upgradeAnim)
+            'shop/panel_shop_main': 'state_unfold/panel_unfold/root_layout/group_upgrade/fx_level_up',
+        },
+    },
+}
 BUNDLE_DIRS = ('PersistentData/Bundles', 'StreamingAssets/AB/Windows')  # the hot-update copy first
 SLOT_KEYS = frozenset({'prefab', 'sprite', 'size', 'pos', 'color', 'fontSize'})
 IMAGE_TYPES = {0: 'simple', 1: 'sliced', 2: 'tiled', 3: 'filled'}
@@ -1288,9 +1307,153 @@ def export_theme(theme_id, game, out_root, ffmpeg, cab_index, log=print, table=N
     return {group: entries}
 
 
+def _go_children(go, objects, where):
+    """A GameObject's RectTransform tree and its child GameObjects by name (ThemeError on two of one name)."""
+    tree = _tree(go, where)
+    transform = None
+    for entry in tree.get('m_Component') or []:
+        cobj = _local(objects, entry.get('component') if isinstance(entry, dict) and 'component' in entry else entry,
+                      f'{where} component')
+        if cobj is not None and cobj.type.name in ('RectTransform', 'Transform'):
+            transform = _tree(cobj, where)
+    if transform is None:
+        raise ThemeError(f'{where}: no transform')
+    kids = {}
+    for child in transform.get('m_Children') or []:
+        tobj = _local(objects, child, f'{where} child')
+        cgo = _local(objects, _tree(tobj, where).get('m_GameObject'), f'{where} child')
+        name = _tree(cgo, where).get('m_Name') or ''
+        if name in kids:
+            raise ThemeError(f'{where}: two children named {name}')
+        kids[name] = cgo
+    return tree, transform, kids
+
+
+def part_shell(go, objects, where):
+    """An ancestor of a part's effect node: its name, active flag, rect and layout element — the box the node sits in
+    (the page places the node in its parent's box and the upgrade box takes its LayoutElement size). Its other
+    components are not read: the page draws the ancestors by hand."""
+    tree, transform, _kids = _go_children(go, objects, where)
+    node = {'name': tree.get('m_Name') or ''}
+    if not tree.get('m_IsActive', True):
+        node['active'] = False
+    node['rect'] = {
+        'anchors': {'min': _vec2(transform.get('m_AnchorMin')), 'max': _vec2(transform.get('m_AnchorMax'))},
+        'pivot': _vec2(transform.get('m_Pivot')),
+        'sizeDelta': _vec2(transform.get('m_SizeDelta')),
+        'anchoredPosition': _vec2(transform.get('m_AnchoredPosition')),
+    }
+    for entry in tree.get('m_Component') or []:
+        cobj = _local(objects, entry.get('component') if isinstance(entry, dict) and 'component' in entry else entry,
+                      f'{where} component')
+        if cobj is not None and cobj.type.name == 'MonoBehaviour':
+            element = uic.layout_element(_tree(cobj, where))
+            if element:
+                node['element'] = element
+    return node
+
+
+def walk_part(root, objects, book, key, path):
+    """A prefab root down to its effect node: the ancestors as part_shell nodes with one child each, the node walked
+    whole (walk_gameobject). ThemeError when the path is not in the prefab."""
+    shells = []
+    go, here = root, key
+    for name in path.split('/'):
+        shells.append(part_shell(go, objects, here))
+        _tree_, _transform, kids = _go_children(go, objects, here)
+        if name not in kids:
+            raise ThemeError(f'{here}: no child {name} (the part path {path})')
+        go, here = kids[name], f'{here}/{name}'
+    node = walk_gameobject(go, objects, book, here)
+    for shell in reversed(shells):
+        shell['children'] = [node]
+        node = shell
+    return node
+
+
+def part_clips(node, clips):
+    """The clips a walked node and its children name (Animation clips, status drivers' anim ops) — ThemeError when one is
+    not in the bundle's."""
+    names = set()
+
+    def walk(n):
+        names.update(n.get('clips') or [])
+        for status in n.get('status') or []:
+            for op in status.get('ops') or []:
+                if isinstance(op.get('anim'), dict) and op['anim'].get('clip'):
+                    names.add(op['anim']['clip'])
+        for c in n.get('children') or []:
+            walk(c)
+    walk(node)
+    missing = sorted(names - set(clips))
+    if missing:
+        raise ThemeError(f'{node.get("name")}: clips not in the bundle: {missing}')
+    return {k: clips[k] for k in sorted(names)}
+
+
+def export_part(theme_id, game, out_root, cab_index, log=print, table=None):
+    """Write themes/<theme_id>/ for a PARTS theme: prefabs.json with `part` 1, the theme's colours, only the PARTS
+    prefabs (walk_part), the clips their nodes play, the textures their materials and particles sample, and the
+    bundle's sprites (no slots, hubs, fonts or voices). Returns its manifest group, as export_theme."""
+    import aklz4  # noqa: F401  (registers the client's LZ4 variant with UnityPy)
+    import UnityPy
+    spec = PARTS[theme_id]
+    colors = theme_colors(table or season_table(spec['season']), theme_id)
+    group = f'{THEME_SUB}/{theme_id}'
+    dest = Path(out_root) / THEME_SUB / theme_id
+    tmp = dest.with_name(dest.name + '.part')
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    skin = bundle_path(game, spec['skin'])
+    log(f'{theme_id} (part): {skin}')
+    env = UnityPy.load(str(skin))
+    objects = {o.path_id: o for o in env.objects}
+    sprites = tmp / 'sprites'
+    book = export_sprites(env, objects, sprites)
+    roots = index_prefabs(env, objects)
+    prefabs = {}
+    for key, path in spec['nodes'].items():
+        if key not in roots:
+            raise ThemeError(f'{theme_id}: no prefab {key}')
+        prefabs[key] = walk_part(roots[key], objects, book, key, path)
+    all_clips = read_clips(env)
+    clips = {}
+    for node in prefabs.values():
+        clips.update(part_clips(node, all_clips))
+    done = {}
+    ext = Externals(game, cab_index)
+    ext_textures = {}
+    resolve_externals(prefabs, clips, ext, book, sprites, done, ext_textures)
+    doc = {
+        'spPrefabs': 1,
+        'id': theme_id,
+        'part': 1,
+        'colors': colors,
+        'clips': dict(sorted(clips.items())),
+        'textures': merge_textures(material_textures(env, objects, sprites, book, done), ext_textures),
+        'prefabs': prefabs,
+    }
+    (tmp / 'prefabs.json').write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
+    if dest.exists():
+        shutil.rmtree(dest)
+    tmp.rename(dest)
+    entries = {'prefabs.json': {'path': f'/assets/local/{group}/prefabs.json', 'kind': 'TextAsset'}}
+    files = {rec['file']: (rec, 'Sprite') for rec in [*book.by_pid.values(), *book.by_ext.values()]}
+    for rec in done.values():
+        files.setdefault(rec['file'], (rec, 'Texture2D'))
+    for rel, (rec, kind) in sorted(files.items()):
+        entries[rel] = {'path': f'/assets/local/{group}/{rel}', 'w': rec['w'], 'h': rec['h'], 'kind': kind}
+    log(f'{theme_id} (part): {len(prefabs)} prefabs, {len(book.by_pid)} sprites + {len(book.by_ext)} from '
+        f'{", ".join(sorted(ext.used.values())) or "no other bundle"}, {len(doc["textures"])} material textures, '
+        f'{len(clips)} clips -> {dest}')
+    return {group: entries}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--theme', action='append', choices=sorted(THEMES), help='a theme id (repeatable; default: all)')
+    ap.add_argument('--part', action='append', choices=sorted(PARTS),
+                    help='a theme read in part, PARTS (repeatable; default: all, unless only --theme is given)')
     ap.add_argument('--game', help='the CN client\'s Arknights_Data (default: SP_CLIENT_CN, client_path.py)')
     ap.add_argument('--out', default=str(ROOT / 'public/assets/local'))
     ap.add_argument('--manifest', default=str(ROOT / 'data/local-assets.json'))
@@ -1307,10 +1470,12 @@ def main(argv=None):
         print('No CN client: set SP_CLIENT_CN (tools/local-extract/client_path.py) or pass --game.', file=sys.stderr)
         return 2
     try:
-        ffmpeg = find_ffmpeg(args.ffmpeg)
+        ffmpeg = find_ffmpeg(args.ffmpeg) if args.theme or not args.part else None  # only the whole themes have voices
         new = {}
-        for theme_id in args.theme or sorted(THEMES):
+        for theme_id in args.theme or ([] if args.part else sorted(THEMES)):
             new.update(export_theme(theme_id, game, args.out, ffmpeg, args.cab_index, table=args.activity_table))
+        for theme_id in args.part or ([] if args.theme else sorted(PARTS)):
+            new.update(export_part(theme_id, game, args.out, args.cab_index, table=args.activity_table))
     except ThemeError as err:
         print(f'stopped: {err}', file=sys.stderr)
         return 1

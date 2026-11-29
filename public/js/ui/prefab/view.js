@@ -176,8 +176,19 @@ export function installPrefabUnit() {
  * @returns {Pack|null}
  */
 export function usePrefabPack(groups, themeId) {
-  const url = prefabPackUrl(groups, themeId);
   const group = (themeId && Object.hasOwn(OFFICIAL_THEMES, themeId) ? OFFICIAL_THEMES[/** @type {keyof typeof OFFICIAL_THEMES} */ (themeId)].group : '') || '';
+  return useGroupPack(groups, prefabPackUrl(groups, themeId) ? group : '');
+}
+
+/**
+ * The pack of a manifest group's prefabs.json (`themes/<id>`: a whole theme, or a theme read in part — the default
+ * theme's shop effects, prefabs.json `part`), once it is in; null meanwhile, for '' and without one.
+ * @param {Groups|null|undefined} groups @param {string} group
+ * @returns {Pack|null}
+ */
+export function useGroupPack(groups, group) {
+  const entry0 = group ? groups?.[group]?.['prefabs.json'] : null;
+  const url = entry0 ? themeAssetUrl(entry0) || null : null;
   const [doc, setDoc] = useState(() => (url && packEntry(url).doc) || null);
   useEffect(() => {
     if (!url) { setDoc(null); return undefined; }

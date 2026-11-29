@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { makePack } from '../../public/js/ui/prefab/view.js';
 import { tintFilter } from '../../public/js/ui/prefab/color.js';
-import { ironShopVars, shopArt, ironLevelUp, ironTriple, ironRoll } from '../../public/js/ui/shopArt.js';
+import { ironShopVars, shopArt, ironLevelUp, cardTriple, ironRoll } from '../../public/js/ui/shopArt.js';
 import { sameChessLit, ChessCard, ItemCard } from '../../public/js/ui/shopBar.js';
 
 const IRON = new URL('../../public/assets/local/themes/ac_n_iron/prefabs.json', import.meta.url);
@@ -167,7 +167,7 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
   test('the card\'s same-chess light comes from state_fx_triple and its own loop, moved by compositor properties only (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)', () => {
     const p = pack();
     const doc = /** @type {{ clips: Record<string, { len: number }> }} */ (/** @type {unknown} */ (p.doc));
-    const fx = ironTriple(p);
+    const fx = cardTriple(p);
     assert.ok(fx, 'the theme pack draws the light (the sweep texture of fxcommon is in the extract: autochess_themes.py resolve_externals)');
     assert.equal(fx.ms, Math.round(doc.clips.loop_triple.len * 1000), 'as long as loop_triple');
     assert.deepEqual(fx.layers.map((l) => l.name), ['fx_loop', 'fx_outline'], 'the hidden fx_matte and the particle holders are left out');
@@ -201,20 +201,20 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
       assert.ok(s.delay <= 0, 'prewarmed');
     }
     assert.ok(pf.layers[0].slots.filter((s) => s.name === 'particle_2').every((s) => s.fixed), 'particle_2 has a fixed seed: the same on every card');
-    assert.equal(ironTriple(p), fx, 'built once per pack');
+    assert.equal(cardTriple(p), fx, 'built once per pack');
     // the added layers light the card art: no stacking context between them and the card (else screen blends inside an
     // empty box and lands as plain alpha) — neither in the CSS of the light's box and the holder nor in their inline style
     const STACKING = /(?:^|[;{\s])(?:z-index|opacity|transform|filter|isolation|will-change|mix-blend-mode|contain|mask|-webkit-mask|clip-path|perspective|backdrop-filter)\s*:/;
     const cause = 'creates a stacking context, so the same-chess light\'s screen blend no longer reaches the card art (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)';
     for (const sel of ['.scard__triple', '.scard__triple-fx']) {
-      const rules = [...CSS.matchAll(new RegExp(`\\.shopbar\\.has-shop-iron ${sel.replace(/[.-]/g, '\\$&')} \\{([^}]*)\\}`, 'g'))].map((m) => m[1]);
+      const rules = [...CSS.matchAll(new RegExp(`\\.shopbar\\.has-shop-theme ${sel.replace(/[.-]/g, '\\$&')} \\{([^}]*)\\}`, 'g'))].map((m) => m[1]);
       assert.ok(rules.length, `${sel}: its rule in css/shop-art.css`);
       for (const r of rules) assert.doesNotMatch(r, STACKING, `${sel} { ${r.trim()} } ${cause}`);
     }
     assert.doesNotMatch(`;${fx.style}`, STACKING, `the light's inline box ${cause}`);
     assert.doesNotMatch(`;${pf.style}`, STACKING, `the particle holder's inline box ${cause}`);
-    assert.match(CSS, /\.shopbar\.has-shop-iron \.scard__triple-layer \{[^}]*z-index: 2;/, 'the RawImage layers carry the card\'s z order (over the name, under the badge)');
-    assert.match(CSS, /\.shopbar\.has-shop-iron \.scard__triple-fx > span \{[^}]*z-index: 2;/, 'so do the particle blend layers');
+    assert.match(CSS, /\.shopbar\.has-shop-theme \.scard__triple-layer \{[^}]*z-index: 2;/, 'the RawImage layers carry the card\'s z order (over the name, under the badge)');
+    assert.match(CSS, /\.shopbar\.has-shop-theme \.scard__triple-fx > span \{[^}]*z-index: 2;/, 'so do the particle blend layers');
   });
 
   test('the special refresh\'s stars: root_layout\'s _refreshSpecAnim switches root_fx/particle_ctrl on and off, its three one-shot systems burst (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자)', () => {
@@ -234,5 +234,33 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
     assert.match(r.style, /height:calc\(var\(--u\) \* 200\.7\)/, 'root_fx\'s own height');
     assert.equal(r.frames[0].transform, 'translateY(67.265%)', 'root_fx rises from 135 below with the cards');
     assert.equal(r.frames[r.frames.length - 1].transform, 'translateY(0%)');
+  });
+});
+
+// the default theme's part extract (tools/local-extract/autochess_themes.py PARTS → themes/ac_n_initial): the 规程 default
+// look's same-chess light is its own prefab's, not 乌萨斯齐心团's (maintainer decision 2026-11-29)
+const INITIAL = new URL('../../public/assets/local/themes/ac_n_initial/prefabs.json', import.meta.url);
+describe('the default theme\'s shop effects (local part extract; skipped without it)', { skip: !(existsSync(INITIAL) && existsSync(LOCAL)) && 'no local ac_n_initial part extract' }, () => {
+  const pack = () => makePack(JSON.parse(readFileSync(LOCAL, 'utf8')).groups, 'themes/ac_n_initial', JSON.parse(readFileSync(INITIAL, 'utf8')));
+
+  test('the 规程 default card\'s same-chess light is ac_n_initial\'s state_fx_triple: its boxes hang from the card\'s bottom and flip up about their top edge, its outline cut by frame_outline_notag (docs/rules/ui.md 「상점 화면」)', () => {
+    const p = pack();
+    const doc = /** @type {{ part?: number, clips: Record<string, { len: number }> }} */ (/** @type {unknown} */ (p.doc));
+    assert.equal(doc.part, 1, 'a theme read in part');
+    const fx = cardTriple(p);
+    assert.ok(fx, 'the part pack draws the light');
+    assert.equal(fx.ms, Math.round(doc.clips.loop_triple.len * 1000));
+    assert.match(fx.style, /left:calc\(var\(--u\) \* 0\);top:calc\(var\(--u\) \* 0\);width:calc\(var\(--u\) \* 155\);height:calc\(var\(--u\) \* 187\)/, 'the node fills the 155 × 187 card (乌萨斯齐心团\'s is 156 × 190.2, moved)');
+    assert.deepEqual(fx.layers.map((l) => l.name), ['fx_loop', 'fx_outline']);
+    for (const l of fx.layers) {
+      assert.match(l.style, /top:calc\(var\(--u\) \* 186\)/, `${l.name}: anchored to the bottom, pivot at its top edge 1 above it — unflipped it hangs below the card`);
+      assert.match(l.style, /transform:scale\(1,-1\);transform-origin:50% 0%/, `${l.name}: Unity flips it about its pivot (the top edge), up over the card`);
+    }
+    assert.match(fx.layers[0].style, /width:calc\(var\(--u\) \* 155\)/);
+    assert.match(fx.layers[1].style, /width:calc\(var\(--u\) \* 154\.5\)/);
+    assert.match(fx.layers[1].style, /mask:url\("[^"]*frame_outline_notag[^"]*"\)/, 'the default outline mask (乌萨斯齐心团: frame_outline)');
+    const pf = fx.particles;
+    assert.ok(pf && !pf.skipped.length, 'its three particle systems are drawn');
+    assert.match(pf.style, /left:calc\(var\(--u\) \* 27\.5\);top:calc\(var\(--u\) \* 100\.5\)/, 'particle_ctrl 57 under the card centre (乌萨斯齐心团: 39 above the bottom)');
   });
 });

@@ -33,9 +33,10 @@ import { priceTone, mergeProgress, mergeTarget, shopBlockReason, chessLoadout, o
 import { chessPortraitUrl, itemIconUrl, profIconUrl, uiUrl, skillIconUrl, skillRecordIconUrl, moduleTypeIconUrl } from './assetUrls.js';
 import { skinArt, skinPic } from './skins.js';
 import { data } from '../data.js';
-import { shopArt, garrisonMarkUrl, ironLevelUp, ironTriple, ironRoll } from './shopArt.js'; // local patch: the official shop look (css/shop-art.css)
+import { shopArt, garrisonMarkUrl, ironLevelUp, cardTriple, ironRoll } from './shopArt.js'; // local patch: the official shop look (css/shop-art.css)
 import { RollFx } from './shopRollFx.js';
 import { ParticleHolder } from './prefab/particles.js';
+import { useGroupPack } from './prefab/view.js';
 import { hotkeyLabelOf } from './settings.js';
 import { t } from '../../../shared/i18n.js';
 import { onRefreshBusy } from './gameActions.js';
@@ -96,7 +97,7 @@ export function sameChessLit(priv, id, kind) {
 }
 
 /**
- * The theme card's same-chess light (shopArt.js ironTriple): its RawImage layers and its particles loop with compositor
+ * The theme card's same-chess light (shopArt.js cardTriple): its RawImage layers and its particles loop with compositor
  * properties only (transform, opacity); `still` (the theme's motion off, reduce-motion) holds one frame. `idx`, the card's
  * slot, moves the particles of a system without a fixed seed, as each official card's system draws its own random.
  * @param {{ fx: import('./shopArt.js').TripleFx, still?: boolean, idx?: number }} props
@@ -117,6 +118,9 @@ function TripleFx({ fx, still = false, idx = 0 }) {
     ${fx.particles ? html`<${ParticleHolder} fx=${fx.particles} still=${frozen} phase=${(idx * 0.618034) % 1} className="scard__triple-fx" />` : null}
   </span>`;
 }
+
+/** The default theme's part extract (data/local-assets.json group): its shop effect nodes (ui/prefab/view.js useGroupPack). */
+const DEFAULT_FX_GROUP = 'themes/ac_n_initial';
 
 /** Data lookups (merge progress / target, the loadout; shopBlockReason ignores them — a full hand refuses every purchase). */
 const LOOKUPS = { getChess: (/** @type {string} */ id) => data.lookup('chess', id), getItem: (/** @type {string} */ id) => data.lookup('items', id) };
@@ -512,6 +516,10 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
     onLevel();
   };
 
+  // the default theme's shop effects for the 规程 default look (has-shop-theme without a theme: themes/ac_n_initial, the
+  // part of the theme tools/local-extract/autochess_themes.py PARTS reads); a hook, so before the folded tab returns
+  const defaultFx = useGroupPack(data.get('local')?.groups, !theme && shopArt(null).cls.includes('has-shop-theme') ? DEFAULT_FX_GROUP : '');
+
   if (collapsed) {
     return html`<div class="shopbar-tab" ref=${barRef}>
       <div class="shopbar-tab__funds"><${CoinGlyph} /><b class="num">${funds}</b></div>
@@ -522,8 +530,9 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
   const art = shopArt(theme); // the official sprites (shopArt.js, css/shop-art.css)
   // the theme's level-up light (shopArt.js ironLevelUp), only when its sprites dress the bar and its motion is on
   const lvFx = theme && !themeStill && art.cls.includes('has-shop-iron') ? ironLevelUp(theme) : null; // cached per pack
-  // the card's same-chess light (shopArt.js ironTriple): a state of the card, so it stays (still) with the motion off
-  const triple = theme && art.cls.includes('has-shop-iron') ? ironTriple(theme) : null; // cached per pack
+  // the card's same-chess light (shopArt.js cardTriple) — the theme's, or the default theme's part: a state of the card,
+  // so it stays (still) with the motion off
+  const triple = theme && art.cls.includes('has-shop-iron') ? cardTriple(theme) : !theme && defaultFx ? cardTriple(defaultFx) : null; // cached per pack
   // the theme's own stars of the special refresh (shopArt.js ironRoll)
   const rollStars = theme && art.cls.includes('has-shop-iron') ? ironRoll(theme) : null; // cached per pack
   const hk = { refresh: hotkeyLabelOf('refresh'), freeze: hotkeyLabelOf('freeze') }; // the player's keys (设置 → 快捷键)
@@ -554,14 +563,14 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
             if (s.sold) return html`<${SoldCard} key=${`is${i}`} item=${true} />`;
             const reason = shopBlockReason('buy', { priv, editable, slot: s, ...LOOKUPS });
             return html`<${ItemCard} key=${`i${i}:${s.id}`} slot=${s} idx=${i} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${showDetail} reason=${reason}
-              priv=${priv} triple=${triple} tripleStill=${themeStill}
+              priv=${priv} triple=${triple} tripleStill=${!!theme && themeStill}
               armed=${armed === armKey('i', i, s)} onTap=${editable ? (/** @type {number} */ idx) => tapCard('i', idx, s, 'item', reason, onBuy) : null} />`;
           }
           if (!s) return html`<${EmptyCard} key=${`e${i}`} />`;
           if (s.sold) return html`<${SoldCard} key=${`s${i}`} />`;
           const reason = shopBlockReason('buy', { priv, editable, slot: s, ...LOOKUPS });
           return html`<${ChessCard} key=${`c${i}:${s.id}`} slot=${s} idx=${i} priv=${priv} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${showDetail} offBonds=${offBonds}
-              triple=${triple} tripleStill=${themeStill}
+              triple=${triple} tripleStill=${!!theme && themeStill}
               reason=${reason} armed=${armed === armKey('c', i, s)} onTap=${editable ? (/** @type {number} */ idx) => tapCard('c', idx, s, 'chess', reason, onBuy) : null} />`;
         })}
       </div>`}

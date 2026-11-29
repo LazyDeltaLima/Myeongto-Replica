@@ -325,7 +325,7 @@ function buildLevelUp(pack) {
 }
 
 /** The shop card's same-chess light: its node (the card controller's _repeatedFxNode) and the clip it plays on its own. */
-const IRON_TRIPLE = Object.freeze({ prefab: 'shop/autochess_shop_card_item', path: 'root/panel_main/btn_card/state_fx_triple' });
+const CARD_TRIPLE = Object.freeze({ prefab: 'shop/autochess_shop_card_item', path: 'root/panel_main/btn_card/state_fx_triple' });
 /** When the theme's motion is off: the light still at this second of its loop (the sweep in the card's middle). */
 const TRIPLE_STILL_S = 1;
 
@@ -354,7 +354,8 @@ function rectIn(parent, rect) {
 }
 
 /**
- * The 乌萨斯齐心团 shop card's same-chess light (`state_fx_triple`): the card controller shows its _repeatedFxNode when
+ * The shop card's same-chess light (`state_fx_triple`) of a theme pack — 乌萨斯齐心团's, or the default theme's part
+ * (themes/ac_n_initial, the 规程 default look; tools/local-extract/autochess_themes.py PARTS): the card controller shows its _repeatedFxNode when
  * the card's chess can combine (`canComb` — every operator; an item whose upgradeNum is under 100) and the player owns
  * the same chess (`hasSame`: the data center's count of that chessId among the player's own chesses > 0) — 공식 클라에서
  * 확인; the node loops its own `loop_triple` (2.5 s). One layer per RawImage child with an effect material whose base
@@ -370,7 +371,7 @@ function rectIn(parent, rect) {
  * node, its clip or a texture, or the clip moves something this does not draw.
  * @param {import('./prefab/view.js').Pack | null | undefined} pack @returns {TripleFx | null}
  */
-export function ironTriple(pack) {
+export function cardTriple(pack) {
   if (!pack) return null;
   if (!TRIPLE_CACHE.has(pack)) TRIPLE_CACHE.set(pack, buildTriple(pack));
   return TRIPLE_CACHE.get(pack) || null;
@@ -378,15 +379,15 @@ export function ironTriple(pack) {
 /** @type {WeakMap<object, TripleFx | null>} */
 const TRIPLE_CACHE = new WeakMap();
 
-/** The tracks ironTriple draws, per RawImage child. */
+/** The tracks cardTriple draws, per RawImage child. */
 const TRIPLE_TRACKS = new Set(['mat.texture1.offset.y', 'raw.a']);
 
-/** ironTriple's work, once per pack. @param {import('./prefab/view.js').Pack} pack @returns {TripleFx | null} */
+/** cardTriple's work, once per pack. @param {import('./prefab/view.js').Pack} pack @returns {TripleFx | null} */
 function buildTriple(pack) {
   const doc = pack?.doc;
-  const card = doc?.prefabs?.[IRON_TRIPLE.prefab];
-  const node = findPath(card, IRON_TRIPLE.path);
-  const btn = findPath(card, IRON_TRIPLE.path.replace(/\/[^/]+$/, ''));
+  const card = doc?.prefabs?.[CARD_TRIPLE.prefab];
+  const node = findPath(card, CARD_TRIPLE.path);
+  const btn = findPath(card, CARD_TRIPLE.path.replace(/\/[^/]+$/, ''));
   const clipName = /** @type {{ autoClip?: string }} */ (node || {}).autoClip;
   const clip = clipName ? doc?.clips?.[clipName] : null;
   if (!node || !btn || !clip) return null;
@@ -415,7 +416,9 @@ function buildTriple(pack) {
     const box = rectIn(size, c.rect);
     const [sx, sy] = (/** @type {{ scale?: number[] }} */ (c).scale || [1, 1]).map(Number);
     const css = [`left:${u(box.left)}`, `top:${u(box.top)}`, `width:${u(box.w)}`, `height:${u(box.h)}`];
-    if (sx !== 1 || sy !== 1) css.push(`transform:scale(${sx},${sy})`);
+    // Unity scales about the pivot: the default theme's boxes hang from their top edge (pivot y 1), flipped up into the card
+    const [px, py] = (c.rect?.pivot || [0.5, 0.5]).map(Number);
+    if (sx !== 1 || sy !== 1) css.push(`transform:scale(${sx},${sy})`, `transform-origin:${Number((px * 100).toFixed(3))}% ${Number(((1 - py) * 100).toFixed(3))}%`);
     if (mask) css.push(`-webkit-mask:url("${mask}") 0 0 / 100% 100% no-repeat`, `mask:url("${mask}") 0 0 / 100% 100% no-repeat`);
     if (m?.blend === 'add') css.push('mix-blend-mode:screen');
     const [r, g, b, a0] = parseHex(raw.color || '#FFFFFF');

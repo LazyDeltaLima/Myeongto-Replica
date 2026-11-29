@@ -65,6 +65,29 @@ print(json.dumps({'unknown': unknown, 'ignored': T.walk_gameobject(o2[1], o2, bo
     assert.deepEqual(r.ignored.rect.sizeDelta, [10, 20]);
   });
 
+  test('a theme read in part: the effect node walked whole, its ancestors only as boxes (an unknown script there is not read); a path the prefab lacks stops', () => {
+    const r = py(`
+o = {}
+go(o, 1, 'root', [2, 3]); rect(o, 2, 1, [5]); mono(o, 3, 123456789, {'_whatever': 1})
+go(o, 4, 'fx', [5]); o[5] = Obj(5, 'RectTransform', {'m_GameObject': P(4), 'm_Children': [],
+    'm_AnchorMin': {'x': .5, 'y': 0}, 'm_AnchorMax': {'x': .5, 'y': 0}, 'm_Pivot': {'x': .5, 'y': 1}, 'm_SizeDelta': {'x': 7, 'y': 9},
+    'm_AnchoredPosition': {'x': 0, 'y': 1}, 'm_LocalScale': {'x': 1, 'y': -1, 'z': 1}})
+part = T.walk_part(o[1], o, book, 'shop/card', 'fx')
+missing = stops(lambda: T.walk_part(o[1], o, book, 'shop/card', 'nope'))
+o2 = dict(o); go(o2, 4, 'fx', [5, 6]); mono(o2, 6, 123456789, {'_whatever': 1})
+inside = stops(lambda: T.walk_part(o2[1], o2, book, 'shop/card', 'fx'))
+clips = stops(lambda: T.part_clips({'name': 'fx', 'clips': ['loop'], 'children': []}, {}))
+print(json.dumps({'part': part, 'missing': missing, 'inside': inside, 'clips': clips}))`);
+    assert.equal(r.part.name, 'root');
+    assert.deepEqual(r.part.rect.sizeDelta, [10, 20], 'the ancestor keeps its box');
+    assert.equal(r.part.scripts, undefined, 'and nothing else of it');
+    assert.equal(r.part.children.length, 1);
+    assert.deepEqual(r.part.children[0].scale, [1, -1, 1], 'the effect node is walked whole');
+    assert.match(r.missing || '', /shop\/card: no child nope/, 'a PARTS path the prefab lacks must stop the extractor (tools/local-extract/autochess_themes.py PARTS)');
+    assert.match(r.inside || '', /MonoBehaviour of script 123456789 no reader takes/, 'inside the effect node an unknown script still stops');
+    assert.match(r.clips || '', /clips not in the bundle: \['loop'\]/);
+  });
+
   test('a RawImage keeps its own material: the level-up matte\'s base texture, its tiling, offset and mask', () => {
     const r = py(`
 o = {}
@@ -353,6 +376,36 @@ describe('the extracted 乌萨斯齐心团 theme', { skip: !group && 'no themes/
     for (const v of voices) {
       const head = readFileSync(path.join(dir, v)).subarray(0, 3);
       assert.ok(head.toString('latin1') === 'ID3' || (head[0] === 0xff && (head[1] & 0xe0) === 0xe0), `${v} is MP3`);
+    }
+  });
+});
+
+const initial = manifest?.groups?.['themes/ac_n_initial'];
+describe('the default theme read in part (themes/ac_n_initial)', { skip: !initial && 'no themes/ac_n_initial part extract (tools/local-extract/autochess_themes.py --part ac_n_initial)' }, () => {
+  test('prefabs.json holds only the shop effect nodes, each under its ancestors\' boxes, with every reference resolved', () => {
+    const dir = path.join(ROOT, 'public/assets/local/themes/ac_n_initial');
+    const doc = JSON.parse(readFileSync(path.join(dir, 'prefabs.json'), 'utf8'));
+    assert.equal(doc.part, 1);
+    assert.deepEqual(Object.keys(doc.prefabs).sort(), ['shop/autochess_shop_card_item', 'shop/panel_shop_main']);
+    const leaf = (n, names = []) => (n.children?.length ? leaf(n.children[0], [...names, n.name]) : [...names, n.name]);
+    const down = (n, path) => path.reduce((m, name) => m?.children?.find((c) => c.name === name), n);
+    const triple = down(doc.prefabs['shop/autochess_shop_card_item'], ['root', 'panel_main', 'btn_card', 'state_fx_triple']);
+    assert.ok(triple?.children?.some((c) => c.name === 'particle_ctrl'), 'state_fx_triple walked whole');
+    const lvup = down(doc.prefabs['shop/panel_shop_main'], ['state_unfold', 'panel_unfold', 'root_layout', 'group_upgrade', 'fx_level_up']);
+    assert.ok(lvup?.children?.some((c) => c.name === 'root_arrow'), 'fx_level_up walked whole');
+    assert.deepEqual(down(doc.prefabs['shop/panel_shop_main'], ['state_unfold', 'panel_unfold', 'root_layout', 'group_upgrade']).element?.pref, [112, 190], 'the upgrade box keeps its LayoutElement size');
+    assert.deepEqual(Object.keys(doc.clips).sort(), ['btn_upgrade_level_up', 'loop_triple'], 'only the clips the nodes play');
+    assert.ok(leaf(doc.prefabs['shop/autochess_shop_card_item']).length > 4);
+    const files = new Set(Object.values(doc.textures).map((t) => t.file));
+    const walk = (n) => {
+      assert.ok(!n.image?.external && !n.clipsExternal && !n.raw?.material?.baseExternal, `${n.name}: an unresolved reference into another bundle`);
+      if (n.image?.sprite) files.add(n.image.file);
+      (n.children || []).forEach(walk);
+    };
+    Object.values(doc.prefabs).forEach(walk);
+    for (const f of files) {
+      assert.ok(initial[f], `${f} listed in data/local-assets.json`);
+      assert.ok(existsSync(path.join(dir, f)), `${f} on disk`);
     }
   });
 });
