@@ -193,7 +193,9 @@ export function ironShopVars(pack) {
 const IRON_LEVEL_UP = Object.freeze({ prefab: 'shop/panel_shop_main', path: 'state_unfold/panel_unfold/root_layout/group_upgrade/fx_level_up' });
 
 /**
- * @typedef {{ name?: string, blend?: string, fx?: number, base?: string, mask?: string, tile?: number[], offset?: number[] }} LvMaterial
+ * @typedef {{ ctrl?: number, smooth?: number[], revert?: number[], clip?: number[], tex?: number[], k?: number }} LvDissolve
+ *   the double-dissolve shader's controls (tools/local-extract/autochess_themes.py DOUBLE_DISSOLVE)
+ * @typedef {{ name?: string, blend?: string, fx?: number, tint?: string, base?: string, mask?: string, tile?: number[], offset?: number[], dd?: LvDissolve }} LvMaterial
  * @typedef {{ name: string, style: string, frames: Keyframe[] }} LvLayer
  * @typedef {{ ms: number, style: string, layers: LvLayer[] }} LvFx  ms: the clip's length; style: the light's own box in the level card
  */
@@ -229,7 +231,12 @@ function centred(parent, rect) {
  *    sprite is opaque, its red draws a frame];
  *  - a sprite-less effect layer (`noise`, a dissolve on a noise texture of another bundle) is left out, as
  *    ui/prefab/view.js leaves out every such layer.
- * Null when the pack lacks the node, its clip or a texture a layer needs.
+ * The default theme's part (themes/ac_n_initial, the 规程 default look — the same node of 盟约's default bundle, sizes
+ * and the arrow curve apart) adds: a turned sprite (`matte`, `grad`: rot 180 about the pivot), boxes the clip moves
+ * (`ay` — `grad`, and the empty `root_arrow` whose two additive arrows ride it: a translate of each graphic's own box),
+ * and the double-dissolve outline (`outline`, m_upgrade_outline: the sprite's alpha in the material's tint, its alpha ×
+ * how much of it the dissolve thresholds — the Image colour's red rising 0 → 1 — leave, ddCover).
+ * Null when the pack lacks the node, its clip or a texture a layer needs, or the clip moves something this does not draw.
  * @param {import('./prefab/view.js').Pack | null | undefined} pack @returns {LvFx | null}
  */
 export function ironLevelUp(pack) {
@@ -240,13 +247,36 @@ export function ironLevelUp(pack) {
 /** @type {WeakMap<object, LvFx | null>} */
 const LV_CACHE = new WeakMap();
 
+/** The clip tracks ironLevelUp draws on a graphic (an empty box's own: ax, ay). */
+const LV_TRACKS = new Set(['ax', 'ay', 'img.r', 'img.g', 'img.b', 'img.a', 'raw.r', 'raw.g', 'raw.b', 'raw.a', 'mat.float1', 'mat.texture1.offset.y']);
+
+/**
+ * How much of a box one dissolve of the double-dissolve shader leaves (0–1) at threshold `th`: the shader keeps a pixel
+ * by smoothstep(saturate((d − th) / smooth)) of its dissolve texture's red d (1 − d when reverted; a missing texture
+ * reads white, d = 1) — 공식 클라에서 확인. CSS has no per-pixel threshold, so a textured dissolve is drawn as its mean
+ * over a noise taken as even on 0–1 (the outline thins away as a fade, not grain by grain).
+ * @param {{ smooth?: number[], revert?: number[], tex?: number[] }} dd @param {number} i 0 or 1 @param {number} th
+ */
+function ddCover(dd, i, th) {
+  const s = Math.max(1e-4, Number(dd.smooth?.[i] ?? 1));
+  const keep = (/** @type {number} */ d) => { const x = Math.max(0, Math.min(1, (d - th) / s)); return x * x * (3 - 2 * x); };
+  if (!dd.tex?.[i]) return keep(dd.revert?.[i] ? 0 : 1);
+  const n = 64;
+  let sum = 0;
+  for (let j = 0; j < n; j++) sum += keep((j + 0.5) / n);
+  return sum / n;
+}
+
 /** ironLevelUp's work, once per pack. @param {import('./prefab/view.js').Pack} pack @returns {LvFx | null} */
 function buildLevelUp(pack) {
   const doc = pack?.doc;
   const node = findPath(doc?.prefabs?.[IRON_LEVEL_UP.prefab], IRON_LEVEL_UP.path);
   const group = findPath(doc?.prefabs?.[IRON_LEVEL_UP.prefab], IRON_LEVEL_UP.path.replace(/\/[^/]+$/, ''));
   const anim = /** @type {{ anims?: Record<string, { clip?: string }> }[] | undefined} */ (group?.scripts)
-    ?.map((s) => s?.anims?._upgradeAnim?.clip).find(Boolean);
+    ?.map((s) => s?.anims?._upgradeAnim?.clip).find(Boolean)
+    // a part extract keeps the ancestors as boxes only: the node's own Animation and its one clip — the default theme's
+    // controller (规程 and 盟约 alike) plays that clip, btn_upgrade_level_up (공식 클라에서 확인)
+    ?? (/** @type {{ clips?: string[] }} */ (node || {}).clips?.length === 1 ? /** @type {{ clips: string[] }} */ (node).clips[0] : null);
   const clip = anim ? doc?.clips?.[anim] : null;
   if (!pack || !node || !clip) return null;
   const size = (node.rect?.sizeDelta || [0, 0]).map(Number);
@@ -256,11 +286,33 @@ function buildLevelUp(pack) {
   const { frames, tracks } = sampleClip(clip, node);
   const T = KEYFRAME_TOLERANCE;
   const offsetAt = (/** @type {number} */ i) => (frames ? i / frames : 0);
+  const series = (/** @type {(number | number[])[] | null | undefined} */ v, /** @type {number} */ base) => Array.from({ length: frames + 1 }, (_, i) => (v ? Number(v[i]) : base));
+  // the graphics to draw, in drawing order: a child with a graphic, or the graphics under an empty box (root_arrow —
+  // its children ride the box's own moves, so each carries them and none forms a group that would blend inside itself)
+  /** @type {{ c: import('./prefab/layout.js').PNode, box: { left: number, top: number, w: number, h: number }, dx: number[], dy: number[] }[]} */
+  const items = [];
+  const zero = series(undefined, 0);
+  /** @param {import('./prefab/layout.js').PNode} c @param {number[]} parent @param {{ left: number, top: number }} at @param {number[]} dx0 @param {number[]} dy0 */
+  const visit = (c, parent, at, dx0, dy0) => {
+    const box = centred(parent, c.rect);
+    if (!box || c.active === false) return true;
+    const tr = tracks.get(c) || {};
+    const [x0, y0] = (c.rect?.anchoredPosition || [0, 0]).map(Number);
+    // Unity's y points up: a higher ay moves the box up the page
+    const dx = tr.ax ? dx0.map((v, i) => v + Number(tr.ax[i]) - x0) : dx0;
+    const dy = tr.ay ? dy0.map((v, i) => v - (Number(tr.ay[i]) - y0)) : dy0;
+    const abs = { left: at.left + box.left, top: at.top + box.top, w: box.w, h: box.h };
+    if (!c.image && !c.raw && c.children?.length) {
+      if (Object.keys(tr).some((k) => k !== 'ax' && k !== 'ay')) return false;
+      return c.children.every((k) => visit(k, [box.w, box.h], abs, dx, dy));
+    }
+    items.push({ c, box: abs, dx, dy });
+    return true;
+  };
+  if (!(node.children || []).every((c) => visit(c, size, { left: 0, top: 0 }, zero, zero))) return null;
   /** @type {LvLayer[]} */
   const layers = [];
-  for (const c of node.children || []) {
-    const box = centred(size, c.rect);
-    if (!box || c.active === false) continue;
+  for (const { c, box, dx, dy } of items) {
     const tr = tracks.get(c) || {};
     const raw = /** @type {{ color?: string, material?: LvMaterial } | undefined} */ (c.raw);
     const img = c.image;
@@ -286,7 +338,9 @@ function buildLevelUp(pack) {
       const pct = (/** @type {number} */ v) => Number((((1 - (1 - v) / tileY) / (1 - 1 / tileY)) * 100).toFixed(3));
       scroll = Array.from({ length: frames + 1 }, (_, i) => pct(vs ? Number(vs[i]) : v0));
       if (!vs) css.push(`mask-position:0 ${scroll[0]}%${mask ? ', 0 0' : ''}`, `-webkit-mask-position:0 ${scroll[0]}%${mask ? ', 0 0' : ''}`);
-    } else if (img?.sprite && !m?.fx) {
+    } else if (img?.sprite && (!m?.fx || m.dd)) {
+      // a sprite through its alpha: a plain Image, an additive one (m_add), or the double-dissolve outline (its alpha is
+      // the sprite's, cut by the dissolves below)
       const url = pack.sprite(img.sprite, img.file || null);
       if (!url) continue;
       css.push(`-webkit-mask:url("${url}") 0 0 / 100% 100% no-repeat`, `mask:url("${url}") 0 0 / 100% 100% no-repeat`);
@@ -297,15 +351,42 @@ function buildLevelUp(pack) {
       css.push(`-webkit-mask:url("${url}") 0 0 / 100% 100% no-repeat luminance`, `mask:url("${url}") 0 0 / 100% 100% no-repeat luminance`);
       if (m.blend === 'add') css.push('mix-blend-mode:screen');
     } else continue;
+    if (Object.keys(tr).some((k) => !LV_TRACKS.has(k))) return null; // the clip moves something this does not draw
     const [r0, g0, b0, a0] = parseHex((raw ? raw.color : img?.color) || '#FFFFFF');
-    const ch = (/** @type {string} */ k, /** @type {number} */ base) => Array.from({ length: frames + 1 }, (_, i) => (tr[`${g}.${k}`] ? Number(tr[`${g}.${k}`][i]) : base));
+    const ch = (/** @type {string} */ k, /** @type {number} */ base) => series(tr[`${g}.${k}`], base);
     const k = raw ? (tr['mat.float1'] || null) : null;
     const k0 = raw ? Number(/** @type {{ matAnim?: { slot?: string, value?: number }[] }} */ (c).matAnim?.find((e) => e?.slot === 'float1')?.value ?? 1) : 1;
-    const gain = Array.from({ length: frames + 1 }, (_, i) => (k ? Number(k[i]) : k0));
-    const a = ch('a', a0).map((v) => Math.max(0, Math.min(1, v)));
-    const rgb = [ch('r', r0 / 255), ch('g', g0 / 255), ch('b', b0 / 255)].map((col) => col.map((v, i) => Math.max(0, Math.min(1, v * gain[i]))));
+    const gain = series(k, k0);
+    let a = ch('a', a0).map((v) => Math.max(0, Math.min(1, v)));
+    let rgb = [ch('r', r0 / 255), ch('g', g0 / 255), ch('b', b0 / 255)].map((col) => col.map((v, i) => Math.max(0, Math.min(1, v * gain[i]))));
+    if (m?.dd) {
+      // the double dissolve: with _ImageControl the Image colour's red and green are the two thresholds and the colour is
+      // the material's tint; the dissolves are drawn as how much of the box they leave (ddCover)
+      const dd = m.dd;
+      const ctrl = !!dd.ctrl;
+      const reds = ch('r', r0 / 255);
+      const greens = ch('g', g0 / 255);
+      const kk = Number(dd.k ?? 1);
+      a = a.map((v, i) => Math.max(0, Math.min(1, v * kk
+        * ddCover(dd, 0, ctrl ? 2 * reds[i] - 1 : Number(dd.clip?.[0]) || 0)
+        * ddCover(dd, 1, ctrl ? 2 * greens[i] - 1 : Number(dd.clip?.[1]) || 0))));
+      if (ctrl) {
+        const [tr0, tg0, tb0] = parseHex(m.tint || '#FFFFFF');
+        rgb = [tr0, tg0, tb0].map((v) => series(undefined, Math.max(0, Math.min(1, (v / 255) * kk))));
+      }
+    }
+    // the box's moves (its own and its empty parents') as a share of its own size, and its turn (Unity's z turns
+    // anticlockwise), about its pivot
+    const moves = dx.some(Boolean) || dy.some(Boolean);
+    const rot = Number(c.rot) || 0;
+    const [px, py] = (c.rect?.pivot || [0.5, 0.5]).map(Number);
+    if (rot || moves) css.push(`transform-origin:${Number((px * 100).toFixed(3))}% ${Number(((1 - py) * 100).toFixed(3))}%`);
+    const turn = rot ? ` rotate(${-rot}deg)` : '';
+    const at = (/** @type {number} */ i) => `translate(${Number(((dx[i] / (box.w || 1)) * 100).toFixed(3))}%, ${Number(((dy[i] / (box.h || 1)) * 100).toFixed(3))}%)${turn}`;
+    if (rot && !moves) css.push(`transform:rotate(${-rot}deg)`);
     const channels = [{ v: a, eps: T.alpha }, ...rgb.map((v) => ({ v, eps: T.color }))];
     if (scroll) channels.push({ v: scroll.map((p) => p / 100), eps: T.alpha });
+    if (moves) channels.push({ v: dx, eps: T.pos }, { v: dy, eps: T.pos });
     const kept = keptFrames(channels, frames);
     const tail = m?.mask && raw ? ', 0 0' : '';
     layers.push({
@@ -315,6 +396,7 @@ function buildLevelUp(pack) {
         /** @type {Keyframe} */
         const f = { offset: offsetAt(i), opacity: String(Number(a[i].toFixed(4))), backgroundColor: `rgb(${rgb.map((col) => Math.round(col[i] * 255)).join(' ')})` };
         if (scroll && tr['mat.texture1.offset.y']) { f.maskPosition = `0 ${scroll[i]}%${tail}`; f.webkitMaskPosition = `0 ${scroll[i]}%${tail}`; }
+        if (moves) f.transform = at(i);
         return f;
       }),
     });

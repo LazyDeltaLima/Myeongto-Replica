@@ -432,10 +432,30 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   (155×131, 20 아래)·입자 자리가 또 다르다. 우리: 규정 기본 판(`has-shop-theme`, 테마 없음)이 추출기의 기본 테마 부분 추출
   (`tools/local-extract/autochess_themes.py` `PARTS` → `themes/ac_n_initial/prefabs.json`, `part` 1 — 효과 노드는 통째로, 조상은 상자만)을
   `ui/prefab/view.js useGroupPack`으로 받아 `shopArt.js cardTriple`(우르수스와 같은 함수 — 자리·마스크·입자는 팩에서)로 그림; 뒤집기는 Unity처럼 피벗을
-  축으로(`transform-origin`). 「主题动画」 설정은 테마에만 걸림(기본 판은 reduce-motion만). 맹약 하반기 기본 판(EN 클라)과 승급 칸 레벨 업 빛은 아직 안 함(관리자 메모의
+  축으로(`transform-origin`). 「主题动画」 설정은 테마에만 걸림(기본 판은 reduce-motion만). 맹약 하반기 기본 판(EN 클라)은 아직 안 함(관리자 메모의
   남은 일). 화면(2026-11-29, 모의 화면 규정 PREP, 데스크톱·휴대폰 터치): `research/ui/2026-11-29-ursus-theme-hud/triple-default-spec.json`
   `measure` 실패 0(층 둘·입자 14–15칸). 재발 방지: `test/ui/shop-iron.test.js` 「the 规程 default card's same-chess light is ac_n_initial's …」(피벗 축을
   빼면 실패하는 것을 봄), `test/local-extract-themes.test.js` 「a theme read in part …」·「the default theme read in part …」.
+- 레벨 업 빛 — 기본 테마(2026-11-29, 같은 관리자 결정): 승급 칸 컨트롤러는 기본 테마에서도 상점 레벨이 오르면 `_upgradeAnim` = `btn_upgrade_level_up`을
+  튼다(규정 `ac_n_initial`·EN 맹약 `autochessbattle.ab` 모두 — 공식 클라에서 확인). 노드 `fx_level_up`은 우르수스 판과 전혀 다르다: RectMask2D 상자
+  112×188(1 아래) 안에 `matte`(Image `img_uifx_alphamask_01`, z 180° 회전, #004C47, `img.a` 0 → 0.796 → 0, 보통 섞기), `grad`(같은 그림, `m_add`
+  더하기 #ADFFF0, 180°, `ay` −6.7 → 103.8·`img.a`), 빈 상자 `root_arrow`(`ay` −166 → 162, 0.233초에 상자 밖) 밑 `arrow1`·`arrow2`(`fx_arrow`, `m_add`
+  #9BFFDF α .53), `outline`(`check_frame_fill`, 재질 `m_upgrade_outline`) — 클립 0.333초(우르수스 1.17초). `outline`의 셰이더는
+  `Torappu/UI/Dissolve/UI-DoubleDissolve-Tex`이고 `_ImageControl` 1이라 Image 색 #000000은 색이 아니라 녹이기 문턱이다: 문턱1 = 2·R − 1(클립 `img.r`
+  0 → 1로 −1 → 1), 문턱2 = 2·G − 1(G 0, 둘째 녹이기 텍스처 없음 = 흰색이라 늘 남김), 남김 = smoothstep(sat((잡음 r − 문턱) ÷ `_Dissolve1Smooth` 0.449)),
+  색 = 그림 × 재질 `_Color` #DFFFFA × `_ColIntensity` 1, α = 그림 α × 정점 α(`img.a` 0 → 0.392) × 남김, 섞기 SrcAlpha/One(더하기) — 공식 클라에서 확인.
+  곧 테두리가 0.07초에 켜졌다가 문턱이 잡음을 넘으며 0.3초까지 녹아 사라진다. 우리: 추출기가 재질의 셰이더 이름을 셰이더 번들에서 읽어 그 셰이더면
+  조절값을 `dd`로 남기고(`tools/local-extract/autochess_themes.py DOUBLE_DISSOLVE` — 재질은 예전 셰이더의 속성을 그대로 지녀 `m_add`에도
+  `_ImageControl` 1이 있어 속성만으로는 못 가림), `ui/shopArt.js ironLevelUp`(우르수스와 같은 함수)이 기본 테마 부분 추출 팩으로 그린다 — 부분 추출은
+  조상의 컨트롤러가 없어 클립은 노드 자신의 Animation의 한 클립, 회전은 피벗을 축으로, 움직이는 상자(`ay`)는 제 높이에 대한 `translate` 백분율(값만,
+  합성기 속성), 빈 상자의 자식은 그 상자의 움직임을 저마다 받는 층으로 펼침(묶으면 그 묶음이 쌓임 맥락이 되어 더하기가 안에서만 섞임), `outline`은
+  그림 알파 × 틴트 색. 녹이기는 CSS에 낱 칸 문턱이 없어 잡음을 0–1 고른 분포로 본 평균 남김을 α에 곱해 그린다(테두리가 알갱이째가 아니라 흐려지며
+  사라짐 — 낱 칸 녹이기는 관리자 메모의 남은 일). 「主题动画」은 테마에만, 기본 판은 reduce-motion만. 맹약 하반기 기본 판의 같은 노드는 짜임·재질·
+  클립 이름이 같고 상자(112×176, 0)·`matte` 자리(−68.43)·`outline` 높이(175)·`root_arrow` 곡선 값(−160.9 → 149.7)만 다르다(공식 클라에서 확인) — 같은
+  함수가 그 판의 팩을 그대로 그린다(그 판 추출은 남은 일). 화면(2026-11-29, 모의 화면 규정 PREP, 승급 칸을 두 번 눌러 80 ms 뒤, 데스크톱·휴대폰 터치):
+  `research/ui/2026-11-29-ursus-theme-hud/levelup-default-spec.json` `measure` 실패 0(층 다섯). [화면 미확인: 공식 화면과 나란히 본 적 없음]
+  재발 방지: `test/ui/shop-iron.test.js` 「the 规程 default upgrade box's level-up light is ac_n_initial's fx_level_up …」(`dd` 처리를 끄면 실패하는 것을 봄),
+  `test/local-extract-themes.test.js` 「a material keeps the double-dissolve controls only when its shader is that one …」(셰이더 검사를 빼면 실패하는 것을 봄).
 - 첫 탭(선택) 상태(2026-10-06, KR 캡처 20): `btn_double_check` group_able — 카드 아래쪽에 `bg_doublecheck1`(158×125, 청록, 카드 중심보다 25.5 아래),
   「구매 확인」 22 Heavy #dcfff7(중심보다 62 아래), 아트 어둡게; 살 수 없을 때 group_disable(`bg_doublecheck2` 회색, #e4e4e4). 원본의 「한 번 더 누르기」와
   들어 올림은 남김. 동시에 왼쪽 기물 정보 카드가 그 오퍼레이터(立绘 포함)로 열린다(원본 동작 그대로). 그림 변수는 `hudArt.js`(`--ha-dc1/2`), CSS는

@@ -87,7 +87,8 @@ export const PREFAB_FIELDS = Object.freeze({
     from: 'the bundle a borrowed sprite came from: the extractor copied it to `file`',
   }),
   material: Object.freeze({ name: true, blend: true, fx: true, rgbCtrl: true, tint: true, base: true, mask: true, tile: true, speed: true, maskTile: true,
-    offset: 'the base texture\'s offset: drawn only on the level-up matte (ui/shopArt.js ironLevelUp), whose clip moves it' }),
+    offset: 'the base texture\'s offset: drawn only on the level-up matte (ui/shopArt.js ironLevelUp), whose clip moves it',
+    dd: 'the double-dissolve shader\'s controls (the Image colour as thresholds, the tint as colour): drawn only on the level-up light (ui/shopArt.js ironLevelUp — the default theme\'s outline); ui/prefab/view.js leaves dissolves out' }),
   raw: Object.freeze({ tex: true, color: true, material: true, uv: 'a RawImage\'s UV rect: no drawn RawImage has one' }),
   text: Object.freeze({
     text: true, textId: true, font: true, fontSize: true, color: true, align: true, style: true, bestFit: true, minSize: true, maxSize: true,

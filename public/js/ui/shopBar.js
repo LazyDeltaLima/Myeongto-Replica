@@ -280,7 +280,7 @@ function reducedMotion() {
 }
 
 /**
- * The theme's level-up light over the upgrade box (shopArt.js ironLevelUp): played once when the level rises after the
+ * The level-up light over the upgrade box (shopArt.js ironLevelUp — the theme's or the default theme's): played once when the level rises after the
  * box's first render, as the official upgrade view does; hidden (nothing animating) the rest of the time.
  * @param {{ fx: import('./shopArt.js').LvFx, lv: number }} props
  */
@@ -528,8 +528,9 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
   }
 
   const art = shopArt(theme); // the official sprites (shopArt.js, css/shop-art.css)
-  // the theme's level-up light (shopArt.js ironLevelUp), only when its sprites dress the bar and its motion is on
-  const lvFx = theme && !themeStill && art.cls.includes('has-shop-iron') ? ironLevelUp(theme) : null; // cached per pack
+  // the level-up light (shopArt.js ironLevelUp): the theme's, only when its sprites dress the bar and its motion is on,
+  // or the default theme's part (reduce-motion alone stops it, LevelUpFx)
+  const lvFx = theme && !themeStill && art.cls.includes('has-shop-iron') ? ironLevelUp(theme) : !theme && defaultFx ? ironLevelUp(defaultFx) : null; // cached per pack
   // the card's same-chess light (shopArt.js cardTriple) — the theme's, or the default theme's part: a state of the card,
   // so it stays (still) with the motion off
   const triple = theme && art.cls.includes('has-shop-iron') ? cardTriple(theme) : !theme && defaultFx ? cardTriple(defaultFx) : null; // cached per pack

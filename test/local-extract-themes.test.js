@@ -137,6 +137,34 @@ print(json.dumps({'seen': seen, 'after': node['raw']['material'], 'tex': tex, 'd
     assert.match(r.lost || '', /nowhere to write it/);
   });
 
+  test('a material keeps the double-dissolve controls only when its shader is that one (the default level-up outline; m_add carries the same stale floats)', () => {
+    const r = py(`
+class Ext:
+    def __init__(self, p): self.path = p
+class AF:
+    externals = [Ext('archive:/CAB-aaa/CAB-aaa'), Ext('archive:/CAB-sh/CAB-sh')]
+o = {}
+floats = [['_ImageControl', 1.0], ['_Dissolve1Smooth', 0.449], ['_Dissolve2Smooth', 1.0], ['_Revert1', 0.0], ['_Revert2', 0.0], ['_Dissolve1Clip', 0.04], ['_Dissolve2Clip', -0.001], ['_ColIntensity', 1.0], ['_Dst', 1.0]]
+def mat(pid, name, shader):
+    o[pid] = Obj(pid, 'Material', {'m_Name': name, 'm_Shader': {'m_FileID': 2, 'm_PathID': shader}, 'm_SavedProperties': {
+        'm_TexEnvs': [['_DissolveTex1', {'m_Texture': {'m_FileID': 1, 'm_PathID': 7}, 'm_Scale': {'x': 1, 'y': 1}, 'm_Offset': {'x': 0, 'y': 0}}]],
+        'm_Floats': floats, 'm_Colors': [['_Color', {'r': 0.875, 'g': 1, 'b': 0.98, 'a': 1}]]}})
+mat(4, 'm_upgrade_outline', 51); mat(5, 'm_other', 52)
+for v in o.values(): v.assets_file = AF()
+a = T._material({'m_Material': P(4)}, o, 'an Image')
+b = T._material({'m_Material': P(5)}, o, 'an Image')
+seen = dict(a)
+class FakeExt:
+    def shader(self, ref): return T.DOUBLE_DISSOLVE if ref['pid'] == '51' else 'Torappu/UI/UI-Fx-Common'
+T.resolve_externals({'p': {'name': 'outline', 'image': {'material': a}, 'children': [{'name': 'x', 'image': {'material': b}}]}}, {}, FakeExt(), book)
+print(json.dumps({'seen': sorted(seen), 'a': a, 'b': b}))`);
+    assert.ok(r.seen.includes('shaderExternal'), 'the walk names the shader in the shaders bundle');
+    assert.deepEqual(r.a.dd, { ctrl: 1, smooth: [0.449, 1], revert: [0, 0], clip: [0.04, -0.001], tex: [1, 0], k: 1 },
+      'ui/shopArt.js ironLevelUp draws the outline from these (docs/rules/ui.md 「상점 화면」 레벨 업 빛 — 기본 테마)');
+    assert.equal(r.a.tint, '#DFFFFA');
+    assert.ok(!('dd' in r.b) && !('shaderExternal' in r.b) && !('shaderExternal' in r.a), 'another shader keeps no dd; the reference is gone either way');
+  });
+
   test('a component type no reader takes stops the walk; CanvasRenderer does not', () => {
     const r = py(`
 o = {}

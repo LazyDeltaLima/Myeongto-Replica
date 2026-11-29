@@ -157,11 +157,11 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
     // inside an empty box and lands as plain alpha) — the layers carry the box's z order themselves (css/shop-art.css)
     const STACKING = /(?:^|[;{\s])(?:z-index|opacity|transform|filter|isolation|will-change|mix-blend-mode|contain|mask|-webkit-mask|clip-path|perspective|backdrop-filter)\s*:/;
     const cause = 'creates a stacking context, so the level-up light\'s screen blend no longer reaches the upgrade board (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)';
-    const rules = [...CSS.matchAll(/\.shopbar\.has-shop-iron \.lvcard__lvup \{([^}]*)\}/g)].map((m) => m[1]);
+    const rules = [...CSS.matchAll(/\.shopbar\.has-shop-theme \.lvcard__lvup \{([^}]*)\}/g)].map((m) => m[1]);
     assert.ok(rules.length, '.lvcard__lvup: its rule in css/shop-art.css');
     for (const r of rules) assert.doesNotMatch(r.replace(/isolation: auto;/, ''), STACKING, `.lvcard__lvup { ${r.trim()} } ${cause}`);
     assert.doesNotMatch(`;${fx.style}`, STACKING, `the light's inline box ${cause}`);
-    assert.match(CSS, /\.shopbar\.has-shop-iron \.lvcard__lvup-layer \{[^}]*z-index: 4;/, 'the layers carry the box\'s z order (over the board)');
+    assert.match(CSS, /\.shopbar\.has-shop-theme \.lvcard__lvup-layer \{[^}]*z-index: 4;/, 'the layers carry the box\'s z order (over the board)');
   });
 
   test('the card\'s same-chess light comes from state_fx_triple and its own loop, moved by compositor properties only (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)', () => {
@@ -262,5 +262,37 @@ describe('the default theme\'s shop effects (local part extract; skipped without
     const pf = fx.particles;
     assert.ok(pf && !pf.skipped.length, 'its three particle systems are drawn');
     assert.match(pf.style, /left:calc\(var\(--u\) \* 27\.5\);top:calc\(var\(--u\) \* 100\.5\)/, 'particle_ctrl 57 under the card centre (乌萨斯齐心团: 39 above the bottom)');
+  });
+
+  test('the 规程 default upgrade box\'s level-up light is ac_n_initial\'s fx_level_up: turned sprites, moved boxes, arrows riding root_arrow, the double-dissolve outline (docs/rules/ui.md 「상점 화면」)', () => {
+    const p = pack();
+    const doc = /** @type {{ clips: Record<string, { len: number }> }} */ (/** @type {unknown} */ (p.doc));
+    const fx = ironLevelUp(p);
+    assert.ok(fx, 'the part pack draws the light (its clip from the node\'s own Animation: the part keeps no controller)');
+    assert.equal(fx.ms, Math.round(doc.clips.btn_upgrade_level_up.len * 1000), '0.333 s (乌萨斯齐心团: 1.17 s)');
+    assert.deepEqual(fx.layers.map((l) => l.name), ['matte', 'grad', 'arrow1', 'arrow2', 'outline'], 'every graphic, the arrows under the empty root_arrow flattened in order');
+    assert.match(fx.style, /width:calc\(var\(--u\) \* 112\);height:calc\(var\(--u\) \* 188\);overflow:hidden/, 'the RectMask2D box clips');
+    const by = Object.fromEntries(fx.layers.map((l) => [l.name, l]));
+    assert.match(by.matte.style, /transform:rotate\(-180deg\)/, 'matte: turned 180° about its pivot');
+    assert.doesNotMatch(by.matte.style, /mix-blend-mode/, 'matte: a plain Image, normal blend');
+    assert.match(by.grad.style, /mix-blend-mode:screen/, 'grad: m_add');
+    const ty = (/** @type {Keyframe} */ f) => Number(/translate\(0%, (-?[\d.]+)%\)/.exec(String(f.transform))?.[1]);
+    assert.ok(by.grad.frames.every((f) => /rotate\(-180deg\)$/.test(String(f.transform))), 'grad: its turn rides every moved frame');
+    assert.ok(ty(by.grad.frames.at(-1)) < ty(by.grad.frames[0]), 'grad: ay rises -6.7 → 103.8, up the page');
+    for (const a of [by.arrow1, by.arrow2]) {
+      assert.match(a.style, /mix-blend-mode:screen/);
+      assert.equal(ty(a.frames[0]), Number((((-165.99 + 169.95) * -1) / 72 * 100).toFixed(3)), `${a.name}: root_arrow's ay at 0 s, as a share of the arrow's own height`);
+      assert.ok(ty(a.frames.at(-1)) < -400, `${a.name}: carried up out of the clipped box`);
+    }
+    // the outline: m_upgrade_outline is the double-dissolve shader with _ImageControl — the colour is its tint, the Image red the threshold
+    const o = by.outline;
+    assert.match(o.style, /mix-blend-mode:screen/);
+    assert.match(o.style, /mask:url\("[^"]*check_frame_fill[^"]*"\) 0 0 \/ 100% 100% no-repeat;/, 'the sprite\'s alpha (not luminance)');
+    assert.ok(o.frames.every((f) => f.backgroundColor === 'rgb(223 255 250)'), 'the material tint #DFFFFA, not the black Image colour');
+    const op = o.frames.map((f) => Number(f.opacity));
+    assert.equal(op[0], 0);
+    assert.ok(Math.max(...op) > 0.35 && Math.max(...op) <= 0.3922, 'img.a 0 → 0.392 while the threshold is still under the noise');
+    assert.equal(op.at(-1), 0, 'img.r 0 → 1 lifts the threshold past the noise: dissolved away by the end');
+    for (const l of fx.layers) assert.doesNotMatch(JSON.stringify(l.frames), /var\(/, 'keyframes hold plain values');
   });
 });

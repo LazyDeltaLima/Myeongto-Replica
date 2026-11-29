@@ -514,7 +514,30 @@ def _material(tree, objects, what):
                     info['offset'] = offset
             elif scale != [1, 1]:
                 info['maskTile'] = scale
+    if info and info.get('fx'):
+        # the shader decides what the Image colour means: a material keeps the properties of every shader it once had
+        # (m_add carries _ImageControl too), so the double-dissolve controls are kept only once resolve_externals has
+        # read the shader's name (they are this material's floats, read here)
+        file_id, path_id = _pptr(mat.get('m_Shader'))
+        if file_id and path_id:
+            floats = uic._saved(mat, 'm_Floats')
+            envs = uic._saved(mat, 'm_TexEnvs')
+            info['shaderExternal'] = {'cab': external_cab(objects, file_id), 'pid': str(path_id), 'dd': {
+                'ctrl': 1 if num(floats.get('_ImageControl', 0)) > 0 else 0,
+                'smooth': [num(floats.get('_Dissolve1Smooth', 1)), num(floats.get('_Dissolve2Smooth', 1))],
+                'revert': [1 if num(floats.get('_Revert1', 0)) > 0 else 0, 1 if num(floats.get('_Revert2', 0)) > 0 else 0],
+                'clip': [num(floats.get('_Dissolve1Clip', 0)), num(floats.get('_Dissolve2Clip', 0))],
+                'tex': [1 if _pptr((envs.get(k) or {}).get('m_Texture'))[1] else 0 for k in ('_DissolveTex1', '_DissolveTex2')],
+                'k': num(floats.get('_ColIntensity', 1)),
+            }}
     return info
+
+
+# The double-dissolve UI shader (공식 클라에서 확인): two dissolve masks of their own textures (a missing one reads
+# white), each threshold the Image colour's red / green (2·v − 1) when _ImageControl is on, else the material's clip;
+# the colour is then the material's _Color, not the vertex colour. A material of it keeps `dd` (ui/shopArt.js
+# ironLevelUp draws the default theme's level-up outline from it).
+DOUBLE_DISSOLVE = 'Torappu/UI/Dissolve/UI-DoubleDissolve-Tex'
 
 
 # ParticleSystem: read by the effect extractor's own reader (fx_extract.particle_system — the format the field effect
@@ -956,6 +979,7 @@ class Externals:
         self.index = None
         self.envs = {}
         self.used = {}
+        self.shaders = {}
 
     def bundle(self, cab):
         if cab not in self.envs:
@@ -992,6 +1016,15 @@ class Externals:
             done[key] = {'name': tex.m_Name, 'file': file, 'w': tex.m_Width, 'h': tex.m_Height, 'from': rel}
         return done[key]
 
+    def shader(self, ref):
+        """A Shader of another bundle (the client's shaders bundle) → its name."""
+        key = (ref['cab'], ref['pid'])
+        if key not in self.shaders:
+            rel, obj = self.obj(ref, 'Shader')
+            tree = _tree(obj, rel)
+            self.shaders[key] = (tree.get('m_ParsedForm') or {}).get('m_Name') or tree.get('m_Name') or ''
+        return self.shaders[key]
+
     def sprite(self, ref, book):
         key = (ref['cab'], ref['pid'])
         if key not in book.by_ext:
@@ -1006,7 +1039,8 @@ class Externals:
 def resolve_externals(prefabs, clips, ext, book, dest_dir=None, done=None, textures=None):
     """Swap every reference into another bundle for what it names (Externals): an Image's sprite, a SoftMask's sprite,
     an Animation's clip, a list's item prefab (by name only: the page builds its own list), a RawImage material's base
-    texture and mask (exported beside the theme's own, named in `textures` as material_textures names them)."""
+    texture and mask (exported beside the theme's own, named in `textures` as material_textures names them), a graphic
+    material's shader (only to keep the double-dissolve controls `dd` of a DOUBLE_DISSOLVE material)."""
 
     def walk(node):
         pmat = ((node.get('fx') or {}).get('render') or {}).get('mat') or {}
@@ -1019,6 +1053,11 @@ def resolve_externals(prefabs, clips, ext, book, dest_dir=None, done=None, textu
                 raise ThemeError(f'two material textures named {tex["name"]}')
             textures[tex['name']] = {k: tex[k] for k in ('file', 'w', 'h')}
             pmat['tex'] = tex['name']
+        for graphic in ('raw', 'image'):
+            gmat = (node.get(graphic) or {}).get('material') or {}
+            ref = gmat.pop('shaderExternal', None)
+            if ref is not None and ext.shader(ref) == DOUBLE_DISSOLVE:
+                gmat['dd'] = ref['dd']
         material = (node.get('raw') or {}).get('material') or {}
         for key in ('base', 'mask'):
             ref = material.pop(f'{key}External', None)
