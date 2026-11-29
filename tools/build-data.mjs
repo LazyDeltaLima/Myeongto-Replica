@@ -49,6 +49,7 @@ import { LOCAL_DIY_PICKS } from '../shared/local-diy.js';
 import { FULL_RANK, atRank, stripPotential } from '../shared/potential.js';
 import { isOwnSubMode, skillModeIndex, SKILL_SUB_MODES } from '../shared/skill-modes.js';
 import { DEFAULT_SEASON, SEASONS, isSeasonId, seasonDataDir } from '../shared/seasons.js';
+import { UI_THEME_SEASONS } from '../shared/protocol.js';
 import { buildCards, cardExtra, CARD_EXTRA_OPERATORS } from '../shared/cardOperators.js';
 import { gamedataBase, SEASON_GAMEDATA } from './gamedata-url.mjs';
 import { normalizeFlat } from './gamedata-flat.mjs';
@@ -5355,7 +5356,39 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       ...avatarBadgeConstants(ac),
       ...borrowedBossListConstants(ac),
     },
+    ...uiThemesOf(ac),
   };
+}
+
+/** The voice packs a theme of skinDataDict may name (voicePackType); another value stops the build. */
+const THEME_VOICE_PACKS = new Set(['NONE', 'SINGLE', 'MULTI']);
+
+/**
+ * The official UI themes a season's players pick from in the settings (the 「主题」 tab): the table's default skin
+ * (autoChessData.skinConsts.defaultAutoChessSkinId — our hand-made look wears it, settings.uiTheme '') and every theme
+ * shared/protocol.js UI_THEME_SEASONS lists for this season, each from autoChessData.skinDataDict, by id in sortId
+ * order: name, skinDesc, sortId, the thumbnail and preview picture ids, voicePackType. A season with no listed theme (盟约:
+ * its table has no skin system) gets none; a listed theme, the default skin or a field the table lacks stops the build.
+ * Nothing else of the dictionary is read (the paid 可露希尔 theme is never offered: maintainer decision 2026-11-15).
+ * @param {Record<string, any>} ac
+ */
+function uiThemesOf(ac) {
+  const listed = Object.keys(UI_THEME_SEASONS).filter((id) => UI_THEME_SEASONS[/** @type {keyof typeof UI_THEME_SEASONS} */ (id)].includes(SEASON));
+  if (!listed.length) return {};
+  const dict = ac.skinDataDict || {};
+  const def = ac.skinConsts?.defaultAutoChessSkinId;
+  if (typeof def !== 'string' || !def) throw new Error(`uiThemes: ${SEASON}'s autoChessData has no skinConsts.defaultAutoChessSkinId (themes listed: ${listed.join(', ')})`);
+  const records = [def, ...listed.filter((id) => id !== def)].map((id) => {
+    const s = dict[id];
+    if (!s) throw new Error(`uiThemes: ${SEASON}'s autoChessData.skinDataDict has no ${id}`);
+    for (const k of ['name', 'skinDesc', 'thumbnailPicId', 'previewPicId']) {
+      if (typeof s[k] !== 'string' || !s[k]) throw new Error(`uiThemes: skinDataDict.${id} has no ${k}`);
+    }
+    if (!Number.isFinite(s.sortId)) throw new Error(`uiThemes: skinDataDict.${id} has no sortId`);
+    if (!THEME_VOICE_PACKS.has(s.voicePackType)) throw new Error(`uiThemes: skinDataDict.${id} voicePackType ${s.voicePackType} is not one of ${[...THEME_VOICE_PACKS].join(' / ')}`);
+    return { id, name: s.name, desc: s.skinDesc, sortId: s.sortId, thumbnail: s.thumbnailPicId, preview: s.previewPicId, voice: s.voicePackType };
+  }).sort((a, b) => a.sortId - b.sortId || naturalCmp(a.id, b.id));
+  return { uiThemes: Object.fromEntries(records.map((r) => [r.id, r])) };
 }
 
 /** The season whose leader ranking the 盟约 build borrows (borrowedBossListConstants). */

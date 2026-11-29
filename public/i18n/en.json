@@ -2182,5 +2182,12 @@
   "{tier}阶自选编队最多{n}名。再次点击已选择的干员可将其移出": "A tier {tier} custom squad holds up to {n}. Tap a selected operator again to take it out",
   "第{n}个选择": "Pick {n}",
   "{name} 详情": "{name} details",
-  "清空选择": "Clear selection"
+  "清空选择": "Clear selection",
+  "主题": "Theme",
+  "主题预览": "Theme preview",
+  "主题动画": "Theme animation",
+  "卫戍语音": "Stronghold voice",
+  "设置主题": "Set theme",
+  "使用中": "In use",
+  "仅适用于规程模拟。": "Applies to Regulation simulations only."
 }
