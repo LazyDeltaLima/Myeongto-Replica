@@ -175,5 +175,18 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
     }
     assert.ok(pf.layers[0].slots.filter((s) => s.name === 'particle_2').every((s) => s.fixed), 'particle_2 has a fixed seed: the same on every card');
     assert.equal(ironTriple(p), fx, 'built once per pack');
+    // the added layers light the card art: no stacking context between them and the card (else screen blends inside an
+    // empty box and lands as plain alpha) — neither in the CSS of the light's box and the holder nor in their inline style
+    const STACKING = /(?:^|[;{\s])(?:z-index|opacity|transform|filter|isolation|will-change|mix-blend-mode|contain|mask|-webkit-mask|clip-path|perspective|backdrop-filter)\s*:/;
+    const cause = 'creates a stacking context, so the same-chess light\'s screen blend no longer reaches the card art (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)';
+    for (const sel of ['.scard__triple', '.scard__triple-fx']) {
+      const rules = [...CSS.matchAll(new RegExp(`\\.shopbar\\.has-shop-iron ${sel.replace(/[.-]/g, '\\$&')} \\{([^}]*)\\}`, 'g'))].map((m) => m[1]);
+      assert.ok(rules.length, `${sel}: its rule in css/shop-art.css`);
+      for (const r of rules) assert.doesNotMatch(r, STACKING, `${sel} { ${r.trim()} } ${cause}`);
+    }
+    assert.doesNotMatch(`;${fx.style}`, STACKING, `the light's inline box ${cause}`);
+    assert.doesNotMatch(`;${pf.style}`, STACKING, `the particle holder's inline box ${cause}`);
+    assert.match(CSS, /\.shopbar\.has-shop-iron \.scard__triple-layer \{[^}]*z-index: 2;/, 'the RawImage layers carry the card\'s z order (over the name, under the badge)');
+    assert.match(CSS, /\.shopbar\.has-shop-iron \.scard__triple-fx > span \{[^}]*z-index: 2;/, 'so do the particle blend layers');
   });
 });
