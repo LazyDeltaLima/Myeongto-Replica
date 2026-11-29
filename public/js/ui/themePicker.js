@@ -162,7 +162,8 @@ function useVoiceLines(id) {
 /**
  * The full-screen picker (auto_chess_variant_skin_list_state), over the settings: a Modal of its own in a portal on the
  * page's body (the settings' scrolling body would hold it otherwise) — the topmost, so Escape and the focus stay in it
- * (components.js modalStack); Escape and the back tile close it.
+ * (components.js modalStack); Escape and the back tile close it, and so does 设置主题 right after it wears the theme
+ * (maintainer decision 2026-11-29: back to the settings without the extra press on the back tile).
  * @param {{ themes: UiTheme[], worn: string, onWear: (id: string) => void, onClose: () => void }} props
  */
 export function ThemePicker({ themes, worn, onWear, onClose }) {
@@ -214,7 +215,7 @@ export function ThemePicker({ themes, worn, onWear, onClose }) {
           </div>
           <div class="tmn tmn--btn_confirm">
             <button type="button" class="tmn tmn--hotspot tm-hit" aria-label=${inUse ? t('使用中') : t('设置主题')} aria-disabled=${inUse ? 'true' : null}
-              data-testid="theme-confirm" onClick=${() => { if (!inUse) onWear(th.id); }}></button>
+              data-testid="theme-confirm" onClick=${() => { if (!inUse) { onWear(th.id); onClose(); } }}></button>
           </div>
         </div>
       </div>
