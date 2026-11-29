@@ -683,7 +683,7 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     assert.equal(particleStarts(prefab, d.clips, [{ clip: show.clip, on: show.on, rate: 2, delay: 100 }]).get(holder), 517, 'rate and delay taken');
   });
 
-  test('the countdowns\' light (bg_2/ui_particle → light): placed by its Transform pos, from its origin, switched on 33 ms into ready_continue and not replayed by the colour switch (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자)', () => {
+  test('the countdowns\' light (bg_2/ui_particle → light): placed by its Transform pos, from its origin, its texture\'s own colour dissolving in by the colour keys, switched on 33 ms into ready_continue and not replayed by the colour switch (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자)', () => {
     const d = doc();
     const pack = { ...makePack({}, 'themes/ac_n_iron', d), texture: (/** @type {string} */ n) => (d.textures?.[n]?.file ? `/t/${n}` : '') };
     for (const key of ['panel_countdown', 'panel_countdown_effect_choose']) {
@@ -692,11 +692,11 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
       assert.ok(holder?.uiParticle, `${key}: the holder`);
       const light = holder.children?.find((c) => c.name === 'light');
       assert.ok(light && !light.rect && light.pos && !light.fx.shape, `${key}: light is a plain Transform with pos and no shape`);
-      // its colour over the life is the material's dissolve threshold, drawn by the next bundle line; until then it is the
-      // one thing that holds it back (not its place or its shape)
-      assert.deepEqual(holderParticles(pack, holder)?.skipped, [{ name: 'light', why: 'colour over lifetime' }], key);
-      const flat = { ...light, fx: { ...light.fx, mods: { colorOL: { ...light.fx.mods.colorOL, g: { ...light.fx.mods.colorOL.g, c: [[0, 1, 1, 1], [1, 1, 1, 1]] } } } } };
-      const fx = holderParticles(pack, { ...holder, children: [flat] });
+      // UI-Fx-Common with _RgbCtrl 1: its colour over the life (yellow → orange) is the first dissolve's threshold
+      // (2 × green − 1), drawn as alpha; the colour is the texture's own
+      assert.equal(light.fx.render.mat.shader, 'Torappu/UI/UI-Fx-Common', key);
+      const fx = holderParticles(pack, holder);
+      assert.deepEqual(fx?.skipped, [], `${key}: light is drawn, not skipped for its colour over the life`);
       const slots = fx?.layers.flatMap((l) => l.slots) || [];
       assert.equal(slots.length, 1, `${key}: one particle`);
       const [s] = slots;
@@ -705,6 +705,14 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
       assert.ok(Math.abs(w - 104) < 0.01, `${key}: one 104 quad (${w})`);
       assert.ok(Math.abs(x + w / 2 - light.pos[0]) < 0.01 && Math.abs(y + w / 2 + light.pos[1]) < 0.01, `${key}: centred at pos (${light.pos}) of the 0 × 0 holder: ${s.style}`);
       assert.ok(s.frames.every((f) => /^translate\(0%,0%\)/.test(String(f.transform))), `${key}: along +z, still on the canvas`);
+      assert.match(s.style, /background:url\("\/t\/iflled_img_ready"\)/, `${key}: the ring texture as its own colour`);
+      assert.doesNotMatch(s.style, /mask:|background-color/, `${key}: not a mask in the vertex colour`);
+      const op = (/** @type {number} */ o) => Number(s.frames.find((f) => Math.abs(Number(f.offset) - o) < 1e-4)?.opacity);
+      // green 1 until 0.1401 of the life: all dissolved although the colour key's alpha rises; then it dissolves in
+      assert.equal(op(0.1401), 0, `${key}: green 1 = all dissolved (a colour key is a keyframe)`);
+      assert.ok(op(0.222) > 0.3 && op(0.222) < 0.4, `${key}: alpha 1 × green 0.82 → threshold 0.64 leaves about a third (${op(0.222)})`);
+      assert.equal(op(0.5603), 1, `${key}: green under 0.5 leaves all of it`);
+      assert.equal(op(0.8254), 0.298, `${key}: then the colour key's alpha alone`);
       // the holder's switch: countdown_continue_switch forward on entering ready_continue (its key at 0.0333 s)
       const cd = (/** @type {boolean} */ ready, remain = 50) => countdownStatus({ remain, ready });
       const at = (/** @type {string[]} */ status, /** @type {string[]|null} */ before) => particleStarts(prefab, d.clips, enteredClips(prefab, status, before)).get(holder);

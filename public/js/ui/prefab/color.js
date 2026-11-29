@@ -120,3 +120,21 @@ export function tintFilter(hex) {
   const hs = sat >= 1 ? `hue-rotate(${deg}deg) saturate(${sat})` : `saturate(${sat}) hue-rotate(${deg}deg)`;
   return `brightness(0) invert(${x}) sepia(${sep}) ${hs}`;
 }
+
+/**
+ * How much of a box one dissolve of a dissolve shader leaves (0–1) at threshold `th`: the double-dissolve shader and
+ * UI-Fx-Common keep a pixel by smoothstep(saturate((d − th) / smooth)) of its dissolve texture's red d (1 − d when
+ * reverted; a missing texture reads white, d = 1) — 공식 클라에서 확인. CSS has no per-pixel threshold, so a textured
+ * dissolve is drawn as its mean over a noise taken as even on 0–1 (it thins away as a fade, not grain by grain). Used by
+ * ui/shopArt.js (the upgrade box's outline) and ui/prefab/particles.js (the countdown's light).
+ * @param {{ smooth?: number[], revert?: number[], tex?: number[] }} dd @param {number} i 0 or 1 @param {number} th
+ */
+export function dissolveCover(dd, i, th) {
+  const s = Math.max(1e-4, Number(dd.smooth?.[i] ?? 1));
+  const keep = (/** @type {number} */ d) => { const x = Math.max(0, Math.min(1, (d - th) / s)); return x * x * (3 - 2 * x); };
+  if (!dd.tex?.[i]) return keep(dd.revert?.[i] ? 0 : 1);
+  const n = 64;
+  let sum = 0;
+  for (let j = 0; j < n; j++) sum += keep((j + 0.5) / n);
+  return sum / n;
+}

@@ -223,3 +223,40 @@ test('a system on a plain Transform sits at the holder\'s pivot plus its pos; wi
   const off = particleHolder(pack, { ...h([0, 0]), rect: { ...h([0, 0]).rect, sizeDelta: [40, 20] } }, { len })?.layers[0].slots[0];
   assert.match(String(off?.style), /left:-56\.6px;top:-27\.9px;/, `from the pivot (0, 20 down) of the holder box, 4.1 up: ${off?.style}`);
 });
+
+test('a UI-Fx-Common system: the texture\'s own colour, its colour over the life as the dissolves\' thresholds drawn as alpha; what it cannot draw is skipped (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자)', () => {
+  // the countdown's light: _RgbCtrl 1, a textured first dissolve (smooth 0.013) and an untextured second
+  const fxc = { rgbCtrl: 1, intensity: 1, dissolve: 1, cut: [{ tex: 1, thr: -1, smooth: 0.013, invert: 0 }, { tex: 0, thr: 0, smooth: 0.3, invert: 0 }], base: 0, mask: 0, distortion: 0, channel: 0, anim: 0 };
+  const mat = { name: 'mat_fx_ready_filled', tex: 'ready', shader: 'Torappu/UI/UI-Fx-Common', fxc };
+  const c = [[0, 1, 1, 0], [0.25, 1, 1, 0], [0.5, 1, 0.75, 0], [0.75, 1, 0.25, 0]];
+  const one = (/** @type {object} */ over = {}) => sys({
+    loop: false, prewarm: false, rate: { m: 0, s: 0 }, max: 1, life: { m: 0, s: 1 }, speed: { m: 0, s: 0 }, size: { m: 0, s: 1 },
+    color: { m: 0, a: [1, 1, 1, 1] }, bursts: [{ t: 0, n: { m: 0, s: 1 }, cycles: 1, p: 1 }], shape: undefined, seed: 1,
+    mods: { colorOL: { m: 1, g: { c, a: [[0, 1], [1, 1]], mode: 0 } } }, render: { mode: 0, order: 0, mat }, ...over,
+  });
+  assert.equal(unsupported(one()), null, 'its colour keys are thresholds');
+  assert.equal(unsupported(one({ render: { mode: 0, mat: { ...mat, shader: undefined } } })), 'colour over lifetime', 'AlphaBlend (no shader named) keeps one colour a slot');
+  assert.equal(unsupported(one({ render: { mode: 0, mat: { ...mat, shader: 'Torappu/UI/Other' } } })), 'shader Torappu/UI/Other');
+  for (const k of ['base', 'mask', 'distortion', 'channel', 'anim']) {
+    assert.equal(unsupported(one({ render: { mode: 0, mat: { ...mat, fxc: { ...fxc, [k]: 1 } } } })), `UI-Fx-Common ${k}`);
+  }
+  assert.equal(unsupported(one({ render: { mode: 0, mat: { ...mat, fxc: { ...fxc, rgbCtrl: 0 } } } })), 'UI-Fx-Common without _RgbCtrl');
+  assert.equal(unsupported(one({ render: { mode: 0, mat: { ...mat, tint: '#FF8000' } } })), 'UI-Fx-Common colour');
+  assert.equal(unsupported(one({ render: { mode: 0, mat: { ...mat, fxc: { ...fxc, intensity: 2 } } } })), 'UI-Fx-Common intensity');
+  const h = (/** @type {object} */ fx) => ({ name: 'ui_particle', uiParticle: {}, rect: { sizeDelta: [0, 0] }, children: [{ name: 'light', fx, pos: [0, 0, 0], scale: [100, 100, 1] }] });
+  const [s] = particleHolder(pack, h(one()), { len })?.layers[0].slots || [];
+  assert.ok(s, 'drawn');
+  assert.match(s.style, /background:url\("\/t\/ready\.webp"\) center \/ 100% 100% no-repeat/, `the texture as its own colour: ${s.style}`);
+  assert.doesNotMatch(s.style, /mask:|background-color/);
+  const op = (/** @type {number} */ o) => Number(s.frames.find((f) => Math.abs(Number(f.offset) - o) < 1e-4)?.opacity);
+  // threshold 2g − 1 over an even noise: g 1 → 1 (nothing left), 0.75 → 0.5 (about half), 0.25 → −0.5 (all)
+  assert.equal(op(0.25), 0, 'green 1 dissolves it all (the colour key is a keyframe)');
+  assert.ok(Math.abs(op(0.5) - 0.5) < 0.01, `green 0.75 leaves half the even noise (${op(0.5)})`);
+  assert.equal(op(0.75), 1, 'green 0.25 leaves all');
+  // blue is the second threshold: an untextured dissolve reads white, so blue 1 (threshold 1) dissolves it
+  const blue = one({ mods: { colorOL: { m: 1, g: { c: c.map(([t, r, g]) => [t, r, g, 1]), a: [[0, 1], [1, 1]], mode: 0 } } } });
+  assert.ok(particleHolder(pack, h(blue), { len })?.layers[0].slots[0].frames.every((f) => Number(f.opacity) === 0), 'blue 1: nothing left');
+  // no dissolve: the vertex colour neither colours nor cuts it
+  const plain = one({ render: { mode: 0, mat: { ...mat, fxc: { ...fxc, dissolve: 0 } } } });
+  assert.ok(particleHolder(pack, h(plain), { len })?.layers[0].slots[0].frames.every((f) => Number(f.opacity) === 1), 'dissolve off: alpha alone');
+});

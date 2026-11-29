@@ -40,8 +40,16 @@
 // countdown's light) at the holder's pivot plus its local position `pos`. A system without a shape (its shape module off)
 // emits every particle from its origin along +z.
 //
+// Shaders: a system's material is `Torappu/UI/AlphaBlend` (the texture as a mask in the vertex colour) or
+// `Torappu/UI/UI-Fx-Common` (the countdown's light): with `_RgbCtrl` 1 its colour is the texture's own (× a white
+// `_Color`; the vertex colour takes no part) and the vertex green and blue are its two dissolves' thresholds (2 × v − 1),
+// so a colour over the life of such a system is drawn as its alpha × how much the dissolves leave (color.js
+// dissolveCover — a textured one as its mean over an even noise), keyed at its colour keys too (official client).
+//
 // Not drawn yet — a system using one goes to `.skipped` with the reason (the places that need them are bundle lines):
-// bursts on a looping system, a one-shot one with an emission rate, a colour change over the life, any other module,
+// bursts on a looping system, a one-shot one with an emission rate, a colour change over the life (but through
+// UI-Fx-Common's dissolves), UI-Fx-Common without `_RgbCtrl`, with a base / mask texture, a distortion, a channel switch,
+// a UI animation switch, an intensity or a `_Color` other than white, another shader, any other module,
 // limit velocity curves, velocity over lifetime curves / radial / orbital / world space, start delay / rotation / gravity,
 // shapes other than a sphere, a box and a cone (base or volume), a shape's random direction or spread, a scaling mode
 // other than hierarchy / local, a node scale that differs between x and y, a render mode other than billboard, a system
@@ -50,7 +58,7 @@
 import { useEffect, useRef } from '../../../vendor/hooks.module.js';
 import { html } from '../components.js';
 import { evalKeys } from './anim.js';
-import { parseHex } from './color.js';
+import { parseHex, dissolveCover } from './color.js';
 
 /** Canvas units per particle unit of a system scaled only by itself (the card's particles: its box shape 1.43 × 1.63 ↔ the light's 156 × 190) [추정·엔진: the UI camera and canvas scale are not read]. */
 export const PARTICLE_UNIT = 100;
@@ -62,11 +70,19 @@ const STEPS = 12;
 const MODS = new Set(['sizeOL', 'colorOL', 'noise', 'velOL', 'limit']);
 /** Engine steps a second of the system's own time, before its simulation speed (the limit's dampen and drag are per step). */
 const SIM_FPS = 60;
+/** The particle shaders (tools/local-extract/autochess_themes.py PS_SHADERS; a material without `shader` is the first). */
+const ALPHA_BLEND = 'Torappu/UI/AlphaBlend';
+const FX_COMMON = 'Torappu/UI/UI-Fx-Common';
 
 /**
  * @typedef {{ m?: number, s?: number, n?: number, c?: import('./layout.js').PKey[], d?: import('./layout.js').PKey[] }} MinMax
  * @typedef {{ c?: number[][], a?: number[][], mode?: number }} Grad
- * @typedef {{ name?: string, blend?: string, tex?: string, tint?: string }} PsMat  a billboard material
+ * @typedef {{ tex?: number, thr?: number, smooth?: number, invert?: number }} PsCut  one dissolve of UI-Fx-Common
+ * @typedef {{ rgbCtrl?: number, intensity?: number, dissolve?: number, cut?: PsCut[], base?: number, mask?: number,
+ *   distortion?: number, channel?: number, anim?: number }} PsFxc  UI-Fx-Common's controls (autochess_themes.py)
+ * @typedef {{ name?: string, blend?: string, tex?: string, tint?: string, shader?: string, fxc?: PsFxc }} PsMat  a billboard material
+ * @typedef {{ smooth: number[], revert: number[], tex: number[], n: number }} PsDissolve  the dissolves a UI-Fx-Common
+ *   material draws (color.js dissolveCover's shape; n of them)
  * @typedef {{ type?: number, radius?: number, angle?: number, arc?: number, thick?: number, length?: number, pos?: number[],
  *   rotE?: number[], scale?: number[], arcMode?: number, arcSpread?: number, randDir?: number, sphDir?: number, randPos?: number }} PsShape
  * @typedef {{ str?: MinMax, strY?: unknown, strZ?: unknown, freq?: number, damping?: boolean, scroll?: MinMax, posAmt?: MinMax }} PsNoise
@@ -127,18 +143,47 @@ const curve = (mm, a, r = 1) => {
   if (mm?.m === 2) { const hi = evalKeys(mm.c || [], a); return (Number(mm.s) || 0) * (evalKeys(mm.d || [], a) * (1 - r) + hi * r); }
   return mm?.m === 1 ? (Number(mm.s) || 0) * evalKeys(mm.c || [], a) : Number(mm?.s ?? 1);
 };
-/** A gradient's alpha at age a (mode 0 blends, 1 holds the next key). @param {Grad | undefined} g @param {number} a */
-function gradAlpha(g, a) {
-  const k = g?.a || [];
+/**
+ * A gradient channel at age a (mode 0 blends, 1 holds the next key): keys [t, v…], value j of each.
+ * @param {number[][] | undefined} keys @param {number | undefined} mode @param {number} j @param {number} a
+ */
+function gradAt(keys, mode, j, a) {
+  const k = keys || [];
   if (!k.length) return 1;
-  if (a <= k[0][0]) return k[0][1];
+  if (a <= k[0][0]) return k[0][j];
   for (let i = 1; i < k.length; i++) {
     if (a > k[i][0]) continue;
-    if (g?.mode === 1) return k[i][1];
+    if (mode === 1) return k[i][j];
     const dt = k[i][0] - k[i - 1][0];
-    return k[i - 1][1] + (k[i][1] - k[i - 1][1]) * (dt > 0 ? (a - k[i - 1][0]) / dt : 1);
+    return k[i - 1][j] + (k[i][j] - k[i - 1][j]) * (dt > 0 ? (a - k[i - 1][0]) / dt : 1);
   }
-  return k[k.length - 1][1];
+  return k[k.length - 1][j];
+}
+/** A gradient's alpha at age a. @param {Grad | undefined} g @param {number} a */
+const gradAlpha = (g, a) => gradAt(g?.a, g?.mode, 1, a);
+
+/**
+ * The dissolves of a UI-Fx-Common material this draws, or why not: `_RgbCtrl` 1 (the colour is the texture's, the vertex
+ * green and blue the thresholds), a white `_Color`, intensity 1, and none of the base / mask texture, distortion,
+ * channel switch or UI animation switch (official client: the shader's keyword-free pixel stage).
+ * @param {PsMat} mat @returns {PsDissolve | string}
+ */
+function fxCommon(mat) {
+  const c = mat.fxc;
+  if (!c) return 'UI-Fx-Common without its controls';
+  for (const k of /** @type {const} */ (['base', 'mask', 'distortion', 'channel', 'anim'])) if (c[k]) return `UI-Fx-Common ${k}`;
+  if (c.rgbCtrl !== 1) return 'UI-Fx-Common without _RgbCtrl';
+  if (Number(c.intensity ?? 1) !== 1) return 'UI-Fx-Common intensity';
+  if (parseHex(mat.tint || '#FFFFFF').some((v, i) => v !== (i < 3 ? 255 : 1))) return 'UI-Fx-Common colour';
+  const cut = c.dissolve ? (c.cut || []).slice(0, 2) : [];
+  return { smooth: cut.map((x) => Number(x?.smooth ?? 1)), revert: cut.map((x) => (x?.invert ? 1 : 0)), tex: cut.map((x) => (x?.tex ? 1 : 0)), n: cut.length };
+}
+/** The material's shader as this reads it: AlphaBlend, UI-Fx-Common's dissolves, or why not. @param {PsMat | null | undefined} mat */
+function shaderOf(mat) {
+  const sh = mat?.shader || ALPHA_BLEND;
+  if (sh === ALPHA_BLEND) return null;
+  if (sh === FX_COMMON) return fxCommon(/** @type {PsMat} */ (mat));
+  return `shader ${sh}`;
 }
 
 /** Whether a system draws anything (render mode 5 = none, as the holder's own emitter-less system). @param {PsSystem | undefined} fx */
@@ -152,6 +197,8 @@ export function unsupported(fx) {
   if (!fx || typeof fx !== 'object') return 'no system';
   if (fx.render?.mode !== 0) return `render mode ${fx.render?.mode} (billboard only)`;
   if (!fx.render?.mat?.tex) return 'no texture';
+  const shader = shaderOf(fx.render.mat);
+  if (typeof shader === 'string') return shader;
   const bursts = Array.isArray(fx.bursts) && fx.bursts.length ? fx.bursts : null;
   if (fx.loop && bursts) return 'bursts on a looping system';
   if (!fx.loop) {
@@ -181,7 +228,8 @@ export function unsupported(fx) {
   if (sizeOL && (sizeOL.y || sizeOL.z || ![0, 1, 2].includes(Number(sizeOL.x?.m)))) return 'size over lifetime axes or mode';
   if (colorOL) {
     const keys = colorOL.g?.c || [];
-    if (colorOL.m !== 1 || keys.some((c) => c.slice(1).some((v, i) => v !== keys[0][i + 1]))) return 'colour over lifetime';
+    // through UI-Fx-Common's dissolves the colour keys are thresholds (drawn); else a slot keeps one colour
+    if (colorOL.m !== 1 || (!shader && keys.some((c) => c.slice(1).some((v, i) => v !== keys[0][i + 1])))) return 'colour over lifetime';
   }
   if (noise && (noise.strY || noise.strZ || (noise.scroll && most(noise.scroll)) || (noise.str?.m ?? 0) !== 0 || (noise.posAmt && noise.posAmt.m !== 0))) return 'noise mode';
   if (velOL && velOL.on !== 0) {
@@ -340,6 +388,17 @@ function systemSlots(fx, origin, k, tex, len, name) {
     drift.y = Math.sin(f) * amt;
   }
   const tint = parseHex(fx.render?.mat?.tint || '#FFFFFF');
+  // UI-Fx-Common: the texture's own colour, the alpha × what the dissolves leave at the vertex green / blue thresholds
+  const dis = /** @type {PsDissolve | null} */ (shaderOf(fx.render?.mat) || null);
+  /** @param {number[]} col @param {number} age */
+  const leaves = (col, age) => {
+    let k = 1;
+    for (let i = 0; dis && i < dis.n; i++) {
+      const v = (Number(col[i + 1]) || 0) * (colorOL ? gradAt(colorOL.g?.c, colorOL.g?.mode, i + 2, age) : 1);
+      k *= dissolveCover(dis, i, 2 * v - 1);
+    }
+    return k;
+  };
   const meanGap = 1 / Math.max(1e-3, mean(fx.rate));
   const phase = once ? 0 : rand();
   /**
@@ -361,9 +420,10 @@ function systemSlots(fx, origin, k, tex, len, name) {
     return { life, span: Math.max(life, span), size, share, x: p.x, y: p.y, own: [p.dx * speed, p.dy * speed, p.dz * speed],
       anim: [drift.x + vx, drift.y + vy, 0], lim };
   };
-  // the ages each life is keyed at: STEPS even ones, and the colour-over-lifetime alpha keys (a flicker's peaks)
+  // the ages each life is keyed at: STEPS even ones, and the colour-over-lifetime alpha keys (a flicker's peaks) — its
+  // colour keys too when they are dissolve thresholds
   const ages = [...new Set([...Array.from({ length: STEPS + 1 }, (_, s) => s / STEPS),
-    ...(colorOL?.g?.a || []).map((key) => Number(key[0])).filter((a) => a > 0 && a < 1)].map((a) => fix(a, 4)))].sort((a, b) => a - b);
+    ...[...(colorOL?.g?.a || []), ...(dis ? colorOL?.g?.c || [] : [])].map((key) => Number(key[0])).filter((a) => a > 0 && a < 1)].map((a) => fix(a, 4)))].sort((a, b) => a - b);
   /**
    * Where a particle is at each of `ages` (particle units). Without a limit it moves straight; with one, stepped as
    * the battle effect player does (official client MagnitudeUpdate / DragUpdate): over the magnitude the speed of its own
@@ -462,7 +522,7 @@ function systemSlots(fx, origin, k, tex, len, name) {
         const x = (at[s][0] * k / box) * 100;
         const y = (-at[s][1] * k / box) * 100;
         const sc = Math.max(0, (sizeOL ? curve(sizeOL.x, age, l.share) : 1) * l.size * k / box);
-        const al = Math.max(0, Math.min(1, (Number(col[3]) || 0) * (colorOL ? gradAlpha(colorOL.g, age) : 1)));
+        const al = Math.max(0, Math.min(1, (Number(col[3]) || 0) * (colorOL ? gradAlpha(colorOL.g, age) : 1) * (dis ? leaves(col, age) : 1)));
         push((t0 + t) / total, x, y, sc, al);
         last = { x, y, sc };
       }
@@ -475,7 +535,8 @@ function systemSlots(fx, origin, k, tex, len, name) {
     const rgb = col.slice(0, 3).map((v, i) => Math.round(Math.max(0, Math.min(1, v * (tint[i] / 255))) * 255));
     const style = [`position:absolute`, `left:${place(origin.fx, origin.x - box / 2, len)}`, `top:${place(origin.fy, origin.y - box / 2, len)}`,
       `width:${len(box)}`, `height:${len(box)}`,
-      `background-color:rgb(${rgb.join(' ')})`, `-webkit-mask:url("${tex}") center / 100% 100% no-repeat`, `mask:url("${tex}") center / 100% 100% no-repeat`,
+      ...(dis ? [`background:url("${tex}") center / 100% 100% no-repeat`]
+        : [`background-color:rgb(${rgb.join(' ')})`, `-webkit-mask:url("${tex}") center / 100% 100% no-repeat`, `mask:url("${tex}") center / 100% 100% no-repeat`]),
       'opacity:0', 'pointer-events:none'].join(';');
     const frames = tr.o.map((o, i) => ({ offset: fix(o, 5), transform: transformOf({ x: tr.x[i], y: tr.y[i], s: tr.s[i] }), opacity: String(fix(tr.a[i])) }));
     slots.push({ name, style, ms, delay: Math.round(delay / sim), fixed: typeof fx.seed === 'number' && Number.isFinite(fx.seed), once, track: tr, frames });
