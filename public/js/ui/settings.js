@@ -134,6 +134,8 @@ function AutoQualityHint() {
   useEffect(() => onAutoQuality(setQ), []);
   return html`<p class="set-hint" data-testid="auto-quality"><strong>${t('当前：{q}', { q: t(QUALITY_LABEL[q]) })}</strong>${' · '}${t('自动：画面持续卡顿时降为「中」，恢复流畅后回到「高」。')}</p>`;
 }
+/** 协议启动画面: the VS scene or the compact cards (settings.vsLoading). @type {[boolean, string][]} */
+const VS_SCREEN_LOOKS = [[true, N_('VS 演出')], [false, N_('简洁')]];
 /** settings → 画面 「伤害统计样式」 (ui/roundDamage.js; ROUND_DAMAGE_STYLES) @type {['auto'|'full'|'compact', string][]} */
 const ROUND_DAMAGE_LOOKS = [['auto', N_('自动')], ['full', N_('详细')], ['compact', N_('简洁')]];
 
@@ -401,8 +403,14 @@ export function SettingsModal({ open, onClose }) {
           </div>
         </div>
         <p class="set-hint">${t('拿起或选中棋子时，镜头侧转观察棋盘。自动：盟约开启，规程关闭（与各赛季的官方画面相同）。')}</p>
-        <${Toggle} label=${t('协议启动 VS 画面')} micro="VS SCREEN" value=${s.vsLoading} onChange=${(/** @type {boolean} */ v) => updateSettings({ vsLoading: v })} />
-        <p class="set-hint">${t('开启：作战前的「协议启动！」显示我方干员与敌人对峙的 VS 画面（规程赛季的官方画面）。关闭：只显示参战者卡片。不分赛季。')}</p>
+        <div class="set-row">
+          <span class="set-row__label">${t('协议启动画面')}<${MicroLabel}>LOADING SCREEN<//></span>
+          <div class="set-seg" role="radiogroup">
+            ${VS_SCREEN_LOOKS.map(([v, label]) => html`<button key=${String(v)} type="button" role="radio" aria-checked=${s.vsLoading === v ? 'true' : 'false'}
+              class=${s.vsLoading === v ? 'is-on' : ''} onClick=${() => updateSettings({ vsLoading: v })}>${t(label)}</button>`)}
+          </div>
+        </div>
+        <p class="set-hint">${t('作战前的加载画面。VS 演出：规程赛季的官方画面，我方干员与敌人对峙；简洁：只显示参战者卡片。')}</p>
         <!-- maintainer decision 2026-11-07: no such choice in the official game; the fold always applies.
         <${Toggle} label=${t('拿起棋子时收起商店')} micro="DEPLOY FOLD" value=${s.deployFold} onChange=${(/** @type {boolean} */ v) => updateSettings({ deployFold: v })} />
         -->

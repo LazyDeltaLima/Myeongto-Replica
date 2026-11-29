@@ -29,7 +29,7 @@ export const CHAT_COOLDOWN = Object.freeze({ def: 2, min: 1, max: 5 });
  * uiTheme: the official UI theme a 规程 match wears ('' = the default look; ui/prefab/theme.js THEME_IDS — no settings row
  * yet, docs/rules/ui.md 「우르수스 단결단 테마 HUD」). themeMotion: that theme's clips and tweens play (设置「主题动画」; false
  * draws them still, as the system's reduce-motion does). vsLoading: BATTLE_CHECK is covered by the 规程 VS screen in every
- * season (ui/battleReady.js; settings → 画面 「协议启动 VS 画面」, maintainer decision 2026-11-29); off = the older 协议启动！
+ * season (ui/battleReady.js; settings → 画面 「协议启动画面」, maintainer decision 2026-11-29); off = the older 协议启动！
  * card screen (ui/protocolBoot.js) everywhere.
  */
 export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, muted: false, damageNumbers: true, quality: 'high', keys: DEFAULT_HOTKEYS,
