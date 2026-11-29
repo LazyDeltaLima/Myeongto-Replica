@@ -27,9 +27,20 @@
    rising like a card) with grad — img_uifx_sweep_03 rotated 180°, 982 × 721.83, × #ffb500, additive (m_colordodge2
    One One) — shown 2/60 → 34/60 s while its y goes −473 → −143.61 (0.1 s) → 76.67 (0.2 s) → 457.5 (0.567 s), tangents
    3945.8 / 2748.3 / 1334.8 / 0. The gradient is the sprite's column (rows every 8 px, brightness = alpha) top to bottom
-   after the turn. Stars: ui/shopRollFx.js. */
+   after the turn. Stars: ui/shopRollFx.js. root_fx's rise (the mask with the sweep and the stars in it): 盟约's clip
+   (EN [uc]autochessbattle.ab card_whole_refresh_special) has card_item_refresh's own keys, so shop-card-rise; 规程's
+   (CN [uc]ac_n_initial.ab and ac_n_iron.ab whole_card_refresh_special) holds y −143.35 to 1/60 s, then → −8.35 (its rest)
+   at 5/60 s, tangents 3776.2 → 0 (135 units in 4/60 s). A theme whose own clip drives it (ui/shopArt.js ironRoll) is
+   `is-clip`: ui/shopRollFx.js plays that clip's track. */
 .shopbar__cards.is-special, .shopbar__rwcards.is-special { position: relative; }
-.shopbar__rollfx { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; mix-blend-mode: plus-lighter; }
+.shopbar__rollfx { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; mix-blend-mode: plus-lighter;
+  animation: shop-card-rise .2333s; }
+.shopbar.has-shop-theme .shopbar__rollfx { animation: shop-rootfx-rise-n .0833s; }
+.shopbar .shopbar__rollfx.is-clip { animation: none; }
+@keyframes shop-rootfx-rise-n {
+  0%, 20% { transform: translateY(calc(var(--u, .015rem) * 135)); animation-timing-function: cubic-bezier(.333, .622, .667, 1); }
+  100% { transform: none; }
+}
 .shopbar__rollunit { position: absolute; width: calc(var(--u, .015rem) * 100); height: 0; visibility: hidden; }
 .shopbar__sweep {
   position: absolute; left: 50%; top: 50%; width: calc(var(--u, .015rem) * 982); height: calc(var(--u, .015rem) * 721.83);

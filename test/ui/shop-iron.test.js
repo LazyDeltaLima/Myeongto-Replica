@@ -66,7 +66,23 @@ test('a card\'s price colours come from the season table\'s constData (CalcPrice
 
 test('a theme pack without the look\'s sprites keeps the default 规程 shop', () => {
   assert.equal(ironShopVars(makePack({}, 'themes/x', { spPrefabs: 1, prefabs: {}, clips: {} })), null);
-  assert.equal(ironShopVars(/** @type {any} */ (null)), null);
+  assert.equal(ironShopVars(/** @type {import('../../public/js/ui/prefab/view.js').Pack} */ (/** @type {unknown} */ (null))), null);
+});
+
+test('the special refresh\'s root_fx — the mask holding the sweep and the stars — rises like a card in both default looks (docs/rules/ui.md 「상점 화면」 갱신 애니메이션)', () => {
+  const SHOP = readFileSync(new URL('../../public/css/screens/game-shop.css', import.meta.url), 'utf8');
+  const cause = 'the special refresh\'s root_fx (sweep and stars) no longer rises with the cards as the clip\'s root_fx ay does (docs/rules/ui.md 「상점 화면」 갱신 애니메이션)';
+  // 盟约: card_whole_refresh_special's root_fx ay has card_item_refresh's keys (−135 → −25.92 at 4/60 s → 0 at 14/60 s)
+  assert.match(SHOP, /\.shopbar__rollfx \{[^}]*animation: shop-card-rise \.2333s;/, `盟约 / upstream look: ${cause}`);
+  assert.match(SHOP, /@keyframes shop-card-rise \{\s*0% \{ transform: translateY\(calc\(var\(--u, \.015rem\) \* 135\)\);/, 'card_item_refresh starts 135 below');
+  // 规程 (ac_n_initial, ac_n_iron): −143.35 held to 1/60 s, then its rest −8.35 at 5/60 s, out tangent 3776.2 (4/60 s × 3776.2 / 3 / 135 = .622)
+  assert.match(SHOP, /\.shopbar\.has-shop-theme \.shopbar__rollfx \{ animation: shop-rootfx-rise-n \.0833s; \}/, `规程 default look: ${cause}`);
+  assert.match(SHOP, /@keyframes shop-rootfx-rise-n \{\s*0%, 20% \{ transform: translateY\(calc\(var\(--u, \.015rem\) \* 135\)\); animation-timing-function: cubic-bezier\(\.333, \.622, \.667, 1\); \}\s*100% \{ transform: none; \}/);
+  // a theme whose own clip drives it (shopArt.js ironRoll) is not moved twice
+  assert.match(SHOP, /\.shopbar \.shopbar__rollfx\.is-clip \{ animation: none; \}/);
+  const FX = readFileSync(new URL('../../public/js/ui/shopRollFx.js', import.meta.url), 'utf8');
+  assert.match(FX, /'shopbar__rollfx is-clip'/, 'RollFx marks the box its clip moves');
+  assert.match(FX, /box\.animate\(stars\.frames/, 'and moves the outer box (the mask with the sweep), not the stars alone');
 });
 
 describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: !(existsSync(IRON) && existsSync(LOCAL)) && 'no local ac_n_iron extract' }, () => {

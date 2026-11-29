@@ -548,7 +548,7 @@ const IRON_ROLL = Object.freeze({ prefab: 'shop/panel_shop_main', path: 'state_u
 /**
  * @typedef {{ fx: import('./prefab/particles.js').ParticleFx, at: number, off: number, ms: number, style: string, frames: Keyframe[] }} RollStars
  *   fx: the holder's stars; at / off: ms of the clip the holder is switched on / off; ms: the clip's length; style: root_fx's
- *   box over the card row; frames: its rise (transform only)
+ *   box over the card row (the mask: the sweep and the stars rise in it); frames: its rise (transform only)
  */
 /**
  * The 乌萨斯齐心团 special refresh's stars (a new pick-one offer taking the row — ui/shopRollFx.js RollFx): the card row

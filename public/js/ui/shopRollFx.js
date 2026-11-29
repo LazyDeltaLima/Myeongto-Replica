@@ -10,9 +10,10 @@
 // Curves are the clip's keys joined linearly (their tangents not read). Texture img_uifx_star_4 (arts/ui/[uc]fxcommon.ab,
 // local extraction ui/fxcommon) as a mask tinted with the colour; without it a soft dot. Math.random is fine: UI only.
 // 乌萨斯齐心团 (ac_n_iron) draws its own clip's stars instead (ui/shopArt.js ironRoll: its prefab's particle systems
-// through ui/prefab/particles.js, switched on and cut by its clip, in root_fx rising with the cards).
+// through ui/prefab/particles.js, switched on and cut by its clip, in root_fx rising with the cards). root_fx — this box,
+// the mask with the sweep and the stars — rises like a card: by its clip's track here, else by game-shop.css per look.
 
-import { useEffect, useRef } from '../../vendor/hooks.module.js';
+import { useEffect, useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
 import { localAsset } from '../data.js';
 import { ParticleHolder } from './prefab/particles.js';
@@ -98,14 +99,16 @@ function playStars(box, layer, u, tex) {
 export function RollFx({ stars = null, still = false }) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
   const fxRef = useRef(/** @type {HTMLElement | null} */ (null));
-  useEffect(() => {
-    const el = fxRef.current;
-    if (!stars || still || !el || typeof el.animate !== 'function') return undefined;
-    // root_fx rises with the cards; particle_ctrl going off cuts the stars still alive
-    const runs = [el.animate(stars.frames, { duration: stars.ms }),
+  const clip = !!stars && !still;
+  // before the first paint: the box must not show one frame at its rest place before it starts below
+  useLayoutEffect(() => {
+    const box = ref.current, el = fxRef.current;
+    if (!clip || !stars || !box || !el || typeof el.animate !== 'function') return undefined;
+    // root_fx (the mask with the sweep and the stars) rises with the cards; particle_ctrl going off cuts the stars still alive
+    const runs = [box.animate(stars.frames, { duration: stars.ms }),
       el.animate([{ visibility: 'hidden' }, { visibility: 'hidden' }], { duration: 1, delay: stars.off, fill: 'forwards' })];
     return () => runs.forEach((a) => a.cancel());
-  }, [stars, still]);
+  }, [stars, clip]);
   useEffect(() => {
     const box = ref.current;
     if (stars || !box || typeof box.animate !== 'function') return undefined;
@@ -116,7 +119,7 @@ export function RollFx({ stars = null, still = false }) {
     const layer = box.querySelector('.shopbar__stars');
     return layer ? playStars(box, layer, u, localAsset('ui/fxcommon', 'img_uifx_star_4')) : undefined;
   }, [stars]);
-  return html`<span class="shopbar__rollfx" ref=${ref} aria-hidden="true"><span class="shopbar__rollunit"></span><span class="shopbar__sweep"></span>${stars
-    ? html`<span class="shopbar__rootfx" ref=${fxRef} style=${stars.style}><${ParticleHolder} fx=${stars.fx} still=${still} at=${stars.at} className="shopbar__rootfx-ctrl" style="position:absolute;left:0;top:0" /></span>`
+  return html`<span class=${clip ? 'shopbar__rollfx is-clip' : 'shopbar__rollfx'} ref=${ref} style=${stars ? stars.style : undefined} aria-hidden="true"><span class="shopbar__rollunit"></span><span class="shopbar__sweep"></span>${stars
+    ? html`<span class="shopbar__rootfx" ref=${fxRef} style="position:absolute;inset:0"><${ParticleHolder} fx=${stars.fx} still=${still} at=${stars.at} className="shopbar__rootfx-ctrl" style="position:absolute;left:0;top:0" /></span>`
     : html`<span class="shopbar__stars"></span>`}</span>`;
 }
