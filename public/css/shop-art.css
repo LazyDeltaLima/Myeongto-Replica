@@ -479,3 +479,8 @@
 .shopbar.has-shop-iron .lvcard__lvup { position: absolute; z-index: 4; pointer-events: none; isolation: auto; }
 .shopbar.has-shop-iron .lvcard__lvup[hidden] { display: none; }
 .shopbar.has-shop-iron .lvcard__lvup-layer { position: absolute; opacity: 0; }
+/* the card's same-chess light (state_fx_triple, js/ui/shopArt.js ironTriple): over the portrait and name, under the frost
+   and the tier badge, as in the card prefab; each RawImage box clips its sweep, which moves by transform only */
+.shopbar.has-shop-iron .scard__triple { position: absolute; z-index: 2; pointer-events: none; }
+.shopbar.has-shop-iron .scard__triple-layer { position: absolute; overflow: hidden; }
+.shopbar.has-shop-iron .scard__triple-sweep { position: absolute; left: 0; top: 0; width: 100%; opacity: 0; will-change: transform, opacity; }

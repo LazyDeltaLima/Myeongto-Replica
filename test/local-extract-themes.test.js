@@ -84,6 +84,36 @@ print(json.dumps({'raw': T.walk_gameobject(o[1], o, book, 'p')['raw'], 'ext': st
     assert.match(r.ext || '', /a RawImage material in another bundle/);
   });
 
+  test('a RawImage material\'s base texture in another bundle is exported and named, not dropped (the card\'s same-chess sweep)', () => {
+    const r = py(`
+class Ext:
+    def __init__(self, p): self.path = p
+class AF:
+    externals = [Ext('archive:/CAB-aaa/CAB-aaa'), Ext('archive:/CAB-fx/CAB-fx')]
+o = {}
+go(o, 1, 'fx_loop', [2, 3]); rect(o, 2, 1)
+mono(o, 3, 42, {'m_Texture': P(0), 'm_UVRect': {'x': 0, 'y': 0, 'width': 1, 'height': 1}, 'm_Color': {'r': 1, 'g': .58, 'b': 0, 'a': .55}, 'm_Material': P(4)})
+o[4] = Obj(4, 'Material', {'m_Name': 'm_triple_sweep', 'm_SavedProperties': {
+    'm_TexEnvs': [['_BaseTex', {'m_Texture': {'m_FileID': 2, 'm_PathID': 77}, 'm_Scale': {'x': 1, 'y': 0.6}, 'm_Offset': {'x': 0, 'y': -0.41}}]],
+    'm_Floats': [['_Dst', 1.0]], 'm_Colors': []}})
+for v in o.values(): v.assets_file = AF()
+node = T.walk_gameobject(o[1], o, book, 'p')
+seen = dict(node['raw']['material'])
+class FakeExt:
+    def texture(self, ref, dest, done):
+        done[(ref['cab'], ref['pid'])] = {'name': 'img_uifx_sweep_03', 'file': 'sprites/tex_img_uifx_sweep_03.webp', 'w': 256, 'h': 256, 'from': 'fx.ab'}
+        return done[(ref['cab'], ref['pid'])]
+done, tex = {}, {}
+T.resolve_externals({'p': node}, {}, FakeExt(), book, '.', done, tex)
+lost = stops(lambda: T.resolve_externals({'p': {'name': 'x', 'raw': {'material': {'baseExternal': {'cab': 'c', 'pid': '1'}}}}}, {}, FakeExt(), book))
+print(json.dumps({'seen': seen, 'after': node['raw']['material'], 'tex': tex, 'done': len(done), 'lost': lost}))`);
+    assert.deepEqual(r.seen.baseExternal, { cab: 'cab-fx', pid: '77' }, 'the walk names the other bundle\'s texture (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)');
+    assert.deepEqual(r.after, { name: 'm_triple_sweep', fx: 1, blend: 'add', tile: [1, 0.6], offset: [0, -0.41], base: 'img_uifx_sweep_03' });
+    assert.deepEqual(r.tex, { img_uifx_sweep_03: { file: 'sprites/tex_img_uifx_sweep_03.webp', w: 256, h: 256 } });
+    assert.equal(r.done, 1, 'the texture joins the theme\'s own cache, so its manifest entry is written');
+    assert.match(r.lost || '', /nowhere to write it/);
+  });
+
   test('a component type no reader takes stops the walk; CanvasRenderer does not', () => {
     const r = py(`
 o = {}

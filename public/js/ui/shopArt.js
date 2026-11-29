@@ -320,6 +320,117 @@ function buildLevelUp(pack) {
   return { ms: Math.round((Number(clip.len) || 0) * 1000), style, layers };
 }
 
+/** The shop card's same-chess light: its node (the card controller's _repeatedFxNode) and the clip it plays on its own. */
+const IRON_TRIPLE = Object.freeze({ prefab: 'shop/autochess_shop_card_item', path: 'root/panel_main/btn_card/state_fx_triple' });
+/** When the theme's motion is off: the light still at this second of its loop (the sweep in the card's middle). */
+const TRIPLE_STILL_S = 1;
+
+/**
+ * @typedef {{ name: string, style: string, inner: string, frames: Keyframe[], still: { transform: string, opacity: string } }} TripleLayer
+ *   style: the RawImage's box (its flip, its alpha mask, its blend); inner: the base texture's span inside it
+ * @typedef {{ ms: number, style: string, layers: TripleLayer[] }} TripleFx  ms: the loop's length; style: the node's box in the card
+ */
+
+/**
+ * Where a child sits in its parent's box for any anchoring (prefab units, CSS top-left; Unity's y points up).
+ * @param {number[]} parent [w, h] @param {import('./prefab/layout.js').PRect | undefined} rect
+ */
+function rectIn(parent, rect) {
+  const [ax0, ay0] = (rect?.anchors?.min || [0.5, 0.5]).map(Number);
+  const [ax1, ay1] = (rect?.anchors?.max || [0.5, 0.5]).map(Number);
+  const [sw, sh] = (rect?.sizeDelta || [0, 0]).map(Number);
+  const [x, y] = (rect?.anchoredPosition || [0, 0]).map(Number);
+  const [px, py] = (rect?.pivot || [0.5, 0.5]).map(Number);
+  const w = (ax1 - ax0) * parent[0] + sw;
+  const h = (ay1 - ay0) * parent[1] + sh;
+  const pivotX = (ax0 + (ax1 - ax0) * px) * parent[0] + x;
+  const pivotY = (ay0 + (ay1 - ay0) * py) * parent[1] + y;
+  return { left: pivotX - px * w, top: parent[1] - (pivotY + (1 - py) * h), w, h };
+}
+
+/**
+ * The 乌萨斯齐心团 shop card's same-chess light (`state_fx_triple`): the card controller shows its _repeatedFxNode when
+ * the card's chess can combine (`canComb` — every operator; an item whose upgradeNum is under 100) and the player owns
+ * the same chess (`hasSame`: the data center's count of that chessId among the player's own chesses > 0) — 공식 클라에서
+ * 확인; the node loops its own `loop_triple` (2.5 s). One layer per RawImage child with an effect material whose base
+ * texture is a vertical sweep (m_triple_sweep, m_card_triple_outline — img_uifx_sweep_03 of the shared fxcommon bundle,
+ * clamped, tiled 1 × 0.6): the RawImage box (flipped as its scale says, cut by the material's alpha mask frame_outline,
+ * added like the other effect layers — mix-blend screen) holds the texture's span (1 / tile of the box high) as a
+ * luminance mask over the RawImage colour, and the clip's `mat.texture1.offset.y` moves that span with a transform —
+ * a v offset o puts its top (t − 1 + o) of its own height down — and `raw.a` fades it: compositor properties only, as a
+ * loop on up to five cards must be (docs/rules/render.md 「함정」). Left out: the inactive `fx_matte`, the three particle
+ * holders (`fx`, not drawn anywhere in the theme) and the outline material's dissolve (a scrolling noise of fxcommon —
+ * ui/prefab/view.js leaves every dissolve out). Null when the pack lacks the node, its clip or a texture, or the clip
+ * moves something this does not draw.
+ * @param {import('./prefab/view.js').Pack | null | undefined} pack @returns {TripleFx | null}
+ */
+export function ironTriple(pack) {
+  if (!pack) return null;
+  if (!TRIPLE_CACHE.has(pack)) TRIPLE_CACHE.set(pack, buildTriple(pack));
+  return TRIPLE_CACHE.get(pack) || null;
+}
+/** @type {WeakMap<object, TripleFx | null>} */
+const TRIPLE_CACHE = new WeakMap();
+
+/** The tracks ironTriple draws, per RawImage child. */
+const TRIPLE_TRACKS = new Set(['mat.texture1.offset.y', 'raw.a']);
+
+/** ironTriple's work, once per pack. @param {import('./prefab/view.js').Pack} pack @returns {TripleFx | null} */
+function buildTriple(pack) {
+  const doc = pack?.doc;
+  const card = doc?.prefabs?.[IRON_TRIPLE.prefab];
+  const node = findPath(card, IRON_TRIPLE.path);
+  const btn = findPath(card, IRON_TRIPLE.path.replace(/\/[^/]+$/, ''));
+  const clipName = /** @type {{ autoClip?: string }} */ (node || {}).autoClip;
+  const clip = clipName ? doc?.clips?.[clipName] : null;
+  if (!node || !btn || !clip) return null;
+  const size = (node.rect?.sizeDelta || [0, 0]).map(Number);
+  const own = rectIn((btn.rect?.sizeDelta || [0, 0]).map(Number), node.rect);
+  const { frames, tracks } = sampleClip(clip, node);
+  const T = KEYFRAME_TOLERANCE;
+  const len = Number(clip.len) || 0;
+  const stillAt = Math.max(0, Math.min(frames, Math.round((TRIPLE_STILL_S / (len || 1)) * frames)));
+  /** @type {TripleLayer[]} */
+  const layers = [];
+  for (const c of node.children || []) {
+    const tr = tracks.get(c) || {};
+    const raw = /** @type {{ color?: string, material?: LvMaterial } | undefined} */ (c.raw);
+    if (!raw) {
+      // a hidden sprite (fx_matte) and the particle holders: nothing this draws may be moved by the clip
+      if (Object.keys(tr).length && c.active !== false && !c.fx) return null;
+      continue;
+    }
+    if (Object.keys(tr).some((k) => !TRIPLE_TRACKS.has(k))) return null;
+    const m = raw.material;
+    const base = m?.base ? pack.texture(m.base) : '';
+    const mask = m?.mask ? pack.texture(m.mask) : '';
+    const tileY = Number(m?.tile?.[1]) || 1;
+    if (!base || (m?.mask && !mask) || (Number(m?.tile?.[0]) || 1) !== 1 || Number(m?.offset?.[0]) || tileY >= 1 || c.active === false) return null;
+    const box = rectIn(size, c.rect);
+    const [sx, sy] = (/** @type {{ scale?: number[] }} */ (c).scale || [1, 1]).map(Number);
+    const css = [`left:${u(box.left)}`, `top:${u(box.top)}`, `width:${u(box.w)}`, `height:${u(box.h)}`];
+    if (sx !== 1 || sy !== 1) css.push(`transform:scale(${sx},${sy})`);
+    if (mask) css.push(`-webkit-mask:url("${mask}") 0 0 / 100% 100% no-repeat`, `mask:url("${mask}") 0 0 / 100% 100% no-repeat`);
+    if (m?.blend === 'add') css.push('mix-blend-mode:screen');
+    const [r, g, b, a0] = parseHex(raw.color || '#FFFFFF');
+    const inner = [`height:${Number((100 / tileY).toFixed(3))}%`, `background-color:rgb(${r} ${g} ${b})`,
+      `-webkit-mask:url("${base}") 0 0 / 100% 100% no-repeat luminance`, `mask:url("${base}") 0 0 / 100% 100% no-repeat luminance`];
+    const v0 = Number(m?.offset?.[1]) || 0;
+    const vs = tr['mat.texture1.offset.y'] || null;
+    const as = tr['raw.a'] || null;
+    const o = Array.from({ length: frames + 1 }, (_, i) => (vs ? Number(vs[i]) : v0));
+    const a = Array.from({ length: frames + 1 }, (_, i) => Math.max(0, Math.min(1, as ? Number(as[i]) : a0)));
+    const shift = o.map((v) => Number(((tileY - 1 + v) * 100).toFixed(3)));
+    const frame = (/** @type {number} */ i) => ({ offset: i / frames, transform: `translateY(${shift[i]}%)`, opacity: String(Number(a[i].toFixed(4))) });
+    const kept = keptFrames([{ v: a, eps: T.alpha }, { v: o, eps: T.alpha }], frames);
+    const still = { transform: `translateY(${shift[stillAt]}%)`, opacity: String(Number(a[stillAt].toFixed(4))) };
+    layers.push({ name: c.name, style: css.join(';'), inner: inner.join(';'), frames: kept.map(frame), still });
+  }
+  if (!layers.length) return null;
+  const style = [`left:${u(own.left)}`, `top:${u(own.top)}`, `width:${u(own.w)}`, `height:${u(own.h)}`].join(';');
+  return { ms: Math.round(len * 1000), style, layers };
+}
+
 /** A node under a prefab root by its path of names. @param {import('./prefab/layout.js').PNode | undefined} root @param {string} path */
 function findPath(root, path) {
   let n = root;

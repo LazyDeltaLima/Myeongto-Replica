@@ -471,7 +471,28 @@ def _material(tree, objects, what):
     if mat_file or mat_path not in objects:
         raise ThemeError(f'{what} material in another bundle ({mat_file}, {mat_path}): read it as the sprites are '
                          '(Externals)')
-    return uic.material_info(_tree(objects[mat_path], 'material'), lambda p: _object_name(p, objects))
+    mat = _tree(objects[mat_path], 'material')
+    info = uic.material_info(mat, lambda p: _object_name(p, objects))
+    if what == 'a RawImage' and info and info.get('fx'):
+        # a RawImage's light is its material's base texture (and alpha mask): one in another bundle (the shared fxcommon
+        # sweep of the shop card's state_fx_triple) is named by CAB and object here and exported by resolve_externals,
+        # never dropped as uic.material_info drops it
+        envs = uic._saved(mat, 'm_TexEnvs')
+        for slot, key in (('_BaseTex', 'base'), ('_Mask_Tex', 'mask')):
+            env = envs.get(slot) or {}
+            file_id, path_id = _pptr(env.get('m_Texture'))
+            if not (file_id and path_id) or key in info:
+                continue
+            info[f'{key}External'] = {'cab': external_cab(objects, file_id), 'pid': str(path_id)}
+            scale, offset = uic._vec(env.get('m_Scale')), uic._vec(env.get('m_Offset'))
+            if key == 'base':
+                if scale != [1, 1]:
+                    info['tile'] = scale
+                if any(offset):
+                    info['offset'] = offset
+            elif scale != [1, 1]:
+                info['maskTile'] = scale
+    return info
 
 
 def _image_info(tree, objects, book):
@@ -875,6 +896,18 @@ class Externals:
         self.used[ref['cab']] = rel
         return rel, obj
 
+    def texture(self, ref, dest_dir, done):
+        """A Texture2D of another bundle → its {name, file, w, h, from}, written as sprites/tex_<name>.webp. `done` (the
+        theme's own texture cache) keys it by (CAB, object), so its manifest entry is written with the theme's."""
+        key = (ref['cab'], ref['pid'])
+        if key not in done:
+            rel, obj = self.obj(ref, 'Texture2D')
+            tex = obj.read()
+            file = f'sprites/tex_{safe_stem(tex.m_Name)}.webp'
+            _save_raster(tex.image, Path(dest_dir) / Path(file).name)
+            done[key] = {'name': tex.m_Name, 'file': file, 'w': tex.m_Width, 'h': tex.m_Height, 'from': rel}
+        return done[key]
+
     def sprite(self, ref, book):
         key = (ref['cab'], ref['pid'])
         if key not in book.by_ext:
@@ -886,11 +919,25 @@ class Externals:
         return book.by_ext[key]
 
 
-def resolve_externals(prefabs, clips, ext, book):
+def resolve_externals(prefabs, clips, ext, book, dest_dir=None, done=None, textures=None):
     """Swap every reference into another bundle for what it names (Externals): an Image's sprite, a SoftMask's sprite,
-    an Animation's clip, a list's item prefab (by name only: the page builds its own list)."""
+    an Animation's clip, a list's item prefab (by name only: the page builds its own list), a RawImage material's base
+    texture and mask (exported beside the theme's own, named in `textures` as material_textures names them)."""
 
     def walk(node):
+        material = (node.get('raw') or {}).get('material') or {}
+        for key in ('base', 'mask'):
+            ref = material.pop(f'{key}External', None)
+            if ref is None:
+                continue
+            if dest_dir is None or done is None or textures is None:
+                raise ThemeError(f'{node.get("name")}: a RawImage texture in another bundle, but nowhere to write it')
+            tex = ext.texture(ref, dest_dir, done)
+            have = textures.get(tex['name'])
+            if have and have['file'] != tex['file']:
+                raise ThemeError(f'two material textures named {tex["name"]}')
+            textures[tex['name']] = {k: tex[k] for k in ('file', 'w', 'h')}
+            material[key] = tex['name']
         image = node.get('image') or {}
         if isinstance(image.get('external'), dict):
             rec = ext.sprite(image.pop('external'), book)
@@ -970,6 +1017,14 @@ def material_textures(env, objects, dest_dir, book, done):
                 raise ThemeError(f'two material textures named {tex["name"]}')
             out[tex['name']] = {k: tex[k] for k in ('file', 'w', 'h')}
     return dict(sorted(out.items()))
+
+
+def merge_textures(own, external):
+    """The theme's material textures with those of other bundles its RawImages sample (resolve_externals), by name."""
+    for name, rec in external.items():
+        if name in own and own[name]['file'] != rec['file']:
+            raise ThemeError(f'two material textures named {name}')
+    return dict(sorted({**own, **external}.items()))
 
 
 def read_fonts(env, objects, dest_dir, book, done):
@@ -1124,7 +1179,8 @@ def export_theme(theme_id, game, out_root, ffmpeg, cab_index, log=print, table=N
     prefabs = {key: walk_gameobject(go, objects, book, key) for key, go in index_prefabs(env, objects).items()}
     clips = read_clips(env)
     ext = Externals(game, cab_index)
-    resolve_externals(prefabs, clips, ext, book)
+    ext_textures = {}
+    resolve_externals(prefabs, clips, ext, book, sprites, done, ext_textures)
     doc = {
         'spPrefabs': 1,
         'id': theme_id,
@@ -1133,7 +1189,7 @@ def export_theme(theme_id, game, out_root, ffmpeg, cab_index, log=print, table=N
         'hubs': hub_rows(read_hubs(env), theme_id, book.file_of),
         'fonts': read_fonts(env, objects, sprites, book, done),
         'clips': dict(sorted(clips.items())),
-        'textures': material_textures(env, objects, sprites, book, done),
+        'textures': merge_textures(material_textures(env, objects, sprites, book, done), ext_textures),
         'prefabs': prefabs,
     }
     voices = export_voice(bundle_path(game, spec['voice']), tmp / 'voice', ffmpeg)

@@ -5,7 +5,8 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { makePack } from '../../public/js/ui/prefab/view.js';
-import { ironShopVars, shopArt, ironLevelUp } from '../../public/js/ui/shopArt.js';
+import { ironShopVars, shopArt, ironLevelUp, ironTriple } from '../../public/js/ui/shopArt.js';
+import { sameChessLit, ChessCard, ItemCard } from '../../public/js/ui/shopBar.js';
 
 const IRON = new URL('../../public/assets/local/themes/ac_n_iron/prefabs.json', import.meta.url);
 const LOCAL = new URL('../../data/local-assets.json', import.meta.url);
@@ -13,6 +14,36 @@ const CSS = readFileSync(new URL('../../public/css/shop-art.css', import.meta.ur
 
 /** @param {string[]} vars */
 const asMap = (vars) => new Map(vars.map((v) => [v.slice(0, v.indexOf(':')), v.slice(v.indexOf(':') + 1)]));
+
+test('the same-chess light: the player owns that very chess id (board, hand, temp; an item also worn), and an item card only under upgradeNum 100', async () => {
+  const { data } = await import('../../public/js/data.js');
+  const lookup = data.lookup;
+  data.lookup = (/** @type {string} */ k, /** @type {string} */ id) => (k === 'items' ? ({ it_a: { upgradeNum: 2 }, it_x: { upgradeNum: 999 } })[id] : lookup.call(data, k, id));
+  try {
+    const priv = { board: [{ kind: 'chess', id: 'c_a', items: ['it_a'] }], hand: [{ kind: 'chess', id: 'c2_b' }], temp: [{ kind: 'item', id: 'it_x' }] };
+    assert.equal(sameChessLit(priv, 'c_a', 'chess'), true, 'on the board');
+    assert.equal(sameChessLit(priv, 'c2_a', 'chess'), false, 'an elite is another chess id (the client counts by chessId)');
+    assert.equal(sameChessLit(priv, 'c2_b', 'chess'), true, 'in the hand');
+    assert.equal(sameChessLit(priv, 'it_a', 'item'), true, 'worn by an operator');
+    assert.equal(sameChessLit(priv, 'it_x', 'item'), false, 'owned, but its upgradeNum is not under 100 (canComb)');
+    assert.equal(sameChessLit(null, 'c_a', 'chess'), false);
+    // the cards draw the light only then
+    data.lookup = (/** @type {string} */ k, /** @type {string} */ id) => (k === 'chess' ? { chessId: id, name: 'X', tier: 1, bonds: [] } : k === 'items' ? { upgradeNum: 2, name: 'I' } : null);
+    const fx = { ms: 2500, style: '', layers: [] };
+    /** @param {unknown} v @returns {Generator<{ type?: { name?: string }, props?: { children?: unknown } }>} */
+    const walk = function* (v) {
+      if (!v || typeof v !== 'object') return;
+      const n = /** @type {{ type?: { name?: string }, props?: { children?: unknown } }} */ (v);
+      yield n;
+      for (const c of [n.props?.children ?? []].flat()) yield* walk(c);
+    };
+    const lit = (/** @type {unknown} */ card) => [...walk(card)].some((v) => v.type?.name === 'TripleFx');
+    const card = (/** @type {unknown} */ p) => ChessCard({ slot: { id: 'c_a', price: 1 }, idx: 0, priv: /** @type {import('../../public/js/ui/shopBar.js').ShopPriv} */ (p), onBuy() {}, onDetail() {}, triple: fx });
+    assert.equal(lit(card({ board: [{ kind: 'chess', id: 'c_a' }] })), true, 'an operator card of an owned chess');
+    assert.equal(lit(card({ board: [] })), false);
+    assert.equal(lit(ItemCard({ slot: { id: 'it_a', price: 1 }, idx: 0, priv: { hand: [{ kind: 'item', id: 'it_a' }] }, onBuy() {}, onDetail() {}, triple: fx })), true, 'an item card too');
+  } finally { data.lookup = lookup; }
+});
 
 test('a theme pack without the look\'s sprites keeps the default 规程 shop', () => {
   assert.equal(ironShopVars(makePack({}, 'themes/x', { spPrefabs: 1, prefabs: {}, clips: {} })), null);
@@ -102,5 +133,29 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
     }
     assert.equal(ironLevelUp(p), fx, 'built once per pack');
     assert.match(CSS, /\.lvcard__lvup\[hidden\] \{ display: none; \}/, 'idle, the light is hidden and nothing animates');
+  });
+
+  test('the card\'s same-chess light comes from state_fx_triple and its own loop, moved by compositor properties only (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 상점)', () => {
+    const p = pack();
+    const doc = /** @type {{ clips: Record<string, { len: number }> }} */ (/** @type {unknown} */ (p.doc));
+    const fx = ironTriple(p);
+    assert.ok(fx, 'the theme pack draws the light (the sweep texture of fxcommon is in the extract: autochess_themes.py resolve_externals)');
+    assert.equal(fx.ms, Math.round(doc.clips.loop_triple.len * 1000), 'as long as loop_triple');
+    assert.deepEqual(fx.layers.map((l) => l.name), ['fx_loop', 'fx_outline'], 'the hidden fx_matte and the particle holders are left out');
+    for (const l of fx.layers) {
+      assert.match(l.inner, /mask:url\("[^"]*img_uifx_sweep_03[^"]*"\) 0 0 \/ 100% 100% no-repeat luminance/, `${l.name}: the material's base texture as the light`);
+      assert.match(l.inner, /height:166\.667%/, 'the texture spans 1 / 0.6 of the box');
+      assert.match(l.style, /transform:scale\(1,-1\)/, 'the RawImage is flipped (scale y −1)');
+      assert.match(l.style, /mix-blend-mode:screen/);
+      const keys = new Set(l.frames.flatMap((f) => Object.keys(f)));
+      assert.deepEqual([...keys].sort(), ['offset', 'opacity', 'transform'], 'a loop on five cards animates transform and opacity only');
+      assert.equal(l.frames[0].transform, 'translateY(-92.78%)', 'offset.y −0.5278 of a 0.6 tile: (0.6 − 1 − 0.5278) of the span');
+      assert.equal(l.frames[0].opacity, '0', 'it fades in each loop (raw.a)');
+      assert.ok(l.frames.length < 40, `${l.name}: frames the straight line reproduces are dropped (${l.frames.length})`);
+      assert.doesNotMatch(JSON.stringify(l.frames), /var\(/, 'keyframes hold plain values');
+      assert.ok(l.still.transform && Number(l.still.opacity) > 0, 'held still, the sweep shows');
+    }
+    assert.match(fx.layers[1].style, /mask:url\("[^"]*frame_outline[^"]*"\)/, 'the outline is cut by its material mask');
+    assert.equal(ironTriple(p), fx, 'built once per pack');
   });
 });

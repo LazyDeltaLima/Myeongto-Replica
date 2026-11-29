@@ -33,7 +33,7 @@ import { priceTone, mergeProgress, mergeTarget, shopBlockReason, chessLoadout, o
 import { chessPortraitUrl, itemIconUrl, profIconUrl, uiUrl, skillIconUrl, skillRecordIconUrl, moduleTypeIconUrl } from './assetUrls.js';
 import { skinArt, skinPic } from './skins.js';
 import { data } from '../data.js';
-import { shopArt, garrisonMarkUrl, ironLevelUp } from './shopArt.js'; // local patch: the official shop look (css/shop-art.css)
+import { shopArt, garrisonMarkUrl, ironLevelUp, ironTriple } from './shopArt.js'; // local patch: the official shop look (css/shop-art.css)
 import { RollFx } from './shopRollFx.js';
 import { hotkeyLabelOf } from './settings.js';
 import { t } from '../../../shared/i18n.js';
@@ -63,6 +63,50 @@ function PriceHex({ slot, free, poor = false }) {
   // like the original (img_bg_price_not_enough) the price turns grey while the funds don't cover it
   return html`<${HexBadge} value=${price} tone=${poor ? 'dark' : tone} size="md" class=${cx('scard__price', poor && 'is-poor')}
     title=${poor ? t('资金不足') : tone === 'discount' ? t('折扣价（原价 {basePrice}）', { basePrice: slot.basePrice }) : tone === 'premium' ? t('加价（原价 {basePrice}）', { basePrice: slot.basePrice }) : t('价格')} />`;
+}
+
+/**
+ * The official card's same-chess light condition (AutoChessBattleShopCardView: `_repeatedFxNode` = canComb && hasSame,
+ * 공식 클라에서 확인): the player owns a chess of this very id (the data center counts the player's own chesses by
+ * chessId — an elite is another id) on the board, in the hand or the temp area, an item also worn by an operator; and
+ * the card can combine — every operator card, an item card when its upgradeNum is under 100.
+ * @param {ShopPriv | null | undefined} priv @param {string} id @param {'chess' | 'item'} kind
+ */
+export function sameChessLit(priv, id, kind) {
+  if (kind === 'item') {
+    const n = Number(data.lookup('items', id)?.upgradeNum);
+    if (!(Number.isFinite(n) && n < 100)) return false;
+  }
+  for (const area of ['board', 'hand', 'temp']) {
+    const list = priv?.[area];
+    if (!Array.isArray(list)) continue;
+    for (const p of list) {
+      if (!p || typeof p !== 'object') continue;
+      if (p.id === id) return true;
+      if (kind === 'item' && Array.isArray(p.items) && p.items.some((/** @type {unknown} */ it) => it === id || (it && typeof it === 'object' && /** @type {{ id?: unknown }} */ (it).id === id))) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The theme card's same-chess light (shopArt.js ironTriple): its RawImage layers loop with compositor properties only
+ * (transform, opacity); `still` (the theme's motion off, reduce-motion) holds one frame.
+ * @param {{ fx: import('./shopArt.js').TripleFx, still?: boolean }} props
+ */
+function TripleFx({ fx, still = false }) {
+  const ref = useRef(/** @type {HTMLElement | null} */ (null));
+  const frozen = still || reducedMotion();
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || frozen || typeof el.animate !== 'function') return undefined;
+    const runs = [...el.children].map((c, i) => /** @type {HTMLElement | undefined} */ (c.firstElementChild)?.animate(fx.layers[i]?.frames || [], { duration: fx.ms, iterations: Infinity }));
+    return () => runs.forEach((a) => a?.cancel());
+  }, [fx, frozen]);
+  return html`<span class="scard__triple" ref=${ref} aria-hidden="true" style=${fx.style}>
+    ${fx.layers.map((l) => html`<span class="scard__triple-layer" data-layer=${l.name} style=${l.style}><span class="scard__triple-sweep"
+      style=${frozen ? `${l.inner};transform:${l.still.transform};opacity:${l.still.opacity}` : l.inner}></span></span>`)}
+  </span>`;
 }
 
 /** Data lookups (merge progress / target, the loadout; shopBlockReason ignores them — a full hand refuses every purchase). */
@@ -98,9 +142,10 @@ function ArmedTag({ reason, free }) {
  * Operator card (shop and merge reward). `armed`: first tap done (second tap = `onBuy(idx)`).
  * @param {{ slot: ShopSlot, idx: number, priv: ShopPriv | null | undefined, frozen?: boolean, reason?: string | null,
  *   free?: boolean, armed?: boolean, onTap?: ((idx: number) => void) | null, onBuy: (idx: number) => void,
- *   onDetail: OnDetail, offBonds?: Set<string> | null }} props
+ *   onDetail: OnDetail, offBonds?: Set<string> | null, triple?: import('./shopArt.js').TripleFx | null, tripleStill?: boolean }} props
+ *   triple: the theme's same-chess light (shown when sameChessLit), tripleStill: held still
  */
-export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free = false, armed = false, onTap = null, onBuy, onDetail, offBonds = null }) {
+export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free = false, armed = false, onTap = null, onBuy, onDetail, offBonds = null, triple = null, tripleStill = false }) {
   const c0 = data.lookup('chess', slot.id);
   // 0.2.0 自选编队: a DIY slot the player filled is its operator (shared/diy.js, the pick of m.private.diy)
   const diyData = { chess: data.get('chess'), backups: data.get('backups') };
@@ -151,6 +196,7 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
         <span>${c?.subProfessionName || ''}</span>
       </span>
     </span>
+    ${triple && sameChessLit(priv, slot.id, 'chess') ? html`<${TripleFx} fx=${triple} still=${tripleStill} />` : null}
     ${willMerge ? html`<span class="scard__mergetag" title=${hint}>${t('可晋升')}</span>` : null}
     ${frozen ? html`<span class="scard__ice" aria-hidden="true"><${Icon} name="snow" /></span>` : null}
     ${armed ? html`<${ArmedTag} reason=${reason} free=${free} />` : null}
@@ -179,9 +225,10 @@ function SkillBadge({ chess, lo, standIn = false }) {
 /**
  * Item card (the bar's item slot): the same two taps as an operator card.
  * @param {{ slot: ShopSlot, idx: number, frozen?: boolean, reason?: string | null, free?: boolean, armed?: boolean,
- *   onTap?: ((idx: number) => void) | null, onBuy: (idx: number) => void, onDetail: OnDetail }} props
+ *   onTap?: ((idx: number) => void) | null, onBuy: (idx: number) => void, onDetail: OnDetail, priv?: ShopPriv | null,
+ *   triple?: import('./shopArt.js').TripleFx | null, tripleStill?: boolean }} props  triple: as ChessCard's
  */
-export function ItemCard({ slot, idx, frozen = false, reason = null, free = false, armed = false, onTap = null, onBuy, onDetail }) {
+export function ItemCard({ slot, idx, frozen = false, reason = null, free = false, armed = false, onTap = null, onBuy, onDetail, priv = null, triple = null, tripleStill = false }) {
   const it = data.lookup('items', slot.id);
   const m = data.get('assets');
   const disabled = !!reason;
@@ -200,6 +247,7 @@ export function ItemCard({ slot, idx, frozen = false, reason = null, free = fals
       <span class="scard__name">${it?.name || slot.id}</span>
       <span class="scard__idesc"><${RichText} text=${it?.descRaw || it?.desc || ''} /></span>
     </span>
+    ${triple && sameChessLit(priv, slot.id, 'item') ? html`<${TripleFx} fx=${triple} still=${tripleStill} />` : null}
     ${frozen ? html`<span class="scard__ice" aria-hidden="true"><${Icon} name="snow" /></span>` : null}
     ${armed ? html`<${ArmedTag} reason=${reason} free=${free} />` : null}
   </button>`;
@@ -468,6 +516,8 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
   const art = shopArt(theme); // the official sprites (shopArt.js, css/shop-art.css)
   // the theme's level-up light (shopArt.js ironLevelUp), only when its sprites dress the bar and its motion is on
   const lvFx = theme && !themeStill && art.cls.includes('has-shop-iron') ? ironLevelUp(theme) : null; // cached per pack
+  // the card's same-chess light (shopArt.js ironTriple): a state of the card, so it stays (still) with the motion off
+  const triple = theme && art.cls.includes('has-shop-iron') ? ironTriple(theme) : null; // cached per pack
   const hk = { refresh: hotkeyLabelOf('refresh'), freeze: hotkeyLabelOf('freeze') }; // the player's keys (设置 → 快捷键)
   return html`<section class=${cx('shopbar', frozen && 'is-frozen', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed', art.cls)} style=${art.style} ref=${barRef} aria-label=${t('调度中心')}>
     <div class="shopbar__tools">
@@ -496,12 +546,14 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
             if (s.sold) return html`<${SoldCard} key=${`is${i}`} item=${true} />`;
             const reason = shopBlockReason('buy', { priv, editable, slot: s, ...LOOKUPS });
             return html`<${ItemCard} key=${`i${i}:${s.id}`} slot=${s} idx=${i} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${showDetail} reason=${reason}
+              priv=${priv} triple=${triple} tripleStill=${themeStill}
               armed=${armed === armKey('i', i, s)} onTap=${editable ? (/** @type {number} */ idx) => tapCard('i', idx, s, 'item', reason, onBuy) : null} />`;
           }
           if (!s) return html`<${EmptyCard} key=${`e${i}`} />`;
           if (s.sold) return html`<${SoldCard} key=${`s${i}`} />`;
           const reason = shopBlockReason('buy', { priv, editable, slot: s, ...LOOKUPS });
           return html`<${ChessCard} key=${`c${i}:${s.id}`} slot=${s} idx=${i} priv=${priv} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${showDetail} offBonds=${offBonds}
+              triple=${triple} tripleStill=${themeStill}
               reason=${reason} armed=${armed === armKey('c', i, s)} onTap=${editable ? (/** @type {number} */ idx) => tapCard('c', idx, s, 'chess', reason, onBuy) : null} />`;
         })}
       </div>`}
