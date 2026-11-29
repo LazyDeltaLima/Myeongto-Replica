@@ -317,6 +317,14 @@ describe('规程 HUD bindings', () => {
     assert.equal(neg(margin.t), pad.t, '.gtop__clock--pf takes back .gtop\'s top padding (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 자리)');
     assert.equal(neg(margin.r), pad.r, '.gtop__clock--pf takes back .gtop\'s right padding (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 자리)');
   });
+
+  test('the default theme\'s hand countdown hangs from the same corner: .gtop\'s padding is taken back (has-hud-cd)', () => {
+    const strip = (/** @type {string} */ x) => x.replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = strip(readFileSync(new URL('../../public/css/hud-art.css', import.meta.url), 'utf8'));
+    const m = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find((r) => r[1].split(',').map((x) => x.trim()).includes('.gm.has-hud-art.has-hud-cd .gtop__clock'));
+    assert.ok(m, 'hud-art.css moves .gtop__clock under has-hud-cd (docs/rules/ui.md 「정비 화면 HUD」 카운트다운 자리)');
+    assert.match(m[2], /margin:\s*-\.2rem\s+-\.3rem\s+0\s+0/, 'it takes back .gtop\'s top .2rem and right .3rem padding');
+  });
 });
 
 describe('clip playback and banners', () => {

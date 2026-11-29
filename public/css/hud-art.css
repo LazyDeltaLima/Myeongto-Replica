@@ -269,6 +269,10 @@
    gauge bar_solid (24×63) over bar_shadow (33×71) in #00ffc4, #ef5510 in the last seconds (_colGreen / _colOrange),
    and the pulsing light at the right edge (light_green #187d65, 2 s; light_orange #b94d22, 0.5 s — [추정] a soft
    ellipse: the light's material is not extracted). Upstream's 5 gauge steps stay (each lit step shows its slice). ---- */
+/* the countdown's corner: the official default theme's panel_countdown (180×100, anchor (1, 1)) sits on the page's top right
+   corner (the holder fills the page) — .gtop's padding (.2rem top, .3rem right, screens/game.css) taken back, as
+   css/prefab-theme.css does for the theme countdown (.gtop__clock--pf). */
+.gm.has-hud-art.has-hud-cd .gtop__clock { margin: -.2rem -.3rem 0 0; }
 .gm.has-hud-art.has-hud-cd .gtop__right .countdown { position: relative; isolation: isolate; align-items: center; gap: calc(var(--u) * 6); }
 .gm.has-hud-art.has-hud-cd .gtop__right .countdown::before {
   content: ''; position: absolute; z-index: -1; right: calc(var(--u) * -120); top: 50%; width: calc(var(--u) * 344); height: calc(var(--u) * 265);
