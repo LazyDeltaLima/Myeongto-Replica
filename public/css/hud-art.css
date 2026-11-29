@@ -265,18 +265,42 @@
 .gm.has-hud-art.has-hud-fold .gm__bonds .bonds-toggle[aria-expanded="false"]::before { opacity: .5; transform: translate(-50%, calc(-50% - var(--u) * 8)); }
 .gm.has-hud-art.has-hud-fold .gm__bonds .bonds-toggle[aria-expanded="false"]::after { transform: translate(-50%, calc(-50% - var(--u) * 2)); }
 
-/* ---- countdown (auto_chess_countdown_view, `has-hud-cd`): the `countdown` label sprite (70×21) under the number, the
-   gauge bar_solid (24×63) over bar_shadow (33×71) in #00ffc4, #ef5510 in the last seconds (_colGreen / _colOrange),
-   and the pulsing light at the right edge (light_green #187d65, 2 s; light_orange #b94d22, 0.5 s — [추정] a soft
-   ellipse: the light's material is not extracted). Upstream's 5 gauge steps stay (each lit step shows its slice). ---- */
+/* ---- countdown (auto_chess_countdown_view, `has-hud-cd`): the `countdown` label sprite (70×21), the gauge bar_solid
+   (24×63) over bar_shadow in #00ffc4, #ef5510 in the last seconds (_colGreen / _colOrange), and the pulsing light at the
+   right (light_green #187d65, 2 s; light_orange #b94d22, 0.5 s — [추정·자료 없음: a soft ellipse, the light's material
+   notice_glow_light_add is not extracted]). Upstream's 5 gauge steps stay (each lit step shows its slice). ---- */
 /* the countdown's corner: the official default theme's panel_countdown (180×100, anchor (1, 1)) sits on the page's top right
    corner (the holder fills the page) — .gtop's padding (.2rem top, .3rem right, screens/game.css) taken back, as
    css/prefab-theme.css does for the theme countdown (.gtop__clock--pf). */
 .gm.has-hud-art.has-hud-cd .gtop__clock { margin: -.2rem -.3rem 0 0; }
-.gm.has-hud-art.has-hud-cd .gtop__right .countdown { position: relative; isolation: isolate; align-items: center; gap: calc(var(--u) * 6); }
+/* the clock row does not push what follows: the official ready button (panel_prep_ready multi_ref, its frame 161×57 from
+   77.9 under the corner) hangs from the corner too, so the row is as tall as that less the column's gap; a solo pause
+   button goes left of the countdown box instead of pushing it off the corner */
+.gm.has-hud-art.has-hud-cd .gtop__clock:not(.gtop__clock--pf) { height: calc(var(--u) * 77.9 - .1rem); }
+.gm.has-hud-art.has-hud-cd .gtop__clock:not(.gtop__clock--pf) .pausebtn { order: -1; }
+/* the box (180×100, its top right on the corner) and every part where the prefab puts it, from the content centre C
+   (--cd-x / --cd-y from the box's top left). 盟约 (EN battle page): the view goes into panel_container (166.56×102.96,
+   its top right 22.4 right of and 12.3 above the corner), so C = the view's centre = (−67.6, 37.7) from the corner;
+   规程's default theme ac_n_initial (`has-hud-cd-skin`): the view fills panel_countdown and its parts sit in panel_timer,
+   6 above the centre, so C = (−90, 44). From C: text_count_down's right edge 3.2 right, its line centred 10 under C
+   (the bitmap auto_chess_num_font: 32×68 cells, the ink 48 tall from 5 under the cell top — our seven segments 48 tall,
+   their box 50 with the svg's margin, from 20 above C — [추정·엔진: the cell centred on the line, as ui/prefab/view.js
+   BitmapText]); desc 70×21 centred at C + (−31.9, 41.8); countdown_slider 24×73 centred at C + (20.81, 6.1) — its Fill
+   (bar_solid 24×63) centred in it, its Background (bar_shadow) stretched to 32×74.13 and 7.89 lower; the lights
+   344.85×265.77 centred at C + (113.6, 0). */
+.gm.has-hud-art.has-hud-cd .gtop__right .countdown {
+  --cd-x: calc(var(--u) * 112.4); --cd-y: calc(var(--u) * 37.7);
+  position: relative; isolation: isolate; display: block; flex: none; width: calc(var(--u) * 180); height: calc(var(--u) * 100);
+}
+.gm.has-hud-art.has-hud-cd.has-hud-cd-skin .gtop__right .countdown { --cd-x: calc(var(--u) * 90); --cd-y: calc(var(--u) * 44); }
+.gm.has-hud-art.has-hud-cd .gtop__right .countdown__main { display: contents; }
+.gm.has-hud-art.has-hud-cd .gtop__right .countdown .seg {
+  --seg-h: calc(var(--u) * 50); position: absolute; right: calc(100% - var(--cd-x) - var(--u) * 3.2); top: calc(var(--cd-y) - var(--u) * 20);
+}
 .gm.has-hud-art.has-hud-cd .gtop__right .countdown::before {
-  content: ''; position: absolute; z-index: -1; right: calc(var(--u) * -120); top: 50%; width: calc(var(--u) * 344); height: calc(var(--u) * 265);
-  transform: translateY(-50%); pointer-events: none; mix-blend-mode: screen;
+  content: ''; position: absolute; z-index: -1; left: calc(var(--cd-x) + var(--u) * 113.6); top: var(--cd-y);
+  width: calc(var(--u) * 344.85); height: calc(var(--u) * 265.77);
+  transform: translate(-50%, -50%); pointer-events: none; mix-blend-mode: screen;
   background: radial-gradient(closest-side, rgba(24, 125, 101, .55), rgba(24, 125, 101, 0)); animation: ha-cd-light 2s ease-in-out infinite alternate;
 }
 .gm.has-hud-art.has-hud-cd .gtop__right .countdown.is-warn::before {
@@ -284,14 +308,16 @@
 }
 @keyframes ha-cd-light { from { opacity: .25; } to { opacity: 1; } }
 .gm.has-hud-art.has-hud-cd .gtop__right .countdown__label {
-  width: calc(var(--u) * 70); height: calc(var(--u) * 21); margin-top: calc(var(--u) * 2); font-size: 0; color: transparent;
+  position: absolute; left: calc(var(--cd-x) - var(--u) * (31.9 + 35)); top: calc(var(--cd-y) + var(--u) * (41.8 - 10.5));
+  width: calc(var(--u) * 70); height: calc(var(--u) * 21); margin: 0; font-size: 0; color: transparent;
   background: var(--ha-cd-label) center / 100% 100% no-repeat;
 }
 .gm.has-hud-art.has-hud-cd .gtop__right .countdown__gauge {
-  position: relative; width: calc(var(--u) * 24); height: calc(var(--u) * 63); justify-content: flex-start; gap: 0;
+  position: absolute; left: calc(var(--cd-x) + var(--u) * (20.81 - 12)); top: calc(var(--cd-y) + var(--u) * (6.1 - 31.5));
+  width: calc(var(--u) * 24); height: calc(var(--u) * 63); justify-content: flex-start; gap: 0;
 }
 .gm.has-hud-art.has-hud-cd .gtop__right .countdown__gauge::before {
-  content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: calc(var(--u) * 33); height: calc(var(--u) * 71);
+  content: ''; position: absolute; z-index: -1; left: 50%; top: calc(50% + var(--u) * 7.89); width: calc(var(--u) * 32); height: calc(var(--u) * 74.13);
   transform: translate(-50%, -50%); background: var(--ha-cd-shadow) center / 100% 100% no-repeat;
 }
 .gm.has-hud-art.has-hud-cd .gtop__right .countdown__gauge i { height: 20%; background: none; box-shadow: none; }

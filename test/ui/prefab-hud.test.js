@@ -325,6 +325,34 @@ describe('规程 HUD bindings', () => {
     assert.ok(m, 'hud-art.css moves .gtop__clock under has-hud-cd (docs/rules/ui.md 「정비 화면 HUD」 카운트다운 자리)');
     assert.match(m[2], /margin:\s*-\.2rem\s+-\.3rem\s+0\s+0/, 'it takes back .gtop\'s top .2rem and right .3rem padding');
   });
+
+  test('the default theme\'s hand countdown lays its parts out as the official view does (has-hud-cd, has-hud-cd-skin)', () => {
+    const strip = (/** @type {string} */ x) => x.replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = strip(readFileSync(new URL('../../public/css/hud-art.css', import.meta.url), 'utf8'));
+    const rule = (/** @type {string} */ sel) => {
+      const m = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find((r) => r[1].split(',').map((x) => x.trim()).includes(sel));
+      assert.ok(m, `hud-art.css has ${sel} (docs/rules/ui.md 「정비 화면 HUD」 카운트다운 상자 안)`);
+      return m[2].replace(/\s+/g, ' ');
+    };
+    const why = 'docs/rules/ui.md 「정비 화면 HUD」 카운트다운 상자 안';
+    const box = rule('.gm.has-hud-art.has-hud-cd .gtop__right .countdown');
+    assert.match(box, /width: calc\(var\(--u\) \* 180\); height: calc\(var\(--u\) \* 100\)/, `the view's 180×100 box (${why})`);
+    // 盟约: the EN battle page's panel_container puts the view's top right 22.4 right of the corner, its centre 37.7 down
+    assert.match(box, /--cd-x: calc\(var\(--u\) \* 112\.4\); --cd-y: calc\(var\(--u\) \* 37\.7\)/, `盟约's content centre (${why})`);
+    // 规程 ac_n_initial: the view fills panel_countdown, the parts sit in panel_timer 6 above its centre
+    assert.match(rule('.gm.has-hud-art.has-hud-cd.has-hud-cd-skin .gtop__right .countdown'), /--cd-x: calc\(var\(--u\) \* 90\); --cd-y: calc\(var\(--u\) \* 44\)/,
+      `规程's panel_timer centre (${why})`);
+    assert.match(rule('.gm.has-hud-art.has-hud-cd .gtop__right .countdown__label'), /left: calc\(var\(--cd-x\) - var\(--u\) \* \(31\.9 \+ 35\)\); top: calc\(var\(--cd-y\) \+ var\(--u\) \* \(41\.8 - 10\.5\)\)/,
+      `desc 70×21 centred at C + (−31.9, 41.8) (${why})`);
+    assert.match(rule('.gm.has-hud-art.has-hud-cd .gtop__right .countdown__gauge'), /left: calc\(var\(--cd-x\) \+ var\(--u\) \* \(20\.81 - 12\)\); top: calc\(var\(--cd-y\) \+ var\(--u\) \* \(6\.1 - 31\.5\)\)/,
+      `the Fill 24×63 centred at C + (20.81, 6.1) (${why})`);
+    assert.match(rule('.gm.has-hud-art.has-hud-cd .gtop__right .countdown .seg'), /right: calc\(100% - var\(--cd-x\) - var\(--u\) \* 3\.2\)/, `the numerals end 3.2 right of C (${why})`);
+    assert.match(rule('.gm.has-hud-art.has-hud-cd .gtop__right .countdown::before'), /left: calc\(var\(--cd-x\) \+ var\(--u\) \* 113\.6\); top: var\(--cd-y\)/, `the lights at C + (113.6, 0) (${why})`);
+    assert.match(rule('.gm.has-hud-art.has-hud-cd .gtop__clock:not(.gtop__clock--pf) .pausebtn'), /order: -1/, `a pause button does not push the countdown off the corner (${why})`);
+    assert.match(rule('.gm.has-hud-art.has-hud-cd .gtop__clock:not(.gtop__clock--pf)'), /height: calc\(var\(--u\) \* 77\.9 - \.1rem\)/, `the ready frame from 77.9 under the corner (${why})`);
+    const art = readFileSync(new URL('../../public/js/ui/hudArt.js', import.meta.url), 'utf8');
+    assert.match(art, /uiUrl\(m, 'seasonSkin\/countdown'\) && 'has-hud-cd-skin'/, `ui/hudArt.js marks a season with its own default theme (${why})`);
+  });
 });
 
 describe('clip playback and banners', () => {

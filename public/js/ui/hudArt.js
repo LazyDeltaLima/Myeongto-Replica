@@ -159,6 +159,8 @@ export function hudArt() {
   const cls = ['has-hud-art',
     uiUrl(m, 'hudPanel/btn_open') && uiUrl(m, 'hudPanel/btn_open_arrow') && uiUrl(m, 'hudPanel/btn_close') && 'has-hud-fold',
     CD.every((k) => have.has(k)) && 'has-hud-cd',
+    // a later season's default UI theme (规程 ac_n_initial: its countdown parts sit in panel_timer, css/hud-art.css)
+    CD.every((k) => have.has(k)) && uiUrl(m, 'seasonSkin/countdown') && 'has-hud-cd-skin',
     TEAM.every((k) => have.has(k)) && 'has-hud-team',
     READY.every((k) => have.has(k)) && 'has-hud-ready',
     CARD.every((k) => have.has(k)) && 'has-hud-card'].filter(Boolean).join(' ');
