@@ -25,6 +25,7 @@ import { data, localAsset } from '../data.js';
 import { uiUrl } from './assetUrls.js';
 import { sampleClip, keptFrames, KEYFRAME_TOLERANCE } from './prefab/player.js';
 import { parseHex, tintFilter } from './prefab/color.js';
+import { particleHolder } from './prefab/particles.js';
 
 /** CSS variable → web manifest ui key (`shopPanel/…`, `shopCard/…`). */
 const WEB = Object.freeze({
@@ -331,7 +332,8 @@ const TRIPLE_STILL_S = 1;
 /**
  * @typedef {{ name: string, style: string, inner: string, frames: Keyframe[], still: { transform: string, opacity: string } }} TripleLayer
  *   style: the RawImage's box (its flip, its alpha mask, its blend); inner: the base texture's span inside it
- * @typedef {{ ms: number, style: string, layers: TripleLayer[] }} TripleFx  ms: the loop's length; style: the node's box in the card
+ * @typedef {{ ms: number, style: string, layers: TripleLayer[], particles: import('./prefab/particles.js').ParticleFx | null }} TripleFx
+ *   ms: the loop's length; style: the node's box in the card; particles: its UIParticle holder (`particle_ctrl`), placed in that box
  */
 
 /**
@@ -361,10 +363,11 @@ function rectIn(parent, rect) {
  * added like the other effect layers — mix-blend screen) holds the texture's span (1 / tile of the box high) as a
  * luminance mask over the RawImage colour, and the clip's `mat.texture1.offset.y` moves that span with a transform —
  * a v offset o puts its top (t − 1 + o) of its own height down — and `raw.a` fades it: compositor properties only, as a
- * loop on up to five cards must be (docs/rules/render.md 「함정」). Left out: the inactive `fx_matte`, the three particle
- * holders (`fx`, not drawn anywhere in the theme) and the outline material's dissolve (a scrolling noise of fxcommon —
- * ui/prefab/view.js leaves every dissolve out). Null when the pack lacks the node, its clip or a texture, or the clip
- * moves something this does not draw.
+ * loop on up to five cards must be (docs/rules/render.md 「함정」). Over them the UIParticle holder `particle_ctrl` and
+ * its three systems (`particle_1`–`_3`: rising sparks and twinkling stars, ui/prefab/particles.js — slots looping
+ * transform and opacity only, null when none can be drawn). Left out: the inactive `fx_matte` and the outline material's
+ * dissolve (a scrolling noise of fxcommon — ui/prefab/view.js leaves every dissolve out). Null when the pack lacks the
+ * node, its clip or a texture, or the clip moves something this does not draw.
  * @param {import('./prefab/view.js').Pack | null | undefined} pack @returns {TripleFx | null}
  */
 export function ironTriple(pack) {
@@ -431,7 +434,12 @@ function buildTriple(pack) {
   }
   if (!layers.length) return null;
   const style = [`left:${u(own.left)}`, `top:${u(own.top)}`, `width:${u(own.w)}`, `height:${u(own.h)}`].join(';');
-  return { ms: Math.round(len * 1000), style, layers };
+  // the particles: the holder's box in the node's, its systems in it
+  const holder = (node.children || []).find((c) => c.active !== false && /** @type {{ uiParticle?: unknown }} */ (c).uiParticle);
+  const fx = holder ? particleHolder(pack, /** @type {import('./prefab/particles.js').PsNode} */ (/** @type {unknown} */ (holder)), { len: u }) : null;
+  const at = holder && fx?.layers.length ? rectIn(size, holder.rect) : null;
+  const particles = fx && at ? { ...fx, style: `position:absolute;left:${u(at.left)};top:${u(at.top)};${fx.style}` } : null;
+  return { ms: Math.round(len * 1000), style, layers, particles };
 }
 
 /** A node under a prefab root by its path of names. @param {import('./prefab/layout.js').PNode | undefined} root @param {string} path */

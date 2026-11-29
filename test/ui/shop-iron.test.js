@@ -158,6 +158,22 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
       assert.ok(l.still.transform && Number(l.still.opacity) > 0, 'held still, the sweep shows');
     }
     assert.match(fx.layers[1].style, /mask:url\("[^"]*frame_outline[^"]*"\)/, 'the outline is cut by its material mask');
+    // its particles (particle_ctrl): every system drawn, the stars (render order 0) under the sparks, all added
+    const pf = fx.particles;
+    assert.ok(pf, 'the UIParticle holder particle_ctrl is drawn (ui/prefab/particles.js)');
+    assert.deepEqual(pf.skipped, [], 'nothing of the card\'s three systems is left out');
+    const names = pf.layers.flatMap((l) => l.slots.map((s) => s.name));
+    assert.deepEqual([...new Set(names)], ['particle_3', 'particle_1', 'particle_2'], 'render order, then the hierarchy');
+    assert.deepEqual(['particle_1', 'particle_2', 'particle_3'].map((n) => names.filter((x) => x === n).length), [3, 10, 2],
+      'full systems: their max (3, 10); the stars under their max: two alive at once');
+    assert.equal(pf.layers.length, 1, 'one screen blend for all three added materials');
+    assert.match(pf.style, /left:calc\(var\(--u\) \* 28\);top:calc\(var\(--u\) \* 101\.2\)/, 'the holder 39 above the light\'s bottom centre');
+    for (const s of pf.layers[0].slots) {
+      assert.match(s.style, s.name === 'particle_3' ? /img_uifx_star_4/ : /uifx_particle_point_1/, `${s.name}: its material texture`);
+      assert.deepEqual([...new Set(s.frames.flatMap((f) => Object.keys(f)))].sort(), ['offset', 'opacity', 'transform']);
+      assert.ok(s.delay <= 0, 'prewarmed');
+    }
+    assert.ok(pf.layers[0].slots.filter((s) => s.name === 'particle_2').every((s) => s.fixed), 'particle_2 has a fixed seed: the same on every card');
     assert.equal(ironTriple(p), fx, 'built once per pack');
   });
 });

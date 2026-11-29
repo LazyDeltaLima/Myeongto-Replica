@@ -35,6 +35,7 @@ import { skinArt, skinPic } from './skins.js';
 import { data } from '../data.js';
 import { shopArt, garrisonMarkUrl, ironLevelUp, ironTriple } from './shopArt.js'; // local patch: the official shop look (css/shop-art.css)
 import { RollFx } from './shopRollFx.js';
+import { ParticleHolder } from './prefab/particles.js';
 import { hotkeyLabelOf } from './settings.js';
 import { t } from '../../../shared/i18n.js';
 import { onRefreshBusy } from './gameActions.js';
@@ -90,22 +91,25 @@ export function sameChessLit(priv, id, kind) {
 }
 
 /**
- * The theme card's same-chess light (shopArt.js ironTriple): its RawImage layers loop with compositor properties only
- * (transform, opacity); `still` (the theme's motion off, reduce-motion) holds one frame.
- * @param {{ fx: import('./shopArt.js').TripleFx, still?: boolean }} props
+ * The theme card's same-chess light (shopArt.js ironTriple): its RawImage layers and its particles loop with compositor
+ * properties only (transform, opacity); `still` (the theme's motion off, reduce-motion) holds one frame. `idx`, the card's
+ * slot, moves the particles of a system without a fixed seed, as each official card's system draws its own random.
+ * @param {{ fx: import('./shopArt.js').TripleFx, still?: boolean, idx?: number }} props
  */
-function TripleFx({ fx, still = false }) {
+function TripleFx({ fx, still = false, idx = 0 }) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
   const frozen = still || reducedMotion();
   useEffect(() => {
     const el = ref.current;
     if (!el || frozen || typeof el.animate !== 'function') return undefined;
-    const runs = [...el.children].map((c, i) => /** @type {HTMLElement | undefined} */ (c.firstElementChild)?.animate(fx.layers[i]?.frames || [], { duration: fx.ms, iterations: Infinity }));
+    // the RawImage layers come first; the particle holder after them runs its own slots (ParticleHolder)
+    const runs = fx.layers.map((l, i) => /** @type {HTMLElement | undefined} */ (el.children[i]?.firstElementChild)?.animate(l.frames, { duration: fx.ms, iterations: Infinity }));
     return () => runs.forEach((a) => a?.cancel());
   }, [fx, frozen]);
   return html`<span class="scard__triple" ref=${ref} aria-hidden="true" style=${fx.style}>
     ${fx.layers.map((l) => html`<span class="scard__triple-layer" data-layer=${l.name} style=${l.style}><span class="scard__triple-sweep"
       style=${frozen ? `${l.inner};transform:${l.still.transform};opacity:${l.still.opacity}` : l.inner}></span></span>`)}
+    ${fx.particles ? html`<${ParticleHolder} fx=${fx.particles} still=${frozen} phase=${(idx * 0.618034) % 1} className="scard__triple-fx" />` : null}
   </span>`;
 }
 
@@ -196,7 +200,7 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
         <span>${c?.subProfessionName || ''}</span>
       </span>
     </span>
-    ${triple && sameChessLit(priv, slot.id, 'chess') ? html`<${TripleFx} fx=${triple} still=${tripleStill} />` : null}
+    ${triple && sameChessLit(priv, slot.id, 'chess') ? html`<${TripleFx} fx=${triple} still=${tripleStill} idx=${idx} />` : null}
     ${willMerge ? html`<span class="scard__mergetag" title=${hint}>${t('可晋升')}</span>` : null}
     ${frozen ? html`<span class="scard__ice" aria-hidden="true"><${Icon} name="snow" /></span>` : null}
     ${armed ? html`<${ArmedTag} reason=${reason} free=${free} />` : null}
@@ -247,7 +251,7 @@ export function ItemCard({ slot, idx, frozen = false, reason = null, free = fals
       <span class="scard__name">${it?.name || slot.id}</span>
       <span class="scard__idesc"><${RichText} text=${it?.descRaw || it?.desc || ''} /></span>
     </span>
-    ${triple && sameChessLit(priv, slot.id, 'item') ? html`<${TripleFx} fx=${triple} still=${tripleStill} />` : null}
+    ${triple && sameChessLit(priv, slot.id, 'item') ? html`<${TripleFx} fx=${triple} still=${tripleStill} idx=${idx} />` : null}
     ${frozen ? html`<span class="scard__ice" aria-hidden="true"><${Icon} name="snow" /></span>` : null}
     ${armed ? html`<${ArmedTag} reason=${reason} free=${free} />` : null}
   </button>`;

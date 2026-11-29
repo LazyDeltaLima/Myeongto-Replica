@@ -484,3 +484,6 @@
 .shopbar.has-shop-iron .scard__triple { position: absolute; z-index: 2; pointer-events: none; }
 .shopbar.has-shop-iron .scard__triple-layer { position: absolute; overflow: hidden; }
 .shopbar.has-shop-iron .scard__triple-sweep { position: absolute; left: 0; top: 0; width: 100%; opacity: 0; will-change: transform, opacity; }
+/* its particles (particle_ctrl, js/ui/prefab/particles.js): the holder's box, blend and slots are inline; the sparks rise
+   past the RawImage boxes, so the holder does not clip */
+.shopbar.has-shop-iron .scard__triple-fx { overflow: visible; }
