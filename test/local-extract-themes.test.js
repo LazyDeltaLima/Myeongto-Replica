@@ -125,6 +125,40 @@ print(json.dumps({'bad': bad, 'ok': T.walk_gameobject(o[1], o, book, 'p')['name'
     assert.equal(r.ok, 'root');
   });
 
+  test('a ParticleSystem is read by the effect extractor\'s reader with its material\'s texture; a module it never saw stops', () => {
+    const r = py(`
+import copy
+mods = {m: {'enabled': False} for m in ('ShapeModule', 'EmissionModule', 'SizeModule', 'RotationModule', 'ColorModule', 'UVModule',
+        'VelocityModule', 'ForceModule', 'ClampVelocityModule', 'NoiseModule', 'TrailModule', 'SubModule')}
+mm = lambda v: {'minMaxState': 0, 'scalar': v}
+col = {'minMaxState': 0, 'maxColor': {'r': 1, 'g': 1, 'b': 1, 'a': 1}}
+ps = {'lengthInSec': 5, 'looping': 1, 'prewarm': 1, 'startDelay': mm(0), 'simulationSpeed': 1, 'scalingMode': 1, 'autoRandomSeed': 1,
+      'InitialModule': {'enabled': True, 'startLifetime': mm(3), 'startSpeed': mm(0.05), 'startColor': col, 'startSize': mm(0.1),
+                        'startRotation': mm(0), 'maxNumParticles': 3, 'gravityModifier': mm(0)}, **copy.deepcopy(mods)}
+ps['EmissionModule'] = {'enabled': True, 'rateOverTime': mm(3), 'm_Bursts': [], 'm_BurstCount': 0}
+o = {}
+go(o, 1, 'particle_1', [2, 3, 4]); rect(o, 2, 1)
+o[3] = Obj(3, 'ParticleSystem', ps)
+o[4] = Obj(4, 'ParticleSystemRenderer', {'m_RenderMode': 0, 'm_Materials': [P(5)], 'm_Pivot': {'x': 0, 'y': 0, 'z': 0}})
+o[5] = Obj(5, 'Material', {'m_Name': 'm_particle_point', 'm_SavedProperties': {'m_TexEnvs': [['_MainTex', {'m_Texture': P(6),
+    'm_Scale': {'x': 1, 'y': 1}, 'm_Offset': {'x': 0, 'y': 0}}]], 'm_Floats': [['_DstBlend', 1]], 'm_Colors': []}})
+o[6] = Obj(6, 'Texture2D', {'m_Name': 'uifx_particle_point_1'})
+fx = T.walk_gameobject(o[1], o, book, 'p')['fx']
+ps['TrailModule']['enabled'] = True
+trail = stops(lambda: T.walk_gameobject(o[1], o, book, 'p'))
+ps['TrailModule']['enabled'] = False
+del o[4]; o[1]._tree['m_Component'] = [{'component': P(2)}, {'component': P(3)}]
+alone = stops(lambda: T.walk_gameobject(o[1], o, book, 'p'))
+print(json.dumps({'fx': fx, 'trail': trail, 'alone': alone}))`);
+    assert.equal(r.fx.max, 3);
+    assert.deepEqual(r.fx.rate, { m: 0, s: 3 });
+    assert.equal(r.fx.prewarm, true);
+    assert.deepEqual(r.fx.render.mat, { name: 'm_particle_point', blend: 'add', tex: 'uifx_particle_point_1' },
+      'the billboard\'s material: its _MainTex by name and its additive blend');
+    assert.match(r.trail || '', /TrailModule/, 'a module the theme reader does not list stops (PS_MODULES)');
+    assert.match(r.alone || '', /without its renderer/);
+  });
+
   test('layout groups, tweens and clip curves of an unknown script stop instead of being guessed', () => {
     const r = py(`
 lg = {'m_ChildAlignment': 4, 'm_Spacing': 2, 'm_Padding': {}}
@@ -263,6 +297,27 @@ describe('the extracted 乌萨斯齐心团 theme', { skip: !group && 'no themes/
       assert.ok(group[f], `${f} listed in data/local-assets.json`);
       assert.ok(existsSync(path.join(dir, f)), `${f} on disk`);
     }
+  });
+
+  test('particles: every UIParticle holder\'s systems carry the effect reader\'s record and an extracted texture', () => {
+    const systems = [];
+    const holders = [];
+    const walk = (n, at) => {
+      if (n.uiParticle) holders.push(`${at}/${n.name}`);
+      if (n.fx) systems.push([`${at}/${n.name}`, n.fx]);
+      (n.children || []).forEach((c) => walk(c, `${at}/${n.name}`));
+    };
+    for (const [k, root] of Object.entries(doc.prefabs)) walk(root, k);
+    assert.deepEqual([holders.length, systems.length], [5, 11], 'the client\'s 5 UIParticle holders and 11 ParticleSystems (countdown ×2, round start, shop card, shop panel)');
+    for (const [at, fx] of systems) {
+      assert.equal(typeof fx.dur, 'number', `${at}: dur`);
+      assert.ok(fx.life && fx.render, `${at}: life and render`);
+      if (fx.render.mode === 5) continue;
+      const tex = fx.render.mat?.tex;
+      assert.ok(tex && doc.textures[tex], `${at}: its texture ${tex} in textures`);
+    }
+    const card = systems.filter(([at]) => at.includes('state_fx_triple/particle_ctrl/particle_'));
+    assert.deepEqual(card.map(([, fx]) => fx.max), [3, 10, 5], 'the card\'s three emitters: 3, 10 and 5 particles at most');
   });
 
   test('skin_config slots: the theme lends 连胜 / 首领伤害 / drag-to-sell / the outer countdown from ac_n_initial', () => {

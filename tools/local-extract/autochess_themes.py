@@ -27,7 +27,9 @@ newer copy in PersistentData/Bundles, a hot update, wins over StreamingAssets/AB
                                CanvasGroup alpha, Image (sprite, its file, type, colour, fill, 9-slice, material),
                                Text (size, colour, alignment, bitmap font, best fit), RawImage, layout groups, fitters,
                                layout elements, masks, sliders, status drivers, tweens, colour groups, Spine graphics,
-                               particles (fx: 1, not drawn), the Animation's clips and every other script's references
+                               particles (fx: fx_extract.particle_system's record of the node's ParticleSystem, its
+                               material's texture in `textures`; uiParticle: the Coffee UIParticle that draws them —
+                               not drawn on the page yet), the Animation's clips and every other script's references
                                into the prefab (node ids, ui_components.py controller)
                              - clips: every legacy AnimationClip of the bundle and those its prefabs take from another
                                (ui_components.clip_info)
@@ -78,6 +80,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from client_path import ROOT, ensure_extract_env, client_data_cn  # noqa: E402
 import ui_components as uic  # noqa: E402
+import fx_extract  # noqa: E402
 
 THEME_SUB = 'themes'
 THEMES = {
@@ -495,6 +498,57 @@ def _material(tree, objects, what):
     return info
 
 
+# ParticleSystem: read by the effect extractor's own reader (fx_extract.particle_system — the format the field effect
+# player plays, so a theme's particles and an operator's are one format); the theme stops on a module that reader does
+# not take or the theme's systems never switched on before, so a new one is looked at, never dropped
+PS_MODULES = frozenset({'InitialModule', 'ShapeModule', 'EmissionModule', 'SizeModule', 'ColorModule', 'NoiseModule',
+                        'VelocityModule', 'ClampVelocityModule'})
+PS_RENDER = {0: 'billboard', 5: 'none'}  # ParticleSystemRenderMode: Billboard, None (a holder that draws nothing)
+
+
+def particle_system(ps, psr, objects):
+    """A ParticleSystem + its renderer → the node's `fx`: fx_extract.particle_system's record with render.mat = the
+    material (name, blend, its _MainTex — tex, or texExternal {cab, pid} for resolve_externals). ThemeError on a module,
+    render mode or material this does not know."""
+    on = sorted(k for k, v in ps.items() if k.endswith('Module') and isinstance(v, dict) and v.get('enabled'))
+    unknown = sorted(set(on) - PS_MODULES)
+    if unknown:
+        raise ThemeError(f'ParticleSystem modules {unknown} switched on (PS_MODULES, with the page reading them)')
+    if int(psr.get('m_RenderMode', -1)) not in PS_RENDER:
+        raise ThemeError(f'ParticleSystemRenderer mode {psr.get("m_RenderMode")}')
+    mat = particle_material(psr, objects) if PS_RENDER[int(psr['m_RenderMode'])] != 'none' else None
+    out = fx_extract.particle_system(ps, psr, mat, None)
+    if not ps.get('autoRandomSeed'):
+        out['seed'] = int(ps.get('randomSeed') or 0)
+    return out
+
+
+def particle_material(tree, objects):
+    """A billboard renderer's one material of this bundle → {name, blend?, tint?, tex | texExternal}."""
+    mats = [m for m in tree.get('m_Materials') or [] if _pptr(m)[1]]
+    if len(mats) != 1 or _pptr(mats[0])[0] or _pptr(mats[0])[1] not in objects:
+        raise ThemeError(f'ParticleSystemRenderer materials {mats} (one of this bundle expected)')
+    mat = _tree(objects[_pptr(mats[0])[1]], 'particle material')
+    info = uic.material_info(mat, lambda p: _object_name(p, objects))
+    material = {'name': info.get('name')}
+    if info.get('blend'):
+        material['blend'] = info['blend']
+    env = uic._saved(mat, 'm_TexEnvs').get('_MainTex') or {}
+    file_id, path_id = _pptr(env.get('m_Texture'))
+    if not path_id:
+        raise ThemeError(f'particle material {material["name"]}: no _MainTex')
+    if uic._vec(env.get('m_Scale')) != [1, 1] or any(uic._vec(env.get('m_Offset'))):
+        raise ThemeError(f'particle material {material["name"]}: a tiled or offset _MainTex')
+    if file_id:
+        material['texExternal'] = {'cab': external_cab(objects, file_id), 'pid': str(path_id)}
+    else:
+        material['tex'] = _object_name(env.get('m_Texture'), objects)
+    tint = uic._saved(mat, 'm_Colors').get('_Color')
+    if tint and color_hex(tint) != '#FFFFFF':
+        material['tint'] = color_hex(tint)
+    return material
+
+
 def _image_info(tree, objects, book):
     """An Image (m_Sprite + m_Type): type, colour, fill, material, and the sprite with its own file (by the sprite object,
     so two sprites of one name keep their own pictures). None when the component is no Image."""
@@ -617,7 +671,8 @@ def _ui_component(node, ctree, script_id, ref, name_of, sprite_ref, objects=None
             node[key] = value
             return True
     if uic.is_particles(ctree):
-        node['fx'] = 1
+        # Coffee UIParticle: draws the listed systems (its own and its children's, each node's `fx`) into the canvas
+        node['uiParticle'] = {'scale': [num(ctree['_scale3D'].get(a, 1)) for a in 'xyz']}
         return True
     value = uic.color_group(ctree, ref)
     if value is not None:
@@ -689,6 +744,7 @@ def walk_gameobject(obj, objects, book, where, seen=None, depth=0, ctx=None):
         raise ThemeError(f'a script points at a {obj.type.name} where a sprite was expected')
 
     transform = None
+    particles = {}
     for entry in tree.get('m_Component') or []:
         cobj = _local(objects, entry.get('component') if isinstance(entry, dict) and 'component' in entry else entry,
                       f'{here} component')
@@ -716,7 +772,9 @@ def walk_gameobject(obj, objects, book, where, seen=None, depth=0, ctx=None):
                     if auto:
                         node['autoClip'] = auto
             elif typ in ('ParticleSystem', 'ParticleSystemRenderer'):
-                node['fx'] = 1
+                if typ in particles:
+                    raise ThemeError(f'two {typ}s')
+                particles[typ] = ctree
             elif typ != 'MonoBehaviour':
                 raise ThemeError(f'component type {typ} (PLAIN_TYPES or a reader)')
             elif 'image' not in node and (image := _image_info(ctree, objects, book)) is not None:
@@ -737,6 +795,13 @@ def walk_gameobject(obj, objects, book, where, seen=None, depth=0, ctx=None):
             raise ThemeError(f'{here}: {err}') from err
     if transform is None:
         raise ThemeError(f'{here}: no transform')
+    if particles:
+        if len(particles) != 2:
+            raise ThemeError(f'{here}: a ParticleSystem without its renderer (or the reverse)')
+        try:
+            node['fx'] = particle_system(particles['ParticleSystem'], particles['ParticleSystemRenderer'], objects)
+        except ThemeError as err:
+            raise ThemeError(f'{here}: {err}') from err
     if 'm_SizeDelta' in transform or 'm_AnchorMin' in transform:
         node['rect'] = {
             'anchors': {'min': _vec2(transform.get('m_AnchorMin')), 'max': _vec2(transform.get('m_AnchorMax'))},
@@ -925,6 +990,16 @@ def resolve_externals(prefabs, clips, ext, book, dest_dir=None, done=None, textu
     texture and mask (exported beside the theme's own, named in `textures` as material_textures names them)."""
 
     def walk(node):
+        pmat = ((node.get('fx') or {}).get('render') or {}).get('mat') or {}
+        if 'texExternal' in pmat:
+            if dest_dir is None or done is None or textures is None:
+                raise ThemeError(f'{node.get("name")}: a particle texture in another bundle, but nowhere to write it')
+            tex = ext.texture(pmat.pop('texExternal'), dest_dir, done)
+            have = textures.get(tex['name'])
+            if have and have['file'] != tex['file']:
+                raise ThemeError(f'two material textures named {tex["name"]}')
+            textures[tex['name']] = {k: tex[k] for k in ('file', 'w', 'h')}
+            pmat['tex'] = tex['name']
         material = (node.get('raw') or {}).get('material') or {}
         for key in ('base', 'mask'):
             ref = material.pop(f'{key}External', None)

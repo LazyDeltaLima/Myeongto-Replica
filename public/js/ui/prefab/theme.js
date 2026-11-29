@@ -69,7 +69,8 @@ export const PREFAB_FIELDS = Object.freeze({
   node: Object.freeze({
     name: true, id: true, rect: true, children: true, active: true, alpha: true, scale: true, rot: true, image: true, text: true,
     mask: true, layout: true, fit: true, element: true, slider: true, status: true, scripts: true, tweens: true, autoClip: true,
-    fx: 'a particle holder (UIParticle): not drawn, its place kept',
+    fx: 'a ParticleSystem (the effect extractor\'s record and its texture): not drawn yet, its place kept',
+    uiParticle: 'the UIParticle that draws its own and its children\'s ParticleSystems (`fx`): not drawn yet',
     clips: 'the Animation component\'s clip list: what plays comes from the status drivers, the controllers\' clip fields and autoClip',
     colorGroup: 'a button\'s press / hover colour group: our button\'s own :hover / :active styles stand in',
     softMask: 'the shop card portrait\'s soft mask (root_char): css/shop-art.css draws it as the portrait\'s mask (ui/shopArt.js --sa-card-mask)',
