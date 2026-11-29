@@ -14,6 +14,9 @@ import { clipPeak, scriptAnim, bannerText, packBanners } from '../../public/js/u
 import { OFFICIAL_THEMES, matchTheme, themeAssetUrl, unknownPrefabFields, DRAWN_PREFABS, packSlot } from '../../public/js/ui/prefab/theme.js';
 import { tintFilter, tintSteps } from '../../public/js/ui/prefab/color.js';
 import { sanitizeSettings, DEFAULT_SETTINGS } from '../../public/js/ui/gameLogic/settings.js';
+import { pauseAvailable } from '../../public/js/ui/matchStatus.js';
+import { PauseButton } from '../../public/js/ui/hud.js';
+import { PHASE } from '../../shared/constants.js';
 
 const R = (size, pos = [0, 0], extra = {}) => ({ anchors: { min: [0.5, 0.5], max: [0.5, 0.5] }, pivot: [0.5, 0.5], sizeDelta: size, anchoredPosition: pos, ...extra });
 /** child box by name, depth-first */
@@ -318,6 +321,24 @@ describe('规程 HUD bindings', () => {
     assert.equal(neg(margin.r), pad.r, '.gtop__clock--pf takes back .gtop\'s right padding (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 자리)');
   });
 
+  test('a solo pause button takes the ready face\'s place under the theme countdown, which keeps the corner', () => {
+    // the pause button came after the countdown in .gtop__clock--pf and pushed it off the corner by the button's width;
+    // the row's flex item is the button's tooltip anchor, so a rule on .pausebtn itself does nothing
+    const why = 'docs/rules/ui.md 「우르수스 단결단 테마 HUD」 카운트다운 상자 안';
+    const root = PauseButton({ paused: false, onToggle() {} });
+    assert.equal(root.props.class, 'pausebtn-anchor', `the row's flex item is the tooltip anchor .pausebtn-anchor (${why})`);
+    const css = readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const m = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find((r) => r[1].split(',').map((x) => x.trim()).includes('.gtop__clock--pf > .pausebtn-anchor'));
+    assert.ok(m, `prefab-theme.css places .gtop__clock--pf > .pausebtn-anchor (${why})`);
+    const sel = m[1].split(',').map((x) => x.trim());
+    assert.ok(sel.includes('.readywrap.readywrap--pf'), `the same rule as the ready face's (${why})`);
+    assert.match(m[2], /position:\s*absolute;\s*left:\s*var\(--pf-rx, 0\);\s*top:\s*var\(--pf-ry, 100%\)/, `out of the row, at the ready face's offset (${why})`);
+    // the slot is free: the pause button (battle phases) and the ready face (PREP) never show together
+    const pub = (/** @type {string} */ phase) => ({ phase });
+    assert.equal(pauseAvailable(pub(PHASE.PREP), { solo: true }), false, 'no pause button in PREP, where the ready face sits on the countdown');
+    assert.equal(pauseAvailable(pub(PHASE.COMBAT), { solo: true }), true, 'the pause button shows in a solo battle');
+  });
+
   test('the 机变 pick\'s countdown hangs from the choice screen\'s top right corner, outside the title row', () => {
     const css = readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const rule = (css.match(/\.spov > \.spov__clock--pf\s*\{([^}]*)\}/) || [])[1] || '';
@@ -359,7 +380,7 @@ describe('规程 HUD bindings', () => {
       `the Fill 24×63 centred at C + (20.81, 6.1) (${why})`);
     assert.match(rule('.gm.has-hud-art.has-hud-cd .gtop__right .countdown .seg'), /right: calc\(100% - var\(--cd-x\) - var\(--u\) \* 3\.2\)/, `the numerals end 3.2 right of C (${why})`);
     assert.match(rule('.gm.has-hud-art.has-hud-cd .gtop__right .countdown::before'), /left: calc\(var\(--cd-x\) \+ var\(--u\) \* 113\.6\); top: var\(--cd-y\)/, `the lights at C + (113.6, 0) (${why})`);
-    assert.match(rule('.gm.has-hud-art.has-hud-cd .gtop__clock:not(.gtop__clock--pf) .pausebtn'), /order: -1/, `a pause button does not push the countdown off the corner (${why})`);
+    assert.match(rule('.gm.has-hud-art.has-hud-cd .gtop__clock:not(.gtop__clock--pf) > .pausebtn-anchor'), /order: -1/, `a pause button does not push the countdown off the corner (${why})`);
     assert.match(rule('.gm.has-hud-art.has-hud-cd .gtop__clock:not(.gtop__clock--pf)'), /height: calc\(var\(--u\) \* 77\.9 - \.1rem\)/, `the ready frame from 77.9 under the corner (${why})`);
     const art = readFileSync(new URL('../../public/js/ui/hudArt.js', import.meta.url), 'utf8');
     assert.match(art, /uiUrl\(m, 'seasonSkin\/countdown'\) && 'has-hud-cd-skin'/, `ui/hudArt.js marks a season with its own default theme (${why})`);

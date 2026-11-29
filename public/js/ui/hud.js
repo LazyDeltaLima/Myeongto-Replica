@@ -400,13 +400,14 @@ function PauseGlyph() {
 }
 
 /**
- * Solo pause / resume control (g.pause): pressed while paused.
+ * Solo pause / resume control (g.pause): pressed while paused. Its tooltip anchor (`.pausebtn-anchor`) is what the top
+ * bar's clock row lays out, so a rule that places the button in that row names the anchor.
  * @param {{ paused: boolean, busy?: boolean, onToggle: () => void }} props
  */
 export function PauseButton({ paused, busy = false, onToggle }) {
   const label = paused ? t('继续作战') : t('暂停');
   const key = hotkeyLabelOf('pause'); // the pause key (Space unless rebound: 设置 → 快捷键)
-  return html`<${Tooltip} text=${paused ? t('继续作战（{key}）', { key }) : t('暂停作战（{key}）', { key })} placement="bottom">
+  return html`<${Tooltip} class="pausebtn-anchor" text=${paused ? t('继续作战（{key}）', { key }) : t('暂停作战（{key}）', { key })} placement="bottom">
     <button type="button" class=${cx('pausebtn', 'tapx', paused && 'is-on', busy && 'is-busy')} aria-pressed=${paused ? 'true' : 'false'}
         aria-label=${label} disabled=${busy} data-testid="pause" onClick=${() => onToggle?.()}>
       ${paused ? html`<${Icon} name="play" class="pausebtn__glyph" />` : html`<${PauseGlyph} />`}

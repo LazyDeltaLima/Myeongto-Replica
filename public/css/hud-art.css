@@ -275,9 +275,9 @@
 .gm.has-hud-art.has-hud-cd .gtop__clock { margin: -.2rem -.3rem 0 0; }
 /* the clock row does not push what follows: the official ready button (panel_prep_ready multi_ref, its frame 161×57 from
    77.9 under the corner) hangs from the corner too, so the row is as tall as that less the column's gap; a solo pause
-   button goes left of the countdown box instead of pushing it off the corner */
+   button goes left of the countdown box instead of pushing it off the corner (the row's flex item is its tooltip anchor) */
 .gm.has-hud-art.has-hud-cd .gtop__clock:not(.gtop__clock--pf) { height: calc(var(--u) * 77.9 - .1rem); }
-.gm.has-hud-art.has-hud-cd .gtop__clock:not(.gtop__clock--pf) .pausebtn { order: -1; }
+.gm.has-hud-art.has-hud-cd .gtop__clock:not(.gtop__clock--pf) > .pausebtn-anchor { order: -1; }
 /* the box (180×100, its top right on the corner) and every part where the prefab puts it, from the content centre C
    (--cd-x / --cd-y from the box's top left). 盟约 (EN battle page): the view goes into panel_container (166.56×102.96,
    its top right 22.4 right of and 12.3 above the corner), so C = the view's centre = (−67.6, 37.7) from the corner;
