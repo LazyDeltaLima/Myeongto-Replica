@@ -2,10 +2,10 @@
 // "若消耗已部署至作战区的干员，则发送至作战区对应位置"; server PlayerState._mergeChess / board.js mergeTile):
 //   * gameLogic.mergeTarget mirrors the server: the tile of the deployed copy that deploys first (row desc, col asc)
 //     when gaining one more copy completes a merge, null when it completes none or no copy is deployed (the hand)
-//   * the shop card's 可晋升 tag says where the elite goes; ShopBar reports the armed card (armedSlotOf → onArm) so the
+//   * the detail card the first tap opens says where the elite goes; ShopBar reports the armed card (armedSlotOf → onArm) so the
 //     game screen lights that tile (screens/game.js MERGE_HL)
 //   * the server and client agree on the target for real merges (the engine's elite lands on mergeTarget's tile)
-//   * an elite card never merges (server completesChessMerge): mergeProgress reports 0 copies, so no pips / tag / tile
+//   * an elite card never merges (server completesChessMerge): mergeProgress reports 0 copies, so no hint / tile
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -104,13 +104,45 @@ describe('gameLogic.mergeTarget (mirror of server board.js mergeTile)', () => {
   });
 });
 
-describe('shop bar: the merge tag and the armed card', () => {
-  test('the 可晋升 tag says where the elite goes (the board copy\'s place / the hand)', () => {
+// The official shop card (AutoChessBattleShopCardView, both themes' autochess_shop_card_item) has no node for an owned-copies
+// row, a 可晋升 tag or a FREE badge: the same chess shows by the card's light alone, the price by the cost view (공식 클라에서
+// 확인, maintainer decision 2026-11-29; docs/rules/ui.md 「상점 화면」 상점 카드 칩).
+const NOT_OFFICIAL = ['scard__pips', 'scard__mergetag', 'scard__free'];
+const CHIP_MSG = 'the official shop card has no owned-copies row, 可晋升 tag or FREE badge (docs/rules/ui.md 「상점 화면」 상점 카드 칩)';
+// the card's nodes with its price component drawn too (PriceHex is a plain function: no hooks)
+function* cardNodes(v) {
+  for (const n of walk(v)) {
+    yield n;
+    if (typeof n.type === 'function' && n.type.name === 'PriceHex') yield* walk(n.type(n.props));
+  }
+}
+
+describe('shop bar: the card chips and the armed card', () => {
+  test('a merge-completing card carries no chip the official card lacks; where the elite goes stays in the detail card', () => {
     const slot = { kind: 'chess', id: A, price: 1, basePrice: 1 };
-    const tagOf = (priv) => [...walk(ChessCard({ slot, idx: 0, priv, onBuy() {}, onDetail() {} }))].find((v) => hasClass(v, 'scard__mergetag'));
-    assert.equal(tagOf({ board: [onBoard(A, 10, 4)], hand: [inHand(A, 2)] })?.props.title, '精锐干员将出现在作战区原位置');
-    assert.equal(tagOf({ board: [], hand: [inHand(A, 1), inHand(A, 2)] })?.props.title, '精锐干员将进入整备区');
-    assert.equal(tagOf({ board: [], hand: [inHand(A, 1)] }), undefined, 'no tag before the merge');
+    for (const priv of [{ board: [onBoard(A, 10, 4)], hand: [inHand(A, 2)] }, { board: [], hand: [inHand(A, 1), inHand(A, 2)] }, { board: [], hand: [inHand(A, 1)] }]) {
+      const card = ChessCard({ slot, idx: 0, priv, onBuy() {}, onDetail() {} });
+      const nodes = [...cardNodes(card)];
+      assert.deepEqual(NOT_OFFICIAL.filter((c) => nodes.some((v) => hasClass(v, c))), [], CHIP_MSG);
+    }
+    assert.equal(mergeHint({ board: [onBoard(A, 10, 4)], hand: [inHand(A, 2)] }, A), '精锐干员将出现在作战区原位置');
+  });
+  test('a pick-one offer\'s card shows its price 0 in the cost hexagon, coloured as a discount (the cost view has no free state)', () => {
+    const card = ChessCard({ slot: { kind: 'chess', id: A, price: 0 }, idx: 0, priv: { board: [], hand: [] }, free: true, onBuy() {}, onDetail() {} });
+    const nodes = [...cardNodes(card)];
+    assert.deepEqual(NOT_OFFICIAL.filter((c) => nodes.some((v) => hasClass(v, c))), [], CHIP_MSG);
+    const price = nodes.find((v) => hasClass(v, 'scard__price'));
+    assert.ok(price, 'the price hexagon is drawn (AutoChessBattleShopCostView.Render(price, coins))');
+    assert.equal(price.props.value, 0);
+    assert.equal(price.props.tone, 'discount', 'CalcPriceColor: a price under the purchase price takes discountColor');
+    assert.equal(price.props.title, '价格', 'no 原价 without a base price');
+  });
+  test('the shop CSS styles none of those chips (game-shop.css, shop-art.css)', () => {
+    for (const f of ['public/css/screens/game-shop.css', 'public/css/shop-art.css']) {
+      const css = read(f);
+      assert.deepEqual(NOT_OFFICIAL.filter((c) => css.includes(`.${c}`)), [], `${f}: ${CHIP_MSG}`);
+      assert.doesNotMatch(css, /\.scard\.is-merge\b/, `${f}: no merge glow on the card either — ${CHIP_MSG}`);
+    }
   });
   test('touch shows no title: the detail card the first tap opens says where the elite goes (QA 6b)', async () => {
     await data.loadAll('chess', 'garrisons', 'assets', 'bonds', 'items');
@@ -133,16 +165,14 @@ describe('shop bar: the merge tag and the armed card', () => {
     assert.ok(text.includes('可晋升：') && text.includes('精锐干员将出现在作战区原位置'), text);
     assert.ok(!ChessDetail({ chess: r.chess, piece: null, editable: false, bonds: [], loadout: null }).some((b) => b.key === 'merge'), 'no hint, no line');
   });
-  test('an elite card never merges (server completesChessMerge refuses isGolden): no pips, no tag, no target tile', () => {
+  test('an elite card never merges (server completesChessMerge refuses isGolden): no merge hint, no target tile', () => {
     const E = golden(A);
     const priv = { board: [onBoard(A, 10, 4, 'UP')], hand: [inHand(A, 2)] };
     assert.equal(mergeProgress(priv, A, getChess).copies, 2);
     assert.equal(mergeProgress(priv, E, getChess).copies, 0);
     assert.equal(mergeTarget(priv, E, getChess), null);
     const card = ChessCard({ slot: { kind: 'chess', id: E, price: 3, basePrice: 3 }, idx: 0, priv, onBuy() {}, onDetail() {} });
-    const nodes = [...walk(card)];
-    assert.equal(nodes.find((v) => hasClass(v, 'scard__mergetag')), undefined, 'no 可晋升 tag');
-    assert.equal(nodes.find((v) => hasClass(v, 'scard__pips')), undefined, 'no 已拥有 pips');
+    assert.equal(mergeHint(priv, E), null, 'no 可晋升 line');
     assert.ok(!hasClass(card, 'is-merge'));
     // the normal card in the same state still merges onto the deployed copy's tile
     assert.deepEqual(mergeTarget(priv, A, getChess), { row: 10, col: 4, dir: 'UP' });

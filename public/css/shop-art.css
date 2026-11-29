@@ -86,6 +86,9 @@
 .shopbar.has-shop-cost :is(.scard__price, .lvcard__price, .toolbtn--amber .hex) { min-width: calc(var(--u) * 44); width: auto !important; padding: 0 calc(var(--u) * 9); box-sizing: border-box; }
 .shopbar.has-shop-cost :is(.scard__price.is-poor, .lvcard__price.hex--dark, .toolbtn--amber .hex--dark) { background-image: var(--sa-cost-grey); }
 .shopbar.has-shop-cost :is(.scard__price.is-poor, .lvcard__price.hex--dark, .toolbtn--amber .hex--dark) .hex__value { color: #c0c5c3; }
+/* a card's price under / over the chess's purchase price (CalcPriceColor: constData discountColor / premiumColor, shopArt.js) */
+.shopbar.has-shop-cost .scard__price.hex--discount .hex__value { color: var(--sa-price-discount); }
+.shopbar.has-shop-cost .scard__price.hex--premium .hex__value { color: var(--sa-price-premium); }
 
 /* ---- operator / item card (autochess_shop_card_item 158×176) ---- */
 .shopbar.has-shop-art .scard {
@@ -113,7 +116,6 @@
 .shopbar.has-shop-art .scard__top { z-index: 4; left: calc(var(--u) * 8); right: calc(var(--u) * 8); top: calc(var(--u) * 9); }
 .shopbar.has-shop-art .scard__top .tier { width: calc(var(--u) * 29); height: calc(var(--u) * 29); }
 .shopbar.has-shop-art .scard__price { top: calc(var(--u) * -12); }
-.shopbar.has-shop-art .scard__free { top: calc(var(--u) * -10); }
 /* bottom: bonds (rows 154×18, icon 22 #b8b8b8, 14 px #b7b7b7) above the name bar (prof icon 16 + name 16 px) */
 .shopbar.has-shop-art .scard__body {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 0;
@@ -133,7 +135,6 @@
 .shopbar.has-shop-art .scard__prof { width: calc(var(--u) * 16); height: calc(var(--u) * 16); opacity: .9; filter: brightness(0) invert(1); }
 /* the loadout's skill icon (upstream, DESIGN §16): bottom-right, just above the name bar (maintainer 2026-10-06) */
 .shopbar.has-shop-art .scard__skill { top: auto; right: calc(var(--u) * 6); bottom: calc(var(--u) * 31); width: calc(var(--u) * 28); height: calc(var(--u) * 28); z-index: 3; }
-.shopbar.has-shop-art .scard__mergetag { top: calc(var(--u) * 42); }
 /* not affordable / not editable: the prefab's disable_matte (#5b5b5b99) */
 .shopbar.has-shop-art .scard.is-disabled:not(.is-armed)::after, .shopbar.has-shop-art.is-locked .scard:not(.scard--sold)::after {
   content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: rgba(91, 91, 91, .6); mix-blend-mode: multiply;
@@ -348,7 +349,6 @@
 .shopbar.has-shop-iron .scard__top .tier--5 { --sa-tier: var(--sa-tier5); }
 .shopbar.has-shop-iron .scard__top .tier--6 { --sa-tier: var(--sa-tier6); }
 .shopbar.has-shop-iron .scard__price { left: calc(50% + var(--u) * 35); top: calc(var(--u) * -2.9); }
-.shopbar.has-shop-iron .scard__free { left: calc(50% + var(--u) * 35); top: calc(var(--u) * -1); }
 /* root_name 7 higher than the default theme's (32 above the bottom, its text 2 up): the name in chessNameColor 39 from the
    left, the 22-unit profession icon centred 18 from it; the bond rows (bond_list, as the default theme) in bondColor */
 .shopbar.has-shop-iron .scard__body { padding-bottom: calc(var(--u) * 22); }

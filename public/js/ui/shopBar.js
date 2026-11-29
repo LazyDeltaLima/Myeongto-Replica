@@ -56,14 +56,19 @@ const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ')
  *   buy: (idx: number) => void) => void} TapCard  the bar's two-tap handler of a card
  */
 
-/** @param {{ slot: ShopSlot, free?: boolean, poor?: boolean }} props */
-function PriceHex({ slot, free, poor = false }) {
+/**
+ * The card's price: the official card (AutoChessBattleShopCardView) always renders its cost view
+ * (AutoChessBattleShopCostView.Render(price, coins): the number and the enough / not-enough toggle, 공식 클라에서 확인) —
+ * it has no free state, so a pick-one offer's card shows its price 0 in the same hexagon, coloured as a discount
+ * (shopArt.js PRICE_COLOURS; docs/rules/ui.md 「상점 화면」).
+ * @param {{ slot: ShopSlot, poor?: boolean }} props
+ */
+function PriceHex({ slot, poor = false }) {
   const tone = priceTone(slot);
   const price = Number(slot?.price) || 0;
-  if (free || price === 0) return html`<span class="scard__free">FREE</span>`;
   // like the original (img_bg_price_not_enough) the price turns grey while the funds don't cover it
   return html`<${HexBadge} value=${price} tone=${poor ? 'dark' : tone} size="md" class=${cx('scard__price', poor && 'is-poor')}
-    title=${poor ? t('资金不足') : tone === 'discount' ? t('折扣价（原价 {basePrice}）', { basePrice: slot.basePrice }) : tone === 'premium' ? t('加价（原价 {basePrice}）', { basePrice: slot.basePrice }) : t('价格')} />`;
+    title=${poor ? t('资金不足') : !Number.isFinite(Number(slot.basePrice)) ? t('价格') : tone === 'discount' ? t('折扣价（原价 {basePrice}）', { basePrice: slot.basePrice }) : tone === 'premium' ? t('加价（原价 {basePrice}）', { basePrice: slot.basePrice }) : t('价格')} />`;
 }
 
 /**
@@ -117,8 +122,9 @@ function TripleFx({ fx, still = false, idx = 0 }) {
 const LOOKUPS = { getChess: (/** @type {string} */ id) => data.lookup('chess', id), getItem: (/** @type {string} */ id) => data.lookup('items', id) };
 
 /**
- * Where a merge-completing buy sends the elite (DESIGN §20.11), null when the card completes no merge: the 可晋升 tag's
- * title, and a line of the detail card the first tap opens — a touch screen never shows a title (QA 6b).
+ * Where a merge-completing buy sends the elite (DESIGN §20.11), null when the card completes no merge: a line of the
+ * detail card the first tap opens. The card itself carries no merge chip — the official card prefab has none, the same
+ * chess shows by the card's light alone (TripleFx; docs/rules/ui.md 「상점 화면」).
  * @param {ShopPriv | null | undefined} priv @param {string} chessId
  */
 export function mergeHint(priv, chessId) {
@@ -162,7 +168,6 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
   // the operator in this browser's chosen skin (its portrait; ui/skins.js skinPic — the default one without the skin data)
   const sk = skinArt();
   const tier = c?.tier ?? 1;
-  const prog = mergeProgress(priv, slot.id, (id) => data.lookup('chess', id));
   const hint = mergeHint(priv, slot.id);
   const willMerge = !!hint;
   const bonds = Array.isArray(c?.bonds) ? c.bonds : [];
@@ -179,10 +184,7 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
     <${Img} src=${(c && skinPic(c, 'portrait', sk, { own: true })) || chessPortraitUrl(m, c)} class="scard__art" />
     <span class="scard__top">
       <${TierChip} tier=${tier} size="md" />
-      <${PriceHex} slot=${slot} free=${free} poor=${reason === t('资金不足')} />
-      ${prog.copies > 0 ? html`<span class="scard__pips" title=${t('已拥有 {copies}/{need}', { copies: prog.copies, need: prog.need })}>
-        ${Array.from({ length: prog.need }, (_, i) => html`<i key=${i} class=${i < prog.copies ? 'on' : ''}></i>`)}
-      </span>` : null}
+      <${PriceHex} slot=${slot} poor=${reason === t('资金不足')} />
     </span>
     ${si ? html`<span class="scard__standin" data-standin=${si.charId} data-for=${c0.chessId} title=${standInTip(si, c0.name)}>${standInLabel(si)}</span>` : null}
     <span class="scard__body">
@@ -201,7 +203,6 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
       </span>
     </span>
     ${triple && sameChessLit(priv, slot.id, 'chess') ? html`<${TripleFx} fx=${triple} still=${tripleStill} idx=${idx} />` : null}
-    ${willMerge ? html`<span class="scard__mergetag" title=${hint}>${t('可晋升')}</span>` : null}
     ${frozen ? html`<span class="scard__ice" aria-hidden="true"><${Icon} name="snow" /></span>` : null}
     ${armed ? html`<${ArmedTag} reason=${reason} free=${free} />` : null}
   </button>`;
@@ -244,7 +245,7 @@ export function ItemCard({ slot, idx, frozen = false, reason = null, free = fals
     <span class="scard__bg" aria-hidden="true"></span>
     <span class="scard__top">
       <${TierChip} tier=${it?.tier ?? 1} size="md" />
-      <${PriceHex} slot=${slot} free=${free} poor=${reason === t('资金不足')} />
+      <${PriceHex} slot=${slot} poor=${reason === t('资金不足')} />
     </span>
     <span class="scard__itemart"><${Img} src=${itemIconUrl(m, it)} fallback=${html`<${GIcon} name="bolt" />`} /></span>
     <span class="scard__body">

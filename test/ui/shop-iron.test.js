@@ -46,6 +46,24 @@ test('the same-chess light: the player owns that very chess id (board, hand, tem
   } finally { data.lookup = lookup; }
 });
 
+test('a card\'s price colours come from the season table\'s constData (CalcPriceColor), in both themes (docs/rules/ui.md 「상점 화면」 상점 카드 칩)', async () => {
+  const { data } = await import('../../public/js/data.js');
+  const get = data.get;
+  const m = { ui: { 'shopCard/frame_lv1': '/en/f1.png', 'shopPanel/bg_close': '/en/c.png', 'shopPanel/refresh_bg_normal': '/en/r.png' } };
+  const config = { constants: { discountColor: '#59f4ca', premiumColor: '#ff5454', normalColor: '#ffc600' } };
+  data.get = (/** @type {string} */ n) => (n === 'assets' ? m : n === 'local' ? { groups: {} } : n === 'config' ? config : get.call(data, n));
+  try {
+    const { style } = shopArt(null);
+    assert.match(style, /--sa-price-discount:#59f4ca/, 'shopArt hands constData discountColor to the CSS (no colour written by hand)');
+    assert.match(style, /--sa-price-premium:#ff5454/);
+  } finally { data.get = get; }
+  assert.match(CSS, /\.scard__price\.hex--discount \.hex__value \{ color: var\(--sa-price-discount\); \}/);
+  assert.match(CSS, /\.scard__price\.hex--premium \.hex__value \{ color: var\(--sa-price-premium\); \}/);
+  // the generated data carries the table's colours
+  const cfg = JSON.parse(readFileSync(new URL('../../data/config.json', import.meta.url), 'utf8'));
+  assert.match(String(cfg.constants?.discountColor), /^#[0-9a-f]{6}$/i, 'data/config.json constants.discountColor (tools/build-data.mjs)');
+});
+
 test('a theme pack without the look\'s sprites keeps the default 规程 shop', () => {
   assert.equal(ironShopVars(makePack({}, 'themes/x', { spPrefabs: 1, prefabs: {}, clips: {} })), null);
   assert.equal(ironShopVars(/** @type {any} */ (null)), null);

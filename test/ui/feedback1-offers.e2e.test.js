@@ -1,7 +1,7 @@
 // Real-server browser E2E of player report #6 after 0.1.0: "凯瑟琳策略升级刷新的三个装备显示异常". A solo 险境 prep with the
 // strategy 凯瑟琳 (【定向投放】"每次升级调度中心时，在调度中心刷新随机3件装备，可以选择并获得其中1件"; test/e2e/fastServer.mjs
 // SP_START_ROUND 2: a starter kit + 20 funds) is driven with real input: the LEVEL card is tapped twice (确认升级) and the
-// three free items replace the bar's operator cards — each drawn as an item card (icon, name, tier, description, FREE),
+// three free items replace the bar's operator cards — each drawn as an item card (icon, name, tier, description, price 0),
 // under a 定向投放 header (not 晋升奖励 / PROMOTION), with the item's detail on the first tap; the second tap takes it into
 // the hand and the bar shows the shop again. Desktop 1920×1080 and the phones 844×390 / 756×366 (touch). Zero console
 // errors. Screenshots: test/e2e/out/fb1-offer-*.png. A second case puts the offer off (稍后) and levels up again: the
@@ -36,7 +36,7 @@ async function soloToPrep(c, bandName) {
   await sleep(1800);
 }
 
-/** The offer as drawn: header texts, the cards (kind, name, description, art, free tag) and their boxes. */
+/** The offer as drawn: header texts, the cards (kind, name, description, art, price) and their boxes. */
 function offerDom(c) {
   return c.page.evaluate(() => {
     const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
@@ -47,7 +47,7 @@ function offerDom(c) {
       name: el.querySelector('.scard__name')?.textContent.trim() || '',
       desc: el.querySelector('.scard__idesc')?.textContent.trim() || '',
       icon: !!el.querySelector('.scard__itemart img'),
-      free: !!el.querySelector('.scard__free'),
+      price: el.querySelector('.scard__price .hex__value')?.textContent.trim() ?? null,
       tier: el.querySelector('.tierchip, [class*="tier"]')?.textContent.trim() || '',
       box: box(el),
       clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
@@ -92,7 +92,7 @@ describe('player report #6: 凯瑟琳\'s three free items after a level-up (real
         assert.ok(card.item, `${card.name}: drawn as an item card`);
         assert.ok(card.icon, `${card.name}: the item icon`);
         assert.ok(card.desc.length > 2, `${card.name}: the description`);
-        assert.ok(card.free, `${card.name}: FREE`);
+        assert.equal(card.price, '0', `${card.name}: price 0 in the cost hexagon (the official cost view has no FREE state)`);
       }
       // phones (touch, landscape): the same cards inside the viewport, none overlapping another
       const browserUa = await c.browser.userAgent();

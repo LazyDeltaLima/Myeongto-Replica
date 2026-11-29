@@ -60,7 +60,8 @@ describe('user playtest #6 follow-up: a merge\'s elite takes the deployed copy\'
       assert.ok(placed && placed.row === tile.row && placed.col === tile.col && placed.dir === 'UP', `placed facing UP (${JSON.stringify(placed)})`);
       const count0 = (await c.st()).deployCount;
       const promos0 = await c.page.evaluate(() => globalThis.__SP_VIEW__?.raw?.debug?.promotions?.length ?? 0);
-      // first tap: armed — the card says 可晋升 and the gold highlight lights the copy's tile
+      // first tap: armed — the detail card says where the elite goes and the gold highlight lights the copy's tile (the card
+      // itself carries no 可晋升 tag: the official card has none)
       const name = await c.page.evaluate((id) => globalThis.__SP__.data.lookup('chess', id)?.name, GUMMY);
       await c.click('.shopbar__cards .scard:not(.scard--item)', name);
       await sleep(400);
@@ -68,11 +69,11 @@ describe('user playtest #6 follow-up: a merge\'s elite takes the deployed copy\'
         const card = document.querySelector('.shopbar__cards .scard:not(.scard--item).is-armed');
         const hl = globalThis.__SP_VIEW__?.raw?.debug?.tiles?.highlights?.get('mergeTile');
         const hint = document.querySelector('.dpanel .dhint--merge');
-        return { merge: !!card?.querySelector('.scard__mergetag'), title: card?.querySelector('.scard__mergetag')?.title || null, tiles: hl ? hl.tiles : null,
+        return { merge: !!card?.classList.contains('is-merge'), chip: !!card?.querySelector('.scard__mergetag, .scard__pips'), tiles: hl ? hl.tiles : null,
           hint: hint ? hint.textContent.trim() : null, hintVisible: !!(hint && hint.getBoundingClientRect().height > 0) };
       });
       assert.ok(armed.merge, 'the armed card is a merge (可晋升)');
-      assert.equal(armed.title, '精锐干员将出现在作战区原位置');
+      assert.ok(!armed.chip, 'no merge chip on the card (the official card has none)');
       // touch never shows a title: the detail card the first tap opened carries the same line (QA 6b)
       assert.equal(armed.hint, '可晋升：精锐干员将出现在作战区原位置');
       assert.ok(armed.hintVisible, 'the line is laid out in the detail card');

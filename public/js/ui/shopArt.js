@@ -509,8 +509,11 @@ function buildRoll(pack) {
   return { fx, at: ms(Number(first[0])), off: ms(last ? Number(last[0]) : len), ms: ms(len), style, frames: rise };
 }
 
-/** @type {{ m: unknown, l: unknown, p: unknown, v: { cls: string, style: string } | null }} */
-let cache = { m: null, l: null, p: null, v: null };
+/** The card price colours shopArt hands to css/shop-art.css: variable ← data/config.json constants key. */
+const PRICE_COLOURS = [['--sa-price-discount', 'discountColor'], ['--sa-price-premium', 'premiumColor']];
+
+/** @type {{ m: unknown, l: unknown, c: unknown, p: unknown, v: { cls: string, style: string } | null }} */
+let cache = { m: null, l: null, c: null, p: null, v: null };
 
 /**
  * { cls, style } of the shop bar: `has-shop-art` and the sprite variables, or nothing when the manifest lacks them.
@@ -519,7 +522,8 @@ let cache = { m: null, l: null, p: null, v: null };
 export function shopArt(pack = null) {
   const m = data.get('assets');
   const l = data.get('local');
-  if (cache.m === m && cache.l === l && cache.p === pack && cache.v) return cache.v;
+  const cfg = data.get('config');
+  if (cache.m === m && cache.l === l && cache.c === cfg && cache.p === pack && cache.v) return cache.v;
   /** @type {string[]} */
   const vars = [];
   const theme = !!uiUrl(m, 'seasonSkin/chess_frame_normal');
@@ -542,6 +546,14 @@ export function shopArt(pack = null) {
     const u = localAsset('ui/battle', name);
     if (u) { vars.push(`${k}:url("${u}")`); cost = true; }
   }
+  // a card's price number in the cost view: the official card colours it by AutoChessBattleShopViewModel.CalcPriceColor
+  // (공식 클라에서 확인) — the season table's constData discountColor under the chess's purchase price, premiumColor over
+  // it, normalColor otherwise (data/config.json constants); a pick-one offer's price 0 is a discount
+  const k = /** @type {Record<string, unknown> | undefined} */ (cfg?.constants);
+  for (const [name, key] of PRICE_COLOURS) {
+    const c = k?.[key];
+    if (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) vars.push(`${name}:${c}`);
+  }
   // the frames, the close box and the buttons carry the look: without them stay on upstream's CSS
   const ok = !!((themed('shopCard/frame_lv1') || uiUrl(m, 'shopCard/frame_lv1')) && (themed('shopPanel/bg_close') || uiUrl(m, 'shopPanel/bg_close'))
     && (themed('shopPanel/refresh_bg_normal') || uiUrl(m, 'shopPanel/refresh_bg_normal')));
@@ -549,7 +561,7 @@ export function shopArt(pack = null) {
   const iron = ok && pack ? ironShopVars(pack) : null;
   if (iron) vars.push(...iron);
   const v = ok ? { cls: `has-shop-art${cost ? ' has-shop-cost' : ''}${theme || iron ? ' has-shop-theme' : ''}${iron ? ' has-shop-iron' : ''}`, style: vars.join(';') } : { cls: '', style: '' };
-  cache = { m, l, p: pack, v };
+  cache = { m, l, c: cfg, p: pack, v };
   return v;
 }
 
