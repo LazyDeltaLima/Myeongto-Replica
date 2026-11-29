@@ -154,7 +154,7 @@ const spot = (over = {}) => sys({
   ...over,
 });
 /** The round start's holder: a 100 × 100 UIParticle with the system on a plain node of scale 20. @param {object} fx @param {number[]} [scale] */
-const spotHolder = (fx, scale = [20, 20, 0]) => ({ name: 'ui_particle', uiParticle: { scale: [1, 1, 1] }, rect: { sizeDelta: [100, 100] },
+const spotHolder = (fx, scale = [20, 20, 0], ui = 1) => ({ name: 'ui_particle', uiParticle: { scale: [ui, ui, ui] }, rect: { sizeDelta: [100, 100] },
   children: [{ name: 'spot', scale, fx }] });
 
 test('a burst at simulation speed 2 with limit velocity on a cone base, scaled by its node (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자)', () => {
@@ -189,4 +189,9 @@ test('a burst at simulation speed 2 with limit velocity on a cone base, scaled b
   const free = particleHolder(pack, spotHolder(spot({ mods: { ...spot().mods, limit: undefined } })), { len })?.layers[0].slots || [];
   assert.ok(moved(slots) < moved(free) / 2, `the limit and drag slow it (${moved(slots)} vs ${moved(free)} free)`);
   assert.deepEqual(particleHolder(pack, spotHolder(spot(), [20, 10, 1]), { len })?.skipped, [{ name: 'spot', why: 'a node scale that differs between x and y' }]);
+  // the holder's UIParticle scale does not size the particles (the client bakes the world geometry into the holder's
+  // space; its scale only moves a world-space system while it simulates): the countdown's holder is 10 with a node of 104
+  const tenfold = particleHolder(pack, spotHolder(spot(), [20, 20, 0], 10), { len })?.layers[0].slots || [];
+  assert.deepEqual(tenfold.map((s) => s.style), slots.map((s) => s.style),
+    'UIParticle scale 10 draws as 1 — see docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자 (단위)');
 });

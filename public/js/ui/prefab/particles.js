@@ -30,9 +30,11 @@
 // simulation speed scales the system's time (its lives, bursts and steps run that much faster).
 //
 // Units: a system scaled by the hierarchy (scaling 0) is drawn at its node's scale under the holder, one scaled only by
-// itself (scaling 1, local) at PARTICLE_UNIT — both times the holder's UIParticle scale [추정·엔진: the UI canvas's own
-// scale (taken as 1/100: what the card's local systems fit) divides out of a hierarchy-scaled system, as the holder bakes
-// it in its own space; UIParticle's scale is not read].
+// itself (scaling 1, local) at PARTICLE_UNIT × its own scale. The holder's UIParticle scale is not one of them: the
+// client's UIParticle bakes each system's world geometry (its size × the lossy scale under the hierarchy, × the local
+// scale when local) into the holder's own space and its scale only moves a world-space system while it simulates
+// (official client) — the countdown's light (scale 10, node 104) is one 104 quad of its 104 × 104 texture
+// [추정·엔진: the UI canvas's own scale (taken as 1/100: what the card's local systems fit) is not read].
 //
 // Not drawn yet — a system using one goes to `.skipped` with the reason (the places that need them are bundle lines):
 // bursts on a looping system, a one-shot one with an emission rate, a colour change over the life, any other module,
@@ -462,14 +464,14 @@ function systemSlots(fx, origin, k, tex, len, name) {
 
 /**
  * Canvas units per particle unit of a system (see the head): its node's scale under the holder when the hierarchy scales
- * it, PARTICLE_UNIT × its own scale when only it does, times the holder's UIParticle scale; null for a node scale that
- * differs between x and y.
- * @param {PsSystem} fx @param {PsNode | null} node the system's node under the holder (null: the holder's own system) @param {number} ui
+ * it, PARTICLE_UNIT × its own scale when only it does (the holder's UIParticle scale takes no part); null for a node
+ * scale that differs between x and y.
+ * @param {PsSystem} fx @param {PsNode | null} node the system's node under the holder (null: the holder's own system)
  */
-function unitOf(fx, node, ui) {
+function unitOf(fx, node) {
   const [sx, sy] = (node?.scale || [1, 1, 1]).map(Number);
   if (Math.abs(sx - sy) > 1e-6) return null;
-  return ui * (fx.scaling === 0 ? sx : PARTICLE_UNIT * sx);
+  return fx.scaling === 0 ? sx : PARTICLE_UNIT * sx;
 }
 
 /** A CSS length: a share f of the box plus n prefab units. @param {number} f @param {number} n @param {(n: number) => string} len */
@@ -488,7 +490,6 @@ const place = (f, n, len) => (f ? `calc(${fix(f * 100)}% + ${len(n)})` : len(n))
  */
 export function particleHolder(pack, holder, { len }) {
   if (!pack || !holder?.uiParticle) return null;
-  const ui = Number(holder.uiParticle.scale?.[0]) || 1;
   const sd = (holder.rect?.sizeDelta || [0, 0]).map(Number);
   const amin = (holder.rect?.anchors?.min || [0.5, 0.5]).map(Number);
   const amax = (holder.rect?.anchors?.max || [0.5, 0.5]).map(Number);
@@ -504,7 +505,7 @@ export function particleHolder(pack, holder, { len }) {
     if (fx && draws(fx)) {
       const name = node.name || '';
       if (depth > 1) skipped.push({ name, why: 'below a child of the holder' });
-      else systems.push({ node, fx, origin: pivotIn(own, depth ? node.rect : undefined), order: Number(fx.render?.order) || 0, i: systems.length, k: unitOf(fx, depth ? node : null, ui) });
+      else systems.push({ node, fx, origin: pivotIn(own, depth ? node.rect : undefined), order: Number(fx.render?.order) || 0, i: systems.length, k: unitOf(fx, depth ? node : null) });
     }
     for (const c of node.children || []) visit(c, depth + 1);
   };
