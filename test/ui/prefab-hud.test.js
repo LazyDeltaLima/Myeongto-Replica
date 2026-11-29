@@ -12,6 +12,7 @@ import { hudStatus, hudBinds, countdownStatus, cornerOffset, staticText, themeBo
 import { sampleClip, nodeKeyframes, keptFrames, KEYFRAME_TOLERANCE, resizesLikeScale, relaidNodes, runClips } from '../../public/js/ui/prefab/player.js';
 import { clipPeak, scriptAnim, bannerText, packBanners } from '../../public/js/ui/prefab/banners.js';
 import { OFFICIAL_THEMES, matchTheme, themeAssetUrl, unknownPrefabFields, DRAWN_PREFABS, packSlot } from '../../public/js/ui/prefab/theme.js';
+import { tintFilter, tintSteps } from '../../public/js/ui/prefab/color.js';
 import { sanitizeSettings, DEFAULT_SETTINGS } from '../../public/js/ui/gameLogic/settings.js';
 
 const R = (size, pos = [0, 0], extra = {}) => ({ anchors: { min: [0.5, 0.5], max: [0.5, 0.5] }, pivot: [0.5, 0.5], sizeDelta: size, anchoredPosition: pos, ...extra });
@@ -504,6 +505,52 @@ describe('ours beyond upstream', () => {
       'node.glowMask @ group_hud/group_hud', 'prop.mat.float9 @ clip c/',
     ]);
   });
+
+  test('tintFilter: the filter chain paints a white sprite in the colour asked, every channel within one level', () => {
+    const num = (/** @type {string} */ f, /** @type {RegExp} */ re) => Number(re.exec(f)?.[1]);
+    const levels = [0, 1, 3, 40, 83, 128, 186, 215, 239, 252, 254, 255];
+    let n = 0;
+    for (const r of levels) for (const g of levels) for (const b of levels) {
+      const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+      const f = /** @type {string} */ (tintFilter(hex));
+      if (r === g && g === b) assert.equal(f, `brightness(0) invert(${+(r / 255).toFixed(5)})`, `${hex}: a grey is the invert alone`);
+      else assert.match(f, /^brightness\(0\) invert\([\d.]+\) sepia\([\d.]+\) (saturate\([\d.]+\) hue-rotate\([-\d.]+deg\)|hue-rotate\([-\d.]+deg\) saturate\([\d.]+\))$/, hex);
+      const out = tintSteps({ x: num(f, /invert\(([\d.]+)\)/), sep: num(f, /sepia\(([\d.]+)\)/) || 0, sat: num(f, /saturate\(([\d.]+)\)/) || 0, deg: num(f, /hue-rotate\(([-\d.]+)deg\)/) || 0 });
+      const off = Math.max(...out.map((v, i) => Math.abs(Math.round(v * 255) - [r, g, b][i])));
+      assert.ok(off <= 1, `${hex}: ${f} paints ${out.map((v) => Math.round(v * 255))} (docs/rules/ui.md 「우르수스 단결단 테마 HUD」)`);
+      n++;
+    }
+    assert.equal(n, levels.length ** 3);
+    assert.equal(tintFilter('#BAD7CF'), tintFilter('#bad7cfff'), 'case and an alpha byte do not matter');
+    assert.equal(tintFilter('nope'), null);
+    assert.equal(tintFilter(undefined), null);
+  });
+
+  test('the full theme disc\'s glyph: its colour and filter come from the board style and outrank hud-art.css\'s black glyph', () => {
+    // a hand chain in css/prefab-theme.css lost to `.gm.has-hud-art .bslot[data-full] .bond__icon` (5 classes against 4)
+    // and the lit glyph drew black; now the colour travels as --bbg-c / --bbg-f (ui/hudArt.js bondBoardStyle)
+    const css = readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8');
+    const art = readFileSync(new URL('../../public/css/hud-art.css', import.meta.url), 'utf8');
+    /** selectors of the rules whose block contains `decl` @param {string} text @param {string} sel @param {string} decl */
+    const rule = (text, sel, decl) => [...text.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+      .filter((m) => m[2].includes(decl)).flatMap((m) => m[1].replace(/\/\*[\s\S]*?\*\//g, '').split(',').map((x) => x.trim()))
+      .filter((x) => x.includes(sel));
+    /** classes, attributes and pseudo-classes, then elements @param {string} sel */
+    const spec = (sel) => [(sel.match(/\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+/g) || []).length, (sel.match(/(^|[\s>+~])[a-z][\w-]*/g) || []).length];
+    const beats = (/** @type {string} */ a, /** @type {string} */ b) => spec(a)[0] > spec(b)[0] || (spec(a)[0] === spec(b)[0] && spec(a)[1] >= spec(b)[1]);
+    const black = rule(art, '.bslot[data-full] .bond__icon', 'brightness(0)');
+    const blackDialog = rule(art, '.bpop__disc[data-full] .bglyph img', 'brightness(0)');
+    assert.ok(black.length && blackDialog.length, 'hud-art.css still draws the default theme\'s full glyph black');
+    for (const [sel, rivals] of /** @type {[string, string[]][]} */ ([['.gm__bonds--pf .bslot[data-full] .bond__icon', black],
+      ['.pdetail__bonds--pf .bslot[data-full] .bond__icon', black], ['.bpop--pf .bpop__disc[data-full] .bglyph img', blackDialog]])) {
+      const ours = rule(css, sel, 'filter: var(--bbg-f)');
+      assert.equal(ours.length, 1, `css/prefab-theme.css paints ${sel} with var(--bbg-f)`);
+      for (const r of rivals) assert.ok(beats(ours[0], r), `${ours[0]} must outrank ${r} (docs/rules/ui.md 「우르수스 단결단 테마 HUD」)`);
+    }
+    assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /hue-rotate|#BAD7CF;/i, 'no hand-tuned glyph colour left in css/prefab-theme.css');
+    const hudArt = readFileSync(new URL('../../public/js/ui/hudArt.js', import.meta.url), 'utf8');
+    assert.match(hudArt, /--bbg-c:\$\{backs\.glyph\};--bbg-f:\$\{backs\.glyphFilter\}/, 'bondBoardStyle hands the glyph colour and filter to the board');
+  });
 });
 
 const local = (id) => new URL(`../../public/assets/local/themes/${id}/prefabs.json`, import.meta.url);
@@ -587,8 +634,10 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     const at = (/** @type {string} */ f) => ({ path: `/assets/local/themes/ac_n_iron/${f}` });
     const groups = { 'themes/ac_n_iron': { 'sprites/bg_active.webp': at('sprites/bg_active.webp'), 'sprites/bg_inactive.webp': at('sprites/bg_inactive.webp') } };
     const parts = themeBondBacks(makePack(groups, 'themes/ac_n_iron', d));
-    assert.deepEqual(parts, { on: at('sprites/bg_active.webp').path, off: at('sprites/bg_inactive.webp').path, total: 'rgb(83 83 83 / 0.8)', lit: '#BAD7CF' });
+    assert.deepEqual(parts, { on: at('sprites/bg_active.webp').path, off: at('sprites/bg_inactive.webp').path, total: 'rgb(83 83 83 / 0.8)', lit: '#BAD7CF',
+      glyph: d.colors?.bondIconColor, glyphFilter: tintFilter(d.colors?.bondIconColor) });
     assert.equal(themeBondBacks(makePack(groups, 'themes/ac_n_iron', { ...d, colors: undefined })), null, 'no prefabs.json colors: no theme discs');
+    assert.equal(themeBondBacks(makePack(groups, 'themes/ac_n_iron', { ...d, colors: { ...d.colors, bondIconColor: undefined } })), null, 'no bondIconColor: no theme discs');
   });
 
   test('the bond detail dialog draws the theme board for the own bond (BondPopup theme → bpop--pf)', () => {
@@ -599,16 +648,6 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     assert.match(game, /theme=\$\{bondPop\.self \? bondTheme : seatBacks\(bondPop\.ownerId\)\}/, 'the own bond dialog in my theme, a teammate\'s in theirs (m.public players[].theme)');
     const css = readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8');
     assert.match(css, /\.bpop--pf \.bpop__disc::before/, 'the dialog disc ring rules');
-  });
-
-  test('the bond glyph colour css/prefab-theme.css writes by hand is the extract\'s bondIconColor', () => {
-    // the lit glyph's colour (and the filter chain lifting the icon to it) stays hand-written CSS: hold it to the official
-    // skinColorDataDict row the extractor wrote into prefabs.json `colors`
-    const css = readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8');
-    const glyph = /\.gm__bonds--pf \.bslot\[data-full\] \.bond__glyph, \.pdetail__bonds--pf \.bslot\[data-full\] \.bond__glyph \{ color: (#[0-9A-Fa-f]{6}); \}/.exec(css);
-    assert.ok(glyph, 'css/prefab-theme.css: the lit glyph rule');
-    assert.equal(glyph[1].toUpperCase(), doc().colors?.bondIconColor,
-      'css/prefab-theme.css .bond__glyph repeats prefabs.json colors.bondIconColor (docs/rules/ui.md 「우르수스 단결단 테마 HUD」): change both, and the icon filter');
   });
 
   test('the 🔍 and 强化效果 buttons come from the theme\'s skin_config slots, the count colours from their `_count` slots', () => {

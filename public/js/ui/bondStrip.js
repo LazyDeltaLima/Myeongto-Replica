@@ -154,7 +154,7 @@ function OwnerTag({ owner }) {
 
 /**
  * @param {{ bonds: StripBond[], layersDisabled?: boolean, onOpen:(bondId:string)=>void, openId?: string|null, max?: number,
- *   owner?: string|null, swaps?: Record<string, string>|null, theme?: { on: string, off: string, total: string, lit: string }|null }} props — owner: the
+ *   owner?: string|null, swaps?: Record<string, string>|null, theme?: import('./prefab/hud.js').BondBacks|null }} props — owner: the
  *   watched teammate's name (null = your own bonds); swaps: your strategy's direction switches (m.private.bandSkill.bondSwaps —
  *   a teammate's are not sent); theme: the board parts of the theme the bonds' player wears (hudArt.js bondBoardStyle; a teammate's: their m.public
  *   players[].theme — screens/game.js seatBacks), null = the default look
@@ -243,7 +243,7 @@ export function swappedBond(b, effectId, eff) {
  * @param {{ bondId: string, entry?: StripBond | null, priv?: PopupPriv | null, banned?: string[], onClose: () => void,
  *   onMember?: (chessId:string, items?:string[]|null, standInFor?:string|null, diy?:unknown)=>void,
  *   place?: 'left'|'beside'|'besideR'|'right'|null, over?: boolean, beside?: 'left'|'right'|null, owner?: string|null, off?: boolean,
- *   skins?: Record<string, string>|null, theme?: { on: string, off: string, total: string, lit: string }|null }} props —
+ *   skins?: Record<string, string>|null, theme?: import('./prefab/hud.js').BondBacks|null }} props —
  *   `place`: where it opens (gameLogic bondPopupPlace; `beside: 'left'` = the older spelling of 'beside'); `over`: above the
  *   detail card; `owner`: the watched teammate's name (`entry` / `priv` are then theirs: ui/watchBonds.js); `onMember`
  *   gets a 变形同构体 row's item ids too (its card shows the pair and the granted chip), null for a plain member, and a

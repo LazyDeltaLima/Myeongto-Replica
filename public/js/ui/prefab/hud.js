@@ -14,12 +14,12 @@ import { isCombatPhase, isBossPhase, prepCapsuleLabel, bossFrac } from '../gameL
 import { PrefabView, buildPose, scaled, usePrefabPack } from './view.js';
 import { OFFICIAL_THEMES, matchTheme } from './theme.js';
 import { scriptRef, layoutPrefab } from './layout.js';
-import { parseHex } from './color.js';
+import { parseHex, tintFilter } from './color.js';
 
 /**
  * @typedef {import('./layout.js').PNode} PNode
  * @typedef {import('./view.js').Pack} Pack
- * @typedef {{ on: string, off: string, total: string, lit: string }} BondBacks  a theme's bond disc board parts (themeBondBacks; ui/hudArt.js bondBoardStyle)
+ * @typedef {{ on: string, off: string, total: string, lit: string, glyph: string, glyphFilter: string }} BondBacks  a theme's bond disc board parts (themeBondBacks; ui/hudArt.js bondBoardStyle)
  * @typedef {{ resolved?: number, killed?: number, total?: number|null, [key: string]: unknown }} HudFrame  gameLogic snapHud
  * @typedef {{ hp?: number, max?: number, [key: string]: unknown }} BossPool
  */
@@ -261,14 +261,16 @@ export function RegDeadlineCountdown({ pack, deadline = null, frozen = null, tot
 /**
  * The theme's bond disc board parts for ui/hudArt.js bondBoardStyle (bondicon/bond_icon_view_item: img_active `bg_active`
  * while the bond is on, img_inactive `bg_inactive` otherwise — the view's _activeToggle; bg_total's colour for every
- * segment, the theme's skinDarkColor for the lit ones — prefabs.json `colors`, its skinColorDataDict row); null without them.
+ * segment, the theme's skinDarkColor for the lit ones, its bondIconColor for the full disc's glyph and the filter that
+ * paints the glyph sprite in it — prefabs.json `colors`, its skinColorDataDict row); null without them.
  * @param {Pack|null} pack
  * @returns {BondBacks|null}
  */
 export function themeBondBacks(pack) {
   const prefab = pack?.doc?.prefabs?.['bondicon/bond_icon_view_item'];
   const colors = pack?.doc?.colors;
-  if (!pack || !prefab || typeof colors?.skinDarkColor !== 'string') return null;
+  const glyphFilter = tintFilter(colors?.bondIconColor);
+  if (!pack || !prefab || typeof colors?.skinDarkColor !== 'string' || !glyphFilter) return null;
   const node = (/** @type {string} */ name) => (prefab.children || []).find((c) => c.name === name);
   const on = node('img_active')?.image;
   const off = node('img_inactive')?.image;
@@ -276,6 +278,7 @@ export function themeBondBacks(pack) {
   const parts = {
     on: on ? pack.sprite(on.sprite, on.file) : '', off: off ? pack.sprite(off.sprite, off.file) : '',
     total: `rgb(${r} ${g} ${b} / ${Number(a.toFixed(3))})`, lit: colors.skinDarkColor,
+    glyph: String(colors.bondIconColor), glyphFilter,
   };
   return parts.on && parts.off ? parts : null;
 }

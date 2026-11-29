@@ -73,10 +73,11 @@
   background: var(--bbt-c, rgb(83 83 83 / .8));
 }
 .gm__bonds--pf .bslot .bond__disc::after, .pdetail__bonds--pf .bslot .bond__disc::after, .bpop--pf .bpop__disc::after { -webkit-mask-image: var(--bba, none); mask-image: var(--bba, none); background: var(--bba-c, #BAD7CF); }
-/* the lit glyph in the theme's bondIconColor #BAD7CF (the default theme's is #031712, drawn black): the glyph sprite is a
-   white mask turned black, lifted to that colour (a filter chain within one level of 255 on each channel) */
-.gm__bonds--pf .bslot[data-full] .bond__icon, .pdetail__bonds--pf .bslot[data-full] .bond__icon { filter: brightness(0) invert(.73) sepia(.55) hue-rotate(115deg) saturate(.7); }
-.gm__bonds--pf .bslot[data-full] .bond__glyph, .pdetail__bonds--pf .bslot[data-full] .bond__glyph { color: #BAD7CF; }
+/* the full disc's glyph in the theme's bondIconColor (the default theme's is #031712, drawn black): `--bbg-c` and the
+   filter painting the white glyph sprite in it, `--bbg-f`, both from prefabs.json `colors` (ui/prefab/hud.js
+   themeBondBacks → ui/hudArt.js bondBoardStyle). Under .gm.has-hud-art, so it outranks hud-art.css's black full glyph. */
+.gm.has-hud-art .gm__bonds--pf .bslot[data-full] .bond__icon, .gm.has-hud-art .pdetail__bonds--pf .bslot[data-full] .bond__icon { filter: var(--bbg-f); }
+.gm__bonds--pf .bslot[data-full] .bond__glyph, .pdetail__bonds--pf .bslot[data-full] .bond__glyph { color: var(--bbg-c); }
 /* the bond detail dialog's disc (autochess_hud_bond_detail_dialog title_group/icon_view): the same theme board, own bond only */
 .gm.has-hud-art .bpop--pf .bpop__disc { isolation: isolate; }
-.gm.has-hud-art .bpop--pf .bpop__disc[data-full] .bglyph img { filter: brightness(0) invert(.73) sepia(.55) hue-rotate(115deg) saturate(.7); }
+.gm.has-hud-art .bpop--pf .bpop__disc[data-full] .bglyph img { filter: var(--bbg-f); }
