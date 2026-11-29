@@ -27,13 +27,15 @@ newer copy in PersistentData/Bundles, a hot update, wins over StreamingAssets/AB
                                of its own
                              - prefabs: every prefab of the theme bundle by its path under Prefabs/ (lower case:
                                group_hud, panel_countdown, banner/round_start, shop/panel_shop_main …) as a node tree:
-                               RectTransform (anchors, pivot, size, position, scale, z rotation), active flag,
+                               RectTransform (anchors, pivot, size, position, scale, z rotation; a plain
+                               Transform's local position as pos), active flag,
                                CanvasGroup alpha, Image (sprite, its file, type, colour, fill, 9-slice, material),
                                Text (size, colour, alignment, bitmap font, best fit), RawImage, layout groups, fitters,
                                layout elements, masks, sliders, status drivers, tweens, colour groups, Spine graphics,
                                particles (fx: fx_extract.particle_system's record of the node's ParticleSystem, its
-                               material's texture in `textures`; uiParticle: the Coffee UIParticle that draws them —
-                               not drawn on the page yet), the Animation's clips and every other script's references
+                               material's texture in `textures`, its shader's name and the UI-Fx-Common controls
+                               fxc; uiParticle: the Coffee UIParticle that draws them), the Animation's clips and
+                               every other script's references
                                into the prefab (node ids, ui_components.py controller)
                              - clips: every legacy AnimationClip of the bundle and those its prefabs take from another
                                (ui_components.clip_info)
@@ -612,7 +614,36 @@ def particle_material(tree, objects):
     tint = uic._saved(mat, 'm_Colors').get('_Color')
     if tint and color_hex(tint) != '#FFFFFF':
         material['tint'] = color_hex(tint)
+    # the shader decides what the vertex colour means (a material keeps the floats of every shader it once had):
+    # resolve_externals names it and keeps the UI-Fx-Common controls `fxc` only for that shader
+    sh_file, sh_path = _pptr(mat.get('m_Shader'))
+    if not (sh_file and sh_path):
+        raise ThemeError(f'particle material {material["name"]}: a shader of this bundle or none')
+    floats = uic._saved(mat, 'm_Floats')
+    envs = uic._saved(mat, 'm_TexEnvs')
+    has = lambda key: 1 if _pptr((envs.get(key) or {}).get('m_Texture'))[1] else 0  # noqa: E731
+    material['shaderExternal'] = {'cab': external_cab(objects, sh_file), 'pid': str(sh_path), 'fxc': {
+        'rgbCtrl': num(floats.get('_RgbCtrl', 0)),
+        'intensity': num(floats.get('_Intensity', 1)),
+        'dissolve': 1 if num(floats.get('_Dissolve', 0)) > 0 else 0,
+        'cut': [{'tex': has(f'_Dissolve{i}_Tex'), 'thr': num(floats.get(f'_Dissolve{i}_Threshold', 0)),
+                 'smooth': num(floats.get(f'_Dissolve{i}_Smoothness', 1)),
+                 'invert': 1 if num(floats.get(f'_Dissolve{i}_Invert', 0)) > 0 else 0} for i in (1, 2)],
+        # what the page does not draw on a particle yet: it refuses the system (ui/prefab/particles.js unsupported)
+        'base': has('_BaseTex'), 'mask': 1 if num(floats.get('_Mask', 0)) > 0 else 0,
+        'distortion': 1 if num(floats.get('_Distortion', 0)) > 0 else 0,
+        'channel': num(floats.get('_BaseTex_Channel', 0)),
+        'anim': 1 if num(floats.get('_HG_UI_ANM_ON', 0)) > 0 else 0,
+    }}
     return material
+
+
+# The particle shaders the theme materials use (공식 클라에서 확인 — each pass blends SrcAlpha / its _DstBlend or _Dst,
+# the extractor's `blend`): AlphaBlend draws the texture × the vertex colour; UI-Fx-Common draws it as ui/fxCommon.js
+# says, its controls kept as `fxc` (with _RgbCtrl the vertex colour's green / blue are the two dissolve thresholds and
+# not a tint). Another shader stops the extraction.
+PS_SHADERS = frozenset({'Torappu/UI/AlphaBlend', 'Torappu/UI/UI-Fx-Common'})
+FX_COMMON = 'Torappu/UI/UI-Fx-Common'
 
 
 def _image_info(tree, objects, book):
@@ -875,6 +906,12 @@ def walk_gameobject(obj, objects, book, where, seen=None, depth=0, ctx=None):
             'sizeDelta': _vec2(transform.get('m_SizeDelta')),
             'anchoredPosition': _vec2(transform.get('m_AnchoredPosition')),
         }
+    else:
+        # a plain Transform (a particle system under its UIParticle holder) is placed by its local position from the
+        # parent's pivot, in the parent's units (z is along the UI camera: not drawn)
+        at = transform.get('m_LocalPosition')
+        if isinstance(at, dict) and any(abs(float(at.get(axis, 0))) > 0.001 for axis in ('x', 'y', 'z')):
+            node['pos'] = [num(at.get('x', 0)), num(at.get('y', 0)), num(at.get('z', 0))]
     scale = transform.get('m_LocalScale')
     if isinstance(scale, dict) and any(abs(float(scale.get(axis, 1)) - 1) > 0.001 for axis in ('x', 'y', 'z')):
         node['scale'] = [num(scale.get('x', 1)), num(scale.get('y', 1)), num(scale.get('z', 1))]
@@ -1070,6 +1107,14 @@ def resolve_externals(prefabs, clips, ext, book, dest_dir=None, done=None, textu
 
     def walk(node):
         pmat = ((node.get('fx') or {}).get('render') or {}).get('mat') or {}
+        ref = pmat.pop('shaderExternal', None)
+        if ref is not None:
+            shader = ext.shader(ref)
+            if shader not in PS_SHADERS:
+                raise ThemeError(f'{node.get("name")}: particle shader {shader!r} (PS_SHADERS, with the page reading it)')
+            pmat['shader'] = shader
+            if shader == FX_COMMON:
+                pmat['fxc'] = ref['fxc']
         if 'texExternal' in pmat:
             if dest_dir is None or done is None or textures is None:
                 raise ThemeError(f'{node.get("name")}: a particle texture in another bundle, but nowhere to write it')

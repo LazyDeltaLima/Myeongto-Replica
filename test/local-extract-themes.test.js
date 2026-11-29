@@ -210,21 +210,51 @@ o = {}
 go(o, 1, 'particle_1', [2, 3, 4]); rect(o, 2, 1)
 o[3] = Obj(3, 'ParticleSystem', ps)
 o[4] = Obj(4, 'ParticleSystemRenderer', {'m_RenderMode': 0, 'm_Materials': [P(5)], 'm_Pivot': {'x': 0, 'y': 0, 'z': 0}})
-o[5] = Obj(5, 'Material', {'m_Name': 'm_particle_point', 'm_SavedProperties': {'m_TexEnvs': [['_MainTex', {'m_Texture': P(6),
-    'm_Scale': {'x': 1, 'y': 1}, 'm_Offset': {'x': 0, 'y': 0}}]], 'm_Floats': [['_DstBlend', 1]], 'm_Colors': []}})
+o[5] = Obj(5, 'Material', {'m_Name': 'm_particle_point', 'm_Shader': {'m_FileID': 1, 'm_PathID': 77}, 'm_SavedProperties': {'m_TexEnvs': [['_MainTex', {'m_Texture': P(6),
+    'm_Scale': {'x': 1, 'y': 1}, 'm_Offset': {'x': 0, 'y': 0}}], ['_Dissolve1_Tex', {'m_Texture': {'m_FileID': 1, 'm_PathID': 9}}]],
+    'm_Floats': [['_DstBlend', 1], ['_RgbCtrl', 1], ['_Dissolve', 1], ['_Dissolve1_Threshold', -1], ['_Dissolve1_Smoothness', 0.013]], 'm_Colors': []}})
 o[6] = Obj(6, 'Texture2D', {'m_Name': 'uifx_particle_point_1'})
+class Ext: path = 'archive:/CAB-shaders/CAB-shaders'
+class File: externals = [Ext()]
+for v in o.values(): v.assets_file = File
 fx = T.walk_gameobject(o[1], o, book, 'p')['fx']
+class Shaders:
+    def __init__(self, name): self.name, self.asked = name, []
+    def shader(self, ref): self.asked.append(ref['cab']); return self.name
+def resolved(name):
+    node = {'name': 'particle_1', 'fx': copy.deepcopy(fx)}
+    ext = Shaders(name)
+    T.resolve_externals({'p': node}, {}, ext, book)
+    return node['fx']['render']['mat'], ext.asked
+fxc, asked = resolved('Torappu/UI/UI-Fx-Common')
+plain, _ = resolved('Torappu/UI/AlphaBlend')
+other = stops(lambda: resolved('Torappu/UI/Something'))
+# a plain Transform child: its local position (from the parent's pivot) is the node's pos
+o[8] = Obj(8, 'Transform', {'m_GameObject': P(7), 'm_Children': [], 'm_LocalPosition': {'x': -4.6, 'y': -4.1, 'z': 0},
+    'm_LocalScale': {'x': 104, 'y': 104, 'z': 1}})
+go(o, 7, 'light', [8]); o[7].assets_file = File
+light = T.walk_gameobject(o[7], o, book, 'p')
 ps['TrailModule']['enabled'] = True
 trail = stops(lambda: T.walk_gameobject(o[1], o, book, 'p'))
 ps['TrailModule']['enabled'] = False
 del o[4]; o[1]._tree['m_Component'] = [{'component': P(2)}, {'component': P(3)}]
 alone = stops(lambda: T.walk_gameobject(o[1], o, book, 'p'))
-print(json.dumps({'fx': fx, 'trail': trail, 'alone': alone}))`);
+print(json.dumps({'fx': fx, 'trail': trail, 'alone': alone, 'fxc': fxc, 'asked': asked, 'plain': plain, 'other': other, 'light': light}))`);
     assert.equal(r.fx.max, 3);
     assert.deepEqual(r.fx.rate, { m: 0, s: 3 });
     assert.equal(r.fx.prewarm, true);
-    assert.deepEqual(r.fx.render.mat, { name: 'm_particle_point', blend: 'add', tex: 'uifx_particle_point_1' },
+    assert.deepEqual({ ...r.fx.render.mat, shaderExternal: undefined }, { name: 'm_particle_point', blend: 'add', tex: 'uifx_particle_point_1', shaderExternal: undefined },
       'the billboard\'s material: its _MainTex by name and its additive blend');
+    // the shader decides what the vertex colour means: resolve_externals names it and keeps UI-Fx-Common's controls
+    assert.deepEqual(r.asked, ['cab-shaders'], 'the shader is looked up in its own bundle');
+    assert.equal(r.fxc.shader, 'Torappu/UI/UI-Fx-Common');
+    assert.deepEqual(r.fxc.fxc.cut[0], { tex: 1, thr: -1, smooth: 0.013, invert: 0 }, 'the first dissolve: its texture, threshold, smoothness');
+    assert.deepEqual([r.fxc.fxc.rgbCtrl, r.fxc.fxc.dissolve, r.fxc.fxc.cut[1].tex], [1, 1, 0], '_RgbCtrl on, the dissolve on, no second texture');
+    assert.equal(r.fxc.shaderExternal, undefined, 'the reference is resolved away');
+    assert.deepEqual([r.plain.shader, r.plain.fxc], ['Torappu/UI/AlphaBlend', undefined], 'another shader\'s leftover floats are dropped');
+    assert.match(r.other || '', /PS_SHADERS/, 'a particle shader the page does not know stops the extraction');
+    assert.deepEqual(r.light.pos, [-4.6, -4.1, 0], 'a plain Transform\'s local position (the countdown light\'s place under its holder)');
+    assert.equal(r.light.rect, undefined);
     assert.match(r.trail || '', /TrailModule/, 'a module the theme reader does not list stops (PS_MODULES)');
     assert.match(r.alone || '', /without its renderer/);
   });

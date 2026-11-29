@@ -71,6 +71,7 @@ export const PREFAB_FIELDS = Object.freeze({
     mask: true, layout: true, fit: true, element: true, slider: true, status: true, scripts: true, tweens: true, autoClip: true,
     fx: 'a ParticleSystem (the effect extractor\'s record and its texture): drawn by ui/prefab/particles.js — the drawn prefabs\' holders through view.js (the round start\'s sparks), the shop\'s where shopArt.js asks (the card\'s same-chess light, the special refresh); a system it cannot draw yet is skipped with its reason',
     uiParticle: 'the UIParticle that draws its own and its children\'s ParticleSystems (`fx`): ui/prefab/particles.js particleHolder',
+    pos: 'a plain Transform\'s local position from its parent\'s pivot (no RectTransform: the countdown\'s particle `light` under its holder): only a particle system has one; not placed yet (the countdown light is not drawn yet, docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자)',
     clips: 'the Animation component\'s clip list: what plays comes from the status drivers, the controllers\' clip fields and autoClip',
     colorGroup: 'a button\'s press / hover colour group: our button\'s own :hover / :active styles stand in',
     softMask: 'the shop card portrait\'s soft mask (root_char): css/shop-art.css draws it as the portrait\'s mask (ui/shopArt.js --sa-card-mask)',
