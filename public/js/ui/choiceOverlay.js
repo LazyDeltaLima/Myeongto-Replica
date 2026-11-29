@@ -303,6 +303,7 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
   const source = command ? (command.sourceItemId ? data.lookup('items', command.sourceItemId)?.name : data.lookup('bands', command.ownBandId)?.name) || '' : '';
   const order = personal || solo ? [] : sp.order;
   const timed = personal ? pub?.deadline > 0 : !solo && !sp.untimed;
+  const themeClock = !!(theme && packHud(theme).choose); // the theme's own countdown hangs from the screen's top right corner (css/prefab-theme.css)
   const armedCardRec = armed != null ? sp.cards.find((c) => c && c.idx === armed) : null;
   const armedName = armedCardRec ? resolveSpCard(armedCardRec, sp.family).name : null;
   // a press anywhere but a card or the confirm button drops the selection
@@ -314,8 +315,9 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
   };
   return html`<div class=${cx('spov', armed != null && 'has-armed', art.cls)} style=${art.style || undefined} role="dialog" aria-label=${command ? t('更换指令') : personal ? t('教鞭选择') : t('机变阶段')} onPointerDown=${onDown}>
     <div class="spov__veil" aria-hidden="true"></div>
+    ${timed && themeClock ? html`<div class="spov__clock--pf"><${RegDeadlineCountdown} pack=${theme} deadline=${pub?.deadline} total=${total} still=${themeStill} prefabKey="panel_countdown_effect_choose" /></div>` : null}
     <div class="spov__inner">
-      <header class="spov__head">
+      <header class=${cx('spov__head', timed && themeClock && 'has-pfclock')}>
         <div class="spov__titles">
           <${MicroLabel} tone="mint">${command ? t('更换指令') : personal ? t('教鞭选择') : t('CONTINGENCY // 机变阶段')}</${MicroLabel}>
           <h2 class=${cx('spov__title', special && 'is-special')}><span class="spov__name">${sentText(sp.name, rawFam?.name, fam?.name) || fam?.name || t('机变')}</span><span class="spov__bar">|</span><span class="spov__desc"><${RichText} text=${sentText(sp.desc, rawFam?.desc, fam?.desc) || fam?.desc || t('选择一项')} /></span></h2>
@@ -329,9 +331,7 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
             : html`<span class="spov__turntxt">${t('{turnName} 正在决策…', { turnName })}<${Icon} name="hourglass" /></span>`}
           ${armed != null ? html`<${Button} variant="primary" size="lg" icon="check" class="spov__confirm" data-testid="sp-confirm"
               title=${armedName ? t('确认选择「{armedName}」（再次点击卡牌亦可）', { armedName }) : t('确认选择')} onClick=${onConfirm}>${t('确认选择')}<//>` : null}
-          ${timed ? (packHud(theme).choose && theme
-            ? html`<${RegDeadlineCountdown} pack=${theme} deadline=${pub?.deadline} total=${total} still=${themeStill} prefabKey="panel_countdown_effect_choose" />`
-            : html`<${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} size="sm" />`) : null}
+          ${timed && !themeClock ? html`<${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} size="sm" />` : null}
         </div>
       </header>
       ${order.length ? html`<div class=${cx('spov__order', order.length > 4 && 'is-8')} aria-label=${t('决策顺序')}>

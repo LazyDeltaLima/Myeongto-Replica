@@ -318,6 +318,17 @@ describe('规程 HUD bindings', () => {
     assert.equal(neg(margin.r), pad.r, '.gtop__clock--pf takes back .gtop\'s right padding (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 자리)');
   });
 
+  test('the 机变 pick\'s countdown hangs from the choice screen\'s top right corner, outside the title row', () => {
+    const css = readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = (css.match(/\.spov > \.spov__clock--pf\s*\{([^}]*)\}/) || [])[1] || '';
+    assert.match(rule, /position:\s*absolute/, 'the clock is placed against .spov (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 카운트다운 자리)');
+    assert.match(rule, /top:\s*var\(--sa-t, 0px\)/);
+    assert.match(rule, /right:\s*var\(--sa-r, 0px\)/);
+    const src = readFileSync(new URL('../../public/js/ui/choiceOverlay.js', import.meta.url), 'utf8');
+    assert.match(src, /<div class="spov__clock--pf">[^`]*panel_countdown_effect_choose/, 'the theme countdown is a child of .spov, not of the title row');
+    assert.ok(!/spov__turn">[\s\S]{0,1500}panel_countdown_effect_choose/.test(src.split('</header>')[0]), 'not inside .spov__turn');
+  });
+
   test('the default theme\'s hand countdown hangs from the same corner: .gtop\'s padding is taken back (has-hud-cd)', () => {
     const strip = (/** @type {string} */ x) => x.replace(/\/\*[\s\S]*?\*\//g, '');
     const css = strip(readFileSync(new URL('../../public/css/hud-art.css', import.meta.url), 'utf8'));

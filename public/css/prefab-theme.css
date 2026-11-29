@@ -36,6 +36,11 @@
    screens/game.css) taken back, as the band does (css/hud-art.css). ---- */
 .gtop__clock--pf { position: relative; align-items: flex-start; margin: -.2rem -.3rem 0 0; }
 .pfclock { display: block; line-height: 0; }
+/* the 机变 pick's countdown (panel_countdown_effect_choose): the battle page's holder fills the page and the view hangs from its
+   top right at (0, 0) — the choice screen's (.spov, over the whole screen) safe-area corner; the title row keeps clear of its
+   180 units (ui/choiceOverlay.js) */
+.spov > .spov__clock--pf { position: absolute; top: var(--sa-t, 0px); right: var(--sa-r, 0px); z-index: 1; }
+.spov.has-phase-art .spov__head.has-pfclock { padding-right: calc(var(--pu) * 200); }
 .readywrap.readywrap--pf { position: absolute; left: var(--pf-rx, 0); top: var(--pf-ry, 100%); z-index: 3; align-items: flex-start; }
 .readybtn.readybtn--pf, .gm.has-hud-art .readybtn.readybtn--pf {
   position: relative; width: auto; height: auto; min-width: 0; min-height: 0; padding: 0; border: 0; border-image: none;
