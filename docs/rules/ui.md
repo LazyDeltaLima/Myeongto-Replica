@@ -418,8 +418,14 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   보통 색은 그전 규칙 #ffc600 그대로). 보상 카드 가격은 서버가 보내는 값(우리 `economy.rewardOffer.price` 0) [추정·서버: 공식 서버가 특수 상품에 보내는 가격은 클라에 없음 — 0으로 봄].
   전에는 우르수스 테마에서 「FREE」 배지가 좁은 자리(`.scard__price` 자리)에 끼어 글자가 세로로 쌓였다(관리자 모의 화면 2026-11-29).
   화면(2026-11-29, 모의 화면 규정 PREP, 데스크톱 1920×1080·휴대폰 터치 844×390): 우르수스 `roll-spec`·`shop-spec`(research/ui/2026-11-29-ursus-theme-hud) `measure` 실패 0
-  — 보상 카드 3장 가격 「0」·`cost_bg_1` 판; 기본 테마도 같은 spec(테마만 바꿔)으로 칩 없음·「0」을 봄(실패 2는 이 줄이 안 바꾼 승급 칸 로마 숫자 `.lvcard__num`의 글자 상자 넘침 — 그림은 잘리지 않음). 공식 화면이 없어 `compare`는 못 함.
+  — 보상 카드 3장 가격 「0」·`cost_bg_1` 판; 기본 테마도 같은 spec(테마만 바꿔)으로 칩 없음·「0」을 봄(그때 실패 2였던 승급 칸 로마 숫자 `.lvcard__num`의 글자 상자 넘침은 아래 「승급 칸 레벨 숫자 칸」에서 고침). 공식 화면이 없어 `compare`는 못 함.
   안 쓰게 된 번역 키 `已拥有 {copies}/{need}`·`可晋升`은 번역 파일에 남아 있다.
+- **승급 칸 레벨 숫자 칸**(2026-11-29): 규정 기본 테마의 공식 레벨 글자(`ac_n_initial` `group_upgrade` `text_num`·`text_num_before`)는 84×52 Text(Bold 50, MiddleCenter, 세로 넘침 Overflow)가
+  84×54 `RectMask2D`(`root_dynamic_text`) 안에 있고, 가운데가 승급 칸(112×188) 가운데보다 1 왼쪽·위에서 76(공식 클라에서 확인). 우리 `.has-shop-theme .lvcard__num`은 폭 84·1 왼쪽,
+  줄은 프레임(위에서 35) 안 46 — 아래 「HUD 숫자 글꼴」 ④의 0.07 em(3.5)과 Krona One 1.5를 더한 자리(전에는 맹약 EN 값 47.5를 그대로 써 1.5 아래). 두 판 모두 줄 높이는
+  `normal`(Krona One 올림·내림 1.25 em, 줄 간격 0 — 46에서 57.5): `1`이면 46 상자가 글자 줄 위아래를 5.75씩 잘라 `tools/ui-check.mjs measure`가 넘침으로 잡았다(「IV」, 데스크톱·휴대폰).
+  상자는 `top`에 가운데 맞춤이라 높이가 바뀌어도 글자는 그대로. 화면(2026-11-29, 모의 화면 규정·맹약 PREP, 데스크톱 1920×1080·휴대폰 터치 844×390): `.lvcard__num` 예외를 뗀
+  `triple-default`·`triple-act2-default`·`levelup-default`·`levelup-act2-default` spec(research/ui/2026-11-29-ursus-theme-hud) `measure` 실패 0. 공식 화면이 없어 `compare`는 못 함.
   재발 방지: `test/ui/playtest6-elite.test.js` 「a merge-completing card carries no chip …」·「a pick-one offer's card shows its price 0 …」·「the shop CSS styles none of those chips …」(FREE 배지와 승진 띠를 되돌리면 앞의 둘이 실패하는 것을 봄); 색은 원인 제거 — `shopArt.js`가 표의 색을 읽음(`test/ui/shop-iron.test.js` 「a card's price colours come from the season table's constData …」)
 - 같은 기물 빛 — 기본 테마(2026-11-29, 관리자 결정 2026-11-29 「우르수스 판 부품을 쓰기 전에 기본 테마 프리팹과 대조, 다르면 기본 테마대로」):
   공식 카드 컨트롤러의 `_repeatedFxNode` = `state_fx_triple`은 기본 테마에도 있다(규정 `ac_n_initial`, EN 클라 `autochessbattle.ab`의

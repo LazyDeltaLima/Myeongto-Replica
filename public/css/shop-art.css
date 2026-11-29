@@ -205,7 +205,10 @@
    MiddleCenter line puts the digits ≈ .09 em under its centre and the web line ≈ .02 em, so the line sits 3.5 lower:
    79 under the top, 46 inside .lvcard__frame (whose top is 33 under the box's; the LEVEL caption 18.5 there). The digits
    then start ≈ 6 under the caption as in the client; at 56 in Bender (until 2026-11-13) they ran into it. */
-.shopbar.has-shop-art .lvcard__num { position: absolute; z-index: 1; left: 0; right: 0; top: calc(var(--u) * 47.5); transform: translateY(-50%); margin: 0; text-align: center; line-height: 1; font-size: calc(var(--u) * 46); color: #57e8cb;
+/* The line is `normal` (Krona One: ascent + descent 1.25 em, no line gap — 57.5 at 46), so the box holds the glyphs' line
+   (at `1` the 46 box cut 5.75 off each side: tools/ui-check.mjs measure); the box is centred on `top`, so its height
+   does not move the glyphs. */
+.shopbar.has-shop-art .lvcard__num { position: absolute; z-index: 1; left: 0; right: 0; top: calc(var(--u) * 47.5); transform: translateY(-50%); margin: 0; text-align: center; line-height: normal; font-size: calc(var(--u) * 46); color: #57e8cb;
   font-family: 'Krona One', 'Lexend Exa', 'Novecento Wide', var(--font-num); font-weight: 400; letter-spacing: 0; }
 /* 升级 (text_tip, 100×30, 70.1 under the centre: centred 157.6 under the top) */
 .shopbar.has-shop-art .lvcard__label { position: absolute; left: 0; right: 0; top: calc(var(--u) * 157.6); bottom: auto; transform: translateY(-50%); line-height: 1; text-align: center; font-size: calc(var(--u) * 20); color: #6eecd2; letter-spacing: .2em; padding-left: .2em; }
@@ -292,6 +295,10 @@
 .shopbar.has-shop-theme .lvcard__frame { top: calc(var(--u) * 35);
   background: var(--sa-up-frame) center / 100% 100% no-repeat, var(--sa-up-matte) center / calc(var(--u) * 101) calc(var(--u) * 85) no-repeat; }
 .shopbar.has-shop-theme .lvcard__label { top: calc(var(--u) * 164); }
+/* text_num / text_num_before: 84×52 (in the 84×54 RectMask2D root_dynamic_text), its centre 1 left of the box's and 76
+   under its top — the line 46 inside the frame (35 under the top) with the 3.5 + 1.5 the EN derivation above adds. The
+   client's Text overflows its 52 vertically (vOverflow Overflow), the web box takes the glyphs' line (above). */
+.shopbar.has-shop-theme .lvcard__num { left: calc(50% - var(--u) * 43); right: auto; width: calc(var(--u) * 84); top: calc(var(--u) * 46); }
 /* 冻结 / 刷新: buttons 144×49, their art 168×72 9 units lower; icon 41 left of the centre, text 26 right (56 wide) */
 .shopbar.has-shop-theme .toolbtn { width: calc(var(--u) * 144); height: calc(var(--u) * 49); }
 .shopbar.has-shop-theme .toolbtn::before, .shopbar.has-shop-theme .toolbtn--amber:not(:disabled)::before {
