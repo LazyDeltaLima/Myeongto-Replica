@@ -619,6 +619,17 @@ describe('ours beyond upstream', () => {
     const hudArt = readFileSync(new URL('../../public/js/ui/hudArt.js', import.meta.url), 'utf8');
     assert.match(hudArt, /--bbg-c:\$\{backs\.glyph\};--bbg-f:\$\{backs\.glyphFilter\}/, 'bondBoardStyle hands the glyph colour and filter to the board');
   });
+
+  test('a theme layer whose mask variable is absent shows nothing (an inactive disc has no lit segment, no --bba)', () => {
+    // `mask-image: var(--bba, none)` painted the whole lit layer in skinDarkColor when no segment was lit: a mint square
+    // over every inactive bond disc of the strip and the bond dialog (maintainer report 2026-11-29)
+    const css = readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const masks = [...css.matchAll(/(?:-webkit-)?mask(?:-image)?\s*:\s*var\((--[\w-]+)\s*(?:,\s*([^;}]*?))?\)\s*(?:[^;}]*)[;}]/g)];
+    assert.ok(masks.some((m) => m[1] === '--bba'), 'the lit layer\'s mask is still read from --bba');
+    for (const m of masks) {
+      assert.ok(m[2] == null || !/^none\b/.test(m[2].trim()), `css/prefab-theme.css masks with var(${m[1]}, none): without the variable the layer paints its whole box — fall back to a transparent mask (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 원판)`);
+    }
+  });
 });
 
 const local = (id) => new URL(`../../public/assets/local/themes/${id}/prefabs.json`, import.meta.url);

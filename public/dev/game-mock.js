@@ -110,6 +110,12 @@ function computeBonds(priv) {
     if (S) S.layers[bondId] = layers;
     out.push({ bondId, count, active: tier > 0, tier, layers, ...(plus ? { harmony: plus } : {}), thresholds, countsHand: !!b?.countsHand });
   }
+  // ?variant=idlebond: a bond whose members all left the board but whose layers stay (0/N, inactive, no lit segment) —
+  // with 9 layers it leads the inactive bonds of the strip
+  if (VARIANTS.has('idlebond')) {
+    const b = data.list('bonds').find((x) => !counts.has(x.bondId) && !inactive.has(x.bondId) && (x.thresholds?.[0] ?? 0) >= 3);
+    if (b) out.push({ bondId: b.bondId, count: 0, active: false, tier: 0, layers: 9, thresholds: b.thresholds, countsHand: !!b.countsHand });
+  }
   return out.sort((a, b) => (b.active - a.active) || (b.layers - a.layers));
 }
 

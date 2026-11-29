@@ -80,7 +80,9 @@
   -webkit-mask: var(--bbt) center / 93.75% 93.75% no-repeat; mask: var(--bbt) center / 93.75% 93.75% no-repeat;
   background: var(--bbt-c, rgb(83 83 83 / .8));
 }
-.gm__bonds--pf .bslot .bond__disc::after, .pdetail__bonds--pf .bslot .bond__disc::after, .bpop--pf .bpop__disc::after { -webkit-mask-image: var(--bba, none); mask-image: var(--bba, none); background: var(--bba-c, #BAD7CF); }
+/* no lit segment (an inactive bond nobody counts, 本局禁用): bondBoardStyle sends no `--bba` and the lit layer must show
+   nothing — a `none` mask would paint the whole box in the lit colour (the mint square of 2026-11-29) */
+.gm__bonds--pf .bslot .bond__disc::after, .pdetail__bonds--pf .bslot .bond__disc::after, .bpop--pf .bpop__disc::after { -webkit-mask-image: var(--bba, linear-gradient(#0000, #0000)); mask-image: var(--bba, linear-gradient(#0000, #0000)); background: var(--bba-c, #BAD7CF); }
 /* the full disc's glyph in the theme's bondIconColor (the default theme's is #031712, drawn black): `--bbg-c` and the
    filter painting the white glyph sprite in it, `--bbg-f`, both from prefabs.json `colors` (ui/prefab/hud.js
    themeBondBacks → ui/hudArt.js bondBoardStyle). Under .gm.has-hud-art, so it outranks hud-art.css's black full glyph. */
