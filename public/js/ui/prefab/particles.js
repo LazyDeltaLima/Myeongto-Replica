@@ -8,8 +8,10 @@
 //
 //   particleHolder(pack, holder, { len })  the holder's slots in draw order, grouped by blend, or null; `.skipped` names
 //                                          each system this cannot draw yet and why
-//   ParticleHolder({ fx, still, phase })   draws one: its slots looping (still: each held at its prewarmed frame);
-//                                          phase 0–1 moves the systems without a fixed seed, for one holder shown many times
+//   ParticleHolder({ fx, still, phase, at })  draws one: its slots looping, a one-shot's playing once (still: each held at
+//                                          its prewarmed frame, a one-shot's at none); phase 0–1 moves the systems without
+//                                          a fixed seed, for one holder shown many times; at: ms the holder waits (the clip
+//                                          that switches it on)
 //
 // How a system becomes slots: one that its emission keeps at its max (rate × life ≥ max — the emission refills each
 // particle the moment it dies) has max slots, each one particle after another; one under its max has as many slots as
@@ -20,10 +22,16 @@
 // noise field gets a random offset each play and its scale is far larger than these systems, so it moves their particles
 // nearly alike].
 //
+// A one-shot system (loop off) that only bursts has one slot per particle its bursts emit (each cycle with its
+// probability, at most max alive at once), playing its one life once from its burst time. Velocity over lifetime of
+// constants (one or two per axis, the system's own space) adds to the start velocity; a size curve of two curves takes a
+// seeded share between them per particle.
+//
 // Not drawn yet — a system using one goes to `.skipped` with the reason (the places that need them are bundle lines):
-// bursts, one-shot systems (loop off), a colour change over the life, velocity over lifetime / limit velocity and any
-// other module, a simulation speed other than 1, start delay / rotation / gravity, shapes other than a box and a cone
-// volume of angle 0, a render mode other than billboard, a system below a child of the holder.
+// bursts on a looping system, a one-shot one with an emission rate, a colour change over the life, limit velocity and any
+// other module, velocity over lifetime curves / radial / orbital / world space, a simulation speed other than 1, start
+// delay / rotation / gravity, shapes other than a sphere, a box and a cone volume of angle 0, a render mode other than
+// billboard, a system below a child of the holder.
 
 import { useEffect, useRef } from '../../../vendor/hooks.module.js';
 import { html } from '../components.js';
@@ -37,27 +45,31 @@ const LIVES = 4;
 /** Keyframe steps per life (the size and alpha curves have up to seven keys). */
 const STEPS = 12;
 /** The modules drawn. */
-const MODS = new Set(['sizeOL', 'colorOL', 'noise']);
+const MODS = new Set(['sizeOL', 'colorOL', 'noise', 'velOL']);
 
 /**
- * @typedef {{ m?: number, s?: number, n?: number, c?: import('./layout.js').PKey[] }} MinMax
+ * @typedef {{ m?: number, s?: number, n?: number, c?: import('./layout.js').PKey[], d?: import('./layout.js').PKey[] }} MinMax
  * @typedef {{ c?: number[][], a?: number[][], mode?: number }} Grad
  * @typedef {{ name?: string, blend?: string, tex?: string, tint?: string }} PsMat  a billboard material
  * @typedef {{ type?: number, radius?: number, angle?: number, arc?: number, thick?: number, length?: number, pos?: number[],
  *   rotE?: number[], scale?: number[] }} PsShape
  * @typedef {{ str?: MinMax, strY?: unknown, strZ?: unknown, freq?: number, damping?: boolean, scroll?: MinMax, posAmt?: MinMax }} PsNoise
- * @typedef {{ sizeOL?: { x?: MinMax, y?: unknown, z?: unknown }, colorOL?: { m?: number, g?: Grad }, noise?: PsNoise,
+ * @typedef {{ x?: MinMax, y?: MinMax, z?: MinMax, world?: boolean, radial?: MinMax, orbZ?: MinMax, orbX?: MinMax, orbY?: MinMax,
+ *   orbOff?: unknown, speedMul?: MinMax, on?: number }} PsVel  velocity over lifetime (fx_extract.py vel_ol)
+ * @typedef {{ t?: number, n?: MinMax, cycles?: number, interval?: number, p?: number }} PsBurst
+ * @typedef {{ sizeOL?: { x?: MinMax, y?: unknown, z?: unknown }, colorOL?: { m?: number, g?: Grad }, noise?: PsNoise, velOL?: PsVel,
  *   [key: string]: unknown }} PsMods
  * @typedef {{ loop?: boolean, prewarm?: boolean, speedMul?: number, seed?: number, max?: number, delay?: MinMax, rot?: MinMax,
  *   gravity?: MinMax, life?: MinMax, speed?: MinMax, size?: MinMax, rate?: MinMax, size3?: unknown, rot3?: unknown,
- *   color?: { m?: number, a?: number[], b?: number[] }, bursts?: unknown[], shape?: PsShape, mods?: PsMods,
+ *   color?: { m?: number, a?: number[], b?: number[] }, bursts?: PsBurst[], shape?: PsShape, mods?: PsMods,
  *   render?: { mode?: number, order?: number, mat?: PsMat | null } }} PsSystem  the extract's `fx` (fx_extract.py particle_system)
  * @typedef {{ name?: string, active?: boolean, fx?: PsSystem, uiParticle?: { scale?: number[] }, rect?: import('./layout.js').PRect,
  *   children?: PsNode[] }} PsNode  a prefab node as the particles read it
  * @typedef {{ o: number[], x: number[], y: number[], s: number[], a: number[] }} Track  offsets and values per keyframe
  *   (x, y: % of the slot box; s: scale; a: opacity)
- * @typedef {{ name: string, style: string, ms: number, delay: number, fixed: boolean, track: Track, frames: Keyframe[] }} ParticleSlot
- *   delay: ms, negative when prewarmed (the loop already under way); fixed: the system's seed is fixed (no phase)
+ * @typedef {{ name: string, style: string, ms: number, delay: number, fixed: boolean, once: boolean, track: Track, frames: Keyframe[] }} ParticleSlot
+ *   delay: ms, negative when prewarmed (the loop already under way); fixed: the system's seed is fixed (no phase); once: a
+ *   one-shot system's particle, played once (ms its life, delay its burst time)
  * @typedef {{ style: string, slots: ParticleSlot[] }} ParticleLayer  style: the blend of its systems
  * @typedef {{ style: string, layers: ParticleLayer[], skipped: { name: string, why: string }[] }} ParticleFx  style: the holder's own box
  */
@@ -89,8 +101,14 @@ const pick = (mm, r) => {
 const mean = (mm) => pick(mm, 0.5);
 /** The larger end. @param {MinMax | undefined} mm */
 const most = (mm) => Math.max(pick(mm, 0), pick(mm, 1));
-/** A curve MinMaxCurve (m 1: scalar × curve; m 0: the scalar) at age a. @param {MinMax | undefined} mm @param {number} a */
-const curve = (mm, a) => (mm?.m === 1 ? (Number(mm.s) || 0) * evalKeys(mm.c || [], a) : Number(mm?.s ?? 1));
+/**
+ * A curve MinMaxCurve at age a: m 1 scalar × curve, m 2 scalar × the share r between its two curves (d → c), m 0 the scalar.
+ * @param {MinMax | undefined} mm @param {number} a @param {number} [r]
+ */
+const curve = (mm, a, r = 1) => {
+  if (mm?.m === 2) { const hi = evalKeys(mm.c || [], a); return (Number(mm.s) || 0) * (evalKeys(mm.d || [], a) * (1 - r) + hi * r); }
+  return mm?.m === 1 ? (Number(mm.s) || 0) * evalKeys(mm.c || [], a) : Number(mm?.s ?? 1);
+};
 /** A gradient's alpha at age a (mode 0 blends, 1 holds the next key). @param {Grad | undefined} g @param {number} a */
 function gradAlpha(g, a) {
   const k = g?.a || [];
@@ -116,9 +134,16 @@ export function unsupported(fx) {
   if (!fx || typeof fx !== 'object') return 'no system';
   if (fx.render?.mode !== 0) return `render mode ${fx.render?.mode} (billboard only)`;
   if (!fx.render?.mat?.tex) return 'no texture';
-  if (!fx.loop) return 'one-shot (loop off)';
-  if (Array.isArray(fx.bursts) && fx.bursts.length) return 'bursts';
-  if (!fx.rate || !(most(fx.rate) > 0)) return 'no emission rate';
+  const bursts = Array.isArray(fx.bursts) && fx.bursts.length ? fx.bursts : null;
+  if (fx.loop && bursts) return 'bursts on a looping system';
+  if (!fx.loop) {
+    if (!bursts) return 'one-shot (loop off) without bursts';
+    if (fx.rate && most(fx.rate) > 0) return 'one-shot with an emission rate';
+    if (fx.prewarm) return 'prewarm of a one-shot';
+    for (const b of bursts) {
+      if (!(Number(b.cycles) >= 1) || (b.n && b.n.m !== 0 && b.n.m !== 3)) return 'burst cycles or count mode';
+    }
+  } else if (!fx.rate || !(most(fx.rate) > 0)) return 'no emission rate';
   if ((Number(fx.speedMul) || 1) !== 1) return `simulation speed ${fx.speedMul}`;
   /** @type {[string, MinMax | undefined][]} */
   const zero = [['start delay', fx.delay], ['start rotation', fx.rot], ['gravity', fx.gravity]];
@@ -133,15 +158,21 @@ export function unsupported(fx) {
   if (fx.size3 || fx.rot3) return 'separate axes';
   if (fx.color && fx.color.m !== 0 && fx.color.m !== 2) return `start colour mode ${fx.color.m}`;
   for (const k of Object.keys(fx.mods || {})) if (!MODS.has(k)) return k;
-  const { sizeOL, colorOL, noise } = fx.mods || {};
-  if (sizeOL && (sizeOL.y || sizeOL.z || (sizeOL.x?.m !== 0 && sizeOL.x?.m !== 1))) return 'size over lifetime axes or mode';
+  const { sizeOL, colorOL, noise, velOL } = fx.mods || {};
+  if (sizeOL && (sizeOL.y || sizeOL.z || ![0, 1, 2].includes(Number(sizeOL.x?.m)))) return 'size over lifetime axes or mode';
   if (colorOL) {
     const keys = colorOL.g?.c || [];
     if (colorOL.m !== 1 || keys.some((c) => c.slice(1).some((v, i) => v !== keys[0][i + 1]))) return 'colour over lifetime';
   }
   if (noise && (noise.strY || noise.strZ || (noise.scroll && most(noise.scroll)) || (noise.str?.m ?? 0) !== 0 || (noise.posAmt && noise.posAmt.m !== 0))) return 'noise mode';
+  if (velOL && velOL.on !== 0) {
+    const consts = [velOL.x, velOL.y, velOL.z].every((mm) => !mm || mm.m === 0 || mm.m === 3);
+    const still = [velOL.radial, velOL.orbZ, velOL.orbX, velOL.orbY].every((mm) => !mm || ((mm.m === 0 || mm.m === 3) && !pick(mm, 0) && !pick(mm, 1)));
+    const mul = !velOL.speedMul || (velOL.speedMul.m === 0 && Number(velOL.speedMul.s) === 1);
+    if (!consts || !still || !mul || velOL.world || velOL.orbOff) return 'velocity over lifetime mode';
+  }
   const sh = fx.shape || {};
-  if (!(sh.type === 5 || (sh.type === 8 && !Number(sh.angle)))) return `shape ${sh.type}${sh.type === 8 ? ` angle ${sh.angle}` : ''}`;
+  if (!(sh.type === 0 || sh.type === 5 || (sh.type === 8 && !Number(sh.angle)))) return `shape ${sh.type}${sh.type === 8 ? ` angle ${sh.angle}` : ''}`;
   return null;
 }
 
@@ -172,6 +203,19 @@ function spawn(sh, turn, rand) {
     const r = R * Math.sqrt(inner * inner + (1 - inner * inner) * rand());
     const f = rand() * Math.PI * 2 * ((Number(sh.arc) || 360) / 360);
     p = [r * Math.cos(f), r * Math.sin(f), rand() * (Number(sh.length) || 0)];
+  } else if (sh.type === 0) {
+    // sphere: the outer `thick` of its radius (volume-uniform), moving outward from its centre
+    const R = Number(sh.radius) || 0;
+    const inner = 1 - Math.max(0, Math.min(1, Number(sh.thick) || 0));
+    const r = R * Math.cbrt(inner ** 3 + (1 - inner ** 3) * rand());
+    const z = rand() * 2 - 1;
+    const f = rand() * Math.PI * 2;
+    const w = Math.sqrt(1 - z * z);
+    const dir = [w * Math.cos(f), w * Math.sin(f), z];
+    const pos = (sh.pos || [0, 0, 0]).map(Number);
+    const q = turn(dir.map((v, i) => v * r * sc[i]));
+    const d = turn(dir);
+    return { x: q[0] + pos[0], y: q[1] + pos[1], dx: d[0], dy: d[1] };
   } else {
     // box: anywhere in its volume (scale = its size), moving along +z
     p = [rand() - 0.5, rand() - 0.5, rand() - 0.5];
@@ -182,13 +226,23 @@ function spawn(sh, turn, rand) {
   return { x: q[0] + pos[0], y: q[1] + pos[1], dx: d[0], dy: d[1] };
 }
 
-/** The pivot of a node in its parent's box, CSS top-left. @param {number[]} parent @param {import('./layout.js').PRect | undefined} rect */
+/**
+ * @typedef {{ fx: number, x: number, fy: number, y: number }} Place  a point in the holder box, CSS top-left: fx / fy of the
+ *   box (when the holder stretches with its place, its size unknown here) plus x / y prefab units
+ */
+/**
+ * The pivot of a node in its parent's box (an axis of unknown size, null: kept as a share of the box).
+ * @param {(number | null)[]} parent @param {import('./layout.js').PRect | undefined} rect @returns {Place}
+ */
 function pivotIn(parent, rect) {
   const [ax0, ay0] = (rect?.anchors?.min || [0.5, 0.5]).map(Number);
   const [ax1, ay1] = (rect?.anchors?.max || [0.5, 0.5]).map(Number);
   const [px, py] = (rect?.pivot || [0.5, 0.5]).map(Number);
   const [x, y] = (rect?.anchoredPosition || [0, 0]).map(Number);
-  return { x: (ax0 + (ax1 - ax0) * px) * parent[0] + x, y: parent[1] - ((ay0 + (ay1 - ay0) * py) * parent[1] + y) };
+  const fx = ax0 + (ax1 - ax0) * px;
+  const fy = 1 - (ay0 + (ay1 - ay0) * py);
+  const [w, h] = parent;
+  return { fx: w == null ? fx : 0, x: w == null ? x : fx * w + x, fy: h == null ? fy : 0, y: h == null ? -y : fy * h - y };
 }
 
 /** @param {number} v @param {number} [d] */
@@ -212,19 +266,19 @@ const transformOf = (v) => `translate(${fix(v.x, 1)}%,${fix(v.y, 1)}%) scale(${f
 
 /**
  * The slots of one system.
- * @param {PsSystem} fx @param {{ x: number, y: number }} origin canvas units in the holder box @param {number} k canvas units per
- * particle unit @param {string} tex @param {(n: number) => string} len @param {string} name
+ * @param {PsSystem} fx @param {Place} origin the system in the holder box @param {number} k canvas units per particle unit
+ * @param {string} tex @param {(n: number) => string} len @param {string} name
  */
 function systemSlots(fx, origin, k, tex, len, name) {
   const rand = seeded(typeof fx.seed === 'number' && Number.isFinite(fx.seed) ? fx.seed : hash(name));
   const max = Math.max(1, Math.floor(Number(fx.max) || 1));
-  const full = mean(fx.rate) * mean(fx.life) >= max;
-  const n = full ? max : Math.max(1, Math.min(max, Math.ceil(most(fx.rate) * most(fx.life))));
-  const gapOf = () => 1 / Math.max(1e-3, pick(fx.rate, rand()));
+  const once = !fx.loop;
+  const full = !once && mean(fx.rate) * mean(fx.life) >= max;
   const turn = turner(fx.shape?.rotE || [0, 0, 0]);
-  const { sizeOL, colorOL, noise } = fx.mods || {};
+  const { sizeOL, colorOL, noise, velOL } = fx.mods || {};
+  const vel = velOL && velOL.on !== 0 ? velOL : null;
   let olMax = 0;
-  for (let i = 0; i <= 40; i++) olMax = Math.max(olMax, sizeOL ? curve(sizeOL.x, i / 40) : 1);
+  for (let i = 0; i <= 40; i++) olMax = Math.max(olMax, sizeOL ? Math.max(curve(sizeOL.x, i / 40, 0), curve(sizeOL.x, i / 40, 1)) : 1);
   // the noise as one drift for the system (particle units / s): strength (÷ frequency when damped, × it back for the
   // field's slope) × the position amount, in a seeded direction and share
   const drift = { x: 0, y: 0 };
@@ -236,23 +290,65 @@ function systemSlots(fx, origin, k, tex, len, name) {
   }
   const tint = parseHex(fx.render?.mat?.tint || '#FFFFFF');
   const meanGap = 1 / Math.max(1e-3, mean(fx.rate));
-  const phase = rand();
-  /** @type {ParticleSlot[]} */
-  const slots = [];
-  for (let j = 0; j < n; j++) {
-    const cr = rand();
+  const phase = once ? 0 : rand();
+  /** One particle's life: its start, velocity (particle units / s), start size and size-curve share. */
+  const life1 = (/** @type {(() => number) | null} */ spanOf) => {
+    const life = Math.max(0.05, pick(fx.life, rand()));
+    const speed = pick(fx.speed, rand());
+    const size = pick(fx.size, rand());
+    const p = spawn(fx.shape || {}, turn, rand);
+    const span = spanOf ? spanOf() : life;
+    // velocity over lifetime: constants of the system's own space (screen x right, y up), one per particle
+    const vx = vel ? pick(vel.x, rand()) : 0;
+    const vy = vel ? pick(vel.y, rand()) : 0;
+    const share = sizeOL?.x?.m === 2 ? rand() : 1;
+    return { life, span: Math.max(life, span), size, share, x: p.x, y: p.y, vx: p.dx * speed + drift.x + vx, vy: p.dy * speed + drift.y + vy };
+  };
+  /** @type {{ lives: ReturnType<typeof life1>[], delay: number, col: number[] }[]} */
+  const plan = [];
+  /** @param {number} cr */
+  const colourOf = (cr) => {
     const a = fx.color?.a || [1, 1, 1, 1];
     const b = fx.color?.m === 2 ? (fx.color.b || a) : a;
-    const col = a.map((v, i) => Number(b[i]) + (Number(v) - Number(b[i])) * cr);
-    const lives = Array.from({ length: LIVES }, () => {
-      const life = Math.max(0.05, pick(fx.life, rand()));
-      const speed = pick(fx.speed, rand());
-      const size = pick(fx.size, rand());
-      const p = spawn(fx.shape || {}, turn, rand);
-      let span = life;
-      if (!full) { span = 0; for (let g = 0; g < n; g++) span += gapOf(); span = Math.max(life, span); }
-      return { life, span, size, x: p.x, y: p.y, vx: p.dx * speed + drift.x, vy: p.dy * speed + drift.y };
-    });
+    return a.map((v, i) => Number(b[i]) + (Number(v) - Number(b[i])) * cr);
+  };
+  if (once) {
+    // a one-shot's bursts: each cycle (with its probability) emits its count, while fewer than max are alive
+    /** @type {number[]} */
+    const ends = [];
+    /** @type {{ t: number, b: PsBurst }[]} */
+    const times = [];
+    for (const b of fx.bursts || []) {
+      for (let c = 0; c < Math.floor(Number(b.cycles) || 1); c++) times.push({ t: (Number(b.t) || 0) + c * (Number(b.interval) || 0), b });
+    }
+    times.sort((x, y) => x.t - y.t);
+    for (const { t, b } of times) {
+      if (rand() >= (b.p ?? 1)) continue;
+      const count = Math.round(pick(b.n, rand()));
+      for (let i = 0; i < count; i++) {
+        if (ends.filter((e) => e > t).length >= max) break;
+        const col = colourOf(rand());
+        const l = life1(null);
+        ends.push(t + l.life);
+        plan.push({ lives: [l], delay: Math.round(t * 1000), col });
+      }
+    }
+  } else {
+    const n = full ? max : Math.max(1, Math.min(max, Math.ceil(most(fx.rate) * most(fx.life))));
+    const gapOf = () => 1 / Math.max(1e-3, pick(fx.rate, rand()));
+    for (let j = 0; j < n; j++) {
+      const col = colourOf(rand());
+      const lives = Array.from({ length: LIVES }, () => life1(full ? null : () => { let span = 0; for (let g = 0; g < n; g++) span += gapOf(); return span; }));
+      // prewarm: already under way at a seeded place (staggered by the emission gap under the max); else from its first emission
+      const total = lives.reduce((s, l) => s + l.span, 0);
+      const lead = full ? rand() * total : ((phase * n * meanGap - j * meanGap) % total + total) % total;
+      const delay = fx.prewarm ? -Math.round(lead * 1000) : Math.round((full ? j / Math.max(1e-3, mean(fx.rate)) : j * meanGap) * 1000);
+      plan.push({ lives, delay, col });
+    }
+  }
+  /** @type {ParticleSlot[]} */
+  const slots = [];
+  for (const { lives, delay, col } of plan) {
     const total = lives.reduce((s, l) => s + l.span, 0);
     const box = Math.max(...lives.map((l) => l.size)) * olMax * k;
     if (!(box > 0) || !(total > 0)) continue;
@@ -268,7 +364,7 @@ function systemSlots(fx, origin, k, tex, len, name) {
         const t = l.life * age;
         const x = ((l.x + l.vx * t) * k / box) * 100;
         const y = (-(l.y + l.vy * t) * k / box) * 100;
-        const sc = Math.max(0, (sizeOL ? curve(sizeOL.x, age) : 1) * l.size * k / box);
+        const sc = Math.max(0, (sizeOL ? curve(sizeOL.x, age, l.share) : 1) * l.size * k / box);
         const al = Math.max(0, Math.min(1, (Number(col[3]) || 0) * (colorOL ? gradAlpha(colorOL.g, age) : 1)));
         push((t0 + t) / total, x, y, sc, al);
         last = { x, y, sc };
@@ -279,23 +375,26 @@ function systemSlots(fx, origin, k, tex, len, name) {
     }
     tr.o[tr.o.length - 1] = 1;
     const ms = Math.round(total * 1000);
-    // prewarm: already under way at a seeded place (staggered by the emission gap under the max); else from its first emission
-    const lead = full ? rand() * total : ((phase * n * meanGap - j * meanGap) % total + total) % total;
-    const delay = fx.prewarm ? -Math.round(lead * 1000) : Math.round((full ? j / Math.max(1e-3, mean(fx.rate)) : j * meanGap) * 1000);
     const rgb = col.slice(0, 3).map((v, i) => Math.round(Math.max(0, Math.min(1, v * (tint[i] / 255))) * 255));
-    const style = [`position:absolute`, `left:${len(origin.x - box / 2)}`, `top:${len(origin.y - box / 2)}`, `width:${len(box)}`, `height:${len(box)}`,
+    const style = [`position:absolute`, `left:${place(origin.fx, origin.x - box / 2, len)}`, `top:${place(origin.fy, origin.y - box / 2, len)}`,
+      `width:${len(box)}`, `height:${len(box)}`,
       `background-color:rgb(${rgb.join(' ')})`, `-webkit-mask:url("${tex}") center / 100% 100% no-repeat`, `mask:url("${tex}") center / 100% 100% no-repeat`,
       'opacity:0', 'pointer-events:none'].join(';');
     const frames = tr.o.map((o, i) => ({ offset: fix(o, 5), transform: transformOf({ x: tr.x[i], y: tr.y[i], s: tr.s[i] }), opacity: String(fix(tr.a[i])) }));
-    slots.push({ name, style, ms, delay, fixed: typeof fx.seed === 'number' && Number.isFinite(fx.seed), track: tr, frames });
+    slots.push({ name, style, ms, delay, fixed: typeof fx.seed === 'number' && Number.isFinite(fx.seed), once, track: tr, frames });
   }
   return slots;
 }
 
+/** A CSS length: a share f of the box plus n prefab units. @param {number} f @param {number} n @param {(n: number) => string} len */
+const place = (f, n, len) => (f ? `calc(${fix(f * 100)}% + ${len(n)})` : len(n));
+
 /**
  * A UIParticle holder's particles: its own system and its children's, in draw order (render order, then the hierarchy),
  * consecutive systems of the same blend in one layer (an added material: one `screen` blend for the layer, not one per
- * particle). Null without a UIParticle or anything drawn.
+ * particle). Null without a UIParticle or anything drawn. A holder that stretches with its place (anchors apart) has the
+ * place's size (100 % plus its size delta), and its systems sit at shares of it. The holder's own `active` is the
+ * caller's: a clip may switch it on (the shop's special refresh).
  * @param {{ texture: (name: string) => string } | null | undefined} pack
  * @param {PsNode | null | undefined} holder the UIParticle node
  * @param {{ len: (n: number) => string }} opts  len: a length in prefab units as CSS (the place's own unit)
@@ -304,18 +403,22 @@ function systemSlots(fx, origin, k, tex, len, name) {
 export function particleHolder(pack, holder, { len }) {
   if (!pack || !holder?.uiParticle) return null;
   const k = PARTICLE_UNIT * (Number(holder.uiParticle.scale?.[0]) || 1);
-  const own = (holder.rect?.sizeDelta || [0, 0]).map(Number);
+  const sd = (holder.rect?.sizeDelta || [0, 0]).map(Number);
+  const amin = (holder.rect?.anchors?.min || [0.5, 0.5]).map(Number);
+  const amax = (holder.rect?.anchors?.max || [0.5, 0.5]).map(Number);
+  /** @type {(number | null)[]} the holder's size, null on an axis it stretches */
+  const own = [0, 1].map((i) => (amin[i] === amax[i] ? sd[i] : null));
   /** @type {{ name: string, why: string }[]} */
   const skipped = [];
-  /** @type {{ node: PsNode, fx: PsSystem, origin: { x: number, y: number }, order: number, i: number }[]} */
+  /** @type {{ node: PsNode, fx: PsSystem, origin: Place, order: number, i: number }[]} */
   const systems = [];
   const visit = (/** @type {PsNode} */ node, /** @type {number} */ depth) => {
-    if (node.active === false) return;
+    if (depth && node.active === false) return;
     const fx = node.fx;
     if (fx && draws(fx)) {
       const name = node.name || '';
       if (depth > 1) skipped.push({ name, why: 'below a child of the holder' });
-      else systems.push({ node, fx, origin: depth ? pivotIn(own, node.rect) : { x: own[0] / 2, y: own[1] / 2 }, order: Number(fx.render?.order) || 0, i: systems.length });
+      else systems.push({ node, fx, origin: pivotIn(own, depth ? node.rect : undefined), order: Number(fx.render?.order) || 0, i: systems.length });
     }
     for (const c of node.children || []) visit(c, depth + 1);
   };
@@ -334,13 +437,18 @@ export function particleHolder(pack, holder, { len }) {
     if (layers.length && layers[layers.length - 1].style === style) layers[layers.length - 1].slots.push(...slots);
     else layers.push({ style, slots });
   }
-  const size = [`width:${len(own[0])}`, `height:${len(own[1])}`].join(';');
+  const dim = (/** @type {number} */ i) => {
+    const v = own[i];
+    if (v != null) return len(v);
+    return sd[i] ? `calc(${fix((amax[i] - amin[i]) * 100)}% + ${len(sd[i])})` : `${fix((amax[i] - amin[i]) * 100)}%`;
+  };
+  const size = [`width:${dim(0)}`, `height:${dim(1)}`].join(';');
   return layers.length || skipped.length ? { style: size, layers, skipped } : null;
 }
 
 /** A slot's delay for a phase 0–1 (systems of a fixed seed and not prewarmed ones keep theirs). @param {ParticleSlot} s @param {number} phase */
 function delayOf(s, phase) {
-  if (s.fixed || s.delay > 0 || !phase) return s.delay;
+  if (s.fixed || s.once || s.delay > 0 || !phase) return s.delay;
   return -Math.round(((-s.delay + phase * s.ms) % s.ms));
 }
 
@@ -350,16 +458,17 @@ function delayOf(s, phase) {
  */
 export function stillOf(s, phase = 0) {
   const d = delayOf(s, phase);
-  if (d > 0) return { transform: transformOf({ x: 0, y: 0, s: 0 }), opacity: '0' };
+  if (d > 0 || s.once) return { transform: transformOf({ x: 0, y: 0, s: 0 }), opacity: '0' };
   const v = trackAt(s.track, s.ms > 0 ? -d / s.ms : 0);
   return { transform: transformOf(v), opacity: String(fix(v.a)) };
 }
 
 /**
- * Draws a particleHolder: the holder box (placed by the caller's class) and its slots, looping; `still` holds each at its
- * first frame. @param {{ fx: ParticleFx, still?: boolean, phase?: number, className?: string, style?: string }} props
+ * Draws a particleHolder: the holder box (placed by the caller's class) and its slots, looping (a one-shot's once);
+ * `still` holds each at its first frame (a one-shot's at none); `at` ms the whole holder waits first.
+ * @param {{ fx: ParticleFx, still?: boolean, phase?: number, at?: number, className?: string, style?: string }} props
  */
-export function ParticleHolder({ fx, still = false, phase = 0, className = 'pfx', style = '' }) {
+export function ParticleHolder({ fx, still = false, phase = 0, at = 0, className = 'pfx', style = '' }) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
   useEffect(() => {
     const el = ref.current;
@@ -368,10 +477,10 @@ export function ParticleHolder({ fx, still = false, phase = 0, className = 'pfx'
     const runs = [];
     fx.layers.forEach((l, i) => l.slots.forEach((s, j) => {
       const p = /** @type {HTMLElement | undefined} */ (el.children[i]?.children[j]);
-      runs.push(p?.animate(s.frames, { duration: s.ms, delay: delayOf(s, phase), iterations: Infinity }));
+      runs.push(p?.animate(s.frames, { duration: s.ms, delay: delayOf(s, phase) + at, iterations: s.once ? 1 : Infinity }));
     }));
     return () => runs.forEach((a) => a?.cancel());
-  }, [fx, still, phase]);
+  }, [fx, still, phase, at]);
   return html`<span class=${className} ref=${ref} aria-hidden="true" style=${`${fx.style}${style ? `;${style}` : ''}`}>
     ${fx.layers.map((l) => html`<span style=${l.style}>${l.slots.map((s) => {
       if (!still) return html`<span style=${s.style}></span>`;

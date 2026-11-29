@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { makePack } from '../../public/js/ui/prefab/view.js';
 import { tintFilter } from '../../public/js/ui/prefab/color.js';
-import { ironShopVars, shopArt, ironLevelUp, ironTriple } from '../../public/js/ui/shopArt.js';
+import { ironShopVars, shopArt, ironLevelUp, ironTriple, ironRoll } from '../../public/js/ui/shopArt.js';
 import { sameChessLit, ChessCard, ItemCard } from '../../public/js/ui/shopBar.js';
 
 const IRON = new URL('../../public/assets/local/themes/ac_n_iron/prefabs.json', import.meta.url);
@@ -197,5 +197,24 @@ describe('乌萨斯齐心团 shop (local extract; skipped without it)', { skip: 
     assert.doesNotMatch(`;${pf.style}`, STACKING, `the particle holder's inline box ${cause}`);
     assert.match(CSS, /\.shopbar\.has-shop-iron \.scard__triple-layer \{[^}]*z-index: 2;/, 'the RawImage layers carry the card\'s z order (over the name, under the badge)');
     assert.match(CSS, /\.shopbar\.has-shop-iron \.scard__triple-fx > span \{[^}]*z-index: 2;/, 'so do the particle blend layers');
+  });
+
+  test('the special refresh\'s stars: root_layout\'s _refreshSpecAnim switches root_fx/particle_ctrl on and off, its three one-shot systems burst (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자)', () => {
+    const p = pack();
+    const r = ironRoll(p);
+    assert.ok(r, 'ironRoll draws the theme\'s own stars (whole_card_refresh_special of the theme prefab)');
+    assert.equal(ironRoll(p), r, 'built once per pack');
+    assert.deepEqual(r.fx.skipped, [], 'every star system is drawn');
+    assert.equal(r.at, 17, 'particle_ctrl on at the clip\'s 1/60 s key (its step key time, not a sampled frame)');
+    assert.equal(r.off, 1333, 'and off at 80/60 s, cutting the stars still alive');
+    const slots = r.fx.layers.flatMap((l) => l.slots);
+    const count = (/** @type {string} */ n) => slots.filter((s) => s.name === n).length;
+    assert.deepEqual(['particle_star1', 'particle_star2', 'particle_star3'].map(count), [15, 1, 1], 'star1 bursts 3 × 5, the other two one each');
+    assert.ok(slots.every((s) => s.once && s.frames.every((f) => !/var\(/.test(f.transform))), 'played once, plain keyframes');
+    assert.match(slots.find((s) => s.name === 'particle_star1')?.style || '', /img_uifx_star_4/, 'the material texture');
+    assert.equal(r.fx.style, 'width:100%;height:100%', 'particle_ctrl stretches over root_fx');
+    assert.match(r.style, /height:calc\(var\(--u\) \* 200\.7\)/, 'root_fx\'s own height');
+    assert.equal(r.frames[0].transform, 'translateY(67.265%)', 'root_fx rises from 135 below with the cards');
+    assert.equal(r.frames[r.frames.length - 1].transform, 'translateY(0%)');
   });
 });

@@ -33,7 +33,7 @@ import { priceTone, mergeProgress, mergeTarget, shopBlockReason, chessLoadout, o
 import { chessPortraitUrl, itemIconUrl, profIconUrl, uiUrl, skillIconUrl, skillRecordIconUrl, moduleTypeIconUrl } from './assetUrls.js';
 import { skinArt, skinPic } from './skins.js';
 import { data } from '../data.js';
-import { shopArt, garrisonMarkUrl, ironLevelUp, ironTriple } from './shopArt.js'; // local patch: the official shop look (css/shop-art.css)
+import { shopArt, garrisonMarkUrl, ironLevelUp, ironTriple, ironRoll } from './shopArt.js'; // local patch: the official shop look (css/shop-art.css)
 import { RollFx } from './shopRollFx.js';
 import { ParticleHolder } from './prefab/particles.js';
 import { hotkeyLabelOf } from './settings.js';
@@ -372,12 +372,13 @@ export function useTwoTap({ editable, keys }) {
  * 其中1件". Each slot is drawn by its kind: an item slot is an item card (icon, name, tier, description, FREE) — player
  * report #6 after 0.1.0, the items used to be drawn as nameless operator cards — and the header names the offer
  * (gameLogic.offerHeader: 晋升奖励 / the strategy's effect name …; "之后还有 N 项" while more offers wait behind it).
- * `rolled`: a new offer just took the row — the client's card_whole_refresh_special plays over its cards (ShopBar).
+ * `rolled`: a new offer just took the row — the client's card_whole_refresh_special plays over its cards (ShopBar);
+ * `stars`: the theme's own stars of that clip (shopArt.js ironRoll), `starsStill`: the theme's motion is off.
  * @param {{ offer: RewardOffer, priv: ShopPriv | null | undefined, editable: boolean, onPick: (idx: number) => void,
  *   onDetail: OnDetail, onLater?: () => void, armed: string | null, onTap: TapCard, offBonds?: Set<string> | null,
- *   rolled?: boolean }} props
+ *   rolled?: boolean, stars?: import('./shopArt.js').RollStars | null, starsStill?: boolean }} props
  */
-export function RewardCards({ offer, priv, editable, onPick, onDetail, onLater, armed, onTap, offBonds = null, rolled = false }) {
+export function RewardCards({ offer, priv, editable, onPick, onDetail, onLater, armed, onTap, offBonds = null, rolled = false, stars = null, starsStill = false }) {
   const head = offerHeader(offer);
   return html`<div class=${cx('shopbar__reward', head.items && 'is-items')} role="group" aria-label=${head.title}>
     <div class="rwtag">
@@ -397,7 +398,7 @@ export function RewardCards({ offer, priv, editable, onPick, onDetail, onLater, 
           onTap: (/** @type {number} */ idx) => onTap('r', idx, s, kind, reason, onPick) };
         return kind === 'item' ? html`<${ItemCard} key=${`rw${i}:${s.id}`} ...${props} />` : html`<${ChessCard} key=${`rw${i}:${s.id}`} priv=${priv} offBonds=${offBonds} ...${props} />`;
       })}
-      ${rolled ? html`<${RollFx} key="rollfx" />` : null}
+      ${rolled ? html`<${RollFx} key="rollfx" stars=${stars} still=${starsStill} />` : null}
     </div>
   </div>`;
 }
@@ -522,6 +523,8 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
   const lvFx = theme && !themeStill && art.cls.includes('has-shop-iron') ? ironLevelUp(theme) : null; // cached per pack
   // the card's same-chess light (shopArt.js ironTriple): a state of the card, so it stays (still) with the motion off
   const triple = theme && art.cls.includes('has-shop-iron') ? ironTriple(theme) : null; // cached per pack
+  // the theme's own stars of the special refresh (shopArt.js ironRoll)
+  const rollStars = theme && art.cls.includes('has-shop-iron') ? ironRoll(theme) : null; // cached per pack
   const hk = { refresh: hotkeyLabelOf('refresh'), freeze: hotkeyLabelOf('freeze') }; // the player's keys (设置 → 快捷键)
   return html`<section class=${cx('shopbar', frozen && 'is-frozen', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed', art.cls)} style=${art.style} ref=${barRef} aria-label=${t('调度中心')}>
     <div class="shopbar__tools">
@@ -541,7 +544,7 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
     <div class="shopbar__row">
       <${LevelCard} shop=${shop} reason=${lvReason} armed=${armed === levelKey} onTap=${tapLevel} fx=${lvFx} />
       ${showReward ? html`<${RewardCards} offer=${reward} priv=${priv} editable=${editable} onPick=${onReward} onDetail=${showDetail} onLater=${onRewardLater}
-          armed=${armed} onTap=${tapCard} offBonds=${offBonds} rolled=${offerRolled} />`
+          armed=${armed} onTap=${tapCard} offBonds=${offBonds} rolled=${offerRolled} stars=${rollStars} starsStill=${themeStill} />`
         : html`<div key=${`roll${rolls}`} class=${cx('shopbar__cards', rolled && 'is-rolled')}>
         ${hasItemSlot ? null : html`<${SoldCard} key="noitem" item=${true} />`}
         ${ordered.map(({ s, i, kind }) => {

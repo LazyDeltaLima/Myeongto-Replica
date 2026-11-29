@@ -1066,12 +1066,19 @@ function Switcher() {
     <button onClick=${() => { const now = Date.now(); store.set((s) => ({ emotes: [...s.emotes, { seq: now, playerId: pick(['p3', 'ai_2', 'p4']), id: pick(['autochess_battle_happy', 'slug_autochess_battle_thanks', 'autochess_battle_call', 'autochess_battle_fooldoctor_05', 'autochess_battle_foolamiya_03', 'autochess_battle_foolwisdel_01']), at: now }] })); }}>teammate emote</button>
     <button onClick=${() => store.set((s) => ({ ticker: [...s.ticker, { id: Date.now(), text: `<@ba.vup>${pick(['Doctor·B', '灰烬'])}博士</>将调度中心等级提升为5级`, at: Date.now() }] }))}>ticker</button>
     <button onClick=${() => toast('资金不足', 'error')}>error toast</button>
-    <button onClick=${() => { if (S.priv) { S.priv.shop.rewardOffer = { tier: 5, slots: shuffle(visibleChess(5)).slice(0, 3).map((c) => ({ kind: 'chess', id: c.chessId, price: 0, sold: false })) }; refreshPrivate(); } }}>merge reward</button>
+    <button onClick=${mockOffer}>merge reward</button>
     <button onClick=${() => { S.priv.funds += 10; refreshPrivate(); }}>+10 funds</button>`;
+}
+let mockOfferSeq = 0;
+/** A new merge-reward offer, numbered as the server numbers them (server/local-patch.js shop.rewardOffer.seq), so the row plays the special refresh (also F8). */
+function mockOffer() {
+  if (!S.priv) return;
+  S.priv.shop.rewardOffer = { seq: ++mockOfferSeq, tier: 5, slots: shuffle(visibleChess(5)).slice(0, 3).map((c) => ({ kind: 'chess', id: c.chessId, price: 0, sold: false })) };
+  refreshPrivate();
 }
 const bar = document.getElementById('mockbar');
 function renderBar() { render(html`<${Switcher} />`, bar); }
-window.addEventListener('keydown', (e) => { if (e.key === '`') bar.classList.toggle('hidden'); });
+window.addEventListener('keydown', (e) => { if (e.key === '`') bar.classList.toggle('hidden'); if (e.key === 'F8') mockOffer(); });
 if (SHOT) bar.classList.add('hidden');
 
 // ---- round damage panel (ui/roundDamage.js) ----------------------------------------------------------------------------------

@@ -9,10 +9,13 @@
 // Particle units are 100 prefab units [추정: Local scaling under a 0.01-scale canvas — box 664 ≈ the row of 4 cards].
 // Curves are the clip's keys joined linearly (their tangents not read). Texture img_uifx_star_4 (arts/ui/[uc]fxcommon.ab,
 // local extraction ui/fxcommon) as a mask tinted with the colour; without it a soft dot. Math.random is fine: UI only.
+// 乌萨斯齐心团 (ac_n_iron) draws its own clip's stars instead (ui/shopArt.js ironRoll: its prefab's particle systems
+// through ui/prefab/particles.js, switched on and cut by its clip, in root_fx rising with the cards).
 
 import { useEffect, useRef } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
 import { localAsset } from '../data.js';
+import { ParticleHolder } from './prefab/particles.js';
 
 const CTRL_ON = 1 / 60; // particle_ctrl m_IsActive on; off at 80/60 s = game-shop.css shop-stars-off (cuts every star)
 const ORANGE = [1, 0.3997, 0.2925];
@@ -86,18 +89,34 @@ function playStars(box, layer, u, tex) {
   return () => layer.replaceChildren();
 }
 
-/** root_fx of the special refresh, laid over the card row (ui/shopBar.js, while `is-special`). */
-export function RollFx() {
+/**
+ * root_fx of the special refresh, laid over the card row (ui/shopBar.js, while `is-special`). `stars`: a theme's own
+ * (shopArt.js ironRoll) in place of the default's; `still`: that theme's motion is off (设置「主题动画」) — a one-shot
+ * holds no frame, so none show.
+ * @param {{ stars?: import('./shopArt.js').RollStars | null, still?: boolean }} props
+ */
+export function RollFx({ stars = null, still = false }) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
+  const fxRef = useRef(/** @type {HTMLElement | null} */ (null));
+  useEffect(() => {
+    const el = fxRef.current;
+    if (!stars || still || !el || typeof el.animate !== 'function') return undefined;
+    // root_fx rises with the cards; particle_ctrl going off cuts the stars still alive
+    const runs = [el.animate(stars.frames, { duration: stars.ms }),
+      el.animate([{ visibility: 'hidden' }, { visibility: 'hidden' }], { duration: 1, delay: stars.off, fill: 'forwards' })];
+    return () => runs.forEach((a) => a.cancel());
+  }, [stars, still]);
   useEffect(() => {
     const box = ref.current;
-    if (!box || typeof box.animate !== 'function') return undefined;
+    if (stars || !box || typeof box.animate !== 'function') return undefined;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
     const unit = /** @type {HTMLElement | null} */ (box.querySelector('.shopbar__rollunit'));
     const u = (unit?.offsetWidth || 0) / 100;
     if (!(u > 0)) return undefined;
     const layer = box.querySelector('.shopbar__stars');
     return layer ? playStars(box, layer, u, localAsset('ui/fxcommon', 'img_uifx_star_4')) : undefined;
-  }, []);
-  return html`<span class="shopbar__rollfx" ref=${ref} aria-hidden="true"><span class="shopbar__rollunit"></span><span class="shopbar__sweep"></span><span class="shopbar__stars"></span></span>`;
+  }, [stars]);
+  return html`<span class="shopbar__rollfx" ref=${ref} aria-hidden="true"><span class="shopbar__rollunit"></span><span class="shopbar__sweep"></span>${stars
+    ? html`<span class="shopbar__rootfx" ref=${fxRef} style=${stars.style}><${ParticleHolder} fx=${stars.fx} still=${still} at=${stars.at} className="shopbar__rootfx-ctrl" style="position:absolute;left:0;top:0" /></span>`
+    : html`<span class="shopbar__stars"></span>`}</span>`;
 }

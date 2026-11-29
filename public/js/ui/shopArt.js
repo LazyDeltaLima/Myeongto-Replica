@@ -449,6 +449,66 @@ function findPath(root, path) {
   return n;
 }
 
+/** The card row of the unfolded shop (its Animation's `_refreshSpecAnim` plays the special refresh). */
+const IRON_ROLL = Object.freeze({ prefab: 'shop/panel_shop_main', path: 'state_unfold/panel_unfold/root_layout', fx: 'root_fx', holder: 'root_fx/particle_ctrl' });
+
+/**
+ * @typedef {{ fx: import('./prefab/particles.js').ParticleFx, at: number, off: number, ms: number, style: string, frames: Keyframe[] }} RollStars
+ *   fx: the holder's stars; at / off: ms of the clip the holder is switched on / off; ms: the clip's length; style: root_fx's
+ *   box over the card row; frames: its rise (transform only)
+ */
+/**
+ * The 乌萨斯齐心团 special refresh's stars (a new pick-one offer taking the row — ui/shopRollFx.js RollFx): the card row
+ * `root_layout`'s `_refreshSpecAnim` clip (whole_card_refresh_special) switches `root_fx/particle_ctrl` on and off and
+ * moves `root_fx` up like a card; the holder's systems (`particle_star1~3`: one-shot bursts, ui/prefab/particles.js)
+ * play from the moment it is on and are cut when it goes off. root_fx stretches over the cards (our row box) at its own
+ * height. Null when the pack lacks the node, the clip or a drawn star, or the clip moves root_fx otherwise.
+ * @param {import('./prefab/view.js').Pack | null | undefined} pack @returns {RollStars | null}
+ */
+export function ironRoll(pack) {
+  if (!pack) return null;
+  if (!ROLL_CACHE.has(pack)) ROLL_CACHE.set(pack, buildRoll(pack));
+  return ROLL_CACHE.get(pack) || null;
+}
+/** @type {WeakMap<object, RollStars | null>} */
+const ROLL_CACHE = new WeakMap();
+
+/** ironRoll's work, once per pack. @param {import('./prefab/view.js').Pack} pack @returns {RollStars | null} */
+function buildRoll(pack) {
+  const doc = pack?.doc;
+  const layout = findPath(doc?.prefabs?.[IRON_ROLL.prefab], IRON_ROLL.path);
+  const anims = /** @type {{ anims?: Record<string, { clip?: string }> }[] | undefined} */ (/** @type {{ scripts?: unknown }} */ (layout || {}).scripts);
+  const clipName = Array.isArray(anims) ? anims.map((s) => s?.anims?._refreshSpecAnim?.clip).find(Boolean) : null;
+  const clip = clipName ? doc?.clips?.[clipName] : null;
+  const box = findPath(layout, IRON_ROLL.fx);
+  const holder = findPath(layout, IRON_ROLL.holder);
+  if (!layout || !clip || !box || !holder) return null;
+  const { frames, tracks } = sampleClip(clip, layout);
+  const len = Number(clip.len) || 0;
+  const on = tracks.get(holder)?.active;
+  const boxTr = tracks.get(box) || {};
+  if (!on || Object.keys(boxTr).some((k) => k !== 'ay') || Object.keys(tracks.get(holder) || {}).some((k) => k !== 'active')) return null;
+  // m_IsActive is a step curve: its keys' times, not the sampled frames (a 60 fps sample would start it a frame late)
+  const keys = /** @type {number[][]} */ ((clip.curves || []).find(([path, prop]) => path === IRON_ROLL.holder && prop === 'active')?.[2] || []);
+  const first = keys.find((k) => Number(k[1]) >= 0.5);
+  if (!first) return null;
+  const last = keys.find((k) => Number(k[0]) > Number(first[0]) && Number(k[1]) < 0.5);
+  const ms = (/** @type {number} */ t) => Math.round(t * 1000);
+  // the holder is switched on by the clip: draw it as on
+  const fx = particleHolder(pack, /** @type {import('./prefab/particles.js').PsNode} */ (/** @type {unknown} */ ({ ...holder, active: true })), { len: u });
+  if (!fx?.layers.length) return null;
+  // root_fx: its width the row's (anchors stretch it over the cards), its height fixed; its y track moves it from below
+  const h = Number(box.rect?.sizeDelta?.[1]) || 0;
+  const rest = Number(box.rect?.anchoredPosition?.[1]) || 0;
+  if (!(h > 0)) return null;
+  const ay = boxTr.ay || null;
+  const ys = Array.from({ length: frames + 1 }, (_, i) => (ay ? -(Number(ay[i]) - rest) : 0));
+  const kept = keptFrames([{ v: ys, eps: KEYFRAME_TOLERANCE.pos }], frames);
+  const rise = kept.map((i) => ({ offset: i / frames, transform: `translateY(${Number(((ys[i] / h) * 100).toFixed(3))}%)` }));
+  const style = ['position:absolute', 'left:0', 'right:0', 'top:50%', `height:${u(h)}`, `margin-top:${u(-h / 2)}`].join(';');
+  return { fx, at: ms(Number(first[0])), off: ms(last ? Number(last[0]) : len), ms: ms(len), style, frames: rise };
+}
+
 /** @type {{ m: unknown, l: unknown, p: unknown, v: { cls: string, style: string } | null }} */
 let cache = { m: null, l: null, p: null, v: null };
 

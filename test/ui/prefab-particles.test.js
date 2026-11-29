@@ -70,14 +70,67 @@ test('slots are seeded: the same holder builds the same tracks; still frames hol
 
 test('what particles.js does not draw yet is skipped with its reason, not drawn wrong', () => {
   assert.equal(unsupported(sys()), null);
-  assert.equal(unsupported(sys({ bursts: [{ t: 0, n: 5 }] })), 'bursts');
-  assert.equal(unsupported(sys({ loop: false })), 'one-shot (loop off)');
+  assert.equal(unsupported(sys({ bursts: [{ t: 0, n: 5 }] })), 'bursts on a looping system');
+  assert.equal(unsupported(sys({ loop: false })), 'one-shot (loop off) without bursts');
+  assert.equal(unsupported(sys({ loop: false, prewarm: false, bursts: [{ t: 0, n: { m: 0, s: 1 }, cycles: 1 }] })), 'one-shot with an emission rate');
   assert.equal(unsupported(sys({ speedMul: 2 })), 'simulation speed 2');
-  assert.equal(unsupported(sys({ mods: { velOL: {} } })), 'velOL');
+  assert.equal(unsupported(sys({ mods: { limit: {} } })), 'limit');
+  assert.equal(unsupported(sys({ mods: { velOL: { x: { m: 1, s: 1, c: [] } } } })), 'velocity over lifetime mode');
+  assert.equal(unsupported(sys({ mods: { velOL: { y: { m: 0, s: 1 }, radial: { m: 0, s: 2 } } } })), 'velocity over lifetime mode');
   assert.equal(unsupported(sys({ mods: { colorOL: { m: 1, g: { c: [[0, 1, 1, 0.4], [1, 1, 0.5, 0]], a: [[0, 1], [1, 0]] } } } })), 'colour over lifetime');
   assert.equal(unsupported(sys({ shape: { type: 4, angle: 25 } })), 'shape 4');
   const fx = particleHolder(pack, holder([sys(), sys({ bursts: [{ t: 0 }] })]), { len });
-  assert.deepEqual(fx?.skipped, [{ name: 'p2', why: 'bursts' }]);
+  assert.deepEqual(fx?.skipped, [{ name: 'p2', why: 'bursts on a looping system' }]);
   assert.equal(particleHolder(pack, { name: 'x' }, { len }), null, 'no UIParticle, nothing');
   assert.equal(PARTICLE_UNIT, 100);
+});
+
+/** A one-shot burst system like the shop's special-refresh stars (particle_star1): box, no speed, rising by velocity over lifetime. @param {object} [over] */
+const star = (over = {}) => sys({
+  loop: false, prewarm: false, rate: { m: 0, s: 0 }, speed: { m: 0, s: 0 }, life: { m: 3, s: 1.3, n: 0.7 }, max: 20,
+  bursts: [{ t: 0.0667, n: { m: 0, s: 3 }, cycles: 5, interval: 0.01, p: 1 }],
+  shape: { type: 5, pos: [0, 0, 0], rotE: [0, 0, 0], scale: [6.64, 1.25, 1] },
+  mods: {
+    sizeOL: { x: { m: 2, s: 1, c: [[0, 0, 0, 0], [0.1, 1, 0, 0], [1, 0, 0, 0]], d: [[0, 0, 0, 0], [0.5, 0.5, 0, 0], [1, 0, 0, 0]] } },
+    colorOL: { m: 1, g: { c: [[0, 1, 1, 1], [1, 1, 1, 1]], a: [[0, 0], [0.13, 1], [0.84, 1], [1, 0]], mode: 0 } },
+    velOL: { x: { m: 3, s: 0, n: 0 }, y: { m: 3, s: 0.05, n: 0.2 }, z: { m: 3, s: 0, n: 0 }, world: false, radial: { m: 0, s: 0 }, orbZ: { m: 0, s: 0 }, speedMul: { m: 0, s: 1 } },
+  },
+  ...over,
+});
+
+test('a one-shot burst system: one slot per particle its bursts emit, played once from its burst time, rising by its velocity over lifetime (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 입자)', () => {
+  assert.equal(unsupported(star()), null);
+  // a holder stretched over its place (the shop's root_fx/particle_ctrl), off in the prefab until a clip switches it on
+  const h = { name: 'ctrl', active: false, uiParticle: { scale: [1, 1, 1] }, rect: { anchors: { min: [0, 0], max: [1, 1] }, sizeDelta: [0, 0] },
+    fx: { loop: false, render: { mode: 5, mat: null } },
+    children: [
+      { name: 'star1', fx: star(), rect: { anchors: { min: [0.5, 0.5], max: [0.5, 0.5] }, anchoredPosition: [0, 17] } },
+      { name: 'star2', fx: star({ bursts: [{ t: 0, n: { m: 0, s: 1 }, cycles: 1, interval: 0.01, p: 1 }], max: 1, shape: { type: 0, radius: 0.0001, thick: 1 },
+        mods: { colorOL: star().mods.colorOL, velOL: { x: { m: 0, s: 0 }, y: { m: 0, s: 0.05 }, z: { m: 0, s: 0 } } } }), rect: { anchors: { min: [0, 0.5], max: [0, 0.5] }, anchoredPosition: [139.5, 61.5] } },
+      { name: 'capped', fx: star({ max: 4 }), rect: {} },
+    ] };
+  const fx = particleHolder(pack, h, { len });
+  assert.ok(fx);
+  assert.deepEqual(fx.skipped, []);
+  assert.equal(fx.style, 'width:100%;height:100%', 'a stretched holder takes its place\'s size');
+  const slots = fx.layers.flatMap((l) => l.slots);
+  const of = (/** @type {string} */ n) => slots.filter((s) => s.name === n);
+  assert.equal(of('star1').length, 15, 'burst of 3 × 5 cycles');
+  assert.equal(of('star2').length, 1);
+  assert.equal(of('capped').length, 4, 'no more than max alive at once');
+  assert.deepEqual([...new Set(of('star1').map((s) => s.delay))], [67, 77, 87, 97, 107], 'each from its cycle\'s time');
+  for (const s of slots) {
+    assert.ok(s.once, `${s.name}: played once`);
+    assert.equal(s.frames[0].opacity, '0');
+    assert.equal(s.frames[s.frames.length - 1].opacity, '0');
+    assert.deepEqual(stillOf(s), { transform: 'translate(0%,0%) scale(0)', opacity: '0' }, 'a one-shot holds no frame');
+  }
+  const y = (/** @type {string} */ tr) => Number(/translate\([^,]+,(-?[\d.]+)%/.exec(tr)?.[1]);
+  for (const s of of('star1')) assert.ok(y(s.frames[12].transform) < y(s.frames[0].transform), 'velocity over lifetime y lifts it');
+  // places: star1 at the box's centre 17 up, star2 at the left edge 139.5 in and 61.5 up
+  const s1 = of('star1')[0].style, s2 = of('star2')[0].style;
+  assert.match(s1, /left:calc\(50% \+ -?[\d.]+px\);top:calc\(50% \+ -?[\d.]+px\)/);
+  const box2 = Number(/width:([\d.]+)px/.exec(s2)?.[1]);
+  const m2 = /left:(-?[\d.]+)px;top:calc\(50% \+ (-?[\d.]+)px\)/.exec(s2);
+  assert.ok(m2 && Math.abs(Number(m2[1]) - (139.5 - box2 / 2)) < 0.01 && Math.abs(Number(m2[2]) - (-61.5 - box2 / 2)) < 0.01, `star2 at the left edge: ${s2}`);
 });
