@@ -19,7 +19,8 @@ within [0.1, `_maxAnimScale`] as an attack's; its facing flags (`face`, as tools
 main target, 2 its deploy direction, 3 front, 4 its first cast target, 0 none) say where the unit turns as the cast
 starts (`AbstractAnimatedAbility.DealWithFaceDirection`, docs/rules/render.md 「공격 방향」). tools/build-data.mjs folds this, with the clip lengths of data/assets.json,
 into every skill record of data/chess.json / data/backups.json (`cast`). `word` 0 = the skill's `_playCharWordVoice` is
-off (no 作战中 line as it is cast; the record's `charWord: false`; any skill class). `born` 0 = the cast is refused while the
+off (no 作战中 line as it is cast; the record's `charWord: false`; any skill class). `spClear` 1 = the skill's own start buffs
+empty the SP as it is cast (ClearCharacterSp: all the charges, not one — clears_sp; any skill class). `born` 0 = the cast is refused while the
 unit is in its born state after a deployment: `CastSkill.UseSkill` checks `_canSwitchDuringBorn` (`_switchToState` 1) or
 `_canCastDuringBorn` (0) against `Character.CheckIsBornState`; the other skill classes do not check it. `range` 0 = the
 skill shows no range of its own, so the selection menu has no skill range toggle (`CastSkill.get_rangeToShow`,
@@ -355,6 +356,31 @@ def start_triggered(sid, comps3, templates):
     return names, selfs
 
 
+def node_type(n):
+    """The class name of an action node (`$type` 'Torappu.Battle.Action.Nodes+ClearCharacterSp, Assembly-CSharp' → 'ClearCharacterSp')."""
+    return str(n.get('$type', '')).split('+')[-1].split(',')[0] if isinstance(n, dict) else ''
+
+
+def clears_sp(sid, comps3, templates):
+    """1 when the skill's own buffs (the `_buffs` of its root abilities and of its root group's children) empty the unit's SP
+    as the skill is cast: a ClearCharacterSp node at the top of their template's ON_BUFF_START / ON_SKILL_START (卡涅利安's
+    `billro_talent_enhance_judge`, 灵知 / 流明 S2's `_enhance_judge`, 斥罪 S1's `judge_s_1_enhance_checker`: every cast spends
+    all the SP, not one charge — server/sim/skills.js _spend); '?' when one sits inside a condition node, which this tool does
+    not read (tools/build-data.mjs stops on it); None otherwise."""
+    own = [d for gp, d, _pid in comps3 if gp == sid] + group_children(sid, comps3)[1]
+    top = nested = False
+    for d in own:
+        for b in d.get('_buffs') or []:
+            tpl = templates.get(b.get('templateKey')) if isinstance(b, dict) else None
+            for ev in START_EVENTS:
+                nodes = (tpl or {}).get(ev) or []
+                if any(node_type(n) == 'ClearCharacterSp' for n in nodes):
+                    top = True
+                elif 'ClearCharacterSp' in json.dumps(nodes):
+                    nested = True
+    return 1 if top and not nested else '?' if nested else None
+
+
 def started_at_self(sid, comps3, templates, path):
     """True when the skill's own buffs cast the ability at GameObject `path` at the unit's own place as the skill starts
     (start_triggered; 可露希尔 S1 ApplyShield, 缇缇 S2 GlobalUnique)."""
@@ -406,6 +432,9 @@ def skill_entry(sid, comps3, templates):
             e['trig'] = tr
     else:
         return word or None
+    clear = clears_sp(sid, comps3, templates)
+    if clear is not None:
+        e['spClear'] = clear
     # `aim` 0 (a CastSkill): its skill ability is cast at the unit's own place, so a `_faceToTarget` ability does not turn
     # the unit (docs/rules/render.md 「공격 방향」): `CastSkill.DoCast` casts it `CastToTarget(_trigger.target)` only with a
     # `_trigger` that holds a target, else `CastDirectly` — the input target is `GetCastDirectlyMapPosition`, the owner's

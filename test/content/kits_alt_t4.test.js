@@ -1293,8 +1293,7 @@ test('卡涅利安 S3 食噬之印: wider range, ATK ramps to +atk over the skil
     const e = h.spawn('enemy_dummy', { pos: [10, 5] });
     u.skill.addCharge(2);
     assert.ok(u.skill.activate('test'));
-    u.skill.charges = 0; // (the spare charge would re-cast right after the end)
-    u.skill.sp = 0;
+    assert.ok(u.skill.charges === 0 && u.skill.sp === 0, 'a cast empties the SP (cast.spClear): no spare charge to re-cast with');
     assert.ok(u.rangeKeys.length > n0);
     h.run(sk.duration / 2);
     approx(u.findBuff('billro:s3atk').mods.atkPct, bb.atk * 0.5, 0.02, `${id}: half-way ramp`);

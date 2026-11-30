@@ -81,7 +81,7 @@ export default withDefaults({
           battle.on('skillStart', (c) => {
             if (c.unit !== unit) return;
             unit.mem.gnosisShown = -1;
-            const sk = unit.skill, charged = sk && sk.maxCharges > 1 && sk.charges + 1 >= sk.maxCharges ? 1 : 0;
+            const sk = unit.skill, charged = sk && sk.maxCharges > 1 && sk.castCharges >= sk.maxCharges ? 1 : 0;
             battle.fx('charges', { x: unit.x, y: unit.y, id: unit.id, n: -1, charged });
           }, { owner: unit });
           whileDeployed(battle, unit, 0.1, () => {
@@ -95,10 +95,11 @@ export default withDefaults({
       skill: {
         kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
         // a cast with every charge stored is the charged mode S2+ (charpack Skill_2→Skill_3): its clip (render)
-        castVariant: ({ skill }) => (skill.maxCharges > 1 && skill.charges + 1 >= skill.maxCharges ? 'charged' : null),
+        castVariant: ({ skill }) => (skill.maxCharges > 1 && skill.castCharges >= skill.maxCharges ? 'charged' : null),
         onStart({ battle, unit, skill }) {   // (`_selectTargetTiming` 0)
-          // cast with every charge stored
-          skill.castPick = { charged: skill.maxCharges > 1 && skill.charges + 1 >= skill.maxCharges, foes: targetsInRange(battle, unit) };
+          // cast with every charge stored (gnosis_s_2_enhance_judge: CompareCharSkillAvailableCnt ≥ 2 before its
+          // ClearCharacterSp empties the bar — data cast.spClear, skills.js _spend)
+          skill.castPick = { charged: skill.maxCharges > 1 && skill.castCharges >= skill.maxCharges, foes: targetsInRange(battle, unit) };
         },
         onStrike({ battle, unit, skill }) {
           const { charged, foes } = skill.castPick;

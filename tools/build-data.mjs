@@ -3337,7 +3337,7 @@ function enemyHitAt(ctx, spine, attackAnim) {
  * the next attack), 'state' (CastSkill `_switchToState` 1: the unit stays in its Skill state until the skill ability
  * ends) or 'free' (`_switchToState` 0); `resetCd` 1 = `_resetAbilityCooldownWhenCastEnd`; `bornWait` 1 = the cast is
  * refused while the unit is in its born state (`born` 0: the prefab's `_canSwitchDuringBorn` / `_canCastDuringBorn` off —
- * server/sim/skills.js _born); `aimSelf` 1 = the skill ability is cast at the unit's own place (`aim` 0: no turn to a
+ * server/sim/skills.js _born); `spClear` 1 = every cast empties the SP (its start buffs' ClearCharacterSp — server/sim/skills.js _spend); `aimSelf` 1 = the skill ability is cast at the unit's own place (`aim` 0: no turn to a
  * target as it is cast — server/sim/ai.js castFace); `aimBy` (skillTrig's below); `begin` = the length of a 'state' cast's begin clip (`_playSkillBeginAnim`). With a skill ability: `time`
  * = its `_timeMode` (0 the attack interval, 1 its clip, 2 / 3 `cd`), `cd` (time 2: `_cooldown`, 3: the blackboard
  * value of `_cooldownKey`), its clip (`clip`, `dur`, the first OnAttack frame `hit` — Front skeleton, data/assets.json,
@@ -3382,6 +3382,12 @@ function skillCast(ctx, charId, s) {
   const out = { mode: c.cls === 'replace' ? 'replace' : c.state ? 'state' : 'free' };
   if (c.cls === 'cast' && c.reset) out.resetCd = 1;
   if (c.cls === 'cast' && c.born === 0) out.bornWait = 1;
+  // `spClear` 1: the skill's start buffs empty the SP as it is cast (ClearCharacterSp) — every charge goes, not one
+  // (server/sim/skills.js _spend); a ClearCharacterSp inside a condition ('?') is read before it is guessed
+  if (c.spClear === 1) out.spClear = 1;
+  else if (c.spClear != null) {
+    throw new Error(`skill ${s.skillId}: its start buffs clear the SP inside a condition (spClear ${JSON.stringify(c.spClear)}), which skill_cast.py clears_sp does not read — read the template (docs/rules/sim.md 「충전 스킬의 SP」)`);
+  }
   // `aim` 0: the skill ability is cast at the unit's own place (no `_trigger`: `CastSkill.DoCast` → `CastDirectly`), so its
   // `_faceToTarget` turns nothing (server/sim/ai.js castFace)
   if (c.cls === 'cast' && c.aim === 0) out.aimSelf = 1;

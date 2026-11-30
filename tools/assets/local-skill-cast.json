@@ -483,18 +483,21 @@
    "ability": null,
    "cls": "cast",
    "reset": 0,
+   "spClear": 1,
    "state": 1
   },
   "skchr_billro_2": {
    "ability": null,
    "cls": "cast",
    "reset": 0,
+   "spClear": 1,
    "state": 1
   },
   "skchr_billro_3": {
    "ability": null,
    "cls": "cast",
    "reset": 0,
+   "spClear": 1,
    "state": 1
   },
   "skchr_bison_2": {
@@ -1725,6 +1728,7 @@
    "born": 0,
    "cls": "cast",
    "reset": 0,
+   "spClear": 1,
    "state": 1
   },
   "skchr_gnosis_3": {
@@ -2455,7 +2459,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "spClear": 1
   },
   "skchr_judge_2": {
    "ability": null,
@@ -2776,6 +2781,7 @@
    "aim": 0,
    "cls": "cast",
    "reset": 0,
+   "spClear": 1,
    "state": 1
   },
   "skchr_lumen_3": {

@@ -2213,6 +2213,21 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     그대로. 되돌리려면 `skills.js _paceInstant`에서 `this.cast` 갈래를 빼고(`!c` 갈래만), `_replacesAttack`이 false를 돌려주게 한다.
   - 테스트: `test/sim/instant-cast.test.js`(세 부류 + 실제 경기 경로 引星棘刺 S2), `test/content/bonds_addon.test.js` #298(迅捷 + 引星棘刺 S1 = 매 공격이 투척).
 
+### 충전 스킬의 SP (2026-11-30, 공식 클라에서 확인)
+- **규칙**: 충전(蓄力, `maxChargeTime` 2) 스킬 가운데 시작 버프가 `ClearCharacterSp`를 조건 없이 두는 스킬은 시전할 때마다 **충전과 SP를
+  전부** 비운다 — 카넬리안(char_426_billro) S1·S2·S3의 `billro_talent_enhance_judge`, 노시스(char_206_gnosis) S2의
+  `gnosis_s_2_enhance_judge`, 루멘(char_4042_lumen) S2의 `lumen_s_2_enhance_judge`, 페넌스(char_4065_judge) S1의
+  `judge_s_1_enhance_checker`(스킬 프리팹 루트 `_buffs`, ON_BUFF_START: 충전 판정 IfElse 다음 `ClearCharacterSp`). 충전 시전은 2배를 다
+  쓰고, 1칸 시전도 다음 칸으로 모으던 SP까지 0이 된다. 다른 충전 스킬은 그대로 한 칸씩 쓴다.
+- **구현**: `tools/local-extract/skill_cast.py clears_sp` → `local-skill-cast.json` `spClear` 1 → `tools/build-data.mjs skillCast`
+  `cast.spClear`(조건 안의 `ClearCharacterSp`는 읽기 전엔 생성이 멈춤) → `server/sim/skills.js _spend`. 「충전을 다 모아 쓴 시전」은
+  시전 직전 충전 수 `skill.castCharges >= maxCharges`로 본다(키트 카넬리안·노시스·루멘·페넌스).
+- **옛 동작**: 엔진이 한 칸만 써서 충전 시전 뒤 한 칸이 남았다 — 카넬리안은 충전 스킬이 끝나는 틱에 그 칸으로 일반 시전을 곧바로 다시
+  했고(제보 「S2가 SP를 2배까지 채우지 않았는데 발동」), 노시스 S2는 약 2.2초 뒤 한 번 더, 루멘 S2는 남은 SP로 다음 시전이 빨랐다.
+  페넌스 키트만 손으로 비우고 있었다(그 코드는 데이터로 옮김).
+- 남은 것: 비비아나(char_4098_vvana) S1은 `ClearCharacterSp`가 모드 버프 `vvana_s_1[mode]` 쪽에 있어 `clears_sp`가 읽지 않는다 [추정·미조사: 그 버프가 시전마다 SP를 다 비우는지].
+- 재발 방지: 원인 제거 — `skill_cast.py clears_sp`가 프리팹에서 읽음; 키트의 충전 판정은 `test/sim/charge-sp-clear.test.js`.
+
 ### 보스 포털 (결정 3)
 - **규칙**: APPEAR가 없는 네 경로(act1autochess_h07_02 #4, act1autochess_h08_02 #5·#9, act2autochess_h07_05 #6)는 데이터 그대로 —
   DISAPPEAR → WAIT 3 → MOVE … 를 숨은 채로 가고, 경로 끝은 다른 경로 끝과 같다(누수). 숨은 적에는 우리 `portalPickup`(입구 끝 → 출구 3 s)도 적용하지 않는다.

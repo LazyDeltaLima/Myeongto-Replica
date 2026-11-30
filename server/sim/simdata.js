@@ -168,7 +168,7 @@ export function normalizeSkill(rec) {
 
 /**
  * data/chess.json / backups.json skill `cast` (tools/build-data.mjs skillCast — how the client casts the skill: docs/rules/
- * sim.md 「즉발 스킬의 시전」) → { mode: 'replace' | 'state' | 'free', begin, resetCd, time, cd, dur, hit, max, pre, wait, face }, or
+ * sim.md 「즉발 스킬의 시전」) → { mode: 'replace' | 'state' | 'free', begin, resetCd, bornWait, spClear, time, cd, dur, hit, max, pre, wait, face }, or
  * null when absent. `time` null = no skill ability (a buff cast); `dur` null = its clip is not known; `max` −1 → Infinity
  * (no bound), absent → 1 (normAttackAnim).
  * @param {Record<string, any> | null | undefined} c
@@ -186,6 +186,8 @@ export function normSkillCast(c) {
     // the cast is refused in the born state after a deployment (CastSkill `_canSwitchDuringBorn` / `_canCastDuringBorn`
     // off; skills.js _born)
     bornWait: !!c.bornWait,
+    // every cast empties the SP — all the charges, not one (the skill's start buffs' ClearCharacterSp; skills.js _spend)
+    spClear: c.spClear === 1,
     time,
     cd: /** @type {number} */ (cd) > 0 ? cd : 0,
     dur: /** @type {number} */ (dur) > 0 ? dur : null,

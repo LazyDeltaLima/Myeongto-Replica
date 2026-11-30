@@ -72,7 +72,7 @@ const S2_EVERY = 1;
 
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** @param {Record<string, any> | null | undefined} d @param {string} tag */
+/** @param {{ tags?: unknown } | null | undefined} d @param {string} tag */
 const tagged = (d, tag) => !!(d && Array.isArray(d.tags) && d.tags.includes(tag));
 /** Her barrier left (0 without one). @param {Unit} u */
 const barrierOf = (u) => /** @type {BuffRec | null} */ (u.findBuff(BARRIER))?.shield ?? 0;
@@ -126,10 +126,9 @@ export default {
             },
           },
           onStart({ battle, unit, skill }) {
-            // 蓄力: the cast took one charge of a full stack; every cast spends ALL the SP (ClearCharacterSp)
-            const charged = skill.maxCharges > 1 && skill.charges >= skill.maxCharges - 1;
-            skill.charges = 0;
-            skill.sp = 0;
+            // 蓄力: cast from a full stack; every cast spends ALL the SP (judge_s_1_enhance_checker's ClearCharacterSp — data
+            // cast.spClear, skills.js _spend)
+            const charged = skill.maxCharges > 1 && skill.castCharges >= skill.maxCharges;
             unit.mem.judgeCharged = charged;
             if (charged) {
               battle.addBuff(unit, { key: CHARGED, mods: { atkScaleMul: num(b1['judge_s_1_enhance_checker.atk_scale'], 1) }, tags: ['skill'] });

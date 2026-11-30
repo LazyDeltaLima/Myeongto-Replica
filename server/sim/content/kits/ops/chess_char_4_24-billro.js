@@ -33,7 +33,9 @@ export default withDefaults({
     const keepDef = num(tb['billro_e_002[buff].def'], 0), keepRes = num(tb['billro_e_002[buff].magic_resistance'], 0);
     const S1 = isSel(def, 'skchr_billro_1'), S2 = isSel(def, 'skchr_billro_2'), S3 = isSel(def, 'skchr_billro_3');
     const g = grid(def.skill?.rangeGrid);
-    const isCharged = (/** @type {SkillRuntime} */ skill) => skill.maxCharges > 1 && skill.charges + 1 >= skill.maxCharges; // cast with every charge stored
+    // cast with every charge stored (billro_talent_enhance_judge: CompareCharSkillAvailableCnt ≥ 2 before its
+    // ClearCharacterSp empties the bar — data cast.spClear, skills.js _spend)
+    const isCharged = (/** @type {SkillRuntime} */ skill) => skill.maxCharges > 1 && skill.castCharges >= skill.maxCharges;
     // the charged cast's clips: the skill buff (billro_s_N) switches to mode SN_Enhance when billro_talent_enhance_judge saw
     // ≥ 2 charges available (maxChargeTime 2 — every charge stored), else to SN (render: anims skill `variants.charged`)
     const castVariant = (/** @type {{ skill: SkillRuntime }} */ { skill }) => (isCharged(skill) ? 'charged' : null);

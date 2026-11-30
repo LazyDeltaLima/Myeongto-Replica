@@ -50,7 +50,9 @@ function lumen(bb, chess, def) {
       kind: instantKind(def),
       heal: true,
       onStart({ battle, unit, skill }) {   // (`_selectTargetTiming` 0)
-        const full = skill.maxCharges > 1 && skill.charges >= skill.maxCharges - 1; // (this cast already spent one)
+        // cast with every charge stored (lumen_s_2_enhance_judge: CompareCharSkillAvailableCnt ≥ 2 before its
+        // ClearCharacterSp empties the bar — data cast.spClear, skills.js _spend)
+        const full = skill.maxCharges > 1 && skill.castCharges >= skill.maxCharges;
         const inj = battle.injuredAlliesInKeys(unit.rangeKeys, unit);
         const abn = full ? abnormalAllies(battle, unit).filter((a) => !inj.includes(a)) : [];
         skill.castPick = { full, tgts: inj.concat(abn).slice(0, Math.max(1, Math.floor(num(bb.max_target, 2)))) };

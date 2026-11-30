@@ -4,7 +4,8 @@
 // No SP gain while a duration/ammo/toggle skill is active, or while the unit has the noSp flag (阻回: no SP gain of any
 // kind — time, attack, hurt or granted). A stunned / frozen / levitated unit (canAct false) neither attacks nor casts, but
 // its time SP keeps recovering (PRTS: only 阻回 pauses the SP cooldown; 晕眩 does not — community report #18).
-// Charges (maxCharges > 1): SP fills to spCost → +1 charge (SP restarts) until charges == max (SP stays full).
+// Charges (maxCharges > 1): SP fills to spCost → +1 charge (SP restarts) until charges == max (SP stays full); a cast spends
+// one charge, or all of them and the SP with `cast.spClear` (_spend).
 // Trigger rules (the official 技能策略, PRTS 卫戍协议/帮助 §作战阶段 技能操作; data: tools/build-data.mjs resolveTrigger):
 //   DEFAULT — the basic strategy: ready + about to attack/heal + enemy / injured ally in the INITIAL range (or blocked by
 //   a melee unit) — or, checked every tick, an enemy inside one of the content trigger ranges added with
@@ -180,6 +181,10 @@ export class SkillRuntime {
     this.ammoMax = 0;             // ammo kind: the most bullets this activation held (snapshot's draining bar)
     this.ammoRecovered = 0;       // ammo kind: the bullets recoverAmmo gave back this activation
     this.pending = false;         // instant/charges: next attack uses spec.attack
+    // the charges stored as the last cast went out, before it spent any (_spend): a 蓄力 kit's "cast with every charge
+    // stored" (castCharges >= maxCharges — the client's `*_enhance_judge` CompareCharSkillAvailableCnt), which a
+    // `cast.spClear` cast's emptied bar no longer shows
+    this.castCharges = 0;
     this.activations = 0;
     this.lastStart = -Infinity;
     this._buffKey = `skill:${unit.id}`;
@@ -885,7 +890,7 @@ export class SkillRuntime {
     return Math.max(1, Math.round(c.begin / TICK)) * TICK;
   }
 
-  /** Activate now (consumes one charge). Returns true on success. */
+  /** Activate now (consumes one charge — every one with `cast.spClear`: _spend). Returns true on success. */
   activate(reason = 'manual', { free = false } = {}) {
     if (this.noSkill || this.kind === 'passive') return false;
     if (this._begin) return false;   // (a cast still plays its begin clip)
@@ -899,17 +904,25 @@ export class SkillRuntime {
     const begin = this.beginTime;
     if (begin > 0) this._beginCast(reason, begin, free);
     else {
-      if (!free) this._spend();
+      this._spend(free);
       this._startSkill(reason);
     }
     return true;
   }
 
-  /** The cast's cost: one charge, and the SP when it was the only one or the bar was full (`CastSkill.DoCast` → `BasicSkill.ReduceSp`). */
-  _spend() {
+  /**
+   * The cast's cost: one charge, and the SP when it was the only one or the bar was full (`CastSkill.DoCast` →
+   * `BasicSkill.ReduceSp`) — or every charge and the SP with `cast.spClear` (the skill's start buffs' ClearCharacterSp:
+   * 卡涅利安, 灵知 / 流明 S2, 斥罪 S1 — docs/rules/sim.md 「충전 스킬의 SP」); `free`: nothing spent (castCharges still noted).
+   * @param {boolean} [free]
+   */
+  _spend(free = false) {
+    this.castCharges = this.charges;
+    if (free) return;
     const wasFull = this.charges >= this.maxCharges;
     this.charges--;
     if (this.maxCharges === 1 || wasFull) this.sp = 0;
+    if (this.cast?.spClear) { this.charges = 0; this.sp = 0; }
   }
 
   /**
@@ -948,7 +961,7 @@ export class SkillRuntime {
     }
     if (b.time + 1e-9 < g.until) return;
     this._begin = null;
-    if (!g.free) this._spend();
+    this._spend(g.free);
     this._startSkill(g.reason, true);
   }
 
