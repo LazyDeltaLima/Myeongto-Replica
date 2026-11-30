@@ -142,6 +142,8 @@ describe('自选编队 model (ui/diyModel.js)', () => {
     assert.deepEqual(M.defaultPick(ASCLN, T5A, D), { charId: ASCLN, skillIndex: 1, uniEquipId: 'uniequip_002_ascln' }, 'S2 (LOCAL_DIY_DEFAULT_SKILL) and the first module');
     assert.equal(M.defaultPick('char_1035_wisdel', T5A, D).skillIndex, 1, '维什戴尔 starts with S2');
     assert.equal(M.defaultPick('char_1052_kalts2', T5A, D).skillIndex, 1, '凯尔希·思衡托 starts with S2');
+    assert.equal(M.defaultPick('char_4231_clemnt', T6A, D).skillIndex, 1, '克莱门莎 starts with S2');
+    assert.equal(M.defaultPick('char_1015_aglna2', T6A, D).skillIndex, 1, '予愿安洁莉娜 starts with S2');
     assert.equal(M.defaultPick(WANG, T5A, D).skillIndex, 2, 'an unlisted pick starts with its last skill');
   });
 
