@@ -48,7 +48,8 @@ import { statusKey, composeUnitRecord, standInRecord, unitForm } from '../shared
 import { LOCAL_DIY_PICKS } from '../shared/local-diy.js';
 import { FULL_RANK, atRank, stripPotential } from '../shared/potential.js';
 import { isOwnSubMode, skillModeIndex, SKILL_SUB_MODES } from '../shared/skill-modes.js';
-import { DEFAULT_SEASON, SEASONS, isSeasonId, seasonDataDir } from '../shared/seasons.js';
+import { DEFAULT_SEASON, SEASONS, isSeasonId, seasonDataDir, seasonFeature } from '../shared/seasons.js';
+import { pickCoreBonds, powersOf } from './diy-bonds.mjs';
 import { UI_THEME_SEASONS } from '../shared/protocol.js';
 import { buildCards, cardExtra, CARD_EXTRA_OPERATORS } from '../shared/cardOperators.js';
 import { gamedataBase, SEASON_GAMEDATA } from './gamedata-url.mjs';
@@ -1270,30 +1271,7 @@ function buildChess(ctx) {
  */
 const DIY_OWNED_PICKS = LOCAL_DIY_PICKS;
 
-/**
- * 自选 picks whose core bonds the official game gives otherwise than their faction tags would, per season: charId → the
- * bond ids it gets (maintainer decision 2026-11-15, from the official 规程 game: 焰影苇草 (nation victoria) and 新约能天使
- * (nation lungmen) get 协防干员, not 维多利亚 / 炎). No table field says so; which rule the server applies to them is not
- * known. buildBackups stops on an entry that is not a pick of the season or names a bond the season lacks.
- */
-const DIY_BOND_OVERRIDES = Object.freeze({
-  act3autochess: { char_1020_reed2: ['emptyShip'], char_1041_angel2: ['emptyShip'] },
-});
-
 const rarityOf = (char) => Number(String(char?.rarity).replace('TIER_', '')) || null;
-/**
- * The group tags of a character (`powers`): nationId, groupId and teamId of `mainPower` and of every `subPower`, in that
- * order, without repeats. Operator talents name factions by these tags, never by bonds (the client's
- * `BattleCharacterData.CheckGroupTag`; server/sim/content/kits/shared/powers.js), and the 甄选 pick's core bonds are
- * the bonds whose `powerIdList` meets them (buildBackups).
- */
-function powersOf(char) {
-  const out = [];
-  for (const p of [char?.mainPower ?? { nationId: char?.nationId, groupId: char?.groupId, teamId: char?.teamId }, ...(char?.subPower || [])]) {
-    for (const k of ['nationId', 'groupId', 'teamId']) if (p?.[k] && !out.includes(p[k])) out.push(p[k]);
-  }
-  return out;
-}
 const statusCmp = (a, b) => a.phase - b.phase || a.level - b.level || a.skillLevel - b.skillLevel || a.equipLevel - b.equipLevel;
 
 /**
@@ -1419,7 +1397,8 @@ function buildUnitForm(ctx, charId, status, { chessId = null, skillIndex = null 
  *   the owned-6★ pool (DIY_OWNED_PICKS, each a legal pick: obtainable, not a roster operator) and, for every pick, its
  *   faction ids (`mainPower` and every `subPower`: "依据其「所属势力」「隐藏势力」等属性决定其盟约") and the core bonds whose
  *   `powerIdList` meets them, else `constData.fallbackBondId` (协防干员) — PRTS 「卫戍协议」
- *   "甄选加入的干员会根据其实际阵营所属分配核心盟约，若没有可匹配的则改为分配协防干员盟约".
+ *   "甄选加入的干员会根据其实际阵营所属分配核心盟约，若没有可匹配的则改为分配协防干员盟约"; which tags count is the
+ *   season's (tools/diy-bonds.mjs: every tag in 盟约, each power's most specific one in 规程).
  */
 function buildBackups(ctx, chess) {
   const { act, ac, charTable } = ctx;
@@ -1489,19 +1468,15 @@ function buildBackups(ctx, chess) {
   const coreBonds = Object.values(ac.bondInfoDict || {})
     .filter((b) => b.isPower && (b.powerIdList || []).length && act.bondInfoDict?.[b.bondId]);
   const fallback = act.constData.fallbackBondId;
-  const overrides = DIY_BOND_OVERRIDES[SEASON] || {};
-  for (const [id, bonds] of Object.entries(overrides)) {
-    if (!ownedPool.includes(id)) throw new Error(`DIY_BOND_OVERRIDES.${SEASON}: ${id} is not a 自选 pick of the season`);
-    for (const b of bonds) if (!act.bondInfoDict?.[b]) throw new Error(`DIY_BOND_OVERRIDES.${SEASON}.${id}: the season has no bond ${b}`);
-  }
+  if (!act.bondInfoDict?.[fallback]) throw new Error(`constData.fallbackBondId ${fallback}: not a bond of ${SEASON}`);
+  // which faction tags meet a core bond is the season's (tools/diy-bonds.mjs; docs/rules/diy.md 「선발의 핵심 맹약」)
+  const perPower = seasonFeature(SEASON, 'pickBondPerPower');
   const operators = {};
   for (const id of ownedPool) {
     const ch = charTable[id];
-    const powers = powersOf(ch);
-    const hit = coreBonds.filter((b) => b.powerIdList.some((x) => powers.includes(x))).map((b) => b.bondId);
     operators[id] = {
       name: ch.name, rarity: rarityOf(ch), profession: ch.profession, subProfessionId: ch.subProfessionId,
-      obtainable: !ch.isNotObtainable, powers, bonds: overrides[id] ? [...overrides[id]] : hit.length ? hit : [fallback],
+      obtainable: !ch.isNotObtainable, powers: powersOf(ch), bonds: pickCoreBonds(ch, coreBonds, fallback, { perPower }),
     };
   }
   return { units, tokens, diy: { slots, prototypes, locked, ownedPool, operators } };

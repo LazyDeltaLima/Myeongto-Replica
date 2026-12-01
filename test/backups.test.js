@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { standInRecord, composeUnitRecord, unitForm, statusKey, IDENTITY_FIELDS } from '../shared/standIn.js';
 import { diyRecordOf, lockedSelection } from '../shared/diy.js';
 import { seasonPicks } from './helpers/seasonPicks.js';
+import { pickCoreBonds } from '../tools/diy-bonds.mjs';
+import { seasonFeature } from '../shared/seasons.js';
 import { composeStats, composeTalents, resolveLoadout, loadoutRecord, normalizeChess } from '../server/sim/simdata.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -336,6 +338,45 @@ test('DIY: powers and the owned pool re-derived from character_table', { skip: !
     const want = [...new Set([c.mainPower, ...(c.subPower || [])].flatMap((p) => [p?.nationId, p?.groupId, p?.teamId]).filter(Boolean))];
     assert.deepEqual(o.powers, want, `${id}: powers`);
   }
+});
+
+/**
+ * 自选 core bonds seen in the official game, per season (maintainer decisions 2026-11-15 and 2026-12-01), operators that
+ * are no pick of ours included: the rule of tools/diy-bonds.mjs must give each of them. 盟约 matches every faction tag;
+ * 规程 (season switch pickBondPerPower) one per power, its most specific, so 塔拉 / 企鹅物流 / 莱茵生命 hide their nation.
+ */
+const OFFICIAL_PICK_BONDS = {
+  act1autochess: { char_1020_reed2: ['victoriaShip'] },   // 盟约 上半: 焰影苇草 (维多利亚 · 塔拉)
+  act3autochess: {
+    char_1015_aglna2: ['siracusaShip'], char_2027_wang: ['yanShip'], char_1029_yato2: ['emptyShip'], char_250_phatom: ['victoriaShip'],
+    char_1502_crosly: ['siracusaShip', 'ursusShip'], char_1020_reed2: ['emptyShip'], char_450_necras: ['emptyShip'],
+    char_1041_angel2: ['emptyShip'], char_4056_titi: ['sargonShip'], char_4048_doroth: ['emptyShip'], char_1033_swire2: ['yanShip'],
+  },
+};
+
+test('DIY: the core-bond rule of each season gives the official game\'s bonds (tools/diy-bonds.mjs)', { skip: !HAS_CACHE && 'no .cache/gamedata' }, () => {
+  const CT = raw('character_table');
+  const ac = raw('activity_table');
+  const seasons = ac.activity.AUTOCHESS_SEASON;
+  let checked = 0;
+  for (const [season, want] of Object.entries(OFFICIAL_PICK_BONDS)) {
+    // 规程 is built from its own dump (tools/gamedata-url.mjs SEASON_GAMEDATA), not this cache: its built bonds carry the
+    // powerIdList; 盟约 上半's are the cached table's
+    const core = seasons[season]
+      ? Object.values(ac.autoChessData.bondInfoDict).filter((b) => b.powerIdList?.length && seasons[season].bondInfoDict[b.bondId])
+      : Object.values(load(`seasons/${season}/bonds`)).filter((b) => b.powerIdList?.length);
+    assert.ok(core.length >= 6 && core.some((b) => b.bondId === 'victoriaShip'), `${season}: its core bonds`);
+    for (const [id, bonds] of Object.entries(want)) {
+      const got = pickCoreBonds(CT[id], core, 'emptyShip', { perPower: seasonFeature(season, 'pickBondPerPower') });
+      assert.deepEqual([...got].sort(), [...bonds].sort(), `${season} ${id}: the official pick bonds — the season's faction-tag rule is wrong (tools/diy-bonds.mjs; docs/rules/diy.md 「선발의 핵심 맹약」)`);
+      checked++;
+    }
+  }
+  assert.equal(checked, 12);
+  // the built data agrees for the cases that are 规程 picks of ours
+  const act3 = load('seasons/act3autochess/backups').diy.operators;
+  for (const [id, bonds] of Object.entries(OFFICIAL_PICK_BONDS.act3autochess)) if (act3[id]) assert.deepEqual(act3[id].bonds, bonds, `${id}: data/seasons/act3autochess/backups.json`);
+  assert.deepEqual(['char_450_necras', 'char_1020_reed2', 'char_1041_angel2'].map((id) => act3[id]?.bonds), [['emptyShip'], ['emptyShip'], ['emptyShip']]);
 });
 
 test('composeUnitRecord: identity from the chess, everything else from the unit (no field of the replaced operator leaks)', () => {

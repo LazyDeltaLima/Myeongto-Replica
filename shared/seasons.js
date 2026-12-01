@@ -68,6 +68,11 @@ export const SEASON_FEATURES = Object.freeze({
    * strip). The strip leaves those lines out, and a player who left the match keeps only its quit mask
    * (public/js/ui/statusBubbles.js; docs/rules/ui.md 「규정 아바타 말풍선」, maintainer decision 2026-11-27). */
   avatarBubbles: false,
+  /** A 自选 pick's core bonds come from one faction tag per power, its most specific (teamId, else groupId, else nationId),
+   * so a group no core bond lists hides its nation: 焰影苇草 and 死芒 (维多利亚 · 塔拉) get 协防干员 (the season's official
+   * game; tools/diy-bonds.mjs, read by tools/build-data.mjs; docs/rules/diy.md 「선발의 핵심 맹약」). The 盟约 rule: every tag
+   * of every power — 焰影苇草 was 维多利亚 there. */
+  pickBondPerPower: false,
 });
 
 /**
@@ -96,7 +101,7 @@ export const SEASONS = {
   // from 2.0.0
   act3autochess: Object.freeze({ id: 'act3autochess', public: true, name: N_('规程'), mark: 'REGULATION',
     features: Object.freeze({ ...SEASON_FEATURES, noSideCamera: true, bondPhase: true, soloGrades: true, benchInBattle: true, stagePreview: true, bossLayerGains: true, coreBondBan: true, bountyMark: true, equipReport: true,
-      uniteKeepsRedeploy: true, soloBondGroups: true, avatarBubbles: true }) }),
+      uniteKeepsRedeploy: true, soloBondGroups: true, avatarBubbles: true, pickBondPerPower: true }) }),
 };
 
 /**
