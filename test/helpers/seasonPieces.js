@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { getData } from '../../server/data.js';
 import { makeBattle, enemyRec, checkInvariants } from './battleHarness.js';
 import { legalTileFor, makeMatch } from '../match/harness.js';
+import { composeUnitRecord, unitForm } from '../../shared/standIn.js';
 
 const quiet = { warn() {}, error() {}, info() {} };
 export const ACT3 = getData({ log: quiet, season: 'act3autochess' });
@@ -23,11 +24,35 @@ export const ACT3_ON_BASE_FIELD = Object.freeze({
   stages: BASE.stages, waves: BASE.waves, enemies: BASE.enemies, bosses: BASE.bosses, factions: BASE.factions,
 });
 
-/** The piece's record with its skill `i` selected (the tables will name one; a kit writes both). */
+/** The piece's record with its skill `i` selected (the tables will name one; a kit writes both); `pre_<codename>_a|b`: preTableRec. */
 export function pieceRec(id, i = 1) {
+  const pre = /^pre_(.+)_([ab])$/.exec(id);
+  if (pre) return preTableRec(pre[1], { elite: pre[2] === 'b', skill: i });
   const rec = ACT3.chess[id];
   assert.ok(rec, id);
   return { ...rec, skill: rec.skills[i] };
+}
+
+/**
+ * The piece of an operator the season's next update adds before its tables reach this server (tools/build-data.mjs
+ * PRE_TABLE_PIECES → backups.json `units[charId]` with `preTable.tier`): its unit form at its tier's normal or elite status,
+ * in the identity of a shop chess of that tier (price, upgrade) with no bond, as `pre_<codename>_a|b`; skill `skill`
+ * selected, the elite's first module on. The tables replace it with the real chess record.
+ * @param {string} code the charId without `char_<n>_` @param {{ elite?: boolean, skill?: number }} [o]
+ */
+export function preTableRec(code, { elite = false, skill = 1 } = {}) {
+  const charId = Object.keys(ACT3.backups.units).find((k) => k.replace(/^char_\d+_/, '') === code);
+  const unit = charId ? ACT3.backups.units[charId] : null;
+  assert.ok(unit?.preTable, `${code}: no pre-table unit (tools/build-data.mjs PRE_TABLE_PIECES)`);
+  const twin = Object.values(ACT3.chess).find((c) => c.chessType === 'PRESET' && !c.isDiy && !c.isHidden && !c.isGolden && c.tier === unit.preTable.tier);
+  const like = elite ? ACT3.chess[twin.goldenId] : twin;
+  const a = `pre_${code}_a`, b = `pre_${code}_b`;
+  const identity = { ...like, chessId: elite ? b : a, baseId: a, goldenId: b, upgradeChessId: elite ? null : b, bonds: [], garrisonIds: [], backup: null };
+  const form = unitForm(ACT3.backups, charId, like.status);
+  const moduleId = form?.modules?.[0]?.uniEquipId ?? null;
+  const rec = composeUnitRecord(identity, unit, form, { skillIndex: skill, moduleId, bonds: [] });
+  assert.ok(rec?.skill, `${code}: skill ${skill}`);
+  return rec;
 }
 
 const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });

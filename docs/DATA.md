@@ -714,6 +714,7 @@ chess:
 | `shot` | as chess.json `shot` (§2) | the official projectile of each attack mode's normal attack; a composed record carries it (shared/standIn.js composeUnitRecord) |
 | `hitAt` | as chess.json `hitAt` (§2) | the model's hit point; a composed record carries it |
 | `standsIn[]` | `["chess_char_3_21_a","chess_char_4_02_a","chess_char_5_18_a","chess_char_5_22_a","chess_char_6_01_a","chess_char_6_05_a"]` | the NORMAL base chess it replaces (`[]` for an owned pick) |
+| `preTable` | `{"tier":1}` | only a unit of `tools/build-data.mjs` PRE_TABLE_PIECES: an operator a season's coming update adds, built at that tier's two piece statuses before the update's tables (no chess, shop, bond or 自选 pick reads it; docs/rules/diy.md) |
 | `forms[statusKey]` | keys `"2/1/4/0"`, `"2/60/7/1"`, `"2/60/7/3"` | the character at every status it fights at — of the chess it stands in for and of the DIY slots it may fill (`statusKey(status)` = `phase/level/skillLevel/equipLevel`): 3 forms per 6★ (an owned pick: exactly the three DIY slot statuses — E2 Lv1 skill rank 4 without a module, E2 Lv60 rank 7 with every module at stage 1 and at stage 3), 2 per 4★ |
 
 A **form** holds the operator fields of a chess record with **nothing selected**: `status`; `stats`, `trait`, `talents`

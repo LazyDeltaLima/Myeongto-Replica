@@ -1473,6 +1473,7 @@
 - 2026-11-08 표가 들어와 임시 시즌 `next`·명단·`tools/next-season.mjs`를 지우고 실제 시즌 `act3autochess`로 바꿨다(`node tools/build-data.mjs --offline --season act3autochess` → `data/seasons/act3autochess/`, 표 읽기는 `docs/DATA.md` 「Seasons」).
   명단의 기물 68개(두 형태)는 모두 실제 기물이 있고, 티어·정예화·레벨·스킬 레벨은 그대로 맞았다. 다른 것은 기본 스킬(예: 바이슨·프랜카·블루포이즌·안드레아나·아스트젠은 1번 스킬)과 새 맹약(이베리아·우르수스·라이타니엔 등)뿐이라, 키트는 스킬을 모두 쓰는 그대로 둔다.
 - 키트: `ops/op-<코드명>.js`, 키는 charId, `SEASON_KIT_FILES`에 적는다. 선발 후보(`KITTED_CHARS`)에는 들어가지 않는다.
+- 시즌 갱신의 표 전(2026-12-02부터): 갱신이 더하는 오퍼레이터는 `tools/build-data.mjs PRE_TABLE_PIECES`(시즌 → charId → 공지된 티어)에 적으면 그 시즌 `backups.json`의 `units`에 `preTable: { tier }`와 그 티어 상점 기물의 두 상태(일반·정예) 형태로 들어간다 — 상점·맹약·특질·선발은 읽지 않는다. 시험은 `test/helpers/seasonPieces.js preTableRec`(그 티어 상점 기물의 정체에 맹약 없이, `pre_<코드명>_a|b`)로 세운다. 표가 그 오퍼레이터를 기물로 내면 생성기가 멈추니 그 줄을 지운다.
 - 규정은 지난 시즌의 기물 ID를 다른 오퍼레이터에 쓴다(두 시즌에 다 있는 오퍼레이터 기물 ID 128개 중 125개). 기물 키트 파일은 그 파일을 쓴 오퍼레이터에게만 간다(`kitOf`·`chessKitCode`); 다른 오퍼레이터의 기물은 그 오퍼레이터의 키트(`kitKeyOfChar`)를 받는다 → `test/seasons-act3.test.js`.
 - 아레나에서 보기: `/debug.html?season=act3autochess&op=<charId>`. 시즌 파일은 화면과 전투가 함께 읽고, 공개 시즌만 고르는 방 목록과 달리 `SP_SEASONS`가 필요 없다.
 - 실제 대전 경로 시험(`test/helpers/seasonPieces.js realMatch`)은 규정의 기물·맹약·장비·특질을 지금 시즌의 전장·모드·웨이브·적에 놓는다: 키트 시험이 규정 방의 모드 ID(지금 시즌과 다름)나 새 적의 동작에 묶이지 않게. 규정 자기 전장·웨이브·적의 실제 판은 `test/seasons-act3-stages.test.js`(rules/sim.md 「규정 전장을 19×21 틀로」).
@@ -1752,6 +1753,16 @@
 - 재능 저온 휴식(Default 모드의 `ToggleablePassiveBuffAbility` + `SpRatioToggleChecker`): 스킬이 꺼져 있고 SP가 최대치의 `sp_ratio` 이하(같아도)이면 공격 불가(`DISARMED`)와 최대 HP의 N% 초당 회복. PRTS 「생명 회복 속도 속성, 치료 보너스·치료 불가와 무관」이라 `hpRegenRatio`.
 - S1 터전 고수 `skchr_aurora_1`(`_switchToState` 1, `_beginAnim` `Skill_Begin` 0.5초): 저지 수 +2, 방어력 +N%, 저항(`one_minus_status_resistance`). 시전이 진행 중인 휘두름을 끊고 시작 클립 동안 공격하지 않으며, 스킬(수치·저항)과 지속 시간은 그 뒤부터(`BasicSkill.PlayBeginAnimation`, 엔진 — `sim.md` 「스킬 시작 클립」; 2026-11-11 전에는 수치가 시전 때부터). 클립 동안 기절하면 시전이 사라져 끝의 자기 기절도 없다. 끝나면 자신 `stun`초 기절.
 - S2 인공 강설 `skchr_aurora_2`(`Skill_2_Begin` 0.667초, 9회: `_triggerTimeCount`): 공격력 +N%, 공격 간격 ×(1 + `base_attack_time`). 빙결이 아닌 적에게는 그 타격에 `attack@cold`초 한기(`aurora_s_2[freezeattack]`, 두 번째 한기는 엔진 규칙대로 빙결), 빙결 중인 적에게는 그 공격의 공격력 × `atk_scale`(`aurora_s_2[freezeattack2]`, `AtkScaleUp`: 방어력 앞에서).
+
+## 규정 12-02 칼레이도 — 표 전 (2026-12-02)
+镜匠 `char_4169_caledo`(CN 전용, 4성 중장 본원 철위 — 한국어 이름·문구는 손 번역 줄에서). 공지된 1티어 기물을 12-02 표 전에 만들었다(위 「새 시즌 기물을 표 전에 만들기」의 `PRE_TABLE_PIECES`). 일반 = 정예 1 Lv55·스킬 4, 정예 = 정예 2 Lv50·스킬 7·PRP-X 1단계. 기물이 쓰는 스킬·특질·맹약·번호는 표 뒤라 키트는 두 스킬을 다 쓴다. 키트 `ops/op-caledo.js`(`SEASON_KIT_FILES`), 근거 = 표 + CN 프리팹·규정 버프 템플릿(클래스는 모두 EN에도 있음 — 공식 클라에서 확인).
+- 재능 「工匠的素养」(`caledo_t_1`): 자신이 원소 폭발 중(폭발 시작~끝, `burstElementOf`·훅 `elementBurst`·`elementBurstEnd`)이면 초당 최대 HP의 `hp_ratio_1`, 광조 폭발이면 `hp_ratio_2` 회복(`hpRegenRatio`). `max_hp`(1단계 0)는 최대 HP +%.
+- S1 「无公差切割」(다음 공격 대체, 피격 회복, 대상이 죽으면 SP 돌려줌): 저지한 적 모두에게 `atk_scale` 물리, 맞은 적마다 공격력 × `ep_damage_ratio` 광조 손상(`caledo_s_1[damage]`).
+- S2 「“多面镜”」(모드 S2): 공격력 +`atk`·최대 HP +`max_hp`, 저지한 적 모두 공격, 타격마다 공격력 × `attack@ep_damage_ratio` 광조 손상. 받는 물리·마법 피해(훅 `takeDamage`의 계산된 값)마다 그 값 × `ep_damage_ratio`를 자신에게 광조 손상으로 먼저 주고(`ApplyElementDamageBasedOnDamageValue`), 그 피해를 `damage_resistance`만큼 줄인다(`DamageScale`). 거르기(`FilterDamageModifer`)는 피해 종류만 본다 — 출처·공유 플래그는 켜는 필드가 꺼져 있다. `caledo_s_2[self_ep]`은 거는 곳이 없어 넣지 않았다.
+- PRP-X(정예, 특성 `ep_damage_scale`): 저지 중 그녀가 주는 원소 손상 × 1.15 — 여의 AFT와 같은 규칙이라 S2가 자신에게 준 광조도 커진다.
+- 광조 폭발 소리: CN 버프 표 행 `ep_break_*_char`(오퍼레이터 쪽)는 어느 원소도 `audioSignal`이 없다(적 쪽 `ep_break_anger_enemy`만 `ep_break_anger_audio`) → 오퍼레이터의 광조 폭발에 소리를 내지 않는 지금이 공식과 같다.
+- [추정·CN: 템플릿 `ApplyElementDamage._epDamageScale`은 CN에만 있는 필드 이름(EN `_fixedEpDamageScale`·`_baseOnHostAtk`) — 스킬 문구대로 공격력 × 그 키로 읽음]
+- 재발 방지: `test/content/op_caledo.test.js`(두 형태·두 스킬·재능·PRP-X·실제 대전 경로 — 기록을 시즌 데이터에 넣어 사고 놓고 싸움), `test/seasons-act3.test.js`(표 전 기물도 키트 파일 규칙).
 
 ## 새 시즌 사일런스 더 패러디그매틱·외드레르·메커니스트 (2026-11-08, 관리자 결정)
 - 2026-11-12부터 맹약 시즌 선발이기도 하다 → 위 「선발 추가 사일런스 더 패러디그매틱·외드레르·메커니스트」. 이 절은 규정 기물로서의 키트다.

@@ -1461,6 +1461,7 @@ function buildBackups(ctx, chess) {
     units[id] = unit;
   }
   for (const id of need.keys()) if (!units[id]) warn(`unit ${id}: needed but neither a stand-in nor an owned pick`);
+  Object.assign(units, buildPreTableUnits(ctx, chess, roster));
   const tokens = buildDiyTokens(ctx, units, ownedPool);
 
   // the season's own bonds only: 规程's global bondInfoDict still lists 盟约's 拉特兰 (lateranoShip), which that season
@@ -1480,6 +1481,43 @@ function buildBackups(ctx, chess) {
     };
   }
   return { units, tokens, diy: { slots, prototypes, locked, ownedPool, operators } };
+}
+
+/**
+ * Operators a season's coming update adds whose tables have not reached this server (docs/rules/diy.md 「새 시즌 기물을 표 전에
+ * 만들기」): season → { charId: the announced tier }. Each becomes a data/backups.json unit at its tier's two piece statuses
+ * (`preTable: { tier }`), so its kit is written and fought before the update's chess record exists
+ * (test/helpers/seasonPieces.js preTableRec). No shop, bond, 特质 or 自选 pick reads such a unit. Hand-written until the
+ * tables come: once the season lists the operator as a chess the build stops — delete its entry then.
+ */
+const PRE_TABLE_PIECES = Object.freeze({ act3autochess: Object.freeze({ char_4169_caledo: 1 }) });
+
+/**
+ * The units of PRE_TABLE_PIECES for this season: each at the one normal and the one elite status its tier's PRESET chess
+ * share (a chess's status follows its tier alone), else the build stops.
+ * @param {any} ctx @param {Record<string, any>} chess @param {Set<string>} roster the season's chess operators
+ */
+function buildPreTableUnits(ctx, chess, roster) {
+  const units = {};
+  for (const [id, tier] of Object.entries(PRE_TABLE_PIECES[SEASON] ?? {})) {
+    if (roster.has(id)) throw new Error(`PRE_TABLE_PIECES: ${id} is a chess of ${SEASON} now — delete its entry (its chess record replaces the unit)`);
+    if (!ctx.charTable[id]) throw new Error(`PRE_TABLE_PIECES: ${id} is not in character_table`);
+    const unit = buildUnitHead(ctx, id);
+    unit.standsIn = [];
+    unit.preTable = { tier };
+    unit.forms = {};
+    for (const golden of [false, true]) {
+      const seen = new Map();
+      for (const c of Object.values(chess)) {
+        if (c.chessType === 'PRESET' && !c.isDiy && c.tier === tier && !!c.isGolden === golden) seen.set(statusKey(c.status), c.status);
+      }
+      if (seen.size !== 1) throw new Error(`PRE_TABLE_PIECES ${id}: tier ${tier}${golden ? ' elite' : ''} chess have ${seen.size} statuses, expected one`);
+      const st = [...seen.values()][0];
+      unit.forms[statusKey(st)] = buildUnitForm(ctx, id, st);
+    }
+    units[id] = unit;
+  }
+  return units;
 }
 
 /**

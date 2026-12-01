@@ -12,13 +12,16 @@ import { kitOf } from '../server/sim/content/index.js';
 import { itemKeyOf, itemIdOfKey, garrisonKeyOf } from '../server/sim/content/support/index.js';
 import { GameData, bossBloodPoint, itemKey } from '../server/match/gamedata.js';
 import { offeredSeasons, seasonInfo } from '../shared/seasons.js';
-import { ACT3 } from './helpers/seasonPieces.js';
+import { ACT3, preTableRec } from './helpers/seasonPieces.js';
 import { chessBody } from '../shared/standIn.js';
 
 const quiet = { warn() {}, error() {}, info() {} };
 const BASE = getData({ log: quiet });
 const code = (charId) => String(charId).replace(/^char_\d+_/, '');
 const pieces = Object.values(ACT3.chess).filter((c) => c.charId && !c.isDiy);
+/** `charId`'s piece of 规程 (normal or elite), or the pre-table one of an operator its next update adds (tools/build-data.mjs PRE_TABLE_PIECES). */
+const pieceOf = (charId, golden) => pieces.find((x) => chessBody(x) === charId && !!x.isGolden === golden)
+  ?? (ACT3.backups.units[charId]?.preTable ? preTableRec(code(charId), { elite: golden }) : null);
 
 test('the season is public: every server offers it, SP_SEASONS or not', () => {
   assert.equal(seasonInfo('act3autochess').public, true);
@@ -124,7 +127,7 @@ test('triggers: a row\'s condition list is kept; the lists some row of both seas
 test('the kit of an operator only 规程 fields is found by its charId (a template piece: its body) for its piece, whatever the id', () => {
   for (const [charId, kit] of Object.entries(SEASON_KITS)) {
     assert.equal(kitKeyOfChar(charId, 1), charId);
-    const c = pieces.find((x) => chessBody(x) === charId && !x.isGolden);
+    const c = pieceOf(charId, false);
     assert.ok(c, `${charId}: a piece of 规程`);
     assert.ok(kitOf({ ...c, id: c.chessId }, KITS) === kit, charId);
   }
@@ -140,7 +143,7 @@ test('a 规程 kit file op-<codename>.js registers its operator and writes every
     const [charId] = Object.keys(mod.default);
     assert.equal(code(charId), m[1], `${file}: default export`);
     for (const golden of [false, true]) {
-      const rec = pieces.find((x) => chessBody(x) === charId && x.isGolden === golden);
+      const rec = pieceOf(charId, golden);
       assert.ok(rec, `${file}: piece`);
       const kit = mod.default[charId](rec.skill.bb, rec, normalizeChess(rec));
       assert.deepEqual(Object.keys(kit.skills || {}).sort(), rec.skills.map((x) => x.skillId).sort(), `${file} ${golden}: skills`);
