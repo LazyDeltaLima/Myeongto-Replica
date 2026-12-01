@@ -17186,7 +17186,10 @@
      ],
      "aura": [],
      "onProj": 0
-    }
+    },
+    "throw": [
+     "bdhkgt_skill_02_trail_01"
+    ]
    }
   ]
  },
@@ -22364,7 +22367,10 @@
      ],
      "aura": [],
      "onProj": 0
-    }
+    },
+    "throw": [
+     "christ_skill_02_trail_01"
+    ]
    }
   ]
  },
@@ -27532,7 +27538,10 @@
      ],
      "aura": [],
      "onProj": 0
-    }
+    },
+    "throw": [
+     "common_empty"
+    ]
    }
   ]
  },

@@ -220,9 +220,12 @@ export const SOURCE_FX = Object.freeze(/** @type {Record<string, Readonly<Record
   // CreateBuffInRange, overrideEffectKey wisdel_camouflage_buff_01); 忍冬's S3 迷彩 vulpis_s_3[cam] carries none — its effect is
   // KEY_FX 'vulpis:camouShown', only while she blocks no one. Another applier keeps STATUS_FX's (STATUS_FALLBACK)
   camou: Object.freeze({ token_10035_wisdel_wward: keyed('token_wisdel_host[Camouflage]', 'wisdel', OWN), vulpis: Object.freeze(cite('vulpis_s_3[cam]', {})) }),
+  // (2026-12-02) 减速 from 지에윈 S2's disc: skchr_bdhkgt_2 `_activeBuffs` bdhkgt_s_2 (overrideEffectKey bdhkgt_skill_02_dubuff_01)
+  // on each enemy it hits, in place of the common one. Another applier keeps STATUS_FX's (STATUS_FALLBACK)
+  slow: Object.freeze({ bdhkgt: keyed('bdhkgt_s_2', 'bdhkgt', OWN) }),
 }));
 /** SOURCE_FX statuses whose other appliers draw STATUS_FX's common effect (the client's buff without an override). */
-const STATUS_FALLBACK = new Set(['levitate', 'camou']);
+const STATUS_FALLBACK = new Set(['levitate', 'camou', 'slow']);
 
 const BURN_BURST = keyed('ep_fire_magic_res_down', 'buff', 0.5);
 // 2026-10-31: the client buff weak[limit] (脆弱 ×damage_scale for weak[limit] s), whose BuffDB row (gamedata buff_table:

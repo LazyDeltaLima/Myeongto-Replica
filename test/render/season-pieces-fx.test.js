@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { NO_DATA, withLayer } from '../helpers/fxDryLayer.js';
 import { kitOfficialPlan } from '../../public/js/render/fx/kitofficial.js';
 import { fxEvent } from '../helpers/fxEvent.js';
+import { wantedStatusFx } from '../../public/js/render/fxstatus.js';
+import { keyPlays } from '../helpers/fxBindings.js';
 
 const count = (list, n) => list.filter((x) => x.split('@')[0] === n).length;
 
@@ -102,3 +104,26 @@ test('레이지 아이언하이드 T1 knock-out burst: projectile_chr_acrbot_t2\
     [{ n: 'char_acrbot_ability_02_die_01', on: 'point', life: 'once', bundle: 'acrbot' }]);
   assert.equal(kitOfficialPlan('aoe', { x: 3, y: 2, id: 7, skill: 'other' }, 'acrbot', {}), null);
 });
+
+test('지에윈 S2: the disc flies its trail over the sim\'s flight, its reach effect plays as it lands, each hit plays its hit, its 减速 its own debuff', { skip: NO_DATA }, () => withLayer(async ({ layer, take }) => {
+  const op = { id: 1, x: 4, y: 10, alive: true, info: { id: 1, side: 'ally', defId: 'pre_bdhkgt_a', spine: 'char_4078_bdhkgt', skillIndex: 1, kind: 'op' } };
+  const views = new Map([[1, op], [2, { id: 2, x: 7, y: 10, z: 0, alive: true, info: { id: 2, side: 'enemy', defId: 'enemy_x' } }]]);
+  layer.onEvent(['skill', 1, 1], views);
+  take();
+  // the kit's order (ops/op-bdhkgt.js): 'zone' at the throw with `flight`, then each hit with its moment
+  layer.onEvent(fxEvent('zone', { x: 7, y: 10, radius: 1.3, dur: 15.27, flight: 0.27, id: 1, skill: 'bdhkgt' }), views);
+  const thrown = take();
+  assert.deepEqual([count(thrown, 'bdhkgt_skill_02_trail_01'), count(thrown, 'bdhkgt_skill_02_loop_01')], [1, 0],
+    `${thrown}: modes.json skills[1].throw (char_modes.py: a timed skill's projectile it waits for) flies first`);
+  layer.update(0.3);
+  assert.equal(count(take(), 'bdhkgt_skill_02_loop_01'), 1, 'its _effectsWhenReached as it lands');
+  for (let i = 0; i < 2; i++) {
+    layer.onEvent(['dmg', 2, 695, 'phys', 0, 1, 0, null, [['projectile_chr_bdhkgt_s2', 1]]], views);
+    assert.equal(count(take(), 'bdhkgt_skill_02_hit_01'), 1, `hit ${i + 1}: its _effectsWhenHit on the enemy (render/fx/kitofficial.js hit)`);
+    layer.update(1);
+  }
+  const slowed = (src) => ({ info: { defId: 'enemy_x' }, isEnemy: true, alive: true, flags: 0, statuses: new Set(['slow']), statusFrom: new Map([['slow', { src, id: 1, fx: null, n: 0 }]]) });
+  const worn = (v) => [...wantedStatusFx(v, undefined, null, keyPlays()).values()].map((s) => s[1]);
+  assert.deepEqual(worn(slowed('bdhkgt')), ['bdhkgt_skill_02_dubuff_01'], 'bdhkgt_s_2\'s overrideEffectKey (fxstatus.js SOURCE_FX slow)');
+  assert.deepEqual(worn(slowed('indigo')), ['buff_slowdown'], 'another applier keeps the common one (STATUS_FALLBACK)');
+}));

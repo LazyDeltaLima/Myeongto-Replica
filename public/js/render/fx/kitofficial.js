@@ -12,9 +12,9 @@ import { cite } from './cite.js';
 import { whenPlays } from './conds.js';
 
 /**
- * @typedef {{ [key: string]: any }} KitEv a kit 'fx' event's fields (the sim's record)
+ * @typedef {{ [key: string]: unknown }} KitEv a kit 'fx' event's fields (the sim's record)
  * @typedef {{ skill: number, back: boolean, foe: boolean, left: boolean }} KitCtx what kitOfficialPlan knows of the event
- * @typedef {{ [key: string]: any }} KitPlay one play (the comment below)
+ * @typedef {{ [key: string]: any }} KitPlay one play (the comment below) — any: its fields differ per play kind, each read by its own branch of fxgame.js (planShots, plays)
  * @typedef {{ stop?: string[], play?: KitPlay[], pass?: boolean, skillFlag?: string }} KitPlanOut
  * @typedef {(o: KitEv, c: KitCtx) => KitPlanOut | null} KitPlanFn
  * @import { WhenRow } from './conds.js'
@@ -272,7 +272,7 @@ export const KIT_OFFICIAL = {
       : o.k === 'reed2_t_2' ? { play: [once('reed2_treat_01')] } : null)),
     // (2026-10-24, 묶음 S11) 余: yu_skill3_annex_02 where his 灼燃损伤 lands — S1 yu_s_1[inverse_damage] on the attacker, T1
     // yu_t_1[enemy] on each enemy he blocks, S3 yu_s_3[ally] on the enemy an ally's arts hit across the wall
-    yu: cite(YU_HIT, (o) => (YU_HIT.includes(o.k) ? { play: [once('yu_skill3_annex_02', 'id')] } : null)),
+    yu: cite(YU_HIT, (o) => (YU_HIT.includes(String(o.k)) ? { play: [once('yu_skill3_annex_02', 'id')] } : null)),
     // 百炼嘉维尔 S1: gvial2_s_1 (template heal_via_damage, ON_AFTER_OUTPUT_DAMAGE) heals her by the damage and creates its
     // blackboard `effect` gvial2_skill_1_heal on her
     gvial2: cite('gvial2_s_1', (o) => (o.k === 'gvial2_s_1' ? { play: [once('gvial2_skill_1_heal', 'id')] } : null)),
@@ -299,6 +299,9 @@ export const KIT_OFFICIAL = {
     // hits) on the target it traced: `_effectsWhenReached` weedy_skill_03_hit, `_effectsWhenHit` weedy_skill_01_hit
     // (`_onlyPlayHitEffectOnTraceTarget`)
     weedy: cite('projectile_weedy_s3', (o) => (o.k === 'projectile_weedy_s3' ? { play: [once('weedy_skill_03_hit', 'id'), once('weedy_skill_01_hit', 'id')] } : null)),
+    // (2026-12-02) 지에윈 S2: the disc projectile_chr_bdhkgt_s2 (MultiHitBehaviour) — its `_effectsWhenHit` bdhkgt_skill_02_hit_01 on
+    // each enemy it hits, every 1 s a while it stays (the kit's moment, ops/op-bdhkgt.js)
+    bdhkgt: cite('projectile_chr_bdhkgt_s2', (o) => (o.k === 'projectile_chr_bdhkgt_s2' ? { play: [once('bdhkgt_skill_02_hit_01', 'id')] } : null)),
     // 锏 S2: blkkgt_s_2[check_block] gives the enemy [blocked] or [not_blocked] by CheckBlocked — both blkkgt_skill_02_hit_2, with the
     // first of its slashes
     blkkgt: cite(['blkkgt_s_2[blocked]', 'blkkgt_s_2[not_blocked]'], (o) => (o.k === 'blkkgt_s_2[blocked]' || o.k === 'blkkgt_s_2[not_blocked]'
@@ -560,7 +563,7 @@ export const KIT_OFFICIAL = {
   },
   shell: {
     billro: cite(['billro_s_1[eff_cond]', 'billro_trait_eff'], (o) => {
-      const p = billro(0, o.charged);
+      const p = billro(0, !!o.charged);
       if (Number(o.charged)) p.play.push({ n: 'billro_beidong_buff_03', on: 'op', life: 'skill' });
       return p;
     }),
@@ -587,7 +590,7 @@ export const KIT_OFFICIAL = {
   },
   sandChains: { billro: cite('billro_s_2[eff_cond]', () => ({ ...billro(1, false), pass: true })) },
   sandChainsCharged: { billro: cite('billro_s_2[eff_cond]', () => ({ ...billro(1, true), pass: true })) },
-  devour: { billro: cite('billro_s_3[eff_cond]', (o) => ({ ...billro(2, o.charged), pass: true })) },
+  devour: { billro: cite('billro_s_3[eff_cond]', (o) => ({ ...billro(2, !!o.charged), pass: true })) },
   // 缇缇 S3: a sleeper wakes (titi_s_3[dmg_ticker]: CreateEffect titi_skill_03_hit_02 on it) and puts the enemies around it to
   // sleep (`to`), each joined to it by titi_s_3[effect_line]'s CreateLineEffect titi_skill_03_line_01
   wake: { titi: cite(['titi_s_3[dmg_ticker]', 'titi_s_3[effect_line]'], () => ({ play: [once('titi_skill_03_hit_02', 'id'), { n: 'titi_skill_03_line_01', line: ['id', 'to'], life: 'once' }] })) },
@@ -653,7 +656,7 @@ export const KIT_OFFICIAL = {
   // puddle until the reborn buff switches the mode (`t`: the sim's wait + the switch cast's `_preDelay`) …
   manifoldDown: {
     mlyss: cite(['mlyss_wtrman_t_1[listener]', 'mlyss_wtrman_t_1[trigger]'], (o) => ({ play: [
-      { n: `token_10030_mlyss_wtrman_${MANIFOLD_FORM[o.mode] ?? 'c1'}_to_c0`, bundle: 'mlyss_token', on: 'point', life: 'once' },
+      { n: `token_10030_mlyss_wtrman_${MANIFOLD_FORM[String(o.mode)] ?? 'c1'}_to_c0`, bundle: 'mlyss_token', on: 'point', life: 'once' },
       { n: 'token_10030_mlyss_wtrman_c0', bundle: 'mlyss_token', on: 'point', life: Math.max(0.05, Number(o.t) || 0) }] })),
   },
   // … and as it stands again: that buff's ON_BUFF_TRIGGER plays _c0_to_c2 (mlyss_wtrman_melee[mark]), _c0_to_c3
@@ -662,7 +665,7 @@ export const KIT_OFFICIAL = {
   // at once, the puddle until the cast's `_preDelay` ends
   manifoldUp: {
     mlyss: cite(['mlyss_wtrman_t_1[trigger]', 'mlyss_wtrman_born_trigger'], (o) => ({ play: [
-      { n: `token_10030_mlyss_wtrman_c0_to_${MANIFOLD_FORM[o.mode] ?? 'c1'}`, bundle: 'mlyss_token', on: o.born ? 'id' : 'point', life: 'once' },
+      { n: `token_10030_mlyss_wtrman_c0_to_${MANIFOLD_FORM[String(o.mode)] ?? 'c1'}`, bundle: 'mlyss_token', on: o.born ? 'id' : 'point', life: 'once' },
       ...(o.born ? [{ n: 'token_10030_mlyss_wtrman_c0', bundle: 'mlyss_token', on: 'id', life: MANIFOLD_SWITCH }] : [])] })),
   },
   // 焰影苇草 S2: each carrier's fireball (projectile_chr_reed2_fire: `_mainEffect` reed2_skill_02_fireball_01 circling it at
@@ -740,7 +743,7 @@ export const KIT_OFFICIAL = {
     // (2026-11-06) 크리스틴 T1: the aura ability's `_effects` on her while she stands
     christ: cite('char_4198_christ/Others/Direction/Talents/1', (o) => (o.k === 'christ:aura' ? { play: [{ n: 'christ_buff_01', on: 'op', life: 'deployed' }] } : null)),
     // (2026-11-06) 브리지드 S2: brigid_s2[cut] ON_BUFF_TRIGGER, on the enemy: the buff's hit_cnt 1 / 2 / 3 picks the prefab
-    brigid: cite('brigid_s2[cut]', (o) => (o.k === 'brigid:cut' ? { play: [once(['brigid_skill_02_hit_02', 'brigid_skill_02_hit_02_02', 'brigid_skill_02_hit_02_03'][o.n - 1] ?? 'brigid_skill_02_hit_02', 'tgt')] } : null)),
+    brigid: cite('brigid_s2[cut]', (o) => (o.k === 'brigid:cut' ? { play: [once(['brigid_skill_02_hit_02', 'brigid_skill_02_hit_02_02', 'brigid_skill_02_hit_02_03'][Number(o.n) - 1] ?? 'brigid_skill_02_hit_02', 'tgt')] } : null)),
     // (2026-11-06) 체르니 T1: pianst_t_1 ON_TAKE_DAMAGE CreateEffect on MODIFIER_SOURCE, the attacker it answers
     // … S2's FinalAttack, `interval` s into the skill: its `_castEffects` for the cast's clip, its `_hitEffects` on each enemy struck
     pianst: cite(['pianst_t_1', 'skchr_pianst_2/FinalAttack'], (o) => (o.k === 'pianst:echo' ? { play: [once('pianst_beidong_hit', 'tgt')] }
@@ -767,9 +770,9 @@ export const KIT_OFFICIAL = {
     // is the 'levitate' status's effect (fxstatus.js SOURCE_FX.levitate.heyak: the buff's heyak_cyclone_01_emit while it lasts);
     // 'heyak:lift' plays nothing here (2026-11-21: played once, the wrapper ended before its kid ever played)
     heyak: cite('projectile_chr_heyak_s3', (o) => (o.k === 'heyak:wind'
-      ? { play: [{ n: 'heyak_skill_03_trail_01', fly: 1, start: [o.sx, o.sy], tag: `heyakWind${o.n % 12}` }] }
-      : o.k === 'heyak:windHit' ? { stop: [`heyakWind${o.n % 12}`], play: [once('heyak_skill_03_hit_01', 'id')] }
-        : o.k === 'heyak:windEnd' ? { stop: [`heyakWind${o.n % 12}`], play: [once('heyak_skill_03_trail_01_end', 'point')] } : null)),
+      ? { play: [{ n: 'heyak_skill_03_trail_01', fly: 1, start: [o.sx, o.sy], tag: `heyakWind${Number(o.n) % 12}` }] }
+      : o.k === 'heyak:windHit' ? { stop: [`heyakWind${Number(o.n) % 12}`], play: [once('heyak_skill_03_hit_01', 'id')] }
+        : o.k === 'heyak:windEnd' ? { stop: [`heyakWind${Number(o.n) % 12}`], play: [once('heyak_skill_03_trail_01_end', 'point')] } : null)),
     gnosis: cite('char_206_gnosis/Others/Direction/Talents/2', () => ({ play: [{ n: 'gnosis_beidong_buff', on: 'op', life: 'deployed' }] })),
     // (2026-11-03) 遥 T1 浮光泡影: a bubble breaking (haruka_t_1_delay ON_BUFF_TRIGGER) creates haruka_talent_02_hit on its holder
     // with the T2 heal only (FilterByBlackboardValue heal_scale > 0 — the sim's `heal`); its S1's next bubble is the 'shield'
@@ -778,7 +781,7 @@ export const KIT_OFFICIAL = {
     // ironmn_beidong_buff on him (BUFF_SOURCE)
     // (2026-11-07) and his crab device's cast: sktok_ironmn_pile3 `_castEffects` (`_directionType` 3: _up / _down / the plain one by its facing) on the device, its shot's `_mainEffect` to the target
     ironmn: cite(['ironmn_t_2', 'sktok_ironmn_pile3'], (o) => (o.k === 'ironmn_t_2' ? { play: [once('ironmn_beidong_buff')] }
-      : o.k === 'ironmn:crab' ? { play: [{ n: CRAB_START[o.dir] ?? 'token_ironmn_pile3_skill_03_start', bundle: 'ironmn_token', on: 'from', life: 'once' },
+      : o.k === 'ironmn:crab' ? { play: [{ n: CRAB_START[String(o.dir)] ?? 'token_ironmn_pile3_skill_03_start', bundle: 'ironmn_token', on: 'from', life: 'once' },
         { n: 'token_ironmn_pile3_skill_03_trail', bundle: 'ironmn_token', fly: CRAB_SPEED, to: 'tgt', from: 'from', fromDead: true }] } : null)),
     // 黍 S3 the mark an enemy holds on a sown tile until the skill ends (shu_s_3[enemy][mark], INFINITY)
     shu: cite('shu_s_3[enemy][mark]', (o) => (o.k === 'shu:mark' ? { play: [{ n: 'shu_talent_buff_03', on: 'tgt', life: 'skill' }] } : null)),
@@ -1037,10 +1040,10 @@ export const kitOperator = (o, name) => (o ? (OPERATOR_FIELD[name] ? o[OPERATOR_
 /**
  * The plan for kit event `name` with fields `o` when its operator's bundle is `bundle`, or null (no rule).
  * @param {string} name
- * @param {any} o
+ * @param {KitEv} o
  * @param {string | null} bundle
- * @param {{ skill?: number, back?: boolean, foe?: boolean, left?: boolean, plays?: any }} [ctx]
- * @returns {{ stop: any[], play: any[], pass: boolean, skillFlag?: any } | null}
+ * @param {{ skill?: number, back?: boolean, foe?: boolean, left?: boolean, plays?: Plays | null }} [ctx]
+ * @returns {{ stop: string[], play: KitPlay[], pass: boolean, skillFlag?: string } | null}
  */
 export function kitOfficialPlan(name, o, bundle, ctx = {}) {
   if (!o || typeof o !== 'object') return null;
@@ -1057,7 +1060,7 @@ export function kitOfficialPlan(name, o, bundle, ctx = {}) {
  * @param {KitEv} o @param {string | null} bundle @param {Plays | null | undefined} plays
  */
 function momentPlan(o, bundle, plays) {
-  const k = plays?.keys?.[o.k];
+  const k = plays?.keys?.[String(o.k)];
   return k?.moment && k.b === bundle ? { stop: [], play: [once(k.moment, 'id')], pass: false } : null;
 }
 

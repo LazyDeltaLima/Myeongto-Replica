@@ -771,6 +771,10 @@ def skill_effects(tree, projectiles=None):
             if not end:
                 fly = [x for x in p['trail'] if x not in p['line']]
                 add(e.setdefault('shot', []), fly)
+                # (2026-12-02) an ability that waits for its projectile (`_waitForProjectileInvalid`: 截云 S2's disc,
+                # ProjectileToTileAbility) throws it once: `throw` keeps it for a timed skill (main(): its `shot` goes)
+                if d.get('_waitForProjectileInvalid'):
+                    add(e.setdefault('_wait', []), fly)
                 hits = []
                 for k in HIT_KEYS:
                     add(hits, effect_names(d.get(k) or []))
@@ -791,6 +795,9 @@ def skill_effects(tree, projectiles=None):
         dir_groups(d, e['dirs'])
     for e in out.values():
         shots = e.pop('_shots', [])
+        wait = e.pop('_wait', [])
+        if wait:
+            e['throw'] = wait
         gp_hits = e.pop('_gpHits', {})
         if e.get('shot'):
             e['shot'].sort(key=lambda x: 1 if LINE_FX.search(x) else 0)
@@ -1803,7 +1810,7 @@ def token_modes(client, projectiles, stree, templates, sk_fx, switch, attack_mod
         sm = [x if x is not None else (switch.get(p) if p and isinstance(switch.get(p), int) and 0 < switch[p] < n else None) for x, p in zip(sm, pids)]
         if any(x is not None for x in sm):
             m['skillMode'] = sm
-        sks = [{k: v for k, v in (sk_fx.get(p) or {}).items() if k not in ('turn', 'dirs')} if p else {} for p in pids]
+        sks = [{k: v for k, v in (sk_fx.get(p) or {}).items() if k not in ('turn', 'dirs', 'throw')} if p else {} for p in pids]
         if any(any(x.values()) for x in sks):
             m['skills'] = sks
             for p in pids:
@@ -1901,7 +1908,11 @@ def main():
             # local patch: the skills' own effects (skills.ab), in skill order; a skill's turned effects join the operator's
             # a skill's shot (skill_effects) flies with its first attack after the cast (render/fxgame.js trailShot): a skill
             # without duration only — a timed one's projectile is an ability of its own (焰影苇草 S2's fireballs, the kit's 'strike')
-            sks = [{k: v for k, v in (sk_fx.get(pid) or {}).items() if k not in ('shot', 'shotHit') or not durations.get(pid, 0) > 0}
+            # (2026-12-02) and the projectile a timed skill throws once and waits for (`throw`, skill_effects): flown by the kit's
+            # 'zone' with its `flight` (fxgame.js zoneFx) — 截云 S2's disc; an untimed skill's is its `shot`
+            timed = lambda pid: durations.get(pid, 0) > 0
+            sks = [{k: v for k, v in (sk_fx.get(pid) or {}).items()
+                    if (k not in ('shot', 'shotHit') or not timed(pid)) and (k != 'throw' or timed(pid))}
                    for pid in (prefabs.get(cid) or [])]
             if any(sks):
                 m['skills'] = [{k: v for k, v in x.items() if k not in ('turn', 'dirs')} for x in sks]

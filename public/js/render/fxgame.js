@@ -145,7 +145,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   attach?: unknown, speed?: number, delay?: unknown, wait?: unknown, trail?: string[], hit?: string[], seq?: string[][],
  *   overSeq?: string[][], [key: string]: unknown }} Funnel a drone (modes.json `funnels[mode][i]`)
  * @typedef {SkillFx & { hitGroups?: HitGroups | null, shotHit?: string[], castTgtOpt?: Record<string, CastOpt | undefined> | null, chain?: Rec | null,
- *   zone?: { fx?: string[], aura?: string[], onProj?: boolean } }} FxSkill a skill's row (modes.json `skills[i]`)
+ *   zone?: { fx?: string[], aura?: string[], onProj?: boolean }, throw?: string[] }} FxSkill a skill's row (modes.json `skills[i]`)
  * @typedef {Omit<ModeBind, 'funnels' | 'skills'> & { owner?: string, charge?: ChargeBind, dollBack?: string[], dollBorn?: string[],
  *   turn?: string[], hitAim?: string[], dirs?: { t: number, s: string[] }[], castTgt?: string[], funnels?: Funnel[][],
  *   clipFx?: ({ loop?: number, groups?: { anim: string, cast?: string[], hit?: string[] }[] } | null)[],
@@ -2985,17 +2985,19 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {View | Anchor | null | undefined} to
    * @param {(() => void) | null} [land]
    * @param {{ from: View, name: string, speed: number } | null} [via]
+   * @param {{ name: string, dur: number } | null} [thrown] (2026-12-02) a timed skill's one thrown projectile (modes.json
+   *   skills[i].throw — 截云 S2's disc) over the sim's flight time `dur`, in place of the skill's shot
    */
-  function skillShotOut(src, to, land = null, via = null) {
+  function skillShotOut(src, to, land = null, via = null, thrown = null) {
     if (!isOp(src) || !bundleOf(src) || failed || !to) return -1;
     const b = /** @type {FxBundle} */ (bundleOf(src)), i = skillIdx(src);
     const { name: own, shot } = modelessTrail(bindOf(src), b.prefabs, i, true);
-    const name = via ? via.name : own;
-    if (!shot || !name || (via && !b.prefabs.includes(name))) return -1;
+    const name = via ? via.name : thrown ? thrown.name : own;
+    if (!(shot || thrown) || !name || ((via || thrown) && !b.prefabs.includes(name))) return -1;
     let def;
     try { def = unitDef(src.info) ?? null; } catch { def = null; }
     const s = opShot(def, true, i);
-    if (s && Number(s.speed) === 0 && s.move !== 'OTHER') return -1;   // no flight: the skill's shot lands at once
+    if (!thrown && s && Number(s.speed) === 0 && s.move !== 'OTHER') return -1;   // no flight: the skill's shot lands at once
     const unit = /** @type {View | null} */ (to.info ? to : null);   // (a point has no `info`)
     // 2026-11-17 (docs/rules/render.md 「스킨 모델 소재」): her skill's projectile is hers — a unit drawn in a skin flies the drawn
     // projectile its skin puts in its place from that one's muzzle (none drawn when it carries no effect) and its effects through
@@ -3007,8 +3009,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // the sim's flight: unit to unit (or point) — a kit's own projectile leaves the unit itself (an attack's shot flies muzzle →
     // hit point: trailShot, shotFlightOf)
     const ox = via ? from.x : src.x, oy = via ? from.y : src.y;
-    const dur = Math.max(0.04, Math.hypot(tx - ox, ty - oy) / (via ? via.speed : Number(s?.speed) > 0 ? Number(s.speed) : 10));
-    const arc = s?.move === 'PARACURVE' && Number(s.height) > 0 ? Number(s.height) : 0;
+    const dur = thrown ? Math.max(0.04, thrown.dur) : Math.max(0.04, Math.hypot(tx - ox, ty - oy) / (via ? via.speed : Number(s?.speed) > 0 ? Number(s.speed) : 10));
+    const arc = !thrown && s?.move === 'PARACURVE' && Number(s.height) > 0 ? Number(s.height) : 0;
     const rec = { inst: null, tgt: unit, x0: from.x, y0: from.y, z0: from.z, tx, ty, tz, k: 0, dur, arc };
     const drawn = fake ? fake.names[0] : name;
     if (drawn) {
@@ -6210,10 +6212,14 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       }
       return true;
     }
+    // (2026-12-02) a timed skill's one thrown projectile (modes.json skills[i].throw: 截云 S2's disc, ProjectileToTileAbility
+    // `_waitForProjectileInvalid`), sent at the throw with the sim's `flight`: flown to the spot, its reach effects as it lands
+    const flight = Number(o.flight) > 0 ? Number(o.flight) : 0;
+    const thrown = flight ? extracted(src, skillBind(src)?.throw)[0] ?? null : null;
     // 2026-11-16 (official client): a zone an attack's shot carried (号角 S1's flare) stands where that shot ended (shotAimOf)
-    const aim = shotAimOf(src, x, y);
+    const aim = thrown ? null : shotAimOf(src, x, y);
     // 2026-11-16 (official client): one its skill's shot makes on the ground stands under where the shot reached (groundZoneTarget)
-    const foe = aim ? null : groundZoneTarget(src, x, y, fx, views);
+    const foe = aim || thrown ? null : groundZoneTarget(src, x, y, fx, views);
     const at = aim ? shotTo(aim) : { x, y, z: 0 };
     const floor = aim ? Number(aim.z) || 0 : null;
     /** @type {ZoneRec} */
@@ -6238,7 +6244,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // 2026-10-21: a skill without an attack in its window (锡人, 波登可 S2, 引星棘刺) throws its projectile here first — the reach
     // effects play as it lands (OnProjectileReached); one that an attack already carried (号角 S1: takeShot) does not fly again
     const s = src._fxShot;
-    const fly = !aim && s && (s.t == null || s.t === clockS) ? skillShotOut(src, foe ?? { x, y, z: 0 }) : -1;
+    const fly = thrown ? skillShotOut(src, { x, y, z: 0 }, null, null, { name: thrown, dur: flight })
+      : !aim && s && (s.t == null || s.t === clockS) ? skillShotOut(src, foe ?? { x, y, z: 0 }) : -1;
     if (fly >= 0) { /** @type {{ t: number | null }} */ (s).t = clockS; castsDelayed.push({ t: clockS + fly, run: put }); } else put();
     return true;
   }

@@ -32,6 +32,8 @@ const S1 = 'skchr_bdhkgt_1';
 const S2 = 'skchr_bdhkgt_2';
 const T1 = 'bdhkgt_t_1';
 const SLOW = 'bdhkgt_s_2';
+/** The disc's projectile: each hit is its `_effectsWhenHit` moment (render/fx/kitofficial.js `hit`). */
+const DISC = 'projectile_chr_bdhkgt_s2';
 /** skchr_bdhkgt_2 ProjectileToTileAbility `_preDelay`. */
 export const S2_PRE_DELAY = 0.3667;
 /** projectile_chr_bdhkgt_s2 AdvancedMovement `_speed`. */
@@ -77,8 +79,8 @@ export default {
             skill.timeLeft = S2_PRE_DELAY + fly + stay + 1;
             battle.after(S2_PRE_DELAY, () => {
               if (!live()) return;
-              // the view flies skills[1].shot to the tile and plays its reach effect as it lands (fxgame.js zoneFx, as op-greyy2.js and op-hbound.js send it)
-              battle.fx('zone', { x, y, radius, dur: fly + stay, id: unit.id, skill: 'bdhkgt' });
+              // the view flies skills[1].throw (the disc's trail) to the tile over `flight` and plays its reach effect as it lands (fxgame.js zoneFx)
+              battle.fx('zone', { x, y, radius, dur: fly + stay, flight: fly, id: unit.id, skill: 'bdhkgt' });
               battle.after(fly, () => {
                 if (!live()) return;
                 const until = battle.time + stay;
@@ -95,7 +97,7 @@ export default {
                     if (t !== undefined && b.time - t < REHIT - 1e-9) continue;
                     last.set(e, b.time);
                     b.addBuff(e, { key: SLOW, source: unit, duration: slowFor, refresh: 'replace', mods: { moveMul: slowMul }, status: 'slow', visible: true, tags: ['skill'] });
-                    if (e.alive) b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', 'bdhkgt:disc'] });
+                    if (e.alive) b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', 'bdhkgt:disc'], moment: DISC });
                   }
                 }, { owner: unit, immediate: true });
               }, { owner: unit });

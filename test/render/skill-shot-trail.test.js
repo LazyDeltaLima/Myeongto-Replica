@@ -7,7 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attackMode, modelessTrail } from '../../public/js/render/fxmap.js';
@@ -25,6 +25,26 @@ function durations() {
   for (const u of Object.values(read('data/backups.json').units || {})) for (const f of Object.values(u?.forms || {})) skills.push(...(f?.skills || []));
   for (const s of skills) if (s && typeof s.duration === 'number') out[s.prefabId || s.skillId] ??= s.duration;
   return out;
+}
+/** durations() and prefabs() with every season's chess and pre-table units too (char_modes.py reads them all). */
+function seasonsToo() {
+  const dur = durations(), pre = prefabs();
+  for (const s of readdirSync(path.join(ROOT, 'data/seasons'))) {
+    const c = read(`data/seasons/${s}/chess.json`), b = read(`data/seasons/${s}/backups.json`);
+    for (const r of Object.values(c.chess || c)) {
+      if (!r?.charId || !r.skills?.length) continue;
+      for (const k of r.skills) if (typeof k?.duration === 'number') dur[k.prefabId || k.skillId] ??= k.duration;
+      pre[r.charId] ??= r.skills.map((k) => k.prefabId || k.skillId);
+    }
+    for (const [id, u] of Object.entries(b.units || {})) {
+      if (!u?.preTable) continue;
+      const f = Object.values(u.forms || {}).find((x) => x?.skills?.length);
+      if (!f) continue;
+      for (const k of f.skills) if (typeof k?.duration === 'number') dur[k.prefabId || k.skillId] ??= k.duration;
+      pre[id] ??= f.skills.map((k) => k.prefabId || k.skillId);
+    }
+  }
+  return { dur, pre };
 }
 /** {charId: [skill prefabId…]} as char_modes.py orders `skills` (data/chess.json, then the 自选 picks). */
 function prefabs() {
@@ -60,6 +80,18 @@ test('char_modes.py: only a skill without duration keeps its shot (焰影苇草 
     });
   }
   assert.ok(n >= 30, `the skills with a shot of their own (${n})`);
+});
+
+test('char_modes.py: a timed skill keeps the projectile it throws once and waits for as `throw` (截云 S2\'s disc), no other skill has one', () => {
+  assert.deepEqual(MODES.char_4078_bdhkgt.skills[1].throw, ['bdhkgt_skill_02_trail_01'], '지에윈 S2: projectile_chr_bdhkgt_s2 (`_waitForProjectileInvalid`)');
+  assert.equal(MODES.char_4078_bdhkgt.skills[1].shot, undefined, 'a timed skill: no shot');
+  const { dur, pre } = seasonsToo();
+  let n = 0;
+  for (const [id, m] of Object.entries(MODES)) {
+    if (id.startsWith('$')) continue;
+    (m.skills || []).forEach((s, i) => { if (s?.throw) { n++; assert.ok(dur[pre[id]?.[i]] > 0, `${id} S${i + 1}: only a timed skill has a throw`); } });
+  }
+  assert.ok(n >= 1, 'the throws seen');
 });
 
 test('modelessTrail: the skill\'s shot while pending, else the Default mode\'s trail', () => {
