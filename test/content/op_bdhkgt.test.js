@@ -47,25 +47,31 @@ test('S1: ATK +atk and ASPD +attack_speed for its time', () => {
   }
 });
 
-test('S2: the disc lands 3 tiles ahead and hits every enemy around it each 1 s (atk_scale physical, slowed) while she does not attack; the skill ends with it', () => {
+test('S2: the disc flies 3 tiles ahead hitting every enemy around it on its way and there each 1 s (atk_scale physical, slowed) while she does not attack; the skill ends with it', () => {
   for (const id of FORMS) {
     const b = bbOf(id, S2);
     const { h, u } = field(id, { skill: 1, dir: 'RIGHT', enemies: ENEMIES });
     const on = h.spawn('bare', { pos: [10, 7] });          // the disc's tile
     const edge = h.spawn('bare', { pos: [11, 7] });        // 1 tile off: inside projectile_range 1.3
-    const out = h.spawn('bare', { pos: [10, 5] });         // in her range, 2 tiles from the disc
+    const path = h.spawn('bare', { pos: [10, 5] });        // on its way, 2 tiles short of its tile
+    const out = h.spawn('bare', { pos: [12, 6] });         // 2 rows off its way and its tile
+    assert.ok(h.b.grid.inRect(12, 6), 'the off-path enemy stands on the field');
     const t0 = h.b.time;
     cast(u);
     const atk = u.s.atk;
+    // the circle is sized from projectile_range when the disc is made and hits from the throw (no _hitAfterReached): docs/rules/diy.md 「규정 12-02 지에윈」
+    h.runUntil(() => discHits(h, path).length > 0, 3);
+    assert.ok(h.b.time - t0 < S2_PRE_DELAY + 3 / DISC_SPEED - 0.05, `${id}: the one on its way is hit in flight, before it lands`);
     h.runUntil(() => discHits(h, on).length > 0, 3);
-    near(h.b.time - t0, S2_PRE_DELAY + 3 / DISC_SPEED, `${id}: nothing before it lands`, 0.15);   // (each wait ends on a tick)
+    near(h.b.time - t0, S2_PRE_DELAY + (3 - b.projectile_range) / DISC_SPEED, `${id}: its tile once the flying circle reaches it`, 0.1);   // (each wait ends on a tick)
     near(discHits(h, on)[0].amount, atk * b.atk_scale, `${id}: atk_scale × ATK physical`, 1e-3);
+    h.run(0.3);
     assert.ok(discHits(h, edge).length === 1, `${id}: the one beside it too`);
     const slow = on.buffs.find((x) => x.key === 'bdhkgt_s_2');
     assert.ok(slow, `${id}: slowed`);
     near(slow.mods.moveMul, 1 + b.move_speed, `${id}: move speed`);
     const swings = h.hooksOf('damaged').filter((c) => c.source === u && !c.dmg?.tags?.includes('bdhkgt:disc')).length;
-    h.run(5);
+    h.run(4.7);
     assert.equal(discHits(h, on).length, 6, `${id}: again every 1 s (_keepAlreadyHitTime)`);
     assert.equal(discHits(h, out).length, 0, `${id}: not the one outside`);
     assert.equal(h.hooksOf('damaged').filter((c) => c.source === u && !c.dmg?.tags?.includes('bdhkgt:disc')).length, swings, `${id}: no attack meanwhile`);

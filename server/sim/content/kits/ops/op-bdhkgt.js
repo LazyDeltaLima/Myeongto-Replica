@@ -6,18 +6,19 @@
 // Sources: the operator tables; the EN charpack char_4078_bdhkgt, skill prefabs skchr_bdhkgt_1 / _2, projectile projectile_chr_bdhkgt_s2,
 // the buff templates bdhkgt_t_1, switch_mode_restart_fsm; TileSelector filter FIXED_DIST_IN_FRONT_LINE_FALLBACK_FARTHEST (official client).
 // - T1 初出荒野 (bdhkgt_t_1, CheckBuildCnt ≤ 1): ATK +atk on her first deployment only; `runtime_cost` is a DP cost (none in battle here).
-//   [ASSUMED·미조사: the card's build count (BattleCharacterData.SharedData.buildCnt) starts anew each round's battle — the engine's
-//   one battle per round, as 野鬃's 一致向前 counts]
+//   The count (BattleCharacterData.SharedData.buildCnt, +1 per build) starts anew each battle: the mode converts the board into new
+//   character data before every battle (official client) — so the kit counts this battle's deployments.
 // - S1 探前路 (mode S1, bdhkgt_s_1): ATK +atk, ASPD +attack_speed; the mode's attack only changes the projectile's look.
 // - S2 掷旧尘 (ProjectileToTileAbility, `_preDelay` 0.367; mode 2 = EmptyActiveAbility + NeverTrigger: no attack while it runs): the disc
 //   goes to the tile `_fixedDistance` 3 straight ahead of her (TileSelector FIXED_DIST_IN_FRONT_LINE_FALLBACK_FARTHEST over her range:
 //   the tiles of her front line and her own, the farthest within 3 — fewer near the field's edge) at speed 11 and stays there
 //   projectile_delay_time s (AdvancedMovement `_delayAfterReached` −1 → the blackboard). MultiHitBehaviour over its CircleRange
-//   (projectile_range, collider overlap, ground and air): every enemy in it takes atk_scale × her ATK physical, each again only after
-//   `_keepAlreadyHitTime` 1 s, and bdhkgt_s_2 (move speed × (1 + move_speed), slow_down_duration s, refreshed). The skill waits for the
-//   disc (`_waitForProjectileInvalid`, `_fireAttackFinishWhenProjectileInvalid`, `_earlySkillFinishAtAttackFinished`): it ends as the
-//   disc does. [ASSUMED·미조사: hits on the way are not dealt (the flight's CircleRange size is not read); her leaving the field takes
-//   the disc as a RangedAttack's cast end clears its projectiles (ProjectileToTileAbility's own cast end is not read)]
+//   (projectile_range, collider overlap, ground and air) from the throw — on its way too (HitBehaviour.Init sizes the circle when the
+//   disc is made; no `_hitAfterReached` / `_onlyCheckHitWhenReachTarget`): every enemy in it takes atk_scale × her ATK physical, each
+//   again only after `_keepAlreadyHitTime` 1 s, and bdhkgt_s_2 (move speed × (1 + move_speed), slow_down_duration s, refreshed). The
+//   skill waits for the disc (`_waitForProjectileInvalid`, `_fireAttackFinishWhenProjectileInvalid`, `_earlySkillFinishAtAttackFinished`):
+//   it ends as the disc does, and its cast end, for any reason (her leaving the field too), interrupts the disc
+//   (ProjectileToTileAbility.OnCastEnd with `_waitForProjectileInvalid`).
 // - ART-Y (elite, trait bb def_penetrate_fixed): her damage ignores that much DEF.
 
 import { hypot } from '../../../detmath.js';
@@ -81,26 +82,25 @@ export default {
               if (!live()) return;
               // the view flies skills[1].throw (the disc's trail) to the tile over `flight` and plays its reach effect as it lands (fxgame.js zoneFx)
               battle.fx('zone', { x, y, radius, dur: fly + stay, flight: fly, id: unit.id, skill: 'bdhkgt' });
-              battle.after(fly, () => {
-                if (!live()) return;
-                const until = battle.time + stay;
-                /** @type {Map<Unit, number>} */
-                const last = new Map();
-                battle.every(0, (/** @type {Battle} */ b, /** @type {{ cancel(): void }} */ sc) => {
-                  if (!live() || b.time >= until - 1e-9) {
-                    sc.cancel();
-                    if (live()) skill.end('disc');
-                    return;
-                  }
-                  for (const e of b.foesInColliderRadius(x, y, radius)) {
-                    const t = last.get(e);
-                    if (t !== undefined && b.time - t < REHIT - 1e-9) continue;
-                    last.set(e, b.time);
-                    b.addBuff(e, { key: SLOW, source: unit, duration: slowFor, refresh: 'replace', mods: { moveMul: slowMul }, status: 'slow', visible: true, tags: ['skill'] });
-                    if (e.alive) b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', 'bdhkgt:disc'], moment: DISC });
-                  }
-                }, { owner: unit, immediate: true });
-              }, { owner: unit });
+              // the disc's circle hits from the throw (HitBehaviour.Init sizes it from projectile_range; no _hitAfterReached), moving with it
+              const x0 = unit.x, y0 = unit.y, thrown = battle.time, until = thrown + fly + stay;
+              /** @type {Map<Unit, number>} */
+              const last = new Map();
+              battle.every(0, (/** @type {Battle} */ b, /** @type {{ cancel(): void }} */ sc) => {
+                if (!live() || b.time >= until - 1e-9) {
+                  sc.cancel();
+                  if (live()) skill.end('disc');
+                  return;
+                }
+                const k = fly > 0 ? Math.min(1, (b.time - thrown) / fly) : 1;
+                for (const e of b.foesInColliderRadius(x0 + (x - x0) * k, y0 + (y - y0) * k, radius)) {
+                  const t = last.get(e);
+                  if (t !== undefined && b.time - t < REHIT - 1e-9) continue;
+                  last.set(e, b.time);
+                  b.addBuff(e, { key: SLOW, source: unit, duration: slowFor, refresh: 'replace', mods: { moveMul: slowMul }, status: 'slow', visible: true, tags: ['skill'] });
+                  if (e.alive) b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', 'bdhkgt:disc'], moment: DISC });
+                }
+              }, { owner: unit, immediate: true });
             }, { owner: unit });
           },
         },
