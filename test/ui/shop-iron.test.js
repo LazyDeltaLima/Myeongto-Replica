@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { makePack } from '../../public/js/ui/prefab/view.js';
 import { tintFilter } from '../../public/js/ui/prefab/color.js';
 import { ironShopVars, shopArt, ironLevelUp, cardTriple, ironRoll } from '../../public/js/ui/shopArt.js';
-import { sameChessLit, ChessCard, ItemCard, defaultFxGroup } from '../../public/js/ui/shopBar.js';
+import { sameChessLit, ChessCard, ItemCard, RewardCards, defaultFxGroup } from '../../public/js/ui/shopBar.js';
 
 const IRON = new URL('../../public/assets/local/themes/ac_n_iron/prefabs.json', import.meta.url);
 const LOCAL = new URL('../../data/local-assets.json', import.meta.url);
@@ -36,13 +36,25 @@ test('the same-chess light: the player owns that very chess id (board, hand, tem
       if (!v || typeof v !== 'object') return;
       const n = /** @type {{ type?: { name?: string }, props?: { children?: unknown } }} */ (v);
       yield n;
-      for (const c of [n.props?.children ?? []].flat()) yield* walk(c);
+      for (const c of [n.props?.children ?? []].flat(Infinity)) yield* walk(c);
     };
     const lit = (/** @type {unknown} */ card) => [...walk(card)].some((v) => v.type?.name === 'TripleFx');
     const card = (/** @type {unknown} */ p) => ChessCard({ slot: { id: 'c_a', price: 1 }, idx: 0, priv: /** @type {import('../../public/js/ui/shopBar.js').ShopPriv} */ (p), onBuy() {}, onDetail() {}, triple: fx });
     assert.equal(lit(card({ board: [{ kind: 'chess', id: 'c_a' }] })), true, 'an operator card of an owned chess');
     assert.equal(lit(card({ board: [] })), false);
     assert.equal(lit(ItemCard({ slot: { id: 'it_a', price: 1 }, idx: 0, priv: { hand: [{ kind: 'item', id: 'it_a' }] }, onBuy() {}, onDetail() {}, triple: fx })), true, 'an item card too');
+    // a pick-one offer's cards (the promotion reward, a 特质's or strategy's offer) are the same shop cards — the official
+    // special goods go through the same UpdateGoods — so an offered chess or item the player owns lights too
+    const offer = { tier: 2, source: 'special', slots: [{ kind: 'chess', id: 'c_a', price: 0 }, { kind: 'item', id: 'it_a', price: 0 }, { kind: 'chess', id: 'c_z', price: 0 }] };
+    const owned = { alive: true, funds: 0, hand: [{ kind: 'item', id: 'it_a' }], temp: [], board: [{ kind: 'chess', id: 'c_a' }], shop: { rewardOffer: offer } };
+    const rw = RewardCards({ offer, priv: owned, editable: true, onPick() {}, onDetail() {}, onLater() {}, armed: null, onTap() {}, triple: fx });
+    const offered = [...walk(rw)].filter((n) => /** @type {unknown} */ (n.type) === ChessCard || /** @type {unknown} */ (n.type) === ItemCard);
+    assert.equal(offered.length, 3);
+    const offeredLit = offered.map((c) => lit((/** @type {(p: unknown) => unknown} */ (/** @type {unknown} */ (c.type)))(c.props)));
+    assert.deepEqual(offeredLit, [true, true, false], 'the offer\'s owned operator and owned item light, the unowned one does not (docs/rules/ui.md 「상점 화면」 같은 기물 빛)');
+    const bar = readFileSync(new URL('../../public/js/ui/shopBar.js', import.meta.url), 'utf8');
+    const rewardTag = bar.slice(bar.indexOf('<${RewardCards}'), bar.indexOf('/>', bar.indexOf('<${RewardCards}')));
+    assert.match(rewardTag, /triple=\$\{triple\}/, 'the shop bar hands its same-chess light to the offer cards');
   } finally { data.lookup = lookup; }
 });
 

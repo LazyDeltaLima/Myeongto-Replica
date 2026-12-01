@@ -389,11 +389,16 @@ export function useTwoTap({ editable, keys }) {
  * (gameLogic.offerHeader: 晋升奖励 / the strategy's effect name …; "之后还有 N 项" while more offers wait behind it).
  * `rolled`: a new offer just took the row — the client's card_whole_refresh_special plays over its cards (ShopBar);
  * `stars`: the theme's own stars of that clip (shopArt.js ironRoll), `starsStill`: the theme's motion is off.
+ * `triple` / `tripleStill`: the same-chess light, as on the normal cards — an offer's goods are the same shop cards (the
+ * official special goods, AutoChessBattleShopCardViewModel.UpdateGoods for every goods), so an offered operator or item
+ * the player already owns lights the same way (docs/rules/ui.md 「상점 화면」 같은 기물 빛).
  * @param {{ offer: RewardOffer, priv: ShopPriv | null | undefined, editable: boolean, onPick: (idx: number) => void,
  *   onDetail: OnDetail, onLater?: () => void, armed: string | null, onTap: TapCard, offBonds?: Set<string> | null,
- *   rolled?: boolean, stars?: import('./shopArt.js').RollStars | null, starsStill?: boolean }} props
+ *   rolled?: boolean, stars?: import('./shopArt.js').RollStars | null, starsStill?: boolean,
+ *   triple?: import('./shopArt.js').TripleFx | null, tripleStill?: boolean }} props
  */
-export function RewardCards({ offer, priv, editable, onPick, onDetail, onLater, armed, onTap, offBonds = null, rolled = false, stars = null, starsStill = false }) {
+export function RewardCards({ offer, priv, editable, onPick, onDetail, onLater, armed, onTap, offBonds = null, rolled = false, stars = null, starsStill = false,
+  triple = null, tripleStill = false }) {
   const head = offerHeader(offer);
   return html`<div class=${cx('shopbar__reward', head.items && 'is-items')} role="group" aria-label=${head.title}>
     <div class="rwtag">
@@ -409,9 +414,9 @@ export function RewardCards({ offer, priv, editable, onPick, onDetail, onLater, 
         if (!s || s.sold) return html`<div key=${`rw${i}`} class=${cx('scard', 'scard--sold', s && s.kind === 'item' && 'scard--item')}><span class="scard__soldtxt"><span>${t('已选择')}</span></span></div>`;
         const kind = s.kind === 'item' ? 'item' : 'chess';
         const reason = shopBlockReason('reward', { priv, editable, slot: s, ...LOOKUPS });
-        const props = { slot: { ...s, price: 0 }, idx: i, free: true, reason, armed: armed === armKey('r', i, s), onBuy: onPick, onDetail,
+        const props = { slot: { ...s, price: 0 }, idx: i, free: true, reason, armed: armed === armKey('r', i, s), onBuy: onPick, onDetail, priv, triple, tripleStill,
           onTap: (/** @type {number} */ idx) => onTap('r', idx, s, kind, reason, onPick) };
-        return kind === 'item' ? html`<${ItemCard} key=${`rw${i}:${s.id}`} ...${props} />` : html`<${ChessCard} key=${`rw${i}:${s.id}`} priv=${priv} offBonds=${offBonds} ...${props} />`;
+        return kind === 'item' ? html`<${ItemCard} key=${`rw${i}:${s.id}`} ...${props} />` : html`<${ChessCard} key=${`rw${i}:${s.id}`} offBonds=${offBonds} ...${props} />`;
       })}
       ${rolled ? html`<${RollFx} key="rollfx" stars=${stars} still=${starsStill} />` : null}
     </div>
@@ -566,7 +571,8 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
     <div class="shopbar__row">
       <${LevelCard} shop=${shop} reason=${lvReason} armed=${armed === levelKey} onTap=${tapLevel} fx=${lvFx} />
       ${showReward ? html`<${RewardCards} offer=${reward} priv=${priv} editable=${editable} onPick=${onReward} onDetail=${showDetail} onLater=${onRewardLater}
-          armed=${armed} onTap=${tapCard} offBonds=${offBonds} rolled=${offerRolled} stars=${rollStars} starsStill=${themeStill} />`
+          armed=${armed} onTap=${tapCard} offBonds=${offBonds} rolled=${offerRolled} stars=${rollStars} starsStill=${themeStill}
+          triple=${triple} tripleStill=${!!theme && themeStill} />`
         : html`<div key=${`roll${rolls}`} class=${cx('shopbar__cards', rolled && 'is-rolled')}>
         ${hasItemSlot ? null : html`<${SoldCard} key="noitem" item=${true} />`}
         ${ordered.map(({ s, i, kind }) => {
