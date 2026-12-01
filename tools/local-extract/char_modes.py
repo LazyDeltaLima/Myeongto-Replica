@@ -16,7 +16,7 @@ keys each mode's attack fires (`_projectileKey` under Modes/<name>/: a ranged mo
 Usage (from the repo root; --client = the EN client's Arknights_Data folder):
   .venv-extract/bin/python tools/local-extract/char_modes.py [--client <…/Arknights_Data>] [--id char_…]…
 Without --id every operator of data/chess.json (and of every other season's data/seasons/<id>/chess.json) + the 선발 picks of
-data/backups.json. Everything is (c) Hypergryph; private fan use only.
+data/backups.json + the seasons' pre-table units (pre_table_operators). Everything is (c) Hypergryph; private fan use only.
 """
 import argparse
 import json
@@ -55,6 +55,30 @@ def diy_operators():
     return out
 
 
+def pre_table_operators():
+    """{charId: [skill prefabId, …]} of the units every season's data/seasons/<id>/backups.json marks `preTable` (tools/build-data.mjs
+    PRE_TABLE_PIECES: an operator a season's coming update adds, built before its chess record exists — 镜匠 char_4169_caledo).
+    No chess record and no 선발 pick names them, so without this no run read their charpack, skills or timing."""
+    out = {}
+    for path in sorted((ROOT / 'data/seasons').glob('*/backups.json')):
+        units = json.loads(path.read_text(encoding='utf-8')).get('units') or {}
+        for cid, u in units.items():
+            if not (isinstance(cid, str) and cid.startswith('char_') and isinstance(u, dict) and u.get('preTable')) or cid in out:
+                continue
+            forms = u.get('forms') or {}
+            sk = next((f['skills'] for f in forms.values() if isinstance(f, dict) and isinstance(f.get('skills'), list) and f['skills']), [])
+            out[cid] = [x.get('prefabId') or x.get('skillId') for x in sk if isinstance(x, dict)]
+    return out
+
+
+def backup_operators():
+    """The operators fought from a backups.json unit and not from a chess record: the 선발 picks, then the seasons' pre-table units."""
+    out = diy_operators()
+    for cid, sk in pre_table_operators().items():
+        out.setdefault(cid, sk)
+    return out
+
+
 def chess_records():
     """The chess records of data/chess.json, then of every other 卫戍协议 season's data/seasons/<id>/chess.json
     (tools/build-data.mjs --season: a season's own file, written only when it differs) — a chess only a season being
@@ -76,7 +100,7 @@ def body_id(c):
 
 
 def pool_char_ids():
-    ids = set(diy_operators())
+    ids = set(backup_operators())
     for c in chess_records():
         b = body_id(c)
         if isinstance(b, str) and b.startswith('char_'):
@@ -85,13 +109,18 @@ def pool_char_ids():
 
 
 def skill_durations():
-    """{skill prefabId: table duration} (every season's chess, then the 自选 picks' forms of data/backups.json): > 0 a timed skill,
+    """{skill prefabId: table duration} (every season's chess, then the 自选 picks' forms of data/backups.json and the seasons'
+    pre-table units): > 0 a timed skill,
     0 / -1 none (an instant cast, charges, the next attack)."""
     out = {}
     skills = [s for c in chess_records() for s in c.get('skills') or []]
-    path = ROOT / 'data/backups.json'
-    if path.exists():
-        for u in (json.loads(path.read_text(encoding='utf-8')).get('units') or {}).values():
+    # (the seasons' pre-table units too: pre_table_operators)
+    for path in [ROOT / 'data/backups.json', *sorted((ROOT / 'data/seasons').glob('*/backups.json'))]:
+        if not path.exists():
+            continue
+        for cid, u in (json.loads(path.read_text(encoding='utf-8')).get('units') or {}).items():
+            if path.parent.name != 'data' and not (isinstance(u, dict) and u.get('preTable')):
+                continue
             for f in ((u or {}).get('forms') or {}).values():
                 skills += (f.get('skills') or []) if isinstance(f, dict) else []
     for s in skills:
@@ -101,7 +130,8 @@ def skill_durations():
 
 
 def char_skill_prefabs():
-    """{charId: [skill prefabId, …]} in skill order (every season's chess — chess_records, by its body_id —, then the 선발 picks of data/backups.json)."""
+    """{charId: [skill prefabId, …]} in skill order (every season's chess — chess_records, by its body_id —, then the 선발 picks of data/backups.json
+    and the seasons' pre-table units: backup_operators)."""
     out = {}
     for c in chess_records():
         b = body_id(c)
@@ -110,7 +140,7 @@ def char_skill_prefabs():
         sk = c.get('skills')
         if isinstance(sk, list) and sk:
             out[b] = [s.get('prefabId') or s.get('skillId') for s in sk if isinstance(s, dict)]
-    for cid, sk in diy_operators().items():
+    for cid, sk in backup_operators().items():
         if cid not in out and sk:
             out[cid] = sk
     return out

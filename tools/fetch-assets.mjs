@@ -194,17 +194,20 @@ export function resolveProxyPrefix(source, offline = false, value = process.env.
  * A hidden season's piece is planned when its operator has a kit (`seasonPieces`: the records of data/seasons/<id>/chess.json whose
  * body (chessBody: the template, else the charId) is listed in SEASON_KIT_FILES; docs/rules/diy.md 「새 시즌 기물을 표 전에 만들기」): it needs its model for its clips and sounds,
  * and its summons (the record's `tokens`) their models.
+ * A season's pre-table unit (`preTableUnits`: the units of data/seasons/<id>/backups.json marked `preTable`, tools/build-data.mjs
+ * PRE_TABLE_PIECES — an operator its coming update adds, fought before its chess record exists) is planned as a backups.json unit.
  * @param {any} backups data/backups.json (or null)
  * @param {any} chess data/chess.json (or null)
  * @param {any[]} [seasonPieces] chess records of a hidden season
+ * @param {Record<string, any>} [preTableUnits] the seasons' pre-table units by charId
  */
-export function dataExtras(backups, chess, seasonPieces = []) {
+export function dataExtras(backups, chess, seasonPieces = [], preTableUnits = {}) {
   const extraOperators = {};
   const moduleTypes = new Set();
   // local patch: an owned-6★ 自选 pick this server does not offer (shared/local-diy.js) and no 补位 stand-in plans no art
   const dropped = new Set((backups?.diy?.ownedPool || []).filter((id) => !isLocalDiyPick(id) && !(backups?.units?.[id]?.standsIn || []).length));
-  for (const [id, u] of Object.entries(backups?.units || {})) {
-    if (dropped.has(id)) continue; // local patch
+  for (const [id, u] of [...Object.entries(backups?.units || {}), ...Object.entries(preTableUnits)]) {
+    if (dropped.has(id) || extraOperators[id]) continue;
     const skills = new Map();
     for (const f of Object.values(u.forms || {})) {
       for (const sk of f.skills || []) if (!skills.has(sk.index)) skills.set(sk.index, { index: sk.index, skillId: sk.skillId, iconId: sk.iconId || sk.skillId });
@@ -243,6 +246,17 @@ export async function seasonEnemyIds() {
     for (const id of Object.keys(t || {})) ids.add(id);
   }
   return [...ids].sort();
+}
+
+/** The units every season's data/seasons/<id>/backups.json marks `preTable` (dataExtras), by charId. */
+async function preTableUnits() {
+  const out = {};
+  for (const d of await readdir(join(ROOT, 'data/seasons'), { withFileTypes: true }).catch(() => [])) {
+    if (!d.isDirectory()) continue;
+    const b = await readJson(`data/seasons/${d.name}/backups.json`).catch(() => null);
+    for (const [id, u] of Object.entries(b?.units || {})) if (u?.preTable && !out[id]) out[id] = u;
+  }
+  return out;
 }
 
 async function hiddenSeasonPieces() {
@@ -457,7 +471,7 @@ async function main() {
   // enemy's skill puts down (enemies.json `devices`: 黄金回响 trap_185_vtlntw) are drawn as tokens
   const deviceIds = [...new Set([...Object.values(dataWaves || {}), ...Object.values(dataEnemies || {})]
     .flatMap((w) => (w?.devices || []).map((d) => d?.key)).filter(Boolean))];
-  const extras = dataExtras(dataBackups, dataChess, await hiddenSeasonPieces());
+  const extras = dataExtras(dataBackups, dataChess, await hiddenSeasonPieces(), await preTableUnits());
   const extraHandbook = {};
   for (const b of Object.values(dataBosses || {})) if (b?.enemyKey && typeof b.handbookId === 'string') extraHandbook[b.enemyKey] = b.handbookId;
   const localEnemySpines = await syncLocalSpines(opts, 'enemy');

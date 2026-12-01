@@ -20576,6 +20576,72 @@
    }
   ]
  },
+ "char_4169_caledo": {
+  "modes": [
+   "Default",
+   "S2"
+  ],
+  "proj": [
+   [],
+   []
+  ],
+  "cast": [
+   [],
+   []
+  ],
+  "hit": [
+   [
+    "caledo_attack_hit_01"
+   ],
+   [
+    "caledo_skill_02_hit_01"
+   ]
+  ],
+  "trail": [
+   [],
+   []
+  ],
+  "attach": [
+   [],
+   []
+  ],
+  "skillMode": [
+   null,
+   1
+  ],
+  "switchTo": [
+   [],
+   [
+    1
+   ]
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [],
+    "target": [
+     "caledo_skill_01_hit_01"
+    ],
+    "targetBuff": [],
+    "ready": {
+     "fx": [
+      "caledo_skill_01_buff_01"
+     ],
+     "stop": 1
+    }
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "caledo_skill_02_buff_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
  "char_416_zumama": {
   "modes": [
    "Default",

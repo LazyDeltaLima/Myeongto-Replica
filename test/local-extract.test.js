@@ -577,7 +577,7 @@ print(json.dumps([c.kept(old, {'char_a'}, {'char_a', 'char_b', 'char_new'}), c.e
 print(json.dumps([c.kept_all(old, {'char_a'}), sorted(c.skills_of(['char_a', 'char_x'], {'char_a': ['sk_a1', None, 'sk_a2'], 'char_b': ['sk_b']}))]))`);
     assert.deepEqual(out, [{ char_b: 2, char_gone: 3 }, ['sk_a1', 'sk_a2']]);
   });
-  test('char_modes.py: the operator pool and skills include every other season\'s chess (data/seasons/<id>/chess.json), the current season first', () => {
+  test('char_modes.py: the operator pool and skills include every other season\'s chess (data/seasons/<id>/chess.json), the current season first, and its pre-table units', () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'sp-extract-seasons-'));
     try {
       const write = (rel, doc) => { mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); writeFileSync(path.join(dir, rel), JSON.stringify(doc)); };
@@ -586,11 +586,17 @@ print(json.dumps([c.kept_all(old, {'char_a'}), sorted(c.skills_of(['char_a', 'ch
         c1: { chessId: 'c1', charId: 'char_1_a', skills: [{ prefabId: 'sk_other' }] },
         c9: { chessId: 'c9', charId: 'char_9_new', skills: [{ prefabId: 'sk_new', duration: 0 }] },
       });
+      // a unit the season builds before its tables (tools/build-data.mjs PRE_TABLE_PIECES) — and a 补位 unit of it, read by no tool
+      write('data/seasons/act9autochess/backups.json', { units: {
+        char_8_pre: { charId: 'char_8_pre', preTable: { tier: 1 }, forms: { '1/55/4/0': { skills: [{ prefabId: 'sk_pre1', duration: -1 }, { prefabId: 'sk_pre2', duration: 35 }] } } },
+        char_7_backup: { charId: 'char_7_backup', forms: { '1/55/4/0': { skills: [{ prefabId: 'sk_backup', duration: 5 }] } } },
+      } });
       const src = `import sys, json\nfrom pathlib import Path\nsys.path.insert(0, ${JSON.stringify(TOOL)})\nimport char_modes as m\nm.ROOT = Path(${JSON.stringify(dir)})\n`
         + 'print(json.dumps([m.pool_char_ids(), m.char_skill_prefabs(), m.skill_durations()]))';
       const r = spawnSync(PY, ['-c', src], { encoding: 'utf8', env: ENV });
       assert.equal(r.status, 0, r.stderr);
-      assert.deepEqual(JSON.parse(r.stdout), [['char_1_a', 'char_9_new'], { char_1_a: ['sk_a'], char_9_new: ['sk_new'] }, { sk_a: 10, sk_new: 0 }]);
+      assert.deepEqual(JSON.parse(r.stdout), [['char_1_a', 'char_8_pre', 'char_9_new'],
+        { char_1_a: ['sk_a'], char_9_new: ['sk_new'], char_8_pre: ['sk_pre1', 'sk_pre2'] }, { sk_a: 10, sk_new: 0, sk_pre1: -1, sk_pre2: 35 }]);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
   test('add_operator.py: codenames, and only a row that names none of the added operators counts as moved', () => {

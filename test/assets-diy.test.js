@@ -38,6 +38,13 @@ test('dataExtras: a hidden season\'s piece plans its operator and its summons, t
   assert.deepEqual(x.tokenIds.filter((t) => t !== 'token_x'), dataExtras(BACKUPS, CHESS).tokenIds);
 });
 
+test('dataExtras: a season\'s pre-table unit plans its operator as a backups.json unit, once', () => {
+  const unit = { name: 'x', subProfessionId: 'y', nationId: 'z', preTable: { tier: 1 }, forms: { a: { skills: [{ index: 1, skillId: 'sk_2' }, { index: 0, skillId: 'sk_1' }] }, b: { skills: [{ index: 0, skillId: 'sk_1' }] } } };
+  const x = dataExtras(BACKUPS, CHESS, [], { char_x: unit });
+  assert.deepEqual(x.extraOperators.char_x.skills.map((s) => s.skillId), ['sk_1', 'sk_2']);
+  assert.deepEqual(Object.keys(x.extraOperators).filter((id) => id !== 'char_x'), Object.keys(dataExtras(BACKUPS, CHESS).extraOperators));
+});
+
 test('dataExtras: every backups.json unit (skills by index, once), the 自选 summons, the type icon of every module of chess.json and backups.json', () => {
   const x = dataExtras(BACKUPS, CHESS);
   assert.deepEqual(Object.keys(x.extraOperators), PLANNED, 'the stand-ins and the offered picks');

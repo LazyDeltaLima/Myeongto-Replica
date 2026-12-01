@@ -75,6 +75,7 @@ test('the name rules leave a ready prefab to it: a `_buff` and a `_start` name',
 // the client's skills with one, read from its skill prefabs (a class no binding row tells apart); a new one has to be looked at
 const READY = Object.freeze({
   char_4051_akkord: 0, char_4065_judge: 1, char_4098_vvana: 1, char_4132_ascln: 0, char_4163_rosesa: 0, char_4221_ju: 1, char_446_aroma: 1,
+  char_4169_caledo: 1, // 镜匠 S1 caledo_skill_01_buff_01, off before the cast (a 规程 pre-table unit)
 });
 
 test('every operator with a ReadySkillEffect has it in modes.json, extracted, and no activation draws it', { skip: !extracted && 'needs the extracted effects' }, () => {

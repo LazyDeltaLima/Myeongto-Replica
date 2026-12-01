@@ -778,6 +778,27 @@
    "reset": 0,
    "state": 1
   },
+  "skchr_caledo_1": {
+   "ability": {
+    "anim": "Skill_1",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 1,
+    "max": 1,
+    "pre": 0,
+    "time": 0,
+    "wait": 1
+   },
+   "cls": "replace"
+  },
+  "skchr_caledo_2": {
+   "ability": null,
+   "begin": "Skill_2_Begin",
+   "beginDown": "Skill_2_Begin",
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
   "skchr_cammou_2": {
    "ability": null,
    "begin": "Skill2_Begin",

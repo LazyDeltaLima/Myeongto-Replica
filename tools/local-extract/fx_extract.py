@@ -4316,6 +4316,12 @@ def main():
     if a.bundle and not a.list:
         print('\n'.join(ex.cov.summary()))   # 2026-10-16: what this run left out (fx_coverage.py)
         merge_wraps(ex.wraps)   # 2026-10-22: the wraps of the textures it met (tex/wrap.json)
+        # a new default effect may use a texture / mesh only skin effects used so far (镜匠's caledo_skill_02_buff_01): it is
+        # written to the shared folder, and the skin copy goes — else both folders hold it (test/local-extract-skin-dims.test.js)
+        if not a.prune and (OUT / SKIN_DIR).is_dir():
+            moved, _ = place_skin_files()
+            if moved:
+                print(f'[fx] {moved} file(s) moved between the shared and the skin folder')
     if a.prune:
         prune(OUT)
 
@@ -4428,6 +4434,13 @@ def place_skin_files(out=None, prune_shared=False):
             if not p.exists() or p.read_text() != new:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text(new)
+    # the skin folder's index names its own textures / meshes (the renderer and the resource list read them from there)
+    index_p = sk / 'index.json'
+    if (moved or gone) and index_p.exists():
+        index = json.loads(index_p.read_text())
+        index['tex'] = sorted(f.name for f in (sk / 'tex').glob('*') if f.suffix in ('.webp', '.png'))
+        index['mesh'] = sorted(f.stem for f in (sk / 'mesh').glob('*.json'))
+        index_p.write_text(json.dumps(index, ensure_ascii=False, indent=1))
     return moved, gone
 
 

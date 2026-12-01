@@ -109,6 +109,9 @@ function poolCodes() {
   }
   const backups = readJson(join(ROOT, 'data/backups.json'));
   for (const id of Object.keys(backups.diy?.operators || {})) if (id.startsWith('char_')) chars.add(id);
+  // a season's pre-table units (tools/build-data.mjs PRE_TABLE_PIECES — no chess record yet), as char_modes.py pre_table_operators
+  const seasonBackups = existsSync(seasons) ? readdirSync(seasons).map((id) => join(seasons, id, 'backups.json')).filter((f) => existsSync(f)) : [];
+  for (const f of seasonBackups) for (const [id, u] of Object.entries(readJson(f).units || {})) if (u?.preTable && id.startsWith('char_')) chars.add(id);
   // (a season's own file holds the summons of its own operators, as its chess file does)
   const seasonTokens = existsSync(seasons) ? readdirSync(seasons).map((id) => join(seasons, id, 'tokens.json')).filter((f) => existsSync(f)).flatMap((f) => Object.keys(readJson(f))) : [];
   const tokens = new Set([...Object.keys(readJson(join(ROOT, 'data/tokens.json'))), ...seasonTokens, ...Object.keys(backups.tokens || {})]);
