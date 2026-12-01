@@ -12,7 +12,9 @@
 // - S2 掷旧尘 (ProjectileToTileAbility, `_preDelay` 0.367; mode 2 = EmptyActiveAbility + NeverTrigger: no attack while it runs): the disc
 //   goes to the tile `_fixedDistance` 3 straight ahead of her (TileSelector FIXED_DIST_IN_FRONT_LINE_FALLBACK_FARTHEST over her range:
 //   the tiles of her front line and her own, the farthest within 3 — fewer near the field's edge) at speed 11 and stays there
-//   projectile_delay_time s (AdvancedMovement `_delayAfterReached` −1 → the blackboard). MultiHitBehaviour over its CircleRange
+//   projectile_delay_time s (AdvancedMovement `_delayAfterReached` −1 → the blackboard) — the whole stay: its SimpleProjectile
+//   `_lifeTime` 10 does not cut it, as on arrival AdvancedMovement.DoCheckReached calls Projectile.EnsureLifeTime(delay), which sets
+//   the life left to the stay (official client). MultiHitBehaviour over its CircleRange
 //   (projectile_range, collider overlap, ground and air) from the throw — on its way too (HitBehaviour.Init sizes the circle when the
 //   disc is made; no `_hitAfterReached` / `_onlyCheckHitWhenReachTarget`): every enemy in it takes atk_scale × her ATK physical, each
 //   again only after `_keepAlreadyHitTime` 1 s, and bdhkgt_s_2 (move speed × (1 + move_speed), slow_down_duration s, refreshed). The

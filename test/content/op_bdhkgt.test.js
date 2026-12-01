@@ -78,7 +78,7 @@ test('S2: the disc flies 3 tiles ahead hitting every enemy around it on its way 
     assert.ok(u.skill.active, `${id}: still on`);
     h.run(b.projectile_delay_time - 5 + 0.2);
     assert.equal(u.skill.active, false, `${id}: over as the disc goes`);
-    near(discHits(h, on).length, b.projectile_delay_time, `${id}: one hit a second of its stay`, 0.1);
+    near(discHits(h, on).length, b.projectile_delay_time, `${id}: one hit a second of its whole stay — not cut by the disc's 10 s _lifeTime (EnsureLifeTime on arrival): docs/rules/diy.md 「규정 12-02 지에윈」`, 0.1);
     const n = discHits(h, on).length;
     h.run(3);
     assert.equal(discHits(h, on).length, n, `${id}: no disc left`);
