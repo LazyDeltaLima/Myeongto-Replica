@@ -197,12 +197,13 @@ export class PlayerState {
      * default model (bots always). PUBLIC unlike the loadout (m.public players[].skins); display only — no rule reads it.
      */
     this.skins = /** @type {Readonly<Record<string, string>>} */ (Object.freeze({}));
-    if (!this.isBot && seat.skins) this.setSkins(seat.skins);
     /**
      * 名片干员 (server/lobby.js 「名片干员」): the operator of the human's seat card (the default one when none was picked),
      * null for a bot or a match made without one. PUBLIC (m.public players[].card, the 协议启动！ screen); display only.
+     * Set before the skins: its outfit is kept whatever its season (setSkins).
      */
     this.card = !this.isBot && typeof seat.card === 'string' && seat.card ? seat.card : null;
+    if (!this.isBot && seat.skins) this.setSkins(seat.skins);
     /**
      * the 调度中心: its level and upgrade price, the cards on sale (display order; `kinds` the kind of every position,
      * empty ones included, `layout` an older state's counts: player/economy.js _shopKinds), the freeze, free refreshes

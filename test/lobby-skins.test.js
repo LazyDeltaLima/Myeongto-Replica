@@ -18,6 +18,8 @@ const BOTH = [...A2].find((id) => A3.has(id));
 const ONLY2 = [...A2].find((id) => !A3.has(id));
 const ONLY3 = [...A3].find((id) => !A2.has(id));
 const skinOf = (id, n = 1) => `${id}@test#${n}`;
+// a seat card operator of 맹약 only (data/cards.json), as 혼 char_4039_horn: a 규정 room's seat card / 协议启动！ screen
+const CARD2 = getData().cards.operators.find((o) => o.seasons.length === 1 && o.seasons[0] === 'act2autochess' && !A3.has(o.charId))?.charId;
 
 describe('room.skins (operator skins)', () => {
   let srv;
@@ -79,6 +81,29 @@ describe('room.skins (operator skins)', () => {
     await b.waitFor('room.state', (st) => seatOf(st, a.id)?.skins?.[BOTH] === skinOf(BOTH, 2), W);
     await ok(a, { t: 'room.skins', skins: {} });
     await b.waitFor('room.state', (st) => seatOf(st, a.id) && !('skins' in seatOf(st, a.id)), W);
+  });
+
+  // a maintainer report 2026-12-02: 혼 as the seat card in a 규정 room showed its default look on the 协议启动！ screen —
+  // the seat (and the match) kept only the room's season's operators, the card's skin among them dropped
+  test('the seat card\'s operator keeps its skin in a room of another season: seat, card change, match, m.public', async () => {
+    assert.ok(CARD2, 'a 맹약-only seat card operator');
+    const a = await player('A');
+    await ok(a, { t: 'room.skins', skins: { [CARD2]: skinOf(CARD2), [BOTH]: skinOf(BOTH) } });
+    await ok(a, { t: 'room.create', mode: 'solo', difficulty: 'NORMAL', ruleset: 'classic', season: 'act3autochess' });
+    const st0 = await a.waitFor('room.state', (st) => st.hostId === a.id, W);
+    assert.deepEqual(seatOf(st0, a.id).skins, { [BOTH]: skinOf(BOTH) }, 'no card: the room\'s season\'s operators only');
+    await ok(a, { t: 'room.card', charId: CARD2 });
+    const st1 = await a.waitFor('room.state', (st) => seatOf(st, a.id)?.card === CARD2, W);
+    assert.deepEqual(seatOf(st1, a.id).skins, { [CARD2]: skinOf(CARD2), [BOTH]: skinOf(BOTH) }, 'the new card\'s skin joins the seat');
+    await ok(a, { t: 'room.start' });
+    const pub = await a.waitFor('m.public', (p) => p.players?.some((x) => x.playerId === a.id), W);
+    const row = pub.players.find((x) => x.playerId === a.id);
+    assert.equal(row.card, CARD2);
+    assert.equal(row.skins?.[CARD2], skinOf(CARD2), 'm.public players[].skins carries the card\'s skin (the 协议启动！ screen reads it)');
+    const match = srv.lobby.getRoom(st0.code).match;
+    const other2 = [...A2].find((id) => !A3.has(id) && id !== CARD2);
+    await ok(a, { t: 'room.skins', skins: { [CARD2]: skinOf(CARD2, 2), [other2]: skinOf(other2) } });
+    assert.deepEqual({ ...match.players.get(a.id).skins }, { [CARD2]: skinOf(CARD2, 2) }, 'a change mid-match keeps the card\'s, drops another season\'s');
   });
 
   test('the map rides into the match, and a change while it runs reaches it at once (any phase)', async () => {

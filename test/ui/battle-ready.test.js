@@ -80,6 +80,23 @@ describe('who the screen draws (public/js/ui/battleReady.js)', () => {
     assert.equal(mod.vsCard({ playerId: 'p9' }, cards, SEASON).charId, pool[hash32('p9') % pool.length].charId);
   });
 
+  // a maintainer report 2026-12-02: the card showed the default avatar under a skin (docs/rules/ui.md 「협의 가동 VS 화면」)
+  test('a card\'s avatar is the skin\'s avatar the slot wears: by the body or the card operator, others\' only with 其他玩家的皮肤', () => {
+    const HORN = 'char_4039_horn@test#1', AMIYA = 'char_1037_amiya3@test#2';
+    const row = (id, owner) => ({ id, owner, avatar: `/assets/spine/skin/${owner}/${id}.png` });
+    const bySkin = new Map([[HORN, row(HORN, 'char_4039_horn')], [AMIYA, row(AMIYA, 'char_1037_amiya3')]]);
+    const ctx = { catalog: { bySkin, byOwner: new Map() }, ready: true, cached: () => true };
+    const person = (playerId, skinId, body, charId) => ({ playerId, name: playerId, avatar: `/default/${charId}.png`, spine: null, skinId, body, charId });
+    const model = { people: [person('me', HORN, 'char_4039_horn', 'char_4039_horn'),
+      // 阿米娅 (医疗): the card char_002_amiya fights as char_1037_amiya3, whose skins the picker lists under char_002_amiya
+      person('p2', AMIYA, 'char_1037_amiya3', 'char_002_amiya'), person('p3', null, 'char_291_aglina', 'char_291_aglina')], enemies: [] };
+    const avatars = (m) => m.people.map((p) => p.avatar);
+    assert.deepEqual(avatars(mod.vsSkinAvatars(model, 'me', ctx, true)), [bySkin.get(HORN).avatar, bySkin.get(AMIYA).avatar, '/default/char_291_aglina.png']);
+    assert.deepEqual(avatars(mod.vsSkinAvatars(model, 'me', ctx, false)), [bySkin.get(HORN).avatar, '/default/char_002_amiya.png', '/default/char_291_aglina.png'], 'others\' skins off');
+    assert.deepEqual(avatars(mod.vsSkinAvatars(model, 'me', { ...ctx, ready: false }, true)), avatars(model), 'no skin data: the default avatars');
+    assert.deepEqual(avatars(mod.vsSkinAvatars(model, 'me', { ...ctx, cached: () => false }, true)), avatars(model), 'a picture not cached: the default');
+  });
+
   // five or more people (docs/rules/ui.md 「협의 가동 VS 화면」 「칸에 드는 사람」): a back row and a second card column
   test('five or more people: the back row root_5… (half a slot right, one slot up, 0.8), two card columns; four keep the official layout', () => {
     // the prefab's player slots (film order: root_4 first, so root_1 lies on top), group_player 510 wide from x 0

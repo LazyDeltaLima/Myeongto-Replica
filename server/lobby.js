@@ -144,8 +144,12 @@
 //   * Operator skins (upstream 0.3.1 / 0.3.2 by hand; docs/rules/upstream.md 「오퍼레이터 스킨」): room.skins { skins } —
 //     `{ [charId]: skinId }`, the official outfit each operator wears — is a plain map of at most SKIN_LIMITS.entries
 //     pairs; a bad shape is BAD_MSG and keeps the stored map (shared/protocol.js checkSkinSelection). Not per season
-//     (an outfit belongs to the operator): the session keeps the operators of any offered season, a seat those of its
-//     room's season (humanSeat, skins()), a charId neither has is dropped. The skinId is never checked against an
+//     (an outfit belongs to the operator): the session keeps the operators of any offered season and every seat card
+//     operator (cardAllowed), a seat those of its
+//     room's season and its 名片干员's of any season (humanSeat, skins(), card(): seatSkins), a match those of its
+//     season and the card it started with (PlayerState.setSkins), a charId none of these has is dropped — so the seat card,
+//     the matchmaking offer and the 协议启动！ screen wear the card's skin when the card operator is not in the room's
+//     season (a 맹약-only card in a 规程 room). The skinId is never checked against an
 //     asset list: the server has none to trust, and an unknown one draws the default model on the client. No phase
 //     gate, unlike the settings above: a match receives seats[].skins when it starts AND takes a later change at once
 //     (match.setSkins, any phase) — it is public (a teammate sees your outfit) and changes no rule. The room's members
@@ -1480,6 +1484,8 @@ export class Lobby {
     const seat = room ? room.seatOf(session.playerId) : null;
     if (seat && !seat.isBot && seat.card !== session.card) {
       seat.card = session.card;
+      // the seat's outfits follow its card (seatSkins): the new card's skin, of any season, shows on the seat card
+      seat.skins = this.seatSkins(session, /** @type {Room} */ (room).season, seat.card);
       this.broadcastState(/** @type {Room} */ (room));
     }
     return OK;
@@ -1498,13 +1504,13 @@ export class Lobby {
    * @param {Session} session @param {{ skins: unknown }} msg
    */
   skins(session, { skins }) {
-    const kept = freezeSkins(skins, (id) => [...this.seasons].some((s) => operatorCharIds(this.safeData(s)).has(id)));
+    const kept = freezeSkins(skins, (id) => [...this.seasons].some((s) => operatorCharIds(this.safeData(s)).has(id)) || this.cardAllowed(id));
     if (!kept) return fail(ERR.BAD_MSG, 'bad skin selection');
     session.skins = kept;
     const room = this.roomOf(session);
     const seat = room ? room.seatOf(session.playerId) : null;
     if (!room || !seat || seat.isBot) return OK; // a spectator's outfits stay on its session
-    const mine = this.seatSkins(session, room.season);
+    const mine = this.seatSkins(session, room.season, seat.card ?? null);
     const changed = !sameSkins(seat.skins, mine);
     seat.skins = mine;
     if (!room.match) {
@@ -1514,7 +1520,9 @@ export class Lobby {
     if (typeof room.match.setSkins !== 'function') return fail(ERR.ROOM_STARTED, 'stored for the next match');
     let r;
     try {
-      r = room.match.setSkins(session.playerId, mine);
+      // the session's whole map: the match keeps its season's operators and the card it started with (PlayerState.setSkins),
+      // which a seat card changed since is no longer
+      r = room.match.setSkins(session.playerId, kept);
     } catch (e) {
       this.log.error(`[lobby] ${room.code} match.setSkins threw`, e);
       return fail(ERR.INTERNAL);
@@ -1526,13 +1534,14 @@ export class Lobby {
   }
 
   /**
-   * The session's outfits for a seat in a room of `season`: its operators only (header 「Operator skins」), or null.
-   * @param {Session} session @param {string} [season]
+   * The session's outfits for a seat in a room of `season`: its operators, and the seat card's operator `card` of any
+   * season (header 「Operator skins」), or null.
+   * @param {Session} session @param {string} [season] @param {string | null} [card] the seat's 名片干员
    */
-  seatSkins(session, season = DEFAULT_SEASON) {
+  seatSkins(session, season = DEFAULT_SEASON, card = null) {
     if (!session.skins) return null;
     const ids = operatorCharIds(this.safeData(season));
-    return freezeSkins(session.skins, (id) => ids.has(id));
+    return freezeSkins(session.skins, (id) => ids.has(id) || id === card);
   }
 
   /** Extra fields of every `welcome` (net.js): the operators a 自选 slot may field (shared/diy.js `kitted`). */
@@ -1928,6 +1937,7 @@ export class Lobby {
   humanSeat(idx, session, season = DEFAULT_SEASON) {
     /** @type {{ loadout?: Seat['loadout'], ops?: Seat['ops'], notOwned?: Seat['notOwned'], diy?: Seat['diy'] }} */
     const kept = season === DEFAULT_SEASON ? session : session.seasonal?.[season] || {};
+    const card = session.card && this.cardAllowed(session.card) ? session.card : null;
     return {
       seat: idx, playerId: session.playerId, name: session.name, isBot: false, ready: false, connected: session.connected, left: false,
       loadout: kept.loadout || null,
@@ -1935,9 +1945,10 @@ export class Lobby {
       notOwned: kept.notOwned || null,
       diy: kept.diy || null,
       // 名片干员 (room.card, header): the session's card when an offered season has that operator (any room's season)
-      card: session.card && this.cardAllowed(session.card) ? session.card : null,
-      // operator skins (header): the session's outfits of the room's season's operators (PUBLIC: room.state, the match)
-      skins: this.seatSkins(session, season),
+      card,
+      // operator skins (header): the session's outfits of the room's season's operators and of the card's (PUBLIC:
+      // room.state, the match)
+      skins: this.seatSkins(session, season, card),
     };
   }
 

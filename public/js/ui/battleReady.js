@@ -17,7 +17,10 @@
 // one: shared/cardOperators.js defaultCard) — as the battle Front model of the body it fights as (cards.json `body`,
 // wearing the seat's skin of it when the skin data allows: render/skin-gate.js) playing Idle [ASSUMED·CN: the official
 // slot's adapter is CN-only; the battle Front Idle is what the official shots show], at the slot's _spineScale 0.5, and
-// its avatar on the card (the official card shows the account's; there are no accounts). The enemy side: the leader
+// its avatar on the card, in that skin's avatar where the skin pictures allow (ui/skins.js skinPicture; the official card
+// shows the account's; there are no accounts). The skin lists the screen opens without (a page that has not loaded them
+// yet) are waited for until shortly before the first slot enters, and the skin model and avatar then take the slot
+// (mountBattleReady `later`). The enemy side: the leader
 // (m.public bossId, its icon autochess_icon_boss) then up to three 特训敌人 types (m.public factions, 特异 left out), each
 // as its type's enemy of shared/battleReady.js (a hand table) at 0.375 fitted inside 420 × 390 (_spineBoundsMaxSize),
 // facing left; the leader drawn in front. A Spine that has not loaded 2 s after the screen opened stays out
@@ -47,6 +50,7 @@ import { factionTypes } from './gameLogic/enemies.js';
 import { sortedPlayers } from './gameLogic/shared.js';
 import { ensurePixi } from '../render/app/pixi.js';
 import { pageSkinGate } from '../render/skin-gate.js';
+import { skinArt, skinPicture, loadSkinCatalog, skinsStore } from './skins.js';
 import { beforeBattle } from './beforeBattle.js';
 import { VS_TYPE_ENEMIES, VS_SKIP_TYPE } from '../../../shared/battleReady.js';
 import { cardPool, defaultCard } from '../../../shared/cardOperators.js';
@@ -71,7 +75,8 @@ import { t } from '../../../shared/i18n.js';
  * @typedef {{ state: VsFilm, card: VsFilm, player: VsFilm, enemy: VsFilm }} VsFilms
  * @typedef {{ skel: string, anims?: { idle?: unknown } | null, [key: string]: unknown }} VsSpine  a data/assets.json Spine entry
  * @typedef {{ name: string, avatar: string | null, spine: VsSpine | null, playerId: string, skinId?: unknown,
- *   body?: string | null }} VsPerson  `skinId` the seat's skin of the card operator, `body` the model it fights as
+ *   body?: string | null, charId?: string | null }} VsPerson  `skinId` the seat's skin of the card operator (`charId`),
+ *   `body` the model it fights as
  * @typedef {{ name: string, icon: string | null, spine: VsSpine | null, leader: boolean }} VsEnemy
  * @typedef {{ people: VsPerson[], enemies: VsEnemy[] }} VsModel
  * @typedef {{ playerId?: unknown, name?: unknown, isBot?: unknown, card?: unknown, skins?: unknown }} VsPlayer  a
@@ -89,6 +94,8 @@ const SLOT_AT = 1.26, SLOT_STEP = 0.05;
 export const VS_END = 3.8;
 /** _spineLoadTimeout (s): a Spine loaded later stays out. */
 const SPINE_TIMEOUT = 2;
+/** How long before the first slot enters (s) the screen stops waiting for skin lists it opened without (header). */
+const SKIN_LATE_MARGIN = 0.3;
 /** _spineScale of the player slot; the enemy slot's scale and the box its model is fitted in (_spineBoundsMaxSize). */
 const PLAYER_SCALE = 0.5, ENEMY_SCALE = 0.375, ENEMY_BOX = [420, 390];
 /** The card name's least size in CSS px (header). */
@@ -403,6 +410,33 @@ const slotEntries = (model, skin) => [...model.people.map((p) => (p.spine ? (ski
   ...model.enemies.map((e) => e.spine)];
 
 /**
+ * The people's card avatars in the skin each one's slot wears (header): the seat's skin of the card operator — one's own
+ * always, another Doctor's while 其他玩家的皮肤 (`others`) is on — when the skin pictures allow it (ui/skins.js
+ * skinPicture, `ctx`: the skin data downloaded, the catalogue listing the skin for the body or the card operator, the
+ * picture cached); else the default avatar. A new model, the rest as it was.
+ * @param {VsModel} model @param {unknown} myId @param {Parameters<typeof skinPicture>[3]} ctx @param {boolean} others
+ * @returns {VsModel}
+ */
+export function vsSkinAvatars(model, myId, ctx, others) {
+  return { ...model, people: model.people.map((p) => {
+    if (typeof p.skinId !== 'string' || !p.skinId || (!others && p.playerId !== myId)) return p;
+    const pic = skinPicture(p.skinId, [p.body, p.charId].filter(Boolean), 'avatar', ctx);
+    return pic ? { ...p, avatar: pic } : p;
+  }) };
+}
+
+/**
+ * The screen's model with the skin avatars this page allows now (vsSkinAvatars).
+ * @param {readonly VsPlayer[]} players @param {{ bossId?: unknown, factions?: unknown }} pub
+ * @param {Parameters<typeof battleReadyModel>[2]} gd @param {unknown} season @param {unknown} myId
+ */
+const vsModel = (players, pub, gd, season, myId) => vsSkinAvatars(battleReadyModel(players, pub, gd, season), myId,
+  skinArt(), settingsStore.get().otherSkins !== false);
+
+/** The skin catalogue (the avatars' list) loaded, when the skin data is downloaded and it is not yet. @returns {Promise<void>} */
+const skinCatalog = () => (skinArt().ready && !skinsStore.get().catalog ? loadSkinCatalog().then(() => undefined) : Promise.resolve());
+
+/**
  * Make the screen's work ahead for this match (header): the films and their sprites, the avatars and type icons decoded,
  * the renderer, every slot's Spine parsed and drawn once into it (the pages go up to the GPU). Once per match: a call
  * with the same people and enemies does nothing.
@@ -420,11 +454,14 @@ export async function prewarmBattleReady(players, pub, gd, season, myId) {
   for (const u of pics) if (u) void loadImg(u).catch(() => {});
   if (!(await preloadBattleReady()) || warmKey !== key) return;
   const gate = vsSkinGate();
-  // the skin lists, when they come (ready() waits for the resource download's record, which a page without it never has)
-  await Promise.race([gate.ready(), new Promise((r) => setTimeout(r, SKIN_WAIT_MS))]);
+  // the skin lists and the catalogue, when they come (ready() waits for the resource download's record, which a page
+  // without it never has)
+  await Promise.race([Promise.all([gate.ready(), skinCatalog()]), new Promise((r) => setTimeout(r, SKIN_WAIT_MS))]);
   if (warmKey !== key) return;
   gate.scene();
-  const entries = slotEntries(model, vsSkin(gate, myId));
+  const skinned = vsModel(players, pub, gd, season, myId);
+  for (const p of skinned.people) if (p.avatar && !pics.includes(p.avatar)) void loadImg(p.avatar).catch(() => {});
+  const entries = slotEntries(skinned, vsSkin(gate, myId));
   const P = await ensurePixi();
   if (warmKey !== key) return;
   const appP = warmApp || (warmApp = Promise.resolve().then(() => ({ app: newApp(P), bg: newApp(P), spines: [] })));
@@ -764,7 +801,9 @@ function instance(film, host, sprite, opts = {}) {
  * tick(dt) once their slot shows), destroy() takes it down. It takes the renderer and models made ahead
  * (prewarmBattleReady), else makes its own; the models join after the first frame, a load inside the 2 s window (header).
  * @param {HTMLElement} host @param {VsFilms} f @param {VsModel} model
- * @param {{ skin?: (p: VsPerson, base: VsSpine) => VsSpine | null }} [opts]
+ * `later`: the model again once the skin lists and catalogue the screen may have opened without are in (header) — its
+ * people's skin models and avatars take their slots and cards if it comes shortly before the first slot enters.
+ * @param {{ skin?: (p: VsPerson, base: VsSpine) => VsSpine | null, later?: Promise<VsModel | null> }} [opts]
  */
 export function mountBattleReady(host, f, model, opts = {}) {
   const sprite = (/** @type {string} */ name) => localAsset(VS_GROUP, name);
@@ -847,14 +886,36 @@ export function mountBattleReady(host, f, model, opts = {}) {
     const root = /** @type {VsRec} */ (inst.byPath.get(''));
     root.el.dataset.card = `${c.side}${c.i + 1}`;
     const holder = /** @type {VsRec} */ (inst.byPath.get(left ? 'group_left/player_avatar_holder' : 'group_right/icon_enemy'));
+    /** @type {HTMLElement | null} */
+    let pic = null;
     if (c.pic) {
-      const pic = document.createElement('i');
+      pic = document.createElement('i');
       pic.className = left ? 'vsr__avatar' : 'vsr__icon';
       pic.style.backgroundImage = `url("${c.pic}")`;
       holder.el.append(pic);
     }
-    return { ...c, inst, root };
+    return { ...c, inst, root, holder, picEl: pic };
   });
+  /**
+   * The model again (opts.later): each person's skin model takes the slot, its avatar the card.
+   * @param {VsModel} m2
+   */
+  const settleSkins = (m2) => {
+    if (m2.people.length !== model.people.length) return;
+    const late = slotEntries(m2, opts.skin);
+    for (const [j, s] of slots.entries()) if (s.side === 'p' && late[j]) s.entry = late[j];
+    for (const c of cards) {
+      const url = c.side === 'p' ? m2.people[c.i]?.avatar : null;
+      if (!url || url === c.pic) continue;
+      if (!c.picEl) {
+        c.picEl = document.createElement('i');
+        c.picEl.className = 'vsr__avatar';
+        c.holder.el.append(c.picEl);
+      }
+      c.picEl.style.backgroundImage = `url("${url}")`;
+      c.pic = url;
+    }
+  };
 
   // Spine slots: the item prefab in root_1…8 laid out as divs; what it draws — the light columns (RawImages with the
   // UI-Fx-Common material: fxCommon.js) and the model — goes into the one Spine canvas, each slot's in its prefab's
@@ -916,6 +977,13 @@ export function mountBattleReady(host, f, model, opts = {}) {
     for (const s of slots) for (const l of s.fx) l.layer.set(UNIT_Q, CLEAR, 0, null, 1, 1);
     app.render();
     lastT = -1; // placed on the next frame
+    // the skin lists the screen may have opened without (header): waited for until shortly before the first slot enters
+    if (opts.later) {
+      const left = (SLOT_AT - SKIN_LATE_MARGIN) * 1000 - (performance.now() - opened);
+      const m2 = await Promise.race([opts.later.catch(() => null), new Promise((r) => setTimeout(() => r(null), Math.max(0, left)))]);
+      if (dead) return;
+      if (m2) settleSkins(/** @type {VsModel} */ (m2));
+    }
     // the models (made ahead, or loaded) join after the screen's first frame: no slot shows before 1.26 s
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     await Promise.all(slots.map(async (s, j) => {
@@ -1078,7 +1146,8 @@ export function battleReadyModel(players, pub, gd, season) {
     return { playerId: /** @type {string} */ (p.playerId), name: String(playerName(p.name) ?? ''),
       avatar: card ? avatarUrl(m, card.assets.avatar) : null,
       spine: body ? /** @type {VsSpine | null} */ (spineEntry(m, body)) : null,
-      skinId: card && p.skins && typeof p.skins === 'object' ? /** @type {Record<string, unknown>} */ (p.skins)[card.charId] : null, body };
+      skinId: card && p.skins && typeof p.skins === 'object' ? /** @type {Record<string, unknown>} */ (p.skins)[card.charId] : null, body,
+      charId: card ? card.charId : null };
   });
   const enemies = vsEnemyList(pub, gd).map((e) => ({
     name: e.name, leader: e.leader, icon: e.icon ? localAsset(VS_ICONS, e.icon) : null,
@@ -1099,10 +1168,12 @@ export function BattleReady({ players, pub, gd, season, myId = null, leaving = f
   useLayoutEffect(() => {
     const host = ref.current;
     if (!host || !films) return undefined;
-    const model = battleReadyModel(players, pub, gd, season);
+    const model = vsModel(players, pub, gd, season, myId);
     const gate = vsSkinGate();
     gate.scene();
-    const scene = mountBattleReady(host, films, model, { skin: vsSkin(gate, myId) });
+    // the skin lists and catalogue may come after the mount (a page that has not loaded them yet): the model again then
+    const later = Promise.all([gate.ready(), skinCatalog()]).then(() => { gate.scene(); return vsModel(players, pub, gd, season, myId); });
+    const scene = mountBattleReady(host, films, model, { skin: vsSkin(gate, myId), later });
     const still = reducedMotion();
     // the clock starts at the first frame after the mount: the mount's own time does not skip the entry's first frames
     let t0 = -1, last = 0, raf = 0;

@@ -258,7 +258,7 @@ upstream 팩에만 있고 `public/i18n/en.json`에 없는 키(우리 코드가 �
   - 받기: `room.skins { skins: { [charId]: skinId } }`(`shared/protocol.js` `isSkinSelection`·`checkSkinSelection`·`operatorCharIds`). 모양이 틀리면(평범한
     객체 아님, 키가 오퍼레이터 charId `char_<숫자>_<이름>` 아님 — 기물 ID 거부, 값이 스킨 ID 아님, 256쌍 넘음) 통째로 `BAD_MSG`이고 저장된 것은 그대로, 내용에
     없는 오퍼레이터는 그 쌍만 버린다. 스킨 ID를 목록과 대조하지 않는다(서버가 믿을 목록이 없고, 모르는 ID는 브라우저에서 기본 모습이 됨). 시즌별이 아니다(스킨은
-    오퍼레이터 것): 세션은 제공하는 시즌 중 어느 하나에라도 있는 오퍼레이터를, 좌석은 그 방 시즌의 오퍼레이터만 둔다(`server/lobby.js` `skins`·`seatSkins`).
+    오퍼레이터 것): 세션은 제공하는 시즌 중 어느 하나에라도 있는 오퍼레이터와 명함 오퍼레이터를, 좌석은 그 방 시즌의 오퍼레이터와 좌석 명함 오퍼레이터(어느 시즌이든)를, 판은 그 시즌의 오퍼레이터와 시작 때의 명함 오퍼레이터를 둔다(`server/lobby.js` `skins`·`seatSkins`·`card`, `PlayerState.setSkins`; 관리자 제보 2026-12-02 — 규정 방의 혼 명함이 VS에서 기본 모습). 재발 방지: `test/lobby-skins.test.js` 「the seat card's operator keeps its skin」.
     upstream의 플러그인 오퍼레이터(`char_x_…`)는 우리에게 없어 뺐다.
   - 공개: 대기실 `room.state seats[].skins`(사람 좌석, 비어 있지 않을 때만 — 바뀌면 다시 보냄), 판 `m.public players[].skins`(비면 뺌), 정비 화면의 자기
     기물(`pieceView` `skin`)·정찰·보스 짝 보드·벤치(`views.js _skinInfo`), 전투 `UnitInfo.skin`(없으면 키가 없어 스킨 없는 판은 전과 같은 바이트). 판 중에도 언제든

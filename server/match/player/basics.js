@@ -286,7 +286,8 @@ export class PlayerBasics {
   /**
    * Operator skins (docs/rules/upstream.md 「오퍼레이터 스킨」): replace this player's outfits `{ [charId]: skinId }`. A
    * malformed map (shared/protocol.js isSkinSelection) is refused whole and leaves `this.skins` as it was; a charId this
-   * match's content does not have is dropped; an empty map clears. Bots wear the default models. No dirty() here: the
+   * match's content does not have is dropped — but the 名片干员's (`this.card`, any season: the 协议启动！ screen wears it);
+   * an empty map clears. Bots wear the default models. No dirty() here: the
    * constructor calls it too — Match.setSkins marks the views.
    * @param {any} skins
    * @returns {boolean} false when refused (nothing changes)
@@ -295,7 +296,7 @@ export class PlayerBasics {
   setSkins(skins) {
     if (this.isBot) return false;
     const ids = operatorCharIds(this.m.gd.raw);
-    const res = checkSkinSelection(skins, (id) => ids.has(id));
+    const res = checkSkinSelection(skins, (id) => ids.has(id) || id === this.card);
     if (!res.ok) return false;
     this.skins = Object.freeze({ ...res.skins });
     return true;
