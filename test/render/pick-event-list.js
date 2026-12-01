@@ -76,6 +76,7 @@ export const PICK_EVENTS = Object.freeze({
   'wisdel|bombardShell': "official: fxgame.js draws no shell, projectile_chr_wisdel_s2 has no `_mainEffect`; its hits are the 'dmg' of the moment",
   'turdus|volley': "official: fxgame.js skillShotFx flies her S2's projectile_chr_turdus_s2 (modes.json skills[1].shot) and plays its hit as it lands",
   'hbound|zone': "official: fxgame.js zoneFx flies her skill's projectile_chr_hbound_s1 / _s2 and plays its _effectsWhenReached (modes.json skills[i].zone) as it lands",
+  'bdhkgt|zone': "official: fxgame.js zoneFx flies her S2's projectile_chr_bdhkgt_s2 (modes.json skills[1].shot) and plays bdhkgt_skill_02_loop_01 (skills[1].zone) as it lands, once her extraction is in",
   'greyy2|zone': "official: fxgame.js zoneFx flies her S2's projectile_chr_greyy2_s2 (modes.json skills[1].shot) and plays greyy2_skill_02_range (skills[1].zone) as it lands",
   'mcnist|shield': "official: S2's 屏障 is mcnist_s_2_shield, its mcnist_skill_02_buff_01 held by the status path (fxstatus.js KEY_FX); T2 生命方程's mcnist_t_2 has no effect of its own, so no barrier look either (KIT_NO_STAND_IN)",
   'slent2|shield': "stand-in: the generic barrier look; BLS-Y's 屏障 is stage 3, not in 规程",

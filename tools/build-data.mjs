@@ -1490,7 +1490,7 @@ function buildBackups(ctx, chess) {
  * (test/helpers/seasonPieces.js preTableRec). No shop, bond, 特质 or 自选 pick reads such a unit. Hand-written until the
  * tables come: once the season lists the operator as a chess the build stops — delete its entry then.
  */
-const PRE_TABLE_PIECES = Object.freeze({ act3autochess: Object.freeze({ char_4169_caledo: 1 }) });
+const PRE_TABLE_PIECES = Object.freeze({ act3autochess: Object.freeze({ char_4169_caledo: 1, char_4078_bdhkgt: 2 }) });
 
 /**
  * The units of PRE_TABLE_PIECES for this season: each at the one normal and the one elite status its tier's PRESET chess

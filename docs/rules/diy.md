@@ -1764,6 +1764,15 @@
 - [추정·CN: 템플릿 `ApplyElementDamage._epDamageScale`은 CN에만 있는 필드 이름(EN `_fixedEpDamageScale`·`_baseOnHostAtk`) — 스킬 문구대로 공격력 × 그 키로 읽음]
 - 재발 방지: `test/content/op_caledo.test.js`(두 형태·두 스킬·재능·PRP-X·실제 대전 경로 — 기록을 시즌 데이터에 넣어 사고 놓고 싸움), `test/seasons-act3.test.js`(표 전 기물도 키트 파일 규칙).
 
+## 규정 12-02 지에윈 — 표 전 (2026-12-02)
+지에윈(截云 `char_4078_bdhkgt`, 5성 범위 저격 — KR 서버에 있음: 스킬 「앞길 탐색」·「과거의 먼지」, 재능 「황야 초출」, 모듈 ART-Y 「돌맹이」). 공지된 2티어 기물을 12-02 표 전에 만들었다(위 「새 시즌 기물을 표 전에 만들기」의 `PRE_TABLE_PIECES`). 일반 = 정예 1 Lv60·스킬 4, 정예 = 정예 2 Lv55·스킬 7·ART-Y 1단계. 기물이 쓰는 스킬·특질·맹약·번호는 표 뒤라 키트는 두 스킬을 다 쓴다. 키트 `ops/op-bdhkgt.js`(`SEASON_KIT_FILES`), 근거 = 표 + EN 프리팹(전투·스킬·투사체)·버프 템플릿(공식 클라에서 확인).
+- 재능 「황야 초출」(`bdhkgt_t_1`, `CheckBuildCnt` ≤ 1 — 카드의 배치 횟수): 첫 배치 동안만 공격력 +`atk`. 쓰러진 뒤 재배치·【移动】(새 배치)에는 없다. `runtime_cost`는 배치 비용이라 이 모드에서 하는 일이 없다. [추정·미조사: 카드 공유 데이터(`buildCnt`)가 라운드의 전투마다 새로 시작하는지 — 우리는 라운드마다 새 전투, 와일드메인 「一致向前」의 첫 배치와 같은 셈]
+- S1 「앞길 탐색」(모드 S1): 공격력 +`atk`·공격 속도 +`attack_speed`. 모드의 공격은 투사체 그림만 다르다.
+- S2 「과거의 먼지」(`ProjectileToTileAbility`, 선딜 0.367초, 모드 2 = 공격 없음): 원반이 그녀 앞 `_fixedDistance` 3칸 칸으로 간다 — `TileSelector` `FIXED_DIST_IN_FRONT_LINE_FALLBACK_FARTHEST`(공식 클라에서 확인: 사거리 칸 중 그녀 방향 일직선 칸과 제 칸만 남기고 먼 순, 3칸 안의 가장 먼 칸 — 전장 끝에서는 더 가까이). 속도 11로 날아가 `projectile_delay_time`초 머물며(`_delayAfterReached` −1 → 블랙보드), 원 `projectile_range`(충돌체 겹침, 지상·공중) 안의 적마다 공격력 × `atk_scale` 물리 피해와 이동 속도 × (1 + `move_speed`) `slow_down_duration`초(`bdhkgt_s_2`)를 준다 — 같은 적은 `_keepAlreadyHitTime` 1초 뒤에야 다시. 스킬은 원반을 기다려(`_waitForProjectileInvalid`·`_fireAttackFinishWhenProjectileInvalid`·`_earlySkillFinishAtAttackFinished`) 원반이 사라질 때 끝난다. [추정·미조사: 날아가는 길의 타격은 안 냄(비행 중 `CircleRange` 크기를 안 읽음); 그녀가 필드를 떠나면 원반도 거둠 — `RangedAttack`의 시전 끝처럼(`ProjectileToTileAbility` 자기 시전 끝은 안 읽음)]
+- ART-Y(정예, 특성 `def_penetrate_fixed`): 그녀의 피해가 방어력 100을 무시한다(`defIgnoreFlat`).
+- `_yun` 이펙트와 `_graphic`·`_logic` 투사체 짝은 스킨 「Away From Dust」(`char_4078_bdhkgt@yun#2`)의 것이다(공식 클라에서 확인: 그 스킨 프리팹의 `CharacterSkinHooker` `_replaceEffectPairs`·`_fakeProjectileConfigs`).
+- 재발 방지: `test/content/op_bdhkgt.test.js`(두 형태·두 스킬·전장 끝의 원반 칸·재능·ART-Y·실제 대전 경로 — 1초 재타격을 바꾸면 실패함을 봄), `test/seasons-act3.test.js`(표 전 기물도 키트 파일 규칙).
+
 ## 새 시즌 사일런스 더 패러디그매틱·외드레르·메커니스트 (2026-11-08, 관리자 결정)
 - 2026-11-12부터 맹약 시즌 선발이기도 하다 → 위 「선발 추가 사일런스 더 패러디그매틱·외드레르·메커니스트」. 이 절은 규정 기물로서의 키트다.
 규정의 기물 사일런스 더 패러디그매틱(淬羽赫默 `char_1031_slent2`, `chess_char_4_20`, 4티어)·외드레르(赫德雷 `char_4088_hodrer`, `chess_char_4_21`, 4티어)·메커니스트(机械师 `char_4230_mcnist`, `chess_char_6_15`, 6티어 — 예비 오퍼레이터 Mechanist `char_610_acfend`와 다름). 키트는 upstream 선발 키트(커널 직전 `9a3a12ee9^`)를 가져와 `SEASON_KIT_FILES`에 둔다 — 선발 추가는 나중(관리자 결정 2026-11-08). 수치는 기물 기록의 블랙보드를 읽는다. 메커니스트는 KR 이름이 없어 국내 사이트의 이름을 쓴다(관리자 결정 2026-11-08; KR 출시 때 KR 이름으로 바꿈) [비공식].
