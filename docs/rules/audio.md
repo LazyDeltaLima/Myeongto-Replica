@@ -23,6 +23,12 @@
   폴더도 없고 이 모드의 몸도 아니라 계획(`plan.mjs`의 `chars` 조건)에서 지금처럼 빠진다 — 2026-11-21 데이터에서 새로 들어온 것은 `char_1037_amiya3`
   하나(한국어·일본어 각 14줄). 스킨 「寰宇独奏」은 전용 대사가 없어 의료 형태의 기본 대사를 낸다. 재발 방지: `test/assets.test.js` 「indexVoice keys a
   line by its word key」·「every operator body a season fields with official battle lines has a voice entry」(되돌려 봄).
+  **낡은 대사 표**(2026-12-02 관리자 제보 「규정의 올가·테리토리야 음성이 안 나옴」): 캐시된 `charword_table`(`.cache/gamedata/excel/`)은
+  `fetch-assets --refresh-index` 때만 새로 받아서, 2026-11-01 판에 두 오퍼레이터(`char_4245_alga`·`char_4246_dminon`)가 아예 없었다 — 표에
+  없는 오퍼레이터는 「대사 없음」과 구별되지 않아 위 시험도 지나쳤다. 새 표로 일본어 14줄씩 들어왔다(한국어 더빙 없음 → 일본어 대체).
+  자리 카드에만 나오는 두 오퍼레이터(`CARD_EXTRA_OPERATORS`: `char_4215_buddy`·`char_4170_hdbell`)는 일부러 음성이 없다. 이제 같은 시험이 캐시된 `character_table`에서 얻을 수 있는
+  오퍼레이터(`isNotObtainable: false`)인데 대사 표가 모르는 것을 「표가 낡음」으로 실패시킨다(이 시즌의 예비 오퍼레이터 `char_60x`·`char_61x`는
+  얻을 수 없어 빠짐). 재발 방지: 같은 시험(옛 표로 되돌려 봄).
 - 로컬 2 — 정비 단계 대사(원본은 휴식기 무음): 말을 **탭(선택)하면** 선택(`select`) — 이미 선택된 말을 다시 탭해도 난다(관리자 제보 2026-10-08,
   실제 게임). **배치하려고 드래그할 때는 대사 없음**, **상점 구매·정예화 보상·특수 제안으로 얻을 때도 배치 대사 없음**
   (배치 효과음만 — 관리자가 2026-10-08 卫戍协议 영상으로 확인; `voiceForBuy` 삭제). 전투 중 유닛 탭도 매번

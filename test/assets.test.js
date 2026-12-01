@@ -895,6 +895,18 @@ test('every operator body a season fields with official battle lines has a voice
     const j = JSON.parse(readFileSync(join(ROOT, f), 'utf8'));
     for (const c of Object.values(j.chess || j)) if (c && typeof c.assets?.spine === 'string') ids.add(c.assets.spine);
   }
+  // the cached index itself can be older than an operator the data fields (奥尔佳 char_4245_alga and 国度 char_4246_dminon
+  // were missing from a 2026-11-01 copy, as 克莱门莎 char_4231_clemnt once was): an obtainable operator of character_table (the table
+  // tools/build-data.mjs reads) that the index does not know at all means the index is stale, not that it is mute
+  const chars = join(ROOT, '.cache/gamedata/excel/character_table.json');
+  if (existsSync(chars)) {
+    const table = JSON.parse(readFileSync(chars, 'utf8'));
+    const known = new Set([...spoken, ...Object.keys(charword.voiceLangDict || {})]);
+    const unknown = [...ids].filter((id) => table[id]?.isNotObtainable === false && !known.has(id));
+    assert.deepEqual(unknown, [], 'operators the cached charword_table.json does not know: it is older than the data — '
+      + 'download it again (tools/fetch-assets.mjs --refresh-index, or the file alone), then run tools/fetch-assets.mjs '
+      + '(docs/rules/audio.md 「오퍼레이터 음성」)');
+  }
   const fielded = [...ids].filter((id) => spoken.has(id));
   assert.ok(fielded.includes('char_1037_amiya3'), '阿米娅 (医疗) char_1037_amiya3 is not swept: the sweep ran on the wrong ids');
   const silent = fielded.filter((id) => !manifest.audio.voice?.[id] && !manifest.audio.voiceJp?.[id]);
