@@ -15,6 +15,7 @@ import { flagsOf } from './snapshot.js';
 import { ASPD_MIN, ASPD_MAX, MOVE_SPEED_MIN, ELEMENT_GAUGE_MAX, ELEMENT_GAUGE_MAX_LEADER } from './constants.js';
 import { DIR_VEC, normDir } from './dir.js';
 /** @import { SkillRuntime } from './skills.js' */
+/** @import { Profile } from './professions.js' */
 
 /** @param {number} v @param {number} a @param {number} b */
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -25,28 +26,29 @@ const NO_MUL = Object.freeze({ atk: 1, def: 1, hp: 1 });
 /** @param {number} v @param {number} d */
 const fin = (v, d) => (Number.isFinite(v) ? v : d);
 /** 移动速度 after its mods: never below MOVE_SPEED_MIN for a unit that walks (base > 0) unless a noMove state holds it. */
-/** @param {{ moveSpeed: number }} b @param {number} v @param {Record<string, any> | null | undefined} flags */
+/** @param {{ moveSpeed: number }} b @param {number} v @param {{ noMove?: unknown } | null | undefined} flags */
 const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove) ? Math.max(MOVE_SPEED_MIN, v) : Math.max(0, v));
 
 /**
  * A swing whose strike is not reached yet (ai.js startSwing, the enemies' swing): the time to its strike, its targets
  * (null: the strike picks them), the strike's selection and, for an ally, the profile it was swung with.
  * @typedef {{ left: number, targets: Unit[] | null, sel: number, isSkill?: boolean, signal?: string | null,
- *   prof?: Record<string, any> | null, replace?: SkillRuntime }} Swing
+ *   prof?: Profile | null, replace?: SkillRuntime }} Swing
  * A leaders' shared HP pool (the match's SharedBossPool, server/match; the browser's LocalBossPool, spec.js): the HP
  * the sim reads and writes, and the rest of its record.
- * @typedef {{ hp: number, maxHp: number, [key: string]: any }} BossPool
+ * @typedef {{ hp: number, maxHp: number, [key: string]: any }} BossPool — any: the match's / the browser's pool class (SharedBossPool, CreditPool, LocalBossPool)
  * A unit's profession runtime state (`Unit.trait`): the fields the profession install helpers (professions.js) keep —
  * 傀儡师's form, 解放者's ramp, 猎手's rounds, 回环射手's boomerangs out, 秘术师's stored energies, 战术家's 援军, 驭械术师's
  * ramp — and the kits' own entries.
- * @typedef {{ [key: string]: any, doll?: boolean, dollSwitching?: boolean, ramp?: number, ammo?: number,
+ * @typedef {{ [key: string]: any, // any: the kits' own entries, read field by field across the kits
+ *   doll?: boolean, dollSwitching?: boolean, ramp?: number, ammo?: number,
  *   reloading?: boolean, reloadCd?: number, boomerangsOut?: number, stored?: number, reinforcement?: Unit | null,
  *   funnelTarget?: Unit['id'] | null, funnelScale?: number }} ProfessionState
  */
 
 export class Unit {
   /**
-   * @param {Record<string, any>} init
+   * @param {Record<string, any>} init — any: the unit record the battle builds; its def / base shapes are the content's
    */
   constructor(init) {
     // Heavy references are non-enumerable so assertion diffs / logs never walk the whole battle graph.
@@ -110,11 +112,11 @@ export class Unit {
     this._ixX = 0;   // the position it was filed at
     this._ixY = 0;
     this.motion = init.motion ?? 'GROUND'; // enemies: 'WALK' | 'FLY'
-    this.profile = /** @type {Record<string, any> | null} */ (null);        // resolved profession/attack profile
+    this.profile = /** @type {Record<string, any> | null} */ (null); // any: the resolved profile (professions.js Profile), read field by field across ai.js and the kits        // resolved profession/attack profile
     this.skill = /** @type {SkillRuntime | null} */ (null);          // SkillRuntime
-    this.kit = /** @type {Record<string, any> | null} */ (null);
+    this.kit = /** @type {Record<string, any> | null} */ (null); // any: a kit's own record, read field by field across the kits
     this.atkCd = 0;
-    this.atkMode = /** @type {Record<string, any> | null | undefined} */ (undefined);   // ai.js: the attack record (its mode's attack ability) `atkCd` counts for; undefined = not seen yet
+    this.atkMode = /** @type {Record<string, any> | null | undefined} */ (undefined); // any: ai.js's attack record of a data mode   // ai.js: the attack record (its mode's attack ability) `atkCd` counts for; undefined = not seen yet
     this.atkCombat = false;     // ai.js syncCombat: a mode with a separate `_combat` ability is on it now; `atkCd` is that ability's
     this.atkCdAlt = 0;          //   and this the other one's, which counts down too
     this.atkSub = false;        // ai.js attackRecordOf: its kit says the running skill has switched to the mode it goes on to
@@ -139,11 +141,10 @@ export class Unit {
     this.deploySeq = 0;         // deployment counter; also the identity of one deployment (content: `seq === u.deploySeq`)
     this.aggroSeq = 0;          // 仇恨 order (the later the more attacked): = deploySeq, except summons of the initial deployment
     this.spawnSeq = 0;
-    this.elem = /** @type {Record<string, number>} */ ({ burn: 0, neural: 0, apoptosis: 0, erosion: 0 });
-    if (this.side === 'enemy') this.elem.rampage = 0;   // 狂躁: enemies only so far (constants.js ELEMENT.rampage)
+    this.elem = /** @type {Record<string, number>} */ ({ burn: 0, neural: 0, apoptosis: 0, erosion: 0, rampage: 0 });
     this.burstPending = /** @type {Record<string, boolean> | null} */ (null);   // { [element]: true } while that element's burst resolves (damage.js burstLocked)
     this.tags = new Set(init.tags || []);
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, any>} */ // any: free scratch space for content, read field by field across the kits
     this.mem = {};              // free scratch space for content (per unit)
     // a countdown summon's life on the field ({ from, until } battle times; content/tokens.js startCountdown, cleared by
     // every deployment): its bar shows the time left (snapshot.js unitTuple), its HP never moves (无敌 + 禁疗)

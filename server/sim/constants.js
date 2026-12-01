@@ -138,12 +138,15 @@ export const ELEMENT = Object.freeze({
     ally: Object.freeze({ damage: 800, type: 'phys', defDown: 100, duration: 10 }),
     enemy: Object.freeze({ elemDamage: 5000, defDown: 120, duration: 8 }),
   }),
-  // 狂躁 (ElementType ANGER, CN only; term ba.dt.rampage2 「狂躁损伤·我方」): the client's ep_break_anger → buff table row
-  // ep_break_anger_enemy — ASPD +attack_speed for the burst, and every trigger_interval (1 s, the first one after a
-  // second) anger_damage_accum += anger_damage_step, then 元素伤害 (accum + anger_damage_base) × interval, 无来源; the
-  // ep_breakbuff_table ANGER length 15 s. Enemies only: the operators' 狂躁 burst (ep_break_anger_char) is not built
-  // yet, so units.js gives operators no 狂躁 gauge.
+  // 狂躁 (ElementType ANGER, CN only; term ba.dt.rampage2 「狂躁损伤·我方」): the client's ep_break_anger picks a buff table
+  // row by the side — an enemy: ep_break_anger_enemy — ASPD +attack_speed for the burst, and every trigger_interval (1 s,
+  // the first one after a second) anger_damage_accum += anger_damage_step, then 元素伤害 (accum + anger_damage_base) ×
+  // interval, 无来源; an operator / summon / device: ep_break_anger_char — ASPD +attack_speed, every second 无来源 true
+  // damage `value` (100), and each attack or skill ability it casts adds `value_add` (50) while `value` < `value_max`
+  // (600; one count per ability: the [mark] buff its first spell sets and its next ability start clears). The
+  // ep_breakbuff_table ANGER length is 15 s on both sides. Numbers of the CN buff table (2026-11-11 read).
   rampage: Object.freeze({
+    ally: Object.freeze({ aspd: 50, dps: 100, dpsType: 'true', dpsAdd: 50, dpsMax: 600, duration: 15 }),
     enemy: Object.freeze({ aspd: 20, dpsBase: 160, dpsStep: 130, duration: 15 }),
   }),
 });

@@ -90,9 +90,10 @@ export function enemyStealthed(e) {
  * Can `attacker` (ally) target enemy `e` at all (ignoring range)? A profile's own exclusion `skipEnemy(e)` (a kit trait:
  * 嵯峨 劝善 "嵯峨不攻击重伤单位") keeps such an enemy out of the unit's normal targets, the enemies it blocks
  * (blockedTargets) and the target condition of its skill triggers (they pass `unit.profile`).
- * @param {Unit | null | undefined} attacker @param {Unit} e @param {Record<string, any> | null} [profile]
+ * @param {Unit | null | undefined} attacker @param {Unit} e @param {object | null} [prof]
  */
-export function canTargetEnemy(attacker, e, profile) {
+export function canTargetEnemy(attacker, e, prof) {
+  const profile = /** @type {{ hitSleep?: unknown, canHitFly?: unknown, dollHitsFly?: unknown, groundOnly?: unknown, skipEnemy?: unknown } | null | undefined} */ (prof);
   if (!e.alive || e.hidden || !e.deployed) return false;
   const f = e.s.flags;
   if (f.untargetable || (f.sleep && !(profile && profile.hitSleep))) return false;
@@ -309,7 +310,7 @@ export function trigFirst(battle, src, cands, post) {
 export const ALLY_TRIG_SORTS = new Set([19, 38, 61]);
 
 /** The largest 元素损伤 an ally holds (its lowest element points: `Entity.minEpType`). */
-export const elemTaken = (/** @type {Unit} */ a) => Math.max(a.elem.burn, a.elem.neural, a.elem.apoptosis, a.elem.erosion);
+export const elemTaken = (/** @type {Unit} */ a) => Math.max(a.elem.burn, a.elem.neural, a.elem.apoptosis, a.elem.erosion, a.elem.rampage);
 
 /**
  * The first of the allies `cands` an ally skill trigger's selector (`_postFilter` `post`, ALLY_TRIG_SORTS) takes, as

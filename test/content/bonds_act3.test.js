@@ -84,10 +84,10 @@ test('规程 炎: ATK +(0.23 + 0.009L); 6: every non-附加 damage adds ATK × 6
   assert.deepEqual(h.b.errors, []);
 });
 
-test('狂躁 burst on an enemy (CN ep_break_anger_enemy): 15 s, ASPD +20, 元素伤害 160 + 130·n in its n-th second; operators have no 狂躁 gauge', () => {
+test('狂躁 burst on an enemy (CN ep_break_anger_enemy): 15 s, ASPD +20, 元素伤害 160 + 130·n in its n-th second', () => {
   const h = fight(ids('y', 1).map((id) => [id, ['yanShip']]), { yanShip: bondOn(1, 0) });
   const y0 = h.unit('y0_a'), e = h.enemies()[0];
-  assert.ok(!('rampage' in y0.elem), 'operators: nothing fills 狂躁 yet');
+  assert.equal(y0.elem.rampage, 0, 'operators hold the gauge too (their burst: test/sim/rampage-ally.test.js)');
   const aspd0 = e.s.aspd, hp0 = e.hp;
   h.b.dealDamage(y0, e, { amount: 1000, type: 'element', element: 'rampage' });
   const lock = e.buffs.find((b) => b.key === 'rampageBurst');

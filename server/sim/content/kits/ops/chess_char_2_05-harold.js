@@ -9,7 +9,7 @@ import { onDefaultSkill } from '../shared/tier2.js';
 /** @import { Profile } from '../../../professions.js' */
 
 /** Largest element gauge of a unit (every element — 侵蚀 included: the bosses' attacks fill it on operators). */
-const elemLoad = (/** @type {Unit} */ a) => Math.max(a.elem.burn, a.elem.neural, a.elem.apoptosis, a.elem.erosion ?? 0);
+const elemLoad = (/** @type {Unit} */ a) => Math.max(a.elem.burn, a.elem.neural, a.elem.apoptosis, a.elem.erosion ?? 0, a.elem.rampage ?? 0);
 
 /** @type {KitFns} */
 export default {

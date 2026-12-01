@@ -6,6 +6,8 @@
 //   → × source dmgDealtMul (× phys/artsDealtMul) × target dmgTakenMul (not for 元素伤害) × type-taken mul × dmg.mul
 //   → 限伤 (leaders in boss / hidden battles: a hit of ceil(final) ≥ BOSS_HIT_LIMIT is cancelled — 休闲: lands as
 //   BOSS_HIT_LIMIT — see leaderHitLimit)
+//   → 'takeDamage' hook (the calculated value — after DEF / RES and the multipliers — that handlers may scale or read:
+//   the client's ON_TAKE_DAMAGE nodes on the damage modifier, DamageScale / ApplyElementDamageBasedOnDamageValue)
 //   → shields (hit-negating barriers first, then HP shields; a typed one — buff `shieldType` — only its damage type)
 //   → 'hpDamage' hook (what passed the shields; handlers may only lower `amount`: the 伤判效果 that act after a
 //   barrier — 煌's 紧急除颤 HP floor, 左乐's 庇护 re-applied after his 行险 barrier) → HP loss (boss pool routing)
@@ -28,7 +30,9 @@
 //     (noSp) + 静默 (no skill activation), −1 SP/s, 100 arts/s · erosion permanent DEF −100, then 800 phys (10 s).
 //   enemies (operator damage, "·我方"): burn 7000 元素伤害 + RES −20 (10 s) · neural 3 麻痹, then 6000 元素伤害 (10 s) ·
 //     apoptosis 15 s: 50 % weaken recovering over the burst + 800 元素伤害/s · erosion 5000 元素伤害 + permanent DEF −120 (8 s)
-//     · rampage (狂躁, CN; enemies only so far) 15 s: ASPD +20 and 160 + 130·n 元素伤害 in its n-th second.
+//     · rampage (狂躁, CN) 15 s: ASPD +20 and 160 + 130·n 元素伤害 in its n-th second.
+//   operators' 狂躁 (CN ep_break_anger_char): 15 s of ASPD +50 and 无来源 true damage every second, 100 at first and +50
+//     for each attack / skill ability the unit casts meanwhile, up to 600 (rampageAlly).
 // Burst damage is 无来源 (PRTS 元素 "元素爆发通常造成无来源的伤害"; PRTS 伤害分类: 无来源 = "无法被追溯伤害来源", yet "无来源
 // 伤害的击杀也能追溯击杀来源"): DamageInfo `sourceless` — the damage-dealt multipliers and penetration of the unit that
 // filled the gauge do not apply (the target's own RES cuts do, "可享受法抗减少效果"), and the `hit` / `damaged` / `fatal`
@@ -64,12 +68,21 @@ import { damageNumberFlag, blockedEvent } from './local-hud.js'; // local patch
 
 /**
  * A DamageInfo descriptor as content passes it (makeDamageInfo reads it field by field, a kit adds fields of its own).
- * @typedef {Record<string, any>} DamageIn
+ * @typedef {Record<string, any>} DamageIn — any: a kit adds fields of its own, read field by field across the kits
  */
 /**
  * A DamageInfo after makeDamageInfo, with the fields the pipeline or a kit sets on it later (`lpNum`, `lpExpectDiv`,
  * `silent`, `origin` …).
- * @typedef {ReturnType<typeof makeDamageInfo> & Record<string, any>} DamageInfo
+ * @typedef {ReturnType<typeof makeDamageInfo> & Record<string, any>} DamageInfo — any: a kit's own fields, as DamageIn
+ */
+
+/**
+ * The burst lock's extra buff fields (resolveBurst `lock`): mods, flags, the ticking ones and the end callbacks.
+ * @typedef {{ mods?: Record<string, number>, flags?: Record<string, boolean>, interval?: number, data?: unknown,
+ *   onTick?: (x: { buff: Buff }) => void, onExpire?: () => void, onRemove?: () => void }} BurstLockExtra
+ * heal's options (see heal).
+ * @typedef {{ regen?: boolean, ignoreHealFree?: boolean, noEvent?: boolean, self?: boolean, overheal?: boolean,
+ *   overhealDuration?: number, silent?: boolean, cont?: boolean, moment?: unknown, [key: string]: unknown }} HealOpts
  */
 
 const clamp01 = (/** @type {number} */ v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -444,6 +457,14 @@ export function dealDamage(battle, source, target, dmgIn) {
     final = leaderHitLimit(battle, target, final);
     if (!(final > 0)) return voided(battle, hs, target, dmg, source, 'limit');
   }
+  // ON_TAKE_DAMAGE on the calculated value (header): a handler may change `amount` (a DamageScale: 镜匠 S2's 30 % less)
+  // or derive from it before it does (ApplyElementDamageBasedOnDamageValue: her S2's 狂躁 from the value before that cut)
+  if (final > 0 && battle._hooks.takeDamage) {
+    const tctx = { source: hs, target, amount: final, dmg, credit: source };
+    battle.emit('takeDamage', tctx);
+    if (!target.alive || !target.deployed) return 0;
+    final = Number.isFinite(tctx.amount) && tctx.amount > 0 ? tctx.amount : 0;
+  }
   /** @type {{ key?: string }} */
   const lpShield = {}, lpBefore = final; // local patch: a red number stopped by a shield → blue / BLOCK (local-hud.js)
   final = absorbShields(battle, target, final, type, lpShield);
@@ -543,6 +564,20 @@ function burstLockOf(u) {
 }
 
 /**
+ * The element whose burst `u` is in (its 爆发冷却 — the client's IsTargetInEPBreakRecovery — or one still resolving), or
+ * null: what a 「自身处于元素爆发状态时」 condition asks (镜匠's talent: which element tells its two rates apart).
+ * @param {Unit} u
+ * @returns {string | null}
+ */
+export function burstElementOf(u) {
+  const p = u.burstPending;
+  if (p) for (const k in p) if (p[k]) return k;
+  if (!u.s.flags.burstLock) return null;
+  const lock = burstLockOf(u);
+  return lock && lock.key.endsWith('Burst') ? lock.key.slice(0, -5) : null;
+}
+
+/**
  * The element gauge a unit shows (b.snap `elem`, render/units.js): null when every gauge is empty and no burst
  * cooldown runs. Official display (PRTS 元素): one icon, the "当前损伤元素" — the fullest gauge, i.e. the least 元素值
  * left (ties: the lower official element id, constants.js ELEMENT_ORDER) — with a white bar of its remaining 元素值;
@@ -629,7 +664,7 @@ export function elementBurst(battle, source, target, el) {
 
 /** @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {string} el */
 function resolveBurst(battle, source, target, el) {
-  const cfg = /** @type {Readonly<Record<string, any>>} */ (ELEMENT)[el];
+  const cfg = /** @type {Readonly<Record<string, any>>} */ (ELEMENT)[el]; // any: each element's sides have their own fields (constants.js ELEMENT), read per branch
   target.elem[el] = target.gaugeMax;
   // the cooldown's end restores every element of the unit ("随后单位所有种类的元素值恢复至最大值")
   const reset = () => { for (const k of ELEMENT_ORDER) if (k in target.elem) target.elem[k] = 0; };
@@ -639,9 +674,11 @@ function resolveBurst(battle, source, target, el) {
   const tags = ['burst', el];
   // 无来源 damage credited to `source` (header)
   const hit = (/** @type {number} */ amount, /** @type {string} */ type) => battle.dealDamage(source, target, { amount, type, element: el, sourceless: true, tags });
-  const lock = (/** @type {number} */ duration, /** @type {Record<string, any>} */ extra = {}) => {
+  // the lock's end (expiry or removal) resets the gauges and tells `elementBurstEnd` handlers (ON_EP_BREAK_FINISH)
+  const end = () => { reset(); if (battle._hooks.elementBurstEnd) battle.emit('elementBurstEnd', { target, element: el }); };
+  const lock = (/** @type {number} */ duration, /** @type {BurstLockExtra} */ extra = {}) => {
     if (!(duration > 0)) { reset(); return null; }
-    return battle.addBuff(target, { key: `${el}Burst`, duration, visible: true, onExpire: reset, onRemove: reset, ...extra, flags: { burstLock: true, ...(extra.flags || {}) } });
+    return battle.addBuff(target, { key: `${el}Burst`, duration, visible: true, onExpire: end, onRemove: end, ...extra, flags: { burstLock: true, ...(extra.flags || {}) } });
   };
   const enemy = target.side === 'enemy';
   const c = enemy ? cfg.enemy : cfg.ally;
@@ -691,12 +728,39 @@ function resolveBurst(battle, source, target, el) {
     lock(c.duration);
     battle.addBuff(target, { key: 'erosionDown', refresh: 'stack', stacks: 1, maxStacks: 1e6, mods: { defFlat: -c.defDown }, visible: true });
     if (enemy) hit(c.elemDamage, 'elemental'); else hit(c.damage, c.type);
-  } else if (el === 'rampage' && c) {
+  } else if (el === 'rampage' && enemy) {
     // 狂躁 on an enemy (constants.js ELEMENT.rampage): ASPD + for the burst, and the n-th second's 元素伤害 is
     // base + n × step (160 + 130·n: 290 … 2110 at the 15th, the term's 「最多2110」)
     let n = 0;
     lock(c.duration, { mods: { aspd: c.aspd }, interval: 1, onTick: () => { n += 1; hit(c.dpsBase + c.dpsStep * n, 'elemental'); } });
+  } else if (el === 'rampage') {
+    rampageAlly(battle, target, c, lock, hit, end);
   }
+}
+
+/**
+ * 狂躁 on an operator / summon / device (CN ep_break_anger_char, constants.js ELEMENT.rampage.ally): ASPD + for the
+ * burst; every second (the first one a second in) 无来源 true damage of `value`; each attack or skill ability the unit
+ * casts during the burst adds `dpsAdd` while `value` < `dpsMax` — once per ability (ON_ABILITY_SPELL_ON behind the
+ * derived [mark] buff, which ON_ABILITY_START clears): one `attack` event per attack ability (a later spell of the
+ * same ability, `spell` > 0, is not a new one) and one per skill cast that is no attack of its own (a 'replace' cast
+ * strikes as its attack and counts there). The counters live only while the burst runs (owner-held hooks).
+ * @param {Battle} battle @param {Unit} target @param {typeof ELEMENT.rampage.ally} c
+ * @param {(duration: number, extra?: BurstLockExtra) => Buff | null} lock
+ * @param {(amount: number, type: string) => unknown} hit @param {() => void} end the lock's end (gauges reset, hook)
+ */
+function rampageAlly(battle, target, c, lock, hit, end) {
+  const own = {};
+  const st = { value: c.dps };
+  const done = () => { battle.offOwner(own); end(); };
+  const buff = lock(c.duration, { mods: { aspd: c.aspd }, interval: 1, data: st, onTick: () => { hit(st.value, c.dpsType); }, onExpire: done, onRemove: done });
+  if (!buff) return;
+  const count = () => {
+    if (!target.alive || !target.buffs.includes(buff)) { battle.offOwner(own); return; }
+    if (st.value < c.dpsMax) st.value += c.dpsAdd;
+  };
+  battle.on('attack', (/** @type {{ attacker: Unit, spell?: number }} */ x) => { if (x.attacker === target && !(Number(x.spell) > 0)) count(); }, { owner: own });
+  battle.on('skillStart', (/** @type {{ unit: Unit, skill: { cast?: { mode?: string } | null } }} */ x) => { if (x.unit === target && x.skill?.cast?.mode !== 'replace') count(); }, { owner: own });
 }
 
 /**
@@ -741,9 +805,10 @@ export function reduceElement(target, amount, el = null) {
  * a summon's 禁疗 sets and the flag `healFree` (never a profile's `noHeal`, 无法被友方治疗: nothing passes that): 凯尔希 on her Mon3tr (PRTS
  * Mon3tr(凯尔希的召唤物) "持有禁疗（可被凯尔希…无视）"; her heal selection takes it too, Battle.injuredAlliesInKeys).
  * @param {Battle} battle @param {Unit | null} source @param {Unit | null} target @param {number} amount
- * @param {Record<string, any>} [opts]
+ * @param {object} [optsIn] the HealOpts above
  */
-export function heal(battle, source, target, amount, opts = {}) {
+export function heal(battle, source, target, amount, optsIn = {}) {
+  const opts = /** @type {HealOpts} */ (optsIn);
   if (!target || !target.alive || target.removed || !target.deployed || target.bossPool) return 0;
   const self = source === target || !!opts.self;
   const through = !!(source && source.profile && typeof source.profile.healThrough === 'function' && source.profile.healThrough(source, target));

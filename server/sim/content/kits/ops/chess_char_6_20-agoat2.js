@@ -15,7 +15,7 @@ function agoat2(bb, chess, def) {
   const hs = num(bb['attack@heal_scale'], 1);
   const shots = Math.max(1, parseN(def?.skill?.description, /(\d+)连发/, 1));
   /** @param {Unit} a */
-  const elemLoad = (a) => (a.elem ? a.elem.burn + a.elem.neural + a.elem.apoptosis + a.elem.erosion : 0);
+  const elemLoad = (a) => (a.elem ? a.elem.burn + a.elem.neural + a.elem.apoptosis + a.elem.erosion + a.elem.rampage : 0);
   /** @type {Record<string, KitSkill>} */
   const skills = {
     // S1 无声润物 (toggle, heal): ATK +atk, one extra heal target, every ally of her range recovers ep_heal_ratio × ATK

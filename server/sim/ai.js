@@ -926,7 +926,7 @@ export function performAttack(b, u, prof, targets, opts = null) {
       resolveHit(b, u, prof, t, info, t.x, t.y);
     }
   }
-  if (b._hooks.attack) b.emit('attack', { attacker: u, targets, isSkill });
+  if (b._hooks.attack) b.emit('attack', { attacker: u, targets, isSkill, spell: opts?.spell ?? 0 });
   if (u.skill) u.skill.onAttackPerformed(targets, isSkill, !!(opts && opts.noAmmo));
   const afterAttack = prof.afterAttack;
   if (afterAttack) b._safe(() => afterAttack(b, /** @type {ProfiledUnit} */ (u), targets), 'profile.afterAttack', u);
