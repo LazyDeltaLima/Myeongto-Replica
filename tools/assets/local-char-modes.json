@@ -17090,6 +17090,106 @@
    }
   ]
  },
+ "char_4078_bdhkgt": {
+  "modes": [
+   "Default",
+   "S1",
+   "S2"
+  ],
+  "proj": [
+   [
+    "projectile_chr_bdhkgt"
+   ],
+   [
+    "projectile_chr_bdhkgt_s1"
+   ],
+   []
+  ],
+  "cast": [
+   [],
+   [
+    "bdhkgt_skill_01_start_01"
+   ],
+   []
+  ],
+  "hit": [
+   [
+    "bdhkgt_attack_hit_01"
+   ],
+   [
+    "bdhkgt_skill_01_hit_01"
+   ],
+   []
+  ],
+  "trail": [
+   [
+    "bdhkgt_attack_trail_01"
+   ],
+   [
+    "bdhkgt_skill_01_trail_01"
+   ],
+   []
+  ],
+  "attach": [
+   [],
+   [],
+   []
+  ],
+  "castOpt": [
+   {},
+   {
+    "bdhkgt_skill_01_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {}
+  ],
+  "skillMode": [
+   1,
+   2
+  ],
+  "switchTo": [
+   [
+    1
+   ],
+   [
+    2
+   ]
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "common_ignite_attack"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [
+     "bdhkgt_skill_02_start_01"
+    ],
+    "buff": [],
+    "target": [
+     "bdhkgt_skill_02_hit_01"
+    ],
+    "targetBuff": [
+     "bdhkgt_skill_02_dubuff_01"
+    ],
+    "zone": {
+     "fx": [
+      "bdhkgt_skill_02_loop_01"
+     ],
+     "aura": [],
+     "onProj": 0
+    }
+   }
+  ]
+ },
  "char_4079_haini": {
   "modes": [
    "Default",
