@@ -10,7 +10,7 @@ import { makeMatch, give, legalTileFor } from '../match/harness.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 import { BAND_MARK } from '../../server/sim/content/bands/meta.js';
-import { bandBattleBuffs, MARK_SPREADS_WHEN_GONE } from '../../server/sim/content/bands/battle.js';
+import { bandBattleBuffs } from '../../server/sim/content/bands/battle.js';
 import { tileKey } from '../../server/match/board.js';
 import { reviveNow } from '../../server/sim/content/items/battle.js';
 import { capOf } from '../../server/sim/content/garrisons/effects/triggered.js';
@@ -283,57 +283,28 @@ function soldMarkSetup(where) {
 }
 
 for (const where of ['board', 'hand']) {
-  test(`消解空间 (Misery) marked on a ${where} operator that is then sold: every fielded operator falls on its first damage, by its own hand, and calls the next rightmost 整备区 operator (the official bug)`, () => {
-    // maintainer report 2026-11-25 (CN play): marked, then sold — every ground operator on the field fell as damage came
-    // (and 不屈 brought each back); the official behaviour is followed while the official game keeps it
+  test(`消解空间 (Misery) marked on a ${where} operator that is then sold gives nothing: no mark, no 整备区 operators, nothing on the field`, () => {
+    // the official game spread it to every fielded operator until its 2026-12-02 fix (patch notice); a sold operator's
+    // mark now gives nothing, as every other mark (rules/sim.md 「Misery」)
     const { m, ps, field, hand } = soldMarkSetup(where);
-    const mk = ps.battleInput().bandMarks;
-    assert.equal(mk?.length, 1, 'the gone operator\'s mark reaches the battle');
-    assert.equal(mk[0].gone, true);
-    assert.equal(ps.battleInput().reserve?.length, 2, 'the hand operators reach the battle');
-    const b = battleOf(m, ps);
-    untilStarted(b);
-    let own = 0;
-    b.on('death', (c) => { if (c.killer === c.unit) own++; });
-    field.forEach((q, i) => {
-      const u = unitOf(b, q.uid);
-      const tile = [u.tileR, u.tileC];
-      b.emit('damaged', { target: u, amount: 1, type: 'true' });
-      assert.equal(u.alive, false, `board operator ${i} knocked out (rules/sim.md 「Misery」: MARK_SPREADS_WHEN_GONE)`);
-      assert.ok(u.removed, 'no body');
-      const next = unitOf(b, hand[i].uid);
-      assert.ok(next && next.alive && next.deployed, `the rightmost 整备区 operator not fielded yet comes in (${i})`);
-      assert.deepEqual([next.tileR, next.tileC], tile);
-    });
-    assert.equal(own, 2, 'each knock-out credited to the operator itself');
-    const late = unitOf(b, hand[0].uid);
-    b.emit('damaged', { target: late, amount: 1, type: 'true' });
-    assert.ok(late.alive, 'an operator a switch brought in does not take it');
-  });
-}
-
-test('without the official bug (MARK_SPREADS_WHEN_GONE emptied, as after an official fix) a sold operator\'s 消解空间 mark gives nothing; another mark gives nothing either way', () => {
-  const saved = [...MARK_SPREADS_WHEN_GONE];
-  MARK_SPREADS_WHEN_GONE.clear();
-  try {
-    const { m, ps, field, hand } = soldMarkSetup('board');
     assert.equal(ps.battleInput().bandMarks, undefined, 'no mark in the battle input');
+    assert.equal(ps.battleInput().reserve, undefined, 'no 整备区 operator in the battle input');
     const b = battleOf(m, ps);
     untilStarted(b);
     for (const q of field) {
       const u = unitOf(b, q.uid);
       b.emit('damaged', { target: u, amount: 1, type: 'true' });
-      assert.ok(u.alive, 'nothing on the field');
+      assert.ok(u.alive, 'nothing on the field (rules/sim.md 「Misery」: a sold operator\'s mark spreads no more)');
     }
     for (const q of hand) assert.ok(!unitOf(b, q.uid)?.deployed, 'no 整备区 operator comes in');
-  } finally {
-    for (const k of saved) MARK_SPREADS_WHEN_GONE.add(k);
-  }
-  // 意志鼓舞 (百炼嘉维尔) on a sold operator: nothing, as before
+  });
+}
+
+test('意志鼓舞 (百炼嘉维尔) on a sold operator gives nothing', () => {
   const g = setup({ band: 'band_survive' });
   const sold = onBoard(g.m, g.ps, firstOf((c) => c.tier === 2));
   onBoard(g.m, g.ps, firstOf((c) => c.tier === 1));
   assert.deepEqual(g.use({ uid: sold.uid }), OK);
   assert.deepEqual(g.m.handle('p_0', { t: 'g.sell', uid: sold.uid }), OK);
-  assert.equal(g.ps.battleInput().bandMarks, undefined, 'a mark outside MARK_SPREADS_WHEN_GONE drops with its operator');
+  assert.equal(g.ps.battleInput().bandMarks, undefined, 'the mark drops with its operator');
 });

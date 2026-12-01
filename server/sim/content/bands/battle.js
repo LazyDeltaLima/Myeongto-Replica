@@ -69,8 +69,8 @@ import { spawnMapChar } from '../tokens.js';
  * @typedef {(battle: Battle, ps: BandPlayer, p: Record<string, unknown>, bandId: string) => void} BandFn
  * @typedef {(battle: Battle, ps: BandPlayer, u: Unit, p: Record<string, unknown>, key: string) => void} MarkFn
  * @typedef {(battle: Battle, ps: BandPlayer, tile: number[], p: Record<string, unknown>) => void} TileMarkFn
- * A mark of the battle input (`bandMarks`: `{ effectId, uid | itemId, capAdd?, gone? }`, a tile mark `{ effectId, row, col }`).
- * @typedef {{ effectId: string, uid?: number, gone?: true, itemId?: string, capAdd?: number, row?: number, col?: number, [field: string]: unknown }} BandMark
+ * A mark of the battle input (`bandMarks`: `{ effectId, uid | itemId, capAdd? }`, a tile mark `{ effectId, row, col }`).
+ * @typedef {{ effectId: string, uid?: number, itemId?: string, capAdd?: number, row?: number, col?: number, [field: string]: unknown }} BandMark
  * A map-character variant of band_amedic (amedicVariants).
  * @typedef {{ cond: string, cnt: number, chars: string[] }} AmedicVariant
  */
@@ -414,24 +414,6 @@ const PRIO_MARK_LOCK = 1000;
 const PRIO_MARK_LAST = -2000;
 
 /**
- * The mark buffs that, when their marked operator is gone before the battle (sold, merged away — no piece of the player
- * has its uid), land on every operator the player fields at combat start instead of on nobody. The official 消解空间
- * does this (CN play, maintainer report 2026-11-25: marked on the field or in the 整备区, then sold — every fielded
- * operator falls on its first damage, a self knock-out as on the marked one), a bug the maintainer chose to follow while
- * the official game keeps it (maintainer decision 2026-11-25). The official fix is one deletion here: without the key
- * the gone mark gives nothing again, as every other mark (round.js bandMarksNow, installMarks).
- * [ASSUMED·CN: a gone operator other than a sold one (merged away, removed by another 指令) does the same; the
- * operators a switch brings in later do not take it; with several fielded, each knock-out calls the next rightmost
- * 整备区 operator, as the marked one's would — the video showed only 不屈 rebuilds]
- */
-export const MARK_SPREADS_WHEN_GONE = new Set([MARK_SWAP]);
-
-/** Does this mark's effect spread to the fielded operators when its operator is gone (MARK_SPREADS_WHEN_GONE)? @param {Parameters<typeof buffsOf>[0]} eff */
-export function markSpreadsWhenGone(eff) {
-  return buffsOf(eff).some((b) => b.bbKey != null && MARK_SPREADS_WHEN_GONE.has(b.bbKey));
-}
-
-/**
  * What a mark's effect record asks of the battle input: { upgrade, giveItem, hand } (server/match/player/round.js).
  * @param {Parameters<typeof buffsOf>[0]} eff
  */
@@ -668,22 +650,16 @@ function installMarks(battle) {
         }
         continue;
       }
-      const eff = effectRecord(m.effectId, battle);
-      // a gone operator's mark (round.js bandMarksNow `gone`) on every operator the player fields (MARK_SPREADS_WHEN_GONE)
-      const targets = m.gone
-        ? (markSpreadsWhenGone(eff) ? battle.allyUnits.filter((u) => isOp(u) && u.ownerId === ps.playerId && !u.reserve) : [])
-        : [markedUnit(battle, ps, m.uid)];
+      const u = markedUnit(battle, ps, m.uid);
+      if (!u) continue;
       const key = keyOf(ps.bandId || 'band', `mark:${m.effectId}`);
-      for (const u of targets) {
-        if (!u) continue;
-        try {
-          if (num(m.capAdd, 0) > 0) { addCapMod(battle, u, Math.floor(num(m.capAdd, 0)), 0); continue; }
-          for (const b of buffsOf(eff)) {
-            const f = b.bbKey ? MARK_BY_KEY[b.bbKey] : null;
-            if (f) f(battle, ps, u, b.p, key);
-          }
-        } catch (e) { battle._handlerError?.(`band:${ps.bandId}:mark`, u, e); }
-      }
+      try {
+        if (num(m.capAdd, 0) > 0) { addCapMod(battle, u, Math.floor(num(m.capAdd, 0)), 0); continue; }
+        for (const b of buffsOf(effectRecord(m.effectId, battle))) {
+          const f = b.bbKey ? MARK_BY_KEY[b.bbKey] : null;
+          if (f) f(battle, ps, u, b.p, key);
+        }
+      } catch (e) { battle._handlerError?.(`band:${ps.bandId}:mark`, u, e); }
     }
   }
 }
