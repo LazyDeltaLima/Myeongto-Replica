@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { applyFileOverlay } from '../shared/i18nData.js';
+import { composeUnitRecord } from '../shared/standIn.js';
 import { allSeasonData, seasonPicks } from './helpers/seasonPicks.js';
 
 const json = (rel) => JSON.parse(readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8'));
@@ -100,4 +101,44 @@ test('every season\'s 自选 picks read in Korean: name, skills, talents, trait 
     }
   }
   assert.ok(checked.has('act3autochess char_1020_reed2') && checked.has('act2autochess char_1031_slent2'), `${checked.size} picks checked`);
+});
+
+test('a pre-table piece (backups.units[…].preTable) reads in Korean on the card and the detail: the season overlay reaches its composed record', () => {
+  // A pre-table piece has no chess.json record; the client composes it from the localized backups (shared/standIn.js
+  // composeUnitRecord) — name, trait, skills, talents, module name, sub-profession. The Korean is the default overlay with the
+  // season's own (data/i18n/ko.<season>.json, tools/build-i18n.mjs) applied over it, as public/js/data.js does. 지에윈's came in
+  // with the KR table; 칼레이도's is the hand translation (public/i18n/ko/manual.json 「규정 12-02 칼레이도」) until the KR release.
+  const CJK = /[一-鿿]/;
+  const checked = new Set();
+  for (const [season, { backups }] of Object.entries(allSeasonData())) {
+    const pre = Object.entries(backups.units).filter(([, u]) => u.preTable);
+    if (!pre.length) continue;
+    const own = existsSync(new URL(`../data/i18n/ko.${season}.json`, import.meta.url)) ? json(`data/i18n/ko.${season}.json`) : null;
+    assert.ok(own?.files?.backups, `${season}: no Korean overlay of its backups (node tools/i18n/build-ko-pack.mjs --offline)`);
+    const base = applyFileOverlay(backups, ko.files.backups);
+    const { value, stale } = applyFileOverlay(backups, own.files.backups, base.value);
+    assert.equal(stale, 0, `${season}: the season overlay has stale texts (rebuild: node tools/i18n/build-ko-pack.mjs --offline)`);
+    for (const [charId, zhUnit] of pre) {
+      const where = `${season} ${charId} — the Korean overlay lacks this pre-table piece: run node tools/i18n/build-ko-pack.mjs --offline`;
+      const unit = value.units[charId];
+      assert.ok(CJK.test(zhUnit.name) && !CJK.test(unit.name), `${where}: name ${zhUnit.name} → ${unit.name}`);
+      assert.ok(!CJK.test(unit.subProfessionName ?? ''), `${where}: subProfessionName ${unit.subProfessionName}`);
+      for (const [id, m] of Object.entries(unit.moduleNames ?? {})) assert.ok(!CJK.test(m.name ?? ''), `${where}: module ${id} ${m.name}`);
+      for (const [key, form] of Object.entries(unit.forms)) {
+        // the record the screens read: the form's trait, every skill (each selectable one), talents, module name
+        const [, , , equipLevel] = key.split('/').map(Number);
+        const moduleId = equipLevel > 0 ? form.modules?.[0]?.uniEquipId ?? null : null;
+        assert.ok(form.skills.length >= 2, `${where} ${key}: ${form.skills.length} skills`);
+        for (const skill of form.skills) {
+          const rec = composeUnitRecord({ status: { equipLevel } }, unit, form, { skillIndex: skill.index, moduleId });
+          assert.ok(rec?.skill, `${where} ${key}: skill ${skill.index}`);
+          const texts = [rec.name, rec.subProfessionName, rec.trait?.desc, rec.module?.name,
+            ...rec.skills.flatMap((s) => [s.name, s.desc]), ...(rec.talents ?? []).flatMap((t) => [t.name, t.desc])];
+          for (const t of texts) assert.ok(!CJK.test(t ?? ''), `${where} ${key} skill ${skill.index}: ${t}`);
+        }
+      }
+      checked.add(charId);
+    }
+  }
+  assert.deepEqual([...checked].sort(), ['char_4078_bdhkgt', 'char_4169_caledo'], 'the pre-table pieces the sweep ran');
 });
