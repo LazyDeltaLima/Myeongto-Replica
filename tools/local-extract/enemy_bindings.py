@@ -46,7 +46,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from client_path import bundle, bundle_copies, bundle_files, client_data  # noqa: E402
+from client_path import bundle, bundle_copies, bundle_files, client_data, plain_bundle_name  # noqa: E402
 from char_modes import load_tree  # noqa: E402
 from enemy_projectiles import reach_ground  # noqa: E402
 
@@ -1649,7 +1649,9 @@ def main():
     units += [(k, k, TOK) for k in sorted(DEV) if k not in E]
     for eid, root, src in units:
         tree = src['trees'].get(root)
-        r = {'prefab': root, 'bundle': src['src'].get(root)}
+        # the bundle by its name without the CN client's hash (docs/rules/fx.md 「CN 번들 이름 해시」): the review copy does not
+        # change with each CN update's file names
+        r = {'prefab': root, 'bundle': src['src'].get(root) and plain_bundle_name(src['src'][root])}
         if root in from_other:
             r['client'] = 'other'
         if src is TOK:
