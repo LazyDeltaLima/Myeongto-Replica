@@ -6,7 +6,7 @@ import { hitRect, colliderRadius } from '../../../body.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { toLocal } from '../../../dir.js';
 import {
-  AURA_IV, AURA_DUR, RING1, num, on, talent, skillGrid, maxCharges, mods, isOp, selectedId, lazySkills,
+  AURA_IV, AURA_DUR, RING1, num, on, talent, talentRec, traitBb, skillGrid, maxCharges, mods, isOp, selectedId, lazySkills,
   instantKind, whileOn, permBuff,
 } from '../shared/tier5.js';
 import { hypot } from '../../../detmath.js';
@@ -138,6 +138,23 @@ function seaTargets(battle, z) {
   return [...out];
 }
 
+/**
+ * The farthest tile straight ahead of her inside her current range (PRTS 解构涌潮 备注: no enemy in range → thrown there;
+ * `AssignFarthestForwardTileInAnchorRangeToBB` of the ALC-Y special unit), or null.
+ * @param {Battle} battle @param {Unit} unit @returns {{ x: number, y: number } | null}
+ */
+function farthestForward(battle, unit) {
+  let best = null;
+  for (const k of unit.rangeKeys || []) {
+    const r = Math.floor(k / COLS), c = k % COLS;
+    if (!battle.grid.inRect(r, c)) continue;
+    const [lat, d] = toLocal(r - unit.tileR, c - unit.tileC, unit.dir);
+    if (lat !== 0) continue;
+    if (d > 0 && (!best || d > best.d)) best = { d, x: c, y: r };
+  }
+  return best ? { x: best.x, y: best.y } : null;
+}
+
 /** Straight-road length through each tile (max of the horizontal and vertical runs of ground-passable tiles). */
 /** @type {WeakMap<Battle, Map<number, number>>} */
 const ROAD_CACHE = new WeakMap();
@@ -189,6 +206,13 @@ export default {
     const baseDur = num(bb.projectile_delay_time, num(bb.remaining_time, 12));
     const r0 = num(bb.projectile_range, 1.1), grow = num(bb.value), speed = num(bb.projectile_move_speed);
     const healMul = Math.max(0, num(bb.heal_scale, 1));
+    // ALC-Y `uniequip_003_thorn2` (CN 2.8.01) 特性 "每次投掷炼金单元的瞬间，攻击力提升至115%": thorn2_e_003[tr] multiplies the
+    // ATK every skill projectile (her alchemy units of S1 / S2 / S3) caches as it is thrown by atk_up — here the ATK all
+    // three units work with (unlike the client, the units read her live ATK, not the one cached at the throw — a gap older
+    // than this module: docs/rules/diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」)
+    const atkUp = num(traitBb(chess).atk_up, 1);
+    /** @param {Unit} unit */
+    const unitAtk = (unit) => unit.s.atk * atkUp;
     /** @param {Battle} battle @param {Unit} unit */
     const extend = (battle, unit) => (battle.alliesInGrid(unit).some((a) => a !== unit && isOp(a)) ? Math.min(num(t0.projectile_extend), num(t0.projectile_extend_max, Infinity)) : 0);
     // S3 ramp: value after `steps` intervals, clamped towards the max ("效果逐渐提升…15秒后达到最大")
@@ -211,7 +235,7 @@ export default {
         for (const a of allies) battle.addBuff(a, { key: z.defKey, duration: AURA_DUR, mods: mods({ defFlat: num(bb.def) }) });
         if (z.acc >= 1 - 1e-9) {
           z.acc -= 1;
-          const regen = unit.s.atk * num(bb.hp_recovery_per_sec_ratio);   // 生命回复速度 (see the header)
+          const regen = unitAtk(unit) * num(bb.hp_recovery_per_sec_ratio);   // 生命回复速度 (see the header)
           if (regen > 0) for (const a of allies) battle.addBuff(a, { key: z.key, duration: 1 + 2 * battle.dt, source: unit, mods: { hpRegen: regen } });
         }
         return;
@@ -292,16 +316,8 @@ export default {
             let t = skill.castPick?.alive ? skill.castPick : null;
             if (!t) {
               // PRTS 备注: no enemy in range → thrown at the farthest tile straight ahead inside her range
-              let best = null;
-              for (const k of unit.rangeKeys || []) {
-                const r = Math.floor(k / COLS), c = k % COLS;
-                if (!battle.grid.inRect(r, c)) continue;
-                const [lat, d] = toLocal(r - unit.tileR, c - unit.tileC, unit.dir);
-                if (lat !== 0) continue;
-                if (d > 0 && (!best || d > best.d)) best = { d, x: c, y: r };
-              }
-              if (!best) return;
-              t = best;
+              t = farthestForward(battle, unit);
+              if (!t) return;
             }
             const extra = battle.alliesInGrid(unit).some((a) => a !== unit && isOp(a)) ? Math.min(num(t0.projectile_extend), num(t0.projectile_extend_max, Infinity)) : 0;
             // it drifts away from her deployment tile ("移动方向始终为远离棘刺部署位置中心的方向")
@@ -329,11 +345,24 @@ export default {
         { install(battle, unit) { // 视界
           const cnt = num(t1.cnt, 6);
           const ally = num(t1.attack_speed_ally), allyX = num(t1.attack_speed_ally_extra), foe = num(t1.attack_speed_enemy), foeX = num(t1.attack_speed_enemy_extra);
+          // ALC-Y `uniequip_003_thorn2` stages 2 / 3 (their talent change of 视界, whose hidden part carries
+          // thorn2_e_003_deploy): "自身部署时向攻击范围内正前方最远地块投掷一个特殊炼金单元，处于特殊炼金单元落点与周围8格内…受到的
+          // 攻击速度效果翻倍" — as she is born (ON_OWNER_BORN: her last one retired, `RetireThorn2ExtraProjectile`) one unit on the
+          // farthest tile straight ahead in her range; the doubled effect also on that tile and the 8 around it while she is
+          // on the field [추정·미조사: the 2.8.01 classes Thorn2ExtraProjectile / Thorn2CardTalent are not in our client
+          // reading — the unit counts from her deployment (not after its ≤ 0.5 s flight), and with her talent's auras gone as
+          // she leaves its fate then ("未构成围绕区域的…消失") changes nothing here; docs/rules/diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」]
+          const special = chess?.module?.id === 'uniequip_003_thorn2' && !!talentRec(chess, 1)?.fromModule;
+          /** @type {{ x: number, y: number } | null} */
+          let landing = null;
+          /** @param {number} r @param {number} c */
+          const doubled = (r, c) => straightRun(battle, r, c) >= cnt || (!!landing && Math.abs(r - landing.y) <= 1 && Math.abs(c - landing.x) <= 1);
           // the official Talent/2 tiles_ally (CharacterSharedTileAuraAbility, `_showEffectWhenAttach`) shows thorn2_buff on the
           // tiles her card chose as she deploys, until she leaves — `cells` [[x, y]…]: the tiles of a straight road ≥ cnt [추정:
           // the card's chosen rows / columns are these] (render/fx/kitofficial.js 'roadTiles')
           battle.on('deploy', (c) => {
             if (c.unit !== unit || c.move) return;
+            if (special) landing = farthestForward(battle, unit);
             // Talent/2 global_ally `_passiveBuffs` thorn2_t_2[audio]: its PlayAudio thorn2_t_2_start as the talent attaches
             battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'thorn2:t2' });
             const R = battle.rect, cells = [];
@@ -342,12 +371,12 @@ export default {
           }, { owner: unit });
           whileOn(battle, unit, AURA_IV, () => {
             for (const a of battle.alliesFor(unit)) {
-              const v = ally + (straightRun(battle, a.tileR, a.tileC) >= cnt ? allyX : 0);
+              const v = ally + (doubled(a.tileR, a.tileC) ? allyX : 0);
               if (v) battle.addBuff(a, { key: 'thorn2:vision', duration: AURA_DUR, mods: { aspd: v } });
             }
             for (const e of battle.enemies) {
               if (!e.alive || e.hidden) continue;
-              const v = foe + (straightRun(battle, Math.round(e.y), Math.round(e.x)) >= cnt ? foeX : 0);
+              const v = foe + (doubled(Math.round(e.y), Math.round(e.x)) ? foeX : 0);
               if (v) battle.addBuff(e, { key: 'thorn2:vision', duration: AURA_DUR, mods: { aspd: v } });
             }
           });
@@ -376,8 +405,8 @@ export default {
             for (const e of foes) battle.addBuff(e, { key: 'thorn2:rot', duration: AURA_DUR, mods: { healingTakenMul: healMul } });
             if (z.acc >= 1 - 1e-9) {
               z.acc -= 1;
-              for (const e of foes) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'alchemy'], moment: 'thorn2_s2_damage' });
-              const regen = unit.s.atk * num(bb.hp_recovery_per_sec_ratio_chr);   // 生命回复速度 (see the header)
+              for (const e of foes) battle.dealDamage(unit, e, { amount: unitAtk(unit) * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'alchemy'], moment: 'thorn2_s2_damage' });
+              const regen = unitAtk(unit) * num(bb.hp_recovery_per_sec_ratio_chr);   // 生命回复速度 (see the header)
               if (regen > 0) {
                 for (const a of battle.alliesInRadius(z.x, z.y, r, null)) {
                   if (battle.allySelectable(a, unit)) battle.addBuff(a, { key: `${z.key}:regen`, duration: 1 + 2 * battle.dt, source: unit, mods: { hpRegen: regen } });
@@ -396,7 +425,7 @@ export default {
           }
           for (const z of zones) {
             if (!z.burn) continue;
-            for (const e of z.burn.foes) if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * z.burn.scale, type: 'arts', isSkill: true, tags: ['skill', 'mySea'], moment: 'thorn2_s3_enemy_buff' });
+            for (const e of z.burn.foes) if (e.alive) battle.dealDamage(unit, e, { amount: unitAtk(unit) * z.burn.scale, type: 'arts', isSkill: true, tags: ['skill', 'mySea'], moment: 'thorn2_s3_enemy_buff' });
             z.burn = null;
           }
           unit.mem.zones = zones.filter((/** @type {{ t: number, dur: number }} */ z) => z.t < z.dur - 1e-9);

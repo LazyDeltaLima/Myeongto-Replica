@@ -5,6 +5,7 @@ import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
 import { rotateOffset } from '../../../dir.js';
 import { bodyDist, bodyKeys, bodyInRange } from '../../../body.js';
 import { num, tbb, live, isElite, hasPower, ANY, bstate } from '../shared/tier6.js';
+import { hypot } from '../../../detmath.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -21,6 +22,7 @@ const LEMUEN_SHELL_WINDOW = 10;
  * PRTS count (≤ 33 in the 10 s window) lands inside it; the renderer draws the shell over this time (fx bombardShell).
  */
 const LEMUEN_SHELL_FLIGHT = 0.3;
+const LEMUEN = 'char_4193_lemuen';
 
 /** @param {Battle} battle */
 function ensureWanted(battle) {
@@ -64,13 +66,20 @@ function ensureWanted(battle) {
     }
     reconcile();
   });
+  // the mark is one buff per enemy whose blackboard is the source's with the highest damage_scale (char_lemuen_range_aim:
+  // maxStackCnt 1, priorityBBKeys damage_scale); with DEA-X `uniequip_003_lemuen` that blackboard also holds
+  // damage_scale_lemuen = damage_scale + damage_scale_add (char_lemuen_laterano_range_e_003 BlackboardAdd), the scale a
+  // 蕾缪安's damage takes instead (char_lemuen_range_aim_e_003: FilterId char_4193_lemuen → DamageScale damage_scale_lemuen)
   battle.on('hit', (ctx) => {
     const s = ctx.source, t = ctx.target;
     if (!s || !t || s.side !== 'ally' || t.side !== 'enemy' || !hasPower(s, 'laterano')) return;
     if (!ctx.dmg.isAttack && !ctx.dmg.isSkill) return;
     if (!t.findBuff('lemuen:wanted')) return;
-    const lems = activeLem();
-    if (lems.length) ctx.dmg.mul *= Math.max(...lems.map((u) => u.mem.wantedScale));
+    let best = null;
+    for (const u of activeLem()) {
+      if (!best || u.mem.wantedScale > best.mem.wantedScale || (u.mem.wantedScale === best.mem.wantedScale && u.mem.wantedScaleSelf > best.mem.wantedScaleSelf)) best = u;
+    }
+    if (best) ctx.dmg.mul *= s.def?.charId === LEMUEN ? best.mem.wantedScaleSelf : best.mem.wantedScale;
   });
   return W;
 }
@@ -229,14 +238,27 @@ function lemuen(bb, chess, def) {
         },
       },
     },
-    // elite module: "攻击的敌人未被击倒时自身额外获得1点技力"
+    // elite module DEA-Y `uniequip_002_lemuen`: "攻击的敌人未被击倒时自身额外获得1点技力"
     trait: num(tb.sp) > 0 ? {
       afterHit(battle, unit, target) { if (target && target.alive && unit.skill && !unit.skill.active) unit.skill.gainSp(num(tb.sp), 'trait'); },
     } : null,
+    // elite module DEA-X `uniequip_003_lemuen` (CN 2.8.01): "攻击越远的敌人造成的伤害越高（最高提升15%）" — its hidden talent's
+    // lemuen_e_003[tr] runs DamageScaleBaseOnDistance on ON_OUTPUT_DAMAGE, so every damage she deals (attacks, the S2
+    // snipe, the S3 shells) is × 1 + damage_scale × (distance − min_dist) / (max_dist − min_dist), clamped to [0, 1], the
+    // distance from her to its target (the DEA-X kits' rule: op-cuttle.js, op-fartth.js)
+    install: num(tb.damage_scale) > 0 && tb.max_dist != null ? (battle, unit) => {
+      const ds = num(tb.damage_scale), lo = num(tb.min_dist, 1), hi = num(tb.max_dist, 4.5);
+      battle.on('hit', (c) => {
+        if (c.source !== unit || !c.target) return;
+        const d = hypot(c.target.x - unit.x, c.target.y - unit.y);
+        c.dmg.mul *= 1 + ds * Math.max(0, Math.min(1, (d - lo) / Math.max(1e-6, hi - lo)));
+      }, { owner: unit });
+    } : undefined,
     talents: [
       { install(battle, unit) { // 跨境追缉许可
         unit.mem.wantedInterval = num(t0.interval, 8);
         unit.mem.wantedScale = num(t0.damage_scale, 1);
+        unit.mem.wantedScaleSelf = unit.mem.wantedScale + num(t0.damage_scale_add); // DEA-X stage 2+ (see ensureWanted)
         const wanted = ensureWanted(battle);
         wanted.lemuens.add(unit);
         const wantedKeys = () => {

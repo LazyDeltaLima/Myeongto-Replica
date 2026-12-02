@@ -401,10 +401,7 @@ export function skillRecord(chess, index) {
  * 않는 모듈」). Delete an id here in the commit that makes its kit read the module.
  * @type {ReadonlySet<string>}
  */
-export const MODULES_PENDING_KIT = new Set([
-  'uniequip_003_lemuen', // 르무엔 (chess_char_6_01): its kit reads uniequip_002_lemuen only
-  'uniequip_003_thorn2', // 쏜즈 더 로드스타 (chess_char_5_15): its kit reads uniequip_002_thorn2 only
-]);
+export const MODULES_PENDING_KIT = new Set(/** @type {string[]} */ ([]));
 
 /**
  * loadoutOptions without the modules of MODULES_PENDING_KIT (the default module always stays).
