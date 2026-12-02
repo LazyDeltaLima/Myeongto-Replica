@@ -65,8 +65,10 @@ export default withDefaults({
         } },
       ],
       install(battle, unit) {
-        // module CEN-X (elite): ATK ×1.1 against blocked enemies — blocked by anyone (the trait text 「攻击被阻挡的敌人」, as 幽灵鲨's
-        // CEN-X, chess_char_2_07; the official templates of that wording check CheckBlocked without `_checkBlockedBySource`)
+        // module CEN-X (elite): ATK ×1.1 against blocked enemies — blocked by anyone. Checked in the official client: the
+        // module part (`gvial2_equip_1_*_p1`) attaches `gvial2_trait[e_002]` from the template `attacker_trait[e_002]` (as
+        // 幽灵鲨's CEN-X, chess_char_2_07): ON_CALCULATE_DAMAGE → CheckBlocked on the target with `_checkBlockedBySource` false
+        // → AtkScaleUp `atk_scale`. (All her damage is attacks; S3's bleed is HP loss on herself.)
         const s = num(tb.atk_scale, 0);
         if (s > 0) battle.on('hit', (c) => { if (c.source === unit && c.dmg.isAttack && c.target.blockedBy) c.dmg.mul *= s; }, { owner: unit });
         const yr = num(tb.hp_ratio, 0), yd = num(tb.damage_resistance, 0); // module CEN-Y: 生命值高于50%时受到的物理伤害降低20%

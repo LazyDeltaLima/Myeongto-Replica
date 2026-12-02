@@ -2268,9 +2268,12 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     같은 키의 덮어쓰기 그룹 하나에 들어 큐의 첫 버프만 켜지고, 피해를 받을 때의 버프 처리(BuffContainer.OnTakeDamage)는 꺼진 버프를
     건너뛴다 → 한 번만 깎고, 하나가 떠나도 남은 쪽 것이 켜져 계속 깎는다. 재발 방지: test/content/kits_t4.test.js 「魔王 魔王残响」. S3 고무(鼓舞)는 용어 정의(ba.inspire 「同类属性取最高」)를 따르는 보이는 키트,
     HP 나눔 대상은 두 키트가 같다(`alliesInGrid`가 장치를 뺌).
-  - 정예 가비알 모듈 CEN-X 「막힌 적을 공격할 때 공격력 110%」: 누가 막든(보이는 키트는 그녀가 막은 적만) — 같은 문구의 유령상어 CEN-X
-    키트(`chess_char_2_07`)와 같게, 그 문구의 공식 템플릿(`ashlok_e_002[passive]` 등)은 `CheckBlocked`의 `_checkBlockedBySource`가 거짓
-    [추정·미조사: 가비알 자신의 특성 구현은 캐릭터 프리팹에 있어 안 읽음].
+  - 정예 가비알 모듈 CEN-X 「막힌 적을 공격할 때 공격력 110%」: 누가 막든(보이는 키트는 그녀가 막은 적만) — 유령상어 CEN-X
+    키트(`chess_char_2_07`)와 같다. 공식 클라에서 확인(2026-12-03): 모듈 부품 프리팹 `gvial2_equip_1_1~3_p1`(`[uc]equips`)이
+    버프 `gvial2_trait[e_002]`를 템플릿 `attacker_trait[e_002]`(유령상어 `ghost_trait[e_002]`와 같은 템플릿)로 그녀에게 붙이고, 그
+    템플릿은 피해 계산(ON_CALCULATE_DAMAGE)에서 대상의 `CheckBlocked`(`_checkBlockedBySource`·`_checkBlockedBySourceToken` 거짓)
+    뒤 `AtkScaleUp atk_scale` — 누가 막았는지 보지 않는다. 그녀의 피해는 모두 공격이다(S3 출혈은 자기 HP 감소). 재발 방지:
+    test/content/kits_t5.test.js 「elite modules: … ×1.1 vs blocked (号角/百炼嘉维尔)」(다른 오퍼레이터가 막은 적에도 ×1.1).
   - 예라그 S2 「마음 가는 대로」의 풀린 드론: 대상마다의 특성 상승을 이어받는 보이는 키트(숨은 키트는 드론마다 처음 배율로 다시
     시작했다 — 둘 다 근거 없는 모델이라 하나를 남김, 키트 주석의 추정 표시 그대로).
   - 나머지 차이(재능 갱신 주기, 효과 이벤트 이름)는 게임 규칙이 아니라 보이는 키트를 남김.
