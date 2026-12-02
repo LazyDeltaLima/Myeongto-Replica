@@ -4,7 +4,8 @@
 // Operator loadouts let the player pick any skill unlocked for both the normal and the elite chess (shared/protocol.js
 // loadoutOptions — exactly what room.loadout accepts). The kit loader (server/sim/content/index.js selectSkillSpec) uses, for the SELECTED skill:
 //   skills[skillId] of the kit  → 'skills'   (hand-authored per skill)
-//   kit.skill, default skill only → 'kit'     (hand-authored default)
+//   kit.skill, the skill it is written for → 'kit'  (hand-authored default: a chess kit's own chess's default skill,
+//                                              kits/home-skills.js, in every season)
 //   otherwise                    → 'generic'  (content/generic.js from the blackboard — an approximation)
 // A skill counts as covered when both its normal and its elite def get a hand-authored spec ('skills' | 'kit').
 //

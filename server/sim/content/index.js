@@ -18,8 +18,10 @@
 //   the kit receives `chess.skill` = the SELECTED skill record and `bb` = its blackboard (talents / trait / module of
 //   the selected module). Kit contract (backward compatible): `{ skill?, skills?: { [skillId]: SkillSpec }, talents,
 //   trait, install? }` — the skill spec is `skills[selectedSkillId]` when the kit authors it, else `skill` only when
-//   the selected skill is the chess's default one, else the GENERIC spec of the selected skill (its generic install,
-//   e.g. counter damage, is chained after the kit's). Talents / trait / install of the kit always apply.
+//   the selected skill is the one it is written for (a chess kit: its own chess's default skill in the default season,
+//   kits/home-skills.js, in every season; other kits: the fielded chess's default one), else the GENERIC spec of the
+//   selected skill (its generic install, e.g. counter damage, is chained after the kit's). Talents / trait / install of
+//   the kit always apply.
 //   syncUnitLoadout (called first, before the battle starts): a unit whose def lacks the loadout of its own input entry
 //   (id-only data lookups in a multi-player field; an entry without loadout fields = the default) is given its own
 //   def; summon pieces follow their owner (an inline `def` of a token entry is kept). Summons spawned AFTER the start
@@ -33,25 +35,30 @@ import { isPotential } from '../../../shared/potential.js';
 /** @import { Unit } from '../units.js' */
 /** @import { MetaRegistry } from '../../match/effectsMeta.js' */
 /**
- * A unit's Kit (the header's contract), read field by field; a normalised def, a record or a blackboard likewise.
- * @typedef {{ [key: string]: any, skill?: any, skills?: Record<string, any>, talents?: any[],
- *   install?: (battle: Battle, unit: Unit) => void, generic?: boolean }} Kit
- * @typedef {Record<string, any>} Def
+ * A unit's Kit (the header's contract) and a normalised operator / token def, read field by field. tokens.js and
+ * generic.js import both and read any field of them; they narrow with those files' own `any` clean-up.
+ * @typedef {{ [key: string]: any, skill?: any, skills?: Record<string, any>, talents?: any[], install?: (battle: Battle, unit: Unit) => void, generic?: boolean }} Kit any: tokens.js / generic.js read untyped kit fields
+ * @typedef {Record<string, any>} Def any: tokens.js / generic.js read untyped def fields
+ * A registry of kit builders (kits/index.js KitBuilder).
+ * @typedef {Readonly<Record<string, unknown>>} KitRegistry
+ * A content module, read field by field.
+ * @typedef {{ [key: string]: unknown, reserve?: unknown, install?: unknown, registerMeta?: unknown,
+ *   kits?: Record<string, unknown>, default?: Record<string, unknown> }} ContentModule
  */
 
 // Content files are loaded with guarded dynamic imports: a module that fails to load (syntax error, throwing
 // top-level code, missing file) is logged and replaced by an empty module instead of breaking the server.
-/** @param {string} path @returns {Promise<Record<string, any>>} */
+/** @param {string} path @returns {Promise<ContentModule>} */
 async function safeImport(path) {
   try {
     return await import(path);
-  } catch (/** @type {any} */ e) {
-    console.error(`[content] failed to load ${path}: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`);
+  } catch (/** @type {unknown} */ e) {
+    console.error(`[content] failed to load ${path}: ${e instanceof Error && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`);
     return {};
   }
 }
 
-const KIT_REGISTRY = await safeImport('./kits/index.js');
+const KIT_REGISTRY = /** @type {Partial<typeof import('./kits/index.js')>} */ (await safeImport('./kits/index.js'));
 const DOMAIN_NAMES = ['tokens', 'devices', 'enemies', 'bosses', 'bonds', 'garrisons', 'items', 'bands', 'choices'];
 DOMAIN_NAMES.push('local-patch'); // local patch: enemy fixes (content/local-patch.js)
 const DOMAINS = await Promise.all(DOMAIN_NAMES.map((n) => safeImport(`./${n}.js`)));
@@ -64,12 +71,12 @@ const tokens = DOMAINS[0];
 export const KITS = KIT_REGISTRY.KITS ?? Object.freeze({});
 
 /** Domain modules in install order: tokens, devices, enemies, bosses, bonds, garrisons, items, bands, choices. */
-export const MODULES = Object.freeze(DOMAIN_NAMES.map((n, i) => /** @type {[string, Record<string, any>]} */ ([n, DOMAINS[i]])));
+export const MODULES = Object.freeze(DOMAIN_NAMES.map((n, i) => /** @type {[string, ContentModule]} */ ([n, DOMAINS[i]])));
 
 /**
  * Whether `def` is a 补位 stand-in: a chess fielded with another character's body (simdata getStandIn — `standInFor` =
  * the replaced operator's charId, `charId` = the stand-in's, which differ).
- * @param {Record<string, any> | null | undefined} def
+ * @param {Def | null | undefined} def
  */
 export function isStandInDef(def) {
   return !!(def && def.standInFor && def.charId && def.charId !== def.standInFor);
@@ -78,14 +85,14 @@ export function isStandInDef(def) {
 /**
  * Whether `def` is a 自选 piece: a DIY slot fielded with a picked operator's body (simdata getDiy — `diyFor` = the slot's
  * base id, `charId` = the operator's).
- * @param {Record<string, any> | null | undefined} def
+ * @param {Def | null | undefined} def
  */
 export function isDiyDef(def) {
   return !!(def && def.diyFor && def.charId);
 }
 
 /** A def whose body is another character than its chess id names (补位 stand-in, 自选 piece): its kit is keyed by charId. */
-/** @param {Record<string, any> | null | undefined} def */
+/** @param {Def | null | undefined} def */
 const isOtherBody = (def) => isStandInDef(def) || isDiyDef(def);
 
 /**
@@ -94,11 +101,21 @@ const isOtherBody = (def) => isStandInDef(def) || isDiyDef(def);
  * names the replaced operator's kit (a DIY slot has none). Any other def: baseId (`…_a`, data/SIM.md), the exact id, or
  * the suffix-less id of DESIGN §5.6's example; failing those, the same operator's chess kit (another season's chess
  * ids, shared/seasons.js: kits/index.js kitKeyOfChar), else its 自选 kit.
- * @param {Record<string, any> | null | undefined} def @param {Record<string, any> | null | undefined} reg
+ * @param {Def | null | undefined} def @param {KitRegistry | null | undefined} reg
  */
 export function kitOf(def, reg) {
-  if (!def || !reg) return undefined;
-  if (isOtherBody(def)) return Object.prototype.hasOwnProperty.call(reg, def.charId) ? reg[def.charId] : undefined;
+  const key = kitKeyOf(def, reg);
+  return key != null && reg ? reg[key] : undefined;
+}
+
+/**
+ * The registry key kitOf resolves `def` to in `reg`, or null.
+ * @param {Def | null | undefined} def @param {KitRegistry | null | undefined} reg
+ * @returns {string | null}
+ */
+function kitKeyOf(def, reg) {
+  if (!def || !reg) return null;
+  if (isOtherBody(def)) return Object.prototype.hasOwnProperty.call(reg, def.charId) ? def.charId : null;
   const bare = String(def.baseId ?? def.id ?? '').replace(/_[ab]$/, '');
   const hit = [def.baseId, def.id, bare].find((k) => k != null && reg[k] !== undefined);
   // a chess kit is its operator's: another season's chess under the same id is mostly another operator (kits/index.js
@@ -109,14 +126,27 @@ export function kitOf(def, reg) {
   const tmpl = def.raw?.tmplId ?? def.tmplId;
   const body = typeof tmpl === 'string' && tmpl ? tmpl : def.charId;
   const other = code != null && typeof body === 'string' && body.replace(/^char_\d+_/, '') !== code;
-  if (hit !== undefined && !other) return reg[hit];
+  if (hit !== undefined && !other) return hit;
   // another season's chess id without a kit file of its operator: the same operator's chess or 自选 kit (kits/index.js kitKeyOfChar)
   const key = typeof KIT_REGISTRY.kitKeyOfChar === 'function' ? KIT_REGISTRY.kitKeyOfChar(body, def.tier) : null;
-  return key ? reg[key] : undefined;
+  return key && reg[key] !== undefined ? key : null;
+}
+
+/**
+ * The skill a chess kit's `skill` spec is written for: its own chess's default skill in the default season (kits/index.js
+ * KIT_HOME_SKILLS), or undefined for a key that is no chess kit file's (自选 / stand-in / season kits, injected kits) —
+ * their `skill` goes to the fielded chess's default skill.
+ * @param {string | null} key
+ * @returns {string | undefined}
+ */
+function homeSkillOf(key) {
+  if (key == null || typeof KIT_REGISTRY.chessKitCode !== 'function' || KIT_REGISTRY.chessKitCode(key) == null) return undefined;
+  const home = KIT_REGISTRY.KIT_HOME_SKILLS?.[key];
+  return typeof home === 'string' ? home : undefined;
 }
 
 /** The generic kit of an operator def; a stand-in's / 自选 piece's also carries the talents generic.js can apply exactly. */
-/** @param {Record<string, any>} bb @param {Def} raw @param {Def} def @returns {Kit} */
+/** @param {Record<string, unknown>} bb @param {Def} raw @param {Def} def @returns {Kit} */
 function fallbackKit(bb, raw, def) {
   const k = genericKit(bb, raw, def);
   if (!isOtherBody(def)) return k;
@@ -141,11 +171,13 @@ export function setupUnitKit(battle, unit, mode = 'full') {
   if (unit.kind !== 'op') return {};
   const injected = battle.opts && battle.opts.kits;
   if (mode === 'full' || injected) {
-    const f = kitOf(def, injected) ?? (mode === 'full' ? kitOf(def, KITS) : undefined);
+    const injectedKey = kitKeyOf(def, injected);
+    const key = injectedKey ?? (mode === 'full' ? kitKeyOf(def, KITS) : null);
+    const f = key == null ? undefined : (injectedKey != null ? injected : KITS)[key];
     if (typeof f === 'function') {
       try {
         const k = f(bb, raw, def);
-        if (k) return selectSkillSpec(k, bb, raw, def);
+        if (k) return selectSkillSpec(k, bb, raw, def, homeSkillOf(key));
       } catch (e) {
         battle._handlerError(`kit:${isOtherBody(def) ? def.charId : def.baseId}`, unit, e);
       }
@@ -160,7 +192,7 @@ function inputEntry(unit) {
   const list = unit && unit.player && unit.player.input && Array.isArray(unit.player.input.units) ? unit.player.input.units : null;
   if (!list || unit.uid == null) return null;
   const tok = unit.kind === 'token';
-  return list.find((/** @type {Record<string, any> | null} */ v) => v && v.uid === unit.uid && (v.kind === 'token') === tok) ?? null;
+  return list.find((/** @type {{ uid?: unknown, kind?: unknown } | null} */ v) => v && v.uid === unit.uid && (v.kind === 'token') === tok) ?? null;
 }
 
 /**
@@ -229,7 +261,7 @@ export function syncUnitLoadout(battle, unit) {
 }
 
 /** Id of the selected skill of an operator def (null without a skill). */
-/** @param {Record<string, any> | null | undefined} def */
+/** @param {Def | null | undefined} def */
 const selectedSkillId = (def) => def?.skill?.id ?? def?.raw?.skill?.skillId ?? null;
 
 /**
@@ -237,21 +269,32 @@ const selectedSkillId = (def) => def?.skill?.id ?? def?.raw?.skill?.skillId ?? n
  * the skill it fields is the one its chess names (S2 on one chess, S3 on another), so its kit authors each in `skills`;
  * nor for a 自选 piece (the pick chooses any of its skills).
  */
-/** @param {Record<string, any> | null | undefined} def */
+/** @param {Def | null | undefined} def */
 const skillIsDefault = (def) => !isOtherBody(def) && (!def?.loadout || def.loadout.skillIsDefault !== false);
 
 /**
- * The kit with the skill spec of the SELECTED skill (see header): `kit.skills[id]` → `kit.skill` (default skill only;
- * never for a stand-in) → the generic spec. Returns the kit itself when nothing changes; `kit.skillSource` tells which
- * one was used ('skills' | 'kit' | 'generic').
- * @param {Kit} kit hand-authored kit @param {Record<string, any>} bb @param {Def} raw @param {Def} def
+ * Whether the kit's `skill` spec is the one of the def's selected skill: a chess kit's is written for its own chess's
+ * default skill (`home`, homeSkillOf), the same skill in every season — 规程 fields 盟约's operators under other chess
+ * whose default skill may differ (卡涅利安: S3 there, S2 in 盟约), and keying it on the fielded chess's default gave
+ * 卡涅利安's S2 there the generic spec, binding on every attack. Without a `home`, the fielded chess's default skill.
+ * @param {Def | null | undefined} def @param {string | undefined} home
+ */
+const kitSkillFits = (def, home) => (home !== undefined ? !isOtherBody(def) && selectedSkillId(def) === home : skillIsDefault(def));
+
+/**
+ * The kit with the skill spec of the SELECTED skill (see header): `kit.skills[id]` → `kit.skill` (the skill it is written
+ * for — a chess kit's own chess's default skill `home`, else the fielded chess's default; never for a stand-in:
+ * kitSkillFits) → the generic spec. Returns the kit itself when nothing changes; `kit.skillSource` tells which one was
+ * used ('skills' | 'kit' | 'generic').
+ * @param {Kit} kit hand-authored kit @param {Record<string, unknown>} bb @param {Def} raw @param {Def} def
+ * @param {string} [home] the skill a chess kit's `skill` is written for (homeSkillOf)
  * @returns {Kit}
  */
-export function selectSkillSpec(kit, bb, raw, def) {
+export function selectSkillSpec(kit, bb, raw, def, home) {
   const id = selectedSkillId(def);
   const map = kit && kit.skills && typeof kit.skills === 'object' ? kit.skills : null;
   if (id && map && Object.prototype.hasOwnProperty.call(map, id)) return { ...kit, skill: map[id] ?? null, skillSource: 'skills' };
-  if (skillIsDefault(def)) return kit;
+  if (kitSkillFits(def, home)) return kit;
   const g = genericKit(bb, raw, def);
   const own = typeof kit.install === 'function' ? kit.install : null;
   const gen = typeof g.install === 'function' ? g.install : null;
@@ -265,18 +308,19 @@ export function selectSkillSpec(kit, bb, raw, def) {
 /**
  * Whether the kit of `def` has a hand-authored spec for its selected skill (tools/kit-coverage.mjs, tests): `skills`
  * entry, or the kit's `skill` for the default skill when the kit is not the generic fallback. Never throws.
- * @param {Def} def @param {Record<string, any>} [kits]
+ * @param {Def} def @param {KitRegistry} [kits]
  * @returns {'skills'|'kit'|'generic'|'none'} where the spec comes from ('none' = no kit function at all)
  */
 export function skillSpecSource(def, kits = KITS) {
-  const f = kitOf(def, kits);
+  const key = kitKeyOf(def, kits);
+  const f = key == null ? undefined : kits[key];
   if (typeof f !== 'function') return 'none';
   let k = null;
   try { k = f(def.skill?.bb ?? {}, def.raw ?? def, def); } catch { return 'generic'; }
   if (!k || k.generic) return 'generic';
   const id = selectedSkillId(def);
   if (id && k.skills && Object.prototype.hasOwnProperty.call(k.skills, id)) return 'skills';
-  return skillIsDefault(def) && k.skill !== undefined ? 'kit' : 'generic';
+  return kitSkillFits(def, homeSkillOf(key)) && k.skill !== undefined ? 'kit' : 'generic';
 }
 
 /**
@@ -318,7 +362,7 @@ export function installContent(battle, { mode = 'full', extra = null } = {}) {
 /**
  * Prep-side registration of every domain module (server boot). `data`: the season's data whose records some handlers
  * are built from (shared/seasons.js; absent: the default season's).
- * @param {MetaRegistry} registry @param {Record<string, any>} [data]
+ * @param {MetaRegistry} registry @param {Readonly<Record<string, unknown>>} [data]
  */
 export function registerAllMeta(registry, data) {
   for (const [name, mod] of MODULES) {

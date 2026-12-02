@@ -2237,6 +2237,21 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - 남은 것: 비비아나(char_4098_vvana) S1은 `ClearCharacterSp`가 모드 버프 `vvana_s_1[mode]` 쪽에 있어 `clears_sp`가 읽지 않는다 [추정·미조사: 그 버프가 시전마다 SP를 다 비우는지].
 - 재발 방지: 원인 제거 — `skill_cast.py clears_sp`가 프리팹에서 읽음; 키트의 충전 판정은 `test/sim/charge-sp-clear.test.js`.
 
+### 다른 시즌 기물의 키트 스킬 (2026-12-02, 관리자 제보)
+- **규칙**: 기물 키트(`kits/ops/chess_char_*.js`)의 `skill` 칸은 그 키트가 쓰인 기물(맹약 하반기 기본 시즌)의 기본 스킬용이고, 어느
+  시즌에서든 그 스킬에만 쓴다. 같은 오퍼레이터의 스킬 로직은 시즌마다 같다(관리자 제보 「기물의 스킬 로직은 어느 시즌에서든지 동일해야」).
+- **구현**: `tools/build-data.mjs writeKitHomeSkills`가 기본 시즌 빌드 때 `server/sim/content/kits/home-skills.js`(기물 id → 기본 스킬
+  id)를 쓴다 — 시즌 데이터는 `data/chess.json`을 갈아 끼우고 브라우저도 그 시즌 파일만 받으므로 모듈로 둔다. `content/index.js
+  selectSkillSpec`은 키트 파일의 키(`chessKitCode`)로 찾은 키트면 그 표의 스킬일 때만 `skill`을 쓰고, 그 밖의 키트(선발·보충·시즌 키트,
+  시험이 넣은 키트)는 전처럼 지금 기물의 기본 스킬일 때 쓴다.
+- **옛 동작**: `skill`을 「지금 기물의 기본 스킬」에 붙여, 규정이 다른 기본 스킬의 기물로 내는 오퍼레이터는 맹약 기본 스킬을 고르면
+  범용 사양으로 돌았다 — 카넬리안(char_426_billro, 규정 `chess_char_3_02_a`, 기본 S3)의 S2 「모래속박 족쇄」가 범용 사양의
+  `attack@root`로 충전과 상관없이 매 공격 속박했고 키트의 정지도 겹쳐 걸렸다. 같은 꼴: 에스텔 S2·스펙터 S2·그라벨 S2·스와이어 S2·
+  스카디 S3·파투스 S3·사리아 S2·시 S1·실버애쉬 더 레인프로스트 S2·마운틴 S2.
+- 남은 것: 규정 님프(char_4146_nymph, `chess_char_6_10_a`)는 맹약의 숨은 쌍둥이와 id가 같아 S2만 쓴 그 키트로 싸워 S1·S3이 범용이다
+  (기본 스킬은 두 시즌 다 S2라 이 규칙 밖, 관리자 메모에 남김).
+- 재발 방지: 원인 제거 — 기본 시즌 표를 생성기가 씀; 두 시즌이 같은 스킬에 같은 종류의 사양을 주는지는 `test/sim/kit-home-skill.test.js`.
+
 ### 보스 포털 (결정 3)
 - **규칙**: APPEAR가 없는 네 경로(act1autochess_h07_02 #4, act1autochess_h08_02 #5·#9, act2autochess_h07_05 #6)는 데이터 그대로 —
   DISAPPEAR → WAIT 3 → MOVE … 를 숨은 채로 가고, 경로 끝은 다른 경로 끝과 같다(누수). 숨은 적에는 우리 `portalPickup`(입구 끝 → 출구 3 s)도 적용하지 않는다.

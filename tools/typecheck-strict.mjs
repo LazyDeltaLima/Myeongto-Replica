@@ -58,6 +58,7 @@ const ANY_FREE = [
   'server/sim/content/bonds/nation',
   'server/sim/content/enemies',
   'server/sim/content/items/effects',
+  'server/sim/content/kits',
 ];
 
 /** Type-position `any` of a source file, as [line, text] pairs: AnyKeyword nodes, JSDoc types included.
