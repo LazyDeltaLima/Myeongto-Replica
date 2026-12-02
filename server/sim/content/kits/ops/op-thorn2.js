@@ -376,10 +376,15 @@ export default {
           battle.on('deploy', (c) => {
             if (c.unit !== unit || c.move) return;
             if (special) landing = farthestForward(battle, unit);
+            // the special unit thrown to its tile (projectile_chr_thorn2_e003_s1 / _s2 / _s3 by her skill, drawn by
+            // render/fx/kitofficial.js 'thorn2Extra')
+            if (landing) battle.fx('thorn2Extra', { x: landing.x, y: landing.y, id: unit.id });
             // Talent/2 global_ally `_passiveBuffs` thorn2_t_2[audio]: its PlayAudio thorn2_t_2_start as the talent attaches
             battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'thorn2:t2' });
             const R = battle.rect, cells = [];
-            for (let r = R.r0; r <= R.r1; r++) for (let cc = R.c0; cc <= R.c1; cc++) if (straightRun(battle, r, cc) >= cnt) cells.push([cc, r]);
+            // (+ the special unit's tile and the 8 around it: the talent's tile aura takes them as its extra tiles —
+            // `ChoseTileDatas.extraTiles`, `CharacterSharedTileAuraAbility._RefreshExtraTileEffects`, names only)
+            for (let r = R.r0; r <= R.r1; r++) for (let cc = R.c0; cc <= R.c1; cc++) if (doubled(r, cc)) cells.push([cc, r]);
             if (cells.length) battle.fx('roadTiles', { x: unit.x, y: unit.y, id: unit.id, cells });
           }, { owner: unit });
           whileOn(battle, unit, AURA_IV, () => {

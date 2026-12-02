@@ -3224,8 +3224,8 @@
         "enemy_9027_acfnca": [1,0,0,0,0]
       },
       "hooks": [1,166,6900,1496,1496,8961,10594,14483,26,146,174,171,52,30357,54,59,123,110,1,34,0,109,0],
-      "events": {"atk":1564,"bounty":2,"castHit":15,"deploy":41,"die":36,"dmg":10577,"engage":21,"face":67,"fx":1171,"heal":282,"leak":110,"skill":345,"spawn":152,"status":678,"swing":1515,"tplfx":32},
-      "fx": {"aoe":15,"burst":109,"copy":1,"ember":2,"enemyShot":3,"explode":11,"expose":10,"heal":3,"kitHit":1,"liberate":29,"manifoldDown":1,"manifoldUp":2,"meltdown":100,"phase":15,"roadTiles":1,"shield":6,"sp":17,"split":9,"stacks":12,"talent":1,"wanted":92,"zone":731},
+      "events": {"atk":1564,"bounty":2,"castHit":15,"deploy":41,"die":36,"dmg":10577,"engage":21,"face":67,"fx":1172,"heal":282,"leak":110,"skill":345,"spawn":152,"status":678,"swing":1515,"tplfx":32},
+      "fx": {"aoe":15,"burst":109,"copy":1,"ember":2,"enemyShot":3,"explode":11,"expose":10,"heal":3,"kitHit":1,"liberate":29,"manifoldDown":1,"manifoldUp":2,"meltdown":100,"phase":15,"roadTiles":1,"shield":6,"sp":17,"split":9,"stacks":12,"talent":1,"thorn2Extra":1,"wanted":92,"zone":731},
       "snaps": "a6822bc7 0904b2c3 b425c586 a4b833c6 220b5e69 0a7be375 8ed7647b 6cbabef5 f65b97a7 0076e4a9 150ceb7f 81d230f6 99cd9b96 aa5ede6b 5e09a436 88179b47 1bcd7d93 7b4fb3c5 3e65e2b6 90934651 c7764875 a8af150c 3210a77b"
     },
     "roster-047": {

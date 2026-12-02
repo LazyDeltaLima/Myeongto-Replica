@@ -2646,6 +2646,13 @@
   - 引星棘刺 T2 视界: Talent/2 `tiles_ally`(CharacterSharedTileAuraAbility, `_showEffectWhenAttach`)가 배치 카드가 고른 칸(`ChoseTileDatas` 가로·세로 줄)마다
     `thorn2_buff`를 그녀가 떠날 때까지 — 시뮬 `'roadTiles'` { cells }(배치 때 한 번; 6칸 이상 직선 도로 칸 [추정: 카드가 고른 줄 = 이 칸들]). 클라는
     `_effectInterval` 0.06 s 간격으로 깔지만 여기선 한꺼번에.
+    2026-12-03: ALC-Y 2·3단계(규정)의 특수 연금 유닛 칸과 둘레 8칸도 `cells`에 든다(시뮬 판정 `doubled`와 같은 칸 — `ChoseTileDatas.extraTiles`·
+    `_RefreshExtraTileEffects`는 이름만 읽음). 유닛 자체는 시뮬 `'thorn2Extra'`(배치 때, 그 칸): 투사체 `projectile_chr_thorn2_e003_s1`~`_s3`(그녀가 고른
+    스킬 번호, `Thorn2ExtraProjectile`) — `AdvancedMovement` `_moveType` 1·`_speed` 10이라 꼬리 `thorn2_attack_trail`을 초당 10칸으로 날리고(닿으면 지움,
+    `_clearMainEffectWhenReached`), `_onlyReachedInTime` 0.5라 0.5초에 `_effectsWhenReached` `thorn2_token_01_buff`~`03_buff`를 그 칸에, 그녀가 떠날 때까지
+    (`_lifeTimeType` INFINITY·`_managedBySource`; 다음 배치의 `RetireThorn2ExtraProjectile`은 그녀가 떠난 뒤라 따로 없음). 착지 이펙트 셋은 EN 클라에 없어
+    CN 2.8.01에서 추출(색인 `sources` `client: cn`). 칸 9개를 유닛이 닿기 전 배치 순간부터 까는 것은 시뮬 판정의 짐작(diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」)을
+    따른 것. 재발 방지: `test/render/kit-event-fx.test.js`, `test/content/modules_2801.test.js`. [화면 미확인]
   - 凛御银灰 S1 屏障 카드 `svash2_s_1[build]`: 템플릿 `shield`(BlockDamage `_useDynamicVar`)를 덱 블랙보드 `effect` `svash2_skill_01_shieldHit_01`로 —
     통째로 막는 타격마다 그 이펙트(시뮬 `blockFx`, `fxgame.js BLOCK_FX`).
   - 확인: 키트 시험 여섯(余·休谟斯·忍冬·引星棘刺·凛御银灰·百炼嘉维尔), `status-buff-fx`·`kit-event-fx` 새 시험, `fx-bindings` KNOWN 둘·`UNPLAYED` 둘 지움,

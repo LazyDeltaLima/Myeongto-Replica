@@ -146,11 +146,26 @@ test('引星棘刺 ALC-Y stage 3 (规程): 视界 throws a special unit on the f
     h.step();
     h.run(1);
     const aspd = allies.map((_, i) => h.unit(10 + i).findBuff('thorn2:vision')?.mods?.aspd);
+    const fx = h.eventsOf('fx');
+    const extra = fx.filter((e) => e[1] === 'thorn2Extra').map((e) => [e[2], e[3], e[4].id]);
+    const cells = fx.filter((e) => e[1] === 'roadTiles').flatMap((e) => e[4].cells).map(([x, y]) => `${x},${y}`);
     done(h);
-    return { aspd };
+    return { aspd, extra, cells };
   };
   const act3 = run('act3autochess', THORN_ACT3, 'uniequip_003_thorn2');
   assert.deepEqual(act3.aspd, [20, 20, 20, 10], 'stage 3: +10, doubled around the unit on (11,2)');
-  assert.deepEqual(run('act3autochess', THORN_ACT3, 'uniequip_002_thorn2').aspd, [5, 5, 5, 5], 'ALC-X: no special unit');
-  assert.deepEqual(run(null, THORN, 'uniequip_003_thorn2').aspd, [5, 5, 5, 5], 'stage 1: 视界 unchanged, no special unit');
+  // the special unit drawn (render/fx/kitofficial.js 'thorn2Extra': projectile_chr_thorn2_e003_s*), once, to its tile; the
+  // talent's tile effect (thorn2_buff, 'roadTiles') also on its tile and the 8 around it
+  assert.deepEqual(act3.extra, [[2, 11, 1]], 'one thorn2Extra from her (uid 1) to (11,2): x = col, y = row');
+  const around = [10, 11, 12].flatMap((r) => [1, 2, 3].map((c) => `${c},${r}`));
+  assert.deepEqual(around.filter((k) => !act3.cells.includes(k)), [], 'roadTiles holds the 9 tiles around the unit');
+  assert.equal(new Set(act3.cells).size, act3.cells.length, 'no tile twice');
+  for (const [season, chessId, moduleId, why] of [['act3autochess', THORN_ACT3, 'uniequip_002_thorn2', 'ALC-X'], [null, THORN, 'uniequip_003_thorn2', 'stage 1']]) {
+    const r = run(season, chessId, moduleId);
+    assert.deepEqual(r.aspd, [5, 5, 5, 5], `${why}: no special unit`);
+    assert.deepEqual(r.extra, [], `${why}: none drawn`);
+    // the straight-road tiles alone: the special unit's adds only tiles of the 9
+    const added = act3.cells.filter((k) => !r.cells.includes(k));
+    assert.ok(r.cells.every((k) => act3.cells.includes(k)) && added.length > 0 && added.every((k) => around.includes(k)), `${why}: ${added}`);
+  }
 });

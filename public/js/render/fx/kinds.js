@@ -91,6 +91,7 @@ export const FX_KINDS = Object.freeze({
   // (render/fxgame.js bindTiles); nothing in the fallback
   tileBind: { a: 'none', c: 0x8a5cff },
   roadTiles: { a: 'none', c: 0x9fd8ff }, // 引星棘刺 T2's straight-road tiles (render/fx/kitofficial.js; nothing in the fallback)
+  thorn2Extra: { a: 'none', c: 0x9fd8ff }, // 引星棘刺 ALC-Y's special alchemy unit (render/fx/kitofficial.js; nothing in the fallback)
   seaArea: { a: 'none', c: 0x9fd8ff }, // 引星棘刺 S3's area line (render/fx/kitofficial.js; the fallback has the 'zone' rings)
   // 予愿安洁莉娜 S3's flight on / off (sim kit op-aglna2.js): her body flies there itself — render/fxgame.js plays the official
   // trail, nothing in the fallback

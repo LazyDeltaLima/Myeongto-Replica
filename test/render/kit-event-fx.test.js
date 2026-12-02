@@ -744,6 +744,17 @@ test('kitOfficialPlan (묶음 S11, 2026-10-24): 余\'s teleport and burns, 百�
   ]);
 });
 
+test('引星棘刺 ALC-Y stages 2 / 3 (2026-12-03): the special alchemy unit — projectile_chr_thorn2_e003_s<skill> flown at 10 tiles / s, its reach effect from 0.5 s on its tile until she leaves', () => {
+  for (const skill of [0, 1, 2]) {
+    assert.deepEqual(kitOfficialPlan('thorn2Extra', { id: 1 }, 'thorn2', { skill }).play, [
+      { n: 'thorn2_attack_trail', fly: 10 },
+      { n: `thorn2_token_0${skill + 1}_buff`, on: 'point', life: 'deployed', after: 0.5 },
+    ], `S${skill + 1}`);
+  }
+  assert.deepEqual(KIT_OFFICIAL.thorn2Extra.thorn2.src, ['projectile_chr_thorn2_e003_s1', 'projectile_chr_thorn2_e003_s2', 'projectile_chr_thorn2_e003_s3']);
+  assert.equal(fxSpec('thorn2Extra').a, 'none', 'no stand-in');
+});
+
 test('引星棘刺 S3 (2026-11-19): the area\'s line (Thorn2S3Renderer thorn2_skill_03_line) through the hull as it reaches — looped from three points, none for one; the thrown unit\'s reach effects for its own 0.5 s', () => {
   assert.deepEqual(kitOfficialPlan('seaArea', { id: 1, pts: [[4, 9], [7, 10], [4, 12]], delay: 0.5, duration: 19 }, 'thorn2').play, [
     { n: 'thorn2_skill_03_line', path: 'pts', loop: true, after: 0.5, life: 19 },

@@ -70,6 +70,8 @@ import { whenPlays } from './conds.js';
 /** @param {string} n @param {string} [on] */
 const once = (n, on = 'op') => ({ n, on, life: 'once' });
 const CRAB_SPEED = 10;   // kits/ops/op-ironmn.js CRAB_SPEED: the sim's shot lands then
+/** 引星棘刺's special alchemy unit (projectile_chr_thorn2_e003_s*): AdvancedMovement `_speed` (tiles / s) and `_onlyReachedInTime` (s). */
+const THORN2_EXTRA_SPEED = 10, THORN2_EXTRA_REACH = 0.5;
 /** @type {Readonly<Record<string, string>>} */
 const CRAB_START = Object.freeze({ UP: 'token_ironmn_pile3_skill_03_start_up', DOWN: 'token_ironmn_pile3_skill_03_start_down' });
 /** 余's 灼燃损伤 moments (the sim's 'dmg' 9th field). */
@@ -961,6 +963,17 @@ export const KIT_OFFICIAL = {
   roadTiles: {
     thorn2: cite('char_1039_thorn2/Others/Talent/2/tiles_ally', (o) => ({ play: (Array.isArray(o.cells) ? o.cells : [])
       .map(([x, y]) => ({ n: 'thorn2_buff', on: 'point', at: [x, y], slot: `road${x},${y}` })) })),
+  },
+  // 引星棘刺 ALC-Y stages 2 / 3 (2026-12-03, official client: the module's thorn2_e_003_deploy): the special alchemy unit she
+  // throws as she deploys — projectile_chr_thorn2_e003_s1 / _s2 / _s3 by her skill (Thorn2ExtraProjectile, AdvancedMovement
+  // TRACE_TARGET_WITH_SPEED `_speed` 10, reached by time `_onlyReachedInTime` 0.5): its `_mainEffect` thorn2_attack_trail flown
+  // from her to the event's point (cleared as it reaches), then its `_effectsWhenReached` thorn2_token_0N_buff on that tile
+  // until she leaves (lifetime INFINITY, `_managedBySource`; her next deployment retires it — she has left by then).
+  thorn2Extra: {
+    thorn2: cite(['projectile_chr_thorn2_e003_s1', 'projectile_chr_thorn2_e003_s2', 'projectile_chr_thorn2_e003_s3'], (o, c) => ({ play: [
+      { n: 'thorn2_attack_trail', fly: THORN2_EXTRA_SPEED },
+      { n: `thorn2_token_0${Math.min(2, Math.max(0, c.skill)) + 1}_buff`, on: 'point', life: 'deployed', after: THORN2_EXTRA_REACH },
+    ] })),
   },
   // 引星棘刺 S3's area (2026-11-19, official client: projectile_chr_thorn2_s3_polygon's Thorn2S3Renderer): its `_mainEffect`
   // thorn2_skill_03_line made under the projectile, every LineRenderer set once the area reaches (OnProjectileReached /
