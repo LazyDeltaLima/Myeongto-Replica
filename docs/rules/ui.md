@@ -2236,6 +2236,16 @@ upstream v0.2.4 → 0.3.1 사이 버그 수정 커밋 중 우리에게도 있던
 - 테스트 `test/ui/loadout.test.js` 「LOADOUT_DEFAULT_DEVIATIONS」, `test/match/loadout.test.js`, `test/sim/loadout.test.js`(로비 기본 = 기록 기본, 이 표만 예외).
   재발 방지: `test/ui/loadout.test.js` 「LOADOUT_DEFAULT_DEVIATIONS across seasons」(모든 시즌의 기물을 훑어 항목이 제 오퍼레이터에만 붙는지, 쓰이지 않는 항목이 없는지).
 
+## 아직 키트가 읽지 않는 모듈 (관리자 요청 2026-12-02, 임시)
+- 2026-12-02 공식 표 갱신(클라 2.8.01)으로 정예 르무엔(`uniequip_003_lemuen`)과 정예 쏜즈 더 로드스타(`uniequip_003_thorn2`)에 새 모듈이
+  하나씩 생겨 두 시즌 오퍼레이터 구성의 모듈 선택지에 나타났지만, 그 기물 키트(`chess_char_6_01-lemuen.js`·`chess_char_5_15-thorn2.js`)는 아직
+  이 모듈을 읽지 않아 골라도 전투에서 달라지는 것이 없다. 그래서 화면에서만 빼 둔다: `public/js/ui/loadoutModel.js MODULES_PENDING_KIT`(id 목록
+  한 곳)를 목록 보기·카드 보기의 빠른 설정·상세의 모듈 칸이 모두 거치고(`chessOptions`·`effectiveChoice`·`setChoice`), 이미 저장된 그 선택은
+  기본 모듈로 열리며 서버로 보내지 않는다(`sanitizeEntries`). 「고를 수 없음」 꼴을 새로 그리지 않고 선택지에서 뺀 것은 모듈 칸에 비활성 표시가
+  따로 없어서다. 서버 검증(`shared/protocol.js loadoutOptions`·`checkLoadout`)은 그대로 받아 준다 — AI 팀원은 구성을 보내지 않아 늘 기본 모듈이다.
+- 키트가 그 모듈을 읽게 되는 커밋에서 목록의 id를 지운다. 재발 방지: `test/ui/loadout.test.js` 「MODULES_PENDING_KIT」(두 시즌의 모든 기물을 훑어
+  목록의 모듈이 화면 선택지에 없고 저장·전송되지 않으며 서버는 여전히 받는지; 키트 파일이 그 id를 적으면 목록에서 지우라고 실패).
+
 ## 채팅 메시지 시각 (2026-11-21)
 
 - 대기실과 경기 중 채팅 패널에서 각 메시지 오른쪽에 서버가 기록한 메시지 시각 기준의 경과 시간을 표시한다. 30분이 지나면 보낸 시각으로 바뀐다.

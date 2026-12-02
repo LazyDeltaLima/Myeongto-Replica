@@ -15,7 +15,7 @@ import {
   parseStored, toStored, chessOptions, effectiveChoice, setChoice, resetChoice, sanitizeEntries, rosterOf, filterRoster,
   changedCount, moduleBadge, attrRows, skillTags, skillLabel, selectedSkill, selectedModule, recordsOf,
   exportPayload, serializeExport, parseImport, LOADOUT_EXPORT_KIND, LOADOUT_VERSION, LOADOUT_IMPORT_MAX_BYTES,
-  encodeLoadoutCode, expandLoadoutCode,
+  encodeLoadoutCode, expandLoadoutCode, MODULES_PENDING_KIT,
 } from '../../public/js/ui/loadoutModel.js';
 import { installLoadoutSync, flushLoadoutSync, SYNC_DEBOUNCE_MS, RETRY_MS, applyLoadoutEntries, setEntries, loadoutStore, openLoadout, closeLoadout } from '../../public/js/ui/loadoutSync.js';
 import { createStore } from '../../public/js/store.js';
@@ -198,6 +198,35 @@ test('choices: set / reset keep only non-default entries; effectiveChoice falls 
   assert.deepEqual(e, { [INSIDE]: { skill: 0 } });
   // stale entries resolve to the defaults
   assert.deepEqual(effectiveChoice({ [INSIDE]: { skill: 9, module: 'gone' } }, IB, IG), { skill: 1, module: 'uniequip_002_inside', changed: false });
+});
+
+test('MODULES_PENDING_KIT: the screens neither offer nor send a module its kit does not read yet; the server still accepts it', () => {
+  const kits = path.join(ROOT, 'server/sim/content/kits/ops');
+  const kitText = readdirSync(kits).map((f) => readFileSync(path.join(kits, f), 'utf8')).join('\n');
+  for (const id of MODULES_PENDING_KIT) {
+    assert.ok(!kitText.includes(id), `a kit now reads ${id}: delete it from MODULES_PENDING_KIT (public/js/ui/loadoutModel.js; docs/rules/ui.md 「아직 키트가 읽지 않는 모듈」)`);
+  }
+  let seen = 0;
+  for (const file of ['data/chess.json', 'data/seasons/act3autochess/chess.json']) {
+    const chess = JSON.parse(readFileSync(path.join(ROOT, file), 'utf8'));
+    const getS = (/** @type {string} */ id) => (Object.hasOwn(chess, id) ? chess[id] : null);
+    for (const base of rosterOf(Object.values(chess))) {
+      const golden = getS(base.goldenId);
+      const pending = (golden?.modules ?? []).map((m) => m.uniEquipId).filter((id) => MODULES_PENDING_KIT.has(id));
+      if (!pending.length) continue;
+      const id = pending[0];
+      seen++;
+      assert.ok(loadoutOptions(base, golden).modules.includes(id), `${file} ${base.chessId}: the server still offers ${id}`);
+      const o = chessOptions(base, golden);
+      assert.ok(!o.moduleOptions.some((x) => x.id === id) && !o.modules.includes(id), `${file} ${base.chessId}: ${id} is not offered`);
+      assert.ok(o.moduleOptions.length >= 2 && o.moduleOptions.some((x) => x.isDefault), `${file} ${base.chessId}: the default and 不装备 stay`);
+      assert.deepEqual(setChoice({}, base, golden, { module: id }), {}, 'picking it changes nothing');
+      assert.equal(effectiveChoice({ [base.chessId]: { module: id } }, base, golden).module, o.defaultModule, 'a stored pick falls back to the default');
+      const other = o.skills.find((i) => i !== o.defaultSkill);
+      assert.deepEqual(sanitizeEntries({ [base.chessId]: { skill: other, module: id } }, getS), { [base.chessId]: { skill: other } }, 'a stored pick is not sent');
+    }
+  }
+  assert.ok(seen >= 2 * MODULES_PENDING_KIT.size, `every pending module was met in both seasons (${seen})`);
 });
 
 test('sanitizeEntries: drops unknown chess / illegal parts one by one, and the result always passes checkLoadout', () => {
