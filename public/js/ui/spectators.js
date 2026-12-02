@@ -61,7 +61,17 @@ function usePlate(open) {
 }
 
 /** @param {unknown} roster */
-const seatsOf = (roster) => (Array.isArray(roster) ? roster : []).filter((s) => s && typeof s.playerId === 'string');
+const seatsOf = (roster) => /** @type {SpectatorSeat[]} */ ((Array.isArray(roster) ? roster : []).filter((s) => s && typeof s.playerId === 'string'));
+
+/** @typedef {{ playerId: string, name?: string, connected?: boolean, reserved?: number }} SpectatorSeat one room.state.spectators row */
+
+/** The roster in the order the window shows it: the seat reservations first, in the order they will be seated (room.state
+ * `reserved`, 1 = first), then the others as the server lists them (the waiting room's 预约 n, screens/room.js).
+ * @param {SpectatorSeat[]} seats @returns {SpectatorSeat[]} */
+export function rosterOrder(seats) {
+  const rank = (/** @type {SpectatorSeat} */ s) => (s.reserved && Number.isInteger(s.reserved) && s.reserved > 0 ? s.reserved : Infinity);
+  return seats.map((s, i) => ({ s, i })).sort((a, b) => (rank(a.s) === rank(b.s) ? a.i - b.i : rank(a.s) - rank(b.s))).map((x) => x.s);
+}
 
 /** How many spectator seats the room has (room.state.spectators, well-formed rows only): a number, so the top bar that
  * reads it redraws only when it changes. @param {any} room @returns {number} */
@@ -75,7 +85,8 @@ export function spectatorCount(room) { return seatsOf(room?.spectators).length; 
 export function Spectators() {
   useLang();
   const roster = useStore((s) => s.room?.spectators);
-  const list = useMemo(() => seatsOf(roster), [roster]);
+  const list = useMemo(() => rosterOrder(seatsOf(roster)), [roster]);
+  const reserved = list.filter((s) => s.reserved).length;
   const [open, setOpen] = useState(false);
   const root = useRef(/** @type {HTMLElement | null} */ (null));
   const button = useRef(/** @type {HTMLButtonElement | null} */ (null));
@@ -108,13 +119,14 @@ export function Spectators() {
     </button>
     ${open ? html`<section id="match-spectators" class="buffs__dlg brackets spectators__dialog" role="dialog" aria-label=${t('观战席名单')}
       style=${bg ? `--buff-bg:url("${bg}")` : undefined}>
-      <header class="edrawer__top spectators__head"><h3>${t('观战者')} <b class="num">${list.length}</b><${MicroLabel}>SPECTATORS</${MicroLabel}></h3>
+      <header class="edrawer__top spectators__head"><h3>${t('观战者')} <b class="num">${list.length}</b>${reserved ? html`<span class="specbar__res" data-testid="spectators-reserved">${t('预约 {n} 人', { n: reserved })}</span>` : null}<${MicroLabel}>SPECTATORS</${MicroLabel}></h3>
         <button type="button" class="edrawer__close" aria-label=${t('关闭')} data-testid="spectators-close" onClick=${close}><${Icon} name="close" /></button>
       </header>
       <ul class="buffs__list spectators__list">${list.map((s) => html`<li key=${s.playerId}
         class=${`buffs__row spectators__row${s.connected === false ? ' is-offline' : ''}`} data-player-id=${s.playerId}>
         <span class="spectators__person"><${Icon} name=${s.connected === false ? 'wifiOff' : 'user'} /></span>
         <span class="buffs__name spectators__name">${s.name || t('博士')}</span>
+        ${s.reserved ? html`<span class="specbar__res num spectators__res" title=${t('模拟结束或重新开始时，有空位就自动入座')}>${t('预约 {n}', { n: s.reserved })}</span>` : null}
       </li>`)}</ul>
     </section>` : null}
   </div>`;

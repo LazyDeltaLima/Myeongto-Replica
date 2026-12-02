@@ -432,13 +432,18 @@
 .spectators__head h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: .08rem; margin: 0; font-size: max(.18rem, 14px); letter-spacing: .06em; }
 .spectators__head h3 b { color: var(--mint-400); font-size: max(.16rem, 12px); }
 .spectators__head .micro { font-size: max(.08rem, 8px); }
+/* touch: the ✕'s 44 px area (css/devices.css) reaches 10 px past its box, and the window's top edge clips it */
+.sp-coarse .spectators .spectators__head { padding-block: 10px; }
 .spectators .edrawer__close { flex: none; margin: 0; min-width: 25px; min-height: 25px; }
 .spectators__list { max-height: calc(4 * var(--spectator-row)); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
-.spectators .spectators__row { grid-template-columns: max(.26rem, 22px) minmax(0, 1fr); align-items: center; gap: .1rem; height: var(--spectator-row); min-height: var(--spectator-row); padding: 2px max(.12rem, 9px); }
+.spectators .spectators__row { grid-template-columns: max(.26rem, 22px) minmax(0, 1fr) auto; align-items: center; gap: .1rem; min-height: var(--spectator-row); padding: 2px max(.12rem, 9px); }
 .spectators__person { display: grid; place-items: center; width: max(.25rem, 20px); height: max(.25rem, 20px); border: 1px solid var(--line-2); background: rgba(255, 255, 255, .035); color: var(--text-lo); }
 .spectators__person .icon { width: 65%; height: 65%; }
-.spectators .spectators__name { min-width: 0; font-size: max(.15rem, 12px); line-height: 1.25; overflow-wrap: anywhere; }
+.spectators .spectators__name { min-width: 0; padding: 1px 0; /* a two-line name's glyphs overhang its line boxes: room, so its own box does not clip them */ font-size: max(.15rem, 12px); line-height: 1.25; overflow-wrap: anywhere; }
 .spectators__row.is-offline { opacity: .55; }
+/* the reservation (the waiting room's .specbar__res, amber): the head's count after the number, a row's place at its end */
+.spectators__head h3 .specbar__res { font-size: max(.13rem, 11px); font-weight: 400; letter-spacing: 0; }
+.spectators .spectators__res { font-size: max(.13rem, 11px); }
 /* phones in landscape: the bar narrows to leave the button its room before the clock — only while it shows */
 @media (max-width: 720px) and (orientation: landscape) {
   .gm.has-hud-art .gtop .gtop__center.has-spectators { width: min(calc(var(--u) * 692), calc(100vw - 324px)); }
