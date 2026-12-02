@@ -339,10 +339,21 @@
     마운틴 평타 `attack.1–3`(자식 1은 뱅크 없음 → 그 공격은 무음), 플레임테일 `attack.2/3`(조사 때 「모드 번호와 안 맞는 뱅크」였던 것) 등.
   - 연타 공격(`MultiMeleeAttack`)은 ON/HIT 신호 끝에 회차(`_addSpellCntToAllSignalId`/`…LastSignalId`/`…AllHitSignalId`, 0부터):
     첸 더 던스트릭 S1 HIT `attack.1.0`/`.1.1`.
-  - 시점: START = 휘두름 시작(`AbilityStandard.OnCastStart`), ON = 공격 판정 순간(주문마다 한 번, 대상마다가 아님), HIT = 대상마다,
+  - 시점: START = 휘두름 시작(`AbilityStandard.OnCastStart`), ON = 공격 판정 순간(주문마다 한 번, 대상마다가 아님), HIT = 같은 판정 순간에
+    시전 대상마다(`AbilityStandard.OnCastOnTarget`이 맨 앞에서 낸다),
     투사체는 BORN = 발사(판정 순간), HIT·REACH = 착탄. 미들웨어는 이름이 맞는 뱅크를 모두 낸다(위 「START·ON·HIT」). 뱅크에 파일이 여럿이면
-    가중 무작위 하나(`SoundFXBank._GenerateWeightedRandomSound` — 빈 에셋 몫은 무음), 소리마다 `delay / Time.timeScale` 뒤에 시작(`SoundFXBank.Play`
-).
+    가중 무작위 하나(`SoundFXBank._GenerateWeightedRandomSound` — 빈 에셋 몫은 무음), 소리마다 `delay / Time.timeScale` 뒤에 시작(`SoundFXBank.Play`).
+    - 원거리 능력의 HIT도 쏠 때다 (2026-12-02, 공식 클라에서 확인): `RangedAttack`·`RangedHeal` 계열(`MultiRangedAttack`·충전·깔때기 공격 등)은
+      기반 `OnCastOnTarget`을 부른 뒤 투사체를 만들고, 착탄(`Projectile.OnHitTarget`)은 투사체 자기 `ON_PROJECTILE_HIT`만 낸다 — 능력 HIT는 시전 대상
+      자리에서 쏘는 순간 한 번, 투사체가 맞힌 스플래시 대상에는 없고, 대상이 그사이 죽어도 이미 났다. `MultiRangedAttack`이
+      `_castToFirstRoundTargetLocationsAtProjectileBirth`면 둘째 주문부터 HIT가 없다(로즈몬티스 S1). 근접 스플래시(`MeleeAttackWithSplashDmg`)는
+      주 대상·스플래시 대상 모두 HIT. `AroundTargetRangedAttack`(시빌라이트 에테르나, 리드 더 플레임 섀도우 S2)·`Whitw2Skill3FunnelRangedAttack`(라플란드 더
+      데카덴차 S3)·칸 시전(`CastOnTileAbility` 계열)·투사체 시전(`CastOnProjectileAbility`)은 `OnCastOnTarget`을 부르지 않아 능력 HIT가 없다(이 모드에 그런
+      HIT 뱅크도 없음). 신호를 바꾸는 재정의는 `MultiMeleeAttack.DoEmitAudioSignalForHit`(회차)뿐이다.
+      우리는 아직 다르다: 원거리 능력의 HIT를 착탄('d' — 스플래시 대상에도)에, 시전형 스킬의 것을 스킬 피해(`kd`의 첫 소리)에 낸다 — 이 모드에서 37 뱅크
+      (메테오·이스티나·안젤리나·그레이·그레이스롯·공학용 저수포·포덴코·아르케토·미니멀리스트·레코드키퍼의 공격, 블루포이즌·프로스트리프·실버애쉬·
+      그레이스롯·로즈몬티스·아르케토·레코드키퍼 S1, 메테오 S2·위디 S3·아르케토 S2·데겐블레허 S3, 적 아츠 마스터·'폼페이'·래트킹·'거대하고 못생긴 것'·
+      제국 아틸러리 타게티어·제셀톤 윌리엄스·'즈자이'·부유의 표류체·메마른 씨앗). 근접·치료·시전 즉시 능력은 피해가 그 순간이라 같다. 맞추는 작업이 남음.
 - 추출: `tools/local-extract/char_audio.py` → `tools/assets/local-char-audio.json`(커밋, 오퍼레이터·소환물·적 396종: 모드별 `sig`, 공격 능력 묶음 `ab`,
   능력·자식별 투사체, 스킬 프리팹 투사체 `skillProj`, 적 `Skills/<이름>`의 투사체). 클라 업데이트 때 다시 실행(약 20초, PersistentData 먼저).
 - 생성: `tools/assets/skill-mode-sfx.mjs soundSet` → 매니페스트 `sfx.units[id].cues`/`sel`(Default)과 `modes[스킬].cues`/`sel`:
