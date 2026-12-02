@@ -218,8 +218,10 @@
 //     room forgets it. room.nudge { seat, playerId } (host, before the match): the confirmed player as room.kick, a
 //     connected human who is not the host and whose page has been hidden `awayMs` (ROOM_AWAY_MS) — ready or not —, at most
 //     once per `nudgeCooldownMs` (NUDGE_COOLDOWN_MS) per Doctor (ERR.RATE; room.state seats[].nudgeUntil, server time);
-//     the Doctor alone gets room.nudged { by: the host's name }. Neither is handed over on a deploy (the pages report
-//     again to the new server).
+//     the Doctor alone gets room.nudged { by: the host's name }. A spectator whose page is hidden when fillReservedSeats
+//     seats it gets room.nudged { reason: 'seated' } (maintainer decision 2026-12-02: the reservation is the consent to
+//     it — no host, no cooldown, not gated by the page's call setting); the page alerts it only while hidden. Neither is
+//     handed over on a deploy (the pages report again to the new server).
 //   * Seat log (maintainer decision 2026-10-17: a "could not reconnect" report had nothing to go on): one info line per
 //     seated human (player or spectator) who drops, comes back (and after how long), leaves a running match, or whose
 //     reconnect window expires — `[lobby] <code> <name> (<playerId>) <event>`, with `R<round> <phase>` during a match.
@@ -292,10 +294,14 @@ const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
  *   a spectator seat (Room.spectators); `isBot` / `left` are never set: the code reads them on seats and spectators alike
  * @typedef {{ charId: string, skillIndex: number, uniEquipId: string|null }} DiyLoadout
  * @typedef {import('./net.js').Session} Session
- * @typedef {{ live: boolean, ended: boolean, disposed: boolean, match: any, lastPublic: string | null,
+ * @typedef {{ live: boolean, ended: boolean, disposed: boolean, match: Match | null, lastPublic: string | null,
  *   sharedResult: string | null, results: Map<string, string> }} MatchCtx
  *   a running match's wiring (startMatch): `lastPublic` / `results` / `sharedResult` = the frames kept for the replay
  * @typedef {{ t: string, [key: string]: unknown }} MatchMsg a frame a match sends
+ * @typedef {import('./match/Match.js').Match} Match a running match (opts.MatchClass: the real one or a test stand-in)
+ * @typedef {ReturnType<typeof defaultGetData>} GameData the game data of a season (server/data.js getData)
+ * @typedef {{ error?: unknown, detail?: unknown, then?: unknown, [key: string]: unknown } | null | undefined} MatchReply
+ *   what a match's handle / setLoadout / setDiy returned, read defensively (a stand-in may break the contract)
  */
 
 /**
@@ -322,7 +328,7 @@ function freezeOps(ops) {
 
 /** The charIds a player may set a potential / 练度 for, per data object (shared/protocol.js cultivationCharIds). */
 const OPS_IDS = new WeakMap();
-/** @param {Readonly<Record<string, any>> | null | undefined} data */
+/** @param {GameData | null | undefined} data */
 function opsCharIds(data) {
   if (!data || typeof data !== 'object') return new Set();
   let ids = OPS_IDS.get(data);
@@ -332,7 +338,7 @@ function opsCharIds(data) {
 
 /** data/cards.json (shared/cardOperators.js) as charId → the seasons whose seat cards may show it (room.card's whitelist). */
 const CARD_SEASONS = new WeakMap();
-/** @param {Readonly<Record<string, any>> | null | undefined} data @returns {Map<string, string[]>} */
+/** @param {GameData | null | undefined} data @returns {Map<string, string[]>} */
 function cardSeasons(data) {
   const file = data && typeof data === 'object' ? data.cards : null;
   if (!file || typeof file !== 'object') return new Map();
@@ -384,7 +390,7 @@ function freezeDiy(picks) {
 /**
  * Frozen copy of a skin selection (header 「Operator skins」) keeping the charIds `hasOperator` accepts, or null when
  * the map is malformed (the caller answers BAD_MSG and keeps what it stored).
- * @param {any} skins @param {(charId: string) => boolean} hasOperator
+ * @param {unknown} skins @param {(charId: string) => boolean} hasOperator
  * @returns {Readonly<Record<string, string>> | null}
  */
 function freezeSkins(skins, hasOperator) {
@@ -462,12 +468,12 @@ export class Room {
     this.spectatorSeats = MIN_SPECTATORS;
     /** the last seat reservation's number: `reservedSeq` orders them (header) */
     this.reserveSeq = 0;
-    /** @type {any} running Match instance */
+    /** @type {Match | null} running Match instance */
     this.match = null;
     /** @type {MatchCtx | null} */
     this.matchCtx = null;
     this.matchCount = 0;
-    /** @type {any} summary passed to onEnd by the last match */
+    /** @type {any} summary passed to onEnd by the last match — any: free-form JSON (StubMatch), read by the local modules by their own fields */
     this.lastSummary = null;
     /**
      * Frames of the last match's end, replayed on resync to humans who have not moved on yet.
@@ -575,7 +581,7 @@ export class Lobby {
    * @param {{
    *   registry: import('./net.js').SessionRegistry,
    *   log?: { info: Function, warn: Function, error: Function, debug?: Function },
-   *   MatchClass?: new (opts: object) => any,
+   *   MatchClass?: new (opts: object) => Match,
    *   getData?: (opts?: { season?: string }) => object,
    *   now?: () => number,
    *   seedFn?: () => number,
@@ -688,7 +694,7 @@ export class Lobby {
   /**
    * Validated client message from an identified session.
    * @param {import('./net.js').Session} session
-   * @param {any} msg
+   * @param {any} msg any: checked by shared/protocol.js validateC2S for its `t`; each handler takes its own fields
    * @returns {{ ok: true } | { error: string, detail?: string }}
    */
   onMessage(session, msg) {
@@ -833,7 +839,7 @@ export class Lobby {
   /**
    * room.join — also the 공개방 list's 「참가」 and an accepted matchmaking offer (`viaQueue`: server/matchmaking.js
    * answerOffer, outside the per-network join limit).
-   * @param {Session} session @param {{ code: any }} msg @param {{ viaQueue?: boolean }} [how]
+   * @param {Session} session @param {{ code: unknown }} msg @param {{ viaQueue?: boolean }} [how]
    */
   join(session, { code }, { viaQueue = false } = {}) {
     if (!viaQueue && this.joinRefused(session)) return fail(ERR.RATE, 'too many room.join from your network');
@@ -1000,6 +1006,8 @@ export class Lobby {
       room.seats[idx] = this.humanSeat(idx, session, room.season);
       this.seatLog(room, session, 'took a reserved seat');
       localPatch.roomEntry(this, room, session, 'reserved');
+      // its page is hidden (header 「Room nudge」): 「자리에 앉았습니다」, outside the host's cooldown
+      if (room.away.has(s.playerId)) this.sendToPlayer(room, s.playerId, { t: 'room.nudged', reason: 'seated' });
     }
   }
 
@@ -1480,6 +1488,7 @@ export class Lobby {
     if (seat) { seat.loadout = loadout; seat.ops = opsSet; }
     if (!room.match || !seat) return OK; // a spectator's loadout stays on its session, never reaching the match
     if (typeof room.match.setLoadout !== 'function') return fail(ERR.ROOM_STARTED, 'stored for the next match');
+    /** @type {MatchReply} */
     let r;
     try {
       r = room.match.setLoadout(session.playerId, loadout, opsSet);
@@ -1488,7 +1497,7 @@ export class Lobby {
       return fail(ERR.INTERNAL);
     }
     if (r && typeof r === 'object' && r.error) {
-      return fail(isErrCode(r.error) ? r.error : ERR.INTERNAL, typeof r.detail === 'string' ? r.detail : undefined);
+      return fail(typeof r.error === 'string' && isErrCode(r.error) ? r.error : ERR.INTERNAL, typeof r.detail === 'string' ? r.detail : undefined);
     }
     return OK;
   }
@@ -1531,6 +1540,7 @@ export class Lobby {
     const seat = room.seatOf(session.playerId);
     if (seat) seat.diy = kept;
     if (room.match && seat) {
+      /** @type {MatchReply} */
       let r = null;
       try { r = typeof room.match.setDiy === 'function' ? room.match.setDiy(session.playerId, kept) : null; } catch (e) { this.log.error(`[lobby] ${room.code} match.setDiy threw`, e); }
       if (!r || r.error) return fail(ERR.ROOM_STARTED, 'stored for the next match');
@@ -1585,6 +1595,7 @@ export class Lobby {
       return OK;
     }
     if (typeof room.match.setSkins !== 'function') return fail(ERR.ROOM_STARTED, 'stored for the next match');
+    /** @type {MatchReply} */
     let r;
     try {
       // the session's whole map: the match keeps its season's operators and the card it started with (PlayerState.setSkins),
@@ -1595,7 +1606,7 @@ export class Lobby {
       return fail(ERR.INTERNAL);
     }
     if (r && typeof r === 'object' && r.error) {
-      return fail(isErrCode(r.error) ? r.error : ERR.INTERNAL, typeof r.detail === 'string' ? r.detail : undefined);
+      return fail(typeof r.error === 'string' && isErrCode(r.error) ? r.error : ERR.INTERNAL, typeof r.detail === 'string' ? r.detail : undefined);
     }
     return OK;
   }
@@ -1684,7 +1695,7 @@ export class Lobby {
         now: this.now,
         send: (/** @type {string} */ playerId, /** @type {MatchMsg} */ msg) => (ctx.live ? this.matchSend(room, ctx, playerId, msg) : false),
         broadcast: (/** @type {MatchMsg} */ msg) => { if (ctx.live) this.matchBroadcast(room, ctx, msg); },
-        onEnd: (/** @type {Record<string, any> | null | undefined} */ summary) => this.onMatchEnd(room, ctx, summary),
+        onEnd: (/** @type {Record<string, unknown> | null | undefined} */ summary) => this.onMatchEnd(room, ctx, summary),
         factionOf: (/** @type {string} */ playerId) => localPatch.chatFactionOf(room, playerId), // local patch: the result screen's player colors
       });
       ctx.match = match;
@@ -1717,7 +1728,7 @@ export class Lobby {
    * by choice (maintainer decision 2026-11-18). Neither was settled, so no lastSummary ([stats] line) and no replay (a restarted match is the page's
    * 中途退出 record, public/js/main.js). The chat factions are cleared either way (players pick
    * one after seeing the banned bonds, maintainer 2026-10-09).
-   * @param {Room} room @param {MatchCtx} ctx @param {Record<string, any> | null | undefined} summary
+   * @param {Room} room @param {MatchCtx} ctx @param {Record<string, unknown> | null | undefined} summary
    */
   onMatchEnd(room, ctx, summary) {
     if (ctx.ended || !ctx.live || room.matchCtx !== ctx || room.disposed) return;
@@ -1905,6 +1916,7 @@ export class Lobby {
     }
     // a spectator only watches (header): nothing else of it ever reaches the match
     if (msg.t !== 'g.watch' && room.spectatorOf(session.playerId)) return fail(ERR.SPECTATOR);
+    /** @type {MatchReply} */
     let res;
     try {
       res = room.match.handle(session.playerId, msg);
@@ -1919,7 +1931,7 @@ export class Lobby {
       return OK;
     }
     if (res && typeof res === 'object' && res.error) {
-      return fail(isErrCode(res.error) ? res.error : ERR.INTERNAL, typeof res.detail === 'string' ? res.detail : undefined);
+      return fail(typeof res.error === 'string' && isErrCode(res.error) ? res.error : ERR.INTERNAL, typeof res.detail === 'string' ? res.detail : undefined);
     }
     return OK;
   }
@@ -1928,8 +1940,9 @@ export class Lobby {
   callMatch(room, method, ...args) {
     const m = room.match;
     if (!m) return undefined;
-    let fn = m[method];
-    if (typeof fn !== 'function' && method === 'onLeave') fn = m.onDisconnect;
+    const hooks = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (m)); // a hook a stand-in may lack
+    let fn = hooks[method];
+    if (typeof fn !== 'function' && method === 'onLeave') fn = hooks.onDisconnect;
     if (typeof fn !== 'function') return undefined;
     try {
       return fn.apply(m, args);
@@ -1955,14 +1968,14 @@ export class Lobby {
    */
   seasonRuleset(rs, season) {
     if (rs.preset !== 'custom') return rs;
-    const foreign = borrowSeasons(season).map((s) => /** @type {[string, any]} */ ([s, this.safeData(s)]));
+    const foreign = borrowSeasons(season).map((s) => /** @type {[string, GameData]} */ ([s, this.safeData(s)]));
     const { rules, dropped } = fitCustomToSeason(rs.custom, this.safeData(season), foreign, { season });
     return dropped ? resolveRuleset({ preset: 'custom', custom: rules }) : rs;
   }
 
   /**
    * The game data (of a season other than the default: that season's, shared/seasons.js), never throwing.
-   * @returns {Readonly<Record<string, any>>}
+   * @returns {GameData}
    */
   safeData(season = DEFAULT_SEASON) {
     try { return season === DEFAULT_SEASON ? this.getData() : this.getData({ season }); } catch (e) { this.log.error('[lobby] getData failed', e); return Object.freeze({}); }
@@ -2191,7 +2204,8 @@ export class Lobby {
   /**
    * Rebuild a handed-over waiting room (roomSnapshot of the previous server): its humans get sessions with their own
    * tokens, disconnected, and keep their seats for `graceMs` (the lobby grace) — their pages resume them on hello.
-   * @param {any} snap @param {number} [graceMs] @returns {Room | null} null when nothing could be taken
+   * @param {any} snap any: the previous server's roomSnapshot, untrusted JSON checked field by field below
+   * @param {number} [graceMs] @returns {Room | null} null when nothing could be taken
    */
   adoptRoom(snap, graceMs = this.opts.lobbyGraceMs) {
     const mode = snap?.mode === 'solo' ? 'solo' : snap?.mode === 'coop' ? 'coop' : null;

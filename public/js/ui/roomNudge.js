@@ -9,7 +9,9 @@
 //   while the player sits in a waiting room: audio.keepAwake 'nudge'); with the browser's permission a system
 //   notification shows (the service worker's when one is registered, resource-worker.js focuses the page on a click;
 //   else the page's own Notification); back on the page a toast says who called and the notification closes.
-//   room.nudged `reason` picks the alert (NUDGE_ALERTS); a reason this page does not know is dropped.
+//   room.nudged `reason` picks the alert (NUDGE_ALERTS); a reason this page does not know is dropped. `seated`: a
+//   reservation seated this page while it was hidden (server/lobby.js fillReservedSeats; the reserving click asked for
+//   the permission, ui/notifyPermission.js askNotifyOnReserve) — outside the setting, and it outlives a vote's new match.
 // - the permission: ui/notifyPermission.js (the settings row, the guest's 「호출 알림 받기」).
 
 import { store } from '../store.js';
@@ -27,15 +29,23 @@ export const PRESENCE_GAP_MS = 1000;
 export const NUDGE_TAG = 'room-nudge';
 /** The call's sound (sfx.ui key): docs/rules/ui.md 「대기실 호출」 says why this one. */
 export const NUDGE_SOUND = 'matchSucceed';
+/** How long a hidden tab's audio is woken for the cue (ms): a page nobody keeps awake (a spectator seated by its
+ * reservation, during or after a match) resumes for the sound alone, then sleeps again. */
+export const CUE_AWAKE_MS = 4000;
 
 /**
- * The alerts by room.nudged `reason` (absent = the host's call): whether settings 「방장 호출 알림」 gates it, the texts.
- * A reason added on the server gets its row here (the reservation's 「자리에 앉았습니다」 is planned as `seated`, outside
- * the setting: each reservation is its own consent).
- * @type {Readonly<Record<string, { setting: boolean, title: () => string, body: (by: string) => string }>>}
+ * The alerts by room.nudged `reason` (absent = the host's call): `setting` — settings 「방장 호출 알림」 gates it;
+ * `shown` — a shown page hears it too (sound + toast); `lobby` — it belongs to the waiting room: the blink and the
+ * toast owed end when a match starts. A reason added on the server gets its row here.
+ * - host: the host's room.nudge.
+ * - seated: the reservation seated the hidden page (each reservation is its own consent: no setting). A shown page
+ *   already says 已按预约入座 (main.js), and a vote's new match may start right after the seating (no `lobby`).
+ * @typedef {{ setting: boolean, shown: boolean, lobby: boolean, title: () => string, body: (by: string) => string }} NudgeAlertDef
+ * @type {Readonly<Record<string, NudgeAlertDef>>}
  */
 export const NUDGE_ALERTS = Object.freeze({
-  host: { setting: true, title: () => t('创建者正在呼叫你'), body: (by) => t('{name} 正在等待室等你', { name: by || t('创建者') }) },
+  host: { setting: true, shown: true, lobby: true, title: () => t('创建者正在呼叫你'), body: (by) => t('{name} 正在等待室等你', { name: by || t('创建者') }) },
+  seated: { setting: false, shown: false, lobby: false, title: () => t('已按预约入座'), body: () => t('座位空出，你已从观战席入座') },
 });
 
 /**
@@ -54,13 +64,13 @@ export function awaitsCall(s, settings) {
 /**
  * The alert of a room.nudged message, or null (an unknown reason, or the setting off).
  * @param {{ reason?: unknown, by?: unknown }} msg @param {{ callAlert?: boolean }} settings
- * @returns {{ reason: string, title: string, body: string } | null}
+ * @returns {{ reason: string, title: string, body: string, shown: boolean, lobby: boolean } | null}
  */
 export function nudgeAlert(msg, settings) {
   const reason = typeof msg?.reason === 'string' ? msg.reason : 'host';
-  const a = NUDGE_ALERTS[reason];
+  const a = Object.hasOwn(NUDGE_ALERTS, reason) ? NUDGE_ALERTS[reason] : null;
   if (!a || (a.setting && settings.callAlert === false)) return null;
-  return { reason, title: a.title(), body: a.body(typeof msg.by === 'string' ? msg.by : '') };
+  return { reason, title: a.title(), body: a.body(typeof msg.by === 'string' ? msg.by : ''), shown: a.shown, lobby: a.lobby };
 }
 
 /**
@@ -140,22 +150,37 @@ export function installRoomNudge({ net = defaultNet, doc = /** @type {NudgeDoc |
   let note = null;
   /** @type {string | null} the toast to show when the page shows again */
   let pendingToast = null;
+  /** whether the alert on the hidden page belongs to the waiting room (NUDGE_ALERTS `lobby`) */
+  let pendingLobby = false;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let cueTimer = null;
+  const cueSleep = () => { if (cueTimer) clearTimeout(cueTimer); cueTimer = null; audio.keepAwake(false, 'cue'); };
   doc?.addEventListener('visibilitychange', () => {
     report();
     notifyStore.set({ perm: notifyPermission(g) }); // changed in the browser's settings meanwhile
     if (doc.hidden) return;
     stopTitleFlash('nudge');
+    cueSleep();
     if (note) { note.close?.(); note = null; }
     if (pendingToast) { toast(pendingToast, 'info'); pendingToast = null; }
+    pendingLobby = false;
   });
   net.on('room.nudged', (msg) => {
     const a = nudgeAlert(msg ?? {}, settingsStore.get());
     if (!a) return;
-    audio.sfx(NUDGE_SOUND);
     const text = `${a.title} · ${a.body}`;
-    if (!doc?.hidden) { toast(text, 'info'); return; }
+    if (!doc?.hidden) {
+      if (a.shown) { audio.sfx(NUDGE_SOUND); toast(text, 'info'); }
+      return;
+    }
+    // a hidden tab's audio is suspended unless something keeps it up (awaitsCall): woken for the cue alone
+    audio.keepAwake(true, 'cue');
+    if (cueTimer) clearTimeout(cueTimer);
+    cueTimer = setTimeout(cueSleep, CUE_AWAKE_MS);
+    audio.sfx(NUDGE_SOUND);
     flashTitle(a.title, 'nudge', /** @type {Document} */ (/** @type {unknown} */ (doc)));
     pendingToast = text;
+    pendingLobby = a.lobby;
     if (notifyPermission(g) === 'granted') {
       void showNote(a.title, a.body, g).then((n) => {
         if (doc.hidden) note = n;
@@ -164,11 +189,12 @@ export function installRoomNudge({ net = defaultNet, doc = /** @type {NudgeDoc |
     }
   });
   // the hidden tab hears the call: its audio stays up while the player sits in a waiting room (and the blink of a call
-  // ends with the waiting room)
+  // ends with the waiting room; the reservation's ends with the room)
   const awake = () => {
     const on = awaitsCall(store.get(), settingsStore.get());
     audio.keepAwake(on, 'nudge');
-    if (!store.get().room || store.get().room?.inMatch) { stopTitleFlash('nudge'); pendingToast = null; }
+    const room = store.get().room;
+    if (!room || (room.inMatch && pendingLobby)) { stopTitleFlash('nudge'); pendingToast = null; pendingLobby = false; }
   };
   store.subscribe((s, prev) => { if (s.room !== prev?.room || s.me !== prev?.me) awake(); });
   settingsStore.subscribe((s, prev) => { if (s.callAlert !== prev?.callAlert) awake(); });

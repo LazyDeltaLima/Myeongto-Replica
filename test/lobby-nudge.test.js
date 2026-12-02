@@ -165,9 +165,41 @@ describe('room nudge (대기실 호출)', () => {
     const st = await host.waitFor('room.state', (s) => !s.inMatch && !!seated(s, spec.id), W);
     const since = seated(st, spec.id).awaySince;
     assert.ok(since >= hidAt - 5 && since < Date.now() - AWAY, `the hiding time, not the seating time (${since})`);
-    // so the host may call it back at once
+    // the hidden page is told it sat down (its reservation was the consent), and nobody else
+    const sat = await spec.waitFor('room.nudged', (m) => m.reason === 'seated', W);
+    assert.equal(sat.by, undefined, 'no host called it');
+    await host.expectNone('room.nudged', () => true, 100);
+    // so the host may call it back at once: the seating took nothing of the host's cooldown
     await ok(host, { t: 'room.nudge', seat: seated(st, spec.id).seat, playerId: spec.id });
-    await spec.waitFor('room.nudged', () => true, W);
+    await spec.waitFor('room.nudged', (m) => m.reason === undefined && m.by === 'Host', W);
+  });
+
+  test('a reservation seated in the waiting room: room.nudged { reason: seated } to a hidden page only', async () => {
+    const { code, host, guest } = await room();
+    await ok(host, { t: 'room.setSpectatorSeats', seats: 3 });
+    const shown = await player('Shown');
+    const hidden = await player('Hidden');
+    const plain = await player('Plain');
+    for (const c of [shown, hidden, plain]) await ok(c, { t: 'room.spectate', code });
+    // the free seats hold AI, so every reservation waits
+    await ok(host, { t: 'room.addBot' });
+    await ok(host, { t: 'room.addBot' });
+    await ok(hidden, { t: 'room.presence', hidden: true });
+    await ok(plain, { t: 'room.presence', hidden: true }); // hidden, but no reservation: never seated by it
+    await ok(shown, { t: 'room.reserveSeat', on: true });
+    await ok(hidden, { t: 'room.reserveSeat', on: true });
+    // the guest leaves: the first reservation (a shown page) takes the seat, silently
+    await ok(guest, { t: 'room.leave' });
+    await host.waitFor('room.state', (s) => !!seated(s, shown.id), W);
+    await shown.expectNone('room.nudged', () => true, 150);
+    // an AI removed: the next (a hidden page) takes it and is told
+    const bot = srv.lobby.getRoom(code).seats.find((x) => x && x.isBot);
+    await ok(host, { t: 'room.removeBot', seat: bot.seat });
+    await host.waitFor('room.state', (s) => !!seated(s, hidden.id), W);
+    const n = await hidden.waitFor('room.nudged', () => true, W);
+    assert.equal(n.reason, 'seated');
+    await plain.expectNone('room.nudged', () => true, 100);
+    assert.ok(srv.lobby.getRoom(code).spectatorOf(plain.id), 'no reservation: still watching');
   });
 
   test('leaving the room forgets the hidden time', async () => {

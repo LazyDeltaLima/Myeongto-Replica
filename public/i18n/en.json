@@ -2205,5 +2205,7 @@
   "已呼叫 · {n}秒": "Called · {n}s",
   "提醒这位博士回到等待室": "Remind this Doctor to come back to the room",
   "接收呼叫通知": "Get call alerts",
-  "离开标签页时，也能通过浏览器通知收到创建者的呼叫": "Get the host's call as a browser notification even while away from this tab"
+  "离开标签页时，也能通过浏览器通知收到创建者的呼叫": "Get the host's call as a browser notification even while away from this tab",
+  "有空位时自动入座，并通过通知告诉你": "Sit down automatically when a seat comes free, and get a notification",
+  "座位空出，你已从观战席入座": "A seat came free and you moved from the spectator seats"
 }

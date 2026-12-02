@@ -10,6 +10,7 @@ import { store, useStore } from '../store.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { ERR } from '../../../shared/constants.js';
 import { toast, toastError } from './toasts.js';
+import { askNotifyOnReserve } from './notifyPermission.js';
 
 /** @type {Set<string>} */
 const REASONS = new Set([ERR.ROOM_FULL, ERR.ROOM_STARTED]);
@@ -18,8 +19,10 @@ const RATE_RETRY_MS = 700;
 /**
  * The refused auto-join of an invitation: the offer to show (store ui.inviteSpectate), a toast for a room with no free
  * spectator seat either, or null for any other error (the caller toasts it as before).
- * @param {{ code?: string, room?: any } | null | undefined} err @param {string} code the invitation's room code
- * @returns {{ kind: 'offer', offer: { code: string, reason: string, room: any } } | { kind: 'noSeat' } | null}
+ * @typedef {{ round: number, players: number, seats: number, spectators: number, spectatorSeats: number }} InviteRoom
+ *   the refusal's room summary (server/lobby.js joinRefusalInfo)
+ * @param {{ code?: string, room?: InviteRoom | null } | null | undefined} err @param {string} code the invitation's room code
+ * @returns {{ kind: 'offer', offer: { code: string, reason: string, room: InviteRoom } } | { kind: 'noSeat' } | null}
  */
 export function inviteRefusal(err, code) {
   const room = err?.room;
@@ -70,6 +73,7 @@ export function InviteSpectateHost() {
   const { code, reason, room } = offer;
   const close = () => { if (!busy) { store.patch('ui', { inviteSpectate: null }); setReserve(true); } };
   const watch = async () => {
+    if (reserve) askNotifyOnReserve(); // the reservation's 「자리에 앉았습니다」 alert: asked in the click, before any await
     setBusy(true);
     try {
       // room.spectate draws from the heavy bucket the season switch of the invitation just used (server/net.js

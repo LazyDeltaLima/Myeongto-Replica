@@ -37,3 +37,14 @@ export function askNotifyPermission(g = globalThis) {
     } catch { done(); }
   });
 }
+
+/**
+ * A seat reservation is the consent to its 「자리에 앉았습니다」 alert (ui/roomNudge.js `seated`; maintainer decision
+ * 2026-12-02): the reserving click (matchChrome.js SeatReserveButton, the room's 预约座位, the invitation's checkbox)
+ * calls this first, before any await, and the browser asks only while it has not been asked. A denial or no API
+ * leaves the title blink and the sound.
+ * @param {{ Notification?: unknown }} [g]
+ */
+export function askNotifyOnReserve(g = globalThis) {
+  if (notifyPermission(g) === 'default') void askNotifyPermission(g);
+}

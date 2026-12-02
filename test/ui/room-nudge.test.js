@@ -5,8 +5,8 @@
 
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { installRoomNudge, nudgeAlert, awaitsCall, NUDGE_SOUND, NUDGE_TAG } from '../../public/js/ui/roomNudge.js';
-import { notifyPermission, askNotifyPermission, notifyStore } from '../../public/js/ui/notifyPermission.js';
+import { installRoomNudge, nudgeAlert, awaitsCall, NUDGE_SOUND, NUDGE_TAG, CUE_AWAKE_MS } from '../../public/js/ui/roomNudge.js';
+import { notifyPermission, askNotifyPermission, askNotifyOnReserve, notifyStore } from '../../public/js/ui/notifyPermission.js';
 import { flashTitle, stopTitleFlash, titleFlashing } from '../../public/js/ui/titleFlash.js';
 import { store } from '../../public/js/store.js';
 import { settingsStore, updateSettings } from '../../public/js/ui/settings.js';
@@ -70,6 +70,23 @@ describe('the alert and its gates', () => {
     assert.match(String(a?.body), /방장/, 'the host\'s name');
     assert.equal(nudgeAlert({ by: 'x' }, { callAlert: false }), null);
     assert.equal(nudgeAlert({ reason: 'later', by: 'x' }, { callAlert: true }), null, 'a reason this page does not know');
+    assert.equal(nudgeAlert({ reason: 'toString' }, { callAlert: true }), null, 'not a key of the object\'s prototype');
+  });
+  test('nudgeAlert seated: the reservation\'s own consent — not gated by the setting, silent on a shown page, outlives a match start', () => {
+    const a = nudgeAlert({ reason: 'seated' }, { callAlert: false });
+    assert.equal(a?.reason, 'seated');
+    assert.equal(a?.shown, false, 'a shown page already says 已按预约入座 (main.js)');
+    assert.equal(a?.lobby, false);
+    assert.equal(nudgeAlert({}, { callAlert: true })?.lobby, true, 'the host\'s call belongs to the waiting room');
+  });
+  test('askNotifyOnReserve: the browser asks only while it has not been asked', () => {
+    let asked = 0;
+    const N = { permission: 'default', requestPermission(cb) { asked += 1; N.permission = 'denied'; cb('denied'); } };
+    askNotifyOnReserve({ Notification: N });
+    assert.equal(asked, 1);
+    askNotifyOnReserve({ Notification: N });
+    assert.equal(asked, 1, 'denied: no second ask');
+    askNotifyOnReserve({});
   });
   test('awaitsCall: seated in a waiting co-op room with the setting on', () => {
     const s = { room: room('R'), me: { playerId: 'me' } };
@@ -159,6 +176,47 @@ describe('installRoomNudge', () => {
     assert.equal(settingsStore.get().callAlert, false);
   });
 
+  test('the host\'s call ends with the waiting room: a match start stops its blink', () => {
+    store.set({ room: room('GGGG') });
+    doc.show(true);
+    net.emit('room.nudged', { by: '방장' });
+    assert.equal(titleFlashing('nudge'), true);
+    store.set({ room: { ...room('GGGG'), inMatch: true } });
+    assert.equal(titleFlashing('nudge'), false);
+  });
+
+  test('seated by the reservation on a hidden tab: the audio woken for the cue, blink and notification through a vote\'s new match', async () => {
+    updateSettings({ callAlert: false }); // not the host's call: the setting does not gate it
+    const watching = room('EEEE', [{ seat: 0, playerId: 'host' }, null]);
+    store.set({ room: { ...watching, inMatch: true, spectators: [{ playerId: 'me', reserved: 1 }] } });
+    doc.show(true);
+    net.emit('room.nudged', { reason: 'seated' });
+    assert.equal(audio.awake.get('cue'), true, 'a spectator\'s hidden tab sleeps: woken for the sound');
+    assert.deepEqual(audio.played, [NUDGE_SOUND]);
+    assert.equal(titleFlashing('nudge'), true);
+    await sleep(10);
+    assert.equal(notes.length, 1);
+    // the vote's new match starts right after the seating: the blink stays
+    store.set({ room: { ...watching, seats: [{ seat: 0, playerId: 'host' }, { seat: 1, playerId: 'me' }], inMatch: true, spectators: [] } });
+    assert.equal(titleFlashing('nudge'), true);
+    const toasts = toastIds().length;
+    doc.show(false);
+    assert.equal(titleFlashing(), false);
+    assert.equal(notes[0].closed, true);
+    assert.equal(audio.awake.get('cue'), false, 'back on the page: the cue\'s wake ends');
+    assert.equal(toastIds().length, toasts + 1);
+    assert.ok(CUE_AWAKE_MS >= 1000 && CUE_AWAKE_MS <= 10_000);
+  });
+
+  test('seated on a shown page: nothing here (main.js says 已按预约入座)', () => {
+    store.set({ room: room('FFFF') });
+    const toasts = toastIds().length;
+    net.emit('room.nudged', { reason: 'seated' });
+    assert.deepEqual(audio.played, []);
+    assert.equal(toastIds().length, toasts);
+    assert.equal(audio.awake.get('cue'), undefined);
+  });
+
   test('no permission: blink and sound only; a shown page: the toast at once', async () => {
     g.Notification.permission = 'default';
     store.set({ room: room('DDDD') });
@@ -219,6 +277,22 @@ describe('the room screen: 「자리 비움」 band, the host\'s 呼叫, the gue
     const css = read('public/css/screens/room.css');
     assert.match(css, /\.rseat__away \{ left: 0; top: calc\(152 \* var\(--u\)\); width: calc\(234 \* var\(--u\)\); height: calc\(126 \* var\(--u\)\);[^}]*pointer-events: none;/);
     assert.match(css, /\.rseat__away \.btn \{ pointer-events: auto;/);
+  });
+
+  test('a reservation asks for the notification permission inside its click, before any await; its title says so', () => {
+    const chrome = read('public/js/ui/matchChrome.js');
+    const btn = chrome.slice(chrome.indexOf('export function SeatReserveButton('), chrome.indexOf('export function ExitModal('));
+    assert.match(btn, /const toggle = async \(\) => \{\n    if \(!reserved\) askNotifyOnReserve\(\);[^\n]*\n    setBusy\(true\);\n    await actions\.reserveSeat/);
+    assert.match(btn, /title=\$\{t\('有空位时自动入座，并通过通知告诉你'\)\}/);
+    const src = roomSrc();
+    assert.match(src, /const reserve = \(\) => \{ if \(!myReserved\) askNotifyOnReserve\(\); return run\('reserve'/);
+    assert.match(src, /<\$\{Tooltip\} text=\$\{t\('有空位时自动入座，并通过通知告诉你'\)\}>\n\s*<\$\{GoButton\} label=\$\{myReserved/);
+    const inv = read('public/js/ui/inviteSpectate.js');
+    assert.match(inv, /const watch = async \(\) => \{\n    if \(reserve\) askNotifyOnReserve\(\);[^\n]*\n    setBusy\(true\);/);
+    const en = JSON.parse(read('public/i18n/en.json'));
+    const ko = JSON.parse(read('public/i18n/ko/ui.json'));
+    for (const k of ['有空位时自动入座，并通过通知告诉你', '座位空出，你已从观战席入座', '已按预约入座']) assert.ok(en[k] && ko[k], k);
+    assert.equal(ko['有空位时自动入座，并通过通知告诉你'], '자리가 나면 자동으로 앉고 알림으로 알려 줍니다');
   });
 
   test('the room screen\'s texts are translated', () => {

@@ -61,7 +61,7 @@ import { toast, toastError } from '../ui/toasts.js';
 import { copyText } from '../ui/clipboard.js';
 import { openStats } from './stats.js';
 import { SettingsButton, settingsStore } from '../ui/settings.js';
-import { askNotifyPermission, notifyPermission, notifyStore } from '../ui/notifyPermission.js';
+import { askNotifyOnReserve, askNotifyPermission, notifyPermission, notifyStore } from '../ui/notifyPermission.js';
 import { LoadoutButton } from './loadout.js';
 import { ConsoleToggle } from '../ui/consoleToggle.js'; // local patch: 콘솔 모드
 import { net } from '../net.js';
@@ -863,7 +863,8 @@ export function RoomScreen() {
   const setSpectatorSeats = (seats) => run('specseats', () => net.request('room.setSpectatorSeats', { seats }));
   // the next free seat (server/lobby.js header 「Seat reservation」): the toggle while none is free or one is reserved
   const myReserved = reservedRank(room, me.playerId);
-  const reserve = () => run('reserve', () => net.request('room.reserveSeat', { on: !myReserved }));
+  // a reservation is the consent to its 「자리에 앉았습니다」 alert: the browser asks inside this click, before the request
+  const reserve = () => { if (!myReserved) askNotifyOnReserve(); return run('reserve', () => net.request('room.reserveSeat', { on: !myReserved })); };
   // 공개방 (header): the host puts the room on 同盟匹配's list or takes it off
   const pubOpt = publicOption(room, me.playerId);
   /** @param {boolean} on */
@@ -966,7 +967,7 @@ export function RoomScreen() {
     : facts.spectating
       ? (facts.emptySeats > 0
         ? html`<${GoButton} label=${t('入座')} icon="user" testid="seat-sit" loading=${busy === 'sit'} disabled=${!online} onClick=${sit} />`
-        : html`<${Tooltip} text=${t('模拟结束或重新开始时，有空位就自动入座')}>
+        : html`<${Tooltip} text=${t('有空位时自动入座，并通过通知告诉你')}>
             <${GoButton} label=${myReserved ? t('取消预约') : t('预约座位')} ready=${!!myReserved} testid="seat-reserve"
               loading=${busy === 'reserve'} disabled=${!online} onClick=${reserve} />
           <//>`)

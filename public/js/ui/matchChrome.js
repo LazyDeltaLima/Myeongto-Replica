@@ -16,6 +16,7 @@ import { matchTheme, packSlot } from './prefab/theme.js';
 import { usePrefabPack, prefabPackUrl } from './prefab/view.js';
 import { actions } from './gameActions.js';
 import { toastError } from './toasts.js';
+import { askNotifyOnReserve } from './notifyPermission.js';
 import { net } from '../net.js';
 import { store, useStore, shallowEqual, emptyMatch, createStore, isSpectating, reservedRank } from '../store.js';
 import { GIcon } from './gameComponents.js';
@@ -104,12 +105,13 @@ export async function quitMatch() {
 export function SeatReserveButton({ reserved, size }) {
   const [busy, setBusy] = useState(false);
   const toggle = async () => {
+    if (!reserved) askNotifyOnReserve(); // inside the click, before the await (ui/notifyPermission.js)
     setBusy(true);
     await actions.reserveSeat(!reserved);
     setBusy(false);
   };
   return html`<${Button} variant=${reserved ? 'primary' : 'secondary'} size=${size} icon=${reserved ? 'check' : 'user'} active=${!!reserved}
-    class="seat-reserve" data-testid="seat-reserve" loading=${busy} title=${t('模拟结束或重新开始时，有空位就自动入座')} onClick=${toggle}>${reserved ? t('取消预约') : t('预约座位')}<//>`;
+    class="seat-reserve" data-testid="seat-reserve" loading=${busy} title=${t('有空位时自动入座，并通过通知告诉你')} onClick=${toggle}>${reserved ? t('取消预约') : t('预约座位')}<//>`;
 }
 
 /**
