@@ -173,3 +173,61 @@ describe('installRoomNudge', () => {
     assert.equal(titleFlashing(), false);
   });
 });
+
+describe('the room screen: 「자리 비움」 band, the host\'s 呼叫, the guest\'s 「호출 알림 받기」', () => {
+  const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
+  const roomSrc = () => read('public/js/screens/room.js');
+  const seatCardSrc = () => { const s = roomSrc(); const a = s.indexOf('function SeatCard('); return s.slice(a, s.indexOf('\n}\n', a)); };
+  const seat = (o = {}) => ({ seat: 1, playerId: 'g', name: 'g', isBot: false, ready: false, connected: true, ...o });
+
+  test('seatAway: a connected human hidden ROOM_AWAY_MS or longer; nudgeLeft: whole seconds of the cooldown', async () => {
+    const { seatAway, nudgeLeft } = await import('../../public/js/screens/room.js');
+    const { ROOM_AWAY_MS } = await import('../../shared/constants.js');
+    const now = 1_000_000;
+    assert.equal(seatAway(seat({ awaySince: now - ROOM_AWAY_MS }), now), true);
+    assert.equal(seatAway(seat({ awaySince: now - ROOM_AWAY_MS + 1 }), now), false, 'not before the minute');
+    assert.equal(seatAway(seat(), now), false, 'a shown page');
+    assert.equal(seatAway(seat({ awaySince: now - 2 * ROOM_AWAY_MS, connected: false }), now), false, 'a dropped one shows 连接中断 instead');
+    assert.equal(seatAway(seat({ awaySince: now - 2 * ROOM_AWAY_MS, isBot: true }), now), false);
+    assert.equal(nudgeLeft(seat({ nudgeUntil: now + 42_000 }), now), 42);
+    assert.equal(nudgeLeft(seat({ nudgeUntil: now + 41_200 }), now), 42, 'rounded up: never 「0초」 while it still runs');
+    assert.equal(nudgeLeft(seat({ nudgeUntil: now }), now), 0);
+    assert.equal(nudgeLeft(seat(), now), 0);
+  });
+
+  test('SeatCard: the band to everybody, 呼叫 the host\'s for another Doctor, 「호출함 · n초」 disabled while the cooldown runs', () => {
+    const src = seatCardSrc();
+    assert.match(src, /const away = seatAway\(seat, now\);/, 'the band does not depend on who looks');
+    assert.match(src, /\$\{away \? html`<div class="rseat__away" data-testid="seat-away">/);
+    assert.match(src, /\$\{!facts\.isHost \|\| isMe \? null : callLeft > 0/, 'the button: the host, not on the own card');
+    assert.match(src, /disabled=\$\{true\} data-testid="seat-called">\$\{t\('已呼叫 · \{n\}秒', \{ n: callLeft \}\)\}/);
+    assert.match(src, /data-testid="seat-call"[\s\S]*onClick=\$\{\(\) => onNudge\(index, seat\.playerId\)\}>\$\{t\('呼叫'\)\}/);
+    assert.match(src, /\$\{away \? ' is-away' : ''\}/, 'the dimmed portrait');
+  });
+
+  test('RoomScreen: room.nudge with the confirmed player, the clock ticks while a seat is hidden or cooling down, the guest\'s offer', () => {
+    const src = roomSrc();
+    assert.match(src, /net\.request\('room\.nudge', \{ seat, playerId \}\)/);
+    assert.match(src, /useTicker\(Number\.isFinite\(room\?\.autoStartAt\) \|\| seatClock \? 1000 : 0\)/);
+    assert.match(src, /r\.awaySince != null \|\| r\.nudgeUntil != null/);
+    assert.match(src, /const offerCall = coop && !!facts\.mine && !facts\.isHost && !facts\.spectating && callAlert && notifyPerm === 'default';/,
+      'a seated guest, the setting on, the browser not asked yet');
+    assert.match(src, /data-testid="room-call-offer"[\s\S]*onClick=\$\{\(\) => \{ void askNotifyPermission\(\); \}\}/, 'asked in the click, before any await');
+  });
+
+  test('room.css: the band in group_disconnect\'s box, takes no press but its button does', () => {
+    const css = read('public/css/screens/room.css');
+    assert.match(css, /\.rseat__away \{ left: 0; top: calc\(152 \* var\(--u\)\); width: calc\(234 \* var\(--u\)\); height: calc\(126 \* var\(--u\)\);[^}]*pointer-events: none;/);
+    assert.match(css, /\.rseat__away \.btn \{ pointer-events: auto;/);
+  });
+
+  test('the room screen\'s texts are translated', () => {
+    const en = JSON.parse(read('public/i18n/en.json'));
+    const ko = JSON.parse(read('public/i18n/ko/ui.json'));
+    for (const k of ['暂时离开', '呼叫', '已呼叫 · {n}秒', '提醒这位博士回到等待室', '接收呼叫通知', '离开标签页时，也能通过浏览器通知收到创建者的呼叫']) {
+      assert.ok(en[k], `en: ${k}`);
+      assert.ok(ko[k], `ko: ${k}`);
+    }
+    assert.equal(ko['已呼叫 · {n}秒'], '호출함 · {n}초');
+  });
+});

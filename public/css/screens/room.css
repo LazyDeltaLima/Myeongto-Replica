@@ -217,6 +217,18 @@
   gap: calc(8 * var(--u)); font-size: max(10px, calc(20 * var(--u))); font-weight: 800; color: #ff6767; background: linear-gradient(90deg, rgba(90, 10, 14, .85), rgba(60, 8, 10, .6)); }
 .rseat__lost-ico { display: grid; place-items: center; width: calc(35 * var(--u)); height: calc(46 * var(--u)); }
 .rseat__lost-ico .icon { width: 100%; height: 100%; }
+/* 대기실 호출 (docs/rules/ui.md 「대기실 호출」): a Doctor whose page has been hidden — the same place and box as 连接中断
+   (group_disconnect), neutral grey (red is the dropped one's danger), the portrait dimmed; the host's 呼叫 inside it.
+   The band takes no press, its button does. */
+.rseat__away { left: 0; top: calc(152 * var(--u)); width: calc(234 * var(--u)); height: calc(126 * var(--u)); z-index: 2; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(10 * var(--u));
+  color: #c9cccb; background: linear-gradient(90deg, rgba(20, 21, 21, .88), rgba(20, 21, 21, .62)); }
+.rseat__away-said { display: flex; align-items: center; gap: calc(8 * var(--u)); font-size: max(10px, calc(20 * var(--u))); font-weight: 800; white-space: nowrap; }
+.rseat__away-said .icon { width: max(10px, calc(24 * var(--u))); height: max(10px, calc(24 * var(--u))); color: #8f9493; }
+.rseat__away .btn { pointer-events: auto; min-width: calc(150 * var(--u)); font-size: max(10px, calc(17 * var(--u))); }
+.rseat.is-away .rseat__art img { filter: brightness(.55) saturate(.5); }
+/* a seated guest's 「호출 알림 받기」 at the end of the status line, set a little apart from the toggles before it */
+.rs-call-offer { margin-left: .6em; }
 /* 移出 / 移除 AI 队友 (btn_kick, 76 × 47) on the top right corner */
 .rseat__kick { left: calc(181.8 * var(--u)); top: calc(-14 * var(--u)); z-index: 3; width: calc(76 * var(--u)); height: calc(47 * var(--u)); min-width: 24px; min-height: 18px;
   display: inline-flex; align-items: center; justify-content: center; padding: 0; color: #ff6b6b; background: #3b0b10; border: 0; border-radius: 999px;

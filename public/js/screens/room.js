@@ -44,10 +44,15 @@
 // stays locked below that and says so; maintainer decision 2026-11-01) and fills its empty seats from the 8-player queues.
 // 人数 (room.setSize, maintainer decision 2026-11-02; on 选择模拟协议 since 2026-11-08): 4 is locked while more than four
 // seats are taken; 8 asks first when AI seats would go.
+// 대기실 호출 (docs/rules/ui.md 「대기실 호출」, maintainer decisions 2026-12-01 and 2026-12-02, a remake feature): a seat
+// whose page has been hidden ROOM_AWAY_MS (room.state seats[].awaySince) shows the 「자리 비움」 band where the 连接中断 one
+// sits (group_disconnect, neutral grey), to everybody; the host's band holds 呼叫 (room.nudge), 「호출함 · n초」 while the
+// server's cooldown runs (seats[].nudgeUntil). A seated guest whose browser has not been asked yet gets 「호출 알림 받기」
+// at the end of the status line (it asks for the notification permission).
 // Texts go through t() (docs/I18N.md).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
-import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS, LARGE_MIN_PLAYERS, MAX_SEATS, MIN_SPECTATORS, SPECTATOR_SEATS, seatsOf, modeIdFor, gradeDifficulty, isGrade } from '../../../shared/constants.js';
+import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS, LARGE_MIN_PLAYERS, MAX_SEATS, MIN_SPECTATORS, ROOM_AWAY_MS, SPECTATOR_SEATS, seatsOf, modeIdFor, gradeDifficulty, isGrade } from '../../../shared/constants.js';
 import { SeatMark } from '../ui/faction.js'; // local patch
 import {
   html, Button, Icon, MicroLabel, AvatarFrame, Tooltip, Spinner, Modal, TextField, confirmDialog, doctorNo, useTicker,
@@ -56,6 +61,7 @@ import { toast, toastError } from '../ui/toasts.js';
 import { copyText } from '../ui/clipboard.js';
 import { openStats } from './stats.js';
 import { SettingsButton, settingsStore } from '../ui/settings.js';
+import { askNotifyPermission, notifyPermission, notifyStore } from '../ui/notifyPermission.js';
 import { LoadoutButton } from './loadout.js';
 import { ConsoleToggle } from '../ui/consoleToggle.js'; // local patch: 콘솔 모드
 import { net } from '../net.js';
@@ -75,6 +81,7 @@ import { customSummary } from '../ui/customSummary.js';
 import { data, useData, getBond, getBoss, getConfig, getMode } from '../data.js';
 import { chessAvatarUrl, chessPortraitUrl, uiUrl } from '../ui/assetUrls.js';
 import { Sprite } from '../ui/gameComponents.js';
+/** @import { CardEntry } from '../../../shared/cardOperators.js' */
 import { CARD_KEY, cardStore, setCard, seatOperator, seatPicture, seatIllust, seatCardSkin } from '../ui/seatArt.js';
 import { useCardOperators } from '../ui/seatCards.js';
 import { skinsStore, SKINS_KEY, loadSkinCatalog, skinArt, skinPic, cardSkinArt } from '../ui/skins.js';
@@ -85,29 +92,56 @@ import { RoomSeasonSeg, seasonName } from '../ui/season.js';
 import { modeArt, ModeSegs } from '../ui/modeCapsule.js';
 
 /**
+ * A room.state payload as this screen reads it (server/lobby.js roomState): the fields read, the rest unknown.
+ * @typedef {{ code?: string, mode?: string, size?: number, difficulty?: string, grade?: number | null, season?: string,
+ *   hostId?: string | null, seats?: unknown, spectators?: unknown, spectatorSeats?: number, maxBots?: number | null,
+ *   largeBots?: boolean, aiPicksLast?: boolean, public?: boolean, autoStart?: boolean, autoStartAt?: number | null,
+ *   console?: boolean, inMatch?: boolean, ruleset?: unknown, [key: string]: unknown }} RoomState
+ * @typedef {{ seat: number, playerId: string, name: string, isBot: boolean, ready: boolean, connected: boolean, card?: string,
+ *   awaySince?: number, nudgeUntil?: number, [key: string]: unknown }} SeatRecord a taken seat of room.state
+ * @typedef {{ playerId: string, name?: string, connected?: boolean, reserved?: number, [key: string]: unknown }} SpectatorRecord
  * @typedef {NonNullable<ReturnType<typeof normalizeSeats>[number]>} RoomSeat a taken seat (normalizeSeats)
  * @typedef {ReturnType<typeof roomFacts>} RoomFacts
  */
 /**
  * Seats padded to the room's capacity (co-op 4 or its `size` 8, solo 1), each null or a seat record.
- * @param {any} room room.state payload
- * @returns {(null | {seat:number, playerId:any, name:string, isBot:boolean, ready:boolean, connected:boolean, card?:string})[]}
+ * @param {RoomState | null | undefined} room room.state payload
+ * @returns {(SeatRecord | null)[]}
  */
 export function normalizeSeats(room) {
   const cap = room?.mode === 'solo' ? 1 : seatsOf(room?.size);
-  const src = Array.isArray(room?.seats) ? room.seats : [];
+  const src = Array.isArray(room?.seats) ? /** @type {unknown[]} */ (room.seats) : [];
+  /** @type {(SeatRecord | null)[]} */
   const out = [];
   for (let i = 0; i < cap; i++) {
-    const s = src[i];
-    out.push(s && typeof s === 'object' ? { ...s, seat: Number.isInteger(s.seat) ? s.seat : i } : null);
+    const s = /** @type {{ seat?: unknown } | null | undefined} */ (src[i]);
+    out.push(s && typeof s === 'object' ? /** @type {SeatRecord} */ ({ ...s, seat: Number.isInteger(s.seat) ? s.seat : i }) : null);
   }
   return out;
 }
 
 /**
+ * 대기실 호출 (header): whether a seat shows 「자리 비움」 — a connected human whose page has been hidden ROOM_AWAY_MS.
+ * @param {RoomSeat} seat @param {number} now server time
+ */
+export function seatAway(seat, now) {
+  const since = seat.awaySince;
+  return !seat.isBot && seat.connected !== false && typeof since === 'number' && Number.isFinite(since) && now - since >= ROOM_AWAY_MS;
+}
+
+/**
+ * 대기실 호출 (header): whole seconds until the host may call this seat again (0: now).
+ * @param {RoomSeat} seat @param {number} now server time
+ */
+export function nudgeLeft(seat, now) {
+  const until = seat.nudgeUntil;
+  return typeof until === 'number' && until > now ? Math.ceil((until - now) / 1000) : 0;
+}
+
+/**
  * Derived room facts for the local player.
- * @param {any} room
- * @param {any} myId
+ * @param {RoomState | null | undefined} room
+ * @param {string | null | undefined} myId
  */
 export function roomFacts(room, myId) {
   const seats = normalizeSeats(room);
@@ -122,7 +156,7 @@ export function roomFacts(room, myId) {
   const readyHumans = humans.filter(isReady).length;
   const othersReady = others.every((s) => s.ready && s.connected !== false);
   // SP_MAX_BOTS (local patch): room.state maxBots, null = only the seats limit the AI teammates
-  const maxBots = Number.isInteger(room?.maxBots) && room.maxBots >= 0 ? room.maxBots : null;
+  const maxBots = typeof room?.maxBots === 'number' && Number.isInteger(room.maxBots) && room.maxBots >= 0 ? room.maxBots : null;
   const botCount = occupied.filter((s) => s.isBot).length;
   // the 8-player mode: no AI teammates, and the match starts with LARGE_MIN_PLAYERS Doctors or more (server/lobby.js SEATS_OPEN)
   const large = room?.mode !== 'solo' && seatsOf(room?.size) > MAX_SEATS;
@@ -136,8 +170,8 @@ export function roomFacts(room, myId) {
     canStart: isHost && othersReady && !!mine && !seatsOpen,
     othersReady,
     // spectator seats (never players: not in `humans`, never counted for ready / start)
-    spectators: /** @type {any[]} */ (Array.isArray(room?.spectators) ? room.spectators.filter((/** @type {any} */ s) => s && typeof s === 'object') : []),
-    spectatorSeats: SPECTATOR_SEATS.includes(room?.spectatorSeats) ? room.spectatorSeats : MIN_SPECTATORS,
+    spectators: /** @type {SpectatorRecord[]} */ (Array.isArray(room?.spectators) ? room.spectators.filter((/** @type {unknown} */ s) => s && typeof s === 'object') : []),
+    spectatorSeats: typeof room?.spectatorSeats === 'number' && SPECTATOR_SEATS.includes(room.spectatorSeats) ? room.spectatorSeats : MIN_SPECTATORS,
     spectating: isSpectating(room, myId),
   };
 }
@@ -147,7 +181,8 @@ export function roomFacts(room, myId) {
  * (client AutoChessRoomState._HandlePlayersDeltaResult plays ON_ACT1AUTOCHESS_PLAYER_JOINROOM once when its new-player
  * count is above 0; maintainer decision 2026-10-14). The page's own player and AI seats never count; another room
  * (a new code) and a room whose match started give 0.
- * @param {any} prev the previous room.state payload @param {any} room @param {any} myId
+ * @param {RoomState | null | undefined} prev the previous room.state payload @param {RoomState | null | undefined} room
+ * @param {string | null | undefined} myId
  */
 export function joinedDoctors(prev, room, myId) {
   if (!prev || !room || prev.code !== room.code || room.inMatch) return 0;
@@ -161,19 +196,19 @@ export function joinedDoctors(prev, room, myId) {
  * no AI teammate is seated (maintainer decision 2026-11-20: it appears with the first AI added and goes with the last;
  * the server keeps the setting); otherwise its state (off when the server sends none) and whether this player may switch
  * it — the host only, the others see it read-only.
- * @param {any} room room.state payload
- * @param {any} myId
+ * @param {RoomState | null | undefined} room room.state payload
+ * @param {string | null | undefined} myId
  * @returns {{ on: boolean, editable: boolean } | null}
  */
 export function aiLastOption(room, myId) {
-  if (!room || room.mode === 'solo' || room.size > 4 || !normalizeSeats(room).some((s) => s?.isBot)) return null;
+  if (!room || room.mode === 'solo' || (room.size ?? 0) > 4 || !normalizeSeats(room).some((s) => s?.isBot)) return null;
   return { on: room.aiPicksLast === true, editable: room.hostId != null && room.hostId === myId };
 }
 
 /**
  * 前往观战席 (maintainer decision 2026-11-15; server/lobby.js header): a Doctor seated in a co-op room's lobby may move to a
  * spectator seat. null where the server refuses it outright — a solo room, a running match, a spectator, the room's last Doctor (a spectator keeps no room alive); `enabled` false while every spectator seat is taken.
- * @param {any} room room.state payload
+ * @param {RoomState | null | undefined} room room.state payload
  * @param {ReturnType<typeof roomFacts>} facts
  * @returns {{ enabled: boolean } | null}
  */
@@ -186,8 +221,8 @@ export function toSpectateOption(room, facts) {
  * The 人数 switch of a co-op room (room.setSize; header): its size, whether this player may switch it — the host —,
  * whether 4 seats can hold everybody seated (spectators do not count) and how many AI
  * seats switching to 8 would free (none in local debug mode, room.state largeBots). null in a solo room.
- * @param {any} room room.state payload
- * @param {any} myId
+ * @param {RoomState | null | undefined} room room.state payload
+ * @param {string | null | undefined} myId
  * @returns {{ size: number, editable: boolean, shrinkable: boolean, bots: number } | null}
  */
 export function sizeOption(room, myId) {
@@ -204,8 +239,8 @@ export function sizeOption(room, myId) {
 /**
  * 규칙 모드 of a room (room.state.ruleset; the default preset when the server sends none) and whether this player may
  * change it — the host.
- * @param {any} room room.state payload
- * @param {any} myId
+ * @param {RoomState | null | undefined} room room.state payload
+ * @param {string | null | undefined} myId
  * @returns {{ preset: string, editable: boolean } | null}
  */
 export function rulesetOption(room, myId) {
@@ -216,7 +251,7 @@ export function rulesetOption(room, myId) {
 /**
  * The 公开 switch of a co-op room (header; room.setPublic, room.state.public): its state and whether this player may
  * switch it — the host; everybody else sees it read-only. null in a solo room.
- * @param {any} room room.state payload @param {any} myId
+ * @param {RoomState | null | undefined} room room.state payload @param {string | null | undefined} myId
  * @returns {{ on: boolean, editable: boolean } | null}
  */
 export function publicOption(room, myId) {
@@ -227,7 +262,7 @@ export function publicOption(room, myId) {
 /**
  * The 自动开始 switch (room.setAutoStart, room.state.autoStart; server/lobby.js 「공개방」): a public co-op room's, shown to
  * its host alone (maintainer decision 2026-11-20: the others see only the count) while the room waits. null otherwise.
- * @param {any} room room.state payload @param {any} myId
+ * @param {RoomState | null | undefined} room room.state payload @param {string | null | undefined} myId
  * @returns {{ on: boolean } | null}
  */
 export function autoStartOption(room, myId) {
@@ -237,10 +272,11 @@ export function autoStartOption(room, myId) {
 
 /**
  * The whole seconds left of a running auto start count (room.state.autoStartAt, server time), else null.
- * @param {any} room @param {number} now
+ * @param {RoomState | null | undefined} room @param {number} now
  */
 export function autoStartLeft(room, now) {
-  return room && Number.isFinite(room.autoStartAt) ? Math.max(0, Math.ceil((room.autoStartAt - now) / 1000)) : null;
+  const at = room?.autoStartAt;
+  return typeof at === 'number' && Number.isFinite(at) ? Math.max(0, Math.ceil((at - now) / 1000)) : null;
 }
 
 /**
@@ -258,24 +294,26 @@ export function inviteLink(code, season = DEFAULT_SEASON) {
  * The copied invitation: the link with its invitation line (#103: 「{name}邀请你加入卫戍协议：盟约【{difficulty}】」), then
  * the room's size and 规则 preset, and in a 自定义 room its differences from the official rules, one per line, as the
  * match screens list them (ui/customSummary.js).
- * @param {any} room room.state payload
+ * @param {RoomState | null | undefined} room room.state payload
  * @param {string} name the inviting Doctor's name
  * @returns {string}
  */
 export function inviteMessage(room, name) {
-  const difficulty = /** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[room?.difficulty] ? t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[room.difficulty]) : '';
+  const diff = room?.difficulty ?? '';
+  const diffName = /** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[diff];
+  const difficulty = diffName ? t(diffName) : '';
   const rs = resolveRuleset(room?.ruleset);
   const out = [
     `${inviteLink(room?.code ?? '', room?.season)} ${seasonOf(room?.season) === DEFAULT_SEASON
       ? t('{name}邀请你加入卫戍协议：盟约【{difficulty}】', { name: name ?? '', difficulty })
-      : t('{name}邀请你加入卫戍协议：{season}【{difficulty}】', { name: name ?? '', season: seasonName(room.season), difficulty })}`,
+      : t('{name}邀请你加入卫戍协议：{season}【{difficulty}】', { name: name ?? '', season: seasonName(room?.season), difficulty })}`,
     `${t('{n} 人同盟', { n: seatsOf(room?.size) })} · ${presetName(rs)}`,
   ];
   if (rs.custom) {
-    const mode = DIFFICULTIES.includes(room.difficulty) ? getMode(modeIdFor('coop', room.difficulty)) : null;
+    const mode = DIFFICULTIES.includes(diff) ? getMode(modeIdFor('coop', diff)) : null;
     const lookup = { bond: getBond, boss: getBoss, stage: (/** @type {string} */ id) => data.lendable('stages', id), type: (/** @type {string} */ id) => data.lendable('types', id) };
     const lines = customSummary(rs.custom, {
-      bans: officialBans(getConfig(), room.difficulty, room.size),
+      bans: officialBans(getConfig(), diff, room?.size),
       rounds: Number.isInteger(mode?.lastRound) ? mode.lastRound : null,
       name: (kind, id) => lookup[kind](id)?.name || id,
       hidden: (id) => !!getBoss(id)?.hidden,
@@ -309,7 +347,7 @@ function CardThumb({ src, name }) {
  * 名片干员 picker (更换立绘 on one's own seat card): the operators a seat card can show (ui/seatCards.js, every offered season —
  * search by name, rarity tabs) and 默认, no pick: the card shows the operator chosen by the player id. Picking closes it;
  * the current choice takes the focus.
- * @param {{ current: string, list: any[], m: any, onPick: (charId: string) => void, onClose: () => void }} props
+ * @param {{ current: string, list: CardEntry[], m: unknown, onPick: (charId: string) => void, onClose: () => void }} props
  */
 function CardPicker({ current, list, m, onPick, onClose }) {
   const [q, setQ] = useState('');
@@ -365,11 +403,11 @@ const SEAT_ART = Object.freeze({
   '--st-card': 'icon_card', '--st-empty': 'bg_empty', '--st-slot': 'card_empty', '--st-plus': 'bg_plus', '--st-guest': 'bg_guest',
   '--st-cline': 'card_line', '--st-kick': 'btn_kick', '--st-lost': 'bg_disconnect', '--st-lost-ico': 'icon_disconnect',
 });
-const seatArtCache = { m: /** @type {any} */ (undefined), v: '' };
+const seatArtCache = { m: /** @type {unknown} */ (undefined), v: '' };
 
 /**
  * The CSS variables of the seat card sprites, or '' when the manifest lacks any of them.
- * @param {any} [m] data/assets.json
+ * @param {unknown} [m] data/assets.json
  */
 export function seatArt(m = data.get('assets')) {
   if (seatArtCache.m === m) return seatArtCache.v;
@@ -424,9 +462,9 @@ function useSeatBox() {
  * empty seat: + 邀请 (copies the key; the first empty seat says so) and, for the host of a co-op room, 添加 AI 队友 in the
  * empty name card's place — nothing else (maintainer decision 2026-11-08); a spectator sees the event's waiting
  * figure. A portrait that fails to load gives way to the avatar frame.
- * @param {{ seat: RoomSeat | null, index: number, room: any, facts: RoomFacts, myId: string | null, busy: string | null, onAddBot: () => void, onRemoveBot: (seat: number) => void, onKick: (seat: number, name: unknown, playerId: string) => void, onInvite: () => void, pics?: any[], operator?: any, onPickCard?: (() => void) | null, toSpectate?: { enabled: boolean, onClick: () => void } | null, firstEmpty?: boolean }} props
+ * @param {{ seat: RoomSeat | null, index: number, room: RoomState, facts: RoomFacts, myId: string | null, busy: string | null, onAddBot: () => void, onRemoveBot: (seat: number) => void, onKick: (seat: number, name: unknown, playerId: string) => void, onNudge: (seat: number, playerId: string) => void, onInvite: () => void, pics?: Parameters<typeof seatPicture>[0], operator?: { name?: string } | null, onPickCard?: (() => void) | null, toSpectate?: { enabled: boolean, onClick: () => void } | null, firstEmpty?: boolean }} props
  */
-function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot, onKick, onInvite, pics = [], operator = null, onPickCard = null, toSpectate = null, firstEmpty = false }) {
+function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot, onKick, onNudge, onInvite, pics = [], operator = null, onPickCard = null, toSpectate = null, firstEmpty = false }) {
   const [badArt, setBadArt] = useState(/** @type {string[]} */ ([]));
   const menu = useUpMenu();
   const coop = room.mode !== 'solo';
@@ -458,6 +496,10 @@ function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot,
   // even with a ready flag set (a guest who readied, then took over the host role).
   const state = offline ? 'offline' : isHostSeat ? 'host' : seat.ready || seat.isBot ? 'ready' : 'waiting';
   const lit = state === 'ready' || state === 'host';
+  // 대기실 호출 (header): the 「자리 비움」 band, to everybody; its 呼叫 the host's (the server's cooldown as 「호출함 · n초」)
+  const now = serverNow();
+  const away = seatAway(seat, now);
+  const callLeft = away && facts.isHost && !isMe ? nudgeLeft(seat, now) : 0;
   const pic = seat.isBot ? null : seatPicture(pics, badArt);
   const art = pic ? pic.src : null;
   // a 立绘 by its RectTransform frame (room.css .rseat__art img.is-rect); a 180×360 portrait fills the box's width
@@ -466,7 +508,7 @@ function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot,
   const canPick = isMe && !seat.isBot && !!onPickCard;
   const name = playerName(seat.name) || t('博士');
   const mark = seat.isBot ? null : html`<${SeatMark} playerId=${seat.playerId} name=${seat.name} />`;
-  return html`<article class=${`seat rseat${isMe ? ' is-me' : ''}${isHostSeat ? ' is-host' : ''}${seat.isBot ? ' is-bot' : ''}${art ? ' has-art' : ''}${lit ? ' is-lit' : ''} is-${state}`}
+  return html`<article class=${`seat rseat${isMe ? ' is-me' : ''}${isHostSeat ? ' is-host' : ''}${seat.isBot ? ' is-bot' : ''}${art ? ' has-art' : ''}${lit ? ' is-lit' : ''}${away ? ' is-away' : ''} is-${state}`}
       style=${`--i:${index}`}>
     <span class="rseat__clip" aria-hidden="true"></span>
     <span class="rseat__bg" aria-hidden="true"></span>
@@ -482,6 +524,13 @@ function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot,
       <span class="rseat__box">${state === 'host' ? html`<${Icon} name="crown" />` : null}</span>
       <span class="rseat__said">${state === 'host' ? t('创建者') : t('已就绪')}</span>
     </span>` : null}
+    ${away ? html`<div class="rseat__away" data-testid="seat-away">
+      <span class="rseat__away-said"><${Icon} name="moon" />${t('暂时离开')}</span>
+      ${!facts.isHost || isMe ? null : callLeft > 0
+        ? html`<${Button} variant="secondary" size="sm" icon="bell" disabled=${true} data-testid="seat-called">${t('已呼叫 · {n}秒', { n: callLeft })}<//>`
+        : html`<${Button} variant="secondary" size="sm" icon="bell" loading=${busy === `nudge${index}`} data-testid="seat-call"
+            title=${t('提醒这位博士回到等待室')} onClick=${() => onNudge(index, seat.playerId)}>${t('呼叫')}<//>`}
+    </div>` : null}
     ${offline ? html`<span class="rseat__lost"><i class="rseat__lost-ico" aria-hidden="true"><${Icon} name="wifiOff" /></i>${t('连接中断')}</span>` : null}
     ${seat.isBot && facts.isHost ? html`<button type="button" class="rseat__kick" disabled=${busy === `rm${index}`} onClick=${() => onRemoveBot(index)}
       title=${t('移除该 AI 队友')} aria-label=${t('移除 AI 队友')}><${Icon} name="robot" /><${Icon} name="close" /></button>` : null}
@@ -633,11 +682,11 @@ function SpectatorSeatsSelect({ facts, busy, onPick }) {
  * press anywhere on it opens 选择模拟协议 (the event's switch has a touch area as wide as the bar). The switch is the
  * host's: anybody else opens the dialog read-only and sees none [ASSUMED·화면: the event's room was not recorded from a
  * guest's seat]. Without the sprites (an install without the art) the bar is a dark capsule with the project's icons.
- * @param {{ room: any, rules: any, sizeOpt: ReturnType<typeof sizeOption>, info: any, editable: boolean, busy: string | null, onOpen: () => void }} props
+ * @param {{ room: RoomState, rules: ReturnType<typeof resolveRuleset>, sizeOpt: ReturnType<typeof sizeOption>, info: { code: string }, editable: boolean, busy: string | null, onOpen: () => void }} props
  */
 function ModeBar({ room, rules, sizeOpt, info, editable, busy, onOpen }) {
-  const art = modeArt(room.difficulty);
-  const name = isGrade(room.grade) ? gradeName(room.grade) : null;
+  const art = modeArt(room.difficulty ?? '');
+  const name = typeof room.grade === 'number' && isGrade(room.grade) ? gradeName(room.grade) : null;
   return html`<button type="button" class=${`rs-mode${editable ? ' is-edit' : ' is-ro'}${art.bg ? '' : ' no-art'}`} style=${art.style}
       disabled=${editable && !!busy} onClick=${onOpen} data-testid="room-difficulty" title=${editable ? t('选择模拟协议') : t('由创建者设置')}>
     <${RoomSeasonSeg} />
@@ -663,7 +712,7 @@ function PublicToggle({ option, busy, onPick }) {
 /**
  * The big button of the bottom right (开始模拟 / 准备就绪 / 已就绪 / 入座 / 预约座位 / 取消匹配 / 观战中), styled like
  * 选择模拟协议's. A disabled reason goes in the project's Tooltip around it (a native title never shows on touch).
- * @param {{ label: any, onClick?: (() => void) | null, disabled: boolean, loading?: boolean, ready?: boolean | null, icon?: string | null, testid?: string | null }} props
+ * @param {{ label: unknown, onClick?: (() => void) | null, disabled: boolean, loading?: boolean, ready?: boolean | null, icon?: string | null, testid?: string | null }} props
  */
 function GoButton({ label, onClick = null, disabled, loading = false, ready = null, icon = null, testid = null }) {
   return html`<button type="button" class=${`proto-start rs-go${ready ? ' is-ready' : ''}`} disabled=${disabled} onClick=${onClick}
@@ -715,8 +764,17 @@ export function RoomScreen() {
   const [picking, setPicking] = useState(false);
   // 选择模拟协议 over the room (open, and the host's picks before 确认)
   const [proto, setProto] = useState(/** @type {null | { difficulty: string, ruleset: string, size: number, grade: number | null }} */ (null));
-  // a running auto start count (room.state.autoStartAt), redrawn every second for everybody in the room
-  useTicker(Number.isFinite(room?.autoStartAt) ? 1000 : 0);
+  // a running auto start count (room.state.autoStartAt), redrawn every second for everybody in the room; so is a seat whose
+  // page hides (its 「자리 비움」 band comes after ROOM_AWAY_MS) or the host's call cooldown (대기실 호출, header)
+  const seatClock = Array.isArray(room?.seats) && room.seats.some((/** @type {unknown} */ s) => {
+    const r = /** @type {{ awaySince?: unknown, nudgeUntil?: unknown } | null} */ (s);
+    return !!r && (r.awaySince != null || r.nudgeUntil != null);
+  });
+  useTicker(Number.isFinite(room?.autoStartAt) || seatClock ? 1000 : 0);
+  // 대기실 호출 (header): a seated guest whose browser has not been asked yet is offered the notification permission
+  const notifyPerm = useStore((n) => n.perm, Object.is, notifyStore);
+  const callAlert = useStore((s) => s.callAlert !== false, Object.is, settingsStore);
+  useEffect(() => { notifyStore.set({ perm: notifyPermission() }); }, []); // changed in the browser's settings meanwhile
 
   if (!room) return null;
   const online = conn.status === 'online';
@@ -729,7 +787,7 @@ export function RoomScreen() {
 
   /**
    * Runs one request at a time; resolves true once the server took it (false: not sent, or refused — toasted).
-   * @param {string} kind @param {() => Promise<any>} fn
+   * @param {string} kind @param {() => Promise<unknown>} fn
    */
   const run = async (kind, fn) => {
     if (inFlight.current) return false;
@@ -756,6 +814,11 @@ export function RoomScreen() {
     const ok = await confirmDialog({ title: t('移出同盟'), text: t('确定将「{name}」移出同盟吗？对方 10 分钟内无法再次加入。', { name: name || t('博士') }), okText: t('移出'), danger: true });
     if (ok) run(`kick${seat}`, () => net.request('room.kick', { seat, playerId }));
   };
+  // 대기실 호출 (header): the host calls back a Doctor whose page has been hidden; the server's room.state then carries the
+  // cooldown (seats[].nudgeUntil). The confirmed player's id goes along, as with room.kick.
+  /** @param {number} seat @param {string} playerId */
+  const nudge = (seat, playerId) => run(`nudge${seat}`, () => net.request('room.nudge', { seat, playerId }));
+  const offerCall = coop && !!facts.mine && !facts.isHost && !facts.spectating && callAlert && notifyPerm === 'default';
   /** @param {boolean} on */
   const setAiLast = (on) => run('ailast', () => net.request('room.setAiPicksLast', { on }));
   // 콘솔 모드 (local patch: server/local-patch.js setConsole): a solo room only, before its match
@@ -820,8 +883,8 @@ export function RoomScreen() {
     setBusy('leave');
     try {
       await net.request('room.leave', {});
-    } catch (/** @type {any} */ err) {
-      if (err?.code !== 'NOT_IN_ROOM') toastError(err);
+    } catch (err) {
+      if (/** @type {{ code?: unknown } | null} */ (err)?.code !== 'NOT_IN_ROOM') toastError(err);
     } finally {
       // Leaving locally is always safe: the server either confirmed or no longer has us in the room.
       store.set({ room: null, match: emptyMatch() });
@@ -958,7 +1021,7 @@ export function RoomScreen() {
           { src: chessPortraitUrl(m, op.chess) },
         ] : [];
         return html`<${SeatCard} key=${s ? `p${s.playerId}` : `e${i}`} seat=${s} index=${i} room=${room} facts=${facts}
-          myId=${me.playerId} busy=${busy} onAddBot=${addBot} onRemoveBot=${removeBot} onKick=${kick} onInvite=${() => copy('code')}
+          myId=${me.playerId} busy=${busy} onAddBot=${addBot} onRemoveBot=${removeBot} onKick=${kick} onNudge=${nudge} onInvite=${() => copy('code')}
           pics=${pics} operator=${op?.chess} onPickCard=${() => setPicking(true)} toSpectate=${toSpectate}
           firstEmpty=${!s && i === firstEmpty} />`;
       })}
@@ -984,6 +1047,8 @@ export function RoomScreen() {
         <${SpectatorBar} facts=${facts} coop=${coop} myId=${me.playerId} busy=${busy} onRemove=${removeSpectator} onSeats=${setSpectatorSeats} />
         <${AiLastToggle} option=${aiLast} busy=${busy} onToggle=${setAiLast} short=${short} />
         <${AutoStartToggle} option=${autoOpt} busy=${busy} onToggle=${setAutoStart} />
+        ${offerCall ? html`<${Button} variant="ghost" size="sm" icon="bell" class="rs-call-offer" data-testid="room-call-offer"
+          title=${t('离开标签页时，也能通过浏览器通知收到创建者的呼叫')} onClick=${() => { void askNotifyPermission(); }}>${t('接收呼叫通知')}<//>` : null}
       </div>
       ${short ? null : html`<div class=${consoleBtn ? 'rs-foot__lo has-console' : 'rs-foot__lo'}>${loadout}${consoleBtn}</div>`}
       <${ModeBar} room=${room} rules=${roomRules} sizeOpt=${sizeOpt} info=${info} editable=${protoEditable} busy=${busy} onOpen=${openProto} />

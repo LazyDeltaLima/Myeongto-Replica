@@ -2199,5 +2199,11 @@
   "创建者呼叫提醒": "Host call alert",
   "浏览器通知": "Browser notifications",
   "允许通知": "Allow notifications",
-  "创建者呼叫你时，标签页标题会闪烁并播放提示音。允许浏览器通知后，即使在其他标签页或窗口最小化时也会弹出通知。": "When the host calls you, the tab title blinks and a sound plays. With browser notifications allowed, a notification also shows while you are on another tab or the window is minimised."
+  "创建者呼叫你时，标签页标题会闪烁并播放提示音。允许浏览器通知后，即使在其他标签页或窗口最小化时也会弹出通知。": "When the host calls you, the tab title blinks and a sound plays. With browser notifications allowed, a notification also shows while you are on another tab or the window is minimised.",
+  "暂时离开": "Away",
+  "呼叫": "Call",
+  "已呼叫 · {n}秒": "Called · {n}s",
+  "提醒这位博士回到等待室": "Remind this Doctor to come back to the room",
+  "接收呼叫通知": "Get call alerts",
+  "离开标签页时，也能通过浏览器通知收到创建者的呼叫": "Get the host's call as a browser notification even while away from this tab"
 }
