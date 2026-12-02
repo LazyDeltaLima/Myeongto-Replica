@@ -19,7 +19,7 @@ export const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
 const NET_OPTION_KEYS = ['reconnectWindowMs', 'heartbeatMs', 'helloTimeoutMs', 'ratePerSec', 'rateBurst', 'maxConnections', 'abuseDropsPerSec',
   'maxConnectionsPerAddr', 'heavyPerSec', 'heavyBurst', 'trustProxy'];
 const LOBBY_OPTION_KEYS = ['lobbyGraceMs', 'maxRooms', 'maxRoomsPerAddr', 'maxMatchesPerAddr', 'resyncMinGapMs', 'soloReconnectWindowMs',
-  'joinRateMax', 'joinRateWindowMs', 'kickBlockMs', 'autoStartMs',
+  'joinRateMax', 'joinRateWindowMs', 'kickBlockMs', 'autoStartMs', 'awayMs', 'nudgeCooldownMs',
   'queueConfirmMs', 'queueFallbackMs', 'queueGraceMs', 'maxQueuedPerAddr', 'queueVoteMs', 'queueVoteCooldownMs', 'publicSkipMs', 'seasons'];
 
 /**
@@ -48,25 +48,25 @@ export function serveDirs(opts) {
   };
 }
 
-/** net.js Network options out of the startServer() options; `trustProxy` falls back to TRUST_PROXY. @param {Record<string, any>} opts */
+/** net.js Network options out of the startServer() options; `trustProxy` falls back to TRUST_PROXY. @param {Record<string, unknown>} opts */
 export function netOptionsFrom(opts) {
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const netOptions = {};
   for (const k of NET_OPTION_KEYS) {
     if (opts[k] != null) netOptions[k] = opts[k];
   }
   if (netOptions.trustProxy == null) netOptions.trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
-  return netOptions;
+  return /** @type {Partial<typeof import('../net.js').NET_DEFAULTS>} */ (netOptions); // the keys of NET_OPTION_KEYS, as startServer got them
 }
 
-/** lobby.js Lobby options out of the startServer() options. @param {Record<string, any>} opts */
+/** lobby.js Lobby options out of the startServer() options. @param {Record<string, unknown>} opts */
 export function lobbyOptionsFrom(opts) {
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const lobbyOptions = {};
   for (const k of LOBBY_OPTION_KEYS) {
     if (opts[k] != null) lobbyOptions[k] = opts[k];
   }
-  return lobbyOptions;
+  return /** @type {Partial<import('../lobby.js').LobbyOptions>} */ (lobbyOptions); // the keys of LOBBY_OPTION_KEYS, as startServer got them
 }
 
 /** TRUST_PROXY env → net.js trustProxy ('auto' unless explicitly on/off). @param {string | undefined} v */
@@ -80,7 +80,7 @@ export function parseTrustProxy(v) {
 /**
  * The console logger (`quiet` → silent; debug lines only with DEBUG set).
  * @param {boolean} [quiet]
- * @returns {{ info: (...a: any[]) => void, warn: (...a: any[]) => void, error: (...a: any[]) => void, debug: (...a: any[]) => void }}
+ * @returns {{ info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void, error: (...a: unknown[]) => void, debug: (...a: unknown[]) => void }}
  */
 export function makeLogger(quiet) {
   if (quiet) return noopLog;

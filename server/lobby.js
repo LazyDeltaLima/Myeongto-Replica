@@ -208,13 +208,25 @@
 //     the room is full and ready again). The drain hand-over keeps `public`, `publicSince`, `autoStart` and the kick
 //     records (by playerId: a kicked Doctor's own session is not handed over, so on the new server a record only holds
 //     for a playerId that comes back — in practice the block ends with the deploy).
+//   * Room nudge (대기실 호출, maintainer decisions 2026-12-01 and 2026-12-02, a remake feature — the official room shows
+//     neither): every member (player or spectator seat) reports room.presence { hidden } when its page hides or shows
+//     (public/js/ui/roomNudge.js), in LOBBY and during a match; a repeated value is ignored. The time it hid is kept per
+//     member, not per seat (Room.away by playerId), so a spectator who hid and is seated later (fillReservedSeats, a
+//     spectator taking a seat) shows as away from when it hid — visibilitychange is not sent again. room.state carries
+//     it as seats[].awaySince (server time) — the room screen shows 「자리 비움」 once ROOM_AWAY_MS (1 min) has passed and
+//     a disconnected seat shows 连接中断 instead; a change is broadcast only in LOBBY for a seated member. Leaving the
+//     room forgets it. room.nudge { seat, playerId } (host, before the match): the confirmed player as room.kick, a
+//     connected human who is not the host and whose page has been hidden `awayMs` (ROOM_AWAY_MS) — ready or not —, at most
+//     once per `nudgeCooldownMs` (NUDGE_COOLDOWN_MS) per Doctor (ERR.RATE; room.state seats[].nudgeUntil, server time);
+//     the Doctor alone gets room.nudged { by: the host's name }. Neither is handed over on a deploy (the pages report
+//     again to the new server).
 //   * Seat log (maintainer decision 2026-10-17: a "could not reconnect" report had nothing to go on): one info line per
 //     seated human (player or spectator) who drops, comes back (and after how long), leaves a running match, or whose
 //     reconnect window expires — `[lobby] <code> <name> (<playerId>) <event>`, with `R<round> <phase>` during a match.
 //     A resume whose room is gone says why (the room.closed notice). Players outside rooms are not logged.
 
 import { randomBytes, randomInt } from 'node:crypto';
-import { DIFFICULTIES, ERR, LARGE_MIN_PLAYERS, LARGE_SEATS, MAX_SEATS, MIN_SPECTATORS, ROOM_CODE_LEN, SPECTATOR_SEATS, firstGrade, gradeDifficulty, isGrade, modeIdFor, seatsOf } from '../shared/constants.js';
+import { DIFFICULTIES, ERR, LARGE_MIN_PLAYERS, LARGE_SEATS, MAX_SEATS, MIN_SPECTATORS, NUDGE_COOLDOWN_MS, ROOM_AWAY_MS, ROOM_CODE_LEN, SPECTATOR_SEATS, firstGrade, gradeDifficulty, isGrade, modeIdFor, seatsOf } from '../shared/constants.js';
 import { checkLoadout, checkLoadoutOps, cultivationCharIds, checkNotOwned, checkDiyPicks, checkSkinSelection, operatorCharIds } from '../shared/protocol.js';
 import { encode, isDroppable, isErrCode, sendRaw, sendSession } from './net.js';
 import { getData as defaultGetData, lookup } from './data.js';
@@ -236,7 +248,7 @@ export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 /**
  * @typedef {{ lobbyGraceMs: number, maxRooms: number, maxRoomsPerAddr: number, maxMatchesPerAddr: number,
  *   resyncMinGapMs: number, soloReconnectWindowMs: number|null, joinRateMax: number, joinRateWindowMs: number,
- *   kickBlockMs: number, autoStartMs: number, seasons?: string[] }} LobbyOptions
+ *   kickBlockMs: number, autoStartMs: number, awayMs: number, nudgeCooldownMs: number, seasons?: string[] }} LobbyOptions
  *   `seasons`: the seasons a room may name (default: the public ones and SP_SEASONS)
  */
 /** Tunables. @type {Readonly<LobbyOptions>} */
@@ -251,6 +263,8 @@ export const LOBBY_DEFAULTS = Object.freeze({
   joinRateWindowMs: 30_000,
   kickBlockMs: 600_000,   // a kicked player's room.join of that room is refused this long (header: room.kick)
   autoStartMs: 10_000,    // a public room's auto start counts this long (header 「공개방」)
+  awayMs: ROOM_AWAY_MS,   // room.nudge: the target's page hidden at least this long (header 「Room nudge」)
+  nudgeCooldownMs: NUDGE_COOLDOWN_MS, // room.nudge: per Doctor, at most once this often
 });
 
 /** Official `singleReconnectTime` (s) when the data lacks it (constData, research 01 §1). */
@@ -432,6 +446,10 @@ export class Room {
     this.autoTimer = null;
     /** @type {Map<string, number>} kicked playerId → until when its room.join is refused (header: room.kick) */
     this.kicks = new Map();
+    /** @type {Map<string, number>} member playerId → when its page hid (room.presence, header 「Room nudge」) */
+    this.away = new Map();
+    /** @type {Map<string, number>} nudged playerId → until when the host's next room.nudge of it is refused */
+    this.nudges = new Map();
     /** the last AI seat's number: `botSeq` orders the AI seats, the last added gives way first (header 「공개방」) */
     this.botSeq = 0;
     /** @type {string | null} */
@@ -539,7 +557,10 @@ export class Room {
           // 名片干员 (room.card): only a human seat with a card carries the key
           ...(!s.isBot && s.card ? { card: s.card } : {}),
           // operator skins (room.skins, PUBLIC like m.public players[].skins): only a human seat with a non-empty map
-          ...(!s.isBot && s.skins && Object.keys(s.skins).length ? { skins: s.skins } : {}) }
+          ...(!s.isBot && s.skins && Object.keys(s.skins).length ? { skins: s.skins } : {}),
+          // 대기실 호출 (header 「Room nudge」): since when the page has been hidden, and the host's nudge cooldown
+          ...(!s.isBot && this.away.has(s.playerId) ? { awaySince: this.away.get(s.playerId) } : {}),
+          ...(!s.isBot && this.nudges.has(s.playerId) ? { nudgeUntil: this.nudges.get(s.playerId) } : {}) }
         : null)),
       spectatorSeats: this.spectatorSeats,
       spectators: this.spectators.map((s) => ({ playerId: s.playerId, name: s.name, connected: s.connected,
@@ -694,6 +715,8 @@ export class Lobby {
       case 'room.spectate': return this.spectate(session, msg);
       case 'room.removeSpectator': return this.removeSpectator(session, msg);
       case 'room.reserveSeat': return this.reserveSeat(session, msg);
+      case 'room.presence': return this.presence(session, msg);
+      case 'room.nudge': return this.nudge(session, msg);
       case 'room.setSpectatorSeats': return this.setSpectatorSeats(session, msg);
       case 'room.setPublic': return this.setPublic(session, msg);
       case 'room.setAutoStart': return this.setAutoStart(session, msg);
@@ -978,6 +1001,50 @@ export class Lobby {
       this.seatLog(room, session, 'took a reserved seat');
       localPatch.roomEntry(this, room, session, 'reserved');
     }
+  }
+
+  /**
+   * room.presence (header 「Room nudge」): the member's page hid or showed. Kept per member; a seated member's change
+   * reaches the room only while it waits (the room screen's 「자리 비움」).
+   * @param {Session} session @param {{ hidden: boolean }} msg
+   */
+  presence(session, { hidden }) {
+    const room = this.roomOf(session);
+    if (!room) return fail(ERR.NOT_IN_ROOM);
+    const id = session.playerId;
+    if (hidden === room.away.has(id)) return OK;
+    if (hidden) room.away.set(id, this.now());
+    else room.away.delete(id);
+    if (!room.match && room.seatOf(id)) this.broadcastState(room);
+    return OK;
+  }
+
+  /**
+   * room.nudge (header 「Room nudge」): the host calls back a Doctor whose page has been hidden `awayMs`.
+   * @param {Session} session @param {{ seat: number, playerId: string }} msg
+   */
+  nudge(session, { seat, playerId }) {
+    const room = this.roomOf(session);
+    if (!room) return fail(ERR.NOT_IN_ROOM);
+    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
+    if (room.match) return fail(ERR.ROOM_STARTED);
+    this.dropReplay(room, session.playerId);
+    const target = room.seats[seat];
+    if (!target || target.left) return fail(ERR.BAD_TARGET, 'seat holds no player');
+    if (target.playerId !== playerId) return fail(ERR.BAD_TARGET, 'seat changed hands');
+    if (target.isBot) return fail(ERR.BAD_TARGET, 'seat holds an AI');
+    if (target.playerId === session.playerId) return fail(ERR.BAD_TARGET, 'cannot nudge yourself');
+    if (!target.connected) return fail(ERR.BAD_TARGET, 'offline');
+    const now = this.now();
+    const since = room.away.get(playerId);
+    if (since == null || now - since < this.opts.awayMs) return fail(ERR.BAD_TARGET, 'not away');
+    if ((room.nudges.get(playerId) ?? 0) > now) return fail(ERR.RATE, 'nudged a moment ago');
+    room.nudges.set(playerId, now + this.opts.nudgeCooldownMs);
+    const host = room.seatOf(session.playerId);
+    this.sendToPlayer(room, playerId, { t: 'room.nudged', by: host?.name ?? session.name ?? '' });
+    this.broadcastState(room);
+    this.log.info(`[lobby] ${room.code} ${target.name} nudged by the host`);
+    return OK;
   }
 
   /** @param {Session} session @param {{ ready: boolean }} msg */
@@ -1962,6 +2029,8 @@ export class Lobby {
     if (session && session.roomCode === room.code) session.roomCode = null;
     this.clearGrace(playerId);
     this.dropReplay(room, playerId);
+    room.away.delete(playerId); // 대기실 호출 (header 「Room nudge」): its page is reported again in the next room
+    room.nudges.delete(playerId);
     if (this.freeSpectatorSeat(room, playerId)) return;
     const seat = room.seatOf(playerId);
     if (!seat || seat.isBot || seat.left || room.disposed) return;

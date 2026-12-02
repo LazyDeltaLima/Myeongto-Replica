@@ -37,6 +37,13 @@ export const seatsOf = (size) => (size === LARGE_SEATS ? LARGE_SEATS : MAX_SEATS
 export const MIN_SPECTATORS = 2;
 export const MAX_SPECTATORS = 6;
 export const SPECTATOR_SEATS = Object.freeze([2, 3, 4, 5, 6]);
+/**
+ * 대기실 호출 (maintainer decision 2026-12-01, a remake feature — server/lobby.js 「Room nudge」): a waiting-room seat
+ * shows 「자리 비움」 once its page has been hidden this long (maintainer decision 2026-12-02: one minute, so a quick tab
+ * switch never shows it), and the host's room.nudge of one Doctor waits NUDGE_COOLDOWN_MS before the next.
+ */
+export const ROOM_AWAY_MS = 60_000;
+export const NUDGE_COOLDOWN_MS = 60_000;
 export const ROOM_CODE_LEN = 4;
 export const NAME_MAX_LEN = 12;
 

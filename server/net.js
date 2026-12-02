@@ -86,9 +86,10 @@ export const PROBE_MIN_MS = 1500;
  * room.state broadcast on every change), room.skins (a ≤ 256-entry operator → outfit map, sent on every edit of the
  * outfits; a changed map re-broadcasts room.state to a waiting room and m.public to a running match), room.spectate
  * (taking a spectator seat in a running match resends its state like a watcher's g.watch — server/lobby.js spectate) and
- * lobby.watchRooms (subscribing answers with the whole public room list — server/lobby.js 「공개방」).
+ * lobby.watchRooms (subscribing answers with the whole public room list — server/lobby.js 「공개방」) and room.presence (a
+ * waiting room re-broadcasts room.state on every change; the page sends at most one a second — server/lobby.js 「Room nudge」).
  */
-export const HEAVY_TYPES = new Set(['g.watch', 'room.loadout', 'room.ownership', 'room.diy', 'room.card', 'room.skins', 'room.spectate', 'lobby.watchRooms']);
+export const HEAVY_TYPES = new Set(['g.watch', 'room.loadout', 'room.ownership', 'room.diy', 'room.card', 'room.skins', 'room.spectate', 'lobby.watchRooms', 'room.presence']);
 
 /** Close codes (see header). */
 export const CLOSE = Object.freeze({ REPLACED: 4001, HELLO_TIMEOUT: 4002, POLICY: 1008, SHUTDOWN: 1001 });
@@ -364,8 +365,8 @@ export function sendSession(session, msg) {
   return send(session.ws, msg);
 }
 
-/** @param {any} rid */
-const validRid = (rid) => Number.isInteger(rid) && rid >= 0 && rid <= MAX_RID;
+/** @param {unknown} rid @returns {rid is number} */
+const validRid = (rid) => Number.isInteger(rid) && /** @type {number} */ (rid) >= 0 && /** @type {number} */ (rid) <= MAX_RID;
 
 /**
  * True for a real ERR code (own property; rejects inherited names like "constructor").
@@ -826,8 +827,8 @@ export class Network {
         if (!conn.alive) { conn.ws.terminate(); continue; }
         conn.alive = false;
         conn.ws.ping();
-      } catch (/** @type {any} */ e) {
-        this.log.debug?.('[net] heartbeat error', e?.message);
+      } catch (e) {
+        this.log.debug?.('[net] heartbeat error', e instanceof Error ? e.message : e);
       }
     }
   }

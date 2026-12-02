@@ -624,6 +624,11 @@ export const C2S = {
   'room.setSpectatorSeats': { seats: (v) => SPECTATOR_SEATS.includes(v) },
   // a spectator asks for the next free player seat, or takes that back (server/lobby.js header 「Seat reservation」)
   'room.reserveSeat': { on: isBool },
+  // 대기실 호출 (server/lobby.js header 「Room nudge」): every member (player or spectator seat) says whether its page is
+  // hidden, in the lobby and during a match; the host calls back a seated Doctor whose page has been hidden for
+  // ROOM_AWAY_MS — the confirmed player, as room.kick — before the match, once per NUDGE_COOLDOWN_MS per Doctor
+  'room.presence': { hidden: isBool },
+  'room.nudge': { seat: (v) => isInt(v, 0, LARGE_SEATS - 1), playerId: isId },
   // 공개방 (server/lobby.js header 「공개방」): the host puts a co-op room on the public room list or takes it off (any
   // phase), and turns its auto start on (a public room only) or off; the 연합 매칭 screen subscribes to lobby.rooms while
   // it is open
@@ -740,6 +745,9 @@ export const S2C = [
   // several (Lobby.connectInfo: before any hello, for the title's season picker)
   'welcome', 'ok', 'error', 'pong',
   'room.state', 'room.closed',
+  // room.nudged { by } — to the Doctor the host called back (server/lobby.js 「Room nudge」): `by` = the host's name;
+  // public/js/ui/roomNudge.js alerts by the title, a sound and a system notification
+  'room.nudged',
   // 랜덤 매칭: room.queueState { queued, difficulty, ruleset, size, season, anySeason?, count?, waitedMs?, reason? } · room.matchFound
   // { difficulty, ruleset, size, season, players, accepted, mine, inMs, room? } (`room`: a public room's offer,
   // { code, host: { name, no }, ruleset: { preset }, custom?, size, seats }) · lobby.queueCounts { counts: { [ruleset]:
