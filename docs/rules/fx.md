@@ -4133,6 +4133,14 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
   모듈도 셈).
 - 2026-11-29 고침: 화면이 유닛 정보를 받는 `render/app/info.js renderInfo`가 `equip`을 버리고 있어서, 실제 판에서는 위의 모듈 배치 이펙트와
   `equipVariant`가 그려지지 않았다(렌더 시험은 뷰를 손으로 만들었다). 이제 넘긴다(render.md 「함정」 「유닛 정보는 renderInfo를 지나야 화면에 닿는다」). [화면 미확인]
+- 2026-12-03 고침: 색인 `equips`가 11-03 추출 뒤에 들어온 모듈을 몰랐다(제공 모듈 298개 중 199개) — 2.8.01의 쏜즈 더 로드스타 ALC-Y
+  `uniequip_003_thorn2`(→ `equipment_system_alchemist_buff_y`)·레뮤엔 `uniequip_003_lemuen`(→ `equipment_system_longrange_buff_x`)처럼 EN 클라에
+  아직 없는 모듈과, 규정 시즌(`data/seasons/act3autochess/`)의 오퍼레이터 모듈(추출이 기본 시즌 자료만 읽었음)은 배치 때 모듈 이펙트가 없었다. 이제
+  `--equips`가 모든 시즌의 `chess.json`·`backups.json` 모듈을 보고, EN 클라 다음 CN 클라(`--other-game`·`--other-cab-index`, 기본은 `SP_CLIENT_CN`)에서
+  EN에 없는 모듈의 표와 프리팹을 읽으며(19개 모듈, CN 프리팹 7개 — 색인 `sources`에 `client: cn`), 두 클라에 없는 줄은 앞 추출의 것을 남기고, 모듈이
+  이름 댄 프리팹이 번들에 없으면 멈춘다. 지금 293개(이펙트 없는 예비 오퍼레이터 모듈 5개 `uniequip_002_ac*` 빼고 전부), 묶음 `uniequip` 166개. 앞서
+  뽑은 131개 파일은 그대로. 이벤트 골든: roster·diy 시나리오에 `spawn:born` 모듈 이펙트 줄만 더해짐. [화면 미확인]
+  재발 방지: `test/render/fx-module-equips.test.js`(오퍼레이터나 시즌을 더하고 `--equips`를 다시 돌리지 않으면 실패 — 추출물이 있을 때만)
 - 선발 키트 순간(`render/fx/kitofficial.js`, 버프 템플릿 그대로):
   - 헬라그 SBL-Y 「쓰러지지 않음」: `helage_trait_e[heal]`(0.01초 버프) `ON_BUFF_FINISH`의 회복과 `uniequip_002_musha_02`(그에게, 묶음 `uniequip`) — 키트 `undying`.
   - 하루카 비눗방울 깨짐: `haruka_t_1_delay` `ON_BUFF_TRIGGER` — 소리(조건 없음)와 `haruka_talent_02_hit`(보유자에게, 재능 2 치유 `heal_scale` > 0일 때만).

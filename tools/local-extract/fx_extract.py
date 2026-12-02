@@ -25,6 +25,7 @@ Usage:
                          [--match REGEX] [--list] [--all-skins] [--prune]
     python fx_extract.py … --bundle wang_token --pack pkgrps/btl_pfb_fx_token_3.ab --match '^token_wang_'   (望's 棋子)
     python fx_extract.py … --equips --prefab uniequip_002_musha_02   (the modules' deploy effects, bundle uniequip, 2026-11-03)
+                         (2026-12-03: then the CN client — --other-game / --other-cab-index, default client_path — for the modules the EN one lacks)
     python fx_extract.py --game <EN> --cab-index .cache/fx-cab-index.json --skin-effects [--shard K/N]   (2026-11-17: the
                          skins' effects of fx/skin/skin-effects.json into fx/skin/ — the skin data pack; after N shards --skin-finish)
     python fx_extract.py … --coverage .cache/fx-coverage.json [--bundle chen3]   (what the pipeline leaves out, fx_coverage.py)
@@ -4163,17 +4164,18 @@ def main():
                     '`sources`; 2026-10-21)')
     ap.add_argument('--client', choices=('en', 'cn'), help='the client --game is, recorded with the written prefabs (default: '
                     'by its app.info — HyperGryph = cn, else en)')
-    ap.add_argument('--other-game', metavar='DIR', help='--coverage: the Arknights_Data folder of the other client, for the '
+    ap.add_argument('--other-game', metavar='DIR', help='--coverage, --equips: the Arknights_Data folder of the other client, for the '
                     'prefabs extracted from it (the CN 선발 bundles)')
-    ap.add_argument('--other-cab-index', metavar='JSON', help='--coverage: the CAB index of --other-game')
+    ap.add_argument('--other-cab-index', metavar='JSON', help='--coverage, --equips: the CAB index of --other-game')
     ap.add_argument('--wrap-only', action='store_true', help='only write tex/wrap.json: the wrap mode of every already '
                     'extracted texture, read from the packs of both indexes (the CN ones with --other-game / '
                     '--other-cab-index; 2026-10-22)')
     ap.add_argument('--emitted-only', action='store_true', help='only rewrite the index\'s `emitted` lists (the prefabs another '
                     'prefab of the bundle creates, from the already extracted files; every bundle of --index without --bundle; 2026-10-21)')
     ap.add_argument('--equips', action='store_true', help='the modules\' deploy effects (2026-11-03): extract the prefabs of the '
-                    'modules data/chess.json and data/backups.json offer into the bundle `uniequip` (and --prefab ones) and write '
-                    'the index\'s `equips` { uniEquipId: [prefab…] } (module_effects)')
+                    'modules data/chess.json and data/backups.json (every season\'s) offer into the bundle `uniequip` (and --prefab ones) and write '
+                    'the index\'s `equips` { uniEquipId: [prefab…] } (module_effects); the modules --game lacks from the CN client '
+                    '(--other-game / --other-cab-index, default client_path; 2026-12-03)')
     ap.add_argument('--skin-pairs', action='store_true', help='only write fx/skin/skin-effects.json: each skin model\'s effect and '
                     'projectile replacements (its prefab\'s CharacterSkinHooker, skin_hooks), --game the EN client, '
                     '--other-game the CN one (default: client_path.py); --id-owner limits it to some owners')
@@ -4291,18 +4293,48 @@ def main():
         print(f'[fx] mount: {sum(x[0] for x in tot)} prefab(s) with a mount, {sum(x[1] for x in tot)} file(s) changed')
         return
     if a.equips:
-        offered = set()
-        for f in ('chess.json', 'backups.json'):
-            offered |= set(re.findall(r'"uniEquipId":\s*"(uniequip_[^"]+)"', (ROOT / 'data' / f).read_text(encoding='utf-8')))
-        equips = {k: v for k, v in sorted(ex.module_effects().items()) if k in offered and v}
-        ex.run(EQUIP_BUNDLE, {n for v in equips.values() for n in v} | set(a.prefab), index=a.index)
+        # (2026-12-03) the --game client (EN) first, then the CN one (--other-game, default client_path) for the modules
+        # it lacks — the CN client gets modules first (2.8.01's 引星棘刺 / 蕾缪安 ones); a row neither client has is kept
+        # from the earlier run, as the table tools do (client_path.py)
+        from client_path import client_data_cn
+        offered = set()   # every season's (data/seasons/<id>/: 规程's operators, 2026-12-03)
+        for n in ('chess.json', 'backups.json'):
+            for f in [ROOT / 'data' / n, *sorted((ROOT / 'data' / 'seasons').glob(f'*/{n}'))]:
+                offered |= set(re.findall(r'"uniEquipId":\s*"(uniequip_[^"]+)"', f.read_text(encoding='utf-8')))
         index_p = OUT / a.index
+        earlier = json.loads(index_p.read_text()).get('equips') or {}
+        clients = [ex]
+        cn = a.other_game or client_data_cn()
+        if cn and Path(cn).exists() and Path(cn).resolve() != Path(a.game).resolve():
+            clients.append(Extractor(cn, a.other_cab_index or str(ROOT / '.cache' / 'fx-cab-index-cn.json'), png=a.png))
+        equips, by, other = {}, {}, set()
+        for x in clients:
+            for k, v in sorted(x.module_effects().items()):
+                if k in offered and v and k not in equips:
+                    equips[k] = v
+                    if x is not ex:
+                        other.add(k)
+                    for n in v:
+                        by.setdefault(n, x)
+        kept = {k: v for k, v in earlier.items() if k in offered and k not in equips}
+        written = set()
+        for x in clients:
+            names = {n for n, y in by.items() if y is x} | (set(a.prefab) if x is ex else set())
+            if names:
+                written |= set(x.run(EQUIP_BUNDLE, names, index=a.index))
+        lost = sorted(n for n in by if n.lower() not in {w.lower() for w in written})
+        if lost:   # a module naming a prefab its client's uniequip.ab lacks: say so, do not write a row that draws nothing
+            raise SystemExit(f'fx_extract --equips: {len(lost)} module effect prefab(s) not found in '
+                             f'battle/prefabs/effects/{EQUIP_BUNDLE}.ab: {", ".join(lost)}')
         index = json.loads(index_p.read_text())
-        index['equips'] = equips
+        index['equips'] = dict(sorted({**kept, **equips}.items()))
         index_p.write_text(json.dumps(index, ensure_ascii=False, indent=1))
-        print('\n'.join(ex.cov.summary()))
-        merge_wraps(ex.wraps)
-        print(f'[fx] equips: {len(equips)} module(s) of {len(offered)} offered')
+        for x in clients:
+            print('\n'.join(x.cov.summary()))
+            merge_wraps(x.wraps)
+        print(f'[fx] equips: {len(equips)} module(s) of {len(offered)} offered '
+              f'({len(other)} from {cn if len(clients) > 1 else "no other client"}), '
+              f'{len(kept)} kept from the earlier run')
         return
     if a.coverage:
         coverage_walk(ex, a)
