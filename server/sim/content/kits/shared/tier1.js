@@ -11,8 +11,8 @@
 // 1_09 跃跃 1_10 古米 1_11 地灵(H) 1_12 艾丝黛尔 1_13 波登可 1_14 格雷伊 1_16 锡人(H) 1_17 深靛
 // 1_18 宴 1_19 野鬃 1_20 雷蛇.  (H = hidden in the shop pool, still authored.) 1_15 盟约·辅助干员(H) is registered
 // with the tier-6 kits.
-// Operator loadouts (DESIGN §16): every selectable non-default skill of the 16 visible chess is authored in the kit's
-// `skills: { [skillId]: SkillSpec }` map from its own SkillRecord (skillRec / skillBbOf — Lv4 normal, Lv7 elite);
+// Operator loadouts (DESIGN §16): every selectable skill of the 16 visible chess is authored in the kit's
+// `skills: { [skillId]: SkillSpec }` map, a non-default one from its own SkillRecord (skillRec / skillBbOf — Lv4 normal, Lv7 elite);
 // talents / traits read the resolved record, so a module choice ('none' ⇒ traitBase / talentsBase, module.active
 // false) is honoured. Per-skill triggers come from data (the official 技能策略: every MANUAL 重装 skill ⇒ TAKE_DAMAGE —
 // the deviations of DESIGN §21.29 are gone since maintainer decision 2026-10-28 —, every other MANUAL skill the basic

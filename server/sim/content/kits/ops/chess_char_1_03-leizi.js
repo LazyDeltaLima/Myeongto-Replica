@@ -15,8 +15,10 @@ export default {
   chess_char_1_03_a: (bb, chess) => {
     const scale = num(talentBb(chess, 0).atk_scale, 1);
     return {
-      skill: { kind: 'duration', mods: { atkPct: num(bb.atk) }, attack: {} },
-      skills: { 'skcom_atk_up[3]': { kind: 'duration', mods: { atkPct: num(skillBbOf(chess, 'skcom_atk_up[3]').atk) } } },
+      skills: {
+        skchr_leizi_2: { kind: 'duration', mods: { atkPct: num(bb.atk) }, attack: {} },
+        'skcom_atk_up[3]': { kind: 'duration', mods: { atkPct: num(skillBbOf(chess, 'skcom_atk_up[3]').atk) } },
+      },
       talents: [{ install(battle, unit) {
         if (scale !== 1) onHitBy(battle, unit, ({ target, dmg }) => { if (dmg.isAttack && !target.blockedBy) dmg.amount *= scale; });
       } }],

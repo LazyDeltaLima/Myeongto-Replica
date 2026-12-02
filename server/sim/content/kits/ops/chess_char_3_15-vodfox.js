@@ -16,9 +16,11 @@ export default {
     const t0 = talentBb(d, 0);
     const tokenId = chess?.skill?.overrideTokenKey ?? (d.tokens || []).find((/** @type {unknown} */ t) => /doll/.test(String(t))) ?? 'token_10006_vodfox_doll';
     return {
-      skill: {
-        kind: 'instant',
-        onStart({ battle, unit }) { releaseSkillSummon(battle, unit, tokenId); },
+      skills: {
+        skchr_vodfox_2: {
+          kind: 'instant',
+          onStart({ battle, unit }) { releaseSkillSummon(battle, unit, tokenId); },
+        },
       },
       talents: [{ install(battle, unit) {
         aura(battle, unit, {

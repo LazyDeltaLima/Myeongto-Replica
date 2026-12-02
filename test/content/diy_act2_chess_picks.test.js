@@ -49,7 +49,7 @@ test('offered in 规程 at tiers 5 and 6 (kitted, legal), not in 盟约 (its own
   }
 });
 
-test('the kit is the chess kit: every skill under `skills`, the default one being the chess kit\'s `skill`; the record flags the chess default', () => {
+test('the kit is the chess kit: every skill under `skills`, the default one being the chess kit\'s own; the record flags the chess default', () => {
   for (const id of IDS) {
     const p = PICKS[id];
     for (const [slot, elite] of [['chess_char_6_diy1_a', false], ['chess_char_6_diy1_a', true], ['chess_char_5_diy1_a', true]]) {
@@ -60,14 +60,14 @@ test('the kit is the chess kit: every skill under `skills`, the default one bein
         assert.deepEqual(Object.keys(kit.skills).sort(), rec.skills.map((s) => s.skillId).sort(), `${id} ${slot} S${skillIndex + 1}: every skill`);
         if (rec.skill.skillId === p.def) {
           const chessKit = KITS[p.chess](rec.skill.bb, rec, { ...rec, skill: { id: rec.skill.skillId, bb: rec.skill.bb } });
-          assert.ok(kit.skills[p.def] && chessKit.skill, `${id}: the chess kit's own spec of its default ${p.def}`);
+          assert.ok(kit.skills[p.def] && chessKit.skills?.[p.def], `${id}: the chess kit's own spec of its default ${p.def}`);
         }
       }
     }
   }
   // the wrapper: the builder sees the chess default flagged (a 自选 record flags none), the record's own flag wins
   let seen = null;
-  const build = chessKitAsPick((_bb, rec) => { seen = rec; return { skill: { kind: 'x' }, skills: { a: { kind: 'a' } } }; }, 'b');
+  const build = chessKitAsPick((_bb, rec) => { seen = rec; return { skills: { a: { kind: 'a' }, b: { kind: 'x' } } }; }, 'b');
   const kit = build({}, { skills: [{ skillId: 'a', isDefault: null }, { skillId: 'b', isDefault: null }] }, {});
   assert.deepEqual(seen.skills.map((s) => s.isDefault), [false, true]);
   assert.deepEqual(kit.skills, { a: { kind: 'a' }, b: { kind: 'x' } });

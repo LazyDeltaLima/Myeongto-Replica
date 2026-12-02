@@ -18,14 +18,16 @@ export default {
     const tb = traitBb(d);
     /** @type {KitSpec} */
     const kit = {
-      skill: { kind: 'duration', mods: { atkPct: num(bb.atk), defPct: num(bb.def), hpPct: num(bb.max_hp) } },
-      skills: altSkills(chess, d, bb, {
-        'skcom_quickattack[3]': statSkill,
-        skchr_skadi_2: (s) => ({
-          kind: 'duration', activateOnDeploy: true, duration: num(s.bb.duration, 20), spCost: 0, spType: 'none', trigger: 'NEVER',
-          mods: { atkPct: num(s.bb.atk) },
+      skills: {
+        skchr_skadi_3: { kind: 'duration', mods: { atkPct: num(bb.atk), defPct: num(bb.def), hpPct: num(bb.max_hp) } },
+        ...altSkills(chess, d, bb, {
+          'skcom_quickattack[3]': statSkill,
+          skchr_skadi_2: (s) => ({
+            kind: 'duration', activateOnDeploy: true, duration: num(s.bb.duration, 20), spCost: 0, spType: 'none', trigger: 'NEVER',
+            mods: { atkPct: num(s.bb.atk) },
+          }),
         }),
-      }),
+      },
       talents: [
         { install(battle, unit) { // "编入队伍时": every Abyssal Hunter of this player, for the whole battle
           for (const a of battle.allyUnits) {

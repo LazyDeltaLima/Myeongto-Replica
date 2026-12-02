@@ -87,7 +87,23 @@ function qiubai(bb, chess, def) {
     },
   };
   return {
-    skills,
+    skills: {
+      ...skills,
+      skchr_qiubai_3: {
+        kind: 'duration',
+        mods: { atkPct: num(bb.atk) },
+        targeting: { maxTargets: 1 + extraTargets, ...(skillGrid ? { rangeGrid: skillGrid } : {}) },
+        attack: { dmgType: 'arts', dmgMul: () => 1 },
+        onStart({ unit }) { unit.mem.qbStack = 0; },
+        onAttack({ battle, unit }) {
+          const max = Math.floor(num(bb.max_stack_cnt));
+          if (unit.mem.qbStack >= max) return;
+          unit.mem.qbStack++;
+          battle.addBuff(unit, { key: 'qiubai:snow', mods: { aspd: num(bb.attack_speed) * unit.mem.qbStack } });
+        },
+        onEnd({ battle, unit }) { battle.removeBuff(unit, 'qiubai:snow'); unit.mem.qbStack = 0; },
+      },
+    },
     talents: crowdCnt > 0 && crowdAs ? [{ install(battle, unit) {
       aura(battle, unit, 0.25, () => {
         if (enemiesIn(battle, unit).length >= crowdCnt) battle.addBuff(unit, { key: 'qiubai:crowd', mods: { aspd: crowdAs }, duration: 0.4, refresh: 'replace' });
@@ -110,20 +126,6 @@ function qiubai(bb, chess, def) {
           if (slug || bind) battle.dealDamage(unit, target, { amount: unit.s.atk * gapScale * (slug && bind ? bothMul : 1), type: 'arts', tags: ['talent'] });
         }, { owner: unit });
       },
-    },
-    skill: {
-      kind: 'duration',
-      mods: { atkPct: num(bb.atk) },
-      targeting: { maxTargets: 1 + extraTargets, ...(skillGrid ? { rangeGrid: skillGrid } : {}) },
-      attack: { dmgType: 'arts', dmgMul: () => 1 },
-      onStart({ unit }) { unit.mem.qbStack = 0; },
-      onAttack({ battle, unit }) {
-        const max = Math.floor(num(bb.max_stack_cnt));
-        if (unit.mem.qbStack >= max) return;
-        unit.mem.qbStack++;
-        battle.addBuff(unit, { key: 'qiubai:snow', mods: { aspd: num(bb.attack_speed) * unit.mem.qbStack } });
-      },
-      onEnd({ battle, unit }) { battle.removeBuff(unit, 'qiubai:snow'); unit.mem.qbStack = 0; },
     },
   };
 }

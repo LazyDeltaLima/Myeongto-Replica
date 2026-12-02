@@ -28,70 +28,72 @@ export default withDefaults({
     };
     const s3Dur = num(def.skill?.duration, 11);
     return {
-      skills: alt(def, {
-        skchr_ines_1: () => ({
-          kind: instantKind(def),
-          attack: {
-            onHit({ battle, unit, target }) {
-              battle.addDp(unit.ownerId, num(bb.cost, 2));
-              if (!target || !target.alive || target.side !== 'enemy') return;
-              const scale = num(bb.bleed_atk_scale, 0.4);
-              // （不叠加）: a new DoT replaces the running one
-              battle.addBuff(target, { key: `ines:bleed:${unit.id}`, duration: num(bb.bleed_duration, 3) + 1e-6, interval: 1, source: unit, visible: true, refresh: 'extend',
-                onTick: ({ unit: t }) => battle.dealDamage(unit, t, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'dot'] }) });
+      skills: {
+        ...alt(def, {
+          skchr_ines_1: () => ({
+            kind: instantKind(def),
+            attack: {
+              onHit({ battle, unit, target }) {
+                battle.addDp(unit.ownerId, num(bb.cost, 2));
+                if (!target || !target.alive || target.side !== 'enemy') return;
+                const scale = num(bb.bleed_atk_scale, 0.4);
+                // （不叠加）: a new DoT replaces the running one
+                battle.addBuff(target, { key: `ines:bleed:${unit.id}`, duration: num(bb.bleed_duration, 3) + 1e-6, interval: 1, source: unit, visible: true, refresh: 'extend',
+                  onTick: ({ unit: t }) => battle.dealDamage(unit, t, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'dot'] }) });
+              },
             },
-          },
+          }),
+          skchr_ines_3: () => ({
+            kind: 'duration', duration: s3Dur, spCost: 0, spType: 'none', trigger: 'NEVER',
+            onStart({ battle, unit }) {
+              battle.addBuff(unit, { key: 'ines:s3', mods: { atkPct: num(bb.atk) }, visible: true });
+              // 立刻收回影哨: the sentry flies back to her and hits ≤ max_target enemies on its way (within
+              // projectile_range of the segment, [ASSUMED] nearest to its start first)
+              const from = unit.mem.inesSentryAt;
+              if (!unit.mem.sentry || !from) return;
+              unit.mem.sentry = null;
+              unit.mem.inesSentryAt = null;
+              const ax = from.x, ay = from.y, bx = unit.x, by = unit.y;
+              const L2 = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
+              const w = num(bb.projectile_range, 1.4);
+              const hits = [];
+              for (const e of battle.aliveEnemies()) {
+                if (!canTargetEnemy(unit, e, { canHitFly: true })) continue;
+                const t = L2 > 1e-9 ? Math.max(0, Math.min(1, ((e.x - ax) * (bx - ax) + (e.y - ay) * (by - ay)) / L2)) : 0;
+                const d = bodyDist(e, ax + t * (bx - ax), ay + t * (by - ay));
+                if (d <= w + 1e-9) hits.push({ e, t, d });
+              }
+              hits.sort((a, b) => a.t - b.t || a.d - b.d || a.e.id - b.e.id);
+              const amount = unit.s.atk * num(bb.atk_scale, 1.1); // one projectile: ATK taken when it flies back
+              const struck = hits.slice(0, Math.max(1, Math.floor(num(bb.max_target, 4)))).map(({ e }) => e);
+              for (const e of struck) battle.dealDamage(unit, e, { amount, type: 'phys', isSkill: true, tags: ['skill', 'sentryRecall'] });
+              // `hits`: the enemies it struck on its way, in order (the renderer flies projectile_chr_ines_guard_back)
+              battle.fx('beam', { x: ax, y: ay, tx: bx, ty: by, id: unit.id, hits: struck.map((e) => e.id) });
+            },
+            onEnd({ battle, unit }) { battle.removeBuff(unit, 'ines:s3'); },
+          }),
         }),
-        skchr_ines_3: () => ({
-          kind: 'duration', duration: s3Dur, spCost: 0, spType: 'none', trigger: 'NEVER',
-          onStart({ battle, unit }) {
-            battle.addBuff(unit, { key: 'ines:s3', mods: { atkPct: num(bb.atk) }, visible: true });
-            // 立刻收回影哨: the sentry flies back to her and hits ≤ max_target enemies on its way (within
-            // projectile_range of the segment, [ASSUMED] nearest to its start first)
-            const from = unit.mem.inesSentryAt;
-            if (!unit.mem.sentry || !from) return;
-            unit.mem.sentry = null;
-            unit.mem.inesSentryAt = null;
-            const ax = from.x, ay = from.y, bx = unit.x, by = unit.y;
-            const L2 = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
-            const w = num(bb.projectile_range, 1.4);
-            const hits = [];
-            for (const e of battle.aliveEnemies()) {
-              if (!canTargetEnemy(unit, e, { canHitFly: true })) continue;
-              const t = L2 > 1e-9 ? Math.max(0, Math.min(1, ((e.x - ax) * (bx - ax) + (e.y - ay) * (by - ay)) / L2)) : 0;
-              const d = bodyDist(e, ax + t * (bx - ax), ay + t * (by - ay));
-              if (d <= w + 1e-9) hits.push({ e, t, d });
-            }
-            hits.sort((a, b) => a.t - b.t || a.d - b.d || a.e.id - b.e.id);
-            const amount = unit.s.atk * num(bb.atk_scale, 1.1); // one projectile: ATK taken when it flies back
-            const struck = hits.slice(0, Math.max(1, Math.floor(num(bb.max_target, 4)))).map(({ e }) => e);
-            for (const e of struck) battle.dealDamage(unit, e, { amount, type: 'phys', isSkill: true, tags: ['skill', 'sentryRecall'] });
-            // `hits`: the enemies it struck on its way, in order (the renderer flies projectile_chr_ines_guard_back)
-            battle.fx('beam', { x: ax, y: ay, tx: bx, ty: by, id: unit.id, hits: struck.map((e) => e.id) });
+        skchr_ines_2: {
+          kind: 'duration',
+          mods: { atkPct: num(bb.atk) },
+          flags: { stealth: true },
+          targeting: g ? { rangeGrid: g } : undefined,
+          onStart({ battle, unit }) { clearAspd(battle, unit); battle.fx('stealth', { x: unit.x, y: unit.y, id: unit.id }); },
+          onAttack({ battle, unit }) { battle.addDp(unit.ownerId, num(bb.cost, 1)); },
+          onHit({ battle, unit, target }) {
+            if (!target || !target.alive || target.side !== 'enemy') return;
+            const room = maxSteal - (unit.mem.inesAspd ?? 0);
+            if (room <= 0) return;
+            const s = Math.min(step, room);
+            unit.mem.inesAspd = (unit.mem.inesAspd ?? 0) + s;
+            const key = `ines:aspd:${unit.id}`;
+            const cur = target.findBuff(key);
+            battle.addBuff(target, { key, mods: { aspd: (cur?.mods?.aspd ?? 0) - s }, source: unit });
+            if (!(unit.mem.inesAspdVictims ||= []).includes(target.id)) unit.mem.inesAspdVictims.push(target.id);
+            battle.addBuff(unit, { key: 'ines:aspdGain', mods: { aspd: unit.mem.inesAspd } });
           },
-          onEnd({ battle, unit }) { battle.removeBuff(unit, 'ines:s3'); },
-        }),
-      }),
-      skill: {
-        kind: 'duration',
-        mods: { atkPct: num(bb.atk) },
-        flags: { stealth: true },
-        targeting: g ? { rangeGrid: g } : undefined,
-        onStart({ battle, unit }) { clearAspd(battle, unit); battle.fx('stealth', { x: unit.x, y: unit.y, id: unit.id }); },
-        onAttack({ battle, unit }) { battle.addDp(unit.ownerId, num(bb.cost, 1)); },
-        onHit({ battle, unit, target }) {
-          if (!target || !target.alive || target.side !== 'enemy') return;
-          const room = maxSteal - (unit.mem.inesAspd ?? 0);
-          if (room <= 0) return;
-          const s = Math.min(step, room);
-          unit.mem.inesAspd = (unit.mem.inesAspd ?? 0) + s;
-          const key = `ines:aspd:${unit.id}`;
-          const cur = target.findBuff(key);
-          battle.addBuff(target, { key, mods: { aspd: (cur?.mods?.aspd ?? 0) - s }, source: unit });
-          if (!(unit.mem.inesAspdVictims ||= []).includes(target.id)) unit.mem.inesAspdVictims.push(target.id);
-          battle.addBuff(unit, { key: 'ines:aspdGain', mods: { aspd: unit.mem.inesAspd } });
+          onEnd({ battle, unit }) { clearAspd(battle, unit); },
         },
-        onEnd({ battle, unit }) { clearAspd(battle, unit); },
       },
       talents: [
         { install(battle, unit) { // 影织: first damage on each enemy → bind 5 s + steal 90 ATK until it dies or Ines leaves

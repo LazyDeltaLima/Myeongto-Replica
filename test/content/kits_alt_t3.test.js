@@ -50,7 +50,7 @@ test('skills map: each alternate spec is built from its OWN record whichever ski
     const d0 = ds.getChess(id);
     const kit = KITS[r.chessId](d0.skill.bb, d0.raw, d0);
     const alts = r.skills.filter((s) => !s.isDefault).map((s) => s.skillId);
-    assert.deepEqual(Object.keys(kit.skills ?? {}).sort(), alts.slice().sort(), `${id} skills keys`);
+    assert.deepEqual(Object.keys(kit.skills ?? {}).sort(), r.skills.map((s) => s.skillId).sort(), `${id} skills keys: every skill, the default one too`);
     for (const sid of alts) {
       const dS = LD(id, sid);
       assert.equal(skillSpecSource(dS, KITS), 'skills', `${id} ${sid}`);

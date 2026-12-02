@@ -33,45 +33,45 @@ export default {
       // S1 迅捷打击·γ型 (duration): ATK +, ASPD +.
       skills: lazySkills({
         'skcom_quickattack[3]': () => ({ kind: 'duration', mods: mods({ atkPct: num(bb.atk), aspd: num(bb.attack_speed) }) }),
-      }),
-      skill: {
-        kind: 'duration',
-        mods: mods({ batPct: batPct(bb.base_attack_time, chess) }),
-        targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
-        attack: { noAttack: true },
-        onStart({ unit }) { unit.mem.iceCd = 0; unit.mem.iceRow = 0; },
-        onTick({ battle, unit, dt }) {
-          unit.mem.iceCd = attackCountdown(unit.mem.iceCd, dt);   // (the engine's attack countdown, PR #402)
-          if (unit.mem.iceCd > 0 || !unit.canAct || unit.s.flags.disarm) return;
-          if (!battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: true }).length) return;
-          unit.mem.iceCd = unit.s.interval;
-          // PRTS 备注: icicles fall on a random tile of ① the row on her left, ② the row on her right, ③ her own row, …
-          let k = null;
-          for (let i = 0; i < ICICLE_ROWS.length && k == null; i++) {
-            const idx = (num(unit.mem.iceRow) + i) % ICICLE_ROWS.length;
-            const lat = ICICLE_ROWS[idx];
-            const keys = (unit.rangeKeys || []).filter((x) => toLocal(Math.floor(x / COLS) - unit.tileR, x % COLS - unit.tileC, unit.dir)[0] === lat);
-            if (!keys.length) continue;
-            k = battle.rng.pick(keys);
-            unit.mem.iceRow = (idx + 1) % ICICLE_ROWS.length;
-          }
-          if (k == null) return;
-          const r = Math.floor(k / COLS), c = k % COLS;
-          unit.lastAttackAt = battle.time;
-          unit.stats.attacks++; // "攻击变为…召唤冰凌": every icicle is one of her attacks
-          battle.fx('iceSpike', { x: c, y: r, id: unit.id, r: ICICLE_RADIUS });
-          battle.after(fall, () => {
-            const hit = [];
-            for (const e of battle.foesInRadius(c, r, ICICLE_RADIUS)) {
-              battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, isSplash: true, tags: ['skill', 'iceSpike'] });
-              if (e.alive && cold > 0) battle.applyStatus(e, 'cold', { duration: cold, source: unit });
-              if (e.alive) hit.push(e);
+        skchr_sntlla_2: () => ({
+          kind: 'duration',
+          mods: mods({ batPct: batPct(bb.base_attack_time, chess) }),
+          targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
+          attack: { noAttack: true },
+          onStart({ unit }) { unit.mem.iceCd = 0; unit.mem.iceRow = 0; },
+          onTick({ battle, unit, dt }) {
+            unit.mem.iceCd = attackCountdown(unit.mem.iceCd, dt);   // (the engine's attack countdown, PR #402)
+            if (unit.mem.iceCd > 0 || !unit.canAct || unit.s.flags.disarm) return;
+            if (!battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: true }).length) return;
+            unit.mem.iceCd = unit.s.interval;
+            // PRTS 备注: icicles fall on a random tile of ① the row on her left, ② the row on her right, ③ her own row, …
+            let k = null;
+            for (let i = 0; i < ICICLE_ROWS.length && k == null; i++) {
+              const idx = (num(unit.mem.iceRow) + i) % ICICLE_ROWS.length;
+              const lat = ICICLE_ROWS[idx];
+              const keys = (unit.rangeKeys || []).filter((x) => toLocal(Math.floor(x / COLS) - unit.tileR, x % COLS - unit.tileC, unit.dir)[0] === lat);
+              if (!keys.length) continue;
+              k = battle.rng.pick(keys);
+              unit.mem.iceRow = (idx + 1) % ICICLE_ROWS.length;
             }
-            // an icicle is an attack: "攻击时" effects (items, bonds) see it with the enemies it hit
-            if (hit.length && battle.hasHook('attack')) battle.emit('attack', { attacker: unit, targets: hit, isSkill: true });
-          }, { owner: unit });
-        },
-      },
+            if (k == null) return;
+            const r = Math.floor(k / COLS), c = k % COLS;
+            unit.lastAttackAt = battle.time;
+            unit.stats.attacks++; // "攻击变为…召唤冰凌": every icicle is one of her attacks
+            battle.fx('iceSpike', { x: c, y: r, id: unit.id, r: ICICLE_RADIUS });
+            battle.after(fall, () => {
+              const hit = [];
+              for (const e of battle.foesInRadius(c, r, ICICLE_RADIUS)) {
+                battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, isSplash: true, tags: ['skill', 'iceSpike'] });
+                if (e.alive && cold > 0) battle.applyStatus(e, 'cold', { duration: cold, source: unit });
+                if (e.alive) hit.push(e);
+              }
+              // an icicle is an attack: "攻击时" effects (items, bonds) see it with the enemies it hit
+              if (hit.length && battle.hasHook('attack')) battle.emit('attack', { attacker: unit, targets: hit, isSkill: true });
+            }, { owner: unit });
+          },
+        }),
+      }),
       talents: [{ install(battle, unit) { // 生于冰寒
         const after = num(t0.interval, 20);
         // + 抵抗 (engine `resist` status: new control statuses last half as long, never compounding with other sources)

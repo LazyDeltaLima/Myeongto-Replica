@@ -76,34 +76,36 @@ function pasngr(bb, chess, def) {
     },
   };
   return {
-    skills,
-    skill: {
-      kind: 'charges',
-      // the target as the cast starts (`_selectTargetTiming` 0), the storm at the OnAttack frame of Skill_3 (the skin's Skill3)
-      onStart({ battle, unit }) {
-        const keys = skillGrid ? absoluteRangeKeys(skillGrid, unit.tileR, unit.tileC, unit.dir, unit.s.rangeExtend) : unit.rangeKeys;
-        const cands = enemiesIn(battle, unit, keys);
-        unit.mem.pasngrTgt = cands.length ? cands.reduce((a, b) => (b.hp > a.hp ? b : a)) : null;
-      },
-      onStrike({ battle, unit }) {
-        const tgt = unit.mem.pasngrTgt;
-        unit.mem.pasngrTgt = null;
-        if (!tgt) return;
-        // 判定中心所在格: the tile of the target's centre (the rounding of body.js posKey); fixed for the storm's 4 s
-        const cx = Math.round(tgt.x), cy = Math.round(tgt.y);
-        const zoneKeys = absoluteRangeKeys(STORM_GRID, cy, cx, 1, 0);
-        const dur = num(bb.duration, 4), iv = Math.max(0.1, num(bb.interval, 0.5)), scale = num(bb.atk_scale, 1);
-        const n = Math.max(1, Math.round(dur / iv));
-        battle.fx('storm', { x: cx, y: cy, id: unit.id, duration: dur, r: STORM_FX_RADIUS });
-        let k = 0;
-        const seq = unit.deploySeq;
-        const h = battle.every(iv, () => {
-          if (!live(unit) || unit.deploySeq !== seq) { h.cancel(); return; } // the storm ends when she leaves the field
-          if (++k >= n) h.cancel();
-          const zone = enemiesIn(battle, unit, zoneKeys);   // every enemy she can select whose body is on the 13 tiles
-          const e = battle.rng.pick(zone);
-          if (e) strike(battle, unit, e, scale);
-        }, { owner: unit });
+    skills: {
+      ...skills,
+      skchr_pasngr_3: {
+        kind: 'charges',
+        // the target as the cast starts (`_selectTargetTiming` 0), the storm at the OnAttack frame of Skill_3 (the skin's Skill3)
+        onStart({ battle, unit }) {
+          const keys = skillGrid ? absoluteRangeKeys(skillGrid, unit.tileR, unit.tileC, unit.dir, unit.s.rangeExtend) : unit.rangeKeys;
+          const cands = enemiesIn(battle, unit, keys);
+          unit.mem.pasngrTgt = cands.length ? cands.reduce((a, b) => (b.hp > a.hp ? b : a)) : null;
+        },
+        onStrike({ battle, unit }) {
+          const tgt = unit.mem.pasngrTgt;
+          unit.mem.pasngrTgt = null;
+          if (!tgt) return;
+          // 判定中心所在格: the tile of the target's centre (the rounding of body.js posKey); fixed for the storm's 4 s
+          const cx = Math.round(tgt.x), cy = Math.round(tgt.y);
+          const zoneKeys = absoluteRangeKeys(STORM_GRID, cy, cx, 1, 0);
+          const dur = num(bb.duration, 4), iv = Math.max(0.1, num(bb.interval, 0.5)), scale = num(bb.atk_scale, 1);
+          const n = Math.max(1, Math.round(dur / iv));
+          battle.fx('storm', { x: cx, y: cy, id: unit.id, duration: dur, r: STORM_FX_RADIUS });
+          let k = 0;
+          const seq = unit.deploySeq;
+          const h = battle.every(iv, () => {
+            if (!live(unit) || unit.deploySeq !== seq) { h.cancel(); return; } // the storm ends when she leaves the field
+            if (++k >= n) h.cancel();
+            const zone = enemiesIn(battle, unit, zoneKeys);   // every enemy she can select whose body is on the 13 tiles
+            const e = battle.rng.pick(zone);
+            if (e) strike(battle, unit, e, scale);
+          }, { owner: unit });
+        },
       },
     },
     talents: [

@@ -474,10 +474,11 @@ test('拉特兰: added bullets = RoundToInt(original × ratio), half to even (cl
 
 test('拉特兰: ammo + round(original × (0.05+0.015L)); 6: every ammo used → all members ATK +4 %, ≤ +200 %', () => {
   const list = [];
-  for (let i = 0; i < 6; i++) list.push([`l${i}_a`, ['lateranoShip'], { profession: 'SNIPER' }]);
-  list.push(['none_a', ['preciShip'], { profession: 'SNIPER' }]);
+  // a skill record to key the kit's ammo spec by (a kit authors `skills[skillId]` only; chessRec's default skill id)
+  for (let i = 0; i < 6; i++) list.push([`l${i}_a`, ['lateranoShip'], { profession: 'SNIPER', skill: {} }]);
+  list.push(['none_a', ['preciShip'], { profession: 'SNIPER', skill: {} }]);
   const kits = {};
-  for (const [id] of list) kits[id] = () => ({ skill: { kind: 'ammo', ammo: 14 } });
+  for (const [id] of list) kits[id] = () => ({ skills: { sk_test: { kind: 'ammo', ammo: 14 } } });
   const L = 10;
   for (const n of [3, 6]) {
     const ids = [...list.slice(0, n).map((x) => x[0]), 'none_a'];

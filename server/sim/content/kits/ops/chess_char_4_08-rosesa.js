@@ -13,8 +13,10 @@ export default withDefaults({
     const t0 = tbb(def, 0);
     const scale = num(bb['attack@damage_scale'], 0.8), fin = num(bb['attack@final_duration'], 5), iv = Math.max(0.1, num(bb['attack@interval'], 1));
     return {
-      skill: { kind: 'duration', heal: true, mods: { batPct: batFlat(def, bb.base_attack_time) },
-        onStart({ battle, unit }) { battle.fx('saltWard', { x: unit.x, y: unit.y, id: unit.id }); } },
+      skills: {
+        skchr_rosesa_2: { kind: 'duration', heal: true, mods: { batPct: batFlat(def, bb.base_attack_time) },
+          onStart({ battle, unit }) { battle.fx('saltWard', { x: unit.x, y: unit.y, id: unit.id }); } },
+      },
       talents: [{ install(battle, unit) { // 最好的草药医生: own ATK −5 %, operators in range receive +15 % healing
         battle.addBuff(unit, { key: 'rosesa:t1', mods: { atkPct: num(t0.atk, -0.05) }, persist: true, allowDead: true });
         whileDeployed(battle, unit, AURA, () => {

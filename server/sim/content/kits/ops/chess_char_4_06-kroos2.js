@@ -12,21 +12,23 @@ export default withDefaults({
     const need = num(bb['attack@max_stack_count'], 40);
     const S2 = isSel(def, 'skchr_kroos2_2');
     return {
-      skills: alt(def, {
-        skchr_kroos2_1: () => ({
-          kind: 'duration',
-          mods: { atkPct: num(bb.atk) },
-          flags: { camou: true },
-          attack: { hits: 2 },
-          onStart({ battle, unit }) { battle.fx('camouflage', { x: unit.x, y: unit.y, id: unit.id }); },
+      skills: {
+        ...alt(def, {
+          skchr_kroos2_1: () => ({
+            kind: 'duration',
+            mods: { atkPct: num(bb.atk) },
+            flags: { camou: true },
+            attack: { hits: 2 },
+            onStart({ battle, unit }) { battle.fx('camouflage', { x: unit.x, y: unit.y, id: unit.id }); },
+          }),
         }),
-      }),
-      skill: {
-        kind: 'duration',
-        mods: { batPct: batFlat(def, bb.base_attack_time) },
-        attack: { hitsFn: (battle, unit) => ((unit.mem.kroosHits ?? 0) >= need ? 4 : 2) },
-        onStart({ unit }) { unit.mem.kroosHits = 0; },
-        onEnd({ unit }) { unit.atkSub = false; if (unit.form === 'quad') unit.form = null; },   // (the view ends it with the skill: endsWithSkill)
+        skchr_kroos2_2: {
+          kind: 'duration',
+          mods: { batPct: batFlat(def, bb.base_attack_time) },
+          attack: { hitsFn: (battle, unit) => ((unit.mem.kroosHits ?? 0) >= need ? 4 : 2) },
+          onStart({ unit }) { unit.mem.kroosHits = 0; },
+          onEnd({ unit }) { unit.atkSub = false; if (unit.form === 'quad') unit.form = null; },   // (the view ends it with the skill: endsWithSkill)
+        },
       },
       talents: [{ install(battle, unit) {
         // 中的: the ×1.5 is applied before mitigation; the stun (and the S2 "击中目标" count) only for shots that landed. Outside

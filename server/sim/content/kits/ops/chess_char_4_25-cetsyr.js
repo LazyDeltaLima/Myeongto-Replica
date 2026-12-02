@@ -48,54 +48,56 @@ export default withDefaults({
     const setTrait = (/** @type {Unit} */ unit, /** @type {unknown} */ v) => { unit.mem.bardBase ??= /** @type {Profile} */ (unit.profile).auraRatio; /** @type {Profile} */ (unit.profile).auraRatio = num(v, unit.mem.bardBase); };
     const resetTrait = (/** @type {Unit} */ unit) => { if (unit.mem.bardBase != null) /** @type {Profile} */ (unit.profile).auraRatio = unit.mem.bardBase; };
     return {
-      skills: alt(def, {
-        skchr_cetsyr_1: () => ({
-          kind: 'toggle',
-          trigger: 'SP_FULL', // 自动触发 (no 技能策略: the 吟游者 row is for MANUAL skills): on as soon as it is ready
-          onStart({ battle, unit }) { setTrait(unit, bb['attack@atk_to_hp_recovery_ratio']); battle.fx('mote', { x: unit.x, y: unit.y, id: unit.id, src: unit.id }); },
-          onEnd({ unit }) { resetTrait(unit); },
+      skills: {
+        ...alt(def, {
+          skchr_cetsyr_1: () => ({
+            kind: 'toggle',
+            trigger: 'SP_FULL', // 自动触发 (no 技能策略: the 吟游者 row is for MANUAL skills): on as soon as it is ready
+            onStart({ battle, unit }) { setTrait(unit, bb['attack@atk_to_hp_recovery_ratio']); battle.fx('mote', { x: unit.x, y: unit.y, id: unit.id, src: unit.id }); },
+            onEnd({ unit }) { resetTrait(unit); },
+          }),
+          skchr_cetsyr_2: () => ({
+            kind: 'duration',
+            onStart({ battle, unit }) {
+              // “微尘”上限+3，立刻获得6枚“微尘”
+              unit.mem.motes = new Array(baseCnt + 3).fill(-Infinity);
+              unit.mem.moteHit = new Map();
+              battle.fx('reweave', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.motes.length });
+            },
+            onTick({ battle, unit }) { // 鼓舞: other allies in range ATK + x % of her ATK
+              for (const a of battle.alliesInGrid(unit)) if (a !== unit) inspire(battle, a, unit.s.atk * num(bb['attack@atk'], 0.65), unit);
+            },
+            onEnd({ battle, unit }) {
+              // back to the normal cap: the motes that come back first are kept
+              unit.mem.motes = (unit.mem.motes || []).slice().sort((/** @type {number} */ a, /** @type {number} */ b) => a - b).slice(0, baseCnt);
+              unit.mem.moteHit = null;
+            },
+          }),
         }),
-        skchr_cetsyr_2: () => ({
+        skchr_cetsyr_3: {
           kind: 'duration',
+          targeting: g ? { rangeGrid: g } : undefined,
           onStart({ battle, unit }) {
-            // “微尘”上限+3，立刻获得6枚“微尘”
-            unit.mem.motes = new Array(baseCnt + 3).fill(-Infinity);
-            unit.mem.moteHit = new Map();
-            battle.fx('reweave', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.motes.length });
+            setTrait(unit, bb['attack@atk_to_hp_recovery_ratio']);
+            unit.mem.redist = 0;
+            battle.fx('reweave', { x: unit.x, y: unit.y, id: unit.id });
           },
-          onTick({ battle, unit }) { // 鼓舞: other allies in range ATK + x % of her ATK
-            for (const a of battle.alliesInGrid(unit)) if (a !== unit) inspire(battle, a, unit.s.atk * num(bb['attack@atk'], 0.65), unit);
+          onTick({ battle, unit, dt }) {
+            const others = battle.alliesInGrid(unit).filter((a) => a !== unit);
+            for (const a of others) inspire(battle, a, unit.s.maxHp * num(bb.max_hp, 0.65), unit, 'hp');
+            unit.mem.redist += dt;
+            if (unit.mem.redist + 1e-9 < redistIv) return;
+            unit.mem.redist -= redistIv;
+            const pool = battle.alliesInGrid(unit); // local patch: 不成为治疗目标 / 禁疗 allies too — not a heal (client S3 selector ignoreHealFree 1; PRTS "所有友方单位"); docs/LOCAL-PATCH.md
+            let hp = 0, max = 0;
+            for (const a of pool) { hp += a.hp; max += a.s.maxHp; }
+            if (!(max > 0) || pool.length < 2) return;
+            const ratio = Math.min(1, hp / max);
+            for (const a of pool) a.hp = Math.max(1, Math.min(a.s.maxHp, a.s.maxHp * ratio));
+            battle.fx('redistribute', { x: unit.x, y: unit.y, id: unit.id, ratio: Math.round(ratio * 1000) / 1000 });
           },
-          onEnd({ battle, unit }) {
-            // back to the normal cap: the motes that come back first are kept
-            unit.mem.motes = (unit.mem.motes || []).slice().sort((/** @type {number} */ a, /** @type {number} */ b) => a - b).slice(0, baseCnt);
-            unit.mem.moteHit = null;
-          },
-        }),
-      }),
-      skill: {
-        kind: 'duration',
-        targeting: g ? { rangeGrid: g } : undefined,
-        onStart({ battle, unit }) {
-          setTrait(unit, bb['attack@atk_to_hp_recovery_ratio']);
-          unit.mem.redist = 0;
-          battle.fx('reweave', { x: unit.x, y: unit.y, id: unit.id });
+          onEnd({ unit }) { if (unit.mem.bardBase != null) /** @type {Profile} */ (unit.profile).auraRatio = unit.mem.bardBase; },
         },
-        onTick({ battle, unit, dt }) {
-          const others = battle.alliesInGrid(unit).filter((a) => a !== unit);
-          for (const a of others) inspire(battle, a, unit.s.maxHp * num(bb.max_hp, 0.65), unit, 'hp');
-          unit.mem.redist += dt;
-          if (unit.mem.redist + 1e-9 < redistIv) return;
-          unit.mem.redist -= redistIv;
-          const pool = battle.alliesInGrid(unit); // local patch: 不成为治疗目标 / 禁疗 allies too — not a heal (client S3 selector ignoreHealFree 1; PRTS "所有友方单位"); docs/LOCAL-PATCH.md
-          let hp = 0, max = 0;
-          for (const a of pool) { hp += a.hp; max += a.s.maxHp; }
-          if (!(max > 0) || pool.length < 2) return;
-          const ratio = Math.min(1, hp / max);
-          for (const a of pool) a.hp = Math.max(1, Math.min(a.s.maxHp, a.s.maxHp * ratio));
-          battle.fx('redistribute', { x: unit.x, y: unit.y, id: unit.id, ratio: Math.round(ratio * 1000) / 1000 });
-        },
-        onEnd({ unit }) { if (unit.mem.bardBase != null) /** @type {Profile} */ (unit.profile).auraRatio = unit.mem.bardBase; },
       },
       talents: [
         { install(battle, unit) { // 过往尘埃: 3 motes; touching an operator ⇒ her trait regen ×1.5 on it for 6 s; mote back after 6 s

@@ -45,83 +45,85 @@ export default withDefaults({
       if (e.alive) battle.searchBlockeeImmediate(unit);
     };
     return {
-      skills: alt(def, {
-        skchr_glady_1: () => ({
-          kind: instantKind(def),
-          attack: { atkScale: num(bb.atk_scale, 1.5), onHit({ battle, unit, target }) { pullSelf(battle, unit, target, num(bb.force, 1)); } },
+      skills: {
+        ...alt(def, {
+          skchr_glady_1: () => ({
+            kind: instantKind(def),
+            attack: { atkScale: num(bb.atk_scale, 1.5), onHit({ battle, unit, target }) { pullSelf(battle, unit, target, num(bb.force, 1)); } },
+          }),
+          skchr_glady_2: () => ({
+            kind: 'duration',
+            mods: { batPct: batFlat(def, bb.base_attack_time) },
+            // (target sorting already puts the enemies she blocks first)
+            targeting: { ...(g ? { rangeGrid: g } : {}), maxTargets: Math.max(1, Math.floor(num(bb['attack@max_target'], 2))) },
+            attack: { atkScale: num(bb['attack@atk_scale'], 1.35), onEachHit({ battle, unit, target }) { pullSelf(battle, unit, target, num(bb['attack@force'], 1)); } },
+            onStart({ battle, unit }) { battle.fx('wake', { x: unit.x, y: unit.y, id: unit.id }); },
+          }),
         }),
-        skchr_glady_2: () => ({
+        skchr_glady_3: {
           kind: 'duration',
-          mods: { batPct: batFlat(def, bb.base_attack_time) },
-          // (target sorting already puts the enemies she blocks first)
-          targeting: { ...(g ? { rangeGrid: g } : {}), maxTargets: Math.max(1, Math.floor(num(bb['attack@max_target'], 2))) },
-          attack: { atkScale: num(bb['attack@atk_scale'], 1.35), onEachHit({ battle, unit, target }) { pullSelf(battle, unit, target, num(bb['attack@force'], 1)); } },
-          onStart({ battle, unit }) { battle.fx('wake', { x: unit.x, y: unit.y, id: unit.id }); },
-        }),
-      }),
-      skill: {
-        kind: 'duration',
-        // no normal attack while it runs: she holds the S3 mode's Skill_3_Chant (charpack skchr_glady_3 `_switchToState` 1,
-        // the unit's Skill state; maintainer decision 2026-10-14)
-        attack: { noAttack: true },
-        // The closing FinalAttack keeps her in the Skill state: Skill_3_Begin's OnAttack 0.367 s, its pull projectile's life 1.3 s, then
-        // `_minPostDelayWhenProjectileInvalid` 1 s. [ASSUMED·화면: the maintainer saw a short rest in the official game (2026-11-04), its
-        // length not measured; these client values sum to 2.667 s, though the same ability's opening was seen to take far less]
-        endHolds: 0.367 + 1.3 + 1,
-        // 2026-10-29, official client (docs/rules/sim.md 「글래디아 S3 시작 순서」): the skill ability is a sequence group —
-        // FinalAttack (a clip-less ranged pull that waits for an OnAttack event), then Chant (the tornado: ChantAttack1 / 2 at
-        // once), the S3 mode, FinalAttack again (the 捕网 at the end) — so the tornado forms a little after the cast, pulling
-        // the enemies around it to its centre as it does. [ASSUMED·화면: 0.3 s — the maintainer saw a very short delay in the
-        // official game; the OnAttack that ends FinalAttack's wait was not traced]
-        onStart({ battle, unit, skill }) {
-          const foes = targetsInRange(battle, unit).sort((a, b) => bodyDist(b, unit.x, unit.y) - bodyDist(a, unit.x, unit.y) || a.id - b.id);
-          const t = foes[0];
-          unit.mem.tornado = null;
-          if (!t) return;
-          const seq = unit.deploySeq, at = { x: t.x, y: t.y };
-          battle.after(TORNADO_DELAY, () => {
-            if (unit.deploySeq !== seq || !unit.alive || !skill.active || unit.skill !== skill) return;
-            const T = t.alive ? { x: t.x, y: t.y, acc: 0 } : { ...at, acc: 0 };
-            unit.mem.tornado = T;
-            const left = Math.max(0, skill.timeLeft);
-            if (t.alive) battle.applyStatus(t, 'bind', { duration: left, source: unit });
-            // `tgt`: the target of the client's opening ability (skchr_glady_3/Chant), which carries glady_s3[effect] (render only)
-            battle.fx('tornado', { x: T.x, y: T.y, id: unit.id, tgt: t.alive ? t.id : null, r: R, duration: left });
-            // the pull as it forms (no damage: the pulses deal it)
-            for (const e of battle.foesInRadius(T.x, T.y, R)) if (e.alive && !e.s.flags.untargetable) dragDmg(battle, unit, e, battle.pull(e, force, { to: T, stop: 0.05 }));
-          }, { owner: unit });
-        },
-        onTick({ battle, unit, dt }) {
-          const T = unit.mem.tornado;
-          if (!T) return;
-          const inside = battle.foesInRadius(T.x, T.y, R);
-          for (const e of inside) pulse(battle, e, `glady:slow:${unit.id}`, { moveMul: Math.max(0, 1 + num(bb.move_speed, -0.5)) });
-          T.acc += dt;
-          if (T.acc + 1e-9 < iv) return;
-          T.acc -= iv;
-          for (const e of inside) {
-            if (!e.alive || e.s.flags.untargetable) continue;
-            battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'tornado'] });
-            // "小力地拖拽至中心": a pull to the marked point (PRTS 推与拉: its 6 tornado pulls stop 0.05 from it)
-            if (e.alive) dragDmg(battle, unit, e, battle.pull(e, force, { to: T, stop: 0.05 }));
-          }
-          battle.fx('tornadoPulse', { x: T.x, y: T.y, id: unit.id, r: R });
-        },
-        onEnd({ battle, unit, reason }) {
-          const T = unit.mem.tornado;
-          unit.mem.tornado = null;
-          if (!T || reason === 'death' || !unit.alive) return;
-          const net = () => {
-            for (const e of battle.foesInRadius(T.x, T.y, NET_R)) pullSelf(battle, unit, e, force);   // the 捕网
-            battle.fx('pull', { x: T.x, y: T.y, id: unit.id });
-          };
-          if (reason !== 'duration') { net(); return; }
-          // the closing FinalAttack throws it on Skill_3_Begin's OnAttack; a stun meanwhile ends the Skill state and loses it
-          // [ASSUMED·화면: as `endHolds` above, this length was not measured]
-          const seq = unit.deploySeq;
-          battle.after(0.367, () => {
-            if (unit.alive && unit.deploySeq === seq && unit.canAct && /** @type {number} */ (unit.skillStateUntil) > battle.time + 1e-9) net();
-          }, { owner: unit });
+          // no normal attack while it runs: she holds the S3 mode's Skill_3_Chant (charpack skchr_glady_3 `_switchToState` 1,
+          // the unit's Skill state; maintainer decision 2026-10-14)
+          attack: { noAttack: true },
+          // The closing FinalAttack keeps her in the Skill state: Skill_3_Begin's OnAttack 0.367 s, its pull projectile's life 1.3 s, then
+          // `_minPostDelayWhenProjectileInvalid` 1 s. [ASSUMED·화면: the maintainer saw a short rest in the official game (2026-11-04), its
+          // length not measured; these client values sum to 2.667 s, though the same ability's opening was seen to take far less]
+          endHolds: 0.367 + 1.3 + 1,
+          // 2026-10-29, official client (docs/rules/sim.md 「글래디아 S3 시작 순서」): the skill ability is a sequence group —
+          // FinalAttack (a clip-less ranged pull that waits for an OnAttack event), then Chant (the tornado: ChantAttack1 / 2 at
+          // once), the S3 mode, FinalAttack again (the 捕网 at the end) — so the tornado forms a little after the cast, pulling
+          // the enemies around it to its centre as it does. [ASSUMED·화면: 0.3 s — the maintainer saw a very short delay in the
+          // official game; the OnAttack that ends FinalAttack's wait was not traced]
+          onStart({ battle, unit, skill }) {
+            const foes = targetsInRange(battle, unit).sort((a, b) => bodyDist(b, unit.x, unit.y) - bodyDist(a, unit.x, unit.y) || a.id - b.id);
+            const t = foes[0];
+            unit.mem.tornado = null;
+            if (!t) return;
+            const seq = unit.deploySeq, at = { x: t.x, y: t.y };
+            battle.after(TORNADO_DELAY, () => {
+              if (unit.deploySeq !== seq || !unit.alive || !skill.active || unit.skill !== skill) return;
+              const T = t.alive ? { x: t.x, y: t.y, acc: 0 } : { ...at, acc: 0 };
+              unit.mem.tornado = T;
+              const left = Math.max(0, skill.timeLeft);
+              if (t.alive) battle.applyStatus(t, 'bind', { duration: left, source: unit });
+              // `tgt`: the target of the client's opening ability (skchr_glady_3/Chant), which carries glady_s3[effect] (render only)
+              battle.fx('tornado', { x: T.x, y: T.y, id: unit.id, tgt: t.alive ? t.id : null, r: R, duration: left });
+              // the pull as it forms (no damage: the pulses deal it)
+              for (const e of battle.foesInRadius(T.x, T.y, R)) if (e.alive && !e.s.flags.untargetable) dragDmg(battle, unit, e, battle.pull(e, force, { to: T, stop: 0.05 }));
+            }, { owner: unit });
+          },
+          onTick({ battle, unit, dt }) {
+            const T = unit.mem.tornado;
+            if (!T) return;
+            const inside = battle.foesInRadius(T.x, T.y, R);
+            for (const e of inside) pulse(battle, e, `glady:slow:${unit.id}`, { moveMul: Math.max(0, 1 + num(bb.move_speed, -0.5)) });
+            T.acc += dt;
+            if (T.acc + 1e-9 < iv) return;
+            T.acc -= iv;
+            for (const e of inside) {
+              if (!e.alive || e.s.flags.untargetable) continue;
+              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'tornado'] });
+              // "小力地拖拽至中心": a pull to the marked point (PRTS 推与拉: its 6 tornado pulls stop 0.05 from it)
+              if (e.alive) dragDmg(battle, unit, e, battle.pull(e, force, { to: T, stop: 0.05 }));
+            }
+            battle.fx('tornadoPulse', { x: T.x, y: T.y, id: unit.id, r: R });
+          },
+          onEnd({ battle, unit, reason }) {
+            const T = unit.mem.tornado;
+            unit.mem.tornado = null;
+            if (!T || reason === 'death' || !unit.alive) return;
+            const net = () => {
+              for (const e of battle.foesInRadius(T.x, T.y, NET_R)) pullSelf(battle, unit, e, force);   // the 捕网
+              battle.fx('pull', { x: T.x, y: T.y, id: unit.id });
+            };
+            if (reason !== 'duration') { net(); return; }
+            // the closing FinalAttack throws it on Skill_3_Begin's OnAttack; a stun meanwhile ends the Skill state and loses it
+            // [ASSUMED·화면: as `endHolds` above, this length was not measured]
+            const seq = unit.deploySeq;
+            battle.after(0.367, () => {
+              if (unit.alive && unit.deploySeq === seq && unit.canAct && /** @type {number} */ (unit.skillStateUntil) > battle.time + 1e-9) net();
+            }, { owner: unit });
+          },
         },
       },
       talents: [

@@ -112,7 +112,35 @@ function angel2(bb, chess, def) {
     },
   };
   return {
-    skills,
+    skills: {
+      ...skills,
+      skchr_angel2_2: {
+        kind: 'ammo',
+        ammo: Math.max(1, Math.floor(num(bb['attack@trigger_time'], 10))),
+        mods: { batPct: batOf(bb.base_attack_time, def) },
+        attack: { atkScale: num(bb['attack@atk_scale'], 1) },
+        onStart({ battle, unit, skill }) {
+          const cands = battle.alliesInGrid(unit).filter((a) => a !== unit && a.kind === 'op' && live(a));
+          cands.sort(aggroCmp);
+          const victim = steal > 0 ? cands[0] ?? null : null;
+          unit.mem.angelVictim = victim;
+          decayingShield(battle, unit, 'angel2:barrier', unit.s.maxHp * shieldRatio, shieldDur);
+          if (victim) {
+            battle.addBuff(victim, { key: 'angel2:stolen', mods: { aspd: -steal }, source: unit, visible: true });
+            battle.addBuff(unit, { key: 'angel2:steal', mods: { aspd: steal } });
+            decayingShield(battle, victim, 'angel2:barrier', victim.s.maxHp * shieldRatio, shieldDur);
+            if (extra > 0) skill.addAmmo(extra);
+            battle.fx('steal', { x: victim.x, y: victim.y, id: victim.id, src: unit.id });
+          }
+        },
+        onEnd({ battle, unit }) {
+          const v = unit.mem.angelVictim;
+          unit.mem.angelVictim = null;
+          if (v) battle.removeBuff(v, 'angel2:stolen');
+          battle.removeBuff(unit, 'angel2:steal');
+        },
+      },
+    },
     install(battle, unit) {
       if (sid === 'skchr_angel2_1') { // bullets loaded at the start (after every skillStart ammo bonus: 逃犯引渡手续 …)
         battle.on('skillStart', ({ unit: u, skill }) => { if (u === unit) unit.mem.angelLeft = skill.ammoLeft; }, { owner: unit, priority: -500 });
@@ -125,32 +153,6 @@ function angel2(bb, chess, def) {
         if (!unit.mem.angelCoord || !live(unit) || !battle.enemiesInKeys(unit.rangeKeys, unit, ANY).length) return;
         placeCoord(battle, unit);
       }, { owner: unit });
-    },
-    skill: {
-      kind: 'ammo',
-      ammo: Math.max(1, Math.floor(num(bb['attack@trigger_time'], 10))),
-      mods: { batPct: batOf(bb.base_attack_time, def) },
-      attack: { atkScale: num(bb['attack@atk_scale'], 1) },
-      onStart({ battle, unit, skill }) {
-        const cands = battle.alliesInGrid(unit).filter((a) => a !== unit && a.kind === 'op' && live(a));
-        cands.sort(aggroCmp);
-        const victim = steal > 0 ? cands[0] ?? null : null;
-        unit.mem.angelVictim = victim;
-        decayingShield(battle, unit, 'angel2:barrier', unit.s.maxHp * shieldRatio, shieldDur);
-        if (victim) {
-          battle.addBuff(victim, { key: 'angel2:stolen', mods: { aspd: -steal }, source: unit, visible: true });
-          battle.addBuff(unit, { key: 'angel2:steal', mods: { aspd: steal } });
-          decayingShield(battle, victim, 'angel2:barrier', victim.s.maxHp * shieldRatio, shieldDur);
-          if (extra > 0) skill.addAmmo(extra);
-          battle.fx('steal', { x: victim.x, y: victim.y, id: victim.id, src: unit.id });
-        }
-      },
-      onEnd({ battle, unit }) {
-        const v = unit.mem.angelVictim;
-        unit.mem.angelVictim = null;
-        if (v) battle.removeBuff(v, 'angel2:stolen');
-        battle.removeBuff(unit, 'angel2:steal');
-      },
     },
     talents: [
       { install(battle, unit) { // 火力电台

@@ -15,30 +15,32 @@ export default withDefaults({
     const tb = def.traitBb || {};
     const S2 = isSel(def, 'skchr_hsguma_2');
     return {
-      skills: alt(def, {
-        skchr_hsguma_1: () => ({ kind: 'duration', mods: { defPct: num(bb.def), atkPct: num(bb.atk) } }),
-        // The official ability is a ChannelingMeleeAttack: she stays in its Skill state (no normal attack), `_preDelay` 0.4 s to the
-        // first cut, then one per second whatever her attack speed, `_postDelayChecker` 0.8 s (25 cuts in 25 s). Its selector has
-        // no target limit and looks again at every cut (`_selectTargetTiming` 1), a blocked enemy off her range is not on it.
-        skchr_hsguma_3: () => ({
-          kind: 'duration',
-          mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
-          attack: { noAttack: true },
-          onStart({ battle, unit, skill }) {
-            battle.fx('overclock', { x: unit.x, y: unit.y, id: unit.id });
-            channel.start(unit, skill, { post: 0.8 });
-          },
-          onTick(ctx) {
-            const { battle, unit } = ctx;
-            channel.tick(ctx, () => {
-              const targets = battle.enemiesInKeys(unit.rangeKeys, unit, battle.effectiveProfile(unit));
-              if (targets.length) battle.forceAttack(unit, targets, { face: null });   // ChannelingMeleeAttack turns it nowhere
-            });
-          },
-          onEnd({ unit }) { channel.end(unit); },
+      skills: {
+        ...alt(def, {
+          skchr_hsguma_1: () => ({ kind: 'duration', mods: { defPct: num(bb.def), atkPct: num(bb.atk) } }),
+          // The official ability is a ChannelingMeleeAttack: she stays in its Skill state (no normal attack), `_preDelay` 0.4 s to the
+          // first cut, then one per second whatever her attack speed, `_postDelayChecker` 0.8 s (25 cuts in 25 s). Its selector has
+          // no target limit and looks again at every cut (`_selectTargetTiming` 1), a blocked enemy off her range is not on it.
+          skchr_hsguma_3: () => ({
+            kind: 'duration',
+            mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
+            attack: { noAttack: true },
+            onStart({ battle, unit, skill }) {
+              battle.fx('overclock', { x: unit.x, y: unit.y, id: unit.id });
+              channel.start(unit, skill, { post: 0.8 });
+            },
+            onTick(ctx) {
+              const { battle, unit } = ctx;
+              channel.tick(ctx, () => {
+                const targets = battle.enemiesInKeys(unit.rangeKeys, unit, battle.effectiveProfile(unit));
+                if (targets.length) battle.forceAttack(unit, targets, { face: null });   // ChannelingMeleeAttack turns it nowhere
+              });
+            },
+            onEnd({ unit }) { channel.end(unit); },
+          }),
         }),
-      }),
-      skill: { kind: 'passive', mods: { defPct: num(bb.def) } },
+        skchr_hsguma_2: { kind: 'passive', mods: { defPct: num(bb.def) } },
+      },
       talents: [
         { install(battle, unit) { // 战术装甲: 25 % 伤害抵挡 — negates a damage instance of any type and any source (true and
           // 无来源 included): the official hsguma_e_002_t BlockDamage does not filter the damage type (`_filterDamageType`

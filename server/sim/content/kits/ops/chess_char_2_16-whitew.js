@@ -27,8 +27,8 @@ export default {
     }
     return {
       trait,
-      skill: { kind: 'duration', mods: { atkPct: num(bb.atk) }, targeting: { maxTargets: 2 }, attack: { dmgType: 'arts', dmgMul: () => 1 } },
       skills: {
+        skchr_whitew_2: { kind: 'duration', mods: { atkPct: num(bb.atk) }, targeting: { maxTargets: 2 }, attack: { dmgType: 'arts', dmgMul: () => 1 } },
         skchr_whitew_1: {
           kind: 'toggle', mods: { atkPct: num(bb.atk) },
           onStart({ battle, unit, skill }) {

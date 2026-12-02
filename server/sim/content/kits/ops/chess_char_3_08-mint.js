@@ -42,51 +42,53 @@ export default {
       unit.mem.mintAura?.();
     };
     return {
-      skills: altSkills(chess, d, bb, {
-        skchr_mint_1: (s) => {
-          const grid = copyGrid(s.rangeGrid);
-          return {
-            kind: 'duration',
-            attack: { atkScale: num(s.bb['attack@atk_scale'], num(s.bb.atk_scale, 1)) },
-            ...(grid ? { targeting: { rangeGrid: grid } } : {}),
-            onStart: guardOn,
-            onEnd: guardOff,
-          };
-        },
-      }),
-      skill: {
-        kind: 'duration',
-        // the skill's three-part animation (Skill_2_Begin → Skill_2_Loop → Skill_2_End) fits inside its duration and fires the
-        // attack-finished event as the end clip starts; the skill's _earlySkillFinishAtAttackFinished ends the skill right
-        // there (the official client: BasicSkill.OnSkillStart listens once, _OnReceiveAttackFinishEvent finishes it)
-        ...(num(d.skill?.duration) > MINT_END_CLIP ? { duration: num(/** @type {{ duration?: number }} */ (d.skill).duration) - MINT_END_CLIP } : {}),
-        attack: {
-          atkScale: num(bb['attack@atk_scale'], 1),
-          onHit({ battle, unit, target }) {
-            if (!target || !target.alive || target.side !== 'enemy') return;
-            // PRTS 备注: "此技能的“拖拽”机制实际为反方向（指向薄绿方向）的推开" — a radial push towards her by the
-            // official 力度 − 重量 push distance (小力 vs weight 1: 0.44 tiles), never past her (Battle.push inward). Her
-            // attack reaches air units (阵法术师 "攻击时可对空"), but the drones of the mode are 静态刚体 (PRTS 特殊机制): hit,
-            // never dragged (player report after 0.1.0, "飞机可以被薄绿的技能拉走")
-            if (battle.push(target, pullForce, { from: unit, inward: true }) > 0) fx(battle, 'pull', target, { src: unit.id });
+      skills: {
+        ...altSkills(chess, d, bb, {
+          skchr_mint_1: (s) => {
+            const grid = copyGrid(s.rangeGrid);
+            return {
+              kind: 'duration',
+              attack: { atkScale: num(s.bb['attack@atk_scale'], num(s.bb.atk_scale, 1)) },
+              ...(grid ? { targeting: { rangeGrid: grid } } : {}),
+              onStart: guardOn,
+              onEnd: guardOff,
+            };
           },
-        },
-        onStart: guardOn,
-        onEnd(ctx) {
-          const { battle, unit, reason } = ctx;
-          // the end burst is her FinalAttack (the skill buff's ON_SKILL_FINISH casts it, beside a DISARMED buff — a phalanx does
-          // not attack off its skill anyway): a clip-less melee attack that lands on the OnAttack of the end clip Skill_2_End
-          // (0.6 s; its own cap _cooldown 0.62 s) on the constant range x-1 (its selector's range is not extendable, so range
-          // bonuses never widen it) — the official client's skill prefab skchr_mint_2. The guard ends with the skill, before it lands.
-          if (reason !== 'death' && unit.alive && endScale > 0) {
-            battle.after(MINT_BURST_DELAY, () => {
-              if (!unit.alive) return;
-              const keys = absoluteRangeKeys(burstGrid, unit.tileR, unit.tileC, unit.dir, 0);
-              for (const e of enemiesOn(battle, unit, keys)) battle.dealDamage(unit, e, { amount: unit.s.atk * endScale, type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
-              fx(battle, 'aoe', unit, { radius: 2, dmgType: 'arts', skill: 'mint_2' });
-            }, { owner: unit });
-          }
-          guardOff(ctx);
+        }),
+        skchr_mint_2: {
+          kind: 'duration',
+          // the skill's three-part animation (Skill_2_Begin → Skill_2_Loop → Skill_2_End) fits inside its duration and fires the
+          // attack-finished event as the end clip starts; the skill's _earlySkillFinishAtAttackFinished ends the skill right
+          // there (the official client: BasicSkill.OnSkillStart listens once, _OnReceiveAttackFinishEvent finishes it)
+          ...(num(d.skill?.duration) > MINT_END_CLIP ? { duration: num(/** @type {{ duration?: number }} */ (d.skill).duration) - MINT_END_CLIP } : {}),
+          attack: {
+            atkScale: num(bb['attack@atk_scale'], 1),
+            onHit({ battle, unit, target }) {
+              if (!target || !target.alive || target.side !== 'enemy') return;
+              // PRTS 备注: "此技能的“拖拽”机制实际为反方向（指向薄绿方向）的推开" — a radial push towards her by the
+              // official 力度 − 重量 push distance (小力 vs weight 1: 0.44 tiles), never past her (Battle.push inward). Her
+              // attack reaches air units (阵法术师 "攻击时可对空"), but the drones of the mode are 静态刚体 (PRTS 特殊机制): hit,
+              // never dragged (player report after 0.1.0, "飞机可以被薄绿的技能拉走")
+              if (battle.push(target, pullForce, { from: unit, inward: true }) > 0) fx(battle, 'pull', target, { src: unit.id });
+            },
+          },
+          onStart: guardOn,
+          onEnd(ctx) {
+            const { battle, unit, reason } = ctx;
+            // the end burst is her FinalAttack (the skill buff's ON_SKILL_FINISH casts it, beside a DISARMED buff — a phalanx does
+            // not attack off its skill anyway): a clip-less melee attack that lands on the OnAttack of the end clip Skill_2_End
+            // (0.6 s; its own cap _cooldown 0.62 s) on the constant range x-1 (its selector's range is not extendable, so range
+            // bonuses never widen it) — the official client's skill prefab skchr_mint_2. The guard ends with the skill, before it lands.
+            if (reason !== 'death' && unit.alive && endScale > 0) {
+              battle.after(MINT_BURST_DELAY, () => {
+                if (!unit.alive) return;
+                const keys = absoluteRangeKeys(burstGrid, unit.tileR, unit.tileC, unit.dir, 0);
+                for (const e of enemiesOn(battle, unit, keys)) battle.dealDamage(unit, e, { amount: unit.s.atk * endScale, type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
+                fx(battle, 'aoe', unit, { radius: 2, dmgType: 'arts', skill: 'mint_2' });
+              }, { owner: unit });
+            }
+            guardOff(ctx);
+          },
         },
       },
       talents: [{ install(battle, unit) {

@@ -72,8 +72,8 @@ export default {
           targeting: skillRange(chess, def),
           attack: { splashRadius: DUSK_S3_SPLASH },
         }),
+        skchr_dusk_1: () => ({ kind: 'charges', attack: { atkScale: num(bb.atk_scale, 1), splashRadius: DUSK_SPLASH_RADIUS } }),
       }),
-      skill: { kind: 'charges', attack: { atkScale: num(bb.atk_scale, 1), splashRadius: DUSK_SPLASH_RADIUS } },
       talents: [
         { install(battle, unit) { // 化境
           battle.on('kill', (c) => {

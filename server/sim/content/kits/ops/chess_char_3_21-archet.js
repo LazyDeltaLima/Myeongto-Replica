@@ -54,56 +54,58 @@ export default {
     const physHit = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ scale, /** @type {string} */ tag) => battle.dealDamage(unit, e, { amount: unit.s.atk * scale * profileMul(battle, unit, e), type: 'phys', isSkill: true, tags: ['skill', tag] });
     /** @type {KitSpec} */
     const kit = {
-      skill,
-      skills: altSkills(chess, d, bb, {
-        skchr_archet_1: (s) => {
-          const more = Math.max(0, Math.floor(num(s.bb.max_target, 4)) - 1);
-          const sc2 = num(s.bb.atk_scale_2, 1);
-          return {
-            kind: instantKindOf(s),
-            attack: {
-              atkScale: num(s.bb.atk_scale, 1),
-              onHit({ battle, unit, target, x, y }) {
-                const cx = target ? target.x : x, cy = target ? target.y : y;
-                if (!Number.isFinite(cx) || !Number.isFinite(cy) || !(more > 0)) return;
-                const others = enemiesAround(battle, unit, cx, cy, AROUND_R, new Set([target])).slice(0, more);
-                for (const e of others) physHit(battle, unit, e, sc2, 'archetScatter');
-                if (others.length) fx(battle, 'volley', unit, { targets: others.map((/** @type {Unit} */ e) => e.id), skill: 'archet_1' });
+      skills: {
+        skchr_archet_3: skill,
+        ...altSkills(chess, d, bb, {
+          skchr_archet_1: (s) => {
+            const more = Math.max(0, Math.floor(num(s.bb.max_target, 4)) - 1);
+            const sc2 = num(s.bb.atk_scale_2, 1);
+            return {
+              kind: instantKindOf(s),
+              attack: {
+                atkScale: num(s.bb.atk_scale, 1),
+                onHit({ battle, unit, target, x, y }) {
+                  const cx = target ? target.x : x, cy = target ? target.y : y;
+                  if (!Number.isFinite(cx) || !Number.isFinite(cy) || !(more > 0)) return;
+                  const others = enemiesAround(battle, unit, cx, cy, AROUND_R, new Set([target])).slice(0, more);
+                  for (const e of others) physHit(battle, unit, e, sc2, 'archetScatter');
+                  if (others.length) fx(battle, 'volley', unit, { targets: others.map((/** @type {Unit} */ e) => e.id), skill: 'archet_1' });
+                },
               },
-            },
-          };
-        },
-        skchr_archet_2: (s) => {
-          const times = Math.max(1, Math.floor(num(s.bb.times, 5)));
-          const sc = num(s.bb.atk_scale, 1);
-          return {
-            kind: instantKindOf(s),
-            onStrike({ battle, unit }) {   // (`_selectTargetTiming` 1)
-              const first = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0];
-              if (!first) return;
-              const seen = new Set();
-              // 'volley' { targets, from? }: the arrow's flight for the client — from her, then on every bounce from the enemy
-              // it left (`from`; projectile_chr_archet_s2 `_mainEffectToReplace` archet_skill_02_trail_02 after the first reach)
-              const fire = (/** @type {{ x: number, y: number }} */ from, /** @type {Unit} */ target, /** @type {number} */ n) => {
-                seen.add(target);
-                battle.addProjectile({
-                  from, target, speed: 16, visual: 'arrow', source: unit, hitDead: true,
-                  onHit: (/** @type {{ target: Unit | null, x: number, y: number }} */ { target: t, x, y }) => {
-                    if (t && t.alive) for (let i = 0; i < n && t.alive; i++) physHit(battle, unit, t, sc, 'archetPursuit');
-                    if (n <= 1) return;
-                    const next = enemiesAround(battle, unit, x, y, AROUND_R, seen)[0];
-                    if (!next) return;
-                    fire({ x, y }, next, n - 1);
-                    fx(battle, 'volley', unit, { targets: [next.id], from: target.id, skill: 'archet_2' });
-                  },
-                });
-              };
-              fire(unit, first, times);
-              fx(battle, 'volley', unit, { targets: [first.id], skill: 'archet_2' });
-            },
-          };
-        },
-      }),
+            };
+          },
+          skchr_archet_2: (s) => {
+            const times = Math.max(1, Math.floor(num(s.bb.times, 5)));
+            const sc = num(s.bb.atk_scale, 1);
+            return {
+              kind: instantKindOf(s),
+              onStrike({ battle, unit }) {   // (`_selectTargetTiming` 1)
+                const first = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0];
+                if (!first) return;
+                const seen = new Set();
+                // 'volley' { targets, from? }: the arrow's flight for the client — from her, then on every bounce from the enemy
+                // it left (`from`; projectile_chr_archet_s2 `_mainEffectToReplace` archet_skill_02_trail_02 after the first reach)
+                const fire = (/** @type {{ x: number, y: number }} */ from, /** @type {Unit} */ target, /** @type {number} */ n) => {
+                  seen.add(target);
+                  battle.addProjectile({
+                    from, target, speed: 16, visual: 'arrow', source: unit, hitDead: true,
+                    onHit: (/** @type {{ target: Unit | null, x: number, y: number }} */ { target: t, x, y }) => {
+                      if (t && t.alive) for (let i = 0; i < n && t.alive; i++) physHit(battle, unit, t, sc, 'archetPursuit');
+                      if (n <= 1) return;
+                      const next = enemiesAround(battle, unit, x, y, AROUND_R, seen)[0];
+                      if (!next) return;
+                      fire({ x, y }, next, n - 1);
+                      fx(battle, 'volley', unit, { targets: [next.id], from: target.id, skill: 'archet_2' });
+                    },
+                  });
+                };
+                fire(unit, first, times);
+                fx(battle, 'volley', unit, { targets: [first.id], skill: 'archet_2' });
+              },
+            };
+          },
+        }),
+      },
       talents: [
         { install(battle, unit) { // 兰登战术
           unit.mem.archetTactics = true;

@@ -17,29 +17,31 @@ export default {
     const tb = traitBb(chess);
     const force = num(bb.force, 1);
     return {
-      skill: {
-        kind: 'instant',
-        // the targets as the cast starts (`_selectTargetTiming` 0), the harpoon at the OnAttack frame of the clip its
-        // ThreePartChannelingAnimation plays (Skill_Begin → the skin's Skill_Start)
-        onStart({ battle, unit }) {
-          unit.mem.slchanFoes = enemiesInGrid(battle, unit, def?.skill?.rangeGrid ?? null, { n: Math.max(1, Math.floor(num(bb.max_target, 1))) });
-        },
-        onStrike({ battle, unit }) {
-          const foes = (unit.mem.slchanFoes ?? []).filter((/** @type {Unit} */ e) => e.alive);
-          unit.mem.slchanFoes = null;
-          for (const e of foes) {
-            const sx = e.x, sy = e.y;
-            const moved = battle.pullToFront(e, unit, force);
-            battle.fx('pull', { x: e.x, y: e.y, id: e.id, fromX: sx, fromY: sy, src: unit.id });   // src: her harpoon's trail (render)
-            if (moved > 0 && num(tb.value) > 0) {
-              battle.dealDamage(unit, e, { amount: num(tb.value) * moved / Math.max(0.01, num(tb.dist, 1)), type: 'arts', isSkill: true, canDodge: false, tags: ['drag'] });
+      skills: {
+        skchr_slchan_2: {
+          kind: 'instant',
+          // the targets as the cast starts (`_selectTargetTiming` 0), the harpoon at the OnAttack frame of the clip its
+          // ThreePartChannelingAnimation plays (Skill_Begin → the skin's Skill_Start)
+          onStart({ battle, unit }) {
+            unit.mem.slchanFoes = enemiesInGrid(battle, unit, def?.skill?.rangeGrid ?? null, { n: Math.max(1, Math.floor(num(bb.max_target, 1))) });
+          },
+          onStrike({ battle, unit }) {
+            const foes = (unit.mem.slchanFoes ?? []).filter((/** @type {Unit} */ e) => e.alive);
+            unit.mem.slchanFoes = null;
+            for (const e of foes) {
+              const sx = e.x, sy = e.y;
+              const moved = battle.pullToFront(e, unit, force);
+              battle.fx('pull', { x: e.x, y: e.y, id: e.id, fromX: sx, fromY: sy, src: unit.id });   // src: her harpoon's trail (render)
+              if (moved > 0 && num(tb.value) > 0) {
+                battle.dealDamage(unit, e, { amount: num(tb.value) * moved / Math.max(0.01, num(tb.dist, 1)), type: 'arts', isSkill: true, canDodge: false, tags: ['drag'] });
+              }
+              if (!e.alive) continue;
+              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'true', isSkill: true, tags: ['skill'] });
+              if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });
             }
-            if (!e.alive) continue;
-            battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'true', isSkill: true, tags: ['skill'] });
-            if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });
-          }
-          // her harpoon (projectile_slchan_s2, a HarpoonProjectile) stopping on a living target: she searches at once
-          if (foes.some((/** @type {Unit} */ e) => e.alive)) battle.searchBlockeeImmediate(unit);
+            // her harpoon (projectile_slchan_s2, a HarpoonProjectile) stopping on a living target: she searches at once
+            if (foes.some((/** @type {Unit} */ e) => e.alive)) battle.searchBlockeeImmediate(unit);
+          },
         },
       },
       talents: [{ install(battle, unit) {

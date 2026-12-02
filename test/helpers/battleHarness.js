@@ -30,7 +30,9 @@
 //   timeLimit     seconds (default: template maxPlayTime, else 60; boss/hidden: Infinity)
 //   content       'full' | 'generic' | 'none' (default 'full')
 //   kits          { [baseChessId | standInCharId]: (bb, chess, def) => Kit } injected kits (take precedence over
-//                 kits/index.js; a stand-in's kit is keyed by its charId only)
+//                 kits/index.js; a stand-in's kit is keyed by its charId only). A test kit may write the spec of the
+//                 skill the unit fields as `skill`: the harness keys it by that skill's id (testKits) — the engine's kit
+//                 contract has `skills[skillId]` only (content/index.js selectSkillSpec)
 //   extraContent  [{ install(battle) }] extra content modules installed after the domain modules (content tests)
 //   defs          { chess: {id: record}, enemies: {key: record}, tokens: {id: record} } extra/override data records;
 //                 `effects` (a season's data/effects.json) replaces the default season's effect records
@@ -235,6 +237,22 @@ function standInDefs(units, data = getDefaultSource()) {
 }
 
 /** Create a battle + harness. See header for options. */
+/**
+ * Injected test kits with their `skill` field keyed by the fielded skill's id: `{ skill, ...rest }` → `{ ...rest, skills:
+ * { [def.skill.id]: skill, ...rest.skills } }` (an own `skills` entry wins). A kit without `skill` is left as it is.
+ * @param {Record<string, Function> | null | undefined} kits
+ */
+export function testKits(kits) {
+  if (!kits) return kits;
+  return Object.fromEntries(Object.entries(kits).map(([key, f]) => [key, typeof f !== 'function' ? f : (bb, chess, def) => {
+    const k = f(bb, chess, def);
+    if (!k || typeof k !== 'object' || !Object.prototype.hasOwnProperty.call(k, 'skill')) return k;
+    const { skill, ...rest } = k;
+    const id = def?.skill?.id ?? def?.raw?.skill?.skillId;
+    return id ? { ...rest, skills: { [id]: skill, ...rest.skills } } : rest;
+  }]));
+}
+
 export function makeBattle(opts = {}) {
   const kind = opts.kind ?? 'normal';
   const base = opts.data ? null : seasonSource(opts.season);
@@ -289,7 +307,7 @@ export function makeBattle(opts = {}) {
     // the template the battle was built from, as the match passes it (spec `waveId`): content reads its branches
     // (bosses.js templateOf, tokens.js yanyouSpawnPoint)
     ...(opts.waveTemplate ? { waveTemplate: opts.waveTemplate } : {}),
-    autoFinish: opts.autoFinish ?? spawns.length > 0, kits: opts.kits, extraContent: opts.extraContent,
+    autoFinish: opts.autoFinish ?? spawns.length > 0, kits: testKits(opts.kits), extraContent: opts.extraContent,
     setup: (b) => {
       for (const name of hookNames) {
         captured[name] = [];

@@ -31,10 +31,12 @@ function pithst(bb, chess, def) {
   const ratio = num(t0.ep_damage_ratio);
   const ratioBoss = num(t0.ep_damage_ratio_boss, ratio);
   return {
-    skill: {
-      kind: 'duration',
-      mods: { aspd: num(bb.attack_speed) },
-      targeting: { maxTargets: Math.max(1, Math.floor(num(bb['attack@max_target'], 1))) },
+    skills: {
+      skchr_pithst_1: {
+        kind: 'duration',
+        mods: { aspd: num(bb.attack_speed) },
+        targeting: { maxTargets: Math.max(1, Math.floor(num(bb['attack@max_target'], 1))) },
+      },
     },
     trait: { priority: 'notBurst' },
     install(battle, unit) {

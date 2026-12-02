@@ -103,30 +103,30 @@ export default {
             if (tiles?.size) battle.fx('burnTiles', { x: unit.x, y: unit.y, id: unit.id, cells: [...tiles].map((k) => [k % COLS, Math.floor(k / COLS), 0]) });
           },
         }),
-      }),
-      skill: {
-        kind: 'ammo', ammo: num(bb['attack@trigger_time'], 18),
-        mods: mods({ atkPct: num(bb.atk), batPct: batPct(bb.base_attack_time, chess) }),
-        targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
-        attack: {
-          splashRadius: BLAZE_S3_SPLASH,
-          // the fire of each landed bolt (the screen rings splash attacks by sub-profession; 本源术师 is not one): once
-          // per attack at the main target / its spot — from the profile it was fired with, so the last bolt too
-          onHit({ battle, unit, target, x, y }) {
-            battle.fx('splash', { x, y, ...(target && target.alive ? { id: target.id } : {}), src: unit.id, r: BLAZE_S3_SPLASH, element: 'burn' });
+        skchr_blaze2_3: () => ({
+          kind: 'ammo', ammo: num(bb['attack@trigger_time'], 18),
+          mods: mods({ atkPct: num(bb.atk), batPct: batPct(bb.base_attack_time, chess) }),
+          targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
+          attack: {
+            splashRadius: BLAZE_S3_SPLASH,
+            // the fire of each landed bolt (the screen rings splash attacks by sub-profession; 本源术师 is not one): once
+            // per attack at the main target / its spot — from the profile it was fired with, so the last bolt too
+            onHit({ battle, unit, target, x, y }) {
+              battle.fx('splash', { x, y, ...(target && target.alive ? { id: target.id } : {}), src: unit.id, r: BLAZE_S3_SPLASH, element: 'burn' });
+            },
           },
-        },
-        onStart({ unit }) { unit.mem.blazeAcc = 0; },
-        onTick({ battle, unit, dt }) {
-          if (!(lose > 0)) return;
-          unit.mem.blazeAcc = (unit.mem.blazeAcc ?? 0) + dt;
-          while (unit.mem.blazeAcc >= 1 && unit.alive) {
-            unit.mem.blazeAcc -= 1;
-            // (silent: blaze2_s_3[lose_hp]'s DamageViaMaxHpRatio creates no effect; the buff's own blaze2_skill_03_buff_02 lasts)
-            battle.loseHp(unit, unit.s.maxHp * lose, { silent: true, source: unit });
-          }
-        },
-      },
+          onStart({ unit }) { unit.mem.blazeAcc = 0; },
+          onTick({ battle, unit, dt }) {
+            if (!(lose > 0)) return;
+            unit.mem.blazeAcc = (unit.mem.blazeAcc ?? 0) + dt;
+            while (unit.mem.blazeAcc >= 1 && unit.alive) {
+              unit.mem.blazeAcc -= 1;
+              // (silent: blaze2_s_3[lose_hp]'s DamageViaMaxHpRatio creates no effect; the buff's own blaze2_skill_03_buff_02 lasts)
+              battle.loseHp(unit, unit.s.maxHp * lose, { silent: true, source: unit });
+            }
+          },
+        }),
+      }),
       talents: [
         { install(battle, unit) { // 熔点引爆
           battle.on('elementBurst', (c) => {

@@ -36,6 +36,19 @@ export default {
           },
           onEnd({ battle, unit }) { battle.removeBuff(unit, blockKey); },
         },
+        skchr_liskam_2: {
+          kind: 'duration', mods: { atkPct: num(bb.atk), batPct: Math.max(0, num(bb.base_attack_time)) },
+          targeting: { maxTargets: Math.max(1, Math.floor(num(bb['attack@max_target'], 1))) },
+          attack: {
+            dmgType: 'arts',
+            onHit({ battle, unit, target }) {
+              if (target && target.alive && battle.rng.chance(num(bb['attack@buff_prob']))) battle.applyStatus(target, 'stun', { duration: num(bb['attack@stun']), source: unit });
+            },
+          },
+          onEnd({ battle, unit, reason }) {
+            if (reason !== 'death' && unit.alive && num(bb.stun) > 0) battle.applyStatus(unit, 'stun', { duration: num(bb.stun), source: unit });
+          },
+        },
       },
       install(battle, unit) {
         if (moduleOn(chess) && chess.isGolden) installReveal(battle, unit);
@@ -46,19 +59,6 @@ export default {
           battle.removeBuff(unit, blockKey);
           battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
         }, { owner: unit, priority: 50 });
-      },
-      skill: {
-        kind: 'duration', mods: { atkPct: num(bb.atk), batPct: Math.max(0, num(bb.base_attack_time)) },
-        targeting: { maxTargets: Math.max(1, Math.floor(num(bb['attack@max_target'], 1))) },
-        attack: {
-          dmgType: 'arts',
-          onHit({ battle, unit, target }) {
-            if (target && target.alive && battle.rng.chance(num(bb['attack@buff_prob']))) battle.applyStatus(target, 'stun', { duration: num(bb['attack@stun']), source: unit });
-          },
-        },
-        onEnd({ battle, unit, reason }) {
-          if (reason !== 'death' && unit.alive && num(bb.stun) > 0) battle.applyStatus(unit, 'stun', { duration: num(bb.stun), source: unit });
-        },
       },
       talents: [{ install(battle, unit) {
         const sp = num(t.sp);

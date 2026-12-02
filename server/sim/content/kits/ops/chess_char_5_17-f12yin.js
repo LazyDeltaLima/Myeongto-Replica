@@ -39,13 +39,13 @@ export default {
             },
           },
         }),
+        skchr_f12yin_2: () => ({
+          kind: 'toggle',
+          mods: mods({ atkPct: num(bb.atk), defPct: num(bb.def), blockCnt: num(bb.block_cnt), hpRegenRatio: num(bb.hp_recovery_per_sec_by_max_hp_ratio) }),
+          targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
+          attack: { hitAllBlocked: true },
+        }),
       }),
-      skill: {
-        kind: 'toggle',
-        mods: mods({ atkPct: num(bb.atk), defPct: num(bb.def), blockCnt: num(bb.block_cnt), hpRegenRatio: num(bb.hp_recovery_per_sec_by_max_hp_ratio) }),
-        targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
-        attack: { hitAllBlocked: true },
-      },
       trait: {
         dmgMul: (b, u) => (u.mem.crit ? critScale : 1),
         afterHit: (b, u, t) => {

@@ -14,7 +14,9 @@ export default withDefaults({
     const t0 = tbb(def, 0);
     const rel = kjeraRelease(bb, { restart: true, announce: true });
     return {
-      skill: rel.skill,
+      skills: {
+        skchr_kjera_2: rel.skill,
+      },
       talents: [{ install(battle, unit) { // 低眉: ATK +10 %, +16 % with ≥ 2 ground tiles in range
         battle.on('deploy', (c) => {
           if (c.unit !== unit) return;

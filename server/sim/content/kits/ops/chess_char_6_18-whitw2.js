@@ -188,7 +188,68 @@ function whitw2(bb, chess, def) {
     },
   };
   return {
-    skills,
+    skills: {
+      ...skills,
+      // S3 终幕·浩劫: ATK +atk; 1 + attack@cnt drones (+1 from 头狼 stage 3) fly the PRTS 技能流程 (WHITW2_* above). Her own
+      // attack goes on without drones: the client's S3 mode attack (`Body/Attack`, clip Skill_3_Loop, projectile
+      // projectile_chr_whitw2_s3) is a plain ranged attack, ATK × 1.0 arts on one enemy of her range, with no
+      // `_funnelActions` — the drones are a separate ability (`WolvesDispersed`, S3Funnel1–4) — so the attack keeps one
+      // `isAttack` body hit and drops the unreleased-drone addition (`funnelMul` off, `hits` 1 whatever 头狼 stage 3 adds;
+      // bug report 2026-10-23). A drone on its target attacks it every attack
+      // interval of hers (her live ASPD; [ASSUMED] the first hit as it arrives) for ATK × its OWN funnel ramp — the trait's
+      // init, +delta per hit on the same target, the cap (头狼 stage 1 raises it), back to init on a new target (PRTS 分支特性
+      // 信息 驭械术师 "浮游单元攻击不同目标…时，上述的伤害立刻恢复至初始值"). That damage is arts and neither a normal attack
+      // nor skill damage (PRTS S3 备注 "该技能释放的浮游单元造成的伤害不属于普通攻击/技能直接伤害", which for this skill
+      // overrides the branch note "通过技能释放的浮游单元造成技能直接伤害": no 'attack' hook, isAttack / isSkill false — the
+      // on-attack items skip it; it is still 普通伤害, so the 叙拉古 6 proc rolls on it, damage.js isNormalDamage), and
+      // 缴械 does not stop it (PRTS 驭械术师 "…不受缴械类效果
+      // 制约"); [ASSUMED] nor do her stun, freeze or silence (PRTS names only 缴械) — the skill ticks on and so do the drones.
+      // Around every drone (attack@range_radius): move speed attack@move_speed and, once per second, attack@magic_atk_scale
+      // × ATK arts (不叠加: one hit per enemy whatever the number of drones); [ASSUMED] that area hit keeps `isSkill` (a skill
+      // DoT — the 备注 speaks of 直接伤害) and is 持续伤害 (tag dot: PRTS 备注 "持续法术伤害" — no 叙拉古 6 roll, 锡人's
+      // 凋敝魂灵 raises it). A knocked-out / withdrawn wolf (onEnd cleared the drones mid-tick, e.g. from a
+      // kill hook) deals nothing more in that tick.
+      skchr_whitw2_3: {
+        kind: 'duration',
+        mods: { atkPct: num(bb.atk) },
+        attack: { funnelMul: null, hits: 1 },
+        onStart({ battle, unit }) {
+          unit.mem.drones = [];
+          unit.mem.droneAcc = 0;
+          releaseDrones(unit, droneCount(unit));
+          battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.drones.length });
+        },
+        onTick({ battle, unit, dt }) {
+          const D = unit.mem.drones;
+          if (!D) return;
+          const gone = () => !unit.alive || unit.mem.drones !== D;
+          // 头狼 stage 3 reached while the skill runs: the extra drone is released (PRTS ① "补充浮游单元"; [ASSUMED] only it spreads)
+          const add = droneCount(unit) - D.length;
+          if (add > 0) { releaseDrones(unit, add); battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n: add }); }
+          const ok = (/** @type {Unit | null | undefined} */ e) => e && e.alive && !e.hidden && canTargetEnemy(unit, e, ANY);
+          for (const d of D) {
+            if (gone()) return;
+            flyDrone(battle, unit, d, dt, ok);
+          }
+          if (gone()) return;
+          if ((unit.mem.dronesFxT = (unit.mem.dronesFxT || 0) + dt) >= 0.15) { unit.mem.dronesFxT = 0; battle.fx('whitw2Drones', { x: unit.x, y: unit.y, id: unit.id, d: D.flatMap((/** @type {Whitw2Drone} */ q) => [Math.round(q.x * 100) / 100, Math.round(q.y * 100) / 100]), t: D.map(markOf) }); } // local patch: the drones' positions for the official drone effect (fxgame.js); `t` each one's target (markOf)
+          const near = new Set();
+          for (const d of D) for (const e of battle.foesInRadius(d.x, d.y, R)) if (ok(e)) near.add(e);
+          if (slow) for (const e of near) battle.addBuff(e, { key: 'whitw2:slow', duration: 0.2, refresh: 'replace', mods: { moveMul: Math.max(0, 1 + slow) }, source: unit });
+          unit.mem.droneAcc += dt;
+          if (unit.mem.droneAcc + 1e-9 >= 1) {
+            unit.mem.droneAcc -= 1;
+            for (const e of near) {
+              if (gone()) return;
+              if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * dmgScale, type: 'arts', isSkill: true, tags: ['skill', 'drone', 'dot'] });
+            }
+            // (a drone on its target already pulses with each of its attacks)
+            for (const d of D) if (d.phase !== 'lock') battle.fx('drone', { x: d.x, y: d.y, id: unit.id });
+          }
+        },
+        onEnd({ unit }) { unit.mem.drones = null; },
+      },
+    },
     // S1 "被动效果：浮游单元+1": one more drone hit with every normal attack
     trait: sid === 'skchr_whitw2_1' ? { hits: 2 } : null,
     install(battle, unit) {
@@ -228,65 +289,6 @@ function whitw2(bb, chess, def) {
           ctx.targets = [body, ...m.locks];
         }, { owner: unit });
       }
-    },
-    // S3 终幕·浩劫: ATK +atk; 1 + attack@cnt drones (+1 from 头狼 stage 3) fly the PRTS 技能流程 (WHITW2_* above). Her own
-    // attack goes on without drones: the client's S3 mode attack (`Body/Attack`, clip Skill_3_Loop, projectile
-    // projectile_chr_whitw2_s3) is a plain ranged attack, ATK × 1.0 arts on one enemy of her range, with no
-    // `_funnelActions` — the drones are a separate ability (`WolvesDispersed`, S3Funnel1–4) — so the attack keeps one
-    // `isAttack` body hit and drops the unreleased-drone addition (`funnelMul` off, `hits` 1 whatever 头狼 stage 3 adds;
-    // bug report 2026-10-23). A drone on its target attacks it every attack
-    // interval of hers (her live ASPD; [ASSUMED] the first hit as it arrives) for ATK × its OWN funnel ramp — the trait's
-    // init, +delta per hit on the same target, the cap (头狼 stage 1 raises it), back to init on a new target (PRTS 分支特性
-    // 信息 驭械术师 "浮游单元攻击不同目标…时，上述的伤害立刻恢复至初始值"). That damage is arts and neither a normal attack
-    // nor skill damage (PRTS S3 备注 "该技能释放的浮游单元造成的伤害不属于普通攻击/技能直接伤害", which for this skill
-    // overrides the branch note "通过技能释放的浮游单元造成技能直接伤害": no 'attack' hook, isAttack / isSkill false — the
-    // on-attack items skip it; it is still 普通伤害, so the 叙拉古 6 proc rolls on it, damage.js isNormalDamage), and
-    // 缴械 does not stop it (PRTS 驭械术师 "…不受缴械类效果
-    // 制约"); [ASSUMED] nor do her stun, freeze or silence (PRTS names only 缴械) — the skill ticks on and so do the drones.
-    // Around every drone (attack@range_radius): move speed attack@move_speed and, once per second, attack@magic_atk_scale
-    // × ATK arts (不叠加: one hit per enemy whatever the number of drones); [ASSUMED] that area hit keeps `isSkill` (a skill
-    // DoT — the 备注 speaks of 直接伤害) and is 持续伤害 (tag dot: PRTS 备注 "持续法术伤害" — no 叙拉古 6 roll, 锡人's
-    // 凋敝魂灵 raises it). A knocked-out / withdrawn wolf (onEnd cleared the drones mid-tick, e.g. from a
-    // kill hook) deals nothing more in that tick.
-    skill: {
-      kind: 'duration',
-      mods: { atkPct: num(bb.atk) },
-      attack: { funnelMul: null, hits: 1 },
-      onStart({ battle, unit }) {
-        unit.mem.drones = [];
-        unit.mem.droneAcc = 0;
-        releaseDrones(unit, droneCount(unit));
-        battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.drones.length });
-      },
-      onTick({ battle, unit, dt }) {
-        const D = unit.mem.drones;
-        if (!D) return;
-        const gone = () => !unit.alive || unit.mem.drones !== D;
-        // 头狼 stage 3 reached while the skill runs: the extra drone is released (PRTS ① "补充浮游单元"; [ASSUMED] only it spreads)
-        const add = droneCount(unit) - D.length;
-        if (add > 0) { releaseDrones(unit, add); battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n: add }); }
-        const ok = (/** @type {Unit | null | undefined} */ e) => e && e.alive && !e.hidden && canTargetEnemy(unit, e, ANY);
-        for (const d of D) {
-          if (gone()) return;
-          flyDrone(battle, unit, d, dt, ok);
-        }
-        if (gone()) return;
-        if ((unit.mem.dronesFxT = (unit.mem.dronesFxT || 0) + dt) >= 0.15) { unit.mem.dronesFxT = 0; battle.fx('whitw2Drones', { x: unit.x, y: unit.y, id: unit.id, d: D.flatMap((/** @type {Whitw2Drone} */ q) => [Math.round(q.x * 100) / 100, Math.round(q.y * 100) / 100]), t: D.map(markOf) }); } // local patch: the drones' positions for the official drone effect (fxgame.js); `t` each one's target (markOf)
-        const near = new Set();
-        for (const d of D) for (const e of battle.foesInRadius(d.x, d.y, R)) if (ok(e)) near.add(e);
-        if (slow) for (const e of near) battle.addBuff(e, { key: 'whitw2:slow', duration: 0.2, refresh: 'replace', mods: { moveMul: Math.max(0, 1 + slow) }, source: unit });
-        unit.mem.droneAcc += dt;
-        if (unit.mem.droneAcc + 1e-9 >= 1) {
-          unit.mem.droneAcc -= 1;
-          for (const e of near) {
-            if (gone()) return;
-            if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * dmgScale, type: 'arts', isSkill: true, tags: ['skill', 'drone', 'dot'] });
-          }
-          // (a drone on its target already pulses with each of its attacks)
-          for (const d of D) if (d.phase !== 'lock') battle.fx('drone', { x: d.x, y: d.y, id: unit.id });
-        }
-      },
-      onEnd({ unit }) { unit.mem.drones = null; },
     },
     talents: [
       { install(battle, unit) { // 头狼

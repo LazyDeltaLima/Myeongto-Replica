@@ -12,10 +12,12 @@ export default {
   chess_char_5_16_a: (bb, chess, def) => {
     const t0 = talent(chess, 0);
     return {
-      skill: {
-        kind: 'duration', heal: true,
-        mods: mods({ batPct: batPct(bb.base_attack_time, chess) }),
-        targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
+      skills: {
+        skchr_plosis_2: {
+          kind: 'duration', heal: true,
+          mods: mods({ batPct: batPct(bb.base_attack_time, chess) }),
+          targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
+        },
       },
       talents: [{ install(battle, unit) { spAura(battle, unit, num(t0.sp_recovery_per_sec), () => true); } }],
       install(battle, unit) { moduleRangeUp(battle, unit, chess); },

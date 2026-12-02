@@ -28,15 +28,17 @@ function nymph(bb, chess, def) {
     });
   };
   return {
-    skill: {
-      kind: 'charges',
-      attack: {
-        atkScale: num(bb.atk_scale, 1),
-        splashRadius: num(bb.projectile_range, 1.5),
-        splashScale: 1,
-        onHit({ battle, unit, target }) {
-          if (target && target.alive && num(bb.fear) > 0) battle.applyStatus(target, 'fear', { duration: num(bb.fear), source: unit });
-          battle.fx('shockBlast', { x: target ? target.x : unit.x, y: target ? target.y : unit.y, id: unit.id });
+    skills: {
+      skchr_nymph_2: {
+        kind: 'charges',
+        attack: {
+          atkScale: num(bb.atk_scale, 1),
+          splashRadius: num(bb.projectile_range, 1.5),
+          splashScale: 1,
+          onHit({ battle, unit, target }) {
+            if (target && target.alive && num(bb.fear) > 0) battle.applyStatus(target, 'fear', { duration: num(bb.fear), source: unit });
+            battle.fx('shockBlast', { x: target ? target.x : unit.x, y: target ? target.y : unit.y, id: unit.id });
+          },
         },
       },
     },

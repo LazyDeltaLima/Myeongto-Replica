@@ -86,9 +86,9 @@ const isAbyssal = (u) => hasPower(u, 'abyssal');
 const isOp = (u) => u && u.kind === 'op';
 
 // ---- operator loadouts (DESIGN §16) -------------------------------------------------------------------------------
-// A kit function is resolved per SELECTED skill: `bb` / `chess.skill` / `def.skill` are the selected skill's. The default
-// skill keeps its `skill` spec; every other selectable skill is a `skills[skillId]` entry. Kit `install` / talents run
-// under every skill, so default-skill machinery in them is guarded by the selected skill id (`sid`).
+// A kit function is resolved per SELECTED skill: `bb` / `chess.skill` / `def.skill` are the selected skill's. Every
+// selectable skill, the default one too, is a `skills[skillId]` entry. Kit `install` / talents run under every skill, so
+// one skill's machinery in them is guarded by the selected skill id (`sid`).
 /** Id of the selected skill of a chess record / def. @param {KitChess} chess @param {KitDef} def */
 const selectedId = (chess, def) => chess?.skill?.skillId ?? def?.skill?.id ?? null;
 /** `skills` map whose entries are built only when read (each spec is a function of the SELECTED skill's bb). @param {Record<string, () => KitSkill>} builders */

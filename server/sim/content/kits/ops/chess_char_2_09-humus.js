@@ -39,12 +39,12 @@ export default {
       else battle.removeBuff(unit, key);
     };
     return {
-      skill: {
-        kind: 'duration', mods: { blockCnt: num(bb.block_cnt) },
-        onStart: peak, onTick: peak,
-        onEnd({ battle, unit }) { battle.removeBuff(unit, key); },
-      },
       skills: {
+        skchr_humus_2: {
+          kind: 'duration', mods: { blockCnt: num(bb.block_cnt) },
+          onStart: peak, onTick: peak,
+          onEnd({ battle, unit }) { battle.removeBuff(unit, key); },
+        },
         skchr_humus_1: {
           kind: 'instant', attack: { atkScale: num(bb.atk_scale, 1) },
           onAttack({ battle, unit }) {

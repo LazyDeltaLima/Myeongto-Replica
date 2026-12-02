@@ -49,6 +49,14 @@ export default {
             battle.removeBuff(unit, serveKey);
           },
         },
+        skchr_sunbr_1: {
+          kind: instantKind(def),
+          heal: true,
+          ...(healGrid ? { trigger: { rule: 'SKILL_RANGE', grid: healGrid, allies: true }, targeting: { rangeGrid: healGrid } } : {}),
+          // the heal-mode attack: the most injured ally of the skill range (acquireTargets, heal profile)
+          attack: { dmgType: 'heal', heal: { mode: 'single' }, healScale: num(bb.heal_scale, 1), projectile: 'none' },
+          onHit({ battle, target }) { if (target) battle.fx('heal', { x: target.x, y: target.y, id: target.id }); },
+        },
       },
       install(battle, unit) {
         if (tb.hp_ratio == null || num(tb.heal_scale, 1) === 1) return;
@@ -59,14 +67,6 @@ export default {
           if (ctx.source !== unit || !unit.skill?.active || ctx.opts?.regen || ctx.opts?.self) return;
           if (ctx.target.hpRatio < num(tb.hp_ratio)) ctx.amount *= num(tb.heal_scale, 1);
         }, { owner: unit });
-      },
-      skill: {
-        kind: instantKind(def),
-        heal: true,
-        ...(healGrid ? { trigger: { rule: 'SKILL_RANGE', grid: healGrid, allies: true }, targeting: { rangeGrid: healGrid } } : {}),
-        // the heal-mode attack: the most injured ally of the skill range (acquireTargets, heal profile)
-        attack: { dmgType: 'heal', heal: { mode: 'single' }, healScale: num(bb.heal_scale, 1), projectile: 'none' },
-        onHit({ battle, target }) { if (target) battle.fx('heal', { x: target.x, y: target.y, id: target.id }); },
       },
       talents: [{ install(battle, unit) {
         // the proc is rolled per attack hit; the stun only follows a hit that landed (not dodged / cancelled)

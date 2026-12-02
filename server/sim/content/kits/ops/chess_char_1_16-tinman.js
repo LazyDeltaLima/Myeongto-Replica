@@ -29,34 +29,36 @@ export function tinmanKit(bb, chess, def) {
   const spBonus = num(moduleBb(chess).sp_recovery_per_sec);
   const witherKey = 'tinman:wither';
   return {
-    skill: {
-      kind: instantKind(def),
-      onStrike({ battle, unit }) {   // (HitEnemy `_selectTargetTiming` 1)
-        const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
-        const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0];
-        const atk = unit.s.atk;
-        unit.mem.tinZones = (unit.mem.tinZones ?? 0) + 1;
-        const regenKey = `tinman:zone:${unit.id}:${unit.mem.tinZoneSeq = (unit.mem.tinZoneSeq ?? 0) + 1}`;
-        makeZone(battle, unit, {
-          x, y, radius, duration: dur, skill: 'tinman', onPulse(b) {
-            for (const e of b.foesInRadius(x, y, radius)) {
-              if (e.isFlying || e.s.flags.untargetable) continue;
-              if (wither > 1) b.addBuff(e, { key: witherKey, duration: 1.05, data: { mul: wither }, source: unit });
-              b.dealDamage(unit, e, { amount: atk * dmgScale, type: 'arts', isSkill: true, sourceless: true, showSource: true, tags: ['dot', 'zone'] });
-            }
-            // pulses every second: the buff bridges to the next pulse (two ticks over), the last one ends with the unit.
-            // 'tinman:zoneAlly' (no mods, one for every zone): tinman_s_2[buff] gives an ally in it tinman_s_2[buff][ally], whose
-            // overrideEffectKey tinman_skill_02_heal_01 the client draws (render/fxstatus.js KEY_FX)
-            if (healRatio > 0) {
-              for (const a of b.alliesInRadius(x, y, radius, null)) {
-                if (!b.allySelectable(a, unit)) continue;
-                b.addBuff(a, { key: regenKey, duration: 1 + 2 * b.dt, source: unit, mods: { hpRegen: atk * healRatio } });
-                b.addBuff(a, { key: 'tinman:zoneAlly', duration: 1 + 2 * b.dt, refresh: 'extend', visible: true });
+    skills: {
+      skchr_tinman_2: {
+        kind: instantKind(def),
+        onStrike({ battle, unit }) {   // (HitEnemy `_selectTargetTiming` 1)
+          const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
+          const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0];
+          const atk = unit.s.atk;
+          unit.mem.tinZones = (unit.mem.tinZones ?? 0) + 1;
+          const regenKey = `tinman:zone:${unit.id}:${unit.mem.tinZoneSeq = (unit.mem.tinZoneSeq ?? 0) + 1}`;
+          makeZone(battle, unit, {
+            x, y, radius, duration: dur, skill: 'tinman', onPulse(b) {
+              for (const e of b.foesInRadius(x, y, radius)) {
+                if (e.isFlying || e.s.flags.untargetable) continue;
+                if (wither > 1) b.addBuff(e, { key: witherKey, duration: 1.05, data: { mul: wither }, source: unit });
+                b.dealDamage(unit, e, { amount: atk * dmgScale, type: 'arts', isSkill: true, sourceless: true, showSource: true, tags: ['dot', 'zone'] });
               }
-            }
-          },
-          onEnd() { unit.mem.tinZones = Math.max(0, (unit.mem.tinZones ?? 1) - 1); },
-        });
+              // pulses every second: the buff bridges to the next pulse (two ticks over), the last one ends with the unit.
+              // 'tinman:zoneAlly' (no mods, one for every zone): tinman_s_2[buff] gives an ally in it tinman_s_2[buff][ally], whose
+              // overrideEffectKey tinman_skill_02_heal_01 the client draws (render/fxstatus.js KEY_FX)
+              if (healRatio > 0) {
+                for (const a of b.alliesInRadius(x, y, radius, null)) {
+                  if (!b.allySelectable(a, unit)) continue;
+                  b.addBuff(a, { key: regenKey, duration: 1 + 2 * b.dt, source: unit, mods: { hpRegen: atk * healRatio } });
+                  b.addBuff(a, { key: 'tinman:zoneAlly', duration: 1 + 2 * b.dt, refresh: 'extend', visible: true });
+                }
+              }
+            },
+            onEnd() { unit.mem.tinZones = Math.max(0, (unit.mem.tinZones ?? 1) - 1); },
+          });
+        },
       },
     },
     talents: [{ install(battle, unit) {

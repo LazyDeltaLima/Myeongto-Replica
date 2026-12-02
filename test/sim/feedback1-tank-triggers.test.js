@@ -90,7 +90,7 @@ test('data: every MANUAL 重装 skill is TAKE_DAMAGE, the formerly deviated ones
       assert.equal(def.skill.trigger.rule, 'TAKE_DAMAGE', `${id} ${skillId} loadout def`);
       // no kit sets its own rule on them (雷蛇 S2's PR #12 line is gone)
       const kit = KITS[rec.baseId]?.(def.skill.bb, def.raw, def);
-      const spec = s.isDefault ? kit?.skill : kit?.skills?.[skillId];
+      const spec = kit?.skills?.[skillId];
       assert.equal(spec?.trigger, undefined, `${id} ${skillId}: the kit reads the data`);
       n++;
     }

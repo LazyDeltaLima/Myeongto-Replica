@@ -3,11 +3,9 @@
 //
 // Operator loadouts let the player pick any skill unlocked for both the normal and the elite chess (shared/protocol.js
 // loadoutOptions — exactly what room.loadout accepts). The kit loader (server/sim/content/index.js selectSkillSpec) uses, for the SELECTED skill:
-//   skills[skillId] of the kit  → 'skills'   (hand-authored per skill)
-//   kit.skill, the skill it is written for → 'kit'  (hand-authored default: a chess kit's own chess's default skill,
-//                                              kits/home-skills.js, in every season)
+//   skills[skillId] of the kit  → 'skills'   (hand-authored per skill, the default skill included)
 //   otherwise                    → 'generic'  (content/generic.js from the blackboard — an approximation)
-// A skill counts as covered when both its normal and its elite def get a hand-authored spec ('skills' | 'kit').
+// A skill counts as covered when both its normal and its elite def get a hand-authored spec ('skills').
 //
 // Usage: node tools/kit-coverage.mjs [--json] [--missing] [--tier N] [--strict]
 //   --json     machine-readable report { summary, chess: [{ chessId, name, tier, skills: [{ index, skillId, name,
@@ -60,7 +58,7 @@ export function kitCoverage({ tier = null, kits = KITS, ds = getDefaultSource() 
       };
       const normal = src(base.chessId);
       const elite = base.goldenId ? src(base.goldenId) : normal;
-      const authored = (s) => s === 'skills' || s === 'kit';
+      const authored = (s) => s === 'skills';
       return { index, skillId: rec.skillId, name: rec.name, isDefault: !!rec.isDefault, normal, elite, covered: authored(normal) && authored(elite) };
     });
     rows.push({ chessId: base.chessId, name: base.name, tier: base.tier, skills });

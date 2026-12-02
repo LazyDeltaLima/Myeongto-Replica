@@ -66,11 +66,11 @@ export default {
             battle.removeBuff(unit, 'excu2:verdict');
           },
         }),
+        skchr_excu2_2: () => ({
+          kind: 'ammo', ammo: num(bb['attack@trigger_time'], 12),
+          mods: mods({ atkPct: num(bb.atk), defPct: num(bb.def), blockCnt: num(bb.block_cnt) }),
+        }),
       }),
-      skill: {
-        kind: 'ammo', ammo: num(bb['attack@trigger_time'], 12),
-        mods: mods({ atkPct: num(bb.atk), defPct: num(bb.def), blockCnt: num(bb.block_cnt) }),
-      },
       // REA-Y: its trait part is DISPLAY-only (official battle_equip_table uniequip_003_excu2: target DISPLAY, the ASPD
       // text "{value}" = 12; the ASPD rider itself is the talent −1 part). data/chess.json merges that display blackboard
       // into trait.bb ({value: 12}), which the reaper profile would read as its per-hit heal: the heal stays the base

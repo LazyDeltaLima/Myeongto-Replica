@@ -16,8 +16,8 @@ export default {
     const t = talentBb(chess, 0);
     const tb = traitBb(chess);
     return {
-      skill: { kind: 'duration', mods: { atkPct: num(bb.atk) } },
       skills: {
+        'skcom_atk_up[3]': { kind: 'duration', mods: { atkPct: num(bb.atk) } },
         skchr_ashlok_2: {
           kind: 'duration', mods: { atkPct: num(bb.atk), batPct: batMod(bb.base_attack_time, chess) }, flags: { noBlock: true },
           attack: { fortress: false, _fortressMelee: false },

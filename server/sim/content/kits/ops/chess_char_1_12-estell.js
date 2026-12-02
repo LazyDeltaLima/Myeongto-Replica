@@ -18,8 +18,10 @@ export default {
     const grid = talentGrid(chess, 0);
     const tb = traitBb(chess);
     return {
-      skill: { kind: 'duration', mods: { atkPct: num(bb.atk) }, flags: { noHeal: true } },
-      skills: { 'skcom_atk_up[2]': { kind: 'duration', mods: { atkPct: num(skillBbOf(chess, 'skcom_atk_up[2]').atk) } } },
+      skills: {
+        skchr_estell_2: { kind: 'duration', mods: { atkPct: num(bb.atk) }, flags: { noHeal: true } },
+        'skcom_atk_up[2]': { kind: 'duration', mods: { atkPct: num(skillBbOf(chess, 'skcom_atk_up[2]').atk) } },
+      },
       talents: [{ install(battle, unit) {
         battle.on('death', (ctx) => {
           const e = ctx.unit;

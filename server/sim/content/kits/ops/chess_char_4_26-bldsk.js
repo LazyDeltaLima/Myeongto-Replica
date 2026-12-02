@@ -20,23 +20,25 @@ export default withDefaults({
       onTick: ({ unit: t }) => battle.loseHp(t, t.s.maxHp * num(bb.hp_ratio, 0.03), { silent: true, tags: ['skill', 'plasma'] }), // (no source: not damage dealt; silent: the template's DamageViaMaxHpRatio creates no effect)
     });
     return {
-      skills: alt(def, {
-        skchr_bldsk_2: () => ({
-          kind: 'instant', heal: true,
-          onStart({ battle, unit }) {
-            plasma(battle, unit, unit);
-            const pick = battle.rng.pick(battle.alliesInGrid(unit).filter((a) => a !== unit));
-            if (pick) plasma(battle, unit, pick);
-            battle.fx('bloodBattle', { x: unit.x, y: unit.y, id: unit.id, target: pick ? pick.id : null });
-          },
+      skills: {
+        ...alt(def, {
+          skchr_bldsk_2: () => ({
+            kind: 'instant', heal: true,
+            onStart({ battle, unit }) {
+              plasma(battle, unit, unit);
+              const pick = battle.rng.pick(battle.alliesInGrid(unit).filter((a) => a !== unit));
+              if (pick) plasma(battle, unit, pick);
+              battle.fx('bloodBattle', { x: unit.x, y: unit.y, id: unit.id, target: pick ? pick.id : null });
+            },
+          }),
         }),
-      }),
-      skill: {
-        kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
-        heal: true,
-        // a ReplacementSkill (client): the heal it casts in is the replaced attack itself (install, beforeAttack)
-        inAttack: true,
-        trigger: { rule: 'CUSTOM_RANGE', grid: [] }, // never auto-cast by the engine: fired by the kit on a < 50 % heal target
+        skchr_bldsk_1: {
+          kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
+          heal: true,
+          // a ReplacementSkill (client): the heal it casts in is the replaced attack itself (install, beforeAttack)
+          inAttack: true,
+          trigger: { rule: 'CUSTOM_RANGE', grid: [] }, // never auto-cast by the engine: fired by the kit on a < 50 % heal target
+        },
       },
       talents: [{ install(battle, unit) { // 血液样本回收: an enemy falls in range ⇒ +2 SP to her and a random ally in range
         battle.on('death', (c) => {

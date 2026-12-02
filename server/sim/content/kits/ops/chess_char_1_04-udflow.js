@@ -20,12 +20,14 @@ export default {
     const t = talentBb(chess, 0);
     const s1 = skillBbOf(chess, 'skchr_udflow_1');
     return {
-      skill: {
-        kind: 'duration', mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed) },
-        targeting: { rangeGrid: def?.skill?.rangeGrid ?? null, maxTargets: num(bb['attack@max_target'], 1) },
-        attack: { onHitStatus: { key: 'sluggish', duration: num(bb['attack@sluggish'], 1) } },
+      skills: {
+        skchr_udflow_2: {
+          kind: 'duration', mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed) },
+          targeting: { rangeGrid: def?.skill?.rangeGrid ?? null, maxTargets: num(bb['attack@max_target'], 1) },
+          attack: { onHitStatus: { key: 'sluggish', duration: num(bb['attack@sluggish'], 1) } },
+        },
+        skchr_udflow_1: { kind: 'duration', mods: { atkPct: num(s1.atk), defPct: num(s1.def) } },
       },
-      skills: { skchr_udflow_1: { kind: 'duration', mods: { atkPct: num(s1.atk), defPct: num(s1.def) } } },
       talents: [{ install(battle, unit) {
         const dur = num(t.duration), iv = num(t.interval, 1);
         if (!(dur > 0) || !(num(t.damage) > 0)) return;

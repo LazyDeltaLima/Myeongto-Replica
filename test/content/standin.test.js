@@ -126,7 +126,7 @@ test('kits: a stand-in finds its kit by its charId only — never the kit of the
   assert.equal(kitOf(ds.getChess('chess_char_4_04_b'), { chess_char_4_04_a: fChess }), fChess, 'the elite finds the base kit as before');
   assert.equal(kitOf(sd, KITS), undefined, 'no stand-in kit is registered for 预备干员-特种');
   assert.equal(skillSpecSource(sd), 'none');
-  assert.equal(skillSpecSource(od), 'kit');
+  assert.equal(skillSpecSource(od), 'skills');
   assert.equal(skillSpecSource(sd, { char_607_cspec: () => ({ skills: { 'skcom_born_up[2]': { kind: 'passive' } } }) }), 'skills');
   assert.equal(skillSpecSource(sd, { char_607_cspec: () => ({ skill: { kind: 'passive' } }) }), 'generic', 'a stand-in has no default skill');
 });
@@ -150,13 +150,13 @@ test('kits in battle: injected kits keyed by the chess id reach the operator onl
   assert.equal(g.b.errors.length, 0);
 });
 
-test('kits: a stand-in kit has no default skill — `skills[skillId]` is its spec, `skill` is never used (the generic spec instead)', () => {
+test('kits: a stand-in kit has no default skill — `skills[skillId]` of the skill it fields is its spec, else the generic spec', () => {
   const run = (kit) => {
     const h = makeBattle({ units: [{ chessId: 'chess_char_4_07_a', row: 10, col: 4, standIn: true }], kits: { char_601_cguard: () => kit } });
     h.step();
     return h.unit(1).kit;
   };
-  const k1 = run({ skill: { kind: 'duration', mods: { atkPct: 9 } }, talents: [] });
+  const k1 = run({ skills: { 'skcom_atk_up[3]': { kind: 'duration', mods: { atkPct: 9 } } }, talents: [] });
   assert.equal(k1.skillSource, 'generic');
   assert.deepEqual(k1.skill.mods, { atkPct: 0.35 }, '攻击力强化·β型 at Lv4: atk 0.35 from the blackboard');
   const k2 = run({ skills: { 'skcom_atk_up[2]': { kind: 'duration', mods: { atkPct: 0.123 } } }, talents: [] });

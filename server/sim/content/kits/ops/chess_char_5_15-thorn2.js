@@ -280,41 +280,41 @@ export default {
             if (area.hull) battle.fx('seaArea', { x: unit.x, y: unit.y, id: unit.id, pts: area.hull.map(([x, y]) => [x, y]), delay: SEA_DELAY, duration: dur });
           },
         }),
-      }),
-      skill: {
-        kind: maxCharges(chess, def) > 1 ? 'charges' : 'instant',
-        // Mark picks its enemy as the cast starts (`_selectTargetTiming` 0); without one Token looks for a tile as it strikes (1)
-        onStart({ battle, unit, skill }) {
-          const list = battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile);
-          sortEnemyTargets(battle, unit, list, null);
-          skill.castPick = list.find((e) => !e.isFlying) ?? list[0] ?? null;
-        },
-        onStrike({ battle, unit, skill }) {
-          let t = skill.castPick?.alive ? skill.castPick : null;
-          if (!t) {
-            // PRTS 备注: no enemy in range → thrown at the farthest tile straight ahead inside her range
-            let best = null;
-            for (const k of unit.rangeKeys || []) {
-              const r = Math.floor(k / COLS), c = k % COLS;
-              if (!battle.grid.inRect(r, c)) continue;
-              const [lat, d] = toLocal(r - unit.tileR, c - unit.tileC, unit.dir);
-              if (lat !== 0) continue;
-              if (d > 0 && (!best || d > best.d)) best = { d, x: c, y: r };
+        skchr_thorn2_2: () => ({
+          kind: maxCharges(chess, def) > 1 ? 'charges' : 'instant',
+          // Mark picks its enemy as the cast starts (`_selectTargetTiming` 0); without one Token looks for a tile as it strikes (1)
+          onStart({ battle, unit, skill }) {
+            const list = battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile);
+            sortEnemyTargets(battle, unit, list, null);
+            skill.castPick = list.find((e) => !e.isFlying) ?? list[0] ?? null;
+          },
+          onStrike({ battle, unit, skill }) {
+            let t = skill.castPick?.alive ? skill.castPick : null;
+            if (!t) {
+              // PRTS 备注: no enemy in range → thrown at the farthest tile straight ahead inside her range
+              let best = null;
+              for (const k of unit.rangeKeys || []) {
+                const r = Math.floor(k / COLS), c = k % COLS;
+                if (!battle.grid.inRect(r, c)) continue;
+                const [lat, d] = toLocal(r - unit.tileR, c - unit.tileC, unit.dir);
+                if (lat !== 0) continue;
+                if (d > 0 && (!best || d > best.d)) best = { d, x: c, y: r };
+              }
+              if (!best) return;
+              t = best;
             }
-            if (!best) return;
-            t = best;
-          }
-          const extra = battle.alliesInGrid(unit).some((a) => a !== unit && isOp(a)) ? Math.min(num(t0.projectile_extend), num(t0.projectile_extend_max, Infinity)) : 0;
-          // it drifts away from her deployment tile ("移动方向始终为远离棘刺部署位置中心的方向")
-          const dx = t.x - unit.x, dy = t.y - unit.y, len = hypot(dx, dy) || 1;
-          // `key`: the fx re-sent every second as the unit drifts and grows is this one zone — the client updates it in
-          // place instead of stacking a new layer each second (render/fx/zones.js; community report of 2026-10-06)
-          const key = `thorn2:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;
-          const z = { x: t.x, y: t.y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur: baseDur + extra, key };
-          (unit.mem.zones ??= []).push(z);
-          battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: r0, duration: z.dur, key, reach: 1 });
-        },
-      },
+            const extra = battle.alliesInGrid(unit).some((a) => a !== unit && isOp(a)) ? Math.min(num(t0.projectile_extend), num(t0.projectile_extend_max, Infinity)) : 0;
+            // it drifts away from her deployment tile ("移动方向始终为远离棘刺部署位置中心的方向")
+            const dx = t.x - unit.x, dy = t.y - unit.y, len = hypot(dx, dy) || 1;
+            // `key`: the fx re-sent every second as the unit drifts and grows is this one zone — the client updates it in
+            // place instead of stacking a new layer each second (render/fx/zones.js; community report of 2026-10-06)
+            const key = `thorn2:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;
+            const z = { x: t.x, y: t.y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur: baseDur + extra, key };
+            (unit.mem.zones ??= []).push(z);
+            battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: r0, duration: z.dur, key, reach: 1 });
+          },
+        }),
+      }),
       talents: [
         { install(battle, unit) {
           permBuff(battle, unit, 'thorn2:mind', { atkPct: num(t0.atk) });

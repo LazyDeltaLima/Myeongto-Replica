@@ -1109,8 +1109,8 @@ export default {
 };                                           // chess = the record as the unit's loadout makes it (simdata loadoutRecord),
                                              // def = normalised def (def.skill = selected skill, def.talents[].bb, def.loadout)
 Kit = {
-  skill: SkillSpec | null,      // the chess's DEFAULT skill; null ⇒ unit never casts
-  skills: { [skillId]: SkillSpec },          // optional: specs of the other selectable skills (DESIGN §16 operator loadout)
+  skills: { [skillId]: SkillSpec | null },   // every skill it authors, the default one too, keyed by skill id (DESIGN
+                                             // §16 operator loadout); null ⇒ the unit never casts under that skill
   talents: [{ install(battle, unit) {} }],   // hooks with { owner: unit }; check unit.alive in handlers
   trait: { ...profile overrides },           // e.g. { priority: 'lowDef', maxTargets: 2, splashRadius: 1.2 }
   install(battle, unit) {},                  // optional extra per-unit setup (runs under EVERY selected skill)
@@ -1122,18 +1122,19 @@ Missing kit ⇒ `content/generic.js` builds one from the blackboard (§7.4), so 
 补位 stand-ins (DATA.md §18; a PlayerBattleInput entry with `standIn: true` ⇒ the def of `getChess(chessId, { standIn:
 true })`, §12): the def keeps the chess's ids, so `content/index.js kitOf` looks the kit up by `def.charId` only — the
 stand-in's own, `kits/ops/standin-<codename>.js` registered under that charId (kits/README.md "Stand-in kits") — never
-by the chess id, which names the replaced operator's kit. A stand-in has no default skill: its kit authors each skill in
-`skills` (`skill` is ignored); without a kit it gets the generic kit plus `genericTalents(def)` (§7.4).
+by the chess id, which names the replaced operator's kit. Its kit authors each skill it supports in `skills`, like
+every kit; without a kit it gets the generic kit plus `genericTalents(def)` (§7.4).
 自选 pieces (DATA.md §18; a PlayerBattleInput entry of a DIY slot with `diy: { charId, skillIndex, uniEquipId }` ⇒ the def
 of `getChess(slotId, { diy })`, §12) take their kit the same way, `KITS[def.charId]` only (`content/index.js isDiyDef`): an
 owned 6★'s `kits/ops/op-<codename>.js` (kits/index.js `OPERATOR_KIT_FILES`: this server's ten, shared/local-diy.js;
 kits/README.md "How to add an operator (自选)"), a prototype's stand-in kit, a 预备干员's generic kit (none offered here); no default skill either (the pick chooses any of the
 three). `KITTED_CHARS` lists who has one — shared/diy.js offers no other pick.
 Operator loadouts (DESIGN §16): the unit's def is `getChess(chessId, { skillIndex, moduleId })` of its PlayerBattleInput
-entry (no loadout fields = the default). The skill spec is `kit.skills[selectedSkillId]` when authored, else `kit.skill`
-only when the selected skill is the default one, else the GENERIC spec of the selected skill (its generic install is
-chained after the kit's; `kit.skillSource` = 'skills' | 'generic', absent for the default spec) — talents, trait and
-`install` always come from the kit, so keep default-skill logic inside `skill` (or check `unit.skill.id`). Under a
+entry (no loadout fields = the default). The skill spec is `kit.skills[selectedSkillId]` when authored, else the GENERIC
+spec of the selected skill (its generic install is chained after the kit's; `kit.skillSource` = 'skills' | 'generic').
+A spec is keyed by its skill id, never by "the chess's default skill": which skill is the default is the season's
+(规程 fields 盟约's operators under chess whose default may differ), the spec is the operator's — talents, trait and
+`install` always come from the kit, so keep one skill's logic inside its spec (or check `unit.skill.id`). Under a
 non-default skill `spawnToken` refuses summons that skill does not make (琳琅诗怀雅 S1/S3: no 香槟炸弹), and the
 tokens.js skill-summon fallback (a table of skill summons, e.g. 迷迭香 S3's two 战术装备) runs while the selected skill
 has the generic spec. Summons: `battle.tokenDef(tokenId, unit)` / `battle.spawnToken(unit, …)` resolve the owner's loadout
@@ -1243,11 +1244,11 @@ mods/targeting but no attack override apply them to the next attack (the skill r
 text: prefers ranged enemies, less likely to be targeted; talent: +2 ammo after 20 s on field):
 ```js
 chess_char_1_01_a: (bb, chess, def) => ({
-  skill: {
+  skills: { skchr_inside_2: {
     kind: 'ammo', ammo: bb['attack@trigger_time'],
     mods: { atkPct: bb.atk, batPct: bb.base_attack_time, taunt: -1 },
     targeting: { priority: 'ranged' },
-  },
+  } },
   talents: [{ install(battle, unit) {
     const t = def.talents[0].bb;                          // { self_ammo: 2, duration: 20 }
     battle.on('skillStart', ({ unit: u, skill }) => {
@@ -1261,7 +1262,7 @@ chess_char_1_01_a: (bb, chess, def) => ({
 skill, self-stun 10 s afterwards):
 ```js
 chess_char_2_07_a: (bb) => ({
-  skill: {
+  skills: { skchr_ghost_2: {
     kind: 'duration',                                     // duration comes from the data (11 s)
     mods: { atkPct: bb.atk },
     onStart({ battle, unit }) {
@@ -1271,7 +1272,7 @@ chess_char_2_07_a: (bb) => ({
       battle.off(unit.mem.undying);
       if (reason !== 'death') battle.applyStatus(unit, 'stun', { duration: bb.stun, source: unit });
     },
-  },
+  } },
 }),
 ```
 
@@ -1280,7 +1281,7 @@ twice; 2 charges; the funnel profile's unreleased drones are additional damage t
 charged attack sets two body hits):
 ```js
 chess_char_3_13_a: (bb) => ({
-  skill: { kind: 'charges', attack: { atkScale: bb.atk_scale, hits: 2, funnelBodyHits: 2, dmgType: 'arts' } },
+  skills: { skchr_malist_2: { kind: 'charges', attack: { atkScale: bb.atk_scale, hits: 2, funnelBodyHits: 2, dmgType: 'arts' } } },
 }),
 ```
 An AoE instant (德克萨斯 剑雨, bb `stun 2`: two hits of 120 % arts around her + stun) uses `onStart` instead:
@@ -1297,14 +1298,14 @@ onStart({ battle, unit, bb }) {
 **4. Healer — 调香师 `chess_char_2_14_a` 精调** (bb `atk 1.8, attack_speed −50`, 30 s; the ringhealer profile heals 3 allies):
 ```js
 chess_char_2_14_a: (bb) => ({
-  skill: { kind: 'duration', heal: true, mods: { atkPct: bb.atk, aspd: bb.attack_speed } },
+  skills: { skchr_flower_2: { kind: 'duration', heal: true, mods: { atkPct: bb.atk, aspd: bb.attack_speed } } },
 }),
 ```
-and 华法琳 紧急包扎 (charges, bb `hp_ratio 0.15`: next heal +15 % of the target's max HP if it is below half):
+and 华法琳 紧急包扎 (charges, bb `hp_ratio 0.15`: next heal +15 % of the target's max HP if it is below half), its spec:
 ```js
-skill: { kind: 'charges', heal: true, attack: { onHit({ battle, unit, target, bb }) {
+{ kind: 'charges', heal: true, attack: { onHit({ battle, unit, target, bb }) {
   if (target && target.hpRatio < 0.5) battle.heal(unit, target, target.s.maxHp * bb.hp_ratio);
-} } },
+} } }
 ```
 
 **5. Summoner — 赫默 `chess_char_2_02_a` 医疗无人机** (bb `cnt 1`: "获得一个医疗无人机…10秒后自动销毁"; the drone is a hand
@@ -1312,10 +1313,10 @@ piece the player placed — user playtest #6 —, so the skill only brings that 
 ```js
 import { releaseSkillSummon } from '../tokens.js';
 chess_char_2_02_a: (bb) => ({
-  skill: {
+  skills: { skchr_silent_2: {
     kind: 'instant', heal: true,
     onStart({ battle, unit }) { releaseSkillSummon(battle, unit, 'token_10000_silent_healrb', { cap: bb.cnt }); },
-  },
+  } },
 }),
 ```
 (the placed piece deploys once with the board — `SKILL_SUMMON_START_DEPLOY` — and then waits on its tile for the
@@ -1329,12 +1330,12 @@ ignores: 维娜 S3 places a 黄金盟誓 on every free deployable melee tile of 
 healable ally of the skill range is injured — no enemy needed — then her next normal attack heals that ally):
 ```js
 chess_char_1_10_a: (bb, chess, def) => ({
-  skill: {
+  skills: { skchr_sunbr_1: {
     kind: 'instant', heal: true,
     trigger: { rule: 'SKILL_RANGE', grid: def.skill.rangeGrid, allies: true },   // an AUTO skill: its own rule
     targeting: { rangeGrid: def.skill.rangeGrid },                               // the heal-mode attack: its skill range
     attack: { dmgType: 'heal', heal: { mode: 'single' }, healScale: bb.heal_scale },
-  },
+  } },
 }),
 ```
 

@@ -81,7 +81,51 @@ function blkkgt(bb, chess, def) {
   // module 新合同: trait "攻击时无视敌人70点的防御力"; talent 活着的传奇 "攻击力+8%…地面敌人首次进入自身攻击范围时，使其战栗6秒"
   const penFlat = num(tb.def_penetrate_fixed), legendAtk = num(t1.atk), legendTremble = num(t1.not_combat);
   return {
-    skills,
+    skills: {
+      ...skills,
+      skchr_blkkgt_3: {
+        kind: 'duration',
+        duration: slashes * iv,
+        endHolds: true,   // skchr_blkkgt_3 is the sequence MultiAttack → EndAttack (Skill_3_End): no attack before that clip ends
+        ...(skillGrid ? { targeting: { rangeGrid: skillGrid } } : {}),
+        attack: { noAttack: true },
+        // PRTS 备注 "※多段斩击期间，自身获得无敌，晕眩免疫，冻结免疫": invulnerable while the slashes run (removed in onEnd,
+        // before the finisher); stun / freeze refused by her `beforeStatus` hook (install) while `mem.dgb` is set
+        onStart({ battle, unit }) {
+          unit.mem.dgb = { n: 1, acc: 0, pacc: 0 };
+          battle.addBuff(unit, { key: 'blkkgt:slashes', duration: slashes * iv + 1, flags: { invulnerable: true }, visible: true, source: unit });
+          slash(battle, unit, num(bb.d_atk_scale, 1));
+        },
+        onTick({ battle, unit, dt }) {
+          const m = unit.mem.dgb;
+          if (!m) return;
+          m.acc += dt;
+          m.pacc += dt;
+          while (m.acc + 1e-9 >= iv && m.n < slashes) { m.acc -= iv; m.n++; slash(battle, unit, num(bb.d_atk_scale, 1)); }
+          if (m.pacc + 1e-9 >= pullIv) { m.pacc -= pullIv; pull(battle, unit, num(bb.p_force)); }
+        },
+        onEnd({ battle, unit, skill, reason }) {
+          unit.mem.dgb = null;
+          battle.removeBuff(unit, 'blkkgt:slashes');
+          if (reason === 'death' || !unit.alive) return;
+          battle.fx('finale', { x: unit.x, y: unit.y, id: unit.id });
+          const keys = [...skillKeys(unit)];
+          const strike = () => {
+            skill.castHit('end');
+            unit.mem.dgbFinale = true; // the finisher is part of the skill (talent at 100 %, module +10 %)
+            try { slash(battle, unit, num(bb.e_atk_scale_end, 1), keys); } finally { unit.mem.dgbFinale = false; }
+            pull(battle, unit, num(bb.e_force), true, keys);
+          };
+          // EndAttack strikes on Skill_3_End's OnAttack (`_selectTargetTiming` 1); a stun meanwhile ends the Skill state and loses it
+          const at = reason === 'duration' && skill.cast?.dur > 0 ? skill.castTiming().strike : 0;
+          if (!(at > 0)) { strike(); return; }
+          const seq = unit.deploySeq;
+          battle.after(at, () => {
+            if (unit.alive && unit.deploySeq === seq && unit.canAct && /** @type {number} */ (unit.skillStateUntil) > battle.time + 1e-9) strike();
+          }, { owner: unit });
+        },
+      },
+    },
     install(battle, unit) {
       if (penFlat > 0 || legendAtk) battle.addBuff(unit, { key: 'blkkgt:contract', mods: { defIgnoreFlat: penFlat, atkPct: legendAtk }, persist: true, allowDead: true });
       // S3 slashes: 晕眩免疫, 冻结免疫 (PRTS 备注)
@@ -99,48 +143,6 @@ function blkkgt(bb, chess, def) {
           }
         }, { owner: unit });
       }
-    },
-    skill: {
-      kind: 'duration',
-      duration: slashes * iv,
-      endHolds: true,   // skchr_blkkgt_3 is the sequence MultiAttack → EndAttack (Skill_3_End): no attack before that clip ends
-      ...(skillGrid ? { targeting: { rangeGrid: skillGrid } } : {}),
-      attack: { noAttack: true },
-      // PRTS 备注 "※多段斩击期间，自身获得无敌，晕眩免疫，冻结免疫": invulnerable while the slashes run (removed in onEnd,
-      // before the finisher); stun / freeze refused by her `beforeStatus` hook (install) while `mem.dgb` is set
-      onStart({ battle, unit }) {
-        unit.mem.dgb = { n: 1, acc: 0, pacc: 0 };
-        battle.addBuff(unit, { key: 'blkkgt:slashes', duration: slashes * iv + 1, flags: { invulnerable: true }, visible: true, source: unit });
-        slash(battle, unit, num(bb.d_atk_scale, 1));
-      },
-      onTick({ battle, unit, dt }) {
-        const m = unit.mem.dgb;
-        if (!m) return;
-        m.acc += dt;
-        m.pacc += dt;
-        while (m.acc + 1e-9 >= iv && m.n < slashes) { m.acc -= iv; m.n++; slash(battle, unit, num(bb.d_atk_scale, 1)); }
-        if (m.pacc + 1e-9 >= pullIv) { m.pacc -= pullIv; pull(battle, unit, num(bb.p_force)); }
-      },
-      onEnd({ battle, unit, skill, reason }) {
-        unit.mem.dgb = null;
-        battle.removeBuff(unit, 'blkkgt:slashes');
-        if (reason === 'death' || !unit.alive) return;
-        battle.fx('finale', { x: unit.x, y: unit.y, id: unit.id });
-        const keys = [...skillKeys(unit)];
-        const strike = () => {
-          skill.castHit('end');
-          unit.mem.dgbFinale = true; // the finisher is part of the skill (talent at 100 %, module +10 %)
-          try { slash(battle, unit, num(bb.e_atk_scale_end, 1), keys); } finally { unit.mem.dgbFinale = false; }
-          pull(battle, unit, num(bb.e_force), true, keys);
-        };
-        // EndAttack strikes on Skill_3_End's OnAttack (`_selectTargetTiming` 1); a stun meanwhile ends the Skill state and loses it
-        const at = reason === 'duration' && skill.cast?.dur > 0 ? skill.castTiming().strike : 0;
-        if (!(at > 0)) { strike(); return; }
-        const seq = unit.deploySeq;
-        battle.after(at, () => {
-          if (unit.alive && unit.deploySeq === seq && unit.canAct && /** @type {number} */ (unit.skillStateUntil) > battle.time + 1e-9) strike();
-        }, { owner: unit });
-      },
     },
     talents: [
       { install(battle, unit) { // 活着的传奇 → “天生的武者” → module (skill damage +10 %)

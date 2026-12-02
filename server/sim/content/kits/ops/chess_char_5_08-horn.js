@@ -63,29 +63,29 @@ export default {
           onStart({ unit }) { unit.mem.hornS2Over = false; },
           onEnd({ unit }) { unit.mem.hornS2Over = false; },
         }),
+        skchr_horn_3: () => ({
+          kind: 'duration', duration: total,
+          mods: mods({ atkPct: num(bb.atk), batPct: batPct(bb.base_attack_time, chess) }),
+          onStart({ unit }) { unit.mem.hornT = 0; unit.mem.hornAcc = 0; unit.mem.overload = false; },
+          onTick({ battle, unit, dt }) {
+            unit.mem.hornT += dt;
+            if (!unit.mem.overload && unit.mem.hornT >= main - 1e-9) {
+              unit.mem.overload = true;
+              const delta = ovAtk - num(bb.atk);
+              battle.addBuff(unit, { key: 'horn:overload', visible: true, mods: mods({ atkPct: delta }) });
+              battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id });
+            }
+            if (!unit.mem.overload || !(ovPeak > 0)) return;
+            unit.mem.hornAcc += dt;
+            while (unit.mem.hornAcc >= ovIv && unit.alive) {
+              unit.mem.hornAcc -= ovIv;
+              const rate = ovPeak * Math.min(1, (unit.mem.hornT - main) / ovRamp);
+              if (rate > 0) battle.loseHp(unit, unit.s.maxHp * rate * ovIv, { source: unit, silent: true });
+            }
+          },
+          onEnd({ battle, unit }) { unit.mem.overload = false; battle.removeBuff(unit, 'horn:overload'); },
+        }),
       }),
-      skill: {
-        kind: 'duration', duration: total,
-        mods: mods({ atkPct: num(bb.atk), batPct: batPct(bb.base_attack_time, chess) }),
-        onStart({ unit }) { unit.mem.hornT = 0; unit.mem.hornAcc = 0; unit.mem.overload = false; },
-        onTick({ battle, unit, dt }) {
-          unit.mem.hornT += dt;
-          if (!unit.mem.overload && unit.mem.hornT >= main - 1e-9) {
-            unit.mem.overload = true;
-            const delta = ovAtk - num(bb.atk);
-            battle.addBuff(unit, { key: 'horn:overload', visible: true, mods: mods({ atkPct: delta }) });
-            battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id });
-          }
-          if (!unit.mem.overload || !(ovPeak > 0)) return;
-          unit.mem.hornAcc += dt;
-          while (unit.mem.hornAcc >= ovIv && unit.alive) {
-            unit.mem.hornAcc -= ovIv;
-            const rate = ovPeak * Math.min(1, (unit.mem.hornT - main) / ovRamp);
-            if (rate > 0) battle.loseHp(unit, unit.s.maxHp * rate * ovIv, { source: unit, silent: true });
-          }
-        },
-        onEnd({ battle, unit }) { unit.mem.overload = false; battle.removeBuff(unit, 'horn:overload'); },
-      },
       trait: blockedMul > 1 ? { dmgMul: (b, u, t) => (t && t.blockedBy ? blockedMul : 1) } : undefined,
       talents: [
         { install(battle, unit) { // 军事要塞

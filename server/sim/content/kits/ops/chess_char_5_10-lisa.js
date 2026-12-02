@@ -26,31 +26,31 @@ export default {
       skills: lazySkills({
         skchr_lisa_1: () => ({ kind: 'duration', mods: mods({ atkPct: num(bb.atk), aspd: num(bb.attack_speed) }) }),
         skchr_lisa_2: () => ({ kind: 'toggle', mods: mods({ atkPct: num(bb.atk) }), targeting: { maxTargets: Math.max(1, num(bb['attack@max_target'], 2)) } }),
+        skchr_lisa_3: () => ({
+          kind: 'duration',
+          targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
+          attack: { noAttack: true },
+          onStart({ unit }) { unit.mem.foxSlow = AURA_IV; unit.mem.foxHeal = 0; },
+          onTick({ battle, unit, dt }) {
+            unit.mem.foxSlow += dt;
+            if (unit.mem.foxSlow >= AURA_IV) {
+              unit.mem.foxSlow = 0;
+              for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: true })) battle.applyStatus(e, 'sluggish', { duration: AURA_DUR, source: unit });
+            }
+            unit.mem.foxHeal += dt;
+            if (unit.mem.foxHeal >= 1) {
+              unit.mem.foxHeal -= 1;
+              if (!(healRatio > 0)) return;
+              // until the next refresh (a little longer, so it never lapses in between; onEnd takes it off)
+              const v = unit.s.atk * healRatio;
+              for (const a of battle.alliesInGrid(unit)) battle.addBuff(a, { key: foxKey(unit), duration: 1.25, source: unit, mods: { hpRegen: v } });
+            }
+          },
+          onEnd({ battle, unit }) {
+            for (const a of battle.allyUnits) if (a.findBuff(foxKey(unit))) battle.removeBuff(a, foxKey(unit));
+          },
+        }),
       }),
-      skill: {
-        kind: 'duration',
-        targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
-        attack: { noAttack: true },
-        onStart({ unit }) { unit.mem.foxSlow = AURA_IV; unit.mem.foxHeal = 0; },
-        onTick({ battle, unit, dt }) {
-          unit.mem.foxSlow += dt;
-          if (unit.mem.foxSlow >= AURA_IV) {
-            unit.mem.foxSlow = 0;
-            for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: true })) battle.applyStatus(e, 'sluggish', { duration: AURA_DUR, source: unit });
-          }
-          unit.mem.foxHeal += dt;
-          if (unit.mem.foxHeal >= 1) {
-            unit.mem.foxHeal -= 1;
-            if (!(healRatio > 0)) return;
-            // until the next refresh (a little longer, so it never lapses in between; onEnd takes it off)
-            const v = unit.s.atk * healRatio;
-            for (const a of battle.alliesInGrid(unit)) battle.addBuff(a, { key: foxKey(unit), duration: 1.25, source: unit, mods: { hpRegen: v } });
-          }
-        },
-        onEnd({ battle, unit }) {
-          for (const a of battle.allyUnits) if (a.findBuff(foxKey(unit))) battle.removeBuff(a, foxKey(unit));
-        },
-      },
       talents: [
         { install(battle, unit) { spAura(battle, unit, num(t0.sp_recovery_per_sec), (a) => isOp(a) && a.def?.profession === 'SUPPORT'); } },
         { install(battle, unit) { // 画地为牢 — PRTS 备注: an aura; every enemy in her range that is 停顿 (whoever caused it)

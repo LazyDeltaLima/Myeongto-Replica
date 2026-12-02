@@ -11,7 +11,7 @@ export default {
   chess_char_1_11_a: (bb, chess) => {
     const add = num(talentBb(chess, 0).sluggish);
     /** @type {KitSpec} */
-    const kit = { skill: { kind: 'duration', mods: { atkPct: num(bb.atk) } } };
+    const kit = { skills: { 'skcom_atk_up[2]': { kind: 'duration', mods: { atkPct: num(bb.atk) } } } };
     if (add > 0) kit.trait = { onHitStatus: { key: 'sluggish', duration: num(traitBb(chess).sluggish, 0.8) + add } };
     return kit;
   },

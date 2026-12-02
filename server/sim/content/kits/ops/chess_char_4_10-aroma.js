@@ -19,18 +19,20 @@ export default withDefaults({
     const land = num(bb['attack@atk_scale_when_fly_finish'], 0.65);
     const S2 = isSel(def, 'skchr_aroma_2');
     return {
-      skills: alt(def, {
-        skchr_aroma_1: () => ({
-          kind: instantKind(def),
-          attack: {
-            atkScale: num(bb.atk_scale, 1.5),
-            onEachHit({ battle, unit, target }) { // every enemy of her line the blast strikes that flies
-              if (target && target.alive && target.isFlying) battle.dealDamage(unit, target, { amount: unit.s.atk * num(bb.atk_scale_to_fly, 0.55), type: 'arts', isSkill: true, tags: ['skill', 'antiAir'] });
+      skills: {
+        ...alt(def, {
+          skchr_aroma_1: () => ({
+            kind: instantKind(def),
+            attack: {
+              atkScale: num(bb.atk_scale, 1.5),
+              onEachHit({ battle, unit, target }) { // every enemy of her line the blast strikes that flies
+                if (target && target.alive && target.isFlying) battle.dealDamage(unit, target, { amount: unit.s.atk * num(bb.atk_scale_to_fly, 0.55), type: 'arts', isSkill: true, tags: ['skill', 'antiAir'] });
+              },
             },
-          },
+          }),
         }),
-      }),
-      skill: { kind: 'duration', mods: { atkPct: num(bb.atk) }, onStart({ battle, unit }) { battle.fx('slippery', { x: unit.x, y: unit.y, id: unit.id }); } },
+        skchr_aroma_2: { kind: 'duration', mods: { atkPct: num(bb.atk) }, onStart({ battle, unit }) { battle.fx('slippery', { x: unit.x, y: unit.y, id: unit.id }); } },
+      },
       talents: [{ install(battle, unit) { // first attack on each enemy: ×1.1 and levitate 2.5 s
         // PRTS 阿罗玛 备注: "天赋采用施加非首次标记的方式判断是否为'首次进行攻击'，自身离场时移除自身已施加的标记，不同阿罗玛之间的
         // 非首次标记通用" — one mark per enemy (AROMA_MARK, the setter as source) for every 阿罗玛; hers go when she leaves

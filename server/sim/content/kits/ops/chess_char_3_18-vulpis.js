@@ -34,64 +34,66 @@ export default {
     const tb = traitBb(d);
     const skillGrid = copyGrid(d.skill?.rangeGrid);
     const aspd0 = num(bb.attack_speed, 0);
-    /** @type {KitSpec & { skill: KitSkill }} */
+    /** @type {KitSpec & { skills: Record<string, KitSkill> }} */
     const kit = {
-      skill: {
-        kind: 'duration',
-        mods: { atkPct: num(bb.atk) },
-        attack: { hitAllBlocked: true, onHitStatus: { key: 'stun', duration: num(bb['attack@stun'], 0.2) } },
-        onStart({ battle, unit, skill }) {
-          battle.removeBuff(unit, CAMOU_KEY);
-          unit.mem.vulpisKill = false;
-          const dp = num(bb.cost, 0);
-          if (dp > 0) { battle.addDp(unit.ownerId, dp); fx(battle, 'dp', unit, { n: dp }); }
-          battle.addBuff(unit, { key: 'skill:vulpis_aspd', mods: { aspd: aspd0 } });
-          unit.mem.vulpisDur = skill.timeLeft;
-        },
-        onTick({ battle, unit, skill }) {
-          const b = /** @type {BuffRec | null} */ (unit.findBuff('skill:vulpis_aspd'));
-          const dur = unit.mem.vulpisDur || skill.duration || 1;
-          if (b) { b.mods = { aspd: aspd0 * Math.max(0, skill.timeLeft) / dur }; unit.markDirty(); }
-        },
-        onEnd({ battle, unit, reason }) {
-          battle.removeBuff(unit, 'skill:vulpis_aspd');
-          if (reason !== 'death' && unit.alive && unit.mem.vulpisKill) {
-            battle.addBuff(unit, { key: CAMOU_KEY, flags: { camou: true }, status: 'camou', source: unit });
-            fx(battle, 'camouflage', unit);
-          }
-        },
-      },
-      skills: altSkills(chess, d, bb, {
-        skchr_vulpis_1: (s) => ({
-          kind: instantKindOf(s),
-          attack: { onHit({ battle, unit, target }) {
-            if (target && target.alive) battle.dealDamage(unit, target, { amount: unit.s.atk * num(s.bb.extra_damage_ratio), type: 'arts', isSkill: true, tags: ['skill', 'vulpisPunish'] });
-            const dp = num(s.bb.cost, 0);
+      skills: {
+        skchr_vulpis_3: {
+          kind: 'duration',
+          mods: { atkPct: num(bb.atk) },
+          attack: { hitAllBlocked: true, onHitStatus: { key: 'stun', duration: num(bb['attack@stun'], 0.2) } },
+          onStart({ battle, unit, skill }) {
+            battle.removeBuff(unit, CAMOU_KEY);
+            unit.mem.vulpisKill = false;
+            const dp = num(bb.cost, 0);
             if (dp > 0) { battle.addDp(unit.ownerId, dp); fx(battle, 'dp', unit, { n: dp }); }
-          } },
-        }),
-        skchr_vulpis_2: (s) => { // 坠刃拷问 — air units too (PRTS 备注 "※可对空"); data trigger DEFAULT on its 3-12 rangeId
-          const grid = copyGrid(s.rangeGrid);
-          const n = Math.max(1, Math.floor(num(s.bb.max_target, 6)));
-          return {
+            battle.addBuff(unit, { key: 'skill:vulpis_aspd', mods: { aspd: aspd0 } });
+            unit.mem.vulpisDur = skill.timeLeft;
+          },
+          onTick({ battle, unit, skill }) {
+            const b = /** @type {BuffRec | null} */ (unit.findBuff('skill:vulpis_aspd'));
+            const dur = unit.mem.vulpisDur || skill.duration || 1;
+            if (b) { b.mods = { aspd: aspd0 * Math.max(0, skill.timeLeft) / dur }; unit.markDirty(); }
+          },
+          onEnd({ battle, unit, reason }) {
+            battle.removeBuff(unit, 'skill:vulpis_aspd');
+            if (reason !== 'death' && unit.alive && unit.mem.vulpisKill) {
+              battle.addBuff(unit, { key: CAMOU_KEY, flags: { camou: true }, status: 'camou', source: unit });
+              fx(battle, 'camouflage', unit);
+            }
+          },
+        },
+        ...altSkills(chess, d, bb, {
+          skchr_vulpis_1: (s) => ({
             kind: instantKindOf(s),
-            onStart({ battle, unit, skill }) { skill.castPick = enemiesOn(battle, unit, gridKeys(grid ?? unit.rangeGrid, unit), n); },   // (`_selectTargetTiming` 0)
-            onStrike({ battle, unit, skill }) {   // (vulpis_s_2[cost] on ON_SPELL_ON)
+            attack: { onHit({ battle, unit, target }) {
+              if (target && target.alive) battle.dealDamage(unit, target, { amount: unit.s.atk * num(s.bb.extra_damage_ratio), type: 'arts', isSkill: true, tags: ['skill', 'vulpisPunish'] });
               const dp = num(s.bb.cost, 0);
               if (dp > 0) { battle.addDp(unit.ownerId, dp); fx(battle, 'dp', unit, { n: dp }); }
-              const list = skill.castPick.filter((/** @type {Unit} */ e) => e.alive);
-              for (const e of list) {
-                const was = !!e.findBuff('sluggish'); // "若敌人已经处于停顿状态" (before this cast)
-                battle.dealDamage(unit, e, { amount: unit.s.atk * num(s.bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'vulpisTorture'] });
-                if (!e.alive) continue;
-                battle.applyStatus(e, 'sluggish', { duration: num(s.bb.sluggish, 0), source: unit });
-                if (was && e.alive) battle.applyStatus(e, 'stun', { duration: num(s.bb.stun, 0), source: unit });
-              }
-              if (list.length) fx(battle, 'aoe', unit, { radius: 1.5, dmgType: 'arts', skill: 'vulpis_2', n: list.length });
-            },
-          };
-        },
-      }),
+            } },
+          }),
+          skchr_vulpis_2: (s) => { // 坠刃拷问 — air units too (PRTS 备注 "※可对空"); data trigger DEFAULT on its 3-12 rangeId
+            const grid = copyGrid(s.rangeGrid);
+            const n = Math.max(1, Math.floor(num(s.bb.max_target, 6)));
+            return {
+              kind: instantKindOf(s),
+              onStart({ battle, unit, skill }) { skill.castPick = enemiesOn(battle, unit, gridKeys(grid ?? unit.rangeGrid, unit), n); },   // (`_selectTargetTiming` 0)
+              onStrike({ battle, unit, skill }) {   // (vulpis_s_2[cost] on ON_SPELL_ON)
+                const dp = num(s.bb.cost, 0);
+                if (dp > 0) { battle.addDp(unit.ownerId, dp); fx(battle, 'dp', unit, { n: dp }); }
+                const list = skill.castPick.filter((/** @type {Unit} */ e) => e.alive);
+                for (const e of list) {
+                  const was = !!e.findBuff('sluggish'); // "若敌人已经处于停顿状态" (before this cast)
+                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(s.bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'vulpisTorture'] });
+                  if (!e.alive) continue;
+                  battle.applyStatus(e, 'sluggish', { duration: num(s.bb.sluggish, 0), source: unit });
+                  if (was && e.alive) battle.applyStatus(e, 'stun', { duration: num(s.bb.stun, 0), source: unit });
+                }
+                if (list.length) fx(battle, 'aoe', unit, { radius: 1.5, dmgType: 'arts', skill: 'vulpis_2', n: list.length });
+              },
+            };
+          },
+        }),
+      },
       talents: [
         { install(battle, unit) { // 追凶
           const marks = new Map();
@@ -141,7 +143,7 @@ export default {
         } },
       ],
     };
-    if (skillGrid) kit.skill.targeting = { rangeGrid: skillGrid };
+    if (skillGrid) kit.skills.skchr_vulpis_3.targeting = { rangeGrid: skillGrid };
     if (num(tb.atk) > 0 || num(tb.def) > 0) {
       kit.install = (battle, unit) => whileTrue(battle, unit, 'trait:vulpis_block', () => unit.blocking.length > 0, { atkPct: num(tb.atk), defPct: num(tb.def) });
     }

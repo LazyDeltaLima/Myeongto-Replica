@@ -132,18 +132,22 @@ test('getToken(id, owner, ownerLoadout): summons follow the owner\'s skill slot 
   assert.equal(d.getChess('chess_char_5_14_a').talents[0].tokenKey, 'token_10057_svash2_eagle2');
 });
 
-test('kit loader: skills[selected] → kit.skill (default only) → generic; talents / trait / install always from the kit', { skip }, () => {
+test('kit loader: skills[selected] → generic, the default skill too; talents / trait / install always from the kit', { skip }, () => {
   const d = freshDs();
   const specA = { kind: 'duration', duration: 1, mods: { atkPct: 0.1 } };
   const specS1 = { kind: 'instant', mods: { atkPct: 0.2 } };
   const talent = { install() {} };
   const install = () => {};
-  const kitFn = () => ({ skill: specA, talents: [talent], trait: { priority: 'fly' }, install });
+  const kitFn = () => ({ skills: { skchr_inside_2: specA }, talents: [talent], trait: { priority: 'fly' }, install });
   const battle = { opts: { kits: { [INSIDE]: kitFn } }, _handlerError(label, u, e) { throw e; } };
   const unit = (def) => ({ kind: 'op', def });
-  // default skill: kit.skill
+  // default skill: its own entry
   const k0 = setupUnitKit(battle, unit(d.getChess(INSIDE)), 'full');
   assert.equal(k0.skill, specA);
+  assert.equal(k0.skillSource, 'skills');
+  // a `skill` field is no part of the contract: never read, whichever skill is the default
+  const kOld = setupUnitKit({ ...battle, opts: { kits: { [INSIDE]: () => ({ skill: specA }) } } }, unit(d.getChess(INSIDE)), 'full');
+  assert.equal(kOld.skillSource, 'generic');
   // non-default, not authored: the generic spec of the SELECTED skill, kit talents / trait kept
   const defS1 = d.getChess(INSIDE, { skillIndex: 0 });
   const k1 = setupUnitKit(battle, unit(defS1), 'full');
@@ -151,26 +155,27 @@ test('kit loader: skills[selected] → kit.skill (default only) → generic; tal
   assert.deepEqual(k1.skill, genericKit(defS1.skill.bb, defS1.raw, defS1).skill);
   assert.deepEqual([k1.talents[0], k1.trait.priority, k1.install], [talent, 'fly', install]);
   // authored per skill id
-  battle.opts.kits[INSIDE] = () => ({ skill: specA, skills: { skchr_inside_1: specS1 }, talents: [] });
+  battle.opts.kits[INSIDE] = () => ({ skills: { skchr_inside_1: specS1 }, talents: [] });
   const k2 = setupUnitKit(battle, unit(defS1), 'full');
   assert.equal(k2.skill, specS1);
   assert.equal(k2.skillSource, 'skills');
-  assert.equal(setupUnitKit(battle, unit(d.getChess(INSIDE)), 'full').skill, specA, 'skills map without the default id → kit.skill');
+  assert.equal(setupUnitKit(battle, unit(d.getChess(INSIDE)), 'full').skillSource, 'generic', 'skills map without the default id → generic');
   // an explicit null in skills means "never casts"
-  assert.equal(selectSkillSpec({ skill: specA, skills: { skchr_inside_1: null } }, {}, defS1.raw, defS1).skill, null);
+  assert.equal(selectSkillSpec({ skills: { skchr_inside_1: null } }, {}, defS1.raw, defS1).skill, null);
   // the kit receives the selected skill and its blackboard
   let seen = null;
-  battle.opts.kits[INSIDE] = (bb, chess) => { seen = [bb, chess.skill.skillId]; return { skill: specA, talents: [] }; };
+  battle.opts.kits[INSIDE] = (bb, chess) => { seen = [bb, chess.skill.skillId]; return { skills: { skchr_inside_2: specA }, talents: [] }; };
   setupUnitKit(battle, unit(defS1), 'full');
   assert.deepEqual(seen, [C[INSIDE].skills[0].bb, 'skchr_inside_1']);
   // generic install of the generic skill chains after the kit's own install
   const order = [];
-  const gi = selectSkillSpec({ skill: specA, talents: [], install: () => order.push('kit') }, {}, defS1.raw, { ...defS1, skill: { ...defS1.skill, bb: {} } });
+  const gi = selectSkillSpec({ talents: [], install: () => order.push('kit') }, {}, defS1.raw, { ...defS1, skill: { ...defS1.skill, bb: {} } });
   assert.equal(typeof gi.install, 'function');
   // coverage probe
-  assert.equal(skillSpecSource(d.getChess(INSIDE), { [INSIDE]: () => ({ skill: specA }) }), 'kit');
-  assert.equal(skillSpecSource(defS1, { [INSIDE]: () => ({ skill: specA }) }), 'generic');
-  assert.equal(skillSpecSource(defS1, { [INSIDE]: () => ({ skill: specA, skills: { skchr_inside_1: specS1 } }) }), 'skills');
+  assert.equal(skillSpecSource(d.getChess(INSIDE), { [INSIDE]: () => ({ skills: { skchr_inside_2: specA } }) }), 'skills');
+  assert.equal(skillSpecSource(d.getChess(INSIDE), { [INSIDE]: () => ({ skill: specA }) }), 'generic');
+  assert.equal(skillSpecSource(defS1, { [INSIDE]: () => ({ skills: { skchr_inside_2: specA } }) }), 'generic');
+  assert.equal(skillSpecSource(defS1, { [INSIDE]: () => ({ skills: { skchr_inside_2: specA, skchr_inside_1: specS1 } }) }), 'skills');
   assert.equal(skillSpecSource(defS1, {}), 'none');
 });
 

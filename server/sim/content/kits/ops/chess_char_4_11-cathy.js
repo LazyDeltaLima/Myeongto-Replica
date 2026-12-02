@@ -14,26 +14,28 @@ export default withDefaults({
   //       S1 岁月锻打 (passive: she and every other operator holding a device shield ATK/DEF +8 %/+11 %); module CRA-X
   //       carries one more device (talent cnt, data — a spare the hand never shows)
   chess_char_4_11_a: (bb, chess, def) => ({
-    skills: alt(def, {
-      skchr_cathy_1: () => ({
-        kind: 'passive',
-        mods: { atkPct: num(bb.s1_atk), defPct: num(bb.s1_def) },
-        onStart({ battle, unit }) {
-          unit.mem.forgeAura?.cancel();
-          unit.mem.forgeAura = whileDeployed(battle, unit, AURA, () => {
-            for (const a of battle.allies(unit.ownerId)) {
-              if (a === unit || a.kind !== 'op' || !a.findBuff(CAT_SHIELD_KEY)) continue;
-              pulse(battle, a, `cathy:forge:${unit.id}`, { atkPct: num(bb.s1_atk), defPct: num(bb.s1_def) });
-            }
-          });
-        },
+    skills: {
+      ...alt(def, {
+        skchr_cathy_1: () => ({
+          kind: 'passive',
+          mods: { atkPct: num(bb.s1_atk), defPct: num(bb.s1_def) },
+          onStart({ battle, unit }) {
+            unit.mem.forgeAura?.cancel();
+            unit.mem.forgeAura = whileDeployed(battle, unit, AURA, () => {
+              for (const a of battle.allies(unit.ownerId)) {
+                if (a === unit || a.kind !== 'op' || !a.findBuff(CAT_SHIELD_KEY)) continue;
+                pulse(battle, a, `cathy:forge:${unit.id}`, { atkPct: num(bb.s1_atk), defPct: num(bb.s1_def) });
+              }
+            });
+          },
+        }),
       }),
-    }),
-    skill: {
-      kind: 'duration',
-      mods: { hpPct: num(bb.max_hp), defPct: num(bb.def) },
-      attack: { noAttack: true },
-      onStart({ battle, unit }) { battle.fx('overclock', { x: unit.x, y: unit.y, id: unit.id }); },
+      skchr_cathy_2: {
+        kind: 'duration',
+        mods: { hpPct: num(bb.max_hp), defPct: num(bb.def) },
+        attack: { noAttack: true },
+        onStart({ battle, unit }) { battle.fx('overclock', { x: unit.x, y: unit.y, id: unit.id }); },
+      },
     },
   }),
 });

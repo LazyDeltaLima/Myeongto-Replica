@@ -148,71 +148,71 @@ export default {
           kind: 'toggle',
           mods: mods({ atkPct: num(bb.atk), hpPct: num(bb.max_hp), blockCnt: num(bb.block_cnt) }),
         }),
+        skchr_ulpia_3: () => ({
+          kind: 'duration',
+          castHolds: true,   // skchr_ulpia_3 is BuffAbility (`duration` from the cast) → AOEAttack (Skill_3_Begin): no attack before the clip ends (the 【移动】's born state, from inside the clip, holds longer)
+          mods: mods({ hpPct: num(bb.max_hp), atkPct: num(bb.atk) }),
+          // AOEAttack picks the anchor's tile as the cast starts (`_selectTargetTiming` 0), throws it on the clip's OnAttack and hits where it lands
+          // (projectile_chr_ulpia_s3, ANCHOR_SPEED tiles/s [ASSUMED·엔진: from his tile, not its mount point]); he moves as the anchor stops
+          // (its ability's `_extraActionEvent` 3 = Projectile.Event.ON_PROJECTILE_STOP, right after it reaches), not as the clip ends
+          onStart({ battle, unit }) {
+            // PRTS 备注 ② — the anchor's target: his own tile while he blocks an enemy (e.g. just after a 突袭 landing),
+            // else the nearest tile ahead in the skill range (straight along his direction) with an enemy on it, else the
+            // farthest one. His own tile is a candidate only while he blocks ("自身所在地块（仅阻挡敌人时）"); not taken: the
+            // reading of the range's own tile (6-1 starts at [0,0]) as distance 0 for the second rule (a flyer over him)
+            let stop = 0;
+            if (!unit.blocking.some((e) => e.alive && e.blockedBy === unit)) {
+              for (let d = 1; d <= reach; d++) {
+                const [r, c] = frontOf(unit.tileR, unit.tileC, unit.dir, d);
+                // the anchor stops at the field edge and in front of a ground obstacle (crates, roadblocks)
+                if (!battle.grid.inRect(r, c) || battle.grid.isObstacle(r, c)) break;
+                stop = d;
+                // an enemy standing on the tile (the point): client TileSelector filter ULPIA_SKILL_3 reads Tile.GetEntities
+                if (battle.enemiesOnTiles([r * COLS + c], unit, { canHitFly: true }).length) break;
+              }
+            }
+            unit.mem.anchorStop = stop;
+          },
+          onStrike({ battle, unit, skill }) {
+            const stop = unit.mem.anchorStop;
+            const [sr, sc] = frontOf(unit.tileR, unit.tileC, unit.dir, stop);
+            const seq = unit.deploySeq;
+            battle.fx('anchor', { x: sc, y: sr, id: unit.id, fromX: unit.x, fromY: unit.y, r: radius });
+            const land = () => {
+              skill.castHit();
+              battle.fx('kitHit', { x: sc, y: sr, id: unit.id, k: 'ulpia:s3reach' }); // its projectile's REACH, enemies or none
+              for (const e of battle.foesInRadius(sc, sr, radius)) {
+                battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchor'] });
+                if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });
+              }
+              // the anchor stops: its extra actions (CheckCharSkillAffecting → RespawnCharacter) — on the deployment that threw
+              // it, its skill still running [ASSUMED·엔진: a stun after the throw cuts the clip, not the flying anchor nor its stop
+              // actions, as its hit above]
+              if (unit.alive && unit.deployed && unit.deploySeq === seq && unit.skill?.active) move(battle, unit, sr, sc, stop, tokenId);
+            };
+            if (stop > 0) battle.after(stop / ANCHOR_SPEED, land, { owner: unit });
+            else land();
+          },
+          onEnd({ battle, unit }) {
+            const h = unit.mem.anchorHome;
+            unit.mem.anchorHome = null;
+            // the skill over with him standing: no longer moved by it (knocked out, the flag stays for Battle._layBody)
+            if (unit.alive) unit.downAtHome = false;
+            if (!h) return;
+            if (h.marker && h.marker.alive) battle.retreat(h.marker, { reason: 'expired', permanent: true });
+            if (unit.alive && unit.deployed) {
+              // ④ 【返回】: a 【移动】 back to his tile "【返回】时将清空技力，但仍可以享受后续由其他效果提供的技力" — the SP is
+              // emptied before the deploy effects of the return run (迅捷作战粮, 黄沙罗盘 … still give theirs, so do skillEnd
+              // effects after it: 迅捷). Here in onEnd the skill's mods are still on (skills.js end) [ASSUMED: officially the
+              // return comes "技能结束后"; none of the deploy effects that can reach him reads his stats]
+              // (after a 【移动】 where he stood: a 【返回】 where he stands, with no marker to take back)
+              const fromX = unit.x, fromY = unit.y, moved = unit.tileR !== h.r || unit.tileC !== h.c;
+              // (born again as the move: RespawnCharacter, Born = Skill_3_Back — BACK_BORN)
+              if (battle.moveRedeploy(unit, h.r, h.c, { clearSp: true, clip: 'back', born: BACK_BORN, keep: MOVE_KEEP }) && moved) battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
+            }
+          },
+        }),
       }),
-      skill: {
-        kind: 'duration',
-        castHolds: true,   // skchr_ulpia_3 is BuffAbility (`duration` from the cast) → AOEAttack (Skill_3_Begin): no attack before the clip ends (the 【移动】's born state, from inside the clip, holds longer)
-        mods: mods({ hpPct: num(bb.max_hp), atkPct: num(bb.atk) }),
-        // AOEAttack picks the anchor's tile as the cast starts (`_selectTargetTiming` 0), throws it on the clip's OnAttack and hits where it lands
-        // (projectile_chr_ulpia_s3, ANCHOR_SPEED tiles/s [ASSUMED·엔진: from his tile, not its mount point]); he moves as the anchor stops
-        // (its ability's `_extraActionEvent` 3 = Projectile.Event.ON_PROJECTILE_STOP, right after it reaches), not as the clip ends
-        onStart({ battle, unit }) {
-          // PRTS 备注 ② — the anchor's target: his own tile while he blocks an enemy (e.g. just after a 突袭 landing),
-          // else the nearest tile ahead in the skill range (straight along his direction) with an enemy on it, else the
-          // farthest one. His own tile is a candidate only while he blocks ("自身所在地块（仅阻挡敌人时）"); not taken: the
-          // reading of the range's own tile (6-1 starts at [0,0]) as distance 0 for the second rule (a flyer over him)
-          let stop = 0;
-          if (!unit.blocking.some((e) => e.alive && e.blockedBy === unit)) {
-            for (let d = 1; d <= reach; d++) {
-              const [r, c] = frontOf(unit.tileR, unit.tileC, unit.dir, d);
-              // the anchor stops at the field edge and in front of a ground obstacle (crates, roadblocks)
-              if (!battle.grid.inRect(r, c) || battle.grid.isObstacle(r, c)) break;
-              stop = d;
-              // an enemy standing on the tile (the point): client TileSelector filter ULPIA_SKILL_3 reads Tile.GetEntities
-              if (battle.enemiesOnTiles([r * COLS + c], unit, { canHitFly: true }).length) break;
-            }
-          }
-          unit.mem.anchorStop = stop;
-        },
-        onStrike({ battle, unit, skill }) {
-          const stop = unit.mem.anchorStop;
-          const [sr, sc] = frontOf(unit.tileR, unit.tileC, unit.dir, stop);
-          const seq = unit.deploySeq;
-          battle.fx('anchor', { x: sc, y: sr, id: unit.id, fromX: unit.x, fromY: unit.y, r: radius });
-          const land = () => {
-            skill.castHit();
-            battle.fx('kitHit', { x: sc, y: sr, id: unit.id, k: 'ulpia:s3reach' }); // its projectile's REACH, enemies or none
-            for (const e of battle.foesInRadius(sc, sr, radius)) {
-              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchor'] });
-              if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });
-            }
-            // the anchor stops: its extra actions (CheckCharSkillAffecting → RespawnCharacter) — on the deployment that threw
-            // it, its skill still running [ASSUMED·엔진: a stun after the throw cuts the clip, not the flying anchor nor its stop
-            // actions, as its hit above]
-            if (unit.alive && unit.deployed && unit.deploySeq === seq && unit.skill?.active) move(battle, unit, sr, sc, stop, tokenId);
-          };
-          if (stop > 0) battle.after(stop / ANCHOR_SPEED, land, { owner: unit });
-          else land();
-        },
-        onEnd({ battle, unit }) {
-          const h = unit.mem.anchorHome;
-          unit.mem.anchorHome = null;
-          // the skill over with him standing: no longer moved by it (knocked out, the flag stays for Battle._layBody)
-          if (unit.alive) unit.downAtHome = false;
-          if (!h) return;
-          if (h.marker && h.marker.alive) battle.retreat(h.marker, { reason: 'expired', permanent: true });
-          if (unit.alive && unit.deployed) {
-            // ④ 【返回】: a 【移动】 back to his tile "【返回】时将清空技力，但仍可以享受后续由其他效果提供的技力" — the SP is
-            // emptied before the deploy effects of the return run (迅捷作战粮, 黄沙罗盘 … still give theirs, so do skillEnd
-            // effects after it: 迅捷). Here in onEnd the skill's mods are still on (skills.js end) [ASSUMED: officially the
-            // return comes "技能结束后"; none of the deploy effects that can reach him reads his stats]
-            // (after a 【移动】 where he stood: a 【返回】 where he stands, with no marker to take back)
-            const fromX = unit.x, fromY = unit.y, moved = unit.tileR !== h.r || unit.tileC !== h.c;
-            // (born again as the move: RespawnCharacter, Born = Skill_3_Back — BACK_BORN)
-            if (battle.moveRedeploy(unit, h.r, h.c, { clearSp: true, clip: 'back', born: BACK_BORN, keep: MOVE_KEEP }) && moved) battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
-          }
-        },
-      },
       talents: [
         { install(battle, unit) { // 本性的坚守
           battle.on('damaged', (c) => {

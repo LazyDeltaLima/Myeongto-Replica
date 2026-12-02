@@ -53,8 +53,10 @@ export default {
     const t = talentBb(chess, 0);
     const near = num(traitBb(chess).atk_scale, 1);
     return {
-      skill: { kind: 'duration', mods: { atkPct: num(bb.atk) }, attack: { afterAttack: extraBoomerangs(Math.max(1, Math.floor(num(bb.cnt, 1))) - 1) } },
-      skills: { skchr_caper_1: { kind: 'instant', attack: { atkScale: num(skillBbOf(chess, 'skchr_caper_1').atk_scale, 1) } } },
+      skills: {
+        skchr_caper_2: { kind: 'duration', mods: { atkPct: num(bb.atk) }, attack: { afterAttack: extraBoomerangs(Math.max(1, Math.floor(num(bb.cnt, 1))) - 1) } },
+        skchr_caper_1: { kind: 'instant', attack: { atkScale: num(skillBbOf(chess, 'skchr_caper_1').atk_scale, 1) } },
+      },
       talents: [{ install(battle, unit) {
         onHitBy(battle, unit, ({ target, dmg }) => {
           if (!dmg.isAttack) return;

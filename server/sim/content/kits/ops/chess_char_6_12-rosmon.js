@@ -48,7 +48,31 @@ function rosmon(bb, chess, def) {
     },
   };
   return {
-    skills,
+    skills: {
+      ...skills,
+      skchr_rosmon_2: {
+        kind: 'duration',
+        mods: { batPct: batOf(bb.base_attack_time, def), atkPct: num(bb.atk) },
+        // The S2 mode's shots land 1.2 s after they are fired (projectile_chr_rosmon_s2 and its after-shocks: the client's
+        // AttachToTarget reaches only at the end of its life — data `shot.land`), so an attack fired near the end of the skill
+        // lands after it: it keeps the S2 splash and after-shocks (ai.js copies the profile it was fired with) and its stun
+        // chance (rosmon_s_2[stun] rides on the attack) — the attack ids fired during the skill and the after-shock tag below.
+        onStart({ battle, unit }) {
+          const p = /** @type {Profile} */ (unit.profile);
+          unit.mem.rosSaved = { r: p.splashRadius, n: p.shockTimes, t: p.shockTags };
+          p.splashRadius = Math.max(num(p.splashRadius, 0.9), ROSMON_S2_SPLASH);
+          p.shockTimes = num(p.shockTimes, 2) + Math.floor(num(bb.add_times));
+          p.shockTags = [S2_SHOCK];
+          unit.mem.rosS2Ids = [battle._attackSeq + 1, Infinity];
+        },
+        onEnd({ battle, unit }) {
+          const s = unit.mem.rosSaved;
+          if (s) { /** @type {Profile} */ (unit.profile).splashRadius = s.r; /** @type {Profile} */ (unit.profile).shockTimes = s.n; /** @type {Profile} */ (unit.profile).shockTags = s.t; }
+          unit.mem.rosSaved = null;
+          if (unit.mem.rosS2Ids) unit.mem.rosS2Ids[1] = battle._attackSeq;
+        },
+      },
+    },
     install(battle, unit) {
       if (sid !== 'skchr_rosmon_3') return;
       battle.on('beforeAttack', (ctx) => { // "仅选择被阻挡的敌人作为目标"
@@ -60,28 +84,6 @@ function rosmon(bb, chess, def) {
         sortEnemyTargets(battle, unit, c, ctx.profile?.priority ?? null);
         ctx.targets = c.slice(0, Math.max(1, Math.floor(num(ctx.profile?.maxTargets, 2))));
       }, { owner: unit });
-    },
-    skill: {
-      kind: 'duration',
-      mods: { batPct: batOf(bb.base_attack_time, def), atkPct: num(bb.atk) },
-      // The S2 mode's shots land 1.2 s after they are fired (projectile_chr_rosmon_s2 and its after-shocks: the client's
-      // AttachToTarget reaches only at the end of its life — data `shot.land`), so an attack fired near the end of the skill
-      // lands after it: it keeps the S2 splash and after-shocks (ai.js copies the profile it was fired with) and its stun
-      // chance (rosmon_s_2[stun] rides on the attack) — the attack ids fired during the skill and the after-shock tag below.
-      onStart({ battle, unit }) {
-        const p = /** @type {Profile} */ (unit.profile);
-        unit.mem.rosSaved = { r: p.splashRadius, n: p.shockTimes, t: p.shockTags };
-        p.splashRadius = Math.max(num(p.splashRadius, 0.9), ROSMON_S2_SPLASH);
-        p.shockTimes = num(p.shockTimes, 2) + Math.floor(num(bb.add_times));
-        p.shockTags = [S2_SHOCK];
-        unit.mem.rosS2Ids = [battle._attackSeq + 1, Infinity];
-      },
-      onEnd({ battle, unit }) {
-        const s = unit.mem.rosSaved;
-        if (s) { /** @type {Profile} */ (unit.profile).splashRadius = s.r; /** @type {Profile} */ (unit.profile).shockTimes = s.n; /** @type {Profile} */ (unit.profile).shockTags = s.t; }
-        unit.mem.rosSaved = null;
-        if (unit.mem.rosS2Ids) unit.mem.rosS2Ids[1] = battle._attackSeq;
-      },
     },
     talents: [
       { install(battle, unit) { // S2: attack & aftershock stun chance

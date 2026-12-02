@@ -13,21 +13,23 @@ export default withDefaults({
     const g = grid(def.skill?.rangeGrid);
     const mr = num(bb.magic_resistance, 0);
     return {
-      skills: alt(def, { 'skcom_atk_up[3]': () => ({ kind: 'duration', mods: { atkPct: num(bb.atk) } }) }), // S1 攻击力强化·γ型
-      skill: {
-        kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
-        targeting: g ? { rangeGrid: g } : undefined,
-        onStart({ battle, unit, skill }) { skill.castPick = targetsInRange(battle, unit); },   // (`_selectTargetTiming` 0)
-        onStrike({ battle, unit, skill }) {
-          for (const e of skill.castPick) {
-            if (!e.alive) continue;
-            battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.7), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
-            // 同名效果取最高: one RES cut per enemy (the strongest), never one per 莱恩哈特
-            if (e.alive && mr) battle.applyStrongest(e, 'lionhd:res', { duration: num(bb.duration, 6), value: mr, mods: resCut, source: unit });
-          }
-          battle.fx('explosion', { x: unit.x, y: unit.y, id: unit.id });
+      skills: {
+        ...alt(def, { 'skcom_atk_up[3]': () => ({ kind: 'duration', mods: { atkPct: num(bb.atk) } }) }),
+        skchr_lionhd_2: {
+          kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
+          targeting: g ? { rangeGrid: g } : undefined,
+          onStart({ battle, unit, skill }) { skill.castPick = targetsInRange(battle, unit); },   // (`_selectTargetTiming` 0)
+          onStrike({ battle, unit, skill }) {
+            for (const e of skill.castPick) {
+              if (!e.alive) continue;
+              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.7), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
+              // 同名效果取最高: one RES cut per enemy (the strongest), never one per 莱恩哈特
+              if (e.alive && mr) battle.applyStrongest(e, 'lionhd:res', { duration: num(bb.duration, 6), value: mr, mods: resCut, source: unit });
+            }
+            battle.fx('explosion', { x: unit.x, y: unit.y, id: unit.id });
+          },
         },
-      },
+      }, // S1 攻击力强化·γ型
       talents: [{ install(battle, unit) { // 破片杀伤: ATK +4 % per enemy in range (≤ 5)
         whileDeployed(battle, unit, 0.1, () => {
           const n = Math.min(num(t0.max_valid_stack_cnt, 5), targetsInRange(battle, unit).length);

@@ -34,23 +34,25 @@ export default withDefaults({
       battle.setExtraRange(unit, keys);
     };
     return {
-      skills: alt(def, {
-        'skcom_quickattack[3]': () => ({ kind: 'duration', mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed), taunt } }),
-        skchr_fartth_2: () => ({
-          kind: 'duration',
-          mods: { aspd: num(bb.attack_speed), taunt },
-          onStart({ battle, unit }) { battle.fx('link', { x: unit.x, y: unit.y, id: unit.id }); },
-          onTick({ battle, unit }) {
-            const keys = [];
-            for (const e of battle.enemies) if (e.alive && !e.hidden && e.blockedBy && e.blockedBy.side === 'ally' && e.blockedBy.alive) keys.push(tileKey(e));
-            keys.sort((a, b) => a - b);
-            setAllied(battle, unit, keys.length ? keys : null);
-          },
-          onEnd({ battle, unit }) { setAllied(battle, unit, null); },
+      skills: {
+        ...alt(def, {
+          'skcom_quickattack[3]': () => ({ kind: 'duration', mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed), taunt } }),
+          skchr_fartth_2: () => ({
+            kind: 'duration',
+            mods: { aspd: num(bb.attack_speed), taunt },
+            onStart({ battle, unit }) { battle.fx('link', { x: unit.x, y: unit.y, id: unit.id }); },
+            onTick({ battle, unit }) {
+              const keys = [];
+              for (const e of battle.enemies) if (e.alive && !e.hidden && e.blockedBy && e.blockedBy.side === 'ally' && e.blockedBy.alive) keys.push(tileKey(e));
+              keys.sort((a, b) => a - b);
+              setAllied(battle, unit, keys.length ? keys : null);
+            },
+            onEnd({ battle, unit }) { setAllied(battle, unit, null); },
+          }),
         }),
-      }),
-      skill: { kind: 'duration', mods: { atkPct: num(bb.atk), taunt: num(t1.taunt_level, -1) }, targeting: { rangeGrid: LINE },
-        onStart({ battle, unit }) { battle.fx('featherArrow', { x: unit.x, y: unit.y, id: unit.id }); } },
+        skchr_fartth_3: { kind: 'duration', mods: { atkPct: num(bb.atk), taunt: num(t1.taunt_level, -1) }, targeting: { rangeGrid: LINE },
+          onStart({ battle, unit }) { battle.fx('featherArrow', { x: unit.x, y: unit.y, id: unit.id }); } },
+      },
       talents: [
         { install(battle, unit) { // 凝神: ATK +15 % when not hurt for 10 s
           battle.on('damaged', (c) => { if (c.target === unit && c.amount > 0 && !isHpLoss(c.dmg)) unit.mem.lastHurt = battle.time; }, { owner: unit }); // (a 流失 is not 受伤害)

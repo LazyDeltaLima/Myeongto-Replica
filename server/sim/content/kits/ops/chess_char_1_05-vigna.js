@@ -13,7 +13,9 @@ export default {
     const t = talentBb(chess, 0);
     const tb = traitBb(chess);
     return {
-      skill: { kind: 'duration', mods: { atkPct: num(bb.atk), batPct: batMod(bb.base_attack_time, chess) } },
+      skills: {
+        skchr_vigna_2: { kind: 'duration', mods: { atkPct: num(bb.atk), batPct: batMod(bb.base_attack_time, chess) } },
+      },
       talents: [{ install(battle, unit) {
         const key = 'vigna:proc';
         battle.on('beforeAttack', (ctx) => {

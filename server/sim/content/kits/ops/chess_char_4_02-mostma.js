@@ -29,45 +29,47 @@ export default withDefaults({
     const force = num(bb['attack@force'], num(bb.force, 0));
     const S3 = isSel(def, 'skchr_mostma_3');
     return {
-      skills: alt(def, {
-        'skcom_atk_up[3]': () => ({ kind: 'duration', mods: { atkPct: num(bb.atk) } }),
-        // The official ability is a ChannelingMeleeAttack: she stays in its Skill state (no normal attack), the first pulse at
-        // the OnAttack frame of the clip its ThreePartChannelingAnimation plays (Skill_Begin 0.567 s), then one per second
-        skchr_mostma_2: () => ({
-          kind: 'duration',
-          attack: { noAttack: true },
-          onStart({ battle, unit, skill }) {
-            unit.mem.timeLock = { locked: new Set() };
-            channel.start(unit, skill);
-            battle.fx('zone', { x: unit.x, y: unit.y, id: unit.id, duration: skill.duration });
-          },
-          onTick(ctx) {
-            const { battle, unit, skill } = ctx;
-            const L = unit.mem.timeLock;
-            if (!L) return;
-            // every enemy standing in her range (entering later too) is stunned until the skill ends
-            for (const e of enemiesOnRange(battle, unit)) {
-              if (L.locked.has(e.id)) continue;
-              L.locked.add(e.id);
-              battle.applyStatus(e, 'stun', { duration: Math.max(TICK_EPS, skill.timeLeft), source: unit });
-            }
-            channel.tick(ctx, () => {
+      skills: {
+        ...alt(def, {
+          'skcom_atk_up[3]': () => ({ kind: 'duration', mods: { atkPct: num(bb.atk) } }),
+          // The official ability is a ChannelingMeleeAttack: she stays in its Skill state (no normal attack), the first pulse at
+          // the OnAttack frame of the clip its ThreePartChannelingAnimation plays (Skill_Begin 0.567 s), then one per second
+          skchr_mostma_2: () => ({
+            kind: 'duration',
+            attack: { noAttack: true },
+            onStart({ battle, unit, skill }) {
+              unit.mem.timeLock = { locked: new Set() };
+              channel.start(unit, skill);
+              battle.fx('zone', { x: unit.x, y: unit.y, id: unit.id, duration: skill.duration });
+            },
+            onTick(ctx) {
+              const { battle, unit, skill } = ctx;
+              const L = unit.mem.timeLock;
+              if (!L) return;
+              // every enemy standing in her range (entering later too) is stunned until the skill ends
               for (const e of enemiesOnRange(battle, unit)) {
-                battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'timeLock'] });
+                if (L.locked.has(e.id)) continue;
+                L.locked.add(e.id);
+                battle.applyStatus(e, 'stun', { duration: Math.max(TICK_EPS, skill.timeLeft), source: unit });
               }
-            });
-          },
-          onEnd({ unit }) { unit.mem.timeLock = null; channel.end(unit); },
+              channel.tick(ctx, () => {
+                for (const e of enemiesOnRange(battle, unit)) {
+                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'timeLock'] });
+                }
+              });
+            },
+            onEnd({ unit }) { unit.mem.timeLock = null; channel.end(unit); },
+          }),
         }),
-      }),
-      install(battle, unit) { applyModuleRange(battle, unit, def); }, // module SPC-X: 攻击范围扩大 (module range grid)
-      skill: {
-        kind: 'duration',
-        mods: { atkPct: num(bb.atk) },
-        targeting: { ...(g ? { rangeGrid: g } : {}), allInRange: true },
-        attack: { projectile: 'none', splashRadius: 0, onHit({ battle, unit, target }) { if (target && target.alive) shove(battle, target, unit, force); } },
-        onAttack({ battle, unit }) { battle.fx('ripple', { x: unit.x, y: unit.y, id: unit.id }); },
+        skchr_mostma_3: {
+          kind: 'duration',
+          mods: { atkPct: num(bb.atk) },
+          targeting: { ...(g ? { rangeGrid: g } : {}), allInRange: true },
+          attack: { projectile: 'none', splashRadius: 0, onHit({ battle, unit, target }) { if (target && target.alive) shove(battle, target, unit, force); } },
+          onAttack({ battle, unit }) { battle.fx('ripple', { x: unit.x, y: unit.y, id: unit.id }); },
+        },
       },
+      install(battle, unit) { applyModuleRange(battle, unit, def); }, // module SPC-X: 攻击范围扩大 (module range grid)
       talents: [
         { install(battle, unit) { spAura(battle, unit, num(t0.sp_recovery_per_sec, 0.4), (a) => a.def?.profession === 'CASTER'); } },
         { install(battle, unit) { // 主观缓时: enemies in range −15 % move speed (×talent_scale during S3)

@@ -32,35 +32,37 @@ export default withDefaults({
     const keepDef = num(tb['soil_e_002[buff].def'], 0), keepRes = num(tb['soil_e_002[buff].magic_resistance'], 0);
     const obeliskKit = { skill: null, talents: [], trait: { noAttack: true } };
     return {
-      skill: {
-        kind: 'duration',
-        onStart({ battle, unit }) {
-          if (keepDef || keepRes) battle.addBuff(unit, { key: 'beewax:keep', mods: { defPct: keepDef, resFlat: keepRes } });
-          // melee deploy tile in range: nearest to the most advanced enemy (path tile first)
-          const foes = targetsInRange(battle, unit);
-          const ref = foes[0] || battle.aliveEnemies().filter((e) => !e.hidden).sort((a, b) => battle.remainingDistance(a) - battle.remainingDistance(b))[0] || unit;
-          let best = null, bd = Infinity;
-          for (const k of unit.rangeKeys || []) {
-            const r = (k / COLS) | 0, c = k % COLS;
-            if (!freeTile(battle, r, c)) continue;
-            const d = hypot(c - ref.x, r - ref.y) + (battle.grid.groundPassable(r, c) ? 0 : 5);
-            if (d < bd - 1e-9) { bd = d; best = [r, c]; }
-          }
-          if (!best) return;
-          const tok = battle.tokenDef(tokenId, unit); // the owner's skill / module variant (DESIGN §16)
-          const dur = num(tok?.talents?.[0]?.bb?.duration, num(def.skill?.duration, 20));
-          const ob = battle.spawnToken(unit, tokenId, best[0], best[1], { duration: dur, kit: obeliskKit });
-          if (!ob) return;
-          unit.mem.obelisk = ob;
-          // (`src`: her — the render's plan for the 沙之碑's own skill cast, render/fx/kitofficial.js `obelisk`)
-          battle.fx('obelisk', { x: ob.x, y: ob.y, id: ob.id, src: unit.id });
-          const tokGrid = grid(tok?.skill?.rangeGrid) || [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 0], [0, 1], [1, -1], [1, 0], [1, 1]];
-          for (const e of targetsInGrid(battle, ob, tokGrid)) {
-            battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 2), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
-            if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 1), source: unit });
-          }
+      skills: {
+        skchr_beewax_2: {
+          kind: 'duration',
+          onStart({ battle, unit }) {
+            if (keepDef || keepRes) battle.addBuff(unit, { key: 'beewax:keep', mods: { defPct: keepDef, resFlat: keepRes } });
+            // melee deploy tile in range: nearest to the most advanced enemy (path tile first)
+            const foes = targetsInRange(battle, unit);
+            const ref = foes[0] || battle.aliveEnemies().filter((e) => !e.hidden).sort((a, b) => battle.remainingDistance(a) - battle.remainingDistance(b))[0] || unit;
+            let best = null, bd = Infinity;
+            for (const k of unit.rangeKeys || []) {
+              const r = (k / COLS) | 0, c = k % COLS;
+              if (!freeTile(battle, r, c)) continue;
+              const d = hypot(c - ref.x, r - ref.y) + (battle.grid.groundPassable(r, c) ? 0 : 5);
+              if (d < bd - 1e-9) { bd = d; best = [r, c]; }
+            }
+            if (!best) return;
+            const tok = battle.tokenDef(tokenId, unit); // the owner's skill / module variant (DESIGN §16)
+            const dur = num(tok?.talents?.[0]?.bb?.duration, num(def.skill?.duration, 20));
+            const ob = battle.spawnToken(unit, tokenId, best[0], best[1], { duration: dur, kit: obeliskKit });
+            if (!ob) return;
+            unit.mem.obelisk = ob;
+            // (`src`: her — the render's plan for the 沙之碑's own skill cast, render/fx/kitofficial.js `obelisk`)
+            battle.fx('obelisk', { x: ob.x, y: ob.y, id: ob.id, src: unit.id });
+            const tokGrid = grid(tok?.skill?.rangeGrid) || [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 0], [0, 1], [1, -1], [1, 0], [1, 1]];
+            for (const e of targetsInGrid(battle, ob, tokGrid)) {
+              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 2), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
+              if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 1), source: unit });
+            }
+          },
+          onEnd({ battle, unit }) { battle.removeBuff(unit, 'beewax:keep'); },
         },
-        onEnd({ battle, unit }) { battle.removeBuff(unit, 'beewax:keep'); },
       },
       talents: [{ install(battle, unit) { // 沙原的庇护: +4 % max HP/s while the skill is off
         const set = () => toggleBuff(battle, unit, 'beewax:regen', unit.alive && !skillActive(unit), { hpRegenRatio: num(t0.hp_recovery_per_sec_by_max_hp_ratio, 0.04) });

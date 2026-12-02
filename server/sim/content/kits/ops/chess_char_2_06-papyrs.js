@@ -34,8 +34,8 @@ export default {
       unit.mem.papyrsAbort = false;
     };
     return {
-      skill: { kind: instantKind(def), heal: true, attack: { healScale: num(bb.heal_scale, 1) } },
       skills: {
+        skchr_papyrs_1: { kind: instantKind(def), heal: true, attack: { healScale: num(bb.heal_scale, 1) } },
         skchr_papyrs_2: {
           kind: 'duration', heal: true, mods: { atkPct: num(bb.atk), batPct: batMod(bb.base_attack_time, chess) },
           onStart({ battle, unit, skill }) {

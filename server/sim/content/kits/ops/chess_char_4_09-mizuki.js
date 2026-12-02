@@ -17,25 +17,27 @@ export default withDefaults({
     const S1 = isSel(def, 'skchr_mizuki_1'), S2 = isSel(def, 'skchr_mizuki_2'), S3 = isSel(def, 'skchr_mizuki_3');
     const g = grid(def.skill?.rangeGrid);
     return {
-      skills: alt(def, {
-        skchr_mizuki_1: () => ({ kind: instantKind(def), attack: { atkScale: num(bb.atk_scale, 2) } }),
-        skchr_mizuki_3: () => ({
-          kind: 'duration',
-          mods: { atkPct: num(bb.atk) },
-          targeting: g ? { rangeGrid: g } : undefined,
-          onStart({ battle, unit }) { battle.fx('ripple', { x: unit.x, y: unit.y, id: unit.id }); },
-          onAttack({ battle, unit, targets }) {
-            if ((targets || []).filter((/** @type {Unit} */ e) => e.side === 'enemy').length >= 3) return;
-            // mizuki_s_3[damage]: its DamageViaMaxHpRatio creates no effect (silent: no 真实 hit flash), the buff's CreateEffect
-            // (common_magic_hit_01, bound to mizuki_skill_03_hit_02) plays on her — the kit's moment (render/fx/kitofficial.js
-            // kitHit; docs/rules/fx.md 「효과 없는 주기적 유실」)
-            battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'mizuki_s_3[damage]' });
-            battle.loseHp(unit, unit.s.maxHp * num(bb['attack@hp_ratio'], 0.15), { silent: true, tags: ['skill', 'selfLoss'] }); // (no source: not damage dealt)
-          },
+      skills: {
+        ...alt(def, {
+          skchr_mizuki_1: () => ({ kind: instantKind(def), attack: { atkScale: num(bb.atk_scale, 2) } }),
+          skchr_mizuki_3: () => ({
+            kind: 'duration',
+            mods: { atkPct: num(bb.atk) },
+            targeting: g ? { rangeGrid: g } : undefined,
+            onStart({ battle, unit }) { battle.fx('ripple', { x: unit.x, y: unit.y, id: unit.id }); },
+            onAttack({ battle, unit, targets }) {
+              if ((targets || []).filter((/** @type {Unit} */ e) => e.side === 'enemy').length >= 3) return;
+              // mizuki_s_3[damage]: its DamageViaMaxHpRatio creates no effect (silent: no 真实 hit flash), the buff's CreateEffect
+              // (common_magic_hit_01, bound to mizuki_skill_03_hit_02) plays on her — the kit's moment (render/fx/kitofficial.js
+              // kitHit; docs/rules/fx.md 「효과 없는 주기적 유실」)
+              battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'mizuki_s_3[damage]' });
+              battle.loseHp(unit, unit.s.maxHp * num(bb['attack@hp_ratio'], 0.15), { silent: true, tags: ['skill', 'selfLoss'] }); // (no source: not damage dealt)
+            },
+          }),
         }),
-      }),
-      skill: { kind: 'duration', mods: { batPct: batFlat(def, bb.base_attack_time), atkPct: num(bb.atk) },
-        onStart({ battle, unit }) { battle.fx('dilemma', { x: unit.x, y: unit.y, id: unit.id }); } },
+        skchr_mizuki_2: { kind: 'duration', mods: { batPct: batFlat(def, bb.base_attack_time), atkPct: num(bb.atk) },
+          onStart({ battle, unit }) { battle.fx('dilemma', { x: unit.x, y: unit.y, id: unit.id }); } },
+      },
       talents: [
         { install(battle, unit) { // 创伤性癔症: +50 % ATK arts to the lowest-HP enemy hit (S2 +1 target & bind, S3 +2 & stun, S1 ×2)
           battle.on('attack', (c) => {

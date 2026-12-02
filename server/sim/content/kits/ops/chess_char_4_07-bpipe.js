@@ -13,26 +13,28 @@ export default withDefaults({
     const t0 = tbb(def, 0), t1 = tbb(def, 1);
     const tb = def.traitBb || {};
     return {
-      skills: alt(def, {
-        'skcom_quickattack[3]': () => ({ kind: 'duration', mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed) } }),
-        skchr_bpipe_3: () => ({
-          kind: 'duration',
-          mods: { atkPct: num(bb.atk), defPct: num(bb.def), blockCnt: num(bb.block_cnt, 1), batPct: batFlat(def, bb.base_attack_time) },
-          attack: { hits: 3 },
-          onStart({ battle, unit }) { battle.fx('buff', { x: unit.x, y: unit.y, id: unit.id }); },
+      skills: {
+        ...alt(def, {
+          'skcom_quickattack[3]': () => ({ kind: 'duration', mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed) } }),
+          skchr_bpipe_3: () => ({
+            kind: 'duration',
+            mods: { atkPct: num(bb.atk), defPct: num(bb.def), blockCnt: num(bb.block_cnt, 1), batPct: batFlat(def, bb.base_attack_time) },
+            attack: { hits: 3 },
+            onStart({ battle, unit }) { battle.fx('buff', { x: unit.x, y: unit.y, id: unit.id }); },
+          }),
         }),
-      }),
+        skchr_bpipe_2: {
+          kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
+          attack: { atkScale: num(bb.atk_scale, 1.45), hits: 2 },
+          onStart({ battle, unit }) { battle.fx('charge', { x: unit.x, y: unit.y, id: unit.id }); },
+        },
+      },
       install(battle, unit) {
         const hr = num(tb.hp_ratio, 0), sc = num(tb.atk_scale, 0);
         if (!(hr > 0) || !(sc > 0)) return;
         battle.on('hit', (c) => { // 攻击力提升至115% (before mitigation)
           if (c.source === unit && c.dmg.isAttack && c.target.side === 'enemy' && c.target.hpRatio < hr) c.dmg.amount *= sc;
         }, { owner: unit });
-      },
-      skill: {
-        kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
-        attack: { atkScale: num(bb.atk_scale, 1.45), hits: 2 },
-        onStart({ battle, unit }) { battle.fx('charge', { x: unit.x, y: unit.y, id: unit.id }); },
       },
       talents: [
         { install(battle, unit) { // 精密填弹

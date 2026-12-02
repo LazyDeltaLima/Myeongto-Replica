@@ -26,7 +26,30 @@ export default {
     // the protégé only exists while 荆藤庇荫 runs (mem.protege is set by its onStart only)
     const protege = (/** @type {Unit} */ u) => (u.skill?.active && up(u.mem.protege) && u.mem.protege.findBuff(tauntKey) ? u.mem.protege : null);
     return {
-      skills: { 'skcom_magic_rage[3]': { kind: 'duration', mods: { aspd: num(skillBbOf(chess, 'skcom_magic_rage[3]').attack_speed) } } },
+      skills: {
+        'skcom_magic_rage[3]': { kind: 'duration', mods: { aspd: num(skillBbOf(chess, 'skcom_magic_rage[3]').attack_speed) } },
+        skchr_vendla_2: {
+          kind: 'duration', mods: { atkPct: num(bb.atk) },
+          // skchr_vendla_2 is the sequence MaxHpMark (Skill) → ActiveBuff: no attack before the clip ends, `duration` runs from its end
+          castHolds: true,
+          durationAfterCast: true,
+          modsAfterCast: true,   // the ATK is ActiveBuff's: a stun in the clip interrupts the sequence before it (`_interruptableSubAbilityIndice` 0)
+          // MaxHpMark's vendla_s_2[self] comes on its ON_SPELL_ON, the clip's OnAttack: it picks the ally then and holds `duration` s from there,
+          // so the taunt and the counter end a little before the skill does
+          onStrike({ battle, unit, skill }) {
+            const cands = alliesInGridOf(battle, unit).sort((a, b) => b.s.maxHp - a.s.maxHp || a.deploySeq - b.deploySeq);
+            const p = cands[0] ?? null;
+            unit.mem.protege = p;
+            if (!p) return;
+            battle.addBuff(p, { key: tauntKey, duration: skill.duration, mods: { taunt: num(bb.taunt_level, 1) }, visible: true, source: unit });
+            battle.fx('taunt', { x: p.x, y: p.y, id: p.id });
+          },
+          onEnd({ battle, unit }) {
+            if (unit.mem.protege) battle.removeBuff(unit.mem.protege, tauntKey);
+            unit.mem.protege = null;
+          },
+        },
+      },
       trait: {
         // 咒愈师 trait: EVERY damage she deals heals an ally for 50 % of it (professions.js `installIncantation`,
         // buff_template_data `vendla_tr` = ON_AFTER_OUTPUT_DAMAGE): the lowest-HP ally in range (herself included) — the
@@ -40,27 +63,6 @@ export default {
             // moment 'trait': vendla_tr[heal]'s effect on the ally it heals (render/fx/kitofficial.js `hit`)
             if (ally) battle.heal(u, ally, c.amount * (u.profile.healRatio ?? 0.5), { tags: ['incantation'], moment: 'trait' });
           }, { owner: u });
-        },
-      },
-      skill: {
-        kind: 'duration', mods: { atkPct: num(bb.atk) },
-        // skchr_vendla_2 is the sequence MaxHpMark (Skill) → ActiveBuff: no attack before the clip ends, `duration` runs from its end
-        castHolds: true,
-        durationAfterCast: true,
-        modsAfterCast: true,   // the ATK is ActiveBuff's: a stun in the clip interrupts the sequence before it (`_interruptableSubAbilityIndice` 0)
-        // MaxHpMark's vendla_s_2[self] comes on its ON_SPELL_ON, the clip's OnAttack: it picks the ally then and holds `duration` s from there,
-        // so the taunt and the counter end a little before the skill does
-        onStrike({ battle, unit, skill }) {
-          const cands = alliesInGridOf(battle, unit).sort((a, b) => b.s.maxHp - a.s.maxHp || a.deploySeq - b.deploySeq);
-          const p = cands[0] ?? null;
-          unit.mem.protege = p;
-          if (!p) return;
-          battle.addBuff(p, { key: tauntKey, duration: skill.duration, mods: { taunt: num(bb.taunt_level, 1) }, visible: true, source: unit });
-          battle.fx('taunt', { x: p.x, y: p.y, id: p.id });
-        },
-        onEnd({ battle, unit }) {
-          if (unit.mem.protege) battle.removeBuff(unit.mem.protege, tauntKey);
-          unit.mem.protege = null;
         },
       },
       talents: [{ install(battle, unit) {

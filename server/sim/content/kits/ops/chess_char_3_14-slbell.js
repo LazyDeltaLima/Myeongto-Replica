@@ -21,31 +21,33 @@ export default {
     const mt = Math.floor(num(t1['attack@max_target'], 1));
     /** @type {KitSpec} */
     const kit = {
-      skill: {
-        kind: 'duration',
-        onStart({ battle, unit }) {
-          if (!unit.mem.slbellAura) unit.mem.slbellAura = aura(battle, unit, { key: 'skill:slbell_shred', side: 'enemy', interval: 0, tiles: () => unit.rangeKeySet, mods: shred });
-          unit.mem.slbellAura();
+      skills: {
+        skchr_slbell_2: {
+          kind: 'duration',
+          onStart({ battle, unit }) {
+            if (!unit.mem.slbellAura) unit.mem.slbellAura = aura(battle, unit, { key: 'skill:slbell_shred', side: 'enemy', interval: 0, tiles: () => unit.rangeKeySet, mods: shred });
+            unit.mem.slbellAura();
+          },
+          onTick({ unit }) { unit.mem.slbellAura?.(); },
+          onEnd({ unit }) { unit.mem.slbellAura?.clear(); },
         },
-        onTick({ unit }) { unit.mem.slbellAura?.(); },
-        onEnd({ unit }) { unit.mem.slbellAura?.clear(); },
+        // S1 传音回响: 2 targets, every enemy in range ASPD + attack_speed (negative) while it runs
+        ...altSkills(chess, d, bb, {
+          skchr_slbell_1: (s) => {
+            const slow = { aspd: num(s.bb.attack_speed) };
+            return {
+              kind: 'duration',
+              targeting: { maxTargets: Math.max(1, Math.floor(num(s.bb['attack@max_target'], num(s.bb.max_target, 1)))) },
+              onStart({ battle, unit }) {
+                if (!unit.mem.slbellSlow) unit.mem.slbellSlow = aura(battle, unit, { key: 'skill:slbell_aspd', side: 'enemy', interval: 0, tiles: () => unit.rangeKeySet, mods: slow });
+                unit.mem.slbellSlow();
+              },
+              onTick({ unit }) { unit.mem.slbellSlow?.(); },
+              onEnd({ unit }) { unit.mem.slbellSlow?.clear(); },
+            };
+          },
+        }),
       },
-      // S1 传音回响: 2 targets, every enemy in range ASPD + attack_speed (negative) while it runs
-      skills: altSkills(chess, d, bb, {
-        skchr_slbell_1: (s) => {
-          const slow = { aspd: num(s.bb.attack_speed) };
-          return {
-            kind: 'duration',
-            targeting: { maxTargets: Math.max(1, Math.floor(num(s.bb['attack@max_target'], num(s.bb.max_target, 1)))) },
-            onStart({ battle, unit }) {
-              if (!unit.mem.slbellSlow) unit.mem.slbellSlow = aura(battle, unit, { key: 'skill:slbell_aspd', side: 'enemy', interval: 0, tiles: () => unit.rangeKeySet, mods: slow });
-              unit.mem.slbellSlow();
-            },
-            onTick({ unit }) { unit.mem.slbellSlow?.(); },
-            onEnd({ unit }) { unit.mem.slbellSlow?.clear(); },
-          };
-        },
-      }),
       talents: [{ install(battle, unit) {
         aura(battle, unit, {
           key: 'talent:weak_fragile', side: 'enemy', tiles: () => unit.rangeKeySet, filter: (e) => e.hpRatio < num(t0.hp_ratio, 0.4),

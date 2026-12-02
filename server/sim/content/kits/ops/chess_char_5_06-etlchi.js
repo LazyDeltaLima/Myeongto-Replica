@@ -65,46 +65,46 @@ export default {
           },
           onEnd({ unit }) { unit.mem.sickles = null; },
         }),
+        skchr_etlchi_3: () => ({
+          kind: 'duration',
+          mods: mods({ atkPct: num(bb.atk), aspd: num(bb.attack_speed) }),
+          targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
+          onStart({ battle, unit }) {
+            unit.mem.candles = [];
+            const picks = battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: false })
+              .filter((e) => !e.isFlying && !e.mem?.candleOwner && !e.isBoss)
+              .sort((a, b) => b.hp - a.hp || a.spawnSeq - b.spawnSeq).slice(0, nCandles);
+            for (const e of picks) {
+              const r = Math.round(e.y), c = Math.round(e.x);
+              // 心烛 is not in data/enemies.json: an inline record (neutral, never attacks, never moves, not counted)
+              const def = {
+                name: '心烛', rank: 'NORMAL', applyWay: 'NONE', motion: 'WALK', notCountInTotal: true, lifePointReduce: 0,
+                stats: { maxHp: Math.max(1, e.hp * hpScale), atk: 0, def: e.s.def * defScale, magicResistance: e.s.res * resScale, moveSpeed: 0, massLevel: num(e.base.massLevel, 1) },
+              };
+              const cd = battle.spawnEnemy(candleKey, {
+                def, pos: [e.y, e.x], route: { motion: 'WALK', start: [r, c], end: [r, c], checkpoints: [] },
+                countInTotal: false, ownerPlayerId: e.ownerId,
+              });
+              if (!cd) continue;
+              cd.name = '心烛';
+              Object.assign(cd.base, { maxHp: Math.max(1, e.hp * hpScale), atk: 0, def: e.s.def * defScale, res: e.s.res * resScale, moveSpeed: 0 });
+              cd.profile = { ...(cd.profile || {}), noAttack: true };
+              cd.markDirty();
+              cd.hp = cd.s.maxHp;
+              cd.mem.candleOwner = unit;
+              cd.mem.candleOf = e;
+              cd.mem.noLeak = true;                           // never a leak at the time limit (Battle._timeout)
+              battle.addBuff(cd, { key: 'etlchi:candle', flags: { unblockable: true, noMove: true } });
+              unit.mem.candles.push(cd);
+              battle.fx('candle', { x: cd.x, y: cd.y, id: cd.id, of: e.id, src: unit.id });
+            }
+          },
+          onEnd({ battle, unit }) {
+            for (const cd of unit.mem.candles || []) if (cd.alive) battle.kill(cd, null);
+            unit.mem.candles = [];
+          },
+        }),
       }),
-      skill: {
-        kind: 'duration',
-        mods: mods({ atkPct: num(bb.atk), aspd: num(bb.attack_speed) }),
-        targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
-        onStart({ battle, unit }) {
-          unit.mem.candles = [];
-          const picks = battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: false })
-            .filter((e) => !e.isFlying && !e.mem?.candleOwner && !e.isBoss)
-            .sort((a, b) => b.hp - a.hp || a.spawnSeq - b.spawnSeq).slice(0, nCandles);
-          for (const e of picks) {
-            const r = Math.round(e.y), c = Math.round(e.x);
-            // 心烛 is not in data/enemies.json: an inline record (neutral, never attacks, never moves, not counted)
-            const def = {
-              name: '心烛', rank: 'NORMAL', applyWay: 'NONE', motion: 'WALK', notCountInTotal: true, lifePointReduce: 0,
-              stats: { maxHp: Math.max(1, e.hp * hpScale), atk: 0, def: e.s.def * defScale, magicResistance: e.s.res * resScale, moveSpeed: 0, massLevel: num(e.base.massLevel, 1) },
-            };
-            const cd = battle.spawnEnemy(candleKey, {
-              def, pos: [e.y, e.x], route: { motion: 'WALK', start: [r, c], end: [r, c], checkpoints: [] },
-              countInTotal: false, ownerPlayerId: e.ownerId,
-            });
-            if (!cd) continue;
-            cd.name = '心烛';
-            Object.assign(cd.base, { maxHp: Math.max(1, e.hp * hpScale), atk: 0, def: e.s.def * defScale, res: e.s.res * resScale, moveSpeed: 0 });
-            cd.profile = { ...(cd.profile || {}), noAttack: true };
-            cd.markDirty();
-            cd.hp = cd.s.maxHp;
-            cd.mem.candleOwner = unit;
-            cd.mem.candleOf = e;
-            cd.mem.noLeak = true;                           // never a leak at the time limit (Battle._timeout)
-            battle.addBuff(cd, { key: 'etlchi:candle', flags: { unblockable: true, noMove: true } });
-            unit.mem.candles.push(cd);
-            battle.fx('candle', { x: cd.x, y: cd.y, id: cd.id, of: e.id, src: unit.id });
-          }
-        },
-        onEnd({ battle, unit }) {
-          for (const cd of unit.mem.candles || []) if (cd.alive) battle.kill(cd, null);
-          unit.mem.candles = [];
-        },
-      },
       talents: [
         { install(battle, unit) { // 萃血
           const steal = num(t0['attack@steal_hp']), cap = num(t0['attack@steal_hp_max']);

@@ -22,52 +22,54 @@ export default withDefaults({
     const g = grid(def.skill?.rangeGrid) || [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 0], [0, 1], [1, -1], [1, 0], [1, 1]];
     const sleep = num(bb.sleep, 10);
     return {
-      skills: alt(def, {
-        'skcom_def_up[3]': () => ({ kind: 'duration', mods: { defPct: num(bb.def) } }),
-        skchr_mudrok_3: () => ({
-          kind: 'duration',
-          attack: { hitAllBlocked: true },
-          onStart({ battle, unit }) {
-            unit.mem.mudS3 = { awake: false, t: 0 };
-            // 闭锁: 强制缴械 + 无敌 + 不可阻挡 (her blocked enemies are released: ai.js lets go of a noBlock blocker)
-            battle.addBuff(unit, { key: 'mudrok:dormant', duration: sleep + 1, flags: { invulnerable: true, disarm: true, noBlock: true }, visible: true });
-            // the sleep is a model form (render/units.js FORMS: SleepAura Skill_2_Begin → Skill_2_Sleep, Skill_2_Awake)
-            unit.form = 'dormant';
-            battle.fx('stone', { x: unit.x, y: unit.y, id: unit.id, form: 'dormant' });
-          },
-          onTick({ battle, unit, dt }) {
-            const M = unit.mem.mudS3;
-            if (!M || M.awake) return;
-            M.t += dt;
-            for (const e of targetsInGrid(battle, unit, g)) pulse(battle, e, `mudrok:slow:${unit.id}`, { moveMul: Math.max(0, 1 + num(bb.move_speed, -0.6)) });
-            if (M.t + 1e-9 < sleep) return;
-            M.awake = true;
-            battle.removeBuff(unit, 'mudrok:dormant');
-            for (const e of targetsInGrid(battle, unit, g)) if (!e.isFlying && e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 3), source: unit });
-            battle.addBuff(unit, { key: 'mudrok:awake', mods: { atkPct: num(bb.atk), defPct: num(bb.def), batPct: batFlat(def, bb.base_attack_time) } });
-            unit.form = null;
-            battle.fx('rockfall', { x: unit.x, y: unit.y, id: unit.id, form: null });
-          },
-          onEnd({ battle, unit }) {
-            unit.mem.mudS3 = null;
-            if (unit.form === 'dormant') unit.form = null;   // (only a knock-out ends the skill asleep: the view ends it, endsOnDeath)
-            battle.removeBuff(unit, 'mudrok:dormant');
-            battle.removeBuff(unit, 'mudrok:awake');
-          },
+      skills: {
+        ...alt(def, {
+          'skcom_def_up[3]': () => ({ kind: 'duration', mods: { defPct: num(bb.def) } }),
+          skchr_mudrok_3: () => ({
+            kind: 'duration',
+            attack: { hitAllBlocked: true },
+            onStart({ battle, unit }) {
+              unit.mem.mudS3 = { awake: false, t: 0 };
+              // 闭锁: 强制缴械 + 无敌 + 不可阻挡 (her blocked enemies are released: ai.js lets go of a noBlock blocker)
+              battle.addBuff(unit, { key: 'mudrok:dormant', duration: sleep + 1, flags: { invulnerable: true, disarm: true, noBlock: true }, visible: true });
+              // the sleep is a model form (render/units.js FORMS: SleepAura Skill_2_Begin → Skill_2_Sleep, Skill_2_Awake)
+              unit.form = 'dormant';
+              battle.fx('stone', { x: unit.x, y: unit.y, id: unit.id, form: 'dormant' });
+            },
+            onTick({ battle, unit, dt }) {
+              const M = unit.mem.mudS3;
+              if (!M || M.awake) return;
+              M.t += dt;
+              for (const e of targetsInGrid(battle, unit, g)) pulse(battle, e, `mudrok:slow:${unit.id}`, { moveMul: Math.max(0, 1 + num(bb.move_speed, -0.6)) });
+              if (M.t + 1e-9 < sleep) return;
+              M.awake = true;
+              battle.removeBuff(unit, 'mudrok:dormant');
+              for (const e of targetsInGrid(battle, unit, g)) if (!e.isFlying && e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 3), source: unit });
+              battle.addBuff(unit, { key: 'mudrok:awake', mods: { atkPct: num(bb.atk), defPct: num(bb.def), batPct: batFlat(def, bb.base_attack_time) } });
+              unit.form = null;
+              battle.fx('rockfall', { x: unit.x, y: unit.y, id: unit.id, form: null });
+            },
+            onEnd({ battle, unit }) {
+              unit.mem.mudS3 = null;
+              if (unit.form === 'dormant') unit.form = null;   // (only a knock-out ends the skill asleep: the view ends it, endsOnDeath)
+              battle.removeBuff(unit, 'mudrok:dormant');
+              battle.removeBuff(unit, 'mudrok:awake');
+            },
+          }),
         }),
-      }),
-      skill: {
-        kind: 'instant',
-        targeting: { rangeGrid: g, allInRange: true, canHitFly: false },
-        attack: {
-          atkScale: num(bb.atk_scale, 1.9), groundOnly: true,
-          onHit({ battle, unit, target }) {
-            if (target && target.alive && battle.rng.chance(num(bb.buff_prob, 0.3))) battle.applyStatus(target, 'stun', { duration: num(bb.stun, 0.5), source: unit });
+        skchr_mudrok_2: {
+          kind: 'instant',
+          targeting: { rangeGrid: g, allInRange: true, canHitFly: false },
+          attack: {
+            atkScale: num(bb.atk_scale, 1.9), groundOnly: true,
+            onHit({ battle, unit, target }) {
+              if (target && target.alive && battle.rng.chance(num(bb.buff_prob, 0.3))) battle.applyStatus(target, 'stun', { duration: num(bb.stun, 0.5), source: unit });
+            },
           },
-        },
-        onStart({ battle, unit }) {
-          battle.heal(unit, unit, unit.s.maxHp * num(bb.hp_ratio, 0.04), { self: true });
-          battle.fx('rockslide', { x: unit.x, y: unit.y, id: unit.id });
+          onStart({ battle, unit }) {
+            battle.heal(unit, unit, unit.s.maxHp * num(bb.hp_ratio, 0.04), { self: true });
+            battle.fx('rockslide', { x: unit.x, y: unit.y, id: unit.id });
+          },
         },
       },
       talents: [

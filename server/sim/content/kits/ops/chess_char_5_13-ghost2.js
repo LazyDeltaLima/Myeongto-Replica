@@ -55,17 +55,17 @@ export default {
             },
           },
         }),
+        skchr_ghost2_2: () => ({
+          kind: 'duration',
+          mods: mods({ atkPct: num(bb.atk), aspd: num(bb.attack_speed) }),
+          // "技能结束后立刻切换为<替身>": nothing when the skill ended with her (death) or by her switch to the 替身, or she
+          // already is one
+          onEnd({ battle, unit, reason }) {
+            if (reason === 'death' || reason === 'substitute' || !unit.alive || !unit.deployed || unit.trait.doll) return;
+            battle.emit('dollSwitch', { unit, reason: 'skill', done: false });
+          },
+        }),
       }),
-      skill: {
-        kind: 'duration',
-        mods: mods({ atkPct: num(bb.atk), aspd: num(bb.attack_speed) }),
-        // "技能结束后立刻切换为<替身>": nothing when the skill ended with her (death) or by her switch to the 替身, or she
-        // already is one
-        onEnd({ battle, unit, reason }) {
-          if (reason === 'death' || reason === 'substitute' || !unit.alive || !unit.deployed || unit.trait.doll) return;
-          battle.emit('dollSwitch', { unit, reason: 'skill', done: false });
-        },
-      },
       trait: { dollNoAttack: true },
       talents: [
         { install(battle, unit) { // 拥抱自我 (the 替身 fighting: not during a switch animation)

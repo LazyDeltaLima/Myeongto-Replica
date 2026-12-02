@@ -70,7 +70,17 @@ function cello(bb, chess, def) {
     },
   };
   return {
-    skills,
+    skills: {
+      ...skills,
+      skchr_cello_1: {
+        kind: 'charges',
+        targeting: { priority: 'notBurst' },
+        attack: {
+          atkScale: num(bb.atk_scale, 1),
+          onHit({ battle, unit, target }) { if (target && target.alive) elementDmg(battle, unit, target, 'apoptosis', unit.s.atk * num(bb.ep_damage_ratio)); },
+        },
+      },
+    },
     // S1 "技能未开启时无法普通攻击" and its 未处于损伤爆发期间 target pick belong to S1 only
     trait: isS1 ? { noAttackUnlessSkill: true, priority: 'notBurst' } : null,
     install(battle, unit) {
@@ -86,14 +96,6 @@ function cello(bb, chess, def) {
         if (d.type === 'element' || d.type === 'elemental' || !(d.amount > 0) || (s !== unit && s !== unit.mem.celloPartner)) return;
         elementDmg(battle, unit, t, 'apoptosis', unit.s.atk * ratio);
       }, { owner: unit, priority: -1000 });
-    },
-    skill: {
-      kind: 'charges',
-      targeting: { priority: 'notBurst' },
-      attack: {
-        atkScale: num(bb.atk_scale, 1),
-        onHit({ battle, unit, target }) { if (target && target.alive) elementDmg(battle, unit, target, 'apoptosis', unit.s.atk * num(bb.ep_damage_ratio)); },
-      },
     },
     talents: [
       { install(battle, unit) { // 无词哀歌

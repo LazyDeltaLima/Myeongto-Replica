@@ -35,27 +35,27 @@ export default {
       // PRTS 特性备注 「<替身>状态下可对空，由技能产生的召唤物不可对空」: the trait's <替身> state targets flyers (targeting.js
       // canTargetEnemy reads `dollHitsFly` with Unit.trait.doll); S2's summoned <替身> (a token with its own profile) does not
       trait: { dollHitsFly: true },
-      skill: {
-        kind: 'duration', mods: { atkPct: num(bb.atk) },
-        onStart({ battle, unit }) {
-          const loss = unit.hp * num(bb.hp_ratio);
-          // (silent: kazema_s_2's DamageViaCurHpRatio creates no effect — docs/rules/fx.md 「효과 없는 주기적 유실」)
-          if (loss > 0 && unit.hp - loss >= 1) battle.loseHp(unit, loss, { silent: true, source: unit });
-          const tile = freeTileAround(battle, unit, (r, c) => battle.grid.canStand(r, c));
-          if (!tile) return;
-          const doll = battle.spawnToken(unit, tokId, tile[0], tile[1], {});
-          if (!doll) return;
-          unit.mem.doll = doll;
-          battle.fx('summon', { x: doll.x, y: doll.y, id: doll.id, token: tokId });
-          origami(battle, doll, doll.s.atk);
-        },
-        onEnd({ battle, unit }) {
-          const d = unit.mem.doll;
-          if (d && d.alive) battle.retreat(d, { reason: 'expired', permanent: true });
-          unit.mem.doll = null;
-        },
-      },
       skills: {
+        skchr_kazema_2: {
+          kind: 'duration', mods: { atkPct: num(bb.atk) },
+          onStart({ battle, unit }) {
+            const loss = unit.hp * num(bb.hp_ratio);
+            // (silent: kazema_s_2's DamageViaCurHpRatio creates no effect — docs/rules/fx.md 「효과 없는 주기적 유실」)
+            if (loss > 0 && unit.hp - loss >= 1) battle.loseHp(unit, loss, { silent: true, source: unit });
+            const tile = freeTileAround(battle, unit, (r, c) => battle.grid.canStand(r, c));
+            if (!tile) return;
+            const doll = battle.spawnToken(unit, tokId, tile[0], tile[1], {});
+            if (!doll) return;
+            unit.mem.doll = doll;
+            battle.fx('summon', { x: doll.x, y: doll.y, id: doll.id, token: tokId });
+            origami(battle, doll, doll.s.atk);
+          },
+          onEnd({ battle, unit }) {
+            const d = unit.mem.doll;
+            if (d && d.alive) battle.retreat(d, { reason: 'expired', permanent: true });
+            unit.mem.doll = null;
+          },
+        },
         skchr_kazema_1: {
           kind: 'instant', attack: { atkScale: num(bb.atk_scale, 1) },
           onAttack({ battle, unit }) {

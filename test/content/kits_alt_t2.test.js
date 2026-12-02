@@ -782,7 +782,7 @@ test('every tier-2 loadout (skill × module, normal & elite) fights 30 s with it
           });
           const u = h.unit(id);
           assert.equal(u.skill.id, s.skillId);
-          assert.equal(u.kit.skillSource ?? 'kit', s.isDefault ? 'kit' : 'skills', `${id} ${s.skillId}`);
+          assert.equal(u.kit.skillSource, 'skills', `${id} ${s.skillId}`);
           h.run(30);
           assert.equal(h.b.errors.length, 0, `${id} S${s.index + 1} module ${moduleId}: ${JSON.stringify(h.b.errors[0])}`);
           checkInvariants(h.b);

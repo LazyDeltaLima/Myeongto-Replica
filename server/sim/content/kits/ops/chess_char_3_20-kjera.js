@@ -145,8 +145,10 @@ export default {
     const rel = kjeraRelease(bb, { restart: false });
     return {
       trait: { funnelMul: funnelMap },
-      skill: rel.skill,
-      skills: altSkills(chess, d, bb, { 'skcom_atk_up[3]': statSkill }),
+      skills: {
+        skchr_kjera_2: rel.skill,
+        ...altSkills(chess, d, bb, { 'skcom_atk_up[3]': statSkill }),
+      },
       install(battle, unit) {
         installFunnelPrune(battle, unit);
         rel.install(battle, unit);

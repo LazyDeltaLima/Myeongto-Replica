@@ -18,37 +18,39 @@ export default withDefaults({
     const S3 = isSel(def, 'skchr_gvial2_3');
     const g = grid(def.skill?.rangeGrid);
     return {
-      skills: alt(def, {
-        skchr_gvial2_1: () => ({
-          kind: 'duration',
-          mods: { atkPct: num(bb.atk) },
-          // gvial2_s_1 (heal_via_damage): HealViaDamage, then the blackboard `effect` gvial2_skill_1_heal on her (the moment)
-          onHit({ battle, unit, dealt }) { if (dealt > 0 && unit.alive) battle.heal(unit, unit, dealt * num(bb.heal_scale, 0.3), { self: true, moment: 'gvial2_s_1' }); },
+      skills: {
+        ...alt(def, {
+          skchr_gvial2_1: () => ({
+            kind: 'duration',
+            mods: { atkPct: num(bb.atk) },
+            // gvial2_s_1 (heal_via_damage): HealViaDamage, then the blackboard `effect` gvial2_skill_1_heal on her (the moment)
+            onHit({ battle, unit, dealt }) { if (dealt > 0 && unit.alive) battle.heal(unit, unit, dealt * num(bb.heal_scale, 0.3), { self: true, moment: 'gvial2_s_1' }); },
+          }),
+          skchr_gvial2_2: () => ({
+            kind: 'duration',
+            mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
+            targeting: g ? { rangeGrid: g } : undefined,
+            // the hook (projectile_chr_gvial2_s2, a HarpoonProjectile) stopping on a living target: she searches at once
+            attack: { onEachHit({ battle, unit, target }) {
+              if (!target || !target.alive || target.blockedBy) return;
+              pullToFront(battle, unit, target, num(bb['attack@force'], 1));
+              if (target.alive) battle.searchBlockeeImmediate(unit);
+            } },
+            onStart({ battle, unit }) { battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id }); },
+          }),
         }),
-        skchr_gvial2_2: () => ({
+        skchr_gvial2_3: {
           kind: 'duration',
-          mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
-          targeting: g ? { rangeGrid: g } : undefined,
-          // the hook (projectile_chr_gvial2_s2, a HarpoonProjectile) stopping on a living target: she searches at once
-          attack: { onEachHit({ battle, unit, target }) {
-            if (!target || !target.alive || target.blockedBy) return;
-            pullToFront(battle, unit, target, num(bb['attack@force'], 1));
-            if (target.alive) battle.searchBlockeeImmediate(unit);
-          } },
-          onStart({ battle, unit }) { battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id }); },
-        }),
-      }),
-      skill: {
-        kind: 'duration',
-        mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed), blockCnt: num(bb.block_cnt, 2) },
-        onStart({ battle, unit }) { unit.mem.gvialDebt = 0; battle.fx('jungleSoul', { x: unit.x, y: unit.y, id: unit.id }); },
-        onEnd({ battle, unit, reason }) {
-          const debt = unit.mem.gvialDebt ?? 0;
-          unit.mem.gvialDebt = 0;
-          if (reason === 'death' || !unit.alive || !(debt > 0)) return;
-          const per = debt * iv / fin;
-          battle.addBuff(unit, { key: 'gvial:bleed', refresh: 'independent', maxStacks: 10, duration: fin + 1e-6, interval: iv, visible: true,
-            onTick: ({ unit: u }) => battle.loseHp(u, per, { silent: true }) });   // (gvial2_s_3[bleed]'s FixedValueDamage creates no effect)
+          mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed), blockCnt: num(bb.block_cnt, 2) },
+          onStart({ battle, unit }) { unit.mem.gvialDebt = 0; battle.fx('jungleSoul', { x: unit.x, y: unit.y, id: unit.id }); },
+          onEnd({ battle, unit, reason }) {
+            const debt = unit.mem.gvialDebt ?? 0;
+            unit.mem.gvialDebt = 0;
+            if (reason === 'death' || !unit.alive || !(debt > 0)) return;
+            const per = debt * iv / fin;
+            battle.addBuff(unit, { key: 'gvial:bleed', refresh: 'independent', maxStacks: 10, duration: fin + 1e-6, interval: iv, visible: true,
+              onTick: ({ unit: u }) => battle.loseHp(u, per, { silent: true }) });   // (gvial2_s_3[bleed]'s FixedValueDamage creates no effect)
+          },
         },
       },
       talents: [

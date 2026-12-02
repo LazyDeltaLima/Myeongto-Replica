@@ -232,72 +232,74 @@ export default {
           if (w) battle.retreat(w, { reason: 'expired', permanent: true });
         }, { owner: unit });
       } },
-      skill: {
-        kind: 'duration',
-        attack: { hits },
-        onStart({ unit }) { unit.mem.vigilAcc = 0; unit.mem.vigilDp = 0; },
-        onTick({ battle, unit, dt }) {
-          const iv = num(bb.interval, 1.5), step = num(bb.cost, 1), cap = num(bb.value, 0);
-          if (!(iv > 0) || !(step > 0)) return; // (junk blackboard: never spin)
-          unit.mem.vigilAcc += dt;
-          while (unit.mem.vigilAcc >= iv - 1e-9 && unit.mem.vigilDp + step <= cap + 1e-9) {
-            unit.mem.vigilAcc -= iv;
-            unit.mem.vigilDp += step;
-            battle.addDp(unit.ownerId, step);
-          }
-        },
-        onEnd({ battle, unit, reason }) {
-          // the whole `value` is granted over a full duration (精锐: 11 × 1.364 s ends a hair after 15 s)
-          const rest = num(bb.value, 0) - (unit.mem.vigilDp ?? 0);
-          if (reason === 'duration' && rest > 1e-9) { battle.addDp(unit.ownerId, rest); unit.mem.vigilDp += rest; }
-          fx(battle, 'dp', unit, { n: unit.mem.vigilDp ?? 0 });
-        },
-      },
-      skills: altSkills(chess, d, bb, {
-        // (自动触发: an AUTO skill takes no 技能策略 — the 战术家 row is for MANUAL skills. PRTS 备注 「仅场上存在狼群时可触发技能」
-        // (the owner's decision of 2026-10-05): the kit casts it as soon as it is ready while the pack is on the field —
-        // standing, or in its 战术点形态 while 伺夜 stands (installCall, packOf); without a pack it waits at full SP — until
-        // 0.2.0 it fired at SP_FULL and paid its DP with no pack. The cast always pays +cost DP; its effect follows the
-        // pack's state (备注 ①②③): ① in its 战术点形态 the pack comes back at once with one 狼影 and a fresh 狼影 cycle (its
-        // pending return is cancelled — tokens.js wolfReturnNow), ② standing below the maximum: one more 狼影 (the pack's
-        // own cycle untouched), ③ at the maximum: the pack's HP to max — a reset like the talent's, not a heal (the pack
-        // holds 禁疗). Until 0.2.0 a knocked-out pack was waited for and the cast at the maximum only paid its DP.)
-        skchr_vigil_1: (s) => ({
-          kind: 'instant',
-          trigger: 'NEVER',
-          onStart({ battle, unit }) {
-            dpGain(battle, unit, num(s.bb.cost, 0));
-            const w = packOf(unit);
-            if (!w) return;
-            if (!w.alive) { // ①
-              if (wolfReturnNow(battle, w, unit.id)) fx(battle, 'summon', w, { src: unit.id, wolves: w.mem.shadows });
-              return;
+      skills: {
+        skchr_vigil_3: {
+          kind: 'duration',
+          attack: { hits },
+          onStart({ unit }) { unit.mem.vigilAcc = 0; unit.mem.vigilDp = 0; },
+          onTick({ battle, unit, dt }) {
+            const iv = num(bb.interval, 1.5), step = num(bb.cost, 1), cap = num(bb.value, 0);
+            if (!(iv > 0) || !(step > 0)) return; // (junk blackboard: never spin)
+            unit.mem.vigilAcc += dt;
+            while (unit.mem.vigilAcc >= iv - 1e-9 && unit.mem.vigilDp + step <= cap + 1e-9) {
+              unit.mem.vigilAcc -= iv;
+              unit.mem.vigilDp += step;
+              battle.addDp(unit.ownerId, step);
             }
-            if (addShadow(battle, unit, w)) return; // ②
-            w.hp = w.s.maxHp; // ③
-            fx(battle, 'revive', w, { src: unit.id, wolves: w.mem.shadows });
           },
-        }),
-        // (自动触发, PRTS 备注 「仅场上存在狼群，且狼群未获得此技能的充能时可触发技能」: no enemy needed — the kit casts it as soon
-        // as it is ready while the pack stands and holds no unused gift (installGift); until 0.2.0 the data's DEFAULT made it
-        // wait for 伺夜's own next attack, so it never fired with no enemy in his range. A pack in its 战术点形态 counts as on the
-        // field — S2's 备注 uses S1's words and S1's lists that form [ASSUMED for S2; the 0.2.0 follow-up's recommended
-        // reading]: the cast pays its DP at once and the gift waits on the pack, its next attack once it is back (until 0.2.0
-        // S2 waited for the pack); a gift the pack holds stays on it through the form [ASSUMED])
-        skchr_vigil_2: (s) => ({
-          kind: 'instant',
-          trigger: 'NEVER',
-          onStart({ battle, unit }) {
-            dpGain(battle, unit, num(s.bb.cost, 0));
-            const w = packOf(unit);
-            if (!w) return;
-            // the heal comes with the gifted bite (installGift), as the client's buff heals on that attack's cast on target
-            const hr = num(s.bb['vigil_wolf_s_2.hp_ratio'], 0);
-            w.mem.vigilGift = { scale: num(s.bb['vigil_wolf_s_2.atk_scale'], 1), dp: num(s.bb['vigil_wolf_s_2.cost'], 0), hr, paid: false };
-            fx(battle, 'buff', w, { src: unit.id, skill: 'vigil_2' });
+          onEnd({ battle, unit, reason }) {
+            // the whole `value` is granted over a full duration (精锐: 11 × 1.364 s ends a hair after 15 s)
+            const rest = num(bb.value, 0) - (unit.mem.vigilDp ?? 0);
+            if (reason === 'duration' && rest > 1e-9) { battle.addDp(unit.ownerId, rest); unit.mem.vigilDp += rest; }
+            fx(battle, 'dp', unit, { n: unit.mem.vigilDp ?? 0 });
           },
+        },
+        ...altSkills(chess, d, bb, {
+          // (自动触发: an AUTO skill takes no 技能策略 — the 战术家 row is for MANUAL skills. PRTS 备注 「仅场上存在狼群时可触发技能」
+          // (the owner's decision of 2026-10-05): the kit casts it as soon as it is ready while the pack is on the field —
+          // standing, or in its 战术点形态 while 伺夜 stands (installCall, packOf); without a pack it waits at full SP — until
+          // 0.2.0 it fired at SP_FULL and paid its DP with no pack. The cast always pays +cost DP; its effect follows the
+          // pack's state (备注 ①②③): ① in its 战术点形态 the pack comes back at once with one 狼影 and a fresh 狼影 cycle (its
+          // pending return is cancelled — tokens.js wolfReturnNow), ② standing below the maximum: one more 狼影 (the pack's
+          // own cycle untouched), ③ at the maximum: the pack's HP to max — a reset like the talent's, not a heal (the pack
+          // holds 禁疗). Until 0.2.0 a knocked-out pack was waited for and the cast at the maximum only paid its DP.)
+          skchr_vigil_1: (s) => ({
+            kind: 'instant',
+            trigger: 'NEVER',
+            onStart({ battle, unit }) {
+              dpGain(battle, unit, num(s.bb.cost, 0));
+              const w = packOf(unit);
+              if (!w) return;
+              if (!w.alive) { // ①
+                if (wolfReturnNow(battle, w, unit.id)) fx(battle, 'summon', w, { src: unit.id, wolves: w.mem.shadows });
+                return;
+              }
+              if (addShadow(battle, unit, w)) return; // ②
+              w.hp = w.s.maxHp; // ③
+              fx(battle, 'revive', w, { src: unit.id, wolves: w.mem.shadows });
+            },
+          }),
+          // (自动触发, PRTS 备注 「仅场上存在狼群，且狼群未获得此技能的充能时可触发技能」: no enemy needed — the kit casts it as soon
+          // as it is ready while the pack stands and holds no unused gift (installGift); until 0.2.0 the data's DEFAULT made it
+          // wait for 伺夜's own next attack, so it never fired with no enemy in his range. A pack in its 战术点形态 counts as on the
+          // field — S2's 备注 uses S1's words and S1's lists that form [ASSUMED for S2; the 0.2.0 follow-up's recommended
+          // reading]: the cast pays its DP at once and the gift waits on the pack, its next attack once it is back (until 0.2.0
+          // S2 waited for the pack); a gift the pack holds stays on it through the form [ASSUMED])
+          skchr_vigil_2: (s) => ({
+            kind: 'instant',
+            trigger: 'NEVER',
+            onStart({ battle, unit }) {
+              dpGain(battle, unit, num(s.bb.cost, 0));
+              const w = packOf(unit);
+              if (!w) return;
+              // the heal comes with the gifted bite (installGift), as the client's buff heals on that attack's cast on target
+              const hr = num(s.bb['vigil_wolf_s_2.hp_ratio'], 0);
+              w.mem.vigilGift = { scale: num(s.bb['vigil_wolf_s_2.atk_scale'], 1), dp: num(s.bb['vigil_wolf_s_2.cost'], 0), hr, paid: false };
+              fx(battle, 'buff', w, { src: unit.id, skill: 'vigil_2' });
+            },
+          }),
         }),
-      }),
+      },
       install(battle, unit) {
         if (sel === 'skchr_vigil_1') installCall(battle, unit);
         if (sel === 'skchr_vigil_2') installGift(battle, unit);

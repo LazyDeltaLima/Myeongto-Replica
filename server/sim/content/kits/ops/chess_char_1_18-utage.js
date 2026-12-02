@@ -24,15 +24,15 @@ export default {
           attack: { noAttack: true },
           onStart({ battle, unit }) { battle.releaseBlocked(unit); },
         },
-      },
-      skill: {
-        kind: 'duration', activateOnDeploy: true, duration: num(bb.duration), spCost: 0, spType: 'none', trigger: 'NEVER',
-        mods: { atkPct: num(bb.atk) },
-        onStart({ battle, unit }) {
-          const loss = unit.hp * num(bb.hp_ratio);
-          // (silent: utage_s_2's DamageViaCurHpRatio creates no effect — docs/rules/fx.md 「효과 없는 주기적 유실」)
-          if (loss > 0 && unit.hp - loss >= 1) battle.loseHp(unit, loss, { silent: true, source: unit });
-          battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1, id: unit.id, skill: 'breach' });
+        skchr_utage_2: {
+          kind: 'duration', activateOnDeploy: true, duration: num(bb.duration), spCost: 0, spType: 'none', trigger: 'NEVER',
+          mods: { atkPct: num(bb.atk) },
+          onStart({ battle, unit }) {
+            const loss = unit.hp * num(bb.hp_ratio);
+            // (silent: utage_s_2's DamageViaCurHpRatio creates no effect — docs/rules/fx.md 「효과 없는 주기적 유실」)
+            if (loss > 0 && unit.hp - loss >= 1) battle.loseHp(unit, loss, { silent: true, source: unit });
+            battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1, id: unit.id, skill: 'breach' });
+          },
         },
       },
       talents: [{ install(battle, unit) {

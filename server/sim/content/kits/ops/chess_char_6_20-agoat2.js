@@ -84,23 +84,25 @@ function agoat2(bb, chess, def) {
     },
   };
   return {
-    skills,
+    skills: {
+      ...skills,
+      skchr_agoat2_3: {
+        kind: 'duration',
+        heal: true,
+        targeting: { rangeGrid: WHOLE_FIELD, maxTargets: shots },
+        attack: { healScale: hs },
+        onStart({ skill, unit }) {
+          const h = unit.profile?.heal || { mode: 'single' };
+          skill.spec.attack.heal = { ...h, elementHealRatio: num(h.elementHealRatio) * hs };
+        },
+      },
+    },
     install(battle, unit) {
       // module 想要留下的生命: "攻击范围内存在受到元素损伤的友方单位时，攻击速度+8"
       const as = num(tb.attack_speed);
       if (as) aura(battle, unit, 0.25, () => {
         if (battle.alliesInGrid(unit).some((a) => elemLoad(a) > 0)) battle.addBuff(unit, { key: 'agoat2:linger', mods: { aspd: as }, duration: 0.4, refresh: 'replace' });
       });
-    },
-    skill: {
-      kind: 'duration',
-      heal: true,
-      targeting: { rangeGrid: WHOLE_FIELD, maxTargets: shots },
-      attack: { healScale: hs },
-      onStart({ skill, unit }) {
-        const h = unit.profile?.heal || { mode: 'single' };
-        skill.spec.attack.heal = { ...h, elementHealRatio: num(h.elementHealRatio) * hs };
-      },
     },
     talents: [
       { install(battle, unit) { // S3: 5 shots, different targets first

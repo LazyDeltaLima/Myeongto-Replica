@@ -18,8 +18,10 @@ export default {
     const tb = traitBb(chess);
     const s2 = onDefaultSkill(chess);
     return {
-      skill: { kind: 'duration', mods: { defPct: num(bb.def), taunt: num(bb.taunt_level) }, attack: { noAttack: true } },
-      skills: { 'skcom_def_up[2]': { kind: 'duration', mods: { defPct: num(bb.def) } } },
+      skills: {
+        skchr_bubble_2: { kind: 'duration', mods: { defPct: num(bb.def), taunt: num(bb.taunt_level) }, attack: { noAttack: true } },
+        'skcom_def_up[2]': { kind: 'duration', mods: { defPct: num(bb.def) } },
+      },
       talents: [{ install(battle, unit) {
         onDamagedOn(battle, unit, (ctx) => {
           if (!byEnemyAttack(ctx) || !unit.alive) return;

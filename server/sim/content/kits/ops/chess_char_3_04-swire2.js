@@ -218,12 +218,14 @@ export default {
       }, { owner: unit });
     };
     return {
-      skill: { kind: 'passive' },
-      skills: altSkills(chess, d, bb, {
-        [S1]: () => ({ kind: 'passive' }), // (coins → heals: installS1)
-        // never closed in this mode: no coin burst, push or coin spending when it ends
-        [S3]: () => ({ kind: 'toggle', attack: { hits: 2 } }),
-      }),
+      skills: {
+        skchr_swire2_2: { kind: 'passive' },
+        ...altSkills(chess, d, bb, {
+          [S1]: () => ({ kind: 'passive' }), // (coins → heals: installS1)
+          // never closed in this mode: no coin burst, push or coin spending when it ends
+          [S3]: () => ({ kind: 'toggle', attack: { hits: 2 } }),
+        }),
+      },
       trait: {
         // S2: a throw due takes her attack's turn (installS2); S1: a heal cast or due does (installS1)
         ...(sel === S2 || sel == null ? { canAttack: (battle, unit) => !throwDue(battle, unit) } : {}),

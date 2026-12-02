@@ -309,7 +309,6 @@ export default {
     const b1 = skillRec(chess, S1)?.bb ?? {}, b2 = skillRec(chess, S2)?.bb ?? {}, b3 = skillRec(chess, S3)?.bb ?? {};
     const hasT2 = Object.keys(t2).length > 0 ? t2 : null;
     return {
-      skill: null,
       skills: {
         [S1]: {
           kind: 'instant', trigger: 'NEVER',

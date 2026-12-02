@@ -78,7 +78,29 @@ function nearl2(bb, chess, def) {
   // "部署时及首次被击倒时…" (the burst again)
   const standVal = num(tb.value), standAs = num(tb.attack_speed), standHp = num(tb.hp_ratio, 1);
   return {
-    skills,
+    skills: {
+      ...skills,
+      skchr_nearl2_3: {
+        kind: 'duration',
+        mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
+        ...(skillGrid ? { targeting: { rangeGrid: skillGrid } } : {}),
+        onStart({ battle, unit, skill }) {
+          const tile = bestTile(battle, freeTiles(battle, unit, N4));
+          const sword = tile ? battle.spawnToken(unit, tokId, tile[0], tile[1], { duration: skill.timeLeft }) : null;
+          unit.mem.sun = sword;
+          if (sword) battle.fx('summon', { x: sword.x, y: sword.y, id: sword.id, src: unit.id });
+          // the token kit (content/tokens.js) performs the appear burst; without it (or without a free tile) do it here
+          if (!sword || !sword.kit?.fromTokens) {
+            sunBurst(battle, unit, sword ? sword.tileR : unit.tileR, sword ? sword.tileC : unit.tileC, num(bb.value), num(bb.value2));
+          }
+        },
+        onEnd({ battle, unit }) {
+          const s = unit.mem.sun;
+          unit.mem.sun = null;
+          if (s && s.alive) battle.retreat(s, { reason: 'expired', permanent: true });
+        },
+      },
+    },
     install(battle, unit) {
       if (sid === 'skchr_nearl2_2') lastOps.map = ensureDeployTracker(battle);
       if (standVal > 0) {
@@ -95,26 +117,6 @@ function nearl2(bb, chess, def) {
       }
     },
     trait: num(tb.atk_scale, 1) > 1 ? { dmgMul: (b, u, t) => (t.blockedBy ? num(tb.atk_scale, 1) : 1) } : null,
-    skill: {
-      kind: 'duration',
-      mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
-      ...(skillGrid ? { targeting: { rangeGrid: skillGrid } } : {}),
-      onStart({ battle, unit, skill }) {
-        const tile = bestTile(battle, freeTiles(battle, unit, N4));
-        const sword = tile ? battle.spawnToken(unit, tokId, tile[0], tile[1], { duration: skill.timeLeft }) : null;
-        unit.mem.sun = sword;
-        if (sword) battle.fx('summon', { x: sword.x, y: sword.y, id: sword.id, src: unit.id });
-        // the token kit (content/tokens.js) performs the appear burst; without it (or without a free tile) do it here
-        if (!sword || !sword.kit?.fromTokens) {
-          sunBurst(battle, unit, sword ? sword.tileR : unit.tileR, sword ? sword.tileC : unit.tileC, num(bb.value), num(bb.value2));
-        }
-      },
-      onEnd({ battle, unit }) {
-        const s = unit.mem.sun;
-        unit.mem.sun = null;
-        if (s && s.alive) battle.retreat(s, { reason: 'expired', permanent: true });
-      },
-    },
     talents: [
       { install(battle, unit) { // S3: attacks on units blocked by her or 耀阳 deal true damage
         if (!isDef) return;

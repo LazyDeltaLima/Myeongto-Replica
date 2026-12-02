@@ -17,48 +17,50 @@ export default {
     const extra = num(bb.atk_scale, 1);
     const moduleArts = num(tb.atk_scale_m, 0);
     const skillGrid = copyGrid(d.skill?.rangeGrid);
-    /** @type {KitSpec & { skill: KitSkill }} */
+    /** @type {KitSpec & { skills: Record<string, KitSkill> }} */
     const kit = {
-      skill: {
-        kind: 'duration',
-        attack: { dmgType: 'arts', atkScale: num(bb['attack@atk_scale'], 1) },
-        onAttack({ battle, unit }) {
-          // "周围8格友方单位阻挡的所有敌人": the 8 tiles around her (her own tile is not one of them — the talent
-          // says "自身与周围8格" when it means both)
-          const seen = new Set();
-          for (const a of battle.allyUnits) {
-            if (a === unit || !alive(a) || a.kind === 'device' || !a.blocking.length) continue;
-            if (Math.abs(a.tileR - unit.tileR) > 1 || Math.abs(a.tileC - unit.tileC) > 1) continue;
-            for (const e of a.blocking) {
-              if (!e.alive || seen.has(e)) continue;
-              seen.add(e);
-              battle.dealDamage(unit, e, { amount: unit.s.atk * extra, type: 'arts', isSkill: true, tags: ['skill', 'melee', 'ayerBlade'] });
-              fx(battle, 'strike', e, { src: unit.id, skill: 'ayer_2' });
+      skills: {
+        skchr_ayer_2: {
+          kind: 'duration',
+          attack: { dmgType: 'arts', atkScale: num(bb['attack@atk_scale'], 1) },
+          onAttack({ battle, unit }) {
+            // "周围8格友方单位阻挡的所有敌人": the 8 tiles around her (her own tile is not one of them — the talent
+            // says "自身与周围8格" when it means both)
+            const seen = new Set();
+            for (const a of battle.allyUnits) {
+              if (a === unit || !alive(a) || a.kind === 'device' || !a.blocking.length) continue;
+              if (Math.abs(a.tileR - unit.tileR) > 1 || Math.abs(a.tileC - unit.tileC) > 1) continue;
+              for (const e of a.blocking) {
+                if (!e.alive || seen.has(e)) continue;
+                seen.add(e);
+                battle.dealDamage(unit, e, { amount: unit.s.atk * extra, type: 'arts', isSkill: true, tags: ['skill', 'melee', 'ayerBlade'] });
+                fx(battle, 'strike', e, { src: unit.id, skill: 'ayer_2' });
+              }
             }
-          }
+          },
         },
-      },
-      // S1 多导向散射弹丸: next attack hits up to max_target enemies in range for atk_scale arts + 停顿
-      skills: altSkills(chess, d, bb, {
-        skchr_ayer_1: (s) => {
-          const slug = num(s.bb.sluggish, 0);
-          return {
-            kind: instantKindOf(s),
-            targeting: { maxTargets: Math.max(1, Math.floor(num(s.bb.max_target, 1))) },
-            attack: {
-              dmgType: 'arts', atkScale: num(s.bb.atk_scale, 1),
-              onEachHit({ battle, unit, target }) {
-                if (slug > 0 && target && target.alive && target.side === 'enemy') battle.applyStatus(target, 'sluggish', { duration: slug, source: unit });
+        // S1 多导向散射弹丸: next attack hits up to max_target enemies in range for atk_scale arts + 停顿
+        ...altSkills(chess, d, bb, {
+          skchr_ayer_1: (s) => {
+            const slug = num(s.bb.sluggish, 0);
+            return {
+              kind: instantKindOf(s),
+              targeting: { maxTargets: Math.max(1, Math.floor(num(s.bb.max_target, 1))) },
+              attack: {
+                dmgType: 'arts', atkScale: num(s.bb.atk_scale, 1),
+                onEachHit({ battle, unit, target }) {
+                  if (slug > 0 && target && target.alive && target.side === 'enemy') battle.applyStatus(target, 'sluggish', { duration: slug, source: unit });
+                },
               },
-            },
-          };
-        },
-      }),
+            };
+          },
+        }),
+      },
       talents: [{ install(battle, unit) {
         aura(battle, unit, { key: 'talent:ayer_aspd', side: 'ally', tiles: () => gridKeys(tGrid, unit), filter: (a) => a.kind === 'op', mods: { aspd: num(t0.attack_speed) } });
       } }],
     };
-    if (skillGrid) kit.skill.targeting = { rangeGrid: skillGrid };
+    if (skillGrid) kit.skills.skchr_ayer_2.targeting = { rangeGrid: skillGrid };
     // 精锐 module LOR-X: "攻击附带10%攻击力的法术伤害"
     if (moduleArts > 0) {
       kit.trait = { afterHit: (battle, unit, target) => {

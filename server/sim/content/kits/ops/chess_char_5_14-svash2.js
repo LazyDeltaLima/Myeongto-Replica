@@ -130,17 +130,17 @@ export default {
             for (const e of enemiesInGrid(battle, unit, grid, 0, { ignoreStealth: true })) battle.applyStatus(e, 'reveal', { duration: AURA_DUR, source: unit });
           },
         }),
+        skchr_svash2_2: () => ({
+          kind: 'charges', // DEFAULT (data): cast right before an attack on an enemy in his initial (melee) range
+          onStrike({ battle, unit }) {   // (`_selectTargetTiming` 1)
+            slash(battle, unit, unit.s.atk);
+            // cost cut: nearest to the eye, right side guard/caster/sniper preferred
+            const { left, pick } = waitingArea(battle, unit);
+            cutCost(pick, num(bb.cost));
+            for (const a of left) a.mem.svashCasts = Math.min(maxStacks, num(a.mem.svashCasts) + 1);
+          },
+        }),
       }),
-      skill: {
-        kind: 'charges', // DEFAULT (data): cast right before an attack on an enemy in his initial (melee) range
-        onStrike({ battle, unit }) {   // (`_selectTargetTiming` 1)
-          slash(battle, unit, unit.s.atk);
-          // cost cut: nearest to the eye, right side guard/caster/sniper preferred
-          const { left, pick } = waitingArea(battle, unit);
-          cutCost(pick, num(bb.cost));
-          for (const a of left) a.mem.svashCasts = Math.min(maxStacks, num(a.mem.svashCasts) + 1);
-        },
-      },
       talents: [
         { install(battle, unit) { // 开放性开局
           const sp = num(t0.sp), mul = num(t0.respawn_time, 1);

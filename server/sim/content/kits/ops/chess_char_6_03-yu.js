@@ -82,7 +82,35 @@ function yu(bb, chess, def) {
     },
   };
   return {
-    skills,
+    skills: {
+      ...skills,
+      skchr_yu_3: {
+        kind: 'duration',
+        // skchr_yu_3 is the sequence CastAnimation (Skill_3_Begin) → Aura: no attack before the clip ends; yu_s_3[switch_mode], on the
+        // skill from its start, ends the Aura as its `duration` ends, so that time runs from the cast
+        castHolds: true,
+        mods: { hpPct: num(bb.max_hp), atkPct: num(bb.atk), defPct: num(bb.def) },
+        // the wall runs through his tile perpendicular to his direction (RIGHT / LEFT: his column; UP / DOWN: his row —
+        // it turns with the deploy direction like a range) [ASSUMED orientation for UP / DOWN]
+        // Its picture comes as the cast starts (CastAnimation's yu_s_3[effect], ON_CAST_START) ...
+        onStart({ battle, unit }) {
+          const vertical = unit.fwd[0] === 0;
+          battle.fx('firewall', { x: unit.tileC, y: unit.tileR, id: unit.id, dir: unit.dir, axis: vertical ? 'col' : 'row' });
+        },
+        // ... and what it does as the clip ends: Aura is the sequence's next ability
+        onCastEnd({ unit }) {
+          unit.mem.yuS3Mode = true;
+          const vertical = unit.fwd[0] === 0;
+          // `front`: the line enemy shots are stopped on — the official Aura/EnemyAura strip (`_isHorizontalInfinite`,
+          // `_horizonOffsetFront` 0.5, `_horizonSize` 0.3) runs along his tile's front edge, so a shot at him is stopped too
+          unit.mem.yuWall = vertical ? { axis: 'x', v: unit.tileC, front: unit.tileC + unit.fwd[1] * 0.5 }
+            : { axis: 'y', v: unit.tileR, front: unit.tileR + unit.fwd[0] * 0.5 };
+        },
+        // (... `yu_s_3[mode_restart]` is `BuffDuringCastingFixed`: its finish switches the mode, a stun in the clip too. The wall is lost then: Aura never comes)
+        onCastCut({ unit }) { unit.mem.yuS3Mode = true; },
+        onEnd({ unit }) { unit.mem.yuWall = null; unit.mem.yuS3Mode = false; },
+      },
+    },
     install(battle, unit) {
       if (sid !== 'skchr_yu_1') return;
       // 被动效果：自身更容易受到敌人攻击 (while this skill is carried)
@@ -94,32 +122,6 @@ function yu(bb, chess, def) {
         if (ctx.target !== unit || !unit.skill?.active || !byEnemyAttack(ctx) || !s.alive) return;
         elementDmg(battle, unit, s, 'burn', unit.s.atk * num(bb.ep_damage_ratio), ['skill'], 'yu_s_1[inverse_damage]');
       }, { owner: unit });
-    },
-    skill: {
-      kind: 'duration',
-      // skchr_yu_3 is the sequence CastAnimation (Skill_3_Begin) → Aura: no attack before the clip ends; yu_s_3[switch_mode], on the
-      // skill from its start, ends the Aura as its `duration` ends, so that time runs from the cast
-      castHolds: true,
-      mods: { hpPct: num(bb.max_hp), atkPct: num(bb.atk), defPct: num(bb.def) },
-      // the wall runs through his tile perpendicular to his direction (RIGHT / LEFT: his column; UP / DOWN: his row —
-      // it turns with the deploy direction like a range) [ASSUMED orientation for UP / DOWN]
-      // Its picture comes as the cast starts (CastAnimation's yu_s_3[effect], ON_CAST_START) ...
-      onStart({ battle, unit }) {
-        const vertical = unit.fwd[0] === 0;
-        battle.fx('firewall', { x: unit.tileC, y: unit.tileR, id: unit.id, dir: unit.dir, axis: vertical ? 'col' : 'row' });
-      },
-      // ... and what it does as the clip ends: Aura is the sequence's next ability
-      onCastEnd({ unit }) {
-        unit.mem.yuS3Mode = true;
-        const vertical = unit.fwd[0] === 0;
-        // `front`: the line enemy shots are stopped on — the official Aura/EnemyAura strip (`_isHorizontalInfinite`,
-        // `_horizonOffsetFront` 0.5, `_horizonSize` 0.3) runs along his tile's front edge, so a shot at him is stopped too
-        unit.mem.yuWall = vertical ? { axis: 'x', v: unit.tileC, front: unit.tileC + unit.fwd[1] * 0.5 }
-          : { axis: 'y', v: unit.tileR, front: unit.tileR + unit.fwd[0] * 0.5 };
-      },
-      // (... `yu_s_3[mode_restart]` is `BuffDuringCastingFixed`: its finish switches the mode, a stun in the clip too. The wall is lost then: Aura never comes)
-      onCastCut({ unit }) { unit.mem.yuS3Mode = true; },
-      onEnd({ unit }) { unit.mem.yuWall = null; unit.mem.yuS3Mode = false; },
     },
     talents: [
       { install(battle, unit) { // 礼尚往来: 庇护 while blocking + DoT on blocked enemies

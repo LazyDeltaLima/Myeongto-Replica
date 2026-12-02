@@ -16,17 +16,19 @@ export default {
     const tb = traitBb(chess);
     const rad = num(bb['attack@range_radius'], 0.9), sc = num(bb['attack@aoe_atk_scale']);
     return {
-      skill: {
-        kind: 'duration', mods: { atkPct: num(bb.atk) },
-        onAttack({ battle, unit }) {
-          if (!(sc > 0)) return;
-          for (const a of alliesInGridOf(battle, unit)) {
-            if (a === unit || a.kind !== 'op') continue;
-            battle.fx('sonic', { x: a.x, y: a.y, radius: rad, id: unit.id });
-            for (const e of battle.foesInRadius(a.x, a.y, rad)) {
-              if (!e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: unit.s.atk * sc, type: 'arts', isSkill: true, isSplash: true, tags: ['sonic'] });
+      skills: {
+        skchr_akkord_2: {
+          kind: 'duration', mods: { atkPct: num(bb.atk) },
+          onAttack({ battle, unit }) {
+            if (!(sc > 0)) return;
+            for (const a of alliesInGridOf(battle, unit)) {
+              if (a === unit || a.kind !== 'op') continue;
+              battle.fx('sonic', { x: a.x, y: a.y, radius: rad, id: unit.id });
+              for (const e of battle.foesInRadius(a.x, a.y, rad)) {
+                if (!e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: unit.s.atk * sc, type: 'arts', isSkill: true, isSplash: true, tags: ['sonic'] });
+              }
             }
-          }
+          },
         },
       },
       talents: [{ install(battle, unit) {

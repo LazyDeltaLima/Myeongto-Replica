@@ -130,11 +130,13 @@ export default withDefaults({
       onEnd({ unit }) { unit.mem.texasNoRecast = false; stopRelease(unit); },
     };
     return {
-      skill,
-      skills: alt(def, {
-        skchr_texas2_1: () => skill,
-        skchr_texas2_2: () => skill,
-      }),
+      skills: {
+        skchr_texas2_3: skill,
+        ...alt(def, {
+          skchr_texas2_1: () => skill,
+          skchr_texas2_2: () => skill,
+        }),
+      },
       // S2: 攻击变为二连击 while the passive lasts
       trait: S2 ? { hitsFn: (b, u) => (u.skill?.active ? 2 : 1) } : undefined,
       talents: [

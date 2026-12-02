@@ -25,26 +25,28 @@ export default {
     const still = (/** @type {Unit} */ e) => !!(e.blockedBy || e.s.flags.stun || e.s.flags.noMove || !e.moving);
     const extra = num(tb.extra_add, 0);
     return {
-      skill: {
-        kind: charges > 1 ? 'charges' : 'instant',
-        // at the first OnAttack frame of the clip its ThreePartOneshotAnimation plays (Skill_2_Begin + Skill_2_Loop), the target taken then
-        onStrike({ battle, unit }) {
-          const t = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0] ?? null;
-          if (!t) return;
-          battle.addProjectile({
-            from: unit, target: t, speed: 16, visual: 'arrow', source: unit,
-            onHit: (/** @type {{ target: Unit | null }} */ { target }) => {
-              if (!target || !target.alive) return;
-              const sc = still(target) ? s2 : s1;
-              for (let i = 0; i < shots && target.alive; i++) battle.dealDamage(unit, target, { amount: unit.s.atk * sc, type: 'phys', isSkill: true, tags: ['skill', 'snhunt'] });
-            },
-          });
-          fx(battle, 'volley', unit, { target: t.id, skill: 'snhunt_2' });
+      skills: {
+        skchr_snhunt_2: {
+          kind: charges > 1 ? 'charges' : 'instant',
+          // at the first OnAttack frame of the clip its ThreePartOneshotAnimation plays (Skill_2_Begin + Skill_2_Loop), the target taken then
+          onStrike({ battle, unit }) {
+            const t = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0] ?? null;
+            if (!t) return;
+            battle.addProjectile({
+              from: unit, target: t, speed: 16, visual: 'arrow', source: unit,
+              onHit: (/** @type {{ target: Unit | null }} */ { target }) => {
+                if (!target || !target.alive) return;
+                const sc = still(target) ? s2 : s1;
+                for (let i = 0; i < shots && target.alive; i++) battle.dealDamage(unit, target, { amount: unit.s.atk * sc, type: 'phys', isSkill: true, tags: ['skill', 'snhunt'] });
+              },
+            });
+            fx(battle, 'volley', unit, { target: t.id, skill: 'snhunt_2' });
+          },
         },
+        ...altSkills(chess, d, bb, {
+          skchr_snhunt_1: (s) => ({ kind: instantKindOf(s), attack: { atkScale: num(s.bb.atk_scale, 1) } }),
+        }),
       },
-      skills: altSkills(chess, d, bb, {
-        skchr_snhunt_1: (s) => ({ kind: instantKindOf(s), attack: { atkScale: num(s.bb.atk_scale, 1) } }),
-      }),
       talents: [{ install(battle, unit) {
         battle.on('skillStart', (ctx) => {
           if (ctx.unit !== unit) return;

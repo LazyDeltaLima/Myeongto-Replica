@@ -47,18 +47,18 @@ export default {
       skills: lazySkills({
         skchr_aglina_1: () => ({ kind: 'duration', mods: mods({ atkPct: num(bb.atk) }) }),
         skchr_aglina_2: () => ({ kind: 'duration', mods: mods({ batPct: ratioBat(bb.base_attack_time) }), attack: { atkScale: num(bb.damage_scale, 1) } }),
+        skchr_aglina_3: () => ({
+          kind: 'duration',
+          mods: mods({ atkPct: num(bb.atk) }),
+          targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
+          attack: { maxTargets: Math.max(1, num(bb['attack@max_target'], 1)) },
+          onStart({ battle, unit }) { unit.mem.aglAcc = 0; weightless(battle, unit); battle.fx('weightless', { x: unit.x, y: unit.y, id: unit.id }); },
+          onTick({ battle, unit, dt }) { unit.mem.aglAcc += dt; if (unit.mem.aglAcc >= AURA_IV) { unit.mem.aglAcc = 0; weightless(battle, unit); } },
+          onEnd({ battle, unit }) {
+            for (const e of battle.enemies) { const b = /** @type {BuffRec | null} */ (e.findBuff('aglina:weightless')); if (b && b.data.src === unit) battle.removeBuff(e, b); }
+          },
+        }),
       }),
-      skill: {
-        kind: 'duration',
-        mods: mods({ atkPct: num(bb.atk) }),
-        targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
-        attack: { maxTargets: Math.max(1, num(bb['attack@max_target'], 1)) },
-        onStart({ battle, unit }) { unit.mem.aglAcc = 0; weightless(battle, unit); battle.fx('weightless', { x: unit.x, y: unit.y, id: unit.id }); },
-        onTick({ battle, unit, dt }) { unit.mem.aglAcc += dt; if (unit.mem.aglAcc >= AURA_IV) { unit.mem.aglAcc = 0; weightless(battle, unit); } },
-        onEnd({ battle, unit }) {
-          for (const e of battle.enemies) { const b = /** @type {BuffRec | null} */ (e.findBuff('aglina:weightless')); if (b && b.data.src === unit) battle.removeBuff(e, b); }
-        },
-      },
       trait: sid === 'skchr_aglina_1' ? undefined : { noAttackUnlessSkill: true },
       install(battle, unit) { enemySpUp(battle, unit, 'aglina:module', num(tm.sp_recovery_per_sec)); },
       talents: [

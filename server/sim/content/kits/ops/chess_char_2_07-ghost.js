@@ -15,19 +15,21 @@ export default {
     const t = talentBb(chess, 0);
     const tb = traitBb(chess);
     return {
-      skill: {
-        kind: 'duration', mods: { atkPct: num(bb.atk) },
-        onStart({ battle, unit }) {
-          if (unit.mem.undying) battle.off(unit.mem.undying);
-          unit.mem.undying = battle.on('fatal', (c) => { if (c.unit === unit && unit.skill?.active) c.prevented = true; }, { owner: unit, priority: 10 });
+      skills: {
+        skchr_ghost_2: {
+          kind: 'duration', mods: { atkPct: num(bb.atk) },
+          onStart({ battle, unit }) {
+            if (unit.mem.undying) battle.off(unit.mem.undying);
+            unit.mem.undying = battle.on('fatal', (c) => { if (c.unit === unit && unit.skill?.active) c.prevented = true; }, { owner: unit, priority: 10 });
+          },
+          onEnd({ battle, unit, reason }) {
+            if (unit.mem.undying) battle.off(unit.mem.undying);
+            unit.mem.undying = null;
+            if (reason !== 'death' && unit.alive && num(bb.stun) > 0) battle.applyStatus(unit, 'stun', { duration: num(bb.stun), source: unit });
+          },
         },
-        onEnd({ battle, unit, reason }) {
-          if (unit.mem.undying) battle.off(unit.mem.undying);
-          unit.mem.undying = null;
-          if (reason !== 'death' && unit.alive && num(bb.stun) > 0) battle.applyStatus(unit, 'stun', { duration: num(bb.stun), source: unit });
-        },
+        'skcom_atk_up[3]': { kind: 'duration', mods: { atkPct: num(bb.atk) } },
       },
-      skills: { 'skcom_atk_up[3]': { kind: 'duration', mods: { atkPct: num(bb.atk) } } },
       talents: [{ install(battle, unit) {
         statBuff(battle, unit, 'talent:ghost', { hpPct: num(t.max_hp), hpRegenRatio: num(t.hp_recovery_per_sec_by_max_hp_ratio) });
         if (num(tb.atk_scale, 1) !== 1) onHitBy(battle, unit, ({ target, dmg }) => { if (dmg.isAttack && target.blockedBy) dmg.amount *= num(tb.atk_scale, 1); });

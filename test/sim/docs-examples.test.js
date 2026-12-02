@@ -24,7 +24,7 @@ test('SIM.md §10: 隐现 S2 fires 14 shots then ends', () => {
 
 test('SIM.md example 1: ammo sniper kit with talent (+2 ammo after 20 s)', () => {
   const kit = (bb, chess, def) => ({
-    skill: { kind: 'ammo', ammo: bb['attack@trigger_time'], mods: { atkPct: bb.atk, batPct: bb.base_attack_time, taunt: -1 }, targeting: { priority: 'ranged' } },
+    skills: { skchr_inside_2: { kind: 'ammo', ammo: bb['attack@trigger_time'], mods: { atkPct: bb.atk, batPct: bb.base_attack_time, taunt: -1 }, targeting: { priority: 'ranged' } } },
     talents: [{ install(battle, unit) {
       const t = def.talents[0].bb;
       battle.on('skillStart', ({ unit: u, skill }) => { if (u === unit && battle.time - unit.deployedAt >= t.duration) skill.ammoLeft += t.self_ammo; }, { owner: unit });
@@ -45,11 +45,11 @@ test('SIM.md example 1: ammo sniper kit with talent (+2 ammo after 20 s)', () =>
 
 test('SIM.md example 2: 幽灵鲨 undying during the skill, self-stun afterwards', () => {
   const kit = (bb) => ({
-    skill: {
+    skills: { skchr_ghost_2: {
       kind: 'duration', mods: { atkPct: bb.atk },
       onStart({ battle, unit }) { unit.mem.undying = battle.on('fatal', (c) => { if (c.unit === unit) c.prevented = true; }, { owner: unit }); },
       onEnd({ battle, unit, reason }) { battle.off(unit.mem.undying); if (reason !== 'death') battle.applyStatus(unit, 'stun', { duration: bb.stun, source: unit }); },
-    },
+    } },
   });
   const h = makeBattle({
     defs: { enemies: { enemy_dummy: dummy() } }, kits: { chess_char_2_07_a: kit },
@@ -69,10 +69,10 @@ test('SIM.md example 2: 幽灵鲨 undying during the skill, self-stun afterwards
 
 test('SIM.md example 5: 赫默 brings her placed medical drone onto its tile; it expires after 10 s', () => {
   const kit = (bb) => ({
-    skill: {
+    skills: { skchr_silent_2: {
       kind: 'instant', heal: true,
       onStart({ battle, unit }) { releaseSkillSummon(battle, unit, 'token_10000_silent_healrb', { cap: bb.cnt }); },
-    },
+    } },
   });
   const h = makeBattle({
     defs: { chess: { t_guard: chessRec({ id: 't_guard', profession: 'WARRIOR', skill: null, stats: { atk: 0, maxHp: 1e5 } }) } },
@@ -96,12 +96,12 @@ test('SIM.md example 5: 赫默 brings her placed medical drone onto its tile; it
 
 test('SIM.md example 6: 古米 备用军粮 — an AUTO heal skill cast by an injured ally of its range (no enemy), the next attack is the heal', () => {
   const kit = (bb, chess, def) => ({
-    skill: {
+    skills: { skchr_sunbr_1: {
       kind: 'instant', heal: true,
       trigger: { rule: 'SKILL_RANGE', grid: def.skill.rangeGrid, allies: true },
       targeting: { rangeGrid: def.skill.rangeGrid },
       attack: { dmgType: 'heal', heal: { mode: 'single' }, healScale: bb.heal_scale },
-    },
+    } },
   });
   const h = makeBattle({
     defs: { chess: { t_ally: chessRec({ id: 't_ally', skill: null, stats: { maxHp: 10000, atk: 0 } }) } },

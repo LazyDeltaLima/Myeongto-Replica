@@ -24,39 +24,62 @@ export default withDefaults({
     const S3 = isSel(def, 'skchr_gnosis_3');
     const frozen = (/** @type {Unit} */ e) => !!e.findBuff('freeze');
     return {
-      skills: alt(def, {
-        skchr_gnosis_1: () => ({ kind: instantKind(def), attack: { atkScale: num(bb.atk_scale, 1.35), hits: 2 } }),
-        skchr_gnosis_3: () => ({
-          kind: 'duration',
-          mods: { aspd: num(bb.attack_speed) },
-          targeting: { maxTargets: Math.max(1, Math.floor(num(bb.max_target, 2))) },
-          onStart({ battle, unit }) { unit.mem.hypothermia = new Set(); battle.fx('coldWind', { x: unit.x, y: unit.y, id: unit.id }); },
-          onTick({ battle, unit, skill }) {
-            const H = unit.mem.hypothermia;
-            if (!H) return;
-            // 范围内所有敌人的冻结延长至技能结束
-            for (const e of enemiesOnRange(battle, unit)) {
-              const f = /** @type {BuffRec | null} */ (e.findBuff('freeze'));
-              if (!f) continue;
-              H.add(e.id);
-              if (f.timeLeft < skill.timeLeft) { f.timeLeft = skill.timeLeft; f.duration = Math.max(f.duration, skill.timeLeft); }
-            }
-          },
-          onEnd({ battle, unit, reason }) {
-            const H = unit.mem.hypothermia;
-            unit.mem.hypothermia = null;
-            if (!H || reason === 'death' || !unit.alive) return;
-            // 技能结束时对所有冻结的敌人造成N%的法术伤害并结束冻结 (the frozen enemies of her range)
-            const list = enemiesOnRange(battle, unit).filter(frozen);
-            for (const id of H) { const e = battle.unitById(id); if (e && e.alive && frozen(e) && !list.includes(e)) list.push(e); }
-            for (const e of list) {
-              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 3), type: 'arts', isSkill: true, tags: ['skill', 'shatter'] });
-              if (e.alive) battle.removeStatus(e, 'freeze');
-            }
-            battle.fx('iceSpike', { x: unit.x, y: unit.y, id: unit.id, n: list.length });
-          },
+      skills: {
+        ...alt(def, {
+          skchr_gnosis_1: () => ({ kind: instantKind(def), attack: { atkScale: num(bb.atk_scale, 1.35), hits: 2 } }),
+          skchr_gnosis_3: () => ({
+            kind: 'duration',
+            mods: { aspd: num(bb.attack_speed) },
+            targeting: { maxTargets: Math.max(1, Math.floor(num(bb.max_target, 2))) },
+            onStart({ battle, unit }) { unit.mem.hypothermia = new Set(); battle.fx('coldWind', { x: unit.x, y: unit.y, id: unit.id }); },
+            onTick({ battle, unit, skill }) {
+              const H = unit.mem.hypothermia;
+              if (!H) return;
+              // 范围内所有敌人的冻结延长至技能结束
+              for (const e of enemiesOnRange(battle, unit)) {
+                const f = /** @type {BuffRec | null} */ (e.findBuff('freeze'));
+                if (!f) continue;
+                H.add(e.id);
+                if (f.timeLeft < skill.timeLeft) { f.timeLeft = skill.timeLeft; f.duration = Math.max(f.duration, skill.timeLeft); }
+              }
+            },
+            onEnd({ battle, unit, reason }) {
+              const H = unit.mem.hypothermia;
+              unit.mem.hypothermia = null;
+              if (!H || reason === 'death' || !unit.alive) return;
+              // 技能结束时对所有冻结的敌人造成N%的法术伤害并结束冻结 (the frozen enemies of her range)
+              const list = enemiesOnRange(battle, unit).filter(frozen);
+              for (const id of H) { const e = battle.unitById(id); if (e && e.alive && frozen(e) && !list.includes(e)) list.push(e); }
+              for (const e of list) {
+                battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 3), type: 'arts', isSkill: true, tags: ['skill', 'shatter'] });
+                if (e.alive) battle.removeStatus(e, 'freeze');
+              }
+              battle.fx('iceSpike', { x: unit.x, y: unit.y, id: unit.id, n: list.length });
+            },
+          }),
         }),
-      }),
+        skchr_gnosis_2: {
+          kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
+          // a cast with every charge stored is the charged mode S2+ (charpack Skill_2→Skill_3): its clip (render)
+          castVariant: ({ skill }) => (skill.maxCharges > 1 && skill.castCharges >= skill.maxCharges ? 'charged' : null),
+          onStart({ battle, unit, skill }) {   // (`_selectTargetTiming` 0)
+            // cast with every charge stored (gnosis_s_2_enhance_judge: CompareCharSkillAvailableCnt ≥ 2 before its
+            // ClearCharacterSp empties the bar — data cast.spClear, skills.js _spend)
+            skill.castPick = { charged: skill.maxCharges > 1 && skill.castCharges >= skill.maxCharges, foes: targetsInRange(battle, unit) };
+          },
+          onStrike({ battle, unit, skill }) {
+            const { charged, foes } = skill.castPick;
+            for (const e of foes) {
+              if (!e.alive) continue;
+              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.3), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
+              if (!e.alive) continue;
+              battle.applyStatus(e, 'cold', { duration: num(bb.cold, 2.5), source: unit });
+              if (charged && e.alive) battle.applyStatus(e, 'cold', { duration: num(bb.cold, 2.5), source: unit });
+            }
+            battle.fx('frostNova', { x: unit.x, y: unit.y, id: unit.id, charged });
+          },
+        },
+      },
       install(battle, unit) {
         if (S3) {
           // 优先攻击未冻结的单位 (while S3 runs)
@@ -91,27 +114,6 @@ export default withDefaults({
             battle.fx('charges', { x: unit.x, y: unit.y, id: unit.id, n });
           });
         }
-      },
-      skill: {
-        kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
-        // a cast with every charge stored is the charged mode S2+ (charpack Skill_2→Skill_3): its clip (render)
-        castVariant: ({ skill }) => (skill.maxCharges > 1 && skill.castCharges >= skill.maxCharges ? 'charged' : null),
-        onStart({ battle, unit, skill }) {   // (`_selectTargetTiming` 0)
-          // cast with every charge stored (gnosis_s_2_enhance_judge: CompareCharSkillAvailableCnt ≥ 2 before its
-          // ClearCharacterSp empties the bar — data cast.spClear, skills.js _spend)
-          skill.castPick = { charged: skill.maxCharges > 1 && skill.castCharges >= skill.maxCharges, foes: targetsInRange(battle, unit) };
-        },
-        onStrike({ battle, unit, skill }) {
-          const { charged, foes } = skill.castPick;
-          for (const e of foes) {
-            if (!e.alive) continue;
-            battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.3), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
-            if (!e.alive) continue;
-            battle.applyStatus(e, 'cold', { duration: num(bb.cold, 2.5), source: unit });
-            if (charged && e.alive) battle.applyStatus(e, 'cold', { duration: num(bb.cold, 2.5), source: unit });
-          }
-          battle.fx('frostNova', { x: unit.x, y: unit.y, id: unit.id, charged });
-        },
       },
       talents: [
         { install(battle, unit) { // 坚冰: attacks chill 1 s; cold enemies in range fragile 25 %, frozen 50 %

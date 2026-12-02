@@ -227,24 +227,26 @@ function sbell2(bb, chess, def) {
     },
   };
   return {
-    skills,
-    skill: {
-      kind: 'duration',
-      mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed), resIgnoreFlat: num(bb.magic_resist_penetrate_fixed) },
-      ...(skillGrid ? { targeting: { rangeGrid: skillGrid } } : {}),
-      attack: { atkScale: num(bb['attack@atk_scale_s3'], 1) },
-      onStart({ battle, unit }) { // 立即诱导攻击范围内的所有敌人至自身周围的可达地面，持续 attract_time 秒
-        const dur = num(bb.attract_time);
-        if (!(dur > 0)) return;
-        let n = 0;
-        // 诱导 = the engine `attract` status: unblockable, walked (own speed, grid path) to the point, then its route
-        // resumes; it runs its full time even if she falls meanwhile
-        for (const e of enemiesIn(battle, unit)) {
-          if (e.isFlying || e.isBoss || !e.alive) continue;
-          const goal = lureGoal(battle, unit, e);
-          if (goal && battle.applyStatus(e, 'attract', { duration: dur, source: unit, point: goal })) n++;
-        }
-        battle.fx('lure', { x: unit.x, y: unit.y, id: unit.id, n });
+    skills: {
+      ...skills,
+      skchr_sbell2_3: {
+        kind: 'duration',
+        mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed), resIgnoreFlat: num(bb.magic_resist_penetrate_fixed) },
+        ...(skillGrid ? { targeting: { rangeGrid: skillGrid } } : {}),
+        attack: { atkScale: num(bb['attack@atk_scale_s3'], 1) },
+        onStart({ battle, unit }) { // 立即诱导攻击范围内的所有敌人至自身周围的可达地面，持续 attract_time 秒
+          const dur = num(bb.attract_time);
+          if (!(dur > 0)) return;
+          let n = 0;
+          // 诱导 = the engine `attract` status: unblockable, walked (own speed, grid path) to the point, then its route
+          // resumes; it runs its full time even if she falls meanwhile
+          for (const e of enemiesIn(battle, unit)) {
+            if (e.isFlying || e.isBoss || !e.alive) continue;
+            const goal = lureGoal(battle, unit, e);
+            if (goal && battle.applyStatus(e, 'attract', { duration: dur, source: unit, point: goal })) n++;
+          }
+          battle.fx('lure', { x: unit.x, y: unit.y, id: unit.id, n });
+        },
       },
     },
     talents,

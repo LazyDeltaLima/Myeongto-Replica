@@ -18,8 +18,8 @@
 // 'shield', 'shieldBreak', 'camouflage', 'explode'.
 //
 // Operator loadouts (DESIGN §16): the kit is built for the SELECTED skill (`bb`, `chess.skill`, `def.skill`) and module
-// (talents / trait bb). `skill` is the default skill's spec; `skills: { [skillId]: SkillSpec }` holds every other
-// selectable skill of the visible chess, each built from its OWN record at the chess's level (skillData: Lv4 normal /
+// (talents / trait bb). `skills: { [skillId]: SkillSpec }` holds every selectable skill of the visible chess, the default
+// one written inline, the others (altSkills) each built from its OWN record at the chess's level (skillData: Lv4 normal /
 // Lv7 elite blackboard, range, charges) — the loader picks the selected one. Talents / trait / install are shared: the
 // parts that belong to one skill only (琳琅诗怀雅 bombs, 菲莱 counters, 雪猎 special bullets…) check the selected skill id.
 // Triggers come from the data record of each skill (skills[i].trigger: tools/build-data.mjs resolveTrigger — the official

@@ -158,7 +158,53 @@ function mlyss(bb, chess, def) {
   };
 
   return {
-    skills,
+    skills: {
+      ...skills,
+      skchr_mlyss_3: {
+        kind: 'duration',
+        mods: { atkPct: num(bb.atk) },
+        onStart({ battle, unit, skill }) {
+          battle.addDp(unit.ownerId, num(bb.cost));
+          battle.fx('dp', { x: unit.x, y: unit.y, id: unit.id, n: num(bb.cost) });
+          const S = unit.mem;
+          let ranged = false;
+          for (const t of battle.allyUnits.filter((x) => isTok(x, tokId, unit) && live(x))) {
+            buffManifold(battle, t, skill.timeLeft);
+            if (t.mem.mlyss?.ranged) ranged = true;
+          }
+          // 刷新所有流形: each ranged 流形 — not a split copy (mlyss_s_3[token_range_trigger]: `mlyss_wtrman_summon[override]`) — casts
+          // the token skill's SpawnTokenS3 on the five tiles of x-5 (`_maxNum` 5): a split copy on every free one, and a 流形 or copy
+          // already there (`_buffsToExistToken` mlyss_wtrman_[summon_refresh]) back to full HP, a copy's time from the start. Its
+          // EmitProjectileS3 only flies at those tiles (no `_atkScale`). A destroyed 流形 is not touched: only a living one casts.
+          if (ranged) {
+            const rangedOnes = battle.allyUnits.filter((x) => isTok(x, tokId, unit) && live(x) && x.mem.mlyss?.ranged && !x.mem.mlyssClone);
+            for (const t of rangedOnes) {
+              const dur = num(tokTal(t, 'steal_atk').interval, 25);
+              for (const [dr, dc] of N4) {
+                const r = t.tileR + dr, c = t.tileC + dc;
+                const there = battle.allyUnits.find((x) => isTok(x, tokId, unit) && live(x) && x.tileR === r && x.tileC === c);
+                if (there) {
+                  there.hp = there.s.maxHp;
+                  if (there.mem.mlyssClone) cloneTime(battle, there, dur);
+                  // its refill effect; `src` the casting 流形 (its own tile is one of the five: its cast effect too)
+                  battle.fx('refresh', { x: there.x, y: there.y, id: there.id, src: t.id, by: unit.id });
+                } else if (battle.grid.inRect(r, c) && !battle.isReservedTile(r, c, null, unit) && battle.grid.canStand(r, c, { ranged: true })) splitCopy(battle, unit, tokId, t, r, c, dur);
+              }
+            }
+          }
+          S.mlyssPulse = battle.every(pulseIv, () => { // melee copies: pull the 8 surrounding tiles + stun blocked units
+            if (!unit.skill?.active) return;
+            for (const t of battle.allyUnits) {
+              if (!isTok(t, tokId, unit) || !live(t) || !t.mem.mlyss || t.mem.mlyss.ranged) continue;
+              for (const e of battle.unitsInGrid(t, AROUND8, { side: 'enemy' })) pullToward(battle, t, e, num(t.def?.skill?.bb?.force));
+              for (const e of t.blocking) if (e.alive) battle.applyStatus(e, 'stun', { duration: pulseIv + 0.1, source: unit });
+              battle.fx('pulse', { x: t.x, y: t.y, id: t.id, by: unit.id });
+            }
+          }, { owner: unit, immediate: true });
+        },
+        onEnd({ unit }) { if (unit.mem.mlyssPulse) unit.mem.mlyssPulse.cancel(); unit.mem.mlyssPulse = null; },
+      },
+    },
     install(battle, unit) {
       if (sid === 'skchr_mlyss_2') {
         const regen = num(bb.hp_recovery_per_sec_by_max_hp_ratio), dr = num(bb.damage_resistance);
@@ -190,50 +236,6 @@ function mlyss(bb, chess, def) {
         if (initial || !u || u.kind !== 'op' || u.ownerId !== unit.ownerId || !isRhine(u) || !u.skill) return;
         if (battle.allyUnits.some((t) => isTok(t, tokId, unit) && live(t) && t.mem.mlyss?.from === u.id)) u.skill.gainSp(rhineSpOther, 'talent');
       }, { owner: unit });
-    },
-    skill: {
-      kind: 'duration',
-      mods: { atkPct: num(bb.atk) },
-      onStart({ battle, unit, skill }) {
-        battle.addDp(unit.ownerId, num(bb.cost));
-        battle.fx('dp', { x: unit.x, y: unit.y, id: unit.id, n: num(bb.cost) });
-        const S = unit.mem;
-        let ranged = false;
-        for (const t of battle.allyUnits.filter((x) => isTok(x, tokId, unit) && live(x))) {
-          buffManifold(battle, t, skill.timeLeft);
-          if (t.mem.mlyss?.ranged) ranged = true;
-        }
-        // 刷新所有流形: each ranged 流形 — not a split copy (mlyss_s_3[token_range_trigger]: `mlyss_wtrman_summon[override]`) — casts
-        // the token skill's SpawnTokenS3 on the five tiles of x-5 (`_maxNum` 5): a split copy on every free one, and a 流形 or copy
-        // already there (`_buffsToExistToken` mlyss_wtrman_[summon_refresh]) back to full HP, a copy's time from the start. Its
-        // EmitProjectileS3 only flies at those tiles (no `_atkScale`). A destroyed 流形 is not touched: only a living one casts.
-        if (ranged) {
-          const rangedOnes = battle.allyUnits.filter((x) => isTok(x, tokId, unit) && live(x) && x.mem.mlyss?.ranged && !x.mem.mlyssClone);
-          for (const t of rangedOnes) {
-            const dur = num(tokTal(t, 'steal_atk').interval, 25);
-            for (const [dr, dc] of N4) {
-              const r = t.tileR + dr, c = t.tileC + dc;
-              const there = battle.allyUnits.find((x) => isTok(x, tokId, unit) && live(x) && x.tileR === r && x.tileC === c);
-              if (there) {
-                there.hp = there.s.maxHp;
-                if (there.mem.mlyssClone) cloneTime(battle, there, dur);
-                // its refill effect; `src` the casting 流形 (its own tile is one of the five: its cast effect too)
-                battle.fx('refresh', { x: there.x, y: there.y, id: there.id, src: t.id, by: unit.id });
-              } else if (battle.grid.inRect(r, c) && !battle.isReservedTile(r, c, null, unit) && battle.grid.canStand(r, c, { ranged: true })) splitCopy(battle, unit, tokId, t, r, c, dur);
-            }
-          }
-        }
-        S.mlyssPulse = battle.every(pulseIv, () => { // melee copies: pull the 8 surrounding tiles + stun blocked units
-          if (!unit.skill?.active) return;
-          for (const t of battle.allyUnits) {
-            if (!isTok(t, tokId, unit) || !live(t) || !t.mem.mlyss || t.mem.mlyss.ranged) continue;
-            for (const e of battle.unitsInGrid(t, AROUND8, { side: 'enemy' })) pullToward(battle, t, e, num(t.def?.skill?.bb?.force));
-            for (const e of t.blocking) if (e.alive) battle.applyStatus(e, 'stun', { duration: pulseIv + 0.1, source: unit });
-            battle.fx('pulse', { x: t.x, y: t.y, id: t.id, by: unit.id });
-          }
-        }, { owner: unit, immediate: true });
-      },
-      onEnd({ unit }) { if (unit.mem.mlyssPulse) unit.mem.mlyssPulse.cancel(); unit.mem.mlyssPulse = null; },
     },
     talents: [
       { install(battle, unit) { // 净水即生命: 流形 copy / respawn / melee steal / ranged split

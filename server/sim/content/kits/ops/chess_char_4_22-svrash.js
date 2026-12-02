@@ -15,22 +15,24 @@ export default withDefaults({
     const tb = def.traitBb || {};
     const g = grid(def.skill?.rangeGrid);
     return {
-      skills: alt(def, {
-        skchr_svrash_1: () => ({ kind: instantKind(def), attack: { atkScale: num(bb.atk_scale, 2.05) } }),
-        skchr_svrash_2: () => ({
-          kind: 'toggle',
-          mods: { defPct: num(bb.def), hpRegenRatio: num(bb.hp_recovery_per_sec_by_max_hp_ratio) },
-          targeting: g ? { rangeGrid: g } : undefined,
-          onStart({ battle, unit }) { battle.fx('snow', { x: unit.x, y: unit.y, id: unit.id }); },
+      skills: {
+        ...alt(def, {
+          skchr_svrash_1: () => ({ kind: instantKind(def), attack: { atkScale: num(bb.atk_scale, 2.05) } }),
+          skchr_svrash_2: () => ({
+            kind: 'toggle',
+            mods: { defPct: num(bb.def), hpRegenRatio: num(bb.hp_recovery_per_sec_by_max_hp_ratio) },
+            targeting: g ? { rangeGrid: g } : undefined,
+            onStart({ battle, unit }) { battle.fx('snow', { x: unit.x, y: unit.y, id: unit.id }); },
+          }),
         }),
-      }),
-      skill: {
-        kind: 'duration',
-        mods: { defPct: num(bb.def), atkPct: num(bb.atk) },
-        targeting: { ...(g ? { rangeGrid: g } : {}), maxTargets: Math.max(1, Math.floor(num(bb['attack@max_target'], 4))) },
-        attack: { projectile: 'none', dmgMul: () => 1 },       // 视为近距离攻击: no ranged ×0.8
-        onStart({ battle, unit }) { battle.fx('truesilver', { x: unit.x, y: unit.y, id: unit.id }); },
-        onAttack({ battle, unit }) { battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id }); },
+        skchr_svrash_3: {
+          kind: 'duration',
+          mods: { defPct: num(bb.def), atkPct: num(bb.atk) },
+          targeting: { ...(g ? { rangeGrid: g } : {}), maxTargets: Math.max(1, Math.floor(num(bb['attack@max_target'], 4))) },
+          attack: { projectile: 'none', dmgMul: () => 1 },       // 视为近距离攻击: no ranged ×0.8
+          onStart({ battle, unit }) { battle.fx('truesilver', { x: unit.x, y: unit.y, id: unit.id }); },
+          onAttack({ battle, unit }) { battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id }); },
+        },
       },
       talents: [
         { install(battle, unit) { // 领袖: ATK +10 %; every unit of the team redeploys 10 % faster

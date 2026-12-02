@@ -26,29 +26,29 @@ export default {
     const t = talentBb(chess, 0);
     return {
       trait: { hits: GRAVEL_HITS, hitDmgMul: GRAVEL_HIT_DMG_MUL },
-      skill: {
-        kind: 'duration', activateOnDeploy: true, duration: num(bb.duration, 10), spCost: 0, spType: 'none', trigger: 'NEVER',
-        onStart({ battle, unit }) {
-          const total = unit.s.maxHp * num(bb.hp_ratio);
-          const dur = num(bb.duration, 10);
-          if (!(total > 0) || !(dur > 0)) return;
-          let k = 0;
-          battle.addBuff(unit, {
-            key: 'gravel:rats', shield: total, duration: dur, interval: 1, visible: true, tags: ['skill'],
-            // PRTS: "屏障最大容量每秒更新一次；受到伤害后，剩余容量根据屏障最大容量等比变化" — the capacity steps down
-            // once per second and what is left of the barrier scales with it (never a plain cap)
-            onTick: ({ unit: u, buff }) => {
-              const prev = Math.max(0, dur - k) / dur;
-              k++;
-              const next = Math.max(0, dur - k) / dur;
-              if (prev > 0 && buff.shield > 0) { buff.shield *= next / prev; u.markDirty(); }
-            },
-          });
-          battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
-        },
-        onEnd({ battle, unit }) { battle.removeBuff(unit, 'gravel:rats'); },
-      },
       skills: {
+        skchr_gravel_2: {
+          kind: 'duration', activateOnDeploy: true, duration: num(bb.duration, 10), spCost: 0, spType: 'none', trigger: 'NEVER',
+          onStart({ battle, unit }) {
+            const total = unit.s.maxHp * num(bb.hp_ratio);
+            const dur = num(bb.duration, 10);
+            if (!(total > 0) || !(dur > 0)) return;
+            let k = 0;
+            battle.addBuff(unit, {
+              key: 'gravel:rats', shield: total, duration: dur, interval: 1, visible: true, tags: ['skill'],
+              // PRTS: "屏障最大容量每秒更新一次；受到伤害后，剩余容量根据屏障最大容量等比变化" — the capacity steps down
+              // once per second and what is left of the barrier scales with it (never a plain cap)
+              onTick: ({ unit: u, buff }) => {
+                const prev = Math.max(0, dur - k) / dur;
+                k++;
+                const next = Math.max(0, dur - k) / dur;
+                if (prev > 0 && buff.shield > 0) { buff.shield *= next / prev; u.markDirty(); }
+              },
+            });
+            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
+          },
+          onEnd({ battle, unit }) { battle.removeBuff(unit, 'gravel:rats'); },
+        },
         skchr_gravel_1: {
           kind: 'duration', activateOnDeploy: true, duration: num(bb.duration), spCost: 0, spType: 'none', trigger: 'NEVER',
           onStart({ battle, unit }) {

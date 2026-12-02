@@ -75,7 +75,16 @@ function halo2(bb, chess, def) {
     },
   };
   return {
-    skills,
+    skills: {
+      ...skills,
+      skchr_halo2_3: {
+        kind: 'duration',
+        mods: { atkPct: num(bb.atk), batPct: batOf(bb.base_attack_time, def) },
+        targeting: { maxTargets: n, ...(skillGrid ? { rangeGrid: skillGrid } : {}) },
+        onStart({ unit }) { unit.mem.haloLocks = []; },
+        onEnd({ unit }) { unit.mem.haloLocks = []; },
+      },
+    },
     install(battle, unit) {
       if (sid !== 'skchr_halo2_2') return;
       battle.on('beforeAttack', (ctx) => { // "选择攻击范围内距离目标点最远的1个敌人为目标"
@@ -86,13 +95,6 @@ function halo2(bb, chess, def) {
         for (const e of c) if (battle.remainingDistance(e) > battle.remainingDistance(best) + 1e-9) best = e;
         ctx.targets = [best];
       }, { owner: unit });
-    },
-    skill: {
-      kind: 'duration',
-      mods: { atkPct: num(bb.atk), batPct: batOf(bb.base_attack_time, def) },
-      targeting: { maxTargets: n, ...(skillGrid ? { rangeGrid: skillGrid } : {}) },
-      onStart({ unit }) { unit.mem.haloLocks = []; },
-      onEnd({ unit }) { unit.mem.haloLocks = []; },
     },
     talents: [
       { install(battle, unit) { // S3: persistent locks + damage transfer between linked targets

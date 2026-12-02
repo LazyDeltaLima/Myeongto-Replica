@@ -18,12 +18,12 @@ export default {
     const dur = num(t.duration), selfAmmo = num(t.self_ammo), allyAmmo = num(t.ally_ammo);
     const s1 = skillBbOf(chess, 'skchr_inside_1');
     return {
-      skill: {
-        kind: 'ammo', ammo: num(bb['attack@trigger_time'], 1),
-        mods: { atkPct: num(bb.atk), batPct: batMod(bb.base_attack_time, chess, def?.skill?.description ?? chess?.skill?.desc), taunt: -1 },
-        targeting: { priority: 'ranged' },
-      },
       skills: {
+        skchr_inside_2: {
+          kind: 'ammo', ammo: num(bb['attack@trigger_time'], 1),
+          mods: { atkPct: num(bb.atk), batPct: batMod(bb.base_attack_time, chess, def?.skill?.description ?? chess?.skill?.desc), taunt: -1 },
+          targeting: { priority: 'ranged' },
+        },
         skchr_inside_1: { kind: 'ammo', ammo: Math.max(1, Math.floor(num(s1['attack@trigger_time'], 4))), attack: { atkScale: num(s1['attack@atk_scale'], 1) } },
       },
       talents: [{ install(battle, unit) {

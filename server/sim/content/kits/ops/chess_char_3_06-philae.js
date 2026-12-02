@@ -48,26 +48,28 @@ export default {
       }, { owner: unit });
     };
     return {
-      skill: {
-        kind: 'duration',
-        mods: { hpPct: num(bb.max_hp) },
-        attack: { noAttack: true },
-        onStart({ unit }) { unit.mem.philaeCd = -Infinity; },
-        onEnd({ battle, unit }) { battle.removeBuff(unit, 'skill:philae_rage'); },
-      },
-      skills: altSkills(chess, d, bb, {
-        [S1]: (s) => ({
+      skills: {
+        skchr_philae_2: {
           kind: 'duration',
-          castHolds: true,   // philae_s_1 triggers SkillAnimation (Skill_1), whose philae_s_1[animation] disarms her until the clip ends; `duration` runs from the cast
-          mods: { hpPct: num(s.bb.max_hp) },
-          onStart({ battle, unit }) {
-            battle.reduceElement(unit, 1e12); // "立刻清除自身的元素损伤" (a gauge locked by a running burst stays)
-            unit.mem.philaeBarrier = num(s.bb.shield_value, 0);
-            fx(battle, 'shield', unit, { element: true, n: unit.mem.philaeBarrier });
-          },
-          onEnd({ unit }) { unit.mem.philaeBarrier = 0; },
+          mods: { hpPct: num(bb.max_hp) },
+          attack: { noAttack: true },
+          onStart({ unit }) { unit.mem.philaeCd = -Infinity; },
+          onEnd({ battle, unit }) { battle.removeBuff(unit, 'skill:philae_rage'); },
+        },
+        ...altSkills(chess, d, bb, {
+          [S1]: (s) => ({
+            kind: 'duration',
+            castHolds: true,   // philae_s_1 triggers SkillAnimation (Skill_1), whose philae_s_1[animation] disarms her until the clip ends; `duration` runs from the cast
+            mods: { hpPct: num(s.bb.max_hp) },
+            onStart({ battle, unit }) {
+              battle.reduceElement(unit, 1e12); // "立刻清除自身的元素损伤" (a gauge locked by a running burst stays)
+              unit.mem.philaeBarrier = num(s.bb.shield_value, 0);
+              fx(battle, 'shield', unit, { element: true, n: unit.mem.philaeBarrier });
+            },
+            onEnd({ unit }) { unit.mem.philaeBarrier = 0; },
+          }),
         }),
-      }),
+      },
       talents: [{ install(battle, unit) {
         // 神河谕使 (every skill): 元素损伤 taken ×(1 − damage_resistance); "受到凋亡损伤时回复2点技力" — even for 0 damage
         battle.on('elementHit', (ctx) => {

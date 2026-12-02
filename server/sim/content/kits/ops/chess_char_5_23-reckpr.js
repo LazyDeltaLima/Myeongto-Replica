@@ -20,16 +20,16 @@ export default {
     return {
       skills: lazySkills({
         skchr_reckpr_1: () => ({ kind: instantKind(chess, def), heal: true, attack: { healScale: num(bb.heal_scale, 1), maxTargets: Math.max(1, num(bb.max_target, 2)) } }),
+        skchr_reckpr_2: () => ({
+          kind: 'duration', heal: true,
+          mods: mods({ atkPct: num(bb.atk) }),
+          onHit({ battle, unit, target }) {
+            // "治疗干员后为其施加一个增益": operators only (summons are 友方单位, not 干员)
+            if (!target || !target.alive || !isOp(target) || !(value > 0)) return;
+            battle.addBuff(target, { key: 'reckpr:guard', duration: dur, visible: true, data: { src: unit, value } });
+          },
+        }),
       }),
-      skill: {
-        kind: 'duration', heal: true,
-        mods: mods({ atkPct: num(bb.atk) }),
-        onHit({ battle, unit, target }) {
-          // "治疗干员后为其施加一个增益": operators only (summons are 友方单位, not 干员)
-          if (!target || !target.alive || !isOp(target) || !(value > 0)) return;
-          battle.addBuff(target, { key: 'reckpr:guard', duration: dur, visible: true, data: { src: unit, value } });
-        },
-      },
       talents: [{ install(battle, unit) { // 学成于聚
         battle.on('skillStart', (c) => {
           const a = c.unit;

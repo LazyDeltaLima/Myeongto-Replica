@@ -18,15 +18,17 @@ export default {
     const skillTGrid = num(bb.talent_range_flag) > 0 ? copyGrid(d.skill?.rangeGrid) : null;
     const refresh = (/** @type {{ unit: Unit }} */ { unit }) => unit.mem.swireAura?.();
     return {
-      skill: {
-        kind: 'duration',
-        mods: { atkPct: num(bb.atk) },
-        onStart: refresh,
-        onEnd: refresh,
+      skills: {
+        skchr_swire_2: {
+          kind: 'duration',
+          mods: { atkPct: num(bb.atk) },
+          onStart: refresh,
+          onEnd: refresh,
+        },
+        ...altSkills(chess, d, bb, {
+          skchr_swire_1: () => ({ kind: 'duration', onStart: refresh, onEnd: refresh }),
+        }),
       },
-      skills: altSkills(chess, d, bb, {
-        skchr_swire_1: () => ({ kind: 'duration', onStart: refresh, onEnd: refresh }),
-      }),
       talents: [{ install(battle, unit) {
         unit.mem.swireAura = aura(battle, unit, {
           key: 'talent:swire_guide', side: 'ally', tiles: () => gridKeys(skillTGrid && unit.skill?.active ? skillTGrid : tGrid, unit),

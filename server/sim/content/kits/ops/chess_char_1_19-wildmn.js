@@ -30,14 +30,14 @@ export default {
           kind: 'duration', activateOnDeploy: true, duration: num(r1?.duration), spCost: 0, spType: 'none', trigger: 'NEVER',
           mods: { aspd: num(r1?.bb?.attack_speed) },
         },
-      },
-      skill: {
-        kind: 'duration', mods: { atkPct: num(bb.atk) },
-        targeting: { rangeGrid: def?.skill?.rangeGrid ?? null },
-        attack: {
-          onHit({ battle, unit, target }) {
-            if (!target || !target.alive || target.side !== 'enemy') return;
-            battle.push(target, force, { from: unit, dir: { x: unit.fwd[1], y: unit.fwd[0] } });
+        skchr_wildmn_2: {
+          kind: 'duration', mods: { atkPct: num(bb.atk) },
+          targeting: { rangeGrid: def?.skill?.rangeGrid ?? null },
+          attack: {
+            onHit({ battle, unit, target }) {
+              if (!target || !target.alive || target.side !== 'enemy') return;
+              battle.push(target, force, { from: unit, dir: { x: unit.fwd[1], y: unit.fwd[0] } });
+            },
           },
         },
       },

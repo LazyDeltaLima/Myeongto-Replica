@@ -26,14 +26,16 @@ export default {
     const half = ELEMENT_GAUGE_MAX / 2;
     const ts = num(bb.trait_scale, 1);
     return {
-      skill: {
-        kind: 'duration', heal: true, mods: { aspd: num(bb.attack_speed) },
-        onHit({ battle, unit, target }) {
-          if (!target || !unit.mem.haroldHalf?.has(target.id) || !(ts > 1)) return;
-          battle.reduceElement(target, unit.s.atk * (/** @type {Profile} */ (unit.profile).heal?.elementHealRatio ?? 0) * (ts - 1));
+      skills: {
+        skchr_harold_2: {
+          kind: 'duration', heal: true, mods: { aspd: num(bb.attack_speed) },
+          onHit({ battle, unit, target }) {
+            if (!target || !unit.mem.haroldHalf?.has(target.id) || !(ts > 1)) return;
+            battle.reduceElement(target, unit.s.atk * (/** @type {Profile} */ (unit.profile).heal?.elementHealRatio ?? 0) * (ts - 1));
+          },
         },
+        'skcom_heal_up[3]': { kind: 'duration', heal: true, mods: { atkPct: num(bb.atk) } },
       },
-      skills: { 'skcom_heal_up[3]': { kind: 'duration', heal: true, mods: { atkPct: num(bb.atk) } } },
       talents: [{ install(battle, unit) {
         if (s2) battle.on('beforeAttack', (ctx) => {
           if (ctx.attacker !== unit || !unit.skill?.active) return;

@@ -99,25 +99,25 @@ export default {
             unit.mem.titiWard = null;
           },
         }),
+        skchr_titi_3: () => ({
+          kind: 'duration',
+          mods: mods({ atkPct: num(bb.atk) }),
+          attack: {
+            maxTargets: Math.max(1, num(bb['attack@max_target'], 2)),
+            onHit({ battle, unit, target }) {
+              if (!target || !target.alive || target.s.flags.sleep) return;
+              battle.applyStatus(target, 'sleep', { duration: hitSleep, source: unit });
+            },
+          },
+          onEnd({ battle, unit }) {
+            for (const a of battle.allyUnits) {
+              const b = /** @type {BuffRec | null} */ (a.findBuff('titi:allySleep'));
+              if (b && b.data.src === unit) battle.removeBuff(a, b);
+            }
+          },
+        }),
       }),
       trait: { hitSleep: true }, // 凝固的时光 (a): she targets and damages sleeping enemies (沉睡 = 无敌 for everyone else)
-      skill: {
-        kind: 'duration',
-        mods: mods({ atkPct: num(bb.atk) }),
-        attack: {
-          maxTargets: Math.max(1, num(bb['attack@max_target'], 2)),
-          onHit({ battle, unit, target }) {
-            if (!target || !target.alive || target.s.flags.sleep) return;
-            battle.applyStatus(target, 'sleep', { duration: hitSleep, source: unit });
-          },
-        },
-        onEnd({ battle, unit }) {
-          for (const a of battle.allyUnits) {
-            const b = /** @type {BuffRec | null} */ (a.findBuff('titi:allySleep'));
-            if (b && b.data.src === unit) battle.removeBuff(a, b);
-          }
-        },
-      },
       talents: [
         { install(battle, unit) { // 凝固的时光 — (a) is the `hitSleep` trait above
           // (b) +extra_atk_scale arts vs non-moving enemies

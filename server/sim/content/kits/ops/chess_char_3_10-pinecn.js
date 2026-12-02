@@ -14,27 +14,29 @@ export default {
     const steps = Object.keys(bb).filter((k) => /\[[a-z]\]\.atk$/.test(k)).sort().map((k) => num(bb[k]));
     if (!steps.length) steps.push(num(bb.atk));
     const skillGrid = copyGrid(d.skill?.rangeGrid);
-    /** @type {KitSpec & { skill: KitSkill }} */
+    /** @type {KitSpec & { skills: Record<string, KitSkill> }} */
     const kit = {
-      skill: {
-        kind: 'duration',
-        onStart({ battle, unit }) {
-          const n = (unit.mem.pinecnS2Uses = num(unit.mem.pinecnS2Uses) + 1);
-          const atk = steps[Math.min(steps.length - 1, n - 1)];
-          battle.addBuff(unit, { key: 'skill:pinecn_atk', mods: { atkPct: atk } });
+      skills: {
+        skchr_pinecn_2: {
+          kind: 'duration',
+          onStart({ battle, unit }) {
+            const n = (unit.mem.pinecnS2Uses = num(unit.mem.pinecnS2Uses) + 1);
+            const atk = steps[Math.min(steps.length - 1, n - 1)];
+            battle.addBuff(unit, { key: 'skill:pinecn_atk', mods: { atkPct: atk } });
+          },
+          onEnd({ battle, unit }) { battle.removeBuff(unit, 'skill:pinecn_atk'); },
         },
-        onEnd({ battle, unit }) { battle.removeBuff(unit, 'skill:pinecn_atk'); },
-      },
-      // S1 RMA长钉 (charges): "立即以165%的攻击力进行一次攻击，无视敌人180的防御力" — an extra shot fired at once (all
-      // enemies in range, front-row × of the trait), on top of the normal attack it was cast before
-      skills: altSkills(chess, d, bb, {
-        skchr_pinecn_1: (s) => ({
-          kind: instantKindOf(s),
-          // (the DEF ignore rides on the shots' tag: they land after the instant skill has ended)
-          attack: { atkScale: num(s.bb.atk_scale, 1), tags: ['skill', 'pinecnSpike'] },
-          onStart({ battle, unit }) { battle.forceAttack(unit); },
+        // S1 RMA长钉 (charges): "立即以165%的攻击力进行一次攻击，无视敌人180的防御力" — an extra shot fired at once (all
+        // enemies in range, front-row × of the trait), on top of the normal attack it was cast before
+        ...altSkills(chess, d, bb, {
+          skchr_pinecn_1: (s) => ({
+            kind: instantKindOf(s),
+            // (the DEF ignore rides on the shots' tag: they land after the instant skill has ended)
+            attack: { atkScale: num(s.bb.atk_scale, 1), tags: ['skill', 'pinecnSpike'] },
+            onStart({ battle, unit }) { battle.forceAttack(unit); },
+          }),
         }),
-      }),
+      },
       talents: [{ install(battle, unit) {
         battle.on('deploy', (ctx) => {
           if (ctx.unit !== unit) return;
@@ -52,10 +54,10 @@ export default {
       }, { owner: unit });
     }
     if (skillGrid) {
-      kit.skill.targeting = { rangeGrid: skillGrid };
+      kit.skills.skchr_pinecn_2.targeting = { rangeGrid: skillGrid };
       // "攻击范围缩短": offensive skills fire with an enemy inside the SKILL range (research 03 §1.4) — with the
       // initial (wider) range she would open the skill on enemies the shortened range cannot reach
-      kit.skill.trigger = { rule: 'CUSTOM_RANGE', grid: skillGrid };
+      kit.skills.skchr_pinecn_2.trigger = { rule: 'CUSTOM_RANGE', grid: skillGrid };
     }
     return kit;
   },

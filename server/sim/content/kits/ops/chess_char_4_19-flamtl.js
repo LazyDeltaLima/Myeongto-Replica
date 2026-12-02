@@ -21,52 +21,54 @@ export default withDefaults({
     const S1 = isSel(def, 'skchr_flamtl_1'), S3 = isSel(def, 'skchr_flamtl_3');
     const g = grid(def.skill?.rangeGrid);
     return {
-      skills: alt(def, {
-        // (自动触发: an AUTO skill takes no 技能策略 — an AUTO DP skill fires as soon as it is ready, like 伺夜 S1)
-        skchr_flamtl_1: () => ({
-          kind: 'instant',
-          trigger: 'SP_FULL',
-          onStart({ battle, unit }) {
-            battle.addDp(unit.ownerId, num(bb.cost, 6));
-            battle.addBuff(unit, { key: 'flamtl:evade', visible: true });
-            battle.fx('dp', { x: unit.x, y: unit.y, id: unit.id, n: num(bb.cost, 6) });
-          },
+      skills: {
+        ...alt(def, {
+          // (自动触发: an AUTO skill takes no 技能策略 — an AUTO DP skill fires as soon as it is ready, like 伺夜 S1)
+          skchr_flamtl_1: () => ({
+            kind: 'instant',
+            trigger: 'SP_FULL',
+            onStart({ battle, unit }) {
+              battle.addDp(unit.ownerId, num(bb.cost, 6));
+              battle.addBuff(unit, { key: 'flamtl:evade', visible: true });
+              battle.fx('dp', { x: unit.x, y: unit.y, id: unit.id, n: num(bb.cost, 6) });
+            },
+          }),
+          skchr_flamtl_2: () => ({
+            kind: 'instant',
+            onStart({ battle, unit }) { battle.addDp(unit.ownerId, num(bb.cost, 11)); },   // flamtl_s_2[cost] on ON_CAST_START
+            onStrike({ battle, unit }) {   // (`_selectTargetTiming` 1)
+              const area = g || [[0, 0], [0, 1]];
+              const foes = targetsInGrid(battle, unit, area);
+              sortEnemyTargets(battle, unit, foes, null);
+              for (const e of foes.slice(0, Math.max(1, Math.floor(num(bb.max_target, 6))))) {
+                for (let i = 0; i < 2 && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.8), type: 'phys', isSkill: true, tags: ['skill', 'redPine'] });
+                if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 0.5), source: unit });
+              }
+              for (const a of battle.unitsInGrid(unit, area, { side: 'ally' })) {
+                if (a.kind === 'device' || !battle.allySelectable(a, unit)) continue;
+                battle.addBuff(a, { key: 'flamtl:redPine', duration: num(bb['flamtl_s_2.duration'], 10), mods: { dodgePhys: num(bb['flamtl_s_2.prob'], 0.4) }, visible: true, source: unit });
+              }
+              battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id });
+            },
+          }),
         }),
-        skchr_flamtl_2: () => ({
-          kind: 'instant',
-          onStart({ battle, unit }) { battle.addDp(unit.ownerId, num(bb.cost, 11)); },   // flamtl_s_2[cost] on ON_CAST_START
-          onStrike({ battle, unit }) {   // (`_selectTargetTiming` 1)
-            const area = g || [[0, 0], [0, 1]];
-            const foes = targetsInGrid(battle, unit, area);
-            sortEnemyTargets(battle, unit, foes, null);
-            for (const e of foes.slice(0, Math.max(1, Math.floor(num(bb.max_target, 6))))) {
-              for (let i = 0; i < 2 && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.8), type: 'phys', isSkill: true, tags: ['skill', 'redPine'] });
-              if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 0.5), source: unit });
-            }
-            for (const a of battle.unitsInGrid(unit, area, { side: 'ally' })) {
-              if (a.kind === 'device' || !battle.allySelectable(a, unit)) continue;
-              battle.addBuff(a, { key: 'flamtl:redPine', duration: num(bb['flamtl_s_2.duration'], 10), mods: { dodgePhys: num(bb['flamtl_s_2.prob'], 0.4) }, visible: true, source: unit });
-            }
-            battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id });
+        skchr_flamtl_3: {
+          kind: 'duration',
+          // the 60 % dodge is rolled on its own in the `hit` hook below (independent of other dodge sources such as her
+          // talent's 22 %: 1 − (1−p)(1−q), never an additive 80 % + 22 % = 100 % immunity)
+          mods: { atkPct: num(bb.atk), batPct: Math.max(-0.9, num(bb.base_attack_time, 1) - 1), blockCnt: num(bb.block_cnt, 1) },
+          onStart({ battle, unit, skill }) { unit.mem.flame = { acc: 0, given: 0, step: skill.duration / Math.max(1, total) }; battle.fx('flame', { x: unit.x, y: unit.y, id: unit.id }); },
+          onTick({ battle, unit, dt }) {
+            const F = unit.mem.flame;
+            if (!F) return;
+            F.acc += dt;
+            while (F.acc + 1e-9 >= F.step && F.given < total) { F.acc -= F.step; F.given++; battle.addDp(unit.ownerId, per); }
           },
-        }),
-      }),
-      skill: {
-        kind: 'duration',
-        // the 60 % dodge is rolled on its own in the `hit` hook below (independent of other dodge sources such as her
-        // talent's 22 %: 1 − (1−p)(1−q), never an additive 80 % + 22 % = 100 % immunity)
-        mods: { atkPct: num(bb.atk), batPct: Math.max(-0.9, num(bb.base_attack_time, 1) - 1), blockCnt: num(bb.block_cnt, 1) },
-        onStart({ battle, unit, skill }) { unit.mem.flame = { acc: 0, given: 0, step: skill.duration / Math.max(1, total) }; battle.fx('flame', { x: unit.x, y: unit.y, id: unit.id }); },
-        onTick({ battle, unit, dt }) {
-          const F = unit.mem.flame;
-          if (!F) return;
-          F.acc += dt;
-          while (F.acc + 1e-9 >= F.step && F.given < total) { F.acc -= F.step; F.given++; battle.addDp(unit.ownerId, per); }
-        },
-        onEnd({ battle, unit, reason }) {
-          const F = unit.mem.flame;
-          unit.mem.flame = null;
-          if (F && reason === 'duration' && F.given < total) battle.addDp(unit.ownerId, per * (total - F.given));
+          onEnd({ battle, unit, reason }) {
+            const F = unit.mem.flame;
+            unit.mem.flame = null;
+            if (F && reason === 'duration' && F.given < total) battle.addDp(unit.ownerId, per * (total - F.given));
+          },
         },
       },
       install(battle, unit) {

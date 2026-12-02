@@ -27,38 +27,40 @@ export default {
     const sBrush = num(bb['forcer_s_2[brush].stun'], sDirect);
     /** @type {KitSpec} */
     const kit = {
-      skill: {
-        kind: 'instant',
-        onStart({ battle, unit, skill }) {   // (knock_back `_selectTargetTiming` 0)
-          const keys = new Set(gridKeys(skillGrid ?? unit.rangeGrid, unit));
-          skill.castPick = battle.enemies.filter((e) => e.alive && !e.hidden && !e.s.flags.untargetable && onTiles(e, keys));
-        },
-        onStrike({ battle, unit, skill }) {
-          const victims = (skill.castPick ?? []).filter((/** @type {Unit} */ e) => e.alive);
-          const pushed = new Set(victims);
-          for (const e of victims) {
-            // "往身前方向…推开": a directional push whose angle is fixed — PRTS 备注 "不会因为角度过大而改变推动的方向或削减力度"
-            // (only the angle: a target nearer than 0.25 tile still turns radial at 受力等级 −2) — by the official
-            // 力度 − 重量 distance of a 特效 push (PRTS 推与拉 names 见行者's skills 特效类; Battle.push / pushDistance);
-            // stopped short of it ⇒ it hit a wall
-            const near = hypot(e.x - unit.x, e.y - unit.y) < PUSH_DIRECTIONAL_MIN_DIST;
-            const expect = battle.pushDistance(e, near ? force - 2 : force, { effect: true });
-            const moved = battle.push(e, force, { from: unit, dir: { x: unit.fwd[1], y: unit.fwd[0] }, fixedAngle: true, effect: true });
-            const wall = expect > 0 && moved + 0.05 < expect;
-            battle.applyStatus(e, 'stun', { duration: wall ? sWall : sDirect, source: unit });
-          }
-          for (const e of victims) {
-            for (const o of battle.enemiesInRadius(e.x, e.y, COLLIDE)) {
-              if (pushed.has(o)) continue;
-              pushed.add(o);
-              battle.applyStatus(o, 'stun', { duration: sBrush, source: unit });
+      skills: {
+        skchr_forcer_2: {
+          kind: 'instant',
+          onStart({ battle, unit, skill }) {   // (knock_back `_selectTargetTiming` 0)
+            const keys = new Set(gridKeys(skillGrid ?? unit.rangeGrid, unit));
+            skill.castPick = battle.enemies.filter((e) => e.alive && !e.hidden && !e.s.flags.untargetable && onTiles(e, keys));
+          },
+          onStrike({ battle, unit, skill }) {
+            const victims = (skill.castPick ?? []).filter((/** @type {Unit} */ e) => e.alive);
+            const pushed = new Set(victims);
+            for (const e of victims) {
+              // "往身前方向…推开": a directional push whose angle is fixed — PRTS 备注 "不会因为角度过大而改变推动的方向或削减力度"
+              // (only the angle: a target nearer than 0.25 tile still turns radial at 受力等级 −2) — by the official
+              // 力度 − 重量 distance of a 特效 push (PRTS 推与拉 names 见行者's skills 特效类; Battle.push / pushDistance);
+              // stopped short of it ⇒ it hit a wall
+              const near = hypot(e.x - unit.x, e.y - unit.y) < PUSH_DIRECTIONAL_MIN_DIST;
+              const expect = battle.pushDistance(e, near ? force - 2 : force, { effect: true });
+              const moved = battle.push(e, force, { from: unit, dir: { x: unit.fwd[1], y: unit.fwd[0] }, fixedAngle: true, effect: true });
+              const wall = expect > 0 && moved + 0.05 < expect;
+              battle.applyStatus(e, 'stun', { duration: wall ? sWall : sDirect, source: unit });
             }
-          }
-          fx(battle, 'push', unit, { skill: 'forcer_2', n: victims.length });
+            for (const e of victims) {
+              for (const o of battle.enemiesInRadius(e.x, e.y, COLLIDE)) {
+                if (pushed.has(o)) continue;
+                pushed.add(o);
+                battle.applyStatus(o, 'stun', { duration: sBrush, source: unit });
+              }
+            }
+            fx(battle, 'push', unit, { skill: 'forcer_2', n: victims.length });
+          },
+          // "立即将范围内所有敌人…": the data rule DEFAULT on its rangeId 2-2 fires it once a
+          // selectable enemy is inside the skill range (client AutoChessBattleTrigger._DefaultTriggerSkill, maintainer
+          // decision 2026-10-11), not only when one stands on her attack range
         },
-        // "立即将范围内所有敌人…": the data rule DEFAULT on its rangeId 2-2 fires it once a
-        // selectable enemy is inside the skill range (client AutoChessBattleTrigger._DefaultTriggerSkill, maintainer
-        // decision 2026-10-11), not only when one stands on her attack range
       },
       talents: [{ install(battle, unit) {
         battle.on('hit', (ctx) => {

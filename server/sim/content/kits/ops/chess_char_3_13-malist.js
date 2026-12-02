@@ -24,12 +24,14 @@ export default {
     };
     return {
       trait: { funnelMul: funnelMap, dmgMul: insight },
-      skill: {
-        kind: charges > 1 ? 'charges' : 'instant',
-        attack: { atkScale: num(bb.atk_scale, 1), hits, funnelBodyHits: hits, dmgType: 'arts', dmgMul: insight },
+      skills: {
+        skchr_malist_2: {
+          kind: charges > 1 ? 'charges' : 'instant',
+          attack: { atkScale: num(bb.atk_scale, 1), hits, funnelBodyHits: hits, dmgType: 'arts', dmgMul: insight },
+        },
+        // S1 迅捷打击·γ型: ATK / ASPD + (the drones' ramp and 忽有所悟 stay on every attack through the trait)
+        ...altSkills(chess, d, bb, { 'skcom_quickattack[3]': statSkill }),
       },
-      // S1 迅捷打击·γ型: ATK / ASPD + (the drones' ramp and 忽有所悟 stay on every attack through the trait)
-      skills: altSkills(chess, d, bb, { 'skcom_quickattack[3]': statSkill }),
       install(battle, unit) {
         installFunnelPrune(battle, unit);
         battle.on('damaged', (ctx) => {

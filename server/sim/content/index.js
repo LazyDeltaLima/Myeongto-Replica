@@ -10,18 +10,17 @@
 //   补位 stand-ins (isStandInDef: the def of simdata getStandIn — the chess's ids, another character's body): the kit is
 //   kits[def.charId] (the stand-in's own, kits/ops/standin-<codename>.js), never the chess id's — that is the replaced
 //   operator's kit; without one, the generic kit plus the talents it can apply exactly (generic.js genericTalents).
-//   A stand-in has no default skill: its kit authors every skill it supports in `skills` (selectSkillSpec).
+//   A stand-in has no default skill either: its kit authors every skill it supports in `skills` (selectSkillSpec).
 //   自选 pieces (isDiyDef: the def of simdata getDiy — a DIY slot's ids, the picked operator's body) take their kit the
 //   same way: kits[def.charId] (an owned 6★'s kits/ops/op-<codename>.js, a prototype's standin-<codename>.js), else the
 //   generic kit plus genericTalents; no default skill either (the pick chooses any of the three).
 //   Operator loadouts (DESIGN §16): the def is resolved for the unit's selected skill / module (simdata getChess), so
 //   the kit receives `chess.skill` = the SELECTED skill record and `bb` = its blackboard (talents / trait / module of
-//   the selected module). Kit contract (backward compatible): `{ skill?, skills?: { [skillId]: SkillSpec }, talents,
-//   trait, install? }` — the skill spec is `skills[selectedSkillId]` when the kit authors it, else `skill` only when
-//   the selected skill is the one it is written for (a chess kit: its own chess's default skill in the default season,
-//   kits/home-skills.js, in every season; other kits: the fielded chess's default one), else the GENERIC spec of the
-//   selected skill (its generic install, e.g. counter damage, is chained after the kit's). Talents / trait / install of
-//   the kit always apply.
+//   the selected module). Kit contract: `{ skills?: { [skillId]: SkillSpec }, talents, trait, install? }` — the skill
+//   spec is `skills[selectedSkillId]` when the kit authors it, else the GENERIC spec of the selected skill (its generic
+//   install, e.g. counter damage, is chained after the kit's). A spec is keyed by its skill id, never by "the chess's
+//   default skill": which skill is the default is the season's (another season fields the operator under a chess with
+//   another default), the spec is the operator's. Talents / trait / install of the kit always apply.
 //   syncUnitLoadout (called first, before the battle starts): a unit whose def lacks the loadout of its own input entry
 //   (id-only data lookups in a multi-player field; an entry without loadout fields = the default) is given its own
 //   def; summon pieces follow their owner (an inline `def` of a token entry is kept). Summons spawned AFTER the start
@@ -132,19 +131,6 @@ function kitKeyOf(def, reg) {
   return key && reg[key] !== undefined ? key : null;
 }
 
-/**
- * The skill a chess kit's `skill` spec is written for: its own chess's default skill in the default season (kits/index.js
- * KIT_HOME_SKILLS), or undefined for a key that is no chess kit file's (自选 / stand-in / season kits, injected kits) —
- * their `skill` goes to the fielded chess's default skill.
- * @param {string | null} key
- * @returns {string | undefined}
- */
-function homeSkillOf(key) {
-  if (key == null || typeof KIT_REGISTRY.chessKitCode !== 'function' || KIT_REGISTRY.chessKitCode(key) == null) return undefined;
-  const home = KIT_REGISTRY.KIT_HOME_SKILLS?.[key];
-  return typeof home === 'string' ? home : undefined;
-}
-
 /** The generic kit of an operator def; a stand-in's / 自选 piece's also carries the talents generic.js can apply exactly. */
 /** @param {Record<string, unknown>} bb @param {Def} raw @param {Def} def @returns {Kit} */
 function fallbackKit(bb, raw, def) {
@@ -177,7 +163,7 @@ export function setupUnitKit(battle, unit, mode = 'full') {
     if (typeof f === 'function') {
       try {
         const k = f(bb, raw, def);
-        if (k) return selectSkillSpec(k, bb, raw, def, homeSkillOf(key));
+        if (k) return selectSkillSpec(k, bb, raw, def);
       } catch (e) {
         battle._handlerError(`kit:${isOtherBody(def) ? def.charId : def.baseId}`, unit, e);
       }
@@ -265,36 +251,16 @@ export function syncUnitLoadout(battle, unit) {
 const selectedSkillId = (def) => def?.skill?.id ?? def?.raw?.skill?.skillId ?? null;
 
 /**
- * True when the def's selected skill is the chess's default skill (no loadout info ⇒ default). Never for a stand-in:
- * the skill it fields is the one its chess names (S2 on one chess, S3 on another), so its kit authors each in `skills`;
- * nor for a 自选 piece (the pick chooses any of its skills).
- */
-/** @param {Def | null | undefined} def */
-const skillIsDefault = (def) => !isOtherBody(def) && (!def?.loadout || def.loadout.skillIsDefault !== false);
-
-/**
- * Whether the kit's `skill` spec is the one of the def's selected skill: a chess kit's is written for its own chess's
- * default skill (`home`, homeSkillOf), the same skill in every season — 规程 fields 盟约's operators under other chess
- * whose default skill may differ (卡涅利安: S3 there, S2 in 盟约), and keying it on the fielded chess's default gave
- * 卡涅利安's S2 there the generic spec, binding on every attack. Without a `home`, the fielded chess's default skill.
- * @param {Def | null | undefined} def @param {string | undefined} home
- */
-const kitSkillFits = (def, home) => (home !== undefined ? !isOtherBody(def) && selectedSkillId(def) === home : skillIsDefault(def));
-
-/**
- * The kit with the skill spec of the SELECTED skill (see header): `kit.skills[id]` → `kit.skill` (the skill it is written
- * for — a chess kit's own chess's default skill `home`, else the fielded chess's default; never for a stand-in:
- * kitSkillFits) → the generic spec. Returns the kit itself when nothing changes; `kit.skillSource` tells which one was
- * used ('skills' | 'kit' | 'generic').
+ * The kit with the skill spec of the SELECTED skill (see header): `kit.skills[id]`, else the generic spec — whichever
+ * skill the fielded chess makes its default (规程 fields 盟约's operators under chess whose default skill may differ:
+ * 卡涅利安 S3 there, S2 in 盟约). `kit.skillSource` tells which one was used ('skills' | 'generic').
  * @param {Kit} kit hand-authored kit @param {Record<string, unknown>} bb @param {Def} raw @param {Def} def
- * @param {string} [home] the skill a chess kit's `skill` is written for (homeSkillOf)
  * @returns {Kit}
  */
-export function selectSkillSpec(kit, bb, raw, def, home) {
+export function selectSkillSpec(kit, bb, raw, def) {
   const id = selectedSkillId(def);
   const map = kit && kit.skills && typeof kit.skills === 'object' ? kit.skills : null;
   if (id && map && Object.prototype.hasOwnProperty.call(map, id)) return { ...kit, skill: map[id] ?? null, skillSource: 'skills' };
-  if (kitSkillFits(def, home)) return kit;
   const g = genericKit(bb, raw, def);
   const own = typeof kit.install === 'function' ? kit.install : null;
   const gen = typeof g.install === 'function' ? g.install : null;
@@ -306,10 +272,10 @@ export function selectSkillSpec(kit, bb, raw, def, home) {
 }
 
 /**
- * Whether the kit of `def` has a hand-authored spec for its selected skill (tools/kit-coverage.mjs, tests): `skills`
- * entry, or the kit's `skill` for the default skill when the kit is not the generic fallback. Never throws.
+ * Whether the kit of `def` has a hand-authored spec for its selected skill (tools/kit-coverage.mjs, tests): a `skills`
+ * entry of a kit that is not the generic fallback. Never throws.
  * @param {Def} def @param {KitRegistry} [kits]
- * @returns {'skills'|'kit'|'generic'|'none'} where the spec comes from ('none' = no kit function at all)
+ * @returns {'skills'|'generic'|'none'} where the spec comes from ('none' = no kit function at all)
  */
 export function skillSpecSource(def, kits = KITS) {
   const key = kitKeyOf(def, kits);
@@ -319,8 +285,7 @@ export function skillSpecSource(def, kits = KITS) {
   try { k = f(def.skill?.bb ?? {}, def.raw ?? def, def); } catch { return 'generic'; }
   if (!k || k.generic) return 'generic';
   const id = selectedSkillId(def);
-  if (id && k.skills && Object.prototype.hasOwnProperty.call(k.skills, id)) return 'skills';
-  return kitSkillFits(def, homeSkillOf(key)) && k.skill !== undefined ? 'kit' : 'generic';
+  return id && k.skills && Object.prototype.hasOwnProperty.call(k.skills, id) ? 'skills' : 'generic';
 }
 
 /**

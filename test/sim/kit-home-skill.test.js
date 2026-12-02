@@ -1,12 +1,11 @@
-// A chess kit's `skill` spec is written for its own chess's default skill (kits/home-skills.js, generated from the default
-// season's data/chess.json): another season fielding the operator under a chess with another default skill gives that
-// skill the same spec, not the generic one (docs/rules/sim.md 「다른 시즌 기물의 키트 스킬」). 规程's 卡涅利安 defaults to S3,
-// and her S2 ran the generic spec there — 束缚 on every attack, charged or not.
+// A kit's skill specs are keyed by skill id (`skills[skillId]`), the chess's default skill's too: another season fielding the
+// operator under a chess with another default skill gives each skill the same spec, not the generic one (docs/rules/sim.md
+// 「다른 시즌 기물의 키트 스킬」). 规程's 卡涅利安 defaults to S3, and her S2 ran the generic spec there when a chess kit's `skill`
+// field went to "the fielded chess's default skill" — 束缚 on every attack, charged or not.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, seasonSource } from '../helpers/battleHarness.js';
-import { skillSpecSource } from '../../server/sim/content/index.js';
-import { KIT_HOME_SKILLS } from '../../server/sim/content/kits/index.js';
+import { skillSpecSource, kitOf, KITS } from '../../server/sim/content/index.js';
 import { ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
 import { makeMatch, legalTileFor } from '../match/harness.js';
 
@@ -35,11 +34,11 @@ function visible(ds) {
   return out;
 }
 
-test('every operator both seasons field gets the same kind of skill spec for each skill in both (kits/home-skills.js)', () => {
+test('every operator both seasons field gets the same kind of skill spec for each skill in both', () => {
   const base = seasonSource(null), act3 = seasonSource(ACT3);
   const A = visible(base), B = visible(act3);
   assert.ok(A.size > 100 && B.size > 100, `both seasons' chess listed (${A.size}, ${B.size})`);
-  const hand = (/** @type {string} */ s) => s === 'skills' || s === 'kit';
+  const hand = (/** @type {string} */ s) => s === 'skills';
   const bad = [];
   let carnelianS2 = null;
   for (const [charId, a] of A) {
@@ -53,17 +52,29 @@ test('every operator both seasons field gets the same kind of skill spec for eac
       if (da.skill.id === 'skchr_billro_2') carnelianS2 = sb;
     }
   }
-  assert.equal(carnelianS2, 'kit', `规程 卡涅利安 S2 (non-default there) runs her kit's spec (${RULE})`);
+  assert.equal(carnelianS2, 'skills', `规程 卡涅利安 S2 (non-default there) runs her kit's spec (${RULE})`);
   assert.deepEqual(bad, [], `a kit's skill spec must follow the skill it is written for in every season (${RULE})`);
 });
 
-test('every chess kit file has its home skill in kits/home-skills.js (tools/build-data.mjs writeKitHomeSkills)', async () => {
-  const { KIT_FILES, chessKitCode, HIDDEN_CHESS_KITS } = await import('../../server/sim/content/kits/index.js');
-  const { KITS } = await import('../../server/sim/content/index.js');
-  const keys = Object.keys(KITS).filter((k) => chessKitCode(k) != null);
-  assert.ok(keys.length > 120 && KIT_FILES.length === 6, `${keys.length} chess kit keys`);
-  const missing = keys.filter((k) => typeof KIT_HOME_SKILLS[k] !== 'string' && !HIDDEN_CHESS_KITS.includes(k) && k !== 'chess_char_1_15_a');
-  assert.deepEqual(missing, [], `run node tools/build-data.mjs --offline (${RULE})`);
+test('no kit writes a `skill` field: every skill spec is keyed by its skill id (content/index.js selectSkillSpec ignores it)', () => {
+  const bad = [];
+  let n = 0;
+  for (const season of [null, ACT3]) {
+    const ds = seasonSource(season);
+    for (const c of Object.values(ds.all?.chess ?? ds.raw?.chess ?? {})) {
+      if (!c || !Array.isArray(c.skills) || !c.chessId) continue;
+      for (let i = 0; i < c.skills.length; i++) {
+        const def = ds.getChess(c.chessId, { skillIndex: i });
+        const f = def && kitOf(def, KITS);
+        if (typeof f !== 'function') continue;
+        const k = /** @type {Record<string, unknown> | null} */ (f(def.skill?.bb ?? {}, def.raw ?? def, def));
+        n++;
+        if (k && Object.prototype.hasOwnProperty.call(k, 'skill')) bad.push(`${season ?? 'base'} ${c.chessId} S${i + 1}`);
+      }
+    }
+  }
+  assert.ok(n > 1000, `kits built (${n})`);
+  assert.deepEqual(bad, [], `a kit's \`skill\` field is never read: write the spec as skills[skillId] (${RULE})`);
 });
 
 /** 卡涅利安's S2 casts in 规程 against a standing dummy: [{ charges stored, binds, sluggish }] per cast. */
@@ -93,7 +104,7 @@ test('规程 卡涅利安 S2 with one charge stored: 停顿 only, no 束缚 — 
   const { casts, u } = act3S2Casts();
   assert.ok(casts.length >= 1, 'she cast');
   assert.equal(casts[0].charges, 1, 'cast with one charge');
-  assert.equal(u.kit?.skillSource, undefined, `the kit's own skill spec, not ${u.kit?.skillSource} (${RULE})`);
+  assert.equal(u.kit?.skillSource, 'skills', `the kit's own skill spec, not ${u.kit?.skillSource} (${RULE})`);
   assert.ok(casts[0].sluggish > 0, 'her attacks slow');
   assert.equal(casts[0].bind, 0, `no 束缚 without the charge (${RULE})`);
 });
@@ -119,7 +130,7 @@ test('real match path: a 规程 卡涅利安 with S2 selected fields her kit\'s 
   const u = b.allyUnits.find((x) => x.kind === 'op' && x.defId === id);
   assert.ok(u, 'on the field');
   assert.equal(u.def.skill?.id, 'skchr_billro_2', 'her S2');
-  assert.equal(u.kit?.skillSource, undefined, `her kit's own S2 spec, not ${u.kit?.skillSource} (${RULE})`);
+  assert.equal(u.kit?.skillSource, 'skills', `her kit's own S2 spec, not ${u.kit?.skillSource} (${RULE})`);
   assert.equal(typeof u.kit?.skill?.castVariant, 'function', 'the S2 spec of chess_char_4_24-billro.js');
   assert.deepEqual(b.errors, []);
   m.dispose?.();

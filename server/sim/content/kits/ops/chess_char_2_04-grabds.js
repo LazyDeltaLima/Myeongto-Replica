@@ -29,17 +29,17 @@ export default {
           battle.applyStatus(target, 'sluggish', { duration: num(tb.sluggish, 0.8) + (beast ? num(t.sluggish_addition) : 0), source: u });
         },
       },
-      skill: {
-        kind: 'duration', mods: { aspd: num(bb.attack_speed) },
-        targeting: { maxTargets: n, rangeGrid: def?.skill?.rangeGrid ?? null },
-        onStart({ battle, unit }) {
-          unit.mem.grainQuietUntil = battle.time + sleep;
-          for (const e of enemiesInGrid(battle, unit, def?.skill?.rangeGrid ?? null, { n })) {
-            if (battle.applyStatus(e, 'sleep', { duration: sleep, source: unit })) battle.fx('sleep', { x: e.x, y: e.y, id: e.id });
-          }
-        },
-      },
       skills: {
+        skchr_grabds_2: {
+          kind: 'duration', mods: { aspd: num(bb.attack_speed) },
+          targeting: { maxTargets: n, rangeGrid: def?.skill?.rangeGrid ?? null },
+          onStart({ battle, unit }) {
+            unit.mem.grainQuietUntil = battle.time + sleep;
+            for (const e of enemiesInGrid(battle, unit, def?.skill?.rangeGrid ?? null, { n })) {
+              if (battle.applyStatus(e, 'sleep', { duration: sleep, source: unit })) battle.fx('sleep', { x: e.x, y: e.y, id: e.id });
+            }
+          },
+        },
         skchr_grabds_1: { kind: instantKind(def), attack: { atkScale: num(bb.atk_scale, 1), dmgType: 'arts' }, mods: { maxTargets: 1 } },
       },
       talents: [{ install(battle, unit) {

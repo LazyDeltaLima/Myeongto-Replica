@@ -87,18 +87,18 @@ export default {
             if (amt > 0) for (const a of battle.unitsInGrid(unit, grid, { side: 'ally' })) if (healable(a, unit) && a.hp < a.s.maxHp - 1e-6) battle.heal(unit, a, amt);
           },
         }),
+        skchr_demkni_2: () => ({
+          kind: 'instant', heal: true, trigger: NEVER,
+          // the allies as the cast starts (`_selectTargetTiming` 0), the heal at the OnAttack frame of Heal (the skin's Attack_2)
+          onStart({ battle, unit }) { unit.mem.demkniPick = zone(battle, unit); },
+          onStrike({ battle, unit }) {
+            const amt = unit.s.atk * num(bb.heal_scale, 1);
+            for (const a of unit.mem.demkniPick ?? []) if (a.alive && a.deployed && a.hp < a.s.maxHp - 1e-6) battle.heal(unit, a, amt);
+            unit.mem.demkniPick = null;
+            battle.fx('healAoe', { x: unit.x, y: unit.y, id: unit.id, r: 2.5 });
+          },
+        }),
       }),
-      skill: {
-        kind: 'instant', heal: true, trigger: NEVER,
-        // the allies as the cast starts (`_selectTargetTiming` 0), the heal at the OnAttack frame of Heal (the skin's Attack_2)
-        onStart({ battle, unit }) { unit.mem.demkniPick = zone(battle, unit); },
-        onStrike({ battle, unit }) {
-          const amt = unit.s.atk * num(bb.heal_scale, 1);
-          for (const a of unit.mem.demkniPick ?? []) if (a.alive && a.deployed && a.hp < a.s.maxHp - 1e-6) battle.heal(unit, a, amt);
-          unit.mem.demkniPick = null;
-          battle.fx('healAoe', { x: unit.x, y: unit.y, id: unit.id, r: 2.5 });
-        },
-      },
       talents: [
         { install(battle, unit) { // 莱茵充能护服
           const iv = Math.max(1, num(t0.interval, 20)), max = Math.max(1, num(t0.max_stack_cnt, 5));

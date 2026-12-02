@@ -49,7 +49,41 @@ function pepe(bb, chess, def) {
     },
   };
   return {
-    skills,
+    skills: {
+      ...skills,
+      skchr_pepe_3: {
+        kind: 'duration',
+        mods: { atkPct: num(bb.atk), batPct: batOf(bb.base_attack_time, def) },
+        attack: {
+          splashRadius: 1,
+          onHit({ battle, unit, target }) { if (target && target.alive && stunMain > 0) battle.applyStatus(target, 'stun', { duration: stunMain, source: unit }); },
+        },
+        onStart({ unit, skill }) {
+          unit.mem.pepeStack = 0;
+          unit.mem.pepeKills = 0;
+          unit.mem.pepeR0 = num(unit.profile?.splashRadius, 1);
+          skill.spec.attack.splashRadius = unit.mem.pepeR0;
+        },
+        onAttack({ battle, unit, skill, targets }) {
+          // pepe_s_3_fx on the main target: its range effect by the stacks before this attack's (render/fx/kitofficial.js)
+          const t = targets?.[0];
+          if (t) battle.fx('stacks', { x: t.x, y: t.y, id: unit.id, tgt: t.id, buff: 'pepe:tremor', n: unit.mem.pepeStack, max: maxStack });
+          if (unit.mem.pepeStack >= maxStack) return;
+          unit.mem.pepeStack++;
+          battle.addBuff(unit, { key: 'pepe:tremor', mods: { atkPct: stackAtk * unit.mem.pepeStack } });
+          skill.spec.attack.splashRadius = unit.mem.pepeR0 + ext * unit.mem.pepeStack;
+          // the full range (buff pepe_s3_range_max): her attacks swap Skill_3_Loop_A for _B (charpack Modes/S3 Attack
+          // AnimationEmitBehaviour `_hookSettings`) — a model form ending with the skill (render/units.js FORMS)
+          if (unit.mem.pepeStack >= maxStack) { unit.form = 'rangeMax'; battle.fx('rangeMax', { x: unit.x, y: unit.y, id: unit.id, form: 'rangeMax' }); }
+        },
+        onEnd({ battle, unit, skill }) {
+          if (unit.form === 'rangeMax') unit.form = null;   // (the view ends it with the skill: endsWithSkill)
+          battle.removeBuff(unit, 'pepe:tremor');
+          skill.spec.attack.splashRadius = unit.mem.pepeR0 ?? 1;
+          pastSp(unit, skill);
+        },
+      },
+    },
     install(battle, unit) {
       if (sid === 'skchr_pepe_1') {
         battle.on('tick', () => { // "处于异常状态时可以释放技能并清除异常状态"
@@ -67,38 +101,6 @@ function pepe(bb, chess, def) {
           if (c.length) ctx.targets = [battle.rng.pick(c)];
         }, { owner: unit });
       }
-    },
-    skill: {
-      kind: 'duration',
-      mods: { atkPct: num(bb.atk), batPct: batOf(bb.base_attack_time, def) },
-      attack: {
-        splashRadius: 1,
-        onHit({ battle, unit, target }) { if (target && target.alive && stunMain > 0) battle.applyStatus(target, 'stun', { duration: stunMain, source: unit }); },
-      },
-      onStart({ unit, skill }) {
-        unit.mem.pepeStack = 0;
-        unit.mem.pepeKills = 0;
-        unit.mem.pepeR0 = num(unit.profile?.splashRadius, 1);
-        skill.spec.attack.splashRadius = unit.mem.pepeR0;
-      },
-      onAttack({ battle, unit, skill, targets }) {
-        // pepe_s_3_fx on the main target: its range effect by the stacks before this attack's (render/fx/kitofficial.js)
-        const t = targets?.[0];
-        if (t) battle.fx('stacks', { x: t.x, y: t.y, id: unit.id, tgt: t.id, buff: 'pepe:tremor', n: unit.mem.pepeStack, max: maxStack });
-        if (unit.mem.pepeStack >= maxStack) return;
-        unit.mem.pepeStack++;
-        battle.addBuff(unit, { key: 'pepe:tremor', mods: { atkPct: stackAtk * unit.mem.pepeStack } });
-        skill.spec.attack.splashRadius = unit.mem.pepeR0 + ext * unit.mem.pepeStack;
-        // the full range (buff pepe_s3_range_max): her attacks swap Skill_3_Loop_A for _B (charpack Modes/S3 Attack
-        // AnimationEmitBehaviour `_hookSettings`) — a model form ending with the skill (render/units.js FORMS)
-        if (unit.mem.pepeStack >= maxStack) { unit.form = 'rangeMax'; battle.fx('rangeMax', { x: unit.x, y: unit.y, id: unit.id, form: 'rangeMax' }); }
-      },
-      onEnd({ battle, unit, skill }) {
-        if (unit.form === 'rangeMax') unit.form = null;   // (the view ends it with the skill: endsWithSkill)
-        battle.removeBuff(unit, 'pepe:tremor');
-        skill.spec.attack.splashRadius = unit.mem.pepeR0 ?? 1;
-        pastSp(unit, skill);
-      },
     },
     talents: [
       { install(battle, unit) { // S3 splash stun + 往昔传承 kill counter

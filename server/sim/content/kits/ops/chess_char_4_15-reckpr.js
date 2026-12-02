@@ -12,12 +12,14 @@ export default withDefaults({
     const t0 = tbb(def, 0);
     const tb = def.traitBb || {};
     return {
-      skill: {
-        kind: 'duration', heal: true,
-        mods: { atkPct: num(bb.atk) },
-        onStart({ battle, unit }) { battle.fx('knack', { x: unit.x, y: unit.y, id: unit.id }); },
-        onHit({ battle, unit, target }) {
-          if (target && target.alive && target.side === 'ally' && target.kind === 'op') battle.addBuff(target, { key: `reckpr:guard:${unit.id}`, duration: num(bb['attack@buff_duration'], 10), visible: true, source: unit });
+      skills: {
+        skchr_reckpr_2: {
+          kind: 'duration', heal: true,
+          mods: { atkPct: num(bb.atk) },
+          onStart({ battle, unit }) { battle.fx('knack', { x: unit.x, y: unit.y, id: unit.id }); },
+          onHit({ battle, unit, target }) {
+            if (target && target.alive && target.side === 'ally' && target.kind === 'op') battle.addBuff(target, { key: `reckpr:guard:${unit.id}`, duration: num(bb['attack@buff_duration'], 10), visible: true, source: unit });
+          },
         },
       },
       talents: [{ install(battle, unit) { // 学成于聚: an operator in range casts ⇒ +1 SP and ASPD +16 for 8 s

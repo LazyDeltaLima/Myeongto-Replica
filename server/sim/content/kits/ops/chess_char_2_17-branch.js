@@ -21,12 +21,12 @@ export default {
     const t = talentBb(chess, 0);
     const tb = traitBb(chess);
     return {
-      skill: {
-        kind: 'duration', mods: { atkPct: num(bb.atk), defPct: num(bb.def) }, attack: { hitAllBlocked: true },
-        onStart({ unit }) { unit.mem.branchFirst = true; },
-        onEnd({ unit }) { unit.mem.branchFirst = false; },
-      },
       skills: {
+        skchr_branch_2: {
+          kind: 'duration', mods: { atkPct: num(bb.atk), defPct: num(bb.def) }, attack: { hitAllBlocked: true },
+          onStart({ unit }) { unit.mem.branchFirst = true; },
+          onEnd({ unit }) { unit.mem.branchFirst = false; },
+        },
         skchr_branch_1: {
           kind: 'duration', mods: { defPct: num(bb.def) },
           onStart({ battle, unit, skill }) {

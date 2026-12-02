@@ -80,7 +80,24 @@ function reed2(bb, chess, def) {
     },
   };
   return {
-    skills,
+    skills: {
+      ...skills,
+      skchr_reed2_3: {
+        kind: 'duration',
+        mods: { atkPct: selfAtk },
+        targeting: { maxTargets: Math.max(1, Math.floor(num(bb.max_target, 1))) },
+        onStart({ unit }) { unit.mem.reedAcc = 0; },
+        onTick({ battle, unit, dt }) {
+          unit.mem.reedAcc += dt;
+          if (unit.mem.reedAcc + 1e-9 < 1) return;
+          unit.mem.reedAcc -= 1;
+          if (!(dot > 0)) return;
+          for (const e of battle.enemies) if (e.alive && !e.hidden && e.findBuff('reed2:scorch')) {
+            battle.dealDamage(unit, e, { amount: unit.s.atk * dot, type: 'arts', isSkill: true, tags: ['skill', 'scorch'] });
+          }
+        },
+      },
+    },
     install(battle, unit) {
       // module “独属自己的一隅”: "攻击范围内存在已受伤的友方干员时，自身造成的伤害提升至110%"
       const ds = num(mod.damage_scale, 1);
@@ -89,21 +106,6 @@ function reed2(bb, chess, def) {
           battle.addBuff(unit, { key: 'reed2:corner', mods: { dmgDealtMul: ds }, duration: 0.4, refresh: 'replace' });
         }
       });
-    },
-    skill: {
-      kind: 'duration',
-      mods: { atkPct: selfAtk },
-      targeting: { maxTargets: Math.max(1, Math.floor(num(bb.max_target, 1))) },
-      onStart({ unit }) { unit.mem.reedAcc = 0; },
-      onTick({ battle, unit, dt }) {
-        unit.mem.reedAcc += dt;
-        if (unit.mem.reedAcc + 1e-9 < 1) return;
-        unit.mem.reedAcc -= 1;
-        if (!(dot > 0)) return;
-        for (const e of battle.enemies) if (e.alive && !e.hidden && e.findBuff('reed2:scorch')) {
-          battle.dealDamage(unit, e, { amount: unit.s.atk * dot, type: 'arts', isSkill: true, tags: ['skill', 'scorch'] });
-        }
-      },
     },
     talents: [
       { install(battle, unit) { // 灼痕 (+ S3 kill explosions)

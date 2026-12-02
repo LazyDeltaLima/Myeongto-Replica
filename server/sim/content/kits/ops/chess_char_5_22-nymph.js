@@ -51,17 +51,17 @@ export default {
           targeting: skillRange(chess, def, { maxTargets: Math.max(1, num(bb['attack@max_target'], 2)) }),
           attack: { atkScale: num(bb['attack@split_atk_scale'], 1) },
         }),
-      }),
-      skill: {
-        kind: maxCharges(chess, def) > 1 ? 'charges' : 'instant',
-        attack: {
-          atkScale: num(bb.atk_scale, 1), splashRadius: num(bb.projectile_range, 1.5),
-          onHit({ battle, unit, target, x, y }) {
-            if (target && target.alive) battle.applyStatus(target, 'fear', { duration: num(bb.fear), source: unit });
-            battle.fx('aoe', { x, y, id: unit.id, r: num(bb.projectile_range, 1.5), skill: 'nymph' });
+        skchr_nymph_2: () => ({
+          kind: maxCharges(chess, def) > 1 ? 'charges' : 'instant',
+          attack: {
+            atkScale: num(bb.atk_scale, 1), splashRadius: num(bb.projectile_range, 1.5),
+            onHit({ battle, unit, target, x, y }) {
+              if (target && target.alive) battle.applyStatus(target, 'fear', { duration: num(bb.fear), source: unit });
+              battle.fx('aoe', { x, y, id: unit.id, r: num(bb.projectile_range, 1.5), skill: 'nymph' });
+            },
           },
-        },
-      },
+        }),
+      }),
       talents: [
         { install(battle, unit) { // 失魂 (+ the skill's apoptosis rider and 70 % upgrade)
           battle.on('damaged', (c) => {

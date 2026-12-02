@@ -33,46 +33,48 @@ export default withDefaults({
     const g = grid(def.skill?.rangeGrid);
     const S2 = isSel(def, 'skchr_rmixer_2'), S3 = isSel(def, 'skchr_rmixer_3');
     return {
-      skills: alt(def, {
-        // 铳骑主考官: the next attack is a triple hit of atk_scale each and reloads `charge` bullet(s) into ONE other
-        // 拉特兰 operator around him whose ammo skill runs — PRTS 备注 「补弹范围为周围8格，仅选择可补弹的干员为目标，优先选择最后
-        // 部署的干员」: the latest deployment first (battle-wide deploySeq: a redeploy is a new deployment). Until 0.2.2 the
-        // nearest first [ASSUMED] (GitHub #325, PR #329)
-        skchr_rmixer_1: () => ({
-          kind: instantKind(def),
-          attack: {
-            atkScale: num(bb.atk_scale, 1.3), hits: 3,
-            onHit({ battle, unit }) {
-              const n = num(bb.charge, 1);
-              const cand = battle.alliesInRadius(unit.x, unit.y, 1.5, unit.ownerId)
-                .filter((a) => a !== unit && a.kind === 'op' && hasPower(a, 'laterano') && a.skill && a.skill.active && a.skill.kind === 'ammo')
-                .sort((a, b) => b.deploySeq - a.deploySeq || a.id - b.id);
-              if (!cand[0] || !(n > 0)) return;
-              const k = /** @type {SkillRuntime} */ (cand[0].skill).recoverAmmo(n); // the filter kept ammo skills only
-              if (k > 0) battle.fx('reload', { x: cand[0].x, y: cand[0].y, id: cand[0].id, n: k, src: unit.id }); // src: the client's tip is his (render)
+      skills: {
+        ...alt(def, {
+          // 铳骑主考官: the next attack is a triple hit of atk_scale each and reloads `charge` bullet(s) into ONE other
+          // 拉特兰 operator around him whose ammo skill runs — PRTS 备注 「补弹范围为周围8格，仅选择可补弹的干员为目标，优先选择最后
+          // 部署的干员」: the latest deployment first (battle-wide deploySeq: a redeploy is a new deployment). Until 0.2.2 the
+          // nearest first [ASSUMED] (GitHub #325, PR #329)
+          skchr_rmixer_1: () => ({
+            kind: instantKind(def),
+            attack: {
+              atkScale: num(bb.atk_scale, 1.3), hits: 3,
+              onHit({ battle, unit }) {
+                const n = num(bb.charge, 1);
+                const cand = battle.alliesInRadius(unit.x, unit.y, 1.5, unit.ownerId)
+                  .filter((a) => a !== unit && a.kind === 'op' && hasPower(a, 'laterano') && a.skill && a.skill.active && a.skill.kind === 'ammo')
+                  .sort((a, b) => b.deploySeq - a.deploySeq || a.id - b.id);
+                if (!cand[0] || !(n > 0)) return;
+                const k = /** @type {SkillRuntime} */ (cand[0].skill).recoverAmmo(n); // the filter kept ammo skills only
+                if (k > 0) battle.fx('reload', { x: cand[0].x, y: cand[0].y, id: cand[0].id, n: k, src: unit.id }); // src: the client's tip is his (render)
+              },
             },
+          }),
+          // 八臂电锯侠: ATK/DEF up, 42/45 bullets; the fatal-hit guard is installed below
+          skchr_rmixer_2: () => ({
+            kind: 'ammo', ammo: num(bb['attack@trigger_time'], 42),
+            mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
+            onStart({ battle, unit }) { battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id }); },
+          }),
+        }),
+        skchr_rmixer_3: {
+          kind: 'ammo', ammo: num(bb['attack@trigger_time'], 30),
+          mods: { hpPct: num(bb.max_hp), atkPct: num(bb.atk), defPct: num(bb.def) },
+          // 3-13 exactly: SPT-Y's 攻击距离+1 does not reach it (PRTS 备注; reviewer of community report E1 after 0.1.0)
+          targeting: g ? { rangeGrid: g, noRangeExtend: true } : undefined,
+          attack: { noAttack: true },                 // 停止主动攻击敌人 (ammo is spent by counters)
+          onStart({ battle, unit }) {
+            unit.mem.counterReady = -Infinity;
+            for (const a of battle.allies(unit.ownerId)) {
+              if (a === unit || a.kind !== 'op' || !hasPower(a, 'laterano')) continue;
+              if (a.skill && a.skill.active && a.skill.kind === 'ammo') { const k = a.skill.recoverAmmo(num(bb.ammo, 0)); if (k > 0) battle.fx('reload', { x: a.x, y: a.y, id: a.id, n: k }); }
+            }
+            battle.fx('sermon', { x: unit.x, y: unit.y, id: unit.id });
           },
-        }),
-        // 八臂电锯侠: ATK/DEF up, 42/45 bullets; the fatal-hit guard is installed below
-        skchr_rmixer_2: () => ({
-          kind: 'ammo', ammo: num(bb['attack@trigger_time'], 42),
-          mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
-          onStart({ battle, unit }) { battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id }); },
-        }),
-      }),
-      skill: {
-        kind: 'ammo', ammo: num(bb['attack@trigger_time'], 30),
-        mods: { hpPct: num(bb.max_hp), atkPct: num(bb.atk), defPct: num(bb.def) },
-        // 3-13 exactly: SPT-Y's 攻击距离+1 does not reach it (PRTS 备注; reviewer of community report E1 after 0.1.0)
-        targeting: g ? { rangeGrid: g, noRangeExtend: true } : undefined,
-        attack: { noAttack: true },                 // 停止主动攻击敌人 (ammo is spent by counters)
-        onStart({ battle, unit }) {
-          unit.mem.counterReady = -Infinity;
-          for (const a of battle.allies(unit.ownerId)) {
-            if (a === unit || a.kind !== 'op' || !hasPower(a, 'laterano')) continue;
-            if (a.skill && a.skill.active && a.skill.kind === 'ammo') { const k = a.skill.recoverAmmo(num(bb.ammo, 0)); if (k > 0) battle.fx('reload', { x: a.x, y: a.y, id: a.id, n: k }); }
-          }
-          battle.fx('sermon', { x: unit.x, y: unit.y, id: unit.id });
         },
       },
       talents: [

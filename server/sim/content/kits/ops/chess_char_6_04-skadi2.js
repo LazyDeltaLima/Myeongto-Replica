@@ -81,10 +81,12 @@ function skadi2(bb, chess, def) {
     skchr_skadi2_2: { kind: 'toggle', trigger: 'SP_FULL' },
   };
   return {
-    skills,
-    skill: {
-      kind: 'duration', // effects run in the trait pulse below ("特性变为…")
-      onStart({ battle, unit }) { battle.fx('tide', { x: unit.x, y: unit.y, id: unit.id }); },
+    skills: {
+      ...skills,
+      skchr_skadi2_3: {
+        kind: 'duration', // effects run in the trait pulse below ("特性变为…")
+        onStart({ battle, unit }) { battle.fx('tide', { x: unit.x, y: unit.y, id: unit.id }); },
+      },
     },
     trait: {
       install(battle, unit) { // replaces the bard aura: 生命回复速度 normally, tide (true damage + 鼓舞 + self drain) during S3

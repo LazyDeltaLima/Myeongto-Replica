@@ -57,15 +57,15 @@ export default {
       // the official client's attacks are shots in every mode (charpack `Modes/Default|S1|S2/Body/Attack` `_projectileKey`
       // projectile_chr_tippi(_s1|_s2), TRACE 10; no `Body/Combat`, so a blocked enemy is shot too), not the 特种 melee default
       trait: { blockFly: false, attack: 'ranged', projectile: 'arrow' },
-      skill: {
-        kind: 'duration', trigger: { rule: 'CUSTOM_RANGE', grid: [] }, // never by the engine: the hit handler below
-        mods: { atkPct: num(bb.atk) }, flags: LIFTOFF_FLAGS,
-        targeting: { rangeGrid: def?.skill?.rangeGrid ?? null },
-        attack: { hits: 3 },
-        onStart: tippiTakeOff,
-        onEnd: tippiLand,
-      },
       skills: {
+        skchr_tippi_2: {
+          kind: 'duration', trigger: { rule: 'CUSTOM_RANGE', grid: [] }, // never by the engine: the hit handler below
+          mods: { atkPct: num(bb.atk) }, flags: LIFTOFF_FLAGS,
+          targeting: { rangeGrid: def?.skill?.rangeGrid ?? null },
+          attack: { hits: 3 },
+          onStart: tippiTakeOff,
+          onEnd: tippiLand,
+        },
         skchr_tippi_1: {
           kind: 'duration', mods: { atkPct: num(bb.atk) }, flags: LIFTOFF_FLAGS,
           targeting: { rangeGrid: def?.skill?.rangeGrid ?? null },

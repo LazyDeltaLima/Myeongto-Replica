@@ -17,8 +17,10 @@ export default {
     const cnt = Math.floor(num(moduleBb(chess)['attack@max_target']));
     return {
       trait: cnt > 0 ? { heal: { mode: 'multi', count: cnt } } : undefined,
-      skill: { kind: 'duration', heal: true, mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed) } },
-      skills: { 'skcom_heal_up[2]': { kind: 'duration', heal: true, mods: { atkPct: num(bb.atk) } } },
+      skills: {
+        skchr_flower_2: { kind: 'duration', heal: true, mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed) } },
+        'skcom_heal_up[2]': { kind: 'duration', heal: true, mods: { atkPct: num(bb.atk) } },
+      },
       talents: [{ install(battle, unit) {
         const r = num(t.atk_to_hp_recovery_ratio);
         if (!(r > 0)) return;

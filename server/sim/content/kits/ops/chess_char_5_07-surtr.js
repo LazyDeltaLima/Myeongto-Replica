@@ -36,29 +36,29 @@ export default {
           kind: 'duration', mods: mods({ atkPct: num(bb.atk) }),
           targeting: mods({ rangeExtend: Math.round(num(bb.ability_range_forward_extend)), maxTargets: num(bb['attack@max_target']) }),
         }),
+        skchr_surtr_3: () => ({
+          kind: 'toggle',
+          mods: mods({ atkPct: num(bb.atk), ...(Math.abs(maxHp) > 5 ? { hpFlat: maxHp } : { hpPct: maxHp }) }),
+          targeting: mods({ rangeExtend: Math.round(num(bb.ability_range_forward_extend)), maxTargets: num(bb['attack@max_target']) }),
+          onStart({ battle, unit }) {
+            unit.mem.twilightT = 0;
+            unit.mem.twilightAcc = 0;
+            // "立即恢复所有生命" — PRTS 技能3 备注 "（无视禁疗）": it reaches her during 余烬 too
+            battle.heal(unit, unit, unit.s.maxHp, { self: true, ignoreHealFree: true });
+            battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 1, skill: 'surtr' });
+          },
+          onTick({ battle, unit, dt }) {
+            if (!(peak > 0)) return;
+            unit.mem.twilightT += dt;
+            unit.mem.twilightAcc += dt;
+            while (unit.mem.twilightAcc >= iv && unit.alive) {
+              unit.mem.twilightAcc -= iv;
+              const rate = peak * Math.min(1, unit.mem.twilightT / ramp);
+              if (rate > 0) battle.loseHp(unit, unit.s.maxHp * rate * iv, { source: unit, silent: true });
+            }
+          },
+        }),
       }),
-      skill: {
-        kind: 'toggle',
-        mods: mods({ atkPct: num(bb.atk), ...(Math.abs(maxHp) > 5 ? { hpFlat: maxHp } : { hpPct: maxHp }) }),
-        targeting: mods({ rangeExtend: Math.round(num(bb.ability_range_forward_extend)), maxTargets: num(bb['attack@max_target']) }),
-        onStart({ battle, unit }) {
-          unit.mem.twilightT = 0;
-          unit.mem.twilightAcc = 0;
-          // "立即恢复所有生命" — PRTS 技能3 备注 "（无视禁疗）": it reaches her during 余烬 too
-          battle.heal(unit, unit, unit.s.maxHp, { self: true, ignoreHealFree: true });
-          battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 1, skill: 'surtr' });
-        },
-        onTick({ battle, unit, dt }) {
-          if (!(peak > 0)) return;
-          unit.mem.twilightT += dt;
-          unit.mem.twilightAcc += dt;
-          while (unit.mem.twilightAcc >= iv && unit.alive) {
-            unit.mem.twilightAcc -= iv;
-            const rate = peak * Math.min(1, unit.mem.twilightT / ramp);
-            if (rate > 0) battle.loseHp(unit, unit.s.maxHp * rate * iv, { source: unit, silent: true });
-          }
-        },
-      },
       talents: [
         { install(battle, unit) { permBuff(battle, unit, 'surtr:magma', { resIgnoreFlat: num(t0.magic_resist_penetrate_fixed) }); } },
         { install(battle, unit) { // 余烬

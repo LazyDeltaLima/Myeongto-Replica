@@ -14,13 +14,15 @@ export default {
     const tb = traitBb(d);
     /** @type {KitSpec} */
     const kit = {
-      skill: {
-        kind: 'duration',
-        mods: { defPct: num(bb.def), blockCnt: num(bb.block_cnt), hpRegenRatio: num(bb.hp_recovery_per_sec_by_max_hp_ratio) },
-        attack: { noAttack: true },
+      skills: {
+        skchr_snakek_2: {
+          kind: 'duration',
+          mods: { defPct: num(bb.def), blockCnt: num(bb.block_cnt), hpRegenRatio: num(bb.hp_recovery_per_sec_by_max_hp_ratio) },
+          attack: { noAttack: true },
+        },
+        // S1 防御力强化·β型 (TAKE_DAMAGE): DEF + (she keeps attacking)
+        ...altSkills(chess, d, bb, { 'skcom_def_up[2]': statSkill }),
       },
-      // S1 防御力强化·β型 (TAKE_DAMAGE): DEF + (she keeps attacking)
-      skills: altSkills(chess, d, bb, { 'skcom_def_up[2]': statSkill }),
       talents: [{ install(battle, unit) { battle.addBuff(unit, { key: 'talent:snakek_def', mods: { defPct: num(t0.def) }, persist: true, allowDead: true }); } }],
     };
     if (num(tb.def) > 0) kit.install = (battle, unit) => whileTrue(battle, unit, 'trait:snakek_block', () => unit.blocking.length > 0, { defPct: num(tb.def) });

@@ -30,8 +30,10 @@ export default {
     const huntable = (/** @type {Unit} */ e) => e.hpRatio <= PROVE_S2_MAX_HP + 1e-9;
     const s2On = (/** @type {Unit} */ u) => !!(u.skill && u.skill.active && u.skill.id === S2);
     return {
-      skill: { kind: 'passive' },
-      skills: { [S2]: { kind: 'duration', mods: { atkPct: num(skillBbOf(chess, S2).atk) } } },
+      skills: {
+        skchr_prove_1: { kind: 'passive' },
+        [S2]: { kind: 'duration', mods: { atkPct: num(skillBbOf(chess, S2).atk) } },
+      },
       trait: {
         canAttack: (battle, u) => !s2On(u) || battle.enemiesInKeys(u.rangeKeys, u, u.profile).some(huntable),
       },

@@ -39,93 +39,95 @@ export default {
     /** @type {KitSpec} */
     const kit = {
       trait: { hitSleep: true }, // 仁慈: 自身可以攻击…沉睡的目标 (沉睡 = 无敌 for everyone else)
-      skill: {
-        kind: 'duration',
-        mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
-        heal: false,
-        attack: { onHit({ battle, unit, target }) {
-          if (bonus > 0 && target && target.alive) battle.dealDamage(unit, target, { amount: unit.s.atk * bonus, type: 'arts', isSkill: true, tags: ['skill', 'blemshBonus'] });
-        } },
-        onAttack({ battle, unit }) {
-          if (!(heal > 0)) return;
-          const ally = battle.injuredAlliesInKeys(new Set(gridKeys(healGrid, unit)), unit).find((a) => a !== unit);
-          if (ally) battle.heal(unit, ally, unit.s.atk * heal);
+      skills: {
+        skchr_blemsh_3: {
+          kind: 'duration',
+          mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
+          heal: false,
+          attack: { onHit({ battle, unit, target }) {
+            if (bonus > 0 && target && target.alive) battle.dealDamage(unit, target, { amount: unit.s.atk * bonus, type: 'arts', isSkill: true, tags: ['skill', 'blemshBonus'] });
+          } },
+          onAttack({ battle, unit }) {
+            if (!(heal > 0)) return;
+            const ally = battle.injuredAlliesInKeys(new Set(gridKeys(healGrid, unit)), unit).find((a) => a !== unit);
+            if (ally) battle.heal(unit, ally, unit.s.atk * heal);
+          },
         },
-      },
-      skills: altSkills(chess, d, bb, {
-        skchr_blemsh_1: (s) => {
-          const grid = copyGrid(s.rangeGrid) ?? NINE;
-          const hs = num(s.bb.heal_scale, 0);
-          return {
-            kind: instantKindOf(s),
-            heal: false,
-            attack: {
-              atkScale: num(s.bb.atk_scale, 1),
-              onHit({ battle, unit }) { // "恢复周围一名友方单位"
-                const ally = hs > 0 ? battle.injuredAlliesInKeys(new Set(gridKeys(grid, unit)), unit)[0] : null;
-                if (ally) battle.heal(unit, ally, unit.s.atk * hs);
+        ...altSkills(chess, d, bb, {
+          skchr_blemsh_1: (s) => {
+            const grid = copyGrid(s.rangeGrid) ?? NINE;
+            const hs = num(s.bb.heal_scale, 0);
+            return {
+              kind: instantKindOf(s),
+              heal: false,
+              attack: {
+                atkScale: num(s.bb.atk_scale, 1),
+                onHit({ battle, unit }) { // "恢复周围一名友方单位"
+                  const ally = hs > 0 ? battle.injuredAlliesInKeys(new Set(gridKeys(grid, unit)), unit)[0] : null;
+                  if (ally) battle.heal(unit, ally, unit.s.atk * hs);
+                },
               },
-            },
-          };
-        },
-        skchr_blemsh_2: (s) => {
-          const grid = copyGrid(s.rangeGrid) ?? NINE;
-          const ratio = num(s.bb['attack@atk_to_hp_recovery_ratio'], num(s.bb.atk_to_hp_recovery_ratio, 0));
-          // "周围的所有友方单位每秒恢复相当于攻击力N%的生命值": an hpRegen buff on every ally on the skill range's tiles (no
-          // device, no 孤立 unit), refreshed every REGEN_IV while the skill's S2 mode holds and removed at its end
-          const regenKey = (/** @type {Unit} */ unit) => `blemsh:regen:${unit.id}`;
-          const regen = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
-            if (!(ratio > 0)) return;
-            const keys = new Set(gridKeys(grid, unit));
-            const v = unit.s.atk * ratio;
-            for (const a of battle.allyUnits) {
-              if (!a.alive || !a.deployed || a.hidden || a.kind === 'device' || !onTiles(a, keys) || !battle.allySelectable(a, unit)) continue;
-              battle.addBuff(a, { key: regenKey(unit), duration: REGEN_IV * 2, source: unit, mods: { hpRegen: v } });
-            }
-          };
-          return {
-            kind: 'duration',
-            // skchr_blemsh_2 is the sequence Sleep (Skill_2) → Switch: no attack before the clip ends, `duration` runs from its end
-            castHolds: true,
-            durationAfterCast: true,
-            modsAfterCast: true,   // the ATK is Switch's mode: a stun in the clip interrupts the sequence before it (`_interruptableSubAbilityIndice` 0)
-            heal: false,
-            mods: { atkPct: num(s.bb.atk) },
-            // Sleep picks its targets and strikes on the clip's OnAttack (`_selectTargetTiming` 1)
-            onStrike({ battle, unit, skill }) {
-              const dur = skill.timeLeft > 0 ? skill.timeLeft : Math.max(0.1, num(s.duration, 10));
-              let n = 0;
-              // PRTS 备注: "技能生效对象实际为“自身这格内的所有地面敌人及自身阻挡的敌人”，即使阻挡的是飞行敌人" — a blocked
-              // enemy stands at the block radius, outside her tile (Battle._searchBlockees). Asleep they are no longer blocked
-              // (沉睡 = 不可阻挡, DESIGN §24.9; GitHub #140): her slots free for the next enemies, and a sleeper that wakes
-              // is held again only while she has room. "这格" is a range (client skchr_blemsh_2/Sleep: a selector on a
-              // ConstBoxRange): an enemy whose 0.1 collider overlaps her tile
-              for (const e of battle.enemies) {
-                if (!e.alive || e.hidden) continue;
-                if (e.blockedBy !== unit && (e.isFlying || !bodyInRangeTile(e, unit.tileR, unit.tileC))) continue;
-                if (battle.applyStatus(e, 'sleep', { duration: dur, source: unit })) n++;
+            };
+          },
+          skchr_blemsh_2: (s) => {
+            const grid = copyGrid(s.rangeGrid) ?? NINE;
+            const ratio = num(s.bb['attack@atk_to_hp_recovery_ratio'], num(s.bb.atk_to_hp_recovery_ratio, 0));
+            // "周围的所有友方单位每秒恢复相当于攻击力N%的生命值": an hpRegen buff on every ally on the skill range's tiles (no
+            // device, no 孤立 unit), refreshed every REGEN_IV while the skill's S2 mode holds and removed at its end
+            const regenKey = (/** @type {Unit} */ unit) => `blemsh:regen:${unit.id}`;
+            const regen = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
+              if (!(ratio > 0)) return;
+              const keys = new Set(gridKeys(grid, unit));
+              const v = unit.s.atk * ratio;
+              for (const a of battle.allyUnits) {
+                if (!a.alive || !a.deployed || a.hidden || a.kind === 'device' || !onTiles(a, keys) || !battle.allySelectable(a, unit)) continue;
+                battle.addBuff(a, { key: regenKey(unit), duration: REGEN_IV * 2, source: unit, mods: { hpRegen: v } });
               }
-              fx(battle, 'aoe', unit, { radius: 0.5, skill: 'blemsh_2', status: 'sleep', n });
-            },
-            // the regeneration is the S2 mode's (Modes/S2/Body/Heal, buff atk_to_hp_recovery): it starts with Switch, as the clip ends
-            onCastEnd({ battle, unit }) {
-              unit.mem.blemshRegen = 0;
-              regen(battle, unit);
-            },
-            onTick({ battle, unit, dt }) {
-              if (unit.mem.blemshRegen == null) return;
-              unit.mem.blemshRegen += dt;
-              if (unit.mem.blemshRegen < REGEN_IV - 1e-9) return;
-              unit.mem.blemshRegen = 0;
-              regen(battle, unit);
-            },
-            onEnd({ battle, unit }) {
-              unit.mem.blemshRegen = null;
-              for (const a of battle.allyUnits) if (a.findBuff(regenKey(unit))) battle.removeBuff(a, regenKey(unit));
-            },
-          };
-        },
-      }),
+            };
+            return {
+              kind: 'duration',
+              // skchr_blemsh_2 is the sequence Sleep (Skill_2) → Switch: no attack before the clip ends, `duration` runs from its end
+              castHolds: true,
+              durationAfterCast: true,
+              modsAfterCast: true,   // the ATK is Switch's mode: a stun in the clip interrupts the sequence before it (`_interruptableSubAbilityIndice` 0)
+              heal: false,
+              mods: { atkPct: num(s.bb.atk) },
+              // Sleep picks its targets and strikes on the clip's OnAttack (`_selectTargetTiming` 1)
+              onStrike({ battle, unit, skill }) {
+                const dur = skill.timeLeft > 0 ? skill.timeLeft : Math.max(0.1, num(s.duration, 10));
+                let n = 0;
+                // PRTS 备注: "技能生效对象实际为“自身这格内的所有地面敌人及自身阻挡的敌人”，即使阻挡的是飞行敌人" — a blocked
+                // enemy stands at the block radius, outside her tile (Battle._searchBlockees). Asleep they are no longer blocked
+                // (沉睡 = 不可阻挡, DESIGN §24.9; GitHub #140): her slots free for the next enemies, and a sleeper that wakes
+                // is held again only while she has room. "这格" is a range (client skchr_blemsh_2/Sleep: a selector on a
+                // ConstBoxRange): an enemy whose 0.1 collider overlaps her tile
+                for (const e of battle.enemies) {
+                  if (!e.alive || e.hidden) continue;
+                  if (e.blockedBy !== unit && (e.isFlying || !bodyInRangeTile(e, unit.tileR, unit.tileC))) continue;
+                  if (battle.applyStatus(e, 'sleep', { duration: dur, source: unit })) n++;
+                }
+                fx(battle, 'aoe', unit, { radius: 0.5, skill: 'blemsh_2', status: 'sleep', n });
+              },
+              // the regeneration is the S2 mode's (Modes/S2/Body/Heal, buff atk_to_hp_recovery): it starts with Switch, as the clip ends
+              onCastEnd({ battle, unit }) {
+                unit.mem.blemshRegen = 0;
+                regen(battle, unit);
+              },
+              onTick({ battle, unit, dt }) {
+                if (unit.mem.blemshRegen == null) return;
+                unit.mem.blemshRegen += dt;
+                if (unit.mem.blemshRegen < REGEN_IV - 1e-9) return;
+                unit.mem.blemshRegen = 0;
+                regen(battle, unit);
+              },
+              onEnd({ battle, unit }) {
+                unit.mem.blemshRegen = null;
+                for (const a of battle.allyUnits) if (a.findBuff(regenKey(unit))) battle.removeBuff(a, regenKey(unit));
+              },
+            };
+          },
+        }),
+      },
       talents: [
         { install(battle, unit) {
           unit.mem.blemshKnight = true;

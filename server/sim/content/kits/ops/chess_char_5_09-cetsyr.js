@@ -37,36 +37,38 @@ export default {
       }
     };
     return {
-      skill: {
-        kind: 'duration',
-        targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
-        onStart({ battle, unit }) {
-          if (unit.profile) unit.profile.auraRatio = skillRatio;
-          unit.mem.shareAcc = 0;
-          unit.mem.inspireAcc = 0;
-          inspireAll(battle, unit);
-          battle.fx('healAoe', { x: unit.x, y: unit.y, id: unit.id, r: 2.5 });
-        },
-        onTick({ battle, unit, dt }) {
-          unit.mem.inspireAcc += dt;
-          if (unit.mem.inspireAcc >= AURA_IV) { unit.mem.inspireAcc = 0; inspireAll(battle, unit); }
-          unit.mem.shareAcc += dt;
-          if (unit.mem.shareAcc < shareIv - 1e-9) return;
-          unit.mem.shareAcc -= shareIv;
-          const group = battle.alliesInGrid(unit).filter((a) => a.alive && a.kind !== 'device');
-          let hp = 0, max = 0;
-          for (const a of group) { hp += a.hp; max += a.s.maxHp; }
-          if (!(max > 0) || group.length < 2) return;
-          const ratio = hp / max;
-          for (const a of group) a.hp = Math.max(1, Math.min(a.s.maxHp, a.s.maxHp * ratio));
-          battle.fx('hpShare', { x: unit.x, y: unit.y, id: unit.id, ratio: Math.round(ratio * 1000) / 1000 });
-        },
-        onEnd({ battle, unit }) {
-          if (unit.profile) unit.profile.auraRatio = baseRatio;
-          for (const a of battle.allyUnits) {
-            const b = /** @type {BuffRec | null} */ (a.findBuff('cetsyr:inspire'));
-            if (b && b.data.src === unit) battle.removeBuff(a, b);
-          }
+      skills: {
+        skchr_cetsyr_3: {
+          kind: 'duration',
+          targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
+          onStart({ battle, unit }) {
+            if (unit.profile) unit.profile.auraRatio = skillRatio;
+            unit.mem.shareAcc = 0;
+            unit.mem.inspireAcc = 0;
+            inspireAll(battle, unit);
+            battle.fx('healAoe', { x: unit.x, y: unit.y, id: unit.id, r: 2.5 });
+          },
+          onTick({ battle, unit, dt }) {
+            unit.mem.inspireAcc += dt;
+            if (unit.mem.inspireAcc >= AURA_IV) { unit.mem.inspireAcc = 0; inspireAll(battle, unit); }
+            unit.mem.shareAcc += dt;
+            if (unit.mem.shareAcc < shareIv - 1e-9) return;
+            unit.mem.shareAcc -= shareIv;
+            const group = battle.alliesInGrid(unit).filter((a) => a.alive && a.kind !== 'device');
+            let hp = 0, max = 0;
+            for (const a of group) { hp += a.hp; max += a.s.maxHp; }
+            if (!(max > 0) || group.length < 2) return;
+            const ratio = hp / max;
+            for (const a of group) a.hp = Math.max(1, Math.min(a.s.maxHp, a.s.maxHp * ratio));
+            battle.fx('hpShare', { x: unit.x, y: unit.y, id: unit.id, ratio: Math.round(ratio * 1000) / 1000 });
+          },
+          onEnd({ battle, unit }) {
+            if (unit.profile) unit.profile.auraRatio = baseRatio;
+            for (const a of battle.allyUnits) {
+              const b = /** @type {BuffRec | null} */ (a.findBuff('cetsyr:inspire'));
+              if (b && b.data.src === unit) battle.removeBuff(a, b);
+            }
+          },
         },
       },
       talents: [

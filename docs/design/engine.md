@@ -153,7 +153,7 @@ Auto-trigger rules (`skillTrigger.rule` in data — the official 技能策略, P
 // kits map: baseChessId -> (bb, chess) => Kit
 export default {
   chess_char_1_01: (bb, chess) => ({
-    skill: {
+    skills: { skchr_inside_2: {     // keyed by skill id, the chess's default skill too (§16: another season may default to another)
       kind: 'duration' | 'ammo' | 'instant' | 'charges' | 'passive' | 'toggle',
       activateOnDeploy: false,         // optional boolean: consume a deployment charge synchronously in reset
       duration: bb.duration,            // duration kind
@@ -162,7 +162,7 @@ export default {
       targeting: { maxTargets, rangeGrid, priority: 'fly'|'ranged'|'lowestHp'|'highestHp'|..., noRangeExtend, showOwnRange },  // noRangeExtend: the range ignores 攻击距离; showOwnRange: the grid only selects targets (the card keeps the unit's own, §21.16)
       attack: { dmgType, atkScale, splashRadius, hits, projectile: 'arrow'|'bolt'|'none'|'beam', onHit(ctx) },
       onStart(ctx) {}, onEnd(ctx) {},    // bursts, summons, heals, statuses (use engine helpers only)
-    },
+    } },
     talents: [ { install(battle, unit) {} } ],   // passive/conditional talents via hooks
     trait: { ... }                              // optional overrides of profession trait behaviour
   }),

@@ -42,60 +42,62 @@ export default withDefaults({
     return {
       // charged S1: the skill-off trait's 不攻击 stays in force while the skill lasts (PRTS S1 备注) — no attack at all
       trait: S1 ? { canAttack: (battle, u) => !(skillActive(u) && u.mem.billroCharged) } : null,
-      skills: alt(def, {
-        skchr_billro_1: () => ({
+      skills: {
+        ...alt(def, {
+          skchr_billro_1: () => ({
+            kind: 'duration',
+            castVariant,
+            mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
+            onStart({ battle, unit, skill }) {
+              unit.mem.billroCharged = isCharged(skill);
+              // 蓄力额外效果：特性效果在技能期间继续生效 (the profession removes its own guard buff when a skill starts; the
+              // kit trait's canAttack keeps the trait's 不攻击)
+              if (unit.mem.billroCharged) battle.addBuff(unit, { key: 'billro:s1guard', mods: { defPct: num(unit.profile?.guardDef, 2), resFlat: num(unit.profile?.guardRes, 20) } });
+              battle.fx('shell', { x: unit.x, y: unit.y, id: unit.id, charged: unit.mem.billroCharged ? 1 : 0 });
+            },
+            onEnd({ battle, unit }) { unit.mem.billroCharged = false; battle.removeBuff(unit, 'billro:s1guard'); },
+          }),
+          skchr_billro_3: () => ({
+            kind: 'duration',
+            castVariant,
+            targeting: g ? { rangeGrid: g } : undefined,
+            onStart({ battle, unit, skill }) {
+              unit.mem.billroCharged = isCharged(skill);
+              unit.mem.billroRamp = 0;
+              unit.mem.billroMarked = new Set();
+              battle.addBuff(unit, { key: 'billro:s3atk', mods: { atkPct: 0 } });
+              battle.fx('devour', { x: unit.x, y: unit.y, id: unit.id, charged: unit.mem.billroCharged ? 1 : 0 });
+            },
+            onTick({ unit, dt }) { // 攻击力逐渐增至+N%: PRTS 备注 "从+0%开始在20秒内线性增加，攻击力每1秒更新1次"
+              unit.mem.billroRamp = (unit.mem.billroRamp ?? 0) + dt;
+              const steps = Math.min(BILLRO_S3_RAMP, Math.floor(unit.mem.billroRamp + 1e-9));
+              const b = /** @type {BuffRec | null} */ (unit.findBuff('billro:s3atk'));
+              if (b && b.mods.atkPct !== num(bb.atk) * steps / BILLRO_S3_RAMP) { b.mods = { atkPct: num(bb.atk) * steps / BILLRO_S3_RAMP }; unit.markDirty(); }
+            },
+            onEnd({ battle, unit }) {
+              battle.removeBuff(unit, 'billro:s3atk');
+              // "持续至技能结束": the marks she set end with her skill (stacks another 卡涅利安 added to them included)
+              for (const id of unit.mem.billroMarked || []) {
+                const e = battle.unitById(id);
+                if (e && /** @type {BuffRec | null} */ (e.findBuff(BILLRO_MARK))?.source === unit) battle.removeBuff(e, BILLRO_MARK);
+              }
+              unit.mem.billroMarked = null;
+              unit.mem.billroCharged = false;
+            },
+          }),
+        }),
+        skchr_billro_2: {
           kind: 'duration',
           castVariant,
-          mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
+          mods: { batPct: batFlat(def, bb.base_attack_time) },
           onStart({ battle, unit, skill }) {
-            unit.mem.billroCharged = isCharged(skill);
-            // 蓄力额外效果：特性效果在技能期间继续生效 (the profession removes its own guard buff when a skill starts; the
-            // kit trait's canAttack keeps the trait's 不攻击)
-            if (unit.mem.billroCharged) battle.addBuff(unit, { key: 'billro:s1guard', mods: { defPct: num(unit.profile?.guardDef, 2), resFlat: num(unit.profile?.guardRes, 20) } });
-            battle.fx('shell', { x: unit.x, y: unit.y, id: unit.id, charged: unit.mem.billroCharged ? 1 : 0 });
+            const charged = isCharged(skill);
+            unit.mem.billroCharged = charged;
+            if (charged) battle.addBuff(unit, { key: 'billro:charged', mods: { atkPct: num(bb.atk, 0.1) } });
+            battle.fx(charged ? 'sandChainsCharged' : 'sandChains', { x: unit.x, y: unit.y, id: unit.id });
           },
-          onEnd({ battle, unit }) { unit.mem.billroCharged = false; battle.removeBuff(unit, 'billro:s1guard'); },
-        }),
-        skchr_billro_3: () => ({
-          kind: 'duration',
-          castVariant,
-          targeting: g ? { rangeGrid: g } : undefined,
-          onStart({ battle, unit, skill }) {
-            unit.mem.billroCharged = isCharged(skill);
-            unit.mem.billroRamp = 0;
-            unit.mem.billroMarked = new Set();
-            battle.addBuff(unit, { key: 'billro:s3atk', mods: { atkPct: 0 } });
-            battle.fx('devour', { x: unit.x, y: unit.y, id: unit.id, charged: unit.mem.billroCharged ? 1 : 0 });
-          },
-          onTick({ unit, dt }) { // 攻击力逐渐增至+N%: PRTS 备注 "从+0%开始在20秒内线性增加，攻击力每1秒更新1次"
-            unit.mem.billroRamp = (unit.mem.billroRamp ?? 0) + dt;
-            const steps = Math.min(BILLRO_S3_RAMP, Math.floor(unit.mem.billroRamp + 1e-9));
-            const b = /** @type {BuffRec | null} */ (unit.findBuff('billro:s3atk'));
-            if (b && b.mods.atkPct !== num(bb.atk) * steps / BILLRO_S3_RAMP) { b.mods = { atkPct: num(bb.atk) * steps / BILLRO_S3_RAMP }; unit.markDirty(); }
-          },
-          onEnd({ battle, unit }) {
-            battle.removeBuff(unit, 'billro:s3atk');
-            // "持续至技能结束": the marks she set end with her skill (stacks another 卡涅利安 added to them included)
-            for (const id of unit.mem.billroMarked || []) {
-              const e = battle.unitById(id);
-              if (e && /** @type {BuffRec | null} */ (e.findBuff(BILLRO_MARK))?.source === unit) battle.removeBuff(e, BILLRO_MARK);
-            }
-            unit.mem.billroMarked = null;
-            unit.mem.billroCharged = false;
-          },
-        }),
-      }),
-      skill: {
-        kind: 'duration',
-        castVariant,
-        mods: { batPct: batFlat(def, bb.base_attack_time) },
-        onStart({ battle, unit, skill }) {
-          const charged = isCharged(skill);
-          unit.mem.billroCharged = charged;
-          if (charged) battle.addBuff(unit, { key: 'billro:charged', mods: { atkPct: num(bb.atk, 0.1) } });
-          battle.fx(charged ? 'sandChainsCharged' : 'sandChains', { x: unit.x, y: unit.y, id: unit.id });
+          onEnd({ battle, unit }) { unit.mem.billroCharged = false; battle.removeBuff(unit, 'billro:charged'); },
         },
-        onEnd({ battle, unit }) { unit.mem.billroCharged = false; battle.removeBuff(unit, 'billro:charged'); },
       },
       talents: [
         { install(battle, unit) { // 生命之餐: every skill start heals 40 % max HP (×2 when charged)

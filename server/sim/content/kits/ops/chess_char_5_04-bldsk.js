@@ -15,11 +15,13 @@ export default {
     const t0 = talent(chess, 0), tb = traitBb(chess);
     const ratio = num(bb.hp_ratio);
     return {
-      skill: {
-        kind: 'charges', heal: true, trigger: NEVER,
-        // a ReplacementSkill (client): the heal it casts in is the replaced attack itself (beforeAttack below)
-        inAttack: true,
-        onStart({ unit }) { unit.mem.bldskBonus = unit.mem.bldskTarget ?? null; },
+      skills: {
+        skchr_bldsk_1: {
+          kind: 'charges', heal: true, trigger: NEVER,
+          // a ReplacementSkill (client): the heal it casts in is the replaced attack itself (beforeAttack below)
+          inAttack: true,
+          onStart({ unit }) { unit.mem.bldskBonus = unit.mem.bldskTarget ?? null; },
+        },
       },
       talents: [{ install(battle, unit) { // 血液样本回收
         battle.on('kill', (c) => {

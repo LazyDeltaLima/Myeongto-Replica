@@ -30,7 +30,7 @@ test('tier3 kit registry covers every tier-3 chess (19 visible + 2 hidden)', () 
   for (const id of ids) for (const v of [id, id.replace(/_a$/, '_b')]) {
     const d = D(v);
     const kit = KITS[id](d.skill.bb, d.raw, d);
-    assert.ok(kit && kit.skill && kit.skill.kind, `${v} has a skill spec`);
+    assert.ok(kit && kit.skills?.[d.skill.id]?.kind, `${v} has a skill spec`);
   }
 });
 
