@@ -362,9 +362,17 @@
       키트 키 `emppnt:hit`는 없앰)·'즈자이'·메마른 씨앗. 대조 표(research)와 다른 것: 미니멀리스트 `attack.1`은 내는 모드·자식이 없고(아래 「묶음 E」),
       메테오 S2·아르케토 S2의 HIT는 예전부터 `castCues` 'a'였고(공격 그룹 파일), 데겐블레허 S3 `.1.1`은 `MultiAttack`(`AbilityParallelGroup`)의 첫 자식
       `Damage`(`MultiMeleeAttack`, 근접 — `Pull`은 `.1.2`)라 그대로, 제셀톤 윌리엄스·부유의 표류체 `.combat`은 둘째 모드의 근접 `Combat` 능력이라 그대로.
-      재발 방지: 원인 제거 — 추출기가 클래스를 읽고 빌더가 그것으로 큐를 둠(모르는 클래스·'?'면 멈춤); 실제 매치 경로 `test/audio-ranged-hit.test.js`.
-- 추출: `tools/local-extract/char_audio.py` → `tools/assets/local-char-audio.json`(커밋, 오퍼레이터·소환물·적 396종: 모드별 `sig`, 공격 능력 묶음 `ab`,
-  능력·자식별 투사체, 스킬 프리팹 투사체 `skillProj`, 적 `Skills/<이름>`의 투사체). 클라 업데이트 때 다시 실행(약 20초, PersistentData 먼저).
+      갈래를 읽은 항목에는 `hitRead: 1`이 붙고, 빌더 `soundSet`은 HIT 뱅크가 있는 능력의 항목에 그것이 없으면 멈춘다(2026-12-02) — 없는 `hit`은
+      「판정 순간」이라는 뜻이라, 예전 실행이 남긴 항목(EN 전체 실행이 「no charpack」으로 건너뛴 CN 전용 오퍼레이터 11명·소환물·시즌 적)이 조용히
+      판정 순간으로 남지 않게. 그 11명(탈룰라·토스카·메커니스트 등)과 소환물 둘을 CN 클라로 다시 뽑았을 때 바뀐 것은 갈래 사실뿐(모드·묶음·`proj`·
+      `skillProj` 같음)이고 매니페스트의 소리는 그대로였다(쏠 때 내는 HIT 뱅크가 없음).
+      재발 방지: 원인 제거 — 추출기가 클래스를 읽고 빌더가 그것으로 큐를 둠(모르는 클래스·'?'·`hitRead` 없는 항목의 HIT 뱅크면 멈춤); 실제 매치 경로 `test/audio-ranged-hit.test.js`.
+- 추출: `tools/local-extract/char_audio.py` → `tools/assets/local-char-audio.json`(커밋, 오퍼레이터·소환물·적 586종: 모드별 `sig`, 공격 능력 묶음 `ab`,
+  능력·자식별 투사체, 스킬 프리팹 투사체 `skillProj`, 적 `Skills/<이름>`의 투사체). 클라 업데이트 때 다시 실행(약 40초, PersistentData 먼저).
+  2026-12-02부터 EN 다음 CN 클라를 읽어 유닛마다 그 프리팹이 있는 첫 클라를 쓰고(`--client`로 바꿈), 적은 data/enemies.json과 시즌마다의
+  data/seasons/<id>/enemies.json을 모두 읽는다. 소환물은 여전히 data/tokens.json 것만 — 그 밖(위디 저수포·메커니스트 소환물 등)은 `--id token_…`.
+  이 바뀜으로 처음 표에 들어간 적 항목 7개 가운데 여섯(우르수스 돌격자 대장 `enemy_1111_ucommd_2`, `enemy_1401_pogpro_2`, 변이된 거대 바위 거미
+  `enemy_1133_harchn`·`_2`, 살카즈 후예 보급차 `enemy_1224_dsuply`·`_2`)이 공격 큐를 처음 얻었다(“모의 보물” `enemy_9038_achest`은 뱅크 없음).
 - 생성: `tools/assets/skill-mode-sfx.mjs soundSet` → 매니페스트 `sfx.units[id].cues`/`sel`(Default)과 `modes[스킬].cues`/`sel`:
   큐 = `{ at: 's'|'a'|'d', u, g?, v?, p?, dl?, or?, ab?, k?, sp? }`(휘두름/타격/착탄, 소리, 믹서 그룹, 뱅크 볼륨, 재생 확률, 지연, 여러 파일, 능력, 자식, 회차).
   - 모드가 있는 스킬은 그 모드의 신호 — 뱅크도 소리 나는 투사체도 없으면 `cues: []` = **그 스킬 중 공격은 무음**(관리자 결정 (2026-10-10); 미들웨어에 대체 경로 없음 —

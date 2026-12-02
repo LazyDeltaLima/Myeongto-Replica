@@ -915,6 +915,16 @@ export function soundSet(audio, owner, entry, n, soundLeaf) {
   if (!kinds.length) kinds.push('attack', 'combat');
   const per = {};
   const sel = {};
+  // (2026-12-02) where a HIT bank sounds needs the entry's `hit` facts (char_audio.py writes `hitRead` with them): an entry
+  // an earlier run left as it was would put every HIT at its judgement moment, so its HIT bank stops the build
+  const hitOf = (kind, name, at) => {
+    if (entry?.hitRead !== 1 && audio.bank(name)?.length) {
+      throw new Error(`${owner}: HIT bank ${name}, but its tools/assets/local-char-audio.json entry has no hit facts (hitRead) — `
+        + 'rerun tools/local-extract/char_audio.py (EN, then CN for a unit the EN client lacks; --id for a summon or enemy outside '
+        + 'data/tokens.json / data/enemies.json) (docs/rules/audio.md 「공격 소리 신호」)');
+    }
+    return hitAt(kind, name, at);
+  };
   // 2026-10-16, official client (docs/rules/audio.md 「연쇄 공격 소리」): a chain shot hits every unit of its chain
   // (Projectile.OnHitTarget: ON_PROJECTILE_HIT at each), but ON_PROJECTILE_REACH sounds once, as the shot
   // reaches its first unit (`r`); with two units or more its chain plays ON_PROJECTILE_BEHAVIOUR_TRIGGER once at the last
@@ -939,7 +949,7 @@ export function soundSet(audio, owner, entry, n, soundLeaf) {
     const abilityCues = (sig, extra, hit) => {
       for (const [ev, at] of Object.entries(EV_AT)) {
         const name = `battle.${ev}.${owner}.${sig}`;
-        const w = ev === 'ON_ABILITY_HIT' ? hitAt(hit, name, at) : { at };
+        const w = ev === 'ON_ABILITY_HIT' ? hitOf(hit, name, at) : { at };
         if (!w) continue;
         const c = bankCue(audio, name, w.at, soundLeaf, { ...extra, ...(w.h ? { h: w.h } : null), ...(w.f ? { f: w.f } : null) });
         if (c) cues.push(c);
@@ -979,7 +989,7 @@ export function soundSet(audio, owner, entry, n, soundLeaf) {
           for (const [ev, at] of Object.entries(EV_AT)) {
             if (spell && at === 's') continue;
             const name = `battle.${ev}.${owner}.${base}.${k}`;
-            const w = ev === 'ON_ABILITY_HIT' ? hitAt(info.hit, name, at) : { at };
+            const w = ev === 'ON_ABILITY_HIT' ? hitOf(info.hit, name, at) : { at };
             if (!w) continue;
             const c = bankCue(audio, name, w.at, soundLeaf, { ...(spell ? { sp: k } : { k: k - Math.min(...subs) + 1 }), ...(w.h ? { h: w.h } : null), ...(w.f ? { f: w.f } : null) });
             if (c) cues.push(c);

@@ -45,7 +45,7 @@ describe('the prefab facts and the sound sets', () => {
   const CA = loadCharAudio(ROOT);
   test('char_audio.py: 冻河\'s Attack and 蕾缪安 S2\'s M2Attack are first-succeed groups; 실버애쉬 더 레인프로스트 S3\'s ExtraAbilities is no group', () => {
     assert.deepEqual(CA[TOCKA].ab[0].attack, { names: ['T2Attack', 'NormalAttack'], g: 'first', n: 2,
-      kidProj: [['projectile_chr_tocka_t2'], ['projectile_chr_tocka']] });
+      kidProj: [['projectile_chr_tocka_t2'], ['projectile_chr_tocka']], kidHit: ['shot', 'shot'] });
     assert.deepEqual([CA[LEMUEN].ab[2].attack.g, CA[LEMUEN].ab[2].attack.n, CA[LEMUEN].ab[2].attack.names], ['first', 2, ['Aim', 'Normal']]);
     assert.deepEqual(CA[SVASH2].ab[1].attack, {}, 'its S3 Attack sounds as itself (attack.1)');
   });
