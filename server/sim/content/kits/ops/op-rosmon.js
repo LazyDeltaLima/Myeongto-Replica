@@ -3,7 +3,7 @@
 
 import { sortEnemyTargets } from '../../../targeting.js';
 import { summonToken } from '../../tokens.js';
-import { num, tbb, live, opsOf, selectedSkill, batOf } from '../shared/tier6.js';
+import { num, tbb, opsOf, selectedSkill, batOf } from '../shared/tier6.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Profile } from '../../../professions.js' */
@@ -100,31 +100,57 @@ function rosmon(bb, chess, def) {
         if (v) battle.addBuff(unit, { key: 'rosmon:pierce', mods: { defIgnoreFlat: v }, persist: true, allowDead: true });
       } },
       { install(battle, unit) { // 感知稳定
-        // client char_391_rosmon/Talents/2 (2026-10-16 check): an Aura while at least one 术师 stands on her side (`_checker`
-        // professionMask 32, minCount 1) — one of them (`_maxNum` 1) and herself (`_selfOption`) hold rosmon_t_2, removed when
-        // that caster leaves (`_removeBuffWhenTargetLeave`: the aura takes another) or she does (`_removeBuffWhenAbilityDetached`);
-        // a caster deployed after her is taken too. [ASSUMED: a new pick is random, checked every 0.25 s]
+        // client char_391_rosmon/Talents/2: a ToggleablePassiveWrapperAbility whose ProfessionCntToggleChecker (professionMask 32
+        // = 术师, minCount 1) counts her side's 术师 at each unit born / finish and attaches its RandomAuraAbility while there
+        // is at least one, detaching it when the count falls to 0. The aura (a 30-radius trigger: the whole field) gives
+        // rosmon_t_2 to herself (`_selfOption` INCLUDE, at the attach) and to `_maxNum` 1 术师: the casters it touches in its
+        // first frame are kept and, one fixed frame later, sorted by uid and shuffled by the battle random — one of them at
+        // random. Its taken-count only grows (reset by the next attach), so when that caster leaves
+        // (`_removeBuffWhenTargetLeave`) no other 术师 takes it while the aura stays; a new pick comes only after the last
+        // 术师 has gone and one comes back. Her leaving ends it all (`_removeBuffWhenAbilityDetached`).
         const atk = num(t1.atk);
+        if (!atk) return;
         const KEY = 'rosmon:stable';
+        const here = (/** @type {Unit | null} */ u) => !!u && u.alive && u.deployed && !u.removed;
+        const casters = () => opsOf(battle, unit.ownerId).filter((a) => here(a) && a.def?.profession === 'CASTER');
+        let seq = 0, attached = false, taken = 0;
+        let pick = /** @type {Unit | null} */ (null), pickSeq = 0;
+        let firstBatch = /** @type {{ cancel(): void } | null} */ (null);
+        const take = (/** @type {Unit} */ c) => {
+          taken++;
+          pick = c; pickSeq = c.deploySeq;
+          // rosmon_t_2 carries overrideEffectKey rosmon_buff_01_start (render/fxstatus.js KEY_FX)
+          battle.addBuff(c, { key: KEY, mods: { atkPct: atk }, visible: true, source: unit });
+          battle.fx('link', { x: c.x, y: c.y, id: c.id, src: unit.id });
+        };
+        const detach = () => {
+          attached = false; taken = 0;
+          if (firstBatch) { firstBatch.cancel(); firstBatch = null; }
+          if (pick) battle.removeBuff(pick, KEY);
+          pick = null;
+          battle.removeBuff(unit, KEY);
+        };
+        const check = () => {
+          if (!(here(unit) && unit.deploySeq === seq)) { if (attached) detach(); return; }
+          if (pick && !(here(pick) && pick.deploySeq === pickSeq)) { battle.removeBuff(pick, KEY); pick = null; }
+          const n = casters().length;
+          if (attached && !n) { detach(); return; }
+          if (attached || !n) return;
+          attached = true; taken = 0;
+          battle.addBuff(unit, { key: KEY, mods: { atkPct: atk }, visible: true });
+          firstBatch = battle.after(0, () => {
+            firstBatch = null;
+            const c = casters();
+            if (attached && taken < 1 && c.length) take(battle.rng.pick(c));
+          }, { owner: unit });
+        };
         battle.on('deploy', ({ unit: u }) => {
-          if (u !== unit || !atk) return;
-          const seq = unit.deploySeq;
-          let pick = /** @type {Unit | null} */ (null), pickSeq = 0;
-          const drop = () => { if (pick) battle.removeBuff(pick, KEY); pick = null; };
-          battle.every(0.25, (b, sched) => {
-            if (!live(unit) || unit.deploySeq !== seq) { drop(); if (unit.deploySeq === seq) battle.removeBuff(unit, KEY); sched.cancel(); return; }
-            if (pick && !(live(pick) && pick.deploySeq === pickSeq)) drop();
-            const casters = opsOf(battle, unit.ownerId).filter((a) => live(a) && a.def?.profession === 'CASTER');
-            if (!casters.length) { drop(); battle.removeBuff(unit, KEY); return; }
-            if (pick) return;
-            pick = battle.rng.pick(casters);
-            pickSeq = pick.deploySeq;
-            // rosmon_t_2 carries overrideEffectKey rosmon_buff_01_start (render/fxstatus.js KEY_FX)
-            if (!unit.findBuff(KEY)) battle.addBuff(unit, { key: KEY, mods: { atkPct: atk }, visible: true });
-            battle.addBuff(pick, { key: KEY, mods: { atkPct: atk }, visible: true, source: unit });
-            battle.fx('link', { x: pick.x, y: pick.y, id: pick.id, src: unit.id });
-          }, { owner: unit, immediate: true });
+          if (u === unit) { if (attached) detach(); seq = unit.deploySeq; }
+          check();
+          // after the first frame a 术师 that comes while none is taken is taken at once (RandomAuraAbility.DealTargetTouched)
+          if (attached && !firstBatch && taken < 1 && u !== unit && u.ownerId === unit.ownerId && u.kind === 'op' && u.def?.profession === 'CASTER' && here(u)) take(u);
         }, { owner: unit });
+        battle.on('death', () => check(), { owner: unit });
       } },
     ],
   };

@@ -1268,7 +1268,9 @@ test('tier-6 talent auras: 铳弹协约, 诸王的叹息, 感知稳定, 孤卒, 
   checkInvariants(h.b);
 });
 
-test('感知稳定 is an aura: one 术师 holds it while she stands, another takes it when that one falls, all of it ends with her', () => {
+test('感知稳定 is an aura: one 术师 holds it; when it falls no other takes it until the last 术师 has gone and one comes back; it ends with her', () => {
+  // client RandomAuraAbility under a ProfessionCntToggleChecker (docs/rules/sim.md 「迷迭香 感知稳定은 오라」): the taken-count
+  // only grows while the aura stays attached, so a second 术师 standing by never takes it
   const h = battle({
     units: [
       { chessId: 'chess_char_6_12_a', row: 12, col: 7 },   // 迷迭香
@@ -1281,14 +1283,24 @@ test('感知稳定 is an aura: one 术师 holds it while she stands, another tak
   const held = () => casters.filter((c) => c.alive && c.findBuff('rosmon:stable'));
   assert.ok(ros.findBuff('rosmon:stable'), 'on her');
   assert.equal(held().length, 1, 'one caster (_maxNum 1)');
-  const first = held()[0];
+  const first = held()[0], other = casters.find((c) => c !== first);
   h.b.dealDamage(null, first, { amount: 1e9, type: 'true' });
   h.run(0.5);
-  assert.deepEqual(held(), casters.filter((c) => c !== first), 'the other caster takes it');
-  const second = held()[0];
+  assert.deepEqual(held(), [], 'the other 术师 does not take it while the aura stays (taken-count not given back)');
+  assert.ok(ros.findBuff('rosmon:stable'), 'she keeps hers while a 术师 stands');
+  h.b.redeploy(first);
+  h.run(0.5);
+  assert.deepEqual(held(), [], 'nor the fallen one when it comes back');
+  h.b.dealDamage(null, first, { amount: 1e9, type: 'true' });
+  h.b.dealDamage(null, other, { amount: 1e9, type: 'true' });
+  h.run(0.1);
+  assert.equal(ros.findBuff('rosmon:stable'), null, 'no 术师 left: the aura detaches, hers goes too');
+  h.b.redeploy(other);
+  h.run(0.1);
+  assert.ok(ros.findBuff('rosmon:stable') && other.findBuff('rosmon:stable'), 'a 术师 back: attached again, a new pick');
   h.b.dealDamage(null, ros, { amount: 1e9, type: 'true' });
   h.run(0.5);
-  assert.equal(second.findBuff('rosmon:stable'), null, 'gone with her (_removeBuffWhenAbilityDetached)');
+  assert.equal(other.findBuff('rosmon:stable'), null, 'gone with her (_removeBuffWhenAbilityDetached)');
   checkInvariants(h.b);
   // no 术师 on her side: the aura is not attached (`_checker` minCount 1)
   const lone = battle({ units: [{ chessId: 'chess_char_6_12_a', row: 12, col: 7 }, { chessId: 'test_guard_a', row: 10, col: 5 }] });

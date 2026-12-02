@@ -1619,11 +1619,15 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   2 = 시전 시작에 표시, `OnTick`이 능력이 끝난 뒤 `AddBuff`)이 그 클립이 끝난 뒤 `*_switchend`(보호 버프를 지우는 ClearAllBuffs + SwitchMode)를 건다 →
   `professions.js DOLL_SWITCH` 2(전엔 추정 1 s). 몸을 바꾸는 오퍼레이터는 풀(선발 포함)에 이 둘(카제마루·스펙터 디 언체인드)뿐이고 둘 다 위 클립을 읽었다 — 파투스(远牙)의 주둔지 `garrison_108_a/b`는
   맹약 층만 주고 특질을 주지 않는다(2026-11-03 확인, 그 전에 추정으로 적었던 「远牙가 준 특질로 바뀌는 다른 오퍼레이터」는 해당 없음).
-- **迷迭香 感知稳定은 오라** (2026-10-16, charpack `char_391_rosmon/Talents/2`): `_checker`(professionMask 32 = 术师, minCount 1)가 맞는 동안 붙는 Aura —
-  术师 하나(`_maxNum` 1)와 그녀(`_selfOption`)가 `rosmon_t_2`를 지니고, 그 术师가 떠나면 빠지고 다른 术师가 받으며(`_removeBuffWhenTargetLeave`), 그녀가
-  떠나면 모두 빠짐(`_removeBuffWhenAbilityDetached`); 그녀 뒤에 배치된 术师도 받는다. 그 전엔 배치 순간 한 번 골라 붙인 뒤 지우지 않아, 그녀가 떠나도
-  남고 재배치마다 다른 术师에 쌓였다 → `op-rosmon.js`(배치마다 0.25 s 확인). [추정·미조사: 새로 고를 때 무작위, 0.25 s 간격 — 클라의 재선택 순서·확인 주기는 아직 대조 안 함]. 테스트
-  `kits_t6.test.js` 「感知稳定 is an aura」.
+- **로즈몬티스(迷迭香) 재능 「感知稳定」은 오라** (2026-10-16 프리팹, 2026-12-03 공식 클라에서 확인, charpack `char_391_rosmon/Talents/2`): `ToggleablePassiveWrapperAbility`의
+  `ProfessionCntToggleChecker`(professionMask 32 = 캐스터, minCount 1)가 유닛이 나거나 끝날 때마다 그녀 편 캐스터를 세어, 하나 이상이면
+  `RandomAuraAbility`를 붙이고 0이 되면 뗀다. 오라(반지름 30 트리거 — 필드 전체)는 붙을 때 그녀(`_selfOption` INCLUDE)와 캐스터 하나(`_maxNum` 1)에
+  `rosmon_t_2`를 준다: 첫 프레임에 닿은 캐스터들을 모아 한 고정 프레임 뒤 uid 순으로 정렬하고 전투 난수로 섞어 앞의 하나 — **무작위 하나**. 고른 수
+  (`m_affectTargetNum`)는 붙을 때만 0이 되고 줄지 않아, 고른 캐스터가 떠나면 그 버프만 빠지고(`_removeBuffWhenTargetLeave`) **오라가 붙어 있는 동안 다른
+  캐스터는 받지 않는다**(그 캐스터가 다시 와도). 마지막 캐스터가 떠나 오라가 떨어진 뒤 캐스터가 오면 다시 붙어 새로 고른다; 첫 프레임 뒤 아무도 못 골랐을
+  때 오는 캐스터는 바로 받는다. 그녀가 떠나면 모두 빠짐(`_removeBuffWhenAbilityDetached`). 그 전엔 0.25 s마다 확인해 고른 캐스터가 떠나면 다른
+  캐스터에 무작위로 다시 붙였다(2026-10-16 프리팹 필드 이름만 보고 짐작한 것) → `op-rosmon.js`(배치·퇴장 때 확인). 그보다 전엔 배치 순간 한 번 골라
+  지우지 않아 그녀가 떠나도 남았다. 테스트 `kits_t6.test.js` 「感知稳定 is an aura」.
 - **风笛 精密填弹은 타격마다 굴리는 추가 피해** (2026-10-16, 버프 템플릿 `bpipe_t_1`): ON_CALCULATE_DAMAGE마다(한 공격의 타격마다 — S2 2타·S3 3타가
   각각) `prob` → 그 타격 ×`atk_scale`(AtkScaleUp) + SplashDamage(: 그녀 공격의 대상 선택기로 맞은 적을 뺀 한 명, 물리·NORMAL 공격, 그녀 공격
   배율 ×`atk_scale`, `effect` `bpipe_attack_02_hit`; `avoid_dup_trigger_lock`으로 그 피해는 다시 안 굴림). 그 전엔 공격마다 한 번 굴려 둘째 적을 **공격 대상**에
