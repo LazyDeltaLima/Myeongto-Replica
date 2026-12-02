@@ -11,6 +11,11 @@ import { flashTitle, stopTitleFlash, titleFlashing } from '../../public/js/ui/ti
 import { store } from '../../public/js/store.js';
 import { settingsStore, updateSettings } from '../../public/js/ui/settings.js';
 import { toastIds } from '../../public/js/ui/toasts.js';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -78,6 +83,20 @@ describe('the alert and its gates', () => {
     const N = { permission: 'default', requestPermission(cb) { N.permission = 'granted'; cb('granted'); } };
     assert.equal(await askNotifyPermission({ Notification: N }), 'granted');
     assert.equal(notifyStore.get().perm, 'granted');
+  });
+  test('settings → 聊天提示: the call alert switch, then the permission row only where the page has notifications', () => {
+    const js = readFileSync(path.join(ROOT, 'public/js/ui/settings.js'), 'utf8');
+    const sec = js.slice(js.indexOf('function CallAlertSection('), js.indexOf('/** @type {[\'auto\''));
+    assert.match(sec, /<\$\{Toggle\} label=\$\{t\('创建者呼叫提醒'\)\} micro="CALL ALERT" value=\$\{s\.callAlert\} onChange=\$\{\(\/\*\* @type \{boolean\} \*\/ v\) => updateSettings\(\{ callAlert: v \}\)\} \/>/);
+    assert.match(sec, /\$\{perm \? html`<div class="set-row" data-testid="call-perm">/, 'no row where Notification is missing (perm null)');
+    assert.match(sec, /\$\{perm === 'default' \? html`<\$\{Button\} variant="secondary" onClick=\$\{\(\) => \{ void askNotifyPermission\(\); \}\}>/,
+      'the ask only while the browser has not been asked, from the click (no await before it)');
+    assert.match(sec, /useEffect\(\(\) => \{ notifyStore\.set\(\{ perm: notifyPermission\(\) \}\); \}, \[\]\);/, 'a change made in the browser shows on open');
+    assert.match(js, /const PERM_WORDS = \{ default: N_\('未允许'\), granted: N_\('已允许'\), denied: N_\('已阻止'\) \};/);
+    const ko = JSON.parse(readFileSync(path.join(ROOT, 'public/i18n/ko.json'), 'utf8'));
+    const en = JSON.parse(readFileSync(path.join(ROOT, 'public/i18n/en.json'), 'utf8'));
+    for (const k of ['创建者呼叫提醒', '浏览器通知', '允许通知', '未允许', '已允许', '已阻止']) assert.ok(ko[k] && en[k], k);
+    assert.equal(ko['创建者呼叫提醒'], '방장 호출 알림');
   });
 });
 

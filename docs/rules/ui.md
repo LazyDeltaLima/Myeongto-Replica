@@ -2530,7 +2530,8 @@ upstream v0.2.4 → 0.3.1 사이 버그 수정 커밋 중 우리에게도 있던
   - 시스템 알림은 등록된 서비스 워커(`resource-worker.js`)의 `showNotification`으로 띄운다. 그 워커의 `notificationclick`이 열린 창을 앞으로 가져오고, 없으면 `/`를 연다. 워커는 `/assets/browser-resources.json`이 있는 서버에서만 등록되므로(`resources.js install`), `navigator.serviceWorker.ready`는 기다리지 않는다. `getRegistration()` 뒤 없으면 페이지의 `new Notification`을 쓰고, 안드로이드 크롬처럼 생성자가 예외를 내면 알림 없이 넘어간다.
   - `room.nudged`의 `reason`으로 알림이 갈린다(`NUDGE_ALERTS`). 없으면 방장 호출이다. 이 페이지가 모르는 이유는 버린다. 예약 착석 알림은 `seated`로 붙일 자리다(설정과 따로, 예약마다의 동의).
 - 권한(`public/js/ui/notifyPermission.js`): `Notification.permission`을 store로 두고, 묻기는 클릭 처리기에서 `await` 전에 한다(사파리·파이어폭스는 사용자 동작 안에서만 창을 띄움). API가 없는 브라우저(iOS 사파리 탭 등)는 `null`이다.
-- 확인: `test/lobby-nudge.test.js`(실제 서버·`Match`), `test/ui/room-nudge.test.js`(보내기 간격·재접속·숨은 탭 알림·설정·모르는 이유·깜박임 주인), `test/ui/match-sounds.test.js`(`keepAwake` 이유별). [화면 미확인]
+- 설정(`public/js/ui/settings.js` `CallAlertSection`, 채팅 알림 탭의 채팅 알림음 절 다음): 「방장 호출 알림」 켜고 끄기, 그 아래 「브라우저 알림」 줄이 권한 상태(허용 안 함·허용됨·차단됨)를 보이고 아직 묻지 않았을 때만 「알림 허용」 단추를 둔다. 알림 API가 없는 페이지에는 이 줄이 없다. 브라우저 설정에서 바꾼 권한은 설정 창을 열 때 다시 읽는다. 부품은 모두 우리 것(3단계: 설정 `Toggle`·`set-row`, `Button` secondary)이다. 공식에 짝이 없기 때문이다.
+- 확인: `test/lobby-nudge.test.js`(실제 서버·`Match`), `test/ui/room-nudge.test.js`(보내기 간격·재접속·숨은 탭 알림·설정·모르는 이유·깜박임 주인), `test/ui/match-sounds.test.js`(`keepAwake` 이유별), 설정 줄은 `test/ui/room-nudge.test.js` 「settings → 聊天提示」·`test/ui/settings-sections.test.js`(순서). 방 화면(띠·호출 단추)은 [화면 미확인]
 
 ## 박사 자리에서 관전석으로 옮기기 (2026-11-15, 관리자 결정)
 

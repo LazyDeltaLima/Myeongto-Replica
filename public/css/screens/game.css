@@ -628,6 +628,10 @@
 .set-seg button:last-child { border-right: 0; }
 .set-seg button.is-on { background: var(--mint-500); color: var(--text-on-mint); font-weight: 700; }
 .set-hint { margin-top: .06rem; font-size: .14rem; color: var(--text-dim); line-height: 1.8; }
+/* 浏览器通知 (ui/settings.js CallAlertSection): the permission's state, then 允许通知 while the browser has not asked */
+.set-perm { grid-column: 2 / 4; justify-self: start; display: inline-flex; align-items: center; gap: .14rem; white-space: nowrap; }
+.set-perm__st { font-size: .15rem; color: var(--text-lo); }
+.set-perm__st.is-granted { color: var(--mint-400); }
 .set-hint kbd, .lvcard__key, .toolbtn kbd { font-family: var(--font-num); letter-spacing: -.06em; font-size: .11rem; border: 1px solid var(--line-2); padding: 0 .04rem; color: var(--text-lo); background: rgba(0, 0, 0, .3); }
 /* 快捷键 (ui/settings.js HotkeySection): each shortcut with its key — click the key, press the new one; two columns,
    one under 768 px (phones in landscape) */

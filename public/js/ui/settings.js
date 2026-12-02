@@ -29,6 +29,7 @@ import { errorCount, currentBattle, diagnosticsText } from '../diag.js';
 import { copyText } from './clipboard.js';
 import { GpuNote } from './gpuNotice.js';
 import { autoQuality, onAutoQuality } from '../render/auto-quality.js';
+import { askNotifyPermission, notifyPermission, notifyStore } from './notifyPermission.js';
 /** @import { HotkeyAction } from './gameLogic/shortcuts.js' */
 
 /** @param {...unknown} p */
@@ -123,6 +124,27 @@ function ChatSoundSection({ s }) {
       </label>
       <${Toggle} label=${t('阵营选择提示')} micro="FACTION ALERTS" value=${s.chatFactionAlerts} onChange=${(/** @type {boolean} */ v) => updateSettings({ chatFactionAlerts: v })} />
       <p class="set-hint">${t('房间和对局中其他玩家发来新消息时播放表情提示音。提示音播放中或提示间隔内收到的消息不再提示。')}</p>` : null}`;
+}
+
+/** 浏览器通知: the permission's words. @type {Readonly<Record<'default'|'granted'|'denied', string>>} */
+const PERM_WORDS = { default: N_('未允许'), granted: N_('已允许'), denied: N_('已阻止') };
+
+/**
+ * 创建者呼叫提醒 (docs/rules/ui.md 「대기실 호출」): whether the host's call in the waiting room alerts this page
+ * (ui/roomNudge.js), then the browser's permission for its system notification — the state, and 允许通知 while the
+ * browser has not been asked (a page without notifications has no row).
+ * @param {{ s: ReturnType<typeof sanitizeSettings> }} props
+ */
+function CallAlertSection({ s }) {
+  const perm = /** @type {'default' | 'granted' | 'denied' | null} */ (useStore((n) => n.perm, Object.is, notifyStore));
+  useEffect(() => { notifyStore.set({ perm: notifyPermission() }); }, []); // changed in the browser's settings meanwhile
+  return html`<${Toggle} label=${t('创建者呼叫提醒')} micro="CALL ALERT" value=${s.callAlert} onChange=${(/** @type {boolean} */ v) => updateSettings({ callAlert: v })} />
+    ${perm ? html`<div class="set-row" data-testid="call-perm">
+      <span class="set-row__label">${t('浏览器通知')}<${MicroLabel}>NOTIFICATION<//></span>
+      <span class="set-perm"><span class=${`set-perm__st is-${perm}`}>${t(PERM_WORDS[perm])}</span>
+        ${perm === 'default' ? html`<${Button} variant="secondary" onClick=${() => { void askNotifyPermission(); }}>${t('允许通知')}<//>` : null}</span>
+    </div>` : null}
+    <p class="set-hint">${t('创建者呼叫你时，标签页标题会闪烁并播放提示音。允许浏览器通知后，即使在其他标签页或窗口最小化时也会弹出通知。')}</p>`;
 }
 
 /** @type {['auto'|'high'|'medium'|'low', string][]} */
@@ -375,6 +397,7 @@ export function SettingsModal({ open, onClose }) {
       <//>` : null}
       ${tab === 'chat' ? html`<${SetPanel} id="chat">
         <${ChatSoundSection} s=${s} />
+        <${CallAlertSection} s=${s} />
         <${Toggle} label=${t('显示聊天时间')} value=${s.chatShowTime} onChange=${(/** @type {boolean} */ v) => updateSettings({ chatShowTime: v })} />
         <${Toggle} label=${t('常驻最近 3 条消息')} micro="PIN RECENT" value=${s.chatPinRecent} onChange=${(/** @type {boolean} */ v) => updateSettings({ chatPinRecent: v })} />
         <p class="set-hint">${t('开启后对局中聊天收起时，最近 3 条聊天消息一直显示在聊天按钮上方，不再几秒后消失。')}</p>

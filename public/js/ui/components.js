@@ -28,11 +28,11 @@ import { uiUrl } from './assetUrls.js';
  * its DOM node and parent chain written into it), so after the screen unmounts the module-level template cache
  * still points at the detached DOM, its listeners and the old component tree — whole stale screens pile up over a
  * session. `this[0] = 3` marks the element dynamic (htm's documented opt-out), so every render gets fresh vnodes.
- * @this {any} htm's op list of the element
- * @param {any} type
- * @param {Record<string, any>} props
- * @param {...any} children
- * @returns {any} a vnode (templates stay unchecked: htm's result is any)
+ * @this {unknown[] | undefined} htm's op list of the element
+ * @param {any} type any: whatever the template names (a tag or a component), handed to Preact's h() overloads as is
+ * @param {Record<string, any>} props any: the template's props, whatever each element takes
+ * @param {...any} children any: the template's children, as Preact's h() takes them
+ * @returns {any} a vnode — any: templates stay unchecked (htm's result is any)
  */
 export function hFresh(type, props, ...children) {
   if (this && typeof this === 'object') this[0] = 3;
@@ -93,6 +93,9 @@ export const ICONS = {
   paste: { d: 'M9 2h6v2h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3zm0 4H7v14h10V6h-2v2H9zm2-2v2h2V4zm1 5 4 4h-3v4h-2v-4H8z', eo: true },
   // 观战 (spectator seats; the same eye as gameComponents.js GIcon 'eye')
   eye: { d: 'M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z', eo: true },
+  // 대기실 호출 (docs/rules/ui.md): the host's call and 暂离 — no bell or moon sprite in the event's outer bundles
+  bell: { d: 'M12 2a1.5 1.5 0 0 1 1.5 1.5v.7A6.5 6.5 0 0 1 18.5 10.5V15l2 2.5V19h-17v-1.5l2-2.5v-4.5A6.5 6.5 0 0 1 10.5 4.2v-.7A1.5 1.5 0 0 1 12 2zm-2.5 18h5a2.5 2.5 0 0 1-5 0z' },
+  moon: { d: 'M14.5 2.5a9.5 9.5 0 1 0 7 15.9A8 8 0 0 1 14.5 2.5z' },
 };
 
 /**
@@ -113,7 +116,7 @@ export function Icon({ name, size, class: cls, title }) {
 
 /**
  * Tiny uppercase techno label (e.g. "RHODES ISLAND // STRONGHOLD PROTOCOL").
- * @param {{ children?: any, class?: string, tone?: string }} props
+ * @param {{ children?: unknown, class?: string, tone?: string }} props
  */
 export function MicroLabel({ children, class: cls, tone }) {
   return html`<span class=${cx('micro', tone && `micro--${tone}`, cls)}>${children}</span>`;
@@ -138,7 +141,7 @@ export function Chevrons({ count = 3, dir = 'right', tone = 'mint', animated = t
  * the server" (user playtest #3 item 9); the icon stays.
  * @param {{ variant?: 'primary'|'secondary'|'danger'|'amber'|'ice'|'ghost', size?: 'sm'|'md'|'lg'|'xl',
  *   icon?: string, iconRight?: string, loading?: boolean, disabled?: boolean, block?: boolean, square?: boolean,
- *   active?: boolean, onClick?: Function, type?: string, title?: string, class?: string, children?: any }} props
+ *   active?: boolean, onClick?: Function, type?: string, title?: string, class?: string, children?: unknown }} props
  */
 export function Button({
   variant = 'secondary', size = 'md', icon, iconRight, loading = false, disabled = false, block = false,
@@ -161,8 +164,8 @@ export function Button({
 
 /**
  * Framed panel with bracket corners, optional header (title + micro label) and actions.
- * @param {{ title?: any, micro?: string, tone?: string, brackets?: boolean, glow?: boolean, pad?: boolean,
- *   actions?: any, class?: string, children?: any, as?: string }} props
+ * @param {{ title?: unknown, micro?: string, tone?: string, brackets?: boolean, glow?: boolean, pad?: boolean,
+ *   actions?: unknown, class?: string, children?: unknown, as?: string }} props
  */
 export function Panel({ title, micro, tone = 'mint', brackets = true, glow = false, pad = true, actions, class: cls, children, ...rest }) {
   return html`<section class=${cx('panel', `panel--${tone}`, brackets && 'brackets', glow && 'panel--glow', !pad && 'panel--flush', cls)} ...${rest}>
@@ -181,8 +184,8 @@ export function Panel({ title, micro, tone = 'mint', brackets = true, glow = fal
 
 /**
  * Hexagon badge (prices, costs, funds). Width grows with content.
- * @param {{ value?: any, tone?: 'gold'|'mint'|'red'|'amber'|'ice'|'dark'|'discount'|'premium', size?: 'sm'|'md'|'lg',
- *   icon?: string, class?: string, title?: string, children?: any }} props
+ * @param {{ value?: unknown, tone?: 'gold'|'mint'|'red'|'amber'|'ice'|'dark'|'discount'|'premium', size?: 'sm'|'md'|'lg',
+ *   icon?: string, class?: string, title?: string, children?: unknown }} props
  */
 export function HexBadge({ value, tone = 'gold', size = 'md', icon, class: cls, title, children }) {
   return html`<span class=${cx('hex', `hex--${tone}`, `hex--${size}`, cls)} title=${title}>
@@ -355,7 +358,7 @@ export function SevenSeg({ text, tone = 'mint', size, class: cls, flicker = fals
  * resize of the box or its children — for the official in-card scroll views (the 机变 cards, the operator card's tabs).
  * `deps` re-measure after content changes the observers cannot see (a tab switch keeps the box).
  * @param {{ current: Element|null }} ref
- * @param {any[]} [deps]
+ * @param {unknown[]} [deps]
  * @returns {{ up: boolean, down: boolean, scroll: boolean }}
  */
 export function useScrollEdges(ref, deps = []) {
@@ -386,13 +389,13 @@ const tickers = new Map(); // ms -> { subs:Set, id }
  * Re-render the calling component every `ms` milliseconds (0/undefined = never) — with `shown`, only on the ticks
  * where its value differs from the one of the last render (a countdown checks 5× a second, its number moves once).
  * @param {number} ms
- * @param {(() => any)|null} [shown]
+ * @param {(() => unknown)|null} [shown]
  */
 export function useTicker(ms, shown = null) {
   const [, force] = useReducer(/** @type {(c: number, a: void) => number} */ ((c) => c + 1), 0);
   const shownRef = useRef(shown);
   shownRef.current = shown;
-  const seen = useRef(undefined);
+  const seen = useRef(/** @type {unknown} */ (undefined));
   seen.current = shown ? shown() : undefined;
   useEffect(() => {
     if (!(ms > 0)) return undefined;
@@ -413,10 +416,10 @@ export function useTicker(ms, shown = null) {
 
 /**
  * Whether a server deadline is set (servers send 0 / null for untimed phases).
- * @param {any} deadline
+ * @param {unknown} deadline
  * @returns {boolean}
  */
-export const hasDeadline = (deadline) => Number.isFinite(deadline) && deadline > 0;
+export const hasDeadline = (deadline) => Number.isFinite(deadline) && /** @type {number} */ (deadline) > 0;
 
 /**
  * Seconds left until a server deadline (ceil, ≥ 0), or null when there is no deadline (null / 0).
@@ -493,8 +496,8 @@ const modalStack = []; // open modals, topmost last: only the topmost handles ke
 
 /**
  * Modal dialog (declarative). Esc / backdrop click call onClose.
- * @param {{ open: boolean, title?: any, hideTitle?: boolean, micro?: string, tone?: string, onClose?: Function, actions?: any,
- *   width?: string, closeOnBackdrop?: boolean, class?: string, veilClass?: string, children?: any }} props
+ * @param {{ open: boolean, title?: unknown, hideTitle?: boolean, micro?: string, tone?: string, onClose?: Function, actions?: unknown,
+ *   width?: string, closeOnBackdrop?: boolean, class?: string, veilClass?: string, children?: unknown }} props
  */
 export function Modal({ open, title, hideTitle = false, micro, tone = 'mint', onClose, actions, width, closeOnBackdrop = true, class: cls, veilClass, children }) {
   const boxRef = useRef(/** @type {HTMLElement | null} */ (null));
@@ -561,7 +564,10 @@ export function Modal({ open, title, hideTitle = false, micro, tone = 'mint', on
   </div>`;
 }
 
-/** @typedef {{ id: number, kind: string, opts: Record<string, any>, resolve: (v: any) => void }} QueuedDialog */
+/**
+ * @typedef {{ title?: string, text?: unknown, okText?: string, cancelText?: string, tone?: string, danger?: boolean, micro?: string }} DialogOpts
+ * @typedef {{ id: number, kind: string, opts: DialogOpts, resolve: (v: boolean) => void }} QueuedDialog
+ */
 let dialogSeq = 0;
 /** @type {QueuedDialog[]} */
 let dialogs = [];
@@ -569,7 +575,7 @@ let dialogs = [];
 const dialogListeners = new Set();
 const emitDialogs = () => { for (const fn of [...dialogListeners]) fn(); };
 
-/** @param {Record<string, any> | null | undefined} opts @param {'confirm' | 'alert'} kind @returns {Promise<any>} */
+/** @param {DialogOpts | null | undefined} opts @param {'confirm' | 'alert'} kind @returns {Promise<boolean>} */
 function openDialog(opts, kind) {
   return new Promise((resolve) => {
     dialogs = [...dialogs, { id: ++dialogSeq, kind, opts: opts || {}, resolve }];
@@ -587,16 +593,16 @@ function closeDialog(id, result) {
 
 /**
  * Imperative confirm dialog (requires <UiHosts/> or <DialogHost/> mounted).
- * @param {{ title?: string, text?: any, okText?: string, cancelText?: string, tone?: string, danger?: boolean, micro?: string }} opts
+ * @param {{ title?: string, text?: unknown, okText?: string, cancelText?: string, tone?: string, danger?: boolean, micro?: string }} opts
  * @returns {Promise<boolean>}
  */
 export const confirmDialog = (opts) => openDialog(opts, 'confirm');
 /**
  * Imperative alert dialog.
- * @param {{ title?: string, text?: any, okText?: string, tone?: string, micro?: string }} opts
+ * @param {{ title?: string, text?: unknown, okText?: string, tone?: string, micro?: string }} opts
  * @returns {Promise<true>}
  */
-export const alertDialog = (opts) => openDialog(opts, 'alert');
+export const alertDialog = (opts) => /** @type {Promise<true>} */ (openDialog(opts, 'alert'));
 
 /**
  * Dismiss every queued imperative dialog (confirm → false, alert → true) — e.g. the server session was reset and the
@@ -622,7 +628,7 @@ export function DialogHost() {
   const { title = t('确认'), text, okText = t('确认'), cancelText = t('取消'), tone, danger, micro = 'CONFIRMATION' } = d.opts;
   const isConfirm = d.kind === 'confirm';
   // Enter confirms unless a specific button has focus (then the native click decides).
-  const onKey = (/** @type {KeyboardEvent & { target: any }} */ e) => {
+  const onKey = (/** @type {KeyboardEvent & { target: HTMLElement | null }} */ e) => {
     if (e.key === 'Enter' && e.target?.tagName !== 'BUTTON') { e.preventDefault(); closeDialog(d.id, true); }
   };
   return html`<div onKeyDown=${onKey}>
@@ -638,7 +644,7 @@ export function DialogHost() {
 
 // ---- Tooltip -----------------------------------------------------------------------------------
 
-/** @typedef {{ id: number, content: any, rect: DOMRect, placement: string }} TipState */
+/** @typedef {{ id: number, content: unknown, rect: DOMRect, placement: string }} TipState */
 /** @type {TipState | null} */
 let tipState = null; // { id, content, rect, placement }
 let tipSeq = 0;
@@ -651,12 +657,12 @@ const TOUCH_TIP_MS = 450;
 
 /**
  * Hover/focus tooltip around its children. Content renders in <TooltipLayer/> (fixed, viewport-clamped).
- * @param {{ text: any, placement?: 'top'|'bottom', delay?: number, block?: boolean, class?: string, children?: any }} props
+ * @param {{ text: unknown, placement?: 'top'|'bottom', delay?: number, block?: boolean, class?: string, children?: unknown }} props
  */
 export function Tooltip({ text, placement = 'top', delay = 120, block = false, class: cls, children }) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
   const idRef = useRef(0);
-  const timer = useRef(/** @type {any} */ (null)); // a timer handle (clearTimeout(null) is a no-op)
+  const timer = useRef(/** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)); // a timer handle (clearTimeout(undefined) is a no-op)
   const textRef = useRef(text);
   const pressed = useRef(false); // pointer pressed inside: the focus that follows is not a keyboard focus
   textRef.current = text;
@@ -680,7 +686,7 @@ export function Tooltip({ text, placement = 'top', delay = 120, block = false, c
   // Touch: a tap never shows it (the compatibility mouseenter that follows a tap is ignored); a long press
   // (≥ 450 ms) does, and it goes away shortly after the finger lifts.
   const touchAt = useRef(0);
-  const longTimer = useRef(/** @type {any} */ (null)); // a timer handle (clearTimeout(null) is a no-op)
+  const longTimer = useRef(/** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)); // a timer handle (clearTimeout(undefined) is a no-op)
   const onPointerDown = (/** @type {PointerEvent} */ e) => {
     pressed.current = true;
     hide();
@@ -750,7 +756,7 @@ export function TooltipLayer() {
 /**
  * Progress bar.
  * @param {{ value: number, max?: number, tone?: 'mint'|'gold'|'amber'|'orange'|'red'|'ice', segments?: number,
- *   label?: any, showValue?: boolean, size?: 'sm'|'md'|'lg', class?: string }} props
+ *   label?: unknown, showValue?: boolean, size?: 'sm'|'md'|'lg', class?: string }} props
  */
 export function ProgressBar({ value, max = 100, tone = 'mint', segments = 0, label, showValue = false, size = 'md', class: cls }) {
   const m = Number.isFinite(max) && max > 0 ? max : 100;
@@ -771,7 +777,7 @@ export function ProgressBar({ value, max = 100, tone = 'mint', segments = 0, lab
 
 /**
  * Tabs (controlled).
- * @param {{ items: {id: string, label: any, badge?: any, disabled?: boolean}[], value: string,
+ * @param {{ items: {id: string, label: unknown, badge?: unknown, disabled?: boolean}[], value: string,
  *   onChange: (id: string) => void, size?: 'sm'|'md', class?: string }} props
  */
 export function Tabs({ items = [], value, onChange, size = 'md', class: cls }) {
@@ -796,7 +802,7 @@ export function Tabs({ items = [], value, onChange, size = 'md', class: cls }) {
 
 /**
  * Loading spinner (rotating hexagon).
- * @param {{ size?: 'sm'|'md'|'lg', label?: any, tone?: string, class?: string }} props
+ * @param {{ size?: 'sm'|'md'|'lg', label?: unknown, tone?: string, class?: string }} props
  */
 export function Spinner({ size = 'md', label, tone = 'mint', class: cls }) {
   return html`<span class=${cx('spinner', `spinner--${size}`, `spinner--${tone}`, cls)} role="status">
@@ -821,7 +827,7 @@ export const seatHue = (seat) => SEAT_HUES[(((seat | 0) % SEAT_HUES.length) + SE
  * Square avatar frame with bracket corners. Falls back to a glyph (first letter / robot).
  * `mark` (local patch): content shown instead of the first letter (ui/faction.js FactionGlyph), when not null.
  * @param {{ name?: string, src?: string, size?: 'sm'|'md'|'lg'|'xl', seat?: number, host?: boolean, bot?: boolean,
- *   self?: boolean, ready?: boolean, offline?: boolean, dead?: boolean, empty?: boolean, mark?: any, class?: string }} props
+ *   self?: boolean, ready?: boolean, offline?: boolean, dead?: boolean, empty?: boolean, mark?: unknown, class?: string }} props
  */
 export function AvatarFrame({ name = '', src, size = 'md', seat = 0, host, bot, self, ready, offline, dead, empty, mark = null, class: cls }) {
   const [badSrc, setBadSrc] = useState(/** @type {string | null | undefined} */ (null));
@@ -846,7 +852,7 @@ export function AvatarFrame({ name = '', src, size = 'md', seat = 0, host, bot, 
 
 /**
  * Chevron phase banner (full-width strip that wipes in horizontally).
- * @param {{ title: any, sub?: any, micro?: string, tone?: 'mint'|'orange'|'red'|'gold'|'ice', mode?: 'overlay'|'inline',
+ * @param {{ title: unknown, sub?: unknown, micro?: string, tone?: 'mint'|'orange'|'red'|'gold'|'ice', mode?: 'overlay'|'inline',
  *   duration?: number, onDone?: Function, class?: string }} props
  *   mode 'overlay' = fixed over the screen; duration (ms) > 0 auto-hides then calls onDone. Re-key to replay.
  */
@@ -879,7 +885,7 @@ export function PhaseBanner({ title, sub, micro, tone = 'mint', mode = 'inline',
  * stand-in of the official round_result_dialog banner (ui/phaseArt.js BattleEndBanner) on a client without its local
  * art; ui/gameLogic/phases.js roundResultBox picks the words, screens/game.js announceBattleEnd the moment.
  * `pointer-events: none`: it never takes a click.
- * @param {{ title: any, sub?: any, micro?: string, tone?: 'mint'|'orange'|'red', duration?: number, onDone?: Function }} props
+ * @param {{ title: unknown, sub?: unknown, micro?: string, tone?: 'mint'|'orange'|'red', duration?: number, onDone?: Function }} props
  *   duration (ms) > 0 auto-hides then calls onDone. Re-key to replay.
  */
 export function ResultDialog({ title, sub, micro, tone = 'mint', duration = 2800, onDone }) {
@@ -997,10 +1003,10 @@ export function placeholderFits(input, text) {
 
 /**
  * Bracketed text input.
- * @param {{ label?: any, micro?: string, value: string, onInput: (v: string) => void, onEnter?: Function,
+ * @param {{ label?: unknown, micro?: string, value: string, onInput: (v: string) => void, onEnter?: Function,
  *   placeholder?: string, maxLength?: number, transform?: (v: string) => string, autoFocus?: boolean,
- *   disabled?: boolean, size?: 'md'|'lg'|'code', icon?: string, class?: string, inputRef?: any, name?: string,
- *   placeholderShort?: string, hint?: any, invalid?: boolean, ariaLabel?: string, modalFocus?: boolean }} props
+ *   disabled?: boolean, size?: 'md'|'lg'|'code', icon?: string, class?: string, inputRef?: { current: HTMLInputElement | null }, name?: string,
+ *   placeholderShort?: string, hint?: unknown, invalid?: boolean, ariaLabel?: string, modalFocus?: boolean }} props
  */
 export function TextField({ label, micro, value, onInput, onEnter, placeholder, placeholderShort, maxLength, transform, autoFocus, disabled, size = 'md', icon, class: cls, inputRef, name, hint, invalid, ariaLabel, modalFocus = false }) {
   const localRef = useRef(null);
