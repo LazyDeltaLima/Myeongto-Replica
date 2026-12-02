@@ -135,6 +135,11 @@ This is a remake of the official mode; the official game decides.
   pull requests (quote briefly and cite). Never commit game assets: `public/assets/` is git-ignored.
 - **Data**: never hand-edit `data/*.json`. Change `tools/build-data.mjs`, rebuild with `node tools/build-data.mjs --offline`
   and compare the JSON to confirm only the intended part moved.
+- **One source per fact** (maintainer decision 2026-12-02): a value, a table or a piece of logic is defined in one
+  place and everything else reads it from there; nothing is kept in step by hand (a hand table repeating official data,
+  the same constant in the server and the client, a rule restated per season or per screen). Operator logic is one kit
+  per charId with skills keyed by skill id; season facts live only in the season's data and never choose which logic
+  runs. A duplicate you find is removed in the same change (one becomes the source, the other reads it), or reported.
 
 ## 4. Fork rules
 
