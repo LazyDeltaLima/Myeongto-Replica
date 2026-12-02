@@ -996,6 +996,28 @@ test('魔王 S3: range up, trait 65 % ATK/s (生命回复速度), 鼓舞 +65 % o
   checkInvariants(h.b);
 });
 
+test('魔王 魔王残响: two of one player\'s 魔王 reduce 萨卡兹 damage once, the other keeps it when one falls (official: one DEFAULT override group)', () => {
+  // docs/rules/sim.md 「다른 시즌 기물의 키트 스킬」: each copy's GlobalAuraAbility adds the same buff key, only the first of the
+  // override group is enabled and the damage dispatch skips disabled buffs
+  const t1 = D('chess_char_4_25_a').talents[1].bb;
+  const sarkaz = withTags(dummy({ key: 'enemy_sarkaz' }), ['sarkaz']);
+  const h = makeBattle({ defs: { enemies: { enemy_sarkaz: sarkaz } },
+    units: [{ chessId: 'chess_char_4_25_a', row: 10, col: 3 }, { chessId: 'chess_char_5_09_a', row: 10, col: 7 }, { chessId: 'chess_char_1_02_a', row: 9, col: 5 }],
+    timeLimit: 30, hooks: ['damaged'], captureNoisy: true });
+  h.step();
+  const [m1, m2] = h.b.allyUnits.filter((x) => x.def?.charId === 'char_4134_cetsyr');
+  assert.ok(m1 && m2 && m1 !== m2, 'two 魔王 on the field');
+  const a = h.unit('chess_char_1_02_a'), e = h.spawn('enemy_sarkaz', { pos: [12, 9] });
+  const hit = () => { const n0 = noisy(h, 'damaged').length; h.b.dealDamage(e, a, { amount: 1000, type: 'true' }); a.hp = a.s.maxHp; return noisy(h, 'damaged')[n0].amount; };
+  approx(hit(), 1000 * (1 - t1.damage_resistance), 1e-9, 'two copies: one reduction');
+  h.b.dealDamage(null, m1, { amount: 1e9, type: 'true' });
+  assert.ok(!m1.alive);
+  approx(hit(), 1000 * (1 - t1.damage_resistance), 1e-9, 'the other copy keeps it');
+  h.b.dealDamage(null, m2, { amount: 1e9, type: 'true' });
+  assert.ok(!m2.alive);
+  approx(hit(), 1000, 1e-9, 'none left: no reduction');
+});
+
 test('魔王 elite module: ATK +8 % with ≥ 2 other operators in her normal range', () => {
   const id = 'chess_char_4_25_b';
   const mb = D(id).talents.find((t) => !t.name && t.bb.atk).bb;

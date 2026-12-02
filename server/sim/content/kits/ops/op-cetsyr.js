@@ -21,8 +21,11 @@ const MOTE_HIT_RADIUS = 0.4;
 
 /**
  * The 魔王 whose 魔王残响 acts for `unit`'s side: the first of that player's 魔王 on the field (alive and deployed — PRTS:
- * 「上阵时」 means 「在场时」), so two copies do not stack [ASSUMED: one buff key over every ally, the second copy's buff
- * overriding the first — the talent's buff is in the character prefab, not read].
+ * 「上阵时」 means 「在场时」), so two copies do not stack. Checked against the official client: the talent is a
+ * GlobalAuraAbility (charpack talent 2) giving every allied unit but traps the buff `cetsyr_t_2[damage_resistance]`
+ * (template filtertag[reduce_damage], overrideType DEFAULT, no disableOverride / independentCharacterSource, removed
+ * when she leaves); each copy adds its own, both land in the one override group of that key, only the first of the
+ * queue is enabled, and the ON_TAKE_DAMAGE dispatch skips disabled buffs — one reduction while any of hers is there.
  * @param {Battle} battle @param {Unit} unit @returns {Unit | null}
  */
 function echoOf(battle, unit) {
