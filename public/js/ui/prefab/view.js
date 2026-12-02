@@ -337,19 +337,21 @@ function statusEntry(root, name) {
 /**
  * The clips the statuses entered since the last drawing play once (none on the first drawing, `before` null): each
  * entered status's switch clips — a switch shown backwards (t 3 without `show`) in reverse; a fast op is already at its
- * end and plays none. `on`: the clip's root node id, null for the prefab's root.
+ * end and plays none. `on`: the clip's root node id, null for the prefab's root. `settled`: the drawn pose is already
+ * the clip's end (buildPose applies each status's clips), so the run holds none of its laid-out frames afterwards
+ * (ui/prefab/player.js runClips).
  * @param {PNode} prefab @param {string[]|null|undefined} status @param {string[]|null} before
- * @returns {{ clip: string, on: number|null, reverse: boolean }[]}
+ * @returns {{ clip: string, on: number|null, reverse: boolean, settled: true }[]}
  */
 export function enteredClips(prefab, status, before) {
-  /** @type {{ clip: string, on: number|null, reverse: boolean }[]} */
+  /** @type {{ clip: string, on: number|null, reverse: boolean, settled: true }[]} */
   const out = [];
   if (!before || !prefab) return out;
   for (const name of status || []) {
     if (before.includes(name)) continue;
     for (const op of statusEntry(prefab, name)?.ops || []) {
       if (!op.anim?.clip || op.fast) continue;
-      out.push({ clip: op.anim.clip, on: Number.isInteger(op.anim.on) ? /** @type {number} */ (op.anim.on) : null, reverse: op.t === 3 && !op.show });
+      out.push({ clip: op.anim.clip, on: Number.isInteger(op.anim.on) ? /** @type {number} */ (op.anim.on) : null, reverse: op.t === 3 && !op.show, settled: true });
     }
   }
   return out;
@@ -988,7 +990,7 @@ export function PrefabView({ pack, prefab, texts = null, status = null, active =
     for (const e of enteredClips(prefab, status, before)) {
       const clip = ctx.clips[e.clip];
       const on = (e.on != null ? ctx.ids.get(e.on) : null) || prefab;
-      if (clip) jobs.push({ clip, on, reverse: e.reverse });
+      if (clip) jobs.push({ clip, on, reverse: e.reverse, settled: e.settled });
     }
     for (const p of play || []) {
       const clip = ctx.clips[p?.clip];

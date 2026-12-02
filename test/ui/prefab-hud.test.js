@@ -518,6 +518,33 @@ describe('clip playback and banners', () => {
     assert.match(calls.get('mask')[0][0].transform, /scale\(0\.01, 1\)$/);
   });
 
+  test('a status clip holds none of its laid-out frames after the run: the slider under it keeps following its value (#33)', () => {
+    // a status that widens a slider (the Ursus band's trans_boss): the frames are the layout as the run began, so held
+    // they froze the fill at the HP the run started with (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 그리는 것)
+    const fill = { name: 'fill', id: 3, image: { type: 'simple', sprite: 'w' }, rect: { anchors: { min: [0, 0], max: [1, 1] }, pivot: [0.5, 0.5], sizeDelta: [0, 0], anchoredPosition: [0, 0] } };
+    const bar = { name: 'bar', id: 2, slider: { dir: 0, min: 0, max: 1, value: 1, fill: 3 }, rect: R([100, 10]), children: [fill] };
+    const root = { name: 'w', id: 1, rect: R([200, 40]), children: [bar],
+      status: [{ name: 'boss', ops: [{ t: 2, anim: { clip: 'grow', on: 1 } }] }] };
+    const clips = { grow: { len: 1, wrap: 0, curves: [['bar', 'sw', [[0, 10, 0, 0], [1, 100, 0, 0]]]] } };
+    const pose = applySliders(root, new Map([[2, 0.6]]), createPose());
+    const { box } = layoutPrefab(root, { pose, measure });
+    const relay = layoutRelay(root, box, pose, null);
+    const refs = new Map();
+    (function walk(b) { refs.set(b.node, { pos: b.node.rect?.anchoredPosition || [0, 0], size: [b.w, b.h], scale: [1, 1], rot: 0, alpha: 1, color: null, tinted: false, text: !!b.node.text }); b.children.forEach(walk); })(box);
+    const fills = (/** @type {object[]} */ jobs) => {
+      const seen = new Map();
+      const elOf = (n) => ({ animate: (kf, timing) => { if (kf.some((k) => k.width)) seen.set(n.name, timing.fill); return { cancel() {} }; }, querySelector: () => null });
+      runClips(jobs, elOf, (n) => refs.get(n) || null, relay);
+      return seen;
+    };
+    const entered = enteredClips(root, ['boss'], []).map((e) => ({ clip: clips[e.clip], on: root, reverse: e.reverse, settled: e.settled }));
+    const settled = fills(entered);
+    assert.equal(settled.get('fill'), 'backwards', 'the fill under the widened slider is laid out per frame and let go at the end');
+    assert.equal(settled.get('bar'), 'backwards');
+    // a `play` request (a banner's in clip) is not in the drawn pose: its frames stay held
+    assert.equal(fills([{ clip: clips.grow, on: root }]).get('fill'), 'both');
+  });
+
   test('a banner lays out at its show clip\'s peak: the end of an in clip, the middle of one that comes and goes', () => {
     const inClip = { len: 1.2, curves: [['', 'alpha', [[0, 0, 0, 0], [1.2, 1, 0, 0]]]] };
     const showClip = { len: 3, curves: [['', 'alpha', [[0, 0, 0, 0], [0.5, 1, 0, 0], [2.5, 1, 0, 0], [3, 0, 0, 0]]]] };
@@ -772,6 +799,35 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     const b = hudBinds(hud, { phase: 'FINAL_ASSAULT', round: '9', lp: 30, pending: 2, hud: { resolved: 3, total: 10 }, miss: null, boss: { hp: 1, max: 4 } });
     assert.equal([...b.sliders.values()][0], 0.25);
     assert.ok([...b.texts.values()].includes('9') && [...b.texts.values()].includes('-2'));
+  });
+
+  test('every status clip that resizes a node lets its laid-out frames go at the end (#33: the boss bar froze after trans_boss)', () => {
+    const d = doc();
+    const pack = makePack({}, 'themes/ac_n_iron', d);
+    const ran = [];
+    for (const name of DRAWN_PREFABS) {
+      const prefab = d.prefabs[name];
+      const statuses = new Set();
+      (function walk(n) { for (const s of n.status || []) if (s?.name) statuses.add(s.name); (n.children || []).forEach(walk); })(prefab);
+      for (const status of statuses) {
+        const ids = indexIds(prefab);
+        const pose = buildPose(pack, prefab, { status: [status] });
+        const { box } = layoutPrefab(prefab, { pose, measure, skip: (n) => !!n.fx });
+        const relay = layoutRelay(prefab, box, pose, null);
+        const refs = new Map();
+        (function walk(b) { refs.set(b.node, { pos: b.node.rect?.anchoredPosition || [0, 0], size: [b.w, b.h], scale: [1, 1], rot: 0, alpha: 1, color: null, tinted: false, text: !!b.node.text }); b.children.forEach(walk); })(box);
+        const jobs = enteredClips(prefab, [status], []).map((e) => ({ clip: d.clips[e.clip], on: (e.on != null ? ids.get(e.on) : null) || prefab, reverse: e.reverse, settled: e.settled }));
+        // runClips swallows what animate throws (an element gone mid-run): note the fills, assert after
+        const elOf = (n) => ({ animate: (kf, timing) => {
+          if (kf.some((k) => k.width)) ran.push({ at: `${name}/${status}/${n.name}`, fill: timing.fill });
+          return { cancel() {} };
+        }, querySelector: () => null });
+        runClips(jobs, elOf, (n) => refs.get(n) || null, relay);
+      }
+    }
+    assert.ok(ran.some((r) => r.at === 'group_hud/hud_boss/Fill'), `the boss bar's fill is laid out by trans_boss (ran: ${ran.length})`);
+    const held = ran.filter((r) => r.fill === 'both').map((r) => r.at);
+    assert.deepEqual(held, [], 'these laid-out frames are held after their status clip — they freeze the box at the layout the run began with (docs/rules/ui.md 「우르수스 단결단 테마 HUD」 그리는 것)');
   });
 
   test('the countdowns: the last seconds switch the colour, the bitmap font has its ten digits; the ready switch clip', () => {

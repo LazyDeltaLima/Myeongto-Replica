@@ -265,7 +265,11 @@ export function nodeKeyframes(tr, frames, ref) {
  * Run clips on a drawn prefab. `elOf(node)` gives a node's box element (null when not drawn), `refOf(node)` what the
  * layout drew for it, `relay` lays it out again for the size curves a scale cannot draw (without it they are scaled).
  * Returns the animations (cancel them to stop).
- * @param {{ clip: PClip|null|undefined, on: PNode|null, loop?: boolean, reverse?: boolean, delay?: number, rate?: number }[]} jobs  rate: playback speed
+ *   settled: the drawn pose is already the clip's end (a status's clip, ui/prefab/view.js enteredClips) — its laid-out
+ *   frames are not held after the run, because they are the layout as it stood when the run began: held, they froze
+ *   every box under a resized node (the Ursus band's boss bar stayed at the HP its trans_boss began with, #33), while
+ *   the drawn layout goes on following the slider and the texts.
+ * @param {{ clip: PClip|null|undefined, on: PNode|null, loop?: boolean, reverse?: boolean, delay?: number, rate?: number, settled?: boolean }[]} jobs  rate: playback speed
  * @param {(node: PNode) => HTMLElement|null} elOf @param {(node: PNode) => DrawnRef|null} refOf @param {Relay|null} [relay]
  * @returns {Animation[]}
  */
@@ -285,10 +289,11 @@ export function runClips(jobs, elOf, refOf, relay = null) {
     };
     const relaid = relay ? relaidNodes(job.clip, job.on) : new Set();
     if (relay && relaid.size) {
+      const laidTiming = job.settled && !job.loop ? { ...timing, fill: /** @type {FillMode} */ ('backwards') } : timing;
       for (const [node, kf] of layoutKeyframes(job.clip, job.on, relaid, relay)) {
         const el = elOf(node);
         try {
-          if (el && typeof el.animate === 'function') out.push(el.animate(kf, timing));
+          if (el && typeof el.animate === 'function') out.push(el.animate(kf, laidTiming));
         } catch { /* an element gone mid-run */ }
       }
     }
