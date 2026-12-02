@@ -528,6 +528,9 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
   enemy_1072_dlancer: (ab) => kitRush(ab),                          // 萨卡兹穿刺手 · accelerates while walking; first hit after block ×speed
   enemy_1320_wdrrl_2: kitFirstAoe,                                   // 萨卡兹悖谬暴虐兵长 · block ≥3 only; first attack splashes
   enemy_1302_ymtro_2: (ab) => [blockWeight(4), ...kitBus(ab, { camel: false })],  // “越长尘” · block ≥4; carries up to 4 passengers (no slow)
+  // 乌萨斯突击者队长 (规程, a leader's escort) · block ≥2: its prefab's `_blockVolume` 2 (EN and CN, 「只能被阻挡数大于等于2的单位阻挡」)
+  // where the table's blockCnt says 1; its ranged Body/Attack never fires in this mode (docs/rules/sim.md 「일반 공격 타이밍」)
+  enemy_1111_ucommd_2: () => [blockWeight(2)],
   enemy_1329_cbshld: kitDefDecay,                                    // 弧光镜卫 · DEF/RES drop with every damage instance
   enemy_1329_cbshld_2: kitDefDecay,                                  // 弧光镜卫长 · same
   enemy_1249_lysdb_2: (ab) => [{ spawn(b, e, a, ab2) { ab2.hitShield = T(ab, 'Shield.max_block_damage_cnt') ?? 0; } }], // 莱茵生命防卫科高级成员 · blocks one phys/arts hit

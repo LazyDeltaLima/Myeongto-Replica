@@ -204,6 +204,28 @@ test('量变之械: its first damage is doubled once (FirstAtkDouble.damage_scal
   assert.deepEqual(hits(true), [atk, atk, atk]);
 });
 
+test('乌萨斯突击者队长: block weight 2 (its prefab\'s _blockVolume; the table\'s blockCnt says 1) — a 1-block operator does not stop it, a 2-block one does', () => {
+  const key = 'enemy_1111_ucommd_2';
+  assert.equal(E3[key].stats.blockCnt, 1, 'the table');
+  assert.ok(E3[key].abilities.some((a) => a.text === '只能被阻挡数大于等于2的单位阻挡'));
+  const run = (block) => {
+    const h = makeBattle({
+      content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600, kind: 'normal', enemies: [],
+      defs: { chess: { t_b: WALL('t_b', { block }) }, enemies: { [key]: E3[key] } }, kits: { t_b: NOATK },
+      units: [{ chessId: 't_b', row: 9, col: 6 }],
+    });
+    h.step();
+    const e = put(h, key, [9, 7], { move: true, tag: null });   // walks row 9 into t_b
+    assert.equal(e.blockWeight, 2, 'the prefab\'s _blockVolume (enemies/special.js; docs/rules/sim.md 「일반 공격 타이밍」)');
+    h.runUntil(() => e.blockedBy || e.x < 5, 20);
+    return { e, w: h.unit('t_b') };
+  };
+  const one = run(1);
+  assert.ok(!one.e.blockedBy && one.e.x < 5 && !one.w.blocking.length, 'blockCnt 1: it walks through');
+  const two = run(2);
+  assert.ok(two.e.blockedBy === two.w && two.w.blocking.includes(two.e), 'blockCnt 2: blocked');
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // 假想敌：械 (boss_11 / boss_14) on its own field: stage act3autochess_m01, wave act3autochess_h07_08 (the boss on (3, 10),
 // the 冲击之械 branch `acfnca` on row 4 at columns 8 / 12, parts' branches left_acfncb / right_acfncb)
