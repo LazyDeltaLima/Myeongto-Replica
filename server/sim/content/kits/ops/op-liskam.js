@@ -51,7 +51,7 @@ export default {
         },
       },
       install(battle, unit) {
-        if (moduleOn(chess) && chess.isGolden) installReveal(battle, unit);
+        if (moduleOn(chess)) installReveal(battle, unit);
         if (unit.skill?.id !== S1) return;
         battle.on('hit', (ctx) => {
           if (ctx.target !== unit || ctx.dmg.cancel || !(ctx.dmg.amount > 0) || !unit.findBuff(blockKey)) return;

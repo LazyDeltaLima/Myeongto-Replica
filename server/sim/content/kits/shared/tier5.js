@@ -39,6 +39,7 @@ import { bodyInRange } from '../../../body.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { hypot } from '../../../detmath.js';
 import { hasPower } from './powers.js';
+import { moduleRangeGrid, moduleRangeUp as moduleRangeUpOf } from '../../../../../shared/loadoutRecord.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { KitChess, KitDef, Bb, Grid, KitSkill } from './tier1.js' */
@@ -182,17 +183,16 @@ function lowHpHealUp(battle, unit, tb, { atOrBelow = false } = {}) {
 
 /**
  * Modules "攻击范围扩大" (夕 SPC-X, 白面鸮 RIN-X): the range becomes the SELECTED module's own grid — the data's
- * range-only talent change (talentIndex −1), e.g. SPC-X = the 3×3 caster range + ONE centre tile [0,3] — like the tier-4 kits'
+ * range-only talent change (talentIndex −1; shared/loadoutRecord.js moduleRangeGrid, the card's rule), e.g. SPC-X = the
+ * 3×3 caster range + ONE centre tile [0,3] — like the tier-4 kits'
  * 莫斯提马 / 莱恩哈特 / 白面鸮 (integration review: a flat forward +1 added a whole column, 3 tiles, and widened the skill
  * ranges too). It replaces the unit's own range, so the DEFAULT trigger's initial range follows; skills with their own
  * range keep it. Without such a grid in the data: one extra forward tile [ASSUMED].
  * @param {Battle} battle @param {Unit} unit @param {KitChess} chess
  */
 function moduleRangeUp(battle, unit, chess) {
-  if (!chess?.isGolden || !/攻击范围扩大/.test(String(chess?.trait?.moduleDesc ?? ''))) return;
-  const m = chess.module;
-  const rec = m && m.active && m.id ? (chess.modules || []).find((x) => x && x.uniEquipId === m.id) : null;
-  const g = (rec?.talentChanges || []).find((t) => t && t.talentIndex === -1 && Array.isArray(t.rangeGrid) && t.rangeGrid.length)?.rangeGrid;
+  if (!moduleRangeUpOf(chess)) return;
+  const g = moduleRangeGrid(chess);
   if (g) {
     unit.rangeGrid = g.map((p) => [p[0], p[1]]);
     battle.refreshRange(unit);

@@ -20,7 +20,8 @@ export default {
           attack: sl > 0 ? { onHitStatus: { key: 'sluggish', duration: sl * num(bb.talent_scale, 1) } } : {},
         },
       },
-      trait: sl > 0 ? { onHitStatus: { key: 'sluggish', duration: sl } } : undefined,
+      // his splash radius is 1.0 tiles, not the 扩散术师 branch's 1.1 (PRTS 溅射半径一览 特殊: 格雷伊)
+      trait: { splashRadius: 1.0, ...(sl > 0 ? { onHitStatus: { key: 'sluggish', duration: sl } } : null) },
     };
   },
 };

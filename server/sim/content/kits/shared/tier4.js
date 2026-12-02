@@ -32,6 +32,7 @@ import { bodyInRange } from '../../../body.js';
 import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { normalizeChess } from '../../../simdata.js';
 import { hasPower } from './powers.js';
+import { moduleRangeGrid } from '../../../../../shared/loadoutRecord.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
@@ -145,22 +146,13 @@ function lonely(battle, unit, diag = false) {
   return true;
 }
 /**
- * Module "攻击范围扩大" given as a new range (the selected module's data-only talent `rangeGrid`, e.g. SPC-X / RIN-X:
- * the 3×3 caster range + ONE centre tile [0,3]). It replaces the unit's own range — so also the initial range of the
- * DEFAULT trigger — while a skill with its own range (莫斯提马 S3, 白面鸮 S2…) keeps that range, as in AK. Null when the
- * selected module (or 'none') changes no range. (The rangeGrid-only talent is dropped from `def.talents`: read the
- * module record.)
- * @param {KitDef} def
+ * Module "攻击范围扩大" given as a new range (shared/loadoutRecord.js moduleRangeGrid — the card's rule: the selected
+ * module's data-only talent `rangeGrid`, e.g. SPC-X / RIN-X: the 3×3 caster range + ONE centre tile [0,3]). It replaces
+ * the unit's own range — so also the initial range of the DEFAULT trigger — while a skill with its own range (莫斯提马 S3,
+ * 白面鸮 S2…) keeps that range, as in AK. Nothing when the selected module (or 'none') changes no range.
+ * @param {Battle} battle @param {Unit} unit @param {KitDef} def
  */
-function moduleRangeGrid(def) {
-  const m = def?.raw?.module;
-  if (!m || !m.active || !m.id) return null;
-  const rec = (/** @type {NonNullable<KitDef>} */ (def).raw.modules || []).find((/** @type {{ uniEquipId?: string } | null} */ x) => x && x.uniEquipId === m.id);
-  for (const t of rec?.talentChanges || []) { const g = grid(t?.rangeGrid); if (g) return g; }
-  return null;
-}
-/** @param {Battle} battle @param {Unit} unit @param {KitDef} def */
-const applyModuleRange = (battle, unit, def) => { const g = moduleRangeGrid(def); if (g) { unit.rangeGrid = g; battle.refreshRange(unit); } };
+const applyModuleRange = (battle, unit, def) => { const g = grid(moduleRangeGrid(def?.raw)); if (g) { unit.rangeGrid = g; battle.refreshRange(unit); } };
 /**
  * Pull `e` "至面前" of the unit with 力度 `force` (Battle.pullToFront: the official 拉力起点 half a tile ahead, 急停 0.6708
  * around it, 力度 − 重量 — weight ≤ force all the way, one heavier a third of the way, …); returns the distance moved.

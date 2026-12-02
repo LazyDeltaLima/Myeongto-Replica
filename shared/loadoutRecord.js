@@ -16,23 +16,25 @@ import { atPotential, isPotential, POTENTIAL_DEFAULT } from './potential.js';
  * @typedef {Array<[number, number]>} RangeGrid range tiles [dRow, dCol], facing RIGHT
  * @typedef {Record<string, number>} Stats
  * @typedef {{ phase?: number, level?: number, skillLevel?: number, equipLevel?: number }} ChessStatus
- * @typedef {{ [key: string]: any, desc?: string, moduleDesc?: string, rangeUp?: boolean, otherMode?: boolean,
- *   bb?: Record<string, any> }} TraitRecord a 特性
- * @typedef {{ [key: string]: any, index?: number, talentIndex?: number, name?: string, desc?: string,
- *   bb?: Record<string, any>, rangeGrid?: RangeGrid, attackRange?: boolean, tokenKey?: string, containerTokenKey?: string,
- *   hidden?: boolean }} TalentRecord a talent, or a module's talent change (`talentIndex`)
- * @typedef {{ [key: string]: any, index: number, isDefault?: boolean, iconId?: string|null,
- *   overrideTokenKey?: string|null, rangeGrid?: RangeGrid|null, passiveRange?: boolean, desc?: string }} SkillRecord
- * @typedef {{ [key: string]: any, uniEquipId: string, isDefault?: boolean, name?: string|null, typeName?: string|null,
- *   level?: number, attr?: Stats|null, traitOverride?: TraitRecord|null, talentChanges?: TalentRecord[] }} ModuleRecord
+ * @typedef {{ desc?: string, moduleDesc?: string, rangeUp?: boolean, otherMode?: boolean,
+ *   [key: string]: any, bb?: Record<string, any> }} TraitRecord a 特性 (any: data fields read by many callers, typed where named)
+ * @typedef {{ index?: number, talentIndex?: number, name?: string, desc?: string, rangeGrid?: RangeGrid,
+ *   attackRange?: boolean, tokenKey?: string, containerTokenKey?: string, hidden?: boolean, descRaw?: string,
+ *   bbStr?: Record<string, string>,
+ *   [key: string]: any, bb?: Record<string, any> }} TalentRecord a talent, or a module's talent change (`talentIndex`) (any: data fields read by many callers, typed where named)
+ * @typedef {{ index: number, isDefault?: boolean, iconId?: string|null, overrideTokenKey?: string|null,
+ *   rangeGrid?: RangeGrid|null, passiveRange?: boolean, desc?: string, [key: string]: any }} SkillRecord (any: data fields read by many callers, typed where named)
+ * @typedef {{ uniEquipId: string, isDefault?: boolean, name?: string|null, typeName?: string|null, level?: number,
+ *   attr?: Stats|null, traitOverride?: TraitRecord|null, talentChanges?: TalentRecord[], [key: string]: any }} ModuleRecord (any: data fields read by many callers, typed where named)
  * @typedef {{ id: string|null, name: string|null, type: string|null, level: number, active: boolean }} ModuleState the
  *   record's `module`: the selected one
- * @typedef {{ [key: string]: any, chessId?: string, baseId?: string, goldenId?: string, charId?: string, tmplId?: string,
+ * @typedef {{ chessId?: string, baseId?: string, goldenId?: string, charId?: string, tmplId?: string,
  *   isGolden?: boolean, isDiy?: boolean, chessType?: string, tier?: number, status?: ChessStatus,
  *   skills?: SkillRecord[], skill?: SkillRecord|null, modules?: ModuleRecord[], module?: ModuleState|null,
  *   talents?: TalentRecord[], talentsBase?: TalentRecord[], trait?: TraitRecord|null, traitBase?: TraitRecord|null,
- *   stats?: Stats, statsBase?: Stats, rangeGrid?: RangeGrid|null, tokens?: string[], assets?: Record<string, any> }} ChessRecord
- *   a data/chess.json record, or one composed like it (shared/standIn.js composeUnitRecord)
+ *   stats?: Stats, statsBase?: Stats, rangeGrid?: RangeGrid|null, tokens?: string[],
+ *   [key: string]: any, assets?: Record<string, any> }} ChessRecord a record (any: data fields read by many callers, typed where named)
+ *   of data/chess.json, or one composed like it (shared/standIn.js composeUnitRecord)
  * @typedef {NonNullable<ReturnType<typeof resolveRecordLoadout>>} ResolvedLoadout
  */
 
@@ -81,8 +83,8 @@ export function composeStats(statsBase, attr) {
 
 /**
  * A talent entry without its potential chain (shared/potential.js: `potMin` / `potBelow`).
- * @param {any} t
- * @returns {any}
+ * @param {TalentRecord} t
+ * @returns {TalentRecord}
  */
 const unchained = ({ potMin: _m, potBelow: _b, ...t }) => t;
 
@@ -99,7 +101,7 @@ export function composeTalents(base, changes) {
   for (const ch0 of changes || []) {
     const { talentIndex, ...rest } = unchained(ch0);
     const rec = { index: talentIndex, ...rest, fromModule: true };
-    const at = talentIndex >= 0 ? talents.findIndex((x) => x.index === talentIndex) : -1;
+    const at = talentIndex != null && talentIndex >= 0 ? talents.findIndex((x) => x.index === talentIndex) : -1;
     if (at >= 0) {
       const old = talents[at];
       talents[at] = {
@@ -161,9 +163,8 @@ export function loadoutRecord(rec0, lo) {
  * while she carries it, her kit) or its prefab deploys the operator in one of its range modes (`passiveRange` either way,
  * tools/build-data.mjs skillDeployRange: 云迹 S1 2-3, landed too, her kit's unit.rangeGrid); else a talent's own grid when it replaces the default range (`attackRange`, the
  * charpack's `_overrideDefaultRangeId`, tools/build-data.mjs baseTalentList: 霜叶's elite 掩护打击 3-1, her kit's
- * unit.rangeGrid); else an elite whose equipped module reads "攻击范围扩大" uses that module's own grid
- * — its range-only talent change (talentIndex −1), e.g. SPC-X = the 3×3 caster range + the centre tile [0,3] — as the
- * kits do (kits/shared/tier4.js moduleRangeGrid, shared/tier5.js moduleRangeUp); anything else its `rangeGrid`. Then grown by the 特性's
+ * unit.rangeGrid); else an equipped module reading "攻击范围扩大" uses that module's own grid (moduleRangeGrid, the
+ * same function the kits install it with); anything else its `rangeGrid`. Then grown by the 特性's
  * permanent 攻击距离 (traitRangeExtend: 信仰搅拌机 SPT-Y "攻击距离+1"). A running skill's range is the live entry's.
  * @param {ChessRecord|null} rec loadoutRecord(…) output (or a data/chess.json record: its default module)
  * @returns {number[][]|null}
@@ -172,23 +173,47 @@ export function attackRangeGrid(rec) {
   if (!rec || typeof rec !== 'object') return null;
   let g = Array.isArray(rec.rangeGrid) ? rec.rangeGrid : null;
   const sk = rec.skill;
-  const m = rec.module;
   // the data's flags first (tools/build-data.mjs `passiveRange` / `rangeUp`): a client in another language reads a
   // translated `desc` / `moduleDesc` (data/i18n overlays) — the Chinese words are the fallback for records without them
   const passive = typeof sk?.passiveRange === 'boolean' ? sk.passiveRange : /被动效果：攻击范围扩大/.test(String(sk?.desc ?? ''));
-  const rangeUp = typeof rec.trait?.rangeUp === 'boolean' ? rec.trait.rangeUp : /攻击范围扩大/.test(String(rec.trait?.moduleDesc ?? ''));
   const talentRange = (Array.isArray(rec.talents) ? rec.talents : []).find((t) => t && t.attackRange && Array.isArray(t.rangeGrid) && t.rangeGrid.length);
   if (sk && Array.isArray(sk.rangeGrid) && sk.rangeGrid.length && passive) {
     g = sk.rangeGrid;
   } else if (talentRange) {
     g = /** @type {RangeGrid} */ (talentRange.rangeGrid);
-  } else if (rec.isGolden && m && m.active && m.id && rangeUp) {
-    const mod = (Array.isArray(rec.modules) ? rec.modules : []).find((x) => x && x.uniEquipId === m.id);
-    const mg = (mod?.talentChanges || []).find((t) => t && t.talentIndex === -1 && Array.isArray(t.rangeGrid) && t.rangeGrid.length)?.rangeGrid;
-    if (mg) g = mg;
+  } else {
+    g = moduleRangeGrid(rec) ?? g;
   }
   const ext = traitRangeExtend(rec);
   return g && ext ? extendedGrid(g, ext) : g;
+}
+
+/**
+ * Whether a record's equipped module reads "攻击范围扩大" (the data's `trait.rangeUp`, tools/build-data.mjs; the Chinese
+ * `moduleDesc` for a record without the flag — a client in another language reads a translated one). Only an active
+ * module counts: a normal chess, a 'none' choice and a stand-in or 自选 form without its module carry no module.
+ * @param {ChessRecord|null|undefined} rec loadoutRecord(…) output (or a data/chess.json record: its default module)
+ */
+export function moduleRangeUp(rec) {
+  const m = rec?.module;
+  if (!m || !m.active) return false;
+  return typeof rec.trait?.rangeUp === 'boolean' ? rec.trait.rangeUp : /攻击范围扩大/.test(String(rec.trait?.moduleDesc ?? ''));
+}
+
+/**
+ * The equipped module's own range when it reads "攻击范围扩大" (moduleRangeUp): its range-only talent change (talentIndex
+ * −1), e.g. SPC-X = the 3×3 caster range + the centre tile [0,3]; null without one. One rule for the card / board range
+ * (attackRangeGrid) and the battle (the kits that install it: kits/shared/tier4.js applyModuleRange,
+ * kits/shared/tier5.js moduleRangeUp, 夜莺 op-cgbird.js).
+ * @param {ChessRecord|null|undefined} rec
+ * @returns {RangeGrid|null}
+ */
+export function moduleRangeGrid(rec) {
+  if (!moduleRangeUp(rec)) return null;
+  const id = /** @type {ModuleState} */ (/** @type {ChessRecord} */ (rec).module).id;
+  const mod = id ? (Array.isArray(rec?.modules) ? rec.modules : []).find((x) => x && x.uniEquipId === id) : null;
+  const g = (mod?.talentChanges || []).find((t) => t && t.talentIndex === -1 && Array.isArray(t.rangeGrid) && t.rangeGrid.length)?.rangeGrid;
+  return g ? /** @type {RangeGrid} */ (g) : null;
 }
 
 /**

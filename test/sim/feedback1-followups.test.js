@@ -53,8 +53,11 @@ test('Battle.foesInRadius: no untargetable or unblocked 隐匿 enemy; a blocked 
 test('PRTS 溅射半径一览: 投掷手 0.9, 扩散术师 1.1 but 格雷伊 1.0, 链术师 jumps 1.7', () => {
   const prof = (id) => resolveProfile(ds.getChess(id));
   assert.equal(prof('chess_char_6_12_a').splashRadius, 0.9, '迷迭香 (投掷手)');
-  assert.equal(prof('chess_char_1_14_a').splashRadius, 1.0, '格雷伊');
-  assert.equal(prof('chess_char_1_14_b').splashRadius, 1.0, '格雷伊 (elite)');
+  // 格雷伊's own radius is his kit's (kits/ops/op-greyy.js trait): the profile the battle gives him
+  for (const id of ['chess_char_1_14_a', 'chess_char_1_14_b']) {
+    const h = makeBattle({ units: [{ chessId: id, row: 10, col: 1 }], autoFinish: false });
+    assert.equal(h.unit(id).profile.splashRadius, 1.0, `格雷伊 ${id}`);
+  }
   for (const id of ['chess_char_4_02_a', 'chess_char_4_14_a', 'chess_char_5_12_a', 'chess_char_5_21_a']) assert.equal(prof(id).splashRadius, 1.1, id);
   assert.equal(CHAIN_RADIUS, 1.7);
   for (const id of ['chess_char_1_03_a', 'chess_char_6_05_a']) assert.equal(prof(id).chain.radius, 1.7, id);

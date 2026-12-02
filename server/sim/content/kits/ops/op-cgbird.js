@@ -43,11 +43,11 @@
 //   ("获得20%的法术闪避"), refreshed every 0.2 s.
 // Medic: heals only (dmgType heal), ranged, no anti-air question; ground enemies target her normally (no 起飞 / 迷彩 / 隐匿).
 
-import { num, up, talentBb, moduleBb, moduleOn, skillRec } from '../shared/tier1.js';
+import { num, up, talentBb, moduleBb, skillRec } from '../shared/tier1.js';
 import { rangeAura, grantBarrier } from '../shared/barrier.js';
+import { moduleRangeGrid } from '../../../../../shared/loadoutRecord.js';
 /** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
-/** @import { ModuleState } from '../../../../../shared/loadoutRecord.js' */
 
 const S1 = 'skcom_heal_up[3]';
 const S2 = 'skchr_cgbird_2';
@@ -63,13 +63,11 @@ const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /**
  * RIN-X "攻击范围扩大": the picked module's own range grid (its range-only talent change, talentIndex −1), or null — the
- * rule of shared/loadoutRecord.js attackRangeGrid (the card / board range) and shared/tier5.js moduleRangeUp.
+ * card / board range's rule (shared/loadoutRecord.js moduleRangeGrid).
  * @param {KitChess} chess
  */
 function moduleRange(chess) {
-  if (!chess?.isGolden || !moduleOn(chess) || !/攻击范围扩大/.test(String(chess?.trait?.moduleDesc ?? ''))) return null;
-  const rec = (chess.modules ?? []).find((m) => m && m.uniEquipId === /** @type {ModuleState} */ (chess.module).id);
-  const g = (rec?.talentChanges ?? []).find((t) => t && t.talentIndex === -1 && Array.isArray(t.rangeGrid) && t.rangeGrid.length)?.rangeGrid;
+  const g = moduleRangeGrid(chess);
   return g ? g.map((p) => [p[0], p[1]]) : null;
 }
 

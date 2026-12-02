@@ -42,7 +42,7 @@ export default {
           });
         }, { owner: unit });
       } }],
-      install(battle, unit) { if (moduleOn(chess) && chess.isGolden) installReveal(battle, unit); },
+      install(battle, unit) { if (moduleOn(chess)) installReveal(battle, unit); },
     };
   },
 };

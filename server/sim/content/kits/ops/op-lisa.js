@@ -66,7 +66,7 @@ export default {
       ],
       install(battle, unit) { // module
         const sp = num(tm.sp_recovery_per_sec);
-        if (!chess?.isGolden || !(sp > 0)) return;
+        if (!(sp > 0)) return; // the module talent (index −1): only an equipped module has one
         whileOn(battle, unit, AURA_IV, () => {
           if (battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: true }).length) battle.addBuff(unit, { key: 'lisa:module', duration: AURA_DUR, mods: { spRecoveryFlat: sp } });
         });

@@ -889,11 +889,11 @@ test('新约能天使 火力电台: a module that replaces the consumer\'s grid 
   const d = enemyAt(h, 'enemy_dummy');
   assert.ok(!h.b.enemiesInKeys(sh.rangeKeys, u).includes(d), 'outside the original grid');
   // the module helper replaces rangeGrid (unlike a rangeExtend buff); no ammo consumer has such a module, so the
-  // fixture supplies one
+  // fixture supplies one in the data's shape (a 攻击范围扩大 trait, the range-only talent change −1)
   const grid = [[0, 0], [0, 1], [0, 2]];
   applyModuleRange(h.b, sh, { raw: {
-    module: { active: true, id: 'test:module' },
-    modules: [{ uniEquipId: 'test:module', talentChanges: [{ rangeGrid: grid }] }],
+    module: { active: true, id: 'test:module' }, trait: { rangeUp: true },
+    modules: [{ uniEquipId: 'test:module', talentChanges: [{ talentIndex: -1, rangeGrid: grid }] }],
   } });
   assert.deepEqual(sh.rangeGrid, grid);
   assert.ok(h.b.enemiesInKeys(sh.rangeKeys, u).includes(d), 'inside the module grid');
