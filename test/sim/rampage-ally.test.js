@@ -149,16 +149,66 @@ test('two bursts at once: a burn / erosion burst\'s own hit, converted into 狂�
     h.b.dealDamage(null, w, { type: 'element', element: 'neural', amount: 1e4 });
     assert.equal(w.elem.neural, 0, `${el}: locked once the effects are on`);
     h.run(cfg.duration + 0.2);
-    assert.deepEqual(ends(h, w), [el], `${el}: the state ends once, with the first lock to run out`);
+    assert.deepEqual(ends(h, w), ['rampage'], `${el}: the state ends once, with the first lock to run out (the recoveryType: 狂躁)`);
     assert.ok(w.buffs.some((b) => b.key === 'rampageBurst'), `${el}: 狂躁's own effects keep their 15 s`);
-    h.b.dealDamage(null, w, { type: 'element', element: 'neural', amount: 1e4 });
-    assert.equal(w.elem.neural, 0, `${el}: the later lock still holds the gauges`);
-    h.run(R.duration - cfg.duration + 0.2);
-    assert.deepEqual(ends(h, w), [el], `${el}: no second end`);
+    assert.equal(burstElementOf(w), null, `${el}: no burst state in the gap (IsTargetInEPBreakRecovery false)`);
+    h.run(R.duration - cfg.duration);
+    assert.deepEqual(ends(h, w), ['rampage'], `${el}: no second end`);
     assert.equal(burstElementOf(w), null, `${el}: over`);
     for (const k of Object.keys(w.elem)) assert.equal(w.elem[k], 0, `${el}: ${k} reset`);
     assert.deepEqual(h.b.errors, []);
   }
+});
+
+// The gap after two nested bursts (docs/rules/sim.md, same section): the first cooldown's end turns the break state off;
+// the other burst's recovery tween keeps rewriting every gauge at the start of each tick (gaugeMax × its time left ÷
+// its duration), so only element damage of one tick past what is left bursts the unit anew — and that new state ends
+// when the old tween does.
+test('the gap after two bursts: open, the gauges follow the later tween, one tick\'s damage past it bursts anew', () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+  h.step();
+  const w = h.unit('t_wall');
+  let convert = true;
+  h.b.on('takeDamage', (c) => { if (convert && c.target === w && (c.dmg.type === 'phys' || c.dmg.type === 'arts')) h.b.dealDamage(w, w, { type: 'element', element: 'rampage', amount: c.amount }); });
+  w.elem.rampage = 900;
+  h.b.dealDamage(null, w, { type: 'element', element: 'burn', amount: 1e4 });
+  convert = false;
+  assert.deepEqual(bursts(h, w), ['burn', 'rampage']);
+  const rb = w.buffs.find((b) => b.key === 'rampageBurst');
+  h.run(B.duration + 0.5);
+  assert.deepEqual(ends(h, w), ['rampage']);
+  assert.ok(w.buffs.includes(rb), '狂躁 effects run on');
+  assert.equal(w.s.flags.burstLock, undefined, 'the lock is off');
+  assert.equal(burstElementOf(w), null);
+  const want = () => w.gaugeMax * rb.timeLeft / rb.duration;
+  for (const k of Object.keys(w.elem)) close(w.elem[k], want(), 0.01, `${k} follows the tween`);
+  // less than what is left: it lands, then the next tick's rewrite wipes it
+  h.b.dealDamage(null, w, { type: 'element', element: 'neural', amount: 100 });
+  close(w.elem.neural, want() + 100, 0.01, 'a hit fills in the gap');
+  h.step();
+  close(w.elem.neural, want(), 0.01, 'rewritten at the next tick');
+  assert.deepEqual(bursts(h, w), ['burn', 'rampage']);
+  // past what is left within one tick: a new burst, a new state
+  h.b.dealDamage(null, w, { type: 'element', element: 'erosion', amount: w.gaugeMax - w.elem.erosion + 1 });
+  assert.deepEqual(bursts(h, w), ['burn', 'rampage', 'erosion']);
+  assert.equal(burstElementOf(w), 'erosion');
+  h.b.dealDamage(null, w, { type: 'element', element: 'neural', amount: 1e4 });
+  assert.deepEqual(bursts(h, w), ['burn', 'rampage', 'erosion'], 'locked again');
+  // the old 狂躁 tween ends that new state too (its completion turns the state off), its own lock opens into a gap
+  const eb = w.buffs.find((b) => b.key === 'erosionBurst');
+  h.run(rb.timeLeft + 0.2);
+  assert.ok(!w.buffs.includes(rb));
+  assert.deepEqual(ends(h, w), ['rampage', 'erosion'], 'the new state ends with the old tween');
+  assert.ok(w.buffs.includes(eb), '侵蚀 effects keep their time');
+  assert.equal(burstElementOf(w), null);
+  close(w.elem.burn, w.gaugeMax * eb.timeLeft / eb.duration, 0.01, 'the 侵蚀 tween rewrites now');
+  h.run(eb.timeLeft + 0.2);
+  assert.deepEqual(ends(h, w), ['rampage', 'erosion'], 'no end hook from a tween with no state on');
+  for (const k of Object.keys(w.elem)) assert.equal(w.elem[k], 0, `${k} reset`);
+  h.b.dealDamage(null, w, { type: 'element', element: 'neural', amount: 100 });
+  h.run(1);
+  assert.equal(w.elem.neural, 100, 'no tween left: gauges keep what they take');
+  assert.deepEqual(h.b.errors, []);
 });
 
 test('one burst at a time otherwise: the hook phase is locked, the same element never re-bursts, no hit → no second burst', () => {

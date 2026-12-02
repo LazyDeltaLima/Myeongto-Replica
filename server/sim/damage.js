@@ -53,11 +53,17 @@
 // before it sets the state, so element damage those hits cause on the unit itself (镜匠 S2 converting the hit taken
 // into 狂躁损伤) fills its other gauges and can burst a second element inside the first (PRTS 镜匠 S2 备注 "可能会因此出现
 // 多种元素损伤同时爆发的情况"); the burst that sets the state is then the inner one, so the unit's burst element
-// (burstElementOf, the client's `recoveryType`) is the last one to burst, and the state ends (`elementBurstEnd` once)
-// with the first of the two cooldowns to run out, while the other lock still holds the gauges to its own end (the
-// client's second recovery tween keeps rewriting every gauge until it finishes). Each burst's own effects keep their
-// own durations. The same element cannot burst again while
-// it resolves (the client would recurse). After the inner burst the outer one's remaining effects are locked again.
+// (burstElementOf, the client's `recoveryType`) is the last one to burst, and the state ends (`elementBurstEnd` once,
+// with that element) with the first of the two cooldowns to run out. Each burst's own effects keep their own
+// durations. The same element cannot burst again while it resolves (the client would recurse). After the inner burst
+// the outer one's remaining effects are locked again.
+// The gap after such a pair (the first cooldown over, the other still running): each cooldown is a recovery tween of
+// its own (BattleTweenMgr, ticked at the very start of the battle tick, in creation order, linear) that rewrites every
+// gauge of the unit, and the first one to finish turns the state off (ON_EP_BREAK_FINISH) whatever tweens still run.
+// So the unit is open again — not in a burst (burstElementOf null, flag `burstLock` off) — while the other tween keeps
+// rewriting every gauge each tick to gaugeMax × its time left ÷ its duration (`gapWriter`, a scheduled callback at the
+// tick's start): element damage of one tick past what is left bursts the unit anew, anything less is wiped at the next
+// tick. A tween that finishes ends whatever state is on, a newer one too (its lock then opens like the first).
 // The unit's shown gauge (the fullest, "当前损伤元素") and its cooldown travel in b.snap `elem` (elementView).
 // 元素伤害 (HP damage of an element) is the DamageInfo type 'elemental' (+ optional `element` for display): no DEF/RES
 // (元素抗性 instead), no dodge, × source dmgDealtMul × target elementalTakenMul (元素脆弱) only — the target's
@@ -69,7 +75,7 @@
 // = "一次等同于自身最大元素值的全类型元素损伤治疗"). Sleeping units (沉睡: 无敌) take no damage unless the attacker's profile
 // has `hitSleep` or the damage carries `ignoreSleep`.
 
-import { MIN_DAMAGE_RATIO, ELEMENT, ELEMENT_ORDER, PALSY_MAX } from './constants.js';
+import { MIN_DAMAGE_RATIO, ELEMENT, ELEMENT_ORDER, PALSY_MAX, TICK } from './constants.js';
 import { bossHitLimitOf } from '../../shared/constants.js';
 import { evadesGround } from './targeting.js';
 import { damageNumberFlag, blockedEvent } from './local-hud.js'; // local patch
@@ -561,11 +567,57 @@ export function applyHpLoss(battle, source, target, amount, dmg) {
 const BURST_OPEN = new WeakSet();
 
 /**
- * The break state a burst belongs to (header): a burst inside another's effects shares the outer one's, so the state
- * ends — `elementBurstEnd`, the client's ON_EP_BREAK_FINISH, fired once — with the first of their locks to run out.
- * @type {WeakMap<Unit, { ended: boolean }>}
+ * The unit's break state (header): a burst inside another's effects shares the outer one's, so the state ends —
+ * `elementBurstEnd`, the client's ON_EP_BREAK_FINISH, fired once with `el` (the client's `recoveryType`: the last to
+ * burst) — with the first of their locks to run out; a burst in the gap after them starts a new one.
+ * @typedef {{ ended: boolean, el: string }} BurstState
+ * @type {WeakMap<Unit, BurstState>}
  */
 const BURST_STATE = new WeakMap();
+
+/**
+ * The unit's burst locks in the order of the client's recovery tweens (header): pushed when a burst has applied its
+ * effects, so an inner burst's comes before the outer one's. Only the ones still on the unit count.
+ * @type {WeakMap<Unit, Buff[]>}
+ */
+const TWEENS = new WeakMap();
+
+/**
+ * The scheduled callback rewriting a unit's gauges in the gap (header), while one runs.
+ * @type {WeakMap<Unit, { cancel?: () => void }>}
+ */
+const GAP_WRITER = new WeakMap();
+
+/**
+ * In the gap (no lock up, a tween still running; header): every gauge of `u` = gaugeMax × the newest running tween's time
+ * left ÷ its duration. Returns false once no tween runs (or the unit is gone). Under a lock it leaves the gauges alone.
+ * @param {Unit} u
+ */
+function writeGap(u) {
+  const list = TWEENS.get(u);
+  if (list) for (let i = list.length; i--;) if (!u.buffs.includes(/** @type {Buff} */ (list[i]))) list.splice(i, 1);
+  if (!list || !list.length || !u.alive) return false;
+  if (burstLocked(u)) return true;
+  const tw = /** @type {Buff} */ (list[list.length - 1]);
+  const v = u.gaugeMax * (tw.duration > 0 ? clamp01(tw.timeLeft / tw.duration) : 0);
+  for (const k of ELEMENT_ORDER) if (k in u.elem) u.elem[k] = v;
+  return true;
+}
+
+/**
+ * `u`'s break state just ended (header): the locks still running stop locking (their effects stay) and their tweens
+ * rewrite the gauges from now until the last one ends — now, then at the start of every tick.
+ * @param {Battle} battle @param {Unit} u
+ */
+function openGap(battle, u) {
+  let any = false;
+  for (const b of /** @type {Buff[]} */ (u.buffs)) if (b.flags && b.flags.burstLock) { b.flags = { ...b.flags, burstLock: false }; any = true; }
+  if (!any) return;
+  u.markDirty();
+  if (!writeGap(u) || GAP_WRITER.has(u)) return;
+  const s = battle.every(TICK, () => { if (!writeGap(u)) { s.cancel?.(); GAP_WRITER.delete(u); } }, { owner: u });
+  GAP_WRITER.set(u, s);
+}
 
 /**
  * Are `target`'s element gauges locked (爆发冷却, see header): a burst's `<el>Burst` lock is up (any element — the lock
@@ -687,14 +739,15 @@ export function elementBurst(battle, source, target, el) {
   const pending = target.burstPending || (target.burstPending = {});
   if (pending[el]) return;   // the same element is still resolving (inside its own effects)
   pending[el] = true;
-  const state = (BURST_OPEN.has(target) && BURST_STATE.get(target)) || { ended: false };
+  const state = (BURST_OPEN.has(target) && BURST_STATE.get(target)) || { ended: false, el };
+  state.el = el;
   BURST_STATE.set(target, state);
   BURST_OPEN.delete(target);   // an inner burst's hook runs locked, like the outer one's
-  try { resolveBurst(battle, source, target, el, state); } finally { pending[el] = false; BURST_OPEN.delete(target); }
+  try { resolveBurst(battle, source, target, el); } finally { pending[el] = false; BURST_OPEN.delete(target); }
 }
 
-/** @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {string} el @param {{ ended: boolean }} state */
-function resolveBurst(battle, source, target, el, state) {
+/** @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {string} el */
+function resolveBurst(battle, source, target, el) {
   const cfg = /** @type {Readonly<Record<string, any>>} */ (ELEMENT)[el]; // any: each element's sides have their own fields (constants.js ELEMENT), read per branch
   target.elem[el] = target.gaugeMax;
   // the cooldown's end restores every element of the unit ("随后单位所有种类的元素值恢复至最大值")
@@ -706,17 +759,21 @@ function resolveBurst(battle, source, target, el, state) {
   const tags = ['burst', el];
   // 无来源 damage credited to `source` (header)
   const hit = (/** @type {number} */ amount, /** @type {string} */ type) => battle.dealDamage(source, target, { amount, type, element: el, sourceless: true, tags });
-  // the lock's end (expiry or removal) resets the gauges and tells `elementBurstEnd` handlers (ON_EP_BREAK_FINISH) —
-  // once per break state: a burst nested in this one ends the state with the first lock to run out (header)
+  // the lock's end (expiry or removal) is its tween's: the gauges reset, and the unit's break state, if on, ends —
+  // `elementBurstEnd` handlers (ON_EP_BREAK_FINISH) once per state, the other locks open into the gap (header)
   const end = () => {
     reset();
-    if (state.ended) return;
-    state.ended = true;
-    if (battle._hooks.elementBurstEnd) battle.emit('elementBurstEnd', { target, element: el });
+    const cur = BURST_STATE.get(target);
+    if (!cur || cur.ended) return;
+    cur.ended = true;
+    openGap(battle, target);
+    if (battle._hooks.elementBurstEnd) battle.emit('elementBurstEnd', { target, element: cur.el });
   };
+  /** @type {Buff | null} */
+  let made = null;
   const lock = (/** @type {number} */ duration, /** @type {BurstLockExtra} */ extra = {}) => {
     if (!(duration > 0)) { reset(); return null; }
-    return battle.addBuff(target, { key: `${el}Burst`, duration, visible: true, onExpire: end, onRemove: end, ...extra, flags: { burstLock: true, ...(extra.flags || {}) } });
+    return (made = battle.addBuff(target, { key: `${el}Burst`, duration, visible: true, onExpire: end, onRemove: end, ...extra, flags: { burstLock: true, ...(extra.flags || {}) } }));
   };
   const enemy = target.side === 'enemy';
   const c = enemy ? cfg.enemy : cfg.ally;
@@ -773,6 +830,13 @@ function resolveBurst(battle, source, target, el, state) {
     lock(c.duration, { mods: { aspd: c.aspd }, interval: 1, onTick: () => { n += 1; hit(c.dpsBase + c.dpsStep * n, 'elemental'); } });
   } else if (el === 'rampage') {
     rampageAlly(battle, target, c, lock, hit, end);
+  }
+  // its recovery tween starts now, after the effects (header: an inner burst's tween comes first)
+  if (made && target.buffs.includes(made)) {
+    const list = TWEENS.get(target) ?? [];
+    for (let i = list.length; i--;) if (!target.buffs.includes(/** @type {Buff} */ (list[i]))) list.splice(i, 1);
+    list.push(made);
+    TWEENS.set(target, list);
   }
 }
 

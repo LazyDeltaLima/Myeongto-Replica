@@ -941,7 +941,7 @@ registration order. `battle.off(handle)` / `battle.off(name, fn)` / `battle.offO
 | `blocked` | `{ blocker, enemy }` | enemy became blocked |
 | `enemySpawn` / `enemyLeak` | `{ enemy }` | |
 | `elementBurst` | `{ source, target, element }` | before the burst's lock/effects; same-element fills of `target` are already refused |
-| `elementBurstEnd` | `{ target, element }` | the burst's 爆发冷却 ended (expired or removed), its gauges just reset (ON_EP_BREAK_FINISH); `burstElementOf(unit)` (damage.js) names the element of a burst running or resolving, null otherwise |
+| `elementBurstEnd` | `{ target, element }` | the unit's 爆发冷却 ended (a burst lock expired or was removed while it was on; `element` = the last to burst), its gauges just reset (ON_EP_BREAK_FINISH); `burstElementOf(unit)` (damage.js) names the element of a burst running or resolving, null otherwise |
 | `palsyTrigger` | `{ enemy, buff, keep }` | a 麻痹 stack interrupts the enemy's normal attack ("触发麻痹"), before the stack is used: set `keep` to leave it (真言 噤声限域); a handler may kill the enemy (its turn ends) |
 | `dodge` | `{ source, target, dmg }` | an attack was dodged |
 | `boomerangCaught` | `{ unit, attackId, isSkill, x, y }` | a 回环射手 boomerang came back to its thrower (`ai.js throwBoomerang`; `isSkill` = thrown by a skill attack): 娜仁图亚 LPS-Y "每回收5次回旋投射物", S3 "投射物全部回收时" |

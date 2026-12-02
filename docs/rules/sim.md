@@ -4250,19 +4250,26 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   (지금까지와 같음). 다만 폭발이 자기 효과를 거는 동안(작열의 법술 피해·침식의 물리 피해처럼 시작할 때 들어가는 타격)은 아직 냉각 전이라, 그 타격 때문에
   그 유닛에게 들어간 원소 손상은 다른 게이지를 채우고 그 원소를 **안에서 함께 폭발**시킬 수 있다 — 칼레이도 S2가 받은 피해를 자신의 광조 손상으로 바꾸는
   경우(PRTS 칼레이도 S2 备注 「可能会因此出现多种元素损伤同时爆发的情况」). 두 폭발의 효과(버프)는 각자 제 시간을 다 간다. 유닛의 「폭발 원소」(`burstElementOf`)는
-  나중에 터진(안쪽) 원소이고, 냉각이 끝났다는 훅 `elementBurstEnd`는 둘 중 먼저 끝나는 쪽에서 **한 번** 온다 — 남은 쪽은 제 끝까지 게이지를 계속 잠근다.
+  나중에 터진(안쪽) 원소이고, 냉각이 끝났다는 훅 `elementBurstEnd`는 둘 중 먼저 끝나는 쪽에서 그 원소로 **한 번** 온다.
+  그 뒤 남은 폭발이 끝날 때까지(예: 작열 10초 안의 광조 15초면 10~15초)는 **냉각이 아니다**(`burstElementOf` null, `burstLock` 꺼짐 — 남은 폭발의 효과는
+  제 시간까지 감): 남은 폭발의 회복이 틱마다 맨 앞에서 모든 게이지를 「최대 × 남은 시간 ÷ 길이」로 다시 써서, 그 틱 안에 남은 만큼을 넘는 원소 손상이면
+  새로 폭발하고 그보다 적으면 다음 틱에 지워진다. 남은 회복이 끝나면 그때 켜져 있는 냉각(이 사이에 새로 터진 것도)이 함께 끝나 `elementBurstEnd`가 오고,
+  그 냉각의 잠금은 다시 같은 사이가 된다.
   폭발 훅(`elementBurst`) 차례와 효과를 다 건 뒤는 잠겨 있고, 같은 원소는 처리 중에 다시 터지지 않는다. 그래서 작열·침식 폭발 안의 광조 폭발이면 칼레이도
   재능은 `hp_ratio_2`(재능 备注 「同时有多个元素爆发时只要包含狂躁损伤爆发即可享受更高的加成效果」), 재능 템플릿에 주기 검사는 없다.
 - 근거: `Entity.EPController`가 유닛마다 하나(`recoveryType` 하나·`isInBreakRecovery` 하나). `OnElementBreak`는 냉각 중이면 아무것도 안 하고, 아니면
   `recoveryType`을 그 원소로 쓰고 폭발 버프들을 붙인 **뒤에** 냉각을 켠다(`_CreateBrokenBuff` → `set_isInBreakRecovery(true)`). 냉각을 켜면 EP_FREE_ALL
   이상 플래그가 붙어 원소 조정값이 모두 거부되고(`DoApplyModifier`), ON_EP_BREAK_START가 그때의 `recoveryType`으로 한 번 나간다. 폭발 버프
   `ep_break_fire_char`·`ep_break_water_char`의 ON_BUFF_START가 `NoSourceDamage`(법술·물리)다. 냉각은 트윈이 모든 원소의 EP를 0 → 최대로 다시 쓰다가
-  끝나면 냉각을 끄고(ON_EP_BREAK_FINISH), 안쪽 폭발이 낸 트윈도 따로 돈다(바깥이 덮어쓴 `m_tween`만 냉각 속도를 받음). 칼레이도 재능 `caledo_t_1`은
+  끝나면 냉각을 끄고(ON_EP_BREAK_FINISH), 안쪽 폭발이 낸 트윈도 따로 돈다(바깥이 덮어쓴 `m_tween`만 냉각 속도를 받음). 트윈은 `BattleTweenMgr`가
+  전투 틱 맨 앞(`BattleController.OnTick`)에서 만든 차례로 돌리고(직선, 끝나면 끝값을 한 번 더 쓰고 완료 — 완료는 다른 트윈이 남아도 냉각을 끔), 냉각이 꺼진
+  사이엔 EP_FREE_ALL이 없어 원소 조정값이 들어가 EP가 0이 되면 `OnElementBreak`가 다시 연다. 칼레이도 재능 `caledo_t_1`은
   ON_EP_BREAK_START에 `IsTargetInEPBreakRecovery(_checkRecoveryType ANGER)`로 고른다. EN 공식 클라에서 확인 — 광조를 더한 CN 판은 확인하지 못했지만
   PRTS 备注 두 줄이 이와 맞다.
-- 코드: `server/sim/damage.js` 머리 주석 「爆发冷却」, `elementBurst`·`resolveBurst`(`BURST_OPEN`: 효과를 거는 동안, `BURST_STATE`: 끝 훅 한 번),
-  `burstLocked`. 칼레이도 `op-caledo.js` 재능(마지막 `elementBurst`의 원소, 첫 `elementBurstEnd`에서 꺼짐 — 고칠 것 없음).
-- 남은 차이: 먼저 끝난 뒤 남은 폭발이 끝날 때까지 공식은 냉각 상태가 꺼져 있고(그 사이 `IsTargetInEPBreakRecovery` 거짓) 트윈이 틱마다 게이지를 다시 쓴다
-  — 엔진은 남은 잠금이 그대로 잠그고 `burstElementOf`도 그 원소를 낸다. 이 사이를 읽는 곳은 칼레이도 재배치(`deploy`)뿐이라 두었다.
-- 재발 방지: `test/sim/rampage-ally.test.js`(작열·침식 안의 광조 폭발, 끝 훅 한 번, 남은 잠금, 훅 차례 잠금, 같은 원소 재귀 없음, 광조·괴사 안은 없음 —
-  효과 창을 빼면 실패함을 봄), `test/content/op_caledo.test.js`(S2 + 재능 `hp_ratio_2`).
+- 코드: `server/sim/damage.js` 머리 주석 「爆发冷却」, `elementBurst`·`resolveBurst`(`BURST_OPEN`: 효과를 거는 동안, `BURST_STATE`: 유닛의 냉각 하나와 그
+  원소, 끝 훅 한 번; `TWEENS`·`openGap`·`writeGap`: 사이의 게이지 다시 쓰기 — 효과를 다 건 뒤 트윈 차례로 넣어 안쪽이 먼저, 틱 맨 앞의 예약 콜백),
+  `burstLocked`. 칼레이도 `op-caledo.js` 재능(마지막 `elementBurst`의 원소, `elementBurstEnd`에서 꺼짐, 재배치 때 `burstElementOf` — 사이엔 null이라 공식처럼
+  꺼짐). [추정·엔진: 엔진의 잠금 버프는 유닛 틱에서 끝나 공식 트윈 완료(틱 맨 앞)보다 한 틱 안쪽으로 늦을 수 있음; 버프가 지워질 때(죽음 등)도 그 트윈이
+  끝난 것으로 봄 — 공식 트윈은 버프와 따로 돎].
+- 재발 방지: `test/sim/rampage-ally.test.js`(작열·침식 안의 광조 폭발, 끝 훅 한 번, 사이의 열림·게이지 다시 쓰기·새 폭발·남은 트윈이 새 냉각을 끝냄, 훅 차례
+  잠금, 같은 원소 재귀 없음, 광조·괴사 안은 없음 — 효과 창을 빼면, 사이를 안 열면 실패함을 봄), `test/content/op_caledo.test.js`(S2 + 재능 `hp_ratio_2`).
