@@ -134,8 +134,13 @@ async function ensureGamedata(rel) {
     if (existsSync(abs)) return abs;
     throw new Error(`missing cached file ${rel} (offline mode)`);
   }
+  const base = gamedataBase(rel, SEASON);
+  if (base === null) {
+    if (existsSync(abs)) return abs; // --refresh: nothing to download it from
+    throw new Error(`missing cached file ${rel} in ${CACHE_DIR}: ${SEASON}'s tables are not downloadable (${SEASON_GAMEDATA[SEASON].made})`);
+  }
   await mkdir(dirname(abs), { recursive: true });
-  const url = gamedataBase(rel, SEASON) + rel;
+  const url = base + rel;
   let lastErr;
   for (let attempt = 1; attempt <= 4; attempt++) {
     try {
@@ -1508,9 +1513,10 @@ function buildBackups(ctx, chess) {
  * 만들기」): season → { charId: the announced tier }. Each becomes a data/backups.json unit at its tier's two piece statuses
  * (`preTable: { tier }`), so its kit is written and fought before the update's chess record exists
  * (test/helpers/seasonPieces.js preTableRec). No shop, bond, 特质 or 自选 pick reads such a unit. Hand-written until the
- * tables come: once the season lists the operator as a chess the build stops — delete its entry then.
+ * tables come: once the season lists the operator as a chess the build stops — delete its entry then. Empty since 规程's
+ * 2026-12-02 tables listed the last two (镜匠 char_4169_caledo, 截云 char_4078_bdhkgt) as chess.
  */
-const PRE_TABLE_PIECES = Object.freeze({ act3autochess: Object.freeze({ char_4169_caledo: 1, char_4078_bdhkgt: 2 }) });
+const PRE_TABLE_PIECES = Object.freeze({});
 
 /**
  * The units of PRE_TABLE_PIECES for this season: each at the one normal and the one elite status its tier's PRESET chess
@@ -4898,6 +4904,9 @@ function buildChoices(ctx, effects, items, chess) {
         // 异客 garrison_161 「<进入休整期时>获得1件（精锐 2件）“盟约之币”或“萨尔贡浓茶”，有小概率发现“拟态物质”」: 佩佩's shape (its elite
         // 「有概率」 had other weights; 异客's elite text keeps 「小概率」, so one table)
         pool_equip_pasngr: { kind: 'equip', weighted: [['盟约之币', 45], ['萨尔贡浓茶', 45], ['拟态物质', 10]].map(([n, w]) => [itemByName(n), w]), assumed: true },
+        // 承曦格雷伊 garrison_119 (2026-12-02) 「<获得时>获得一件灵巧涡轮手套、精准狙击镜或随身身份牌」 (elite: 「重复一次」): the three
+        // items the text names, even (the weights are server-side)
+        pool_equip_greyy: { kind: 'equip', items: ['灵巧涡轮手套', '精准狙击镜', '随身身份牌'].map(itemByName), assumed: true },
       }),
       pool_chess_glady: { kind: 'chess', items: ['斯卡蒂', '幽灵鲨', '深巡'].map(chessByName), assumed: true },
       // 10野鬃10灰毫3远牙 (路标月报#2 item 6; was an even-ish 45/45/10 guess)
@@ -5585,7 +5594,7 @@ function findNonFinite(obj, path, out) {
 /** Each season's bond, strategy and visible (shop) chess counts, as its activity section lists them. */
 const SEASON_COUNTS = {
   act2autochess: { bonds: 23, bands: 40, visible: 112 },
-  act3autochess: { bonds: 26, bands: 61, visible: 141 },
+  act3autochess: { bonds: 26, bands: 61, visible: 142 },
 };
 
 /**

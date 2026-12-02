@@ -149,7 +149,7 @@ export const LOADOUT_DEFAULT_DEVIATIONS = Object.freeze({
   chess_char_3_04_a: { charId: 'char_1033_swire2', skill: 0 },                     // 琳琅诗怀雅: S1
   // 规程 (act3autochess)
   chess_char_2_14_a: { charId: 'char_1027_greyy2', skill: 0 },  // 承曦格雷伊: S1
-  chess_char_3_27_a: { charId: 'char_488_buildr', skill: 1 },   // 青枳: S2
+  chess_char_3_26_a: { charId: 'char_488_buildr', skill: 1 },   // 青枳: S2
   chess_char_4_18_a: { charId: 'char_4027_heyak', skill: 0 },   // 霍尔海雅: S1
   chess_char_5_02_a: { charId: 'char_1051_headb2', skill: 2 },  // 怒潮凛冬: S3
   chess_char_6_09_a: { charId: 'char_4204_mantra', skill: 0 },  // 真言: S1

@@ -28,27 +28,27 @@ const place = (m, ps, id) => give(m, ps, id, 'board', legalTileFor(m, ps, id, ne
 const ownedItems = (ps) => [...ps.hand, ...ps.temp].filter((p) => p && p.kind === 'item').map((p) => p.id);
 const noViolations = (m) => assert.deepEqual(collectViolations(m), []);
 
-test('极光 garrison_50: each 获得时 gives 谢拉格 1, 2, 3 … layers (no active bond needed), at most 12 a time', () => {
+test('角峰 garrison_50 (极光\'s before 2026-12-02): each 获得时 gives 谢拉格 1, 2, 3 … layers (no active bond needed), at most 8 a time (12 before)', () => {
   const { m, ps } = setup();
   const seen = [];
   for (let i = 0; i < 13; i++) {
     const before = ps.layers.kjeragShip ?? 0;
-    const p = give(m, ps, 'chess_char_3_07_a', 'hand');
+    const p = give(m, ps, 'chess_char_1_06_a', 'hand');
     m.dispatch(ps, 'onGain', { piece: p });
     seen.push((ps.layers.kjeragShip ?? 0) - before);
     ps.hand[ps.hand.indexOf(p)] = null;
     ps.returnCopies(p);
   }
-  assert.deepEqual(seen, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12]);
+  assert.deepEqual(seen, [1, 2, 3, 4, 5, 6, 7, 8, 8, 8, 8, 8, 8]);
   noViolations(m);
 });
 
-test('忍冬 garrison_74: 获得时 1, 1, 2, 2, 3, 3 … free refreshes (up a step every 2 runs, at most 3)', () => {
+test('奥斯塔 garrison_74 (忍冬\'s before 2026-12-02): 获得时 1, 1, 2, 2, 3, 3 … free refreshes (up a step every 2 runs, at most 3)', () => {
   const { m, ps } = setup();
   const seen = [];
   for (let i = 0; i < 7; i++) {
     const before = ps.shop.freeRefreshes;
-    const p = give(m, ps, 'chess_char_3_13_a', 'hand');
+    const p = give(m, ps, 'chess_char_2_08_a', 'hand');
     m.dispatch(ps, 'onGain', { piece: p });
     seen.push(ps.shop.freeRefreshes - before);
     ps.hand[ps.hand.indexOf(p)] = null;
@@ -57,14 +57,14 @@ test('忍冬 garrison_74: 获得时 1, 1, 2, 2, 3, 3 … free refreshes (up a st
   assert.deepEqual(seen, [1, 1, 2, 2, 3, 3, 3]);
 });
 
-test('忍冬 garrison_74: a re-run — 铃兰\'s 特质 garrison_77, the 铃兰 strategy\'s 御守之力 — counts on the same player-wide runs', () => {
-  { // 铃兰 精锐 (garrison_77_b): at each prep start the two 忍冬 in front run in turn — runs 1 + 2, 3 + 4, 5 + 6
+test('奥斯塔 garrison_74: a re-run — 铃兰\'s 特质 garrison_77, the 铃兰 strategy\'s 御守之力 — counts on the same player-wide runs', () => {
+  { // 铃兰 精锐 (garrison_77_b): at each prep start the two 奥斯塔 in front run in turn — runs 1 + 2, 3 + 4, 5 + 6
     const { m, ps } = setup();
-    const row = ['chess_char_5_12_b', 'chess_char_3_13_a', 'chess_char_3_13_b']; // 铃兰, then the two tiles in front of it
+    const row = ['chess_char_5_12_b', 'chess_char_2_08_a', 'chess_char_2_08_b']; // 铃兰, then the two tiles in front of it
     const fits = (r, c) => row.every((id, k) => canPlace(ps.deployMap(), placeClass(ps, m.gd.chess(id)), r, c + k));
     let at = null;
     for (let r = FIELD.r1; r >= FIELD.r0 && !at; r--) for (let c = FIELD.c0; c + 2 <= FIELD.c1 && !at; c++) if (fits(r, c)) at = [r, c];
-    assert.ok(at, 'three tiles in a row for 铃兰 and two 忍冬');
+    assert.ok(at, 'three tiles in a row for 铃兰 and two 奥斯塔');
     const [, p] = row.map((id, k) => give(m, ps, id, 'board', [at[0], at[1] + k]));
     m.dispatch(ps, 'onGain', { piece: p });
     const seen = [ps.shop.freeRefreshes];
@@ -79,7 +79,7 @@ test('忍冬 garrison_74: a re-run — 铃兰\'s 特质 garrison_77, the 铃兰 
   { // 御守之力 (band_gain, g.bandSkill, once a round): each use is one more run
     const { m, ps } = setup();
     ps.bandId = 'band_gain'; ps.ready = false; ps.recompute();
-    const p = give(m, ps, 'chess_char_3_13_a', 'hand');
+    const p = give(m, ps, 'chess_char_2_08_a', 'hand');
     m.dispatch(ps, 'onGain', { piece: p });
     const seen = [ps.shop.freeRefreshes];
     for (let i = 0; i < 2; i++) {

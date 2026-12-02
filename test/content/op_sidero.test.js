@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
 
-const A = 'chess_char_2_22_a', B = 'chess_char_2_22_b';
+const A = 'chess_char_2_21_a', B = 'chess_char_2_21_b';
 const FORMS = [A, B];
 const FRONT = [10, 5];
 const skillBb = (id, i) => ACT3.chess[id].skills[i].bb;

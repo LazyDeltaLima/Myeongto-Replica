@@ -37,19 +37,24 @@ export const TRANSLATED_CACHE = `.cache/gamedata-${TRANSLATED_GAMEDATA.slice(0, 
 
 /**
  * A season whose tables Kengxxiao does not carry (its 卫戍协议 sections stay empty after 2026-11-01): every file of it comes
- * from fexli/ArknightsResource's FlatBuffers-decoded dump at one commit, read through tools/gamedata-flat.mjs, into a
- * cache folder of its own (.cache/gamedata-<season>/).
+ * from a FlatBuffers-decoded dump in fexli/ArknightsResource's spelling, read through tools/gamedata-flat.mjs, in a cache
+ * folder of its own (.cache/gamedata-<season>/). `base` is the dump's folder URL at one commit; `base: null` is a dump
+ * that cannot be downloaded (`made` says where it comes from): the build reads the cache and stops when a file is missing.
  */
 export const SEASON_GAMEDATA = Object.freeze({
-  // Client 2.7.91, resources 26-11-06: the first with 卫戍协议：规程
-  act3autochess: Object.freeze({ base: 'https://raw.githubusercontent.com/fexli/ArknightsResource/62363543c0fa116f9cef83e291ccdeb006a9a1db/gamedata/', flat: true }),
+  // Client 2.8.01, resources 26-11-27-15-08-30: the 规程 update of 2026-12-02 (version V3_1_1 beside V3_1 in the same
+  // section). fexli/ArknightsResource had not carried it yet (its last dump was 26-11-13), so the cache is the CN client's
+  // own tables decoded with the MooncellWiki/OpenArknightsFBS schemas of that client (commit "Update 2.8.01") into the
+  // same spelling, the tables the decoding cannot read (range_table) kept from the dump of 26-11-06 (maintainer decision
+  // 2026-12-02). Before: fexli 62363543 (client 2.7.91, resources 26-11-06, the first with 卫戍协议：规程).
+  act3autochess: Object.freeze({ base: null, flat: true, made: 'the CN client 2.8.01 tables (26-11-27) decoded with the OpenArknightsFBS schemas — see tools/gamedata-url.mjs' }),
 });
 
 /**
  * The folder URL an official file is downloaded from; the file's own path under zh_CN/gamedata/ is appended to it.
  * @param {string} rel path relative to zh_CN/gamedata/ (e.g. 'excel/activity_table.json')
  * @param {string} [season] a season of SEASON_GAMEDATA reads every file from its own dump
- * @returns {string}
+ * @returns {string | null} null for a season whose dump cannot be downloaded (SEASON_GAMEDATA `base: null`)
  */
 export function gamedataBase(rel, season) {
   if (season && Object.hasOwn(SEASON_GAMEDATA, season)) return SEASON_GAMEDATA[season].base;

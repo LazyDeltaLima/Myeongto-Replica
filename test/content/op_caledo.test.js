@@ -1,16 +1,17 @@
 // test/content/op_caledo.test.js — 칼레이도 (char_4169_caledo, CN only; kit ops/op-caledo.js): a tier-1 piece the 规程 update of
-// 2026-12-02 adds, fielded before its tables (tools/build-data.mjs PRE_TABLE_PIECES → test/helpers/seasonPieces.js preTableRec):
-// both forms, both skills, the talent, PRP-X, and the real match path with the record put into the season's data.
+// 2026-12-02 adds, written before its tables (tools/build-data.mjs PRE_TABLE_PIECES) and its chess chess_char_1_20_a|b since:
+// both forms, both skills, the talent, PRP-X, and the real match path with each skill chosen in 干员调配.
 // Run: node --test test/content/op_caledo.test.js
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, ACT3_ON_BASE_FIELD, field, done, cast, pieceRec, preTableRec } from '../helpers/seasonPieces.js';
+import { ACT3, ACT3_ON_BASE_FIELD, field, done, cast, pieceRec } from '../helpers/seasonPieces.js';
 import { burstElementOf } from '../../server/sim/damage.js';
 import { legalTileFor, makeMatch } from '../match/harness.js';
+import { checkLoadout } from '../../shared/protocol.js';
 
 const CHAR = 'char_4169_caledo';
-const A = 'pre_caledo_a', B = 'pre_caledo_b';
+const A = 'chess_char_1_20_a', B = 'chess_char_1_20_b';
 const FORMS = [A, B];
 const S1 = 'skchr_caledo_1', S2 = 'skchr_caledo_2';
 const near = (a, b, m, e = 1e-6) => assert.ok(Math.abs(a - b) < e * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
@@ -19,19 +20,19 @@ const rampageOn = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e &&
 /** Three enemies she blocks, at her tile and beside it. */
 const blockedThree = (h) => [h.spawn('enemy_dummy', { pos: [10, 4] }), h.spawn('enemy_dummy', { pos: [10, 4] }), h.spawn('enemy_dummy', { pos: [10, 4] })];
 
-test('the pre-table unit: tier 1 at the piece statuses (E1 Lv55 rank 4 / E2 Lv50 rank 7 with PRP-X), both skills, the 受击回复 S1', () => {
-  const unit = ACT3.backups.units[CHAR];
-  assert.deepEqual(unit.preTable, { tier: 1 });
+test('the chess: tier 1 at (E1 Lv55 rank 4 / E2 Lv50 rank 7 with PRP-X), both skills, the 受击回复 S1', () => {
+  assert.equal(ACT3.backups.units[CHAR]?.preTable, undefined, 'the tables list her: no pre-table unit (tools/build-data.mjs PRE_TABLE_PIECES)');
   assert.equal(ACT3.backups.diy.ownedPool.includes(CHAR), false, 'no 自选 pick');
-  assert.ok(!Object.values(ACT3.chess).some((c) => c.charId === CHAR), 'no chess yet: when the tables list her, PRE_TABLE_PIECES goes');
-  const a = preTableRec('caledo'), b = preTableRec('caledo', { elite: true });
+  const a = ACT3.chess[A], b = ACT3.chess[B];
+  for (const r of [a, b]) assert.equal(r.charId, CHAR);
+  assert.equal(a.tier, 1);
+  assert.deepEqual(a.bonds, ['emptyShip']);
   assert.deepEqual(a.status, { phase: 1, level: 55, skillLevel: 4, equipLevel: 0 });
   assert.deepEqual(b.status, { phase: 2, level: 50, skillLevel: 7, equipLevel: 1 });
   assert.equal(b.module.id, 'uniequip_002_caledo');
   assert.equal(b.module.active, true);
   assert.equal(b.trait.bb.ep_damage_scale, 1.15);
   for (const r of [a, b]) assert.deepEqual(r.skills.map((s) => s.skillId), [S1, S2]);
-  assert.deepEqual(a.bonds, []);
 });
 
 test('S1: the next attack strikes every enemy she blocks at atk_scale and gives each ATK × ep_damage_ratio 狂躁损伤', () => {
@@ -122,12 +123,12 @@ test('PRP-X (elite): her 元素损伤 × ep_damage_scale while she blocks, not o
   }
 });
 
-test('real match path: a 规程 match buys, places and fights her pieces with the records put into the season data — no handler error', async () => {
+test('real match path: a 规程 match buys, places and fights her piece with each skill chosen in 干员调配 — no handler error', async () => {
   const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const data = ACT3_ON_BASE_FIELD;
   for (const skill of [0, 1]) {
-    const a = preTableRec('caledo', { skill }), b = preTableRec('caledo', { elite: true, skill });
-    const data = { ...ACT3_ON_BASE_FIELD, chess: { ...ACT3_ON_BASE_FIELD.chess, [A]: a, [B]: b } };
-    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
+    const loadout = checkLoadout({ [A]: { skill } }, (id) => data.chess[id]).loadout;
+    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, loadout }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data, season: 'act3autochess' }).start();
     h.toPrep(3, { band: 'band_amiya' });
     const m = h.m, ps = h.ps('p_0');

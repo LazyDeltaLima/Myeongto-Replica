@@ -126,8 +126,9 @@ test('旅骨 garrison_28: at 休整期结束 its own and the operator in front\'
   }
 });
 
-test('棘刺 garrison_32: at 休整期结束 the active 伊比利亚 gains the board\'s sell prices (精锐 ×2), at most 12 (24)', () => {
-  for (const [id, multi, cap] of [['chess_char_5_04_a', 1, 12], ['chess_char_5_04_b', 2, 24]]) {
+test('棘刺 garrison_32: at 休整期结束 the active 伊比利亚 (and 奥术 since 2026-12-02) gains the board\'s sell prices (精锐 ×2), at most 16 (32; 12 / 24 before)', () => {
+  assert.equal(ACT3.garrisons.garrison_32_a.bbStr.bond, 'iberiaShip,arcaneShip');
+  for (const [id, multi, cap] of [['chess_char_5_04_a', 1, 16], ['chess_char_5_04_b', 2, 32]]) {
     const { m, ps } = setup({ active: ['iberiaShip'] });
     place(m, ps, id);
     const a = place(m, ps, 'chess_char_4_05_a'); // 温蒂: 3
@@ -211,8 +212,9 @@ test('伊桑 garrison_200: 绝技 (no member operator) is no candidate — elite
 });
 
 test('伊桑 garrison_200: 售出时 an operator of the most-member bond, of a tier ≤ the 调度中心 level, never 伊桑 himself', () => {
-  // 奥术 (arcaneShip): 卡达 Ⅰ, Miss.Christine Ⅱ, 伊桑 Ⅲ, 维伊 Ⅳ, 溯光星源 Ⅴ — 伊桑 and 维伊 on the board leave 奥术 the
-  // most-member bond after he is sold (CN play report: an elite 6-tier operator came at a low level)
+  // 奥术 (arcaneShip): 卡达 Ⅰ, Miss.Christine Ⅱ, 伊桑 Ⅲ … — 伊桑 and Miss.Christine (维多利亚·奥术; 维伊 until the tables of
+  // 2026-12-02 took 奥术 from him) on the board leave 奥术 the most-member bond after he is sold (CN play report: an elite
+  // 6-tier operator came at a low level)
   const bondOf = (id) => ACT3.chess[id].bonds;
   assert.deepEqual(bondOf('chess_char_3_18_a'), ['arcaneShip', 'raidShip']);
   for (const id of ['chess_char_3_18_a', 'chess_char_3_18_b']) {
@@ -226,7 +228,7 @@ test('伊桑 garrison_200: 售出时 an operator of the most-member bond, of a t
         seeds++;
         ps.shop.level = level;
         const p = place(m, ps, id);
-        place(m, ps, 'chess_char_4_04_a');
+        place(m, ps, 'chess_char_2_09_a');
         const got = [];
         const orig = ps.acquireChess.bind(ps);
         ps.acquireChess = (cid, o) => { got.push(cid); return orig(cid, o); };

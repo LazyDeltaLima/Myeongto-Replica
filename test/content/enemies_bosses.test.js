@@ -14,6 +14,7 @@ import { spawnYanyou } from '../../server/sim/content/tokens.js';
 import { attackWindup, attackStand, interruptEnemyCast } from '../../server/sim/ai.js';
 import { canTargetEnemy } from '../../server/sim/targeting.js';
 import { MOVE_SCALE } from '../../server/sim/constants.js';
+import { leftTheTables } from '../helpers/act3LeftTables.js';
 
 const E = JSON.parse(fs.readFileSync(new URL('../../data/enemies.json', import.meta.url), 'utf8'));
 const W = JSON.parse(fs.readFileSync(new URL('../../data/waves.json', import.meta.url), 'utf8'));
@@ -74,7 +75,7 @@ test('every enemy key is authored (enemies.js / bosses.js) or listed as stats-on
     const n = (KITS[k] ? 1 : 0) + (BOSS_KITS[k] ? 1 : 0) + (STATS_ONLY[k] ? 1 : 0);
     assert.equal(n, 1, `${k} ${E[k].name}`);
   }
-  for (const k of [...Object.keys(KITS), ...Object.keys(BOSS_KITS), ...Object.keys(STATS_ONLY)]) assert.ok(E[k] || E_ACT3[k], `unknown key ${k}`);
+  for (const k of [...Object.keys(KITS), ...Object.keys(BOSS_KITS), ...Object.keys(STATS_ONLY)]) assert.ok(E[k] || E_ACT3[k] || leftTheTables(k), `unknown key ${k}`);
 });
 
 test('stats-only enemies attach no ability and fight with their data stats', () => {

@@ -13,6 +13,7 @@ import { FORMS } from '../../public/js/render/units.js';
 import { fxSpec } from '../../public/js/render/fx/kinds.js';
 import { getData } from '../../server/data.js';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
+import { leftTheTables } from '../helpers/act3LeftTables.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 
@@ -130,7 +131,7 @@ test('野性三角兽: its charge mhboar_t[core] on it, its crash enemy_mhboar_h
   } finally { globalThis.fetch = fetch0; }
 });
 
-test('神勇的帕拉杜利斯: Run is the prefab mode (Skill for Idle / Move, its aura on), no stand-in for the switch either way; its collision on the unit it meets', async () => {
+test('神勇的帕拉杜利斯: Run is the prefab mode (Skill for Idle / Move, its aura on), no stand-in for the switch either way; its collision on the unit it meets', { skip: leftTheTables(MNCTUR) && 'out of the 2026-12-02 tables' }, async () => {
   const fetch0 = globalThis.fetch;
   try {
     const h = field([MNCTUR], [at('t_wall', 10, 4)]);

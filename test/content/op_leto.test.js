@@ -9,7 +9,7 @@ const A = 'chess_char_1_16_a', B = 'chess_char_1_16_b';
 const FORMS = [A, B];
 const S1 = 'skcom_quickattack[3]', S2 = 'skchr_leto_2';
 const T1 = 'leto_t_1[attack_speed]', LOR = 'leto_e_002_tr[atk_speed]';
-const ISTINA = 'chess_char_2_21_a';   // a student, MANUAL skills
+const ISTINA = 'chess_char_2_20_a';   // a student, MANUAL skills
 const UKUSIK = 'chess_char_3_03_a';   // of Ursus, no student
 const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const t1Of = (id) => ACT3.chess[id].talents[0].bb.attack_speed;
@@ -97,7 +97,7 @@ test('S2 casts a ready MANUAL skill of a student at once: no other camp, none st
   for (const id of FORMS) {
     const { h, u } = field(id, { more: [
       { uid: 2, id: ISTINA, skill: 0, row: 9, col: 7 }, { uid: 3, id: UKUSIK, skill: 0, row: 9, col: 5 },
-      { uid: 4, id: 'chess_char_2_21_b', skill: 1, row: 9, col: 3 }, { uid: 5, id: ISTINA, skill: 1, row: 11, col: 7 },
+      { uid: 4, id: 'chess_char_2_20_b', skill: 1, row: 9, col: 3 }, { uid: 5, id: ISTINA, skill: 1, row: 11, col: 7 },
     ] });
     const ready = h.unit(2), other = h.unit(3), charging = h.unit(4), mute = h.unit(5);
     fill(ready); fill(other); fill(mute);

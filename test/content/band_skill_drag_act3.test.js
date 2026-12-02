@@ -56,7 +56,6 @@ test('黑白相易 (望): the operator is removed — no sale, its copy back —
 
 test('出航时刻 (引星棘刺): an operator card becomes a 伊比利亚 one of tier ≤ the card\'s, no longer frozen; 纸片替身 (风丸): the same tier, another operator, no longer frozen', () => {
   const a = setup({ band: 'band_iberia' });
-  a.ps.counters['band:stage'] = 1; // 【伊比利亚】 4 counted: the active stage
   assert.equal(a.view().type, 'ACTIVE');
   const i = chessSlot(a.ps);
   const id = firstOf((c) => c.tier === 3 && !bondsOf(c.chessId).includes('iberiaShip'));
@@ -103,22 +102,22 @@ test('条文修正 (但书, R4): every active bond of the operator +9 layers, it
 
 test('强制休整 (苏苏洛): the operator\'s <休整期结束时> 特质 run once more at this prep end; a hand piece with a board-only one is refused', () => {
   const { m, ps, use, view } = setup({ band: 'band_prepfin' });
-  const id = 'chess_char_1_05_a'; // 慕斯: <休整期结束时>使已激活的【维多利亚】层数+1 (on the board only)
+  const id = 'chess_char_1_05_a'; // 慕斯: <休整期结束时>使已激活的【维多利亚】层数+3 (+1 before 2026-12-02; on the board only)
   assert.equal(ACT3.garrisons[ACT3.chess[id].garrisonIds[0]].eventType, 'SERVER_PREP_FIN');
   activate(ps, 'victoriaShip');
   const inHand = give(m, ps, id, 'hand');
   assert.deepEqual(use({ uid: inHand.uid }), { error: 'BAD_TARGET', detail: 'no trait of the event' });
   const p = onBoard(m, ps, id);
-  // a plain prep end: +1 from each 慕斯 on the board
+  // a plain prep end: +3 from each 慕斯 on the board
   let l0 = ps.layers.victoriaShip || 0;
   prepEnd(m, ps);
   const plain = (ps.layers.victoriaShip || 0) - l0;
-  assert.equal(plain, 1);
+  assert.equal(plain, 3);
   assert.deepEqual(use({ uid: p.uid }), OK);
   assert.equal(view().usesLeft, 0);
   l0 = ps.layers.victoriaShip || 0;
   prepEnd(m, ps);
-  assert.equal((ps.layers.victoriaShip || 0) - l0, plain + 1, 'one extra run');
+  assert.equal((ps.layers.victoriaShip || 0) - l0, 2 * plain, 'one extra run');
   l0 = ps.layers.victoriaShip || 0;
   prepEnd(m, ps);
   assert.equal((ps.layers.victoriaShip || 0) - l0, plain, 'only that prep end');

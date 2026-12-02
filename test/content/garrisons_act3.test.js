@@ -65,8 +65,10 @@ test('莎草 garrison_44 → 233: each skill start gives the operator in front 2
   }
 });
 
-test('角峰 garrison_88: the first damage to each enemy gives it 2 / 4 s of 寒冷, once per enemy', () => {
-  for (const [q, d] of [['a', 2], ['b', 4]]) {
+test('极光 garrison_88 (角峰\'s before 2026-12-02): the first damage to each enemy gives it 4 / 8 s of 寒冷 (2 / 4 before), once per enemy', () => {
+  assert.deepEqual(['a', 'b'].map((q) => ACT3.garrisons[`garrison_88_${q}`].owners), [['chess_char_3_07_a'], ['chess_char_3_07_b']]);
+  for (const [q, d] of [['a', 4], ['b', 8]]) {
+    assert.equal(GB(`garrison_88_${q}`).cold, d);
     // out of its range: no attack of its own before the test's hits
     const h = fight({ ops: { k: [10, 4, { g: [`garrison_88_${q}`] }] }, foes: [[13, 7], [13, 8]] });
     const k = h.unit('k');
@@ -109,9 +111,13 @@ test('遥 garrison_113: an enemy knocked out in its attack range (by anyone) →
   }
 });
 
-/** 冻河's garrison_190_b (+2 乌萨斯·迅捷 a knock-out in range, 32 a battle) next to the cap raisers: 乌萨斯 after 30 knock-outs. */
+/**
+ * 冻河's garrison_190_b (+2 乌萨斯·迅捷 every 2 knock-outs in range since 2026-12-02 — every one before; 32 a battle) next to
+ * the cap raisers: 乌萨斯 after 60 knock-outs (60 at most).
+ */
 function capped(extra, bonds = ['ursusShip', 'kjeragShip']) {
-  const h = fight({ ops: { d: [10, 4, { g: ['garrison_190_b'], bonds }], ...extra }, foes: Array.from({ length: 30 }, () => [10, 7]), bonds: { ursusShip: B(0), swiftShip: B(0) } });
+  assert.equal(GB('garrison_190_b').kill_count, 2);
+  const h = fight({ ops: { d: [10, 4, { g: ['garrison_190_b'], bonds }], ...extra }, foes: Array.from({ length: 60 }, () => [10, 7]), bonds: { ursusShip: B(0), swiftShip: B(0) } });
   for (const e of foes(h)) killFoe(h, e);
   const n = gains(h).ursusShip;
   done(h);
@@ -136,17 +142,16 @@ test('Mon3tr garrison_153 → 157 (周围八格 ×1.3 / ×1.6) and 凛御银灰 
   assert.equal(capped({ m: [10, 3, { g: ['garrison_226_a', 'garrison_227_a'] }] }, ['ursusShip']), 32, '227: not 谢拉格 / 灵巧');
 });
 
-test('艾丽妮 garrison_167 → 169: an enemy knocked out within 周围12格 (x-1) gives her 3 / 6 SP', () => {
-  for (const [q, n] of [['a', 3], ['b', 6]]) {
-    const h = fight({ ops: { i: [10, 4, { g: [`garrison_167_${q}`, `garrison_169_${q}`] }] }, foes: [[12, 4], [10, 7]] });
-    const i = h.unit('i');
-    const [near, far] = foes(h);
-    let was = sp(i);
-    killFoe(h, far);
-    assert.equal(sp(i) - was, 0, `${q}: 3 tiles ahead is outside x-1`);
-    was = sp(i);
-    killFoe(h, near);
-    assert.equal(sp(i) - was, n, q);
+test('艾丽妮 garrison_167 (2026-12-02; before: 167 → 169, SP for a knock-out within x-1): ATK +1 % for every 2 / 1 layers of an active 伊比利亚', () => {
+  assert.equal(ACT3.garrisons.garrison_169_a, undefined, '169 left the tables');
+  for (const [q, div] of [['a', 2], ['b', 1]]) {
+    assert.equal(ACT3.garrisons[`garrison_167_${q}`].effectKey, 'act1autochess_gar_eff_attrByBond');
+    assert.deepEqual([GB(`garrison_167_${q}`).divide_num, GB(`garrison_167_${q}`).atk], [div, 0.01]);
+    const L = 9;
+    const h = fight({ ops: { i: [10, 4, { g: [`garrison_167_${q}`], bonds: ['iberiaShip'] }] }, bonds: { iberiaShip: B(L) } });
+    const m = h.unit('i').findBuff(`gar:garrison_167_${q}`)?.mods;
+    assert.ok(m, `${q}: the buff`);
+    close(m.atkPct, 0.01 * Math.floor(L / div), `${q}: ATK`);
     done(h);
   }
 });
@@ -252,7 +257,7 @@ test('归溟幽灵鲨 garrison_62 → 146: knocked out → the 阿戈尔 operato
 test('风丸 garrison_124: knocked out, and every 替身 ⇄ 本体 switch ("与傀儡发生替换") → 已激活的不屈 +2 / +4, ≤ 10 / 20 per battle', () => {
   // the real piece (傀儡师 trait, kit) on 规程's data; until 2026-11-14 only the knock-out of the 替身 added layers
   for (const [q, n, cap] of [['a', 2, 10], ['b', 4, 20]]) {
-    const id = `chess_char_3_24_${q}`;
+    const id = `chess_char_3_23_${q}`;
     const data = new DataSource({ ...ACT3, enemies: { ...ACT3.enemies, e_d: DUMMY } }, getDefaultSource());
     const h = makeBattle({ data, bonds: { indomShip: B(0) }, timeLimit: 999, autoFinish: false, units: [{ chessId: id, row: 10, col: 4 }] });
     h.run(2);

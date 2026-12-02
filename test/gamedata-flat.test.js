@@ -77,9 +77,14 @@ test('levels and enemy_database: tile enums, wrapped enemy enums, Key / Value; r
 
 const KENG = `${ROOT}.cache/gamedata/`, FLAT = `${ROOT}.cache/gamedata-act3autochess/`;
 const both = (rel) => existsSync(KENG + rel) && existsSync(FLAT + rel);
-/** a ⊆ b: every field of a is in b with the same value (b may have fields of a newer client) */
+/**
+ * a ⊆ b: every field of a is in b with the same value (b may have fields of a newer client); numbers are the tables'
+ * float32 values, the same when they round to the same float32 (Kengxxiao prints 22.799999 where the client's own
+ * tables decoded since 2026-12-02 give 22.8)
+ */
 const within = (a, b) => {
   if (a === b) return true;
+  if (typeof a === 'number' && typeof b === 'number') return Math.fround(a) === Math.fround(b);
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
   if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => within(x, b[i]));
   return Object.keys(a).every((k) => k in b && within(a[k], b[k]));
@@ -92,7 +97,8 @@ test('both local dumps: the records the update left alone come out as Kengxxiao 
     ['excel/skill_table.json', (t) => t, 0.95],
     ['excel/range_table.json', (t) => t, 1],
     ['excel/battle_equip_table.json', (t) => t, 1],
-    ['excel/uniequip_table.json', (t) => t.equipDict, 0.99],
+    // (uniEquipShowEnd: the 11-27 client sets the promotion end of its new modules)
+    ['excel/uniequip_table.json', (t) => Object.fromEntries(Object.entries(t.equipDict).map(([id, { uniEquipShowEnd, ...r }]) => [id, r])), 0.99],
     ['levels/enemydata/enemy_database.json', (t) => Object.fromEntries(t.enemies.map((e) => [e.Key, e.Value])), 0.99],
   ];
   for (const [rel, recs, share] of cases) {

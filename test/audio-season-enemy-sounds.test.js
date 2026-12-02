@@ -18,6 +18,7 @@ import { makeBattle, chessRec } from './helpers/battleHarness.js';
 import * as enemiesMod from '../server/sim/content/enemies.js';
 import * as bossesMod from '../server/sim/content/bosses.js';
 import { fxEvent } from './helpers/fxEvent.js';
+import { leftTheTables } from './helpers/act3LeftTables.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OFFICIAL = path.join(ROOT, '.cache', 'gamedata', 'excel', 'audio_data.json');
@@ -154,7 +155,7 @@ function playUntil(h, a, pred, seconds) {
 }
 
 describe('规程 enemy sounds through a battle (2026-11-12)', () => {
-  test('神勇的帕拉杜利斯 charging an operator: rush START, the setting off and the collision once each', { skip: NO_DATA }, () => {
+  test('神勇的帕拉杜利斯 charging an operator: rush START, the setting off and the collision once each', { skip: NO_DATA || (leftTheTables('enemy_10163_mnctur_2') && 'out of the 2026-12-02 tables') }, () => {
     const K = 'enemy_10163_mnctur_2';
     const h = arena([K], [{ chessId: 't_wall', row: 10, col: 3, uid: 1 }]);
     h.step();

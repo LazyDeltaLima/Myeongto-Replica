@@ -1,17 +1,18 @@
 // test/content/op_bdhkgt.test.js — 지에윈 (char_4078_bdhkgt; kit ops/op-bdhkgt.js): a tier-2 piece the 规程 update of 2026-12-02 adds,
-// fielded before its tables (tools/build-data.mjs PRE_TABLE_PIECES → test/helpers/seasonPieces.js preTableRec): both forms, both skills,
-// the talent, ART-Y, and the real match path with the record put into the season's data.
+// written before its tables (tools/build-data.mjs PRE_TABLE_PIECES), its chess chess_char_2_24_a|b since: both forms, both skills,
+// the talent, ART-Y, and the real match path with each skill chosen in 干员调配.
 // Run: node --test test/content/op_bdhkgt.test.js
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, ACT3_ON_BASE_FIELD, field, done, cast, pieceRec, preTableRec } from '../helpers/seasonPieces.js';
+import { ACT3, ACT3_ON_BASE_FIELD, field, done, cast, pieceRec } from '../helpers/seasonPieces.js';
 import { enemyRec } from '../helpers/battleHarness.js';
 import { legalTileFor, makeMatch } from '../match/harness.js';
+import { checkLoadout } from '../../shared/protocol.js';
 import { S2_PRE_DELAY, DISC_SPEED } from '../../server/sim/content/kits/ops/op-bdhkgt.js';
 
 const CHAR = 'char_4078_bdhkgt';
-const A = 'pre_bdhkgt_a', B = 'pre_bdhkgt_b';
+const A = 'chess_char_2_24_a', B = 'chess_char_2_24_b';
 const FORMS = [A, B];
 const S1 = 'skchr_bdhkgt_1', S2 = 'skchr_bdhkgt_2';
 const near = (a, b, m, e = 1e-6) => assert.ok(Math.abs(a - b) < e * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
@@ -19,12 +20,13 @@ const bbOf = (id, sk) => pieceRec(id, sk === S1 ? 0 : 1).skills.find((s) => s.sk
 const ENEMIES = { bare: enemyRec({ key: 'bare', hp: 1e9, speed: 0, mass: 0, def: 0 }), armoured: enemyRec({ key: 'armoured', hp: 1e9, speed: 0, mass: 0, def: 300 }) };
 const discHits = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e && c.dmg?.tags?.includes('bdhkgt:disc'));
 
-test('the pre-table unit: tier 2 at the piece statuses (E1 Lv60 rank 4 / E2 Lv55 rank 7 with ART-Y), both skills', () => {
-  const unit = ACT3.backups.units[CHAR];
-  assert.deepEqual(unit.preTable, { tier: 2 });
+test('the chess: tier 2 at (E1 Lv60 rank 4 / E2 Lv55 rank 7 with ART-Y), both skills', () => {
+  assert.equal(ACT3.backups.units[CHAR]?.preTable, undefined, 'the tables list her: no pre-table unit (tools/build-data.mjs PRE_TABLE_PIECES)');
   assert.equal(ACT3.backups.diy.ownedPool.includes(CHAR), false, 'no 自选 pick');
-  assert.ok(!Object.values(ACT3.chess).some((c) => c.charId === CHAR), 'no chess yet: when the tables list her, PRE_TABLE_PIECES goes');
-  const a = preTableRec('bdhkgt'), b = preTableRec('bdhkgt', { elite: true });
+  const a = ACT3.chess[A], b = ACT3.chess[B];
+  for (const r of [a, b]) assert.equal(r.charId, CHAR);
+  assert.equal(a.tier, 2);
+  assert.deepEqual(a.bonds, ['yanShip', 'preciShip']);
   assert.deepEqual(a.status, { phase: 1, level: 60, skillLevel: 4, equipLevel: 0 });
   assert.deepEqual(b.status, { phase: 2, level: 55, skillLevel: 7, equipLevel: 1 });
   assert.equal(b.module.id, 'uniequip_002_bdhkgt');
@@ -125,12 +127,12 @@ test('ART-Y (elite): her damage ignores def_penetrate_fixed DEF; the normal form
   }
 });
 
-test('real match path: a 规程 match buys, places and fights her pieces with the records put into the season data — no handler error', async () => {
+test('real match path: a 规程 match buys, places and fights her piece with each skill chosen in 干员调配 — no handler error', async () => {
   const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const data = ACT3_ON_BASE_FIELD;
   for (const skill of [0, 1]) {
-    const a = preTableRec('bdhkgt', { skill }), b = preTableRec('bdhkgt', { elite: true, skill });
-    const data = { ...ACT3_ON_BASE_FIELD, chess: { ...ACT3_ON_BASE_FIELD.chess, [A]: a, [B]: b } };
-    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
+    const loadout = checkLoadout({ [A]: { skill } }, (id) => data.chess[id]).loadout;
+    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, loadout }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data, season: 'act3autochess' }).start();
     h.toPrep(3, { band: 'band_amiya' });
     const m = h.m, ps = h.ps('p_0');

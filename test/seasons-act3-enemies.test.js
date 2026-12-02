@@ -12,6 +12,7 @@ import * as enemiesMod from '../server/sim/content/enemies.js';
 import * as bossesMod from '../server/sim/content/bosses.js';
 import { TICK, COLS } from '../server/sim/constants.js';
 import { bodyKeys, bodyOnTile, bodyInRange, colliderKeys } from '../server/sim/body.js';
+import { ENEMIES_LEFT_THE_TABLES, leftTheTables } from './helpers/act3LeftTables.js';
 
 const quiet = { warn() {}, error() {}, info() {} };
 const ACT3 = getData({ log: quiet, season: 'act3autochess' });
@@ -142,8 +143,13 @@ test('规程 new enemies: the client\'s shots and skill casts (EN, the CN client
   assert.ok(fresh.filter((k) => E3[k].skillCast).length >= 35);
   // every new enemy that attacks has its clip; the three without one deal no attack (applyWay NONE: 冲击之械, 淤困之茧 — no
   // model —, “模拟宝藏”)
-  assert.deepEqual(fresh.filter((k) => !E3[k].attackAnim).sort(), ['enemy_9027_acfnca', 'enemy_9036_acweb', 'enemy_9038_achest']);
-  for (const k of fresh.filter((k) => !E3[k].attackAnim)) assert.equal(E3[k].applyWay, 'NONE', k);
+  // the two the 2026-12-02 tables brought (乌萨斯突击者队长 enemy_1111_ucommd_2, 联合政府军犬pro enemy_1401_pogpro_2) melee,
+  // but their models are not in data/assets.json yet (no local extract): they fight on the default clip until then
+  const NO_MODEL_YET = ['enemy_1111_ucommd_2', 'enemy_1401_pogpro_2'];
+  for (const k of NO_MODEL_YET) assert.ok(E3[k] && !E3[k].attackAnim, `${k}: its model is in — drop it from NO_MODEL_YET`);
+  const noClip = fresh.filter((k) => !E3[k].attackAnim && !NO_MODEL_YET.includes(k));
+  assert.deepEqual(noClip.sort(), ['enemy_9027_acfnca', 'enemy_9036_acweb', 'enemy_9038_achest']);
+  for (const k of noClip) assert.equal(E3[k].applyWay, 'NONE', k);
   // no clip named but missing: 假想敌：械's SommonSquad names the key `Skill_1`, which its animator's `_animations` table
   // turns into A_Skill_1 (3.467 s, strike 2 s; docs/rules/sim.md 「적 클립의 키 표」 — a 0 s cast until 2026-11-14)
   const miss = fresh.filter((k) => Object.values(E3[k].skillCast || {}).some((c) => c.miss)).sort();
@@ -151,9 +157,17 @@ test('规程 new enemies: the client\'s shots and skill casts (EN, the CN client
   assert.deepEqual((({ clip, dur, hit }) => ({ clip, dur, hit }))(E3.enemy_9029_acfnc.skillCast.sommonsquad), { clip: 'A_Skill_1', dur: 3.467, hit: 2 });
 });
 
+test('规程 enemies the 2026-12-02 tables left keep their kits, and none is back (then drop it from ENEMIES_LEFT_THE_TABLES and its skip)', () => {
+  const { KITS } = enemiesMod;
+  for (const [key, name] of Object.entries(ENEMIES_LEFT_THE_TABLES)) {
+    assert.ok(!E3[key], `${key} ${name}: back in the tables — drop it from test/helpers/act3LeftTables.js`);
+    assert.ok(KITS[key], `${key} ${name}: its kit is gone — drop it from test/helpers/act3LeftTables.js`);
+  }
+});
+
 test('规程 enemies with a kit: their silenceable abilities are exactly their SILENCE lines', () => {
   const { KITS } = enemiesMod, { BOSS_KITS } = bossesMod;
-  const own = [...Object.keys(KITS), ...Object.keys(BOSS_KITS)].filter((k) => !E0[k]);
+  const own = [...Object.keys(KITS), ...Object.keys(BOSS_KITS)].filter((k) => !E0[k] && !leftTheTables(k));
   assert.ok(own.length > 0);
   const h = bossArena(ACT3, own);
   h.step();
@@ -825,7 +839,7 @@ test('恶尘源石虫: knocked out, ATK × 3.5 physical on the ground units with
   assert.deepEqual(run(true), [0, 0, 0], 'the SILENCE line');
 });
 
-test('搏命享受者: the enemies within 1.7 — itself too (`_selfOption` DEFAULT) — take physical and arts damage × 0.75, one buff per 搏命享受者 (two multiply)', () => {
+test('搏命享受者: the enemies within 1.7 — itself too (`_selfOption` DEFAULT) — take physical and arts damage × 0.75, one buff per 搏命享受者 (two multiply)', { skip: leftTheTables('enemy_10196_ubba_2') && 'out of the 2026-12-02 tables' }, () => {
   const key = 'enemy_10196_ubba_2', other = 'enemy_1424_lrboom';
   const dr = E3[key].talents.bb['Talent1.damage_resistance'];
   assert.equal(dr, 0.25);
@@ -946,9 +960,9 @@ test('萨卡兹子裔集恨者: ATK +15 % per 重生造物 on the field (up to 6
   assert.equal(alive(h, DZOMG).length, 5, 'its own 大君之赐 joins the four');
 });
 
-test('萨卡兹子裔链术师: arts on 4 units, each jump to the nearest within 1.6 × 0.85 once more; 凋亡 ATK × 0.3 with the same fall-off', () => {
+test('萨卡兹子裔链术师: arts on 4 units, each jump to the nearest within 1.6 × 0.6 once more; 凋亡 ATK × 0.3 with the same fall-off', () => {
   const key = 'enemy_1225_dkmage', bb = E3[key].talents.bb, atk = E3[key].stats.atk;
-  assert.deepEqual([bb['epdamage.attack@max_target'], bb['epdamage.attack@chain.atk_scale'], bb['epdamage.attack@projectile_range']], [4, 0.85, 1.6]);
+  assert.deepEqual([bb['epdamage.attack@max_target'], bb['epdamage.attack@chain.atk_scale'], bb['epdamage.attack@projectile_range']], [4, 0.6, 1.6]);
   // a decoy deployed first (the lowest priority) at (9, 1): within 1.6 of the first target, but farther than the next on the row
   const walls = [{ chessId: 't_wall', row: 9, col: 1, uid: 9 }, ...[2, 3, 4, 5, 7].map((col, i) => ({ chessId: 't_wall', row: 10, col, uid: i + 1 }))];
   const { h, hits } = waveField([key], walls);
@@ -957,9 +971,9 @@ test('萨卡兹子裔链术师: arts on 4 units, each jump to the nearest within
   h.runUntil(() => hits.length >= 4, 15);
   // the jumps are dealt inside the first hit's damage event, so they are recorded before it: by the damage, largest first
   const one = hits.slice(0, 4).sort((p, q) => q.n - p.n);
-  assert.deepEqual(one.map((x) => (x.n / atk).toFixed(6)), [1, 0.85, 0.85 ** 2, 0.85 ** 3].map((v) => v.toFixed(6)));
+  assert.deepEqual(one.map((x) => (x.n / atk).toFixed(6)), [1, 0.6, 0.6 ** 2, 0.6 ** 3].map((v) => v.toFixed(6)));
   assert.deepEqual(one.map((x) => x.t.tileC), [2, 3, 4, 5], 'from the first along the nearest; not the decoy (1.41 away), not the 5th (2 away)');
-  assert.deepEqual(ep.slice(0, 4).map((x) => (x.n / atk).toFixed(6)).sort().reverse(), [0.3, 0.3 * 0.85, 0.3 * 0.85 ** 2, 0.3 * 0.85 ** 3].map((v) => v.toFixed(6)));
+  assert.deepEqual(ep.slice(0, 4).map((x) => (x.n / atk).toFixed(6)).sort().reverse(), [0.3, 0.3 * 0.6, 0.3 * 0.6 ** 2, 0.3 * 0.6 ** 3].map((v) => v.toFixed(6)));
 });
 
 test('萨卡兹子裔轰击者: its shell lies 4 s where it landed, then physical ATK on the units within 1.1 of that spot', () => {
@@ -1262,9 +1276,9 @@ test('元核孽生者: asleep (mode 0) a shell within reach stays; hurt, it wake
   assert.ok(Math.abs(e.hp - (e.s.maxHp * 0.8 - 1)) < 1e-6, 'a fifth of its max HP');
 });
 
-test('蕴核饲育者: drawn as it comes in (its derived buff shows which), knocked out: 微核沉积者 (20 %) / 诡核集养者 (else 50 %) / 单核掠食者, its move speed × 3', () => {
+test('蕴核饲育者: drawn as it comes in (its derived buff shows which), knocked out: 微核沉积者 (prob1, 0 since the 2026-12-02 tables) / 诡核集养者 (else 50 %) / 单核掠食者, its move speed × 3', () => {
   const key = 'enemy_1437_dsfull', bb = E3[key].talents.bb, bs = E3[key].talents.bbStr;
-  assert.deepEqual([bb['0.prob1'], bb['0.prob2'], bb['0.move_speed']], [0.2, 0.5, 2]);
+  assert.deepEqual([bb['0.prob1'], bb['0.prob2'], bb['0.move_speed']], [0, 0.5, 2]);   // 微核沉积者 still drawn when the roll says so (prob1 0.2 before 2026-12-02)
   const kids = [bs['0.enemy_1'], bs['0.enemy_2'], bs['0.enemy_3']];
   assert.deepEqual(kids, ['enemy_1434_dsshel', 'enemy_1436_dsdivi', 'enemy_1433_dsbasi']);
   for (const [rolls, want] of [[[true], 0], [[false, true], 1], [[false, false], 2]]) {
@@ -1273,7 +1287,7 @@ test('蕴核饲育者: drawn as it comes in (its derived buff shows which), knoc
     h.b.rng.chance = (p) => { seen.push(p); return rolls.shift(); };
     const e = put(h, key, [10, 6], { move: true, tag: null });
     h.b.rng.chance = chance;
-    assert.deepEqual(seen, [0.2, 0.5].slice(0, seen.length), 'prob1 first, then prob2 — as it comes in');
+    assert.deepEqual(seen, [0, 0.5].slice(0, seen.length), 'prob1 first, then prob2 — as it comes in');
     assert.equal(seen.length, want === 0 ? 1 : 2);
     h.step();
     const st = h.eventsOf('status').filter((x) => x[1] === e.id && x[2] === 'ab:dsfullDerived' && x[3] === 1);
@@ -1519,9 +1533,9 @@ test('速射轻弩手: a bolt up its column leaves from the Skill_Up clip\'s Muz
   assert.ok(Math.abs(shots[0].x - (4 + 0.236)) < 1e-6 && Math.abs(shots[0].y - (9 + 0.745)) < 1e-6 && shots[0].dir === '0,1', JSON.stringify(shots[0]));
 });
 
-test('马特奥的近卫: 直击 — 2 bombs at its clip\'s events bursting on the first ally touched, ATK × 0.5 within 1.1 of where each stopped; damage taken × 0.6 while unblocked', () => {
+test('马特奥的近卫: 直击 — 2 bombs at its clip\'s events bursting on the first ally touched, ATK × 0.4 within 1.1 of where each stopped; damage taken × 0.6 while unblocked', () => {
   const s = E3[BDGUAD].skills[0];
-  assert.deepEqual([s.prefabKey, s.bb.times, s.bb.atk_scale, s.bb.projectile_range, E3[BDGUAD].talents.bb['DmgResist.damage_resistance']], ['CrossBomb', 2, 0.5, 1.1, 0.4]);
+  assert.deepEqual([s.prefabKey, s.bb.times, s.bb.atk_scale, s.bb.projectile_range, E3[BDGUAD].talents.bb['DmgResist.damage_resistance']], ['CrossBomb', 2, 0.4, 1.1, 0.4]);
   const { h, hits } = waveField([BDGUAD], [{ chessId: 't_wall', row: 10, col: 3 }, { chessId: 't_wall2', row: 11, col: 3 }]);
   const e = put(h, BDGUAD, [10, 8], { tag: null });
   const casts = [], shots = [];
@@ -1536,7 +1550,7 @@ test('马特奥的近卫: 直击 — 2 bombs at its clip\'s events bursting on t
   // each bomb flies from its muzzle, 0.051 / 0.062 above row 10 (Muzzle_1 / Muzzle_2, facing left), and stops 0.5 short of
   // the wall (its 0.3 circle + the wall's collider): the wall on row 11 is ≈ 1.07 from there — in (from row 10 itself, 1.118: out)
   assert.equal(hits.filter((x) => x.t === w2).length, 2, 'the wall beside it: within 1.1 of each stop point');
-  assert.ok(hits.filter((x) => x.t === w).every((x) => Math.abs(x.n - atk * 0.5) < 1e-6), 'ATK × 0.5');
+  assert.ok(hits.filter((x) => x.t === w).every((x) => Math.abs(x.n - atk * 0.4) < 1e-6), 'ATK × 0.4');
   assert.equal(shots.length, 2);
   assert.ok(Math.abs(shots[1].at - shots[0].at - (2.033 - 1.867)) < 0.04, `the clip's next event (${(shots[1].at - shots[0].at).toFixed(3)})`);
   // facing left (the wall is on its left): Muzzle_1, then Muzzle_2 (`_mountPointGroup` MUZZLE, SPECIAL_0)
@@ -1562,7 +1576,7 @@ test('马特奥的近卫: the blast is centred where the bomb stopped (its 0.3 c
   assert.equal(hits.filter((x) => x.t === w2).length, 0, 'the unit behind it: beyond 1.1 of the stop point');
 });
 
-test('无畏掷弹兵: its first damage unblocked throws 4 bombs (ATK × 2 within 1.1 of each ally touched), then the mode Light — move +0.7, weight −2; silenced, none', () => {
+test('无畏掷弹兵: its first damage unblocked throws 4 bombs (ATK × 2 within 1.1 of each ally touched), then the mode Light — move +0.7, weight −2; silenced, none', { skip: leftTheTables('enemy_1405_boomer_2') && 'out of the 2026-12-02 tables' }, () => {
   const s = E3[BOOMER].skills[0];
   assert.deepEqual([s.prefabKey, s.bb.atk_scale, s.bb.projectile_range, E3[BOOMER].talents.bb['Light.move_speed'], E3[BOOMER].talents.bb['Light.mass_level']], ['Bomb', 2, 1.1, 0.7, -2]);
   for (const silence of [false, true]) {
@@ -2239,7 +2253,7 @@ test('狂暴凶豕兽: weight 2; unblocked, 3 s, then MOVE_SPEED × (1 + 0.333 n
   assert.equal(hits.slice(n0).filter((x) => x.n > E3[MHBOAR2].stats.atk * 1.5).length, 1, 'blocked, no new charge');
 });
 
-test('神勇的帕拉杜利斯: unblocked with an operator ahead on its row, 冲锋 — Skill_Begin 1 s, then Run to the marked tile; the first unit met takes ATK × 2, Skill_End 0.333 s, back to Default', () => {
+test('神勇的帕拉杜利斯: unblocked with an operator ahead on its row, 冲锋 — Skill_Begin 1 s, then Run to the marked tile; the first unit met takes ATK × 2, Skill_End 0.333 s, back to Default', { skip: leftTheTables('enemy_10163_mnctur_2') && 'out of the 2026-12-02 tables' }, () => {
   const s = E3[MNCTUR2].skills.find((x) => x.prefabKey === 'rush');
   assert.deepEqual([s.cooldown, s.initCooldown, E3[MNCTUR2].talents.bb['CollideChar.atk_scale_collide']], [10, 5, 2]);
   // behind it (to its right) a unit it never charges; ahead (left, its way) the target

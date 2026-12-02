@@ -20,6 +20,11 @@ const BASE = getData({ log: quiet });
 const code = (charId) => String(charId).replace(/^char_\d+_/, '');
 const pieces = Object.values(ACT3.chess).filter((c) => c.charId && !c.isDiy);
 /** `charId`'s piece of 规程 (normal or elite), or the pre-table one of an operator its next update adds (tools/build-data.mjs PRE_TABLE_PIECES). */
+/**
+ * Kits of operators the tables of 2026-12-02 (V3_1_1) took out of 规程: no piece fields them now; the kit files stay
+ * (SEASON_KIT_FILES) and the sweeps below skip them while the tables lack them.
+ */
+const LEFT_THE_TABLES = Object.freeze({ char_4221_ju: '矩', char_455_nothin: '乌有' });
 const pieceOf = (charId, golden) => pieces.find((x) => chessBody(x) === charId && !!x.isGolden === golden)
   ?? (ACT3.backups.units[charId]?.preTable ? preTableRec(code(charId), { elite: golden }) : null);
 
@@ -31,8 +36,8 @@ test('the season is public: every server offers it, SP_SEASONS or not', () => {
   assert.equal(ACT3.config.seasonName, '卫戍协议:规程');
 });
 
-test('its tables: 141 shop operators, 26 bonds, 61 strategies, 25 modes (no 入门协议); an id names another operator than the default\'s', () => {
-  assert.equal(pieces.filter((c) => !c.isGolden && c.visible).length, 141);
+test('its tables: 142 shop operators (141 before 2026-12-02), 26 bonds, 61 strategies, 25 modes (no 入门协议); an id names another operator than the default\'s', () => {
+  assert.equal(pieces.filter((c) => !c.isGolden && c.visible).length, 142);
   assert.equal(Object.keys(ACT3.bonds).length, 26);
   assert.equal(Object.keys(ACT3.bands).length, 61);
   assert.equal(Object.keys(ACT3.config.modes).length, 25);
@@ -41,8 +46,8 @@ test('its tables: 141 shop operators, 26 bonds, 61 strategies, 25 modes (no 入�
   assert.equal(BASE.chess.chess_char_6_11_a.charId, 'char_249_mlyss');
   assert.equal(ACT3.chess.chess_char_6_11_a.charId, 'char_4202_haruka');
   const shared = pieces.filter((c) => !c.isGolden && BASE.chess[c.chessId]?.charId);
-  assert.equal(shared.length, 128, "the operator ids both seasons have (132 with the 4 自选 slots)");
-  assert.equal(shared.filter((c) => BASE.chess[c.chessId].charId !== c.charId).length, 125);
+  assert.equal(shared.length, 129, "the operator ids both seasons have (133 with the 4 自选 slots; 128 before 2026-12-02)");
+  assert.equal(shared.filter((c) => BASE.chess[c.chessId].charId !== c.charId).length, 126);
 });
 
 test('kits: a chess takes its own operator\'s kit (a template piece: its body\'s), never the one its id names in the default season', () => {
@@ -104,9 +109,9 @@ test('特质: a reused 特质 id keeps no handler of the default season\'s; a mo
 
 test('modes: a leader\'s HP is its mode\'s (bloodDataDict); a strategy is left out of the modes it names', () => {
   const b = ACT3.bosses.boss_1;
-  assert.equal(b.bloodByMode.mode_single_1, 283680);
-  assert.equal(bossBloodPoint(b, 'mode_single_1', 'FUNNY'), 283680);
-  assert.equal(bossBloodPoint(b, 'mode_multi_abyss', 'ABYSS'), 3940000);
+  assert.equal(b.bloodByMode.mode_single_1, 312048);   // (2026-12-02: 283680 / 3940000 before)
+  assert.equal(bossBloodPoint(b, 'mode_single_1', 'FUNNY'), 312048);
+  assert.equal(bossBloodPoint(b, 'mode_multi_abyss', 'ABYSS'), 6501000);
   assert.equal(bossBloodPoint(BASE.bosses.boss_1, 'mode_multi_hard', 'HARD'), BASE.bosses.boss_1.bloodPoint.HARD, 'the default season: by difficulty');
   const fast = new GameData(ACT3, 'mode_single_funny');
   const one = new GameData(ACT3, 'mode_single_1');
@@ -125,7 +130,9 @@ test('triggers: a row\'s condition list is kept; the lists some row of both seas
 });
 
 test('the kit of an operator only 规程 fields is found by its charId (a template piece: its body) for its piece, whatever the id', () => {
+  for (const charId of Object.keys(LEFT_THE_TABLES)) assert.ok(!pieceOf(charId, false), `${charId}: back in the tables — drop it from LEFT_THE_TABLES`);
   for (const [charId, kit] of Object.entries(SEASON_KITS)) {
+    if (Object.hasOwn(LEFT_THE_TABLES, charId)) continue;
     assert.equal(kitKeyOfChar(charId, 1), charId);
     const c = pieceOf(charId, false);
     assert.ok(c, `${charId}: a piece of 规程`);
@@ -142,6 +149,7 @@ test('a 规程 kit file op-<codename>.js registers its operator and writes every
     const mod = await import(`../server/sim/content/kits/ops/${file}`);
     const [charId] = Object.keys(mod.default);
     assert.equal(code(charId), m[1], `${file}: default export`);
+    if (Object.hasOwn(LEFT_THE_TABLES, charId)) continue;
     for (const golden of [false, true]) {
       const rec = pieceOf(charId, golden);
       assert.ok(rec, `${file}: piece`);

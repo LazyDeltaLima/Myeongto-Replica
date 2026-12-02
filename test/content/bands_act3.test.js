@@ -51,7 +51,7 @@ test('规程 bands.json: bandType, relateBondIds, the 指令 stages from the eff
     assert.ok(b.relateBondIds.every((id) => b.bondIds.includes(id)), `${b.bandId}: its related bonds tie it (本局禁用, the bot)`);
   }
   assert.equal(all.filter((b) => b.bandType === 'BONDRELEVANT').length, 17);
-  assert.equal(all.reduce((n, b) => n + b.skills.length, 0), 74, 'every skillInfoDataDict row is a stage');
+  assert.equal(all.reduce((n, b) => n + b.skills.length, 0), 73, 'every skillInfoDataDict row is a stage');
   const w = ACT3.bands.band_takecare;
   assert.deepEqual(w.skills.map((s) => [s.type, s.params.layer, s.next && s.next.unlockType, s.next && s.next.unlockParams]), [
     ['PASSIVE', 1, 'band_skill_load_by_shop_lv', ['3']], ['PASSIVE', 2, 'band_skill_load_by_shop_lv', ['5']], ['PASSIVE', 3, null, null],
@@ -105,7 +105,7 @@ test('华法琳 重点监护 (规程): +1 / +2 / +3 by the 调度中心 level 1 
   assert.equal(loneLayers(), 0);
 });
 
-test('stage conditions: by round, by funds spent, by a bond\'s activation count (the staged actives keep their stage too)', () => {
+test('stage conditions: by round, by funds spent (the staged actives keep their stage too)', () => {
   {
     const { ps, roundStart } = setup({ band: 'band_dance' }); // 溃心领域: rounds 4 / 8 / 12
     roundStart(3);
@@ -125,18 +125,9 @@ test('stage conditions: by round, by funds spent, by a bond\'s activation count 
     m.dispatch(ps, 'onSpend', { amount: 1, reason: 'x', total: 60 });
     assert.equal(ps.counters[STAGE_COUNTER], 1);
   }
-  {
-    const { m, ps } = setup({ band: 'band_iberia' }); // 出航时刻: 4 counted 伊比利亚
-    const ib = chessOf('iberiaShip');
-    for (let i = 0; i < 3; i++) give(m, ps, ib[i], 'board', [10, 3 + i]);
-    ps.recompute();
-    m.dispatch(ps, 'onActiveBonds', {});
-    assert.equal(ps.counters[STAGE_COUNTER] ?? 0, 0);
-    give(m, ps, ib[3], 'board', [10, 6]);
-    ps.recompute();
-    m.dispatch(ps, 'onActiveBonds', {});
-    assert.equal(ps.counters[STAGE_COUNTER], 1);
-  }
+  // 引星棘刺's 出航时刻 waited for 4 counted 伊比利亚 until the tables of 2026-12-02, which made it one ACTIVE stage from the
+  // start (aceffect_band_85 gone): no strategy of the season has a bond's activation count as a stage condition now
+  assert.deepEqual(ACT3.bands.band_iberia.skills.map((s) => [s.effectId, s.type, s.next]), [['aceffect_band_84', 'ACTIVE', null]]);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -260,10 +251,11 @@ test('a strategy switches a bond to its other direction for its holder\'s battle
   assert.equal(swapped.effectId, 'bondeffect_sargon');
   assert.deepEqual(swapped.buffs.map((b) => b.bbStr.key ?? b.key), ['act1autochess_bond_eff_sargon']);
   assert.ok(swapBondRecord(sargon, ACT3.bands.band_amiya, effectOf) === sargon, 'another strategy: the season\'s record');
-  // 谢拉格 → the default season's (its wind); the prep reward stays the season record's (不融冰 every 100 layers)
+  // 谢拉格 → 规程's giant (_2; the default season's wind is the season's own since 2026-12-02); the prep reward stays the
+  // season record's (不融冰 every 100 layers)
   const kj = swapBondRecord(ACT3.bonds.kjeragShip, ACT3.bands.band_kjerag2, effectOf);
-  assert.deepEqual(kj.buffs.map((b) => b.bbStr.key ?? b.key), ['act1autochess_bond_eff_kjerag', 'bond_layer_added_reward_equip']);
-  assert.equal(kj.buffs[1].bbStr.pool, 'pool_equip_kjeragbond2');
+  assert.deepEqual(kj.buffs.map((b) => b.bbStr.key ?? b.key), ['act3autochess_bond_eff_kjerag', 'act3autochess_bond_eff_kjerag_power', 'bond_layer_added_reward_equip']);
+  assert.equal(kj.buffs[2].bbStr.pool, 'pool_equip_kjeragbond2');
   // 洛洛's 维多利亚 → _2 (规程's own template), the prep reward kept; 歌蕾蒂娅's 阿戈尔 → _2
   assert.equal(bondEffectReplacements(ACT3.bands.band_victoria).get('bondeffect_victoria'), 'bondeffect_victoria_2');
   const vic = swapBondRecord(ACT3.bonds.victoriaShip, ACT3.bands.band_victoria, effectOf);

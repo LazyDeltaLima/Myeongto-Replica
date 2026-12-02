@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
 
-const A = 'chess_char_2_19_a', B = 'chess_char_2_19_b';
+const A = 'chess_char_2_18_a', B = 'chess_char_2_18_b';
 const FORMS = [A, B];
 const S1 = 'skchr_astesi_1', S2 = 'skchr_astesi_2';
 const rec = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk);

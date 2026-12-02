@@ -7,7 +7,7 @@ import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
 import { enemyRec } from '../helpers/battleHarness.js';
 import { S1_DELTA } from '../../server/sim/content/kits/ops/op-alga.js';
 
-const A = 'chess_char_3_26_a', B = 'chess_char_3_26_b';
+const A = 'chess_char_3_25_a', B = 'chess_char_3_25_b';
 const FORMS = [A, B];
 const S1 = 'skchr_alga_1', S2 = 'skchr_alga_2';
 const YAK = 'chess_char_1_02_a';

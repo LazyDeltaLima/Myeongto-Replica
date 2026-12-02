@@ -56,7 +56,7 @@ test('规程 items.json: the five 组合 pairs both ways, 机械\'s 4 / 6 slots,
   assert.equal(new Set(pairs.map((r) => r.fuseResult)).size, 5);
   assert.equal(ACT3.items[SPEAR].fuseResult, GLORY);
   assert.deepEqual([ACT3.chess[ACRBOT].equipSlots, ACT3.chess.chess_char_5_22_b.equipSlots], [4, 6]);
-  assert.equal(Object.values(ACT3.chess).filter((c) => c.equipSlots === 2).length, 308);
+  assert.equal(Object.values(ACT3.chess).filter((c) => c.equipSlots === 2).length, 310);
   // 定期存折 / 一次性促销券 / 投机骰子 / 人事部记录 / 驮兽储蓄罐: trapDuration 0, 「装备时销毁」
   for (const id of ['chess_item_3_15_e_a', 'chess_item_4_15_e_a', 'chess_item_4_15_e_b', 'chess_item_5_06_e_a', 'chess_item_5_09_e_a', 'chess_item_3_11_e_a']) {
     assert.equal(ACT3.items[id].kind, 'consume_on_equip', id);
@@ -173,24 +173,27 @@ test('简易通讯机 / 寻呼模块: an operator of the target\'s FIRST bond, n
   }
 });
 
-test('简易通讯机 (规程) with no operator of the first bond at tier ≤ the shop level: the target operator itself, the 进阶 copy two — “暴躁铁皮” at level 2 (协防干员 lowest tier 3)', () => {
+test('简易通讯机 (规程) with no operator of the first bond at tier ≤ the shop level: the target operator itself, the 进阶 copy two — 魔王 at level 2 (调和 lowest tier 6; 协防干员\'s “暴躁铁皮” until 2026-12-02 brought 镜匠 at tier 1)', () => {
+  const LONE = 'chess_char_6_12_a'; // 魔王: 调和 only
+  assert.deepEqual(ACT3.chess[LONE].bonds, ['maniShip']);
+  assert.equal(Math.min(...visibleChess((c) => c.bonds.includes('maniShip')).map((id) => ACT3.chess[id].tier)), 6);
   for (const seed of [1, 2, 3]) {
     const { m, ps } = setup({ seed });
     ps.shop.level = 2;
-    const bot = place(m, ps, ACRBOT);
+    const bot = place(m, ps, LONE);
     const radio = giveItem(m, ps, 'chess_item_2_06_e_a');
     const before = new Set([...ps.hand, ...ps.temp].filter(Boolean).map((p) => p.uid));
     assert.deepEqual(m.handle('p_0', { t: 'g.equip', itemUid: radio.uid, targetUid: bot.uid }), OK);
     const got = [...ps.hand, ...ps.temp].filter((p) => p && p.kind === 'chess' && !before.has(p.uid)).map((p) => p.id);
-    assert.deepEqual(got, [ACRBOT], `seed ${seed}: one more “暴躁铁皮”`);
+    assert.deepEqual(got, [LONE], `seed ${seed}: one more 魔王`);
     assert.equal(ps.find(radio.uid), null, 'consumed');
-    // the 进阶 copy (count 2): itself twice — a merge of three may make an elite of them, so count the 暴躁铁皮 owned
-    const own = () => [...ps.board.values(), ...ps.hand, ...ps.temp].filter((p) => p && p.kind === 'chess' && m.gd.baseIdOf(p.id) === ACRBOT)
-      .reduce((n, p) => n + (p.golden || p.id !== ACRBOT ? 3 : 1), 0);
+    // the 进阶 copy (count 2): itself twice — a merge of three may make an elite of them, so count the 魔王 owned
+    const own = () => [...ps.board.values(), ...ps.hand, ...ps.temp].filter((p) => p && p.kind === 'chess' && m.gd.baseIdOf(p.id) === LONE)
+      .reduce((n, p) => n + (p.golden || p.id !== LONE ? 3 : 1), 0);
     const had = own();
     const radio2 = giveItem(m, ps, 'chess_item_2_06_e_b');
     assert.deepEqual(m.handle('p_0', { t: 'g.equip', itemUid: radio2.uid, targetUid: bot.uid }), OK);
-    assert.equal(own(), had + 2, `seed ${seed}: two more “暴躁铁皮” from the 进阶 copy`);
+    assert.equal(own(), had + 2, `seed ${seed}: two more 魔王 from the 进阶 copy`);
     assert.equal(ps.find(radio2.uid), null, 'consumed');
     noViolations(m);
   }
@@ -219,7 +222,7 @@ test('拟态物质 (规程): with fewer than 2 copies owned, an operator of the 
   }
 });
 
-test('定期存折: the funds grow by 1 a round while owned, paid when it is put on', () => {
+test('定期存折: the funds start at 1 (0 before 2026-12-02) and grow by 1 a round while owned, paid when it is put on', () => {
   const { m, ps } = setup();
   const op = place(m, ps, visibleChess((c) => c.tier === 1)[0]);
   const book = giveItem(m, ps, 'chess_item_3_15_e_a');
@@ -227,7 +230,7 @@ test('定期存折: the funds grow by 1 a round while owned, paid when it is put
   m.round += 3;
   const f0 = ps.funds;
   assert.deepEqual(m.handle('p_0', { t: 'g.equip', itemUid: book.uid, targetUid: op.uid }), OK);
-  assert.equal(ps.funds - f0, 3);
+  assert.equal(ps.funds - f0, 1 + 3);
   assert.deepEqual(op.items, [], 'consumed');
 });
 

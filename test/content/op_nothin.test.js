@@ -1,13 +1,18 @@
 // test/content/op_nothin.test.js — 우요우 (char_455_nothin, a tier-3 piece of 规程 (act3autochess); kit ops/op-nothin.js): both forms, both skills.
 // Run: node --test test/content/op_nothin.test.js
 
-import { test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ACT3, field, done, cast, fill, begun, realMatch } from '../helpers/seasonPieces.js';
 import { S2_BEGIN } from '../../server/sim/content/kits/ops/op-nothin.js';
 
-const A = 'chess_char_3_20_a', B = 'chess_char_3_20_b';
+// 2026-12-02: the 规程 update's tables (V3_1_1) list no chess of 乌有 (char_455_nothin) any more — the kit stays (SEASON_KIT_FILES) and these
+// tests run again on their own if a later table brings the operator back; until then they skip.
+const FORMS_OF = Object.values(ACT3.chess).filter((c) => c.charId === 'char_455_nothin').map((c) => c.chessId).sort();
+const OUT = FORMS_OF.length ? false : `char_455_nothin is in no 规程 chess since the tables of 2026-12-02 (V3_1_1)`;
+const test = (/** @type {string} */ name, /** @type {() => unknown} */ fn) => nodeTest(name, { skip: OUT }, fn);
+const [A, B] = FORMS_OF;
 const FORMS = [A, B];
 const S1 = 'skchr_nothin_1', S2 = 'skchr_nothin_2';
 const skillOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk);

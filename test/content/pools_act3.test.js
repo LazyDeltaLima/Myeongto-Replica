@@ -70,7 +70,7 @@ test('规程 凯瑟琳 on the real path: gaining her puts a hammer in the 装备
   const ps = h.ps('p_0');
   const bag = () => ps.temp.slice(0, 5).filter(Boolean).map((p) => p.id);
   const before = bag();
-  ps.acquireChess('chess_char_3_22_a', {});
+  ps.acquireChess('chess_char_3_21_a', {});
   const got = bag();
   assert.equal(got.length, before.length + 1, `装备区 ${got}`);
   const added = got.filter((id) => !before.includes(id) || got.filter((x) => x === id).length > before.filter((x) => x === id).length);

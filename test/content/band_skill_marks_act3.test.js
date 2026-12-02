@@ -245,8 +245,8 @@ test('消解空间 (Misery) on a 乌萨斯 operator: its knock-out is its own �
   // drain tick knocks her out by her own hand, 乌萨斯's ON_TARGET_KILLED adds 2 临时层数, 不屈 redeploys her at once
   const { m, ps, use } = setup({ band: 'band_breakaway' });
   const p = onBoard(m, ps, 'chess_char_1_01_a'); // 折桠: 乌萨斯 / 不屈, MELEE
-  onBoard(m, ps, 'chess_char_2_21_a'); // 真理: 乌萨斯
-  onBoard(m, ps, 'chess_char_3_26_a'); // 奥尔佳: 乌萨斯
+  onBoard(m, ps, 'chess_char_2_20_a'); // 真理: 乌萨斯
+  onBoard(m, ps, 'chess_char_3_25_a'); // 奥尔佳: 乌萨斯
   onBoard(m, ps, 'chess_char_2_16_a'); // 宴: 不屈
   const hand = give(m, ps, firstOf((c) => c.tier === 1 && !c.bonds.includes('ursusShip')), 'hand');
   p.items.push(ps.newPiece('item', 'chess_item_1_05_e_a')); // 源石溶剂

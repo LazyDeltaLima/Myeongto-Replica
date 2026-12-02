@@ -277,7 +277,7 @@ test('LOADOUT_DEFAULT_DEVIATIONS across seasons: an entry moves only the operato
   // the 规程 ones (maintainer decision 2026-11-14)
   const R = seasons.act3autochess;
   const def = (id) => loadoutOptions(R[id], R[R[id].goldenId]).defaultSkill;
-  assert.deepEqual(['chess_char_2_14_a', 'chess_char_4_18_a', 'chess_char_5_02_a', 'chess_char_3_27_a', 'chess_char_6_09_a', 'chess_char_1_13_a', 'chess_char_5_08_a'].map(def), [0, 0, 2, 1, 0, 0, 1]);
+  assert.deepEqual(['chess_char_2_14_a', 'chess_char_4_18_a', 'chess_char_5_02_a', 'chess_char_3_26_a', 'chess_char_6_09_a', 'chess_char_1_13_a', 'chess_char_5_08_a'].map(def), [0, 0, 2, 1, 0, 0, 1]);
   // 凛御银灰 is 盟约's chess too, under another id (chess_char_5_14_a): it keeps its official default there; 盟约's
   // chess_char_5_08_a is 号角, which the 规程 entry does not touch either
   const A = seasons.act2autochess;

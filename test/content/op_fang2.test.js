@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
 import { S1_DELTA } from '../../server/sim/content/kits/ops/op-fang2.js';
 
-const A = 'chess_char_3_21_a', B = 'chess_char_3_21_b';
+const A = 'chess_char_3_20_a', B = 'chess_char_3_20_b';
 const FORMS = [A, B];
 const S1 = 'skchr_fang2_1', S2 = 'skchr_fang2_2';
 const rec = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk);

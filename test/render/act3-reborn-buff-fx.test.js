@@ -65,19 +65,20 @@ function feed(L, h, views) {
 const want = (L, v, views) => [...wantedStatusFx(v, new Map(), L.enemyBuffFx, null, null, (id) => views.get(id)).keys()].sort();
 
 test('饲育者: the sea monster it drew as it came in — [1] enemy_dsfull_buff_01, [2] enemy_dsfull_buff_04, [3] nothing — on it', async () => {
+  // each draw forced through its rolls (prob1, then prob2): [1] has prob1 0 since the 2026-12-02 tables, so no seed draws it
   const fetch0 = globalThis.fetch;
   try {
-    const seen = new Set();
     for (const key of [DSFULL, DSFULL2]) {
-      for (let seed = 1; seed <= 40 && seen.size < 6; seed++) {
-        const h = field([key], seed);
+      for (const [n, rolls] of [[1, [true]], [2, [false, true]], [3, [false, false]]]) {
+        const h = field([key]);
+        const chance = h.b.rng.chance;
+        h.b.rng.chance = () => rolls.shift();
         const e = put(h, key, [10, 8]);
+        h.b.rng.chance = chance;
         h.run(0.2);
         const st = h.events.find((x) => x[0] === 'status' && x[1] === e.id && x[2] === 'ab:dsfullDerived' && x[3]);
         assert.ok(st, `${key}: the sim puts on its draw`);
-        const n = Number(/\[derived\]\[(\d)\]$/.exec(st[5]?.fx || '')?.[1]);
-        if (seen.has(`${key}:${n}`)) continue;
-        seen.add(`${key}:${n}`);
+        assert.equal(Number(/\[derived\]\[(\d)\]$/.exec(st[5]?.fx || '')?.[1]), n, `${key}: the rolls draw [${n}]`);
         const L = await layer();
         const views = new Map([[e.id, viewOf(e)], ...h.allies().map((u) => [u.id, viewOf(u)])]);
         feed(L, h, views);
@@ -85,7 +86,6 @@ test('饲育者: the sea monster it drew as it came in — [1] enemy_dsfull_buff
         assert.deepEqual(want(L, views.get(e.id), views), fx, `${key} drew [${n}]`);
       }
     }
-    for (const k of [DSFULL, DSFULL2]) for (const n of [1, 2, 3]) assert.ok(seen.has(`${k}:${n}`), `${k}: [${n}] drawn by some seed`);
   } finally { globalThis.fetch = fetch0; }
 });
 

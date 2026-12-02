@@ -13,6 +13,7 @@ import { PHASE } from '../../shared/constants.js';
 import { COLS } from '../../server/sim/constants.js';
 import { itemGrants } from '../../server/sim/content/items/battle.js';
 import { SAND_SLOW_FX, SAND_BIND_FX } from '../../server/sim/content/bonds/nation/sargon.js';
+import { bondEffectReplacements } from '../../server/sim/content/bonds/dispatch.js';
 
 const close = (a, b, eps = 1e-6, msg = '') => assert.ok(Math.abs(a - b) <= eps, `${msg} expected ${b}, got ${a}`);
 const op = (id, bonds, extra = {}) => chessRec({
@@ -23,6 +24,8 @@ const bondOn = (count, layers = 0, thresholds = [3, 6]) => ({ count, active: cou
 const dummy = enemyRec({ key: 'e_dummy', hp: 1e9, speed: 0, def: 0, res: 0 });
 const tagged = (h, tag) => h.hooksOf('damaged').filter((c) => c.dmg && c.dmg.tags && c.dmg.tags.includes(tag));
 const bbOf = (bondId) => ACT3.bonds[bondId].bb;
+/** The numbers of an effects.json record (a direction a strategy switches to), its buffs' blackboards merged. */
+const effectBb = (effectId) => Object.assign({}, ...ACT3.effects[effectId].buffs.map((b) => b.bb || {}));
 
 /** A battle on 规程's data: `list` = [[chessId, bonds, extra?]] placed row-major on rows 10–11 from col 3. */
 function fight(list, bonds, { enemies = [{ key: 'e_dummy', count: 3, interval: 0 }], defs = {}, units = null, seed = 3, ...rest } = {}) {
@@ -243,17 +246,19 @@ test('规程 伊比利亚: each hit stacks a per-member 持续法术伤害 (≤ 
   assert.deepEqual(h.b.errors, []);
 });
 
-test('规程 叙拉古: deployment ASPD; 6: 30 % of attacks give one random status for 1 + 0.0018L s; two statuses → 800 + 10L true around each second', () => {
-  const bb = bbOf('siracusaShip');
+test('规程 叙拉古 (裁度\'s direction since 2026-12-02): deployment ASPD; 6: 65 % of attacks give one random status for 1.5 + 0.003L s; two statuses → 1400 + 12L true around each second', () => {
+  assert.equal(ACT3.bonds.siracusaShip.effectId, 'bondeffect_siracusa', 'the season\'s own direction is the default season\'s since the tables of 2026-12-02');
+  assert.equal(bondEffectReplacements(ACT3.bands.band_siracusa).get('bondeffect_siracusa'), 'bondeffect_siracusa_2', '裁度 switches it to _2');
+  const bb = effectBb('bondeffect_siracusa_2');
   const L = 100;
   const list = ids('s', 6).map((id) => [id, ['siracusaShip']]);
-  const h = fight(list, { siracusaShip: bondOn(6, L) }, { enemies: [{ key: 'e_dummy', count: 4, interval: 0 }] });
+  const h = fight(list, { siracusaShip: bondOn(6, L) }, { enemies: [{ key: 'e_dummy', count: 4, interval: 0 }], bandId: 'band_siracusa' });
   const s0 = h.unit('s0_a'), e = h.enemies()[0];
   assert.ok(s0.findBuff('bond:siracusa'), 'the deployment buff');
   close(s0.s.aspd - 100, bb.base_attack_speed + bb.attack_speed_per_stack * L, 1e-6);
   for (let i = 0; i < 40; i++) { h.b.dealDamage(s0, e, { amount: 1, type: 'phys', isAttack: true }); h.run(0.21); }
   const st = h.hooksOf('statusApplied').filter((c) => c.source === s0);
-  assert.ok(st.length >= 4 && st.length <= 25, `≈ 30 % of 40: ${st.length}`);
+  assert.ok(st.length >= 16 && st.length <= 36, `≈ ${bb.prob * 100} % of 40: ${st.length}`);
   const dur = bb.ab_buff_duration_base + bb.ab_buff_duration_per_stack * L;
   assert.ok(st.every((c) => ['stun', 'fear', 'attract', 'cold', 'freeze', 'palsy', 'groundbind'].includes(c.status)), st.map((c) => c.status).join());
   assert.ok(st.some((c) => Math.abs(c.duration - dur) < 1e-6));
@@ -271,14 +276,15 @@ test('规程 叙拉古: deployment ASPD; 6: 30 % of attacks give one random stat
   assert.deepEqual(h.b.errors, []);
 });
 
-test('规程 卡西米尔 6: for 30 s after the deployment or a skill, a member\'s non-附加 damage adds 65 % ATK true; not after', () => {
+test('规程 卡西米尔 6: for 30 s after the deployment or a skill, a member\'s non-附加 damage adds 55 % ATK true (65 % before 2026-12-02); not after', () => {
   const list = ids('k', 6).map((id) => [id, ['kazimierzShip']]);
   const h = fight(list, { kazimierzShip: bondOn(6, 0) });
   const k0 = h.unit('k0_a'), e = h.enemies()[0];
   h.b.dealDamage(k0, e, { amount: 1, type: 'phys' });
   const x = tagged(h, 'bond:kazimierz');
   assert.equal(x.length, 1);
-  close(x[0].amount, 0.65 * k0.s.atk, 1e-6);
+  assert.equal(bbOf('kazimierzShip').ex_atk_scale_base, 0.55);
+  close(x[0].amount, 0.55 * k0.s.atk, 1e-6);
   assert.equal(x[0].dmg.type, 'true');
   h.b.dealDamage(k0, e, { amount: 1, type: 'phys', tags: ['addition'] });
   assert.equal(tagged(h, 'bond:kazimierz').length, 1, 'not on an 附加 damage (its own included)');
@@ -906,7 +912,7 @@ test('规程 萨尔贡 6: a member\'s skill start lays 流沙 on the nearest gro
   assert.equal(five.e.findBuff(`bond:sargon:sand:${five.pid}`), null, '5 members: no 流沙');
 });
 
-test('规程 莱塔尼亚: an enemy knocked down summons a walking “一个小节” on the nearest ground tile (ATK +(0.3 + 0.01L), 禁疗, −10 % max HP a second, ≤ 10); no 乐部 below 6', () => {
+test('规程 莱塔尼亚: an enemy knocked down summons a walking “一个小节” on the nearest ground tile (ATK +(0.3 + 0.01L), 禁疗, −15 % max HP a second (10 % before 2026-12-02), ≤ 10); no 乐部 below 6', () => {
   const bb = Object.assign({}, ...ACT3.bonds.lethaniaShip.buffs.map((b) => b.bb));
   const L = 40;
   const h = fight(ids('l', 3).map((id) => [id, ['lethaniaShip']]), { lethaniaShip: bondOn(3, L) }, { enemies: [] });
@@ -925,8 +931,10 @@ test('规程 莱塔尼亚: an enemy knocked down summons a walking “一个小�
   close(w.s.maxHp, rec.stats.maxHp, 1e-6, 'HP');
   assert.ok(w.s.flags.noHeal, '禁疗');
   assert.equal(h.b._occ[w.tileR * COLS + w.tileC] === w, false, 'it holds no tile');
+  const bleed = rec.talents.bb['Bleeding.hp_ratio'];
+  assert.equal(bleed, 0.15);
   h.run(1.01);
-  close(w.hp, rec.stats.maxHp * 0.9, 1, '−10 % after 1 s');
+  close(w.hp, rec.stats.maxHp * (1 - bleed), 1, `−${bleed * 100} % after 1 s`);
   // it walks to the nearest enemy and blocks it
   // (speed 0.7 × the move scale 0.5 tiles a second; the trace looks for a target once a second)
   const t = h.spawn('e_dummy', { pos: [9, 7] });
@@ -938,7 +946,7 @@ test('规程 莱塔尼亚: an enemy knocked down summons a walking “一个小�
   assert.equal(t.blockedBy, w, 'blocks the enemy it reached');
   assert.ok(!w.moving, 'stands while it blocks');
   h.run(4.1);
-  assert.equal(w.alive, false, 'its HP runs out in 10 s');
+  assert.equal(w.alive, false, 'its HP runs out in 1 ÷ 0.15 s');
   // the cap: 10 live summons for the player below 6
   for (let i = 0; i < 14; i++) { const x = h.spawn('e_dummy', { pos: [9 + (i % 2), 4 + (i % 8)] }); h.b.kill(x, null); }
   assert.equal(walkers().length, 10, 'at most 10');
@@ -953,7 +961,10 @@ test('规程 莱塔尼亚: an enemy knocked down summons a walking “一个小�
 test('规程 莱塔尼亚 6: “一个乐部” at 0.3 + 0.001L (its aura: members ASPD +20 for each 乐部 — acltm[atk-spd] derived buffs; the 4th attack strikes twice), up to 20 summons, a member knocked down summons too', () => {
   const bb = Object.assign({}, ...ACT3.bonds.lethaniaShip.buffs.map((b) => b.bb));
   const L = 200;
-  const h = fight(ids('l', 6).map((id) => [id, ['lethaniaShip']]), { lethaniaShip: bondOn(6, L) }, { enemies: [], seed: 7 });
+  // (its −15 % max HP a second taken away here: since 2026-12-02 a 乐部 falls before its 4th attack, which this test strikes)
+  const acltm = ACT3.enemies.enemy_9026_acltm;
+  const lasting = { ...acltm, talents: { ...acltm.talents, bb: { ...acltm.talents.bb, 'Bleeding.hp_ratio': 0 } } };
+  const h = fight(ids('l', 6).map((id) => [id, ['lethaniaShip']]), { lethaniaShip: bondOn(6, L) }, { enemies: [], seed: 7, defs: { enemies: { enemy_9026_acltm: lasting } } });
   const walkers = () => h.b.allyUnits.filter((u) => u.walks && u.alive);
   const l1 = h.unit('l1_a');
   const aspd0 = l1.s.aspd;
@@ -976,9 +987,11 @@ test('规程 莱塔尼亚 6: “一个乐部” at 0.3 + 0.001L (its aura: membe
   for (let i = 0; i < 60 && !m; i++) { const x = h.spawn('e_dummy', { pos: [9, 9] }); h.b.kill(x, null); m = walkers().find((u) => u.defId === 'enemy_9026_acltm') ?? null; for (const u of walkers()) if (u !== m) h.b.kill(u, null); }
   assert.ok(m, 'a 乐部');
   const target = h.spawn('e_dummy', { pos: [9, 10] });
-  const hits = () => h.hooksOf('damaged').filter((c) => c.source === m && c.target === target && !(c.dmg?.tags || []).includes('hpLoss')).length;
-  h.run(4 * 3 + 1);
-  assert.equal(hits(), 5, 'four attacks, the 4th a double');
+  const hitAt = () => h.hooksOf('damaged').filter((c) => c.source === m && c.target === target && !(c.dmg?.tags || []).includes('hpLoss')).map((c) => c.t);
+  h.run(11);   // (its attacks every 3 s from 0.8 s: the 4th at 9.3 s, the 5th at 12.3 s)
+  const at = hitAt();
+  assert.equal(at.length, 5, `four attacks, the 4th a double: ${at}`);
+  assert.ok(at[4] - at[3] < 0.5, `the double follows the 4th at once: ${at}`);
   assert.deepEqual(h.b.errors, []);
 });
 
@@ -1040,22 +1053,25 @@ test('规程 莱塔尼亚 (real match): the round\'s knocked-down enemies bring 
   m.dispose?.();
 });
 
-// ---- 谢拉格 6: “不眠雪山” (bonds/giant.js)
+// ---- 谢拉格 6: “不眠雪山” (bonds/giant.js) — 耶拉's direction (bondeffect_kjerag_2) since the tables of 2026-12-02: the
+// season's own is the default season's wind, the strategy band_kjerag2 switches it to the giant
 
 const GIANT = 'enemy_9024_acsgnt';
 const kjeragOps = (n) => ids('k', n).map((id) => [id, ['kjeragShip'], { stats: { blockCnt: 0 } }]);
 const still = enemyRec({ key: 'e_still', hp: 1e9, speed: 0, def: 0, res: 0 });
 const stillFly = enemyRec({ key: 'e_still_fly', hp: 1e9, speed: 0, def: 0, res: 0, motion: 'FLY' });
-const giantFight = (n, L, extra = {}) => fight(kjeragOps(n), { kjeragShip: bondOn(n, L) }, { enemies: [], defs: { enemies: { e_still: still, e_still_fly: stillFly } }, ...extra });
+const giantFight = (n, L, extra = {}) => fight(kjeragOps(n), { kjeragShip: bondOn(n, L) }, { enemies: [], defs: { enemies: { e_still: still, e_still_fly: stillFly } }, bandId: 'band_kjerag2', ...extra });
 const giantOf = (h) => h.b.allyUnits.find((u) => u.walks && u.defId === GIANT) ?? null;
 const skillCost = (rec, key) => rec.skills.find((x) => x.prefabKey === key).spCost;
 const dealt2 = (h, src, t, t0) => h.hooksOf('damaged').filter((c) => c.source === src && c.target === t && c.t >= t0).map((c) => c.amount);
 const dealt = (h, src, t) => h.hooksOf('damaged').filter((c) => c.source === src && c.target === t).map((c) => c.amount);
 
-test('规程 谢拉格 6: “不眠雪山” comes at the battle start next to the last 谢拉格 operator — ATK / HP by ⌊L ÷ 3⌋, 禁疗, no freeze; none at 5', () => {
+test('规程 谢拉格 6: “不眠雪山” comes at the battle start next to the last 谢拉格 operator — ATK / HP by ⌊L ÷ stackStep⌋ (1; 3 before 2026-12-02), 禁疗, no freeze; none at 5 or without 耶拉', () => {
+  assert.equal(ACT3.bonds.kjeragShip.effectId, 'bondeffect_kjerag', 'the season\'s own direction is the default season\'s wind since 2026-12-02');
+  assert.equal(bondEffectReplacements(ACT3.bands.band_kjerag2).get('bondeffect_kjerag'), 'bondeffect_kjerag_2', '耶拉 switches it to the giant');
   const rec = ACT3.enemies[GIANT], tal = rec.talents.bb;
-  assert.deepEqual([tal['BondBuff.stackStep'], tal['BondBuff.base_atk'], tal['BondBuff.attack_per_stack'], tal['BondBuff.base_max_hp'], tal['BondBuff.max_hp_per_stack']], [3, 0.5, 0.01, 0, 0.02]);
-  const L = 92, n = Math.floor(L / 3);
+  assert.deepEqual([tal['BondBuff.stackStep'], tal['BondBuff.base_atk'], tal['BondBuff.attack_per_stack'], tal['BondBuff.base_max_hp'], tal['BondBuff.max_hp_per_stack']], [1, 0.5, 0.01, 0, 0.02]);
+  const L = 92, n = Math.floor(L / 1);
   const h = giantFight(6, L);
   const gs = h.b.allyUnits.filter((u) => u.walks);
   assert.equal(gs.length, 1, 'one giant');
@@ -1076,6 +1092,9 @@ test('规程 谢拉格 6: “不眠雪山” comes at the battle start next to t
   const h5 = giantFight(5, L);
   assert.equal(giantOf(h5), null, 'none at 5');
   assert.deepEqual(h5.b.errors, []);
+  const own = giantFight(6, L, { bandId: null });
+  assert.equal(giantOf(own), null, 'the season\'s own direction brings no giant');
+  assert.deepEqual(own.b.errors, []);
 });
 
 test('规程 谢拉格 6: 覆雪苏醒 shoots ground and air within 2.4; the shot hits every ground enemy within 1.1 of the one it reaches', () => {
@@ -1102,11 +1121,12 @@ test('规程 谢拉格 6: 覆雪苏醒 shoots ground and air within 2.4; the sho
   assert.deepEqual([...h.b.errors, ...h2.b.errors], []);
 });
 
-test('规程 谢拉格 6: 覆雪坐定 — a blockable ground enemy within 0.8 → 1 s → it stands and blocks 3, splashes ATK × 1 within 1.5, ×3.5 on a frozen enemy (the freeze ends); 5 s without attacking → 1 s → 覆雪苏醒', () => {
+test('规程 谢拉格 6: 覆雪坐定 — a blockable ground enemy within 0.8 → 1 s → it stands and blocks 5 (3 before 2026-12-02), splashes ATK × 1 within 1.5, ×3.5 on a frozen enemy (the freeze ends); 5 s without attacking → 1 s → 覆雪苏醒', () => {
   const rec = ACT3.enemies[GIANT], tal = rec.talents.bb;
-  assert.deepEqual([tal['BlockEnemy.block_cnt'], tal['BlockEnemy.attack@ability_range_radius'], tal['FrozenBreak.atk_scale'], tal['SwitchMode.interval']], [3, 1.5, 3.5, 5]);
+  assert.deepEqual([tal['BlockEnemy.block_cnt'], tal['BlockEnemy.attack@ability_range_radius'], tal['FrozenBreak.atk_scale'], tal['SwitchMode.interval']], [5, 1.5, 3.5, 5]);
   const h = giantFight(6, 0);
   const g = giantOf(h);
+  g.mem.giant.sp = -100;   // (no 【神迹之声】 in this test: at 14 SP since 2026-12-02 it would come 4 s in)
   const x0 = g.x;
   const e = h.spawn('e_still', { pos: [10, 9] }); e.x = x0 + 0.6;
   const s = h.spawn('e_still', { pos: [10, 9] }); s.x = x0 + 1.8;   // 1.2 from e
@@ -1118,7 +1138,7 @@ test('规程 谢拉格 6: 覆雪坐定 — a blockable ground enemy within 0.8 �
   const t0 = h.b.time;
   const since = (t) => dealt2(h, g, t, t0);
   assert.equal(g.form, 'SnowyMountain');
-  assert.equal(g.s.blockCnt, 3);
+  assert.equal(g.s.blockCnt, 5);
   h.run(0.2);
   assert.equal(e.blockedBy, g, 'blocks the enemy beside it');
   h.run(3);
@@ -1145,7 +1165,6 @@ test('规程 谢拉格 6: 覆雪坐定 — a blockable ground enemy within 0.8 �
   assert.deepEqual(fx('enemySkill').map((x) => x.ability), ['PowerAttack'], 'PowerAttack on the frozen one');
   // it stands while it blocks nothing: the other one, 1.8 away, is attacked from where it is
   h.b.kill(e, null);
-  g.mem.giant.sp = 0;   // (no 【神迹之声】 meanwhile)
   h.run(4);   // (between its swings, every 3 s, a walker walks for a second)
   assert.equal(g.mode, 'SnowyMountain', 'attacking keeps it seated');
   assert.equal(g.x, x0, 'it does not walk to the one it attacks');
@@ -1158,15 +1177,15 @@ test('规程 谢拉格 6: 覆雪坐定 — a blockable ground enemy within 0.8 �
   assert.deepEqual(h.b.errors, []);
 });
 
-test('规程 谢拉格 6: 【神迹之声】 at 18 SP (10 at the start, 1 a second) in 覆雪坐定 — every enemy within 1.5 诱导 to its tile while it stops attacking, until the cast ends or it falls', () => {
+test('规程 谢拉格 6: 【神迹之声】 at 14 SP (18 before 2026-12-02; 10 at the start, 1 a second) in 覆雪坐定 — every enemy within 1.5 诱导 to its tile while it stops attacking, until the cast ends or it falls', () => {
   const rec = ACT3.enemies[GIANT];
-  assert.deepEqual([rec.sp.initSp, rec.sp.maxSp, skillCost(rec, 'Attract')], [10, 18, 18]);
+  assert.deepEqual([rec.sp.initSp, rec.sp.maxSp, skillCost(rec, 'Attract')], [10, 18, 14]);
   const h = giantFight(6, 0);
   const g = giantOf(h);
   const e = h.spawn('e_still', { pos: [10, 9] }); e.x = g.x + 0.6;
   const p = h.spawn('e_still', { pos: [9, 9] }); p.x = g.x + 0.6;   // 1.17 away: pulled
   h.runUntil(() => g.mem.giant.cast === 'attract', 12);
-  assert.ok(h.b.time >= 8 - 1e-6 && h.b.time < 10, `8 s of SP after it came, then the end of a swing (${h.b.time})`);
+  assert.ok(h.b.time >= 4 - 1e-6 && h.b.time < 6, `4 s of SP after it came, then the end of a swing (${h.b.time})`);
   const pulled = h.hooksOf('statusApplied').filter((c) => c.status === 'attract' && c.source === g).map((c) => c.target);
   assert.ok(pulled.includes(p), '诱导');
   assert.ok(g.s.flags.disarm, 'stops attacking');
@@ -1178,12 +1197,12 @@ test('规程 谢拉格 6: 【神迹之声】 at 18 SP (10 at the start, 1 a seco
   assert.deepEqual(h.b.errors, []);
 });
 
-test('规程 谢拉格 6 (real match): six 谢拉格 operators bring “不眠雪山” onto the player\'s field as the battle starts', () => {
+test('规程 谢拉格 6 (real match): six 谢拉格 operators of a 耶拉 holder bring “不眠雪山” onto the player\'s field as the battle starts', () => {
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
   // the default season's field (ACT3_ON_BASE_FIELD) with the giant's record of 规程's enemy table
   const data = { ...ACT3_ON_BASE_FIELD, enemies: { ...ACT3_ON_BASE_FIELD.enemies, [GIANT]: ACT3.enemies[GIANT] } };
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data, season: 'act3autochess' }).start();
-  h.toPrep(3, { band: 'band_amiya' });
+  h.toPrep(3, { band: 'band_kjerag2' });
   const m = h.m, ps = h.ps('p_0');
   for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
   ps.board.clear(); ps.hand.fill(null); ps.recompute();

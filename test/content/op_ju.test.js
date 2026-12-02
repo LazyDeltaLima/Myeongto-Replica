@@ -1,12 +1,17 @@
 // test/content/op_ju.test.js — 쥐 (char_4221_ju, a tier-2 piece of 规程 (act3autochess); kit ops/op-ju.js): both forms, both skills.
 // Run: node --test test/content/op_ju.test.js
 
-import { test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, begun, fill, realMatch } from '../helpers/seasonPieces.js';
 import { CRIPPLE, DONE, S2_START_DELAY, S2_GAP, isCrippled } from '../../server/sim/content/kits/ops/op-ju.js';
 
-const A = 'chess_char_2_18_a', B = 'chess_char_2_18_b';
+// 2026-12-02: the 规程 update's tables (V3_1_1) list no chess of 矩 (char_4221_ju) any more — the kit stays (SEASON_KIT_FILES) and these
+// tests run again on their own if a later table brings the operator back; until then they skip.
+const FORMS_OF = Object.values(ACT3.chess).filter((c) => c.charId === 'char_4221_ju').map((c) => c.chessId).sort();
+const OUT = FORMS_OF.length ? false : `char_4221_ju is in no 规程 chess since the tables of 2026-12-02 (V3_1_1)`;
+const test = (/** @type {string} */ name, /** @type {() => unknown} */ fn) => nodeTest(name, { skip: OUT }, fn);
+const [A, B] = FORMS_OF;
 const FORMS = [A, B];
 const S1 = 'skchr_ju_1', S2 = 'skchr_ju_2';
 const skillOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk);

@@ -15,6 +15,7 @@ import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 import { fxEvent } from '../helpers/fxEvent.js';
+import { leftTheTables } from '../helpers/act3LeftTables.js';
 
 const MODES = new URL('../../public/assets/local/fx/enemy-modes.json', import.meta.url);
 const quiet = { warn() {}, error() {}, info() {} };
@@ -143,7 +144,7 @@ for (const [key, units, at, reached] of [
   [BDGUAD, walls([[10, 3], [11, 3]]), [10, 8], 'enemy_bdguad_skill_01_hit'],
   [BOOMER, walls([[10, 3], [10, 9], [12, 6]]), [10, 6], 'enemy_boomer_skill_hit'],
 ]) {
-  test(`${key === BDGUAD ? '马特奥的近卫' : '无畏掷弹兵'}'s bombs: each bursts once where it touched (its reach effect), not again on each unit the burst damages — no stand-in`, async () => {
+  test(`${key === BDGUAD ? '马特奥的近卫' : '无畏掷弹兵'}'s bombs: each bursts once where it touched (its reach effect), not again on each unit the burst damages — no stand-in`, { skip: leftTheTables(key) && 'out of the 2026-12-02 tables' }, async () => {
     const fetch0 = globalThis.fetch;
     try {
       const h = field([key], units);
@@ -203,7 +204,7 @@ test('the forms the 规程 CRITIC kits turn on: a clip set the model has, attack
   try {
     const { FORMS } = await import('../../public/js/render/units.js');
     const models = JSON.parse(readFileSync(new URL('../../data/assets.json', import.meta.url), 'utf8')).enemies;
-    for (const [key, form] of [[CANSLD, 'HeadShot'], [MTRBTY, 'HeadShot'], [MTRSNP, 'HeadShot'], [BOOMER, 'Light'], [WINGNT, 'Normal'], [`${WINGNT}_2`, 'Normal']]) {
+    for (const [key, form] of [[CANSLD, 'HeadShot'], [MTRBTY, 'HeadShot'], [MTRSNP, 'HeadShot'], [BOOMER, 'Light'], [WINGNT, 'Normal'], [`${WINGNT}_2`, 'Normal']].filter(([key]) => !leftTheTables(key))) {
       const f = FORMS[key]?.[form];
       assert.ok(f, `${key} ${form}`);
       const clips = models[key].spine.animations;

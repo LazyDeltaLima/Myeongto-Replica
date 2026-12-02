@@ -10,6 +10,7 @@ import { ACT3, ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
 import { makeMatch, give, giveItem } from '../match/harness.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
 import { fillShowTag, hasShowTag } from '../../shared/showTag.js';
+import { applyRecordOverlay } from '../../shared/i18nData.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const json = (p) => JSON.parse(readFileSync(path.join(ROOT, p), 'utf8'));
@@ -71,7 +72,7 @@ test('m.private showTags: this round\'s funds spent, refreshes and operators gai
   for (const g of ['garrison_91_a', 'garrison_236_b']) assert.equal(t[g], 3, `${g}: 已刷新 3次`);
 });
 
-test('m.private showTags: a growing 获得时 特质 shows the value its next run gives (极光 1, 2, 3 …; 忍冬 1, 1, 2 …)', () => {
+test('m.private showTags: a growing 获得时 特质 shows the value its next run gives (角峰 1, 2, 3 …; 奥斯塔 1, 1, 2 … — 极光\'s and 忍冬\'s before 2026-12-02)', () => {
   const { m, ps } = setup();
   const seen50 = [];
   const seen74 = [];
@@ -80,7 +81,7 @@ test('m.private showTags: a growing 获得时 特质 shows the value its next ru
     seen50.push(t.garrison_50_a);
     seen74.push(t.garrison_74_b);
     const before = [ps.layers.kjeragShip ?? 0, ps.shop.freeRefreshes];
-    for (const id of ['chess_char_3_07_a', 'chess_char_3_13_a']) {
+    for (const id of ['chess_char_1_06_a', 'chess_char_2_08_a']) {
       const p = give(m, ps, id, 'hand');
       m.dispatch(ps, 'onGain', { piece: p });
       ps.hand[ps.hand.indexOf(p)] = null;
@@ -92,15 +93,15 @@ test('m.private showTags: a growing 获得时 特质 shows the value its next ru
   assert.deepEqual(seen74, [1, 1, 2]);
 });
 
-test('定期存折: the piece view carries the funds it gives now (0, +1 a round held)', () => {
+test('定期存折: the piece view carries the funds it gives now (1 — 0 before 2026-12-02 —, +1 a round held)', () => {
   const { m, ps } = setup();
   const p = giveItem(m, ps, 'chess_item_3_15_e_a', 'hand');
   // (规程 moves an item to its 装备区, the temp row)
   const find = (uid) => { const v = ps.privateView(); return [...v.hand, ...v.temp].find((x) => x && x.uid === uid); };
   const view = () => find(p.uid);
-  assert.equal(view().showTag, 0);
+  assert.equal(view().showTag, 1);
   p.boughtRound = m.round - 3;
-  assert.equal(view().showTag, 3);
+  assert.equal(view().showTag, 4);
   const other = Object.values(ACT3.items).find((x) => x && !hasShowTag(x.desc));
   const q = giveItem(m, ps, other.id, 'hand');
   assert.equal(find(q.uid).showTag, undefined, 'an item without the number has none');
@@ -109,9 +110,12 @@ test('定期存折: the piece view carries the funds it gives now (0, +1 a round
 // every record of the season (and the base data) whose text carries the variable, in Chinese and in Korean
 const ko = json('data/i18n/ko.act3autochess.json').files;
 const koBase = json('data/i18n/ko.json').files;
-/** The Chinese record and the Korean one (the season's overlay over the default pack's, as public/js/data.js applies them). */
+/** The Chinese record and the Korean one (the season's overlay over the default pack's, as public/js/data.js applies them:
+ * each text only while its Chinese source matches the overlay's hash — a text the season changed and the pack has no
+ * Korean for stays Chinese). */
 function texts(file, rec, id) {
-  return [rec, { ...rec, ...(koBase[file]?.[id] || {}), ...(ko[file]?.[id] || {}) }];
+  const base = applyRecordOverlay(rec, koBase[file]?.[id] || {}).value;
+  return [rec, applyRecordOverlay(rec, ko[file]?.[id] || {}, base).value];
 }
 const TAGGED = {
   garrisons: Object.values(ACT3.garrisons).filter((g) => hasShowTag(g.desc)),
@@ -135,7 +139,7 @@ test('every 特质 text with the number reads the player\'s value, and without o
   const astgenne = ACT3.garrisons.garrison_121_a;
   assert.equal(garrisonText(astgenne, { garrison_121_a: 6 }).includes('(已消耗6资金)'), true);
   assert.equal(richTextPlain(garrisonText(astgenne, null)), '<休整期结束时>本回合每消耗3资金，使已激活的【奥术】层数+2（每回合至多叠加18层）');
-  assert.equal(richTextPlain(garrisonText(ACT3.garrisons.garrison_50_a, null)), '<获得时>【谢拉格】层数+1（每次触发后升级，至多叠加12层）');
+  assert.equal(richTextPlain(garrisonText(ACT3.garrisons.garrison_50_a, null)), '<获得时>【谢拉格】层数+1（每次触发后升级，至多叠加8层）');
 });
 
 test('定期存折\'s text: the piece\'s funds, else what it gives in the round it comes; the effect records too', () => {
@@ -146,7 +150,7 @@ test('定期存折\'s text: the piece\'s funds, else what it gives in the round 
       assert.ok(!itemText(rec, null).includes('{'), itemText(rec, null));
     }
   }
-  assert.equal(richTextPlain(itemText(ACT3.items.chess_item_3_15_e_a, null)), '装备时销毁，获得0资金（持有时每回合+1）');
+  assert.equal(richTextPlain(itemText(ACT3.items.chess_item_3_15_e_a, null)), '装备时销毁，获得1资金（持有时每回合+1）');
   // the effect records (eff_acarm129 …) reach the screen through RichText only: its parse never shows the variable
   for (const e of TAGGED.effects) for (const rec of texts('effects', e, e.effectId)) {
     const plain = parseRichText(rec.descRaw || rec.desc).map((s) => s.text || '').join('');

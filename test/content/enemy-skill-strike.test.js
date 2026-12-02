@@ -13,6 +13,7 @@ import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 import { enemyHasAttack } from '../../server/sim/ai.js';
 import { TICK } from '../../server/sim/constants.js';
+import { leftTheTables } from '../helpers/act3LeftTables.js';
 
 const SEASONS = [[null, 'data/enemies.json'], ['act3autochess', 'data/seasons/act3autochess/enemies.json']];
 const read = (f) => JSON.parse(fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'));
@@ -60,7 +61,7 @@ test('every attack-slot enemy skill with a frame to wait for takes effect there 
       }
     }
   }
-  for (const [key, m] of Object.entries(EXCEPT)) for (const n of Object.keys(m)) if (!seen.has(`${key}:${n}`)) stale.push(`${key} ${n} (not an attack-slot skill)`);
+  for (const [key, m] of Object.entries(EXCEPT)) for (const n of Object.keys(m)) if (!seen.has(`${key}:${n}`) && !leftTheTables(key)) stale.push(`${key} ${n} (not an attack-slot skill)`);
   assert.deepEqual(missing, [], 'these kits fire as the cast starts, but the client\'s ability waits for a frame (content/enemies.js castStrikeAt): '
     + 'give the skill `atStrike` (enemies/archetypes.js skill), time a part with enemies/helpers.js atCastEvent, or list it here with the reason '
     + '— docs/rules/sim.md 「적 스킬 = 일반 공격 차례」 효과가 나는 때');

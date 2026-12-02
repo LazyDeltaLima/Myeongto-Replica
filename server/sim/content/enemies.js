@@ -680,6 +680,8 @@ export const STATS_ONLY = Object.freeze({
   enemy_9012_acloon: '炎佑 is a bond summon (bonds.js)', enemy_9024_acsgnt: '“不眠雪山” is a bond summon (bonds/giant.js)',
   enemy_10040_cnvbln: '狂欢时刻 absent', enemy_10043_sailor: 'bridges/cannons absent',
   enemy_10073_mpcar: 'plain', enemy_10124_uashld_2: 'taunt is data; 矿工游击队 absent',
+  // 规程's update of 2026-12-02: two new escorts with no talent and no skill in their records
+  enemy_1111_ucommd_2: 'plain (no talent or skill in its record)', enemy_1401_pogpro_2: 'plain (no talent or skill in its record)',
   // 规程's own units of our side, named only by its enemy effects' `enemy_exclude` (they are no enemy there): 莱塔尼亚's
   // summons (bonds/walker.js) and 宝藏探机's chest (bands/battle.js)
   enemy_9025_aclts: '“一个小节” is a bond summon (bonds/walker.js)', enemy_9026_acltm: '“一个乐部” is a bond summon (bonds/walker.js)',

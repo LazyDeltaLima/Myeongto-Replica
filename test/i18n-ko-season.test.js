@@ -26,7 +26,7 @@ test('the hidden season\'s own pieces read in Korean, kits included; a reused id
       for (const f of ['name', 'desc', 'description']) if (typeof t[f] === 'string') assert.ok(!CJK.test(t[f]), `${id} ${f}: ${t[f]}`);
     }
   }
-  // 125 ids of 规程 name another operator than the default season's: the default overlay (keyed by id) checks each text
+  // 126 ids of 规程 (125 before 2026-12-02) name another operator than the default season's: the default overlay (keyed by id) checks each text
   // against its Chinese source, so it never gives such a piece the other's Korean; the season's own overlay
   // (data/i18n/ko.act3autochess.json, tools/build-i18n.mjs) gives it its own, applied over the default's as public/js/data.js does
   const { value: baseKo } = applyFileOverlay(base, ko.files.chess);
@@ -103,7 +103,10 @@ test('every season\'s 自选 picks read in Korean: name, skills, talents, trait 
   assert.ok(checked.has('act3autochess char_1020_reed2') && checked.has('act2autochess char_1031_slent2'), `${checked.size} picks checked`);
 });
 
-test('a pre-table piece (backups.units[…].preTable) reads in Korean on the card and the detail: the season overlay reaches its composed record', () => {
+// (none since 规程's tables of 2026-12-02 listed 镜匠 and 截云 as chess — tools/build-data.mjs PRE_TABLE_PIECES is empty; the
+// sweep runs again with the next update's)
+const PRE_TABLE = Object.values(allSeasonData()).flatMap(({ backups }) => Object.keys(backups.units).filter((k) => backups.units[k].preTable)).sort();
+test('a pre-table piece (backups.units[…].preTable) reads in Korean on the card and the detail: the season overlay reaches its composed record', { skip: !PRE_TABLE.length && 'no pre-table piece now (tools/build-data.mjs PRE_TABLE_PIECES)' }, () => {
   // A pre-table piece has no chess.json record; the client composes it from the localized backups (shared/standIn.js
   // composeUnitRecord) — name, trait, skills, talents, module name, sub-profession. The Korean is the default overlay with the
   // season's own (data/i18n/ko.<season>.json, tools/build-i18n.mjs) applied over it, as public/js/data.js does. 지에윈's came in
@@ -140,5 +143,5 @@ test('a pre-table piece (backups.units[…].preTable) reads in Korean on the car
       checked.add(charId);
     }
   }
-  assert.deepEqual([...checked].sort(), ['char_4078_bdhkgt', 'char_4169_caledo'], 'the pre-table pieces the sweep ran');
+  assert.deepEqual([...checked].sort(), PRE_TABLE, 'the pre-table pieces the sweep ran');
 });

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { ACT3, field, done, cast, begun, realMatch } from '../helpers/seasonPieces.js';
 import { S2_BEGIN } from '../../server/sim/content/kits/ops/op-cuttle.js';
 
-const A = 'chess_char_2_24_a', B = 'chess_char_2_24_b';
+const A = 'chess_char_2_23_a', B = 'chess_char_2_23_b';
 const FORMS = [A, B];
 const S1 = 'skcom_atk_up[3]', S2 = 'skchr_cuttle_2';
 const DEBUFF = 'cuttle_s_2[debuff]';
@@ -21,7 +21,7 @@ test('Skill2_Begin is the clip the kit holds for', () => {
 });
 
 test('T1: ASPD on every 深海猎人 of her player and herself, not on the others; two of her add up', () => {
-  const OTHER = 'chess_char_2_21_a';
+  const OTHER = 'chess_char_2_20_a';
   assert.ok(ACT3.chess[A].powers.includes('abyssal'));
   assert.ok(!ACT3.chess[OTHER].powers.includes('abyssal'));
   const v = ACT3.chess[A].talents[0].bb.attack_speed, w = ACT3.chess[B].talents[0].bb.attack_speed;
