@@ -1100,11 +1100,33 @@ test('录武官 S2: ATK +45 %; healed allies heal 80 HP per hit taken for 10 s; 
   const hp = a.hp;
   h.b.dealDamage(null, a, { amount: 500, type: 'true' });
   approx(a.hp, hp - 500 + bb['attack@fixed_heal_value'], 1e-6);
-  // "治疗干员后": a summon healed by her gets no guard (纸偶: a summon without 禁疗 — “小自在” holds it, PRTS)
+  // reckpr_02[listener] ON_TAKE_DAMAGE has no damage filter, and the client runs it for a cancelled hit too: a hit its
+  // shield takes whole, a dodged one and one on 无敌 heal as well (diy.md 리 S2) — 流失 and 元素损伤 do not
+  const shield = h.b.addBuff(a, { key: 'test:shield', shield: 1000, duration: 30 });
+  let hp0 = a.hp;
+  h.b.dealDamage(null, a, { amount: 200, type: 'true' });
+  assert.ok(shield.shield < 1000, 'the shield took the hit');
+  approx(a.hp, hp0 + bb['attack@fixed_heal_value'], 1e-6, 'a hit the shield took whole still heals');
+  h.b.removeBuff(a, 'test:shield');
+  const dodge = h.b.addBuff(a, { key: 'test:dodge', mods: { dodgePhys: 1 }, duration: 30 });
+  hp0 = a.hp;
+  h.b.dealDamage(null, a, { amount: 200, type: 'phys' });
+  approx(a.hp, hp0 + bb['attack@fixed_heal_value'], 1e-6, 'a dodged hit still heals');
+  h.b.removeBuff(a, dodge.key);
+  h.b.addBuff(a, { key: 'test:inv', flags: { invulnerable: true }, duration: 30 });
+  hp0 = a.hp;
+  h.b.dealDamage(null, a, { amount: 200, type: 'true' });
+  approx(a.hp, hp0 + bb['attack@fixed_heal_value'], 1e-6, 'a hit on 无敌 still heals');
+  h.b.removeBuff(a, 'test:inv');
+  hp0 = a.hp;
+  h.b.loseHp(a, 100);
+  approx(a.hp, hp0 - 100, 1e-6, 'a 流失 does not heal');
+  // reckpr_02[heal_listener] filters nothing but IsHeal: a summon she heals gets the guard too
+  // (纸偶: a summon without 禁疗 — “小自在” holds it, PRTS)
   const tok = h.b.spawnToken(a, 'token_10022_kazema_shadow', 11, 3, { kit: { skill: null } });
   tok.hp = 100;
-  assert.ok(h.runUntil(() => tok.hp > 100, 5));
-  assert.ok(!tok.hasBuff('reckpr:guard'));
+  assert.ok(h.runUntil(() => tok.hasBuff('reckpr:guard'), 5));
+  assert.ok(tok.findBuff('reckpr:guard').data.src === u);
   clean(h);
 });
 

@@ -1162,7 +1162,7 @@
         "enemy_2001_duckmi_2": [1,1,0,0,37150],
         "enemy_9006_actoxi": [1,0,1,0,4782]
       },
-      "hooks": [1,153,6900,894,941,6833,6963,57285,110,141,32,30,29,31593,701,53,126,27,1,120,2,3,4],
+      "hooks": [1,153,6900,894,941,6833,6963,57288,110,141,32,30,29,31593,701,53,126,27,1,120,2,3,4],
       "events": {"atk":2059,"bounty":5,"deploy":27,"die":114,"dmg":6903,"engage":10,"face":31,"fx":863,"heal":100,"layer":2,"leak":27,"skill":62,"spawn":143,"status":1905,"swing":938},
       "fx": {"aoe":6,"bombard":29,"bombardShell":29,"burst":3,"crit":57,"dodge":4,"enemySkill":6,"explode":20,"firewall":1,"garrison":2,"iceSpike":59,"kitHit":221,"lock":29,"lure":3,"phase":1,"rangeMax":2,"revive":1,"snow":177,"stacks":150,"talent":1,"telegraph":7,"tide":3,"wanted":48,"weightless":4},
       "snaps": "709bd128 1952d872 20228be6 c502d4cb 95ea634c 4876ebc7 76c54803 97512b52 e0497dfb 181c9ca7 0393b4a8 dfa58df3 6bbf07ee 46e030f1 aeb7aed2 63817c66 25759da6 05b3c1ae acd40d1f 119b9b62 bf63129e 8e7c0d49 fb3c6b34"

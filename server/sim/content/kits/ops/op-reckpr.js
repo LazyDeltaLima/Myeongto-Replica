@@ -8,6 +8,7 @@ import {
 } from '../shared/tier5.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
+/** @import { HitEv, DamagedEv } from '../../support/index.js' */
 
 /** @type {KitFns} */
 export default {
@@ -25,8 +26,9 @@ export default {
           kind: 'duration', heal: true,
           mods: mods({ atkPct: num(bb.atk) }),
           onHit({ battle, unit, target }) {
-            // "治疗干员后为其施加一个增益": operators only (summons are 友方单位, not 干员)
-            if (!target || !target.alive || !isOp(target) || !(value > 0)) return;
+            // reckpr_02[heal_listener]: IsHeal and nothing else — every unit her heal reaches, summons too (the
+            // description's "干员" is not a filter of the template)
+            if (!target || !target.alive || !(value > 0)) return;
             battle.addBuff(target, { key: 'reckpr:guard', duration: dur, visible: true, data: { src: unit, value } });
           },
         }),
@@ -41,12 +43,19 @@ export default {
         }, { owner: unit });
       } }],
       install(battle, unit) {
-        battle.on('damaged', (c) => {
+        // reckpr_02[listener] ON_TAKE_DAMAGE → FixedValueHeal, no damage filter: every damage instance that reaches her
+        // guarded ally heals, also one its shield took whole (`damaged` with 0) and one cancelled on it — dodged,
+        // 无敌 (`voidHit`; the client runs ON_TAKE_DAMAGE for a cancelled hit too, diy.md 리 S2). Not 元素损伤 nor a
+        // 流失: neither runs ON_TAKE_DAMAGE.
+        /** @param {DamagedEv | HitEv} c */
+        const struck = (c) => {
           const a = c.target;
-          if (a.side !== 'ally' || !(c.amount > 0) || a.hp <= 0 || c.type === 'element' || isHpLoss(c.dmg)) return; // (not a 流失)
+          if (a.side !== 'ally' || !a.alive || a.hp <= 0 || ('type' in c && c.type === 'element') || isHpLoss(c.dmg)) return;
           const b = /** @type {BuffRec | null} */ (a.findBuff('reckpr:guard'));
           if (b && b.data.src === unit) battle.heal(unit, a, num(b.data.value));
-        }, { owner: unit });
+        };
+        battle.on('damaged', struck, { owner: unit });
+        battle.on('voidHit', struck, { owner: unit });
         lowHpHealUp(battle, unit, tb);   // PHY-X: reckpr_e_002_tr filters LT (strictly below)
       },
     };
