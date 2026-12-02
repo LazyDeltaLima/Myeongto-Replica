@@ -620,6 +620,9 @@ export const C2S = {
   // room.closed { reason: 'kicked' }). room.leave / g.leave leave a spectator seat like a player seat.
   'room.spectate': { code: (v) => isStr(v, ROOM_CODE_LEN + 2) && /^[A-Za-z0-9]+$/.test(v) },
   'room.removeSpectator': { playerId: isId },
+  // the host moves another Doctor of the room's lobby to a free spectator seat (server/lobby.js header 「Spectator
+  // seats」); playerId = the one the host confirmed, as room.kick
+  'room.moveToSpectator': { seat: (v) => isInt(v, 0, LARGE_SEATS - 1), playerId: isId },
   // the host picks how many spectator seats the room has (server/lobby.js header)
   'room.setSpectatorSeats': { seats: (v) => SPECTATOR_SEATS.includes(v) },
   // a spectator asks for the next free player seat, or takes that back (server/lobby.js header 「Seat reservation」)
@@ -746,7 +749,8 @@ export const S2C = [
   'welcome', 'ok', 'error', 'pong',
   'room.state', 'room.closed',
   // room.nudged { by } — to the Doctor the host called back (server/lobby.js 「Room nudge」): `by` = the host's name;
-  // public/js/ui/roomNudge.js alerts by the title, a sound and a system notification
+  // public/js/ui/roomNudge.js alerts by the title, a sound and a system notification. `reason` 'seated' (a reservation
+  // seated the hidden page) and 'spectated' (the host's room.moveToSpectator) pick other alerts
   'room.nudged',
   // 랜덤 매칭: room.queueState { queued, difficulty, ruleset, size, season, anySeason?, count?, waitedMs?, reason? } · room.matchFound
   // { difficulty, ruleset, size, season, players, accepted, mine, inMs, room? } (`room`: a public room's offer,

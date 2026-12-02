@@ -226,6 +226,8 @@
 .rseat__away-said { display: flex; align-items: center; gap: calc(8 * var(--u)); font-size: max(10px, calc(20 * var(--u))); font-weight: 800; white-space: nowrap; }
 .rseat__away-said .icon { width: max(10px, calc(24 * var(--u))); height: max(10px, calc(24 * var(--u))); color: #8f9493; }
 .rseat__away .btn { pointer-events: auto; min-width: calc(150 * var(--u)); font-size: max(10px, calc(17 * var(--u))); }
+/* the host's 呼叫 and 移至观战席 under it, one column as wide as the wider of the two */
+.rseat__away-acts { display: grid; gap: calc(6 * var(--u)); }
 .rseat.is-away .rseat__art img { filter: brightness(.55) saturate(.5); }
 /* a seated guest's 「호출 알림 받기」 at the end of the status line, set a little apart from the toggles before it */
 .rs-call-offer { margin-left: .6em; }

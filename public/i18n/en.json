@@ -2207,5 +2207,11 @@
   "接收呼叫通知": "Get call alerts",
   "离开标签页时，也能通过浏览器通知收到创建者的呼叫": "Get the host's call as a browser notification even while away from this tab",
   "有空位时自动入座，并通过通知告诉你": "Sit down automatically when a seat comes free, and get a notification",
-  "座位空出，你已从观战席入座": "A seat came free and you moved from the spectator seats"
+  "座位空出，你已从观战席入座": "A seat came free and you moved from the spectator seats",
+  "移至观战席": "Move to spectators",
+  "将这位博士移至观战席": "Move this Doctor to a spectator seat",
+  "确定将「{name}」移至观战席吗？座位空出时对方可以再次入座。": "Move “{name}” to a spectator seat? They can take a seat again once one is free.",
+  "移动": "Move",
+  "你已被移至观战席": "You were moved to a spectator seat",
+  "{name} 将你移至观战席": "{name} moved you to a spectator seat"
 }

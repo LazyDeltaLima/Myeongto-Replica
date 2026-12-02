@@ -17,7 +17,7 @@
 //   * ▸ Being in a LOBBY room and sending room.create / room.join implicitly leaves it. While your room is
 //     in a match, create/join of another room fails with ROOM_STARTED (send g.leave or room.leave first).
 //   * Host-only: room.setDifficulty, room.setRuleset, room.setAiPicksLast, room.setSize, room.addBot, room.removeBot, room.kick,
-//     room.start, room.setPublic, room.setAutoStart. ▸ Changing the difficulty, the ruleset, the AI-picks-last option
+//     room.moveToSpectator, room.start, room.setPublic, room.setAutoStart. ▸ Changing the difficulty, the ruleset, the AI-picks-last option
 //     (co-op only) or the size un-readies the other humans.
 //   * room.setSize { size } (maintainer decision 2026-11-02): the host of a co-op room switches it between 4 and 8 seats
 //     before the match. 4 → 8 frees the AI seats (the
@@ -171,7 +171,10 @@
 //     decision 2026-11-15; the host role passes on, a reserved spectator takes the freed seat; refused during a match —
 //     ROOM_STARTED —, with no spectator seat free — ROOM_FULL — and for the room's last
 //     Doctor — BAD_TARGET: a spectator keeps no room alive). Disconnect / grace / reconnect / expiry work as for
-//     a player seat (the seat is kept and given back on resume).
+//     a player seat (the seat is kept and given back on resume). The host may move another Doctor the same way:
+//     room.moveToSpectator { seat, playerId } (maintainer decision 2026-12-02; the confirmed player as room.kick, before
+//     the match, a free spectator seat — ROOM_FULL otherwise —, connected or not); the moved Doctor gets room.nudged
+//     { reason: 'spectated', by: the host's name } and may take a seat again with room.join like any spectator.
 //   * room.setSpectatorSeats { seats } (maintainer decision 2026-11-05): the host of a co-op room picks SPECTATOR_SEATS (2–6,
 //     default MIN_SPECTATORS) before the match, kept across its matches and the drain hand-over (room.state `spectatorSeats`).
 //     Refused below the spectators already seated (ROOM_FULL); nobody's ready changes: it is no rule of the match.
@@ -720,6 +723,7 @@ export class Lobby {
       case 'room.skins': return this.skins(session, msg);
       case 'room.spectate': return this.spectate(session, msg);
       case 'room.removeSpectator': return this.removeSpectator(session, msg);
+      case 'room.moveToSpectator': return this.moveToSpectator(session, msg);
       case 'room.reserveSeat': return this.reserveSeat(session, msg);
       case 'room.presence': return this.presence(session, msg);
       case 'room.nudge': return this.nudge(session, msg);
@@ -929,13 +933,50 @@ export class Lobby {
     if (room.spectators.length >= room.spectatorSeats) return fail(ERR.ROOM_FULL, 'no free spectator seat');
     // a spectator keeps no room alive: the last Doctor stays seated (the room would close under it)
     if (room.activeHumans().length <= 1) return fail(ERR.BAD_TARGET, 'the last Doctor of the room');
-    room.seats[seat.seat] = null;
-    room.spectators.push({ playerId: session.playerId, name: session.name, connected: session.connected });
+    this.seatToSpectatorSeat(room, seat, session.connected);
     if (room.hostId === session.playerId) this.migrateHost(room);
     this.seatLog(room, session, 'moved to a spectator seat');
     this.fillReservedSeats(room); // a spectator with a reservation takes the freed seat
     this.broadcastState(room);
     return OK;
+  }
+
+  /**
+   * room.moveToSpectator (host, before the match; header 「Spectator seats」): another Doctor's seat is freed and a
+   * spectator seat taken for it, as its own room.spectate would. The confirmed player as room.kick.
+   * @param {Session} session @param {{ seat: number, playerId: string }} msg
+   */
+  moveToSpectator(session, { seat, playerId }) {
+    const room = this.roomOf(session);
+    if (!room) return fail(ERR.NOT_IN_ROOM);
+    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
+    if (room.match) return fail(ERR.ROOM_STARTED);
+    this.dropReplay(room, session.playerId);
+    const target = room.seats[seat];
+    if (!target || target.left) return fail(ERR.BAD_TARGET, 'seat holds no player');
+    if (target.playerId !== playerId) return fail(ERR.BAD_TARGET, 'seat changed hands');
+    if (target.isBot) return fail(ERR.BAD_TARGET, 'seat holds an AI (room.removeBot)');
+    if (target.playerId === session.playerId) return fail(ERR.BAD_TARGET, 'the host moves itself with room.spectate');
+    if (room.mode === 'solo') return fail(ERR.ROOM_FULL, 'solo room');
+    if (room.spectators.length >= room.spectatorSeats) return fail(ERR.ROOM_FULL, 'no free spectator seat');
+    const moved = this.registry.byId(playerId);
+    const here = !!moved && moved.roomCode === room.code;
+    this.seatToSpectatorSeat(room, target, here ? /** @type {Session} */ (moved).connected : target.connected);
+    const host = room.seatOf(session.playerId);
+    if (here) this.sendToPlayer(room, playerId, { t: 'room.nudged', reason: 'spectated', by: host?.name ?? session.name ?? '' });
+    this.log.info(`[lobby] ${room.code} ${target.name} (${playerId}) moved to a spectator seat by the host`);
+    this.fillReservedSeats(room); // a spectator with a reservation takes the freed seat
+    this.broadcastState(room);
+    return OK;
+  }
+
+  /**
+   * Free a human's player seat and give it a spectator seat (room.spectate of one's own room, room.moveToSpectator).
+   * @param {Room} room @param {Seat} seat @param {boolean} connected
+   */
+  seatToSpectatorSeat(room, seat, connected) {
+    room.seats[seat.seat] = null;
+    room.spectators.push({ playerId: seat.playerId, name: seat.name, connected, ...(Number.isFinite(seat.awayAt) ? { awayAt: seat.awayAt } : {}) });
   }
 
   /**

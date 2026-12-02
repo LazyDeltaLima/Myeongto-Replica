@@ -79,6 +79,12 @@ describe('the alert and its gates', () => {
     assert.equal(a?.lobby, false);
     assert.equal(nudgeAlert({}, { callAlert: true })?.lobby, true, 'the host\'s call belongs to the waiting room');
   });
+  test('nudgeAlert spectated: the host moved this Doctor — said always, on a shown page too, with the host\'s name', () => {
+    const a = nudgeAlert({ reason: 'spectated', by: '방장' }, { callAlert: false });
+    assert.equal(a?.reason, 'spectated');
+    assert.equal(a?.shown, true);
+    assert.match(String(a?.body), /방장/);
+  });
   test('askNotifyOnReserve: the browser asks only while it has not been asked', () => {
     let asked = 0;
     const N = { permission: 'default', requestPermission(cb) { asked += 1; N.permission = 'denied'; cb('denied'); } };
@@ -257,10 +263,23 @@ describe('the room screen: 「자리 비움」 band, the host\'s 呼叫, the gue
     const src = seatCardSrc();
     assert.match(src, /const away = seatAway\(seat, now\);/, 'the band does not depend on who looks');
     assert.match(src, /\$\{away \? html`<div class="rseat__away" data-testid="seat-away">/);
-    assert.match(src, /\$\{!facts\.isHost \|\| isMe \? null : callLeft > 0/, 'the button: the host, not on the own card');
+    assert.match(src, /\$\{!facts\.isHost \|\| isMe \? null : html`<div class="rseat__away-acts">\n\s*\$\{callLeft > 0/, 'the buttons: the host, not on the own card');
     assert.match(src, /disabled=\$\{true\} data-testid="seat-called">\$\{t\('已呼叫 · \{n\}秒', \{ n: callLeft \}\)\}/);
     assert.match(src, /data-testid="seat-call"[\s\S]*onClick=\$\{\(\) => onNudge\(index, seat\.playerId\)\}>\$\{t\('呼叫'\)\}/);
     assert.match(src, /\$\{away \? ' is-away' : ''\}/, 'the dimmed portrait');
+  });
+
+  test('SeatCard: 移至观战席 under 呼叫, the host\'s for another Doctor, locked while every spectator seat is taken', () => {
+    const src = seatCardSrc();
+    const band = src.slice(src.indexOf('data-testid="seat-away"'), src.indexOf('</div>` : null}', src.indexOf('data-testid="seat-away"')));
+    assert.ok(band.indexOf('data-testid="seat-call"') < band.indexOf('data-testid="seat-to-spectator"'), 'under 呼叫, inside the band');
+    assert.match(band, /<div class="rseat__away-acts">[\s\S]*<\$\{Button\} variant="secondary" size="sm" icon="eye" data-testid="seat-to-spectator"/, 'with 呼叫, the host\'s');
+    assert.match(band, /disabled=\$\{facts\.spectators\.length >= facts\.spectatorSeats\}/);
+    assert.match(band, /onClick=\$\{\(\) => onMoveToSpectator\(index, name, \/\*\* @type \{string\} \*\/ \(seat\.playerId\)\)\}>\$\{t\('移至观战席'\)\}/);
+    const room = roomSrc();
+    assert.match(room, /const ok = await confirmDialog\(\{ title: t\('移至观战席'\)[^\n]*\n    if \(ok\) run\(`tospec\$\{seat\}`, \(\) => net\.request\('room\.moveToSpectator', \{ seat, playerId \}\)\);/,
+      'asked first, the confirmed player goes along');
+    assert.match(room, /onMoveToSpectator=\$\{moveToSpectator\}/);
   });
 
   test('RoomScreen: room.nudge with the confirmed player, the clock ticks while a seat is hidden or cooling down, the guest\'s offer', () => {
@@ -277,6 +296,7 @@ describe('the room screen: 「자리 비움」 band, the host\'s 呼叫, the gue
     const css = read('public/css/screens/room.css');
     assert.match(css, /\.rseat__away \{ left: 0; top: calc\(152 \* var\(--u\)\); width: calc\(234 \* var\(--u\)\); height: calc\(126 \* var\(--u\)\);[^}]*pointer-events: none;/);
     assert.match(css, /\.rseat__away \.btn \{ pointer-events: auto;/);
+    assert.match(css, /\.rseat__away-acts \{ display: grid;/, '呼叫 and 移至观战席 as wide as each other');
   });
 
   test('a reservation asks for the notification permission inside its click, before any await; its title says so', () => {
@@ -298,7 +318,8 @@ describe('the room screen: 「자리 비움」 band, the host\'s 呼叫, the gue
   test('the room screen\'s texts are translated', () => {
     const en = JSON.parse(read('public/i18n/en.json'));
     const ko = JSON.parse(read('public/i18n/ko/ui.json'));
-    for (const k of ['暂时离开', '呼叫', '已呼叫 · {n}秒', '提醒这位博士回到等待室', '接收呼叫通知', '离开标签页时，也能通过浏览器通知收到创建者的呼叫']) {
+    for (const k of ['暂时离开', '呼叫', '已呼叫 · {n}秒', '提醒这位博士回到等待室', '接收呼叫通知', '离开标签页时，也能通过浏览器通知收到创建者的呼叫',
+      '移至观战席', '将这位博士移至观战席', '确定将「{name}」移至观战席吗？座位空出时对方可以再次入座。', '移动', '你已被移至观战席', '{name} 将你移至观战席']) {
       assert.ok(en[k], `en: ${k}`);
       assert.ok(ko[k], `ko: ${k}`);
     }

@@ -12,6 +12,7 @@
 //   room.nudged `reason` picks the alert (NUDGE_ALERTS); a reason this page does not know is dropped. `seated`: a
 //   reservation seated this page while it was hidden (server/lobby.js fillReservedSeats; the reserving click asked for
 //   the permission, ui/notifyPermission.js askNotifyOnReserve) — outside the setting, and it outlives a vote's new match.
+//   `spectated`: the host moved the player to a spectator seat (server/lobby.js room.moveToSpectator) — outside the setting.
 // - the permission: ui/notifyPermission.js (the settings row, the guest's 「호출 알림 받기」).
 
 import { store } from '../store.js';
@@ -40,12 +41,15 @@ export const CUE_AWAKE_MS = 4000;
  * - host: the host's room.nudge.
  * - seated: the reservation seated the hidden page (each reservation is its own consent: no setting). A shown page
  *   already says 已按预约入座 (main.js), and a vote's new match may start right after the seating (no `lobby`).
+ * - spectated: the host moved this Doctor to a spectator seat (room.moveToSpectator) — said always, the page's own
+ *   room screen changes under it.
  * @typedef {{ setting: boolean, shown: boolean, lobby: boolean, title: () => string, body: (by: string) => string }} NudgeAlertDef
  * @type {Readonly<Record<string, NudgeAlertDef>>}
  */
 export const NUDGE_ALERTS = Object.freeze({
   host: { setting: true, shown: true, lobby: true, title: () => t('创建者正在呼叫你'), body: (by) => t('{name} 正在等待室等你', { name: by || t('创建者') }) },
   seated: { setting: false, shown: false, lobby: false, title: () => t('已按预约入座'), body: () => t('座位空出，你已从观战席入座') },
+  spectated: { setting: false, shown: true, lobby: true, title: () => t('你已被移至观战席'), body: (by) => t('{name} 将你移至观战席', { name: by || t('创建者') }) },
 });
 
 /**

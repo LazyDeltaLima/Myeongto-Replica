@@ -47,7 +47,8 @@
 // 대기실 호출 (docs/rules/ui.md 「대기실 호출」, maintainer decisions 2026-12-01 and 2026-12-02, a remake feature): a seat
 // whose page has been hidden ROOM_AWAY_MS (room.state seats[].awaySince) shows the 「자리 비움」 band where the 连接中断 one
 // sits (group_disconnect, neutral grey), to everybody; the host's band holds 呼叫 (room.nudge), 「호출함 · n초」 while the
-// server's cooldown runs (seats[].nudgeUntil). A seated guest whose browser has not been asked yet gets 「호출 알림 받기」
+// server's cooldown runs (seats[].nudgeUntil), and under it 移至观战席 (room.moveToSpectator, asked first; locked while
+// every spectator seat is taken; maintainer decision 2026-12-02). A seated guest whose browser has not been asked yet gets 「호출 알림 받기」
 // at the end of the status line (it asks for the notification permission).
 // Texts go through t() (docs/I18N.md).
 
@@ -462,9 +463,9 @@ function useSeatBox() {
  * empty seat: + 邀请 (copies the key; the first empty seat says so) and, for the host of a co-op room, 添加 AI 队友 in the
  * empty name card's place — nothing else (maintainer decision 2026-11-08); a spectator sees the event's waiting
  * figure. A portrait that fails to load gives way to the avatar frame.
- * @param {{ seat: RoomSeat | null, index: number, room: RoomState, facts: RoomFacts, myId: string | null, busy: string | null, onAddBot: () => void, onRemoveBot: (seat: number) => void, onKick: (seat: number, name: unknown, playerId: string) => void, onNudge: (seat: number, playerId: string) => void, onInvite: () => void, pics?: Parameters<typeof seatPicture>[0], operator?: { name?: string } | null, onPickCard?: (() => void) | null, toSpectate?: { enabled: boolean, onClick: () => void } | null, firstEmpty?: boolean }} props
+ * @param {{ seat: RoomSeat | null, index: number, room: RoomState, facts: RoomFacts, myId: string | null, busy: string | null, onAddBot: () => void, onRemoveBot: (seat: number) => void, onKick: (seat: number, name: unknown, playerId: string) => void, onNudge: (seat: number, playerId: string) => void, onMoveToSpectator: (seat: number, name: unknown, playerId: string) => void, onInvite: () => void, pics?: Parameters<typeof seatPicture>[0], operator?: { name?: string } | null, onPickCard?: (() => void) | null, toSpectate?: { enabled: boolean, onClick: () => void } | null, firstEmpty?: boolean }} props
  */
-function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot, onKick, onNudge, onInvite, pics = [], operator = null, onPickCard = null, toSpectate = null, firstEmpty = false }) {
+function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot, onKick, onNudge, onMoveToSpectator, onInvite, pics = [], operator = null, onPickCard = null, toSpectate = null, firstEmpty = false }) {
   const [badArt, setBadArt] = useState(/** @type {string[]} */ ([]));
   const menu = useUpMenu();
   const coop = room.mode !== 'solo';
@@ -526,10 +527,16 @@ function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot,
     </span>` : null}
     ${away ? html`<div class="rseat__away" data-testid="seat-away">
       <span class="rseat__away-said"><${Icon} name="moon" />${t('暂时离开')}</span>
-      ${!facts.isHost || isMe ? null : callLeft > 0
-        ? html`<${Button} variant="secondary" size="sm" icon="bell" disabled=${true} data-testid="seat-called">${t('已呼叫 · {n}秒', { n: callLeft })}<//>`
-        : html`<${Button} variant="secondary" size="sm" icon="bell" loading=${busy === `nudge${index}`} data-testid="seat-call"
-            title=${t('提醒这位博士回到等待室')} onClick=${() => onNudge(index, seat.playerId)}>${t('呼叫')}<//>`}
+      ${!facts.isHost || isMe ? null : html`<div class="rseat__away-acts">
+        ${callLeft > 0
+          ? html`<${Button} variant="secondary" size="sm" icon="bell" disabled=${true} data-testid="seat-called">${t('已呼叫 · {n}秒', { n: callLeft })}<//>`
+          : html`<${Button} variant="secondary" size="sm" icon="bell" loading=${busy === `nudge${index}`} data-testid="seat-call"
+              title=${t('提醒这位博士回到等待室')} onClick=${() => onNudge(index, seat.playerId)}>${t('呼叫')}<//>`}
+        <${Button} variant="secondary" size="sm" icon="eye" data-testid="seat-to-spectator"
+          loading=${busy === `tospec${index}`} disabled=${facts.spectators.length >= facts.spectatorSeats}
+          title=${facts.spectators.length >= facts.spectatorSeats ? t('观战席已满') : t('将这位博士移至观战席')}
+          onClick=${() => onMoveToSpectator(index, name, /** @type {string} */ (seat.playerId))}>${t('移至观战席')}<//>
+      </div>`}
     </div>` : null}
     ${offline ? html`<span class="rseat__lost"><i class="rseat__lost-ico" aria-hidden="true"><${Icon} name="wifiOff" /></i>${t('连接中断')}</span>` : null}
     ${seat.isBot && facts.isHost ? html`<button type="button" class="rseat__kick" disabled=${busy === `rm${index}`} onClick=${() => onRemoveBot(index)}
@@ -818,6 +825,14 @@ export function RoomScreen() {
   // cooldown (seats[].nudgeUntil). The confirmed player's id goes along, as with room.kick.
   /** @param {number} seat @param {string} playerId */
   const nudge = (seat, playerId) => run(`nudge${seat}`, () => net.request('room.nudge', { seat, playerId }));
+  // the host moves another Doctor to a free spectator seat (server/lobby.js room.moveToSpectator; maintainer decision
+  // 2026-12-02): asked first, the confirmed player's id goes along as with room.kick
+  /** @param {number} seat @param {unknown} name @param {string} playerId */
+  const moveToSpectator = async (seat, name, playerId) => {
+    if (inFlight.current) return;
+    const ok = await confirmDialog({ title: t('移至观战席'), text: t('确定将「{name}」移至观战席吗？座位空出时对方可以再次入座。', { name: name || t('博士') }), okText: t('移动') });
+    if (ok) run(`tospec${seat}`, () => net.request('room.moveToSpectator', { seat, playerId }));
+  };
   const offerCall = coop && !!facts.mine && !facts.isHost && !facts.spectating && callAlert && notifyPerm === 'default';
   /** @param {boolean} on */
   const setAiLast = (on) => run('ailast', () => net.request('room.setAiPicksLast', { on }));
@@ -1022,7 +1037,7 @@ export function RoomScreen() {
           { src: chessPortraitUrl(m, op.chess) },
         ] : [];
         return html`<${SeatCard} key=${s ? `p${s.playerId}` : `e${i}`} seat=${s} index=${i} room=${room} facts=${facts}
-          myId=${me.playerId} busy=${busy} onAddBot=${addBot} onRemoveBot=${removeBot} onKick=${kick} onNudge=${nudge} onInvite=${() => copy('code')}
+          myId=${me.playerId} busy=${busy} onAddBot=${addBot} onRemoveBot=${removeBot} onKick=${kick} onNudge=${nudge} onMoveToSpectator=${moveToSpectator} onInvite=${() => copy('code')}
           pics=${pics} operator=${op?.chess} onPickCard=${() => setPicking(true)} toSpectate=${toSpectate}
           firstEmpty=${!s && i === firstEmpty} />`;
       })}
