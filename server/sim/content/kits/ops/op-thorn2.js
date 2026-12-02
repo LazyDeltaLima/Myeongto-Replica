@@ -181,6 +181,14 @@ function straightRun(battle, r, c) {
   return m.get(r * COLS + c) ?? 0;
 }
 
+/**
+ * GuardZone: an S1 alchemy unit's zone on an ally's tile; SeaZone: S3's area. `atk`: the ATK cached as it was thrown (see `unitAtk`).
+ * @typedef {{ type: 'guard', r: number, c: number, x: number, y: number, t: number, acc: number, dur: number, atk: number,
+ *   key: string, defKey?: string }} GuardZone
+ * @typedef {{ type: 'sea', anchors: Unit[], area: SeaArea, t: number, acc: number, dur: number, atk: number,
+ *   burn?: { foes: Unit[], scale: number } | null }} SeaZone
+ */
+
 /** @type {KitFns} */
 export default {
   // ---------------------------------------------------------------------------------------------------------------
@@ -206,10 +214,11 @@ export default {
     const baseDur = num(bb.projectile_delay_time, num(bb.remaining_time, 12));
     const r0 = num(bb.projectile_range, 1.1), grow = num(bb.value), speed = num(bb.projectile_move_speed);
     const healMul = Math.max(0, num(bb.heal_scale, 1));
-    // ALC-Y `uniequip_003_thorn2` (CN 2.8.01) 特性 "每次投掷炼金单元的瞬间，攻击力提升至115%": thorn2_e_003[tr] multiplies the
-    // ATK every skill projectile (her alchemy units of S1 / S2 / S3) caches as it is thrown by atk_up — here the ATK all
-    // three units work with (unlike the client, the units read her live ATK, not the one cached at the throw — a gap older
-    // than this module: docs/rules/diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」)
+    // The ATK an alchemy unit works with is hers as it is thrown, kept for its whole life (projectile_chr_thorn2_s1 / _s2 /
+    // _s3_polygon each carry `CacheAtkToBBBehaviour`, whose Init stores the owner's ATK as the projectile is made): a buff
+    // she gains or loses later does not reach a unit already out — each zone keeps it as `atk`. ALC-Y `uniequip_003_thorn2`
+    // (CN 2.8.01) 特性 "每次投掷炼金单元的瞬间，攻击力提升至115%": thorn2_e_003[tr] multiplies that cached ATK by atk_up
+    // (docs/rules/diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」)
     const atkUp = num(traitBb(chess).atk_up, 1);
     /** @param {Unit} unit */
     const unitAtk = (unit) => unit.s.atk * atkUp;
@@ -223,7 +232,7 @@ export default {
     };
     /**
      * One tick (AURA_IV) of an S1 guard zone / S3 sea zone.
-     * @param {Battle} battle @param {Unit} unit @param {Record<string, any>} z @param {Map<Unit, number>} seaHits
+     * @param {Battle} battle @param {Unit} unit @param {GuardZone | SeaZone} z @param {Map<Unit, number>} seaHits
      */
     const tickSpecial = (battle, unit, z, seaHits) => {
       if (z.type === 'guard') {
@@ -235,7 +244,7 @@ export default {
         for (const a of allies) battle.addBuff(a, { key: z.defKey, duration: AURA_DUR, mods: mods({ defFlat: num(bb.def) }) });
         if (z.acc >= 1 - 1e-9) {
           z.acc -= 1;
-          const regen = unitAtk(unit) * num(bb.hp_recovery_per_sec_ratio);   // 生命回复速度 (see the header)
+          const regen = z.atk * num(bb.hp_recovery_per_sec_ratio);   // 生命回复速度 (see the header)
           if (regen > 0) for (const a of allies) battle.addBuff(a, { key: z.key, duration: 1 + 2 * battle.dt, source: unit, mods: { hpRegen: regen } });
         }
         return;
@@ -248,7 +257,7 @@ export default {
       if (z.t < AURA_IV - 1e-9) return;
       const iv = Math.max(0.1, num(bb.interval, 1));
       const steps = Math.min(Math.max(0, num(bb.max_stack_cnt, 15)), Math.floor((z.t - AURA_IV + 1e-9) / iv));
-      const foes = seaTargets(battle, /** @type {{ area: SeaArea }} */ (z));   // a sea zone (no `type: 'guard'`)
+      const foes = seaTargets(battle, z);
       for (const e of foes) seaHits.set(e, Math.max(seaHits.get(e) ?? -1, steps));
       if (z.acc >= iv - 1e-9) {
         z.acc -= iv;
@@ -270,7 +279,8 @@ export default {
             const t = battle.alliesInGrid(unit).filter((a) => a.hp > 0).sort((a, b) => a.hpRatio - b.hpRatio || b.deploySeq - a.deploySeq || a.id - b.id)[0];
             if (!t) return;
             const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;   // its regen buff ("效果均可叠加")
-            const z = { type: 'guard', r: t.tileR, c: t.tileC, x: t.x, y: t.y, t: 0, acc: 0, dur: num(bb.projectile_delay_time, 6) + extend(battle, unit), key };
+            /** @type {GuardZone} */
+            const z = { type: 'guard', r: t.tileR, c: t.tileC, x: t.x, y: t.y, t: 0, acc: 0, dur: num(bb.projectile_delay_time, 6) + extend(battle, unit), atk: unitAtk(unit), key };
             (unit.mem.zones ??= []).push(z);
             battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: RING1, duration: z.dur });
           },
@@ -292,7 +302,10 @@ export default {
             if (!ops.length) return;
             // one area over the operators' tiles (`polygonRangeTiles` = the cast targets' tiles; at most 4 points)
             const area = /** @type {SeaArea} */ (seaArea(ops.slice(0, 4).map((a) => [a.tileC, a.tileR])));   // ops is not empty
-            (unit.mem.zones ??= []).push({ type: 'sea', anchors: ops, area, t: -SEA_DELAY, acc: Math.max(0.1, num(bb.interval, 1)) - AURA_IV - SEA_DELAY, dur });
+            // `atk`: hers at the strike, as the polygon projectile is made (its `CacheAtkToBBBehaviour`), not as it reaches
+            /** @type {SeaZone} */
+            const sea = { type: 'sea', anchors: ops, area, t: -SEA_DELAY, acc: Math.max(0.1, num(bb.interval, 1)) - AURA_IV - SEA_DELAY, dur, atk: unitAtk(unit) };
+            (unit.mem.zones ??= []).push(sea);
             for (const a of ops) {
               // `thrown`: the unit thrown at that operator (skill prefab Token → projectile_chr_thorn2_s3, whose STOP sounds);
               // `duration` the area's time (the stand-in ring), `life` its own (SEA_TOKEN_LIFE)
@@ -325,7 +338,7 @@ export default {
             // `key`: the fx re-sent every second as the unit drifts and grows is this one zone — the client updates it in
             // place instead of stacking a new layer each second (render/fx/zones.js; community report of 2026-10-06)
             const key = `thorn2:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;
-            const z = { x: t.x, y: t.y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur: baseDur + extra, key };
+            const z = { x: t.x, y: t.y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur: baseDur + extra, atk: unitAtk(unit), key };
             (unit.mem.zones ??= []).push(z);
             battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: r0, duration: z.dur, key, reach: 1 });
           },
@@ -405,8 +418,8 @@ export default {
             for (const e of foes) battle.addBuff(e, { key: 'thorn2:rot', duration: AURA_DUR, mods: { healingTakenMul: healMul } });
             if (z.acc >= 1 - 1e-9) {
               z.acc -= 1;
-              for (const e of foes) battle.dealDamage(unit, e, { amount: unitAtk(unit) * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'alchemy'], moment: 'thorn2_s2_damage' });
-              const regen = unitAtk(unit) * num(bb.hp_recovery_per_sec_ratio_chr);   // 生命回复速度 (see the header)
+              for (const e of foes) battle.dealDamage(unit, e, { amount: z.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'alchemy'], moment: 'thorn2_s2_damage' });
+              const regen = z.atk * num(bb.hp_recovery_per_sec_ratio_chr);   // 生命回复速度 (see the header)
               if (regen > 0) {
                 for (const a of battle.alliesInRadius(z.x, z.y, r, null)) {
                   if (battle.allySelectable(a, unit)) battle.addBuff(a, { key: `${z.key}:regen`, duration: 1 + 2 * battle.dt, source: unit, mods: { hpRegen: regen } });
@@ -425,7 +438,7 @@ export default {
           }
           for (const z of zones) {
             if (!z.burn) continue;
-            for (const e of z.burn.foes) if (e.alive) battle.dealDamage(unit, e, { amount: unitAtk(unit) * z.burn.scale, type: 'arts', isSkill: true, tags: ['skill', 'mySea'], moment: 'thorn2_s3_enemy_buff' });
+            for (const e of z.burn.foes) if (e.alive) battle.dealDamage(unit, e, { amount: z.atk * z.burn.scale, type: 'arts', isSkill: true, tags: ['skill', 'mySea'], moment: 'thorn2_s3_enemy_buff' });
             z.burn = null;
           }
           unit.mem.zones = zones.filter((/** @type {{ t: number, dur: number }} */ z) => z.t < z.dur - 1e-9);

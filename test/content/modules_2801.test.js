@@ -92,6 +92,50 @@ test('引星棘刺 ALC-Y uniequip_003_thorn2 特性: her alchemy units work with
   }
 });
 
+test('引星棘刺: each alchemy unit (S1 / S2 / S3) keeps the ATK cached as it was thrown (CacheAtkToBBBehaviour), × atk_up with ALC-Y — a later ATK buff of hers does not reach it', () => {
+  for (const skillIndex of [0, 1, 2]) {
+    const h = makeBattle({
+      defs: { enemies: { e: enemyRec({ key: 'e', hp: 1e9, speed: 0, atk: 0 }) } }, autoFinish: false, timeLimit: 40, hooks: ['damaged'], captureNoisy: true,
+      flags: { dpInit: 99, dpPerSec: 0, dpMax: 999 },
+      units: [
+        { uid: 1, chessId: THORN, row: 11, col: 2, dir: 'RIGHT', skillIndex, moduleId: 'uniequip_003_thorn2' },
+        { uid: 2, chessId: 'chess_char_1_02_a', row: 11, col: 3 },
+      ],
+    });
+    h.step();
+    const t = h.unit(1), ally = h.unit(2);
+    ally.hp = ally.s.maxHp * 0.2;   // S1 picks the lowest HP ratio
+    h.spawn('e', { pos: [11, 3] });
+    t.skill.gainSp(999, 'test');
+    assert.ok(t.skill.activate('manual'), t.skill.id);
+    for (let i = 0; i < 40 && !t.mem.zones?.length; i++) h.run(0.1);
+    assert.equal(t.mem.zones?.length, 1, `${t.skill.id}: one unit thrown`);
+    const thrown = t.s.atk * 1.15;
+    const tBuff = h.b.time;
+    h.b.addBuff(t, { key: 'test:atk', duration: 99, mods: { atkPct: 1 } });
+    h.step();
+    const later = t.s.atk * 1.15;   // what a unit thrown from now on caches (S2's second charge)
+    assert.ok(later > thrown * 1.5, 'her ATK rose after the throw');
+    h.run(5);
+    const bb = t.def.skill.bb;
+    if (skillIndex === 0) {
+      const regen = ally.buffs.find((b) => b.source === t && b.mods?.hpRegen > 0);
+      assert.ok(regen, 'S1: the regen buff');
+      approx(regen.mods.hpRegen, thrown * bb.hp_recovery_per_sec_ratio, 'S1: 生命回复速度 from the cached ATK');
+    } else {
+      // S2 burns atk_scale × ATK; S3 its ramp atk_scale + k × atk_scale_per_interval, capped at max_atk_scale
+      const scales = skillIndex === 1 ? [bb.atk_scale]
+        : Array.from({ length: bb.max_stack_cnt + 1 }, (_, k) => Math.min(bb.max_atk_scale, bb.atk_scale + k * bb.atk_scale_per_interval));
+      const from = (amount, atk) => scales.some((sc) => Math.abs(amount - atk * sc) <= 1e-6 * amount);
+      const tag = skillIndex === 1 ? 'alchemy' : 'mySea';
+      const ticks = h.hooksOf('damaged').filter((c) => c.source === t && (c.dmg?.tags || []).includes(tag) && c.t > tBuff);
+      assert.ok(ticks.filter((c) => from(c.amount, thrown)).length >= 2, `${t.skill.id}: the unit thrown before the buff burns on with the cached ATK (${ticks.map((c) => c.amount)})`);
+      for (const c of ticks) assert.ok(from(c.amount, thrown) || from(c.amount, later), `${t.skill.id}: ${c.amount} from a cached ATK`);
+    }
+    done(h);
+  }
+});
+
 test('引星棘刺 ALC-Y stage 3 (规程): 视界 throws a special unit on the farthest tile ahead in her range as she deploys — the ASPD effect doubles on it and the 8 around; stage 1 (盟约) and ALC-X throw none', () => {
   const allies = [[10, 1], [12, 1], [10, 2], [9, 1]];   // high ground (no straight road); the first three around (11,2)
   const run = (season, chessId, moduleId) => {
