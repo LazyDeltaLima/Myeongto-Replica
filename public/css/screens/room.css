@@ -226,8 +226,6 @@
 .rseat__away-said { display: flex; align-items: center; gap: calc(8 * var(--u)); font-size: max(10px, calc(20 * var(--u))); font-weight: 800; white-space: nowrap; }
 .rseat__away-said .icon { width: max(10px, calc(24 * var(--u))); height: max(10px, calc(24 * var(--u))); color: #8f9493; }
 .rseat__away .btn { pointer-events: auto; min-width: calc(150 * var(--u)); font-size: max(10px, calc(17 * var(--u))); }
-/* the host's 呼叫 and 移至观战席 under it, one column as wide as the wider of the two */
-.rseat__away-acts { display: grid; gap: calc(6 * var(--u)); }
 .rseat.is-away .rseat__art img { filter: brightness(.55) saturate(.5); }
 /* a seated guest's 「호출 알림 받기」 at the end of the status line, set a little apart from the toggles before it */
 .rs-call-offer { margin-left: .6em; }
@@ -256,8 +254,13 @@
 .rseat__me .sprite { width: 100%; height: 100%; }
 .rseat__me > .icon { width: 100%; height: 100%; padding: 2px; color: #08221b; background: #4fe8c0; border-radius: 3px; }
 /* ⋯ (btn_card_detail, 54 × 33 at the name card's top right) and its menu (group_unfold: unfold_matte, the 更换立绘 button;
-   this remake adds 前往观战席 under it, both as wide as the wider one: maintainer decision 2026-11-15) */
+   this remake adds 前往观战席 under it, both as wide as the wider one: maintainer decision 2026-11-15). The host's ⋯ on
+   another Doctor's card is the same part with one item, 移至观战席 (maintainer decision 2026-12-02). Both are .tapx: the
+   ⋯'s area grows downwards only, over its name card (nothing to press there) — centred, the own card's (drawn above the
+   cards right of it) reached up into the open menu item of the next card; the items' areas stay as tall as the items
+   (14 units apart, ~6 px on a phone), which on a touch screen are --tap-min tall themselves */
 .rseat__menu-root { inset: 0; pointer-events: none; z-index: 5; }
+.rseat__more { --tap-top: 0%; --tap-ty: 0%; }
 .rseat__more { position: absolute; left: calc(207.2 * var(--u)); top: calc(385.9 * var(--u)); width: calc(54 * var(--u)); height: calc(33 * var(--u)); min-width: 22px; min-height: 14px;
   display: inline-flex; align-items: center; justify-content: center; gap: calc(4 * var(--u)); padding: 0; pointer-events: auto;
   background: #cfd2d2; border: 0; border-radius: 999px; box-shadow: 0 calc(2 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, .5); }
@@ -268,7 +271,8 @@
 .rseat__pick { display: inline-flex; align-items: center; justify-content: center; gap: calc(10 * var(--u)); width: calc(165 * var(--u)); min-width: max-content; height: calc(41 * var(--u)); min-height: 24px;
   padding: 0 calc(16 * var(--u)); font: inherit; font-size: max(11px, calc(20 * var(--u))); font-weight: 700; white-space: nowrap; color: #fff;
   background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .25); border-radius: 999px; }
-.rseat__menu-list { display: grid; gap: calc(14 * var(--u)); }
+.rseat__menu-list { display: grid; gap: calc(14 * var(--u)); --tap-h: 100%; }
+.sp-coarse .rseat__menu-list > .rseat__pick { height: auto; min-height: var(--tap-min); }
 /* both as wide as the wider one (the grid stretches them), the icons at the same place on the left, each text centred
    in the room right of its icon (centred on the whole button the longer text would run into its icon) */
 .rseat__menu-list > .rseat__pick { width: auto; min-width: calc(165 * var(--u)); justify-content: flex-start; }
