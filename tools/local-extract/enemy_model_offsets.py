@@ -32,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract import CANDIDATES, ROOT  # noqa: E402
+from client_path import bundle_glob  # noqa: E402
 
 import aklz4  # noqa: F401
 import UnityPy
@@ -67,7 +68,7 @@ def main():
     ap.add_argument('--json', action='store_true', help='print the raw {prefab: {pos, scale}} JSON instead of a table')
     args = ap.parse_args()
     ab_root = Path(args.game) if args.game else next((p for p in CANDIDATES if p.exists()), None)
-    if not ab_root or not (ab_root / 'battle').exists():
+    if not ab_root or not bundle_glob(ab_root, 'battle/enm_pfb*.ab'):
         sys.exit('enemy_model_offsets: no local client found (pass --game <AB root>)')
 
     enemies = json.loads((ROOT / 'data' / 'enemies.json').read_text('utf8'))
@@ -78,7 +79,7 @@ def main():
     wanted = {enemies[k].get('spine') or k: k for k in keys if k in enemies}
 
     rows = {}
-    for f in sorted((ab_root / 'battle').glob('enm_pfb*.ab')):
+    for _n, f in bundle_glob(ab_root, 'battle/enm_pfb*.ab'):   # client_path: a hashed CN name, the hot-update copy first
         env = UnityPy.load(str(f))
         by_id = {o.path_id: o for o in env.objects}
         for name, obj in env.container.items():

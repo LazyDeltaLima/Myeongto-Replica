@@ -46,7 +46,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from client_path import client_data  # noqa: E402
+from client_path import bundle, bundle_copies, bundle_files, client_data  # noqa: E402
 from char_modes import load_tree  # noqa: E402
 from enemy_projectiles import reach_ground  # noqa: E402
 
@@ -55,7 +55,6 @@ OUT = ROOT / 'tools/assets/local-enemy-bindings.json'
 FX_DIR = ROOT / 'public/assets/local/fx'
 FX_OUT = FX_DIR / 'enemy-modes.json'
 ENEMY_INDEX = 'enemy-index.json'
-BASES = ('StreamingAssets/AB/Windows', 'PersistentData/Bundles')   # later wins = PersistentData (hot updates)
 EMIT_KEYS = ('_castEffects', '_hitEffects', '_attachEffects', '_inputTargetEffects', '_castTargetEffects')
 # AbilityStandard.Event / UberEffectEmitter DirectionType / Entity.MountPointType / AdvancedMovement.MoveType (the client's enum values)
 EVENTS = ['ON_ATTACHED', 'ON_DETACHED', 'ON_CAST_START', 'ON_CAST_END', 'ON_SPELL_ON', 'ON_SPELL_END', 'ON_ATTACK_FINISH',
@@ -94,14 +93,6 @@ STATUS_DRAWN = {'common_invisible', 'common_buff_micai_01', 'common_levitate_01'
 # a hit's buff effect fxstatus.js draws from the sim's status (its stun: buff_stun — 子代's 摄食 trap_tentac_s[stun]): not
 # bound again as the hit's buff (two marks on one unit; the client holds one per name, `Entity.AddBuffEffect`)
 STATUS_HIT_DRAWN = {'buff_stun'}
-
-
-def bundle_files(game, pattern):
-    files = {}
-    for b in BASES:
-        for f in sorted((Path(game) / b).glob(pattern)):
-            files[str(f.relative_to(Path(game) / b))] = f
-    return files
 
 
 def cached(cache, name, build):
@@ -265,10 +256,7 @@ def mark_never(res):
 
 def read_projectiles(game):
     roots = {}
-    for f in (Path(game) / 'PersistentData/Bundles/battle/prefabs/[uc]projectiles.ab',
-              Path(game) / 'StreamingAssets/AB/Windows/battle/prefabs/[uc]projectiles.ab'):
-        if not f.exists():
-            continue
+    for f in bundle_copies(game, 'battle/prefabs/[uc]projectiles.ab'):
         seen = set()
         for gp, d, _ in load_tree(f)[0]:
             r = gp.split('/')[0]
@@ -284,10 +272,7 @@ def read_global_buffs(game):
     buff (SharedRandomTileGlobalBuff …, its `_tileEffect`) that an enemy's buff template creates (Nodes.CreateTileBindingGlobalBuff
     `_globalBuffPrefabKey`: '데몬의 칼날''s rogue_3_blackfog[random_tile]). PersistentData (the hot update) wins."""
     out = {}
-    for f in (Path(game) / 'PersistentData/Bundles/battle/prefabs/[uc]globalbuffs.ab',
-              Path(game) / 'StreamingAssets/AB/Windows/battle/prefabs/[uc]globalbuffs.ab'):
-        if not f.exists():
-            continue
+    for f in bundle_copies(game, 'battle/prefabs/[uc]globalbuffs.ab'):
         seen = set()
         for gp, d, _ in load_tree(f)[0]:
             r = gp.split('/')[0]
@@ -319,11 +304,7 @@ def read_buff_templates(game):
     import aklz4  # noqa: F401
     import UnityPy
     f = None
-    for b in reversed(BASES):
-        p = Path(game) / b / 'config/buff_template_holder.ab'
-        if p.exists():
-            f = p
-            break
+    f = bundle(game, 'config/buff_template_holder.ab')
     if f is None:
         return {}
     out = {}

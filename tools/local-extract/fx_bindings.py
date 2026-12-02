@@ -33,7 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from client_path import client_data  # noqa: E402
+from client_path import bundle, bundle_glob, client_data  # noqa: E402
 from char_modes import load_tree, pool_char_ids, char_skill_prefabs  # noqa: E402
 from enemy_bindings import EVENTS  # noqa: E402
 from buff_db import buff_db  # noqa: E402
@@ -44,7 +44,6 @@ FX_INDEX = ROOT / 'public/assets/local/fx/index.json'
 # the template table (its `templates`: the pool's templates) and the public datasets it was built from (en_US first)
 FX_TEMPLATES = ROOT / 'tools/assets/fx-templates.json'
 TEMPLATE_DATA = [ROOT / '.cache/gamedata-en/battle/buff_template_data.json', ROOT / '.cache/gamedata/battle/buff_template_data.json']
-BASES = ('PersistentData/Bundles', 'StreamingAssets/AB/Windows')   # first wins (hot update)
 # Buff.LifeTimeType as the client serializes it
 LIFE = ['IMMEDIATELY', 'LIMITED', 'INFINITY', 'CUSTOM']
 # the fields whose buffs go on the ability's targets, not its owner
@@ -55,22 +54,9 @@ COND = re.compile(r'^(If(?!Else$|Conditions$|Not$)|Check|Filter|Compare|Is|Dice)
 BB_EFFECT = re.compile(r'^(?:(.+)\.)?effect$')
 
 
-def bundle(game, rel):
-    for b in BASES:
-        p = Path(game) / b / rel
-        if p.exists():
-            return p
-    return None
-
-
 def bundles(game, pattern):
-    out, seen = [], set()
-    for b in BASES:
-        for f in sorted((Path(game) / b).glob(pattern)):
-            if f.name not in seen:
-                seen.add(f.name)
-                out.append(f)
-    return out
+    """The current bundles matching `pattern` (client_path.bundle_glob), the PersistentData ones first."""
+    return [f for _n, f in bundle_glob(game, pattern, root_order=True)]
 
 
 def roots_of(files, want=None):

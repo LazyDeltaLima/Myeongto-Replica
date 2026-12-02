@@ -18,7 +18,7 @@ each with its own flags; this runs them in order for the given operators only, s
   8. skill HUD      skill_hud.py --id                   (likewise)
   9. bindings       fx_bindings.py --cn <CN>            (every operator: without --cn the CN-only ones drop out)
  10. clip keys      anim_keys.py --cn <CN>              (likewise)
- 11. card art       chararts_extract.py --game <bundle root> --id
+ 11. card art       chararts_extract.py --game <client> --id
 
 The operators must be in the data first (data/chess.json, a season's data/seasons/<id>/chess.json or the 선발 picks of
 data/backups.json): their skills come from there (char_modes.py char_skill_prefabs). The client is the EN one first, the CN
@@ -44,12 +44,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from client_path import client_data, client_data_cn, ensure_extract_env  # noqa: E402
+from client_path import bundle, client_data, client_data_cn, ensure_extract_env  # noqa: E402
 from char_modes import body_id, char_skill_prefabs, chess_records, pool_char_ids  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = Path(__file__).resolve().parent
-BUNDLE_DIRS = ('PersistentData/Bundles', 'StreamingAssets/AB/Windows')  # the hot-update copy first
 CAB_INDEX = {'en': ROOT / '.cache/fx-cab-index.json', 'cn': ROOT / '.cache/fx-cab-index-cn.json'}
 # the tables the steps write, compared before / after (git-ignored ones too: they reach the server through deploy.sh)
 TABLES = ['tools/assets/local-char-modes.json', 'tools/assets/local-char-points.json', 'tools/assets/local-char-audio.json',
@@ -75,26 +74,6 @@ COMMON_LEFT_OUT = {'char_1051_headb2': {'common_unmovable_01'}}
 def codename(cid):
     """char_1042_phatm2 → phatm2 (the effect bundle's name)."""
     return cid.split('_', 2)[2] if cid.count('_') >= 2 else cid
-
-
-def bundle(client, rel):
-    """The path of a bundle (relative to the bundle folders) in an Arknights_Data folder, or None."""
-    for d in BUNDLE_DIRS:
-        f = Path(client) / d / rel
-        if f.exists():
-            return f
-    return None
-
-
-def art_roots(client, ids):
-    """{bundle root: [operators whose chararts/<charId>.ab it holds]}: a client's hot-update copy has a chararts folder of its own
-    without every operator, so a root is chosen per operator and not by the folder alone."""
-    roots = {}
-    for c in ids:
-        root = next((Path(client) / d for d in BUNDLE_DIRS if (Path(client) / d / f'chararts/{c}.ab').is_file()), None)
-        if root:
-            roots.setdefault(root, []).append(c)
-    return roots
 
 
 def which_client(clients, rel):
@@ -389,8 +368,8 @@ def main():
     step('bindings', [py, TOOL / 'fx_bindings.py', *cnargs])
     step('keys', [py, TOOL / 'anim_keys.py', *cnargs])
     for n, cs in by({c: which_client(clients, f'chararts/{c}.ab') for c in ids}).items():
-        for root, group in art_roots(folder[n], cs).items():
-            step('art', [py, TOOL / 'chararts_extract.py', '--game', root, *[x for c in group for x in ('--id', c)]])
+        if cs:   # without --id the tool would read every operator
+            step('art', [py, TOOL / 'chararts_extract.py', '--game', folder[n], *[x for c in cs for x in ('--id', c)]])
 
     if not a.dry_run:
         names = set(ids) | {codename(c) for c in ids} | {p for c in ids for p in prefabs.get(c) or [] if p}

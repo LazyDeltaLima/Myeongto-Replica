@@ -84,7 +84,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from client_path import ROOT, ensure_extract_env, client_data, client_data_cn  # noqa: E402
+from client_path import BUNDLE_ROOTS, ROOT, bundle, ensure_extract_env, client_data, client_data_cn  # noqa: E402
 import ui_components as uic  # noqa: E402
 import fx_extract  # noqa: E402
 
@@ -132,7 +132,7 @@ PARTS = {
         },
     },
 }
-BUNDLE_DIRS = ('PersistentData/Bundles', 'StreamingAssets/AB/Windows')  # the hot-update copy first
+BUNDLE_DIRS = BUNDLE_ROOTS  # the hot-update copy first; which file a bundle name is: client_path.bundle
 SLOT_KEYS = frozenset({'prefab', 'sprite', 'size', 'pos', 'color', 'fontSize'})
 IMAGE_TYPES = {0: 'simple', 1: 'sliced', 2: 'tiled', 3: 'filled'}
 # component types with nothing the page draws: CanvasRenderer only says the node renders through its Graphic
@@ -1359,10 +1359,9 @@ def export_voice(bundle, dest_dir, ffmpeg):
 
 
 def bundle_path(game, rel):
-    for sub in BUNDLE_DIRS:
-        p = Path(game) / sub / rel
-        if p.exists():
-            return p
+    p = bundle(game, rel)
+    if p:
+        return p
     raise ThemeError(f'{rel}: not in {game} (is this the CN client with the 规程 season?)')
 
 

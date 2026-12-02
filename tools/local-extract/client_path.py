@@ -13,6 +13,7 @@ an earlier run that neither client has (`kept`), so a run on the EN client alone
 """
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -94,6 +95,143 @@ def clients(given=None):
     if cn and Path(cn).resolve() != Path(out[0]).resolve():
         out.append(cn)
     return out
+
+
+# ---------------------------------------------------------------- bundles by name
+#
+# The tools name a bundle by its plain path under the bundle folders ('battle/prefabs/effects/caledo.ab',
+# 'charpack/char_4169_caledo.ab'). Which file that is, is decided here and nowhere else:
+#   - the client's current bundles are those PersistentData/Bundles/hot_update_list.json names (`abInfos[].name`); the CN
+#     client since 26-11-27 names most of them with a 6-hex hash before `.ab` (`caledo.e68f03.ab`), the EN one not yet;
+#   - a plain name stands for the current file whose name is it, or it with the hash taken out;
+#   - a file the list does not name is not read (the CN client leaves plain-named copies of older bundles in
+#     PersistentData that would shadow the current hashed ones);
+#   - a current name may sit in both folders: the PersistentData copy (the hot update) comes first.
+# A client without the list (an older install) is read as before: every bundle of both folders, PersistentData first.
+
+BUNDLE_ROOTS = ('PersistentData/Bundles', 'StreamingAssets/AB/Windows')   # the hot-update copy first
+LIST_FILE = 'PersistentData/Bundles/hot_update_list.json'
+_HASHED = re.compile(r'^(.*)\.[0-9a-f]{6}\.ab$')
+_LISTS = {}
+
+
+def plain_bundle_name(rel):
+    """'battle/prefabs/effects/caledo.e68f03.ab' → 'battle/prefabs/effects/caledo.ab' (a name without a hash as it is)."""
+    m = _HASHED.match(rel)
+    return m.group(1) + '.ab' if m else rel
+
+
+def client_root(path):
+    """The Arknights_Data folder of `path`: the folder itself, or the one above a bundle folder given in its place
+    (…/PersistentData/Bundles, …/StreamingAssets/AB/Windows, as some tools' --game takes)."""
+    p = Path(path)
+    for sub in BUNDLE_ROOTS:
+        n = len(Path(sub).parts)
+        if p.parts[-n:] == Path(sub).parts:
+            return p.parents[n - 1]
+    return p
+
+
+def _current(client):
+    """{plain name: listed name} of a client's current bundles, or None for a client without the list."""
+    key = str(client_root(client))
+    if key not in _LISTS:
+        f = Path(key) / LIST_FILE
+        if not f.is_file():   # a bundle folder given by itself (macOS …/Documents/Bundles) keeps its list at the top
+            f = Path(key) / Path(LIST_FILE).name
+        if not f.is_file():
+            _LISTS[key] = None
+        else:
+            names = [a['name'] for a in json.loads(f.read_text(encoding='utf-8')).get('abInfos') or []]
+            _LISTS[key] = {plain_bundle_name(n): n for n in names if n.endswith(('.ab', '.bin'))}
+    return _LISTS[key]
+
+
+def _roots(c):
+    """The bundle folders of an Arknights_Data folder; a folder that has neither is taken as a bundle folder itself."""
+    return [c / d for d in BUNDLE_ROOTS if (c / d).is_dir()] or [c]
+
+
+def bundle_copies(client, rel):
+    """Every file of the current bundle `rel` (a plain name) in a client, the PersistentData copy first ([] without it)."""
+    c = client_root(client)
+    cur = _current(c)
+    name = rel if cur is None else cur.get(plain_bundle_name(rel))
+    if name is None:
+        return []
+    return [p for p in (r / name for r in _roots(c)) if p.is_file()]
+
+
+def bundle(client, rel):
+    """The file of the current bundle `rel` (a plain name) in a client — the PersistentData copy first — or None."""
+    return next(iter(bundle_copies(client, rel)), None)
+
+
+def _matches(rel, pattern):
+    from fnmatch import fnmatchcase
+    a, b = rel.split('/'), pattern.split('/')
+    return len(a) == len(b) and all(fnmatchcase(x, y) for x, y in zip(a, b))
+
+
+def bundle_glob(client, pattern, copies=False, root_order=False):
+    """[(plain name, file)] of the current bundles whose plain name matches the glob `pattern` ('charpack/*.ab',
+    'battle/enm_pfb*.ab'; `*` stays within a folder), sorted by name; the PersistentData copy, or with `copies` every copy
+    (the PersistentData one first). `root_order`: the bundles whose first copy is in PersistentData first, then the
+    StreamingAssets-only ones (each by name) — the order of a walk over one folder after the other."""
+    out = _bundle_glob(client_root(client), pattern, copies)
+    if root_order:
+        roots = _roots(client_root(client))
+        first = {}
+        for n, f in out:
+            first.setdefault(n, next((i for i, r in enumerate(roots) if f.is_relative_to(r)), len(roots)))
+        out.sort(key=lambda x: (first[x[0]], x[0]))   # stable: a name's copies keep their order
+    return out
+
+
+def _bundle_glob(c, pattern, copies):
+    cur = _current(c)
+    if cur is None:
+        found = {}
+        for r in _roots(c):
+            for f in sorted(r.glob(pattern)):
+                if f.is_file():
+                    found.setdefault(f.relative_to(r).as_posix(), []).append(f)
+        names = sorted(found)
+        return [(n, f) for n in names for f in (found[n] if copies else found[n][:1])]
+    out = []
+    for n in sorted(k for k in cur if _matches(k, pattern)):
+        files = bundle_copies(c, n)
+        out += [(n, f) for f in (files if copies else files[:1])]
+    return out
+
+
+def bundle_files(client, pattern):
+    """{plain name: file} of the current bundles matching `pattern`, the PersistentData copy winning, in the order of a
+    dict filled from StreamingAssets and then PersistentData: the names StreamingAssets has, then the PersistentData-only
+    ones (each by name)."""
+    copies = {}
+    for rel, f in bundle_glob(client, pattern, copies=True):
+        copies.setdefault(rel, []).append(f)
+    sa = _roots(client_root(client))[-1]
+    in_sa = [r for r, fs in copies.items() if any(f.is_relative_to(sa) for f in fs)]
+    return {r: copies[r][0] for r in in_sa + [r for r in copies if r not in in_sa]}
+
+
+def is_current_bundle(client, path):
+    """Whether a file under a client's bundle folders is a current bundle (the list names it; True for a client without
+    the list): a walker over the folders skips the others."""
+    c = client_root(client)
+    cur = _current(c)
+    if cur is None:
+        return True
+    p = Path(path)
+    for r in _roots(c):
+        try:
+            rel = p.relative_to(r).as_posix()
+        except ValueError:
+            continue
+        return cur.get(plain_bundle_name(rel)) == rel
+    return True
 
 
 def enemy_keys(season_new=False):

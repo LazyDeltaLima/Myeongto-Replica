@@ -33,7 +33,6 @@ Without --id: every operator char_modes.py covers + the summons of data/tokens.j
 private fan use only.
 """
 import argparse
-import glob
 import json
 import re
 import sys
@@ -42,19 +41,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from char_modes import load_tree, pool_char_ids, char_skill_prefabs, skills_tree  # noqa: E402
-from client_path import client_data  # noqa: E402
+from client_path import bundle, bundle_copies, bundle_glob, client_data  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tools/assets/local-char-audio.json'
 PROJ_KEYS = ('_projectileKey', '_duoProjectileKey', '_subProjectileKey', '_childProjectileKey')
-
-
-def bundle(client, rel):
-    """The newer copy of a bundle: PersistentData first."""
-    for base in (Path(client) / 'PersistentData/Bundles', Path(client) / 'StreamingAssets/AB/Windows'):
-        if (base / rel).exists():
-            return base / rel
-    return None
 
 
 def proj_keys(o, out):
@@ -81,10 +72,7 @@ class Projectiles:
     def __init__(self, client):
         self.sub = {}
         for rel in ('battle/prefabs/[uc]projectiles.ab',):
-            for base in (Path(client) / 'PersistentData/Bundles', Path(client) / 'StreamingAssets/AB/Windows'):
-                f = base / rel
-                if not f.exists():
-                    continue
+            for f in bundle_copies(client, rel):
                 seen = set()
                 for gp, d, _ in load_tree(str(f))[0]:
                     root = gp.split('/')[0]
@@ -312,7 +300,7 @@ def main():
     if toks:
         want = set(toks)
         for base in (Path(a.client) / 'PersistentData/Bundles', Path(a.client) / 'StreamingAssets/AB/Windows'):
-            for f in sorted(glob.glob(str(base / 'pkgrps/btl_pfb_tokens_*.ab'))):
+            for f in [str(f) for _n, f in bundle_glob(a.client, 'pkgrps/btl_pfb_tokens_*.ab', copies=True) if f.is_relative_to(base)]:
                 try:
                     tree = load_tree(f)[0]
                 except Exception as err:
@@ -342,7 +330,7 @@ def main():
     if eids:
         roots = {}
         for base in (Path(a.client) / 'StreamingAssets/AB/Windows', Path(a.client) / 'PersistentData/Bundles'):
-            for f in sorted(glob.glob(str(base / 'battle/enm_pfb*.ab'))):
+            for f in [str(f) for _n, f in bundle_glob(a.client, 'battle/enm_pfb*.ab', copies=True) if f.is_relative_to(base)]:
                 try:
                     tree = load_tree(f)[0]
                 except Exception as err:

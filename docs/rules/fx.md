@@ -1765,6 +1765,22 @@
   S3 簇火 꼬리 98·타격 16회. 페이지·콘솔 오류 0. [화면 미확인: 아군 쪽(토스카 S3 효과 이동·다녀간 표시·재능 1 치유·다른 아군에게 닿는 S2) — 아레나는
   오퍼레이터 하나; 실제 판의 위치·크기]
 
+### CN 번들 이름 해시 — 번들을 이름으로 찾는 곳은 하나 (2026-12-02, 공식 클라에서 확인)
+- 26-11-27 CN 클라부터 번들 이름에 6자리 해시가 붙는다(`battle/prefabs/effects/caledo.e68f03.ab`, `charpack/char_4169_caledo.f57596.ab`,
+  `[uc]skills`·`[uc]projectiles`·`config/buff_template_holder`도 — 목록 16,023개 중 9,801개). 지금 번들 목록은
+  `PersistentData/Bundles/hot_update_list.json`의 `abInfos[].name`이고, 목록에 없는 파일이 남는다: `PersistentData`에 해시 없는 옛 사본 166개,
+  `StreamingAssets`에 옛 해시 63개. EN 클라는 아직 해시가 없고 목록 밖 파일도 없다(2026-12-02 두 클라를 다 훑음).
+- 추출 도구는 번들을 해시 없는 이름으로 부르고, 어느 파일인지는 `tools/local-extract/client_path.py`의 `bundle`·`bundle_copies`·`bundle_glob`·
+  `bundle_files`만 정한다: 목록의 이름이나 그 이름에서 해시를 뺀 것으로 찾고, 같은 이름이 두 폴더에 있으면 `PersistentData`(핫업데이트) 먼저,
+  목록에 없는 파일은 읽지 않는다(목록이 없는 옛 설치는 전처럼 두 폴더 전부). CAB 색인(`fx_extract.py build_cab_index`, `scene_extract.py`)도
+  목록 밖 파일을 건너뛴다(`is_current_bundle`). 도구의 `--game`·`--client`에 번들 폴더(`…/StreamingAssets/AB/Windows`)를 줘도 그 위의
+  `Arknights_Data`로 두 폴더를 다 본다(`client_root`).
+- 고치기 전에는 실제 CN 경로로 CN 단계가 비거나(`add_operator.py` 「No client has the charpack」, CN 추출 JSON 골든 4/12) 낡은 사본을 읽었다.
+  고친 뒤 실제 CN 경로로 CN 추출 JSON 골든 12/12, EN 36/36, `add_operator.py --id char_4169_caledo --dry-run`이 charpack·effects `cn`.
+  해시 없는 이름을 덧붙인 링크 폴더(연구 노트의 우회)는 이제 필요 없다.
+- 재발 방지: 원인 제거 — 번들 이름을 파일로 바꾸는 곳은 `client_path.py` 하나; 다른 도구가 번들 폴더 경로에 이름을 직접 붙이면
+  `test/local-extract.test.js` 「client_path.py bundles by name」이 실패한다.
+
 ### 투사체 꼬리 끝내기 — 착탄 뒤 늦게 사라짐 (2026-10-11, 사용자 제보 「언더플로우·애쉬락 투사체가 적에 닿은 뒤 늦게 사라짐」)
 - 원인: 날아가는 공식 꼬리(투사체의 `_mainEffect`, 위 「투사체 꼬리」)가 도착하면 `fxgame.js stepTrails`가 `stop()`(방출만 멈춤)만 하고, 인스턴스는 남은 입자가
   다 죽을 때까지 그 자리에 남았다. 언더플로우 평타 `udflow_attack_01_trail_01`의 탄 `bullet`은 수명 5초·반복·1개짜리 입자라 대상 위에 최대 5초,

@@ -64,7 +64,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from char_modes import load_tree  # noqa: E402
-from client_path import client_data, clients, earlier, enemy_keys  # noqa: E402
+from client_path import bundle_files, client_data, clients, earlier, enemy_keys  # noqa: E402
 from attack_timing import mode_paths, num  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -82,11 +82,8 @@ def enum(names, v):
 
 
 def bundles(C, pattern):
-    files = {}
-    for base in (C / 'StreamingAssets/AB/Windows', C / 'PersistentData/Bundles'):
-        for f in sorted(base.glob(pattern)):
-            files[str(f.relative_to(base))] = f   # PersistentData (the newer bundle) wins
-    return files
+    """{plain name: file} of the current bundles (client_path.bundle_files: PersistentData — the newer bundle — wins)."""
+    return bundle_files(C, pattern)
 
 
 def movement(d):

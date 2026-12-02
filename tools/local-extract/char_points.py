@@ -45,7 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tools/assets/local-char-points.json'
 FX_OUT = ROOT / 'public/assets/local/fx/points.json'
-from client_path import client_data  # noqa: E402
+from client_path import BUNDLE_ROOTS, bundle, bundle_glob, client_data  # noqa: E402
 DEFAULT_CLIENT = client_data()  # SP_CLIENT / .env / .client (client_path.py); --client overrides
 
 
@@ -67,7 +67,6 @@ def token_ids():
 # the skin models this server lists (skin_extract.py) and where their points go (git-ignored beside points.json)
 SKINS = ROOT / 'public/assets/local/spine/skin/skins.json'
 SKIN_FX_OUT = ROOT / 'public/assets/local/fx/skin/skin-points.json'
-SKIN_BUNDLE_DIRS = ('PersistentData/Bundles', 'StreamingAssets/AB/Windows')   # the hot-update copy first
 
 
 def skin_list(path=SKINS):
@@ -92,8 +91,7 @@ def skin_prefabs(skins, games, owners=None, log=print):
             by_owner.setdefault((e['owner'], e['client']), []).append((key, e))
     for (owner, client), rows in sorted(by_owner.items()):
         game = games.get(client)
-        f = next((Path(game) / d / 'skinpack' / f'{owner}.ab' for d in SKIN_BUNDLE_DIRS
-                  if game and (Path(game) / d / 'skinpack' / f'{owner}.ab').is_file()), None)
+        f = bundle(game, f'skinpack/{owner}.ab') if game else None   # the hot-update copy first
         if f is None:
             raise SystemExit(f'skin_prefabs: no {client} skinpack/{owner}.ab for {", ".join(k for k, _ in rows)} '
                              '(re-run skin_extract.py after a client update)')
@@ -113,9 +111,9 @@ def token_files(client, ids):
     import aklz4  # noqa: F401
     import UnityPy
     out, want = {}, set(ids)
-    for d in ('PersistentData/Bundles/pkgrps', 'StreamingAssets/AB/Windows/pkgrps'):
-        p = Path(client) / d
-        for f in sorted(p.glob('btl_pfb_tokens_*.ab')) if p.is_dir() else []:
+    packs = bundle_glob(client, 'pkgrps/btl_pfb_tokens_*.ab', copies=True)
+    for d in BUNDLE_ROOTS:
+        for f in [f for _n, f in packs if f.is_relative_to(Path(client) / d)]:
             for o in UnityPy.load(str(f)).objects:
                 if o.type.name == 'GameObject':
                     n = o.read().m_Name
@@ -130,11 +128,8 @@ def char_ids(client):
     """Operators to read: the fx bundles' codenames matched to chararts files, plus the pool."""
     from char_modes import pool_char_ids
     files = {}
-    for d in ('PersistentData/Bundles/chararts', 'StreamingAssets/AB/Windows/chararts'):
-        p = Path(client) / d
-        if p.is_dir():
-            for f in p.glob('char_*.ab'):
-                files.setdefault(f.stem, f)
+    for n, f in bundle_glob(client, 'chararts/char_*.ab'):
+        files.setdefault(Path(n).stem, f)
     ids = set(pool_char_ids())
     # every unit of data/backups.json too: the 预备干员 are fought with but are no chess of the pool (tools/build-data.mjs
     # opHitAt stops without their points)

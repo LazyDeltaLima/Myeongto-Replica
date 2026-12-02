@@ -15,9 +15,9 @@ class `Torappu.BuffData` declares them (NAMES). The CN client's class has more f
 Nothing is written; the rows are (c) Hypergryph and stay in memory. Needs UnityPy + lz4 (requirements.txt).
 """
 import struct
-from pathlib import Path
 
-BASES = ('PersistentData/Bundles', 'StreamingAssets/AB/Windows')   # first wins (hot update)
+from client_path import bundle_glob
+
 NAMES = ['attributes', 'buffKey', 'loadFromDB', 'isDurableBuff', 'isDamageMissable', 'isSilenceable', 'isStunnable',
          'isFreezable', 'isLevitatable', 'statusResistable', 'templateKey', 'disableOverride', 'overrideKey', 'overrideType',
          'maxStackCnt', 'refreshRemainingTimeWhenStackMax', 'clearAllStackCntWhenTimeUp', 'maxValidStackCnt',
@@ -37,20 +37,19 @@ def table_bytes(client):
     """The buff table's bytes of an Arknights_Data folder (the hot-update copy first), or None."""
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
-    for d in BASES:
-        for f in sorted((Path(client) / d / 'anon').glob('*.bin')):
-            try:
-                env = UnityPy.load(str(f))
-            except Exception:   # an anonymous bundle this UnityPy cannot open holds no table
-                continue
-            for path, o in env.container.items():
-                name = path.rsplit('/', 1)[-1]
-                if path.startswith('dyn/gamedata/') and name.startswith('buff_table') and name.endswith('.bytes'):
-                    t = o.read()
-                    data = getattr(t, 'm_Script', None)
-                    if isinstance(data, str):
-                        data = data.encode('utf-8', 'surrogateescape')
-                    return bytes(data)
+    for _n, f in bundle_glob(client, 'anon/*.bin', root_order=True):
+        try:
+            env = UnityPy.load(str(f))
+        except Exception:   # an anonymous bundle this UnityPy cannot open holds no table
+            continue
+        for path, o in env.container.items():
+            name = path.rsplit('/', 1)[-1]
+            if path.startswith('dyn/gamedata/') and name.startswith('buff_table') and name.endswith('.bytes'):
+                t = o.read()
+                data = getattr(t, 'm_Script', None)
+                if isinstance(data, str):
+                    data = data.encode('utf-8', 'surrogateescape')
+                return bytes(data)
     return None
 
 

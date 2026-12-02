@@ -28,7 +28,7 @@ import UnityPy  # noqa: E402
 import extract  # noqa: E402  (merge_manifest)
 
 ROOT = Path(__file__).resolve().parents[2]
-from client_path import client_data  # noqa: E402
+from client_path import bundle, client_data  # noqa: E402
 DEFAULT_GAME = client_data()  # SP_CLIENT / .env / .client (client_path.py); --game overrides
 SUB = 'board/fx'
 # (bundle under PersistentData/Bundles or StreamingAssets/AB/Windows, material, texture slots to export)
@@ -40,11 +40,10 @@ WANT = [
 
 
 def bundle_path(game, rel):
-    for base in ('PersistentData/Bundles', 'StreamingAssets/AB/Windows'):
-        p = Path(game) / base / rel
-        if p.exists():
-            return p
-    raise FileNotFoundError(rel)
+    p = bundle(game, rel)   # client_path.bundle: a hashed CN name, the hot-update copy first
+    if p is None:
+        raise FileNotFoundError(rel)
+    return p
 
 
 def load_with_deps(path, game, cab):

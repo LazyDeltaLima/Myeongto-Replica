@@ -31,8 +31,9 @@ by its `illust_<charId>_1` frame. The entry says `elite: 2 | 1`. A body whose bu
 Every art is cropped to the card's window (card_crop): the part of the frame the card can show, its `frame` the crop's
 own place in frame units — the card (ui/detailArt.js) draws it the same, and both copies keep only the pixels it shows.
 
-Usage (from the repo root; --game = the folder holding chararts/, e.g. the EN client's PersistentData/Bundles):
-  .venv-extract/bin/python tools/local-extract/chararts_extract.py --game <Bundles> [--id char_…]… [--max 1024] [--quality 85]
+Usage (from the repo root; --game = the client's Arknights_Data folder or one of its bundle folders — client_path.bundle
+finds chararts/<charId>.ab, a hashed CN name and the hot-update copy first):
+  .venv-extract/bin/python tools/local-extract/chararts_extract.py [--game <Arknights_Data>] [--id char_…]… [--max 1024] [--quality 85]
 Everything is (c) Hypergryph; for private, non-commercial fan use only.
 """
 import argparse
@@ -44,8 +45,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import extract  # noqa: E402  (merge_manifest)
 
 ROOT = Path(__file__).resolve().parents[2]
-from client_path import client_data  # noqa: E402
-DEFAULT_GAME = client_data('PersistentData', 'Bundles')  # SP_CLIENT / .env / .client (client_path.py); --game overrides
+from client_path import bundle, client_data  # noqa: E402
+DEFAULT_GAME = client_data()  # SP_CLIENT / .env / .client (client_path.py); --game overrides
 SUB = 'chararts'
 FULL = 'full'  # the folder of the original-resolution copies, beside the 1024 ones
 # The card's window onto the client frame, in rem (css/theme.css: 1rem = min(vw / 19.2, vh / 10.8), 100 px at 1920×1080):
@@ -288,7 +289,7 @@ def export_art(ab, cid, out_dir, max_side, quality, log, elite=2):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--game', default=DEFAULT_GAME, help='folder holding chararts/<charId>.ab')
+    ap.add_argument('--game', default=DEFAULT_GAME, help='the Arknights_Data folder (or a bundle folder) holding chararts/<charId>.ab')
     ap.add_argument('--out', default=str(ROOT / 'public/assets/local'))
     ap.add_argument('--manifest', default=str(ROOT / 'data/local-assets.json'))
     ap.add_argument('--id', action='append', default=[], help='charId (default: every charId of chess.json and the 선발 picks of backups.json, tokens with art)')
@@ -296,13 +297,12 @@ def main():
     ap.add_argument('--quality', type=int, default=85)
     ap.add_argument('--elite', type=int, default=2, choices=(1, 2), help='2: the E2 art by its own frame when the bundle has both')
     args = ap.parse_args()
-    game = Path(args.game) / 'chararts'
     out_dir = Path(args.out) / SUB
     out_dir.mkdir(parents=True, exist_ok=True)
     group, total = {}, 0
     for cid in args.id or wanted_ids(ROOT):
-        ab = game / f'{cid}.ab'
-        if not ab.exists():
+        ab = bundle(args.game, f'chararts/{cid}.ab')
+        if ab is None:
             if cid.startswith('char_'):
                 print(f'skip (no bundle) {cid}')
             continue

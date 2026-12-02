@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract import CANDIDATES, ROOT  # noqa: E402
+from client_path import bundle_glob  # noqa: E402
 
 STANDARD = 0.27
 
@@ -81,14 +82,14 @@ def main():
     ap.add_argument('--json', action='store_true', help='print {prefab: product} instead of the table')
     args = ap.parse_args()
     ab_root = Path(args.game) if args.game else next((p for p in CANDIDATES if p.exists()), None)
-    if not ab_root or not (ab_root / 'battle').exists():
+    if not ab_root or not bundle_glob(ab_root, 'battle/enm_pfb*.ab'):
         sys.exit('enemy_scales: no local client found (pass --game <AB root>)')
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     enemies = json.loads((ROOT / 'data' / 'enemies.json').read_text('utf8'))
     wanted = {e.get('spine') or k for k, e in enemies.items()}
     scales = {}
-    for f in sorted((ab_root / 'battle').glob('enm_pfb*.ab')):
+    for _n, f in bundle_glob(ab_root, 'battle/enm_pfb*.ab'):   # client_path: a hashed CN name, the hot-update copy first
         env = UnityPy.load(str(f))
         by_id = {o.path_id: o for o in env.objects}
         for name, obj in env.container.items():

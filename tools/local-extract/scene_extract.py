@@ -58,7 +58,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract import material_info, derive_normal_rg, derive_rough_from_gloss, _normal_z_table, _num, WEBP_OPTIONS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-from client_path import client_data, client_data_cn  # noqa: E402
+from client_path import bundle as client_bundle, bundle_glob, client_data, client_data_cn, is_current_bundle  # noqa: E402
 DEFAULT_CLIENT = client_data()  # SP_CLIENT / .env / .client (client_path.py); --client overrides
 # CAB → bundle index of the bundles a stage scene can depend on (scanned once, cached: --rebuild-index)
 INDEX_DIRS = [
@@ -102,6 +102,8 @@ def build_index(roots, cache):
         base = roots[root_key] / rel
         files = [base] if base.is_file() else sorted(base.rglob('*.ab')) if base.is_dir() else []
         for f in files:
+            if not is_current_bundle(roots['pd'].parent.parent, f):   # an older copy the client's list no longer names
+                continue
             try:
                 for cab in cab_names(f):
                     index.setdefault(cab, str(f))  # PersistentData (hot update) first: it overrides StreamingAssets
@@ -276,12 +278,13 @@ def loaded_cabs(env):
 def load_stage_env(roots, index, stage):
     import UnityPy
     act = stage.split('_')[0]
-    base = roots['pd'] / SCENE_DIR / act / f'level_{stage}'
-    scene = base / f'level_{stage}.ab'
-    if not scene.exists():
+    game, base = roots['pd'].parent.parent, f'{SCENE_DIR}/{act}/level_{stage}'
+    scene = client_bundle(game, f'{base}/level_{stage}.ab')
+    if scene is None:
         return None, None
-    files = [scene, base / f'level_{stage}' / 'lightingdata.ab', base / f'level_{stage}_lighting_settings.ab']
-    env = UnityPy.load(*[str(f) for f in files if f.exists()])
+    files = [scene, *[f for f in (client_bundle(game, f'{base}/level_{stage}/lightingdata.ab'),
+                                  client_bundle(game, f'{base}/level_{stage}_lighting_settings.ab')) if f]]
+    env = UnityPy.load(*[str(f) for f in files])
     loaded = {str(f) for f in files}
     missing = set()
     for _ in range(4):  # externals of externals (theme → shaders)
@@ -1076,7 +1079,7 @@ def export_devices(roots, index, out_root, manifest, written, keys=DEVICE_KEYS):
     out_tex = out_root / 'scene' / 'tex'
     out_tex.mkdir(parents=True, exist_ok=True)
     found = {}
-    for pack in sorted(roots['pd'].glob(DEVICE_PACKS)):
+    for _n, pack in bundle_glob(roots['pd'].parent.parent, DEVICE_PACKS, root_order=True):
         if len(found) == len(keys):
             break
         names = None
@@ -1445,8 +1448,9 @@ def main():
         return 2
     cache = Path(args.index or ROOT / '.cache' / ('scene-cab-index-cn.json' if is_cn else 'scene-cab-index.json'))
     index = build_index(roots, cache) if args.rebuild_index or not cache.exists() else json.loads(cache.read_text(encoding='utf-8'))
-    stages = args.stage or sorted(p.name[len('level_'):] for p in (roots['pd'] / SCENE_DIR).glob('act*autochess/level_*')
-                                  if p.is_dir() and STAGE_RE.match(p.name[len('level_'):]))
+    stages = args.stage or sorted(n.split('/')[-2][len('level_'):]
+                                  for n, _f in bundle_glob(roots['pd'].parent.parent, f'{SCENE_DIR}/act*autochess/level_*/level_*.ab')
+                                  if n.split('/')[-2] + '.ab' == n.split('/')[-1] and STAGE_RE.match(n.split('/')[-2][len('level_'):]))
     if args.devices:
         manifest, written = {}, {}
         ok = export_devices(roots, index, out_root, manifest, written)

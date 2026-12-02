@@ -81,7 +81,7 @@ from io import BytesIO
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from client_path import ROOT, ensure_extract_env, client_data, client_data_cn  # noqa: E402
+from client_path import ROOT, bundle, ensure_extract_env, client_data, client_data_cn  # noqa: E402
 
 # The hub of 规程 is `panel_act3autochess_on_entry` (the season running; the off-season panel is not used, maintainer
 # decision 2026-11-08): bkg_1 bkg_season_on, bkg_2 bg_season_on and bg_front bg_front_season_on, each centred in a
@@ -220,12 +220,8 @@ BACKDROP_WEBP = {'quality': 90, 'alpha_quality': 100, 'method': 6}
 
 
 def bundle_path(game, rel):
-    """The newest copy of a bundle: PersistentData/Bundles (hot update) first, then StreamingAssets/AB/Windows."""
-    for sub in ('PersistentData/Bundles', 'StreamingAssets/AB/Windows'):
-        p = Path(game) / sub / rel
-        if p.exists():
-            return p
-    return None
+    """The current file of a bundle (client_path.bundle: a hashed CN name, PersistentData/Bundles — the hot update — first)."""
+    return bundle(game, rel)
 
 
 def load(game, rel):

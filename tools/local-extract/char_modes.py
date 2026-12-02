@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tools/assets/local-char-modes.json'
 # the effect bindings for the game's effect layer (render/fxgame.js), beside the extracted effects (git-ignored like them)
 FX_OUT = ROOT / 'public/assets/local/fx/modes.json'
-from client_path import client_data  # noqa: E402
+from client_path import bundle, bundle_copies, client_data  # noqa: E402
 DEFAULT_CLIENT = client_data()  # SP_CLIENT / .env / .client (client_path.py); --client overrides
 
 
@@ -151,11 +151,7 @@ SKILL_MODE_NAME = re.compile(r'^S(?:k|kill)?\d')  # shared/skill-modes.js skillM
 
 def skill_bundle(client):
     """battle/prefabs/[uc]skills.ab of an Arknights_Data folder (the hot-update copy under PersistentData first), or None."""
-    for d in ('PersistentData/Bundles', 'StreamingAssets/AB/Windows'):
-        path = Path(client) / d / 'battle/prefabs/[uc]skills.ab'
-        if path.exists():
-            return path
-    return None
+    return bundle(client, 'battle/prefabs/[uc]skills.ab')
 
 
 def skills_tree(client):
@@ -196,10 +192,7 @@ def buff_templates(client):
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     out = {}
-    for f in (Path(client) / 'PersistentData/Bundles/config/buff_template_holder.ab',
-              Path(client) / 'StreamingAssets/AB/Windows/config/buff_template_holder.ab'):
-        if not f.exists():
-            continue
+    for f in bundle_copies(client, 'config/buff_template_holder.ab'):
         for o in UnityPy.load(str(f)).objects:
             if o.type.name != 'MonoBehaviour':
                 continue
@@ -511,10 +504,7 @@ class Projectiles:
     `_effectKey` (made under the projectile's body, scaled to its range, ended at its stop)."""
     def __init__(self, client):
         self.roots = {}
-        for f in (Path(client) / 'PersistentData/Bundles/battle/prefabs/[uc]projectiles.ab',
-                  Path(client) / 'StreamingAssets/AB/Windows/battle/prefabs/[uc]projectiles.ab'):
-            if not f.exists():
-                continue
+        for f in bundle_copies(client, 'battle/prefabs/[uc]projectiles.ab'):
             seen = set()
             for gp, d, _ in load_tree(f, comp_index=True)[0]:
                 root = gp.split('/')[0]
@@ -1854,8 +1844,6 @@ def main():
     ap.add_argument('--client', default=DEFAULT_CLIENT)
     ap.add_argument('--id', action='append', default=[])
     a = ap.parse_args()
-    # the hot-update copy first (PersistentData), as for the other bundles: a new CN operator's charpack is only there
-    packs = [Path(a.client) / d / 'charpack' for d in ('PersistentData/Bundles', 'StreamingAssets/AB/Windows')]
     ids = a.id or pool_char_ids()
     out = json.loads(OUT.read_text(encoding='utf-8')) if OUT.exists() else {}
     out.pop('$comment', None)
@@ -1871,7 +1859,7 @@ def main():
     sk_fx = skill_effects(stree, projectiles)
     durations = skill_durations()
     for cid in ids:
-        f = next((p / f'{cid}.ab' for p in packs if (p / f'{cid}.ab').exists()), None)
+        f = bundle(a.client, f'charpack/{cid}.ab')   # the hot-update copy first: a new CN operator's charpack is only there
         if f is None:
             missing.append(cid)
             continue

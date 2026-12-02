@@ -75,7 +75,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import aklz4  # noqa: F401,E402  (registers the client's LZ4 variant with UnityPy)
 import UnityPy  # noqa: E402
 
-from client_path import ROOT, client_data  # noqa: E402
+from client_path import ROOT, bundle, client_data  # noqa: E402
 import ui_layout  # noqa: E402
 DEFAULT_CLIENT = client_data('PersistentData', 'Bundles')  # SP_CLIENT / .env / .client (client_path.py); --client overrides
 ALIGN = ['UpperLeft', 'UpperCenter', 'UpperRight', 'MiddleLeft', 'MiddleCenter', 'MiddleRight', 'LowerLeft', 'LowerCenter', 'LowerRight']
@@ -83,7 +83,12 @@ IMAGE_TYPE = ['Simple', 'Sliced', 'Tiled', 'Filled']
 
 
 def bundle_path(p, client):
-    return p if os.path.exists(p) else os.path.join(client, p)
+    """A bundle file given as a path, or a bundle name in the client (client_path.bundle: both bundle folders, a hashed CN
+    name, the hot-update copy first; `client` its Arknights_Data or a bundle folder)."""
+    if os.path.exists(p):
+        return p
+    f = bundle(client, p)
+    return str(f) if f else os.path.join(client, p)
 
 
 def v2(v):
@@ -462,7 +467,7 @@ def cmd_sprites(a):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    p.add_argument('--client', default=DEFAULT_CLIENT, help='the client Bundles folder')
+    p.add_argument('--client', default=DEFAULT_CLIENT, help='the client (its Arknights_Data or a Bundles folder)')
     sub = p.add_subparsers(dest='cmd', required=True)
     q = sub.add_parser('prefab')
     q.add_argument('bundle')

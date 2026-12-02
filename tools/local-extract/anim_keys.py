@@ -49,25 +49,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from client_path import client_data  # noqa: E402
+from client_path import bundle, client_data  # noqa: E402
 from char_modes import load_tree, char_skill_prefabs, skills_tree, skill_switch_modes, pool_char_ids  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / '.cache/anim-keys.json'
 # the buff templates (public datasets, en_US first: tools/build-data.mjs), for the modes a skill switches to by facing
 TEMPLATE_DATA = [ROOT / '.cache/gamedata-en/battle/buff_template_data.json', ROOT / '.cache/gamedata/battle/buff_template_data.json']
-BASES = ('PersistentData/Bundles', 'StreamingAssets/AB/Windows')   # first wins (hot update)
 # AbstractAnimatedAbility field → output key
 KEYS = {'_animKey': 'key', '_endAnimKey': 'end', '_downAnimKey': 'down', '_downEndAnimKey': 'downEnd', '_upAnimKey': 'up',
         '_upEndAnimKey': 'upEnd', '_chargeAnimKey': 'charge'}
-
-
-def bundle(game, rel):
-    for b in BASES:
-        p = Path(game) / b / rel
-        if p.exists():
-            return p
-    return None
 
 
 def s(v):

@@ -8,7 +8,7 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import os from 'node:os';
@@ -741,23 +741,71 @@ except Exception:
   });
 });
 
-describe('add_operator.py card art', { skip: !PY && 'no python3' }, () => {
-  test('art_roots: each operator from the bundle root that holds its file, though the hot-update copy has a chararts folder too', () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), 'art-roots-'));
+describe('client_path.py bundles by name', { skip: !PY && 'no python3' }, () => {
+  // The CN client names its bundles with a hash since 26-11-27 (caledo.e68f03.ab, hot_update_list.json abInfos[].name) and
+  // leaves plain-named copies of older bundles in PersistentData; the tools name a bundle by its plain name and
+  // client_path.bundle decides the file (docs/rules/fx.md 「CN 번들 이름 해시」).
+  function run(dir, code) {
+    const src = `import sys, json; sys.path.insert(0, ${JSON.stringify(TOOL)})\nimport client_path as c\nD = ${JSON.stringify(dir)}\n${code}`;
+    const r = spawnSync(PY, ['-c', src], { encoding: 'utf8', env: ENV });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  }
+  function client(list) {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'bundles-'));
+    const pd = path.join(dir, 'PersistentData/Bundles'), sa = path.join(dir, 'StreamingAssets/AB/Windows');
+    for (const [root, rel] of [[sa, 'charpack/char_1_a.abc123.ab'], [pd, 'charpack/char_1_a.ab'], [pd, 'chararts/char_2_b.ab'],
+      [sa, 'chararts/char_2_b.ab'], [sa, 'battle/prefabs/effects/x.def456.ab'], [sa, 'anon/q.bin']]) {
+      mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      writeFileSync(path.join(root, rel), '');
+    }
+    if (list) writeFileSync(path.join(pd, 'hot_update_list.json'), JSON.stringify({ abInfos: list.map((name) => ({ name })) }));
+    return dir;
+  }
+  const LIST = ['charpack/char_1_a.abc123.ab', 'chararts/char_2_b.ab', 'battle/prefabs/effects/x.def456.ab', 'anon/q.bin', 'x.idx'];
+  const REL = (dir) => `lambda p: None if p is None else str(p.relative_to(${JSON.stringify(dir)}))`;
+
+  test('a plain name is the current hashed file; a copy the list does not name is never read', () => {
+    const dir = client(LIST);
     try {
-      const hot = path.join(dir, 'PersistentData/Bundles/chararts'), base = path.join(dir, 'StreamingAssets/AB/Windows/chararts');
-      mkdirSync(hot, { recursive: true });
-      mkdirSync(base, { recursive: true });
-      writeFileSync(path.join(hot, 'char_1_a.ab'), '');
-      writeFileSync(path.join(base, 'char_1_a.ab'), '');
-      writeFileSync(path.join(base, 'char_2_b.ab'), '');
-      const src = `import sys, json; sys.path.insert(0, ${JSON.stringify(TOOL)}); import add_operator as a; print(json.dumps({str(k): v for k, v in a.art_roots(${JSON.stringify(dir)}, ['char_1_a', 'char_2_b', 'char_3_none']).items()}))`;
-      const r = spawnSync(PY, ['-c', src], { encoding: 'utf8', env: ENV });
-      assert.equal(r.status, 0, r.stderr);
-      assert.deepEqual(JSON.parse(r.stdout), {
-        [path.join(dir, 'PersistentData/Bundles')]: ['char_1_a'],
-        [path.join(dir, 'StreamingAssets/AB/Windows')]: ['char_2_b'],
+      const r = run(dir, `R = ${REL(dir)}
+print(json.dumps({
+  'plain': R(c.bundle(D, 'charpack/char_1_a.ab')), 'hashed': R(c.bundle(D, 'charpack/char_1_a.abc123.ab')),
+  'copies': [R(p) for p in c.bundle_copies(D, 'chararts/char_2_b.ab')],
+  'fromBundleFolder': R(c.bundle(D + '/StreamingAssets/AB/Windows', 'chararts/char_2_b.ab')),
+  'glob': [[n, R(p)] for n, p in c.bundle_glob(D, 'charpack/*.ab')], 'bin': [n for n, _ in c.bundle_glob(D, 'anon/*.bin')],
+  'effects': [n for n, _ in c.bundle_glob(D, 'battle/prefabs/effects/*.ab')], 'gone': R(c.bundle(D, 'charpack/char_9_z.ab')),
+  'stale': c.is_current_bundle(D, D + '/PersistentData/Bundles/charpack/char_1_a.ab'),
+  'current': c.is_current_bundle(D, D + '/StreamingAssets/AB/Windows/charpack/char_1_a.abc123.ab'),
+  'files': list(c.bundle_files(D, 'chararts/*.ab')),
+}))`);
+      assert.deepEqual(r, {
+        plain: 'StreamingAssets/AB/Windows/charpack/char_1_a.abc123.ab', hashed: 'StreamingAssets/AB/Windows/charpack/char_1_a.abc123.ab',
+        copies: ['PersistentData/Bundles/chararts/char_2_b.ab', 'StreamingAssets/AB/Windows/chararts/char_2_b.ab'],
+        fromBundleFolder: 'PersistentData/Bundles/chararts/char_2_b.ab',
+        glob: [['charpack/char_1_a.ab', 'StreamingAssets/AB/Windows/charpack/char_1_a.abc123.ab']], bin: ['anon/q.bin'],
+        effects: ['battle/prefabs/effects/x.ab'], gone: null, stale: false, current: true, files: ['chararts/char_2_b.ab'],
       });
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  test('a client without the list is read as before: every bundle of both folders, PersistentData first', () => {
+    const dir = client(null);
+    try {
+      const r = run(dir, `R = ${REL(dir)}
+print(json.dumps({'plain': R(c.bundle(D, 'charpack/char_1_a.ab')), 'glob': [n for n, _ in c.bundle_glob(D, 'charpack/*.ab')],
+  'stale': c.is_current_bundle(D, D + '/PersistentData/Bundles/charpack/char_1_a.ab')}))`);
+      assert.deepEqual(r, { plain: 'PersistentData/Bundles/charpack/char_1_a.ab', glob: ['charpack/char_1_a.ab', 'charpack/char_1_a.abc123.ab'], stale: true });
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  test('no other tool joins a bundle folder with a bundle name itself (it would miss the hashed CN names)', () => {
+    const bad = [];
+    for (const f of readdirSync(TOOL).filter((n) => n.endsWith('.py') && n !== 'client_path.py')) {
+      readFileSync(path.join(TOOL, f), 'utf8').split('\n').forEach((line, i) => {
+        if (/['"](PersistentData\/Bundles|StreamingAssets\/AB\/Windows)\/[A-Za-z[]/.test(line)) bad.push(`${f}:${i + 1}: ${line.trim()}`);
+      });
+    }
+    assert.deepEqual(bad, [], 'look the bundle up with client_path.bundle / bundle_glob (docs/rules/fx.md 「CN 번들 이름 해시」)');
   });
 });

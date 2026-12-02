@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'public/assets/local/fx/places.json'
-from client_path import client_data  # noqa: E402
+from client_path import BUNDLE_ROOTS, bundle, bundle_glob, client_data  # noqa: E402
 from char_points import token_files  # noqa: E402
 DEFAULT_CLIENT = client_data()
 
@@ -60,9 +60,9 @@ def enemy_files(client, ids):
     import aklz4  # noqa: F401
     import UnityPy
     out, want = {}, set(ids)
-    for d in ('PersistentData/Bundles/battle', 'StreamingAssets/AB/Windows/battle'):
-        p = Path(client) / d
-        for f in sorted(p.glob('enm_pfb*.ab')) if want - set(out) and p.is_dir() else []:
+    packs = bundle_glob(client, 'battle/enm_pfb*.ab', copies=True)
+    for d in BUNDLE_ROOTS:
+        for f in [f for _n, f in packs if f.is_relative_to(Path(client) / d)] if want - set(out) else []:
             objs = {o.path_id: o for o in UnityPy.load(str(f)).objects}
             for o in objs.values():
                 if o.type.name != 'Transform':
@@ -76,11 +76,7 @@ def enemy_files(client, ids):
 
 
 def bundle_file(client, sub, uid):
-    for d in ('PersistentData/Bundles', 'StreamingAssets/AB/Windows'):
-        p = Path(client) / d / sub / f'{uid}.ab'
-        if p.exists():
-            return p
-    return None
+    return bundle(client, f'{sub}/{uid}.ab')   # client_path.bundle: a hashed CN name, the hot-update copy first
 
 
 def trees(path):

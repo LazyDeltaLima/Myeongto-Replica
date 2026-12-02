@@ -50,7 +50,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from char_modes import load_tree, pool_char_ids  # noqa: E402
 from char_points import token_files  # noqa: E402
 from client_path import skin_keys  # noqa: E402
-from client_path import clients, earlier, enemy_keys, kept, kept_all  # noqa: E402
+from client_path import bundle, bundle_files, clients, earlier, enemy_keys, kept, kept_all  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tools/assets/local-attack-timing.json'
@@ -565,20 +565,12 @@ def all_char_ids():
 
 def charpack(client, cid):
     """charpack/<cid>.ab of an Arknights_Data folder (the hot-update copy first), or None."""
-    for d in ('PersistentData/Bundles', 'StreamingAssets/AB/Windows'):
-        f = Path(client) / d / f'charpack/{cid}.ab'
-        if f.exists():
-            return f
-    return None
+    return bundle(client, f'charpack/{cid}.ab')
 
 
 def enemy_bundles(client):
-    """{bundle name: path} of an Arknights_Data folder's enemy prefab bundles (PersistentData, the newer copy, wins)."""
-    files = {}
-    for base in (Path(client) / 'StreamingAssets/AB/Windows/battle', Path(client) / 'PersistentData/Bundles/battle'):
-        for f in sorted(base.glob('enm_pfb*.ab')):
-            files[f.name] = f
-    return files
+    """{bundle name (plain): path} of an Arknights_Data folder's enemy prefab bundles (PersistentData, the newer copy, wins)."""
+    return {rel.rsplit('/', 1)[-1]: f for rel, f in bundle_files(client, 'battle/enm_pfb*.ab').items()}
 
 
 def main():

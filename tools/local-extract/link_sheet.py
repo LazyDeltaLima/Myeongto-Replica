@@ -33,7 +33,6 @@ Usage (from the repo root; the CN client for an operator only it has, with its o
 Read-only: writes nothing but `--out`. Everything is (c) Hypergryph; private fan use only.
 """
 import argparse
-import glob
 import json
 import re
 import sys
@@ -42,7 +41,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from char_modes import load_tree, buff_templates  # noqa: E402
-from client_path import client_data  # noqa: E402
+from client_path import bundle, bundle_glob, client_data  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 AUDIO = ROOT / '.cache/gamedata/excel/audio_data.json'
@@ -50,18 +49,6 @@ SIGNAL_FIELDS = ('audioSignal', '_audioSignal', '_overrideAudioSignal')
 PROJ_FIELDS = ('_projectileKey', '_duoProjectileKey', '_subProjectileKey', '_childProjectileKey', '_additionalProjectile',
                '_extraProjectileKeys')
 EFFECT_FIELD = re.compile(r'(?i)effectkey$')
-
-
-def bases(client):
-    return [Path(client) / 'PersistentData/Bundles', Path(client) / 'StreamingAssets/AB/Windows']
-
-
-def bundle(client, rel):
-    """The newer copy of a bundle: PersistentData first."""
-    for b in bases(client):
-        if (b / rel).exists():
-            return b / rel
-    return None
 
 
 def word(code):
@@ -247,20 +234,15 @@ def collect(client, cid, codes, scripts, templates, events):
     f = bundle(client, f'chararts/{cid}.ab')
     if f and scripts.cab:
         nodes += clip_audio(f, scripts)
-    seen = set()
-    for b in bases(client):
-        for f in sorted(glob.glob(str(b / 'pkgrps/btl_pfb_tokens_*.ab'))):
-            name = Path(f).name
-            if name in seen:   # PersistentData first: the newer copy
-                continue
-            seen.add(name)
-            try:
-                n, p = tree_nodes(f, 'tokens', lambda r: r.startswith('token_') and named(r), scripts, extras)
-            except Exception as err:
-                print(f'[sheet] {name}: {err}', file=sys.stderr)
-                continue
-            nodes += n
-            paths |= p
+    for name, f in bundle_glob(client, 'pkgrps/btl_pfb_tokens_*.ab', root_order=True):   # PersistentData first
+        name = Path(name).name
+        try:
+            n, p = tree_nodes(str(f), 'tokens', lambda r: r.startswith('token_') and named(r), scripts, extras)
+        except Exception as err:
+            print(f'[sheet] {name}: {err}', file=sys.stderr)
+            continue
+        nodes += n
+        paths |= p
     for key, ev in templates.items():
         if not named(key):
             continue

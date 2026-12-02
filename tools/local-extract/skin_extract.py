@@ -71,6 +71,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from client_path import bundle_copies, bundle_glob  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SKIN_SUB = 'spine/skin'
@@ -78,7 +79,7 @@ INDEX = 'skins.json'
 TABLE = ROOT / '.cache/gamedata/excel/skin_table.json'
 # the source tools/build-data.mjs reads the official tables from (tools/gamedata-url.mjs, master)
 TABLE_URL = 'https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/skin_table.json'
-BUNDLE_DIRS = (('PersistentData', 'Bundles'), ('StreamingAssets', 'AB', 'Windows'))
+BUNDLE_DIRS = (('PersistentData', 'Bundles'), ('StreamingAssets', 'AB', 'Windows'))   # which file a bundle name is: client_path.bundle
 NAME_OK = re.compile(r'[A-Za-z0-9_.#]+')
 ART_FIELDS = ('avatar', 'portrait', 'illust')
 # the skin record's picture id → (the client's name → path map, the sprite packs that hold them)
@@ -252,9 +253,8 @@ def extract_owner(owner, rows, games, out_root, log):
     for gname, game in games:
         if not want:
             break
-        for sub_dir in BUNDLE_DIRS:
-            f = Path(game).joinpath(*sub_dir, 'skinpack', f'{owner}.ab')
-            if not want or not f.is_file():
+        for f in bundle_copies(game, f'skinpack/{owner}.ab'):
+            if not want:
                 continue
             try:
                 env = UnityPy.load(str(f))
@@ -332,9 +332,9 @@ class PictureIndex:
             for sub_dir in reversed(BUNDLE_DIRS):
                 base = Path(game).joinpath(*sub_dir)
                 for kind, (hub, pattern) in PIC_KINDS.items():
-                    if (base / hub).is_file():
-                        paths[kind].update(hub_paths(UnityPy.load(str(base / hub))))
-                    for b in sorted((base / 'spritepack').glob(pattern)):
+                    for h in [f for f in bundle_copies(game, hub) if f.is_relative_to(base)]:
+                        paths[kind].update(hub_paths(UnityPy.load(str(h))))
+                    for b in [f for _n, f in bundle_glob(game, f'spritepack/{pattern}', copies=True) if f.is_relative_to(base)]:
                         for c in UnityPy.load(str(b)).container:
                             packs[c.lower()] = b
             log(f'pictures {gname}: {len(paths["avatar"])} avatar / {len(paths["portrait"])} portrait names, {len(packs)} sprites')
@@ -431,9 +431,8 @@ def extract_pictures(owner, rows, games, index, out_root, log):
             got[r['key']][kind] = save_picture(img, out_root, picture_rel(owner, r['prefab'], kind, pid), kind)
     want = {r['pics']['illust'].lower(): r for r in rows if (r.get('pics') or {}).get('illust')}
     for gname, game in games:
-        for sub_dir in BUNDLE_DIRS:
-            f = Path(game).joinpath(*sub_dir, 'skinpack', f'{owner}.ab')
-            if not want or not f.is_file():
+        for f in bundle_copies(game, f'skinpack/{owner}.ab'):
+            if not want:
                 continue
             try:
                 env = UnityPy.load(str(f))

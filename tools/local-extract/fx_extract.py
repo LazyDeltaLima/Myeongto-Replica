@@ -47,10 +47,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fx_coverage import COMP_FIELDS, Coverage  # noqa: E402
+from client_path import BUNDLE_ROOTS, bundle, bundle_copies, bundle_glob, is_current_bundle  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'public' / 'assets' / 'local' / 'fx'
-BUNDLE_DIRS = ('PersistentData/Bundles', 'StreamingAssets/AB/Windows')  # PersistentData (hot updates) first
+BUNDLE_DIRS = BUNDLE_ROOTS  # PersistentData (hot updates) first; which file a bundle name is: client_path.bundle
 EQUIPS_PACK = 'battle/prefabs/[uc]equips.ab'   # the modules' BattleUniEquipSetting prefabs (module_effects, --equips)
 EQUIP_BUNDLE = 'uniequip'   # the shared module effects (battle/prefabs/effects/uniequip.ab)
 # skin / collab variants of a prefab (the remake draws the default skin only; keep in sync with render/fxmap.js isVariant)
@@ -279,11 +280,9 @@ def same_value(a, b):
 
 
 def bundle_path(game, rel):
-    for d in BUNDLE_DIRS:
-        p = Path(game) / d / rel
-        if p.exists():
-            return p
-    return None
+    """The current file of the bundle `rel` (its plain name; client_path.bundle — a hashed CN name, the hot-update copy
+    first), or None."""
+    return bundle(game, rel)
 
 
 def projectile_carriers(game):
@@ -293,10 +292,7 @@ def projectile_carriers(game):
     `_rotateToTarget` (BasicMovement.RotateToCertainDirection); a root without a movement keeps it as it is."""
     from char_modes import load_tree
     out, seen = {}, set()
-    for d in BUNDLE_DIRS:
-        f = Path(game) / d / 'battle/prefabs/[uc]projectiles.ab'
-        if not f.exists():
-            continue
+    for f in bundle_copies(game, 'battle/prefabs/[uc]projectiles.ab'):
         per = {}
         for gp, t, _ in load_tree(f)[0]:
             per.setdefault(gp.split('/')[0], []).append(t)
@@ -328,6 +324,10 @@ def build_cab_index(game, out):
                 if not f.endswith(('.ab', '.bin')):
                     continue
                 p = Path(dp) / f
+                # (2026-12-02) only the client's current bundles: the CN client keeps plain-named copies of older
+                # bundles beside the current hashed ones, and a CAB of such a copy would load the old data
+                if not is_current_bundle(game, p):
+                    continue
                 try:
                     bf = BundleFile(EndianBinaryReader(p.read_bytes()), None, name=str(p))
                 except Exception:
@@ -3941,14 +3941,15 @@ def prefab_names(game, client):
     cache = json.loads(cache_p.read_text()) if cache_p.exists() else {}
     fresh, names, seen = {}, {}, set()
     for pattern in ('battle/prefabs/effects/*.ab', TOKEN_PACKS):
+        # the PersistentData bundles first, then StreamingAssets', each by name (the first pack with a name keeps it)
+        packs = bundle_glob(game, pattern)
         for d in BUNDLE_DIRS:
-            for f in sorted((Path(game) / d).glob(pattern)):
-                rel = f.relative_to(Path(game) / d).as_posix()
-                if rel in seen:
+            for rel, f in packs:
+                if rel in seen or not f.is_relative_to(Path(game) / d):
                     continue
                 seen.add(rel)
                 st = f.stat()
-                key = f'{d}/{rel}'
+                key = f.relative_to(Path(game)).as_posix()
                 c = cache.get(key)
                 if not (c and c[0] == st.st_size and c[1] == st.st_mtime_ns):
                     try:

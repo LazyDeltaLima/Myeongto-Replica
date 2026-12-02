@@ -59,6 +59,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from client_path import bundle, bundle_glob, client_root  # noqa: E402  (which file a bundle name is)
 
 ROOT = Path(__file__).resolve().parents[2]
 HOME = Path.home()
@@ -236,17 +237,11 @@ def item_spine_ids(root=None):
 
 
 def cn_bundle_roots():
-    """The AssetBundle roots of the CN client (client_path SP_CLIENT_CN), hot-update bundles first; [] without one."""
-    try:
-        from client_path import client_data_cn
-    except ImportError:
-        return []
-    out = []
-    for sub in (('PersistentData', 'Bundles'), ('StreamingAssets', 'AB', 'Windows')):
-        p = client_data_cn(*sub)
-        if p and Path(p).is_dir():
-            out.append(Path(p))
-    return out
+    """The CN client (client_path SP_CLIENT_CN) as a list of one Arknights_Data folder ([] without one): client_path.bundle
+    reads its bundle folders, hot-update bundles first."""
+    from client_path import client_data_cn
+    p = client_data_cn()
+    return [Path(p)] if p and Path(p).is_dir() else []
 
 # Operator battle Spine pages (2026-11-01, maintainer report 「스즈란·수르트 얼굴 눈 주변에 외곽선이 보인다」; docs/rules/render.md
 # 「오퍼레이터 전투 텍스처는 로컬 클라이언트 것」): the web operator models (fexli/ArknightsResource, tools/fetch-assets.mjs) carry
@@ -491,9 +486,8 @@ def dep_bundles(ab_root, kinds):
     """Bundles to load next to a job so its references resolve: the shader bundles when it exports Materials."""
     if 'Material' not in kinds:
         return []
-    root = Path(ab_root)
-    extra = [root / SHADER_DEPS_ROOT] if (root / SHADER_DEPS_ROOT).is_file() else []
-    return sorted(p for p in root.glob(SHADER_DEPS) if p.is_file()) + extra
+    extra = [p for p in [bundle(ab_root, SHADER_DEPS_ROOT)] if p]
+    return [p for _n, p in bundle_glob(ab_root, SHADER_DEPS)] + extra
 
 
 _NORMAL_Z = None
@@ -612,8 +606,8 @@ def export_bundle(ab_root, job, out_root, manifest, log):
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     rel, sub, kinds, keep = job_parts(job)
-    src = ab_root / rel
-    if not src.exists():
+    src = bundle(ab_root, rel)
+    if src is None:
         log(f'skip (missing) {rel}')
         return 0
     try:
@@ -869,7 +863,7 @@ def export_enemy_spines(ab_root, out_root, manifest, log, ids=None):
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     wanted, n = set(ENEMY_SPINES if ids is None else ids), 0
-    for f in sorted(Path(ab_root).glob(ENEMY_ART)):
+    for rel, f in bundle_glob(ab_root, ENEMY_ART):
         if not wanted:
             break
         try:
@@ -890,7 +884,7 @@ def export_enemy_spines(ab_root, out_root, manifest, log, ids=None):
             if k:
                 wanted.discard(eid)
                 n += k
-                log(f'{f.relative_to(ab_root).as_posix()}: {eid} -> {ENEMY_SPINE_SUB}/{eid} ({k} files)')
+                log(f'{rel}: {eid} -> {ENEMY_SPINE_SUB}/{eid} ({k} files)')
     for eid in sorted(wanted):
         log(f'skip (not found) enemy Spine {eid}')
     return n
@@ -905,7 +899,7 @@ def export_token_spines(ab_root, out_root, manifest, log, ids=None, sub_root=TOK
     import UnityPy
     wanted, n = set(TOKEN_SPINES if ids is None else ids), 0
     for root in [Path(ab_root), *[Path(r) for r in more_roots]]:
-        for f in sorted(root.glob(TOKEN_PACKS)):
+        for _rel, f in bundle_glob(root, TOKEN_PACKS):
             if not wanted:
                 break
             try:
@@ -1021,8 +1015,8 @@ def export_operator_pages(ab_root, out_root, manifest, log, ids):
     chars = json.loads((ROOT / 'data/assets.json').read_text(encoding='utf-8')).get('chars') or {}
     n, done = 0, 0
     for cid in ids:
-        f = Path(ab_root) / OP_ART / f'{cid}.ab'
-        if not f.exists():
+        f = bundle(ab_root, f'{OP_ART}/{cid}.ab')
+        if f is None:
             log(f'skip (no battle bundle) operator pages {cid}')
             continue
         try:
@@ -1068,7 +1062,8 @@ def export_operator_pages(ab_root, out_root, manifest, log, ids):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--game', help='AssetBundle root (…/StreamingAssets/AB/Windows or …/Documents/Bundles)')
+    ap.add_argument('--game', help='AssetBundle root (…/StreamingAssets/AB/Windows or …/Documents/Bundles) or the Arknights_Data folder; '
+                    'a client\'s bundles are found in both of its folders by its hot_update_list.json (client_path.bundle)')
     ap.add_argument('--out', default=str(ROOT / 'public/assets/local'))
     ap.add_argument('--manifest', default=str(ROOT / 'data/local-assets.json'))
     ap.add_argument('--only', action='append', default=[], metavar='SUBDIR',
@@ -1118,7 +1113,7 @@ def main():
     if token_ids:
         total += export_token_spines(ab_root, out_root, manifest, print, token_ids)
     if item_ids:
-        cn = [r for r in cn_bundle_roots() if r.resolve() != ab_root.resolve()]
+        cn = [r for r in cn_bundle_roots() if client_root(r).resolve() != client_root(ab_root).resolve()]
         total += export_token_spines(ab_root, out_root, manifest, print, item_ids, ITEM_SPINE_SUB, cn, 'item')
     if op_ids:
         total += export_operator_pages(ab_root, out_root, manifest, print, op_ids)
