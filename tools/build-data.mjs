@@ -363,6 +363,26 @@ function withPotential(char, attrs, potRank, label) {
 // ===== context loading ==========================================================================
 
 /**
+ * The version of `activity.AUTOCHESS.<season>` the season plays: the one with the greatest
+ * `autoChessData.versionInfoDict[<version>].sortId` (V3_1 is 1, its update V3_1_1 is 2). Stops on a version without a
+ * sortId or two versions sharing the greatest.
+ * @param {any} activity the activity table @param {Record<string, any>} versions the season's section
+ * @returns {string}
+ */
+function seasonVersion(activity, versions) {
+  const info = activity?.autoChessData?.versionInfoDict ?? {};
+  const ids = Object.keys(versions);
+  if (!ids.length) throw new Error(`activity_table AUTOCHESS.${SEASON}: no version`);
+  for (const id of ids) {
+    if (!Number.isFinite(info[id]?.sortId)) throw new Error(`activity_table AUTOCHESS.${SEASON}.${id}: no autoChessData.versionInfoDict sortId`);
+  }
+  const top = Math.max(...ids.map((id) => info[id].sortId));
+  const at = ids.filter((id) => info[id].sortId === top);
+  if (at.length !== 1) throw new Error(`activity_table AUTOCHESS.${SEASON}: versions ${at.join(', ')} share sortId ${top}`);
+  return at[0];
+}
+
+/**
  * Load every official table and research file into one context object.
  * @returns {Promise<object>} ctx
  */
@@ -378,11 +398,11 @@ async function loadContext() {
     loadGamedata('excel/enemy_handbook_table.json'),
     loadGamedata('levels/enemydata/enemy_database.json'),
   ]);
-  // 盟约 (act2autochess) is `activity.AUTOCHESS_SEASON.<id>`; 规程 (act3autochess) is `activity.AUTOCHESS.<id>.<version>`
-  // with one version (V3_1)
+  // 盟约 (act2autochess) is `activity.AUTOCHESS_SEASON.<id>`; 规程 (act3autochess) is `activity.AUTOCHESS.<id>.<version>`,
+  // and an update adds a version beside the old one (V3_1 → V3_1_1 on 2026-12-02): the season plays the version with the
+  // greatest autoChessData.versionInfoDict sortId
   const versions = activity?.activity?.AUTOCHESS?.[SEASON];
-  if (versions && Object.keys(versions).length !== 1) throw new Error(`activity_table AUTOCHESS.${SEASON}: ${Object.keys(versions).length} versions, expected one`);
-  const act = activity?.activity?.AUTOCHESS_SEASON?.[SEASON] ?? (versions ? Object.values(versions)[0] : null);
+  const act = activity?.activity?.AUTOCHESS_SEASON?.[SEASON] ?? (versions ? versions[seasonVersion(activity, versions)] : null);
   const ac = activity?.autoChessData;
   if (!act || !ac) throw new Error(`activity_table has no ${SEASON} / autoChessData section`);
   // another season leaves its 入门协议 training mode out (maintainer decision 2026-11-08: 规程 runs no training mode)
