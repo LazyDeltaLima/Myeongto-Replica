@@ -4225,7 +4225,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 ## 오퍼레이터의 광조 폭발 (2026-12-02, 공식 클라에서 확인)
 
 - 규칙: 오퍼레이터·소환물·장치도 광조(狂躁, CN `ElementType` ANGER — 엔진 `rampage`) 게이지 1000을 가진다. 차면 15초 폭발(폭발 냉각 — 그동안 어느
-  원소도 차거나 회복되지 않고, 끝나면 모든 게이지가 0, 다른 원소와 같은 길): 공격 속도 +50, 1초마다(첫 번은 1초 뒤) 무출처 **순수 피해** `value`를 받는다.
+  원소도 차거나 회복되지 않고, 끝나면 모든 게이지가 0, 다른 원소와 같은 길; 다른 원소 폭발 안에서 함께 터지는 경우는 아래 「한 유닛의 원소 폭발은 한 번에 하나」): 공격 속도 +50, 1초마다(첫 번은 1초 뒤) 무출처 **순수 피해** `value`를 받는다.
   `value`는 100에서 시작해 폭발 동안 그 유닛이 공격·스킬 능력을 한 번 시전할 때마다 +50(이미 600이면 그대로 — 최대 600). 한 능력 안의 여러 타격(뒤 타격
   `spell`)은 한 번만 센다. 폭발마다 100부터 다시. 키트가 묻는 길 둘: 「원소 폭발 중인가 + 어느 원소」 = `damage.js burstElementOf(unit)`(폭발 냉각 중이거나
   처리 중인 원소, 아니면 null), 폭발이 끝날 때 훅 `elementBurstEnd`(ON_EP_BREAK_FINISH, 게이지를 비운 뒤) — 칼레이도(`char_4169_caledo`) 재능
@@ -4243,3 +4243,26 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   원소 손상 치료 대상(`targeting.js elemTaken`, `queries.js`의 원소 부상 아군, 해럴드·에이야퍄들라 더 크비트 아스카 키트의 원소 부하)도 광조 게이지를 센다.
 - 재발 방지: `test/sim/rampage-ally.test.js`(폭발 수치·첫 발동·능력마다 +50·같은 능력 한 번·최대 600·끝나면 훅이 떠남·질의·끝 훅, 실제 평타 길, `takeDamage`가
   방어 뒤 값을 줄이기 전에 봄), `test/content/bonds_act3.test.js`(적 광조).
+
+## 한 유닛의 원소 폭발은 한 번에 하나 — 효과가 붙는 동안만 열림 (2026-12-02, 공식 클라에서 확인)
+
+- 규칙: 한 유닛(오퍼레이터·적 모두)의 폭발 냉각은 원소와 상관없이 하나다. 냉각 중에는 어느 원소도 폭발하지 않고 어느 게이지도 차거나 회복되지 않는다
+  (지금까지와 같음). 다만 폭발이 자기 효과를 거는 동안(작열의 법술 피해·침식의 물리 피해처럼 시작할 때 들어가는 타격)은 아직 냉각 전이라, 그 타격 때문에
+  그 유닛에게 들어간 원소 손상은 다른 게이지를 채우고 그 원소를 **안에서 함께 폭발**시킬 수 있다 — 칼레이도 S2가 받은 피해를 자신의 광조 손상으로 바꾸는
+  경우(PRTS 칼레이도 S2 备注 「可能会因此出现多种元素损伤同时爆发的情况」). 두 폭발의 효과(버프)는 각자 제 시간을 다 간다. 유닛의 「폭발 원소」(`burstElementOf`)는
+  나중에 터진(안쪽) 원소이고, 냉각이 끝났다는 훅 `elementBurstEnd`는 둘 중 먼저 끝나는 쪽에서 **한 번** 온다 — 남은 쪽은 제 끝까지 게이지를 계속 잠근다.
+  폭발 훅(`elementBurst`) 차례와 효과를 다 건 뒤는 잠겨 있고, 같은 원소는 처리 중에 다시 터지지 않는다. 그래서 작열·침식 폭발 안의 광조 폭발이면 칼레이도
+  재능은 `hp_ratio_2`(재능 备注 「同时有多个元素爆发时只要包含狂躁损伤爆发即可享受更高的加成效果」), 재능 템플릿에 주기 검사는 없다.
+- 근거: `Entity.EPController`가 유닛마다 하나(`recoveryType` 하나·`isInBreakRecovery` 하나). `OnElementBreak`는 냉각 중이면 아무것도 안 하고, 아니면
+  `recoveryType`을 그 원소로 쓰고 폭발 버프들을 붙인 **뒤에** 냉각을 켠다(`_CreateBrokenBuff` → `set_isInBreakRecovery(true)`). 냉각을 켜면 EP_FREE_ALL
+  이상 플래그가 붙어 원소 조정값이 모두 거부되고(`DoApplyModifier`), ON_EP_BREAK_START가 그때의 `recoveryType`으로 한 번 나간다. 폭발 버프
+  `ep_break_fire_char`·`ep_break_water_char`의 ON_BUFF_START가 `NoSourceDamage`(법술·물리)다. 냉각은 트윈이 모든 원소의 EP를 0 → 최대로 다시 쓰다가
+  끝나면 냉각을 끄고(ON_EP_BREAK_FINISH), 안쪽 폭발이 낸 트윈도 따로 돈다(바깥이 덮어쓴 `m_tween`만 냉각 속도를 받음). 칼레이도 재능 `caledo_t_1`은
+  ON_EP_BREAK_START에 `IsTargetInEPBreakRecovery(_checkRecoveryType ANGER)`로 고른다. EN 공식 클라에서 확인 — 광조를 더한 CN 판은 확인하지 못했지만
+  PRTS 备注 두 줄이 이와 맞다.
+- 코드: `server/sim/damage.js` 머리 주석 「爆发冷却」, `elementBurst`·`resolveBurst`(`BURST_OPEN`: 효과를 거는 동안, `BURST_STATE`: 끝 훅 한 번),
+  `burstLocked`. 칼레이도 `op-caledo.js` 재능(마지막 `elementBurst`의 원소, 첫 `elementBurstEnd`에서 꺼짐 — 고칠 것 없음).
+- 남은 차이: 먼저 끝난 뒤 남은 폭발이 끝날 때까지 공식은 냉각 상태가 꺼져 있고(그 사이 `IsTargetInEPBreakRecovery` 거짓) 트윈이 틱마다 게이지를 다시 쓴다
+  — 엔진은 남은 잠금이 그대로 잠그고 `burstElementOf`도 그 원소를 낸다. 이 사이를 읽는 곳은 칼레이도 재배치(`deploy`)뿐이라 두었다.
+- 재발 방지: `test/sim/rampage-ally.test.js`(작열·침식 안의 광조 폭발, 끝 훅 한 번, 남은 잠금, 훅 차례 잠금, 같은 원소 재귀 없음, 광조·괴사 안은 없음 —
+  효과 창을 빼면 실패함을 봄), `test/content/op_caledo.test.js`(S2 + 재능 `hp_ratio_2`).

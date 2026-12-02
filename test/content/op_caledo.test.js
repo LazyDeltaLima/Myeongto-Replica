@@ -109,6 +109,21 @@ test('T1: in an element burst HP/s of max HP — hp_ratio_2 in 狂躁, hp_ratio_
   }
 });
 
+test('S2 + T1: a burn burst\'s arts hit, converted into her 狂躁, bursts 狂躁 inside it — the talent takes hp_ratio_2 (备注 「同时有多个元素爆发」)', () => {
+  for (const id of FORMS) {
+    const t = pieceRec(id).talents[0].bb;
+    const { h, u } = field(id, { skill: 1 });
+    cast(u);
+    h.runUntil(() => u.skill.active && !u.skill._begin, 3);
+    u.elem.rampage = u.gaugeMax - 1;
+    h.b.dealDamage(null, u, { type: 'element', element: 'burn', amount: 1e4 });
+    assert.ok(u.buffs.some((x) => x.key === 'burnBurst') && u.buffs.some((x) => x.key === 'rampageBurst'), `${id}: both bursts run`);
+    assert.equal(burstElementOf(u), 'rampage', `${id}: the break element is the inner 狂躁`);
+    near(u.buffs.find((x) => x.key === 'caledo_t_1').mods.hpRegenRatio, t.hp_ratio_2, `${id}: rate`);
+    done(h);
+  }
+});
+
 test('PRP-X (elite): her 元素损伤 × ep_damage_scale while she blocks, not otherwise; the normal form has none', () => {
   for (const [id, scale] of [[A, 1], [B, 1.15]]) {
     const { h, u } = field(id, { skill: 0 });

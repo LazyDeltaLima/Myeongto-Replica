@@ -43,10 +43,22 @@
 // NoSourceDamage cancels nothing on dodge (`_ignoreCancelReasonMask` NONE); the enemies' 元素伤害 has no dodge anyway.
 // 爆发冷却 (PRTS 元素, "阻回" after a burst): for the burst's duration (the `<el>Burst` buff) NO element of the unit can
 // fill or be recovered (reduceElement) — the bursting gauge shows full — and when it ends EVERY gauge of the unit
-// resets to 0. A burst that is still resolving (its `elementBurst` hook runs before the `<el>Burst` lock exists) already
-// counts as locked (`unit.burstPending[el]`), so a hook that spreads an element back (淤困 parasite hosts next to each
-// other) cannot re-burst the unit recursively. The unit's shown gauge (the fullest, "当前损伤元素") and its cooldown
-// travel in b.snap `elem` (elementView).
+// resets to 0. The official client keeps one such state per unit, whatever the element (Entity.EPController: one
+// `recoveryType` and `isInBreakRecovery`; OnElementBreak refuses while it is set, and setting it adds the EP_FREE_ALL
+// flag that refuses every element modifier). A burst that is still resolving counts as locked
+// (`unit.burstPending[el]`) during its `elementBurst` hook (the client's ON_EP_BREAK_START handlers run with the state
+// set), so a hook that spreads an element back (淤困 parasite hosts next to each other) cannot re-burst the unit
+// recursively. Its effects (the `<el>Burst` buff and its first hits) are the one window where the unit is open: the
+// client attaches the burst's buffs (`_CreateBrokenBuff`, whose ON_BUFF_START deals burn's arts / erosion's phys hit)
+// before it sets the state, so element damage those hits cause on the unit itself (镜匠 S2 converting the hit taken
+// into 狂躁损伤) fills its other gauges and can burst a second element inside the first (PRTS 镜匠 S2 备注 "可能会因此出现
+// 多种元素损伤同时爆发的情况"); the burst that sets the state is then the inner one, so the unit's burst element
+// (burstElementOf, the client's `recoveryType`) is the last one to burst, and the state ends (`elementBurstEnd` once)
+// with the first of the two cooldowns to run out, while the other lock still holds the gauges to its own end (the
+// client's second recovery tween keeps rewriting every gauge until it finishes). Each burst's own effects keep their
+// own durations. The same element cannot burst again while
+// it resolves (the client would recurse). After the inner burst the outer one's remaining effects are locked again.
+// The unit's shown gauge (the fullest, "当前损伤元素") and its cooldown travel in b.snap `elem` (elementView).
 // 元素伤害 (HP damage of an element) is the DamageInfo type 'elemental' (+ optional `element` for display): no DEF/RES
 // (元素抗性 instead), no dodge, × source dmgDealtMul × target elementalTakenMul (元素脆弱) only — the target's
 // dmgTakenMul (脆弱 and the other "受到的伤害±" effects) does not scale it: ba.fragile is "受到的物理、法术、真实伤害提升"
@@ -542,12 +554,27 @@ export function applyHpLoss(battle, source, target, amount, dmg) {
 }
 
 /**
+ * Units whose burst is applying its effects right now (header: the window before the client sets its break state).
+ * Only ever filled inside one synchronous resolveBurst.
+ * @type {WeakSet<Unit>}
+ */
+const BURST_OPEN = new WeakSet();
+
+/**
+ * The break state a burst belongs to (header): a burst inside another's effects shares the outer one's, so the state
+ * ends — `elementBurstEnd`, the client's ON_EP_BREAK_FINISH, fired once — with the first of their locks to run out.
+ * @type {WeakMap<Unit, { ended: boolean }>}
+ */
+const BURST_STATE = new WeakMap();
+
+/**
  * Are `target`'s element gauges locked (爆发冷却, see header): a burst's `<el>Burst` lock is up (any element — the lock
- * holds every gauge of the unit), or a burst of the unit is resolving right now. The element argument of older callers
- * is ignored.
+ * holds every gauge of the unit), or a burst of the unit is resolving right now — except while that burst applies its
+ * effects (BURST_OPEN). The element argument of older callers is ignored.
  * @type {(target: Unit, el?: string) => boolean}
  */
 export function burstLocked(target) {
+  if (BURST_OPEN.has(target)) return false;
   const p = target.burstPending;
   if (p) for (const k in p) if (p[k]) return true;
   return !!target.s.flags.burstLock;
@@ -651,19 +678,23 @@ export function applyElement(battle, source, target, dmg) {
 
 /**
  * A burst (see header): side-aware official effects; the `<el>Burst` buff is the 爆发冷却 that locks every gauge of the
- * unit for its duration. The unit is marked `burstPending[el]` while the burst resolves (hook, lock, hits), so nothing
- * re-bursts it in the meantime.
+ * unit for its duration. The unit is marked `burstPending[el]` while the burst resolves (hook, lock, hits): locked
+ * during the hook, open while the effects apply (another element may burst inside), locked again after them.
  * @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {string} el
  */
 export function elementBurst(battle, source, target, el) {
   if (!/** @type {Readonly<Record<string, unknown>>} */ (ELEMENT)[el] || !target.alive || burstLocked(target)) return;
   const pending = target.burstPending || (target.burstPending = {});
+  if (pending[el]) return;   // the same element is still resolving (inside its own effects)
   pending[el] = true;
-  try { resolveBurst(battle, source, target, el); } finally { pending[el] = false; }
+  const state = (BURST_OPEN.has(target) && BURST_STATE.get(target)) || { ended: false };
+  BURST_STATE.set(target, state);
+  BURST_OPEN.delete(target);   // an inner burst's hook runs locked, like the outer one's
+  try { resolveBurst(battle, source, target, el, state); } finally { pending[el] = false; BURST_OPEN.delete(target); }
 }
 
-/** @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {string} el */
-function resolveBurst(battle, source, target, el) {
+/** @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {string} el @param {{ ended: boolean }} state */
+function resolveBurst(battle, source, target, el, state) {
   const cfg = /** @type {Readonly<Record<string, any>>} */ (ELEMENT)[el]; // any: each element's sides have their own fields (constants.js ELEMENT), read per branch
   target.elem[el] = target.gaugeMax;
   // the cooldown's end restores every element of the unit ("随后单位所有种类的元素值恢复至最大值")
@@ -671,11 +702,18 @@ function resolveBurst(battle, source, target, el) {
   battle.fx('burst', { x: target.x, y: target.y, id: target.id, element: el });
   if (battle._hooks.elementBurst) battle.emit('elementBurst', { source, target, element: el });
   if (!target.alive) { reset(); return; }
+  BURST_OPEN.add(target);   // the effects below: the client's `_CreateBrokenBuff`, before its break state is set (header)
   const tags = ['burst', el];
   // 无来源 damage credited to `source` (header)
   const hit = (/** @type {number} */ amount, /** @type {string} */ type) => battle.dealDamage(source, target, { amount, type, element: el, sourceless: true, tags });
-  // the lock's end (expiry or removal) resets the gauges and tells `elementBurstEnd` handlers (ON_EP_BREAK_FINISH)
-  const end = () => { reset(); if (battle._hooks.elementBurstEnd) battle.emit('elementBurstEnd', { target, element: el }); };
+  // the lock's end (expiry or removal) resets the gauges and tells `elementBurstEnd` handlers (ON_EP_BREAK_FINISH) —
+  // once per break state: a burst nested in this one ends the state with the first lock to run out (header)
+  const end = () => {
+    reset();
+    if (state.ended) return;
+    state.ended = true;
+    if (battle._hooks.elementBurstEnd) battle.emit('elementBurstEnd', { target, element: el });
+  };
   const lock = (/** @type {number} */ duration, /** @type {BurstLockExtra} */ extra = {}) => {
     if (!(duration > 0)) { reset(); return null; }
     return battle.addBuff(target, { key: `${el}Burst`, duration, visible: true, onExpire: end, onRemove: end, ...extra, flags: { burstLock: true, ...(extra.flags || {}) } });

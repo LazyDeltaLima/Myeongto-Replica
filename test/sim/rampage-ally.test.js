@@ -122,3 +122,70 @@ test('takeDamage sees the calculated damage (after DEF) before a cut: a 镜匠 S
     assert.deepEqual(h.b.errors, []);
   }
 });
+
+// One break state per unit (docs/rules/sim.md 「한 유닛의 원소 폭발은 한 번에 하나 — 효과가 붙는 동안만 열림」): the client attaches
+// a burst's buffs (burn's arts / erosion's phys hit at ON_BUFF_START) before it sets the state, so element damage those hits
+// cause on the unit can burst a second element inside the first; the hook phase and everything after stay locked.
+/** t_wall with a 镜匠 S2-style conversion: each phys / arts hit it takes gives it `el` 元素损伤 of the value. */
+const converting = (el) => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+  h.step();
+  const w = h.unit('t_wall');
+  h.b.on('takeDamage', (c) => { if (c.target === w && (c.dmg.type === 'phys' || c.dmg.type === 'arts')) h.b.dealDamage(w, w, { type: 'element', element: el, amount: c.amount }); });
+  return { h, w };
+};
+const bursts = (h, u) => h.hooksOf('elementBurst').filter((c) => c.target === u).map((c) => c.element);
+const ends = (h, u) => h.hooksOf('elementBurstEnd').filter((c) => c.target === u).map((c) => c.element);
+const B = ELEMENT.burn.ally, E = ELEMENT.erosion.ally;
+
+test('two bursts at once: a burn / erosion burst\'s own hit, converted into 狂躁 on the unit, bursts 狂躁 inside it', () => {
+  for (const [el, cfg] of [['burn', B], ['erosion', E]]) {
+    const { h, w } = converting('rampage');
+    w.elem.rampage = 900;
+    h.b.dealDamage(null, w, { type: 'element', element: el, amount: 1e4 });
+    assert.deepEqual(bursts(h, w), [el, 'rampage'], `${el}: the 狂躁 burst runs inside the ${el} one`);
+    assert.ok(w.buffs.some((b) => b.key === `${el}Burst`) && w.buffs.some((b) => b.key === 'rampageBurst'), `${el}: both bursts' effects run`);
+    assert.equal(burstElementOf(w), 'rampage', `${el}: the break element is the last to burst (the client's recoveryType)`);
+    h.b.dealDamage(null, w, { type: 'element', element: 'neural', amount: 1e4 });
+    assert.equal(w.elem.neural, 0, `${el}: locked once the effects are on`);
+    h.run(cfg.duration + 0.2);
+    assert.deepEqual(ends(h, w), [el], `${el}: the state ends once, with the first lock to run out`);
+    assert.ok(w.buffs.some((b) => b.key === 'rampageBurst'), `${el}: 狂躁's own effects keep their 15 s`);
+    h.b.dealDamage(null, w, { type: 'element', element: 'neural', amount: 1e4 });
+    assert.equal(w.elem.neural, 0, `${el}: the later lock still holds the gauges`);
+    h.run(R.duration - cfg.duration + 0.2);
+    assert.deepEqual(ends(h, w), [el], `${el}: no second end`);
+    assert.equal(burstElementOf(w), null, `${el}: over`);
+    for (const k of Object.keys(w.elem)) assert.equal(w.elem[k], 0, `${el}: ${k} reset`);
+    assert.deepEqual(h.b.errors, []);
+  }
+});
+
+test('one burst at a time otherwise: the hook phase is locked, the same element never re-bursts, no hit → no second burst', () => {
+  // a handler of the burst hook (the client's ON_EP_BREAK_START, which runs with the state set) cannot fill another gauge
+  {
+    const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+    h.step();
+    const w = h.unit('t_wall');
+    h.b.on('elementBurst', (c) => { if (c.target === w) h.b.dealDamage(null, w, { type: 'element', element: 'neural', amount: 1e4 }); });
+    h.b.dealDamage(null, w, { type: 'element', element: 'burn', amount: 1e4 });
+    assert.deepEqual(bursts(h, w), ['burn']);
+    assert.equal(w.elem.neural, 0, 'refused in the hook phase');
+  }
+  // the burst's hit converted into the same element: no recursion
+  {
+    const { h, w } = converting('burn');
+    h.b.dealDamage(null, w, { type: 'element', element: 'burn', amount: 1e4 });
+    assert.deepEqual(bursts(h, w), ['burn']);
+    assert.deepEqual(h.b.errors, []);
+  }
+  // 狂躁 and 凋亡 hit only later (each second, under the lock): nothing bursts inside them
+  for (const el of ['rampage', 'apoptosis']) {
+    const { h, w } = converting('burn');
+    w.elem.burn = 999;
+    h.b.dealDamage(null, w, { type: 'element', element: el, amount: 1e4 });
+    h.run(3);
+    assert.deepEqual(bursts(h, w), [el], `${el}: no burn burst from its per-second hits`);
+    close(w.elem.burn, 999, 1e-9, `${el}: the burn gauge held`);
+  }
+});

@@ -8,6 +8,9 @@
 // is one the EN client has too, read there with the CN field values.
 // - T1 工匠的素养 (caledo_t_1): while she is in an element burst (IsTargetInEPBreakRecovery, from ON_EP_BREAK_START to ON_EP_BREAK_FINISH)
 //   HP_RECOVERY_PER_SEC_BY_MAX_HP_RATIO + hp_ratio_2 in a 狂躁 burst, else + hp_ratio_1. `max_hp` (0 at stage 1) as max HP +%.
+//   Two bursts at once (S2 converting a burn / erosion burst's hit into 狂躁 that bursts inside it, damage.js header): the
+//   client's break element is the last to burst and its end comes once, so the last `elementBurst` picks the rate — a
+//   狂躁 burst inside another gives hp_ratio_2, as the talent's 备注 says; the template checks nothing periodically.
 // - S1 无公差切割 (ReplacementSkillFixed, 受击回复 SP, `_recoverSpIfTargetDead`): the next attack strikes every enemy she blocks
 //   (`_limitedMaxTargetNumToBlockedCnt`) at atk_scale, and caledo_s_1[damage] gives each enemy struck 狂躁损伤 of ATK × ep_damage_ratio.
 // - S2 "多面镜" (mode S2): ATK +atk, max HP +max_hp; she attacks every enemy she blocks and each hit adds ATK × attack@ep_damage_ratio of
