@@ -150,7 +150,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_amgoat_3": {
    "ability": null,
@@ -254,7 +257,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_angel_2": {
    "ability": null,
@@ -285,7 +291,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_archet_2": {
    "ability": {
@@ -299,6 +308,9 @@
     "wait": 1
    },
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1,
    "trig": {
@@ -405,7 +417,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_ayer_2": {
    "ability": null,
@@ -438,6 +453,9 @@
    },
    "aim": 0,
    "cls": "cast",
+   "hit": {
+    "": "none"
+   },
    "reset": 1,
    "state": 0
   },
@@ -463,6 +481,9 @@
    "begin": "Skill_Begin",
    "cls": "cast",
    "group": "seq",
+   "hit": {
+    ".1": "none"
+   },
    "reset": 0,
    "state": 1,
    "subs": [
@@ -496,6 +517,9 @@
    },
    "aim": 0,
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1
   },
@@ -703,6 +727,10 @@
    "begin": "Skill_3_Begin",
    "cls": "cast",
    "group": "seq",
+   "hit": {
+    ".1.2": "shot",
+    ".2": "shot"
+   },
    "reset": 1,
    "state": 1,
    "subs": [
@@ -735,7 +763,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_bluep_2": {
    "ability": null,
@@ -785,7 +816,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_brigid_2": {
    "ability": null,
@@ -844,7 +878,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_caper_2": {
    "ability": null,
@@ -874,6 +911,9 @@
    },
    "born": 0,
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1,
    "trig": {
@@ -1039,6 +1079,9 @@
     "wait": 0
    },
    "cls": "cast",
+   "hit": {
+    "": "none"
+   },
    "reset": 1,
    "state": 0,
    "trig": {
@@ -1139,6 +1182,9 @@
    },
    "aim": 0,
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1
   },
@@ -1153,7 +1199,10 @@
     "time": 1,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "none"
+   }
   },
   "skchr_cqbw_3": {
    "ability": {
@@ -1168,6 +1217,9 @@
    },
    "aim": 0,
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1
   },
@@ -1335,7 +1387,10 @@
     "time": 1,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "none"
+   }
   },
   "skchr_ebnhlz_3": {
    "ability": null,
@@ -1577,6 +1632,9 @@
    "aim": 0,
    "cls": "cast",
    "group": "par",
+   "hit": {
+    ".2": "shot"
+   },
    "reset": 0,
    "state": 1,
    "subs": [
@@ -1607,7 +1665,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_frostl_2": {
    "ability": null,
@@ -1685,7 +1746,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_glady_2": {
    "ability": null,
@@ -1707,6 +1771,10 @@
    },
    "cls": "cast",
    "group": "seq",
+   "hit": {
+    ".1": "shot",
+    ".4": "shot"
+   },
    "reset": 0,
    "state": 1,
    "subs": [
@@ -1759,7 +1827,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_gnosis_2": {
    "ability": {
@@ -1796,7 +1867,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_grabds_2": {
    "ability": null,
@@ -1836,6 +1910,9 @@
     "wait": 1
    },
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1,
    "trig": {
@@ -1883,7 +1960,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_haini_2": {
    "ability": null,
@@ -1908,7 +1988,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_halo2_3": {
    "ability": null,
@@ -1928,7 +2011,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_halo_2": {
    "ability": null,
@@ -1991,6 +2077,10 @@
     }
    ],
    "cls": "cast",
+   "hit": {
+    ".1": "shot",
+    ".2": "none"
+   },
    "reset": 0,
    "state": 1,
    "trig": {
@@ -2026,6 +2116,10 @@
     }
    ],
    "cls": "cast",
+   "hit": {
+    ".1": "shot",
+    ".2": "none"
+   },
    "reset": 0,
    "state": 1,
    "trig": {
@@ -2100,7 +2194,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_heyak_2": {
    "ability": null,
@@ -2171,7 +2268,11 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    ".2.1": "shot",
+    ".2.2": "shot"
+   }
   },
   "skchr_horn_2": {
    "ability": null,
@@ -2295,7 +2396,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_ines_2": {
    "ability": null,
@@ -2394,6 +2498,9 @@
    },
    "cls": "cast",
    "group": "seq",
+   "hit": {
+    ".2": "shot"
+   },
    "reset": 1,
    "state": 1,
    "subs": [
@@ -2472,26 +2579,6 @@
    "ability": null,
    "begin": "Skill_3_Begin",
    "beginDown": "Skill_Down_3_Begin",
-   "cls": "cast",
-   "reset": 0,
-   "state": 1
-  },
-  "skchr_ju_1": {
-   "ability": {
-    "anim": "Skill_1",
-    "cd": 0,
-    "cdKey": "duration",
-    "face": 1,
-    "max": 1,
-    "pre": 0,
-    "time": 0,
-    "wait": 1
-   },
-   "cls": "replace"
-  },
-  "skchr_ju_2": {
-   "ability": null,
-   "begin": "Skill_2_Begin",
    "cls": "cast",
    "reset": 0,
    "state": 1
@@ -2581,6 +2668,9 @@
    "aim": 0,
    "cls": "cast",
    "group": "seq",
+   "hit": {
+    ".2": "none"
+   },
    "reset": 0,
    "state": 1,
    "subs": [
@@ -2686,6 +2776,9 @@
     "wait": 1
    },
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1,
    "trig": {
@@ -2813,7 +2906,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_lumen_2": {
    "ability": {
@@ -2868,7 +2964,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_mantra_1": {
    "ability": {
@@ -2881,7 +2980,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_mantra_2": {
    "ability": null,
@@ -2936,7 +3038,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_meteo_2": {
    "ability": {
@@ -2951,6 +3056,9 @@
    },
    "aim": 0,
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1
   },
@@ -3068,7 +3176,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_monstr_2": {
    "ability": null,
@@ -3265,31 +3376,15 @@
    },
    "aim": 0,
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 1,
    "state": 1
   },
   "skchr_necras_3": {
    "ability": null,
    "begin": "Skill_3_Begin",
-   "cls": "cast",
-   "reset": 0,
-   "state": 1
-  },
-  "skchr_nothin_1": {
-   "ability": null,
-   "cls": "cast",
-   "reset": 0,
-   "state": 0,
-   "trig": {
-    "extend": 0,
-    "hpAtMost": 0.2,
-    "min": 1,
-    "sel": "selfIf"
-   }
-  },
-  "skchr_nothin_2": {
-   "ability": null,
-   "begin": "Skill_2_Begin",
    "cls": "cast",
    "reset": 0,
    "state": 1
@@ -3312,6 +3407,9 @@
     "wait": 1
    },
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1,
    "trig": {
@@ -3343,6 +3441,10 @@
    },
    "aim": 0,
    "cls": "cast",
+   "hit": {
+    ".1": "shot",
+    ".2": "none"
+   },
    "reset": 0,
    "state": 1
   },
@@ -3403,6 +3505,9 @@
     "wait": 1
    },
    "cls": "cast",
+   "hit": {
+    "": "?"
+   },
    "reset": 1,
    "state": 1,
    "trig": {
@@ -3452,7 +3557,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_papyrs_2": {
    "ability": null,
@@ -3485,7 +3593,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_pasngr_2": {
    "ability": null,
@@ -3506,6 +3617,9 @@
     "wait": 1
    },
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1,
    "trig": {
@@ -3666,6 +3780,9 @@
     "wait": 1
    },
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1,
    "trig": {
@@ -3694,7 +3811,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_qiubai_2": {
    "ability": {
@@ -3754,7 +3874,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_reckpr_2": {
    "ability": null,
@@ -3777,6 +3900,9 @@
    "aim": 0,
    "cls": "cast",
    "group": "seq",
+   "hit": {
+    ".1": "none"
+   },
    "reset": 0,
    "state": 1,
    "subs": [
@@ -3807,7 +3933,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_rmixer_2": {
    "ability": null,
@@ -3873,7 +4002,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot1"
+   }
   },
   "skchr_rosmon_2": {
    "ability": null,
@@ -3895,6 +4027,9 @@
    "aim": 0,
    "cls": "cast",
    "group": "seq",
+   "hit": {
+    ".1": "none"
+   },
    "reset": 0,
    "state": 1,
    "subs": [
@@ -3948,7 +4083,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_shotst_2": {
    "ability": {
@@ -3963,6 +4101,9 @@
    },
    "aim": 0,
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1
   },
@@ -4109,7 +4250,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_slchan_2": {
    "ability": {
@@ -4129,6 +4273,9 @@
    },
    "aim": 0,
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1
   },
@@ -4167,7 +4314,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_snhunt_2": {
    "ability": {
@@ -4186,6 +4336,9 @@
    },
    "aim": 0,
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1
   },
@@ -4206,7 +4359,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_sunbr_2": {
    "ability": null,
@@ -4360,7 +4516,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_svrash_2": {
    "ability": null,
@@ -4417,7 +4576,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_swllow_2": {
    "ability": null,
@@ -4519,6 +4681,9 @@
    },
    "aim": 0,
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1
   },
@@ -4533,7 +4698,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_thorn2_2": {
    "ability": {
@@ -4562,6 +4730,10 @@
     }
    ],
    "cls": "cast",
+   "hit": {
+    ".1": "shot",
+    ".2": "none"
+   },
    "reset": 0,
    "state": 1,
    "trig": {
@@ -4582,6 +4754,9 @@
     "wait": 1
    },
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "range": 0,
    "reset": 0,
    "state": 1,
@@ -4622,7 +4797,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
   },
   "skchr_tinman_2": {
    "ability": {
@@ -4651,6 +4829,10 @@
     }
    ],
    "cls": "cast",
+   "hit": {
+    ".1": "shot",
+    ".2": "none"
+   },
    "reset": 0,
    "state": 1,
    "trig": {
@@ -4785,6 +4967,9 @@
    },
    "aim": 0,
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1
   },
@@ -4819,6 +5004,9 @@
     "wait": 1
    },
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1,
    "trig": {
@@ -4851,6 +5039,9 @@
    "aim": 0,
    "cls": "cast",
    "group": "seq",
+   "hit": {
+    ".2": "none"
+   },
    "reset": 0,
    "state": 1,
    "subs": [
@@ -5096,6 +5287,9 @@
    "aim": 0,
    "cls": "cast",
    "group": "seq",
+   "hit": {
+    ".2": "none"
+   },
    "reset": 0,
    "state": 0,
    "subs": [
@@ -5146,6 +5340,9 @@
    },
    "aim": 0,
    "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
    "reset": 0,
    "state": 1
   },
@@ -5204,6 +5401,11 @@
    },
    "cls": "replace",
    "group": "par",
+   "hit": {
+    ".1": "shot",
+    ".2": "shot",
+    ".3": "shot"
+   },
    "subs": [
     {
      "anim": 1,

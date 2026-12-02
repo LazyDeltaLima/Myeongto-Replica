@@ -51,7 +51,8 @@ const CASES = [
   // ends before any attack; the HIT of a cast that picks allies (trig.side 1) lands on the ally (冻河 S1's mark, 褐果 S1's heal)
   ['char_4244_tocka', 0, 'skchr_tocka_1', [['p_atk_rylntbwfr_d', 'a'], ['p_imp_rylntbw_d', 'a']]], // START = her start sound
   ['char_4244_tocka', 1, 'skchr_tocka_2', [['p_atk_rylntbwfr_h', 'a']]],
-  ['char_400_weedy', 2, 'skchr_weedy_3', [['p_skill_bigwatercannon', 'a']]], // HIT: an impact group, its damage (kd)
+  // 2026-12-02: its HIT too — a RangedAttack sounds it as it shoots, at the cast's strike (docs/rules/audio.md 「공격 소리 신호」)
+  ['char_400_weedy', 2, 'skchr_weedy_3', [['p_skill_bigwatercannon', 'a'], ['p_imp_bigwatercannon', 'a']]],
   ['char_113_cqbw', 0, 'skchr_cqbw_1', [['p_atk_grenade3_h', 'a']]],
   ['char_4041_chnut', 0, 'skchr_chnut_1', [['p_atk_staff_d', 'a'], ['p_imp_staff_d', 'a']]],
   ['char_258_podego', 1, 'skchr_podego_2', [['p_skill_flowerbullet_cast', 's']]],
@@ -100,7 +101,8 @@ describe('castCues: a CastSkill\'s own ability banks', () => {
       assert.ok(Array.isArray(units[id]?.modes?.[i]?.cues), `${id} S${i + 1} keeps its mode cue list`);
       assert.ok(!modeFiles(id, i).includes(f), `${id} S${i + 1}: ${f} is the cast's, not an attack's`);
     }
-    assert.ok(modeFiles('char_400_weedy', 2).includes('p_imp_bigwatercannon.mp3'), 'an impact-group HIT stays with the damage');
+    assert.ok(modeFiles('char_420_flamtl', 1).includes('p_imp_lightsword_n.mp3'), 'an impact-group HIT of a melee ability stays with the damage');
+    assert.ok(!modeFiles('char_400_weedy', 2).includes('p_imp_bigwatercannon.mp3'), '温蒂 S3: a RangedAttack\'s HIT is the cast\'s (castCues), not the damage\'s');
     for (const [id, i] of [['char_4244_tocka', 0], ['char_4244_tocka', 1], ['char_4247_oxi', 0], ['char_1040_blaze2', 0]]) {
       assert.ok(!units[id].modes[i].deferStart, `${id} S${i + 1}: its START start sound sounds as it casts`);
     }

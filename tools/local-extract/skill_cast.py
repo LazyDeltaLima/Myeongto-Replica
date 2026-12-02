@@ -32,7 +32,8 @@ unit's own place — no `_trigger` (`CastSkill.DoCast` → `CastDirectly`) or an
 is an AbilitySelectableGroup) = its configs' triggers in order, as `trig`: the skill ability is cast at the first one's target
 that holds one (path_route). `trig` (CastSkill with a `_trigger`) = the target
 trigger the automatic operations search before a cast and its selector / range box (trigger_entry; docs/rules/sim.md 「스킬
-프리팹의 대상 트리거」). Output
+프리팹의 대상 트리거」). `hit` = { signal suffix: 'shot' | 'shot1' | 'none' }: where the HIT of the abilities its signals
+name sounds when not at their judgement moment (skill_hits, char_audio.py hit_kind; docs/rules/audio.md 「공격 소리 신호」). Output
 tools/assets/local-skill-cast.json:
 
   { "skills": { "skchr_thorn2_1": { "cls": "replace", "ability": { "anim": "Skill", "time": 0, "max": 1, "wait": 1, … } },
@@ -55,6 +56,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from char_modes import buff_templates, char_skill_prefabs, load_tree, skill_bundle  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of, skin_keys  # noqa: E402
+from char_audio import ABILITY_FIELD, Classes, hit_kind  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tools/assets/local-skill-cast.json'
@@ -387,9 +389,33 @@ def started_at_self(sid, comps3, templates, path):
     return bool(path_names(comps3, path) & start_triggered(sid, comps3, templates)[1])
 
 
-def skill_entry(sid, comps3, templates):
-    """{cls, state?, reset?, ability, group?, subs?} of one skill prefab's components [(GameObject path, MonoBehaviour,
-    path id)], or None. `templates`: the buff templates (char_modes.buff_templates), for cast_extras."""
+def skill_hits(sid, comps3, klass):
+    """`hit` of a skill: { signal suffix: 'shot' | 'shot1' | 'none' } of the abilities its root signals — the root ability
+    ('') and, through groups (`_abilities` / `_abilityConfigs`), child i as '.{i+1}' (the groups' DoSetData) — whose
+    ON_ABILITY_HIT does not sound at the judgement moment (char_audio.py hit_kind; docs/rules/audio.md 「공격 소리 신호」)."""
+    by_pid = {pid: (gp, d) for gp, d, pid in comps3}
+    out = {}
+
+    def walk(gp, d, suf, seen):
+        h = hit_kind(klass(d), d, gp)
+        if h:
+            out[suf] = h
+        refs = d.get('_abilities') if isinstance(d.get('_abilities'), list) and d['_abilities'] else [
+            c.get('_ability') if isinstance(c, dict) else None for c in d.get('_abilityConfigs') or []]
+        for i, r in enumerate(refs):
+            hit = by_pid.get(r.get('m_PathID')) if isinstance(r, dict) else None
+            if hit and hit[0] not in seen:
+                walk(hit[0], hit[1], f'{suf}.{i + 1}', seen | {hit[0]})
+    for gp, d, _pid in comps3:
+        if gp == sid and ABILITY_FIELD in d:
+            walk(gp, d, '', {gp})
+    return out
+
+
+def skill_entry(sid, comps3, templates, klass=None):
+    """{cls, state?, reset?, ability, group?, subs?, hit?} of one skill prefab's components [(GameObject path, MonoBehaviour,
+    path id)], or None. `templates`: the buff templates (char_modes.buff_templates), for cast_extras. `klass` (d → class
+    name): `hit` (skill_hits)."""
     comps = [(gp, d) for gp, d, _pid in comps3]
     root = [d for gp, d in comps if gp == sid]
     sk = next((d for d in root if '_maxTriggerTime' in d), None)
@@ -498,6 +524,9 @@ def skill_entry(sid, comps3, templates):
                 ab['three'] = {'begin': d.get('_beginAnim') or '', 'oneshot': d['_oneshotAnim']}
     e['ability'] = ab
     e.update(group_subs(sid, comps3))
+    hits = skill_hits(sid, comps3, klass) if klass is not None else {}
+    if hits:
+        e['hit'] = hits
     return e
 
 
@@ -528,7 +557,7 @@ def main():
         want.update(p for p in prefabs if p)
     if args.id:
         want = skills_of(args.id, char_skill_prefabs())
-    comps, templates = {}, {}
+    comps, templates, klass = {}, {}, {}
     for client in clients(args.client):
         for k, v in buff_templates(client).items():
             templates.setdefault(k, v)
@@ -544,6 +573,8 @@ def main():
             if root in want and root not in comps:
                 found.setdefault(root, []).append((gp, d, _pid))
         comps.update(found)
+        kl = Classes(client).of(bundle)
+        klass.update({root: kl for root in found})
         print(f'{client}: {len(found)} skills')
     if not comps:
         sys.exit('no skill read')
@@ -551,7 +582,7 @@ def main():
     table = skin_keys()
     owner = {p: cid for cid, prefabs in char_skill_prefabs().items() for p in prefabs if p}
     for sid in sorted(comps):
-        e = skill_entry(sid, comps[sid], templates)
+        e = skill_entry(sid, comps[sid], templates, klass.get(sid))
         if e:
             resolve_clips(e, table.get(owner.get(sid), {}))
             out[sid] = e

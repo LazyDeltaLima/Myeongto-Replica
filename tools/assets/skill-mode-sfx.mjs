@@ -129,8 +129,10 @@ export function abilitySounds(audio, skillId) {
  * @param {{ modes?: string[], skillMode?: (number|null)[], proj?: string[][] }|undefined} info local-char-modes.json entry
  * @param {(paths: string[]) => any} soundLeaf plan.mjs leaf builder
  * @param {(skillId: string, entry: object) => boolean} startIsFallback the skill's start sound is not its own ON_SKILL_START and this mode's attack sounds it
+ * @param {any} [ca] local-char-audio.json entry (soundSet)
+ * @param {Record<string, { hit?: Record<string, string> }>|null} [cast] local-skill-cast.json skills: `hit` (abilityCues)
  */
-export function skillModes(audio, charId, skills, info, soundLeaf, startIsFallback = () => false, ca = null) {
+export function skillModes(audio, charId, skills, info, soundLeaf, startIsFallback = () => false, ca = null, cast = null) {
   const out = {};
   for (const s of Array.isArray(skills) ? skills : []) {
     if (!s || !Number.isInteger(s.index)) continue;
@@ -143,7 +145,7 @@ export function skillModes(audio, charId, skills, info, soundLeaf, startIsFallba
     // fallback; 안젤리나 S2 / S3, 사리아 S3 … used to sound the Default); a skill without a mode: its own ability's banks, every
     // sub-key (abilityCues — 혼 S1 skchr_horn_1.2.1, 데겐블레허 S3 .1.1 / .2 / .extra.0)
     const set = ca && n > 0 ? soundSet(audio, charId, ca, n, soundLeaf)
-      : ca && s.skillId ? (kids ? castKidCues(audio, s.skillId, kids, soundLeaf) : { cues: abilityCues(audio, s.skillId, soundLeaf) }) : null;
+      : ca && s.skillId ? (kids ? castKidCues(audio, s.skillId, kids, soundLeaf) : { cues: abilityCues(audio, s.skillId, soundLeaf, cast?.[s.skillId]?.hit) }) : null;
     if (!found.attack && !found.hit && !(set && (n > 0 || set.cues.length))) continue;
     const e = {};
     if (set && (n > 0 || set.cues.length)) { e.cues = set.cues; if (set.sel) e.sel = set.sel; }
@@ -416,10 +418,15 @@ export function castCues(audio, skills, cast, soundLeaf, startPaths = {}, kitBan
         // loop) — only the start sound's own file is left out, so one moment never plays the same file twice
         if (!p?.length || sameSound(p, start) || isLoop(name) || kitBanks.has(name)) continue;
         const g = groupOf(p);
-        if (role === 'd' && IMPACT_GROUPS.has(g) && !allyHit) continue; // skillHitCues
+        // 2026-12-02: a ranged ability's HIT sounds as it shoots (hitAt — the cast's strike), not with the skill's damage
+        const w = role === 'd' ? hitAt(c.hit?.[sub], name, role) : null;
+        if (role === 'd' && !w) continue;
+        const shot = !!w?.h;
+        if (role === 'd' && IMPACT_GROUPS.has(g) && !allyHit && !shot) continue; // skillHitCues
         if (!sub && role === 's' && EXTRA_GROUPS.has(g) && !GENERIC_CUE.test(p[0])) continue; // skillExtras
         let at;
-        if (!sub) at = role === 's' || !c.ability ? 's' : 'a';
+        const r = shot ? 'a' : role;
+        if (!sub) at = r === 's' || !c.ability ? 's' : 'a';
         else {
           const k = Number(sub.slice(1));
           const kid = Array.isArray(c.subs) ? c.subs[k - 1] : null;
@@ -428,7 +435,7 @@ export function castCues(audio, skills, cast, soundLeaf, startPaths = {}, kitBan
           // kit's fx sounds it (kit-sfx.mjs)
           if (c.group === 'seq' && c.subs.slice(0, k - 1).some((x) => !x.anim && x.wait)) continue;
           const late = c.group === 'seq' && c.subs.slice(0, k - 1).some((x) => x.anim);
-          at = late ? 'e' : role === 's' || !(kid.anim || kid.wait) ? 's' : 'a';
+          at = late ? 'e' : r === 's' || !(kid.anim || kid.wait) ? 's' : 'a';
         }
         const cue = bankCue(audio, name, at, soundLeaf);
         if (cue) list.push(cue);
@@ -786,6 +793,36 @@ export function signalBase(ab, n, sig) {
 }
 
 const EV_AT = Object.freeze({ ON_ABILITY_START: 's', ON_ABILITY_ON: 'a', ON_ABILITY_HIT: 'd' });
+
+/**
+ * 2026-12-02, docs/rules/audio.md 「공격 소리 신호」 「원거리 능력의 HIT도 쏠 때다」: the HIT banks of an ability whose class the
+ * extractor could not read (tools/local-extract/char_audio.py HIT_UNREAD, recorded '?') that stay at their judgement moment —
+ * each with why. Any other '?' ability with a HIT bank stops the build.
+ */
+export const HIT_UNREAD_KEEP = Object.freeze({
+  // 塔露拉 S2: TargetCenteredAreaMeleeAttack is only in the CN client, whose code is not readable; a melee attack by its
+  // name, whose HIT would sound as it strikes [추정·CN]
+  'battle.ON_ABILITY_HIT.skchr_oxi_2': 'CN-only class, melee by name',
+});
+
+/**
+ * Where the HIT bank `name` of an ability sounds, by the extractor's `hit` for that ability (char_audio.py hit_kind):
+ * { at: 'a', h: 1 } at the shot, once per cast target ('shot'; `f: 1` only on its first spell, 'shot1'), null for none
+ * ('none': the class never sounds it), else { at } as given (its judgement moment). Throws on '?' outside HIT_UNREAD_KEEP.
+ * @param {unknown} kind @param {string} name @param {string} at
+ * @returns {{ at: string, h?: number, f?: number } | null}
+ */
+export function hitAt(kind, name, at) {
+  if (kind === 'shot') return { at: 'a', h: 1 };
+  if (kind === 'shot1') return { at: 'a', h: 1, f: 1 };
+  if (kind === 'none') return null;
+  if (kind === '?' && !HIT_UNREAD_KEEP[name]) {
+    throw new Error(`${name}: its ability's class is not read (tools/local-extract/char_audio.py HIT_UNREAD) — read where its HIT `
+      + 'sounds, or keep it in HIT_UNREAD_KEEP with why (docs/rules/audio.md 「공격 소리 신호」)');
+  }
+  if (kind != null && kind !== '?') throw new Error(`${name}: unknown hit kind ${String(kind)} (tools/local-extract/char_audio.py hit_kind)`);
+  return { at };
+}
 const PROJ_AT = Object.freeze({ ON_PROJECTILE_BORN: 'a', ON_PROJECTILE_HIT: 'd', ON_PROJECTILE_REACH: 'd' });
 
 /**
@@ -898,17 +935,21 @@ export function soundSet(audio, owner, entry, n, soundLeaf) {
     const info = ab[kind] || {};
     const base = signalBase(kind, n, entry?.sig);
     const cues = [];
-    const abilityCues = (sig, extra) => {
+    // (2026-12-02) its HIT where the ability's class sounds it (hitAt: a ranged attack's as it shoots)
+    const abilityCues = (sig, extra, hit) => {
       for (const [ev, at] of Object.entries(EV_AT)) {
-        const c = bankCue(audio, `battle.${ev}.${owner}.${sig}`, at, soundLeaf, extra);
+        const name = `battle.${ev}.${owner}.${sig}`;
+        const w = ev === 'ON_ABILITY_HIT' ? hitAt(hit, name, at) : { at };
+        if (!w) continue;
+        const c = bankCue(audio, name, w.at, soundLeaf, { ...extra, ...(w.h ? { h: w.h } : null), ...(w.f ? { f: w.f } : null) });
         if (c) cues.push(c);
       }
     };
-    abilityCues(base, {});
+    abilityCues(base, {}, info.hit);
     const kids = Number.isInteger(info.n) && info.n > 0 && ['rand', 'loop', 'all', 'cond', 'first'].includes(info.g) ? info.n : 0;
     if (kids) {
       for (let j = 1; j <= kids; j++) {
-        abilityCues(`${base}.${j}`, info.g === 'all' ? {} : { k: j });
+        abilityCues(`${base}.${j}`, info.g === 'all' ? {} : { k: j }, Array.isArray(info.kidHit) ? info.kidHit[j - 1] : null);
         const kp = Array.isArray(info.kidProj) ? info.kidProj[j - 1] : null;
         if (kp) cues.push(...projCues(kp, info.g === 'all' ? {} : { k: j }));
       }
@@ -937,7 +978,10 @@ export function soundSet(audio, owner, entry, n, soundLeaf) {
         for (const k of [...subs].sort((a, b) => a - b)) {
           for (const [ev, at] of Object.entries(EV_AT)) {
             if (spell && at === 's') continue;
-            const c = bankCue(audio, `battle.${ev}.${owner}.${base}.${k}`, at, soundLeaf, spell ? { sp: k } : { k: k - Math.min(...subs) + 1 });
+            const name = `battle.${ev}.${owner}.${base}.${k}`;
+            const w = ev === 'ON_ABILITY_HIT' ? hitAt(info.hit, name, at) : { at };
+            if (!w) continue;
+            const c = bankCue(audio, name, w.at, soundLeaf, { ...(spell ? { sp: k } : { k: k - Math.min(...subs) + 1 }), ...(w.h ? { h: w.h } : null), ...(w.f ? { f: w.f } : null) });
             if (c) cues.push(c);
           }
         }
@@ -964,16 +1008,20 @@ export function soundSet(audio, owner, entry, n, soundLeaf) {
  * not a fixed list): START on an attack group at the swing, ON on an attack / impact group at the strike, HIT on an impact
  * group on the hit. Banks on a skill / UI group are its start sounds (skill-sfx.mjs), not these.
  */
-export function abilityCues(audio, skillId, soundLeaf) {
+export function abilityCues(audio, skillId, soundLeaf, hits = null) {
   if (!skillId || typeof audio.namesWithPrefix !== 'function') return [];
   const out = [];
   for (const [ev, at] of Object.entries(EV_AT)) {
     const names = [`battle.${ev}.${skillId}`, ...audio.namesWithPrefix(`battle.${ev}.${skillId}.`)].filter((nm) => !nm.includes('@'));
-    const ok = at === 's' ? ATTACK_GROUPS : at === 'a' ? new Set([...ATTACK_GROUPS, ...IMPACT_GROUPS]) : IMPACT_GROUPS;
     for (const name of names) {
+      // 2026-12-02: its HIT where its class sounds it (hitAt; `hits`: local-skill-cast.json `hit`, by signal suffix) — at
+      // the shot, on an attack or impact group as the strike's banks
+      const w = ev === 'ON_ABILITY_HIT' ? hitAt(hits?.[name.slice(`battle.${ev}.${skillId}`.length)], name, at) : { at };
+      if (!w) continue;
+      const ok = w.at === 's' ? ATTACK_GROUPS : w.at === 'a' ? new Set([...ATTACK_GROUPS, ...IMPACT_GROUPS]) : IMPACT_GROUPS;
       const p = audio.bank(name);
       if (!p?.length || !ok.has(audio.groupOf?.(p))) continue;
-      const c = bankCue(audio, name, at, soundLeaf);
+      const c = bankCue(audio, name, w.at, soundLeaf, { ...(w.h ? { h: w.h } : null), ...(w.f ? { f: w.f } : null) });
       if (c) out.push(c);
     }
   }
@@ -1005,13 +1053,14 @@ export function castKidCues(audio, skillId, kids, soundLeaf) {
  * docs/SIM.md): the HIT / REACH banks of the skill prefab's projectiles (local-char-audio.json skillProj), then its ability's
  * HIT banks. [cue] in that order (public/js/audio.js plays the first).
  */
-export function skillHitCues(audio, skillId, projKeys, soundLeaf) {
+export function skillHitCues(audio, skillId, projKeys, soundLeaf, hits = null) {
   const out = [];
   for (const key of projKeys || []) for (const ev of ['ON_PROJECTILE_HIT', 'ON_PROJECTILE_REACH']) {
     const c = bankCue(audio, `battle.${ev}.${key}`, 'd', soundLeaf);
     if (c) out.push(c);
   }
-  if (skillId) out.push(...abilityCues(audio, skillId, soundLeaf).filter((c) => c.at === 'd'));
+  // (2026-12-02: a ranged ability's HIT sounds as it shoots — abilityCues 'a' —, never with the skill's damage)
+  if (skillId) out.push(...abilityCues(audio, skillId, soundLeaf, hits).filter((c) => c.at === 'd'));
   return out;
 }
 

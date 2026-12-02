@@ -58,9 +58,12 @@ function listen(key, rec, manifest) {
   return { hits, sounded, most, noHit };
 }
 
-/** Whether the manifest names an impact for this enemy's strike (`hit`, a 'd' cue of its attack or of a mode's). */
+/**
+ * Whether the manifest names an impact for this enemy's strike (`hit`, a 'd' cue of its attack or of a mode's). Not one whose
+ * attack's HIT sounds as it shoots (a cue `h`: a RangedAttack — docs/rules/audio.md 「공격 소리 신호」): that sounds on its 'atk'.
+ */
 function declaresImpact(entry) {
-  if (!entry) return false;
+  if (!entry || (entry.cues ?? []).some((c) => c.h)) return false;
   const d = (cues) => (cues ?? []).some((c) => c.at === 'd');
   return !!entry.hit || d(entry.cues) || Object.values(entry.em ?? {}).some((m) => d(m.cues));
 }

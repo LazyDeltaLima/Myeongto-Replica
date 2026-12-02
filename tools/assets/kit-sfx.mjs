@@ -133,7 +133,6 @@ export const KIT_HIT_BANKS = Object.freeze({
   // 2026-10-22: 帝国炮火先兆者 / 中枢先兆者's shell (content/enemies/fly.js kitShell; public/js/audio.js kitHitKey) — its attack's
   // end as it fires, its attack's hit and its projectile's hit at the landing (the _2 banks hold the same files)
   'emppnt:aim': 'battle.ON_ABILITY_END.enemy_1112_emppnt.attack',
-  'emppnt:hit': 'battle.ON_ABILITY_HIT.enemy_1112_emppnt.attack',
   'emppnt:shell': 'battle.ON_PROJECTILE_HIT.projectile_enemy_emppnt',
   // 2026-10-22, docs/rules/audio.md 「버프·커스텀 트리거 소리」 (EN client buff templates; public/js/audio.js kitHitKey /
   // signalFxKey / skillDamageKey / dotTickKey): 刺玫 S2's counter (vendla_s_2[extra_damage] on the attacker); 洛洛 S2's

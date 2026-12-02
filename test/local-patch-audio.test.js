@@ -242,7 +242,8 @@ describe('normal attacks sound only their Default mode (maintainer report 2026-1
     assert.equal(manifest.audio.sfx.kitGrp['lemuen:shell'], 'Battle_P_SImp');
   });
 
-  test('帝国炮火先兆者: its shell\'s aim as it fires, the attack\'s and the projectile\'s hit at the landing (2026-10-22)', async () => {
+  // 2026-12-02: the attack's HIT sounds as it fires (a RangedAttack — its cue `h`, docs/rules/audio.md 「공격 소리 신호」), not at the landing
+  test('帝国炮火先兆者: its shell\'s aim as it fires, the projectile\'s hit at the landing (2026-10-22)', async () => {
     const { kitHitKey, kitStartKey } = await import('../public/js/audio.js');
     const units = new Map([[5, { def: 'enemy_1112_emppnt', defId: 'enemy_1112_emppnt' }], [6, { def: 'enemy_1112_emppnt_2', defId: 'enemy_1112_emppnt_2' }],
       [7, { def: 'enemy_1007_slime', defId: 'enemy_1007_slime' }]]);
@@ -253,7 +254,8 @@ describe('normal attacks sound only their Default mode (maintainer report 2026-1
     assert.equal(kitHitKey('bombard', { x: 1, y: 1, r: 1.2, kind: 'emppnt' }, of), null, 'the landing sounds per unit it hits (AudioManager)');
     assert.equal(kitStartKey('bombard', { x: 1, y: 1, r: 1.2, kind: 'emppnt' }, of), null);
     assert.match(manifest.audio.sfx.kit?.['emppnt:aim'] || '', /\/e_atk\/e_atk_aim\.mp3$/);
-    assert.match(manifest.audio.sfx.kit?.['emppnt:hit'] || '', /\/e_atk\/e_atk_energyshotcast\.mp3$/);
+    assert.equal(manifest.audio.sfx.kit?.['emppnt:hit'], undefined, 'its HIT is the attack\'s cue, not a kit key');
+    assert.ok(manifest.audio.sfx.units.enemy_1112_emppnt.cues.some((c) => c.h && /\/e_atk\/e_atk_energyshotcast\.mp3$/.test(c.u)), 'the attack\'s HIT at the shot');
     assert.match(manifest.audio.sfx.kit?.['emppnt:shell'] || '', /\/e_imp\/e_imp_grenade_n\.mp3$/);
     assert.equal(manifest.audio.sfx.kitGrp['emppnt:shell'], 'Battle_E_NImp');
   });
@@ -293,7 +295,7 @@ describe('every bank plays like the official SoundFXBank.Play: popOldest / maxSo
     assert.deepEqual(manifest.audio.sfx.bank[url]?.slice(2), [3, 1], 'its bank values in sfx.bank');
   });
 
-  test('帝国炮火先兆者 (2026-10-22): its shot sounds the aim (no stand-in enemy hit), the landing the attack\'s and the shell\'s hit', async () => {
+  test('帝国炮火先兆者 (2026-10-22): its shot sounds the aim and its HIT (2026-12-02; no stand-in enemy hit), the landing the shell\'s hit', async () => {
     const { a, started } = live();
     a._buffer = async (u) => ({ duration: 30, u });
     a.setFieldUnits([{ id: 5, kind: 'enemy', side: 'enemy', spine: 'enemy_1112_emppnt', defId: 'enemy_1112_emppnt' },
@@ -301,11 +303,12 @@ describe('every bank plays like the official SoundFXBank.Play: popOldest / maxSo
     const k = manifest.audio.sfx.kit;
     a.handleBattleEvents([['atk', 5, 2, 'mortar'], fxEvent('bombardShell', { x: 3, y: 1, id: 5, r: 1.2, t: 3 })]);
     await tick();
-    assert.deepEqual(started.map((s) => s.buffer?.u).filter(Boolean), [k['emppnt:aim']]);
+    const hit = manifest.audio.sfx.units.enemy_1112_emppnt.cues.find((c) => c.h).u;
+    assert.deepEqual(started.map((s) => s.buffer?.u).filter(Boolean).sort(), [hit, k['emppnt:aim']].sort());
     started.length = 0;
     a.handleBattleEvents([fxEvent('bombard', { x: 3, y: 1, r: 1.2, kind: 'emppnt' }), ['dmg', 2, 900, 'phys', 0, null, 0, null]]);
     await tick();
-    assert.deepEqual(started.map((s) => s.buffer?.u).filter(Boolean).sort(), [k['emppnt:hit'], k['emppnt:shell']].sort(), 'one unit hit');
+    assert.deepEqual(started.map((s) => s.buffer?.u).filter(Boolean), [k['emppnt:shell']], 'one unit hit');
     started.length = 0;
     a.handleBattleEvents([fxEvent('bombard', { x: 3, y: 1, r: 1.2, kind: 'emppnt' }), ['dmg', 2, 900, 'phys', 0, null, 0, null],
       ['dmg', 3, 900, 'phys', 0, null, 0, null]]);

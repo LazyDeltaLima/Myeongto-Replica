@@ -16,7 +16,8 @@ when, so tools/assets/plan.mjs reads them from tools/assets/local-char-audio.jso
              g: 'rand' | 'loop' (AbilityRandomGroup `_selectMethod`) | 'all' (a group with a `_mainAbility`: every child
              runs) | 'cond' (`_abilityConfigs`) | 'first' (AbilityFirstSucceedGroup: the first ready child that casts),
              n: its children, names: their GameObject names, diff / once / prob (random group options), spell: 'all' | 'last', hitSpell: 1,
-             times: `_additionalTimes`
+             times: `_additionalTimes`, hit: 'shot' | 'shot1' | 'none' (where its ON_ABILITY_HIT sounds — hit_kind; absent = at
+             its judgement moment), kidHit: the same per child (in `names` order)
       "proj": [[key, …], …],                         per mode: every projectile its abilities fire (+ extra / duo keys and
                                                      the sub-projectiles those spawn)
       "skillProj": [[key, …], …],                    per skill (skill order of data/chess.json / backups.json): the projectiles
@@ -101,11 +102,94 @@ EXTRA_ABILITIES = 5605707488871161295       # Torappu.Battle.Abilities.ExtraAbil
 GROUP_FIELDS = ('_selectMethod', '_mainAbility', '_abilityConfigs')
 unclassified = set()
 
+# (2026-12-02, docs/rules/audio.md 「공격 소리 신호」 「원거리 능력의 HIT도 쏠 때다」) Where an ability's ON_ABILITY_HIT sounds, by
+# its class — the official client sounds it in AbilityStandard.OnCastOnTarget only, at the cast (the spell), once per cast
+# target. 'shot': a RangedAttack / RangedHeal class calls it and then creates its projectile, so the HIT sounds as it
+# shoots, never on the projectile's landing (Projectile.OnHitTarget sounds the projectile's own signals) nor on a splash
+# target. 'shot1': a MultiRangedAttack with `_castToFirstRoundTargetLocationsAtProjectileBirth` fires its later spells at the
+# first one's spots with no cast target — only its first spell sounds the HIT. 'none': the class never calls it (a cast on
+# tiles or projectiles, AroundTargetRangedAttack's ring, Whitw2Skill3FunnelRangedAttack). Every other class here sounds it
+# at its judgement moment, as its damage / effect lands (recorded as nothing). An ability component of a class in none of
+# these stops the run: read the class first (its OnCastOnTarget / DoCastOnTargets) and add it.
+HIT_SHOT = frozenset({
+    'RangedAttack', 'MultiRangedAttack', 'MultiRangedAttackWithResetSpellCnt', 'RangedAttackWithExtraActions',
+    'RangedAttackWithConditionalActions', 'BurstRangedAttack', 'RangedAttackWithDoubleConfirm', 'ChargeRangedAttack',
+    'ExChargeRangedAttack', 'MergeableChargeRangeAttack', 'MultiChargeRangedAttack', 'DuoRangedAttack', 'FunnelNormalAttack',
+    'MultiFunnelNormalAttack', 'FunnelRemoteAttack', 'MultiFunnelRemoteAttack', 'MultiFunnelsNormalAttack',
+    'RangedHeal', 'ContinuouslyRangedHeal'})
+HIT_NONE = frozenset({
+    'AroundTargetRangedAttack', 'Whitw2Skill3FunnelRangedAttack', 'CastOnTileAbility', 'ProjectileToTileAbility',
+    'MultiProjectileToTileAbility', 'ProjectileToTileWithExtraActionsAbility', 'AttachListenerToTileAbility',
+    'Sbell2AttachListenerToTileAbility', 'SpawnTokenOnTileAbility', 'SpawnTokenOnTileByIDAbility', 'EbnhlzS2SpawnTokenAbility',
+    'WangVisualStoneCtrlAbility', 'WangVisualStoneMarkAbility', 'CastOnProjectileAbility', 'EliminateProjectileAbility'})
+HIT_STRIKE = frozenset({
+    'MeleeAttack', 'MultiMeleeAttack', 'ChannelingMeleeAttack', 'MeleeAttackWithSplashDmg', 'MultiMeleeAttackWithSplashDmg',
+    'Heal', 'MultiMeleeHeal', 'AbilityChargeableGroup', 'AbilityExChargeGroup', 'AbilityFirstSucceedGroup',
+    'AbilityParallelGroup', 'AbilityRandomGroup', 'AbilitySelectableGroup', 'AbilitySequenceGroup', 'BurstAttackGroup',
+    'ToggleablePassiveAbilityGroup', 'ActiveAbilityWrapper', 'ActiveBuffAbility', 'ActiveOneOfBuffAbility',
+    'Angel2CharacterMenuRelativeAbility', 'AnimatedActionToOwnerAbility', 'AnimatedActionToTargetAbility', 'AuraAbility',
+    'AuraAbilityRealCheck', 'AuraWithHostAsSourceAbility', 'BldskTalent_1', 'BoomberangTrait', 'BrownbTalent_1',
+    'BslimeTalent_1', 'CammouTrait', 'CharacterSharedTileAuraAbility', 'DummyRangeAbility', 'DurbusAbility', 'EmptyAbility',
+    'EmptyActiveAbility', 'EmptyAnimatedAbility', 'EnemyTraceTargetByPriorityAbility', 'GlobalAuraAbility',
+    'GloballUniqueBuffAbility', 'InstantActionToOwnerAbility', 'ListenAmmoConsumeAbility', 'LockTargetAbility',
+    'MultiFunnelExtraActiveCntAbility', 'MultiFunnelTrait', 'PassiveAttachmentAbility', 'PassiveBuffAbility',
+    'PassiveOneOfBuffAbility', 'ProjectileAuraAbility', 'RandomAuraAbility', 'ReloadAnimatedAbility', 'StealAttributeAbility',
+    'ToggleablePassiveBuffAbility', 'ToggleablePassiveWrapperAbility', 'TriggerWhenTakenDamageAbility', 'UlpiaS3Ability'})
+# '?': a class whose HIT moment is not read (only the CN client has it, whose code is not readable): recorded as '?', and
+# tools/assets/skill-mode-sfx.mjs stops when such an ability has a HIT bank
+HIT_UNREAD = frozenset({'TargetCenteredAreaMeleeAttack'})
+# a field every ability component serialises (Ability) and no other component of a unit's prefab does
+ABILITY_FIELD = '_forceAsDmgOrHealAbility'
 
-def ability_info(tree, by_pid, gp, d):
-    """The signal facts of a Body/Attack | Body/Combat ability (see the header)."""
+
+def hit_kind(cls, d, where):
+    """'shot' | 'shot1' | 'none' | '?' | None (at the judgement moment) of an ability component of class `cls` (see above);
+    None for a component that is no ability. Stops on an ability class none of the tables know."""
+    if not isinstance(d, dict) or ABILITY_FIELD not in d:
+        return None
+    if cls in HIT_SHOT:
+        return 'shot1' if d.get('_castToFirstRoundTargetLocationsAtProjectileBirth') == 1 else 'shot'
+    if cls in HIT_NONE:
+        return 'none'
+    if cls in HIT_STRIKE:
+        return None
+    if cls in HIT_UNREAD:
+        return '?'
+    sys.exit(f'{where}: ability class {cls or "?"} is in none of HIT_SHOT / HIT_NONE / HIT_STRIKE — read where its '
+             'ON_ABILITY_HIT sounds (its OnCastOnTarget / DoCastOnTargets) and add it')
+
+
+class Classes:
+    """An ability component's class name, from the MonoScript its `m_Script` points at (link_sheet.Scripts, the client's
+    CAB index: .cache/fx-cab-index.json, -cn for the CN client)."""
+    def __init__(self, client):
+        from client_path import client_data_cn
+        from link_sheet import Scripts
+        cn = client_data_cn()
+        cn = bool(cn) and Path(client).resolve() == Path(cn).resolve()
+        self.scripts = Scripts(client, str(ROOT / ('.cache/fx-cab-index-cn.json' if cn else '.cache/fx-cab-index.json')))
+        self.read = set()
+
+    def of(self, f):
+        """The class function of bundle `f`'s components: d → class name."""
+        def klass(d):
+            pid = (d.get('m_Script') or {}).get('m_PathID')
+            if pid not in self.scripts.names and str(f) not in self.read:
+                self.read.add(str(f))
+                self.scripts.of(f)   # loads the MonoScript bundle this one points at
+            return self.scripts.names.get(pid)
+        return klass
+
+
+def ability_info(tree, by_pid, gp, d, klass=None, mb=None):
+    """The signal facts of a Body/Attack | Body/Combat ability (see the header). `klass` (d → class name) and `mb` (path id →
+    component) add where its HIT sounds (`hit`, hit_kind) and its children's (`kidHit`, in `names` order)."""
     info = {}
     script = (d.get('m_Script') or {}).get('m_PathID')
+    if klass is not None:
+        h = hit_kind(klass(d), d, gp)
+        if h:
+            info['hit'] = h
     if script == EXTRA_ABILITIES:
         return info
     if (isinstance(d.get('_abilities'), list) and d['_abilities'] and script != FIRST_SUCCEED_GROUP
@@ -148,6 +232,15 @@ def ability_info(tree, by_pid, gp, d):
         info['hitSpell'] = 1
     if isinstance(d.get('_additionalTimes'), int) and d['_additionalTimes'] > 0:
         info['times'] = d['_additionalTimes']
+    if klass is not None and mb is not None:
+        refs = d.get('_abilities') if isinstance(d.get('_abilities'), list) and d['_abilities'] else [
+            c.get('_ability') if isinstance(c, dict) else None for c in d.get('_abilityConfigs') or []]
+        kh = []
+        for r in refs:
+            k = mb.get(r.get('m_PathID')) if isinstance(r, dict) else None
+            kh.append(hit_kind(klass(k), k, by_pid.get(r.get('m_PathID'), gp)) if k is not None else None)
+        if any(kh):
+            info['kidHit'] = kh
     return info
 
 
@@ -177,9 +270,11 @@ def skill_kids(out, name, d, script=None):
         out.setdefault('skillKids', {})[name] = len(kids)
 
 
-def unit_audio(tree, prefab_root=''):
-    """The unit's entry (see the header) from one prefab tree, or None without `_modes`."""
+def unit_audio(tree, prefab_root='', klass=None):
+    """The unit's entry (see the header) from one prefab tree, or None without `_modes`. `klass`: d → class name (Classes.of),
+    for where each attack ability's HIT sounds."""
     by_pid = {pid: gp for gp, _, pid in tree}
+    mb = {pid: d for _, d, pid in tree}
     root = next((d for gp, d, _ in tree if isinstance(d.get('_modes'), list) and d['_modes']
                  and (not prefab_root or gp == prefab_root)), None)
     if root is None:
@@ -207,7 +302,7 @@ def unit_audio(tree, prefab_root=''):
             out['sig'][i] = [1 if d.get('_addIndexToSignalId') == 1 else 0, 1 if d.get('_includeIndexZero') == 1 else 0]
         rel = gp[len(mode_paths[i]) + 1:].split('/')
         if len(rel) == 2 and rel[0] == 'Body':
-            body[i].setdefault(rel[1], {}).update(ability_info(tree, by_pid, gp, d))
+            body[i].setdefault(rel[1], {}).update(ability_info(tree, by_pid, gp, d, klass, mb))
         # a mode's own enemy skill (炎佑 Modes/2/Body/Skills/Skill_2): signalled by its name like a root one
         if len(rel) >= 3 and rel[0] == 'Body' and rel[1] == 'Skills':
             proj_keys(d, out.setdefault('skills', {}).setdefault(rel[2], []))
@@ -267,6 +362,7 @@ def main():
     ap.add_argument('--id', action='append', default=[])
     a = ap.parse_args()
     projectiles = Projectiles(a.client)
+    classes = Classes(a.client)
     prefabs = char_skill_prefabs()
     # skill prefab → its projectile keys ([uc]skills.ab, ~1 min)
     sk_proj = {}
@@ -285,7 +381,7 @@ def main():
             print(f'no charpack: {cid}', file=sys.stderr)
             continue
         try:
-            e = unit_audio(load_tree(str(f))[0])
+            e = unit_audio(load_tree(str(f))[0], '', classes.of(f))
         except Exception as err:  # keep the old entry
             print(f'FAIL {cid}: {err}', file=sys.stderr)
             continue
@@ -310,7 +406,7 @@ def main():
                 for tid in sorted(roots):
                     if tid in out and out[tid].get('_from') == 'persistent':
                         continue
-                    e = unit_audio([x for x in tree if x[0] == tid or x[0].startswith(tid + '/')], tid)
+                    e = unit_audio([x for x in tree if x[0] == tid or x[0].startswith(tid + '/')], tid, classes.of(f))
                     if not e:
                         continue
                     sk = (tokens.get(tid) or {}).get('skill') or {}
@@ -328,7 +424,7 @@ def main():
     enemies = enemies_doc.get('enemies', enemies_doc)
     eids = [i for i in ids if i.startswith('enemy_')] if a.id else sorted(enemies)
     if eids:
-        roots = {}
+        roots, files = {}, {}
         for base in (Path(a.client) / 'StreamingAssets/AB/Windows', Path(a.client) / 'PersistentData/Bundles'):
             for f in [str(f) for _n, f in bundle_glob(a.client, 'battle/enm_pfb*.ab', copies=True) if f.is_relative_to(base)]:
                 try:
@@ -340,13 +436,14 @@ def main():
                 for x in tree:
                     per.setdefault(x[0].split('/')[0], []).append(x)
                 roots.update(per)   # PersistentData last: the newer copy wins
+                files.update({r: f for r in per})
         for eid in eids:
             m = re.match(r'^(enemy_\d+_[a-z0-9]+?)_\d+$', eid)
             rid = eid if eid in roots else (m.group(1) if m and m.group(1) in roots else None)
             if not rid:
                 continue
             try:
-                e = unit_audio(roots[rid], rid)
+                e = unit_audio(roots[rid], rid, classes.of(files[rid]))
             except Exception as err:
                 print(f'FAIL {eid}: {err}', file=sys.stderr)
                 continue

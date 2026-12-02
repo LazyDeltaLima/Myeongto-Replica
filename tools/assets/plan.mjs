@@ -503,7 +503,7 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     // 2026-11-28, docs/rules/audio.md 「스킬 시전 능력 소리」: a CastSkill whose start sound is its ability's START sounds it as it
     // casts (CastSkill.DoCast), whatever its attacks do — never held for the skill's end (deferStart)
     const castStart = (sid) => skillCast[sid]?.cls === 'cast' && audio.bank(`battle.ON_ABILITY_START.${sid}`) === skillStartSounds(audio, sid);
-    const modes = skillModes(audio, id, (o.skills || []).filter((k) => idx.includes(k.index)), charModes[id], soundLeaf, (sid, e) => skillStartIsFallback(audio, sid) && !castStart(sid) && (skillStartSounds(audio, sid) ?? []).some((p) => modeNamesFile(e, p)), charAudio[id]);
+    const modes = skillModes(audio, id, (o.skills || []).filter((k) => idx.includes(k.index)), charModes[id], soundLeaf, (sid, e) => skillStartIsFallback(audio, sid) && !castStart(sid) && (skillStartSounds(audio, sid) ?? []).some((p) => modeNamesFile(e, p)), charAudio[id], skillCast);
     if (modes) u.modes = modes;
     // 2026-10-10, docs/rules/audio.md 「공격 소리 신호」: the Default mode's attack signals (START at the swing, ON
     // and the projectiles' BORN at the strike, HIT / REACH on the hit — variants, melee / ranged), the skills' own damage, the
@@ -514,7 +514,7 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
       if (set.sel) u.sel = set.sel;
       const kd = {};
       for (const k of (o.skills || []).filter((x) => idx.includes(x.index))) {
-        const c = skillHitCues(audio, k.skillId, charAudio[id].skillProj?.[k.index], soundLeaf);
+        const c = skillHitCues(audio, k.skillId, charAudio[id].skillProj?.[k.index], soundLeaf, skillCast[k.skillId]?.hit);
         if (c.length) kd[String(k.index)] = c;
       }
       if (Object.keys(kd).length) u.kd = kd;

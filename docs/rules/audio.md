@@ -350,10 +350,19 @@
       주 대상·스플래시 대상 모두 HIT. `AroundTargetRangedAttack`(시빌라이트 에테르나, 리드 더 플레임 섀도우 S2)·`Whitw2Skill3FunnelRangedAttack`(라플란드 더
       데카덴차 S3)·칸 시전(`CastOnTileAbility` 계열)·투사체 시전(`CastOnProjectileAbility`)은 `OnCastOnTarget`을 부르지 않아 능력 HIT가 없다(이 모드에 그런
       HIT 뱅크도 없음). 신호를 바꾸는 재정의는 `MultiMeleeAttack.DoEmitAudioSignalForHit`(회차)뿐이다.
-      우리는 아직 다르다: 원거리 능력의 HIT를 착탄('d' — 스플래시 대상에도)에, 시전형 스킬의 것을 스킬 피해(`kd`의 첫 소리)에 낸다 — 이 모드에서 37 뱅크
-      (메테오·이스티나·안젤리나·그레이·그레이스롯·공학용 저수포·포덴코·아르케토·미니멀리스트·레코드키퍼의 공격, 블루포이즌·프로스트리프·실버애쉬·
-      그레이스롯·로즈몬티스·아르케토·레코드키퍼 S1, 메테오 S2·위디 S3·아르케토 S2·데겐블레허 S3, 적 아츠 마스터·'폼페이'·래트킹·'거대하고 못생긴 것'·
-      제국 아틸러리 타게티어·제셀톤 윌리엄스·'즈자이'·부유의 표류체·메마른 씨앗). 근접·치료·시전 즉시 능력은 피해가 그 순간이라 같다. 맞추는 작업이 남음.
+      우리 (2026-12-02): 추출기가 능력마다 이 갈래를 클래스로 적는다 — `char_audio.py` `hit_kind`(`HIT_SHOT`·`HIT_NONE`·`HIT_STRIKE`; 모르는 클래스면
+      멈춤, 읽지 못한 CN 전용 클래스는 `HIT_UNREAD` '?')가 모드 공격 능력의 `hit`·자식의 `kidHit`(local-char-audio.json)을, `skill_cast.py`
+      `skill_hits`가 스킬 능력의 `hit`(신호 접미사별, local-skill-cast.json)를 쓴다. 빌더 `skill-mode-sfx.mjs` `hitAt`이 그 HIT 큐를 'a'에 `h: 1`로
+      두고('shot1'이면 `f: 1`, 'none'이면 빼고, '?'이면 `HIT_UNREAD_KEEP`에 까닭이 없을 때 멈춤 — 탈룰라 S2 `TargetCenteredAreaMeleeAttack`만 [추정·CN: 이름대로
+      근접, 그 순간]), 그래서 `kd`(스킬 피해)에는 투사체 HIT/REACH만 남는다. 재생 `audio.js`: 'atk'마다(시전 대상마다) `h` 큐를 내고(ON은 그 순간 한 번),
+      'd'(착탄·스플래시)·`_healImpact`에서는 안 낸다 — 그 휘두름의 착탄은 `_strikeSkillImpact` 대체도 안 낸다(`shotHit`). 시전형 스킬은 `castCues`의
+      'a'(시전의 타격 순간, 한 번). 바뀐 것: 메테오·이스티나·안젤리나·그레이·그레이스롯·공학용 저수포·포덴코·아르케토·레코드키퍼의 공격, 블루포이즌·
+      프로스트리프·실버애쉬·그레이스롯·로즈몬티스(첫 주문만)·아르케토·레코드키퍼 S1(블루포이즌·아르케토 S1은 HIT가 공격 그룹 파일이라 예전엔 아예 안 났음),
+      위디 S3(시전 ON과 함께), 적 아츠 마스터·'폼페이'·래트킹·'거대하고 못생긴 것'·제국 아틸러리 타게티어·코어 타게티어(포탄 착탄 때가 아니라 쏠 때 —
+      키트 키 `emppnt:hit`는 없앰)·'즈자이'·메마른 씨앗. 대조 표(research)와 다른 것: 미니멀리스트 `attack.1`은 내는 모드·자식이 없고(아래 「묶음 E」),
+      메테오 S2·아르케토 S2의 HIT는 예전부터 `castCues` 'a'였고(공격 그룹 파일), 데겐블레허 S3 `.1.1`은 `MultiAttack`(`AbilityParallelGroup`)의 첫 자식
+      `Damage`(`MultiMeleeAttack`, 근접 — `Pull`은 `.1.2`)라 그대로, 제셀톤 윌리엄스·부유의 표류체 `.combat`은 둘째 모드의 근접 `Combat` 능력이라 그대로.
+      재발 방지: 원인 제거 — 추출기가 클래스를 읽고 빌더가 그것으로 큐를 둠(모르는 클래스·'?'면 멈춤); 실제 매치 경로 `test/audio-ranged-hit.test.js`.
 - 추출: `tools/local-extract/char_audio.py` → `tools/assets/local-char-audio.json`(커밋, 오퍼레이터·소환물·적 396종: 모드별 `sig`, 공격 능력 묶음 `ab`,
   능력·자식별 투사체, 스킬 프리팹 투사체 `skillProj`, 적 `Skills/<이름>`의 투사체). 클라 업데이트 때 다시 실행(약 20초, PersistentData 먼저).
 - 생성: `tools/assets/skill-mode-sfx.mjs soundSet` → 매니페스트 `sfx.units[id].cues`/`sel`(Default)과 `modes[스킬].cues`/`sel`:
@@ -680,7 +689,8 @@
     「공식 소리 신호 잇기」 `_playAudioWhenSelect`), `BattleController.CreateProjectile`은 보통 투사체를 종류 0(NORMAL)으로 만든다 — 2는 투사체를 가로챈 유닛(`TryHookProjectile`)의
     그림 사본뿐이고 그 논리 사본(1)이 HIT을 낸다. 치료라고 다른 종류가 아니다. 따로 `Entity.OnAppliedModifier`가 치료 수정치마다(`IS_CONTINUOUS` 깃발이 없으면) 그 유닛 자리에서
     `ON_MODIFIER_HEAL`을 낸다. 이제 `audio.js _healImpact`: 치료자의 'atk'이 아군을 겨누면(`lastHealer`) 그 아군의 'heal'(e[3] = 치료자)에서 휘두름의 `d` 큐를 내고, 그 모드에 착탄
-    큐가 없으면 스킬의 `kd`(Mon3tr S1 `projectile_chr_monstr_s1`) — 피해의 착탄과 같은 규칙. 연쇄 치료의 튕김('chainHeal')은 HIT만(`r` 빼고)·연쇄음은 그 순간 한 번(「연쇄 공격 소리」와 같음).
+    큐가 없으면 스킬의 `kd`(Mon3tr S1 `projectile_chr_monstr_s1`) — 피해의 착탄과 같은 규칙. `RangedHeal` 능력 자신의 HIT(레코드키퍼)는 2026-12-02부터 착탄이 아니라 그 'atk'에서
+    낸다(위 「공격 소리 신호」 「원거리 능력의 HIT도 쏠 때다」; 같은 날 위디 S3 HIT의 도달 시험 `gap:`도 지움). 연쇄 치료의 튕김('chainHeal')은 HIT만(`r` 빼고)·연쇄음은 그 순간 한 번(「연쇄 공격 소리」와 같음).
     치료 공격이 겨누지 않은 치료(재능·스킬 자체의 치료·재생)는 공용음만. 보통 의료의 치료 투사체 HIT 뱅크는 공용 파일과 같아(`projectile_chr_rmedic`·`_amedic` → `p_imp_heal_n`)
     같은 파일이 두 뱅크로 겹쳐 난다(공식도 같음). 도달 시험의 `gap:` 6개가 닿음으로 바뀌었고, 켈시 에스페란타 S2 둘은 판 한계(범위에 적이 없을 때만 아군을 쏨)만 남음. [화면 미확인]
   - 재발 방지: `test/audio-pick-reach.test.js`.
@@ -1049,9 +1059,10 @@
 - 제국 아틸러리 타게티어·코어 타게티어 포탄 (2026-10-22, 관리자 요청): 포탄 피해는 3초 뒤 무출처라 유닛 큐(공격 HIT `e_atk_energyshotcast`·투사체 HIT
   `e_imp_grenade_n`, 둘 다 착탄 'd')가 한 번도 안 났고, 쏠 때는 대체 `enemyHit`만 났다. 이제 `sfx.kit`(`tools/assets/kit-sfx.mjs`, `audio.js kitHitKey`/
   `kitStartKey`): 쏠 때(fx 'bombardShell') `ON_ABILITY_END.enemy_1112_emppnt.attack` `e_atk_aim` [추정·엔진: 공식은 시전 끝 `OnCastEnd`, sim에 그 순간이 없어 쏘는 순간],
-  착탄 때 맞은 유닛마다(fx 'bombard' kind `emppnt`와 같은 묶음의 무출처 'dmg', `AudioManager._shellAt`) `ON_ABILITY_HIT…attack` `e_atk_energyshotcast` +
-  `ON_PROJECTILE_HIT.projectile_enemy_emppnt` `e_imp_grenade_n` — 공식 HIT 신호는 맞은 유닛마다(뱅크당 동시 2개, popOldest), 아무도 안 맞으면 무음
-  (REACH 뱅크 없음). 처음엔 포탄마다 한 번이었는데 관리자 청취 「기억보다 약함」(2026-10-22) — 파일은 EN 클라 `enmy_snd_imp_2.ab`의 원본과 같은 길이(2.54초),
+  착탄 때 맞은 유닛마다(fx 'bombard' kind `emppnt`와 같은 묶음의 무출처 'dmg', `AudioManager._shellAt`) `ON_PROJECTILE_HIT.projectile_enemy_emppnt`
+  `e_imp_grenade_n` — 투사체 HIT 신호는 맞은 유닛마다(뱅크당 동시 2개, popOldest), 아무도 안 맞으면 무음(REACH 뱅크 없음). 공격의
+  `ON_ABILITY_HIT…attack` `e_atk_energyshotcast`는 2026-12-02부터 쏠 때 그 대상에게(공격 큐 `h`, 위 「공격 소리 신호」 「원거리 능력의 HIT도 쏠 때다」) —
+  그 전에는 착탄 때 맞은 유닛마다 냈다. 처음엔 포탄마다 한 번이었는데 관리자 청취 「기억보다 약함」(2026-10-22) — 파일은 EN 클라 `enmy_snd_imp_2.ab`의 원본과 같은 길이(2.54초),
   음량은 공식 믹서 그룹(`Battle_E_NImp` 0.205). 'mortar' 공격에는 대체 `enemyHit`를 안 내고 `lastAttacker`도 안 남김(남기면 배속이 빨라 3초가
   실제 2.5초 안에 지날 때 무출처 착탄 피해가 그 공격의 'd' 큐를 또 냈다). `_2`의 뱅크도 같은 파일. 확인:
   `test/local-patch-audio.test.js` 「帝国炮火先兆者」.

@@ -552,12 +552,19 @@ export function kitStartKey(fx, ex, unitOf = () => undefined) {
   return null;
 }
 /**
+ * 2026-12-02, docs/rules/audio.md 「공격 소리 신호」: whether swing `sw`'s set sounds its ability's HIT as it shoots (a cue `h`,
+ * skill-mode-sfx.mjs hitAt) — its landing then has no impact of the skill to stand in for it (_strikeSkillImpact).
+ * @param {{ set?: { cues?: unknown } } | null | undefined} sw
+ */
+const shotHit = (sw) => { const l = sw?.set?.cues; return Array.isArray(l) && l.some((/** @type {{ h?: unknown } | null} */ c) => !!c?.h); };
+/**
  * 2026-10-22 (maintainer request): 帝国炮火先兆者 / 中枢先兆者 (enemy_1112_emppnt / _2) — their shell attack's own banks, which
  * their unit cues cannot play (the shell lands 3 s later as 无来源 damage, content/enemies/fly.js kitShell): the attack's
  * ON_ABILITY_END (e_atk_aim) as it fires [추정·엔진: at the shot — the client sounds it at the cast's end, a moment the sim lacks], and for each unit
- * the landing hits (the 无来源 'dmg' of the 'bombard' moment: AudioManager `_shellAt`) its ON_ABILITY_HIT (e_atk_energyshotcast)
- * and the projectile's ON_PROJECTILE_HIT (e_imp_grenade_n) — the client's HIT signals are per unit hit (each bank keeps 2 at
- * once, popOldest); a shell that hits nobody is silent (the projectile has no REACH bank).
+ * the landing hits (the 无来源 'dmg' of the 'bombard' moment: AudioManager `_shellAt`) the projectile's ON_PROJECTILE_HIT
+ * (e_imp_grenade_n) — per unit hit (each bank keeps 2 at once, popOldest); a shell that hits nobody is silent (the projectile
+ * has no REACH bank). 2026-12-02: its ON_ABILITY_HIT (e_atk_energyshotcast) is the attack's cue `h`, as it fires at its target
+ * (a RangedAttack: docs/rules/audio.md 「공격 소리 신호」), no longer on the landing.
  */
 const emppnt = (/** @type {SoundUnit | undefined} */ u) => typeof (u?.defId ?? u?.def) === 'string' && (/** @type {SoundUnit} */ (u).defId ?? /** @type {SoundUnit} */ (u).def).startsWith('enemy_1112_emppnt');
 /**
@@ -2164,7 +2171,7 @@ export class AudioManager {
     if (!by || by.id !== hid || now - by.at > IMPACT_WINDOW_MS) return;
     this.lastHealer.delete(target); // one impact per shot
     // as a damage's (the 'dmg' branch): a mode with no impact of its own sounds the skill's projectile (kd — Mon3tr S1's)
-    if (by.sw) { if (!this._swingCues(hu, by.sw, 'd', by.sw.h++)) this._strikeSkillImpact(hu, by.sw, target, now); }
+    if (by.sw) { if (!this._swingCues(hu, by.sw, 'd', by.sw.h++) && !shotHit(by.sw)) this._strikeSkillImpact(hu, by.sw, target, now); }
     else this.unit(hu.def, 'hit', `h${target}`, undefined, by.mode);
   }
 
@@ -2801,12 +2808,16 @@ export class AudioManager {
             // one strike per moment: the client emits ON once per spell (AbilityStandard.DoEmitAudioSignalForSpellOn), not once
             // per target — the sim's 'atk' of each target of the same strike shares its time
             if (!(open && src.lastAtkAt === now && sw.n > 0)) {
-              this._swingCues(src, sw, 'a', sw.n++);
+              this._swingCues(src, sw, 'a', sw.n++, (c) => !c.h);
               this._spineStrike(src);
               this._kitSound(signalAttackKey(src, 'a', e[3] === 'none' || e[3] == null)); // 2026-10-10: its buff's strike sound
               const later = strikeAfterKey(src); // 2026-11-03: a buff its strike starts that sounds as it ends
               if (later) this._kitSound(later.key, later.after);
             }
+            // 2026-12-02 (docs/rules/audio.md 「공격 소리 신호」 「원거리 능력의 HIT도 쏠 때다」): a ranged ability's HIT (cue `h`) sounds
+            // as it shoots, at each cast target — every 'atk' of the strike (AbilityStandard.OnCastOnTarget); `f`: only on its
+            // first spell (a MultiRangedAttack that fires its later spells at the first one's spots: 迷迭香 S1)
+            { const spell = sw.n - 1; this._swingCues(src, sw, 'a', spell, (c) => !!c.h && (!c.f || spell === 0)); }
             src.lastAtkAt = now;
             // 2026-10-22: a shell fired at a spot (kind 'mortar') hits by itself 3 s later as 无来源 damage, sounding its own banks
             // (kitHitKey 'bombard') — no impact of this attack for that damage to take (at a high game speed it fell inside the window)
@@ -2836,7 +2847,8 @@ export class AudioManager {
           // a unit's damage to itself are no hit — they must not sound one, nor take the impact of a real one (lastAttacker)
           if (e[6] === 3 || (e.length > 5 && e[5] != null && e[5] === e[1])) continue;
           // 2026-10-22: a unit 帝国炮火先兆者's shell hit as it landed (the 'bombard' of this moment; its damage has no source)
-          if (e.length > 5 && e[5] == null && this._shellAt === now) { this._kitSound('emppnt:hit'); this._kitSound('emppnt:shell'); continue; }
+          // (2026-12-02: its ability's HIT sounded as it fired — the attack's cue `h`, docs/rules/audio.md 「공격 소리 신호」)
+          if (e.length > 5 && e[5] == null && this._shellAt === now) { this._kitSound('emppnt:shell'); continue; }
           const by = this.lastAttacker.get(e[1]);
           // 2026-10-10, docs/rules/audio.md 「공격 소리 신호」: the attacker the sim names (6th field, docs/SIM.md) —
           // the impact of its normal attack aimed at this target, or a splash of it (the same moment as its strike / impact), else
@@ -2866,7 +2878,7 @@ export class AudioManager {
                 if (au.lastChainAt !== now) { au.lastChainAt = now; this._swingCues(au, sw, 'c'); }
               } else if (sw) {
                 this._kitSound(strikeImpactKey(au, sw.h, sw.mode));
-                if (!this._swingCues(au, sw, 'd', sw.h++)) this._strikeSkillImpact(au, sw, e[1], now);
+                if (!this._swingCues(au, sw, 'd', sw.h++) && !shotHit(sw)) this._strikeSkillImpact(au, sw, e[1], now);
               }
               else this.unit(au.def, 'hit', `h${e[1]}`, undefined, own.mode);
               if (own) this._kitSound(signalAttackKey(au, 'd', false)); // 2026-10-10: its buff's impact sound (its own target)

@@ -1151,8 +1151,8 @@
 - 다른 SP 0 스킬: 표의 SP 0 수동 스킬은 이 둘뿐이다. SP 0 자동(AUTO) 소환물 스킬(`sktok_wang_*`·`sktok_mtship_*`·`sktok_monstr_prosts*`·
   `sktok_cqbw_token`·`sktok_ebnhlz_token`·`sktok_rosmon`)은 자동 조작을 타지 않는다(`_DoDefaultCheck`는 MANUAL만). 이 스킬들은 엔진 규칙 그대로이고,
   공식 `BasicSkill.OnTick`의 자동 시전과는 아직 대조하지 않았다.
-- 소리: 위디 S3 능력의 HIT 뱅크는 재시전 동안 저수포 사격으로 났으나, 이제 다시 도달 시험의 `gap:`이다(`test/audio-pick-reach-list.js` — 폭발이 시전이
-  끝난 뒤 떨어짐).
+- 소리: 위디 S3 능력의 HIT 뱅크는 재시전 동안 저수포 사격으로 났다. 2026-12-02부터는 쏠 때 시전의 ON과 같은 순간에 난다(`RangedAttack` — audio.md
+  「공격 소리 신호」 「원거리 능력의 HIT도 쏠 때다」; 도달 시험의 `gap:`도 지움).
 - 재발 방지: `test/content/op_weedy.test.js`(4-1에 적이 계속 있어도 저수포는 한 번)·`test/content/op_bgsnow.test.js`(S1·S2·S3 사본 모두 한 번).
 
 ## 선발 추가 W·오올헤약·클로저 (2026-11-06, 관리자 결정)
