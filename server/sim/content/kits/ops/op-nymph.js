@@ -18,7 +18,8 @@ export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 妮芙 — S2 怵然震爆 (1/2 charges): next attack 270/300 % ATK arts + 4/5 s fear on the target and an equal arts splash
   // (projectile_range), every hit adding 18/22 % of its damage as apoptosis; targets in an apoptosis burst raise T1 to 70/85 %.
-  // T1 失魂: hitting an enemy in an apoptosis burst → 40 % ATK elemental damage per second until the burst ends.
+  // T1 失魂: hitting an enemy in an apoptosis burst → 40 % ATK elemental damage per second until the burst ends (the first
+  // tick 0.1 s after the hit; module PRI-Y stage 3: every 0.7 s).
   // T2 窥心钥: an apoptosis burst in range → ATK +2 % (×10); with module 心声 stage 3 any burst on the field, ATK +3 % and
   // ASPD +12 from 10 stacks. Module (elite): ×damage_scale vs enemies in a burst.
   // S1 笞心击 (duration): ATK +; attacks add attack@ep_damage_ratio of their damage as 凋亡损伤 and, on a target in an
@@ -28,22 +29,34 @@ export default {
   char_4146_nymph: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tb = traitBb(chess), tm = talent(chess, -1);
     const sid = selectedId(chess, def);
-    const ep = num(bb.ep_damage_ratio, num(bb['attack@ep_damage_ratio'])), skillSoul = num(bb.element_atk_scale), soulBase = num(t0.element_atk_scale);
-    /** @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} scale */
-    const soul = (battle, unit, e, scale) => {
+    // 失魂's DoT, the client buff nymph_t_1[ep_damage]: triggerInterval 1.0, waitFirstTriggerInterval false (a tick at once,
+    // then every period) — the base talent's blackboard has no `interval`. Module PRI-Y stage 3 (the tier-6 elite; client
+    // nymph_e_003_t_1) restates the talent as `nymph_t_1[ep_damage].*` keys, which its listener's CreateBuff strips
+    // (stripBlackboardParamsWithBuffKey) onto that buff: 「每0.7秒」 = `nymph_t_1[ep_damage].interval` (Buff.Reset reads bb `interval`)
+    const SOUL = 'nymph_t_1[ep_damage].', SOUL_IV = 1;
+    const ep = num(bb.ep_damage_ratio, num(bb['attack@ep_damage_ratio'])), skillSoul = num(bb.element_atk_scale);
+    const soulBase = num(t0[`${SOUL}element_atk_scale`], num(t0.element_atk_scale)), soulIv = Math.max(0.1, num(t0[`${SOUL}interval`], SOUL_IV));
+    /** @param {Unit} unit */
+    const soulKey = (unit) => `nymph:soul:${unit.id}`;
+    /** @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} scale @param {number} iv */
+    const soul = (battle, unit, e, scale, iv) => {
       const burst = /** @type {BuffRec | null} */ (e.findBuff('apoptosisBurst'));
       if (!burst || !(scale > 0)) return;
-      const key = `nymph:soul:${unit.id}`;
+      const key = soulKey(unit);
       const cur = /** @type {BuffRec | null} */ (e.findBuff(key));
-      if (cur) { cur.data.scale = Math.max(num(cur.data.scale), scale); return; }
-      battle.addBuff(e, {
-        key, duration: Math.max(0.1, burst.timeLeft), interval: 1, data: { scale },
-        onTick: ({ unit: x, buff }) => {
-          if (!x.findBuff('apoptosisBurst')) { battle.removeBuff(x, buff); return; }
-          elementHit(battle, unit, x, unit.s.atk * num(buff.data.scale), 'nymphSoul', 'apoptosis');
-        },
-      });
+      // the S2's buff over the talent's (one buff, priorityBBKeys element_atk_scale): the higher scale with its period
+      // [ASSUMED: whether the client restarts the timer on that override is not read — the scale and period change in place]
+      if (cur) { if (scale > num(cur.data.scale)) { cur.data.scale = scale; cur.interval = iv; } return; }
+      /** @param {Unit} x @param {BuffRec} buff */
+      const tick = (x, buff) => {
+        if (!x.findBuff('apoptosisBurst')) { battle.removeBuff(x, buff); return; }
+        elementHit(battle, unit, x, unit.s.atk * num(buff.data.scale), 'nymphSoul', 'apoptosis');
+      };
+      const b = /** @type {BuffRec | null} */ (battle.addBuff(e, {
+        key, duration: Math.max(0.1, burst.timeLeft), interval: iv, data: { scale }, onTick: ({ unit: x, buff }) => tick(x, buff),
+      }));
       battle.fx('soul', { x: e.x, y: e.y, id: e.id, src: unit.id, t: Math.max(0.1, burst.timeLeft) });
+      if (b) tick(e, b);   // waitFirstTriggerInterval false: the first tick as it starts
     };
     return {
       skills: lazySkills({
@@ -74,7 +87,18 @@ export default {
             if (skillAtk && c.dmg.isAttack && ep > 0 && c.amount > 0 && hasHp(c.target)) {
               battle.dealDamage(unit, c.target, { type: 'element', element: 'apoptosis', amount: c.amount * ep, tags: ['skill', 'nymph'] });
             }
-            if (c.dmg.isAttack && c.target.alive) soul(battle, unit, c.target, c.dmg.isSkill ? Math.max(skillSoul, soulBase) : soulBase);
+            if (!c.dmg.isAttack || !c.target.alive) return;
+            const e = c.target;
+            // S2 (client nymph_s_2, after the hit's damage and 凋亡): a target in a burst gets the DoT at the skill's scale at once
+            if (c.dmg.isSkill && skillSoul > 0) soul(battle, unit, e, skillSoul, SOUL_IV);
+            // 失魂 (nymph_t_1, ON_BEFORE_TARGET_APPLY_MODIFIER on any attack): a target without her DoT gets a listener
+            // (nymph_t_1[listener], one trigger after 0.1 s, a derived buff of her talent) that starts it if the target is then
+            // in an apoptosis burst and still without it
+            if (!e.findBuff(soulKey(unit))) {
+              battle.after(0.1, () => {
+                if (on(unit) && e.alive && !e.findBuff(soulKey(unit))) soul(battle, unit, e, soulBase, soulIv);
+              }, { owner: unit });
+            }
           }, { owner: unit });
         } },
         { install(battle, unit) { // 窥心钥

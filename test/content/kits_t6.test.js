@@ -632,6 +632,30 @@ test('妮芙 (tier 6 elite module): 窥心钥 ASPD +12 from stack_cnt_check (10)
   assert.ok(near(m12.atkPct, tb.atk * 12, 1e-9), 'ATK stacks stop at 12');
 });
 
+test('妮芙 (tier 6 elite): 失魂 ticks 0.1 s after the hit, then every second — every 0.7 s with module PRI-Y stage 3 (nymph_t_1[ep_damage].interval)', () => {
+  // client: nymph_t_1[listener] triggers once after 0.1 s and creates nymph_t_1[ep_damage] (waitFirstTriggerInterval false:
+  // a tick at once); its period is the template's 1.0 unless the blackboard has `interval` — PRI-Y's nymph_e_003_t_1 gives 0.7
+  // (docs/rules/sim.md 「다른 시즌 기물의 키트 스킬」 님프)
+  for (const [moduleId, iv] of [[undefined, 1], ['uniequip_003_nymph', 0.7]]) {
+    const h = battle({ units: [{ chessId: 'chess_char_6_10_b', row: 10, col: 3, ...(moduleId ? { moduleId } : {}) }], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }] });
+    const u = h.unit('chess_char_6_10_b');
+    const t0 = u.def.talents[0].bb;
+    assert.equal(t0['nymph_t_1[ep_damage].interval'], moduleId ? iv : undefined, `data: ${moduleId ?? 'PRI-X'}`);
+    h.step();
+    const e = enemyAt(h, 'enemy_dummy');
+    h.b.dealDamage(null, e, { type: 'element', element: 'apoptosis', amount: 1e5 });
+    assert.ok(e.findBuff('apoptosisBurst'));
+    h.run(4);
+    const hit = h.dmg.find((d) => d.src === u.id && d.tgt === e.id && d.attack);
+    const soul = h.dmg.filter((d) => d.src === u.id && d.tags.includes('nymphSoul')).map((d) => d.t);
+    assert.ok(hit && soul.length >= 3, `${moduleId}: she attacked and the DoT ticked`);
+    const TICK = 1 / 30;
+    assert.ok(Math.abs(soul[0] - hit.t - 0.1) <= TICK + 1e-9, `${moduleId}: first tick ${soul[0] - hit.t} s after the hit (0.1)`);
+    for (let i = 1; i < soul.length; i++) assert.ok(Math.abs(soul[i] - soul[i - 1] - iv) <= TICK + 1e-9, `${moduleId}: period ${soul[i] - soul[i - 1]} (${iv})`);
+    checkInvariants(h.b);
+  }
+});
+
 test('缪尔赛思: 流形 copies the operator above it (90 %), S3 gives 13 DP and +22 % ATK to her and 流形', () => {
   const h = battle({
     units: [

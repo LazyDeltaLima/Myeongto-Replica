@@ -2294,6 +2294,15 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     공속 +12(`stack_cnt_check`; 공식 `nymph_e_002_t_2`: `FilterByBuffStackCount` GE → 공속 버프, 효과도 그 층에서). 재능 1 「실혼」·S2의 凋亡
     부가·모듈 「원소 폭발 중인 적에 피해 110%」는 보이는 키트(모듈 `nymph_e_002_tr[dmg_up]`은 ON_OUTPUT_DAMAGE라 원소 손상 게이지엔 안 걸림 —
     숨은 키트는 게이지에도 곱했다; 凋亡 부가는 마지막 일격의 시체엔 없음).
+  - 님프 재능 1 「실혼」의 틱 (2026-12-03, 공식 템플릿): 공격이 그녀의 지속 피해가 없는 적에 닿으면 `nymph_t_1`(ON_BEFORE_TARGET_APPLY_MODIFIER,
+    모든 공격)이 `nymph_t_1[listener]`를 남기고, 그것이 0.1초 뒤 한 번 돌아 그 적이 凋亡 폭발 중이고 아직 지속 피해가 없으면
+    `nymph_t_1[ep_damage]`를 건다 — `waitFirstTriggerInterval` 거짓이라 걸리자마자 첫 틱, 그 뒤 주기마다. 주기는 템플릿의 1.0초,
+    6단계 정예의 모듈 PRI-Y(`uniequip_003_nymph`) 3단계에서는 `nymph_e_003_t_1`의 bb `nymph_t_1[ep_damage].interval` 0.7(「每0.7秒」;
+    CreateBuff의 `stripBlackboardParamsWithBuffKey`가 접두를 떼어 그 버프의 `interval`로 — `Buff.Reset`이 bb `interval`을 읽음).
+    S2 「공포의 폭파」는 `nymph_s_2`가 맞은 적이 폭발 중이면 곧바로 0.85 배율의 같은 버프를 건다(스킬 bb에 `interval`이 없어 1.0초,
+    첫 틱 곧바로). 예전 키트는 맞은 순간 폭발을 보고 1초 뒤 첫 틱, 주기는 늘 1초였다. 재능 버프가 이미 있을 때 S2의 것이 이기면
+    배율과 주기만 바뀜 [추정·미조사: 같은 키 버프를 `priorityBBKeys`로 덮을 때 타이머를 새로 시작하는지는 `BuffContainer`를 안 읽음].
+    재발 방지: `test/content/kits_t6.test.js` 「妮芙 (tier 6 elite): 失魂 ticks 0.1 s after the hit…」.
   재발 방지: `test/seasons.test.js` 「kits: another season's chess id…」(`ONE_KIT`에 넷을 더함), `test/sim/kit-home-skill.test.js`(예외 목록
   `OTHER_CAUSE`가 비었음 — 규정 님프 S1·S3도 키트 사양).
 - 재발 방지: 원인 제거 — 키트 계약에 「기본 스킬」 칸이 없음(`selectSkillSpec`이 `skills[스킬 id]`만 읽음); 두 시즌이 같은 스킬에 같은 종류의 사양을 주는지는 `test/sim/kit-home-skill.test.js`.
