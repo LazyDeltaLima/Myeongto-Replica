@@ -143,11 +143,12 @@ test('规程 new enemies: the client\'s shots and skill casts (EN, the CN client
   assert.ok(fresh.filter((k) => E3[k].skillCast).length >= 35);
   // every new enemy that attacks has its clip; the three without one deal no attack (applyWay NONE: 冲击之械, 淤困之茧 — no
   // model —, “模拟宝藏”)
-  // the two the 2026-12-02 tables brought (乌萨斯突击者队长 enemy_1111_ucommd_2, 联合政府军犬pro enemy_1401_pogpro_2) melee,
-  // but their models are not in data/assets.json yet (no local extract): they fight on the default clip until then
-  const NO_MODEL_YET = ['enemy_1111_ucommd_2', 'enemy_1401_pogpro_2'];
-  for (const k of NO_MODEL_YET) assert.ok(E3[k] && !E3[k].attackAnim, `${k}: its model is in — drop it from NO_MODEL_YET`);
-  const noClip = fresh.filter((k) => !E3[k].attackAnim && !NO_MODEL_YET.includes(k));
+  // the two the 2026-12-02 tables brought (乌萨斯突击者队长 enemy_1111_ucommd_2, 联合政府军犬pro enemy_1401_pogpro_2) melee
+  // on their web models' Attack clips (tools/fetch-assets.mjs puts them in data/assets.json; rerun it after a season's tables
+  // add an enemy)
+  assert.deepEqual(E3.enemy_1111_ucommd_2.attackAnim, { clip: 'Attack', dur: 1.167, hit: 0.567 });
+  assert.deepEqual(E3.enemy_1401_pogpro_2.attackAnim, { clip: 'Attack', dur: 1.067, hit: 0.467 });
+  const noClip = fresh.filter((k) => !E3[k].attackAnim);
   assert.deepEqual(noClip.sort(), ['enemy_9027_acfnca', 'enemy_9036_acweb', 'enemy_9038_achest']);
   for (const k of noClip) assert.equal(E3[k].applyWay, 'NONE', k);
   // no clip named but missing: 假想敌：械's SommonSquad names the key `Skill_1`, which its animator's `_animations` table
