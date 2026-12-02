@@ -166,7 +166,8 @@ export class MatchSettle {
    * own battle ends, not at the settle (PERFECT_BATTLE: 规程's table has it, 盟约's not — tickerFor sends nothing then;
    * 规程 shows it as the player's 完美作战 avatar bubble, every perfect round — maintainer, from the official game,
    * 2026-11-27). The same test as the settle's 完美连胜.
-   * @param {{ players: string[] }} f @param {Record<string, any> | null | undefined} res the field's result
+   * @param {{ players: string[] }} f
+   * @param {{ perPlayer?: Record<string, { leaked?: ({ counted?: boolean } | null)[], perfect?: boolean } | undefined> } | null | undefined} res the field's result
    * @this {Match}
    */
   fieldEnded(f, res) {
@@ -175,7 +176,7 @@ export class MatchSettle {
       const pp = res.perPlayer[pid];
       const ps = this.players.get(pid);
       if (!pp || !ps || !ps.alive) continue;
-      const counted = (pp.leaked || []).filter((/** @type {{ counted?: boolean } | null} */ l) => l && l.counted !== false).length;
+      const counted = (pp.leaked || []).filter((l) => l && l.counted !== false).length;
       if (pp.perfect !== false && counted === 0) this.tickerFor('PERFECT_BATTLE', [ps.name], { playerId: pid });
     }
   }

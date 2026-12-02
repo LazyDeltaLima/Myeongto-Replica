@@ -131,7 +131,8 @@ export function sitePlayOf(v) {
 /**
  * The own values of the battle sound (`sfx.battle[name]`) that plays `url` — a deploy or death sound known by its url only
  * (deploySfxUrl, deathSfxUrl); the build stops when two battle sounds of one file differ. Null when it has none.
- * @param {any} manifest data/assets.json @param {string} url
+ * @param {{ audio?: { sfx?: { battle?: Record<string, unknown>, pl?: { battle?: Record<string, unknown> } } } } | null | undefined} manifest data/assets.json
+ * @param {string} url
  */
 export function battleSitePlay(manifest, url) {
   const sfx = manifest?.audio?.sfx;
