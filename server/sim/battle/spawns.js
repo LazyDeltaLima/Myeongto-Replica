@@ -171,7 +171,9 @@ export class BattleSpawns {
     });
     e.alive = true;
     e.deployed = true;
-    e.blockWeight = def.blockCnt ?? 1;
+    // its block weight: the prefab's `_blockVolume` (data `blockVolume`, tools/build-data.mjs enemyBlockVolume; absent = 1),
+    // not the table's blockCnt — battle/blocking.js, docs/rules/sim.md 「누가 막나」
+    e.blockWeight = Math.max(0, fin(def.raw && def.raw.blockVolume, 1));
     e.hitArea = def.hitArea ?? null;   // 巨型单位 hit rectangle (body.js); null = a point
     e.colR = def.hitRadius ?? ENEMY_COLLIDER_RADIUS;   // its collider circle (body.js colliderRadius)
     e.lpr = def.lpr;

@@ -148,7 +148,7 @@ export function chessRec(o = {}) {
   return rec;
 }
 
-/** Build an enemy record in data/enemies.json shape. */
+/** Build an enemy record in data/enemies.json shape; `blockVolume` = its block weight (the prefab's `_blockVolume`, default 1). */
 export function enemyRec(o = {}) {
   const key = o.key ?? 'enemy_test';
   return {
@@ -160,6 +160,7 @@ export function enemyRec(o = {}) {
       immunities: o.immunities ?? {}, otherImmunities: o.otherImmunities ?? [], tauntLevel: o.taunt ?? 0,
     },
     notCountInTotal: !!o.notCountInTotal, tags: [], abilities: [], talents: { bb: {} }, skills: [],
+    ...(o.blockVolume != null ? { blockVolume: o.blockVolume } : {}),
   };
 }
 

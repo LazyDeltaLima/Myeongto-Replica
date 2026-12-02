@@ -9,7 +9,7 @@ import {
   stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, mode, setForm, atCastEvent, castLength,
 } from './helpers.js';
 import {
-  unblockable, runWhenHit, blockWeight, taunt, maxTargets, ep, nthAttackPower, lowHpBuff, deathBoom, setFloat, float,
+  unblockable, runWhenHit, taunt, maxTargets, ep, nthAttackPower, lowHpBuff, deathBoom, setFloat, float,
   reborn, frontGuard, faceMove, unbalanced, skill, kitEp, kitPrisoner, kitStun3,
 } from './archetypes.js';
 import { hypot, roundHalfEven } from '../../detmath.js';
@@ -254,14 +254,14 @@ function kitRush(ab, { prefix = 'rush.dlancer_t[trigger]', scaleKey = 'firstatta
 }
 
 /**
- * 萨卡兹悖谬暴虐兵长: blocked only by a blocker with ≥ 3 free block; its first hit also strikes the units around its target
+ * 萨卡兹悖谬暴虐兵长: blocked only by a blocker with ≥ 3 free block (its prefab's `_blockVolume`, data `blockVolume`); its first hit also strikes the units around its target
  * (PRTS 技能0 暴击 "对目标和周围4格的我方单位造成攻击力150%的物理普通伤害（无视无法选择，无视迷彩）※此技能仅能触发一次"):
  * the splash ignores 无法选择, so it reaches an airborne 起飞 ally too (`ignoreSelect`).
  * @type {AbKit}
  */
 function kitFirstAoe(ab) {
   const scale = T(ab, 'AOEAttack.atk_scale') ?? 0;
-  return [blockWeight(3), {
+  return [{
     dealt(c, b, e, a) {
       if (a.done) return;
       a.done = true;
@@ -309,7 +309,7 @@ function kitExposeOnHit(ab) {
  * “越长尘” (`enemy_1302_ymtro_2`, `camel` false; PRTS 天赋&能力 as upstream 18cb28fe reads it): the same boarding, up to
  * `Bus.max_cnt` (4, its talent blackboard), no slow and no model form; each passenger gets off on the centre of the
  * carrier's tile (rounded half to even, as body.js) and walks on along its OWN remaining route from where it boarded
- * [ASSUMED, upstream: PRTS names no route replacement for this one]. Its block weight stays (blockWeight 4). Its bus's
+ * [ASSUMED, upstream: PRTS names no route replacement for this one]. Its block weight 4 is its prefab's (data `blockVolume`). Its bus's
  * `_passengerEffects` (enemy_ymtro_buff_01 … _04) show on it the n-th while it carries n, none with none
  * (`DurbusAbility._UpdatePassengerEffect` / `_FinishPassengerEffect`): every change of the count is the fx 'passengers'
  * { id, n } (render/fxgame.js epaxFx; docs/rules/fx.md 「규정 대포 「염괴포」」 승객 표시).
@@ -526,11 +526,8 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
   enemy_1121_lifbos: kitPrisoner(true),                              // 重犯 · confined DEF up; first liberation frees every prisoner
   enemy_1121_lifbos_2: kitPrisoner(true),                            // 传奇重犯 · same
   enemy_1072_dlancer: (ab) => kitRush(ab),                          // 萨卡兹穿刺手 · accelerates while walking; first hit after block ×speed
-  enemy_1320_wdrrl_2: kitFirstAoe,                                   // 萨卡兹悖谬暴虐兵长 · block ≥3 only; first attack splashes
-  enemy_1302_ymtro_2: (ab) => [blockWeight(4), ...kitBus(ab, { camel: false })],  // “越长尘” · block ≥4; carries up to 4 passengers (no slow)
-  // 乌萨斯突击者队长 (规程, a leader's escort) · block ≥2: its prefab's `_blockVolume` 2 (EN and CN, 「只能被阻挡数大于等于2的单位阻挡」)
-  // where the table's blockCnt says 1; its ranged Body/Attack never fires in this mode (docs/rules/sim.md 「일반 공격 타이밍」)
-  enemy_1111_ucommd_2: () => [blockWeight(2)],
+  enemy_1320_wdrrl_2: kitFirstAoe,                                   // 萨卡兹悖谬暴虐兵长 · block ≥3 only (data); first attack splashes
+  enemy_1302_ymtro_2: (ab) => kitBus(ab, { camel: false }),         // “越长尘” · block ≥4 (data); carries up to 4 passengers (no slow)
   enemy_1329_cbshld: kitDefDecay,                                    // 弧光镜卫 · DEF/RES drop with every damage instance
   enemy_1329_cbshld_2: kitDefDecay,                                  // 弧光镜卫长 · same
   enemy_1249_lysdb_2: (ab) => [{ spawn(b, e, a, ab2) { ab2.hitShield = T(ab, 'Shield.max_block_damage_cnt') ?? 0; } }], // 莱茵生命防卫科高级成员 · blocks one phys/arts hit

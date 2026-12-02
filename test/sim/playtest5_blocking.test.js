@@ -23,7 +23,7 @@ function lane(units, enemies, defs = {}) {
   return makeBattle({
     defs: {
       chess: { [FRONT]: op(FRONT, defs.frontBlock ?? 1), [BACK]: op(BACK, defs.backBlock ?? 1), ...(defs.chess || {}) },
-      enemies: { enemy_x: foe('enemy_x'), enemy_e: foe('enemy_e'), enemy_heavy: foe('enemy_heavy', { blockCnt: 2 }), ...(defs.enemies || {}) },
+      enemies: { enemy_x: foe('enemy_x'), enemy_e: foe('enemy_e'), enemy_heavy: foe('enemy_heavy', { blockVolume: 2 }), ...(defs.enemies || {}) },
     },
     units, enemies, timeLimit: 200, content: 'none',
   });

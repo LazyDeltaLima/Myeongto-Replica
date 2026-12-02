@@ -175,8 +175,6 @@ const LUCIEN_AOE_RADIUS = 2;
 /** 余音 on-hit pulse radius (PRTS 1.6) and 合奏 radii per form (PRTS gold 0.8 / dark 1.6). */
 const ECHO_PULSE_RADIUS = 1.6;
 const ECHO_ENSEMBLE_RADIUS = Object.freeze({ gold: 0.8, dark: 1.6 });
-/** "只能被阻挡数大于等于2的单位阻挡". */
-const ECHO_BLOCK_WEIGHT = 2;
 /** 管 / 弦 shot spacing (s): the prefab Attack and Skills/1 `_triggerDelta` 0.25 between the `_additionalTimes` shots
  *  (until 2026-10-15 0.4 s, skill only). */
 const PIPE_STRIKE_GAP = 0.25;
@@ -1316,7 +1314,7 @@ function kitEcho(ab, e) {
   return [
     {
       spawn(b, e2) {
-        setHits(e2, e2.base.maxHp); hitCount(b, e2, true); e2.blockWeight = ECHO_BLOCK_WEIGHT; setEchoForm(b, e2, 'dark'); // hits × the round's HP (summonMods)
+        setHits(e2, e2.base.maxHp); hitCount(b, e2, true); setEchoForm(b, e2, 'dark'); // hits × the round's HP (summonMods)
         ab.sp = Math.min(max, Number(d && d.initSp) || 0);
       },
       taken(c, b, e2) {
@@ -2905,7 +2903,7 @@ const JU_LAST_DELAY = 0.75;
 const JU_SPARED = 'enemy_2123_dyjsww';
 
 /**
- * 矩兽. The prefab's `_blockVolume` 3 (the table's blockCnt is 1) and its `Combat` an EmptyAnimatedAbility: blocked, it
+ * 矩兽. The prefab's `_blockVolume` 3 (data `blockVolume`; the table's blockCnt is 1) and its `Combat` an EmptyAnimatedAbility: blocked, it
  * deals no attack damage — what it deals is its talents'.
  * 【明力】 (Talents/Huge, enemy_dyjsfg_t every 0.1 s): 抵抗 −`one_minus_status_resistance` (the buff's attribute 26
  * ONE_MINUS_STATUS_RESISTANCE); standing still (Enemy.IsStayStill: not in its move state — blocked, stunned, waiting — nor
@@ -2976,7 +2974,6 @@ function kitJu(ab) {
   return [
     {
       spawn(b2, e2) {
-        e2.blockWeight = 3;               // the prefab's `_blockVolume`
         /** @type {AttackProfile} */ (e2.profile).noAttack = true;       // `Combat` = EmptyAnimatedAbility (the table's applyWay NONE says the same)
         if (resist > 0) b2.applyStatus(e2, 'resist', { source: e2, value: Math.min(1, resist) });
       },

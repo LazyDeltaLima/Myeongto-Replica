@@ -987,15 +987,13 @@ function kitSoulWizard(ab) {
 // 规程 精锐 entry 假想敌：丛生 (enemy_9040_accrit): its escorts 狂暴凶豕兽 (N) and 神勇的帕拉杜利斯 (E), main-story enemies
 // (EN client prefabs enemy_1309_mhboar_2 in enm_pfb_13, enemy_10163_mnctur_2 in enm_pfb_29)
 
-/** 狂暴凶豕兽's `_blockVolume` (its Enemy component): 2 — the table's blockCnt says 1; 「只能被阻挡数大于等于2的单位阻挡」. */
-const MHBOAR_BLOCK_VOLUME = 2;
 /** Its Crash AuraAbility's CircleCollider2D radius; 神勇的帕拉杜利斯's CollideChar aura radius (Modes/Run). */
 const MHBOAR_CRASH_RADIUS = 0.5, MNCTUR_COLLIDE_RADIUS = 0.45;
 /** 狂暴凶豕兽's listeners (mhboar_t_listener[a]…[e]: `triggerInterval` 0.1, from the prefab's BuffData). */
 const MHBOAR_LISTEN = 0.1;
 
 /**
- * 狂暴凶豕兽 (规程: 假想敌：丛生's escort N). Weight 2 (MHBOAR_BLOCK_VOLUME: an operator blocks it only with 2 free blocks).
+ * 狂暴凶豕兽 (规程: 假想敌：丛生's escort N). Weight 2 (its prefab's `_blockVolume`, data `blockVolume`: an operator blocks it only with 2 free blocks).
  * 【冲撞】 (talent Rush, five listeners every MHBOAR_LISTEN s): not blocked and not 晕眩 / 束缚 (UNMOVABLE) / 冻结 / 浮空, with no
  * charge running, it starts one (mhboar_t[trigger], INFINITY, `Rush.mhboar_t[trigger].trig_cnt` 35 triggers every
  * `….interval` 0.333 s — Buff.Reset: the blackboard's `trig_cnt` / `interval` override the BuffData; official client) and a
@@ -1021,7 +1019,7 @@ function kitRagingBoar(ab) {
   const held = (/** @type {Unit} */ e) => { const f = e.s.flags; return !!(f.stun || f.freeze || f.levitate || f.bind || f.noMove); };
   const stop = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {EnemyAbility} */ a) => { a.rush = null; b.removeBuff(e, KEY); };
   return [{
-    spawn(b, e, a) { e.blockWeight = MHBOAR_BLOCK_VOLUME; a.rush = null; a.listen = 0; a.inside = new Set(); },
+    spawn(b, e, a) { a.rush = null; a.listen = 0; a.inside = new Set(); },
     tick(b, e, /** @type {EnemyAbility & { listen: number, rush: { start: number, n: number, stacks: number, next: number } | null, inside: Set<Unit> }} */ a, dt) {
       a.listen += dt;
       if (a.listen >= MHBOAR_LISTEN - 1e-9) {

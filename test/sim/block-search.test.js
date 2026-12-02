@@ -20,7 +20,7 @@ function lane(blockCnt) {
       chess: { [OP]: op(blockCnt) },
       enemies: {
         enemy_still: enemyRec({ key: 'enemy_still', hp: 1e7, speed: 0 }),
-        enemy_heavy: enemyRec({ key: 'enemy_heavy', hp: 1e7, speed: 0, blockCnt: 2 }),
+        enemy_heavy: enemyRec({ key: 'enemy_heavy', hp: 1e7, speed: 0, blockVolume: 2 }),
       },
     },
     units: [{ chessId: OP, row: 9, col: 6 }], enemies: [], timeLimit: 100, content: 'none',

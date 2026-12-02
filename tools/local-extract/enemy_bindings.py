@@ -585,6 +585,11 @@ def enemy_record(root, tree, fx_index, proj_keys, skills=None):
         # a `Trap` root (a token class with fields only Trap has: `_withdrawable`, `_hitRangeId`) — its dead effect has no default
         if '_withdrawable' in rootmb or '_hitRangeId' in rootmb:
             rec['trap'] = 1
+        # (2026-12-02) an Enemy root's `_blockVolume`: how much of a blocker's block count it takes (Enemy.blockVolume —
+        # Character._CheckBlockable / CheckBlockVolumeNotExceeded). Not the table's blockCnt, which is 1 for every enemy;
+        # tools/build-data.mjs enemyBlockVolume reads it (docs/rules/sim.md 「누가 막나」)
+        if isinstance(rootmb.get('_blockVolume'), int):
+            rec['blockVolume'] = rootmb['_blockVolume']
     mode_paths = [by_pid.get(r.get('m_PathID')) for r in (rootmb or {}).get('_modes') or []]
     mode_mb = {gp: d for gp, d, _ in tree if gp in mode_paths and '_overrideStartEffect' in d}
     for i, mp in enumerate(mode_paths):
@@ -1703,7 +1708,8 @@ def main():
                        'abilities (GameObject path; emitters castEffects/hitEffects/attachEffects/inputTargetEffects/castTargetEffects '
                        'with start/end AbilityStandard.Event, oneshot, dir / slots; buffs with overrideEffectKey (fx) and their template '
                        'effects; projectiles with _mountPointType), points (Graphic mount transforms), giantBoss (an EnemyGiantBoss root: '
-                       'HP panel _bossHudScale.x / _bossHudOffset), hitBox / hitRadius (the root BoxCollider2D / CircleCollider2D radius: the hit body). Written by '
+                       'HP panel _bossHudScale.x / _bossHudOffset), hitBox / hitRadius (the root BoxCollider2D / CircleCollider2D radius: the hit body), '
+                       'blockVolume (the Enemy root\'s _blockVolume: its weight against a blocker\'s block count). Written by '
                        'tools/local-extract/enemy_bindings.py; the render table goes to public/assets/local/fx/enemy-modes.json.',
            '$projectiles': dict(sorted(projs.items()))}
     doc.update(res)

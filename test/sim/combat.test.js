@@ -448,7 +448,7 @@ test('blocking: capacity, heavy enemies, release on blocker death', () => {
   const h = makeBattle({
     defs: {
       chess: { t_guard: guard({ stats: { atk: 0, blockCnt: 2, maxHp: 1e6 } }) },
-      enemies: { enemy_walker: walker(), enemy_heavy: enemyRec({ key: 'enemy_heavy', hp: 1e6, speed: 1, blockCnt: 3 }) },
+      enemies: { enemy_walker: walker(), enemy_heavy: enemyRec({ key: 'enemy_heavy', hp: 1e6, speed: 1, blockVolume: 3 }) },
     },
     units: [{ chessId: 't_guard', row: 9, col: 6 }],
     enemies: [{ key: 'enemy_walker', count: 3, interval: 0.5 }, { key: 'enemy_heavy', time: 0.2 }],
@@ -463,7 +463,7 @@ test('blocking: capacity, heavy enemies, release on blocker death', () => {
   assert.ok(passed.length === 0 || passed.every((e) => e.x < 6), 'others walked through');
   assert.ok(h.hooksOf('blocked').length >= 2);
   const heavy = h.b.units.find((u) => u.defId === 'enemy_heavy');
-  assert.notEqual(heavy.blockedBy, g, 'blockCnt 3 enemy cannot be blocked by capacity 2');
+  assert.notEqual(heavy.blockedBy, g, 'a weight-3 enemy (blockVolume) cannot be blocked by capacity 2');
   h.b.dealDamage(null, g, { amount: 1e9, type: 'true' });
   assert.equal(g.alive, false);
   assert.equal(g.blocking.length, 0);

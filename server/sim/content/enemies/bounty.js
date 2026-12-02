@@ -9,7 +9,7 @@ import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { canTargetAlly } from '../../targeting.js';
 import { interruptEnemyCast } from '../../ai.js';
 import { T, hurt, areaAllies, byPriority, remainingRoute, spawnChildren, auraBuff, atCastEvent, castStrikeAt, canCast, mode, setForm } from './helpers.js';
-import { blockWeight, skill } from './archetypes.js';
+import { skill } from './archetypes.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
 /** @import { AbState, AbSkill, AbList, AbFn, AbKit, EnemyAbility, EnemyKit } from '../enemies.js' */
@@ -142,7 +142,7 @@ function kitMpbarr(ab) {
 
 /**
  * 破城者 (enemy_10123_uareap, 悬赏·精英; EN prefab battle/enm_pfb_27):
- * - `_blockVolume` 3: only a blocker with 3 free block stops it (its talent BlockMcreep's 矿工游击队 do not exist here);
+ * - `_blockVolume` 3 (data `blockVolume`): only a blocker with 3 free block stops it (its talent BlockMcreep's 矿工游击队 do not exist here);
  * - its normal attack is a single missile (projectile_enemy_uareap, no area) — the engine's;
  * - Skills/SkyProjectile (cooldown 10 s, the first 5 s in; SelectorTrigger: a ground ally in its range): a sequence of
  *   uareap_s[assign_addition_cnt] (blackboard `times` UAREAP_SHOTS) and the F_Skill clip, a MultiRangedAttack whose shots
@@ -168,7 +168,7 @@ function kitUareap(ab) {
       if (atk > 0) for (const u of areaAllies(b, e, x, y, UAREAP_MISSILE_RADIUS)) if (!u.isFlying) hurt(b, e, u, atk, 'phys', { tags: ['splash', 'uareap'] });
     }, { holdsBattle: true });
   };
-  return [blockWeight(3), skill(s, (b, e) => {
+  return [skill(s, (b, e) => {
     // the F_Skill clip plays once over the whole sequence (the buff's two ticks + the clip): the cast's end, not castSkill's 0.5 s
     const k = e.mem.ab && e.mem.ab.casting;
     if (k) e.skillAnimUntil = k.until;

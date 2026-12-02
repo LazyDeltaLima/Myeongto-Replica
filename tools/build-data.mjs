@@ -2677,6 +2677,26 @@ function enemyGiantBoss(ctx, prefab, key) {
 }
 
 /**
+ * An enemy's block weight → enemies.json `blockVolume`, only where it is not 1: its prefab root's `_blockVolume`
+ * (Enemy.blockVolume), read by tools/local-extract/enemy_bindings.py into tools/assets/local-enemy-bindings.json (a season
+ * `_2` copy with the same prefab shares it). A blocker stops an enemy only while its free block count holds that weight
+ * (battle/blocking.js; 乌萨斯突击者队长 2, 萨卡兹悖谬暴虐兵长 3, “越长尘” 4). The table's blockCnt (`stats.blockCnt`) is not
+ * it: 1 for every enemy, and the block count of the enemy table's ally-side units. Stops on an enemy whose bindings record
+ * has no whole `blockVolume` ≥ 0 (run the extractor); null without the bindings table. docs/rules/sim.md 「누가 막나」.
+ */
+function enemyBlockVolume(ctx, prefab, key) {
+  const binds = ctx.enemyBindings;
+  if (!binds) return null;
+  const rec = binds[key] ?? binds[prefab];
+  const v = rec && !rec.missing ? rec.blockVolume : undefined;
+  if (!Number.isInteger(v) || v < 0) {
+    throw new Error(`${key}: no prefab \`_blockVolume\` in tools/assets/local-enemy-bindings.json — run `
+      + 'tools/local-extract/enemy_bindings.py (docs/rules/sim.md 「누가 막나」)');
+  }
+  return v;
+}
+
+/**
  * 静态刚体 (static rigidbody) enemies → enemies.json `staticBody: true`: pushes and pulls never move them (player report
  * after 0.1.0, "飞机可以被薄绿的技能拉走"). PRTS 特殊机制 静态刚体: "该单位的Unity刚体的刚体类型为部分静态（Kinematic）或静态
  * （Static）。使用该类刚体的单位可以进入失衡状态并启用物理，但物理层面上无法产生任何速度或移动 … ※与失衡免疫不同 … ※是否为静态
@@ -3614,6 +3634,7 @@ function buildEnemies(ctx) {
     const name = mv(data.name) || hb?.name || key;
     const descRaw = mv(data.description);
     const giant = enemyGiantBoss(ctx, mv(data.prefabKey) || key, key);
+    const blockVolume = enemyBlockVolume(ctx, mv(data.prefabKey) || key, key);
     const modelScale = MODEL_SCALE_BY_PREFAB.get(mv(data.prefabKey) || key) ?? null;
     const modelScaleY = MODEL_STRETCH_Y_BY_PREFAB.get(mv(data.prefabKey) || key) ?? null;
     // (the clip its attack ability names, renamed by its first mode's `_replaceAnimPairs`, when the model has it)
@@ -3657,6 +3678,7 @@ function buildEnemies(ctx) {
       ...(giant?.panel ? { giantBoss: giant.panel } : {}),
       ...(giant?.hitArea ? { hitArea: giant.hitArea } : {}),
       ...(giant?.hitRadius != null ? { hitRadius: giant.hitRadius } : {}),
+      ...(blockVolume != null && blockVolume !== 1 ? { blockVolume } : {}),
       ...(STATIC_BODIES.has(key) ? { staticBody: true } : {}),
       ...(ENEMY_SKILL_DEVICES[key] ? { devices: ENEMY_SKILL_DEVICES[key].map((d) => skillDevice(ctx, d, `enemy ${key}`)) } : {}),
       ...(modelScale != null && modelScale !== 1 ? { modelScale } : {}),
