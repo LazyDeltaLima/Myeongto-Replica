@@ -78,3 +78,42 @@ test('loadout attributes use the in-match block and keep obtain/rest triggers fo
     }
   }
 });
+
+test('loadout attributes draw the first 特质 record only, as the in-match card does (no line twice)', async () => {
+  const { data } = await import('../../public/js/data.js');
+  const { LoadoutGarrisons } = await import('../../public/js/screens/loadout.js');
+  const { GarrisonBlock } = await import('../../public/js/ui/detailPanel.js');
+  await data.loadAll('chess', 'garrisons');
+  function* walk(v) {
+    if (Array.isArray(v)) { for (const n of v) yield* walk(n); return; }
+    if (!v || typeof v !== 'object') return;
+    yield v;
+    yield* walk(v.props?.children);
+  }
+  const blocks = (rec) => [...walk(LoadoutGarrisons({ chess: rec, m: null }))].filter((n) => n.type === GarrisonBlock);
+  // 锏 (garrison_65 under garrison_155) and 哈洛德 carry a part of the first text on a later record
+  let multi = 0;
+  for (const rec of Object.values(chess).filter((c) => c.garrisonIds?.length > 1)) {
+    multi += 1;
+    const nodes = blocks(rec);
+    assert.equal(nodes.length, 1, `${rec.name}: one block`);
+    assert.equal(nodes[0].props.garrison.garrisonId, rec.garrisonIds[0], `${rec.name}: the first record`);
+  }
+  assert.ok(multi >= 10, 'the sweep met pieces with several records');
+  // the 2026-12-02 season: the six pieces whose second record repeats part of the first (数据 of the new season, read directly)
+  const g = JSON.parse(readFileSync(new URL('../../data/seasons/act3autochess/garrisons.json', import.meta.url), 'utf8'));
+  const c = JSON.parse(readFileSync(new URL('../../data/seasons/act3autochess/chess.json', import.meta.url), 'utf8'));
+  const orig = data.lookup;
+  data.lookup = (kind, id) => (kind === 'garrisons' ? g[id] : orig.call(data, kind, id));
+  try {
+    for (const id of ['chess_char_6_14', 'chess_char_2_10', 'chess_char_5_24', 'chess_char_5_25', 'chess_char_1_12']) {
+      for (const suffix of ['_a', '_b']) {
+        const rec = (Array.isArray(c) ? c : Object.values(c.chess || c)).find((x) => x.chessId === id + suffix);
+        assert.ok(rec?.garrisonIds?.length >= 2, `${id}${suffix} has two records`);
+        const nodes = blocks(rec);
+        assert.equal(nodes.length, 1, `${id}${suffix}`);
+        assert.equal(nodes[0].props.garrison.garrisonId, rec.garrisonIds[0]);
+      }
+    }
+  } finally { data.lookup = orig; }
+});

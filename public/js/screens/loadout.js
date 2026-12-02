@@ -218,11 +218,14 @@ export function RosterRow({ m, chess, golden, entries, ops = {}, selected, onPic
 // ---- detail --------------------------------------------------------------------------------------------------------------
 
 /**
- * The same attribute records and rich-text renderer as the in-match card, including literal trigger markers.
+ * The same attribute record and rich-text renderer as the in-match card, including literal trigger markers. Only the first
+ * record is drawn, as the card does: the tables put the operator's whole text on it and a part of that text (the part with
+ * its own cap or trigger) on the later records, so drawing them all shows the same line twice.
  * @param {{ chess: any, m: any }} props
  */
 export function LoadoutGarrisons({ chess, m }) {
-  const records = (chess?.garrisonIds || []).map((/** @type {string} */ id) => data.lookup('garrisons', id)).filter(Boolean);
+  const first = chess?.garrisonIds?.[0] ? data.lookup('garrisons', chess.garrisonIds[0]) : null;
+  const records = first ? [first] : [];
   return records.length ? html`<section class="lo-garrisons" data-variant=${chess.isGolden ? 'elite' : 'normal'}>
     ${records.map((/** @type {any} */ garrison) => html`<${GarrisonBlock} key=${garrison.garrisonId} garrison=${garrison} m=${m} />`)}
   </section>` : null;
