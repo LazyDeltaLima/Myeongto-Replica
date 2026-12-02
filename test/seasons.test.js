@@ -464,7 +464,10 @@ test('kits: another season\'s chess id finds the same operator\'s kit; none of t
   // runs — but for the hidden twins whose operator's one kit is the visible chess's (maintainer decision 2026-12-02)
   const ops = Object.values(BASE.chess).filter((c) => c.charId);
   assert.ok(ops.length > 100, `${ops.length} operator chess`);
-  const ONE_KIT = { chess_char_4_03_a: 'chess_char_3_20_a', chess_char_5_04_a: 'chess_char_4_26_a', chess_char_5_09_a: 'chess_char_4_25_a', chess_char_5_18_a: 'chess_char_4_23_a' };
+  const ONE_KIT = {
+    chess_char_4_03_a: 'chess_char_3_20_a', chess_char_5_04_a: 'chess_char_4_26_a', chess_char_5_09_a: 'chess_char_4_25_a', chess_char_5_18_a: 'chess_char_4_23_a',
+    chess_char_1_16_a: 'chess_char_2_19_a', chess_char_4_15_a: 'chess_char_5_23_a', chess_char_5_16_a: 'chess_char_4_21_a', chess_char_6_10_a: 'chess_char_5_22_a',
+  };
   assert.deepEqual(ops.filter((c) => typeof REG[c.baseId] !== 'function').map((c) => c.baseId).sort(),
     Object.keys(ONE_KIT).flatMap((k) => [k, k]).sort(), 'only the one-kit hidden twins fall back');
   for (const [id, key] of Object.entries(ONE_KIT)) {
@@ -478,15 +481,13 @@ test('kits: another season\'s chess id finds the same operator\'s kit; none of t
   for (const c of ops) assert.ok(typeof REG[kitKeyOfChar(c.charId, 9)] === 'function', `${c.chessId}: a registry key`);
   const inside = BASE.chess.chess_char_1_01_a.charId;
   assert.equal(kitKeyOfChar(inside, 5), 'chess_char_1_01_a', 'a one-kit operator, whatever the tier');
-  const tin = BASE.chess.chess_char_1_16_a.charId; // two kits: tier 1 (hidden chess) and tier 2
-  assert.equal(kitKeyOfChar(tin, 1), 'chess_char_1_16_a');
-  assert.equal(kitKeyOfChar(tin, 2), 'chess_char_2_19_a');
-  assert.equal(kitKeyOfChar(tin, 6), 'chess_char_2_19_a', 'no kit of that tier: the visible chess\'s');
+  const tin = BASE.chess.chess_char_1_16_a.charId; // her one kit is her visible tier-2 chess's, for her hidden tier-1 chess too
+  for (const t of [1, 2, 6]) assert.equal(kitKeyOfChar(tin, t), 'chess_char_2_19_a', `tier ${t}: her one kit`);
   assert.equal(kitKeyOfChar(null, 1), null);
   assert.equal(kitKeyOfChar('char_1042_phatm2', 3), 'char_1042_phatm2', 'no chess kit: the 自选 kit');
   assert.equal(kitKeyOfChar('char_9999_nobody', 3), null);
   const def = { id: 'chess_char_9_99_a', baseId: 'chess_char_9_99_a', charId: tin, tier: 1 };
-  assert.ok(typeof kitOf(def, REG) === 'function' && kitOf(def, REG) === REG.chess_char_1_16_a);
+  assert.ok(typeof kitOf(def, REG) === 'function' && kitOf(def, REG) === REG.chess_char_2_19_a);
 });
 
 test('kits: 魔王 as another season\'s tier-6 chess (调和, a 休整期结束时 trait) plays her tier-4 kit, as the tier-4 chess', async () => {

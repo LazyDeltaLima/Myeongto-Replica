@@ -1,4 +1,5 @@
-// server/sim/content/kits/ops/chess_char_5_22-nymph.js — 妮芙 (char_4146_nymph) kit, tier 5.
+// server/sim/content/kits/ops/chess_char_5_22-nymph.js — 妮芙 (char_4146_nymph) kit, tier 5; her one kit, also for 盟约's
+// hidden tier-6 chess_char_6_10 and 规程's (content/kits/index.js kitKeyOfChar).
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
 import { hasHp } from '../../../damage.js';
@@ -18,7 +19,8 @@ export default {
   // 妮芙 — S2 怵然震爆 (1/2 charges): next attack 270/300 % ATK arts + 4/5 s fear on the target and an equal arts splash
   // (projectile_range), every hit adding 18/22 % of its damage as apoptosis; targets in an apoptosis burst raise T1 to 70/85 %.
   // T1 失魂: hitting an enemy in an apoptosis burst → 40 % ATK elemental damage per second until the burst ends.
-  // T2 窥心钥: an apoptosis burst in range → ATK +2 % (×10). Module (elite): ×damage_scale vs enemies in a burst.
+  // T2 窥心钥: an apoptosis burst in range → ATK +2 % (×10); with module 心声 stage 3 any burst on the field, ATK +3 % and
+  // ASPD +12 from 10 stacks. Module (elite): ×damage_scale vs enemies in a burst.
   // S1 笞心击 (duration): ATK +; attacks add attack@ep_damage_ratio of their damage as 凋亡损伤 and, on a target in an
   // apoptosis burst, attack@extra_ep_damage_scale × ATK elemental damage. S3 心防溃决 (duration): skill range, ATK +,
   // ASPD +, 2 targets; attacks on a target in an apoptosis burst deal elemental damage (split_atk_scale × ATK, no arts).
@@ -76,12 +78,19 @@ export default {
           }, { owner: unit });
         } },
         { install(battle, unit) { // 窥心钥
+          const max = Math.max(1, num(t1.max_stack_cnt, 10));
+          // module 心声 stage 3 (the tier-6 elite; talentChanges adds stack_cnt_check): "全场有敌人凋亡损伤爆发时 … 叠至10层后，攻击速度
+          // +12" — any burst on the field, and the ASPD comes at stack_cnt_check, not at the cap (with potential the cap is 12;
+          // client nymph_e_002_t_2: FilterByBuffStackCount `stack_cnt_check` GE → nymph_e_002_t_2[atk_spd], its [effect] there too)
+          const fieldWide = t1.stack_cnt_check != null, aspd = num(t1.attack_speed);
+          const at = fieldWide ? Math.max(1, Math.floor(num(t1.stack_cnt_check, max))) : max;
           battle.on('elementBurst', (c) => {
-            if (c.element !== 'apoptosis' || c.target.side !== 'enemy' || !on(unit) || !inRange(unit, c.target)) return;
-            const max = Math.max(1, num(t1.max_stack_cnt, 10)), was = /** @type {BuffRec | null} */ (unit.findBuff('nymph:key'))?.stacks ?? 0;
+            if (c.element !== 'apoptosis' || c.target.side !== 'enemy' || !on(unit) || (!fieldWide && !inRange(unit, c.target))) return;
+            const was = /** @type {BuffRec | null} */ (unit.findBuff('nymph:key'))?.stacks ?? 0;
             const b = battle.addBuff(unit, { key: 'nymph:key', refresh: 'stack', maxStacks: max, mods: { atkPct: num(t1.atk) }, visible: true });
-            // nymph_t_2[atk][effect] at max_stack_cnt (render/fxstatus.js STACK_FX)
-            if (b && b.stacks !== was) battle.fx('stacks', { x: unit.x, y: unit.y, id: unit.id, buff: 'nymph:key', n: b.stacks, max });
+            if (fieldWide && aspd && b && b.stacks >= at) battle.addBuff(unit, { key: 'nymph:keyAspd', refresh: 'keep', mods: { aspd } });
+            // nymph_t_2[atk][effect] at max_stack_cnt, the module's at stack_cnt_check (render/fxstatus.js STACK_FX)
+            if (b && b.stacks !== was) battle.fx('stacks', { x: unit.x, y: unit.y, id: unit.id, buff: 'nymph:key', n: b.stacks, max: at });
           }, { owner: unit });
         } },
       ],
@@ -96,7 +105,7 @@ export default {
           const hitOf = (/** @type {HitEv | DamagedEv} */ c) => c.source === unit && !!unit.skill?.active && !!c.dmg?.isAttack && c.target?.side === 'enemy';
           battle.on('hit', (c) => { if (hitOf(c)) c.dmg.nymphBurst = !!c.target.findBuff('apoptosisBurst'); }, { owner: unit, priority: 20 });
           battle.on('damaged', (c) => {
-            if (!hitOf(c) || c.type === 'element' || c.type === 'elemental' || !/** @type {Record<string, any>} */ (c.dmg).nymphBurst) return;   // hitOf proved an attack's damage
+            if (!hitOf(c) || c.type === 'element' || c.type === 'elemental' || !/** @type {Record<string, unknown>} */ (c.dmg).nymphBurst) return;   // hitOf proved an attack's damage
             const e = c.target;
             if (!e.alive || !(extra > 0)) return;
             elementHit(battle, unit, e, unit.s.atk * extra, 'nymphLash', 'apoptosis');

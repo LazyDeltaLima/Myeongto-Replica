@@ -15,13 +15,7 @@ const ACT3 = 'act3autochess';
  * Skills whose spec kind differs for another cause than the kit's home skill (each says why).
  * @type {Readonly<Record<string, string>>}
  */
-const OTHER_CAUSE = Object.freeze({
-  // 规程 fields 妮芙 as chess_char_6_10_a, the id of 盟约's hidden tier-6 twin, whose kit (chess_char_6_10-nymph.js) writes
-  // only her default S2; 盟约's visible chess_char_5_22_a kit writes S1 and S3 too. Same default skill in both: not a
-  // home-skill case — which kit a same-id twin plays is the open maintainer's-notes line
-  'char_4146_nymph skchr_nymph_1': 'same-id hidden twin kit',
-  'char_4146_nymph skchr_nymph_3': 'same-id hidden twin kit',
-});
+const OTHER_CAUSE = Object.freeze({});
 
 /** The visible normal chess of a season's data source: charId → { chessId, skills: skill ids }. */
 function visible(ds) {
@@ -90,7 +84,7 @@ function act3S2Casts() {
   const casts = [];
   h.b.on('skillStart', (c) => { if (c.unit === u) casts.push({ charges: sk.castCharges, bind: 0, sluggish: 0 }); }, { owner: u });
   const apply = h.b.applyStatus.bind(h.b);
-  h.b.applyStatus = (/** @type {any} */ e, /** @type {string} */ key, /** @type {any} */ o) => {
+  h.b.applyStatus = (/** @type {Parameters<typeof apply>[0]} */ e, /** @type {string} */ key, /** @type {Parameters<typeof apply>[2]} */ o) => {
     const c = casts.at(-1);
     if (c && o?.source === u && (key === 'bind' || key === 'sluggish')) c[key]++;
     return apply(e, key, o);

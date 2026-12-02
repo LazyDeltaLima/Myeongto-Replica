@@ -21,10 +21,12 @@ const dmgBy = (h, u, pred = () => true) => noisy(h, 'damaged').filter((c) => c.s
 const T4 = [];
 for (let i = 1; i <= 26; i++) T4.push(`chess_char_4_${String(i).padStart(2, '0')}_a`);
 
-test('tier4: every tier-4 chess has a hand-authored kit, the hidden 耶拉 her operator\'s one', () => {
-  // one kit per operator (maintainer decision 2026-12-02): the hidden twin 4_03 plays the tier-3 耶拉 kit
-  for (const id of T4) assert.equal(typeof kits[id], id === 'chess_char_4_03_a' ? 'undefined' : 'function', id);
-  assert.equal(Object.keys(kits).length, 25);
+test('tier4: every tier-4 chess has a hand-authored kit, the hidden 耶拉 and 录武官 their operator\'s one', () => {
+  // one kit per operator (maintainer decision 2026-12-02): the hidden twins 4_03 and 4_15 play the tier-3 耶拉 and the
+  // tier-5 录武官 kits
+  const HIDDEN = ['chess_char_4_03_a', 'chess_char_4_15_a'];
+  for (const id of T4) assert.equal(typeof kits[id], HIDDEN.includes(id) ? 'undefined' : 'function', id);
+  assert.equal(Object.keys(kits).length, 24);
 });
 
 test('tier4: all 52 kits (normal + elite) fight a mixed wave without content errors', () => {
@@ -661,8 +663,9 @@ test('录武官 S2: healed allies regain 80 HP whenever damaged for 10 s; 学成
   h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
   approx(u.s.atk, u.base.atk * (1 + bb.atk), 1e-9);
   h.b.dealDamage(null, ally, { amount: ally.s.maxHp * 0.6, type: 'true' });
-  h.runUntil(() => ally.findBuff(`reckpr:guard:${u.id}`), 5);
-  assert.ok(ally.findBuff(`reckpr:guard:${u.id}`), 'guard buff after her heal');
+  // one guard per target, the latest healer's (reckpr_02[heal_listener]; her one kit, chess_char_5_23-reckpr.js)
+  h.runUntil(() => ally.findBuff('reckpr:guard'), 5);
+  assert.ok(ally.findBuff('reckpr:guard')?.data.src === u, 'guard buff after her heal');
   const n0 = noisy(h, 'heal').length;
   h.b.dealDamage(null, ally, { amount: 300, type: 'true' });
   const hl = noisy(h, 'heal').slice(n0).filter((c) => c.source === u && c.target === ally);
@@ -1227,7 +1230,7 @@ test('elite (精锐) kits read the Lv7 blackboard: skill magnitudes differ from 
     const ally = h.unit('chess_char_1_02_a');
     u.skill.activate('test', { free: true });
     h.b.dealDamage(null, ally, { amount: ally.s.maxHp * 0.4, type: 'true' });
-    assert.ok(h.runUntil(() => ally.findBuff(`reckpr:guard:${u.id}`), 5));
+    assert.ok(h.runUntil(() => ally.findBuff('reckpr:guard')?.data.src === u, 5));
     const n0 = noisy(h, 'heal').length;
     h.b.dealDamage(null, ally, { amount: 10, type: 'true' });
     const hl = noisy(h, 'heal').slice(n0).find((c) => c.source === u && c.target === ally);

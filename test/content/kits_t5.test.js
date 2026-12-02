@@ -20,11 +20,14 @@ const fxOf = (h, kind) => h.eventsOf('fx').filter((e) => e[1] === kind);
 const absKeysHas = (grid, u, r, c) => grid.some(([dr, dc]) => u.tileR + dr === r && u.tileC + dc * u.facing === c);
 const clean = (h) => { assert.deepEqual(h.b.errors.map((e) => `${e.label}: ${e.message}`), []); checkInvariants(h.b); };
 
-test('tier-5 registry: 20 of the 23 non-DIY tier-5 chess have a hand-authored kit, the hidden 华法琳 / 魔王 / 百炼嘉维尔 their operator\'s one', () => {
+test('tier-5 registry: 19 of the 23 non-DIY tier-5 chess have a hand-authored kit, the hidden 华法琳 / 魔王 / 白面鸮 / 百炼嘉维尔 their operator\'s one', () => {
   const ids = Object.keys(KITS).sort();
-  assert.equal(ids.length, 20);
-  // one kit per operator (maintainer decision 2026-12-02): the hidden twins 5_04 / 5_09 / 5_18 play their visible chess's kit
-  const ONE_KIT = { 4: ['chess_char_4_26_a', 'char_171_bldsk'], 9: ['chess_char_4_25_a', 'char_4134_cetsyr'], 18: ['chess_char_4_23_a', 'char_1026_gvial2'] };
+  assert.equal(ids.length, 19);
+  // one kit per operator (maintainer decision 2026-12-02): the hidden twins 5_04 / 5_09 / 5_16 / 5_18 play their visible chess's kit
+  const ONE_KIT = {
+    4: ['chess_char_4_26_a', 'char_171_bldsk'], 9: ['chess_char_4_25_a', 'char_4134_cetsyr'], 16: ['chess_char_4_21_a', 'char_128_plosis'],
+    18: ['chess_char_4_23_a', 'char_1026_gvial2'],
+  };
   for (let i = 1; i <= 23; i++) {
     const id = `chess_char_5_${String(i).padStart(2, '0')}_a`;
     if (ONE_KIT[i]) assert.ok(!KITS[id] && kitOf({ id, baseId: id, charId: ONE_KIT[i][1], tier: 5 }, ALL_KITS) === ALL_KITS[ONE_KIT[i][0]], `5_${i}: its operator's one kit`);

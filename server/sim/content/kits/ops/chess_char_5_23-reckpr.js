@@ -1,4 +1,5 @@
-// server/sim/content/kits/ops/chess_char_5_23-reckpr.js — 录武官 (char_4196_reckpr) kit, tier 5.
+// server/sim/content/kits/ops/chess_char_5_23-reckpr.js — 录武官 (char_4196_reckpr) kit, tier 5; her one kit, also for
+// 盟约's hidden tier-4 chess_char_4_15 (content/kits/index.js kitKeyOfChar).
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
 import { isHpLoss } from '../../../damage.js';

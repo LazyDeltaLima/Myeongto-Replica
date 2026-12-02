@@ -603,7 +603,7 @@ test('妮芙 (tier 6): 失魂 — attacking an enemy in apoptosis burst adds a 4
   h.b.dealDamage(null, e, { type: 'element', element: 'apoptosis', amount: 1000 });
   assert.ok(e.findBuff('apoptosisBurst'));
   h.run(4);
-  const soul = h.dmg.filter((d) => d.src === u.id && d.tags.includes('elementDmg'));
+  const soul = h.dmg.filter((d) => d.src === u.id && d.tags.includes('nymphSoul'));
   assert.ok(soul.length >= 1);
   assert.equal(soul[0].type, 'elemental', '元素伤害 = the elemental damage type (not true damage)');
   assert.ok(near(soul[0].amount, u.s.atk * u.def.talents[0].bb.element_atk_scale, 1e-3));
@@ -617,9 +617,11 @@ test('妮芙 (tier 6 elite module): 窥心钥 ASPD +12 from stack_cnt_check (10)
   assert.deepEqual([tb.stack_cnt_check, tb.max_stack_cnt, tb.attack_speed], [10, 12, 12], 'data: 叠至10层后 / 最多12层');
   h.step();
   const e = enemyAt(h, 'enemy_dummy');
+  // her one kit (chess_char_5_22-nymph.js): 窥心钥 stacks on 'nymph:key', the module's ASPD on its own 'nymph:keyAspd'
   const aspdAfter = (n) => {
     for (let i = 0; i < n; i++) h.b.emit('elementBurst', { target: e, element: 'apoptosis' });
-    return u.findBuff('nymph:key').mods;
+    const key = u.findBuff('nymph:key');
+    return { aspd: u.findBuff('nymph:keyAspd')?.mods.aspd ?? 0, atkPct: key.mods.atkPct * key.stacks };
   };
   assert.equal(aspdAfter(9).aspd, 0, '9 stacks: no ASPD');
   const m10 = aspdAfter(1);

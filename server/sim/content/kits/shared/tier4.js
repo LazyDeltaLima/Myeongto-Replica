@@ -98,8 +98,9 @@ function spAura(battle, source, value, filter) {
   whileDeployed(battle, source, AURA, () => {
     for (const a of /** @type {Unit[]} */ (battle.alliesFor(source, source.ownerId))) {
       if (!filter(a)) continue;
+      // (by the value, as the tier-5 kits' spAura writes it: a 铃兰's 0.4 on a Supporter stays under a 白面鸮's 0.3)
       const cur = /** @type {BuffRec | null} */ (a.findBuff('aura:spRecovery'));
-      if (cur && cur.source !== source && cur.source?.alive && (cur.data?.v ?? 0) > value) continue;
+      if (cur && cur.source !== source && num(cur.mods?.spRecoveryFlat) > value + 1e-9) continue;
       battle.addBuff(a, { key: 'aura:spRecovery', mods: { spRecoveryFlat: value }, duration: AURA_DUR, source, data: { v: value } });
     }
   });
