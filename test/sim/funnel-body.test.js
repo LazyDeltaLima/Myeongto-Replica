@@ -78,7 +78,7 @@ test('unreleased attribute skills keep a body hit; released Kjera drones and Lol
     for (const v of volleys(h, u)) assert.equal(v.length, 2, `${id}: one pair per attack`);
     done(h);
   }
-  for (const id of ['chess_char_3_20_a', 'chess_char_3_20_b', 'chess_char_4_03_a', 'chess_char_4_03_b']) {
+  for (const id of ['chess_char_3_20_a', 'chess_char_3_20_b', 'chess_char_4_03_a', 'chess_char_4_03_b']) { // (4_03: the hidden twin, the same kit)
     const { h, u } = field({ chessId: id });
     h.run(2);
     const before = mine(h, u).filter((c) => c.dmg.tags?.includes('funnel'));
@@ -105,8 +105,7 @@ test('unreleased attribute skills keep a body hit; released Kjera drones and Lol
       assert.ok(r + 1e-6 >= u.profile.funnel.init && r <= u.profile.funnel.max + 1e-6, `${id} drone scale ${r}`);
     }
     const first = drones[0].amount / full;
-    if (id.startsWith('chess_char_4_03')) near(first, u.profile.funnel.init, `${id} restarts at the initial scale`);
-    else assert.ok(first > u.profile.funnel.init + 1e-6 && first + 1e-6 >= Math.min(u.profile.funnel.max, preScale + u.profile.funnel.delta) - 1e-6,
+    assert.ok(first > u.profile.funnel.init + 1e-6 && first + 1e-6 >= Math.min(u.profile.funnel.max, preScale + u.profile.funnel.delta) - 1e-6,
       `${id} continues the pre-skill ramp (${first} after ${preScale})`);
     done(h);
   }

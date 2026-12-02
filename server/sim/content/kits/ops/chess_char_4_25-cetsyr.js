@@ -2,6 +2,8 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import { COLS } from '../../../constants.js';
+import { rotateOffset } from '../../../dir.js';
+import { hypot, sin, cos } from '../../../detmath.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { aggregateMods } from '../../../buffs.js';
 import {
@@ -13,6 +15,20 @@ import {
 /** @import { Unit } from '../../../units.js' */
 /** @import { Profile } from '../../../professions.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
+
+/** 魔王 T1 微尘: collision radius of one mote (PRTS 备注 0.4); orbit radius / speed come from the talent bb. */
+const MOTE_HIT_RADIUS = 0.4;
+
+/**
+ * The 魔王 whose 魔王残响 acts for `unit`'s side: the first of that player's 魔王 on the field (alive and deployed — PRTS:
+ * 「上阵时」 means 「在场时」), so two copies do not stack [ASSUMED: one buff key over every ally, the second copy's buff
+ * overriding the first — the talent's buff is in the character prefab, not read].
+ * @param {Battle} battle @param {Unit} unit @returns {Unit | null}
+ */
+function echoOf(battle, unit) {
+  for (const a of battle.allyUnits) if (a.alive && a.deployed && a.ownerId === unit.ownerId && a.def?.charId === unit.def?.charId) return a;
+  return null;
+}
 
 /**
  * 鼓舞 (ba.inspire "获得额外附加的基础属性加成（同类属性取最高）"): +`val` ATK (or max HP) on top of the target's own
@@ -100,8 +116,11 @@ export default withDefaults({
         },
       },
       talents: [
-        { install(battle, unit) { // 过往尘埃: 3 motes; touching an operator ⇒ her trait regen ×1.5 on it for 6 s; mote back after 6 s
+        { install(battle, unit) { // 过往尘埃: 3 motes orbit her; one touching an operator ⇒ her trait regen ×1.5 on it for 6 s; back after 6 s
+          // PRTS 备注: evenly spread, counter-clockwise, orbit radius range_radius 1.15, 30°/s (dynamic_spd), collision radius
+          // 0.4; a mote never collides with an operator under a mote's effect; each mote respawns on its own timer
           unit.mem.motes = new Array(baseCnt).fill(-Infinity);
+          const orbit = num(t0.range_radius, 1.15), spd = (num(t0.dynamic_spd, 30) * Math.PI) / 180;
           unit.mem.noInspire = true; // trait: 自身不受鼓舞影响 (another bard's 鼓舞 skips her)
           const cooldown = () => (S1 && skillActive(unit) ? num(bb.talent_cool_down, 3) : num(t0.cooldown, 6)); // S1: 重生速度加快
           const takeMote = () => {
@@ -122,7 +141,8 @@ export default withDefaults({
             const r = sk === 2 ? num(bb.outside_radius, 2) : num(t0.range_radius, 1.15), spd = sk === 2 ? num(bb.dynamic_spd, 0.9) : num(t0.dynamic_spd, 30);
             battle.fx('motes', { x: unit.x, y: unit.y, id: unit.id, n, cap, sk, r, spd });
           };
-          battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.motesShown = null; }, { owner: unit });
+          // a (re)deployed 魔王 starts with every mote there (its talent attaches anew)
+          battle.on('deploy', (c) => { if (c.unit === unit) { unit.mem.motes = new Array(baseCnt).fill(-Infinity); unit.mem.motesShown = null; } }, { owner: unit });
           const moteTick = () => {
             if (S2 && skillActive(unit)) {
               // S2: motes orbit wider and hit enemies instead of operators
@@ -140,11 +160,26 @@ export default withDefaults({
               return;
             }
             const keep = S3 && skillActive(unit); // S3: “微尘”不再消失
-            for (const a of battle.alliesInRadius(unit.x, unit.y, num(t0.range_radius, 1.15), unit.ownerId)) {
-              if (a === unit || a.kind !== 'op' || a.findBuff(`cetsyr:mote:${unit.id}`)) continue;
-              if (!keep && !takeMote()) break;
-              battle.addBuff(a, { key: `cetsyr:mote:${unit.id}`, duration: num(t0.talent_duration, 6), visible: true, source: unit });
-              battle.fx('mote', { x: a.x, y: a.y, id: a.id, src: unit.id });
+            const key = `cetsyr:mote:${unit.id}`;
+            const cands = battle.alliesInRadius(unit.x, unit.y, orbit + MOTE_HIT_RADIUS + 0.01, unit.ownerId).filter((a) => a !== unit && a.kind === 'op' && !a.findBuff(key));
+            if (!cands.length) return;
+            const motes = unit.mem.motes, cap = motes.length, t = battle.time - num(unit.deployedAt, 0);
+            // the orbit turns with her direction: angle 0 = straight ahead, π/2 = her left hand
+            const [fr, fc] = unit.fwd, [lr, lc] = rotateOffset(1, 0, unit.dir);
+            for (let k = 0; k < cap; k++) {
+              if (!keep && motes[k] > battle.time + 1e-9) continue;
+              const ang = spd * t + (2 * Math.PI * k) / cap;
+              const mx = unit.x + orbit * (fc * cos(ang) + lc * sin(ang)), my = unit.y + orbit * (fr * cos(ang) + lr * sin(ang));
+              let hit = null, hd = Infinity;
+              for (const a of cands) {
+                if (a.findBuff(key)) continue;
+                const d = hypot(a.x - mx, a.y - my);
+                if (d <= MOTE_HIT_RADIUS + 1e-9 && d < hd) { hd = d; hit = a; }
+              }
+              if (!hit) continue;
+              battle.addBuff(hit, { key, duration: num(t0.talent_duration, 6), visible: true, source: unit });
+              if (!keep) motes[k] = battle.time + cooldown();
+              battle.fx('mote', { x: hit.x, y: hit.y, id: hit.id, src: unit.id });
             }
           };
           whileDeployed(battle, unit, 0.25, () => { announce(); moteTick(); announce(); });
@@ -153,9 +188,9 @@ export default withDefaults({
             if (c.unit === unit && c.target.findBuff(`cetsyr:mote:${unit.id}`)) c.value *= num(t0['attack@trait_mul'], 1.5);
           }, { owner: unit });
         } },
-        { install(battle, unit) { // 魔王残响: every ally takes −10 % damage from 萨卡兹 enemies (while she is in the squad)
+        { install(battle, unit) { // 魔王残响: every ally takes −15 % damage from 萨卡兹 enemies while she is on the field (one 魔王 per side)
           battle.on('hit', (c) => {
-            if (c.target.side === 'ally' && c.target.ownerId === unit.ownerId && enemyHasTag(c.source, 'sarkaz')) c.dmg.mul *= 1 - num(t1.damage_resistance, 0.1);
+            if (c.target.side === 'ally' && c.target.ownerId === unit.ownerId && enemyHasTag(c.source, 'sarkaz') && echoOf(battle, unit) === unit) c.dmg.mul *= 1 - num(t1.damage_resistance, 0.1);
           }, { owner: unit });
         } },
       ],

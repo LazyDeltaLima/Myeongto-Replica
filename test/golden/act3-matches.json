@@ -70,7 +70,7 @@
           "title": {"id":"comment_2","name":"坚实盟约","picId":"comment_icon_1_1","text":"激活的盟约层数总和最高"},
           "trophies": 0,
           "reward": 0,
-          "stats": {"activatedLayers":287,"bossDamage":349811,"dmgDealt":2601063,"gold":132,"itemsEquipped":13,"kills":269,"leaks":17,"lpLost":10,"merges":4,"perfectRounds":12,"refreshes":15},
+          "stats": {"activatedLayers":287,"bossDamage":349811,"dmgDealt":2600201,"gold":132,"itemsEquipped":13,"kills":269,"leaks":17,"lpLost":10,"merges":4,"perfectRounds":12,"refreshes":15},
           "lineup": ["1_15_b@11,6","6_11_a@11,8[3_13_e_a+1_05_e_a]","6_11_a@10,7","6_02_a@10,8[6_03_e_a+6_01_e_a]","6_12_a@9,3","1_14_b@9,7[1_02_e_b+4_13_e_a]","5_14_a@9,8[3_12_e_a]","3_26_a@9,9[2_01_e_a+4_10_e_a]"],
           "bonds": ["docShip 1/59","indomShip 0/1","kjeragShip 0/16","maniShip 1/0","miraShip 1/80","preciShip 0/12","skillfulShip 0/12","soloShip 0/3","steadShip 1/47","suntShip 1/0","swiftShip 1/36","victoriaShip 1/14","visiShip 0/4","yanShip 1/51"]
         }
@@ -87,7 +87,7 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act3autochess_m03","bossId":"boss_12","hiddenBossId":"boss_14","factions":["DOT","CRITIC","REBORN"]},
-      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":2802076,"virtualMs":109800},
+      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":3003304,"virtualMs":109800},
       "rng": {"setup":29,"shop":282,"waves":0,"draft":42,"bots":9042,"meta":57},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
@@ -140,7 +140,7 @@
           "title": {"id":"comment_2","name":"坚实盟约","picId":"comment_icon_1_1","text":"激活的盟约层数总和最高"},
           "trophies": 0,
           "reward": 0,
-          "stats": {"activatedLayers":444,"bossDamage":197486,"dmgDealt":3053584,"gold":140,"itemsEquipped":16,"kills":260,"leaks":13,"lpLost":13,"merges":6,"perfectRounds":10,"refreshes":22},
+          "stats": {"activatedLayers":444,"bossDamage":176438,"dmgDealt":3021379,"gold":140,"itemsEquipped":16,"kills":258,"leaks":13,"lpLost":13,"merges":6,"perfectRounds":10,"refreshes":22},
           "lineup": ["6_12_a@11,6","6_09_a@11,7","3_24_b@11,8[3_04_e_a+3_01_e_b]","4_24_a@10,6","4_18_b@10,7[2_04_e_a]","5_23_a@10,8[5_10_e_a+1_01_e_a]","6_05_a@9,7","1_02_b@9,8[3_13_e_a+3_12_e_a]"],
           "bonds": ["arcaneShip 1/90","deputShip 0/34","docShip 0/8","kazimierzShip 0/8","kjeragShip 0/12","lethaniaShip 0/8","maniShip 1/0","preciShip 1/127","sargonShip 2/184","skillfulShip 0/2","soloShip 1/37","suntShip 1/6","swiftShip 0/6","victoriaShip 0/4"]
         }

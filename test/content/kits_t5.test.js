@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, chessRec, checkInvariants, trackCarried } from '../helpers/battleHarness.js';
-import { TIER_KITS } from '../../server/sim/content/kits/index.js';
+import { TIER_KITS, KITS as ALL_KITS } from '../../server/sim/content/kits/index.js';
+import { kitOf } from '../../server/sim/content/index.js';
 import { DOLL_SWITCH } from '../../server/sim/professions.js';
 import { COLS } from '../../server/sim/constants.js';
 
@@ -19,10 +20,16 @@ const fxOf = (h, kind) => h.eventsOf('fx').filter((e) => e[1] === kind);
 const absKeysHas = (grid, u, r, c) => grid.some(([dr, dc]) => u.tileR + dr === r && u.tileC + dc * u.facing === c);
 const clean = (h) => { assert.deepEqual(h.b.errors.map((e) => `${e.label}: ${e.message}`), []); checkInvariants(h.b); };
 
-test('tier-5 registry: all 23 non-DIY tier-5 chess have a hand-authored kit', () => {
+test('tier-5 registry: 20 of the 23 non-DIY tier-5 chess have a hand-authored kit, the hidden 华法琳 / 魔王 / 百炼嘉维尔 their operator\'s one', () => {
   const ids = Object.keys(KITS).sort();
-  assert.equal(ids.length, 23);
-  for (let i = 1; i <= 23; i++) assert.ok(KITS[`chess_char_5_${String(i).padStart(2, '0')}_a`], `kit for 5_${i}`);
+  assert.equal(ids.length, 20);
+  // one kit per operator (maintainer decision 2026-12-02): the hidden twins 5_04 / 5_09 / 5_18 play their visible chess's kit
+  const ONE_KIT = { 4: ['chess_char_4_26_a', 'char_171_bldsk'], 9: ['chess_char_4_25_a', 'char_4134_cetsyr'], 18: ['chess_char_4_23_a', 'char_1026_gvial2'] };
+  for (let i = 1; i <= 23; i++) {
+    const id = `chess_char_5_${String(i).padStart(2, '0')}_a`;
+    if (ONE_KIT[i]) assert.ok(!KITS[id] && kitOf({ id, baseId: id, charId: ONE_KIT[i][1], tier: 5 }, ALL_KITS) === ALL_KITS[ONE_KIT[i][0]], `5_${i}: its operator's one kit`);
+    else assert.ok(KITS[id], `kit for 5_${i}`);
+  }
   for (const id of ids) {
     const h = makeBattle({ units: [{ chessId: id, row: 10, col: 5 }], autoFinish: false, timeLimit: 3 });
     h.step();
@@ -496,17 +503,17 @@ test('魔王 S3: inspire +65 % of her max HP to others in range, HP equalised ev
   a.hp = 2000; b.hp = 8000; c.hp = 2000;
   h.run(1.05);
   // the 3 motes orbit at range_radius 1.15 (dynamic_spd 30°/s, 120° apart): none sits on the left neighbour at t = 1 s
-  assert.ok(!a.hasBuff('cetsyr:mote'), 'motes orbit: not on the left neighbour yet');
+  assert.ok(!a.hasBuff(`cetsyr:mote:${u.id}`), 'motes orbit: not on the left neighbour yet');
   approx(trait(a), aura(), 1e-6, 'plain trait before the mote arrives');
   approx(trait(b), aura(), 1e-6, 'plain trait (2 tiles away)');
   assert.ok(a.hp > 2000 && b.hp > 8000, 'regenerating');
-  assert.ok(h.runUntil(() => a.hasBuff('cetsyr:mote'), 2), 'an orbiting mote reaches the adjacent operator');
+  assert.ok(h.runUntil(() => a.hasBuff(`cetsyr:mote:${u.id}`), 2), 'an orbiting mote reaches the adjacent operator');
   h.run(0.3);
   approx(trait(a), aura() * t0['attack@trait_mul'], 1e-6, 'mote ×1.5');
   const hpA = a.hp;
   h.run(1);
   assert.ok(Math.abs(a.hp - hpA - aura() * t0['attack@trait_mul']) <= 1.5, `mote ×1.5: +${a.hp - hpA} in 1 s`);
-  assert.ok(h.runUntil(() => c.hasBuff('cetsyr:mote'), 12), 'a diagonal neighbour (1.41 tiles) is on the orbit too');
+  assert.ok(h.runUntil(() => c.hasBuff(`cetsyr:mote:${u.id}`), 12), 'a diagonal neighbour (1.41 tiles) is on the orbit too');
   h.run(8);
   assert.ok(!fxOf(h, 'mote').some((e) => e[4].id === b.id), 'two tiles away: off the orbit');
   // Sarkaz damage −10 %
@@ -518,11 +525,12 @@ test('魔王 S3: inspire +65 % of her max HP to others in range, HP equalised ev
   assert.ok(h.runUntil(() => u.skill.active, 2));
   h.step();
   approx(a.s.maxHp, 10000 + u.s.maxHp * bb.max_hp, 1e-6, 'inspire');
-  assert.ok(h.runUntil(() => fxOf(h, 'hpShare').length > 0, 3));
+  assert.ok(h.runUntil(() => fxOf(h, 'redistribute').length > 0, 3));
   approx(a.hpRatio, b.hpRatio, 1e-9, 'HP equalised');
   approx(a.hpRatio, u.hpRatio, 1e-9);
   assert.equal(u.profile.auraRatio, bb['attack@atk_to_hp_recovery_ratio']);
   h.runUntil(() => !u.skill.active, 40);
+  h.run(1); // (鼓舞 is refreshed by an aura: it lapses within AURA_DUR once the skill stops)
   approx(a.s.maxHp, 10000, 1e-6, 'inspire removed');
   clean(h);
 });
@@ -1485,11 +1493,17 @@ test('elite modules: burst ×1.1 (烛煌/妮芙), heal ×1.15 below 50 % (华法
     a.hp = 3000;
     approx(h.b.heal(h.unit(id), a, 100), 100 * m.heal_scale, 1e-9, id);
   }
-  for (const id of ['chess_char_5_08_b', 'chess_char_5_18_b']) {
+  for (const id of ['chess_char_5_08_b']) {
     const u = h.unit(id);
     assert.equal(u.profile.dmgMul(h.b, u, { blockedBy: a }), u.def.traitBb.atk_scale, id);
     assert.equal(u.profile.dmgMul(h.b, u, { blockedBy: null }), 1, id);
   }
+  // 百炼嘉维尔 CEN-X: her attacks on an enemy blocked by anyone (here another operator), not only by her
+  const g = h.unit('chess_char_5_18_b');
+  e.blockedBy = a;
+  approx(h.b.dealDamage(g, e, { amount: 1000, type: 'true', isAttack: true }), 1000 * g.def.traitBb.atk_scale, 1e-9, '百炼嘉维尔 vs blocked');
+  e.blockedBy = null;
+  approx(h.b.dealDamage(g, e, { amount: 1000, type: 'true', isAttack: true }), 1000, 1e-9, '百炼嘉维尔 vs unblocked');
   clean(h);
 });
 

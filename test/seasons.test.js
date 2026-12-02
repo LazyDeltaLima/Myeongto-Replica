@@ -460,10 +460,17 @@ test('kits: another season\'s chess id finds the same operator\'s kit; none of t
   const { kitOf } = await import('../server/sim/content/index.js');
   // one kit: found whatever the new chess id; several (a tier form each): the one of the same tier, else the visible
   // chess's; no chess kit: the 自选 kit
-  // every operator chess of this season has its own kit under its base id (kitOf's first lookup), so the fallback never runs
+  // every operator chess of this season has its own kit under its base id (kitOf's first lookup), so the fallback never
+  // runs — but for the hidden twins whose operator's one kit is the visible chess's (maintainer decision 2026-12-02)
   const ops = Object.values(BASE.chess).filter((c) => c.charId);
   assert.ok(ops.length > 100, `${ops.length} operator chess`);
-  assert.deepEqual(ops.filter((c) => typeof REG[c.baseId] !== 'function').map((c) => c.chessId), [], 'no chess of this season falls back');
+  const ONE_KIT = { chess_char_4_03_a: 'chess_char_3_20_a', chess_char_5_04_a: 'chess_char_4_26_a', chess_char_5_09_a: 'chess_char_4_25_a', chess_char_5_18_a: 'chess_char_4_23_a' };
+  assert.deepEqual(ops.filter((c) => typeof REG[c.baseId] !== 'function').map((c) => c.baseId).sort(),
+    Object.keys(ONE_KIT).flatMap((k) => [k, k]).sort(), 'only the one-kit hidden twins fall back');
+  for (const [id, key] of Object.entries(ONE_KIT)) {
+    const c = BASE.chess[id];
+    assert.ok(c.isHidden && kitOf({ id, baseId: id, charId: c.charId, tier: c.tier }, REG) === REG[key], `${id}: its operator's one kit`);
+  }
   const hidden = Object.keys(REG).filter((k) => BASE.chess[k]?.isHidden);
   assert.ok(hidden.length > 0);
   assert.deepEqual([...HIDDEN_CHESS_KITS].sort(), hidden.sort(), 'HIDDEN_CHESS_KITS = the kits of the hidden chess');

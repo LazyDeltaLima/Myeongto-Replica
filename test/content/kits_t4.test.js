@@ -21,9 +21,10 @@ const dmgBy = (h, u, pred = () => true) => noisy(h, 'damaged').filter((c) => c.s
 const T4 = [];
 for (let i = 1; i <= 26; i++) T4.push(`chess_char_4_${String(i).padStart(2, '0')}_a`);
 
-test('tier4: every tier-4 chess has a hand-authored kit', () => {
-  for (const id of T4) assert.equal(typeof kits[id], 'function', id);
-  assert.equal(Object.keys(kits).length, 26);
+test('tier4: every tier-4 chess has a hand-authored kit, the hidden 耶拉 her operator\'s one', () => {
+  // one kit per operator (maintainer decision 2026-12-02): the hidden twin 4_03 plays the tier-3 耶拉 kit
+  for (const id of T4) assert.equal(typeof kits[id], id === 'chess_char_4_03_a' ? 'undefined' : 'function', id);
+  assert.equal(Object.keys(kits).length, 25);
 });
 
 test('tier4: all 52 kits (normal + elite) fight a mixed wave without content errors', () => {
@@ -126,33 +127,6 @@ test('莫斯提马 S3: ripple hits every enemy in range, ATK +90 %, knock-back; 
   assert.ok(es.every((e) => hits.some((c) => c.target === e)), 'all three enemies hit by one ripple');
   approx(hits[0].amount, u.s.atk, 1e-6, 'full damage (res 0)');
   assert.ok(es.some((e, i) => e.x > x0[i] + 0.2), 'knocked back');
-  checkInvariants(h.b);
-});
-
-test('耶拉 S2: two drones ramp independently on two targets, ATK up; 低眉 +16 % with ground tiles; cold procs', () => {
-  const id = 'chess_char_4_03_a', bb = D(id).skill.bb, t0 = D(id).talents[0].bb, tr = D(id).traitBb;
-  const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 120, hooks: ['damaged', 'statusApplied'], captureNoisy: true, seed: 11 });
-  h.step();
-  const u = h.unit(id);
-  approx(u.findBuff('kjera:t1').mods.atkPct, t0['kjera_t_1[high].atk'], 1e-9, 'open ground in range');
-  const a = h.spawn('enemy_dummy', { pos: [10, 4] }), b = h.spawn('enemy_dummy', { pos: [10, 5] });
-  assert.ok(h.runUntil(() => u.skill.active, 60));
-  approx(u.s.atk, u.base.atk * (1 + t0['kjera_t_1[high].atk'] + bb.atk), 1e-6);
-  const n0 = dmgBy(h, u).length;
-  h.run(8);
-  const hits = dmgBy(h, u).slice(n0);
-  const drones = hits.filter((c) => c.dmg?.tags?.includes('kjera:drone'));
-  const onA = drones.filter((c) => c.target === a).map((c) => c.amount), onB = drones.filter((c) => c.target === b).map((c) => c.amount);
-  assert.ok(onA.length >= 3 && onB.length >= 3, 'both locked targets attacked');
-  const atk = u.s.atk;
-  approx(onA[0], atk * tr.init_atk_scale, 1e-6, 'ramp start');
-  approx(onA[1], atk * (tr.init_atk_scale + tr.delta_atk_scale), 1e-6, 'ramp +15 %');
-  approx(onB[0], atk * tr.init_atk_scale, 1e-6, 'second drone starts its own ramp');
-  approx(onB[1], atk * (tr.init_atk_scale + tr.delta_atk_scale), 1e-6, 'second drone ramps on its own');
-  const body = hits.filter((c) => c.dmg?.isAttack && !c.dmg.isSkill);
-  assert.ok(body.length >= 1 && body.some((c) => Math.abs(c.amount - atk) < 1e-4), 'her own hit stays at 100% ATK');
-  h.run(15);
-  assert.ok(noisy(h, 'statusApplied').some((c) => c.source === u && c.status === 'cold' && c.duration === bb['attack@cold']), 'cold proc');
   checkInvariants(h.b);
 });
 
@@ -984,9 +958,10 @@ test('魔王 S3: range up, trait 65 % ATK/s (生命回复速度), 鼓舞 +65 % o
   const sarkaz = withTags(dummy({ key: 'enemy_sarkaz' }), ['sarkaz']);
   const h = makeBattle({ defs: { enemies: { enemy_sarkaz: sarkaz } }, units: [{ chessId: id, row: 10, col: 5 }, { chessId: 'chess_char_1_02_a', row: 10, col: 6 }, { chessId: 'chess_char_4_17_a', row: 9, col: 5 }],
     timeLimit: 120, hooks: ['heal', 'damaged'], captureNoisy: true });
-  h.run(0.5);
+  h.step();
   const u = h.unit(id), a = h.unit('chess_char_1_02_a'), b = h.unit('chess_char_4_17_a');
-  assert.ok(a.findBuff(`cetsyr:mote:${u.id}`) && b.findBuff(`cetsyr:mote:${u.id}`), 'adjacent operators collect motes');
+  // the motes orbit her (PRTS 备注: radius 1.15, 30°/s, 120° apart): each adjacent operator is touched as one passes by
+  assert.ok(h.runUntil(() => a.findBuff(`cetsyr:mote:${u.id}`) && b.findBuff(`cetsyr:mote:${u.id}`), 12), 'adjacent operators collect motes');
   // 萨卡兹 damage reduction
   const e = h.spawn('enemy_sarkaz', { pos: [12, 9] });
   const n0 = noisy(h, 'damaged').length;
@@ -1124,30 +1099,6 @@ test('缄默德克萨斯: a kill by the deploy burst itself (redeploy) spends th
   h.b.dealDamage(u, w, { amount: 1e6, type: 'true' });
   h.run(0.5);
   assert.equal(u.skill.activations, casts, 'once per deployment (texas2_recast_already)');
-  checkInvariants(h.b);
-});
-
-test('耶拉 S2: against a lone enemy both drones lock it and ramp independently', () => {
-  const id = 'chess_char_4_03_a', tr = D(id).traitBb;
-  const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 120, hooks: ['damaged', 'attack'], captureNoisy: true, seed: 11 });
-  h.step();
-  const u = h.unit(id);
-  h.spawn('enemy_dummy', { pos: [10, 4] });
-  assert.ok(h.runUntil(() => u.skill.active, 60));
-  const n0 = dmgBy(h, u).length;
-  h.run(4);
-  const hits = dmgBy(h, u).slice(n0);
-  const drones = hits.filter((c) => c.dmg?.tags?.includes('kjera:drone'));
-  const byT = new Map();
-  for (const c of drones) (byT.get(c.t) ?? byT.set(c.t, []).get(c.t)).push(c.amount / u.s.atk);
-  const volleys = [...byT.values()];
-  assert.ok(volleys.length >= 3);
-  assert.ok(volleys.every((v) => v.length === 2), 'two drone hits per tick');
-  approx(volleys[0][0], tr.init_atk_scale, 1e-6);
-  approx(volleys[0][1], tr.init_atk_scale, 1e-6, 'second drone starts its own ramp');
-  approx(volleys[1][1], tr.init_atk_scale + tr.delta_atk_scale, 1e-6);
-  const full = u.s.atk * u.s.atkScaleMul;
-  assert.ok(hits.some((c) => c.dmg?.isAttack && !c.dmg.isSkill && Math.abs(c.amount - full) < 1e-4), 'body at 100% ATK');
   checkInvariants(h.b);
 });
 

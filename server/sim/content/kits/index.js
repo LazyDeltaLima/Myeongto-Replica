@@ -45,7 +45,7 @@ export const KIT_FILES = Object.freeze([
     'chess_char_3_17-shotst.js', 'chess_char_3_18-vulpis.js', 'chess_char_3_19-vigil.js', 'chess_char_3_20-kjera.js',
     'chess_char_3_21-archet.js'],
   // tier 4
-  ['chess_char_4_01-rmixer.js', 'chess_char_4_02-mostma.js', 'chess_char_4_03-kjera.js', 'chess_char_4_04-ines.js',
+  ['chess_char_4_01-rmixer.js', 'chess_char_4_02-mostma.js', 'chess_char_4_04-ines.js',
     'chess_char_4_05-beewax.js', 'chess_char_4_06-kroos2.js', 'chess_char_4_07-bpipe.js', 'chess_char_4_08-rosesa.js',
     'chess_char_4_09-mizuki.js', 'chess_char_4_10-aroma.js', 'chess_char_4_11-cathy.js', 'chess_char_4_12-glady.js',
     'chess_char_4_13-gnosis.js', 'chess_char_4_14-lionhd.js', 'chess_char_4_15-reckpr.js', 'chess_char_4_16-texas2.js',
@@ -53,11 +53,11 @@ export const KIT_FILES = Object.freeze([
     'chess_char_4_21-plosis.js', 'chess_char_4_22-svrash.js', 'chess_char_4_23-gvial2.js', 'chess_char_4_24-billro.js',
     'chess_char_4_25-cetsyr.js', 'chess_char_4_26-bldsk.js'],
   // tier 5
-  ['chess_char_5_01-excu2.js', 'chess_char_5_02-titi.js', 'chess_char_5_03-blaze2.js', 'chess_char_5_04-bldsk.js',
+  ['chess_char_5_01-excu2.js', 'chess_char_5_02-titi.js', 'chess_char_5_03-blaze2.js',
     'chess_char_5_05-ulpia.js', 'chess_char_5_06-etlchi.js', 'chess_char_5_07-surtr.js', 'chess_char_5_08-horn.js',
-    'chess_char_5_09-cetsyr.js', 'chess_char_5_10-lisa.js', 'chess_char_5_11-demkni.js', 'chess_char_5_12-dusk.js',
+    'chess_char_5_10-lisa.js', 'chess_char_5_11-demkni.js', 'chess_char_5_12-dusk.js',
     'chess_char_5_13-ghost2.js', 'chess_char_5_14-svash2.js', 'chess_char_5_15-thorn2.js', 'chess_char_5_16-plosis.js',
-    'chess_char_5_17-f12yin.js', 'chess_char_5_18-gvial2.js', 'chess_char_5_19-mlynar.js', 'chess_char_5_20-aglina.js',
+    'chess_char_5_17-f12yin.js', 'chess_char_5_19-mlynar.js', 'chess_char_5_20-aglina.js',
     'chess_char_5_21-sntlla.js', 'chess_char_5_22-nymph.js', 'chess_char_5_23-reckpr.js'],
   // tier 6 (and 盟约·辅助干员 chess_char_1_15, a hidden tier-1 chess always registered with the tier-6 kits)
   ['chess_char_1_15-pithst.js', 'chess_char_6_01-lemuen.js', 'chess_char_6_02-sbell2.js', 'chess_char_6_03-yu.js',
@@ -188,12 +188,12 @@ export const KITS = Object.freeze(Object.assign({}, ...TIER_KITS, STANDIN_KITS, 
 /**
  * The chess kits written for a hidden chess of the current season (data/chess.json `isHidden`; test/seasons.test.js
  * keeps the list in step): when an operator has several chess kits and none of another season's tier, the kit of its
- * visible chess is taken.
+ * visible chess is taken. A hidden chess with no kit file of its own (华法琳, 魔王, 百炼嘉维尔, 耶拉: one kit per operator)
+ * finds its operator's one kit through kitKeyOfChar.
  */
 export const HIDDEN_CHESS_KITS = Object.freeze(['chess_char_1_05_a', 'chess_char_1_11_a', 'chess_char_1_15_a', 'chess_char_1_16_a',
-  'chess_char_2_03_a', 'chess_char_2_15_a', 'chess_char_3_07_a', 'chess_char_3_15_a', 'chess_char_4_03_a', 'chess_char_4_05_a',
-  'chess_char_4_08_a', 'chess_char_4_15_a', 'chess_char_5_04_a', 'chess_char_5_09_a', 'chess_char_5_16_a', 'chess_char_5_18_a',
-  'chess_char_6_10_a']);
+  'chess_char_2_03_a', 'chess_char_2_15_a', 'chess_char_3_07_a', 'chess_char_3_15_a', 'chess_char_4_05_a',
+  'chess_char_4_08_a', 'chess_char_4_15_a', 'chess_char_5_16_a', 'chess_char_6_10_a']);
 
 /**
  * Character codename (a chess kit file `<chessId>-<codename>.js`) → the registry keys its file registers (`…_a`), with
@@ -235,8 +235,8 @@ export function chessKitCode(key) {
  * the one of the same tier, else the one of its visible chess (maintainer decision 2026-10-26: the hidden twin carries
  * the same operator data, and the visible chess's kit is the one written for the shop); failing that, its 自选 kit
  * (OPERATOR_KITS: written for every skill under `skills` and reading only the chess record, so it plays a chess as it
- * plays a 自选 piece) or the kit written for that season (SEASON_KITS); null when none [ASSUMED: the same operator plays the same kit across seasons]. No chess of the
- * current season reaches it (every one either has its file or no operator kit at all).
+ * plays a 自选 piece) or the kit written for that season (SEASON_KITS); null when none (one kit per operator: its skill logic, talents and module effects do not depend on the season, maintainer decision 2026-12-02). Of the current
+ * season only a hidden chess whose operator's one kit is its visible chess's reaches it (华法琳, 魔王, 百炼嘉维尔, 耶拉).
  * @param {string | null | undefined} charId
  * @param {number} [tier]
  * @returns {string | null}

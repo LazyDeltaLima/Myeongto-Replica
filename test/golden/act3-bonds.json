@@ -1043,14 +1043,14 @@
       "bossHpLeft": null,
       "rngDraws": 0,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":11,"total":12,"perfect":false,"leaks":1,"leaksUncounted":0,"coins":0,"dmg":71164,"bossDmg":0,"heal":6212,"deaths":2,"layerGains":{}}},
+      "players": {"p1":{"killed":11,"total":12,"perfect":false,"leaks":1,"leaksUncounted":0,"coins":0,"dmg":71164,"bossDmg":0,"heal":6163,"deaths":2,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_1_14_a",0,null,0,0,4,3,9043,6957,4427,60,1],
         ["p1",2,"op","chess_char_3_12_a",2,null,2567.4,1,3,0,0,0,33,0,0],
         ["p1",3,"op","chess_char_3_13_a",2,null,1629.1,1,5,0,0,0,24,0,0],
         ["p1",4,"op","chess_char_6_12_a",2,null,1343.1,1,6,0,0,407,419,0,1],
         ["p1",5,"op","chess_char_2_24_a",0,null,0,0,10,1,16424,1410,0,12,1],
-        ["p1",6,"op","chess_char_3_14_a",2,null,1582.9,1,7,0,6623,542,736,11,2],
+        ["p1",6,"op","chess_char_3_14_a",2,null,1582.9,1,7,0,6623,542,687,11,2],
         ["p1",7,"op","chess_char_3_15_a",1,null,3308.8,1,9,5,27202,542,573,11,1],
         ["p1",8,"op","chess_char_3_16_a",2,null,1229.36,1,11,1,8589,271,0,12,1],
         ["p1",9,"token","token_10028_vigil_wolf",null,null,839.34,1,8,1,3283,41,0,4,null],
@@ -1058,10 +1058,10 @@
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_1234_dsubrl":[1,0,1,9817,7089],"enemy_1433_dsbasi":[8,8,0,352,42799],"enemy_1433_dsbasi_2":[3,3,0,0,21275]},
-      "hooks": [1,23,2999,136,136,249,322,899,13,14,7,6,0,7361,7,7,12,1,1,13,0,0,0],
-      "events": {"atk":136,"deploy":9,"die":13,"dmg":321,"engage":6,"face":35,"fx":142,"leak":1,"skill":13,"spawn":23,"status":87,"swing":143},
-      "fx": {"dp":1,"kitHit":17,"mote":17,"motes":25,"parry":1,"pulse":61,"redistribute":15,"reweave":1,"shield":1,"shieldBreak":1,"wolfCount":1,"wolfShadow":1},
-      "snaps": "68d85f34 96c40301 7f6e3689 4b1fb6ef 847d6fa8 0b714025 96051cf6 04502e6c 56e80d36 b450567c"
+      "hooks": [1,23,2999,136,136,249,322,874,13,14,7,6,0,7361,7,7,12,1,1,13,0,0,0],
+      "events": {"atk":136,"deploy":9,"die":13,"dmg":321,"engage":6,"face":35,"fx":166,"leak":1,"skill":13,"spawn":23,"status":112,"swing":143},
+      "fx": {"dp":1,"kitHit":17,"mote":30,"motes":36,"parry":1,"pulse":61,"redistribute":15,"reweave":1,"shield":1,"shieldBreak":1,"wolfCount":1,"wolfShadow":1},
+      "snaps": "68d85f34 96c40301 7f6e3689 4b1fb6ef c3399822 901150a7 0cf51b48 9d5ed6f6 20617364 2ecf0f92"
     },
     "bond-maniShip-high": {
       "about": "调和 high: tier 1 layers 999; chess_char_1_14_a chess_char_5_17_b chess_char_5_19_b chess_char_6_12_b chess_char_2_24_a chess_char_5_18_b chess_char_5_20_b chess_char_5_21_b token_10050_monstr_prosts token_10066_closur_ourbase",
@@ -1095,9 +1095,9 @@
         ["p1",10,"token","token_10066_closur_ourbase",null,null,3054,1,166,0,0,3054,0,0,0]
       ],
       "enemies": {"enemy_1251_lysyta_2":[19,18,1,5104,314890],"enemy_1252_lysytb_2":[7,5,2,17870,256845],"enemy_1329_cbshld_2":[4,1,1,54997,146240]},
-      "hooks": [1,49,5700,837,837,952,2806,2051,27,33,21,20,0,12564,474,27,30,4,1,27,0,0,0],
-      "events": {"atk":1177,"deploy":19,"die":29,"dmg":952,"engage":7,"face":6,"fx":168,"heal":182,"leak":4,"skill":44,"spawn":40,"status":162,"swing":861,"tplfx":1},
-      "fx": {"disappear":1,"dp":2,"explode":9,"kitHit":13,"link":8,"mark":9,"mote":32,"motes":41,"redistribute":38,"reweave":3,"shield":1,"stacks":5,"summon":2,"teleport":4},
+      "hooks": [1,49,5700,837,837,952,2806,2053,27,33,21,20,0,12564,474,27,30,4,1,27,0,0,0],
+      "events": {"atk":1177,"deploy":19,"die":29,"dmg":952,"engage":7,"face":6,"fx":152,"heal":182,"leak":4,"skill":44,"spawn":40,"status":146,"swing":861,"tplfx":1},
+      "fx": {"disappear":1,"dp":2,"explode":9,"kitHit":13,"link":8,"mark":9,"mote":24,"motes":33,"redistribute":38,"reweave":3,"shield":1,"stacks":5,"summon":2,"teleport":4},
       "snaps": "2598f0c7 adefb8a6 a09a8e4a efe07098 d04a5b99 a58c8c61 7b689a7f ae7d010e c557fdc8 81eba070 7f7568d5 ab26bf83 515abc36 df4c7575 7068039f 4f978c1f 6688d419 c6b0019d 1aba421d"
     },
     "bond-miraShip-low": {

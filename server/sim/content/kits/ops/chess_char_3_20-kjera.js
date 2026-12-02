@@ -13,8 +13,8 @@ import { num, defOf, talentBb, altSkills, statSkill, funnelMap, installFunnelPru
 export const DRONE_TAG = 'kjera:drone';
 
 /**
- * A drone of 心随意动 (`unit.mem.kjeraRel.drones`): its lock and, with `restart`, its own scale; a funnel profile's ramp.
- * @typedef {{ lock: Unit | null, scale: number | null }} KjeraDrone
+ * A drone of 心随意动 (`unit.mem.kjeraRel.drones`): its lock; a funnel profile's ramp.
+ * @typedef {{ lock: Unit | null }} KjeraDrone
  * @typedef {{ init: number, delta: number, max: number }} FunnelStep
  */
 
@@ -40,7 +40,7 @@ function acquire(battle, unit, rel) {
   const held = new Set();
   for (const d of rel.drones) {
     if (d.lock && ok(d.lock)) held.add(d.lock);
-    else { d.lock = null; d.scale = null; }
+    else d.lock = null;
   }
   for (const d of rel.drones) {
     if (d.lock) continue;
@@ -48,7 +48,6 @@ function acquire(battle, unit, rel) {
     if (!e) continue;
     held.add(e);
     d.lock = e;
-    d.scale = null;
   }
 }
 
@@ -56,36 +55,36 @@ function acquire(battle, unit, rel) {
  * 心随意动 (skchr_kjera_2, docs/research/03-operators.md): release `1 + attack@cnt` drones that stay locked until the
  * enemy dies or the skill ends, ATK +, and a cold roll on her own attack and on each drone hit. The body keeps its
  * ordinary attack inside her range; the unreleased addition is off while the drones are out.
- * `restart` (hidden form): each drone begins at the trait's initial scale and is not written back.
- * Otherwise the drones continue the per-target ramp and that map is restored when the skill ends.
+ * The drones continue the per-target ramp (the trait's funnelMap) and that map is restored when the skill ends (one kit
+ * for every chess of 耶拉: the hidden chess's own kit, which restarted each drone at the initial scale, is gone —
+ * maintainer decision 2026-12-02, one kit per operator).
  * [ASSUMED] The released drones use the trait ramp (init / +delta / cap). Her blackboard has no drone scale.
  * [ASSUMED] No flight delay. A lock that can no longer be targeted is dropped and the drone retargets. Stun and
  * disarm do not pause the released drones (the skill tick still runs).
- * @param {Bb} bb @param {{ restart?: boolean, announce?: boolean }} [opts]
+ * @param {Bb} bb
  * @returns {{ skill: KitSkill, install: (battle: Battle, unit: Unit) => void }}
  */
-export function kjeraRelease(bb, { restart = false, announce = false } = {}) {
+function kjeraRelease(bb) {
   const n = 1 + Math.max(0, Math.floor(num(bb['attack@cnt'], 0)));
   const prob = num(bb['attack@prob'], 0), cold = num(bb['attack@cold'], 0);
   return {
     skill: {
       kind: 'duration',
       mods: { atkPct: num(bb.atk) },
-      onStart({ battle, unit }) {
+      onStart({ unit }) {
         const key = typeof /** @type {Profile} */ (unit.profile).funnelMul === 'function' ? 'funnelMul' : 'dmgMul';
         const mul = /** @type {Profile} */ (unit.profile)[key];
         unit.profile = { ...unit.profile, [key]: null };
-        const ramp = restart ? null : new Map();
-        if (ramp && unit.trait.funnelMap) {
+        const ramp = new Map();
+        if (unit.trait.funnelMap) {
           for (const [id, v] of unit.trait.funnelMap) ramp.set(id, { s: v.s, t: v.t });
         }
         unit.mem.kjeraRel = {
-          key, mul, restart, ramp, cd: 0,
+          key, mul, ramp, cd: 0,
           target: unit.trait.funnelTarget ?? null,
           scale: unit.trait.funnelScale,
-          drones: Array.from({ length: n }, () => ({ lock: null, scale: null })),
+          drones: Array.from({ length: n }, () => ({ lock: null })),
         };
-        if (announce) battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n });
       },
       onTick({ battle, unit, dt }) {
         const rel = unit.mem.kjeraRel;
@@ -97,9 +96,7 @@ export function kjeraRelease(bb, { restart = false, announce = false } = {}) {
         const f = /** @type {Profile} */ (unit.profile).funnel || { init: 0.2, delta: 0.15, max: 1.1 };
         for (const [i, d] of rel.drones.entries()) {
           if (!d.lock || !d.lock.alive) continue;
-          const scale = rel.restart
-            ? (d.scale = d.scale == null ? f.init : Math.min(f.max, d.scale + f.delta))
-            : stepMap(rel.ramp, d.lock.id, battle.time, f);
+          const scale = stepMap(rel.ramp, d.lock.id, battle.time, f);
           // `i` the drone (charpack S2 Funnel_<i>: only Funnel_0's projectile has sound banks)
           battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id, i });
           battle.dealDamage(unit, d.lock, {
@@ -117,7 +114,7 @@ export function kjeraRelease(bb, { restart = false, announce = false } = {}) {
         if (!rel) return;
         unit.trait.funnelTarget = rel.target;
         unit.trait.funnelScale = rel.scale;
-        if (rel.ramp) unit.trait.funnelMap = rel.ramp;
+        unit.trait.funnelMap = rel.ramp;
         if (unit.profile && rel.key) unit.profile = { ...unit.profile, [rel.key]: rel.mul };
       },
     },
@@ -142,7 +139,7 @@ export default {
   chess_char_3_20_a: (bb, chess, def) => {
     const d = defOf(chess, def);
     const t0 = talentBb(d, 0);
-    const rel = kjeraRelease(bb, { restart: false });
+    const rel = kjeraRelease(bb);
     return {
       trait: { funnelMul: funnelMap },
       skills: {
