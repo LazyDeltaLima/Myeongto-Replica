@@ -763,7 +763,8 @@ describe('client_path.py bundles by name', { skip: !PY && 'no python3' }, () => 
     return dir;
   }
   const LIST = ['charpack/char_1_a.abc123.ab', 'chararts/char_2_b.ab', 'battle/prefabs/effects/x.def456.ab', 'anon/q.bin', 'x.idx'];
-  const REL = (dir) => `lambda p: None if p is None else str(p.relative_to(${JSON.stringify(dir)}))`;
+  // as_posix: on Windows str() of the relative path has backslashes, and the expected values are written with slashes
+  const REL = (dir) => `lambda p: None if p is None else p.relative_to(${JSON.stringify(dir)}).as_posix()`;
 
   test('a plain name is the current hashed file; a copy the list does not name is never read', () => {
     const dir = client(LIST);
