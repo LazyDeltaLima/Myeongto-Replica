@@ -47,7 +47,7 @@
 //
 // Sounds (maintainer decision 2026-10-14, docs/rules/audio.md 「랜덤 매칭·방 알림음」): the official matching sounds
 // (queueCue), and while ui.queue is set the page keeps its audio running in a hidden tab (audio.keepAwake) and a group
-// that forms while the tab is hidden blinks the tab title until the player comes back (flashTitle).
+// that forms while the tab is hidden blinks the tab title until the player comes back (ui/titleFlash.js).
 
 import { useEffect, useReducer, useState } from '../../vendor/hooks.module.js';
 import { DIFFICULTIES, DIFFICULTY_NAMES, LARGE_MIN_PLAYERS, MAX_SEATS, modeIdFor, seatsOf } from '../../../shared/constants.js';
@@ -64,6 +64,7 @@ import { data, getMode } from '../data.js';
 import { pickedSeason, seasonFields, seasonName } from './season.js';
 import { seasonOf } from '../../../shared/seasons.js';
 import { ModeCapsule, RoomSeats } from './modeCapsule.js';
+import { flashTitle, stopTitleFlash } from './titleFlash.js';
 
 /** Why the server took the player out of the queue (room.queueState queued:false reason); 'left' / 'declined' say nothing. @type {Readonly<Record<string, string>>} */
 const LEFT_REASON = {
@@ -115,26 +116,6 @@ export function seatedCue(queue) {
   return { key: 'admission', season: typeof season === 'string' && season ? season : null };
 }
 
-/** The tab title blinking while a formed group waits for a player on another tab (stops on return or when it ends). */
-/** @type {{ stop: () => void } | null} */
-let titleFlash = null;
-/** @param {string} text */
-function flashTitle(text) {
-  const doc = globalThis.document;
-  if (!doc?.hidden || titleFlash) return;
-  const base = doc.title;
-  let on = true;
-  doc.title = text;
-  const timer = setInterval(() => { on = !on; doc.title = on ? text : base; }, 1000);
-  const onVis = () => { if (!doc.hidden) stopTitleFlash(); };
-  doc.addEventListener('visibilitychange', onVis);
-  titleFlash = { stop: () => { clearInterval(timer); doc.removeEventListener('visibilitychange', onVis); doc.title = base; } };
-}
-function stopTitleFlash() {
-  titleFlash?.stop();
-  titleFlash = null;
-}
-
 const cue = (/** @type {string | null} */ key) => { if (key) audio.sfx(key); };
 /** The confirmation's countdown cue at its last 5 s, for a player who has not answered yet (Countdown onWarn). */
 const timerCue = () => audio.sfx('timer');
@@ -161,7 +142,7 @@ export function installMatchQueue({ net: n = net } = {}) {
   n.on('room.matchFound', (/** @type {Record<string, any>} */ msg) => { // any: a server message, read field by field
     const prev = store.get().ui.queue;
     cue(queueCue('room.matchFound', prev, msg));
-    if (!prev?.found) flashTitle(msg.vote ? t('提前开始投票') : t('匹配成功'));
+    if (!prev?.found) flashTitle(msg.vote ? t('提前开始投票') : t('匹配成功'), 'queue');
     setQueue({
       ...(prev || { difficulty: msg.difficulty, ruleset: msg.ruleset ?? null, size: seatsOf(msg.size), count: msg.players, since: Date.now() }),
       // a 快速匹配 Doctor's group has the ruleset and size of the queue it filled: the confirmation names them
@@ -194,8 +175,8 @@ export function installMatchQueue({ net: n = net } = {}) {
   store.subscribe((s, prev) => {
     const q = s.ui.queue;
     if (q === prev?.ui?.queue) return;
-    audio.keepAwake(!!q);
-    if (!q?.found) stopTitleFlash();
+    audio.keepAwake(!!q, 'queue');
+    if (!q?.found) stopTitleFlash('queue');
   });
 }
 

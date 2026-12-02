@@ -189,4 +189,21 @@ describe('AudioManager.keepAwake (a hidden tab during the 랜덤 매칭 wait)', 
     a.keepAwake(true);   // a queue state arriving while hidden (a resumed session): the context runs again
     assert.equal(fw.calls.resume >= 1, true);
   });
+
+  test('each reason asks on its own: the queue ending keeps the context up while the waiting room\'s call still asks', () => {
+    const fw = fakeWin();
+    const a = new AudioManager({ win: fw.win, getManifest: () => null });
+    a.install();
+    fw.fire('pointerdown');
+    fw.document.hidden = true;
+    a.keepAwake(true, 'queue');
+    a.keepAwake(true, 'nudge');
+    a._onVis();
+    a.keepAwake(false, 'queue');
+    assert.equal(a.awake, true, 'the call (ui/roomNudge.js) still keeps it up');
+    assert.equal(fw.calls.suspend, 0);
+    a.keepAwake(false, 'nudge');
+    assert.equal(a.awake, false);
+    assert.equal(fw.calls.suspend, 1, 'nobody asks: a hidden tab suspends');
+  });
 });

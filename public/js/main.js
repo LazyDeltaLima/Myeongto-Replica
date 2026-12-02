@@ -72,6 +72,7 @@ import { installRestartNotice } from './ui/restartNotice.js'; // the deploy's re
 import { installGeneration, genUrl, pageGen, takeMoved } from './ui/generation.js'; // the deploy's server generation (no cut matches)
 import { UpdateNotice } from './ui/updateNotice.js';
 import { installMatchQueue } from './ui/matchQueue.js'; // 랜덤 매칭 (server/matchmaking.js)
+import { installRoomNudge } from './ui/roomNudge.js'; // 대기실 호출: presence reports, the host's call (server/lobby.js 「Room nudge」)
 import { installFeedback } from './ui/feedback.js'; // local patch: whether the server keeps feedback (welcome)
 import { installGpuNotice } from './ui/gpuNotice.js'; // hardware acceleration off: say where to turn it on
 import { installResources, ResourceHost, resStore } from './resources.js';
@@ -524,6 +525,7 @@ async function boot() {
   installRestartNotice({ net, onRestarted: () => { buildGuard?.burst().catch(() => {}); } });
   installGeneration({ net, inMatch: () => selectRoute(store.get()) === 'game', wsUrl: () => defaultWsUrl() });
   installMatchQueue({ net });
+  installRoomNudge({ net });
   installFeedback({ net });
   installResources();
   installOwnershipSync({ net });

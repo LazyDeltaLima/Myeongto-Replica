@@ -2190,5 +2190,14 @@
   "设置主题": "Set theme",
   "使用中": "In use",
   "仅适用于规程模拟。": "Applies to Regulation simulations only.",
-  "这个主题已损坏，已回到卫戍协议终端。": "This theme is broken; switched back to Stronghold Protocol Terminal."
+  "这个主题已损坏，已回到卫戍协议终端。": "This theme is broken; switched back to Stronghold Protocol Terminal.",
+  "创建者正在呼叫你": "The host is calling you",
+  "{name} 正在等待室等你": "{name} is waiting for you in the room",
+  "未允许": "Not allowed",
+  "已允许": "Allowed",
+  "已阻止": "Blocked",
+  "创建者呼叫提醒": "Host call alert",
+  "浏览器通知": "Browser notifications",
+  "允许通知": "Allow notifications",
+  "创建者呼叫你时，标签页标题会闪烁并播放提示音。允许浏览器通知后，即使在其他标签页或窗口最小化时也会弹出通知。": "When the host calls you, the tab title blinks and a sound plays. With browser notifications allowed, a notification also shows while you are on another tab or the window is minimised."
 }

@@ -118,6 +118,18 @@ async function store(path, h, t, b) {
 self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
+// the waiting room's call (public/js/ui/roomNudge.js shows it through this worker): a click brings the page back — the
+// open tab of this site when there is one, else a new one
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const page = list.find((c) => 'focus' in c);
+    if (page) return page.focus();
+    return self.clients.openWindow ? self.clients.openWindow('/') : undefined;
+  })());
+});
+
 // the database first, then the old caches while the page moves them: { h, t, b } or { h, res }, or null. caches.match
 // with cacheName never creates the cache (caches.open would recreate it after the page dropped it)
 async function lookup(path) {

@@ -1,0 +1,156 @@
+// 대기실 호출 on the page (docs/rules/ui.md 「대기실 호출」; the server half: test/lobby-nudge.test.js): the presence
+// reports (one a second at most, the last value of a burst, again on a new room and after a reconnect), the call's
+// steps on a hidden tab (title blink, sound, system notification with the permission, the toast on return), the
+// setting, an unknown reason, and the shared title blink of the queue and the call.
+
+import { test, describe, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { installRoomNudge, nudgeAlert, awaitsCall, NUDGE_SOUND, NUDGE_TAG } from '../../public/js/ui/roomNudge.js';
+import { notifyPermission, askNotifyPermission, notifyStore } from '../../public/js/ui/notifyPermission.js';
+import { flashTitle, stopTitleFlash, titleFlashing } from '../../public/js/ui/titleFlash.js';
+import { store } from '../../public/js/store.js';
+import { settingsStore, updateSettings } from '../../public/js/ui/settings.js';
+import { toastIds } from '../../public/js/ui/toasts.js';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function fakeDoc() {
+  /** @type {Map<string, Set<Function>>} */
+  const on = new Map();
+  return {
+    hidden: false, title: 'page',
+    addEventListener(t, fn) { if (!on.has(t)) on.set(t, new Set()); on.get(t).add(fn); },
+    removeEventListener(t, fn) { on.get(t)?.delete(fn); },
+    show(hidden) { this.hidden = hidden; for (const fn of [...(on.get('visibilitychange') ?? [])]) fn(); },
+  };
+}
+function fakeNet() {
+  /** @type {Map<string, Function[]>} */
+  const on = new Map();
+  return {
+    sent: /** @type {any[]} */ ([]), online: true,
+    on(t, fn) { if (!on.has(t)) on.set(t, []); on.get(t).push(fn); },
+    send(t, f) { if (!this.online) return false; this.sent.push({ t, ...f }); return true; },
+    emit(t, msg) { for (const fn of on.get(t) ?? []) fn(msg); },
+  };
+}
+function fakeAudio() {
+  return { played: /** @type {string[]} */ ([]), awake: /** @type {Map<string, boolean>} */ (new Map()),
+    sfx(n) { this.played.push(n); return true; }, keepAwake(on, by) { this.awake.set(by, on); } };
+}
+const room = (code, seats = [{ seat: 0, playerId: 'me' }, { seat: 1, playerId: 'host' }]) => ({ code, mode: 'coop', hostId: 'host', seats });
+
+describe('titleFlash (shared by the 랜덤 매칭 queue and the call)', () => {
+  test('one blink at a time; an owner stops only its own; a shown page blinks nothing', () => {
+    const doc = fakeDoc();
+    flashTitle('x', 'queue', /** @type {any} */ (doc));
+    assert.equal(titleFlashing(), false, 'a shown page: nothing');
+    doc.hidden = true;
+    flashTitle('匹配成功', 'queue', /** @type {any} */ (doc));
+    assert.equal(doc.title, '匹配成功');
+    flashTitle('call', 'nudge', /** @type {any} */ (doc));
+    assert.equal(titleFlashing('nudge'), true, 'the newer news takes the title');
+    stopTitleFlash('queue');
+    assert.equal(titleFlashing('nudge'), true, 'the queue ending does not stop the call');
+    doc.show(false);
+    assert.equal(titleFlashing(), false, 'back on the page: it stops');
+    assert.equal(doc.title, 'page', 'the page\'s own title, not the first blink\'s text');
+  });
+});
+
+describe('the alert and its gates', () => {
+  test('nudgeAlert: the host\'s call by default, off with the setting, an unknown reason dropped', () => {
+    const a = nudgeAlert({ by: '방장' }, { callAlert: true });
+    assert.equal(a?.reason, 'host');
+    assert.match(String(a?.body), /방장/, 'the host\'s name');
+    assert.equal(nudgeAlert({ by: 'x' }, { callAlert: false }), null);
+    assert.equal(nudgeAlert({ reason: 'later', by: 'x' }, { callAlert: true }), null, 'a reason this page does not know');
+  });
+  test('awaitsCall: seated in a waiting co-op room with the setting on', () => {
+    const s = { room: room('R'), me: { playerId: 'me' } };
+    assert.equal(awaitsCall(s, { callAlert: true }), true);
+    assert.equal(awaitsCall(s, { callAlert: false }), false);
+    assert.equal(awaitsCall({ ...s, room: { ...s.room, inMatch: true } }, { callAlert: true }), false);
+    assert.equal(awaitsCall({ ...s, room: room('R', [{ seat: 0, playerId: 'host' }]) }, { callAlert: true }), false, 'a spectator is never called');
+  });
+  test('the permission: null without the API; the ask stores the answer (the callback form too)', async () => {
+    assert.equal(notifyPermission({}), null);
+    const N = { permission: 'default', requestPermission(cb) { N.permission = 'granted'; cb('granted'); } };
+    assert.equal(await askNotifyPermission({ Notification: N }), 'granted');
+    assert.equal(notifyStore.get().perm, 'granted');
+  });
+});
+
+describe('installRoomNudge', () => {
+  let doc, net, audio, notes, g;
+  beforeEach(() => {
+    store.set({ room: null, me: { ...store.get().me, playerId: 'me' } });
+    updateSettings({ callAlert: true });
+    doc = fakeDoc(); net = fakeNet(); audio = fakeAudio(); notes = [];
+    class Note { constructor(t, o) { this.t = t; this.o = o; notes.push(this); } close() { this.closed = true; } }
+    g = { Notification: Object.assign(Note, { permission: 'granted' }), navigator: {} };
+    installRoomNudge({ net, doc, audio, g, gapMs: 40 });
+  });
+
+  test('presence: a room\'s first report, a burst sends its last value once the gap passed, a reconnect reports again', async () => {
+    store.set({ room: room('AAAA') });
+    assert.deepEqual(net.sent, [], 'a new room starts visible: nothing to say');
+    doc.show(true);
+    assert.deepEqual(net.sent.map((m) => m.hidden), [true]);
+    doc.show(false); doc.show(true); doc.show(false);
+    assert.equal(net.sent.length, 1, 'inside the gap: held');
+    await sleep(70);
+    assert.deepEqual(net.sent.map((m) => m.hidden), [true, false], 'the burst\'s last value only');
+    doc.hidden = true;
+    net.online = false;
+    doc.show(true);
+    await sleep(70);
+    assert.equal(net.sent.length, 2, 'offline: not sent');
+    net.online = true;
+    net.emit('welcome', {});
+    await sleep(70);
+    assert.deepEqual(net.sent.at(-1), { t: 'room.presence', hidden: true }, 'after the reconnect the page says where it is');
+  });
+
+  test('a call on a hidden tab: blink, sound, a notification; back on the page: a toast, the notification closed', async () => {
+    store.set({ room: room('BBBB') });
+    assert.equal(audio.awake.get('nudge'), true, 'seated in a waiting room: the audio stays up for a call');
+    doc.show(true);
+    const toasts = toastIds().length;
+    net.emit('room.nudged', { by: '방장' });
+    assert.deepEqual(audio.played, [NUDGE_SOUND]);
+    assert.equal(titleFlashing('nudge'), true);
+    await sleep(10);
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].o.tag, NUDGE_TAG);
+    doc.show(false);
+    assert.equal(titleFlashing(), false);
+    assert.equal(notes[0].closed, true);
+    assert.equal(toastIds().length, toasts + 1, 'who called, on return');
+  });
+
+  test('the setting off: nothing at all, and no audio kept up', () => {
+    store.set({ room: room('CCCC') });
+    updateSettings({ callAlert: false });
+    assert.equal(audio.awake.get('nudge'), false);
+    doc.show(true);
+    net.emit('room.nudged', { by: '방장' });
+    assert.deepEqual(audio.played, []);
+    assert.equal(titleFlashing('nudge'), false);
+    assert.equal(settingsStore.get().callAlert, false);
+  });
+
+  test('no permission: blink and sound only; a shown page: the toast at once', async () => {
+    g.Notification.permission = 'default';
+    store.set({ room: room('DDDD') });
+    doc.show(true);
+    net.emit('room.nudged', { by: '방장' });
+    await sleep(10);
+    assert.equal(notes.length, 0);
+    doc.show(false);
+    const toasts = toastIds().length;
+    net.emit('room.nudged', { by: '새 방장' }); // (another text: the toast stack merges a repeated one)
+    assert.equal(toastIds().length, toasts + 1);
+    assert.equal(titleFlashing(), false);
+  });
+});

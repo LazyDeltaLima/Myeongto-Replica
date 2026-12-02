@@ -1391,6 +1391,7 @@ export class AudioManager {
     this.chatGain = null;
     this.volumes = { bgm: 0.6, sfx: 0.8, voice: 0.8, chat: 0.5, muted: false };
     this.awake = false;       // keepAwake: a hidden tab keeps the context running (UI sounds only)
+    this.awakeBy = new Set(); // keepAwake: who asks for it (the 랜덤 매칭 queue, the waiting room's call)
     this.chatOn = true;          // settings chatSound
     this.chatCooldown = 2;       // settings chatCooldown (s)
     this.chatNode = null;        // the notification on air
@@ -1530,12 +1531,17 @@ export class AudioManager {
   /**
    * Keep the context running while the tab is hidden (랜덤 매칭: the match-found cue has to reach a player who waits on
    * another tab, maintainer decision 2026-10-14). A hidden tab then hears the UI sounds only: BGM and voice stay
-   * silent there (_applyVolumes). Off again ⇒ a hidden tab suspends as before.
-   * @param {boolean} on
+   * silent there (_applyVolumes). Off again ⇒ a hidden tab suspends as before. Each reason asks on its own (`by`: the
+   * queue, ui/matchQueue.js; the waiting room's call, ui/roomNudge.js): the context stays up while any of them asks.
+   * @param {boolean} on @param {string} [by]
    */
-  keepAwake(on) {
-    if (this.awake === !!on) return;
-    this.awake = !!on;
+  keepAwake(on, by = 'queue') {
+    if (this.awakeBy.has(by) === !!on) return;
+    if (on) this.awakeBy.add(by);
+    else this.awakeBy.delete(by);
+    const awake = this.awakeBy.size > 0;
+    if (this.awake === awake) return;
+    this.awake = awake;
     this._onVis();
   }
 
