@@ -1507,6 +1507,7 @@
 
 ## 새 시즌 바이슨·쥐·타락사쿰·우요우 (2026-11-06, 관리자 결정 2026-11-05)
 규정의 기물(`chess_char_1_14`, `chess_char_2_18`, `chess_char_3_06`, `chess_char_3_20` — 2026-11-08 표 전에는 `next`의 임시 ID). 네 키트는 `SEASON_KIT_FILES`에 있고 선발 후보가 아니다. 수치는 기물 기록의 블랙보드를 읽는다. 시험 `test/content/op_bison.test.js`·`op_ju`·`op_taraxa`·`op_nothin`(두 형태·두 스킬·모듈, 실제 대전 경로).
+- 쥐·우요우는 2026-12-02 표(V3_1_1)에서 빠졌다. 키트는 다음 패치에 돌아올 수 있어 남긴다(관리자 결정 2026-12-02 — 같은 표에서 빠진 규정 적 셋도 같음, sim.md). 시험은 표에 없는 동안 건너뛰고 돌아오면 다시 돈다. 매니페스트 항목은 뺐고(`fetch-assets --allow-shrink`) 돌아오면 `fetch-assets`가 다시 넣는다.
 - 그림·소리: `tools/fetch-assets.mjs`가 규정 기물 가운데 키트가 있는 오퍼레이터의 황금 기록도 계획에 넣는다(`dataExtras`의 셋째 인자, `data/seasons/act3autochess/chess.json`). 공격 클립(`attackAnim`)·소리(`audio.sfx.units`)는 이 매니페스트에서 나온다. 기본 시즌 항목은 그대로이고 더해지기만 한다.
 
 ### 바이슨 `char_325_bison` (T1, 프로텍터)
