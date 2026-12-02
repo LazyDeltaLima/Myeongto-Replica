@@ -29,12 +29,13 @@
 //   itself first (its attack selector: `_targetMotion` WALK_ONLY, `_postFilter` DIST_TO_SOURCE_ASC — no air units); each
 //   attack pushes its target 小力 + 蓄水炮强化's base_force_level along its facing — a ground enemy on the three tiles ahead
 //   only. Its skill (the copy of S3 the data gives, sktok_weedy_token, MANUAL, 0 SP) is cast by the automatic
-//   operations like any MANUAL skill, by the data's DEFAULT on its 4-1 (no mode row for it): its 0 SP keeps it ready
-//   (`BasicSkill.get_spEnough`: SP ≥ spCost) and its prefab's `_isRemoteControlled` is read nowhere on that path
-//   (`AutoChessBattleTrigger._TryTriggerAvailableSkills` → `_DoDefaultCheck` → `CastSkill.IsAvailable` / `UseSkill`), so
-//   it fires again every BLOCK_SKILL_TICK pass while an enemy stands there — the official client's behaviour, kept
-//   (maintainer decision 2026-11-22) — and it also fires with every S3 of hers while it stands on one of the 4 tiles
-//   around her. It fires with her numbers (her ATK, her S3 level; the damage counts
+//   operations like any MANUAL skill, by the data's DEFAULT on its 4-1 (no mode row for it): free, once per deployment
+//   (the engine's 0-SP rule). The client before the 2026-12-02 patch recast it after every block while an enemy stood
+//   there (0 SP is always enough, nothing on that path reads the prefab's `_isRemoteControlled`); the 2026-12-02 patch
+//   notes fixed 温蒂's and 鸿雪's summons misfiring their effects, which is read as that recast and withdrawn (maintainer
+//   decision 2026-12-02) [ASSUMED·CN: the tables show no trace of the fix (still no skillTriggerDataList row) — what the
+//   fixed CN client casts is not settled; once per deployment, as before] — and it also fires with every S3 of hers
+//   while it stands on one of the 4 tiles around her. It fires with her numbers (her ATK, her S3 level; the damage counts
 //   as hers [ASSUMED·engine: the official cannon skill deals its own damage, its ATK scaled to 温蒂's
 //   (SetAtkScaleAsHostBased: atk_scale × her ATK at its cast) — whose damage it counts as for her bonds and talents is not
 //   settled]) but its own force (+1 by 蓄水炮强化).
@@ -208,11 +209,8 @@ function cannonKit(t, owner) {
   return {
     skill: sk ? {
       kind: 'instant',
-      onStart({ battle, unit, skill }) {
+      onStart({ battle, unit }) {
         liquidNitrogen(battle, { shooter: unit, src: owner, atk: owner.s.atk, sbb, grid: sk.rangeGrid ?? GRID_4_1, force: num(sbb.force) + forceUp, pick: 'nearest' });
-        // 0 SP: ready again at once (`BasicSkill.get_spEnough` SP ≥ spCost) — the automatic operations recast it every
-        // pass its block allows while an enemy stands on its 4-1 (nothing on that path reads `_isRemoteControlled`)
-        skill.addCharge(1);
       },
     } : null,
     trait: {

@@ -157,6 +157,10 @@ export const OUT_OF_REACH = {
   char_4009_irene: {
     'ON_SPINE_EVENT_TRIGGER.char_4009_irene.Skill_3_Attack': SPINE,
   },
+  char_400_weedy: {
+    // (reached while her 工程蓄水炮 recast its 0-SP copy of S3 after every block — withdrawn with the 2026-12-02 fix, docs/rules/diy.md)
+    'ON_ABILITY_HIT.skchr_weedy_3': 'gap: S3\'s 液氮炮 blast lands after the cast ended — a cast at enemies keeps no HIT in castCues, and kd[2] does not take it either',
+  },
   char_1031_slent2: {
     'ON_BUFF_START.slent2_shallow_grave_audio': `S3 keeps an operator of her range alive on lethal damage, and ${NO_HIT}`,
   },
