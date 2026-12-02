@@ -119,11 +119,11 @@ test('kits: a stand-in finds its kit by its charId only — never the kit of the
   const sd = ds.getChess('chess_char_4_04_a', { standIn: true });
   const od = ds.getChess('chess_char_4_04_a');
   const fChess = () => ({}), fStand = () => ({});
-  assert.equal(typeof KITS.chess_char_4_04_a, 'function', '伊内丝 has a kit of her own');
-  assert.equal(kitOf(sd, { chess_char_4_04_a: fChess, chess_char_4_04: fChess }), undefined);
-  assert.equal(kitOf(sd, { chess_char_4_04_a: fChess, char_607_cspec: fStand }), fStand);
-  assert.equal(kitOf(od, { chess_char_4_04_a: fChess, char_607_cspec: fStand }), fChess);
-  assert.equal(kitOf(ds.getChess('chess_char_4_04_b'), { chess_char_4_04_a: fChess }), fChess, 'the elite finds the base kit as before');
+  assert.equal(typeof KITS.char_4087_ines, 'function', '伊内丝 has a kit of her own');
+  assert.equal(kitOf(sd, { char_4087_ines: fChess, chess_char_4_04_a: fChess }), undefined);
+  assert.equal(kitOf(sd, { char_4087_ines: fChess, char_607_cspec: fStand }), fStand);
+  assert.equal(kitOf(od, { char_4087_ines: fChess, char_607_cspec: fStand }), fChess);
+  assert.equal(kitOf(ds.getChess('chess_char_4_04_b'), { char_4087_ines: fChess }), fChess, 'the elite finds her one kit too');
   assert.equal(kitOf(sd, KITS), undefined, 'no stand-in kit is registered for 预备干员-特种');
   assert.equal(skillSpecSource(sd), 'none');
   assert.equal(skillSpecSource(od), 'skills');

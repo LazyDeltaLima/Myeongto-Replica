@@ -698,7 +698,7 @@ print(json.dumps({'kitted': a.kit_problem('char_4224_turdus'), 'none': a.kit_pro
     assert.equal(r.kitted, null);
     assert.match(r.none, /no kit file/);
     assert.match(r.unlisted, /op-turdus\.js is not listed/);
-    assert.equal(r.chess, null, 'a chess kit file counts');
+    assert.equal(r.chess, null, 'a 盟约 chess operator\'s kit file counts');
   });
 
   test('--finish tells what did not arrive', () => {

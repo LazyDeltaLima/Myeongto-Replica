@@ -4733,7 +4733,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   }
   /**
    * 2026-10-21 (user report: 쉐라 S2's second drone stayed on her): the operators whose kit sends each locked drone's hit
-   * ('fx' 'drone' at its target, kits chess_char_3_20-kjera / chess_char_4_03-kjera / chess_char_2_10-rockr) — their lock
+   * ('fx' 'drone' at its target, kits op-kjera / op-rockr) — their lock
    * drones follow those events, one per drone (the client's Funnel_0 / Funnel_1 lock a target each, `_alwaysIncludeTarget`:
    * both on a lone enemy), not her body's attacks, which locked one drone only.
    */
@@ -4744,7 +4744,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   const lockByFx = (v) => LOCK_BY_FX.has(fxBundleOf(v?.info?.spine || v?.info?.defId));
   /**
    * 2026-10-23: 荒芜拉普兰德 S2 (client `M2FunnelRemoteAttack`: her own shot, then the drones on their own selectors) — the
-   * sim lists an attack's body target first, then one per drone lock (kits chess_char_6_18-whitw2): the first 'atk' of the
+   * sim lists an attack's body target first, then one per drone lock (kits op-whitw2): the first 'atk' of the
    * moment draws her shot only, the others their lock drone only. 'body' | 'drone' | null (every other attack: both).
    */
   const BODY_FIRST = new Map([['whitw2', 'S2']]);

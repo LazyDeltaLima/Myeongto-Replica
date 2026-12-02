@@ -1,14 +1,14 @@
-// Tier-3 operator kits (server/sim/content/kits/ops/chess_char_3_*.js): every chess runs a real battle through the harness and
+// Tier-3 operator kits (server/sim/content/kits/ops/op-*.js of the tier-3 chess): every chess runs a real battle through the harness and
 // its signature skill / talent / module effect is asserted with numbers taken from its own blackboards.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { effectiveProfile } from '../../server/sim/ai.js';
-import { TIER_KITS } from '../../server/sim/content/kits/index.js';
+import { chessKitsOfTier } from '../helpers/chessKits.js';
 import { COLS } from '../../server/sim/constants.js';
 
-const KITS = TIER_KITS[2];
+const KITS = chessKitsOfTier(3);
 
 const ds = getDefaultSource();
 const D = (id) => ds.getChess(id);

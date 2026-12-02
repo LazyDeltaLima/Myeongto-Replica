@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
@@ -50,7 +50,7 @@ function done(h) {
 const quiet = (h, u) => h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });
 
 test('冻河 in every 自选 form: her kit (all three skills authored), the form\'s stats, 3-18, 游击手 (ranged physical, hits air, blocks 1), S1 / S2 AUTO time SP cast by the kit (full SP + a target), S3 data DEFAULT, 协防 bond, no 特质', () => {
-  assert.ok(OPERATOR_KITS[ID] === KITS[ID]);
+  assert.equal(typeof KITS[ID], 'function');
   for (const f of FORMS_ALL) {
     const [tier, elite] = f;
     for (const skill of [0, 1, 2]) {

@@ -1,4 +1,4 @@
-// Content tests for the tier-6 kits (server/sim/content/kits/ops/chess_char_6_*.js) + 盟约·辅助干员 (chess_char_1_15).
+// Content tests for the tier-6 kits (server/sim/content/kits/ops/op-*.js of the tier-6 chess) + 盟约·辅助干员 (chess_char_1_15).
 // Every test runs a real battle through the harness and checks the signature effect of the kit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -617,7 +617,7 @@ test('妮芙 (tier 6 elite module): 窥心钥 ASPD +12 from stack_cnt_check (10)
   assert.deepEqual([tb.stack_cnt_check, tb.max_stack_cnt, tb.attack_speed], [10, 12, 12], 'data: 叠至10层后 / 最多12层');
   h.step();
   const e = enemyAt(h, 'enemy_dummy');
-  // her one kit (chess_char_5_22-nymph.js): 窥心钥 stacks on 'nymph:key', the module's ASPD on its own 'nymph:keyAspd'
+  // her one kit (op-nymph.js): 窥心钥 stacks on 'nymph:key', the module's ASPD on its own 'nymph:keyAspd'
   const aspdAfter = (n) => {
     for (let i = 0; i < n; i++) h.b.emit('elementBurst', { target: e, element: 'apoptosis' });
     const key = u.findBuff('nymph:key');

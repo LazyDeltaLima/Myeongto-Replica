@@ -17,7 +17,7 @@
 //   狂躁损伤 (caledo_s_2[damage]); each physical or arts hit she takes (caledo_s_2[damage_convert], ON_TAKE_DAMAGE on the calculated value)
 //   first gives her 狂躁损伤 of that value × ep_damage_ratio (ApplyElementDamageBasedOnDamageValue, before the cut), then is cut by
 //   damage_resistance (DamageScale, one-minus). caledo_s_2[self_ep] is applied by no prefab or template: left out.
-// - PRP-X (elite, trait bb ep_damage_scale): × ep_damage_scale on the 元素损伤 she deals while she blocks — 余's AFT rule (chess_char_6_03-yu.js).
+// - PRP-X (elite, trait bb ep_damage_scale): × ep_damage_scale on the 元素损伤 she deals while she blocks — 余's AFT rule (op-yu.js).
 // [ASSUMED·CN: ApplyElementDamage `_epDamageScale` is a CN-only field name (EN has `_fixedEpDamageScale` / `_baseOnHostAtk`); read as
 //  her ATK × that key, as the skill texts word it]
 

@@ -11,8 +11,8 @@ export const UNPLAYED_LOCAL = Object.freeze({
   // fired only by the manual early close while overloaded (BurstCastSkill `_burstOnOverload`), which the auto battle never does
   ...Object.fromEntries(['02', '03', '04', '05'].flatMap((i) => [[`full_${i}`, `hit_02_02_${i}`], [`melee_${i}`, `hit_02_02_${i}`], [`full_${i}`, `trail_02_${i}`]]
     .map(([p, n]) => [`projectile_chr_horn_s2_${p}|horn_skill_02_${n}`, "ok: 号角 S2's Full Burst shot (rules/fx.md 「투사체 정지 이펙트·스킬 투사체 명중」): never in the auto battle"]))),
-  "projectile_chr_svash2_s3_bird|svash2_skill_03_trail_left_01": "ok: 凛御银灰 S3's bird on an ally (BirdAttack_Ally): only the ally the player hands 风雪之眼 to (svash2_s_3[target_bird_onuse] → [summon_bird], CreateBuffToCardUidCharacter) fires it — the auto battle never hands it out (kits chess_char_5_14-svash2.js)",
-  "projectile_chr_svash2_s3_bird|svash2_skill_03_trail_right_01": "ok: 凛御银灰 S3's bird on an ally (BirdAttack_Ally): only the ally the player hands 风雪之眼 to (svash2_s_3[target_bird_onuse] → [summon_bird], CreateBuffToCardUidCharacter) fires it — the auto battle never hands it out (kits chess_char_5_14-svash2.js)",
+  "projectile_chr_svash2_s3_bird|svash2_skill_03_trail_left_01": "ok: 凛御银灰 S3's bird on an ally (BirdAttack_Ally): only the ally the player hands 风雪之眼 to (svash2_s_3[target_bird_onuse] → [summon_bird], CreateBuffToCardUidCharacter) fires it — the auto battle never hands it out (kits op-svash2.js)",
+  "projectile_chr_svash2_s3_bird|svash2_skill_03_trail_right_01": "ok: 凛御银灰 S3's bird on an ally (BirdAttack_Ally): only the ally the player hands 风雪之眼 to (svash2_s_3[target_bird_onuse] → [summon_bird], CreateBuffToCardUidCharacter) fires it — the auto battle never hands it out (kits op-svash2.js)",
   'narant_t_1[steal]|narant_buff_01': "todo: 娜仁图亚 T1 “我见，我得”: the steal's buff look on her (fx-V)",
   'necras_t_2|necras_buff_01': 'todo: 死芒 T2 回光黯淡: its buff look (fx-V)',
 });

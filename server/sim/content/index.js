@@ -5,8 +5,8 @@
 //   fallback + every domain module's install(battle); 'generic': generic kits only, no domain modules;
 //   'none': no kits (units never cast skills) and no modules. Every module install runs inside try/catch:
 //   a faulty content module is logged and skipped, never crashing the battle.
-// setupUnitKit(battle, unit, mode) — resolves a unit's Kit: kits[baseChessId]?.(bb, chess, def) ?? generic.
-//   Battle opts.kits ({ [baseChessId]: kitFn }) take precedence (tests / sandboxes).
+// setupUnitKit(battle, unit, mode) — resolves a unit's Kit: kits[tmplId ?? charId]?.(bb, chess, def) ?? generic.
+//   Battle opts.kits ({ [charId | chessId]: kitFn }) take precedence (tests / sandboxes).
 //   补位 stand-ins (isStandInDef: the def of simdata getStandIn — the chess's ids, another character's body): the kit is
 //   kits[def.charId] (the stand-in's own, kits/ops/standin-<codename>.js), never the chess id's — that is the replaced
 //   operator's kit; without one, the generic kit plus the talents it can apply exactly (generic.js genericTalents).
@@ -64,7 +64,7 @@ const DOMAINS = await Promise.all(DOMAIN_NAMES.map((n) => safeImport(`./${n}.js`
 const tokens = DOMAINS[0];
 
 /**
- * Merged kit registry: baseChessId → (bb, chess, def) => Kit, then the 补位 stand-in kits: stand-in charId → builder
+ * Merged kit registry: operator charId → (bb, chess, def) => Kit, then the 补位 stand-in kits: stand-in charId → builder
  * (kits/index.js; each kit file is loaded guarded too)
  */
 export const KITS = KIT_REGISTRY.KITS ?? Object.freeze({});
@@ -95,11 +95,11 @@ export function isDiyDef(def) {
 const isOtherBody = (def) => isStandInDef(def) || isDiyDef(def);
 
 /**
- * The kit builder of an operator def in `reg` ({ [key]: (bb, chess, def) => Kit }), or undefined. A stand-in's and a
- * 自选 piece's kit is keyed by its charId (`char_609_acguad`, `char_2027_wang`) and by nothing else: the chess id it keeps
- * names the replaced operator's kit (a DIY slot has none). Any other def: baseId (`…_a`, data/SIM.md), the exact id, or
- * the suffix-less id of DESIGN §5.6's example; failing those, the same operator's chess kit (another season's chess
- * ids, shared/seasons.js: kits/index.js kitKeyOfChar), else its 自选 kit.
+ * The kit builder of an operator def in `reg` ({ [charId]: (bb, chess, def) => Kit }), or undefined: one kit per operator
+ * (kits/index.js), keyed by the body the def fights with — a stand-in's and a 自选 piece's charId (`char_609_acguad`,
+ * `char_2027_wang`; the chess id it keeps names the replaced operator or a DIY slot), else the chess's character template
+ * (`tmplId`, 阿米娅's 医疗 form char_1037_amiya3 — its skills, talents and client data are the template's), else its
+ * charId. Every season's chess of an operator finds the same kit (maintainer decision 2026-12-02).
  * @param {Def | null | undefined} def @param {KitRegistry | null | undefined} reg
  */
 export function kitOf(def, reg) {
@@ -114,21 +114,21 @@ export function kitOf(def, reg) {
  */
 function kitKeyOf(def, reg) {
   if (!def || !reg) return null;
-  if (isOtherBody(def)) return Object.prototype.hasOwnProperty.call(reg, def.charId) ? def.charId : null;
-  const bare = String(def.baseId ?? def.id ?? '').replace(/_[ab]$/, '');
-  const hit = [def.baseId, def.id, bare].find((k) => k != null && reg[k] !== undefined);
-  // a chess kit is its operator's: another season's chess under the same id is mostly another operator (kits/index.js
-  // chessKitCode), and takes its own operator's kit below
-  const code = hit !== undefined && typeof KIT_REGISTRY.chessKitCode === 'function' ? KIT_REGISTRY.chessKitCode(hit) : null;
-  // the body the chess fights with: its character template (`tmplId`, 阿米娅's 医疗 form char_1037_amiya3 — its skills, talents
-  // and client data are the template's), else the operator
-  const tmpl = def.raw?.tmplId ?? def.tmplId;
+  const tmpl = isOtherBody(def) ? null : def.raw?.tmplId ?? def.tmplId;
   const body = typeof tmpl === 'string' && tmpl ? tmpl : def.charId;
-  const other = code != null && typeof body === 'string' && body.replace(/^char_\d+_/, '') !== code;
-  if (hit !== undefined && !other) return hit;
-  // another season's chess id without a kit file of its operator: the same operator's chess or 自选 kit (kits/index.js kitKeyOfChar)
-  const key = typeof KIT_REGISTRY.kitKeyOfChar === 'function' ? KIT_REGISTRY.kitKeyOfChar(body, def.tier) : null;
-  return key && reg[key] !== undefined ? key : null;
+  return typeof body === 'string' && Object.prototype.hasOwnProperty.call(reg, body) ? body : null;
+}
+
+/**
+ * The key of a test's injected kit registry (Battle opts.kits) for `def`: kitKeyOf, else the chess id (`baseId`, then
+ * `id`) — a test's own chess records carry no charId.
+ * @param {Def | null | undefined} def @param {KitRegistry | null | undefined} reg
+ * @returns {string | null}
+ */
+function injectedKitKeyOf(def, reg) {
+  const key = kitKeyOf(def, reg);
+  if (key != null || !def || !reg || isOtherBody(def)) return key;
+  return [def.baseId, def.id].find((k) => typeof k === 'string' && reg[k] !== undefined) ?? null;
 }
 
 /** The generic kit of an operator def; a stand-in's / 自选 piece's also carries the talents generic.js can apply exactly. */
@@ -157,7 +157,7 @@ export function setupUnitKit(battle, unit, mode = 'full') {
   if (unit.kind !== 'op') return {};
   const injected = battle.opts && battle.opts.kits;
   if (mode === 'full' || injected) {
-    const injectedKey = kitKeyOf(def, injected);
+    const injectedKey = injectedKitKeyOf(def, injected);
     const key = injectedKey ?? (mode === 'full' ? kitKeyOf(def, KITS) : null);
     const f = key == null ? undefined : (injectedKey != null ? injected : KITS)[key];
     if (typeof f === 'function') {
@@ -278,7 +278,7 @@ export function selectSkillSpec(kit, bb, raw, def) {
  * @returns {'skills'|'generic'|'none'} where the spec comes from ('none' = no kit function at all)
  */
 export function skillSpecSource(def, kits = KITS) {
-  const key = kitKeyOf(def, kits);
+  const key = kits === KITS ? kitKeyOf(def, kits) : injectedKitKeyOf(def, kits);
   const f = key == null ? undefined : kits[key];
   if (typeof f !== 'function') return 'none';
   let k = null;

@@ -13,7 +13,7 @@
   `shared/local-diy.js LOCAL_DIY_PICKS`(왕·첸 더 던스트릭·위셔델·토가와 사키코·아스카론, 2026-10-11부터 켈시 에스페란타·클레멘티아·안젤리나 더 멜로우 위시 — 아래
   「선발 추가 3명 (2026-10-11)」, 2026-10-26부터 트라고디아 — 아래 「선발 추가 酒神 (2026-10-26)」, 2026-11-01부터 토스카·탈룰라 — 아래 「선발 추가 토스카
   (2026-11-01)」·「선발 추가 탈룰라 (2026-11-01)」, 2026-11-02부터 팔라스·헬라그, 2026-11-03부터 만트라·스테인리스·하루카·나이팅게일·페넌스·로고스·비비아나·벨로네·비이·지마 더 레이징 타이드·Mon3tr, 2026-11-04부터 슈·리·유넥티스·에벤홀츠·제시카 더 리버레이티드·파죰카·에이야퍄들라·쏜즈·아이린·위디 — 아래 「선발 추가 팔라스 (2026-11-02)」·「선발 추가 헬라그 (2026-11-02)」·「선발 추가 만트라 (2026-11-03)」·「선발 추가 스테인리스·하루카·나이팅게일 (2026-11-03)」·「선발 추가 페넌스·로고스·비비아나 (2026-11-03)」·「선발 추가 벨로네·비이·지마 더 레이징 타이드·Mon3tr (2026-11-03)」·「선발 추가 슈·리·유넥티스·에벤홀츠 (2026-11-04)」·「선발 추가 제시카 더 리버레이티드·파죰카·에이야퍄들라 (2026-11-04)」·「선발 추가 쏜즈·아이린·위디 (2026-11-04)」) — `tools/build-data.mjs`가 이것으로 `diy.ownedPool`을 만들고, `server/lobby.js`가 다른 픽을 거부한다.
-  키트는 `server/sim/content/kits/ops/op-{wang,chen3,wisdel,oblvns,ascln,kalts2,clemnt,aglna2,phatm2,tocka,oxi,pallas,helage,mantra,ironmn,haruka,cgbird,judge,logos,vvana,demetr,veen,headb2,monstr,shu,lmlee,zumama,ebnhlz,jesca2,bgsnow,amgoat,thorns,irene,weedy}.js`(등록 `kits/index.js OPERATOR_KIT_FILES`).
+  키트는 `server/sim/content/kits/ops/op-{wang,chen3,wisdel,oblvns,ascln,kalts2,clemnt,aglna2,phatm2,tocka,oxi,pallas,helage,mantra,ironmn,haruka,cgbird,judge,logos,vvana,demetr,veen,headb2,monstr,shu,lmlee,zumama,ebnhlz,jesca2,bgsnow,amgoat,thorns,irene,weedy}.js`(등록 `kits/index.js KIT_FILES`).
   틀의 자세한 규칙은 `server/sim/content/kits/README.md`, 병합 경위는 `upstream.md` 「0.2.0 병합」.
 - 0.2.0 전(2026-10-05 ~ 10-07)에는 전용 데이터·풀·UI를 직접 만들었다. 그 구현은 지웠고, 그때 정한 키트 동작과 관리자 결정은 `op-*.js`로 옮겨져 아래에 남는다.
 - 키트:
@@ -1220,7 +1220,7 @@
 - 소리(2026-11-13): audio.md 「유키 마코토 페르소나 소리」 — 같은 순간들(교체 fx `substitute`·`persona`·`swap`, `kitHit` `makoto:heal`, 처형·약점 피해의 `moment`, S1 치료 휘두름 신호 `HealAlly_Lt50Per`)에 이었다. 키트는 바꾸지 않았다.
 
 ## 선발 추가 사일런스 더 패러디그매틱·외드레르·메커니스트 (2026-11-12, 관리자 결정)
-- 관리자 결정 2026-11-12: 규정 기물 셋(사일런스 더 패러디그매틱 `char_1031_slent2`·외드레르 `char_4088_hodrer`·메커니스트 `char_4230_mcnist`)을 선발에도 넣는다(`LOCAL_DIY_PICKS` 끝). 빌드는 시즌마다 그 시즌의 기물 명단을 선발에서 빼므로(`tools/build-data.mjs buildBackups` `roster`) **맹약 시즌 선발에만** 나오고, 규정에서는 지금처럼 기물이다. 키트는 하나: upstream 선발 키트(아래 「새 시즌 사일런스 더 패러디그매틱·외드레르·메커니스트」)를 `SEASON_KIT_FILES`에서 `OPERATOR_KIT_FILES`로 옮겼고, 규정 기물도 `kitKeyOfChar`로 같은 키트를 쓴다.
+- 관리자 결정 2026-11-12: 규정 기물 셋(사일런스 더 패러디그매틱 `char_1031_slent2`·외드레르 `char_4088_hodrer`·메커니스트 `char_4230_mcnist`)을 선발에도 넣는다(`LOCAL_DIY_PICKS` 끝). 빌드는 시즌마다 그 시즌의 기물 명단을 선발에서 빼므로(`tools/build-data.mjs buildBackups` `roster`) **맹약 시즌 선발에만** 나오고, 규정에서는 지금처럼 기물이다. 키트는 하나: upstream 선발 키트(아래 「새 시즌 사일런스 더 패러디그매틱·외드레르·메커니스트」)를 `SEASON_KIT_FILES`에서 `OPERATOR_KIT_FILES`로 옮겼고, 규정 기물도 같은 키트를 쓴다(2026-12-02부터 키트는 charId 하나로 등록, `kitOf`).
 - 선발 폼: 일반(E2 Lv1, 스킬 4, 모듈 없음)·5티어 정예(E2 Lv60, 스킬 7, 모듈 1단계)·6티어 정예(모듈 3단계). 6티어에서는 규정에 없던 3단계 효과가 온다 — 사일런스 BLS-X 최대 HP·BLS-Y 보호막, 외드레르 CRU-X 가호 31%·물리 대미지 +10%·CRU-Y 첫 타격 기절. 메커니스트의 유일한 모듈 SO-A는 통합 전략 모듈이라 선발로는 고를 수 없다(다른 모드 모듈 거부 규칙, `shared/diy.js isDiyModule` — 아이린·오올헤약 ISW-A와 같음): 선발 메커니스트는 모듈 없음. 키트는 SO-A를 1·3단계 모두 능력치만으로 읽는다(특성·재능 변경은 통합 전략 [몰락자의 흑류수해] 전용).
 - 맹약: 세 명 모두 맹약 시즌에서 협방(사일런스 콜롬비아·라인 생명, 외드레르 바벨, 메커니스트 로도스·엘리트·콜롬비아 — 맹약 핵심 맹약에 없음).
 - 자동 발동은 맹약 데이터대로(`resolveTrigger`): 외드레르 S3 `DEFAULT`(upstream 선발 시험의 `ACTIVE_RANGE`는 이 엔진에서 해당 없음, 규정과 같음), 메커니스트 S2·S3 `TAKE_DAMAGE`(중장 행).
@@ -1476,9 +1476,9 @@
 - 새 시즌 「규정」의 표가 나오기 전에 키트 없는 오퍼레이터를 미리 만들었다. 기물은 그 시즌에만 두고 선발에는 넣지 않는다.
 - 2026-11-08 표가 들어와 임시 시즌 `next`·명단·`tools/next-season.mjs`를 지우고 실제 시즌 `act3autochess`로 바꿨다(`node tools/build-data.mjs --offline --season act3autochess` → `data/seasons/act3autochess/`, 표 읽기는 `docs/DATA.md` 「Seasons」).
   명단의 기물 68개(두 형태)는 모두 실제 기물이 있고, 티어·정예화·레벨·스킬 레벨은 그대로 맞았다. 다른 것은 기본 스킬(예: 바이슨·프랜카·블루포이즌·안드레아나·아스트젠은 1번 스킬)과 새 맹약(이베리아·우르수스·라이타니엔 등)뿐이라, 키트는 스킬을 모두 쓰는 그대로 둔다.
-- 키트: `ops/op-<코드명>.js`, 키는 charId, `SEASON_KIT_FILES`에 적는다. 선발 후보(`KITTED_CHARS`)에는 들어가지 않는다.
+- 키트: `ops/op-<코드명>.js`, 키는 charId, `KIT_FILES`의 규정 묶음(마지막)에 적는다. 선발 후보(`KITTED_CHARS`)에는 들어가지 않는다.
 - 시즌 갱신의 표 전(2026-12-02부터): 갱신이 더하는 오퍼레이터는 `tools/build-data.mjs PRE_TABLE_PIECES`(시즌 → charId → 공지된 티어)에 적으면 그 시즌 `backups.json`의 `units`에 `preTable: { tier }`와 그 티어 상점 기물의 두 상태(일반·정예) 형태로 들어간다 — 상점·맹약·특질·선발은 읽지 않는다. 시험은 `test/helpers/seasonPieces.js preTableRec`(그 티어 상점 기물의 정체에 맹약 없이, `pre_<코드명>_a|b`)로 세운다. 표가 그 오퍼레이터를 기물로 내면 생성기가 멈추니 그 줄을 지운다. 칼레이도·지에윈은 2026-12-02 표로 기물이 되어 지웠다(지금 빈 표). 추출 도구(`tools/local-extract/char_modes.py` `pool_char_ids`·`char_skill_prefabs`·`skill_durations`)와 모델 계획(`tools/fetch-assets.mjs dataExtras`)도 시즌 `backups.json`의 `preTable` 유닛을 읽으니 `add_operator.py --id <charId>`·`--finish`가 기물처럼 돈다(시험 `test/local-extract.test.js`·`test/assets-diy.test.js`).
-- 규정은 지난 시즌의 기물 ID를 다른 오퍼레이터에 쓴다(두 시즌에 다 있는 오퍼레이터 기물 ID 129개 중 126개 — 2026-12-02 표 전에는 128개 중 125개). 기물 키트 파일은 그 파일을 쓴 오퍼레이터에게만 간다(`kitOf`·`chessKitCode`); 다른 오퍼레이터의 기물은 그 오퍼레이터의 키트(`kitKeyOfChar`)를 받는다 → `test/seasons-act3.test.js`.
+- 규정은 지난 시즌의 기물 ID를 다른 오퍼레이터에 쓴다(두 시즌에 다 있는 오퍼레이터 기물 ID 129개 중 126개 — 2026-12-02 표 전에는 128개 중 125개). 키트는 오퍼레이터당 하나, charId로 등록돼(관리자 결정 2026-12-02) 기물 ID와 상관없이 기물은 제 오퍼레이터의 키트를 받는다(`kitOf`: `tmplId ?? charId`) → `test/seasons-act3.test.js`.
 - 아레나에서 보기: `/debug.html?season=act3autochess&op=<charId>`. 시즌 파일은 화면과 전투가 함께 읽고, 공개 시즌만 고르는 방 목록과 달리 `SP_SEASONS`가 필요 없다.
 - 실제 대전 경로 시험(`test/helpers/seasonPieces.js realMatch`)은 규정의 기물·맹약·장비·특질을 지금 시즌의 전장·모드·웨이브·적에 놓는다: 키트 시험이 규정 방의 모드 ID(지금 시즌과 다름)나 새 적의 동작에 묶이지 않게. 규정 자기 전장·웨이브·적의 실제 판은 `test/seasons-act3-stages.test.js`(rules/sim.md 「규정 전장을 19×21 틀로」).
 - 규정 상점 기물 143명 × 두 형태를 그 시즌 스킬로 세운 시험(`test/seasons-act3-pieces.test.js`): 키트가 있는 136명은 모두 스킬 명세를 키트에서 받고, 시전하고, 적에게 피해를 주거나 아군을 치료하며 처리기 오류가 없다. 키트가 없는 7명은 시험의 목록에 있다(2026-11-08 사일런스 더 패러디그매틱·외드레르·메커니스트의 키트로 10 → 7).
@@ -1506,7 +1506,7 @@
 - 시험 `test/match/diy-choose.test.js`(실제 대전 경로: 규정 연합·1인, 맹약 연합·1인 — 4칸 편성이 앞 칸, 3/3에서 바꾼 편성, AI 자리 선발 없음), `test/ui/gameLogic.test.js` 「规程's 确定自选编队」. 실제 서버로 판을 도는 브라우저 시험은 전략 선택 뒤 3/3을 화면으로 지나간다(`test/e2e/client.mjs passDiyChoose`: 등급마다 앞 카드를 한도까지 누르고 「准备就绪」 — 1인 판은 시간 제한 없이 그 누름을 기다림). 그 시험들의 브라우저는 맹약을 고른 상태로 연다(`pinSeason`; 고른 적 없는 브라우저는 가장 새 시즌으로 열려 로비의 난이도 카드가 규정 등급 줄로 바뀜).
 
 ## 새 시즌 바이슨·쥐·타락사쿰·우요우 (2026-11-06, 관리자 결정 2026-11-05)
-규정의 기물(`chess_char_1_14`, `chess_char_2_18`, `chess_char_3_06`, `chess_char_3_20` — 2026-11-08 표 전에는 `next`의 임시 ID). 네 키트는 `SEASON_KIT_FILES`에 있고 선발 후보가 아니다. 수치는 기물 기록의 블랙보드를 읽는다. 시험 `test/content/op_bison.test.js`·`op_ju`·`op_taraxa`·`op_nothin`(두 형태·두 스킬·모듈, 실제 대전 경로).
+규정의 기물(`chess_char_1_14`, `chess_char_2_18`, `chess_char_3_06`, `chess_char_3_20` — 2026-11-08 표 전에는 `next`의 임시 ID). 네 키트는 `KIT_FILES`(규정 묶음)에 있고 선발 후보가 아니다. 수치는 기물 기록의 블랙보드를 읽는다. 시험 `test/content/op_bison.test.js`·`op_ju`·`op_taraxa`·`op_nothin`(두 형태·두 스킬·모듈, 실제 대전 경로).
 - 쥐·우요우는 2026-12-02 표(V3_1_1)에서 빠졌다. 키트는 다음 패치에 돌아올 수 있어 남긴다(관리자 결정 2026-12-02 — 같은 표에서 빠진 규정 적 셋도 같음, sim.md). 시험은 표에 없는 동안 건너뛰고 돌아오면 다시 돈다. 매니페스트 항목은 뺐고(`fetch-assets --allow-shrink`) 돌아오면 `fetch-assets`가 다시 넣는다.
 - 그림·소리: `tools/fetch-assets.mjs`가 규정 기물 가운데 키트가 있는 오퍼레이터의 황금 기록도 계획에 넣는다(`dataExtras`의 셋째 인자, `data/seasons/act3autochess/chess.json`). 공격 클립(`attackAnim`)·소리(`audio.sfx.units`)는 이 매니페스트에서 나온다. 기본 시즌 항목은 그대로이고 더해지기만 한다.
 
@@ -1538,7 +1538,7 @@
 - S2 `skchr_nothin_2`(阴晴圆缺, 지속 무한): 토글. 이 모드에서는 저절로 닫지 않아(PRTS 卫戍协议/帮助) 떠날 때까지 간다. 시작 클립(`Skill_2_Begin` 1.1초, 엔진 — `sim.md` 「스킬 시작 클립」) 끝에 셋 중 하나: 공식 클라에서 확인, `PassiveOneOfBuffAbility` `_selectMethod` RANDOM_BUT_NOT_LAST — 이번 배치의 직전 것을 뺀 균등(재배치 때 기억 지움). `nothin_s_2[a]` 피해 직전 대상 공격 속도 감소(5초, 연장·중첩 없음), `[b]` 공격 속도, `[c]` 물리 회피 + 저지 +1. 모두 공격력 +N%. 이펙트는 고른 버프의 상태 키, 이름 규칙은 `KIT_OWNED`로 끈다. 시작 소리 `ON_SKILL_SPECIAL_POINT`(프리팹 `_playExtraSignalAtSkillBegin`)는 시전 때, 스파인 이벤트 `lottery`는 클립 재생 때.
 
 ## 새 시즌 레토·이스티나·우쿠시크 (2026-11-06, 관리자 결정 2026-11-05)
-규정(`act3autochess`)의 기물(`chess_char_1_16`, `chess_char_2_21`, `chess_char_3_03`). 키트는 `SEASON_KIT_FILES`, 선발 후보 아님. 시험 `test/content/op_leto.test.js`·`op_glassb`·`op_turdus`(두 형태·두 스킬·모듈, 실제 대전 경로). 우쿠시크의 특질과 임시 중첩은 표가 나온 뒤(맹약·특질 묶음)에 한다.
+규정(`act3autochess`)의 기물(`chess_char_1_16`, `chess_char_2_21`, `chess_char_3_03`). 키트는 `KIT_FILES`(규정 묶음), 선발 후보 아님. 시험 `test/content/op_leto.test.js`·`op_glassb`·`op_turdus`(두 형태·두 스킬·모듈, 실제 대전 경로). 우쿠시크의 특질과 임시 중첩은 표가 나온 뒤(맹약·특질 묶음)에 한다.
 
 ### 레토 `char_194_leto` (T1, 로드)
 - 특성: 프로필 `lord`(근접 100%, 원거리 `atk_scale`). 모듈 LOR-Y(재능 bb `cnt`·`attack_speed`, `leto_e_002_tr`): 0.1초마다 초기 범위 3-12의 칸으로 적 수를 세어 `cnt`명 이상이면 공격 속도 +. 칸 판정이고 선택 가능 여부를 보지 않는다(공식 클라에서 확인, `CheckHasEnemyInRange` `_useAttackRange` 꺼짐; PRTS 비고).
@@ -1760,7 +1760,7 @@
 - S2 인공 강설 `skchr_aurora_2`(`Skill_2_Begin` 0.667초, 9회: `_triggerTimeCount`): 공격력 +N%, 공격 간격 ×(1 + `base_attack_time`). 빙결이 아닌 적에게는 그 타격에 `attack@cold`초 한기(`aurora_s_2[freezeattack]`, 두 번째 한기는 엔진 규칙대로 빙결), 빙결 중인 적에게는 그 공격의 공격력 × `atk_scale`(`aurora_s_2[freezeattack2]`, `AtkScaleUp`: 방어력 앞에서).
 
 ## 규정 12-02 칼레이도 — 표 전 (2026-12-02)
-칼레이도(镜匠 `char_4169_caledo`, CN 전용, 4성 중장 본원 철위 — 이름·스킬·재능·모듈 이름은 KR 표 말투 손 번역 `public/i18n/ko/manual.json` 「규정 12-02 칼레이도」, 狂躁는 KR 표에 아직 없어 「광조」 [비공식]). 공지된 1티어 기물을 12-02 표 전에 만들었다(위 「새 시즌 기물을 표 전에 만들기」의 `PRE_TABLE_PIECES`). 일반 = 정예 1 Lv55·스킬 4, 정예 = 정예 2 Lv50·스킬 7·PRP-X 1단계. 기물이 쓰는 스킬·특질·맹약·번호는 표 뒤라 키트는 두 스킬을 다 쓴다. 키트 `ops/op-caledo.js`(`SEASON_KIT_FILES`), 근거 = 표 + CN 프리팹·규정 버프 템플릿(클래스는 모두 EN에도 있음 — 공식 클라에서 확인).
+칼레이도(镜匠 `char_4169_caledo`, CN 전용, 4성 중장 본원 철위 — 이름·스킬·재능·모듈 이름은 KR 표 말투 손 번역 `public/i18n/ko/manual.json` 「규정 12-02 칼레이도」, 狂躁는 KR 표에 아직 없어 「광조」 [비공식]). 공지된 1티어 기물을 12-02 표 전에 만들었다(위 「새 시즌 기물을 표 전에 만들기」의 `PRE_TABLE_PIECES`). 일반 = 정예 1 Lv55·스킬 4, 정예 = 정예 2 Lv50·스킬 7·PRP-X 1단계. 기물이 쓰는 스킬·특질·맹약·번호는 표 뒤라 키트는 두 스킬을 다 쓴다. 키트 `ops/op-caledo.js`(`KIT_FILES`(규정 묶음)), 근거 = 표 + CN 프리팹·규정 버프 템플릿(클래스는 모두 EN에도 있음 — 공식 클라에서 확인).
 - 표 뒤(2026-12-02, CN 클라 2.8.01 표 `V3_1_1`): 기물 `chess_char_1_20_a|b`(1티어, 맹약 공허, 특질 `garrison_252`, 기본 스킬 2번)가 표 전 유닛을 대신한다 — `PRE_TABLE_PIECES`에서 지움. 상태(일반 정예 1 Lv55·스킬 4, 정예 정예 2 Lv50·스킬 7·PRP-X 1단계)는 공지대로 맞았다. 특질 처리기는 sim 쪽(`node tools/season-coverage.mjs act3autochess`).
 - 재능 「장인의 소양」(`caledo_t_1`): 자신이 원소 폭발 중(폭발 시작~끝, `burstElementOf`·훅 `elementBurst`·`elementBurstEnd`)이면 초당 최대 HP의 `hp_ratio_1`, 광조 폭발이면 `hp_ratio_2` 회복(`hpRegenRatio`). `max_hp`(1단계 0)는 최대 HP +%. S2가 작열·침식 폭발의 타격을 광조로 바꿔 그 안에서 광조가 함께 터지면 폭발 원소는 광조라 `hp_ratio_2`(재능 备注 「同时有多个元素爆发」 — sim.md 「한 유닛의 원소 폭발은 한 번에 하나」), 주기 검사 없음(템플릿은 ON_EP_BREAK_START에서만 고름). 두 폭발 중 먼저 끝난 뒤 ~ 남은 쪽 끝은 냉각이 아니라 꺼짐(같은 절).
 - S1 「무공차 절단」(다음 공격 대체, 피격 회복, 대상이 죽으면 SP 돌려줌): 저지한 적 모두에게 `atk_scale` 물리, 맞은 적마다 공격력 × `ep_damage_ratio` 광조 손상(`caledo_s_1[damage]`).
@@ -1773,7 +1773,7 @@
 - 재발 방지: `test/content/op_caledo.test.js`(두 형태·두 스킬·재능·PRP-X·실제 대전 경로 — 기록을 시즌 데이터에 넣어 사고 놓고 싸움), `test/seasons-act3.test.js`(표 전 기물도 키트 파일 규칙).
 
 ## 규정 12-02 지에윈 — 표 전 (2026-12-02)
-지에윈(截云 `char_4078_bdhkgt`, 5성 범위 저격 — KR 서버에 있음: 스킬 「앞길 탐색」·「과거의 먼지」, 재능 「황야 초출」, 모듈 ART-Y 「돌맹이」). 공지된 2티어 기물을 12-02 표 전에 만들었다(위 「새 시즌 기물을 표 전에 만들기」의 `PRE_TABLE_PIECES`). 일반 = 정예 1 Lv60·스킬 4, 정예 = 정예 2 Lv55·스킬 7·ART-Y 1단계. 기물이 쓰는 스킬·특질·맹약·번호는 표 뒤라 키트는 두 스킬을 다 쓴다. 키트 `ops/op-bdhkgt.js`(`SEASON_KIT_FILES`), 근거 = 표 + EN 프리팹(전투·스킬·투사체)·버프 템플릿(공식 클라에서 확인).
+지에윈(截云 `char_4078_bdhkgt`, 5성 범위 저격 — KR 서버에 있음: 스킬 「앞길 탐색」·「과거의 먼지」, 재능 「황야 초출」, 모듈 ART-Y 「돌맹이」). 공지된 2티어 기물을 12-02 표 전에 만들었다(위 「새 시즌 기물을 표 전에 만들기」의 `PRE_TABLE_PIECES`). 일반 = 정예 1 Lv60·스킬 4, 정예 = 정예 2 Lv55·스킬 7·ART-Y 1단계. 기물이 쓰는 스킬·특질·맹약·번호는 표 뒤라 키트는 두 스킬을 다 쓴다. 키트 `ops/op-bdhkgt.js`(`KIT_FILES`(규정 묶음)), 근거 = 표 + EN 프리팹(전투·스킬·투사체)·버프 템플릿(공식 클라에서 확인).
 - 표 뒤(2026-12-02, CN 클라 2.8.01 표 `V3_1_1`): 기물 `chess_char_2_24_a|b`(2티어, 맹약 염국·정밀, 특질 `garrison_35`, 기본 스킬 1번)가 표 전 유닛을 대신한다 — `PRE_TABLE_PIECES`에서 지움. 상태(일반 정예 1 Lv60·스킬 4, 정예 정예 2 Lv55·스킬 7·ART-Y 1단계)는 공지대로 맞았다.
 - 재능 「황야 초출」(`bdhkgt_t_1`, `CheckBuildCnt` ≤ 1 — 카드의 배치 횟수): 첫 배치 동안만 공격력 +`atk`. 쓰러진 뒤 재배치·【移动】(새 배치)에는 없다. `runtime_cost`는 배치 비용이라 이 모드에서 하는 일이 없다. 배치 횟수(`BattleCharacterData.SharedData.buildCnt`, 배치마다 +1)는 전투마다 새로 센다 — 공식 클라에서 확인: 이 모드는 전투(자기 전투·보스·협방)를 준비할 때마다 판의 기물을 새 캐릭터 데이터로 바꾸고(`AutoChessBattleDataModel._LoadBattlePlayerData` → `BattleDataConverter.ConvertToBattlePlayerData`), 새 데이터는 새 공유 데이터를 가진다. 그래서 키트는 이 전투의 배치만 센다(와일드메인 「一致向前」의 첫 배치도 같은 셈).
 - S1 「앞길 탐색」(모드 S1): 공격력 +`atk`·공격 속도 +`attack_speed`. 모드의 공격은 투사체 그림만 다르다.
@@ -1787,7 +1787,7 @@
 
 ## 새 시즌 사일런스 더 패러디그매틱·외드레르·메커니스트 (2026-11-08, 관리자 결정)
 - 2026-11-12부터 맹약 시즌 선발이기도 하다 → 위 「선발 추가 사일런스 더 패러디그매틱·외드레르·메커니스트」. 이 절은 규정 기물로서의 키트다.
-규정의 기물 사일런스 더 패러디그매틱(淬羽赫默 `char_1031_slent2`, `chess_char_4_20`, 4티어)·외드레르(赫德雷 `char_4088_hodrer`, `chess_char_4_21`, 4티어)·메커니스트(机械师 `char_4230_mcnist`, `chess_char_6_15`, 6티어 — 예비 오퍼레이터 Mechanist `char_610_acfend`와 다름). 키트는 upstream 선발 키트(커널 직전 `9a3a12ee9^`)를 가져와 `SEASON_KIT_FILES`에 둔다 — 선발 추가는 나중(관리자 결정 2026-11-08). 수치는 기물 기록의 블랙보드를 읽는다. 메커니스트는 KR 이름이 없어 국내 사이트의 이름을 쓴다(관리자 결정 2026-11-08; KR 출시 때 KR 이름으로 바꿈) [비공식].
+규정의 기물 사일런스 더 패러디그매틱(淬羽赫默 `char_1031_slent2`, `chess_char_4_20`, 4티어)·외드레르(赫德雷 `char_4088_hodrer`, `chess_char_4_21`, 4티어)·메커니스트(机械师 `char_4230_mcnist`, `chess_char_6_15`, 6티어 — 예비 오퍼레이터 Mechanist `char_610_acfend`와 다름). 키트는 upstream 선발 키트(커널 직전 `9a3a12ee9^`)를 가져와 `KIT_FILES`(규정 묶음)에 둔다 — 선발 추가는 나중(관리자 결정 2026-11-08). 수치는 기물 기록의 블랙보드를 읽는다. 메커니스트는 KR 이름이 없어 국내 사이트의 이름을 쓴다(관리자 결정 2026-11-08; KR 출시 때 KR 이름으로 바꿈) [비공식].
 - 폼: 일반 A(E2 Lv1, 스킬 4, 모듈 없음)·정예 B(E2 Lv60, 스킬 7). B의 모듈은 1단계에서 고른다(사일런스 BLS-X 기본·BLS-Y·없음, 외드레르 CRU-X 기본·CRU-Y·없음), 메커니스트는 SO-A 3단계 기본·없음. 사일런스·외드레르의 2·3단계 효과(BLS-X 최대 HP, BLS-Y 보호막, CRU-X 가호 31%·물리 대미지, CRU-Y 첫 타격 기절)는 규정에 없어 나오지 않는다(키트는 그대로 둠).
 - 자동 발동은 규정 표대로: 외드레르 S3 `DEFAULT`(규정 표에 그의 행이 없음 — 선발 표의 `ACTIVE_RANGE`는 해당 없음), 메커니스트 S2·S3 중장 행 `TAKE_DAMAGE`.
 - 키트에서 바꾼 것: upstream의 `allyTargets: false`(스테인리스 게를 자동 발동의 적으로 안 셈)를 지웠다 — 게는 공식 상자 판정에 걸린다(「선발 추가 스테인리스·하루카·나이팅게일」). 메커니스트 구조성 원리의 수명은 토큰 재능 자신의 `skill@duration`(30초)으로: 규정 정예의 토큰 변형에는 SO-A 3단계가 바꾼 값(−1, 통합전략 전용 「무한」)만 있어 일반 기물의 변형에서 읽는다.
@@ -1798,7 +1798,7 @@
 - 시험 `test/content/op_slent2.test.js`(11)·`op_hodrer.test.js`(8)·`op_mcnist.test.js`(9): 두 폼·모듈 선택, 세 스킬, 두 재능, 특성, 소환물, 실제 대전 경로(`seasonPieces.js realMatch`). 선발 시험을 규정 기록으로 옮기는 틀은 `seasonPieces.js pieceForms`. 소환물 모델 야등(`token_10029_slent2_protrb`, EN)·구조성 원리(`token_10069_mcnist_mcgraf`, CN)를 `extract.py TOKEN_SPINES`에 더했다.
 
 ## 새 시즌 메테오라이트·올가·아미야 (2026-11-08, 관리자 결정 2026-11-05)
-규정의 기물 메테오라이트(陨星 `char_219_meteo`, `chess_char_1_17`, 1티어)·올가(奥尔佳 `char_4245_alga`, `chess_char_3_26`, 3티어, CN에만 있는 오퍼레이터)·아미야(阿米娅 `char_002_amiya`, `chess_char_5_26`, 5티어, 의료 형태). 세 키트는 `SEASON_KIT_FILES`(`op-meteo.js`·`op-alga.js`·`op-amiya3.js`)에 있고 선발 후보가 아니다. 수치는 기물 기록의 블랙보드를 읽는다. 시험 `test/content/op_meteo.test.js`(5)·`op_alga.test.js`(6)·`op_amiya3.test.js`(6): 두 폼, 두 스킬, 재능, 특성·모듈, 실제 대전 경로.
+규정의 기물 메테오라이트(陨星 `char_219_meteo`, `chess_char_1_17`, 1티어)·올가(奥尔佳 `char_4245_alga`, `chess_char_3_26`, 3티어, CN에만 있는 오퍼레이터)·아미야(阿米娅 `char_002_amiya`, `chess_char_5_26`, 5티어, 의료 형태). 세 키트는 `KIT_FILES`(규정 묶음)(`op-meteo.js`·`op-alga.js`·`op-amiya3.js`)에 있고 선발 후보가 아니다. 수치는 기물 기록의 블랙보드를 읽는다. 시험 `test/content/op_meteo.test.js`(5)·`op_alga.test.js`(6)·`op_amiya3.test.js`(6): 두 폼, 두 스킬, 재능, 특성·모듈, 실제 대전 경로.
 
 ### 메테오라이트 `char_219_meteo` (T1, 포격사수)
 - 특성 「공격 시 범위 물리 대미지」: 분과 프로필 `aoesniper`(`professions.js`)가 맞은 적 둘레 1.0 안의 모든 적에게 같은 대미지를 준다. 공식 클라에서 확인: 포격사수 평타 투사체(`projectile_meteo`, W의 `projectile_chr_cqbw`)의 폭발 범위 `Range` CircleCollider2D 반경 1.0(PRTS 溅射半径一览 1.0과 같음). 프로필은 그전 1.1(스플래시 캐스터 값)이었다 — 지금 시즌에 포격사수 기물이 없고 선발 W 키트는 1.0을 따로 써서 드러나지 않았다. 고쳐도 W와 지금 시즌 전투는 그대로다.
@@ -1824,7 +1824,7 @@
 - S2 자비의 비전(慈悲愿景, 32초, 전투당 한 번 — `skill_max_trigger_time` 1, `_limitGlobalTriggerTime`): 클립(`S2Attack`, `Skill_2_Begin`)의 OnAttack 프레임에 공격 범위 안 모든 적에게 공격력 × `atk_scale` 법술 대미지와 `amiya3_s_2[debuff]`(공격 속도 + `…attack_speed`, 이동 속도 ×(1 + `…move_speed`), 그 지속 시간). 맞힌 적 하나마다 공격력 +atk(최대 `max_stack_cnt`번, `amiya3_s_2[atk]` — 스킬이 끝날 때 사라짐: `amiya3_s_2[passive]` ON_SKILL_FINISH). 남은 시간은 모드 S2: 공격이 트루 대미지(`_damageType` 3)이고 적 2명을 동시에 친다(그 선택기 `_maxNum` 2). 한 번 쓴 뒤로는 SP가 다시 차지 않는다.
 
 ## 새 시즌 재키·체스트넛·시데로카·레이지 아이언하이드 (2026-11-10, 관리자 결정 2026-11-05)
-규정의 기물 재키(杰克 `char_347_jaksel`, `chess_char_1_12`, 1티어)·체스트넛(褐果 `char_4041_chnut`, `chess_char_1_15`, 1티어)·시데로카(铸铁 `char_333_sidero`, `chess_char_2_22`, 2티어)와 숨김 기물 레이지 아이언하이드(“暴躁铁皮” `char_618_acrbot`, `chess_char_5_22`, 5티어 — 유넥티스 리더 전략 【暴躁铁皮】 `band_mech`이 1라운드에 줌, CN에만 있는 오퍼레이터). 네 키트는 `SEASON_KIT_FILES`(`op-jaksel.js`·`op-chnut.js`·`op-sidero.js`·`op-acrbot.js`)에 있고 선발 후보가 아니다. 수치는 기물 기록의 블랙보드를 읽는다. 시험 `test/content/op_jaksel.test.js`(5)·`op_chnut.test.js`(5)·`op_sidero.test.js`(5)·`op_acrbot.test.js`(7): 두 폼, 스킬, 재능, 특성·모듈, 실제 대전 경로.
+규정의 기물 재키(杰克 `char_347_jaksel`, `chess_char_1_12`, 1티어)·체스트넛(褐果 `char_4041_chnut`, `chess_char_1_15`, 1티어)·시데로카(铸铁 `char_333_sidero`, `chess_char_2_22`, 2티어)와 숨김 기물 레이지 아이언하이드(“暴躁铁皮” `char_618_acrbot`, `chess_char_5_22`, 5티어 — 유넥티스 리더 전략 【暴躁铁皮】 `band_mech`이 1라운드에 줌, CN에만 있는 오퍼레이터). 네 키트는 `KIT_FILES`(규정 묶음)(`op-jaksel.js`·`op-chnut.js`·`op-sidero.js`·`op-acrbot.js`)에 있고 선발 후보가 아니다. 수치는 기물 기록의 블랙보드를 읽는다. 시험 `test/content/op_jaksel.test.js`(5)·`op_chnut.test.js`(5)·`op_sidero.test.js`(5)·`op_acrbot.test.js`(7): 두 폼, 스킬, 재능, 특성·모듈, 실제 대전 경로.
 
 ### 재키 `char_347_jaksel` (T1, 파이터)
 - 재능 급속 회피(极速闪避): 물리 회피 `prob`(`jaksel_t_1[evade]`, `evade_physical`). 물리 공격을 회피할 때마다 공격 속도 +N, `duration`초(`charge_atk_speed_on_evade`, 겹치지 않고 다시 시작). 모듈 FGT-X(정예): 특성의 물리 회피 15%는 따로 굴리는 회피다(합 = 1 − Π(1 − p)).

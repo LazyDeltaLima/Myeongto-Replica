@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { COLS } from '../../server/sim/constants.js';
 import {
@@ -67,7 +67,7 @@ function noSkill(h, u) {
 }
 
 test('国度 in every 自选 form: his kit (all three skills authored), the form\'s stats + module attributes, y-1, 伏击客 (melee, every enemy in range, ground only, 50 % dodge, taunt level −1 — not −2), blocks 0, the data triggers; offered as a pick', () => {
-  assert.equal(OPERATOR_KITS[DOM], KITS[DOM]);
+  assert.equal(typeof KITS[DOM], 'function');
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     for (const skill of [0, 1, 2]) {

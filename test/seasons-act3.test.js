@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getData } from '../server/data.js';
-import { KITS, kitKeyOfChar, chessKitCode, SEASON_KIT_FILES, SEASON_KITS } from '../server/sim/content/kits/index.js';
+import { KITS, KIT_FILES, STANDIN_KITS } from '../server/sim/content/kits/index.js';
 import { kitOf } from '../server/sim/content/index.js';
 import { itemKeyOf, itemIdOfKey, garrisonKeyOf } from '../server/sim/content/support/index.js';
 import { GameData, bossBloodPoint, itemKey } from '../server/match/gamedata.js';
@@ -22,9 +22,12 @@ const pieces = Object.values(ACT3.chess).filter((c) => c.charId && !c.isDiy);
 /** `charId`'s piece of 规程 (normal or elite), or the pre-table one of an operator its next update adds (tools/build-data.mjs PRE_TABLE_PIECES). */
 /**
  * Kits of operators the tables of 2026-12-02 (V3_1_1) took out of 规程: no piece fields them now; the kit files stay
- * (SEASON_KIT_FILES) and the sweeps below skip them while the tables lack them.
+ * (kits/index.js KIT_FILES) and the sweeps below skip them while the tables lack them.
  */
 const LEFT_THE_TABLES = Object.freeze({ char_4221_ju: '矩', char_455_nothin: '乌有' });
+/** The kits of the operators only 规程 fields: no chess of the default season, no 自选 pick of any season, no stand-in. */
+const ELSEWHERE = new Set([...Object.values(BASE.chess).map((c) => c.charId), ...BASE.backups.diy.ownedPool, ...ACT3.backups.diy.ownedPool]);
+const SEASON_KITS = Object.fromEntries(Object.entries(KITS).filter(([id]) => !ELSEWHERE.has(id) && !Object.hasOwn(STANDIN_KITS, id)));
 const pieceOf = (charId, golden) => pieces.find((x) => chessBody(x) === charId && !!x.isGolden === golden)
   ?? (ACT3.backups.units[charId]?.preTable ? preTableRec(code(charId), { elite: golden }) : null);
 
@@ -57,14 +60,13 @@ test('kits: a chess takes its own operator\'s kit (a template piece: its body\'s
     const f = kitOf({ ...c, id: c.chessId }, KITS);
     if (!f) { none.push(c.charId); continue; }
     const k = keyOf.get(f);
-    if ((chessKitCode(k) ?? code(k)) !== code(chessBody(c))) wrong.push(`${c.chessId} ${c.charId} → ${k}`);
+    if (code(k) !== code(chessBody(c))) wrong.push(`${c.chessId} ${c.charId} → ${k}`);
   }
   assert.deepEqual(wrong, []);
-  // 遥 under 缪尔赛思's id plays her own 自选 kit, 缪尔赛思's chess kit stays hers in the default season
+  // 遥 under 缪尔赛思's id plays her own kit, 缪尔赛思's kit stays hers in the default season
   assert.ok(kitOf({ ...ACT3.chess.chess_char_6_11_a, id: 'chess_char_6_11_a' }, KITS) === KITS.char_4202_haruka);
-  assert.ok(kitOf({ ...BASE.chess.chess_char_6_11_a, id: 'chess_char_6_11_a' }, KITS) === KITS.chess_char_6_11_a);
-  assert.equal(chessKitCode('chess_char_6_11_a'), 'mlyss');
-  assert.equal(chessKitCode('char_4202_haruka'), null, 'a 自选 kit is no chess kit');
+  assert.ok(kitOf({ ...BASE.chess.chess_char_6_11_a, id: 'chess_char_6_11_a' }, KITS) === KITS[BASE.chess.chess_char_6_11_a.charId]);
+  assert.equal(code(BASE.chess.chess_char_6_11_a.charId), 'mlyss');
   // the operators no kit is written for yet are only the ones the new-season bundles add (阿米娅 in her 医疗 form among them)
   assert.ok(none.length <= 20, `${none.length} without a kit: ${[...new Set(none)].join(' ')}`);
 });
@@ -133,7 +135,6 @@ test('the kit of an operator only 规程 fields is found by its charId (a templa
   for (const charId of Object.keys(LEFT_THE_TABLES)) assert.ok(!pieceOf(charId, false), `${charId}: back in the tables — drop it from LEFT_THE_TABLES`);
   for (const [charId, kit] of Object.entries(SEASON_KITS)) {
     if (Object.hasOwn(LEFT_THE_TABLES, charId)) continue;
-    assert.equal(kitKeyOfChar(charId, 1), charId);
     const c = pieceOf(charId, false);
     assert.ok(c, `${charId}: a piece of 规程`);
     assert.ok(kitOf({ ...c, id: c.chessId }, KITS) === kit, charId);
@@ -142,8 +143,9 @@ test('the kit of an operator only 规程 fields is found by its charId (a templa
 
 test('a 规程 kit file op-<codename>.js registers its operator and writes every skill, in both forms', async () => {
   const { normalizeChess } = await import('../server/sim/simdata.js');
-  assert.equal(SEASON_KIT_FILES.length, Object.keys(SEASON_KITS).length, 'one key per file');
-  for (const file of SEASON_KIT_FILES) {
+  const files = KIT_FILES.filter((f) => Object.keys(SEASON_KITS).some((id) => f === `op-${code(id)}.js`));
+  assert.ok(files.length >= 40 && files.length === Object.keys(SEASON_KITS).length, `one file per kit (${files.length})`);
+  for (const file of files) {
     const m = /^op-([a-z0-9]+)\.js$/.exec(file);
     assert.ok(m, `${file}: name`);
     const mod = await import(`../server/sim/content/kits/ops/${file}`);

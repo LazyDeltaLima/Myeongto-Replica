@@ -267,7 +267,7 @@
   新约能天使 S3 → `S2_Down` — 은 이름 규칙 유지). 호출부 `fxmap.js attackMode`, `skill-mode-sfx.mjs skillModes` 각 1줄. 테스트
   `test/local-patch-skill-clips.test.js`, `test/local-patch-audio.test.js`. 같은 꼴 후보 13건(bpipe S2·S3 뒤바뀜, gnosis S3, billro S2 등)은
   아직 하나씩 확인하지 않았다(비공개 조사 기록).
-- **시빌라이트 에테르나(魔王) S3 HP 재분배**: 키트(`kits/ops/chess_char_4_25-cetsyr.js`)가 재분배 대상에서 「다른 역할의 치료 대상이 되지 않음」(武者 우타게 등)·禁疗 아군을 뺐다 →
+- **시빌라이트 에테르나(魔王) S3 HP 재분배**: 키트(`kits/ops/op-cetsyr.js`)가 재분배 대상에서 「다른 역할의 치료 대상이 되지 않음」(武者 우타게 등)·禁疗 아군을 뺐다 →
   그 아군은 HP가 그대로였다. PRTS 비고 「重新分配生命为计算攻击范围内所有友方单位的(当前生命值和/生命上限和)得到平均比例，随后平均分配友方单位生命值使得分配后
   各个友方单位的生命比例等于该平均比例」; EN 클라이언트 S3 모드 AuraHeal 능력(재분배 버프 `cetsyr_s_3[collect_hp_ratio]`/`[cal_hp_ratio]`를 붙이는 능력)의
   선택기 `ignoreHealFree: 1`. 재분배는 치료가 아니므로 범위 안 아군 전부(본인 포함)로 바꿨다(`// local patch` 1줄). [추론: `ignoreHealFree`의 의미는
@@ -655,7 +655,7 @@ upstream v0.2.3과 그 뒤 미병합 PR 가운데, 우리에게도 같은 버그
   golden: roster 001·003·025·034·048, bonds bond-maniShip-high, matches solo-ABYSS-1·coop4-FUNNY-6·solo-HARD-9-boosted. 테스트
   `test/sim/ember-initial-stealth.test.js`(PR), `test/sim/feedback2-surtr-stealth.test.js`(PR로 갱신), `test/match/ember-stealth-real.test.js`(실제 대전 경로).
 - **香槟炸弹: 무적(HP 손실 없음)·禁疗·아군 선택 제외** (upstream `5f98baec` + PR #476 by @Siornya, v0.2.4 `6bfc0827`이 받은 판; **관리자 결정 2026-10-11**
-  「무적도 넣고 적용」 — 2026-10-09 「공식대로 HP 손실·禁疗 있음」 결정을 뒤집음): `tokens.js champagneHold`를 토큰 키트와 琳琅诗怀雅 자신의 폭탄(`chess_char_3_04-swire2.js`)
+  「무적도 넣고 적용」 — 2026-10-09 「공식대로 HP 손실·禁疗 있음」 결정을 뒤집음): `tokens.js champagneHold`를 토큰 키트와 琳琅诗怀雅 자신의 폭탄(`op-swire2.js`)
   둘 다 건다. 禁疗(치료가 안 닿고 치료사가 안 고름), 모든 피해 취소(活性源石 틱·원소 피해 포함) + 流失는 쓰러짐 판정 전에 되돌림 → HP 때문에 사라지지 않고
   「见面礼」을 쓸 때만 사라짐. 무적 깃발은 안 씀(배지가 뜨므로 — upstream 그대로). 그리고 내부 `isolated` 깃발로 아군 선택(`Battle.allySelectable`: 安洁莉娜 오라,
   浊心斯卡蒂 鼓舞, 치료)에서 빠진다 — PRTS 香槟炸弹 「装置」. 일반 禁疗 소환물은 그대로 선택된다. PR #476 원본과 v0.2.4 판은 코드가 같고(깃발 한 개),
@@ -1555,7 +1555,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 
 ## 오퍼레이터 키트 — 공식 클라·프리팹대로 (2026-10-10, 관리자 결정 「동작 변경 모두 공식이랑 동일하게」)
 근거: EN 클라(2026-08) 프리팹 값과 공식 클라(레포에는 클래스·메서드 이름만). 켜진 Lua 핫픽스(`DefinedFix.lua` en_US·zh_CN)에 아래 메서드 없음.
-- **跃跃(케이퍼, `char_4100_caper`) S2 乐趣加倍** (`chess_char_1_09-caper.js`): 공격마다 부메랑 `cnt`개 — 공격의 것(`projectile_chr_caper_s2`) 하나와,
+- **跃跃(케이퍼, `char_4100_caper`) S2 乐趣加倍** (`op-caper.js`): 공격마다 부메랑 `cnt`개 — 공격의 것(`projectile_chr_caper_s2`) 하나와,
   0.1 s 간격으로 같은 대상에 `cnt − 1`개 더(charpack `Modes/S2/Body/Attack` `_additionalTimes` 1, `_triggerDelta` 0.1, `_additionalProjectile`
   `projectile_chr_caper_s2_1` = `_inverseParacurve` 반대쪽 호). 각 1타(`_hitNumType` LIMITED, `_maxHitNum` 1), 각자 돌아오고, 다 돌아와야 다음 공격.
   총 spell 수 = 1 + `_additionalTimes`, 사이 `_triggerDelta`(공식 클라 `MultiRangedAttack.CheckAnotherSpell`: `spellCnt > _additionalTimes`면 끝).
@@ -1564,7 +1564,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   같은 공격(attackId)이다. 그 전(~2026-10-10): 부메랑 하나가 `cnt`타를 싣고 함께 날았다. 엔진은 `ai.js throwBoomerang`을 export만 했다(키트가 부름).
   화면: 두 번째 부메랑은 fx `caperBoomerang2` { id, tgt, n } — 아직 그리지 않음(`kinds.js` 'none'; 공격 'atk'의 부메랑만 보임). 풀의 回环射手는 跃跃뿐
   (`data/chess.json` loopshooter). 테스트 `test/content/kits_t1t2.test.js` 「1_09」.
-- **缄默德克萨斯(텍사스 디 오메르토사, `char_1028_texas2`) S3 剑雨滂沱** (`chess_char_4_16-texas2.js`): 프리팹 `skchr_texas2_3`은 `AbilitySequenceGroup`
+- **缄默德克萨斯(텍사스 디 오메르토사, `char_1028_texas2`) S3 剑雨滂沱** (`op-texas2.js`): 프리팹 `skchr_texas2_3`은 `AbilitySequenceGroup`
   (1Frame → AppearSwordRain → ModeWithSwordRain; 앞 능력이 끝나야 다음 — 공식 클라 `AbilitySequenceGroup._OnSubAbilityFinished` → `_MoveToNextActiveAbility`).
   배치 폭발 AppearSwordRain: `_preDelay` 0.6 s 뒤, 0.2 s 간격 2타(`_additionalTimes` 1, `_triggerDelta` 0.2), 타마다 대상 다시 고름(`_selectTargetTiming` 1)·
   기절(`_activeBuffs` stun). 그다음 ModeWithSwordRain이 검우 버프 `texas2_s_3[sword]`(`triggerability_tick_trigger`, `firstTriggerInterval` 0.4,
@@ -1580,7 +1580,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   `duration` → 스킬 지속 `duration` + 1 s(전: `duration`); 공격력·공격 모드(`texas2_s_2[atk]`, 스킬 루트 `switch_mode_restart_fsm`)는 스킬 내내.
   S1은 버프 능력 하나라 시전부터 `duration`(그대로). 테스트 `test/content/kits_t4.test.js`·`kits_alt_t4.test.js` 「缄默德克萨斯」.
 - **歌蕾蒂娅 S3 缺水的碎漩狂舞 중 일반 공격 없음** (2026-10-14, 관리자 결정 「S3 중에는 일반 공격을 하지 않는다」; charpack `skchr_glady_3` `_switchToState` 1 =
-  Skill 상태): 스킬 내내 `noAttack`(`chess_char_4_12-glady.js`), 모델은 `Skill_3_Chant`로 쉰다. 그 전엔 S3 중에도 평소 `Attack`으로 공격했다. 테스트
+  Skill 상태): 스킬 내내 `noAttack`(`op-glady.js`), 모델은 `Skill_3_Chant`로 쉰다. 그 전엔 S3 중에도 평소 `Attack`으로 공격했다. 테스트
   `kits_alt_t4.test.js` 「歌蕾蒂娅 S3」.
 - **글래디아 S3 시작 순서** (2026-10-29, 공식 클라 + 관리자가 공식 게임에서 확인): 스킬 능력은 순차 묶음(`AbilitySequenceGroup`) [`FinalAttack` → `Chant` →
   `SwitchMode` → `FinalAttack`] — 시작은 첫 능동(ACTIVE) 자식부터(`_MoveToNextActiveAbility`), 하나가 끝나면 다음. `FinalAttack`은 클립 없는 끌어당김 공격
@@ -1622,23 +1622,23 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 - **迷迭香 感知稳定은 오라** (2026-10-16, charpack `char_391_rosmon/Talents/2`): `_checker`(professionMask 32 = 术师, minCount 1)가 맞는 동안 붙는 Aura —
   术师 하나(`_maxNum` 1)와 그녀(`_selfOption`)가 `rosmon_t_2`를 지니고, 그 术师가 떠나면 빠지고 다른 术师가 받으며(`_removeBuffWhenTargetLeave`), 그녀가
   떠나면 모두 빠짐(`_removeBuffWhenAbilityDetached`); 그녀 뒤에 배치된 术师도 받는다. 그 전엔 배치 순간 한 번 골라 붙인 뒤 지우지 않아, 그녀가 떠나도
-  남고 재배치마다 다른 术师에 쌓였다 → `chess_char_6_12-rosmon.js`(배치마다 0.25 s 확인). [ASSUMED: 새로 고를 때 무작위, 0.25 s 간격]. 테스트
+  남고 재배치마다 다른 术师에 쌓였다 → `op-rosmon.js`(배치마다 0.25 s 확인). [추정·미조사: 새로 고를 때 무작위, 0.25 s 간격 — 클라의 재선택 순서·확인 주기는 아직 대조 안 함]. 테스트
   `kits_t6.test.js` 「感知稳定 is an aura」.
 - **风笛 精密填弹은 타격마다 굴리는 추가 피해** (2026-10-16, 버프 템플릿 `bpipe_t_1`): ON_CALCULATE_DAMAGE마다(한 공격의 타격마다 — S2 2타·S3 3타가
   각각) `prob` → 그 타격 ×`atk_scale`(AtkScaleUp) + SplashDamage(: 그녀 공격의 대상 선택기로 맞은 적을 뺀 한 명, 물리·NORMAL 공격, 그녀 공격
   배율 ×`atk_scale`, `effect` `bpipe_attack_02_hit`; `avoid_dup_trigger_lock`으로 그 피해는 다시 안 굴림). 그 전엔 공격마다 한 번 굴려 둘째 적을 **공격 대상**에
-  넣어 'atk'·일반 명중 이펙트까지 그 적에 나왔다 → `chess_char_4_07-bpipe.js`('hit' 우선순위 1: 모듈 115 %보다 먼저 원래 피해를 읽음, 추가 피해는 SP 없음).
+  넣어 'atk'·일반 명중 이펙트까지 그 적에 나왔다 → `op-bpipe.js`('hit' 우선순위 1: 모듈 115 %보다 먼저 원래 피해를 읽음, 추가 피해는 SP 없음).
   테스트 `kits_t4.test.js` 「风笛 S2」.
 - **流明 应急处理는 배치마다 대기부터** (2026-10-24, 관리자 결정 「공식처럼」; charpack `char_4042_lumen` Talents/2, 버프 템플릿 `lumen_t_2[…]`): 능력의
   `_passiveBuffs` `lumen_t_2[cooldown]`(LIMITED, `durationKey` `duration`)이 배치 때 붙어 첫 치유는 배치 `duration` s(잠재·모듈에 따라 8~12) 뒤다.
   `[cooldown]`이 끝나면 `[enable]`(overrideEffectKey `lumen_buff_01_start` — 준비 빛)이 생기고, 범위 안 동료의 `lumen_t_2[listener]`는 그녀에게
   `[cooldown]`이 없을 때만 그 동료의 체력 비율이 `hp_ratio` 1.0 미만이면(가득 찬 동료는 안 침) 치유·`lumen_buff_01_hit`·`[enable]` 끝 → `[enable]`의 끝이
   `[cooldown]`을 다시 건다. 시뮬: 보이는 버프 `'lumen:ready'`(재배치·이동 배치마다 다시 대기). 그 전엔 배치 직후부터 치유했고 가득 찬 동료에게도 쿨다운을
-  썼다 → `chess_char_6_14-lumen.js`. 골든 `roster-017`의 应急处理 9 → 8. 테스트 `kits_t6.test.js` 「流明 应急处理」.
+  썼다 → `op-lumen.js`. 골든 `roster-017`의 应急处理 9 → 8. 테스트 `kits_t6.test.js` 「流明 应急处理」.
 - **오퍼레이터 공격 형태 — 스킬 모드의 공격 능력대로** (2026-11-03, 공식 클라 charpack `Modes/<모드>/Body/Attack`·`Body/Combat`):
   - **사리아(塞雷娅) S3 칼슘화(钙质化) 중 적 공격 없음**: S3 모드의 공격 능력은 하나뿐이고 그것이 치료 펄스다 — `Modes/S3/Body/Attack/Trigger._targetSide` 1(아군),
     대상 수 제한 없음(`_limitTargetNum` 0), `_timeMode` 2·`_cooldown` 1초, 명중 `common_heal_hit_01`. 첫 치료는 시작 1초 뒤다(2026-11-07, 공식 클라에서 확인): 모드 전환으로 붙은 공격 능력은 바로 준비되고(`Ability.DoAttach`), 클립이 없으니 `_waitForAttackEvent`가 공격 시간 1초를 다 기다린다(`_preDelay` 0.533은 안 쓴다). `Body/Combat`도 없다. 그래서 S3 동안 그녀는 막은 적도 치지
-    않고, 범위 아군 치료(`attack@heal_scale` × 공격력, 1초마다)와 적 석회화(받는 마법 피해·이동 속도)만 한다 → `chess_char_5_11-demkni.js` S3 `attack: { noAttack: true }`.
+    않고, 범위 아군 치료(`attack@heal_scale` × 공격력, 1초마다)와 적 석회화(받는 마법 피해·이동 속도)만 한다 → `op-demkni.js` S3 `attack: { noAttack: true }`.
     그 전엔 S3 중에도 기본 모드 공격으로 적을 쳤다. 렌더는 S3 중 공격 클립을 원래 안 튼다(render.md 「스킬 중 공격 클립」). 펄스의 첫 치료 시점은 그대로 시작 1초 뒤다(위).
     테스트 `test/content/attack-forms.test.js`.
   - **티피(蒂比) 일반 공격은 원거리**: 모든 모드의 공격이 투사체를 쏜다(`Modes/Default|S1|S2/Body/Attack` `_projectileKey` `projectile_chr_tippi`·`_s1`·`_s2`,
@@ -1682,7 +1682,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   0으로 한다. 루트의 `_retainedBuffsWhenDead`가 복사 표시(`mlyss_wtrman_melee[mark]`·`range[mark]`), 훔친 공격력·방어력(`steal_attr_self[atk]`·`[def]`),
   분열 횟수(`mlyss_wtrman_t_2[range_cnt]`)를 남긴다. Recharge의 `mlyss_wtrman_t_1[trigger]`가 재능 `interval`(정예 단계별 30·28·25초) 뒤 `mlyss_wtrman_switch_melee`·
   `_range`(복사 전이면 `mlyss_wtrman_switch`)를 시전하고, 그 `_preDelay` 1초 뒤 부활 버프(`RallyPointReborn`, `hp_ratio` 1)가 복사한 모드로 되돌린다. 분열
-  복제는 같은 `overrideKey`에 우선순위가 높은 `mlyss_wtrman_summon[override]`가 `[listener]`를 덮어 그대로 쓰러진다. → 키트(`chess_char_6_11-mlyss.js`)는
+  복제는 같은 `overrideKey`에 우선순위가 높은 `mlyss_wtrman_summon[override]`가 `[listener]`를 덮어 그대로 쓰러진다. → 키트(`op-mlyss.js`)는
   쓰러진 유동체를 지우지 않고(`alive` 거짓·`removed` 거짓, 칸은 `Battle.isReservedTile`이 잡음) `interval` + 1초 뒤 그 칸에 체력 가득으로 다시 세운다 — 복사·
   훔친 값·분열 횟수 그대로, SP 0. 그녀가 서 있든 아니든 같다(타이머는 토큰 쪽 버프). 그동안 그녀가 다시 배치되면 쓰러진 유동체가 그대로 그녀의 지원군이다
   (`tokens.js ensureReinforcement`, 엔진의 일반 지원군도 만들지 않음 — `professions.js installTactician`은 `removed`가 아닌 지원군을 그녀의 것으로 본다). 전에는
@@ -2238,7 +2238,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - 재발 방지: 원인 제거 — `skill_cast.py clears_sp`가 프리팹에서 읽음; 키트의 충전 판정은 `test/sim/charge-sp-clear.test.js`.
 
 ### 다른 시즌 기물의 키트 스킬 (2026-12-02, 관리자 제보)
-- **규칙**: 키트의 스킬 사양은 스킬 id로만 찾는다 — 기물 키트(`kits/ops/chess_char_*.js`)도 기본 스킬 사양을 `skills[그 스킬 id]`에
+- **규칙**: 키트의 스킬 사양은 스킬 id로만 찾는다 — 맹약 기물 오퍼레이터의 키트(`kits/ops/op-*.js`)도 기본 스킬 사양을 `skills[그 스킬 id]`에
   두고, 어느 시즌에서든 그 스킬에만 쓴다. 같은 오퍼레이터의 스킬 로직은 시즌마다 같다(관리자 제보 「기물의 스킬 로직은 어느
   시즌에서든지 동일해야」). 어느 스킬이 기본인지는 시즌 정보(자료의 기물), 스킬 사양은 오퍼레이터 정보다(관리자 결정 2026-12-02).
 - **구현**: `content/index.js selectSkillSpec`은 `kit.skills[고른 스킬 id]`, 없으면 범용 사양. 키트의 `skill` 칸(「지금 기물의 기본
@@ -2253,7 +2253,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **키트는 오퍼레이터당 하나 — 숨은 쌍둥이 넷을 합침 (2026-12-02, 관리자 결정 2026-12-02)**: 와파린(char_171_bldsk)·시빌라이트 에테르나
   (char_4134_cetsyr)·정예 가비알(char_1026_gvial2)·예라그(char_4013_kjera)는 맹약의 숨은 기물(지난 반기 기물 `chess_char_5_04`·`5_09`·
   `5_18`·`4_03`)마다 키트 파일이 따로 있었다. 그 파일을 지우고 보이는 기물의 키트(`4_26`·`4_25`·`4_23`·`3_20`) 하나로 모두 싸운다 —
-  숨은 기물은 `kits/index.js kitKeyOfChar`로 그 오퍼레이터의 키트를 찾는다. 두 벌이 달랐던 곳은 하나씩 정했다.
+  숨은 기물도 같은 charId 키로 그 오퍼레이터의 키트를 찾는다(`content/index.js kitOf`). 두 벌이 달랐던 곳은 하나씩 정했다.
   - 와파린 S1 「긴급 붕대」의 더 회복: 따로인 치료(공식 버프 템플릿 `bldsk_s_1`의 `ON_BUFF_START` → `HealViaMaxHpRatio`) — 보이는 키트.
     재능의 「범위 안에서 쓰러진 적」은 몸이 사거리에 닿는지(공식 `BldskTalent_1`이 `PhysicsRange.CheckTargetIn`을 부름) — 보이는 키트.
   - 시빌라이트 에테르나 재능 「지난 날의 먼지」 미진: 그녀 둘레를 도는 미진 셋이 지나가며 닿는 오퍼레이터에게 붙는다(PRTS 备注: 고르게
@@ -2642,7 +2642,7 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
 ### 忍冬 追凶은 첫 타에도 추가 피해 (upstream `b87fcb3a`)
 - 문제: 忍冬(오퍼레이터) 재능 追凶이 적마다 첫 피해 순간을 기록만 하고 돌아가 첫 타에는 법술 추가 피해가 없었다.
 - 근거: PRTS 忍冬 재능 备注(첫 피해도 추가 피해를 받음). 수치는 생성된 재능 블랙보드(`atk_scale` 0.3, `interval` 10) 그대로.
-- 동작(upstream 그대로): `kits/ops/chess_char_3_18-vulpis.js` — 첫 피해에 시각을 기록하고 같은 순간 추가 피해까지 준다. 10초 창은 그 첫 피해부터 고정
+- 동작(upstream 그대로): `kits/ops/op-vulpis.js` — 첫 피해에 시각을 기록하고 같은 순간 추가 피해까지 준다. 10초 창은 그 첫 피해부터 고정
   (다시 맞아도 늘지 않음), `vulpisHunt`·`addition` 태그와 재진입 가드는 그대로.
 - 테스트 `test/content/vulpis-first-hit.test.js`(upstream 그대로: 두 형태·모듈·스킬 전부의 첫 타, 적별 창), `test/content/kits_t3.test.js`(频次형 적: 모든 공격에
   추가 1회). golden: roster-007·009·026·039, bond-soloShip-low·bond-yanShip-low, matches coop2-NORMAL-3·coop3-ABYSS-5·coop4-ABYSS-7·
@@ -2651,7 +2651,7 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
 ### 风丸 <替身> 상태는 공중 적도 친다 (upstream `e54ac351` 중 风丸 부분)
 - 문제: 风丸(오퍼레이터) 특성 <替身> 상태에서도 근접 프로필의 `canHitFly` false 그대로라 사거리 안 비행 적을 무시했다.
 - 근거: PRTS 风丸 특성 备注 「<替身>状态下可对空，由技能产生的召唤物不可对空」. 归溟幽灵鲨의 替身은 평타가 없다(`dollNoAttack`, 그대로).
-- 동작(upstream 그대로): 키트 `chess_char_2_11-kazema.js`의 `trait: { dollHitsFly: true }`, `targeting.js canTargetEnemy`가 그 플래그 + `unit.trait.doll`(替身
+- 동작(upstream 그대로): 키트 `op-kazema.js`의 `trait: { dollHitsFly: true }`, `targeting.js canTargetEnemy`가 그 플래그 + `unit.trait.doll`(替身
   상태)일 때 비행 적을 대상으로 둔다. 본체와 S2가 소환한 替身(자기 프로필을 가진 소환물)은 여전히 못 친다. upstream 같은 커밋의 보상 제안 유지 부분은 받지 않음
   (보류 — 관리자 결정 2026-10-17).
 - 테스트 `test/content/kits_t1t2.test.js` 「2_11 风丸: the trait's <替身> hits air units …」(upstream 그대로). golden 변화 없음(风丸 替身이 비행 적을 만나는 판이 없음).
@@ -2815,7 +2815,7 @@ AUTO 스킬은 스킬 시작(`[trig]`) 경로뿐이었다. 瑕光 S1(`skchr_blem
 제보: 이격 블레이즈(烛煌, `chess_char_5_03`)가 재능 绝处重燃으로 쓰러져 있는 동안(공격 불가) S3가 발동한다.
 - **원인**: 쓰러짐 버프 `blaze2:downed`가 `disarm`만 걸었다. `disarm`은 평타 루프(`ai.js updateAlly`)만 막고, 스킬은 그 밖에서 켜진다 — MANUAL S3는
   자동 조작(`Skill.autoTrigger`, rangeId 4-11 칸에 적만 있으면 됨), S2도 같은 길. 쓰러진 채 S3가 켜지면 초당 3% 체력 손실이 3% 재생과 상쇄돼 일어나지 못했다.
-- **변경**: 쓰러짐 버프에 `silence`를 더함(`server/sim/content/kits/ops/chess_char_5_03-blaze2.js`) — 傀儡师 <替身>(`professions.js`, 「不进行普通攻击」)과 같은 꼴.
+- **변경**: 쓰러짐 버프에 `silence`를 더함(`server/sim/content/kits/ops/op-blaze2.js`) — 傀儡师 <替身>(`professions.js`, 「不进行普通攻击」)과 같은 꼴.
   쓰러지는 순간 켜져 있던 스킬은 예전처럼 끝냄. SP는 계속 참(PRTS 재능 문구에 SP 언급 없음) **[ASSUMED]**. 화면은 그대로(버프 플래그는 상태 아이콘에 안 실림 — `snapshot.js flagsOf`, `protocol.js`의 `silenced`는 적 카드만).
 - 테스트 `test/sim/blaze2-downed-skill.test.js`(S1–S3: 쓰러진 동안 SP를 채워도 시전·공격 없음, 일어난 뒤 다시 시전; 고치기 전 S2·S3 실패).
   golden: roster-013(烛煌이 일어나 싸움). hidden-boss_9-solo는 「假想敌：铳 【最终之罚】 돌진 속도·추적」 수정 뒤의 판에서는 바뀌지 않음.
@@ -2825,7 +2825,7 @@ AUTO 스킬은 스킬 시작(`[trig]`) 경로뿐이었다. 瑕光 S1(`skchr_blem
 - **공식**(EN 버프 템플릿 `vigil_s_2` → 늑대 무리에 `vigil_wolf_s_2`): 회복(`HealViaMaxHpRatio`, `_ignoreHealFree`)과 `vigil_token_heal`은 늑대의 Attack 능력의
   ON_ABILITY_CAST_ON_TARGET — 선물을 받은 다음 물기(타격) 때다. 그때 `[mark_finish]`를 만들어 그 능력이 끝나면(ON_ABILITY_FINISH) 선물이 끝난다. 토큰
   Attack은 대상 하나에 한 번 시전하므로(`_additionalTimes` 없음 — 추가 늑대의 물기는 `vigil_wolf_t_1_enhance[damage]` 추가 피해) 회복도 한 번.
-- **변경**: 시전 때 하던 회복을 선물을 쓰는 그 공격의 타격으로 옮김(`chess_char_3_19-vigil.js installGift`의 `beforeAttack` — 선물에 `hr`). 전술점 형태의 무리는
+- **변경**: 시전 때 하던 회복을 선물을 쓰는 그 공격의 타격으로 옮김(`op-vigil.js installGift`의 `beforeAttack` — 선물에 `hr`). 전술점 형태의 무리는
   돌아와 문 때 회복. DP·×atk_scale·처치 DP는 그대로.
 - 테스트 `test/content/kits_alt_t3.test.js`(시전 때 회복 없음, 첫 물기에 hp_ratio, 둘째 물기엔 없음). golden: roster-039·040(선물 물기 전에 판이 끝나
   회복이 사라짐; 승패 그대로), 그 밖은 같은 날의 새 표시 이벤트 'wolfCount'·'wolfTacEnd' 수만(rules/fx.md 「伺夜 늑대 무리」).
@@ -2876,7 +2876,7 @@ AUTO 스킬은 스킬 시작(`[trig]`) 경로뿐이었다. 瑕光 S1(`skchr_blem
   `_DoCastInternal`이 공격 차례를 시작할 때 `_abilityConfigs`를 [0]부터 `AbilityConfigs.TryCastToTarget`해 처음 성공한 하나만
   시전. [0] `HealAlly`(트리거 `_checkType` 1 = 둘 다: 버프 `swire2_can_use_gold` + 선택기 x-4 아군 HP ≤ 0.7 한 명, `_animKey "Skill_1"`,
   `_waitForAttackEvent` 1 = OnAttack 때 치유, `_faceToTarget`), [1] `Attack`. → 동전과 다친 아군이 있으면 그 차례 전체가 치유이고 적은 안 맞는다.
-- 구현(`kits/ops/chess_char_3_04-swire2.js installS1`): 치유가 시전 중이거나 줄 수 있으면 `canAttack`이 공격을 막고, 공격이 준비되면(`atkCd` 0) 'tick'
+- 구현(`kits/ops/op-swire2.js installS1`): 치유가 시전 중이거나 줄 수 있으면 `canAttack`이 공격을 막고, 공격이 준비되면(`atkCd` 0) 'tick'
   훅이 시전 — 공격 간격을 쓰고(`atkCd`), 시전 대상 쪽으로 'face', fx 'swire2Heal' `{ signal: 'healAlly', t }`(렌더 `Skill_1` 한 번, rules/render.md
   「스킬 중 공격 클립」), 그녀의 평타 타격 시각(`ai.js attackTiming` — `Skill_1`과 `Attack`은 길이 1 s·OnAttack 0.2 s가 같음)에 동전을 쓰고 치유
   (시전 대상, 그때 대상이 아니면 다시 고름). 시전 중 기절·빙결·무장 해제면 취소, 동전 유지 [ASSUMED: 능력 중단 때 `_runActionOnEvent` 동작을 안 탐].
@@ -2912,7 +2912,7 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
 
 ### 凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至는 공중 적도 친다 (upstream PR #749 일부)
 
-- 규칙: S3 동안 공격이 공중 적을 고르고, 같은 줄 추가 대상도 공중 적을 넣는다(`kits/ops/chess_char_5_14-svash2.js` 스킬 `targeting.canHitFly`,
+- 규칙: S3 동안 공격이 공중 적을 고르고, 같은 줄 추가 대상도 공중 적을 넣는다(`kits/ops/op-svash2.js` 스킬 `targeting.canHitFly`,
   `beforeAttack`의 줄 대상 프로필). 전에는 발동만 됐다 — 스킬 범위 발동은 이미 공중 적을 센다(`skills.js` `TRIGGER_PROFILE`) — 공중 적만 있으면 켜진 채
   아무도 못 쳤다.
 - 근거: PRTS 凛御银灰 S3 备注 「可对空」. upstream PR #749의 트리거 범위 부분은 우리 「스킬 범위 발동」(위)과 겹쳐 안 받음.
@@ -2921,7 +2921,7 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
 ### 琳琅诗怀雅(스와이어 디 엘리건트 위트) S3 千金一掷는 닫히지 않는다 (관리자 결정 2026-10-22, upstream `4d11e97d`)
 
 - 규칙: S3는 켜지면 그녀가 필드를 떠날 때까지 켜져 있다 — 이중 타격, 처치·특성 지불 금화(상한 10)는 그대로, 금화는 상한에서 멈춘다. 닫힐 때의 금화 사격
-  (앞 2-4 범위와 막은 적에게 금화마다 물리 피해 + 작은 밀치기)은 판에서 나오지 않는다(`kits/ops/chess_char_3_04-swire2.js` S3 = `toggle` + `hits: 2`).
+  (앞 2-4 범위와 막은 적에게 금화마다 물리 피해 + 작은 밀치기)은 판에서 나오지 않는다(`kits/ops/op-swire2.js` S3 = `toggle` + `hits: 2`).
 - 전에는 포크 전 upstream 관리자 결정(2026-10-04)을 물려받아 금화가 상한이고 스킬 공격 범위에 지상 적이 있으면 스스로 닫고 쐈다. 우리 관리자 결정이 아니었고,
   upstream도 플레이어 요청으로 철회했다.
 - 근거: PRTS 卫戍协议/帮助 技能操作 「通常不会自动关闭技能」, 스킬 글은 「主动关闭」 때만 금화를 쓴다 — 이 모드에는 손으로 닫는 조작이 없다.
@@ -2954,7 +2954,7 @@ upstream master `c9d804f4`·dev `06a92237` → master `f07b8965`·dev `71b2363f`
 
 ### 호시구마의 「전술 장갑」은 종류·출처를 가리지 않고 막는다 (upstream `741428e3`)
 
-- 규칙: 호시구마(오퍼레이터)의 25 % 대미지 무효화가 모든 피해 한 번 — 트루 대미지, 무출처, 적이 아닌 출처 포함 — 에 걸린다(`kits/ops/chess_char_4_17-hsguma.js`).
+- 규칙: 호시구마(오퍼레이터)의 25 % 대미지 무효화가 모든 피해 한 번 — 트루 대미지, 무출처, 적이 아닌 출처 포함 — 에 걸린다(`kits/ops/op-hsguma.js`).
   원소 게이지 채움(`element`)은 피해가 아니라 막지 않는다. 전에는 적이 낸 물리·마법만 막았다.
 - 근거: 공식 `hsguma_e_002_t` BlockDamage `_filterDamageType` false. `docs/SIM.md` 원소 절의 무효화 문장도 고침.
 - 테스트 `test/content/kits_alt_t4.test.js` 「星熊 战术装甲」.
@@ -2962,7 +2962,7 @@ upstream master `c9d804f4`·dev `06a92237` → master `f07b8965`·dev `71b2363f`
 ### 틴맨 연금 장판의 피해는 무출처이고 회피할 수 있다 (upstream `aa74f76a`)
 
 - 규칙: 틴맨(오퍼레이터) S1·S2 연금 장판의 초당 마법 피해는 `sourceless`(무출처)다. 그녀의 피해 증가 배율·관통이 안 붙고, 훅은 출처 없이 보며, 처치·통계는 `credit`으로 그녀에게
-  간다. 회피 판정도 거친다(`canDodge: false`를 뺌). 재능 「쇠락의 영혼」 배율은 대상 쪽 훅이라 그대로 붙는다(`kits/ops/chess_char_2_19-tinman.js`).
+  간다. 회피 판정도 거친다(`canDodge: false`를 뺌). 재능 「쇠락의 영혼」 배율은 대상 쪽 훅이라 그대로 붙는다(`kits/ops/op-tinman.js`).
   `'dmg'` 이벤트의 공격자 칸(6번째)은 무출처면 null이지만, 이 피해만은 `showSource`로 그녀의 id를 남긴다. 클라가 장판의 틱 소리(`tinman_s_2[audio]`)를 그녀에게
   묶어 내기 때문이다(`damage.js attackerId`). 빼면 실제 판에서 틱 소리가 사라진다(`test/audio-skill-hit-signals.test.js` 실제 매치 경로).
 - 근거: 공식 `tinman_s_1`·`tinman_s_2`의 무출처 마법 피해 노드, `_ignoreCancelReasonMask` NONE. 처치 귀속은 우리 엔진의 무출처가 이미 출처를 `credit`으로 남겨 깨지지 않는다.
@@ -2971,7 +2971,7 @@ upstream master `c9d804f4`·dev `06a92237` → master `f07b8965`·dev `71b2363f`
 ### 치우바이의 「빈틈 포착」은 맞힌 0.1초 뒤에 본다 (upstream `aa74f76a`)
 
 - 규칙: 치우바이(오퍼레이터)의 공격이 맞으면 「낙화」(모듈 첫 타 3초 속박 또는 확률 속박)를 먼저 걸고, 「빈틈 포착」의 정지·속박 확인과 추가 마법 피해는 0.1초 뒤(`battle.after`)에
-  한다. 그래서 같은 타격의 「낙화」 속박도 「빈틈 포착」을 부른다. 공격력은 그때 값(`kits/ops/chess_char_6_15-qiubai.js`).
+  한다. 그래서 같은 타격의 「낙화」 속박도 「빈틈 포착」을 부른다. 공격력은 그때 값(`kits/ops/op-qiubai.js`).
 - 근거: 공식 `qiubai_t_1`(모듈 `qiubai_e_002_t`) — 피해 계산 때 대상에 0.1초 버프를 걸고, 그 버프가 끝날 때 상태를 확인해 마법 피해를 준다.
 - 그대로 둔 것: 「빈틈 포착」을 부르는 것은 일반 공격 타격(`afterHit`)뿐이다. upstream은 모든 피해 계산으로 넓혔지만 그것은 상해 판정 커널(보류) 쪽이다.
 - 테스트 `test/content/kits_alt_t6.test.js` 「仇白 入隙 checks 0.1 s after the hit」.
@@ -2997,7 +2997,7 @@ hidden-boss_10-pair·unite-2·unite-3-wide, matches coop2-NORMAL-3·coop8-HARD-3
   그것만으로 적을 쓰러뜨리면 원래 피해는 들어가지 않는다(`server/sim/content/items/effects/bond.js`). 붙은 드론처럼 부가 피해로 치는 공격분에는 붙지 않는다.
   전에는 `damaged` 뒤에 공격력 × 30 %를 그 오퍼레이터 출처로 모든 피해(아이템 효과 피해만 빼고)에 붙였다.
 - 무에나(오퍼레이터) 스킬의 「자기 일반 공격(과 그 공격에 딸린 피해)으로 쓰러뜨림」은 공격이 맞은 대상을 `hit` 때도 잡는다. 랜스 피해가 먼저 쓰러뜨려도 그의
-  처치로 센다(`kits/ops/chess_char_5_19-mlynar.js ownKills`).
+  처치로 센다(`kits/ops/op-mlynar.js ownKills`).
 - 근거: PRTS 맹약 기록(하) 장비 데이터베이스의 페가수스의 랜스 비고 — 「仅在造成非附加伤害时额外造成无来源真伤附加伤害」, 「额外造成的伤害基于原伤害计算攻击倍率后、计算单位防御力/法术抗性以及
   所有伤判效果前的伤害数值，且先于原伤害处理完毕」. 공식 표의 값 키는 `act2autochess_equip_acarm117_global_buff` `atk_scale` 0.3.
   원래 피해가 회피돼도 추가 피해는 들어간다 — 템플릿 거르기에 `_filterModifierCancelled`가 없음(위 「act2 맹약·장비 템플릿 대조」, 2026-10-31).
@@ -3066,7 +3066,7 @@ hidden-boss_10-pair·unite-2·unite-3-wide, matches coop2-NORMAL-3·coop8-HARD-3
   스킬 문구에도 공격을 멈춘다는 말이 없다.
 - **원인**: S3 스펙이 `attack: { noAttack: true }`로 스킬 내내 본체 공격을 껐다(0.1.2 「드론이 전부 나가 있으니 본체 공격 없음」 추론, 0.2.0 item 46에서
   「버그 아님」으로 고정).
-- **변경**(`server/sim/content/kits/ops/chess_char_6_18-whitw2.js` S3): `attack: { funnelMul: null, hits: 1 }` — S3 동안 본체 1.0배 법술 `isAttack` 한 방만,
+- **변경**(`server/sim/content/kits/ops/op-whitw2.js` S3): `attack: { funnelMul: null, hits: 1 }` — S3 동안 본체 1.0배 법술 `isAttack` 한 방만,
   부유 유닛 추가 피해 없음(头狼 3단계의 `hits` +1도 이 공격엔 없음). 사거리·타이밍은 S3 모드 데이터 그대로(`attackAnim.skills[2]` `Skill_3_Loop`, `shot.skills[2]`).
   드론 비행·공격·장판은 그대로. 공격 덮어쓰기라 그 피해는 `isSkill`(S2와 같은 꼴; 이 키트에 `isSkill`을 읽는 곳 없음).
 - 테스트 `test/sim/feedback2-whitw2-yu.test.js`(S3 ③: 본체 ATK×1.0 법술 한 방/공격, `funnel` 추가 피해 없음, 缴械면 멈춤; 드론 재등장 검사는 본체를 缴械로 묶음),
@@ -3265,7 +3265,7 @@ hidden-boss_10-pair·unite-2·unite-3-wide, matches coop2-NORMAL-3·coop8-HARD-3
 
 ### 「화력 무전」 폭격은 한 번 소모에 한 라운드, 소모자의 자기 범위에서 대상 하나 (upstream `706a35a0`, `6898da6e`, `d962a1de`)
 
-- 규칙: 엑시아 더 뉴 커버넌트(오퍼레이터, `char_1041_angel2`)의 재능 「화력 무전」(`kits/ops/chess_char_6_13-angel2.js`). 아군이 탄약을 쓸 때마다(`ammoUsed`) 회복과 확률 판정을
+- 규칙: 엑시아 더 뉴 커버넌트(오퍼레이터, `char_1041_angel2`)의 재능 「화력 무전」(`kits/ops/op-angel2.js`). 아군이 탄약을 쓸 때마다(`ammoUsed`) 회복과 확률 판정을
   한 발씩 하고, **같은 틱에 한 소모자가 쓴 탄약은 한 라운드**다. 라운드의 대상은 처음 성공할 때 한 번만, 그녀의 기본 색적(`sortEnemyTargets`를 그녀 기준으로)으로
   소모자의 **지금 공격 범위의 격자** 안의 적 중에서 고른다: 소모자 자신의 격자(`u.rangeGrid`; 모듈이나 키트가 격자 자체를 바꾼 것(`tier4 applyModuleRange`)도 포함),
   소모자가 자기 범위를 가진 스킬을 켜고 있으면 그 스킬의 격자(`targeting.rangeGrid`; 대상만 고르는 `showOwnRange` 스킬은 제외). 사거리 증감은 0 — 일시 증감도,
@@ -3346,7 +3346,7 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
 ### 울피아누스 S3의 【이동】은 반드시 일어난다 — 제자리 【이동】 (upstream `fbc83fd7`, upstream #903)
 
 - 규칙: 닻이 자기 칸에 떨어지거나(저지 중), 떨어진 칸과 그 **한 칸 앞(그에게 가까운 쪽)**이 모두 배치할 수 없으면, 닻이 멈출 때(아래 이동 때) **제자리 【이동】**을 한다: 그 칸에 다시 배치(게이지 비움, 배치 효과 다시,
-  막던 적을 놓았다가 다시 막음), 클립 `Skill_3_ReStart_B`(`deploy` 이벤트의 `here`), 표식 「从不混淆的方向」 없음(`chess_char_5_05-ulpia.js move`). 스킬이 끝나면
+  막던 적을 놓았다가 다시 막음), 클립 `Skill_3_ReStart_B`(`deploy` 이벤트의 `here`), 표식 「从不混淆的方向」 없음(`op-ulpia.js move`). 스킬이 끝나면
   **【반환】도 제자리에서** 한다(SP 비움, 배치 효과 다시, 클립 `back`). 전에는 둘 다 아무것도 안 했고, 자기 칸일 때만 닻을 던질 때 화면 클립을 다시 틀었다(`redeploy` fx — 뷰의 그 길은 지움).
   2026-11-17까지는 두 번째 칸을 떨어진 칸의 **한 칸 너머**로 봤고, 제자리 【이동】 뒤에는 【반환】이 없었다.
 - 근거: PRTS 울피아누스 S3 비고 ③ 「船锚落点可部署地块>船锚落点后一格处可部署地块>自身所在地块」, 「该判断最终仍可选择自身所在地块…该【移动】也将必定执行」, 「若目标地块不为当前地块，
@@ -3374,7 +3374,7 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
   `_useRealBornTimeFromAnim`인 프리팹(울피아누스·벨로네)만 그 클립 길이, 나머지는 1초. 엔진은 `Battle.moveRedeploy`의 `born`(`true` = 1초, 초 = 클립)으로 준다.
   - Mon3tr S3: 이동 = `monstr_s_3_buff[respawn]`, 【반환】 = `RespawnEnd`의 `RespawnCharacter` — 둘 다 1초(이동은 `monstr_s_3[route]`가 모드 4 `S3_Reborn`, 반환은 모드 3의 `Born` → `Skill_3_Back`).
   - 벨로네 S3: 【이동】마다(`FlyToTarget`·`FlyToTargetSecond`) `demetr_s3_t[born_sync]`가 모드 3 `S3_Resapwn` → `Born` = `Skill_3_ReStart_End` **0.3초**, 【반환】은 모드 4 `S3_Restore` → `Skill_3_Back` **0.5초**
-    (`op-demetr.js MOVE_BORN`·`BACK_BORN`; 울피아누스는 `chess_char_5_05-ulpia.js MOVE_BORN` 1·`BACK_BORN` 0.833 — 시험이 data/assets.json 클립 길이와 맞춰 봄).
+    (`op-demetr.js MOVE_BORN`·`BACK_BORN`; 울피아누스는 `op-ulpia.js MOVE_BORN` 1·`BACK_BORN` 0.833 — 시험이 data/assets.json 클립 길이와 맞춰 봄).
   - 첸 더 던스트릭 S2: 베기가 끝나면 `chen3_s2[try_resapwn]`의 투사체가 멈출 때 `RespawnCharacter` — 대상이 살아 있으면 그 칸, 대상이 쓰러졌으면(`_respawnInSameTile`) 또는 그 칸이 거절되면
     (`_canRespawnInPlace`·`_forceRespawnInPlace`) **제자리에서** 다시 배치된다. `chen3_s2_t[hp_ratio_sync]`가 모드 2 `S2Respawn`(`Born` → `Start_2`)로, 1초. 전에는 옮길 칸이 없으면 아무 일도
     없었다(배치 효과 없음·등장 상태 없음).
@@ -3662,7 +3662,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 
 묶음 B 다음, §11에 있던 것 가운데 둘. 모두 공식 클라에서 확인(버프 템플릿·스킬 프리팹·자동 조작·능력 코드).
 
-- **C1 텍사스 디 오메르토사(`char_1028_texas2`) 재능 「텍사스 전통」(德克萨斯传统) 재시전** (`chess_char_4_16-texas2.js`): 배치마다 첫 처치에서
+- **C1 텍사스 디 오메르토사(`char_1028_texas2`) 재능 「텍사스 전통」(德克萨斯传统) 재시전** (`op-texas2.js`): 배치마다 첫 처치에서
   `texas2_recast_already`(배치당 한 번)와 검사 버프 `texas2_t_1[recast_after_born]`(INFINITY, 0.03 s 간격)이 생긴다. 검사 버프는 첫 트리거(처치 순간이 아니라
   그 버프의 첫 틱, `Buff.OnTick`)에서 `AlwaysNext`로 **늘 끝나고**, 그때 주인에게 `texas2_recast_not_valid`가 없을 때만 스킬을 재시전 대기로 둔다
   (`SetMultiAppearSkillPendingToCast`). 금지 버프는 S2 `Damage`·S3 `AppearSwordRain` 능력이 시전 동안 붙인다(`BuffDuringCasting`, `OnCastFinish`에 끝 표시 →
@@ -3690,7 +3690,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - **우타게(宴, `char_337_utage`) S2 「낙지참·파문」(落地斩·破门) `respawn_time 1`**: 스킬 프리팹의 상시 버프 `utage_s_2[respawn]`은 속성 수정 하나 —
   `RESPAWN_TIME`, 식 칸 `FINAL_SCALER`, 값은 블랙보드에서(`loadFromBlackboard`: 블랙보드[속성 이름] = `respawn_time`). 최종 배율 × 1이라 재배치 시간은
   그대로다(본편 skill_table도 10레벨 모두 1, 설명에 재배치 문구 없음). 그래서 키트에 넣지 않는다 — 구현 없음이 공식과 같다. 코드 변경 없음.
-- **티피(蒂比, `char_4191_tippi`) 재능 「촬영장 업무 지침」(片场工作指南)** (`chess_char_2_13-tippi.js`): 공식 그래프 `tippi_t` / `tippi_t[timer]` /
+- **티피(蒂比, `char_4191_tippi`) 재능 「촬영장 업무 지침」(片场工作指南)** (`op-tippi.js`): 공식 그래프 `tippi_t` / `tippi_t[timer]` /
   `tippi_t[evade]`대로.
   - `tippi_t`가 버프 시작(배치)에 타이머를 만든다. 타이머는 1초마다 `tippi_t[stack]` +1, `stack_time` 이상이면 `tippi_t[evade]`(이펙트 `tippi_buff_01`)를
     만들고 스택·자기를 끝낸다 → **배치 뒤 `stack_time` 초에 준비**(전: 배치 즉시 준비).
@@ -3840,7 +3840,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 위치 이동: 공식 `ForceSetToTilePosition`은 옮길 유닛이 `isGiantBoss`면 옮기지 않는다(공식 클라에서 확인). 이 노드를 쓰는 위 S2(`yu_s_2[try_tp]`)와 슈 S3 표식(`shu_s_3[enemy][mark]`)이 그렇고, 키트 셋이 같은 필드(`def.giantBoss`)로 판정한다 — 위 `teleportEnemy`, 슈 `putBack`, 클레멘티아 S2 운반(`cannotCarry`). 그전에는 셋 다 자박(`selfBound`)만 보아, 속박으로만 묶인 가상적: 기계(`kitMachine`의 `bind`)가 위 S2에 끌려왔다. 클레멘티아 S2(`clemnt_s2[projectile_hit]`)는 CN에만 있는 `ForceSetToProjectilePosition`이라 거대 보스 검사를 읽지 못했다 [추정·CN: 같은 판정으로 둠 — 지금 거대 보스는 자박인 관 말고 모두 무게 9 이상이라 운반 상한 8에 이미 걸림]. 밀기·끌기(`battle/displacement.js`)는 따로 보스·`noDisplace`·정적 강체를 빼므로 그대로.
   - 재발 방지: 원인 제거 — `enemy_bindings.py`가 프리팹 뿌리에서 읽음(모든 적의 뿌리 상자 `hitBox`; 생성기는 상자 없는 거대 보스에서 멈춤). 키트 판정은 `test/sim/giant-boss-teleport.test.js`(두 시즌의 거대 보스 기록 전부 × 위 S2·클레멘티아 운반, 실제 기계 키트와 위 S2, `giantBoss`를 단 걷는 적과 슈 표식 — 고치기 전 넷 다 실패를 봄).
 - **적마다 다른 충돌체 반지름**(2026-11-20, 공식 클라에서 확인): 보통 적의 몸은 프리팹 뿌리의 CircleCollider2D이고 그 반지름이 범위가 그 적을 잡는 폭이다 — 대부분 0.1(`constants.js ENEMY_COLLIDER_RADIUS`, 위 「적 충돌 반경 0.1」)이지만 영혼의 소용돌이(魂灵涡流 `enemy_1428_lrsoul`, 규정)는 0.25다(EN·CN 프리팹 같음, 오프셋 0, 뿌리 크기 1). 그래서 범위 칸 경계 밖 0.25 안이면 평타·스킬 범위에 들고(색인 `_eb`가 그 칸에도 올림), 충돌 반경 효과(`foesInColliderRadius`)는 반경 + 0.25까지 잡는다. 그전에는 모든 점 적을 0.1로 쟀다. 저지·스플래시(중점)·칸 규칙(점)은 그대로.
-  - 코드: `tools/local-extract/enemy_bindings.py read_root_colliders`가 모든 적 프리팹 뿌리의 원 반지름(`hitRadius`)과 상자(`hitBox`)를 읽고(뿌리 `m_LocalScale` 곱함), `tools/build-data.mjs enemyGiantBoss`가 0.1이 아닌 반지름만 enemies.json `hitRadius`로 낸다. 생성기는 뿌리 충돌체가 없는 적, 상자와 원이 같이 있는 적, 중심에서 벗어난 원(`hitRadiusOff`)에서 멈춘다 — `body.js`는 중심 원 하나나 상자 하나만 안다. 시뮬은 나올 때 `e.colR`(`battle/spawns.js`)로 두고 `body.js colliderRadius`가 `colliderKeys`·`bodyInRange`, 색인(`battle/queries.js _indexEnemy`), `foesInColliderRadius`, 쏜즈 더 로드스타 키트의 구역(`chess_char_5_15-thorn2.js seaTargets`)에 준다. 아군 대상으로 등록된 유닛(스테인리스의 소환물)은 0.1 그대로.
+  - 코드: `tools/local-extract/enemy_bindings.py read_root_colliders`가 모든 적 프리팹 뿌리의 원 반지름(`hitRadius`)과 상자(`hitBox`)를 읽고(뿌리 `m_LocalScale` 곱함), `tools/build-data.mjs enemyGiantBoss`가 0.1이 아닌 반지름만 enemies.json `hitRadius`로 낸다. 생성기는 뿌리 충돌체가 없는 적, 상자와 원이 같이 있는 적, 중심에서 벗어난 원(`hitRadiusOff`)에서 멈춘다 — `body.js`는 중심 원 하나나 상자 하나만 안다. 시뮬은 나올 때 `e.colR`(`battle/spawns.js`)로 두고 `body.js colliderRadius`가 `colliderKeys`·`bodyInRange`, 색인(`battle/queries.js _indexEnemy`), `foesInColliderRadius`, 쏜즈 더 로드스타 키트의 구역(`op-thorn2.js seaTargets`)에 준다. 아군 대상으로 등록된 유닛(스테인리스의 소환물)은 0.1 그대로.
   - 재발 방지: 원인 제거 — `enemy_bindings.py`가 프리팹 뿌리에서 반지름을 읽음(생성기는 충돌체 없는 적에서 멈춤, 영혼의 소용돌이 반지름을 지워 멈추는 것 봄). 판정은 `test/seasons-act3-enemies.test.js` 「魂灵涡流: its prefab collider circle 0.25…」(두 시즌에서 0.1 아닌 원은 이것뿐, 범위 색인·`foesInColliderRadius` — `colR`을 0.1로 되돌리면 실패를 봄).
 - **가상적: 기계(假想敌：械) `enemy_9029_acfnc`(boss_11)·`_2`(boss_14 숨은 핵심)와 충격지계(冲击之械) `enemy_9027_acfnca`**(이름은 모두 공식 한국어 이름 없음, 비공식 풀이). 전장은 웨이브 `act3autochess_h07_08`(보스 (3,10), 가지 `acfnca`가 4행 8열·12열, 양변지계 가지 `left_acfncb`·`right_acfncb`). 키트 `bosses.js kitMachine`·`kitArmor`. 근거는 CN 프리팹(`battle/enm_pfb_36.ab` 11-08 판, 투사체 `battle/prefabs/[uc]projectiles.ab`)과 규정 표 `buff_template_data`의 `acfnc*`·`acfnca*` 템플릿:
   - 보스는 자기 자리에 묶인다(`CommonAbilities/Unmovable`: `UNMOVABLE` 束缚 + `BLOCK_FREE` + `UNBALANCE_IMMUNE`). 일반 공격은 전장 전체(표 사거리 −1)의 지상 오퍼레이터 하나(`HATRED_DES`, `_targetMotion` 1).

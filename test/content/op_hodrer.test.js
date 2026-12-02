@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { ACT3, realMatch } from '../helpers/seasonPieces.js';
-import { KITTED_CHARS, SEASON_KITS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { LOCAL_DIY_PICKS } from '../../shared/local-diy.js';
 
 const HOD = 'char_4088_hodrer';
@@ -59,8 +59,8 @@ const t1Of = (u) => u.def.raw.talents.find((t) => t.index === 1).bb;
 const ownPhys = (u) => t1Of(u).damage_scale ?? 1;
 
 test('赫德雷 in both 规程 forms: his kit (all three skills authored), the form\'s stats (+ the chosen module\'s), 1-1, blocks 2, melee physical ground-only hitting all he blocks; the pick kit serves the chess', () => {
-  assert.equal(OPERATOR_KITS[HOD], KITS[HOD]);
-  assert.ok(KITTED_CHARS.includes(HOD) && LOCAL_DIY_PICKS.includes(HOD) && !SEASON_KITS[HOD], 'his 自选 kit (a 盟约 pick) is the one 规程\'s chess plays');
+  assert.equal(typeof KITS[HOD], 'function');
+  assert.ok(KITTED_CHARS.includes(HOD) && LOCAL_DIY_PICKS.includes(HOD), 'his one kit (a 盟约 pick) is the one 规程\'s chess plays');
   for (const f of FORMS_ALL) {
     const [id, mod] = f;
     const rec = recOf(id), m = modIdOf(id, mod) ? modOf(modIdOf(id, mod)) : null;

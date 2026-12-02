@@ -9,27 +9,29 @@ operators, the self-select 6★ operators, contributions from GitHub issue #136 
 
 | path | what |
 |---|---|
-| `index.js` | the registry: `KIT_FILES` lists every kit file, grouped by tier, `STANDIN_KIT_FILES` the 补位 stand-in kits and `OPERATOR_KIT_FILES` the 自选 operator kits; `KITS` (base chess id → kit builder, then stand-in charId → kit builder, then operator charId → kit builder), `TIER_KITS` (one registry per tier group), `STANDIN_KITS`, `OPERATOR_KITS` and `KITTED_CHARS` (who a 自选 slot may field) are built from them |
-| `ops/<chessId>-<codename>.js` | one kit per file, with the helpers and constants only that kit uses |
+| `index.js` | the registry: `KIT_FILES` lists every operator kit file, `STANDIN_KIT_FILES` the 补位 stand-in kits; `KITS` (operator charId → kit builder, then stand-in charId → kit builder), `STANDIN_KITS` and `KITTED_CHARS` (who a 自选 slot may field) are built from them |
+| `ops/op-<codename>.js` | one operator's kit per file — whichever season fields it as a chess and whether it is a 自选 pick — with the helpers and constants only that kit uses |
 | `ops/standin-<codename>.js` | one 补位 stand-in kit per file (below: "Stand-in kits") |
-| `ops/op-<codename>.js` | one 自选 operator kit per file (below: "How to add an operator (自选)") |
 | `shared/tier1.js` | the general kit helpers (blackboard readers, unit predicates, hit hooks, area queries, buffs, zones, free tiles, skill records) and the notes of the tier-1 kits |
 | `shared/tier2.js` … `tier6.js` | helpers two or more kits of that tier use, and that tier's notes (conventions, simplifications, fx kinds) |
 
-`content/index.js` takes `KITS` from `index.js`: a unit's kit is `KITS[def.baseId]` (also the exact or the suffix-less
-id), else the generic kit built from the skill blackboard (`content/generic.js`, docs/SIM.md §7.4). A 补位 stand-in's
-and a 自选 piece's kit is `KITS[def.charId]` and nothing else (`content/index.js kitOf`): it keeps the chess's (the DIY
-slot's) ids, which name the replaced operator's kit (a slot has none).
+`content/index.js` takes `KITS` from `index.js`: one kit per operator (maintainer decision 2026-12-02: an operator's
+talents, skill logic and module effects do not depend on the season; its chess ids, tiers, numbers, default skill, chess
+trait and bonds are the season's data). A chess's kit is `KITS[tmplId ?? charId]` — its character template's, else its
+operator's (`content/index.js kitOf`) —, whatever its chess id, tier or season; else the generic kit built from the skill
+blackboard (`content/generic.js`, docs/SIM.md §7.4). A 补位 stand-in's and a 自选 piece's kit is `KITS[def.charId]`, its
+own body's: it keeps the chess's (the DIY slot's) ids. Which operators are offered as 自选 picks is
+`shared/local-diy.js`'s, never the registry's.
 
 ## Naming
 
-`ops/<base chess id without _a>-<codename>.js`, where the code name is the operator's official `charId` without its
-`char_<n>_` prefix (`data/chess.json` `charId`): `chess_char_3_04_a` (琳琅诗怀雅, `char_1033_swire2`) →
-`ops/chess_char_3_04-swire2.js`.
+`ops/op-<codename>.js`, where the code name is the operator's official `charId` without its `char_<n>_` prefix
+(`data/chess.json` `charId`, a template chess's `tmplId`): 琳琅诗怀雅 (`char_1033_swire2`, 盟约's `chess_char_3_04`) →
+`ops/op-swire2.js`.
 
-- The chess id is the registry key and the one unique name: one operator can be two chess (锡人 `chess_char_1_16` and
-  `chess_char_2_19`, 耶拉 3_20 / 4_03, 华法琳 4_26 / 5_04 …), so a code name alone collides. One file ⇔ one registry
-  entry, and a directory listing sorts like the data: by tier, then shop order.
+- The charId is the registry key: one operator can be several chess (锡人 `chess_char_1_16` and `chess_char_2_19`, 耶拉
+  3_20 / 4_03, a 规程 chess under an id 盟约 gives another operator …) and plays one kit in all of them. One file ⇔ one
+  registry entry.
 - The code name finds the operator by name; the docs and the code already call kits by it (`lemuen`, `whitw2`,
   `sbell2`, `pithst`). It is ASCII and stable across languages — no Unicode file names (the macOS NFD / Windows / URL
   encoding differences of `/sim/` in the browser) — and the Chinese name is in the file's first line, so
@@ -39,7 +41,7 @@ slot's) ids, which name the replaced operator's kit (a slot has none).
 ## A kit file
 
 ```js
-// server/sim/content/kits/ops/chess_char_6_21-codename.js — 名字 (char_xxxx_codename) kit, tier 6.
+// server/sim/content/kits/ops/op-codename.js — 名字 (char_xxxx_codename) kit, tier 6.
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
 import { num, talentBb, statBuff } from '../shared/tier1.js';     // shared helpers, engine modules (relative paths)
@@ -50,19 +52,19 @@ const SOME_RADIUS = 1.5;                                          // helpers / c
 export default {
   // 6_21 名字 — S3 …: what each skill / talent / module does, which blackboard key gives each number, [ASSUMED] where
   // no source says.
-  chess_char_6_21_a: (bb, chess, def) => ({ skills: { skchr_xxx_3: { … }, … }, talents: [ … ], trait: { … }, install() {} }),
+  char_xxxx_codename: (bb, chess, def) => ({ skills: { skchr_xxx_3: { … }, … }, talents: [ … ], trait: { … }, install() {} }),
 };
 ```
 
-- **The default export** is `{ [baseChessId]: (bb, chess, def) => Kit }` with exactly one key, the `_a` id; the same kit
-  serves the elite `_b` record. `bb` = the SELECTED skill's blackboard at the chess's level (normal Lv4, elite Lv7),
+- **The default export** is `{ [charId]: (bb, chess, def) => Kit }` with exactly one key, the operator's charId; the
+  same kit serves every chess of the operator (normal and elite, every season) and its 自选 forms. `bb` = the SELECTED skill's blackboard at the chess's level (normal Lv4, elite Lv7),
   `chess` = the record as the unit's loadout makes it (talents, `trait.bb`, `module`), `def` = the normalised def. The
   Kit fields (`skills: { [skillId]: SkillSpec }`, `talents`, `trait`, `install`) and how the loader picks the selected
   skill's spec: docs/SIM.md §7.2; the SkillSpec schema: §7.3; worked examples with real operators: §7.5. Every skill
   spec, the chess's default skill's too, is keyed by its skill id: which skill is the default is the season's (another
   season fields the operator under a chess with another default), the spec is the operator's.
-- Small real files to start from: `ops/chess_char_1_11-skgoat.js`, `ops/chess_char_1_02-yak.js`; one with every
-  selectable skill: `ops/chess_char_3_04-swire2.js`; a large one with its own helpers: `ops/chess_char_6_18-whitw2.js`.
+- Small real files to start from: `ops/op-skgoat.js`, `ops/op-yak.js`; one with every
+  selectable skill: `ops/op-swire2.js`; a large one with its own helpers: `ops/op-whitw2.js`.
 - The tier-4 files wrap their entry in `withDefaults(…)` (`shared/tier4.js`: it rebuilds `def` for callers that pass
   `(bb, chess)` only); `content/index.js` always passes all three, so a new kit needs no wrapper.
 
@@ -94,10 +96,10 @@ export default {
 1. The chess needs its data record first: `data/chess.json` is generated from the official tables by
    `tools/build-data.mjs` (docs/DATA.md) — skills, talents, trait, modules, ranges, tokens and the resolved auto-cast
    trigger of every skill.
-2. Add the kit file to `ops/`, named as above.
-3. Append its file name to its tier's group in `index.js` `KIT_FILES` (never reorder the existing entries). Each file
-   is loaded with a guarded dynamic import: a file that fails to load is logged and its chess falls back to the
-   generic kit, so check the server log when a kit seems to do nothing.
+2. Add the kit file to `ops/`, named as above (an operator who already has a kit keeps that one file: one kit per operator).
+3. Append its file name to its group in `index.js` `KIT_FILES` (never reorder the existing entries: the 自选 picks' order is
+   the golden corpus's). Each file is loaded with a guarded dynamic import: a file that fails to load is logged and its
+   operator falls back to the generic kit, so check the server log when a kit seems to do nothing.
 4. `node --test test/content/kits_layout.test.js` checks the name, the registry entry and the imports;
    `node tools/kit-coverage.mjs --missing` lists selectable skills that still fall back to the generic spec.
 
@@ -115,8 +117,8 @@ every active backup skill is cast).
 - **File and key**: `ops/standin-<codename>.js`, the code name being the stand-in's charId without `char_<n>_`
   (`standin-acguad.js` = Sharp, `char_609_acguad`); the default export has exactly one key, that charId:
   `export default { char_609_acguad: (bb, chess, def) => Kit }`. Append the file name to `STANDIN_KIT_FILES` in
-  `index.js`. Never register a stand-in under a chess id: that is the replaced operator's kit, which the stand-in must
-  not run.
+  `index.js`. Never register a stand-in under the replaced operator's charId: that is the replaced operator's kit, which
+  the stand-in must not run.
 - **Arguments**: `bb` = the blackboard of the skill the chess names, at the chess's level (normal Lv4, elite Lv7);
   `chess` = the composed record (shared/standIn.js `standInRecord`: talents, `trait.bb`, `module` of the stand-in);
   `def.tier` / `def.golden` tell which chess it stands in for.
@@ -161,8 +163,10 @@ file per operator, the same rules as every kit above.
 1. `ops/op-<codename>.js`, the code name being the charId without `char_<n>_` (`op-wang.js` = 望, `char_2027_wang`);
    the Chinese name in the first line.
 2. The default export has exactly one key, the charId: `export default { char_2027_wang: (bb, chess, def) => Kit }`.
-3. Append the file name to `OPERATOR_KIT_FILES` in `index.js`. The operator becomes a legal pick (`KITTED_CHARS`;
-   `shared/diy.js diyPool` / `validateDiyPicks` with `kitted`) — never register it under a chess or slot id.
+3. Append the file name to the 自选 picks' group of `KIT_FILES` in `index.js`. The operator becomes a legal pick
+   (`KITTED_CHARS`; `shared/diy.js diyPool` / `validateDiyPicks` with `kitted`) once `shared/local-diy.js` lists it —
+   never register it under a chess or slot id. An operator some season fields as a chess already has its kit: the
+   pick plays that one.
 4. `node --test test/content/kits_layout.test.js` checks the name, the key (an owned pick), the registry and that every
    skill of every form is authored under `skills`.
 
@@ -210,7 +214,7 @@ request.
   checklist; read the expected numbers from `data/backups.json` forms, never from memory;
 - seed everything, use synthetic `enemyRec` targets for exact numbers, end with `checkInvariants(h.b)`.
 
-**Golden** — the `diy` family of `tools/golden.mjs` fields every operator of `OPERATOR_KIT_FILES` in every form × module ×
+**Golden** — the `diy` family of `tools/golden.mjs` fields every pick with a kit, in `KIT_FILES` order, in every form × module ×
 skill: a new kit adds its scenarios. Run `npm run golden:update`, check that only `test/golden/diy.json` changed (new
 scenarios; no other family moves), and commit it with the kit (`test/golden/README.md`).
 
@@ -234,11 +238,10 @@ left: rows nothing plays, prefabs nothing reaches, and a prefab drawn twice by a
 规程 (`act3autochess` of `shared/seasons.js`) is built from its own tables: `node tools/build-data.mjs --offline
 --season act3autochess` writes `data/seasons/act3autochess/` (the tables come from the dump `tools/gamedata-url.mjs`
 SEASON_GAMEDATA names, read through `tools/gamedata-flat.mjs`). It reuses the current season's chess ids for other operators,
-so a chess kit file is taken only for the operator it was written for (`kitOf` with `chessKitCode`); a 规程 piece whose operator
-has a kit of this season under another id gets that one (`kitKeyOfChar`); its skill specs are keyed by skill id, so each
-stays with its skill whichever skill 规程 makes the default (docs/rules/sim.md 「다른 시즌 기물의 키트 스킬」). An operator only 规程 fields has its kit written as a
-自选 kit: `ops/op-<codename>.js`, the key its charId, every skill under `skills`, listed in `SEASON_KIT_FILES` of `index.js`,
-tested on both forms through `test/seasons-act3.test.js`. It is not offered as a 自选 pick. Check the season locally with
+and the kits are keyed by charId, so a 规程 piece plays its own operator's one kit whatever its id; its skill specs are keyed
+by skill id, so each stays with its skill whichever skill 规程 makes the default (docs/rules/sim.md 「다른 시즌 기물의 키트 스킬」).
+An operator only 规程 fields has its kit written like every other: `ops/op-<codename>.js`, the key its charId, every skill
+under `skills`, listed in the last group of `KIT_FILES` in `index.js`, tested on both forms through `test/seasons-act3.test.js`. It is not offered as a 自选 pick. Check the season locally with
 `SP_SEASONS=act3autochess`. Once its file is listed, `.venv-extract/bin/python tools/local-extract/add_operator.py --finish --id
 <charId>` runs the rebuilds that read the kit, in order, and says what arrived: `fetch-assets` plans its model and sounds
 (`dataExtras`), `--season act3autochess` rebuilt after that gives the piece its clips (`attackAnim`), which tests on the swing
@@ -299,7 +302,7 @@ Each item is a mistake this project already made once. Tick every one for every 
 
 - [ ] **1. Skills** — every effect of each skill at the level the chess uses (normal Lv4, elite Lv7: the skill_table
   blackboard and the text, reconciled), durations, charges, ammo, SP type (time / attack / hit) and initial SP (the
-  data's `spType`, `initSp`; SkillSpec overrides need a reason). Examples: ammo — 隐现 `ops/chess_char_1_01-inside.js`,
+  data's `spType`, `initSp`; SkillSpec overrides need a reason). Examples: ammo — 隐现 `ops/op-inside.js`,
   `kits_t1t2.test.js` "1_01 隐现: ammo skill"; charges — 松果 S1, `kits_alt_t3.test.js` "3_10 松果 S1 RMA长钉 (charges)";
   hit SP — `feedback1d-solvent.test.js` (the drain feeds 受击回复 SP).
 - [ ] **2. Talents** — every talent at the chess's level / potential (the talent blackboards), conditional ones too.
@@ -330,7 +333,7 @@ Each item is a mistake this project already made once. Tick every one for every 
 - [ ] **6. Targeting** — can it hit air units (`canHitFly`), ground-only attacks, block count, target priority; can
   ground enemies hit it (起飞 / 对地规避, stealth, camouflage flags). Examples: `test/sim/professions.test.js` "fortress
   (号角 / 灰毫) is ground-only and never fires at FLY enemies" (DESIGN §22.13); `feedback1b_kits.test.js` "B4 玛恩纳 S3 …
-  hits the air units" vs "S1 / S2 … stay ground-only"; 蒂比 `ops/chess_char_2_13-tippi.js` (`LIFTOFF_FLAGS`, DESIGN
+  hits the air units" vs "S1 / S2 … stay ground-only"; 蒂比 `ops/op-tippi.js` (`LIFTOFF_FLAGS`, DESIGN
   §21.22); `kits_t3.test.js` "忍冬 迷彩: … ranged enemies stop targeting her".
 - [ ] **7. Damage typing** — physical / arts / true / element (元素损伤 vs 元素伤害: docs/SIM.md §7.2), splash vs
   normal (普通伤害), dodgeable or not, `isSkill`, and what triggers on-hit effects (a trait that heals on any damage
@@ -398,6 +401,6 @@ Each item is a mistake this project already made once. Tick every one for every 
 
 ## Old references
 
-DESIGN, the changelog and issues cite kits as `kits/tierN.js <name>` (before 0.2.0). That kit is now
-`ops/<chess id>-<codename>.js` — search `ops/` for the chess id, the code name or the Chinese name — and the helpers of
-that file are in `shared/tierN.js`.
+DESIGN, the changelog and issues cite kits as `kits/tierN.js <name>` (before 0.2.0) or `ops/<chess id>-<codename>.js`
+(until 2026-12-02). That kit is now `ops/op-<codename>.js` — search `ops/` for the code name or the Chinese name — and
+the helpers of that file are in `shared/tierN.js`.

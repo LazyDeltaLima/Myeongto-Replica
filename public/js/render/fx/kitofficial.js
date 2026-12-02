@@ -82,7 +82,7 @@ const VEEN_MOUNTS = Object.freeze([5, 6, 8, 9, 10]);
 const EBNHLZ_MOUNTS = Object.freeze([5, 6, 8, 9]);
 /** 缪尔赛思's 流形: the form of each of its modes in its effects' names (c0 is Recharge's puddle). @type {Readonly<Record<string, string>>} */
 const MANIFOLD_FORM = Object.freeze({ Default: 'c1', Melee: 'c2', Range: 'c3' });
-/** Its Recharge mode's switch casts (mlyss_wtrman_switch / _melee / _range): `_preDelay` 1 s (kits chess_char_6_11-mlyss.js MANIFOLD_REBORN). */
+/** Its Recharge mode's switch casts (mlyss_wtrman_switch / _melee / _range): `_preDelay` 1 s (kits op-mlyss.js MANIFOLD_REBORN). */
 const MANIFOLD_SWITCH = 1;
 /** Its mlyss_wtrman_born_trigger's `triggerInterval` (BornTrigger, the token prefab): a split copy's switch then. */
 const MANIFOLD_BORN_TRIGGER = 0.2;
@@ -478,7 +478,7 @@ export const KIT_OFFICIAL = {
   // 圣聆初雪 T1 无垠的雪景: each tile's snow (charpack Talents/1/SnowAccumulation, an AttachListenerToTileAbility: one effect
   // per tile, the `_effectSettings` entry whose castedTimeThreshold equals its layers — kept while the prefab stays the
   // same, replaced when it changes, ended at 0 layers and when she leaves: OnDetached → _ClearEffects). `cells` [[x, y,
-  // layers]…] are the tiles that changed (sim kit chess_char_6_02-sbell2.js); svrash's 'snow' is its S2's.
+  // layers]…] are the tiles that changed (sim kit op-sbell2.js); svrash's 'snow' is its S2's.
   snow: {
     sbell2: cite('char_1046_sbell2/Others/Direction/Talents/1/SnowAccumulation', (o) => ({ play: (Array.isArray(o.cells) ? o.cells : []).map(([x, y, L]) => {
       const slot = `snow${x},${y}`, n = SNOW_GROUND[Math.min(Number(L) || 0, SNOW_GROUND.length - 1)];
@@ -728,7 +728,7 @@ export const KIT_OFFICIAL = {
     makoto: cite('makoto_s3_2_be_healed', (o) => (o.k === 'makoto:heal' ? { play: [once('makoto_skill_03_p2_heal_01', 'tgt')] } : null)),
     // 水月 S3 镜花水月: an attack hitting fewer than 3 enemies gives her mizuki_s_3[damage] — its DamageViaMaxHpRatio on her (the
     // sim's HP loss, silent: the node creates no effect) and its CreateEffect common_magic_hit_01, bound to mizuki_skill_03_hit_02
-    // in her binding, on her (chess_char_4_09-mizuki.js)
+    // in her binding, on her (op-mizuki.js)
     mizuki: cite('mizuki_s_3[damage]', (o) => (o.k === 'mizuki_s_3[damage]' ? { play: [once('mizuki_skill_03_hit_02')] } : null)),
     // (2026-11-10) 메테오라이트 S2: its shell projectile_meteo_s2 (`_speed` 8, `_raiseHeight` 0.3; its `_effectsWhenHit` once, on the
     // enemy it traces: `_onlyPlayHitEffectOnTraceTarget`) — the kit's projectile, fired at the skill clip's strike (op-meteo.js)
@@ -907,7 +907,7 @@ export const KIT_OFFICIAL = {
   },
   // 烛煌 S2: the burning tiles (charpack Modes/S2/Body/Talents/3 DoTile, an AttachListenerToTileAbility: `_effectSettings`
   // blaze2_skill_02_hit_plot from the first cast on a tile, castedTimeThreshold 1, ended with the ability at the skill's end
-  // — OnDetached → _ClearEffects). `cells` [[x, y, 1 on / 0 off]…] (sim kit chess_char_5_03-blaze2.js)
+  // — OnDetached → _ClearEffects). `cells` [[x, y, 1 on / 0 off]…] (sim kit op-blaze2.js)
   burnTiles: {
     blaze2: cite('char_1040_blaze2/Modes/S2/Body/Talents/3', (o) => ({ play: (Array.isArray(o.cells) ? o.cells : []).map(([x, y, on]) => {
       const slot = `burn${x},${y}`;
@@ -956,7 +956,7 @@ export const KIT_OFFICIAL = {
     ] })),
   },
   // 引星棘刺 T2 视界: Talent/2 tiles_ally (CharacterSharedTileAuraAbility `_showEffectWhenAttach`, `_tileEffectKey` thorn2_buff)
-  // on each tile her card chose, until she leaves — `cells` [[x, y]…] (sim kit chess_char_5_15-thorn2.js). The client lays them
+  // on each tile her card chose, until she leaves — `cells` [[x, y]…] (sim kit op-thorn2.js). The client lays them
   // `_effectInterval` 0.06 s apart; here all at once
   roadTiles: {
     thorn2: cite('char_1039_thorn2/Others/Talent/2/tiles_ally', (o) => ({ play: (Array.isArray(o.cells) ? o.cells : [])
@@ -966,7 +966,7 @@ export const KIT_OFFICIAL = {
   // thorn2_skill_03_line made under the projectile, every LineRenderer set once the area reaches (OnProjectileReached /
   // OnTick → _SetLineRenderer) through Thorn2PolygonRange.resultForEffect — the hull of the operators' tiles, before the push
   // (`pts`) — looped from three points (`m_isLoop`), finished at the projectile's stop (OnProjectileStop → FinishMe). The
-  // sim's 'seaArea' (kit chess_char_5_15-thorn2.js): `delay` its reach after the strike, `duration` its time from then; the
+  // sim's 'seaArea' (kit op-thorn2.js): `delay` its reach after the strike, `duration` its time from then; the
   // projectile sits on her GROUND mount point and the points are offset from its tile in the effect's space: on the ground
   seaArea: {
     thorn2: cite('projectile_chr_thorn2_s3_polygon', (o) => (Array.isArray(o.pts) && o.pts.length >= 2

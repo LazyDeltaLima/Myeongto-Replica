@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { sortEnemyTargets } from '../../server/sim/targeting.js';
 import { COLS } from '../../server/sim/constants.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
@@ -61,7 +61,7 @@ const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${
 const keysOf = (u, grid) => grid.map(([dr, dc]) => (u.tileR + dr) * COLS + u.tileC + dc).sort((a, b) => a - b);
 
 test('薇薇安娜 in every 自选 form: her operator kit (all three skills authored), the form\'s stats + module attributes, 1-1 range, blocks 1, melee arts ground-only, 卡西米尔, no 特质', () => {
-  assert.equal(OPERATOR_KITS[VVANA], KITS[VVANA]);
+  assert.equal(typeof KITS[VVANA], 'function');
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     for (const skill of [0, 1, 2]) {

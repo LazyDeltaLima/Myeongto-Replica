@@ -22,6 +22,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const GAME = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
 const MODES = JSON.parse(readFileSync(path.join(ROOT, 'tools/assets/local-char-modes.json'), 'utf8'));
 const KITS = path.join(ROOT, 'server/sim/content/kits');
+/** The code names of the operators of the default season's chess (data/chess.json). */
+const CHESS_CODES = new Set(Object.values(JSON.parse(readFileSync(path.join(ROOT, 'data/chess.json'), 'utf8')))
+  .map((c) => c?.charId?.replace(/^char_\d+_/, '')).filter(Boolean));
 // the extracted effects (git-ignored, `npm run setup`): the skill activation's name rules need the bundle's prefab list
 const FX_INDEX = path.join(ROOT, 'public/assets/local/fx/index.json');
 const BUNDLES = existsSync(FX_INDEX) ? JSON.parse(readFileSync(FX_INDEX, 'utf8')).bundles : null;
@@ -114,13 +117,14 @@ test('every kit event whose stand-in an operator with official effects drops has
   }
 });
 
-test('every event a 自选 kit sends with a visual has a plan or says what draws it (no event borrowed from another operator unseen)', () => {
+test('every event a 自选 or 规程-only kit sends with a visual has a plan or says what draws it (no event borrowed from another operator unseen)', () => {
   const seen = new Set();
   const missing = [];
   for (const [n, b] of kitEvents()) {
     if (!readdirSync(path.join(KITS, 'ops')).includes(`op-${b}.js`)) continue;
-    // a chess kit fielded as a pick (kits/shared/chessPick.js): its events are that chess kit's, judged as the chess's above
-    if (/shared\/chessPick\.js/.test(readFileSync(path.join(KITS, 'ops', `op-${b}.js`), 'utf8'))) continue;
+    // the kit of an operator the default season fields as a chess (焰影苇草, 新约能天使, 缇缇 are 规程 picks too): its events
+    // are judged as the chess's above
+    if (CHESS_CODES.has(b)) continue;
     if (fxSpec(n, {}).a === 'none' || KIT_OFFICIAL[n]?.[b]) continue;
     seen.add(`${b}|${n}`);
     if (!PICK_EVENTS[`${b}|${n}`]) missing.push(`${b}|${n}`);
@@ -393,35 +397,35 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
 
 test('the kits send what the rules read', () => {
   const src = (f) => readFileSync(path.join(KITS, 'ops', f), 'utf8');
-  assert.match(src('chess_char_4_18-mudrok.js'), /battle\.fx\('shieldBreak', \{ x: unit\.x, y: unit\.y, id: unit\.id, left \}\)/);
-  assert.match(src('chess_char_4_10-aroma.js'), /battle\.fx\('splash', \{ x: e\.x, y: e\.y, id: e\.id, src: unit\.id \}\)/);
-  assert.match(src('chess_char_5_22-nymph.js'), /battle\.fx\('soul', \{ x: e\.x, y: e\.y, id: e\.id, src: unit\.id, t: /);
-  assert.match(src('chess_char_5_06-etlchi.js'), /battle\.fx\('candle', \{ x: cd\.x, y: cd\.y, id: cd\.id, of: e\.id, src: unit\.id \}\)/);
-  assert.match(src('chess_char_5_03-blaze2.js'), /battle\.fx\('downed', /);
-  for (const f of ['chess_char_4_25-cetsyr.js']) {
+  assert.match(src('op-mudrok.js'), /battle\.fx\('shieldBreak', \{ x: unit\.x, y: unit\.y, id: unit\.id, left \}\)/);
+  assert.match(src('op-aroma.js'), /battle\.fx\('splash', \{ x: e\.x, y: e\.y, id: e\.id, src: unit\.id \}\)/);
+  assert.match(src('op-nymph.js'), /battle\.fx\('soul', \{ x: e\.x, y: e\.y, id: e\.id, src: unit\.id, t: /);
+  assert.match(src('op-etlchi.js'), /battle\.fx\('candle', \{ x: cd\.x, y: cd\.y, id: cd\.id, of: e\.id, src: unit\.id \}\)/);
+  assert.match(src('op-blaze2.js'), /battle\.fx\('downed', /);
+  for (const f of ['op-cetsyr.js']) {
     for (const m of src(f).matchAll(/battle\.fx\('mote', \{[^}]*\}/g)) assert.match(m[0], /src: unit\.id/, `${f}: ${m[0]}`);
   }
-  assert.match(src('chess_char_4_18-mudrok.js'), /battle\.fx\('stacks', \{ x: unit\.x, y: unit\.y, id: unit\.id, buff: 'mudrok:layers', n, /);
-  assert.match(src('chess_char_4_24-billro.js'), /battle\.fx\('charges', \{ x: unit\.x, y: unit\.y, id: unit\.id, n \}\)/);
-  assert.match(src('chess_char_4_24-billro.js'), /battle\.fx\('stacks', \{ x: e\.x, y: e\.y, id: e\.id, src: unit\.id, buff: BILLRO_MARK, n: m\.stacks \}\)/);
-  for (const f of ['chess_char_4_25-cetsyr.js']) assert.match(src(f), /battle\.fx\('motes', \{ x: unit\.x, y: unit\.y, id: unit\.id, n, cap(: cnt)?, sk, r(: orbit)?, spd(: [^}]+)? \}\)/, f);
-  assert.match(src('chess_char_4_24-billro.js'), /battle\.fx\('shell', \{[^}]*charged: /);
-  assert.match(src('chess_char_4_24-billro.js'), /battle\.fx\('devour', \{[^}]*charged: /);
-  assert.match(src('chess_char_5_02-titi.js'), /battle\.fx\('wake', \{[^}]*, to \}\);\s*sleepOthers\(e, to\)/);
-  assert.match(src('chess_char_6_13-angel2.js'), /battle\.fx\('airstrike', \{ x, y, id: unit\.id, r: BOMB_RADIUS, tgt: t\.id \}\)/);
-  assert.match(src('chess_char_6_14-lumen.js'), /battle\.fx\('healField', \{ x: target\.x, y: target\.y, id: unit\.id, tgt: target\.id, t: life \}\)/);
-  assert.match(src('chess_char_6_11-mlyss.js'), /battle\.fx\('copy', \{[^}]*mode: [^}]*by: unit\.id \}\)/);
-  for (const ev of ['split', 'refresh', 'pulse']) assert.match(src('chess_char_6_11-mlyss.js'), new RegExp(`battle\\.fx\\('${ev}', \\{[^}]*id: [^}]*by: unit\\.id \\}\\)`));
-  assert.match(src('chess_char_6_11-mlyss.js'), /battle\.fx\('refresh', \{[^}]*id: there\.id, src: t\.id, /);
-  assert.match(src('chess_char_5_02-titi.js'), /battle\.fx\('sleepGuard', \{ x: a\.x, y: a\.y, id: a\.id, src: unit\.id \}\)/);
-  assert.match(src('chess_char_4_01-rmixer.js'), /battle\.fx\('reload', \{ x: cand\[0\]\.x, y: cand\[0\]\.y, id: cand\[0\]\.id, n: k, src: unit\.id \}\)/);
-  assert.match(src('chess_char_4_19-flamtl.js'), /battle\.fx\('riposte', \{ x: unit\.x, y: unit\.y, id: unit\.id, /);
-  assert.match(src('chess_char_2_06-papyrs.js'), /battle\.fx\('buff', \{ x: lock\.x, y: lock\.y, id: lock\.id, kind: 'lock', src: unit\.id \}\)/);
-  assert.match(src('chess_char_6_14-lumen.js'), /battle\.fx\('emergency', \{ x: t\.x, y: t\.y, id: t\.id, src: unit\.id \}\)/);
-  assert.match(src('chess_char_6_01-lemuen.js'), /battle\.fx\('lock', \{ x: A\.e\.x, y: A\.e\.y, id: A\.e\.id, src: unit\.id \}\)/);
-  assert.match(src('chess_char_6_01-lemuen.js'), /battle\.fx\('lemuenAim', \{ x: unit\.x, y: unit\.y, id: unit\.id, signal: 'aim', on: 0 \}\)/);
-  assert.match(src('chess_char_6_16-halo2.js'), /battle\.fx\('link', \{ x: ctx\.targets\[0\]\.x, y: ctx\.targets\[0\]\.y, id: unit\.id, ids: ctx\.targets\.map\(\(e\) => e\.id\) \}\)/);
-  assert.match(src('chess_char_4_04-ines.js'), /const ax = from\.x, ay = from\.y[\s\S]*battle\.fx\('beam', \{ x: ax, y: ay, /);
+  assert.match(src('op-mudrok.js'), /battle\.fx\('stacks', \{ x: unit\.x, y: unit\.y, id: unit\.id, buff: 'mudrok:layers', n, /);
+  assert.match(src('op-billro.js'), /battle\.fx\('charges', \{ x: unit\.x, y: unit\.y, id: unit\.id, n \}\)/);
+  assert.match(src('op-billro.js'), /battle\.fx\('stacks', \{ x: e\.x, y: e\.y, id: e\.id, src: unit\.id, buff: BILLRO_MARK, n: m\.stacks \}\)/);
+  for (const f of ['op-cetsyr.js']) assert.match(src(f), /battle\.fx\('motes', \{ x: unit\.x, y: unit\.y, id: unit\.id, n, cap(: cnt)?, sk, r(: orbit)?, spd(: [^}]+)? \}\)/, f);
+  assert.match(src('op-billro.js'), /battle\.fx\('shell', \{[^}]*charged: /);
+  assert.match(src('op-billro.js'), /battle\.fx\('devour', \{[^}]*charged: /);
+  assert.match(src('op-titi.js'), /battle\.fx\('wake', \{[^}]*, to \}\);\s*sleepOthers\(e, to\)/);
+  assert.match(src('op-angel2.js'), /battle\.fx\('airstrike', \{ x, y, id: unit\.id, r: BOMB_RADIUS, tgt: t\.id \}\)/);
+  assert.match(src('op-lumen.js'), /battle\.fx\('healField', \{ x: target\.x, y: target\.y, id: unit\.id, tgt: target\.id, t: life \}\)/);
+  assert.match(src('op-mlyss.js'), /battle\.fx\('copy', \{[^}]*mode: [^}]*by: unit\.id \}\)/);
+  for (const ev of ['split', 'refresh', 'pulse']) assert.match(src('op-mlyss.js'), new RegExp(`battle\\.fx\\('${ev}', \\{[^}]*id: [^}]*by: unit\\.id \\}\\)`));
+  assert.match(src('op-mlyss.js'), /battle\.fx\('refresh', \{[^}]*id: there\.id, src: t\.id, /);
+  assert.match(src('op-titi.js'), /battle\.fx\('sleepGuard', \{ x: a\.x, y: a\.y, id: a\.id, src: unit\.id \}\)/);
+  assert.match(src('op-rmixer.js'), /battle\.fx\('reload', \{ x: cand\[0\]\.x, y: cand\[0\]\.y, id: cand\[0\]\.id, n: k, src: unit\.id \}\)/);
+  assert.match(src('op-flamtl.js'), /battle\.fx\('riposte', \{ x: unit\.x, y: unit\.y, id: unit\.id, /);
+  assert.match(src('op-papyrs.js'), /battle\.fx\('buff', \{ x: lock\.x, y: lock\.y, id: lock\.id, kind: 'lock', src: unit\.id \}\)/);
+  assert.match(src('op-lumen.js'), /battle\.fx\('emergency', \{ x: t\.x, y: t\.y, id: t\.id, src: unit\.id \}\)/);
+  assert.match(src('op-lemuen.js'), /battle\.fx\('lock', \{ x: A\.e\.x, y: A\.e\.y, id: A\.e\.id, src: unit\.id \}\)/);
+  assert.match(src('op-lemuen.js'), /battle\.fx\('lemuenAim', \{ x: unit\.x, y: unit\.y, id: unit\.id, signal: 'aim', on: 0 \}\)/);
+  assert.match(src('op-halo2.js'), /battle\.fx\('link', \{ x: ctx\.targets\[0\]\.x, y: ctx\.targets\[0\]\.y, id: unit\.id, ids: ctx\.targets\.map\(\(e\) => e\.id\) \}\)/);
+  assert.match(src('op-ines.js'), /const ax = from\.x, ay = from\.y[\s\S]*battle\.fx\('beam', \{ x: ax, y: ay, /);
 });
 
 test('蕾缪安 S2 (2026-10-24, 묶음 S2): the aim\'s crosshair on its target and the line from her until the aim ends; S3 locks are fxgame.js\'s', () => {
@@ -753,13 +757,13 @@ test('引星棘刺 S3 (2026-11-19): the area\'s line (Thorn2S3Renderer thorn2_sk
   assert.match(GAME, /l\.inst\.setPath\?\.\(ps\);\s*zoneEnd\(l, until, true\);/);
   // zoneFx: a zone's `life` (the thrown projectile's own time) ends its reach effects before the area's `duration`
   assert.match(GAME, /const life = Number\(o\.life\) > 0 \? Number\(o\.life\) : dur;\s*const until = clockS \+ \(life > 0 \? life : 3\);/);
-  assert.match(readFileSync(path.join(KITS, 'ops/chess_char_5_15-thorn2.js'), 'utf8'), /battle\.fx\('zone', \{ x: a\.x, y: a\.y, id: unit\.id, r: RING1, duration: SEA_DELAY \+ dur, life: SEA_TOKEN_LIFE, thrown: 1 \}\);/);
+  assert.match(readFileSync(path.join(KITS, 'ops/op-thorn2.js'), 'utf8'), /battle\.fx\('zone', \{ x: a\.x, y: a\.y, id: unit\.id, r: RING1, duration: SEA_DELAY \+ dur, life: SEA_TOKEN_LIFE, thrown: 1 \}\);/);
 });
 
 test('歌蕾蒂娅 S3: glady_s3[effect]\'s glady_skill_03_buff on the target the kit binds (`tgt`), for the skill', { skip: !LOCAL_ROWS && 'the key\'s row is a client-only row' }, () => {
   const plan = kitOfficialPlan('tornado', { id: 1, tgt: 2 }, 'glady', { skill: 2, plays: PLAYS });
   assert.deepEqual(plan.play, [{ n: 'glady_skill_03_buff', on: 'tgt', life: 'skill' }]);
-  assert.match(readFileSync(path.join(KITS, 'ops/chess_char_4_12-glady.js'), 'utf8'), /battle\.fx\('tornado', \{ x: T\.x, y: T\.y, id: unit\.id, tgt: t\.alive \? t\.id : null,/);
+  assert.match(readFileSync(path.join(KITS, 'ops/op-glady.js'), 'utf8'), /battle\.fx\('tornado', \{ x: T\.x, y: T\.y, id: unit\.id, tgt: t\.alive \? t\.id : null,/);
 });
 
 test('纯烬艾雅法拉 S2: the barrier\'s range effect follows what it can still absorb and ends when it is spent', () => {
@@ -774,7 +778,7 @@ test('纯烬艾雅法拉 S2: the barrier\'s range effect follows what it can sti
   assert.deepEqual([range.until, held.until, other.until, plain.until], [6, 6, 20, 20], 'spent: hers end now, nothing else');
   assert.deepEqual([other.inst.prog, plain.inst.prog], [[], []]);
   // the kit sends r 0 as the pool runs out (its veil is then gone), and the plan cites the ability whose _effects it is
-  assert.match(readFileSync(path.join(KITS, 'ops/chess_char_6_20-agoat2.js'), 'utf8'), /const r = v\.pool0 > 0 \? Math\.ceil\(\(v\.pool \/ v\.pool0\) \* 100 - 1e-9\) \/ 100 : 0;/);
+  assert.match(readFileSync(path.join(KITS, 'ops/op-agoat2.js'), 'utf8'), /const r = v\.pool0 > 0 \? Math\.ceil\(\(v\.pool \/ v\.pool0\) \* 100 - 1e-9\) \/ 100 : 0;/);
   assert.deepEqual(KIT_OFFICIAL.shield.agoat2.src, ['skchr_agoat2_2/Shield/Aura', KEY]);
 });
 

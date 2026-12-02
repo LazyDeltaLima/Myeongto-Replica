@@ -191,9 +191,9 @@ def extract_shared(c, modes, pack, prefix, source, py, step):
 
 
 def kit_file(cid):
-    """The operator's kit file, by the kit layout's names (ops/op-<codename>.js, ops/<chessId>-<codename>.js), or None."""
-    return next((p for p in sorted((KITS / 'ops').glob(f'*{codename(cid)}.js'))
-                 if p.stem == f'op-{codename(cid)}' or p.stem.endswith(f'-{codename(cid)}')), None)
+    """The operator's kit file (ops/op-<codename>.js, the kit layout's name: one kit per operator), or None."""
+    p = KITS / 'ops' / f'op-{codename(cid)}.js'
+    return p if p.exists() else None
 
 
 def kit_problem(cid, index_src=None):

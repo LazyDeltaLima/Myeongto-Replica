@@ -38,7 +38,7 @@
 //                 琳琅诗怀雅 when she leaves the field for any reason (champagneLeavesWithOwner, die_to_kill_token)
 //   从不混淆的方向 untargetable marker; when the owner's skill ends it vanishes and the owner returns to its tile
 //   黄金盟誓      attacks deal true damage (trait); lasts while the owner's skill runs; 维娜 S3 places one on every
-//                 free deployable tile around her (kits/ops/chess_char_6_07-siege2.js) — no per-owner deploy limit (SKILL_SUMMON_UNCAPPED)
+//                 free deployable tile around her (kits/ops/op-siege2.js) — no per-owner deploy limit (SKILL_SUMMON_UNCAPPED)
 //   防护单元      untargetable, invulnerable device placed by the player (a hand piece, user playtest #6): shield =
 //                 凯瑟琳 max HP × max_shield_ratio on the operator in its range (range 1-1: the tile it faces; effects do
 //                 not stack — `cathy:shield`, read by 凯瑟琳 S1 岁月锻打), in full whenever it takes a new operator,
@@ -83,9 +83,9 @@
 // Exports for other content: spawnYanyou, spawnMapChar, findSummonTile, summonToken, tacticalPoint, wolfShadows,
 // COUNTDOWN_SUMMONS / startCountdown (the countdown summons' 无敌 + 禁疗 and timer bar, shared with the kits that time them),
 // champagneHold / champagneLeavesWithOwner (香槟炸弹's durability and 装置 selection barrier, and its leaving with her, shared
-// with 琳琅诗怀雅's kit, kits/ops/chess_char_3_04-swire2.js),
+// with 琳琅诗怀雅's kit, kits/ops/op-swire2.js),
 // wolfShadowInterval, installWolfTacticalPoint, wolfTacticalPoint, wolfReturnNow (the 狼群's 战术点形态, shared with the
-// 伺夜 kit's own pack, kits/ops/chess_char_3_19-vigil.js), releaseSkillSummon, SKILL_SUMMON_START_DEPLOY, CAT_SHIELD_KEY,
+// 伺夜 kit's own pack, kits/ops/op-vigil.js), releaseSkillSummon, SKILL_SUMMON_START_DEPLOY, CAT_SHIELD_KEY,
 // TOKEN_IDS; mapCharTalents and touchGospel (Touch's 攫升 / 超脱 and 恳切福音, shared with the Touch 补位 stand-in kit,
 // kits/ops/standin-acmedc.js).
 
@@ -640,7 +640,7 @@ function duskDragon(bb, raw, def) {
 /**
  * 斯卡蒂的海嗣 (浊心斯卡蒂 talent 远古血亲): range extension of its owner (her trait's 生命回复速度 — professions.js bardRegen,
  * keyed by the owner: one trait effect per ally — / S3 damage + 鼓舞). Only while the owner fights with the generic kit:
- * her own kit (kits/ops/chess_char_6_04-skadi2.js) covers the 海嗣' ranges itself.
+ * her own kit (kits/ops/op-skadi2.js) covers the 海嗣' ranges itself.
  * @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit}
  */
 function seaborn(bb, raw, def) {
@@ -722,7 +722,7 @@ function paperDoll(bb, raw, def) {
 export function wolfShadows(unit) { return unit && unit.defId === TOKEN_IDS.wolfPack ? (unit.mem.shadows ?? 0) : 0; }
 
 // ---- 狼群 战术点形态 — both packs: the board piece (wolfPack below) and the 伺夜 kit's own pack
-// (kits/ops/chess_char_3_19-vigil.js). PRTS 伺夜 天赋 狼群领袖 备注 and 狼群 召唤物信息 备注: "受到致命伤时，如果狼影层数＞1则
+// (kits/ops/op-vigil.js). PRTS 伺夜 天赋 狼群领袖 备注 and 狼群 召唤物信息 备注: "受到致命伤时，如果狼影层数＞1则
 // 消耗一层狼影并重设生命值至上限，为1则消耗一层狼影变为战术点形态；手动撤退、强制撤退时狼影层数归零并变为战术点形态；战术点形态的
 // 持续时间等于“狼影”恢复时间，持续时间结束后狼影层数变回1层", "战术点形态期间：不进行普通攻击，持有无敌、强制缴械、不死…",
 // "持有者离场后强制撤退场上的狼群（不触发上述效果）". The remake's 战术点形态 is its knocked-out piece: off the fight
@@ -1104,7 +1104,7 @@ function manifold(bb, raw, def) {
         if (unit.mem.copy || unit.mem.mlyss) return false;
         const t = manifoldCopyTarget(battle, unit);
         if (!t) return false;
-        // a hand-authored 缪尔赛思 kit copies its own way (content/kits/ops/chess_char_6_11-mlyss.js `mem.manifoldCopy`)
+        // a hand-authored 缪尔赛思 kit copies its own way (content/kits/ops/op-mlyss.js `mem.manifoldCopy`)
         const kitCopy = managed(unit) ? unit.ownerUnit.mem.manifoldCopy : null;
         if (typeof kitCopy === 'function') kitCopy(battle, unit, t);
         else applyManifoldCopy(battle, unit, t, scale);
@@ -1147,7 +1147,7 @@ function manifold(bb, raw, def) {
       if (unit.profile) for (const k of MANIFOLD_PROFILE) defaults.profile[k] = unit.profile[k];
       onDeploy(battle, unit, () => {
         if (unit.mem.isClone) return;
-        // back from its fall in the 缪尔赛思 kit (kits/ops/chess_char_6_11-mlyss.js): it keeps its copy
+        // back from its fall in the 缪尔赛思 kit (kits/ops/op-mlyss.js): it keeps its copy
         if (unit.mem.mlyssReborn) { const o = ownerOf(unit); if (o && o.profile?.sub === 'tactician') o.trait.reinforcement = unit; return; }
         if (unit.mem.copy || unit.mem.mlyss) { // redeployed after a copy (this kit's / the 缪尔赛思 kit's)
           Object.assign(unit.base, defaults.base);
@@ -1942,7 +1942,7 @@ function deployLimitOf(u) {
 /**
  * Tactical point (战术点) of a tactician when the player placed no 援军 piece: `Battle.findTacticalPoint` — a free
  * walkable tile of its initial range, on an enemy ground path first (where a player would put the blocker), then
- * nearest to the tactician. Shared by every tactician kit (伺夜, kits/ops/chess_char_3_19-vigil.js; the tokens' own
+ * nearest to the tactician. Shared by every tactician kit (伺夜, kits/ops/op-vigil.js; the tokens' own
  * fallback).
  * @param {Battle} battle @param {Unit} owner
  */

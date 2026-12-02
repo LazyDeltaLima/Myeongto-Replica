@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, chessRec, checkInvariants, trackCarried } from '../helpers/battleHarness.js';
-import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { PEAK_KEY, PEAK_T1, PEAK_S3, holderKey } from '../../server/sim/content/kits/ops/op-pallas.js';
 import { diyPool, validateDiyPicks, diyRecord } from '../../shared/diy.js';
 import { positionClass } from '../../server/match/board.js';
@@ -57,7 +57,7 @@ const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${
 const traitScale = (tier, elite, mod) => (elite && mod ? modOf(tier, mod).traitOverride.bb.atk_scale : formOf(tier, elite).trait.bb.atk_scale);
 
 test('帕拉斯 in every 自选 form: her operator kit (all three skills authored), the form\'s stats + module attributes, 2-2, blocks 2, melee ground-only, 教官 ×1.2 (INS-X ×1.3), 米诺斯, no 特质', () => {
-  assert.equal(OPERATOR_KITS[PALLAS], KITS[PALLAS]);
+  assert.equal(typeof KITS[PALLAS], 'function');
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     for (const skill of [0, 1, 2]) {

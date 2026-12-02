@@ -9,9 +9,10 @@ import { skillSpecSource } from '../../server/sim/content/index.js';
 import { effectiveProfile, attackTiming } from '../../server/sim/ai.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
 import { wolfShadows, wolfTacticalPoint } from '../../server/sim/content/tokens.js';
-import { TIER_KITS } from '../../server/sim/content/kits/index.js';
+import { chessKitsOfTier } from '../helpers/chessKits.js';
+import { KITS as ALL_KITS } from '../../server/sim/content/kits/index.js';
 
-const KITS = TIER_KITS[2];
+const KITS = chessKitsOfTier(3);
 
 const ds = getDefaultSource();
 /** Skill index of `skillId` on chess `id`. */
@@ -53,7 +54,7 @@ test('skills map: each alternate spec is built from its OWN record whichever ski
     assert.deepEqual(Object.keys(kit.skills ?? {}).sort(), r.skills.map((s) => s.skillId).sort(), `${id} skills keys: every skill, the default one too`);
     for (const sid of alts) {
       const dS = LD(id, sid);
-      assert.equal(skillSpecSource(dS, KITS), 'skills', `${id} ${sid}`);
+      assert.equal(skillSpecSource(dS, ALL_KITS), 'skills', `${id} ${sid}`);
       const own = KITS[r.chessId](dS.skill.bb, dS.raw, dS).skills[sid];
       // same numbers from the default-selected kit and from the kit built for that skill
       assert.equal(JSON.stringify(kit.skills[sid], (k, v) => (typeof v === 'function' ? 'fn' : v)), JSON.stringify(own, (k, v) => (typeof v === 'function' ? 'fn' : v)), `${id} ${sid}`);

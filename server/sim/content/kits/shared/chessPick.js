@@ -1,10 +1,10 @@
-// server/sim/content/kits/shared/chessPick.js — a chess kit fielded as a 自选 pick of another season (ops/op-reed2.js,
-// op-angel2.js, op-titi.js: 盟约 chess that 规程 offers as picks, maintainer decision 2026-11-14).
+// server/sim/content/kits/shared/chessPick.js — the default skill of an operator whose kit serves a chess and a 自选 pick
+// (ops/op-reed2.js, op-angel2.js, op-titi.js: 盟约 chess that 规程 offers as picks, maintainer decision 2026-11-14).
 //
-// A chess kit writes every skill under `skills[skillId]`, and some of its hooks ask whether the default skill is the
-// selected one (tier6.js / tier2.js onDefaultSkill: the record's skills[] flag). A 自选 piece's record flags no default (a
-// backups.json form has none): chessKitAsPick hands the builder the record with the chess's default flagged. Every
-// number still comes from the 自选 record.
+// A kit writes every skill under `skills[skillId]`, and some of its hooks ask whether the default skill is the selected
+// one (tier6.js / tier2.js onDefaultSkill: the record's skills[] flag). A chess record flags its default; a 自选 piece's
+// record flags none (a backups.json form has none): withDefaultSkill hands the builder the record with the chess's
+// default flagged when it flags none. Every number still comes from the record.
 
 /** @import { KitChess } from './tier1.js' */
 
@@ -23,4 +23,14 @@ function flagDefault(rec, skillId) {
  */
 export function chessKitAsPick(build, defaultSkillId) {
   return (bb, rec, def) => build(bb, flagDefault(rec, defaultSkillId), def);
+}
+
+/**
+ * A kit registry whose builders flag `defaultSkillId` as the default skill of a record that flags none (chessKitAsPick).
+ * @param {string} defaultSkillId
+ * @param {Record<string, KitBuilder>} kits
+ * @returns {Record<string, KitBuilder>}
+ */
+export function withDefaultSkill(defaultSkillId, kits) {
+  return Object.fromEntries(Object.entries(kits).map(([key, build]) => [key, chessKitAsPick(build, defaultSkillId)]));
 }

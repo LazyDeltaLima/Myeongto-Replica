@@ -23,7 +23,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { hasGeneratedData, getDefaultSource } from '../../server/sim/simdata.js';
-import { FLY_CLIP } from '../../server/sim/content/kits/ops/chess_char_2_13-tippi.js';
+import { FLY_CLIP } from '../../server/sim/content/kits/ops/op-tippi.js';
 
 const REAL = { skip: !hasGeneratedData() };
 const ds = getDefaultSource();

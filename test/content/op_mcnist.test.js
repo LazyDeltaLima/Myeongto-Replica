@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { ACT3, pieceForms, realMatch } from '../helpers/seasonPieces.js';
-import { KITTED_CHARS, SEASON_KITS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { LOCAL_DIY_PICKS } from '../../shared/local-diy.js';
 import { COLS } from '../../server/sim/constants.js';
 
@@ -57,8 +57,8 @@ function done(h) {
 }
 
 test('机械师 in both 规程 forms: her kit (all three skills authored), stats + SO-A attributes, 2-2, blocks 3, ranged physical, hits air; her 结构性原理: the form\'s token stats, 禁疗, blocks 3, melee ground-only physical; the pick kit serves the chess', () => {
-  assert.equal(OPERATOR_KITS[MCN], KITS[MCN]);
-  assert.ok(KITTED_CHARS.includes(MCN) && LOCAL_DIY_PICKS.includes(MCN) && !SEASON_KITS[MCN], 'her 自选 kit (a 盟约 pick) is the one 规程\'s chess plays');
+  assert.equal(typeof KITS[MCN], 'function');
+  assert.ok(KITTED_CHARS.includes(MCN) && LOCAL_DIY_PICKS.includes(MCN), 'her one kit (a 盟约 pick) is the one 规程\'s chess plays');
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     for (const skill of [0, 1, 2]) {

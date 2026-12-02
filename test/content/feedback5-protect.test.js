@@ -55,7 +55,7 @@ test('宴 below her threshold holds the shared 庇护; a stronger one from anoth
 
 test('余 (blocking) and 缪尔赛思\'s melee copies hold 庇护 on the shared key, as 宴 does', () => {
   const src = (f) => readFileSync(new URL(`../../server/sim/content/kits/ops/${f}`, import.meta.url), 'utf8');
-  for (const f of ['chess_char_1_18-utage.js', 'chess_char_6_03-yu.js', 'chess_char_6_11-mlyss.js']) {
+  for (const f of ['op-utage.js', 'op-yu.js', 'op-mlyss.js']) {
     assert.match(src(f), /holdProtect\(/, `${f} uses the shared 庇护`);
     assert.doesNotMatch(src(f), /physTakenMul: 1 - dr|dmg\.mul \*= 1 - (dr|protectCut|num\(t\.damage_resistance\))/, `${f}: no private 庇护 multiplier left`);
   }

@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks, diyRecord } from '../../shared/diy.js';
 import { meleeOnHighGround } from '../../shared/highGround.js';
 import { positionClass, placeClass } from '../../server/match/board.js';
@@ -67,7 +67,7 @@ function done(h) {
 const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
 
 test('温蒂 in every 自选 form: her kit, stats + module attributes, 1-1, blocks 2, melee physical ground-only, hits every blocked enemy, the 高台 rule, 罗德岛 (协防), no 特质; S1 DEFAULT, S2 SP_FULL, S3 DEFAULT on its 4-1 box', () => {
-  assert.equal(OPERATOR_KITS[WEEDY], KITS[WEEDY]);
+  assert.equal(typeof KITS[WEEDY], 'function');
   const data = { chess: CHESS, backups: BACKUPS };
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;

@@ -63,7 +63,7 @@ export class FxSim {
    */
   simFx(kind, x, y, extra) {
     const ex = /** @type {Record<string, unknown>} */ (extra && typeof extra === 'object' ? extra : {});
-    // 2026-10-10: 跃跃 S2's later boomerang (sim kit chess_char_1_09-caper.js, no 'atk' event of its own) — a
+    // 2026-10-10: 跃跃 S2's later boomerang (sim kit op-caper.js, no 'atk' event of its own) — a
     // second boomerang from her to its target, bowing to the other side (client projectile_chr_caper_s2_1 `_inverseParacurve`);
     // render/fxgame.js flies the official trail instead when it can (ownsFx)
     if (kind === 'caperBoomerang2') {

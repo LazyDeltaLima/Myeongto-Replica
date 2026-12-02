@@ -2,7 +2,7 @@
 // 的位置复活，应回到初始部署位复活」 and the owner's decision of 2026-10-07: 乌尔比安 knocked out while his S3 必须开辟的通路 has
 // moved him onto the anchor tile lies — and comes back — on his deployment tile. A deliberate deviation from the PRTS rule
 // every other operator keeps (PRTS 卫戍协议/帮助 「原地留下一个“倒地干员”…满足再部署条件时…自动部署至该位置」: where it fell,
-// Battle._layBody, DESIGN §21.24), narrowly for that 【移动】 (Unit.downAtHome, set by kits/ops/chess_char_5_05-ulpia.js).
+// Battle._layBody, DESIGN §21.24), narrowly for that 【移动】 (Unit.downAtHome, set by kits/ops/op-ulpia.js).
 // Run: node --test test/sim/feedback5-ulpia-revive-home.test.js
 
 import { test } from 'node:test';

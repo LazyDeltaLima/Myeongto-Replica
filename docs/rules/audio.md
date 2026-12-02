@@ -451,7 +451,7 @@
     착탄음 없음. 버프 `excu2_multi_attack[audio]`(p_atk_shotgunxdouble_2)·`[s3][audio]`(p_atk_shotgunxdouble3)는 붙는 곳이 버프 템플릿에 없다(캐릭터 프리팹 능력
     쪽 — 안 읽음) — 안 냄 [미확인].
   - 노시스 재능 「殊途同归」(T.2, 배치 10초 뒤): START p_skill_iceprickbuff. sim이 배치마다 한 번 `['fx', 'kitHit', x, y, { id, k: 'gnosis:t2' }]`
-    (`chess_char_4_13-gnosis.js`, 조건이 처음 참이 되는 틱 — `unit.mem.gnosisT2`에 그 배치 시각).
+    (`op-gnosis.js`, 조건이 처음 참이 되는 틱 — `unit.mem.gnosisT2`에 그 배치 시각).
   - 실버애쉬 더 레인프로스트: S2(기본 스킬 `skchr_svash2_2`)의 베기는 kit 피해라 공격 이벤트가 없다 → 기존 fx `aoe`(`skill: 'svash2'`, 그가 벤 것만 — 대기 오퍼의
     재배치 베기는 아님)에 그 능력의 ON p_atk_snwlprdg_h(START는 스킬 시작음, HIT는 `kd`로 이미 남). S3(`skchr_svash2_3`)
     (2026-11-02 고침, 공식 클라 — 스킬·charpack 프리팹과 EN 버프 템플릿): S3 모드(`Modes/S3/Body/Attack`)의 공격이 그에게 `svash2_s_3[trigger_self]`를 걸고 →
@@ -465,7 +465,7 @@
   - 뮤엘시스의 유동체(流形, `token_10030_mlyss_wtrman`, 모드 Recharge·Default·Melee·Range·Range_S2·Melee_S3): 버프 템플릿 `mlyss_wtrman_switch_melee`/`_range`가
     복제할 때 주인이 `mlyss_s_3[buff]`/`mlyss_s_2[buff]`를 가지고 있으면 모드 5/4(Melee_S3/Range_S2), 아니면 2/3(Melee/Range)으로 `SwitchMode`; 스킬이 끝나면
     `mlyss_s_3[token_buff_melee_finish]`/`mlyss_s_2[token_buff_range_finish]`가 2/3으로 되돌림. sim fx `copy`에 **`mode`('Melee'|'Range')·`by`(그녀 id)**
-    (`chess_char_6_11-mlyss.js`) → `audio.js tokenModeName`: 그녀 S3(번호 2)/S2(번호 1)가 켜져 있으면 `_S3`/`_S2`, 분열 복제(fx `split`)는 원본 모드.
+    (`op-mlyss.js`) → `audio.js tokenModeName`: 그녀 S3(번호 2)/S2(번호 1)가 켜져 있으면 `_S3`/`_S2`, 분열 복제(fx `split`)는 원본 모드.
     그 모드 큐(`tm`): Melee·Range_S2·Melee_S3 = START p_atk_wtrlime_n·HIT p_imp_wtrlime_remote, Range = attack/combat 둘(근접 combat.3은 p_imp_wtrlime_n).
     복제 순간 `mlyss_wtrman_s_begin`의 소리 버프 `mlyss_wtrman_s_melee_audio`/`_range_audio`(p_skill_wtrlimetrans_melee/range, fx `copy`), S3 근접 복제의
     끌어당김마다 `mlyss_s_3[melee_audio]`(ON_BUFF_TRIGGER, p_atk_wtrlimepull, fx `pulse`). S3 원거리 복제 `mlyss_s_3[range_audio]`(p_skill_wtrlimesplit)는 2026-11-03부터 S3 시작에 — 아래
@@ -877,7 +877,7 @@
   - 티티 S3 수면 전파: 깨어난 적이 재우는 적마다 `titi_s_3[effect_line]` ON_BUFF_START PlayAudio `titi_s_3[spread_from]`(뱅크 있음; `[spread_to]`는 뱅크
     없음) → fx `wake`의 `to` 수만큼. 잠든 적이 죽어 전파할 때도(`titi_s_3[dmg_ticker]` ON_OWNER_FINISH가 같은 `[effect_line]`을 검) → **새 sim fx**
     `kitHit` { k `titi:spread`, n }(키트 `kill` 훅; 렌더의 선: docs/rules/fx.md 「모듈 장비 배치 이펙트·선발 키트 순간 이펙트」). 재능 1(c) 잠든 적 틱: `titi_t_1[enemy_sleeping]` ON_BUFF_TRIGGER(1초, 잠든 동안)가 피해·이펙트와 함께 PlayAudio `titi_t_1` →
-    **새 sim fx** `kitHit` { k `titi:t1`, n 맞은 적 수 }(틱마다 하나, `chess_char_5_02-titi.js`; 이펙트 `titi_attack_hit_01`: docs/rules/fx.md 같은 절).
+    **새 sim fx** `kitHit` { k `titi:t1`, n 맞은 적 수 }(틱마다 하나, `op-titi.js`; 이펙트 `titi_attack_hit_01`: docs/rules/fx.md 같은 절).
   - 르무엔: 평소·S2 일반 공격(charpack `Modes/Default/Body/Attack`·`Modes/S2/Body/M2Attack/Normal`)의 `BuffToOwner`가 ON_SPELL_END(5)에 그녀에게
     `lemuen_attack_end_audio`(0.76초)를 걸고, 뱅크는 그 ON_BUFF_FINISH → 'atk' 타격 0.76초(게임 시간) 뒤 `lemuen:atkend`(`strikeAfterKey`). S3 모드
     공격엔 없음, S2 조준 사격은 'atk'가 아님. 템플릿 `lemuen_attack_end_audio_s`(탄약 남음 조건)는 만드는 곳을 못 찾음 — 안 냄.

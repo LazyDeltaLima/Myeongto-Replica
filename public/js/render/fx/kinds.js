@@ -56,7 +56,7 @@ export const FX_KINDS = Object.freeze({
   // 假想敌：铳 back to its Default mode as 【最终之罚】 ends (sim kitGun; achunt_s_1[reached] / [speed] switch the mode
   // with no effect): only its model form changes
   chargeEnd: { a: 'none', c: 0xff9c33 },
-  // 跃跃 S2's later boomerang (sim kit chess_char_1_09-caper.js; the client's projectile_chr_caper_s2_1 on the opposite
+  // 跃跃 S2's later boomerang (sim kit op-caper.js; the client's projectile_chr_caper_s2_1 on the opposite
   // arc, 0.1 s after the attack's own boomerang) — drawn as a second boomerang (fx/simfx.js; render/fxgame.js its official trail)
   caperBoomerang2: { a: 'none', c: 0x9ff0dc },
   ulpiaReturn: { a: 'blink', c: 0x9ff0dc }, manifoldSplit: { a: 'blink', c: 0xd8b0ff }, manifoldDown: { a: 'none', c: 0xd8b0ff }, manifoldUp: { a: 'none', c: 0xd8b0ff },
@@ -230,7 +230,7 @@ export function tilesAround(x, y, r, tiles) {
 
 /**
  * Tiles of a straight wall through tile (round(y), round(x)): `axis` 'col' = that column, 'row' = that row (余 S3
- * fire wall: perpendicular to his facing, sim/content/kits/ops/chess_char_6_03-yu.js). Clipped to the field `rect` (inclusive
+ * fire wall: perpendicular to his facing, sim/content/kits/ops/op-yu.js). Clipped to the field `rect` (inclusive
  * { r0, r1, c0, c1 }); without one ±4 tiles.
  * @param {unknown} x @param {unknown} y @param {string} axis
  * @param {{ r0: number, r1: number, c0: number, c1: number } | null | undefined} rect

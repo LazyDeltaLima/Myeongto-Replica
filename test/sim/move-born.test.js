@@ -12,7 +12,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { BORN_TIME } from '../../server/sim/constants.js';
-import { MOVE_BORN as ULPIA_MOVE, BACK_BORN as ULPIA_BACK } from '../../server/sim/content/kits/ops/chess_char_5_05-ulpia.js';
+import { MOVE_BORN as ULPIA_MOVE, BACK_BORN as ULPIA_BACK } from '../../server/sim/content/kits/ops/op-ulpia.js';
 import { MOVE_BORN as DEMETR_MOVE, BACK_BORN as DEMETR_BACK } from '../../server/sim/content/kits/ops/op-demetr.js';
 
 const REAL = { skip: !hasGeneratedData() };
@@ -43,8 +43,8 @@ function bornThen(h, u, born, what) {
 test('the kits\' born times of a prefab that plays Born at speed 1 are the clips its modes play for Born (data/assets.json)', { skip: !ASSETS }, () => {
   const clip = (charId, name) => ASSETS.chars?.[charId]?.spine?.front?.animations?.[name];
   // 乌尔比安: the move's Born = Skill_3_ReStart_A / _B (ulpia_s3_switch_mode[born]), the return's = Skill_3_Back (mode S3_Restore)
-  for (const n of ['Skill_3_ReStart_A', 'Skill_3_ReStart_B']) assert.equal(clip('char_4145_ulpia', n), ULPIA_MOVE, `乌尔比安 ${n} (MOVE_BORN, chess_char_5_05-ulpia.js)`);
-  assert.equal(clip('char_4145_ulpia', 'Skill_3_Back'), ULPIA_BACK, '乌尔比安 Skill_3_Back (BACK_BORN, chess_char_5_05-ulpia.js)');
+  for (const n of ['Skill_3_ReStart_A', 'Skill_3_ReStart_B']) assert.equal(clip('char_4145_ulpia', n), ULPIA_MOVE, `乌尔比安 ${n} (MOVE_BORN, op-ulpia.js)`);
+  assert.equal(clip('char_4145_ulpia', 'Skill_3_Back'), ULPIA_BACK, '乌尔比安 Skill_3_Back (BACK_BORN, op-ulpia.js)');
   // 贝洛内: mode S3_Resapwn's Born = Skill_3_ReStart_End, mode S3_Restore's = Skill_3_Back (charpack char_4037_demetr)
   assert.equal(clip('char_4037_demetr', 'Skill_3_ReStart_End'), DEMETR_MOVE, '贝洛内 Skill_3_ReStart_End (MOVE_BORN, op-demetr.js)');
   assert.equal(clip('char_4037_demetr', 'Skill_3_Back'), DEMETR_BACK, '贝洛内 Skill_3_Back (BACK_BORN, op-demetr.js)');

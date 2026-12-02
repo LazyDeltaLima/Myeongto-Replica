@@ -125,7 +125,7 @@ test('real match path: a 规程 卡涅利安 with S2 selected fields her kit\'s 
   assert.ok(u, 'on the field');
   assert.equal(u.def.skill?.id, 'skchr_billro_2', 'her S2');
   assert.equal(u.kit?.skillSource, 'skills', `her kit's own S2 spec, not ${u.kit?.skillSource} (${RULE})`);
-  assert.equal(typeof u.kit?.skill?.castVariant, 'function', 'the S2 spec of chess_char_4_24-billro.js');
+  assert.equal(typeof u.kit?.skill?.castVariant, 'function', 'the S2 spec of op-billro.js');
   assert.deepEqual(b.errors, []);
   m.dispose?.();
 });

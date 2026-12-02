@@ -5,7 +5,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, begun, fill, realMatch } from '../helpers/seasonPieces.js';
-import { kitKeyOfChar } from '../../server/sim/content/kits/index.js';
+import { KITS } from '../../server/sim/content/kits/index.js';
+import { kitOf } from '../../server/sim/content/index.js';
+import { normalizeChess } from '../../server/sim/simdata.js';
 import { chessBody } from '../../shared/standIn.js';
 import { S2_TARGETS } from '../../server/sim/content/kits/ops/op-amiya3.js';
 
@@ -23,8 +25,8 @@ test('a template chess: the operator 阿米娅 (charId), the body char_1037_amiy
     assert.equal(chessBody(rec), 'char_1037_amiya3');
     assert.deepEqual(rec.skills.map((s) => s.skillId), [S1, S2]);
   }
-  assert.equal(kitKeyOfChar('char_1037_amiya3', 5), 'char_1037_amiya3');
-  assert.equal(kitKeyOfChar('char_002_amiya', 5), null, 'no kit under the operator id (another form of her would be another body)');
+  for (const id of FORMS) assert.equal(kitOf(normalizeChess(ACT3.chess[id]), KITS), KITS.char_1037_amiya3, `${id}: the body's kit`);
+  assert.equal(KITS.char_002_amiya, undefined, 'no kit under the operator id (another form of her would be another body)');
   const { h, u } = field(A, { skill: 0 });
   assert.ok(u.findBuff(`amiya3_t_1:${u.id}`), 'her talent runs: the kit was found');
   done(h);

@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
-import { KITTED_CHARS, OPERATOR_KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { realPickMatch } from '../helpers/diyPickMatch.js';
 import { ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
 
@@ -20,7 +20,7 @@ const IDS = ['char_4138_narant', 'char_377_gdglow', 'char_450_necras', 'char_134
 
 test('offered as picks in 盟约 and 规程 (kitted, in both pools, the same forms), chess of neither season', () => {
   for (const id of IDS) {
-    assert.ok(KITTED_CHARS.includes(id) && typeof OPERATOR_KITS[id] === 'function', `${id}: kitted`);
+    assert.ok(KITTED_CHARS.includes(id) && typeof KITS[id] === 'function', `${id}: kitted`);
     for (const [name, d] of [['盟约', BASE], ['规程', ACT3]]) {
       assert.ok(d.backups.diy.ownedPool.includes(id), `${id}: a ${name} pick`);
       assert.ok(!Object.values(d.chess).some((c) => c.charId === id), `${id}: no ${name} chess`);

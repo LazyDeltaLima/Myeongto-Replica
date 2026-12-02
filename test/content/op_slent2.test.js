@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import { ACT3, pieceForms, realMatch } from '../helpers/seasonPieces.js';
-import { KITTED_CHARS, SEASON_KITS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { LOCAL_DIY_PICKS } from '../../shared/local-diy.js';
 import { COLS } from '../../server/sim/constants.js';
 import { holdsUndying } from '../../server/sim/content/items/battle.js';
@@ -54,8 +54,8 @@ const ally = (uid, row, col, id = 'test_plain_a') => ({ uid, chessId: id, row, c
 const protectOf = (a) => a.findBuff('protect')?.data?.value ?? 0;
 
 test('淬羽赫默 in both 规程 forms: her kit (all three skills authored), the form\'s stats + module attributes, y-6, 护佑者 (ranged arts, hits air, blocks 1; BLS-Y 2 targets), the data DEFAULT triggers, ground-targetable, 空构 bond; the pick kit serves the chess', () => {
-  assert.equal(OPERATOR_KITS[ID], KITS[ID]);
-  assert.ok(KITTED_CHARS.includes(ID) && LOCAL_DIY_PICKS.includes(ID) && !SEASON_KITS[ID], 'her 自选 kit (a 盟约 pick) is the one 规程\'s chess plays');
+  assert.equal(typeof KITS[ID], 'function');
+  assert.ok(KITTED_CHARS.includes(ID) && LOCAL_DIY_PICKS.includes(ID), 'her one kit (a 盟约 pick) is the one 规程\'s chess plays');
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     for (const skill of [0, 1, 2]) {

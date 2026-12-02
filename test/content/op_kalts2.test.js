@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { COLS } from '../../server/sim/constants.js';
 import { LAND_CLIP } from '../../server/sim/content/kits/ops/op-kalts2.js';
@@ -66,7 +66,7 @@ function done(h) {
 }
 
 test('凯尔希·思衡托 in every 自选 form: her operator kit (all three skills authored), the form\'s stats with 遗尘守望, y-6, one heal per attack, blocks 2, 起飞, 罗德岛, no module, no 特质; her 战术锚点: the form\'s token stats', () => {
-  assert.equal(OPERATOR_KITS[KALTS2], KITS[KALTS2]);
+  assert.equal(typeof KITS[KALTS2], 'function');
   for (const f of FORMS_ALL) {
     const [tier, elite] = f;
     for (const skill of [0, 1, 2]) {

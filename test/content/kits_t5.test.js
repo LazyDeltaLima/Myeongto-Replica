@@ -1,14 +1,15 @@
-// Tier-5 operator kits (server/sim/content/kits/ops/chess_char_5_*.js): every chess runs a real battle through the harness and its
+// Tier-5 operator kits (server/sim/content/kits/ops/op-*.js of the tier-5 chess): every chess runs a real battle through the harness and its
 // signature effect is asserted with numbers taken from its own blackboards (normal Lv4 / elite Lv7).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, chessRec, checkInvariants, trackCarried } from '../helpers/battleHarness.js';
-import { TIER_KITS, KITS as ALL_KITS } from '../../server/sim/content/kits/index.js';
+import { KITS as ALL_KITS } from '../../server/sim/content/kits/index.js';
+import { chessKitsOfTier } from '../helpers/chessKits.js';
 import { kitOf } from '../../server/sim/content/index.js';
 import { DOLL_SWITCH } from '../../server/sim/professions.js';
 import { COLS } from '../../server/sim/constants.js';
 
-const KITS = TIER_KITS[4];
+const KITS = chessKitsOfTier(5);
 
 const approx = (a, b, eps = 1e-6, msg = '') => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg} ${a} ≉ ${b}`);
 const dummy = (key = 'enemy_dummy', o = {}) => enemyRec({ key, hp: 1e7, speed: 0, ...o });
@@ -20,9 +21,9 @@ const fxOf = (h, kind) => h.eventsOf('fx').filter((e) => e[1] === kind);
 const absKeysHas = (grid, u, r, c) => grid.some(([dr, dc]) => u.tileR + dr === r && u.tileC + dc * u.facing === c);
 const clean = (h) => { assert.deepEqual(h.b.errors.map((e) => `${e.label}: ${e.message}`), []); checkInvariants(h.b); };
 
-test('tier-5 registry: 19 of the 23 non-DIY tier-5 chess have a hand-authored kit, the hidden 华法琳 / 魔王 / 白面鸮 / 百炼嘉维尔 their operator\'s one', () => {
+test('tier-5 registry: every one of the 23 non-DIY tier-5 chess has its operator\'s kit, the hidden 华法琳 / 魔王 / 白面鸮 / 百炼嘉维尔 their operator\'s one', () => {
   const ids = Object.keys(KITS).sort();
-  assert.equal(ids.length, 19);
+  assert.equal(ids.length, 23);
   // one kit per operator (maintainer decision 2026-12-02): the hidden twins 5_04 / 5_09 / 5_16 / 5_18 play their visible chess's kit
   const ONE_KIT = {
     4: ['chess_char_4_26_a', 'char_171_bldsk'], 9: ['chess_char_4_25_a', 'char_4134_cetsyr'], 16: ['chess_char_4_21_a', 'char_128_plosis'],
@@ -30,7 +31,7 @@ test('tier-5 registry: 19 of the 23 non-DIY tier-5 chess have a hand-authored ki
   };
   for (let i = 1; i <= 23; i++) {
     const id = `chess_char_5_${String(i).padStart(2, '0')}_a`;
-    if (ONE_KIT[i]) assert.ok(!KITS[id] && kitOf({ id, baseId: id, charId: ONE_KIT[i][1], tier: 5 }, ALL_KITS) === ALL_KITS[ONE_KIT[i][0]], `5_${i}: its operator's one kit`);
+    if (ONE_KIT[i]) assert.ok(KITS[id] === ALL_KITS[ONE_KIT[i][1]] && kitOf({ id, baseId: id, charId: ONE_KIT[i][1], tier: 5 }, ALL_KITS) === ALL_KITS[ONE_KIT[i][1]], `5_${i}: its operator's one kit`);
     else assert.ok(KITS[id], `kit for 5_${i}`);
   }
   for (const id of ids) {

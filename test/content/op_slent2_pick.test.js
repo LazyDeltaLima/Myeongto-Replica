@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
-import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { realPickMatch } from '../helpers/diyPickMatch.js';
 import { COLS } from '../../server/sim/constants.js';
@@ -61,7 +61,7 @@ const ally = (uid, row, col, id = 'test_plain_a') => ({ uid, chessId: id, row, c
 const protectOf = (a) => a.findBuff('protect')?.data?.value ?? 0;
 
 test('淬羽赫默 in every 自选 form: her kit (all three skills authored), the form\'s stats + module attributes, y-6, 护佑者 (ranged arts, hits air, blocks 1; BLS-Y 2 targets), the data DEFAULT triggers, ground-targetable, 空构 bond, no 特质', () => {
-  assert.equal(OPERATOR_KITS[ID], KITS[ID]);
+  assert.equal(typeof KITS[ID], 'function');
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     for (const skill of [0, 1, 2]) {

@@ -12,7 +12,7 @@ upstream v0.2.0(0.1.4 이후 350커밋)을 병합했다. 충돌은 UI·이펙트
 |---|---|---|
 | `server/sim/Battle.js` | `server/sim/battle/*.js` | `battle/events.js` snapshot의 `hudLists`(+ import), `battle/tiles.js isReservedTile(r, c, except)` |
 | `server/sim/content/enemies.js` | `content/enemies/*.js` | `enemies/helpers.js targetsNear·allTargets`(lpGroundPicks), `enemies/archetypes.js artsBarrier`(blocked 숫자), `enemies/leaders.js`(기계 폭탄·破桎而出 비행 제외) |
-| `server/sim/content/kits/tier1~6.js` | `kits/ops/chess_char_<t>_<n>-<code>.js` + `kits/shared/tier*.js` | `4_16-texas2`(swordRain src), `4_25-cetsyr`(魔王 S3 재분배 대상), `5_06-etlchi`(频次 2곳), `6_18-whitw2`(드론 위치 fx), `6_19-blkkgt`(lpExpectDiv) |
+| `server/sim/content/kits/tier1~6.js` | `kits/ops/op-<code>.js` (2026-12-02까지 `chess_char_<t>_<n>-<code>.js`) + `kits/shared/tier*.js` | `4_16-texas2`(swordRain src), `4_25-cetsyr`(魔王 S3 재분배 대상), `5_06-etlchi`(频次 2곳), `6_18-whitw2`(드론 위치 fx), `6_19-blkkgt`(lpExpectDiv) |
 | `server/match/PlayerState.js` | `server/match/player/*.js` | (우리 선발 loadout `diy` 줄은 upstream 자선으로 대체되어 없어짐) |
 | `server/match/Match.js` | `server/match/match/*.js` | `match/intents.js` 이모티콘 세트(`emote(ps, id, set)` + import) |
 | `server/index.js` | `server/http/*.js` | `http/common.js`(iframe 차단 헤더), `http/routes.js`(/healthz `local`·프록시 축소), `http/static.js`(SP_DEBUG_PAGE), `http/boot.js`(배너 버전) |
@@ -34,7 +34,7 @@ upstream v0.2.0(0.1.4 이후 350커밋)을 병합했다. 충돌은 UI·이펙트
 - 후보 제한: `shared/local-diy.js LOCAL_DIY_PICKS`(望·赤刃明霄陈·维什戴尔·丰川祥子·阿斯卡纶, 2026-10-11부터 凯尔希·思衡托·克莱门莎·予愿安洁莉娜, 2026-10-26부터 酒神, 2026-11-01부터 토스카·탈룰라, 2026-11-02부터 팔라스·헬라그, 2026-11-03부터 만트라·스테인리스·하루카·나이팅게일·페넌스·로고스·비비아나·벨로네·비이·지마 더 레이징 타이드·Mon3tr, 2026-11-04부터 슈·리·유넥티스·에벤홀츠·제시카 더 리버레이티드·파죰카·에이야퍄들라·쏜즈·아이린·위디). `server/lobby.js` 2줄 — `room.diy` 검사와
   welcome의 `diyKitted`(클라이언트 고르기 화면이 이것만 보여 준다)를 이 목록으로 거른다. 하드 포크 뒤(1fc07616, 2026-10-07) 데이터도 이 목록뿐이다 —
   `tools/build-data.mjs`가 `data/backups.json diy.ownedPool`을 이 목록으로 만들고 `diy.prototypes`는 비어 있으며, 나머지 67명의 키트(`kits/ops/op-<code>.js`·
-  `OPERATOR_KIT_FILES` 항목·`kits/shared/summoner.js`)와 그 테스트(`test/content/op_<code>.test.js`)는 지웠다. 로비 검사는 데이터 위에 한 겹 더 거르는 것이다.
+  `KIT_FILES` 항목·`kits/shared/summoner.js`)와 그 테스트(`test/content/op_<code>.test.js`)는 지웠다. 로비 검사는 데이터 위에 한 겹 더 거르는 것이다.
   `shared/diy.js`(upstream 틀)는 그대로.
 - 丰川祥子: upstream은 콜라보를 뺀다. `tools/build-data.mjs DIY_LOCAL_INCLUDED`로 보유 풀에 넣어 `data/backups.json`에 그녀의 units/operators가 생긴다.
 - 키트: `kits/ops/op-wang.js`·`op-chen3.js`·`op-wisdel.js`·`op-ascln.js`는 우리 키트(옛 `kits/diy.js`)로 교체, `op-oblvns.js` 새로 추가.
@@ -276,7 +276,7 @@ upstream 팩에만 있고 `public/i18n/en.json`에 없는 키(우리 코드가 �
 ## upstream에서 이식할 때 비교할 우리 패치
 upstream이 같은 곳을 고치면 비교해서 정리한다.
 - 제국의 갑주 폭격·3연타 → `server/sim/content/local-patch.js`의 `patchVtsk`(`sim.md` 「“帝国的甲胄”」).
-- 频次 적 × 隐德来希 → `server/sim/content/kits/ops/chess_char_5_06-etlchi.js`의 `// local patch` 2곳(테스트: 「频次 enemies lose exactly 1 HP per damage instance」).
+- 频次 적 × 隐德来希 → `server/sim/content/kits/ops/op-etlchi.js`의 `// local patch` 2곳(테스트: 「频次 enemies lose exactly 1 HP per damage instance」).
 - 얼린 상점의 특수 갱신 칸 → `server/match/effectsMeta.js setShopSlot`의 `prev` 2줄(#584 이식 뒤 佩佩·杜遥夜는 수동 갱신이 동결을 먼저 풀어 이 경로를 안 탐).
 - 채팅·관전석 등은 원본에 같은 기능이 생기면 비교해서 정리.
 - (대체됨, 2026-10-09) 일반 박사 투영(博士投影)이 꽉 찬 오퍼레이터의 장비를 말없이 파괴하던 것(관리자 제보 2026-10-09, 우리 `7cf09006`) — upstream `8cef750e`

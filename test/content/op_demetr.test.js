@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { BOND, MEANS_KEY, meansKeyOf, MEANS_SLUG_KEY, STREET_KEY, UNDEAD_KEY, RETURN_GUARD, RETURN_GUARD_KEY } from '../../server/sim/content/kits/ops/op-demetr.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 
@@ -57,7 +57,7 @@ function done(h) {
 const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
 
 test('贝洛内 in every 自选 form: his operator kit (all three skills authored), the form\'s stats + module attributes, 1-1, blocks 1, melee ground-only, 0.78 s, 叙拉古, no 特质', () => {
-  assert.equal(OPERATOR_KITS[DEMETR], KITS[DEMETR]);
+  assert.equal(typeof KITS[DEMETR], 'function');
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     for (const skill of [0, 1, 2]) {

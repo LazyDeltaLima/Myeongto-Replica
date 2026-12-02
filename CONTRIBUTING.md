@@ -220,7 +220,7 @@ decision. Every operator needs a kit file; the full guide is "How to add an oper
    them against the official tables and PRTS.
 2. Create `server/sim/content/kits/ops/op-<codename>.js` (codename = the charId without `char_<n>_`); the default export
    has one key, the charId.
-3. Add the file name to `OPERATOR_KIT_FILES` in `server/sim/content/kits/index.js`.
+3. Add the file name to `KIT_FILES` in `server/sim/content/kits/index.js` (the 自选 picks' group).
 4. Write tests the way `test/local-patch-diy.test.js` does (every form, every module, every skill, one case through the
    real match path), run `node --test test/content/kits_layout.test.js`, then `npm run golden:update` (only
    `test/golden/diy.json` should gain scenarios).

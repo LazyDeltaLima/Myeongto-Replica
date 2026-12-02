@@ -573,7 +573,7 @@ export const BARD_REGEN_DUR = 0.5;
  * 治疗 (收割者 / 不屈者 / 武者 noHeal) do not stop it — PRTS 异常效果 禁疗 "增减生命回复速度…的效果不会被识别为治疗类能力"; the
  * regeneration tick is the ally's own (damage.js heal `regen`, no 治疗加成). The `bardRegen` hook { unit (the bard),
  * target, value } may scale one ally's share (魔王's 微尘: "使该干员受到魔王特性效果提升至1.5倍"). Also the 海嗣 range of
- * 浊心斯卡蒂 (content/tokens.js, kits/ops/chess_char_6_04-skadi2.js).
+ * 浊心斯卡蒂 (content/tokens.js, kits/ops/op-skadi2.js).
  */
 /**
  * @param {Battle} battle @param {Unit | null | undefined} bard @param {Unit | null | undefined} ally @param {number} value

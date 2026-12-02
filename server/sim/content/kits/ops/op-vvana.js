@@ -75,7 +75,7 @@ const S3 = 'skchr_vvana_3';
 const RANGE_3_2 = Object.freeze([[0, 0], [0, 1], [0, 2], [0, 3]].map((p) => Object.freeze(p)));
 /** S1 "并连续攻击两次" / 蓄力 "改为连续攻击三次"; S2 "二连击"; S3 "攻击变为二连击" / later "攻击变为三连击" — text only. */
 const S1_HITS = 2, S1_CHARGED_HITS = 3, S2_TWICE_HITS = 2, S3_HITS = 2, S3_LATER_HITS = 3;
-/** AFT-Y: the 法术脆弱 renewal (as 史尔特尔's AFT-Y, kits/ops/chess_char_5_07-surtr.js). */
+/** AFT-Y: the 法术脆弱 renewal (as 史尔特尔's AFT-Y, kits/ops/op-surtr.js). */
 const FRAGILE_IV = 0.2, FRAGILE_DUR = 0.3;
 /** After activate's one charge: still ≥ max − 1 ⇒ every charge was stored (蓄力) — a charged cast spends them all. @param {Unit} unit @param {SkillRuntime} skill */
 const s1Charged = (unit, skill) => !!unit.mem.vvanaCharged || (skill.maxCharges > 1 && skill.charges >= skill.maxCharges - 1);

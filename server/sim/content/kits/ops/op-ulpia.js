@@ -1,0 +1,255 @@
+// server/sim/content/kits/ops/op-ulpia.js — 乌尔比安 (char_4145_ulpia) kit, tier 5.
+// Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
+
+import { COLS } from '../../../constants.js';
+import { frontOf } from '../../../dir.js';
+import { isHpLoss } from '../../../damage.js';
+import {
+  RING1, num, on, inRange, talent, traitBb, skillGrid, mods, dist, isAbyssal, isOp, selectedId, lazySkills, instantKind,
+  permBuff, enemiesInGrid,
+} from '../shared/tier5.js';
+/** @import { KitFns } from '../shared/tier1.js' */
+/** @import { Battle } from '../../../Battle.js' */
+/** @import { Unit } from '../../../units.js' */
+/** @import { BuffRec } from '../../bonds/shared.js' */
+
+/** projectile_chr_ulpia_s3 (TRACE_TARGET_WITH_SPEED): tiles per second. */
+const ANCHOR_SPEED = 15;
+/**
+ * The born states of S3's two respawns, seconds: his prefab plays Born at speed 1 (`_useRealBornTimeFromAnim`), so each
+ * lasts the clip the mode it lands in plays for Born — the 【移动】's mode 3 S3_Respawn_A: Skill_3_ReStart_A / _B
+ * (ulpia_s3_switch_mode[born]), the 【返回】's mode 4 S3_Restore: Skill_3_Back (its animator hooker). The clips' lengths
+ * (data/assets.json; test/sim/move-born.test.js holds these to them).
+ */
+export const MOVE_BORN = 1;
+export const BACK_BORN = 0.833;
+/**
+ * What both 【移动】s of S3 pass on besides the skill's progress: the second talent's stacks (PRTS 备注 "【移动】后仅继承下列效果：
+ * 技能进度、第二天赋叠加层数") — Battle.moveRedeploy `keep`; every other buff of his ends with the old character.
+ */
+const MOVE_KEEP = ['ulpia:blood', 'ulpia:bloodBlock'];
+
+/**
+ * S3 ③ 【移动】 as the anchor stops (the skill prefab's anchor ability: `_extraActions` on ON_PROJECTILE_STOP) — always made
+ * (PRTS 备注: "目标位置合法性判断必定成功，该【移动】也将必定执行": the legality check ends on his own tile; upstream #903). Only a
+ * change of tile leaves the 从不混淆的方向 ("若目标地块不为当前地块，会在原地部署"). An anchor on his own tile, or no legal tile where
+ * it fell, is a 【移动】 where he stands: a redeploy there (Battle.moveRedeploy — element gauges emptied, deploy effects again,
+ * the enemies he blocks let go and blocked anew), no marker. Checked against the official client: the anchor's arrival
+ * (UlpiaS3Ability.OnProjectileReached) writes the target tile — the landing tile if he can be deployed there, else the tile
+ * one step back toward him (_TryGetTileSecond: landing − his facing; never tried when the landing is his own tile), else his
+ * own tile — and the skill's RespawnCharacter (_forceRespawnInPlace) redeploys him there or, that tile refused, where he
+ * stands, recording ulpia_respawn_in_place (Character.MoveLikeRespawnSelf → Deck.SpawnCharacterOrToken: a new unit, born
+ * like any deployment); ulpia_s3_switch_mode[born] then plays Born as Skill_3_ReStart_B (else _A; render anims skill
+ * `deploys` 'here'). Its born state holds his attacks: MOVE_BORN (docs/rules/sim.md BORN). The throwing clip's own hold
+ * (castHolds) ends inside it.
+ * That reborn unit is a mover all the same (ulpia_respawn), so the skill's end brings him "back" where he stands:
+ * UlpiaS3CastSkill._RespawnToLocatedPos finds his deployment tile under him and runs the same 【返回】 (Skill_3_End,
+ * ulpia_s3_restore empties the SP; onEnd), born again too (BACK_BORN).
+ * @param {Battle} battle @param {Unit} unit @param {number} sr @param {number} sc @param {number} stop @param {string} tokenId
+ */
+function move(battle, unit, sr, sc, stop, tokenId) {
+  const fromX = unit.x, fromY = unit.y;
+  const born = { born: MOVE_BORN, keep: MOVE_KEEP };
+  const inPlace = () => {
+    if (battle.moveRedeploy(unit, unit.tileR, unit.tileC, { clip: 'here', ...born }) && unit.alive && unit.skill?.active) {
+      unit.mem.anchorHome = { r: unit.tileR, c: unit.tileC, marker: null };
+    }
+  };
+  if (stop === 0) { inPlace(); return; }
+  // landing tile > the tile one step back from it, toward him (PRTS 备注 "船锚落点后一格处") > his own tile (a
+  // deployable, free, unreserved melee tile — never another card's board home, even with that piece away from it:
+  // Battle.isReservedTile, the client's _CheckBuildableInBattle; his own home, he being away from it, may be taken).
+  // "可部署" is a tile his player may deploy on: his own board (Battle.onOwnBoard) — never the other half of a 联防 or
+  // boss field nor a boss field's hand / 临时整备区 rows; a teammate's half stays closed to him even where the 突袭
+  // landing may take it (Battle.onFieldBoard, docs/rules/sim.md sim-4). Community report of 2026-10-06 (item 27)
+  // 「乌尔比安使用3技能会在联防阶段跳到红门后」: on the one-helper 联防 map (escaped_single, enemies from the middle gate at
+  // col 10) an anchor that met no enemy flew on to the right half, where no enemy ever walks, and he moved there for
+  // the whole skill
+  const ok = (/** @type {number[]} */ [r, c]) => (r !== unit.tileR || c !== unit.tileC) && battle.grid.inRect(r, c) && battle.onOwnBoard(unit.player, r, c) && battle.grid.canStand(r, c) && !battle.grid.isObstacle(r, c) && !battle.isReservedTile(r, c, null, unit);
+  const dest = [[sr, sc], frontOf(unit.tileR, unit.tileC, unit.dir, stop - 1)].find(ok);
+  if (dest == null) { inPlace(); return; }
+  const home = [unit.tileR, unit.tileC];
+  // the 【移动】 is a redeploy on the new tile (Battle.moveRedeploy: a new deployment, deploy effects fire again,
+  // no exit) that keeps the running skill and the second talent's stacks — "【移动】后仅继承下列效果：技能进度、第二天赋叠加层数";
+  // his other buffs end with the old character (MOVE_KEEP). The marker is deployed after the move (备注 ③)
+  if (!battle.moveRedeploy(unit, dest[0], dest[1], { clip: 'anchor', ...born }) || !unit.alive || !unit.skill?.active) return;
+  // knocked out while moved, he lies and redeploys on his deployment tile (Battle._layBody) — the owner's decision
+  // of 2026-10-07 (community report 28 「乌尔比安3技能期间死亡…应回到初始部署位复活」), a deliberate deviation from
+  // PRTS's "where it fell" (帮助 「原地留下一个“倒地干员”」), for this 【移动】 only; the return or his next
+  // deployment clears it
+  unit.downAtHome = true;
+  const marker = battle.spawnToken(unit, tokenId, home[0], home[1], { untargetable: true, kit: { skill: null, trait: { noAttack: true } } });
+  unit.mem.anchorHome = { r: home[0], c: home[1], marker };
+  battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
+}
+
+/** @type {KitFns} */
+export default {
+  // ---------------------------------------------------------------------------------------------------------------
+  // 乌尔比安 — S3 必须开辟的通路 (25 s, CUSTOM_RANGE row ahead): max HP/ATK +, throws an anchor forward that stops on the
+  // first enemy or at max distance — on his own tile while he blocks: 135 % ATK phys + 6 s stun around it
+  // (projectile_range); moves onto the anchor tile when deployable (a tile of his own board) and not his own (a 从不混淆的方向
+  // marker keeps his tile)
+  // and returns at skill end — both 【移动】, i.e. free redeploys (Battle.moveRedeploy; the return empties his SP). With no
+  // such tile — the anchor's tile, then the one back from it toward him — or the anchor on his own tile, the 【移动】 still
+  // happens, where he stands, with no marker, and so does the return.
+  // Knocked out while moved, he lies and redeploys on his deployment tile (Unit.downAtHome — the owner's decision of
+  // 2026-10-07, a deliberate deviation from PRTS's "where it fell", DESIGN §25.17.3).
+  // T1 本性的坚守: heal 100 (160 below 50 %) on every hit taken. T2 血脉的哺养: per kill +120 max HP / +30 ATK (×9),
+  // other Abyssal Hunters +50 %. Modules (elite): CRU-X healing received ×1.2; CRU-Y damage to a blocked enemy ×1.1.
+  // S1 必须促成的接触 (instant): the anchor lands on the best enemy of the skill range (beyond his own range, unblocked
+  // first) and drags up to max_target enemies around it (RING1) in front of him (中等力度), atk_scale × ATK phys each;
+  // a 捕网 — ground enemies only ([ASSUMED] like 雪雉's "不对空" net). S3's anchor blast has no such note: it hits air
+  // units too [ASSUMED].
+  // S2 必须维系的界限 (toggle, 持续时间无限): T1 ×talent_scale, block +1, max HP +, ATK +.
+  char_4145_ulpia: (bb, chess, def) => {
+    const t0 = talent(chess, 0), t1 = talent(chess, 1), tb = traitBb(chess);
+    const sid = selectedId(chess, def);
+    const t0Scale = sid === 'skchr_ulpia_2' ? num(bb.talent_scale, 1) : 1;
+    const tokenId = chess?.skill?.overrideTokenKey ?? /** @type {{ skill?: { raw?: { overrideTokenKey?: string } } | null } | null | undefined} */ (def)?.skill?.raw?.overrideTokenKey ?? 'token_10039_ulpia_block';
+    const trig = def?.skill?.trigger?.grid ?? chess?.skill?.trigger?.customRangeGrid ?? [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6]];
+    const reach = Math.max(1, ...trig.filter((/** @type {number[]} */ p) => p[0] === 0).map((/** @type {number[]} */ p) => p[1]));
+    const radius = num(bb.projectile_range, 1.5);
+    return {
+      skills: lazySkills({
+        skchr_ulpia_1: () => ({
+          kind: instantKind(chess, def),
+          // the target as the cast starts (`_selectTargetTiming` 0), the anchor at the OnAttack frame of the clip its
+          // ThreePartChannelingAnimation plays (Skill_1_Begin)
+          onStart({ battle, unit }) {
+            // "向前方扔出船锚": the anchor goes beyond his own reach first (pulling what he already hits is moot), then
+            // unblocked ground enemies, then the usual target order
+            const list = enemiesInGrid(battle, unit, skillGrid(chess, def) ?? unit.rangeGrid);
+            const reach = (/** @type {Unit} */ e) => inRange(unit, e);
+            // the anchor is a 捕网 (PRTS 备注 "实际效果为捕网而非拖拽"); 雪雉's 捕网 is "不对空" (PRTS 雪雉 备注) — [ASSUMED] the same
+            // for this one: it never lands on or catches air units (FLY, 近地悬浮, 浮空)
+            unit.mem.ulpiaMain = list.find((e) => !reach(e) && !e.blockedBy && !e.isFlying) ?? list.find((e) => !e.blockedBy && !e.isFlying) ?? list.find((e) => !e.isFlying) ?? null;
+          },
+          onStrike({ battle, unit }) {
+            const main = unit.mem.ulpiaMain;
+            unit.mem.ulpiaMain = null;
+            if (!main?.alive) return;
+            const near = battle.foesInRadius(main.x, main.y, RING1).filter((e) => !e.isFlying && !e.s.flags.untargetable && !e.s.flags.sleep)
+              .sort((a, b) => (a === main ? -1 : b === main ? 1 : 0) || dist(a, main) - dist(b, main) || a.spawnSeq - b.spawnSeq)
+              .slice(0, Math.max(1, num(bb.max_target, 2)));
+            const force = num(bb.force, 1);
+            battle.fx('anchor', { x: main.x, y: main.y, id: unit.id, fromX: unit.x, fromY: unit.y, r: RING1 });
+            for (const e of near) {
+              // "中等力度地拖拽至面前": the 捕网's pull uses the 拖拽 rules (PRTS 推与拉 §捕网 "力的大小：同拖拽") —
+              // Battle.pullToFront, the official 力度 − 重量 pull
+              battle.pullToFront(e, unit, force);
+              if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchorPull'] });
+            }
+            // the anchor (projectile_chr_ulpia_s1, a NetCatcherProjectile) stopping on its living target: he searches at once
+            if (main.alive) battle.searchBlockeeImmediate(unit);
+          },
+        }),
+        skchr_ulpia_2: () => ({
+          kind: 'toggle',
+          mods: mods({ atkPct: num(bb.atk), hpPct: num(bb.max_hp), blockCnt: num(bb.block_cnt) }),
+        }),
+        skchr_ulpia_3: () => ({
+          kind: 'duration',
+          castHolds: true,   // skchr_ulpia_3 is BuffAbility (`duration` from the cast) → AOEAttack (Skill_3_Begin): no attack before the clip ends (the 【移动】's born state, from inside the clip, holds longer)
+          mods: mods({ hpPct: num(bb.max_hp), atkPct: num(bb.atk) }),
+          // AOEAttack picks the anchor's tile as the cast starts (`_selectTargetTiming` 0), throws it on the clip's OnAttack and hits where it lands
+          // (projectile_chr_ulpia_s3, ANCHOR_SPEED tiles/s [ASSUMED·엔진: from his tile, not its mount point]); he moves as the anchor stops
+          // (its ability's `_extraActionEvent` 3 = Projectile.Event.ON_PROJECTILE_STOP, right after it reaches), not as the clip ends
+          onStart({ battle, unit }) {
+            // PRTS 备注 ② — the anchor's target: his own tile while he blocks an enemy (e.g. just after a 突袭 landing),
+            // else the nearest tile ahead in the skill range (straight along his direction) with an enemy on it, else the
+            // farthest one. His own tile is a candidate only while he blocks ("自身所在地块（仅阻挡敌人时）"); not taken: the
+            // reading of the range's own tile (6-1 starts at [0,0]) as distance 0 for the second rule (a flyer over him)
+            let stop = 0;
+            if (!unit.blocking.some((e) => e.alive && e.blockedBy === unit)) {
+              for (let d = 1; d <= reach; d++) {
+                const [r, c] = frontOf(unit.tileR, unit.tileC, unit.dir, d);
+                // the anchor stops at the field edge and in front of a ground obstacle (crates, roadblocks)
+                if (!battle.grid.inRect(r, c) || battle.grid.isObstacle(r, c)) break;
+                stop = d;
+                // an enemy standing on the tile (the point): client TileSelector filter ULPIA_SKILL_3 reads Tile.GetEntities
+                if (battle.enemiesOnTiles([r * COLS + c], unit, { canHitFly: true }).length) break;
+              }
+            }
+            unit.mem.anchorStop = stop;
+          },
+          onStrike({ battle, unit, skill }) {
+            const stop = unit.mem.anchorStop;
+            const [sr, sc] = frontOf(unit.tileR, unit.tileC, unit.dir, stop);
+            const seq = unit.deploySeq;
+            battle.fx('anchor', { x: sc, y: sr, id: unit.id, fromX: unit.x, fromY: unit.y, r: radius });
+            const land = () => {
+              skill.castHit();
+              battle.fx('kitHit', { x: sc, y: sr, id: unit.id, k: 'ulpia:s3reach' }); // its projectile's REACH, enemies or none
+              for (const e of battle.foesInRadius(sc, sr, radius)) {
+                battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchor'] });
+                if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });
+              }
+              // the anchor stops: its extra actions (CheckCharSkillAffecting → RespawnCharacter) — on the deployment that threw
+              // it, its skill still running [ASSUMED·엔진: a stun after the throw cuts the clip, not the flying anchor nor its stop
+              // actions, as its hit above]
+              if (unit.alive && unit.deployed && unit.deploySeq === seq && unit.skill?.active) move(battle, unit, sr, sc, stop, tokenId);
+            };
+            if (stop > 0) battle.after(stop / ANCHOR_SPEED, land, { owner: unit });
+            else land();
+          },
+          onEnd({ battle, unit }) {
+            const h = unit.mem.anchorHome;
+            unit.mem.anchorHome = null;
+            // the skill over with him standing: no longer moved by it (knocked out, the flag stays for Battle._layBody)
+            if (unit.alive) unit.downAtHome = false;
+            if (!h) return;
+            if (h.marker && h.marker.alive) battle.retreat(h.marker, { reason: 'expired', permanent: true });
+            if (unit.alive && unit.deployed) {
+              // ④ 【返回】: a 【移动】 back to his tile "【返回】时将清空技力，但仍可以享受后续由其他效果提供的技力" — the SP is
+              // emptied before the deploy effects of the return run (迅捷作战粮, 黄沙罗盘 … still give theirs, so do skillEnd
+              // effects after it: 迅捷). Here in onEnd the skill's mods are still on (skills.js end) [ASSUMED: officially the
+              // return comes "技能结束后"; none of the deploy effects that can reach him reads his stats]
+              // (after a 【移动】 where he stood: a 【返回】 where he stands, with no marker to take back)
+              const fromX = unit.x, fromY = unit.y, moved = unit.tileR !== h.r || unit.tileC !== h.c;
+              // (born again as the move: RespawnCharacter, Born = Skill_3_Back — BACK_BORN)
+              if (battle.moveRedeploy(unit, h.r, h.c, { clearSp: true, clip: 'back', born: BACK_BORN, keep: MOVE_KEEP }) && moved) battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
+            }
+          },
+        }),
+      }),
+      talents: [
+        { install(battle, unit) { // 本性的坚守
+          battle.on('damaged', (c) => {
+            if (c.target !== unit || !on(unit) || unit.hp <= 0 || !(c.amount > 0) || c.type === 'element' || isHpLoss(c.dmg)) return; // (not a 流失)
+            const v = (unit.hpRatio < num(t0.hp_ratio, 0.5) ? num(t0.value2) : num(t0.value1)) * (unit.skill?.active ? t0Scale : 1);
+            if (v > 0) battle.heal(unit, unit, v, { self: true, moment: 'ulpia_t_2' });
+          }, { owner: unit });
+        } },
+        { install(battle, unit) { // 血脉的哺养
+          battle.on('kill', (c) => {
+            // CRU-Y stages 2/3 (battle_equip_table uniequip_003_ulpia TALENT_DATA_ONLY: add_block_cnt_stack_cnt 9,
+            // block_cnt 1): kills credited to any 深海猎人 count while he is on the field, and the 9th stack gives block +1.
+            // The mode's tier-5 elite uses module stage 1, whose talent is unchanged — inert unless the blackboard has it
+            const threshold = num(t1.add_block_cnt_stack_cnt);
+            const hunterKill = threshold > 0 && isOp(c.killer) && isAbyssal(/** @type {Unit} */ (c.killer));   // (tier5 isOp is no type guard)
+            if ((c.killer !== unit && !hunterKill) || c.victim.side !== 'enemy' || !on(unit)) return;
+            battle.addBuff(unit, { key: 'ulpia:blood', refresh: 'stack', maxStacks: Math.max(1, num(t1.max_stack_cnt, 9)), mods: mods({ hpFlat: num(t1.max_hp), atkFlat: num(t1.atk) }) });
+            if (threshold > 0 && /** @type {BuffRec | null} */ (unit.findBuff('ulpia:blood'))?.stacks >= threshold) {
+              battle.addBuff(unit, { key: 'ulpia:bloodBlock', mods: { blockCnt: num(t1.block_cnt) }, tags: ['talent'] });
+            }
+            const share = mods({ hpFlat: num(t1['ulpia_t_1[abyssal].max_hp']), atkFlat: num(t1['ulpia_t_1[abyssal].atk']) });
+            if (!Object.keys(share).length) return;
+            for (const a of battle.allies()) {
+              if (a !== unit && isOp(a) && isAbyssal(a)) battle.addBuff(a, { key: 'ulpia:bloodShare', refresh: 'stack', maxStacks: Math.max(1, num(t1['ulpia_t_1[abyssal].max_stack_cnt'], 9)), mods: share });
+            }
+          }, { owner: unit });
+        } },
+      ],
+      install(battle, unit) {
+        // CRU-Y 「前路」 (uniequip_003_ulpia trait damage_scale 1.1, "对被阻挡的敌人伤害提升至110%"): every hit of his on an enemy
+        // blocked by any ally — skill and anchor hits too (upstream 2e122873)
+        const blockedScale = num(tb.damage_scale, 1);
+        if (blockedScale !== 1) battle.on('hit', (c) => {
+          if (c.source === unit && c.target?.side === 'enemy' && c.target.blockedBy) c.dmg.mul *= blockedScale;
+        }, { owner: unit });
+        if (num(tb.heal_scale) > 0) permBuff(battle, unit, 'ulpia:module', { healingTakenMul: num(tb.heal_scale) });
+      },
+    };
+  },
+};

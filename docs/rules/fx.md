@@ -143,7 +143,7 @@
   - 2026-10-10: 효과음 제한기가 `tryAcquire`에서 뱅크별 `acquire`로 바뀐 뒤(공식 SoundFXBank) 로그 감싸기가 옛 함수를 찾다 시작 단계에서
     멈춰 모델·전투가 안 떴다 — 감싸기를 `acquire`로 바꿈. 오디오 내부를 감싸는 곳이라 `audio.js` 구조가 바뀌면 함께 확인할 것.
 - 荒芜拉普兰德(라플란드 더 데카덴차) S3 늑대 (2026-10-06, 관리자 제보): 원본 sim의 드론은 위치만 있는 가상 유닛이라
-  클라이언트에는 시작·공격 때의 `drones`/`drone` 퍼프만 갔다. `kits/ops/chess_char_6_18-whitw2.js` S3 onTick에 한 줄(local patch)로 0.15초마다
+  클라이언트에는 시작·공격 때의 `drones`/`drone` 퍼프만 갔다. `kits/ops/op-whitw2.js` S3 onTick에 한 줄(local patch)로 0.15초마다
   `fx 'whitw2Drones' {id, d: [x, y, …]}`(드론 위치)를 보내고, `fxgame.js wolfFx`가 드론마다 공식 늑대를 띄워 위치를 따라가게 한다.
   근거: EN `[uc]projectiles.ab` `projectile_chr_whitw2_funnel_s3_1…4`의 `_mainEffect` = `whitw2_skill_03_token_trail_01`(늑대, 7초 →
   스킬 동안 반복). 드론 공격은 `whitw2_skill_03_token_hit_01`([추정] 이름 기준 — funnel 프리팹에 hit 목록 없음). 스킬 종료·퇴장에 끝.
@@ -279,7 +279,7 @@
   - **`_spawnLocation`** (`fx_extract.py spawn`: 루트 컴포넌트 원시 필드 #13, buff_stun 4·buff_slowdown 1·buff_sleep 2로 검증): 2(몸 HIT)·4(머리)인 이펙트를
     유닛에 붙일 때 그 높이로 올림(`fxgame.js lifted`) — 수르트 S3 타격 불덩이가 몸에. 1 발·5 바닥 중앙·8(미확인)은 땅. 전 번들 재추출(목록 그대로 `--prefab`).
   - **지속형 패시브의 스킬 상태** (`fxgame.js skillByFlag`): 텍사스 이격 S1~S3는 'skill' 이벤트 없이 켜져(시뮬레이션 skills.js) 모드가 Default로 남아 평타
-    이펙트만 나왔다 → 공격 때 뷰의 `UF.SKILL` 플래그로 발동·루프·모드를 맞춤. S3 검우: 시뮬레이션 'swordRain'에 `src`(`chess_char_4_16-texas2.js` 1줄) →
+    이펙트만 나왔다 → 공격 때 뷰의 `UF.SKILL` 플래그로 발동·루프·모드를 맞춤. S3 검우: 시뮬레이션 'swordRain'에 `src`(`op-texas2.js` 1줄) →
     대상에 `texas2_skill_03_hit_02`(투사체의 `_effectsToTargetWhenStart`, 공식 클라에서 확인; 처음 쓴 `texas2_skill_03_hit`는 2026-10-08 바로잡음(아래 「텍사스 디 오메르토사 S2 발동·S3 검우」).
   - **리드 이격**: 灼痕 'reed2:scorch' → 상태 이펙트 `reed2_debuff_01`(주황 X, 몸 — 프리팹 `_spawnLocation` 2, 공식 클라에서 확인), 'scorchBurst' → `reed2_debuff_boom_01`. 번들을 전체(21개)로 재추출.
   - **데미지 숫자** (`num-official.js`, 데겐블레허 영상 30fps 프레임별 측정): 피해 계열은 0.87배로 나타나 0.1초에 최종 크기·위로 30, 유지, 마지막 0.13초에
@@ -303,7 +303,7 @@
     총이 수평이면 판의 y축이라 가시 넷(+자)이 판 축에 선다(`fxpoints.js pointUp`; 예전엔 그녀 → 대상). 그녀 자신의 `Entity.faceTo`도
     4방향이 아니다(`FaceToTarget`이 대상 − 자기 위치를 그대로 넣음) — 쓰이지 않을 뿐. [화면 미확인]
     ⑤ 데겐블레허: 늘인 빌보드(stretched)의 길이를 size.y(3D 시작 크기), 폭을 size.x로 — 베기 줄이 길고 가늘게; 天生的武者 165% 발동분은 기대 피해에서
-    뺌(`dmg.lpExpectDiv`, damage.js 1줄·`chess_char_6_19-blkkgt.js` 1줄) → S3 베기가 전부 빨간 숫자(영상); 스킬 End 클립(마무리 `Skill_3_End`)은 다음 평타가 끊지 않음
+    뺌(`dmg.lpExpectDiv`, damage.js 1줄·`op-blkkgt.js` 1줄) → S3 베기가 전부 빨간 숫자(영상); 스킬 End 클립(마무리 `Skill_3_End`)은 다음 평타가 끊지 않음
     (`spine.js _endPlaying`). ⑥ 리드 S3: charpack 모드가 Attack→`Skill_3_Attack`, Idle→`Skill_3_Loop` — 공격 클립을 `Skill_3_Attack`, 대기를
     `Skill_3_Loop`로(`anim-overrides.mjs`, `data/assets.json` reed2만). 같은 꼴(`Skill_N_Attack`가 있는데 안 쓰는 모델)은 리드뿐. ⑦ 텍사스 이격 S2:
     스킬이 이벤트로 꺼진 직후 스냅숏 플래그가 한 프레임 남아 `skillByFlag`가 루프를 다시 켜 계속 남던 것 → 이벤트로 켜진 스킬은 플래그로 안 건드리고,
@@ -3343,8 +3343,8 @@
   디버그 아레나(샌드백 3칸·2칸 앞): 잠근 드론은 그녀에게서 사라지고 적 옆에, 안 잠근 둘째는 그녀에게.
 - 잠금 드론은 키트의 드론 신호로 움직인다 (2026-10-21, 관리자 확인 「쉐라 S2 드론 하나가 여전히 머리 오른쪽에 고정」): 렌더는 잠금을 그녀
   본체의 'atk'에서 정해 공격 하나에 드론 하나만 잠갔다 — 적이 하나면 둘째 드론은 끝까지 그녀에게. 클라 S2 모드의 공격은 `Funnel_0`·`Funnel_1`
-  두 능력이 각자 대상을 고르고(`_maxNum` 1, `_alwaysIncludeTarget` — 적이 하나면 둘 다 그 적), 시뮬 키트(`chess_char_3_20-kjera.js`·`_4_03`·
-  `chess_char_2_10-rockr.js`)도 잠근 드론마다 주기에 `fx 'drone'`(대상 위치)을 낸다. → `fxgame.js lockDroneFx`: 그 신호마다 그 자리의 적에
+  두 능력이 각자 대상을 고르고(`_maxNum` 1, `_alwaysIncludeTarget` — 적이 하나면 둘 다 그 적), 시뮬 키트(`op-kjera.js`·`_4_03`·
+  `op-rockr.js`)도 잠근 드론마다 주기에 `fx 'drone'`(대상 위치)을 낸다. → `fxgame.js lockDroneFx`: 그 신호마다 그 자리의 적에
   그 순간의 다음 잠금 드론(`droneShot(…, 'lock')`), 본체 공격은 잠금 아닌 드론만(`'free'`) — 쉐라·락락(`LOCK_BY_FX`); 라플란드 더 데카덴차는 그대로
   (키트가 잠금 동안 그 신호를 안 냄). 확인: `funnel-fx.test.js`(두 드론이 한 적에, 본체 공격은 드론을 안 움직임, 적이 쓰러지면 둘 다 등장), 이펙트 골든은
   쉐라 둘째 드론 줄만 더해짐(퇴장·등장·`_F_R_*` 4판), 디버그 아레나: 두 드론이 적 양옆, 그녀에게는 없음.
@@ -4935,7 +4935,7 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
   - **감싸개 상태 이펙트** (2026-11-17, 관리자 제보 「배포 뒤 빙결된 적에 얼음이 안 나옴」): `buff_frozen_to_enemy`처럼 제 입자·클립·꼬리·선·메시 없이 틀 때 다른 프리팹만 내보내는 루트는 만들자마자 `FxInstance.done`이라, `stepOnEmit`이 「끝나는 중」으로 보고 자식을 한 번도 틀지 않았고 상태 반복이 매 프레임 루트를 새로 만들었다(2026-11-16 손 표를 지운 뒤 적 동결 얼음이 아예 안 보임). 클라의 버프 이펙트는 버프가 끝낼 때(FinishMe)까지 산다 → `playStatus`가 그런 루트를 `held`로 붙들고(`emitsOnly`), `ended(l)`가 멈추기 전까지 끝나지 않은 것으로 센다. 상태가 끝나 멈추면 `_clearWhenFinish` 자식도 같이 끝난다. 재발 방지: `test/render/on-emitter-fx.test.js` 「a status effect that only emits」(실제 추출 프리팹으로; `stepOnEmit`의 `ended(l)`을 `inst.done`으로 되돌리면 실패함을 봄). [화면 미확인: 아레나 2배속]
   - **자식은 FinishMe로 끝난다** (2026-11-21, 관리자 제보 「빙결이 풀린 뒤 얼음이 늦게 사라져 얼어 있던 적이 걷는 것처럼 보임」, 공식 클라에서 확인): 클라 `OnPlayEmitter.OnFinish`는 보관한 자식에 `Effect.FinishEffects`를 부르고, 그것은 유효한 자식마다 `FinishMe(false)` — 자식의 `_delayToFinish` 뒤 회수, 없으면 바로. 우리는 자식을 `stop()`(새 입자만 막음)으로 멈춰, `buff_frozen_to_walk`·`_to_fly`의 연기·눈 입자(수명 최대 5.5초)가 다 사라질 때까지 인스턴스가 남았고 그동안 얼음 덩어리 메시도 그려졌다(이펙트 시간으로 약 5초, 그 적은 이미 다음 틱에 걷기 시작). 시뮬은 맞다: 2초 빙결이 2.000초에 끝나고 적은 다음 틱에 움직인다. 이제 `fxgame.js finishMe`(상태 끝·블랙보드 전환과 같은 길)로 끝낸다 — 같은 모양의 안젤리나 더 멜로우 위시(선발 `char_1015_aglna2`) S2 浮空 `aglna2_levitate_01_emit`의 자식도. 재발 방지: `test/render/on-emitter-fx.test.js` 「a wrapper's `_clearWhenFinish` kids end by FinishMe」(실제 추출 프리팹의 `finish`로; `finishMe(c)`을 `c.inst.stop()`으로 되돌리면 세 시험이 실패함을 봄).
   - **오올헤약 浮空 회오리** (2026-11-21): 그녀의 浮空 버프 `heyak_s_1[levitate]`(S1)·`heyak_s[levitate]`(S2·S3 적중)는 버프 자체가 浮空(`abnormalFlags` LEVITATE, 길이 = 浮空)이고 `overrideEffectKey`가 `heyak_cyclone_01_emit`(빈 루트 + `_clearWhenFinish` 자식 `heyak_cyclone_01`, 끝 지연 0.2초) — 즉 浮空 동안의 버프 이펙트이고 공통 浮空 이펙트를 대신한다. 전에는 키트 사건 'heyak:lift'가 한 번짜리로 틀어 감싸개가 바로 끝나 자식을 한 번도 안 틀었고 공통 `common_levitate_01`만 보였다. 이제 `fxstatus.js SOURCE_FX.levitate.heyak`(안젤리나 더 멜로우 위시와 같은 길), 'heyak:lift'는 렌더에서 아무것도 안 튼다(시뮬 사건은 그대로). 재발 방지: 이펙트 골든 `diy-062`~`064`(`status heyak_cyclone_01_emit`). [화면 미확인: 아레나 2배속]
-- **실버애쉬 더 레인프로스트 S3 아군 위 새**: `projectile_chr_svash2_s3_bird`(방향별 꼬리 `_trail_left_01`·`_right_01`)는 `BirdAttack_Ally` — 플레이어가 「눈보라의 눈」(风雪之眼)을 건넨 아군(`svash2_s_3[target_bird_onuse]` → `[summon_bird]`, `CreateBuffToCardUidCharacter`)에서만 난다. 자동 전투는 건네지 않으므로(키트 `chess_char_5_14-svash2.js`) 목록에 'ok'로 둔다.
+- **실버애쉬 더 레인프로스트 S3 아군 위 새**: `projectile_chr_svash2_s3_bird`(방향별 꼬리 `_trail_left_01`·`_right_01`)는 `BirdAttack_Ally` — 플레이어가 「눈보라의 눈」(风雪之眼)을 건넨 아군(`svash2_s_3[target_bird_onuse]` → `[summon_bird]`, `CreateBuffToCardUidCharacter`)에서만 난다. 자동 전투는 건네지 않으므로(키트 `op-svash2.js`) 목록에 'ok'로 둔다.
 - 확인: `test/render/on-emitter-fx.test.js` 「OnPlayEmitterIf」(조건 호출을 빼면 실패함을 봄; 추출기 멈춤은 검사 표를 비워 한 번 봄), `test/render/status-buff-fx.test.js` 동결, `test/render/fx-bindings.test.js` 양방향 목록, 이펙트 골든. [화면 미확인: 거품·중독·재능 2 오라의 모양, 아레나 2배속]
 
 ## 사라진 적의 이펙트 멈춤 (2026-11-20, 공식 클라에서 확인)

@@ -66,7 +66,7 @@ const seaMonsterOnField = (battle) => battle.enemies.some((e) => e.alive && !e.h
 /**
  * A skill that strikes ground enemies only cannot be opened while its range holds no ground enemy (nor a ground target of the
  * enemy side: 白铁's 铁钳号, an ally target — the official trigger selector's side / category take it): every activation path
- * (the strategy's DEFAULT box check, content) is refused and the charge stays — the pattern of 莎草 S2 (ops/chess_char_2_06-papyrs.js,
+ * (the strategy's DEFAULT box check, content) is refused and the charge stays — the pattern of 莎草 S2 (ops/op-papyrs.js,
  * non-enumerable: never serialised).
  * @param {Battle} battle @param {Unit} unit @param {Grid} grid
  */

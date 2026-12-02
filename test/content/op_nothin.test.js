@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { ACT3, field, done, cast, fill, begun, realMatch } from '../helpers/seasonPieces.js';
 import { S2_BEGIN } from '../../server/sim/content/kits/ops/op-nothin.js';
 
-// 2026-12-02: the 规程 update's tables (V3_1_1) list no chess of 乌有 (char_455_nothin) any more — the kit stays (SEASON_KIT_FILES) and these
+// 2026-12-02: the 规程 update's tables (V3_1_1) list no chess of 乌有 (char_455_nothin) any more — the kit stays (kits/index.js KIT_FILES) and these
 // tests run again on their own if a later table brings the operator back; until then they skip.
 const FORMS_OF = Object.values(ACT3.chess).filter((c) => c.charId === 'char_455_nothin').map((c) => c.chessId).sort();
 const OUT = FORMS_OF.length ? false : `char_455_nothin is in no 规程 chess since the tables of 2026-12-02 (V3_1_1)`;

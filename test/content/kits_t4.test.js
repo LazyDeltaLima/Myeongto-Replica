@@ -1,14 +1,15 @@
-// Tier-4 operator kits (server/sim/content/kits/ops/chess_char_4_*.js): one signature test per chess (+ elite checks), real battles
+// Tier-4 operator kits (server/sim/content/kits/ops/op-*.js of the tier-4 chess): one signature test per chess (+ elite checks), real battles
 // through the harness. Numbers are read back from the data blackboards so the tests follow data changes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants, trackCarried } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
-import { TIER_KITS } from '../../server/sim/content/kits/index.js';
+import { chessKitsOfTier } from '../helpers/chessKits.js';
+import { KITS } from '../../server/sim/content/kits/index.js';
 import { absoluteRangeKeys } from '../../server/sim/targeting.js';
 import { COLS } from '../../server/sim/constants.js';
 
-const kits = TIER_KITS[3];
+const kits = chessKitsOfTier(4);
 
 const ds = getDefaultSource();
 const D = (id) => ds.getChess(id);
@@ -24,9 +25,10 @@ for (let i = 1; i <= 26; i++) T4.push(`chess_char_4_${String(i).padStart(2, '0')
 test('tier4: every tier-4 chess has a hand-authored kit, the hidden 耶拉 and 录武官 their operator\'s one', () => {
   // one kit per operator (maintainer decision 2026-12-02): the hidden twins 4_03 and 4_15 play the tier-3 耶拉 and the
   // tier-5 录武官 kits
-  const HIDDEN = ['chess_char_4_03_a', 'chess_char_4_15_a'];
-  for (const id of T4) assert.equal(typeof kits[id], HIDDEN.includes(id) ? 'undefined' : 'function', id);
-  assert.equal(Object.keys(kits).length, 24);
+  const ONE_KIT = { chess_char_4_03_a: 'char_4013_kjera', chess_char_4_15_a: 'char_4196_reckpr' };
+  for (const id of T4) assert.equal(typeof kits[id], 'function', id);
+  for (const [id, charId] of Object.entries(ONE_KIT)) assert.ok(kits[id] === KITS[charId], `${id}: its operator's one kit`);
+  assert.equal(Object.keys(kits).length, 26);
 });
 
 test('tier4: all 52 kits (normal + elite) fight a mixed wave without content errors', () => {
@@ -663,7 +665,7 @@ test('录武官 S2: healed allies regain 80 HP whenever damaged for 10 s; 学成
   h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
   approx(u.s.atk, u.base.atk * (1 + bb.atk), 1e-9);
   h.b.dealDamage(null, ally, { amount: ally.s.maxHp * 0.6, type: 'true' });
-  // one guard per target, the latest healer's (reckpr_02[heal_listener]; her one kit, chess_char_5_23-reckpr.js)
+  // one guard per target, the latest healer's (reckpr_02[heal_listener]; her one kit, op-reckpr.js)
   h.runUntil(() => ally.findBuff('reckpr:guard'), 5);
   assert.ok(ally.findBuff('reckpr:guard')?.data.src === u, 'guard buff after her heal');
   const n0 = noisy(h, 'heal').length;

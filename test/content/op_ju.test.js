@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, begun, fill, realMatch } from '../helpers/seasonPieces.js';
 import { CRIPPLE, DONE, S2_START_DELAY, S2_GAP, isCrippled } from '../../server/sim/content/kits/ops/op-ju.js';
 
-// 2026-12-02: the 规程 update's tables (V3_1_1) list no chess of 矩 (char_4221_ju) any more — the kit stays (SEASON_KIT_FILES) and these
+// 2026-12-02: the 规程 update's tables (V3_1_1) list no chess of 矩 (char_4221_ju) any more — the kit stays (kits/index.js KIT_FILES) and these
 // tests run again on their own if a later table brings the operator back; until then they skip.
 const FORMS_OF = Object.values(ACT3.chess).filter((c) => c.charId === 'char_4221_ju').map((c) => c.chessId).sort();
 const OUT = FORMS_OF.length ? false : `char_4221_ju is in no 规程 chess since the tables of 2026-12-02 (V3_1_1)`;

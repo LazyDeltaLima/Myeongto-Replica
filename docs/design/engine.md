@@ -150,7 +150,7 @@ Auto-trigger rules (`skillTrigger.rule` in data — the official 技能策略, P
 
 **SkillSpec** (authored per chess in `sim/content/kits/tierN.js`; values come from the chess's skill blackboard at its level — normal Lv4, elite Lv7 — so a spec is a *function of the blackboard*):
 ```js
-// kits map: baseChessId -> (bb, chess) => Kit
+// kits map: charId -> (bb, chess) => Kit (one kit per operator, docs/SIM.md §7.2)
 export default {
   chess_char_1_01: (bb, chess) => ({
     skills: { skchr_inside_2: {     // keyed by skill id, the chess's default skill too (§16: another season may default to another)

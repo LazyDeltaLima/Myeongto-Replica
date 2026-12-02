@@ -22,7 +22,7 @@ import { LOCAL_DIY_PICKS, isLocalDiyPick } from '../shared/local-diy.js';
 import { seasonPicks } from './helpers/seasonPicks.js';
 import { checkDiyPicks } from '../shared/protocol.js';
 import { DEFAULT_SEASON } from '../shared/seasons.js';
-import { KITTED_CHARS, OPERATOR_KITS } from '../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../server/sim/content/kits/index.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mod = (rel) => import(pathToFileURL(path.join(ROOT, 'public', 'js', rel)).href);
@@ -80,7 +80,7 @@ describe('선발 picks on upstream 自选 (shared/local-diy.js, server/lobby.js 
     assert.equal(isPrototypePick(DATA, 6, 'char_609_acguad'), false, 'a stand-in is no 自选 prototype here');
     assert.deepEqual(diyPool(6, { data: DATA, kitted: KITTED_CHARS }), HERE, 'diyPool with the whole kit list: still our picks');
     assert.equal(isLocalDiyPick('char_112_siege'), false);
-    assert.deepEqual(Object.keys(OPERATOR_KITS).sort(), [...PICKS].sort(), 'a kit (ops/op-<codename>.js) for each of the forty-six, no other');
+    assert.deepEqual(PICKS.filter((id) => typeof KITS[id] !== 'function'), [], 'a kit (ops/op-<codename>.js) for each of the picks');
   });
 
   test('accepted: room.diy keeps the five and drops anyone else (another owned 6★, a prototype, a reserve) — the seat never holds one', async () => {

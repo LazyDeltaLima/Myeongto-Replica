@@ -33,7 +33,7 @@
 //   kind 'duration', activateOnDeploy (#109); other passives apply stat mods and the self/counter effects above — their
 //   scales describe procs (bombs, sword rain, counters) that need a hand-authored kit.
 // "立即获得N点部署费用" + cost ⇒ +cost DP for the player at the start (冲锋号令); an AUTO skill that does nothing else
-//   fires as soon as its SP is full (as 德克萨斯's kit casts the same skill: kits/ops/chess_char_1_08-texas.js).
+//   fires as soon as its SP is full (as 德克萨斯's kit casts the same skill: kits/ops/op-texas.js).
 // genericTalents(def): the talents a generic kit can apply exactly — an unconditional stat line ("攻击力+8%",
 //   "攻击速度+9") — used for 补位 stand-ins without a kit of their own (content/index.js); a pool chess always has a kit.
 // force→onHit displacement with the official 力度 − 重量 rules (Battle.push / pullToFront): a pull "至面前" when the text says
@@ -42,7 +42,7 @@
 //   constants.js PUSH_EFFECT_SKILLS (见行者 S1) pushes by PRTS 推与拉's 特效 column. These keywords are only a fallback:
 //   the hand-written kits follow the client's buff templates (knockback[dir] = directional, knockback[relative] = radial),
 //   and the text can mislead (琳琅诗怀雅 S3's "向前推开" is knockback[relative]; that S3 never closes in this mode, so it never
-//   pushes — kits/ops/chess_char_3_04-swire2.js). No pool skill pushes
+//   pushes — kits/ops/op-swire2.js). No pool skill pushes
 //   through this path with 向前 / 往攻击方向; the only generic push is 见行者 S1, a 推击手.
 
 import { normalizeSkill } from '../simdata.js';

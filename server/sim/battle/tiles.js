@@ -196,7 +196,7 @@ export class BattleTiles {
    * no other waiting piece's tile). It stays where it fell when its home is taken [ASSUMED: one attempt, at the
    * knock-out]. Only an operator moved off its board tile — a 突袭 jump, 乌尔比安's anchor — can fall elsewhere. One
    * deliberate deviation, the owner's decision of 2026-10-07 (community report 28): a unit whose content holds
-   * `downAtHome` — 乌尔比安 moved by his S3 (kits/ops/chess_char_5_05-ulpia.js) — goes back to its home tile, its
+   * `downAtHome` — 乌尔比安 moved by his S3 (kits/ops/op-ulpia.js) — goes back to its home tile, its
    * deployment tile, wherever it fell (that home taken: where it fell, as above). Sets `u.body` (b.snap `down` carries
    * it); x / y / tileR / tileC keep where it fell, so the `kill` / `death` handlers (被击倒时 effects) still act there.
    * @param {Unit} u

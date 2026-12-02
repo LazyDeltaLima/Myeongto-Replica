@@ -455,39 +455,21 @@ test('prep registry: another season\'s match builds its own from its data; the d
   } finally { undo(); }
 });
 
-test('kits: another season\'s chess id finds the same operator\'s kit; none of this season\'s chess is affected', async () => {
-  const { kitKeyOfChar, HIDDEN_CHESS_KITS, KITS: REG } = await import('../server/sim/content/kits/index.js');
+test('kits: every chess finds its operator\'s one kit by charId, whatever its id, tier or season', async () => {
+  const { KITS: REG } = await import('../server/sim/content/kits/index.js');
   const { kitOf } = await import('../server/sim/content/index.js');
-  // one kit: found whatever the new chess id; several (a tier form each): the one of the same tier, else the visible
-  // chess's; no chess kit: the 自选 kit
-  // every operator chess of this season has its own kit under its base id (kitOf's first lookup), so the fallback never
-  // runs — but for the hidden twins whose operator's one kit is the visible chess's (maintainer decision 2026-12-02)
+  // one kit per operator (maintainer decision 2026-12-02): the registry is keyed by charId only, so a hidden twin, an elite
+  // and another season's chess id of the same operator all play the same kit
   const ops = Object.values(BASE.chess).filter((c) => c.charId);
   assert.ok(ops.length > 100, `${ops.length} operator chess`);
-  const ONE_KIT = {
-    chess_char_4_03_a: 'chess_char_3_20_a', chess_char_5_04_a: 'chess_char_4_26_a', chess_char_5_09_a: 'chess_char_4_25_a', chess_char_5_18_a: 'chess_char_4_23_a',
-    chess_char_1_16_a: 'chess_char_2_19_a', chess_char_4_15_a: 'chess_char_5_23_a', chess_char_5_16_a: 'chess_char_4_21_a', chess_char_6_10_a: 'chess_char_5_22_a',
-  };
-  assert.deepEqual(ops.filter((c) => typeof REG[c.baseId] !== 'function').map((c) => c.baseId).sort(),
-    Object.keys(ONE_KIT).flatMap((k) => [k, k]).sort(), 'only the one-kit hidden twins fall back');
-  for (const [id, key] of Object.entries(ONE_KIT)) {
-    const c = BASE.chess[id];
-    assert.ok(c.isHidden && kitOf({ id, baseId: id, charId: c.charId, tier: c.tier }, REG) === REG[key], `${id}: its operator's one kit`);
-  }
-  const hidden = Object.keys(REG).filter((k) => BASE.chess[k]?.isHidden);
-  assert.ok(hidden.length > 0);
-  assert.deepEqual([...HIDDEN_CHESS_KITS].sort(), hidden.sort(), 'HIDDEN_CHESS_KITS = the kits of the hidden chess');
-  // and the fallback would find each of them a kit, whatever the tier
-  for (const c of ops) assert.ok(typeof REG[kitKeyOfChar(c.charId, 9)] === 'function', `${c.chessId}: a registry key`);
-  const inside = BASE.chess.chess_char_1_01_a.charId;
-  assert.equal(kitKeyOfChar(inside, 5), 'chess_char_1_01_a', 'a one-kit operator, whatever the tier');
-  const tin = BASE.chess.chess_char_1_16_a.charId; // her one kit is her visible tier-2 chess's, for her hidden tier-1 chess too
-  for (const t of [1, 2, 6]) assert.equal(kitKeyOfChar(tin, t), 'chess_char_2_19_a', `tier ${t}: her one kit`);
-  assert.equal(kitKeyOfChar(null, 1), null);
-  assert.equal(kitKeyOfChar('char_1042_phatm2', 3), 'char_1042_phatm2', 'no chess kit: the 自选 kit');
-  assert.equal(kitKeyOfChar('char_9999_nobody', 3), null);
+  assert.ok(Object.keys(REG).every((k) => /^char_\d+_/.test(k)), 'no chess id is a registry key');
+  for (const c of ops) assert.ok(typeof REG[c.charId] === 'function' && kitOf({ id: c.chessId, baseId: c.baseId, charId: c.charId, tier: c.tier }, REG) === REG[c.charId], `${c.chessId}: its operator's kit`);
+  const tin = BASE.chess.chess_char_1_16_a.charId; // her hidden tier-1 chess and her visible tier-2 chess: one kit
+  assert.equal(BASE.chess.chess_char_2_19_a.charId, tin);
   const def = { id: 'chess_char_9_99_a', baseId: 'chess_char_9_99_a', charId: tin, tier: 1 };
-  assert.ok(typeof kitOf(def, REG) === 'function' && kitOf(def, REG) === REG.chess_char_2_19_a);
+  assert.ok(typeof kitOf(def, REG) === 'function' && kitOf(def, REG) === REG[tin], 'a chess id no season has');
+  assert.equal(kitOf({ id: 'chess_char_1_01_a', baseId: 'chess_char_1_01_a', charId: 'char_9999_nobody', tier: 1 }, REG), undefined,
+    'another operator under a chess id of this season: never the kit of the operator this season files there');
 });
 
 test('kits: 魔王 as another season\'s tier-6 chess (调和, a 休整期结束时 trait) plays her tier-4 kit, as the tier-4 chess', async () => {
@@ -508,7 +490,7 @@ test('kits: 魔王 as another season\'s tier-6 chess (调和, a 休整期结束�
   };
   const as = run(ID, { chess: { [ID]: chess } });
   const def = as.h.unit(1).def;
-  assert.ok(typeof REG.chess_char_4_25_a === 'function' && kitOf(def, REG) === REG.chess_char_4_25_a, 'the visible tier-4 chess\'s kit, not the hidden tier-5 one');
+  assert.ok(typeof REG[T4.charId] === 'function' && kitOf(def, REG) === REG[T4.charId], 'her one kit');
   assert.notEqual(skillSpecSource(def), 'generic');
   assert.deepEqual(as.h.battle.errors, []);
   assert.ok(as.play.casts > 0, 'her skill runs');
@@ -516,7 +498,7 @@ test('kits: 魔王 as another season\'s tier-6 chess (调和, a 休整期结束�
 });
 
 test('kits: an operator with only a 自选 kit, fielded as another season\'s chess, plays exactly as the 自选 piece', async () => {
-  const { OPERATOR_KITS } = await import('../server/sim/content/kits/index.js');
+  const { KITS: REG } = await import('../server/sim/content/kits/index.js');
   const { skillSpecSource } = await import('../server/sim/content/index.js');
   const { diyRecord, diyTokenOwner } = await import('../shared/diy.js');
   const { makeBattle } = await import('./helpers/battleHarness.js');
@@ -557,7 +539,7 @@ test('kits: an operator with only a 自选 kit, fielded as another season\'s che
     return { h, play, errors: h.battle.errors };
   };
   // (the 盟约 picks: a 规程-only pick — 盟约's own chess, test/helpers/seasonPicks.js — is no 盟约 自选 piece to compare with)
-  for (const charId of Object.keys(OPERATOR_KITS).filter((id) => BASE.backups.diy.ownedPool.includes(id))) {
+  for (const charId of Object.keys(REG).filter((id) => BASE.backups.diy.ownedPool.includes(id))) {
     const unit = BASE.backups.units[charId];
     const xModule = Object.keys(unit.moduleNames ?? {}).find((id) => id.startsWith('uniequip_002_')) ?? null;
     for (let skillIndex = 0; skillIndex < 3; skillIndex++) {

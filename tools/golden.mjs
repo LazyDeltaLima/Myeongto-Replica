@@ -38,7 +38,7 @@
 //            stand-ins and every skill a chess names for them), 12 per battle by strength band, laid out by the stand-in's
 //            position on a real stage, against the round's real wave three times over, an item each, bonds from the board
 //   diy      自选 pieces (PlayerBattleInput `diy`, shared/diy.js): every owned 6★ with an operator kit (kits/index.js
-//            OPERATOR_KITS: our picks) in each form of tiers 5 and 6 — normal, elite with no module and with each module —
+//            KITS: our picks) in each form of tiers 5 and 6 — normal, elite with no module and with each module —
 //            under each of its skills, then every prototype pick with a kit at its locked selection (none on this server:
 //            data/backups.json diy.prototypes is empty), both forms of each tier;
 //            12 pieces per battle on a real stage against the round's real wave three times over (diyScenarios)
@@ -88,7 +88,7 @@ import { resolveRecordLoadout, loadoutRecord, attackRangeGrid } from '../shared/
 import { diyRecordOf, DIY_TIERS } from '../shared/diy.js';
 import { unitForm } from '../shared/standIn.js';
 import { POTENTIAL_DEFAULT, CULTIVATE_DEFAULT } from '../shared/potential.js';
-import { OPERATOR_KITS, KITTED_CHARS } from '../server/sim/content/kits/index.js';
+import { KITS, KITTED_CHARS } from '../server/sim/content/kits/index.js';
 import { GEO, LARGE_SEATS, modeIdFor } from '../shared/constants.js';
 import { wideOffsets, wideRect } from '../server/sim/wideStage.js';
 import { DEFAULT_SEASON, seasonFeature } from '../shared/seasons.js';
@@ -1016,8 +1016,8 @@ const diySlotRec = (tier, elite) => {
 };
 
 /**
- * The 自选 configurations of the corpus, in a fixed order: every owned 6★ with an operator kit (OPERATOR_KITS, file
- * order) in each form of both tiers — normal (no module: none is active), elite with no module and with each module of
+ * The 自选 configurations of the corpus, in a fixed order: every owned 6★ with an operator kit (KITS, in kits/index.js
+ * KIT_FILES order) in each form of both tiers — normal (no module: none is active), elite with no module and with each module of
  * the form — under each skill; then every prototype pick with a kit (KITTED_CHARS: its stand-in kit, a 预备干员's generic
  * kit) at its locked selection, normal and elite, per tier (none on this server). `{ tier, elite, pick, group }`.
  */
@@ -1025,7 +1025,7 @@ function diyConfigs() {
   const diy = data.backups?.diy;
   if (!diy) return [];
   const out = [];
-  for (const charId of Object.keys(OPERATOR_KITS)) {
+  for (const charId of Object.keys(KITS)) {
     if (!diy.ownedPool.includes(charId)) continue;
     for (const tier of DIY_TIERS) {
       for (const elite of [false, true]) {

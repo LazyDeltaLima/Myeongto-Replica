@@ -1,6 +1,6 @@
 // test/content/diy_act2_chess_picks.test.js — 焰影苇草 (char_1020_reed2), 新约能天使 (char_1041_angel2) and 缇缇 (char_4056_titi):
 // 6★ of 盟约's chess that 规程 does not field, 规程 自选 picks since 2026-11-14 (maintainer decision). Their 自选 kits are 盟约's
-// chess kits (ops/op-reed2.js, op-angel2.js, op-titi.js through kits/shared/chessPick.js); 盟约 leaves its own chess out of
+// chess kits (ops/op-reed2.js, op-angel2.js, op-titi.js: one kit per operator, its default flagged by kits/shared/chessPick.js); 盟约 leaves its own chess out of
 // its picks. Every form (tier-6 normal; tier-5 and tier-6 elite with each module or none) × every skill through the real
 // match path on 规程's data (test/helpers/diyPickMatch.js: 确定自选编队 → the slot bought, placed, BattleSpec → battle).
 // Run: node --test test/content/diy_act2_chess_picks.test.js
@@ -9,7 +9,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
-import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
+import { kitOf } from '../../server/sim/content/index.js';
+import { normalizeChess } from '../../server/sim/simdata.js';
 import { chessKitAsPick } from '../../server/sim/content/kits/shared/chessPick.js';
 import { diyPool, diyRecord, validateDiyPicks } from '../../shared/diy.js';
 import { realPickMatch } from '../helpers/diyPickMatch.js';
@@ -34,7 +36,8 @@ const IDS = Object.keys(PICKS);
 
 test('offered in 规程 at tiers 5 and 6 (kitted, legal), not in 盟约 (its own chess); 规程 core bonds', () => {
   for (const id of IDS) {
-    assert.ok(KITTED_CHARS.includes(id) && typeof OPERATOR_KITS[id] === 'function' && KITS[id] === OPERATOR_KITS[id], `${id}: kitted`);
+    assert.ok(KITTED_CHARS.includes(id) && typeof KITS[id] === 'function', `${id}: kitted`);
+    assert.ok(kitOf(normalizeChess(BASE.chess[PICKS[id].chess]), KITS) === KITS[id], `${id}: its 盟约 chess plays the same one kit`);
     assert.ok(ACT3.backups.diy.ownedPool.includes(id), `${id}: a 规程 pick`);
     assert.ok(!BASE.backups.diy.ownedPool.includes(id) && !BASE.backups.units[id], `${id}: no 盟约 pick (its chess ${PICKS[id].chess})`);
     assert.equal(BASE.chess[PICKS[id].chess].charId, id);
@@ -49,18 +52,19 @@ test('offered in 规程 at tiers 5 and 6 (kitted, legal), not in 盟约 (its own
   }
 });
 
-test('the kit is the chess kit: every skill under `skills`, the default one being the chess kit\'s own; the record flags the chess default', () => {
+test('one kit for the chess and the pick: every skill under `skills`, the default one being the chess\'s own; the record flags the chess default', () => {
   for (const id of IDS) {
     const p = PICKS[id];
     for (const [slot, elite] of [['chess_char_6_diy1_a', false], ['chess_char_6_diy1_a', true], ['chess_char_5_diy1_a', true]]) {
       for (let skillIndex = 0; skillIndex < 3; skillIndex++) {
         const rec = diyRecord(slot, { charId: id, skillIndex, uniEquipId: elite ? p.modules[0] : null }, { elite, data: ACT3 });
         assert.ok(rec, `${id} ${slot}`);
-        const kit = OPERATOR_KITS[id](rec.skill.bb, rec, { ...rec, skill: { id: rec.skill.skillId, bb: rec.skill.bb } });
+        const kit = KITS[id](rec.skill.bb, rec, { ...rec, skill: { id: rec.skill.skillId, bb: rec.skill.bb } });
         assert.deepEqual(Object.keys(kit.skills).sort(), rec.skills.map((s) => s.skillId).sort(), `${id} ${slot} S${skillIndex + 1}: every skill`);
         if (rec.skill.skillId === p.def) {
-          const chessKit = KITS[p.chess](rec.skill.bb, rec, { ...rec, skill: { id: rec.skill.skillId, bb: rec.skill.bb } });
-          assert.ok(kit.skills[p.def] && chessKit.skills?.[p.def], `${id}: the chess kit's own spec of its default ${p.def}`);
+          const crec = BASE.chess[p.chess];
+          const chessKit = KITS[id](crec.skill.bb, crec, normalizeChess(crec));
+          assert.ok(kit.skills[p.def] && chessKit.skills?.[p.def], `${id}: the chess's own spec of its default ${p.def}`);
         }
       }
     }

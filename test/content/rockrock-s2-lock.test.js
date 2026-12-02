@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { bodyInKeys } from '../../server/sim/body.js';
-import { DRONE_TAG } from '../../server/sim/content/kits/ops/chess_char_2_10-rockr.js';
+import { DRONE_TAG } from '../../server/sim/content/kits/ops/op-rockr.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 
 const route = {

@@ -11,7 +11,7 @@ import { fxEvent } from '../helpers/fxEvent.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
-const KIT = readFileSync(path.join(ROOT, 'server/sim/content/kits/ops/chess_char_6_01-lemuen.js'), 'utf8');
+const KIT = readFileSync(path.join(ROOT, 'server/sim/content/kits/ops/op-lemuen.js'), 'utf8');
 
 test('the marks are owned by their targets, so only her own die can end them', () => {
   assert.match(SRC, /spawn\((?:\/\*\* @type \{FxBundle\} \*\/ \()?bundleOf\(src\)\)?\.bundle, n, \(aimFx \? ground : tgt\) \|\| \{ x, y, z: 0 \}, \{ owner: o\.id, buff: true, on: o\.id,/);

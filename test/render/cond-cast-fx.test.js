@@ -68,7 +68,7 @@ test('焰尾: the attack after a dodge is its own child, with the plain attack\'
   assert.deepEqual([m.cast[1], m.hit[1]], [['flamtl_skill_03_attack_start_01'], ['flamtl_skill_03_attack_01_hit_01']]);
   assert.deepEqual(m.talentAtk[0].Attack_T1.hit, ['flamtl_attack_01_hit_02_1', 'flamtl_attack_01_hit_02_2']);
   assert.deepEqual(m.talentAtk[1].Attack_T1.cast, ['flamtl_skill_03_attack_start_01_2', 'flamtl_skill_03_attack_start_02']);
-  const s = readFileSync(path.join(ROOT, 'server/sim/content/kits/ops/chess_char_4_19-flamtl.js'), 'utf8');
+  const s = readFileSync(path.join(ROOT, 'server/sim/content/kits/ops/op-flamtl.js'), 'utf8');
   assert.match(s, /c\.signal = 'Attack_T1'/, 'the swing names the child the table holds');
 });
 

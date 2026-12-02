@@ -1,7 +1,7 @@
 // test/content/feedback5-swire2-self-heal.test.js — 琳琅诗怀雅 S1 仗义疏财 heals herself too (community report of 2026-10-06
 // 「干员琳琅诗怀雅不会治疗自己」): 「下一次攻击会为周围八格内血量不足70%的一名友方单位恢复…」 — the client charpack
 // (char_1033_swire2, mode S1, ability HealAlly) selects with range x-4 (the 3×3 with her own tile), ally side,
-// `_excludeOwner` 0, max HP ratio 0.7, one target. kits/ops/chess_char_3_04-swire2.js used to skip her own tile.
+// `_excludeOwner` 0, max HP ratio 0.7, one target. kits/ops/op-swire2.js used to skip her own tile.
 // Run: node --test test/content/feedback5-swire2-self-heal.test.js
 
 import { test } from 'node:test';

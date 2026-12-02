@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { canTargetAlly } from '../../server/sim/targeting.js';
 import { COLS } from '../../server/sim/constants.js';
@@ -57,7 +57,7 @@ function done(h) {
 }
 
 test('予愿安洁莉娜 in every 自选 form: her operator kit (all three skills authored), the form\'s stats, 2-2, melee physical that hits air units, blocks 2, 叙拉古, no 特质; S1 a timed deployment skill, S2 / S3 the data\'s DEFAULT on their own range', () => {
-  assert.equal(OPERATOR_KITS[AGL], KITS[AGL]);
+  assert.equal(typeof KITS[AGL], 'function');
   for (const f of FORMS_ALL) {
     const [tier, elite] = f;
     for (const skill of [0, 1, 2]) {

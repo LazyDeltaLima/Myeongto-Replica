@@ -13,7 +13,7 @@ import { diyPool, diySlot, diySlotIds, checkDiyPick, diyRecord, diyRecordOf, val
 import { unitForm, composeUnitRecord } from '../shared/standIn.js';
 import { composeStats, composeTalents } from '../shared/loadoutRecord.js';
 import { normalizeChess, resolveLoadout, loadoutRecord } from '../server/sim/simdata.js';
-import { KITTED_CHARS, OPERATOR_KITS } from '../server/sim/content/kits/index.js';
+import { KITTED_CHARS, KITS } from '../server/sim/content/kits/index.js';
 import { seasonPicks, allSeasonData } from './helpers/seasonPicks.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url), 'utf8'));
@@ -50,7 +50,7 @@ test('diyPool: both tiers = our owned 6★ picks (shared/local-diy.js), no proto
   // the kit registry holds the stand-ins too (KITTED_CHARS), but only a pick of the data is offered; every operator kit
   // is a pick of some season (盟约's own chess are 规程 picks: test/helpers/seasonPicks.js)
   const everyPool = new Set(Object.values(allSeasonData()).flatMap((d) => d.backups.diy.ownedPool));
-  assert.deepEqual([...everyPool].sort(), Object.keys(OPERATOR_KITS).sort(), 'an operator kit for every pick of every season and no other');
+  assert.deepEqual([...everyPool].filter((id) => typeof KITS[id] !== 'function'), [], 'an operator kit for every pick of every season');
   for (const id of [...ELITES, ...RESERVES]) assert.ok(!p5.includes(id) && !p6.includes(id), `${id}: a stand-in, not a pick`);
   assert.deepEqual(diyPool(5, { data: DATA, kitted: KITTED_CHARS }), PICKS);
   assert.deepEqual(diyPool(6, { data: DATA, kitted: KITTED_CHARS }), PICKS);

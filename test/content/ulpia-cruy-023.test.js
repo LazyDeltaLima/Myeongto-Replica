@@ -21,7 +21,7 @@ function ulpia({ moduleId = CRUY, potential = 6, stage3 = false } = {}) {
       'ulpia_t_1[abyssal].max_stack_cnt': potential === 6 ? 10 : 9,
       block_cnt: 1, add_block_cnt_stack_cnt: 9,
     };
-    return KITS.chess_char_5_05_a(bb, rec, def);
+    return KITS.char_4145_ulpia(bb, rec, def);
   } } : undefined;
   const h = makeBattle({ autoFinish: false, kits, defs: { enemies: { dummy: target, victim: enemyRec({ key: 'victim', hp: 1, atk: 0, speed: 0 }) } },
     units: [{ uid: 1, chessId: 'chess_char_5_05_b', row: 10, col: 5, moduleId, skillIndex: 0, potential },

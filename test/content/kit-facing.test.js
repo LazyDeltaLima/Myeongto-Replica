@@ -68,9 +68,7 @@ test('a pick whose text says it turns (转向) has a kit that tells the view', (
     const texts = forms.flatMap((f) => [...(f.talents || []), ...(f.skills || [])].map((t) => strip(t.desc)));
     if (!texts.some((d) => /转向/.test(d))) continue;
     const code = id.replace(/^char_\d+_/, '');
-    let src = readFileSync(path.join(OPS, `op-${code}.js`), 'utf8');
-    // a chess kit fielded as a pick (kits/shared/chessPick.js): the chess kit file it wraps
-    for (const [, f] of src.matchAll(/from '\.\/(chess_char_[^']+\.js)'/g)) src += readFileSync(path.join(OPS, f), 'utf8');
+    const src = readFileSync(path.join(OPS, `op-${code}.js`), 'utf8');
     if (!/\btellDir\(/.test(src)) missing.push(id);
   }
   assert.deepEqual(missing, []);

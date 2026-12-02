@@ -192,7 +192,8 @@ export function resolveProxyPrefix(source, offline = false, value = process.env.
  * the 自选 owned-6★ picks), `tokenIds` — the summons of the 自选 picks (backups.json `tokens`), `moduleTypes` — the type
  * icon of every module a chess or a unit form offers.
  * A hidden season's piece is planned when its operator has a kit (`seasonPieces`: the records of data/seasons/<id>/chess.json whose
- * body (chessBody: the template, else the charId) is listed in SEASON_KIT_FILES; docs/rules/diy.md 「새 시즌 기물을 표 전에 만들기」): it needs its model for its clips and sounds,
+ * body (chessBody: the template, else the charId) has a kit (kits/index.js KITS) and is neither a chess of data/chess.json nor
+ * a unit of data/backups.json — an operator only that season fields; docs/rules/diy.md 「새 시즌 기물을 표 전에 만들기」): it needs its model for its clips and sounds,
  * and its summons (the record's `tokens`) their models.
  * A season's pre-table unit (`preTableUnits`: the units of data/seasons/<id>/backups.json marked `preTable`, tools/build-data.mjs
  * PRE_TABLE_PIECES — an operator its coming update adds, fought before its chess record exists) is planned as a backups.json unit.
@@ -231,7 +232,7 @@ export function dataExtras(backups, chess, seasonPieces = [], preTableUnits = {}
   return { extraOperators, tokenIds: tokenIds.sort(), moduleTypes: [...moduleTypes].sort() };
 }
 
-/** The pieces of the hidden season 规程 (act3autochess) whose operator has a kit of SEASON_KIT_FILES: the golden form of each (it carries the module). */
+/** The pieces of the hidden season 规程 (act3autochess) whose operator only that season fields and has a kit: the golden form of each (it carries the module). */
 /**
  * (2026-11-10) The enemies of every season's own table (data/seasons/<id>/enemies.json, tools/build-data.mjs: 规程's new
  * enemies and the ones it brings back) — their models and icons as data/enemies.json's.
@@ -260,9 +261,11 @@ async function preTableUnits() {
 }
 
 async function hiddenSeasonPieces() {
-  const [chess, kits] = await Promise.all([readJson('data/seasons/act3autochess/chess.json').catch(() => null), import('../server/sim/content/kits/index.js')]);
-  const codes = new Set(kits.SEASON_KIT_FILES.map((f) => f.replace(/^op-|\.js$/g, '')));
-  return Object.values(chess || {}).filter((c) => c?.isGolden && chessBody(c) && codes.has(chessBody(c).replace(/^char_\d+_/, '')));
+  const [chess, base, backups, kits] = await Promise.all([readJson('data/seasons/act3autochess/chess.json').catch(() => null),
+    readJson('data/chess.json').catch(() => null), readJson('data/backups.json').catch(() => null), import('../server/sim/content/kits/index.js')]);
+  const elsewhere = new Set([...Object.values(base || {}).map((c) => c?.charId), ...Object.keys(backups?.units || {})]);
+  const own = (body) => !!body && Object.prototype.hasOwnProperty.call(kits.KITS, body) && !elsewhere.has(body);
+  return Object.values(chess || {}).filter((c) => c?.isGolden && own(chessBody(c)));
 }
 
 /**
