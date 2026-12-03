@@ -141,30 +141,39 @@ test('引星棘刺: each alchemy unit (S1 / S2 / S3) keeps the ATK cached as it 
   }
 });
 
-test('引星棘刺 ALC-Y stage 3 (规程): 视界 throws a special unit on the farthest tile ahead in her range as she deploys — the ASPD effect doubles on it and the 8 around; stage 1 (盟约) and ALC-X throw none', () => {
+test('引星棘刺 ALC-Y stage 3 (规程): 视界 throws a special unit on the farthest tile ahead in her range as she deploys — the ASPD effect doubles on it and the 8 around once it reaches (0.5 s); stage 1 (盟约) and ALC-X throw none', () => {
   const allies = [[10, 1], [12, 1], [10, 2], [9, 1]];   // high ground (no straight road); the first three around (11,2)
   const run = (season, chessId, moduleId) => {
     const h = makeBattle({
       season, autoFinish: false, timeLimit: 30, flags: { dpInit: 99, dpPerSec: 0, dpMax: 999 },
       units: [{ uid: 1, chessId, row: 11, col: 0, dir: 'RIGHT', moduleId }, ...allies.map(([row, col], i) => ({ uid: 10 + i, chessId: 'chess_char_2_01_a', row, col }))],
     });
+    const read = () => allies.map((_, i) => h.unit(10 + i).findBuff('thorn2:vision')?.mods?.aspd);
     h.step();
-    h.run(1);
-    const aspd = allies.map((_, i) => h.unit(10 + i).findBuff('thorn2:vision')?.mods?.aspd);
+    h.run(0.4);
+    const inFlight = read();
+    const early = h.eventsOf('fx').filter((e) => e[1] === 'roadTiles').flatMap((e) => e[4].cells).map(([x, y]) => `${x},${y}`);
+    h.run(0.6);
+    const aspd = read();
     const fx = h.eventsOf('fx');
     const extra = fx.filter((e) => e[1] === 'thorn2Extra').map((e) => [e[2], e[3], e[4].id]);
     const cells = fx.filter((e) => e[1] === 'roadTiles').flatMap((e) => e[4].cells).map(([x, y]) => `${x},${y}`);
     done(h);
-    return { aspd, extra, cells };
+    const reach = fx.filter((e) => e[1] === 'thorn2Extra').map((e) => e[4].reach);
+    return { aspd, inFlight, early, extra, cells, reach };
   };
   const act3 = run('act3autochess', THORN_ACT3, 'uniequip_003_thorn2');
   assert.deepEqual(act3.aspd, [20, 20, 20, 10], 'stage 3: +10, doubled around the unit on (11,2)');
+  // [추정·CN] counted from its reach, not during its flight (docs/rules/diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」)
+  assert.deepEqual(act3.inFlight, [10, 10, 10, 10], 'stage 3: not doubled while the unit flies');
+  assert.deepEqual(act3.reach, [0.5], 'the fx carries the reach time the renderer waits for');
   // the special unit drawn (render/fx/kitofficial.js 'thorn2Extra': projectile_chr_thorn2_e003_s*), once, to its tile; the
   // talent's tile effect (thorn2_buff, 'roadTiles') also on its tile and the 8 around it
   assert.deepEqual(act3.extra, [[2, 11, 1]], 'one thorn2Extra from her (uid 1) to (11,2): x = col, y = row');
   const around = [10, 11, 12].flatMap((r) => [1, 2, 3].map((c) => `${c},${r}`));
   assert.deepEqual(around.filter((k) => !act3.cells.includes(k)), [], 'roadTiles holds the 9 tiles around the unit');
   assert.equal(new Set(act3.cells).size, act3.cells.length, 'no tile twice');
+  assert.ok(!act3.early.includes('2,11'), 'the 9 tiles are drawn as the unit reaches, not as she deploys');
   for (const [season, chessId, moduleId, why] of [['act3autochess', THORN_ACT3, 'uniequip_002_thorn2', 'ALC-X'], [null, THORN, 'uniequip_003_thorn2', 'stage 1']]) {
     const r = run(season, chessId, moduleId);
     assert.deepEqual(r.aspd, [5, 5, 5, 5], `${why}: no special unit`);

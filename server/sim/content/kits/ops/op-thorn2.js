@@ -37,6 +37,11 @@ const SEA_DELAY = 0.5;
  * after the throw — the 'zone' fx's `life` (render/fxgame.js zoneFx).
  */
 const SEA_TOKEN_LIFE = 0.5;
+/**
+ * ALC-Y's special unit (projectile_chr_thorn2_e003_s1 / _s2 / _s3, AdvancedMovement `_onlyReachedInTime`): it reaches its
+ * tile this long after the throw — 视界 doubles there from then on, and the 'thorn2Extra' fx's `reach` (render/fx/kitofficial.js).
+ */
+const EXTRA_REACH = 0.5;
 
 /**
  * The area over tile centres `pts` ([x, y]): `{ point: [x, y] }` for one, else `{ poly, hull }` (convex, counter-clockwise;
@@ -362,12 +367,16 @@ export default {
           // thorn2_e_003_deploy): "自身部署时向攻击范围内正前方最远地块投掷一个特殊炼金单元，处于特殊炼金单元落点与周围8格内…受到的
           // 攻击速度效果翻倍" — as she is born (ON_OWNER_BORN: her last one retired, `RetireThorn2ExtraProjectile`) one unit on the
           // farthest tile straight ahead in her range; the doubled effect also on that tile and the 8 around it while she is
-          // on the field [추정·미조사: the 2.8.01 classes Thorn2ExtraProjectile / Thorn2CardTalent are not in our client
-          // reading — the unit counts from her deployment (not after its ≤ 0.5 s flight), and with her talent's auras gone as
-          // she leaves its fate then ("未构成围绕区域的…消失") changes nothing here; docs/rules/diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」]
+          // on the field, from the moment the unit reaches its tile (EXTRA_REACH after the throw), not during its flight
+          // [추정·CN: Thorn2ExtraProjectile / Thorn2CardTalent exist only in the CN client's protected code, not read — when
+          // the tiles join the aura is not settled by their names; maintainer decision 2026-12-03: from the reach. With her
+          // talent's auras gone as she leaves, the unit's fate then ("未构成围绕区域的…消失") changes nothing here;
+          // docs/rules/diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」]
           const special = chess?.module?.id === 'uniequip_003_thorn2' && !!talentRec(chess, 1)?.fromModule;
           /** @type {{ x: number, y: number } | null} */
           let landing = null;
+          /** the unit still in flight (cancelled by her next deployment) @type {{ cancel: () => void } | null} */
+          let flight = null;
           /** @param {number} r @param {number} c */
           const doubled = (r, c) => straightRun(battle, r, c) >= cnt || (!!landing && Math.abs(r - landing.y) <= 1 && Math.abs(c - landing.x) <= 1);
           // the official Talent/2 tiles_ally (CharacterSharedTileAuraAbility, `_showEffectWhenAttach`) shows thorn2_buff on the
@@ -375,17 +384,32 @@ export default {
           // the card's chosen rows / columns are these] (render/fx/kitofficial.js 'roadTiles')
           battle.on('deploy', (c) => {
             if (c.unit !== unit || c.move) return;
-            if (special) landing = farthestForward(battle, unit);
+            landing = null;
+            flight?.cancel();
+            flight = null;
+            const target = special ? farthestForward(battle, unit) : null;
             // the special unit thrown to its tile (projectile_chr_thorn2_e003_s1 / _s2 / _s3 by her skill, drawn by
-            // render/fx/kitofficial.js 'thorn2Extra')
-            if (landing) battle.fx('thorn2Extra', { x: landing.x, y: landing.y, id: unit.id });
+            // render/fx/kitofficial.js 'thorn2Extra': its reach effect `reach` s later)
+            if (target) battle.fx('thorn2Extra', { x: target.x, y: target.y, id: unit.id, reach: EXTRA_REACH });
             // Talent/2 global_ally `_passiveBuffs` thorn2_t_2[audio]: its PlayAudio thorn2_t_2_start as the talent attaches
             battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'thorn2:t2' });
             const R = battle.rect, cells = [];
-            // (+ the special unit's tile and the 8 around it: the talent's tile aura takes them as its extra tiles —
-            // `ChoseTileDatas.extraTiles`, `CharacterSharedTileAuraAbility._RefreshExtraTileEffects`, names only)
             for (let r = R.r0; r <= R.r1; r++) for (let cc = R.c0; cc <= R.c1; cc++) if (doubled(r, cc)) cells.push([cc, r]);
             if (cells.length) battle.fx('roadTiles', { x: unit.x, y: unit.y, id: unit.id, cells });
+            if (!target) return;
+            // as it reaches: its tile and the 8 around it join (the talent's tile aura takes them as its extra tiles —
+            // `ChoseTileDatas.extraTiles`, `CharacterSharedTileAuraAbility._RefreshExtraTileEffects`, names only), their
+            // thorn2_buff with them (the tiles not already on a straight road)
+            flight = battle.after(EXTRA_REACH, () => {
+              flight = null;
+              if (!on(unit)) return;
+              const more = [];
+              for (let r = Math.max(R.r0, target.y - 1); r <= Math.min(R.r1, target.y + 1); r++) {
+                for (let cc = Math.max(R.c0, target.x - 1); cc <= Math.min(R.c1, target.x + 1); cc++) if (!doubled(r, cc)) more.push([cc, r]);
+              }
+              landing = target;
+              if (more.length) battle.fx('roadTiles', { x: unit.x, y: unit.y, id: unit.id, cells: more });
+            }, { owner: unit });
           }, { owner: unit });
           whileOn(battle, unit, AURA_IV, () => {
             for (const a of battle.alliesFor(unit)) {

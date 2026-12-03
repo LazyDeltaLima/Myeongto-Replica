@@ -744,9 +744,9 @@ test('kitOfficialPlan (묶음 S11, 2026-10-24): 余\'s teleport and burns, 百�
   ]);
 });
 
-test('引星棘刺 ALC-Y stages 2 / 3 (2026-12-03): the special alchemy unit — projectile_chr_thorn2_e003_s<skill> flown at 10 tiles / s, its reach effect from 0.5 s on its tile until she leaves', () => {
+test('引星棘刺 ALC-Y stages 2 / 3 (2026-12-03): the special alchemy unit — projectile_chr_thorn2_e003_s<skill> flown at 10 tiles / s, its reach effect from the sim\'s `reach` (0.5 s) on its tile until she leaves', () => {
   for (const skill of [0, 1, 2]) {
-    assert.deepEqual(kitOfficialPlan('thorn2Extra', { id: 1 }, 'thorn2', { skill }).play, [
+    assert.deepEqual(kitOfficialPlan('thorn2Extra', { id: 1, reach: 0.5 }, 'thorn2', { skill }).play, [
       { n: 'thorn2_attack_trail', fly: 10 },
       { n: `thorn2_token_0${skill + 1}_buff`, on: 'point', life: 'deployed', after: 0.5 },
     ], `S${skill + 1}`);
