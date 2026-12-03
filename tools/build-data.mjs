@@ -3787,6 +3787,8 @@ function buildEnemies(ctx) {
       summons: rand?.extraEnemyKeyList || [],
       inactiveIn: inactiveIn.get(key) || [],
       seasonOverride: override ? Object.keys(definedFields(override)) : null,
+      // a bond summon built from this enemy record (bonds/walker.js): the abnormal flags its prefab holds (tokenAbnormal)
+      ...(ctx.tokenAbnormal?.tokens?.[key] ? { abnormal: tokenAbnormal(ctx, key) } : {}),
       iconId: key, spine: mv(data.prefabKey) || key,
       ...(giant?.panel ? { giantBoss: giant.panel } : {}),
       ...(giant?.hitArea ? { hitArea: giant.hitArea } : {}),

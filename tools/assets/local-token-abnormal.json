@@ -18,6 +18,77 @@
    ],
    "other": []
   },
+  "enemy_9024_acsgnt": {
+   "modes": [
+    "Giant",
+    "SnowyMountain"
+   ],
+   "held": [
+    {
+     "at": "Modes/SnowyMountain/Body/Talents/BlockEnemy",
+     "buff": "acsgnt[block-enemy]",
+     "flags": [
+      22
+     ],
+     "mode": "SnowyMountain"
+    },
+    {
+     "at": "CommonAbilities/Ability0",
+     "buff": "heal_free",
+     "flags": [
+      7
+     ]
+    },
+    {
+     "at": "Modes/Giant/Body/GeneralAbilities/Ability1",
+     "buff": "block_free",
+     "flags": [
+      3
+     ],
+     "mode": "Giant"
+    }
+   ],
+   "other": [
+    {
+     "at": "Modes/SnowyMountain/Body/Skills/Attract/AttractInRange",
+     "buff": "acsgnt[attract]",
+     "flags": [
+      41
+     ],
+     "cls": "AuraAbility"
+    }
+   ]
+  },
+  "enemy_9025_aclts": {
+   "modes": [
+    "Default"
+   ],
+   "held": [
+    {
+     "at": "CommonAbilities/Ability0",
+     "buff": "heal_free",
+     "flags": [
+      7
+     ]
+    }
+   ],
+   "other": []
+  },
+  "enemy_9026_acltm": {
+   "modes": [
+    "Default"
+   ],
+   "held": [
+    {
+     "at": "CommonAbilities/Ability0",
+     "buff": "heal_free",
+     "flags": [
+      7
+     ]
+    }
+   ],
+   "other": []
+  },
   "token_10000_silent_healrb": {
    "modes": [
     "Default"

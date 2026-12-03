@@ -2,10 +2,10 @@
 """The abnormal flags (异常效果) the summons hold from deployment, from their prefabs in the local client.
 
 The official client gives a summon its 禁疗 (`AbnormalFlag.HEAL_FREE` 7), 孤立 (`ALLY_TARGET_FREE` 15) and the like through
-buffs on its own prefab (pkgrps/btl_pfb_tokens_*.ab; 炎佑, a bond summon built from an enemy, through its enemy prefab in
-battle/enm_pfb*.ab): each buff's `attributes.abnormalFlags`. No table carries them. This script writes
-tools/assets/local-token-abnormal.json, which tools/build-data.mjs (tokenAbnormal) turns into data/tokens.json /
-data/backups.json `tokens[…].abnormal`:
+buffs on its own prefab (pkgrps/btl_pfb_tokens_*.ab; 炎佑 and 规程's walking allies, bond summons built from an enemy,
+through their enemy prefabs in battle/enm_pfb*.ab): each buff's `attributes.abnormalFlags`. No table carries them. This
+script writes tools/assets/local-token-abnormal.json, which tools/build-data.mjs (tokenAbnormal) turns into data/tokens.json /
+data/backups.json `tokens[…].abnormal` (and, for an enemy key, its enemies.json record's `abnormal`):
 
   { "tokens": { "token_10003_cgbird_bird": { "modes": ["Default"],
                   "held": [ { "at": "Modes/Default/Passive", "buff": "bird_c_healfree", "flags": [7], "mode": "Default" } ],
@@ -46,14 +46,35 @@ CAB_INDEX = {'en': ROOT / '.cache/fx-cab-index.json', 'cn': ROOT / '.cache/fx-ca
 # Torappu.LifeType: IMMEDIATELY 0, LIMITED 1, INFINITY 2, CUSTOM 3
 LIFE = {0: 'immediately', 1: 'limited', 3: 'custom'}
 TALENT = re.compile(r'(?:^|/)Talents?/(-?\d+)(?:/|$)')
+# the buff templates (public datasets: tools/build-data.mjs), for the enemies a bond summons to the player's side
+TEMPLATE_DATA = [ROOT / '.cache/gamedata-en/battle/buff_template_data.json', ROOT / '.cache/gamedata/battle/buff_template_data.json']
+BOND_TEMPLATE = re.compile(r'^act\d+autochess_bond_')
 
 
 def bond_summon_ids():
-    """The bond summons data/tokens.json builds from an enemy (`kind` bondSummon: 炎佑 enemy_9012_acloon)."""
+    """The bond summons built from an enemy: those data/tokens.json carries (`kind` bondSummon: 炎佑 enemy_9012_acloon) and
+    the enemies a 卫戍协议 bond's buff template brings to the player's side (`SummonEnemyWithRuntimeRoute._enemyKey` in an
+    `act<n>autochess_bond_…` template: 规程's walking allies, server/sim/content/bonds/walker.js — their enemy records
+    carry the row as `abnormal`, tools/build-data.mjs buildEnemies)."""
     ids = set()
     for f in [ROOT / 'data/tokens.json', *sorted((ROOT / 'data/seasons').glob('*/tokens.json'))]:
         toks = json.loads(f.read_text(encoding='utf-8'))
         ids |= {k for k, v in (toks.get('tokens', toks)).items() if isinstance(v, dict) and v.get('kind') == 'bondSummon'}
+
+    def summoned(o):
+        if isinstance(o, dict):
+            if 'SummonEnemyWithRuntimeRoute' in str(o.get('$type', '')) and o.get('_enemyKey'):
+                yield o['_enemyKey']
+            for v in o.values():
+                yield from summoned(v)
+        elif isinstance(o, list):
+            for v in o:
+                yield from summoned(v)
+    for f in TEMPLATE_DATA:
+        if f.exists():
+            for k, t in json.loads(f.read_text(encoding='utf-8')).items():
+                if BOND_TEMPLATE.match(k):
+                    ids |= set(summoned(t))
     return sorted(ids)
 
 

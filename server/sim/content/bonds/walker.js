@@ -15,7 +15,8 @@
 //     attack selector `_targetMotion` — tools/local-extract/enemy_projectiles.py: “不眠雪山”'s Giant mode ALL, “一个小节” /
 //     “一个乐部” WALK_ONLY, 2026-11-20, 공식 클라에서 확인 — CN prefabs; the trace takes a flier only then too: their
 //     GroupTraceSelector has the same motion as the attack, 1 or 3);
-//   * holds 禁疗 (CommonAbilities `heal_free`, abnormal flag HEAL_FREE) and, with the talent `Bleeding`, loses
+//   * holds the abnormal flags its prefab gives it — 禁疗 (CommonAbilities `heal_free`, HEAL_FREE) on all three: the
+//     record's `abnormal` (tools/local-extract/token_abnormal.py, tools/build-data.mjs) — and, with the talent `Bleeding`, loses
 //     `Bleeding.hp_ratio` of its max HP a second, sourceless (aclt[bleeding]: DamageViaMaxHpRatio PURE, every
 //     `Bleeding.interval` s from 1 s after it came).
 // [추정·CN: the trace ability's class is CN-only (its `_dontMarkReachedByInAttackRange`): the target is the nearest
@@ -53,7 +54,7 @@ export function nearestGroundTile(battle, x, y) {
 /**
  * Does enemy record `rec`'s normal attack take flying units in `mode` (default: the mode it comes in) — its data
  * `attackMotion` has the FLY bit (targeting.js attackMotionOf)?
- * @param {Record<string, any>} rec @param {string | null} [mode]
+ * @param {Parameters<typeof attackMotionOf>[0]} rec @param {string | null} [mode]
  */
 export function walkerHitsFly(rec, mode = null) {
   return (attackMotionOf(rec, mode) & 2) !== 0;
@@ -77,7 +78,7 @@ function walkerDef(battle, key) {
       },
       rangeGrid: [], dmgType: st.dmgType ?? 'phys', attackKind: ranged ? 'ranged' : 'melee',
       projectile: ranged ? 'bolt' : null, canHitFly: ranged && air,
-      talents: rec.talents ?? null, attackAnim: rec.attackAnim ?? null, abnormal: ['healFree'], immunities: st.immunities ?? null,
+      talents: rec.talents ?? null, attackAnim: rec.attackAnim ?? null, abnormal: rec.abnormal ?? [], immunities: st.immunities ?? null,
       assets: { avatar: rec.iconId ?? key, spine: rec.spine ?? key, isEnemyModel: true },
     },
   };
