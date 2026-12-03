@@ -38,6 +38,8 @@ const setup = (id, { skillIndex = 1, moduleId, newcomer = false, staysOutside = 
 const hits = (h, u, target, after) => h.hooksOf('damaged').filter(c => c.source === u && c.target === target && c.t >= after && c.amount > 0);
 const drone = c => c.dmg.tags?.includes(DRONE_TAG);
 const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-7, `${actual} vs ${expected}`);
+// the released drone's period: her attack interval less one frame (MultiFunnelHitBehaviour.Init), counted in 30 Hz ticks
+const droneGap = (interval) => (Math.ceil(interval * 30 - 1e-9) - 1) / 30;
 const done = h => { checkInvariants(h.b); assert.deepEqual(h.b.errors, []); };
 
 for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
@@ -87,14 +89,14 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
     const ds = hits(h, u, target, 0).filter(drone);
     assert.ok(ds.some(c => c.t >= t));
     assert.equal(u.mem.rockLock, target);
-    ds.slice(1).forEach((c, i) => approx(c.t - ds[i].t, Math.ceil(u.s.interval * 30 - 1e-9) / 30));
+    ds.slice(1).forEach((c, i) => approx(c.t - ds[i].t, droneGap(u.s.interval)));
     ds.slice(-3).forEach(c => approx(c.amount, u.s.atk * u.s.atkScaleMul * u.profile.funnel.max));
     done(h);
   });
 
   test(`${id} S2: a target killed by combat releases the lock for another in-range enemy`, () => {
     const { h, u, target } = setup(id, { fragile: true, newcomer: true });
-    assert.equal(u.mem.rockLock, target);
+    assert.ok(h.runUntil(() => u.mem.rockLock === target, 3), 'released with her first attack');
     assert.ok(h.runUntil(() => !target.alive, 7));
     assert.ok(h.runUntil(() => h.enemies().some(e => e !== target && e.alive), 10));
     const other = h.enemies().find(e => e !== target && e.alive);
@@ -180,7 +182,7 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
     h.run(4);
     const fast = scales.filter(c => c.t > t + 1.3);
     assert.ok(fast.length > 3);
-    fast.slice(1).forEach((c, i) => approx(c.t - fast[i].t, Math.ceil(interval * 30 - 1e-9) / 30));
+    fast.slice(1).forEach((c, i) => approx(c.t - fast[i].t, droneGap(interval)));
     h.run(15);
     approx(scales.at(-1).scale, f.max * u.def.skill.bb.scale);
     u.skill.stop();
@@ -189,6 +191,53 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
     done(h);
   });
 }
+
+for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
+  test(`${id} S2: the drone goes out with one of her attacks, on its target, and hits at once; after its enemy dies the next waits for her next attack`, () => {
+    const h = makeBattle({ seed: 5, autoFinish: false, captureNoisy: true, hooks: ['damaged', 'attack'],
+      defs: { enemies: { e: enemyRec({ key: 'e', hp: 1e7, speed: 0, motion: 'FLY' }) } },
+      units: [{ chessId: id, row: 10, col: 4, skillIndex: 1, carryState: { sp: 0 } }],
+      enemies: [{ key: 'e', pos: [10, 6] }, { key: 'e', pos: [10, 5] }],
+    });
+    h.step();
+    const u = h.unit(id), [a, b] = h.enemies();
+    h.b.addBuff(a, { key: 'test:taunt', mods: { taunt: 5 } });
+    u.skill.gainSp(999); u.skill.activate('test');
+    h.runUntil(() => u.skill.active, 2);
+    assert.equal(u.mem.rockLock, null, 'nothing out at the skill start');
+    const attacks = [], droneAt = [];
+    h.b.on('attack', (c) => { if (c.attacker === u) attacks.push({ t: h.b.time, target: c.targets?.[0] }); });
+    h.b.on('damaged', (c) => { if (c.source === u && drone(c)) droneAt.push({ t: h.b.time, target: c.target }); });
+    assert.ok(h.runUntil(() => droneAt.length >= 1, 5));
+    assert.ok(attacks.length >= 1 && attacks[0].t <= droneAt[0].t + 1e-9, `not before her first attack (${attacks[0]?.t} / ${droneAt[0].t})`);
+    assert.equal(droneAt[0].target, attacks[0].target);
+    assert.equal(droneAt[0].target, a);
+    assert.ok(droneAt[0].t - attacks[0].t < 0.1, 'at once');
+    h.b.kill(a, null);
+    const tk = h.b.time;
+    assert.ok(h.runUntil(() => droneAt.some((x) => x.target === b), 5), 'on to the next');
+    const next = droneAt.find((x) => x.target === b), att = attacks.find((x) => x.t >= tk - 1e-9);
+    assert.ok(att && att.t <= next.t + 1e-9 && att.target === b, `with her next attack (${att?.t} / ${next.t})`);
+    done(h);
+  });
+}
+
+test('S2: a new attack interval re-times the released drone\'s wait keeping its progress', () => {
+  const { h, u, target } = setup('chess_char_2_10_b', { stationaryLock: true });
+  const times = [];
+  h.b.on('damaged', (c) => { if (c.source === u && c.target === target && drone(c)) times.push(h.b.time); });
+  assert.ok(h.runUntil(() => times.length >= 2, 5));
+  const p0 = droneGap(u.s.interval), t0 = times.at(-1);
+  h.runUntil(() => h.b.time >= t0 + p0 / 2 - 1e-9, 5);
+  const ta = h.b.time, left = t0 + p0 - ta;
+  h.b.addBuff(u, { key: 'test:aspd', mods: { aspd: 100 } });
+  const p1 = u.s.interval - 1 / 30;
+  assert.ok(p1 < p0 * 0.9, 'faster');
+  const n = times.length;
+  assert.ok(h.runUntil(() => times.length > n, 5));
+  assert.ok(Math.abs(times[n] - ta - left * (p1 / p0)) < 1 / 30 + 1e-9, `remaining × new ÷ old: ${times[n] - ta} vs ${left * (p1 / p0)}`);
+  done(h);
+});
 
 for (const moduleId of ['none', 'uniequip_002_rockr']) {
   test(`elite S2 ${moduleId}: the resolved trait supplies initial ramp and increment`, () => {
@@ -220,8 +269,9 @@ for (const sameTarget of [false, true]) {
     // release, so the drone takes the trait's ramp as it stands at the start — a same-target shot is part of it — and
     // nothing after the release changes it.
     h.runUntil(() => u.skill.active, 1);
-    const t0 = h.b.time, f = u.profile.funnel;
-    assert.equal(u.mem.rockLock, target);
+    const f = u.profile.funnel;
+    assert.ok(h.runUntil(() => u.mem.rockLock === target, 3), 'released with her first attack in the skill');
+    const t0 = h.b.time;
     const from = u.trait.funnelTarget === target.id ? u.trait.funnelScale + f.delta : f.init;
     assert.ok(hits(h, u, old, 0).some(c => c.dmg.isAttack && c.t < t0), 'the old shot lands during the begin clip');
     assert.equal(from, sameTarget ? f.init + f.delta : f.init, 'the same target: the ramp goes on from that shot');

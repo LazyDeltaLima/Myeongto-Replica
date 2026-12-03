@@ -2808,11 +2808,18 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
     `isAttack` 아님, 같은 `attackId`). `dmgMul`(至简 재능 등)은 둘 다에. 부유 유닛이 늘어도(`hits`) 본체는 하나, `funnelBodyHits` > 0이면 그만큼(至简 S2 두 방),
     0이면 부유만(荒芜拉普兰德 S2 — 본체는 그 공격의 첫 대상으로 따로, 아래 「荒芜拉普兰德 S2·S3 중에도 본체 평타」). **[ASSUMED]** 본체가 먼저, 같은 착탄 순간(부유 유닛의 따로 나는 탄·시간은 모델링 안 함), 한 일제 사격에 램프 한 칸.
   - `installFunnel`: 일반 배치(재배치·부활 포함)마다 대상·램프·대상별 맵 초기화, 자유 이동(`deploy`의 `move: true`)은 유지. 날아가는 탄은 착탄 때 램프를 계산.
-  - 耶拉(두 형태) S2: 본체 평타는 사거리 안에서 그대로, 그동안 부유 추가 피해는 끔, `1 + attack@cnt`개의 풀린 부유 유닛이 적이 죽거나 스킬이 끝날 때까지
-    고정해 스킬 피해(`kjera:drone`). 기본형은 대상별 램프를 이어 쓰고 되돌려 줌, 숨은 형태는 init부터·되돌리지 않음. **[ASSUMED]**(upstream): 풀린 부유 유닛도
-    특성 램프, 비행 시간 없음, 선택 불가가 된 고정 대상은 놓고 다시 고름, 기절·무장 해제가 멈추지 않음.
-  - 洛洛 S2: 풀린 부유 유닛 하나가 자기 틱으로(`rockr:drone`, 스킬 피해) 고정 대상을 침 — 살아 있고 선택 가능하면 본체 사거리 밖이어도 유지, 처치·스킬 끝에 돌아옴.
-    램프는 유닛 자신이 들고 있어 스킬 전 탄이 바꾸지 못함. 스킬이 끝나면 램프를 특성에 돌려줌.
+  - 耶拉(두 형태) S2: 본체 평타는 사거리 안에서 그대로, 그동안 부유 추가 피해는 끔, `1 + attack@cnt`개의 풀린 부유 유닛이 스킬 피해(`kjera:drone`). 대상별 램프를
+    이어 쓰고 스킬이 끝나면 되돌려 줌. **[ASSUMED·미조사]**: 풀린 두 유닛이 대상별 램프 하나를 같이 씀 — 공식은 유닛마다 따로 두는데(`MultiFunnelTrait.SetFunnelAtkScale`), 평타 쪽 램프와의 이음(`MultiFunnelNormalAttack`)을 아직 읽지 않아 옮기지 않았다.
+  - 洛洛 S2: 풀린 부유 유닛 하나가 스킬 피해(`rockr:drone`). 램프는 유닛 자신이 들고 있어 스킬 전 탄이 바꾸지 못함. 스킬이 끝나면 램프를 특성에 돌려줌.
+  - 두 S2의 풀린 유닛이 나가고 치는 때 — 공식 클라에서 확인(2026-12-04, S2 모드 `MultiFunnelRemoteAttack`의 `_funnelActions` → 투사체
+    `projectile_chr_rockr_funnel_s2`·`projectile_chr_kjera_funnel_s2_1`·`_2`의 `MultiFunnelHitBehaviour`; 클릭 S2와 같은 꼴, rules/diy.md 「클릭」): 그녀의 공격이
+    나갈 때(`DoCastOnTargets`) 나가 있지 않은 유닛이 모두 그 공격의 대상에게 풀린다(耶拉의 둘은 처음에 같은 적에게). 그 적이 죽거나 대상 조건(`_targetOptions`)에서
+    벗어나거나 그녀가 쓰러지거나 스킬이 끝날 때까지 본체 사거리 밖이어도 그 적에 붙어 있고, 그 뒤에는 그녀의 다음 공격을 기다린다(전에는 스킬 시작에 바로, 대상을 잃으면
+    곧바로 사거리 안 첫 적에게 다시 붙었고, 耶拉의 둘은 서로 다른 적을 골랐다). 타격은 유닛 자신의 타이머로: 붙자마자 한 번(`_waitFirstPeriod` 0), 그 뒤 그녀의
+    공격 간격보다 한 프레임 짧게(`Init`: `Entity.attackTime` − 한 프레임), 간격이 바뀌면 진행 비율 유지(`OnAttackTimeChanged` → `ResetButKeepProgress`; 전에는
+    그녀의 간격 그대로, 타격 때 정한 대기). 洛洛 투사체의 `_maxHitNum` 1은 쓰이지 않는다(`_hitNumType` 2 = 제한 없음). 그녀의 기절 등은 이미 붙은 유닛을 멈추지
+    않는다(투사체가 따로 틱). 시험 `test/content/rockrock-s2-lock.test.js` 「the drone goes out with one of her attacks」·「re-times」, `test/sim/funnel-body.test.js`
+    「耶拉 S2: both drones go out」.
   - 荒芜拉普兰德 S1(토글)은 본체 + 두 부유 추가 피해, S3 드론은 자기 경로 그대로(S3 중 본체 평타는 아래 「荒芜拉普兰德 S3 중에도 본체 평타」). 澄闪 부분은 우리 풀에 없음.
 - 테스트 `test/sim/funnel-body.test.js`(upstream에서: 일반·정예 5명, 洛洛 저항·횟수 체력·보호막, 至简 S2, 耶拉 S2, 荒芜拉普兰德 S1·S2, 장비·시라쿠사 굴림,
   처치; 澄闪 줄은 뺌, 우리 투사체 비행 시간에 맞춰 관찰 시간을 늘림; 새로 실제 경로 BattleSpec + 실제 웨이브에서 洛洛 일제 사격 = 본체 하나 + 추가 피해 하나),

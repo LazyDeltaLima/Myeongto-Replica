@@ -1,8 +1,8 @@
 // server/sim/content/kits/ops/op-kjera.js — 耶拉 (char_4013_kjera) kit, tier 3.
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
-import { COLS } from '../../../constants.js';
-import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
+import { COLS, TICK } from '../../../constants.js';
+import { canTargetEnemy } from '../../../targeting.js';
 import { num, defOf, talentBb, altSkills, statSkill, funnelMap, installFunnelPrune } from '../shared/tier3.js';
 /** @import { KitFns, KitSkill, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -13,8 +13,8 @@ import { num, defOf, talentBb, altSkills, statSkill, funnelMap, installFunnelPru
 export const DRONE_TAG = 'kjera:drone';
 
 /**
- * A drone of 心随意动 (`unit.mem.kjeraRel.drones`): its lock; a funnel profile's ramp.
- * @typedef {{ lock: Unit | null }} KjeraDrone
+ * A drone of 心随意动 (`unit.mem.kjeraRel.drones`): its lock, its hit timer (`cd` left of `period`); a funnel profile's ramp.
+ * @typedef {{ lock: Unit | null, cd: number, period: number }} KjeraDrone
  * @typedef {{ init: number, delta: number, max: number }} FunnelStep
  */
 
@@ -28,39 +28,22 @@ function stepMap(ramp, id, time, f) {
   return s;
 }
 
-/** @param {Battle} battle @param {Unit} unit @param {{ drones: KjeraDrone[] }} rel */
-function acquire(battle, unit, rel) {
-  const prof = /** @type {Profile} */ (unit.profile);
-  const ok = (/** @type {Unit} */ e) => !!e && e.alive && canTargetEnemy(unit, e, prof);
-  const cands = battle.enemiesInKeys(/** @type {number[]} */ (unit.rangeKeys), unit, prof);
-  for (const e of battle.blockedTargets(unit, prof)) if (!cands.includes(e)) cands.push(e);
-  sortEnemyTargets(battle, unit, cands, prof.priority);
-  const usable = cands.filter(ok);
-  /** @type {Set<Unit>} */
-  const held = new Set();
-  for (const d of rel.drones) {
-    if (d.lock && ok(d.lock)) held.add(d.lock);
-    else d.lock = null;
-  }
-  for (const d of rel.drones) {
-    if (d.lock) continue;
-    const e = usable.find((/** @type {Unit} */ x) => !held.has(x)) ?? usable[0] ?? rel.drones.find((x) => x.lock)?.lock ?? null;
-    if (!e) continue;
-    held.add(e);
-    d.lock = e;
-  }
-}
-
 /**
- * 心随意动 (skchr_kjera_2, docs/research/03-operators.md): release `1 + attack@cnt` drones that stay locked until the
- * enemy dies or the skill ends, ATK +, and a cold roll on her own attack and on each drone hit. The body keeps its
- * ordinary attack inside her range; the unreleased addition is off while the drones are out.
+ * 心随意动 (skchr_kjera_2): `1 + attack@cnt` drones, ATK +, and a cold roll on her own attack and on each drone hit. The body
+ * keeps its ordinary attack inside her range; the unreleased addition is off while the drones are out.
+ * Official client (S2 mode MultiFunnelRemoteAttack `_funnelActions` Funnel_0 / Funnel_1 → projectile_chr_kjera_funnel_s2_1
+ * / _2, MultiFunnelHitBehaviour): as one of her attacks goes out (DoCastOnTargets) every drone not out is released on
+ * that attack's target — both on the same enemy at the start; each stays on its enemy, inside her range or not, until the
+ * enemy dies or turns invalid (`_targetOptions`), she dies or the skill ends, then waits for her next attack. Each hits on
+ * its own timer: at once as it is placed (`_waitFirstPeriod` 0), then every attack interval of hers less one frame
+ * (Init: `Entity.attackTime` − deltaPlayTime), re-timed keeping its progress when that interval changes
+ * (OnAttackTimeChanged → ResetButKeepProgress).
  * The drones continue the per-target ramp (the trait's funnelMap) and that map is restored when the skill ends (one kit
  * for every chess of 耶拉: the hidden chess's own kit, which restarted each drone at the initial scale, is gone —
  * maintainer decision 2026-12-02, one kit per operator).
- * [ASSUMED] The released drones use the trait ramp (init / +delta / cap). Her blackboard has no drone scale.
- * [ASSUMED] No flight delay. A lock that can no longer be targeted is dropped and the drone retargets. Stun and
- * disarm do not pause the released drones (the skill tick still runs).
+ * Her statuses do not pause the released drones (their projectiles tick on their own).
+ * [ASSUMED·미조사: the released drones share the per-target ramp (init / +delta / cap); the client keeps one ramp per drone
+ * (MultiFunnelTrait.SetFunnelAtkScale), not followed until its link with the normal attack's ramp (MultiFunnelNormalAttack) is read]
  * @param {Bb} bb
  * @returns {{ skill: KitSkill, install: (battle: Battle, unit: Unit) => void }}
  */
@@ -80,22 +63,34 @@ function kjeraRelease(bb) {
           for (const [id, v] of unit.trait.funnelMap) ramp.set(id, { s: v.s, t: v.t });
         }
         unit.mem.kjeraRel = {
-          key, mul, ramp, cd: 0,
+          key, mul, ramp,
           target: unit.trait.funnelTarget ?? null,
           scale: unit.trait.funnelScale,
-          drones: Array.from({ length: n }, () => ({ lock: null })),
+          drones: Array.from({ length: n }, () => ({ lock: null, cd: 0, period: 0 })),
         };
+      },
+      onAttack({ unit, targets }) {
+        const rel = unit.mem.kjeraRel, t = targets?.[0];
+        if (!rel || !t?.alive || !canTargetEnemy(unit, t, unit.profile)) return;
+        for (const d of rel.drones) {
+          if (d.lock) continue;
+          d.lock = t;
+          d.cd = 0;
+          d.period = unit.s.interval - TICK;
+        }
       },
       onTick({ battle, unit, dt }) {
         const rel = unit.mem.kjeraRel;
         if (!rel || !unit.alive || !unit.skill?.active) return;
-        rel.cd = Math.max(0, rel.cd - dt);
-        acquire(battle, unit, rel);
-        if (!rel.drones.some((/** @type {KjeraDrone} */ d) => d.lock) || rel.cd > 1e-9) return;
-        rel.cd = unit.s.interval;
         const f = /** @type {Profile} */ (unit.profile).funnel || { init: 0.2, delta: 0.15, max: 1.1 };
+        const p = unit.s.interval - TICK;
         for (const [i, d] of rel.drones.entries()) {
-          if (!d.lock || !d.lock.alive) continue;
+          if (d.lock && !(d.lock.alive && canTargetEnemy(unit, d.lock, unit.profile))) d.lock = null;
+          if (!d.lock) continue;
+          if (p !== d.period) { d.cd = d.period > 0 ? d.cd * (p / d.period) : 0; d.period = p; }
+          d.cd = Math.max(0, d.cd - dt);
+          if (d.cd > 1e-9) continue;
+          d.cd = p;
           const scale = stepMap(rel.ramp, d.lock.id, battle.time, f);
           // `i` the drone (charpack S2 Funnel_<i>: only Funnel_0's projectile has sound banks — its HIT, `k`; 2026-10-29),
           // then its TriggerAudioSignalBehaviour after each hit (`_preDelay` 0.6 s) [추정·엔진: the ability's playback speed,

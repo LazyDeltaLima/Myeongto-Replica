@@ -1,7 +1,8 @@
 // server/sim/content/kits/ops/op-rockr.js — 洛洛 (char_4040_rockr) kit, tier 2.
 // Conventions of the tier-2 kits: ../shared/tier2.js; kit contract and rules: ../README.md.
 
-import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
+import { canTargetEnemy } from '../../../targeting.js';
+import { TICK } from '../../../constants.js';
 import { num, talentBb, up } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -12,20 +13,18 @@ import { num, talentBb, up } from '../shared/tier1.js';
 
 export const DRONE_TAG = 'rockr:drone';
 
-const firstTarget = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
-  const prof = /** @type {Profile} */ (unit.profile);
-  const candidates = battle.enemiesInKeys(unit.rangeKeys, unit, prof);
-  for (const e of battle.blockedTargets(unit, prof)) if (!candidates.includes(e)) candidates.push(e);
-  sortEnemyTargets(battle, unit, candidates, prof.priority);
-  return candidates[0] ?? null;
-};
-
 /** @type {KitFns} */
 export default {
   // ---------------------------------------------------------------------------------------------------------------
-  // 2_10 洛洛 自负此轭: ASPD +attack_speed. The skill releases its drone, which keeps the lock after the target leaves
-  // her range and returns only when that enemy dies or the skill ends (docs/research/03-operators.md, skchr_rockr_2).
-  // While it is out, the unreleased drone's additional damage is off and the drone's own hits are skill damage.
+  // 2_10 洛洛 自负此轭: ASPD +attack_speed. While the skill runs the unreleased drone's additional damage is off and the
+  // released drone's own hits are skill damage. Official client (S2 mode MultiFunnelRemoteAttack `_funnelActions` →
+  // projectile_chr_rockr_funnel_s2, MultiFunnelHitBehaviour): the drone is released as one of her attacks goes out
+  // (DoCastOnTargets), on that attack's target, when it is not out (MultiFunnelTrait.IsFunnelActive); it stays on that
+  // enemy, inside her range or not, until the enemy dies or turns invalid (`_targetOptions`), she dies or the skill ends,
+  // and the next release waits for her next attack. It hits on its own timer: at once as it is placed (`_waitFirstPeriod`
+  // 0), then every attack interval of hers less one frame (Init: `Entity.attackTime` − deltaPlayTime), re-timed keeping
+  // its progress when that interval changes (OnAttackTimeChanged → ResetButKeepProgress), each hit with the trait's ramp
+  // (MultiFunnelTrait.SetFunnelAtkScale: a new target starts over). Its `_maxHitNum` 1 is unused (`_hitNumType` 2, no limit).
   // 过载 (term ba.overdrive "技能进行到一半时触发额外效果"): the second half of the duration — ATK +atk and the funnel cap
   // ×scale; when the skill ends she is stunned as long as the overload lasted. 立于磐石: ATK +atk per `interval` s on the
   // field, up to max_stack_cnt stacks.
@@ -48,10 +47,17 @@ export default {
             const key = typeof /** @type {Profile} */ (unit.profile).funnelMul === 'function' ? 'funnelMul' : 'dmgMul';
             const mul = /** @type {Profile} */ (unit.profile)[key];
             unit.profile = { ...unit.profile, [key]: null };
-            const lock = firstTarget(battle, unit);
-            unit.mem.rockDrone = { lock, cd: 0, key, mul,
+            unit.mem.rockDrone = { lock: null, cd: 0, period: 0, key, mul,
               target: unit.trait.funnelTarget, scale: unit.trait.funnelScale };
-            unit.mem.rockLock = lock;
+            unit.mem.rockLock = null;
+          },
+          onAttack({ unit, targets }) {
+            const d = unit.mem.rockDrone, t = targets?.[0];
+            if (!d || d.lock || !t?.alive || !canTargetEnemy(unit, t, unit.profile)) return;
+            d.lock = t;
+            d.cd = 0;
+            d.period = unit.s.interval - TICK;
+            unit.mem.rockLock = t;
           },
           onTick({ battle, unit, dt }) {
             if (!unit.mem.rockOver && battle.time + 1e-9 >= unit.mem.rockOverAt) {
@@ -63,14 +69,15 @@ export default {
             }
             const d = unit.mem.rockDrone;
             if (!d || !unit.alive || !/** @type {SkillRuntime} */ (unit.skill).active) return;
-            d.cd = Math.max(0, d.cd - dt);
-            // [ASSUMED] A newly unselectable lock is dropped and the drone retargets. No flight delay, and body control
-            // (stun and the like) does not pause the released drone — same as the other independent skill drones.
+            // her statuses (stun and the like) do not pause the released drone: its projectile ticks on its own
             if (d.lock && !canTargetEnemy(unit, d.lock, unit.profile)) d.lock = null;
-            if (!d.lock) d.lock = firstTarget(battle, unit);
             unit.mem.rockLock = d.lock;
-            if (!d.lock || d.cd > 1e-9) return;
-            d.cd = unit.s.interval;
+            if (!d.lock) return;
+            const p = unit.s.interval - TICK;
+            if (p !== d.period) { d.cd = d.period > 0 ? d.cd * (p / d.period) : 0; d.period = p; }
+            d.cd = Math.max(0, d.cd - dt);
+            if (d.cd > 1e-9) return;
+            d.cd = p;
             // Official S2 releases one drone (1 + attack@cnt = 1 at both ranks). The ramp lives on the drone, so a
             // pre-skill projectile that lands later cannot change it.
             const f = /** @type {Profile} */ (unit.profile).funnel;

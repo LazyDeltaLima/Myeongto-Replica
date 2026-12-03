@@ -367,3 +367,36 @@ test('real product path (BattleSpec, act2 m01, a real wave): every ordinary 洛�
   }
   assert.ok(volleysSeen.some((l) => l.length === 2), 'pairs');
 });
+
+test('耶拉 S2: both drones go out with one of her attacks, on its target, and hit at once, then every interval less a frame; after the enemy dies they wait for her next attack', () => {
+  for (const id of ['chess_char_3_20_a', 'chess_char_3_20_b', 'chess_char_4_03_a']) {
+    const h = makeBattle({
+      seed: 3, autoFinish: false, timeLimit: 60, captureNoisy: true, hooks: ['damaged', 'attack'],
+      defs: { enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e8, speed: 0, mass: 0, motion: 'FLY' }) } },
+      units: [{ uid: 1, row: 10, col: 4, chessId: id, carryState: { sp: 0 } }],
+      enemies: [{ key: 'enemy_dummy', pos: [10, 6] }, { key: 'enemy_dummy', pos: [10, 5] }],
+    });
+    h.step();
+    const u = h.unit(1), [a, b] = h.enemies();
+    h.b.addBuff(a, { key: 'test:taunt', mods: { taunt: 5 } });
+    u.skill.gainSp(999); u.skill.activate('test');
+    h.runUntil(() => u.skill.active, 2);
+    assert.ok(u.mem.kjeraRel.drones.every((d) => d.lock === null), `${id}: nothing out at the skill start`);
+    const attacks = [], drones = [];
+    h.b.on('attack', (c) => { if (c.attacker === u) attacks.push({ t: h.b.time, target: c.targets?.[0] }); });
+    h.b.on('damaged', (c) => { if (c.source === u && c.dmg?.tags?.includes(DRONE_TAG)) drones.push({ t: h.b.time, target: c.target }); });
+    assert.ok(h.runUntil(() => drones.length >= 2, 5), `${id}: drone hits`);
+    assert.ok(attacks.length >= 1 && attacks[0].t <= drones[0].t + 1e-9, `${id}: not before her first attack`);
+    assert.ok(drones.slice(0, 2).every((d) => d.target === a && d.t === drones[0].t), `${id}: both on that attack's target together`);
+    assert.ok(drones[0].t - attacks[0].t < 0.1, `${id}: at once`);
+    assert.ok(h.runUntil(() => drones.length >= 4, 5));
+    near(drones[2].t - drones[0].t, (Math.ceil(u.s.interval * 30 - 1e-9) - 1) / 30, `${id}: interval less one frame`);
+    h.b.kill(a, null);
+    const tk = h.b.time;
+    assert.ok(h.runUntil(() => drones.filter((d) => d.target === b).length >= 2, 5), `${id}: on to the next`);
+    const next = drones.filter((d) => d.target === b), att = attacks.find((x) => x.t >= tk - 1e-9);
+    assert.ok(att && att.t <= next[0].t + 1e-9 && att.target === b && next[1].t === next[0].t, `${id}: both with her next attack`);
+    checkInvariants(h.b);
+    assert.deepEqual(h.b.errors, []);
+  }
+});
