@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { UF, ANIM } from '../../shared/constants.js';
 import { UF_CAMOU } from '../../shared/local.js';
 import { pauseIfNow, animPause, idlePause, clipOf, immuneTo } from '../../public/js/render/fx/pause.js';
+import { PAUSE_KEYS } from '../../public/js/render/fxplayer.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
@@ -218,7 +219,7 @@ test('stepPauses: PauseEffectWithAnimation pauses after its delay and finishes w
 
 test('the layer steps them before each effect, a paused one is not stepped, a back switch keeps it hidden, the model\'s clip events reach the layer', () => {
   assert.match(SRC, /if \(l\.inst\.pausers\?\.length\) stepPauses\(l, dt \* rate2\);/);
-  assert.match(SRC, /!l\.hidden && !l\.held && !l\.paused\) \|\| l\.inst\.stopping\) l\.inst\.update\(/);
+  assert.match(SRC, /!l\.hidden && !l\.held && !l\.paused && !l\.frozen\) \|\| l\.inst\.stopping\) l\.inst\.update\(/);
   assert.match(SRC, /l\.inst\.object\.visible = !on && !l\.offHeld && !l\.paused;/);
   assert.match(SRC, /function dropLive\(l\) \{ if \(l\.inst\.pausers\?\.length\) releaseOthers\(l\);/);
   const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
@@ -280,7 +281,7 @@ test('stepMount (2026-10-27, FollowMountPoint): paused while the point is invali
 });
 
 test('the frame loop: stepMount after stepPauses, `_followScale` after the clips, `maxLife` finishes the effect on real time; FxInstance mirrors a `_followScale` mount', () => {
-  assert.match(SRC, /if \(mount\) stepMount\(l\);[^\n]*\n\s*if \(\(!l\.hidden && !l\.held && !l\.paused\) \|\| l\.inst\.stopping\) l\.inst\.update\([^\n]*\n\s*if \(mount && (?:\/\*\* @type \{NonNullable<FxDef\['mount'\]>\} \*\/ \()?l\.inst\.def\.mount\)?\.followScale && !(?:\/\*\* @type \{Anchor\} \*\/ \()?l\.view\)?\.invalid\)/);
+  assert.match(SRC, /if \(mount\) stepMount\(l\);[^\n]*\n\s*if \(\(!l\.hidden && !l\.held && !l\.paused && !l\.frozen\) \|\| l\.inst\.stopping\) l\.inst\.update\([^\n]*\n\s*if \(mount && (?:\/\*\* @type \{NonNullable<FxDef\['mount'\]>\} \*\/ \()?l\.inst\.def\.mount\)?\.followScale && !(?:\/\*\* @type \{Anchor\} \*\/ \()?l\.view\)?\.invalid\)/);
   assert.match(SRC, /\(l\.life = \(l\.life \|\| 0\) \+ dt\) >= l\.inst\.def\.maxLife\) \{\n\s*l\.stopped = true; l\.inst\.finish\(\); l\.finishAt = clockS \+ \(l\.inst\.def\.finish \|\| 0\);/);
   const player = readFileSync(path.join(ROOT, 'public/js/render/fxplayer.js'), 'utf8');
   assert.match(player, /const mirror = turn \? \(def\?\.mount\?\.followScaleSign \|\| def\?\.mount\?\.followScale \? facing : 1\) : facing;/);
@@ -321,4 +322,38 @@ test('stepPauses (2026-11-20): PauseEffectIfDisappeared holds a hit on its disap
   const o = entry('x', 3, [gonePz()], { view: { id: 9, info: old.info } });
   h.stepPauses(o, 0.1);
   assert.equal(o.paused, false);
+});
+
+test('stepPauses (2026-12-03, CN FreezeEffectIfOwnerControlled): 卡尔顿\'s aura stands still, drawn, while he is stunned or frozen, after its warm-up', () => {
+  assert.match(EXTRACT, /FREEZE_IF_SCRIPT = 3161810238428106644/);
+  assert.match(COVERAGE, /SCRIPTS_READ = \{[^}]*'FreezeEffectIfOwnerControlled'/);
+  assert.ok(PAUSE_KEYS.includes('freezeIf'));
+  const h = harness();
+  const v = view(0);
+  h.env.lastViews.set(1, v);
+  const rec = { stun: true, frozen: true, warm: 0.2 };
+  const g = entry('token_10073_morphs_ghost_01', 1, [{ k: 'freezeIf', rec }]);
+  h.stepPauses(g);
+  assert.equal(g.frozen, false, 'plays while he is free');
+  v.flags = UF.STUNNED;
+  h.stepPauses(g);
+  assert.equal(g.frozen, false, 'not before its warm-up');
+  g.inst.time = 0.5;
+  h.stepPauses(g);
+  assert.deepEqual([g.frozen, g.paused, g.inst.object.visible], [true, false, true], 'stunned: stands still, still drawn');
+  v.flags = UF.FROZEN;
+  h.stepPauses(g);
+  assert.equal(g.frozen, true, 'frozen too');
+  v.flags = UF.COLD;
+  h.stepPauses(g);
+  assert.equal(g.frozen, false, 'plays on as it ends');
+  // one that asks only for the stun leaves a freeze alone
+  const s = entry('x', 1, [{ k: 'freezeIf', rec: { stun: true } }]);
+  v.flags = UF.FROZEN;
+  h.stepPauses(s);
+  assert.equal(s.frozen, false);
+  // the extracted record (CN client)
+  if (existsSync(path.join(FX, 'morphs_token/token_10073_morphs_ghost_01.json'))) {
+    assert.deepEqual(prefab('morphs_token/token_10073_morphs_ghost_01').nodes[0].freezeIf, rec);
+  }
 });

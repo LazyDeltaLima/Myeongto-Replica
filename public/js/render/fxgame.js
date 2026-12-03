@@ -207,7 +207,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   held?: boolean, hidden?: boolean, stopped?: boolean, followed?: boolean, skill?: boolean, until?: number | null,
  *   finishAt?: number | null, speed?: number, life?: number, tag?: string | null, status?: string, cast?: Rec | null,
  *   again?: (() => void) | null, posCell?: number[] | null, backSw?: FaceSwitch | null, rightSw?: FaceSwitch | null,
- *   backOf?: LiveEntry, sinkFrom?: View | Anchor | null, shotEnd?: number | null, offHeld?: boolean, paused?: boolean,
+ *   backOf?: LiveEntry, sinkFrom?: View | Anchor | null, shotEnd?: number | null, offHeld?: boolean, paused?: boolean, frozen?: boolean,
  *   pzSelf?: boolean, pzBy?: Set<LiveEntry>, pzBeh?: Set<unknown>, tileZ?: number, fly?: Fly | null, flight?: ShotRec,
  *   bbSw?: BbSwitch, on?: unknown, tiled?: boolean, [key: string]: unknown }} LiveEntry a live effect (addLive):
  *   its instance, what it follows, whose it is, when it ends
@@ -262,7 +262,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   (fx_extract.py pause_scripts)
  * @typedef {{ k: 'pauseOther', rec: PauseRec, held?: Set<LiveEntry>, at?: number | null, done?: boolean }} PzOther
  * @typedef {{ k: 'pauseGone', rec: PauseRec, held?: boolean, wait?: number | null }} PzGone
- * @typedef {{ k: 'pauseIf' | 'pauseIdle' | 'pauseMove' | 'pauseMenu' | 'pauseAnim' | 'pauseSpine' | 'finishIf', rec: PauseRec,
+ * @typedef {{ k: 'pauseIf' | 'pauseIdle' | 'pauseMove' | 'pauseMenu' | 'pauseAnim' | 'pauseSpine' | 'finishIf' | 'freezeIf', rec: PauseRec,
  *   on?: boolean | null, was?: boolean | null, at?: number | null, back?: number | null }} PzOwn
  * @typedef {PzOther | PzGone | PzOwn} Pauser an FxInstance `pausers` entry with the state stepPauses keeps on it
  * @typedef {{ effects?: unknown[], pre?: number, if?: { motion?: unknown } | null, srcPos?: unknown, keepPause?: unknown,
@@ -1733,6 +1733,14 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           pz.held.add(o);
           setPaused(o);
         }
+      } else if (pz.k === 'freezeIf') {
+        // 2026-12-03 (CN client, FreezeEffectIfOwnerControlled): drawn but its clock stopped (`frozen`, the frame loop) while its
+        // owner is stunned (`stun`) / frozen (`frozen`), once it has played `warm` s [ASSUMED·CN: from the class name and its
+        // fields] — 卡尔顿's token_10073_morphs_ghost_01
+        const when = [];
+        if (r.stun) when.push({ flag: 'STUNNED' });
+        if (r.frozen) when.push({ flag: 'FROZEN' });
+        l.frozen = !!v && inst.time >= (/** @type {number} */ (r.warm) || 0) && pauseIfNow({ when }, v) === true;
       } else if (pz.k === 'finishIf' && !inst.stopping) {
         const gone = l.owner != null && (!v || v.alive === false || v.remove);
         const clipEnd = r.animEnd && inst.animEnded;
@@ -10097,7 +10105,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         const mount = l.inst.def?.mount && l.view && typeof l.view.invalid === 'boolean';
         const tu = performance.now();   // the perf HUD's top effects (perfTop): mount, update and scale
         if (mount) stepMount(l); // 2026-10-27: FollowMountPoint's pause
-        if ((!l.hidden && !l.held && !l.paused) || l.inst.stopping) l.inst.update(dt * rate2 * (/** @type {number} */ (l.speed) > 0 ? /** @type {number} */ (l.speed) : 1));   // local patch: every effect on the battle clock (the notes did already: trail = speed × time); a front paused for its back copy (stepBackSwitches) waits
+        if ((!l.hidden && !l.held && !l.paused && !l.frozen) || l.inst.stopping) l.inst.update(dt * rate2 * (/** @type {number} */ (l.speed) > 0 ? /** @type {number} */ (l.speed) : 1));   // local patch: every effect on the battle clock (the notes did already: trail = speed × time); a front paused for its back copy (stepBackSwitches) waits
         if (mount && /** @type {NonNullable<FxDef['mount']>} */ (l.inst.def.mount).followScale && !/** @type {Anchor} */ (l.view).invalid) { const sc = /** @type {Anchor} */ (l.view).scale; if (sc && l.inst.nodes?.[0]) l.inst.nodes[0].scale.set(sc[0], sc[1], 1); } // 2026-10-27: `_followScale`, after the clips (LateUpdate)
         notePerf(l.inst.def?.name ?? '?', performance.now() - tu);
         if (l.inst.emitters?.length) stepEmitters(l); // 2026-10-21: RandomEmitter copies

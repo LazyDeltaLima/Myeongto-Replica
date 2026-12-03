@@ -2876,6 +2876,15 @@
   한계: 렌더가 모르는 조건(면역·`SKILL_BUFFS` 밖의 클라 버프 키·모드 번호·블랙보드·SHELTERING·`SP_MODIFY_STOPPED` 등)은 검사 안 한 것으로 — 그 조건만 가진
   모스티마 S2·시빌라이트 에테르나 S2 묶기·무장 해제 표시 등은 그대로 늘 보임.
   면역은 2026-10-27부터 적 주인의 기록으로 답함(아래 「붙는 지점 크기·멈춤·끝 시간」).
+- CN에만 있는 `FreezeEffectIfOwnerControlled`(2026-12-03, 필드 `_freezeWhenStunned`·`_freezeWhenFrozen`·`_warmUpTime`; 이름은 CN
+  MonoScript 번들에서): 모피어스(`char_4152_morphs`) 소환물 칼튼(`token_10073_morphs_ghost`)의 상시 이펙트 `token_10073_morphs_ghost_01`
+  (`morphs_ghost_t_1[guard]` `overrideEffectKey`)과 어디서도 안 불리는 `_02`·`_03`에 붙어 있다(셋 다 둘 다 켬·0.2 s). 칼튼은 저지하므로 저지한
+  유닛을 기절시키는 적(분쇄돌격병 `enemy_1045_hammer`·선원 `enemy_1160_hvyslr` 등, 매 n번째 공격)에게 기절하고, 아군에 한기를 거는 적(빙폭
+  원석충 `enemy_1067_snslime`의 죽음 폭발)으로 빙결도 될 수 있다 → 읽는다.
+  `fx_extract.py pause_scripts`가 노드에 `freezeIf` {stun, frozen, warm}를 쓰고 `fxgame.js stepPauses`가 주인 뷰의 기절(`UF.STUNNED`)·
+  빙결(`UF.FROZEN`) 동안, 이펙트가 `warm` 초를 튼 뒤라면 `frozen` — 그리고 그대로 그리되 시계를 세운다(입자가 그 자리에 멈춤; 멈춤 `paused`와
+  달리 숨기지 않음). [추정·CN: 클래스 이름·필드로 — 그 동작은 EN 클라에 없는 클래스라 확인 못 함. 「Freeze」를 멈춤(숨김, `Pause…`)과 다른 말로 쓴 것으로 보아 보이는
+  채 멈춤, `_warmUpTime`은 튼 지 그만큼 지나기 전에는 안 멈춤으로 읽음] 재발 방지: `test/render/fx-pause.test.js` 「FreezeEffectIfOwnerControlled」.
 - 화면에서 바뀌는 것: 비르투오사 S3 장판 동안 재능 `cello_buff_01` 숨김, 머드락 층 이펙트가 한 겹(가장 높은 층만), 민트 S2 시작 0.2 s 뒤 범위가
   시작 이펙트가 끝날 때까지 숨음, 퍼퓨머 S2·아스카론·시·스와이어 디 엘리건트 위트의 같은 꼴(소스 이펙트가 틀릴 때), 한기는 빙결 중,
   혼 S2·S3 버프는 기절 중, 은신 버프(이네스 S2·은신 표시)는 은신이 깨지면, 수면 표시는 깨면 숨음, 안젤리나 더 멜로우 위시 S2 무기 이펙트는

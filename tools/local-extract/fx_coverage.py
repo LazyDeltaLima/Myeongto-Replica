@@ -96,6 +96,7 @@ SCRIPTS = {
     -7126797585799428801: 'SpecifyUnitModeEffect',   # (2026-11-16) 유넥티스's dead effect (owner_follow `unitMode`)
     -6717794388378707786: 'SwitchableMultiEffectByBuffStackCnt',   # (2026-11-16) the 麻痹 mark (CN common.ab)
     2822543860449088940: 'MapEffect',   # (2026-11-16) the root of a map tile effect (CN map.ab / mapeff)
+    3161810238428106644: 'FreezeEffectIfOwnerControlled',   # (2026-12-03) CN client only: 卡尔顿's token_10073_morphs_ghost_01…03
 }
 # what the extract reads of the scripts above (reader() checks the raw fallbacks)
 SCRIPTS_READ = {'ParticleEffect', 'ProjectileEffect', 'FxDelay', 'FollowMountPoint', 'FxUVTweener', 'FxUVTweenerAdvance',
@@ -113,6 +114,7 @@ SCRIPTS_READ = {'ParticleEffect', 'ProjectileEffect', 'FxDelay', 'FollowMountPoi
                 'SetEffectAnimatorParameter',   # (2026-11-10) anim_scripts (`animFin`)
                 # (2026-11-01, CN client only) pause_scripts (`pauseMenu`)
                 'PauseEffectIfCharMenuNotOpen',
+                'FreezeEffectIfOwnerControlled',   # (2026-12-03, CN client only) pause_scripts (`freezeIf`)
                 'SpecifyUnitModeEffect',   # (2026-11-16) owner_follow (`unitMode`)
                 # (2026-11-20) pause_scripts (`pauseGone`, field-less) and switch_bb (`swBB`)
                 'PauseEffectIfDisappeared', 'SwitchableEffectByBlackboardValue',
@@ -654,6 +656,10 @@ COMP_FIELDS = {
                                              '_buffKey': _N('[ASSUMED] the buff of the menu\'s operator it waits for: this battle '
                                                             'opens no operator menu'),
                                              '_targetType': _N('[ASSUMED] whose buff: this battle opens no operator menu')},
+    'script:FreezeEffectIfOwnerControlled': {'m_Enabled': _R('a switched-off one is not read (pause_scripts)'),
+                                              '_freezeWhenStunned': _K('nodes[].freezeIf.stun'),
+                                              '_freezeWhenFrozen': _K('nodes[].freezeIf.frozen'),
+                                              '_warmUpTime': _K('nodes[].freezeIf.warm')},
     'script:FollowOwner': {'m_Enabled': _R('a switched-off one is not read (owner_follow)')},
     'script:FollowOwnerRootTileHeight': {'m_Enabled': _R('a switched-off one is not read (owner_follow)')},
     'script:SpecifyUnitModeEffect': {'m_Enabled': _R('a switched-off one is not read (owner_follow)'),
@@ -743,7 +749,8 @@ COMP_READERS = {
     'script:OnPlayEmitter': ('on_emitters',), 'script:OnPlayEmitterIf': ('on_emitters',), 'script:OnFinishEmitter': ('on_emitters',),
     **{f'script:{c}': ('pause_scripts', 'pause_if') for c in (
         'PauseEffectIf', 'PauseAnotherEffect', 'PauseEffectWithAnimation', 'PauseEffectIfNotIdle', 'PauseEffectIfSpineEvent',
-        'FinishEffectIf', 'PauseEffectIfNotMove', 'PauseEffectIfCharMenuNotOpen', 'PauseEffectIfDisappeared')},
+        'FinishEffectIf', 'PauseEffectIfNotMove', 'PauseEffectIfCharMenuNotOpen', 'PauseEffectIfDisappeared',
+        'FreezeEffectIfOwnerControlled')},
     'script:SwitchableEffectByBlackboardValue': ('switch_bb',),
     'script:FollowOwner': ('owner_follow',), 'script:FollowOwnerRootTileHeight': ('owner_follow',),
     'script:SpecifyUnitModeEffect': ('owner_follow',),

@@ -209,6 +209,9 @@ PAUSE_MENU_SCRIPT = -459260035723506154
 # SwitchableEffectByBlackboardValue (switch_bb: `swBB`)
 PAUSE_GONE_SCRIPT = 8401462487392191767
 SWITCH_BB_SCRIPT = -7751344843855468294
+# (2026-12-03, CN client only) Torappu.Battle.Effects.FreezeEffectIfOwnerControlled (pause_scripts: `freezeIf`), named by its
+# MonoScript in the CN bundle — 卡尔顿's token_10073_morphs_ghost_01…03
+FREEZE_IF_SCRIPT = 3161810238428106644
 # (2026-11-16, official client) the MonoScript PathID of Torappu.Battle.Effects.SpecifyUnitModeEffect (owner_follow: `unitMode`)
 UNIT_MODE_SCRIPT = -7126797585799428801
 # (2026-10-22, official client) the MonoScript PathIDs of the scripts that drive an Animator at the effect's finish / play
@@ -2053,6 +2056,10 @@ class Extractor:
           as the enemy shows again; an owner that is not an Enemy leaves it as it is.
         - `pauseMenu` (PauseEffectIfCharMenuNotOpen, CN client only, 2026-11-01): paused unless the operator menu is open
           [ASSUMED from its name] — 冻河's marks of her S1 / S2 effect on an ally.
+        - `freezeIf` (FreezeEffectIfOwnerControlled, CN client only, 2026-12-03): { stun, frozen, warm } — the effect stands
+          still (drawn, its clock stopped) while its owner is stunned (`_freezeWhenStunned`) / frozen (`_freezeWhenFrozen`),
+          once it has played `warm` (`_warmUpTime`) s [ASSUMED from its name and fields: the CN client's code is not read]
+          — 卡尔顿's token_10073_morphs_ghost_01.
         - `pauseIdle` (PauseEffectIfNotIdle; `Update`): paused while the owner is not in its idle state
           (`Character.isInIdletState`), and with `_needCheckFaceSwitch` while it faces back (`back`) / front (`front`).
         - `pauseSpine` (PauseEffectIfSpineEvent): { start, invert, anims } — paused at play with `_pauseAtStart` (`OnPlay`);
@@ -2068,6 +2075,15 @@ class Extractor:
             if sid in (PAUSE_MOVE_SCRIPT, PAUSE_MENU_SCRIPT, PAUSE_GONE_SCRIPT):   # field-less / fields not read
                 if not (isinstance(t, dict) and t.get('m_Enabled') == 0):
                     out[{PAUSE_MOVE_SCRIPT: 'pauseMove', PAUSE_MENU_SCRIPT: 'pauseMenu', PAUSE_GONE_SCRIPT: 'pauseGone'}[sid]] = 1
+                continue
+            if sid == FREEZE_IF_SCRIPT:
+                if isinstance(t, dict) and t.get('m_Enabled') != 0:
+                    v = {'stun': bool(t.get('_freezeWhenStunned')), 'frozen': bool(t.get('_freezeWhenFrozen')),
+                         'warm': r4(max(0, float(t.get('_warmUpTime') or 0)))}
+                    if v['stun'] or v['frozen']:
+                        out['freezeIf'] = {k: x for k, x in v.items() if x not in (0, False)}
+                elif t is None:
+                    self.cov.reader('FreezeEffectIfOwnerControlled', False, 'no type tree: nothing read')
                 continue
             what = {PAUSE_IF_SCRIPT: 'PauseEffectIf', PAUSE_OTHER_SCRIPT: 'PauseAnotherEffect', PAUSE_ANIM_SCRIPT: 'PauseEffectWithAnimation',
                     PAUSE_IDLE_SCRIPT: 'PauseEffectIfNotIdle', PAUSE_SPINE_SCRIPT: 'PauseEffectIfSpineEvent',
