@@ -76,7 +76,9 @@ export default {
             const f = /** @type {Profile} */ (unit.profile).funnel;
             d.scale = d.target === d.lock.id ? Math.min(f.max, (d.scale ?? f.init) + f.delta) : f.init;
             d.target = d.lock.id;
-            battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id });
+            // its hit's sound (`k`, docs/rules/audio.md 「키트가 사건에 싣는 소리 키」; 2026-10-22): rockr_s_2[funnel_hit_audio] on
+            // the target — the _overload signal while she holds rockr_s_2[overload]
+            battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id, k: unit.mem.rockOver ? 'rockr:funnelo' : 'rockr:funnel' });
             battle.dealDamage(unit, d.lock, { amount: unit.s.atk * unit.s.atkScaleMul * d.scale,
               type: 'arts', isSkill: true, isAttack: false, tags: ['skill', 'drone', DRONE_TAG] });
           },

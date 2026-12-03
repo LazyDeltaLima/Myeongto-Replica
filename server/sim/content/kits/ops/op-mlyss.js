@@ -269,7 +269,8 @@ function mlyss(bb, chess, def) {
           t.mem.mlyssHome = [t.tileR, t.tileC];
           // born in mode Recharge: mlyss_wtrman_born_trigger casts mlyss_wtrman_switch at once (its effect c0 → c1; the
           // engine's born time stands for the cast)
-          battle.fx('manifoldUp', { x: t.x, y: t.y, id: t.id, by: unit.id, mode: 'Default', born: 1 });
+          // `k` (2026-11-20): its Talents/1 START (T.1), the switch out of Recharge
+          battle.fx('manifoldUp', { x: t.x, y: t.y, id: t.id, by: unit.id, mode: 'Default', born: 1, k: 'mlyss:reborn' });
           const sp = num(tokTal(t, 'sp').sp);
           if (sp > 0 && !unit.mem.mlyssFirst && t.skill) t.skill.gainSp(sp, 'talent'); // elite: first deployment +5 SP
           unit.mem.mlyssFirst = true;
@@ -299,7 +300,8 @@ function mlyss(bb, chess, def) {
           const mode = t.mem.mlyss ? (t.mem.mlyss.ranged ? 'Range' : 'Melee') : 'Default';
           const wait = respawnOf(t);
           // `mode`: the one it fell in (its effect back to c0), `t`: s until it stands again (its Recharge look lasts that long)
-          battle.fx('manifoldDown', { x: t.x, y: t.y, id: t.id, by: unit.id, mode, t: wait + MANIFOLD_REBORN });
+          // `k` (2026-11-20): its fall, mlyss_wtrman_t_1[fakedeath] (its 'die' in the same batch stays silent: audio.js)
+          battle.fx('manifoldDown', { x: t.x, y: t.y, id: t.id, by: unit.id, mode, t: wait + MANIFOLD_REBORN, k: 'mlyss:fakedeath' });
           const back = () => {
             if (t.mem.mlyssDown !== seq || battle.finished || t.alive || t.removed) return;
             t.mem.mlyssReborn = true;
@@ -314,7 +316,7 @@ function mlyss(bb, chess, def) {
           battle.after(wait, () => {
             if (t.mem.mlyssDown !== seq || battle.finished || t.alive || t.removed) return;
             // mlyss_wtrman_t_1[trigger] ON_BUFF_TRIGGER: the switch cast and its effect c0 → c1 / c2 / c3, then the reborn
-            battle.fx('manifoldUp', { x: t.x, y: t.y, id: t.id, by: unit.id, mode });
+            battle.fx('manifoldUp', { x: t.x, y: t.y, id: t.id, by: unit.id, mode, k: 'mlyss:reborn' });
             battle.after(MANIFOLD_REBORN, back, { owner: t });
           }, { owner: t });
         }, { owner: unit });

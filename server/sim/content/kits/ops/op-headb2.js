@@ -146,7 +146,9 @@ export default {
       const keys = [];
       for (const [dr, dc] of X5) if (battle.grid.inRect(r + dr, c + dc)) keys.push((r + dr) * COLS + c + dc);
       const foes = battle.enemiesOnTiles(keys, unit, GROUND);
-      battle.fx('aoe', { x: c, y: r, radius: 1, id: unit.id, skill: 'headb2:highland', targets: foes.map((e) => e.id) });
+      // `k` (2026-11-03): Headb2AttackHighlandAOEBase._TriggerAOEFromTile plays `_aoeAudioSignal` at every 高台 tile it takes
+      // effect on, enemies or none (Default / S1 / S2 attacks and S3's spread alike)
+      battle.fx('aoe', { x: c, y: r, radius: 1, id: unit.id, skill: 'headb2:highland', targets: foes.map((e) => e.id), k: 'headb2:highland' });
       if (!foes.length) return;
       const amount = atk * num(t0['attack@splash_atk_scale']) * (s3 ? num(b3.splash_atk_scale_bonus, 1) : 1) * hamx(foes.length);
       for (const e of foes) {
@@ -195,7 +197,9 @@ export default {
       }
       const around = battle.foesInRadius(cx, cy, HAMMER_SPLASH, true).filter((e) => e !== main && !e.isFlying);
       const atk = unit.s.atk, scale = num(b3.atk_scale, 1) * hamx((main ? 1 : 0) + around.length);
-      battle.fx('aoe', { x: cx, y: cy, radius: HAMMER_SPLASH, id: unit.id, skill: 'headb2:hammer', spell: k - 1 });
+      // `k` (2026-11-04, maintainer report: no impact on S3): each hammer is one spell of skchr_headb2_3 — its ON bank, by spell
+      // count from 0 (`.0`–`.4`), once per hammer, enemies or none. S3 makes no normal attack, so the mode's cues never run
+      battle.fx('aoe', { x: cx, y: cy, radius: HAMMER_SPLASH, id: unit.id, skill: 'headb2:hammer', spell: k - 1, k: `headb2:s3hit${k - 1}` });
       if (main && main.alive) battle.dealDamage(unit, main, { amount: atk * scale, type: 'phys', isSkill: true, tags: ['skill', HAMMER_TAG] });
       for (const e of around) {
         if (!e.alive) continue;

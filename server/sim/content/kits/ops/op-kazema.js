@@ -23,8 +23,11 @@ export default {
     const tb = traitBb(chess);
     const tokId = chess?.skill?.overrideTokenKey ?? (chess?.tokens ?? []).find((x) => /shadow|doll/.test(String(x))) ?? 'token_10022_kazema_shadow';
     const ds = num(t.damage_scale);
-    const origami = (/** @type {Battle} */ battle, /** @type {Unit} */ src, /** @type {number} */ atk) => {
-      battle.fx('aoe', { x: src.x, y: src.y, radius: 1.5, id: src.id, skill: 'origami' });
+    // `k` (2026-11-03, docs/rules/audio.md 「키트가 사건에 싣는 소리 키」): the talent ability Talents/1 (ActiveBuffAbility
+    // kazema_standin[damage]) of the summoned <替身> (its AppearTalent) or of her stand-in state [추정·엔진: kazema_switchend's
+    // OnRallyPointLikeReborn at the end of kazema[switch2stand] is the moment; how a plain Talent casts from it was not followed]
+    const origami = (/** @type {Battle} */ battle, /** @type {Unit} */ src, /** @type {number} */ atk, /** @type {string | null} */ k) => {
+      battle.fx('aoe', { x: src.x, y: src.y, radius: 1.5, id: src.id, skill: 'origami', ...(k ? { k } : null) });
       if (!(ds > 0)) return;
       for (const e of battle.enemies) {
         if (!e.alive || e.hidden || e.isFlying || e.s.flags.untargetable || cheb(src, e) > 1) continue;
@@ -48,7 +51,7 @@ export default {
             if (!doll) return;
             unit.mem.doll = doll;
             battle.fx('summon', { x: doll.x, y: doll.y, id: doll.id, token: tokId });
-            origami(battle, doll, doll.s.atk);
+            origami(battle, doll, doll.s.atk, doll.defId === 'token_10022_kazema_shadow' ? 'kazema:t1token' : null);
           },
           onEnd({ battle, unit }) {
             const d = unit.mem.doll;
@@ -77,7 +80,7 @@ export default {
             if (ts && Number.isFinite(ts.def)) mods.defFlat = ts.def - unit.base.def;
             if (bonus > 0) mods.atkPct = bonus;
             battle.addBuff(unit, { key: 'kazema:doll', mods, tags: ['trait'] });
-            origami(battle, unit, unit.s.atk);
+            origami(battle, unit, unit.s.atk, 'kazema:t1');
           } else if (!sub && unit.mem.kzSub) {
             unit.mem.kzSub = false;
             battle.removeBuff(unit, 'kazema:doll');

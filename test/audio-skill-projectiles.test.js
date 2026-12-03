@@ -72,14 +72,10 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     const units = new Map([[1, { def: 'char_4013_kjera', skillIndex: 1 }], [2, { def: 'char_1038_whitw2', skillIndex: 2 }],
       [3, { def: 'char_1039_thorn2', skillIndex: 2 }], [4, { def: 'char_1041_angel2', skillIndex: 2 }]]);
     const of = (id) => units.get(id);
-    assert.equal(kitHitKey('drone', { id: 1, i: 0 }, of), 'kjera:s2');
-    assert.equal(kitHitKey('drone', { id: 1, i: 1 }, of), null, 'Funnel_1 has no bank');
-    assert.equal(kitHitKey('drone', { id: 2, lock: 1 }, of), 'whitw2:s3lock');
-    assert.equal(kitHitKey('drone', { id: 2 }, of), 'whitw2:s3', 'a roaming wolf: its cruise projectile');
-    assert.equal(kitHitKey('droneLock', { id: 9, src: 2 }, of), 'whitw2:mark');
-    assert.equal(kitHitKey('zone', { id: 3, thrown: 1 }, of), null, '引星棘刺\'s thrown unit: its event carries `k` thorn2:s3');
-    assert.equal(kitHitKey('airstrike', { id: 4, tgt: 9 }, of), 'angel2:t1');
-    assert.equal(kitHitKey('airstrike', { id: 4, signal: 'fireToToken' }, of), null, 'S3');
+    // (the drones', the wolves' and the bombing's keys ride on the kits' events: docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
+    for (const [fx, ex] of [['drone', { id: 1, i: 0 }], ['drone', { id: 2, lock: 1 }], ['droneLock', { id: 9, src: 2 }], ['zone', { id: 3, thrown: 1 }], ['airstrike', { id: 4, tgt: 9 }]]) {
+      assert.equal(kitHitKey(fx, ex, of), null, `${fx}: its event carries its \`k\``);
+    }
     assert.equal(signalAttackKey({ def: 'char_1035_wisdel', skillOn: true, skillIndex: 2 }, 's', false), 'wisdel:s3mark');
     assert.equal(signalAttackKey({ def: 'char_1035_wisdel', skillOn: true, skillIndex: 1 }, 's', false), null);
     assert.equal(strikeImpactKey({ def: 'char_4054_malist', skillOn: true, skillIndex: 1 }, 1), 'malist:s2');
@@ -100,7 +96,7 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     field(a, 'char_4013_kjera', 1);
     a.handleBattleEvents([['skill', 1, 1]]);
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'drone', 0, 0, { id: 1, i: 0 }], ['fx', 'drone', 0, 0, { id: 1, i: 1 }]]);
+    a.handleBattleEvents([['fx', 'drone', 0, 0, { id: 1, i: 0, k: 'kjera:s2' }], ['fx', 'drone', 0, 0, { id: 1, i: 1 }]]);
     assert.deepEqual(a.played.map((p) => [p.f, p.delay]), [['p_imp_funnel_h.mp3', null], ['p_imp_funnel_end_h.mp3', 0.6]]);
     const b = manager();
     field(b, 'char_4013_kjera', 1);
@@ -402,16 +398,18 @@ describe('丰川祥子 note births', () => {
   const ON = 'p_atk_mjckyrdnt_h.mp3', TALENT = 'p_atk_mjckyrdnt.mp3', ORGAN = 'p_atk_mjckyrdnt_p.mp3', S3 = 'p_atk_mjckyrdnt_r.mp3', S3START = 'p_atk_mjckyrdslnt.mp3';
   const count = (fs, f) => fs.filter((x) => x === f).length;
 
-  test('the keys', () => {
+  test('the keys', async () => {
     for (const [k, n, f] of [['oblvns:talentBorn', 'talent', TALENT], ['oblvns:pianoBorn', 's2_t', S3], ['oblvns:organBorn', 's2_slow_t', ORGAN], ['oblvns:s3Born', 's3_phy', S3], ['oblvns:s3mBorn', 's3_mag', ORGAN]]) {
       assert.equal(KIT_HIT_BANKS[k], `battle.ON_PROJECTILE_BORN.projectile_chr_oblvns_${n}`, k);
       assert.equal(file(manifest.audio.sfx.kit[k]), f, `manifest ${k}`);
     }
-    const of = () => ({ def: 'char_4182_oblvns' });
-    assert.equal(kitHitKey('oblvnsNote', { e: 'born', m: 's3m', id: 1 }, of), 'oblvns:s3mBorn', 'S3\'s organ notes, attack or not');
-    assert.equal(kitHitKey('oblvnsNote', { e: 'born', m: 'organ', b: 1, id: 1 }, of), 'oblvns:organBorn', 'a 持续攻击 note');
-    for (const m of ['base', 'piano', 'organ', 's3', 's1']) assert.equal(kitHitKey('oblvnsNote', { e: 'born', m, id: 1 }, of), null, `an attack's ${m} note: its attack cue`);
-    assert.equal(kitHitKey('oblvnsNote', { e: 'born', m: 's1', b: 1, id: 1 }, of), null, 'no BORN bank');
+    // the kit puts the key on its 'oblvnsNote' event (`k`, docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
+    const { noteSound } = await import('../server/sim/content/kits/ops/op-oblvns.js');
+    assert.equal(noteSound({ mode: 's3m' }, 'born')?.k, 'oblvns:s3mBorn', 'S3\'s organ notes, attack or not');
+    assert.equal(noteSound({ mode: 'organ', blank: true }, 'born')?.k, 'oblvns:organBorn', 'a 持续攻击 note');
+    for (const mode of ['base', 'piano', 'organ', 's3', 's1']) assert.equal(noteSound({ mode }, 'born'), null, `an attack's ${mode} note: its attack cue`);
+    assert.equal(noteSound({ mode: 's1', blank: true }, 'born'), null, 'no BORN bank');
+    assert.equal(noteSound({ mode: 'piano' }, 'hit')?.k, 'oblvns:piano', 'a hit: its projectile\'s HIT');
   });
 
   /** Her battle (skill `skillIndex`): per tick the note births and the files played; `cast` casts it, `clear` kills the dummies. */

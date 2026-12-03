@@ -144,6 +144,9 @@ export default withDefaults({
             const r = sk === 2 ? num(bb.outside_radius, 2) : num(t0.range_radius, 1.15), spd = sk === 2 ? num(bb.dynamic_spd, 0.9) : num(t0.dynamic_spd, 30);
             battle.fx('motes', { x: unit.x, y: unit.y, id: unit.id, n, cap, sk, r, spd });
           };
+          // `k` of a mote reaching an operator (an enemy under S2): its projectile's HIT — the running skill's (2026-11-03,
+          // docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
+          const moteHitKey = () => `cetsyr:hit${skillActive(unit) ? (S1 ? 1 : S2 ? 2 : S3 ? 3 : '') : ''}`;
           // a (re)deployed 魔王 starts with every mote there (its talent attaches anew)
           battle.on('deploy', (c) => { if (c.unit === unit) { unit.mem.motes = new Array(baseCnt).fill(-Infinity); unit.mem.motesShown = null; } }, { owner: unit });
           const moteTick = () => {
@@ -158,7 +161,7 @@ export default withDefaults({
                 hitAt.set(e.id, battle.time + MOTE_GAP);
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 2.2), type: 'true', isSkill: true, tags: ['skill', 'mote'] });
                 if (e.alive) battle.applyStatus(e, 'bind', { duration: num(bb.unmoveable_duration, 3), source: unit });
-                battle.fx('mote', { x: e.x, y: e.y, id: e.id, src: unit.id });
+                battle.fx('mote', { x: e.x, y: e.y, id: e.id, src: unit.id, k: moteHitKey() });
               }
               return;
             }
@@ -182,7 +185,7 @@ export default withDefaults({
               if (!hit) continue;
               battle.addBuff(hit, { key, duration: num(t0.talent_duration, 6), visible: true, source: unit });
               if (!keep) motes[k] = battle.time + cooldown();
-              battle.fx('mote', { x: hit.x, y: hit.y, id: hit.id, src: unit.id });
+              battle.fx('mote', { x: hit.x, y: hit.y, id: hit.id, src: unit.id, k: moteHitKey() });
             }
           };
           whileDeployed(battle, unit, 0.25, () => { announce(); moteTick(); announce(); });

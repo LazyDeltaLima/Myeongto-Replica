@@ -23,7 +23,8 @@ export default {
             if (!(sc > 0)) return;
             for (const a of alliesInGridOf(battle, unit)) {
               if (a === unit || a.kind !== 'op') continue;
-              battle.fx('sonic', { x: a.x, y: a.y, radius: rad, id: unit.id });
+              // `k` (2026-10-22): akkord_s_2[aoe_damage] PlayAudio akkord_aoe_audio at that operator, enemies caught or not
+              battle.fx('sonic', { x: a.x, y: a.y, radius: rad, id: unit.id, k: 'akkord:s2' });
               for (const e of battle.foesInRadius(a.x, a.y, rad)) {
                 if (!e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: unit.s.atk * sc, type: 'arts', isSkill: true, isSplash: true, tags: ['sonic'] });
               }

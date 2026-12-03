@@ -192,7 +192,8 @@ function angel2(bb, chess, def) {
           if (!live(unit) || (k > 0 && !t.alive)) return;
           const x = t.x, y = t.y;
           battle.after(BOMB_DELAY, () => {
-            battle.fx('airstrike', { x, y, id: unit.id, r: BOMB_RADIUS, tgt: t.id });
+            // `k` (2026-10-29): the bombing landing — projectile_chr_angel2_t1 REACH (S3's fire-to-token strike has none)
+            battle.fx('airstrike', { x, y, id: unit.id, r: BOMB_RADIUS, tgt: t.id, k: 'angel2:t1' });
             for (const e of battle.foesInRadius(x, y, BOMB_RADIUS, true)) { // splash around the target: 中点判定
               if (e.alive && !e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: r.amount, type: 'phys', isSkill: true, isSplash: true, tags: ['talent', 'airstrike'] });
             }

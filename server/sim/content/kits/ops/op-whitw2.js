@@ -116,7 +116,8 @@ function whitw2(bb, chess, def) {
       const t = pickTarget(battle, unit, d, ok);
       if (!t) { circle(d, dt); return; }
       d.t = t; d.phase = 'chase'; d.v = WHITW2_CHASE.v0; d.orbit = null;
-      battle.fx('droneLock', { x: t.x, y: t.y, id: t.id, src: unit.id }); // PRTS: the red wolf-eye mark over the target
+      // PRTS: the red wolf-eye mark over the target; its sound (`k`, 2026-10-29) whitw2_find_target_mark's show effect
+      battle.fx('droneLock', { x: t.x, y: t.y, id: t.id, src: unit.id, k: 'whitw2:mark' });
     }
     const t = /** @type {Unit} */ (d.t);   // (a drone without one returned above)
     if (d.phase === 'chase') {
@@ -137,8 +138,8 @@ function whitw2(bb, chess, def) {
     d.ramp = d.rampId === t.id ? Math.min(f.max, d.ramp + f.delta) : f.init;
     d.rampId = t.id;
     // `lock`: a strike of a locked drone (the client's attached projectile …_funnel_s3_<n>_attach; the 1 s pulse of a
-    // drone still roaming below is its cruise projectile)
-    battle.fx('drone', { x: d.x, y: d.y, id: unit.id, lock: 1 });
+    // drone still roaming below is its cruise projectile) — `k` the attached projectile's HIT (2026-10-29)
+    battle.fx('drone', { x: d.x, y: d.y, id: unit.id, lock: 1, k: 'whitw2:s3lock' });
     battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * d.ramp, type: 'arts', tags: ['droneAttack'] });
   };
 
@@ -244,7 +245,7 @@ function whitw2(bb, chess, def) {
               if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * dmgScale, type: 'arts', isSkill: true, tags: ['skill', 'drone', 'dot'] });
             }
             // (a drone on its target already pulses with each of its attacks)
-            for (const d of D) if (d.phase !== 'lock') battle.fx('drone', { x: d.x, y: d.y, id: unit.id });
+            for (const d of D) if (d.phase !== 'lock') battle.fx('drone', { x: d.x, y: d.y, id: unit.id, k: 'whitw2:s3' }); // its cruise projectile's HIT
           }
         },
         onEnd({ unit }) { unit.mem.drones = null; },

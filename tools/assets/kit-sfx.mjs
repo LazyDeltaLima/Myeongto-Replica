@@ -43,7 +43,7 @@ export const KIT_HIT_BANKS = Object.freeze({
   'oblvns:organ': 'battle.ON_PROJECTILE_HIT.projectile_chr_oblvns_s2_slow',
   'oblvns:s3': 'battle.ON_PROJECTILE_HIT.projectile_chr_oblvns_s3_phy',
   'oblvns:s3m': 'battle.ON_PROJECTILE_HIT.projectile_chr_oblvns_s3_mag',
-  // 2026-11-28: a note's birth where its projectile has a BORN bank (audio.js kitHitKey 'oblvnsNote' born) — S3's organ notes
+  // 2026-11-28: a note's birth where its projectile has a BORN bank (the kit's 'oblvnsNote' born `k`, op-oblvns.js noteSound) — S3's organ notes
   // (ExtraAttackMagic), and a 持续攻击 note of the attack group's RangedAlways child by her mode: Default, S2's piano (S2_Atk)
   // and organ (S2_AttackSpeed), S3
   'oblvns:s3mBorn': 'battle.ON_PROJECTILE_BORN.projectile_chr_oblvns_s3_mag',

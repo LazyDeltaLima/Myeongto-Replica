@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { AudioManager, kitHitKey } from '../public/js/audio.js';
+import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { field, cast } from './helpers/seasonPieces.js';
 import { readData, onBattleClock, sweepBattle } from './helpers/audio-sweep.js';
 
@@ -130,14 +131,31 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
   test('미틈\'s and 로베르타\'s device moments reach their keys', () => {
     const units = new Map([[1, { def: 'char_4147_mitm' }], [2, { def: 'token_10037_mitm_trshrb' }], [3, { def: 'token_10018_robrta_mach' }], [4, { def: 'char_4228_closur' }], [5, { def: 'token_10066_closur_ourbase' }]]);
     const of = (id) => units.get(id);
-    assert.equal(kitHitKey('aoe', { id: 1, skill: 'mitm:s1' }, of), 'mitm:s1');
-    assert.equal(kitHitKey('mitmSkill', { id: 2 }, of), 'mitm:s2');
-    assert.equal(kitHitKey('mitmReborn', { id: 2 }, of), 'mitm:reborn');
-    assert.equal(kitHitKey('machRun', { id: 3, form: 'running' }, of), 'robrta:run');
-    assert.equal(kitHitKey('machRun', { id: 3, form: 'rest' }, of), null, 'at rest: its running buff is off');
-    assert.equal(kitHitKey('shield', { id: 9, src: 4 }, of), 'closur:s1block');
-    assert.equal(kitHitKey('disappear', { id: 5 }, of), 'closur:fakedeath');
-    assert.equal(kitHitKey('disappear', { id: 2 }, of), null, '미틈\'s car has no bank for it (trshrb_t_1[fakedeath])');
+    // their keys ride on the kits' events (`k`: test/content/op_mitm.test.js, op_robrta.test.js, op_closur.test.js see them)
+    for (const [fx, ex] of [['aoe', { id: 1, skill: 'mitm:s1' }], ['mitmSkill', { id: 2 }], ['mitmReborn', { id: 2 }], ['machRun', { id: 3, form: 'running' }],
+      ['shield', { id: 9, src: 4 }], ['disappear', { id: 5 }]]) assert.equal(kitHitKey(fx, ex, of), null, fx);
+    for (const k of ['mitm:s1', 'mitm:s2', 'mitm:reborn', 'robrta:run', 'closur:s1block', 'closur:fakedeath']) assert.ok(KIT_HIT_BANKS[k], k);
+  });
+
+  // docs/rules/audio.md 「키트가 사건에 싣는 소리 키」: the kits put these keys on their events (`k`) in a real battle — audio.js no
+  // longer picks them by charId and skill
+  test('the kits\' events carry their sound keys in a battle', () => {
+    // [piece, the event kind, its key]; 리프레사·怒潮凛冬·遥·铁钳号·魔王·丰川祥子·澄闪: the battles above
+    // and test/audio-diy-pick-sounds.test.js, test/audio-skill-projectiles.test.js hear theirs; 미틈·로베르타·可露希尔·뮤엘시스: test/content
+    const cases = [
+      ['chess_char_2_10_a', 'drone', 'rockr:funnel'], ['chess_char_3_20_a', 'drone', 'kjera:s2'], ['chess_char_6_18_a', 'droneLock', 'whitw2:mark'],
+      ['chess_char_6_18_a', 'drone', 'whitw2:s3lock'], ['chess_char_6_18_a', 'drone', 'whitw2:s3'], ['chess_char_6_13_a', 'airstrike', 'angel2:t1'],
+      ['chess_char_5_14_a', 'aoe', 'svash2:s2'], ['chess_char_2_11_a', 'aoe', 'kazema:t1token'],
+    ];
+    // (菲莱 S2 needs an attacker, 歌蕾蒂娅 S3 and 协律 S2 a board these dummies do not make: test/render/kit-event-fx.test.js reads their kits)
+    const missed = [];
+    for (const [piece, kind, key] of cases) {
+      const { h, castOnce } = sweepBattle({ label: piece, unit: { uid: 1, chessId: piece, row: 10, col: 5 } }, manifest);
+      let seen = false;
+      for (let i = 0; i < 30 * 20 && !seen; i++) { castOnce(); h.step(); seen = h.eventsOf('fx').some((x) => x[1] === kind && x[4]?.k === key); }
+      if (!seen) missed.push(`${piece} ${kind} ${key}`);
+    }
+    assert.deepEqual(missed, []);
   });
 
   test('로베르타 S2: its end clip\'s ATTACK_FINISH once, not when she falls', () => {

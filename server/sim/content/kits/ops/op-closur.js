@@ -221,7 +221,7 @@ export default {
             const seq = (t.mem.closurTacSeq ?? 0) + 1;
             t.mem.closurTacSeq = seq;
             t.mem.closurTac = { seq, until: battle.time + refresh };
-            battle.fx('disappear', { x: t.x, y: t.y, id: t.id });
+            battle.fx('disappear', { x: t.x, y: t.y, id: t.id, k: 'closur:fakedeath' }); // `k`: into its 战术点形态 (2026-11-07)
             const back = () => {
               const tp = t.mem.closurTac;
               if (!tp || tp.seq !== seq || battle.finished || t.alive || t.removed) return;
@@ -257,7 +257,7 @@ export default {
             const layers = Math.max(1, Math.floor(num(b1.shield_cnt, 1)));
             for (const a of reinfOf(battle, unit)) {
               battle.addBuff(a, { key: `${SHIELD_KEY}:${unit.id}`, shieldHits: layers, source: unit, tags: ['skill'] });
-              battle.fx('shield', { x: a.x, y: a.y, id: a.id, src: unit.id });
+              battle.fx('shield', { x: a.x, y: a.y, id: a.id, src: unit.id, k: 'closur:s1block' }); // `k`: S1's shield on a 援军 (2026-11-07)
             }
           },
           onTick({ battle, unit, dt }) { dpTick(battle, unit, dt); },

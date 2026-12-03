@@ -147,10 +147,11 @@ describe('buff / custom-trigger hit sounds wired 2026-10-22 (刺玫, 洛洛, 协
     const a = manager();
     field(a, [[1, 'char_494_vendla'], [2, 'char_4051_akkord'], [3, 'char_4040_rockr'], [4, 'char_4040_rockr'], [9, 'enemy_1007_slime_2', 'enemy']]);
     assert.deepEqual(heard(a, [fxEvent('counter', { x: 0, y: 0, id: 1 })]), ['p_imp_brmblhldmg.mp3']);
-    assert.deepEqual(heard(a, [fxEvent('sonic', { x: 0, y: 0, radius: 0.9, id: 2 })]), ['p_imp_mlysndvbm.mp3']);
-    assert.deepEqual(heard(a, [fxEvent('drone', { x: 0, y: 0, id: 3 })]), ['p_atk_elecwandfunnel_n.mp3']);
+    // (their keys ride on the kits' events: docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
+    assert.deepEqual(heard(a, [fxEvent('sonic', { x: 0, y: 0, radius: 0.9, id: 2, k: 'akkord:s2' })]), ['p_imp_mlysndvbm.mp3']);
+    assert.deepEqual(heard(a, [fxEvent('drone', { x: 0, y: 0, id: 3, k: 'rockr:funnel' })]), ['p_atk_elecwandfunnel_n.mp3']);
     heard(a, [fxEvent('overload', { x: 0, y: 0, id: 4 })]);
-    assert.deepEqual(heard(a, [fxEvent('drone', { x: 0, y: 0, id: 4 })]), ['p_atk_elecwandfunnel_h.mp3']);
+    assert.deepEqual(heard(a, [fxEvent('drone', { x: 0, y: 0, id: 4, k: 'rockr:funnelo' })]), ['p_atk_elecwandfunnel_h.mp3']);
     assert.equal(signalFxKey('counter', { id: 5 }, () => ({ def: 'char_4013_rmixer' })), null, 'another kit\'s counter');
   });
 

@@ -410,7 +410,16 @@ test('the kits send what the rules read', () => {
   assert.match(src('op-billro.js'), /battle\.fx\('shell', \{[^}]*charged: /);
   assert.match(src('op-billro.js'), /battle\.fx\('devour', \{[^}]*charged: /);
   assert.match(src('op-titi.js'), /battle\.fx\('wake', \{[^}]*, to \}\);\s*sleepOthers\(e, to\)/);
-  assert.match(src('op-angel2.js'), /battle\.fx\('airstrike', \{ x, y, id: unit\.id, r: BOMB_RADIUS, tgt: t\.id \}\)/);
+  assert.match(src('op-angel2.js'), /battle\.fx\('airstrike', \{ x, y, id: unit\.id, r: BOMB_RADIUS, tgt: t\.id, k: 'angel2:t1' \}\)/);
+  // their sound keys (`k`, docs/rules/audio.md 「키트가 사건에 싣는 소리 키」; the others: test/audio-cue-links.test.js in a battle)
+  assert.match(src('op-philae.js'), /fx\(battle, 'aoe', unit, \{[^}]*skill: 'philae_2', n, k: 'philae:aoe' \}\)/);
+  assert.match(src('op-akkord.js'), /battle\.fx\('sonic', \{ x: a\.x, y: a\.y, radius: rad, id: unit\.id, k: 'akkord:s2' \}\)/);
+  assert.match(src('op-closur.js'), /battle\.fx\('disappear', \{ x: t\.x, y: t\.y, id: t\.id, k: 'closur:fakedeath' \}\)/);
+  assert.match(src('op-closur.js'), /battle\.fx\('shield', \{ x: a\.x, y: a\.y, id: a\.id, src: unit\.id, k: 'closur:s1block' \}\)/);
+  assert.equal([...src('op-mlyss.js').matchAll(/battle\.fx\('manifoldUp', \{[^}]*k: 'mlyss:reborn' \}\)/g)].length, 2, '流形 born / back');
+  assert.match(src('op-mlyss.js'), /battle\.fx\('manifoldDown', \{[^}]*k: 'mlyss:fakedeath' \}\)/);
+  assert.match(src('op-mitm.js'), /battle\.fx\('aoe', \{[^}]*skill: 'mitm:s1', k: 'mitm:s1' \}\)/);
+  assert.match(src('op-robrta.js'), /battle\.fx\('machRun', \{ x: m\.x, y: m\.y, id: m\.id, form, \.\.\.\(on \? \{ k: 'robrta:run' \} : null\) \}\)/);
   assert.match(src('op-lumen.js'), /battle\.fx\('healField', \{ x: target\.x, y: target\.y, id: unit\.id, tgt: target\.id, t: life \}\)/);
   assert.match(src('op-mlyss.js'), /battle\.fx\('copy', \{[^}]*mode: [^}]*by: unit\.id \}\)/);
   for (const ev of ['split', 'refresh', 'pulse']) assert.match(src('op-mlyss.js'), new RegExp(`battle\\.fx\\('${ev}', \\{[^}]*id: [^}]*by: unit\\.id \\}\\)`));
@@ -772,7 +781,7 @@ test('引星棘刺 S3 (2026-11-19): the area\'s line (Thorn2S3Renderer thorn2_sk
 test('歌蕾蒂娅 S3: glady_s3[effect]\'s glady_skill_03_buff on the target the kit binds (`tgt`), for the skill', { skip: !LOCAL_ROWS && 'the key\'s row is a client-only row' }, () => {
   const plan = kitOfficialPlan('tornado', { id: 1, tgt: 2 }, 'glady', { skill: 2, plays: PLAYS });
   assert.deepEqual(plan.play, [{ n: 'glady_skill_03_buff', on: 'tgt', life: 'skill' }]);
-  assert.match(readFileSync(path.join(KITS, 'ops/op-glady.js'), 'utf8'), /battle\.fx\('tornado', \{ x: T\.x, y: T\.y, id: unit\.id, tgt: t\.alive \? t\.id : null,/);
+  assert.match(readFileSync(path.join(KITS, 'ops/op-glady.js'), 'utf8'), /battle\.fx\('tornado', \{ x: T\.x, y: T\.y, id: unit\.id, tgt: t\.alive \? t\.id : null, r: R, duration: left, k: 'glady:s3' \}/);
 });
 
 test('纯烬艾雅法拉 S2: the barrier\'s range effect follows what it can still absorb and ends when it is spent', () => {

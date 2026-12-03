@@ -264,7 +264,6 @@ describe('薄绿 S2: ON_ABILITY_ATTACK_FINISH as the skill ends', () => {
     assert.equal(file(manifest.audio.sfx.kit['mint:s2end']), 'p_skill_magend.mp3');
     const unitOf = (id) => (id === 7 ? { def: 'char_388_mint' } : { def: 'char_1045_svash2' });
     assert.equal(kitHitKey('aoe', { id: 7, skill: 'mint_2', radius: 2 }, unitOf), null);
-    assert.equal(kitHitKey('aoe', { id: 8, skill: 'svash2' }, unitOf), 'svash2:s2');
   });
 
   test('the manager: her S2 \'skill\' off sounds it, not her S1, not when she falls in that batch', () => {
@@ -284,8 +283,7 @@ describe('薄绿 S2: ON_ABILITY_ATTACK_FINISH as the skill ends', () => {
   test('歌蕾蒂娅 S3: the tornado forming (kit fx \'tornado\') sounds its Chant\'s ON, skchr_glady_3.2', () => {
     assert.equal(KIT_HIT_BANKS['glady:s3'], 'battle.ON_ABILITY_ON.skchr_glady_3.2');
     assert.equal(file(manifest.audio.sfx.kit['glady:s3']), 'p_skill_seasummon.mp3');
-    assert.equal(kitHitKey('tornado', { id: 7, tgt: 2 }, () => ({ def: 'char_474_glady' })), 'glady:s3');
-    assert.equal(kitHitKey('tornado', { id: 7 }, () => ({ def: 'char_1028_texas2' })), null);
+    assert.equal(kitHitKey('tornado', { id: 7, tgt: 2 }, () => ({ def: 'char_474_glady' })), null, 'the kit\'s event carries its key (`k`)');
   });
 });
 

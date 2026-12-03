@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  AudioManager, kitHitKey, signalFxKey, cetsyrMoteKey, motesBack, aoeHitKey, strikeAfterKey, mlyssS3Range,
+  AudioManager, kitHitKey, signalFxKey, cetsyrMoteReadyKey, motesBack, aoeHitKey, strikeAfterKey, mlyssS3Range,
 } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
@@ -60,32 +60,24 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
 
   test('魔王\'s 微尘: the running skill\'s projectile, a return only within one cap and look', () => {
     const u = (o) => ({ def: CETSYR, ...o });
-    assert.equal(cetsyrMoteKey(u({ skillOn: false, skillIndex: 2 }), 'hit'), 'cetsyr:hit');
-    assert.equal(cetsyrMoteKey(u({ skillOn: true, skillIndex: 0 }), 'hit'), 'cetsyr:hit1');
-    assert.equal(cetsyrMoteKey(u({ skillOn: true, skillIndex: 1 }), 'ready'), 'cetsyr:ready2');
-    assert.equal(cetsyrMoteKey(u({ skillOn: true, skillIndex: 2 }), 'hit'), 'cetsyr:hit3');
-    assert.equal(cetsyrMoteKey(u({ skillOn: true, skillIndex: 2 }), 'ready'), null, 'S3\'s never leave');
-    assert.equal(cetsyrMoteKey({ def: 'char_x' }, 'hit'), null);
+    assert.equal(cetsyrMoteReadyKey(u({ skillOn: false, skillIndex: 2 })), 'cetsyr:ready');
+    assert.equal(cetsyrMoteReadyKey(u({ skillOn: true, skillIndex: 1 })), 'cetsyr:ready2');
+    assert.equal(cetsyrMoteReadyKey(u({ skillOn: true, skillIndex: 2 })), null, 'S3\'s never leave');
+    assert.equal(cetsyrMoteReadyKey({ def: 'char_x' }), null);
     const me = u({});
     const seq = [[3, 3, 0], [1, 3, 0], [2, 3, 0], [3, 3, 0], [6, 6, 2], [4, 6, 2], [6, 6, 2], [3, 3, 0]].map(([n, cap, sk]) => motesBack(me, { n, cap, sk }));
     assert.deepEqual(seq, [0, 0, 1, 1, 0, 0, 2, 0]);
     const hero = { def: CETSYR, skillOn: false };
-    assert.equal(kitHitKey('mote', { id: 5, src: 1 }, (id) => (id === 1 ? hero : { def: 'char_y' })), 'cetsyr:hit');
-    assert.equal(kitHitKey('mote', { id: 1, src: 1 }, () => hero), null, 'S1\'s own cue at her');
+    assert.equal(kitHitKey('mote', { id: 5, src: 1 }, (id) => (id === 1 ? hero : { def: 'char_y' })), null, 'a mote reaching a unit: the kit\'s `k`');
   });
 
   test('the blasts\' enemies, 风丸, 维什戴尔, 蕾缪安, 缪尔赛思 (pure)', () => {
     const units = { 1: { def: 'char_4148_philae' }, 2: { def: 'char_1045_svash2' }, 3: { def: 'char_102_texas' }, 4: { def: 'char_4016_kazema' }, 5: { def: 'token_10022_kazema_shadow' } };
     const of = (id) => units[id];
-    assert.equal(kitHitKey('aoe', { id: 1, skill: 'philae_2', n: 2 }, of), 'philae:aoe');
     assert.equal(aoeHitKey({ id: 1, skill: 'philae_2', n: 2 }, of), 'philae:aoehit');
     assert.equal(aoeHitKey({ id: 1, skill: 'philae_2', n: 0 }, of), null);
-    assert.equal(kitHitKey('aoe', { id: 2, skill: 'svash2', n: 3 }, of), 'svash2:s2', 'his own slash');
     assert.equal(aoeHitKey({ id: 2, skill: 'svash2', n: 3 }, of), null, 'its hits are its ability\'s HIT');
-    assert.equal(kitHitKey('aoe', { id: 3, skill: 'svash2', n: 3 }, of), 'svash2:range', 'a redeployed operator\'s');
     assert.equal(aoeHitKey({ id: 3, skill: 'svash2', n: 3 }, of), 'svash2:s2redhit');
-    assert.equal(kitHitKey('aoe', { id: 4, skill: 'origami' }, of), 'kazema:t1');
-    assert.equal(kitHitKey('aoe', { id: 5, skill: 'origami' }, of), 'kazema:t1token');
     assert.equal(signalFxKey('wisdelOverload', { id: 9, form: 'overload' }, () => ({ def: 'char_1035_wisdel' })), 'wisdel:s2ovs');
     const lem = (skillOn, skillIndex) => strikeAfterKey({ def: 'char_4193_lemuen', skillOn, skillIndex })?.key ?? null;
     assert.deepEqual([lem(false, 2), lem(true, 1), lem(true, 2)], ['lemuen:atkend', 'lemuen:atkend', null]);
@@ -107,7 +99,7 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
       { id: 20, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' },
     ]);
     const heard = (ev) => { a.played.length = 0; a.handleBattleEvents(ev); return [...a.played]; };
-    const ph = heard([['fx', 'aoe', 0, 0, { id: 1, skill: 'philae_2', n: 5 }]]);
+    const ph = heard([['fx', 'aoe', 0, 0, { id: 1, skill: 'philae_2', n: 5, k: 'philae:aoe' }]]);
     assert.deepEqual(ph.filter((f) => f.startsWith('p_imp_hrnshld_h')).length, 2, 'each enemy, at most the bank\'s 2');
     assert.ok(ph.includes('p_atk_hrnshld_h.mp3'));
     assert.deepEqual(heard([['fx', 'wake', 0, 0, { id: 20, scale: 1, to: [21] }]]).filter((f) => f.startsWith('p_imp_sdycrtlslnk')).length, 1);

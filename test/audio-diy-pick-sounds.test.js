@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey, kitKeys, signalFxKey } from '../public/js/audio.js';
+import { AudioManager, kitKeys, signalFxKey } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { skillModes, loadCharModes, loadCharAudio, tokenSkillModes, soundSet } from '../tools/assets/skill-mode-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
@@ -70,8 +70,6 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
     assert.equal(signalFxKey('levitate', { id: 20, src: 1 }, of), 'haruka:lev');
     assert.equal(signalFxKey('levitate', { id: 20, src: 2 }, of), null, 'another operator\'s levitation');
     assert.equal(signalFxKey('levitate', { id: 20 }, of), null);
-    assert.equal(kitHitKey('aoe', { id: 1, skill: 'haruka:s2', n: 0 }, of), 'haruka:s2', 'with no enemy too');
-    assert.equal(kitHitKey('aoe', { id: 4, skill: 'ironmn:crab' }, of), 'ironmn:pile3hit');
     assert.equal(signalFxKey('mantraGate', { id: 3 }, of), 'mantra:t2');
     assert.equal(signalFxKey('mantraArc', { id: 3, target: 20 }, of), 'mantra:s3');
     assert.deepEqual(kitKeys('kitHit', { id: 3, k: 'mantra:s2el' }), ['mantra:s2el']);
@@ -89,12 +87,12 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
     assert.ok(heard([['fx', 'kitHit', 0, 0, { id: 5, src: 1, k: 'haruka:break', heal: 0 }]]).includes('p_imp_gfshblcrt.mp3'));
     assert.ok(heard([['fx', 'levitate', 0, 0, { id: 20, src: 1 }]]).includes('p_atk_gfshblcrtb.mp3'));
     assert.ok(heard([['fx', 'kitHit', 0, 0, { id: 1, k: 'haruka:float' }]]).includes('p_imp_gfshblcrtb_n.mp3'));
-    assert.ok(heard([['fx', 'aoe', 0, 0, { id: 1, skill: 'haruka:s2', n: 0 }]]).includes('p_imp_idgfshblm_h.mp3'));
+    assert.ok(heard([['fx', 'aoe', 0, 0, { id: 1, skill: 'haruka:s2', n: 0, k: 'haruka:s2' }]]).includes('p_imp_idgfshblm_h.mp3'));
     assert.ok(heard([['fx', 'mantraGate', 0, 0, { id: 3 }]]).includes('p_skill_mtlscn.mp3'));
     assert.ok(heard([['fx', 'mantraArc', 0, 0, { id: 3, target: 20 }]]).includes('p_imp_mtelrncpnth_s.mp3'));
     assert.ok(heard([['fx', 'kitHit', 0, 0, { id: 3, k: 'mantra:s1el' }]]).includes('p_imp_mtelrncpnth_d.mp3'));
     assert.ok(heard([['skill', 4, 1]]).includes('p_atk_prototype_n.mp3'), '铁钳号·原型机\'s skill');
-    assert.ok(heard([['fx', 'aoe', 0, 0, { id: 4, skill: 'ironmn:crab' }]]).includes('p_imp_prototype_n.mp3'));
+    assert.ok(heard([['fx', 'aoe', 0, 0, { id: 4, skill: 'ironmn:crab', k: 'ironmn:pile3hit' }]]).includes('p_imp_prototype_n.mp3'));
   });
 
   test('a battle: 铁钳号·原型机\'s skill and its projectile\'s landing', () => {
@@ -110,7 +108,7 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
     assert.ok(h.runUntil(() => c.skill.activations === 1, 1), 'it casts');
     h.run(1);
     assert.ok(h.eventsOf('skill').some((x) => x[1] === c.id && x[2]), 'its skill event');
-    assert.equal(h.eventsOf('fx').filter((x) => x[1] === 'aoe' && x[4]?.skill === 'ironmn:crab' && x[4].id === c.id).length, 1, 'one landing');
+    assert.equal(h.eventsOf('fx').filter((x) => x[1] === 'aoe' && x[4]?.skill === 'ironmn:crab' && x[4].id === c.id && x[4].k === 'ironmn:pile3hit').length, 1, 'one landing, its REACH sound on it');
   });
 
   test('a battle: 遥 S3\'s levitation ticks (one kitHit each), S2\'s extra damage on a heal with no enemy near', () => {
@@ -150,7 +148,7 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
       assert.ok(u.skill.activate('test'));
       h.run(3);
       const s2 = h.eventsOf('fx').filter((x) => x[1] === 'aoe' && x[4]?.skill === 'haruka:s2');
-      assert.ok(s2.length >= 1 && s2.every((x) => x[4].n === 0), `each heal, no enemy (${s2.length})`);
+      assert.ok(s2.length >= 1 && s2.every((x) => x[4].n === 0 && x[4].k === 'haruka:s2'), `each heal, no enemy, its sound on it (${s2.length})`);
     }
   });
 
@@ -469,10 +467,6 @@ describe('선발 贝洛内 / 维伊 / 怒潮凛冬 / Mon3tr: buff, custom-trigge
     assert.equal(signalFxKey('mysticStore', { id: 2, n: 1 }, of), 'veen:store');
     assert.equal(signalFxKey('mysticStore', { id: 2, n: 3, merged: 1 }, of), 'veen:merge');
     assert.equal(signalFxKey('mysticStore', { id: 5, n: 1 }, of), null, 'another 秘术师');
-    assert.equal(kitHitKey('aoe', { id: 3, skill: 'headb2:highland' }, of), 'headb2:highland');
-    assert.equal(kitHitKey('aoe', { id: 3, skill: 'headb2:hammer' }, of), null);
-    assert.equal(kitHitKey('aoe', { id: 3, skill: 'headb2:hammer', spell: 0 }, of), 'headb2:s3hit0');
-    assert.equal(kitHitKey('aoe', { id: 3, skill: 'headb2:hammer', spell: 4 }, of), 'headb2:s3hit4');
   });
 });
 

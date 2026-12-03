@@ -260,6 +260,7 @@ test('What the model is told: 전술 포인트, ReBorn, 잔해 and S2 each as a 
   h.b.kill(t, null);
   const tac = sent.find(([n, o]) => n === 'disappear' && o.id === t.id);
   assert.equal(tac?.[1].form, 'tac');
+  assert.equal(tac[1].k, undefined, 'its car has no bank for it (trshrb_t_1[fakedeath])');
   assert.equal(tac[1].src, u.id, 'her plan draws it');
   h.step(); h.step();
   const waste = sent.find(([n, o]) => n === 'summon' && o.waste);
@@ -268,11 +269,12 @@ test('What the model is told: 전술 포인트, ReBorn, 잔해 and S2 each as a 
   h.runUntil(() => t.alive, 20);
   const back = sent.find(([n, o]) => n === 'mitmReborn' && o.id === t.id);
   assert.equal(back?.[1].form, 'reborn');
+  assert.equal(back[1].k, 'mitm:reborn', 'trshrb_switch START (its `k`)');
   assert.ok(!sent.some(([n, o]) => n === 'summon' && o.id === t.id), 'the return is no new summon');
   u.skill.locked = false;
   cast(u);
   begun(h, u);   // (the skill starts after its begin clip: skills.js _beginCast)
-  assert.ok(sent.some(([n, o]) => n === 'mitmSkill' && o.id === t.id && o.form === 'skill'), 'S2');
+  assert.ok(sent.some(([n, o]) => n === 'mitmSkill' && o.id === t.id && o.form === 'skill' && o.k === 'mitm:s2'), 'S2, its state_change sound (`k`)');
   done(h);
   const k = withCar(B, 1);
   k.u.skill.locked = true;

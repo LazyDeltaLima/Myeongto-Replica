@@ -447,10 +447,18 @@
   塔露拉 장판·簇火, 克里斯汀 S2 착지(`kits/shared/tier1.js makeZone`의 `k`), 赤刃明霄陈 S2·T2, 维什戴尔 S2·폭탄·魂灵之影(ON → HIT),
   涤火杰西卡 S3, 蕾缪安 S2 저격·S3 표식·첫 포탄·착탄, 克莱门莎 S2·S3, 焰影苇草 S3, 冻河 S2·S3, 澄闪 T1 폭발, 凯尔希·思衡托 S3,
   本能的召唤 유인, 予愿安洁莉娜 S2·S3 — 예전 `audio.js kitHitKey`·`kitStartKey`의 charId 갈래(`kitStartKey`는 없어짐).
-- 남은 것(아직 `audio.js`가 charId·스킬 순번으로 고름): `kitHitKey`의 오퍼레이터 갈래(丰川祥子 음표, 드론, `aoe`의 스킬별 키 등),
-  `signalFxKey`, `aoeHitKey`, 사건 처리 안의 오퍼레이터별 줄, 표들(`FUNNEL_HIT_KEYS`, `TALENT_ATTACK_KEYS` 등) — 나머지 줄의 일.
+  둘째 묶음(2026-12-03): 丰川祥子 음표 착탄·탄생(`op-oblvns.js noteSound`), 드론 — 락락(과부하면 `rockr:funnelo`)·耶拉(Funnel_0만)·
+  澄闪(장착 스킬의 `gdglow:s<n>`)·荒芜拉普兰德 S3(잠금 타격·순항 펄스·표식 `droneLock`), 新约能天使 폭격 착탄, 协律 S2 음파,
+  `aoe` — 실버애쉬 더 레인프로스트 S2 베기(그 자신 `svash2:s2`, 대기 오퍼 재배치 `svash2:range`)·菲莱 S2·风丸 折纸生花(그녀·<替身>)·
+  铁钳号·原型机 착탄·遥 S2·怒潮凛冬 高台·S3 망치(`headb2:s3hit<n>`)·莉赛尔 S2·米特姆 S1, 米特姆 樱桃三号(S2 형태·되돌아옴),
+  罗贝塔 기계 가동, 可露希尔 S1 보호막·指挥中心 战术点形态, 뮤엘시스 流形 쓰러짐·일어섬, 魔王 微尘 닿음(`moteHitKey`), 歌蕾蒂娅 S3 회오리.
+  `kitHitKey`에는 적(帝国炮火先兆者·가상적)·맹약(叙拉古)·막기(`parry`) 갈래만 남았다.
+- 남은 것(아직 `audio.js`가 charId·스킬 순번으로 고름): `signalFxKey`, `aoeHitKey`, 사건 처리 안의 오퍼레이터별 줄, 표들
+  (`FUNNEL_HIT_KEYS`, `TALENT_ATTACK_KEYS` 등), 魔王 微尘 돌아옴(`cetsyrMoteReadyKey`) — 나머지 줄의 일.
 - 재발 방지: 원인 제거 — 옮긴 사건은 키트가 키를 싣고 `audio.js kitKeys` 하나가 읽음(`test/local-patch-diy.test.js` 「望 S3 天下劫
-  (ammo)」가 실제 바둑돌 사건의 `k`를 봄).
+  (ammo)」가 실제 바둑돌 사건의 `k`를, `test/audio-cue-links.test.js` 「the kits' events carry their sound keys in a battle」가 드론·
+  폭격·베기 등의 `k`를 실제 전투에서 봄; 그 판이 못 만드는 菲莱·协律·歌蕾蒂娅·可露希尔·뮤엘시스·米特姆 S1·罗贝塔는
+  `test/render/kit-event-fx.test.js` 「the kits send what the rules read」가 키트 소스를 읽음).
 
 ## 재능·소환물 능력 소리 (2026-10-11, 클라 신호 규칙 + EN 클라 버프 템플릿; 관리자 결정 「공식이랑 동일하게」)
 - 공식: 재능도 자기 능력이다 — 신호 `<charId>.T.<n>`(`UnitMode.GenerateSignalId`), START = 능력 시작(`AbilityStandard.OnCastStart`),
@@ -489,7 +497,7 @@
     「버프·커스텀 트리거 소리」.
     쓰러짐·다시 섬(2026-11-20, 공식 클라 — 토큰 프리팹·EN 버프 템플릿; sim은 rules/sim.md 「뮤엘시스 유동체의 쓰러짐」): 쓰러질 때 `mlyss_wtrman_t_1[listener]`의
     ON_BEFORE_TRY_SET_HP_ZERO가 만드는 `mlyss_wtrman_t_1[audio]`의 audioSignal `[fakedeath]`(p_skill_wtrlimedead, 쓰러질 때마다 새 버프 — 덮어쓰기 키 없음) → 키트 fx
-    `manifoldDown` → `kitHitKey` `mlyss:fakedeath`. 죽지 않으므로 ON_UNIT_DEAD(같은 파일)는 안 난다 — 같은 묶음의 그 'die'는 소리 없음. Recharge의 `Talents/1`에 있는
+    `manifoldDown`의 `k` `mlyss:fakedeath`(`op-mlyss.js`). 죽지 않으므로 ON_UNIT_DEAD(같은 파일)는 안 난다 — 같은 묶음의 그 'die'는 소리 없음. Recharge의 `Talents/1`에 있는
     전환 능력 셋(`mlyss_wtrman_switch` ReBorn·`_melee` A_Start·`_range` B_Start)의 START가 신호 T.1(p_skill_wtrlimereborn) — 배치 때 `mlyss_wtrman_born_trigger`가
     (분열 복제가 아니면) 시전하고, 쓰러진 뒤 `[trigger]`가 `interval` 뒤 시전한다(`EasyToStartAbility`: 시작 뒤에 `_preDelay` 1초) → 키트 fx `manifoldUp`(배치·복귀
     둘 다) → `mlyss:reborn`. 다시 설 때는 `RallyPoint.RecoverHpLikeReborn`(`Character.OnRallyPointLikeReborn`)이라 `Unit.OnBorn`이 없어 ON_UNIT_BORN
@@ -700,11 +708,11 @@
     투사체의 BORN뿐이다: Default `projectile_chr_oblvns_talent`(`p_atk_MJCkyrdnt`), S2 피아노(`S2_Atk`) `_s2_t`, 오르간(`S2_AttackSpeed`) `_s2_slow_t`, S3 `_s3_phy`. 전에는
     키트의 빈 음표('atk' 대상 없음)가 RangedMulti의 ON(`_h`, S3에서는 START `p_atk_MJCkyrdslnt`까지)을 냈다(`audio-cond-group-list.js`가 이 자식을 「대상 없는 대체라 안 남」
     `none`으로 잘못 적었음). 이제 키트가 'atk' 5번째 칸에 `RangedAlways`를 실어 `audio.js`가 공격 큐를 하나도 안 내고(`TALENT_ATTACK_KEYS`의 빈 목록), 빈 음표의
-    `oblvnsNote` born에 실은 `b` 1로 `kitHitKey`가 그 모드의 BORN을 낸다(`kit-sfx.mjs` `oblvns:<종류>Born`; 피아노·오르간은 스킬이 꺼진 뒤의 음색이라 공격 큐의 모드로는
+    `oblvnsNote` born에 키트가 그 모드의 BORN 키를 `k`로 싣는다(`op-oblvns.js noteSound`, `b` 1인 음표와 `s3m`)(`kit-sfx.mjs` `oblvns:<종류>Born`; 피아노·오르간은 스킬이 꺼진 뒤의 음색이라 공격 큐의 모드로는
     못 가림). S3 오르간 음표(`ExtraAttackMagic`의 두 자식 모두 `_s3_mag`)는 공격이든 빈 공격이든 음표마다 `_s3_mag` BORN(`p_atk_MJCkyrdnt_p`) — 전엔 무음. 공격의 음표 BORN은
     전처럼 공격 큐(S3 `_s3_phy`), 나머지 공격 투사체는 BORN 뱅크가 없다. 재발 방지: `test/audio-skill-projectiles.test.js` 「丰川祥子 note births」, `test/audio-pick-reach.test.js`. [화면 미확인]
     착탄은 음표 하나에 HIT 한 번이다(2026-11-28): 공식 `Projectile.OnHitTarget`이 투사체마다 `ON_PROJECTILE_HIT`을 한 번 내고, 그 뱅크는 음표 종류마다 키트 키
-    `oblvns:<종류>`(`kitHitKey` 'oblvnsNote' hit)가 낸다. 전에는 그녀의 피해('dmg')마다 휘두름의 'd' 큐도 났다 — 일반 공격 `projectile_chr_oblvns` HIT 두 번, S3 두 타의
+    `oblvns:<종류>`('oblvnsNote' hit의 `k`)가 낸다. 전에는 그녀의 피해('dmg')마다 휘두름의 'd' 큐도 났다 — 일반 공격 `projectile_chr_oblvns` HIT 두 번, S3 두 타의
     `p_imp_mjckyrdslnt` 세 번, S2는 한순간 시전 뒤라 Default 큐 `p_imp_mjckyrdnt`(틀린 파일)까지, S1·S3 오르간 음표는 그녀의 지난 공격 착탄을 가져가 `p_imp_mjckyrdnt`.
     그녀의 피해는 전부 음표에서 오므로 `audio.js KIT_PROJECTILE_DEF`가 그녀의 'dmg'에서 착탄 소리를 내지 않는다(지속 공격 음표의 HIT `_t` 뱅크는 공격 음표와 같은 파일·상한).
     재발 방지: 같은 시험 「each note that lands sounds its projectile's HIT once」(S1·S2·S3).
@@ -835,7 +843,7 @@
     - 벤델라 S2: 보호 대상이 맞을 때마다 `vendla_s_2`의 ON_TAKE_DAMAGE가 공격자에 즉시 버프 `vendla_s_2[extra_damage]`(audioSignal 같은 이름, 반격 피해 +
       `vendla_skill_02_hit_01`) → 키트 fx `counter`(그녀 id) → `signalFxKey` `vendla:s2` `p_imp_brmblhldmg`.
     - 락락 S2: 풀어 놓은 드론이 칠 때 대상에 `rockr_s_2[funnel_hit_audio]` — 그녀에게 `rockr_s_2[overload]`가 있으면 audioSignal
-      `rockr_s2_funnel_attack_hit_overload`, 아니면 `…_hit` → 키트 fx `drone` → `kitHitKey` `rockr:funnel`/`rockr:funnelo`(과부하 = fx `overload` 뒤).
+      `rockr_s2_funnel_attack_hit_overload`, 아니면 `…_hit` → 키트 fx `drone`의 `k` `rockr:funnel`/`rockr:funnelo`(과부하 = `rockr:overload` 버프가 선 뒤, `op-rockr.js`).
     - 아코르트 S2: 공격마다 범위 안 다른 오퍼레이터에 `akkord_s_2[aoe_damage]` — 그 자리 AOEDamage 뒤 `AlwaysNext` 다음 PlayAudio `akkord_aoe_audio`(적이 안
       맞아도 남) → 키트 fx `sonic`(오퍼레이터마다) → `akkord:s2` `p_imp_mlysndvbm`. [미확인] 음파 피해가 그녀 공격·착탄 0.1초 안이면 「스플래시」로 잡혀
       평타 착탄음도 맞은 적마다 날 수 있다(공식은 버프 AOEDamage라 HIT 신호 없음 — 'dmg'에 태그가 없어 오디오에서 못 가름).
@@ -885,7 +893,7 @@
 - 남은 버프·커스텀 트리거 소리 (2026-11-03, EN 클라 버프 템플릿 + charpack·소환물 프리팹; `public/js/audio.js`, 새 sfx 18키·파일 15개). 새 sim 이벤트는
   티티의 `kitHit` 둘뿐(golden은 그 fx 수만), 나머지는 있던 fx에 소리만 또는 `n`(맞은 적 수) 필드만 더함:
   - 시빌라이트 에테르나(`char_4134_cetsyr`) 재능 미진: 오퍼레이터(S2면 적)에 닿을 때 그때 스킬의 투사체 HIT — 스킬 밖 `projectile_chr_cetsyr_talent`,
-    S1·S2·S3 중 `_talent_s1`/`_s2`/`_s3`(fx `mote`, `src` 그녀; S1 시작의 그녀 자신 `mote`는 아님) → `cetsyrMoteKey`; 미진이 궤도로 돌아올 때
+    S1·S2·S3 중 `_talent_s1`/`_s2`/`_s3`(fx `mote`의 `k`, `op-cetsyr.js moteHitKey`; S1 시작의 그녀 자신 `mote`엔 없음); 미진이 궤도로 돌아올 때
     `CoolDownAfterHitBehaviour`의 `<투사체>_cooldown_ready`(S3 투사체는 사라지지 않아 뱅크도 없음) — fx `motes`의 `n`이 같은 `cap`·`sk`에서 늘어난
     만큼(`motesBack`, 그녀 오디오 기록 — 배치마다 새로).
   - 위셔델 S2 과부하: `wisdel_s_2[overload_start]` ON_BUFF_START PlayAudio `WISDEL_S_OVERLOAD` → fx `wisdelOverload`(`signalFxKey` `wisdel:s2ovs`).

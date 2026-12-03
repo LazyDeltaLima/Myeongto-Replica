@@ -240,8 +240,8 @@ export default {
             const hit = foes.slice(0, n);
             for (const e of hit) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', 'haruka:s2'] });
             // haruka_s_2's ON_AFTER_OUTPUT_HEAL: after its selector (AlwaysNext) the range effect and PlayAudio haruka_s2_damage
-            // at the healed unit, enemies or none (`n` = the enemies hit)
-            battle.fx('aoe', { x: t.x, y: t.y, radius: r, id: unit.id, skill: 'haruka:s2', n: hit.length });
+            // at the healed unit, enemies or none (`n` = the enemies hit; `k` that sound, 2026-11-03)
+            battle.fx('aoe', { x: t.x, y: t.y, radius: r, id: unit.id, skill: 'haruka:s2', n: hit.length, k: 'haruka:s2' });
           }, { owner: unit, priority: -1000 });
         } },
       ],

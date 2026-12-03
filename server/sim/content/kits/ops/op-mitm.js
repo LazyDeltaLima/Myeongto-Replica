@@ -109,7 +109,7 @@ export default {
           battle.on('deploy', (ctx) => {
             if (ctx.unit !== car || car.mem.mitmTac) return;
             battle.addBuff(car, { key: BORN, duration: REBORN, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true } });
-            battle.fx('mitmReborn', { x: car.x, y: car.y, id: car.id, src: owner.id });
+            battle.fx('mitmReborn', { x: car.x, y: car.y, id: car.id, src: owner.id, k: 'mitm:reborn' }); // `k`: trshrb_switch START (2026-11-07)
           }, { owner: car });
           battle.on('death', (ctx) => {
             if (ctx.unit !== car || battle.finished || !TAC_EXITS.has(ctx.reason) || !up(owner)) return;
@@ -127,7 +127,7 @@ export default {
               // trshrb_t_1[trigger] casts trshrb_switch: its clip and birth effect now, the 小车 back when its `_preDelay` ends
               if (car.form !== 'reborn') {
                 car.form = 'reborn';
-                battle.fx('mitmReborn', { x: car.x, y: car.y, id: car.id, src: owner.id, form: 'reborn' });
+                battle.fx('mitmReborn', { x: car.x, y: car.y, id: car.id, src: owner.id, form: 'reborn', k: 'mitm:reborn' });
                 battle.after(REBORN, back, { owner: car });
                 return;
               }
@@ -160,7 +160,7 @@ export default {
             if (!car) return;
             const keys = absoluteRangeKeys(X5, car.tileR, car.tileC, car.dir, 0);
             const atk = unit.s.atk * num(b1.aoe_damage_scale);
-            battle.fx('aoe', { x: car.x, y: car.y, radius: 1, id: unit.id, skill: 'mitm:s1' });
+            battle.fx('aoe', { x: car.x, y: car.y, radius: 1, id: unit.id, skill: 'mitm:s1', k: 'mitm:s1' }); // `k`: mitm_s_1 PlayAudio explode (2026-11-07)
             for (const e of battle.enemiesInKeys(keys, unit, { canHitFly: false, groundOnly: true })) {
               battle.dealDamage(unit, e, { amount: atk * (isMine(unit, e.blockedBy) ? scale : 1), type: 'phys', isSkill: true, canDodge: false, tags: ['skill', 'mitm:s1'] });
             }
@@ -182,7 +182,7 @@ export default {
               mods: { blockCnt: num(b2['mitm_s_2[to_token].block_cnt'], 2) - base, defPct: num(b2['mitm_s_2[to_token].def']) },
             });
             car.form = 'skill'; // mode Skill: Idle → Skill_Loop
-            battle.fx('mitmSkill', { x: car.x, y: car.y, id: car.id, form: 'skill' });
+            battle.fx('mitmSkill', { x: car.x, y: car.y, id: car.id, form: 'skill', k: 'mitm:s2' }); // `k`: mitm_s_2[to_token] PlayAudio state_change (2026-11-07)
           },
           onTick({ battle, unit }) {
             const c = unit.mem.mitmCost, iv = num(b2['mitm_s_2[cost].interval']), each = num(b2['mitm_s_2[cost].cost'], 1);

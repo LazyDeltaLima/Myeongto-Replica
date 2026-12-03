@@ -89,9 +89,8 @@ describe('the keys of the moments (pure)', () => {
     assert.equal(kitHitKey('crit', { id: 2, by: 1 }, unitOf), null);
   });
   test('실버애쉬 더 레인프로스트: S2 slash (aoe svash2) → its ability ON; S3 impact → the bird projectile HIT', () => {
-    assert.equal(kitHitKey('aoe', { id: 3, skill: 'svash2' }, unitOf), 'svash2:s2');
-    // 2026-11-03: a waiting op's slash on redeploy sounds svash2_s_2[build][effect]'s range (test/audio-buff-trigger-sounds.test.js)
-    assert.equal(kitHitKey('aoe', { id: 5, skill: 'svash2' }, unitOf), 'svash2:range', 'a waiting op\'s slash on redeploy');
+    // the slash's key rides on the kit's 'aoe' event (`k` svash2:s2 / svash2:range: op-svash2.js slash)
+    assert.equal(kitHitKey('aoe', { id: 3, skill: 'svash2' }, unitOf), null);
     assert.equal(kitHitKey('aoe', { id: 3, skill: 'svash2Plan' }, unitOf), null);
     assert.equal(signalAttackKey({ def: 'char_1045_svash2', skillOn: true, skillIndex: 2 }, 'd', false), 'svash2:s3hit');
     for (const at of ['s', 'a']) assert.equal(signalAttackKey({ def: 'char_1045_svash2', skillOn: true, skillIndex: 2 }, at, false), null, at);
@@ -142,7 +141,7 @@ describe('the audio manager', { skip: NO_DATA }, () => {
     a.handleBattleEvents([['fx', 'kitHit', 0, 0, { id: 3, k: 'gnosis:t2' }]]);
     assert.deepEqual(names(a), ['p_skill_iceprickbuff.mp3']);
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'aoe', 0, 0, { id: 4, r: 2, skill: 'svash2' }]]);
+    a.handleBattleEvents([['fx', 'aoe', 0, 0, { id: 4, r: 2, skill: 'svash2', k: 'svash2:s2' }]]);
     assert.deepEqual(names(a), ['p_atk_snwlprdg_h.mp3']);
     a.played.length = 0;
     a.handleBattleEvents([['skill', 4, 1]]);

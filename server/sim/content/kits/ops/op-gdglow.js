@@ -94,7 +94,10 @@ export default {
       const f = unit.profile?.funnel || { init: 0.2, delta: 0.15, max: 1.1 };
       d.ramp = d.rampId === t.id ? Math.min(f.max, d.ramp + f.delta) : f.init;
       d.rampId = t.id;
-      battle.fx('drone', { x: t.x, y: t.y, id: unit.id });
+      // 2026-11-29: each locked hit sounds her skill's funnel projectile HIT (`_overrideAudioSignal` projectile_chr_gdglow_funnel_s1 /
+      // _s2 / _s3, every drone of the skill; docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
+      const si = unit.def?.skill?.index;
+      battle.fx('drone', { x: t.x, y: t.y, id: unit.id, ...(Number.isInteger(si) ? { k: `gdglow:s${/** @type {number} */ (si) + 1}` } : null) });
       battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * d.ramp, type: 'arts', isSkill: true, tags: ['skill', 'drone', DRONE_TAG] });
       if (sluggish > 0 && t.alive) battle.applyStatus(t, 'sluggish', { duration: sluggish, source: unit });
       if (!(prob > 0) || !(blastScale > 0) || !unit.alive) return;

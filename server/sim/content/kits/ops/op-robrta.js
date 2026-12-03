@@ -66,7 +66,8 @@ export default {
             const form = on ? 'running' : 'rest';
             if (m.form === form) return;
             m.form = form;
-            battle.fx('machRun', { x: m.x, y: m.y, id: m.id, form });
+            // `k` (2026-11-07): its running — the PassiveBuffAbility's audioSignal
+            battle.fx('machRun', { x: m.x, y: m.y, id: m.id, form, ...(on ? { k: 'robrta:run' } : null) });
             for (const key of RUNNING_KEYS) {
               if (on) battle.addBuff(m, { key, visible: true, tags: ['talent', 'device'] });
               else battle.removeBuff(m, key);

@@ -87,7 +87,8 @@ export default withDefaults({
               const left = Math.max(0, skill.timeLeft);
               if (t.alive) battle.applyStatus(t, 'bind', { duration: left, source: unit });
               // `tgt`: the target of the client's opening ability (skchr_glady_3/Chant), which carries glady_s3[effect] (render only)
-              battle.fx('tornado', { x: T.x, y: T.y, id: unit.id, tgt: t.alive ? t.id : null, r: R, duration: left });
+              // `k` (2026-10-29): the Chant's ON (docs/rules/audio.md 「스킬 시전 능력 소리」)
+              battle.fx('tornado', { x: T.x, y: T.y, id: unit.id, tgt: t.alive ? t.id : null, r: R, duration: left, k: 'glady:s3' });
               // the pull as it forms (no damage: the pulses deal it)
               for (const e of battle.foesInRadius(T.x, T.y, R)) if (e.alive && !e.s.flags.untargetable) dragDmg(battle, unit, e, battle.pull(e, force, { to: T, stop: 0.05 }));
             }, { owner: unit });

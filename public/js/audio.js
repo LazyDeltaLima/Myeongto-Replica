@@ -388,8 +388,6 @@ export function statusSoundKey(key, sourceDef = null) {
   return STATUS_SOUNDS[key] ?? STATUS_SOUNDS[key.replace(/:\d+$/, '')] ?? SOURCE_STATUS_SOUNDS[/** @type {string} */ (sourceDef)]?.[key] ?? null;
 }
 
-/** 丰川祥子's note kinds whose birth has a BORN bank of its own (kitHitKey 'oblvnsNote', sfx.kit `oblvns:<kind>Born`). */
-const NOTE_BORN = new Set(['talent', 'piano', 'organ', 's3', 's3m']);
 /**
  * docs/rules/audio.md 「키트가 사건에 싣는 소리 키」 (maintainer decision 2026-12-02, one source per fact): the `sfx.kit` keys
  * (tools/assets/kit-sfx.mjs) a battle.fx event carries itself — its `k`, one key or a list of them in the order they sound
@@ -405,8 +403,8 @@ export function kitKeys(fx, ex) {
   return Array.isArray(k) ? k.filter((x) => typeof x === 'string') : [];
 }
 /**
- * local patch: the `sfx.kit` key of a skill hit for a battle.fx event that does not carry its own (kitKeys), or null —
- * the events not moved to the kits yet.
+ * local patch: the `sfx.kit` key of a battle.fx event that does not carry its own (kitKeys), or null — the enemies', the
+ * bond's and the block's; the operators' events carry theirs (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」).
  * @param {string} fx the fx kind (b.ev ['fx', kind, x, y, extra])
  * @param {any} ex its extra (any: data read field by field)
  * @param {(id: any) => ({ def?: string, skillIndex?: number|null, over?: boolean }|undefined)} unitOf the tracked unit of an id (any: read field by field)
@@ -421,68 +419,6 @@ export function kitHitKey(fx, ex, unitOf) {
     case 'explode': return ex.kind === 'acdumlHit' ? 'acduml:reach' : ex.kind === 'acdummHit' ? 'acdumm:reach' : null;
     // 2026-11-07: their strike: 관's phase 2 START (attack.0.1 / .2, one file), 현's ON (.attack.0.1 / .2, one file); 관's phase 1 has no bank for it
     case 'beam': return ex.kind === 'acdumlStrike' && def(ex.from) === 'enemy_9021_acduml_2' ? 'acduml:strike2' : ex.kind === 'acdummStrike' ? 'acdumm:strike' : null;
-    // 2026-11-28: a note's birth sounds its projectile's BORN where it has one — S3's organ notes (_s3_mag) and a 持续攻击 note
-    // (`b`: _talent, _s2_t, _s2_slow_t, _s3_phy); an attack's own note's BORN is its attack cue (S3's _s3_phy), or it has none
-    case 'oblvnsNote': return typeof ex.m !== 'string' ? null : ex.e === 'hit' ? `oblvns:${ex.m}`
-      : ex.e === 'born' && (ex.b === 1 || ex.m === 's3m') && NOTE_BORN.has(ex.m) ? `oblvns:${ex.m}Born` : null;
-    case 'drone': {
-      const u = unitOf(ex.id);
-      // 2026-10-22: 洛洛 S2's released drone hitting (rockr_s_2[funnel_hit_audio] on its target: the _overload signal
-      // while she holds rockr_s_2[overload] — `over`, signalFxKey 'overload')
-      if (u?.def === 'char_4040_rockr') return u.over ? 'rockr:funnelo' : 'rockr:funnel';
-      // 2026-10-29: 耶拉 S2 — only Funnel_0's projectile (drone `i` 0) has banks; 荒芜拉普兰德 S3 — a locked wolf's strike is its
-      // attached projectile (`lock`), a roaming one's pulse its cruise projectile
-      if (u?.def === 'char_4013_kjera') return ex.i === 0 ? 'kjera:s2' : null;
-      // 2026-11-29: 澄闪's skill drones — each locked hit is her skill's funnel projectile HIT (`_overrideAudioSignal`
-      // projectile_chr_gdglow_funnel_s1 / _s2 / _s3, every drone of the skill)
-      if (u?.def === 'char_377_gdglow' && Number.isInteger(u.skillIndex)) return `gdglow:s${/** @type {number} */ (u.skillIndex) + 1}`;
-      if (u?.def === 'char_1038_whitw2' && u.skillIndex === 2 && ex.lock) return 'whitw2:s3lock';
-      return u?.def === 'char_1038_whitw2' && Number.isInteger(u.skillIndex) ? `whitw2:s${/** @type {number} */ (u.skillIndex) + 1}` : null;
-    }
-    // 2026-10-29: 荒芜拉普兰德 S3 — a roaming wolf marks the enemy it found (whitw2_find_target_mark, its show effect)
-    case 'droneLock': return def(ex.src) === 'char_1038_whitw2' ? 'whitw2:mark' : null;
-    // 2026-10-29: 新约能天使's 火力电台 bombing landing (projectile_chr_angel2_t1 REACH; S3's fire-to-token strike has no `tgt`)
-    case 'airstrike': return ex.tgt != null && def(ex.id) === 'char_1041_angel2' ? 'angel2:t1' : null;
-    // 2026-10-22: 协律 S2's sonic boom at each other operator in range (akkord_s_2[aoe_damage] PlayAudio akkord_aoe_audio at
-    // that operator, whether or not an enemy is caught)
-    case 'sonic': return def(ex.id) === 'char_4051_akkord' ? 'akkord:s2' : null;
-    // 2026-10-11, docs/rules/audio.md 「재능·소환물 능력 소리」: 실버애쉬 더 레인프로스트 S2's slash — its ability's ON (no attack event);
-    // 2026-11-03: a waiting operator's slash as it redeploys (svash2_s_2[build][effect] PlayAudio svash2_s_2[range] at it — the
-    // hits: aoeHitKey); 菲莱 S2's blast at her (philae_s_2[cd] audioSignal philae_aoe); 风丸's 折纸生花 as a <替身> appears —
-    // the talent ability Talents/1 (ActiveBuffAbility kazema_standin[damage]) of the summoned <替身> (its AppearTalent) or of
-    // her stand-in state [추정·엔진: kazema_switchend's OnRallyPointLikeReborn at the end of kazema[switch2stand] is the moment; how a plain Talent casts from it was not followed]
-    case 'aoe': return ex.skill === 'svash2' ? (def(ex.id) === 'char_1045_svash2' ? 'svash2:s2' : 'svash2:range')
-      : ex.skill === 'philae_2' && def(ex.id) === 'char_4148_philae' ? 'philae:aoe'
-      : ex.skill === 'origami' ? (def(ex.id) === 'char_4016_kazema' ? 'kazema:t1' : def(ex.id) === 'token_10022_kazema_shadow' ? 'kazema:t1token' : null)
-      // 2026-11-03: 铁钳号·原型机's projectile reaching its target (projectile_chr_ironmn_pile3 REACH; the kit's blast there)
-      : ex.skill === 'ironmn:crab' && def(ex.id) === 'token_10027_ironmn_pile3' ? 'ironmn:pile3hit'
-      // 2026-11-03: 遥 S2's extra damage at a healed unit, enemies or none (haruka_s_2 ON_AFTER_OUTPUT_HEAL PlayAudio)
-      : ex.skill === 'haruka:s2' && def(ex.id) === 'char_4202_haruka' ? 'haruka:s2'
-      // 2026-11-03: 怒潮凛冬's 高台 splash — Headb2AttackHighlandAOEBase._TriggerAOEFromTile plays `_aoeAudioSignal` at every
-      // 高台 tile it takes effect on, enemies or none (Default / S1 / S2 attacks and S3's spread alike)
-      : ex.skill === 'headb2:highland' && def(ex.id) === 'char_1051_headb2' ? 'headb2:highland'
-      // 2026-11-04 (maintainer report: no impact on 怒潮凛冬 S3): each hammer is one spell of skchr_headb2_3 — its ON bank, by spell
-      // count from 0 (`.0`–`.4`), once per hammer, enemies or none. S3 makes no normal attack, so the mode's cues never run
-      : ex.skill === 'headb2:hammer' && def(ex.id) === 'char_1051_headb2' && Number.isInteger(ex.spell) ? `headb2:s3hit${ex.spell}`
-      // 2026-11-07: 莉赛尔 S2's shot landing (each projectile's REACH, enemies or none); 米特姆 S1's blast at her 小车 (mitm_s_1 PlayAudio explode)
-      : ex.skill === 'liesel' && def(ex.id) === 'char_4031_liesel' ? 'liesel:s2reach'
-      : ex.skill === 'mitm:s1' && def(ex.id) === 'char_4147_mitm' ? 'mitm:s1'
-      : null;
-    // 2026-11-07: 米特姆's 樱桃三号 — S2's form (mitm_s_2[to_token] PlayAudio state_change), its way back (trshrb_switch START); 罗贝塔's machine
-    // running (PassiveBuffAbility audioSignal); 可露希尔 — S1's shield on a 援军, her 指挥中心 into its 战术点形态
-    case 'mitmSkill': return def(ex.id) === 'token_10037_mitm_trshrb' ? 'mitm:s2' : null;
-    case 'mitmReborn': return def(ex.id) === 'token_10037_mitm_trshrb' ? 'mitm:reborn' : null;
-    case 'machRun': return ex.form === 'running' && def(ex.id) === 'token_10018_robrta_mach' ? 'robrta:run' : null;
-    case 'shield': return def(ex.src) === 'char_4228_closur' ? 'closur:s1block' : null;
-    case 'disappear': return def(ex.id) === 'token_10066_closur_ourbase' ? 'closur:fakedeath' : null;
-    // 2026-11-20: 뮤엘시스's 流形 falling (mlyss_wtrman_t_1[fakedeath]; its 'die' in the same batch stays silent — below) and
-    // casting its switch out of Recharge as it is born or comes back (its Talents/1 START, T.1)
-    case 'manifoldDown': return def(ex.id) === MLYSS_WTRMAN ? 'mlyss:fakedeath' : null;
-    case 'manifoldUp': return def(ex.id) === MLYSS_WTRMAN ? 'mlyss:reborn' : null;
-    // 2026-11-03: 魔王's 微尘 reaching an operator (an enemy under S2) — its projectile's HIT (cetsyrMoteKey)
-    case 'mote': return ex.src !== ex.id ? cetsyrMoteKey(unitOf(ex.src), 'hit') : null;
-    // 2026-10-29: 歌蕾蒂娅 S3's tornado forming — its Chant's ON (docs/rules/audio.md 「스킬 시전 능력 소리」)
-    case 'tornado': return def(ex.id) === 'char_474_glady' ? 'glady:s3' : null;
     // 2026-10-30: 叙拉古 [ex]'s proc — act2autochess_bond_eff_siracusa[ex][buff] PlayAudio siracusa_ex_attack on the target
     // after its effect (the bond's only 'bondProc')
     case 'bondProc': return ex.src === 'bond:siracusaShip' ? 'siracusa:ex' : null;
@@ -528,7 +464,7 @@ const TALENT_ATTACK_KEYS = Object.freeze({
   char_185_frncat: Object.freeze({ 'T.1': Object.freeze(['frncat:t1hit']) }),
   // 2026-11-28, docs/rules/audio.md 「선발 소리 뱅크 커버리지」 「토가와 사키코 음표의 탄생」: 丰川祥子's 持续攻击 — the attack group's
   // RangedAlways child (no enemy in range), which has no ability bank: none of the attack's cues (RangedMulti's ON); her
-  // note's birth sounds its projectile's BORN (kitHitKey 'oblvnsNote' `b`)
+  // note's birth sounds its projectile's BORN (the 'oblvnsNote' event's `k`, op-oblvns.js noteSound)
   char_4182_oblvns: Object.freeze({ RangedAlways: Object.freeze([]) }),
 });
 /**
@@ -757,17 +693,16 @@ export function chargeStageKey(u, n) {
   return `${s}:s2:${k}`;
 }
 /**
- * 2026-11-03, docs/rules/audio.md 「버프·커스텀 트리거 소리」: the sfx.kit key of 魔王's 微尘 (`at` 'hit': one reaching its unit; 'ready':
- * one back in her orbit, CoolDownAfterHitBehaviour's ON_CUSTOM_TRIGGER <projectile>_cooldown_ready) — the projectile of the
- * running skill: projectile_chr_cetsyr_talent_s1 / _s2 / _s3 under S1 / S2 / S3, else projectile_chr_cetsyr_talent (S3's
- * has no cooldown_ready bank: its motes never leave). `u` is her tracked unit.
- * @param {SoundUnit | undefined} u @param {string} at
+ * 2026-11-03, docs/rules/audio.md 「버프·커스텀 트리거 소리」: the sfx.kit key of 魔王's 微尘 back in her orbit
+ * (CoolDownAfterHitBehaviour's ON_CUSTOM_TRIGGER <projectile>_cooldown_ready) — the projectile of the running skill:
+ * projectile_chr_cetsyr_talent_s1 / _s2 under S1 / S2, else projectile_chr_cetsyr_talent (S3's has no cooldown_ready
+ * bank: its motes never leave). `u` is her tracked unit. (One reaching its unit: the kit's 'mote' `k`, op-cetsyr.js.)
+ * @param {SoundUnit | undefined} u
  */
-export function cetsyrMoteKey(u, at) {
+export function cetsyrMoteReadyKey(u) {
   if (u?.def !== 'char_4134_cetsyr') return null;
   const s = u.skillOn && Number.isInteger(u.skillIndex) ? u.skillIndex + 1 : 0;
-  if (at === 'ready') return s === 3 ? null : `cetsyr:ready${s || ''}`;
-  return `cetsyr:hit${s || ''}`;
+  return s === 3 ? null : `cetsyr:ready${s || ''}`;
 }
 /**
  * 2026-11-03: how many of 魔王's 微尘 came back since her last 'motes' (`n` of `cap`, skill look `sk`), remembered on her
@@ -835,7 +770,7 @@ const IMPACT_WINDOW_MS = 2500;
 const KIT_SOUND_DEF = /^(char_\d+_(wang|chen3|wisdel|oblvns|whitw2|lemuen|ghost2)|token_\d+_(wang|wisdel|oblvns|whitw2|lemuen|ghost2)\w*)$/;
 /**
  * 2026-11-28, docs/rules/audio.md 「선발 소리 뱅크 커버리지」 「토가와 사키코 음표의 탄생」: the kits whose every damage lands from a
- * projectile the kit flies itself and whose HIT sounds through sfx.kit as it lands (kitHitKey) — 丰川祥子's notes ('oblvnsNote' hit:
+ * projectile the kit flies itself and whose HIT sounds through sfx.kit as it lands (kitKeys) — 丰川祥子's notes ('oblvnsNote' hit:
  * the attack's, the 持续攻击 ones, S1's, S3's organ notes). Their 'dmg' sounds no impact of its own: the client's
  * Projectile.OnHitTarget sounds one ON_PROJECTILE_HIT per projectile, not one per damage instance nor the attack's cue again.
  */
@@ -2807,7 +2742,7 @@ export class AudioManager {
             const own = by && by.id === aid && now - by.at <= IMPACT_WINDOW_MS ? by : null;
             if (own) this.lastAttacker.delete(e[1]);
             if (own?.talent) continue; // 2026-10-11: a talent attack's impact (its ability has no HIT bank)
-            if (KIT_PROJECTILE_DEF.has(String(au.def))) continue; // 2026-11-28: its projectile's HIT is the kit's (kitHitKey), once per projectile
+            if (KIT_PROJECTILE_DEF.has(String(au.def))) continue; // 2026-11-28: its projectile's HIT is the kit's (kitKeys), once per projectile
             // 2026-11-04 (docs/rules/audio.md 「스킬 타격음 전수」): a charge skill ends on its strike and takes the open swing with it, so
             // the strike's other hits take the swing of its first impact (至简 S2's second shot, 艾雅法拉 S2's splash)
             const heir = !own && !au.sw && Number.isInteger(au.impactSw?.mode) && now - (au.lastImpactAt ?? -Infinity) <= 100 ? au.impactSw : null;
@@ -2890,7 +2825,7 @@ export class AudioManager {
           // 2026-11-12: 赘生甲壳 broken or eaten — its own ON_UNIT_DEAD bank, not a summon's (a death reason only: Entity.IfReasonIsDeath)
           if (u.defId === DSSHELL) { if (e[2] === 'killed') this._kitSound('dsshell:dead'); continue; }
           const consumed = this.consumed.delete(e[1]);
-          // 2026-11-20: a 流形 falling to come back (MLYSS_WTRMAN): its fall sounds through 'manifoldDown' (kitHitKey), its rise is
+          // 2026-11-20: a 流形 falling to come back (MLYSS_WTRMAN): its fall sounds through 'manifoldDown' (its `k`), its rise is
           // no deployment
           if (u.def === MLYSS_WTRMAN && ev.some((x) => Array.isArray(x) && x[0] === 'fx' && x[1] === 'manifoldDown' && x[4]?.id === e[1])) { u.mlyssDown = true; continue; }
           const m = this.getManifest();
@@ -3087,7 +3022,7 @@ export class AudioManager {
           // titi_s_3[spread_from] on each), 魔王's 微尘 back in her orbit (motesBack)
           if (e[1] === 'aoe') this._kitSounds(aoeHitKey(e[4], unitOf), Number(e[4]?.n) || 0);
           if (e[1] === 'wake' && e[4]?.id != null && unitOf(e[4].id)?.side === 'enemy' && Array.isArray(e[4].to)) this._kitSounds('titi:spread', e[4].to.length);
-          if (e[1] === 'motes' && e[4]?.id != null) { const mu = unitOf(e[4].id); this._kitSounds(cetsyrMoteKey(mu, 'ready'), motesBack(mu, e[4])); }
+          if (e[1] === 'motes' && e[4]?.id != null) { const mu = unitOf(e[4].id); this._kitSounds(cetsyrMoteReadyKey(mu), motesBack(mu, e[4])); }
           // 2026-11-01: 予愿安洁莉娜 S2 — Skill_2_Begin (ChantWithProjectileBeforeSkill `_afterEndAnim`) plays as the glide's
           // 吟唱 ends, `chant` s on: its AudioWhenPlayAnimation signal [추정·CN: at the clip's start — the class is CN-only]
           if (e[1] === 'dash' && e[4]?.id != null && unitOf(e[4].id)?.def === 'char_1015_aglna2') this._kitSound('aglna2:s2begin', Math.max(0, Number(e[4].chant) || 0));

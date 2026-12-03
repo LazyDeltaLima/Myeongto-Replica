@@ -1468,8 +1468,9 @@ describe('kit skill hit sounds (tools/assets/kit-sfx.mjs → sfx.kit, public/js/
     const units = new Map([[4, { def: 'char_1038_whitw2', skillIndex: 2 }], [5, { def: 'char_4182_oblvns' }], [6, { def: 'char_263_skadi' }]]);
     const of = (id) => units.get(id);
     const cases = [
-      ['oblvnsNote', { e: 'hit', m: 'piano', id: 5 }, 'oblvns:piano'], ['oblvnsNote', { e: 'born', m: 'piano', id: 5 }, null],
-      ['drone', { id: 4 }, 'whitw2:s3'], ['drone', { id: 6 }, null], ['zone', { token: 'x', skill: 1 }, null],
+      // (the operators' events carry their keys — `k`, below — and the old charId mapping is gone)
+      ['oblvnsNote', { e: 'hit', m: 'piano', id: 5 }, null], ['oblvnsNote', { e: 'born', m: 'piano', id: 5 }, null],
+      ['drone', { id: 4 }, null], ['drone', { id: 6 }, null], ['zone', { token: 'x', skill: 1 }, null],
       ['zone', { token: 'token_10064_wang_stone1', skill: 3 }, null], ['swordStorm', { id: 1 }, null],
     ];
     for (const [fx, ex, want] of cases) assert.equal(kitHitKey(fx, ex, of), want, `${fx} ${JSON.stringify(ex)}`);

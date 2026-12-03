@@ -74,7 +74,7 @@ export default {
                     },
                   });
                 }
-                battle.fx('aoe', { x: t.x, y: t.y, id: unit.id, r: SKILL_SPLASH, skill: 'liesel' });
+                battle.fx('aoe', { x: t.x, y: t.y, id: unit.id, r: SKILL_SPLASH, skill: 'liesel', k: 'liesel:s2reach' }); // `k`: each projectile's REACH, enemies or none (2026-11-07)
               }, { owner: unit });
             }
           },

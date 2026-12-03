@@ -2,7 +2,7 @@
 // kit (formerly kits/diy.js, docs/LOCAL-PATCH.md 「선발 오퍼레이터」) on upstream's 自选 framework. A collab operator upstream
 // leaves out of the 自选 pool; the owner takes her in (shared/local-diy.js LOCAL_DIY_PICKS, tools/build-data.mjs). Kit
 // contract: ../README.md ("How to add an operator (自选)"); `chess` = the composed 自选 record (shared/diy.js diyRecordOf).
-// fx kinds the client draws / sounds from (render/fxgame.js / fxmap.js, audio.js kitHitKey): 'oblvnsNote' (each note's
+// fx kinds the client draws / sounds from (render/fxgame.js / fxmap.js; its sound keys `k`, noteSound): 'oblvnsNote' (each note's
 // born / track / free / hit / gone, its mode `m`), 'sunBurst' (Fever), 'burst' (S1 note hits), 'spGain' (S2 timbre).
 //
 // 丰川祥子 (领主) — 颂乐音符 / 毋畏遗忘; S1 新月的苏醒, S2 满月的舞会, S3 残月的余响; Fever
@@ -98,6 +98,16 @@ const NOTE = Object.freeze({
  */
 const NOTE_ARC = 20;
 let noteSeq = 0;
+/** Note kinds whose birth has a BORN bank of its own (sfx.kit `oblvns:<kind>Born`). */
+const NOTE_BORN = new Set(['talent', 'piano', 'organ', 's3', 's3m']);
+/**
+ * docs/rules/audio.md 「키트가 사건에 싣는 소리 키」: the sfx.kit key of a note event (`k`) — a note's hit sounds its projectile's
+ * HIT (`oblvns:<kind>`); 2026-11-28: its birth sounds its projectile's BORN where it has one — S3's organ notes (_s3_mag) and a
+ * 持续攻击 note (_talent, _s2_t, _s2_slow_t, _s3_phy); an attack's own note's BORN is its attack cue (S3's _s3_phy), or it has none.
+ * @param {{ mode: string, blank?: boolean }} n @param {string} e
+ */
+export const noteSound = (n, e) => (e === 'hit' ? { k: `oblvns:${n.mode}` }
+  : e === 'born' && (n.blank || n.mode === 's3m') && NOTE_BORN.has(n.mode) ? { k: `oblvns:${n.mode}Born` } : null);
 /** The note flight table (render/fxmap.js NOTE_FLIGHT draws with a copy; test/local-patch-diy.test.js compares them). */
 export const OBLVNS_NOTE = NOTE;
 /** @typedef {keyof typeof NOTE} NoteMode */
@@ -158,12 +168,13 @@ function sakiko(bb, chess, def) {
   /** @param {Battle} battle @param {Unit} unit @param {OblvnsNote} n @param {string} e @param {Record<string, unknown> | null} [extra] */
   const noteFx = (battle, unit, n, e, extra = null) => battle.fx('oblvnsNote', {
     x: n.x, y: n.y, id: unit.id, n: n.id, e, m: n.mode, a: Math.round((atan2(n.dy, n.dx) * 180) / Math.PI),
-    ...(n.target ? { t: n.target.id } : null), ...(n.w > 1 ? { w: n.w } : null), ...(n.fan ? { i: n.fan } : null), ...(n.blank ? { b: 1 } : null), ...extra,
+    ...(n.target ? { t: n.target.id } : null), ...(n.w > 1 ? { w: n.w } : null), ...(n.fan ? { i: n.fan } : null), ...(n.blank ? { b: 1 } : null),
+    ...noteSound(n, e), ...extra,
   });
   /**
    * A new note from her position: `deg` its free-flight heading off her facing (default: random ±NOTE_ARC), `target`
    * the attack's target (traced after the free flight), `hit(target)` its damage, `w` how many notes it stands for, `blank`
-   * a 持续攻击 note (fx `b` 1: audio.js kitHitKey sounds its projectile's birth).
+   * a 持续攻击 note (fx `b` 1: its birth sounds its projectile's BORN, noteSound).
    * @param {Battle} battle @param {Unit} unit @param {{ mode: NoteMode, target?: Unit  |  null, hit: (t: Unit, n: OblvnsNote) => unknown, w?: number, deg?: number  |  null, fan?: number, blank?: boolean }} opts
    */
   const spawnNote = (battle, unit, { mode, target = null, hit, w = 1, deg = null, fan = 0, blank = false }) => {

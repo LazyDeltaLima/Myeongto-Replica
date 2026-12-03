@@ -328,7 +328,8 @@ export default {
                     battle.dealDamage(unit, e, { amount: atk * atkScale2, type: 'phys', isSkill: true, tags: ['summon', 'skill'] });
                   }
                 }
-                battle.fx('aoe', { x: cx, y: cy, radius: CRAB_SPLASH, id: unit.id, src: owner.id, skill: 'ironmn:crab' });
+                // `k` (2026-11-03): its projectile reaching the target — projectile_chr_ironmn_pile3 REACH
+                battle.fx('aoe', { x: cx, y: cy, radius: CRAB_SPLASH, id: unit.id, src: owner.id, skill: 'ironmn:crab', k: 'ironmn:pile3hit' });
               } });
           },
         },
