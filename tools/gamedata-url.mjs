@@ -42,12 +42,12 @@ export const TRANSLATED_CACHE = `.cache/gamedata-${TRANSLATED_GAMEDATA.slice(0, 
  * that cannot be downloaded (`made` says where it comes from): the build reads the cache and stops when a file is missing.
  */
 export const SEASON_GAMEDATA = Object.freeze({
-  // Client 2.8.01, resources 26-11-27-15-08-30: the 规程 update of 2026-12-02 (version V3_1_1 beside V3_1 in the same
-  // section). fexli/ArknightsResource had not carried it yet (its last dump was 26-11-13), so the cache is the CN client's
-  // own tables decoded with the MooncellWiki/OpenArknightsFBS schemas of that client (commit "Update 2.8.01") into the
-  // same spelling, the tables the decoding cannot read (range_table) kept from the dump of 26-11-06 (maintainer decision
-  // 2026-12-02). Before: fexli 62363543 (client 2.7.91, resources 26-11-06, the first with 卫戍协议：规程).
-  act3autochess: Object.freeze({ base: null, flat: true, made: 'the CN client 2.8.01 tables (26-11-27) decoded with the OpenArknightsFBS schemas — see tools/gamedata-url.mjs' }),
+  // Client 2.8.01, resources 26-11-27-15-06-12: the 规程 update of 2026-12-02 (version V3_1_1 beside V3_1 in the same
+  // section), the first fexli/ArknightsResource dump after 26-11-13. Until it came (2026-12-03) the cache was the CN
+  // client's own tables decoded with the MooncellWiki/OpenArknightsFBS schemas of that client; the build from this dump
+  // is the same data/seasons/act3autochess. Before: fexli 62363543 (client 2.7.91, resources 26-11-06, the first with
+  // 卫戍协议：规程).
+  act3autochess: Object.freeze({ base: 'https://raw.githubusercontent.com/fexli/ArknightsResource/344f8aea8fe5054168352c5b41032df73a2bb736/gamedata/', flat: true }),
 });
 
 /**

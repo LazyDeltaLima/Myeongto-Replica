@@ -40,9 +40,9 @@ Unknown options or a missing option value are errors (exit code 2); `--refresh` 
   place (`server/data.js` `seasonData`), the browser through `/data/s/<id>/<file>.json` (`server/http/static.js`).
   规程 (`act3autochess`) reads its tables from a FlatBuffers-decoded dump in fexli/ArknightsResource's spelling
   (`tools/gamedata-url.mjs` `SEASON_GAMEDATA`, cache `.cache/gamedata-act3autochess/`) that leaves default-valued fields out
-  and writes some enums as numbers, put back into Kengxxiao's spelling by `tools/gamedata-flat.mjs`. Since its update of
-  2026-12-02 the dump is the CN client 2.8.01's own tables decoded with the OpenArknightsFBS schemas (fexli had not carried
-  that update): it cannot be downloaded, and the build stops on a file missing from the cache. Its section is
+  and writes some enums as numbers, put back into Kengxxiao's spelling by `tools/gamedata-flat.mjs`, downloaded at one
+  fexli commit (client 2.8.01, its update of 2026-12-02; the build from it is byte-identical to the one made earlier from
+  the CN client's own tables decoded with the OpenArknightsFBS schemas, while fexli had not carried that update). Its section is
   `activity.AUTOCHESS.act3autochess.<version>`, the version with the greatest `autoChessData.versionInfoDict` `sortId`
   (`V3_1_1`; an update adds its version beside the old one). It reuses the default season's chess, item and 特质 ids for other content, so
   its records carry what joins them to the default season's code: `items[*].handlerKey` (the default season's key of
