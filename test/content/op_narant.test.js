@@ -214,11 +214,14 @@ test('S3 吞日 (20 s): 3 boomerangs per attack (3 hits of 145 % / 160 %, flying
     const slows = h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'sluggish' && Math.abs(c.t - caught.t) < 1e-9);
     assert.equal(slows.length, 3, `T${tier}: 停顿 on each`);
     for (const c of slows) approx(c.duration, 1, '1 s');
+    // the blast steals too (narant_t_1[steal] behind IsDamage: any damage, not only attacks — docs/rules/diy.md
+    // 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)
+    for (const c of blast) assert.ok(c.target.findBuff('narant:stolen')?.mods.atkFlat < 0, `T${tier}: the blast steals`);
     done(h);
   }
 });
 
-test('T1 “我见，我得”: every landing attack hit steals 27 ATK / 21 DEF — the enemy loses, she gains, each capped at 270 / 210 (LPS-X stage 3: 324 / 252, twice within one tile); two of her: the larger loss, not the sum; a dodged hit steals nothing; all given back when she leaves', () => {
+test('T1 “我见，我得”: every landing hit (S3 blast too) steals 27 ATK / 21 DEF — the enemy loses, she gains, each capped at 270 / 210 (LPS-X stage 3: 324 / 252, twice within one tile); two of her: the larger loss, not the sum; a dodged hit steals nothing; all given back when she leaves', () => {
   for (const f of [[5, false, null], [6, true, null], [5, true, LPSX], [6, true, LPSX], [6, true, LPSY]]) {
     const [tier, elite, mod] = f;
     const t0 = formOf(tier, elite).talents.find((t) => t.index === 0).bb;
@@ -326,7 +329,7 @@ test('LPS-X “吹尽狂沙”: ×1.1 on her attack hits within one tile (stages
   }
 });
 
-test('LPS-Y “致我们的老大”: 1 SP every 5 boomerangs caught (an S3 throw carries 3), none while her skill runs; none without it', () => {
+test('LPS-Y “致我们的老大”: 1 SP every 5 boomerangs caught (an S3 throw of 3 counts once: the official trigger waits for the last one), none while her skill runs; none without it', () => {
   for (const [tier, mod] of [[5, LPSY], [6, LPSY], [6, LPSX]]) {
     if (mod === LPSY) assert.deepEqual(modOf(tier, LPSY).traitOverride.bb, { come_back_cnt: 5, sp: 1 });
     const { h, u } = field({ tier, elite: true, mod, skill: 1 });    // S2: attack SP — the time SP stays out of it
@@ -338,7 +341,8 @@ test('LPS-Y “致我们的老大”: 1 SP every 5 boomerangs caught (an S3 thro
     assert.equal(gains, mod === LPSY ? Math.floor(caught / 5) : 0, `T${tier} ${mod}: ${gains} module SP`);
     done(h);
   }
-  // S3: each throw is 3 boomerangs; while S3 runs no SP is gained (the catches still count)
+  // S3: each throw is 3 boomerangs, counted once (BoomberangTrait._OnProjectileComeBack: no boomerang out); while S3 runs no SP
+  // is gained (the catches still count)
   const { h, u } = field({ tier: 6, elite: true, mod: LPSY, skill: 2 });
   h.spawn('enemy_dummy', { pos: [10, 6] });
   u.skill.gainSp(999);
@@ -348,7 +352,7 @@ test('LPS-Y “致我们的老大”: 1 SP every 5 boomerangs caught (an S3 thro
   // a normal throw already out when S3 starts is caught during it and counts as one
   const before = h.hooksOf('boomerangCaught').filter((c) => c.unit === u && !c.isSkill).length;
   assert.ok(during >= 3, `${during} S3 throws caught`);
-  assert.equal(u.mem.narantCaught, (before + 3 * during) % 5, 'the S3 catches count 3 each');
+  assert.equal(u.mem.narantCaught, (before + during) % 5, 'an S3 throw counts once (docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)');
   assert.equal(h.hooksOf('spGain').filter((c) => c.unit === u && c.reason === 'module' && c.amount > 0 && u.skill.active).length, 0, 'no SP during S3');
   done(h);
 });

@@ -11,23 +11,29 @@
 // - Module LPS-X “吹尽狂沙”: trait "攻击周围8格的敌人时攻击力提升至110%" (trait bb atk_scale; the hidden module talent repeats it):
 //   ×atk_scale on her attack hits on an enemy within one tile (3 × 3, as 跃跃's LPS-X). Stage 2+ “我见，我得” (below).
 // - Module LPS-Y “致我们的老大”: trait "每回收5次回旋投射物时获得1点技力" (come_back_cnt / sp): every come_back_cnt boomerangs caught
-//   (hook boomerangCaught; an S3 flight carries cnt) give sp SP — none while a skill of hers runs (the AK rule: giveSp)
-//   [ASSUMED: the catches count all the same]. Stage 2+ 婀娜虚影 (below).
+//   (hook boomerangCaught) give sp SP — none while a skill of hers runs (the AK rule: giveSp). A flight counts once, an S3
+//   throw of cnt boomerangs too (official client: BoomberangTrait._OnProjectileComeBack adds the module's
+//   narant_e_003_t_1[come_back_trigger] — +1 on narant_e_003_t_1[handler] — only when no boomerang of hers is still out).
+//   Stage 2+ 婀娜虚影 (below).
 // - T1 “我见，我得” "在场时，每次攻击到敌人偷取其25点攻击力（最高250点）与20点防御力（最高200点）" (full potential: 27 (at most
-//   270) / 21 (210)): every attack hit of hers that lands (normal attacks, S1 bounces, S2 hits and its way back, each S3
-//   boomerang — not S3's recall blast [ASSUMED]) steals: the enemy loses steal_atk ATK / steal_def DEF of its base (flat, at
-//   most steal_atk_max / steal_def_max in all) and she gains as much (flat, the same caps) — ba.steal "减少目标的基础属性作为
-//   自身加成，目标减少和自身加成的属性不超过指定上限（同类属性取最高）": one loss per enemy, the largest of the 娜仁图亚 that stole
-//   from it. Both last while she is on the field (在场时) [ASSUMED: they end when she leaves]; each steal adds to both sides,
-//   each capped on its own [ASSUMED]. LPS-X stage 2+ (caps 297 / 231 → 324 / 252) "攻击到周围8格的敌人时偷取触发2次": the count
-//   is parsed from the talent text (no blackboard key).
+//   270) / 21 (210)): every damage of hers that lands on an enemy (normal attacks, S1 bounces, S2 hits and its way back, each
+//   S3 boomerang and S3's recall blast — official client: narant_t_1[steal] runs on ON_BEFORE_TARGET_APPLY_MODIFIER behind
+//   IsDamage, which is any damage to HP, not only attacks) steals: the enemy loses steal_atk ATK / steal_def DEF of its base
+//   (flat, at most steal_atk_max / steal_def_max in all) and she gains as much (flat, the same caps) — ba.steal
+//   "减少目标的基础属性作为自身加成，目标减少和自身加成的属性不超过指定上限（同类属性取最高）": one loss per enemy, the largest of the
+//   娜仁图亚 that stole from it. Both last while she is on the field (在场时; official client: StealAttributeAbility —
+//   each target's loss is capped on its own, her gain is the sum capped at the same max and stays when a victim dies
+//   (`_finishOwnerBuffWhenTargetInvalid` off), and the losses are derived buffs of her gain, which OnDetached removes).
+//   LPS-X stage 2+ (caps 297 / 231 → 324 / 252) "攻击到周围8格的敌人时偷取触发2次": the count is parsed from the talent text
+//   (no blackboard key).
 // - T2 婀娜虚影 "获得35%的物理与法术闪避，周围8格内敌人的物理与法术命中率-20%" (full potential: 38 %): dodgePhys / dodgeArts
 //   +prob; every physical / arts attack of an enemy within one tile of her misses with damage_hitrate_* (PRTS 命中率: one
 //   roll when the attack's first damage instance comes — as Raidian's 诱引, standin-acsupo.js —, a miss cancels every
 //   instance and its riders; two 娜仁图亚 never add up). LPS-Y stage 3 −30 % and "6秒内未受到伤害时，攻击力+15%" (hidden atk /
-//   interval): ATK +atk while she has taken no damage (流失 aside) for `interval` s — from her deployment on, as 远牙's 专注
-//   [ASSUMED].
-// - S1 旋刃 (切换: a toggle that stays on until she leaves — the kits' reading, 银灰 S2 [ASSUMED]): her range loses its far
+//   interval): ATK +atk while she has taken no damage (流失 aside) for `interval` s — from her deployment on (official client:
+//   narant_e_003_t_2[unharmed_handler] starts its 6 s timer at ON_BUFF_START and restarts it on every damage).
+// - S1 旋刃 (切换: a ToggleSkill that stays on until she leaves — this mode's auto play never casts a toggled-on toggle skill
+//   again, AutoChessBattleTrigger._CheckToggleSkill, docs/rules/diy.md 사키코 S2): her range loses its far
 //   column (攻击距离-1: ability_range_forward_extend −1; the engine's rangeExtend only grows), her boomerang hits for
 //   attack@atk_scale × ATK and then bounces up to attack@times times (PRTS 备注: radius BOUNCE_RADIUS from the boomerang,
 //   an enemy this attack has not hit first, then the nearest; BOUNCE_SPEED tiles/s), each bounce a hit of the same attack;
@@ -35,8 +41,9 @@
 // - S2 恶魇 (30 s, attack SP): each hit attack@atk_scale × ATK + 停顿 attack@sluggish s; the boomerang then flies on
 //   move_ahead_time s at DASH_SPEED tiles/s (PRTS 备注 "抵达目标所在位置后以1.0的速度再向前运动0.5s，随后返回") and on its way
 //   back hits every enemy within attack@projectile_range (备注 "投射物碰撞半径1.0") once for attack@atk_scale_comeback × ATK.
-// - S3 吞日 (20 s): each attack throws cnt boomerangs at the target (each attack@atk_scale × ATK; they fly together, as
-//   跃跃's S2 [ASSUMED: the text names no other targets]); when they are caught she deals atk_scale_aoe × ATK physical to at
+// - S3 吞日 (20 s): each attack throws cnt boomerangs at the target (each attack@atk_scale × ATK; they fly together — official
+//   client: MultiRangedAttack `_additionalTimes` 2, every spell re-selects with `_alwaysIncludeTarget` and one target, so the
+//   input target while it lives); when they are all caught she deals atk_scale_aoe × ATK physical to at
 //   most attack@aoe.max_target enemies within one tile (her order) and 停顿 `sluggish` s — a skill hit, not an attack.
 
 import { boundedCount, bbCap, textCount } from '../shared/bounds.js';
@@ -223,7 +230,7 @@ export default {
         [S3]: { kind: 'duration', attack: { atkScale: num(b3['attack@atk_scale'], 1), hits: cnt } },
       },
       talents: [
-        { install(battle, unit) { // “我见，我得”: each landing attack hit steals ATK / DEF (LPS-X stage 2+: twice within one tile)
+        { install(battle, unit) { // “我见，我得”: each landing damage steals ATK / DEF (LPS-X stage 2+: twice within one tile)
           const sa = num(t0['attack@steal_atk']), sd = num(t0['attack@steal_def']);
           if (!(sa > 0) && !(sd > 0)) return;
           const capA = num(t0['attack@steal_atk_max'], Infinity), capD = num(t0['attack@steal_def_max'], Infinity);
@@ -235,7 +242,7 @@ export default {
           battle.on('deploy', (/** @type {{ unit: Unit }} */ c) => { if (c.unit === unit) reset(); }, { owner: unit });
           battle.on('damaged', (/** @type {DamagedEv} */ c) => {
             const e = c.target;
-            if (c.source !== unit || !c.dmg?.isAttack || !e || e.side !== 'enemy' || !up(unit)) return;
+            if (c.source !== unit || !c.dmg || !e || e.side !== 'enemy' || !up(unit)) return;
             const times = nearTimes > 1 && cheb(unit, e) <= 1 ? nearTimes : 1;
             const me = unit.mem.narantLoot;
             let per = losses.get(e);
@@ -286,8 +293,7 @@ export default {
           if (c.unit !== unit) return;
           const flightS3 = s3 && c.isSkill;
           if (every > 0 && sp > 0) {
-            unit.mem.narantCaught += flightS3 ? cnt : 1;
-            while (unit.mem.narantCaught >= every) { unit.mem.narantCaught -= every; giveSp(unit, sp, 'module'); } // loop-cap: integer come_back_cnt; cnt capped by bbCap
+            if (++unit.mem.narantCaught >= every) { unit.mem.narantCaught = 0; giveSp(unit, sp, 'module'); }
           }
           if (flightS3) blast(battle, unit);
         }, { owner: unit });
