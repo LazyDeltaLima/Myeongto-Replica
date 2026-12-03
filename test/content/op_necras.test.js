@@ -374,6 +374,9 @@ test('怨火缠身 (the special form\'s skill): 15 SP over time, 8 s, its ATK ×
   h.runUntil(() => !d.skill.active, 10);
   const ticks = h.hooksOf('damaged').filter((x) => x.source === d && x.target === e && x.dmg.isSkill && x.t >= t0 - 1e-9);
   assert.equal(ticks.length, 8, 'one per second for 8 s');
+  // the first at Skill_Loop's OnAttack: 1 tick (ActiveBuffAbility) + 1 tick (the Skill mode's attack) + Skill_Begin 17 frames + 2 frames
+  approx(ticks[0].t - t0, 0.7, 'first strike 0.7 s after the cast (op-necras.js CHANNEL_FIRST; docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)', 0.02);
+  for (let i = 1; i < ticks.length; i++) approx(ticks[i].t - ticks[i - 1].t, 1, `strike ${i + 1}: 1 s after the last (_triggerDelta)`, 0.02);
   approx(ticks[0].amount, d.s.atk * 1.2 * (1 - e.s.res / 100), '120 % arts', 1e-3);
   done(h);
 });

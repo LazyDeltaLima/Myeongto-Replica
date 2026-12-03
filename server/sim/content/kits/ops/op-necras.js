@@ -58,8 +58,8 @@
 //   or when she is stunned, frozen or silenced. A linked target knocked out queues additional_token_cnt summons (no tile).
 // - S3 冠死以冕 (MANUAL, data DEFAULT on its skill box, the 3-3): passive — when she has no special form, the next 悲叹的仆役 made becomes it
 //   (her hidden talent: +200 % max HP / ATK, +100 % DEF, +10 RES, +0.7 s attack interval, block +1), which holds 怨火缠身
-//   (AUTO, 15 SP over time, 8 s: every second its ATK × attack@atk_scale arts on every enemy of its 1-1, the first at the cast
-//   [ASSUMED]) and is upgraded only by this skill (≤ attack@max_stack_cnt): +attack@max_hp / atk / def (Σpct per upgrade), healed
+//   (AUTO, 15 SP over time, 8 s: every second its ATK × attack@atk_scale arts on every enemy of its 1-1, the first 0.7 s
+//   after the cast — CHANNEL_FIRST) and is upgraded only by this skill (≤ attack@max_stack_cnt): +attack@max_hp / atk / def (Σpct per upgrade), healed
 //   attack@hp_ratio of its max HP; the 3rd and 6th add block +attack@block_cnt and 攻击距离 +attack@ability_range_forward_extend.
 //   Active — her range is the 3-3 while it runs; two "attacks" at her attack interval (the first at the cast; no target needed):
 //   each strikes every enemy of the 3-3 for ATK × attack@atk_scale arts, then consumes her earliest normal 悲叹的仆役 (withdrawn)
@@ -70,7 +70,7 @@
 import { num, talentBb, traitBb, skillRec, moduleOn, up, batMod } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets, aggroCmp } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
-import { COLS } from '../../../constants.js';
+import { COLS, TICK } from '../../../constants.js';
 /** @import { KitFns, KitChess, KitSpec, KitSkill, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -87,6 +87,15 @@ export const SKELETON = 'token_10043_necras_skeltn';
 const QUEUE_EVERY = 0.1;
 /** UpgradeDragon twice for an upgraded summon: the second 0.1 s later (necras_s_3[delay_upgrade]). */
 const DELAY_UPGRADE = 0.1;
+/**
+ * 怨火缠身's first strike after its cast (official client: sktok_necras_skeltn_3 and the token prefab's Skill mode). The skill
+ * ability is an ActiveBuffAbility (`_waitForCasting` off: one fixed tick before skeltn_s_3[mode] switches the special form to
+ * its Skill mode), the new mode's attack is cast on the next tick, and that attack is a ChannelingMeleeAttack
+ * (`_waitForAttackEvent`) whose clip a ThreePartChannelingAnimation plays: Skill_Begin (17 frames, no OnAttack), then
+ * Skill_Loop, whose OnAttack is its frame 2 — the first strike; the others `_triggerDelta` 1 s apart (CHANNEL_EVERY).
+ */
+const CHANNEL_FIRST = 2 * TICK + (17 + 2) / 30;
+const CHANNEL_EVERY = 1;
 const UPGRADE_KEY = 'necras:upgrade';
 const DRAGON_KEY = 'necras:dragon';
 const DRAGON_UP_KEY = 'necras:dragonUp';
@@ -246,7 +255,7 @@ export default {
       /** @type {KitSkill | null} */
       const dragonSkill = sk && sk.id === 'sktok_necras_skeltn_3' ? {
         // 怨火缠身 (the special form only: the normal form holds 阻回 / 沉默): every second its ATK × attack@atk_scale arts on every
-        // enemy of its 1-1 (攻击距离 included), 8 s
+        // enemy of its 1-1 (攻击距离 included), 8 s, the first CHANNEL_FIRST after the cast
         kind: 'duration',
         duration: num(sb['attack@duration'], num(sk.duration, 8)),
         attack: { noAttack: true },
@@ -259,8 +268,9 @@ export default {
             b.fx('aoe', { x: me.x, y: me.y, radius: 1, id: me.id, skill: 'necras:dragon' });
             return true;
           };
-          hit();
-          b.every(1, (/** @type {Battle} */ _b2, /** @type {Scheduled} */ sc) => { if (!hit()) sc.cancel(); }, { owner: me });
+          b.after(CHANNEL_FIRST, () => {
+            if (hit()) b.every(CHANNEL_EVERY, (/** @type {Battle} */ _b2, /** @type {Scheduled} */ sc) => { if (!hit()) sc.cancel(); }, { owner: me });
+          }, { owner: me });
         },
       } : null;
       return {
