@@ -26,17 +26,25 @@
 //   the trait's drone addition (OverrideTrait), and only S3 "停止攻击"; each drone locks the target
 //   her targeting ranks first in her current range (the one her attack would take: the client's `_alwaysIncludeTarget`; so the
 //   drones mostly share one enemy), keeps it — in range or not — until it falls or turns unselectable, then takes her current
-//   first target again at once [ASSUMED: the client re-sends it with her next attack]. A drone attacks its enemy every attack
-//   interval of hers (her live ASPD), the first as it locks [ASSUMED: no flight time], for ATK × its own ramp (the trait's
-//   init, +delta per hit, ≤ max; every new lock starts at init [ASSUMED: a new funnel projectile]) — arts 技能直接伤害
-//   (isSkill, no normal attack: on-attack items skip it), and no 缴械 stops it (PRTS); [ASSUMED] nor do her stun / freeze /
-//   silence: the skill ticks on and so do the drones.
+//   first target again at once — the official client differs: the skill modes' attack is MultiFunnelRemoteAttack, so a free
+//   drone goes out only with her next attack, and it hits every attack interval less one frame (MultiFunnelHitBehaviour, as
+//   洛洛 S2; a bundle line of its own). A drone attacks its enemy every attack interval of hers (her live ASPD), the first as
+//   it locks (checked against the official client: its projectile's AttachToTarget sets it on the target, so it is reached on
+//   its first tick, and `_waitFirstPeriod` is 0), for ATK × its own ramp: MultiFunnelTrait.SetFunnelAtkScale keeps one
+//   record per drone (its funnel ability) across its locks and casts — the trait's init, +delta per hit while the target
+//   stays the same, back to init on a different one, ≤ max — cleared at every deployment (MultiFunnelTrait.Reset); the
+//   mode's first drone carries the trait's own ramp (`m_mainFunnelData`: loaded as it hits, given back as it stops). Arts
+//   技能直接伤害 (isSkill, no normal attack: on-attack items skip it), and no 缴械 stops it (PRTS), nor do her stun / freeze
+//   / silence: a placed drone's projectile ticks on its own and stops only when its target or she is gone or the target
+//   turns invalid (`_CheckProjectileInValid`, checked against the official client).
 // - T1 信标的愤怒 "技能开启后浮游单元攻击时有10%概率自爆（回到干员身边）对小范围敌人造成澄闪300%攻击力的法术伤害" (full potential:
 //   315 %; bb attack@prob / attack@atk_scale_2 / attack@max_stack_cnt; FUN-X stage 3: 375 %): each skill drone (by its slot,
 //   S3's third one too) holds a stack count from 1: on each of its attacks it self-destructs with prob × stacks (sure past
-//   attack@max_stack_cnt), else +1 stack; the blast — after that attack's hit [ASSUMED: in addition to it] — deals
-//   atk_scale_2 × her ATK arts (isSkill, no ramp) to every enemy within 1.1 of its target (中点判定, air units too), the drone
-//   goes back to her (its lock is free) and its count restarts at 1; every deployment of hers resets the counts.
+//   attack@max_stack_cnt), else +1 stack; the blast takes that attack's place (checked against the official client:
+//   GdglowHitBehaviour.DealHitTarget rolls first and on a blast emits the blast projectile and stops the drone — no hit, no
+//   ramp step) and deals atk_scale_2 × her ATK arts (isSkill, no ramp) to every enemy within 1.1 of its target (中点判定,
+//   air units too), the drone goes back to her (its lock is free) and its count restarts at 1; every deployment of hers
+//   resets the counts.
 // - T2 精准导流 "自身与浮游单元无视敌人15点法术抗性" (full potential: 18; bb magic_resist_penetrate_fixed; FUN-Y stage 3: 23):
 //   resIgnoreFlat on her (her drones' damage is hers).
 // - S1 火花四溅 (MANUAL, data DEFAULT, 25 s): ATK +atk, ASPD +attack_speed, 2 drones; her own shot goes on (no drone addition).
@@ -86,30 +94,74 @@ export default {
     const drones = (b) => 1 + Math.max(0, Math.floor(num(b['attack@cnt'])));
 
     /**
-     * One drone of `unit` hits its enemy (and may self-destruct).
-     * @param {Battle} battle @param {Unit} unit @param {{ i: number, lock: Unit | null, cd: number, rampId: number | null, ramp: number }} d
+     * Drone `i`'s ramp record (MultiFunnelTrait `m_funnels`, one per funnel ability): kept across its locks and the skill's
+     * casts, cleared at every deployment (MultiFunnelTrait.Reset).
+     * @param {Unit} unit @param {number} i @returns {{ id: number | null, ramp: number }}
+     */
+    const rampOf = (unit, i) => {
+      let R = unit.mem.gdRamp;
+      if (!R || R.seq !== unit.deploySeq) R = unit.mem.gdRamp = { seq: unit.deploySeq, d: [] };
+      return R.d[i] || (R.d[i] = { id: null, ramp: 0 });
+    };
+
+    /**
+     * A drone stops (its target lost, its blast, the skill's end): the lock is free and the mode's first drone gives its ramp
+     * back to the trait (MultiFunnelTrait.OnProjectileStop → `m_mainFunnelData`).
+     * @param {Unit} unit @param {{ i: number, lock: Unit | null, main: boolean }} d
+     */
+    const stopDrone = (unit, d) => {
+      d.lock = null;
+      if (!d.main) return;
+      d.main = false;
+      const r = rampOf(unit, d.i);
+      unit.trait.funnelTarget = r.id;
+      unit.trait.funnelScale = r.ramp;
+    };
+
+    /**
+     * One drone of `unit` attacks its enemy: a hit, or 信标的愤怒's blast in its place.
+     * @param {Battle} battle @param {Unit} unit @param {{ i: number, lock: Unit | null, cd: number, main: boolean }} d
      * @param {Unit} t @param {number} sluggish
      */
     const droneHit = (battle, unit, d, t, sluggish) => {
+      // 信标的愤怒 first (GdglowHitBehaviour.DealHitTarget): prob × stacks, sure past the cap; a miss adds a stack
+      if (prob > 0 && blastScale > 0) {
+        const st = unit.mem.gdStacks || (unit.mem.gdStacks = []);
+        const k = st[d.i] ?? 1;
+        if (k > maxStack || battle.rng.chance(Math.min(1, prob * k))) {
+          st[d.i] = 1;
+          blast(battle, unit, d, t, sluggish);
+          return;
+        }
+        st[d.i] = Math.min(maxStack + 1, k + 1);
+      }
       const f = unit.profile?.funnel || { init: 0.2, delta: 0.15, max: 1.1 };
-      d.ramp = d.rampId === t.id ? Math.min(f.max, d.ramp + f.delta) : f.init;
-      d.rampId = t.id;
+      const r = rampOf(unit, d.i);
+      if (d.i === 0 && !d.main) { // the mode's first drone takes the trait's ramp as it hits (SetFunnelAtkScale)
+        d.main = true;
+        r.id = unit.trait.funnelTarget ?? null;
+        r.ramp = unit.trait.funnelScale ?? f.init;
+      }
+      r.ramp = r.id === t.id ? Math.min(f.max, r.ramp + f.delta) : f.init;
+      r.id = t.id;
       // 2026-11-29: each locked hit sounds her skill's funnel projectile HIT (`_overrideAudioSignal` projectile_chr_gdglow_funnel_s1 /
       // _s2 / _s3, every drone of the skill; docs/rules/audio.md 「키트가 사건에 싣는 소리 키」), then the drone's
       // TriggerAudioSignalBehaviour (`_preDelay` 0.6 s after each hit, as 耶拉's)
       const si = unit.def?.skill?.index;
       const sk = Number.isInteger(si) ? `gdglow:s${/** @type {number} */ (si) + 1}` : null;
       battle.fx('drone', { x: t.x, y: t.y, id: unit.id, ...(sk ? { k: [sk, [`${sk}end`, 0.6]] } : null) });
-      battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * d.ramp, type: 'arts', isSkill: true, tags: ['skill', 'drone', DRONE_TAG] });
+      battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * r.ramp, type: 'arts', isSkill: true, tags: ['skill', 'drone', DRONE_TAG] });
       if (sluggish > 0 && t.alive) battle.applyStatus(t, 'sluggish', { duration: sluggish, source: unit });
-      if (!(prob > 0) || !(blastScale > 0) || !unit.alive) return;
-      // 信标的愤怒: prob × stacks, sure past the cap; a miss adds a stack
-      const st = unit.mem.gdStacks || (unit.mem.gdStacks = []);
-      const k = st[d.i] ?? 1;
-      if (!(k > maxStack || battle.rng.chance(Math.min(1, prob * k)))) { st[d.i] = Math.min(maxStack + 1, k + 1); return; }
-      st[d.i] = 1;
+    };
+
+    /**
+     * 信标的愤怒's blast at drone `d`'s target; the drone goes back to her.
+     * @param {Battle} battle @param {Unit} unit @param {{ i: number, lock: Unit | null, main: boolean }} d
+     * @param {Unit} t @param {number} sluggish
+     */
+    const blast = (battle, unit, d, t, sluggish) => {
       const x = t.x, y = t.y;
-      d.lock = null; // back to her
+      stopDrone(unit, d); // back to her
       battle.fx('explode', { x, y, radius: BLAST_RADIUS, id: unit.id, dmgType: 'arts', skill: 'gdglow:blast',
         k: unit.def?.skill?.index === 2 ? 'gdglow:boom3' : 'gdglow:boom12' }); // its boom projectile's STOP (_s3_boom / _s12_boom)
       for (const e of battle.foesInRadius(x, y, BLAST_RADIUS, true)) {
@@ -128,7 +180,7 @@ export default {
     /** @param {number} n @param {number} sluggish @returns {KitSkill} */
     const droneSpec = (n, sluggish, body = false) => ({
       onStart({ battle, unit }) {
-        unit.mem.gdDrones = Array.from({ length: n }, (_, i) => ({ i, lock: null, cd: 0, rampId: null, ramp: 0 }));
+        unit.mem.gdDrones = Array.from({ length: n }, (_, i) => ({ i, lock: null, cd: 0, main: false }));
         if (body && unit.profile && typeof unit.profile.funnelMul === 'function') {
           unit.mem.gdFunnelMul = unit.profile.funnelMul;
           unit.profile = { ...unit.profile, funnelMul: null };
@@ -143,12 +195,11 @@ export default {
         for (const d of D) {
           if (unit.mem.gdDrones !== D || !unit.alive) return;
           d.cd = Math.max(0, d.cd - dt);
-          if (d.lock && !ok(d.lock)) d.lock = null;
+          if (d.lock && !ok(d.lock)) stopDrone(unit, d);
           if (!d.lock) {
             const t = firstTarget(battle, unit);
             if (!t) continue;
             d.lock = t;
-            d.rampId = null;
             battle.fx('droneLock', { x: t.x, y: t.y, id: t.id, src: unit.id });
           }
           if (d.cd > 1e-9) continue;
@@ -157,6 +208,7 @@ export default {
         }
       },
       onEnd({ unit }) {
+        for (const d of unit.mem.gdDrones || []) stopDrone(unit, d);
         unit.mem.gdDrones = null;
         if (unit.mem.gdFunnelMul && unit.profile) unit.profile = { ...unit.profile, funnelMul: unit.mem.gdFunnelMul };
         unit.mem.gdFunnelMul = null;

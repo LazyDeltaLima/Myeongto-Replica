@@ -134,11 +134,12 @@ test('S1 火花四溅 (DEFAULT: on her attack with an enemy in range): 25 s, ATK
     const n1 = droneHits(h, u, a).length;
     h.run(2);
     assert.ok(droneHits(h, u, a).length > n1, `${label(f)}: kept out of range`);
-    // it falls: the drones take her first target
+    // it falls: the drones take her first target (a drone attack is a hit or 信标的愤怒's blast in its place)
     const b = h.spawn('enemy_dummy', { pos: [11, 5] });
     h.b.kill(a, null);
     h.run(1.5);
-    assert.ok(droneHits(h, u, b).length >= 2, `${label(f)}: the next first target`);
+    const onB = mine(h, u).filter((c) => c.target === b && (c.dmg.tags?.includes(DRONE_TAG) || c.dmg.tags?.includes(BLAST_TAG)));
+    assert.ok(onB.length >= 2, `${label(f)}: the next first target`);
     h.runUntil(() => !u.skill.active, 25);
     approx(h.b.time - t0, 25, `${label(f)}: 25 s`, 0.01);
     assert.equal(u.mem.gdDrones, null, `${label(f)}: the drones back`);
@@ -231,8 +232,67 @@ test('T1 信标的愤怒: per drone 1.5 % × its stacks (from 1, +1 per miss, su
   h.spawn('enemy_dummy', { pos: [10, 6] });
   u.skill.gainSp(999);
   h.run(600);
-  const n = droneHits(h, u).length, b = new Set(mine(h, u).filter((c) => c.dmg.tags?.includes(BLAST_TAG)).map((c) => c.t)).size;
+  const b = new Set(mine(h, u).filter((c) => c.dmg.tags?.includes(BLAST_TAG)).map((c) => c.t)).size, n = droneHits(h, u).length + b;
   assert.ok(n > 800, `${n} drone attacks`);
   assert.ok(b / n > 0.08 && b / n < 0.125, `${b} / ${n} blasts ≈ 10 %`);
   done(h);
+});
+
+// GdglowHitBehaviour.DealHitTarget (checked against the official client): the roll comes before the hit, and a blast takes
+// the hit's place — no drone damage, no ramp step. MultiFunnelTrait.SetFunnelAtkScale: one ramp record per drone across its
+// locks (same target: +delta, else init), cleared at a deployment; the mode's first drone carries the trait's ramp.
+// docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」.
+test('信标的愤怒 replaces the drone\'s hit; each drone keeps its ramp across its locks, the first one the trait\'s (MultiFunnelTrait)', () => {
+  // a sure blast on every drone's first attack: no drone hit at all by then
+  {
+    const { h, u } = field({ tier: 6, elite: true, mod: FY, skill: 2 });
+    h.spawn('enemy_dummy', { pos: [10, 6] });
+    u.mem.gdStacks = [41, 41, 41];
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => mine(h, u).some((c) => c.dmg.tags?.includes(BLAST_TAG)), 3), 'blast');
+    const tb = mine(h, u).find((c) => c.dmg.tags?.includes(BLAST_TAG)).t;
+    assert.equal(droneHits(h, u).filter((c) => c.t <= tb + 1e-9).length, 0, 'the blast is that attack: no drone hit with it (GdglowHitBehaviour.DealHitTarget)');
+    done(h);
+  }
+  // the first drone takes the trait's ramp on the same target and gives it back; a blasted drone re-locks the same enemy at its own ramp
+  {
+    const { h, u } = field({ tier: 6, elite: true, mod: FY, skill: 2, seed: 7 });
+    const e = h.spawn('enemy_dummy', { pos: [10, 6] });
+    const fn = u.profile.funnel;
+    u.trait.funnelTarget = e.id;
+    u.trait.funnelScale = fn.init + 2 * fn.delta;
+    u.mem.gdStacks = [-1e9, -1e9, -1e9]; // no blast until the test asks for one
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => droneHits(h, u, e).length >= 3, 2), 'three drones on it');
+    const first = droneHits(h, u, e).slice(0, 3).map((c) => c.amount / u.s.atk);
+    approx(first[0], fn.init + 3 * fn.delta, 'drone 1 goes on from the trait\'s ramp');
+    approx(first[1], fn.init, 'drone 2 from init');
+    approx(first[2], fn.init, 'drone 3 from init');
+    h.run(1.5);
+    const r1 = u.mem.gdRamp.d[1].ramp;
+    assert.ok(r1 > fn.init, 'drone 2 has climbed');
+    u.mem.gdStacks[1] = 41;
+    const nb = mine(h, u).filter((c) => c.dmg.tags?.includes(BLAST_TAG)).length;
+    assert.ok(h.runUntil(() => mine(h, u).filter((c) => c.dmg.tags?.includes(BLAST_TAG)).length > nb, 3), 'drone 2 blasts');
+    approx(u.mem.gdRamp.d[1].ramp, r1, 'the blast is no ramp step', 1e-6);
+    u.mem.gdStacks[1] = -1e9;
+    const nh = droneHits(h, u, e).length;
+    h.runUntil(() => droneHits(h, u, e).length > nh + 3, 3);
+    const after = droneHits(h, u, e).slice(nh).map((c) => c.amount / u.s.atk);
+    assert.ok(after.some((x) => Math.abs(x - Math.min(fn.max, r1 + fn.delta)) < 1e-6), `drone 2 back on the same enemy goes on from its ramp (${after})`);
+    assert.ok(!after.some((x) => Math.abs(x - fn.init) < 1e-6), 'no drone back at init on the same enemy');
+    const r0 = u.mem.gdRamp.d[0].ramp;
+    h.runUntil(() => !u.skill.active, 40);
+    approx(u.trait.funnelScale, r0 >= fn.max ? fn.max : u.mem.gdRamp.d[0].ramp, 'drone 1 gives its ramp back to the trait');
+    assert.equal(u.trait.funnelTarget, e.id);
+    h.b.retreat(u);
+    h.b.redeploy(u, { free: true });
+    u.mem.gdStacks = [-1e9, -1e9, -1e9];
+    const n2 = droneHits(h, u, e).length;
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => droneHits(h, u, e).length >= n2 + 3, 3), 'drones again');
+    const again = droneHits(h, u, e).slice(n2, n2 + 3).map((c) => c.amount / u.s.atk);
+    assert.ok(again.every((x) => Math.abs(x - fn.init) < 1e-6), `every record (and the trait's) cleared at a deployment: from init (${again})`);
+    done(h);
+  }
 });
