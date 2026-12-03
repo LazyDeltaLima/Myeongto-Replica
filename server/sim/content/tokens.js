@@ -82,6 +82,7 @@
 //
 // Exports for other content: ownVariant (the owner's variant of a token record), spawnYanyou, spawnMapChar, findSummonTile, summonToken, tacticalPoint, wolfShadows,
 // COUNTDOWN_SUMMONS / startCountdown (the countdown summons' 无敌 + 禁疗 and timer bar, shared with the kits that time them),
+// holdInvincible (a marker summon's 无敌, shared with 乌尔比安's kit, kits/ops/op-ulpia.js),
 // champagneHold / champagneLeavesWithOwner (香槟炸弹's durability and 装置 selection barrier, and its leaving with her, shared
 // with 琳琅诗怀雅's kit, kits/ops/op-swire2.js),
 // wolfShadowInterval, installWolfTacticalPoint, wolfTacticalPoint, wolfSwitchBack, wolfGrowth (the 狼群's 战术点形态, its
@@ -234,6 +235,17 @@ function onDeploy(battle, unit, fn, priority = 0) {
 /** @param {Battle} battle @param {Unit} unit */
 function untargetable(battle, unit) {
   battle.addBuff(unit, { key: 'trait:untargetable', flags: { untargetable: true }, persist: true, allowDead: true });
+}
+
+/**
+ * 无敌 a marker summon holds from deployment (its prefab's CommonAbilities passive, abnormal flag 5 INVINCIBLE): no damage —
+ * a 无视无法选择 hit or a 流失 included — and, with its 不可选中, no status of the other side (battle/status.js). For the
+ * kits whose summon has nothing else to give it (投递坐标, 从不混淆的方向); the build leaves flag 5 to the kits
+ * (tools/build-data.mjs ABNORMAL_FLAGS, docs/rules/sim.md 「치료 금지와 孤立」).
+ * @param {Battle} battle @param {Unit} unit
+ */
+export function holdInvincible(battle, unit) {
+  battle.addBuff(unit, { key: 'trait:invincible', flags: { invulnerable: true }, persist: true, allowDead: true });
 }
 
 /**
@@ -534,12 +546,13 @@ export function summonToken(battle, owner, tokenId, placement = 'melee', opts = 
 // ---------------------------------------------------------------------------------------------------------------
 // token kits
 
-/** @param {{ hideFromEnemies?: boolean, block?: number | null }} [opts] @returns {() => TokenKit} */
-const inert = ({ hideFromEnemies = false, block = null } = {}) => () => ({
+/** @param {{ hideFromEnemies?: boolean, invincible?: boolean, block?: number | null }} [opts] @returns {() => TokenKit} */
+const inert = ({ hideFromEnemies = false, invincible = false, block = null } = {}) => () => ({
   skill: null,
   trait: { noAttack: true },
   install(battle, unit) {
     if (hideFromEnemies) untargetable(battle, unit);
+    if (invincible) holdInvincible(battle, unit);
     if (block != null) battle.addBuff(unit, { key: 'token:block', persist: true, allowDead: true, mods: { blockCnt: block } });
   },
 });
@@ -1317,6 +1330,7 @@ function ulpiaMarker() {
     trait: { noAttack: true },
     install(battle, unit) {
       untargetable(battle, unit);
+      holdInvincible(battle, unit);   // ulpia_block_passive: 无敌 (its 孤立 is the data's `abnormal`)
       bindToOwnerSkill(battle, unit);
       const home = () => {
         if (!unit.alive) return;
@@ -1910,7 +1924,7 @@ const RAW_KITS = {
   [TOKEN_IDS.ulpiaMarker]: ulpiaMarker,
   [TOKEN_IDS.goldenOath]: goldenOath,
   [TOKEN_IDS.catShield]: catShield,
-  [TOKEN_IDS.deliveryTarget]: inert({ hideFromEnemies: true }),
+  [TOKEN_IDS.deliveryTarget]: inert({ hideFromEnemies: true, invincible: true }),   // token_angel2_inv: 无敌
   [TOKEN_IDS.eagle1]: inert({ hideFromEnemies: true }),
   [TOKEN_IDS.eagle2]: inert({ hideFromEnemies: true }),
   [TOKEN_IDS.eagle3]: inert({ hideFromEnemies: true }),

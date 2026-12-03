@@ -1397,7 +1397,7 @@
       "hooks": [1,157,6900,555,555,1551,1548,4887,131,135,32,31,0,26511,2737,53,132,0,1,139,0,0,0],
       "events": {"atk":793,"bounty":6,"castHit":4,"deploy":25,"die":135,"dmg":1548,"engage":8,"face":71,"fx":114,"heal":86,"skill":65,"spawn":149,"status":586,"swing":603,"tplfx":11},
       "fx": {"anchor":4,"candle":2,"dp":3,"enemySkill":2,"explode":10,"healAoe":1,"kitHit":21,"liberate":1,"link":41,"mark":7,"phase":1,"shield":1,"stacks":5,"summon":4,"telegraph":3,"teleport":8},
-      "snaps": "a4ed64cb e8b59e0c 348df821 9387c34c e067f271 ad4921cd ff4483c3 9081db14 dddf6858 f3cc7c42 eade84c8 2f9f64c0 202dbae4 37431b1c 754dfcc3 a1da01ae d52c4593 ea872462 76ee8b51 8d100c23 5b2fd274 299d2c01 773f221b"
+      "snaps": "a4ed64cb 30f0572a 7755710a 3ac42111 517657a4 223989f0 d9c6ab66 6c2f3bc6 b5099a46 cded5e1a 23f3faf0 bd433d34 c9e15ae4 fa22c488 cf6e7e54 8012b659 ea19a6f8 4438ec4d cdd76bd9 7482db57 9deb03d0 59c8250d b3c765c7"
     },
     "roster-021": {
       "about": "pass 0 band 6: chess_char_5_24_b chess_char_6_04_a chess_char_6_05_a chess_char_5_23_b chess_char_5_25_b chess_char_5_26_b chess_char_6_01_a chess_char_6_02_a chess_char_6_03_a chess_char_6_06_a chess_char_6_07_a chess_char_6_08_a token_10026_bgsnow_subbow token_10017_skadi2_dedant",

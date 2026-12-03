@@ -3907,6 +3907,12 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 「처음부터」인 버프: 붙을 때 주인에게 거는 능력 — 선택기 없는 `PassiveBuffAbility`, `ON_ATTACHED`(0)에 조건 없이 도는 `BuffToOwner`(울피아누스의 从不混淆的方向). 붙는 때는 자리로 가른다: `CommonAbilities/…`·`Trait`는 늘, `Modes/<모드>/…`는 그 모드만이라 프리팹의 모든 모드에 같은 플래그가 있을 때만, `Talents/<k>`는 소환물 표의 재능(그 prefabKey) 이 모든 변형에서 열렸을 때만(일부만 열리면 생성이 멈춤), 수명이 정해진 버프는 그 템플릿이 유닛을 함께 끝낼 때(`…suicide…`: 「小自在」·기동 방패)만. 스킬·트리거·토글 등 다른 능력의 플래그는 `other`로 적고 읽지 않는다(재구성체 S3 모드, 뮤엘시스 유동체 Recharge 모드 등).
   - 플래그 7 `HEAL_FREE` → `healFree`, 15 `ALLY_TARGET_FREE` → `isolated`. 프리팹에 함께 있는 3 저지 불가·5 무적·6 불사·8·18·21·27은 `ABNORMAL_FLAGS`에 이유와 함께 이름만 있고 키트가 맡는다. 거기 없는 플래그나 표에 줄이 없는 소환물은 생성이 멈춘다.
   - 재발 방지: 원인 제거 — 소환물의 이상 상태를 추출기가 프리팹에서 읽고, 생성기가 모르는 플래그·줄 없는 소환물에서 멈춘다.
+- **소환물의 무적**(2026-12-04, 공식 클라에서 확인): 프리팹의 `held` 버프에 무적(5 `INVINCIBLE`)이 있는 소환물 14개를 하나씩 시뮬과 견줬다. 무적은 생성기가 읽지 않고 키트가 준다 — 늑대 무리(`token_10028_vigil_wolf`)·유동체(`token_10030_mlyss_wtrman`)·체리 3호(`token_10037_mitm_trshrb`)의 `…_state_1`도 `CommonAbilities` 패시브라 「늘」로 읽히지만, 실은 전환 시전이 끝내는 배치 처음 1초 상태다(그 셋은 위 「뮤엘시스 유동체」·「비질 늑대 무리」 판정대로 키트가 1초 준다). 생성기가 플래그 5를 `abnormal`로 주면 그 셋이 늘 무적이 된다.
+  - 키트가 배치마다 계속 주는 것: 스카디의 시본(`token_10017_skadi2_dedant`, `startCountdown`)·전자동 스타일러(`token_10018_robrta_mach`)·스테인리스™ 멀티 플랫폼(`token_10027_ironmn_pile1`·`2`, 재능 1 — 모든 변형에서 열림)·牵绊(`token_10065_demetr_dmtpos`)·战术锚点(`token_10068_kalts2_mtship`, 재능 1)·“一会儿见！”(`token_10071_aglna2_agairp`) — 공식 한국어 이름 없는 셋.
+  - 모드 하나만의 것: 지휘 센터(`token_10066_closur_ourbase`)는 Recharge 모드(전술 포인트 형태) — 시뮬은 그때 전장 밖이다. 구조적 원리(`token_10069_mcnist_mcgraf`)는 Rush_Begin 모드(돌진) — 시뮬은 돌진 동안 철수시켜 둔다. 둘 다 아무것도 닿지 않아 같다. 재구성체(`token_10050_monstr_prosts`)의 S3 모드 무적(`other`)은 길잡이 형태로, 시뮬은 그 칸을 잡아 두기만 한다(`Battle.holdTile`).
+  - **고침**: 헷갈리지 않는 방향(从不混淆的方向 `token_10039_ulpia_block`, `ulpia_block_passive` [5, 15])과 배달 좌표(`token_10056_angel2_target`, `token_angel2_inv` [3, 5])는 선택 불가만 있고 무적이 없었다 — 무시 선택 피해·생명 손실이 닿고 적 상태 이상도 걸렸다. 이제 `content/tokens.js holdInvincible`(`op-ulpia.js`의 표식, `tokens.js ulpiaMarker`, 배달 좌표의 `inert`). 배달 좌표의 저지 불가(3)는 다음 줄 몫.
+  - 글룸핀서호 - 프로토타입(`token_10027_ironmn_pile3`)은 무적이 없다(3·7·8·15·21).
+  - 재발 방지: `test/sim/token-invincible.test.js` — 프리팹이 무적을 가진 소환물마다 시뮬이 어디서 주는지 적은 목록과 추출 결과를 견주고(새 소환물이 오면 실패), 실제 경로로 두 표식의 무적을 본다.
 
 ## 규정 전장을 19×21 틀로 (2026-11-08)
 

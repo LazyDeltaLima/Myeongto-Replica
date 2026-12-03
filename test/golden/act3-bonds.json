@@ -754,7 +754,7 @@
       "hooks": [1,47,2547,182,182,335,335,1697,34,36,13,10,0,3819,611,23,30,0,1,45,0,0,0],
       "events": {"atk":187,"castHit":2,"deploy":17,"die":36,"dmg":335,"engage":8,"face":22,"fx":62,"heal":24,"skill":23,"spawn":40,"status":68,"swing":192,"tplfx":36},
       "fx": {"anchor":2,"aoe":1,"buff":2,"displace":17,"kitHit":2,"link":2,"stacks":33,"teleport":3},
-      "snaps": "efc3a444 a9d5533c 3ebacb6b 434470d7 9b330928 1de919fd 3a71f40d 07ad2a97 1eed798f"
+      "snaps": "389e0e34 102a51fc 47e58907 54d8ded8 6ec3f623 d4fb9f1d 5d24c5ad 80ce23b7 0811f82f"
     },
     "bond-kjeragShip-low": {
       "about": "谢拉格 low: tier 1 layers 1; chess_char_1_06_a chess_char_3_04_a chess_char_2_05_a chess_char_2_10_a chess_char_3_02_a chess_char_3_03_a chess_char_3_05_a chess_char_3_06_a",

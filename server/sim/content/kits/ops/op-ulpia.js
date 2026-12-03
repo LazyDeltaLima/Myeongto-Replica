@@ -4,6 +4,7 @@
 import { COLS } from '../../../constants.js';
 import { frontOf } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
+import { holdInvincible } from '../../tokens.js';
 import {
   RING1, num, on, inRange, talent, traitBb, skillGrid, mods, dist, isAbyssal, isOp, selectedId, lazySkills, instantKind,
   permBuff, enemiesInGrid,
@@ -78,7 +79,8 @@ function move(battle, unit, sr, sc, stop, tokenId) {
   // PRTS's "where it fell" (帮助 「原地留下一个“倒地干员”」), for this 【移动】 only; the return or his next
   // deployment clears it
   unit.downAtHome = true;
-  const marker = battle.spawnToken(unit, tokenId, home[0], home[1], { untargetable: true, kit: { skill: null, trait: { noAttack: true } } });
+  // the marker holds 无敌 (ulpia_block_passive, abnormal flags 5 + 15 — its 孤立 is the data's `abnormal`)
+  const marker = battle.spawnToken(unit, tokenId, home[0], home[1], { untargetable: true, kit: { skill: null, trait: { noAttack: true }, install: holdInvincible } });
   unit.mem.anchorHome = { r: home[0], c: home[1], marker };
   battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
 }
