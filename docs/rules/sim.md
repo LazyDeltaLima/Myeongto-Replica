@@ -1701,6 +1701,16 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   멈추고 그 트리거(`triggerInterval` 0.2초)에서 시전하므로 1.2초. 철수는 `RallyPoint.Withdraw`가 기본 분류에서 체력을 0으로 놓아 쓰러짐과 같은 `[listener]`
   길을 탄다 → 키트는 철수(`retreat`)도 Recharge로 보낸다. 전에는 첫 1초가 엔진의 탄생 상태(공격만 안 함)뿐이었고, 철수한 유동체는 그대로 사라졌다. 시험
   `tokens_summons.test.js` 「each deployment starts off the fight …」.
+- **비질(伺夜) 늑대 무리의 전환 1초** (2026-12-04, 공식 클라에서 확인 — 토큰 프리팹 `token_10028_vigil_wolf`, 템플릿 `vigil_wolf_t_1[trigger][imme]`):
+  유동체와 같은 구조다. 루트 `RallyPoint` `_category` 2·모드 0 Recharge로 태어나고, `Passive`의 `vigil_wolf_state_1`(무적·불사·강제 무장 해제)이 곧바로
+  `vigil_wolf_switch`(`_preDelay` 1초, `ReBorn` 클립)를 시전해 1초 뒤에야 전투 모드가 된다. 전술 포인트 형태(Recharge)에서의 복귀도 `vigil_wolf_t_1[trigger]`
+  (재능 `interval` 25초) 뒤 같은 시전, 비질 S1 ①(`vigil_s_1[enhance]`의 `CheckFirstRallyPointMode` → 같은 `[trigger][imme]`)도 같은 시전이라 1초 뒤에 선다.
+  狼影가 느는 주기 `vigil_wolf_t_1_enhance[trigger]`는 전투 모드의 재능이라 전환이 끝난 때부터 돈다. 그래서 두 무리(판 기물 `tokens.js wolfPack`·비질 키트의
+  무리) 모두: 새 배치마다 처음 1초는 저지 없음·표적 안 됨·공격 안 함·무적(버프 `vigil_wolf_state_1`, `installWolfTacticalPoint`), 복귀는 쓰러진 뒤 25 + 1초,
+  S1 ①은 시전 1초 뒤(`wolfSwitchBack` — 전환 동안 이미 돌던 복귀 타이머는 취소, 칸이 막히면 0.25초마다 다시), 狼影 주기는 첫 배치에선 배치 1초 뒤부터,
+  복귀에선 선 때부터(`wolfGrowth`). 전에는 배치 즉시 전투(엔진 탄생 상태 1초만 공격 안 함), 복귀 25초, S1 ① 즉시였다. 철수는 이미 쓰러짐과 같다
+  (`WOLF_TAC_EXITS`). 복귀한 무리에 엔진 탄생 상태가 한 번 더 붙는 것은 따로(체리 3호·유동체·지휘 센터와 같은 줄). 이펙트 `vigil_token_start`는 렌더가 아직
+  선 때(배치) 튼다(rules/fx.md 「伺夜 늑대 무리」). 재발 방지: `test/content/kits_alt_t3.test.js` 「3_19 伺夜 狼群: each deployment starts in its switch …」.
 
 ## 적 스킬 = 일반 공격 차례 (2026-10-21, 관리자 제보 「퀸투스가 HP가 낮아지면 기억보다 너무 셈」, 관리자 결정 2026-10-21 「엔진 전체로」)
 적 스킬(enemy_database `skills`)을 EN 공식 클라대로 일반 공격 **자리에서** 쓴다. 켜진 Lua 핫픽스(`DefinedFix.lua` en_US·zh_CN)에 아래 클래스 없음.

@@ -8,7 +8,7 @@ import { getDefaultSource } from '../../server/sim/simdata.js';
 import { skillSpecSource } from '../../server/sim/content/index.js';
 import { effectiveProfile, attackTiming } from '../../server/sim/ai.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
-import { wolfShadows, wolfTacticalPoint } from '../../server/sim/content/tokens.js';
+import { wolfShadows, wolfTacticalPoint, WOLF_BORN } from '../../server/sim/content/tokens.js';
 import { chessKitsOfTier } from '../helpers/chessKits.js';
 import { KITS as ALL_KITS } from '../../server/sim/content/kits/index.js';
 
@@ -850,7 +850,7 @@ const vigilUnits = (id, skillId, piece) => {
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} ≈ ${b}`);
 const silence = (h, u, on) => (on ? h.b.addBuff(u, { key: 'test:silence', flags: { silence: true } }) : h.b.removeBuff(u, 'test:silence'));
 
-test('3_19 伺夜 狼群 战术点形态: the fatal hit on the last 狼影 — out of the fight for the 狼影 interval (data), then back on its tile at full HP with one 狼影 and a fresh cycle (kit pack and prep piece)', () => {
+test('3_19 伺夜 狼群 战术点形态: the fatal hit on the last 狼影 — out of the fight for the 狼影 interval (data) and its 1 s switch, then back on its tile at full HP with one 狼影 and a fresh cycle (kit pack and prep piece)', () => {
   for (const id of BOTH('chess_char_3_19_a')) for (const piece of [false, true]) {
     const iv = WOLF_IV(id), tag = `${id} ${piece ? 'piece' : 'kit pack'}`;
     assert.equal(iv, 25, '25 s on both chess (data)');
@@ -879,8 +879,12 @@ test('3_19 伺夜 狼群 战术点形态: the fatal hit on the last 狼影 — o
     assert.equal(w.alive, false, `${tag}: still in its 战术点形态 (not back after the token's 10 s redeploy time)`);
     assert.equal(h.hooksOf('attack').filter((c) => c.attacker === w).length, bites0, `${tag}: no attack`);
     assert.notEqual(e.blockedBy, w, `${tag}: blocks nothing`);
+    // vigil_wolf_t_1[trigger] casts vigil_wolf_switch after the interval: it stands when its `_preDelay` (1 s) ends
+    h.run(1);
+    assert.equal(w.alive, false, `${tag}: still switching`);
     assert.ok(h.runUntil(() => w.alive, 1), `${tag}: back`);
-    close(h.b.time - t0, iv, 0.1, `${tag}: after the 狼影 interval`);
+    close(h.b.time - t0, iv + 1, 0.1, `${tag}: after the 狼影 interval and its switch`);
+    assert.equal(w.findBuff(WOLF_BORN), null, `${tag}: a return spent its switch in the 战术点形态`);
     assert.equal(wolfTacticalPoint(w), null);
     assert.deepEqual([w.tileR, w.tileC], tile, `${tag}: on its tile`);
     assert.equal(w.hp, w.s.maxHp, `${tag}: full HP`);
@@ -897,7 +901,31 @@ test('3_19 伺夜 狼群 战术点形态: the fatal hit on the last 狼影 — o
   }
 });
 
-test('3_19 伺夜 S1 领袖的呼唤 by the pack\'s state (PRTS 备注 ①②③): +cost DP each cast; ② +1 狼影 (own cycle untouched), ③ at the maximum HP to max, ① from the 战术点形态 back at once with one 狼影 and a fresh cycle — a stale return timer never revives it (kit pack and prep piece)', () => {
+test('3_19 伺夜 狼群: each deployment starts in its switch out of Recharge — 1 s with no block, no target, no attack (vigil_wolf_state_1 → vigil_wolf_switch `_preDelay`), its 狼影 cycle from the end of it (kit pack and prep piece)', () => {
+  for (const id of BOTH('chess_char_3_19_a')) for (const piece of [false, true]) {
+    const iv = WOLF_IV(id), tag = `${id} ${piece ? 'piece' : 'kit pack'}`;
+    const h = makeBattle({ defs: { enemies: { enemy_d: dummy('enemy_d', { atk: 0 }) }, chess: noGarrison(id) }, timeLimit: 120, hooks: ['attack'], flags: { dpPerSec: 0 },
+      units: vigilUnits(id, null, piece), enemies: [{ key: 'enemy_d', pos: piece ? [11, 5] : [9, 3], time: 0 }] });
+    h.step();
+    const u = h.unit(1), w = u.trait.reinforcement, e = h.enemy('enemy_d');
+    assert.ok(w && w.alive, `${tag}: deployed`);
+    const born = w.findBuff(WOLF_BORN);
+    assert.ok(born, `${tag}: in its switch`);
+    for (const f of ['noBlock', 'untargetable', 'invulnerable', 'disarm']) assert.equal(w.hasFlag(f), true, `${tag}: ${f} during the switch`);
+    h.run(0.8);
+    assert.notEqual(e.blockedBy, w, `${tag}: blocks nothing during its switch`);
+    assert.equal(h.hooksOf('attack').filter((c) => c.attacker === w).length, 0, `${tag}: no bite during its switch`);
+    assert.ok(h.runUntil(() => !w.findBuff(WOLF_BORN), 0.5), `${tag}: the switch ends`);
+    close(h.b.time - w.deployedAt, 1, 0.05, `${tag}: 1 s`);
+    assert.ok(h.runUntil(() => e.blockedBy === w, 1), `${tag}: blocks after it`);
+    assert.equal(wolfShadows(w), 2);
+    assert.ok(h.runUntil(() => wolfShadows(w) === 3, iv + 2), `${tag}: the next 狼影`);
+    close(h.b.time - w.deployedAt, iv + 1, 0.1, `${tag}: an interval after the switch ends`);
+    done(h);
+  }
+});
+
+test('3_19 伺夜 S1 领袖的呼唤 by the pack\'s state (PRTS 备注 ①②③): +cost DP each cast; ② +1 狼影 (own cycle untouched), ③ at the maximum HP to max, ① from the 战术点形态 back after its 1 s switch with one 狼影 and a fresh cycle — a stale return timer never revives it (kit pack and prep piece)', () => {
   for (const id of BOTH('chess_char_3_19_a')) for (const piece of [false, true]) {
     const b = SB(id, 'skchr_vigil_1'), iv = WOLF_IV(id), tag = `${id} ${piece ? 'piece' : 'kit pack'}`;
     const h = makeBattle({ defs: { chess: noGarrison(id) }, timeLimit: 120, flags: { dpPerSec: 0 }, units: vigilUnits(id, 'skchr_vigil_1', piece) });
@@ -916,7 +944,8 @@ test('3_19 伺夜 S1 领袖的呼唤 by the pack\'s state (PRTS 备注 ①②③
       assert.equal(u.skill.activations, n0 + 1, `${tag}: cast`);
       approx(p.dp, dp0 + b.cost, 1e-9, `${tag}: +cost DP`);
     };
-    // ② below the maximum, 5 s into the pack's cycle: one more 狼影; its own next one still comes at deploy + interval
+    // ② below the maximum, 5 s into the pack's cycle: one more 狼影; its own next one still comes an interval after its
+    // first switch ends (deploy + 1 s + interval)
     assert.equal(wolfShadows(w), 2);
     h.run(5);
     cast();
@@ -925,19 +954,23 @@ test('3_19 伺夜 S1 领袖的呼唤 by the pack\'s state (PRTS 备注 ①②③
     h.b.dealDamage(null, w, { amount: 1e9, type: 'true' });
     assert.equal(wolfShadows(w), 2);
     assert.ok(h.runUntil(() => wolfShadows(w) === 3, iv), `${tag} ②: the pack's own 狼影`);
-    close(h.b.time - w.deployedAt, iv, 0.1, `${tag} ②: on the cycle from its deployment, not from the cast`);
+    close(h.b.time - w.deployedAt, iv + 1, 0.1, `${tag} ②: on the cycle from its deployment's switch, not from the cast`);
     // ③ at the maximum: the pack's HP back to max, the count unchanged
     w.hp = w.s.maxHp * 0.3;
     cast();
     assert.equal(wolfShadows(w), 3, `${tag} ③: still at the maximum`);
     assert.equal(w.hp, w.s.maxHp, `${tag} ③: HP to max`);
-    // ① in its 战术点形态: back at once, one 狼影, full HP, a fresh cycle
+    // ① in its 战术点形态: its switch at once (vigil_s_1[enhance] CheckFirstRallyPointMode), back 1 s later with one 狼影,
+    // full HP, a fresh cycle
     for (let i = 0; i < 3; i++) h.b.dealDamage(null, w, { amount: 1e9, type: 'true' });
     assert.ok(!w.alive && wolfTacticalPoint(w), `${tag}: 战术点形态`);
     h.run(3);
     assert.equal(w.alive, false, `${tag}: waits in its 战术点形态 without a cast`);
     cast();
-    assert.ok(w.alive, `${tag} ①: back at once`);
+    const tCast = h.b.time;
+    assert.equal(w.alive, false, `${tag} ①: switching`);
+    assert.ok(h.runUntil(() => w.alive, 1.5), `${tag} ①: back`);
+    close(h.b.time - tCast, 1, 0.05, `${tag} ①: after the switch's 1 s`);
     assert.equal(wolfTacticalPoint(w), null);
     assert.equal(wolfShadows(w), 1, `${tag} ①: one 狼影`);
     assert.equal(w.hp, w.s.maxHp, `${tag} ①: full HP`);
@@ -952,15 +985,15 @@ test('3_19 伺夜 S1 领袖的呼唤 by the pack\'s state (PRTS 备注 ①②③
     const tDown = h.b.time;
     h.run(3);
     cast();
-    assert.ok(w.alive);
+    assert.ok(h.runUntil(() => w.alive, 1.5));
     h.run(2);
     h.b.dealDamage(null, w, { amount: 1e9, type: 'true' });
     assert.ok(wolfTacticalPoint(w), `${tag}: 战术点形态 again`);
     const tDown2 = h.b.time;
-    h.run(tDown + iv + 0.5 - h.b.time);
+    h.run(tDown + iv + 1.5 - h.b.time);
     assert.equal(w.alive, false, `${tag}: the cancelled return does not revive it`);
-    assert.ok(h.runUntil(() => w.alive, 6), `${tag}: back`);
-    close(h.b.time - tDown2, iv, 0.1, `${tag}: an interval after the second knock-out`);
+    assert.ok(h.runUntil(() => w.alive, 7), `${tag}: back`);
+    close(h.b.time - tDown2, iv + 1, 0.1, `${tag}: an interval and its switch after the second knock-out`);
     done(h);
   }
 });

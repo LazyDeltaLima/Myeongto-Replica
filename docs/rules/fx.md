@@ -4384,8 +4384,8 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
   - 잔해: `trshrb_t_1[trash_born]`의 `token_mitm_trshrb_waste_01` 한 번.
   - 같은 루트(`RallyPoint` `_category` 2)의 다른 오퍼레이터 소환물 (2026-12-04, 공식 클라에서 확인 — 토큰 프리팹·버프 템플릿): 뮤엘시스 유동체
     `token_10030_mlyss_wtrman`과 비질 늑대 `token_10028_vigil_wolf`는 모드 0이 Recharge이고 `Passive`의 `[trigger][imme]`가 전환 능력(`_preDelay` 1초)을
-    곧바로 시전해 배치마다 처음 1초가 전투 밖이며, 철수는 체력 0 길이라 쓰러짐과 같은 `[listener]`(`ON_BEFORE_TRY_SET_HP_ZERO`)를 탄다. 유동체는 고쳤다
-    (rules/sim.md 「뮤엘시스 유동체의 쓰러짐」). 클로저 지휘 센터 `token_10066_closur_ourbase`는 `CommonAbilities`의 `closur_passive`가 태어날 때 바로
+    곧바로 시전해 배치마다 처음 1초가 전투 밖이며, 철수는 체력 0 길이라 쓰러짐과 같은 `[listener]`(`ON_BEFORE_TRY_SET_HP_ZERO`)를 탄다. 둘 다 고쳤다
+    (rules/sim.md 「뮤엘시스 유동체의 쓰러짐」·「비질(伺夜) 늑대 무리의 전환 1초」). 클로저 지휘 센터 `token_10066_closur_ourbase`는 `CommonAbilities`의 `closur_passive`가 태어날 때 바로
     `SwitchRallyPointCategory` DEFAULT·`RallyPointReborn`을 해 처음부터 전투 안이고(시뮬과 같음), 철수는 S1~S3 모드의 `closur_ourbase_t_1[listener]`로
     전술 포인트 형태가 된다(시뮬과 같음).
   - S1: `mitm_s_1`의 `mitm_skill_01_hit_01`을 터지는 전차 자리에. S2 버프 `token_mitm_trshrb_skill_buff_01`은 키트 버프 `mitm_s_2[to_token][attribute]`로 저절로 그려진다(`worn`).

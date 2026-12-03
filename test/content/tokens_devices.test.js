@@ -249,15 +249,16 @@ test('狼群: board piece becomes 伺夜\'s 援军; 2→3 狼影 (block & hits),
   h.b.dealDamage(null, wolf, { amount: 1e6, type: 'true' });
   h.b.dealDamage(null, wolf, { amount: 1e6, type: 'true' });
   // the last shadow falls: 战术点形态 (PRTS 狼群 备注) — off the field, kept, 0 狼影, for the 狼影 interval (data), then
-  // back on its tile with one 狼影 (no longer a full pack after the token's redeploy time)
+  // its switch out of Recharge (vigil_wolf_switch `_preDelay` 1 s), back on its tile with one 狼影 (no longer a full pack
+  // after the token's redeploy time)
   assert.equal(wolf.alive, false, 'last shadow falls');
   assert.ok(wolfTacticalPoint(wolf), '战术点形态');
   assert.equal(wolf.removed, false);
   assert.equal(wolfShadows(wolf), 0);
   const died = h.b.time, iv = wolfShadowInterval(wolf.def);
   assert.equal(iv, tokDef(TOKEN_IDS.wolfPack, 'chess_char_3_19_b').talents[0].bb.interval, 'the talent interval');
-  assert.ok(h.runUntil(() => wolf.alive, iv + 1), 'back');
-  approx(h.b.time - died, iv, 0.004);
+  assert.ok(h.runUntil(() => wolf.alive, iv + 2), 'back');
+  approx(h.b.time - died, iv + 1, 0.004);
   assert.deepEqual([wolf.tileR, wolf.tileC], [9, 6], 'on its tile');
   assert.equal(wolfShadows(wolf), 1, 'one 狼影');
   assert.equal(wolf.s.blockCnt, 1);
@@ -1347,6 +1348,7 @@ test('狼群 (generic 伺夜): a killed pack waits while 伺夜 is down and come
   h.step();
   const vigil = h.unit('chess_char_3_19_a');
   const wolf = vigil.trait.reinforcement;
+  h.run(1.1); // past its switch out of Recharge (1 s 无敌, tokens.js WOLF_BORN)
   h.b.dealDamage(null, wolf, { amount: 1e7, type: 'true' });
   h.b.dealDamage(null, wolf, { amount: 1e7, type: 'true' });
   assert.equal(wolf.alive, false, 'pack down');

@@ -61,6 +61,7 @@ for (const [label, owner, tokenId, lifeWant] of CASES) {
 
 test('a summon that is attacked keeps its HP as HP: 伺夜\'s 狼群 takes damage, is no countdown summon', () => {
   const { h, t } = field({ chessId: 'chess_char_3_19_a' }, 'token_10028_vigil_wolf');
+  h.run(1.1); // past its switch out of Recharge (each deployment's first 1 s is 无敌: tokens.js WOLF_BORN)
   assert.ok(!COUNTDOWN_SUMMONS.has(t.defId) && t.countdown == null && !t.s.flags.invulnerable);
   h.b.dealDamage(null, t, { amount: 100, type: 'true', canDodge: false, tags: ['terrain'] });
   assert.ok(t.hp < t.s.maxHp);

@@ -2,7 +2,7 @@
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
 import { num, defOf, talentBb, selectedId, altSkills, alive, fx, textNum, tacticalPoint } from '../shared/tier3.js';
-import { installWolfTacticalPoint, wolfReturnNow, wolfShadowInterval, wolfTacticalPoint } from '../../tokens.js';
+import { installWolfTacticalPoint, wolfGrowth, wolfShadowInterval, wolfSwitchBack, wolfTacticalPoint } from '../../tokens.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -14,12 +14,12 @@ const tokensOf = (/** @type {Battle} */ battle, /** @type {Unit} */ owner, /** @
 export default {
   // ---- 3_19 伺夜 · 战术家 — the tactical reinforcement is the wolf pack (狼群领袖: 2 wolves, +1 every 25 s up to 3, each
   //      wolf = +1 block and one more bite, a wolf is lost instead of the pack dying; the fatal hit on the last one, or a
-  //      撤退, puts the pack in its 战术点形态 — out of the fight for the 狼影 interval, then back on its tile with one
-  //      wolf: tokens.js installWolfTacticalPoint, PRTS 狼群领袖 备注); 狼群天性: DEF ignore vs pack-blocked
+  //      撤退, puts the pack in its 战术点形态 — out of the fight for the 狼影 interval and its 1 s switch, then back on its
+  //      tile with one wolf; each deployment starts with that switch: tokens.js installWolfTacticalPoint, PRTS 狼群领袖 备注); 狼群天性: DEF ignore vs pack-blocked
   //      enemies; S3 领袖的尊严: DP over time, 三连击, bonus arts vs pack-blocked enemies; 精锐 module: pack takes less
   //      damage from the enemies it blocks (token module talent). A 狼群 piece placed in the prep phase is the pack.
   //      S1 领袖的呼唤 (自动触发, only while the pack is on the field — standing or in its 战术点形态): +cost DP, and by the
-  //      pack's state (PRTS 备注) ① 战术点形态: back at once with one “狼影” and a fresh growth cycle, ② below the
+  //      pack's state (PRTS 备注) ① 战术点形态: back after its 1 s switch with one “狼影” and a fresh growth cycle, ② below the
   //      talent's maximum: one more “狼影” (its own cycle untouched), ③ at the maximum: the pack's HP to max; S2 领袖的馈赠
   //      (only while the pack stands): +cost DP; the pack's next attack hits ×atk_scale and, as it strikes, the pack
   //      recovers hp_ratio of its max HP (the client heals on that bite) — a kill by that attack gives +cost DP.
@@ -61,21 +61,16 @@ export default {
           fx(battle, 'summon', w, { src: vigil.id, wolves: w.mem.wolves });
           return true;
         };
-        // every deployment: the initial count — or one “狼影” back from the 战术点形态 (tokens.js wolfReturnNow: "持续时间
-        // 结束后狼影层数变回1层", S1 ①) — and a fresh growth cycle (the previous one stops at its next tick)
+        // every deployment: the initial count — or one “狼影” back from the 战术点形态 (tokens.js wolfSwitchBack: "持续时间
+        // 结束后狼影层数变回1层", S1 ①) — and a fresh growth cycle from the end of its switch (tokens.js wolfGrowth; the
+        // previous one stops at its next tick)
         battle.on('deploy', (ctx) => {
           if (ctx.unit !== w) return;
           const back = w.mem.wolfReturn;
           w.mem.wolves = back ? 1 : Math.max(1, Math.min(maxWolves, initial));
           apply();
           if (back && back.src == null) fx(battle, 'summon', w, { wolves: w.mem.wolves }); // (S1 ① shows its own)
-          const seq = w.deploySeq;
-          if (grow > 0) {
-            battle.every(grow, (/** @type {Battle} */ b, sched) => {
-              if (!w.alive || w.deploySeq !== seq) { sched.cancel(); return; }
-              w.mem.addWolf();
-            }, { owner: w });
-          }
+          wolfGrowth(battle, w, grow, () => { w.mem.addWolf(); });
         }, { owner: w, priority: 20 });
         // fatal with more than one wolf: one is lost, full HP; on the last one the knock-out goes through — 战术点形态
         battle.on('fatal', (ctx) => {
@@ -93,7 +88,7 @@ export default {
             fx(battle, 'wolfShadowLost', w, { wolves: 0 });
           },
         });
-        const mod = tal.find((/** @type {Record<string, any> | null} */ t) => t && t.bb && t.bb.damage_scale != null);
+        const mod = tal.find((/** @type {{ bb?: Record<string, unknown> } | null} */ t) => t && t.bb && t.bb.damage_scale != null);
         if (mod) {
           battle.on('hit', (ctx) => {
             if (ctx.target === w && ctx.source && ctx.source.blockedBy === w) ctx.dmg.mul *= num(mod.bb.damage_scale, 1);
@@ -106,7 +101,7 @@ export default {
     // the pack or 伺夜 leaves)
     const packTaunt = (/** @type {Unit} */ w) => {
       if (w.mem.packTaunt == null) {
-        const t = (w.def?.talents || []).find((/** @type {Record<string, any> | null} */ x) => x && x.bb && x.bb.taunt_level != null);
+        const t = (w.def?.talents || []).find((/** @type {{ bb?: Record<string, unknown> } | null} */ x) => x && x.bb && x.bb.taunt_level != null);
         w.mem.packTaunt = t ? num(t.bb.taunt_level) : 0;
       }
       return w.mem.packTaunt;
@@ -259,9 +254,10 @@ export default {
           // (the owner's decision of 2026-10-05): the kit casts it as soon as it is ready while the pack is on the field —
           // standing, or in its 战术点形态 while 伺夜 stands (installCall, packOf); without a pack it waits at full SP — until
           // 0.2.0 it fired at SP_FULL and paid its DP with no pack. The cast always pays +cost DP; its effect follows the
-          // pack's state (备注 ①②③): ① in its 战术点形态 the pack comes back at once with one 狼影 and a fresh 狼影 cycle (its
-          // pending return is cancelled — tokens.js wolfReturnNow), ② standing below the maximum: one more 狼影 (the pack's
-          // own cycle untouched), ③ at the maximum: the pack's HP to max — a reset like the talent's, not a heal (the pack
+          // pack's state (备注 ①②③): ① in its 战术点形态 the pack starts its switch at once (official client: vigil_s_1[enhance]
+          // CheckFirstRallyPointMode casts the pack's switch) and stands after it, 1 s, with one 狼影 and a fresh 狼影 cycle
+          // (its pending return is cancelled — tokens.js wolfSwitchBack), ② standing below the maximum: one more 狼影 (the
+          // pack's own cycle untouched), ③ at the maximum: the pack's HP to max — a reset like the talent's, not a heal (the pack
           // holds 禁疗). Until 0.2.0 a knocked-out pack was waited for and the cast at the maximum only paid its DP.)
           skchr_vigil_1: (s) => ({
             kind: 'instant',
@@ -271,7 +267,7 @@ export default {
               const w = packOf(unit);
               if (!w) return;
               if (!w.alive) { // ①
-                if (wolfReturnNow(battle, w, unit.id)) fx(battle, 'summon', w, { src: unit.id, wolves: w.mem.shadows });
+                wolfSwitchBack(battle, w, unit.id, (p) => fx(battle, 'summon', p, { src: unit.id, wolves: p.mem.shadows }));
                 return;
               }
               if (addShadow(battle, unit, w)) return; // ②

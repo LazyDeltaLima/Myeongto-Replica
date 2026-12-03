@@ -84,7 +84,8 @@
 // COUNTDOWN_SUMMONS / startCountdown (the countdown summons' 无敌 + 禁疗 and timer bar, shared with the kits that time them),
 // champagneHold / champagneLeavesWithOwner (香槟炸弹's durability and 装置 selection barrier, and its leaving with her, shared
 // with 琳琅诗怀雅's kit, kits/ops/op-swire2.js),
-// wolfShadowInterval, installWolfTacticalPoint, wolfTacticalPoint, wolfReturnNow (the 狼群's 战术点形态, shared with the
+// wolfShadowInterval, installWolfTacticalPoint, wolfTacticalPoint, wolfSwitchBack, wolfGrowth (the 狼群's 战术点形态, its
+// switch out of Recharge and its 狼影 cycle, shared with the
 // 伺夜 kit's own pack, kits/ops/op-vigil.js), releaseSkillSummon, SKILL_SUMMON_START_DEPLOY, CAT_SHIELD_KEY,
 // TOKEN_IDS; mapCharTalents and touchGospel (Touch's 攫升 / 超脱 and 恳切福音, shared with the Touch 补位 stand-in kit,
 // kits/ops/standin-acmedc.js).
@@ -728,9 +729,17 @@ export function wolfShadows(unit) { return unit && unit.defId === TOKEN_IDS.wolf
 // (`alive` false: no block, no attack, not targetable) but kept (`removed` false: its hooks live on and its tile stays
 // reserved — Battle.isReservedTile — as the official device holds it), with 0 狼影, for the 狼影 recovery time
 // (wolfShadowInterval: the talent's interval, data); then it is redeployed on its tile, free, at full HP with 1 狼影 and a
-// fresh growth cycle (the pack's own `deploy` handler reads `mem.wolfReturn`). 伺夜 S1 领袖的呼唤 ① brings it back at
-// once (wolfReturnNow); every return timer carries the form's `seq`, so a stale one never revives a pack that came back
+// fresh growth cycle (the pack's own `deploy` handler reads `mem.wolfReturn`). 伺夜 S1 领袖的呼唤 ① starts that return at
+// once (wolfSwitchBack); every return timer carries the form's `seq`, so a stale one never revives a pack that came back
 // and fell again.
+// The switch out of Recharge (official client, token prefab: root RallyPoint `_category` 2, mode 0 Recharge): its Passive
+// vigil_wolf_state_1 (template vigil_wolf_t_1[trigger][imme], 无敌 / 不死 / 强制缴械) casts vigil_wolf_switch at each
+// deployment, and Recharge's vigil_wolf_t_1[trigger] (after the interval) or 伺夜 S1's vigil_s_1[enhance]
+// (CheckFirstRallyPointMode → the same [trigger][imme]) casts it on a return; its `_preDelay` (WOLF_SWITCH) passes before
+// its reborn buff brings the pack into its combat mode. So every deployment starts that long off the fight (WOLF_BORN:
+// no block, not targetable, no attack — as 樱桃三号 and 流形, op-mitm.js BORN, op-mlyss.js MANIFOLD_BORN), a return
+// spends it in its 战术点形态, and the 狼影 cycle (vigil_wolf_t_1_enhance[trigger], a talent of the combat mode) starts
+// when it ends (wolfGrowth).
 
 /**
  * Removal reasons that put a 狼群 in its 战术点形态: the fatal hit on its last 狼影 (the engine's knock-out) and a 撤退 —
@@ -740,6 +749,10 @@ export function wolfShadows(unit) { return unit && unit.defId === TOKEN_IDS.wolf
 const WOLF_TAC_EXITS = new Set(['killed', 'retreat', FORCED_EXIT]);
 /** Seconds between two return tries of a 狼群 whose tile is taken when its 战术点形态 ends (Battle.isReservedTile keeps it). */
 const WOLF_RETURN_RETRY = 0.25;
+/** vigil_wolf_switch `_preDelay` (token prefab Modes/Recharge/Talents, official client): the switch out of Recharge. */
+const WOLF_SWITCH = 1;
+/** The pack's Passive buff: each deployment's switch, off the fight until it ends. */
+export const WOLF_BORN = 'vigil_wolf_state_1';
 
 /** The 狼群领袖 talent of a 狼群 def (its 狼影 stack talent), else its first talent. @param {Def | null} def */
 const wolfLeader = (def) => talentWith(def, 'vigil_wolf_t_1_enhance[trigger].max_stack_cnt') ?? def?.talents?.[0] ?? null;
@@ -764,13 +777,12 @@ export function wolfTacticalPoint(unit) {
 const wolfOwnerStands = (u) => !u.ownerUnit || (u.ownerUnit.alive && u.ownerUnit.deployed);
 
 /**
- * Bring a 狼群 back from its 战术点形态 at once (the end of the form; 伺夜 S1 ①: "立刻切换至拥有1只狼影的召唤物形态（会更新
- * 狼群的狼影刷新周期）"): redeployed on its tile, free, at full HP with 1 狼影 and a fresh growth cycle (its `deploy`
- * handler reads `mem.wolfReturn` = { src }); the pending return is cancelled. False when it is not in the form, its owner
- * is off the field or its tile is taken.
- * @param {Battle} battle @param {Unit} unit @param {Unit | null} [src]
+ * Bring a 狼群 back from its 战术点形态 now: redeployed on its tile, free, at full HP with 1 狼影 and a fresh growth cycle
+ * (its `deploy` handler reads `mem.wolfReturn` = { src }). False when it is not in the form, its owner is off the field
+ * or its tile is taken.
+ * @param {Battle} battle @param {Unit} unit @param {unknown} src
  */
-export function wolfReturnNow(battle, unit, src = null) {
+function wolfReturnNow(battle, unit, src) {
   const tp = wolfTacticalPoint(unit);
   if (!tp || battle.finished || !wolfOwnerStands(unit)) return false;
   unit.mem.wolfReturn = { src };
@@ -778,16 +790,49 @@ export function wolfReturnNow(battle, unit, src = null) {
   try { ok = battle.redeploy(unit, { free: true }); } finally { unit.mem.wolfReturn = null; }
   if (!ok) return false;
   if (unit.mem.wolfTac === tp) unit.mem.wolfTac = null;
-  if (tp.timer) tp.timer.cancel();
   return true;
 }
 
-/** The end of the 战术点形态 `seq` (its timer): the pack comes back — another try shortly when its tile is taken. @param {Battle} battle @param {Unit} unit @param {number} seq */
-function wolfTimerReturn(battle, unit, seq) {
+/**
+ * Start the return of a 狼群 from its 战术点形态 (the end of the form; 伺夜 S1 ①: "立刻切换至拥有1只狼影的召唤物形态（会更新
+ * 狼群的狼影刷新周期）"): its switch cast, then — WOLF_SWITCH later — back (wolfReturnNow), another try shortly when its tile
+ * is taken; `onBack(unit)` once it stands. The pending return timer is cancelled; a switch already under way goes on. False
+ * when it is not in the form or its owner is off the field.
+ * @param {Battle} battle @param {Unit} unit @param {unknown} [src] @param {((unit: Unit) => void) | null} [onBack]
+ */
+export function wolfSwitchBack(battle, unit, src = null, onBack = null) {
   const tp = wolfTacticalPoint(unit);
-  if (!tp || tp.seq !== seq || battle.finished) return;
-  if (wolfReturnNow(battle, unit)) return;
-  tp.timer = battle.after(WOLF_RETURN_RETRY, () => wolfTimerReturn(battle, unit, seq), { owner: unit });
+  if (!tp || battle.finished || !wolfOwnerStands(unit)) return false;
+  if (tp.switching) return true;
+  tp.switching = true;
+  if (tp.timer) tp.timer.cancel();
+  const land = () => {
+    if (wolfTacticalPoint(unit) !== tp || battle.finished) return;
+    if (wolfReturnNow(battle, unit, src)) { if (onBack) onBack(unit); return; }
+    tp.timer = battle.after(WOLF_RETURN_RETRY, land, { owner: unit });
+  };
+  tp.timer = battle.after(WOLF_SWITCH, land, { owner: unit });
+  return true;
+}
+
+/**
+ * The 狼影 growth cycle of the 狼群's current deployment: `grow(battle)` every `interval` from the end of its switch (at once
+ * for a return, which spent the switch in its 战术点形态), until the deployment ends.
+ * @param {Battle} battle @param {Unit} unit @param {number} interval @param {(battle: Battle) => void} grow
+ */
+export function wolfGrowth(battle, unit, interval, grow) {
+  if (!(interval > 0)) return;
+  const seq = unit.deploySeq;
+  const live = () => unit.alive && unit.deploySeq === seq;
+  const start = () => {
+    if (!live()) return;
+    battle.every(interval, (b, sched) => {
+      if (!live()) { sched.cancel(); return; }
+      grow(b);
+    }, { owner: unit });
+  };
+  if (unit.mem.wolfReturn) start();
+  else battle.after(WOLF_SWITCH, start, { owner: unit });
 }
 
 /**
@@ -803,12 +848,18 @@ export function installWolfTacticalPoint(battle, unit, { onEnter = null } = {}) 
     const t = wolfShadowInterval(unit.def) || Math.max(0, num(unit.base.respawnTime, 0));
     const seq = (unit.mem.wolfTacSeq ?? 0) + 1;
     unit.mem.wolfTacSeq = seq;
-    /** @type {{ seq: number, since: number, until: number, timer: Scheduled | null }} */
+    // `until`: its switch starts (vigil_wolf_t_1[trigger]); it stands WOLF_SWITCH later
+    /** @type {{ seq: number, since: number, until: number, timer: Scheduled | null, switching?: boolean }} */
     const tp = { seq, since: battle.time, until: battle.time + t, timer: null };
     unit.mem.wolfTac = tp;
     if (onEnter) onEnter(battle, unit);
-    tp.timer = battle.after(t, () => wolfTimerReturn(battle, unit, seq), { owner: unit });
+    tp.timer = battle.after(t, () => { if (wolfTacticalPoint(unit) === tp) wolfSwitchBack(battle, unit); }, { owner: unit });
   }, { owner: unit, priority: -10 });
+  // every deployment but a return (which spent it in its 战术点形态) starts in its switch out of Recharge
+  battle.on('deploy', (ctx) => {
+    if (ctx.unit !== unit || unit.mem.wolfReturn) return;
+    battle.addBuff(unit, { key: WOLF_BORN, duration: WOLF_SWITCH, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true } });
+  }, { owner: unit });
   // its owner leaving ends the form without a return ("不触发上述效果"): the piece waits for the owner's redeploy, which
   // brings a fresh pack (its initial 狼影) — as for a standing pack, which leaves with its owner
   // (the client's Recharge mode leaves with the token: 'wolfTacEnd' ends its ghost effect — render/fxgame.js packEvent)
@@ -847,7 +898,7 @@ function wolfPack(bb, raw, def) {
       const mi = ot.match(/初始(两|二|\d+)只/);
       const initShadows = Math.max(1, Math.min(maxShadows, mi ? (/\d/.test(mi[1]) ? +mi[1] : 2) : maxShadows - 1));
       onDeploy(battle, unit, () => {
-        // back from its 战术点形态 (wolfReturnNow): 1 狼影 (PRTS 狼群 "从战术点形态转变为召唤物形态后拥有1只“狼影”") and a
+        // back from its 战术点形态 (wolfSwitchBack): 1 狼影 (PRTS 狼群 "从战术点形态转变为召唤物形态后拥有1只“狼影”") and a
         // fresh growth cycle; any other deployment: the initial count
         const back = unit.mem.wolfReturn;
         setShadows(battle, unit, back ? 1 : initShadows);
@@ -856,16 +907,12 @@ function wolfPack(bb, raw, def) {
         // render/fxgame.js packEvent)
         if (back && back.src == null) battle.fx('wolfShadow', { x: unit.x, y: unit.y, id: unit.id, n: 1 });
         else if (!back) battle.fx('wolfCount', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.shadows });
-        const seq = unit.deploySeq;
-        if (interval > 0) {
-          battle.every(interval, (b, sched) => {
-            if (!unit.alive || unit.deploySeq !== seq) { sched.cancel(); return; }
-            if ((unit.mem.shadows ?? 0) < maxShadows) {
-              setShadows(b, unit, (unit.mem.shadows ?? 0) + 1);
-              b.fx('wolfShadow', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.shadows });
-            }
-          }, { owner: unit });
-        }
+        wolfGrowth(battle, unit, interval, (b) => {
+          if ((unit.mem.shadows ?? 0) < maxShadows) {
+            setShadows(b, unit, (unit.mem.shadows ?? 0) + 1);
+            b.fx('wolfShadow', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.shadows });
+          }
+        });
         const o = ownerOf(unit);
         if (o && o.profile?.sub === 'tactician') o.trait.reinforcement = unit;
       }, 20);
