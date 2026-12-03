@@ -152,6 +152,36 @@ export function motionTakes(mask, u) {
   return (mask & (u.isFlying ? 2 : 1)) !== 0;
 }
 
+/** The client's ProfessionCategory bits: a selector's or a validator's `professionMask`. @type {Readonly<Record<string, number>>} */
+export const PROF_BITS = Object.freeze({
+  WARRIOR: 1, SNIPER: 2, TANK: 4, MEDIC: 8, SUPPORT: 16, CASTER: 32, SPECIAL: 64, TOKEN: 128, TRAP: 256, PIONEER: 512,
+});
+/** professionMask 639: every operator profession — no summon (TOKEN), no device (TRAP). */
+export const PROF_OPERATORS = 639;
+/** professionMask 767: the operator professions and the summons. */
+export const PROF_OPERATORS_TOKENS = 767;
+
+/**
+ * Is ally `a` a character of the official client (an operator, a summon, a device)? Not a walking ally built from an enemy
+ * record (`walks`: 莱塔尼亚's “一个小节” / “一个乐部”, 谢拉格's “不眠雪山” — content/bonds/walker.js), which the client brings in
+ * as an enemy entity on the player's side. A validator that reads its target as a character (AdvancedCharacterValidator,
+ * OriginCostTargetValidator) refuses it whatever its mask (공식 클라에서 확인). @param {Unit} a
+ */
+export const isCharacter = (a) => !a.walks;
+
+/**
+ * Does an ally selection of the official client with profession mask `mask` take ally `a` — the profession step of
+ * TargetOptions._VerifyAdvanced, which selectors and validators run (공식 클라에서 확인): no mask (0) takes every ally; a
+ * character when the bit of its profession is in the mask; an ally that is no character (isCharacter) never under a mask.
+ * docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」.
+ * @param {number | null | undefined} mask @param {Unit} a
+ */
+export function professionTakes(mask, a) {
+  if (!mask) return true;
+  if (!isCharacter(a)) return false;
+  return (mask & (PROF_BITS[a.def?.profession] ?? 0)) !== 0;
+}
+
 /**
  * May an AREA effect of enemy-side `src` select ally `a` — a splash, a blast, an area skill or status, a pulse, a zone it
  * leaves, a chain / bounce jump, a 周围四格 addition (content/enemies/helpers.js areaAllies / areaAlliesInTiles / fieldAllies)?

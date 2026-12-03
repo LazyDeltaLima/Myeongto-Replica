@@ -2,6 +2,7 @@
 // Conventions of the tier-2 kits: ../shared/tier2.js; kit contract and rules: ../README.md.
 
 import { num, talentBb, installAura } from '../shared/tier1.js';
+import { isCharacter } from '../../../targeting.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
 /**
@@ -72,7 +73,9 @@ export default {
         const c = num(t.cost);
         if (c) unit.base.cost = Math.max(0, unit.base.cost + c);
         const d = num(t.def), lim = t['cond.cost'];
-        if (d && lim != null) installAura(battle, unit, { key: 'talent:gravel', value: d, select: (a) => num(a.def?.stats?.cost, Infinity) <= num(lim), mods: { defPct: d } });
+        // gravel_t_1's OriginCostTargetValidator reads its target as a character: a walking ally built from an enemy record
+        // is never one (targeting.js isCharacter; 공식 클라에서 확인)
+        if (d && lim != null) installAura(battle, unit, { key: 'talent:gravel', value: d, select: (a) => isCharacter(a) && num(a.def?.stats?.cost, Infinity) <= num(lim), mods: { defPct: d } });
       } }],
     };
   },

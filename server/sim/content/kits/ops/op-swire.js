@@ -2,6 +2,7 @@
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
 import { num, defOf, talentBb, altSkills, gridKeys, copyGrid, NINE, aura } from '../shared/tier3.js';
+import { isCharacter } from '../../../targeting.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -32,7 +33,9 @@ export default {
       talents: [{ install(battle, unit) {
         unit.mem.swireAura = aura(battle, unit, {
           key: 'talent:swire_guide', side: 'ally', tiles: () => gridKeys(skillTGrid && unit.skill?.active ? skillTGrid : tGrid, unit),
-          filter: (a) => String(a.def?.position ?? 'MELEE').toUpperCase() === 'MELEE',
+          // swire_t_1's AdvancedCharacterValidator reads its target as a character: never a walking ally built from an enemy
+          // record (targeting.js isCharacter; 공식 클라에서 확인)
+          filter: (a) => isCharacter(a) && String(a.def?.position ?? 'MELEE').toUpperCase() === 'MELEE',
           mods: () => ({ atkPct: num(t0.atk) * (unit.skill?.active ? scale : 1) }),
         });
       } }],

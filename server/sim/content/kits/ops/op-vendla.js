@@ -2,8 +2,17 @@
 // Conventions of the tier-1 kits: ../shared/tier1.js; kit contract and rules: ../README.md.
 
 import { num, talentBb, up, byEnemyAttack, alliesInGridOf, skillBbOf } from '../shared/tier1.js';
+import { professionTakes, PROF_OPERATORS } from '../../../targeting.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
+/** @import { Battle } from '../../../Battle.js' */
+
+/**
+ * The allies of her range her talent's and S2 MaxHpMark's selectors take: both carry professionMask 639 (charpack
+ * Talents/1 Selector, skchr_vendla_2 MaxHpMark / MaxHpSelector — 공식 클라에서 확인), so operators only: no summon, no device,
+ * no walking ally built from an enemy record. @param {Battle} battle @param {Unit} unit
+ */
+const opsInRange = (battle, unit) => alliesInGridOf(battle, unit).filter((a) => professionTakes(PROF_OPERATORS, a));
 
 /** @type {KitFns} */
 export default {
@@ -37,7 +46,7 @@ export default {
           // MaxHpMark's vendla_s_2[self] comes on its ON_SPELL_ON, the clip's OnAttack: it picks the ally then and holds `duration` s from there,
           // so the taunt and the counter end a little before the skill does
           onStrike({ battle, unit, skill }) {
-            const cands = alliesInGridOf(battle, unit).sort((a, b) => b.s.maxHp - a.s.maxHp || a.deploySeq - b.deploySeq);
+            const cands = opsInRange(battle, unit).sort((a, b) => b.s.maxHp - a.s.maxHp || a.deploySeq - b.deploySeq);
             const p = cands[0] ?? null;
             unit.mem.protege = p;
             if (!p) return;
@@ -80,7 +89,7 @@ export default {
             if (!up(unit) || ctx.opts?.regen) return;
             if (cacheT !== battle.time) {
               cacheT = battle.time;
-              top = alliesInGridOf(battle, unit).sort((a, b) => b.s.maxHp - a.s.maxHp || a.deploySeq - b.deploySeq)[0] ?? null;
+              top = opsInRange(battle, unit).sort((a, b) => b.s.maxHp - a.s.maxHp || a.deploySeq - b.deploySeq)[0] ?? null;
             }
             if (ctx.target === top) ctx.amount *= hs;
           }, { owner: unit });

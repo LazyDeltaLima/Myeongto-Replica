@@ -4,6 +4,7 @@
 import {
   num, tbb, moduleBb, live, isElite, keyOf, onDefaultSkill, selectedSkill, batOf, skillGridOf, N4, freeTiles, aura,
 } from '../shared/tier6.js';
+import { professionTakes, PROF_OPERATORS_TOKENS } from '../../../targeting.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -108,7 +109,9 @@ function siege2(bb, chess, def) {
       { install(battle, unit) { // 诸王的叹息
         const dr = num(t0.damage_resistance), atk = num(t0.atk);
         aura(battle, unit, 0.25, () => {
-          const allies = battle.unitsInGrid(unit, tGrid, { side: 'ally' }).filter((a) => a.kind !== 'device' && battle.allySelectable(a, unit));
+          // siege2_t_1's validator: professionMask 767 — operators and summons, no device, no walking ally built from an enemy
+          // record (targeting.js professionTakes; 공식 클라에서 확인)
+          const allies = battle.unitsInGrid(unit, tGrid, { side: 'ally' }).filter((a) => professionTakes(PROF_OPERATORS_TOKENS, a) && a.kind !== 'device' && battle.allySelectable(a, unit));
           if (!allies.includes(unit)) allies.push(unit);
           if (dr > 0) for (const a of allies) battle.addBuff(a, { key: 'siege2:sigh', mods: { physTakenMul: 1 - dr }, duration: 0.4, refresh: 'replace' });
           const n = allies.filter((a) => a !== unit).length;
