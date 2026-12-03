@@ -1010,6 +1010,56 @@ function hasE2Art(ctx, charId, kind) {
 }
 
 /**
+ * The 干员调配 default of a few chess in place of the official one (maintainer decisions 2026-10-22 for 盟约, 2026-11-14
+ * for 规程), per season and normal chess id. `charId` names the operator the entry is for: a season reuses the chess ids
+ * for other operators (规程's chess_char_2_12_a is 蛇屠箱, not 砾), so the build stops when the record is another one's.
+ * `skill` = skill index, `module` = the elite's module ('none' = no module). Written onto the normal record as
+ * `loadoutDefault` (applyLoadoutDefaults; shared/protocol.js loadoutOptions reads it): only the player's starting
+ * choice — the record's `skill` / `module` and the kits' default spec stay official, the official default a choice.
+ * A season with none is listed with `{}`.
+ * @type {Record<string, Record<string, { charId: string, skill?: number, module?: string }>>}
+ */
+const LOADOUT_DEFAULTS = {
+  act2autochess: {
+    chess_char_2_12_a: { charId: 'char_237_gravel', skill: 0, module: 'none' }, // 砾: S1, no module
+    chess_char_3_04_a: { charId: 'char_1033_swire2', skill: 0 },                // 琳琅诗怀雅: S1
+  },
+  act3autochess: {
+    chess_char_2_14_a: { charId: 'char_1027_greyy2', skill: 0 },  // 承曦格雷伊: S1
+    chess_char_3_26_a: { charId: 'char_488_buildr', skill: 1 },   // 青枳: S2
+    chess_char_4_18_a: { charId: 'char_4027_heyak', skill: 0 },   // 霍尔海雅: S1
+    chess_char_5_02_a: { charId: 'char_1051_headb2', skill: 2 },  // 怒潮凛冬: S3
+    chess_char_6_09_a: { charId: 'char_4204_mantra', skill: 0 },  // 真言: S1
+    chess_char_1_13_a: { charId: 'char_193_frostl', skill: 0 },   // 霜叶: S1
+    chess_char_5_08_a: { charId: 'char_1045_svash2', skill: 1 },  // 凛御银灰: S2
+    chess_char_2_06_a: { charId: 'char_237_gravel', module: 'none' }, // 砾: no module (S1 is its official default here)
+  },
+};
+
+/**
+ * Write this build's season's LOADOUT_DEFAULTS onto the normal chess records (`loadoutDefault: { skill?, module? }`).
+ * Stops on an entry that names a missing or elite chess, another operator, a skill the chess does not offer, or a
+ * module its elite lacks.
+ * @param {Record<string, any>} chess the built records, keyed by chess id
+ */
+function applyLoadoutDefaults(chess) {
+  if (!Object.hasOwn(LOADOUT_DEFAULTS, SEASON)) throw new Error(`LOADOUT_DEFAULTS: no entry for season ${SEASON} (add its 干员调配 defaults, or {} for none)`);
+  for (const [chessId, { charId, skill, module }] of Object.entries(LOADOUT_DEFAULTS[SEASON])) {
+    const rec = chess[chessId];
+    const where = `LOADOUT_DEFAULTS.${SEASON}.${chessId}`;
+    if (!rec || rec.isGolden) throw new Error(`${where}: no normal chess of that id`);
+    if (rec.charId !== charId) throw new Error(`${where}: the chess is ${rec.charId}, not ${charId}`);
+    if (skill != null && !(rec.skills || []).some((s) => s.index === skill)) throw new Error(`${where}: skill index ${skill} is not a choice of ${charId}`);
+    if (module != null) {
+      const golden = rec.goldenId ? chess[rec.goldenId] : null;
+      const mods = ['none', ...((golden && golden.modules) || []).map((m) => m.uniEquipId)];
+      if (!golden || !mods.includes(module)) throw new Error(`${where}: module ${module} is not a choice of ${charId}'s elite`);
+    }
+    rec.loadoutDefault = { ...(skill != null ? { skill } : null), ...(module != null ? { module } : null) };
+  }
+}
+
+/**
  * Build data/chess.json: every chess (normal + golden) of the season, keyed by chessId, with its loadout
  * choices (DESIGN §16: `skills[]`; golden `modules[]` + `statsBase`/`traitBase`/`talentsBase`).
  * `tokenOwners` entries carry `skillAlts` ({index, count, sources} per non-default skill) and `moduleAlts`
@@ -1283,6 +1333,7 @@ function buildChess(ctx) {
     if (!out[rec.baseId]) warn(`chess ${rec.chessId}: baseId ${rec.baseId} missing`);
     if (rec.goldenId && !out[rec.goldenId]) warn(`chess ${rec.chessId}: goldenId ${rec.goldenId} missing`);
   }
+  applyLoadoutDefaults(out);
   return { chess: out, tokenOwners };
 }
 
@@ -1568,8 +1619,10 @@ function checkUnitFormParity(ctx, chess) {
     const composed = composeUnitRecord(c, buildUnitHead(ctx, body), form, { skillIndex: c.backup.skillIndex, moduleId: c.backup.uniEquipId });
     // the composed record names its body; a template chess keeps the operator as charId and the body as tmplId
     const rec = c.tmplId ? { ...composed, charId: c.charId, tmplId: c.tmplId } : composed;
-    if (!isDeepStrictEqual(rec, c)) {
-      const keys = [...new Set([...Object.keys(rec || {}), ...Object.keys(c)])].filter((k) => !isDeepStrictEqual(rec?.[k], c[k]));
+    // `loadoutDefault` is the maintainer's 干员调配 default (LOADOUT_DEFAULTS), no field of the official unit
+    const { loadoutDefault: _ld, ...official } = c;
+    if (!isDeepStrictEqual(rec, official)) {
+      const keys = [...new Set([...Object.keys(rec || {}), ...Object.keys(official)])].filter((k) => !isDeepStrictEqual(rec?.[k], official[k]));
       errors.push(`unit parity ${c.chessId}: buildUnitForm + composeUnitRecord differ from buildChess in ${keys.join(', ')}`);
     }
   }

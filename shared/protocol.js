@@ -136,46 +136,27 @@ function skillIndexesOf(c) {
 }
 
 /**
- * The 干员调配 default of a few chess in place of the official one (maintainer decisions 2026-10-22 for 盟约,
- * 2026-11-14 for 规程), keyed by the normal chess id AND its `charId`: a season reuses the chess ids for other operators
- * (规程's chess_char_2_12_a is 蛇屠箱, not 砾), so an entry applies only to the record of the operator it names.
- * `skill` = skill index, `module` = the elite's module ('none' = no module). Only the player's starting choice: the data
- * record (its `skill` / `module`, the kits' default spec) stays official, the official default a choice.
- */
-/** @type {Readonly<Record<string, { charId: string, skill?: number, module?: string }>>} */
-export const LOADOUT_DEFAULT_DEVIATIONS = Object.freeze({
-  // 盟约 (act2autochess)
-  chess_char_2_12_a: { charId: 'char_237_gravel', skill: 0, module: MODULE_NONE }, // 砾: S1, no module
-  chess_char_3_04_a: { charId: 'char_1033_swire2', skill: 0 },                     // 琳琅诗怀雅: S1
-  // 规程 (act3autochess)
-  chess_char_2_14_a: { charId: 'char_1027_greyy2', skill: 0 },  // 承曦格雷伊: S1
-  chess_char_3_26_a: { charId: 'char_488_buildr', skill: 1 },   // 青枳: S2
-  chess_char_4_18_a: { charId: 'char_4027_heyak', skill: 0 },   // 霍尔海雅: S1
-  chess_char_5_02_a: { charId: 'char_1051_headb2', skill: 2 },  // 怒潮凛冬: S3
-  chess_char_6_09_a: { charId: 'char_4204_mantra', skill: 0 },  // 真言: S1
-  chess_char_1_13_a: { charId: 'char_193_frostl', skill: 0 },   // 霜叶: S1
-  chess_char_5_08_a: { charId: 'char_1045_svash2', skill: 1 },  // 凛御银灰: S2
-  chess_char_2_06_a: { charId: 'char_237_gravel', module: MODULE_NONE }, // 砾: no module (S1 is its official default here)
-});
-
-/**
- * The LOADOUT_DEFAULT_DEVIATIONS entry of a normal chess record, or null (also for another operator under the same id).
- * @param {any} base normal chess record
- * @returns {{ charId: string, skill?: number, module?: string } | null}
+ * The 干员调配 default a normal chess record carries in place of the official one, or null: its `loadoutDefault`
+ * (`skill` = skill index, `module` = the elite's module, 'none' = no module), which the season's data holds —
+ * tools/build-data.mjs LOADOUT_DEFAULTS, maintainer decisions 2026-10-22 for 盟约 and 2026-11-14 for 规程. Only the
+ * player's starting choice: the record's `skill` / `module` (the kits' default spec) stay official, the official default
+ * a choice.
+ * @param {ChessRecord|null|undefined} base normal chess record
+ * @returns {{ skill?: number, module?: string } | null}
  */
 export function loadoutDeviation(base) {
-  const dev = base && Object.hasOwn(LOADOUT_DEFAULT_DEVIATIONS, base.chessId) ? LOADOUT_DEFAULT_DEVIATIONS[base.chessId] : null;
-  return dev && dev.charId === base.charId ? dev : null;
+  const dev = base && typeof base === 'object' ? base.loadoutDefault : null;
+  return dev && typeof dev === 'object' ? dev : null;
 }
 
 /**
  * What the 干员调配 screen may choose for one chess (DESIGN §16).
  *   skills: skill indexes unlocked at BOTH the normal and the elite status (identical sets in the official data)
  *   defaultSkill: `defaultSkillIndex` (data: the skills[] entry flagged isDefault, else `skill.index`), or the
- *     LOADOUT_DEFAULT_DEVIATIONS one
+ *     record's `loadoutDefault` one (loadoutDeviation)
  *   modules: the elite's modules (uniEquipId…) + 'none'; [] when the chess has no elite record
  *   defaultModule: the elite's default module (`defaultUniEquipId`), 'none' for module-less elites, null without elite;
- *     or the LOADOUT_DEFAULT_DEVIATIONS one
+ *     or the record's `loadoutDefault` one
  * @param {ChessRecord|null|undefined} base normal chess record
  * @param {ChessRecord|null} [golden] its elite record (null when absent)
  * @returns {{ skills: number[], defaultSkill: number|null, modules: string[], defaultModule: string|null }}

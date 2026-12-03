@@ -49,7 +49,7 @@ test('every choice the lobby accepts (shared loadoutOptions) resolves to itself 
     if (c.isGolden || !c.visible) continue;
     const g = C[c.goldenId];
     const opt = loadoutOptions(c, g);
-    // the lobby's default is the record's, except LOADOUT_DEFAULT_DEVIATIONS (which the seat then names explicitly)
+    // the lobby's default is the record's, except its `loadoutDefault` (which the seat then names explicitly)
     const dev = loadoutDeviation(c);
     assert.equal(opt.defaultSkill, dev?.skill ?? c.skill.index, `${c.chessId}: default skill`);
     assert.equal(opt.defaultModule, dev?.module ?? resolveLoadout(g, null).moduleId, `${c.chessId}: default module`);

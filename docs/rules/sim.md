@@ -2338,7 +2338,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     charId 분기) → 그의 키트 `trait.splashRadius`. 시(夕 char_2015_dusk) 소환(`content/tokens.js` 일반 키트 갈래)은 기물 id
     `chess_char_5_12`로 거르지 않고 소환물 목록(`toks.includes(TOKEN_IDS.duskDragon)`)만으로 정함, 왕(char_2027_wang) 키트 `stoneLimits`는
     棋子 변형을 따로 찾지 않고 `tokens.js ownVariant`(내보냄)를 읽음(왕 棋子의 `bySkill`에는 stats가 없고 `byModule.stats`는 다 찬 표라 결과 같음, golden 불변).
-    남은 것(줄): `shared/protocol.js LOADOUT_DEFAULT_DEVIATIONS`(시즌마다의 관리자 기본 선택이 기물 id 열쇠의 손 표), `public/js/audio.js`의
+    시즌마다의 관리자 干员调配 기본 선택(`shared/protocol.js`의 두 시즌 한 표 `LOADOUT_DEFAULT_DEVIATIONS`)은 시즌 자료로 옮김(2026-12-03:
+    `tools/build-data.mjs LOADOUT_DEFAULTS` → 기록의 `loadoutDefault`, `ui.md` 「오퍼레이터 구성 기본 스킬·모듈」). 남은 것(줄): `public/js/audio.js`의
     효과 사건 + charId → 소리 키 분기(백여 곳).
   - 자리가 맞아 옮기지 않음: `garrisons/prep/shared.js rowCondition`의 프틸롭시스 복사 예외(시즌 모듈 안, upstream 이식),
     `render/fxgame.js`의 오퍼레이터별 이펙트 재생기(그리기 — 키트에 같은 정보가 없음), `tokens.js`의 소환물 키트·표(소환물의 집).

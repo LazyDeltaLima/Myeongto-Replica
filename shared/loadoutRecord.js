@@ -33,6 +33,7 @@ import { atPotential, isPotential, POTENTIAL_DEFAULT } from './potential.js';
  *   skills?: SkillRecord[], skill?: SkillRecord|null, modules?: ModuleRecord[], module?: ModuleState|null,
  *   talents?: TalentRecord[], talentsBase?: TalentRecord[], trait?: TraitRecord|null, traitBase?: TraitRecord|null,
  *   stats?: Stats, statsBase?: Stats, rangeGrid?: RangeGrid|null, tokens?: string[],
+ *   loadoutDefault?: { skill?: number, module?: string },
  *   [key: string]: any, assets?: Record<string, any> }} ChessRecord a record (any: data fields read by many callers, typed where named)
  *   of data/chess.json, or one composed like it (shared/standIn.js composeUnitRecord)
  * @typedef {NonNullable<ReturnType<typeof resolveRecordLoadout>>} ResolvedLoadout

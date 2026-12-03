@@ -9,7 +9,7 @@ import { deflateRawSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { checkLoadout, loadoutOptions, loadoutDeviation, LOADOUT_DEFAULT_DEVIATIONS, MODULE_NONE } from '../../shared/protocol.js';
+import { checkLoadout, loadoutOptions, loadoutDeviation, MODULE_NONE } from '../../shared/protocol.js';
 import { PHASE } from '../../shared/constants.js';
 import {
   parseStored, toStored, chessOptions, effectiveChoice, setChoice, resetChoice, sanitizeEntries, rosterOf, filterRoster,
@@ -258,12 +258,12 @@ test('selectedSkill / selectedModule for the in-match UI (shop cards, detail pan
   assert.equal(selectedModule(lo, IG, get), null);
   assert.equal(selectedModule({}, IG, get).uniEquipId, 'uniequip_002_inside');
   assert.equal(selectedModule(lo, IB, get), null, 'normal chess have no module');
-  // 琳琅诗怀雅 starts on S1 (LOADOUT_DEFAULT_DEVIATIONS), not the record's official default S2
+  // 琳琅诗怀雅 starts on S1 (its loadoutDefault), not the record's official default S2
   assert.equal(selectedSkill(null, SB, get).index, 0);
   assert.equal(SB.skill.index, 1);
 });
 
-test('LOADOUT_DEFAULT_DEVIATIONS: 砾 S1 without a module, 琳琅诗怀雅 S1; the records keep the official defaults', () => {
+test('loadoutDefault: 砾 S1 without a module, 琳琅诗怀雅 S1; the records keep the official defaults', () => {
   const { base: GB, golden: GG } = recordsOf('chess_char_2_12_a', get);
   assert.deepEqual([GB.skill.index, GG.modules.find((m) => m.isDefault)?.uniEquipId], [1, 'uniequip_002_gravel']);
   const g = loadoutOptions(GB, GG);
@@ -276,9 +276,11 @@ test('LOADOUT_DEFAULT_DEVIATIONS: 砾 S1 without a module, 琳琅诗怀雅 S1; t
   assert.deepEqual(checkLoadout({ chess_char_2_12_a: { skill: 0, module: MODULE_NONE } }, get).loadout, {});
 });
 
-test('LOADOUT_DEFAULT_DEVIATIONS across seasons: an entry moves only the operator it names, and every entry is used', () => {
-  // A season reuses the chess ids for other operators (规程's chess_char_2_12_a is 蛇屠箱): the table is keyed by chess id
-  // AND charId (docs/rules/ui.md 「오퍼레이터 구성 기본 스킬·모듈」), so another season's operator keeps its official default.
+test('loadoutDefault across seasons: the default in the season data moves only its own record', () => {
+  // The 干员调配 defaults are the season's data (tools/build-data.mjs LOADOUT_DEFAULTS → the normal record's
+  // `loadoutDefault`; the build stops on an entry naming another operator — a season reuses the chess ids: 规程's
+  // chess_char_2_12_a is 蛇屠箱), so another season's operator keeps its official default (docs/rules/ui.md 「오퍼레이터
+  // 구성 기본 스킬·모듈」).
   /** @type {Record<string, any>} */
   const seasons = { act2autochess: CHESS };
   const dir = path.join(ROOT, 'data/seasons');
@@ -287,22 +289,24 @@ test('LOADOUT_DEFAULT_DEVIATIONS across seasons: an entry moves only the operato
     if (existsSync(f)) seasons[s] = JSON.parse(readFileSync(f, 'utf8'));
   }
   assert.ok(seasons.act3autochess, 'the 规程 season data is there');
-  const used = new Set();
+  /** @type {Record<string, number>} */
+  const carried = {};
   for (const [season, C] of Object.entries(seasons)) {
+    carried[season] = 0;
     for (const c of Object.values(C)) {
-      if (c.isGolden || !c.visible) continue;
       const dev = loadoutDeviation(c);
-      const entry = Object.hasOwn(LOADOUT_DEFAULT_DEVIATIONS, c.chessId) ? LOADOUT_DEFAULT_DEVIATIONS[c.chessId] : null;
-      if (entry && !dev) assert.notEqual(entry.charId, c.charId);
-      if (dev) used.add(c.chessId);
+      if (dev) {
+        carried[season]++;
+        assert.ok(!c.isGolden && c.visible, `${season} ${c.chessId}: loadoutDefault only on a visible normal chess`);
+      }
+      if (c.isGolden || !c.visible) continue;
       const o = loadoutOptions(c, C[c.goldenId] || null);
-      assert.equal(o.defaultSkill, dev?.skill ?? c.skill.index,
-        `${season} ${c.chessId} (${c.charId}): 干员调配 default skill — a deviation applies only to its own charId (docs/rules/ui.md)`);
-      if (dev?.skill != null) assert.ok(o.skills.includes(dev.skill), `${season} ${c.chessId}: the deviation's skill is selectable`);
+      assert.equal(o.defaultSkill, dev?.skill ?? c.skill.index, `${season} ${c.chessId} (${c.charId}): 干员调配 default skill (docs/rules/ui.md)`);
+      if (dev?.skill != null) assert.ok(o.skills.includes(dev.skill), `${season} ${c.chessId}: the default's skill is selectable`);
       if (dev?.module != null) assert.equal(o.defaultModule, dev.module, `${season} ${c.chessId}: 干员调配 default module (docs/rules/ui.md)`);
     }
   }
-  assert.deepEqual(Object.keys(LOADOUT_DEFAULT_DEVIATIONS).filter((id) => !used.has(id)), [], 'every deviation names a real chess + operator');
+  assert.deepEqual([carried.act2autochess, carried.act3autochess], [2, 8], 'the maintainer defaults of both seasons are in their data');
   // the 规程 ones (maintainer decision 2026-11-14)
   const R = seasons.act3autochess;
   const def = (id) => loadoutOptions(R[id], R[R[id].goldenId]).defaultSkill;

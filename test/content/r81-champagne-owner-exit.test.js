@@ -181,7 +181,7 @@ test('香槟炸弹 (real path): the bomb she throws leaves when she retreats', {
   const { makeMatch, DATA } = await import('../match/harness.js');
   const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
   const { checkLoadout } = await import('../../shared/protocol.js');
-  // S2 throws the bombs; the 干员调配 default is S1 (LOADOUT_DEFAULT_DEVIATIONS)
+  // S2 throws the bombs; the 干员调配 default is S1 (the record's loadoutDefault)
   const loadout = checkLoadout({ [SW]: { skill: 1 } }, (id) => DATA.chess[id] ?? null).loadout;
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, loadout }];
   const hm = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 3 }).start();
