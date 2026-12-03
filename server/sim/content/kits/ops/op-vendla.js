@@ -72,7 +72,7 @@ export default {
           // "并仅对该角色触发刺玫特性": this counter damage is healed by the trait (install above) for the protégé — the
           // damage instance names her, so no separate heal here (it would double)
           battle.dealDamage(unit, /** @type {Unit} */ (ctx.source), { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, canDodge: false, tags: ['counter'], traitAlly: p });
-          battle.fx('counter', { x: /** @type {Unit} */ (ctx.source).x, y: /** @type {Unit} */ (ctx.source).y, id: unit.id });
+          battle.fx('counter', { x: /** @type {Unit} */ (ctx.source).x, y: /** @type {Unit} */ (ctx.source).y, id: unit.id, k: 'vendla:s2' }); // vendla_s_2[extra_damage]'s audioSignal, on the attacker
         }, { owner: unit });
         if (hs !== 1) {
           let cacheT = -1, top = /** @type {Unit | null} */ (null);

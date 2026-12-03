@@ -10,7 +10,10 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, signalFxKey } from '../public/js/audio.js';
+import { AudioManager } from '../public/js/audio.js';
+import { pepeHitKey } from '../server/sim/content/kits/ops/op-pepe.js';
+import { billroChargeKey } from '../server/sim/content/kits/ops/op-billro.js';
+import { chargeStageKey } from '../server/sim/content/kits/shared/tier1.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 import { skelParserAvailable } from '../tools/assets/skel.mjs';
@@ -43,10 +46,8 @@ describe('佩佩 S3: pepe_s_3_fx plays pepe_s3_hit_0N on each attack\'s main tar
   });
 
   test('the level by her stacks before the attack: ≥ max _03, ≥ 2 _02, else _01 (as the range effect)', () => {
-    const unitOf = () => ({ def: PEPE });
-    const key = (n) => signalFxKey('stacks', { id: 1, tgt: 2, buff: 'pepe:tremor', n, max: 5 }, unitOf);
-    assert.deepEqual([0, 1, 2, 4, 5].map(key), ['pepe:s3:1', 'pepe:s3:1', 'pepe:s3:2', 'pepe:s3:2', 'pepe:s3:3']);
-    assert.equal(signalFxKey('stacks', { id: 1, buff: 'mudrok', n: 3 }, unitOf), null, 'another kit\'s stacks');
+    // (the kit's 'stacks' `k`, op-pepe.js; the real match path below hears it)
+    assert.deepEqual([0, 1, 2, 4, 5].map((n) => pepeHitKey(n, 5)), ['pepe:s3:1', 'pepe:s3:1', 'pepe:s3:2', 'pepe:s3:2', 'pepe:s3:3']);
   });
 
   test('real match path (Match → buildBattleSpec → createBattleFromSpec): each S3 attack sounds its level', async () => {
@@ -146,23 +147,21 @@ describe('buff / custom-trigger hit sounds wired 2026-10-22 (刺玫, 洛洛, 协
   test('刺玫 S2 counter, 协律 S2 sonic boom, 洛洛 S2 drone (overloaded or not): their kit fx', () => {
     const a = manager();
     field(a, [[1, 'char_494_vendla'], [2, 'char_4051_akkord'], [3, 'char_4040_rockr'], [4, 'char_4040_rockr'], [9, 'enemy_1007_slime_2', 'enemy']]);
-    assert.deepEqual(heard(a, [fxEvent('counter', { x: 0, y: 0, id: 1 })]), ['p_imp_brmblhldmg.mp3']);
+    assert.deepEqual(heard(a, [fxEvent('counter', { x: 0, y: 0, id: 1, k: 'vendla:s2' })]), ['p_imp_brmblhldmg.mp3']);
     // (their keys ride on the kits' events: docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
     assert.deepEqual(heard(a, [fxEvent('sonic', { x: 0, y: 0, radius: 0.9, id: 2, k: 'akkord:s2' })]), ['p_imp_mlysndvbm.mp3']);
     assert.deepEqual(heard(a, [fxEvent('drone', { x: 0, y: 0, id: 3, k: 'rockr:funnel' })]), ['p_atk_elecwandfunnel_n.mp3']);
     heard(a, [fxEvent('overload', { x: 0, y: 0, id: 4 })]);
     assert.deepEqual(heard(a, [fxEvent('drone', { x: 0, y: 0, id: 4, k: 'rockr:funnelo' })]), ['p_atk_elecwandfunnel_h.mp3']);
-    assert.equal(signalFxKey('counter', { id: 5 }, () => ({ def: 'char_4013_rmixer' })), null, 'another kit\'s counter');
   });
 
   test('蕾缪安 S3: the first lock on an enemy sounds, a second lock on it does not; S2\'s aim lock (no hold) does not', () => {
+    // (the kit names it: lemuen_s3_audio_triggered once per enemy — the battle in test/audio-cue-links.test.js sees its `k`)
     const a = manager();
-    field(a, [[1, 'char_4193_lemuen'], [8, 'enemy_1007_slime_2', 'enemy'], [9, 'enemy_1007_slime_2', 'enemy']]);
-    const lock = (id, hold = 1) => fxEvent('lock', { x: 0, y: 0, id, src: 1, ...(hold ? { hold } : {}) });
-    assert.ok(heard(a, [lock(8)]).includes('p_atk_lmwlcrstr_s.mp3'));
-    assert.ok(!heard(a, [lock(8)]).includes('p_atk_lmwlcrstr_s.mp3'));
-    assert.ok(heard(a, [lock(9)]).includes('p_atk_lmwlcrstr_s.mp3'));
-    assert.equal(signalFxKey('lock', { id: 9, src: 1 }, (id) => (id === 1 ? { def: 'char_4193_lemuen' } : { side: 'enemy' })), null);
+    field(a, [[1, 'char_4193_lemuen'], [8, 'enemy_1007_slime_2', 'enemy']]);
+    assert.ok(heard(a, [fxEvent('lock', { x: 0, y: 0, id: 8, src: 1, hold: 1, k: ['lemuen:mark', 'lemuen:s3lock'] })]).includes('p_atk_lmwlcrstr_s.mp3'));
+    assert.ok(!heard(a, [fxEvent('lock', { x: 0, y: 0, id: 8, src: 1, hold: 1, k: 'lemuen:mark' })]).includes('p_atk_lmwlcrstr_s.mp3'));
+    assert.ok(!heard(a, [fxEvent('lock', { x: 0, y: 0, id: 8, src: 1 })]).includes('p_atk_lmwlcrstr_s.mp3'), 'S2\'s aim lock');
   });
 
   test('隐德来希 S2: the sickles\' damage (no attack) sounds etlchi_s_2[audio]; outside S2 it does not', () => {
@@ -217,10 +216,11 @@ describe('卡涅利安: her charge stages outside the skill sound billro_s_N_rea
   });
 
   test('a stage sounds when its buff is created, not while she holds it nor while the skill runs', () => {
-    const u = { def: 'char_426_billro', skillIndex: 0 };
-    const seq = [1, 2, -1, 0, 1, -1, 1, 2, 0, 2].map((n) => signalFxKey('charges', { id: 1, n }, () => u));
+    // (the kit's 'charges' `k`, op-billro.js; the real match path below hears it)
+    const st = { full: false, half: false };
+    const seq = [1, 2, -1, 0, 1, -1, 1, 2, 0, 2].map((n) => billroChargeKey(st, 0, n));
     assert.deepEqual(seq, ['billro:s1:half', 'billro:s1:full', null, null, 'billro:s1:half', null, null, 'billro:s1:full', null, 'billro:s1:full']);
-    assert.equal(signalFxKey('charges', { id: 1, n: 1 }, () => ({ def: 'char_426_billro', skillIndex: 2 })), 'billro:s3:half');
+    assert.equal(billroChargeKey({ full: false, half: false }, 2, 1), 'billro:s3:half');
   });
 
   test('real match path: her charges events sound their stages', async () => {
@@ -284,9 +284,9 @@ describe('灵知 / 流明 S2 charge stages and 圣聆初雪\'s snow damage (sim 
 
   test('a stage sounds as it is reached; a cast (-1) and 0 charges clear it', () => {
     for (const def of ['char_206_gnosis', 'char_4042_lumen']) {
-      const u = { def };
+      const u = { mem: {} };
       const s = def === 'char_206_gnosis' ? 'gnosis' : 'lumen';
-      const seq = [1, 2, 2, -1, 1, 1, 2, 0, 1].map((n) => signalFxKey('charges', { id: 1, n }, () => u));
+      const seq = [1, 2, 2, -1, 1, 1, 2, 0, 1].map((n) => chargeStageKey(u, s, n));
       assert.deepEqual(seq, [`${s}:s2:1`, `${s}:s2:2`, null, null, `${s}:s2:1`, null, `${s}:s2:2`, null, `${s}:s2:1`], def);
     }
   });

@@ -5,6 +5,7 @@ import { COLS } from '../../../constants.js';
 import {
   num, bv, tbb, live, onDefaultSkill, selectedSkill, instantKind, ABNORMAL, hasAbnormal, cleanseAbnormal, aura,
 } from '../shared/tier6.js';
+import { chargeStageKey } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -145,19 +146,21 @@ function lumen(bb, chess, def) {
       { install(battle, unit) { // S2's charge stages
         if (selectedSkill(chess, def) !== 'skchr_lumen_2') return;
         // lumen_s_2[eff_cond] checks the charges stored every 0.1 s (1 → [effect_1], 2 → [effect_2], each with its sound —
-        // public/js/audio.js chargeStageKey; 0 → none) and every cast clears both (lumen_s_2_enhance_judge): 'charges' { n }
+        // `k`, chargeStageKey; 0 → none) and every cast clears both (lumen_s_2_enhance_judge): 'charges' { n }
         // when the count changes, n -1 at a cast
-        battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.lumenShown = 0; }, { owner: unit });
+        battle.on('deploy', (c) => { if (c.unit === unit) { unit.mem.lumenShown = 0; unit.mem.chargeStage = 0; } }, { owner: unit });
         battle.on('skillStart', (c) => {
           if (c.unit !== unit) return;
           unit.mem.lumenShown = -1;
+          chargeStageKey(unit, 'lumen', -1);
           battle.fx('charges', { x: unit.x, y: unit.y, id: unit.id, n: -1 });
         }, { owner: unit });
         aura(battle, unit, 0.1, () => {
           const n = Math.min(2, unit.skill?.charges ?? 0);
           if (n === (unit.mem.lumenShown ?? 0)) return;
           unit.mem.lumenShown = n;
-          battle.fx('charges', { x: unit.x, y: unit.y, id: unit.id, n });
+          const k = chargeStageKey(unit, 'lumen', n);
+          battle.fx('charges', { x: unit.x, y: unit.y, id: unit.id, n, ...(k ? { k } : null) });
         });
       } },
       { install(battle, unit) { // elite module: taunt −1 and 抵抗

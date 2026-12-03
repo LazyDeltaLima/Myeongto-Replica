@@ -160,7 +160,7 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     a.handleBattleEvents([['fx', 'oxiWave', 3, 0, { id: 1, w: 1, h: 1, a: 8, z: 12, s: 0, to: 20, v: 2.3 }]]);
     assert.deepEqual(files(a), ['p_atk_xtlfgbwfb_s.mp3']);
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'blast', 5, 10, { id: 1, r: 1.5, element: 'burn', w: 1, lane: 10, k: 'oxi:s3hit' }], ['fx', 'overload', 3, 0, { id: 1 }]]);
+    a.handleBattleEvents([['fx', 'blast', 5, 10, { id: 1, r: 1.5, element: 'burn', w: 1, lane: 10, k: 'oxi:s3hit' }], ['fx', 'overload', 3, 0, { id: 1, k: 'oxi:s3ovs' }]]);
     assert.deepEqual(files(a), ['p_imp_xtlfgbwfb_s.mp3', 'p_skill_xtlfgbwvl_s.mp3']);
     const b = manager();
     field(b, 'char_4247_oxi', 1);

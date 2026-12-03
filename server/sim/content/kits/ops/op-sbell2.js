@@ -26,13 +26,26 @@ function sbell2(bb, chess, def) {
    * @param {Unit} unit @param {number} k
    */
   const touch = (unit, k) => (unit.mem.snowDirty ||= new Set()).add(k);
-  /** @param {Battle} battle @param {Unit} unit @param {Record<string, unknown>} [extra] */
+  /**
+   * The 'snow' event's `k` (2026-10-16): AttachListenerToTileAbility `_HoldCastedEffectOnTile` plays its `_audioSignal`
+   * (sbell2_snow_refresh_audio, at her) after each tile effect it creates — a tile's effect band changing (none / _01 / _02 /
+   * _03 above), not a tile keeping its prefab nor one emptying. The bands are `unit.mem.snowBand` (cleared by each
+   * deployment, as the client clears the effects when she leaves).
+   * @param {Battle} battle @param {Unit} unit @param {Record<string, unknown>} [extra]
+   */
   const flush = (battle, unit, extra) => {
     const d = unit.mem.snowDirty;
     if (!d?.size) return;
-    const cells = [...d].map((k) => [k % COLS, (k / COLS) | 0, unit.mem.snow.get(k) ?? 0]);
+    const bands = (unit.mem.snowBand ||= new Map());
+    let made = false;
+    const cells = [...d].map((k) => {
+      const L = unit.mem.snow.get(k) ?? 0, b = L >= 5 ? 3 : L >= 2 ? 2 : L >= 1 ? 1 : 0;
+      if (b && b !== bands.get(k)) made = true;
+      if (b) bands.set(k, b); else bands.delete(k);
+      return [k % COLS, (k / COLS) | 0, L];
+    });
     d.clear();
-    battle.fx('snow', { x: unit.x, y: unit.y, id: unit.id, ...extra, cells });
+    battle.fx('snow', { x: unit.x, y: unit.y, id: unit.id, ...extra, cells, ...(made ? { k: 'sbell2:snow' } : null) });
   };
   /**
    * S2 霜涛覆岭 while it runs (`unit.mem.sbellS2`): a layer landing on a tile already at max snow spreads one layer to
@@ -110,6 +123,7 @@ function sbell2(bb, chess, def) {
         if (u !== unit) return;
         snow.clear();
         unit.mem.snowDirty?.clear();
+        unit.mem.snowBand?.clear();
         acc = 0;
         if (num(t0.first_snow) > 0) lay();
       }, { owner: unit });

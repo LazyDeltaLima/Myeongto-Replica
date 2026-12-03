@@ -182,7 +182,7 @@ export default {
           from: unit, target: t, speed: T1_SHOT, visual: 'bolt', source: unit,
           onHit: (/** @type {ShotHit} */ { target }) => {
             if (!target || !target.alive) return;
-            battle.fx('logosLexicon', { x: target.x, y: target.y, id: unit.id, target: target.id });
+            battle.fx('logosLexicon', { x: target.x, y: target.y, id: unit.id, target: target.id, k: 'logos:t1hit' }); // its HIT
             battle.dealDamage(unit, target, { amount: atk * lex.scale, type: 'arts', tags: ['talent', 'logosLexicon'] });
             if (target.alive && lex.sluggish > 0) battle.applyStatus(target, 'sluggish', { duration: lex.sluggish, source: unit });
             if (lex.elemScale > 0 && hasHp(target) && target.findBuff('apoptosisBurst')) {
@@ -198,7 +198,7 @@ export default {
      * @param {Battle} battle @param {Unit} unit @param {Unit} e @param {{ spared: Set<number> }} st */
     function execute(battle, unit, e, st) {
       const left = e.hp;
-      battle.fx('logosExecute', { x: e.x, y: e.y, id: unit.id, target: e.id });
+      battle.fx('logosExecute', { x: e.x, y: e.y, id: unit.id, target: e.id, k: 'logos:s1kill' }); // logos_s_1 PlayAudio logos_s1_kill at the enemy
       battle.dealDamage(unit, e, { amount: num(b1['attack@kill_damage'], 9999999), type: 'true', canDodge: false, sourceless: true, isSkill: true, tags: ['skill', 'execute'] });
       if (e.alive) { st.spared.add(e.id); return; }   // survived (不死, 频次, 限伤 …): no follow-up, never tried again
       lexicon(battle, unit);

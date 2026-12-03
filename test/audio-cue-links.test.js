@@ -158,6 +158,57 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
     assert.deepEqual(missed, []);
   });
 
+  // (2026-12-03) the buff / custom-trigger sounds signalFxKey used to pick, and the per-enemy `kn` — a 自选 pick with its skill
+  // or a chess piece; [unit, the event kind, its key]; a key the kit puts in a list counts too
+  test('the kits\' events carry their buff and trigger sound keys in a battle', () => {
+    const diy = (charId, skillIndex) => ({ uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId, skillIndex, uniEquipId: null }, row: 10, col: 5 });
+    const chess = (chessId) => ({ uid: 1, chessId, row: 10, col: 5 });
+    const cases = [
+      [diy('char_4247_oxi', 2), 'overload', 'oxi:s3ovs'], [diy('char_1035_wisdel', 1), 'wisdelOverload', 'wisdel:s2ovs'],
+      [diy('char_4204_mantra', 0), 'mantraGate', 'mantra:t2'], [diy('char_4202_haruka', 0), 'shield', 'haruka:t1'],
+      [diy('char_4133_logos', 0), 'logosLexicon', 'logos:t1hit'],
+      [diy('char_4226_veen', 0), 'mysticStore', 'veen:store'], [diy('char_4046_ebnhlz', 1), 'mysticStore', 'ebnhlz:charge'],
+      [diy('char_322_lmlee', 1), 'explode', 'lmlee:s2burst'],
+      [diy('char_4065_judge', 1), 'aoe', 'judge:s2hit', 'kn'],
+      [chess('chess_char_5_08_a'), 'overload', /^horn:[23]:ovs$/], [chess('chess_char_6_01_a'), 'lock', 'lemuen:s3lock'],
+      [chess('chess_char_6_02_a'), 'snow', 'sbell2:snow'], [chess('chess_char_6_06_a'), 'stacks', /^pepe:s3:[123]$/],
+      [chess('chess_char_6_11_a'), 'copy', /^mlyss:(melee|range)$/],
+    ];
+    // (卡涅利安·灵知: their real match paths in test/audio-skill-hit-signals.test.js hear their 'charges'; the rest these dummies do
+    // not make — 贝洛内·Mon3tr·黍·新约能天使 S3·流明 and the other kits named in docs/rules/audio.md: test/render/kit-event-fx.test.js
+    // reads their kits)
+    const has = (k, key) => [k].flat().some((x) => typeof x === 'string' && (key instanceof RegExp ? key.test(x) : x === key));
+    const missed = [];
+    for (const [unit, kind, key, field = 'k'] of cases) {
+      const { h, castOnce } = sweepBattle({ label: String(key), unit }, manifest);
+      let seen = false;
+      for (let i = 0; i < 30 * 20 && !seen; i++) { castOnce(); h.step(); seen = h.eventsOf('fx').some((x) => x[1] === kind && has(x[4]?.[field], key)); }
+      if (!seen) missed.push(`${unit.chessId ?? unit.diy.charId} ${kind} ${key}`);
+    }
+    assert.deepEqual(missed, []);
+  });
+
+  // 圣聆初雪's snow events name the refresh only when a tile's effect is created anew (its band — none / _01 at 1 layer / _02 at
+  // 2–4 / _03 at 5 — appears or changes), never for a kept or an emptied tile (op-sbell2.js flush)
+  test('圣聆初雪\'s snow events: the refresh key exactly when a tile effect is created anew', () => {
+    const { h } = sweepBattle({ label: 'sbell2', unit: { uid: 1, chessId: 'chess_char_6_02_a', row: 10, col: 5 } }, manifest);
+    h.run(60);
+    const snow = h.eventsOf('fx').filter((x) => x[1] === 'snow' && Array.isArray(x[4]?.cells));
+    const band = (L) => (L >= 5 ? 3 : L >= 2 ? 2 : L >= 1 ? 1 : 0), tiles = new Map();
+    let kept = 0, made = 0;
+    for (const x of snow) {
+      let anew = false;
+      for (const [cx, cy, L] of x[4].cells) {
+        const k = `${cx},${cy}`, b = band(L);
+        if (b && b !== tiles.get(k)) anew = true;
+        if (b) tiles.set(k, b); else tiles.delete(k);
+      }
+      assert.equal(x[4].k === 'sbell2:snow', anew, JSON.stringify(x[4]));
+      if (anew) made++; else kept++;
+    }
+    assert.ok(made > 0 && kept > 0, `both kinds seen (${made} anew, ${kept} kept)`);
+  });
+
   test('로베르타 S2: its end clip\'s ATTACK_FINISH once, not when she falls', () => {
     const { h, u } = field('chess_char_3_19_b', { skill: 1 });
     const { a, played } = managerFor(h, u, 1);

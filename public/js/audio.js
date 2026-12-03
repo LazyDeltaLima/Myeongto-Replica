@@ -403,6 +403,16 @@ export function kitKeys(fx, ex) {
   return Array.isArray(k) ? k.filter((x) => typeof x === 'string') : [];
 }
 /**
+ * docs/rules/audio.md 「키트가 사건에 싣는 소리 키」: the `sfx.kit` key a battle.fx event sounds once on each unit it hit — its
+ * `kn`, played `n` times at most the bank's own limit (菲莱 S2's blast, 斥罪 S2's pulse, a redeployed operator's 凛御银灰 S2
+ * slash: the kit names it) — or null.
+ * @param {FxExtra} ex
+ */
+export function kitEachKey(ex) {
+  if (!ex || typeof ex !== 'object') return null;
+  return typeof ex.kn === 'string' && Number(ex.n) > 0 ? ex.kn : null;
+}
+/**
  * local patch: the `sfx.kit` key of a battle.fx event that does not carry its own (kitKeys), or null — the enemies', the
  * bond's and the block's; the operators' events carry theirs (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」).
  * @param {string} fx the fx kind (b.ev ['fx', kind, x, y, extra])
@@ -510,7 +520,7 @@ export function mlyssS3Range(su, id, units) {
  * 'a' strike, 'd' its impact; `melee` = a melee strike) — an sfx.kit key (tools/assets/kit-sfx.mjs) or null. 혼 S2 / S3: every
  * strike sounds horn_s_<n>[overload|normal][melee|ranged].attack (buff template horn_s_<n>[signal_melee|signal_ranged], event
  * ON_ABILITY_SPELL_ON); 락락 S2: rockr_s2_common_attack_start / _hit (+ _overload) at the strike / impact. `su.over` = the
- * running skill's 过载 (sim fx 'overload', signalFxKey).
+ * running skill's 过载 (sim fx 'overload').
  * @param {SoundUnit | undefined} su @param {string} at @param {boolean} melee
  */
 export function signalAttackKey(su, at, melee) {
@@ -576,123 +586,6 @@ export function haloLinkCount(su, ids) {
   return n;
 }
 /**
- * 2026-10-10, docs/rules/audio.md 「버프·커스텀 트리거 소리」: the buff / custom-trigger sound a kit's fx stands for (an sfx.kit
- * key) — the 过载 start of 혼 S2 / S3 (horn_s_<n>[overload_start]) and 락락 S2 (rockr_overload_start), 티티 S3's wake-up burst on
- * an enemy (titi_s_3[awake]; 歌蕾蒂娅's own 'wake' names herself, no enemy), 圣聆初雪's snow tiles (snowRefreshed).
- * @param {string} fx @param {FxExtra} ex @param {UnitOf} unitOf
- */
-export function signalFxKey(fx, ex, unitOf) {
-  if (!ex || typeof ex !== 'object' || ex.id == null) return null;
-  const u = unitOf(ex.id);
-  if (fx === 'snow' && u?.def === 'char_1046_sbell2') return snowRefreshed(u, ex.cells) ? 'sbell2:snow' : null;
-  if (fx === 'overload') {
-    if (u?.def === 'char_4039_horn' && (u.skillIndex === 1 || u.skillIndex === 2)) return `horn:${u.skillIndex + 1}:ovs`;
-    if (u?.def === 'char_4040_rockr') return 'rockr:ovs';
-    if (u?.def === 'char_4247_oxi') return 'oxi:s3ovs';   // 2026-11-01: 塔露拉 S3 (AudioOnEventBehaviour oxi_s_3_overload)
-  }
-  // 2026-11-03: 维什戴尔 S2's 过载 (wisdel_s_2[overload_start] ON_BUFF_START PlayAudio WISDEL_S_OVERLOAD)
-  if (fx === 'wisdelOverload' && u?.def === 'char_1035_wisdel') return 'wisdel:s2ovs';
-  if (fx === 'wake' && u?.side === 'enemy') return 'titi:awake';
-  // 2026-11-03: 真言's 侵入点 mark (Talents/2 TileListener: AttachListenerToTileAbility._HoldCastedEffectOnTile plays its
-  // `_effectSettings` audioSignal mantra_t_tile at the tile with the mark effect) and an S3 溢出麻痹 bounce on its holder
-  // (mantra_s_3[enemy_trigger]'s projectile ON_HIT_OBJECT PlayProjectileAudio mantra_s_3_element; the jumps: kitHit)
-  if (fx === 'mantraGate' && u?.def === 'char_4204_mantra') return 'mantra:t2';
-  if (fx === 'mantraArc' && u?.def === 'char_4204_mantra') return 'mantra:s3';
-  // 2026-11-03: 遥 — a bubble given (haruka_t_1 ON_BUFF_START PlayAudio haruka_shield_start_ally at its holder), an enemy
-  // levitated by S3 (haruka_s_3_debuff's ON_BUFF_START, audioSignal haruka_shield_start_enemy; its ticks: kitHit)
-  if (fx === 'shield' && ex.kind === 'bubble') return 'haruka:t1';
-  if (fx === 'levitate' && ex.src != null && unitOf(ex.src)?.def === 'char_4202_haruka') return 'haruka:lev';
-  // 2026-11-03: 逻各斯 S1's execution (logos_s_1 PlayAudio logos_s1_kill at the enemy) and T1's shot landing (its HIT)
-  if (fx === 'logosExecute' && u?.def === 'char_4133_logos') return 'logos:s1kill';
-  if (fx === 'logosLexicon' && u?.def === 'char_4133_logos') return 'logos:t1hit';
-  // 2026-11-03: 贝洛内 S3 — a FlyToTargetSecond 【移动】 (`second`) and the RespawnEnd 【返回】 (`back`) sound their ability
-  // START; the first move, FlyToTarget, has no bank. Mon3tr S3 — the move onto her 重构体 (monstr_s_3[respawn]) and the
-  // return (RespawnEnd, `back`). Their attacks in between: shared/skill-modes.js SKILL_SUB_MODES
-  if (fx === 'teleport' && u?.def === 'char_4037_demetr') return ex.back ? 'demetr:s3back' : ex.second ? 'demetr:s3fly' : null;
-  if (fx === 'teleport' && u?.def === 'char_4179_monstr') return ex.back ? 'monstr:s3back' : 'monstr:s3move';
-  // 2026-11-03: 维伊's store — MergeableChargeUberEffectEmitter sounds the merge signal for the store that makes a 转置能量
-  // (`merged`), the normal one for the others
-  if (fx === 'mysticStore' && u?.def === 'char_4226_veen') return ex.merged ? 'veen:merge' : 'veen:store';
-  // 2026-11-04: 黑键's store — the Charge ON of the running mode's ExChargeAttack (S1 / S3 their own, else Default)
-  if (fx === 'mysticStore' && u?.def === 'char_4046_ebnhlz') return u.skillOn && u.skillIndex === 0 ? 'ebnhlz:charge1' : u.skillOn && u.skillIndex === 2 ? 'ebnhlz:charge3' : 'ebnhlz:charge';
-  // 2026-11-04: 黍 — T1's DoFarm sowing new tiles (AttachListenerToTileAbility.AttachToTile sounds its spell-on signal only for
-  // a tile not cast on before: the kit's 'healField' carries new tiles only; the bank keeps one at a time), S3's put-back of a
-  // marked enemy (shu_s_3[enemy][mark] ON_BUFF_TRIGGER; `ex.id` is the enemy)
-  if (fx === 'healField' && u?.def === 'char_2025_shu') return 'shu:t1';
-  if (fx === 'teleport' && ex.src != null && unitOf(ex.src)?.def === 'char_2025_shu') return 'shu:back';
-  // 2026-11-04: 老鲤 — S2's mark bursting (lmlee_s_2[paper]'s finish emits projectile_chr_lmlee_s2: its REACH), T2's guard
-  // taken (lmlee_tr → lmlee_t_2[bounce], audioSignal lmlee_telent_2_start)
-  if (fx === 'explode' && ex.skill === 'lmlee_2' && u?.def === 'char_322_lmlee') return 'lmlee:s2burst';
-  if (fx === 'shield' && ex.kind === 'lmlee' && u?.def === 'char_322_lmlee') return 'lmlee:t2';
-  // 2026-11-04: 涤火杰西卡 turning to a 机动盾牌 placed beside her (jesca2_jckshd_dir_set → [effect] on her, its audioSignal)
-  if (fx === 'buff' && ex.kind === 'turn' && u?.def === 'char_1034_jesca2') return 'jesca2:turn';
-  // 2026-11-04: 琳琅诗怀雅 S1's HealAlly child of her attack group — as it starts and as its heal lands
-  if (fx === 'swire2Heal' && u?.def === 'char_1033_swire2') return 'swire2:heal';
-  if (fx === 'coin' && ex.heal != null && ex.skill === 'swire2_1' && u?.def === 'char_1033_swire2') return 'swire2:healhit';
-  // 2026-11-04: the throw of her S2 (SpawnToken child), 新约能天使 S3's opening strike at her 浮空炮台 (S3FireToToken child)
-  if (fx === 'swire2Throw' && u?.def === 'char_1033_swire2') return 'swire2:throw';
-  if (fx === 'airstrike' && ex.signal === 'fireToToken' && u?.def === 'char_1041_angel2') return 'angel2:s3fire';
-  if (fx === 'charges' && u?.def === 'char_426_billro' && Number.isInteger(u.skillIndex)) return billroChargeKey(u, Number(ex.n) || 0, !!ex.full);
-  if (fx === 'charges' && (u?.def === 'char_206_gnosis' || u?.def === 'char_4042_lumen')) return chargeStageKey(u, Number(ex.n) || 0);
-  // 2026-10-22: 刺玫 S2's counter on the attacker of her protégé (vendla_s_2[extra_damage]'s audioSignal, on the attacker)
-  if (fx === 'counter' && u?.def === 'char_494_vendla') return 'vendla:s2';
-  // 2026-10-22: 蕾缪安 S3's lock — its cast on a target puts lemuen_s3_audio_triggered there (UNIQUE, INFINITY: once per
-  // enemy, a second lock on it is silent: UNIQUE adds only to an empty group, INFINITY outlives the skill); `ex.id` is the enemy
-  if (fx === 'lock' && ex.hold && ex.src != null && unitOf(ex.src)?.def === 'char_4193_lemuen' && u && !u.lemS3) {
-    u.lemS3 = true;
-    return 'lemuen:s3lock';
-  }
-  // 2026-11-01: 蕾缪安 S2's Aim (M2Attack's first child, attack.2.1) — its START as the aim begins, its ON at the shot
-  if (fx === 'lemuenAim' && ex.on === 1 && u?.def === 'char_4193_lemuen') return 'lemuen:aim';
-  if (fx === 'crit' && ex.src != null) { const s = unitOf(ex.src); if (s?.def === 'char_4193_lemuen' && s.skillIndex === 1) return 'lemuen:snipe'; }
-  // 2026-10-22: 佩佩 S3 — each attack's pepe_s_3_fx on its main target (the kit's 'stacks', `n` = her stacks before this
-  // attack's): PlayAudio pepe_s3_hit_03 at ≥ max_stack_cnt, _02 at ≥ 2, else _01 (as render/fx/kitofficial.js stacks.pepe)
-  if (fx === 'stacks' && ex.buff === 'pepe:tremor') {
-    const n = Number(ex.n) || 0;
-    return `pepe:s3:${Number(ex.max) > 0 && n >= Number(ex.max) ? 3 : n >= 2 ? 2 : 1}`;
-  }
-  // 2026-10-11: 뮤엘시스's 流形 — turning melee / ranged on its copy (mlyss_wtrman_s_begin's audio buffs), S3's pull pulse of a
-  // melee copy (mlyss_s_3[melee_audio], ON_BUFF_TRIGGER)
-  if (u?.def === 'token_10030_mlyss_wtrman') {
-    if (fx === 'copy' && (ex.mode === 'Melee' || ex.mode === 'Range')) return ex.mode === 'Melee' ? 'mlyss:melee' : 'mlyss:range';
-    if (fx === 'pulse') return 'mlyss:pull';
-  }
-  return null;
-}
-/**
- * 2026-10-22, docs/rules/audio.md 「버프·커스텀 트리거 소리」: 卡涅利安's charge stages — billro_s_N[eff_cond] (every 0.1 s) keeps
- * derived buffs on her: outside the skill, 2 charges create [full] (audioSignal billro_s_N_reach_enhance) + [half] unless
- * [full] is there, 1 charge creates [half] (billro_s_N_reach_half) unless [half] is there, 0 finishes them; while the skill
- * runs it keeps [half] (and with every charge stored [full]) without a sound. `n` is the kit's 'charges' (-1 while it runs,
- * `full` = a charged cast); which buffs she holds is kept on her audio record `u`.
- * @param {SoundUnit} u @param {number} n @param {boolean} [full]
- */
-export function billroChargeKey(u, n, full = false) {
-  const st = (u.bstage ||= { full: false, half: false });
-  const s = `billro:s${u.skillIndex + 1}`;
-  if (n < 0) { st.half = true; st.full = !!full; return null; }
-  if (n === 0) { st.half = st.full = false; return null; }
-  if (n >= 2) { if (st.full) return null; st.full = st.half = true; return `${s}:full`; }
-  if (st.half) return null;
-  st.half = true; st.full = false;
-  return `${s}:half`;
-}
-/**
- * 2026-10-22, docs/rules/audio.md 「버프·커스텀 트리거 소리」: 灵知 / 流明 S2's charge stages — gnosis_s_2[eff_cond] /
- * lumen_s_2[eff_cond] (every 0.1 s): 1 charge creates [effect1] (audioSignal gnosis_s_2[audio1] / lumen_s_2[audio1]) unless
- * held, 2 charges replace it by [effect2] ([audio2]) unless held; a cast clears both (*_enhance_judge), and 流明's 0 charges
- * too. `n` is the kit's 'charges' (-1 at a cast); the stage she holds is kept on her audio record `u`.
- * @param {SoundUnit} u @param {number} n
- */
-export function chargeStageKey(u, n) {
-  const s = u.def === 'char_206_gnosis' ? 'gnosis' : 'lumen';
-  if (n <= 0) { u.cstage = 0; return null; }
-  const k = n >= 2 ? 2 : 1;
-  if ((u.cstage ?? 0) === k) return null;
-  u.cstage = k;
-  return `${s}:s2:${k}`;
-}
-/**
  * 2026-11-03, docs/rules/audio.md 「버프·커스텀 트리거 소리」: the sfx.kit key of 魔王's 微尘 back in her orbit
  * (CoolDownAfterHitBehaviour's ON_CUSTOM_TRIGGER <projectile>_cooldown_ready) — the projectile of the running skill:
  * projectile_chr_cetsyr_talent_s1 / _s2 under S1 / S2, else projectile_chr_cetsyr_talent (S3's has no cooldown_ready
@@ -716,20 +609,6 @@ export function motesBack(u, ex) {
   return prev && prev.cap === ex.cap && prev.sk === ex.sk && n > prev.n ? n - prev.n : 0;
 }
 /**
- * 2026-11-03: the per-enemy sound of a kit blast (fx 'aoe' with `n` = the enemies it hit) — 菲莱 S2's philae_s_2[ep] on each
- * enemy (audioSignal philae_aoe_hit), a redeployed operator's 凛御银灰 S2 slash: its AOEDamage `_buffs` svash2_s_2[signal]
- * (audioSignal svash2_s_2[hit]) on each enemy, 斥罪 S2's pulse: judge_s_2[audio] on each enemy — or null.
- * @param {FxExtra} ex @param {UnitOf} unitOf
- */
-export function aoeHitKey(ex, unitOf) {
-  if (!ex || !(Number(ex.n) > 0)) return null;
-  const d = unitOf(ex.id)?.def;
-  if (ex.skill === 'philae_2' && d === 'char_4148_philae') return 'philae:aoehit';
-  if (ex.skill === 'svash2' && d && d !== 'char_1045_svash2') return 'svash2:s2redhit';
-  if (ex.skill === 'judge:atonement' && d === 'char_4065_judge') return 'judge:s2hit'; // 2026-11-03: judge_s_2[aoe]'s `_buffs`
-  return null;
-}
-/**
  * 2026-11-03: the sound tracked unit `su`'s strike starts that sounds later — 蕾缪安's attacks outside her S3 (charpack
  * Modes/Default/Body/Attack and Modes/S2/Body/M2Attack/Normal: BuffToOwner on ON_SPELL_END of lemuen_attack_end_audio, 0.76 s,
  * whose bank is its ON_BUFF_FINISH) — { key, after } (s) or null. Her S2 aim is no 'atk' (its own channel).
@@ -740,27 +619,6 @@ export function strikeAfterKey(su) {
   return null;
 }
 const LEMUEN_ATTACK_END = Object.freeze({ key: 'lemuen:atkend', after: 0.76 });
-/** 圣聆初雪's tile effect by snow layers (render/fx/kitofficial.js SNOW_GROUND: 1 → _01, 2–4 → _02, 5 → _03; 0 none). */
-const snowBand = (/** @type {number} */ L) => (L >= 5 ? 3 : L >= 2 ? 2 : L >= 1 ? 1 : 0);
-/**
- * 2026-10-16, docs/rules/fx.md 「키트 이벤트의 공식 이펙트」: whether a 'snow' event's `cells` [[x, y, layers]…] create a tile
- * effect anew — AttachListenerToTileAbility `_HoldCastedEffectOnTile` plays its `_audioSignal` (sbell2_snow_refresh_audio, at
- * her) after each effect it creates, not when the tile keeps its prefab nor when a tile empties. The tiles' effects are
- * kept on her audio record `u` (a new one per deployment, as the client clears them when she leaves).
- * @param {SoundUnit} u @param {unknown} cells
- */
-export function snowRefreshed(u, cells) {
-  if (!u || !Array.isArray(cells)) return false;
-  const tiles = (u.snow ||= new Map());
-  let made = false;
-  for (const c of cells) {
-    if (!Array.isArray(c)) continue;
-    const k = `${c[0]},${c[1]}`, b = snowBand(Number(c[2]) || 0);
-    if (b && b !== tiles.get(k)) made = true;
-    if (b) tiles.set(k, b); else tiles.delete(k);
-  }
-  return made;
-}
 /** A 'dmg' later than this (real ms) after the attack aimed at the target is not that attack's impact. */
 const IMPACT_WINDOW_MS = 2500;
 /**
@@ -2940,7 +2798,7 @@ export class AudioManager {
           if (ds) this._dollSwitch(e[4].id, ds);
           // local patch: a kit's skill hit — its official hit sound (sfx.kit, tools/assets/kit-sfx.mjs), one at a time per key
           // local patch (maintainer report 2026-10-07): the skill's going-off sound first, then its impact (kitKeys: the event's own
-          // keys in order; kitHitKey / signalFxKey: the events not moved to the kits yet)
+          // keys in order; kitHitKey: the enemies', the bond's and the block's events)
           const unitOf = (/** @type {unknown} */ id) => this.units.get(id);
           // 2026-11-04: 遥's ShieldOnly child (nothing to attack or heal: the attack is the bubble) — its START in the running mode
           if (e[1] === 'shield' && e[4]?.only != null) {
@@ -2964,7 +2822,7 @@ export class AudioManager {
             if (tu && (tmode === 'Melee' || tmode === 'Range')) { tu.tmode = tmode; tu.tby = e[1] === 'copy' ? e[4].by ?? null : from.tby; tu.sw = null; tu.vm = null; }
             if (tu && e[1] === 'split') tu.split = true; // 2026-11-03: a split copy (mlyssS3Range)
           }
-          for (const hk of [...kitKeys(e[1], e[4]), kitHitKey(e[1], e[4], unitOf), signalFxKey(e[1], e[4], unitOf)]) {
+          for (const hk of [...kitKeys(e[1], e[4]), kitHitKey(e[1], e[4], unitOf)]) {
             this._kitSound(hk, KIT_SOUND_DELAY[/** @type {string} */ (hk)] ?? null);
             // 2026-11-29: 澄闪's drones — their TriggerAudioSignalBehaviour too (`_preDelay` 0.6 s after each hit, as 耶拉's)
             if (typeof hk === 'string' && /^gdglow:s[123]$/.test(hk)) this._kitSound(`${hk}end`, 0.6);
@@ -3018,9 +2876,9 @@ export class AudioManager {
             if (Array.isArray(cues)) for (const c of cues) if (c.at !== 'd') this._playCue(wu.def, c, true);
           }
           // 2026-11-03, docs/rules/audio.md 「버프·커스텀 트리거 소리」: one sound per unit, at most the bank's own limit — a blast's
-          // enemies (aoeHitKey), the enemies a waking one puts to sleep (缇缇 S3: titi_s_3[effect_line] PlayAudio
+          // enemies (kitEachKey: the kit's `kn`), the enemies a waking one puts to sleep (缇缇 S3: titi_s_3[effect_line] PlayAudio
           // titi_s_3[spread_from] on each), 魔王's 微尘 back in her orbit (motesBack)
-          if (e[1] === 'aoe') this._kitSounds(aoeHitKey(e[4], unitOf), Number(e[4]?.n) || 0);
+          this._kitSounds(kitEachKey(e[4]), Number(e[4]?.n) || 0);
           if (e[1] === 'wake' && e[4]?.id != null && unitOf(e[4].id)?.side === 'enemy' && Array.isArray(e[4].to)) this._kitSounds('titi:spread', e[4].to.length);
           if (e[1] === 'motes' && e[4]?.id != null) { const mu = unitOf(e[4].id); this._kitSounds(cetsyrMoteReadyKey(mu), motesBack(mu, e[4])); }
           // 2026-11-01: 予愿安洁莉娜 S2 — Skill_2_Begin (ChantWithProjectileBeforeSkill `_afterEndAnim`) plays as the glide's

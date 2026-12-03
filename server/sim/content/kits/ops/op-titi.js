@@ -182,7 +182,7 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
             // `to`: the enemies it puts to sleep (the renderer's line from it — titi_s_3[effect_line]), filled just after
             /** @type {number[]} */
             const to = [];
-            battle.fx('wake', { x: e.x, y: e.y, id: e.id, scale: Math.round(scale * 100) / 100, to });
+            battle.fx('wake', { x: e.x, y: e.y, id: e.id, scale: Math.round(scale * 100) / 100, to, k: 'titi:awake' }); // its burst sound titi_s_3[awake] on the enemy
             sleepOthers(e, to);
           }
         }, { owner: unit });

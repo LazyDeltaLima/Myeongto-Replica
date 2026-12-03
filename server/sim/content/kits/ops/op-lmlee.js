@@ -84,7 +84,7 @@ function burstMark(battle, unit, m, b2, atk = null) {
   battle.removeBuff(t, markKey(unit));
   const x = t.x, y = t.y;
   const amount = (atk ?? unit.s.atk) * (num(b2.default_atk_scale) + m.n * num(b2.factor_atk_scale));
-  battle.fx('explode', { x, y, r: MARK_RADIUS, id: unit.id, dmgType: 'arts', skill: 'lmlee_2', n: m.n });
+  battle.fx('explode', { x, y, r: MARK_RADIUS, id: unit.id, dmgType: 'arts', skill: 'lmlee_2', n: m.n, k: 'lmlee:s2burst' }); // lmlee_s_2[paper]'s finish emits projectile_chr_lmlee_s2: its REACH
   if (!(amount > 0)) return;
   for (const e of battle.foesInRadius(x, y, MARK_RADIUS, true)) {
     if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', BURST_TAG] });
@@ -157,7 +157,7 @@ export default {
             if (!pl || pl.dp + 1e-9 < pay) return;   // "费用充足": DP ≥ the talent's cost
             ctx.cost = pay;
             battle.addBuff(unit, { key: GUARD_KEY, tags: ['talent'] });
-            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, kind: 'lmlee' });
+            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, kind: 'lmlee', k: 'lmlee:t2' }); // lmlee_t_2[bounce], audioSignal lmlee_telent_2_start
           }, { owner: unit, priority: 10 });
           battle.on('beforeStatus', (ctx) => {
             if (ctx.target !== unit || ctx.cancel || (ctx.status !== 'stun' && ctx.status !== 'freeze') || !unit.findBuff(GUARD_KEY)) return;

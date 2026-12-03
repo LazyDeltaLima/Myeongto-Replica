@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  AudioManager, kitHitKey, signalFxKey, cetsyrMoteReadyKey, motesBack, aoeHitKey, strikeAfterKey, mlyssS3Range,
+  AudioManager, kitHitKey, kitEachKey, cetsyrMoteReadyKey, motesBack, strikeAfterKey, mlyssS3Range,
 } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
@@ -71,14 +71,10 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
     assert.equal(kitHitKey('mote', { id: 5, src: 1 }, (id) => (id === 1 ? hero : { def: 'char_y' })), null, 'a mote reaching a unit: the kit\'s `k`');
   });
 
-  test('the blasts\' enemies, 风丸, 维什戴尔, 蕾缪安, 缪尔赛思 (pure)', () => {
-    const units = { 1: { def: 'char_4148_philae' }, 2: { def: 'char_1045_svash2' }, 3: { def: 'char_102_texas' }, 4: { def: 'char_4016_kazema' }, 5: { def: 'token_10022_kazema_shadow' } };
-    const of = (id) => units[id];
-    assert.equal(aoeHitKey({ id: 1, skill: 'philae_2', n: 2 }, of), 'philae:aoehit');
-    assert.equal(aoeHitKey({ id: 1, skill: 'philae_2', n: 0 }, of), null);
-    assert.equal(aoeHitKey({ id: 2, skill: 'svash2', n: 3 }, of), null, 'its hits are its ability\'s HIT');
-    assert.equal(aoeHitKey({ id: 3, skill: 'svash2', n: 3 }, of), 'svash2:s2redhit');
-    assert.equal(signalFxKey('wisdelOverload', { id: 9, form: 'overload' }, () => ({ def: 'char_1035_wisdel' })), 'wisdel:s2ovs');
+  test('the blasts\' enemies (the kit\'s `kn`), 蕾缪安, 缪尔赛思 (pure)', () => {
+    assert.equal(kitEachKey({ id: 1, skill: 'philae_2', n: 2, kn: 'philae:aoehit' }), 'philae:aoehit');
+    assert.equal(kitEachKey({ id: 1, skill: 'philae_2', n: 0, kn: 'philae:aoehit' }), null, 'no enemy hit');
+    assert.equal(kitEachKey({ id: 2, skill: 'svash2', n: 3 }), null, 'none named');
     const lem = (skillOn, skillIndex) => strikeAfterKey({ def: 'char_4193_lemuen', skillOn, skillIndex })?.key ?? null;
     assert.deepEqual([lem(false, 2), lem(true, 1), lem(true, 2)], ['lemuen:atkend', 'lemuen:atkend', null]);
     const tracked = new Map([[7, { tby: 6, tmode: 'Range' }], [8, { tby: 6, tmode: 'Melee' }]]);
@@ -99,7 +95,7 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
       { id: 20, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' },
     ]);
     const heard = (ev) => { a.played.length = 0; a.handleBattleEvents(ev); return [...a.played]; };
-    const ph = heard([['fx', 'aoe', 0, 0, { id: 1, skill: 'philae_2', n: 5, k: 'philae:aoe' }]]);
+    const ph = heard([['fx', 'aoe', 0, 0, { id: 1, skill: 'philae_2', n: 5, k: 'philae:aoe', kn: 'philae:aoehit' }]]);
     assert.deepEqual(ph.filter((f) => f.startsWith('p_imp_hrnshld_h')).length, 2, 'each enemy, at most the bank\'s 2');
     assert.ok(ph.includes('p_atk_hrnshld_h.mp3'));
     assert.deepEqual(heard([['fx', 'wake', 0, 0, { id: 20, scale: 1, to: [21] }]]).filter((f) => f.startsWith('p_imp_sdycrtlslnk')).length, 1);

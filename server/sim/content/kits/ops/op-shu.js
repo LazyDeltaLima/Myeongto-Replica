@@ -148,8 +148,9 @@ export default {
         const k = rr * COLS + cc;
         if (!tiles.has(k)) { tiles.add(k); fresh.push([cc, rr]); }
       }
+      // (`k`: AttachListenerToTileAbility.AttachToTile sounds its spell-on signal only for a tile not cast on before)
       // `tiles`: each new one holds DoFarm's shu_talent_buff_01 until she leaves (render/fx/kitofficial.js)
-      if (fresh.length) { battle.fx('healField', { x: c, y: r, id: unit.id, tiles: fresh }); farm(battle, unit); }
+      if (fresh.length) { battle.fx('healField', { x: c, y: r, id: unit.id, tiles: fresh, k: 'shu:t1' }); farm(battle, unit); }
       return fresh.length;
     };
     /** The 【播种标记】 buff key on an enemy (one per 黍). @param {Unit} unit */
@@ -172,7 +173,7 @@ export default {
       battle._unblock(e);
       if (e.route) e.route.pts = null;
       m.last = m.r * COLS + m.c;
-      battle.fx('teleport', { x: m.c, y: m.r, id: e.id, src: unit.id });
+      battle.fx('teleport', { x: m.c, y: m.r, id: e.id, src: unit.id, k: 'shu:back' }); // shu_s_3[enemy][mark] ON_BUFF_TRIGGER
     };
 
     /** S3: the most injured healable allied unit of her current range (`others`: not herself). @param {Battle} battle @param {Unit} unit @param {boolean} others */

@@ -111,9 +111,9 @@ export default {
             battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', canDodge: false, isSkill: true, tags: ['skill', 'counter'], moment });
             if (ep > 0 && e.alive) battle.dealDamage(unit, e, { type: 'element', element: 'apoptosis', amount: unit.s.atk * ep, tags: ['skill'] });
           }
-          // box: the 3×3 tiles; `n` the enemies it hit (each one's philae_s_2[ep] sounds: public/js/audio.js aoeHitKey);
+          // box: the 3×3 tiles; `n` the enemies it hit, `kn` the sound of each one's philae_s_2[ep] (audioSignal philae_aoe_hit);
           // `k` the blast at her (philae_s_2[cd] audioSignal philae_aoe; 2026-11-03)
-          fx(battle, 'aoe', unit, { radius: 1.5, tiles: 'box', dmgType: 'arts', skill: 'philae_2', n, k: 'philae:aoe' });
+          fx(battle, 'aoe', unit, { radius: 1.5, tiles: 'box', dmgType: 'arts', skill: 'philae_2', n, k: 'philae:aoe', kn: 'philae:aoehit' });
         }, { owner: unit });
       },
     };

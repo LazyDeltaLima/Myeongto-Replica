@@ -8,7 +8,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, billroChargeKey, signalFxKey } from '../public/js/audio.js';
+import { AudioManager } from '../public/js/audio.js';
+import { billroChargeKey } from '../server/sim/content/kits/ops/op-billro.js';
 import { pickVariant } from '../public/js/audioOfficial.js';
 import { makeBattle, enemyRec } from './helpers/battleHarness.js';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
@@ -98,21 +99,17 @@ describe('attack groups with a condition per child', () => {
     heard([['skill', 1, 1], ['skill', 4, 1]]);
     assert.deepEqual(heard([swing(1)]), ['p_atk_pistolcarbin_s'], '涤火杰西卡 S3: the plain shot');
     assert.ok(heard([fxEvent('bombardShell', { id: 1, x: 0, y: 0, t: 1, k: 'jesca2:s3shell' })]).includes('p_atk_navalgun_n'), 'its ExtraBomb child sounds at the shell');
-    const u4 = { def: 'char_1033_swire2' };
-    assert.equal(signalFxKey('swire2Heal', { id: 4 }, () => u4), 'swire2:heal');
-    assert.equal(signalFxKey('coin', { id: 4, heal: 2, skill: 'swire2_1' }, () => u4), 'swire2:healhit');
-    assert.equal(signalFxKey('coin', { id: 4 }, () => u4), null, 'a coin without a heal');
     assert.deepEqual(heard([swing(4)]), ['p_atk_richfan_n'], '琳琅诗怀雅 S1: the plain attack');
-    assert.deepEqual(heard([['fx', 'swire2Heal', 0, 0, { id: 4 }]]), ['p_atk_richfan_d']);
-    assert.deepEqual(heard([['fx', 'coin', 0, 0, { id: 4, heal: 2, skill: 'swire2_1' }]]), ['p_imp_richfan_d']);
+    assert.deepEqual(heard([['fx', 'swire2Heal', 0, 0, { id: 4, k: 'swire2:heal' }]]), ['p_atk_richfan_d']);
+    assert.deepEqual(heard([['fx', 'coin', 0, 0, { id: 4, heal: 2, skill: 'swire2_1', k: 'swire2:healhit' }]]), ['p_imp_richfan_d']);
   });
 
   test('the other children\'s kit moments: 琳琅诗怀雅 S2\'s throw, 新约能天使 S3\'s opening strike, 遥\'s ShieldOnly by her mode', { skip: NO_DATA }, () => {
     const a = manager(manifest());
     a.setFieldUnits([op(1, 'char_1033_swire2', 1), op(2, 'char_1041_angel2', 2), op(3, 'char_4202_haruka', 2), op(4, 'char_4202_haruka'), op(5, 'char_4202_haruka', 2)]);
     const heard = (ev) => { a.played.length = 0; a.handleBattleEvents(ev); return [...a.played]; };
-    assert.ok(heard([['fx', 'swire2Throw', 0, 0, { id: 1, signal: 'spawnToken' }]]).includes('p_atk_richbttl_h'));
-    assert.ok(heard([['fx', 'airstrike', 0, 0, { id: 2, signal: 'fireToToken' }]]).includes('p_atk_tlsrhgns_s'));
+    assert.ok(heard([['fx', 'swire2Throw', 0, 0, { id: 1, signal: 'spawnToken', k: 'swire2:throw' }]]).includes('p_atk_richbttl_h'));
+    assert.ok(heard([['fx', 'airstrike', 0, 0, { id: 2, signal: 'fireToToken', k: 'angel2:s3fire' }]]).includes('p_atk_tlsrhgns_s'));
     assert.ok(heard([['fx', 'shield', 0, 0, { id: 5, kind: 'bubble', only: 4 }]]).includes('p_atk_idgfshblh'), 'Default mode');
     heard([['skill', 3, 1]]);
     assert.ok(heard([['fx', 'shield', 0, 0, { id: 5, kind: 'bubble', only: 3 }]]).includes('p_atk_idgfshbl_s'), 'S3 mode');
@@ -120,7 +117,7 @@ describe('attack groups with a condition per child', () => {
   });
 
   test('卡涅利安: a charged cast keeps [full], so 2 charges right after it are silent; an uncharged one sounds them', () => {
-    const on = (full) => { const u = { skillIndex: 1 }; billroChargeKey(u, -1, full); return billroChargeKey(u, 2); };
+    const on = (full) => { const st = { full: false, half: false }; billroChargeKey(st, 1, -1, full); return billroChargeKey(st, 1, 2); };
     assert.equal(on(true), null);
     assert.equal(on(false), 'billro:s2:full');
   });

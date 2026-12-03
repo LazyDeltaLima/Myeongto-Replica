@@ -11,6 +11,13 @@ import {
 // ------------------------------------------------------------------------------------------------------------------
 // 佩佩 chess_char_6_06 (撼地者) — S3 时光震荡; 往昔传承; 弥漫莲香; module 晴雨
 
+/**
+ * The sound of S3's pepe_s_3_fx on an attack's main target (2026-10-22): PlayAudio pepe_s3_hit_03 at ≥ max_stack_cnt stacks,
+ * _02 at ≥ 2, else _01 — `n` her stacks before this attack's (as render/fx/kitofficial.js stacks.pepe draws its range).
+ * @param {number} n @param {number} max
+ */
+export const pepeHitKey = (n, max) => `pepe:s3:${max > 0 && n >= max ? 3 : n >= 2 ? 2 : 1}`;
+
 /** @type {KitFn} */
 function pepe(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {};
@@ -67,7 +74,7 @@ function pepe(bb, chess, def) {
         onAttack({ battle, unit, skill, targets }) {
           // pepe_s_3_fx on the main target: its range effect by the stacks before this attack's (render/fx/kitofficial.js)
           const t = targets?.[0];
-          if (t) battle.fx('stacks', { x: t.x, y: t.y, id: unit.id, tgt: t.id, buff: 'pepe:tremor', n: unit.mem.pepeStack, max: maxStack });
+          if (t) battle.fx('stacks', { x: t.x, y: t.y, id: unit.id, tgt: t.id, buff: 'pepe:tremor', n: unit.mem.pepeStack, max: maxStack, k: pepeHitKey(unit.mem.pepeStack, maxStack) });
           if (unit.mem.pepeStack >= maxStack) return;
           unit.mem.pepeStack++;
           battle.addBuff(unit, { key: 'pepe:tremor', mods: { atkPct: stackAtk * unit.mem.pepeStack } });

@@ -73,7 +73,7 @@ export default {
               unit.mem.overload = true;
               const delta = ovAtk - num(bb.atk);
               battle.addBuff(unit, { key: 'horn:overload', visible: true, mods: mods({ atkPct: delta }) });
-              battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id });
+              battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id, k: 'horn:3:ovs' }); // horn_s_3[overload_start]
             }
             if (!unit.mem.overload || !(ovPeak > 0)) return;
             unit.mem.hornAcc += dt;
@@ -134,14 +134,14 @@ export default {
             if (c.unit !== unit || c.skill !== unit.skill || unit.mem.hornS2Over || !(/** @type {number} */ (c.left) > 0)) return;
             if (/** @type {number} */ (c.left) > Math.max(1, num(c.skill.ammoMax)) * HORN_S2_OVERLOAD_RATIO + 1e-9) return;
             unit.mem.hornS2Over = true;
-            battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id });
+            battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id, k: 'horn:2:ovs' }); // horn_s_2[overload_start]
           }, { owner: unit });
           battle.on('beforeAttack', (c) => {
             if (c.attacker !== unit || !unit.skill?.active || !c.profile || !unit.mem.hornS2Over || !(magic > 0)) return;
             // decided at the shot (a shell still in flight when the skill ends keeps it): the effective profile of this
             // attack (a per-attack copy while the skill runs) carries the extra arts splash on every enemy it hits
             const prev = c.profile.onEachHit;
-            c.profile.onEachHit = (/** @type {Battle} */ b, /** @type {Unit} */ u, /** @type {Unit} */ victim, /** @type {Record<string, any>} */ hc) => {
+            c.profile.onEachHit = (/** @type {Battle} */ b, /** @type {Unit} */ u, /** @type {Unit} */ victim, /** @type {Record<string, unknown>} */ hc) => {
               if (prev) prev(b, u, victim, hc);
               if (victim && victim.alive && victim.side === 'enemy') b.dealDamage(unit, victim, { amount: unit.s.atk * magic, type: 'arts', isSkill: true, isSplash: true, tags: ['skill', 'hornOverload'] });
             };

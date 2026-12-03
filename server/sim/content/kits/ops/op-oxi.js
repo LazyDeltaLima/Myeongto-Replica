@@ -49,7 +49,7 @@ function drawRows(battle) {
 }
 /** @param {{ x: number, y: number }} u */
 const tileOf = (u) => [Math.round(u.y), Math.round(u.x)];
-/** 非持续 damage of hers (the templates' FilterDamageModifer `IS_CONTINUOUS` off): a DoT tick carries 'dot'. @param {Record<string, any> | null | undefined} dmg */
+/** 非持续 damage of hers (the templates' FilterDamageModifer `IS_CONTINUOUS` off): a DoT tick carries 'dot'. @param {{ tags?: string[] } | null | undefined} dmg */
 const direct = (dmg) => !dmg?.tags?.includes('dot');
 /** @typedef {{ wave: { hit: Set<Unit>, id: number }, atk: number, s: number, to: number, sign: number, horizontal: boolean, lane: number }} OxiFire one 簇火 of S3 (volley) */
 
@@ -133,7 +133,7 @@ export default {
       // Skill_2_Cambat attack event]
       let centre = from && from.side === 'enemy' && canTargetEnemy(unit, from, ANY) ? from : null;
       if (!centre) centre = battle.enemiesInKeys(unit.baseRangeKeys || unit.rangeKeys, unit, GROUND)
-        .sort((a, b) => /** @type {any} */ (b.blockedBy === unit) - /** @type {any} */ (a.blockedBy === unit) || a.spawnSeq - b.spawnSeq)[0] ?? null;
+        .sort((a, b) => Number(b.blockedBy === unit) - Number(a.blockedBy === unit) || a.spawnSeq - b.spawnSeq)[0] ?? null;
       if (!centre) return;
       const radius = num(b2.ability_range_radius, 1), atk = unit.s.atk * num(b2.retaliate_atk_scale);
       battle.fx('blast', { x: centre.x, y: centre.y, r: radius, id: unit.id, tgt: centre.id });   // tgt: `_inputTargetEffects` oxi_skill_02_hit_01
@@ -283,7 +283,7 @@ export default {
             if (!w) return;
             if (!w.over && skill.duration - skill.timeLeft >= skill.duration / 2 - 1e-9) {
               w.over = true; w.next = battle.time;
-              battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id });
+              battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id, k: 'oxi:s3ovs' }); // AudioOnEventBehaviour oxi_s_3_overload
             }
             if (battle.time < w.next - 1e-9) return;
             volley(battle, unit, w.over);

@@ -57,20 +57,20 @@ import { isHpLoss } from '../../../damage.js';
  * the kit's `install` the battle and the unit (battle/players.js `_setupUnit`), the trait is a profile (professions.js). The rest of a spec is read field by field. A kit file's default export is a `KitFns`:
  * a JSDoc `@type {KitFns}` on `export default` types every builder's `(bb, chess, def)` and what it returns.
  * @typedef {(ctx: SkillCtx) => unknown} SkillHook
- * @typedef {{ [key: string]: any, onHit?: SkillHook, onEachHit?: SkillHook, dmgMul?: number | Profile['dmgMul'],
+ * @typedef {{ [key: string]: unknown, onHit?: SkillHook, onEachHit?: SkillHook, dmgMul?: number | Profile['dmgMul'],
  *   afterHit?: Profile['afterHit'], canAttack?: Profile['canAttack'], afterAttack?: Profile['afterAttack'],
  *   funnelMul?: Profile['funnelMul'] | null, hitsFn?: Profile['hitsFn'], pickEnemies?: (cands: Unit[]) => Unit[],
  *   boomerangOnward?: (ctx: BoomerangCtx) => void }} KitAttack
  * A boomerang's flight after its first hit, as an attack's `boomerangOnward` takes it over (ai.js throwBoomerang): `hit`
  * strikes with this attack's profile, `comeBack` sends it back from there (once; the return projectile or null).
- * @typedef {{ battle: Battle, unit: Unit, profile: Record<string, any>, target: Unit | null, x: number, y: number,
+ * @typedef {{ battle: Battle, unit: Unit, profile: Profile, target: Unit | null, x: number, y: number,
  *   attackId: number, isSkill: boolean, home: () => boolean, comeBack: (x: number, y: number) => unknown,
  *   hit: (target: Unit | null, x: number, y: number) => unknown }} BoomerangCtx
- * @typedef {{ [key: string]: any, attack?: KitAttack | null, onStart?: SkillHook, onEnd?: SkillHook, onTick?: SkillHook,
+ * @typedef {{ [key: string]: unknown, attack?: KitAttack | null, onStart?: SkillHook, onEnd?: SkillHook, onTick?: SkillHook,
  *   onHit?: SkillHook, onAttack?: SkillHook, onStrike?: SkillHook, onCastEnd?: SkillHook, onCastCut?: SkillHook,
  *   onBeginLost?: SkillHook, autoTrigger?: SkillHook, castCheck?: SkillHook, castVariant?: SkillHook }} KitSkill
- * @typedef {{ [key: string]: any, install?: (battle: Battle, unit: Unit) => void }} KitTalent
- * @typedef {{ [key: string]: any, skill?: KitSkill | null, skills?: Record<string, KitSkill>,
+ * @typedef {{ [key: string]: unknown, install?: (battle: Battle, unit: Unit) => void }} KitTalent
+ * @typedef {{ [key: string]: unknown, skill?: KitSkill | null, skills?: Record<string, KitSkill>,
  *   talents?: Array<KitTalent | null | false | undefined>, trait?: Profile | null,
  *   install?: (battle: Battle, unit: Unit) => void }} KitSpec
  * @typedef {(bb: Bb, chess: ChessRecord, def: ChessDef) => KitSpec} KitFn
@@ -288,6 +288,22 @@ export function installReveal(battle, unit, interval = 0.2) {
       if (battle.applyStatus(e, 'reveal', { duration: interval + 0.1, source: unit }) && !was) battle.fx('reveal', { x: e.x, y: e.y, id: e.id });
     }
   }, { owner: unit });
+}
+
+/**
+ * 灵知 / 流明 S2's charge stages (2026-10-22, docs/rules/audio.md 「버프·커스텀 트리거 소리」): gnosis_s_2[eff_cond] /
+ * lumen_s_2[eff_cond] (every 0.1 s): 1 charge creates [effect1] (audioSignal gnosis_s_2[audio1] / lumen_s_2[audio1]) unless
+ * held, 2 charges replace it by [effect2] ([audio2]) unless held; a cast clears both (*_enhance_judge), and 0 charges too.
+ * `n` is the kit's 'charges' (-1 at a cast); the stage held is `unit.mem.chargeStage` (cleared by each deployment, as the
+ * client's buffs leave with her). Returns the 'charges' event's sound key (`gnosis:s2:1` …) or null.
+ * @param {Unit} unit @param {'gnosis' | 'lumen'} who @param {number} n
+ */
+export function chargeStageKey(unit, who, n) {
+  if (n <= 0) { unit.mem.chargeStage = 0; return null; }
+  const k = n >= 2 ? 2 : 1;
+  if ((unit.mem.chargeStage ?? 0) === k) return null;
+  unit.mem.chargeStage = k;
+  return `${who}:s2:${k}`;
 }
 
 /**

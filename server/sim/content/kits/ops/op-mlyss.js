@@ -112,8 +112,8 @@ function mlyss(bb, chess, def) {
   const copyFrom = (battle, unit, t, src) => {
     copyInto(battle, t, src, num(tokTal(t, 'scale').scale, 1), isRanged(src));
     // `mode`: the 流形's prefab mode from now on (Melee / Range — the client's mlyss_wtrman_switch_melee / _range; the S3 / S2
-    // variants follow her running skill, public/js/audio.js), `by` her id (docs/SIM.md)
-    battle.fx('copy', { x: t.x, y: t.y, id: t.id, src: src.id, mode: isRanged(src) ? 'Range' : 'Melee', by: unit.id });
+    // variants follow her running skill, public/js/audio.js), `by` her id (docs/SIM.md); `k` the switch's sound (mlyss_wtrman_s_begin's audio buffs mlyss_wtrman_s_melee_audio / _range_audio)
+    battle.fx('copy', { x: t.x, y: t.y, id: t.id, src: src.id, mode: isRanged(src) ? 'Range' : 'Melee', by: unit.id, k: isRanged(src) ? 'mlyss:range' : 'mlyss:melee' });
     if (rhineSp > 0 && isRhine(src) && unit.skill) unit.skill.gainSp(rhineSp, 'talent');
   };
   /** @param {Battle} battle @param {Unit} unit */
@@ -198,7 +198,7 @@ function mlyss(bb, chess, def) {
               if (!isTok(t, tokId, unit) || !live(t) || !t.mem.mlyss || t.mem.mlyss.ranged) continue;
               for (const e of battle.unitsInGrid(t, AROUND8, { side: 'enemy' })) pullToward(battle, t, e, num(t.def?.skill?.bb?.force));
               for (const e of t.blocking) if (e.alive) battle.applyStatus(e, 'stun', { duration: pulseIv + 0.1, source: unit });
-              battle.fx('pulse', { x: t.x, y: t.y, id: t.id, by: unit.id });
+              battle.fx('pulse', { x: t.x, y: t.y, id: t.id, by: unit.id, k: 'mlyss:pull' }); // mlyss_s_3[melee_audio], ON_BUFF_TRIGGER
             }
           }, { owner: unit, immediate: true });
         },

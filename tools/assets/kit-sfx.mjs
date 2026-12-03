@@ -61,7 +61,7 @@ export const KIT_HIT_BANKS = Object.freeze({
   'lemuen:s3end': 'battle.ON_ABILITY_START.char_4193_lemuen.attack.4',
   'lemuen:shell': 'battle.ON_PROJECTILE_REACH.projectile_chr_lemuen_s3_attack',
   // 2026-11-01: S2's Aim — the first child of its mode's M2Attack (AbilityFirstSucceedGroup, signal attack.2.1), which the
-  // kit casts as its own channel, not as an attack (public/js/audio.js signalFxKey / kitHitKey): START as the aim begins
+  // kit casts as its own channel, not as an attack (the kit's `k`): START as the aim begins
   // (fx 'lemuenAim' on 1), ON and its projectile_chr_lemuen_s2's HIT at the shot (fx 'crit' from her)
   'lemuen:aim': 'battle.ON_ABILITY_START.char_4193_lemuen.attack.2.1',
   'lemuen:snipe': 'battle.ON_ABILITY_ON.char_4193_lemuen.attack.2.1',
@@ -126,7 +126,7 @@ export const KIT_HIT_BANKS = Object.freeze({
   'mlyss:reborn': 'battle.ON_ABILITY_START.token_10030_mlyss_wtrman.T.1',
   // 2026-10-22: 佩佩 S3 — every attack puts pepe_s_3_fx on its main target, whose ON_BUFF_START plays (PlayAudio, on the
   // target) pepe_s3_hit_03 at her pepe_s3_range[atk] stacks ≥ max_stack_cnt, _02 at ≥ 2, else _01 — with the matching
-  // pepe_skill_03_hit_range_0N effect (public/js/audio.js signalFxKey, the kit's 'stacks' fx)
+  // pepe_skill_03_hit_range_0N effect (the kit's 'stacks' fx `k`, op-pepe.js pepeHitKey)
   'pepe:s3:1': 'battle.ON_CUSTOM_TRIGGER.pepe_s3_hit_01',
   'pepe:s3:2': 'battle.ON_CUSTOM_TRIGGER.pepe_s3_hit_02',
   'pepe:s3:3': 'battle.ON_CUSTOM_TRIGGER.pepe_s3_hit_03',
@@ -134,8 +134,8 @@ export const KIT_HIT_BANKS = Object.freeze({
   // end as it fires, its attack's hit and its projectile's hit at the landing (the _2 banks hold the same files)
   'emppnt:aim': 'battle.ON_ABILITY_END.enemy_1112_emppnt.attack',
   'emppnt:shell': 'battle.ON_PROJECTILE_HIT.projectile_enemy_emppnt',
-  // 2026-10-22, docs/rules/audio.md 「버프·커스텀 트리거 소리」 (EN client buff templates; public/js/audio.js kitHitKey /
-  // signalFxKey / skillDamageKey / dotTickKey): 刺玫 S2's counter (vendla_s_2[extra_damage] on the attacker); 洛洛 S2's
+  // 2026-10-22, docs/rules/audio.md 「버프·커스텀 트리거 소리」 (EN client buff templates; the kits' `k` /
+  // skillDamageKey / dotTickKey): 刺玫 S2's counter (vendla_s_2[extra_damage] on the attacker); 洛洛 S2's
   // released drone hitting (rockr_s_2[funnel_hit_audio], _overload while overloaded); 协律 S2's sonic boom at an operator
   // (akkord_s_2[aoe_damage] PlayAudio); 隐德来希 S2's sickles on each enemy (etlchi_s_2[audio]); 锡人's alchemy unit on each
   // enemy every second (tinman_s_2[buff] PlayAudio); 蕾缪安 S3's lock on an enemy (lemuen_s_3 ON_ABILITY_CAST_ON_TARGET)
@@ -146,11 +146,11 @@ export const KIT_HIT_BANKS = Object.freeze({
   'etlchi:s2': 'battle.ON_BUFF_START.etlchi_s_2[audio]',
   'tinman:s2': 'battle.ON_CUSTOM_TRIGGER.tinman_s_2[audio]',
   'lemuen:s3lock': 'battle.ON_BUFF_START.lemuen_s3_audio_triggered',
-  // 卡涅利安's charge stages outside the skill (billro_s_N[eff_cond]: [half] at 1 charge, [full] at 2 — public/js/audio.js
+  // 卡涅利安's charge stages outside the skill (billro_s_N[eff_cond]: [half] at 1 charge, [full] at 2 — op-billro.js
   // billroChargeKey, the kit's 'charges')
   ...Object.fromEntries([1, 2, 3].flatMap((n) => [[`billro:s${n}:half`, `battle.ON_BUFF_START.billro_s_${n}_reach_half`],
     [`billro:s${n}:full`, `battle.ON_BUFF_START.billro_s_${n}_reach_enhance`]])),
-  // 灵知 / 流明 S2's charge stages ([effect1] at 1 charge, [effect2] at 2 — public/js/audio.js chargeStageKey; 流明's are
+  // 灵知 / 流明 S2's charge stages ([effect1] at 1 charge, [effect2] at 2 — the kits' `k`, kits/shared/tier1.js chargeStageKey; 流明's are
   // its buffs' show-effect banks)
   'gnosis:s2:1': 'battle.ON_BUFF_START.gnosis_s_2[audio1]',
   'gnosis:s2:2': 'battle.ON_BUFF_START.gnosis_s_2[audio2]',

@@ -404,15 +404,15 @@ test('the kits send what the rules read', () => {
     for (const m of src(f).matchAll(/battle\.fx\('mote', \{[^}]*\}/g)) assert.match(m[0], /src: unit\.id/, `${f}: ${m[0]}`);
   }
   assert.match(src('op-mudrok.js'), /battle\.fx\('stacks', \{ x: unit\.x, y: unit\.y, id: unit\.id, buff: 'mudrok:layers', n, /);
-  assert.match(src('op-billro.js'), /battle\.fx\('charges', \{ x: unit\.x, y: unit\.y, id: unit\.id, n \}\)/);
+  assert.match(src('op-billro.js'), /battle\.fx\('charges', \{ x: unit\.x, y: unit\.y, id: unit\.id, n, /);
   assert.match(src('op-billro.js'), /battle\.fx\('stacks', \{ x: e\.x, y: e\.y, id: e\.id, src: unit\.id, buff: BILLRO_MARK, n: m\.stacks \}\)/);
   for (const f of ['op-cetsyr.js']) assert.match(src(f), /battle\.fx\('motes', \{ x: unit\.x, y: unit\.y, id: unit\.id, n, cap(: cnt)?, sk, r(: orbit)?, spd(: [^}]+)? \}\)/, f);
   assert.match(src('op-billro.js'), /battle\.fx\('shell', \{[^}]*charged: /);
   assert.match(src('op-billro.js'), /battle\.fx\('devour', \{[^}]*charged: /);
-  assert.match(src('op-titi.js'), /battle\.fx\('wake', \{[^}]*, to \}\);\s*sleepOthers\(e, to\)/);
+  assert.match(src('op-titi.js'), /battle\.fx\('wake', \{[^}]*, to, k: 'titi:awake' \}\);[^\n]*\n\s*sleepOthers\(e, to\)/);
   assert.match(src('op-angel2.js'), /battle\.fx\('airstrike', \{ x, y, id: unit\.id, r: BOMB_RADIUS, tgt: t\.id, k: 'angel2:t1' \}\)/);
   // their sound keys (`k`, docs/rules/audio.md 「키트가 사건에 싣는 소리 키」; the others: test/audio-cue-links.test.js in a battle)
-  assert.match(src('op-philae.js'), /fx\(battle, 'aoe', unit, \{[^}]*skill: 'philae_2', n, k: 'philae:aoe' \}\)/);
+  assert.match(src('op-philae.js'), /fx\(battle, 'aoe', unit, \{[^}]*skill: 'philae_2', n, k: 'philae:aoe', kn: 'philae:aoehit' \}\)/);
   assert.match(src('op-akkord.js'), /battle\.fx\('sonic', \{ x: a\.x, y: a\.y, radius: rad, id: unit\.id, k: 'akkord:s2' \}\)/);
   assert.match(src('op-closur.js'), /battle\.fx\('disappear', \{ x: t\.x, y: t\.y, id: t\.id, k: 'closur:fakedeath' \}\)/);
   assert.match(src('op-closur.js'), /battle\.fx\('shield', \{ x: a\.x, y: a\.y, id: a\.id, src: unit\.id, k: 'closur:s1block' \}\)/);
@@ -421,8 +421,9 @@ test('the kits send what the rules read', () => {
   assert.match(src('op-mitm.js'), /battle\.fx\('aoe', \{[^}]*skill: 'mitm:s1', k: 'mitm:s1' \}\)/);
   assert.match(src('op-robrta.js'), /battle\.fx\('machRun', \{ x: m\.x, y: m\.y, id: m\.id, form, \.\.\.\(on \? \{ k: 'robrta:run' \} : null\) \}\)/);
   assert.match(src('op-lumen.js'), /battle\.fx\('healField', \{ x: target\.x, y: target\.y, id: unit\.id, tgt: target\.id, t: life \}\)/);
-  assert.match(src('op-mlyss.js'), /battle\.fx\('copy', \{[^}]*mode: [^}]*by: unit\.id \}\)/);
-  for (const ev of ['split', 'refresh', 'pulse']) assert.match(src('op-mlyss.js'), new RegExp(`battle\\.fx\\('${ev}', \\{[^}]*id: [^}]*by: unit\\.id \\}\\)`));
+  assert.match(src('op-mlyss.js'), /battle\.fx\('copy', \{[^}]*mode: [^}]*by: unit\.id, k: [^}]*\}\)/);
+  assert.match(src('op-mlyss.js'), /battle\.fx\('pulse', \{[^}]*id: [^}]*by: unit\.id, k: 'mlyss:pull' \}\)/);
+  for (const ev of ['split', 'refresh']) assert.match(src('op-mlyss.js'), new RegExp(`battle\\.fx\\('${ev}', \\{[^}]*id: [^}]*by: unit\\.id \\}\\)`));
   assert.match(src('op-mlyss.js'), /battle\.fx\('refresh', \{[^}]*id: there\.id, src: t\.id, /);
   assert.match(src('op-titi.js'), /battle\.fx\('sleepGuard', \{ x: a\.x, y: a\.y, id: a\.id, src: unit\.id \}\)/);
   assert.match(src('op-rmixer.js'), /battle\.fx\('reload', \{ x: cand\[0\]\.x, y: cand\[0\]\.y, id: cand\[0\]\.id, n: k, src: unit\.id \}\)/);
@@ -431,6 +432,18 @@ test('the kits send what the rules read', () => {
   assert.match(src('op-lumen.js'), /battle\.fx\('emergency', \{ x: t\.x, y: t\.y, id: t\.id, src: unit\.id \}\)/);
   assert.match(src('op-lemuen.js'), /battle\.fx\('lock', \{ x: A\.e\.x, y: A\.e\.y, id: A\.e\.id, src: unit\.id \}\)/);
   assert.match(src('op-lemuen.js'), /battle\.fx\('lemuenAim', \{ x: unit\.x, y: unit\.y, id: unit\.id, signal: 'aim', on: 0 \}\)/);
+  // (2026-12-03) the buff / trigger sound keys these kits put on their events where test/audio-cue-links.test.js's battle cannot
+  // reach them (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
+  for (const [f, re] of [
+    ['op-demetr.js', /second: 1, k: 'demetr:s3fly'/], ['op-demetr.js', /back: 1, k: 'demetr:s3back'/],
+    ['op-monstr.js', /fromX, fromY, k: 'monstr:s3move'/], ['op-monstr.js', /back: 1, k: 'monstr:s3back'/],
+    ['op-shu.js', /tiles: fresh, k: 'shu:t1'/], ['op-shu.js', /src: unit\.id, k: 'shu:back'/], ['op-angel2.js', /signal: 'fireToToken', k: 'angel2:s3fire'/],
+    ['op-lumen.js', /chargeStageKey\(unit, 'lumen', n\)/], ['op-haruka.js', /k: 'haruka:lev'/], ['op-mantra.js', /k: 'mantra:s3'/],
+    ['op-logos.js', /k: 'logos:s1kill'/], ['op-lmlee.js', /kind: 'lmlee', k: 'lmlee:t2'/], ['op-jesca2.js', /kind: 'turn', shield: t\.id, k: 'jesca2:turn'/],
+    ['op-swire2.js', /k: 'swire2:heal'/], ['op-swire2.js', /k: 'swire2:healhit'/], ['op-swire2.js', /k: 'swire2:throw'/], ['op-vendla.js', /k: 'vendla:s2'/],
+    ['op-lemuen.js', /signal: 'aim', on: 1, k: 'lemuen:aim'/], ['op-lemuen.js', /k: \['lemuen:s2hit', 'lemuen:snipe'\]/], ['op-rockr.js', /k: 'rockr:ovs'/],
+    ['op-titi.js', /k: 'titi:awake'/], ['op-philae.js', /kn: 'philae:aoehit'/], ['op-svash2.js', /kn: 'svash2:s2redhit'/],
+  ]) assert.match(src(f), re, f);
   assert.match(src('op-halo2.js'), /battle\.fx\('link', \{ x: ctx\.targets\[0\]\.x, y: ctx\.targets\[0\]\.y, id: unit\.id, ids: ctx\.targets\.map\(\(e\) => e\.id\) \}\)/);
   assert.match(src('op-ines.js'), /const ax = from\.x, ay = from\.y[\s\S]*battle\.fx\('beam', \{ x: ax, y: ay, /);
 });

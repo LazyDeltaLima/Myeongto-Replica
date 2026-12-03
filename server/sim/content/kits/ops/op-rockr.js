@@ -59,7 +59,7 @@ export default {
               const f = /** @type {Profile} */ (unit.profile).funnel;
               if (f) { unit.mem.rockFunnel = f; /** @type {Profile} */ (unit.profile).funnel = { ...f, max: f.max * num(bb.scale, 1) }; }
               battle.addBuff(unit, { key: 'rockr:overload', mods: { atkPct: num(bb.atk) }, visible: true, tags: ['skill'] });
-              battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id });
+              battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id, k: 'rockr:ovs' }); // rockr_overload_start
             }
             const d = unit.mem.rockDrone;
             if (!d || !unit.alive || !/** @type {SkillRuntime} */ (unit.skill).active) return;

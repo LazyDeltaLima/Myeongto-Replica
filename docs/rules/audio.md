@@ -230,7 +230,7 @@
   - **르무엔 S2** (2026-11-01, 공식 클라 프리팹): S2 모드의 `M2Attack`은 FirstSucceed 묶음(Aim·Normal, 아래 「공격 소리 신호」) — 평타는 Normal(`attack.2.2`),
     Aim은 키트가 평타 밖에서 따로 내는 조준 채널이라 키트 소리로 잇는다: 조준 시작(fx `lemuenAim` `on` 1) `lemuen:aim` = START `attack.2.1`
     `p_atk_lmwlcrstrcg_h`, 저격(fx `crit`, `src` 그녀) `lemuen:snipe` = ON `attack.2.1` `p_atk_lmwlcrstrcgst_h`와 `lemuen:s2hit` = `projectile_chr_lemuen_s2`
-    HIT `p_imp_lmwlcrstr_d`(키트의 저격은 투사체 없이 바로 맞아 착탄음도 같은 순간; `audio.js signalFxKey`·`kitHitKey`). 그 전에는 평타가 Aim·Normal 소리를 번갈아 냈다.
+    HIT `p_imp_lmwlcrstr_d`(키트의 저격은 투사체 없이 바로 맞아 착탄음도 같은 순간; 키트 사건의 `k`). 그 전에는 평타가 Aim·Normal 소리를 번갈아 냈다.
   - **kit 소리 동시 재생 = 공식 popOldest**: kit 뱅크 22개는 공식에서 모두 `popOldest true`, 상한(`maxSoundAllowed`) 1–3. plan이 `kit-sfx.mjs kitHitLimits`로
     `audio.sfx.kitLimit[key] = { max, pop }`에 싣고(`audio.mjs indexAudio limitOf`), 상한에 차면 가장 오래된 것을 끊고 새 소리를 낸다(르무엔 착탄 5발 모두 —
     예전엔 셋째부터 빠짐). 2026-10-10부터 모든 소리가 같은 규칙(위 「효과음 재생: 피치·동시 재생 상한」, `sfx.bank`; `kitLimit`은 표에 없을 때의 대체).
@@ -441,7 +441,7 @@
   목록(스킬이 터지는 소리 → 그 착탄). 어느 스킬의 어느 순간인지는 그 사건을 보내는 키트가 정하고, `public/js/audio.js kitKeys`는
   실린 키만 읽는다(유닛의 charId·스킬 순번으로 고르지 않음). `kitHit` 사건(그릴 것 없이 소리·순간만)의 `k`도 같은 필드 — 뱅크가
   없는 순간 이름(`cqbw:mineArm` 등, 렌더러의 `render/fx/kitofficial.js` `kitHit`이 읽음)이면 소리는 없다. 같은 사건의 남은 소리
-  (`kitHitKey`·`signalFxKey`)는 그 뒤에 난다. 키별 지연·뒤따르는 소리(`KIT_SOUND_DELAY`, `gdglow:s<n>end`, `clemnt:s3reach`의 낙하)는
+  (`kitHitKey` — 적·맹약·막기)는 그 뒤에 난다. 맞은 적마다 한 번 나는 소리는 `extra.kn`(`n`번, 뱅크 상한까지 — `kitEachKey`). 키별 지연·뒤따르는 소리(`KIT_SOUND_DELAY`, `gdglow:s<n>end`, `clemnt:s3reach`의 낙하)는
   키에 붙은 뱅크의 성질이라 `audio.js`에 남는다.
 - 옮긴 것(키트가 `k`를 실음): 望 바둑돌 터짐(시작음 → S2·S3 착탄)·첫 연결·跟子 착지(`op-wang.js stoneSounds`), 引星棘刺 S2·S3,
   塔露拉 장판·簇火, 克里斯汀 S2 착지(`kits/shared/tier1.js makeZone`의 `k`), 赤刃明霄陈 S2·T2, 维什戴尔 S2·폭탄·魂灵之影(ON → HIT),
@@ -453,12 +453,24 @@
   铁钳号·原型机 착탄·遥 S2·怒潮凛冬 高台·S3 망치(`headb2:s3hit<n>`)·莉赛尔 S2·米特姆 S1, 米特姆 樱桃三号(S2 형태·되돌아옴),
   罗贝塔 기계 가동, 可露希尔 S1 보호막·指挥中心 战术点形态, 뮤엘시스 流形 쓰러짐·일어섬, 魔王 微尘 닿음(`moteHitKey`), 歌蕾蒂娅 S3 회오리.
   `kitHitKey`에는 적(帝国炮火先兆者·가상적)·맹약(叙拉古)·막기(`parry`) 갈래만 남았다.
-- 남은 것(아직 `audio.js`가 charId·스킬 순번으로 고름): `signalFxKey`, `aoeHitKey`, 사건 처리 안의 오퍼레이터별 줄, 표들
+  셋째 묶음(2026-12-03): 예전 `signalFxKey` 갈래 전부 — 혼 S2·S3·락락·塔露拉 S3 과부하(`overload`), 위셔델 S2 과부하, 티티 S3
+  깨움(적), 真言 T2 표식·S3 넘침, 遥 거품·S3 띄움, 逻各斯 S1 처형·T1 착탄, 贝洛内 S3 두 번째 이동·귀환, Mon3tr S3 이동·귀환,
+  维伊 저장(전환이면 `veen:merge`), 黑键 저장(돌고 있는 S1·S3 모드의 것, 아니면 기본), 黍 T1 새 칸·S3 되돌림, 老鲤 S2 터짐·T2,
+  涤火杰西卡 방향 전환, 琳琅诗怀雅 S1 치유 시작·착탄·S2 던짐, 新约能天使 S3 첫 포격, 刺玫 S2 반격, 蕾缪安 S2 조준·저격(ON)·S3 첫
+  잠금, 佩佩 S3(`pepeHitKey`), 뮤엘시스 流形 근접·원거리 전환·S3 끌어당김, 그리고 상태를 기억하던 넷: 卡涅利安 충전 단계
+  (`op-billro.js billroChargeKey`, `unit.mem.billroStage`), 灵知·流明 S2 충전 단계(`kits/shared/tier1.js chargeStageKey`,
+  `unit.mem.chargeStage`), 蕾缪安 S3 적마다 한 번(적의 `mem.lemuenS3Heard` — 공식은 적에게 붙는 버프 `lemuen_s3_audio_triggered`라
+  키트가 가짐), 圣聆初雪 눈 칸 이펙트 구간(`op-sbell2.js flush`, `unit.mem.snowBand`; 세 상태 모두 배치마다 비움 — 공식 버프·이펙트가
+  떠날 때 지워지는 것과 같음). `aoeHitKey`(菲莱 S2·斥罪 S2·대기 오퍼의 실버애쉬 더 레인프로스트 S2 베기)는 사건의 `kn`
+  (`audio.js kitEachKey`). `signalFxKey`·`aoeHitKey`·`snowRefreshed`·`billroChargeKey`·`chargeStageKey`는 `audio.js`에서 없어졌다.
+- 남은 것(아직 `audio.js`가 charId·스킬 순번으로 고름): 사건 처리 안의 오퍼레이터별 줄, 표들
   (`FUNNEL_HIT_KEYS`, `TALENT_ATTACK_KEYS` 등), 魔王 微尘 돌아옴(`cetsyrMoteReadyKey`) — 나머지 줄의 일.
 - 재발 방지: 원인 제거 — 옮긴 사건은 키트가 키를 싣고 `audio.js kitKeys` 하나가 읽음(`test/local-patch-diy.test.js` 「望 S3 天下劫
   (ammo)」가 실제 바둑돌 사건의 `k`를, `test/audio-cue-links.test.js` 「the kits' events carry their sound keys in a battle」가 드론·
   폭격·베기 등의 `k`를 실제 전투에서 봄; 그 판이 못 만드는 菲莱·协律·歌蕾蒂娅·可露希尔·뮤엘시스·米特姆 S1·罗贝塔는
-  `test/render/kit-event-fx.test.js` 「the kits send what the rules read」가 키트 소스를 읽음).
+  `test/render/kit-event-fx.test.js` 「the kits send what the rules read」가 키트 소스를 읽음; 셋째 묶음은 `test/audio-cue-links.test.js`
+  「the kits' events carry their buff and trigger sound keys in a battle」·「圣聆初雪's snow events」, 卡涅利安·灵知는
+  `test/audio-skill-hit-signals.test.js`의 실제 매치 경로, 그 판이 못 만드는 贝洛内·Mon3tr·黍·新约能天使 S3·流明 등은 같은 소스 읽기).
 
 ## 재능·소환물 능력 소리 (2026-10-11, 클라 신호 규칙 + EN 클라 버프 템플릿; 관리자 결정 「공식이랑 동일하게」)
 - 공식: 재능도 자기 능력이다 — 신호 `<charId>.T.<n>`(`UnitMode.GenerateSignalId`), START = 능력 시작(`AbilityStandard.OnCastStart`),
@@ -819,7 +831,7 @@
 - 공식: 버프가 붙을 때 `Entity.OnBuffStart`가 그 버프의 `audioSignal`(빈 값이면 없음)로 `ON_BUFF_START`를 낸다(`OnBuffTrigger`·
   `OnBuffShowEffect`/`AddBuffEffect`·`ON_BUFF_FINISH`도 같은 방식). `ON_CUSTOM_TRIGGER`는 버프 그래프의 `Action.Nodes.PlayAudio.Execute`와
   투사체 동작(`CoolDownAfterHitBehaviour.OnTick` 등)이 낸다. 그래서 「언제」는 버프 템플릿(EN 클라 `buff_template_holder.ab`, 연구 메모
-  「공식 버프 템플릿 추출」)의 이벤트가 정한다. 소리는 `sfx.kit` 키(`tools/assets/kit-sfx.mjs`), 재생은 `public/js/audio.js signalAttackKey`/`signalFxKey`.
+  「공식 버프 템플릿 추출」)의 이벤트가 정한다. 소리는 `sfx.kit` 키(`tools/assets/kit-sfx.mjs`), 재생은 `public/js/audio.js signalAttackKey`/키트 사건의 `k`(2026-12-03부터, 아래 「키트가 사건에 싣는 소리 키」).
   - 혼 S2·S3: `horn_s_<n>[signal_melee|signal_ranged]`의 `ON_ABILITY_SPELL_ON`(= 공격 판정 순간)마다 `[overload_mark]`가 있으면
     `horn_s_<n>[overload][melee|ranged].attack`, 없으면 `[normal]…`(audioSignal을 가진 즉시 버프) → 우리 'atk'(근접 = `none`)마다. 과부하 시작
     `horn_s_<n>[overload_start]`은 sim fx `overload`(S3 = 지속시간 절반, S2 = 이번 발동의 탄이 절반 남은 사격 뒤 — rules/ui.md 「과부하 스킬」); 과부하는 스킬 끝에 풀림.
@@ -831,17 +843,17 @@
   - 페페 S3 (2026-10-22, 관리자 제보 「S3 타격음 없음」): 공격마다 주 대상에 붙는 `pepe_s_3_fx`의 `ON_BUFF_START`가 그녀의 `pepe_s3_range[atk]` 스택
     (이번 공격이 더하기 전)으로 `≥ max_stack_cnt` PlayAudio `pepe_s3_hit_03` · `≥ 2` `_02` · 그 밖 `_01`(대상 위치, `p_imp_ctmnyhmr_s1~s3`)을 같은 단계의
     `pepe_skill_03_hit_range_0N`과 함께 낸다(EN 클라 버프 템플릿). S3 모드에는 HIT 뱅크가 없어(`noHit`) 이것이 그녀 S3의 타격음 전부다. 우리: 키트의
-    'stacks' { buff 'pepe:tremor', n, max }(이펙트와 같은 이벤트) → `signalFxKey` → `pepe:s3:1~3`. 새 sfx 3개. [화면 미확인]
+    'stacks' { buff 'pepe:tremor', n, max }(이펙트와 같은 이벤트)의 `k`(`op-pepe.js pepeHitKey`) → `pepe:s3:1~3`. 새 sfx 3개. [화면 미확인]
   - 아스카론 S2: `ascln_s_2[enemy]`의 `ON_OWNER_KILLED`(그 효과를 단 적이 처치됨) → PlayAudio `ASCLN_S_2_BOMB`(그녀 위치) → **새 sim 이벤트**
     `['fx', 'kitHit', x, y, { id: 아스카론, k: 'ascln:s2bomb' }]`(`op-ascln.js`, 처치된 적이 그녀 범위 안일 때 — 기존 확산 조건과 같음; `docs/SIM.md`).
   - 프라마닉스 더 프레리타 T1 눈 타일(2026-10-16): `AttachListenerToTileAbility._HoldCastedEffectOnTile`이 칸 이펙트를 **새로 만든
     뒤에만** `_playAudioWhenEffectChanged` 1이면 `_audioSignal` `sbell2_snow_refresh_audio`를 그녀 자리에서 `ON_CUSTOM_TRIGGER`로 낸다(같은 프리팹
     유지·0층으로 비움은 무음; 뱅크 `p_imp_swcvr`, maxSoundAllowed 1·popOldest 없음, Battle_P_SImp). sim fx `snow`의 `cells`를 오디오 유닛 기록의 칸별
-    구간(1·2~4·5층)과 비교해 구간이 새로 생기거나 바뀐 칸이 있으면 한 번(`audio.js snowRefreshed`, 키 `sbell2:snow`); 기록은 배치마다 새로 —
+    구간(1·2~4·5층)과 비교해 구간이 새로 생기거나 바뀐 칸이 있으면 한 번(키트 `op-sbell2.js flush`가 사건에 `k` `sbell2:snow`; 구간 기록 `unit.mem.snowBand`); 기록은 배치마다 새로 —
     떠날 때 클라가 칸 이펙트를 모두 지우는 것과 같음. 실버애쉬의 'snow'(S2)는 해당 없음.
   - 2026-10-22 (스킬 타격 소리 묶음 A — 연구 메모 「연결 안 된 스킬 타격음」, EN 클라 버프 템플릿; sim 이벤트는 그대로라 golden 무변화). 새 sfx 7개:
     - 벤델라 S2: 보호 대상이 맞을 때마다 `vendla_s_2`의 ON_TAKE_DAMAGE가 공격자에 즉시 버프 `vendla_s_2[extra_damage]`(audioSignal 같은 이름, 반격 피해 +
-      `vendla_skill_02_hit_01`) → 키트 fx `counter`(그녀 id) → `signalFxKey` `vendla:s2` `p_imp_brmblhldmg`.
+      `vendla_skill_02_hit_01`) → 키트 fx `counter`(그녀 id)의 `k` `vendla:s2` `p_imp_brmblhldmg`.
     - 락락 S2: 풀어 놓은 드론이 칠 때 대상에 `rockr_s_2[funnel_hit_audio]` — 그녀에게 `rockr_s_2[overload]`가 있으면 audioSignal
       `rockr_s2_funnel_attack_hit_overload`, 아니면 `…_hit` → 키트 fx `drone`의 `k` `rockr:funnel`/`rockr:funnelo`(과부하 = `rockr:overload` 버프가 선 뒤, `op-rockr.js`).
     - 아코르트 S2: 공격마다 범위 안 다른 오퍼레이터에 `akkord_s_2[aoe_damage]` — 그 자리 AOEDamage 뒤 `AlwaysNext` 다음 PlayAudio `akkord_aoe_audio`(적이 안
@@ -853,17 +865,17 @@
       틱('dmg' 7번째 = 1)에 `dotTickKey` `tinman:s2` `p_imp_stmpnklchbm`(아래 「지속 피해 틱」의 예외). S1 `tinman_s_1[audio]`는 신호를 내는 템플릿이 없고
       이 모드 키트에 S1도 없다.
     - 르무엔 S3: 잠금(모드 3 능력)의 ON_ABILITY_CAST_ON_TARGET이 대상에 `lemuen_s3_audio_triggered`(UNIQUE·INFINITY, audioSignal 같은 이름) → fx `lock`
-      (`hold`, src 그녀)마다 그 적의 첫 잠금에만 `signalFxKey` `lemuen:s3lock` `p_atk_lmwlcrstr_s`(기존 `lemuen:mark`와 함께) (UNIQUE는 `Buff.OverrideGroup._DoAddInternal`이 비었을 때만 더하고 INFINITY라 스킬 끝에도
+      (`hold`, src 그녀)마다 그 적의 첫 잠금에만 키트가 `k`에 `lemuen:s3lock`(적의 `mem.lemuenS3Heard`) `p_atk_lmwlcrstr_s`(기존 `lemuen:mark`와 함께) (UNIQUE는 `Buff.OverrideGroup._DoAddInternal`이 비었을 때만 더하고 INFINITY라 스킬 끝에도
       남아 같은 적은 다시 안 남, 공식 클라에서 확인 — 오디오 유닛 기록 `lemS3`). S2 조준 잠금(`hold` 없음)은 아님.
     - 확인: `test/audio-skill-hit-signals.test.js` 「buff / custom-trigger hit sounds wired 2026-10-22」(뱅크·매니페스트, 키, 실제 매치 경로 틴맨 틱). [화면 미확인]
   - 카넬리안 충전 단계 (2026-10-22, 묶음 B): 장착 스킬 N의 `billro_s_N[eff_cond]`(0.1초마다)이 스킬 밖에서 충전 2회면 파생 버프 [full](audioSignal
     `billro_s_N_reach_enhance`)+[half](소리 없음)를 [full]이 없을 때만, 1회면 [half](`billro_s_N_reach_half`)를 [half]가 없을 때만 만들고, 0회면 지운다;
-    스킬 중엔 [half](충전 시전이면 [full]도)를 소리 없이 둔다. 우리: 키트 fx `charges`(n, 스킬 중 -1) → `audio.js billroChargeKey`가 그녀 오디오 기록에
+    스킬 중엔 [half](충전 시전이면 [full]도)를 소리 없이 둔다. 우리: 키트 fx `charges`(n, 스킬 중 -1) → 키트 `op-billro.js billroChargeKey`가 `unit.mem.billroStage`에
     가진 버프를 따라 만들 때만 `billro:sN:half`/`:full`(`p_skill_goldexplobuff[1]normal`/`p_skill_goldexplobuff[1]`, S3은 `…buff1…`). 충전 시전은 키트 fx의 `full`로 [full]도 가진 것으로 친다(2026-11-04; 그 전에는 충전 시전 직후 2회에 다시 닿으면 소리가 났음). 새 sfx 4개.
     확인: 같은 테스트 파일 「卡涅利安」(키 순서·실제 매치 경로).
   - 노시스·루멘 S2 충전 단계 (2026-10-22): `gnosis_s_2[eff_cond]`/`lumen_s_2[eff_cond]`(0.1초마다)이 충전 1회면 [effect1](audioSignal `[audio1]`)을,
     2회면 그것을 지우고 [effect2](`[audio2]`)를 그 버프가 없을 때만 만들고, 시전마다 `*_enhance_judge`가 둘 다 지운다(루멘은 0회에도). **새 sim fx**
-    `charges` { n }(두 키트, S2를 골랐을 때만: 0.1초마다 수가 바뀌면, 시전 때 n −1 — 카넬리안과 같은 이벤트) → `audio.js chargeStageKey` →
+    `charges` { n }(두 키트, S2를 골랐을 때만: 0.1초마다 수가 바뀌면, 시전 때 n −1 — 카넬리안과 같은 이벤트) → 키트의 `k`(`kits/shared/tier1.js chargeStageKey`, `unit.mem.chargeStage`) →
     `gnosis:s2:1/2` `p_skill_iceprickbuff2/1`, `lumen:s2:1/2` `p_skill_fishhealbuff1/2`(루멘은 SHOW_EFFECT 뱅크). 이펙트는 rules/fx.md
     「키트 이벤트의 공식 이펙트」 `'charges'`(2026-10-23).
   - 프라마닉스 더 프레리타 눈 피해 (2026-10-22): 재능 진입 피해(`sbell2_t1[enemy_enter]`/`[enemy_character]` — 피해 뒤 그 적에 PlayAudio
@@ -896,9 +908,9 @@
     S1·S2·S3 중 `_talent_s1`/`_s2`/`_s3`(fx `mote`의 `k`, `op-cetsyr.js moteHitKey`; S1 시작의 그녀 자신 `mote`엔 없음); 미진이 궤도로 돌아올 때
     `CoolDownAfterHitBehaviour`의 `<투사체>_cooldown_ready`(S3 투사체는 사라지지 않아 뱅크도 없음) — fx `motes`의 `n`이 같은 `cap`·`sk`에서 늘어난
     만큼(`motesBack`, 그녀 오디오 기록 — 배치마다 새로).
-  - 위셔델 S2 과부하: `wisdel_s_2[overload_start]` ON_BUFF_START PlayAudio `WISDEL_S_OVERLOAD` → fx `wisdelOverload`(`signalFxKey` `wisdel:s2ovs`).
+  - 위셔델 S2 과부하: `wisdel_s_2[overload_start]` ON_BUFF_START PlayAudio `WISDEL_S_OVERLOAD` → fx `wisdelOverload`(`k` `wisdel:s2ovs`).
   - 필라에 S2: `philae_s_2` ON_TAKE_DAMAGE가 `[cd]`(audioSignal `philae_aoe`, 그녀)와 범위 x-4 적마다 `[ep]`(`philae_aoe_hit`)를 만든다 → fx `aoe`
-    (`skill: 'philae_2'`, 새 `n` = 맞은 적 수) — 그녀에게 한 번, 적마다 한 번씩 뱅크 상한(2, popOldest)까지(`aoeHitKey`).
+    (`skill: 'philae_2'`, 새 `n` = 맞은 적 수) — 그녀에게 한 번, 적마다 한 번씩 뱅크 상한(2, popOldest)까지(키트의 `kn`).
   - 티티 S3 수면 전파: 깨어난 적이 재우는 적마다 `titi_s_3[effect_line]` ON_BUFF_START PlayAudio `titi_s_3[spread_from]`(뱅크 있음; `[spread_to]`는 뱅크
     없음) → fx `wake`의 `to` 수만큼. 잠든 적이 죽어 전파할 때도(`titi_s_3[dmg_ticker]` ON_OWNER_FINISH가 같은 `[effect_line]`을 검) → **새 sim fx**
     `kitHit` { k `titi:spread`, n }(키트 `kill` 훅; 렌더의 선: docs/rules/fx.md 「모듈 장비 배치 이펙트·선발 키트 순간 이펙트」). 재능 1(c) 잠든 적 틱: `titi_t_1[enemy_sleeping]` ON_BUFF_TRIGGER(1초, 잠든 동안)가 피해·이펙트와 함께 PlayAudio `titi_t_1` →
@@ -942,7 +954,7 @@
     두 갈래, 실제 매치 경로 만트라 침입 포인트). [화면 미확인]
 - 선발 페넌스·로고스 (2026-11-03, 같은 날 들어온 키트의 커버리지 `todo` 5개; 새 sfx 5키·파일 5개):
   - 페넌스(`char_4065_judge`) S2 「결의에 찬 고행」 맥동: `judge_s_2[aoe]` ON_BUFF_TRIGGER의 AOEDamage가 맞은 적마다 `_buffs` `judge_s_2[audio]`를 건다 →
-    그 ON_BUFF_START가 적마다(뱅크 상한 2) — 키트 fx `aoe` `judge:atonement`에 새 `n`(맞은 적 수, 지상만 WALK_ONLY), `aoeHitKey`.
+    그 ON_BUFF_START가 적마다(뱅크 상한 2) — 키트 fx `aoe` `judge:atonement`에 새 `n`(맞은 적 수, 지상만 WALK_ONLY), 키트의 `kn` `judge:s2hit`.
   - 로고스(`char_4133_logos`) S1 「몰망」 처형: `logos_s_1` ON_BUFF_TRIGGER가 처형 피해 뒤 AlwaysNext로 PlayAudio `logos_s1_kill`(그 적) → fx
     `logosExecute`. 쓰러진 적에서 나가는 후속 탄 `projectile_chr_logos_s1_2` BORN → 새 kitHit `logos:s1shot`(그 적 자리, `id`·`src` 로고스, `target`;
     HIT은 전부터 남). 재능1 「어휘의 진화」 탄 `projectile_chr_logos_t`: 쏠 때 BORN 새 kitHit `logos:t1shot`, 닿을 때 HIT → fx `logosLexicon`.

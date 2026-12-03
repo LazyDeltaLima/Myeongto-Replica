@@ -118,8 +118,8 @@ export default {
         key: BUBBLE, source: u, visible: true, mods: protectMods(v), tags: ['talent'],
         data: { v, atk: u.s.atk, heal: t2Heal, prob: t2Prob, sp: t2Sp, boom: false },
       });
-      // `src` her: the event is her kit's (render: its bundle draws the bubble — fxstatus.js KEY_FX — and no stand-in shield)
-      battle.fx('shield', { x: a.x, y: a.y, id: a.id, src: u.id, kind: 'bubble', ...(only ? { only: u.id } : null) });
+      // `k`: haruka_t_1 ON_BUFF_START PlayAudio haruka_shield_start_ally at its holder; `src` her: the event is her kit's (render: its bundle draws the bubble — fxstatus.js KEY_FX — and no stand-in shield)
+      battle.fx('shield', { x: a.x, y: a.y, id: a.id, src: u.id, kind: 'bubble', k: 'haruka:t1', ...(only ? { only: u.id } : null) });
     }
     /** One bubble grant of `u` on her current range: up to grantCount allies. Returns how many got one. @param {Battle} battle @param {Unit} u @param {boolean} [only] */
     function grant(battle, u, only = false) {
@@ -160,7 +160,7 @@ export default {
           b.fx('kitHit', { x: tgt.x, y: tgt.y, id: u.id, k: 'haruka:float' });
         },
       });
-      battle.fx('levitate', { x: e.x, y: e.y, id: e.id, src: u.id }); // `src`: her (audio.js, its ON_BUFF_START sound)
+      battle.fx('levitate', { x: e.x, y: e.y, id: e.id, src: u.id, k: 'haruka:lev' }); // haruka_s_3_debuff's ON_BUFF_START (audioSignal haruka_shield_start_enemy)
     }
     /** A bubble of `u` on `a` breaks (the delay is over): T2's heal and SP, S1's next bubble. @param {Battle} battle @param {Unit} u @param {Unit} a @param {BuffRec} buff */
     function burst(battle, u, a, buff) {

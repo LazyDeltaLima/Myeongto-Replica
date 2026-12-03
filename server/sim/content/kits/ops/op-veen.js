@@ -82,7 +82,7 @@ const skillOn = (unit, id) => !!(unit.skill && unit.skill.active && unit.skill.i
  */
 const stateOf = (unit) => unit.trait.veen ?? (unit.trait.veen = { s: 0, t: 0, q: new Map(), use: 0, k: 0 });
 
-/** Enemies she may pick: in her range (or blocked by her), none under her 战争技艺. @param {Battle} battle @param {Unit} unit @param {Record<string, any>} prof */
+/** Enemies she may pick: in her range (or blocked by her), none under her 战争技艺. @param {Battle} battle @param {Unit} unit @param {Record<string, unknown>} prof */
 function validTargets(battle, unit, prof) {
   const cands = battle.enemiesInKeys(unit.rangeKeys, unit, prof);
   for (const e of battle.blockedTargets(unit, prof)) if (!cands.includes(e)) cands.push(e);
@@ -178,7 +178,7 @@ export default {
     return {
       trait: {
         hitsFn: () => 0,   // the volley's hits are the kit's (land)
-        onEachHit(/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ victim, /** @type {Record<string, any>} */ hc) { if (hc.kind === 'main' && victim && victim.side === 'enemy') land(battle, unit, victim, hc.attackId, !!hc.isSkill); },
+        onEachHit(/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ victim, /** @type {{ kind?: unknown, attackId: number, isSkill?: unknown, [key: string]: unknown }} */ hc) { if (hc.kind === 'main' && victim && victim.side === 'enemy') land(battle, unit, victim, hc.attackId, !!hc.isSkill); },
         // only enemies under her 战争技艺 in range: no valid target — she holds her fire (and stores energy)
         canAttack(battle, u) { return validTargets(battle, u, u.profile).length > 0; },
         // the mystic store (the shared profile calls it at her attack check with no valid target — professions.js
@@ -192,8 +192,8 @@ export default {
           // the store is her attack ability's charge behaviour (`_chargeAnimKey` Charge — render/units.js: the fx `signal` →
           // the role's `signals` clip); `n` the energies stored now, a 转置能量 counting merge_cnt (the shared 秘术师 rule's
           // charge effects, fxgame.js chargeStore); `merged`: this store made a 转置能量 — its sound is the merge's instead of
-          // the store's (MergeableChargeUberEffectEmitter, public/js/audio.js)
-          battle.fx('mysticStore', { x: unit.x, y: unit.y, id: unit.id, signal: 'store', n: v.s + merge * v.t, ...(merged ? { merged: 1 } : null) });
+          // the store's (MergeableChargeUberEffectEmitter: `k`)
+          battle.fx('mysticStore', { x: unit.x, y: unit.y, id: unit.id, signal: 'store', n: v.s + merge * v.t, k: merged ? 'veen:merge' : 'veen:store', ...(merged ? { merged: 1 } : null) });
           return true;
         },
         install(battle, unit) {

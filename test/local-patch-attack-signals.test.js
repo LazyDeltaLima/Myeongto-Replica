@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, signalAttackKey, signalFxKey, snowRefreshed } from '../public/js/audio.js';
+import { AudioManager, signalAttackKey } from '../public/js/audio.js';
 import { pickVariant, cuesAt, cueFile, cueSetOf, cueAbility } from '../public/js/audioOfficial.js';
 import { signalBase, loadCharAudio, soundSet, enemyModeSets, spineCues } from '../tools/assets/skill-mode-sfx.mjs';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
@@ -353,7 +353,7 @@ describe('buff and custom-trigger sounds (EN client buff templates → sfx.kit)'
     a.handleBattleEvents([['swing', 1, 0.3, 'arrow'], ['atk', 1, 2, 'arrow']]);
     assert.ok(a.played.some((p) => p.f === 'p_atk_blackcannon_s.mp3'), 'normal ranged');
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'overload', 0, 0, { id: 1 }]]);
+    a.handleBattleEvents([['fx', 'overload', 0, 0, { id: 1, k: 'horn:3:ovs' }]]);
     assert.deepEqual(a.played.map((p) => p.f), ['p_skill_blackcannonboost.mp3'], 'overload start');
     a.played.length = 0;
     a.handleBattleEvents([['swing', 1, 0.3, 'none'], ['atk', 1, 2, 'none']]);
@@ -372,7 +372,7 @@ describe('buff and custom-trigger sounds (EN client buff templates → sfx.kit)'
     assert.ok(!a.played.some((p) => p.f === 'p_atk_elecwand_h.mp3'), 'not at the swing');
     a.handleBattleEvents([['atk', 1, 2, 'bolt'], ['dmg', 2, 50, 'arts', 0, 1]]);
     for (const f of ['p_atk_elecwand_h.mp3', 'p_imp_elecwand_h.mp3']) assert.ok(a.played.some((p) => p.f === f), f);
-    a.handleBattleEvents([['fx', 'overload', 0, 0, { id: 1 }]]);
+    a.handleBattleEvents([['fx', 'overload', 0, 0, { id: 1, k: 'rockr:ovs' }]]);
     assert.ok(a.played.some((p) => p.f === 'p_skill_elecwandoverload.mp3'));
     a.played.length = 0; a.lastAttacker.clear();
     a.handleBattleEvents([['swing', 1, 0.3, 'bolt'], ['atk', 1, 2, 'bolt'], ['dmg', 2, 50, 'arts', 0, 1]]);
@@ -382,40 +382,8 @@ describe('buff and custom-trigger sounds (EN client buff templates → sfx.kit)'
     assert.ok(a.played.some((p) => p.f === 'p_skill_elecwanddizzy.mp3'), 'overload finish');
   });
 
-  test('圣聆初雪: a snow tile effect created anew sounds sbell2_snow_refresh_audio, kept or emptied tiles do not', () => {
-    const u = { def: 'char_1046_sbell2' };
-    assert.equal(snowRefreshed(u, [[3, 2, 1], [4, 2, 1]]), true, 'new tiles');
-    assert.equal(snowRefreshed(u, [[3, 2, 2]]), true, '_01 → _02');
-    assert.equal(snowRefreshed(u, [[3, 2, 3], [3, 2, 4]]), false, '_02 kept');
-    assert.equal(snowRefreshed(u, [[3, 2, 5]]), true, '_02 → _03');
-    assert.equal(snowRefreshed(u, [[3, 2, 0], [4, 2, 0]]), false, 'emptied');
-    assert.equal(snowRefreshed(u, [[3, 2, 1]]), true, 'snow again on an emptied tile');
-    const a = manager();
-    field(a, 'char_1046_sbell2');
-    a.handleBattleEvents([['fx', 'snow', 0, 0, { id: 1, tiles: 2, cells: [[3, 2, 1], [4, 2, 1]] }]]);
-    assert.deepEqual(a.played.map((p) => p.f), ['p_imp_swcvr.mp3']);
-    a.played.length = 0;
-    a.handleBattleEvents([['fx', 'snow', 0, 0, { id: 1, cells: [[3, 2, 0]] }], ['fx', 'snow', 0, 0, { id: 1, tiles: 1, cells: [[4, 2, 2]] }]]);
-    a.handleBattleEvents([['fx', 'snow', 0, 0, { id: 1, tiles: 1, cells: [[4, 2, 3]] }]]);
-    assert.deepEqual(a.played.map((p) => p.f), ['p_imp_swcvr.mp3'], 'only the _01 → _02 change');
-    // a redeployment starts from no tiles (the client clears them as she leaves)
-    a.played.length = 0;
-    field(a, 'char_1046_sbell2');
-    a.handleBattleEvents([['fx', 'snow', 0, 0, { id: 1, tiles: 1, cells: [[4, 2, 3]] }]]);
-    assert.deepEqual(a.played.map((p) => p.f), ['p_imp_swcvr.mp3']);
-    // 银灰's own 'snow' (his S2) is no tile refresh
-    assert.equal(signalFxKey('snow', { id: 1 }, () => ({ def: 'char_172_svrash' })), null);
-  });
-
-  test('티티 S3 wake-up on an enemy; 글래디아\'s own wake is none', () => {
-    const units = new Map([[2, { def: 'enemy_1006_shield', side: 'enemy' }], [1, { def: 'char_4056_titi', side: 'ally' }]]);
-    assert.equal(signalFxKey('wake', { id: 2 }, (id) => units.get(id)), 'titi:awake');
-    assert.equal(signalFxKey('wake', { id: 1 }, (id) => units.get(id)), null);
-    const a = manager();
-    field(a, 'char_4056_titi', 2);
-    a.handleBattleEvents([['fx', 'wake', 0, 0, { id: 2, scale: 1.5 }]]);
-    assert.deepEqual(a.played.map((p) => p.f), ['p_imp_sdycrtlswk.mp3']);
-  });
+  // (圣聆初雪's snow refresh and 티티 S3's wake-up: the kits name them — test/audio-cue-links.test.js 「the kits' events carry
+  // their sound keys in a battle」 and 「圣聆初雪's snow events」)
 
   test('real match path: 아스카론 S2 — an enemy killed in her range sends kitHit ascln:s2bomb (its sound)', async () => {
     const { makeMatch } = await import('./match/harness.js');

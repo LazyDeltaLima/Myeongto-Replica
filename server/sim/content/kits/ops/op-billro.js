@@ -14,6 +14,25 @@ const BILLRO_S3_RAMP = 20;
 const BILLRO_MARK = 'billro:mark';
 const BILLRO_MARK_MAX = 5;
 
+/**
+ * 卡涅利安's charge stages' sounds (2026-10-22, docs/rules/audio.md 「버프·커스텀 트리거 소리」): billro_s_N[eff_cond] (every
+ * 0.1 s) keeps derived buffs on her — outside the skill, 2 charges create [full] (audioSignal billro_s_N_reach_enhance) +
+ * [half] unless [full] is there, 1 charge creates [half] (billro_s_N_reach_half) unless [half] is there, 0 finishes them;
+ * while the skill runs it keeps [half] (and with every charge stored [full]) without a sound. `n` is the kit's 'charges'
+ * (-1 while it runs, `full` = a charged cast), `si` her equipped skill's index; `st` the buffs she holds
+ * (`unit.mem.billroStage`, cleared by each deployment). Returns the 'charges' event's sound key or null.
+ * @param {{ full: boolean, half: boolean }} st @param {number} si @param {number} n @param {boolean} [full]
+ */
+export function billroChargeKey(st, si, n, full = false) {
+  const s = `billro:s${si + 1}`;
+  if (n < 0) { st.half = true; st.full = !!full; return null; }
+  if (n === 0) { st.half = st.full = false; return null; }
+  if (n >= 2) { if (st.full) return null; st.full = st.half = true; return `${s}:full`; }
+  if (st.half) return null;
+  st.half = true; st.full = false;
+  return `${s}:half`;
+}
+
 export default withDefaults({
   // ===== 卡涅利安 (phalanx) S2 沙缚镣锁 — faster attacks on every enemy in range (the trait's 群体法术伤害), 0.3 s
   //       sluggish on each; charged: ATK +10 % and bind; talents
@@ -110,7 +129,7 @@ export default withDefaults({
           }, { owner: unit });
         } },
         { install(battle, unit) { // 蓄势待发: +0.6 SP/s once a charge is stored
-          battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.billroShown = null; }, { owner: unit });
+          battle.on('deploy', (c) => { if (c.unit === unit) { unit.mem.billroShown = null; unit.mem.billroStage = null; } }, { owner: unit });
           whileDeployed(battle, unit, 0.1, () => {
             toggleBuff(battle, unit, 'billro:t2', !!unit.skill && unit.skill.charges >= 1 && !skillActive(unit), { spRecoveryFlat: num(t1.sp_recovery_per_sec, 0.6) });
             // the charges stored outside the skill (-1 while it runs) for billro_s_N[eff_cond]'s off-skill effects, which the
@@ -118,9 +137,10 @@ export default withDefaults({
             const n = !unit.skill ? 0 : skillActive(unit) ? -1 : Math.min(2, unit.skill.charges);
             if (n !== (unit.mem.billroShown ?? 0)) {
               unit.mem.billroShown = n;
-              // `full`: a charged cast keeps [full] too while the skill runs (billro_s_N[eff_cond])
-              if (n < 0 && unit.mem.billroCharged) battle.fx('charges', { x: unit.x, y: unit.y, id: unit.id, n, full: 1 });
-              else battle.fx('charges', { x: unit.x, y: unit.y, id: unit.id, n });
+              // `full`: a charged cast keeps [full] too while the skill runs (billro_s_N[eff_cond]); `k`: billroChargeKey
+              const full = n < 0 && !!unit.mem.billroCharged, si = unit.def?.skill?.index;
+              const k = Number.isInteger(si) ? billroChargeKey((unit.mem.billroStage ||= { full: false, half: false }), /** @type {number} */ (si), n, full) : null;
+              battle.fx('charges', { x: unit.x, y: unit.y, id: unit.id, n, ...(full ? { full: 1 } : null), ...(k ? { k } : null) });
             }
           });
         } },

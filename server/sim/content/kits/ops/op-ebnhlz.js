@@ -139,7 +139,7 @@ function remnantKit(owner) {
     install(battle, t) {
       const bb = t.def?.skill?.bb ?? {};
       const scale = num(bb.atk_scale, 1), force = num(bb.force, 1);
-      const life = num((t.def?.talents ?? []).find((/** @type {Record<string, any> | null} */ x) => x && x.bb && x.bb.duration != null)?.bb.duration, REMNANT_LIFE);
+      const life = num((t.def?.talents ?? []).find((/** @type {{ bb?: { duration?: unknown } | null } | null} */ x) => x && x.bb && x.bb.duration != null)?.bb.duration, REMNANT_LIFE);
       battle.on('deploy', (ctx) => {
         if (ctx.unit !== t) return;
         const seq = t.deploySeq;
@@ -208,7 +208,7 @@ export default {
       }
     }
 
-    /** The main bolt of an attack landed on `victim`: its 倚音, then every energy of its volley (and theirs). @param {Battle} battle @param {Unit} unit @param {Unit} victim @param {Record<string, any>} hc */
+    /** The main bolt of an attack landed on `victim`: its 倚音, then every energy of its volley (and theirs). @param {Battle} battle @param {Unit} unit @param {Unit} victim @param {{ kind?: unknown, attackId: number, isSkill?: unknown, [key: string]: unknown }} hc */
     function land(battle, unit, victim, hc) {
       const v = stateOf(unit);
       const list = v.q.get(victim.id);
@@ -226,13 +226,13 @@ export default {
     return {
       trait: {
         hitsFn: () => 1,   // the engine's main hit only: the stored energies are this kit's (land)
-        /** @param {Battle} battle @param {Unit} unit @param {Unit | null} victim @param {Record<string, any>} hc */
+        /** @param {Battle} battle @param {Unit} unit @param {Unit | null} victim @param {{ kind?: unknown, attackId: number, isSkill?: unknown, [key: string]: unknown }} hc */
         onEachHit(battle, unit, victim, hc) { if (hc.kind === 'main' && victim && victim.side === 'enemy') land(battle, unit, victim, hc); },
         // the store (the shared profile calls it at his attack check with no valid target — professions.js installMystic:
         // an attack action, the interval restarts): the trait's energies first, then the elite one; during S3 elite ones
         // only (false = a full store: he idles). Each store is his ExChargeAttack ability's charge, as the shared profile's
         // (fx 'mysticStore': its clip, its charge effects, its ON_ABILITY_ON.Charge.… sound); `n` the energies stored now,
-        // `e` the elite ones among them, `elite` this one an elite energy (the ex emitter)
+        // `e` the elite ones among them, `elite` this one an elite energy (the ex emitter); `k` the Charge ON of the running mode's ExChargeAttack (S1 / S3 their own, else Default)
         storeEnergy(battle, unit) {
           const v = stateOf(unit);
           let elite = true;
@@ -240,7 +240,7 @@ export default {
           else if (v.n < N) { v.n++; elite = false; }
           else if (v.e < E) v.e++;
           else return false;
-          battle.fx('mysticStore', { x: unit.x, y: unit.y, id: unit.id, signal: 'store', n: v.n + v.e, e: v.e, ...(elite ? { elite: 1 } : null) });
+          battle.fx('mysticStore', { x: unit.x, y: unit.y, id: unit.id, signal: 'store', n: v.n + v.e, e: v.e, k: skillOn(unit, S1) ? 'ebnhlz:charge1' : skillOn(unit, S3) ? 'ebnhlz:charge3' : 'ebnhlz:charge', ...(elite ? { elite: 1 } : null) });
           return true;
         },
         install(battle, unit) {

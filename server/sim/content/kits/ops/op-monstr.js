@@ -271,7 +271,7 @@ export default {
             if (!battle.moveRedeploy(unit, to[0], to[1], { clip: 'reborn', born: true })) { skill.end('blocked'); skill.addCharge(1); return; }   // 强制结束技能并返还技力
             unit.mem.mHome = home;
             battle.holdTile(unit, home.r, home.c);   // the 路标形态 重构体 on the tile she left (完成移动时在原位置部署)
-            battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
+            battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY, k: 'monstr:s3move' }); // monstr_s_3[respawn]'s sound
           },
           onTick({ unit, skill }) { if (unit.mem.mFatal) skill.end('fatal'); },   // 受到致命伤害结算后立即结束技能
           onEnd({ battle, unit }) {
@@ -292,7 +292,7 @@ export default {
               battle.kill(unit, null);
               return;
             }
-            battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY, back: 1 });
+            battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY, back: 1, k: 'monstr:s3back' }); // RespawnEnd's sound
             unit.mem.mUndeadUntil = battle.time + RETURN_UNDEAD;
           },
         },

@@ -156,7 +156,7 @@ export default {
       const elem = (t) => battle.dealDamage(unit, t, { amount, type: 'elemental', element: 'neural', canDodge: false, isSkill: true, tags: ['skill', 'mantraOverflow'] });
       let left = Math.max(1, Math.floor(num(b3.max_target, 2)));
       if (holder.alive && hasHp(holder)) { elem(holder); left--; }
-      battle.fx('mantraArc', { x: holder.x, y: holder.y, id: unit.id, target: holder.id });
+      battle.fx('mantraArc', { x: holder.x, y: holder.y, id: unit.id, target: holder.id, k: 'mantra:s3' }); // mantra_s_3[enemy_trigger]'s ON_HIT_OBJECT PlayProjectileAudio mantra_s_3_element
       /** @param {Unit} from @param {number} jumps */
       const jump = (from, jumps) => {
         if (jumps <= 0 || left <= 0) return;
@@ -317,7 +317,7 @@ export default {
               if (d < bd) { bd = d; best = [[r, c]]; } else if (d === bd) best.push([r, c]);
             }
             unit.mem.mantraGate = best.length > 1 ? battle.rng.pick(best) : best[0] ?? null;
-            if (unit.mem.mantraGate) battle.fx('mantraGate', { x: unit.mem.mantraGate[1], y: unit.mem.mantraGate[0], id: unit.id });
+            if (unit.mem.mantraGate) battle.fx('mantraGate', { x: unit.mem.mantraGate[1], y: unit.mem.mantraGate[0], id: unit.id, k: 'mantra:t2' }); // the TileListener's mark effect sounds mantra_t_tile
           }, { owner: unit });
           battle.on('enemySpawn', ({ enemy: e }) => {
             const g = unit.mem.mantraGate;

@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey, kitKeys, signalAttackKey, signalFxKey, talentAttackKeys, talentSwingKeys, tokenModeName } from '../public/js/audio.js';
+import { AudioManager, kitHitKey, kitKeys, signalAttackKey, talentAttackKeys, talentSwingKeys, tokenModeName } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { loadCharAudio, soundSet, tokenModeSets } from '../tools/assets/skill-mode-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
@@ -104,10 +104,6 @@ describe('the keys of the moments (pure)', () => {
     assert.equal(tokenModeName({ tmode: 'Melee' }, { skillOn: true, skillIndex: 2 }), 'Melee_S3');
     assert.equal(tokenModeName({ tmode: 'Melee' }, { skillOn: false, skillIndex: 2 }), 'Melee');
     assert.equal(tokenModeName({}, null), null);
-    assert.equal(signalFxKey('copy', { id: 4, mode: 'Range' }, unitOf), 'mlyss:range');
-    assert.equal(signalFxKey('copy', { id: 4, mode: 'Melee' }, unitOf), 'mlyss:melee');
-    assert.equal(signalFxKey('pulse', { id: 4 }, unitOf), 'mlyss:pull');
-    assert.equal(signalFxKey('pulse', { id: 2 }, unitOf), null, 'an enemy DoT pulse');
   });
 });
 
@@ -197,7 +193,7 @@ describe('the audio manager', { skip: NO_DATA }, () => {
     const strike = (id) => { a.played.length = 0; a.lastAttacker.clear(); a.handleBattleEvents([['swing', id, 0.3, 'bolt'], ['atk', id, 2, 'bolt'], ['dmg', 2, 50, 'arts', 0, id]]); return names(a); };
     assert.deepEqual(strike(4), ['p_atk_wtrlime_n.mp3', 'p_imp_wtrlime_n.mp3'], 'Default before a copy');
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'copy', 0, 0, { id: 4, src: 9, mode: 'Range', by: 1 }]]);
+    a.handleBattleEvents([['fx', 'copy', 0, 0, { id: 4, src: 9, mode: 'Range', by: 1, k: 'mlyss:range' }]]);
     assert.deepEqual(names(a), ['p_skill_wtrlimetrans_range.mp3']);
     assert.deepEqual(strike(4), ['p_atk_wtrlime_n.mp3', 'p_imp_wtrlime_remote.mp3'], 'Range (attack.3, ranged)');
     a.handleBattleEvents([['skill', 1, 1]]);

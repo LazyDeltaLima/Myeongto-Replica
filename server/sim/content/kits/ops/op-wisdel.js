@@ -94,7 +94,7 @@ function shadowTarget(battle, owner, t) {
 /**
  * 魂灵之影: no attack; its skill (cast by its own tick once ready, with a ground enemy in 维什戴尔's range) hits one enemy:
  * arts (its ATK), 停顿, her 残影, then 0-2 SP to itself.
- * @param {Record<string, any>} bb @returns {KitSpec}
+ * @param {Record<string, unknown>} bb @returns {KitSpec}
  */
 function wisdelWard(bb) {
   const slug = num(bb.sluggish, 1), spMin = num(bb.sp_min, 0), spMax = num(bb.sp_max, 3);
@@ -312,7 +312,8 @@ function wisdel(bb, chess, def) {
           unit.profile = m.olProfile = { ...m.olBase, atkScale: num(bb['attack@atk_scale_ol'], 0.7) };
           // the overload is a model form (charpack mode S2_Overload: render/units.js FORMS), ending with the skill
           unit.atkSub = true;   // its attack ability from now: S2_Overload's, ready at once (ai.js updateAlly: `Unit.SwitchMode`)
-          if (unit.form !== 'overload') { unit.form = 'overload'; battle.fx('wisdelOverload', { x: unit.x, y: unit.y, id: unit.id, form: 'overload' }); }
+          // (its 过载 sound: wisdel_s_2[overload_start] ON_BUFF_START PlayAudio WISDEL_S_OVERLOAD)
+          if (unit.form !== 'overload') { unit.form = 'overload'; battle.fx('wisdelOverload', { x: unit.x, y: unit.y, id: unit.id, form: 'overload', k: 'wisdel:s2ovs' }); }
         } else if (m.olProfile) {
           if (unit.profile === m.olProfile) unit.profile = m.olBase;
           m.olProfile = m.olBase = null;

@@ -71,11 +71,12 @@ export default {
         battle.applyStatus(e, 'cold', { duration: num(bb.cold), source: caster });
         battle.applyStatus(e, 'reveal', { duration: num(bb.cold), source: caster });
       }
-      // `n`: the enemies it hit (a redeployed operator's slash sounds each one's svash2_s_2[signal]: public/js/audio.js aoeHitKey).
+      // `n`: the enemies it hit; `kn`: a redeployed operator's slash sounds each one's svash2_s_2[signal] (its AOEDamage `_buffs`,
+      // audioSignal svash2_s_2[hit]) — his own hits are his ability's HIT.
       // `k` (docs/rules/audio.md 「재능·소환물 능력 소리」): his S2's slash — its ability's ON (no attack event; 2026-10-11); a waiting
       // operator's slash as it redeploys — svash2_s_2[build][effect] PlayAudio svash2_s_2[range] at it (2026-11-03)
       battle.fx('aoe', { x: caster.x + caster.fwd[1] * 1.5, y: caster.y + caster.fwd[0] * 1.5, id: caster.id, r: 2, skill: 'svash2', n: hit.length,
-        k: caster.def?.charId === 'char_1045_svash2' ? 'svash2:s2' : 'svash2:range' });
+        ...(caster.def?.charId === 'char_1045_svash2' ? { k: 'svash2:s2' } : { k: 'svash2:range', kn: 'svash2:s2redhit' }) });
     };
     return {
       skills: lazySkills({

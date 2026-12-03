@@ -252,10 +252,11 @@ export default {
       const home = r === hr && c === hc;
       if (home && (unit.tileR !== hr || unit.tileC !== hc)) retreatBond(battle, st);
       const fromX = unit.x, fromY = unit.y;
+      // (`k`: FlyToTargetSecond sounds its ability START; the first move, FlyToTarget, has no bank)
       // FlyToTarget(Second)'s RespawnCharacter: born anew (Character.MoveLikeRespawnSelf), demetr_s3_t[born_sync] restarting it in
       // mode S3_Resapwn, whose Born is Skill_3_ReStart_End — MOVE_BORN, his prefab playing Born at speed 1
       if (!battle.moveRedeploy(unit, r, c, { born: MOVE_BORN })) return false;
-      battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY, ...(second ? { second: 1 } : null) });
+      battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY, ...(second ? { second: 1, k: 'demetr:s3fly' } : null) });
       if (!home && !(st.bond && st.bond.alive)) st.bond = battle.spawnToken(unit, BOND, hr, hc, { untargetable: true, kit: bondKit() });
       return true;
     };
@@ -345,9 +346,9 @@ export default {
             // "贝洛内将被强制撤退"
             if (!atHome && !bondUp) { retreatBond(battle, st); battle.retreat(unit, { reason: 'retreat' }); return; }
             // RespawnEnd, cast where he stands: demetr_s3[respawn_end] from its cast start to its cast end, and demetr_s3[effect_1]
-            // as FlyToTarget's (fx 'teleport', in place too; `back`: its own START sound, public/js/audio.js)
+            // as FlyToTarget's (fx 'teleport', in place too; `back`; `k`: its own START sound)
             const guard = respawnEndTime(unit, skill);
-            battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, back: 1 });
+            battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, back: 1, k: 'demetr:s3back' });
             unit.swing = null;
             battle.addBuff(unit, { key: RETURN_GUARD_KEY, duration: guard, refresh: 'replace', flags: { invulnerable: true, noBlock: true, noSp: true, disarm: true }, tags: ['skill'] });
             battle.releaseBlocked(unit);

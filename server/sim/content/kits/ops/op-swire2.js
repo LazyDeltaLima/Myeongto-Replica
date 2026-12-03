@@ -149,7 +149,7 @@ export default {
         unit.mem.swire2Heal = cast;
         battle._ev(['face', unit.id, best.id]);   // HealAlly `_faceToTarget`
         // Skill_1 over the cast (render SIGNAL_CLIPS: the attack role's `signals`)
-        fx(battle, 'swire2Heal', unit, { signal: 'healAlly', t: t.action, target: best.id });
+        fx(battle, 'swire2Heal', unit, { signal: 'healAlly', t: t.action, target: best.id, k: 'swire2:heal' }); // the HealAlly child's START
         battle.after(t.strike, () => {
           if (unit.mem.swire2Heal !== cast) return;
           unit.mem.swire2Heal = null;
@@ -158,7 +158,7 @@ export default {
           if (!tgt) return;
           unit.mem.coins -= coinCost;
           battle.heal(unit, tgt, unit.s.atk * hs);
-          fx(battle, 'coin', unit, { n: unit.mem.coins, heal: tgt.id, skill: 'swire2_1' });
+          fx(battle, 'coin', unit, { n: unit.mem.coins, heal: tgt.id, skill: 'swire2_1', k: 'swire2:healhit' }); // its heal landing
         }, { owner: unit });
       }, { owner: unit });
       battle.on('deploy', (ctx) => { if (ctx.unit === unit) unit.mem.swire2Heal = null; }, { owner: unit });
@@ -209,7 +209,7 @@ export default {
         unit.mem.coins -= coinCost;
         fx(battle, 'summon', bomb, { src: unit.id, token: tokenId, coins: unit.mem.coins });
         // the throw is the SpawnToken ability (`_animKey "Skill_2"`): its clip as a whole swing (render SIGNAL_CLIPS)
-        fx(battle, 'swire2Throw', unit, { signal: 'spawnToken' });
+        fx(battle, 'swire2Throw', unit, { signal: 'spawnToken', k: 'swire2:throw' });
       }, { owner: unit });
     };
     const installS3 = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => { // 千金一掷: "击倒敌人时获得一枚金币"

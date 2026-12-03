@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitKeys, signalFxKey } from '../public/js/audio.js';
+import { AudioManager, kitKeys } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { skillModes, loadCharModes, loadCharAudio, tokenSkillModes, soundSet } from '../tools/assets/skill-mode-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
@@ -63,15 +63,6 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
   });
 
   test('the fx events they follow (pure)', () => {
-    const units = { 1: { def: HARUKA }, 2: { def: 'char_4010_aroma' }, 3: { def: MANTRA }, 4: { def: CRAB }, 5: { def: 'char_102_texas' }, 20: { def: 'enemy_1007_slime', side: 'enemy' } };
-    const of = (id) => units[id];
-    assert.equal(signalFxKey('shield', { id: 5, kind: 'bubble' }, of), 'haruka:t1');
-    assert.equal(signalFxKey('shield', { id: 5 }, of), null, 'another shield');
-    assert.equal(signalFxKey('levitate', { id: 20, src: 1 }, of), 'haruka:lev');
-    assert.equal(signalFxKey('levitate', { id: 20, src: 2 }, of), null, 'another operator\'s levitation');
-    assert.equal(signalFxKey('levitate', { id: 20 }, of), null);
-    assert.equal(signalFxKey('mantraGate', { id: 3 }, of), 'mantra:t2');
-    assert.equal(signalFxKey('mantraArc', { id: 3, target: 20 }, of), 'mantra:s3');
     assert.deepEqual(kitKeys('kitHit', { id: 3, k: 'mantra:s2el' }), ['mantra:s2el']);
   });
 
@@ -83,13 +74,13 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
       { id: 20, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' },
     ]);
     const heard = (ev) => { a.played.length = 0; a.handleBattleEvents(ev); return [...a.played]; };
-    assert.ok(heard([['fx', 'shield', 0, 0, { id: 5, kind: 'bubble' }]]).includes('p_atk_gfshblcrt.mp3'));
+    assert.ok(heard([['fx', 'shield', 0, 0, { id: 5, kind: 'bubble', k: 'haruka:t1' }]]).includes('p_atk_gfshblcrt.mp3'));
     assert.ok(heard([['fx', 'kitHit', 0, 0, { id: 5, src: 1, k: 'haruka:break', heal: 0 }]]).includes('p_imp_gfshblcrt.mp3'));
-    assert.ok(heard([['fx', 'levitate', 0, 0, { id: 20, src: 1 }]]).includes('p_atk_gfshblcrtb.mp3'));
+    assert.ok(heard([['fx', 'levitate', 0, 0, { id: 20, src: 1, k: 'haruka:lev' }]]).includes('p_atk_gfshblcrtb.mp3'));
     assert.ok(heard([['fx', 'kitHit', 0, 0, { id: 1, k: 'haruka:float' }]]).includes('p_imp_gfshblcrtb_n.mp3'));
     assert.ok(heard([['fx', 'aoe', 0, 0, { id: 1, skill: 'haruka:s2', n: 0, k: 'haruka:s2' }]]).includes('p_imp_idgfshblm_h.mp3'));
-    assert.ok(heard([['fx', 'mantraGate', 0, 0, { id: 3 }]]).includes('p_skill_mtlscn.mp3'));
-    assert.ok(heard([['fx', 'mantraArc', 0, 0, { id: 3, target: 20 }]]).includes('p_imp_mtelrncpnth_s.mp3'));
+    assert.ok(heard([['fx', 'mantraGate', 0, 0, { id: 3, k: 'mantra:t2' }]]).includes('p_skill_mtlscn.mp3'));
+    assert.ok(heard([['fx', 'mantraArc', 0, 0, { id: 3, target: 20, k: 'mantra:s3' }]]).includes('p_imp_mtelrncpnth_s.mp3'));
     assert.ok(heard([['fx', 'kitHit', 0, 0, { id: 3, k: 'mantra:s1el' }]]).includes('p_imp_mtelrncpnth_d.mp3'));
     assert.ok(heard([['skill', 4, 1]]).includes('p_atk_prototype_n.mp3'), '铁钳号·原型机\'s skill');
     assert.ok(heard([['fx', 'aoe', 0, 0, { id: 4, skill: 'ironmn:crab', k: 'ironmn:pile3hit' }]]).includes('p_imp_prototype_n.mp3'));
@@ -178,12 +169,12 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
     const a = manager();
     a.setFieldUnits([{ id: 1, kind: 'op', side: 'ally', spine: JUDGE }, { id: 2, kind: 'op', side: 'ally', spine: LOGOS }, { id: 20, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' }]);
     const heard = (ev) => { a.played.length = 0; a.handleBattleEvents(ev); return [...a.played]; };
-    assert.equal(heard([['fx', 'aoe', 0, 0, { id: 1, skill: 'judge:atonement', n: 3 }]]).filter((f) => f === 'p_imp_gavel_h.mp3').length, 2, 'each enemy, at most the bank\'s 2');
-    assert.deepEqual(heard([['fx', 'aoe', 0, 0, { id: 1, skill: 'judge:atonement', n: 0 }]]), [], 'none hit: silent');
-    assert.ok(heard([['fx', 'logosExecute', 0, 0, { id: 2, target: 20 }]]).includes('p_imp_mgcqilpnfrc.mp3'));
+    assert.equal(heard([['fx', 'aoe', 0, 0, { id: 1, skill: 'judge:atonement', n: 3, kn: 'judge:s2hit' }]]).filter((f) => f === 'p_imp_gavel_h.mp3').length, 2, 'each enemy, at most the bank\'s 2');
+    assert.deepEqual(heard([['fx', 'aoe', 0, 0, { id: 1, skill: 'judge:atonement', n: 0, kn: 'judge:s2hit' }]]), [], 'none hit: silent');
+    assert.ok(heard([['fx', 'logosExecute', 0, 0, { id: 2, target: 20, k: 'logos:s1kill' }]]).includes('p_imp_mgcqilpnfrc.mp3'));
     assert.ok(heard([['fx', 'kitHit', 0, 0, { id: 2, src: 2, target: 20, k: 'logos:s1shot' }]]).includes('p_atk_mgcqilpnfrcr.mp3'));
     assert.ok(heard([['fx', 'kitHit', 0, 0, { id: 2, src: 2, target: 20, k: 'logos:t1shot' }]]).includes('p_atk_exrmgcsht.mp3'));
-    assert.ok(heard([['fx', 'logosLexicon', 0, 0, { id: 2, target: 20 }]]).includes('p_imp_exrmgcsht.mp3'));
+    assert.ok(heard([['fx', 'logosLexicon', 0, 0, { id: 2, target: 20, k: 'logos:t1hit' }]]).includes('p_imp_exrmgcsht.mp3'));
   });
 
   test('a battle: 斥罪 S2\'s pulse counts the enemies it hits; 逻各斯\'s follow-up shot leaves the executed enemy', () => {
@@ -456,18 +447,6 @@ describe('선발 贝洛内 / 维伊 / 怒潮凛冬 / Mon3tr: buff, custom-trigge
     assert.ok(count(r.played, 'p_imp_kxdtctm_s') <= count(r.played, 'p_atk_kxdtctm_s'), `one impact a swing, her 流失 ticks silent (${r.played})`);
   });
 
-  test('the fx events they follow (pure)', () => {
-    const units = { 1: { def: DEMETR }, 2: { def: VEEN }, 3: { def: ZIMA }, 4: { def: MONSTR }, 5: { def: 'char_1052_kalts2' } };
-    const of = (id) => units[id];
-    assert.equal(signalFxKey('teleport', { id: 1 }, of), null, 'FlyToTarget: no bank');
-    assert.equal(signalFxKey('teleport', { id: 1, second: 1 }, of), 'demetr:s3fly');
-    assert.equal(signalFxKey('teleport', { id: 1, back: 1 }, of), 'demetr:s3back');
-    assert.equal(signalFxKey('teleport', { id: 4 }, of), 'monstr:s3move');
-    assert.equal(signalFxKey('teleport', { id: 4, back: 1 }, of), 'monstr:s3back');
-    assert.equal(signalFxKey('mysticStore', { id: 2, n: 1 }, of), 'veen:store');
-    assert.equal(signalFxKey('mysticStore', { id: 2, n: 3, merged: 1 }, of), 'veen:merge');
-    assert.equal(signalFxKey('mysticStore', { id: 5, n: 1 }, of), null, 'another 秘术师');
-  });
 });
 
 describe('선발 黍 / 老鲤 / 黑键: buff, custom-trigger and charge sounds (2026-11-04)', () => {
@@ -489,24 +468,6 @@ describe('선발 黍 / 老鲤 / 黑键: buff, custom-trigger and charge sounds (
   });
 
   test('the fx events they follow (pure)', () => {
-    const units = { 1: { def: SHU }, 2: { def: LMLEE }, 3: { def: EBNHLZ }, 4: { def: 'char_4226_veen' }, 20: { def: 'enemy_1007_slime', side: 'enemy' } };
-    const of = (id) => units[id];
-    assert.equal(signalFxKey('healField', { id: 1 }, of), 'shu:t1');
-    assert.equal(signalFxKey('healField', { id: 2 }, of), null, 'another operator\'s field');
-    assert.equal(signalFxKey('teleport', { id: 20, src: 1 }, of), 'shu:back', 'the put-back names the enemy, from her');
-    assert.equal(signalFxKey('teleport', { id: 20, src: 2 }, of), null);
-    assert.equal(signalFxKey('explode', { id: 2, skill: 'lmlee_2', n: 3 }, of), 'lmlee:s2burst');
-    assert.equal(signalFxKey('explode', { id: 2 }, of), null);
-    assert.equal(signalFxKey('shield', { id: 2, kind: 'lmlee' }, of), 'lmlee:t2');
-    assert.equal(signalFxKey('shield', { id: 2, kind: 'bubble' }, of), 'haruka:t1', '(遥\'s, by kind)');
-    assert.equal(signalFxKey('mysticStore', { id: 3, n: 1 }, of), 'ebnhlz:charge');
-    units[3] = { def: EBNHLZ, skillOn: true, skillIndex: 0 };
-    assert.equal(signalFxKey('mysticStore', { id: 3, n: 2 }, of), 'ebnhlz:charge1', 'S1 mode');
-    units[3] = { def: EBNHLZ, skillOn: true, skillIndex: 2 };
-    assert.equal(signalFxKey('mysticStore', { id: 3, n: 2, elite: 1 }, of), 'ebnhlz:charge3', 'S3 mode');
-    units[3] = { def: EBNHLZ, skillOn: true, skillIndex: 1 };
-    assert.equal(signalFxKey('mysticStore', { id: 3, n: 1 }, of), 'ebnhlz:charge', 'S2 (instant) keeps the Default mode');
-    assert.equal(signalFxKey('mysticStore', { id: 4, n: 1 }, of), 'veen:store');
     assert.deepEqual(kitKeys('kitHit', { id: 1, k: 'shu:mark' }), ['shu:mark']);
   });
 
@@ -597,13 +558,6 @@ describe('선발 涤火杰西卡 / 鸿雪: S3 shell, the turn to a 机动盾牌,
     assert.equal(tokenSkillModes(audio, 'token_10022_kazema_shadow', loadCharAudio(ROOT).token_10022_kazema_shadow, leaf), null);
   });
 
-  test('the fx events they follow (pure)', () => {
-    const units = { 1: { def: JESCA }, 2: { def: 'char_4193_lemuen' }, 3: { def: 'char_102_texas' } };
-    const of = (id) => units[id];
-    // the shell's STOP rides the kit's 'bombard' (`k` jesca2:s3bomb — the battle below hears it)
-    assert.equal(signalFxKey('buff', { id: 1, kind: 'turn' }, of), 'jesca2:turn');
-    assert.equal(signalFxKey('buff', { id: 3, kind: 'turn' }, of), null);
-  });
 
   test('a battle: 涤火杰西卡 turns to the shield deployed beside her; S3 cast with it there fires a shell that explodes', { skip: NO_DATA }, () => {
     const units = [{ uid: 1, diy: { slot: SLOT5, charId: JESCA, skillIndex: 2, uniEquipId: null }, row: 10, col: 4 },

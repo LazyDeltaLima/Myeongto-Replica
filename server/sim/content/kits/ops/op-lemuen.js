@@ -186,14 +186,14 @@ function lemuen(bb, chess, def) {
           skill.ammoLeft--;                                                      // "消耗子弹对其瞄准"
           battle.emit('ammoUsed', { unit, left: skill.ammoLeft, skill });
           battle.fx('lock', { x: A.e.x, y: A.e.y, id: A.e.id, src: unit.id });
-          battle.fx('lemuenAim', { x: unit.x, y: unit.y, id: unit.id, signal: 'aim', on: 1 });
+          battle.fx('lemuenAim', { x: unit.x, y: unit.y, id: unit.id, signal: 'aim', on: 1, k: 'lemuen:aim' }); // the Aim's START
         }
         A.t += dt;
         const scale = Math.min(aimS.fin, aimS.main + aimS.ex * Math.min(aimS.steps, Math.floor((A.t + 1e-9) / aimS.iv)));
         const e = A.e;
         if (A.t + 1e-9 < aimS.dur && !(unit.s.atk * scale > e.hp + e.s.def)) return;
         endAim(battle, unit);
-        battle.fx('crit', { x: e.x, y: e.y, id: e.id, src: unit.id, k: 'lemuen:s2hit' }); // its Aim's projectile_chr_lemuen_s2 HIT
+        battle.fx('crit', { x: e.x, y: e.y, id: e.id, src: unit.id, k: ['lemuen:s2hit', 'lemuen:snipe'] }); // its Aim's projectile_chr_lemuen_s2 HIT, the Aim's ON
         battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', canDodge: false, isSkill: true, tags: ['skill', 'snipe'] });
         if (skill.active && skill.ammoLeft <= 0) skill.end('ammo');
       },
@@ -227,7 +227,11 @@ function lemuen(bb, chess, def) {
           if (!e) { m.lemAcc = aim; return; }   // nothing to lock: wait, the next lock ready the moment an enemy comes
           m.lemAcc -= aim;
           m.lemLocks.push({ e, x: e.x, y: e.y });
-          battle.fx('lock', { x: e.x, y: e.y, id: e.id, src: unit.id, hold: 1, k: 'lemuen:mark' });
+          // `k`: the mark's sound, and the first lock on this enemy puts lemuen_s3_audio_triggered there (UNIQUE, INFINITY: once
+          // per enemy, by any 蕾缪安 — UNIQUE adds only to an empty group, INFINITY outlives the skill), whose ON_BUFF_START sounds
+          const first = !e.mem.lemuenS3Heard;
+          e.mem.lemuenS3Heard = true;
+          battle.fx('lock', { x: e.x, y: e.y, id: e.id, src: unit.id, hold: 1, k: first ? ['lemuen:mark', 'lemuen:s3lock'] : 'lemuen:mark' });
           skill.ammoLeft--;
           battle.emit('ammoUsed', { unit, left: skill.ammoLeft, skill });
           if (skill.active && skill.ammoLeft <= 0) skill.end('ammo');
