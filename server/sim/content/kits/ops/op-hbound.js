@@ -17,7 +17,8 @@
 //   does nothing here, and at their start `AssignRandomValueToBB` sets `first_trigger_interval` to the battle random's Range(hbound_autochess_delay_min, _max)
 //   (`EnsureBlackboardDefaultValue` writes 0 and 1 over any value) before a derived `[autochess]` buff (`[dot][autochess]`, `[heavy_damage][autochess]`) deals
 //   that damage each 1 s; the derived buff takes the parent's blackboard, and `Buff.Reset` runs its timer from that value. So each enemy, each time it enters
-//   (and each time [heavy_damage] is given again), takes its first tick a fresh 0–1 s after, not after the template's 0.9 s; resolved at this kit's 0.1 s step.
+//   (and each time [heavy_damage] is given again), takes its first tick a fresh 0–1 s after, not after the template's 0.9 s. The buff timer runs each frame, so the
+//   ticks fall on the first engine step (1/30 s) at or after their time; the looks in and out (10 frames) and the weight rule (3 frames) keep their own steps.
 // - T1 潜水作业 (hbound_t_1, values taken at the throw): that enemy's physical and arts hit rate × (1 + hitrate), weight ≥ value × (1 + heavy_hitrate), rechecked each 0.1 s; one
 //   per enemy, the highest multiplier of several 旅骨 (PRTS). Rolled once per attack as every hit rate here (standin-acsupo.js, PRTS 命中率).
 // - ALC-X: +sp_recovery_per_sec while any alchemy unit is out (PRTS "任何来源的任何炼金单元弹道"), in flight too.
@@ -41,9 +42,10 @@ const HEAVY = 'hbound_s_2[heavy_damage]';
 const MANY = 99;
 /** projectile_chr_hbound_s1 / _s2 (`_speed`, tiles/s). */
 const SHOT = 10;
-const TICK = 0.1;
-/** AuraHitBehaviour `_tickInterval` 10 frames at 30 per second. */
-const AURA = 1 / 3;
+/** AuraHitBehaviour `_tickInterval`: who is inside, every 10 frames from the landing. */
+const AURA_FRAMES = 10;
+/** hbound_s_2[weight_detector] and T1's recheck: 0.1 s (PRTS 3 frames), from each enemy's entry. */
+const WEIGHT_FRAMES = 3;
 /** hbound_autochess_delay_min / _max (EnsureBlackboardDefaultValue, `overrideIfExists`). */
 const DELAY_MIN = 0, DELAY_MAX = 1;
 const EPS = 1e-9;
@@ -54,10 +56,10 @@ const firstDelay = (battle) => DELAY_MIN + (DELAY_MAX - DELAY_MIN) * battle.rng(
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /**
- * One thrown unit (`unit.mem.zones`, throwSpec) and an enemy's state inside it (`in`): its next 1 s tick, the weight rule's
- * own tick, the time inside, its slow and its weight slow.
- * @typedef {{ next: number, heavyNext: number | null, t: number, slow: Buff | null, heavy: Buff | null }} HbZoneIn
- * @typedef {{ x: number, y: number, r: number, sound: string, reached: boolean, land: number, until: number, aura: number,
+ * One thrown unit (`unit.mem.zones`, throwSpec; `f` = frames since its landing) and an enemy's state inside it (`in`): its next
+ * 1 s tick, the weight rule's own tick, the frames and the time inside, its slow and its weight slow.
+ * @typedef {{ next: number, heavyNext: number | null, f: number, t: number, slow: Buff | null, heavy: Buff | null }} HbZoneIn
+ * @typedef {{ x: number, y: number, r: number, sound: string, reached: boolean, land: number, until: number, f: number,
  *   in: Map<Unit, HbZoneIn>, atk: number, scale: number, slow: number, moment: string, heavyAt: number | null,
  *   heavySlow: number, heavyScale: number, hitAt: number, cut: number, heavyCut: number }} HbZone
  */
@@ -106,7 +108,7 @@ function landing(battle, unit) {
 /** @param {Battle} battle @param {Unit} unit @param {HbZone} z @param {Unit} e */
 function enter(battle, unit, z, e) {
   /** @type {HbZoneIn} */
-  const st = { next: firstDelay(battle), heavyNext: null, t: -TICK, slow: null, heavy: null };   // (this step counts as its start)
+  const st = { next: firstDelay(battle), heavyNext: null, f: 0, t: 0, slow: null, heavy: null };   // (this frame counts as its start)
   z.in.set(e, st);
   if (z.slow < 1) st.slow = battle.addBuff(e, { key: z.moment, source: unit, refresh: 'independent', maxStacks: MANY, mods: { moveMul: z.slow }, tags: ['skill'] });
   return st;
@@ -124,20 +126,19 @@ function arts(battle, unit, e, amount, moment) {
   battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, sourceless: true, showSource: true, ignoreSelect: true, tags: ['dot', 'zone'], moment });
 }
 
-/** A landed unit's step (TICK). @param {Battle} battle @param {Unit} unit @param {HbZone} z */
+/** A landed unit's frame. @param {Battle} battle @param {Unit} unit @param {HbZone} z */
 function stepZone(battle, unit, z) {
-  z.aura -= TICK;
-  if (z.aura <= EPS) {
-    z.aura += AURA;
+  if (z.f++ % AURA_FRAMES === 0) {
     const inside = new Set(battle.foesInRadius(z.x, z.y, z.r).filter((e) => !e.isFlying));
     for (const [e, st] of z.in) if (!inside.has(e)) leave(battle, z, e, st);
     for (const e of inside) if (!z.in.has(e)) enter(battle, unit, z, e);
   }
   for (const [e, st] of z.in) {
     if (!e.alive) { z.in.delete(e); continue; }
-    st.t += TICK;
+    const look = st.f % WEIGHT_FRAMES === 0;
+    st.t = st.f++ * battle.dt;
     const weight = e.weight;
-    if (z.heavyAt != null) {
+    if (look && z.heavyAt != null) {
       if (weight >= z.heavyAt && st.heavyNext == null) {
         st.heavyNext = st.t + firstDelay(battle);
         st.heavy = battle.addBuff(e, { key: HEAVY, source: unit, refresh: 'independent', maxStacks: MANY, visible: true, mods: { moveMul: z.heavySlow }, tags: ['skill'] });
@@ -148,9 +149,9 @@ function stepZone(battle, unit, z) {
       }
     }
     const cut = z.hitAt > 0 && weight >= z.hitAt ? z.heavyCut : z.cut;
-    if (cut > 0) {
+    if (look && cut > 0) {
       const held = /** @type {BuffRec | null} */ (e.findBuff(HITRATE));
-      if (!held || cut <= held.data.cut + EPS) battle.addBuff(e, { key: HITRATE, source: unit, duration: 2 * TICK + EPS, data: { cut }, tags: ['talent'] });
+      if (!held || cut <= held.data.cut + EPS) battle.addBuff(e, { key: HITRATE, source: unit, duration: 2 * WEIGHT_FRAMES * battle.dt + EPS, data: { cut }, tags: ['talent'] });
     }
     if (st.t >= st.next - EPS) {
       st.next += 1;
@@ -178,7 +179,7 @@ function throwSpec(chess, id, heavy) {
       /** @type {HbZone} */
       const z = {
         x: at.x, y: at.y, r, sound: heavy ? 's2' : 's1', reached: false,
-        land: battle.time + fly, until: battle.time + fly + dur, aura: 0, in: new Map(), atk: unit.s.atk,
+        land: battle.time + fly, until: battle.time + fly + dur, f: 0, in: new Map(), atk: unit.s.atk,
         scale: num(b.atk_scale), slow: heavy ? 1 : mv, moment: heavy ? 'hbound_s_2[buff]' : 'hbound_s_1[dot]',
         heavyAt: heavy ? num(b.value) : null, heavySlow: mv, heavyScale: heavy ? num(b.heavy_atk_scale) : 0,
         hitAt: num(t0.value), cut: Math.abs(num(t0.hitrate)), heavyCut: Math.abs(num(t0.heavy_hitrate)),
@@ -200,7 +201,7 @@ export default {
       install(battle, unit) {
         installHitRate(battle);
         // the units keep acting after she falls (no `up` here): they are already thrown
-        battle.every(TICK, () => {
+        battle.every(battle.dt, () => {
           const zones = unit.mem.zones;
           if (!zones?.length) return;
           for (const z of zones) {

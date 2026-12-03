@@ -54,7 +54,7 @@ test('S1: lands at speed 10 at its target, slows, ticks after its 0–1 s draw a
     assert.ok(delay >= 0 && delay <= 1, `${id}: the first tick drawn in 0–1 s (${delay})`);
     h.runUntil(() => zoneDmg(h, e).length > 0, 2);
     const first = h.b.time - entered;
-    assert.ok(first >= delay - 1e-6 && first <= delay + 0.1 + 1e-6, `${id}: the first tick at its draw (${first} vs ${delay}), at the 0.1 s step`);
+    assert.ok(first >= delay - 1e-6 && first <= delay + h.b.dt + 1e-6, `${id}: the first tick at its draw (${first} vs ${delay}), on the frame`);
     const c = zoneDmg(h, e)[0];
     assert.equal(c.type, 'arts', id);
     assert.equal(c.dmg.sourceless, true, id);
@@ -67,7 +67,7 @@ test('S1: lands at speed 10 at its target, slows, ticks after its 0–1 s draw a
   }
 });
 
-test('the first tick in this mode: a fresh 0–1 s draw for each enemy that enters, each its own (op-hbound.js head, docs/rules/diy.md 홈바운드)', () => {
+test('the first tick in this mode: a fresh 0–1 s draw for each enemy that enters, each its own, ticking on the frame it falls on (op-hbound.js head, docs/rules/diy.md 홈바운드)', () => {
   const { h, u } = field(B, { skill: 0 });
   quiet(u);
   const es = [0, 1, 2, 3].map(() => h.spawn('enemy_dummy', { pos: [10, 6] }));
@@ -86,7 +86,7 @@ test('the first tick in this mode: a fresh 0–1 s draw for each enemy that ente
   }
   es.forEach((e, i) => {
     const t = firstAt[i];
-    assert.ok(t != null && t >= draws[i] - 1e-6 && t <= draws[i] + 0.1 + 1e-6, `enemy ${i}: first tick ${t} at its draw ${draws[i]}`);
+    assert.ok(t != null && t >= draws[i] - 1e-6 && t < draws[i] + h.b.dt - 1e-6, `enemy ${i}: first tick ${t} on the first frame at or after its draw ${draws[i]} (a 0.1 s step comes up to 3 frames late)`);
   });
   done(h);
 });
