@@ -489,7 +489,7 @@ export default {
             z.burn = null;
           }
           unit.mem.zones = zones.filter((/** @type {{ t: number, dur: number }} */ z) => z.t < z.dur - 1e-9);
-          if (chess?.isGolden && sp > 0 && on(unit) && unit.mem.zones.length) battle.addBuff(unit, { key: 'thorn2:module', duration: AURA_DUR, mods: { spRecoveryFlat: sp } });
+          if (sp > 0 && on(unit) && unit.mem.zones.length) battle.addBuff(unit, { key: 'thorn2:module', duration: AURA_DUR, mods: { spRecoveryFlat: sp } });
         }, { owner: unit });
       },
     };

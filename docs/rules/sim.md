@@ -2322,7 +2322,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     모듈 간파는 `moduleOn`, 「攻击范围扩大」 모듈의 사거리는 카드·보드(`shared/loadoutRecord.js attackRangeGrid`)와 키트 셋
     (`kits/shared/tier4.js applyModuleRange`·`tier5.js moduleRangeUp`·나이팅게일 `op-cgbird.js`)이 따로 적던 규칙을
     `shared/loadoutRecord.js moduleRangeUp`·`moduleRangeGrid` 하나로. 모듈이 켜진 기록은 자료·대역·선발 모두 정예뿐이라(일반 기물
-    기록에는 `modules`가 없음) 동작은 같다(golden 불변). 쏜즈 더 로드스타(char_1039_thorn2) 모듈 SP 오라의 `isGolden`은 남김.
+    기록에는 `modules`가 없음) 동작은 같다(golden 불변). 쏜즈 더 로드스타(char_1039_thorn2) 모듈 SP 오라도 `isGolden` 없이 모듈 재능(−1)의
+    `sp_recovery_per_sec`만 본다(모듈 재능은 모듈이 켜진 정예에만 있어 동작 같음, golden 불변; `test/content/kits_t5.test.js`·`kits_alt_t5.test.js` 「module "none"」).
   - 키트 밖에 적힌 오퍼레이터 정보: 그레이(char_253_greyy)의 스플래시 반경 1.0(PRTS 溅射半径一览 특수, `professions.js` 扩散术师 갈래의
     charId 분기) → 그의 키트 `trait.splashRadius`. 시(夕 char_2015_dusk) 소환(`content/tokens.js` 일반 키트 갈래)은 기물 id
     `chess_char_5_12`로 거르지 않고 소환물 목록(`toks.includes(TOKEN_IDS.duskDragon)`)만으로 정함, 왕(char_2027_wang) 키트 `stoneLimits`는
