@@ -67,6 +67,8 @@ function dice(h, v) {
   h.b.rng = Object.assign(() => v, { pick: (/** @type {unknown[]} */ a) => a[0] });
 }
 const byTag = (h, src, tag) => h.hooksOf('damaged').filter((c) => c.source === src && c.dmg.tags?.includes(tag));
+/** The kit's fx events of `kind` (their records). */
+const fxOf = (h, kind) => h.eventsOf('fx').filter((e) => e[1] === kind).map((e) => e[4]);
 
 test('莫菲丝 in every 自选 form: her kit (all three skills authored), stats + module attributes, her range, blocks 1, ranged arts that hit air, 维多利亚, the data triggers; offered as a pick', () => {
   assert.equal(typeof KITS[MOR], 'function');
@@ -121,6 +123,8 @@ test('卡尔顿一箩筐: a knock-out on her range makes a 卡尔顿 on its tile
     killAt(h, [9, 5]);
     assert.deepEqual(stackedOf(u), [c], `T${tier}: at the cap the lowest-HP one stacks at once`);
     assert.deepEqual([c.hp, c.s.blockCnt, ghosts(u).length], [c.s.maxHp, 2, 4], `T${tier}: healed, block 2`);
+    // morphs_t_1[upgrade]: its PlayAudio morphs_upgrade, the kit's `k` (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
+    assert.deepEqual(fxOf(h, 'grow').filter((o) => o.id === c.id).map((o) => o.k), ['morphs:upgrade'], `T${tier}: the stack sounds`);
     // the stacked one's extra strike: its target takes a second ATK × 1 arts hit per normal attack
     const e = h.spawn('enemy_dummy', { pos: [c.tileR, c.tileC] });
     h.run(3);
@@ -189,6 +193,8 @@ test('S1 群星高高挂: 2 charges; her ATK × 500 % arts on every enemy of her
     approx(onE.amount, u.s.atk * sk.bb.base_atk_scale, `T${tier}: ${sk.bb.base_atk_scale * 100} % (no stars)`, 1e-3);
     assert.ok(!first.some((x) => x.target === far), `T${tier}: off her range untouched`);
     assert.ok(first.some((x) => x.target.defId === GHOST), `T${tier}: her 卡尔顿 hit`);
+    // each hit carries the moment of skchr_morphs_1's `_hitEffects` (render/fx/kitofficial.js hit)
+    assert.ok(h.eventsOf('dmg').some((x) => JSON.stringify(x).includes('"skchr_morphs_1"')), `T${tier}: the S1 hit moment`);
     h.run(0.3);
     assert.equal(ghosts(u).length, 1, `T${tier}: knocked out by her S1 — always back`);
     assert.equal(u.mem.morphs.stars, 1, `T${tier}: one star`);
@@ -214,6 +220,10 @@ test('碰碰撞圆舞曲: a 卡尔顿 knocked out rushes at an enemy within 1.5 
     h.run(1);
     const ticks = byTag(h, u, 'morphs:t2').filter((x) => x.target === e);
     assert.equal(ticks.length, 5, `T${tier}: 5 ticks`);
+    // projectile_chr_morphs_ghost_dead: its flight from the fallen 卡尔顿 (BORN sound), its HIT sound as it lands
+    const rush = fxOf(h, 'kitHit').filter((o) => o.k === 'morphs:rush');
+    assert.deepEqual(rush.map((o) => [o.src, o.from, o.tgt, o.spd]), [[u.id, a.id, e.id, 3]], `T${tier}: the rush leaves`);
+    assert.deepEqual(fxOf(h, 'kitHit').filter((o) => o.k === 'morphs:rushHit').map((o) => o.id), [e.id], `T${tier}: and lands`);
     const pen = (k) => Math.min(k * t1.pen_per_stack, 50);
     // tick k (0-based) runs with k stacks (each tick adds one after its damage)
     ticks.forEach((x, k) => approx(x.amount, u.s.atk * t1.damage_scale * (1 - (50 - pen(k)) / 100), `T${tier}: tick ${k}`, 1e-3));
@@ -238,6 +248,8 @@ test('S2 闹钟静悄悄: ATK / ASPD up, 4 targets, cap +3; her damage may put i
   dice(h, 0);   // every damage puts to sleep
   h.run(1);
   assert.ok(e.s.flags.sleep && u.mem.morphs.nightmares.has(e), 'asleep ⇒ her 噩梦');
+  assert.ok(fxOf(h, 'sleep').some((o) => o.id === e.id && o.src === u.id), "her 'sleep' names her (render/fx/kitofficial.js KIT_NO_STAND_IN)");
+  assert.equal(fxOf(h, 'kitHit').filter((o) => o.k === 'morphs:nightmare' && o.id === e.id).length, 1, 'the 噩梦 sounds morphs_nightmare_start once');
   h.run(0.3);
   assert.ok(ghosts(u).some((g) => g.tileR === 10 && g.tileC === 6) || ghosts(u).some((g) => g.tileR === 10 && g.tileC === 5), 'a 卡尔顿 on a 噩梦\'s tile');
   // waking: damage ≥ 40 % of its max HP since
@@ -246,6 +258,7 @@ test('S2 闹钟静悄悄: ATK / ASPD up, 4 targets, cap +3; her damage may put i
   const blast = byTag(h, u, 'morphs:wake').slice(wakeAt);
   assert.ok(!u.mem.morphs.nightmares.has(e), 'woke');
   assert.ok(blast.length >= 1, 'the blast');
+  assert.deepEqual(fxOf(h, 'aoe').filter((o) => o.skill === 'morphs:wake').map((o) => [o.tgt, o.k]), [[e.id, 'morphs:wake']], 'the wake names its enemy and sounds');
   done(h);
 });
 

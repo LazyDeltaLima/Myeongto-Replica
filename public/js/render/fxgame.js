@@ -5380,6 +5380,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     'token_10030_mlyss_wtrman_split_start_01',
     // 2026-11-07: 탈룰라 S2's hit on its centre (kitofficial.js 'blast'): `skillTargets` drew it on what the damage of the moment struck
     'oxi_skill_02_hit_01',
+    // 2026-12-03: 莫菲丝 S1's hit on every unit its strike damages, her 卡尔顿 too (kitofficial.js 'hit', the kit's moment skchr_morphs_1):
+    // `skillTargets` drew it on the enemies only
+    'morphs_skill_01_hit_01',
     // 2026-11-07: 키치세이 S2's bind on the enemy (fxstatus.js SOURCE_FX): the `_buff` name rule played it on her at the cast too
     'kichi_skill_02_buff_02',
     // 2026-10-11 (pickFx): the 선발 picks' kit-event prefabs — the `_range` name rule played 克莱门莎's vortex and 予愿安洁莉娜's glide

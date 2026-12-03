@@ -95,7 +95,7 @@ const MANIFOLD_BORN_TRIGGER = 0.2;
  * the generic mark would draw on top of them (test/render/pick-event-list.js says what draws each).
  */
 export const KIT_NO_STAND_IN = Object.freeze(new Set(['aglna2|takeoff', 'bgsnow|crit', 'chen3|teleport', 'haruka|heal', 'haruka|levitate', 'irene|slash', 'judge|crit',
-  'kalts2|takeoff', 'lmlee|mark', 'mcnist|shield', 'oblvns|spGain', 'thorns|thorns']));
+  'kalts2|takeoff', 'lmlee|mark', 'mcnist|shield', 'morphs|sleep', 'oblvns|spGain', 'thorns|thorns']));
 
 // (2026-11-16, official client) 予愿安洁莉娜's S3 edge line: skchr_aglna2_3/Toggle/BlockToggle's RangeLineEffectEmitter
 // (`_edgeLineRendererEffectKey` aglna2_skill_03_range_line_01, `_heightOffset` 0.4, `_lineOffsetToMapCenter` as 테리토리야's)
@@ -304,6 +304,9 @@ export const KIT_OFFICIAL = {
     // (2026-12-02) 지에윈 S2: the disc projectile_chr_bdhkgt_s2 (MultiHitBehaviour) — its `_effectsWhenHit` bdhkgt_skill_02_hit_01 on
     // each enemy it hits, every 1 s a while it stays (the kit's moment, ops/op-bdhkgt.js)
     bdhkgt: cite('projectile_chr_bdhkgt_s2', (o) => (o.k === 'projectile_chr_bdhkgt_s2' ? { play: [once('bdhkgt_skill_02_hit_01', 'id')] } : null)),
+    // (2026-12-03) 莫菲丝 S1: skchr_morphs_1's `_hitEffects` morphs_skill_01_hit_01 on each unit its strike damages (the kit's moment,
+    // ops/op-morphs.js; its `_castEffects` are the skill's start)
+    morphs: cite('skchr_morphs_1', (o) => (o.k === 'skchr_morphs_1' ? { play: [once('morphs_skill_01_hit_01', 'id')] } : null)),
     // 锏 S2: blkkgt_s_2[check_block] gives the enemy [blocked] or [not_blocked] by CheckBlocked — both blkkgt_skill_02_hit_2, with the
     // first of its slashes
     blkkgt: cite(['blkkgt_s_2[blocked]', 'blkkgt_s_2[not_blocked]'], (o) => (o.k === 'blkkgt_s_2[blocked]' || o.k === 'blkkgt_s_2[not_blocked]'
@@ -809,6 +812,11 @@ export const KIT_OFFICIAL = {
       ? { stop: ['logosLock'], play: Number(o.on) ? [{ n: 'logos_skill2_line_01', line: ['src', 'id'], tag: 'logosLock' }] : [] }
       : o.k === 'logos:t1shot' ? { play: [once('logos_talent_start_01'), { n: 'logos_talent_trail_01', fly: 8, to: 'target', arc: 0.3 }] }
         : o.k === 'logos:s1shot' ? { play: [{ n: 'logos_skill1_trail_02', fly: 3, to: 'target', from: 'from', fromDead: true, arc: 0.5, hit: ['logos_skill1_hit_02'] }] } : null)),
+    // (2026-12-03) 莫菲丝 T2 碰碰撞圆舞曲: a fallen (or unstacked) 卡尔顿's rush, projectile_chr_morphs_ghost_dead — its `_mainEffect`
+    // from the 卡尔顿 (`from`, its spot when it has fallen) to the enemy (`tgt`) at the sim's speed (`spd`), its `_effectsWhenHit` as
+    // it lands; 'morphs:rushHit' (the landing) only sounds
+    morphs: cite('projectile_chr_morphs_ghost_dead', (o) => (o.k === 'morphs:rush'
+      ? { play: [{ n: 'morphs_ghost_attack_01_trail_01', fly: Number(o.spd), to: 'tgt', from: 'from', fromDead: true, hit: ['morphs_ghost_attack_01_hit_01'] }] } : null)),
   },
   // (2026-11-03) 斥罪 T2 荆棘环身: judge_t_2 ON_TAKE_DAMAGE — InverseDamage, then judge_reboun_hit_01 on the MODIFIER_SOURCE (`target`)
   thorns: { judge: cite('judge_t_2', () => ({ play: [once('judge_reboun_hit_01', 'target')] })) },
@@ -850,6 +858,9 @@ export const KIT_OFFICIAL = {
     // 折桠 S2: her first attack's strike triggers SpAttack, whose `_hitEffects` land on each enemy it makes 战栗 (the swing itself:
     // the FirstAttack row of modes.json talentAtk)
     branch: cite('skchr_branch_2/SpAttack', (o) => (o.skill === 'resolve' ? { play: [{ n: 'branch_skill_02_hit_01', on: 'targets', life: 'once' }] } : null)),
+    // (2026-12-03) 莫菲丝 S2: a 噩梦 waking — morphs_s_2[nightmare_listener] ON_NIGHTMARE_WAKE creates morphs_skill_02_hit_01_02 on
+    // that enemy (BUFF_OWNER, `_constDirection` UP: `tgt`); its ON_BUFF_FINISH blast creates none (its sound: the kit's `k`)
+    morphs: cite('morphs_s_2[nightmare_listener]', (o) => (o.skill === 'morphs:wake' ? { play: [once('morphs_skill_02_hit_01_02', 'tgt')] } : null)),
   },
   // (2026-11-03) 逻各斯 S1 殁亡: logos_s_1 on the enemy it executes — CreateEffect logos_skill1_hit_03 there (the HP check is the
   // sim's); T1's shot landing: projectile_chr_logos_t `_effectsWhenHit` logos_talent_hit_01; S3 延异视阈's clearing end: the

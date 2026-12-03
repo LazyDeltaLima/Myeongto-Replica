@@ -65,6 +65,9 @@ export const OUT_OF_REACH = {
     // 死芒 (2026-11-29): S3's mode attack (Modes/S3 _allowNoTarget) is the kit's own strike pair (op-necras.js S3 strike)
     'ON_ABILITY_ON.char_450_necras.attack.1': 'gap: S3 冠死以冕\'s two strikes are the kit\'s own, not her mode attack; its ON bank is not sounded yet',
   },
+  char_4152_morphs: {
+    'ON_CUSTOM_TRIGGER.morphs_nightmare_wake_aoe': 'the wake of an S2 噩梦 (op-morphs.js wake \'aoe\' `k` morphs:wake): it needs 40 % of the sleeper\'s max HP within one 3.5 s sleep, which the sweep runs never deal',
+  },
   char_4230_mcnist: {
     'ON_CUSTOM_TRIGGER.mcnist_s_2_shield': 'the break of an S2 屏障 (op-mcnist.js shieldBreak `k` mcnist:s2shield), and no dummy deals damage',
   },

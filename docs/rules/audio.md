@@ -485,6 +485,8 @@
   淬羽赫默 S3 不死(`undying`의 `k`), 机械师 S2 屏障 깨짐(S2 중일 때만 `k`)·S3 돌진(`charge`·착지 `aoe`의 `k` — 위·아래로 오른쪽을 보면
   둘 다 없음)·십자(`[mcnist:s3hit, X6_DELAY]`). `cetsyrMoteReadyKey`·`motesBack`·`makotoSounds`·`mcnistChargeSounds`와 `seasonSounds`의
   오퍼레이터 갈래는 `audio.js`에서 없어졌다.
+  모피어스(2026-12-03, 처음부터 이 꼴): 칼튼 겹침 `grow`의 `morphs:upgrade`(새로 겹칠 때만), 악몽 시작 `kitHit` `morphs:nightmare`, 깸 `aoe`의
+  `morphs:wake`, 재능 2 돌진 `kitHit` `morphs:rush`(BORN)·`morphs:rushHit`(HIT) — `op-morphs.js`, 근거는 diy.md 「선발 추가 모피어스」 이펙트·소리 잇기 줄.
 - 남은 것(아직 `audio.js`가 charId·스킬 순번으로 고름): 结城理 S1 치료음(`heal` 사건 — `MAKOTO_S1_HEAL_AT`),
   그리고 효과 사건이 아닌 사건(`atk`·`dmg`·`status`·`skill`)에서 고르는 표 `FUNNEL_HIT_KEYS`·`FUNNEL_SKILL_HIT_KEYS`·
   `TALENT_ATTACK_KEYS`·`TALENT_SWING_KEYS`·`MOMENT_SOUNDS`·`ATTACK_FINISH_SOUNDS`·`SOURCE_STATUS_SOUNDS`·`strikeAfterKey`·
@@ -498,7 +500,7 @@
   넷째 묶음은 같은 「buff and trigger」 시험(늑대·耶拉·澄闪·塔露拉·予愿安洁莉娜·溯光星源·缇缇), 引星棘刺 장판은
   `test/audio-skill-projectiles.test.js`의 실제 판, 本能的召唤 떠남은 `test/render/kit-event-fx.test.js` 소스 읽기; 다섯째 묶음은
   `test/audio-buff-trigger-sounds.test.js` 「魔王's 'motes' carry `kn` / `kc`」 실제 판, `test/audio-makoto-sounds.test.js`의 세 전투
-  (교체·총공격·치료의 키와 지연), `test/content/op_slent2.test.js`·`op_mcnist.test.js`의 사건 `k`).
+  (교체·총공격·치료의 키와 지연), `test/content/op_slent2.test.js`·`op_mcnist.test.js`의 사건 `k`; 모피어스는 `test/content/op_morphs.test.js`의 사건 `k`).
 
 ## 재능·소환물 능력 소리 (2026-10-11, 클라 신호 규칙 + EN 클라 버프 템플릿; 관리자 결정 「공식이랑 동일하게」)
 - 공식: 재능도 자기 능력이다 — 신호 `<charId>.T.<n>`(`UnitMode.GenerateSignalId`), START = 능력 시작(`AbilityStandard.OnCastStart`),

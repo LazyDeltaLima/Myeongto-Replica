@@ -48,6 +48,11 @@
 //   no card is deployed by hand in battle, and an operator comes onto the field only on its home tile, on the tile it lies on
 //   (倒地干员) or on a tile its kit or a hand switch (bands, 特质) has just freed — tiles no 卡尔顿 is made on (Battle.isReservedTile, Battle.downOn).
 //   docs/rules/diy.md 「선발 추가 모피어스」.
+// - Effects and sounds (the official buff templates and projectile; render/fx/kitofficial.js, docs/rules/audio.md 「키트가 사건에
+//   싣는 소리 키」): a new stack 'grow' sounds morphs_upgrade (morphs_t_1[upgrade]: no effect; a heal-only stack, morphs_token_heal,
+//   neither); S1's damage is the moment skchr_morphs_1 (its `_hitEffects`); a 噩梦 starting sounds morphs_nightmare_start
+//   (morphs_s_2[nightmare]); its wake 'aoe' names the enemy (`tgt`: [nightmare_listener]'s ON_NIGHTMARE_WAKE effect) and sounds
+//   morphs_nightmare_wake_aoe; the T2 rush is projectile_chr_morphs_ghost_dead from the 卡尔顿 (BORN as it leaves, HIT as it lands).
 
 import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
 import { absoluteRangeKeys, aggroCmp } from '../../../targeting.js';
@@ -88,6 +93,8 @@ const S3_SPLASH_RADIUS = 1.5;
 /** The T2 rush's flight speed (tiles / s). */
 const RUSH_SPEED = 3;
 const STACK_KEY = 'morphs:stack';
+/** S1's damage: the moment of its `_hitEffects` (render/fx/kitofficial.js `hit`). */
+const S1_MOMENT = S1;
 
 /** @param {KitChess} chess @param {string} id @returns {Bb} */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
@@ -156,7 +163,8 @@ export default {
         battle.addBuff(s, { key: STACK_KEY, mods: { blockCnt: blockAdd }, persist: true, allowDead: true, tags: ['talent'] });
       }
       battle.heal(s, s, s.s.maxHp, { self: true, ignoreHealFree: true });
-      battle.fx('grow', { x: s.x, y: s.y, id: s.id });
+      // morphs_t_1[upgrade] sounds morphs_upgrade on the 卡尔顿 it stacks; the heal of an all-stacked one (morphs_token_heal) is silent
+      battle.fx('grow', { x: s.x, y: s.y, id: s.id, ...(fresh.length ? { k: 'morphs:upgrade' } : {}) });
       return true;
     };
 
@@ -215,14 +223,22 @@ export default {
         penOne(unit, e);
       }, { owner: unit });
     };
-    /** T2: a 卡尔顿 at (x, y) rushes at a random enemy within range_radius. @param {Battle} battle @param {Unit} unit @param {number} x @param {number} y */
-    const rush = (battle, unit, x, y) => {
+    /**
+     * T2: 卡尔顿 `s` at (x, y) rushes at a random enemy within range_radius — projectile_chr_morphs_ghost_dead, its flight and
+     * BORN sound as it leaves (`from` the 卡尔顿, which may have fallen), its HIT sound as it lands on a living target.
+     * @param {Battle} battle @param {Unit} unit @param {Unit} s @param {number} x @param {number} y
+     */
+    const rush = (battle, unit, s, x, y) => {
       if (!up(unit) || !(rushScale > 0)) return;
       const foes = battle.foesInRadius(x, y, rushRadius, true).filter((e) => e.alive);
       if (!foes.length) return;
       const target = battle.rng.pick(foes);
+      battle.fx('kitHit', { x, y, src: unit.id, from: s.id, tgt: target.id, spd: RUSH_SPEED, k: 'morphs:rush' });
       battle.addProjectile({ from: { x, y }, target, speed: RUSH_SPEED, visual: 'none', source: unit,
-        onHit: () => { if (up(unit) && target.alive) dotOn(battle, unit, target); } });
+        onHit: (/** @type {{ target: Unit | null }} */ ctx) => {
+          if (ctx.target) battle.fx('kitHit', { x: ctx.target.x, y: ctx.target.y, id: ctx.target.id, src: unit.id, k: 'morphs:rushHit' });
+          if (up(unit) && target.alive) dotOn(battle, unit, target);
+        } });
     };
 
     /** A re-summon roll for a 卡尔顿 lost on `tile` (`byHer`: her S1 / S3 damage did it). @param {Battle} battle @param {Unit} unit @param {number[]} tile @param {boolean} byHer */
@@ -234,7 +250,7 @@ export default {
     /** A 卡尔顿 knocked out once or losing its stack: the re-summon roll, the T2 rush, the S1 star. @param {Battle} battle @param {Unit} unit @param {Unit} s @param {boolean} byHer */
     const lost = (battle, unit, s, byHer) => {
       regen(battle, unit, [s.tileR, s.tileC], byHer);
-      rush(battle, unit, s.x, s.y);
+      rush(battle, unit, s, s.x, s.y);
       if (unit.skill?.id === S1) stateOf(unit).stars = Math.min(num(b1.max_stack_cnt, 5), stateOf(unit).stars + 1);
     };
 
@@ -279,7 +295,7 @@ export default {
             const amount = unit.s.atk * num(b1.base_atk_scale) * (1 + num(b1.extra_atk_scale) * n);
             const foes = battle.enemiesInKeys(unit.rangeKeys, unit, { ...unit.profile, hitSleep: true });
             for (const e of [...foes, ...ghostsUp(unit)]) {
-              if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'morphs:s1'] });
+              if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'morphs:s1'], moment: S1_MOMENT });
             }
             battle.fx('aoe', { x: unit.x, y: unit.y, radius: 2, id: unit.id, skill: 'morphs:s1', n });
           },
@@ -385,7 +401,7 @@ export default {
           for (const f of battle.foesInRadius(e.x, e.y, WAKE_RADIUS, true)) {
             if (f.alive) battle.dealDamage(unit, f, { amount, type: 'arts', isSkill: true, ignoreSleep: s2, tags: ['skill', 'morphs:wake'] });
           }
-          battle.fx('aoe', { x: e.x, y: e.y, radius: WAKE_RADIUS, id: unit.id, skill: 'morphs:wake' });
+          battle.fx('aoe', { x: e.x, y: e.y, radius: WAKE_RADIUS, id: unit.id, tgt: e.id, skill: 'morphs:wake', k: 'morphs:wake' });
         };
         battle.on('damaged', (/** @type {DamagedEv} */ ctx) => {
           const t = ctx.target;
@@ -396,7 +412,7 @@ export default {
           if (mine) penOne(unit, t);
           // S2: her and her 卡尔顿's damage may put the target to sleep
           if ((mine || src === unit) && t.alive && running(unit, S2) && battle.rng() < num(b2['attack@sleep_prob'])) {
-            if (battle.applyStatus(t, 'sleep', { duration: num(b2['attack@sleep'], 3.5), source: unit })) battle.fx('sleep', { x: t.x, y: t.y, id: t.id });
+            if (battle.applyStatus(t, 'sleep', { duration: num(b2['attack@sleep'], 3.5), source: unit })) battle.fx('sleep', { x: t.x, y: t.y, id: t.id, src: unit.id });
           }
           // a 噩梦 of hers takes the damage towards its waking
           const nm = st.nightmares.get(t);
@@ -414,6 +430,7 @@ export default {
             if (!e.alive || !e.s.flags.sleep || st.nightmares.has(e)) continue;
             st.nightmares.set(e, { acc: 0 });
             e.mem.morphsNmBy = unit;
+            b.fx('kitHit', { x: e.x, y: e.y, id: e.id, src: unit.id, k: 'morphs:nightmare' });
             queue(b, unit, 1, [Math.round(e.y), Math.round(e.x)], true);
           }
         }, { owner: unit });

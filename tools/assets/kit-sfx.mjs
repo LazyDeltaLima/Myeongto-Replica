@@ -579,6 +579,14 @@ export const KIT_HIT_BANKS = Object.freeze({
   'makoto:s3phys': 'battle.ON_CUSTOM_TRIGGER.makoto_skill_03_1_physical',
   'makoto:s3arts': 'battle.ON_CUSTOM_TRIGGER.makoto_skill_03_1_magical',
   'makoto:s3heal': 'battle.ON_CUSTOM_TRIGGER.makoto_skill_03_heal_hit',
+  // 2026-12-03 (CN client): 莫菲丝 — a 卡尔顿 stacked (morphs_t_1[upgrade] PlayAudio), the T2 rush's projectile born and landing
+  // (projectile_chr_morphs_ghost_dead), a 噩梦 starting (morphs_s_2[nightmare]) and waking (its [nightmare_listener] blast) —
+  // the kit's 'grow' / 'kitHit' / wake 'aoe' `k` (op-morphs.js)
+  'morphs:upgrade': 'battle.ON_CUSTOM_TRIGGER.morphs_upgrade',
+  'morphs:rush': 'battle.ON_PROJECTILE_BORN.projectile_chr_morphs_ghost_dead',
+  'morphs:rushHit': 'battle.ON_PROJECTILE_HIT.projectile_chr_morphs_ghost_dead',
+  'morphs:nightmare': 'battle.ON_CUSTOM_TRIGGER.morphs_nightmare_start',
+  'morphs:wake': 'battle.ON_CUSTOM_TRIGGER.morphs_nightmare_wake_aoe',
 });
 
 /**

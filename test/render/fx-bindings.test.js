@@ -159,7 +159,6 @@ const UNPLAYED = {
   'necras_t_3|token_necras_skeltn1_range_01': 'unconditional',
   'necras_t_4|token_necras_skeltn2_birth_01': 'cond',
   'necras_dragon[one_shot_fx][core]|token_necras_skeltn2_buff_00': 'unconditional',
-  'morphs_s_2[nightmare_listener]|morphs_skill_02_hit_01_02': 'unconditional',
   'necras_upgrade_dragon[vfx][2]|token_necras_skeltn2_buff_01_02': 'condOther',
   'necras_upgrade_dragon[vfx]|token_necras_skeltn2_buff_01': 'condOther',
   'necras_upgrade_dragon[vfx][2]|token_necras_skeltn2_buff_02_02': 'condOther',

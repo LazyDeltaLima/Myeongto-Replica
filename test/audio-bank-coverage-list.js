@@ -34,18 +34,13 @@ export const UNSOUNDED = {
     'ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_gdglow_funnel_s3_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
     'ON_PROJECTILE_STOP.projectile_chr_gdglow_funnel_s3_boom_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
   },
-  // 莫菲丝 (CN 2.8.01, 2026-12-02): extracted; her kit sends no sound event yet. "ghost" is also her 卡尔顿's code
+  // 莫菲丝 (CN 2.8.01, 2026-12-02): her five banks ride on her kit's events (2026-12-03). "ghost" is also her 卡尔顿's code
   // (token_10073_morphs_ghost), so four banks of other units match it as a word
   char_4152_morphs: {
     'ON_BUFF_START.create_ghost': "none: not hers — the enemy “红标”渗透者's (enemy_1136_redace) talent template redace_tal_trigger",
     'ON_BUFF_START.enemy_ghking_ghost_burn[audio]': "none: not hers — the enemy 湮灭者's (enemy_7031_ghking) bank",
     'ON_CUSTOM_TRIGGER.ghost_begin': "none: not hers — 斩业星熊's (char_1044_hsgma2) S3 template hsgma2_s_3[before_dead]",
     'ON_CUSTOM_TRIGGER.ghost_begin_2': "none: not hers — 斩业星熊's (char_1044_hsgma2) S3 template hsgma2_s_3[before_dead]",
-    'ON_CUSTOM_TRIGGER.morphs_upgrade': "todo: 莫菲丝's kit does not sound it yet",
-    'ON_PROJECTILE_BORN.projectile_chr_morphs_ghost_dead': "todo: 莫菲丝's kit does not sound it yet",
-    'ON_PROJECTILE_HIT.projectile_chr_morphs_ghost_dead': "todo: 莫菲丝's kit does not sound it yet",
-    'ON_CUSTOM_TRIGGER.morphs_nightmare_start': "todo: 莫菲丝's kit does not sound it yet",
-    'ON_CUSTOM_TRIGGER.morphs_nightmare_wake_aoe': "todo: 莫菲丝's kit does not sound it yet",
   },
   char_450_necras: {
     'ON_BUFF_START.necras_skill_2_begin': "todo: 死芒's kit does not sound it yet",
