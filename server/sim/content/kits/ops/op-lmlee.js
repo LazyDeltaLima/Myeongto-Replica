@@ -35,7 +35,10 @@
 //   流失 — the ones it cancels too (a shield's block, a dodge, 无敌): lmlee_s_2[paper] counts ON_TAKE_DAMAGE with no
 //   FilterDamageModifer node, and the official client runs a cancelled damage's ON_TAKE_DAMAGE graphs all the same
 //   (`Entity.OnTakeDamage` → `BuffContainer.OnTakeDamage`; 元素损伤 takes the element path, no ON_TAKE_DAMAGE). The burst
-//   after a knock-out uses his ATK of the last tick on the field [ASSUMED·not checked].
+//   after he leaves the field (knocked out, or leaving while blocking it) uses his ATK without any buff (official client:
+//   his finish clears his buffs — `BuffContainer.Clear` finishes each, its modifiers leave with it — and lmlee_s_2[end]'s
+//   finish ends the mark, whose ON_BUFF_FINISH `EmitProjectile` (source = him) sends projectile_chr_lmlee_s2; its hit,
+//   a tick later, reads his ATK then (`ApplyDamage` → `CalculateDamageBySource`): his base ATK, 练度 included).
 // - S3 贵客盈门 (AUTO, 持续时间无限; SP_FULL as S1): range x-4, ATK / DEF +atk / +def, taunt +taunt_level; each attack pushes
 //   every other enemy of his range with attack@force (小力 = 0) at attack@prob_knockback (radial from him: template
 //   knockback[relative], _useSourceDirection false, from him — lmlee_s_3[knockback] puts it on his range); prob to dodge each physical / arts damage whose source stands outside his
@@ -68,7 +71,7 @@ const BURST_TAG = 'lmlee:burst';
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {Unit} unit */
 const markKey = (unit) => `lmlee:mark:${unit.id}`;
-/** @typedef {{ target: Unit, n: number, alive: boolean, atk: number, blocked?: boolean }} LmleeMark S2's mark on its target */
+/** @typedef {{ target: Unit, n: number, alive: boolean, blocked?: boolean }} LmleeMark S2's mark on its target */
 
 /** End the mark `m` without a burst (he left without blocking the marked enemy, the target left the field). @param {Battle} battle @param {Unit} unit @param {LmleeMark} m */
 function dropMark(battle, unit, m) {
@@ -112,7 +115,7 @@ export default {
             if (!t) return;
             const prev = unit.mem.lmleeMark;
             if (prev && prev.alive) burstMark(battle, unit, prev, b2);   // ③ cast again before the mark ends
-            const m = { target: t, n: 0, alive: true, atk: unit.s.atk };
+            const m = { target: t, n: 0, alive: true };
             unit.mem.lmleeMark = m;
             const dur = num(b2.paper_duration, 5);
             battle.addBuff(t, { key: markKey(unit), duration: dur + 0.1, mods: tauntLv ? { taunt: tauntLv } : null, source: unit, tags: ['skill'] });
@@ -220,7 +223,6 @@ export default {
             const m = unit.mem.lmleeMark;
             if (!m || !m.alive || !up(unit)) return;
             m.blocked = m.target.blockedBy === unit;   // read when he leaves (his block list is gone by then)
-            m.atk = unit.s.atk;
           }, { owner: unit });
           battle.on('death', (ctx) => {
             const m = unit.mem.lmleeMark;
@@ -229,8 +231,9 @@ export default {
               if (ctx.reason === 'killed') burstMark(battle, unit, m, b2);
               else dropMark(battle, unit, m);
             } else if (ctx.unit === unit) {
-              // ① knocked out, ② leaving while blocking the marked enemy ⇒ bursts; else it vanishes
-              if (ctx.reason === 'killed' || m.blocked) burstMark(battle, unit, m, b2, m.atk);
+              // ① knocked out, ② leaving while blocking the marked enemy ⇒ bursts with his ATK without buffs (his
+              // finish cleared them before the burst's hit); else it vanishes
+              if (ctx.reason === 'killed' || m.blocked) burstMark(battle, unit, m, b2, Math.max(0, unit.base.atk * (unit.cultMul?.atk ?? 1)));
               else dropMark(battle, unit, m);
             }
           }, { owner: unit, priority: 5 });

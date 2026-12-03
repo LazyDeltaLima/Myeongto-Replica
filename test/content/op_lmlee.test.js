@@ -297,10 +297,17 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
       u.skill.gainSp(999);
       assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
       h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
+      h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 }, duration: 99 });   // a buff his finish clears before the burst's hit
+      h.step();
+      const bare = u.base.atk * (u.cultMul?.atk ?? 1);
+      assert.ok(u.s.atk > bare * 1.5, 'the buff counts while he stands');
       if (how === 'killed') h.b.dealDamage(t, u, { amount: 1e8, type: 'true' });
       else h.b.retreat(u);
       assert.equal(t.findBuff(`lmlee:mark:${u.id}`), null, how);
-      assert.equal(from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst')).length, how === 'killed' ? 1 : 0, how);
+      const burst = from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst'));
+      assert.equal(burst.length, how === 'killed' ? 1 : 0, how);
+      // docs/rules/diy.md 「선발 추가 슈·리·유넥티스·에벤홀츠」: after he leaves, the burst uses his ATK without buffs
+      if (how === 'killed') assert.ok(Math.abs(burst[0].amount - bare * sk.bb.default_atk_scale) < 1e-3, `burst after a knock-out uses his ATK without buffs: ${burst[0].amount} vs ${bare * sk.bb.default_atk_scale}`);
       done(h);
     }
   }

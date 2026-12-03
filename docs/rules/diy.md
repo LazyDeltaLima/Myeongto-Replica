@@ -1013,9 +1013,13 @@
     막힌다. 재발 방지: `test/content/op_ebnhlz.test.js`(두 시즌 모든 맵의 정비·장비 구역 타일 + 보스 필드 잔상).
   - 잔상: 공격의 `_selectTargetTiming` 1 BEFORE_SPELL_START — 0.93초 뒤 닿을 때 대상을 고른다(키트 그대로). 토큰 프리팹 `_category` 2 TRAP_OR_ITEM이라
     적 선택기(`_targetCategory` 1 DEFAULT)에 걸리지 않는다 — **적이 잔상을 노리지 않게** 고침(W 「적 방향」과 같음).
-- 키트 주석에 남은 추정:
-  - 리 S2 축귀벽사 [추정·미조사: 리가 쓰러진 뒤의 폭발이 그의 마지막 공격력을 쓰는지 — 폭발은 표식 버프 ON_BUFF_FINISH의 `EmitProjectile`(출처 = 리,
-    출처가 없으면 안 쏨)이고 공격력은 투사체 피해 쪽에서 읽음, 죽은 출처의 속성은 안 읽음].
+- 공식 클라에서 확인해 고친 것(2026-12-04): 리 S2 축귀벽사 — 리가 필드를 떠난 뒤(쓰러짐, 표식 적을 저지한 채 퇴장)의 폭발은 **버프 없는 공격력**(기본
+  공격력 × 练度)을 쓴다. 예전 키트는 마지막 틱의 공격력(버프 포함)을 썼다. 공식: 유닛이 끝나면 `Entity.OnFinish`가 `BuffContainer.OnOwnerFinish` 뒤
+  `BuffContainer.Clear`로 버프를 차례로 끝내고(끝낼 때마다 그 버프의 속성 수정자가 빠짐), 리의 `lmlee_s_2[end]`가 끝나며 표식 `lmlee_s_2[paper]`를 끝내고,
+  표식의 ON_BUFF_FINISH `EmitProjectile`(출처 = 리, 아직 null 아님)이 `projectile_chr_lmlee_s2`를 낸다. 그 투사체(`AttachToTarget` 즉시 도착)는
+  다음 틱에 맞고, 피해(`RunePaper` = `RangedAttack`, `_useCachedAtkOnly` 꺼짐 → `ApplyDamage`)는 맞는 순간 출처의 공격력을 읽는다
+  (`BattleUtil.CalculateDamageBySource`) — 그때 리의 버프는 다 빠져 있다. 출처가 회수돼 없으면 쏠 때 캐시한 공격력(`m_cachedAtk`)을 쓰는데, 캐릭터는
+  `m_delayToRecycle` 뒤 회수된다. 재발 방지: `test/content/op_lmlee.test.js` 「S2 驱凶辟邪 bursts early」.
 - 이펙트·공격 타이밍·투사체·스킬 시전·모드·HUD 데이터: EN 클라에서 뽑음(2026-11-04, `tools/local-extract/add_operator.py --id …` 네 명 한 번). 잔상 이펙트
   (`token_ebnhlz_*` 7개)는 공용 토큰 팩 `pkgrps/btl_pfb_fx_token_0.ab`에서 따로. 화면 확인 전.
 - 테스트: `test/content/op_shu.test.js`(10)·`op_lmlee.test.js`(9)·`op_zumama.test.js`(9)·`op_ebnhlz.test.js`(11) — 모든 폼, 세 스킬, 두 재능, 특성, 모듈, 소환물,
