@@ -2324,14 +2324,15 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     `shared/loadoutRecord.js moduleRangeUp`·`moduleRangeGrid` 하나로. 모듈이 켜진 기록은 자료·대역·선발 모두 정예뿐이라(일반 기물
     기록에는 `modules`가 없음) 동작은 같다(golden 불변). 쏜즈 더 로드스타(char_1039_thorn2) 모듈 SP 오라의 `isGolden`은 남김.
   - 키트 밖에 적힌 오퍼레이터 정보: 그레이(char_253_greyy)의 스플래시 반경 1.0(PRTS 溅射半径一览 특수, `professions.js` 扩散术师 갈래의
-    charId 분기) → 그의 키트 `trait.splashRadius`. 남은 것(줄): `content/tokens.js` 일반 키트의 시 소환 갈래가 기물 id
-    `chess_char_5_12`로 거름, 왕(char_2027_wang) 키트가 棋子 변형을 `_b`→`_a`로 따로 찾음(`tokens.js ownVariant`와 같은 일),
-    `shared/protocol.js LOADOUT_DEFAULT_DEVIATIONS`(시즌마다의 관리자 기본 선택이 기물 id 열쇠의 손 표), `public/js/audio.js`의
+    charId 분기) → 그의 키트 `trait.splashRadius`. 시(夕 char_2015_dusk) 소환(`content/tokens.js` 일반 키트 갈래)은 기물 id
+    `chess_char_5_12`로 거르지 않고 소환물 목록(`toks.includes(TOKEN_IDS.duskDragon)`)만으로 정함, 왕(char_2027_wang) 키트 `stoneLimits`는
+    棋子 변형을 따로 찾지 않고 `tokens.js ownVariant`(내보냄)를 읽음(왕 棋子의 `bySkill`에는 stats가 없고 `byModule.stats`는 다 찬 표라 결과 같음, golden 불변).
+    남은 것(줄): `shared/protocol.js LOADOUT_DEFAULT_DEVIATIONS`(시즌마다의 관리자 기본 선택이 기물 id 열쇠의 손 표), `public/js/audio.js`의
     효과 사건 + charId → 소리 키 분기(백여 곳).
   - 자리가 맞아 옮기지 않음: `garrisons/prep/shared.js rowCondition`의 프틸롭시스 복사 예외(시즌 모듈 안, upstream 이식),
     `render/fxgame.js`의 오퍼레이터별 이펙트 재생기(그리기 — 키트에 같은 정보가 없음), `tokens.js`의 소환물 키트·표(소환물의 집).
   - 재발 방지: 원인 제거 — 모듈 사거리는 `moduleRangeGrid` 하나를 카드와 전투가 읽음; 그레이 반경은
-    `test/sim/feedback1-followups.test.js` 「PRTS 溅射半径一览」(전투가 준 프로필).
+    `test/sim/feedback1-followups.test.js` 「PRTS 溅射半径一览」(전투가 준 프로필); 시·왕은 원인 제거(기물 id 거름 삭제, 변형 찾기는 `ownVariant` 하나).
 
 ### 보스 포털 (결정 3)
 - **규칙**: APPEAR가 없는 네 경로(act1autochess_h07_02 #4, act1autochess_h08_02 #5·#9, act2autochess_h07_05 #6)는 데이터 그대로 —

@@ -77,9 +77,9 @@ import { bodyInRange, bodyInRangeTile } from '../../../body.js';
 import { enemyStealthed } from '../../../targeting.js';
 import { DEPLOY_REFUSED_TILES } from '../../../grid.js';
 import { talentBb } from '../shared/tier1.js';
+import { ownVariant } from '../../tokens.js';
 import { powi } from '../../../detmath.js';
-import { atPotential } from '../../../../../shared/potential.js';
-/** @import { KitFns, KitFn, KitSpec, KitChess, KitDef, Grid } from '../shared/tier1.js' */
+/** @import { KitFns, KitFn, KitSpec, KitChess, KitDef, Grid, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
@@ -184,8 +184,8 @@ const stoneSelectable = (e) => e.alive && !e.hidden && !e.s.flags.untargetable &
  * (_GetDirectionPriority: row+ 0, col+ 1, row− 2, col− 3 = up > right > down > left). `x` = { cls (followerClass), foe, dir }.
  * @param {FollowerCand} a @param {FollowerCand} b
  */
-const followerOrder = (a, b) => (/** @type {any} */ (a.cls === 2) - /** @type {any} */ (b.cls === 2)) || ((b.foe ? 1 : 0) - (a.foe ? 1 : 0))
-  || (/** @type {any} */ (a.cls !== 0) - /** @type {any} */ (b.cls !== 0)) || ((a.dir ?? 0) - (b.dir ?? 0));
+const followerOrder = (a, b) => (Number(a.cls === 2) - Number(b.cls === 2)) || ((b.foe ? 1 : 0) - (a.foe ? 1 : 0))
+  || (Number(a.cls !== 0) - Number(b.cls !== 0)) || ((a.dir ?? 0) - (b.dir ?? 0));
 /** @param {Unit | null | undefined} owner */
 const wangSkill = (owner) => owner?.skill?.id ?? owner?.def?.skill?.id ?? null;
 
@@ -205,13 +205,8 @@ function wang(bb, chess, def) {
    */
   const stoneLimits = (battle, unit) => {
     const raw = stoneDef(battle, unit)?.raw;
-    const oid = unit.def?.tokenOwner ?? unit.defId;
-    let v = raw?.variants?.[oid] ?? raw?.variants?.[String(oid).replace(/_b$/, '_a')] ?? null;
-    // at her potential (0.2.2, upstream ec0a2fc6: the player's 潜能 — 6 棋子 / 7 held below 潜能 3; shared/potential.js)
-    if (v) v = atPotential(v, unit.def?.loadout?.potential);
-    const mid = unit.def?.loadout?.moduleId;
-    if (v && typeof mid === 'string' && v.byModule?.[mid]) v = { ...v, ...v.byModule[mid], stats: { ...v.stats, ...v.byModule[mid].stats } };
-    const vs = v?.stats ?? {};
+    // tokens.js ownVariant: her form's variant (`_b` → `_a`) at her potential with her skill / module (the module's `stats` is a full table)
+    const vs = ownVariant(raw, unit)?.stats ?? {};
     return { deployLimit: vs.deployLimit ?? raw?.deployLimit ?? raw?.stats?.deployLimit, deckStack: vs.deckStack ?? raw?.stats?.deckStack };
   };
   // stock = the stone cards in her hand, ≤ deckCap ("最多拥有": the client's card counts — wang_s3_charge_token
@@ -547,7 +542,7 @@ function wang(bb, chess, def) {
   };
 }
 
-/** 棋子 / 跟子: a trap — untargetable, no damage taken, no attack; triggers when an enemy enters its area while activated. @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Record<string, any> | null} def */
+/** 棋子 / 跟子: a trap — untargetable, no damage taken, no attack; triggers when an enemy enters its area while activated. @param {Bb} bb @param {unknown} raw @param {unknown} def */
 function wangStone(bb, raw, def) {
   /** @type {KitSpec} */
   const kit = {
@@ -728,7 +723,7 @@ export function addWangSlow(battle, src, e, value, duration) {
   return b;
 }
 
-/** The kit of a placed 棋子 (a hand piece; not a 跟子): under the stone deploy limit (content/tokens.js, `fromTokens`). @param {Record<string, any> | null | undefined} tdef */
+/** The kit of a placed 棋子 (a hand piece; not a 跟子): under the stone deploy limit (content/tokens.js, `fromTokens`). @param {{ skill?: { bb?: Bb } | null, raw?: unknown } | null | undefined} tdef */
 function placedStoneKit(tdef) {
   const k = wangStone(tdef?.skill?.bb ?? {}, tdef?.raw ?? tdef ?? {}, tdef ?? null);
   k.fromTokens = true;

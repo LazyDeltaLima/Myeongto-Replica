@@ -80,7 +80,7 @@
 // (variantOf / tokenSources: getToken(id, owner.defId, owner.def.loadout)); a skill summon runs only when that skill
 // makes the token (Battle.spawnToken also refuses summons the owner's loadout does not produce).
 //
-// Exports for other content: spawnYanyou, spawnMapChar, findSummonTile, summonToken, tacticalPoint, wolfShadows,
+// Exports for other content: ownVariant (the owner's variant of a token record), spawnYanyou, spawnMapChar, findSummonTile, summonToken, tacticalPoint, wolfShadows,
 // COUNTDOWN_SUMMONS / startCountdown (the countdown summons' 无敌 + 禁疗 and timer bar, shared with the kits that time them),
 // champagneHold / champagneLeavesWithOwner (香槟炸弹's durability and 装置 selection barrier, and its leaving with her, shared
 // with 琳琅诗怀雅's kit, kits/ops/op-swire2.js),
@@ -113,12 +113,13 @@ import { hasPower } from './kits/shared/powers.js';
 /** @import { Scheduled } from '../battle/hooks.js' */
 /**
  * A token kit (content/index.js Kit) with its skill hooks typed, and a kit function of `kits` (header).
+ * @typedef {Record<string, any>} Rec any: a data record (a blackboard, a tokens.json record, a talent) read by key, as shared/loadoutRecord.js types its records
  * @typedef {(ctx: SkillCtx) => unknown} SkillHook
- * @typedef {{ [key: string]: any, onStart?: SkillHook, onTick?: SkillHook, onEnd?: SkillHook, onHit?: SkillHook,
+ * @typedef {{ [key: string]: unknown, onStart?: SkillHook, onTick?: SkillHook, onEnd?: SkillHook, onHit?: SkillHook,
  *   autoTrigger?: SkillHook }} TokenSkill
- * @typedef {{ [key: string]: any, skill?: TokenSkill | null, talents?: any[], trait?: Profile,
+ * @typedef {{ [key: string]: unknown, skill?: TokenSkill | null, talents?: Rec[], trait?: Profile,
  *   install?: (battle: Battle, unit: Unit) => void }} TokenKit
- * @typedef {(bb: Record<string, any>, raw: Record<string, any>, def: Def | null) => TokenKit} TokenKitFn
+ * @typedef {(bb: Rec, raw: Rec, def: Def | null) => TokenKit} TokenKitFn
  * @typedef {{ grid?: ReadonlyArray<ReadonlyArray<number>> | null, melee?: boolean, at?: { x: number, y: number } | null }} TileOpts
  */
 
@@ -169,7 +170,7 @@ function stateOf(battle) {
  * A tokens.json owner variant with the owner's selected skill / module applied (DESIGN §16; the merge of simdata
  * getToken): `bySkill[skillIndex]` (token skill, count, sources) and `byModule[moduleId]` (both hold non-default
  * choices only). `lo` = the owner def's `loadout`.
- * @param {Record<string, any> | null} v @param {Record<string, any> | null | undefined} lo
+ * @param {Rec | null} v @param {Rec | null | undefined} lo
  */
 function withLoadout(v, lo) {
   if (!v || !lo || typeof lo !== 'object') return v;
@@ -182,9 +183,9 @@ function withLoadout(v, lo) {
 /**
  * The owner's own variant of a token record (chess id, else its normal `_a` sibling; a 自选 piece's: its owner form,
  * `def.tokenOwner`) with its loadout; null if none.
- * @param {Record<string, any>} raw @param {Unit} owner
+ * @param {Rec} raw @param {Unit} owner
  */
-function ownVariant(raw, owner) {
+export function ownVariant(raw, owner) {
   const vs = raw?.variants;
   const oid = owner?.def?.tokenOwner ?? owner?.defId;
   if (!vs || typeof vs !== 'object' || !oid) return null;
@@ -223,8 +224,6 @@ const ownerOf = (u) => (u.ownerUnit && u.ownerUnit.side === 'ally' ? u.ownerUnit
  * @param {Unit} u
  */
 const managed = (u) => !!(u.ownerUnit && u.ownerUnit.kit && u.ownerUnit.kit.generic !== true);
-/** @param {unknown} id */
-const baseKey = (id) => String(id ?? '').replace(/_[ab]$/, '');
 
 /** @param {Battle} battle @param {Unit} unit @param {(ctx: DeployEv) => unknown} fn @param {number} [priority] */
 function onDeploy(battle, unit, fn, priority = 0) {
@@ -523,7 +522,7 @@ export function findSummonTile(battle, owner, placement = 'melee', opts = {}) {
 /**
  * Spawn `tokenId` for `owner` on a tile chosen by findSummonTile. Returns the token or null.
  * @param {Battle} battle @param {Unit} owner @param {string} tokenId @param {string} [placement]
- * @param {TileOpts & { tile?: [number, number] | null, spawn?: Record<string, any> }} [opts]
+ * @param {TileOpts & { tile?: [number, number] | null, spawn?: Rec }} [opts]
  */
 export function summonToken(battle, owner, tokenId, placement = 'melee', opts = {}) {
   const tile = opts.tile ?? findSummonTile(battle, owner, placement, opts);
@@ -558,7 +557,7 @@ function healDrone() {
   };
 }
 
-/** 诅咒娃娃 (巫恋 S2): ATK/DEF debuff aura on the enemies in its range; lasts its skill duration. @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit} */
+/** 诅咒娃娃 (巫恋 S2): ATK/DEF debuff aura on the enemies in its range; lasts its skill duration. @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit} */
 function curseDoll(bb, raw, def) {
   const mods = {};
   if (num(bb.atk, 0) !== 0) mods.atkPct = num(bb.atk, 0);
@@ -587,7 +586,7 @@ function curseDoll(bb, raw, def) {
   };
 }
 
-/** 沙之碑 (蜜蜡 S2): appear burst (owner ATK × atk_scale arts + stun, skill range), blocks 3, talent duration. @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit} */
+/** 沙之碑 (蜜蜡 S2): appear burst (owner ATK × atk_scale arts + stun, skill range), blocks 3, talent duration. @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit} */
 function obelisk(bb, raw, def) {
   const grid = def?.skill?.rangeGrid ?? GRID_3X3;
   const life = num(talentBb(def, 'duration').duration, 0);
@@ -603,7 +602,7 @@ function obelisk(bb, raw, def) {
   };
 }
 
-/** 迷迭香的战术装备 (display-only for the pool's S2): appear stun, blocked enemies DEF + talent def, talent duration. @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit} */
+/** 迷迭香的战术装备 (display-only for the pool's S2): appear stun, blocked enemies DEF + talent def, talent duration. @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit} */
 function rosmonGear(bb, raw, def) {
   const t = talentBb(def, 'duration');
   const life = num(t.duration, 0);
@@ -626,7 +625,7 @@ function rosmonGear(bb, raw, def) {
   };
 }
 
-/** “小自在” (夕 talent 点睛): arts melee blocker with a talent lifetime. @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit} */
+/** “小自在” (夕 talent 点睛): arts melee blocker with a talent lifetime. @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit} */
 function duskDragon(bb, raw, def) {
   const life = num(talentBb(def, 'duration').duration, 0);
   return {
@@ -641,7 +640,7 @@ function duskDragon(bb, raw, def) {
  * 斯卡蒂的海嗣 (浊心斯卡蒂 talent 远古血亲): range extension of its owner (her trait's 生命回复速度 — professions.js bardRegen,
  * keyed by the owner: one trait effect per ally — / S3 damage + 鼓舞). Only while the owner fights with the generic kit:
  * her own kit (kits/ops/op-skadi2.js) covers the 海嗣' ranges itself.
- * @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit}
+ * @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit}
  */
 function seaborn(bb, raw, def) {
   const life = num(talentBb(def, 'duration').duration, 0);
@@ -687,7 +686,7 @@ function seaborn(bb, raw, def) {
 /**
  * “耀阳” (耀骑士临光 S3): appear burst (true, owner ATK × atk_scale, stun — air units too [ASSUMED: no 对空 note on PRTS
  * “耀阳”]), blocks 2, lasts while the owner's skill runs.
- * @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit}
+ * @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit}
  */
 function radiantSword(bb, raw, def) {
   const grid = def?.skill?.rangeGrid ?? GRID_PLUS;
@@ -707,7 +706,7 @@ function radiantSword(bb, raw, def) {
   };
 }
 
-/** 纸偶 (风丸 S2): appear burst = its own ATK × damage_scale arts on the 8 surrounding tiles. @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit} */
+/** 纸偶 (风丸 S2): appear burst = its own ATK × damage_scale arts on the 8 surrounding tiles. @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit} */
 function paperDoll(bb, raw, def) {
   const scale = num(talentBb(def, 'damage_scale').damage_scale, 0);
   return {
@@ -822,7 +821,7 @@ export function installWolfTacticalPoint(battle, unit, { onEnter = null } = {}) 
   }, { owner: unit });
 }
 
-/** 狼群 (伺夜 talent 狼群领袖/狼群天性; S3 bb on the token). @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit} */
+/** 狼群 (伺夜 talent 狼群领袖/狼群天性; S3 bb on the token). @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit} */
 function wolfPack(bb, raw, def) {
   const leader = wolfLeader(def);
   const lb = leader?.bb ?? {};
@@ -844,7 +843,7 @@ function wolfPack(bb, raw, def) {
     trait: { hitsFn: (b, u) => Math.max(1, u.mem.shadows ?? 1) },
     install(battle, unit) {
       // initial shadows: 伺夜's talent text ("初始两只"), else one below the maximum
-      const ot = (ownerOf(unit)?.def?.talents || []).map((/** @type {Record<string, any>} */ t) => t.description || '').join(' ');
+      const ot = (ownerOf(unit)?.def?.talents || []).map((/** @type {Rec} */ t) => t.description || '').join(' ');
       const mi = ot.match(/初始(两|二|\d+)只/);
       const initShadows = Math.max(1, Math.min(maxShadows, mi ? (/\d/.test(mi[1]) ? +mi[1] : 2) : maxShadows - 1));
       onDeploy(battle, unit, () => {
@@ -993,7 +992,7 @@ const MANIFOLD_PROFILE = Object.freeze(['attack', 'projectile', 'canHitFly', 'dm
 const MANIFOLD_SWITCH = 0.667;
 const MANIFOLD_SWITCH_KEY = 'mlyss:switching';
 const MANIFOLD_SWITCH_IMMUNE = new Set(['stun', 'freeze']);
-/** A buff of the official STUNNED / FROZEN flag: the stun / freeze statuses, or a kit's own buff that sets those flags. @param {Record<string, any>} b */
+/** A buff of the official STUNNED / FROZEN flag: the stun / freeze statuses, or a kit's own buff that sets those flags. @param {Rec} b */
 const manifoldSwitchAnti = (b) => (b.status ? MANIFOLD_SWITCH_IMMUNE.has(b.status) : !!(b.flags && (b.flags.stun || b.flags.freeze)));
 
 /** Apply a 流形 copy of `target` (scale × base stats, block, attack timing, range, damage type). @param {Battle} battle @param {Unit} unit @param {Unit} target @param {number} scale */
@@ -1057,7 +1056,7 @@ function cloneManifold(battle, clone, origin) {
  *     one 流形 at a time (deployLimit 1; split clones aside), each comes back uncopied and copies again;
  *   - ranged copy: every N attacks a clone on a free deployable tile of the 4 neighbours, lasting `interval` s; clones
  *     never copy, split or come back; melee copy: ATK/DEF steal per hit (capped, reset by a new copy).
- * @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit}
+ * @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit}
  */
 function manifold(bb, raw, def) {
   const tCopy = talentBb(def, 'scale');
@@ -1142,7 +1141,7 @@ function manifold(bb, raw, def) {
     install(battle, unit) {
       if (stateOf(battle).spawningClone) { unit.mem.isClone = true; unit.mem.noCopy = true; }
       // the uncopied 流形 (data stats, own-tile range, no attack): every (re)deployment starts from it again
-      /** @type {{ base: Record<string, any>, rangeGrid: any, profile: Record<string, any> }} */
+      /** @type {{ base: Rec, rangeGrid: Unit['rangeGrid'], profile: Rec }} */
       const defaults = { base: Object.fromEntries(MANIFOLD_STATS.map((k) => [k, unit.base[k]])), rangeGrid: unit.rangeGrid, profile: {} };
       if (unit.profile) for (const k of MANIFOLD_PROFILE) defaults.profile[k] = unit.profile[k];
       onDeploy(battle, unit, () => {
@@ -1228,7 +1227,7 @@ export function champagneLeavesWithOwner(battle, bomb) {
 /**
  * 香槟炸弹 (琳琅诗怀雅 S2): untargetable trap consumed by the first ground enemy touching its tile (champagneHold); it leaves
  * with her (champagneLeavesWithOwner).
- * @param {Record<string, any>} bb @returns {TokenKit}
+ * @param {Rec} bb @returns {TokenKit}
  */
 function champagne(bb) {
   const scale = num(bb['attack@atk_scale'] ?? bb.atk_scale, 0);
@@ -1288,7 +1287,7 @@ function ulpiaMarker() {
   };
 }
 
-/** 黄金盟誓 (维娜·维多利亚 S3): attacks deal true damage (trait); lasts while the owner's skill runs. @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit} */
+/** 黄金盟誓 (维娜·维多利亚 S3): attacks deal true damage (trait); lasts while the owner's skill runs. @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit} */
 function goldenOath(bb, raw, def) {
   const trueDmg = /真实伤害/.test(String(def?.trait ?? ''));
   return {
@@ -1304,7 +1303,7 @@ function goldenOath(bb, raw, def) {
  * on its range (1-1: its tile + the tile it faces) gets the full shield when the device takes it (deploy, or a new /
  * redeployed operator there), then the refill; untargetable ("不会受到攻击") and invulnerable (enemy AoE sweeping every
  * ally in a radius would otherwise destroy the 100-HP device). The buff key is 凯瑟琳 S1 岁月锻打's test.
- * @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit}
+ * @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit}
  */
 function catShield(bb, raw, def) {
   const t = talentBb(def, 'max_shield_ratio');
@@ -1415,7 +1414,7 @@ function topAggroEnemy(battle, u) {
   return best;
 }
 
-/** @param {Record<string, any>} bb @param {Record<string, any>} raw @returns {TokenKit} */
+/** @param {Rec} bb @param {Rec} raw @returns {TokenKit} */
 function yanyouKit(bb, raw) {
   // enemy-shaped record: `talents` is one { bb } object, `skills` the enemy skill list
   const tal = raw?.talents && !Array.isArray(raw.talents) ? raw.talents.bb ?? {} : raw?.talent ?? {};
@@ -1598,7 +1597,7 @@ function airTile(battle, playerId, taken) {
  * mirrored right half of a boss pair takes it mirrored. Returns { r, c, dx, dy } (dx / dy: the random offset drawn from
  * the battle rng, x and y each uniform within ±spawnRandom — the client's `Route.GetSpawnOffset`, `RandomVector2`) or
  * null without a template / branch.
- * @param {Battle} battle @param {Record<string, any> | null} ps
+ * @param {Battle} battle @param {Rec | null} ps
  */
 function yanyouSpawnPoint(battle, ps) {
   const o = battle.opts || {};
@@ -1685,7 +1684,7 @@ export function spawnYanyou(battle, playerId, { atk, hp, atkMul = 1, dmgTakenMul
  * 一个影哨后离场" — nor the 商人's "不足时自动撤退" ('merchant'), the 突袭 jump ('raid'), the 联防 setup (FORCED_EXIT) or a
  * summon's end ('expired') [ASSUMED: plain 撤退 without a death animation]. A battle runs on its own — the player has no
  * 撤退 command in it — so none of these is a player's own retreat.
- * @param {Record<string, any>} ctx
+ * @param {Rec} ctx
  */
 const touchExitCounts = (ctx) => ctx.reason === 'killed' || (ctx.reason === 'retreat' && !!ctx.dying);
 
@@ -1740,7 +1739,7 @@ export function mapCharTalents(def) {
   return out;
 }
 
-/** 预备干员-医疗: generic kit (治疗强化·β型 ATK +50 %) + its stat talent. @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit} */
+/** 预备干员-医疗: generic kit (治疗强化·β型 ATK +50 %) + its stat talent. @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit} */
 function reserveMedicKit(bb, raw, def) {
   const k = def?.skill ? genericKit(bb, raw, def) : { skill: null, talents: [] };
   return { ...k, talents: [...(k.talents ?? []), ...mapCharTalents(def)] };
@@ -1760,7 +1759,7 @@ function reserveMedicKit(bb, raw, def) {
  *     then the battle's ally order]; never a 禁疗 / 孤立 / 无法被友方治疗 unit (no heal can pick it);
  *   - 备注 "额外治疗可触发技能后半段的治疗量提高效果": the extra heal is a heal of its own, so its recipient gets the ×heal_scale
  *     when it is below hp_ratio (and the stand-in's PHY-X ×1.15), and its target gets 攫升's SP.
- * @param {Record<string, any>} bb @param {Record<string, any>} skill
+ * @param {Rec} bb @param {Rec} skill
  * @returns {{ skill: TokenSkill, install: (battle: Battle, unit: Unit) => void }}
  */
 export function touchGospel(bb, skill) {
@@ -1805,7 +1804,7 @@ export function touchGospel(bb, skill) {
  * (`_TryTriggerAvailableSkills` walks `unitManager.characters`), and one with no card takes its type from
  * `_GetAutoChessSkillTriggerType`: act2autochess `skillTriggerDataList` has no entry for her (医疗 / 医师, char_613_acmedc),
  * so DEFAULT. (Until then the kit rule ACTIVE_RANGE — an injured ally in the 5-2, GitHub #260 / PR #278.)
- * @param {Record<string, any>} bb @param {Record<string, any>} raw @param {Def | null} def @returns {TokenKit}
+ * @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit}
  */
 function touchKit(bb, raw, def) {
   const sk = def?.skill;
@@ -1825,7 +1824,7 @@ export function spawnMapChar(battle, playerId, tokenId, { alias = null, preBattl
   const list = battle.stage?.raw?.mapChars ?? battle.stage?.mapChars ?? [];
   const ps = battle.getPlayer(playerId);
   const multi = battle.players.length > 1;
-  const cands = list.filter((/** @type {Record<string, any>} */ m) => m && m.key === tokenId && Array.isArray(m.pos) && (alias == null || m.alias === alias)
+  const cands = list.filter((/** @type {Rec} */ m) => m && m.key === tokenId && Array.isArray(m.pos) && (alias == null || m.alias === alias)
     && (multi || !/multi_only/.test(String(m.alias))) && battle.grid.inRect(m.pos[0], m.pos[1]));
   // the player's own board columns on this field (board cols 2–10 mapped: unite R = 10–18, boss R mirrored 18–10)
   let span = null;
@@ -1833,9 +1832,9 @@ export function spawnMapChar(battle, playerId, tokenId, { alias = null, preBattl
     const a = battle.mapTile(ps, 9, 2)[1], b = battle.mapTile(ps, 9, 10)[1];
     span = [Math.min(a, b), Math.max(a, b)];
   }
-  /** @param {Record<string, any>} m */
+  /** @param {Rec} m */
   const halfOk = (m) => !ps || battle.players.length < 2 || (span ? m.pos[1] >= span[0] && m.pos[1] <= span[1] : (ps.half === 'R' ? m.pos[1] >= 11 : m.pos[1] <= 10));
-  cands.sort((/** @type {Record<string, any>} */ a, /** @type {Record<string, any>} */ b) => (halfOk(b) ? 1 : 0) - (halfOk(a) ? 1 : 0) || (/multi_only/.test(String(a.alias)) ? 1 : 0) - (/multi_only/.test(String(b.alias)) ? 1 : 0));
+  cands.sort((/** @type {Rec} */ a, /** @type {Rec} */ b) => (halfOk(b) ? 1 : 0) - (halfOk(a) ? 1 : 0) || (/multi_only/.test(String(a.alias)) ? 1 : 0) - (/multi_only/.test(String(b.alias)) ? 1 : 0));
   for (const m of cands) {
     if (!tileFree(battle, m.pos[0], m.pos[1])) continue;
     // stage positions are field tiles: their direction is taken as it is (default RIGHT)
@@ -1874,8 +1873,8 @@ const RAW_KITS = {
   [TOKEN_IDS.touch]: touchKit,
 };
 /** tokenId → kit fn; kits built here carry `fromTokens: true` (deploy limits only police those). */
-export const kits = Object.freeze(Object.fromEntries(Object.entries(RAW_KITS).map(([id, f]) => [id, (/** @type {Record<string, any> | null} */ bb, /** @type {Record<string, any> | null} */ raw, /** @type {Def | null} */ def) => {
-  /** @type {Record<string, any> | null} */
+export const kits = Object.freeze(Object.fromEntries(Object.entries(RAW_KITS).map(([id, f]) => [id, (/** @type {Rec | null} */ bb, /** @type {Rec | null} */ raw, /** @type {Def | null} */ def) => {
+  /** @type {Rec | null} */
   const k = f(bb ?? {}, raw ?? {}, def ?? null);
   if (k && typeof k === 'object') k.fromTokens = true;
   return k;
@@ -1965,7 +1964,7 @@ function ensureReinforcement(battle, owner, tokenId) {
   // the tactical point the player chose (the board piece's tile, else the last one's) when still usable, else the
   // shared tactical point
   const inRange = new Set(owner.baseRangeKeys || owner.rangeKeys || []);
-  const prev = mine.slice().sort((a, b) => /** @type {any} */ (b.uid != null) - /** @type {any} */ (a.uid != null) || b.deploySeq - a.deploySeq)
+  const prev = mine.slice().sort((a, b) => Number(b.uid != null) - Number(a.uid != null) || b.deploySeq - a.deploySeq)
     .map((t) => [t.homeR, t.homeC]).find(([r, c]) => Number.isInteger(r) && Number.isInteger(c) && inRange.has(r * COLS + c)
       && tileFree(battle, r, c, owner) && battle.grid.canStand(r, c, { ranged: true }));
   const best = prev ?? tacticalPoint(battle, owner);
@@ -2014,7 +2013,6 @@ export function install(battle) {
     if (owner.kind !== 'op') continue;
     const toks = tokenIdsOf(owner);
     if (!toks.length) continue;
-    const base = baseKey(owner.def?.baseId ?? owner.defId);
 
     // tactician 援军 = its talent token: board piece first; replaces the engine's generic 援军 when that one is in use
     const tac = toks.find((t) => TACTICIAN_TOKENS.has(t));
@@ -2047,8 +2045,8 @@ export function install(battle) {
       }
     }
     if (!kitGeneric) continue;
-    if (toks.includes(TOKEN_IDS.duskDragon) && base === 'chess_char_5_12') {
-      const life = num(owner.def?.talents?.find((/** @type {Record<string, any>} */ t) => t.tokenKey === TOKEN_IDS.duskDragon)?.bb?.['attack@tokenduration'], 0);
+    if (toks.includes(TOKEN_IDS.duskDragon)) {
+      const life = num(owner.def?.talents?.find((/** @type {Rec} */ t) => t.tokenKey === TOKEN_IDS.duskDragon)?.bb?.['attack@tokenduration'], 0);
       battle.on('deploy', (ctx) => { if (ctx.unit === owner) owner.mem.duskPending = true; }, { owner });
       battle.on('attack', (ctx) => {
         if (ctx.attacker !== owner || !owner.mem.duskPending) return;
