@@ -49,6 +49,11 @@
 //   1.6 s), every attack atk_scale × ATK, bgsnow_s_3[atk_up].atk_scale × ATK on the 正前方3格 (bgsnow_s_3[atk_up] keys on her
 //   bgsnow_focus[mark], the 5-1 line with her tile, cut by the 3-1 to the 3-2 line: her tile and the three ahead).
 //   Confirmed in the official client.
+// - The typewriter's S3 copy (sktok_bgsnow_3) has no time of its own: its buff subbow_s_3[switch_mode] is INFINITY (the
+//   table's 15–20 s `duration` is never read) and its template bgsnow_subbow_s3[switch] only switches modes at its start
+//   and finish. It ends when the typewriter leaves, or when her S3 ends for any reason (its time, her leaving the field):
+//   her bgsnow_s_3[atk_up] ON_BUFF_FINISH finishes subbow_s_3[switch_mode] on her tokens (FinishTokenBuffsById).
+//   Confirmed in the official client.
 
 import { num, up, traitBb, skillRec, batMod } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
@@ -151,7 +156,7 @@ function typewriterKit(t, owner, chess) {
     };
   } else if (sk?.id === TS3) {
     skill = {
-      kind: 'duration',
+      kind: 'toggle', // until it leaves or her S3 ends (header)
       targeting: { rangeGrid: sk.rangeGrid ?? [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]] },
       mods: { batPct: batMod(tb.base_attack_time, { stats: def.stats }) },
       attack: { atkScale: num(tb['attack@atk_scale'], 1) },
@@ -218,6 +223,12 @@ export default {
           targeting: { rangeGrid: s3?.rangeGrid ?? null },
           mods: { batPct: batMod(b3.base_attack_time, chess) },
           attack: { atkScale: s3Scale },
+          // her S3's end (any reason) ends her typewriters' S3 copy (header)
+          onEnd({ battle, unit }) {
+            for (const t of battle.allyUnits) {
+              if (t.kind === 'token' && t.ownerUnit === unit && t.skill?.id === TS3 && t.skill.active) t.skill.stop();
+            }
+          },
         },
       },
       talents: [

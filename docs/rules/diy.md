@@ -1166,6 +1166,13 @@
   소환물의 행도 없으며, 고친 CN 클라가 정확히 무엇을 시전하는지는 못 읽음. 배치마다 한 번(재시전 전의 규칙)이 가장 가깝다고 봄]
 - 타자기 S1·S3 사본은 `ActiveBuffAbility`이고, 버프 수명이 INFINITY라 능력 쿨다운도 무한이다(`ActiveBuffAbility.SetLifeTime`) — 공식 클라에서도 배치마다
   한 번이었다.
+- 타자기 S3 사본(`sktok_bgsnow_3`)의 모드는 시간으로 끝나지 않는다(2026-12-04, 공식 클라에서 확인): 버프 `subbow_s_3[switch_mode]`는 INFINITY라
+  (`Buff.FetchDuration` → `Misc.GetLifeValue`) 표의 `duration`(15~20초)을 읽지 않고, 템플릿 `bgsnow_subbow_s3[switch]`는 시작·끝에 모드만 바꾼다.
+  프리팹의 `_checkBuffEarlyFinish`는 `_waitForCasting`이 꺼져 있어 쓰이지 않는다(후딜 1틱). 모드가 끝나는 때는 둘: 타자기가 떠날 때(25초,
+  `BuffContainer.Clear`), 그리고 파죰카의 S3가 어떤 이유로든 끝날 때 — 그녀의 `bgsnow_s_3[atk_up]` ON_BUFF_FINISH가 `FinishTokenBuffsById`로 그녀의
+  소환물(`Character.FetchTokenOrHost`)에서 `subbow_s_3[switch_mode]`를 지운다(그녀가 전장을 떠나도 `Entity.OnFinish` → `BuffContainer.Clear`로 같은
+  ON_BUFF_FINISH). 끝난 뒤에도 능력 쿨다운은 무한이라 다시 시전하지 않는다. 키트는 S3 사본을 `toggle`로 두고 그녀 S3의 `onEnd`에서 끈다(이전: 표의
+  `duration`에 끔). 재발 방지: `test/content/op_bgsnow.test.js`(S3 사본이 표 시간을 넘겨 떠날 때까지·그녀의 S3 끝·그녀 퇴장).
 - 다른 SP 0 스킬: 표의 SP 0 수동 스킬은 이 둘뿐이다. SP 0 자동(AUTO) 소환물 스킬(`sktok_wang_*`·`sktok_mtship_*`·`sktok_monstr_prosts*`·
   `sktok_cqbw_token`·`sktok_ebnhlz_token`·`sktok_rosmon`)은 자동 조작을 타지 않는다(`_DoDefaultCheck`는 MANUAL만). 이 스킬들은 엔진 규칙 그대로이고,
   공식 `BasicSkill.OnTick`의 자동 시전과는 아직 대조하지 않았다.

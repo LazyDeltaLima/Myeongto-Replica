@@ -249,7 +249,7 @@ test('“打字机”: her placed piece runs its kit (not the generic one) — t
   done(h);
 });
 
-test('“打字机”\'s skill is the copy of hers, free once per deployment: S1 ATK +35 % / +50 % for good with the 30 % proc, S2 three hits of ×180 % / ×200 % (普通 + 2 × 持续), S3 4-1 + interval −0.6 s + ×185 % / ×215 % for 16 / 17 s', () => {
+test('“打字机”\'s skill is the copy of hers, free once per deployment: S1 ATK +35 % / +50 % for good with the 30 % proc, S2 three hits of ×180 % / ×200 % (普通 + 2 × 持续), S3 4-1 + interval −0.6 s + ×185 % / ×215 % until it leaves', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     for (const skill of [0, 1, 2]) {
       const v = tokOf(tier, elite, skill, null);
@@ -273,9 +273,12 @@ test('“打字机”\'s skill is the copy of hers, free once per deployment: S1
       } else {
         assert.deepEqual(t.liveRangeGrid, [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]], `T${tier}: S3 copy 4-1`);
         approx(t.s.interval, 1.0, `T${tier}: S3 copy interval`);
-        approx(t.skill.timeLeft, v.skill.duration, `T${tier}: ${v.skill.duration} s`, 0.05);
         h.run(3);
         for (const c of from(h, t).filter((x) => x.dmg.isSkill)) approx(c.amount, t.base.atk * tb['attack@atk_scale'], `T${tier}: S3 copy ×${tb['attack@atk_scale']}`);
+        // no time of its own (subbow_s_3[switch_mode] INFINITY): past the table's `duration`, off only as the typewriter leaves
+        // (docs/rules/diy.md 「소환물의 SP 0 수동 스킬은 배치마다 한 번」)
+        assert.ok(h.runUntil(() => !t.skill.active, 30), `T${tier}: S3 copy ends`);
+        assert.ok(!t.alive && h.b.time > v.skill.duration + 4, `T${tier}: S3 copy past ${v.skill.duration} s, until it leaves at 25 s (${h.b.time})`);
       }
       h.run(24);
       // all three copies once per deployment: the S2 copy's recast after each block (the client before the 2026-12-02 fix)
@@ -283,6 +286,25 @@ test('“打字机”\'s skill is the copy of hers, free once per deployment: S1
       assert.equal(t.skill.activations, 1, `T${tier} S${skill + 1}: once per deployment`);
       done(h);
     }
+  }
+});
+
+test('“打字机”\'s S3 copy ends with her S3 (its time, or her leaving the field): bgsnow_s_3[atk_up] ON_BUFF_FINISH finishes subbow_s_3[switch_mode] on her tokens; not cast again', () => {
+  for (const leave of [false, true]) {
+    const { h, u, t } = field({ tier: 6, elite: true, skill: 2, tok: [11, 5], seed: 4 });
+    h.spawn('enemy_dummy', { pos: [11, 7] });
+    assert.ok(h.runUntil(() => t.skill.active, 1), 'the copy runs');
+    assert.ok(u.skill.activate('test', { free: true }) && h.runUntil(() => u.skill.active, 3), 'her S3 runs');
+    h.run(1);
+    assert.ok(t.skill.active, 'her S3 starting leaves the copy alone');
+    if (leave) h.b.kill(u, null);
+    else u.skill.timeLeft = 0.5;
+    assert.ok(h.runUntil(() => !u.skill.active, 2), 'her S3 ends');
+    assert.ok(!t.skill.active && t.alive, `${leave ? 'her leaving' : 'its time'}: the copy ends with it, the typewriter stays`);
+    assert.deepEqual(t.liveRangeGrid, TOKREC.rangeGrid, 'its own range back');
+    h.run(5);
+    assert.ok(!t.skill.active && t.skill.activations === 1, 'not cast again (ability cooldown INFINITY)');
+    done(h);
   }
 });
 
