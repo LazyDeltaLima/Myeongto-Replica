@@ -452,8 +452,8 @@ export function checkInvariants(b) {
         if (sk.active && sk.kind === 'ammo' && !Number.isFinite(sk.ammoLeft)) bad(`skill ammoLeft ${sk.ammoLeft}`, u);
       }
       // occupancy map consistency: a living deployed ally is what its tile says it is
-      // (a flying ally — 炎佑 — holds no tile at all)
-      if (u.side === 'ally' && u.deployed && u.motion === 'FLY') { if (b._occ.includes(u)) bad('flying ally holds a tile', u); }
+      // (a flying ally — 炎佑 — and a walking one — an ally made of an enemy record, `walks` — hold no tile at all)
+      if (u.side === 'ally' && u.deployed && (u.motion === 'FLY' || u.walks)) { if (b._occ.includes(u)) bad(`${u.walks ? 'walking' : 'flying'} ally holds a tile`, u); }
       else if (u.side === 'ally' && u.deployed && b._occ[u.tileR * COLS + u.tileC] !== u) bad(`occupancy map out of sync at ${u.tileR},${u.tileC}`, u);
     } else if (u.removeReason === 'killed' && u.hp !== 0 && !u.bossPool) bad(`killed with hp ${u.hp}`, u);
     else if (u.hp < 0) bad(`negative hp ${u.hp}`, u);

@@ -161,8 +161,6 @@ test('a walking ally made of an enemy record (莱塔尼亚\'s summons) in the �
     r.h.b.data.raw.enemies.enemy_walk = WALK;
     return r;
   };
-  // a walker holds no tile, which the harness's occupancy invariant does not know (checkInvariants): the engine's errors only
-  const ok = (h) => assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
   const why = 'the aura\'s profession mask refuses a non-character ally — docs/rules/diy.md 「클로저」 원군 줄';
   {
     // S1 carried: (11,6) is in the 指挥中心's x-5 (the trait test's 角峰 tile); the enemy it blocks stands on (11,7), in her 3-3
@@ -173,7 +171,7 @@ test('a walking ally made of an enemy record (莱塔尼亚\'s summons) in the �
     e.x = 6.6;
     assert.ok(h.runUntil(() => e.blockedBy === w && hitsOn(h, u, e).length > 0, 5), 'blocked by the walker and hit');
     approx(hitsOn(h, u, e)[0].amount, u.s.atk, `×1, not ×1.5: ${why}`);
-    ok(h);
+    done(h);
   }
   // S3: a walker on (10,8) (the x-6) blocks an enemy on (10,9), outside her 3-3 and the x-6
   const { h, u } = fieldW({ tier: 6, elite: true, mod: TX, skill: 2 });
@@ -186,7 +184,7 @@ test('a walking ally made of an enemy record (莱塔尼亚\'s summons) in the �
   h.run(3);
   assert.ok(!(u.extraRangeKeys ?? []).includes(tk(10, 9)), `the walker's enemy is not in her S3 range: ${why}`);
   assert.equal(hitsOn(h, u, e).length, 0, `S3 never shoots the walker's enemy: ${why}`);
-  ok(h);
+  done(h);
 });
 
 test('S1 递归策略 (AUTO, at full SP): every 援军 — the 指挥中心 and the allies of its x-5, not one outside, not a 孤立 one — gets one 护盾 layer (不叠加); 3 DP, then 4, 5 … up to 6 (normal) / 7 (elite), one at a time every 8 / n s from half that; the count restarts with a redeploy', () => {
