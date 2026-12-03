@@ -1174,8 +1174,22 @@
   ON_BUFF_FINISH). 끝난 뒤에도 능력 쿨다운은 무한이라 다시 시전하지 않는다. 키트는 S3 사본을 `toggle`로 두고 그녀 S3의 `onEnd`에서 끈다(이전: 표의
   `duration`에 끔). 재발 방지: `test/content/op_bgsnow.test.js`(S3 사본이 표 시간을 넘겨 떠날 때까지·그녀의 S3 끝·그녀 퇴장).
 - 다른 SP 0 스킬: 표의 SP 0 수동 스킬은 이 둘뿐이다. SP 0 자동(AUTO) 소환물 스킬(`sktok_wang_*`·`sktok_mtship_*`·`sktok_monstr_prosts*`·
-  `sktok_cqbw_token`·`sktok_ebnhlz_token`·`sktok_rosmon`)은 자동 조작을 타지 않는다(`_DoDefaultCheck`는 MANUAL만). 이 스킬들은 엔진 규칙 그대로이고,
-  공식 `BasicSkill.OnTick`의 자동 시전과는 아직 대조하지 않았다.
+  `sktok_cqbw_token`·`sktok_ebnhlz_token`·`sktok_rosmon`)은 자동 조작을 타지 않는다(`_DoDefaultCheck`는 MANUAL만). 이 스킬들도 공식에서 전장에
+  있는 동안 한 번만 나간다(2026-12-04, 공식 클라에서 확인). 자동 시전은 `BasicSkill.OnTick`이 아니라 스킬 클래스의 `OnTick`이 한다 —
+  `CastSkill.OnTick`은 AUTO 스킬이 `IsAvailable`(사용 횟수 남음·능력 `isReady`·SP ≥ spCost라 0이면 늘 참)이고 `canCastCheck`(트리거)이면
+  매번 `UseSkill`하므로, 다시 나가지 않는 까닭은 소환물마다 다르다:
+  - 왕(望 `char_2027_wang`)의 棋子·跟子(`sktok_wang_1`~`3`, `CastSkill`): 폭발 능력(`sktok_wang_2`는 세 방향 능력 각각)의 `ActionToOwner`가
+    ON_SPELL_END에 `Withdraw` — 터지면 떠난다.
+  - W의 적 방향(`token_10008_cqbw_box`, `sktok_cqbw_token`)·에벤홀츠의 지난날의 잔상(`token_10024_ebnhlz_rcube`, `sktok_ebnhlz_token`)
+    (`CastSkill`): 능력의 `BuffAfterAffecting`이 시전 시작(ON_CAST_START)부터 지켜보다 능력이 효과 중이 아니게 된 틱에 `suicide` 버프
+    (ON_BUFF_START `Withdraw`)를 붙인다 — 한 번 치면 떠난다.
+  - 로즈몬티스의 전술 장비(`token_10012_rosmon_shield`, `sktok_rosmon`)·켈시 에스페란타의 战术锚点(`token_10068_kalts2_mtship`, 공식 한국어
+    이름 없음, `sktok_mtship_3`): `AppearSkill` — `OnInit`에서 `m_available` 참, `OnBorn`에서 시전, `DoCast`가 거짓으로; `IsAvailable` = `m_available`이고
+    `OnTick`을 덮지 않아 다시 시전하지 않는다. `sktok_mtship_1`·`2`는 EN `[uc]skills.ab`에 프리팹이 없고 표 블랙보드도 비었다.
+  - Mon3tr의 재구성체(`token_10050_monstr_prosts`, `sktok_monstr_prosts1`~`3`): `PassiveSkill` + `EmptyAbility` — 시전이 없다.
+  키트는 넷(재구성체·战术锚点·전술 장비·지난날의 잔상)을 `skill: null`로 두고 효과를 `install`에서, 둘(棋子·적 방향)을 `passive` 스킬의
+  `onTick`에서 낸다. 棋子·적 방향·지난날의 잔상은 한 번 치면 떠나고, 전술 장비는 나올 때 한 번, 재구성체·战术锚点은 시전이 없다 — 엔진의
+  「SP 0 스킬은 배치마다 한 번」 길을 타는 것은 없고, 공식과 같다.
 - 소리: 위디 S3 능력의 HIT 뱅크는 재시전 동안 저수포 사격으로 났다. 2026-12-02부터는 쏠 때 시전의 ON과 같은 순간에 난다(`RangedAttack` — audio.md
   「공격 소리 신호」 「원거리 능력의 HIT도 쏠 때다」; 도달 시험의 `gap:`도 지움).
 - 재발 방지: `test/content/op_weedy.test.js`(4-1에 적이 계속 있어도 저수포는 한 번)·`test/content/op_bgsnow.test.js`(S1·S2·S3 사본 모두 한 번).
