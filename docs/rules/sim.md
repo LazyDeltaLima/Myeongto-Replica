@@ -1694,6 +1694,13 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   그녀 키트를 일반 키트로 바꾼 시험에서만)는 전처럼 복사 없이 되살린다. 시험 `tokens_summons.test.js` 「a fallen 流形 …」 둘·「a split clone alive …」,
   `kits_t6.test.js` 「缪尔赛思: a destroyed 流形 waits on its tile …」. 이펙트는 rules/fx.md 「뮤엘시스 유동체의 쓰러짐·모습 바뀜」, 소리는 rules/audio.md
   「재능·소환물 능력 소리」 뮤엘시스의 유동체.
+  배치 처음과 철수(2026-12-04, 공식 클라에서 확인 — 같은 프리팹, 템플릿 `mlyss_wtrman_t_1[trigger][imme]`·`mlyss_wtrman_born_trigger`): 루트 `_category` 2(전투 밖
+  분류)·모드 0 Recharge로 태어나고, `CommonAbilities/Passive`의 `mlyss_wtrman_state_1`(무적·불사·강제 무장 해제)이 곧바로 `BornTrigger`를 시전해
+  `mlyss_wtrman_switch`의 `_preDelay` 1초 뒤에야 전투 분류·Default 모드가 된다 — 미틈 체리 3호와 같은 구조(rules/diy.md 체리 3호 줄). 그래서 배치마다 처음 1초는
+  저지 없음·표적이 안 됨·공격 안 함·무적(키트 버프 `mlyss_wtrman_state_1`). 분열 복제는 `mlyss_wtrman_summon[override]`가 있어 `born_trigger`의 시작 갈래가
+  멈추고 그 트리거(`triggerInterval` 0.2초)에서 시전하므로 1.2초. 철수는 `RallyPoint.Withdraw`가 기본 분류에서 체력을 0으로 놓아 쓰러짐과 같은 `[listener]`
+  길을 탄다 → 키트는 철수(`retreat`)도 Recharge로 보낸다. 전에는 첫 1초가 엔진의 탄생 상태(공격만 안 함)뿐이었고, 철수한 유동체는 그대로 사라졌다. 시험
+  `tokens_summons.test.js` 「each deployment starts off the fight …」.
 
 ## 적 스킬 = 일반 공격 차례 (2026-10-21, 관리자 제보 「퀸투스가 HP가 낮아지면 기억보다 너무 셈」, 관리자 결정 2026-10-21 「엔진 전체로」)
 적 스킬(enemy_database `skills`)을 EN 공식 클라대로 일반 공격 **자리에서** 쓴다. 켜진 Lua 핫픽스(`DefinedFix.lua` en_US·zh_CN)에 아래 클래스 없음.

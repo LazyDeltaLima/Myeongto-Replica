@@ -7,6 +7,7 @@ import {
 } from '../shared/tier6.js';
 import { holdProtect } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';
+import { FORCED_EXIT } from '../../../constants.js';
 /** @import { KitFns, KitFn, KitSkill, KitChess, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -20,6 +21,16 @@ const moduleParts = (chess) => (chess?.talents || []).filter((t) => t && t.index
  * _range, official client): `_preDelay` 1 s before their reborn buff brings it back.
  */
 const MANIFOLD_REBORN = 1;
+/** A split copy's mlyss_wtrman_born_trigger waits its `triggerInterval` (0.2 s) before the switch cast (token prefab CommonAbilities/BornTrigger). */
+const SPLIT_BORN_WAIT = 0.2;
+/**
+ * Every deployment of a 流形 starts in its Recharge mode (official client: root RallyPoint `_category` 2 = TRAP_OR_ITEM,
+ * mode 0 Recharge; Passive mlyss_wtrman_state_1 holds 无敌 / 不死 / 强制缴械 and casts BornTrigger at once), off the fight
+ * until a switch cast's `_preDelay` ends: no block, no target, no attack — as 樱桃三号 (op-mitm.js BORN).
+ */
+const MANIFOLD_BORN = 'mlyss_wtrman_state_1';
+/** Removal reasons that put a 流形 in its Recharge mode: a knock-out, and a withdrawal (RallyPoint.Withdraw in its default category sets its HP to 0). */
+const TAC_EXITS = new Set(['killed', 'retreat', FORCED_EXIT]);
 
 // ------------------------------------------------------------------------------------------------------------------
 // 缪尔赛思 chess_char_6_11 (战术家) — S3 浅层非熵适应; 净水即生命 (流形); 开源节流; module 梳妆流形
@@ -259,6 +270,8 @@ function mlyss(bb, chess, def) {
             t.mem.mlyssClone = true;
             t.mem.isClone = true; // content/tokens.js skips clones too (her redeploy must bring a real 流形, not adopt a clone)
             copyInto(battle, t, clone, 1, true);
+            // its born trigger holds it (mlyss_wtrman_summon[override]) for one trigger interval, then the switch_range cast
+            battle.addBuff(t, { key: MANIFOLD_BORN, duration: SPLIT_BORN_WAIT + MANIFOLD_REBORN, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true } });
             return;
           }
           endDown(t); // another 流形 of hers stands (a tactical re-summon): the fallen one does not come back
@@ -267,8 +280,9 @@ function mlyss(bb, chess, def) {
             return;
           }
           t.mem.mlyssHome = [t.tileR, t.tileC];
-          // born in mode Recharge: mlyss_wtrman_born_trigger casts mlyss_wtrman_switch at once (its effect c0 → c1; the
-          // engine's born time stands for the cast)
+          // born in mode Recharge: mlyss_wtrman_born_trigger casts mlyss_wtrman_switch at once (its effect c0 → c1), off the
+          // fight until its `_preDelay` ends (MANIFOLD_BORN)
+          battle.addBuff(t, { key: MANIFOLD_BORN, duration: MANIFOLD_REBORN, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true } });
           // `k` (2026-11-20): its Talents/1 START (T.1), the switch out of Recharge
           battle.fx('manifoldUp', { x: t.x, y: t.y, id: t.id, by: unit.id, mode: 'Default', born: 1, k: 'mlyss:reborn' });
           const sp = num(tokTal(t, 'sp').sp);
@@ -291,7 +305,7 @@ function mlyss(bb, chess, def) {
         // (alive false, removed false: Battle.isReservedTile keeps the tile), whether she stands or not, and comes back there
         // at full HP with its copy, its stolen ATK / DEF and its split count; expired / replaced ones do not return
         battle.on('death', ({ unit: t, reason }) => {
-          if (!mine(t) || t.mem.mlyssClone || reason !== 'killed' || !t.mem.mlyssHome || battle.finished) return;
+          if (!mine(t) || t.mem.mlyssClone || !TAC_EXITS.has(reason) || !t.mem.mlyssHome || battle.finished) return;
           t.removed = false;
           const seq = (t.mem.mlyssDownSeq ?? 0) + 1;
           t.mem.mlyssDownSeq = seq;

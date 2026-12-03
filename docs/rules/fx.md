@@ -4382,6 +4382,12 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
   - 쓰러짐·철수: `trshrb_t_1[dead_listener]`의 `token_mitm_trshrb_die_01`을 그 자리에. 공식 클라에서 확인: 프리팹 루트는 `RallyPoint`(`_retainedBuffsWhenDead`)이고, `RallyPoint.Withdraw`는 기본 범주(`m_category` 1)일 때 `FinishMe` 대신 체력을 0으로 놓는다. 그래서 철수(S1의 `Withdraw` 노드 포함)도 쓰러짐과 같이 `ON_BEFORE_TRY_SET_HP_ZERO`를 지나 잔해·이펙트가 난다. 공용 사망 이펙트는 안 난다(아래 `Trap` 소환물).
   - 복귀·배치: `trshrb_switch`의 `_castEffects` `token_mitm_trshrb_birth_01`을 클립과 함께 1초. 배치도 같은 능력이라 같은 이펙트와 소리를 낸다(키트 사건 `mitmReborn`). 복귀는 낙하를 안 그린다(`quiet`). 공용 배치 이펙트는 어느 쪽도 없다(아래 `Trap` 소환물).
   - 잔해: `trshrb_t_1[trash_born]`의 `token_mitm_trshrb_waste_01` 한 번.
+  - 같은 루트(`RallyPoint` `_category` 2)의 다른 오퍼레이터 소환물 (2026-12-04, 공식 클라에서 확인 — 토큰 프리팹·버프 템플릿): 뮤엘시스 유동체
+    `token_10030_mlyss_wtrman`과 비질 늑대 `token_10028_vigil_wolf`는 모드 0이 Recharge이고 `Passive`의 `[trigger][imme]`가 전환 능력(`_preDelay` 1초)을
+    곧바로 시전해 배치마다 처음 1초가 전투 밖이며, 철수는 체력 0 길이라 쓰러짐과 같은 `[listener]`(`ON_BEFORE_TRY_SET_HP_ZERO`)를 탄다. 유동체는 고쳤다
+    (rules/sim.md 「뮤엘시스 유동체의 쓰러짐」). 클로저 지휘 센터 `token_10066_closur_ourbase`는 `CommonAbilities`의 `closur_passive`가 태어날 때 바로
+    `SwitchRallyPointCategory` DEFAULT·`RallyPointReborn`을 해 처음부터 전투 안이고(시뮬과 같음), 철수는 S1~S3 모드의 `closur_ourbase_t_1[listener]`로
+    전술 포인트 형태가 된다(시뮬과 같음).
   - S1: `mitm_s_1`의 `mitm_skill_01_hit_01`을 터지는 전차 자리에. S2 버프 `token_mitm_trshrb_skill_buff_01`은 키트 버프 `mitm_s_2[to_token][attribute]`로 저절로 그려진다(`worn`).
 - **전자동 스타일러** (`token_10018_robrta_mach`, 번들 `robrta_token`): 층마다 자기 버프 `robrta_mach_t[count_1]`·`[count_2]`(`_passiveBuffs`, `token_robrta_buff_03`·`_04`). 피해는 `[count_2]`부터 없앤다. 대상에게 방어력 버프가 있는 동안 모드 Running(`robrta_mach_t[mode]`)이고 그때만 `robrta_mach[effect_1]`·`[effect_2]`(`token_robrta_buff_01`·`_02`). 마지막 층이 나가면 지키던 유닛에 `token_robrta_buff_end` 한 번.
 - **클릭 `cammou_buff_01_hit_02`·`cammou_buff_01_start_B`**: EN·CN 클라의 캐릭터 프리팹·버프 템플릿, EN의 스킬·투사체 프리팹 어디서도 가리키지 않아 그리지 않는다.

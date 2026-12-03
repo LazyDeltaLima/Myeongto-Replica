@@ -238,6 +238,8 @@ test('F5 rule 3: a body on the home of a summon that has expired goes back to it
     const yan = h.unit(3);
     assert.ok(sum.alive && sum.tileR === 10 && sum.tileC === 5, `the ${name} on its placed tile`);
     if (how === 'killed') {
+      // its first second is the Recharge switch cast (无敌: op-mlyss.js MANIFOLD_BORN)
+      assert.ok(h.runUntil(() => !sum.findBuff('mlyss_wtrman_state_1'), 2), 'out of Recharge');
       kill(b, sum);
       assert.ok(!sum.alive && !sum.removed, 'killed: the 流形 waits off the fight');
       assert.equal(b.isReservedTile(10, 5), true, 'its tile stays held while it waits');

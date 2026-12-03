@@ -275,6 +275,27 @@ test('#5 流形: a fallen 流形 waits on its tile and stands again after 25 + 1
   noErrors(h);
 });
 
+test('#5 流形: each deployment starts off the fight for its switch cast (Recharge, 1 s), and a withdrawal sends it to Recharge as a knock-out does (docs/rules/diy.md 缪尔赛思)', REAL, () => {
+  const h = makeBattle({
+    defs: { chess: { test_guard: guard() }, enemies: { enemy_dummy: dummy() } }, timeLimit: 120, autoFinish: false,
+    units: [{ chessId: 'chess_char_6_11_a', row: 12, col: 2, uid: 1 }, { chessId: 'test_guard', row: 12, col: 6, uid: 2 }, { kind: 'token', tokenId: MF, row: 9, col: 6, uid: 3, ownerUid: 1 }],
+    enemies: [{ key: 'enemy_dummy', pos: [9, 6] }],
+  });
+  h.step();
+  const t = standing(h)[0];
+  // root RallyPoint `_category` 2, mode 0 Recharge: Passive mlyss_wtrman_state_1 casts BornTrigger → mlyss_wtrman_switch (`_preDelay` 1)
+  assert.ok(t.findBuff('mlyss_wtrman_state_1'), 'in Recharge at its deployment');
+  for (const f of ['noBlock', 'untargetable', 'invulnerable', 'disarm']) assert.ok(t.s.flags[f], `${f} while the switch is cast`);
+  assert.ok(h.runUntil(() => !t.findBuff('mlyss_wtrman_state_1'), 1.5), 'out of Recharge after the switch');
+  assert.ok(!t.s.flags.noBlock && !t.s.flags.untargetable && !t.s.flags.invulnerable && !t.s.flags.disarm, 'a plain 流形');
+  // RallyPoint.Withdraw in its default category sets the HP to 0: mlyss_wtrman_t_1[listener], as a knock-out
+  h.b.retreat(t, { reason: 'retreat' });
+  assert.equal(t.alive, false);
+  assert.equal(t.removed, false, 'kept on its tile in Recharge (not gone for good)');
+  assert.ok(h.runUntil(() => t.alive, 30), 'back after its Recharge');
+  noErrors(h);
+});
+
 test('#5 流形 sounds: its fall plays mlyss_wtrman_t_1[fakedeath] once and no death sound, its switch cast out of Recharge its T.1 START (born and back), its rise no deploy sound', REAL, () => {
   // docs/rules/audio.md 「재능·소환물 능력 소리」 뮤엘시스의 유동체: a RallyPoint that falls without dying and comes back by
   // RallyPoint.RecoverHpLikeReborn (no Unit.OnBorn) — the sim's 'die' and its redeploy 'deploy' stay silent for it
