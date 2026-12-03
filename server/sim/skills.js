@@ -59,7 +59,8 @@
 //   land and makes that attack the skill's — a ReplacementSkill whose replaced attack the kit models itself, 华法琳 S1:
 //   the engine does not hold the cast for the next attack), castHolds (bool: a timed skill's 'state' cast holds the unit's
 //   attacks through its skill clip's action), durationAfterCast (bool: its `duration` starts as that action ends), endHolds (bool: that clip comes
-//   last in its sequence group, so its action holds the attacks from the end of the skill's `duration`; a number: those seconds), onStart(ctx), onEnd(ctx), onHit(ctx), onAttack(ctx), onTick(ctx),
+//   last in its sequence group, so its action holds the attacks from the end of the skill's `duration`; a number: those seconds;
+//   a function(ctx) → { action, scale? }: those seconds, its closing clips played at 1/scale — 歌蕾蒂娅 S3's FinalAttack), onStart(ctx), onEnd(ctx), onHit(ctx), onAttack(ctx), onTick(ctx),
 //   onStrike(ctx) / onCastEnd(ctx) (a `castHolds` skill: its skill clip's OnAttack frame and that clip's end; a stun before them loses them, calling onCastCut(ctx) instead; no client cast known: at once;
 //   an instant / charge skill's onStrike: the same frame of its 'state' cast, onStart then being what comes as the cast starts, as picking targets for `_selectTargetTiming` 0: skill.castPick),
 //   castCarriesOn (bool: its sequence group does not interrupt the clip's ability, `_alsoInterruptCurrentSubAbility` 0: a stun loses no stage, the OnAttack frame is then the clip's end),
@@ -1274,12 +1275,18 @@ export class SkillRuntime {
     this._removeMods();
     // the rest of a sequence group after the skill's time: the unit stays in the Skill state of its CastSkill (锏 S3's EndAttack,
     // 歌蕾蒂娅 S3's closing FinalAttack)
+    // (a kit's function gives that action and the `scale` its closing clips play at — the 'skill' off event's 4th field)
     const hold = this.spec.endHolds;
-    if (hold && reason === 'duration' && u.alive && this.cast?.mode === 'state' && this.cast.dur > 0) this._enterSkillState(typeof hold === 'number' ? { action: hold } : this.castTiming());
+    let endScale = 1;
+    if (hold && reason === 'duration' && u.alive && this.cast?.mode === 'state' && this.cast.dur > 0) {
+      const t = typeof hold === 'function' ? this._call('endHolds') : typeof hold === 'number' ? { action: hold } : this.castTiming();
+      if (t?.scale > 0 && t.scale < 1) endScale = Math.round(t.scale * 1e4) / 1e4;
+      if (t?.action > 0) this._enterSkillState(t);
+    }
     if (b._hooks.skillEnd) b.emit('skillEnd', { unit: u, skill: this, reason });
     // (an instant cast with its effect still to come: the view's skill stays on until then — the impact of its hit is the skill's; _instantStrike)
     if (reason === 'instant' && this.spec.onStrike && this.cast?.mode === 'state' && this.cast.dur > 0) this._offPending = true;
-    else if (this.kind !== 'passive') b._ev(['skill', u.id, 0]);
+    else if (this.kind !== 'passive') b._ev(endScale < 1 ? ['skill', u.id, 0, endScale] : ['skill', u.id, 0]);
   }
 
   /** The attack override to use for the next attack, or null. */

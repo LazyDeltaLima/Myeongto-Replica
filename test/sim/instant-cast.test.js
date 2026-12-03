@@ -413,6 +413,64 @@ for (const { name, chessId, skillIndex, hold, after, pos = [9, 6] } of TIMED_HOL
   });
 }
 
+// The closing FinalAttack's channel fits Skill_3_Begin + Skill_3_End (0.633 + 1.167 s) into her attack time (`_timeMode` 0,
+// ThreePartChannelingAnimation.UpdatePlaybackSpeed): k = min(1, attack time ÷ 1.8); the 捕网 on the begin clip's OnAttack (0.367 k),
+// its life 1.3 s, then the end clip (1.167 k) or max(attack time − time so far, 1 s), whichever first — on the real match path
+// (docs/rules/sim.md 「글래디아 S3 끝 FinalAttack」)
+for (const [aspd, k, action] of [[0, 1, 2.667], [80, 1 / 1.8, 0.367 / 1.8 + 1.3 + 1.167 / 1.8], [-50, 1, 0.367 + 1.3 + 1.167]]) {
+  test(`歌蕾蒂娅 S3: the closing FinalAttack at attack speed ${aspd >= 0 ? '+' : ''}${aspd} holds ${action.toFixed(3)} s, its clips at ${k.toFixed(3)}`, async () => {
+    const { makeMatch, give } = await import('../match/harness.js');
+    const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
+    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
+    h.toPrep(1);
+    h.setStage('act2autochess_m04');
+    const m = h.m, ps = h.ps('p_0');
+    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    const p = give(m, ps, 'chess_char_4_12_a', 'hand');
+    assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 9, col: 4 }, dir: 'RIGHT' }).ok, 'on the board');
+    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
+    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    /** @type {unknown[][]} */
+    const evs = [];
+    const ev = b._ev.bind(b);
+    b._ev = (e) => { evs.push(e); return ev(e); };
+    b.start();
+    const u = b.allyUnits.find((x) => x.kind === 'op' && x.def.charId === 'char_474_glady');
+    assert.ok(u, '歌蕾蒂娅 on the field');
+    if (aspd) b.addBuff(u, { key: 'test:aspd', duration: Infinity, mods: { aspd } });
+    let tries = 0;
+    while (!(u.skill.id === 'skchr_glady_3' && u.skill.active) && tries++ < Math.round(60 / b.dt)) {
+      b.step();
+      if (u.skill.id === 'skchr_glady_3' && !u.skill.active && b.enemiesInKeys(u.rangeKeys, u, u.profile).length) u.skill.activate('test', { free: true });
+    }
+    assert.ok(u.skill.active, 'her S3 runs');
+    close(u.s.interval, 1.8 * 100 / (100 + aspd), 1e-6, 'her attack time');
+    let t1 = b.time;
+    while (u.skill.active) { t1 = b.time; b.step(); }   // (the tick that ends it runs at t1)
+    close(/** @type {number} */ (u.skillStateUntil) - t1, action, 1e-6, 'the Skill state of FinalAttack');
+    const off = evs.filter((e) => e[0] === 'skill' && e[1] === u.id && e[2] === 0).at(-1);
+    assert.ok(off, "the 'skill' off event");
+    if (k < 1) close(/** @type {number} */ (off[3]), k, 1e-4, "the off event's clip scale");
+    else assert.equal(off.length, 3, 'no scale at 1');
+    evs.length = 0;
+    const until = t1 + action + 1;
+    let swing = null, net = null;
+    while (b.time < until) {
+      b.step();
+      for (const e of evs.splice(0)) {
+        if (e[0] === 'swing' && e[1] === u.id && swing == null) swing = b.time - t1;
+        if (e[0] === 'fx' && e[1] === 'pull' && net == null) net = b.time - t1;
+      }
+    }
+    assert.ok(swing == null || swing >= action - 2 * b.dt, `no attack before the hold ends: ${swing}`);
+    // (seen after the tick that throws it: the first tick at or past the OnAttack frame)
+    assert.ok(net != null && net - b.dt >= 0.367 * k - 1e-6 && net - b.dt < 0.367 * k + b.dt + 1e-6, `the 捕网 on the begin clip's OnAttack: ${net}`);
+    assert.equal(b.errors.length, 0, JSON.stringify(b.errors[0]));
+  });
+}
+
 test('锏 S3: no attack through Skill_3_End after her slashes, 1.567 s from the end of the skill', () => {
   const dummy = enemyRec({ key: 'e_d', hp: 1e9, atk: 0, speed: 0, mass: 0, def: 0, res: 0 });
   const h = makeBattle({ defs: { enemies: { e_d: dummy } }, timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 }, captureNoisy: true,

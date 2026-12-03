@@ -1143,11 +1143,13 @@ export class SpineActor {
   /**
    * Skill active flag changed. `variant` (on): the cast's clip variant — the sim's 'skill' event 4th field, anims skill
    * `variants` (tools/assets/anim-overrides.mjs SKILL_VARIANTS: 灵知's charged S2 Skill_3, 缄默德克萨斯's S3 recast Start_3_2) —
-   * kept until the next cast.
-   * @param {boolean | number | null | undefined} on @param {string | null} [variant]
+   * kept until the next cast. `endScale` (off): the sim's 'skill' off event's 4th field — the closing channel's begin / end
+   * clips fit into the unit's attack time at this scale (server/sim/skills.js `endHolds`: 歌蕾蒂娅 S3's FinalAttack, _skillEnd).
+   * @param {boolean | number | null | undefined} on @param {string | null} [variant] @param {number} [endScale]
    */
-  setSkill(on, variant = null) {
+  setSkill(on, variant = null, endScale = 1) {
     on = !!on;
+    if (!on) this.endScale = endScale > 0 && endScale < 1 ? endScale : 1;
     if (on && this.skillOn && variant && variant !== this.skillVariant && !this.dead) {
       // the 'skill' event's variant after the snapshot flag already turned the skill on (render/units.js sync): its clips
       this.skillVariant = variant;
@@ -1259,7 +1261,8 @@ export class SpineActor {
    * Close the skill on its End clip — or its clips one after another (an array: 歌蕾蒂娅 S3's closing FinalAttack
    * Skill_3_Begin → _Loop → _End) — in mode skillEnd; false when it has none. A row whose channel waits for its projectile
    * (anims skill `endProj`, tools/assets/anim-keys.mjs; docs/rules/render.md 「스킬 끝 채널의 루프」) loops its middle clip
-   * from the begin clip's end until `endProj` s after the begin clip's OnAttack frame — not for the loop clip's length.
+   * from the begin clip's end until `endProj` s after the begin clip's OnAttack frame — not for the loop clip's length; its
+   * begin and end clips play at 1/`endScale` (the sim's scale, setSkill: the channel's UpdatePlaybackSpeed), the loop at 1.
    * @param {SpineRole} sk
    */
   _skillEnd(sk) {
@@ -1268,13 +1271,19 @@ export class SpineActor {
     if (!clips.length) return false;
     const durs = clips.map((n) => this.dur(n));
     const loops = clips.map(() => false);
+    const ts = clips.map(() => 1);
     if (!down && /** @type {number} */ (sk.endProj) > 0 && clips.length === 3) {
-      durs[1] = Math.max(0, this._hitTime(clips[0], durs[0]) + /** @type {number} */ (sk.endProj) - durs[0]);
+      const k = /** @type {number} */ (this.endScale) > 0 && /** @type {number} */ (this.endScale) < 1 ? /** @type {number} */ (this.endScale) : 1;
+      const hit = this._hitTime(clips[0], durs[0]) * k;
+      durs[0] *= k;
+      durs[2] *= k;
+      ts[0] = ts[2] = 1 / k;
+      durs[1] = Math.max(0, hit + /** @type {number} */ (sk.endProj) - durs[0]);
       loops[1] = true;
     }
     this.mode = 'skillEnd';
-    this._play(clips[0], false, { mix: 0.08 });
-    const rest = clips.map((n, i) => ({ n, d: durs[i], loop: loops[i] })).slice(1).filter((c) => c.d > 0);
+    this._play(clips[0], false, { mix: 0.08, timeScale: ts[0] });
+    const rest = clips.map((n, i) => ({ n, d: durs[i], loop: loops[i], ts: ts[i] })).slice(1).filter((c) => c.d > 0);
     this.endNext = rest;
     this.endRow = clips.length > 1;
     this.endNextAt = this.clock + durs[0];
@@ -1542,8 +1551,8 @@ export class SpineActor {
         break;
       case 'skillEnd':
         if (this.endNext?.length && this.clock >= /** @type {number} */ (this.endNextAt) && this.clock < /** @type {number} */ (this.skillEndUntil)) {
-          const next = /** @type {{ n: string, d: number, loop: boolean }} */ (this.endNext.shift());
-          this._play(next.n, next.loop, { mix: 0.05 });
+          const next = /** @type {{ n: string, d: number, loop: boolean, ts: number }} */ (this.endNext.shift());
+          this._play(next.n, next.loop, { mix: 0.05, timeScale: next.ts });
           /** @type {number} */ (this.endNextAt) += next.d;
         }
         if (this.clock >= /** @type {number} */ (this.skillEndUntil)) { this.mode = 'base'; this._play(this._baseName(), true); }

@@ -2143,10 +2143,14 @@ export class UnitView {
 
   onHit() { this.flash = 1; }
 
-  /** The skill turned on / off (`variant`: the cast's clip variant, the sim's 'skill' event 4th field — anims skill `variants`). @param {boolean} on @param {string | null} [variant] */
-  setSkill(on, variant = null) {
+  /**
+   * The skill turned on / off (`variant`: the cast's clip variant, the sim's 'skill' event 4th field — anims skill `variants`;
+   * `endScale`: an off event's 4th field, the closing channel's clip scale — SpineActor.setSkill).
+   * @param {boolean} on @param {string | null} [variant] @param {number} [endScale]
+   */
+  setSkill(on, variant = null, endScale = 1) {
     if (on) this.statuses.add('skill'); else this.statuses.delete('skill');
-    if (this.actor) this.actor.setSkill(on, variant);
+    if (this.actor) this.actor.setSkill(on, variant, endScale);
     if (!on && this._faceFront) { this._faceFront = false; this._syncModel(); }
     // a skill's sub-mode (FORMS `endsWithSkill`) ends with it — its End clip was chosen in that mode just above
     if (!on && this._formSpec()?.endsWithSkill) {

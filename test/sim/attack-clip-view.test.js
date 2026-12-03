@@ -37,6 +37,7 @@ function actor(charId, i, e = chars[charId].spine.front) {
 }
 
 const run = (a, s) => { for (let t = 0; t < s; t += 1 / 60) a.update(1 / 60); };
+const close = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≈ ${b}`);
 
 /** Whether the sim's unit is still in skill `i` when it attacks: an instant skill is over in its own tick (skills.js activate). */
 function attacksInSkill(charId, i) {
@@ -342,6 +343,20 @@ test('歌蕾蒂娅 S3: the closing clips play through the sim\'s hold and the fi
   run(g, 0.967);
   assert.ok(g.swing(0.5), 'the attack after the hold (2.667 s) shows');
   assert.equal(g.current, 'Attack');
+
+  // her attack speed up (the sim's 'skill' off carries the channel's scale k, server/sim/skills.js endHolds): Skill_3_Begin
+  // and Skill_3_End at 1/k, the loop at 1 until 0.367 k + 1.3 s
+  const f = actor('char_474_glady', 2);
+  f.setSkill(true);
+  run(f, 3);
+  f.setSkill(false, null, 0.5);
+  assert.equal(f.current, 'Skill_3_Begin');
+  close(/** @type {any} */ (f).spine.state.tracks[0].timeScale, 2, 1e-9, 'the begin clip at 1/k');
+  run(f, 0.35);
+  assert.equal(f.current, 'Skill_3_Loop', 'the loop from 0.317 s');
+  run(f, 1.2);
+  assert.equal(f.current, 'Skill_3_End', 'the End clip from 1.483 s');
+  close(/** @type {any} */ (f).spine.state.tracks[0].timeScale, 2, 1e-9, 'the end clip at 1/k');
 
   const k = actor('char_4116_blkkgt', 2);
   k.setSkill(true);
