@@ -264,7 +264,8 @@ export default {
           c.prevented = true;
           unit.mem.slent2Grave = false;
           battle.addBuff(a, { key: GRAVE_KEY, duration: graveDur, flags: { undying: true }, source: unit, visible: true, tags: ['skill'] });
-          battle.fx('undying', { x: a.x, y: a.y, id: a.id, src: unit.id, duration: graveDur });   // `src`: her bundle's look (render/fx/kitofficial.js)
+          // `src`: her bundle's look (render/fx/kitofficial.js); `k`: the buff's audioSignal slent2_shallow_grave_audio
+          battle.fx('undying', { x: a.x, y: a.y, id: a.id, src: unit.id, duration: graveDur, k: 'slent2:grave' });
         }, { owner: unit, priority: PRIO_GRAVE });
         // the 不死 window, held whoever opened it (one battle-wide hook, like 坚固维式重锤's running windows)
         once(battle, 'slent2:grave', () => {

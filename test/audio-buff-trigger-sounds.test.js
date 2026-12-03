@@ -12,11 +12,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  AudioManager, kitHitKey, kitEachKey, cetsyrMoteReadyKey, motesBack, strikeAfterKey, mlyssS3Range,
+  AudioManager, kitHitKey, kitEachKey, kitEachCount, strikeAfterKey, mlyssS3Range,
 } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 import { makeBattle, enemyRec } from './helpers/battleHarness.js';
+import { sweepBattle } from './helpers/audio-sweep.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OFFICIAL = path.join(ROOT, '.cache', 'gamedata', 'excel', 'audio_data.json');
@@ -58,15 +59,11 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
     }
   });
 
-  test('魔王\'s 微尘: the running skill\'s projectile, a return only within one cap and look', () => {
-    const u = (o) => ({ def: CETSYR, ...o });
-    assert.equal(cetsyrMoteReadyKey(u({ skillOn: false, skillIndex: 2 })), 'cetsyr:ready');
-    assert.equal(cetsyrMoteReadyKey(u({ skillOn: true, skillIndex: 1 })), 'cetsyr:ready2');
-    assert.equal(cetsyrMoteReadyKey(u({ skillOn: true, skillIndex: 2 })), null, 'S3\'s never leave');
-    assert.equal(cetsyrMoteReadyKey({ def: 'char_x' }), null);
-    const me = u({});
-    const seq = [[3, 3, 0], [1, 3, 0], [2, 3, 0], [3, 3, 0], [6, 6, 2], [4, 6, 2], [6, 6, 2], [3, 3, 0]].map(([n, cap, sk]) => motesBack(me, { n, cap, sk }));
-    assert.deepEqual(seq, [0, 0, 1, 1, 0, 0, 2, 0]);
+  test('魔王\'s 微尘 back in her orbit: the kit\'s `kn`, `kc` times (its `n` is how many orbit her)', () => {
+    assert.equal(kitEachKey({ id: 3, n: 3, cap: 3, sk: 0, kn: 'cetsyr:ready', kc: 2 }), 'cetsyr:ready');
+    assert.equal(kitEachCount({ id: 3, n: 3, cap: 3, sk: 0, kn: 'cetsyr:ready', kc: 2 }), 2, '`kc` before `n`');
+    assert.equal(kitEachKey({ id: 3, n: 3, cap: 3, sk: 0, kn: 'cetsyr:ready', kc: 0 }), null, 'none came back');
+    assert.equal(kitEachCount({ id: 1, n: 4, kn: 'philae:aoehit' }), 4, 'else its `n`');
     const hero = { def: CETSYR, skillOn: false };
     assert.equal(kitHitKey('mote', { id: 5, src: 1 }, (id) => (id === 1 ? hero : { def: 'char_y' })), null, 'a mote reaching a unit: the kit\'s `k`');
   });
@@ -101,13 +98,31 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
     assert.deepEqual(heard([['fx', 'wake', 0, 0, { id: 20, scale: 1, to: [21], kn: 'titi:spread', n: 1 }]]).filter((f) => f.startsWith('p_imp_sdycrtlslnk')).length, 1);
     assert.deepEqual(heard([['fx', 'kitHit', 0, 0, { id: 2, k: 'titi:t1', n: 3 }]]).filter((f) => f.startsWith('p_imp_sdycrtlsp')).length, 2);
     assert.deepEqual(heard([['fx', 'kitHit', 0, 0, { id: 2, k: 'titi:spread', n: 1 }]]), ['p_imp_sdycrtlslnk.mp3'], 'a sleeping enemy killed');
-    heard([['fx', 'motes', 0, 0, { id: 3, n: 1, cap: 3, sk: 0 }]]);
-    assert.deepEqual(heard([['fx', 'motes', 0, 0, { id: 3, n: 3, cap: 3, sk: 0 }]]), ['p_atk_tpartclhelbrn.mp3', 'p_atk_tpartclhelbrn.mp3']);
-    a.handleBattleEvents([['deploy', 3]]);
-    assert.ok(!heard([['fx', 'motes', 0, 0, { id: 3, n: 3, cap: 3, sk: 0 }]]).includes('p_atk_tpartclhelbrn.mp3'), 'a new deployment');
+    assert.deepEqual(heard([['fx', 'motes', 0, 0, { id: 3, n: 3, cap: 3, sk: 0, kn: 'cetsyr:ready', kc: 2 }]]), ['p_atk_tpartclhelbrn.mp3', 'p_atk_tpartclhelbrn.mp3']);
+    assert.deepEqual(heard([['fx', 'motes', 0, 0, { id: 3, n: 3, cap: 3, sk: 0 }]]), [], 'none came back: the `n` that orbit her is no count of sounds');
     assert.ok(heard([['atk', 4, 20, 'ranged']]).some((f) => f.startsWith('p_atk_lmwlcrstrd') && f.includes('@')), 'later, its buff\'s end');
     a.handleBattleEvents([['fx', 'copy', 0, 0, { id: 7, src: 3, mode: 'Range', by: 6 }]]);
     assert.ok(heard([['skill', 6, 1]]).includes('p_skill_wtrlimesplit.mp3'));
+  });
+
+  // (2026-12-03) the kit counts the returns: since its last 'motes' of the same cap and look (a new deployment starts over —
+  // op-cetsyr.js announce), the running skill's projectile (S2 ready2, the talent's otherwise; S3's never leave)
+  test('a battle: 魔王\'s \'motes\' carry `kn` / `kc` exactly when some came back, the key of the running skill', () => {
+    const { h, u } = sweepBattle({ label: 'cetsyr', unit: { uid: 1, chessId: 'chess_char_4_25_a', row: 10, col: 4, skillIndex: 1 },
+      extra: [{ uid: 2, chessId: 'chess_char_4_17_a', row: 10, col: 5 }] }, manifest());
+    h.run(20);
+    assert.ok(u.skill.activate('test', { free: true }), 'S2');
+    h.run(20);
+    const mo = h.eventsOf('fx').filter((x) => x[1] === 'motes' && x[4]?.id === u.id).map((x) => x[4]);
+    let prev = null, back = 0;
+    for (const o of mo) {
+      const n = prev && prev.cap === o.cap && prev.sk === o.sk && o.n > prev.n ? o.n - prev.n : 0;
+      assert.equal(o.kc ?? 0, n, JSON.stringify(o));
+      assert.equal(o.kn, n ? (o.sk === 2 ? 'cetsyr:ready2' : 'cetsyr:ready') : undefined, JSON.stringify(o));
+      back += n;
+      prev = o;
+    }
+    assert.ok(back > 0 && mo.some((o) => o.sk === 2), `returns seen (${back}), S2 ran`);
   });
 
   test('a battle: 缇缇 T1 ticks once a second over the sleeping enemies (one kitHit, `n` of them)', () => {

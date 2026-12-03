@@ -219,16 +219,18 @@ function chargeGraf(battle, mcn, t, b3) {
   t.mem.charging = true;
   // (`src`: her plan draws it — mcnist_s_3_projectile_real picks the projectile by the token's deploy direction and side;
   // `left`: its left / right facing (CheckFaceLOrR) — turned to the target its swing took, else its deploy facing, as the
-  // view turns it (ai.js swing / castFace → render turnToward). A display field: up / down facing right flies a projectile
-  // with no sound banks (public/js/audio.js mcnistChargeSounds))
+  // view turns it (ai.js swing / castFace → render turnToward). Up / down facing right flies _up_right / _down_right, which
+  // have no sound banks (zh_CN audio_data): no BORN as it flies, no REACH as it lands (`k`, docs/rules/audio.md 「키트가 사건에
+  // 싣는 소리 키」)
   const ft = t.faced && t.faceTgt && t.faceTgt.alive ? t.faceTgt : null;
   const left = ft && ft.x !== t.x ? ft.x < t.x : t.dir === 'LEFT';
-  battle.fx('charge', { x: t.x, y: t.y, id: t.id, src: mcn.id, dir: t.dir, tx: stop[1], ty: stop[0], left: left ? 1 : 0 });
+  const banks = !((t.dir === 'UP' || t.dir === 'DOWN') && !left);
+  battle.fx('charge', { x: t.x, y: t.y, id: t.id, src: mcn.id, dir: t.dir, tx: stop[1], ty: stop[0], left: left ? 1 : 0, ...(banks ? { k: 'mcnist:s3born' } : null) });
   battle.retreat(t, { reason: 'expired', permanent: true });
   t.mem.charging = false;
   const atk = mcn.s.atk, scale = num(b3.atk_scale, 3), radius = num(b3.projectile_range, 1.5);
   battle.after(CHARGE_DELAY + dist / CHARGE_SPEED, () => {
-    battle.fx('aoe', { x: stop[1], y: stop[0], radius, id: mcn.id, skill: 'mcnist:charge' });
+    battle.fx('aoe', { x: stop[1], y: stop[0], radius, id: mcn.id, skill: 'mcnist:charge', ...(banks ? { k: 'mcnist:s3reach' } : null) });
     for (const e of battle.foesInColliderRadius(stop[1], stop[0], radius)) {
       if (e.alive) battle.dealDamage(mcn, e, { amount: atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'mcnist:charge'] });
     }
@@ -245,7 +247,9 @@ function chargeGraf(battle, mcn, t, b3) {
 
 /** S3's cross: every selectable enemy on the x-6 around (r, c) takes `atk` × scale arts, X6_DELAY s after the throw. @param {Battle} battle @param {Unit} unit @param {number} r @param {number} c @param {number} atk @param {number} scale */
 function throwCross(battle, unit, r, c, atk, scale) {
-  battle.fx('aoe', { x: c, y: r, radius: 2, id: unit.id, skill: 'mcnist:cross', tiles: X6.map(([dr, dc]) => [r + dr, c + dc]) });
+  // `k`: mcnist_skill_attack_hit as the cross lands [ASSUMED·CN: no client node found carrying the signal — sounded once, as
+  // it lands]
+  battle.fx('aoe', { x: c, y: r, radius: 2, id: unit.id, skill: 'mcnist:cross', tiles: X6.map(([dr, dc]) => [r + dr, c + dc]), k: [['mcnist:s3hit', X6_DELAY]] });
   battle.after(X6_DELAY, () => {
     const keys = X6.map(([dr, dc]) => (r + dr) * COLS + (c + dc)).filter((k) => k >= 0);
     for (const e of battle.enemiesInKeys(keys, unit, { canHitFly: true })) {
@@ -362,8 +366,9 @@ export default {
           if (!holds(h) || !h.mem.mcnistBroken) return;
           h.mem.mcnistBroken = false;
           // mcnist_s_2_shield ON_TAKE_DAMAGE as it breaks: mcnist_skill_02_buff_01_end while S2 runs (CheckContainsBuff
-          // mcnist_s_2), else _end_02 (render/fx/kitofficial.js shieldBreak)
-          battle.fx('shieldBreak', { x: h.x, y: h.y, id: h.id, src: unit.id, on: skillOn(unit, S2) ? 1 : 0 });
+          // mcnist_s_2), else _end_02 (render/fx/kitofficial.js shieldBreak); the burst branch's PlayAudio mcnist_s_2_shield
+          // (`k` — the other branch has none)
+          battle.fx('shieldBreak', { x: h.x, y: h.y, id: h.id, src: unit.id, on: skillOn(unit, S2) ? 1 : 0, ...(skillOn(unit, S2) ? { k: 'mcnist:s2shield' } : null) });
           const sk = unit.skill;
           if (!skillOn(unit, S2) || !h.alive) return;
           h.mem.mcnistLock = true;

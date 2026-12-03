@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, makotoSounds } from '../public/js/audio.js';
+import { AudioManager } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { heldModeSets, loadCharAudio, loadCharModes } from '../tools/assets/skill-mode-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
@@ -74,37 +74,28 @@ describe('结城理 sounds: manifest and moments', () => {
     assert.deepEqual(m[2].orpheus, { cues: [] });
   });
 
-  test('the switch moments (pure)', () => {
-    const su = (skillIndex) => ({ def: C, skillIndex });
-    assert.deepEqual(makotoSounds('substitute', { id: 1, form: 'doll' }, su(0)), [['makoto:s1gun', 1]], 'S1 俄耳甫斯: its gun, no range sound');
-    assert.deepEqual(makotoSounds('substitute', { id: 1, form: 'doll' }, su(1)), [['makoto:s2gun', 1], ['makoto:s2range', 1.99]]);
-    assert.deepEqual(makotoSounds('substitute', { id: 1, form: 'doll' }, su(2)), [['makoto:s3gun', 1], ['makoto:s3range1', 1.99]]);
-    assert.deepEqual(makotoSounds('persona', { id: 1, form: 'orpheus' }, su(2)), [['makoto:s3orpheus', 0.5], ['makoto:s3range2', 1.49]]);
-    assert.deepEqual(makotoSounds('swap', { id: 1, form: null }, su(1)), [['makoto:allout', null], ['makoto:alloutFlash', null], ['makoto:alloutHit', 0.45]]);
-    assert.deepEqual(makotoSounds('dollEnd', { id: 1, form: null }, su(1)), [], 'knocked out as the <替身>: no 总攻击');
-    assert.deepEqual(makotoSounds('kitHit', { id: 1, tgt: 2, k: 'makoto:heal' }, su(2)), [['makoto:s3heal', 0.5]]);
-    assert.deepEqual(makotoSounds('substitute', { id: 1, form: 'doll' }, { def: 'char_1023_ghost2', skillIndex: 1 }), [], 'another 傀儡师');
-  });
-
+  // (the switches' keys and delays are the kit's `k` — op-makoto.js SWITCH_SOUNDS / ORPHEUS_SOUNDS / ALLOUT_SOUNDS; `kcut`: what is
+  // still due ends with his next form switch or his death — docs/rules/audio.md 「키트가 사건에 싣는 소리 키」; the battles below hear them)
+  const SUB2 = { id: 1, form: 'doll', dur: 22, k: [['makoto:s2gun', 1], ['makoto:s2range', 1.99]], kcut: 1 };
   test('the audio manager: the form picks the persona\'s attack signals, the <本体> its own; a knock-out cancels what is still due', { skip: NO_DATA }, () => {
     const a = manager();
     a.handleBattleEvents([['spawn', { id: 1, side: 'ally', kind: 'char', defId: C, spine: C, skillIndex: 1 }], ['spawn', { id: 9, side: 'enemy', kind: 'enemy', defId: 'x', spine: 'x' }]]);
     a.handleBattleEvents([['atk', 1, 9, 'none'], ['dmg', 9, 100, 'phys', 0, 1]]);
     assert.deepEqual(a.played.map((r) => r.f), BODY, 'the <本体>');
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'substitute', 0, 0, { id: 1, form: 'doll', dur: 22 }]]);
+    a.handleBattleEvents([['fx', 'substitute', 0, 0, SUB2]]);
     assert.deepEqual(live(a).map((r) => [r.bank, r.delay]), [['kit:makoto:s2gun', 1], ['kit:makoto:s2range', 1.99]]);
     a.played.length = 0;
     a.handleBattleEvents([['atk', 1, 9, 'none'], ['dmg', 9, 100, 'arts', 0, 1]]);
     assert.deepEqual(a.played.map((r) => r.f), ['p_atk_pskptldr_h.mp3', 'p_imp_pskptldr_h.mp3'], 'S2 塔纳托斯: attack.2');
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'swap', 0, 0, { id: 1, form: null }]]);
+    a.handleBattleEvents([['fx', 'swap', 0, 0, { id: 1, form: null, k: ['makoto:allout', 'makoto:alloutFlash', ['makoto:alloutHit', 0.45]], kcut: 1 }]]);
     assert.deepEqual(live(a).map((r) => [r.bank, r.delay]), [['kit:makoto:allout', null], ['kit:makoto:alloutFlash', null], ['kit:makoto:alloutHit', 0.45]]);
     a.played.length = 0;
     a.handleBattleEvents([['atk', 1, 9, 'none'], ['dmg', 9, 100, 'phys', 0, 1]]);
     assert.deepEqual(a.played.map((r) => r.f), BODY, 'the <本体> again');
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'substitute', 0, 0, { id: 1, form: 'doll', dur: 22 }], ['die', 1, 'killed']]);
+    a.handleBattleEvents([['fx', 'substitute', 0, 0, SUB2], ['die', 1, 'killed']]);
     assert.ok(a.played.filter((r) => r.bank?.startsWith('kit:makoto:')).every((r) => r.cancelled), 'gun and range never sound after the knock-out');
   });
 });

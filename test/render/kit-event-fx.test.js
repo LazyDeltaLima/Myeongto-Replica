@@ -406,7 +406,8 @@ test('the kits send what the rules read', () => {
   assert.match(src('op-mudrok.js'), /battle\.fx\('stacks', \{ x: unit\.x, y: unit\.y, id: unit\.id, buff: 'mudrok:layers', n, /);
   assert.match(src('op-billro.js'), /battle\.fx\('charges', \{ x: unit\.x, y: unit\.y, id: unit\.id, n, /);
   assert.match(src('op-billro.js'), /battle\.fx\('stacks', \{ x: e\.x, y: e\.y, id: e\.id, src: unit\.id, buff: BILLRO_MARK, n: m\.stacks \}\)/);
-  for (const f of ['op-cetsyr.js']) assert.match(src(f), /battle\.fx\('motes', \{ x: unit\.x, y: unit\.y, id: unit\.id, n, cap(: cnt)?, sk, r(: orbit)?, spd(: [^}]+)? \}\)/, f);
+  // (its returns' sound: `kn` / `kc`, docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
+  for (const f of ['op-cetsyr.js']) assert.match(src(f), /battle\.fx\('motes', \{ x: unit\.x, y: unit\.y, id: unit\.id, n, cap(: cnt)?, sk, r(: orbit)?, spd(: [^}]+)?(, \.\.\.\(back [^?]+\? \{ kn: .+?, kc: back \} : null\))? \}\)/, f);
   assert.match(src('op-billro.js'), /battle\.fx\('shell', \{[^}]*charged: /);
   assert.match(src('op-billro.js'), /battle\.fx\('devour', \{[^}]*charged: /);
   assert.match(src('op-titi.js'), /battle\.fx\('wake', \{[^}]*, to, k: 'titi:awake', kn: 'titi:spread' \}\);\n\s*sleepOthers\(e, to\);\n\s*if \(to\.length\) ex\.n = to\.length;/);

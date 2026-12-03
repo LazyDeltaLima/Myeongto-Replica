@@ -315,6 +315,7 @@ test('S3 无畏者协议 (60 s, at most 2 casts per battle): ATK +20 % / +30 %; 
     h.step();
     const shown = h.events.filter((ev) => ev[0] === 'fx' && ev[1] === 'undying' && ev[4]?.id === a.id).at(-1)?.[4];
     assert.deepEqual([shown?.src, shown?.duration], [u.id, sk.bb.grave_duration], 'the look: on the ally, from her (slent2_shallow_grave)');
+    assert.equal(shown?.k, 'slent2:grave', 'its sound: the buff\'s audioSignal (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)');
     h.b.retreat(u);   // the 不死 outlasts her
     h.run(sk.bb.grave_duration - 0.5);
     h.b.dealDamage(e, a, { amount: 1e6, type: 'true' });

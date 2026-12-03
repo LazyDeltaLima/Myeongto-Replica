@@ -134,15 +134,20 @@ export default withDefaults({
           };
           // the motes there now, for the client's orbiting projectiles (render/fx/kitofficial.js 'motes': projectile_chr_cetsyr_talent
           // `_mainEffect`, S2 / S3 their own): count `n` of cap `cap`, skill look `sk` (2 / 3, 0 the talent's), orbit radius `r` and
-          // speed `spd` (°/s) of the blackboards
+          // speed `spd` (°/s) of the blackboards. The ones back since the last 'motes' of the same cap and look sound their
+          // projectile's cooldown_ready (CoolDownAfterHitBehaviour's ON_CUSTOM_TRIGGER <projectile>_cooldown_ready): `kn`, `kc`
+          // times — the running skill's projectile, _s1 / _s2 under S1 / S2, else the talent's; S3's never leave and have no
+          // such bank (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
           const announce = () => {
             const sk = skillActive(unit) ? (S2 ? 2 : S3 ? 3 : 0) : 0;
             const cap = unit.mem.motes.length, n = sk === 3 ? cap : unit.mem.motes.filter((/** @type {number} */ t) => t <= battle.time + 1e-9).length;
-            const key = `${n}/${cap}/${sk}`;
-            if (key === unit.mem.motesShown) return;
-            unit.mem.motesShown = key;
+            const prev = unit.mem.motesShown;
+            if (prev && prev.n === n && prev.cap === cap && prev.sk === sk) return;
+            unit.mem.motesShown = { n, cap, sk };
             const r = sk === 2 ? num(bb.outside_radius, 2) : num(t0.range_radius, 1.15), spd = sk === 2 ? num(bb.dynamic_spd, 0.9) : num(t0.dynamic_spd, 30);
-            battle.fx('motes', { x: unit.x, y: unit.y, id: unit.id, n, cap, sk, r, spd });
+            const back = prev && prev.cap === cap && prev.sk === sk && n > prev.n ? n - prev.n : 0;
+            const s = skillActive(unit) ? (S1 ? 1 : S2 ? 2 : S3 ? 3 : 0) : 0;
+            battle.fx('motes', { x: unit.x, y: unit.y, id: unit.id, n, cap, sk, r, spd, ...(back && s !== 3 ? { kn: `cetsyr:ready${s || ''}`, kc: back } : null) });
           };
           // `k` of a mote reaching an operator (an enemy under S2): its projectile's HIT — the running skill's (2026-11-03,
           // docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)

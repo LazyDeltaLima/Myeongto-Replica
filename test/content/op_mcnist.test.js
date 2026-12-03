@@ -217,6 +217,11 @@ test('S2 协防术式 (MANUAL, TAKE_DAMAGE — the 重装 row): ATK +90 % / +120
     const n = tagged(h, u, 'mcnist:shieldBurst').length;
     h.b.dealDamage(null, barrier(u, 'mcnist:s2:barrier') ? u : t, { amount: 1e5, type: 'phys', canDodge: false });
     assert.equal(tagged(h, u, 'mcnist:shieldBurst').length, n, `${label(f)}: no burst after the skill`);
+    h.step();
+    // its sound (`k`): mcnist_s_2_shield's PlayAudio on the burst branch only — broken while S2 runs, not after
+    const brk = h.events.filter((e) => e[0] === 'fx' && e[1] === 'shieldBreak' && e[4]?.src === u.id).map((e) => e[4]);
+    assert.ok(brk.some((o) => o.on) && brk.some((o) => !o.on), `${label(f)}: both kinds of break seen`);
+    for (const o of brk) assert.equal(o.k, o.on ? 'mcnist:s2shield' : undefined, `${label(f)}: ${JSON.stringify(o)}`);
     done(h);
   }
   // a 结构性原理 deployed during S2 gets one at once
@@ -253,6 +258,8 @@ test('S3 工程学十字星 (MANUAL, TAKE_DAMAGE — the 重装 row, 40 s): ATK 
     const wave = first.filter((c) => Math.abs(c.t - t0) < 1e-6);
     assert.deepEqual(sortN(wave.map((c) => c.target.id)), sortN([main.id, up2.id, side2.id]), `${label(f)}: the x-6 around (10, 5)`);
     assert.ok(!wave.some((c) => c.target === diag), `${label(f)}: not the diagonal (11, 6)`);
+    const cross = h.events.find((e) => e[0] === 'fx' && e[1] === 'aoe' && e[4]?.skill === 'mcnist:cross')?.[4];
+    assert.deepEqual(cross?.k, [['mcnist:s3hit', 0.8]], `${label(f)}: its sound as it lands, 0.8 s after the throw`);
     for (const c of wave) { approx(c.amount, atk * sk.bb['attack@atk_scale'], `${label(f)}: ${sk.bb['attack@atk_scale'] * 100} %`); assert.equal(c.type, 'arts'); }
     // 0.8 s after the throw (the attack that threw it made no damage of its own; a plain attack may come before the cast —
     // TAKE_DAMAGE casts on a target of her attack, as SEARCH, the tick that attack lands)
@@ -301,6 +308,9 @@ test('S3 charge: the 结构性原理 runs along its facing to the farthest free 
     // its look: her plan picks the trail by the token's direction (render/fx/kitofficial.js 'charge')
     const fx = h.events.filter((e) => e[0] === 'fx' && e[1] === 'charge').map((e) => e[4]);
     assert.deepEqual(fx.map((o) => [o.src, o.id, o.dir, o.tx, o.ty]), [[u.id, t.id, 'RIGHT', 7, 11]], `${label(f)}: the charge's fx`);
+    // its sounds: the projectile's BORN as it flies, its REACH as it lands (sideways: projectile_chr_mcnist_s3_token[_right] has banks)
+    const land = h.events.filter((e) => e[0] === 'fx' && e[1] === 'aoe' && e[4]?.skill === 'mcnist:charge').map((e) => e[4].k);
+    assert.deepEqual([fx.map((o) => o.k), land], [['mcnist:s3born'], ['mcnist:s3reach']], `${label(f)}: the charge's sounds`);
     for (const c of ch) { approx(c.amount, atk * 3, `${label(f)}: 300 % of her ATK`); assert.equal(c.type, 'phys'); }
     h.run(0.3);
     const wk = (e) => h.hooksOf('statusApplied').filter((c) => c.status === 'weaken' && c.target === e);
@@ -323,6 +333,18 @@ test('S3 charge: the 结构性原理 runs along its facing to the farthest free 
   t.mem.readyAt = h.b.time;
   assert.ok(h.runUntil(() => t.alive && t.tileC !== 3, 2), 'charged after its deployment');
   done(h);
+  // up, facing right: _up_right flies, which has no sound banks (zh_CN audio_data) — no `k` on its flight or its landing
+  {
+    const { h, u } = field({ skill: 2, graf: { row: 11, col: 3, dir: 'UP' } });
+    h.spawn('enemy_dummy', { pos: [10, 5] });
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.active, 3));
+    h.run(1);
+    const of = (kind) => h.events.filter((e) => e[0] === 'fx' && e[1] === kind && (kind === 'charge' || e[4]?.skill === 'mcnist:charge')).map((e) => e[4]);
+    assert.deepEqual(of('charge').map((o) => [o.dir, o.left, o.k]), [['UP', 0, undefined]], 'up, facing right: silent');
+    assert.deepEqual(of('aoe').map((o) => o.k), [undefined], 'its landing too');
+    done(h);
+  }
 });
 
 test('SO-A 机械师特勤证章: only its attributes act (stages 1 and 3) — no 集成战略 ATK ×1.5 on blocked enemies, the 结构性原理 keeps its 30 s', () => {

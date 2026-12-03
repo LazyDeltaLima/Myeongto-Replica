@@ -329,8 +329,8 @@ const installDollkeeper = (battle, unit) => {
     startSwitch();
     unit.markDirty();
     unit.hp = unit.s.maxHp;
-    battle.fx('swap', at({ form: null }));
-    if (battle.hasHook('dollSwap')) battle.emit('dollSwap', { unit, form: null });
+    const fx = battle.fx('swap', at({ form: null }));
+    if (battle.hasHook('dollSwap')) battle.emit('dollSwap', { unit, form: null, fx });
   };
   const enter = () => {
     if (unit.trait.doll || !unit.alive || !unit.deployed) return false;
@@ -349,10 +349,11 @@ const installDollkeeper = (battle, unit) => {
     unit.markDirty();
     unit.hp = unit.s.maxHp;
     // `dur`: until the switch back (the client times the 替身's closing clip with it)
-    battle.fx('substitute', at({ form: 'doll', dur }));
-    // `dollSwap` { unit, form }: a switch started — to the 替身 ('doll') or back to the 本体 (null); not fired when she is
-    // knocked out as the 替身 (不屈 rolls on both switches: PRTS 盟约记录 "切换<替身>与<本体>时")
-    if (battle.hasHook('dollSwap')) battle.emit('dollSwap', { unit, form: 'doll' });
+    const fx = battle.fx('substitute', at({ form: 'doll', dur }));
+    // `dollSwap` { unit, form, fx }: a switch started — to the 替身 ('doll') or back to the 本体 (null); not fired when she is
+    // knocked out as the 替身 (不屈 rolls on both switches: PRTS 盟约记录 "切换<替身>与<本体>时"). `fx`: the switch's fx payload,
+    // where the operator's kit puts the switch's sound keys (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
+    if (battle.hasHook('dollSwap')) battle.emit('dollSwap', { unit, form: 'doll', fx });
     return true;
   };
   battle.on('fatal', (ctx) => {

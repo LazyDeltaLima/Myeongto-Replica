@@ -107,6 +107,7 @@ test('the kit: S2 塔纳托斯\'s hits carry makoto_s2_fear_damage; S3 塔纳托
   const a = h.unit(2);
   a.hp = a.s.maxHp * 0.5;
   h.run(S3_CHANGE + 2);
-  const heals = h.eventsOf('fx').filter((e) => e[1] === 'kitHit' && e[4]?.k === 'makoto:heal');
+  // (the moment is the first entry of its `k`; its sound follows: docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
+  const heals = h.eventsOf('fx').filter((e) => e[1] === 'kitHit' && [e[4]?.k].flat()[0] === 'makoto:heal');
   assert.ok(heals.some((e) => e[4].id === u.id && e[4].tgt === a.id), 'the heal\'s effect on the ally it picks');
 });

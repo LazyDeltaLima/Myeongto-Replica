@@ -441,9 +441,12 @@
   목록(스킬이 터지는 소리 → 그 착탄). 어느 스킬의 어느 순간인지는 그 사건을 보내는 키트가 정하고, `public/js/audio.js kitKeys`는
   실린 키만 읽는다(유닛의 charId·스킬 순번으로 고르지 않음). `kitHit` 사건(그릴 것 없이 소리·순간만)의 `k`도 같은 필드 — 뱅크가
   없는 순간 이름(`cqbw:mineArm` 등, 렌더러의 `render/fx/kitofficial.js` `kitHit`이 읽음)이면 소리는 없다. 같은 사건의 남은 소리
-  (`kitHitKey` — 적·맹약·막기)는 그 뒤에 난다. 맞은 적마다(갈래·잠든 적마다) 한 번 나는 소리는 `extra.kn`(`n`번, 뱅크 상한까지 — `kitEachKey`).
+  (`kitHitKey` — 적·맹약·막기)는 그 뒤에 난다. 맞은 적마다(갈래·잠든 적마다) 한 번 나는 소리는 `extra.kn`(`n`번, 뱅크 상한까지 — `kitEachKey`;
+  사건의 `n`이 다른 뜻이면 수는 `kc` — `kitEachCount`, 魔王 `motes`).
   그 순간보다 늦게 나는 소리는 목록 칸을 `[키, 초]`로 싣는다(`kitSteps`: 프리팹의 `_preDelay`, 장판이 닿는 때 — 그 순간을 아는 것이
   키트라서). 키 자체에 붙은 지연(`KIT_SOUND_DELAY`)과 `clemnt:s3reach`의 낙하(그녀의 죽음이 끊는 소리)는 `audio.js`에 남는다.
+  `kcut: 1`인 사건의 아직 안 난 소리는 그 사건 `id` 유닛의 다음 형태 전환(`substitute`·`persona`·`swap`·`dollEnd`)이나 죽음에 끊긴다
+  (유닛의 `kitHeld`; 结城理 — 공식은 그 모드·이펙트가 사라지면 소리 부품도 사라짐).
 - 옮긴 것(키트가 `k`를 실음): 望 바둑돌 터짐(시작음 → S2·S3 착탄)·첫 연결·跟子 착지(`op-wang.js stoneSounds`), 引星棘刺 S2·S3,
   塔露拉 장판·簇火, 克里斯汀 S2 착지(`kits/shared/tier1.js makeZone`의 `k`), 赤刃明霄陈 S2·T2, 维什戴尔 S2·폭탄·魂灵之影(ON → HIT),
   涤火杰西卡 S3, 蕾缪安 S2 저격·S3 표식·첫 포탄·착탄, 克莱门莎 S2·S3, 焰影苇草 S3, 冻河 S2·S3, 澄闪 T1 폭발, 凯尔希·思衡托 S3,
@@ -470,8 +473,14 @@
   장판이 닿을 때(`seaArea`의 `[키, delay]`), 予愿安洁莉娜 S2 吟唱 끝(`dash`의 `[aglna2:s2begin, chant]`), 本能的召唤 떠남(`aoe`
   phatm2:call — Boom·boom_start `k`, boom_hit `kn`), 澄闪·耶拉 드론 뒤 0.6 초 소리(`drone`의 `[…end, 0.6]`). `haloLinkCount`는
   `audio.js`에서 없어졌다.
-- 남은 것(아직 `audio.js`가 charId·스킬 순번으로 고름): 魔王 微尘 돌아옴(`cetsyrMoteReadyKey`·`motesBack` — `motes`의 `n`이 이미
-  다른 뜻이라 `kn`의 수를 실을 칸이 없음), 효과 사건 표 `makotoSounds`(끊을 수 있는 소리 `mkHeld`)·`seasonSounds`의 오퍼레이터 갈래,
+  다섯째 묶음(2026-12-03): 魔王 微尘 돌아옴(`op-cetsyr.js announce` — 같은 `cap`·`sk`의 지난 `motes`보다 늘어난 수를 `kc`, 그때 스킬의
+  투사체 `cetsyr:ready`/`ready1`/`ready2`를 `kn`; 배치마다 새로 — 예전 audio 기록과 같음), 结城理 교체·총공격·S3 오르페우스 교체·치료
+  (`op-makoto.js SWITCH_SOUNDS`·`ALLOUT_SOUNDS`·`ORPHEUS_SOUNDS`, `kitHit` `['makoto:heal', ['makoto:s3heal', 0.5]]` — 렌더러는 목록의 첫 칸을
+  순간으로 읽음; 교체 사건은 `professions.js`가 내므로 `dollSwap` 훅이 그 사건의 payload `fx`를 넘기고 키트가 `k`·`kcut`을 얹음),
+  淬羽赫默 S3 不死(`undying`의 `k`), 机械师 S2 屏障 깨짐(S2 중일 때만 `k`)·S3 돌진(`charge`·착지 `aoe`의 `k` — 위·아래로 오른쪽을 보면
+  둘 다 없음)·십자(`[mcnist:s3hit, X6_DELAY]`). `cetsyrMoteReadyKey`·`motesBack`·`makotoSounds`·`mcnistChargeSounds`와 `seasonSounds`의
+  오퍼레이터 갈래는 `audio.js`에서 없어졌다.
+- 남은 것(아직 `audio.js`가 charId·스킬 순번으로 고름): 结城理 S1 치료음(`heal` 사건 — `MAKOTO_S1_HEAL_AT`),
   그리고 효과 사건이 아닌 사건(`atk`·`dmg`·`status`·`skill`)에서 고르는 표 `FUNNEL_HIT_KEYS`·`FUNNEL_SKILL_HIT_KEYS`·
   `TALENT_ATTACK_KEYS`·`TALENT_SWING_KEYS`·`MOMENT_SOUNDS`·`ATTACK_FINISH_SOUNDS`·`SOURCE_STATUS_SOUNDS`·`strikeAfterKey`·
   `KIT_SOUND_DEF`·`KIT_PROJECTILE_DEF` — 그 사건들에 키를 싣는 꼴은 아직 없음(나머지 줄의 일).
@@ -482,7 +491,9 @@
   「the kits' events carry their buff and trigger sound keys in a battle」·「圣聆初雪's snow events」, 卡涅利安·灵知는
   `test/audio-skill-hit-signals.test.js`의 실제 매치 경로, 그 판이 못 만드는 贝洛内·Mon3tr·黍·新约能天使 S3·流明 등은 같은 소스 읽기;
   넷째 묶음은 같은 「buff and trigger」 시험(늑대·耶拉·澄闪·塔露拉·予愿安洁莉娜·溯光星源·缇缇), 引星棘刺 장판은
-  `test/audio-skill-projectiles.test.js`의 실제 판, 本能的召唤 떠남은 `test/render/kit-event-fx.test.js` 소스 읽기).
+  `test/audio-skill-projectiles.test.js`의 실제 판, 本能的召唤 떠남은 `test/render/kit-event-fx.test.js` 소스 읽기; 다섯째 묶음은
+  `test/audio-buff-trigger-sounds.test.js` 「魔王's 'motes' carry `kn` / `kc`」 실제 판, `test/audio-makoto-sounds.test.js`의 세 전투
+  (교체·총공격·치료의 키와 지연), `test/content/op_slent2.test.js`·`op_mcnist.test.js`의 사건 `k`).
 
 ## 재능·소환물 능력 소리 (2026-10-11, 클라 신호 규칙 + EN 클라 버프 템플릿; 관리자 결정 「공식이랑 동일하게」)
 - 공식: 재능도 자기 능력이다 — 신호 `<charId>.T.<n>`(`UnitMode.GenerateSignalId`), START = 능력 시작(`AbilityStandard.OnCastStart`),
@@ -919,7 +930,7 @@
   - 시빌라이트 에테르나(`char_4134_cetsyr`) 재능 미진: 오퍼레이터(S2면 적)에 닿을 때 그때 스킬의 투사체 HIT — 스킬 밖 `projectile_chr_cetsyr_talent`,
     S1·S2·S3 중 `_talent_s1`/`_s2`/`_s3`(fx `mote`의 `k`, `op-cetsyr.js moteHitKey`; S1 시작의 그녀 자신 `mote`엔 없음); 미진이 궤도로 돌아올 때
     `CoolDownAfterHitBehaviour`의 `<투사체>_cooldown_ready`(S3 투사체는 사라지지 않아 뱅크도 없음) — fx `motes`의 `n`이 같은 `cap`·`sk`에서 늘어난
-    만큼(`motesBack`, 그녀 오디오 기록 — 배치마다 새로).
+    만큼(키트가 `kn`·`kc`로 실음 — 「키트가 사건에 싣는 소리 키」, 배치마다 새로).
   - 위셔델 S2 과부하: `wisdel_s_2[overload_start]` ON_BUFF_START PlayAudio `WISDEL_S_OVERLOAD` → fx `wisdelOverload`(`k` `wisdel:s2ovs`).
   - 필라에 S2: `philae_s_2` ON_TAKE_DAMAGE가 `[cd]`(audioSignal `philae_aoe`, 그녀)와 범위 x-4 적마다 `[ep]`(`philae_aoe_hit`)를 만든다 → fx `aoe`
     (`skill: 'philae_2'`, 새 `n` = 맞은 적 수) — 그녀에게 한 번, 적마다 한 번씩 뱅크 상한(2, popOldest)까지(키트의 `kn`).

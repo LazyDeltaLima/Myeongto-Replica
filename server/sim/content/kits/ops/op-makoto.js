@@ -61,6 +61,24 @@ const operator = (a) => a.kind !== 'token' && a.kind !== 'device';
 export const S3_CHANGE = 1.5;
 /** The 替身's block: makoto_stand[block_zero] (FINAL_SCALER 0) is the shared trait's blockCnt −99 (professions.js). */
 const SUBSTITUTE_BLOCK = 99;
+/**
+ * The switches' and S3 俄耳甫斯's heal sounds (`sfx.kit` keys, `[key, s]` game seconds after the fx — CN client; docs/rules/audio.md
+ * 「유키 마코토 페르소나 소리」, 「키트가 사건에 싣는 소리 키」). To the <替身>, per skill: makoto[switch2stand_s<n>]'s SwitchEnd starts
+ * after the 1 s SwitchOut step — its AudioOnEventBehaviour on ON_CAST_START, the persona's gun; the mode switches 0.99 s into
+ * SwitchEnd (makoto_delayed_switchend), which shows the mode's range attach effect — its `_start` prefab's OnPlayAudioPlayer (no
+ * `_delayToEmit`; S1 俄耳甫斯 has no range sound). S3's change to 俄耳甫斯: the same after the 0.5 s ChangeBegin. The switch back
+ * is always the 总攻击 (every 自选 form has S.E.E.S.队长): makoto[switch2normal_allout]/AlloutAttack's start, then
+ * makoto_talent_finish_01's flash and its damage sound after its `_delayToEmit` 0.45 s. S3 俄耳甫斯's heal: makoto_s3_2_be_healed's
+ * ON_BUFF_FINISH PlayAudio, as the heal lands. The events carry `kcut`: what is still due ends with a form switch or his death.
+ */
+/** @type {Readonly<Record<string, ReadonlyArray<[string, number]>>>} */
+const SWITCH_SOUNDS = Object.freeze({
+  [S1]: [['makoto:s1gun', 1]],
+  [S2]: [['makoto:s2gun', 1], ['makoto:s2range', 1.99]],
+  [S3]: [['makoto:s3gun', 1], ['makoto:s3range1', 1.99]],
+});
+const ORPHEUS_SOUNDS = Object.freeze([['makoto:s3orpheus', 0.5], ['makoto:s3range2', 1.49]]);
+const ALLOUT_SOUNDS = Object.freeze(['makoto:allout', 'makoto:alloutFlash', ['makoto:alloutHit', 0.45]]);
 
 const ANY = Object.freeze({ canHitFly: true });
 /** @param {KitChess} chess @param {string} id */
@@ -166,8 +184,10 @@ export default {
           if (g) { unit.rangeGrid = g; battle.refreshRange(unit); }
         };
 
-        battle.on('dollSwap', ({ unit: u, form }) => {
+        battle.on('dollSwap', ({ unit: u, form, fx }) => {
           if (u !== unit) return;
+          const k = form === 'doll' ? SWITCH_SOUNDS[/** @type {string} */ (sid)] : ALLOUT_SOUNDS;
+          if (fx && k) Object.assign(fx, { k, kcut: 1 });
           if (form === 'doll') {
             setMode(sid === S1 ? 's1' : sid === S2 ? 's2' : sid === S3 ? 's3_1' : 'normal');
             return;
@@ -229,8 +249,9 @@ export default {
             const picked = battle.injuredAlliesInKeys(unit.rangeKeys, unit, false).filter(operator).slice(0, n);
             for (const a of picked) {
               st.heals.push({ target: a, at: battle.time + HEAL_DELAY });
-              // makoto_s3_2_be_healed ON_BUFF_START: makoto_skill_03_p2_heal_01 on the ally (render/fx/kitofficial.js kitHit)
-              battle.fx('kitHit', { x: a.x, y: a.y, id: unit.id, tgt: a.id, k: 'makoto:heal' });
+              // makoto_s3_2_be_healed ON_BUFF_START: makoto_skill_03_p2_heal_01 on the ally (render/fx/kitofficial.js kitHit, the
+              // moment 'makoto:heal'); its ON_BUFF_FINISH sound as the heal lands
+              battle.fx('kitHit', { x: a.x, y: a.y, id: unit.id, tgt: a.id, k: ['makoto:heal', ['makoto:s3heal', HEAL_DELAY]], kcut: 1 });
             }
           }
         }, { owner: unit });
@@ -298,7 +319,7 @@ export default {
       // no 'swap' event, whose view is the switch back to the <本体>.) The model form 'orpheus' (fx 'persona', a form fx:
       // render/units.js FORMS, the Stand_S3_2 effects of render/fxgame.js dollFx); the switch back still sends form null
       unit.form = 'orpheus';
-      battle.fx('persona', { x: unit.x, y: unit.y, id: unit.id, form: 'orpheus' });
+      battle.fx('persona', { x: unit.x, y: unit.y, id: unit.id, form: 'orpheus', k: ORPHEUS_SOUNDS, kcut: 1 });
     }
 
     /** S.E.E.S.队长's 总攻击: every 结城理 of the field strikes the enemies around it with this one's ATK. @param {Battle} battle @param {Unit} unit */

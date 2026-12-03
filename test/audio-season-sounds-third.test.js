@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, seasonSounds, mcnistChargeSounds, unitSoundClass, deploySfxUrl, deathSfxUrl } from '../public/js/audio.js';
+import { AudioManager, seasonSounds, unitSoundClass, deploySfxUrl, deathSfxUrl } from '../public/js/audio.js';
 import { skillBeginOf, castCuesOf } from '../public/js/audioOfficial.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { loadSkillBegin, skillBeginLeads } from '../tools/assets/skill-mode-sfx.mjs';
@@ -57,31 +57,17 @@ describe('规程 sounds, third part (2026-11-12)', () => {
   });
 
   test('the moments (pure)', () => {
-    const units = { 1: { def: 'enemy_10147_nsbomb' }, 2: { def: 'enemy_2135_shkrbt' }, 3: { def: 'char_1031_slent2' }, 4: { def: 'char_4230_mcnist' },
-      5: { def: 'char_102_texas' }, 6: { def: 'enemy_1007_slime' } };
-    const of = (id) => units[id];
-    assert.deepEqual(seasonSounds('telegraph', { kind: 'nsbomb', id: 1 }, of), [['nsbomb:drop', null]]);
-    assert.deepEqual(seasonSounds('explode', { kind: 'nsbomb', id: 1 }, of), [['nsbomb:reach', null]]);
-    assert.deepEqual(seasonSounds('explode', { kind: 'uareap', id: 6 }, of), [], '破城者\'s missile lands through _skillImpact');
-    assert.deepEqual(seasonSounds('teleport', { kind: 'shkrbt', id: 2 }, of), [['shkrbt:blink', null], ['shkrbt:blinkend', null]]);
-    assert.deepEqual(seasonSounds('teleport', { id: 5 }, of), []);
-    assert.deepEqual(seasonSounds('undying', { id: 5, src: 3 }, of), [['slent2:grave', null]]);
-    assert.deepEqual(seasonSounds('undying', { id: 5, src: 5 }, of), [], 'another\'s 不死');
-    assert.deepEqual(seasonSounds('shieldBreak', { id: 5, src: 4, on: 1 }, of), [['mcnist:s2shield', null]]);
-    assert.deepEqual(seasonSounds('shieldBreak', { id: 5, src: 4, on: 0 }, of), [], 'broken after S2: the branch with no PlayAudio');
-    assert.deepEqual(seasonSounds('charge', { id: 9, src: 4, dir: 'RIGHT', left: 0 }, of), [['mcnist:s3born', null]]);
-    assert.deepEqual(seasonSounds('charge', { id: 9, src: 4, dir: 'UP', left: 0 }, of), [], '_up_right has no banks');
-    assert.deepEqual(seasonSounds('charge', { id: 9, src: 4, dir: 'DOWN', left: 1 }, of), [['mcnist:s3born', null]]);
-    assert.deepEqual(seasonSounds('aoe', { id: 4, skill: 'mcnist:cross' }, of), [['mcnist:s3hit', 0.8]], 'as the cross lands');
-    assert.deepEqual(seasonSounds('cannon', { x: 3, y: 4, carry: 1, pax: 6 }, of), [['cnnon:carry', null]], '염괴포 takes an enemy aboard');
-    assert.deepEqual(seasonSounds('cannon', { x: 3, y: 4, carry: 0, pax: 6 }, of), [], 'it lets it down: nothing');
-    assert.deepEqual(seasonSounds('cannon', { x: 3, y: 4, fire: 1, tx: 5, ty: 4, t: 1, pax: null }, of), [], 'EnemyCannon00D: no bank');
-    assert.deepEqual(seasonSounds('explode', { x: 5, y: 4, kind: 'cnnonShell', hit: [] }, of), [], 'projectile_trap_cnnon_small_death: no bank');
-    assert.deepEqual(seasonSounds('aoe', { id: 4, skill: 'mcnist:charge' }, of), [], 'the landing: AudioManager (after its charge)');
-    assert.equal(mcnistChargeSounds({ dir: 'LEFT', left: 1 }), true);
-    assert.equal(mcnistChargeSounds({ dir: 'RIGHT', left: 0 }), true, 'projectile_chr_mcnist_s3_token_right has banks');
-    assert.equal(mcnistChargeSounds({ dir: 'UP', left: 1 }), true);
-    assert.equal(mcnistChargeSounds({ dir: 'DOWN', left: 0 }), false, '_down_right has no banks');
+    assert.deepEqual(seasonSounds('telegraph', { kind: 'nsbomb', id: 1 }), [['nsbomb:drop', null]]);
+    assert.deepEqual(seasonSounds('explode', { kind: 'nsbomb', id: 1 }), [['nsbomb:reach', null]]);
+    assert.deepEqual(seasonSounds('explode', { kind: 'uareap', id: 6 }), [], '破城者\'s missile lands through _skillImpact');
+    assert.deepEqual(seasonSounds('teleport', { kind: 'shkrbt', id: 2 }), [['shkrbt:blink', null], ['shkrbt:blinkend', null]]);
+    assert.deepEqual(seasonSounds('teleport', { id: 5 }), []);
+    assert.deepEqual(seasonSounds('cannon', { x: 3, y: 4, carry: 1, pax: 6 }), [['cnnon:carry', null]], '염괴포 takes an enemy aboard');
+    assert.deepEqual(seasonSounds('cannon', { x: 3, y: 4, carry: 0, pax: 6 }), [], 'it lets it down: nothing');
+    assert.deepEqual(seasonSounds('cannon', { x: 3, y: 4, fire: 1, tx: 5, ty: 4, t: 1, pax: null }), [], 'EnemyCannon00D: no bank');
+    assert.deepEqual(seasonSounds('explode', { x: 5, y: 4, kind: 'cnnonShell', hit: [] }), [], 'projectile_trap_cnnon_small_death: no bank');
+    // (淬羽赫默's 不死 and 机械师 S2 / S3: their kits' `k` — test/content/op_slent2.test.js, op_mcnist.test.js)
+    assert.deepEqual(seasonSounds('undying', { id: 5, src: 3 }), [], 'the kit names it');
   });
 
   test('a walking ally is an enemy unit for its born / dead sounds (Enemy.PlayAudioSignal: the class, whatever its side)', () => {
@@ -107,17 +93,18 @@ describe('规程 sounds, third part (2026-11-12)', () => {
     assert.deepEqual(heard([fx('explode', { kind: 'nsbomb', id: 1, r: 1, ability: 'Bomb' })]), ['e_imp_brdmbfr.mp3'], 'it lands');
     let p = heard([fx('teleport', { kind: 'shkrbt', id: 2, ability: 'Blink' })]);
     assert.deepEqual([count(p, 'e_atk_rnspflsh.mp3'), count(p, 'e_imp_rnspflsh.mp3'), p.length], [1, 1, 2], 'Blink START and its end');
-    assert.deepEqual(heard([fx('undying', { id: 5, src: 3, duration: 3 })]), ['p_imp_slblessbuff.mp3'], '淬羽赫默 S3 不死');
+    // (淬羽赫默 and 机械师: the keys their kits put on the events — op-slent2.js / op-mcnist.js)
+    assert.deepEqual(heard([fx('undying', { id: 5, src: 3, duration: 3, k: 'slent2:grave' })]), ['p_imp_slblessbuff.mp3'], '淬羽赫默 S3 不死');
     assert.deepEqual(heard([fxEvent('cannon', { x: 3, y: 4, carry: 1, pax: 6 })]), ['e_atk_longmecha.mp3'], '염괴포 takes an enemy aboard');
     assert.deepEqual(heard([fxEvent('cannon', { x: 3, y: 4, fire: 1, tx: 5, ty: 4, t: 1, pax: 6 }), fxEvent('explode', { x: 5, y: 4, kind: 'cnnonShell', hit: [] })]), [], 'its shot and landing');
-    assert.deepEqual(heard([fx('shieldBreak', { id: 5, src: 4, on: 1 })]), ['p_imp_megnrshd.mp3'], 'S2\'s 屏障 broken while S2 runs');
+    assert.deepEqual(heard([fx('shieldBreak', { id: 5, src: 4, on: 1, k: 'mcnist:s2shield' })]), ['p_imp_megnrshd.mp3'], 'S2\'s 屏障 broken while S2 runs');
     assert.deepEqual(heard([fx('shieldBreak', { id: 5, src: 4, on: 0 })]), [], 'after S2');
     // 机械师 S3: the charge flies (BORN) and lands (REACH on the landing 'aoe'), unless it flies a projectile with no banks
-    assert.deepEqual(heard([fx('charge', { id: 9, src: 4, dir: 'RIGHT', left: 0 })]), ['p_atk_megnrlgrfspt.mp3']);
-    assert.deepEqual(heard([fx('aoe', { id: 4, skill: 'mcnist:charge', radius: 1.5 })]), ['p_imp_megnrlgrfspt.mp3']);
+    assert.deepEqual(heard([fx('charge', { id: 9, src: 4, dir: 'RIGHT', left: 0, k: 'mcnist:s3born' })]), ['p_atk_megnrlgrfspt.mp3']);
+    assert.deepEqual(heard([fx('aoe', { id: 4, skill: 'mcnist:charge', radius: 1.5, k: 'mcnist:s3reach' })]), ['p_imp_megnrlgrfspt.mp3']);
     assert.deepEqual(heard([fx('charge', { id: 9, src: 4, dir: 'UP', left: 0 })]), [], 'up, facing right');
     assert.deepEqual(heard([fx('aoe', { id: 4, skill: 'mcnist:charge', radius: 1.5 })]), [], 'its landing is silent too');
-    p = heard([fx('aoe', { id: 4, skill: 'mcnist:cross', radius: 2 })]);
+    p = heard([fx('aoe', { id: 4, skill: 'mcnist:cross', radius: 2, k: [['mcnist:s3hit', 0.8]] })]);
     assert.deepEqual(p, ['p_imp_megnrlg_s.mp3'], 'the cross');
     assert.equal(a.waits[0].delay, 0.8, '… as it lands, 0.8 s after the throw');
     // 暴走食人花: back from digesting → eat_complete once; killed while digesting → eat_failed, no eat_complete

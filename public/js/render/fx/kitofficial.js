@@ -724,8 +724,9 @@ export const KIT_OFFICIAL = {
   },
   kitHit: {
     // (2026-11-12) 结城理 S3 俄耳甫斯: makoto[s3_heal_others] puts makoto_s3_2_be_healed (0.5 s, its heal ON_BUFF_FINISH) on each
-    // ally it picks — ON_BUFF_START CreateEffect makoto_skill_03_p2_heal_01 on the ally (op-makoto.js 'makoto:heal')
-    makoto: cite('makoto_s3_2_be_healed', (o) => (o.k === 'makoto:heal' ? { play: [once('makoto_skill_03_p2_heal_01', 'tgt')] } : null)),
+    // ally it picks — ON_BUFF_START CreateEffect makoto_skill_03_p2_heal_01 on the ally (op-makoto.js 'makoto:heal', the first
+    // entry of its `k`: the heal's sound follows it)
+    makoto: cite('makoto_s3_2_be_healed', (o) => ((Array.isArray(o.k) ? o.k[0] : o.k) === 'makoto:heal' ? { play: [once('makoto_skill_03_p2_heal_01', 'tgt')] } : null)),
     // 水月 S3 镜花水月: an attack hitting fewer than 3 enemies gives her mizuki_s_3[damage] — its DamageViaMaxHpRatio on her (the
     // sim's HP loss, silent: the node creates no effect) and its CreateEffect common_magic_hit_01, bound to mizuki_skill_03_hit_02
     // in her binding, on her (op-mizuki.js)

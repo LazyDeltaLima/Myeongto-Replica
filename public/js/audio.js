@@ -273,87 +273,34 @@ const DSSHELL = 'trap_156_dsshell';
  * sounds for that fall and rise (the sim's 'die' and redeploy 'deploy'); a split copy really dies.
  */
 const MLYSS_WTRMAN = 'token_10030_mlyss_wtrman';
-/** 2026-11-12: 机械师 (char_4230_mcnist) and 淬羽赫默 (char_1031_slent2), the 规程 chess picks whose kit events sound sfx.kit keys. */
-const MCNIST = 'char_4230_mcnist';
-const SLENT2 = 'char_1031_slent2';
-/** 机械师 S3's cross lands this long after its throw (op-mcnist.js X6_DELAY, game seconds). */
-const MCNIST_CROSS_AFTER = 0.8;
 /**
  * 2026-11-12, docs/rules/audio.md 「규정 새 적 소리 — 셋째」·diy.md 「선발 추가 …」 소리: the `sfx.kit` keys (with a delay in game
- * seconds, or null) a sim fx event of the 悬赏 enemies, 赘生甲壳's makers and the 规程 chess picks plays —
+ * seconds, or null) a sim fx event of the 悬赏 enemies and 赘生甲壳's makers plays —
  * 遮天面包机's bomb dropped (`telegraph` nsbomb: enemy_nsbomb[passive] → TriggerAbility Bomb, ON of T.Passive) and landed
  * (`explode` nsbomb: projectile_enemy_nsbomb REACH, target or none); 聆风猎手's Blink (`teleport` shkrbt: Skills/Blink START,
  * then shkrbt_blink_end [추정·CN: the end's moment — no EN node carries the signal, BlinkState / BlinkNode sound nothing; the
- * sim's blink is instant, so both at once]); 淬羽赫默 S3's 不死 (`undying` from her: slent2_s_3's buff with
- * audioSignal slent2_shallow_grave_audio); 机械师 S2's 屏障 breaking while S2 runs (`shieldBreak` on: mcnist_s_2_shield's burst
- * branch, PlayAudio mcnist_s_2_shield — its other branch has none), S3's charge (`charge`: the projectile's BORN — and its
- * REACH on the landing 'aoe', AudioManager) and cross (`aoe` mcnist:cross → mcnist_skill_attack_hit as it lands
- * [추정·CN: no client node found carrying the signal — sounded once, as the cross lands]); 염괴포 taking an enemy aboard (`cannon`
- * carry 1: cnnon_carry_enemy's audioSignal — the 规程 shot EnemyCannon00D and its _small_death shell have no banks).
+ * sim's blink is instant, so both at once]); 염괴포 taking an enemy aboard (`cannon` carry 1: cnnon_carry_enemy's audioSignal
+ * — the 规程 shot EnemyCannon00D and its _small_death shell have no banks). (The 规程 chess picks 淬羽赫默 and 机械师: their
+ * kits' `k`, op-slent2.js / op-mcnist.js — 「키트가 사건에 싣는 소리 키」.)
  * @returns {[string, number|null][]}
- * @param {string} fx @param {FxExtra} ex @param {UnitOf} unitOf
+ * @param {string} fx @param {FxExtra} ex
  */
-export function seasonSounds(fx, ex, unitOf) {
+export function seasonSounds(fx, ex) {
   if (!ex || typeof ex !== 'object') return [];
-  const def = (/** @type {unknown} */ id) => unitOf(id)?.def || '';
   switch (fx) {
     case 'telegraph': return ex.kind === 'nsbomb' ? [['nsbomb:drop', null]] : [];
     case 'explode': return ex.kind === 'nsbomb' ? [['nsbomb:reach', null]] : [];
     case 'teleport': return ex.kind === 'shkrbt' ? [['shkrbt:blink', null], ['shkrbt:blinkend', null]] : [];
-    case 'undying': return def(ex.src) === SLENT2 ? [['slent2:grave', null]] : [];
-    case 'shieldBreak': return ex.on && def(ex.src) === MCNIST ? [['mcnist:s2shield', null]] : [];
     case 'cannon': return ex.carry === 1 ? [['cnnon:carry', null]] : [];   // 염괴포 takes an enemy aboard (its shot / landing: no banks)
-    case 'charge': return def(ex.src) === MCNIST && mcnistChargeSounds(ex) ? [['mcnist:s3born', null]] : [];
-    case 'aoe': return ex.skill === 'mcnist:cross' && def(ex.id) === MCNIST ? [['mcnist:s3hit', MCNIST_CROSS_AFTER]] : [];
     default: return [];
   }
 }
 /** 2026-11-13: 结城理 (char_4217_makoto), the 自选 傀儡师 whose <替身> fights as the picked skill's persona. */
 const MAKOTO = 'char_4217_makoto';
-/** His switch to the <替身>, per skill index: the SwitchEnd gun and the persona's range appearing (S1 俄耳甫斯 has no range sound). */
-const MAKOTO_GUN = Object.freeze(['makoto:s1gun', 'makoto:s2gun', 'makoto:s3gun']);
-const MAKOTO_RANGE = Object.freeze([null, 'makoto:s2range', 'makoto:s3range1']);
-/**
- * Game seconds after the sim's fx (CN client): makoto[switch2stand_s<n>]'s SwitchEnd starts after the 1 s SwitchOut step
- * (S3's change to 俄耳甫斯: after the 0.5 s ChangeBegin) — its AudioOnEventBehaviour on ON_CAST_START; the mode switches 0.99 s
- * into SwitchEnd (makoto_delayed_switchend), which shows the mode's range attach effect — its `_start` prefab's OnPlayAudioPlayer
- * (no `_delayToEmit`) — as render/fxmap.js DOLL_SWITCH_FX draws it; makoto_talent_finish_01's damage sound waits its
- * `_delayToEmit` 0.45 s, makoto_skill_01_heal_01's 0.5 s; S3's heal sounds as makoto_s3_2_be_healed (0.5 s) finishes.
- */
-const MAKOTO_AT = Object.freeze({ gun: 1, range: 1.99, s3gun: 0.5, s3range: 1.49, alloutHit: 0.45, s1heal: 0.5, s3heal: 0.5 });
-/**
- * 2026-11-13, docs/rules/audio.md 「유키 마코토 페르소나 소리」: the `sfx.kit` keys (with a delay in game seconds, or null) a sim fx
- * event of 结城理 `su` (the tracked unit of the fx's `id`) plays — to the <替身> (`substitute`: the gun of the picked skill's
- * persona, makoto[switch2stand_s<n>]/SwitchEnd, then its range — S2 / S3), S3's change to 俄耳甫斯 (`persona` orpheus:
- * makoto[switch2stand_s3_2]'s gun and range), the switch back (`swap`: always the 总攻击 — every 自选 form has S.E.E.S.队长 —
- * makoto[switch2normal_allout]/AlloutAttack's start and makoto_talent_finish_01's flash and damage), S3 俄耳甫斯's heal
- * landing (`kitHit` makoto:heal: makoto_s3_2_be_healed ON_BUFF_FINISH PlayAudio).
- * @returns {[string, number|null][]}
- * @param {string} fx @param {FxExtra} ex @param {SoundUnit | undefined} su
- */
-export function makotoSounds(fx, ex, su) {
-  if (!ex || typeof ex !== 'object' || su?.def !== MAKOTO) return [];
-  const i = Number.isInteger(su.skillIndex) ? su.skillIndex : -1;
-  switch (fx) {
-    case 'substitute': return /** @type {[string, number][]} */ ([[MAKOTO_GUN[i], MAKOTO_AT.gun], [MAKOTO_RANGE[i], MAKOTO_AT.range]].filter(([k]) => typeof k === 'string'));
-    case 'persona': return ex.form === 'orpheus' ? [['makoto:s3orpheus', MAKOTO_AT.s3gun], ['makoto:s3range2', MAKOTO_AT.s3range]] : [];
-    case 'swap': return [['makoto:allout', null], ['makoto:alloutFlash', null], ['makoto:alloutHit', MAKOTO_AT.alloutHit]];
-    case 'kitHit': return ex.k === 'makoto:heal' ? [['makoto:s3heal', MAKOTO_AT.s3heal]] : [];
-    default: return [];
-  }
-}
+/** S1 俄耳甫斯's heal: its hit effect makoto_skill_01_heal_01's OnPlayAudioPlayer waits its `_delayToEmit` 0.5 s (CN client). */
+const MAKOTO_S1_HEAL_AT = 0.5;
 /** 2026-11-13: the sim fx that switch a 傀儡师's form (professions.js installDollkeeper; op-makoto.js toOrpheus 'persona'). */
 const DOLL_FORM_FX = new Set(['substitute', 'persona', 'swap', 'dollEnd']);
-/**
- * 2026-11-12: whether 机械师 S3's charge (sim fx 'charge' { dir, left }) flies a projectile with banks. mcnist_s_3_projectile_real
- * picks it by the 结构性原理's deploy direction and its left / right facing (CheckFaceLOrR): UP → _up facing left, else
- * _up_right; DOWN → _down / _down_right; sideways → the plain one / _right. _up_right and _down_right have no banks (zh_CN
- * audio_data), so an up / down charge facing right is silent.
- * @param {Record<string, any>} ex (any: data read field by field)
- */
-export function mcnistChargeSounds(ex) {
-  return !((ex.dir === 'UP' || ex.dir === 'DOWN') && !ex.left);
-}
 /**
  * 2026-11-12: an enemy skill whose ON sounds once per shot, not as it is cast — the 'atk' kind each shot sends (sim) → the
  * skill (sfx.units[def].sk key). 破城者's SkyProjectile: a sequence whose MultiRangedAttack (child 2, ON SkyProjectile.2)
@@ -421,13 +368,22 @@ export function kitSteps(fx, ex) {
 }
 /**
  * docs/rules/audio.md 「키트가 사건에 싣는 소리 키」: the `sfx.kit` key a battle.fx event sounds once on each unit it hit — its
- * `kn`, played `n` times at most the bank's own limit (菲莱 S2's blast, 斥罪 S2's pulse, a redeployed operator's 凛御银灰 S2
+ * `kn`, played kitEachCount times at most the bank's own limit (菲莱 S2's blast, 斥罪 S2's pulse, a redeployed operator's 凛御银灰 S2
  * slash: the kit names it) — or null.
  * @param {FxExtra} ex
  */
 export function kitEachKey(ex) {
   if (!ex || typeof ex !== 'object') return null;
-  return typeof ex.kn === 'string' && Number(ex.n) > 0 ? ex.kn : null;
+  return typeof ex.kn === 'string' && kitEachCount(ex) > 0 ? ex.kn : null;
+}
+/**
+ * How many times kitEachKey sounds: the event's `kc`, where its `n` says something else (魔王's 'motes': `n` is how many 微尘
+ * orbit her, `kc` how many came back), else its `n`.
+ * @param {FxExtra} ex
+ */
+export function kitEachCount(ex) {
+  if (!ex || typeof ex !== 'object') return 0;
+  return Number(ex.kc ?? ex.n) || 0;
 }
 /**
  * local patch: the `sfx.kit` key of a battle.fx event that does not carry its own (kitKeys), or null — the enemies', the
@@ -590,29 +546,6 @@ const KIT_SOUND_DELAY = Object.freeze({ 'gdglow:boom12': 0.32, 'gdglow:boom3': 0
 const FUNNEL_HIT_KEYS = Object.freeze({ char_4013_kjera: 'kjera:funnel', char_1038_whitw2: 'whitw2:funnel', char_4040_rockr: 'rockr:funnelN', char_377_gdglow: 'gdglow:funnel' });
 /** @type {Readonly<Record<string, Readonly<Record<number, string>>>>} */
 const FUNNEL_SKILL_HIT_KEYS = Object.freeze({ char_4013_kjera: Object.freeze({ 0: 'kjera:funnel' }), char_1038_whitw2: Object.freeze({ 0: 'whitw2:funnelS1' }), char_4040_rockr: Object.freeze({ 0: 'rockr:funnelN' }) });
-/**
- * 2026-11-03, docs/rules/audio.md 「버프·커스텀 트리거 소리」: the sfx.kit key of 魔王's 微尘 back in her orbit
- * (CoolDownAfterHitBehaviour's ON_CUSTOM_TRIGGER <projectile>_cooldown_ready) — the projectile of the running skill:
- * projectile_chr_cetsyr_talent_s1 / _s2 under S1 / S2, else projectile_chr_cetsyr_talent (S3's has no cooldown_ready
- * bank: its motes never leave). `u` is her tracked unit. (One reaching its unit: the kit's 'mote' `k`, op-cetsyr.js.)
- * @param {SoundUnit | undefined} u
- */
-export function cetsyrMoteReadyKey(u) {
-  if (u?.def !== 'char_4134_cetsyr') return null;
-  const s = u.skillOn && Number.isInteger(u.skillIndex) ? u.skillIndex + 1 : 0;
-  return s === 3 ? null : `cetsyr:ready${s || ''}`;
-}
-/**
- * 2026-11-03: how many of 魔王's 微尘 came back since her last 'motes' (`n` of `cap`, skill look `sk`), remembered on her
- * tracked unit `u` (a new deployment starts over: 'deploy' clears it); a change of cap or look is no return.
- * @param {SoundUnit | undefined} u @param {FxExtra} ex
- */
-export function motesBack(u, ex) {
-  if (u?.def !== 'char_4134_cetsyr' || !ex) return 0;
-  const prev = u.motes, n = Number(ex.n) || 0;
-  u.motes = { n, cap: ex.cap, sk: ex.sk };
-  return prev && prev.cap === ex.cap && prev.sk === ex.sk && n > prev.n ? n - prev.n : 0;
-}
 /**
  * 2026-11-03: the sound tracked unit `su`'s strike starts that sounds later — 蕾缪安's attacks outside her S3 (charpack
  * Modes/Default/Body/Attack and Modes/S2/Body/M2Attack/Normal: BuffToOwner on ON_SPELL_END of lemuen_attack_end_audio, 0.76 s,
@@ -2349,19 +2282,13 @@ export class AudioManager {
   }
 
   /**
-   * 2026-11-12, docs/rules/audio.md 「규정 새 적 소리 — 셋째」: the sounds that need what a unit did before — 机械师 S3's charge
-   * landing (the 'aoe' mcnist:charge: its projectile's REACH, when the 'charge' before it flew one with banks,
-   * mcnistChargeSounds) and 暴走食人花 back from digesting (its 'phase' with no form after its `eat` one: enemy_trwlpl_s
-   * ON_BUFF_FINISH → enemy_trwlpl_eat_complete; `su.digesting` also says whether a kill is the vomit — 'die').
+   * 2026-11-12, docs/rules/audio.md 「규정 새 적 소리 — 셋째」: the sounds that need what a unit did before — 暴走食人花 back from
+   * digesting (its 'phase' with no form after its `eat` one: enemy_trwlpl_s ON_BUFF_FINISH → enemy_trwlpl_eat_complete;
+   * `su.digesting` also says whether a kill is the vomit — 'die'). (机械师 S3's charge landing: the kit's `k`, op-mcnist.js.)
    * @param {string} fx @param {FxExtra} ex @param {UnitOf} unitOf
    */
   _seasonState(fx, ex, unitOf) {
     if (!ex || typeof ex !== 'object') return;
-    if (fx === 'charge' && unitOf(ex.src)?.def === MCNIST) (this._mcnistCharge ||= new Map()).set(ex.src, mcnistChargeSounds(ex));
-    if (fx === 'aoe' && ex.skill === 'mcnist:charge' && unitOf(ex.id)?.def === MCNIST) {
-      if (this._mcnistCharge?.get(ex.id) !== false) this._kitSound('mcnist:s3reach');
-      this._mcnistCharge?.delete(ex.id);
-    }
     if (fx === 'phase' && ex.id != null) {
       const u = unitOf(ex.id);
       if (!u || !TRWLPL.test(u.def || '')) return;
@@ -2641,7 +2568,7 @@ export class AudioManager {
           const hu = e[3] != null ? this.units.get(e[3]) : null;
           if (hu) this._healImpact(hu, e[1], e[3], now);
           // 2026-11-13: 结城理 S1 俄耳甫斯's heal — its hit effect makoto_skill_01_heal_01 on the ally, whose OnPlayAudioPlayer waits 0.5 s
-          if (hu?.def === MAKOTO && hu.hform === 'doll' && hu.skillIndex === 0) this._kitSound('makoto:s1heal', MAKOTO_AT.s1heal, (hu.mkHeld ||= []));
+          if (hu?.def === MAKOTO && hu.hform === 'doll' && hu.skillIndex === 0) this._kitSound('makoto:s1heal', MAKOTO_S1_HEAL_AT, (hu.kitHeld ||= []));
         } else if (kind === 'skill' && e[2]) {
           const u = this.units.get(e[1]);
           if (u) {
@@ -2673,7 +2600,7 @@ export class AudioManager {
         } else if (kind === 'die') {
           stopUnitLoops(this, e[1]); // local patch: its loop and held one-shots
           for (const cancel of this.units.get(e[1])?.beginHeld ?? []) cancel(); // 2026-11-12: a skill START still waiting its begin clip
-          for (const cancel of this.units.get(e[1])?.mkHeld ?? []) cancel(); // 2026-11-13: 结城理's switch / heal sounds still due
+          for (const cancel of this.units.get(e[1])?.kitHeld ?? []) cancel(); // 2026-11-13: 结城理's switch / heal sounds still due (`kcut`)
           for (const cancel of this._shellFalls?.get(e[1]) ?? []) cancel(); // 2026-10-29: 克莱门莎 S3's falls still due
           this._shellFalls?.delete(e[1]);
           this._acidRainCut((r) => r.by === e[1]); // 2026-11-11: its rain ends with the 茧
@@ -2712,7 +2639,7 @@ export class AudioManager {
           this.battle('leak', { volume: 0.85 });
         } else if (kind === 'deploy') {
           const u = this.units.get(e[1]);
-          if (u) { u.motes = null; u.gone = false; } // 2026-11-03: a new deployment (motesBack, mlyssS3Range)
+          if (u) u.gone = false; // 2026-11-03: a new deployment (mlyssS3Range)
           const mlyssBack = !!u?.mlyssDown; // 2026-11-20: a fallen 流形 back on its tile (MLYSS_WTRMAN) — silent
           if (u) u.mlyssDown = false;
           if (!u || u.side === 'enemy' || e[2] === 1) continue;   // (e[2] 1: a flight's landing, sim moveRedeploy inPlace — silent)
@@ -2826,10 +2753,21 @@ export class AudioManager {
             if (tu && (tmode === 'Melee' || tmode === 'Range')) { tu.tmode = tmode; tu.tby = e[1] === 'copy' ? e[4].by ?? null : from.tby; tu.sw = null; tu.vm = null; }
             if (tu && e[1] === 'split') tu.split = true; // 2026-11-03: a split copy (mlyssS3Range)
           }
+          // 2026-11-13: a 傀儡师's form from now on (its attacks: the held mode's signals, _swingOf); what the last form still had
+          // due ends with it (结城理's switch / heal sounds — the kit drops S3's heals on the way back), before this event's own
+          if (DOLL_FORM_FX.has(e[1]) && e[4]?.id != null) {
+            const fu = unitOf(e[4].id);
+            if (fu) { fu.hform = typeof e[4].form === 'string' ? e[4].form : null; fu.sw = null; fu.vm = null; }
+            for (const cancel of fu?.kitHeld ?? []) cancel();
+            if (fu) fu.kitHeld = null;
+          }
+          // `kcut` (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」): the event's sounds still due end with its unit's next form
+          // switch or its death
+          const cu = e[4]?.kcut && e[4].id != null ? unitOf(e[4].id) : null;
           /** @type {Array<[string | null, number | null]>} */
           const steps = [...kitSteps(e[1], e[4]), [kitHitKey(e[1], e[4], unitOf), null]];
           for (const [hk, d] of steps) {
-            this._kitSound(hk, d ?? KIT_SOUND_DELAY[/** @type {string} */ (hk)] ?? null);
+            this._kitSound(hk, d ?? KIT_SOUND_DELAY[/** @type {string} */ (hk)] ?? null, cu ? (cu.kitHeld ||= []) : null);
             // 2026-10-29: 克莱门莎 S3 — the shell's fall sound 0.5 s before each of its `n` impacts, 1 s apart from `dur` after it
             // reached (the prefab's fall behaviour: 0.5 s after it reached, then every 1 s). The shell stops with her
             // (`_stopWhenSourceInvalid`): her 'die' cancels the falls not yet sounded
@@ -2841,17 +2779,7 @@ export class AudioManager {
           // 2026-11-05: 雪猎's Reload child casts once per round, with no round or no target (the sim's 猎手 reload says so: `cast`)
           if ((e[1] === 'hunterReload' || e[1] === 'hunterRound') && e[4]?.cast && e[4].id != null) this._reloadCue(unitOf(e[4].id));
           for (const [k, d, n] of enemyBuffSounds(e[1], e[4], unitOf)) if (n) this._kitSounds(k, n); else this._kitSound(k, d);
-          for (const [k, d] of seasonSounds(e[1], e[4], unitOf)) this._kitSound(k, d);   // 2026-11-12
-          // 2026-11-13: a 傀儡师's form from now on (its attacks: the held mode's signals, _swingOf) and 结城理's switch / heal sounds
-          if (DOLL_FORM_FX.has(e[1]) && e[4]?.id != null) {
-            const fu = unitOf(e[4].id);
-            if (fu) { fu.hform = typeof e[4].form === 'string' ? e[4].form : null; fu.sw = null; fu.vm = null; }
-            // (what the last form had still due ends with it — S3's heals: the kit drops them on the way back)
-            for (const cancel of fu?.mkHeld ?? []) cancel();
-            if (fu) fu.mkHeld = null;
-          }
-          const mu = e[4]?.id != null ? unitOf(e[4].id) : null;
-          for (const [k, d] of makotoSounds(e[1], e[4], mu)) this._kitSound(k, d, (mu.mkHeld ||= []));
+          for (const [k, d] of seasonSounds(e[1], e[4])) this._kitSound(k, d);   // 2026-11-12
           this._seasonState(e[1], e[4], unitOf);
           if (e[1] === 'burst') for (const k of elementBurstSounds(e[4], unitOf)) this._kitSound(k);   // 2026-11-12
           if (e[1] === 'enemySkill') this._kitSound(mncturHitSound(e[4], unitOf, ev));                  // 2026-11-12
@@ -2864,10 +2792,8 @@ export class AudioManager {
             if (Array.isArray(cues)) for (const c of cues) if (c.at !== 'd') this._playCue(wu.def, c, true);
           }
           // 2026-11-03, docs/rules/audio.md 「버프·커스텀 트리거 소리」: one sound per unit, at most the bank's own limit — the kit's
-          // `kn` (kitEachKey: a blast's enemies, the enemies a waking one puts to sleep, 塔露拉's lanes, …), 魔王's 微尘 back in her
-          // orbit (motesBack)
-          this._kitSounds(kitEachKey(e[4]), Number(e[4]?.n) || 0);
-          if (e[1] === 'motes' && e[4]?.id != null) { const mu = unitOf(e[4].id); this._kitSounds(cetsyrMoteReadyKey(mu), motesBack(mu, e[4])); }
+          // `kn` (kitEachKey: a blast's enemies, the enemies a waking one puts to sleep, 塔露拉's lanes, 魔王's 微尘 back in her orbit, …)
+          this._kitSounds(kitEachKey(e[4]), kitEachCount(e[4]));
           // 2026-10-22: a kitHit for `n` units at once (圣聆初雪 S2's tick) — one per unit, at most the bank's own limit
           // (布丽吉德's `n` is which of the cut's three prefabs, not a count)
           if (e[1] === 'kitHit' && Number(e[4]?.n) > 1 && e[4].k !== 'brigid:cut') {
