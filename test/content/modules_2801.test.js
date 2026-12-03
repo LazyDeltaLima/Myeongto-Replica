@@ -67,6 +67,11 @@ test('蕾缪安 DEA-X: 跨境追缉许可 — a wanted enemy takes damage_scale 
     assert.ok(elite.findBuff('lemuen:wanted') && !plain.findBuff('lemuen:wanted'), `${moduleId}: wanted after ${t0.interval} s`);
     approx(hit(h, lem, elite) / 1000, t0.damage_scale + add, `${moduleId}: 蕾缪安's own damage`);
     approx(hit(h, other, elite) / hit(h, other, plain), t0.damage_scale, `${moduleId}: 送葬人's damage`);
+    // char_lemuen_range_aim ON_TAKE_DAMAGE tests only the source's Laterano tag: a talent / DoT damage (neither attack nor
+    // skill) takes the scale too, 无来源 damage does not (docs/rules/diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」)
+    const raw = (e, d) => { const hp = e.hp; h.b.dealDamage(other, e, { amount: 1000, type: 'true', ...d }); return hp - e.hp; };
+    approx(raw(elite, { tags: ['dot'] }) / raw(plain, { tags: ['dot'] }), t0.damage_scale, `${moduleId}: a DoT tick of 送葬人's`);
+    assert.equal(raw(elite, { sourceless: true }), raw(plain, { sourceless: true }), `${moduleId}: 无来源 damage is not scaled`);
     done(h);
   }
 });

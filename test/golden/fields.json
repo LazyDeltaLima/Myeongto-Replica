@@ -668,8 +668,8 @@
       "round": 14,
       "seed": 2302764647,
       "waveId": "act2autochess_h07_05",
-      "time": 74.07,
-      "ticks": 2222,
+      "time": 73.87,
+      "ticks": 2216,
       "reason": "cleared",
       "killed": 9,
       "total": 8,
@@ -678,28 +678,28 @@
       "rngDraws": 863,
       "errors": {"count":0,"kinds":[]},
       "players": {
-        "p1": {"killed":9,"total":8,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":1174983,"bossDmg":944352,"heal":4231,"deaths":0,"layerGains":{}},
-        "p2": {"killed":0,"total":0,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":841680,"bossDmg":615648,"heal":29710,"deaths":0,"layerGains":{}}
+        "p1": {"killed":9,"total":8,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":1171935,"bossDmg":943092,"heal":4170,"deaths":0,"layerGains":{}},
+        "p2": {"killed":0,"total":0,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":842939,"bossDmg":616908,"heal":29710,"deaths":0,"layerGains":{}}
       },
       "units": [
-        ["p1",1,"op","chess_char_6_03_b",2,"uniequip_002_yu",7326,1,7,0,8987,0,1892,1,1],
+        ["p1",1,"op","chess_char_6_03_b",2,"uniequip_002_yu",7326,1,7,0,8987,0,1831,1,1],
         ["p1",2,"op","chess_char_6_06_b",2,"uniequip_002_pepe",3232.9,1,12,0,48117,442,0,9,1],
         ["p1",3,"op","chess_char_6_07_b",2,"uniequip_002_siege2",3411.1,1,14,0,53872,423,0,19,1],
         ["p1",4,"op","chess_char_6_01_b",2,"uniequip_002_lemuen",1617,1,1,0,587923,0,0,22,3],
         ["p1",5,"op","chess_char_6_02_b",2,"uniequip_002_sbell2",2126.3,1,16,0,121212,119,0,16,1],
-        ["p1",6,"op","chess_char_6_04_b",2,"uniequip_002_skadi2",1669.91,1,3,0,572,3811,10,0,2],
-        ["p1",7,"op","chess_char_6_05_b",2,"uniequip_002_pasngr",1371.94,1,18,0,133521,2143,381,12,3],
+        ["p1",6,"op","chess_char_6_04_b",2,"uniequip_002_skadi2",1757.8,1,3,0,0,3723,10,0,2],
+        ["p1",7,"op","chess_char_6_05_b",2,"uniequip_002_pasngr",1340.21,1,18,0,133521,2143,381,12,3],
         ["p1",8,"op","chess_char_6_08_b",2,"uniequip_002_reed2",1834.8,1,5,0,55333,0,1567,25,1],
-        ["p1",9,"op","chess_char_6_09_b",0,"uniequip_002_cello",958.41,1,20,1,110717,3998,381,16,16],
-        ["p1",10,"op","chess_char_6_11_b",2,"uniequip_002_mlyss",2082.3,1,9,2,33687,0,0,36,1],
+        ["p1",9,"op","chess_char_6_09_b",0,"uniequip_002_cello",929.32,1,20,1,109877,3998,381,16,16],
+        ["p1",10,"op","chess_char_6_11_b",2,"uniequip_002_mlyss",2082.3,1,9,1,32999,0,0,35,1],
         ["p1",11,"token","token_10017_skadi2_dedant",null,null,138,0,22,0,0,0,0,0,null],
-        ["p1",12,"token","token_10030_mlyss_wtrman",null,null,1893,1,10,0,18650,0,0,50,1],
+        ["p1",12,"token","token_10030_mlyss_wtrman",null,null,1893,1,10,0,17702,0,0,50,1],
         ["p2",13,"op","chess_char_6_15_b",2,"uniequip_002_qiubai",4181.76,1,286,4,229959,3731,0,61,2],
-        ["p2",14,"op","chess_char_6_19_b",2,"uniequip_002_blkkgt",3043.7,1,13,0,54469,4287,0,15,2],
+        ["p2",14,"op","chess_char_6_19_b",2,"uniequip_002_blkkgt",3043.7,1,13,1,53977,4287,0,15,1],
         ["p2",15,"op","chess_char_5_01_b",1,"uniequip_002_excu2",2545.4,1,15,0,20815,813,805,14,1],
         ["p2",16,"op","chess_char_6_17_b",2,"uniequip_002_nearl2",5843.68,1,287,3,119375,3269,0,32,2],
         ["p2",17,"op","chess_char_6_12_b",1,"uniequip_002_rosmon",5557.09,1,2,0,91283,0,0,11,1],
-        ["p2",18,"op","chess_char_6_13_b",1,"uniequip_002_angel2",3727.84,1,17,0,223289,4628,1054,32,1],
+        ["p2",18,"op","chess_char_6_13_b",1,"uniequip_002_angel2",3769.27,1,17,0,225041,4587,1054,32,1],
         ["p2",19,"op","chess_char_6_14_b",2,"uniequip_002_lumen",2088.9,1,4,0,0,0,4136,7,1],
         ["p2",20,"op","chess_char_6_16_b",2,"uniequip_002_halo2",1741.19,1,19,0,16126,1205,0,22,2],
         ["p2",21,"op","chess_char_6_18_b",2,"uniequip_002_whitw2",1695.1,1,6,0,74276,0,0,10,1],
@@ -714,10 +714,10 @@
         "enemy_2009_csaudc": [2,2,0,1835,68797],
         "enemy_2010_csdcr": [2,0,0,4051,17542],
         "enemy_2016_csphtm": [2,2,0,24518,1560000],
-        "enemy_2017_csphts": [6,5,0,747,241329]
+        "enemy_2017_csphts": [6,5,0,747,239540]
       },
-      "hooks": [1,44,2222,521,521,1330,1487,863,11,18,44,33,64,18501,1003,19,14,0,1,9,0,15,96],
-      "events": {"atk":663,"castHit":4,"deploy":30,"die":18,"dmg":1375,"engage":21,"face":47,"fx":736,"heal":194,"skill":78,"spawn":40,"status":561,"swing":532},
+      "hooks": [1,44,2216,520,520,1326,1481,853,11,18,44,33,64,18447,998,19,14,0,1,9,0,15,96],
+      "events": {"atk":662,"castHit":4,"deploy":30,"die":18,"dmg":1371,"engage":21,"face":47,"fx":736,"heal":194,"skill":77,"spawn":40,"status":560,"swing":532},
       "fx": {
         "airstrike": 14,
         "blink": 10,
@@ -762,7 +762,7 @@
         "wanted": 6,
         "whitw2Drones": 240
       },
-      "snaps": "44280edb 730a0a78 ae60d015 78127773 0599f605 7463cab9 8136e6ca b1c9e04d"
+      "snaps": "c7efcba5 287b5fb8 f8358544 9c4fc6ba 667c0df1 2a4597d9 1443aee7 973162af"
     },
     "boss-boss_5-solo": {
       "about": "卢西恩，“猩红血钻” solo pool 780000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",

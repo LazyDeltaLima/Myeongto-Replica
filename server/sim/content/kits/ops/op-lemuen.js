@@ -69,11 +69,13 @@ function ensureWanted(battle) {
   // the mark is one buff per enemy whose blackboard is the source's with the highest damage_scale (char_lemuen_range_aim:
   // maxStackCnt 1, priorityBBKeys damage_scale); with DEA-X `uniequip_003_lemuen` that blackboard also holds
   // damage_scale_lemuen = damage_scale + damage_scale_add (char_lemuen_laterano_range_e_003 BlackboardAdd), the scale a
-  // 蕾缪安's damage takes instead (char_lemuen_range_aim_e_003: FilterId char_4193_lemuen → DamageScale damage_scale_lemuen)
+  // 蕾缪安's damage takes instead (char_lemuen_range_aim_e_003: FilterId char_4193_lemuen → DamageScale damage_scale_lemuen).
+  // ON_TAKE_DAMAGE tests only the source's group tag (CheckCharacterGroupTag MODIFIER_SOURCE laterano) and its DamageScale
+  // filters nothing (_filterDamageType / _filterApplyWay / _filterModifierKey off): every damage with a Laterano source
+  // counts — attacks, skills, talents, DoT ticks — and 无来源 damage (no source) does not
   battle.on('hit', (ctx) => {
     const s = ctx.source, t = ctx.target;
     if (!s || !t || s.side !== 'ally' || t.side !== 'enemy' || !hasPower(s, 'laterano')) return;
-    if (!ctx.dmg.isAttack && !ctx.dmg.isSkill) return;
     if (!t.findBuff('lemuen:wanted')) return;
     let best = null;
     for (const u of activeLem()) {

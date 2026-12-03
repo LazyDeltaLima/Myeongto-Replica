@@ -3920,7 +3920,7 @@
       "bossHpLeft": null,
       "rngDraws": 185,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":36,"total":122,"perfect":false,"leaks":89,"leaksUncounted":0,"coins":4,"dmg":1489568,"bossDmg":0,"heal":33540,"deaths":20,"layerGains":{}}},
+      "players": {"p1":{"killed":36,"total":122,"perfect":false,"leaks":89,"leaksUncounted":0,"coins":4,"dmg":1492622,"bossDmg":0,"heal":33540,"deaths":20,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_6_15_a",1,null,0,0,4,3,61479,4285,0,37,1],
         ["p1",2,"op","chess_char_6_14_a",1,null,0,0,659,0,16803,10046,0,16,0],
@@ -3933,7 +3933,7 @@
         ["p1",9,"op","chess_char_6_11_a",2,null,0,0,573,0,104680,5951,21332,50,1],
         ["p1",10,"op","chess_char_6_12_a",1,null,0,0,697,0,4443,5534,539,0,1],
         ["p1",11,"op","chess_char_6_17_a",2,null,0,0,536,1,89699,11146,2968,13,0],
-        ["p1",12,"op","chess_char_6_18_a",1,null,0,0,5,3,155113,8355,4845,25,2],
+        ["p1",12,"op","chess_char_6_18_a",1,null,0,0,5,3,158167,8355,4845,25,2],
         ["p1",13,"token","token_10069_mcnist_mcgraf",null,null,0,0,356,0,5796,5830,230,13,null],
         ["p1",14,"token","token_10054_phatm2_encdool",null,null,100,0,508,0,0,0,0,0,null],
         ["p1","~1","token","token_10015_dusk_drgn",null,null,0,0,18,0,732,1997,0,4,null]
@@ -3948,14 +3948,14 @@
         "enemy_1198_msfshu": [1,1,0,0,9],
         "enemy_1234_dsubrl": [1,0,1,8876,25004],
         "enemy_1361_dthrow_2": [1,0,1,2942,37763],
-        "enemy_1430_lrrook": [1,0,1,0,126639],
+        "enemy_1430_lrrook": [1,0,1,0,129693],
         "enemy_2021_syfish": [1,1,0,100,31489],
         "enemy_9008_acbunn": [18,1,17,43984,335020]
       },
       "hooks": [1,155,6161,909,909,2861,3697,3942,59,154,23,23,20,16708,186,77,125,89,1,152,0,35,0],
       "events": {"atk":980,"bounty":2,"castHit":11,"deploy":30,"die":65,"dmg":3547,"engage":13,"face":15,"fx":1161,"heal":595,"leak":89,"skill":46,"spawn":140,"status":612,"swing":1013,"tplfx":1},
       "fx": {"aoe":10,"blast":11,"burst":35,"cannon":17,"crit":7,"ember":2,"explode":28,"heal":51,"kitHit":458,"lemuenAim":16,"levitate":88,"lock":8,"logosLexicon":24,"lure":11,"mantraGate":2,"mote":18,"motes":26,"palsy":28,"pulse":44,"reweave":1,"shield":66,"shieldBreak":8,"stacks":58,"summon":5,"talent":1,"telegraph":11,"wanted":9,"zone":118},
-      "snaps": "12dca856 67bcee46 c5b3256f b7f92e5a b5c7712c 50cccf52 7263a8c5 ca74b3a7 ac60867f 62c062ad 6e34a6de 154a9825 e3b40093 2ed2d844 09f7cb05 93c1e68b b5e9375e d6d558dc fbf2750e 4cac8287 d115fd3d"
+      "snaps": "12dca856 67bcee46 c5b3256f b7f92e5a b5c7712c 50cccf52 7263a8c5 ca74b3a7 033eb1e8 02f3cd24 834fa978 ce9abf13 3bdadad6 acb5b704 ec3e08ae e2bd61bc 7b5c61f9 737d944b 031d37c1 d8833784 4554ac6e"
     },
     "roster-059": {
       "about": "pass 2 band 7: chess_char_6_20_a chess_char_6_04_b chess_char_6_05_b chess_char_6_19_a chess_char_6_01_b chess_char_6_02_b chess_char_6_03_b chess_char_6_06_b chess_char_6_07_b chess_char_6_08_b chess_char_6_09_b chess_char_6_10_b token_10030_mlyss_wtrman token_10017_skadi2_dedant token_10054_phatm2_encdool",
