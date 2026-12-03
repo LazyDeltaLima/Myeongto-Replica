@@ -517,10 +517,10 @@
         ["p1",2,"op","chess_char_4_01_b",2,"uniequip_002_rmixer",867.17,1,5,2,11301,6922,1880,18,1],
         ["p1",3,"op","chess_char_5_14_b",1,"none",0,0,774,1,45737,15318,4451,22,10],
         ["p1",4,"op","chess_char_5_17_b",1,"uniequip_002_f12yin",2594.43,1,587,0,46983,17088,8285,42,2],
-        ["p1",5,"op","chess_char_5_15_b",1,"uniequip_002_thorn2",0,0,656,4,480334,3221,647,98,17],
+        ["p1",5,"op","chess_char_5_15_b",1,"uniequip_002_thorn2",0,0,656,3,480821,3221,647,98,17],
         ["p1",6,"op","chess_char_5_20_b",2,"uniequip_002_aglina",0,0,690,1,105163,11484,2013,40,4],
         ["p1",7,"op","chess_char_5_21_b",1,"uniequip_002_sntlla",1791.9,1,19,1,193819,3932,897,211,6],
-        ["p1",8,"op","chess_char_5_22_b",1,"uniequip_002_nymph",0,0,3,2,174222,2232,460,40,16],
+        ["p1",8,"op","chess_char_5_22_b",1,"uniequip_002_nymph",0,0,3,3,173735,2232,460,40,16],
         ["p1",9,"op","chess_char_5_23_b",1,"uniequip_002_reckpr",1686.19,1,7,0,0,4415,29552,65,5],
         ["p1",10,"op","chess_char_4_02_b",2,"uniequip_002_mostma",1183.06,1,15,1,141021,3932,525,73,3],
         ["p2",11,"op","chess_char_4_11_b",1,"uniequip_002_cathy",0,0,617,0,0,7575,158,0,1],
@@ -583,7 +583,7 @@
         "weightless": 4,
         "zone": 340
       },
-      "snaps": "1ce8824d 13a202f5 78b87e6f ddc1ef2d 0525571d edfbaffc 93eb59e0 8ffe444b ba5a4bfb 0d4054db ce42619a 74fc54cd 84de83b3 0afdff62 3f625de8 9645c995 5f5277f2 d0451bee e6f729de 8472df9c"
+      "snaps": "1ce8824d 13a202f5 78b87e6f ddc1ef2d 0525571d edfbaffc 93eb59e0 8ffe444b ba5a4bfb 0d4054db ce42619a 74fc54cd 84de83b3 ae0c849a 6d2b3e70 3ee974cd 7829345a 60b6e016 34b17b56 299cc404"
     },
     "boss-boss_4-solo": {
       "about": "盐风主教昆图斯 solo pool 4200000: chess_char_4_17_b chess_char_4_18_b chess_char_4_23_b chess_char_4_19_b chess_char_4_22_b chess_char_4_20_b chess_char_4_21_b chess_char_4_24_b chess_char_4_25_b chess_char_4_26_b",

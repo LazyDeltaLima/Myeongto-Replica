@@ -2310,9 +2310,19 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     6단계 정예의 모듈 PRI-Y(`uniequip_003_nymph`) 3단계에서는 `nymph_e_003_t_1`의 bb `nymph_t_1[ep_damage].interval` 0.7(「每0.7秒」;
     CreateBuff의 `stripBlackboardParamsWithBuffKey`가 접두를 떼어 그 버프의 `interval`로 — `Buff.Reset`이 bb `interval`을 읽음).
     S2 「공포의 폭파」는 `nymph_s_2`가 맞은 적이 폭발 중이면 곧바로 0.85 배율의 같은 버프를 건다(스킬 bb에 `interval`이 없어 1.0초,
-    첫 틱 곧바로). 예전 키트는 맞은 순간 폭발을 보고 1초 뒤 첫 틱, 주기는 늘 1초였다. 재능 버프가 이미 있을 때 S2의 것이 이기면
-    배율과 주기만 바뀜 [추정·미조사: 같은 키 버프를 `priorityBBKeys`로 덮을 때 타이머를 새로 시작하는지는 `BuffContainer`를 안 읽음].
+    첫 틱 곧바로). 예전 키트는 맞은 순간 폭발을 보고 1초 뒤 첫 틱, 주기는 늘 1초였다.
     재발 방지: `test/content/kits_t6.test.js` 「妮芙 (tier 6 elite): 失魂 ticks 0.1 s after the hit…」.
+  - 님프 재능 1 「실혼」의 끝과 S2의 덮어쓰기 (2026-12-03, 공식 클라에서 확인): `nymph_t_1[ep_damage]`는 ON_BUFF_START에
+    `AttachAsDerivedBuffById`(`nymph_t_1`, `_finishDerivedBuffIfParentFinish` 참)로 그녀의 재능 버프에 파생으로 붙고(S2가 건 것도 같은
+    템플릿), 유닛이 끝나면(쓰러짐·퇴각) `BuffContainer.OnOwnerFinish`가 그 버프들을 끝내며 `Buff.OnFinish`가 파생 버프를 끝낸다 —
+    지속 피해는 그녀가 필드를 떠나는 순간 끝난다(키트: `death` 훅이 적들의 그 버프를 뗌, 틱에서도 확인). 예전 키트는 폭발이 끝날
+    때까지 돌았다. S2의 버프가 재능 버프가 있는 적에 걸리면: 템플릿이 `overrideType` DEFAULT·`maxStackCnt` 1·`independentCharacterSource`
+    (그녀마다 한 묶음)라 둘 다 묶음에 들고 `priorityBBKeys` `element_atk_scale`로 줄 서며(`Buff.CompareTo`: 우선순위 높은 것이 앞, 같으면
+    먼저 붙은 것), 켜지는 것은 맨 앞 하나이고 트리거는 켜진 버프만 돈다 — 배율이 높은 S2의 것은 자기 타이머로 곧바로 첫 틱, 그 뒤 자기
+    주기(1.0초); 재능 버프는 꺼진 채 이펙트를 들고 폭발 끝까지 남는다. 배율이 같거나 낮으면 아무것도 안 바뀐다. 키트는 기록 하나를 새
+    버프로 바꾸고 'soul' 이펙트는 다시 안 낸다(S2의 `CreateBuff`에 이펙트 이름이 없음). 예전 키트는 배율·주기만 제자리에서 바꿔 옛 박자로
+    틱했다. 재발 방지: `test/content/kits_t6.test.js` 「妮芙 (tier 6): 失魂 DoT ends when she leaves the field…」·「妮芙 (tier 6): S2 over a
+    running 失魂 DoT starts its own…」.
   재발 방지: `test/seasons.test.js` 「kits: another season's chess id…」(`ONE_KIT`에 넷을 더함), `test/sim/kit-home-skill.test.js`(예외 목록
   `OTHER_CAUSE`가 비었음 — 규정 님프 S1·S3도 키트 사양).
 - 재발 방지: 원인 제거 — 키트 계약에 「기본 스킬」 칸이 없음(`selectSkillSpec`이 `skills[스킬 id]`만 읽음); 두 시즌이 같은 스킬에 같은 종류의 사양을 주는지는 `test/sim/kit-home-skill.test.js`.

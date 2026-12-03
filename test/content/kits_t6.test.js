@@ -656,6 +656,59 @@ test('妮芙 (tier 6 elite): 失魂 ticks 0.1 s after the hit, then every second
   }
 });
 
+test('妮芙 (tier 6): 失魂 DoT ends when she leaves the field (knocked out or withdrawn) — a derived buff of her talent buff', () => {
+  // client: nymph_t_1[ep_damage] ON_BUFF_START AttachAsDerivedBuffById nymph_t_1 (finish with the parent); her leaving
+  // finishes her buffs (docs/rules/sim.md 「다른 시즌 기물의 키트 스킬」 님프)
+  for (const leave of ['retreat', 'killed']) {
+    const h = battle({ units: [{ chessId: 'chess_char_6_10_b', row: 10, col: 3 }], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }] });
+    const u = h.unit('chess_char_6_10_b');
+    h.step();
+    const e = enemyAt(h, 'enemy_dummy');
+    h.b.dealDamage(null, e, { type: 'element', element: 'apoptosis', amount: 1e5 });
+    const ticks = () => h.dmg.filter((d) => d.src === u.id && d.tags.includes('nymphSoul')).length;
+    assert.ok(h.runUntil(() => ticks() >= 1, 4), `${leave}: the DoT ticked`);
+    assert.ok(e.findBuff(`nymph:soul:${u.id}`));
+    if (leave === 'retreat') h.b.retreat(u);
+    else h.b.dealDamage(null, u, { type: 'true', amount: 1e9 });
+    assert.ok(!u.alive, `${leave}: she left`);
+    const n = ticks();
+    assert.ok(!e.findBuff(`nymph:soul:${u.id}`), `${leave}: the DoT ends as she leaves`);
+    h.run(3);
+    assert.ok(e.findBuff('apoptosisBurst'), `${leave}: the burst still runs`);
+    assert.equal(ticks(), n, `${leave}: no tick after she left`);
+  }
+});
+
+test('妮芙 (tier 6): S2 over a running 失魂 DoT starts its own — a tick at once at the skill scale, then its own period', () => {
+  // client: the S2's nymph_t_1[ep_damage] (higher priorityBBKeys element_atk_scale) goes ahead of the talent's in their DEFAULT
+  // override group and only the enabled one triggers: a new timer (waitFirstTriggerInterval false), not the old phase
+  const h = battle({ units: [{ chessId: 'chess_char_6_10_a', row: 10, col: 3 }], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }] });
+  const u = h.unit('chess_char_6_10_a');
+  const scale = u.def.skill.bb.element_atk_scale, base = u.def.talents[0].bb.element_atk_scale;
+  assert.ok(scale > base, 'data: the S2 raises 失魂');
+  h.step();
+  const e = enemyAt(h, 'enemy_dummy');
+  h.b.dealDamage(null, e, { type: 'element', element: 'apoptosis', amount: 1e5 });
+  const soul = () => h.dmg.filter((d) => d.src === u.id && d.tags.includes('nymphSoul'));
+  assert.ok(h.runUntil(() => soul().length >= 2, 6), 'the talent DoT ticks');
+  assert.ok(near(soul()[0].amount, u.s.atk * base, 1e-3));
+  // the S2 cast on the next attack, landing off the talent DoT's phase
+  h.run(0.4);
+  u.skill.sp = u.skill.spCost;
+  assert.ok(h.runUntil(() => h.dmg.some((d) => d.src === u.id && d.skill && d.type === 'arts'), 10), 'S2 hit');
+  const s2 = /** @type {{ t: number }} */ (h.dmg.find((d) => d.src === u.id && d.skill && d.type === 'arts'));
+  h.run(3.2);
+  assert.ok(e.findBuff('apoptosisBurst'), 'the burst still runs');
+  const after = soul().filter((d) => d.t >= s2.t);
+  const TICK = 1 / 30;
+  assert.ok(after.length >= 3, 'ticks after the S2');
+  assert.ok(Math.abs(after[0].t - s2.t) <= TICK + 1e-9, `a tick at the S2 hit (${after[0].t - s2.t} s after)`);
+  for (const d of after) assert.ok(near(d.amount, u.s.atk * scale, 1e-3), `the skill scale ${d.amount / u.s.atk}`);
+  for (let i = 1; i < after.length; i++) assert.ok(Math.abs(after[i].t - after[i - 1].t - 1) <= TICK + 1e-9, `period ${after[i].t - after[i - 1].t}`);
+  assert.equal(h.eventsOf('fx').filter((ev) => ev[1] === 'soul').length, 1, 'one 失魂 effect (the S2\'s buff names none)');
+  checkInvariants(h.b);
+});
+
 test('缪尔赛思: 流形 copies the operator above it (90 %), S3 gives 13 DP and +22 % ATK to her and 流形', () => {
   const h = battle({
     units: [

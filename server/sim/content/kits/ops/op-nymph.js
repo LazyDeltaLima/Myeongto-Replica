@@ -18,8 +18,8 @@ export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 妮芙 — S2 怵然震爆 (1/2 charges): next attack 270/300 % ATK arts + 4/5 s fear on the target and an equal arts splash
   // (projectile_range), every hit adding 18/22 % of its damage as apoptosis; targets in an apoptosis burst raise T1 to 70/85 %.
-  // T1 失魂: hitting an enemy in an apoptosis burst → 40 % ATK elemental damage per second until the burst ends (the first
-  // tick 0.1 s after the hit; module PRI-Y stage 3: every 0.7 s).
+  // T1 失魂: hitting an enemy in an apoptosis burst → 40 % ATK elemental damage per second until the burst ends or she leaves
+  // (the first tick 0.1 s after the hit; module PRI-Y stage 3: every 0.7 s).
   // T2 窥心钥: an apoptosis burst in range → ATK +2 % (×10); with module 心声 stage 3 any burst on the field, ATK +3 % and
   // ASPD +12 from 10 stacks. Module (elite): ×damage_scale vs enemies in a burst.
   // S1 笞心击 (duration): ATK +; attacks add attack@ep_damage_ratio of their damage as 凋亡损伤 and, on a target in an
@@ -44,18 +44,22 @@ export default {
       if (!burst || !(scale > 0)) return;
       const key = soulKey(unit);
       const cur = /** @type {BuffRec | null} */ (e.findBuff(key));
-      // the S2's buff over the talent's (one buff, priorityBBKeys element_atk_scale): the higher scale with its period
-      // [ASSUMED: whether the client restarts the timer on that override is not read — the scale and period change in place]
-      if (cur) { if (scale > num(cur.data.scale)) { cur.data.scale = scale; cur.interval = iv; } return; }
+      // a second nymph_t_1[ep_damage] of hers (the S2's over the talent's) joins the same DEFAULT override group, ordered by
+      // priority (priorityBBKeys element_atk_scale; a tie keeps the older first): only the first is enabled and only an
+      // enabled buff triggers, so a higher scale runs as a new buff — its own period, the first trigger at once — while the
+      // older stays disabled (its effect held) until the burst ends; a lower or equal one changes nothing. The kit keeps one
+      // record: the new buff replaces it, with no second 'soul' effect (the S2's CreateBuff names none)
+      if (cur && !(scale > num(cur.data.scale))) return;
       /** @param {Unit} x @param {BuffRec} buff */
       const tick = (x, buff) => {
-        if (!x.findBuff('apoptosisBurst')) { battle.removeBuff(x, buff); return; }
+        // ON_BEFORE_EP_BREAK_FINISH ends it; so does her leaving (a derived buff of her talent buff nymph_t_1: the 'death' hook)
+        if (!x.findBuff('apoptosisBurst') || !on(unit)) { battle.removeBuff(x, buff); return; }
         elementHit(battle, unit, x, unit.s.atk * num(buff.data.scale), 'nymphSoul', 'apoptosis');
       };
       const b = /** @type {BuffRec | null} */ (battle.addBuff(e, {
         key, duration: Math.max(0.1, burst.timeLeft), interval: iv, data: { scale }, onTick: ({ unit: x, buff }) => tick(x, buff),
       }));
-      battle.fx('soul', { x: e.x, y: e.y, id: e.id, src: unit.id, t: Math.max(0.1, burst.timeLeft) });
+      if (!cur) battle.fx('soul', { x: e.x, y: e.y, id: e.id, src: unit.id, t: Math.max(0.1, burst.timeLeft) });
       if (b) tick(e, b);   // waitFirstTriggerInterval false: the first tick as it starts
     };
     return {
@@ -99,6 +103,12 @@ export default {
                 if (on(unit) && e.alive && !e.findBuff(soulKey(unit))) soul(battle, unit, e, soulBase, soulIv);
               }, { owner: unit });
             }
+          }, { owner: unit });
+          // her leaving the field (knocked out, withdrawn) finishes her buffs, so her talent buff's derived DoTs end with it
+          // (nymph_t_1[ep_damage] ON_BUFF_START AttachAsDerivedBuffById nymph_t_1, finish with the parent; the S2's too)
+          battle.on('death', (c) => {
+            if (c.unit !== unit) return;
+            for (const x of battle.enemies) battle.removeBuff(x, soulKey(unit));
           }, { owner: unit });
         } },
         { install(battle, unit) { // 窥心钥
