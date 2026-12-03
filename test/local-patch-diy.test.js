@@ -477,17 +477,38 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
       assert.ok(withMod > without * 1.1, `${withMod} vs ${without}`);
     });
 
-    test('S2 满月的舞会: organ attacks deal arts damage; in Fever every attack hits twice', () => {
-      const h = solo({}, 1, { secs: 200, enemies: [{ key: ENEMY, time: 0, route: 0, count: 160, interval: 1 }, { key: ENEMY, time: 0.5, route: 1, count: 160, interval: 1 }] });
+    test('S2 满月的舞会: organ attacks deal arts damage; in Fever every attack is two notes 0.2 s × swing scale apart, one hit each', () => {
+      // docs/rules/diy.md 「사키코 S2」 Fever: charpack S2_Fever / S2_Fever_Mag attacks have `_additionalTimes` 1, `_triggerDelta` 0.2
+      const h = makeBattle({ seed: 5, timeLimit: 210, captureNoisy: true, units: [op('oblvns', { sk: 1, row: 10, col: 4 })],
+        enemies: [{ key: ENEMY, time: 0, route: 0, count: 160, interval: 1 }, { key: ENEMY, time: 0.5, route: 1, count: 160, interval: 1 }] });
       const u = h.unit(1);
+      const births = [], fevers = [], strikes = new Map();
+      const fx0 = h.b.fx.bind(h.b);
+      h.b.fx = (k, p) => {
+        if (k === 'sunBurst') fevers.push(h.b.time);
+        if (k === 'oblvnsNote' && p.e === 'born') births.push({ t: h.b.time, w: p.w ?? 1, blank: !!p.b });
+        return fx0(k, p);
+      };
+      const dd = h.b.dealDamage.bind(h.b);
+      h.b.dealDamage = (src, t, d) => {
+        if (src === u && d?.isAttack && d.attackId && !d.tags?.includes('note')) (strikes.get(d.attackId) || strikes.set(d.attackId, []).get(d.attackId)).push(h.b.time);
+        return dd(src, t, d);
+      };
+      h.run(200);
       assert.equal(h.b.errors.length, 0);
       const atk = h.hooksOf('damaged').filter((x) => x.source === u && x.dmg?.isAttack && !x.dmg.tags?.includes('note'));
       assert.ok(atk.some((x) => x.type === 'arts'), 'organ: arts');
       assert.ok(atk.some((x) => x.type === 'phys'), 'piano: phys');
       assert.ok(h.eventsOf('fx').some((e) => e[1] === 'sunBurst'), 'Fever reached');
-      const hits = new Map();
-      for (const x of atk) if (x.dmg.attackId) hits.set(x.dmg.attackId, (hits.get(x.dmg.attackId) || 0) + 1);
-      assert.ok([...hits.values()].some((n) => n >= 2), 'a Fever attack hits twice');
+      assert.ok(births.every((n) => n.w === 1), 'every S2 note is one note (no two-hit note)');
+      const inFever = (t) => fevers.some((f) => t >= f && t < f + 20);
+      const gaps = (list) => list.slice(1).map((n, i) => n.t - list[i].t);
+      const feverGaps = gaps(births.filter((n) => !n.blank && inFever(n.t)));
+      assert.ok(feverGaps.some((g) => g > 0.05 && g <= 0.2 + 1e-6), `the second note of a Fever attack (${feverGaps.slice(0, 8)})`);
+      assert.ok(gaps(births.filter((n) => !n.blank && !inFever(n.t))).every((g) => g > 0.2 + 1e-6), 'one note per attack outside Fever');
+      const twice = [...strikes.values()].filter((l) => l.length === 2);
+      assert.ok(twice.length > 0 && twice.every((l) => l[1] > l[0]), 'a Fever attack lands twice, its notes at different times');
+      assert.ok([...strikes.values()].every((l) => l.length <= 2));
     });
   });
 

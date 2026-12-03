@@ -20,8 +20,8 @@
 // that 57 client projectiles use with `_lifeTime` 0 (shields, rays living until their logic ends) — so not a timer
 // [inference]; NOTE_SAFETY only bounds a note that could chase forever (a sim guard, not a game rule).
 // When she leaves, every note not tracing is cleared (PRTS "自身退场时，清除所有不处于【跟踪移动】状态的音符"). The note
-// count is the live notes (client: oblvns_t_1[cnt] +1 on a note's birth, −1 on its end). One note per attack (S2 Fever /
-// S3 piano: 2, their profile hits), 8 per S1 cast, S3 + 2 organ notes. Each note change is a battle.fx 'oblvnsNote' event
+// count is the live notes (client: oblvns_t_1[cnt] +1 on a note's birth, −1 on its end). One note per attack (S3 piano: 2,
+// its profile hits), 8 per S1 cast, S3 + 2 organ notes; S2 in Fever: a second note FEVER_GAP later (FEVER_GAP below). Each note change is a battle.fx 'oblvnsNote' event
 // for the client's official note effect (render/fxgame.js).
 // 持续攻击 (talent 1, local patch 2026-10-05; namu 4.6 / PRTS 备注): with no enemy in range she keeps attacking at her
 // attack interval — each such attack recovers attack-type SP and plays an untargeted note (counts for the stacks), which
@@ -33,7 +33,7 @@
 // herself included (namu 4.6 "자신을 포함한"; S3's wider range counts), get ASPD +attack_speed (the 范围延伸 to other
 // Ave Mujica members has nobody to apply to). Fever (gamedata_const: "Fever累计至450点时，任意一位Ave Mujica成员手动
 // 触发技能后，在场所有Ave Mujica成员20秒内会持续释放当前技能"): a skill cast at ≥ 450 starts 20 s in which her skill
-// recasts as soon as it ends, SP-free; S2 attacks hit twice; under S3 a fatal hit does not knock her out until it ends.
+// recasts as soon as it ends, SP-free; S2 attacks fire a second note (FEVER_GAP); under S3 a fatal hit does not knock her out until it ends.
 // S2 满月的舞会 (a mode, no duration): piano (start: ATK +attack@atk, phys) ↔ organ (ASPD +attack@attack_speed, arts);
 // each cast switches. The official client casts it once here (a `ToggleSkill`, whose cast flips `toggled`, and
 // `AutoChessBattleTrigger._DoDefaultCheck` → `_CheckToggleSkill` refuses a toggled one: piano → organ for good) — held
@@ -44,6 +44,7 @@
 import { COLS } from '../../../constants.js';
 import { dirVec } from '../../../dir.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
+import { attackTiming } from '../../../ai.js';
 import { talentBb, alliesInGridOf, installAura } from '../shared/tier1.js';
 import { hypot, atan2, sin, cos } from '../../../detmath.js';
 /** @import { KitFns, KitFn, KitSkill, KitChess, KitDef } from '../shared/tier1.js' */
@@ -72,6 +73,19 @@ const STATE = new WeakMap();
 const bstate = (battle) => { let s = STATE.get(battle); if (!s) STATE.set(battle, (s = { fever: new Map() })); return s; };
 
 const FEVER_NEED = 450, FEVER_TIME = 20, NOTE_SAFETY = 60;
+/**
+ * S2 in Fever (charpack modes S2_Fever / S2_Fever_Mag; 2026-12-04 official client check): each of their attack abilities —
+ * Combat and Attack/RangedMulti (`MultiRangedAttack`), Attack/RangedAlways (`MultiProjectileToTileAbility`) — has
+ * `_additionalTimes` 1 and `_triggerDelta` 0.2: a second spell, a note of its own (one hit), m_animScale × 0.2 s after the
+ * first (`OnWaitForTriggerDelta`, `_waitAttackEventForAllAttacks` off); the spell re-selects its target (FROM_OWNER
+ * selector, `_allowNoTarget` + `_emitToInputPosWhenTargetIsInvalid`: none left → the note flies free and seeks).
+ * Until 2026-12-04 one note hit twice (`w` 2). The modes' GeneralAbilities `ExtraAttack` / `ExtraAttackMelee` (organ notes
+ * _s2_slow / _s2_slow_t) are cast by nothing in this mode: no buff template (`TriggerAbility` names only S3's
+ * `ExtraAttackMagic`), no prefab component, no Ave Mujica member's prefab names them — talent 2's ComposedRangeTalent
+ * `_attachedAbilityNames` only lends them its range. [추정·미조사: the RangedAlways (blank) ability plays no clip of its own —
+ * its m_animScale is taken as her swing's, attackTiming().scale; how the client scales it is not read.]
+ */
+const FEVER_GAP = 0.2;
 /**
  * Note flight per client projectile prefab (tiles/s, s): `free` the free-flight speed (`sine`: its 扩张正弦 amplitude,
  * drawn by the client only — the sim flies straight), tracing at `track` turning `turn`/s (direction lerp; PRTS "转向速度
@@ -136,6 +150,8 @@ function sakiko(bb, chess, def) {
   };
   /** @param {Battle} battle @param {Unit} unit */
   const inFever = (battle, unit) => feverOf(battle, unit).until > battle.time;
+  /** S2's Fever modes: every attack a second spell (FEVER_GAP). @param {Battle} battle @param {Unit} unit */
+  const feverTwice = (battle, unit) => sid === 'skchr_oblvns_2' && inFever(battle, unit);
   /** @param {Battle} battle @param {Unit} unit */
   const startFeverIfFull = (battle, unit) => {
     const f = feverOf(battle, unit);
@@ -321,9 +337,19 @@ function sakiko(bb, chess, def) {
           P.list = P.list.filter((p) => !mine.includes(p));
           const mode = modeOf(unit), w = Math.max(1, num(battle.effectiveProfile(unit)?.hits, 1)); // S3's hits: 2 is a skill override
           const cachedAtk = { atk: unit.s.atk, atkScaleMul: unit.s.atkScaleMul };
+          const twice = feverTwice(battle, unit), seq = unit.deploySeq;
           for (const p of mine) {
             /** @type {Projectile & { cachedAtk?: unknown }} */ (p).cachedAtk = cachedAtk;
             spawnNote(battle, unit, { mode, target: p.target, w, hit: (t, n) => p.onHit({ battle, projectile: p, target: t, x: n.x, y: n.y }) });
+            // S2 in Fever: the spell 2 of the same attack (FEVER_GAP) — its own note, with the ATK cached as it leaves
+            if (twice) battle.after(FEVER_GAP * attackTiming(unit).scale, () => {
+              if (unit.deploySeq !== seq || !live(unit) || !unit.canAct) return;
+              const pool = inRange(battle, unit);
+              let target = p.target && noteTargetOk(p.target) && pool.includes(p.target) ? p.target : null;
+              if (!target && pool.length) target = sortEnemyTargets(battle, unit, pool, null)[0] ?? null;
+              const again = { cachedAtk: { atk: unit.s.atk, atkScaleMul: unit.s.atkScaleMul } };
+              spawnNote(battle, unit, { mode, target, hit: (t, n) => p.onHit({ battle, projectile: again, target: t, x: n.x, y: n.y }) });
+            }, { owner: unit });
           }
         }, { owner: unit });
         // 持续攻击 (local patch): the step's attack loop (ai.js updateAlly, before 'tick') found no target — attack anyway.
@@ -342,14 +368,24 @@ function sakiko(bb, chess, def) {
           // the attack clip, no target; 'RangedAlways' (the 'atk' 5th field) names the attack group's child the client casts
           // here — it has no ability bank, so audio.js sounds none of the attack's cues, only the note's birth (fx `b`)
           battle._ev(['atk', unit.id, null, prof.projectile || 'arrow', 'RangedAlways']);
-          // the cached ATK × attack scale of this attack; S2 organ: arts (its profile copy); S2 Fever / S3: two hits
+          // the cached ATK × attack scale of this attack; S2 organ: arts (its profile copy); S3: two hits
           const atk = unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1);
           const type = prof.dmgType === 'arts' ? 'arts' : 'phys', hits = Math.max(1, num(prof.hits, 1));
-          spawnNote(battle, unit, { mode: modeOf(unit, true), w: hits, blank: true, hit: (t) => {
+          /** @param {number} amount */
+          const blankHit = (amount) => (/** @type {Unit} */ t) => {
             const dm = prof.dmgMul;
             const cut = skillNoRangedCut && unit.skill?.active ? 1 : num(typeof dm === 'function' ? dm(battle, /** @type {ProfiledUnit} */ (unit), t) : dm, 1);
-            for (let h = 0; h < hits && t.alive; h++) battle.dealDamage(unit, t, { amount: atk * cut, type, isAttack: true, tags: ['note', 'blankNote'] });
-          } });
+            for (let h = 0; h < hits && t.alive; h++) battle.dealDamage(unit, t, { amount: amount * cut, type, isAttack: true, tags: ['note', 'blankNote'] });
+          };
+          const blankMode = modeOf(unit, true);
+          spawnNote(battle, unit, { mode: blankMode, w: hits, blank: true, hit: blankHit(atk) });
+          if (feverTwice(battle, unit)) {   // S2 in Fever: RangedAlways' spell 2 (FEVER_GAP)
+            const seq = unit.deploySeq;
+            battle.after(FEVER_GAP * attackTiming(unit).scale, () => {
+              if (unit.deploySeq !== seq || !live(unit) || !unit.canAct) return;
+              spawnNote(battle, unit, { mode: blankMode, blank: true, hit: blankHit(unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1)) });
+            }, { owner: unit });
+          }
           if (s3On(unit)) s3Organ(battle, unit, null);   // S3: + 2 organ notes (_s3_mag)
           const sk = unit.skill;   // attack-type SP, as for any attack that is not a skill attack (skills.js onAttackPerformed)
           if (sk && !sk.noSkill && sk.spType === 'attack' && !(sk.active && sk.isTimed)) sk.gainSp(1, 'attack');
@@ -396,8 +432,8 @@ function sakiko(bb, chess, def) {
         }, { owner: unit });
       }
       if (sid === 'skchr_oblvns_2') {
-        // the timbre (piano by default once she is on the field): mods + damage type; Fever: two hits.
-        // local patch 2026-10-06: the damage type / hits live on her own profile (a copy of the resolved one, like
+        // the timbre (piano by default once she is on the field): mods + damage type (Fever's second note: FEVER_GAP).
+        // local patch 2026-10-06: the damage type lives on her own profile (a copy of the resolved one, like
         // tier5.js) — ai.js performAttack never reads back a `beforeAttack` ctx.profile, so organ stayed phys and the
         // Fever double hit never happened. Re-applied when Battle._setupUnit resolves a fresh profile.
         unit.mem.timbre = 'piano';
@@ -406,8 +442,7 @@ function sakiko(bb, chess, def) {
         const applyTimbre = unit.mem.applyTimbre = () => {
           if (!live(unit)) return;
           const piano = unit.mem.timbre !== 'organ';
-          const fever = inFever(battle, unit);
-          const k = `${piano ? 'p' : 'o'}${fever ? 'F' : ''}`;
+          const k = piano ? 'p' : 'o';
           if (unit.mem.timbreKey === k && unit.profile === unit.mem.timbreProfile) return;
           if (unit.mem.timbreKey !== k) {
             unit.mem.timbreKey = k;
@@ -416,7 +451,7 @@ function sakiko(bb, chess, def) {
           if (unit.profile !== unit.mem.timbreProfile) unit.mem.timbreBase = unit.profile;
           const base = unit.mem.timbreBase;
           if (!base) return;
-          unit.profile = unit.mem.timbreProfile = { ...base, dmgType: piano ? 'phys' : 'arts', hits: fever ? 2 : (base.hits ?? 1) };
+          unit.profile = unit.mem.timbreProfile = { ...base, dmgType: piano ? 'phys' : 'arts' };
         };
         battle.every(battle.dt, applyTimbre, { owner: unit, immediate: true });
       }

@@ -293,7 +293,7 @@
     SP 비율 표시도 없을 때) → 남은 진행도가 절반 이하일 때, 곧 시전의 뒤 절반(시뮬과 같음).
     S2 수정(2026-10-06): 과부하 본탄의 `attack@atk_scale_ol`(0.7)이 적용되지 않았다(사키코 S2와 같은 원인: `beforeAttack`의 `ctx.profile`
     교체를 엔진이 다시 읽지 않음). 과부하 동안 위셔델 자신의 `unit.profile` 복사본에 `atkScale`을 넣고 끝나면 되돌린다.
-  - 사키코: 음표 수만큼 방어·저항 무시, Fever(450, 20초, 스킬 재시전·S2 2연타·S3 퇴각 안 함), S2는 시전마다 피아노↔오르간 전환(클라 프리팹
+  - 사키코: 음표 수만큼 방어·저항 무시, Fever(450, 20초, 스킬 재시전·S2 공격마다 음표 둘·S3 퇴각 안 함), S2는 시전마다 피아노↔오르간 전환(클라 프리팹
     `skchr_oblvns_2` 토글형 — `_useAbilityHandleToggle` 1·`_switchToMode` 1·`_defaultModeIndex` 2, 시작·끝 애니 `Skill_2_Trans_B`; 2026-10-10 [추론: 토글
     처리 코드 `ToggleInternal`은 안 봄]).
     **사키코 S2** (2026-10-29 공식 클라에서 확인, 보류 — 관리자 결정 2026-10-29: 이 모드에서 잘 안 쓰는 스킬): 卫戍协议 자동 조작은 S2를 **한 번만** 켠다 — `ToggleSkill.DoCast`가 시전마다 `toggled`를
@@ -303,14 +303,14 @@
     맞히는지]**. 보류를 풀면 그 확인 뒤 S2를 한 번만 켜는 토글로 바꾼다.
     재능(2026-10-06, 나무위키 4.6 평가·PRTS 비고): 재능1 「지속 공격」 — 사거리에 적이 없어도 공격 간격마다 공격한다(공격 회복 SP +1,
     음표 1개). 그 음표는 근처에 온 적을 쫓아가 발사 때 공격력으로 맞힌다(아래 음표 시뮬레이션). 정면 1칸의 통행 유형이 「없음」이면 쏘지
-    않는다. 음표 수: 공격 1개(S2 Fever 2), S1 시전 8개, S3 공격 4개(피아노 2 + 오르간 2) — 살아 있는 음표 수. 모듈 LOR-Y 2단계
+    않는다. 음표 수: 공격 1개(S2 Fever는 0.2초 뒤 하나 더), S1 시전 8개, S3 공격 4개(피아노 2 + 오르간 2) — 살아 있는 음표 수. 모듈 LOR-Y 2단계
     이상(VI단계 정예)은 「스킬 지속 중 원거리 공격력 감소 없음」. 재능2: Fever는 적에게 준 피해만 센다. 공격 속도 +는 현재 공격 범위(S3
     확대 범위 포함) 안의 오퍼레이터, **자신 포함**(이전: 재능 범위 고정, 자신 제외). 값은 데이터: 모든 단계 정예2 기준 방어 3%·저항 2%·최대
     10, Fever +3, 공격 속도 +12. VI단계 정예(모듈 3단계)는 방어 5%·저항 2.5%·최대 12.
     S2 수정(2026-10-06): 오르간 마법 피해·Fever 2연타가 실제로는 적용되지 않았다(`ai.js performAttack`이 `beforeAttack`의 `ctx.profile`
-    교체를 다시 읽지 않음). 엔진은 그대로 두고 kit이 사키코 자신의 `unit.profile` 복사본(`dmgType`·`hits`)을 음색·Fever에 맞춰 바꾼다.
+    교체를 다시 읽지 않음). 엔진은 그대로 두고 kit이 사키코 자신의 `unit.profile` 복사본(`dmgType`)을 음색에 맞춰 바꾼다(Fever 2연타는 2026-12-04부터 둘째 음표, 아래).
     음표 시뮬레이션(2026-10-06, `op-oblvns.js NOTE`·`noteStep`): 음표 하나하나를 키트가 날린다. 일반 공격은 엔진 투사체를 쏜 직후(`attack` 훅)
-    투사체 목록에서 빼서 음표로 날리고, 도착하면 그 투사체의 `onHit`(엔진 `resolveHit`: 피해 유형·Fever 2연타·원거리 감소·attackId)을 부른다
+    투사체 목록에서 빼서 음표로 날리고, 도착하면 그 투사체의 `onHit`(엔진 `resolveHit`: 피해 유형·원거리 감소·attackId)을 부른다
     — 피해가 음표가 닿을 때 들어간다(이전: 엔진 화살 14칸/초). S1 8개·S3 오르간 2개·지속 공격 음표는 키트 음표(캐시한 공격력).
     값은 EN 클라이언트 `battle/prefabs/[uc]projectiles.ab`의 `projectile_chr_oblvns*`(이동 컴포넌트 + 컨트롤러)와 charpack
     `char_4182_oblvns.ab`의 `_projectileKey` — 자유 비행(칸/초) → 최소 자유 시간(초) → 추적(칸/초 · 회전/초), 대상 탐색 주기·반경:
@@ -353,7 +353,16 @@
     키트가 엔진 투사체를 넘겨받을 때 `projectile.cachedAtk`(공격력·攻击倍率 배수)를 적고 엔진 `resolveHit`이 그 값을 쓴다. 트레잇의 원거리 감소(80%)와
     LOR-Y의 「스킬 중 감소 없음」은 지금처럼 도착 때 판정 [추론: 공식은 감소도 캐시에 들어갈 수 있음]. 테스트 `test/local-patch-diy-oblvns.test.js`
     (버프 없이·쏜 직후 공격력 2배 두 판의 같은 음표 피해가 같음, 실제 매치 경로 포함). S2 피아노의 관통은
-    그림만(피해는 1명: `_maxHitNum` 1). 사인 비행은 그림만, 시뮬레이션은 직선. 한 음표가 2타(S2 Fever, S3 피아노)면 `w: 2`로 세고 그림도 2개.
+    그림만(피해는 1명: `_maxHitNum` 1). 사인 비행은 그림만, 시뮬레이션은 직선. 한 음표가 2타(S3 피아노)면 `w: 2`로 세고 그림도 2개.
+    **S2 Fever의 둘째 음표** (2026-12-04 공식 클라에서 확인, charpack 모드 `S2_Fever`·`S2_Fever_Mag`): 두 모드의 공격 능력 셋(`Combat`·`Attack/RangedMulti`
+    `MultiRangedAttack`, `Attack/RangedAlways` `MultiProjectileToTileAbility`)이 모두 `_additionalTimes` 1·`_triggerDelta` 0.2다 — 공격마다 둘째 시전이
+    m_animScale × 0.2초 뒤(`OnWaitForTriggerDelta`, `_waitAttackEventForAllAttacks` 꺼짐) **따로 나는 음표 하나**(1타, 그때 공격력을 캐시)를 쏘고, 그 시전은
+    대상을 다시 고른다(주인 위치 선택자, `_allowNoTarget`·`_emitToInputPosWhenTargetIsInvalid`: 없으면 자유 비행으로 찾음). 그녀가 행동할 수 없거나 떠났으면
+    둘째는 없다. 2026-12-04 전엔 한 음표가 2타(`w: 2`)였다. 두 모드의 `GeneralAbilities/ExtraAttack`(오르간 `_s2_slow`·`_s2_slow_t`)·`ExtraAttackMelee`는
+    이 모드에서 아무것도 시전하지 않는다: 버프 템플릿의 `TriggerAbility`는 S3의 `ExtraAttackMagic`만 부르고(EN 전체·CN 규정 표), 사키코·Ave Mujica 다른
+    멤버의 프리팹에도 그 이름을 부르는 컴포넌트가 없다 — 재능 2 `ComposedRangeTalent._attachedAbilityNames`는 그 능력들에 재능 범위를 붙일 뿐이다.
+    **[추정·미조사: 지속 공격(RangedAlways)은 제 클립이 없어 그 m_animScale을 그녀 휘두름의 배율로 씀 — 클립 없는 능력의 배율 계산을 안 읽음]**.
+    `op-oblvns.js FEVER_GAP`. 시험 `test/local-patch-diy.test.js` 「S2 满月的舞会」(실제 경기 경로는 Fever 450에 닿지 않아 없음).
     도착 판정 거리는 피아노 0.8(PRTS 「激活0.8半径的碰撞」; 클라 `projectile_chr_oblvns_s2`·`_s2_t` 루트 `CircleCollider2D` m_Radius 0.8 + `_maxHitNum` 1,
     도착하면 `MovementSwitchControllerOblvns`가 3.0칸/s로 `passby_delay` 0.5초 미끄러진 뒤 멈춤 — 2026-10-10 확인. 클라 히트 검사는 0.1초 주기의
     `SelectorHitBehaviour`(2026-10-31 공식 클라에서 확인: 루트 컴포넌트의 필드가 그 클래스와 같음)이고 `_hitPasserby` 0이라 도착한 뒤에만 타이머가
