@@ -54,7 +54,7 @@ const VERDICT = {
   explosion: { lionhd: ['skill', 2], amgoat: ['attack', "S2's shot: projectile_amgoat_s2's _effectsWhenReached amgoat_skill_02_range and _effectsWhenHit amgoat_skill_02_hit"] },
   extraAttack: { excu2: ['attack', "the T1 shot's 'atk' (signal T.1): charpack Modes/*/Body/Talents/1's cast / hit are in the mode's bindings"] },
   flame: { flamtl: ['skill', 3], ifrit: ['pending', 'S3 灼地 ticks: her channel ifrit_skill_03_start (modes.json skills[2].channel) and hits not wired yet (bundle fx-V)'] },
-  grow: { necras: ['pending', "the 悲叹的仆役's upgrade / special form looks (necras_t_1[upgrade], necras_upgrade_dragon) not wired yet (bundle fx-V)"] },
+  grow: { necras: ['pending', "the 悲叹的仆役's upgrade / special form looks (necras_t_1[upgrade], necras_upgrade_dragon) not wired yet (bundle fx-V)"], morphs: ['pending', "卡尔顿's stacking (morphs_t_1[upgrade]) not wired yet (莫菲丝 effects and sounds line)"] },
   frostNova: { gnosis: ['skill', 2], sbell2: ['skill', 1, 'its cast; the snow tiles it lays are the open snow-tile item (snow)'], weedy: ['attack', "S3's shot: projectile_weedy_s3's _effectsWhenReached weedy_skill_03_hit"] },
   healField: { plosis: ['skill', 2] },
   iceSpike: { gnosis: ['skill', 3] },

@@ -34,16 +34,23 @@ export const UNSOUNDED = {
     'ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_gdglow_funnel_s3_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
     'ON_PROJECTILE_STOP.projectile_chr_gdglow_funnel_s3_boom_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
   },
+  // 莫菲丝 (CN 2.8.01, 2026-12-02): extracted; her kit sends no sound event yet
+  char_4152_morphs: {
+    'ON_BUFF_START.create_ghost': "todo: 莫菲丝's kit does not sound it yet",
+    'ON_BUFF_START.enemy_ghking_ghost_burn[audio]': "todo: 莫菲丝's kit does not sound it yet",
+    'ON_CUSTOM_TRIGGER.ghost_begin': "todo: 莫菲丝's kit does not sound it yet",
+    'ON_CUSTOM_TRIGGER.ghost_begin_2': "todo: 莫菲丝's kit does not sound it yet",
+    'ON_CUSTOM_TRIGGER.morphs_upgrade': "todo: 莫菲丝's kit does not sound it yet",
+    'ON_PROJECTILE_BORN.projectile_chr_morphs_ghost_dead': "todo: 莫菲丝's kit does not sound it yet",
+    'ON_PROJECTILE_HIT.projectile_chr_morphs_ghost_dead': "todo: 莫菲丝's kit does not sound it yet",
+    'ON_CUSTOM_TRIGGER.morphs_nightmare_start': "todo: 莫菲丝's kit does not sound it yet",
+    'ON_CUSTOM_TRIGGER.morphs_nightmare_wake_aoe': "todo: 莫菲丝's kit does not sound it yet",
+  },
   char_450_necras: {
     'ON_BUFF_START.necras_skill_2_begin': "todo: 死芒's kit does not sound it yet",
     'ON_CUSTOM_TRIGGER.necras_skill_dot': "todo: 死芒's kit does not sound it yet",
     'ON_CUSTOM_TRIGGER.necras_explode': "todo: 死芒's kit does not sound it yet",
     'ON_CUSTOM_TRIGGER.necras_upgrade': "todo: 死芒's kit does not sound it yet",
-    'ON_ABILITY_START.token_10043_necras_skeltn.attack.1': "todo: 死芒's kit does not sound it yet",
-    'ON_ABILITY_HIT.token_10043_necras_skeltn.attack.1': "todo: 死芒's kit does not sound it yet",
-    'ON_ABILITY_START.token_10043_necras_skeltn.attack.2': "todo: 死芒's kit does not sound it yet",
-    'ON_ABILITY_ON.token_10043_necras_skeltn.attack.2': "todo: 死芒's kit does not sound it yet",
-    'ON_ABILITY_HIT.token_10043_necras_skeltn.attack.2': "todo: 死芒's kit does not sound it yet",
   },
   // 新约能天使 (2026-11-14, a 规程 pick of 盟约's chess kits; its 盟约 chess the same). 焰影苇草's S3 spread
   // (projectile_chr_reed2_aoe_effect REACH) was wired 2026-11-17: kit key reed2:s3boom on the kit's fx scorchBurst

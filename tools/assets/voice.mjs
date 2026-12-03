@@ -17,12 +17,18 @@ export const VOICE_TWINS = Object.freeze({ voiceJp: 'jp' });
  * @param {object} voice plan template `audio.voice` ({ [charId]: { [slot]: leaf | leaf[] } })
  * @param {string} from VOICE_DIRS key of the build's voice
  * @param {string} to VOICE_DIRS key of the twin
+ * @param {(path: string) => string[]} [urlsOf] the source URLs of a path under sound_beta_2 (plan.mjs audioUrls): the
+ *   twin's own sources, which can be more than the build dub's (PRTS has the Japanese dub, not the Korean one)
  */
-export function voiceTwin(voice, from, to) {
+export function voiceTwin(voice, from, to, urlsOf) {
   if (!VOICE_DIRS[from] || !VOICE_DIRS[to] || from === to) return {};
   const relFrom = `audio/voice/${from}/`, relTo = `audio/voice/${to}/`;
   const urlFrom = `/${VOICE_DIRS[from]}/`, urlTo = `/${VOICE_DIRS[to]}/`;
-  const altOf = (a) => ({ ...a, rel: String(a.rel).replace(relFrom, relTo), urls: a.urls.map((u) => String(u).replace(urlFrom, urlTo)), bytes: undefined });
+  const altOf = (a) => {
+    const rel = String(a.rel).replace(relFrom, relTo);
+    const urls = urlsOf && rel.startsWith(relTo) ? urlsOf(VOICE_DIRS[to] + '/' + rel.slice(relTo.length)) : a.urls.map((u) => String(u).replace(urlFrom, urlTo));
+    return { ...a, rel, urls, bytes: undefined };
+  };
   const leafOf = (l) => (l && Array.isArray(l.alts) ? { alts: l.alts.map(altOf).map(({ bytes, ...a }) => a) } : null);
   const out = {};
   for (const [charId, slots] of Object.entries(voice || {})) {

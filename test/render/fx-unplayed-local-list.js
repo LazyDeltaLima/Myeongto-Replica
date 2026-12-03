@@ -15,6 +15,7 @@ export const UNPLAYED_LOCAL = Object.freeze({
   "projectile_chr_svash2_s3_bird|svash2_skill_03_trail_right_01": "ok: 凛御银灰 S3's bird on an ally (BirdAttack_Ally): only the ally the player hands 风雪之眼 to (svash2_s_3[target_bird_onuse] → [summon_bird], CreateBuffToCardUidCharacter) fires it — the auto battle never hands it out (kits op-svash2.js)",
   'narant_t_1[steal]|narant_buff_01': "todo: 娜仁图亚 T1 “我见，我得”: the steal's buff look on her (fx-V)",
   'necras_t_2|necras_buff_01': 'todo: 死芒 T2 回光黯淡: its buff look (fx-V)',
+  'projectile_chr_morphs_ghost_dead|morphs_ghost_attack_01_trail_01': 'todo: 莫菲丝 T2 碰碰撞圆舞曲: a fallen 卡尔顿\'s dash trail (her effects and sounds line)',
 });
 
 // The client-only rows whose prefab is extracted nowhere (tools/fx-wiring-report.mjs `foreign`: it sits in another bundle or a

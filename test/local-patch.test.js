@@ -303,6 +303,16 @@ describe('client helpers', () => {
     assert.deepEqual(sourcesOf({ p: '/assets/audio/x.mp3', u: voice }), [voice], 'no jsDelivr mirror of the voice branch');
     assert.deepEqual(sourcesOf({ p: '/assets/local/map/autochess/a.png' }), ['/assets/local/map/autochess/a.png'], 'local files from this server');
     assert.deepEqual(sourcesOf({ p: '/assets/x.png', u: 'https://example.com/x.png' }), [], 'unknown hosts are never fetched');
+    // the audio's second source (resource-entries.js PRTS_AUDIO): the page fetches it as it is, the worker falls back to
+    // this server — the worker's copy of the pattern must accept the same URLs
+    const { PRTS_AUDIO } = await mod('resource-entries.js');
+    const prts = PRTS_AUDIO + 'voice/char_4152_morphs/cn_001.mp3';
+    assert.deepEqual(sourcesOf({ p: '/assets/audio/voice/jp/char_4152_morphs/cn_001.mp3', u: prts }), [prts], 'PRTS audio, as it is');
+    assert.deepEqual(sourcesOf({ p: '/assets/x.png', u: PRTS_AUDIO.replace('/audio/', '/x/') + 'x.png' }), [], 'only PRTS audio');
+    const vm = await import('node:vm');
+    const worker = { self: { addEventListener: () => {} } };
+    vm.runInNewContext(readFileSync(path.join(ROOT, 'public', 'resource-worker.js'), 'utf8'), worker);
+    assert.deepEqual([...worker.sourcesOf({ p: '/assets/a.mp3', u: prts })], [prts, '/assets/a.mp3'], 'the worker: PRTS audio, then this server');
     const order = ['/assets/audio/bgm/a.mp3', '/assets/spine/x.skel', '/assets/local/map/a.png', '/assets/char/avatar/a.png', '/assets/ui/a.png', '/img/emotes/a0.webp']
       .sort((a, b) => priorityOf(a) - priorityOf(b));
     assert.deepEqual(order.map(priorityOf), [0, 0, 1, 2, 3, 5]);
@@ -513,6 +523,15 @@ describe('operator voice: Korean / Japanese / off and the 休整期 lines on ups
     assert.match(jp.char_002_amiya.place[1].alts[0].urls[0], /sound_beta_2\/voice\/char_002_amiya\/cn_024\.mp3$/, 'Japanese = the default voice folder');
     assert.equal(jp.char_002_amiya.place[1].alts[0].bytes, undefined, 'no size carried over from the other dub');
     assert.equal(kr.char_002_amiya.start.alts[0].rel, 'audio/voice/kr/char_002_amiya/cn_020.mp3', 'the build voice is untouched');
+    // the audio's sources (docs/rules/render.md 「오디오 둘째 출처 PRTS」): aa2's voice branch, then PRTS — never for the Korean
+    // dub PRTS lacks; the Japanese twin of a Korean line gets its own sources, PRTS included
+    const { audioUrls } = await import('../tools/assets/plan.mjs');
+    const { PRTS_AUDIO } = await mod('resource-entries.js');
+    const aa2 = 'https://raw.githubusercontent.com/ArknightsAssets/ArknightsAssets2/voice/assets/dyn/audio/sound_beta_2/';
+    assert.deepEqual(audioUrls('player/p_atk/x.mp3'), [aa2 + 'player/p_atk/x.mp3', PRTS_AUDIO + 'player/p_atk/x.mp3'], 'aa2, then PRTS');
+    assert.deepEqual(audioUrls('voice_kr/c/cn_001.mp3'), [aa2 + 'voice_kr/c/cn_001.mp3'], 'no PRTS for the Korean dub');
+    const jp2 = voiceTwin({ c: { start: { alts: [{ rel: 'audio/voice/kr/c/cn_001.mp3', urls: audioUrls('voice_kr/c/cn_001.mp3'), kind: 'audio' }] } } }, 'kr', 'jp', audioUrls);
+    assert.deepEqual(jp2.c.start.alts[0].urls, [aa2 + 'voice/c/cn_001.mp3', PRTS_AUDIO + 'voice/c/cn_001.mp3'], 'the twin: aa2, then PRTS');
     const body = { audio: { voice: { a: { select: '/k', place: ['/k1', null] }, b: { select: null } }, voiceJp: { a: { select: null, place: [] } } } };
     const resolved = { misses: ['audio.voiceJp.a.select', 'audio.voice.b.select', 'chars.x.avatar'] };
     const r = tidyVoice(body, resolved);

@@ -199,7 +199,8 @@ TOKEN_SPINES = [
     'token_10031_swire2_gdtrap', 'token_10032_jesca2_jckshd', 'token_10035_wisdel_wward', 'token_10037_mitm_trshrb', 'token_10040_siege2_vlion',
     'token_10041_cathy_catsld', 'token_10043_necras_skeltn', 'token_10050_monstr_prosts', 'token_10054_phatm2_encdool', 'token_10056_angel2_target',
     'token_10057_svash2_eagle1', 'token_10057_svash2_eagle2', 'token_10057_svash2_eagle3', 'token_10064_wang_stone1',
-    'token_10066_closur_ourbase', 'token_10068_kalts2_mtship', 'token_10069_mcnist_mcgraf', 'trap_039_dstnta', 'trap_185_vtlntw',
+    'token_10066_closur_ourbase', 'token_10068_kalts2_mtship', 'token_10069_mcnist_mcgraf', 'token_10073_morphs_ghost', 'trap_039_dstnta',
+    'trap_185_vtlntw',
 ]
 TOKEN_PACKS = 'pkgrps/btl_pfb_tokens_*.ab'
 TOKEN_SPINE_SUB = 'spine/token'

@@ -3215,6 +3215,36 @@
     }
    ]
   },
+  "skchr_morphs_1": {
+   "ability": {
+    "anim": "Skill_1",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 1,
+    "max": 1,
+    "pre": 0,
+    "time": 1,
+    "wait": 1
+   },
+   "aim": 0,
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_morphs_2": {
+   "ability": null,
+   "begin": "Skill_2_Begin",
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_morphs_3": {
+   "ability": null,
+   "begin": "Skill_3_Begin",
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
   "skchr_mostma_2": {
    "ability": {
     "anim": "",

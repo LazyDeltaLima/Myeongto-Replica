@@ -92,7 +92,7 @@ for await (const abs of walk(ASSETS)) {
   const buf = await readFile(abs);
   const entry = { p: '/assets/' + rel, s: buf.length, h: createHash('sha256').update(buf).digest('hex') };
   const led = ledger[rel];
-  // only a URL the page can fetch (sourcesOf: jsDelivr / GitHub raw): the page drops an entry whose `u` it has no source
+  // only a URL the page can fetch (sourcesOf: jsDelivr / GitHub raw / PRTS's audio): the page drops an entry whose `u` it has no source
   // for, so a file fetch-assets took from elsewhere (a `data:` URL, web.hycdn.cn: the statistics page's pictures) was
   // never pre-downloaded; it is on disk, so this server sends it
   if (led && typeof led.url === 'string' && led.bytes === buf.length && !rel.endsWith('.atlas') && sourcesOf({ p: entry.p, u: led.url }).length > 0) {

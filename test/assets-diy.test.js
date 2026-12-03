@@ -53,7 +53,7 @@ test('dataExtras: every backups.json unit (skills by index, once), the 自选 su
   assert.deepEqual(x.extraOperators.char_2027_wang.skills.map((s) => s.skillId), ['skchr_wang_1', 'skchr_wang_2', 'skchr_wang_3']);
   assert.deepEqual(x.tokenIds, ['token_10003_cgbird_bird', 'token_10008_cqbw_box', 'token_10009_weedy_cannon', 'token_10024_ebnhlz_rcube', 'token_10026_bgsnow_subbow', 'token_10027_ironmn_pile1', 'token_10027_ironmn_pile2', 'token_10027_ironmn_pile3', 'token_10029_slent2_protrb',
     'token_10032_jesca2_jckshd', 'token_10035_wisdel_wward', 'token_10043_necras_skeltn', 'token_10050_monstr_prosts', 'token_10054_phatm2_encdool', 'token_10055_phatm2_mndclv', 'token_10064_wang_stone1', 'token_10065_demetr_dmtpos',
-    'token_10066_closur_ourbase', 'token_10068_kalts2_mtship', 'token_10069_mcnist_mcgraf', 'token_10071_aglna2_agairp'], 'the summons of our picks');
+    'token_10066_closur_ourbase', 'token_10068_kalts2_mtship', 'token_10069_mcnist_mcgraf', 'token_10071_aglna2_agairp', 'token_10073_morphs_ghost'], 'the summons of our picks');
   const types = new Set();
   for (const c of Object.values(CHESS)) for (const m of c.modules || []) types.add(m.typeIcon);
   for (const id of PLANNED) for (const f of Object.values(BACKUPS.units[id].forms)) for (const m of f.modules || []) types.add(m.typeIcon);
@@ -126,11 +126,17 @@ test('the committed data/assets.json lists every offered 自选 operator\'s avat
   const m = load('assets');
   const disk = existsSync(join(ROOT, 'public', 'assets', 'char'));
   const onDisk = (u) => !disk || existsSync(join(ROOT, 'public', u));
+  // a pick whose battle model is not on the web model sources yet (fexli; tools/assets/plan.mjs patternOperator): its art and
+  // skill icons are checked, its Front Spine is not (the assert below fails once the model is listed, so the entry cannot
+  // outlive it). Empty: every offered pick's model is on fexli now.
+  const SPINE_PENDING = /** @type {Set<string>} */ (new Set());
+  for (const id of SPINE_PENDING) assert.ok(!m.chars[id]?.spine?.front, `${id}: its Front Spine is listed now — drop it from SPINE_PENDING`);
   for (const id of BACKUPS.diy.ownedPool) {
     const c = m.chars[id];
-    assert.ok(c && c.avatar && c.portrait && c.spine?.front?.skel, `${id}: art`);
-    for (const u of [c.avatar, c.portrait, c.spine.front.skel, c.spine.front.atlas, ...c.spine.front.textures]) assert.ok(onDisk(u), `${id}: ${u} on disk`);
-    assert.deepEqual(Object.keys(c.spine.front.anims.skills || {}).sort(), ['0', '1', '2'], `${id}: a clip per skill index`);
+    const spine = !SPINE_PENDING.has(id);
+    assert.ok(c && c.avatar && c.portrait && (!spine || c.spine?.front?.skel), `${id}: art`);
+    for (const u of [c.avatar, c.portrait, ...(spine ? [c.spine.front.skel, c.spine.front.atlas, ...c.spine.front.textures] : [])]) assert.ok(onDisk(u), `${id}: ${u} on disk`);
+    if (spine) assert.deepEqual(Object.keys(c.spine.front.anims.skills || {}).sort(), ['0', '1', '2'], `${id}: a clip per skill index`);
     for (const s of BACKUPS.units[id].forms['2/1/4/0'].skills) assert.ok(m.skills[m.skillsById[s.skillId]] || m.skills[s.iconId], `${id}: skill icon ${s.skillId}`);
   }
   for (const t of dataExtras(BACKUPS, CHESS).moduleTypes) assert.ok(m.modules[t] && onDisk(m.modules[t]), `module type icon ${t}`);

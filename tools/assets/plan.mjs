@@ -22,6 +22,7 @@
 // emotes and the 19 玩法说明 pages included: UI_EXTRAS), BGM and SFX.
 
 import { RAW, joinUrl, safeName, urlBase, urlDir } from './sources.mjs';
+import { PRTS_AUDIO } from '../../public/js/resource-entries.js';
 import { kindOf } from './formats.mjs';
 import { pickUnitSfx, UI_SFX, SEASON_UI_SFX, BATTLE_SFX, resolveSpec, indexVoice, VOICE_DIRS, VOICE_BATTLE_SLOTS, assetToPath } from './audio.mjs';
 import { literal } from './manifest.mjs';
@@ -162,18 +163,30 @@ function leaf(...alts) {
   return list.length ? { alts: list } : null;
 }
 
+/**
+ * The download URLs of a file under sound_beta_2: the ArknightsAssets2 voice branch, then PRTS's asset server, which has
+ * a new CN operator's sounds and voice days before that branch (maintainer decision 2026-12-03). Never PRTS first: its
+ * files are the same sound with other encoder header bytes, so a fresh install would take every audio file from it and
+ * lose the GitHub copies the browser downloads them from (public/js/resource-entries.js PRTS_AUDIO). Never PRTS for the
+ * Korean or English dub: it carries the sounds and the Japanese and Chinese dubs only, and the new CN operators it stands
+ * in for have no Korean dub yet — asking it would be a request that cannot succeed, on every run, for every CN-only
+ * operator's Korean lines (its CDN answers a burst of requests with a script page instead of the file).
+ * @param {string} path
+ */
+export const audioUrls = (path) => [joinUrl(RAW.aa2voice, path), ...(/^voice_(kr|en)\//.test(path) ? [] : [joinUrl(PRTS_AUDIO, path)])];
+
 /** One operator voice line: charword voiceAsset ('char_263_skadi/CN_023') → `audio/voice/<lang>/<charId>/cn_023.mp3`. */
 function voiceAlt(asset, lang) {
   const [charId, voiceId] = String(asset).split('/');
   if (!charId || !voiceId || !/^[a-z0-9_]+$/i.test(charId) || !/^[a-z]{2}_\d+$/i.test(voiceId)) return null;
   const file = `${charId}/${voiceId.toLowerCase()}.mp3`;
-  return alt(`audio/voice/${lang}/${file}`, joinUrl(RAW.aa2voice, `${VOICE_DIRS[lang]}/${file}`));
+  return alt(`audio/voice/${lang}/${file}`, audioUrls(`${VOICE_DIRS[lang]}/${file}`));
 }
 
 /** Sound path under sound_beta_2 → alternative under public/assets/audio/<sub>. */
 function soundAlt(path, sub = 'sfx') {
   const rel = `audio/${sub}/` + path.split('/').map(safeName).join('/');
-  return alt(rel, joinUrl(RAW.aa2voice, path));
+  return alt(rel, audioUrls(path));
 }
 
 /** The first bank of `names` with sounds (local patch). */
@@ -231,7 +244,7 @@ function soundLeaf(paths, sub = 'sfx', max = 4) {
 function dubLeaf(paths, lang) {
   const dir = VOICE_DIRS[lang];
   const leaves = [...new Set((paths || []).filter((p) => typeof p === 'string' && p.startsWith(`${dir}/`)))]
-    .map((p) => leaf(alt(`audio/voice/${lang}/` + p.slice(dir.length + 1).split('/').map(safeName).join('/'), joinUrl(RAW.aa2voice, p))))
+    .map((p) => leaf(alt(`audio/voice/${lang}/` + p.slice(dir.length + 1).split('/').map(safeName).join('/'), audioUrls(p))))
     .filter(Boolean);
   for (const l of leaves) if (Array.isArray(paths)) leafPaths.set(l, paths); // its bank's play values (sfx.bank)
   return leaves.length > 1 ? leaves : leaves[0] ?? null;
@@ -895,7 +908,7 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
       sfx: { ui: sfxUi, ...(Object.keys(seasonUi).length ? { seasonUi } : {}), battle: sfxBattle, units: unitsSfx },
     },
   };
-  for (const [key, lang] of Object.entries(VOICE_TWINS)) template.audio[key] = voiceTwin(voice, voiceLang, lang); // local patch: the other dub (tools/assets/voice.mjs)
+  for (const [key, lang] of Object.entries(VOICE_TWINS)) template.audio[key] = voiceTwin(voice, voiceLang, lang, audioUrls); // local patch: the other dub (tools/assets/voice.mjs)
   template.audio.sfx.kit = kitHitSfx(audio, soundLeaf, notes); // local patch: the kits' skill hit sounds (tools/assets/kit-sfx.mjs)
   template.audio.sfx.kitGrp = kitHitGroups(audio); // local patch: their mixer groups (public/js/audioOfficial.js)
   template.audio.sfx.kitLimit = kitHitLimits(audio); // local patch: their banks' popOldest / maxSoundAllowed (audio.js)

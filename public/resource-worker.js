@@ -57,6 +57,8 @@ const SAFE_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Content-Security-Po
 const PATH_RE = /^\/(assets|img\/emotes)\/[^?#%\\]+$/;
 const RAW_RE = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/;
 const JSDELIVR_RE = /^https:\/\/cdn\.jsdelivr\.net\/gh\//;
+// keep in sync with public/js/resource-entries.js PRTS_AUDIO (the audio's second source)
+const PRTS_AUDIO_RE = /^https:\/\/torappu\.prts\.wiki\/assets\/audio\/[^?#\\]+\.mp3$/;
 const TYPES = { png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', json: 'application/json',
   atlas: 'text/plain', mp3: 'audio/mpeg', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac' };
 const typeOf = (p) => TYPES[p.slice(p.lastIndexOf('.') + 1).toLowerCase()] || 'application/octet-stream';
@@ -163,7 +165,7 @@ let indexCheck = null;   // a page load's revalidation, which cached answers wai
 
 function sourcesOf(f) {
   if (typeof f.u !== 'string') return [f.p];
-  if (JSDELIVR_RE.test(f.u)) return [f.u, f.p];
+  if (JSDELIVR_RE.test(f.u) || PRTS_AUDIO_RE.test(f.u)) return [f.u, f.p];
   const m = RAW_RE.exec(f.u);
   if (!m) return [f.p];
   const [, owner, repo, branch, path] = m;

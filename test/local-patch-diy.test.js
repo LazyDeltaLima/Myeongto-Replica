@@ -43,7 +43,9 @@ const PICKS = [...Object.values(CHAR), 'char_1052_kalts2', 'char_4231_clemnt', '
   // 焰影苇草, 新约能天使 and 缇缇 (2026-11-14): 盟约 chess, 规程 picks only (test/content/diy_act2_chess_picks.test.js)
   'char_1020_reed2', 'char_1041_angel2', 'char_4056_titi',
   // 娜仁图亚, 澄闪, 死芒, 伊芙利特 (2026-11-29): picks of both seasons
-  'char_4138_narant', 'char_377_gdglow', 'char_450_necras', 'char_134_ifrit'];
+  'char_4138_narant', 'char_377_gdglow', 'char_450_necras', 'char_134_ifrit',
+  // 莫菲丝 (2026-12-02): a pick of both seasons, CN-only so far
+  'char_4152_morphs'];
 /** The picks 盟约 offers: PICKS less its own chess (test/helpers/seasonPicks.js). */
 const HERE = seasonPicks(CHESS);
 const STONE = 'token_10064_wang_stone1';
@@ -68,7 +70,7 @@ const battle = (key, sk, r, c, extra = [], secs = 25) => {
 const POS = { wang: [11, 3], chen3: [10, 4], wisdel: [11, 4], oblvns: [10, 4], ascln: [10, 4] };
 
 describe('선발 picks on upstream 自选 (shared/local-diy.js, server/lobby.js welcome / room.diy, tools/build-data.mjs)', () => {
-  test('offered: the welcome\'s diyKitted is exactly the owner\'s forty-six in that order — the client picker (diyPool kitted) shows them only', async () => {
+  test('offered: the welcome\'s diyKitted is exactly the owner\'s forty-seven in that order — the client picker (diyPool kitted) shows them only', async () => {
     const { Lobby } = await import('../server/lobby.js');
     assert.deepEqual([...LOCAL_DIY_PICKS], PICKS);
     const kitted = Lobby.prototype.welcomeInfo.call({}).diyKitted;

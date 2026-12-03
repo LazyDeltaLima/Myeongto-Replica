@@ -495,6 +495,8 @@ async function loadContext() {
     tokenAbnormal: await loadLocalJson('tools/assets/local-token-abnormal.json', 'summon abnormal flags (tools/local-extract/token_abnormal.py): no summon `abnormal` …'),
     charPoints: await loadLocalJson('tools/assets/local-char-points.json', 'operator model points (tools/local-extract/char_points.py): no `hitAt` …'),
     enemyBindings: await loadLocalJson('tools/assets/local-enemy-bindings.json', 'enemy model points (tools/local-extract/enemy_bindings.py): no enemy `hitAt` …'),
+    // the other seasons' shop states, for a summon this season's table does not list (summonDisplayType)
+    otherShopStates: await loadOtherShopStates(),
     mountPoses: await loadLocalJson(MOUNT_POSES_FILE, 'shot mount poses (tools/assets/mount-poses.mjs): no shot `from` …'),
   };
 }
@@ -1811,6 +1813,60 @@ const TOKEN_POSITION_CORRECTIONS = Object.freeze({
 });
 
 /**
+ * Summons no 卫戍协议 table's shop state (autoChessData.shopStateTokenDict) lists that a player places by hand: no entry is
+ * read as the default display (`displayType` null, a hand piece when an owner makes and shows it). Every other summon a
+ * season's table does not list takes the entry of another season's table (summonDisplayType), and one no table lists
+ * stops the build: a new summon is placed here, with its reason, or the table that lists it is cached.
+ */
+const UNLISTED_HAND_SUMMONS = Object.freeze({
+  token_10041_cathy_catsld: '凯瑟琳 爬行号·防护单元: talent device placed by hand (DESIGN §20, playtest #6)',
+  token_10050_monstr_prosts: 'Mon3tr 重构体: "可以在攻击范围内的地面使用" (0.2.0 WE2)',
+  token_10054_phatm2_encdool: '酒神 本能的召唤: S2 gives one hand piece (docs/rules/diy.md)',
+  token_10064_wang_stone1: '望 棋子: the hand stones (docs/rules/diy.md)',
+  token_10066_closur_ourbase: '可露希尔 指挥中心: placed by hand (docs/rules/diy.md 선발 추가 W·오올헤약·클로저)',
+  token_10069_mcnist_mcgraf: '机械师 结构性原理: placed by hand (docs/rules/diy.md)',
+  // 规程's table lists it HIDDEN; 盟约 keeps the hand anchor of 0.2.0 WE2 (O24, #26 placement) until that is settled
+  token_10068_kalts2_mtship: '凯尔希·思衡托 战术锚点: a hand piece in 盟约 (0.2.0 WE2, O24)',
+});
+
+/**
+ * The shop states (autoChessData.shopStateTokenDict) of the other seasons whose activity table is in its cache, season id
+ * → dict (summonDisplayType). Nothing is downloaded: a season without a cached table is left out.
+ * @returns {Promise<Record<string, Record<string, { tokenDisplayType?: string }>>>}
+ */
+async function loadOtherShopStates() {
+  const out = {};
+  for (const id of Object.keys(SEASONS)) {
+    if (id === SEASON) continue;
+    const abs = join(ROOT, '.cache', Object.hasOwn(SEASON_GAMEDATA, id) ? `gamedata-${id}` : 'gamedata', 'excel', 'activity_table.json');
+    if (!existsSync(abs)) continue;
+    const raw = JSON.parse(await readFile(abs, 'utf8'));
+    const table = SEASON_GAMEDATA[id]?.flat ? normalizeFlat('excel/activity_table.json', raw) : raw;
+    out[id] = table?.autoChessData?.shopStateTokenDict || {};
+  }
+  return out;
+}
+
+/**
+ * A summon's shop-state display (summonRecord `displayType`): the season's own entry; for a summon its table does not
+ * list (a 自选 pick's summon newer than the table — 莫菲丝's 卡尔顿 is HIDDEN in 规程's table and missing from 盟约's), the
+ * entry of another season's table; null for UNLISTED_HAND_SUMMONS. A summon no table lists stops the build (never a
+ * default display: that made 卡尔顿 a hand piece).
+ */
+function summonDisplayType(ctx, tokenId) {
+  const own = ctx.ac.shopStateTokenDict?.[tokenId];
+  if (own) return own.tokenDisplayType || null;
+  if (Object.hasOwn(UNLISTED_HAND_SUMMONS, tokenId)) return null;
+  const others = Object.entries(ctx.otherShopStates || {}).filter(([, dict]) => dict[tokenId]);
+  const values = [...new Set(others.map(([, dict]) => dict[tokenId].tokenDisplayType || null))];
+  if (values.length > 1) throw new Error(`summon ${tokenId}: the other seasons' shop states disagree (${others.map(([id, d]) => `${id} ${d[tokenId].tokenDisplayType}`).join(', ')}) — say which one ${SEASON} follows`);
+  if (values.length === 1) return values[0];
+  const read = [SEASON, ...Object.keys(ctx.otherShopStates || {})].join(', ');
+  const uncached = Object.keys(SEASONS).filter((id) => id !== SEASON && !Object.hasOwn(ctx.otherShopStates || {}, id));
+  throw new Error(`summon ${tokenId}: no shopStateTokenDict lists it (read: ${read}${uncached.length ? `; not cached: ${uncached.join(', ')}` : ''}) — cache the table that lists it, or add it to UNLISTED_HAND_SUMMONS with why a player places it by hand`);
+}
+
+/**
  * The tokens.json record of a summon (buildTokens; the 自选 picks' summons, buildDiyTokens) from its per-owner
  * `variants` (key → variant; `owners` = the keys, in order; the defaults are the first owner's variant).
  * Hand cards placed during the prep phase (`placeable`) are the MANUALLY DEPLOYABLE summons (PRTS 卫戍协议/帮助
@@ -1818,15 +1874,15 @@ const TOKEN_POSITION_CORRECTIONS = Object.freeze({
  * state's tokenDisplayType DEFAULT — 赫默's 医疗探机 and 巫恋's 诅咒娃娃 (skill summons) as well as 浊心斯卡蒂's 海嗣,
  * 伺夜's 狼群 and 缪尔赛思's 流形 (talent summons) — and a summon the shop state does not list at all: 凯瑟琳's
  * 爬行号·防护单元 (talent "携带3个支援装置（最多部署2个）", deployed by hand in the base game; a friend of the user:
- * placed by hand officially; confirmed by the user after playtest #6 — DESIGN §20). It is the only pool summon
- * missing from shopStateTokenDict (every other one is listed, as are newer tokens such as 10040, 10042, 10043,
- * 10055–10058, 10065), so no entry is read as the default display. HIDDEN tokens exist in battle only (e.g.
+ * placed by hand officially; confirmed by the user after playtest #6 — DESIGN §20), the summons of UNLISTED_HAND_SUMMONS
+ * (summonDisplayType: a token the season's shop state does not list takes another season's entry, and one no table lists
+ * stops the build unless it is listed there). HIDDEN tokens exist in battle only (e.g.
  * 投递坐标 — PRTS: "携带技能【使命必达！】的新约能天使，不会提供所属召唤物"). Only a token its owner actually makes
  * (`produced`: a talent or a skill of some loadout, `sources`) is a card; which loadouts make it is per variant
  * (`sources`, `bySkill[i].sources`: 赫默 / 巫恋 on S1 get none). And only a token an owner shows (`displayed`: the owner's
  * displayTokenDict, the variants' `display` source): a summon no owner shows is its skill's own object, never a card —
- * every such token of the season is HIDDEN in the shop state (纸偶, 香槟炸弹, 从不混淆的方向, …), and the one the shop state
- * does not list is 予愿安洁莉娜 S3's “一会儿见！” (PRTS 予愿安洁莉娜 S3 备注 "每次移动后若不位于初始位置…于初始位置部署一个
+ * every such token of the season is HIDDEN in the shop state (纸偶, 香槟炸弹, 从不混淆的方向, …), and the one the 盟约 table
+ * does not list (规程's lists it HIDDEN) is 予愿安洁莉娜 S3's “一会儿见！” (PRTS 予愿安洁莉娜 S3 备注 "每次移动后若不位于初始位置…于初始位置部署一个
  * “一会儿见！”", PRTS “一会儿见！” "无法被玩家选择查看详细信息"; O20) — every summon a player places is displayed. In battle a
  * skill's summon deploys once at the start, then takes its tile again each time the skill gives one
  * (sim/content/tokens.js dockSkillSummons, shared/constants.js SKILL_SUMMON_START_DEPLOY).
@@ -1842,7 +1898,7 @@ const TOKEN_POSITION_CORRECTIONS = Object.freeze({
  * `abnormal` = tokenAbnormal (its prefab); `position` = TOKEN_POSITION_CORRECTIONS (PRTS) or the token row's.
  */
 function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
-  const displayType = ctx.ac.shopStateTokenDict?.[tokenId]?.tokenDisplayType || null;
+  const displayType = summonDisplayType(ctx, tokenId);
   const owners = Object.keys(variants);
   const first = variants[owners[0]];
   const text = stripRich(first.trait.desc) || '';

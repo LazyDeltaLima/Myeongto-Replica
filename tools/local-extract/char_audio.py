@@ -32,7 +32,7 @@ when, so tools/assets/plan.mjs reads them from tools/assets/local-char-audio.jso
                                                      its n children signal `'{signal}.{i + 1}'`; absent = one ability
 
 Usage (from the repo root): .venv-extract/bin/python tools/local-extract/char_audio.py [--client <…/Arknights_Data>]… [--id …]…
-Without --id: every operator char_modes.py covers + the summons of data/tokens.json. The clients: --client (repeatable), else
+Without --id: every operator char_modes.py covers + every summon of the game data (data_tokens). The clients: --client (repeatable), else
 the EN client and then the CN one (client_path.clients) — an operator or summon is read from the first that has its prefab
 (2026-12-02: the CN-only operators, whose entries an EN-only run left as they were). The enemies: those of data/enemies.json
 and of every season's data/seasons/<id>/enemies.json, the same way.
@@ -363,6 +363,27 @@ def close_ab(e, projectiles):
                 info['kidProj'] = [projectiles.closure(x) for x in info['kidProj']]
 
 
+def data_tokens():
+    """{ tokenId: its record } of every summon the game data names: data/tokens.json and the `tokens` of data/backups.json
+    (the 自选 picks' summons: 네크라스's 해골, 모피어스's 卡尔顿), then the same two of every data/seasons/<id>/ (2026-12-02:
+    the full run read data/tokens.json only, and a summon outside it kept no entry or an old one). The first record with a
+    `skill` wins (its skill prefab's projectiles, `skillProj`)."""
+    def of(path):
+        j = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+        return (j.get('tokens') or {}) if path.name == 'backups.json' else j.get('tokens', j)
+    files = [ROOT / 'data/tokens.json', ROOT / 'data/backups.json']
+    for d in sorted(p for p in (ROOT / 'data/seasons').glob('*') if p.is_dir()):
+        files += [d / 'tokens.json', d / 'backups.json']
+    out = {}
+    for f in files:
+        for tid, t in (of(f) or {}).items():
+            if not tid.startswith('token_'):
+                continue
+            if tid not in out or (not (out[tid] or {}).get('skill') and (t or {}).get('skill')):
+                out[tid] = t
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--client', action='append', default=None,
@@ -383,8 +404,7 @@ def main():
     prefabs = char_skill_prefabs()
     out = json.loads(OUT.read_text(encoding='utf-8')) if OUT.exists() else {}
     out.pop('$comment', None)
-    tokens_doc = json.loads((ROOT / 'data/tokens.json').read_text(encoding='utf-8'))
-    tokens = tokens_doc.get('tokens', tokens_doc)
+    tokens = data_tokens()
     ids = a.id or (pool_char_ids() + sorted(tokens))
     chars = [i for i in ids if i.startswith('char_')]
     toks = [i for i in ids if i.startswith('token_')]

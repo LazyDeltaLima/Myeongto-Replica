@@ -367,10 +367,15 @@
       판정 순간으로 남지 않게. 그 11명(탈룰라·토스카·메커니스트 등)과 소환물 둘을 CN 클라로 다시 뽑았을 때 바뀐 것은 갈래 사실뿐(모드·묶음·`proj`·
       `skillProj` 같음)이고 매니페스트의 소리는 그대로였다(쏠 때 내는 HIT 뱅크가 없음).
       재발 방지: 원인 제거 — 추출기가 클래스를 읽고 빌더가 그것으로 큐를 둠(모르는 클래스·'?'·`hitRead` 없는 항목의 HIT 뱅크면 멈춤); 실제 매치 경로 `test/audio-ranged-hit.test.js`.
-- 추출: `tools/local-extract/char_audio.py` → `tools/assets/local-char-audio.json`(커밋, 오퍼레이터·소환물·적 586종: 모드별 `sig`, 공격 능력 묶음 `ab`,
+- 추출: `tools/local-extract/char_audio.py` → `tools/assets/local-char-audio.json`(커밋, 오퍼레이터·소환물·적 605종: 모드별 `sig`, 공격 능력 묶음 `ab`,
   능력·자식별 투사체, 스킬 프리팹 투사체 `skillProj`, 적 `Skills/<이름>`의 투사체). 클라 업데이트 때 다시 실행(약 40초, PersistentData 먼저).
   2026-12-02부터 EN 다음 CN 클라를 읽어 유닛마다 그 프리팹이 있는 첫 클라를 쓰고(`--client`로 바꿈), 적은 data/enemies.json과 시즌마다의
-  data/seasons/<id>/enemies.json을 모두 읽는다. 소환물은 여전히 data/tokens.json 것만 — 그 밖(위디 저수포·메커니스트 소환물 등)은 `--id token_…`.
+  data/seasons/<id>/enemies.json을 모두 읽는다. 소환물도 같은 날부터 게임 데이터가 부르는 것 전부다 — data/tokens.json, data/backups.json `tokens`(선발의
+  소환물), 시즌마다의 그 둘(`char_audio.py data_tokens`). 전에는 data/tokens.json 것만이라 선발 소환물(네크라스의 「비탄의 하인」
+  `token_10043_necras_skeltn`, 모피어스의 卡尔顿 `token_10073_morphs_ghost` 등 16종)과 규정 소환물 둘(`token_10018_robrta_mach`·`token_10037_mitm_trshrb`)에
+  항목이 없거나 `--id`로 넣은 옛 항목이 남았다. 이 바뀜으로 매니페스트가 움직인 것은 「비탄의 하인」뿐 — 역할 소리(`attack`·`hit`)만이던 것이
+  기본 모드 큐와 `tm.Dragon`·`tm.Skill`(특수 형태·「몸에 두른 분노」 모드의 `attack.1`·`.2` 뱅크)을 얻었다(그 두 모드를 재생이 고르는 것은 아직 없음).
+  재발 방지: 원인 제거 — 추출기가 게임 데이터의 소환물 목록을 모두 읽음(`char_audio.py data_tokens`).
   이 바뀜으로 처음 표에 들어간 적 항목 7개 가운데 여섯(우르수스 돌격자 대장 `enemy_1111_ucommd_2`, `enemy_1401_pogpro_2`, 변이된 거대 바위 거미
   `enemy_1133_harchn`·`_2`, 살카즈 후예 보급차 `enemy_1224_dsuply`·`_2`)이 공격 큐를 처음 얻었다(“모의 보물” `enemy_9038_achest`은 뱅크 없음).
 - 생성: `tools/assets/skill-mode-sfx.mjs soundSet` → 매니페스트 `sfx.units[id].cues`/`sel`(Default)과 `modes[스킬].cues`/`sel`:

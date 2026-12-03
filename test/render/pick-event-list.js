@@ -93,6 +93,10 @@ export const PICK_EVENTS = Object.freeze({
   'necras|aoe': "stand-in: S1's strike of a summon made, S3's strikes and 怨火缠身's ticks, until wired (fx-V)",
   'necras|grow': "stand-in: a 悲叹的仆役's upgrade (复燃 / S3), until necras_t_1[upgrade] / necras_upgrade_dragon are wired (fx-V)",
   'necras|sleep': "stand-in: S2's linked sleep, until necras_s_2's buff_sleep / necras_skill_02_hit_01 are wired (fx-V)",
+  'morphs|summon': "stand-in: a 卡尔顿 joins until its birth morphs_ghost_start_01 is wired (莫菲丝 effects and sounds line)",
+  'morphs|aoe': "stand-in: S1's star strike, S2's wake-up burst and 碰碰撞圆舞曲's dash until wired (莫菲丝 effects and sounds line)",
+  'morphs|grow': "stand-in: a 卡尔顿 stacks one more until morphs_t_1[upgrade] is wired (莫菲丝 effects and sounds line)",
+  'morphs|sleep': "stand-in: S2's sleep and nightmare until morphs_s_2's buffs are wired (莫菲丝 effects and sounds line)",
   'ifrit|aoe': "stand-in: S2 炎爆's cast, until wired (fx-V)",
   'ifrit|flame': "stand-in: S3 灼地's ticks, until her channel ifrit_skill_03_start and hits are wired (fx-V)",
 });

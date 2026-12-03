@@ -46,6 +46,7 @@ export const KIT_FILES = Object.freeze([
   'op-jesca2.js', 'op-bgsnow.js', 'op-amgoat.js', 'op-thorns.js', 'op-irene.js', 'op-weedy.js', 'op-cqbw.js',
   'op-heyak.js', 'op-closur.js', 'op-dminon.js', 'op-makoto.js', 'op-slent2.js', 'op-hodrer.js', 'op-mcnist.js',
   'op-reed2.js', 'op-angel2.js', 'op-titi.js', 'op-narant.js', 'op-gdglow.js', 'op-necras.js', 'op-ifrit.js',
+  'op-morphs.js',
   // operators only another season fields (规程, act3autochess)
   'op-bison.js', 'op-ju.js', 'op-taraxa.js', 'op-nothin.js', 'op-leto.js', 'op-glassb.js', 'op-turdus.js',
   'op-bluep.js', 'op-highmo.js', 'op-hbound.js', 'op-cuttle.js', 'op-kaitou.js', 'op-liesel.js', 'op-pianst.js',

@@ -30,6 +30,11 @@ export const UNREACHED = {
   char_113_cqbw: {
     'ON_PROJECTILE_REACH.projectile_cqbw': 'none: no client node carries the key — her attack\'s projectile is projectile_chr_cqbw (charpack Modes/Default/Body/Attack _projectileKey)',
   },
+  // "ghost" is also her 卡尔顿's code (token_10073_morphs_ghost): these are 幽灵鲨's own attack banks
+  char_4152_morphs: {
+    'ON_ABILITY_ON.char_143_ghost.attack': 'none: not hers — 幽灵鲨 (char_143_ghost)\'s attack',
+    'ON_ABILITY_START.char_143_ghost.attack': 'none: not hers — 幽灵鲨 (char_143_ghost)\'s attack',
+  },
 };
 
 /**
@@ -51,6 +56,12 @@ const SPINE = 'a Spine event of her model, and the runs draw none; the stand-in 
 
 export const OUT_OF_REACH = {
   char_450_necras: {
+    // her 悲叹的仆役's special form (Dragon, attack.1) and S3 (Skill, attack.2) modes: the summon's `tm` sets name these files
+    'ON_ABILITY_START.token_10043_necras_skeltn.attack.1': 'todo: the 悲叹的仆役 mode set sfx.units.token_10043_necras_skeltn.tm.Dragon has it (2026-12-02), but nothing tells audio.js the summon\'s mode (tokenModeName knows 流形\'s Melee / Range only)',
+    'ON_ABILITY_HIT.token_10043_necras_skeltn.attack.1': 'todo: the 悲叹的仆役 mode set sfx.units.token_10043_necras_skeltn.tm.Dragon has it (2026-12-02), but nothing tells audio.js the summon\'s mode (tokenModeName knows 流形\'s Melee / Range only)',
+    'ON_ABILITY_START.token_10043_necras_skeltn.attack.2': 'todo: the 悲叹的仆役 mode set sfx.units.token_10043_necras_skeltn.tm.Skill has it (2026-12-02), but nothing tells audio.js the summon\'s mode (tokenModeName knows 流形\'s Melee / Range only)',
+    'ON_ABILITY_ON.token_10043_necras_skeltn.attack.2': 'todo: the 悲叹的仆役 mode set sfx.units.token_10043_necras_skeltn.tm.Skill has it (2026-12-02), but nothing tells audio.js the summon\'s mode (tokenModeName knows 流形\'s Melee / Range only)',
+    'ON_ABILITY_HIT.token_10043_necras_skeltn.attack.2': 'todo: the 悲叹的仆役 mode set sfx.units.token_10043_necras_skeltn.tm.Skill has it (2026-12-02), but nothing tells audio.js the summon\'s mode (tokenModeName knows 流形\'s Melee / Range only)',
     // 死芒 (2026-11-29): S3's mode attack (Modes/S3 _allowNoTarget) is the kit's own strike pair (op-necras.js S3 strike)
     'ON_ABILITY_ON.char_450_necras.attack.1': 'gap: S3 冠死以冕\'s two strikes are the kit\'s own, not her mode attack; its ON bank is not sounded yet',
   },

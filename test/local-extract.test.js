@@ -55,7 +55,7 @@ describe('extract.py helpers (no UnityPy needed)', { skip: !PY && 'no python3' }
     // (data/assets.json tokens[id].spine), sorted, unique — except the tokens whose web model is only a skin variant
     // (`spineVariant`: 香槟炸弹, upstream 6bfc0827, 0.2.4, and eleven more since 2026-11-16): their original model is the overlay
     const ids = tokenSpines.ids;
-    assert.equal(ids.length, 38);
+    assert.equal(ids.length, 39);
     assert.deepEqual([...ids].sort(), ids);
     assert.equal(new Set(ids).size, ids.length);
     const tokens = JSON.parse(readFileSync(path.join(ROOT, 'data/tokens.json'), 'utf8'));

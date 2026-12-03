@@ -5,16 +5,25 @@
 
 const RAW_RE = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/;
 const JSDELIVR_RE = /^https:\/\/cdn\.jsdelivr\.net\/gh\//;
+/**
+ * PRTS's asset server: the official sounds and voice lines under their sound_beta_2 paths, as mp3 (CORS open to every
+ * origin). The audio's second source after the ArknightsAssets2 voice branch, which can lag behind a new CN operator by
+ * days (maintainer decision 2026-12-03): the same sound, but other encoder header bytes, so it never replaces that
+ * branch. tools/assets/sources.mjs plans its downloads from here; public/resource-worker.js keeps a copy of the pattern.
+ */
+export const PRTS_AUDIO = 'https://torappu.prts.wiki/assets/audio/';
+const PRTS_AUDIO_RE = /^https:\/\/torappu\.prts\.wiki\/assets\/audio\/[^?#\\]+\.mp3$/;
 
 /**
  * Download URLs of one list entry: jsDelivr then GitHub raw for upstream art (jsDelivr has no ArknightsAssets2 voice
- * branch, shared with tools/assets/sources.mjs), this server for everything else.
+ * branch, shared with tools/assets/sources.mjs), PRTS's asset server for the audio only it had (PRTS_AUDIO), this
+ * server for everything else.
  * @param {{ p: string, u?: string }} f
  * @returns {string[]}
  */
 export function sourcesOf(f) {
   if (typeof f.u !== 'string') return [f.p];
-  if (JSDELIVR_RE.test(f.u)) return [f.u];
+  if (JSDELIVR_RE.test(f.u) || PRTS_AUDIO_RE.test(f.u)) return [f.u];
   const m = RAW_RE.exec(f.u);
   if (!m) return [];
   const [, owner, repo, branch, path] = m;

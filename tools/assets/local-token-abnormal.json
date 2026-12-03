@@ -668,6 +668,21 @@
     }
    ],
    "other": []
+  },
+  "token_10073_morphs_ghost": {
+   "modes": [
+    "Default"
+   ],
+   "held": [
+    {
+     "at": "Others/Direction/CommonAbilities/Ability0",
+     "buff": "morphs_ghost_t_1[combo]",
+     "flags": [
+      7
+     ]
+    }
+   ],
+   "other": []
   }
  }
 }

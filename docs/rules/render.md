@@ -1362,6 +1362,15 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
   두 함수는 아무것도 import하지 않는 `public/js/resource-entries.js`에 있다(`resources.js`가 다시 내보냄): 배포 서버는 저장소 체크아웃 위의 맨 Node
   컨테이너에서 이 생성기를 돌려 `node_modules`·`public/vendor`가 없고, 처음에 `resources.js`(→ UI → `public/vendor/preact`)를 읽었을 때 배포가
   그 단계에서 멈췄다. 재발 방지: `test/browser-resources-imports.test.js`(생성기가 따라가는 import가 Node 내장 모듈과 저장소 파일뿐인지).
+- **오디오 둘째 출처 PRTS**(2026-12-03, 관리자 결정 — CN 새 오퍼레이터 모피어스 `char_4152_morphs`의 소리·음성이 ArknightsAssets2 `voice` 가지에
+  아직 없음): 소리·BGM·음성은 그 가지 다음에 PRTS 소재 서버 `https://torappu.prts.wiki/assets/audio/<sound_beta_2 아래 같은 경로>`에서 받는다
+  (`resource-entries.js PRTS_AUDIO`, `tools/assets/plan.mjs audioUrls`; 일본어 짝 음성은 제 경로로 다시 만든 출처 — `voice.mjs voiceTwin`의 `urlsOf`).
+  첫 출처로는 안 둔다: 소리는 같아도(PCM 같음) 인코더 헤더 몇 바이트가 달라, 새로 깐 서버가 오디오를 모두 PRTS에서 받아 GitHub `u`를 잃는다. 한국어·영어
+  음성은 PRTS에 묻지 않는다(일본어·중국어만 있고, PRTS가 대신하는 CN 새 오퍼레이터는 한국어 음성이 아직 없음 — 묻는 것은 돌릴 때마다 CN 전용 오퍼레이터의 한국어
+  줄 수만큼 헛요청). 브라우저도 PRTS에서 직접 받는다: 페이지는 그 주소만(`sourcesOf` → `[u]`, GitHub raw처럼 이 서버로 물러나지 않음), 워커는 PRTS → 이 서버
+  (`resource-worker.js`의 같은 패턴 사본). PRTS는 CORS `*`다. 그 CDN은 요청이 몰리면 파일 대신 다시 불러오기 스크립트 페이지(`text/html`, 200)를 준다
+  (2026-12-03: `fetch-assets`를 16개 동시로 돌린 뒤 같은 IP의 요청이 모두 이것을 받았다 — 몇 개부터인지, 얼마 동안인지는 모름) — 받기 도구는 잘못된 내용으로 보고 다음 실행에 다시, 페이지는 해시가 달라 「원본이 바뀐 외부 파일」로, 워커는
+  이 서버로 물러난다. 재발 방지: `test/local-patch.test.js` 「resources: download sources …」(페이지·워커의 PRTS 주소)·「pipeline: the Japanese twin …」(출처 순서·한국어 제외·짝 음성).
 - **진단**(설정 → 문제 보고의 보고서):
   - `resources:` 줄 — 마지막 대조의 시각·걸린 시간·키 수·지울 항목·받아들인 항목, 다시 받기 상태(`held (field loading)` / `1 at a time (match)`), 정리(지운 수·남은 수·판 동안 멈춤),
     워커가 답한 수(캐시로 / 캐시에 다른 해시가 있어 다시 받음 / 받음과 MB / 서버로 넘김, 마지막으로 물은 시각). 워커 수는 페이지가 `sp-res-stats` 메시지로
