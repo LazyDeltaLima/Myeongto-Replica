@@ -2340,8 +2340,9 @@
     얼마 지나면 이펙트가 오퍼레이터를 뒤덮음」)까지는 S2 모드의 attach 목록과 `_buff` 이름 규칙이 `_01`·`_02`를 스킬 시작부터 틀고 예열 끝에 셋을
     또 얹었다. 클라 바인딩은 셋 다 `FilterByBuffStackCount(GE @max_stack_count [warming_counter])`·`CheckUnitCurrentMode(2)` 뒤라 `KIT_OWNED`에
     넣고, 활성의 attach 목록도 `KIT_OWNED`를 뺀다(`fxmap.js activationEffects`). 뒤 아레나: 시작엔 없음, 40타에 셋, 스킬 끝에 꺼짐; 妮芙 T1 凋亡 폭발 중인 적(`[ep_damage]`)에
-    `nymph_talent_buff_01` 폭발 끝(`t`)까지; 隐德来希 S3 心烛(`etlchi_s3[to_enemy]` → `entlec_effect`) 그 적에 `ghosting_01`, 베낀 적과 잇는 선
-    `etlchi_skill_03_line_01` [추정: 선의 방향] — 心烛이 서 있는 동안. 키트 'splash'·'soul'·'candle'에 오퍼 `src`(妮芙는 `t`도)를 실음.
+    `nymph_talent_buff_01` — 2026-12-03부터 효과 사건이 아니라 재능 경로 버프의 상태(KEY_FX 'nymph:soul', 버프가 끝나면 꺼짐; S2가 먼저 건
+    버프엔 없음 — docs/rules/sim.md 님프 재능 1 「실혼」의 이펙트); 隐德来希 S3 心烛(`etlchi_s3[to_enemy]` → `entlec_effect`) 그 적에 `ghosting_01`, 베낀 적과 잇는 선
+    `etlchi_skill_03_line_01` [추정·미조사: 선의 방향] — 心烛이 서 있는 동안. 키트 'splash'·'candle'에 오퍼 `src`를 실음.
   - 2026-10-16 미판정 쌍 정리(클라 버프 템플릿·charpack·`[uc]skills`·`[uc]projectiles` 대조):
     - 魔王 微尘(`projectile_chr_cetsyr_talent*`, 그녀 둘레를 도는 투사체): 오퍼에 닿으면 `_effectsWhenHit` `cetsyr_hit_01`, S2에서 적에 닿으면
       `cetsyr_skill_02_hit_01`(묶임의 `cetsyr_skill_02_tie`는 'bind' 상태가 그림); S3 HP 나눔마다(`cetsyr_s_3[collect_hp_ratio]`)
@@ -3911,8 +3912,8 @@
     - `all` 해석은 관리자 결정 2026-10-23: 그대로 두되, 실제 플레이에서 이펙트가 시뮬 판단과 어긋나 보이면(나와야 할 때 안 나옴·안 나와야 할 때 나옴) 그
       항목만 손 이름으로 되돌린다. 되돌리기는 한 줄 — 상태 스펙 `keyedAll(key, bundle, frac)` → `cite(key, [bundle, '<프리팹>', frac])`, 계획의
       `{ tpl, when: ALL, …나머지 }` → 프리팹마다 `{ n: '<프리팹>', …나머지 }`(키 인용 `cite`는 그대로). 손 이름(지금 표가 주는 것, `fx-conds.test.js`가 항목마다
-      고정): 계획 — 寒芒克洛丝 S2 `quadShot` `kroos2_skill_02_buff_01`·`_02`·`_03`, 烛煌 T2 `downed` `blaze2_revive_buff`·`blaze2_revive_buff_03`, 妮芙 T1 `soul`
-      `nymph_talent_buff_01`; 상태 — 焰影苇草 `scorch` `reed2_debuff_01`, 束缚 伊内丝 `ines_imprison_01`·缪尔赛思 `token_10030_mlyss_wtrman_c3_debuff_01`·仇白 S1
+      고정): 계획 — 寒芒克洛丝 S2 `quadShot` `kroos2_skill_02_buff_01`·`_02`·`_03`, 烛煌 T2 `downed` `blaze2_revive_buff`·`blaze2_revive_buff_03`; 상태 — 妮芙 T1 `nymph:soul`
+      `nymph_talent_buff_01`(2026-12-03 계획에서 옮김), 焰影苇草 `scorch` `reed2_debuff_01`, 束缚 伊内丝 `ines_imprison_01`·缪尔赛思 `token_10030_mlyss_wtrman_c3_debuff_01`·仇白 S1
       `qiubai_skill_01_buff`, 莎草 `papyrs_talent_01`, 异客 `pasngr_beidong_buff_01`, 溯光星源 가득 `halo2_talent_02`, 赤刃明霄陈 회피 `chen3_Shield_buff_01`, 蒂比
       회피 `tippi_buff_01`(12항목). 되돌린 항목은 여기서 지우고 「손 이름으로 남는 것」에 이유와 함께 적는다.
     - 옮긴 것: 계획 — 号角 S2/S3 과부하(방향), 佩佩 S3 범위(스택·`max`), 寒芒克洛丝 S2·烛煌 T2 쓰러짐·妮芙 T1(`all`), 凯尔希·思衡托 S3 머리 표시(재진입 막기뿐),

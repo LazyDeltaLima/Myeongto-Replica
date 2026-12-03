@@ -263,9 +263,8 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
   const dn = kitOfficialPlan('downed', { id: 1 }, 'blaze2', { plays: FIXED });
   assert.ok(dn.pass && dn.play.length === 2 && dn.play.every((x) => x.tag === 'blazeDown' && x.leave));
   assert.deepEqual(kitOfficialPlan('revive', { id: 1 }, 'blaze2'), { stop: ['blazeDown'], play: [{ n: 'blaze2_revive_end_start', on: 'op', life: 'once' }], pass: false });
-  // on the event's unit: 阿罗玛's landing hit, 妮芙's burst mark for `t`, 隐德来希's candle + its line to the copied enemy
+  // on the event's unit: 阿罗玛's landing hit, 隐德来希's candle + its line to the copied enemy
   assert.deepEqual(kitOfficialPlan('splash', { id: 5, src: 1 }, 'aroma').play, [{ n: 'aroma_skill_02_hit_02', on: 'id', life: 'once' }]);
-  assert.deepEqual(kitOfficialPlan('soul', { id: 5, src: 1, t: 7 }, 'nymph', { plays: FIXED }).play, [{ n: 'nymph_talent_buff_01', on: 'id', life: 7 }]);
   assert.deepEqual(kitOfficialPlan('candle', { id: 5, of: 6, src: 1 }, 'etlchi').play[1], { n: 'etlchi_skill_03_line_01', line: ['of', 'id'] });
   assert.equal(kitOfficialPlan('candle', { id: 5 }, null), null);
   // 魔王's motes: the hit of the talent's motes on an operator, of S2's on an enemy; S1's own start is its skill's
@@ -399,7 +398,6 @@ test('the kits send what the rules read', () => {
   const src = (f) => readFileSync(path.join(KITS, 'ops', f), 'utf8');
   assert.match(src('op-mudrok.js'), /battle\.fx\('shieldBreak', \{ x: unit\.x, y: unit\.y, id: unit\.id, left \}\)/);
   assert.match(src('op-aroma.js'), /battle\.fx\('splash', \{ x: e\.x, y: e\.y, id: e\.id, src: unit\.id \}\)/);
-  assert.match(src('op-nymph.js'), /battle\.fx\('soul', \{ x: e\.x, y: e\.y, id: e\.id, src: unit\.id, t: /);
   assert.match(src('op-etlchi.js'), /battle\.fx\('candle', \{ x: cd\.x, y: cd\.y, id: cd\.id, of: e\.id, src: unit\.id \}\)/);
   assert.match(src('op-blaze2.js'), /battle\.fx\('downed', /);
   for (const f of ['op-cetsyr.js']) {

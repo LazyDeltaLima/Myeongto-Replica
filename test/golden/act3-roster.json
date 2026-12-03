@@ -1716,7 +1716,7 @@
         "enemy_9031_acrefd": [1,1,0,0,46053]
       },
       "hooks": [1,176,6095,1093,1093,8713,9496,3583,147,161,93,90,147,34440,1883,260,144,0,1,160,22,115,42],
-      "events": {"atk":1299,"bounty":7,"castHit":27,"deploy":29,"die":161,"dmg":9306,"engage":12,"face":146,"fx":3903,"heal":440,"layer":22,"skill":183,"spawn":174,"status":1288,"swing":1302,"tplfx":71},
+      "events": {"atk":1299,"bounty":7,"castHit":27,"deploy":29,"die":161,"dmg":9306,"engage":12,"face":146,"fx":3870,"heal":440,"layer":22,"skill":183,"spawn":174,"status":1288,"swing":1302,"tplfx":71},
       "fx": {
         "anchor": 7,
         "aoe": 146,
@@ -1750,7 +1750,6 @@
         "roadTiles": 1,
         "shield": 55,
         "shotSlow": 11,
-        "soul": 33,
         "sp": 30,
         "splash": 147,
         "stacks": 315,

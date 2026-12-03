@@ -80,8 +80,9 @@ test('the events that stand for their key\'s conditions: 寒芒克洛丝 S2, 烛
   const down = kitOfficialPlan('downed', { id: 1 }, 'blaze2', { plays: P });
   assert.deepEqual(down.play.map((p) => p.n).sort(), ['blaze2_revive_buff', 'blaze2_revive_buff_03']);
   assert.ok(down.pass && down.play.every((p) => p.life === 'tag' && p.tag === 'blazeDown' && p.leave));
-  const soul = kitOfficialPlan('soul', { id: 4, t: 3 }, 'nymph', { plays: P }).play;
-  assert.deepEqual(soul.map((p) => [p.n, p.on, p.life]), [['nymph_talent_buff_01', 'id', 3]]);
+  // 妮芙 T1: the talent path's buff, shown while it stands (its 'nymph:soul:<her id>' status; the S2's own buff is invisible)
+  const soul = [...wantedStatusFx({ statuses: ['nymph:soul:4'], statusFrom: new Map([['nymph:soul:4', null]]) }, new Map(), null, P).values()];
+  assert.deepEqual(soul.map((s) => `${s[0]}/${s[1]}`), ['nymph/nymph_talent_buff_01']);
   const mark = kitOfficialPlan('kalts2Mark', { id: 1, ids: [6], off: [7] }, 'kalts2', { plays: P }).play;
   assert.deepEqual(mark, [{ slot: 'mark7', off: true }, { unit: 6, slot: 'mark6', n: 'kalts2_skill_03_indicator_head_01' }]);
   const copy = (mode) => kitOfficialPlan('copy', { id: 5, by: 1, mode }, 'mlyss', { plays: P }).play.map((p) => [p.n, p.bundle, p.on, p.life]);

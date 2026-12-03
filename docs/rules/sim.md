@@ -2320,9 +2320,16 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     (그녀마다 한 묶음)라 둘 다 묶음에 들고 `priorityBBKeys` `element_atk_scale`로 줄 서며(`Buff.CompareTo`: 우선순위 높은 것이 앞, 같으면
     먼저 붙은 것), 켜지는 것은 맨 앞 하나이고 트리거는 켜진 버프만 돈다 — 배율이 높은 S2의 것은 자기 타이머로 곧바로 첫 틱, 그 뒤 자기
     주기(1.0초); 재능 버프는 꺼진 채 이펙트를 들고 폭발 끝까지 남는다. 배율이 같거나 낮으면 아무것도 안 바뀐다. 키트는 기록 하나를 새
-    버프로 바꾸고 'soul' 이펙트는 다시 안 낸다(S2의 `CreateBuff`에 이펙트 이름이 없음). 예전 키트는 배율·주기만 제자리에서 바꿔 옛 박자로
+    버프로 바꾸고 옛 기록의 이펙트를 이어받는다. 예전 키트는 배율·주기만 제자리에서 바꿔 옛 박자로
     틱했다. 재발 방지: `test/content/kits_t6.test.js` 「妮芙 (tier 6): 失魂 DoT ends when she leaves the field…」·「妮芙 (tier 6): S2 over a
     running 失魂 DoT starts its own…」.
+  - 님프 재능 1 「실혼」의 이펙트 (2026-12-03, 공식 템플릿): `nymph_talent_buff_01`은 재능 경로 `nymph_t_1[listener]`의 `CreateBuff`
+    `overrideEffectKey`라 그 버프의 이펙트다 — 버프가 끝날 때(폭발 끝·그녀가 떠남: `Entity.OnBuffFinish` → `RemoveBuffEffect`) 같이 꺼진다.
+    S2 「공포의 폭파」가 지속 피해가 없던 적에 먼저 건 버프는 이펙트가 없고(`nymph_s_2`의 `CreateBuff`에 `overrideEffectKey` 없음·템플릿
+    `effectKey` 빔), 그 뒤 재능 경로는 `CheckContainsBuff`로 아무것도 안 건다. 키트: 재능 경로의 기록만 `visible`(그리기 `fxstatus.js`
+    KEY_FX 'nymph:soul'), S2가 덮을 때는 옛 기록의 것을 이어받음. 예전 키트는 효과 사건 'soul'을 수명 = 폭발 남은 시간으로 한 번 내
+    버프와 따로 놀았고(그녀가 떠나도 남음), S2가 먼저 건 버프에도 냈다. 재발 방지: `test/content/kits_t6.test.js` 「妮芙 (tier 6): an S2 hit
+    on a burst target without 失魂…」·「…ends when she leaves the field…」(상태 켜짐·꺼짐).
   재발 방지: `test/seasons.test.js` 「kits: another season's chess id…」(`ONE_KIT`에 넷을 더함), `test/sim/kit-home-skill.test.js`(예외 목록
   `OTHER_CAUSE`가 비었음 — 규정 님프 S1·S3도 키트 사양).
 - 재발 방지: 원인 제거 — 키트 계약에 「기본 스킬」 칸이 없음(`selectSkillSpec`이 `skills[스킬 id]`만 읽음); 두 시즌이 같은 스킬에 같은 종류의 사양을 주는지는 `test/sim/kit-home-skill.test.js`.

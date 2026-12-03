@@ -313,6 +313,10 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
   // S2 “以鲜血洗去” at its stack cap: veen_s_2_buff_full[effect] (veen_skill_02_buff_03) on her till the skill ends
   'veen:war': keyed('veen_t_2[damage]', 'veen', OWN),
   'veen:s2full': keyedAll('veen_s_2_buff_full[effect]', 'veen', OWN),
+  // (2026-12-03) 妮芙 T1 失魂: nymph_t_1[listener]'s CreateBuff nymph_t_1[ep_damage] (overrideEffectKey nymph_talent_buff_01) on
+  // an enemy in an 凋亡 burst — the sim's 'nymph:soul:<her id>' while it stands (the burst's end or her leaving finishes it:
+  // Entity.OnBuffFinish → RemoveBuffEffect); the S2's own buff of that key is invisible (no effect named)
+  'nymph:soul': keyedAll('nymph_t_1[listener]', 'nymph', OWN),
   // (2026-11-10) 외드레르 (규정 기물) S3: hodrer_s_3[damage] gives an enemy hitting him / hit by him (not 无敌) hodrer_s_3[burn]
   // (overrideEffectKey hodrer_skill_03_Debuff_01, INFINITY, one per source) — the sim's 'skill:hodrer:smoke:<his id>'
   'skill:hodrer:smoke': keyedAll('hodrer_s_3[burn]', 'hodrer', OWN),

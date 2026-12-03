@@ -875,8 +875,8 @@
       ],
       "enemies": {"enemy_1381_winman":[9,9,0,88,129890],"enemy_1381_winman_2":[5,5,0,697,97044],"enemy_1387_winshd":[4,4,0,1836,119439]},
       "hooks": [1,28,3881,377,377,676,683,0,19,19,37,36,0,11483,64,6,18,0,1,19,3,3,0],
-      "events": {"atk":403,"deploy":8,"die":19,"dmg":683,"engage":6,"face":27,"fx":147,"layer":3,"skill":73,"spawn":28,"status":122,"swing":402},
-      "fx": {"aoe":6,"buff":1,"burst":3,"charge":20,"crit":48,"displace":25,"garrison":3,"quadShot":2,"ripple":9,"shadowWeave":11,"shield":1,"soul":3,"stacks":2,"stealth":5,"talent":8},
+      "events": {"atk":403,"deploy":8,"die":19,"dmg":683,"engage":6,"face":27,"fx":144,"layer":3,"skill":73,"spawn":28,"status":122,"swing":402},
+      "fx": {"aoe":6,"buff":1,"burst":3,"charge":20,"crit":48,"displace":25,"garrison":3,"quadShot":2,"ripple":9,"shadowWeave":11,"shield":1,"stacks":2,"stealth":5,"talent":8},
       "snaps": "ca78de14 8a942d8a 5631b4d2 6a336fbd 6a93811c 09f170e9 bffdd37b 1d91fb83 1a3a969d 03080ba2 68c6d132 1c9a9fcc 0b030a77"
     },
     "bond-preciShip-low": {
@@ -1429,8 +1429,8 @@
       ],
       "enemies": {"enemy_1251_lysyta_2":[19,19,0,7,70042],"enemy_1252_lysytb_2":[7,7,0,1519,72576],"enemy_1329_cbshld_2":[4,4,0,2573,59904]},
       "hooks": [1,40,3092,206,210,315,326,36,30,30,47,43,0,14545,37,2,30,0,1,30,0,3,0],
-      "events": {"atk":241,"deploy":8,"die":30,"dmg":326,"engage":3,"face":48,"fx":143,"heal":36,"skill":90,"spawn":40,"status":84,"swing":215,"tplfx":69},
-      "fx": {"aoe":9,"burst":3,"counter":6,"displace":30,"heal":24,"iceSpike":29,"ripple":14,"shadowWeave":19,"soul":3,"stacks":2,"stealth":4},
+      "events": {"atk":241,"deploy":8,"die":30,"dmg":326,"engage":3,"face":48,"fx":140,"heal":36,"skill":90,"spawn":40,"status":84,"swing":215,"tplfx":69},
+      "fx": {"aoe":9,"burst":3,"counter":6,"displace":30,"heal":24,"iceSpike":29,"ripple":14,"shadowWeave":19,"stacks":2,"stealth":4},
       "snaps": "48f265bf 3d4378fe 241f1420 5ec411d6 5dc71ac8 8f110272 d3ee7831 e1abc86f f687c6dc c5d113f0 fda69899"
     },
     "bond-suntShip-low": {

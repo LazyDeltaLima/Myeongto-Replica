@@ -38,8 +38,12 @@ export default {
     const soulBase = num(t0[`${SOUL}element_atk_scale`], num(t0.element_atk_scale)), soulIv = Math.max(0.1, num(t0[`${SOUL}interval`], SOUL_IV));
     /** @param {Unit} unit */
     const soulKey = (unit) => `nymph:soul:${unit.id}`;
-    /** @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} scale @param {number} iv */
-    const soul = (battle, unit, e, scale, iv) => {
+    // the effect nymph_talent_buff_01 is the talent path's buff's (nymph_t_1[listener]'s CreateBuff overrideEffectKey): shown
+    // (`visible`, render/fxstatus.js KEY_FX 'nymph:soul') while that buff stands — it ends with the burst or with her. The S2's
+    // buff (nymph_s_2's CreateBuff names no effect, the template's effectKey is empty) shows none, and after it the talent path
+    // starts nothing (CheckContainsBuff)
+    /** @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} scale @param {number} iv @param {boolean} shown */
+    const soul = (battle, unit, e, scale, iv, shown) => {
       const burst = /** @type {BuffRec | null} */ (e.findBuff('apoptosisBurst'));
       if (!burst || !(scale > 0)) return;
       const key = soulKey(unit);
@@ -48,7 +52,7 @@ export default {
       // priority (priorityBBKeys element_atk_scale; a tie keeps the older first): only the first is enabled and only an
       // enabled buff triggers, so a higher scale runs as a new buff — its own period, the first trigger at once — while the
       // older stays disabled (its effect held) until the burst ends; a lower or equal one changes nothing. The kit keeps one
-      // record: the new buff replaces it, with no second 'soul' effect (the S2's CreateBuff names none)
+      // record: the new buff replaces it and keeps the older's effect (both end with the burst or with her)
       if (cur && !(scale > num(cur.data.scale))) return;
       /** @param {Unit} x @param {BuffRec} buff */
       const tick = (x, buff) => {
@@ -58,8 +62,8 @@ export default {
       };
       const b = /** @type {BuffRec | null} */ (battle.addBuff(e, {
         key, duration: Math.max(0.1, burst.timeLeft), interval: iv, data: { scale }, onTick: ({ unit: x, buff }) => tick(x, buff),
+        visible: cur ? cur.visible : shown,
       }));
-      if (!cur) battle.fx('soul', { x: e.x, y: e.y, id: e.id, src: unit.id, t: Math.max(0.1, burst.timeLeft) });
       if (b) tick(e, b);   // waitFirstTriggerInterval false: the first tick as it starts
     };
     return {
@@ -94,13 +98,13 @@ export default {
             if (!c.dmg.isAttack || !c.target.alive) return;
             const e = c.target;
             // S2 (client nymph_s_2, after the hit's damage and 凋亡): a target in a burst gets the DoT at the skill's scale at once
-            if (c.dmg.isSkill && skillSoul > 0) soul(battle, unit, e, skillSoul, SOUL_IV);
+            if (c.dmg.isSkill && skillSoul > 0) soul(battle, unit, e, skillSoul, SOUL_IV, false);
             // 失魂 (nymph_t_1, ON_BEFORE_TARGET_APPLY_MODIFIER on any attack): a target without her DoT gets a listener
             // (nymph_t_1[listener], one trigger after 0.1 s, a derived buff of her talent) that starts it if the target is then
             // in an apoptosis burst and still without it
             if (!e.findBuff(soulKey(unit))) {
               battle.after(0.1, () => {
-                if (on(unit) && e.alive && !e.findBuff(soulKey(unit))) soul(battle, unit, e, soulBase, soulIv);
+                if (on(unit) && e.alive && !e.findBuff(soulKey(unit))) soul(battle, unit, e, soulBase, soulIv, true);
               }, { owner: unit });
             }
           }, { owner: unit });

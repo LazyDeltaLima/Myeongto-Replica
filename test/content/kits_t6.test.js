@@ -668,11 +668,15 @@ test('妮芙 (tier 6): 失魂 DoT ends when she leaves the field (knocked out or
     const ticks = () => h.dmg.filter((d) => d.src === u.id && d.tags.includes('nymphSoul')).length;
     assert.ok(h.runUntil(() => ticks() >= 1, 4), `${leave}: the DoT ticked`);
     assert.ok(e.findBuff(`nymph:soul:${u.id}`));
+    // its effect nymph_talent_buff_01 is that buff's (render/fxstatus.js KEY_FX 'nymph:soul'): on with it, off as she leaves
+    const st = () => h.eventsOf('status').filter((ev) => ev[1] === e.id && ev[2] === `nymph:soul:${u.id}`).map((ev) => ev[3]);
+    assert.deepEqual(st(), [1], `${leave}: the 失魂 effect is the buff's`);
     if (leave === 'retreat') h.b.retreat(u);
     else h.b.dealDamage(null, u, { type: 'true', amount: 1e9 });
     assert.ok(!u.alive, `${leave}: she left`);
     const n = ticks();
     assert.ok(!e.findBuff(`nymph:soul:${u.id}`), `${leave}: the DoT ends as she leaves`);
+    assert.deepEqual(st(), [1, 0], `${leave}: the 失魂 effect ends as she leaves`);
     h.run(3);
     assert.ok(e.findBuff('apoptosisBurst'), `${leave}: the burst still runs`);
     assert.equal(ticks(), n, `${leave}: no tick after she left`);
@@ -705,7 +709,37 @@ test('妮芙 (tier 6): S2 over a running 失魂 DoT starts its own — a tick at
   assert.ok(Math.abs(after[0].t - s2.t) <= TICK + 1e-9, `a tick at the S2 hit (${after[0].t - s2.t} s after)`);
   for (const d of after) assert.ok(near(d.amount, u.s.atk * scale, 1e-3), `the skill scale ${d.amount / u.s.atk}`);
   for (let i = 1; i < after.length; i++) assert.ok(Math.abs(after[i].t - after[i - 1].t - 1) <= TICK + 1e-9, `period ${after[i].t - after[i - 1].t}`);
-  assert.equal(h.eventsOf('fx').filter((ev) => ev[1] === 'soul').length, 1, 'one 失魂 effect (the S2\'s buff names none)');
+  // the talent buff (disabled under the S2's) keeps its effect till the burst ends: the record's status stays on, once
+  const st = h.eventsOf('status').filter((ev) => ev[1] === e.id && ev[2] === `nymph:soul:${u.id}`).map((ev) => ev[3]);
+  assert.deepEqual(st, [1], 'one 失魂 effect, kept under the S2\'s buff');
+  assert.ok(h.runUntil(() => !e.findBuff('apoptosisBurst'), 20), 'the burst ends');
+  h.step();
+  assert.deepEqual(h.eventsOf('status').filter((ev) => ev[1] === e.id && ev[2] === `nymph:soul:${u.id}`).map((ev) => ev[3]), [1, 0], 'the effect ends with the burst');
+  checkInvariants(h.b);
+});
+
+test('妮芙 (tier 6): an S2 hit on a burst target without 失魂 gives the DoT with no effect, and the talent path adds none after it', () => {
+  // client: nymph_s_2's CreateBuff nymph_t_1[ep_damage] names no overrideEffectKey and the template's effectKey is empty; the
+  // talent path's nymph_t_1[listener] then finds the buff (CheckContainsBuff) and creates nothing (docs/rules/sim.md 님프)
+  const h = battle({ units: [{ chessId: 'chess_char_6_10_a', row: 10, col: 3 }], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }] });
+  const u = h.unit('chess_char_6_10_a');
+  const scale = u.def.skill.bb.element_atk_scale;
+  h.step();
+  u.skill.sp = u.skill.spCost;
+  const e = enemyAt(h, 'enemy_dummy');
+  // the burst starts as the S2's hit lands (before its damage), so no earlier attack's talent path met it
+  h.b.on('hit', (c) => {
+    if (c.source === u && c.dmg?.isSkill && !e.findBuff('apoptosisBurst')) h.b.dealDamage(null, e, { type: 'element', element: 'apoptosis', amount: 1e5 });
+  });
+  const soul = () => h.dmg.filter((d) => d.src === u.id && d.tags.includes('nymphSoul'));
+  assert.ok(h.runUntil(() => soul().length >= 1, 10), 'the DoT ticks');
+  assert.ok(e.findBuff('apoptosisBurst'));
+  assert.ok(h.dmg.some((d) => d.src === u.id && d.skill && d.type === 'arts' && d.t === soul()[0].t), 'the S2 hit gave it');
+  assert.ok(near(soul()[0].amount, u.s.atk * scale, 1e-3), `the skill's scale (${soul()[0].amount / u.s.atk})`);
+  h.run(3);
+  assert.ok(soul().length >= 3 && e.findBuff(`nymph:soul:${u.id}`), 'still ticking, later attacks too');
+  assert.equal(h.eventsOf('status').filter((ev) => ev[1] === e.id && String(ev[2]).startsWith('nymph:soul')).length, 0, 'no 失魂 effect');
+  assert.equal(h.eventsOf('fx').filter((ev) => ev[1] === 'soul').length, 0);
   checkInvariants(h.b);
 });
 

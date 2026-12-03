@@ -494,8 +494,6 @@ export const KIT_OFFICIAL = {
   quadShot: {
     kroos2: cite('kroos2_s_2[warming_counter]', () => ({ play: [{ tpl: 'kroos2_s_2[warming_counter]', on: 'op', life: 'skill', when: ALL }] })),
   },
-  // 妮芙 T1: an enemy in 凋亡 burst (nymph_t_1[listener] → buff [ep_damage], effect nymph_talent_buff_01, until its burst ends: `t`)
-  soul: { nymph: cite('nymph_t_1[listener]', (o) => ({ play: [{ tpl: 'nymph_t_1[listener]', on: 'id', life: Math.max(0.1, Number(o.t) || 0), when: ALL }] })) },
   // 隐德来希 S3: a summoned 心烛 (etlchi_s3[to_enemy] SummonEnemiesOnAttackRange: buff entlec_effect, effect
   // etlchi_skill_03_ghosting_01 on it, whose CreateLineEffect etlchi_skill_03_line_01 joins it to the enemy it copies, `of`
   // [추정: drawn from that enemy to the candle]) — both while it stands
