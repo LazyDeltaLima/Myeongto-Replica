@@ -31,7 +31,7 @@ test('the skill records: the charges of S1 (1, then 2) and S2 (1), a state cast 
   done(n.h);
 });
 
-test('S1: lands at speed 10 at its target, slows, ticks after 0.9 s and each 1 s for its duration; arts, no source, ATK of the throw', () => {
+test('S1: lands at speed 10 at its target, slows, ticks after its 0–1 s draw and each 1 s for its duration; arts, no source, ATK of the throw', () => {
   for (const id of FORMS) {
     const b = bbOf(id, S1);
     const { h, u } = field(id, { skill: 0 });
@@ -50,8 +50,11 @@ test('S1: lands at speed 10 at its target, slows, ticks after 0.9 s and each 1 s
     u.base.atk *= 10;
     u.markDirty();
     const entered = h.b.time;
+    const delay = z.in.get(e).next;
+    assert.ok(delay >= 0 && delay <= 1, `${id}: the first tick drawn in 0–1 s (${delay})`);
     h.runUntil(() => zoneDmg(h, e).length > 0, 2);
-    near(h.b.time - entered, 0.9, `${id}: the first tick`, 0.05);
+    const first = h.b.time - entered;
+    assert.ok(first >= delay - 1e-6 && first <= delay + 0.1 + 1e-6, `${id}: the first tick at its draw (${first} vs ${delay}), at the 0.1 s step`);
     const c = zoneDmg(h, e)[0];
     assert.equal(c.type, 'arts', id);
     assert.equal(c.dmg.sourceless, true, id);
@@ -62,6 +65,30 @@ test('S1: lands at speed 10 at its target, slows, ticks after 0.9 s and each 1 s
     assert.ok(n >= b.projectile_delay_time - 1 && n <= b.projectile_delay_time, `${id}: ${n} ticks in ${b.projectile_delay_time} s`);
     done(h);
   }
+});
+
+test('the first tick in this mode: a fresh 0–1 s draw for each enemy that enters, each its own (op-hbound.js head, docs/rules/diy.md 홈바운드)', () => {
+  const { h, u } = field(B, { skill: 0 });
+  quiet(u);
+  const es = [0, 1, 2, 3].map(() => h.spawn('enemy_dummy', { pos: [10, 6] }));
+  cast(u);
+  h.strike(u);
+  h.runUntil(() => es.every((e) => !!e.findBuff(SLOW)), 2);
+  const entered = h.b.time;
+  const z = zonesOf(u)[0];
+  const draws = es.map((e) => z.in.get(e).next);
+  assert.ok(draws.every((d) => d >= 0 && d <= 1), `in 0–1 s: ${draws}`);
+  assert.equal(new Set(draws).size, draws.length, `each its own: ${draws}`);
+  const firstAt = es.map((e) => (zoneDmg(h, e).length ? 0 : null));
+  while (h.b.time - entered < 1.2) {
+    h.step(1);
+    es.forEach((e, i) => { if (firstAt[i] == null && zoneDmg(h, e).length) firstAt[i] = h.b.time - entered; });
+  }
+  es.forEach((e, i) => {
+    const t = firstAt[i];
+    assert.ok(t != null && t >= draws[i] - 1e-6 && t <= draws[i] + 0.1 + 1e-6, `enemy ${i}: first tick ${t} at its draw ${draws[i]}`);
+  });
+  done(h);
 });
 
 test('S1: slows of two units multiply; a flyer and a ground enemy outside the radius get nothing; leaving ends it', () => {
@@ -99,6 +126,8 @@ test('S2: the light hit for all, the heavy one and its slow only from weight val
     h.strike(u);
     h.runUntil(() => !!heavy.findBuff(HEAVY), 2);
     near(heavy.findBuff(HEAVY).mods.moveMul, 1 + b.move_speed, `${id}: heavy slow`);
+    const st = zonesOf(u)[0].in.get(heavy);
+    assert.ok(st.heavyNext - st.t >= 0 && st.heavyNext - st.t <= 1, `${id}: the heavy hit's first tick drawn in 0–1 s (${st.heavyNext - st.t})`);
     assert.ok(!light.findBuff(HEAVY), `${id}: not the light one`);
     h.run(2.2);
     const atk = zonesOf(u)[0].atk;

@@ -1593,8 +1593,9 @@
 ### 홈바운드 `char_4232_hbound` (T3, 연금술사, CN 클라)
 - 던지기: `Skill_N` 클립의 OnAttack 프레임에 범위 안 첫 지상 적의 자리로. 지상 적이 없으면(공중 적만 있어 발동한 경우) 정면 가장 먼 칸: 쏜즈 더 로드스타와 같은 선택기(`DIST_DES_FRONT_FIRST`)이고 그쪽 PRTS 비고가 이 결과를 적는다. 연금 유닛은 속도 10으로 그 지점까지 날아가 사람을 따라가지 않으며, 착지부터 `projectile_delay_time`초 작동한다. 공격력은 던질 때 값(`CacheAtkToBBBehaviour`; `_increaseByTime`이 꺼져 있어 S2의 `value`가 범위를 키우지 않는다). 그녀가 쓰러진 뒤에도 작동한다(PRTS 재능 비고).
 - 대상: `projectile_range` 안 지상 적, 10프레임마다 들어오고 나감을 본다(`_tickInterval`). 나가거나 유닛이 멈추면 효과가 끝난다.
-- S1 `skchr_hbound_1`(`hbound_s_1[dot]`): 이동 속도 감소(유닛마다 곱함, PRTS 「중첩」), 첫 틱 0.9초 뒤 1초마다 `atk_scale` 마법 대미지, 출처 없음. 충전 수는 표대로 일반 1, 정예 2.
-- S2 `skchr_hbound_2`(`hbound_s_2[buff]`): `atk_scale` 같은 주기. 0.1초마다 무게 `value` 이상을 확인해(PRTS 3프레임) 이상이면 `hbound_s_2[heavy_damage]`: 이동 속도 감소와 1초마다(첫 틱 1초 뒤) `heavy_atk_scale` 마법 대미지. 무게가 내려가면 풀린다.
+- S1 `skchr_hbound_1`(`hbound_s_1[dot]`): 이동 속도 감소(유닛마다 곱함, PRTS 「중첩」), 1초마다 `atk_scale` 마법 대미지(첫 틱은 아래 「이 모드의 첫 틱」), 출처 없음. 충전 수는 표대로 일반 1, 정예 2.
+- S2 `skchr_hbound_2`(`hbound_s_2[buff]`): `atk_scale` 같은 주기. 0.1초마다 무게 `value` 이상을 확인해(PRTS 3프레임) 이상이면 `hbound_s_2[heavy_damage]`: 이동 속도 감소와 1초마다 `heavy_atk_scale` 마법 대미지. 무게가 내려가면 풀린다.
+- 이 모드의 첫 틱(2.8.01 버프 템플릿, 규정 표와 같은 판): `hbound_s_1[dot]`·`hbound_s_2[buff]`·`[heavy_damage]`는 `FilterGameMode`(AUTOCHESS)로 갈려 이 모드에서는 자기 트리거가 아무것도 안 하고, 시작 때 `AssignRandomValueToBB`가 `first_trigger_interval`을 전투 난수의 `Range(hbound_autochess_delay_min, _max)`(`EnsureBlackboardDefaultValue`가 있던 값 위에 0·1을 씀)로 정한 뒤 파생 `[autochess]` 버프(`[dot][autochess]`·`[heavy_damage][autochess]`)가 그 피해를 1초마다 준다. 파생 버프는 부모의 블랙보드를 받고 `Buff.Reset`이 `first_trigger_interval`을 첫 타이머로 쓴다(공식 클라에서 확인, 노드는 `IBattleRandom.Range(FP, FP)`). 그래서 적이 들어올 때마다(무게 대미지는 다시 붙을 때마다) 첫 틱이 새로 뽑은 0~1초 뒤다 — 템플릿의 0.9초가 아니다. 키트의 0.1초 걸음에 맞춰 친다. 재발 방지: `test/content/op_hbound.test.js` 「the first tick in this mode」
 - 재능 `hbound_t_1`: 범위 안 지상 적의 물리·마법 명중률 × (1 + `hitrate`), 무게 `value` 이상이면 `heavy_hitrate`, 0.1초마다 다시 본다. 값은 던질 때 고정. 적마다 하나, 여러 홈바운드면 배율이 가장 높은 쪽(PRTS). 공격 하나에 한 번 굴린다(PRTS 명중률, `standin-acsupo.js`의 재능과 같음).
 - ALC-X: 연금 유닛이 전장에 있으면(날아가는 중 포함) SP 자연 회복 +0.1/초. 출처를 가리지 않으므로(PRTS) 쏜즈 더 로드스타·틴맨의 유닛도 센다.
 - 한국어 이름·문구는 KR 표에 없어 손 번역(`public/i18n/ko/manual.json`, `docs/I18N.md` 「CN-only texts in Korean」). KR 출시 때 바꾼다.

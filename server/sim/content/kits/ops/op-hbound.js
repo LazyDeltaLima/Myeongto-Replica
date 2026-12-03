@@ -10,9 +10,14 @@
 //   `_increaseByTime` off, so S2's `value` does not grow anything), after she leaves too (PRTS, T1).
 // - Who: ground enemies within projectile_range (`_targetOptions`, AuraHitBehaviour `_tickInterval` 10 frames); leaving, or the unit's stop, ends what they have (`_detachBuffsWhenTargetLeave`,
 //   `_detachAllBuffsWhenStopped`).
-// - S1 触礁 (hbound_s_1[dot], `disableOverride`: one per unit, they add up; PRTS): MOVE_SPEED FINAL_SCALER; atk_scale × ATK arts every 1 s, the first after 0.9 s, NoSourceDamage.
+// - S1 触礁 (hbound_s_1[dot], `disableOverride`: one per unit, they add up; PRTS): MOVE_SPEED FINAL_SCALER; atk_scale × ATK arts every 1 s, NoSourceDamage.
 // - S2 座浅 (hbound_s_2[buff], `disableOverride`): atk_scale × ATK likewise. Each 0.1 s (PRTS 3 frames) [weight_detector]: weight ≥ value gives [heavy_damage] (MOVE_SPEED FINAL_SCALER;
-//   heavy_atk_scale × ATK arts every 1 s, the first after 1 s), a lighter weight takes it away.
+//   heavy_atk_scale × ATK arts every 1 s), a lighter weight takes it away.
+// - The first tick in this mode (the 2.8.01 templates): hbound_s_1[dot], hbound_s_2[buff] and [heavy_damage] branch on `FilterGameMode` AUTOCHESS — their own trigger
+//   does nothing here, and at their start `AssignRandomValueToBB` sets `first_trigger_interval` to the battle random's Range(hbound_autochess_delay_min, _max)
+//   (`EnsureBlackboardDefaultValue` writes 0 and 1 over any value) before a derived `[autochess]` buff (`[dot][autochess]`, `[heavy_damage][autochess]`) deals
+//   that damage each 1 s; the derived buff takes the parent's blackboard, and `Buff.Reset` runs its timer from that value. So each enemy, each time it enters
+//   (and each time [heavy_damage] is given again), takes its first tick a fresh 0–1 s after, not after the template's 0.9 s; resolved at this kit's 0.1 s step.
 // - T1 潜水作业 (hbound_t_1, values taken at the throw): that enemy's physical and arts hit rate × (1 + hitrate), weight ≥ value × (1 + heavy_hitrate), rechecked each 0.1 s; one
 //   per enemy, the highest multiplier of several 旅骨 (PRTS). Rolled once per attack as every hit rate here (standin-acsupo.js, PRTS 命中率).
 // - ALC-X: +sp_recovery_per_sec while any alchemy unit is out (PRTS "任何来源的任何炼金单元弹道"), in flight too.
@@ -39,9 +44,12 @@ const SHOT = 10;
 const TICK = 0.1;
 /** AuraHitBehaviour `_tickInterval` 10 frames at 30 per second. */
 const AURA = 1 / 3;
-const FIRST = 0.9;
+/** hbound_autochess_delay_min / _max (EnsureBlackboardDefaultValue, `overrideIfExists`). */
+const DELAY_MIN = 0, DELAY_MAX = 1;
 const EPS = 1e-9;
 const STATE = new WeakMap();   // battle → the last roll per enemy
+/** A derived `[autochess]` buff's first tick: AssignRandomValueToBB → the battle random's Range(min, max). @param {Battle} battle */
+const firstDelay = (battle) => DELAY_MIN + (DELAY_MAX - DELAY_MIN) * battle.rng();
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
@@ -98,7 +106,7 @@ function landing(battle, unit) {
 /** @param {Battle} battle @param {Unit} unit @param {HbZone} z @param {Unit} e */
 function enter(battle, unit, z, e) {
   /** @type {HbZoneIn} */
-  const st = { next: FIRST, heavyNext: null, t: -TICK, slow: null, heavy: null };   // (this step counts as its start)
+  const st = { next: firstDelay(battle), heavyNext: null, t: -TICK, slow: null, heavy: null };   // (this step counts as its start)
   z.in.set(e, st);
   if (z.slow < 1) st.slow = battle.addBuff(e, { key: z.moment, source: unit, refresh: 'independent', maxStacks: MANY, mods: { moveMul: z.slow }, tags: ['skill'] });
   return st;
@@ -131,7 +139,7 @@ function stepZone(battle, unit, z) {
     const weight = e.weight;
     if (z.heavyAt != null) {
       if (weight >= z.heavyAt && st.heavyNext == null) {
-        st.heavyNext = st.t + 1;
+        st.heavyNext = st.t + firstDelay(battle);
         st.heavy = battle.addBuff(e, { key: HEAVY, source: unit, refresh: 'independent', maxStacks: MANY, visible: true, mods: { moveMul: z.heavySlow }, tags: ['skill'] });
       } else if (weight < z.heavyAt && st.heavyNext != null) {
         st.heavyNext = null;
