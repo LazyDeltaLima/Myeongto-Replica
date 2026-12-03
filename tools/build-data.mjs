@@ -1748,7 +1748,8 @@ function enemyAsTokenStats(e) {
  * (tools/assets/local-token-abnormal.json `held`, tools/local-extract/token_abnormal.py; no table carries them) →
  * tokens.json / backups.json `tokens[…].abnormal`; the sim gives the unit the matching flags (Battle._setupUnit):
  *   healFree — 禁疗 (`AbnormalFlag.HEAL_FREE` 7, PRTS 异常效果 "无法成为治疗类能力的目标，且受到的治疗量变为0");
- *   isolated — 孤立 (`ALLY_TARGET_FREE` 15, "无法被同阵营选中": no heal and no ally selection reaches it).
+ *   isolated — 孤立 (`ALLY_TARGET_FREE` 15, "无法被同阵营选中": no heal and no ally selection reaches it);
+ *   blockFree — 不可阻挡 (`BLOCK_FREE` 3, "无法阻挡/被阻挡"): it blocks nothing, whatever block count a buff gives it.
  * The flags the other entries of ABNORMAL_FLAGS name are read and left out with the reason given there; a flag neither
  * names stops the build. When a held buff counts (docs/rules/sim.md 「치료 금지와 孤立」): one of CommonAbilities / Trait always;
  * a mode's only when every mode of the prefab holds that flag (a mode switch detaches the others); a talent's only when
@@ -1758,18 +1759,19 @@ function enemyAsTokenStats(e) {
  * `variants` / `char`: the summon's variants and its character_table row (null for a bond summon built from an enemy).
  */
 const ABNORMAL_FLAGS = Object.freeze({
-  7: 'healFree', 15: 'isolated',
+  3: 'blockFree', 7: 'healFree', 15: 'isolated',
   // the flags below are not `abnormal` effects: each is given, where this mode has it, by the summon's kit or rule
   1: null,  // SP_RECOVER_STOPPED — the kits (死芒's 悲叹的仆役: its normal form only, its special form holds none — PRTS)
-  3: null,  // BLOCK_FREE — a summon's block count is its stats' (blockCnt 0)
   // INVINCIBLE — the kits, summon by summon (test/sim/token-invincible.test.js lists each with where): the 狼群 / 流形 /
   // 樱桃三号 born-state passives hold it too and end at their switch, which this table cannot see
   5: null,
-  6: null,  // UNDEADABLE — the kits (the 援军 states, 不死)
+  // UNDEADABLE / FORCE_DISARMED — the 狼群 / 流形 / 樱桃三号 born-state passives (the kits' 1 s states, with 无敌) and the 指挥中心's
+  // Recharge mode (off the field); test/sim/token-abnormal-kits.test.js lists each with where
+  6: null,
   8: null,  // UNBALANCE_IMMUNE — the sim has no 失衡
   12: null, // SILENCED — the kits (死芒's 悲叹的仆役, as SP_RECOVER_STOPPED)
-  18: null, // FORCE_DISARMED — the kits (the 援军 states)
-  21: null, // ELEMENT_FREE_ALL — elemental damage to a summon is the kits' (铁钳号·原型机)
+  18: null,
+  21: null, // ELEMENT_FREE_ALL — the kits (铁钳号·原型机: op-ironmn.js 元素免疫; listed in test/sim/token-abnormal-kits.test.js)
   27: null, // NOT_WITHDRAWABLE — a summon is never withdrawn by hand in this mode
 });
 

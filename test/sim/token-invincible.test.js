@@ -89,6 +89,8 @@ test('从不混淆的方向 (乌尔比安 S3 marker) and 投递坐标 (新约能
   const coord = b.spawnToken(u, TOKEN_IDS.deliveryTarget, u.tileR, u.tileC + 1) ?? b.spawnToken(u, TOKEN_IDS.deliveryTarget, u.tileR, u.tileC - 1);
   assert.ok(coord, 'the 投递坐标 is placed');
   holdsInvincible(b, coord, '投递坐标');
+  // its 不可阻挡 (token_angel2_inv [3, 5]) comes from the data's `abnormal` (tools/build-data.mjs ABNORMAL_FLAGS 3)
+  assert.ok(coord.s.flags.noBlock, `投递坐标: blocks nothing — the build reads BLOCK_FREE into \`abnormal\` (${RULE})`);
   assert.equal(b.errors.length, 0, b.errors[0]?.error?.message);
   m.dispose?.();
 });

@@ -141,13 +141,14 @@ const LAND_KEY = 'aglna2:landing';
 /** The landing clip after a skill's end `reason` (shared/liftoff.js). @param {Battle} battle @param {Unit} unit @param {string} reason */
 function landClip(battle, unit, reason) { landAfter(battle, unit, FLY_CLIP, { key: LAND_KEY, reason, onLanded: () => land(battle, unit) }); }
 
-/** “一会儿见！”'s kit: 无敌, 孤立, not selectable by enemies, blocks nothing, no attack, no skill. @returns {KitSpec} */
+/** “一会儿见！”'s kit: 无敌, 孤立, not selectable by enemies, no attack, no skill (its 不可阻挡: the data's `abnormal`). @returns {KitSpec} */
 function markerKit() {
   return {
     skill: null,
     trait: { noAttack: true },
     install(battle, t) {
-      battle.addBuff(t, { key: 'trait:aglna2:marker', flags: { invulnerable: true, untargetable: true, isolated: true, noBlock: true, noHeal: true }, persist: true, allowDead: true });
+      // (its 不可阻挡 is the data's `abnormal`, token_aglna2_passive)
+      battle.addBuff(t, { key: 'trait:aglna2:marker', flags: { invulnerable: true, untargetable: true, isolated: true, noHeal: true }, persist: true, allowDead: true });
     },
   };
 }

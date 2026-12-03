@@ -327,13 +327,15 @@ export class BattlePlayers {
     u.profile = resolveProfile(u.def, u.kit.trait || null);
     if (u.def.untargetable) this.addBuff(u, { key: 'trait:untargetable', flags: { untargetable: true }, persist: true, allowDead: true });
     // abnormal effects a summon holds (tokens.json `abnormal`, its prefab's buffs): 禁疗 — no heal reaches it;
-    // 孤立 ("无法被同阵营选中") — no ally heal or ally selection (auras over a range) reaches it
+    // 孤立 ("无法被同阵营选中") — no ally heal or ally selection (auras over a range) reaches it; 不可阻挡 (BLOCK_FREE) — it
+    // blocks nothing, whatever block count a buff gives it
     const ab = u.def.abnormal;
     if (Array.isArray(ab) && ab.length) {
       /** @type {Record<string, boolean>} */
       const flags = {};
       if (ab.includes('healFree')) flags.noHeal = true;
       if (ab.includes('isolated')) { flags.isolated = true; flags.noHeal = true; }
+      if (ab.includes('blockFree')) flags.noBlock = true;
       if (Object.keys(flags).length) this.addBuff(u, { key: 'trait:abnormal', flags, persist: true, allowDead: true });
     }
     const spec = u.kit.skill || null;

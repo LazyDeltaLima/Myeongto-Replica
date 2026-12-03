@@ -158,7 +158,7 @@ function chainFrom(battle, unit, main, base, { count, step, extra, mainDone = fa
   }
 }
 
-/** The 重构体's kit (owner = Mon3tr): 禁疗, no block, taunt −1, its 流失, the ATK aura, its return. @param {Unit} owner @param {{ atk: number }} opts */
+/** The 重构体's kit (owner = Mon3tr): 禁疗, taunt −1, its 流失, the ATK aura, its return. @param {Unit} owner @param {{ atk: number }} opts */
 function prostsKit(owner, { atk }) {
   return {
     skill: null,
@@ -167,7 +167,8 @@ function prostsKit(owner, { atk }) {
     /** @param {Battle} battle @param {Unit} t */
     install(battle, t) {
       const dps = num(t.def?.traitBb?.damage_per_second, 80);
-      battle.addBuff(t, { key: PROSTS_ABN_KEY, flags: { noHeal: true, noBlock: true }, mods: { taunt: -1 }, persist: true, allowDead: true });
+      // (its 不可阻挡 is the data's `abnormal`, monstr[block_free])
+      battle.addBuff(t, { key: PROSTS_ABN_KEY, flags: { noHeal: true }, mods: { taunt: -1 }, persist: true, allowDead: true });
       if (atk > 0) installAura(battle, t, { key: PROSTS_ATK_KEY, select: (a) => a !== t && nearX4(a, t), mods: { atkPct: atk }, value: atk, interval: PROSTS_AURA_IV, visible: true });
       battle.on('deploy', (c) => {
         if (c.unit !== t) return;
