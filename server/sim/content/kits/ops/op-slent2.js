@@ -43,14 +43,16 @@
 //   multi 2) once per deployment of hers (the card mark, cleared when she leaves): when it enters her range below hp_ratio, or
 //   on a damage instance that would leave it below hp_ratio of its max HP ("在每次“受到伤害前”进行预判"): the barrier takes
 //   that very hit (an `hpDamage` handler run first, after the other shields — PRTS: "能以更早的时间点触发…一定程度抵挡可能致命
-//   的伤害"). Summons get no barrier ("其中每个干员") [ASSUMED·not checked: the text; the client data shows one validator].
+//   的伤害"). Summons get no barrier ("其中每个干员"; checked against the official client: the barrier aura's validator has
+//   professionMask 639, operators only).
 // - S1 进取之心 (MANUAL, DEFAULT, 25 s): ATK +atk; heals (trait).
 // - S2 俯瞰视界 (MANUAL, DEFAULT, 12 s): ASPD +attack_speed; heals; "技能期间可以使用一个辅助无人机…技能结束或淬羽赫默离场时
 //   销毁" (slent2_s_2: WithdrawTokens at its end, the token count recharged): her placed 夜灯 piece takes the field on its tile
 //   when the skill starts (content/tokens.js releaseSkillSummon; like every placed skill summon it also deploys once, free, at
 //   the battle start — PRTS 卫戍协议/帮助) and is withdrawn when the skill ends (into its 5 s redeploy time, PRTS 备注) or when
-//   she leaves the field; a piece already up when the skill starts serves as its drone [ASSUMED·not checked: the start deploy lasts until
-//   the first end]. 夜灯 (token kit below): untargetable ("不会受到攻击", data), no attack (ATK 0), blocks nothing; its passive
+//   she leaves the field; a piece already up when the skill starts serves as its drone — the start deploy lasts until the
+//   first end (checked against the official client: slent2_s_2's WithdrawTokens at the skill end takes every token of hers,
+//   no buff check). 夜灯 (token kit below): untargetable ("不会受到攻击", data), no attack (ATK 0), blocks nothing; its passive
 //   "使周围八格友军享受2.1倍的淬羽赫默第一天赋效果": the allies of its x-4 (its own tile and the 8 around) hold her T1 庇护 ×
 //   damage_resistance_scale (its skill blackboard: 2.1 / 2.4) — the same shared 庇护, so the stronger value holds.
 // - S3 无畏者协议 (MANUAL, DEFAULT, 60 s, skill_max_trigger_time 2 uses per battle — the 3rd never comes: no SP after the

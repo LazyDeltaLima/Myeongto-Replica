@@ -289,6 +289,13 @@ test('BLS-Y stage 3 (丰润羽翼): a hit that would leave an operator of her ra
     assert.equal(a.hp, 900, 'once per deployment');
     h.b.dealDamage(e, r, { amount: 1200, type: 'true' });
     if (on) approx(r.hp, 2000 - Math.max(0, 1200 - 2 * cap), '莱茵生命: twice the barrier');
+    // a summon of her range gets none: the barrier aura's validator has professionMask 639 (operators only; official client)
+    const tok = h.b.spawnToken(u, LAMP, 9, 6, { anySource: true });
+    assert.ok(tok && tok.alive && u.rangeKeySet.has(9 * COLS + 6), 'a summon in her range');
+    h.step();
+    const tHp = tok.hp;
+    h.b.dealDamage(e, tok, { amount: tok.s.maxHp * 0.6, type: 'true' });
+    assert.ok(!tok.findBuff(`slent2:barrier#${u.id}`) && tok.hp < tHp, 'no barrier on a summon');
     // entering her range below 50 %
     out.hp = 500;
     h.b.relocate(out, 11, 5);

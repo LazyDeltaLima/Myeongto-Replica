@@ -1827,9 +1827,13 @@
 - 폼: 일반 A(E2 Lv1, 스킬 4, 모듈 없음)·정예 B(E2 Lv60, 스킬 7). B의 모듈은 1단계에서 고른다(사일런스 BLS-X 기본·BLS-Y·없음, 외드레르 CRU-X 기본·CRU-Y·없음), 메커니스트는 SO-A 3단계 기본·없음. 사일런스·외드레르의 2·3단계 효과(BLS-X 최대 HP, BLS-Y 보호막, CRU-X 가호 31%·물리 대미지, CRU-Y 첫 타격 기절)는 규정에 없어 나오지 않는다(키트는 그대로 둠).
 - 자동 발동은 규정 표대로: 외드레르 S3 `DEFAULT`(규정 표에 그의 행이 없음 — 선발 표의 `ACTIVE_RANGE`는 해당 없음), 메커니스트 S2·S3 중장 행 `TAKE_DAMAGE`.
 - 키트에서 바꾼 것: upstream의 `allyTargets: false`(스테인리스 게를 자동 발동의 적으로 안 셈)를 지웠다 — 게는 공식 상자 판정에 걸린다(「선발 추가 스테인리스·하루카·나이팅게일」). 메커니스트 구조성 원리의 수명은 토큰 재능 자신의 `skill@duration`(30초)으로: 규정 정예의 토큰 변형에는 SO-A 3단계가 바꾼 값(−1, 통합전략 전용 「무한」)만 있어 일반 기물의 변형에서 읽는다.
+- 공식 클라에서 확인한 것(2026-12-04, 키트가 이미 같아 동작 변화 없음):
+  - 외드레르 S2·S3 기절은 회피된 타격에도 붙는다 — 공격 능력이 대상마다 `_activeBuffs`(기절)를 먼저 붙이고 그 뒤 피해 동작을 돌리며(`AbilityStandard.OnCastOnTarget`), 거르는 것은 능력 자신의 빗나감(`damageMissFlag`)과 `isDamageMissable` 버프뿐이다(두 기절 버프는 아님). 대상의 회피는 피해만 취소한다. 그래서 그 타격의 재능 1도 기절한 대상으로 읽는다.
+  - 외드레르 S3 매초 생명 손실(`hodrer_s_3[damage]`의 `FixedValueDamage`, 순수 피해·피해 사건 건너뜀)은 `_undeadable`이 꺼져 있어(공유 깃발 `DAMAGE_IS_UNDEADABLE_THIS_TIME`을 안 붙임) 그를 쓰러뜨릴 수 있다.
+  - 사일런스 BLS-Y 보호막(2·3단계, 규정엔 없음)은 소환물이 받지 않는다 — 그 오라(`slent2_equip_2_*_p2`)의 대상 검사가 `professionMask` 639(오퍼레이터 직군만)다. BLS-X 최대 HP 오라는 이 마스크가 없어 소환물도 받는다(키트와 같음).
+  - 사일런스 S2 시작 때 이미 선 야등(전투 시작 배치)이 그 스킬의 드론이다 — 스킬 끝의 `slent2_s_2` `WithdrawTokens`(`_checkContainsBuff` 꺼짐)가 그녀의 소환물을 모두(`Character.FetchTokenOrHost`) 거둬들이므로 전투 시작 배치는 첫 S2가 끝날 때까지 선다.
+  - 재발 방지: `test/content/op_hodrer.test.js` 「S2 / S3 stun lands on a dodged hit…」, `test/content/op_slent2_pick.test.js` 「BLS-Y stage 3…」(소환물 줄), `op_slent2.test.js` 「S2 俯瞰视界 + 夜灯…」.
 - 키트 주석에 남은 추정:
-  - 외드레르 [추정·미조사: 회피된 타격에도 S2·S3 기절이 먼저 붙는지]·[추정·미조사: S3 매초 생명 손실이 그를 쓰러뜨릴 수 있는지].
-  - 사일런스 [추정·미조사: BLS-Y 보호막을 소환물은 안 받음 — 3단계라 규정에 없음]·[추정·미조사: 스킬 시작 때 이미 서 있는 야등이 그 스킬의 드론인지].
   - 메커니스트 [추정·CN: CN에만 있는 오퍼레이터라 클라 로직을 못 읽음] — 구조성 원리 금지 치료 깃발, 자동 재배치, S2 회피된 타격의 전율, 그녀가 쓰러진 사이의 돌진, 착지할 칸이 없을 때(5곳).
 - 시험 `test/content/op_slent2.test.js`(11)·`op_hodrer.test.js`(8)·`op_mcnist.test.js`(9): 두 폼·모듈 선택, 세 스킬, 두 재능, 특성, 소환물, 실제 대전 경로(`seasonPieces.js realMatch`). 선발 시험을 규정 기록으로 옮기는 틀은 `seasonPieces.js pieceForms`. 소환물 모델 야등(`token_10029_slent2_protrb`, EN)·구조성 원리(`token_10069_mcnist_mcgraf`, CN)를 `extract.py TOKEN_SPINES`에 더했다.
 

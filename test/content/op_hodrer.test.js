@@ -285,3 +285,33 @@ test('S3 死境硝烟 (MANUAL, DEFAULT — 规程 has no trigger row for him): c
     done(h);
   }
 });
+
+// docs/rules/diy.md 「새 시즌 사일런스 더 패러디그매틱·외드레르·메커니스트」 — both checked against the official client (2026-12-04):
+// the attack ability attaches its `_activeBuffs` (the S2 / S3 stun) to each target before it runs the damage action, and a
+// dodge cancels only the damage (the stun buffs are not `isDamageMissable`); hodrer_s_3[damage]'s FixedValueDamage is not
+// `_undeadable`, so the S3 loss can knock him out.
+test('S2 / S3 stun lands on a dodged hit (the attack\'s buffs come before its damage); the S3 HP loss knocks him out', () => {
+  for (const [skill, sk] of [[1, S2], [2, S3]]) {
+    const { h, u } = field({ id: A, skill, row: 9, col: 5, seed: 7 });
+    const e = h.spawn('enemy_dummy', { pos: [9, 6] });
+    h.b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1 } });
+    let dodged = 0;
+    h.b.on('dodge', (c) => { if (c.source === u && c.target === e) dodged++; });
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.active, 5), `${sk}: cast`);
+    const a0 = atkHits(h, u).filter((c) => c.target === e).length;
+    const stunsOf = () => h.hooksOf('statusApplied').filter((s) => s.source === u && s.target === e && s.status === 'stun').length;
+    const s0 = stunsOf();
+    h.run(sk === S2 ? 7 : 40);
+    assert.ok(dodged >= 2, `${sk}: his hits are dodged (${dodged})`);
+    assert.equal(atkHits(h, u).filter((c) => c.target === e).length, a0, `${sk}: none of his attack damage got through`);
+    assert.ok(stunsOf() - s0 >= (sk === S2 ? dodged : 1), `${sk}: the stun still lands (${stunsOf() - s0} / ${dodged})`);
+    if (sk === S3) {
+      h.b.kill(e, null);              // no more attacks, so no more heals
+      h.step();
+      u.hp = 150;
+      assert.ok(h.runUntil(() => !u.alive, 3), 'S3: 每秒流失100点生命 knocks him out — no floor');
+    }
+    done(h);
+  }
+});
