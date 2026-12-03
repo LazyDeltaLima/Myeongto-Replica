@@ -31,14 +31,15 @@
 //   with the S1 riders at attack@ep_damage_ratio / attack@element_atk_scale. 备注 "跳跃半径2.0，首次跳跃开始后弹道速度降低至
 //   3.2": each jump flies at 3.2 tiles/s to the nearest not-yet-hit enemy within 2.0 tiles (checked against the official
 //   client: the projectile's BounceHitBehaviour asks its NearestRangeSelector around the last target, which sorts the
-//   enemies of its range by their distance to that point). The first shot is the
+//   enemies of its range by their distance to that point; its BouncedAdvancedMovement flies every leg after the first
+//   reach at `_speedAfterFirstReach`, 3.2 on projectile_chr_mantra_s2). The first shot is the
 //   S2 mode's official projectile (data shot projectile_chr_mantra_s2, 10 tiles/s — 备注 10).
 // - S3 无言为真 (MANUAL, 40 s, data DEFAULT with its rangeId 3-17): ATK +atk, attack@max_target targets; on her range (备注:
 //   【反隐】 / the overflow by 碰撞判定 — an enemy's body —, 【麻痹付与】 by the enemy's tile) enemies lose 隐匿 (reveal) and
 //   their 麻痹 cap falls to 2 (text "降为2"; no blackboard key): stacks above it, held when the cap falls or gained later, become
 //   "溢出麻痹" (麻痹免疫 enemies count too — 备注 "仅为令麻痹失效": the stacks 真言 gives them are kept here); each one turns
 //   into an 元素伤害 bounce of atk_scale × ATK — on the holder, then (chain_times) to the nearest other enemy within 2.0 tiles
-//   at 3.2 tiles/s, max_target hits — one at once when gained and one every interval_projectile_trigger s after, all of them
+//   at 4 tiles/s, max_target hits — one at once when gained and one every interval_projectile_trigger s after, all of them
 //   at once when the holder leaves the range, falls or the skill ends (备注). 【麻痹付与】: 0.1 s after the cast and whenever
 //   another operator on her range starts a skill, every enemy on her range gets per_active 麻痹, max_trigger_cnt times per
 //   cast, a grant with no enemy there kept (备注 "在范围内不存在可选敌方单位时保留可付与次数").
@@ -64,7 +65,12 @@ const S3 = 'skchr_mantra_3';
 const ANY = Object.freeze({ canHitFly: true });
 /** 意识联协 / 无言为真 备注: "跳跃半径2.0", "速度3.2，弹射半径2.0". */
 const JUMP_RADIUS = 2.0;
-const JUMP_SPEED = 3.2;
+/** A jump's speed (tiles/s), checked against the official client: the bounce projectile's BouncedAdvancedMovement flies
+ *  every leg after its first reach at `_speedAfterFirstReach` — 意识联协's projectile_chr_mantra_s2 3.2 (its first leg
+ *  `_speed` 10 is the shot), 无言为真's projectile_chr_mantra_s3_2 4 (its first leg `_speed` 30 starts on the holder and
+ *  aims at it: `_useTargetAsStartPoint`, so it lands at once). PRTS 备注 "速度3.2" holds for 意识联协 only. */
+const S2_JUMP_SPEED = 3.2;
+const S3_JUMP_SPEED = 4;
 /** 无言为真 "麻痹层数上限降为2" (text only). */
 const S3_CAP = 2;
 /** 无言为真 备注 "【麻痹付与】效果在自身技能开启后的0.1s触发一次". */
@@ -128,15 +134,15 @@ export default {
     /** @param {Unit} unit */
     const s3On = (unit) => !!(unit.skill && unit.skill.active && unit.skill.id === S3 && unit.mem.mantraS3);
 
-    /** 意识联协: `left` jumps from `from`, each to the nearest not-yet-hit enemy, at JUMP_SPEED. @param {Battle} battle @param {Unit} unit @param {{ x: number, y: number, id?: unknown }} from @param {Set<Unit>} hit @param {number} left @param {number} attackId */
+    /** 意识联协: `left` jumps from `from`, each to the nearest not-yet-hit enemy, at S2_JUMP_SPEED. @param {Battle} battle @param {Unit} unit @param {{ x: number, y: number, id?: unknown }} from @param {Set<Unit>} hit @param {number} left @param {number} attackId */
     function chain(battle, unit, from, hit, left, attackId) {
       if (left <= 0) return;
       const next = nearestFoe(battle, unit, from.x, from.y, JUMP_RADIUS, hit);
       if (!next) return;
       hit.add(next);
-      battle.fx('kitHit', { x: next.x, y: next.y, id: unit.id, k: 'mantra:s2jump', from: from.id, target: next.id });
+      battle.fx('kitHit', { x: next.x, y: next.y, id: unit.id, k: 'mantra:s2jump', from: from.id, target: next.id, speed: S2_JUMP_SPEED });
       battle.addProjectile({
-        from: { x: from.x, y: from.y }, target: next, speed: JUMP_SPEED, visual: 'bolt', source: unit, hitDead: true,
+        from: { x: from.x, y: from.y }, target: next, speed: S2_JUMP_SPEED, visual: 'bolt', source: unit, hitDead: true,
         onHit: (/** @type {ShotHit} */ { target, x, y }) => {
           if (target && target.alive) {
             const d = battle.dealDamage(unit, target, { amount: unit.s.atk * num(b2['attack@chain.atk_scale'], 1), type: 'arts', isAttack: true, isSkill: true, tags: ['chain'], attackId });
@@ -164,9 +170,9 @@ export default {
         if (!next) return;
         hit.add(next);
         left--;
-        battle.fx('kitHit', { x: next.x, y: next.y, id: unit.id, k: 'mantra:s3jump', from: from.id, target: next.id });
+        battle.fx('kitHit', { x: next.x, y: next.y, id: unit.id, k: 'mantra:s3jump', from: from.id, target: next.id, speed: S3_JUMP_SPEED });
         battle.addProjectile({
-          from: { x: from.x, y: from.y }, target: next, speed: JUMP_SPEED, visual: 'bolt', source: unit,
+          from: { x: from.x, y: from.y }, target: next, speed: S3_JUMP_SPEED, visual: 'bolt', source: unit,
           onHit: (/** @type {ShotHit} */ { target }) => {
             if (target && target.alive) elem(target);
             // each object it hits sounds mantra_s_3_element (mantra_s_3[enemy_trigger] EmitProjectile ON_HIT_OBJECT actions:

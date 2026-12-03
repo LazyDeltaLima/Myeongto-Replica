@@ -987,7 +987,8 @@ test('kitOfficialPlan (2026-11-07): 真言\'s hit by the target\'s state, her ju
   assert.deepEqual(p('kitHit', { k: 'mantra:s1' }), once('mantra_skill_01_hit_01'));
   assert.deepEqual(p('kitHit', { k: 'mantra:s2' }), once('mantra_skill_02_hit_01'));
   for (const k of ['mantra:s1el', 'mantra:s2el', 'mantra:s3']) assert.deepEqual(p('kitHit', { k }), once('mantra_bounce_hit_01'), k);
-  for (const k of ['mantra:s2jump', 'mantra:s3jump']) assert.deepEqual(p('kitHit', { k }), [{ n: 'mantra_bounce_trail_01', fly: 3.2, from: 'from', to: 'target' }], k);
+  // the trail flies at the sim's jump speed, sent with the event (op-mantra.js S2_JUMP_SPEED / S3_JUMP_SPEED)
+  for (const [k, speed] of [['mantra:s2jump', 3.2], ['mantra:s3jump', 4]]) assert.deepEqual(p('kitHit', { k, speed }), [{ n: 'mantra_bounce_trail_01', fly: speed, from: 'from', to: 'target' }], k);
   assert.deepEqual(p('hit', { k: 'mantra_t_1' }), [{ n: 'mantra_bounce_hit_01', on: 'id', life: 'once' }]);
   assert.deepEqual(p('mantraArc', {}), once('mantra_bounce_hit_01'));
   assert.deepEqual(p('mantraGate', {}), once('mantra_mark_01'));

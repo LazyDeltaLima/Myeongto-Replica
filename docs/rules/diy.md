@@ -777,6 +777,9 @@
   - S2 튕김의 다음 대상 = 2.0칸 안에서 아직 안 맞은 가장 가까운 적: 공식 클라에서 확인 → upstream의 추정 표시를 지움. 투사체 `projectile_chr_mantra_s2`의
     `BounceHitBehaviour.DoSelectTargetToHit`가 마지막 대상 자리에서 자기 선택기를 부르고, 그 선택기는 `NearestRangeSelector`(적·지상공중)로
     `DoFindTargets_DISPOSE`가 범위의 적을 그 자리와의 거리로 정렬(`LegacySort`, 자리를 잡은 비교 — 비교 함수 본문은 안 읽음)한 뒤 수를 자른다. 이 키트에 남은 추정은 없다.
+  - 튕김 속도(2026-12-04, 공식 클라에서 확인해 고침): 튕김 탄의 `BouncedAdvancedMovement._speedAfterFirstReach` — S2 의식 연계 3.2칸/초(PRTS 비고와 같음),
+    S3 침묵이 곧 진실의 넘친 마비 튕김 `projectile_chr_mantra_s3_2` **4칸/초**(전에는 PRTS 비고 「速度3.2」). 근거는 `fx.md` 「선발 만트라 키트 순간 이펙트」.
+    golden: `diy-019`·`diy-020`, act3-roster `roster-023`.
 - 이펙트·공격 타이밍·투사체·스킬 시전 데이터: EN 클라에서 뽑음(2026-11-03, `tools/local-extract/add_operator.py --id char_4204_mantra`). 재능 1 피해는
   공식 이펙트를 그린다: 템플릿 `mantra_t_1`(ON_TRIGGER_PALSY)의 `mantra_bounce_hit_01`을 마비가 끊은 적에게(키트 피해 `moment` → `render/fx/kitofficial.js` `hit`).
   키트 사건 `mantraGate`·`mantraGrant`·`mantraArc`는 지금 절차 이펙트(`render/fx/kinds.js`). 그녀의 맞춤 트리거 소리 6개(`mantra_t_tile`·`mantra_s_1_proj_*`·

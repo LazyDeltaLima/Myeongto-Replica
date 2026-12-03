@@ -151,10 +151,11 @@ test('S2 意识联协 (MANUAL, data DEFAULT): 25 s, attack interval 1.6 − 0.6 
       approx(c.amount, u.s.atk * b['attack@chain.atk_scale'], `T${tier}: jump`);
       assert.ok(c.dmg.tags.includes('chain') && c.dmg.isSkill);
     }
+    // projectile_chr_mantra_s2's `_speedAfterFirstReach` 3.2 (docs/rules/fx.md 「선발 만트라 키트 순간 이펙트」)
     approx(chainHits[2].t - chainHits[1].t, 1.5 / 3.2, `T${tier}: 3.2 tiles/s`, 0.1);
-    // the view flies each jump from the unit it left to the next (render/fx/kitofficial.js 'mantra:s2jump')
+    // the view flies each jump from the unit it left to the next at the same speed (render/fx/kitofficial.js 'mantra:s2jump')
     for (let i = 0; i + 1 < order.length; i++) {
-      assert.ok(sent.some((o) => o.k === 'mantra:s2jump' && o.from === order[i].id && o.target === order[i + 1].id), `T${tier}: jump ${i}'s two ends`);
+      assert.ok(sent.some((o) => o.k === 'mantra:s2jump' && o.from === order[i].id && o.target === order[i + 1].id && o.speed === 3.2), `T${tier}: jump ${i}'s two ends and speed`);
     }
     assert.ok(sent.some((o) => o.k === 'mantra:s2' && o.x === main.x), `T${tier}: the hit of the skill on what it strikes`);
     for (const [i, c] of chainHits.entries()) {
@@ -229,6 +230,8 @@ test('S3 无言为真 麻痹付与 and the cap 2: 0.1 s after the cast every ene
     assert.equal(tagged(h, u, 'mantraOverflow').length, 0, `T${tier}: no overflow yet`);
     // the second: 2 over the cap each ⇒ 溢出麻痹 2 each, one bounce at once each
     const n0 = h.hooksOf('damaged').length;
+    const sent = [], fx0 = h.b.fx.bind(h.b);
+    h.b.fx = (k, o) => { if (k === 'kitHit') sent.push(o); return fx0(k, o); };
     inside.skill.gainSp(999); inside.skill.activate('test');
     h.step();
     assert.deepEqual([palsy(e), palsy(near)], [2, 2], `T${tier}: capped at 2`);
@@ -238,9 +241,12 @@ test('S3 无言为真 麻痹付与 and the cap 2: 0.1 s after the cast every ene
       approx(c.amount, u.s.atk * sk.bb.atk_scale, `T${tier}: ${sk.bb.atk_scale * 100} % ATK`);
       assert.deepEqual([c.type, c.dmg.element], ['elemental', 'neural']);
     }
-    h.run(0.5);   // the jumps land (1 tile at 3.2 tiles/s)
+    h.run(0.5);   // the jumps land: 1 tile at 4 tiles/s
     bounces = h.hooksOf('damaged').slice(n0).filter((c) => c.source === u && (c.dmg.tags || []).includes('mantraOverflow'));
     assert.equal(bounces.length, 4, `T${tier}: holder + the nearest other, twice`);
+    // projectile_chr_mantra_s3_2's `_speedAfterFirstReach` 4, not 意识联协's 3.2 (docs/rules/fx.md 「선발 만트라 키트 순간 이펙트」)
+    for (const c of bounces.slice(2)) approx(c.t - bounces[0].t, 1 / 4, `T${tier}: a jump flies at 4 tiles/s`, 0.04);
+    assert.ok(sent.filter((o) => o.k === 'mantra:s3jump').length === 2 && sent.every((o) => o.k !== 'mantra:s3jump' || o.speed === 4), `T${tier}: the view's jumps at 4 tiles/s`);
     h.run(1.1);   // 1.5 s after: the second 溢出麻痹 of each
     bounces = h.hooksOf('damaged').slice(n0).filter((c) => c.source === u && (c.dmg.tags || []).includes('mantraOverflow'));
     assert.ok(bounces.length >= 6, `T${tier}: the next one 1.5 s later (${bounces.length})`);

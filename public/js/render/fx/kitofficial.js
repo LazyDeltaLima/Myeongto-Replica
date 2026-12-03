@@ -755,11 +755,11 @@ export const KIT_OFFICIAL = {
         : o.k === 'pianst:finalHit' ? { play: [once('pianst_skill_02_end_hit', 'tgt')] } : null)),
     // (2026-11-07) 만트라: S1 / S2's hit (skchr_mantra_1 and Modes/S2/Body/Attack `_actions`: IsTargetInEPBreakRecovery → mantra_bounce_hit_01, else the skill's
     // own); each 溢出 jump of S3 (projectile_chr_mantra_s3_2 `_effectsWhenHit`, `_mainEffect`); S2's chain flies projectile_chr_mantra_s2's
-    // `_overwritedMainEffectAfterFirstHit`, the same trail. Speed: the sim's jump (op-mantra.js)
+    // `_overwritedMainEffectAfterFirstHit`, the same trail. Speed: the sim's jump, sent with the event (op-mantra.js: each projectile's `_speedAfterFirstReach`)
     mantra: cite(['skchr_mantra_1', 'char_4204_mantra/Modes/S2/Body/Attack', 'projectile_chr_mantra_s2', 'projectile_chr_mantra_s3_2'], (o) => (o.k === 'mantra:s1' ? { play: [once('mantra_skill_01_hit_01', 'point')] }
       : o.k === 'mantra:s2' ? { play: [once('mantra_skill_02_hit_01', 'point')] }
         : o.k === 'mantra:s1el' || o.k === 'mantra:s2el' || o.k === 'mantra:s3' ? { play: [once('mantra_bounce_hit_01', 'point')] }
-          : o.k === 'mantra:s2jump' || o.k === 'mantra:s3jump' ? { play: [{ n: 'mantra_bounce_trail_01', fly: 3.2, from: 'from', to: 'target' }] } : null)),
+          : o.k === 'mantra:s2jump' || o.k === 'mantra:s3jump' ? { play: [{ n: 'mantra_bounce_trail_01', fly: Number(o.speed), from: 'from', to: 'target' }] } : null)),
     // (2026-11-06) W: S1's grenade projectile_chr_cqbw_s1 (`_speed` 8, `_raiseHeight` 0.3: its `_effectsWhenHit` once, on the target it
     // traces: `_onlyPlayHitEffectOnTraceTarget`); S3's bomb projectile_chr_cqbw_s3 (no flight: `_effectsToTargetWhenStart` on the target
     // until it stops, then `_effectsWhenStop`); 此面向敌's skill sktok_cqbw_token (`_castEffects`: start as it arms, hit as it goes off)
