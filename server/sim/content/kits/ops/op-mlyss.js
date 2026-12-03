@@ -320,7 +320,7 @@ function mlyss(bb, chess, def) {
             if (t.mem.mlyssDown !== seq || battle.finished || t.alive || t.removed) return;
             t.mem.mlyssReborn = true;
             let ok;
-            try { ok = battle.redeploy(t, { free: true }); } finally { t.mem.mlyssReborn = false; }
+            try { ok = battle.redeploy(t, { free: true, born: false }); } finally { t.mem.mlyssReborn = false; }
             if (!ok) { battle.after(1, back, { owner: t }); return; } // its tile is taken: retry in 1 s
             t.mem.mlyssDown = 0;
             t.skill?.setSpTotal?.(0);

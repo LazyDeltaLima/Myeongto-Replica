@@ -25,13 +25,14 @@ export class BattleDeploy {
   /**
    * Deploy `u` on its home tile, or on `tile` ([r, c]: a one-off landing tile — the home stays the board tile; an
    * operator that left the field comes back on its body tile, restTile). `keepSp` = { total }: the SP total the unit
-   * had, added to its initial SP right after the skill reset, before the `deploy` hook fires.
+   * had, added to its initial SP right after the skill reset, before the `deploy` hook fires. `born` false: no born state
+   * (redeploy's option of the same name).
    * @param {Unit} u
    * @param {{ initial?: boolean, carry?: { hpPct?: number, sp?: number } | null, tile?: readonly number[] | null,
-   *   keepSp?: { total: number } | null }} [opts] `carry`: a 联防 carry state (Unit.carry)
+   *   keepSp?: { total: number } | null, born?: boolean }} [opts] `carry`: a 联防 carry state (Unit.carry)
    * @this {Battle}
    */
-  _deploy(u, { initial = false, carry = null, tile = null, keepSp = null } = {}) {
+  _deploy(u, { initial = false, carry = null, tile = null, keepSp = null, born = true } = {}) {
     if ((u.alive && u.deployed) || u._removing) return false;
     const R0 = tile ? tile[0] : u.homeR, C0 = tile ? tile[1] : u.homeC;
     if (!this.grid.inRect(R0, C0)) {
@@ -93,7 +94,7 @@ export class BattleDeploy {
     const sk = /** @type {SkillRuntime} */ (u.skill);
     // the born state of every deployment (constants.js BORN_TIME): no attack until it ends, nor a cast of a skill that waits
     // for it (skills.js _born); no block either
-    u.bornUntil = this.time + (this.flags.bornTime > 0 ? u.def?.attackAnim?.born ?? this.flags.bornTime : 0);
+    u.bornUntil = this.time + (born && this.flags.bornTime > 0 ? u.def?.attackAnim?.born ?? this.flags.bornTime : 0);
     // the operations pass walks the characters in the client's `UnitManager.characters` order: appended at each
     // deployment, the last one moved into the hole of one that leaves (`UnorderedArray.Remove`; _remove)
     if (!this._chars.includes(u)) this._chars.push(u);
@@ -257,11 +258,14 @@ export class BattleDeploy {
    *   tile=[r,c]  land on this in-rect tile instead (the home stays the board tile); refused (false) when the tile is
    *               outside the rect, a living unit stands there or another knocked-out operator lies there — no fallback
    *   keepSp      keep the SP the unit had (保留技力): its SP total added to the initial SP, before the `deploy` hook fires
+   *   born=true   the born state of a deployment; false for a `RallyPoint` summon back from its tactical point (樱桃三号,
+   *               流形, 狼群, 指挥中心): the official `RallyPointReborn` → `RallyPoint.RecoverHpLikeReborn` →
+   *               `Character.OnRallyPointLikeReborn` restores the same character without `OnBorn`, so no `BornState`
    * Returns true when the unit was deployed (full HP, `deploy {initial:false}` fires).
-   * @param {Unit} unit @param {{ free?: boolean, tile?: readonly number[] | null, keepSp?: boolean }} [opts]
+   * @param {Unit} unit @param {{ free?: boolean, tile?: readonly number[] | null, keepSp?: boolean, born?: boolean }} [opts]
    * @this {Battle}
    */
-  redeploy(unit, { free = true, tile = null, keepSp = false } = {}) {
+  redeploy(unit, { free = true, tile = null, keepSp = false, born = true } = {}) {
     if (!unit || unit.side !== 'ally' || unit.alive || unit.removed) return false;
     let at = null;
     if (tile != null) {
@@ -285,7 +289,7 @@ export class BattleDeploy {
     }
     const sk = unit.skill;
     const keep = keepSp && sk && !sk.noSkill && sk.kind !== 'passive' ? { total: sk.spTotal } : null;
-    if (this._deploy(unit, { initial: false, tile: at, keepSp: keep })) return true;
+    if (this._deploy(unit, { initial: false, tile: at, keepSp: keep, born })) return true;
     if (paid > 0 && ps) ps.dp = Math.min(this.flags.dpMax, ps.dp + paid);
     return false;
   }

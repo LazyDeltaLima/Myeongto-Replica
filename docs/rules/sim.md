@@ -1709,8 +1709,15 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   무리) 모두: 새 배치마다 처음 1초는 저지 없음·표적 안 됨·공격 안 함·무적(버프 `vigil_wolf_state_1`, `installWolfTacticalPoint`), 복귀는 쓰러진 뒤 25 + 1초,
   S1 ①은 시전 1초 뒤(`wolfSwitchBack` — 전환 동안 이미 돌던 복귀 타이머는 취소, 칸이 막히면 0.25초마다 다시), 狼影 주기는 첫 배치에선 배치 1초 뒤부터,
   복귀에선 선 때부터(`wolfGrowth`). 전에는 배치 즉시 전투(엔진 탄생 상태 1초만 공격 안 함), 복귀 25초, S1 ① 즉시였다. 철수는 이미 쓰러짐과 같다
-  (`WOLF_TAC_EXITS`). 복귀한 무리에 엔진 탄생 상태가 한 번 더 붙는 것은 따로(체리 3호·유동체·지휘 센터와 같은 줄). 이펙트 `vigil_token_start`는 렌더가 아직
+  (`WOLF_TAC_EXITS`). 복귀엔 엔진 탄생 상태가 없다(아래 「RallyPoint 소환물의 복귀엔 탄생 상태가 없다」). 이펙트 `vigil_token_start`는 렌더가 아직
   선 때(배치) 튼다(rules/fx.md 「伺夜 늑대 무리」). 재발 방지: `test/content/kits_alt_t3.test.js` 「3_19 伺夜 狼群: each deployment starts in its switch …」.
+- **RallyPoint 소환물의 복귀엔 탄생 상태가 없다** (2026-12-04, 공식 클라에서 확인 — `RallyPoint.RecoverHpLikeReborn`·
+  `Character.OnRallyPointLikeReborn`): 전술 포인트 형태에서 돌아오는 부활 버프 `RallyPointReborn`은 `RallyPoint.RecoverHpLikeReborn`으로 체력을 채우고
+  `Character.OnRallyPointLikeReborn`을 부를 뿐 `OnBorn`을 부르지 않아, 같은 캐릭터가 이어지고 `BornState`(배치마다의 1초, 공격·저지 없음)가 없다. 그래서
+  체리 3호 `token_10037_mitm_trshrb`(`op-mitm.js`)·뮤엘시스 유동체 `token_10030_mlyss_wtrman`(`op-mlyss.js`)·비질 늑대 무리 `token_10028_vigil_wolf`
+  (`tokens.js wolfReturnNow`, 두 무리·S1 ①)·클로저 지휘 센터 `token_10066_closur_ourbase`(`op-closur.js`)의 복귀는 `Battle.redeploy(…, { born: false })`로
+  선다 — 탄생 상태 없이, 선 즉시 공격·저지. 배치(첫 배치·지원군 소환)는 그대로 탄생 상태가 있다. 전에는 `redeploy` → `_deploy`가 `bornUntil`을 다시 줘
+  돌아온 뒤 1초 더 공격하지 않았다. 재발 방지: `test/sim/rallypoint-reborn-born.test.js` (네 소환물의 복귀를 실제 탄생 시간으로 돌림).
 
 ## 적 스킬 = 일반 공격 차례 (2026-10-21, 관리자 제보 「퀸투스가 HP가 낮아지면 기억보다 너무 셈」, 관리자 결정 2026-10-21 「엔진 전체로」)
 적 스킬(enemy_database `skills`)을 EN 공식 클라대로 일반 공격 **자리에서** 쓴다. 켜진 Lua 핫픽스(`DefinedFix.lua` en_US·zh_CN)에 아래 클래스 없음.

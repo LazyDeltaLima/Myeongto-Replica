@@ -132,7 +132,7 @@ export default {
                 return;
               }
               car.form = null;
-              if (battle.redeploy(car, { free: true })) { car.mem.mitmTac = 0; return; }
+              if (battle.redeploy(car, { free: true, born: false })) { car.mem.mitmTac = 0; return; }
               car.form = 'reborn';
               battle.after(RETRY, back, { owner: car });
             };

@@ -226,7 +226,7 @@ export default {
               const tp = t.mem.closurTac;
               if (!tp || tp.seq !== seq || battle.finished || t.alive || t.removed) return;
               if (!up(owner)) { t.mem.closurTac = null; return; }
-              if (battle.redeploy(t, { free: true })) { t.mem.closurTac = null; battle.fx('summon', { x: t.x, y: t.y, id: t.id, src: owner.id }); return; }
+              if (battle.redeploy(t, { free: true, born: false })) { t.mem.closurTac = null; battle.fx('summon', { x: t.x, y: t.y, id: t.id, src: owner.id }); return; }
               battle.after(RETRY, back, { owner: t });
             };
             battle.after(refresh, back, { owner: t });

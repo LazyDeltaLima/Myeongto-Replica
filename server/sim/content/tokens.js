@@ -787,7 +787,7 @@ function wolfReturnNow(battle, unit, src) {
   if (!tp || battle.finished || !wolfOwnerStands(unit)) return false;
   unit.mem.wolfReturn = { src };
   let ok;
-  try { ok = battle.redeploy(unit, { free: true }); } finally { unit.mem.wolfReturn = null; }
+  try { ok = battle.redeploy(unit, { free: true, born: false }); } finally { unit.mem.wolfReturn = null; }
   if (!ok) return false;
   if (unit.mem.wolfTac === tp) unit.mem.wolfTac = null;
   return true;
