@@ -35,10 +35,9 @@
 //   notes fixed 温蒂's and 鸿雪's summons misfiring their effects, which is read as that recast and withdrawn (maintainer
 //   decision 2026-12-02) [ASSUMED·CN: the tables show no trace of the fix (still no skillTriggerDataList row) — what the
 //   fixed CN client casts is not settled; once per deployment, as before] — and it also fires with every S3 of hers
-//   while it stands on one of the 4 tiles around her. It fires with her numbers (her ATK, her S3 level; the damage counts
-//   as hers [ASSUMED·engine: the official cannon skill deals its own damage, its ATK scaled to 温蒂's
-//   (SetAtkScaleAsHostBased: atk_scale × her ATK at its cast) — whose damage it counts as for her bonds and talents is not
-//   settled]) but its own force (+1 by 蓄水炮强化).
+//   while it stands on one of the 4 tiles around her. It fires with her ATK at its cast but as its own damage (the official
+//   cannon skill: SetAtkScaleAsHostBased turns its atk_scale into atk_scale × her ATK ÷ its own ATK, so the hit, its 移动创伤
+//   and their kills are the cannon's, as 白铁's 铁钳号 and W's mines) and with its own force (+1 by 蓄水炮强化).
 // - T2 蓄水炮强化 (the cannon's talent, x-5): while the cannon stands on one of the 4 tiles around her she gains `sp` SP every
 //   `interval` s of it (3 s; PUS-X stage 2+: 2.5 / 2 s — the module's token variant) and, PUS-X stage 2+, ATK +atk (the module's
 //   hidden token talent, 15 % / 20 %; PRTS 备注: on 温蒂 herself). The clock runs while she is there and starts again on each
@@ -210,7 +209,7 @@ function cannonKit(t, owner) {
     skill: sk ? {
       kind: 'instant',
       onStart({ battle, unit }) {
-        liquidNitrogen(battle, { shooter: unit, src: owner, atk: owner.s.atk, sbb, grid: sk.rangeGrid ?? GRID_4_1, force: num(sbb.force) + forceUp, pick: 'nearest' });
+        liquidNitrogen(battle, { shooter: unit, src: unit, atk: owner.s.atk, sbb, grid: sk.rangeGrid ?? GRID_4_1, force: num(sbb.force) + forceUp, pick: 'nearest' });
       },
     } : null,
     trait: {
@@ -315,13 +314,13 @@ export default {
           onStart({ battle, unit, skill }) { skill.castPick = nitroTarget(battle, { shooter: unit, grid: s3?.rangeGrid ?? GRID_4_1 }); },   // (`_selectTargetTiming` 0)
           onStrike({ battle, unit, skill }) {
             if (skill.castPick?.alive) liquidNitrogen(battle, { target: skill.castPick, shooter: unit, src: unit, atk: unit.s.atk, sbb: b3, grid: s3?.rangeGrid ?? GRID_4_1, force: num(b3.force) + bonus(unit, unit.blocking.length), pick: 'path' });
-            // "如果蓄水炮在周围4格内的话也会同样进行发射" (its own skill numbers and force, her ATK)
+            // "如果蓄水炮在周围4格内的话也会同样进行发射" (its own skill numbers, force and damage, her ATK)
             for (const c of cannonsOf(battle, unit)) {
               if (!beside(c, unit)) continue;
               const cs = c.def.skill ?? null;
               const cbb = cs?.bb ?? b3;
               const up1 = num(tokTalent(c.def, 'base_force_level')?.bb?.base_force_level);
-              liquidNitrogen(battle, { shooter: c, src: unit, atk: unit.s.atk, sbb: cbb, grid: cs?.rangeGrid ?? GRID_4_1, force: num(cbb.force) + up1, pick: 'nearest' });
+              liquidNitrogen(battle, { shooter: c, src: c, atk: unit.s.atk, sbb: cbb, grid: cs?.rangeGrid ?? GRID_4_1, force: num(cbb.force) + up1, pick: 'nearest' });
             }
           },
         },

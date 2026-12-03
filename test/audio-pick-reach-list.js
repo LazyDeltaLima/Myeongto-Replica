@@ -171,6 +171,10 @@ export const OUT_OF_REACH = {
   char_4009_irene: {
     'ON_SPINE_EVENT_TRIGGER.char_4009_irene.Skill_3_Attack': SPINE,
   },
+  char_400_weedy: {
+    // until 2026-12-04 her cannon's 液氮炮 counted as her damage and sounded this while S1 waited for its strike
+    'ON_ABILITY_HIT.skchr_weedy_1': 'S1\'s strike hits the enemies she blocks, and the dummies never walk into her block',
+  },
   char_1031_slent2: {
     'ON_BUFF_START.slent2_shallow_grave_audio': `S3 keeps an operator of her range alive on lethal damage, and ${NO_HIT}`,
   },

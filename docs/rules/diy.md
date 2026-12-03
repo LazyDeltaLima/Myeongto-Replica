@@ -1131,11 +1131,18 @@
     (토큰 카드 `TokenCard.m_hostIsAlive`, 파죰카 '타자기'와 같음), 재능 2 SP 시계는 위디가 둘레에 있는 동안만 돌고 들어올 때마다 새로 시작
     (`AuraAbility` `periodic_sp`, `_removeBuffWhenTargetLeave`) — 키트와 같음. 저수포 S3 피해는 위디의 공격력(`SetAtkScaleAsHostBased`: 시전 때 `atk_scale`
     × 위디 공격력) — 키트와 같음.
+- 공식 클라에서 확인해 고친 것(2026-12-04):
+  - **쏜즈** S2 가시: 기절해도 나가고, 기절이나 스킬 끝이 0.5초 대기를 끊지 않는다 — 끊는 것은 그가 떠나는 것뿐. 발동 노드(`thorns_s_2`의
+    `TriggerAbility`)에 `_checkCanUseAblityFlag`가 없고, 능력의 준비(`Ability.get_isReady`)·시전 시작(`AbilityStandard.CastToTarget`)도 기절을 안 봄.
+    시전 중 기절 사건은 재생 속도만 다시 셈(`AbilityStandard.OnStunnedChanged`), 타격 시작(`OnSpellStart`)은 주인이 살아 있는지(`_ignoreIfOwnerDead` 꺼짐)와
+    `Entity.CanDoAbilitySpellOn`(오퍼레이터는 늘 허락)만 봄. `Thorn`은 스킬의 `_extraAbilities`라 스킬 끝에 안 떼이고, 스킬 끝의 모드 전환
+    (`switch_mode_restart_fsm` → `Unit.SwitchMode`)은 그 모드의 능력만 뗌(`Unit.InactiveMode`). 예전 키트는 기절 중 발동을 막고 기절·스킬 끝에
+    대기를 끊었다(고침).
+  - **위디** 저수포 S3(저수포 스킬, 위디 S3 때 같이 쏘는 것도)의 피해·移动创伤(이동하면 받는 참 피해)·처치는 **저수포의 것**: `SetAtkScaleAsHostBased`가 배율을
+    `atk_scale` × 위디 공격력 ÷ 저수포 공격력으로 바꿔 저수포의 공격으로 계산함 — 공격력만 위디 기준. 예전 키트는 위디 것으로 셈(그녀의 피해 증가·
+    맹약 반응을 받음, 고침); 스테인리스의 글룸핀서호 - 프로토타입·W 지뢰와 같은 꼴.
 - 키트 주석에 남은 추정:
-  - 쏜즈 S2 [추정·엔진: 가시가 스킬 끝·퇴장·행동 불가 때 취소되는지 — 공식 `Thorn` 능력은 배치 때 붙고(`_extraAbilities`, 스킬 끝에 안 뗌) 발동 노드
-    `TriggerAbility`는 기절을 안 봄; 기절이나 스킬의 모드 전환이 0.5초 대기를 끊는지는 못 봄]·LOR-X [추정·엔진: 어떤 피해가 ON_CALCULATE_DAMAGE를 도는지 —
-    가시는 돌고 독 틱은 안 도는 것으로 봄].
-  - 위디 [추정·엔진: 저수포 S3 피해를 누구 것으로 세는지 — 공식은 저수포 능력의 피해(공격력만 위디 기준), 키트는 위디 것으로 셈(맹약·재능 반응)].
+  - 쏜즈 LOR-X [추정·엔진: 어떤 피해가 ON_CALCULATE_DAMAGE를 도는지 — 가시는 돌고 독 틱은 안 도는 것으로 봄].
 - 이펙트·공격 타이밍·투사체·스킬 시전·모드·HUD 데이터: EN 클라에서 뽑음(2026-11-04, `tools/local-extract/add_operator.py --id …` 셋 한 번). 저수포 이펙트
   (`token_weedy_*` 3개)는 공용 토큰 팩 `pkgrps/btl_pfb_fx_token_2.ab`에서 따로. 화면 확인 전.
 - 테스트: `test/content/op_thorns.test.js`(12)·`op_irene.test.js`(10)·`op_weedy.test.js`(10) — 모든 폼, 세 스킬, 두 재능, 특성, 모듈, 소환물, 실제 매치 경로 하나씩

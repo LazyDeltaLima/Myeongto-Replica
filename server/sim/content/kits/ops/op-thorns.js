@@ -49,13 +49,15 @@
 // - S2 护身尖刺 (MANUAL, 技能范围 3-1, data DEFAULT on that box — _DefaultTriggerSkill): "停止攻击" (no normal attack; PRTS "技能期间，自身丢失全部视野"),
 //   ATK +atk, DEF +def; every 普通伤害 an enemy deals him (PRTS "指受到普通伤害（伤害类型），而非由普通攻击造成的伤害";
 //   thorns_s_2 FilterDamageModifer attack type NORMAL: not 溅射, not 持续 (dot / periodic), not 附加, not element damage,
-//   not a 流失, not 无来源) sets off the Thorn ability when its `cooldown` (0.8 / 0.75 s) is ready, he can act and an enemy
-//   stands on the 3-1 (none: no cast, no cooldown spent): 0.5 s later (its `_preDelay`) up to max_target enemies of the 3-1 as
-//   the cast started — ground and air, the usual target order — each take ATK ×
+//   not a 流失, not 无来源) sets off the Thorn ability when its `cooldown` (0.8 / 0.75 s) is ready and an enemy stands on
+//   the 3-1 (none: no cast, no cooldown spent) — also while he is stunned (the official thorns_s_2's TriggerAbility has no
+//   `_checkCanUseAblityFlag`, and the ability's readiness and cast start check no stun): 0.5 s later (its `_preDelay`) up
+//   to max_target enemies of the 3-1 as the cast started — ground and air, the usual target order — each take ATK ×
 //   the trait's atk_scale (PRTS "始终受降低攻击倍率特性的影响") physical, a skill hit that is no normal attack (no `attack`
-//   event, no SP), cancelled when the skill has ended, he left or cannot act by then [ASSUMED·engine: the official Thorn
-//   ability is attached at deployment (`_extraAbilities`, not detached at the skill's end) and TriggerAbility checks no
-//   stun — whether a stun or the skill's mode switch interrupts its 0.5 s wait is not read]. The 3-1 is not his
+//   event, no SP). The 0.5 s wait is cut only by his leaving (the official cast's hit start needs a living owner,
+//   `_ignoreIfOwnerDead` off): neither a stun (the cast only rescales its playback on one; an operator's spell is never
+//   refused) nor the skill's end (Thorn is a skill `_extraAbilities` ability, attached at deployment and not detached at
+//   the skill's end; the mode switch back detaches only the mode's own abilities) stops the spikes. The 3-1 is not his
 //   attack range: the card keeps his 3-12.
 // - S3 至高之术 (MANUAL, attack SP, data DEFAULT on its 3-3 box): range 3-3, ATK +atk, ASPD +attack_speed, every attack at
 //   full ATK ("远程攻击不再降低攻击力": the skill's attack profile has no 0.8 — dmgMul 1, as 领主·Sharp S1) for `duration` s;
@@ -226,7 +228,7 @@ export default {
         const cd = num(b2.cooldown, 0.8), n = Math.max(1, Math.floor(num(b2.max_target, 4)));
         battle.on('damaged', (c) => {
           const sk = unit.skill;
-          if (c.target !== unit || !sk || !sk.active || !up(unit) || !unit.canAct || !normalHitFromEnemy(c)) return;
+          if (c.target !== unit || !sk || !sk.active || !up(unit) || !normalHitFromEnemy(c)) return;
           if (battle.time < unit.mem.thornsSpikeAt + cd - 1e-9) return;
           // no target on the 3-1, no cast and no cooldown spent (Thorn's trigger `_minTargetNum` 1); the targets are taken as
           // it starts (`_selectTargetTiming` 0)
@@ -237,9 +239,10 @@ export default {
           unit.mem.thornsSpikeAt = battle.time;
           // the Thorn cast's BuffDuringCasting (OnCastStart) gives him thorns_s_2[audio]: its sound now (public/js/audio.js)
           battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'thorns:s2' });
-          const seq = unit.deploySeq, act = sk.activations;
+          // the cast goes on through a stun and past the skill's end; only his leaving cuts it
+          const seq = unit.deploySeq;
           battle.after(SPIKE_DELAY, () => {
-            if (!up(unit) || unit.deploySeq !== seq || !unit.canAct || !unit.skill?.active || unit.skill.activations !== act) return;
+            if (!up(unit) || unit.deploySeq !== seq) return;
             const targets = picked.filter((e) => e.alive);
             if (!targets.length) return;
             battle.fx('thorns', { x: unit.x, y: unit.y, id: unit.id, n: targets.length });

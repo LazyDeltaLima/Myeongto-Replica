@@ -189,7 +189,7 @@ test('S2: with nobody on the 3-1 a hit casts nothing and spends no cooldown (`_m
   done(h);
 });
 
-test('S2: the cooldown (0.8 s) holds a second hit back; 持续 / 溅射 / element / 流失 / 无来源 damage and an ally\'s set nothing off; a stunned 棘刺 casts none', () => {
+test('S2: the cooldown (0.8 s) holds a second hit back; 持续 / 溅射 / element / 流失 / 无来源 damage and an ally\'s set nothing off; a stun neither stops the 0.5 s wait nor a new cast, the skill\'s end does not cut the wait', () => {
   const { h, u } = field({ tier: 5, skill: 1 });
   const e = h.spawn('enemy_dummy', { pos: [10, 6] });
   u.skill.gainSp(999);
@@ -207,14 +207,26 @@ test('S2: the cooldown (0.8 s) holds a second hit back; 持续 / 溅射 / elemen
   hit({});
   h.run(1);
   assert.equal(spikes(), 1, 'the second hit fell inside the 0.8 s cooldown');
+  // the official Thorn cast: its stun handler only rescales the playback, the trigger node has no `_checkCanUseAblityFlag`
   hit({});
-  h.b.applyStatus(u, 'stun', { duration: 1, source: e });
+  h.b.applyStatus(u, 'stun', { duration: 2, source: e });
   h.run(0.8);
-  assert.equal(spikes(), 1, 'stunned before the spikes landed: none');
-  h.run(1);
+  assert.equal(spikes(), 2, 'stunned before the spikes landed: they land');
+  assert.ok(!u.canAct, 'still stunned');
   hit({});
   h.run(0.6);
-  assert.equal(spikes(), 2, 'after the stun: a volley again');
+  assert.equal(spikes(), 3, 'a hit while stunned: a volley');
+  // the skill ends inside the wait: the cast goes on (Thorn is a skill `_extraAbilities` ability, not detached at the end)
+  h.run(1);
+  hit({});
+  h.run(0.1);
+  u.skill.end('test');
+  assert.ok(!u.skill.active, 'the skill ended');
+  h.run(0.6);
+  assert.equal(spikes(), 4, 'the skill ended before the spikes landed: they land');
+  hit({});
+  h.run(1);
+  assert.equal(spikes(), 4, 'no skill: no cast');
   done(h);
 });
 

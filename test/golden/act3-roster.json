@@ -867,14 +867,14 @@
         ["p1",6,"op","chess_char_4_15_a",2,null,3077.29,1,236,6,85172,20820,0,96,2],
         ["p1",7,"op","chess_char_4_08_a",2,null,5184.08,1,15,11,121861,22667,5682,89,2],
         ["p1",8,"op","chess_char_4_11_a",1,null,2013.35,1,9,5,80619,0,0,57,4],
-        ["p1",9,"op","chess_char_4_05_a",2,null,2717.12,1,7,2,55533,0,0,30,4],
+        ["p1",9,"op","chess_char_4_05_a",2,null,2717.12,1,7,2,48487,0,0,30,4],
         ["p1",10,"op","chess_char_4_06_a",2,null,2364.48,1,11,0,0,0,25107,48,1],
         ["p1",11,"op","chess_char_4_09_a",1,null,2391.61,1,13,1,71318,1084,0,82,28],
         ["p1",12,"op","chess_char_4_12_a",1,null,1834.02,1,4,4,69935,0,0,72,3],
         ["p1",13,"token","token_10032_jesca2_jckshd",null,null,1201.13,0,303,0,0,3010,0,0,null],
         ["p1",14,"token","token_10027_ironmn_pile3",null,null,5700,1,287,2,20930,1500,0,0,10],
         ["p1",15,"token","token_10027_ironmn_pile3",null,null,5850,1,288,0,21467,1350,0,0,9],
-        ["p1",16,"token","token_10009_weedy_cannon",null,null,100,1,432,0,287,0,0,12,3],
+        ["p1",16,"token","token_10009_weedy_cannon",null,null,100,1,432,0,7333,0,0,12,3],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null],
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null]
@@ -1007,11 +1007,11 @@
         ["p1",6,"op","chess_char_4_11_b",1,"uniequip_002_mizuki",1909.6,1,7,8,406022,0,0,62,5],
         ["p1",7,"op","chess_char_4_02_b",2,"uniequip_002_amgoat",1918.4,1,2,9,254495,0,0,84,2],
         ["p1",8,"op","chess_char_4_04_b",2,"uniequip_002_veen",1632.4,1,3,29,955147,0,0,158,2],
-        ["p1",9,"op","chess_char_4_05_b",2,"uniequip_002_weedy",604.69,1,9,6,465467,10745,0,139,6],
+        ["p1",9,"op","chess_char_4_05_b",2,"uniequip_002_weedy",604.69,1,9,6,390879,10745,0,139,6],
         ["p1",10,"op","chess_char_4_06_b",2,"uniequip_002_lumen",1,1,4,0,0,2841,19792,101,1],
         ["p1",11,"op","chess_char_4_09_b",1,"uniequip_002_gnosis",0,0,654,2,92156,17707,0,25,12],
         ["p1",12,"op","chess_char_4_12_b",1,"uniequip_002_fartth",1560.9,1,648,5,120184,1561,0,58,3],
-        ["p1",13,"token","token_10009_weedy_cannon",null,null,100,1,694,0,7183,0,0,19,3]
+        ["p1",13,"token","token_10009_weedy_cannon",null,null,100,1,694,0,81771,0,0,19,3]
       ],
       "enemies": {
         "enemy_10043_sailor": [1,1,0,834,34693],
@@ -2627,13 +2627,13 @@
         ["p1",6,"op","chess_char_4_15_a",0,null,0,0,177,0,5051,11883,0,31,1],
         ["p1",7,"op","chess_char_4_08_a",0,null,804.04,1,14,0,4262,18973,0,89,0],
         ["p1",8,"op","chess_char_4_11_a",0,null,1872.27,1,4,1,29780,0,0,36,16],
-        ["p1",9,"op","chess_char_4_05_a",0,null,1,1,7,0,26519,2526,0,85,17],
+        ["p1",9,"op","chess_char_4_05_a",0,null,1,1,7,0,2819,2526,0,85,17],
         ["p1",10,"op","chess_char_4_06_a",0,null,668.32,1,12,0,0,6027,36292,77,12],
         ["p1",11,"op","chess_char_4_09_a",0,null,0,0,184,0,19521,4843,0,33,8],
         ["p1",12,"op","chess_char_4_12_a",0,null,0,0,181,1,9740,7705,0,21,1],
         ["p1",13,"token","token_10027_ironmn_pile1",null,null,100,0,178,0,0,0,0,0,null],
         ["p1",14,"token","token_10027_ironmn_pile1",null,null,100,0,179,0,0,0,0,0,null],
-        ["p1",15,"token","token_10009_weedy_cannon",null,null,100,1,240,0,123,0,0,11,3],
+        ["p1",15,"token","token_10009_weedy_cannon",null,null,100,1,240,0,23823,0,0,11,3],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null]
       ],
@@ -2727,7 +2727,7 @@
       "bossHpLeft": null,
       "rngDraws": 11,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":12,"total":48,"perfect":false,"leaks":36,"leaksUncounted":0,"coins":4,"dmg":415745,"bossDmg":0,"heal":39418,"deaths":21,"layerGains":{}}},
+      "players": {"p1":{"killed":12,"total":48,"perfect":false,"leaks":36,"leaksUncounted":0,"coins":4,"dmg":414500,"bossDmg":0,"heal":39418,"deaths":21,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_4_07_b",0,"none",0,0,191,0,46,8567,1307,1,0],
         ["p1",2,"op","chess_char_4_13_b",0,"none",0,0,312,0,15008,33743,0,3,3],
@@ -2737,18 +2737,18 @@
         ["p1",6,"op","chess_char_4_11_b",0,"uniequip_003_mizuki",1777.6,1,332,0,72313,1778,0,15,15],
         ["p1",7,"op","chess_char_4_02_b",0,"uniequip_003_amgoat",0,0,1,1,21103,1973,0,21,2],
         ["p1",8,"op","chess_char_4_04_b",0,"none",0,0,3,3,81795,2085,2024,34,3],
-        ["p1",9,"op","chess_char_4_05_b",0,"uniequip_003_weedy",0,0,304,0,20051,7794,0,0,0],
+        ["p1",9,"op","chess_char_4_05_b",0,"uniequip_003_weedy",0,0,304,0,0,7794,0,0,0],
         ["p1",10,"op","chess_char_4_06_b",0,"uniequip_003_lumen",0,0,9,0,0,6309,33931,28,11],
         ["p1",11,"op","chess_char_4_09_b",0,"uniequip_003_gnosis",2171.4,1,324,0,40226,14333,0,31,18],
         ["p1",12,"op","chess_char_4_12_b",0,"uniequip_003_fartth",0,0,4,6,72612,1649,0,34,2],
-        ["p1",13,"token","token_10009_weedy_cannon",null,null,100,0,310,0,2390,0,0,6,3]
+        ["p1",13,"token","token_10009_weedy_cannon",null,null,100,0,310,0,21197,0,0,6,3]
       ],
       "enemies": {
         "enemy_1000_gopro_2": [1,1,0,57,10723],
         "enemy_1005_yokai_2": [15,10,5,11728,100467],
         "enemy_1010_demon_2": [1,0,1,5992,54186],
         "enemy_1041_lazerd_2": [9,0,9,58899,37900],
-        "enemy_1042_frostd": [15,0,15,0,71419],
+        "enemy_1042_frostd": [15,0,15,0,70174],
         "enemy_1069_icebrk_2": [1,0,1,6286,29671],
         "enemy_1168_dumage_2": [1,0,1,7010,14219],
         "enemy_1213_mtrsnp": [1,1,0,3793,23970],
@@ -2760,7 +2760,7 @@
       "hooks": [1,75,5531,523,523,1125,1096,466,33,72,63,64,0,14492,419,12,48,36,1,38,0,0,5],
       "events": {"atk":530,"bounty":2,"deploy":27,"die":36,"dmg":1096,"engage":11,"face":21,"fx":160,"heal":110,"leak":36,"skill":128,"spawn":61,"status":350,"swing":538,"tplfx":21},
       "fx": {"displace":6,"dodge":5,"dollEnd":1,"enemyShot":2,"enemySkill":2,"frostNova":3,"healField":10,"hpShare":1,"kitHit":8,"mysticStore":14,"parry":27,"phase":5,"stacks":66,"substitute":3,"swap":2,"undying":2,"veenVolley":3},
-      "snaps": "c05103ee bd8ab847 ee6cff06 f90c68d4 b5ffab03 dc67f363 b706b18a 881a1db8 3d39b3bb 651fb120 fb37b8e9 397cbbc9 394c8928 2d692f86 610017a9 038cf5e7 3c1d2f98 52c4fa84 cc433f3d"
+      "snaps": "c05103ee bd8ab847 ee6cff06 f90c68d4 b5ffab03 cb805db5 685f2840 a3cbec63 a28821b0 9b76001b f0f48e72 3b45ad62 bbf1b1ca 01a14497 107ad945 828e4c2b dbe1e5cc 37037600 85feca39"
     },
     "roster-040": {
       "about": "pass 1 band 5: chess_char_4_14_b chess_char_4_16_b chess_char_4_15_b chess_char_4_21_b chess_char_4_23_b chess_char_4_19_b chess_char_4_17_b chess_char_4_18_b chess_char_4_20_b chess_char_4_22_b chess_char_4_24_b chess_char_4_25_b token_10032_jesca2_jckshd token_10027_ironmn_pile1 token_10027_ironmn_pile1 token_10003_cgbird_bird token_10003_cgbird_bird",
@@ -3447,11 +3447,11 @@
         ["p1",6,"op","chess_char_4_01_a",2,null,695.86,1,1,1,97021,799,0,36,2],
         ["p1",7,"op","chess_char_4_02_a",1,null,95.74,1,4,2,78720,1399,0,24,11],
         ["p1",8,"op","chess_char_4_04_a",1,null,1336.5,1,177,2,68802,1337,0,28,1],
-        ["p1",9,"op","chess_char_4_05_a",1,null,1983.3,1,215,1,56711,1983,0,50,0],
+        ["p1",9,"op","chess_char_4_05_a",1,null,1983.3,1,215,0,30088,1983,0,50,0],
         ["p1",10,"op","chess_char_4_06_a",1,null,2761.44,1,263,0,0,4662,3865,10,2],
         ["p1",11,"op","chess_char_4_09_a",2,null,0,0,189,3,31449,3728,0,29,1],
         ["p1",12,"op","chess_char_4_12_a",2,null,0,0,168,0,16222,4013,0,12,1],
-        ["p1",13,"token","token_10009_weedy_cannon",null,null,100,0,228,0,168,0,0,7,2]
+        ["p1",13,"token","token_10009_weedy_cannon",null,null,100,0,228,1,26791,0,0,7,2]
       ],
       "enemies": {
         "enemy_10031_cnvsld": [1,1,0,766,12939],
@@ -3468,7 +3468,7 @@
         "enemy_9038_achest": [1,1,0,0,323]
       },
       "hooks": [1,103,5100,359,359,1107,1127,14342,33,95,24,23,0,20601,222,36,81,60,1,35,0,1,2],
-      "events": {"atk":454,"bounty":2,"castHit":3,"deploy":22,"die":35,"dmg":1123,"engage":12,"face":36,"fx":322,"heal":36,"leak":60,"skill":47,"spawn":94,"status":233,"swing":374,"tplfx":5},
+      "events": {"atk":454,"bounty":2,"castHit":3,"deploy":22,"die":35,"dmg":1123,"engage":12,"face":36,"fx":322,"heal":36,"leak":60,"skill":47,"spawn":94,"status":231,"swing":374,"tplfx":5},
       "fx": {"burst":1,"charges":7,"coldWind":1,"displace":6,"dodge":2,"dollEnd":1,"ebnhlzVolley":3,"enemyShot":4,"enemySkill":5,"explode":4,"explosion":11,"expose":196,"featherArrow":1,"frostNova":2,"heal":2,"iceSpike":1,"kitHit":24,"mysticHeld":5,"mysticStore":29,"palsy":2,"pull":1,"ripple":1,"stacks":3,"substitute":2,"swap":1,"teleport":2,"veenVolley":5},
       "snaps": "541add59 a00eef82 c1cb6656 e47cc854 3e54b473 77ae204c 29fccee7 c3f34ba8 a6f2060b fe5b947d 1abbb625 cfdc37bf bb4ba471 6410a27b c6543dc0 3954dcb3 601b4b41"
     },
@@ -3554,7 +3554,7 @@
       "bossHpLeft": null,
       "rngDraws": 150,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":70,"total":68,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":8,"dmg":648427,"bossDmg":0,"heal":50280,"deaths":8,"layerGains":{}}},
+      "players": {"p1":{"killed":70,"total":68,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":8,"dmg":648427,"bossDmg":0,"heal":49896,"deaths":8,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_4_07_b",1,"uniequip_002_yu",4812.5,1,3,7,24413,744,742,12,2],
         ["p1",2,"op","chess_char_4_10_b",2,"uniequip_004_ghost2",3847.93,1,1,0,0,0,0,0,0],
@@ -3565,10 +3565,10 @@
         ["p1",7,"op","chess_char_4_01_b",2,"uniequip_003_ebnhlz",1415,1,481,2,25432,3307,1092,5,1],
         ["p1",8,"op","chess_char_4_02_b",1,"none",1639.87,1,6,6,103416,1002,866,71,26],
         ["p1",9,"op","chess_char_4_04_b",1,"uniequip_002_veen",0,0,409,6,66649,5809,912,23,1],
-        ["p1",10,"op","chess_char_4_05_b",1,"none",2326.5,1,404,13,106566,28966,26639,98,1],
+        ["p1",10,"op","chess_char_4_05_b",1,"none",2326.5,1,404,8,70396,28582,26255,98,1],
         ["p1",11,"op","chess_char_4_06_b",1,"none",2199.84,1,12,0,0,6314,6314,36,9],
         ["p1",12,"op","chess_char_4_09_b",2,"uniequip_004_gnosis",2160.4,1,2,2,14254,288,288,24,2],
-        ["p1",13,"token","token_10009_weedy_cannon",null,null,0,0,504,0,2394,632,132,6,4]
+        ["p1",13,"token","token_10009_weedy_cannon",null,null,0,0,504,5,38564,632,132,6,4]
       ],
       "enemies": {
         "enemy_10084_hlegle": [1,1,0,0,5132],
@@ -3583,10 +3583,10 @@
         "enemy_1437_dsfull_2": [1,1,0,0,14930],
         "enemy_9006_actoxi": [16,16,0,22657,223949]
       },
-      "hooks": [1,93,5383,664,664,2019,2039,11601,83,83,53,52,0,28895,1198,38,70,0,1,83,0,1,0],
-      "events": {"atk":794,"bounty":4,"castHit":11,"deploy":23,"die":83,"dmg":2036,"engage":11,"face":58,"fx":209,"heal":49,"skill":105,"spawn":83,"status":278,"swing":710},
+      "hooks": [1,93,5383,664,664,2011,2031,11551,83,83,53,52,0,28895,1198,38,70,0,1,83,0,1,0],
+      "events": {"atk":794,"bounty":4,"castHit":11,"deploy":23,"die":83,"dmg":2028,"engage":11,"face":58,"fx":209,"heal":49,"skill":105,"spawn":83,"status":278,"swing":710},
       "fx": {"burst":1,"charges":23,"coldWind":2,"displace":22,"ebnhlzVolley":2,"enemyShot":16,"enemySkill":5,"explode":2,"explosion":22,"frostNova":4,"heal":9,"iceSpike":2,"kitHit":8,"mysticHeld":4,"mysticStore":28,"pull":1,"ripple":2,"summon":2,"teleport":1,"veenVolley":5,"zone":48},
-      "snaps": "2696ee58 ee3d73dc 2acda061 da358ef0 73f6b2fb d8552b97 d6526827 3c3712ec 1192eaad e5cc6585 f049c302 b273042c bed49951 e6bb4555 d5585d87 a74034fb 108cf1bd 60116e80"
+      "snaps": "2696ee58 ee3d73dc 2acda061 da358ef0 73f6b2fb d8552b97 d6526827 3c3712ec 1192eaad e5cc6585 f049c302 b273042c bed49951 e6bb4555 d5585d87 a74034fb 00d13296 44ff33ac"
     },
     "roster-053": {
       "about": "pass 2 band 5: chess_char_4_13_b chess_char_4_14_b chess_char_4_16_b chess_char_4_15_b chess_char_4_21_b chess_char_4_23_b chess_char_4_19_b chess_char_4_12_b chess_char_4_17_b chess_char_4_18_b chess_char_4_20_b chess_char_4_22_b token_10027_ironmn_pile2 token_10027_ironmn_pile2 token_10029_slent2_protrb token_10003_cgbird_bird token_10003_cgbird_bird",

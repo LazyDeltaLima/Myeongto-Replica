@@ -232,7 +232,9 @@ test('T1 工程蓄水炮: the placed cannon deploys with the board — untargeta
     assert.ok(h.runUntil(() => c.skill.activations === 1, 4), `${label(f)}: its skill on its first attack`);
     h.run(1);   // (its 液氮炮 flies: projectile_weedy_s3, speed 8 — after the target its first arrow pushed)
     const sbb = v.skill.bb;
-    const shot = from(h, u, 'weedy:nitro');
+    // its own damage at 温蒂's ATK (the official SetAtkScaleAsHostBased): the cannon is the source, she deals none of it
+    const shot = from(h, c, 'weedy:nitro');
+    assert.equal(from(h, u, 'weedy:nitro').length, 0, `${label(f)}: none of it is 温蒂's`);
     assert.ok(shot.length >= 1 && shot.every((x) => Math.abs(x.amount - u.s.atk * sbb.atk_scale) < 1e-6), `${label(f)}: ${sbb.atk_scale * 100} % of 温蒂's ATK`);
     assert.ok(shot.some((x) => x.target === near), `${label(f)}: the nearest enemy`);
     assert.ok(pushes.some((p) => p.id === near.id && p.force === sbb.force + 1), `${label(f)}: its force +1 (${JSON.stringify(pushes)})`);
@@ -302,7 +304,7 @@ test('T2 蓄水炮强化: the cannon on one of the 4 tiles around her gives her 
   }
 });
 
-test('S3 with the cannon beside her: it fires its own 液氮炮 too (its nearest enemy, her ATK, its force +1); not when it stands elsewhere', () => {
+test('S3 with the cannon beside her: it fires its own 液氮炮 too (its nearest enemy, her ATK, its force +1, its damage); not when it stands elsewhere', () => {
   for (const [tile, fires] of [[[11, 5], true], [[12, 5], false]]) {
     const { h, u, c } = field({ tier: 6, elite: true, skill: 2, cannon: tile });
     c.skill.charges = 0;
@@ -315,7 +317,7 @@ test('S3 with the cannon beside her: it fires its own 液氮炮 too (its nearest
     h.run(1);   // (both 液氮炮 fly: speed 8)
     const shot = from(h, u, 'weedy:nitro');
     assert.ok(shot.some((x) => x.target === a), 'hers');
-    assert.equal(shot.some((x) => x.target === b), fires, `the cannon at ${tile}`);
+    assert.equal(from(h, c, 'weedy:nitro').some((x) => x.target === b && Math.abs(x.amount - u.s.atk * cbb.atk_scale) < 1e-6), fires, `the cannon at ${tile}`);
     if (fires) approx(b.x - 7, PUSH_TILES[Math.min(3, cbb.force + 1)], 'its force +1', 0.06);
     done(h);
   }
