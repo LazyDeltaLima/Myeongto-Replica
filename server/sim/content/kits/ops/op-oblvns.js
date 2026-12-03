@@ -342,7 +342,7 @@ function sakiko(bb, chess, def) {
             /** @type {Projectile & { cachedAtk?: unknown }} */ (p).cachedAtk = cachedAtk;
             spawnNote(battle, unit, { mode, target: p.target, w, hit: (t, n) => p.onHit({ battle, projectile: p, target: t, x: n.x, y: n.y }) });
             // S2 in Fever: the spell 2 of the same attack (FEVER_GAP) — its own note, with the ATK cached as it leaves
-            if (twice) battle.after(FEVER_GAP * attackTiming(unit).scale, () => {
+            if (twice) battle.after(FEVER_GAP * /** @type {number} */ (attackTiming(unit).scale), () => {
               if (unit.deploySeq !== seq || !live(unit) || !unit.canAct) return;
               const pool = inRange(battle, unit);
               let target = p.target && noteTargetOk(p.target) && pool.includes(p.target) ? p.target : null;
@@ -381,7 +381,7 @@ function sakiko(bb, chess, def) {
           spawnNote(battle, unit, { mode: blankMode, w: hits, blank: true, hit: blankHit(atk) });
           if (feverTwice(battle, unit)) {   // S2 in Fever: RangedAlways' spell 2 (FEVER_GAP)
             const seq = unit.deploySeq;
-            battle.after(FEVER_GAP * attackTiming(unit).scale, () => {
+            battle.after(FEVER_GAP * /** @type {number} */ (attackTiming(unit).scale), () => {
               if (unit.deploySeq !== seq || !live(unit) || !unit.canAct) return;
               spawnNote(battle, unit, { mode: blankMode, blank: true, hit: blankHit(unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1)) });
             }, { owner: unit });
