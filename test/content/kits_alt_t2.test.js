@@ -557,6 +557,34 @@ test('2_19 锡人 S1 “老科利”: alchemy unit — 8 s of weaken −atk and 
   }
 });
 
+test('2_19 锡人 S1 / S2 in this mode: each enemy inside has its own 1 s timer, the first tick a fresh random 0–1 s after its entry (op-tinman.js alchemyUnit, docs/rules/diy.md 틴맨)', () => {
+  // tinman_s_1[creator] / tinman_s_2[buff]: AssignRandomValueToBB first_trigger_interval = Range(tinman_autochess_delay_min 0, _max 1)
+  for (const [id, unitOf] of [['chess_char_2_19_a', (i) => U(i, 10, 4, { carryState: READY })], ['chess_char_2_19_a', (i) => ({ chessId: i, row: 10, col: 4, carryState: READY })]]) {
+    const h = run({ defs: { enemies: { g: dummy('g') } }, units: [unitOf(id)], enemies: [0, 1, 2, 3].map(() => ({ key: 'g', pos: [10, 6] })) });
+    const u = h.unit(id);
+    const zones = () => h.eventsOf('fx').filter((f) => f[1] === 'zone').length;
+    assert.ok(h.runUntil(() => zones() === 1, 3), `${u.skill.id}: thrown`);
+    const es = h.enemies();
+    assert.equal(es.length, 4);
+    const t0 = h.b.time - h.b.dt;   // (the frame of the throw has run)
+    const ticks = es.map(() => /** @type {number[]} */ ([]));
+    const seen = new Set();
+    while (h.b.time - t0 < 2.5) {
+      h.step();
+      for (const c of credited(h, u, tagged('zone'))) {
+        if (seen.has(c)) continue;
+        seen.add(c);
+        ticks[es.indexOf(c.target)].push(h.b.time - t0);
+      }
+    }
+    const first = ticks.map((t) => t[0]);
+    assert.ok(first.every((t) => t >= -1e-6 && t <= 1 + h.b.dt + 1e-6), `${u.skill.id}: first ticks within 0–1 s: ${first}`);
+    assert.ok(new Set(first.map((t) => Math.round(t / h.b.dt))).size > 1, `${u.skill.id}: each its own draw, not one pulse for the zone: ${first}`);
+    for (const t of ticks) approx(t[1] - t[0], 1, `${u.skill.id}: then every 1 s`, 1e-3);
+    done(h);
+  }
+});
+
 // =================================================================================================================
 // module choice: 'none' instead of the elite's default module (the kit reads the loadout-resolved record)
 

@@ -3027,6 +3027,18 @@ upstream master `c9d804f4`·dev `06a92237` → master `f07b8965`·dev `71b2363f`
 - 근거: 공식 `tinman_s_1`·`tinman_s_2`의 무출처 마법 피해 노드, `_ignoreCancelReasonMask` NONE. 처치 귀속은 우리 엔진의 무출처가 이미 출처를 `credit`으로 남겨 깨지지 않는다.
 - 테스트 `test/content/kits_t1t2.test.js` 「锡人 alchemy units」, 기존 틴맨 장판 시험은 `credit`으로 셈.
 
+### 틴맨 연금 장판은 적마다 타이머, 이 모드의 첫 틱은 0~1초 무작위 (2026-12-03, 2.8.01 버프 템플릿)
+
+- 규칙: 틴맨(오퍼레이터 `char_4151_tinman`, 맹약 숨은 기물 `chess_char_1_16`·규정 기물 포함) S1·S2의 연금 유닛은 프레임마다 안에 든 지상 적을 보고,
+  들어온 적마다 자기 1초 타이머로 피해를 준다. 이 모드에서 첫 틱은 그 적이 들어온 뒤 전투 난수로 새로 뽑은 0~1초다. 나가면 끝나고, 다시 들어오면 다시 뽑는다.
+  S1 약화·재능 「쇠락의 영혼」은 들어온 순간 붙고 안에 있는 동안 0.25초마다 이어 붙인다. 아군 S2 재생은 그대로 던진 순간부터 1초마다(`kits/ops/op-tinman.js` `alchemyUnit`).
+  전에는 장판 전체가 던진 순간부터 1초마다 안의 적을 한꺼번에 쳤고 첫 틱이 바로였다. 유닛의 끝(ALC-X SP 보너스가 세는 것)도 이제 지속 시간 끝이다. 전에는 S2가 1초, S1이 0.25초 일찍 끝났다.
+- 근거: 템플릿 `tinman_s_1[creator]`(시작 때 이 모드면 `EnsureBlackboardDefaultValue` `tinman_autochess_delay_min` 0·`_max` 1, `overrideIfExists` → `AssignRandomValueToBB`
+  `first_trigger_interval`, 그다음 파생 `tinman_s_1[dot]` 1초 주기), `tinman_s_2[buff]`(`FilterGameMode` AUTOCHESS면 자기 트리거는 비고, 적이면 같은 두 노드 뒤 파생
+  `tinman_s_2[damage][autochess]` 1초 주기). 노드·파생 버프의 블랙보드·`Buff.Reset`은 diy.md 「홈바운드」 이 모드의 첫 틱과 같다(공식 클라에서 확인). 적마다 붙고 떼는 것은
+  투사체 프리팹 `projectile_chr_tinman_s1`·`_s2`의 `_detachBuffsWhenTargetLeave`·`_detachAllBuffsWhenStopped`(공식 클라에서 확인). 들고 남을 보는 주기는 프레임마다 [추정·엔진: 그 HitBehaviour는 충돌체로 찾고 주기 필드가 없으며, 판정 주기 코드는 읽지 않음].
+- 재발 방지: `test/content/kits_alt_t2.test.js` 「2_19 锡人 S1 / S2 in this mode」(적 넷이 저마다 다른 첫 틱, 그 뒤 1초 간격).
+
 ### 치우바이의 「빈틈 포착」은 맞힌 0.1초 뒤에 본다 (upstream `aa74f76a`)
 
 - 규칙: 치우바이(오퍼레이터)의 공격이 맞으면 「낙화」(모듈 첫 타 3초 속박 또는 확률 속박)를 먼저 걸고, 「빈틈 포착」의 정지·속박 확인과 추가 마법 피해는 0.1초 뒤(`battle.after`)에
