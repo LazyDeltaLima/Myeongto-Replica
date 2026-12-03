@@ -42,9 +42,10 @@
 //   S3's third one too) holds a stack count from 1: on each of its attacks it self-destructs with prob × stacks (sure past
 //   attack@max_stack_cnt), else +1 stack; the blast takes that attack's place (checked against the official client:
 //   GdglowHitBehaviour.DealHitTarget rolls first and on a blast emits the blast projectile and stops the drone — no hit, no
-//   ramp step) and deals atk_scale_2 × her ATK arts (isSkill, no ramp) to every enemy within 1.1 of its target (中点判定,
-//   air units too), the drone goes back to her (its lock is free) and its count restarts at 1; every deployment of hers
-//   resets the counts.
+//   ramp step), the drone goes back to her (its lock is free) and its count restarts at 1; the blast projectile sits on
+//   the target's spot and stops 0.32 s later (`_delayAfterReached`), its hit only then (`_onlyCheckHitWhenStop`): atk_scale_2
+//   × her ATK arts (isSkill, no ramp) to every enemy within 1.1 of that spot (中点判定, air units too) — checked against the
+//   official client; every deployment of hers resets the counts.
 // - T2 精准导流 "自身与浮游单元无视敌人15点法术抗性" (full potential: 18; bb magic_resist_penetrate_fixed; FUN-Y stage 3: 23):
 //   resIgnoreFlat on her (her drones' damage is hers).
 // - S1 火花四溅 (MANUAL, data DEFAULT, 25 s): ATK +atk, ASPD +attack_speed, 2 drones; her own shot goes on (no drone addition).
@@ -66,6 +67,8 @@ const S2 = 'skchr_gdglow_2';
 const S3 = 'skchr_gdglow_3';
 /** 信标的愤怒's blast radius (PRTS 备注 "自爆伤害半径1.1"; no blackboard key). */
 export const BLAST_RADIUS = 1.1;
+/** 信标的愤怒's blast lands this long after the drone's roll: its projectile's AttachToTarget `_delayTime` (`_delayAfterReached`). */
+export const BLAST_DELAY = 0.32;
 export const DRONE_TAG = 'gdglow:drone';
 export const BLAST_TAG = 'gdglow:blast';
 
@@ -155,7 +158,12 @@ export default {
     };
 
     /**
-     * 信标的愤怒's blast at drone `d`'s target; the drone goes back to her.
+     * 信标的愤怒's blast at drone `d`'s target; the drone goes back to her at once. The blast projectile
+     * (projectile_chr_gdglow_funnel_s12_3…_6 / _s3_4…_7, checked against the official client) is set on the target's spot
+     * (AttachToTarget, no follow), reaches it at once and stops BLAST_DELAY s later (`_delayAfterReached`); its hit is
+     * `_onlyCheckHitWhenStop` — the damage (and S3's 停顿) lands then, on the enemies within 1.1 of that spot at that moment,
+     * even if she has left (no `_stopWhenSourceInvalid`). Its effects play as it starts (`_effectsToTargetWhenStart`): the
+     * `explode` event now; the STOP sound waits BLAST_DELAY (public/js/audio.js KIT_SOUND_DELAY).
      * @param {Battle} battle @param {Unit} unit @param {{ i: number, lock: Unit | null, main: boolean }} d
      * @param {Unit} t @param {number} sluggish
      */
@@ -164,11 +172,15 @@ export default {
       stopDrone(unit, d); // back to her
       battle.fx('explode', { x, y, radius: BLAST_RADIUS, id: unit.id, dmgType: 'arts', skill: 'gdglow:blast',
         k: unit.def?.skill?.index === 2 ? 'gdglow:boom3' : 'gdglow:boom12' }); // its boom projectile's STOP (_s3_boom / _s12_boom)
-      for (const e of battle.foesInRadius(x, y, BLAST_RADIUS, true)) {
-        if (!e.alive) continue;
-        battle.dealDamage(unit, e, { amount: unit.s.atk * blastScale, type: 'arts', isSkill: true, tags: ['skill', BLAST_TAG] });
-        if (sluggish > 0 && e.alive) battle.applyStatus(e, 'sluggish', { duration: sluggish, source: unit });
-      }
+      battle.after(BLAST_DELAY, () => {
+        // her ATK as it lands; gone from the field, without her buffs (her finish cleared them — as 老鲤's S2 burst, op-lmlee.js)
+        const atk = unit.alive ? unit.s.atk : Math.max(0, unit.base.atk * (unit.cultMul?.atk ?? 1));
+        for (const e of battle.foesInRadius(x, y, BLAST_RADIUS, true)) {
+          if (!e.alive) continue;
+          battle.dealDamage(unit, e, { amount: atk * blastScale, type: 'arts', isSkill: true, tags: ['skill', BLAST_TAG] });
+          if (sluggish > 0 && e.alive) battle.applyStatus(e, 'sluggish', { duration: sluggish, source: unit });
+        }
+      });
     };
 
     /**

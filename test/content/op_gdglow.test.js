@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
-import { BLAST_RADIUS, DRONE_TAG, BLAST_TAG } from '../../server/sim/content/kits/ops/op-gdglow.js';
+import { BLAST_RADIUS, BLAST_DELAY, DRONE_TAG, BLAST_TAG } from '../../server/sim/content/kits/ops/op-gdglow.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -295,4 +295,40 @@ test('信标的愤怒 replaces the drone\'s hit; each drone keeps its ramp acros
     assert.ok(again.every((x) => Math.abs(x - fn.init) < 1e-6), `every record (and the trait's) cleared at a deployment: from init (${again})`);
     done(h);
   }
+});
+
+// The blast projectile (projectile_chr_gdglow_funnel_s12_3…_6 / _s3_4…_7, checked against the official client): AttachToTarget
+// sets it on the target's spot (no follow), `_immediatelyReach`, then `_delayAfterReached` `_delayTime` 0.32 s; HitBehaviour
+// `_onlyCheckHitWhenStop` with a 1.1 circle — the damage lands as it stops, on whoever is within 1.1 of that spot then, and
+// without `_stopWhenSourceInvalid` it lands after she left too. docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」.
+test('信标的愤怒\'s blast lands 0.32 s after the roll (its projectile stops), on the enemies within 1.1 of the target\'s spot then — after she left too, with her ATK without buffs', () => {
+  assert.equal(BLAST_DELAY, 0.32);
+  const { h, u } = field({ tier: 6, elite: true, mod: FY, skill: 2 });
+  const e = h.spawn('enemy_dummy', { pos: [10, 6] });
+  const blastFx = () => h.eventsOf('fx').filter((x) => x[1] === 'explode' && x[4]?.skill === 'gdglow:blast');
+  const blasts = () => mine(h, u).filter((c) => c.dmg.tags?.includes(BLAST_TAG));
+  u.mem.gdStacks = [41, 41, 41];
+  u.skill.gainSp(999);
+  assert.ok(h.runUntil(() => blastFx().length > 0, 3), 'a blast');
+  const t0 = h.b.time, buffed = u.s.atk;
+  u.mem.gdStacks = [-1e9, -1e9, -1e9]; // no other blast
+  assert.equal(blasts().length, 0, 'no blast damage as it is rolled: its effects only');
+  // during the 0.32 s: the target walks off the spot, another enemy comes onto it, she leaves the field
+  const ex = e.x, ey = e.y;
+  e.x += 3;
+  const late = h.spawn('enemy_dummy', { pos: [10, 7] });
+  late.x = ex + 0.5; late.y = ey;
+  h.b.retreat(u);
+  assert.ok(h.runUntil(() => blasts().length > 0, 1), 'it lands');
+  const dt = h.b.time - t0;
+  assert.ok(dt >= BLAST_DELAY - 1e-9 && dt < BLAST_DELAY + 1 / 30 + 1e-9, `0.32 s later (${dt})`);
+  const hit = blasts();
+  assert.ok(hit.every((c) => c.target === late), 'the spot is where the target stood: the newcomer within 1.1, not the target that walked off');
+  const tb = talentOf(6, true, FY, 0).bb;
+  for (const c of hit) {
+    approx(c.amount, u.base.atk * (u.cultMul?.atk ?? 1) * tb['attack@atk_scale_2'], 'her ATK without buffs once she left');
+    assert.ok(c.amount < buffed * tb['attack@atk_scale_2'], 'not the S3 ATK');
+  }
+  assert.ok(h.hooksOf('statusApplied').some((c) => c.source === u && c.status === 'sluggish' && c.target === late), 'S3\'s 停顿 as it lands');
+  done(h);
 });
