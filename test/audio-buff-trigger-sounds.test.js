@@ -29,6 +29,8 @@ let built = null;
 function manifest() {
   if (built) return built;
   const m = JSON.parse(readFileSync(path.join(ROOT, 'data', 'assets.json'), 'utf8'));
+  // without the official tables (a clean checkout, the public CI) the committed manifest alone: the event-only cases need no file
+  if (NO_DATA) return (built = m);
   const audio = indexAudio(JSON.parse(readFileSync(OFFICIAL, 'utf8')));
   Object.assign(m.audio.sfx.kit, kitHitSfx(audio, (p) => `/assets/audio/sfx/${file(p[0])}`));
   return (built = m);
