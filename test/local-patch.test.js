@@ -1464,33 +1464,19 @@ describe('kit skill hit sounds (tools/assets/kit-sfx.mjs → sfx.kit, public/js/
   });
 
   test('the kits\' fx events map to their keys (and nothing else does)', async () => {
-    const { kitHitKey } = await import('../public/js/audio.js');
-    const units = new Map([[1, { def: 'char_1050_chen3' }], [2, { def: 'char_1035_wisdel' }], [3, { def: 'token_10035_wisdel_wward' }],
-      [4, { def: 'char_1038_whitw2', skillIndex: 2 }], [5, { def: 'char_4182_oblvns' }], [6, { def: 'char_263_skadi' }]]);
+    const { kitHitKey, kitKeys } = await import('../public/js/audio.js');
+    const units = new Map([[4, { def: 'char_1038_whitw2', skillIndex: 2 }], [5, { def: 'char_4182_oblvns' }], [6, { def: 'char_263_skadi' }]]);
     const of = (id) => units.get(id);
     const cases = [
-      ['zone', { token: 'token_10064_wang_stone1', skill: 3 }, 'wang:3'], ['zone', { token: 'token_10064_wang_stone1', skill: 1 }, null],
-      ['kitHit', { k: 'wang:1', id: 7 }, 'wang:1'],
-      ['wangLink', { first: true }, 'wang:link'], ['wangLink', { first: false }, null],
-      ['kitHit', { k: 'chen3:s3', id: 1 }, 'chen3:s3'], ['swordStorm', { id: 1 }, 'chen3:s2'], ['swordStorm', { x: 1 }, null],
-      ['bombardShell', { id: 2 }, 'wisdel:s2'], ['explode', { by: 2 }, 'wisdel:bomb'], ['explode', { by: 6 }, null],
-      ['burst', { id: 3 }, 'wisdel:token'], ['burst', { id: 5 }, null],
       ['oblvnsNote', { e: 'hit', m: 'piano', id: 5 }, 'oblvns:piano'], ['oblvnsNote', { e: 'born', m: 'piano', id: 5 }, null],
       ['drone', { id: 4 }, 'whitw2:s3'], ['drone', { id: 6 }, null], ['zone', { token: 'x', skill: 1 }, null],
+      ['zone', { token: 'token_10064_wang_stone1', skill: 3 }, null], ['swordStorm', { id: 1 }, null],
     ];
     for (const [fx, ex, want] of cases) assert.equal(kitHitKey(fx, ex, of), want, `${fx} ${JSON.stringify(ex)}`);
-  });
-
-  test('望 (maintainer report 2026-10-07): a stone pop sounds its token ability start, a 跟子 landing its projectile birth', async () => {
-    const { kitStartKey } = await import('../public/js/audio.js');
-    const W = 'token_10064_wang_stone1';
-    const cases = [
-      ['zone', { token: W, skill: 1 }, 'wang:1s'], ['zone', { token: W, skill: 1, follower: true }, 'wang:1s'],
-      ['zone', { token: W, skill: 2 }, 'wang:2s'], ['zone', { token: W, skill: 2, follower: true }, 'wang:2fs'],
-      ['zone', { token: W, skill: 3 }, 'wang:3s'], ['zone', { token: 'x', skill: 1 }, null],
-      ['summon', { id: 3, follower: true }, 'wang:thrown'], ['summon', { id: 3 }, null], ['kitHit', { k: 'wang:1' }, null],
-    ];
-    for (const [fx, ex, want] of cases) assert.equal(kitStartKey(fx, ex), want, `${fx} ${JSON.stringify(ex)}`);
+    // an event's own keys (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」): a key, or a list in the order they sound
+    assert.deepEqual(kitKeys('kitHit', { k: 'wang:1', id: 7 }), ['wang:1']);
+    assert.deepEqual(kitKeys('zone', { k: ['wang:3s', 'wang:3'] }), ['wang:3s', 'wang:3']);
+    assert.deepEqual(kitKeys('zone', { token: 'token_10064_wang_stone1', skill: 3 }), [], 'no `k`: nothing of its own');
   });
 });
 

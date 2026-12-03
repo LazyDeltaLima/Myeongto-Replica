@@ -127,7 +127,7 @@ function reed2(bb, chess, def) {
           // deferred to the next scheduler pass: chained explosions must not nest kill → damage → kill hooks
           battle.after(0, () => {
             if (!live(unit)) return;
-            battle.fx('scorchBurst', { x, y, id: unit.id, r: aoeR });
+            battle.fx('scorchBurst', { x, y, id: unit.id, r: aoeR, k: 'reed2:s3boom' });
             for (const e of battle.foesInRadius(x, y, aoeR, true)) { // splash around the victim: 中点判定
               if (!e.alive) continue;
               battle.dealDamage(unit, e, { amount: unit.s.atk * aoe, type: 'arts', isSkill: true, isSplash: true, tags: ['skill', 'scorch'] });

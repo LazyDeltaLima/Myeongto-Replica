@@ -152,7 +152,8 @@ function callKit(t, owner, b2) {
           if (lured.length >= cap) break;
           if (battle.applyStatus(e, 'attract', { duration: Math.max(0.05, endAt - battle.time), source: tok, point: [tok.tileR, tok.tileC] })) {
             lured.push(e);
-            battle.fx('lure', { x: e.x, y: e.y, id: e.id, src: tok.id, t: Math.max(0.05, endAt - battle.time) });
+            // its sounds: the attract ability's start, then its projectile reaching the enemy
+            battle.fx('lure', { x: e.x, y: e.y, id: e.id, src: tok.id, t: Math.max(0.05, endAt - battle.time), k: ['phatm2:lure', 'phatm2:lurehit'] });
           }
         }
       }, { owner: tok });

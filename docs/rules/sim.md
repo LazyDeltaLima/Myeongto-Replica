@@ -2346,8 +2346,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     `chess_char_5_12`로 거르지 않고 소환물 목록(`toks.includes(TOKEN_IDS.duskDragon)`)만으로 정함, 왕(char_2027_wang) 키트 `stoneLimits`는
     棋子 변형을 따로 찾지 않고 `tokens.js ownVariant`(내보냄)를 읽음(왕 棋子의 `bySkill`에는 stats가 없고 `byModule.stats`는 다 찬 표라 결과 같음, golden 불변).
     시즌마다의 관리자 干员调配 기본 선택(`shared/protocol.js`의 두 시즌 한 표 `LOADOUT_DEFAULT_DEVIATIONS`)은 시즌 자료로 옮김(2026-12-03:
-    `tools/build-data.mjs LOADOUT_DEFAULTS` → 기록의 `loadoutDefault`, `ui.md` 「오퍼레이터 구성 기본 스킬·모듈」). 남은 것(줄): `public/js/audio.js`의
-    효과 사건 + charId → 소리 키 분기(백여 곳).
+    `tools/build-data.mjs LOADOUT_DEFAULTS` → 기록의 `loadoutDefault`, `ui.md` 「오퍼레이터 구성 기본 스킬·모듈」). `public/js/audio.js`의
+    효과 사건 + charId → 소리 키 분기는 키트가 사건에 키를 싣는 꼴로 옮기는 중(`audio.md` 「키트가 사건에 싣는 소리 키」 — 옮긴 것·남은 것).
   - 자리가 맞아 옮기지 않음: `garrisons/prep/shared.js rowCondition`의 프틸롭시스 복사 예외(시즌 모듈 안, upstream 이식),
     `render/fxgame.js`의 오퍼레이터별 이펙트 재생기(그리기 — 키트에 같은 정보가 없음), `tokens.js`의 소환물 키트·표(소환물의 집).
   - 재발 방지: 원인 제거 — 모듈 사거리는 `moduleRangeGrid` 하나를 카드와 전투가 읽음; 그레이 반경은

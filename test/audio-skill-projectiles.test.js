@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey, signalAttackKey, strikeImpactKey, funnelHitKey, haloLinkCount } from '../public/js/audio.js';
+import { AudioManager, kitHitKey, kitKeys, signalAttackKey, strikeImpactKey, funnelHitKey, haloLinkCount } from '../public/js/audio.js';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 
@@ -77,8 +77,7 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     assert.equal(kitHitKey('drone', { id: 2, lock: 1 }, of), 'whitw2:s3lock');
     assert.equal(kitHitKey('drone', { id: 2 }, of), 'whitw2:s3', 'a roaming wolf: its cruise projectile');
     assert.equal(kitHitKey('droneLock', { id: 9, src: 2 }, of), 'whitw2:mark');
-    assert.equal(kitHitKey('zone', { id: 3, thrown: 1 }, of), 'thorn2:s3');
-    assert.equal(kitHitKey('zone', { id: 3, key: 'k' }, of), null, 'a drifting unit re-sent');
+    assert.equal(kitHitKey('zone', { id: 3, thrown: 1 }, of), null, '引星棘刺\'s thrown unit: its event carries `k` thorn2:s3');
     assert.equal(kitHitKey('airstrike', { id: 4, tgt: 9 }, of), 'angel2:t1');
     assert.equal(kitHitKey('airstrike', { id: 4, signal: 'fireToToken' }, of), null, 'S3');
     assert.equal(signalAttackKey({ def: 'char_1035_wisdel', skillOn: true, skillIndex: 2 }, 's', false), 'wisdel:s3mark');
@@ -140,16 +139,16 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     field(a, 'char_4231_clemnt', 1);
     a.handleBattleEvents([['skill', 1, 1]]);
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'anchor', 3, 0, { id: 1, fromX: 0, fromY: 0, dur: 1.5 }], ['fx', 'tide', 3, 0, { id: 1, r: 1.5, dur: 5 }]]);
+    a.handleBattleEvents([['fx', 'anchor', 3, 0, { id: 1, fromX: 0, fromY: 0, dur: 1.5, k: 'clemnt:s2cab' }], ['fx', 'tide', 3, 0, { id: 1, r: 1.5, dur: 5, k: 'clemnt:s2tide' }]]);
     assert.deepEqual(files(a), ['p_atk_wtfyswrsp.mp3', 'p_imp_wtfyswrsp.mp3']);
     const b = manager();
     field(b, 'char_4231_clemnt', 2);
     b.handleBattleEvents([['skill', 1, 1]]);
     b.played.length = 0;
-    b.handleBattleEvents([['fx', 'lock', 3, 0, { id: 2, src: 1, dur: 0.5 }]]);
+    b.handleBattleEvents([['fx', 'lock', 3, 0, { id: 2, src: 1, dur: 0.5, k: 'clemnt:s3reach' }]]);
     assert.deepEqual(b.played.map((p) => [p.f, p.delay]), [['p_atk_wtrbmcn.mp3', null], ['p_atk_wtrbmsl.mp3', 0], ['p_atk_wtrbmsl.mp3', 1], ['p_atk_wtrbmsl.mp3', 2]]);
     b.played.length = 0;
-    b.handleBattleEvents([['fx', 'blast', 3, 0, { id: 1, r: 1.5 }], ['dmg', 2, 50, 'phys', 0, 1, 0, null]]);
+    b.handleBattleEvents([['fx', 'blast', 3, 0, { id: 1, r: 1.5, k: 'clemnt:s3hit' }], ['dmg', 2, 50, 'phys', 0, 1, 0, null]]);
     assert.deepEqual(files(b), ['p_imp_wtrbmsl.mp3'], 'the shell\'s damage itself is buff damage: no impact sound');
     const t = manager();
     field(t, 'char_4231_clemnt', 0);
@@ -165,11 +164,11 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     a.handleBattleEvents([['fx', 'oxiWave', 3, 0, { id: 1, w: 1, h: 1, a: 8, z: 12, s: 0, to: 20, v: 2.3 }]]);
     assert.deepEqual(files(a), ['p_atk_xtlfgbwfb_s.mp3']);
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'blast', 5, 10, { id: 1, r: 1.5, element: 'burn', w: 1, lane: 10 }], ['fx', 'overload', 3, 0, { id: 1 }]]);
+    a.handleBattleEvents([['fx', 'blast', 5, 10, { id: 1, r: 1.5, element: 'burn', w: 1, lane: 10, k: 'oxi:s3hit' }], ['fx', 'overload', 3, 0, { id: 1 }]]);
     assert.deepEqual(files(a), ['p_imp_xtlfgbwfb_s.mp3', 'p_skill_xtlfgbwvl_s.mp3']);
     const b = manager();
     field(b, 'char_4247_oxi', 1);
-    b.handleBattleEvents([['fx', 'blast', 5, 10, { id: 1, r: 1 }], ['fx', 'zone', 5, 10, { id: 1, r: 0.5, dur: 4, tile: 5, n: 1 }],
+    b.handleBattleEvents([['fx', 'blast', 5, 10, { id: 1, r: 1 }], ['fx', 'zone', 5, 10, { id: 1, r: 0.5, dur: 4, tile: 5, n: 1, k: 'oxi:field' }],
       ['fx', 'zone', 5, 10, { id: 1, r: 0.5, dur: 4, tile: 5 }]]);
     assert.deepEqual(files(b).filter((f) => f.includes('xtlfg')), ['p_atk_xtlfgfcbrn.mp3']);
   });
@@ -182,7 +181,7 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
       ['status', 4, 'tocka:shield:1', 0]]);
     assert.deepEqual(files(a), ['p_atk_rylntbwshld.mp3', 'p_atk_rylntbwbf_h.mp3', 'p_atk_rylntbwbf_s.mp3']);
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'tockaFx', 3, 0, { id: 4, src: 1, s: 3 }], ['fx', 'tockaFx', 3, 0, { id: 4, src: 1, s: 2, shot: 1 }],
+    a.handleBattleEvents([['fx', 'tockaFx', 3, 0, { id: 4, src: 1, s: 3, k: 'tocka:s3trigger' }], ['fx', 'tockaFx', 3, 0, { id: 4, src: 1, s: 2, shot: 1, k: 'tocka:s2hit' }],
       ['fx', 'tockaFx', 3, 0, { id: 4, src: 1, s: 1 }], ['fx', 'tockaFx', 3, 0, { id: 1, src: 1, s: 2 }]]);
     assert.deepEqual(files(a), ['p_imp_rylntbwflt.mp3', 'p_imp_rylntbw_h.mp3']);
   });
@@ -192,7 +191,7 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     const a = manager(), cancelled = [];
     a._play = (url, o) => { a.played.push({ f: file(url), delay: o.delay ?? null }); return () => cancelled.push([file(url), o.delay ?? null]); };
     field(a, 'char_4231_clemnt', 2);
-    a.handleBattleEvents([['skill', 1, 1], ['fx', 'lock', 3, 0, { id: 2, src: 1, dur: 1, n: 3 }]]);
+    a.handleBattleEvents([['skill', 1, 1], ['fx', 'lock', 3, 0, { id: 2, src: 1, dur: 1, n: 3, k: 'clemnt:s3reach' }]]);
     a.handleBattleEvents([['die', 2, 'killed']]);
     assert.deepEqual(cancelled, [], 'the marked enemy\'s death leaves them');
     a.handleBattleEvents([['die', 1, 'killed']]);
@@ -241,8 +240,9 @@ describe('焰影苇草 S3 spread sound', () => {
     const of = (id) => units.get(id);
     assert.equal(KIT_HIT_BANKS['reed2:s3boom'], 'battle.ON_PROJECTILE_REACH.projectile_chr_reed2_aoe_effect');
     assert.equal(file(manifest.audio.sfx.kit['reed2:s3boom']), 'p_aoe_fireexplo_h.mp3', 'the manifest carries its file');
-    assert.equal(kitHitKey('scorchBurst', { id: 1, x: 0, y: 0, r: 1 }, of), 'reed2:s3boom');
-    assert.equal(kitHitKey('scorchBurst', { id: 2, x: 0, y: 0, r: 1 }, of), null, 'not another unit\'s');
+    // her kit's burst names it (`k`, docs/rules/audio.md 「키트가 사건에 싣는 소리 키」); nothing maps a scorchBurst by operator
+    assert.equal(kitHitKey('scorchBurst', { id: 1, x: 0, y: 0, r: 1 }, of), null);
+    assert.deepEqual(kitKeys('scorchBurst', { id: 1, x: 0, y: 0, r: 1, k: 'reed2:s3boom' }), ['reed2:s3boom']);
   });
 
   for (const c of REED2) test(`${c.label}: once per 灼痕 enemy killed during S3, none after it`, async () => {
@@ -310,8 +310,8 @@ describe('W mine and D12 sounds', () => {
     assert.equal(KIT_HIT_BANKS['cqbw:bombHit'], 'battle.ON_PROJECTILE_HIT.projectile_chr_cqbw_s3');
     assert.equal(KIT_HIT_BANKS['cqbw:mineArm'], undefined, 'the mine has no START bank');
     for (const [k, f] of [['cqbw:mineHit', BLAST], ['cqbw:bomb', TICK], ['cqbw:bombHit', BLAST]]) assert.equal(file(manifest.audio.sfx.kit[k]), f, `manifest ${k}`);
-    assert.equal(kitHitKey('kitHit', { k: 'cqbw:bombHit', n: 0 }, () => undefined), null, 'a bomb that hits nobody');
-    assert.equal(kitHitKey('kitHit', { k: 'cqbw:bombHit', n: 3 }, () => undefined), 'cqbw:bombHit');
+    assert.deepEqual(kitKeys('kitHit', { k: 'cqbw:bombHit', n: 0 }), [], 'a bomb that hits nobody');
+    assert.deepEqual(kitKeys('kitHit', { k: 'cqbw:bombHit', n: 3 }), ['cqbw:bombHit']);
   });
 
   /** A battle of W (skill `skillIndex`) and speedless dummies at `pos`; `run` steps it, its kitHit fx and the files played per tick. */

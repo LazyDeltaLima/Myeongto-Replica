@@ -117,7 +117,7 @@
 
 ## 스킬 효과음 (옛 「공식 전투 이펙트」 절 안에 있던 것)
 
-- 스킬 타격 효과음 (2026-10-06, `tools/assets/kit-sfx.mjs` → manifest `audio.sfx.kit`, `public/js/audio.js kitHitKey`): 키트가 직접 주는
+- 스킬 타격 효과음 (2026-10-06, `tools/assets/kit-sfx.mjs` → manifest `audio.sfx.kit`, 사건의 키는 「키트가 사건에 싣는 소리 키」): 키트가 직접 주는
   스킬 피해(바둑돌, 剑气, 음표, 혼령의 그림자, 드론)는 공격 이벤트가 없어 유닛 `hit` 소리가 나지 않았다. 공식 audio_data 뱅크(전부 파일 있음)를
   키트의 fx 이벤트에 연결하고 키마다 동시 재생 제한: 望 `wang_stone1_t[damage_audio]`·`sktok_wang_2.extra.0`·`sktok_wang_3`·`wang_stone1_line_up`,
   赤刃明霄陈 S2 `ON_ABILITY_HIT.skchr_chen3_2`·S3 `projectile_chr_chen3_s3`(새 fx `kitHit`, 剑气가 적을 친 틱마다), 维什戴尔 S2 포격
@@ -434,6 +434,23 @@
   적 모드, 버프·커스텀 트리거). [브라우저 미확인 — 마운틴 S2·S3 주먹, 파투스 평타 장전음이 실제 클립 이벤트에서 나는지 들어 볼 것]
   FirstSucceed 묶음(2026-11-01): `test/audio-first-succeed-group.test.js` 6개(추출값 셋, `soundSet`·매니페스트, `pickVariant`, 토스카·르무엔 S2 재생,
   시뮬레이션의 토스카 휘두름 신호 → 재생).
+
+## 키트가 사건에 싣는 소리 키 (2026-12-03, 관리자 결정 2026-12-02 「한 사실은 한 곳에」)
+
+- 꼴: 효과 사건(`b.ev` `['fx', kind, x, y, extra]`)의 `extra.k`가 그 사건이 내는 `sfx.kit` 키 — 키 하나, 또는 나는 차례대로 든 키
+  목록(스킬이 터지는 소리 → 그 착탄). 어느 스킬의 어느 순간인지는 그 사건을 보내는 키트가 정하고, `public/js/audio.js kitKeys`는
+  실린 키만 읽는다(유닛의 charId·스킬 순번으로 고르지 않음). `kitHit` 사건(그릴 것 없이 소리·순간만)의 `k`도 같은 필드 — 뱅크가
+  없는 순간 이름(`cqbw:mineArm` 등, 렌더러의 `render/fx/kitofficial.js` `kitHit`이 읽음)이면 소리는 없다. 같은 사건의 남은 소리
+  (`kitHitKey`·`signalFxKey`)는 그 뒤에 난다. 키별 지연·뒤따르는 소리(`KIT_SOUND_DELAY`, `gdglow:s<n>end`, `clemnt:s3reach`의 낙하)는
+  키에 붙은 뱅크의 성질이라 `audio.js`에 남는다.
+- 옮긴 것(키트가 `k`를 실음): 望 바둑돌 터짐(시작음 → S2·S3 착탄)·첫 연결·跟子 착지(`op-wang.js stoneSounds`), 引星棘刺 S2·S3,
+  塔露拉 장판·簇火, 克里斯汀 S2 착지(`kits/shared/tier1.js makeZone`의 `k`), 赤刃明霄陈 S2·T2, 维什戴尔 S2·폭탄·魂灵之影(ON → HIT),
+  涤火杰西卡 S3, 蕾缪安 S2 저격·S3 표식·첫 포탄·착탄, 克莱门莎 S2·S3, 焰影苇草 S3, 冻河 S2·S3, 澄闪 T1 폭발, 凯尔希·思衡托 S3,
+  本能的召唤 유인, 予愿安洁莉娜 S2·S3 — 예전 `audio.js kitHitKey`·`kitStartKey`의 charId 갈래(`kitStartKey`는 없어짐).
+- 남은 것(아직 `audio.js`가 charId·스킬 순번으로 고름): `kitHitKey`의 오퍼레이터 갈래(丰川祥子 음표, 드론, `aoe`의 스킬별 키 등),
+  `signalFxKey`, `aoeHitKey`, 사건 처리 안의 오퍼레이터별 줄, 표들(`FUNNEL_HIT_KEYS`, `TALENT_ATTACK_KEYS` 등) — 나머지 줄의 일.
+- 재발 방지: 원인 제거 — 옮긴 사건은 키트가 키를 싣고 `audio.js kitKeys` 하나가 읽음(`test/local-patch-diy.test.js` 「望 S3 天下劫
+  (ammo)」가 실제 바둑돌 사건의 `k`를 봄).
 
 ## 재능·소환물 능력 소리 (2026-10-11, 클라 신호 규칙 + EN 클라 버프 템플릿; 관리자 결정 「공식이랑 동일하게」)
 - 공식: 재능도 자기 능력이다 — 신호 `<charId>.T.<n>`(`UnitMode.GenerateSignalId`), START = 능력 시작(`AbilityStandard.OnCastStart`),

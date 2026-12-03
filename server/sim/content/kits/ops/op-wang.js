@@ -4,7 +4,7 @@
 // ../README.md ("How to add an operator (自选)"); `chess` = the composed 自选 record (shared/diy.js diyRecordOf). Her 棋子
 // get their kit here: the placed pieces in a talent install (battle._setupUnit, as upstream's), every spawned stone and
 // 跟子 through spawnToken `kit` (content/index.js resolves no token kit for it).
-// fx kinds the client draws / sounds from (render/fxgame.js stoneFx, audio.js kitHitKey): 'zone' { token, skill 1|2|3,
+// fx kinds the client draws / sounds from (render/fxgame.js stoneFx, audio.js kitKeys: their `k`): 'zone' { token, skill 1|2|3,
 // axes, line, follower, consumed } (a trigger), 'wangLink' { axes, first }, 'summon', 'wangThrow' { id: her, r, c } (a 跟子
 // thrown at a tile: the cast start, its 'summon' FOLLOWER_PRE_DELAY later).
 //
@@ -96,6 +96,13 @@ const skillGridOf = (def) => (def?.skill?.rangeGrid?.length ? def.skill.rangeGri
 const ANY = Object.freeze({ canHitFly: true });
 
 const STONE_ID = 'token_10064_wang_stone1';
+/**
+ * A stone's sounds as it goes off (sfx.kit keys, audio.js kitKeys): its pop — a placed stone's sktok_wang_<n> ON_ABILITY_START
+ * (a 跟子 sounds the same file through its projectile_chr_wang_stone<n> bank, but for S2: ON_PROJECTILE_BEHAVIOUR_TRIGGER) —
+ * then S2 / S3's impact (S1's impact is its DoT's, every tick: kitHit wang:1, wang_stone1_t[damage_audio]).
+ * @param {number} skill 1 | 2 | 3 @param {boolean} follower
+ */
+const stoneSounds = (skill, follower) => [follower && skill === 2 ? 'wang:2fs' : `wang:${skill}s`, ...(skill === 1 ? [] : [`wang:${skill}`])];
 /** Her summon 棋子 (named as upstream's tests import it). */
 export const STONE = STONE_ID;
 const ORTHO = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // up > right > down > left (row 0 = bottom), field coordinates
@@ -309,7 +316,7 @@ function wang(bb, chess, def) {
     if (battle.unitAt(r, c) === f) battle._occ[r * COLS + c] = null; // occupies no tile
     // local patch: `follower` — its own effect (render/fxgame.js: projectile_chr_wang_stone* wang_passive_01_buff, and the
     // throw's BuildStone / InstantSpawn `_startEffect` on its tile); `src` her, the thrower
-    battle.fx('summon', { x: f.x, y: f.y, id: f.id, follower: true, src: unit.id });
+    battle.fx('summon', { x: f.x, y: f.y, id: f.id, follower: true, src: unit.id, k: 'wang:thrown' }); // its ON_PROJECTILE_BORN
     return f;
   };
   /**
@@ -558,7 +565,7 @@ function wangStone(bb, raw, def) {
         const nAxes = axes.size;
         for (const [dr] of links) axes.add(dr ? 'v' : 'h');
         // link fx (official ON_CUSTOM_TRIGGER wang_stone1_line_up): on activation and on each new link direction
-        if (axes.size > nAxes) battle.fx('wangLink', { x: unit.x, y: unit.y, id: unit.id, axes: [...axes], first: !unit.mem.active, follower: isFollower(unit) });
+        if (axes.size > nAxes) battle.fx('wangLink', { x: unit.x, y: unit.y, id: unit.id, axes: [...axes], first: !unit.mem.active, follower: isFollower(unit), ...(!unit.mem.active ? { k: 'wang:link' } : {}) });
         // 激活 and 料敌机先 stacks are latched (PRTS / namu): once linked a stone stays active, and keeps the longest
         // straight line it has seen (≤ max_trigger_cnt) after a linked stone leaves. It arms (may trigger) only
         // STONE_ARM_FRAMES after the link, on the frame after that (the client's `fixedFrameCnt > finishFrame`; local
@@ -636,7 +643,8 @@ function wangStone(bb, raw, def) {
     // trigger / explosion fx: `skill` 1 | 2 | 3 = the effect of the stone (3 = S3 equipped, x-1 diamond), `axes` the
     // activated link directions (S2 line blast), `follower` = a 跟子; the stone is used up right after (`consumed`)
     battle.fx('zone', { x: unit.x, y: unit.y, id: unit.id, r: wide ? 2.5 : 0.6, dur: 0.6, consumed: true, token: STONE_ID,
-      skill: wide ? 3 : sk === 'skchr_wang_2' ? 2 : 1, axes: [...axes], line: n, target: e.id, follower: isFollower(unit) });
+      skill: wide ? 3 : sk === 'skchr_wang_2' ? 2 : 1, axes: [...axes], line: n, target: e.id, follower: isFollower(unit),
+      k: stoneSounds(wide ? 3 : sk === 'skchr_wang_2' ? 2 : 1, isFollower(unit)) });
     if (wide) {
       for (const v of blastFoes(battle, unit, DIAMOND2)) {
         battle.dealDamage(src, v, { amount: atk * num(bb.atk_scale, 3.2) * mul, type: 'arts', resIgnoreFlat: resFlat, isSkill: true, canDodge: false, tags: ['summon', 'trap'] });

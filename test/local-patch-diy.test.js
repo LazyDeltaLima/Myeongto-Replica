@@ -892,6 +892,15 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
     assert.ok(!w1.skill.active || w1.skill.ammoLeft < 20 || fol >= 8, `ammo spent unless max_spawn_cnt is (nearly) reached (${fol})`);
     assert.ok(some.followersBuilt > 0, `跟子 during S3 (ChargeToken overflow → InstantSpawn, deployments) (${some.followersBuilt})`);
     assert.ok(tagged(some, 'trap') > 0);
+    // (maintainer report 2026-10-07) a stone's sounds ride its events (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」): the
+    // pop — the token ability start, a 跟子's S2 behaviour trigger — then S2 / S3's impact; a 跟子 landing, its projectile birth
+    const fx = some.eventsOf('fx');
+    const pops = fx.filter((x) => x[1] === 'zone' && x[4]?.token);
+    const want = (o) => [o.follower && o.skill === 2 ? 'wang:2fs' : `wang:${o.skill}s`, ...(o.skill === 1 ? [] : [`wang:${o.skill}`])];
+    assert.ok(pops.length > 0, 'stones went off');
+    for (const x of pops) assert.deepEqual(x[4].k, want(x[4]), JSON.stringify(x[4]));
+    const landed = fx.filter((x) => x[1] === 'summon' && x[4]?.follower);
+    assert.ok(landed.length > 0 && landed.every((x) => x[4].k === 'wang:thrown'));
     if (w1.skill.active) {
       const st0 = w1.mem.wang.stock, left = w1.skill.ammoLeft;
       w1.skill.end('stop');

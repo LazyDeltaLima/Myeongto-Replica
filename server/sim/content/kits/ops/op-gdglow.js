@@ -105,7 +105,8 @@ export default {
       st[d.i] = 1;
       const x = t.x, y = t.y;
       d.lock = null; // back to her
-      battle.fx('explode', { x, y, radius: BLAST_RADIUS, id: unit.id, dmgType: 'arts', skill: 'gdglow:blast' });
+      battle.fx('explode', { x, y, radius: BLAST_RADIUS, id: unit.id, dmgType: 'arts', skill: 'gdglow:blast',
+        k: unit.def?.skill?.index === 2 ? 'gdglow:boom3' : 'gdglow:boom12' }); // its boom projectile's STOP (_s3_boom / _s12_boom)
       for (const e of battle.foesInRadius(x, y, BLAST_RADIUS, true)) {
         if (!e.alive) continue;
         battle.dealDamage(unit, e, { amount: unit.s.atk * blastScale, type: 'arts', isSkill: true, tags: ['skill', BLAST_TAG] });

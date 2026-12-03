@@ -50,7 +50,7 @@ export default {
               const r = num(b2.projectile_range), scale = num(b2.atk_scale), ep = num(b2.atk_scale_ep);
               battle.after(hypot(x - unit.x, y - unit.y) / SPIRIT_SPEED, () => {
                 makeZone(battle, unit, {
-                  x, y, radius: r, duration: num(b2.projectile_delay_time), interval: num(b2.interval, 1), skill: 'christ',
+                  x, y, radius: r, duration: num(b2.projectile_delay_time), interval: num(b2.interval, 1), skill: 'christ', k: 'christ:s2reach', // the orb's REACH as it lands
                   onPulse(b) {
                     // SelectorHitBehaviour `_playAudioWhenSelect`: each tick before it looks for targets, enemies or none
                     b.fx('kitHit', { x, y, id: unit.id, k: 'christ:s2tick' });

@@ -85,7 +85,7 @@ export default {
       freePassengers(battle, unit);
       // PRTS: vortex at the cabin's actual stopping position, radius 1.5, can hit air.
       c.tick = 0;
-      battle.fx('tide', { x: c.x, y: c.y, r: VORTEX_RADIUS, dur: /** @type {SkillRuntime} */ (unit.skill).timeLeft, id: unit.id });
+      battle.fx('tide', { x: c.x, y: c.y, r: VORTEX_RADIUS, dur: /** @type {SkillRuntime} */ (unit.skill).timeLeft, id: unit.id, k: 'clemnt:s2tide' });
     };
     /** @param {Battle} battle @param {Unit} unit */
     const startCabin = (battle, unit) => {
@@ -102,7 +102,7 @@ export default {
       const c = unit.mem.clemntCabin = { x: col, y: r, ox: col, oy: r, dr, dc, distance, moved: 0,
         mass: num(b2['attack@max_passenger_mass'], 8), passengers: [], stopped: false, tick: 0 };
       battle.addBuff(unit, { key: CAST, duration: 10, flags: { disarm: true }, tags: ['skill'] });
-      battle.fx('anchor', { x: col + dc * distance, y: r + dr * distance, fromX: col, fromY: r, id: unit.id, dur: distance / SPEED });
+      battle.fx('anchor', { x: col + dc * distance, y: r + dr * distance, fromX: col, fromY: r, id: unit.id, dur: distance / SPEED, k: 'clemnt:s2cab' });
       if (distance <= 1e-9) finishCabin(battle, unit, c);
     };
     /** @param {Battle} battle @param {Unit} unit @param {number} dt */
@@ -171,10 +171,10 @@ export default {
       const atk = unit.s.atk;
       const hits = Math.max(1, Math.floor(num(b3.audio_trigger_cnt, 3)));
       // `n` the shell's hits (public/js/audio.js sounds its fall 0.5 s before each)
-      battle.fx('lock', { x: c, y: r, id: e.id, src: unit.id, dur: SHELL_FIRST, n: hits });
+      battle.fx('lock', { x: c, y: r, id: e.id, src: unit.id, dur: SHELL_FIRST, n: hits, k: 'clemnt:s3reach' }); // its falls: audio.js
       const shells = unit.mem.clemntShells = (unit.mem.clemntShells ?? []).filter((/** @type {Scheduled} */ s) => !s.cancelled && s.due > battle.time);
       for (let n = 0; n < hits; n++) shells.push(battle.after(SHELL_FIRST + n * SHELL_GAP, () => {
-        battle.fx('blast', { x: c, y: r, r: 1.5, id: unit.id });
+        battle.fx('blast', { x: c, y: r, r: 1.5, id: unit.id, k: 'clemnt:s3hit' });
         for (const t of battle.enemies) {
           // the 0.1 collider (CN client projectile_chr_clemnt_s3: a selector on an "x-5" box range)
           if (!canTargetEnemy(unit, t, GROUND) || !bodyInRange(t, keys)) continue;

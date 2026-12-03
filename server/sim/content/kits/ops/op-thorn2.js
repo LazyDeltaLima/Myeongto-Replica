@@ -328,7 +328,7 @@ export default {
             for (const a of ops) {
               // `thrown`: the unit thrown at that operator (skill prefab Token → projectile_chr_thorn2_s3, whose STOP sounds);
               // `duration` the area's time (the stand-in ring), `life` its own (SEA_TOKEN_LIFE)
-              battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: SEA_DELAY + dur, life: SEA_TOKEN_LIFE, thrown: 1 });
+              battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: SEA_DELAY + dur, life: SEA_TOKEN_LIFE, thrown: 1, k: 'thorn2:s3' });
             }
             // the area's line (projectile_chr_thorn2_s3_polygon's Thorn2S3Renderer `_mainEffect` thorn2_skill_03_line, laid as
             // it reaches): through `pts` (the hull; closed from three, `m_isLoop`), for the area's time; one tile draws none
@@ -359,7 +359,7 @@ export default {
             const key = `thorn2:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;
             const z = { x: t.x, y: t.y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur: baseDur + extra, atk: unitAtk(unit), key };
             (unit.mem.zones ??= []).push(z);
-            battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: r0, duration: z.dur, key, reach: 1 });
+            battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: r0, duration: z.dur, key, reach: 1, k: 'thorn2:s2' }); // its landing: projectile_chr_thorn2_s2 REACH
           },
         }),
       }),

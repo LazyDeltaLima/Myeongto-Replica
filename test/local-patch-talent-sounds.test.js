@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey, kitStartKey, signalAttackKey, signalFxKey, talentAttackKeys, talentSwingKeys, tokenModeName } from '../public/js/audio.js';
+import { AudioManager, kitHitKey, kitKeys, signalAttackKey, signalFxKey, talentAttackKeys, talentSwingKeys, tokenModeName } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { loadCharAudio, soundSet, tokenModeSets } from '../tools/assets/skill-mode-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
@@ -85,7 +85,7 @@ describe('the keys of the moments (pure)', () => {
     assert.equal(talentSwingKeys('char_1021_kroos2', undefined), null);
     assert.equal(talentSwingKeys('char_1032_excu2', 'T.1'), null, 'the 受选之人 shot has no swing of its own');
     // kroos2_t_1[critical] (her skill modes' roll) creates no buff with an audio signal
-    assert.equal(kitStartKey('crit', { id: 2, by: 1 }), null);
+    assert.deepEqual(kitKeys('crit', { id: 2, by: 1 }), []);
     assert.equal(kitHitKey('crit', { id: 2, by: 1 }, unitOf), null);
   });
   test('실버애쉬 더 레인프로스트: S2 slash (aoe svash2) → its ability ON; S3 impact → the bird projectile HIT', () => {

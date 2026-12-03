@@ -11,7 +11,7 @@
 // &season=<id> (that season's pieces, shared/seasons.js: one not public yet too; the view and the battle read its files).
 
 import { data } from './data.js';
-import { audio, kitHitKey, kitStartKey, normalAttackSfx } from './audio.js';
+import { audio, kitHitKey, kitKeys, normalAttackSfx } from './audio.js';
 import { loopGain } from './audioOfficial.js';
 import { installResources } from './resources.js';
 import { voiceStore, setVoiceLang } from './voice.js';
@@ -321,7 +321,7 @@ function onEvents(ev, gt) {
         const ex = e[4] && typeof e[4] === 'object' ? e[4] : null;
         const brief = ex ? JSON.stringify(ex).slice(0, 90) : '';
         let tail = '';
-        const keys = [kitStartKey(e[1], ex), kitHitKey(e[1], ex, (id) => audio.units.get(id))].filter(Boolean); // local patch: + the start layer
+        const keys = [...kitKeys(e[1], ex), kitHitKey(e[1], ex, (id) => audio.units.get(id))].filter((k) => typeof k === 'string'); // the event's own keys, then the old mapping
         for (const hk of keys) { const url = manifest?.audio?.sfx?.kit?.[hk]; tail += typeof url === 'string' ? ` · 키트 소리 ${hk}` : ` · ⚠ 키트 소리 매핑 없음 (sfx.kit.${hk})`; }
         log('fx', keys.some((hk) => !manifest?.audio?.sfx?.kit?.[hk]) ? 'miss' : '', `fx ${e[1]} ${brief}${tail}`);
         break;

@@ -78,7 +78,7 @@ export default {
       // (its 'zone' again: the footprint's effect is held the new time — render/fx/kitofficial.js 'zone')
       // (`n` 1 on a new tile: its `_effectSettings` castedTimeThreshold 1 sounds oxi_fire_field_create — audio.js)
       /** @param {number} n */
-      const show = (n) => battle.fx('zone', { x: key % COLS, y: Math.floor(key / COLS), r: 0.5, dur: fieldDuration, id: unit.id, tile: key, ...(n ? { n } : {}) });
+      const show = (n) => battle.fx('zone', { x: key % COLS, y: Math.floor(key / COLS), r: 0.5, dur: fieldDuration, id: unit.id, tile: key, ...(n ? { n } : {}), ...(n === 1 ? { k: 'oxi:field' } : {}) });
       if (f.tiles.has(key)) { f.tiles.set(key, battle.time + fieldDuration); show(0); return; }
       // full: a new tile is refused (`_rejectNewWhenFull`, kept over the maintainer's memory of the oldest one going —
       // maintainer decision 2026-11-01) [ASSUMED·CN: the field read by its name]
@@ -203,7 +203,7 @@ export default {
     /** @param {Battle} battle @param {Unit} unit @param {OxiFire} p @param {number} x @param {number} y */
     const explode = (battle, unit, p, x, y) => {
       const radius = num(b3.range_radius, 1.5), scale = num(b3.heatwave_atk_scale), repeat = num(b3.same_wave_repeat_damage_scale, 1);
-      battle.fx('blast', { x, y, r: radius, id: unit.id, element: 'burn', w: p.wave.id, lane: p.lane });
+      battle.fx('blast', { x, y, r: radius, id: unit.id, element: 'burn', w: p.wave.id, lane: p.lane, k: 'oxi:s3hit' }); // a 簇火 exploding: its projectile's HIT
       // flyers too [ASSUMED·no source: the text names no 地面 (S1's does) and the maintainer remembers so (2026-11-01); the
       // projectile prefab is not read]
       for (const e of battle.foesInRadius(x, y, radius)) {

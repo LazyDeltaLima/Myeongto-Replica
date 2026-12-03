@@ -184,7 +184,7 @@ function glide(battle, unit, lev, gb, chant = 0) {
   // `chant`: how long her glide (the S2 吟唱) lasts. Her model rides the sweep out to (tx, ty) and is back on her tile as the
   // 吟唱 ends — her tile and position stay (备注 "期间模型向前方移动（不改变所在地块及中心坐标）"): render/units.js glide plays
   // it, render/fxgame.js the official glide trail and its end (aglna2_s_2[flying] / [chant_end])
-  battle.fx('dash', { x: x0, y: y0, id: unit.id, tx: x0 + fc * dist, ty: y0 + fr * dist, t: dist / GLIDE_SPEED, chant });
+  battle.fx('dash', { x: x0, y: y0, id: unit.id, tx: x0 + fc * dist, ty: y0 + fr * dist, t: dist / GLIDE_SPEED, chant, k: 'aglna2:s2fly' }); // the sweep's BORN
   if (sweep()) return;
   battle.every(TICK, (b, sched) => { if (sweep()) sched.cancel(); });
 }
@@ -285,7 +285,8 @@ export default {
       flight = { r, c, speed: home ? RETURN_SPEED : MOVE_SPEED, home, next: battle.time + MOVE_CHECK, vx: c - unit.x, vy: r - unit.y };
       // the render's official flight effects (S3Move's aglna2_skill_03_fly_trail_01, [move_eff_l / _r]) while it lasts
       // (`signal`: the way home opens on Skill_3_Restart_Begin — CN client, [ASSUMED] the Comback flight's start clip)
-      if (!was) battle.fx('aglnaFlight', { x: unit.x, y: unit.y, id: unit.id, on: 1, tx: c, ty: r, ...(home ? { signal: 'comeback' } : null) });
+      if (!was) battle.fx('aglnaFlight', { x: unit.x, y: unit.y, id: unit.id, on: 1, tx: c, ty: r, ...(home ? { signal: 'comeback' } : null),
+        k: home ? 'aglna2:restart' : 'aglna2:s3fly' }); // the flight's BORN; home: Skill_3_Restart_Begin [추정·CN: the same projectile]
     }
     /** @param {Battle} battle @param {Unit} unit */
     function stopFlight(battle, unit) {

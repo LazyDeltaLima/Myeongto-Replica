@@ -204,7 +204,7 @@ function fireBomb(battle, unit, b3) {
   // jesca2_s_3[bomb] InterruptCharacterAttack (_resetCD, then _resetAndClearCD): her swing is cut and her attack is ready
   // at once (Ability.ResetCooldown(false): no wait for the first period — confirmed in the official client)
   unit.swing = null; unit.castLeft = 0; unit.atkCd = 0;
-  battle.fx('bombardShell', { x: bomb.tx, y: bomb.ty, id: unit.id, r: bomb.radius, t: hypot(bomb.tx - bomb.x, bomb.ty - bomb.y) / BOMB_SPEED, signal: 'extraBomb', attackTurn: 1 });
+  battle.fx('bombardShell', { x: bomb.tx, y: bomb.ty, id: unit.id, r: bomb.radius, t: hypot(bomb.tx - bomb.x, bomb.ty - bomb.y) / BOMB_SPEED, signal: 'extraBomb', attackTurn: 1, k: 'jesca2:s3shell' });
 }
 
 /** Move the shells one tick; a shell touching an enemy or reaching its end point explodes. @param {Battle} battle @param {Unit} unit @param {number} dt */
@@ -229,7 +229,7 @@ function flyShells(battle, unit, dt) {
 /** @typedef {{ x: number, y: number, tx: number, ty: number, atk: number, scale: number, radius: number, stun: number }} Jesca2Shell S3's shell in flight (fireBomb) */
 /** @param {Battle} battle @param {Unit} unit @param {Jesca2Shell} s */
 function explode(battle, unit, s) {
-  battle.fx('bombard', { x: s.x, y: s.y, id: unit.id, r: s.radius });
+  battle.fx('bombard', { x: s.x, y: s.y, id: unit.id, r: s.radius, k: 'jesca2:s3bomb' }); // the shell's STOP
   for (const e of battle.foesInRadius(s.x, s.y, s.radius)) {
     if (!e.alive) continue;
     // the projectile's buffs first (the stun), then its damage — a dodged one keeps the stun

@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey, signalFxKey } from '../public/js/audio.js';
+import { AudioManager, kitHitKey, kitKeys, signalFxKey } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { skillModes, loadCharModes, loadCharAudio, tokenSkillModes, soundSet } from '../tools/assets/skill-mode-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
@@ -74,7 +74,7 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
     assert.equal(kitHitKey('aoe', { id: 4, skill: 'ironmn:crab' }, of), 'ironmn:pile3hit');
     assert.equal(signalFxKey('mantraGate', { id: 3 }, of), 'mantra:t2');
     assert.equal(signalFxKey('mantraArc', { id: 3, target: 20 }, of), 'mantra:s3');
-    assert.equal(kitHitKey('kitHit', { id: 3, k: 'mantra:s2el' }, of), 'mantra:s2el');
+    assert.deepEqual(kitKeys('kitHit', { id: 3, k: 'mantra:s2el' }), ['mantra:s2el']);
   });
 
   test('the audio manager plays them', { skip: NO_DATA }, () => {
@@ -513,7 +513,7 @@ describe('선발 黍 / 老鲤 / 黑键: buff, custom-trigger and charge sounds (
     units[3] = { def: EBNHLZ, skillOn: true, skillIndex: 1 };
     assert.equal(signalFxKey('mysticStore', { id: 3, n: 1 }, of), 'ebnhlz:charge', 'S2 (instant) keeps the Default mode');
     assert.equal(signalFxKey('mysticStore', { id: 4, n: 1 }, of), 'veen:store');
-    assert.equal(kitHitKey('kitHit', { id: 1, k: 'shu:mark' }, of), 'shu:mark');
+    assert.deepEqual(kitKeys('kitHit', { id: 1, k: 'shu:mark' }), ['shu:mark']);
   });
 
   test('the audio manager: 黑键 entering the field sounds his passive buff beside the deploy sound', { skip: NO_DATA }, () => {
@@ -606,8 +606,7 @@ describe('선발 涤火杰西卡 / 鸿雪: S3 shell, the turn to a 机动盾牌,
   test('the fx events they follow (pure)', () => {
     const units = { 1: { def: JESCA }, 2: { def: 'char_4193_lemuen' }, 3: { def: 'char_102_texas' } };
     const of = (id) => units[id];
-    assert.equal(kitHitKey('bombard', { id: 1 }, of), 'jesca2:s3bomb');
-    assert.equal(kitHitKey('bombard', { id: 2 }, of), 'lemuen:shell');
+    // the shell's STOP rides the kit's 'bombard' (`k` jesca2:s3bomb — the battle below hears it)
     assert.equal(signalFxKey('buff', { id: 1, kind: 'turn' }, of), 'jesca2:turn');
     assert.equal(signalFxKey('buff', { id: 3, kind: 'turn' }, of), null);
   });

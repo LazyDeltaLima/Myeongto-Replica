@@ -118,7 +118,7 @@ function lemuen(bb, chess, def) {
   };
   /** @param {Battle} battle @param {Unit} unit @param {number} atk @param {number} x @param {number} y */
   const blast = (battle, unit, atk, x, y) => {
-    battle.fx('bombard', { x, y, id: unit.id, r: d2 });
+    battle.fx('bombard', { x, y, id: unit.id, r: d2, k: 'lemuen:shell' });
     for (const e of battle.foesInColliderRadius(x, y, d2)) {
       if (e.s.flags.untargetable) continue;
       const d = bodyDist(e, x, y);
@@ -138,7 +138,7 @@ function lemuen(bb, chess, def) {
       // the random offset is drawn in her facing frame (the square turns onto itself): a turned board plays alike
       const [oy, ox] = rotateOffset(battle.rng.range(-spread, spread), battle.rng.range(-spread, spread), unit.dir);
       const x = L.x + ox, y = L.y + oy;
-      battle.fx('bombardShell', { x, y, id: unit.id, r: d2, t: LEMUEN_SHELL_FLIGHT, i });
+      battle.fx('bombardShell', { x, y, id: unit.id, r: d2, t: LEMUEN_SHELL_FLIGHT, i, ...(i === 0 ? { k: 'lemuen:s3end' } : {}) }); // the bombardment's start
       battle.after(LEMUEN_SHELL_FLIGHT, () => blast(battle, unit, atk, x, y), { owner: unit });
       if (i + 1 < n) battle.after(LEMUEN_SHELL_INTERVAL, () => fire(i + 1), { owner: unit });
     };
@@ -193,7 +193,7 @@ function lemuen(bb, chess, def) {
         const e = A.e;
         if (A.t + 1e-9 < aimS.dur && !(unit.s.atk * scale > e.hp + e.s.def)) return;
         endAim(battle, unit);
-        battle.fx('crit', { x: e.x, y: e.y, id: e.id, src: unit.id });
+        battle.fx('crit', { x: e.x, y: e.y, id: e.id, src: unit.id, k: 'lemuen:s2hit' }); // its Aim's projectile_chr_lemuen_s2 HIT
         battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', canDodge: false, isSkill: true, tags: ['skill', 'snipe'] });
         if (skill.active && skill.ammoLeft <= 0) skill.end('ammo');
       },
@@ -227,7 +227,7 @@ function lemuen(bb, chess, def) {
           if (!e) { m.lemAcc = aim; return; }   // nothing to lock: wait, the next lock ready the moment an enemy comes
           m.lemAcc -= aim;
           m.lemLocks.push({ e, x: e.x, y: e.y });
-          battle.fx('lock', { x: e.x, y: e.y, id: e.id, src: unit.id, hold: 1 });
+          battle.fx('lock', { x: e.x, y: e.y, id: e.id, src: unit.id, hold: 1, k: 'lemuen:mark' });
           skill.ammoLeft--;
           battle.emit('ammoUsed', { unit, left: skill.ammoLeft, skill });
           if (skill.active && skill.ammoLeft <= 0) skill.end('ammo');

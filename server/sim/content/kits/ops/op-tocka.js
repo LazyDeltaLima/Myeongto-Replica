@@ -131,7 +131,9 @@ function mark(battle, src, t2) {
  * @param {Battle} battle @param {Unit} src @param {Unit} a @param {number} k
  */
 function putFx(battle, src, a, k, shot = false) {
-  battle.fx('tockaFx', { x: a.x, y: a.y, id: a.id, src: src.id, s: k, ...(shot ? { shot: 1 } : {}) });
+  battle.fx('tockaFx', { x: a.x, y: a.y, id: a.id, src: src.id, s: k, ...(shot ? { shot: 1 } : {}),
+    // its sound: S3's tocka_s3[trigger] audioSignal tocka_s3_trigger_start_audio, S2's projectile_chr_tocka_s2 HIT
+    ...(k === 3 ? { k: 'tocka:s3trigger' } : k === 2 && shot ? { k: 'tocka:s2hit' } : {}) });
 }
 
 /**

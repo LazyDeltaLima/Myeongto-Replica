@@ -391,7 +391,22 @@ export function statusSoundKey(key, sourceDef = null) {
 /** 丰川祥子's note kinds whose birth has a BORN bank of its own (kitHitKey 'oblvnsNote', sfx.kit `oblvns:<kind>Born`). */
 const NOTE_BORN = new Set(['talent', 'piano', 'organ', 's3', 's3m']);
 /**
- * local patch: the `sfx.kit` key of a kit's skill hit (tools/assets/kit-sfx.mjs) for a battle.fx event, or null.
+ * docs/rules/audio.md 「키트가 사건에 싣는 소리 키」 (maintainer decision 2026-12-02, one source per fact): the `sfx.kit` keys
+ * (tools/assets/kit-sfx.mjs) a battle.fx event carries itself — its `k`, one key or a list of them in the order they sound
+ * (a skill's going-off sound before its impact). Which moment of which skill an event is, the kit that sends it knows;
+ * the client only plays what it names. 2026-11-28: W's D12 sounds its HIT on each enemy it hits (`n`, the more of them:
+ * the kitHit loop) — none when its target fell alone.
+ * @param {string} fx @param {FxExtra} ex
+ * @returns {string[]}
+ */
+export function kitKeys(fx, ex) {
+  const k = ex && typeof ex === 'object' ? ex.k : null;
+  if (typeof k === 'string') return fx === 'kitHit' && k === 'cqbw:bombHit' && ex?.n === 0 ? [] : [k];
+  return Array.isArray(k) ? k.filter((x) => typeof x === 'string') : [];
+}
+/**
+ * local patch: the `sfx.kit` key of a skill hit for a battle.fx event that does not carry its own (kitKeys), or null —
+ * the events not moved to the kits yet.
  * @param {string} fx the fx kind (b.ev ['fx', kind, x, y, extra])
  * @param {any} ex its extra (any: data read field by field)
  * @param {(id: any) => ({ def?: string, skillIndex?: number|null, over?: boolean }|undefined)} unitOf the tracked unit of an id (any: read field by field)
@@ -400,65 +415,12 @@ export function kitHitKey(fx, ex, unitOf) {
   if (!ex || typeof ex !== 'object') return null;
   const def = (/** @type {unknown} */ id) => unitOf(id)?.def || '';
   switch (fx) {
-    // 2026-11-28: W's D12 sounds its HIT on each enemy it hits (`n`, the more of them below) — none when its target fell alone
-    case 'kitHit': return typeof ex.k !== 'string' || (ex.k === 'cqbw:bombHit' && ex.n === 0) ? null : ex.k;
-    // local patch (maintainer report 2026-10-07): S1's impact is its DoT's (kitHit wang:1, every tick — client
-    // wang_stone1_t[damage_audio]); the pop itself sounds through kitStartKey
-    case 'zone': return ex.token === 'token_10064_wang_stone1' && [2, 3].includes(ex.skill) ? `wang:${ex.skill}`
-      // 2026-10-29: 引星棘刺 S3's alchemy unit thrown at an operator (its projectile_chr_thorn2_s3 stopping there)
-      : ex.thrown && def(ex.id) === 'char_1039_thorn2' ? 'thorn2:s3'
-      // 2026-11-04: 引星棘刺 S2's alchemy unit landing (projectile_chr_thorn2_s2 REACH), not the zone's per-second updates
-      : ex.reach && def(ex.id) === 'char_1039_thorn2' ? 'thorn2:s2'
-      // 2026-11-01: 塔露拉's footprint on a newly leased tile (castedTimeThreshold 1: not a re-lease) [추정·CN: whether a
-      // re-lease counts as another cast — TimedTileLeaseAbility is CN-only]
-      : ex.n === 1 && def(ex.id) === 'char_4247_oxi' ? 'oxi:field'
-      // 2026-11-07: 克里斯汀 S2's orb landing (the kit sends this as it lands; its REACH)
-      : ex.skill === 'christ' && def(ex.id) === 'char_4198_christ' ? 'christ:s2reach' : null;
-    case 'wangLink': return ex.first ? 'wang:link' : null;
-    case 'swordStorm': return ex.id != null && def(ex.id) === 'char_1050_chen3' ? 'chen3:s2' : null;
-    // local patch (maintainer report 2026-10-07): 蕾缪安 S3 — the bombardment's start (first shell), each landing, the lock
-    // mark (S2's aim lock sends the same fx: only while her S3 is equipped)
-    case 'bombardShell': return def(ex.id) === 'char_1035_wisdel' ? 'wisdel:s2' : def(ex.id) === 'char_1034_jesca2' ? 'jesca2:s3shell' : def(ex.id) === 'char_4193_lemuen' && ex.i === 0 ? 'lemuen:s3end'
-      : emppnt(unitOf(ex.id)) ? 'emppnt:aim' : null;
-    // 2026-11-04: 涤火杰西卡 S3's shell exploding (its projectile's STOP)
-    case 'bombard': return def(ex.id) === 'char_4193_lemuen' ? 'lemuen:shell' : def(ex.id) === 'char_1034_jesca2' ? 'jesca2:s3bomb' : null;
-    // 2026-11-01: 蕾缪安 S2's aimed shot (its Aim ability's projectile_chr_lemuen_s2 HIT; the ON: signalFxKey)
-    case 'crit': { const u = unitOf(ex.src); return u?.def === 'char_4193_lemuen' && u.skillIndex === 1 ? 'lemuen:s2hit' : null; }
-    case 'lock': { const u = unitOf(ex.src); return u?.def === 'char_4193_lemuen' && u.skillIndex === 2 ? 'lemuen:mark'
-      : u?.def === 'char_4231_clemnt' ? 'clemnt:s3reach' : null; } // 2026-10-29: 克莱门莎 S3's shell reaching the marked enemy
-    // 2026-10-29: 克莱门莎 S2 — the carriage fired, the vortex fired where it stops; S3 — each shell's impact (its audio behaviour)
-    case 'anchor': return def(ex.id) === 'char_4231_clemnt' ? 'clemnt:s2cab' : null;
-    case 'tide': return def(ex.id) === 'char_4231_clemnt' ? 'clemnt:s2tide' : null;
-    // 2026-11-01: 塔露拉 S3 — a 簇火 exploding (its projectile's HIT; the blast names its wave `w`, S2's retaliation does not)
-    case 'blast': return def(ex.id) === 'char_4231_clemnt' ? 'clemnt:s3hit' : ex.w != null && def(ex.id) === 'char_4247_oxi' ? 'oxi:s3hit' : null;
-    // 2026-11-17: 焰影苇草 S3 — a 灼痕 enemy's death spreads (reed2_t_1[skill_3_diffuse]: its projectile_chr_reed2_aoe_effect
-    // reaching the killed enemy's foot at once; the sim's burst there names her `id`)
-    case 'scorchBurst': return def(ex.id) === 'char_1020_reed2' ? 'reed2:s3boom' : null;
-    // 2026-11-01: 冻河 — S3's triggered effect put on an ally (tocka_s3[trigger], audioSignal tocka_s3_trigger_start_audio), S2's
-    // projectile reaching its ally (projectile_chr_tocka_s2 HIT)
-    case 'tockaFx': return def(ex.src) !== 'char_4244_tocka' ? null : ex.s === 3 ? 'tocka:s3trigger' : ex.s === 2 && ex.shot ? 'tocka:s2hit' : null;
-    // 2026-11-29: 澄闪 T1 信标的愤怒's blast — its boom projectile's STOP (…_s12_boom for S1 / S2, …_s3_boom for S3)
-    case 'explode': return ex.skill === 'gdglow:blast' && def(ex.id) === 'char_377_gdglow' ? (unitOf(ex.id)?.skillIndex === 2 ? 'gdglow:boom3' : 'gdglow:boom12')
-      : def(ex.by) === 'char_1035_wisdel' ? 'wisdel:bomb'
-      // 2026-11-07: 가상적: 관's and 현's shot arriving (projectile_enemy_acduml / _acdumm REACH, its burst)
-      : ex.kind === 'acdumlHit' ? 'acduml:reach' : ex.kind === 'acdummHit' ? 'acdumm:reach' : null;
+    // 2026-10-22: 帝国炮火先兆者's aim (a shell fired at a spot)
+    case 'bombardShell': return emppnt(unitOf(ex.id)) ? 'emppnt:aim' : null;
+    // 2026-11-07: 가상적: 관's and 현's shot arriving (projectile_enemy_acduml / _acdumm REACH, its burst)
+    case 'explode': return ex.kind === 'acdumlHit' ? 'acduml:reach' : ex.kind === 'acdummHit' ? 'acdumm:reach' : null;
     // 2026-11-07: their strike: 관's phase 2 START (attack.0.1 / .2, one file), 현's ON (.attack.0.1 / .2, one file); 관's phase 1 has no bank for it
     case 'beam': return ex.kind === 'acdumlStrike' && def(ex.from) === 'enemy_9021_acduml_2' ? 'acduml:strike2' : ex.kind === 'acdummStrike' ? 'acdumm:strike' : null;
-    case 'burst': return def(ex.id) === 'token_10035_wisdel_wward' ? 'wisdel:token' : null;
-    // 2026-11-01 (the linking sheet, tools/local-extract/link_sheet.py): 赤刃明霄陈 T2's held dodge gained (chen3_t2[evade]
-    // ON_BUFF_ENABLE — Buff.OnEnable runs it as the buff is enabled) [추정·엔진: not again on a re-enable after a stun or
-    // silence — the kit does not disable the buff]
-    case 'evadeReady': return def(ex.id) === 'char_1050_chen3' ? 'chen3:t2evade' : null;
-    // 凯尔希·思衡托 S3: the transport's start (StartTransporting START), her flight reaching the anchor (its REACH)
-    case 'kalts2Takeoff': return def(ex.id) === 'char_1052_kalts2' ? 'kalts2:s3start' : null;
-    case 'teleport': return def(ex.id) === 'char_1052_kalts2' ? 'kalts2:s3reach' : null;
-    // 本能的召唤's attract projectile reaching the enemy it lures
-    case 'lure': return def(ex.src) === 'token_10054_phatm2_encdool' ? 'phatm2:lurehit' : null;
-    // 予愿安洁莉娜 (CN client): S2's sweep fired (its BORN), S3's flight body (BORN) — the way home opens on her
-    // Skill_3_Restart_Begin instead (RestoreAbility; AudioWhenPlayAnimation aglna2_restart) [추정·CN: the way home is the
-    // same projectile, not a new one]
-    case 'dash': return def(ex.id) === 'char_1015_aglna2' ? 'aglna2:s2fly' : null;
-    case 'aglnaFlight': return ex.on !== 1 || def(ex.id) !== 'char_1015_aglna2' ? null : ex.signal === 'comeback' ? 'aglna2:restart' : 'aglna2:s3fly';
     // 2026-11-28: a note's birth sounds its projectile's BORN where it has one — S3's organ notes (_s3_mag) and a 持续攻击 note
     // (`b`: _talent, _s2_t, _s2_slow_t, _s3_phy); an attack's own note's BORN is its attack cue (S3's _s3_phy), or it has none
     case 'oblvnsNote': return typeof ex.m !== 'string' ? null : ex.e === 'hit' ? `oblvns:${ex.m}`
@@ -529,27 +491,6 @@ export function kitHitKey(fx, ex, unitOf) {
     case 'parry': return ex.whole === 0 ? null : 'block';
     default: return null;
   }
-}
-/**
- * local patch (maintainer report 2026-10-07): the sound a kit plays as its skill goes off, before / beside its impact
- * (kitHitKey) — 望's stone pop: a placed stone's sktok_wang_<n> ON_ABILITY_START (p_atk_stwctp_d / _h / _s); a 跟子 (a
- * projectile of hers) sounds the same file through its projectile_chr_wang_stone<n> bank, but for S2
- * (ON_PROJECTILE_BEHAVIOUR_TRIGGER, p_atk_stwctps_h). A 跟子 landing (summon fx `follower`): ON_PROJECTILE_BORN.
- * 2026-11-01: 魂灵之影's strike — its skill's RangedAttack ON (the shot; its HIT is kitHitKey's 'wisdel:token'); 凯尔希·思衡托's
- * S3 landing — the respawn's RespawnBorn buff (beside the flight's REACH); 本能的召唤's attract ability on each enemy it lures.
- * @param {(id: any) => ({ def?: string }|undefined)} [unitOf] the tracked unit of an id (any: read field by field)
- * @returns {string|null} sfx.kit key
- * @param {string} fx @param {FxExtra} ex @param {UnitOf} [unitOf]
- */
-export function kitStartKey(fx, ex, unitOf = () => undefined) {
-  if (!ex || typeof ex !== 'object') return null;
-  if (fx === 'zone' && ex.token === 'token_10064_wang_stone1' && [1, 2, 3].includes(ex.skill)) return ex.follower && ex.skill === 2 ? 'wang:2fs' : `wang:${ex.skill}s`;
-  if (fx === 'summon' && ex.follower) return 'wang:thrown';
-  const def = (/** @type {unknown} */ id) => unitOf(id)?.def || '';
-  if (fx === 'burst' && def(ex.id) === 'token_10035_wisdel_wward') return 'wisdel:tokenon';
-  if (fx === 'teleport' && def(ex.id) === 'char_1052_kalts2') return 'kalts2:respawn';
-  if (fx === 'lure' && def(ex.src) === 'token_10054_phatm2_encdool') return 'phatm2:lure';
-  return null;
 }
 /**
  * 2026-12-02, docs/rules/audio.md 「공격 소리 신호」: whether swing `sw`'s set sounds its ability's HIT as it shoots (a cue `h`,
@@ -889,7 +830,7 @@ export function snowRefreshed(u, cells) {
 const IMPACT_WINDOW_MS = 2500;
 /**
  * 2026-10-10, docs/rules/audio.md 「공격 소리 신호」: the operators whose kit damage already sounds through
- * sfx.kit (kitHitKey / kitStartKey, tools/assets/kit-sfx.mjs) — their 'dmg' without an attack gets no skill impact cue too.
+ * sfx.kit (kitKeys / kitHitKey, tools/assets/kit-sfx.mjs) — their 'dmg' without an attack gets no skill impact cue too.
  */
 const KIT_SOUND_DEF = /^(char_\d+_(wang|chen3|wisdel|oblvns|whitw2|lemuen|ghost2)|token_\d+_(wang|wisdel|oblvns|whitw2|lemuen|ghost2)\w*)$/;
 /**
@@ -3014,7 +2955,7 @@ export class AudioManager {
           const prep = this._prepDeployAt?.get(u.def);
           if (prep != null && now - prep < PREP_DEPLOY_OVERLAP_MS) continue;
           // local patch (maintainer report 2026-10-07): 望's 跟子 is a projectile of hers (PRTS) — it lands with
-          // ON_PROJECTILE_BORN (kitStartKey 'wang:thrown', its summon fx `follower` in the same tick), not as a stone's birth
+          // ON_PROJECTILE_BORN (its summon fx `follower` carries 'wang:thrown', in the same tick), not as a stone's birth
           if (ev.some((x) => Array.isArray(x) && x[0] === 'fx' && x[1] === 'summon' && x[4]?.follower && x[4].id === e[1])) continue;
           if (mlyssBack) continue;
           this.playDeploySfx(u, e[1]);
@@ -3063,7 +3004,8 @@ export class AudioManager {
           const ds = e[4]?.id != null ? dollSwitchSfx(this.units.get(e[4].id)?.def, e[1]) : null;
           if (ds) this._dollSwitch(e[4].id, ds);
           // local patch: a kit's skill hit — its official hit sound (sfx.kit, tools/assets/kit-sfx.mjs), one at a time per key
-          // local patch (maintainer report 2026-10-07): the skill's going-off sound first (kitStartKey), then its impact
+          // local patch (maintainer report 2026-10-07): the skill's going-off sound first, then its impact (kitKeys: the event's own
+          // keys in order; kitHitKey / signalFxKey: the events not moved to the kits yet)
           const unitOf = (/** @type {unknown} */ id) => this.units.get(id);
           // 2026-11-04: 遥's ShieldOnly child (nothing to attack or heal: the attack is the bubble) — its START in the running mode
           if (e[1] === 'shield' && e[4]?.only != null) {
@@ -3087,7 +3029,7 @@ export class AudioManager {
             if (tu && (tmode === 'Melee' || tmode === 'Range')) { tu.tmode = tmode; tu.tby = e[1] === 'copy' ? e[4].by ?? null : from.tby; tu.sw = null; tu.vm = null; }
             if (tu && e[1] === 'split') tu.split = true; // 2026-11-03: a split copy (mlyssS3Range)
           }
-          for (const hk of [kitStartKey(e[1], e[4], unitOf), kitHitKey(e[1], e[4], unitOf), signalFxKey(e[1], e[4], unitOf)]) {
+          for (const hk of [...kitKeys(e[1], e[4]), kitHitKey(e[1], e[4], unitOf), signalFxKey(e[1], e[4], unitOf)]) {
             this._kitSound(hk, KIT_SOUND_DELAY[/** @type {string} */ (hk)] ?? null);
             // 2026-11-29: 澄闪's drones — their TriggerAudioSignalBehaviour too (`_preDelay` 0.6 s after each hit, as 耶拉's)
             if (typeof hk === 'string' && /^gdglow:s[123]$/.test(hk)) this._kitSound(`${hk}end`, 0.6);
@@ -3160,8 +3102,8 @@ export class AudioManager {
           // 2026-10-22: a kitHit for `n` units at once (圣聆初雪 S2's tick) — one per unit, at most the bank's own limit
           // (布丽吉德's `n` is which of the cut's three prefabs, not a count)
           if (e[1] === 'kitHit' && Number(e[4]?.n) > 1 && e[4].k !== 'brigid:cut') {
-            const hk = kitHitKey(e[1], e[4], unitOf);
-            const max = this.getManifest()?.audio?.sfx?.kitLimit?.[hk]?.max ?? 2;
+            const hk = kitKeys(e[1], e[4])[0] ?? null;
+            const max = this.getManifest()?.audio?.sfx?.kitLimit?.[/** @type {string} */ (hk)]?.max ?? 2;
             for (let i = 1; i < Math.min(Number(e[4].n), max); i++) this._kitSound(hk);
           }
           // a summon used up by its own effect (香槟炸弹 exploding: `consumed`): its impact sound now, no death sound

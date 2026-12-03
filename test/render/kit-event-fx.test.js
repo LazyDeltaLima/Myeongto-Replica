@@ -193,7 +193,7 @@ test("위셔델: the shade's strike is sktok_wisdel_wward's, and the shade's eve
   assert.deepEqual(strike.play.map((p) => [p.n, p.bundle]), [['token_wisdel_attack_01_start', 'wisdel_token'], ['token_wisdel_attack_01_line', 'wisdel_token'], ['token_wisdel_attack_01_hit', 'wisdel_token']]);
   assert.deepEqual([strike.play[1].fly, strike.play[1].from, strike.play[1].to, strike.play[2].after], [15, 'id', 'target', 'fly'], 'projectile_chr_wisdel_token `_speed` 15');
   const kit = readFileSync(path.join(KITS, 'ops/op-wisdel.js'), 'utf8');
-  assert.match(kit, /battle\.fx\('burst', \{[^}]*src: owner\.id, target: t\.id \}\)/);
+  assert.match(kit, /battle\.fx\('burst', \{[^}]*src: owner\.id, target: t\.id, k: \[[^\]]*\] \}\)/);
   assert.match(kit, /battle\.fx\('summon', \{[^}]*src: unit\.id \}\)/);
 
 });
@@ -766,7 +766,7 @@ test('引星棘刺 S3 (2026-11-19): the area\'s line (Thorn2S3Renderer thorn2_sk
   assert.match(GAME, /l\.inst\.setPath\?\.\(ps\);\s*zoneEnd\(l, until, true\);/);
   // zoneFx: a zone's `life` (the thrown projectile's own time) ends its reach effects before the area's `duration`
   assert.match(GAME, /const life = Number\(o\.life\) > 0 \? Number\(o\.life\) : dur;\s*const until = clockS \+ \(life > 0 \? life : 3\);/);
-  assert.match(readFileSync(path.join(KITS, 'ops/op-thorn2.js'), 'utf8'), /battle\.fx\('zone', \{ x: a\.x, y: a\.y, id: unit\.id, r: RING1, duration: SEA_DELAY \+ dur, life: SEA_TOKEN_LIFE, thrown: 1 \}\);/);
+  assert.match(readFileSync(path.join(KITS, 'ops/op-thorn2.js'), 'utf8'), /battle\.fx\('zone', \{ x: a\.x, y: a\.y, id: unit\.id, r: RING1, duration: SEA_DELAY \+ dur, life: SEA_TOKEN_LIFE, thrown: 1, k: 'thorn2:s3' \}\);/);
 });
 
 test('歌蕾蒂娅 S3: glady_s3[effect]\'s glady_skill_03_buff on the target the kit binds (`tgt`), for the skill', { skip: !LOCAL_ROWS && 'the key\'s row is a client-only row' }, () => {

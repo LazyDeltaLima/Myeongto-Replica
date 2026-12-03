@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey, kitStartKey, statusSoundKey } from '../public/js/audio.js';
+import { AudioManager, kitHitKey, kitKeys, statusSoundKey } from '../public/js/audio.js';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 import { skillStartSounds, skillStartIsFallback } from '../tools/assets/skill-sfx.mjs';
@@ -61,24 +61,14 @@ describe('선발 sound banks wired from the linking sheet', () => {
     assert.equal(file(manifest.audio.sfx.units.char_1015_aglna2.skills[2]), 'p_skill_arstrnstf_s.mp3');
   });
 
-  test('kit keys by fx: the right operator only', () => {
-    const defs = { 1: 'char_1050_chen3', 2: 'char_1052_kalts2', 3: 'char_1015_aglna2', 4: 'token_10054_phatm2_encdool', 5: 'token_10035_wisdel_wward', 6: 'char_1012_skadi2' };
+  test('kit keys: the events carry their own (the kits send `k`); the buffs\' by holder', () => {
+    // 赤刃明霄陈 T2, 凯尔希·思衡托 S3, 本能的召唤, 魂灵之影, 予愿安洁莉娜: their events name their keys (docs/rules/audio.md
+    // 「키트가 사건에 싣는 소리 키」) — nothing maps them by operator any more
+    const defs = { 1: 'char_1050_chen3', 2: 'char_1052_kalts2', 3: 'char_1015_aglna2', 4: 'token_10054_phatm2_encdool', 5: 'token_10035_wisdel_wward' };
     const unitOf = (id) => (defs[id] ? { def: defs[id] } : undefined);
-    assert.equal(kitHitKey('evadeReady', { id: 1 }, unitOf), 'chen3:t2evade');
-    assert.equal(kitHitKey('evadeReady', { id: 6 }, unitOf), null);
-    assert.equal(kitHitKey('kalts2Takeoff', { id: 2 }, unitOf), 'kalts2:s3start');
-    assert.equal(kitHitKey('teleport', { id: 2 }, unitOf), 'kalts2:s3reach');
-    assert.equal(kitStartKey('teleport', { id: 2 }, unitOf), 'kalts2:respawn');
-    assert.equal(kitHitKey('teleport', { id: 6 }, unitOf), null);
-    assert.equal(kitHitKey('lure', { id: 9, src: 4 }, unitOf), 'phatm2:lurehit');
-    assert.equal(kitStartKey('lure', { id: 9, src: 4 }, unitOf), 'phatm2:lure');
-    assert.equal(kitHitKey('burst', { id: 5 }, unitOf), 'wisdel:token');
-    assert.equal(kitStartKey('burst', { id: 5 }, unitOf), 'wisdel:tokenon');
-    assert.equal(kitHitKey('dash', { id: 3, chant: 2.5 }, unitOf), 'aglna2:s2fly');
-    assert.equal(kitHitKey('aglnaFlight', { id: 3, on: 1 }, unitOf), 'aglna2:s3fly');
-    assert.equal(kitHitKey('aglnaFlight', { id: 3, on: 1, signal: 'comeback' }, unitOf), 'aglna2:restart');
-    assert.equal(kitHitKey('aglnaFlight', { id: 3, on: 0 }, unitOf), null);
-    assert.equal(kitStartKey('burst', { id: 5 }), null, 'without unitOf');
+    for (const [fx, ex] of [['evadeReady', { id: 1 }], ['kalts2Takeoff', { id: 2 }], ['teleport', { id: 2 }], ['lure', { id: 9, src: 4 }],
+      ['burst', { id: 5 }], ['dash', { id: 3 }], ['aglnaFlight', { id: 3, on: 1 }]]) assert.equal(kitHitKey(fx, ex, unitOf), null, fx);
+    assert.deepEqual(kitKeys('teleport', { id: 2, k: ['kalts2:respawn', 'kalts2:s3reach'] }), ['kalts2:respawn', 'kalts2:s3reach'], 'in order');
     assert.equal(statusSoundKey('levitate', 'char_1015_aglna2'), 'aglna2:levitate');
     assert.equal(statusSoundKey('groundbind', 'char_1015_aglna2'), 'aglna2:groundbind');
     assert.equal(statusSoundKey('levitate', 'char_1012_skadi2'), null);
@@ -94,7 +84,7 @@ describe('선발 sound banks wired from the linking sheet', () => {
     a.handleBattleEvents([['deploy', 1, 1]]);
     assert.ok(!files(a).includes('b_char_arstrnstf.mp3'), 'a flight\'s landing');
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'dash', 3, 0, { id: 1, tx: 5, ty: 0, t: 0.6, chant: 2.5 }]]);
+    a.handleBattleEvents([['fx', 'dash', 3, 0, { id: 1, tx: 5, ty: 0, t: 0.6, chant: 2.5, k: 'aglna2:s2fly' }]]);
     assert.deepEqual(a.played.map((p) => [p.f, p.delay]), [['p_atk_arstrnstfrls.mp3', null], ['p_atk_arstrnstfbk.mp3', 2.5]]);
     a.played.length = 0;
     a.handleBattleEvents([['status', 2, 'levitate', 1, 1], ['status', 3, 'groundbind', 1, 1], ['status', 2, 'levitate', 0]]);
@@ -108,7 +98,7 @@ describe('선발 sound banks wired from the linking sheet', () => {
   test('AudioManager: 本能的召唤 — a lure sounds its START and projectile HIT; leaving: Boom only on an arrival, boom_start, one boom_hit per enemy (at most the bank\'s 2); every phatm2_s_2[damage] tick', () => {
     const a = manager();
     units(a, [[1, 'char_1042_phatm2'], [4, 'token_10054_phatm2_encdool'], [2, 'enemy_1006_shield', 'enemy']]);
-    a.handleBattleEvents([['fx', 'lure', 3, 0, { id: 2, src: 4, t: 9 }]]);
+    a.handleBattleEvents([['fx', 'lure', 3, 0, { id: 2, src: 4, t: 9, k: ['phatm2:lure', 'phatm2:lurehit'] }]]);
     assert.deepEqual(files(a).sort(), ['p_atk_dmgrctmk.mp3', 'p_atk_dmgrcvtx.mp3']);
     a.played.length = 0;
     a.handleBattleEvents([['fx', 'aoe', 3, 0, { id: 4, radius: 2, skill: 'phatm2:call', n: 3, boom: 1 }]]);
@@ -124,16 +114,16 @@ describe('선발 sound banks wired from the linking sheet', () => {
   test('AudioManager: 赤刃明霄陈\'s held dodge, 魂灵之影\'s shot (ON + HIT), 凯尔希·思衡托\'s transport start and landing', () => {
     const a = manager();
     units(a, [[1, 'char_1050_chen3'], [5, 'token_10035_wisdel_wward'], [7, 'char_1052_kalts2', 'ally', 2], [2, 'enemy_1006_shield', 'enemy']]);
-    a.handleBattleEvents([['fx', 'evadeReady', 3, 0, { id: 1 }]]);
+    a.handleBattleEvents([['fx', 'evadeReady', 3, 0, { id: 1, k: 'chen3:t2evade' }]]);
     assert.deepEqual(files(a), ['p_skill_hljdfswd.mp3']);
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'burst', 3, 0, { id: 5 }]]);
+    a.handleBattleEvents([['fx', 'burst', 3, 0, { id: 5, k: ['wisdel:tokenon', 'wisdel:token'] }]]);
     assert.ok(files(a).includes('p_atk_wichrfystlfr.mp3'), files(a).join());
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'kalts2Takeoff', 3, 0, { id: 7, signal: 'takeoff', t: 1, picks: [] }]]);
+    a.handleBattleEvents([['fx', 'kalts2Takeoff', 3, 0, { id: 7, signal: 'takeoff', t: 1, picks: [], k: 'kalts2:s3start' }]]);
     assert.ok(files(a).includes('p_atk_khlrftcrfls.mp3'), files(a).join());
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'teleport', 3, 0, { id: 7, fromX: 1, fromY: 1 }]]);
+    a.handleBattleEvents([['fx', 'teleport', 3, 0, { id: 7, fromX: 1, fromY: 1, k: ['kalts2:respawn', 'kalts2:s3reach'] }]]);
     assert.deepEqual(files(a).sort(), ['p_imp_khlrftcrfls.mp3', 'p_skill_khlrftcrfd.mp3']);
   });
 });

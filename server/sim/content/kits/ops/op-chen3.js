@@ -2,7 +2,7 @@
 // kit (formerly kits/diy.js, docs/LOCAL-PATCH.md 「선발 오퍼레이터」) on upstream's 自选 framework; it replaces upstream's
 // op-chen3.js (the owner's rule: where the two differ, ours wins). Kit contract: ../README.md ("How to add an operator
 // (自选)"); `chess` = the composed 自选 record (shared/diy.js diyRecordOf), every number from it.
-// fx kinds the client draws / sounds from (render/fxgame.js, audio.js kitHitKey): 'chen3Qi' { x, y, id, dir } (S3 剑气 path),
+// fx kinds the client draws / sounds from (render/fxgame.js, audio.js kitKeys: their `k`): 'chen3Qi' { x, y, id, dir } (S3 剑气 path),
 // 'kitHit' { k: 'chen3:s3' }, 'swordStorm' { id } (S2 slashes), 'teleport'.
 //
 // 赤刃明霄陈 (术战者) — 形意洞照 / 寒暑觉知; S1 赤霄·奔夜, S2 赤霄·绝影-驰, S3 赤霄·天喟
@@ -183,7 +183,7 @@ function chen3(bb, chess, def) {
       }
       if (!gone(target) && left > 0) {
         left--;
-        battle.fx('swordStorm', { x: target.x, y: target.y, id: unit.id, r: 0.6 });
+        battle.fx('swordStorm', { x: target.x, y: target.y, id: unit.id, r: 0.6, k: 'chen3:s2' });
         battle.dealDamage(unit, target, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'chen3S2'] });
         battle.after(S2_INTERVAL, step, { owner: unit });
         return;
@@ -361,7 +361,9 @@ function chen3(bb, chess, def) {
           dodge = true;
           // chen3_t2[evade]'s effect while held (render/fxstatus.js KEY_FX) and the moment's two (render/fx/kitofficial.js)
           battle.addBuff(unit, { key: 'chen3:evade', visible: true });
-          battle.fx('evadeReady', { x: unit.x, y: unit.y, id: unit.id });
+          // its sound: chen3_t2[evade] ON_BUFF_ENABLE, as the buff is enabled [추정·엔진: not again on a re-enable after a stun or
+          // silence — the kit does not disable the buff]
+          battle.fx('evadeReady', { x: unit.x, y: unit.y, id: unit.id, k: 'chen3:t2evade' });
         }, { owner: unit });
       } },
       { install(battle, unit) { // module trait: ASPD while blocking nobody

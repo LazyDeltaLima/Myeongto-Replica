@@ -36,7 +36,7 @@
 // 「初始技力分别为3sp（优先召唤）与0sp」).
 // The skills' aftershock parameters live on their attack overrides (bound when the shot leaves — a bomb that lands after an
 // instant / last-ammo skill ended still carries them).
-// fx kinds the client draws / sounds from (render/fxgame.js, audio.js kitHitKey): 'explode' { by } (好礼's bomb),
+// fx kinds the client draws / sounds from (render/fxgame.js, audio.js kitKeys: their `k`): 'explode' { by } (好礼's bomb),
 // 'bombardShell' { id } (the overload shots), 'burst' { id: the shade } (魂灵之影's strike), 'summon', 'wisdelOverload' { form }
 // (S2's overload begins: her model's overload clips).
 
@@ -108,7 +108,8 @@ function wisdelWard(bb) {
         const t = unit.mem.wisdelTarget;
         unit.mem.wisdelTarget = null;
         if (live(owner) && t && t.alive) {
-          battle.fx('burst', { x: t.x, y: t.y, id: unit.id, src: owner.id, target: t.id }); // src: the effects are in her bundles (kitofficial.js)
+          // src: the effects are in her bundles (kitofficial.js); its sounds: the skill's RangedAttack ON, then its shot's HIT
+          battle.fx('burst', { x: t.x, y: t.y, id: unit.id, src: owner.id, target: t.id, k: ['wisdel:tokenon', 'wisdel:token'] });
           battle.dealDamage(unit, t, { amount: unit.s.atk, type: 'arts', isSkill: true, tags: ['summon'] });
           if (t.alive) {
             battle.applyStatus(t, 'sluggish', { duration: slug, source: unit });
@@ -160,7 +161,7 @@ function wisdel(bb, chess, def) {
     if (!e.alive || !/** @type {BuffRec[]} */ (e.buffs).some((b) => b.key === markKey(unit))) return;
     if (battle.rng() >= p) return;
     battle.removeBuff?.(e, markKey(unit));
-    battle.fx('explode', { x: e.x, y: e.y, r: bombR, by: unit.id }); // `by` = her, for its hit sound (audio.js kitHitKey)
+    battle.fx('explode', { x: e.x, y: e.y, r: bombR, by: unit.id, k: 'wisdel:bomb' });
     for (const v of battle.foesInRadius(e.x, e.y, bombR, true)) {
       battle.dealDamage(unit, v, { amount: unit.s.atk * bombScale, type: 'phys', isSkill: true, tags: ['talent', 'wisdelBomb'] });
       if (v.alive) battle.applyStatus(v, 'stun', { duration: bombStun, source: unit });
@@ -333,7 +334,7 @@ function wisdel(bb, chess, def) {
           if (t) {
             const { x, y } = t;
             battle.after(OL_DELAY, () => {
-              battle.fx('bombardShell', { x, y, id: unit.id, r: WIS_SPLASH, t: 0 });
+              battle.fx('bombardShell', { x, y, id: unit.id, r: WIS_SPLASH, t: 0, k: 'wisdel:s2' });
               blast(battle, unit, t, { x, y, scale: num(bb['attack@atk_scale_ol'], 0.7) });
             });
           }

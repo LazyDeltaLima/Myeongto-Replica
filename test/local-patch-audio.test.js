@@ -228,23 +228,14 @@ describe('normal attacks sound only their Default mode (maintainer report 2026-1
   });
 
   test('蕾缪安 S3: lock mark, bombardment start, each shell landing (maintainer report)', async () => {
-    const { kitHitKey } = await import('../public/js/audio.js');
-    const units = new Map([[1, { def: 'char_4193_lemuen', skillIndex: 2 }], [2, { def: 'char_4193_lemuen', skillIndex: 1 }], [3, { def: 'char_1035_wisdel' }]]);
-    const of = (id) => units.get(id);
-    assert.equal(kitHitKey('lock', { id: 9, src: 1 }, of), 'lemuen:mark');
-    assert.equal(kitHitKey('lock', { id: 9, src: 2 }, of), null, 'S2\'s aim lock is no S3 mark');
-    assert.equal(kitHitKey('bombardShell', { id: 1, i: 0 }, of), 'lemuen:s3end');
-    assert.equal(kitHitKey('bombardShell', { id: 1, i: 3 }, of), null, 'the start sounds once');
-    assert.equal(kitHitKey('bombardShell', { id: 3, i: 0 }, of), 'wisdel:s2');
-    assert.equal(kitHitKey('bombard', { id: 1 }, of), 'lemuen:shell');
-    assert.equal(kitHitKey('bombard', { id: 3 }, of), null);
+    // her kit's events carry these keys (`k`: the S3 lock, the first shell, each landing — op-lemuen.js)
     for (const k of ['lemuen:mark', 'lemuen:s3end', 'lemuen:shell']) assert.match(manifest.audio.sfx.kit?.[k] || '', /\/p_(imp|atk)\/p_(imp|atk)_lmwlcrstr/, k);
     assert.equal(manifest.audio.sfx.kitGrp['lemuen:shell'], 'Battle_P_SImp');
   });
 
   // 2026-12-02: the attack's HIT sounds as it fires (a RangedAttack — its cue `h`, docs/rules/audio.md 「공격 소리 신호」), not at the landing
   test('帝国炮火先兆者: its shell\'s aim as it fires, the projectile\'s hit at the landing (2026-10-22)', async () => {
-    const { kitHitKey, kitStartKey } = await import('../public/js/audio.js');
+    const { kitHitKey, kitKeys } = await import('../public/js/audio.js');
     const units = new Map([[5, { def: 'enemy_1112_emppnt', defId: 'enemy_1112_emppnt' }], [6, { def: 'enemy_1112_emppnt_2', defId: 'enemy_1112_emppnt_2' }],
       [7, { def: 'enemy_1007_slime', defId: 'enemy_1007_slime' }]]);
     const of = (id) => units.get(id);
@@ -252,7 +243,7 @@ describe('normal attacks sound only their Default mode (maintainer report 2026-1
     assert.equal(kitHitKey('bombardShell', { id: 6, x: 1, y: 1, t: 3 }, of), 'emppnt:aim');
     assert.equal(kitHitKey('bombardShell', { id: 7, x: 1, y: 1, t: 3 }, of), null);
     assert.equal(kitHitKey('bombard', { x: 1, y: 1, r: 1.2, kind: 'emppnt' }, of), null, 'the landing sounds per unit it hits (AudioManager)');
-    assert.equal(kitStartKey('bombard', { x: 1, y: 1, r: 1.2, kind: 'emppnt' }, of), null);
+    assert.deepEqual(kitKeys('bombard', { x: 1, y: 1, r: 1.2, kind: 'emppnt' }), []);
     assert.match(manifest.audio.sfx.kit?.['emppnt:aim'] || '', /\/e_atk\/e_atk_aim\.mp3$/);
     assert.equal(manifest.audio.sfx.kit?.['emppnt:hit'], undefined, 'its HIT is the attack\'s cue, not a kit key');
     assert.ok(manifest.audio.sfx.units.enemy_1112_emppnt.cues.some((c) => c.h && /\/e_atk\/e_atk_energyshotcast\.mp3$/.test(c.u)), 'the attack\'s HIT at the shot');
@@ -287,7 +278,7 @@ describe('every bank plays like the official SoundFXBank.Play: popOldest / maxSo
     const { a, started, stopped } = live();
     a.setFieldUnits([{ id: 1, kind: 'op', side: 'ally', spine: 'char_4193_lemuen', defId: 'chess_x', skillIndex: 2 }]);
     const url = manifest.audio.sfx.kit['lemuen:shell'];
-    for (let i = 0; i < 5; i++) { a.handleBattleEvents([['fx', 'bombard', 3, 3, { id: 1, r: 1 }]]); await tick(); }
+    for (let i = 0; i < 5; i++) { a.handleBattleEvents([['fx', 'bombard', 3, 3, { id: 1, r: 1, k: 'lemuen:shell' }]]); await tick(); }
     const shells = started.filter((s) => s.buffer);
     assert.equal(shells.length, 5, 'every landing starts its sound');
     assert.equal(stopped.length, 2, 'the two oldest were cut');
@@ -686,7 +677,7 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     const c = manager();
     const S = 'token_10064_wang_stone1';
     c.handleBattleEvents([['spawn', { id: 8, spine: S, defId: S, kind: 'token', side: 'ally' }], ['deploy', 8],
-      ['spawn', { id: 9, spine: S, defId: S, kind: 'token', side: 'ally' }], ['deploy', 9], ['fx', 'summon', 0, 0, { id: 9, follower: true }]]);
+      ['spawn', { id: 9, spine: S, defId: S, kind: 'token', side: 'ally' }], ['deploy', 9], ['fx', 'summon', 0, 0, { id: 9, follower: true, k: 'wang:thrown' }]]);
     assert.deepEqual(c.played.map((p) => file(p.url)), ['p_imp_stwctptkin.mp3', 'p_imp_stwctptkpa.mp3']);
   });
 
@@ -744,8 +735,9 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
   test('望 stone pop: the token ability start (p_atk_stwctp_*) with its impact; S1\'s impact rides the DoT ticks', () => {
     const a = manager();
     const S = 'token_10064_wang_stone1';
-    a.handleBattleEvents([['fx', 'zone', 0, 0, { token: S, skill: 1, id: 3 }], ['fx', 'kitHit', 0, 0, { k: 'wang:1', id: 1 }],
-      ['fx', 'zone', 0, 0, { token: S, skill: 2, id: 4 }], ['fx', 'zone', 0, 0, { token: S, skill: 2, id: 5, follower: true }], ['fx', 'zone', 0, 0, { token: S, skill: 3, id: 6 }]]);
+    a.handleBattleEvents([['fx', 'zone', 0, 0, { token: S, skill: 1, id: 3, k: ['wang:1s'] }], ['fx', 'kitHit', 0, 0, { k: 'wang:1', id: 1 }],
+      ['fx', 'zone', 0, 0, { token: S, skill: 2, id: 4, k: ['wang:2s', 'wang:2'] }], ['fx', 'zone', 0, 0, { token: S, skill: 2, id: 5, follower: true, k: ['wang:2fs', 'wang:2'] }],
+      ['fx', 'zone', 0, 0, { token: S, skill: 3, id: 6, k: ['wang:3s', 'wang:3'] }]]);
     assert.deepEqual(a.played.map((p) => file(p.url)),
       ['p_atk_stwctp_d.mp3', 'p_imp_stwctp_d.mp3', 'p_atk_stwctp_h.mp3', 'p_imp_stwctp_h.mp3', 'p_atk_stwctps_h.mp3', 'p_imp_stwctp_h.mp3', 'p_atk_stwctp_s.mp3', 'p_imp_stwctp_s.mp3']);
   });

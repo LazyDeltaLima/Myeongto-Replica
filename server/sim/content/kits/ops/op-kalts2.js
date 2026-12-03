@@ -252,7 +252,8 @@ function land(battle, unit) {
     // (FORCE_DISARMED) holds her attacks for its clip
     battle.addBuff(unit, { key: 'kalts2:land', duration: LAND_CLIP, flags: { disarm: true } });
   }
-  battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX: f.from.x, fromY: f.from.y });
+  // its sounds: the RespawnBorn buff's, then the flight's REACH
+  battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX: f.from.x, fromY: f.from.y, k: ['kalts2:respawn', 'kalts2:s3reach'] });
 }
 
 /** S3: the operators S3OperatorSelector picks now — hers other than her in her range, the last deployed first (≤ 2). @param {Battle} battle @param {Unit} unit */
@@ -283,7 +284,7 @@ function startTransport(battle, unit, anchor) {
   battle.addBuff(unit, { key: 'kalts2:takeoff', duration: TAKEOFF_CLIP, flags: { disarm: true, invulnerable: true } });
   // t: the clip's own 1 s; `picks`: the 待投放 operators (kalts2_s_3[withdraw] ON_BUFF_START: CreateEffect
   // kalts2_skill_03_teleport_02 on each — render/fx/kitofficial.js)
-  battle.fx('kalts2Takeoff', { x: unit.x, y: unit.y, id: unit.id, signal: 'takeoff', t: 1, picks: picks.map((a) => a.id) });
+  battle.fx('kalts2Takeoff', { x: unit.x, y: unit.y, id: unit.id, signal: 'takeoff', t: 1, picks: picks.map((a) => a.id), k: 'kalts2:s3start' });
   const seq = unit.deploySeq;
   battle.after(TAKEOFF_PRE, () => {
     unit.mem.k2takeoff = false;
