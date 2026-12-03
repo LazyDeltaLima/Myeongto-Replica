@@ -183,3 +183,35 @@ test('引星棘刺 ALC-Y stage 3 (规程): 视界 throws a special unit on the f
     assert.ok(r.cells.every((k) => act3.cells.includes(k)) && added.length > 0 && added.every((k) => around.includes(k)), `${why}: ${added}`);
   }
 });
+
+test('引星棘刺 ALC-Y stage 3 (规程): S3 “我的海疆”\'s area takes her reached special unit\'s tile as one more point (AddRangeTiles / m_extraAnchor); ALC-X does not', () => {
+  const run = (moduleId) => {
+    const h = makeBattle({
+      season: 'act3autochess', autoFinish: false, timeLimit: 30, hooks: ['damaged'], captureNoisy: true, flags: { dpInit: 99, dpPerSec: 0, dpMax: 999 },
+      defs: { enemies: { e: enemyRec({ key: 'e', hp: 1e9, speed: 0, atk: 0 }) } },
+      // her (11,0) and 送葬人 (10,1) are the cast targets; with S3's range the special unit lands on (11,4) (x = col 4, y = row 11)
+      units: [{ uid: 1, chessId: THORN_ACT3, row: 11, col: 0, dir: 'RIGHT', skillIndex: 2, moduleId }, { uid: 10, chessId: 'chess_char_2_01_a', row: 10, col: 1 }],
+    });
+    h.step();
+    h.run(1);   // the special unit has reached its tile (EXTRA_REACH)
+    const t = h.unit(1);
+    const foe = h.spawn('e', { pos: [10.8, 3] });   // inside the triangle (0,11)–(1,10)–(4,11), far from the line (0,11)–(1,10)
+    t.skill.gainSp(999, 'test');
+    assert.ok(t.skill.activate('manual'), t.skill.id);
+    for (let i = 0; i < 40 && !t.mem.zones?.some((z) => z.type === 'sea'); i++) h.run(0.1);
+    const pts = h.eventsOf('fx').filter((e) => e[1] === 'seaArea').map((e) => e[4].pts);
+    const extra = t.mem.thorn2Extra;
+    h.run(2);
+    const burns = h.hooksOf('damaged').filter((c) => c.source === t && c.target === foe && (c.dmg?.tags || []).includes('mySea')).length;
+    done(h);
+    return { pts, extra, burns };
+  };
+  // [추정·CN] one point (the current unit), at the strike, once it has reached (docs/rules/diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」)
+  const y = run('uniequip_003_thorn2');
+  assert.deepEqual(y.extra, { x: 4, y: 11 }, 'ALC-Y: the special unit on the farthest tile ahead in her S3 range');
+  assert.deepEqual(y.pts, [[[0, 11], [1, 10], [4, 11]]], 'ALC-Y: the area\'s hull runs through the special unit\'s tile');
+  assert.ok(y.burns >= 1, `ALC-Y: an enemy inside the larger area burns (${y.burns})`);
+  const x = run('uniequip_002_thorn2');
+  assert.deepEqual(x.pts, [[[0, 11], [1, 10]]], 'ALC-X: the targets\' tiles only');
+  assert.equal(x.burns, 0, 'ALC-X: that enemy is outside the area');
+});

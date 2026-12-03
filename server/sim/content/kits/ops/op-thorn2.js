@@ -305,8 +305,22 @@ export default {
             // → `EnsureLifeTime`; its own `_lifeTime` 10 is unused: `_lifeTimeType` INFINITY)
             const dur = num(bb.projectile_delay_time, 19) + extend(battle, unit);
             if (!ops.length) return;
-            // one area over the operators' tiles (`polygonRangeTiles` = the cast targets' tiles; at most 4 points)
-            const area = /** @type {SeaArea} */ (seaArea(ops.slice(0, 4).map((a) => [a.tileC, a.tileR])));   // ops is not empty
+            // one area over the operators' tiles (`polygonRangeTiles` = the cast targets' tiles), and with ALC-Y stages 2 / 3
+            // the tile of her current special unit once it has reached it (`unit.mem.thorn2Extra`, set by 视界 below) as one
+            // more point unless it already is one — max_target_token 3 + that one: at most 4 points. Module text
+            // "自身离场时，未构成围绕区域的特殊炼金单元消失" (S3 text "围绕区域"), CN names `Thorn2PolygonProjectile.AddRangeTiles` /
+            // `_AddTileIfNot` / `m_extraAnchor`, `Thorn2ExtraProjectile.RegisterLink` / `m_links`: the area takes the special
+            // unit as an anchor and a linked unit outlives her [추정·CN: their bodies exist only in the CN client's protected
+            // code, not read — one point (the current unit, singular `m_extraAnchor`), taken as the polygon projectile is
+            // made at the strike (where its range tiles are set), on areas of one or two tiles too (no condition in the
+            // names); maintainer decision 2026-12-03: the simplest guess closest to the names. A linked unit staying after
+            // she leaves changes no battle here (the area keeps its points from the strike); docs/rules/diy.md
+            // 「쏜즈 더 로드스타·르무엔 새 모듈」]
+            const pts = ops.slice(0, 4).map((a) => [a.tileC, a.tileR]);
+            /** @type {{ x: number, y: number } | null | undefined} */
+            const extra = unit.mem.thorn2Extra;
+            if (extra && !pts.some(([x, y]) => x === extra.x && y === extra.y)) pts.push([extra.x, extra.y]);
+            const area = /** @type {SeaArea} */ (seaArea(pts));   // ops is not empty
             // `atk`: hers at the strike, as the polygon projectile is made (its `CacheAtkToBBBehaviour`), not as it reaches
             /** @type {SeaZone} */
             const sea = { type: 'sea', anchors: ops, area, t: -SEA_DELAY, acc: Math.max(0.1, num(bb.interval, 1)) - AURA_IV - SEA_DELAY, dur, atk: unitAtk(unit) };
@@ -369,22 +383,26 @@ export default {
           // farthest tile straight ahead in her range; the doubled effect also on that tile and the 8 around it while she is
           // on the field, from the moment the unit reaches its tile (EXTRA_REACH after the throw), not during its flight
           // [추정·CN: Thorn2ExtraProjectile / Thorn2CardTalent exist only in the CN client's protected code, not read — when
-          // the tiles join the aura is not settled by their names; maintainer decision 2026-12-03: from the reach. With her
-          // talent's auras gone as she leaves, the unit's fate then ("未构成围绕区域的…消失") changes nothing here;
+          // the tiles join the aura is not settled by their names; maintainer decision 2026-12-03: from the reach. The
+          // reached unit is also a point of her S3 area (`unit.mem.thorn2Extra`, read by skchr_thorn2_3 above);
           // docs/rules/diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」]
           const special = chess?.module?.id === 'uniequip_003_thorn2' && !!talentRec(chess, 1)?.fromModule;
-          /** @type {{ x: number, y: number } | null} */
-          let landing = null;
+          /** the special unit's tile once it has reached it @returns {{ x: number, y: number } | null} */
+          const landed = () => unit.mem.thorn2Extra ?? null;
           /** the unit still in flight (cancelled by her next deployment) @type {{ cancel: () => void } | null} */
           let flight = null;
           /** @param {number} r @param {number} c */
-          const doubled = (r, c) => straightRun(battle, r, c) >= cnt || (!!landing && Math.abs(r - landing.y) <= 1 && Math.abs(c - landing.x) <= 1);
+          const doubled = (r, c) => {
+            if (straightRun(battle, r, c) >= cnt) return true;
+            const l = landed();
+            return !!l && Math.abs(r - l.y) <= 1 && Math.abs(c - l.x) <= 1;
+          };
           // the official Talent/2 tiles_ally (CharacterSharedTileAuraAbility, `_showEffectWhenAttach`) shows thorn2_buff on the
           // tiles her card chose as she deploys, until she leaves — `cells` [[x, y]…]: the tiles of a straight road ≥ cnt [추정:
           // the card's chosen rows / columns are these] (render/fx/kitofficial.js 'roadTiles')
           battle.on('deploy', (c) => {
             if (c.unit !== unit || c.move) return;
-            landing = null;
+            unit.mem.thorn2Extra = null;
             flight?.cancel();
             flight = null;
             const target = special ? farthestForward(battle, unit) : null;
@@ -407,7 +425,7 @@ export default {
               for (let r = Math.max(R.r0, target.y - 1); r <= Math.min(R.r1, target.y + 1); r++) {
                 for (let cc = Math.max(R.c0, target.x - 1); cc <= Math.min(R.c1, target.x + 1); cc++) if (!doubled(r, cc)) more.push([cc, r]);
               }
-              landing = target;
+              unit.mem.thorn2Extra = target;
               if (more.length) battle.fx('roadTiles', { x: unit.x, y: unit.y, id: unit.id, cells: more });
             }, { owner: unit });
           }, { owner: unit });
