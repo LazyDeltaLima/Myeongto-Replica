@@ -196,8 +196,9 @@ export default {
         ve = sign > 0 ? Math.min(to, bhi) : Math.max(to, blo);
       }
       if (va <= vz && (ve - vs) * sign > 0) {
+        // `kn`: each lane's 簇火 fired at once (its BORN), `n` of them at most the bank's own limit (public/js/audio.js kitEachKey)
         battle.fx('oxiWave', { x: unit.x, y: unit.y, id: unit.id, w: wave.id, h: horizontal ? 1 : 0, a: va, z: vz, s: vs, to: ve,
-          v, ...(vs !== from ? { d: Math.abs(vs - from) / v } : {}) });
+          v, ...(vs !== from ? { d: Math.abs(vs - from) / v } : {}), kn: 'oxi:s3fire', n: Math.max(1, (vz - va + 1) || 1) });
       }
     };
     /** @param {Battle} battle @param {Unit} unit @param {OxiFire} p @param {number} x @param {number} y */

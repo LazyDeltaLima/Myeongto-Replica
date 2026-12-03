@@ -84,7 +84,7 @@ describe('선발 sound banks wired from the linking sheet', () => {
     a.handleBattleEvents([['deploy', 1, 1]]);
     assert.ok(!files(a).includes('b_char_arstrnstf.mp3'), 'a flight\'s landing');
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'dash', 3, 0, { id: 1, tx: 5, ty: 0, t: 0.6, chant: 2.5, k: 'aglna2:s2fly' }]]);
+    a.handleBattleEvents([['fx', 'dash', 3, 0, { id: 1, tx: 5, ty: 0, t: 0.6, chant: 2.5, k: ['aglna2:s2fly', ['aglna2:s2begin', 2.5]] }]]);
     assert.deepEqual(a.played.map((p) => [p.f, p.delay]), [['p_atk_arstrnstfrls.mp3', null], ['p_atk_arstrnstfbk.mp3', 2.5]]);
     a.played.length = 0;
     a.handleBattleEvents([['status', 2, 'levitate', 1, 1], ['status', 3, 'groundbind', 1, 1], ['status', 2, 'levitate', 0]]);
@@ -101,10 +101,10 @@ describe('선발 sound banks wired from the linking sheet', () => {
     a.handleBattleEvents([['fx', 'lure', 3, 0, { id: 2, src: 4, t: 9, k: ['phatm2:lure', 'phatm2:lurehit'] }]]);
     assert.deepEqual(files(a).sort(), ['p_atk_dmgrctmk.mp3', 'p_atk_dmgrcvtx.mp3']);
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'aoe', 3, 0, { id: 4, radius: 2, skill: 'phatm2:call', n: 3, boom: 1 }]]);
+    a.handleBattleEvents([['fx', 'aoe', 3, 0, { id: 4, radius: 2, skill: 'phatm2:call', n: 3, boom: 1, k: ['phatm2:boom', 'phatm2:boomstart'], kn: 'phatm2:boomhit' }]]);
     assert.deepEqual(files(a), ['p_atk_dmgrctbm.mp3', 'p_imp_dmgrctbm.mp3', 'p_imp_dmgrctbm_h.mp3', 'p_imp_dmgrctbm_h.mp3']);
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'aoe', 3, 0, { id: 4, radius: 2, skill: 'phatm2:call', n: 0 }]]);
+    a.handleBattleEvents([['fx', 'aoe', 3, 0, { id: 4, radius: 2, skill: 'phatm2:call', n: 0, k: 'phatm2:boomstart', kn: 'phatm2:boomhit' }]]);
     assert.deepEqual(files(a), ['p_imp_dmgrctbm.mp3'], 'its 10 s end with nobody in range');
     a.played.length = 0;
     a.handleBattleEvents([['dmg', 2, 50, 'arts', 0, 1, 1, 0, [['phatm2_s_2[damage]', 1]]]]);

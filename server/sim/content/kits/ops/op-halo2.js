@@ -81,7 +81,7 @@ function halo2(bb, chess, def) {
         kind: 'duration',
         mods: { atkPct: num(bb.atk), batPct: batOf(bb.base_attack_time, def) },
         targeting: { maxTargets: n, ...(skillGrid ? { rangeGrid: skillGrid } : {}) },
-        onStart({ unit }) { unit.mem.haloLocks = []; },
+        onStart({ unit }) { unit.mem.haloLocks = []; unit.mem.haloHeard = []; },
         onEnd({ unit }) { unit.mem.haloLocks = []; },
       },
     },
@@ -107,7 +107,13 @@ function halo2(bb, chess, def) {
           ctx.targets = keep.slice(0, n);
           const fresh = ctx.targets.some((e) => !(unit.mem.haloLocks || []).includes(e));
           unit.mem.haloLocks = ctx.targets.slice();
-          if (fresh && ctx.targets.length > 1) battle.fx('link', { x: ctx.targets[0].x, y: ctx.targets[0].y, id: unit.id, ids: ctx.targets.map((e) => e.id) });
+          if (fresh && ctx.targets.length > 1) {
+            // (2026-10-29) `k`: halo2_s_3's audioSignal (ON_BUFF_START) once for each enemy newly linked in this run of S3
+            const ids = ctx.targets.map((e) => e.id), heard = /** @type {unknown[]} */ (unit.mem.haloHeard ??= []);
+            const k = [];
+            if (unit.def?.skill?.index === 2) for (const id of ids) if (!heard.includes(id)) { heard.push(id); k.push('halo2:s3link'); }
+            battle.fx('link', { x: ctx.targets[0].x, y: ctx.targets[0].y, id: unit.id, ids, ...(k.length ? { k } : null) });
+          }
         }, { owner: unit });
         battle.on('hit', (ctx) => {
           const locks = unit.mem.haloLocks;

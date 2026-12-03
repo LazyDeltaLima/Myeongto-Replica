@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey, kitKeys, signalAttackKey, strikeImpactKey, funnelHitKey, haloLinkCount } from '../public/js/audio.js';
+import { AudioManager, kitHitKey, kitKeys, signalAttackKey, strikeImpactKey, funnelHitKey } from '../public/js/audio.js';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 
@@ -86,9 +86,6 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     assert.equal(funnelHitKey({ def: 'char_1038_whitw2', skillOn: true, skillIndex: 0 }), 'whitw2:funnelS1', 'her S1 mode\'s S1Funnel1');
     assert.equal(funnelHitKey({ def: 'char_1038_whitw2', skillOn: true, skillIndex: 1 }), null, 'her S2 mode\'s drones have no HIT bank');
     assert.equal(funnelHitKey({ def: 'char_4040_rockr', skillOn: true, skillIndex: 1 }), null, 'S2Funnel has no HIT bank');
-    const halo = { def: 'char_1047_halo2', skillIndex: 2, skillOn: true };
-    assert.equal(haloLinkCount(halo, [5, 6]), 2);
-    assert.equal(haloLinkCount(halo, [5, 6, 7]), 1, 'only the newly linked');
   });
 
   test('AudioManager: 耶拉 S2 drone hit + its trigger 0.6 s later; an unreleased drone sounds its own projectile', () => {
@@ -96,7 +93,7 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     field(a, 'char_4013_kjera', 1);
     a.handleBattleEvents([['skill', 1, 1]]);
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'drone', 0, 0, { id: 1, i: 0, k: 'kjera:s2' }], ['fx', 'drone', 0, 0, { id: 1, i: 1 }]]);
+    a.handleBattleEvents([['fx', 'drone', 0, 0, { id: 1, i: 0, k: ['kjera:s2', ['kjera:s2end', 0.6]] }], ['fx', 'drone', 0, 0, { id: 1, i: 1 }]]);
     assert.deepEqual(a.played.map((p) => [p.f, p.delay]), [['p_imp_funnel_h.mp3', null], ['p_imp_funnel_end_h.mp3', 0.6]]);
     const b = manager();
     field(b, 'char_4013_kjera', 1);
@@ -118,11 +115,11 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
   test('AudioManager: 荒芜拉普兰德 S3 wolves released, 溯光星源 S3 links, 维什戴尔 S3 mark at the swing', () => {
     const a = manager();
     field(a, 'char_1038_whitw2', 2);
-    a.handleBattleEvents([['skill', 1, 1], ['fx', 'drones', 0, 0, { id: 1, n: 3 }]]);
+    a.handleBattleEvents([['skill', 1, 1], ['fx', 'drones', 0, 0, { id: 1, n: 3, k: ['whitw2:s3born', 'whitw2:s3born', 'whitw2:s3born'] }]]);
     assert.deepEqual(files(a).filter((f) => f === 'p_atk_whtolfdrksltr_s.mp3').length, 3);
     const h = manager();
     field(h, 'char_1047_halo2', 2);
-    h.handleBattleEvents([['skill', 1, 1], ['fx', 'link', 0, 0, { id: 1, ids: [2, 3] }], ['fx', 'link', 0, 0, { id: 1, ids: [2, 3] }]]);
+    h.handleBattleEvents([['skill', 1, 1], ['fx', 'link', 0, 0, { id: 1, ids: [2, 3], k: ['halo2:s3link', 'halo2:s3link'] }], ['fx', 'link', 0, 0, { id: 1, ids: [2, 3] }]]);
     assert.equal(files(h).filter((f) => f === 'p_imp_strbsvrmk_s.mp3').length, 2, 'once per newly linked enemy');
     const w = manager();
     field(w, 'char_1035_wisdel', 2);
@@ -157,7 +154,7 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     field(a, 'char_4247_oxi', 2);
     a.handleBattleEvents([['skill', 1, 1]]);
     a.played.length = 0;
-    a.handleBattleEvents([['fx', 'oxiWave', 3, 0, { id: 1, w: 1, h: 1, a: 8, z: 12, s: 0, to: 20, v: 2.3 }]]);
+    a.handleBattleEvents([['fx', 'oxiWave', 3, 0, { id: 1, w: 1, h: 1, a: 8, z: 12, s: 0, to: 20, v: 2.3, kn: 'oxi:s3fire', n: 5 }]]);
     assert.deepEqual(files(a), ['p_atk_xtlfgbwfb_s.mp3']);
     a.played.length = 0;
     a.handleBattleEvents([['fx', 'blast', 5, 10, { id: 1, r: 1.5, element: 'burn', w: 1, lane: 10, k: 'oxi:s3hit' }], ['fx', 'overload', 3, 0, { id: 1, k: 'oxi:s3ovs' }]]);

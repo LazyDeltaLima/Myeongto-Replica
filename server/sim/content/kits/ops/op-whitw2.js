@@ -34,6 +34,12 @@ const WHITW2_SPREAD = Object.freeze({ v0: 0.1, acc: 1.9, max: 2 });
 const WHITW2_CHASE = Object.freeze({ v0: 2, acc: 1, max: 4 });
 const WHITW2_REAPPEAR_SIDE = 1.5;
 const WHITW2_ORBIT = Object.freeze({ r: 0.9, v: 1 });
+/**
+ * 2026-10-29: the S3 'drones' fx's `k` — each released wolf's cruise projectile BORN (`n` of them, one at least), every one
+ * played (public/js/audio.js kitKeys).
+ * @param {number} n
+ */
+const wolvesBorn = (n) => Array.from({ length: Math.max(1, n) }, () => 'whitw2:s3born');
 
 /** @type {KitFn} */
 function whitw2(bb, chess, def) {
@@ -218,7 +224,7 @@ function whitw2(bb, chess, def) {
           unit.mem.drones = [];
           unit.mem.droneAcc = 0;
           releaseDrones(unit, droneCount(unit));
-          battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.drones.length });
+          battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.drones.length, k: wolvesBorn(unit.mem.drones.length) });
         },
         onTick({ battle, unit, dt }) {
           const D = unit.mem.drones;
@@ -226,7 +232,7 @@ function whitw2(bb, chess, def) {
           const gone = () => !unit.alive || unit.mem.drones !== D;
           // 头狼 stage 3 reached while the skill runs: the extra drone is released (PRTS ① "补充浮游单元"; [ASSUMED] only it spreads)
           const add = droneCount(unit) - D.length;
-          if (add > 0) { releaseDrones(unit, add); battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n: add }); }
+          if (add > 0) { releaseDrones(unit, add); battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n: add, k: wolvesBorn(add) }); }
           const ok = (/** @type {Unit | null | undefined} */ e) => e && e.alive && !e.hidden && canTargetEnemy(unit, e, ANY);
           for (const d of D) {
             if (gone()) return;

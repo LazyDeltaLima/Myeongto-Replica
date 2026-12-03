@@ -441,8 +441,9 @@
   목록(스킬이 터지는 소리 → 그 착탄). 어느 스킬의 어느 순간인지는 그 사건을 보내는 키트가 정하고, `public/js/audio.js kitKeys`는
   실린 키만 읽는다(유닛의 charId·스킬 순번으로 고르지 않음). `kitHit` 사건(그릴 것 없이 소리·순간만)의 `k`도 같은 필드 — 뱅크가
   없는 순간 이름(`cqbw:mineArm` 등, 렌더러의 `render/fx/kitofficial.js` `kitHit`이 읽음)이면 소리는 없다. 같은 사건의 남은 소리
-  (`kitHitKey` — 적·맹약·막기)는 그 뒤에 난다. 맞은 적마다 한 번 나는 소리는 `extra.kn`(`n`번, 뱅크 상한까지 — `kitEachKey`). 키별 지연·뒤따르는 소리(`KIT_SOUND_DELAY`, `gdglow:s<n>end`, `clemnt:s3reach`의 낙하)는
-  키에 붙은 뱅크의 성질이라 `audio.js`에 남는다.
+  (`kitHitKey` — 적·맹약·막기)는 그 뒤에 난다. 맞은 적마다(갈래·잠든 적마다) 한 번 나는 소리는 `extra.kn`(`n`번, 뱅크 상한까지 — `kitEachKey`).
+  그 순간보다 늦게 나는 소리는 목록 칸을 `[키, 초]`로 싣는다(`kitSteps`: 프리팹의 `_preDelay`, 장판이 닿는 때 — 그 순간을 아는 것이
+  키트라서). 키 자체에 붙은 지연(`KIT_SOUND_DELAY`)과 `clemnt:s3reach`의 낙하(그녀의 죽음이 끊는 소리)는 `audio.js`에 남는다.
 - 옮긴 것(키트가 `k`를 실음): 望 바둑돌 터짐(시작음 → S2·S3 착탄)·첫 연결·跟子 착지(`op-wang.js stoneSounds`), 引星棘刺 S2·S3,
   塔露拉 장판·簇火, 克里斯汀 S2 착지(`kits/shared/tier1.js makeZone`의 `k`), 赤刃明霄陈 S2·T2, 维什戴尔 S2·폭탄·魂灵之影(ON → HIT),
   涤火杰西卡 S3, 蕾缪安 S2 저격·S3 표식·첫 포탄·착탄, 克莱门莎 S2·S3, 焰影苇草 S3, 冻河 S2·S3, 澄闪 T1 폭발, 凯尔希·思衡托 S3,
@@ -463,14 +464,25 @@
   키트가 가짐), 圣聆初雪 눈 칸 이펙트 구간(`op-sbell2.js flush`, `unit.mem.snowBand`; 세 상태 모두 배치마다 비움 — 공식 버프·이펙트가
   떠날 때 지워지는 것과 같음). `aoeHitKey`(菲莱 S2·斥罪 S2·대기 오퍼의 실버애쉬 더 레인프로스트 S2 베기)는 사건의 `kn`
   (`audio.js kitEachKey`). `signalFxKey`·`aoeHitKey`·`snowRefreshed`·`billroChargeKey`·`chargeStageKey`는 `audio.js`에서 없어졌다.
-- 남은 것(아직 `audio.js`가 charId·스킬 순번으로 고름): 사건 처리 안의 오퍼레이터별 줄, 표들
-  (`FUNNEL_HIT_KEYS`, `TALENT_ATTACK_KEYS` 등), 魔王 微尘 돌아옴(`cetsyrMoteReadyKey`) — 나머지 줄의 일.
+  넷째 묶음(2026-12-03): 사건 처리 안의 오퍼레이터 줄 — 缇缇 S3 깨움이 잠재운 적마다(`wake`의 `kn`, 잠재운 뒤 `n`을 채움),
+  荒芜拉普兰德 S3 늑대 풀림(`drones`의 `k`, 늑대마다), 塔露拉 S3 파도의 갈래마다 簇火(`oxiWave`의 `kn`), 溯光星源 S3 새로 묶인 적마다
+  (`link`의 `k` — 이번 스킬에서 들은 적은 `unit.mem.haloHeard`, 스킬 시작에 비움; 예전 audio 기록 `haloLinked`와 같음), 引星棘刺 S3
+  장판이 닿을 때(`seaArea`의 `[키, delay]`), 予愿安洁莉娜 S2 吟唱 끝(`dash`의 `[aglna2:s2begin, chant]`), 本能的召唤 떠남(`aoe`
+  phatm2:call — Boom·boom_start `k`, boom_hit `kn`), 澄闪·耶拉 드론 뒤 0.6 초 소리(`drone`의 `[…end, 0.6]`). `haloLinkCount`는
+  `audio.js`에서 없어졌다.
+- 남은 것(아직 `audio.js`가 charId·스킬 순번으로 고름): 魔王 微尘 돌아옴(`cetsyrMoteReadyKey`·`motesBack` — `motes`의 `n`이 이미
+  다른 뜻이라 `kn`의 수를 실을 칸이 없음), 효과 사건 표 `makotoSounds`(끊을 수 있는 소리 `mkHeld`)·`seasonSounds`의 오퍼레이터 갈래,
+  그리고 효과 사건이 아닌 사건(`atk`·`dmg`·`status`·`skill`)에서 고르는 표 `FUNNEL_HIT_KEYS`·`FUNNEL_SKILL_HIT_KEYS`·
+  `TALENT_ATTACK_KEYS`·`TALENT_SWING_KEYS`·`MOMENT_SOUNDS`·`ATTACK_FINISH_SOUNDS`·`SOURCE_STATUS_SOUNDS`·`strikeAfterKey`·
+  `KIT_SOUND_DEF`·`KIT_PROJECTILE_DEF` — 그 사건들에 키를 싣는 꼴은 아직 없음(나머지 줄의 일).
 - 재발 방지: 원인 제거 — 옮긴 사건은 키트가 키를 싣고 `audio.js kitKeys` 하나가 읽음(`test/local-patch-diy.test.js` 「望 S3 天下劫
   (ammo)」가 실제 바둑돌 사건의 `k`를, `test/audio-cue-links.test.js` 「the kits' events carry their sound keys in a battle」가 드론·
   폭격·베기 등의 `k`를 실제 전투에서 봄; 그 판이 못 만드는 菲莱·协律·歌蕾蒂娅·可露希尔·뮤엘시스·米特姆 S1·罗贝塔는
   `test/render/kit-event-fx.test.js` 「the kits send what the rules read」가 키트 소스를 읽음; 셋째 묶음은 `test/audio-cue-links.test.js`
   「the kits' events carry their buff and trigger sound keys in a battle」·「圣聆初雪's snow events」, 卡涅利安·灵知는
-  `test/audio-skill-hit-signals.test.js`의 실제 매치 경로, 그 판이 못 만드는 贝洛内·Mon3tr·黍·新约能天使 S3·流明 등은 같은 소스 읽기).
+  `test/audio-skill-hit-signals.test.js`의 실제 매치 경로, 그 판이 못 만드는 贝洛内·Mon3tr·黍·新约能天使 S3·流明 등은 같은 소스 읽기;
+  넷째 묶음은 같은 「buff and trigger」 시험(늑대·耶拉·澄闪·塔露拉·予愿安洁莉娜·溯光星源·缇缇), 引星棘刺 장판은
+  `test/audio-skill-projectiles.test.js`의 실제 판, 本能的召唤 떠남은 `test/render/kit-event-fx.test.js` 소스 읽기).
 
 ## 재능·소환물 능력 소리 (2026-10-11, 클라 신호 규칙 + EN 클라 버프 템플릿; 관리자 결정 「공식이랑 동일하게」)
 - 공식: 재능도 자기 능력이다 — 신호 `<charId>.T.<n>`(`UnitMode.GenerateSignalId`), START = 능력 시작(`AbilityStandard.OnCastStart`),
@@ -796,7 +808,7 @@
     → 휘두름마다(`MainAttack`과 달리 `AimEff`에는 `_waitForAttackEvent`가 없어 시전 순간에 붙음, 공식 클라에서 확인). `WISDEL_S3_BOMB_EFF`는 그 신호를 내는 곳이 EN 클라 캐릭터·스킬·투사체
     프리팹과 버프 템플릿에 없다 — 안 냄.
   - 아스트젠 더 라이트체이서(오퍼레이터) S3: `LinkEnemy`가 적을 하나 더 연결할 때마다 `halo2_s_3_link`(audioSignal 같은 이름, `p_imp_strbsvrmk_s`) →
-    S3 fx `link`의 `ids` 중 이번 스킬에서 처음인 적마다(`haloLinkCount`). `_lineAudio` `halo2_line_appear`는 뱅크가 없다.
+    S3 fx `link`의 `ids` 중 이번 스킬에서 처음인 적마다(키트 `op-halo2.js`의 `link` `k`). `_lineAudio` `halo2_line_appear`는 뱅크가 없다.
   - 엑시아 더 뉴 커버넌트(오퍼레이터) 재능 「화력 무전」: `TalentBomb` 폭격 `projectile_chr_angel2_t1` REACH `p_imp_tlsrhgns_n` → 폭격이 터지는 fx
     `airstrike`(`tgt` 있음; S3의 토큰 사격은 `signal`).
   - 클레멘티아(선발, CN 클라 버프 템플릿·투사체 프리팹): S2 켜질 때 `clemnt_s2[emit_projectile]`가 객차 `…_clemnt_s2_lr`(좌우 방향)/`_ud`를 쏘고

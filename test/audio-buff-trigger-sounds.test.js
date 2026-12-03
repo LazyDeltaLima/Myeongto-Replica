@@ -98,7 +98,7 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
     const ph = heard([['fx', 'aoe', 0, 0, { id: 1, skill: 'philae_2', n: 5, k: 'philae:aoe', kn: 'philae:aoehit' }]]);
     assert.deepEqual(ph.filter((f) => f.startsWith('p_imp_hrnshld_h')).length, 2, 'each enemy, at most the bank\'s 2');
     assert.ok(ph.includes('p_atk_hrnshld_h.mp3'));
-    assert.deepEqual(heard([['fx', 'wake', 0, 0, { id: 20, scale: 1, to: [21] }]]).filter((f) => f.startsWith('p_imp_sdycrtlslnk')).length, 1);
+    assert.deepEqual(heard([['fx', 'wake', 0, 0, { id: 20, scale: 1, to: [21], kn: 'titi:spread', n: 1 }]]).filter((f) => f.startsWith('p_imp_sdycrtlslnk')).length, 1);
     assert.deepEqual(heard([['fx', 'kitHit', 0, 0, { id: 2, k: 'titi:t1', n: 3 }]]).filter((f) => f.startsWith('p_imp_sdycrtlsp')).length, 2);
     assert.deepEqual(heard([['fx', 'kitHit', 0, 0, { id: 2, k: 'titi:spread', n: 1 }]]), ['p_imp_sdycrtlslnk.mp3'], 'a sleeping enemy killed');
     heard([['fx', 'motes', 0, 0, { id: 3, n: 1, cap: 3, sk: 0 }]]);

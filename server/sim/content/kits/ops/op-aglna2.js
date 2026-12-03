@@ -184,7 +184,9 @@ function glide(battle, unit, lev, gb, chant = 0) {
   // `chant`: how long her glide (the S2 吟唱) lasts. Her model rides the sweep out to (tx, ty) and is back on her tile as the
   // 吟唱 ends — her tile and position stay (备注 "期间模型向前方移动（不改变所在地块及中心坐标）"): render/units.js glide plays
   // it, render/fxgame.js the official glide trail and its end (aglna2_s_2[flying] / [chant_end])
-  battle.fx('dash', { x: x0, y: y0, id: unit.id, tx: x0 + fc * dist, ty: y0 + fr * dist, t: dist / GLIDE_SPEED, chant, k: 'aglna2:s2fly' }); // the sweep's BORN
+  // `k`: the sweep's BORN, then (2026-11-01) Skill_2_Begin (ChantWithProjectileBeforeSkill `_afterEndAnim`) as the glide's
+  // 吟唱 ends, `chant` s on: its AudioWhenPlayAnimation signal [추정·CN: at the clip's start — the class is CN-only]
+  battle.fx('dash', { x: x0, y: y0, id: unit.id, tx: x0 + fc * dist, ty: y0 + fr * dist, t: dist / GLIDE_SPEED, chant, k: ['aglna2:s2fly', ['aglna2:s2begin', Math.max(0, Number(chant) || 0)]] });
   if (sweep()) return;
   battle.every(TICK, (b, sched) => { if (sweep()) sched.cancel(); });
 }

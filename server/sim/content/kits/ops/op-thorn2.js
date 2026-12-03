@@ -333,7 +333,9 @@ export default {
             // the area's line (projectile_chr_thorn2_s3_polygon's Thorn2S3Renderer `_mainEffect` thorn2_skill_03_line, laid as
             // it reaches): through `pts` (the hull; closed from three, `m_isLoop`), for the area's time; one tile draws none
             // (`resultForEffect` empty: every point of the line is the same) — render/fx/kitofficial.js 'seaArea'
-            if (area.hull) battle.fx('seaArea', { x: unit.x, y: unit.y, id: unit.id, pts: area.hull.map(([x, y]) => [x, y]), delay: SEA_DELAY, duration: dur });
+            // (2026-11-28) its sound as it reaches, `delay` s after the strike: PolygonSelectorHitBehaviour.OnProjectileReached
+            // sounds its `_audioSignal` thorn2_polygon_appear when the area has two tiles or more (a hull) — `k` [key, delay]
+            if (area.hull) battle.fx('seaArea', { x: unit.x, y: unit.y, id: unit.id, pts: area.hull.map(([x, y]) => [x, y]), delay: SEA_DELAY, duration: dur, k: [['thorn2:s3area', SEA_DELAY]] });
           },
         }),
         skchr_thorn2_2: () => ({

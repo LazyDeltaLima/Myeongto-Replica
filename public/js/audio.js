@@ -398,9 +398,26 @@ export function statusSoundKey(key, sourceDef = null) {
  * @returns {string[]}
  */
 export function kitKeys(fx, ex) {
+  return kitSteps(fx, ex).map(([k]) => k);
+}
+/**
+ * The keys of kitKeys with their delays: an entry of the `k` list may be `[key, s]`, a sound the kit's moment plays `s`
+ * game seconds later (a prefab's `_preDelay`, an area reaching after the strike); a bare key has none (null: the key's
+ * own KIT_SOUND_DELAY, if any).
+ * @param {string} fx @param {FxExtra} ex
+ * @returns {Array<[string, number | null]>}
+ */
+export function kitSteps(fx, ex) {
   const k = ex && typeof ex === 'object' ? ex.k : null;
-  if (typeof k === 'string') return fx === 'kitHit' && k === 'cqbw:bombHit' && ex?.n === 0 ? [] : [k];
-  return Array.isArray(k) ? k.filter((x) => typeof x === 'string') : [];
+  if (typeof k === 'string') return fx === 'kitHit' && k === 'cqbw:bombHit' && ex?.n === 0 ? [] : [[k, null]];
+  if (!Array.isArray(k)) return [];
+  /** @type {Array<[string, number | null]>} */
+  const out = [];
+  for (const x of k) {
+    if (typeof x === 'string') out.push([x, null]);
+    else if (Array.isArray(x) && typeof x[0] === 'string') out.push([x[0], Math.max(0, Number(x[1]) || 0)]);
+  }
+  return out;
 }
 /**
  * docs/rules/audio.md 「키트가 사건에 싣는 소리 키」: the `sfx.kit` key a battle.fx event sounds once on each unit it hit — its
@@ -573,18 +590,6 @@ const KIT_SOUND_DELAY = Object.freeze({ 'gdglow:boom12': 0.32, 'gdglow:boom3': 0
 const FUNNEL_HIT_KEYS = Object.freeze({ char_4013_kjera: 'kjera:funnel', char_1038_whitw2: 'whitw2:funnel', char_4040_rockr: 'rockr:funnelN', char_377_gdglow: 'gdglow:funnel' });
 /** @type {Readonly<Record<string, Readonly<Record<number, string>>>>} */
 const FUNNEL_SKILL_HIT_KEYS = Object.freeze({ char_4013_kjera: Object.freeze({ 0: 'kjera:funnel' }), char_1038_whitw2: Object.freeze({ 0: 'whitw2:funnelS1' }), char_4040_rockr: Object.freeze({ 0: 'rockr:funnelN' }) });
-/**
- * 2026-10-29: 溯光星源 S3's LinkEnemy — each enemy newly linked this skill run (fx 'link' `ids`) takes halo2_s_3_link, whose
- * audioSignal sounds (ON_BUFF_START): how many plays, remembered on her tracked unit (`haloLinked`, cleared as the skill starts).
- * @param {SoundUnit | undefined} su @param {unknown} ids
- */
-export function haloLinkCount(su, ids) {
-  if (su?.def !== 'char_1047_halo2' || su.skillIndex !== 2 || !su.skillOn || !Array.isArray(ids)) return 0;
-  const seen = su.haloLinked ??= new Set();
-  let n = 0;
-  for (const id of ids) if (!seen.has(id)) { seen.add(id); n++; }
-  return n;
-}
 /**
  * 2026-11-03, docs/rules/audio.md 「버프·커스텀 트리거 소리」: the sfx.kit key of 魔王's 微尘 back in her orbit
  * (CoolDownAfterHitBehaviour's ON_CUSTOM_TRIGGER <projectile>_cooldown_ready) — the projectile of the running skill:
@@ -2441,7 +2446,6 @@ export class AudioManager {
             su.skillOn = !!e[2];
             su.sw = null; su.vm = null; // 2026-10-10: a new mode run — its groups start over (a conditional group's first attack)
             su.sub = null; // 2026-10-29: a mode it switched to on the way ends with the skill run (SKILL_SUB_MODES)
-            su.haloLinked = null; // 2026-10-29: 溯光星源 S3's linked enemies of this run (haloLinkCount)
             // 2026-10-10: its 过载 ends with the skill (락락: rockr_s_2[overload] ON_BUFF_FINISH → rockr_overload_finish)
             if (su.over && su.def === 'char_4040_rockr') this._kitSound('rockr:ovf');
             su.over = false;
@@ -2822,13 +2826,10 @@ export class AudioManager {
             if (tu && (tmode === 'Melee' || tmode === 'Range')) { tu.tmode = tmode; tu.tby = e[1] === 'copy' ? e[4].by ?? null : from.tby; tu.sw = null; tu.vm = null; }
             if (tu && e[1] === 'split') tu.split = true; // 2026-11-03: a split copy (mlyssS3Range)
           }
-          for (const hk of [...kitKeys(e[1], e[4]), kitHitKey(e[1], e[4], unitOf)]) {
-            this._kitSound(hk, KIT_SOUND_DELAY[/** @type {string} */ (hk)] ?? null);
-            // 2026-11-29: 澄闪's drones — their TriggerAudioSignalBehaviour too (`_preDelay` 0.6 s after each hit, as 耶拉's)
-            if (typeof hk === 'string' && /^gdglow:s[123]$/.test(hk)) this._kitSound(`${hk}end`, 0.6);
-            // 2026-10-29: 耶拉 S2's Funnel_0 — its TriggerAudioSignalBehaviour after each hit (`_preDelay` 0.6 s) [추정·엔진: the
-            // ability's playback speed, which divides it, taken as 1]
-            if (hk === 'kjera:s2') this._kitSound('kjera:s2end', 0.6);
+          /** @type {Array<[string | null, number | null]>} */
+          const steps = [...kitSteps(e[1], e[4]), [kitHitKey(e[1], e[4], unitOf), null]];
+          for (const [hk, d] of steps) {
+            this._kitSound(hk, d ?? KIT_SOUND_DELAY[/** @type {string} */ (hk)] ?? null);
             // 2026-10-29: 克莱门莎 S3 — the shell's fall sound 0.5 s before each of its `n` impacts, 1 s apart from `dur` after it
             // reached (the prefab's fall behaviour: 0.5 s after it reached, then every 1 s). The shell stops with her
             // (`_stopWhenSourceInvalid`): her 'die' cancels the falls not yet sounded
@@ -2837,21 +2838,8 @@ export class AudioManager {
               for (let n = 0; n < (Number(e[4].n) || 3); n++) this._kitSound('clemnt:s3fall', Math.max(0, (Number(e[4].dur) || 0) - 0.5) + n, held);
             }
           }
-          // 2026-10-29: 荒芜拉普兰德 S3's wolves released (each cruise projectile's BORN), 溯光星源 S3's newly linked enemies
-          if (e[1] === 'drones' && e[4]?.id != null && unitOf(e[4].id)?.def === 'char_1038_whitw2' && unitOf(e[4].id)?.skillIndex === 2) {
-            for (let i = 0; i < Math.max(1, Number(e[4].n) || 1); i++) if (!this._kitSound('whitw2:s3born')) break;
-          }
           // 2026-11-05: 雪猎's Reload child casts once per round, with no round or no target (the sim's 猎手 reload says so: `cast`)
           if ((e[1] === 'hunterReload' || e[1] === 'hunterRound') && e[4]?.cast && e[4].id != null) this._reloadCue(unitOf(e[4].id));
-          // 2026-11-01: 塔露拉 S3's wave — each lane's 簇火 fired at once (its BORN), at most the bank's own limit
-          if (e[1] === 'oxiWave' && e[4]?.id != null && unitOf(e[4].id)?.def === 'char_4247_oxi') {
-            const max = this.getManifest()?.audio?.sfx?.kitLimit?.['oxi:s3fire']?.max ?? 2;
-            for (let i = 0; i < Math.min(Math.max(1, (Number(e[4].z) - Number(e[4].a) + 1) || 1), max); i++) if (!this._kitSound('oxi:s3fire')) break;
-          }
-          if (e[1] === 'link' && e[4]?.id != null) for (let i = haloLinkCount(unitOf(e[4].id), e[4].ids); i > 0; i--) this._kitSound('halo2:s3link');
-          // 2026-11-28: 引星棘刺 S3's area reaching `delay` s after the strike (PolygonSelectorHitBehaviour.OnProjectileReached sounds
-          // its `_audioSignal` thorn2_polygon_appear when the area has two tiles or more — the sim's 'seaArea' comes only then)
-          if (e[1] === 'seaArea' && e[4]?.id != null && unitOf(e[4].id)?.def === 'char_1039_thorn2') this._kitSound('thorn2:s3area', Math.max(0, Number(e[4].delay) || 0));
           for (const [k, d, n] of enemyBuffSounds(e[1], e[4], unitOf)) if (n) this._kitSounds(k, n); else this._kitSound(k, d);
           for (const [k, d] of seasonSounds(e[1], e[4], unitOf)) this._kitSound(k, d);   // 2026-11-12
           // 2026-11-13: a 傀儡师's form from now on (its attacks: the held mode's signals, _swingOf) and 结城理's switch / heal sounds
@@ -2875,23 +2863,11 @@ export class AudioManager {
             const cues = ab ? this.getManifest()?.audio?.sfx?.units?.[wu.def]?.sk?.[ab] : null;
             if (Array.isArray(cues)) for (const c of cues) if (c.at !== 'd') this._playCue(wu.def, c, true);
           }
-          // 2026-11-03, docs/rules/audio.md 「버프·커스텀 트리거 소리」: one sound per unit, at most the bank's own limit — a blast's
-          // enemies (kitEachKey: the kit's `kn`), the enemies a waking one puts to sleep (缇缇 S3: titi_s_3[effect_line] PlayAudio
-          // titi_s_3[spread_from] on each), 魔王's 微尘 back in her orbit (motesBack)
+          // 2026-11-03, docs/rules/audio.md 「버프·커스텀 트리거 소리」: one sound per unit, at most the bank's own limit — the kit's
+          // `kn` (kitEachKey: a blast's enemies, the enemies a waking one puts to sleep, 塔露拉's lanes, …), 魔王's 微尘 back in her
+          // orbit (motesBack)
           this._kitSounds(kitEachKey(e[4]), Number(e[4]?.n) || 0);
-          if (e[1] === 'wake' && e[4]?.id != null && unitOf(e[4].id)?.side === 'enemy' && Array.isArray(e[4].to)) this._kitSounds('titi:spread', e[4].to.length);
           if (e[1] === 'motes' && e[4]?.id != null) { const mu = unitOf(e[4].id); this._kitSounds(cetsyrMoteReadyKey(mu), motesBack(mu, e[4])); }
-          // 2026-11-01: 予愿安洁莉娜 S2 — Skill_2_Begin (ChantWithProjectileBeforeSkill `_afterEndAnim`) plays as the glide's
-          // 吟唱 ends, `chant` s on: its AudioWhenPlayAnimation signal [추정·CN: at the clip's start — the class is CN-only]
-          if (e[1] === 'dash' && e[4]?.id != null && unitOf(e[4].id)?.def === 'char_1015_aglna2') this._kitSound('aglna2:s2begin', Math.max(0, Number(e[4].chant) || 0));
-          // 2026-11-01: 本能的召唤 leaving (token_phatm2_encdool_kill ON_BUFF_FINISH): its Boom first when a lured enemy reached
-          // it (`boom`: the BUFF_TRIGGER path), the boom_start, then each enemy of its x-1 starting phatm2_s_2[damage] (`n`)
-          if (e[1] === 'aoe' && e[4]?.skill === 'phatm2:call') {
-            if (e[4].boom) this._kitSound('phatm2:boom');
-            this._kitSound('phatm2:boomstart');
-            const max = this.getManifest()?.audio?.sfx?.kitLimit?.['phatm2:boomhit']?.max ?? 2;
-            for (let i = 0; i < Math.min(Number(e[4].n) || 0, max); i++) if (!this._kitSound('phatm2:boomhit')) break;
-          }
           // 2026-10-22: a kitHit for `n` units at once (圣聆初雪 S2's tick) — one per unit, at most the bank's own limit
           // (布丽吉德's `n` is which of the cut's three prefabs, not a count)
           if (e[1] === 'kitHit' && Number(e[4]?.n) > 1 && e[4].k !== 'brigid:cut') {

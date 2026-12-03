@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey } from '../public/js/audio.js';
+import { AudioManager, kitHitKey, kitKeys } from '../public/js/audio.js';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { field, cast } from './helpers/seasonPieces.js';
 import { readData, onBattleClock, sweepBattle } from './helpers/audio-sweep.js';
@@ -152,7 +152,7 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
     for (const [piece, kind, key] of cases) {
       const { h, castOnce } = sweepBattle({ label: piece, unit: { uid: 1, chessId: piece, row: 10, col: 5 } }, manifest);
       let seen = false;
-      for (let i = 0; i < 30 * 20 && !seen; i++) { castOnce(); h.step(); seen = h.eventsOf('fx').some((x) => x[1] === kind && x[4]?.k === key); }
+      for (let i = 0; i < 30 * 20 && !seen; i++) { castOnce(); h.step(); seen = h.eventsOf('fx').some((x) => x[1] === kind && kitKeys(kind, x[4]).includes(key)); }
       if (!seen) missed.push(`${piece} ${kind} ${key}`);
     }
     assert.deepEqual(missed, []);
@@ -173,11 +173,17 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
       [chess('chess_char_5_08_a'), 'overload', /^horn:[23]:ovs$/], [chess('chess_char_6_01_a'), 'lock', 'lemuen:s3lock'],
       [chess('chess_char_6_02_a'), 'snow', 'sbell2:snow'], [chess('chess_char_6_06_a'), 'stacks', /^pepe:s3:[123]$/],
       [chess('chess_char_6_11_a'), 'copy', /^mlyss:(melee|range)$/],
+      // (2026-12-03) the moments audio.js's event handling used to pick by charId: a key with its delay (`[key, s]`) counts
+      [chess('chess_char_6_18_a'), 'drones', 'whitw2:s3born'], [chess('chess_char_3_20_a'), 'drone', 'kjera:s2end'],
+      [diy('char_377_gdglow', 0), 'drone', 'gdglow:s1end'], [diy('char_4247_oxi', 2), 'oxiWave', 'oxi:s3fire', 'kn'],
+      [diy('char_1015_aglna2', 1), 'dash', 'aglna2:s2begin'], [chess('chess_char_6_16_a'), 'link', 'halo2:s3link'], [chess('chess_char_5_02_a'), 'wake', 'titi:spread', 'kn'],
     ];
+    // (引星棘刺 S3's area: test/audio-skill-projectiles.test.js's battle hears it; 本能的召唤 leaving needs a lured enemy:
+    // test/render/kit-event-fx.test.js reads its kit)
     // (卡涅利安·灵知: their real match paths in test/audio-skill-hit-signals.test.js hear their 'charges'; the rest these dummies do
     // not make — 贝洛内·Mon3tr·黍·新约能天使 S3·流明 and the other kits named in docs/rules/audio.md: test/render/kit-event-fx.test.js
     // reads their kits)
-    const has = (k, key) => [k].flat().some((x) => typeof x === 'string' && (key instanceof RegExp ? key.test(x) : x === key));
+    const has = (k, key) => [k].flat(2).some((x) => typeof x === 'string' && (key instanceof RegExp ? key.test(x) : x === key));
     const missed = [];
     for (const [unit, kind, key, field = 'k'] of cases) {
       const { h, castOnce } = sweepBattle({ label: String(key), unit }, manifest);

@@ -97,8 +97,10 @@ function kjeraRelease(bb) {
         for (const [i, d] of rel.drones.entries()) {
           if (!d.lock || !d.lock.alive) continue;
           const scale = stepMap(rel.ramp, d.lock.id, battle.time, f);
-          // `i` the drone (charpack S2 Funnel_<i>: only Funnel_0's projectile has sound banks — its HIT, `k`; 2026-10-29)
-          battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id, i, ...(i === 0 ? { k: 'kjera:s2' } : null) });
+          // `i` the drone (charpack S2 Funnel_<i>: only Funnel_0's projectile has sound banks — its HIT, `k`; 2026-10-29),
+          // then its TriggerAudioSignalBehaviour after each hit (`_preDelay` 0.6 s) [추정·엔진: the ability's playback speed,
+          // which divides it, taken as 1]
+          battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id, i, ...(i === 0 ? { k: ['kjera:s2', ['kjera:s2end', 0.6]] } : null) });
           battle.dealDamage(unit, d.lock, {
             amount: unit.s.atk * unit.s.atkScaleMul * scale, type: 'arts',
             isSkill: true, isAttack: false, tags: ['skill', 'drone', DRONE_TAG],

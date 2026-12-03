@@ -409,7 +409,7 @@ test('the kits send what the rules read', () => {
   for (const f of ['op-cetsyr.js']) assert.match(src(f), /battle\.fx\('motes', \{ x: unit\.x, y: unit\.y, id: unit\.id, n, cap(: cnt)?, sk, r(: orbit)?, spd(: [^}]+)? \}\)/, f);
   assert.match(src('op-billro.js'), /battle\.fx\('shell', \{[^}]*charged: /);
   assert.match(src('op-billro.js'), /battle\.fx\('devour', \{[^}]*charged: /);
-  assert.match(src('op-titi.js'), /battle\.fx\('wake', \{[^}]*, to, k: 'titi:awake' \}\);[^\n]*\n\s*sleepOthers\(e, to\)/);
+  assert.match(src('op-titi.js'), /battle\.fx\('wake', \{[^}]*, to, k: 'titi:awake', kn: 'titi:spread' \}\);\n\s*sleepOthers\(e, to\);\n\s*if \(to\.length\) ex\.n = to\.length;/);
   assert.match(src('op-angel2.js'), /battle\.fx\('airstrike', \{ x, y, id: unit\.id, r: BOMB_RADIUS, tgt: t\.id, k: 'angel2:t1' \}\)/);
   // their sound keys (`k`, docs/rules/audio.md 「키트가 사건에 싣는 소리 키」; the others: test/audio-cue-links.test.js in a battle)
   assert.match(src('op-philae.js'), /fx\(battle, 'aoe', unit, \{[^}]*skill: 'philae_2', n, k: 'philae:aoe', kn: 'philae:aoehit' \}\)/);
@@ -443,8 +443,10 @@ test('the kits send what the rules read', () => {
     ['op-swire2.js', /k: 'swire2:heal'/], ['op-swire2.js', /k: 'swire2:healhit'/], ['op-swire2.js', /k: 'swire2:throw'/], ['op-vendla.js', /k: 'vendla:s2'/],
     ['op-lemuen.js', /signal: 'aim', on: 1, k: 'lemuen:aim'/], ['op-lemuen.js', /k: \['lemuen:s2hit', 'lemuen:snipe'\]/], ['op-rockr.js', /k: 'rockr:ovs'/],
     ['op-titi.js', /k: 'titi:awake'/], ['op-philae.js', /kn: 'philae:aoehit'/], ['op-svash2.js', /kn: 'svash2:s2redhit'/],
+    ['op-phatm2.js', /k: tok\.mem\.callBoom \? \['phatm2:boom', 'phatm2:boomstart'\] : 'phatm2:boomstart', kn: 'phatm2:boomhit' \}\)/],
   ]) assert.match(src(f), re, f);
-  assert.match(src('op-halo2.js'), /battle\.fx\('link', \{ x: ctx\.targets\[0\]\.x, y: ctx\.targets\[0\]\.y, id: unit\.id, ids: ctx\.targets\.map\(\(e\) => e\.id\) \}\)/);
+  assert.match(src('op-halo2.js'), /battle\.fx\('link', \{ x: ctx\.targets\[0\]\.x, y: ctx\.targets\[0\]\.y, id: unit\.id, ids, \.\.\.\(k\.length \? \{ k \} : null\) \}\)/);
+  assert.match(src('op-halo2.js'), /if \(unit\.def\?\.skill\?\.index === 2\) for \(const id of ids\) if \(!heard\.includes\(id\)\) \{ heard\.push\(id\); k\.push\('halo2:s3link'\); \}/);
   assert.match(src('op-ines.js'), /const ax = from\.x, ay = from\.y[\s\S]*battle\.fx\('beam', \{ x: ax, y: ay, /);
 });
 

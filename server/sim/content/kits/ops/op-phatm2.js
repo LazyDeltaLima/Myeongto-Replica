@@ -173,10 +173,12 @@ function callKit(t, owner, b2) {
         const keys = keysAt(grid, tok);
         const slow = pick('sluggish', 6), dur = pick('buff_time', 6), iv = Math.max(0.1, pick('interval_damage', 0.5));
         const ep = pick('ep_damage_ratio_token', 0), scale = pick('atk_scale', 1), a0 = atk;
-        // `boom`: a lured enemy reached it (its Boom ability, not the 10 s end); `n`: the enemies the damage over time starts on
-        // (audio.js: one boom_hit each)
+        // `boom`: a lured enemy reached it (its Boom ability, not the 10 s end); `n`: the enemies the damage over time starts on.
+        // Sounds (token_phatm2_encdool_kill ON_BUFF_FINISH, public/js/audio.js kitKeys / kitEachKey): its Boom first on the
+        // BUFF_TRIGGER path, the boom_start, then phatm2_s_2[damage]'s boom_hit on each enemy (`kn`, at most the bank's limit)
         const hit = battle.enemiesInKeys([...keys], tok, ANY);
-        battle.fx('aoe', { x: tok.x, y: tok.y, radius: 2, id: tok.id, skill: 'phatm2:call', n: hit.length, ...(tok.mem.callBoom ? { boom: 1 } : null) });
+        battle.fx('aoe', { x: tok.x, y: tok.y, radius: 2, id: tok.id, skill: 'phatm2:call', n: hit.length, ...(tok.mem.callBoom ? { boom: 1 } : null),
+          k: tok.mem.callBoom ? ['phatm2:boom', 'phatm2:boomstart'] : 'phatm2:boomstart', kn: 'phatm2:boomhit' });
         tok.mem.callBoom = false;
         for (const e of hit) {
           if (slow > 0) battle.applyStatus(e, 'sluggish', { duration: slow, source: owner });
