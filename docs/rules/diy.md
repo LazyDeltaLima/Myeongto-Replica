@@ -945,8 +945,12 @@
     위 「돌아올 때」(2026-11-11 공식 클라에서 확인).
   - 지마 S3 거침없는 기세: 망치 스플래시 몫은 블랙보드 `atk_scale_2`(없으면 `_splashAtkScale` 1) × 능력의 `atk_scale`(곱 — `MultiMeleeAttackWithSplashDmg.DoSetData`,
     2026-11-11 공식 클라에서 확인). 확산의 「인접」은 상하좌우 4칸(`Headb2AttackHighlandAOEBase._GetNeighborTiles`, 같은 날 확인 — 키트 그대로).
-    [추정·미조사: 특성의 `attack@atk_scale_2`(0.5)가 S3 능력의 블랙보드에 들어가는지 — 그 블랙보드는 스킬 표 블랙보드 + 재능의 `skill@` 키인데, 같은 능력의 고지대 AoE가
-    재능 1의 `attack@splash_atk_scale`을 거기서 읽으므로 들어가는 길이 따로 있을 것; 못 들어가면 몫은 1(지금의 두 배). 그 타격이 일반 공격으로 세는지(`useDynamicAttackType`)도 안 읽음]
+    그 `atk_scale_2`는 특성의 `attack@atk_scale_2`(0.5)다(2026-12-04, 공식 클라에서 확인 — 키트 그대로): 캐릭터 프리팹의 `UnitDataFlowConfig`가 셋째 스킬에만
+    특성 `attack@atk_scale_2` → 스킬 블랙보드 `atk_scale_2`, 특성 `attack@ability_range_radius` → `ability_range_radius`(고지대 고르기 반경 1.0), 재능 1
+    `attack@splash_atk_scale` → `splash_atk_scale_base`를 그대로 옮기고(`ASSIGN`), 스킬 버프 `headb2_s_3`이 시작 때 `splash_atk_scale` = base × `splash_atk_scale_bonus`를
+    망치 능력 블랙보드에 쓴다. 망치 타격의 공격 종류는 `_attackType` 일반 + 동적(`ApplyDamage._SetAttackTypeByMainTarget`): 주 대상 타격은 普通伤害(NORMAL), 나머지와
+    앞에 적이 없을 때의 모든 타격은 SPLASH(스플래시 쪽은 `APPLY_TO_HAMMER_SUBCLASS_SPLASH_TARGET` — 재능 1 `damage_scale`이 읽음). 키트는 주 타격 `isSplash` 없음·스플래시
+    `isSplash`라 `damage.js isNormalDamage`가 그대로 가른다. 재발 방지: `test/content/op_headb2.test.js` 「S3 无可抵挡 …」.
     기절·빙결·수면은 스킬을 끝내고 남은 망치도 사라진다(2026-11-05, 공식 클라에서 확인): 망치 다섯은 묶음이 아니라 능력 하나(`headb2_s3`, `_additionalTimes` 4)라, `SkillState.OnTick` → `BasicSkill.InterruptIfNot`이 그 능력을 끊으면 다음 망치가 없고, 능력이 시전 중이 아니니 `BasicSkill.OnTick`이 스킬을 끝낸다(`rules/sim.md` 「즉발 스킬의 시전」의 순차 묶음과 다름). 끊겼을 때 표시·동작은 공식 화면과 대조 안 함.
 - Mon3tr의 연쇄 튕김은 치료 금지(禁疗)·고립(孤立) 아군도 고르고 치료한다(2026-11-03, 공식 클라에서 확인): 그녀 치료 투사체의 튕김 선택기
   `ChainedSelectorWithFilter`는 `_ignoreHealFree`·`_ignoreAllyTargetFree`가 켜져 있고, 대상 검사(`TargetOptions`)는 그 옵션이 켜지면 禁疗(치료 목적일 때)·

@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
+import { isNormalDamage } from '../../server/sim/damage.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -283,7 +284,13 @@ test('S3 无可抵挡 (MANUAL, data CUSTOM_RANGE): five hammers on the Skill_3 c
     mh.forEach((c, i) => { approx(c.t - t0, HAMMER_T[i], `T${tier}: hammer ${i + 1} at ${HAMMER_T[i].toFixed(3)} s`, 0.02); approx(c.amount, atkK(i + 1) * sk.bb.atk_scale, `T${tier}: hammer ${i + 1} ${sk.bb.atk_scale * 100} %`); });
     const sh = dmgOn(h, side, (c) => c.t >= t0 && hammerHit(c));
     assert.equal(sh.length, 5, `T${tier}: the splash within 1.5`);
-    sh.forEach((c, i) => approx(c.amount, atkK(i + 1) * sk.bb.atk_scale * 0.5 * ds, `T${tier}: splash ${i + 1}`));
+    // the share: the trait's attack@atk_scale_2 (UnitDataFlowConfig → the skill's atk_scale_2) × atk_scale (docs/rules/diy.md 지마 S3)
+    const share = formOf(tier, elite).trait.bb['attack@atk_scale_2'];
+    assert.equal(share, 0.5, `T${tier}: the trait's attack@atk_scale_2`);
+    sh.forEach((c, i) => approx(c.amount, atkK(i + 1) * sk.bb.atk_scale * share * ds, `T${tier}: splash ${i + 1}`));
+    // the attack type (ApplyDamage._SetAttackTypeByMainTarget): the main hit 普通伤害, the splash SPLASH — not normal attacks
+    assert.ok(mh.every((c) => isNormalDamage(c.dmg) && !c.dmg.isSplash && !c.dmg.isAttack), `T${tier}: the hammer on its main target is 普通伤害, not a normal attack (docs/rules/diy.md 지마 S3)`);
+    assert.ok(sh.every((c) => c.dmg.isSplash && !isNormalDamage(c.dmg) && !c.dmg.isAttack), `T${tier}: the hammer's splash is SPLASH (docs/rules/diy.md 지마 S3)`);
     // the 高台 rounds: hammer k reaches k − 1 steps along the row
     const counts = under.map((e) => dmgOn(h, e, (c) => c.t >= t0 && highland(c)).length);
     assert.deepEqual(counts, [5, 4, 3, 2], `T${tier}: (11, 7) every hammer, (11, 8) from the 2nd, (11, 9) the 3rd, (11, 10) the 4th`);

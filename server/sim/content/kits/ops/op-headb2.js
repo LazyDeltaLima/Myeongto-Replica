@@ -46,14 +46,15 @@
 //   (SKILL3_FRAMES, 9.23 s); she makes no normal attack meanwhile. headb2_s_3: spell_times from −1, +1 at each hammer's spell
 //   ⇒ hammer k at ATK +atk_base + atk_step × (k − 1). Each hammer is centred 1.0 ahead (备注 "每次锤击以正前方1.0距离位置为中心"):
 //   an enemy on the tile ahead is its main target (her order; usually none), atk_scale × ATK physical; every other ground enemy
-//   within HAMMER_SPLASH ("主攻击拥有1.5的溅射半径") takes the trait's splash share (the ability headb2_s3: `_splashAtkScaleKey` atk_scale_2,
-//   `_splashAtkScale` 1, `_attackType` 1 — × atk_scale as well, the kits' 撼地者 convention, 佩佩 S1 — ×汹涌怒火) — skill damage,
-//   not a normal attack. The share is × atk_scale (official client: MultiMeleeAttackWithSplashDmg.DoSetData merges the
-//   blackboard's atk_scale_2 — default `_splashAtkScale` 1 — with the ability's atk_scale by product) [ASSUMED·not checked:
-//   whether the trait's attack@atk_scale_2 reaches the S3 ability's blackboard (the skill's own blackboard plus the talents'
-//   skill@ keys; the same ability's 高台 AoE reads the talent's attack@splash_atk_scale from it, so a route exists, not
-//   read — without it the share is 1), and whether its hits count as normal attacks (`useDynamicAttackType`, `_attackType`
-//   NORMAL; not read)]. Each hammer
+//   within HAMMER_SPLASH ("主攻击拥有1.5的溅射半径") takes the trait's splash share × atk_scale ×汹涌怒火 — skill damage, not a
+//   normal attack (official client: the character prefab's UnitDataFlowConfig assigns, for her third skill only, the trait's
+//   attack@atk_scale_2 to the skill blackboard's atk_scale_2 — with attack@ability_range_radius → ability_range_radius and
+//   talent 1's attack@splash_atk_scale → splash_atk_scale_base, which headb2_s_3 multiplies by splash_atk_scale_bonus into
+//   the hammer ability's splash_atk_scale —; the ability headb2_s3, MultiMeleeAttackWithSplashDmg with `_splashAtkScaleKey`
+//   atk_scale_2, merges it with its atk_scale by product in DoSetData). Its damage is `_attackType` NORMAL with the dynamic
+//   attack type (ApplyDamage._SetAttackTypeByMainTarget): the hit on its main target is 普通伤害, every other hit — all of
+//   them when no enemy is ahead — SPLASH, as damage.js isNormalDamage reads the main hit (no `isSplash`) and the splash
+//   (`isSplash`); the splash carries APPLY_TO_HAMMER_SUBCLASS_SPLASH_TARGET, which 汹涌怒火's damage_scale reads. Each hammer
 //   runs 汹涌怒火's 高台 round at its centre with the skill's change "伤害效果提升至3.5倍，控制效果变为1秒束缚" (the skill's AoE:
 //   splash_atk_scale_base × splash_atk_scale_bonus, headb2_s_3[unmovable] for `unmovable` s instead of 停顿, `_firstIntervalTime`
 //   0.1 then `_intervalTime` 0.125 per step) and the spread (备注 "第二次锤击起，所有本次锤击触发第一天赋的高台生效时将令相邻的未受
