@@ -2530,7 +2530,7 @@ test('规程 补给线 leaves the leaders\' summons 刺胄之弹 and “裂管�
   }
   // co-op 终极's boss round carries a 补给线 share (config enemyScale supplyHp)
   assert.ok(ACT3.config.modes.mode_multi_abyss.enemyScale['14'].supplyHp > 1);
-  // aspdAdd: co-op 终极's round attack speed (its measured round effects), which the summons take like any enemy
+  // aspdAdd: a round row's attack speed (co-op 终极 carried one until the 2026-12-02 update), which the summons take like any enemy
   const enemyScale = { hpMul: 2.6, atkMul: 1.5, speedMul: 1.3, supplyHpMul: 1.3, aspdAdd: 30 };
   // the season's level (its branches: 死亡集群's boss_summon_enemy, 管's summon_enemy — the spawns go through branchSpawn)
   const field = (season, keys, tpl) => {

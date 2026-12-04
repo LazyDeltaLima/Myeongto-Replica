@@ -5166,20 +5166,27 @@ function enemySteps(effects) {
 
 /**
  * Measured round effects: the ENEMY effect each round adds, in order (null: the round adds none), for the modes whose
- * order is known. 规程 co-op 终极 (mode_multi_abyss): the server's `global_effects` of two CN matches on 2026-11-25
- * (stages m06 and m11), the same in both — one new effect per round (upstream PR #1013, hand-ported). Co-op 标准 /
- * 险境 / 绝境: the community tool 路标档案馆 「出怪预览」 (lubiao.wiki tools/garrison-spawn-preview, `buffSchedulesByVariant`
- * of 规程), which names no source; its 终极 order is the server's above, and its 绝境 round 8 agrees with an official
- * CN health-bar measurement (maintainer decision 2026-11-27: the tool is trusted). The single grades keep the stack
- * table above (the tool has no single order). [ASSUMED·서버: the same order on every stage of a mode — 终极 two stages
- * read, 绝境 one screen; 标准 / 险境 only the tool]
+ * order is known. 规程 co-op 终极 (mode_multi_abyss) since the 2026-12-02 tables (V3_1_1): a CN player's comparison of
+ * two live co-op 终极 match records (NGA tid 48023613, 2026-12-02, one on client 2.7.91 and one on 2.8.01; upstream
+ * commit 2e572d7ec, hand-ported) — 急行军 and every attack-speed add are gone, HP ×11.19 and ATK ×2.14 at round 15. Its
+ * 2.7.91 curve is to the last digit the earlier order, the server's `global_effects` of two CN matches on 2026-11-25
+ * (upstream PR #1013): ['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2']. One
+ * effect per round with the season's values reproduces every point of the 2.8.01 curve; [ASSUMED·서버: which id where
+ * several effects share those values — one without attack speed, of the same exclusion family]. Co-op 标准 / 险境 /
+ * 绝境: the community tool 路标档案馆 「出怪预览」 (lubiao.wiki tools/garrison-spawn-preview, `buffSchedulesByVariant` of
+ * 规程, still the pre-2026-12-02 orders), which names no source; its 终极 order is the 2026-11-25 server's above, its
+ * 绝境 rounds 8 / 10 / 11 agree with official CN health-bar measurements (maintainer decision 2026-11-27: the tool is
+ * trusted), and upstream reports CN measurements of all three matching every round's HP and ATK (upstream history
+ * §37.376, 2026-11-29; the measurements are not public). The single grades keep the stack table above (the tool has no
+ * single order). [ASSUMED·서버: the same order on every stage of a mode; 标准 / 险境 / 绝境 unchanged by the 2026-12-02
+ * update — no measurement after it]
  */
 const SEASON_ENEMY_ROUND_EFFECTS = {
   act3autochess: Object.fromEntries(Object.entries({
     mode_multi_funny: ['4', '2', '-', '-', '-', '2', '-', '-', '-', '-', '-', '3', '-', '-'],
     mode_multi_normal: ['4', '7', '-', '7', '2', '2', '12', '14', '13', '2', '13', '13', '20', '-', '2'],
     mode_multi_hard: ['7', '7', '-', '7', '2_2', '7', '7', '-', '2_2', '2_2', '7', '2_3', '21', '21', '2'],
-    mode_multi_abyss: ['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2'],
+    mode_multi_abyss: ['9', '7', '2', '7', '2_3', '7', '2_3', '2', '16', '38', '9', '2_3', '27', '27', '2'],
   }).map(([m, ids]) => [m, ids.map((id) => (id === '-' ? null : `aceffect_enemy_${id}`))])),
 };
 

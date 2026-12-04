@@ -169,7 +169,7 @@
  "server/match/StubMatch.js": 2,
  "server/match/unite.js": 8,
  "server/match/unitTally.js": 1,
- "server/match/waves.js": 29,
+ "server/match/waves.js": 28,
  "server/net.js": 5,
  "server/packs.js": 1,
  "server/sim/Battle.js": 9,

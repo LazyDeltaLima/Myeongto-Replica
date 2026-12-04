@@ -1,9 +1,10 @@
 // 规程 co-op 终极 (act3autochess mode_multi_abyss): its non-leader enemy multipliers are the measured round effects —
-// one ENEMY effect added per round, in the order two official CN matches carried (tools/build-data.mjs
-// SEASON_ENEMY_ROUND_EFFECTS, upstream PR #1013 hand-ported) — folded from the season's effect blackboards with no base
-// multiplier, and their additive attack speed (`aspdAdd`, `enemy_attribute_add` attack_speed) reaches every enemy:
-// wave enemies, bounty enemies, the leaders and the leaders' summons (docs/rules/sim.md 「규정 적·보스」 라운드 적 효과).
-// The other 规程 modes and the 盟约 keep the stack table and have no attack-speed bonus.
+// one ENEMY effect added per round, in the order the 2026-12-02 update's live matches give (tools/build-data.mjs
+// SEASON_ENEMY_ROUND_EFFECTS, upstream commit 2e572d7ec hand-ported; before it, upstream PR #1013's order) — folded
+// from the season's effect blackboards with no base multiplier (docs/rules/sim.md 「규정 적·보스」 라운드 적 효과).
+// No 规程 order carries an attack-speed effect since that update; the engine path for one (`aspdAdd`,
+// `enemy_attribute_add` attack_speed, to wave enemies, bounty enemies, the leaders and the leaders' summons) stays and
+// is checked here on a round row given an attack-speed bonus.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getData } from '../../server/data.js';
@@ -21,7 +22,7 @@ const REAL = { skip: !hasGeneratedData() };
 const quiet = { warn() {}, error() {}, info() {}, debug() {} };
 const ACT3 = hasGeneratedData() ? getData({ log: quiet, season: 'act3autochess' }) : null;
 const MODE = 'mode_multi_abyss';
-const ORDER = ['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2'].map((id) => `aceffect_enemy_${id}`);
+const ORDER = ['9', '7', '2', '7', '2_3', '7', '2_3', '2', '16', '38', '9', '2_3', '27', '27', '2'].map((id) => `aceffect_enemy_${id}`);
 // co-op 标准 / 险境 / 绝境: the community tool's orders (null: no new effect that round)
 const OTHER_ORDERS = Object.fromEntries(Object.entries({
   mode_multi_funny: ['4', '2', '-', '-', '-', '2', '-', '-', '-', '-', '-', '3', '-', '-'],
@@ -55,36 +56,47 @@ function foldCheck(rows, order, mode) {
   return rows;
 }
 
-test('规程 co-op: each round row is its order\'s effects folded from the season\'s blackboards (终极 measured, 标准 / 险境 / 绝境 the tool\'s); only 终极 has an ASPD bonus', REAL, () => {
+test('规程 co-op: each round row is its order\'s effects folded from the season\'s blackboards (终极 measured, 标准 / 险境 / 绝境 the tool\'s); no ASPD or move-speed bonus', REAL, () => {
   for (const [mode, order] of [[MODE, ORDER], ...Object.entries(OTHER_ORDERS)]) {
     const r = foldCheck(ACT3.config.modes[mode].enemyScale, order, mode);
-    if (mode !== MODE) assert.ok(Object.values(r).every((row) => row.aspdAdd === undefined && row.speed === 1), `${mode}: no speed effects`);
+    assert.ok(Object.values(r).every((row) => row.aspdAdd === undefined && row.speed === 1), `${mode}: no speed effects`);
   }
   const rows = ACT3.config.modes[MODE].enemyScale;
-  // the numbers upstream PR #1013 and the research table give (8 R: 3.88, 14 R: 12.28; attack speed +10 → +30)
-  near(rows[8].hp, 3.881779, 'R8 hp');
-  near(rows[14].hp, 12.280707, 'R14 hp');
-  near(rows[14].atk, 1.1 ** 8, 'R14 atk: eight ×1.1 effects, no 攻坚装备 ×1.11');
+  // the 2.8.01 live-match curve (upstream commit 2e572d7ec): HP ×11.19 and ATK ×2.14 at round 15, the ATK of eight ×1.1
+  near(rows[15].hp, 11.192754, 'R15 hp');
+  near(rows[8].hp, 3.482852, 'R8 hp');
+  near(rows[14].hp, 10.363661, 'R14 hp');
+  near(rows[15].atk, 1.1 ** 8, 'R15 atk: eight ×1.1 effects, no 攻坚装备 ×1.11');
+  // the earlier order (2026-11-25 server records, upstream PR #1013) folds to the 2.7.91 curve the comparison read
+  const before = ['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2'];
+  let hp = 1;
+  for (const id of before) for (const b of ACT3.effects[`aceffect_enemy_${id}`].buffs) if (b.bb.max_hp != null) hp *= b.bb.max_hp;
+  assert.equal(hp.toFixed(2), '15.96', 'the earlier order ends at HP ×15.96');
+  assert.equal((rows[15].hp / hp).toFixed(2), '0.70', 'R15: 0.70 of the 2.7.91 curve');
   // the community tool's values; 绝境 R8 agrees with an official health-bar measurement (×2.91 / ×3.05)
   near(ACT3.config.modes.mode_multi_hard.enemyScale[8].hp, 3.234816, '绝境 R8 hp');
   near(ACT3.config.modes.mode_multi_hard.enemyScale[14].hp, 9.52542, '绝境 R14 hp');
   near(ACT3.config.modes.mode_multi_normal.enemyScale[14].hp, 3.899902, '险境 R14 hp');
   near(ACT3.config.modes.mode_multi_funny.enemyScale[14].hp, 1.119744, '标准 R14 hp');
-  assert.deepEqual(Object.values(rows).map((r) => r.aspdAdd), [10, 15, 15, 15, 15, 15, 15, 15, 15, 15, 25, 25, 30, 30, 30]);
-  assert.deepEqual(Object.values(rows).map((r) => r.speed), [1, 1, ...Array(13).fill(1.3)], '急行军 from round 3');
   for (const [D, name] of [[ACT3, '规程'], [DATA, '盟约']]) {
     for (const [id, m] of Object.entries(D.config.modes)) {
-      if (D === ACT3 && id === MODE) continue;
       for (const [r, row] of Object.entries(m.enemyScale || {})) assert.equal(row.aspdAdd, undefined, `${name} ${id} R${r}`);
     }
   }
 });
 
-test('规程 co-op 终极: GameData and the wave builders carry aspdAdd to wave enemies and leaders (not the leader HP)', REAL, () => {
-  const gd = new GameData(ACT3, MODE);
+/** 规程 with co-op 终极's round rows given `add` attack speed: the engine path an attack-speed round effect would take. */
+const withAspd = (add) => {
+  const m = ACT3.config.modes[MODE];
+  const enemyScale = Object.fromEntries(Object.entries(m.enemyScale).map(([r, row]) => [r, { ...row, aspdAdd: add }]));
+  return { ...ACT3, config: { ...ACT3.config, modes: { ...ACT3.config.modes, [MODE]: { ...m, enemyScale } } } };
+};
+
+test('a round row\'s aspdAdd: GameData and the wave builders carry it to wave enemies and leaders (not the leader HP)', REAL, () => {
+  const gd = new GameData(withAspd(30), MODE);
   assert.equal(gd.enemyScale(13).aspdAdd, 30);
   assert.equal(gd.leaderScale(15).aspdAdd, 30);
-  assert.equal(new GameData(ACT3, 'mode_multi_hard').enemyScale(13).aspdAdd, undefined);
+  assert.equal(new GameData(ACT3, MODE).enemyScale(13).aspdAdd, undefined);
   const rng = createRng(21);
   const setup = setupMatchWaves(gd, rng);
   const wave = buildNormalWave(gd, rng, setup, 13);
@@ -98,9 +110,9 @@ test('规程 co-op 终极: GameData and the wave builders carry aspdAdd to wave 
   assert.ok(!('hpMul' in leader.mods), 'the leader HP is the shared pool');
 });
 
-test('real match path: a 规程 co-op 终极 normal field spawns its enemies with the round\'s attack speed added; 绝境 without', REAL, () => {
-  const run = (modeId) => {
-    const h = makeMatch({ mode: 'coop', modeId, humans: 2, seed: 5, data: ACT3, season: 'act3autochess' }).start();
+test('real match path: a normal field spawns its enemies with the round row\'s attack speed added; without one, the data\'s', REAL, () => {
+  const run = (data) => {
+    const h = makeMatch({ mode: 'coop', modeId: MODE, humans: 2, seed: 5, data, season: 'act3autochess' }).start();
     h.toPrep(2);
     const spec = buildBattleSpec({ battleId: 'abyss.normal', ...h.m._normalOpts(h.ps('p_0')) });
     const b = createBattleFromSpec(spec, undefined, { recordEvents: false, quiet: true });
@@ -109,15 +121,15 @@ test('real match path: a 规程 co-op 终极 normal field spawns its enemies wit
     h.m.dispose();
     return seen;
   };
-  const abyss = run(MODE);
-  assert.ok(abyss.length > 0, 'enemies spawned');
-  for (const e of abyss) {
-    assert.equal(e.base.aspd, e.def.aspd + 15, `${e.defId}: data ${e.def.aspd} + R2's 15`);
+  const boosted = run(withAspd(15));
+  assert.ok(boosted.length > 0, 'enemies spawned');
+  for (const e of boosted) {
+    assert.equal(e.base.aspd, e.def.aspd + 15, `${e.defId}: data ${e.def.aspd} + the row's 15`);
     near(e.base.maxHp, e.def.maxHp * (e.mods.hpMul ?? 1), `${e.defId} hp`);
   }
-  const hard = run('mode_multi_hard');
-  assert.ok(hard.length > 0);
-  for (const e of hard) assert.equal(e.base.aspd, e.def.aspd, `${e.defId}: no bonus on 绝境`);
+  const plain = run(ACT3);
+  assert.ok(plain.length > 0);
+  for (const e of plain) assert.equal(e.base.aspd, e.def.aspd, `${e.defId}: no bonus in the 2026-12-02 order`);
 });
 
 test('a leader whose data attack speed is 0 (假想敌：铳 / 管 / 弦) keeps the round\'s attack speed on top of its floor', REAL, () => {

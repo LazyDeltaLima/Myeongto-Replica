@@ -512,8 +512,8 @@ const nearestOf = (b, e, pred) => {
 };
 /**
  * Apply a floor to an enemy whose data attack speed is 0 (skill-driven leaders: 铳/管/弦): the floor (or the talent
- * stacks in `extra`, whichever is higher) is its attack speed. A round's added attack speed (`aspdAdd`, 规程 co-op 终极's
- * round effects: spawns.js sets `base.aspd` = data + aspdAdd) stays on top, so the buff counts from the data's value,
+ * stacks in `extra`, whichever is higher) is its attack speed. A round's added attack speed (`aspdAdd`, a measured round
+ * order's attack-speed effects — 规程 co-op 终极 before the 2026-12-02 update: spawns.js sets `base.aspd` = data + aspdAdd) stays on top, so the buff counts from the data's value,
  * not the whole base — counted from the base, the round's bonus cancelled out (upstream PR #1013's merge fix)
  * [ASSUMED·자료 없음: how the official client scales these skill-driven attacks under a global attack-speed effect].
  * @param {Battle} b @param {Unit} e @param {number} [extra]

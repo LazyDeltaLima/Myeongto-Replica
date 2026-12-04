@@ -704,9 +704,10 @@ export class GameData {
 
   /**
    * Official enemy multipliers of round r (config enemyScale: the PRTS table + 终极 speed ×1.15 from R3). `supplyHpMul`
-   * (only when ≠ 1: co-op 终极 R5–R15) = the share of hpMul from 补给线 / 补给线II (config `supplyHp`), effects whose
+   * (only when ≠ 1: the rounds from a 规程 co-op mode's first HP-only effect on) = the share of hpMul from 补给线 / 补给线II (config `supplyHp`), effects whose
    * `enemy_exclude` leaves out the 14 器物 hit-count keys — they take hpMul / supplyHpMul (archetypes.js `times`).
-   * `aspdAdd` (only when ≠ 0: 规程 co-op 终极, its measured round effects) = attack speed added to every enemy's.
+   * `aspdAdd` (only when ≠ 0: a measured round order with an attack-speed effect — 规程 co-op 终极 before the 2026-12-02
+   * update, none since) = attack speed added to every enemy's.
    * A custom round plan's round reads its source round's entry with the plan's HP / ATK (an added round's rise on).
    * @param {number} r
    */

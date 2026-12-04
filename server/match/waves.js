@@ -323,7 +323,7 @@ export function roundMods(scale) {
 
 /**
  * The spawn mods of a leader (tag 'boss') in round r: the round's ATK / speed / added attack speed but not its HP (the
- * shared pool; the round's effects reach it like any enemy, 规程 co-op 终极's attack speed too) —
+ * shared pool; the round's effects reach it like any enemy, an added attack speed too) —
  * GameData.leaderScale, which a custom 规则 match shapes with its 敌方领袖 percents (DEF / RES only when it sets them).
  * @param {GameData} gd @param {number} r
  */
@@ -696,7 +696,7 @@ export function previewOf(spawns) {
   /**
    * `paths`: a walking leader's routes, added by the boss-prep view (match/views.js)
    * @type {Array<{ enemyKey: string, count: number, gate: string, t: number, fly: boolean, elite: boolean, boss: boolean,
-   *   source: string, tag: string|null, start?: number[], paths?: any[], _seq?: number }>}
+   *   source: string, tag: string|null, start?: number[], paths?: number[][][], _seq?: number }>}
    */
   const out = [];
   let seq = 0;
