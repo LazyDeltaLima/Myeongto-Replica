@@ -1,7 +1,7 @@
 // test/render/aglna2-s3-edge.test.js — 予愿安洁莉娜 (char_1015_aglna2) S3's edge line (docs/rules/fx.md 「안젤리나 더 멜로우 위시
 // S3 가장자리 선」): skchr_aglna2_3/Toggle/BlockToggle's RangeLineEffectEmitter draws aglna2_skill_03_range_line_01 along her
-// range's outline while the skill runs. The sim sends the range tiles on S3's 'takeoff' and on each landing ('aglnaFlight'
-// off); the line is the skill's (`life: 'skill'`: stopBuffs ends it with the skill) and its operator's (ended as she leaves).
+// range's outline while the skill runs. The sim sends the range tiles on S3's 'takeoff', on each landing ('aglnaFlight'
+// off) and on a 'field' when her range changes between them; the line is the skill's (`life: 'skill'`: stopBuffs ends it with the skill) and its operator's (ended as she leaves).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,8 +13,8 @@ import { fxEvent } from '../helpers/fxEvent.js';
 const LINE = 'aglna2_skill_03_range_line_01';
 const count = (list, n) => list.filter((x) => x.split('@')[0] === n).length;
 
-test('the plan: an S3 takeoff or landing with `cells` holds the edge line in one slot until the skill ends; one without draws nothing', () => {
-  for (const kind of ['takeoff', 'aglnaFlight']) {
+test('the plan: an S3 takeoff, landing or range change (\'field\') with `cells` holds the edge line in one slot until the skill ends; one without draws nothing', () => {
+  for (const kind of ['takeoff', 'aglnaFlight', 'field']) {
     const p = kitOfficialPlan(kind, { id: 1, cells: [[3, 9]] }, 'aglna2');
     assert.deepEqual(p?.play, [{ n: LINE, edge: 'cells', slot: 'aglna2Edge', life: 'skill' }], `${kind}: the line, the skill's`);
     assert.equal(kitOfficialPlan(kind, { id: 1 }, 'aglna2'), null, `${kind} without her range (S1 / S2, a flight leaving, the landing home)`);

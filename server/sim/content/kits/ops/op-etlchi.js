@@ -32,6 +32,8 @@ export function sickleAlly(battle, unit) {
 }
 /** The S2 ally selector's `_postFilter`: CREATED_TIME_DES. */
 const SICKLE_SORT = 34;
+/** The buff each 血镰 is (its ON_BUFF_TRIGGER AOEDamage cuts): the 'dmg' moment whose effect is on each enemy cut. */
+const SICKLE_MOMENT = 'etlchi_s_2[aoe]';
 
 /** @type {KitFns} */
 export default {
@@ -59,7 +61,8 @@ export default {
             const other = sickleAlly(battle, unit);
             unit.mem.sickles = other ? [unit, other] : [unit];
             unit.mem.sickleAcc = 0;
-            for (const a of unit.mem.sickles) battle.fx('aoe', { x: a.x, y: a.y, id: unit.id, r: RING1, skill: 'etlchiSickle' });
+            // `carrier`: the unit the 血镰 is on — the other one wears the skill's buffs too (render/fx/kitofficial.js aoe.etlchi)
+            for (const a of unit.mem.sickles) battle.fx('aoe', { x: a.x, y: a.y, id: unit.id, r: RING1, skill: 'etlchiSickle', carrier: a.id });
           },
           onTick({ battle, unit, dt }) {
             const iv = Math.max(0.1, num(bb.interval, 0.5));
@@ -73,7 +76,7 @@ export default {
                 const air = !!a.s.flags.liftoff;
                 for (const e of battle.foesInRadius(a.x, a.y, RING1)) {
                   if (e.isFlying && !air) continue;
-                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'bloodSickle'] });
+                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'bloodSickle'], moment: SICKLE_MOMENT });
                 }
               }
             }

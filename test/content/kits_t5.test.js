@@ -409,6 +409,29 @@ test('隐德来希 S2 绯红壁合: the other 血镰 goes to the latest created 
   run(true);   // a 孤立 latest ally is refused (allySelectable): the next latest
 });
 
+test('隐德来希 S2 绯红壁合\'s look (docs/rules/fx.md 「엔텔레키아 S2 혈낫의 이펙트」): the start names each 血镰\'s carrier — the other one wears etlchi_s_2[aoe] / [eff] too — and every cut carries the moment etlchi_s_2[aoe] (its etlchi_skill_02_hit_01 on the enemy)', async () => {
+  const { getDefaultSource } = await import('../../server/sim/simdata.js');
+  const ET = 'chess_char_5_06_a';
+  const s2 = getDefaultSource().rawChess(ET).skills.find((s) => s.skillId === 'skchr_etlchi_2').index;
+  const h = makeBattle({
+    defs: { chess: { a_new: ally('a_new') }, enemies: { e_d: dummy('e_d') } },
+    units: [{ chessId: ET, row: 10, col: 4, skillIndex: s2 }, { chessId: 'a_new', row: 12, col: 8 }],
+    enemies: [{ key: 'e_d', pos: [12, 9] }, { key: 'e_d', pos: [10, 5] }],
+    autoFinish: false, timeLimit: 60, captureNoisy: true,
+  });
+  const u = h.unit(ET), other = h.unit('a_new');
+  assert.ok(h.runUntil(() => h.b.allyUnits.every((a) => a.deployed), 3), 'all deployed');
+  u.skill.activate('manual', { free: true });
+  assert.ok(h.runUntil(() => u.skill.active, 3), 'S2 cast');
+  h.run(2);
+  const starts = h.eventsOf('fx').filter((e) => e[1] === 'aoe' && e[4].skill === 'etlchiSickle' && e[4].id === u.id);
+  assert.deepEqual(starts.map((e) => e[4].carrier).sort(), [u.id, other.id].sort(), 'one start per carrier, naming it');
+  const cuts = h.eventsOf('dmg').filter((e) => Array.isArray(e[8]) && e[8].some((m) => m[0] === 'etlchi_s_2[aoe]' && m[1] === u.id));
+  const foes = new Set(cuts.map((e) => e[1]));
+  assert.ok(foes.size === 2, `both enemies cut with the moment — by her 血镰 and by the other\'s (${foes.size})`);
+  clean(h);
+});
+
 test('隐德来希 T1 萃血 steals max HP + 200 arts/s DoT; T2 重盈 once below 25 % → heal 50 %, phys taken −10 %', () => {
   const h = makeBattle({
     defs: { enemies: { enemy_dummy: dummy() } },

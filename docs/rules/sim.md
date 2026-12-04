@@ -493,7 +493,7 @@ S1(자동)의 몸 돌리기는 최대 HP 오퍼레이터 쪽이다. 엔진이 �
 자신 제외(`_excludeOwner`), 孤立 아군 제외(`Battle.allySelectable`), `_maxNum` 1, 정렬 `_postFilter` 34 `CREATED_TIME_DES` = 가장 늦게 생긴 유닛(배치 순서
 `deploySeq`; 【이동】은 새 유닛이라 새 번호 — `targeting.js trigAllyFirst`). 그 전 키트의 「주변 적이 가장 많은 아군, 같으면 가까운 아군」은 근거 없는
 규칙이라 걷었다(`op-etlchi.js sickleAlly`). 고를 아군이 없으면 혈낫은 그녀에게만. 재발 방지: `test/content/kits_t5.test.js`
-「隐德来希 S2 绯红壁合: the other 血镰 goes to the latest created ground ally…」.
+「隐德来希 S2 绯红壁合: the other 血镰 goes to the latest created ground ally…」. 그 아군 몸과 벤 적의 이펙트는 `fx.md` 「엔텔레키아 S2 혈낫의 이펙트」.
 
 ## 중장 스킬 공식 TAKE_DAMAGE — 관리자 결정 2026-10-28 「공식대로」
 - 규칙: 수동(MANUAL) 중장 스킬은 모두 공식 `act2autochess skillTriggerDataList`의 TANK 행 `TAKE_DAMAGE`를 따른다 — 선발(자선) 중장과

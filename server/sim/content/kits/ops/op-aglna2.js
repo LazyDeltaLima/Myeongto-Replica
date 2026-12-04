@@ -124,8 +124,9 @@ function takeOff(battle, unit, cells = null) {
  * S3's edge line: skchr_aglna2_3/Toggle/BlockToggle (attached by the Toggle wrapper as the skill starts, detached as it
  * ends) holds a RangeLineEffectEmitter, aglna2_skill_03_range_line_01 along the outline of her attack range — on from the
  * ability's attach to its detach, the block toggle itself only switching its [blocked] / [unblocked] buffs (official
- * client). Her range tiles [x, y] ride on S3's 'takeoff' and on each landing ('aglnaFlight' off), events she sends anyway
- * (render/fx/kitofficial.js 'takeoff' / 'aglnaFlight'; the render ends the line with the skill).
+ * client). Her range tiles [x, y] ride on S3's 'takeoff' and on each landing ('aglnaFlight' off), events she sends anyway,
+ * and on a 'field' whenever her range tiles change between them (the kit's syncEdge; render/fx/kitofficial.js 'takeoff' /
+ * 'aglnaFlight' / 'field'; the render ends the line with the skill).
  * @param {Unit} unit
  */
 const edgeCells = (unit) => (unit.rangeKeys ?? []).map((k) => [k % COLS, Math.floor(k / COLS)]);
@@ -221,6 +222,30 @@ export default {
     // the flight under way — out to a flyer's tile (S3) or back home (after it): { r, c, speed, home, next }
     /** @type {Aglna2Flight | null} */
     let flight = null;
+    // the range tiles S3's edge line shows (the `rangeKeys` array last sent and its keys) — null outside S3
+    /** @type {{ keys: ReadonlyArray<number>, set: Set<number> } | null} */
+    let edge = null;
+
+    /** The cells of S3's edge line now (edgeCells), remembered as shown. @param {Unit} unit */
+    function edgeOut(unit) {
+      const keys = unit.rangeKeys ?? [];
+      edge = { keys, set: new Set(keys) };
+      return edgeCells(unit);
+    }
+    /**
+     * S3's edge line follows every change of her attack range (the client's RangeLineEffectHandler redraws on
+     * OnCharacterAttackRangeUpdate): between a take-off and a landing, which carry the cells themselves, a change of her
+     * range tiles (a range buff coming or going) sends 'field' { id, cells }. A reference check first: the engine replaces
+     * the array on every rebuild.
+     * @param {Battle} battle @param {Unit} unit
+     */
+    function syncEdge(battle, unit) {
+      const keys = unit.rangeKeys ?? [];
+      if (!edge || edge.keys === keys) return;
+      const was = edge.set;
+      if (keys.length === was.size && keys.every((k) => was.has(k))) { edge.keys = keys; return; }
+      battle.fx('field', { x: unit.x, y: unit.y, id: unit.id, cells: edgeOut(unit) });
+    }
 
     /** The original 3-9 of her deployment tile (S3 "原技能范围"), grown by her permanent rangeExtend. @param {Unit} unit */
     const keys39 = (unit) => absoluteRangeKeys(g39, /** @type {Aglna2St} */ (st).r0, /** @type {Aglna2St} */ (st).c0, /** @type {Aglna2St} */ (st).dir0, unit.s.baseRangeExtend || 0);
@@ -296,7 +321,7 @@ export default {
       flight = null;
       battle.removeBuff(unit, MOVE_KEY);
       // (S3 still on: her range where she landed — the edge line follows it, edgeCells)
-      const cells = skillOn(unit, S3) && unit.alive && unit.deployed ? edgeCells(unit) : null;
+      const cells = skillOn(unit, S3) && unit.alive && unit.deployed ? edgeOut(unit) : null;
       battle.fx('aglnaFlight', { x: unit.x, y: unit.y, id: unit.id, on: 0, dir: unit.dir, ...(cells ? { cells } : null) });
     }
     /** The deployment direction after a move (备注 "改变部署方向为与最近一次移动方向接近一致，不影响攻击范围"). @param {Aglna2Flight} f */
@@ -387,7 +412,7 @@ export default {
           targeting: s3Targeting,
           attack: { atkScale: num(b3['attack@atk_scale'], 1) },
           onStart({ battle, unit, skill }) {
-            takeOff(battle, unit, edgeCells(unit));   // (the skill's range is on: _applyMods came first)
+            takeOff(battle, unit, edgeOut(unit));   // (the skill's range is on: _applyMods came first)
             holdTakeOff(battle, unit, FLY_CLIP);   // S3_TakeOff: Skill_3_Begin
             // (a return flight still under way: she is put down where it was going at once)
             if (flight) { unit.x = flight.c; unit.y = flight.r; if (flight.home) arrive(battle, unit); else { stopFlight(battle, unit); snapBack(unit); } }
@@ -395,6 +420,7 @@ export default {
             s3Targeting.rangeGrid = g39x4;
           },
           onEnd({ battle, unit, reason }) {
+            edge = null;
             s3Targeting.rangeGrid = g39x4;
             battle.setExtraRange(unit, null);
             // back to her deployment tile (备注 "技能结束时若位于初始位置则降落；否则执行一次以初始位置为目标的返回移动"): a flight
@@ -493,6 +519,7 @@ export default {
         }, { owner: unit });
         battle.on('tick', () => {
           if (!skillOn(unit, S3) || !up(unit)) return;
+          if (!flight) syncEdge(battle, unit);   // (in flight the line stays as it was: see docs/rules/fx.md)
           // the flyers of her range move ×(1 − move_speed), selectable or not
           if (slow > 0) {
             const keys = unit.rangeKeySet;
@@ -524,6 +551,7 @@ export default {
           if (flight) { stopFlight(battle, unit); snapBack(unit); }
           dropMarker(battle);
           st = null;
+          edge = null;
           battle.setExtraRange(unit, null);
         }, { owner: unit });
       },

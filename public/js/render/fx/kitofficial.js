@@ -101,7 +101,8 @@ export const KIT_NO_STAND_IN = Object.freeze(new Set(['aglna2|takeoff', 'bgsnow|
 // (`_edgeLineRendererEffectKey` aglna2_skill_03_range_line_01, `_heightOffset` 0.4, `_lineOffsetToMapCenter` as 테리토리야's)
 // shows on the ability's ON_ATTACHED and hides on its ON_DETACHED — the Toggle wrapper (ActiveAbilityWrapper `_isInfinity`)
 // attaches it as the skill starts and detaches it as it ends; the block toggle switches only its buffs. The sim sends her
-// range tiles `cells` on S3's 'takeoff' and on each landing while S3 runs ('aglnaFlight' off; kits op-aglna2.js edgeCells)
+// range tiles `cells` on S3's 'takeoff', on each landing while S3 runs ('aglnaFlight' off; kits op-aglna2.js edgeCells) and
+// on a 'field' when her range changes between them (2026-12-04)
 // (her S1 / S2 takeoffs and S3's own carry no prefab at that moment, so no lift ring either: KIT_NO_STAND_IN 'aglna2|takeoff')
 /** @type {KitPlanFn} */
 const AGLNA2_EDGE = cite('skchr_aglna2_3/Toggle/BlockToggle', (o) => (Array.isArray(o.cells)
@@ -247,6 +248,9 @@ export const KIT_OFFICIAL = {
     dminon: cite(['dminon_t_1[dmg]', 'char_4246_dminon/Others/Direction/CommonAbilities/GatherEffect'], (o) => (o.k === 'dminon_t_1[dmg]' ? { play: [once('dminon_talent_hit_01', 'id')] } : null)),
     // (2026-11-05) 矩 S2's extra damage: ju_s_2[damage] ON_BUFF_FINISH, its AdvancedApplyDamage and hit_02 on the enemy (its start: juExtra)
     ju: cite('ju_s_2[damage]', (o) => (o.k === 'ju_s_2[damage]' ? { play: [once('ju_skill_02_hit_02', 'id')] } : null)),
+    // (2026-12-04) 隐德来希 S2's 血镰 (kits op-etlchi.js SICKLE_MOMENT): etlchi_s_2[aoe] runs the template etlchi_s_2, whose
+    // ON_BUFF_TRIGGER AOEDamage creates its blackboard `effect` etlchi_skill_02_hit_01 on each enemy it cuts (TARGET)
+    etlchi: cite('etlchi_s_2[aoe]', (o) => (o.k === 'etlchi_s_2[aoe]' ? { play: [once('etlchi_skill_02_hit_01', 'id')] } : null)),
     // 泡泡 T1 尖刺盾: bubble_t_1 ON_TAKE_DAMAGE puts bubble_t_1[atk_down] (overrideEffectKey bubble_talent_buff, its blackboard
     // duration) on the attacker; a later hit extends the one buff (maxStackCnt 1) — one slot per attacker
     bubble: cite('bubble_t_1[atk_down]', (o) => (o.k === 'bubble_t_1[atk_down]'
@@ -824,6 +828,11 @@ export const KIT_OFFICIAL = {
   // judge_skill_02_weapon_hit_01 on her — enemies hit or not)
   // 折桠 S2's FirstAttack (held by branch_s_2[first], no damage, no target needed: the skill's opening 战栗 blast, the sim's 'aoe')
   aoe: {
+    // (2026-12-04) 隐德来希 S2 绯红壁合: the other carrier of a 血镰 (skchr_etlchi_2/Ally `_activeBuffs`) wears the same two buffs as
+    // she does for the skill's duration — etlchi_s_2[aoe] (overrideEffectKey etlchi_skill_02_buff_01) and etlchi_s_2[eff]
+    // (etlchi_skill_02_range_01); hers are the skill's own buffs (skillBuff). The sim's start 'aoe' names each `carrier`
+    etlchi: cite(['etlchi_s_2[aoe]', 'etlchi_s_2[eff]'], (o) => (o.skill === 'etlchiSickle' && o.carrier != null && o.carrier !== o.id
+      ? { play: [{ tpl: 'etlchi_s_2[aoe]', on: 'carrier', life: 'skill' }, { tpl: 'etlchi_s_2[eff]', on: 'carrier', life: 'skill' }] } : null)),
     // (2026-11-10) 레이지 아이언하이드 T1 荒蛮之心: knocked out, acrbot[t2] fires projectile_chr_acrbot_t2 on its tile — its
     // `_effectsWhenStart` char_acrbot_ability_02_die_01 there (the CN char pack, battle/prefabs/effects/char.ab)
     acrbot: cite('projectile_chr_acrbot_t2', (o) => (o.skill === 'acrbot_t2' ? { play: [{ ...once('char_acrbot_ability_02_die_01', 'point'), bundle: 'acrbot' }] } : null)),
@@ -966,6 +975,8 @@ export const KIT_OFFICIAL = {
       ...(Array.isArray(o.cells) ? o.cells : []).map(([x, y]) => ({ n: 'dminon_talent_range_01', on: 'point', at: [x, y], slot: `dminonField${x},${y}` })),
       { n: 'dminon_range_line_01', edge: 'cells', slot: 'dminonEdge' },
     ] })),
+    // (2026-12-04) 予愿安洁莉娜 S3: her range changed between a take-off and a landing (kits op-aglna2.js syncEdge)
+    aglna2: AGLNA2_EDGE,
   },
   // 引星棘刺 T2 视界: Talent/2 tiles_ally (CharacterSharedTileAuraAbility `_showEffectWhenAttach`, `_tileEffectKey` thorn2_buff)
   // on each tile her card chose, until she leaves — `cells` [[x, y]…] (sim kit op-thorn2.js). The client lays them

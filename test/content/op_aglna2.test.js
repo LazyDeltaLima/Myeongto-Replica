@@ -432,7 +432,7 @@ test('S3 move: blocking nothing, she flies (2.4 tiles/s, 无敌, disarmed, her b
   }
 });
 
-test('S3 edge line (skchr_aglna2_3/Toggle/BlockToggle RangeLineEffectEmitter, docs/rules/fx.md 「안젤리나 더 멜로우 위시 S3 가장자리 선」): her range tiles ride on S3\'s takeoff and on each landing while S3 runs — none on S1 / S2 take-offs or the landing home after the skill, and no fx event of their own', () => {
+test('S3 edge line (skchr_aglna2_3/Toggle/BlockToggle RangeLineEffectEmitter, docs/rules/fx.md 「안젤리나 더 멜로우 위시 S3 가장자리 선」): her range tiles ride on S3\'s takeoff and on each landing while S3 runs — none on S1 / S2 take-offs or the landing home after the skill, and no \'field\' while her range stays as they named it', () => {
   const cellsOf = (u) => [...u.rangeKeys].map((k) => `${k % COLS},${Math.floor(k / COLS)}`).sort();
   const asSet = (cells) => cells.map(([x, y]) => `${x},${y}`).sort();
   const { h, u } = field({ tier: 6, elite: true, skill: 2 });
@@ -451,7 +451,7 @@ test('S3 edge line (skchr_aglna2_3/Toggle/BlockToggle RangeLineEffectEmitter, do
   assert.ok(h.runUntil(() => u.tileR === 10 && u.tileC === 4, 6), 'home');
   const home = h.eventsOf('fx').filter((e) => e[1] === 'aglnaFlight' && e[4].on === 0).pop();
   assert.ok(home !== land && !('cells' in home[4]), 'the landing home after the skill: the line ended with it');
-  assert.ok(!h.eventsOf('fx').some((e) => e[1] === 'field'), 'no event of its own (테리토리야\'s \'field\')');
+  assert.ok(!h.eventsOf('fx').some((e) => e[1] === 'field'), 'no \'field\': her range changed only as she landed');
   done(h);
   for (const skill of [0, 1]) {
     const r = field({ tier: 6, elite: true, skill });
@@ -462,6 +462,30 @@ test('S3 edge line (skchr_aglna2_3/Toggle/BlockToggle RangeLineEffectEmitter, do
     assert.ok(t.length > 0 && t.every((e) => !('cells' in e[4])), `S${skill + 1}'s takeoff carries no range`);
     done(r.h);
   }
+});
+
+test('S3 edge line follows a change of her range between landings (docs/rules/fx.md 「안젤리나 더 멜로우 위시 S3 가장자리 선」): a range buff during S3 sends \'field\' with her new range tiles, once; none when the tiles stay, none after the skill', () => {
+  const cellsOf = (u) => [...u.rangeKeys].map((k) => `${k % COLS},${Math.floor(k / COLS)}`).sort();
+  const asSet = (cells) => cells.map(([x, y]) => `${x},${y}`).sort();
+  const { h, u } = field({ tier: 6, elite: true, skill: 2 });
+  h.spawn('enemy_dummy', { pos: [10, 6] });
+  u.skill.gainSp(999);
+  assert.ok(h.runUntil(() => u.skill.active, 1), 'cast');
+  h.run(1);
+  const fields = () => h.eventsOf('fx').filter((e) => e[1] === 'field' && e[4].id === u.id);
+  assert.equal(fields().length, 0, 'her range as the takeoff named it: no event');
+  h.b.addBuff(u, { key: 'test:range', mods: { rangeExtend: 1 }, duration: 2 });
+  h.run(0.5);
+  assert.equal(fields().length, 1, 'the range grew: one \'field\'');
+  assert.deepEqual(asSet(fields()[0][4].cells), cellsOf(u), 'her grown range');
+  h.run(2);
+  assert.equal(fields().length, 2, 'the buff ended: her range again');
+  assert.deepEqual(asSet(fields()[1][4].cells), cellsOf(u), 'her range without it');
+  u.skill.end('test');
+  h.b.addBuff(u, { key: 'test:range2', mods: { rangeExtend: 1 }, duration: 1 });
+  h.run(2);
+  assert.equal(fields().length, 2, 'after the skill: the line ended with it');
+  done(h);
 });
 
 test('S3 move: landed by a 【移动】, she first blocks the flyer under her — the move check due on the next tick waits for her first block search (issue #34: no bouncing between two flyers)', () => {
