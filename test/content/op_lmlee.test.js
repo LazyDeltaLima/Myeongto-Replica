@@ -226,21 +226,29 @@ test('S2 驱凶辟邪: passive ASPD +15 / +20; cast on his attack, the target is
 
 test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked out, on a recast, when he is knocked out or withdraws — a step after the mark ends', () => {
   const sk = skillOf(6, true, S2);
-  { // the cap: 25 instances
+  { // the cap: 25 instances — the mark's own check every 0.1 s ends it (lmlee_s_2[paper] ON_BUFF_TRIGGER
+    // FilterByBuffStackCount → FinishBuff), not the 25th hit; lmlee_s_2[count] stops at 25 — docs/rules/diy.md
+    // 「선발 추가 슈·리·유넥티스·에벤홀츠」
     const { h, u } = field({ tier: 6, elite: true, skill: 1, dp: 999 });
     const t = h.spawn('enemy_dummy', { pos: [10, 6] });
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
-    for (let i = 0; i < sk.bb.max_stack_cnt - 2; i++) h.b.dealDamage(u, t, { amount: 1, type: 'true' });
+    for (let i = 0; i < sk.bb.max_stack_cnt - 1; i++) h.b.dealDamage(u, t, { amount: 1, type: 'true' });
     assert.ok(t.findBuff(`lmlee:mark:${u.id}`), 'below the cap');
     h.b.dealDamage(u, t, { amount: 1, type: 'true' });
     h.b.dealDamage(u, t, { amount: 1, type: 'true' });
-    assert.equal(t.findBuff(`lmlee:mark:${u.id}`), null, 'cap ⇒ at once');
-    h.step();   // its projectile lands in the next step
-    const b = from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst'));
+    assert.ok(t.findBuff(`lmlee:mark:${u.id}`), 'the cap ends it at its next 0.1 s check, not on the hit');
+    assert.equal(u.mem.lmleeMark.n, sk.bb.max_stack_cnt, 'no stack past the cap');
+    const t0 = h.b.time;
+    assert.ok(h.runUntil(() => !t.findBuff(`lmlee:mark:${u.id}`), 1), 'ended');
+    assert.ok(h.b.time - t0 <= 0.1 + h.b.dt + 1e-9, `within one 0.1 s check (${h.b.time - t0})`);
+    const tagged = () => from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst'));
+    assert.equal(tagged().length, 0, 'its projectile flies from the next step');
+    h.step();
+    const b = tagged();
     assert.equal(b.length, 1);
-    assert.ok(b[0].amount >= u.s.atk * (sk.bb.default_atk_scale + sk.bb.max_stack_cnt * sk.bb.factor_atk_scale) - 1e-3);
+    approx(b[0].amount, u.s.atk * (sk.bb.default_atk_scale + sk.bb.max_stack_cnt * sk.bb.factor_atk_scale), '25 stacks', 1e-6);
     done(h);
   }
   { // a hit the mark cancels still counts (lmlee_s_2[paper] ON_TAKE_DAMAGE, no damage filter): a shield's block, a dodge, 无敌
@@ -310,15 +318,36 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
       assert.ok(t.blockedBy !== u, 'he does not block the marked enemy');
       if (how === 'killed') h.b.dealDamage(t, u, { amount: 1e8, type: 'true' });
       else h.b.retreat(u);
-      assert.equal(t.findBuff(`lmlee:mark:${u.id}`), null, how);
+      // his leaving only marks it finished (lmlee_s_2[remove] FinishBuffsById → Buff.MarkFinish): it ends at the
+      // enemy's next buff check — here its tick in the next step, as he left after the enemies ticked
+      assert.ok(t.findBuff(`lmlee:mark:${u.id}`) && u.mem.lmleeMark.ending, `${how}: marked finished`);
       const tagged = () => from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst'));
-      assert.equal(tagged().length, 0, `${how}: not in the step he left (its projectile flies from the next)`);
+      h.step();
+      assert.equal(t.findBuff(`lmlee:mark:${u.id}`), null, `${how}: ended in the enemy's tick`);
+      assert.equal(tagged().length, 0, `${how}: its projectile flies from the step after`);
       h.step();
       const burst = tagged();
       assert.equal(burst.length, 1, `${how}: the mark bursts`);
       assert.ok(Math.abs(burst[0].amount - bare * sk.bb.default_atk_scale) < 1e-3, `${how}: the burst after he left uses his ATK without buffs: ${burst[0].amount} vs ${bare * sk.bb.default_atk_scale}`);
       done(h);
     }
+  }
+  { // marked finished, a damage instance on the enemy ends it at once (its buff check, BuffContainer.OnTakeDamage), uncounted
+    const { h, u } = field({ tier: 6, elite: true, skill: 1, dp: 999 });
+    const t = h.spawn('enemy_dummy', { pos: [10, 6] });
+    const by = h.spawn('enemy_dummy', { pos: [12, 6] });   // any source: the check is the enemy's
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
+    h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
+    const m = u.mem.lmleeMark, n = m.n;
+    h.b.retreat(u);
+    assert.ok(t.findBuff(`lmlee:mark:${u.id}`) && m.ending);
+    h.b.dealDamage(by, t, { amount: 1, type: 'true' });
+    assert.equal(t.findBuff(`lmlee:mark:${u.id}`), null, 'ended by the damage');
+    assert.equal(m.n, n, 'not counted');
+    h.step();
+    assert.equal(from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst')).length, 1, 'bursts in the next step');
+    done(h);
   }
 });
 

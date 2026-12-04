@@ -1042,9 +1042,22 @@
   ② **모든 폭발은 표식이 끝난 다음 단계에 맞는다**: 표식의 ON_BUFF_FINISH `EmitProjectile`이 `projectile_chr_lmlee_s2`(`AttachToTarget`
   `_immediatelyReach`, 도착 검사는 투사체 틱)를 내고, 한 단계 안에 생긴 투사체는 다음 단계부터 돈다(`ObjectManager.OnFixedUpdate`). 키트는 표식이 끝난 그
   자리에서 피해를 줬다 → 투사체(`server/sim/projectiles.js`)로 내어 대상이 그때 선 자리(떠났으면 마지막 자리)에서 반지름 1, 공격력은 맞는 순간의 것(떠난
-  뒤면 버프 없는 것). [추정·미조사] 남은 것: 리가 떠날 때 `FinishBuffsById`는 표식에 끝 표시만 하고(`BuffContainer.RemoveBuffs` → `Buff.MarkFinish`) 그 끝
-  사건은 적의 다음 버프 그릇 검사(그 적의 틱이나 `NewBuff`)에서 돈다 — 그 적이 이 단계에 이미 돌았으면 한 단계 더 늦다(키트는 리가 떠난 단계에 냄).
+  뒤면 버프 없는 것).
   재발 방지: `test/content/op_lmlee.test.js` 「S2 驱凶辟邪 bursts early」(저지하지 않은 철수도 폭발, 다음 단계에 맞음).
+- 공식 클라에서 확인해 고친 것(2026-12-04, 셋째): 리 S2 축귀벽사 표식이 끝나는 때 — ① **횟수 상한은 타격 때가 아니라 표식의 0.1초 검사에서 터진다**.
+  타격 수는 `lmlee_s_2[count]`의 층이다: 표식 `lmlee_s_2[paper]`의 ON_TAKE_DAMAGE `CreateBuff`가 넘기는 블랙보드는 표식의 것이고(스킬 블랙보드 포함),
+  `BuffContainer.EnsureOverrideGroup`은 STACK 묶음의 상한을 버프 블랙보드의 `max_stack_cnt`(없을 때만 `maxStackCnt` 1)로 잡아 층이 20·25에서 멈춘다;
+  폭발 배율의 `ResetBuffAbilityAtkScaleWithBuffCnt`와 상한 검사 `FilterByBuffStackCount`(GE `max_stack_cnt`)는 둘 다 `Entity.GetBuffStackCount`(첫
+  버프의 층)를 읽는다. 표식 프리팹(`BuffToCastTargets`)은 `triggerInterval` 0.1·`waitFirstTriggerInterval`이라 붙은 뒤 0.1초마다 ON_BUFF_TRIGGER
+  → 상한이면 `FinishBuff`(`Buff.MarkFinish`) → 그 적의 `BuffContainer.Tick` 끝의 `_CheckFinishedBuffs`에서 끝나 폭발한다 — 키트는 상한 타격에서 바로
+  터뜨렸다 → 표식을 대상의 버프(0.1초 `onTick`, 5초가 대상의 버프 틱에서 끝남)로 두고 상한은 그 검사에서. ② **리가 떠나거나 다시 쓰면 표식은 끝 표시만
+  되고 그 적의 다음 버프 검사에서 끝난다**: `lmlee_s_2[remove]`의 `FinishBuffsById`는 `Buff.MarkFinish`만 하고(재시전의 `lmlee_s_2_finish_paper`도
+  같은 템플릿 `[end]`), 끝 사건은 그 적의 다음 `_CheckFinishedBuffs` — 자기 버프 틱 끝(`BuffContainer.Tick`, 상태 기계 다음), 그보다 먼저 받는 피해
+  (`BuffContainer.OnTakeDamage`)나 새 버프(`NewBuff` — 같은 적에 새 표식) — 에서 돈다. 그 적이 이 단계에 이미 돌았으면 다음 단계에 끝나 폭발은 그다음
+  단계에 맞는다(키트는 리가 떠난 단계에 냈다). 끝 표시된 표식은 그 사이 타격을 세지 않는다(`BuffContainer.OnTakeDamage`가 끝난 버프를 건너뜀).
+  남은 차이(공식 동작은 앎, 엔진에 길이 없음): 우리 엔진에는 「끝 표시 → 다음 버프 그릇 검사」가 없어 키트가 버프 틱·피해·같은 적의 새 표식만 본다 —
+  `_CheckFinishedBuffs`를 부르는 다른 버프 그릇 사건 30여(남이 붙이는 새 버프 등)는 못 본다(자기 공격 사건은 같은 단계의 버프 틱 앞이라 단계가 같다).
+  재발 방지: `test/content/op_lmlee.test.js` 「S2 驱凶辟邪 bursts early」(상한은 0.1초 검사에서·층은 상한에서 멈춤, 떠난 뒤 끝 표시 → 다음 버프 틱, 끝 표시 뒤 피해로 바로 끝남).
 - 이펙트·공격 타이밍·투사체·스킬 시전·모드·HUD 데이터: EN 클라에서 뽑음(2026-11-04, `tools/local-extract/add_operator.py --id …` 네 명 한 번). 잔상 이펙트
   (`token_ebnhlz_*` 7개)는 공용 토큰 팩 `pkgrps/btl_pfb_fx_token_0.ab`에서 따로. 화면 확인 전.
 - 테스트: `test/content/op_shu.test.js`(10)·`op_lmlee.test.js`(9)·`op_zumama.test.js`(9)·`op_ebnhlz.test.js`(11) — 모든 폼, 세 스킬, 두 재능, 특성, 모듈, 소환물,
