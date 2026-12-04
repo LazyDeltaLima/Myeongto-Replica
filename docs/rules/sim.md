@@ -1713,6 +1713,16 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   복귀에선 선 때부터(`wolfGrowth`). 전에는 배치 즉시 전투(엔진 탄생 상태 1초만 공격 안 함), 복귀 25초, S1 ① 즉시였다. 철수는 이미 쓰러짐과 같다
   (`WOLF_TAC_EXITS`). 복귀엔 엔진 탄생 상태가 없다(아래 「RallyPoint 소환물의 복귀엔 탄생 상태가 없다」). 이펙트 `vigil_token_start`는 렌더가 아직
   선 때(배치) 튼다(rules/fx.md 「伺夜 늑대 무리」). 재발 방지: `test/content/kits_alt_t3.test.js` 「3_19 伺夜 狼群: each deployment starts in its switch …」.
+  - 새 배치의 처음 1초 동안 비질 S1은 시전되지 않는다(2026-12-04, 공식 클라에서 확인 — 스킬 프리팹 `skchr_vigil_1`, 토큰 프리팹, 버프 템플릿,
+    `Nodes.CheckFirstRallyPointMode.Execute`·`RallyPoint.get_inRallyPointMode`·`Nodes.TriggerAbility.Execute`·`AbilityStandard.CastToTarget`·`Ability.get_isReady`):
+    S1의 `SkillTrigger`(`TokenOrHostSelector` `_checkBuff` `vigil_wolf_t_1_enhance[born_override]`, `_minTargetNum` 1)는 그 버프를 지닌 무리만 찾는다.
+    그 버프는 전투 모드 재능 `vigil_wolf_t_1_enhance[born]`이 전환이 끝날 때 만들고, 전술 포인트 형태에서도 남는다(`_retainedBuffsWhenDead`). 그래서 무리가
+    새로 배치된 처음 1초(`vigil_wolf_state_1`) 동안 S1은 SP가 차도 기다리고, 전환이 끝나면 시전된다(`op-vigil.js installCall`). 그 1초에 시전이 났다면
+    ①이었을 것이다(`CheckFirstRallyPointMode` = 첫 `RallyPoint` 토큰의 `m_category` 2). 그래도 효과는 없다: 같은 `[trigger][imme]`의 `TriggerAbility`가
+    부르는 `CastToTarget`은 `isReady`를 요구하는데, 이미 시전 중인 전환(`_timeMode` 2, 쿨다운 1초)은 준비가 아니다. 복귀 전환 중의 ①도 같아서 아무것도 하지
+    않는다(`wolfSwitchBack`의 `switching`). 전에는 시뮬이 그 1초에도 S1을 시전했다. 다만 시뮬은 대체 시전의 효과를 타격 때 내므로(`skills.js fireReplacement`;
+    공식 S1·S2는 `BuffToOwner` `_runActionOnEvent` 2 = 시전 시작 — 아직 안 고침) ②·③은 전환이 끝난 뒤에 났다. S2의 발동
+    (`_checkBuff` `vigil_wolf_s_2` `_isExcluded`)은 이 버프를 보지 않는다. 재발 방지: 같은 파일 「3_19 伺夜 S1 领袖的呼唤 (自动触发, the pack on the field) …」.
 - **RallyPoint 소환물의 복귀엔 탄생 상태가 없다** (2026-12-04, 공식 클라에서 확인 — `RallyPoint.RecoverHpLikeReborn`·
   `Character.OnRallyPointLikeReborn`): 전술 포인트 형태에서 돌아오는 부활 버프 `RallyPointReborn`은 `RallyPoint.RecoverHpLikeReborn`으로 체력을 채우고
   `Character.OnRallyPointLikeReborn`을 부를 뿐 `OnBorn`을 부르지 않아, 같은 캐릭터가 이어지고 `BornState`(배치마다의 1초, 공격·저지 없음)가 없다. 그래서

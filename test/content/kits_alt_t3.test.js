@@ -786,7 +786,10 @@ test('3_19 伺夜 S1 领袖的呼唤 (自动触发, the pack on the field): +DP 
     const dp0 = p.dp;
     fill(u);
     h.step();
-    assert.equal(u.skill.activations, 1, 'no enemy needed');
+    // not in the pack's first switch (the trigger wants vigil_wolf_t_1_enhance[born_override], made when the switch ends)
+    assert.equal(u.skill.activations, 0, 'no cast while the fresh pack is in its switch — rules/sim.md 「비질(伺夜) 늑대 무리의 전환 1초」');
+    assert.ok(h.runUntil(() => u.skill.activations === 1, 1.1), 'no enemy needed');
+    assert.equal(w.findBuff(WOLF_BORN), null, 'cast once the switch has ended');
     out(h, u);
     approx(p.dp, dp0 + b.cost);
     assert.equal(w.mem.wolves, 3);
@@ -807,7 +810,8 @@ test('3_19 伺夜 S1 领袖的呼唤 (自动触发, the pack on the field): +DP 
   assert.equal(u.trait.reinforcement, piece);
   const n0 = piece.mem.shadows, blk = piece.s.blockCnt;
   fill(u);
-  g.step();
+  assert.ok(g.runUntil(() => u.skill.activations === 1, 1.1));
+  assert.equal(piece.findBuff(WOLF_BORN), null, 'the piece too: cast once its switch has ended');
   out(g, u);
   assert.equal(piece.mem.shadows, n0 + 1);
   assert.equal(piece.s.blockCnt, blk + 1);

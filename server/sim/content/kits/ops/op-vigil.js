@@ -2,7 +2,7 @@
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
 import { num, defOf, talentBb, selectedId, altSkills, alive, fx, textNum, tacticalPoint } from '../shared/tier3.js';
-import { installWolfTacticalPoint, wolfGrowth, wolfShadowInterval, wolfSwitchBack, wolfTacticalPoint } from '../../tokens.js';
+import { installWolfTacticalPoint, wolfGrowth, wolfShadowInterval, wolfSwitchBack, wolfTacticalPoint, WOLF_BORN } from '../../tokens.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -151,11 +151,17 @@ export default {
     };
     const dpGain = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {number} */ n) => { if (n > 0) { battle.addDp(unit.ownerId, n); fx(battle, 'dp', unit, { n }); } };
     // S1: the cast — ready and the pack on the field in either form (PRTS 备注 「仅场上存在狼群时可触发技能」 with ① for its
-    // 战术点形态)
+    // 战术点形态), once the pack has been out of a deployment's switch: the official trigger (skill prefab skchr_vigil_1,
+    // SkillTrigger TokenOrHostSelector `_checkBuff` vigil_wolf_t_1_enhance[born_override]) finds only a pack holding that
+    // buff, which its combat mode's talent (vigil_wolf_t_1_enhance[born]) creates when the switch ends and which stays through
+    // its 战术点形态 (RallyPoint `_retainedBuffsWhenDead`). So no cast in a fresh pack's first second (WOLF_BORN) — where ①
+    // (CheckFirstRallyPointMode: still the Recharge category) would only re-trigger the switch already casting, refused.
     const installCall = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
       battle.on('tick', () => {
         const sk = unit.skill;
-        if (!alive(unit) || !sk || !sk.ready || sk.active || !unit.canAct || unit.s.flags.silence || !packOf(unit)) return;
+        if (!alive(unit) || !sk || !sk.ready || sk.active || !unit.canAct || unit.s.flags.silence) return;
+        const w = packOf(unit);
+        if (!w || w.findBuff(WOLF_BORN)) return;
         sk.activate('SP_FULL');
       }, { owner: unit });
     };
