@@ -102,7 +102,7 @@ test('her normal attack (no skill): a body hit and one drone addition — init, 
   }
 });
 
-test('S1 火花四溅 (DEFAULT: on her attack with an enemy in range): 25 s, ATK +atk, ASPD +aspd, her own shot without the drone addition; 2 drones lock her first target (in range or not afterwards) and hit it every attack interval — each its own ramp, arts 技能伤害 — and take her next first target once it falls; 缴械 stops nothing', () => {
+test('S1 火花四溅 (DEFAULT: on her attack with an enemy in range): 25 s, ATK +atk, ASPD +aspd, her own shot without the drone addition; 2 drones lock her first target (in range or not afterwards) and hit it every attack interval — each its own ramp, arts 技能伤害 — and, once it falls, go out again (under 缴械 on their own); 缴械 stops nothing', () => {
   for (const f of [[5, false, null], [6, true, FX]]) {
     const [tier, elite, mod] = f;
     const sk = skillOf(tier, elite, S1);
@@ -134,7 +134,8 @@ test('S1 火花四溅 (DEFAULT: on her attack with an enemy in range): 25 s, ATK
     const n1 = droneHits(h, u, a).length;
     h.run(2);
     assert.ok(droneHits(h, u, a).length > n1, `${label(f)}: kept out of range`);
-    // it falls: the drones take her first target (a drone attack is a hit or 信标的愤怒's blast in its place)
+    // it falls: the drones go out on b — under 缴械 on their own selector, her attack cooldown being ready (a drone attack
+    // is a hit or 信标的愤怒's blast in its place)
     const b = h.spawn('enemy_dummy', { pos: [11, 5] });
     h.b.kill(a, null);
     h.run(1.5);
@@ -201,7 +202,7 @@ test('S3 澄净闪耀 (GDGLOW_SKILL_2: an enemy anywhere): 30 s, no attack of he
   }
 });
 
-test('T1 信标的愤怒: per drone 1.5 % × its stacks (from 1, +1 per miss, sure past 40): ~10 % of the drone attacks; the blast — atk_scale_2 × ATK arts within 1.1 of the target (air too), no ramp (FUN-X stage 3 375 %), 停顿 under S3 — sends the drone back and restarts its count; reset at a deployment', () => {
+test('T1 信标的愤怒: per drone 1.5 % × its stacks (from 1, +1 per miss, sure at 40): ~10 % of the drone attacks; the blast — atk_scale_2 × ATK arts within 1.1 of the target (air too), no ramp (FUN-X stage 3 375 %), 停顿 under S3 — sends the drone back and restarts its count; reset at a deployment', () => {
   for (const f of [[5, false, null], [6, true, FX]]) {
     const [tier, elite, mod] = f;
     const tb = talentOf(tier, elite, mod, 0).bb;
@@ -263,17 +264,22 @@ test('信标的愤怒 replaces the drone\'s hit; each drone keeps its ramp acros
     u.trait.funnelScale = fn.init + 2 * fn.delta;
     u.mem.gdStacks = [-1e9, -1e9, -1e9]; // no blast until the test asks for one
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => droneHits(h, u, e).length >= 3, 2), 'three drones on it');
+    // (the Default swing the cast came from lands its addition before the drones go out with her first S3 cast: s)
+    let s = u.trait.funnelScale;
+    assert.ok(h.runUntil(() => { if (!droneHits(h, u, e).length) s = u.trait.funnelScale; return droneHits(h, u, e).length >= 3; }, 3), 'three drones on it');
     const first = droneHits(h, u, e).slice(0, 3).map((c) => c.amount / u.s.atk);
-    approx(first[0], fn.init + 3 * fn.delta, 'drone 1 goes on from the trait\'s ramp');
+    assert.ok(s >= fn.init + 2 * fn.delta - 1e-9, `the trait's ramp then (${s})`);
+    approx(first[0], Math.min(fn.max, s + fn.delta), 'drone 1 goes on from the trait\'s ramp');
     approx(first[1], fn.init, 'drone 2 from init');
     approx(first[2], fn.init, 'drone 3 from init');
     h.run(1.5);
     const r1 = u.mem.gdRamp.d[1].ramp;
     assert.ok(r1 > fn.init, 'drone 2 has climbed');
     u.mem.gdStacks[1] = 41;
-    const nb = mine(h, u).filter((c) => c.dmg.tags?.includes(BLAST_TAG)).length;
-    assert.ok(h.runUntil(() => mine(h, u).filter((c) => c.dmg.tags?.includes(BLAST_TAG)).length > nb, 3), 'drone 2 blasts');
+    // (its roll: the explode event; the damage lands 11 ticks later, by when her next cast may have sent the drone out again)
+    const booms = () => h.eventsOf('fx').filter((x) => x[1] === 'explode' && x[4]?.skill === 'gdglow:blast').length;
+    const nb = booms();
+    assert.ok(h.runUntil(() => booms() > nb, 3), 'drone 2 blasts');
     approx(u.mem.gdRamp.d[1].ramp, r1, 'the blast is no ramp step', 1e-6);
     u.mem.gdStacks[1] = -1e9;
     const nh = droneHits(h, u, e).length;
@@ -290,9 +296,13 @@ test('信标的愤怒 replaces the drone\'s hit; each drone keeps its ramp acros
     u.mem.gdStacks = [-1e9, -1e9, -1e9];
     const n2 = droneHits(h, u, e).length;
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => droneHits(h, u, e).length >= n2 + 3, 3), 'drones again');
+    let s2 = u.trait.funnelScale;
+    assert.ok(h.runUntil(() => { if (droneHits(h, u, e).length <= n2) s2 = u.trait.funnelScale; return droneHits(h, u, e).length >= n2 + 3; }, 3), 'drones again');
     const again = droneHits(h, u, e).slice(n2, n2 + 3).map((c) => c.amount / u.s.atk);
-    assert.ok(again.every((x) => Math.abs(x - fn.init) < 1e-6), `every record (and the trait's) cleared at a deployment: from init (${again})`);
+    // (the trait's ramp is the new deployment's: at most the one Default swing the cast came from — s2)
+    assert.ok(!(s2 > fn.init + 1e-9), `the trait cleared at a deployment (${s2})`);
+    approx(again[0], s2 == null ? fn.init : Math.min(fn.max, s2 + fn.delta), 'drone 1 from the new trait ramp');
+    assert.ok(again.slice(1).every((x) => Math.abs(x - fn.init) < 1e-6), `every drone record cleared at a deployment: from init (${again})`);
     done(h);
   }
 });
@@ -335,5 +345,74 @@ test('信标的愤怒\'s blast lands 11 ticks after the roll (its projectile sto
     assert.ok(c.amount < buffed * tb['attack@atk_scale_2'], 'not the S3 ATK');
   }
   assert.ok(h.hooksOf('statusApplied').some((c) => c.source === u && c.status === 'sluggish' && c.target === late), 'S3\'s 停顿 as it lands');
+  done(h);
+});
+
+// The skill modes' attack is MultiFunnelRemoteAttack (checked against the official client): a drone that is not out goes out
+// with her next attack (DoCastOnTargets), on its target — S3's mode attack, with no projectile and no clip, strikes the whole
+// attack time after it is cast; while she cannot attack, a free drone that is not restoring goes out on its own selector once
+// her attack cooldown is ready (OnTick → CastDirectly). A drone out hits every attack interval less one frame
+// (MultiFunnelHitBehaviour.Init). docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」.
+test('the skill drones go out with her attacks (MultiFunnelRemoteAttack): S3\'s cast releases them an attack interval in, S1\'s free drone waits for her next shot — or, while she is stunned, goes out on its own; a drone hits every attack interval less one frame', () => {
+  {
+    const { h, u } = field({ tier: 6, elite: true, mod: FY, skill: 2 });
+    const e = h.spawn('enemy_dummy', { pos: [12, 10] });
+    u.mem.gdStacks = [-1e9, -1e9, -1e9];
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.active, 1), 'S3 on');
+    const t0 = h.b.time, iv = u.s.interval;
+    assert.ok(h.runUntil(() => droneHits(h, u, e).length >= 9, 6), 'S3 drones');
+    const hits = droneHits(h, u, e);
+    assert.ok(hits[0].t - t0 > iv - 1e-9 && hits[0].t - t0 < iv + 0.1, `released by her first S3 cast, an attack interval in (${hits[0].t - t0} vs ${iv})`);
+    assert.equal(hits.filter((c) => c.t === hits[0].t).length, 3, 'all three with that cast');
+    const gap = hits[3].t - hits[0].t;
+    assert.ok(gap < iv - 1e-9 && gap > iv - 2.5 / 30, `every attack interval less one frame (${gap} vs ${iv})`);
+    done(h);
+  }
+  {
+    const { h, u } = field({ tier: 5, skill: 0 });
+    const a = h.spawn('enemy_dummy', { pos: [10, 6] });
+    u.mem.gdStacks = [-1e9, -1e9];
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => droneHits(h, u, a).length >= 2, 4), 'S1 drones out');
+    const b = h.spawn('enemy_dummy', { pos: [10, 7] });
+    a.x = 12; a.y = 12; // out of her range: her shots go to b, the drones stay on a
+    h.run(0.5);
+    const tk = h.b.time;
+    h.b.kill(a, null);
+    assert.ok(h.runUntil(() => droneHits(h, u, b).length > 0, 4), 'the drones on b');
+    const shot = h.hooksOf('attack').find((c) => c.attacker === u && c.t >= tk - 1e-9);
+    assert.ok(shot && droneHits(h, u, b)[0].t > shot.t - 1e-9, 'not before her next shot after a fell');
+    assert.ok(droneHits(h, u, b)[0].t - shot.t < 0.05, 'with that shot');
+    // stunned: a free drone goes out on its own selector, her attack cooldown being ready
+    const c = h.spawn('enemy_dummy', { pos: [10, 6] });
+    h.b.applyStatus(u, 'stun', { duration: 6, source: u, force: true });
+    h.run(0.2);
+    const ts = h.b.time;
+    h.b.kill(b, null);
+    assert.ok(h.runUntil(() => droneHits(h, u, c).some((x) => x.t > ts), 3), 'out on c while she is stunned');
+    assert.ok(!h.hooksOf('attack').some((x) => x.attacker === u && x.t > ts), 'no shot of hers meanwhile');
+    done(h);
+  }
+});
+
+// IBattleRandom.DicePRD (checked against the official client): the k-th roll since the last blast hits with k × prob and the
+// max_stack_cnt-th (40th) is sure; SetFunnelAtkScale: the mode's first drone is the first whose hit came — a blast is none.
+test('信标的愤怒 is sure on the 40th roll (DicePRD), and a drone blasting on its first attack leaves the trait\'s ramp to the next drone that hits', () => {
+  const { h, u } = field({ tier: 6, elite: true, mod: FY, skill: 2, seed: 7 });
+  const e = h.spawn('enemy_dummy', { pos: [10, 6] });
+  const fn = u.profile.funnel;
+  u.trait.funnelTarget = e.id;
+  u.trait.funnelScale = fn.init + 2 * fn.delta;
+  u.mem.gdStacks = [40, -1e9, -1e9];
+  h.b.rng.chance = () => false; // no roll hits: only the sure one blasts
+  u.skill.gainSp(999);
+  let s = u.trait.funnelScale;
+  assert.ok(h.runUntil(() => { if (!droneHits(h, u, e).length) s = u.trait.funnelScale; return droneHits(h, u, e).length >= 2; }, 3), 'drones 2 and 3 hit');
+  assert.ok(h.eventsOf('fx').some((x) => x[1] === 'explode' && x[4]?.skill === 'gdglow:blast'), 'drone 1 blasts on its 40th roll');
+  const first = droneHits(h, u, e).slice(0, 2).map((c) => c.amount / u.s.atk);
+  approx(first[0], Math.min(fn.max, s + fn.delta), 'drone 2, the first to hit, goes on from the trait\'s ramp');
+  approx(first[1], fn.init, 'drone 3 from init');
+  assert.deepEqual([u.mem.gdRamp.first, u.mem.gdStacks[0]], [1, 1], 'drone 2 is the mode\'s first; drone 1\'s count restarts');
   done(h);
 });
