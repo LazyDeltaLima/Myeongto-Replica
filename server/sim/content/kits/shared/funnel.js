@@ -6,7 +6,8 @@
 // goes out at once on its own selector (OnTick: `_alwaysUseFunnelSelector` off in every such prefab → `CastDirectly`).
 // A multi-drone mode's drone that loses its target stays restoring its hit timer's time left (MultiFunnelTrait
 // .DelayToRestore), which only the release by her attack ignores (`IsFunnelActive(…, true)`); 卡达's single drone has
-// none (FunnelRemoteAttack: `m_hasFireFunnel` clears as it returns).
+// none (FunnelRemoteAttack: `m_hasFireFunnel` clears as it returns). A multi-drone mode's drones ramp each on its own
+// record, the mode's first one carrying the trait's ramp (funnelHitScale / funnelStopRamp).
 
 import { sortEnemyTargets } from '../../../targeting.js';
 import { roundHalfEven } from '../../../detmath.js';
@@ -48,3 +49,63 @@ export const restoreTime = (rest) => (rest >= 0 ? Math.max(1, roundHalfEven(rest
 
 /** One step of a drone's restoring time (counted at the start of the kit's tick). @param {number} rest @param {number} dt */
 export const restoreLeft = (rest, dt) => (rest > 0 && rest - dt > 1e-9 ? rest - dt : 0);
+
+/**
+ * A multi-drone mode's MultiFunnelTrait state for one deployment (`unit.mem.funnelRamp`): `d[i]` drone `i`'s ramp record
+ * (`m_funnels`, one per funnel ability: its last target and scale) kept across its locks and the skill's casts; `first`
+ * the mode's first drone (`m_modeFirstFunnel`: the first drone whose hit reached SetFunnelAtkScale); `main` the drone
+ * holding the trait's own ramp (`m_mainFunnel`). All cleared at every deployment (MultiFunnelTrait.Reset). The trait's
+ * own ramp (`m_mainFunnelData`) is the profession's single one, `unit.trait.funnelTarget` / `funnelScale`, which her
+ * normal attack's drone writes (MultiFunnelNormalAttack.OnCastOnTarget → SetNormalAtkScale).
+ * @typedef {{ id: number | null, ramp: number }} FunnelRec
+ * @typedef {{ seq: number, d: FunnelRec[], first: number | null, main: number | null }} FunnelRamps
+ * @param {Unit} unit @returns {FunnelRamps}
+ */
+export function funnelRamps(unit) {
+  let R = /** @type {FunnelRamps | undefined} */ (unit.mem.funnelRamp);
+  if (!R || R.seq !== unit.deploySeq) R = unit.mem.funnelRamp = { seq: unit.deploySeq, d: [], first: null, main: null };
+  return /** @type {FunnelRamps} */ (R);
+}
+
+/** @param {Unit} unit @param {number} i @returns {FunnelRec} */
+export function funnelRec(unit, i) {
+  const R = funnelRamps(unit);
+  return R.d[i] || (R.d[i] = { id: null, ramp: 0 });
+}
+
+/**
+ * Drone `i`'s hit on `t` (MultiFunnelTrait.SetFunnelAtkScale, checked against the official client): the first drone to hit
+ * is the mode's first; while no drone is main, the first one hitting becomes main and takes the trait's ramp into its
+ * record, another drone hitting first only names the first one main; then its record goes +delta on the same target, back
+ * to init on another, ≤ max. Returns its scale.
+ * @param {Unit} unit @param {number} i @param {Unit} t @returns {number}
+ */
+export function funnelHitScale(unit, i, t) {
+  const f = /** @type {{ funnel?: { init: number, delta: number, max: number } } | null} */ (unit.profile)?.funnel
+    || { init: 0.2, delta: 0.15, max: 1.1 };
+  const R = funnelRamps(unit), r = funnelRec(unit, i);
+  if (R.first === null) R.first = i;
+  if (R.main === null) {
+    R.main = R.first;
+    if (R.first === i) {
+      r.id = unit.trait.funnelTarget ?? null;
+      r.ramp = unit.trait.funnelScale ?? f.init;
+    }
+  }
+  r.ramp = r.id === t.id ? Math.min(f.max, r.ramp + f.delta) : f.init;
+  r.id = t.id;
+  return r.ramp;
+}
+
+/**
+ * Drone `i` stops: the main one gives its record back to the trait (MultiFunnelTrait.OnProjectileStop → `m_mainFunnelData`).
+ * @param {Unit} unit @param {number} i
+ */
+export function funnelStopRamp(unit, i) {
+  const R = funnelRamps(unit);
+  if (R.main !== i) return;
+  R.main = null;
+  const r = funnelRec(unit, i);
+  unit.trait.funnelTarget = r.id;
+  unit.trait.funnelScale = r.ramp;
+}

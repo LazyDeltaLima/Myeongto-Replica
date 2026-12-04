@@ -41,7 +41,7 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
   });
 }
 
-for (const id of ['chess_char_3_13_a', 'chess_char_3_13_b', 'chess_char_3_20_a', 'chess_char_3_20_b', 'chess_char_4_03_a', 'chess_char_4_03_b']) {
+for (const id of ['chess_char_3_13_a', 'chess_char_3_13_b']) {
   test(`${id}: per-target funnel map restarts on redeployment`, () => {
     const h = make(id), u = h.unit(id);
     ramp(h, u);
@@ -54,6 +54,26 @@ for (const id of ['chess_char_3_13_a', 'chess_char_3_13_b', 'chess_char_3_20_a',
     assert.equal(h.runUntil(() => hits(h, u).length > before, 5), true);
     assert.ok(hits(h, u).length > before);
     near(u.trait.funnelMap.get(e.id).s, u.profile.funnel.init);
+    checkInvariants(h.b);
+  });
+}
+
+// 耶拉's normal attack keeps the trait's single ramp (MultiFunnelNormalAttack → MultiFunnelTrait.SetNormalAtkScale, one
+// last target; docs/rules/sim.md 「驭械术师 평타」)
+for (const id of ['chess_char_3_20_a', 'chess_char_3_20_b', 'chess_char_4_03_a', 'chess_char_4_03_b']) {
+  test(`${id}: the single trait ramp restarts on redeployment`, () => {
+    const h = make(id), u = h.unit(id);
+    ramp(h, u);
+    const e = h.enemies()[0];
+    assert.equal(u.trait.funnelMap, undefined, 'no per-target map');
+    assert.equal(u.trait.funnelTarget, e.id);
+    assert.ok(u.trait.funnelScale > u.profile.funnel.init);
+    h.b.retreat(u);
+    assert.equal(h.b.redeploy(u), true);
+    assert.equal(u.trait.funnelTarget, null);
+    const before = steps(h, u).length;
+    assert.equal(h.runUntil(() => steps(h, u).length > before, 5), true);
+    near(u.trait.funnelScale, u.profile.funnel.init);
     checkInvariants(h.b);
   });
 }

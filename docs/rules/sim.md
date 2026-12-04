@@ -2810,8 +2810,14 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
     `isAttack` 아님, 같은 `attackId`). `dmgMul`(至简 재능 등)은 둘 다에. 부유 유닛이 늘어도(`hits`) 본체는 하나, `funnelBodyHits` > 0이면 그만큼(至简 S2 두 방),
     0이면 부유만(荒芜拉普兰德 S2 — 본체는 그 공격의 첫 대상으로 따로, 아래 「荒芜拉普兰德 S2·S3 중에도 본체 평타」). **[ASSUMED]** 본체가 먼저, 같은 착탄 순간(부유 유닛의 따로 나는 탄·시간은 모델링 안 함), 한 일제 사격에 램프 한 칸.
   - `installFunnel`: 일반 배치(재배치·부활 포함)마다 대상·램프·대상별 맵 초기화, 자유 이동(`deploy`의 `move: true`)은 유지. 날아가는 탄은 착탄 때 램프를 계산.
-  - 耶拉(두 형태) S2: 본체 평타는 사거리 안에서 그대로, 그동안 부유 추가 피해는 끔, `1 + attack@cnt`개의 풀린 부유 유닛이 스킬 피해(`kjera:drone`). 대상별 램프를
-    이어 쓰고 스킬이 끝나면 되돌려 줌. **[ASSUMED·미조사]**: 풀린 두 유닛이 대상별 램프 하나를 같이 씀 — 공식은 유닛마다 따로 두는데(`MultiFunnelTrait.SetFunnelAtkScale`), 평타 쪽 램프와의 이음(`MultiFunnelNormalAttack`)을 아직 읽지 않아 옮기지 않았다.
+  - 耶拉(두 형태) S2: 본체 평타는 사거리 안에서 그대로, 그동안 부유 추가 피해는 끔, `1 + attack@cnt`개의 풀린 부유 유닛이 스킬 피해(`kjera:drone`). 램프는
+    공식 클라에서 확인(2026-12-04): 그녀의 평타 부유 유닛은 특성의 램프 **하나**(마지막 대상·배율 `m_mainFunnelData`)를 시전 때 올린다(`MultiFunnelNormalAttack.OnCastOnTarget`
+    → `MultiFunnelTrait.SetNormalAtkScale`, 쉐라 프리팹에 `_normalAttackMultiFunnelsButSingleAbility` 없음) — 직업 기본 램프와 같은 꼴이라 키트의 대상별 맵(`funnelMap`)을 뺐다.
+    풀린 유닛은 유닛마다 제 기록(`SetFunnelAtkScale` `m_funnels`: 같은 대상이면 +delta, 다른 대상이면 init, 상한 max; 고정·스킬 시전을 넘어 이어지고 배치마다 비움)으로
+    치고, 배치 뒤 처음 친 유닛(`m_modeFirstFunnel`)이 주 유닛이 되어 특성 램프를 이어받고 멈출 때(대상을 잃음·스킬 끝) 되돌려 준다(`OnProjectileStop`); 주 유닛이 없을 때
+    다른 유닛이 먼저 치면 첫 유닛을 주 유닛으로 적기만 한다. 골든글로우와 같은 길(`kits/shared/funnel.js` `funnelHitScale`·`funnelStopRamp`). 전에는 두 유닛이 대상별 램프
+    하나를 같이 썼고(같은 틱 같은 대상이면 한 칸), 스킬 끝에 시작 때의 맵을 되돌렸다. 시험 `test/sim/funnel-body.test.js` 「耶拉 S2: each drone ramps on its own record」,
+    `test/sim/funnel-redeploy.test.js` 「the single trait ramp restarts on redeployment」.
   - 洛洛 S2: 풀린 부유 유닛 하나가 스킬 피해(`rockr:drone`). 램프는 유닛 자신이 들고 있어 스킬 전 탄이 바꾸지 못함. 스킬이 끝나면 램프를 특성에 돌려줌.
   - 두 S2의 풀린 유닛이 나가고 치는 때 — 공식 클라에서 확인(2026-12-04, S2 모드 `MultiFunnelRemoteAttack`의 `_funnelActions` → 투사체
     `projectile_chr_rockr_funnel_s2`·`projectile_chr_kjera_funnel_s2_1`·`_2`의 `MultiFunnelHitBehaviour`; 클릭 S2와 같은 꼴, rules/diy.md 「클릭」): 그녀의 공격이

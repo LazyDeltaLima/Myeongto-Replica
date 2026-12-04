@@ -401,6 +401,46 @@ test('耶拉 S2: both drones go out with one of her attacks, on its target, and 
   }
 });
 
+test('耶拉 S2: each drone ramps on its own record; the first carries the trait ramp of her normal attacks and gives it back as it stops', () => {
+  for (const id of ['chess_char_3_20_a', 'chess_char_4_03_a']) {
+    const h = makeBattle({
+      seed: 3, autoFinish: false, timeLimit: 60, captureNoisy: true, hooks: ['damaged'],
+      defs: { enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e8, speed: 0, mass: 0, motion: 'FLY' }) } },
+      units: [{ uid: 1, row: 10, col: 4, chessId: id, carryState: { sp: 0 } }],
+      enemies: [{ key: 'enemy_dummy', pos: [10, 6] }, { key: 'enemy_dummy', pos: [10, 5] }],
+    });
+    h.step();
+    const u = h.unit(1), [a, b] = h.enemies(), f = u.profile.funnel;
+    h.b.addBuff(a, { key: 'test:taunt', mods: { taunt: 5 } });
+    const adds = () => h.hooksOf('damaged').filter((c) => c.source === u && c.target === a && c.dmg?.tags?.includes('funnel')).length;
+    assert.ok(h.runUntil(() => adds() >= 2, 10), `${id}: normal attacks ramp the trait first`);
+    const trait = u.trait.funnelScale;
+    assert.equal(u.trait.funnelTarget, a.id);
+    near(trait, Math.min(f.max, f.init + f.delta), `${id}: two normal drone hits on one target`);
+    u.skill.gainSp(999); u.skill.activate('test');
+    h.runUntil(() => u.skill.active, 2);
+    const drones = [];
+    h.b.on('damaged', (c) => { if (c.source === u && c.dmg?.tags?.includes(DRONE_TAG)) drones.push(c); });
+    assert.ok(h.runUntil(() => drones.length >= 2, 5), `${id}: drone hits`);
+    const R = u.mem.funnelRamp;
+    assert.equal(R.first, 0, `${id}: Funnel_0 hits first`);
+    near(R.d[0].ramp, Math.min(f.max, trait + f.delta), `${id}: the first drone goes on from the trait ramp (same target)`);
+    near(R.d[1].ramp, f.init, `${id}: the second starts its own record at init (docs/rules/sim.md 「驭械术师 평타」)`);
+    assert.ok(drones[0].amount > drones[1].amount, `${id}: two scales on one enemy in one step`);
+    near(u.trait.funnelScale, trait, `${id}: the trait ramp is not touched while the drones are out`);
+    const d0 = R.d[0].ramp;
+    h.b.kill(a, null);
+    h.step();
+    assert.equal(u.trait.funnelTarget, a.id, `${id}: the main drone stopped and gave its record back`);
+    near(u.trait.funnelScale, d0);
+    assert.ok(h.runUntil(() => drones.filter((d) => d.target === b).length >= 2, 5), `${id}: on to the next`);
+    near(R.d[0].ramp, f.init, `${id}: another target restarts the first drone`);
+    near(R.d[1].ramp, f.init);
+    checkInvariants(h.b);
+    assert.deepEqual(h.b.errors, []);
+  }
+});
+
 test('耶拉 S2: stunned, a free drone goes out on its own selector once her attack cooldown is ready and it has restored its hit timer\'s time left', () => {
   for (const id of ['chess_char_3_20_a', 'chess_char_4_03_a']) {
     const h = makeBattle({

@@ -1140,7 +1140,7 @@ test('3_19 伺夜: the pack never takes a later board unit’s tile; a 狼群 pi
   done(h);
 });
 
-test('3_20 耶拉: 心随意动 with a single enemy — both drones lock it and ramp in parallel', () => {
+test('3_20 耶拉: 心随意动 with a single enemy — both drones lock it, each on its own ramp (the first goes on from the trait)', () => {
   const id = 'chess_char_3_20_b', tb = TR(id);
   const h = makeBattle({
     defs: { enemies: { enemy_a: dummy('enemy_a') } }, timeLimit: 80, hooks: ['damaged', 'attack'], captureNoisy: true,
@@ -1163,8 +1163,11 @@ test('3_20 耶拉: 心随意动 with a single enemy — both drones lock it and 
   for (const c of drones) (byT.get(c.t) ?? byT.set(c.t, []).get(c.t)).push(c);
   const pairs = [...byT.values()].filter((v) => v.length === 2);
   assert.ok(pairs.length >= 2, 'the two drones share a volley');
-  for (const v of pairs) approx(v[0].amount, v[1].amount, 1e-9, 'same volley, same scale');
   const full = u.s.atk * u.s.atkScaleMul;
+  // docs/rules/sim.md 「驭械术师 평타」: Funnel_0 takes the trait's capped ramp, Funnel_1 starts its own record at init
+  approx(pairs[0][0].amount / full, tb.max_atk_scale, 1e-6, 'the first drone goes on from the trait ramp');
+  approx(pairs[0][1].amount / full, tb.init_atk_scale, 1e-6, 'the second starts at init');
+  approx(pairs[1][1].amount / full, Math.min(tb.max_atk_scale, tb.init_atk_scale + tb.delta_atk_scale), 1e-6, 'then ramps on its own');
   const body = h.hooksOf('damaged').slice(n0).filter((c) => c.source === u && c.dmg?.isAttack && !c.dmg.isSkill
     && Math.abs(c.amount - full) < 1e-4);
   assert.ok(body.length >= 2, 'body stays at 100% ATK while the drones ramp');

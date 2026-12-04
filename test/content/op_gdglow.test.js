@@ -273,23 +273,23 @@ test('信标的愤怒 replaces the drone\'s hit; each drone keeps its ramp acros
     approx(first[1], fn.init, 'drone 2 from init');
     approx(first[2], fn.init, 'drone 3 from init');
     h.run(1.5);
-    const r1 = u.mem.gdRamp.d[1].ramp;
+    const r1 = u.mem.funnelRamp.d[1].ramp;
     assert.ok(r1 > fn.init, 'drone 2 has climbed');
     u.mem.gdStacks[1] = 41;
     // (its roll: the explode event; the damage lands 11 ticks later, by when her next cast may have sent the drone out again)
     const booms = () => h.eventsOf('fx').filter((x) => x[1] === 'explode' && x[4]?.skill === 'gdglow:blast').length;
     const nb = booms();
     assert.ok(h.runUntil(() => booms() > nb, 3), 'drone 2 blasts');
-    approx(u.mem.gdRamp.d[1].ramp, r1, 'the blast is no ramp step', 1e-6);
+    approx(u.mem.funnelRamp.d[1].ramp, r1, 'the blast is no ramp step', 1e-6);
     u.mem.gdStacks[1] = -1e9;
     const nh = droneHits(h, u, e).length;
     h.runUntil(() => droneHits(h, u, e).length > nh + 3, 3);
     const after = droneHits(h, u, e).slice(nh).map((c) => c.amount / u.s.atk);
     assert.ok(after.some((x) => Math.abs(x - Math.min(fn.max, r1 + fn.delta)) < 1e-6), `drone 2 back on the same enemy goes on from its ramp (${after})`);
     assert.ok(!after.some((x) => Math.abs(x - fn.init) < 1e-6), 'no drone back at init on the same enemy');
-    const r0 = u.mem.gdRamp.d[0].ramp;
+    const r0 = u.mem.funnelRamp.d[0].ramp;
     h.runUntil(() => !u.skill.active, 40);
-    approx(u.trait.funnelScale, r0 >= fn.max ? fn.max : u.mem.gdRamp.d[0].ramp, 'drone 1 gives its ramp back to the trait');
+    approx(u.trait.funnelScale, r0 >= fn.max ? fn.max : u.mem.funnelRamp.d[0].ramp, 'drone 1 gives its ramp back to the trait');
     assert.equal(u.trait.funnelTarget, e.id);
     h.b.retreat(u);
     h.b.redeploy(u, { free: true });
@@ -413,6 +413,6 @@ test('信标的愤怒 is sure on the 40th roll (DicePRD), and a drone blasting o
   const first = droneHits(h, u, e).slice(0, 2).map((c) => c.amount / u.s.atk);
   approx(first[0], Math.min(fn.max, s + fn.delta), 'drone 2, the first to hit, goes on from the trait\'s ramp');
   approx(first[1], fn.init, 'drone 3 from init');
-  assert.deepEqual([u.mem.gdRamp.first, u.mem.gdStacks[0]], [1, 1], 'drone 2 is the mode\'s first; drone 1\'s count restarts');
+  assert.deepEqual([u.mem.funnelRamp.first, u.mem.gdStacks[0]], [1, 1], 'drone 2 is the mode\'s first; drone 1\'s count restarts');
   done(h);
 });

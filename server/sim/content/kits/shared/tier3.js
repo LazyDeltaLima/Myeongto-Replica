@@ -165,7 +165,7 @@ function tacticalPoint(battle, unit, prefer = null) {
  */
 function enemiesOn(battle, unit, keys, n = 0, profile = null) {
   const list = battle.enemiesInKeys(keys, unit, profile ?? { canHitFly: true });
-  sortEnemyTargets(battle, unit, list, /** @type {Record<string, any> | null} */ (profile ?? unit.profile)?.priority ?? null);
+  sortEnemyTargets(battle, unit, list, /** @type {{ priority?: string | null } | null} */ (profile ?? unit.profile)?.priority ?? null);
   return n > 0 && list.length > n ? list.slice(0, n) : list;
 }
 
@@ -235,12 +235,12 @@ function giveSp(u, n, reason = 'talent') {
 }
 
 /**
- * Funnel ramp tracked per target (耶拉's 2 drones each ramp on their own lock; 1 drone = profession behaviour). Two
- * drones locked on the same enemy land in the same tick: they ramp in parallel (one step per volley, same scale).
+ * Funnel ramp tracked per target (至简). Two drone hits on the same enemy in the same tick (her S2's two hits) share one
+ * step (same scale).
  * @param {Battle} battle @param {Unit} unit @param {Unit} target
  */
 function funnelMap(battle, unit, target) {
-  const f = /** @type {Record<string, any>} */ (unit.profile).funnel || { init: 0.2, delta: 0.15, max: 1.1 };
+  const f = /** @type {{ funnel?: { init: number, delta: number, max: number } }} */ (unit.profile).funnel || { init: 0.2, delta: 0.15, max: 1.1 };
   const m = /** @type {FunnelTrait} */ (unit.trait).funnelMap || (/** @type {FunnelTrait} */ (unit.trait).funnelMap = new Map());
   const prev = m.get(target.id);
   if (prev && prev.t === battle.time) return prev.s;

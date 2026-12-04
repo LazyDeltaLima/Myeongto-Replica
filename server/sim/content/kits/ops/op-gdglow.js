@@ -66,7 +66,7 @@ import { WHOLE_FIELD } from '../shared/tier6.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { roundHalfEven } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
-import { funnelFirstTarget, canUseAttack, releasesOnOwn, restoreTime, restoreLeft } from '../shared/funnel.js';
+import { funnelFirstTarget, canUseAttack, releasesOnOwn, restoreTime, restoreLeft, funnelHitScale, funnelStopRamp } from '../shared/funnel.js';
 
 const S1 = 'skchr_gdglow_1';
 const S2 = 'skchr_gdglow_2';
@@ -106,27 +106,12 @@ export default {
     /** @param {Bb} b */
     const drones = (b) => 1 + Math.max(0, Math.floor(num(b['attack@cnt'])));
 
-    /**
-     * The deployment's MultiFunnelTrait state: `d[i]` drone `i`'s ramp record (`m_funnels`, one per funnel ability) kept
-     * across its locks and the skill's casts; `first` the mode's first drone (`m_modeFirstFunnel`: the first drone whose
-     * hit reaches SetFunnelAtkScale — a blast does not); `main` the drone holding the trait's ramp (`m_mainFunnel`). All
-     * cleared at every deployment (MultiFunnelTrait.Reset).
-     * @param {Unit} unit @returns {{ seq: number, d: { id: number | null, ramp: number }[], first: number | null, main: number | null }}
-     */
-    const trait = (unit) => {
-      let R = unit.mem.gdRamp;
-      if (!R || R.seq !== unit.deploySeq) R = unit.mem.gdRamp = { seq: unit.deploySeq, d: [], first: null, main: null };
-      return R;
-    };
-    /** @param {Unit} unit @param {number} i */
-    const rampOf = (unit, i) => {
-      const R = trait(unit);
-      return R.d[i] || (R.d[i] = { id: null, ramp: 0 });
-    };
+    // The deployment's MultiFunnelTrait state (one record per drone, the mode's first carrying the trait's ramp — a blast
+    // reaches no SetFunnelAtkScale): shared/funnel.js funnelRamps.
 
     /**
      * A drone that is out stops (its target lost, its blast, the skill's end): the lock is free, and the main drone gives its
-     * ramp back to the trait (MultiFunnelTrait.OnProjectileStop → `m_mainFunnelData`). `rest`: its hit timer's time left
+     * ramp back to the trait (funnelStopRamp). `rest`: its hit timer's time left
      * less one frame (MultiFunnelHitBehaviour.StopProjectile); ≥ 0 keeps it restoring that long (`DelayToRestore`, a battle
      * coroutine of max(1, round(rest ÷ tick)) fixed frames whose first this step counts) — only the release by her
      * attack ignores that (MultiFunnelTrait.IsFunnelActive `ignoreRestoring`).
@@ -136,12 +121,7 @@ export default {
       if (!d.lock) return;
       d.lock = null;
       d.rest = restoreTime(rest);
-      const R = trait(unit);
-      if (R.main !== d.i) return;
-      R.main = null;
-      const r = rampOf(unit, d.i);
-      unit.trait.funnelTarget = r.id;
-      unit.trait.funnelScale = r.ramp;
+      funnelStopRamp(unit, d.i);
     };
 
     /**
@@ -176,27 +156,14 @@ export default {
         }
         st[d.i] = k + 1;
       }
-      const f = unit.profile?.funnel || { init: 0.2, delta: 0.15, max: 1.1 };
-      const R = trait(unit), r = rampOf(unit, d.i);
-      if (R.first === null) R.first = d.i;
-      if (R.main === null) {
-        // the mode's first drone becomes the main one and takes the trait's ramp; another drone hitting first only names
-        // the first one main, which then goes on from its own record (MultiFunnelTrait.SetFunnelAtkScale)
-        R.main = R.first;
-        if (R.first === d.i) {
-          r.id = unit.trait.funnelTarget ?? null;
-          r.ramp = unit.trait.funnelScale ?? f.init;
-        }
-      }
-      r.ramp = r.id === t.id ? Math.min(f.max, r.ramp + f.delta) : f.init;
-      r.id = t.id;
+      const scale = funnelHitScale(unit, d.i, t); // its own record (MultiFunnelTrait.SetFunnelAtkScale)
       // 2026-11-29: each locked hit sounds her skill's funnel projectile HIT (`_overrideAudioSignal` projectile_chr_gdglow_funnel_s1 /
       // _s2 / _s3, every drone of the skill; docs/rules/audio.md 「키트가 사건에 싣는 소리 키」), then the drone's
       // TriggerAudioSignalBehaviour (`_preDelay` 0.6 s after each hit, as 耶拉's)
       const si = unit.def?.skill?.index;
       const sk = Number.isInteger(si) ? `gdglow:s${/** @type {number} */ (si) + 1}` : null;
       battle.fx('drone', { x: t.x, y: t.y, id: unit.id, ...(sk ? { k: [sk, [`${sk}end`, 0.6]] } : null) });
-      battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * r.ramp, type: 'arts', isSkill: true, tags: ['skill', 'drone', DRONE_TAG] });
+      battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * scale, type: 'arts', isSkill: true, tags: ['skill', 'drone', DRONE_TAG] });
       if (sluggish > 0 && t.alive) battle.applyStatus(t, 'sluggish', { duration: sluggish, source: unit });
     };
 
