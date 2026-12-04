@@ -232,15 +232,19 @@ export class PlayerAcquire {
    * piece already occupies one, so the upgrade fails (the caller keeps its charge) when no second copy is free
    * (upstream 6bfc0827). A trait-produced piece (noPool, see acquireItem) holds no shared copy: its golden inherits
    * the marker and never waits (upstream PR #496).
-   * @param {Piece} piece
+   * `free` (白铁's 特质, garrisons/prep/equip.js): the piece is changed, nothing is drawn from the stock — the golden
+   * keeps occupying what the normal piece did (`poolHeld`, as a golden merged from a trait copy and a bought one), so
+   * it never waits for a second copy either.
+   * @param {Piece} piece @param {{ free?: boolean }} [opts]
    * @this {PlayerState}
    */
-  upgradeItem(piece) {
+  upgradeItem(piece, { free = false } = {}) {
     const rec = this.gd.item(piece.id);
     if (!rec || rec.isGolden) return false;
     const gid = rec.upgradeChessId || rec.goldenId;
     if (!gid || !this.gd.item(gid)) return false;
-    if (!piece.noPool && this.m.itemPool.left(piece.id) < 1) return false;
+    if (free) { if (!piece.noPool) piece.poolHeld = this.m.itemPool.copiesOf(piece); }
+    else if (!piece.noPool && this.m.itemPool.left(piece.id) < 1) return false;
     piece.id = gid; // a noPool marker rides along onto the golden
     this.recompute();
     return true;

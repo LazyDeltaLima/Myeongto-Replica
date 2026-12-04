@@ -172,6 +172,31 @@ test('白铁 garrison_84: 进入休整期时 its equipment becomes the elite ver
   assert.ok(ps2.temp.indexOf(it2) >= 5, 'queued behind the five');
 });
 
+test('白铁 garrison_84: the upgrade draws no second copy of the shared equipment stock and does not wait for one (docs/rules/sim.md 「장비 진급」)', () => {
+  const { m, ps } = setup();
+  const id = 'chess_item_1_01_e_a';
+  const cap = m.itemPool.cap(id);
+  assert.ok(Number.isInteger(cap) && cap >= 2, 'a capped shop item');
+  const w = place(m, ps, 'chess_char_4_15_a');
+  const it = giveItem(m, ps, id, 'hand');
+  ps._detach(ps.find(it.uid));
+  w.items.push(it);
+  // every other copy is owned too: the stock has none left for an elite's second copy
+  for (let i = 1; i < cap; i++) giveItem(m, ps, id, 'hand');
+  ps.recompute();
+  const heldBefore = m.itemPool.held(id);
+  assert.equal(m.itemPool.left(id), 0, 'the stock is used up');
+  m.dispatch(ps, 'onPrepStart', { round: m.round });
+  assert.equal(it.id, 'chess_item_1_01_e_b', 'garrison_84 upgrades whatever the stock holds — server/sim/content/garrisons/prep/equip.js SERVER_UPGRADE_SELF_EQUIP, docs/rules/sim.md 「장비 진급」');
+  assert.equal(ps.find(it.uid)?.area, 'temp');
+  assert.equal(m.itemPool.held(id), heldBefore, 'the elite occupies what the normal piece did');
+  noViolations(m);
+  // the stock gate of every other upgrade stays (整备's next-purchase upgrade: PlayerState.upgradeItem without `free`)
+  const other = [...ps.hand, ...ps.temp].find((x) => x && x.kind === 'item' && x.id === id);
+  assert.ok(other, 'a normal copy still owned');
+  assert.equal(ps.upgradeItem(other), false, 'no free copy: an ordinary upgrade waits');
+});
+
 test('酒神 garrison_158 / 159: 进入休整期时 one / two random equipment of at most the 调度中心 level', () => {
   for (const [id, n] of [['chess_char_6_07_a', 1], ['chess_char_6_07_b', 2]]) {
     const { m, ps } = setup();

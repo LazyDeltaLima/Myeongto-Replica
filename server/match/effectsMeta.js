@@ -827,8 +827,8 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
      *  gain `chessId` like any gained operator — hand, overflow temp, a completed merge as usual
      *  (PlayerState.transformChess). Returns the gained piece's view (the elite after a merge) or null. */
     transform: (/** @type {number} */ uid, /** @type {string} */ chessId) => { const l = ps.find(uid); if (!l || l.piece.kind !== 'chess') return null; const p = ps.transformChess(l.piece, chessId); return p ? view(p) : null; },
-    /** Normal item piece → its golden version in place. */
-    upgradeItem: (/** @type {number} */ uid) => { const l = ps.find(uid); return l && l.piece.kind === 'item' ? ps.upgradeItem(l.piece) : false; },
+    /** Normal item piece → its golden version in place; `free`: without a second copy of the shared stock (PlayerState.upgradeItem). */
+    upgradeItem: (/** @type {number} */ uid, /** @type {{ free?: boolean }} */ opts = {}) => { const l = ps.find(uid); return l && l.piece.kind === 'item' ? ps.upgradeItem(l.piece, opts) : false; },
     /**
      * Take an owned equipped item off its holder and stow the same piece (hand, or 规程's 装备区, overflow into the hidden
      * queue) — an effect's forced return, no unequip intent; false (and left on) when it is not equipped or cannot be

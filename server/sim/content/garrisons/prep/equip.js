@@ -64,14 +64,16 @@ H.SERVER_POOL_EQUIP = {
   },
 };
 
-// 规程 白铁 garrison_84 「<进入休整期时>使自身携带的装备变为精锐版本」: each equipment it carries becomes its elite (ctx.upgradeItem —
-// the shared stock gate of an upgrade applies: a normal piece whose elite has no copy left stays as it is), and each one
+// 规程 白铁 garrison_84 「<进入休整期时>使自身携带的装备变为精锐版本」: each equipment it carries becomes its elite, and each one
 // upgraded comes off into the 装备区 (overflow: the hidden queue) — official footage BV1egWJ66Ejp (upstream 7833db21,
-// PR #937); one already elite stays on
+// PR #937); one already elite stays on. The upgrade draws no second copy from the shared equipment stock and never
+// waits for one (ctx.upgradeItem `free`; maintainer decision 2026-12-05, as upstream's handler: until then the stock
+// gate of an upgrade applied and the 特质 did nothing whenever the other players held the item's last copies)
+// [ASSUMED·서버: no official source shows this 特质 with the item's stock used up]
 H.SERVER_UPGRADE_SELF_EQUIP = {
   run(ctx) {
     const p = ctx.source.piece && Number.isInteger(ctx.source.piece.uid) ? ctx.piece(ctx.source.piece.uid) : null;
-    for (const it of (p && Array.isArray(p.items) ? [...p.items] : [])) if (ctx.upgradeItem(it.uid)) ctx.unequipDirect(it.uid);
+    for (const it of (p && Array.isArray(p.items) ? [...p.items] : [])) if (ctx.upgradeItem(it.uid, { free: true })) ctx.unequipDirect(it.uid);
   },
 };
 
