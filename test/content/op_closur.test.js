@@ -122,7 +122,9 @@ test('精准投放 without a placed piece: the 指挥中心 comes on the tactica
   r.h.run(refresh - 0.6);
   assert.ok(!r.t.alive, 'still down before 15 s');
   r.h.run(0.3);
-  assert.ok(r.t.alive && r.t.tileR === 10 && r.t.tileC === 6, 'back on its tile after 15 s');
+  // the official rally_switch out of Recharge waits nothing (its Born clip is excluded by the Recharge mode's animator hook,
+  // so its attack time is 0): back at the talent interval, not 1 s later as 流形 / 狼群 (docs/rules/sim.md 「클로저 지휘 센터의 복귀」)
+  assert.ok(r.t.alive && r.t.tileR === 10 && r.t.tileC === 6, 'back on its tile after 15 s, no switch wait (docs/rules/sim.md 「클로저 지휘 센터의 복귀는 재능 `interval`(15초) 그대로다」)');
   approx(r.t.hp, r.t.s.maxHp, 'at full HP');
   r.h.run(0.2);
   assert.ok(r.h.unit(3).findBuff(`${S2_KEY}:${r.u.id}`), '角峰 marked again (S2 runs)');

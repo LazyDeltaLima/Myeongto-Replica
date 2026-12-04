@@ -1730,6 +1730,17 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   (`tokens.js wolfReturnNow`, 두 무리·S1 ①)·클로저 지휘 센터 `token_10066_closur_ourbase`(`op-closur.js`)의 복귀는 `Battle.redeploy(…, { born: false })`로
   선다 — 탄생 상태 없이, 선 즉시 공격·저지. 배치(첫 배치·지원군 소환)는 그대로 탄생 상태가 있다. 전에는 `redeploy` → `_deploy`가 `bornUntil`을 다시 줘
   돌아온 뒤 1초 더 공격하지 않았다. 재발 방지: `test/sim/rallypoint-reborn-born.test.js` (네 소환물의 복귀를 실제 탄생 시간으로 돌림).
+- **클로저 지휘 센터의 복귀는 재능 `interval`(15초) 그대로다** (2026-12-04, 공식 클라에서 확인 — 토큰 프리팹 `token_10066_closur_ourbase`(`btl_pfb_tokens_4.ab`),
+  템플릿 `closur_ourbase_t_1[listener]`·`[trigger_switch]`·`[switch]`, 토큰 표 재능 `prefabKey` -1의 `interval` 15, `Unit.SwitchMode`·`Unit.ActivateMode`·
+  `UnitMode.OnActivate`·`ExtraAbilities.OnEvent`·`AbstractAnimatedAbility.DoAttach`·`UpdatePlaybackSpeed`·`Unit.GetAnimationTime`·`UnitAnimator.GetAnimationTime`·
+  `get_hooker`·`EasyToStartAbility` 앞 대기·`WaitForNextEvent`): 체력이 0이 되려는 순간 `[listener]`가 전투 밖 분류와 모드 1 Recharge로 바꾸고, Recharge
+  `Talents/-1`의 `[trigger_switch]`가 `interval` 뒤 `rally_switch`(`_timeMode` 1·`_waitForAttackEvent` 1·`_animKey` Born)를 시전해 그 `_activeBuffs`
+  `[switch]`가 기본 분류·`RallyPointReborn`·전의 모드로 되돌린다. 유동체·늑대 무리의 전환(`_timeMode` 2·`_preDelay` 1초)과 달리 이 시전은 기다림이 없다:
+  `SwitchMode`가 지금 모드를 Recharge로 바꾼 뒤 그 모드의 재능을 붙이고(`ExtraAbilities`가 사건 0에 `rally_switch`를 붙임), 시간 모드 1의 `DoAttach`가
+  `_cooldown`에 클립 길이를 묻는데 Recharge 모드의 애니메이터 훅이 `Born`을 `_excludeAnimKeys`로 빼서 `GetAnimationTime`이 거짓·0을 돌려준다. 그래서 공격 시간·
+  앞 대기·`OnAttack` 기다림의 상한이 모두 0이라 효과가 곧바로 난다(클립 `Start` 1초에는 `OnAttack` 사건도 없다). 시뮬 `op-closur.js baseKit`의 `back`이 `interval`
+  끝에 바로 서는 것이 공식과 같다(프레임 한둘의 차이는 넣지 않음). 재발 방지: `test/content/op_closur.test.js` 「精准投放 without a placed piece …」(14.9초에 아직
+  쓰러짐, 15.2초에 섬).
 
 ## 적 스킬 = 일반 공격 차례 (2026-10-21, 관리자 제보 「퀸투스가 HP가 낮아지면 기억보다 너무 셈」, 관리자 결정 2026-10-21 「엔진 전체로」)
 적 스킬(enemy_database `skills`)을 EN 공식 클라대로 일반 공격 **자리에서** 쓴다. 켜진 Lua 핫픽스(`DefinedFix.lua` en_US·zh_CN)에 아래 클래스 없음.
