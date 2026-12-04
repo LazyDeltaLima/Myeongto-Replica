@@ -70,6 +70,9 @@ describe('the host moves a Doctor to a spectator seat (room.moveToSpectator)', (
     const watcher = await player('Watcher');
     await ok(watcher, { t: 'room.spectate', code });
     await ok(guest, { t: 'room.ready', ready: true });
+    // the guest's ok can come before the host's copy of that state (two sockets): take it first, or it stays in the
+    // inbox past clearInbox and the room.join wait below reads it (seated, ready) instead of the state after the join
+    await host.waitFor('room.state', (s) => seated(s, guest.id)?.ready === true, W);
     host.clearInbox();
     watcher.clearInbox();
     await ok(host, { t: 'room.moveToSpectator', seat: 1, playerId: guest.id });
