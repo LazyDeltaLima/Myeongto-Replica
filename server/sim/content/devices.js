@@ -32,8 +32,8 @@
 //              土石结构 (`trap_032_mound`) upwind of it takes `damage` pure 环境伤害 and has ATK × (1 + atk) until a check
 //              finds it sheltered; an unsheltered enemy moves at × (1 + move_speed); the m06 mounds never break
 //              (`tickStorm`); map card 模拟战场演变·模式八 (`map_m06_1`) stops it on its owner's half
-//   盐坨子炮   规程 m10 (`trap_196_cnnon`, facing its `dir`): every 6 s a shell at an ally of its lane that drops the
-//              enemy it swallowed there (`tickCannon`)
+//   盐坨子炮   规程 m10 (`trap_196_cnnon`, facing its `dir`): every 6 s × the level's skill cost rune a shell at the
+//              farthest tile of its lane that drops the enemy it swallowed there (`tickCannon`)
 // Device overrides: a player's battle input `deviceOverrides` ({ alias: bool }) and `alias` keys in its playerEffects
 // params (auto_chess_change_map effects: band 机械援助, 机变 map cards) switch the devices on that player's half of
 // the field only (unite / boss fields hold both halves); Battle opts.deviceOverrides switch every half.
@@ -46,9 +46,11 @@
 import { COLS, ROWS, STAGE_COLS } from '../constants.js';
 import { widePlayerAt, wideSpan } from '../wideStage.js';
 import { performAttack, attackCountdown } from '../ai.js';
-import { sortEnemyTargets, areaSelectable } from '../targeting.js';
+import { sortEnemyTargets, areaSelectable, trigFirst } from '../targeting.js';
 import { DIR_VEC, normDir, oppositeDir } from '../dir.js';
 import { hypot } from '../detmath.js';
+import { bodyInRadius, colliderRadius } from '../body.js';
+import { abOf, T } from './enemies/helpers.js';
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
@@ -57,8 +59,11 @@ import { hypot } from '../detmath.js';
 /**
  * A stage device (stages.json `devices`: key, role, row, col, dir, alias, active, hidden, stats, the level record `raw`),
  * the battle's device state (install: STATE) and its parts.
- * @typedef {Record<string, any>} StageDevice
- * @typedef {{ fx: number, fy: number, dir: string, bb: Record<string, any> }} Flow
+ * @typedef {{ key: string, role?: string, row: number, col: number, dir?: string, alias?: string, active?: boolean,
+ *   hidden?: boolean, name?: string, stats?: Record<string, number>, raw?: StageDeviceRaw, [field: string]: unknown }} StageDevice
+ * @typedef {{ alias?: string, active?: boolean, name?: string, stats?: Record<string, number>, rangeTiles?: unknown[],
+ *   skill?: { bb?: Record<string, unknown>, desc?: string, description?: string }, [field: string]: unknown }} StageDeviceRaw
+ * @typedef {{ fx: number, fy: number, dir: string, bb: Record<string, unknown> }} Flow
  * @typedef {{ d: StageDevice, dir: string, damage: number, atkMul: number, moveMul: number, interval: number }} Storm
  * @typedef {{ alias: string | null, x: number, y: number, lane: Set<number>, far: number, atk: number, every: number,
  *   sp: number, pax: Unit | null, shot: boolean }} Cannon
@@ -112,7 +117,7 @@ function addOverrides(m, obj) {
 
 /**
  * Device overrides of one player (battle input `deviceOverrides` + playerEffects params): Map alias → active.
- * @param {Record<string, any> | null | undefined} ps
+ * @param {{ input?: { deviceOverrides?: unknown }, playerEffects?: ({ params?: unknown } | null)[] } | null | undefined} ps
  */
 export function playerDeviceOverrides(ps) {
   /** @type {Map<string, boolean>} */
@@ -209,7 +214,7 @@ export function startColdWind(battle, { playerId = null, interval, duration, fir
  * 谢拉格 6-member wind from the bond effect blackboard (effects.json bondeffect_kjerag `env_gbuff_new` bb):
  * interval `bond_eff_kjerag[storm].interval`, duration `base_time + time_per_stack × layers` — the live 谢拉格 layers
  * of the field's player with the most (client `AutoChessAssignBondStackCntToBB` `_assignAllPlayerIndex`); one wind per field (bonds/nation/kjerag.js installKjerag). `playerId` tags the fx.
- * @param {Battle} battle @param {string | null} playerId @param {Record<string, any>} [bb] @param {{ bondId?: string }} [opts]
+ * @param {Battle} battle @param {string | null} playerId @param {Record<string, unknown>} [bb] @param {{ bondId?: string }} [opts]
  */
 export function kjeragColdWind(battle, playerId, bb = {}, { bondId = 'kjeragShip' } = {}) {
   const interval = num(bb['bond_eff_kjerag[storm].interval'], 0);
@@ -274,7 +279,7 @@ function spawnTurret(battle, st, d) {
   const alias = aliasOf(d) ?? `${d.key}@${d.row},${d.col}`;
   if (st.turrets.has(alias)) return /** @type {Unit} */ (st.turrets.get(alias));
   /** @type {[number, number][]} */
-  const tiles = (d.raw?.rangeTiles ?? []).filter((/** @type {unknown} */ p) => Array.isArray(p) && battle.grid.inRect(p[0], p[1]));
+  const tiles = (d.raw?.rangeTiles ?? []).filter((p) => Array.isArray(p) && battle.grid.inRect(p[0], p[1])).map((p) => /** @type {[number, number]} */ (p));
   if (!tiles.length) return null; // shoots at nothing on this field
   const tile = deviceTile(battle, d.row, d.col);
   if (!tile) return null;
@@ -750,14 +755,18 @@ function tickStorm(battle, st, u) {
 
 const CANNON_KEY = 'trap_196_cnnon';
 /** sktok_cnnon: SP 6, 1 SP a second (spType 1), from 0 — a shot every 6 s from the battle start, × the level's
- * char_skill_cd_mul (levelRunes: m10 ×2 → 12 s). */
+ * char_skill_cd_mul (levelRunes: m10's scene ×3 → 18 s). */
 const CANNON_EVERY = 6;
 /** EnemyCannon00D's range 4-1 at the device's level 1 (character_table talents): its own tile and four ahead. */
 const CANNON_REACH = 4;
 /** projectile_trap_cnnon_small_death: speed 5 tiles/s. */
 const CANNON_SHOT_SPEED = 5;
-/** Others/Direction/Talents/Eat's Selector CircleCollider2D: radius 1 around the device. */
+/** Others/Direction/Talents/Eat's Selector: a PhysicsRange with a CircleCollider2D of radius 1 around the device — a 2D
+ * physics overlap, so an enemy counts while its own collider circle (body.js colliderRadius: 0.1) touches it, as the
+ * operators' range selectors (docs/rules/sim.md 「적 충돌 반경 0.1」). */
 const CANNON_EAT_RADIUS = 1;
+/** Eat's AdvancedSelector `_postFilter` 4 HATRED_DES (targeting.js trigFirst). */
+const CANNON_EAT_SORT = 4;
 /** Eat's AdvancedSelectorWithMassRange: weight (massLevel) ≤ 3 (CompareType LE). */
 const CANNON_EAT_MASS = 3;
 /** Eat's `_randomOffsetBound`: the passenger lands at the shell's point ± 0.2 per axis. */
@@ -768,17 +777,17 @@ const CANNON_ARRIVE = 0.1;
 /**
  * 盐坨子炮 (`trap_196_cnnon`, 规程 m10 — docs/rules/sim.md 「규정 전장을 19×21 틀로」 장치): an enemy-side stage device off
  * the board, facing its `dir`. Every CANNON_EVERY s (sktok_cnnon → cnnon_s[enemy_canon] → TriggerAbility EnemyCannon00D:
- * the main story boss's buffs that pick the other branches never exist here) it shoots at the not stunned ground ally
- * of the highest 仇恨 (NOT_STUNNED_HATRED_DES: taunt, then the latest deployed) on its own tile and the four ahead
- * (range 4-1); the shell (speed 5) lands on that ally's tile at its fire-time position and deals physical ATK × 1 to
- * every ally of any motion in the 3×3 around it (`x-4`, camouflage ignored). Between shots its Eat (a DurbusAbility)
- * takes on board the nearest same-side ground enemy of weight ≤ 3 within radius 1 (one at a time, until the shell that
- * carries it lands); a shot carries the passenger it held at the cast start and drops it at the landing point ± 0.2, where it walks on along its own route —
+ * the main story boss's buffs that pick the other branches never exist here) it shoots at the farthest tile of its lane
+ * (its own tile and the four ahead, range 4-1 — fireCannon); the shell (speed 5) lands there and deals physical ATK × 1
+ * to every ally of any motion in the 3×3 around it (`x-4`, camouflage ignored). Between shots its Eat (a DurbusAbility)
+ * takes on board one same-side ground enemy of weight ≤ 3 whose collider touches radius 1, the highest 仇恨 first (one at
+ * a time, until the shell that carries it lands); a shot carries the passenger it held at the cast start and drops it at the landing point ± 0.2, where it walks on along its own route —
  * `talent@branch_id`'s branch route is not found in this mode's level data, and the client then keeps the route
  * (DurbusAbility._DoReleasePassengers; maintainer decision 2026-11-11) [추정·미조사: which level fills the scheduler's
  * branches and the map's extra routes in this mode — research note on 盐坨子炮].
- * [추정·엔진] the device is no unit here: no HP (30000, DEF 3000, taunt −1, on an unbuildable tile off the board) and
- * nobody attacks it — an enemy-side unit that lives through the battle would hold the 「all enemies down」 end.
+ * [추정·엔진] the device is no unit here: no HP (30000 + the scene's 30000, DEF 3000, taunt −1, on an unbuildable tile
+ * off the board) and nobody attacks it — an enemy-side unit that lives through the battle would hold the 「all enemies
+ * down」 end.
  * @param {Battle} battle @param {DeviceState} st
  */
 function buildCannons(battle, st) {
@@ -793,7 +802,7 @@ function buildCannons(battle, st) {
     }
     if (!lane.length) continue;   // a cannon of another field: its lane is not on this battle's
     const stats = d.raw?.stats ?? d.stats ?? {};
-    // the level's runes (m10's sub-levels: char_attribute_add ATK −400, char_skill_cd_mul scale 2 — 800 a shot, one every 12 s)
+    // the level's runes (m10's scene: char_attribute_add ATK −300, char_skill_cd_mul scale 3 — 900 a shot, one every 18 s)
     let atk = num(stats.atk, 0), every = CANNON_EVERY;
     for (const r of levelRunes(battle, CANNON_KEY)) {
       if (r.key === 'char_attribute_add') atk += num(r.bb?.ATK, 0);
@@ -822,7 +831,11 @@ export const LEVEL_RUNES_READ = Object.freeze({
   [`char_skill_cd_mul@${CANNON_KEY}`]: Object.freeze({ where: 'devices.js buildCannons', reads: ['scale'], unread: {} }),
 });
 
-/** @param {Battle} battle @param {string} key @returns {Record<string, any>[]} */
+/**
+ * A stage rune as stages.json keeps it (the fields read here).
+ * @typedef {{ key?: string, bb?: Record<string, number>, bbStr?: Record<string, string>, [field: string]: unknown }} StageRune
+ * @param {Battle} battle @param {string} key @returns {StageRune[]}
+ */
 function levelRunes(battle, key) {
   const runes = battle.stage?.runes ?? battle.stage?.raw?.runes ?? [];   // (simdata.js normalizeStage keeps the record as `raw`)
   return (Array.isArray(runes) ? runes : []).filter((r) => {
@@ -831,9 +844,19 @@ function levelRunes(battle, key) {
   });
 }
 
-/** Eat: may the cannon take enemy `e` on board (ground, weight ≤ 3, on the field, not just dropped)? @param {Battle} battle @param {Unit} e */
-function cannonCanEat(battle, e) {
+/**
+ * Eat: may the cannon `k` take enemy `e` on board (ground, weight ≤ 3, on the field, its collider within the circle, not
+ * just dropped)? A sleeping enemy may be taken: the selector's `_abnormalFlag` 36 / `_abnormalCombo` 2 count only with
+ * `_ignoreTargetFree` + `_onlyIgnoreSomeOfTargetFreeCase` and `_excludeAbnormalFlag` 44 (E_NUM) only with
+ * `_excludeSomeAbnormalFlags`, none of them set; a same-side target is dropped only for ALLY_TARGET_FREE
+ * (`TargetOptions._VerifyAdvanced`, `Entity.get_isAllyTargetFree` = flag 15), which 沉睡 (combo SLEEPING, no flag) does
+ * not set (공식 클라에서 확인 2026-12-05) [추정·엔진: `Entity.CheckCanSwitchToDisappearState`, the state machine's
+ * leave to its Disappear state that `_SearchPassengers` also asks, was not followed into the states].
+ * @param {Battle} battle @param {Cannon} k @param {Unit} e
+ */
+function cannonCanEat(battle, k, e) {
   if (!e.alive || e.hidden || e.isFlying || e.isBoss || e.s.flags.untargetable) return false;
+  if (e.hitArea ? !bodyInRadius(e, k.x, k.y, CANNON_EAT_RADIUS) : hypot(e.x - k.x, e.y - k.y) > CANNON_EAT_RADIUS + colliderRadius(e) + 1e-9) return false;
   if ((e.mem.cannonArrive ?? -Infinity) > battle.time + 1e-9) return false;   // cnnon_projectile_arrive
   return (e.weight ?? 0) <= CANNON_EAT_MASS;
 }
@@ -843,11 +866,10 @@ function tickCannon(battle, k, dt) {
   if (!battle.started) return;
   if (k.pax && !k.pax.alive) { cannonCarry(battle, k, k.pax, 0); k.pax = null; k.shot = false; }
   if (!k.pax) {
-    // Eat (DurbusAbility._SearchPassengers every tick, max_target 1) [추정·엔진: its selector's HATRED_DES among
-    // enemies — read here as the nearest, then the earliest spawned]
-    const near = battle.enemiesInRadius(k.x, k.y, CANNON_EAT_RADIUS).filter((e) => cannonCanEat(battle, e))
-      .map((e) => ({ e, d: hypot(e.x - k.x, e.y - k.y) })).sort((p, q) => p.d - q.d || p.e.spawnSeq - q.e.spawnSeq);
-    const o = near.length ? near[0].e : null;
+    // Eat (DurbusAbility._SearchPassengers every tick, max_target 1): of the enemies its circle holds, the one of the
+    // highest 仇恨 — `_Filter_HatredDes`, Enemy.get_hatred = taunt level × a large constant − the remaining route: the
+    // highest taunt, then the nearest its exit, wherever it stands in the circle (공식 클라에서 확인 2026-12-05)
+    const o = trigFirst(battle, k, battle.enemiesInRadius(k.x, k.y, CANNON_EAT_RADIUS + 0.5).filter((e) => cannonCanEat(battle, k, e)), CANNON_EAT_SORT);
     if (o) {
       battle._cutAttackStand(o);
       battle._setHidden(o, true, { fx: false });
@@ -907,6 +929,13 @@ function fireCannon(battle, k) {
     pax.pauseUntil = -Infinity;
     pax.mem.cannonArrive = battle.time + CANNON_ARRIVE;
     battle._setHidden(pax, false, { fx: false });
+    // cnnon_t[release] (Eat's `_buffsToReleasedPassenger`) is what 寻险水手's talent buff sailor_t[move_speed_up] looks
+    // for: then move speed × `MoveSpeedUp.move_speed` (FINAL_SCALER) for `MoveSpeedUp.speed_up_duration` s (규정 표
+    // buff_template_data; handbook 「被<盐坨子炮>传送时，移动速度短暂提升」). Its rope-bridge branch (tile_quicksand) has no
+    // tile on a battle field.
+    const ab = abOf(battle, pax);
+    const up = T(ab, 'MoveSpeedUp.move_speed'), upFor = T(ab, 'MoveSpeedUp.speed_up_duration');
+    if (up != null && upFor) battle.addBuff(pax, { key: 'sailor_t[speed_up]', duration: upFor, refresh: 'replace', mods: { moveMul: Math.max(0, up) } });
   });
 }
 

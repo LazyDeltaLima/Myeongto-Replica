@@ -66,7 +66,8 @@ const moved = (o, dr, dc) => (o && typeof o === 'object' ? { ...o, position: { .
 /**
  * One 19×21 level of a stage from its three sub-levels (and the scene level for what the pieces do not carry: bgm,
  * routes of the scene are not used by build-data). Predefined devices and characters of each piece move with it; the
- * options (characterLimit, moveMultiplier, configBlackBoard) and the runes are sub_01's — the three sub-levels carry the same.
+ * options (characterLimit, moveMultiplier, configBlackBoard) are sub_01's — the three sub-levels carry the same —, the
+ * runes and the global buffs the scene's.
  * @param {object} scene the stage's own level (the 36×55 scene)
  * @param {object[]} subs sub_01, sub_02, sub_03
  */
@@ -105,9 +106,10 @@ export function composeStageLevel(scene, subs) {
   return {
     ...scene,
     options: base.options,
-    // the battle fields' runes, not the scene's (m10's 盐坨子炮: the scene ATK −300 / skill cost ×3, the three sub-levels
-    // −400 / ×2 — 2026-11-14, a CN player's report of an overstrong cannon)
-    runes: base.runes ?? scene.runes ?? null,
+    // the scene's runes, not the battle fields' (m10's 盐坨子炮: the scene ATK −300 / MAX_HP +30000 / skill cost ×3, the
+    // three sub-levels −400 / +170000 / ×2): the official device card shows ATK 900 and HP 60000 (1200 / 30000 + the
+    // scene's) and a shot about every 18 s — an official recording the maintainer checked, 2026-12-05
+    runes: scene.runes ?? null,
     mapData: { ...base.mapData, map: grid.slice().reverse(), tiles },
     predefines: { ...(base.predefines || {}), tokenInsts, characterInsts },
   };
@@ -122,10 +124,10 @@ const deviceValues = (t) => JSON.stringify([t.inst?.level, t.inst?.phase, t.skil
 
 /**
  * Where a stage's scene level and its three battle sub-levels disagree on what the battle reads (composeStageLevel takes
- * the runes and options from sub_01, the global buffs from the scene, the devices from the sub-levels): build-data warns
- * each line. A difference the frame does not settle is one the generator may have taken from the wrong level — 规程 m10's
- * runes (盐坨子炮: the scene ATK −300 / ×3, the battle fields −400 / ×2) were the scene's until a CN player's report
- * (2026-11-14).
+ * the options from sub_01, the runes and the global buffs from the scene, the devices from the sub-levels): build-data
+ * warns each line. A difference the frame does not settle is one the generator may have taken from the wrong level — 规程
+ * m10's runes (盐坨子炮: the scene ATK −300 / ×3, the battle fields −400 / ×2) were the battle fields' from 2026-11-14 (a
+ * CN player's report) until an official recording showed the scene's numbers (2026-12-05).
  * @param {object} scene the stage's own level
  * @param {object[]} subs sub_01, sub_02, sub_03
  * @returns {string[]}
@@ -135,7 +137,7 @@ export function levelDrift(scene, subs) {
   for (const k of ['runes', 'globalBuffs', 'options']) {
     if (!subs.every((s) => sameJson(s?.[k], subs[0]?.[k]))) out.push(`${k}: the three sub-levels differ (sub_01's is used)`);
   }
-  if (!sameJson(scene?.runes, subs[0]?.runes)) out.push(`runes: the scene's (${runeText(scene?.runes)}) are not the battle fields' (${runeText(subs[0]?.runes)}) — the battle fields' are used`);
+  if (!sameJson(scene?.runes, subs[0]?.runes)) out.push(`runes: the scene's (${runeText(scene?.runes)}) are not the battle fields' (${runeText(subs[0]?.runes)}) — the scene's are used`);
   if (!sameJson(scene?.globalBuffs, subs[0]?.globalBuffs)) out.push(`globalBuffs: the scene's (${runeText(scene?.globalBuffs)}) are not the battle fields' (${runeText(subs[0]?.globalBuffs)}) — the scene's are used`);
   const values = (levels) => {
     const m = new Map();

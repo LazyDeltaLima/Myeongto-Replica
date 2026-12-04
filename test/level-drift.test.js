@@ -1,6 +1,7 @@
 // test/level-drift.test.js — tools/level-fields.mjs levelDrift: what a 规程 stage's scene level and its three battle
-// sub-levels disagree on, warned by build-data. The generator once took m10's runes from the scene (盐坨子炮: ATK −300 / skill
-// cost ×3) instead of the battle fields' (−400 / ×2) with nothing reported (a CN player's report, 2026-11-14).
+// sub-levels disagree on, warned by build-data. m10's runes (盐坨子炮: the scene ATK −300 / skill cost ×3, the battle fields
+// −400 / ×2) went from the scene's to the battle fields' on a CN player's report (2026-11-14) and back to the scene's on an
+// official recording (2026-12-05) — the one level difference the sim reads, so it is reported on every build.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -26,7 +27,7 @@ test('levelDrift: the runes, global buffs, options and device values the levels 
   const odd = { ...sub, options: { characterLimit: 9 } };
   assert.deepEqual(levelDrift(scene, [sub, sub, odd]), [
     "options: the three sub-levels differ (sub_01's is used)",
-    "runes: the scene's (char_attribute_add(char=trap_196_cnnon ATK=-300)) are not the battle fields' (char_attribute_add(char=trap_196_cnnon ATK=-400)) — the battle fields' are used",
+    "runes: the scene's (char_attribute_add(char=trap_196_cnnon ATK=-300)) are not the battle fields' (char_attribute_add(char=trap_196_cnnon ATK=-400)) — the scene's are used",
     "globalBuffs: the scene's (env_gbuff_new(key=x)) are not the battle fields' (none) — the scene's are used",
     "device trap_196_cnnon: the battle fields' level / skill / overrides are not the scene's — the battle fields' are used",
   ]);

@@ -219,14 +219,15 @@ test('规程 草地 tile (m09, tile_duel_grassland): ground units on it are 隐�
   assert.ok(!e.s.flags.stealth);
 });
 
-test('规程 盐坨子炮 (m10, trap_196_cnnon): every 12 s a shell at the farthest tile of its lane (4 ahead), whoever stands near; 3×3 physical 800 (the sub-levels\' runes); it carries a ground enemy of weight ≤ 3 from within 1 and drops it there', () => {
+test('规程 盐坨子炮 (m10, trap_196_cnnon): every 18 s a shell at the farthest tile of its lane (4 ahead), whoever stands near; 3×3 physical 900 (the scene\'s runes); it carries a ground enemy of weight ≤ 3 from within 1 and drops it there', () => {
   const id = 'act3autochess_m10';
   const dev = ACT3.stages[id].devices.find((d) => d.key === 'trap_196_cnnon' && d.pos[0] === 13 && d.pos[1] === 6);
   assert.ok(dev && dev.dir === 'DOWN' && dev.stats.atk === 1200);
   assert.equal(dev.skill.skillId, 'sktok_cnnon');
-  // the battle fields' (sub-levels') runes: ATK −400, skill cost ×2 — on the table key only (the alias list matches none)
+  // the scene's runes: ATK −300, skill cost ×3 — on the table key only (the alias list matches none); the official device
+  // card shows ATK 900 / HP 60000 and a shot about every 18 s (an official recording, 2026-12-05)
   const runes = ACT3.stages[id].runes.filter((r) => r.bbStr.char === 'trap_196_cnnon');
-  assert.deepEqual(runes.map((r) => [r.key, r.bb.ATK ?? r.bb.scale]).sort(), [['char_attribute_add', -400], ['char_skill_cd_mul', 2]]);
+  assert.deepEqual(runes.map((r) => [r.key, r.bb.ATK ?? r.bb.scale]).sort(), [['char_attribute_add', -300], ['char_skill_cd_mul', 3]]);
   // its lane: (13,6) and four rows down; (12,6) and (10,6) are road
   assert.equal(at(ACT3.stages[id], [12, 6]), 'r');
   assert.equal(at(ACT3.stages[id], [10, 6]), 'r');
@@ -247,23 +248,23 @@ test('规程 盐坨子炮 (m10, trap_196_cnnon): every 12 s a shell at the farth
   const w = h.enemy('enemy_walk'), heavy = h.enemy('enemy_heavy'), fly = h.enemy('enemy_fly');
   assert.ok(w.hidden, 'the walker (weight 3) within 1 is on board');
   assert.ok(!heavy.hidden && !fly.hidden, 'weight 4 and a flyer stay');
-  h.runUntil(() => shells.length > 0, 16);
-  // the farthest tile of its lane, (9,6): 4 tiles at 5/s after the 12 s charge
-  assert.ok(Math.abs(shells[0].at - (12 + 4 / 5)) < 0.1, `lands at ${shells[0].at}`);
+  h.runUntil(() => shells.length > 0, 22);
+  // the farthest tile of its lane, (9,6): 4 tiles at 5/s after the 18 s charge
+  assert.ok(Math.abs(shells[0].at - (18 + 4 / 5)) < 0.1, `lands at ${shells[0].at}`);
   assert.deepEqual(new Set(shells.map((s) => s.t)), new Set([far, side]), '3×3 around (9,6): t_side at (10,7) too — not t_near on the lane at (11,6), not t_guard');
-  assert.equal(Math.round(far.stats.taken), 800, 'physical 1200 − 400 on DEF 0');
+  assert.equal(Math.round(far.stats.taken), 900, 'physical 1200 − 300 on DEF 0');
   assert.ok(!w.hidden && Math.abs(w.y - 9) <= 0.2 + 1e-9 && Math.abs(w.x - 6) <= 0.2 + 1e-9, `dropped at (9,6) ± 0.2: (${w.y}, ${w.x})`);
   assert.equal(g.stats.taken, 0);
   assert.equal(near.stats.taken, 0, 'a unit right in front of the cannon is never its target');
   h.step(1);
   assert.ok(!heavy.hidden && !fly.hidden, 'the cannon empty again, weight 4 and the flyer within 1 are still not taken');
-  // the next shot 12 s later, the same tile — and with nobody there at all it still fires
+  // the next shot 18 s later, the same tile — and with nobody there at all it still fires
   h.b.retreat(far); h.b.retreat(side);
   const before = shells.length;
   let fired = 0;
   const fx = h.b.fx.bind(h.b);
   h.b.fx = (kind, p) => { if (kind === 'cannon' && p.fire && p.x === 6 && p.y === 13) fired++; return fx(kind, p); };
-  h.run(12);
+  h.run(18);
   assert.equal(fired, 1, 'a shell at the empty tile');
   assert.equal(shells.length, before, 'nobody hit');
 });
@@ -283,9 +284,9 @@ test('规程 盐坨子炮: a passenger stays the cannon\'s until its shell lands
   h.b.fx = (kind, p) => { if (kind === 'cannon' && p.x === 6 && p.y === 13) sig.push({ ...p, at: h.b.time }); return fx(kind, p); };
   h.step(1);
   const w = h.enemy('enemy_walk'), nx = h.enemy('enemy_next');
-  assert.ok(w.hidden && !nx.hidden, 'the nearer walker boards first');
-  // the shell leaves at 12 s and flies 4 tiles (13,6) → (9,6) at 5/s: lands at 12.8 s
-  h.runUntil(() => sig.some((s) => s.fire), 14);
+  assert.ok(w.hidden && !nx.hidden, 'of equal 仇恨 (taunt, remaining route) the first spawned boards first');
+  // the shell leaves at 18 s and flies 4 tiles (13,6) → (9,6) at 5/s: lands at 18.8 s
+  h.runUntil(() => sig.some((s) => s.fire), 20);
   const fire = sig.find((s) => s.fire);
   assert.deepEqual([fire.tx, fire.ty, fire.pax], [6, 9, w.id]);
   assert.ok(Math.abs(fire.t - 0.8) < 1e-9);
@@ -295,6 +296,33 @@ test('规程 盐坨子炮: a passenger stays the cannon\'s until its shell lands
   assert.ok(!w.hidden && nx.hidden, 'landed: the first is dropped, the second boards');
   const carry = sig.filter((s) => 'carry' in s).map((s) => [s.carry, s.pax === w.id ? 'w' : 'n', Math.round(s.at * 10) / 10]);
   assert.deepEqual(carry.slice(0, 3).map((c) => c.slice(0, 2)), [[1, 'w'], [0, 'w'], [1, 'n']]);
-  assert.ok(Math.abs(carry[1][2] - 12.8) <= 0.1, `released as the shell lands: ${carry[1][2]}`);
+  assert.ok(Math.abs(carry[1][2] - 18.8) <= 0.1, `released as the shell lands: ${carry[1][2]}`);
+});
+
+test('规程 盐坨子炮 Eat: the highest 仇恨 in the circle first (taunt before nearness), an enemy whose 0.1 collider touches radius 1; 寻险水手 dropped by a shell runs × 2 for 1 s', () => {
+  const id = 'act3autochess_m10';
+  const enemies = {
+    enemy_near: enemyRec({ key: 'enemy_near', hp: 1e7, speed: 1, mass: 1 }),
+    enemy_taunt: enemyRec({ key: 'enemy_taunt', hp: 1e7, speed: 1, mass: 1, taunt: 1 }),
+  };
+  // (13,6) the cannon: enemy_near 0.4 below it, enemy_taunt 1.03 away (in by its collider only)
+  const h = makeBattle({ stageId: id, defs: { ...stageDefs(id), enemies },
+    enemies: [{ key: 'enemy_near', pos: [12.6, 6], route: standStill([12.6, 6]) }, { key: 'enemy_taunt', pos: [12.5, 6.9], route: standStill([12.5, 6.9]) }],
+    autoFinish: false, timeLimit: 60 });
+  h.step(1);
+  assert.ok(h.enemy('enemy_taunt').hidden && !h.enemy('enemy_near').hidden, 'taunt 1 boards before the nearer taunt 0 (Enemy.get_hatred)');
+
+  const sailor = ACT3.enemies.enemy_10043_sailor;
+  assert.equal(sailor.talents.bb['MoveSpeedUp.move_speed'], 2);
+  const h2 = makeBattle({ stageId: id, defs: { ...stageDefs(id), enemies: { enemy_10043_sailor: sailor } },
+    enemies: [{ key: 'enemy_10043_sailor', pos: [11.95, 6], route: standStill([11.95, 6]) }], autoFinish: false, timeLimit: 60 });
+  h2.step(1);
+  const s = h2.enemy('enemy_10043_sailor');
+  assert.ok(s.hidden, '1.05 from the cannon: its collider (0.1) touches the circle of 1');
+  const base = s.s.moveSpeed;
+  h2.runUntil(() => !s.hidden, 20);
+  assert.ok(Math.abs(s.s.moveSpeed - base * 2) < 1e-9, `× 2 as it lands: ${s.s.moveSpeed} vs ${base}`);
+  h2.run(1.1);
+  assert.ok(Math.abs(s.s.moveSpeed - base) < 1e-9, 'back after 1 s');
 });
 

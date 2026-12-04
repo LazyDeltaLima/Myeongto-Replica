@@ -193,7 +193,6 @@
  "server/sim/content/bonds/templates.js": 2,
  "server/sim/content/choices.js": 5,
  "server/sim/content/coverage.js": 7,
- "server/sim/content/devices.js": 5,
  "server/sim/content/garrisons/battle.js": 1,
  "server/sim/content/garrisons/effects/hits.js": 1,
  "server/sim/content/garrisons/effects/switch.js": 3,
