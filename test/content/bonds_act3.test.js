@@ -14,6 +14,7 @@ import { COLS } from '../../server/sim/constants.js';
 import { itemGrants } from '../../server/sim/content/items/battle.js';
 import { SAND_SLOW_FX, SAND_BIND_FX } from '../../server/sim/content/bonds/nation/sargon.js';
 import { bondEffectReplacements } from '../../server/sim/content/bonds/dispatch.js';
+import { spawnWalker } from '../../server/sim/content/bonds/walker.js';
 
 const close = (a, b, eps = 1e-6, msg = '') => assert.ok(Math.abs(a - b) <= eps, `${msg} expected ${b}, got ${a}`);
 const op = (id, bonds, extra = {}) => chessRec({
@@ -694,6 +695,19 @@ test('规程 聚合: allies in a member\'s range regenerate ATK × (0.16 + 0.001
   h.run(1);
   close(x.hp - hp0, d0.s.atk * (bb.heal_base + bb.heal_per_stack * L), 2, 'one second of regeneration');
   close(x.findBuff('protect')?.data?.value ?? 0, bb.damage_res_base + bb.damage_res_per_stack * L, 1e-6, '庇护');
+  assert.deepEqual(h.b.errors, []);
+});
+
+test('规程 聚合: a walking ally and a 孤立 ally of the range regenerate too (aura validator without advanced options — docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」)', () => {
+  const list = [['d0_a', ['docShip'], { rangeGrid: [[0, 0], [0, 1]] }], ['d1_a', ['docShip']], ['d2_a', ['docShip']], ['x_a', ['preciShip']]];
+  const h = fight(list, { docShip: bondOn(3, 50, [2, 3]) }, { units: [{ chessId: 'd0_a', row: 10, col: 3 }, { chessId: 'x_a', row: 10, col: 4 }, { chessId: 'd1_a', row: 12, col: 8 }, { chessId: 'd2_a', row: 12, col: 10 }] });
+  const x = h.unit('x_a');
+  h.b.addBuff(x, { key: 'test:isolated', duration: 99, flags: { isolated: true } });
+  const w = spawnWalker(h.b, h.b.players[0].playerId, 'e_dummy', 10, 4);
+  assert.ok(w && w.walks, 'the walker');
+  h.run(1);
+  assert.ok(x.s.flags.isolated && x.findBuff('bond:doc:regen'), 'the 孤立 ally regenerates');
+  assert.ok(w.findBuff('bond:doc:regen'), 'the walking ally regenerates');
   assert.deepEqual(h.b.errors, []);
 });
 

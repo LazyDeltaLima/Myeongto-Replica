@@ -70,7 +70,7 @@
 //   also carries `noAmmo` (set it to true: this attack spends no ammo). onEnd runs while the skill's mods / range are
 //   still applied (`active` is already false); they are removed right after it (unless onEnd re-activated the skill).
 
-import { absoluteRangeKeys, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_SORTS, elemTaken } from './targeting.js';
+import { absoluteRangeKeys, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_SORTS, elemTaken, professionTakes } from './targeting.js';
 import { castFace, noteAttackEnd } from './ai.js';
 import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
 /** @import { Battle } from './Battle.js' */
@@ -111,11 +111,6 @@ const trigModelled = (t) => (t.sel === 'range' || t.sel === 'blocked') && t.side
 /** An ally range selector the engine searches (_trigAllies): no filter it does not read, a `_postFilter` it sorts by. */
 /** @param {SkillTrig} t */
 const trigAllyModelled = (t) => t.sel === 'range' && t.side === 1 && !t.filter && ALLY_TRIG_SORTS.has(t.post);
-// the client's ProfessionCategory bits (an ally trigger's `prof` mask)
-/** @type {Readonly<Record<string, number>>} */
-const PROF_BITS = Object.freeze({
-  WARRIOR: 1, SNIPER: 2, TANK: 4, MEDIC: 8, SUPPORT: 16, CASTER: 32, SPECIAL: 64, TOKEN: 128, TRAP: 256, PIONEER: 512,
-});
 
 /**
  * The 'skill' animation window the sim reports to the client: `unit.skillAnimUntil` (snapshot.js `animOf` → ANIM.SKILL,
@@ -590,8 +585,8 @@ export class SkillRuntime {
   /**
    * The allies an ally selector of trigger `t` finds (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」, 공식 클라에서 확인): the
    * allies standing in its range box (_trigBoxKeys) — devices aside, by the selector's motion, not a 孤立 one
-   * (ALLY_TARGET_FREE, allySelectable) — the unit itself unless `exclSelf` (`AdvancedSelector.OnPostFilter`), a character of
-   * the `prof` professions (`TargetOptions._VerifyAdvanced`), no 禁疗 one — the unit itself too — for `noHeal`
+   * (ALLY_TARGET_FREE, allySelectable) — the unit itself unless `exclSelf` (`AdvancedSelector.OnPostFilter`), under a `prof`
+   * mask a character of its professions and no walking ally (`TargetOptions._VerifyAdvanced`: targeting.js professionTakes), no 禁疗 one — the unit itself too — for `noHeal`
    * (FilterBuffTargetValidator's excluded HEAL_FREE, or a Heal skill ability's purpose mask: skill_cast.py skill_entry), none
    * holding a `notBuff` key (placed by the unit itself for `buffSrc`: AdvancedSelectorWithTagAndBuffKey `_CheckBuff`,
    * FilterBuffTargetValidator); `_postFilter` HP_RATIO_ASC_EP_MIN_ASC_FIRST_NOT_ALL_FULL (38) drops an ally at full HP with
@@ -612,7 +607,7 @@ export class SkillRuntime {
       if (a === u ? t.exclSelf : !b.allySelectable(a, u)) continue;
       if (!set.has(a.tileR * COLS + a.tileC)) continue;
       if ((m === 1 && a.isFlying) || (m === 2 && !a.isFlying)) continue;
-      if (t.prof && !(t.prof & (PROF_BITS[a.def?.profession] ?? 0))) continue;
+      if (!professionTakes(t.prof, a)) continue;
       if (t.noHeal && (a.s.flags.noHeal || a.profile?.noHeal)) continue;
       if (t.notBuff.length && /** @type {Buff[]} */ (a.buffs).some((x) => t.notBuff.includes(x.key) && (!t.buffSrc || x.source === u))) continue;
       if (t.post === 38 && !(a.hp < a.s.maxHp - 1e-6) && !(elemTaken(a) > 0)) continue;

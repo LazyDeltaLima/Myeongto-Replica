@@ -50,10 +50,17 @@ function installDoc(battle, pid, bb, members) {
   });
 }
 
-/** 「攻击范围内的我方单位」: deployed allies whose tile is in the member's range (Battle.allySelectable). @param {Battle} battle @param {Unit} m */
+/**
+ * 「攻击范围内的我方单位」: deployed allies whose tile is in the member's range. The aura (dynamic ability
+ * act3autochess_bond_doc_ability: AuraAbility, AutoLoadBoxRange `_extendable`) checks them with a TargetValidator of side
+ * ALLY, category DEFAULT and no advanced options (its professionMask 1023 and ignoreAllyTargetFree / ignoreHealFree are
+ * never read: TargetOptions._VerifyAdvanced returns at once) — so a 孤立 ally, a summon and a walking ally (莱塔尼亚's
+ * “一个小节”, 谢拉格's “不眠雪山”: bonds/walker.js) are taken too (공식 클라에서 확인; docs/rules/diy.md 「걷는 아군은 직업
+ * 마스크에 걸린다」). @param {Battle} battle @param {Unit} m
+ */
 function alliesInRange(battle, m) {
   const set = m.rangeKeySet || new Set(m.rangeKeys || []);
-  return battle.allyUnits.filter((/** @type {Unit} */ a) => a.alive && a.deployed && !a.hidden && a.kind !== 'device' && set.has(a.tileR * S.COLS + a.tileC) && battle.allySelectable(a, m));
+  return battle.allyUnits.filter((/** @type {Unit} */ a) => a.alive && a.deployed && !a.hidden && a.kind !== 'device' && set.has(a.tileR * S.COLS + a.tileC));
 }
 
 /** @type {Readonly<Record<string, BondTemplate>>} */

@@ -8,6 +8,7 @@ import { ACT3 } from '../helpers/seasonPieces.js';
 import { DataSource, getDefaultSource } from '../../server/sim/simdata.js';
 import { hasBattleEffect } from '../../server/sim/content/items/battle.js';
 import { coverageOf } from '../../tools/season-coverage.mjs';
+import { spawnWalker } from '../../server/sim/content/bonds/walker.js';
 
 const I = (k, q = 'a') => `chess_item_${k}_e_${q}`;
 const close = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≠ ${b}`);
@@ -135,6 +136,20 @@ test('莱塔尼亚小鼓: an enemy knocked out in the carrier\'s range ⇒ SP +2
     close(u.skill.sp - was, sp, `${q}: out of range`);
     done(h);
   }
+});
+
+test('莱塔尼亚小鼓: an ally or a walking ally knocked out in range gives the SP too, the carrier itself not (validator side 7, no advanced options — docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」)', () => {
+  const ops = { t_op: op('t_op'), t_a: op('t_a') };
+  const h = fight({ ops, units: [{ chessId: 't_op', row: 10, col: 4, items: [I('4_09', 'a')] }, { chessId: 't_a', row: 10, col: 5 }] });
+  const u = h.unit('t_op'), a = h.unit('t_a');
+  const w = /** @type {import('../../server/sim/units.js').Unit} */ (spawnWalker(h.b, h.b.players[0].playerId, 'e_d', 10, 6));
+  assert.ok(w && w.walks, 'the walker');
+  const was = u.skill.sp;
+  h.b.kill(a, null);
+  close(u.skill.sp - was, 2, 'an operator of the range');
+  h.b.kill(w, null);
+  close(u.skill.sp - was, 4, 'a walking ally of the range');
+  done(h);
 });
 
 test('可靠怀表: SP cost × 0.8 / × 0.6 (not below 3, once per operator), ASPD × 0.75 during the skill', () => {
@@ -351,6 +366,16 @@ test('聚合急救箱: an ally in range going below 50 % HP is healed 35 % / 50 
     close(far.hp, 800, `${q}: out of range`);
     done(h);
   }
+});
+
+test('聚合急救箱: operators only — a walking ally of the range is not healed (validator professionMask 639, advanced — docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」)', () => {
+  const h = fight({ units: [{ chessId: 't_op', row: 10, col: 4, items: [I('2_09', 'a')] }] });
+  const w = /** @type {import('../../server/sim/units.js').Unit} */ (spawnWalker(h.b, h.b.players[0].playerId, 'e_d', 10, 6));
+  assert.ok(w && w.walks && h.b.alliesInGrid(h.unit('t_op')).includes(w), 'a walker in the carrier\'s range');
+  const was = w.hp;
+  h.b.dealDamage(null, w, { amount: w.s.maxHp * 0.6, type: 'true', canDodge: false });
+  close(w.hp, was - w.s.maxHp * 0.6, 'no heal', 1e-3);
+  done(h);
 });
 
 test('佣兵名牌: ATK and max HP +6 % / +12 % per active bond of the player', () => {

@@ -9,14 +9,15 @@ import { late, chance } from '../shared.js';
 export const BUFFS = {
   // 莱塔尼亚小鼓 (规程): the ability act3autochess_equip_acarm134_ability puts act3autochess_equip_acarm134_buff on the units in
   //   the carrier's range; one knocked out under it (ON_OWNER_FINISH HP_ZERO / HP_ZERO_WITH_NO_SOURCE / FALLDOWN) gives the
-  //   carrier +sp SP (ModifySp). [ASSUMED·CN: the ability prefab is CN-only — enemies in the carrier's range, read from
-  //   "攻击范围内每次有单位被击倒"]
+  //   carrier +sp SP (ModifySp). The ability's TargetValidator (공식 클라에서 확인): side 7 (ally, enemy, neutral),
+  //   category DEFAULT, no advanced options, `_selfOption` EXCLUDE — every unit in range but the carrier and the devices,
+  //   allies and walking allies too ("攻击范围内每次有单位被击倒"; docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」)
   act3autochess_equip_acarm134_ability: late(function act3_leithanienDrum(battle, u, p, S) {
     const sp = num(p.sp);
     if (!(sp > 0)) return;
     S.on('death', (c) => {
       const t = c.unit;
-      if (c.reason !== 'killed' || !t || t.side !== 'enemy' || !onField(u) || !u.skill || !inRange(u, t)) return;
+      if (c.reason !== 'killed' || !t || t === u || t.kind === 'device' || !onField(u) || !u.skill || !inRange(u, t)) return;
       u.skill.gainSp(sp, 'item');
     });
   }),

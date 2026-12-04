@@ -3,7 +3,7 @@
 
 import { COLS, ALLY_COLLIDER_RADIUS } from '../../../constants.js';
 import { hitRect, colliderRadius } from '../../../body.js';
-import { sortEnemyTargets } from '../../../targeting.js';
+import { sortEnemyTargets, professionTakes, PROF_OPERATORS_TOKENS } from '../../../targeting.js';
 import { toLocal } from '../../../dir.js';
 import {
   AURA_IV, AURA_DUR, RING1, num, on, talent, talentRec, traitBb, skillGrid, maxCharges, mods, isOp, selectedId, lazySkills,
@@ -280,8 +280,11 @@ export default {
           trigger: { rule: 'SP_FULL' },
           onStart({ battle, unit }) {
             // PRTS 备注 「※优先选择生命比例最低>最晚部署的我方单位（不含装置职业单位）」: the lowest HP ratio, a tie to the
-            // latest deployment (alliesInGrid has no devices); until 0.2.2 a tie went to more blocking, then the nearer
-            const t = battle.alliesInGrid(unit).filter((a) => a.hp > 0).sort((a, b) => a.hpRatio - b.hpRatio || b.deploySeq - a.deploySeq || a.id - b.id)[0];
+            // latest deployment; until 0.2.2 a tie went to more blocking, then the nearer. The skill's selector (공식 클라에서
+            // 확인: AdvancedSelector `_professionMask` 767, `_ignoreAllyTargetFree`) takes operators and summons — no device, no
+            // walking ally (targeting.js professionTakes) — and a 孤立 ally too (docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」)
+            const keys = unit.rangeKeySet || new Set(unit.rangeKeys || []);
+            const t = battle.allyUnits.filter((a) => a.alive && a.deployed && !a.hidden && a.hp > 0 && keys.has(a.tileR * COLS + a.tileC) && professionTakes(PROF_OPERATORS_TOKENS, a)).sort((a, b) => a.hpRatio - b.hpRatio || b.deploySeq - a.deploySeq || a.id - b.id)[0];
             if (!t) return;
             const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;   // its regen buff ("效果均可叠加")
             /** @type {GuardZone} */

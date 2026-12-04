@@ -1932,10 +1932,10 @@
         ["p1","~1","token","token_10022_kazema_shadow",null,null,753,0,26,0,9347,1120,0,15,null]
       ],
       "enemies": {"enemy_1229_darmy":[10,5,5,16159,167309],"enemy_1229_darmy_2":[7,0,7,17797,63525],"enemy_9007_acelem":[2,0,2,348,14749]},
-      "hooks": [1,35,2789,273,272,788,834,315,14,29,29,29,0,5954,3,37,19,14,1,16,4,6,0],
+      "hooks": [1,35,2789,273,272,788,834,315,14,29,29,29,0,5955,3,37,19,14,1,16,4,6,0],
       "events": {"atk":312,"deploy":13,"die":15,"dmg":833,"engage":9,"face":7,"fx":46,"heal":1,"layer":4,"leak":14,"skill":58,"spawn":31,"status":48,"swing":287,"tplfx":6},
       "fx": {"aoe":4,"beam":1,"burst":6,"displace":20,"garrison":4,"phase":2,"revive":3,"substitute":2,"summon":1,"swap":2,"teleport":1},
-      "snaps": "1aeaa745 6984bc7f 114e02fd 931e23a1 99c07894 f016dfe8 68e0a970 07efd5be dc239855 18ba7021"
+      "snaps": "1aeaa745 6984bc7f 114e02fd 0930efe4 8508dfb5 b6b96fc1 63f1baed 84d9607f 53011690 3328f45c"
     },
     "bond-swiftShip-low": {
       "about": "迅捷 low: tier 1 layers 1; chess_char_3_27_a chess_char_4_03_a chess_char_1_17_a chess_char_2_13_a chess_char_4_01_a chess_char_4_02_a chess_char_4_04_a chess_char_4_05_a token_10009_weedy_cannon",

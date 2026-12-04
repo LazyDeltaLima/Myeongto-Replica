@@ -4,6 +4,7 @@
 
 import { num, onField, frontTile, fxOn, tplFx, directMods, battleStore } from '../../support/index.js';
 import { hasHp } from '../../../damage.js';
+import { professionTakes, PROF_OPERATORS } from '../../../targeting.js';
 import { early, late, isProc, chance, PRIO_RESPAWN, reviveNow, addShieldLayer } from '../shared.js';
 
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -22,8 +23,9 @@ export const BUFFS = {
   // 聚合急救箱 (规程): the ability act3autochess_equip_acarm136_ability puts act3autochess_equip_acarm136_buff on the allies in
   //   the carrier's range; the first time an ally's HP ratio is below check_hp_ratio under it (ON_APPLIED_MODIFIER) it is
   //   healed hp_ratio × its max HP (HealViaMaxHpRatio, effect common_heal_hit_01) — once per ally and battle, whatever
-  //   the kits (the flag is the ally's shared blackboard). [ASSUMED·CN: the ability prefab is CN-only — the allies in
-  //   the carrier's range, from the text's "攻击范围内每个友方干员"]
+  //   the kits (the flag is the ally's shared blackboard). The ability's TargetValidator (공식 클라에서 확인): side ALLY,
+  //   advanced options with professionMask 639 — operators only, no summon, no walking ally, no 孤立 one (targeting.js
+  //   professionTakes, alliesInGrid; docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」)
   act3autochess_equip_acarm136_ability: late(function act3_firstAidKit(battle, u, p, S) {
     const r = num(p.hp_ratio), thr = num(p.check_hp_ratio, 0.5);
     if (!(r > 0)) return;
@@ -31,7 +33,7 @@ export const BUFFS = {
     S.on('damaged', (c) => {
       const a = c.target;
       if (!a || a.side !== 'ally' || a.kind === 'device' || healed.has(a) || !hasHp(a) || !(a.hpRatio < thr) || !onField(u)) return;
-      if (!battle.alliesInGrid(u).includes(a)) return;
+      if (!professionTakes(PROF_OPERATORS, a) || !battle.alliesInGrid(u).includes(a)) return;
       healed.add(a);
       battle.heal(u, a, a.s.maxHp * r);
       tplFx(battle, a, 'common_heal_hit_01', u);

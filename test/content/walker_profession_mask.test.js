@@ -18,12 +18,12 @@ const WHY = 'the official profession step refuses a non-character ally under a m
 const asUnit = (o) => /** @type {import('../../server/sim/units.js').Unit} */ (/** @type {unknown} */ (o));
 const TILES = [[9, 5], [11, 5], [10, 4], [9, 4], [11, 4]];
 
-/** Chess `chessId` (season `season`) on 10,5 with walkers around it, a dummy enemy beside; its skill cast once. */
-function field(chessId, season = undefined, others = []) {
+/** Chess `chessId` (season `season`; `entry`: more fields of its unit entry) on 10,5 with walkers around it, a dummy enemy beside. */
+function field(chessId, season = undefined, others = [], entry = {}) {
   const h = makeBattle({
     season, timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 },
     defs: { enemies: { e_d: enemyRec({ key: 'e_d', hp: 1e9, speed: 0, mass: 0 }) } },
-    units: [{ uid: 1, chessId, row: 10, col: 5 }, ...others],
+    units: [{ uid: 1, chessId, row: 10, col: 5, ...entry }, ...others],
   });
   h.b.data.raw.enemies.enemy_walk = enemyRec({ key: 'enemy_walk', hp: 1e9, speed: 0, blockCnt: 0 });
   h.step();
@@ -69,5 +69,41 @@ test('砾 talent: a walking ally takes no DEF (gravel_t_1 OriginCostTargetValida
   const { h, walkers } = field('chess_char_2_06_b', 'act3autochess');
   h.run(2);
   for (const w of walkers) assert.equal(w.findBuff('talent:gravel'), null, `no DEF on a walker: ${WHY}`);
+  done(h);
+});
+
+/** A skill prefab ally trigger as the data writes it (simdata.js normSkillTrig) with profession mask `prof`. @param {number} prof */
+const allyTrig = (prof) => /** @type {NonNullable<import('../../server/sim/skills.js').SkillRuntime['cast']>['trig']} */ (/** @type {unknown} */ ({ sel: 'range', min: 1, side: 1, motion: 3, extend: 0, post: 19, prof, notBuff: [] }));
+
+test('skill prefab ally trigger (skills.js _trigAllies): a profession mask never takes a walking ally, no mask takes it', () => {
+  const { h, u, walkers } = field('chess_char_5_15_b');
+  const all = u.skill.trigAllyTargets(allyTrig(0), 99) ?? [];
+  assert.ok(walkers.some((w) => all.includes(w)), 'no mask: a walker of the range is taken (the case ran)');
+  const masked = u.skill.trigAllyTargets(allyTrig(PROF_OPERATORS_TOKENS), 99) ?? [];
+  assert.ok(masked.includes(u), 'mask 767: the operator herself');
+  for (const w of walkers) assert.ok(!masked.includes(w), `mask 767 takes no walker: ${WHY}`);
+  done(h);
+});
+
+test('引星棘刺 S1 度算浪波: the alchemy unit never lands on a walking ally, however hurt (skchr_thorn2_1 selector professionMask 767)', () => {
+  const { h, u, walkers } = field('chess_char_5_15_b', undefined, [], { skillIndex: 0 });
+  assert.equal(u.skill.id, 'skchr_thorn2_1');
+  for (const w of walkers) w.hp = w.s.maxHp * 0.1;
+  u.skill.gainSp(999);
+  assert.ok(h.runUntil(() => (u.mem.zones ?? []).length > 0, 5), 'cast');
+  const zones = /** @type {Array<{ type: string, r: number, c: number }>} */ (u.mem.zones ?? []).filter((z) => z.type === 'guard');
+  assert.ok(zones.length > 0, 'a guard zone');
+  for (const z of zones) assert.ok(!walkers.some((w) => w.tileR === z.r && w.tileC === z.c), `the zone is not on a walker: ${WHY}`);
+  done(h);
+});
+
+test('白面鸮 talent 技力光环: operators only — no walking ally, no summon (Talents/1 GlobalAuraAbility validator professionMask 639)', () => {
+  const { h, u, walkers } = field('chess_char_4_21_b', undefined, [{ uid: 2, kind: 'token', tokenId: 'token_10050_monstr_prosts', ownerUid: 1, row: 9, col: 7 }]);
+  h.run(2);
+  assert.ok(u.findBuff('aura:spRecovery'), 'she holds her own (the case ran)');
+  for (const w of walkers) assert.equal(w.findBuff('aura:spRecovery'), null, `no SP aura on a walker: ${WHY}`);
+  const tok = h.b.allyUnits.find((a) => a.kind === 'token' && !a.walks);
+  assert.ok(tok && tok.deployed, 'the summon (the case ran)');
+  assert.equal(tok.findBuff('aura:spRecovery'), null, 'no SP aura on a summon (TOKEN is not in 639)');
   done(h);
 });
