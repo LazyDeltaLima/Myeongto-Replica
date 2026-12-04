@@ -29,13 +29,14 @@
 //   attack is marked (taunt_level: our units select it first — "使其更易受我方攻击"); paper_duration s later the mark bursts
 //   for (default_atk_scale + n × factor_atk_scale) × his ATK arts damage on every enemy within MARK_RADIUS of it (air
 //   units too; 中点判定 around the target, the selectable enemies), n = the damage instances our side dealt to the target
-//   meanwhile (≤ max_stack_cnt; at the cap, or when the target is knocked out, it bursts at once). PRTS 备注: it also
-//   bursts when he is knocked out, when he leaves while blocking the marked enemy, and when he casts again; when he leaves
-//   otherwise it vanishes. Counted: every damage instance of an ally (credit included) that reaches it, but 元素损伤 and
+//   meanwhile (≤ max_stack_cnt; at the cap it bursts at once). It also bursts when he casts again and when either of them
+//   leaves the field for any reason — PRTS 备注 has his leaving without blocking it end it without effect, but the
+//   official client's path (below) asks nothing about the block. Every burst lands a step after the mark ends (its
+//   projectile, burstMark). Counted: every damage instance of an ally (credit included) that reaches it, but 元素损伤 and
 //   流失 — the ones it cancels too (a shield's block, a dodge, 无敌): lmlee_s_2[paper] counts ON_TAKE_DAMAGE with no
 //   FilterDamageModifer node, and the official client runs a cancelled damage's ON_TAKE_DAMAGE graphs all the same
 //   (`Entity.OnTakeDamage` → `BuffContainer.OnTakeDamage`; 元素损伤 takes the element path, no ON_TAKE_DAMAGE). The burst
-//   after he leaves the field (knocked out, or leaving while blocking it) uses his ATK without any buff (official client:
+//   after he leaves the field uses his ATK without any buff (official client:
 //   his finish clears his buffs — `BuffContainer.Clear` finishes each, its modifiers leave with it — and lmlee_s_2[end]'s
 //   finish ends the mark, whose ON_BUFF_FINISH `EmitProjectile` (source = him) sends projectile_chr_lmlee_s2; its hit,
 //   a tick later, reads his ATK then (`ApplyDamage` → `CalculateDamageBySource`): his base ATK, 练度 included).
@@ -71,27 +72,34 @@ const BURST_TAG = 'lmlee:burst';
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {Unit} unit */
 const markKey = (unit) => `lmlee:mark:${unit.id}`;
-/** @typedef {{ target: Unit, n: number, alive: boolean, blocked?: boolean }} LmleeMark S2's mark on its target */
+/** @typedef {{ target: Unit, n: number, alive: boolean }} LmleeMark S2's mark on its target */
 
-/** End the mark `m` without a burst (he left without blocking the marked enemy, the target left the field). @param {Battle} battle @param {Unit} unit @param {LmleeMark} m */
-function dropMark(battle, unit, m) {
-  m.alive = false;
-  if (m.target) battle.removeBuff(m.target, markKey(unit));
-}
-
-/** S2's burst of mark `m`: (scale + n × factor) × ATK arts on the selectable enemies within MARK_RADIUS of the target. @param {Battle} battle @param {Unit} unit @param {LmleeMark} m @param {Bb} b2 @param {number | null} [atk] */
-function burstMark(battle, unit, m, b2, atk = null) {
+/** S2's burst of mark `m`: the mark ends now and its finish emits projectile_chr_lmlee_s2 at the target (lmlee_s_2[paper]
+ * ON_BUFF_FINISH `EmitProjectile`); the projectile reaches it in its first turn — the next step (`AttachToTarget`
+ * `_immediatelyReach`, its arrival checked in its tick; a projectile fired in a step first flies in the next, projectiles.js)
+ * — on the target where it stands then, or where it went down or left (`_stopIfTargetDead` / `_stopIfTargetDisappeared` with
+ * `_alwaysReachInTheEnd`). There it deals (scale + n × factor) × his ATK of that moment arts on the selectable enemies within
+ * MARK_RADIUS (`HitBehaviour` `_onlyCheckHitWhenStop`, radius 1; `ApplyDamage` reads the source's ATK as it lands —
+ * after he left, his ATK without the buffs his finish cleared).
+ * @param {Battle} battle @param {Unit} unit @param {LmleeMark} m @param {Bb} b2 */
+function burstMark(battle, unit, m, b2) {
   if (!m.alive) return;
   m.alive = false;
   const t = m.target;
   battle.removeBuff(t, markKey(unit));
-  const x = t.x, y = t.y;
-  const amount = (atk ?? unit.s.atk) * (num(b2.default_atk_scale) + m.n * num(b2.factor_atk_scale));
-  battle.fx('explode', { x, y, r: MARK_RADIUS, id: unit.id, dmgType: 'arts', skill: 'lmlee_2', n: m.n, k: 'lmlee:s2burst' }); // lmlee_s_2[paper]'s finish emits projectile_chr_lmlee_s2: its REACH
-  if (!(amount > 0)) return;
-  for (const e of battle.foesInRadius(x, y, MARK_RADIUS, true)) {
-    if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', BURST_TAG] });
-  }
+  const n = m.n;
+  battle.addProjectile({
+    from: { x: t.x, y: t.y }, target: t, speed: 1e9, visual: 'none', source: unit, hitDead: true,
+    onHit: (/** @type {{ x: number, y: number }} */ c) => {
+      const atk = up(unit) ? unit.s.atk : Math.max(0, unit.base.atk * (unit.cultMul?.atk ?? 1));
+      const amount = atk * (num(b2.default_atk_scale) + n * num(b2.factor_atk_scale));
+      battle.fx('explode', { x: c.x, y: c.y, r: MARK_RADIUS, id: unit.id, dmgType: 'arts', skill: 'lmlee_2', n, k: 'lmlee:s2burst' }); // projectile_chr_lmlee_s2 `_effectsWhenReached`
+      if (!(amount > 0)) return;
+      for (const e of battle.foesInRadius(c.x, c.y, MARK_RADIUS, true)) {
+        if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', BURST_TAG] });
+      }
+    },
+  });
 }
 
 /** @type {KitFns} */
@@ -219,23 +227,13 @@ export default {
           };
           battle.on('damaged', count, { owner: unit, priority: -20 });
           battle.on('voidHit', count, { owner: unit, priority: -20 });
-          battle.on('tick', () => {
-            const m = unit.mem.lmleeMark;
-            if (!m || !m.alive || !up(unit)) return;
-            m.blocked = m.target.blockedBy === unit;   // read when he leaves (his block list is gone by then)
-          }, { owner: unit });
+          // either of them leaving the field, for any reason, ends the mark with its burst: the target's finish clears its
+          // buffs, the mark among them; his finish clears his — the passive lmlee_s_2[end] finishes and its ON_BUFF_FINISH
+          // puts lmlee_s_2[remove] on every enemy, which finishes the mark (`Entity.OnFinish` → `BuffContainer.Clear`, the
+          // same for a knock-out and every withdrawal; nothing on that path asks whether he blocks the marked enemy)
           battle.on('death', (ctx) => {
             const m = unit.mem.lmleeMark;
-            if (!m || !m.alive) return;
-            if (ctx.unit === m.target) {
-              if (ctx.reason === 'killed') burstMark(battle, unit, m, b2);
-              else dropMark(battle, unit, m);
-            } else if (ctx.unit === unit) {
-              // ① knocked out, ② leaving while blocking the marked enemy ⇒ bursts with his ATK without buffs (his
-              // finish cleared them before the burst's hit); else it vanishes
-              if (ctx.reason === 'killed' || m.blocked) burstMark(battle, unit, m, b2, Math.max(0, unit.base.atk * (unit.cultMul?.atk ?? 1)));
-              else dropMark(battle, unit, m);
-            }
+            if (m && m.alive && (ctx.unit === m.target || ctx.unit === unit)) burstMark(battle, unit, m, b2);
           }, { owner: unit, priority: 5 });
         }
         if (sid === S3) {

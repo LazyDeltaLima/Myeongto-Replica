@@ -1025,13 +1025,26 @@
     막힌다. 재발 방지: `test/content/op_ebnhlz.test.js`(두 시즌 모든 맵의 정비·장비 구역 타일 + 보스 필드 잔상).
   - 잔상: 공격의 `_selectTargetTiming` 1 BEFORE_SPELL_START — 0.93초 뒤 닿을 때 대상을 고른다(키트 그대로). 토큰 프리팹 `_category` 2 TRAP_OR_ITEM이라
     적 선택기(`_targetCategory` 1 DEFAULT)에 걸리지 않는다 — **적이 잔상을 노리지 않게** 고침(W 「적 방향」과 같음).
-- 공식 클라에서 확인해 고친 것(2026-12-04): 리 S2 축귀벽사 — 리가 필드를 떠난 뒤(쓰러짐, 표식 적을 저지한 채 퇴장)의 폭발은 **버프 없는 공격력**(기본
+- 공식 클라에서 확인해 고친 것(2026-12-04): 리 S2 축귀벽사 — 리가 필드를 떠난 뒤(쓰러짐·철수 — 아래 둘째 항목)의 폭발은 **버프 없는 공격력**(기본
   공격력 × 练度)을 쓴다. 예전 키트는 마지막 틱의 공격력(버프 포함)을 썼다. 공식: 유닛이 끝나면 `Entity.OnFinish`가 `BuffContainer.OnOwnerFinish` 뒤
   `BuffContainer.Clear`로 버프를 차례로 끝내고(끝낼 때마다 그 버프의 속성 수정자가 빠짐), 리의 `lmlee_s_2[end]`가 끝나며 표식 `lmlee_s_2[paper]`를 끝내고,
   표식의 ON_BUFF_FINISH `EmitProjectile`(출처 = 리, 아직 null 아님)이 `projectile_chr_lmlee_s2`를 낸다. 그 투사체(`AttachToTarget` 즉시 도착)는
   다음 틱에 맞고, 피해(`RunePaper` = `RangedAttack`, `_useCachedAtkOnly` 꺼짐 → `ApplyDamage`)는 맞는 순간 출처의 공격력을 읽는다
   (`BattleUtil.CalculateDamageBySource`) — 그때 리의 버프는 다 빠져 있다. 출처가 회수돼 없으면 쏠 때 캐시한 공격력(`m_cachedAtk`)을 쓰는데, 캐릭터는
   `m_delayToRecycle` 뒤 회수된다. 재발 방지: `test/content/op_lmlee.test.js` 「S2 驱凶辟邪 bursts early」.
+- 공식 클라에서 확인해 고친 것(2026-12-04, 둘째): 리 S2 축귀벽사 — ① **리가 어떤 까닭으로 떠나든 표식이 터진다**(표식 적을 저지하지 않은 채 철수해도). PRTS
+  비고는 「저지하지 않고 철수하면 표식이 아무 효과 없이 사라짐」이라 키트가 그대로 따랐으나, 공식 길에는 저지를 묻는 곳이 없다: 철수(`Character.Withdraw` →
+  `FinishMe`(이유 4·5·6))와 쓰러짐이 같은 `Character.OnFinish` → `Unit.OnFinish` → `Entity.OnFinish`로 가서 `BuffContainer.OnOwnerFinish`(이유별
+  사건만 — 리 템플릿에 그 사건 없음)·`BuffContainer.Clear`를 부르고, 리의 패시브 `lmlee_s_2[end]`(능력 `PassiveS2`, 무한)가 끝나며 ON_BUFF_FINISH
+  `CreateBuffToCertainSideUnits`(`_sideMask` ENEMY — 편 전체, 거르는 것 없음)가 모든 적에 `lmlee_s_2[remove]`를 붙이고, 그 ON_BUFF_START
+  `FinishBuffsById`(`_checkBuffSource` 꺼짐)가 표식을 끝낸다. 스킬의 `BasicSkill.OnOwnerFinish`도 이유를 보지 않는다. 표식 적이 떠날 때(쓰러짐 말고도)도
+  그 적의 `Clear`가 표식을 끝내 터진다 — 투사체가 `_stopIfTargetDead`·`_stopIfTargetDisappeared`에 `_alwaysReachInTheEnd`라 그 자리에서 닿는다.
+  ② **모든 폭발은 표식이 끝난 다음 단계에 맞는다**: 표식의 ON_BUFF_FINISH `EmitProjectile`이 `projectile_chr_lmlee_s2`(`AttachToTarget`
+  `_immediatelyReach`, 도착 검사는 투사체 틱)를 내고, 한 단계 안에 생긴 투사체는 다음 단계부터 돈다(`ObjectManager.OnFixedUpdate`). 키트는 표식이 끝난 그
+  자리에서 피해를 줬다 → 투사체(`server/sim/projectiles.js`)로 내어 대상이 그때 선 자리(떠났으면 마지막 자리)에서 반지름 1, 공격력은 맞는 순간의 것(떠난
+  뒤면 버프 없는 것). [추정·미조사] 남은 것: 리가 떠날 때 `FinishBuffsById`는 표식에 끝 표시만 하고(`BuffContainer.RemoveBuffs` → `Buff.MarkFinish`) 그 끝
+  사건은 적의 다음 버프 그릇 검사(그 적의 틱이나 `NewBuff`)에서 돈다 — 그 적이 이 단계에 이미 돌았으면 한 단계 더 늦다(키트는 리가 떠난 단계에 냄).
+  재발 방지: `test/content/op_lmlee.test.js` 「S2 驱凶辟邪 bursts early」(저지하지 않은 철수도 폭발, 다음 단계에 맞음).
 - 이펙트·공격 타이밍·투사체·스킬 시전·모드·HUD 데이터: EN 클라에서 뽑음(2026-11-04, `tools/local-extract/add_operator.py --id …` 네 명 한 번). 잔상 이펙트
   (`token_ebnhlz_*` 7개)는 공용 토큰 팩 `pkgrps/btl_pfb_fx_token_0.ab`에서 따로. 화면 확인 전.
 - 테스트: `test/content/op_shu.test.js`(10)·`op_lmlee.test.js`(9)·`op_zumama.test.js`(9)·`op_ebnhlz.test.js`(11) — 모든 폼, 세 스킬, 두 재능, 특성, 모듈, 소환물,

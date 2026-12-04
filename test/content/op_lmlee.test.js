@@ -206,6 +206,8 @@ test('S2 驱凶辟邪: passive ASPD +15 / +20; cast on his attack, the target is
     const n0 = h.hooksOf('damaged').length;
     assert.ok(h.runUntil(() => !t.findBuff(`lmlee:mark:${u.id}`), 6), `T${tier}: bursts`);
     approx(h.b.time - t0, sk.bb.paper_duration, `T${tier}: after 5 s`, 0.05);
+    assert.ok(!h.hooksOf('damaged').slice(n0).some((c) => c.dmg.tags.includes('lmlee:burst')), `T${tier}: the burst's projectile flies from the next step`);
+    h.step();
     const dmg = h.hooksOf('damaged').slice(n0);
     const burst = dmg.filter((c) => c.source === u && c.dmg.tags.includes('lmlee:burst'));
     // his hits on it before the burst (one of his hits in the burst's own tick lands after it and is not counted)
@@ -222,7 +224,7 @@ test('S2 驱凶辟邪: passive ASPD +15 / +20; cast on his attack, the target is
   }
 });
 
-test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked out, on a recast; when he is knocked out; and vanishes when he leaves without blocking it', () => {
+test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked out, on a recast, when he is knocked out or withdraws — a step after the mark ends', () => {
   const sk = skillOf(6, true, S2);
   { // the cap: 25 instances
     const { h, u } = field({ tier: 6, elite: true, skill: 1, dp: 999 });
@@ -235,6 +237,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     h.b.dealDamage(u, t, { amount: 1, type: 'true' });
     h.b.dealDamage(u, t, { amount: 1, type: 'true' });
     assert.equal(t.findBuff(`lmlee:mark:${u.id}`), null, 'cap ⇒ at once');
+    h.step();   // its projectile lands in the next step
     const b = from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst'));
     assert.equal(b.length, 1);
     assert.ok(b[0].amount >= u.s.atk * (sk.bb.default_atk_scale + sk.bb.max_stack_cnt * sk.bb.factor_atk_scale) - 1e-3);
@@ -273,6 +276,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
     h.b.dealDamage(u, t, { amount: 1e7, type: 'true' });
     assert.ok(!t.alive);
+    h.step();
     assert.ok(from(h, u).some((c) => c.target === by && c.dmg.tags.includes('lmlee:burst')), 'the neighbour takes the burst');
     done(h);
   }
@@ -286,11 +290,13 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     u.skill.opReadyAt = -Infinity;
     assert.ok(h.runUntil(() => u.skill.activations === 2, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
+    h.step();
     assert.equal(from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst')).length, 1, 'the first mark burst');
     assert.ok(t.findBuff(`lmlee:mark:${u.id}`), 'a new mark');
     done(h);
   }
-  { // he is knocked out ⇒ burst; he leaves without blocking it ⇒ nothing
+  { // he is knocked out or withdraws (not blocking it: the dummy stands off his tile) ⇒ burst, a step later, with his ATK
+    // without buffs — docs/rules/diy.md 「선발 추가 슈·리·유넥티스·에벤홀츠」 (lmlee_s_2[end] ends with him for any reason)
     for (const how of ['killed', 'retreat']) {
       const { h, u } = field({ tier: 6, elite: true, skill: 1, dp: 999 });
       const t = h.spawn('enemy_dummy', { pos: [10, 6] });
@@ -301,13 +307,16 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
       h.step();
       const bare = u.base.atk * (u.cultMul?.atk ?? 1);
       assert.ok(u.s.atk > bare * 1.5, 'the buff counts while he stands');
+      assert.ok(t.blockedBy !== u, 'he does not block the marked enemy');
       if (how === 'killed') h.b.dealDamage(t, u, { amount: 1e8, type: 'true' });
       else h.b.retreat(u);
       assert.equal(t.findBuff(`lmlee:mark:${u.id}`), null, how);
-      const burst = from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst'));
-      assert.equal(burst.length, how === 'killed' ? 1 : 0, how);
-      // docs/rules/diy.md 「선발 추가 슈·리·유넥티스·에벤홀츠」: after he leaves, the burst uses his ATK without buffs
-      if (how === 'killed') assert.ok(Math.abs(burst[0].amount - bare * sk.bb.default_atk_scale) < 1e-3, `burst after a knock-out uses his ATK without buffs: ${burst[0].amount} vs ${bare * sk.bb.default_atk_scale}`);
+      const tagged = () => from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst'));
+      assert.equal(tagged().length, 0, `${how}: not in the step he left (its projectile flies from the next)`);
+      h.step();
+      const burst = tagged();
+      assert.equal(burst.length, 1, `${how}: the mark bursts`);
+      assert.ok(Math.abs(burst[0].amount - bare * sk.bb.default_atk_scale) < 1e-3, `${how}: the burst after he left uses his ATK without buffs: ${burst[0].amount} vs ${bare * sk.bb.default_atk_scale}`);
       done(h);
     }
   }

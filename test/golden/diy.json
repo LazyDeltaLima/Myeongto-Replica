@@ -1691,10 +1691,10 @@
         ["p1",4,"op","chess_char_6_diy2_b",0,"uniequip_003_shu",0,0,10,2,32167,31365,11899,53,13],
         ["p1",5,"op","chess_char_6_diy1_b",1,"uniequip_003_shu",0,0,12,0,9149,66422,69225,95,3],
         ["p1",6,"op","chess_char_6_diy2_b",2,"uniequip_003_shu",0,0,13,0,256,3751,0,3,0],
-        ["p1",7,"op","chess_char_5_diy1_a",0,null,2108.7,0,154,0,1161,2487,0,2,0],
-        ["p1",8,"op","chess_char_5_diy2_a",1,null,2108.7,0,159,1,33543,2298,0,34,3],
-        ["p1",9,"op","chess_char_5_diy1_a",2,null,2108.7,0,155,0,0,189,0,0,0],
-        ["p1",10,"op","chess_char_5_diy2_b",0,"none",2480.5,0,156,0,0,0,0,0,0],
+        ["p1",7,"op","chess_char_5_diy1_a",0,null,2108.7,0,157,0,1161,2487,0,2,0],
+        ["p1",8,"op","chess_char_5_diy2_a",1,null,2108.7,0,162,1,33543,2298,0,34,3],
+        ["p1",9,"op","chess_char_5_diy1_a",2,null,2108.7,0,158,0,0,189,0,0,0],
+        ["p1",10,"op","chess_char_5_diy2_b",0,"none",2480.5,0,159,0,0,0,0,0,0],
         ["p1",11,"op","chess_char_5_diy1_b",1,"none",2480.5,0,9,0,0,0,0,0,0],
         ["p1",12,"op","chess_char_5_diy2_b",2,"none",2480.5,0,11,0,0,0,0,0,0],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
@@ -1732,10 +1732,10 @@
       "errors": {"count":0,"kinds":[]},
       "players": {"p1":{"killed":0,"total":78,"perfect":false,"leaks":78,"leaksUncounted":0,"coins":0,"dmg":27525,"bossDmg":0,"heal":0,"deaths":0,"layerGains":{}}},
       "units": [
-        ["p1",1,"op","chess_char_5_diy1_b",0,"uniequip_002_lmlee",2700.5,0,113,0,7285,1135,0,23,2],
-        ["p1",2,"op","chess_char_5_diy2_b",1,"uniequip_002_lmlee",2700.5,1,114,0,18973,215,0,13,1],
-        ["p1",3,"op","chess_char_5_diy1_b",2,"uniequip_002_lmlee",2657.6,0,112,0,928,4916,0,20,1],
-        ["p1",4,"op","chess_char_5_diy2_b",0,"uniequip_003_lmlee",2454.1,0,110,0,339,876,0,3,0],
+        ["p1",1,"op","chess_char_5_diy1_b",0,"uniequip_002_lmlee",2700.5,0,114,0,7285,1135,0,23,2],
+        ["p1",2,"op","chess_char_5_diy2_b",1,"uniequip_002_lmlee",2700.5,1,115,0,18973,215,0,13,1],
+        ["p1",3,"op","chess_char_5_diy1_b",2,"uniequip_002_lmlee",2657.6,0,113,0,928,4916,0,20,1],
+        ["p1",4,"op","chess_char_5_diy2_b",0,"uniequip_003_lmlee",2454.1,0,111,0,339,876,0,3,0],
         ["p1",5,"op","chess_char_5_diy1_b",1,"uniequip_003_lmlee",2480.5,0,9,0,0,0,0,0,0],
         ["p1",6,"op","chess_char_5_diy2_b",2,"uniequip_003_lmlee",2480.5,0,5,0,0,0,0,0,0],
         ["p1",7,"op","chess_char_6_diy1_a",0,null,2108.7,0,10,0,0,0,0,0,0],
@@ -1749,7 +1749,7 @@
       "hooks": [1,114,6738,84,84,91,91,3500,0,113,4,4,0,3085,2,14,78,78,1,0,0,0,0],
       "events": {"atk":84,"deploy":36,"die":35,"dmg":91,"engage":4,"fx":9,"leak":78,"skill":8,"spawn":90,"status":60,"swing":98},
       "fx": {"explode":1,"kitHit":1,"mark":1,"shield":6},
-      "snaps": "e6089d0f eb8c14ac 3a4c7bb8 9d3d6c19 ccc8fc1a aa15a734 dec83e3f e7f1c4bb f95738a8 cc91c0b7 5fc7f2dc c74bf139 ede9b33a 532c99ac 4b0fbb6e 4f484446 7c842e06 d05b84ea ba9c9462 316e8a5e 1f0a6a36 3e282d91 668e911c"
+      "snaps": "e6089d0f eb8c14ac 3a4c7bb8 9d3d6c19 ccc8fc1a aa15a734 dec83e3f e7f1c4bb 0e214c21 c779cd6f 377a9854 25da2d01 f2a3e072 fe6049c4 650d5086 9c056afe 2d85511e db6a5142 4f7c2cca 01cd5da6 8d3f3fbe 9c1823d9 22e88e74"
     },
     "diy-042": {
       "about": "6_diy1_b=lmlee/S1/002_lmlee 6_diy2_b=lmlee/S2/002_lmlee 6_diy1_b=lmlee/S3/002_lmlee 6_diy2_b=lmlee/S1/003_lmlee 6_diy1_b=lmlee/S2/003_lmlee 6_diy2_b=lmlee/S3/003_lmlee 5_diy1_a=zumama/S1 5_diy2_a=zumama/S2 5_diy1_a=zumama/S3 5_diy2_b=zumama/S1 5_diy1_b=zumama/S2 5_diy2_b=zumama/S3",
