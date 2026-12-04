@@ -349,8 +349,8 @@ export function kitKeys(fx, ex) {
 }
 /**
  * The keys of kitKeys with their delays: an entry of the `k` list may be `[key, s]`, a sound the kit's moment plays `s`
- * game seconds later (a prefab's `_preDelay`, an area reaching after the strike); a bare key has none (null: the key's
- * own KIT_SOUND_DELAY, if any).
+ * game seconds later (a prefab's `_preDelay`, an area reaching after the strike, 澄闪's blast projectile stopping); a bare
+ * key has none (null).
  * @param {string} fx @param {FxExtra} ex
  * @returns {Array<[string, number | null]>}
  */
@@ -539,9 +539,6 @@ export function funnelHitKey(su) {
   if (!su) return null;
   return su.skillOn ? FUNNEL_SKILL_HIT_KEYS[su.def]?.[su.skillIndex] ?? null : FUNNEL_HIT_KEYS[su.def] ?? null;
 }
-/** 2026-11-29: kit sounds that start after their event — 澄闪's boom projectiles stop 0.32 s after they start (AttachToTarget
- *  `_delayTime`), and the STOP is their sound. @type {Readonly<Record<string, number>>} */
-const KIT_SOUND_DELAY = Object.freeze({ 'gdglow:boom12': 0.32, 'gdglow:boom3': 0.32 });
 /** @type {Readonly<Record<string, string>>} */
 const FUNNEL_HIT_KEYS = Object.freeze({ char_4013_kjera: 'kjera:funnel', char_1038_whitw2: 'whitw2:funnel', char_4040_rockr: 'rockr:funnelN', char_377_gdglow: 'gdglow:funnel' });
 /** @type {Readonly<Record<string, Readonly<Record<number, string>>>>} */
@@ -2767,7 +2764,7 @@ export class AudioManager {
           /** @type {Array<[string | null, number | null]>} */
           const steps = [...kitSteps(e[1], e[4]), [kitHitKey(e[1], e[4], unitOf), null]];
           for (const [hk, d] of steps) {
-            this._kitSound(hk, d ?? KIT_SOUND_DELAY[/** @type {string} */ (hk)] ?? null, cu ? (cu.kitHeld ||= []) : null);
+            this._kitSound(hk, d, cu ? (cu.kitHeld ||= []) : null);
             // 2026-10-29: 克莱门莎 S3 — the shell's fall sound 0.5 s before each of its `n` impacts, 1 s apart from `dur` after it
             // reached (the prefab's fall behaviour: 0.5 s after it reached, then every 1 s). The shell stops with her
             // (`_stopWhenSourceInvalid`): her 'die' cancels the falls not yet sounded

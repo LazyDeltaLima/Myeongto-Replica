@@ -43,7 +43,8 @@
 //   attack@max_stack_cnt), else +1 stack; the blast takes that attack's place (checked against the official client:
 //   GdglowHitBehaviour.DealHitTarget rolls first and on a blast emits the blast projectile and stops the drone — no hit, no
 //   ramp step), the drone goes back to her (its lock is free) and its count restarts at 1; the blast projectile sits on
-//   the target's spot and stops 0.32 s later (`_delayAfterReached`), its hit only then (`_onlyCheckHitWhenStop`): atk_scale_2
+//   the target's spot and stops 0.32 s after it reaches it (`_delayAfterReached`; 11 ticks after the roll, BLAST_LAND), its
+//   hit only then (`_onlyCheckHitWhenStop`): atk_scale_2
 //   × her ATK arts (isSkill, no ramp) to every enemy within 1.1 of that spot (中点判定, air units too) — checked against the
 //   official client; every deployment of hers resets the counts.
 // - T2 精准导流 "自身与浮游单元无视敌人15点法术抗性" (full potential: 18; bb magic_resist_penetrate_fixed; FUN-Y stage 3: 23):
@@ -61,14 +62,24 @@ import { num, talentBb, skillRec, statBuff } from '../shared/tier1.js';
 /** @import { Unit } from '../../../units.js' */
 import { WHOLE_FIELD } from '../shared/tier6.js';
 import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
+import { roundHalfEven } from '../../../detmath.js';
+import { TICK } from '../../../constants.js';
 
 const S1 = 'skchr_gdglow_1';
 const S2 = 'skchr_gdglow_2';
 const S3 = 'skchr_gdglow_3';
 /** 信标的愤怒's blast radius (PRTS 备注 "自爆伤害半径1.1"; no blackboard key). */
 export const BLAST_RADIUS = 1.1;
-/** 信标的愤怒's blast lands this long after the drone's roll: its projectile's AttachToTarget `_delayTime` (`_delayAfterReached`). */
+/** 信标的愤怒's blast projectile stops this long after it reaches the target's spot: its AttachToTarget `_delayTime` (`_delayAfterReached`). */
 export const BLAST_DELAY = 0.32;
+/**
+ * …so its hit lands this long after the drone's roll (checked against the official client): the projectile fired in the
+ * roll's step first ticks — and reaches — in the next one, where AttachToTarget starts its Stop as a battle coroutine of
+ * round(BLAST_DELAY / tick) = 10 fixed frames (AsyncUtil.WaitForFixedSeconds); the coroutine pass of that same step counts
+ * the first, so the stop lands in the coroutine pass (after the units) of the 10th step after the roll — here, a timer at
+ * the start of the 11th.
+ */
+export const BLAST_LAND = (roundHalfEven(BLAST_DELAY / TICK) + 1) * TICK;
 export const DRONE_TAG = 'gdglow:drone';
 export const BLAST_TAG = 'gdglow:blast';
 
@@ -160,10 +171,13 @@ export default {
     /**
      * 信标的愤怒's blast at drone `d`'s target; the drone goes back to her at once. The blast projectile
      * (projectile_chr_gdglow_funnel_s12_3…_6 / _s3_4…_7, checked against the official client) is set on the target's spot
-     * (AttachToTarget, no follow), reaches it at once and stops BLAST_DELAY s later (`_delayAfterReached`); its hit is
-     * `_onlyCheckHitWhenStop` — the damage (and S3's 停顿) lands then, on the enemies within 1.1 of that spot at that moment,
-     * even if she has left (no `_stopWhenSourceInvalid`). Its effects play as it starts (`_effectsToTargetWhenStart`): the
-     * `explode` event now; the STOP sound waits BLAST_DELAY (public/js/audio.js KIT_SOUND_DELAY).
+     * (AttachToTarget, no follow), reaches it in its first tick and stops BLAST_DELAY s later (`_delayAfterReached`) —
+     * BLAST_LAND after the roll; its hit is `_onlyCheckHitWhenStop` — the damage (and S3's 停顿) lands then, on the
+     * selectable enemies within 1.1 of that spot at that moment, even if she has left (no `_stopWhenSourceInvalid`), with
+     * her ATK of that moment (AdvancedApplyDamage, `_noSource` / `_forceUseProjectileCachedAtk` off → the source's
+     * attributes as it lands). Its HitBehaviour's `_ignoreCamouflage` only lifts 迷彩 (HitBehaviour.DealHitTarget's
+     * `isCamouflage` check), which foesInRadius does not check anyway. Its effects play as it starts
+     * (`_effectsToTargetWhenStart`): the `explode` event now, carrying its STOP sound BLAST_LAND later.
      * @param {Battle} battle @param {Unit} unit @param {{ i: number, lock: Unit | null, main: boolean }} d
      * @param {Unit} t @param {number} sluggish
      */
@@ -171,8 +185,8 @@ export default {
       const x = t.x, y = t.y;
       stopDrone(unit, d); // back to her
       battle.fx('explode', { x, y, radius: BLAST_RADIUS, id: unit.id, dmgType: 'arts', skill: 'gdglow:blast',
-        k: unit.def?.skill?.index === 2 ? 'gdglow:boom3' : 'gdglow:boom12' }); // its boom projectile's STOP (_s3_boom / _s12_boom)
-      battle.after(BLAST_DELAY, () => {
+        k: [[unit.def?.skill?.index === 2 ? 'gdglow:boom3' : 'gdglow:boom12', BLAST_LAND]] }); // its STOP (_s3_boom / _s12_boom)
+      battle.after(BLAST_LAND, () => {
         // her ATK as it lands; gone from the field, without her buffs (her finish cleared them — as 老鲤's S2 burst, op-lmlee.js)
         const atk = unit.alive ? unit.s.atk : Math.max(0, unit.base.atk * (unit.cultMul?.atk ?? 1));
         for (const e of battle.foesInRadius(x, y, BLAST_RADIUS, true)) {
