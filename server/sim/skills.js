@@ -1092,6 +1092,23 @@ export class SkillRuntime {
   }
 
   /**
+   * The channel the skill's sequence group closes on, cast now (data `cast.close`; 歌蕾蒂娅 S3's FinalAttack, docs/rules/sim.md
+   * 「즉발 스킬의 시전」): its ThreePartChannelingAnimation fits the begin + end clips into the unit's attack time as the cast
+   * starts (`_timeMode` 0, `UpdatePlaybackSpeed`): `scale` k = min(1, attack time ÷ (begin + end)), those two clips at 1/k; its
+   * projectile goes on the begin clip's OnAttack (`strike` = hit × k) and lives `life`; then the ability waits for the anim-end
+   * event (the end clip played out) or max(attack time − time so far, `post`), whichever comes first (`action`). null without one.
+   * @returns {{ action: number, strike: number, scale: number } | null}
+   */
+  closeTiming() {
+    const c = this.cast?.close;
+    if (!c) return null;
+    const at = this.unit.s?.interval > 0 ? this.unit.s.interval : c.begin + c.end;
+    const scale = Math.min(1, at / (c.begin + c.end));
+    const strike = c.hit * scale, gone = strike + c.life;
+    return { action: gone + Math.min(c.end * scale, Math.max(at - gone, c.post)), strike, scale };
+  }
+
+  /**
    * After an instant / charge cast with no attack of its own (a throw, a heal, a buff, DP …): when may it be cast again,
    * and does the unit stop attacking meanwhile (docs/rules/sim.md 「즉발 스킬의 시전」, maintainer decision 2026-10-11:
    * the client's classes). The skill ability must be ready again (`CastSkill.IsAvailable` → `Ability.isReady`: its

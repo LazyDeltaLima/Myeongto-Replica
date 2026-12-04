@@ -107,12 +107,64 @@ def group_subs(sid, comps):
     the ability's sound signals (`<skillId>.<i+1>`, the client's group `DoSetData`). `group` 'seq' = an `AbilitySequenceGroup`
     (`_alwaysNext`: each child is cast as the one before it finishes), 'par' = the others (every child at once); a child is
     `{ anim: 0|1, wait: 0|1 }` (anim 1 = an animated ability with its own `_animKey`, 0 = no clip: a buff or a clip-less
-    attack)."""
+    attack). A child whose GameObject plays its clips through a ThreePartChannelingAnimation (no `_animKey`: 歌蕾蒂娅 S3's
+    closing `FinalAttack`) also carries `chan` (chan_sub): its timing comes from the channel, not from a clip of its own."""
     grp, kids = group_children(sid, comps)
     if grp is None:
         return {}
-    subs = [{'anim': int(bool(d.get('_animKey'))), 'wait': int(bool(d.get('_waitForAttackEvent')))} for d in kids]
+    at = {pid: gp for gp, _d, pid in comps}
+    pids = [ref.get('m_PathID') for ref in grp['_abilities']]
+    subs = []
+    for d, pid in zip(kids, pids):
+        sub = {'anim': int(bool(d.get('_animKey'))), 'wait': int(bool(d.get('_waitForAttackEvent')))}
+        sub.update(chan_sub(d, [x for gp, x, _pid in comps if gp == at.get(pid)]))
+        subs.append(sub)
     return {'group': 'seq' if '_alwaysNext' in grp else 'par', 'subs': subs}
+
+
+def chan_sub(d, siblings):
+    """The channel of a group child `d` (an animated ability with no `_animKey`) whose GameObject has a
+    ThreePartChannelingAnimation among `siblings`, or {}: `time` its `_timeMode` (0 FROM_ATTACK_SPEED: the channel fits its
+    begin + end clips into the owner's attack time as the cast starts — `ThreePartChannelingAnimation.UpdatePlaybackSpeed`),
+    `chan` {begin, loop, end} clip keys with `wait` 1 when its loop waits for the owner's ON_ATTACK_FINISH
+    (`_waitForAttachFinishEvent`) — which a RangedAttack with `_fireAttackFinishWhenProjectileInvalid` sends as its projectile
+    `proj` is no longer valid (`life`: put_lives) —, `post` its `_minPostDelayWhenProjectileInvalid` (the ability's wait after
+    that, with the anim-end event: `EasyToStartAbility.WaitForNextEvent`)."""
+    if d.get('_animKey') or '_timeMode' not in d and '_maxAnimScale' not in d:
+        return {}
+    ch = next((x for x in siblings if isinstance(x.get('_default'), dict) and x['_default'].get('beginAnim')), None)
+    if ch is None:
+        return {}
+    df = ch['_default']
+    out = {'time': int(d.get('_timeMode') or 0),
+           'chan': {'begin': df['beginAnim'], 'loop': df.get('loopAnim') or '', 'end': df.get('endAnim') or ''}}
+    if ch.get('_waitForAttachFinishEvent'):
+        out['chan']['wait'] = 1
+    if d.get('_waitForProjectileInvalid') and d.get('_fireAttackFinishWhenProjectileInvalid') and d.get('_projectileKey'):
+        out['proj'] = d['_projectileKey']
+        out['post'] = num(d.get('_minPostDelayWhenProjectileInvalid') or 0)
+    return out
+
+
+def put_lives(out, clients_):
+    """Give each group child's `proj` its projectile's LIMITED life (`life`; enemy_projectiles.projectiles), from the first
+    client that has the prefab; a waiting channel with none stops the run (its loop would wait for nothing)."""
+    left = [s for e in out.values() for s in e.get('subs') or [] if s.get('proj')]
+    if not left:
+        return
+    import enemy_projectiles as ep
+    for client in clients_:
+        allp = ep.projectiles(Path(client))
+        for s in left:
+            p = allp.get(s['proj'])
+            if 'life' not in s and p and isinstance(p.get('life'), (int, float)) and p['life'] > 0 and not p.get('lifeBB'):
+                s['life'] = num(p['life'])
+        if all('life' in s for s in left):
+            return
+    missing = sorted({s['proj'] for s in left if 'life' not in s and (s.get('chan') or {}).get('wait')})
+    if missing:
+        sys.exit('skill_cast: no projectile life for ' + ', '.join(missing)
+                 + ' (a waiting channel ends with it: docs/rules/sim.md 「즉발 스킬의 시전」)')
 
 
 # Buff.Event keys of a template's `eventToActions` that run as the skill starts: ON_BUFF_START 0 (a buff of the skill's own
@@ -532,7 +584,7 @@ def skill_entry(sid, comps3, templates, klass=None):
 
 def resolve_clips(entry, keys):
     """The clip names of `entry`'s ability through its operator's skin key table: `clip` (when it is not the key), chan / three;
-    the begin clips (`begin`, `beginDown`) too."""
+    the begin clips (`begin`, `beginDown`) and the group children's `chan` too."""
     for k in ('begin', 'beginDown'):
         if entry.get(k):
             entry[k] = keys.get(entry[k], entry[k])
@@ -544,6 +596,9 @@ def resolve_clips(entry, keys):
     for part in ('chan', 'three'):
         if isinstance(ab.get(part), dict):
             ab[part] = {k: keys.get(v, v) for k, v in ab[part].items()}
+    for sub in entry.get('subs') or []:
+        if isinstance(sub.get('chan'), dict):
+            sub['chan'] = {k: keys.get(v, v) if isinstance(v, str) else v for k, v in sub['chan'].items()}
 
 
 def main():
@@ -586,6 +641,7 @@ def main():
         if e:
             resolve_clips(e, table.get(owner.get(sid), {}))
             out[sid] = e
+    put_lives(out, clients(args.client))
     prev = earlier(args.out).get('skills') or {}
     old = kept_all(prev, comps) if args.id else kept(prev, comps, want)
     out.update(old)

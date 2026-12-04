@@ -168,7 +168,7 @@ export function normalizeSkill(rec) {
 
 /**
  * data/chess.json / backups.json skill `cast` (tools/build-data.mjs skillCast — how the client casts the skill: docs/rules/
- * sim.md 「즉발 스킬의 시전」) → { mode: 'replace' | 'state' | 'free', begin, resetCd, bornWait, spClear, time, cd, dur, hit, max, pre, wait, face }, or
+ * sim.md 「즉발 스킬의 시전」) → { mode: 'replace' | 'state' | 'free', begin, resetCd, bornWait, spClear, time, cd, dur, hit, max, pre, wait, face, …, close }, or
  * null when absent. `time` null = no skill ability (a buff cast); `dur` null = its clip is not known; `max` −1 → Infinity
  * (no bound), absent → 1 (normAttackAnim).
  * @param {Record<string, any> | null | undefined} c
@@ -206,7 +206,19 @@ export function normSkillCast(c) {
     // an AbilitySelectableGroup root's config triggers, in order: the first that holds a target is the one its skill
     // ability is cast at (skills.js aimTarget → ai.js castFace)
     aimBy: Array.isArray(c.aimBy) && c.aimBy.length ? c.aimBy.map(normSkillTrig).filter(Boolean) : null,
+    // the channel its sequence group closes on (skills.js closeTiming): begin / end clip lengths, the begin's OnAttack frame,
+    // the projectile life its loop waits for and the minimum wait after it
+    close: normClose(c.close),
   };
+}
+
+/** data skill `cast.close` (tools/build-data.mjs closingChannel) → { begin, hit, end, life, post }, or null. @param {unknown} c */
+function normClose(c) {
+  if (!c || typeof c !== 'object') return null;
+  const o = /** @type {Record<string, unknown>} */ (c);
+  const n = (/** @type {unknown} */ v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : NaN);
+  const out = { begin: n(o.begin), hit: n(o.hit), end: n(o.end), life: n(o.life), post: n(o.post ?? 0) };
+  return out.begin + out.end > 0 && Object.values(out).every(Number.isFinite) ? out : null;
 }
 
 /**

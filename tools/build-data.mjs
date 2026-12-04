@@ -3548,6 +3548,28 @@ function skillTrig(ctx, s, t) {
   return out;
 }
 
+/**
+ * The closing channel of a skill whose sequence group ends on an ability that plays a ThreePartChannelingAnimation
+ * (skill_cast.py chan_sub; 歌蕾蒂娅 S3's `FinalAttack`) → the skill record's `cast.close` (server/sim/skills.js closeTiming,
+ * docs/rules/sim.md 「즉발 스킬의 시전」 글래디아 S3 끝 `FinalAttack`): `begin` / `end` the begin and end clip lengths and
+ * `hit` the begin clip's OnAttack frame (Front skeleton, data/assets.json), `life` the projectile whose end sends the
+ * attack-finish event its loop waits for, `post` the ability's `_minPostDelayWhenProjectileInvalid`. null when the last child
+ * is no such channel. Stops on one the engine would time wrongly: another `_timeMode` than 0 (the attack time), a loop that
+ * waits with no projectile life, or clips the skeleton lacks.
+ */
+function closingChannel(s, c, sp) {
+  const last = c.group === 'seq' && Array.isArray(c.subs) ? c.subs[c.subs.length - 1] : null;
+  if (!last?.chan) return null;
+  const len = (n) => (n && typeof sp?.animations?.[n] === 'number' ? sp.animations[n] : 0);
+  const hit = Array.isArray(sp?.hits?.[last.chan.begin]) ? sp.hits[last.chan.begin][0] : null;
+  const why = last.time !== 0 ? `its _timeMode ${last.time} (only 0, the attack time, is modelled)`
+    : !(last.chan.wait && last.life > 0) ? 'its loop does not wait for a projectile with a life'
+      : !(len(last.chan.begin) > 0 && len(last.chan.end) > 0 && Number.isFinite(hit)) ? `its clips ${last.chan.begin} / ${last.chan.end} (or the begin's OnAttack frame) are not in the skeleton`
+        : null;
+  if (why) throw new Error(`skill ${s.skillId}: its sequence group closes on a channel the engine does not time — ${why}; read it (docs/rules/sim.md 「즉발 스킬의 시전」)`);
+  return { begin: len(last.chan.begin), hit, end: len(last.chan.end), life: last.life, post: last.post ?? 0 };
+}
+
 function skillCast(ctx, charId, s) {
   const c = ctx.skillCast?.skills?.[s.prefabId] ?? ctx.skillCast?.skills?.[s.skillId];
   if (!c || (c.cls !== 'replace' && c.cls !== 'cast')) return null;
@@ -3575,6 +3597,8 @@ function skillCast(ctx, charId, s) {
   // _beginCast). The `beginDown` clip of a unit deployed facing down is as long in every pool skeleton, so it is not kept.
   const beginLen = out.mode === 'state' && typeof c.begin === 'string' && c.begin ? sp?.animations?.[c.begin] : null;
   if (typeof beginLen === 'number' && beginLen > 0) out.begin = beginLen;
+  const close = closingChannel(s, c, sp);
+  if (close) out.close = close;
   const a = c.ability;
   if (!a || typeof a !== 'object') return out;
   out.time = Number.isInteger(a.time) ? a.time : 0;

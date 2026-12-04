@@ -33,18 +33,9 @@ export default withDefaults({
     // one frame before its spell casts ChantAttack1 / 2 directly, each waits one more before its spell sends its projectile,
     // and a projectile made in a frame first ticks in the next — there AttachToTarget (`_immediatelyReach`) reaches at once
     const TORNADO_DELAY = 3 * TICK;
-    // The closing FinalAttack (docs/rules/sim.md 「글래디아 S3 끝 FinalAttack」, official client): a RangedAttack whose
-    // ThreePartChannelingAnimation (Skill_3_Begin → _Loop → _End) fits its begin + end clips into her attack time as the cast
-    // starts (`_timeMode` 0, UpdatePlaybackSpeed: scale k = min(1, attack time ÷ (begin + end)), those two clips at 1/k); the
-    // 捕网 (projectile_chr_glady_s3_3, LIMITED 1.3 s) on Skill_3_Begin's OnAttack, then the ability waits for the anim-end event
-    // (the end clip played out) or max(attack time − time so far, `_minPostDelayWhenProjectileInvalid` 1 s), whichever comes first.
-    const FIN = { begin: 0.633, hit: 0.367, end: 1.167, life: 1.3, minPost: 1 };
-    const closing = (/** @type {Unit} */ unit) => {
-      const at = unit.s.interval > 0 ? unit.s.interval : FIN.begin + FIN.end;
-      const k = Math.min(1, at / (FIN.begin + FIN.end));
-      const hit = FIN.hit * k, gone = hit + FIN.life;
-      return { k, hit, action: gone + Math.min(FIN.end * k, Math.max(at - gone, FIN.minPost)) };
-    };
+    // The closing FinalAttack (docs/rules/sim.md 「글래디아 S3 끝 FinalAttack」, official client): its channel's times — the
+    // 捕网 on Skill_3_Begin's OnAttack, the action, the scale of its clips — come from the prefab and the skeleton (data
+    // `cast.close`, server/sim/skills.js closeTiming)
     const force = num(bb.force, num(bb['attack@force'], 0));
     const iv = Math.max(0.1, num(bb.interval, 1.5));
     const g = grid(def.skill?.rangeGrid);
@@ -94,15 +85,12 @@ export default withDefaults({
           // no normal attack while it runs: she holds the S3 mode's Skill_3_Chant (charpack skchr_glady_3 `_switchToState` 1,
           // the unit's Skill state; maintainer decision 2026-10-14)
           attack: { noAttack: true },
-          // The closing FinalAttack keeps her in the Skill state for its action (`closing` above: 2.667 s at her own attack time
+          // The closing FinalAttack keeps her in the Skill state for its action (`closeTiming`: 2.667 s at her own attack time
           // 1.8 s, shorter when her attack speed is up); `scale` makes the view play its begin / end clips as fast
           // — none when she cannot use her attack as it is cast (`_checkCanUseAbilityFlag`: canUseAtkOrCbt false — stunned, frozen,
           // asleep, 缴械 … — finishes it at once, no 捕网)
-          endHolds: (/** @type {{ unit: Unit }} */ { unit }) => {
-            if (!canUseAttack(unit)) return { action: 0 };
-            const c = closing(unit);
-            return { action: c.action, scale: c.k };
-          },
+          endHolds: (/** @type {{ unit: Unit, skill: { closeTiming(): { action: number, scale: number } | null } }} */ { unit, skill }) => (
+            canUseAttack(unit) ? skill.closeTiming() : { action: 0 }),
           // 2026-10-29, official client (docs/rules/sim.md 「글래디아 S3 시작 순서」): the skill ability is a sequence group —
           // FinalAttack, then Chant (the tornado: ChantAttack1 / 2), the S3 mode, FinalAttack again (the 捕网 at the end). FinalAttack
           // is a RangedAttackWithDoubleConfirm: its first call only keeps the target's place and finishes (no cast, no clip), the
@@ -137,7 +125,7 @@ export default withDefaults({
             T.acc -= iv;
             strike(battle, unit, T);
           },
-          onEnd({ battle, unit, reason }) {
+          onEnd({ battle, unit, skill, reason }) {
             const T = unit.mem.tornado;
             unit.mem.tornado = null;
             if (!T || reason === 'death' || !unit.alive) return;
@@ -149,9 +137,9 @@ export default withDefaults({
               battle.fx('pull', { x: N.x, y: N.y, id: unit.id });
             };
             if (reason !== 'duration') { net(); return; }
-            // the closing FinalAttack throws it on Skill_3_Begin's OnAttack (`closing`); a stun meanwhile ends the Skill state and loses it
+            // the closing FinalAttack throws it on Skill_3_Begin's OnAttack (`closeTiming`); a stun meanwhile ends the Skill state and loses it
             const seq = unit.deploySeq;
-            battle.after(closing(unit).hit, () => {
+            battle.after(skill.closeTiming()?.strike ?? 0, () => {
               if (unit.alive && unit.deploySeq === seq && unit.canAct && /** @type {number} */ (unit.skillStateUntil) > battle.time + 1e-9) net();
             }, { owner: unit });
           },
