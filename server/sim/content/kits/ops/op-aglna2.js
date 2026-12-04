@@ -508,6 +508,11 @@ export default {
           if (!st || !skillOn(unit, S3) || !up(unit) || flight || !unit.canAct || unit.blocking.length) return;
           if (unit.swing || unit.atkCd > (1 - MOVE_ATTACK_PROGRESS) * unit.s.interval + 1e-9) return;   // her attack first
           if (/** @type {number} */ (unit.skillStateUntil) > battle.time + 1e-9) return;   // (the take-off mode S3_TakeOff first: the move is the S3 mode's)
+          // just landed by a 【移动】 (a new unit): its own first tick comes first and searches for the flyer under her (Battle
+          // ._blockSearchDue: the ticker restarts at 0) — the move is her new skill's, which ticks after that search (lifecycle.js
+          // _tickAlly: the search, then BasicSkill.Tick). Before it she still blocks nothing and would fly on to another
+          // flyer's tile, again and again (issue #34) [ASSUMED·CN: the tick order of the CN-only MoveLikeRespawnByProjectileBehaviour]
+          if (unit.blockSearchTick === 0) return;
           const tgt = moveTarget(battle, unit);
           if (tgt) fly(battle, unit, tgt.r, tgt.c, false);
         }, { owner: unit });

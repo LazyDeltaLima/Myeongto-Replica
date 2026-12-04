@@ -2,8 +2,9 @@
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
 import { mitigate } from '../../../damage.js';
+import { professionTakes, trigAllyFirst, PROF_OPERATORS_TOKENS } from '../../../targeting.js';
 import {
-  RING1, num, on, talent, talentRec, traitBb, skillGrid, mods, dist, lazySkills, instantKind, crowdAspd,
+  RING1, num, on, talent, talentRec, traitBb, skillGrid, mods, lazySkills, instantKind, crowdAspd,
 } from '../shared/tier5.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -15,6 +16,23 @@ const CANDLE_MIN_ATK = 0.35;
 /** 隐德来希 S3 心烛 enemy key (hidden talent bbStr take_extra_enemy_key; not in data/enemies.json). */
 const CANDLE_KEY = 'enemy_5601_entlec';
 
+/**
+ * The other carrier of 隐德来希's S2 血镰 — the skill prefab's `skchr_etlchi_2/Ally` selector (공식 클라에서 확인): GlobalRange +
+ * AdvancedSelectorWithTileHeightType — an ally anywhere on the field (no device), not herself (`_excludeOwner`), a ground
+ * unit (`_targetMotion` WALK) on a low tile (`_heightType` LOWLAND: `OnPostFilter` drops the other heights — Unit.ground),
+ * an operator or a summon (`_professionMask` 767: targeting.js professionTakes — no walking ally), no 孤立 one
+ * (Battle.allySelectable), `_maxNum` 1 by `_postFilter` CREATED_TIME_DES (34): the latest created. docs/rules/sim.md
+ * 「엔텔레키아 S2 혈낫의 다른 아군」. null: no such ally.
+ * @param {Battle} battle @param {Unit} unit
+ */
+export function sickleAlly(battle, unit) {
+  const cands = battle.allyUnits.filter((a) => a !== unit && a.alive && a.deployed && !a.hidden && a.kind !== 'device' && a.ground
+    && professionTakes(PROF_OPERATORS_TOKENS, a) && battle.allySelectable(a, unit));
+  return trigAllyFirst(cands, SICKLE_SORT);
+}
+/** The S2 ally selector's `_postFilter`: CREATED_TIME_DES. */
+const SICKLE_SORT = 34;
+
 /** @type {KitFns} */
 export default {
   // ---------------------------------------------------------------------------------------------------------------
@@ -24,7 +42,7 @@ export default {
   // T1 萃血: each hit steals 75 max HP (≤ 1350) and applies 200 arts/s for 5 s. T2 重盈: once below 25 % HP, heal 50 %
   // max HP and take −10 % phys damage afterwards. Reaper trait (heal per hit, module 60) comes from the profession.
   // S1 玫影觅迹 (instant, attack SP): next attack atk_scale × ATK, twice. S2 绯红壁合 (duration): no attacks; blood sickles
-  // on herself and on one other ground unit (the ally with the most enemies around it) cut every enemy around them (RING1)
+  // on herself and on one other ground unit (sickleAlly: the skill prefab's selector) cut every enemy around them (RING1)
   // for atk_scale × ATK phys every `interval` s — ground enemies only unless the carrier has taken off (PRTS 备注).
   // Module REA-Y (elite): ASPD +12 with ≥ 2 enemies in range.
   char_4010_etlchi: (bb, chess, def) => {
@@ -32,16 +50,13 @@ export default {
     const hpScale = num(bb['attack@max_hp_scale'], 0.6), defScale = num(bb['attack@def_scale'], 1), resScale = num(bb['attack@magic_resistance_scale'], 1);
     const nCandles = Math.max(1, num(bb['attack@max_target'], 3));
     const candleKey = talentRec(chess, 2)?.bbStr?.take_extra_enemy_key ?? CANDLE_KEY;
-    /** @param {Battle} battle @param {Unit} a */
-    const aroundN = (battle, a) => battle.foesInRadius(a.x, a.y, RING1).length;
     return {
       skills: lazySkills({
         skchr_etlchi_1: () => ({ kind: instantKind(chess, def), attack: { atkScale: num(bb.atk_scale, 1), hits: 2 } }),
         skchr_etlchi_2: () => ({
           kind: 'duration', attack: { noAttack: true },
           onStart({ battle, unit }) {
-            const other = battle.alliesFor(unit).filter((a) => a !== unit && a.ground && a.hp > 0)
-              .sort((a, b) => aroundN(battle, b) - aroundN(battle, a) || dist(a, unit) - dist(b, unit) || a.id - b.id)[0] ?? null;
+            const other = sickleAlly(battle, unit);
             unit.mem.sickles = other ? [unit, other] : [unit];
             unit.mem.sickleAcc = 0;
             for (const a of unit.mem.sickles) battle.fx('aoe', { x: a.x, y: a.y, id: unit.id, r: RING1, skill: 'etlchiSickle' });

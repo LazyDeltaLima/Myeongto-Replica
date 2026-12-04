@@ -375,6 +375,40 @@ test('隐德来希 S3: candles for the 3 highest-HP ground enemies (60 % HP), on
   clean(h);
 });
 
+test('隐德来希 S2 绯红壁合: the other 血镰 goes to the latest created ground ally on a low tile — skchr_etlchi_2/Ally (CREATED_TIME_DES, LOWLAND, mask 767, 孤立 refused), not the one with the most enemies around it', async () => {
+  const { getDefaultSource } = await import('../../server/sim/simdata.js');
+  const ET = 'chess_char_5_06_a';
+  const s2 = getDefaultSource().rawChess(ET).skills.find((s) => s.skillId === 'skchr_etlchi_2').index;
+  const run = (isolateLatest) => {
+    const h = makeBattle({
+      defs: {
+        chess: { a_old: ally('a_old'), a_new: ally('a_new'), a_high: ally('a_high', { profession: 'SNIPER' }) },
+        enemies: { e_d: dummy('e_d') },
+      },
+      // the creation order (Battle.start deploys by column): a_high, her, a_old, a_new; a_high then moves by a 【移动】 to
+      // another high tile — a new unit, the latest of all
+      units: [{ chessId: 'a_old', row: 10, col: 6 }, { chessId: ET, row: 10, col: 4, skillIndex: s2 }, { chessId: 'a_new', row: 12, col: 8 },
+        { chessId: 'a_high', row: 10, col: 1 }],
+      // every enemy is around a_old (the old rule's pick)
+      enemies: [{ key: 'e_d', pos: [10, 7] }, { key: 'e_d', pos: [11, 6] }, { key: 'e_d', pos: [9, 6] }],
+      autoFinish: false, timeLimit: 60,
+    });
+    const u = h.unit(ET), aNew = h.unit('a_new'), aOld = h.unit('a_old'), aHigh = h.unit('a_high');
+    assert.ok(h.runUntil(() => h.b.allyUnits.every((a) => a.deployed), 3), 'all deployed');
+    assert.ok(h.b.moveRedeploy(aHigh, 11, 1, { inPlace: true }), 'a_high moved');
+    assert.ok(aHigh.deploySeq > aNew.deploySeq && aNew.deploySeq > aOld.deploySeq, 'the creation order');
+    assert.ok(!aHigh.ground && aNew.ground && aOld.ground, 'a_high stands on a high tile');
+    if (isolateLatest) h.b.addBuff(aNew, { key: 'test:isolated', flags: { isolated: true } });
+    u.skill.activate('manual', { free: true });
+    assert.ok(h.runUntil(() => u.skill.active, 3), 'S2 cast');
+    const other = (u.mem.sickles || []).find((a) => a !== u);
+    assert.ok(other === (isolateLatest ? aOld : aNew), `the second 血镰 on ${other?.def?.id}`);
+    clean(h);
+  };
+  run(false);
+  run(true);   // a 孤立 latest ally is refused (allySelectable): the next latest
+});
+
 test('隐德来希 T1 萃血 steals max HP + 200 arts/s DoT; T2 重盈 once below 25 % → heal 50 %, phys taken −10 %', () => {
   const h = makeBattle({
     defs: { enemies: { enemy_dummy: dummy() } },

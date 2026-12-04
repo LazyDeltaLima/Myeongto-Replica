@@ -464,6 +464,40 @@ test('S3 edge line (skchr_aglna2_3/Toggle/BlockToggle RangeLineEffectEmitter, do
   }
 });
 
+test('S3 move: landed by a 【移动】, she first blocks the flyer under her — the move check due on the next tick waits for her first block search (issue #34: no bouncing between two flyers)', () => {
+  // two still flyers of her original 3-9; the second's tile varies the flight's length, so the landing falls on each phase of
+  // the 0.1 s move check — at least one landing comes one tick before a check (the case that bounced)
+  let phaseHit = 0;
+  for (const b2 of [[11, 6], [9, 6], [10, 7], [11, 7], [9, 7], [10, 8], [12, 5], [8, 5], [12, 6], [8, 6], [11, 8], [9, 8]]) {
+    const { h, u } = field({ tier: 6, elite: true, skill: 2 });
+    h.spawn('enemy_fly', { pos: [10, 6] });
+    h.spawn('enemy_fly', { pos: b2 });
+    u.skill.gainSp(999);
+    let t0 = -1, landAt = -1, flights = 0, flying = false;
+    const end = h.b.time + 8;
+    while (h.b.time < end) {
+      const t = h.b.time;
+      h.step();
+      const f = !!u.findBuff('aglna2:move');
+      if (f && !flying) {
+        flights++;
+        if (t0 < 0) t0 = t;   // a flight starts on a move check: the checks fall on t0 + k × 0.1 s
+        assert.ok(!(landAt >= 0 && t - landAt < 0.07), `${b2}: took off again ${(t - landAt).toFixed(3)} s after landing`);
+      }
+      if (!f && flying) {
+        landAt = t;
+        const checkAt = t0 + Math.ceil((t - t0) / 0.1 - 1e-6) * 0.1;   // the next move check
+        if (Math.abs(checkAt - (t + h.b.dt)) < 1e-6) phaseHit++;
+      }
+      flying = f;
+    }
+    assert.ok(flights >= 1 && flights <= 2, `${b2}: ${flights} flights`);
+    assert.ok(u.blocking.length === 1 && u.blocking[0].isFlying, `${b2}: she blocks a flyer`);
+    done(h);
+  }
+  assert.ok(phaseHit > 0, 'a landing one tick before a move check ran');
+});
+
 test('S3 move: the flight follows a moving flyer — its tile is chosen again every 0.1 s — and lands where the flyer is', () => {
   const { h, u } = field({ tier: 6, elite: true, skill: 2 });
   u.skill.gainSp(999);

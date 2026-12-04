@@ -485,6 +485,16 @@ S1(자동)의 몸 돌리기는 최대 HP 오퍼레이터 쪽이다. 엔진이 �
 재발 방지: `test/sim/skill-trigger.test.js`(전수 + 예외 목록), 추출기에 모르는 모양이 오면 `build-data.mjs`가 멈춤(원인 제거 — `skill_cast.py trigger_entry`가 읽음); 범위 바꿈 설정은
 원인 제거 — `tools/local-extract/char_modes.py modes_of`가 읽고 모르는 것에서 멈춤.
 
+### 엔텔레키아 S2 혈낫의 다른 아군 (2026-12-04, 공식 클라에서 확인, 이슈 #34 ②)
+
+엔텔레키아(`char_4010_etlchi`) S2 진홍빛 장벽(`skchr_etlchi_2`)의 두 번째 혈낫은 스킬 프리팹 `skchr_etlchi_2/Ally`의 선택기가 고른 아군 하나에 간다:
+`GlobalRange`(전장 어디든) + `AdvancedSelectorWithTileHeightType` — 아군(`_targetSide` 1), 지상(`_targetMotion` 1), 낮은 칸만(`_heightType` 0 LOWLAND:
+`OnPostFilter`가 다른 높이의 후보를 지움 — `Unit.ground`), 직업 마스크 767(오퍼레이터와 소환물, 장치·걷는 아군 없음 — `targeting.js professionTakes`),
+자신 제외(`_excludeOwner`), 孤立 아군 제외(`Battle.allySelectable`), `_maxNum` 1, 정렬 `_postFilter` 34 `CREATED_TIME_DES` = 가장 늦게 생긴 유닛(배치 순서
+`deploySeq`; 【이동】은 새 유닛이라 새 번호 — `targeting.js trigAllyFirst`). 그 전 키트의 「주변 적이 가장 많은 아군, 같으면 가까운 아군」은 근거 없는
+규칙이라 걷었다(`op-etlchi.js sickleAlly`). 고를 아군이 없으면 혈낫은 그녀에게만. 재발 방지: `test/content/kits_t5.test.js`
+「隐德来希 S2 绯红壁合: the other 血镰 goes to the latest created ground ally…」.
+
 ## 중장 스킬 공식 TAKE_DAMAGE — 관리자 결정 2026-10-28 「공식대로」
 - 규칙: 수동(MANUAL) 중장 스킬은 모두 공식 `act2autochess skillTriggerDataList`의 TANK 행 `TAKE_DAMAGE`를 따른다 — 선발(자선) 중장과
   补位 预备干员-重装·Mechanist도. 시전 조건은 위 「스킬 범위 발동」의 TAKE_DAMAGE: 피격 순간(방향 무관) **또는** 0.2 s 패스에서 공격할
