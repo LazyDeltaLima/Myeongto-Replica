@@ -7,7 +7,9 @@ import {
   pullToFront, withDefaults,
 } from '../shared/tier4.js';
 import { hasPower } from '../shared/powers.js';
+import { canUseAttack } from '../shared/funnel.js';
 import { hypot } from '../../../detmath.js';
+import { TICK } from '../../../constants.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -26,7 +28,11 @@ export default withDefaults({
     // S3 radii (no blackboard key) — PRTS 备注: 「龙卷风半径1.5」 (slow, pulses) and 「技能结束时的拖拽为捕网，捕网半径为1，无伤害」
     // (the skill-end pull; until 0.2.2 it reused the tornado's 1.5 — GitHub #324, PR #329)
     const R = 1.5, NET_R = 1;
-    const TORNADO_DELAY = 0.3; // the tornado forms this long after the cast (see S3 onStart)
+    // the tornado forms 3 fixed frames after the cast (docs/rules/sim.md 「글래디아 S3 시작 순서」, official client): the
+    // automatic cast runs in the battle's coroutine pass; Chant (`_timeMode` 1, `_waitForAttackEvent` 0, `_preDelay` 0) waits
+    // one frame before its spell casts ChantAttack1 / 2 directly, each waits one more before its spell sends its projectile,
+    // and a projectile made in a frame first ticks in the next — there AttachToTarget (`_immediatelyReach`) reaches at once
+    const TORNADO_DELAY = 3 * TICK;
     // The closing FinalAttack (docs/rules/sim.md 「글래디아 S3 끝 FinalAttack」, official client): a RangedAttack whose
     // ThreePartChannelingAnimation (Skill_3_Begin → _Loop → _End) fits its begin + end clips into her attack time as the cast
     // starts (`_timeMode` 0, UpdatePlaybackSpeed: scale k = min(1, attack time ÷ (begin + end)), those two clips at 1/k); the
@@ -56,6 +62,17 @@ export default withDefaults({
       dragDmg(battle, unit, e, pullToFront(battle, unit, e, selfForce(unit, e, f)));
       if (e.alive) battle.searchBlockeeImmediate(unit);
     };
+    // one hit of the S3 tornado (projectile_chr_glady_s3_2 VortexMultiHitBehaviour, every `interval`): 85 % ATK arts to each enemy
+    // in it and "小力地拖拽至中心" — a pull to the marked point (PRTS 推与拉: its 6 tornado pulls stop 0.05 from it); its
+    // `_castEffect` with each hit
+    const strike = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {{ x: number, y: number }} */ T) => {
+      for (const e of battle.foesInRadius(T.x, T.y, R)) {
+        if (!e.alive || e.s.flags.untargetable) continue;
+        battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'tornado'] });
+        if (e.alive) dragDmg(battle, unit, e, battle.pull(e, force, { to: T, stop: 0.05 }));
+      }
+      battle.fx('tornadoPulse', { x: T.x, y: T.y, id: unit.id, r: R });
+    };
     return {
       skills: {
         ...alt(def, {
@@ -79,55 +96,57 @@ export default withDefaults({
           attack: { noAttack: true },
           // The closing FinalAttack keeps her in the Skill state for its action (`closing` above: 2.667 s at her own attack time
           // 1.8 s, shorter when her attack speed is up); `scale` makes the view play its begin / end clips as fast
-          endHolds: (/** @type {{ unit: Unit }} */ { unit }) => { const c = closing(unit); return { action: c.action, scale: c.k }; },
+          // — none when she cannot use her attack as it is cast (`_checkCanUseAbilityFlag`: canUseAtkOrCbt false — stunned, frozen,
+          // asleep, 缴械 … — finishes it at once, no 捕网)
+          endHolds: (/** @type {{ unit: Unit }} */ { unit }) => {
+            if (!canUseAttack(unit)) return { action: 0 };
+            const c = closing(unit);
+            return { action: c.action, scale: c.k };
+          },
           // 2026-10-29, official client (docs/rules/sim.md 「글래디아 S3 시작 순서」): the skill ability is a sequence group —
           // FinalAttack, then Chant (the tornado: ChantAttack1 / 2), the S3 mode, FinalAttack again (the 捕网 at the end). FinalAttack
           // is a RangedAttackWithDoubleConfirm: its first call only keeps the target's place and finishes (no cast, no clip), the
-          // second casts there — so the opening waits on Chant alone. The tornado forms a little after the cast, pulling the
-          // enemies around it to its centre as it does. [ASSUMED·화면: 0.3 s — the maintainer saw a very short delay in the
-          // official game; when Chant's actions fire was not read]
+          // second casts there — so the opening waits on Chant alone: the tornado forms 3 frames after the cast (TORNADO_DELAY),
+          // its first pulse — damage and pull — at once (VortexMultiHitBehaviour: the hit timer does not wait its first period)
           onStart({ battle, unit, skill }) {
             const foes = targetsInRange(battle, unit).sort((a, b) => bodyDist(b, unit.x, unit.y) - bodyDist(a, unit.x, unit.y) || a.id - b.id);
             const t = foes[0];
             unit.mem.tornado = null;
             if (!t) return;
+            // `net`: where the closing 捕网 lands — the first FinalAttack keeps the target's place as the skill is cast
+            // (RangedAttackWithDoubleConfirm `m_cachedPosition`; the second casts there: `_useCachedPositionForced`)
             const seq = unit.deploySeq, at = { x: t.x, y: t.y };
             battle.after(TORNADO_DELAY, () => {
               if (unit.deploySeq !== seq || !unit.alive || !skill.active || unit.skill !== skill) return;
-              const T = t.alive ? { x: t.x, y: t.y, acc: 0 } : { ...at, acc: 0 };
+              const T = t.alive ? { x: t.x, y: t.y, acc: 0, net: at } : { ...at, acc: 0, net: at };
               unit.mem.tornado = T;
               const left = Math.max(0, skill.timeLeft);
               if (t.alive) battle.applyStatus(t, 'bind', { duration: left, source: unit });
               // `tgt`: the target of the client's opening ability (skchr_glady_3/Chant), which carries glady_s3[effect] (render only)
               // `k` (2026-10-29): the Chant's ON (docs/rules/audio.md 「스킬 시전 능력 소리」)
               battle.fx('tornado', { x: T.x, y: T.y, id: unit.id, tgt: t.alive ? t.id : null, r: R, duration: left, k: 'glady:s3' });
-              // the pull as it forms (no damage: the pulses deal it)
-              for (const e of battle.foesInRadius(T.x, T.y, R)) if (e.alive && !e.s.flags.untargetable) dragDmg(battle, unit, e, battle.pull(e, force, { to: T, stop: 0.05 }));
+              strike(battle, unit, T);
             }, { owner: unit });
           },
           onTick({ battle, unit, dt }) {
             const T = unit.mem.tornado;
             if (!T) return;
-            const inside = battle.foesInRadius(T.x, T.y, R);
-            for (const e of inside) pulse(battle, e, `glady:slow:${unit.id}`, { moveMul: Math.max(0, 1 + num(bb.move_speed, -0.5)) });
+            for (const e of battle.foesInRadius(T.x, T.y, R)) pulse(battle, e, `glady:slow:${unit.id}`, { moveMul: Math.max(0, 1 + num(bb.move_speed, -0.5)) });
             T.acc += dt;
             if (T.acc + 1e-9 < iv) return;
             T.acc -= iv;
-            for (const e of inside) {
-              if (!e.alive || e.s.flags.untargetable) continue;
-              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'tornado'] });
-              // "小力地拖拽至中心": a pull to the marked point (PRTS 推与拉: its 6 tornado pulls stop 0.05 from it)
-              if (e.alive) dragDmg(battle, unit, e, battle.pull(e, force, { to: T, stop: 0.05 }));
-            }
-            battle.fx('tornadoPulse', { x: T.x, y: T.y, id: unit.id, r: R });
+            strike(battle, unit, T);
           },
           onEnd({ battle, unit, reason }) {
             const T = unit.mem.tornado;
             unit.mem.tornado = null;
             if (!T || reason === 'death' || !unit.alive) return;
+            // `_checkCanUseAbilityFlag`: she cannot use her attack as the closing FinalAttack is cast → it ends with no 捕网
+            if (!canUseAttack(unit)) return;
+            const N = T.net;
             const net = () => {
-              for (const e of battle.foesInRadius(T.x, T.y, NET_R)) pullSelf(battle, unit, e, force);   // the 捕网
-              battle.fx('pull', { x: T.x, y: T.y, id: unit.id });
+              for (const e of battle.foesInRadius(N.x, N.y, NET_R)) pullSelf(battle, unit, e, force);   // the 捕网
+              battle.fx('pull', { x: N.x, y: N.y, id: unit.id });
             };
             if (reason !== 'duration') { net(); return; }
             // the closing FinalAttack throws it on Skill_3_Begin's OnAttack (`closing`); a stun meanwhile ends the Skill state and loses it

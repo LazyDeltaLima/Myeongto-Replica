@@ -575,7 +575,7 @@
     소리가 없다(클립이 없고 그 이벤트의 인자가 아님). 구현: `audio.js`가 그녀의 S2 'skill' 꺼짐에 `sfx.kit mint:s2end`(같은 묶음에서 쓰러지면 안 냄 — 끝 클립이
     안 돎). 2026-10-29 처음 구현은 끝 폭발 fx `aoe`에 붙여 공격 끝 이벤트를 판정 직후로 가정했고, 그때는 sim 폭발이 스킬 끝이라 시점은 같았다.
   - 글래디아 S3 `.2`(회오리 `Chant`의 ON p_skill_seasummon)는 순차 묶음의 첫 자식 `FinalAttack`(클립 없는 끌어당김 — `OnAttack` 이벤트를 기다림) 다음이라
-    빌더가 시점을 모른다 → `castCues`는 클립 없는 공격 자식 뒤의 자식을 빼고, 회오리가 생기는 sim fx `tornado`에 `sfx.kit glady:s3`로 낸다(시작 0.3초 뒤 —
+    빌더가 시점을 모른다 → `castCues`는 클립 없는 공격 자식 뒤의 자식을 빼고, 회오리가 생기는 sim fx `tornado`에 `sfx.kit glady:s3`로 낸다(시작 3프레임 뒤 — 공식 `Chant`의 주문은 1프레임 뒤라 2프레임 늦다;
     `sim.md` 「글래디아 S3 시작 순서」). `.1` START p_atk_seasword_h(첫 `FinalAttack`)는 시작에.
   - 공용 시작음(`battle/b_char/…`)인 능력 START도 낸다(2026-11-17): 공식은 S3 시작에 능력을 한 번 시전하고 그 START를 한 번 낸다(나이팅게일 S3 `AuraAbility`,
     공식 클라에서 확인 — `CastSkill.DoCast` → `AbilityStandard.OnCastStart`). 빌더는 이 꼴을 「모든 스킬의 공용 소리」로 보고 버렸다(`GENERIC_CUE`) — 이제 스킬

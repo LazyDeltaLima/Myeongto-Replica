@@ -439,8 +439,8 @@ test('歌蕾蒂娅 S3: binds the farthest target, tornado pulses 85 % ATK arts e
   h.runUntil(() => dmgBy(h, u, (c) => c.dmg.isAttack).length >= 1, 10);
   approx(dmgBy(h, u, (c) => c.dmg.isAttack)[0].amount, u.s.atk * t1.atk_scale, 1e-6, 'weight ≤ 3 ×1.3');
   assert.ok(u.skill.activate('test', { free: true }));
-  assert.ok(!noisy(h, 'statusApplied').some((c) => c.target === far && c.status === 'bind'), 'the tornado forms 0.3 s after the cast');
-  h.run(0.35);
+  assert.ok(!noisy(h, 'statusApplied').some((c) => c.target === far && c.status === 'bind'), 'the tornado forms 3 frames after the cast');
+  h.run(0.15);
   assert.ok(noisy(h, 'statusApplied').some((c) => c.target === far && c.status === 'bind'), 'farthest target bound');
   h.run(0.2);
   approx(far.findBuff(`glady:slow:${u.id}`).mods.moveMul, 1 + bb.move_speed, 1e-9);
@@ -448,7 +448,7 @@ test('歌蕾蒂娅 S3: binds the farthest target, tornado pulses 85 % ATK arts e
   h.runUntil(() => !u.skill.active, 20);
   h.run(0.4);   // the closing FinalAttack's 捕网 (its OnAttack, 0.367 s)
   const pulses = dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado') && c.target === far);
-  assert.equal(pulses.length, Math.floor(D(id).skill.duration / bb.interval + 1e-9), 'one pulse every 1.5 s');
+  assert.equal(pulses.length, Math.floor((D(id).skill.duration - 0.1) / bb.interval + 1e-9) + 1, 'one pulse as it forms, then every 1.5 s');
   approx(pulses[0].amount, u.s.atk * bb.atk_scale, 1e-6);
   assert.ok(far.x < x0 - 0.3, 'pulled towards her at the end');
   checkInvariants(h.b);
@@ -462,8 +462,8 @@ test('歌蕾蒂娅 S3: the skill-end 捕网 has radius 1, the tornado 1.5 (PRTS 
   h.spawn('enemy_dummy', { pos: [10, 6] });   // the farthest enemy: bound, the tornado sits on it
   h.step();
   assert.ok(u.skill.activate('test', { free: true }));
-  assert.equal(u.mem.tornado, null, 'no tornado until 0.3 s after the cast');
-  h.run(0.35);
+  assert.equal(u.mem.tornado, null, 'no tornado until 3 frames after the cast');
+  h.run(0.15);
   assert.deepEqual([u.mem.tornado.x, u.mem.tornado.y], [6, 10]);
   const at = (x, y) => { const e = h.spawn('enemy_dummy', { pos: [10, 6] }); e.x = x; e.y = y; return e; };
   const inner = at(6, 9.1), outer = at(6, 11.25);   // 0.9 and 1.25 from the centre
@@ -477,7 +477,7 @@ test('歌蕾蒂娅 S3: the skill-end 捕网 has radius 1, the tornado 1.5 (PRTS 
   checkInvariants(h.b);
 });
 
-test('歌蕾蒂娅 S3: the tornado forms 0.3 s after the cast and pulls the enemies around it to its centre, without damage (official client sequence; maintainer 2026-10-29)', () => {
+test('歌蕾蒂娅 S3: the tornado forms 3 frames after the cast, its first pulse — damage and pull — at once (official client: Chant → ChantAttack → VortexMultiHitBehaviour)', () => {
   const id = 'chess_char_4_12_a';
   const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false, hooks: ['damaged'], captureNoisy: true });
   h.step();
@@ -488,13 +488,55 @@ test('歌蕾蒂娅 S3: the tornado forms 0.3 s after the cast and pulls the enem
   h.step();
   const d0 = Math.hypot(near.x - 6, near.y - 10);
   assert.ok(u.skill.activate('test', { free: true }));
-  h.run(0.2);
+  const t0 = h.b.time;
+  h.run(0.05);
   assert.equal(u.mem.tornado, null);
   assert.ok(Math.abs(Math.hypot(near.x - 6, near.y - 10) - d0) < 1e-9, 'not pulled before it forms');
+  h.runUntil(() => u.mem.tornado, 1);
+  approx(h.b.time - t0, 0.1, 0.034, 'formed 3 frames (0.1 s) after the cast');
+  h.run(0.1);
+  assert.ok(Math.hypot(near.x - 6, near.y - 10) < d0 - 0.05, 'pulled to the centre as it forms');
+  assert.equal(dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado') && c.target === near).length, 1, 'the first pulse deals its damage as it forms');
+  checkInvariants(h.b);
+});
+
+test('歌蕾蒂娅 S3: the closing 捕网 lands where the target stood at the cast (RangedAttackWithDoubleConfirm m_cachedPosition), not on the tornado', () => {
+  const id = 'chess_char_4_12_a';
+  const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false });
+  h.step();
+  const u = h.unit(id);
+  const far = h.spawn('enemy_dummy', { pos: [10, 6] });
+  h.step();
+  assert.ok(u.skill.activate('test', { free: true }));
+  far.x = 6.4;                                  // it moves before the tornado forms (3 frames)
   h.run(0.15);
-  assert.ok(u.mem.tornado);
-  assert.ok(Math.hypot(near.x - 6, near.y - 10) < d0 - 0.1, 'pulled to the centre as it forms');
-  assert.equal(dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado')).length, 0, 'the pulses deal the damage, not the forming pull');
+  assert.deepEqual([u.mem.tornado.x, u.mem.tornado.net.x], [6.4, 6]);
+  const e = h.spawn('enemy_dummy', { pos: [10, 6] });
+  e.x = 5.1; e.y = 10;                          // 0.9 from the cast place, 1.3 from the tornado
+  h.step();
+  const x0 = e.x;
+  u.skill.end('test');
+  h.run(0.6);
+  assert.ok(e.x < x0 - 0.3, 'the net around the cast place pulls it');
+  checkInvariants(h.b);
+});
+
+test('歌蕾蒂娅 S3: no closing FinalAttack while she cannot use her attack (缴械: _checkCanUseAbilityFlag) — no 捕网, no hold', () => {
+  const id = 'chess_char_4_12_a';
+  const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false });
+  h.step();
+  const u = h.unit(id);
+  const far = h.spawn('enemy_dummy', { pos: [10, 6] });
+  h.step();
+  assert.ok(u.skill.activate('test', { free: true }));
+  h.runUntil(() => u.skill.timeLeft < 0.5, 20);
+  h.b.applyStatus(u, 'disarm', { duration: 5, source: far });
+  assert.ok(u.s.flags.disarm, 'disarmed');
+  const x0 = far.x;
+  h.runUntil(() => !u.skill.active, 2);
+  assert.ok(!(/** @type {number} */ (u.skillStateUntil) > h.b.time), 'no Skill-state hold after the skill');
+  h.run(0.6);
+  assert.ok(Math.abs(far.x - x0) < 1e-6, 'no 捕网');
   checkInvariants(h.b);
 });
 
@@ -1284,7 +1326,7 @@ test('elite (精锐) kits read the Lv7 blackboard: skill magnitudes differ from 
       h.step();
       const x0 = side.x, y0 = side.y;
       u.skill.activate('test', { free: true });
-      h.run(D(id).skill.bb.interval + 0.1);
+      h.run(0.6);   // the first pulse only: as the tornado forms, 3 frames after the cast
       return Math.hypot(side.x - x0, side.y - y0);
     };
     approx(pulled('chess_char_4_12_b'), Math.SQRT2 - 0.05, 0.02);

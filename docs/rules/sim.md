@@ -1587,12 +1587,23 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   (투사체 `projectile_chr_glady_s3_3`: 지점에 붙는 두 단계 끌어당김, 수명 1.3초; 대상 출처 INPUT_POINT)이라 Spine `OnAttack` 이벤트를 기다리고(`EasyToStartAbility`
   선딜, 최대 시전 시간), 투사체가 끝난 뒤 애니 끝 이벤트를 최대 1초(`_minPostDelayWhenProjectileInvalid`) 더 기다린다. `Chant`(`Skill_3_Startup`)가 시작하자마자
   회오리 본체 `ChantAttack1`·`ChantAttack2`를 시전한다. 묶음 끝의 `FinalAttack`이 끝의 捕网.
-  관리자 관찰: S3를 켜면 아주 약간 뒤 회오리가 생기면서 범위 주변 적을 끌어당긴다 — 끌어당김이 먼저. → sim: 시작 0.3초 뒤 회오리(묶기·회오리 fx·감속·맥동)가
-  생기면서 반경 1.5 안 적을 중심으로 한 번 끌어당김(피해 없음 — 피해는 맥동, 맥동 간격은 그때부터), 끝의 捕网은 그대로(반경 1, 글래디아 앞으로).
-  [추정·화면: 0.3초 — 관찰 「아주 약간의 지연」에 고른 값; `Chant`의 동작(`ChantAttack1`·`2`)이 언제 나는지는 안 읽음]. 첫 `FinalAttack`은 기다리지 않는다
+  관리자 관찰: S3를 켜면 아주 약간 뒤 회오리가 생기면서 범위 주변 적을 끌어당긴다 — 끌어당김이 먼저. 첫 `FinalAttack`은 기다리지 않는다
   (2026-12-04, 공식 클라에서 확인): 그 능력은 `RangedAttackWithDoubleConfirm`이라 첫 호출(`CastToTarget`, `m_hasFirstConfirm` 거짓)은 대상의 자리만 기억하고
-  바로 끝 콜백을 부른다 — 시전·클립·투사체가 없고, 공격 속도와도 상관없다. 두 번째(묶음 끝)가 `_useCachedPositionForced`로 그 자리에 시전하고 기억을 지운다;
-  `_checkCanUseAbilityFlag`라 그때 공격할 수 없으면(`canUseAtkOrCbt` 거짓) 시전 없이 끝. 그 전에는 묶기·회오리가 시전 순간. 테스트 `kits_t4.test.js` 「歌蕾蒂娅 S3」. 조사 기록은 관리자 노트.
+  바로 끝 콜백을 부른다 — 시전·클립·투사체가 없고, 공격 속도와도 상관없다. 두 번째(묶음 끝)가 `_useCachedPositionForced`로 그 자리에 시전하고 기억을 지운다.
+  **회오리는 시전 3프레임(0.1초) 뒤, 첫 맥동은 그때 바로**(2026-12-04, 공식 클라에서 확인): 자동 시전은 전투 코루틴 차례에 돈다(「스킬 범위 발동」). `Chant`
+  (`AnimatedActionToOwnerAbility`, `_timeMode` 1·`_waitForAttackEvent` 0·`_preDelay` 0)는 `WaitForFixedSeconds(0)` = 한 프레임 뒤 주문에서 `ChantAttack1`·`2`를
+  바로 시전하고(`TriggerAbility` `_castDirectly`), 둘(`RangedAttack`, `_preDelay` 0)도 한 프레임 뒤 투사체를 낸다 — 그 프레임에 생긴 투사체는 다음 프레임에 처음
+  돌고, `AttachToTarget` `_immediatelyReach`라 거기서 닿는다: `projectile_chr_glady_s3_1`(`LassoProjectile`, 묶기)·`_s3_2`(`LaserProjectile` +
+  `VortexMultiHitBehaviour`, 회오리). 회오리의 타격 타이머는 첫 주기를 기다리지 않아(`_waitFirstPeriod` 없음 → `PeriodicTimer.Reset` 남은 시간 0) 닿은 그 틱에
+  첫 타격 — 피해(`SelectorHitBehaviour.DealHitTarget` → `Projectile.DealHitTarget`)와 중심으로 0.5초 끌어당김(`_DoPull`, `_pullDuration`)·`_castEffect` —,
+  그 뒤 `interval`마다. 관찰의 「약간 뒤 끌어당김」이 이 첫 타격이다. sim: 시전 3틱 뒤 회오리(묶기·회오리 fx·감속)와 첫 맥동(피해 + 끌어당김), 그 뒤 맥동 간격마다
+  (`op-glady.js` `TORNADO_DELAY`·`strike`). 전에는 0.3초 뒤 피해 없는 끌어당김 한 번, 피해는 그 1.5초 뒤부터(스킬 하나에 맥동 피해 한 번 적었음).
+  **끝의 捕网은 시전 때 대상 자리에**(2026-12-04, 공식 클라에서 확인): 두 번째 `FinalAttack`은 대상 없이 `AbilityStandard.CastToTarget(null)` → `_allowNoTarget`이라
+  `CastDirectly`, 그 입력 자리는 가상 `GetCastDirectlyMapPosition` = 기억한 자리(`m_cachedPosition`)다. sim: 捕网은 회오리 중심이 아니라 시전 때 대상 자리(`net`)
+  둘레 반경 1(그 사이 대상이 걸으면 둘이 다르다). **공격할 수 없으면 끝의 捕网·쉬는 시간이 없다**: 두 번째 호출은 `_checkCanUseAbilityFlag`라 주인
+  `canUseAtkOrCbt`가 거짓이면(기절·빙결·부양·마비·수면, 缴械 — `Entity.get_canUseAtkOrCbt`) 시전 없이 끝 콜백 — sim: 스킬 시간 끝에 `canUseAttack`
+  (`shared/funnel.js`)이 거짓이면 `endHolds`가 쉬지 않고 捕网도 없다. 전에는 缴械 때도 던지고 2.667초 쉬었다. 테스트 `kits_t4.test.js` 「歌蕾蒂娅 S3」(시전 3프레임,
+  捕网 자리, 缴械). 조사 기록은 관리자 노트.
 - **글래디아 S3는 범위 안에 고를 적이 있어야 켜진다** (2026-11-16, 공식 클라에서 확인 — 관리자 제보: 등 뒤에서 막은 적에게 S3가 켜져 이펙트가 없고, 은신 장판 맵에서 피해가 없음):
   자동 조작은 발동 규칙(DEFAULT)과 별도로 `CastSkill.get_canCastCheck`를 묻는데, 스킬 프리팹 `skchr_glady_3`의 `_trigger`(`ChantAttack1`의 선택자: `SelectorTrigger`
   `_minTargetNum` 1, 지금 범위 상자, 적·지상과 공중)가 대상을 못 찾으면 거짓이다. 그래서 범위 밖에서 막은 적만 있으면 켜지지 않고 그 적을 일반 공격한다. 전에는
