@@ -45,6 +45,8 @@ function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col =
   return { h, u: h.unit(1) };
 }
 const atkHits = (h, u) => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack);
+/** Her `independentCharacterSource` buffs are keyed per 伊芙利特 (the client's override key: buff key ^ card uid). */
+const mine = (u, key) => `${key}^${u.uid ?? u.id}`;
 const tagged = (h, u, tag) => h.hooksOf('damaged').filter((c) => (c.source === u || c.credit === u) && c.dmg?.tags?.includes(tag));
 function done(h) {
   checkInvariants(h.b);
@@ -131,8 +133,8 @@ test('S2 炎爆 (AUTO, 2 / 3 charges, data DEFAULT): the next attack hits her wh
     for (const c of hits) assert.equal(c.dmg.isSkill, true);
     approx(hits.find((c) => c.target === b).amount, u.s.atk * sk.bb.atk_scale, `T${tier}: ${sk.bb.atk_scale * 100} % on the flyer`);
     approx(a.s.def, 300 + sk.bb.def < 0 ? 0 : 300 + sk.bb.def, `T${tier}: DEF cut`);
-    assert.equal(off.findBuff('ifrit:pyroDef'), null, `T${tier}: off the line`);
-    assert.ok(a.findBuff('ifrit:pyroBurn') && b.findBuff('ifrit:pyroBurn'), `T${tier}: both burn`);
+    assert.equal(off.findBuff(mine(u, 'ifrit:pyroDef')), null, `T${tier}: off the line`);
+    assert.ok(a.findBuff(mine(u, 'ifrit:pyroBurn')) && b.findBuff(mine(u, 'ifrit:pyroBurn')), `T${tier}: both burn`);
     // the burn: 3 ticks of 33 % of her current ATK; she leaves the field after the first one
     h.runUntil(() => tagged(h, u, 'ifrit:burn').filter((c) => c.target === b).length >= 1, 2);
     const atkNow = u.s.atk;
@@ -142,7 +144,7 @@ test('S2 炎爆 (AUTO, 2 / 3 charges, data DEFAULT): the next attack hits her wh
     assert.equal(burns.length, 3, `T${tier}: 3 ticks`);
     approx(burns[0].amount, atkNow * 0.33, `T${tier}: 33 % ATK arts`);
     for (const c of burns) { assert.deepEqual([c.type, c.dmg.canDodge], ['arts', false]); assert.ok(c.t - t0 <= 3.05, `T${tier}: within 3 s`); }
-    assert.equal(a.findBuff('ifrit:pyroDef'), null, `T${tier}: DEF cut over after 3 s`);
+    assert.equal(a.findBuff(mine(u, 'ifrit:pyroDef')), null, `T${tier}: DEF cut over after 3 s`);
     done(h);
   }
 });
@@ -210,6 +212,15 @@ test('T1 精神融解: RES ×0.56 on every enemy of her line (gone once it leave
     const el = () => tagged(h, u, 'ifrit:meltdown');
     assert.equal(el().length, extra ? 1 : 0, `T${tier} ${mod}: the extra hit on her attack`);
     if (extra) {
+      // the attachment fires in OnCastOnTarget before the hit's own damage (docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)
+      // — so an enemy that dodges the attack still takes it
+      const dodger = h.spawn('enemy_dummy', { pos: [10, 8] });
+      h.b.addBuff(dodger, { key: 'test:dodge', duration: 60, mods: { dodgeArts: 1 } });
+      h.b.addBuff(dodger, { key: 'burnBurst', duration: 60, flags: { burstLock: true } });
+      const n1 = el().length;
+      h.runUntil(() => el().length > n1 + 1, 4);
+      assert.ok(el().some((c) => c.target === dodger), 'T6 BLA-D: the 元素伤害 lands before (and whatever) the hit carrying it');
+      assert.ok(!atkHits(h, u).some((c) => c.target === dodger), 'T6 BLA-D: the attack itself was dodged');
       approx(el()[0].amount, u.s.atk * extra, 'T6 BLA-D: 50 % ATK');
       assert.deepEqual([el()[0].type, el()[0].dmg.element, el()[0].dmg.tags.includes('dot'), el()[0].target], ['elemental', 'burn', true, e]);
       assert.match(u.def.raw.talents.find((t) => t.index === 0).desc, /灼燃损伤.*爆发期间.*50%的元素伤害/);
@@ -218,11 +229,26 @@ test('T1 精神融解: RES ×0.56 on every enemy of her line (gone once it leave
     u.skill.gainSp(999);
     h.runUntil(() => u.skill.active, 4);
     h.run(2.5);
-    const onTicks = el().filter((c) => c.t > h.hooksOf('skillStart').at(-1).t);
+    const onTicks = el().filter((c) => c.t > h.hooksOf('skillStart').at(-1).t && c.target === e);
     assert.equal(onTicks.length, extra ? 3 : 0, `T${tier} ${mod}: one per 灼地 tick (0.4 / 1.4 / 2.4 s)`);
     assert.ok(!el().some((c) => c.target === calm), `T${tier} ${mod}: none on an enemy outside a burst`);
     done(h);
   }
+});
+
+test('two 伊芙利特: 精神融解 and 炎爆 are per source (independentCharacterSource) — RES ×0.56 × 0.56, two DEF cuts and two 灼伤 on one enemy', () => {
+  const second = { uid: 2, diy: { slot: SLOT[5], charId: IFRIT, skillIndex: 1, uniEquipId: null }, elite: false, row: 10, col: 3 };
+  const { h, u } = field({ tier: 5, skill: 1, others: [second] });
+  const v = h.unit(2);
+  const e = h.spawn('enemy_res', { pos: [10, 7] }), d = h.spawn('enemy_def', { pos: [10, 8] });
+  h.run(0.3);
+  approx(e.s.res, 50 * 0.56 * 0.56, 'two 精神融解: the final scalers multiply');
+  u.skill.gainSp(999);
+  v.skill.gainSp(999);
+  assert.ok(h.runUntil(() => [u, v].every((w) => d.findBuff(mine(w, 'ifrit:pyroBurn'))), 6), 'both 炎爆 land: two 灼伤');
+  for (const w of [u, v]) assert.ok(d.findBuff(mine(w, 'ifrit:pyroDef')), `uid ${w.uid}: its own DEF cut`);
+  approx(d.s.def, 300 - 100 - 100, 'two DEF cuts');
+  done(h);
 });
 
 test('T2 莱茵回路: +2 SP every 5.5 s of a deployment; BLA-X stage 3: a 30 % roll for +5 SP more each 5.5 s (none in any other form)', () => {

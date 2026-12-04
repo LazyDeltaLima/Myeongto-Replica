@@ -21,15 +21,19 @@
 // - Module BLA-D “热成形记忆” (trait ep_damage_ratio 0.08): "造成法术伤害时附带相当于8%伤害的灼燃损伤" (ifrit_e_003_tr: ON_AFTER_
 //   OUTPUT_DAMAGE, every MAGICAL damage of hers) — 8 % of the HP damage dealt as 灼燃损伤 (`type: 'element'`, docs/SIM.md §7.2
 //   element conventions), the 灼伤 too while she stands. Stage 3 also changes T1 (below).
-// - T1 精神融解 "攻击范围内的敌军法术抗性-40%" (full potential: −44 %; magic_resistance −0.44: a ratio; charpack ifrit_t_1, removed
-//   when the enemy leaves): RES ×0.56 on every enemy on her range, refreshed every AURA_IV s; several 伊芙利特 keep one
-//   (applyStrongest — the mode's "同名效果取最高" convention; [ASSUMED] the client's independentCharacterSource flag would let
-//   two stack, which a lone base-game 伊芙利特 never shows). BLA-D stage 2+ "若攻击目标处于灼燃损伤爆发期间，攻击对其额外造成
-//   相当于攻击力50%的元素伤害" (the module's hidden talent element_atk_scale; ifrit_e_003_ele: IsTargetInEPBreakRecovery FIRE
-//   ⇒ ELEMENT damage, attack type BUFF, 持续伤害): every hit of her attack abilities — normal attacks and the 灼地 ticks
-//   (the equip adds it to the abilities of `_targetFamilyMask` 31, [ASSUMED] every family: 1 / 3 mark the narrower equips)
-//   — on an enemy in its 灼燃 burst (its `burnBurst` lock) adds 50 % ATK 元素伤害 (`type: 'elemental'`), tagged 'dot'
-//   (PRTS: "<Δ模组>造成的元素伤害为持续伤害"); never the 灼伤 (a buff's damage).
+// - T1 精神融解 "攻击范围内的敌军法术抗性-40%" (full potential: −44 %; magic_resistance −0.44: a ratio; charpack ifrit_t_1, an
+//   AuraAbility buff — RES FINAL_SCALER, removed when the enemy leaves): RES ×0.56 on every enemy on her range, refreshed
+//   every AURA_IV s. The buff is `independentCharacterSource`: the client keys its override group by the buff key and the
+//   source operator's card (`Buff.Reset`), so two 伊芙利特 each keep their own and the final scalers multiply (×0.56 ×
+//   0.56); one 伊芙利特 keeps one (perSource). The same flag is on 炎爆's ifrit_s_2 and 灼地's ifrit_s_3 (below).
+//   BLA-D stage 2+ "若攻击目标处于灼燃损伤爆发期间，攻击对其额外造成相当于攻击力50%的元素伤害" (the module's hidden talent
+//   element_atk_scale; ifrit_e_003_ele: ON_BUFF_START IsTargetInEPBreakRecovery FIRE ⇒ ELEMENT damage, attack type BUFF,
+//   持续伤害): a PassiveAttachmentAbility with `_targetFamilyMask` 31 (ALL: attack, combat, skill, talent, general), so
+//   every ability of hers that casts on a target — normal attacks, 炎爆's attack and the 灼地 ticks — attaches it, and it
+//   fires in `AbilityStandard.OnCastOnTarget` BEFORE that hit's damage (attachments → the ability's buffs → its damage
+//   actions): an enemy in its 灼燃 burst (its `burnBurst` lock) takes 50 % ATK 元素伤害 (`type: 'elemental'`) first —
+//   checked before the hit's own 8 % 灼燃损伤, and even when the hit is then dodged — tagged 'dot' (PRTS: "<Δ模组>造成的
+//   元素伤害为持续伤害"); never the 灼伤 (a buff's damage).
 // - T2 莱茵回路 "每6秒额外回复2点技力" (full potential: every 5.5 s; periodic_sp; BLA-X stage 2+ ifrit_e_002[sp]): +sp SP every
 //   `interval` s of a deployment (the first one interval in: waitFirstTriggerInterval; a gift during a running 狂热 / 灼地
 //   is lost — no SP during a skill). BLA-X stage 2+ "有30%概率额外回复5点技力" (ifrit_e_002[dice_sp] prob / interval / sp):
@@ -37,17 +41,21 @@
 // - S1 狂热 (MANUAL, data DEFAULT, 20 s): ATK +atk, ASPD +attack_speed.
 // - S2 炎爆 (AUTO, 可充能 2 / 3 次, data DEFAULT — the "next attack" waits for her attack): the next attack hits her whole line
 //   (ground and air: its selector's targetMotion ALL) for atk_scale × ATK; every enemy it hits gets the buff ifrit_s_2
-//   (template burn): DEF +def (−100 / −200, "同名效果取最高") for `duration` (3.01) s and the 灼伤 — burn.atk_scale (33 %) × her
+//   (template burn): DEF +def (−100 / −200) for `duration` (3.01) s and the 灼伤 — burn.atk_scale (33 %) × her
 //   CURRENT ATK arts every second of it (triggerInterval 1, the first a second in: 3 ticks), a 持续伤害 (no dodge) that keeps
-//   ticking after she leaves the field. A new 炎爆 on the same enemy restarts both.
+//   ticking after she leaves the field. A new 炎爆 of hers on the same enemy restarts both; another 伊芙利特's is a buff
+//   of its own (independentCharacterSource, perSource).
 // - S3 灼地 (MANUAL, data DEFAULT, 20 s): a 维持技能状态 — no normal attack. The ability (skchr_ifrit_3: `_triggerDelta` 1,
 //   ground-only selector) strikes first at the attack event of its Begin clip (SCORCH_FIRST: 0.4 s; facing UP / DOWN the
 //   back / down clips, 0.333 s) and then every S3_CADENCE (1) s — a fixed cadence no ASPD change touches: every ground enemy
-//   on her range takes atk_scale × ATK arts and the active buff ifrit_s_3, RES +magic_resistance (−7 / −10, flat) for 1 s
-//   (PRTS 备注) — the cut before the damage [ASSUMED order], so the tick it comes with counts it. Her own periodic_damage_by_
-//   hp_ratio buff takes hp_ratio (2 %) of her max HP every second of the skill (the first a second in; a 流失 — it ignores
-//   for SP and skips the damage events —, it can knock her out; PRTS "实际的生命流失量略低于标注值" gives no number [ASSUMED:
-//   the stated 2 %]). 晕眩 / 冻结 (any state that stops her acting) ends it at once (PRTS 维持技能状态).
+//   on her range takes atk_scale × ATK arts and the active buff ifrit_s_3, RES +magic_resistance (−7 / −10, ADDITION) for 1 s
+//   (PRTS 备注; independentCharacterSource, perSource) — the cut before the damage, so the tick it comes with counts it (the
+//   ability is a ChannelingMeleeAttack: `AbilityStandard.OnCastOnTarget` adds its active buffs before its damage actions).
+//   Her own periodic_damage_by_hp_ratio[skip_modifier_fix] buff takes hp_ratio (2 %) of her max HP every second of the
+//   skill (the first a second in): `DamageViaMaxHpRatio` hands max HP × hp_ratio as PURE with ATK scale 1 and no addition,
+//   so a tick is the stated 2 % exactly; it ignores SP and skips the damage events (a 流失), and it can knock her out.
+//   (PRTS "实际的生命流失量略低于标注值" is not the tick's size.) 晕眩 / 冻结 (any state that stops her acting) ends it at
+//   once (PRTS 维持技能状态).
 
 import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
@@ -81,6 +89,12 @@ const SCORCH_TAG = 'ifrit:scorch';
 
 /** @param {KitChess} chess @param {string} id @returns {Bb} */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
+/**
+ * The buff key of an `independentCharacterSource` buff of hers: the client's override key is the buff key + "^" + the
+ * source operator's card uid (`Buff.Reset`) — one per 伊芙利特 (her match piece; the unit id outside a match).
+ * @param {string} key @param {Unit} unit
+ */
+const perSource = (key, unit) => `${key}^${unit.uid ?? unit.id}`;
 /** RES cut mods for a blackboard magic_resistance value (applyStrongest): |v| < 1 = ×(1 + v), else flat v. */
 /** @param {number} v */
 const resCut = (v) => (Math.abs(v) < 1 ? { resMul: Math.max(0, 1 + v) } : { resFlat: v });
@@ -92,11 +106,11 @@ function pyroclasm(battle, unit, e, b2) {
   if (!e || !e.alive || e.side !== 'enemy') return;
   const dur = num(b2.duration, 3);
   const d = num(b2.def);
-  if (d) battle.applyStrongest(e, S2_DEF_KEY, { duration: dur, value: d, mods: defCut, source: unit });
+  if (d) battle.applyStrongest(e, perSource(S2_DEF_KEY, unit), { duration: dur, value: d, mods: defCut, source: unit });
   const sc = num(b2['burn.atk_scale']);
   if (!(sc > 0)) return;
   battle.addBuff(e, {
-    key: S2_BURN_KEY, duration: dur, interval: 1, source: unit, tags: ['dot'],
+    key: perSource(S2_BURN_KEY, unit), duration: dur, interval: 1, source: unit, tags: ['dot'],
     // "伊芙利特当前攻击力": her ATK at each tick; it ticks on after she leaves the field (PRTS 备注)
     onTick: (/** @type {{ battle: Battle, unit: Unit }} */ { battle: b, unit: tgt }) => b.dealDamage(unit, tgt, { amount: unit.s.atk * sc, type: 'arts', isSkill: true, canDodge: false, tags: ['dot', 'skill', 'ifrit:burn'] }),
   });
@@ -107,7 +121,7 @@ function scorch(battle, unit, b3) {
   const scale = num(b3.atk_scale), mr = num(b3.magic_resistance);
   const victims = battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: false });
   for (const e of victims) {
-    if (mr) battle.applyStrongest(e, S3_RES_KEY, { duration: S3_RES_TIME, value: mr, mods: resCut, source: unit });
+    if (mr) battle.applyStrongest(e, perSource(S3_RES_KEY, unit), { duration: S3_RES_TIME, value: mr, mods: resCut, source: unit });
     if (e.alive && scale > 0) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', SCORCH_TAG] });
   }
   battle.fx('flame', { x: unit.x, y: unit.y, id: unit.id, n: victims.length, skill: SCORCH_TAG });
@@ -160,17 +174,19 @@ export default {
         { install(battle, unit) { // 精神融解: RES −44 % on her range; BLA-D stage 2+: +50 % ATK 元素伤害 on a bursting target
           const v = num(t0.magic_resistance);
           if (v) {
+            const key = perSource(MELT_KEY, unit);
             battle.every(AURA_IV, () => {
               if (!up(unit) || !unit.rangeKeySet) return;
               for (const e of battle.enemies) {
                 if (!e.alive || e.hidden || !bodyInRange(e, unit.rangeKeySet)) continue;
-                battle.applyStrongest(e, MELT_KEY, { duration: AURA_DUR, value: v, mods: resCut, source: unit });
+                battle.applyStrongest(e, key, { duration: AURA_DUR, value: v, mods: resCut, source: unit });
               }
             }, { owner: unit, immediate: true });
           }
           const ex = num(hidden.element_atk_scale);
           if (ex > 0) {
-            battle.on('damaged', (/** @type {DamagedEv} */ c) => {
+            // ifrit_e_003_ele: attached on each cast of an ability on a target, before that hit's damage (and its dodge roll)
+            battle.on('hit', (/** @type {HitEv} */ c) => {
               const e = c.target, d = c.dmg;
               if (c.source !== unit || !d || !(d.isAttack || d.tags?.includes(SCORCH_TAG)) || !e || e.side !== 'enemy' || !hasHp(e) || !e.findBuff('burnBurst')) return;
               battle.dealDamage(unit, e, { amount: unit.s.atk * ex, type: 'elemental', element: 'burn', canDodge: false, tags: ['dot', 'module', 'ifrit:meltdown'] });
