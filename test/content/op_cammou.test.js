@@ -172,3 +172,24 @@ test('S2: her attacks and the drone\'s hits each roll a stun for attack@stun s; 
 test('Real match path', async () => {
   for (const id of FORMS) await realMatch(id, 'char_328_cammou');
 });
+
+test('S2: while she cannot attack (stun, 缴械), the free drone goes out on its own selector as her attack cooldown is ready, with no restoring wait (FunnelRemoteAttack.OnTick)', () => {
+  for (const [id, status] of [[A, 'stun'], [B, 'disarm']]) {
+    const { h, u } = field(id, { skill: 1, seed: 11 });
+    const e = h.spawn('enemy_dummy', { pos: FRONT });
+    h.b.addBuff(e, { key: 'test:taunt', mods: { taunt: 5 } });
+    cast(u);
+    assert.ok(h.runUntil(() => drones(h, u, e).length >= 1, 10), `${id}: a drone hit`);
+    h.b.applyStatus(u, status, { duration: 30, source: u, force: true });
+    const ts = h.b.time;
+    const other = h.spawn('enemy_dummy', { pos: [10, 7] });
+    h.step();
+    const tk = h.b.time, cd = u.atkCd;
+    h.b.kill(e, null);
+    assert.ok(h.runUntil(() => drones(h, u, other).length >= 1, 3), `${id}: ${status}, the drone goes out on its own (docs/rules/diy.md 「클릭」)`);
+    const gap = drones(h, u, other)[0].t - tk;
+    assert.ok(gap > cd - 1e-6 && gap < Math.max(cd, 0) + 0.1, `${id}: as her attack cooldown is ready (${cd.toFixed(3)} s), no restoring: ${gap.toFixed(3)} s`);
+    assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t > ts).length, 0, `${id}: she attacked nothing`);
+    done(h);
+  }
+});

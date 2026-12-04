@@ -9,12 +9,14 @@
 // - S2 同步索敌攻击: range 3-3, ATK +atk. Meanwhile the unreleased drone's addition is off. Her attacks and the drone's hits each stun for attack@stun s at attack@prob (cammou_s_2 on
 //   both abilities). Official client (FunnelRemoteAttack `_funnelAction` → projectile_chr_cammou_funnel_s2, FunnelHitbehaviour): the drone is released as one of her attacks goes out
 //   (DoCastOnTargets), on that attack's target, when none is out; it stays on that enemy, inside her range or not, until the enemy dies or turns invalid (its `_targetOptions`), she
-//   dies or the skill ends, and the next one waits for her next attack. It hits on its own timer: at once as it is placed (`_waitFirstPeriod` 0), then every attack interval of hers
+//   dies or the skill ends, and the next one waits for her next attack — or, while she cannot attack (stun and the like, 缴械) and her attack cooldown is ready, goes out at once on its
+//   own selector (FunnelRemoteAttack.OnTick → `CastDirectly`; no restoring wait: `m_hasFireFunnel` clears as it returns — shared/funnel.js). It hits on its own timer: at once as it is placed (`_waitFirstPeriod` 0), then every attack interval of hers
 //   (`Entity.attackTime`), re-timed keeping its progress when that interval changes (RangedAttack.OnAttackTimeChanged → PeriodicTimer.ResetButKeepProgress: remaining × new ÷ old), each
 //   hit with the trait's ramp (CammouTrait.SetFunnelAtkScale: a new target starts over). Her statuses do not stop it (PRTS 备注): the skill's tick runs it.
 
 import { canTargetEnemy } from '../../../targeting.js';
 import { num, talentBb, skillRec, up } from '../shared/tier1.js';
+import { funnelFirstTarget, releasesOnOwn } from '../shared/funnel.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -32,6 +34,8 @@ export default {
   char_328_cammou: (bb, chess) => {
     const t0 = talentBb(chess, 0), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
     const aspd = num(t0.attack_speed), prob = num(b2['attack@prob']), stun = num(b2['attack@stun']);
+    /** The drone goes out on `e`. @param {Unit} unit @param {{ lock: Unit | null, cd: number, period: number }} d @param {Unit} e */
+    const place = (unit, d, e) => { d.lock = e; d.cd = 0; d.period = unit.s.interval; };
     /** @param {Battle} battle @param {Unit} unit @param {Unit | null | undefined} e */
     const roll = (battle, unit, e) => { if (e?.alive && stun > 0 && battle.rng.chance(prob)) battle.applyStatus(e, 'stun', { duration: stun, source: unit }); };
     return {
@@ -50,26 +54,31 @@ export default {
           onAttack({ unit, targets }) {
             const d = unit.mem.cammouDrone, t = targets?.[0];
             if (!d || d.lock || !t?.alive || !canTargetEnemy(unit, t, unit.profile)) return;
-            d.lock = t;
-            d.cd = 0;
-            d.period = unit.s.interval;
+            place(unit, d, t);
           },
           onTick({ battle, unit, dt }) {
             const d = unit.mem.cammouDrone;
             if (!d || !unit.alive || !/** @type {SkillRuntime} */ (unit.skill).active) return;
             if (d.lock && !canTargetEnemy(unit, d.lock, unit.profile)) d.lock = null;
-            if (!d.lock) return;
-            const p = unit.s.interval;
-            if (p !== d.period) { d.cd = d.period > 0 ? d.cd * (p / d.period) : 0; d.period = p; }
-            d.cd = Math.max(0, d.cd - dt);
-            if (d.cd > 1e-9) return;
-            d.cd = p;
-            const f = /** @type {Profile} */ (unit.profile).funnel;
-            d.scale = d.target === d.lock.id ? Math.min(f.max, (d.scale ?? f.init) + f.delta) : f.init;
-            d.target = d.lock.id;
-            battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id });
-            battle.dealDamage(unit, d.lock, { amount: unit.s.atk * unit.s.atkScaleMul * d.scale, type: 'arts', isSkill: true, isAttack: false, tags: ['skill', 'drone', DRONE_TAG] });
-            roll(battle, unit, d.lock);
+            if (d.lock) {
+              const p = unit.s.interval;
+              if (p !== d.period) { d.cd = d.period > 0 ? d.cd * (p / d.period) : 0; d.period = p; }
+              d.cd = Math.max(0, d.cd - dt);
+              if (d.cd <= 1e-9) {
+                d.cd = p;
+                const f = /** @type {Profile} */ (unit.profile).funnel;
+                d.scale = d.target === d.lock.id ? Math.min(f.max, (d.scale ?? f.init) + f.delta) : f.init;
+                d.target = d.lock.id;
+                battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id });
+                battle.dealDamage(unit, d.lock, { amount: unit.s.atk * unit.s.atkScaleMul * d.scale, type: 'arts', isSkill: true, isAttack: false, tags: ['skill', 'drone', DRONE_TAG] });
+                roll(battle, unit, d.lock);
+              }
+            }
+            // its own release, after the hit (placed now, it first hits in the next step, as one her attack places)
+            if (unit.mem.cammouDrone === d && unit.alive && !d.lock && releasesOnOwn(unit)) {
+              const t = funnelFirstTarget(battle, unit);
+              if (t) place(unit, d, t);
+            }
           },
           onEnd({ unit }) {
             const d = unit.mem.cammouDrone;

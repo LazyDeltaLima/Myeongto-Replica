@@ -325,3 +325,24 @@ for (const [id, moduleId] of [['chess_char_2_10_a', undefined], ['chess_char_2_1
     }
   });
 }
+
+test('S2: while she cannot attack, a free drone goes out on its own selector once her attack cooldown is ready — after restoring its hit timer\'s time left (MultiFunnelRemoteAttack.OnTick, MultiFunnelTrait.DelayToRestore)', () => {
+  const { h, u, target } = setup('chess_char_2_10_a', { stationaryLock: true, newcomer: true });
+  assert.ok(h.runUntil(() => hits(h, u, target, 0).some(drone), 5), 'the drone goes out with her attack');
+  h.b.applyStatus(u, 'stun', { duration: 40, source: u, force: true });
+  const tStun = h.b.time;
+  assert.ok(h.runUntil(() => h.enemies().length === 2, 10), 'the newcomer');
+  const other = h.enemies().find(e => e !== target);
+  const n = hits(h, u, target, 0).filter(drone).length;
+  assert.ok(h.runUntil(() => hits(h, u, target, 0).filter(drone).length > n, 5));
+  h.step();
+  const tKill = h.b.time;
+  h.b.kill(target, null);
+  assert.ok(h.runUntil(() => hits(h, u, other, 0).some(drone), 5), 'stunned, the drone still goes out (docs/rules/sim.md 「驭械术师 평타」)');
+  const gap = hits(h, u, other, 0).find(drone).t - tKill;
+  // stopped a tick after the kill with its timer's time left less a frame, restoring that long, placed, hitting a step later
+  const left = droneGap(u.s.interval) - 1 / 30;
+  assert.ok(gap > left - 1e-6 && gap < left + 3 / 30 + 1e-6, `restoring ~${left.toFixed(3)} s, then out: ${gap.toFixed(3)} s`);
+  assert.equal(h.hooksOf('attack').filter(c => c.attacker === u && c.t > tStun).length, 0, 'she attacked nothing');
+  done(h);
+});

@@ -2820,8 +2820,12 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
     곧바로 사거리 안 첫 적에게 다시 붙었고, 耶拉의 둘은 서로 다른 적을 골랐다). 타격은 유닛 자신의 타이머로: 붙자마자 한 번(`_waitFirstPeriod` 0), 그 뒤 그녀의
     공격 간격보다 한 프레임 짧게(`Init`: `Entity.attackTime` − 한 프레임), 간격이 바뀌면 진행 비율 유지(`OnAttackTimeChanged` → `ResetButKeepProgress`; 전에는
     그녀의 간격 그대로, 타격 때 정한 대기). 洛洛 투사체의 `_maxHitNum` 1은 쓰이지 않는다(`_hitNumType` 2 = 제한 없음). 그녀의 기절 등은 이미 붙은 유닛을 멈추지
-    않는다(투사체가 따로 틱). 시험 `test/content/rockrock-s2-lock.test.js` 「the drone goes out with one of her attacks」·「re-times」, `test/sim/funnel-body.test.js`
-    「耶拉 S2: both drones go out」.
+    않는다(투사체가 따로 틱). 그녀가 공격할 수 없을 때(`canUseAtkOrCbt` 거짓: 기절류·缴械) 그 공격의 쿨이 준비되면 나가 있지도 복귀 대기 중이지도 않은 유닛이 자기
+    선택기의 첫 대상에게 곧바로 나간다(2026-12-04 공식 클라에서 확인, `MultiFunnelRemoteAttack.OnTick` → `CastDirectly`, 두 프리팹에 `_alwaysUseFunnelSelector` 없음).
+    복귀 대기는 대상을 잃고 멈춘 유닛의 타격 타이머 남은 시간 − 한 프레임(`MultiFunnelHitBehaviour.StopProjectile` → `MultiFunnelTrait.DelayToRestore`, 고정 프레임
+    max(1, 반올림)) — 그녀의 공격으로 풀릴 때는 무시(`IsFunnelActive(…, true)`). 전에는 기절 중에 나가지 않았다. 골든글로우·클릭과 같은 길(`kits/shared/funnel.js`).
+    시험 `test/content/rockrock-s2-lock.test.js` 「the drone goes out with one of her attacks」·「re-times」·「while she cannot attack」, `test/sim/funnel-body.test.js`
+    「耶拉 S2: both drones go out」·「耶拉 S2: stunned」.
   - 荒芜拉普兰德 S1(토글)은 본체 + 두 부유 추가 피해, S3 드론은 자기 경로 그대로(S3 중 본체 평타는 아래 「荒芜拉普兰德 S3 중에도 본체 평타」). 澄闪 부분은 우리 풀에 없음.
 - 테스트 `test/sim/funnel-body.test.js`(upstream에서: 일반·정예 5명, 洛洛 저항·횟수 체력·보호막, 至简 S2, 耶拉 S2, 荒芜拉普兰德 S1·S2, 장비·시라쿠사 굴림,
   처치; 澄闪 줄은 뺌, 우리 투사체 비행 시간에 맞춰 관찰 시간을 늘림; 새로 실제 경로 BattleSpec + 실제 웨이브에서 洛洛 일제 사격 = 본체 하나 + 추가 피해 하나),

@@ -4,6 +4,7 @@
 import { COLS, TICK } from '../../../constants.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { num, defOf, talentBb, altSkills, statSkill, funnelMap, installFunnelPrune } from '../shared/tier3.js';
+import { funnelFirstTarget, releasesOnOwn, restoreTime, restoreLeft } from '../shared/funnel.js';
 /** @import { KitFns, KitSkill, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -13,8 +14,9 @@ import { num, defOf, talentBb, altSkills, statSkill, funnelMap, installFunnelPru
 export const DRONE_TAG = 'kjera:drone';
 
 /**
- * A drone of 心随意动 (`unit.mem.kjeraRel.drones`): its lock, its hit timer (`cd` left of `period`); a funnel profile's ramp.
- * @typedef {{ lock: Unit | null, cd: number, period: number }} KjeraDrone
+ * A drone of 心随意动 (`unit.mem.kjeraRel.drones`): its lock, its hit timer (`cd` left of `period`), its restoring time
+ * left after a stop (`rest`); a funnel profile's ramp.
+ * @typedef {{ lock: Unit | null, cd: number, period: number, rest: number }} KjeraDrone
  * @typedef {{ init: number, delta: number, max: number }} FunnelStep
  */
 
@@ -34,7 +36,10 @@ function stepMap(ramp, id, time, f) {
  * Official client (S2 mode MultiFunnelRemoteAttack `_funnelActions` Funnel_0 / Funnel_1 → projectile_chr_kjera_funnel_s2_1
  * / _2, MultiFunnelHitBehaviour): as one of her attacks goes out (DoCastOnTargets) every drone not out is released on
  * that attack's target — both on the same enemy at the start; each stays on its enemy, inside her range or not, until the
- * enemy dies or turns invalid (`_targetOptions`), she dies or the skill ends, then waits for her next attack. Each hits on
+ * enemy dies or turns invalid (`_targetOptions`), she dies or the skill ends, then waits for her next attack — or, while
+ * she cannot attack (stun and the like, 缴械) and her attack cooldown is ready, goes out at once on its own selector unless
+ * it is still restoring the hit timer's time left after its stop (MultiFunnelRemoteAttack.OnTick,
+ * MultiFunnelTrait.DelayToRestore; shared/funnel.js). Each hits on
  * its own timer: at once as it is placed (`_waitFirstPeriod` 0), then every attack interval of hers less one frame
  * (Init: `Entity.attackTime` − deltaPlayTime), re-timed keeping its progress when that interval changes
  * (OnAttackTimeChanged → ResetButKeepProgress).
@@ -48,6 +53,8 @@ function stepMap(ramp, id, time, f) {
  * @returns {{ skill: KitSkill, install: (battle: Battle, unit: Unit) => void }}
  */
 function kjeraRelease(bb) {
+  /** @param {Unit} unit @param {KjeraDrone} d @param {Unit} t */
+  const place = (unit, d, t) => { d.lock = t; d.cd = 0; d.period = unit.s.interval - TICK; d.rest = 0; };
   const n = 1 + Math.max(0, Math.floor(num(bb['attack@cnt'], 0)));
   const prob = num(bb['attack@prob'], 0), cold = num(bb['attack@cold'], 0);
   return {
@@ -66,18 +73,13 @@ function kjeraRelease(bb) {
           key, mul, ramp,
           target: unit.trait.funnelTarget ?? null,
           scale: unit.trait.funnelScale,
-          drones: Array.from({ length: n }, () => ({ lock: null, cd: 0, period: 0 })),
+          drones: Array.from({ length: n }, () => ({ lock: null, cd: 0, period: 0, rest: 0 })),
         };
       },
       onAttack({ unit, targets }) {
         const rel = unit.mem.kjeraRel, t = targets?.[0];
         if (!rel || !t?.alive || !canTargetEnemy(unit, t, unit.profile)) return;
-        for (const d of rel.drones) {
-          if (d.lock) continue;
-          d.lock = t;
-          d.cd = 0;
-          d.period = unit.s.interval - TICK;
-        }
+        for (const d of rel.drones) if (!d.lock) place(unit, d, t); // a restoring one too (IsFunnelActive `ignoreRestoring`)
       },
       onTick({ battle, unit, dt }) {
         const rel = unit.mem.kjeraRel;
@@ -85,7 +87,8 @@ function kjeraRelease(bb) {
         const f = /** @type {Profile} */ (unit.profile).funnel || { init: 0.2, delta: 0.15, max: 1.1 };
         const p = unit.s.interval - TICK;
         for (const [i, d] of rel.drones.entries()) {
-          if (d.lock && !(d.lock.alive && canTargetEnemy(unit, d.lock, unit.profile))) d.lock = null;
+          d.rest = restoreLeft(d.rest, dt);
+          if (d.lock && !(d.lock.alive && canTargetEnemy(unit, d.lock, unit.profile))) { d.lock = null; d.rest = restoreTime(d.cd - TICK); }
           if (!d.lock) continue;
           if (p !== d.period) { d.cd = d.period > 0 ? d.cd * (p / d.period) : 0; d.period = p; }
           d.cd = Math.max(0, d.cd - dt);
@@ -103,6 +106,13 @@ function kjeraRelease(bb) {
           if (d.lock.alive && cold > 0 && battle.rng.chance(prob)) {
             battle.applyStatus(d.lock, 'cold', { duration: cold, source: unit });
           }
+        }
+        // their own release, after the hits (a drone placed now first hits in the next step, as one her attack places)
+        if (unit.mem.kjeraRel !== rel || !unit.alive || !releasesOnOwn(unit)) return;
+        for (const d of rel.drones) {
+          if (d.lock || d.rest > 0) continue;
+          const t = funnelFirstTarget(battle, unit);
+          if (t) place(unit, d, t);
         }
       },
       onEnd({ unit }) {

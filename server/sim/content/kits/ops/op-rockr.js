@@ -4,6 +4,7 @@
 import { canTargetEnemy } from '../../../targeting.js';
 import { TICK } from '../../../constants.js';
 import { num, talentBb, up } from '../shared/tier1.js';
+import { funnelFirstTarget, releasesOnOwn, restoreTime, restoreLeft } from '../shared/funnel.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -21,7 +22,9 @@ export default {
   // projectile_chr_rockr_funnel_s2, MultiFunnelHitBehaviour): the drone is released as one of her attacks goes out
   // (DoCastOnTargets), on that attack's target, when it is not out (MultiFunnelTrait.IsFunnelActive); it stays on that
   // enemy, inside her range or not, until the enemy dies or turns invalid (`_targetOptions`), she dies or the skill ends,
-  // and the next release waits for her next attack. It hits on its own timer: at once as it is placed (`_waitFirstPeriod`
+  // and the next release waits for her next attack — or, while she cannot attack (stun and the like, 缴械) and her attack
+  // cooldown is ready, it goes out at once on its own selector unless it is still restoring the hit timer's time left
+  // after its stop (MultiFunnelRemoteAttack.OnTick, MultiFunnelTrait.DelayToRestore; shared/funnel.js). It hits on its own timer: at once as it is placed (`_waitFirstPeriod`
   // 0), then every attack interval of hers less one frame (Init: `Entity.attackTime` − deltaPlayTime), re-timed keeping
   // its progress when that interval changes (OnAttackTimeChanged → ResetButKeepProgress), each hit with the trait's ramp
   // (MultiFunnelTrait.SetFunnelAtkScale: a new target starts over). Its `_maxHitNum` 1 is unused (`_hitNumType` 2, no limit).
@@ -31,6 +34,17 @@ export default {
   // S1 战术咏唱·γ型 (alt): ASPD +attack_speed; the target lock belongs to 自负此轭 only.
   char_4040_rockr: (bb, chess) => {
     const t = talentBb(chess, 0);
+    /**
+     * The drone goes out on `e`: placed on it, its first hit in the next step, then every attack interval of hers less
+     * one frame. @param {Unit} unit @param {{ lock: Unit | null, cd: number, period: number, rest: number }} d @param {Unit} e
+     */
+    const place = (unit, d, e) => {
+      d.lock = e;
+      d.cd = 0;
+      d.period = unit.s.interval - TICK;
+      d.rest = 0;
+      unit.mem.rockLock = e;
+    };
     const endOverload = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
       if (unit.mem.rockFunnel) { /** @type {Profile} */ (unit.profile).funnel = unit.mem.rockFunnel; unit.mem.rockFunnel = null; }
       battle.removeBuff(unit, 'rockr:overload');
@@ -47,17 +61,14 @@ export default {
             const key = typeof /** @type {Profile} */ (unit.profile).funnelMul === 'function' ? 'funnelMul' : 'dmgMul';
             const mul = /** @type {Profile} */ (unit.profile)[key];
             unit.profile = { ...unit.profile, [key]: null };
-            unit.mem.rockDrone = { lock: null, cd: 0, period: 0, key, mul,
+            unit.mem.rockDrone = { lock: null, cd: 0, period: 0, rest: 0, key, mul,
               target: unit.trait.funnelTarget, scale: unit.trait.funnelScale };
             unit.mem.rockLock = null;
           },
           onAttack({ unit, targets }) {
             const d = unit.mem.rockDrone, t = targets?.[0];
             if (!d || d.lock || !t?.alive || !canTargetEnemy(unit, t, unit.profile)) return;
-            d.lock = t;
-            d.cd = 0;
-            d.period = unit.s.interval - TICK;
-            unit.mem.rockLock = t;
+            place(unit, d, t); // a restoring drone too (IsFunnelActive `ignoreRestoring`)
           },
           onTick({ battle, unit, dt }) {
             if (!unit.mem.rockOver && battle.time + 1e-9 >= unit.mem.rockOverAt) {
@@ -70,24 +81,32 @@ export default {
             const d = unit.mem.rockDrone;
             if (!d || !unit.alive || !/** @type {SkillRuntime} */ (unit.skill).active) return;
             // her statuses (stun and the like) do not pause the released drone: its projectile ticks on its own
-            if (d.lock && !canTargetEnemy(unit, d.lock, unit.profile)) d.lock = null;
+            d.rest = restoreLeft(d.rest, dt);
+            if (d.lock && !canTargetEnemy(unit, d.lock, unit.profile)) { d.lock = null; d.rest = restoreTime(d.cd - TICK); }
             unit.mem.rockLock = d.lock;
-            if (!d.lock) return;
-            const p = unit.s.interval - TICK;
-            if (p !== d.period) { d.cd = d.period > 0 ? d.cd * (p / d.period) : 0; d.period = p; }
-            d.cd = Math.max(0, d.cd - dt);
-            if (d.cd > 1e-9) return;
-            d.cd = p;
-            // Official S2 releases one drone (1 + attack@cnt = 1 at both ranks). The ramp lives on the drone, so a
-            // pre-skill projectile that lands later cannot change it.
-            const f = /** @type {Profile} */ (unit.profile).funnel;
-            d.scale = d.target === d.lock.id ? Math.min(f.max, (d.scale ?? f.init) + f.delta) : f.init;
-            d.target = d.lock.id;
-            // its hit's sound (`k`, docs/rules/audio.md 「키트가 사건에 싣는 소리 키」; 2026-10-22): rockr_s_2[funnel_hit_audio] on
-            // the target — the _overload signal while she holds rockr_s_2[overload]
-            battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id, k: unit.mem.rockOver ? 'rockr:funnelo' : 'rockr:funnel' });
-            battle.dealDamage(unit, d.lock, { amount: unit.s.atk * unit.s.atkScaleMul * d.scale,
-              type: 'arts', isSkill: true, isAttack: false, tags: ['skill', 'drone', DRONE_TAG] });
+            if (d.lock) {
+              const p = unit.s.interval - TICK;
+              if (p !== d.period) { d.cd = d.period > 0 ? d.cd * (p / d.period) : 0; d.period = p; }
+              d.cd = Math.max(0, d.cd - dt);
+              if (d.cd <= 1e-9) {
+                d.cd = p;
+                // Official S2 releases one drone (1 + attack@cnt = 1 at both ranks). The ramp lives on the drone, so a
+                // pre-skill projectile that lands later cannot change it.
+                const f = /** @type {Profile} */ (unit.profile).funnel;
+                d.scale = d.target === d.lock.id ? Math.min(f.max, (d.scale ?? f.init) + f.delta) : f.init;
+                d.target = d.lock.id;
+                // its hit's sound (`k`, docs/rules/audio.md 「키트가 사건에 싣는 소리 키」; 2026-10-22): rockr_s_2[funnel_hit_audio] on
+                // the target — the _overload signal while she holds rockr_s_2[overload]
+                battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id, k: unit.mem.rockOver ? 'rockr:funnelo' : 'rockr:funnel' });
+                battle.dealDamage(unit, d.lock, { amount: unit.s.atk * unit.s.atkScaleMul * d.scale,
+                  type: 'arts', isSkill: true, isAttack: false, tags: ['skill', 'drone', DRONE_TAG] });
+              }
+            }
+            // its own release, after the hit (a drone placed now first hits in the next step, as one her attack places)
+            if (unit.mem.rockDrone === d && unit.alive && !d.lock && !(d.rest > 0) && releasesOnOwn(unit)) {
+              const t = funnelFirstTarget(battle, unit);
+              if (t) place(unit, d, t);
+            }
           },
           onEnd({ battle, unit, reason }) {
             const over = unit.mem.rockOver ? battle.time - unit.mem.rockOverAt : 0;

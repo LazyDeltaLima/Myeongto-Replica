@@ -63,9 +63,10 @@ import { num, talentBb, skillRec, statBuff } from '../shared/tier1.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 import { WHOLE_FIELD } from '../shared/tier6.js';
-import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
+import { canTargetEnemy } from '../../../targeting.js';
 import { roundHalfEven } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
+import { funnelFirstTarget, canUseAttack, releasesOnOwn, restoreTime, restoreLeft } from '../shared/funnel.js';
 
 const S1 = 'skchr_gdglow_1';
 const S2 = 'skchr_gdglow_2';
@@ -93,16 +94,6 @@ export const BLAST_TAG = 'gdglow:blast';
 
 /** @param {KitChess} chess @param {string} id @returns {Bb} */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-
-/** Her first-ranked target of her current range (and the enemies she blocks), or null. @param {Battle} battle @param {Unit} unit */
-function firstTarget(battle, unit) {
-  const prof = unit.profile;
-  const cands = battle.enemiesInKeys(unit.rangeKeys, unit, prof);
-  for (const e of battle.blockedTargets(unit, prof)) if (!cands.includes(e)) cands.push(e);
-  if (!cands.length) return null;
-  sortEnemyTargets(battle, unit, cands, prof?.priority ?? null);
-  return cands[0];
-}
 
 /** @type {KitFns} */
 export default {
@@ -144,7 +135,7 @@ export default {
     const stopDrone = (unit, d, rest) => {
       if (!d.lock) return;
       d.lock = null;
-      d.rest = rest >= 0 ? Math.max(1, roundHalfEven(rest / TICK)) * TICK : 0;
+      d.rest = restoreTime(rest);
       const R = trait(unit);
       if (R.main !== d.i) return;
       R.main = null;
@@ -283,7 +274,7 @@ export default {
         // the drones out: each its own projectile, ticking whatever she does (her stun / 缴械 / silence stop none)
         for (const d of D) {
           if (unit.mem.gdDrones !== D || !unit.alive) return;
-          if (d.rest > 0) d.rest = d.rest - dt > 1e-9 ? d.rest - dt : 0;
+          d.rest = restoreLeft(d.rest, dt);
           if (!d.lock) continue;
           if (!ok(unit, d.lock)) { stopDrone(unit, d, d.cd - TICK); continue; }
           // a changed attack interval re-times its hits keeping their progress (MultiFunnelHitBehaviour.OnAttackTimeChanged)
@@ -295,7 +286,7 @@ export default {
           droneHit(battle, unit, d, d.lock, sluggish);
         }
         if (unit.mem.gdDrones !== D || !unit.alive) return;
-        const canAttack = unit.canAct && !unit.s.flags.disarm;
+        const canAttack = canUseAttack(unit);
         const C = unit.mem.gdCast;
         let ready = unit.atkCd <= 1e-9;
         if (C) { // S3's mode attack
@@ -306,15 +297,15 @@ export default {
             if (C.swing.left <= 1e-9) { const t = C.swing.t; C.swing = null; release(battle, unit, t); }
           }
           if (!C.swing && canAttack && C.cd <= 1e-9) {
-            const t = firstTarget(battle, unit);
+            const t = funnelFirstTarget(battle, unit);
             if (t) { C.swing = { left: unit.s.interval, t }; C.cd = unit.s.interval; }
           }
           ready = C.cd <= 1e-9;
         }
-        if (canAttack || !ready) return;
+        if (!releasesOnOwn(unit, ready)) return;
         for (const d of D) {
           if (d.lock || d.rest > 0) continue;
-          const t = firstTarget(battle, unit);
+          const t = funnelFirstTarget(battle, unit);
           if (t) place(battle, unit, d, t);
         }
       },

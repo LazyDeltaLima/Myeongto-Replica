@@ -400,3 +400,34 @@ test('耶拉 S2: both drones go out with one of her attacks, on its target, and 
     assert.deepEqual(h.b.errors, []);
   }
 });
+
+test('耶拉 S2: stunned, a free drone goes out on its own selector once her attack cooldown is ready and it has restored its hit timer\'s time left', () => {
+  for (const id of ['chess_char_3_20_a', 'chess_char_4_03_a']) {
+    const h = makeBattle({
+      seed: 3, autoFinish: false, timeLimit: 60, captureNoisy: true, hooks: ['damaged', 'attack'],
+      defs: { enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e8, speed: 0, mass: 0, motion: 'FLY' }) } },
+      units: [{ uid: 1, row: 10, col: 4, chessId: id, carryState: { sp: 0 } }],
+      enemies: [{ key: 'enemy_dummy', pos: [10, 6] }, { key: 'enemy_dummy', pos: [10, 5] }],
+    });
+    h.step();
+    const u = h.unit(1), [a, b] = h.enemies();
+    h.b.addBuff(a, { key: 'test:taunt', mods: { taunt: 5 } });
+    u.skill.gainSp(999); u.skill.activate('test');
+    h.runUntil(() => u.skill.active, 2);
+    const drones = [];
+    h.b.on('damaged', (c) => { if (c.source === u && c.dmg?.tags?.includes(DRONE_TAG)) drones.push({ t: h.b.time, target: c.target }); });
+    assert.ok(h.runUntil(() => drones.length >= 4, 6), `${id}: drone hits`);
+    h.b.applyStatus(u, 'stun', { duration: 30, source: u, force: true });
+    const ts = h.b.time, n = drones.length;
+    assert.ok(h.runUntil(() => drones.length > n, 3));
+    h.step();
+    const tk = h.b.time;
+    h.b.kill(a, null);
+    assert.ok(h.runUntil(() => drones.filter((d) => d.target === b).length >= 2, 5), `${id}: stunned, both drones go out on their own (docs/rules/sim.md 「驭械术师 평타」)`);
+    const gap = drones.find((d) => d.target === b).t - tk, left = (Math.ceil(u.s.interval * 30 - 1e-9) - 2) / 30;
+    assert.ok(gap > left - 1e-6 && gap < left + 3 / 30 + 1e-6, `${id}: after restoring ~${left.toFixed(3)} s: ${gap.toFixed(3)} s`);
+    assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t > ts).length, 0, `${id}: she attacked nothing`);
+    checkInvariants(h.b);
+    assert.deepEqual(h.b.errors, []);
+  }
+});
