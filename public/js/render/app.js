@@ -629,6 +629,8 @@ export async function createFieldView(host, options = {}) {
   // ---- 3D board layer (render/board3d, DESIGN §15) -----------------------------------------------------------
   /** @type {BoardScene | null} */
   let board3d = null;          // BoardScene while the 3D board is on
+  /** The 盐坨子炮 broken in the battle shown (`${col},${row}`): board3d.setBrokenCannons. @type {Set<string>} */
+  const brokenCannons = new Set();
   /** @type {HTMLCanvasElement | null} */
   let board3dCanvas = null;
   /** @type {string | null | undefined} */
@@ -671,6 +673,7 @@ export async function createFieldView(host, options = {}) {
       const sz = size();
       b.resize(sz.width, sz.height, boardDpr());
       board3d = b;
+      b.setBrokenCannons(brokenCannons);
       // local patch: the client's attack-range stripes (battle/[pack]common.ab sprite_attack_range) for the 3D range overlay
       try {
         const su = assets.localUrl?.('battle/common', 'sprite_attack_range');
@@ -2043,6 +2046,8 @@ export async function createFieldView(host, options = {}) {
     if (!battleMeta.prep && Array.isArray(meta.storm) && meta.storm.length) fxGame.setStorm(meta.storm, mounds.map(moundAt));
     // 2026-11-12: 规程 m10's 盐坨子炮 on this field (fxgame.js setCannons: their idle and born effects, the sim's 'cannon')
     fxGame.setCannons(battleMeta.prep ? [] : stageCannons(stageRec, rect).map((k) => ({ ...k, z: tiles.grid[k.r]?.[k.c]?.h || 0 })));
+    brokenCannons.clear();   // (every cannon stands again as a field is entered)
+    board3d?.setBrokenCannons(brokenCannons);
     // 2026-11-16: 萨尔贡 6's 流沙 tiles laid before this entry (m.field `sand`; the clear() above dropped their floors)
     if (!battleMeta.prep) fxGame.setSargonSand(meta.sand);
     // 2026-11-26: the tile-binding global buffs' tiles added before this entry (m.field `tileBind`: “邪魔的利刃”'s 【国度】)
@@ -2198,6 +2203,8 @@ export async function createFieldView(host, options = {}) {
       const viewFirst = e[0] === 'swing';
       if (viewFirst) handle(e, renderT);
       try { fxGame.onEvent(e, views); } catch { /* local patch: official effects never break the view */ }
+      // a 盐坨子炮 breaks (the sim's 'cannon' `dead`): its model leaves the 3D board until the next battle
+      if (e[1] === 'cannon' && /** @type {{ dead?: unknown } | null | undefined} */ (e[4])?.dead) { brokenCannons.add(`${Number(e[2])},${Number(e[3])}`); board3d?.setBrokenCannons(brokenCannons); }
       if (!viewFirst) handle(e, renderT);
     }
   }

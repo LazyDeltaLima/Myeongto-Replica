@@ -23,11 +23,11 @@ const standStill = (pos) => ({ motion: 'WALK', start: pos, end: [9, 2], checkpoi
 
 // the parts of the extracted binding these cases read (enemy-modes.json, enemy_bindings.py)
 const ROW = {
-  modes: [{ name: 'Default', anim: [] }], dead: '', aura: ['trap_cnnon_idle'], buffFx: { 'trap_cnnon[born]': ['trap_cnnon_start'] }, passenger: ['trap_cnnon_buff'],
+  modes: [{ name: 'Default', anim: [] }], dead: '', aura: ['trap_cnnon_idle'], buffFx: { 'trap_cnnon[born]': ['trap_cnnon_start'] }, passenger: ['trap_cnnon_buff'], ownerEnd: ['trap_cnnon_destroyed'],
   skills: { enemycannon00d: { cast: ['trap_cnnon_attack_start'], opt: {}, hit: [],
     proj: { key: 'projectile_trap_cnnon_small_death', mount: 2, trail: ['trap_cnnon_trail_1'], hit: ['trap_cnnon_explode_hit'], reached: ['trap_cnnon_explode_1'], move: 'OTHER', speed: 5, raise: 0.7, noRaise: 1.3 } } },
 };
-const NAMES = ['trap_cnnon_idle', 'trap_cnnon_start', 'trap_cnnon_buff', 'trap_cnnon_attack_start', 'trap_cnnon_trail_1', 'trap_cnnon_explode_1', 'trap_cnnon_explode_hit'];
+const NAMES = ['trap_cnnon_idle', 'trap_cnnon_start', 'trap_cnnon_buff', 'trap_cnnon_attack_start', 'trap_cnnon_trail_1', 'trap_cnnon_explode_1', 'trap_cnnon_explode_hit', 'trap_cnnon_destroyed'];
 
 async function layer(row = ROW, load = () => 0) {
   const m = { [CANNON_KEY]: row, $fx: Object.fromEntries(NAMES.map((n) => [n, ['trap', n]])) };
@@ -114,6 +114,7 @@ test('the sim\'s \'cannon\' events: passenger mark from boarding to landing, cas
     assert.deepEqual(fire[0].at, { x: 6, y: 13, z: 0 }, 'the cast at SpecialPoint0 (the root)');
     assert.ok(Math.abs(fire[1].at.y - (13 - CANNON_MUZZLE.fwd)) < 1e-9 && fire[1].at.z === CANNON_MUZZLE.up && fire[1].at.x === 6, 'the shell from the muzzle, along the barrel (DOWN = −row)');
     assert.deepEqual(fire[1].to, { x: 6, y: 9 });
+    assert.equal(fire[1].esrc, h.b.enemies.find((e) => e.defId === CANNON_KEY && e.x === 6 && e.y === 13).id, 'the trail is the cannon unit\'s shot: a \'shotSlow\' of that unit (逻各斯 S3) slows or clears it');
     assert.deepEqual(tags(fx[2].e), ['cannonBlast:trap_cnnon_explode_1', `cannonHit:trap_cnnon_explode_hit>${far.id}`]);
     assert.ok(L.ownsFx(fx[2].e), 'no stand-in blast');
     assert.deepEqual(tags(fx[3].e), ['off']);
@@ -168,6 +169,36 @@ test('render/app.js hands the battle\'s cannons to the layer (none in prep)', ()
   assert.match(app, /fxGame\.setCannons\(battleMeta\.prep \? \[\] : stageCannons\(stageRec, rect\)/);
 });
 
+// docs/rules/fx.md 「규정 대포 「염괴포」」 부서질 때
+test('a cannon that breaks (the sim\'s \'cannon\' `dead`): trap_cnnon_destroyed on it, its passenger sign off, and the app takes its model off the 3D board until the next battle', async () => {
+  const fetch0 = globalThis.fetch;
+  try {
+    const { h, evs } = battle();
+    h.run(1);
+    const k = h.b.enemies.find((e) => e.defId === CANNON_KEY && e.x === 6 && e.y === 13);
+    h.b.dealDamage(null, k, { amount: 1e9, type: 'true', sourceless: true });   // 1 HP with the walker aboard: its last shot
+    h.run(2);
+    assert.ok(!k.alive, 'broken as its last shell landed');
+    const dead = evs.find((x) => x.e[0] === 'fx' && x.e[1] === 'cannon' && x.e[4].dead);
+    assert.ok(dead, 'the sim\'s `dead` signal');
+    const { L, seen, frame } = await layer();
+    L.setCannons(stageCannons(ACT3.stages[M10], h.b.grid.rect).map((c) => ({ ...c, z: 0 })));
+    frame();
+    seen.length = 0;
+    L.onEvent(dead.e, new Map());
+    assert.deepEqual(spawns(seen).map((p) => (p.kind === 'cannonCarryOff' ? 'off' : `${p.tag}:${p.names[0]}`)), ['off', 'cannonBroken:trap_cnnon_destroyed']);
+    assert.ok(L.ownsFx(dead.e));
+    L.onEvent(dead.e, new Map());
+    assert.deepEqual(spawns(seen), [], 'once');
+  } finally { globalThis.fetch = fetch0; }
+  const app = read('public/js/render/app.js');
+  assert.match(app, /e\[1\] === 'cannon' && [^\n]*\(e\[4\]\)\?\.dead\) \{ brokenCannons\.add\(`\$\{Number\(e\[2\]\)\},\$\{Number\(e\[3\]\)\}`\); board3d\?\.setBrokenCannons\(brokenCannons\)/, 'the app tells the board which cannon broke');
+  assert.match(app, /brokenCannons\.clear\(\);/, 'and stands them again as a field is entered');
+  const scene = read('public/js/render/board3d/scene.js');
+  assert.match(scene, /g\.userData\.cannon = `\$\{d\.c\},\$\{d\.r\}`/, 'the board knows its cannon models by tile');
+  assert.match(scene, /const on = !this\._brokenCannons\?\.has\(g\.userData\.cannon\)/, 'a broken one is not drawn');
+});
+
 test('the extracted binding: trap_196_cnnon\'s row and its effects', (t) => {
   const modesPath = new URL('public/assets/local/fx/enemy-modes.json', ROOT);
   if (!existsSync(modesPath)) return t.skip('no extracted effects');
@@ -177,6 +208,7 @@ test('the extracted binding: trap_196_cnnon\'s row and its effects', (t) => {
   assert.deepEqual(row.aura, ROW.aura);
   assert.deepEqual(row.buffFx['trap_cnnon[born]'], ROW.buffFx['trap_cnnon[born]']);
   assert.deepEqual(row.passenger, ROW.passenger);
+  assert.deepEqual(row.ownerEnd, ROW.ownerEnd, 'trap_cnnon_a[death_effect]: ON_OWNER_FINISH creates trap_cnnon_destroyed');
   assert.deepEqual(row.skills.enemycannon00d, ROW.skills.enemycannon00d);
   const idx = JSON.parse(read('public/assets/local/fx/enemy-index.json'));
   for (const n of NAMES) {

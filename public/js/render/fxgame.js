@@ -178,7 +178,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ modes?: (EMode | null)[], skills?: Record<string, EPart | undefined>, aura?: string[], camera?: string[],
  *   points?: PtsTable, _buffMemo?: Map<string, EnemyBuffs | null>, buffFx?: Record<string, string[] | undefined>,
  *   buffEnd?: Record<string, string[] | undefined>, buffOnce?: string[],
- *   passenger?: string[], tileBind?: Record<string, string[] | undefined>, born?: string[], start?: string, dead?: string, _animSkill?: Map<string, string>, buffBlocked?: Record<string, string[] | undefined>,
+ *   passenger?: string[], ownerEnd?: string[], tileBind?: Record<string, string[] | undefined>, born?: string[], start?: string, dead?: string, _animSkill?: Map<string, string>, buffBlocked?: Record<string, string[] | undefined>,
  *   auraEnd?: Record<string, string | undefined>, reborn?: { fx: string[], mode?: number | null, to?: number, clear?: number }[],
  *   rebornAbility?: (EPart & { mode?: number | null, to?: number, buffs?: { fx: string, ev: number, once?: unknown }[] })[],
  *   [key: string]: unknown }} ERow an enemy's
@@ -232,8 +232,9 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   an enemy's shell fired at a spot (`emortars`: emortarFx)
  * @typedef {{ x: number, y: number, id: unknown, pr: EProj, src: View, marks: LiveEntry[], done: boolean }} DShell an enemy
  *   projectile lying on a spot until its blast (`dshells`: dshellFx, eprojTelegraph, eprojDrop)
- * @typedef {{ r: number, c: number, z: number, dir: string, pax: LiveEntry | null, paxOn: boolean, laid: boolean, t0: number }}
- *   Cannon a 盐坨子炮 on the field (`cannons`: setCannons)
+ * @typedef {{ r: number, c: number, z: number, dir: string, pax: LiveEntry | null, paxOn: boolean, laid: boolean, t0: number,
+ *   idle: LiveEntry[], dead: boolean }} Cannon a 盐坨子炮 on the field (`cannons`: setCannons; `idle` its held idle effects,
+ *   `dead` broken — cannonBroken)
  * @typedef {{ at: Pt, ang: number, speed: number, rad: number, l: LiveEntry | null, done: boolean, hit: string[] }} SoulBall
  *   a fireball circling its caster (`soulBalls`: soulFx 'orbit')
  * @typedef {{ l: LiveEntry | null, from: Pt, to: Pt, done: boolean }} SoulLine a soul mage's laser line (`soulLines`)
@@ -7238,7 +7239,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   /**
    * Every frame: the battle's cannons stand (once each, when the layer and its tables are up): each one's trap_cnnon_a[effect_1] (INFINITY: trap_cnnon_idle at SpecialPoint0, held) and
    * trap_cnnon[born] (lifeTime 5: trap_cnnon_start on the ground, ended with the buff) — the client's token spawns as the
-   * battle starts. Its trap_cnnon_a[death_effect] (trap_cnnon_destroyed as it dies) is not played yet (the sim's 'cannon' `dead`).
+   * battle starts. Its trap_cnnon_a[death_effect] (trap_cnnon_destroyed as it leaves) is cannonBroken (the sim's 'cannon' `dead`).
    */
   function stepCannons() {
     if (!cannons.size || !cannonOn()) return;
@@ -7246,7 +7247,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     for (const k of cannons.values()) {
       if (k.laid) continue;
       k.laid = true;
-      for (const n of row.aura || []) cannonPlay(gen, n, cannonAt(k), { buff: true, keep: true, pinned: true, tag: 'cannonIdle' }, { turn: MOUND_SP0_TURN, dir: cannonDir(k) });
+      for (const n of row.aura || []) cannonPlay(gen, n, cannonAt(k), { buff: true, keep: true, pinned: true, tag: 'cannonIdle' }, { turn: MOUND_SP0_TURN, dir: cannonDir(k) })
+        .then((l) => { if (!l) return; if (k.dead || gen !== stormGen) { l.keep = false; l.inst.stop(true); } else k.idle.push(l); }, () => {});
       // (laid late — the effect files still loading — its born effect only while its 5 s last)
       if (clockS < k.t0 + 5) for (const n of row.buffFx?.['trap_cnnon[born]'] || []) cannonPlay(gen, n, cannonAt(k), { buff: true, until: k.t0 + 5, tag: 'cannonBorn' }, { dir: cannonDir(k) });
     }
@@ -7270,15 +7272,39 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       .then((l) => { if (!l) return; if (!k.paxOn || gen !== stormGen) { l.keep = false; l.inst.stop(true); } else k.pax = l; }, () => {});
   }
   /**
-   * The sim's fx 'cannon' { x, y: the cannon, carry: 1 | 0, pax } (it takes / drops a passenger) or { fire: 1, tx, ty: the
-   * tile, t: the flight, pax } (content/devices.js fireCannon): its cast effect (EffectBehaviour `_effectsWhenStart`
-   * trap_cnnon_attack_start, SpecialPoint0 with its turn) and the shell's trail from the muzzle to that tile in `t` (the
-   * projectile's `_raiseHeight` 0.7 arc). true = drawn.
+   * Cannon `k` breaks (the sim's 'cannon' `dead`): its token leaves, so the effects its buffs hold end with it (the idle
+   * trap_cnnon_a[effect_1], the passenger sign), its shells in the air stop (their `_mainEffect` is cleared as a stopped
+   * projectile's — Projectile.OnProjectileStop) and trap_cnnon_a[death_effect]'s ON_OWNER_FINISH creates
+   * trap_cnnon_destroyed on it (the row's `ownerEnd`, enemy_bindings.py). Its model: render/app.js → board.setBrokenCannons.
+   * @param {Cannon} k
+   */
+  function cannonBroken(k) {
+    if (k.dead) return;
+    k.dead = true;
+    cannonCarry(k, false);
+    for (const l of k.idle) { l.keep = false; l.inst.stop(true); }
+    k.idle.length = 0;
+    for (let i = trails.length - 1; i >= 0; i--) {
+      const rec = trails[i];
+      if (rec.cannon !== k) continue;
+      finishShot(rec.inst);
+      trails.splice(i, 1);
+    }
+    const gen = stormGen;
+    for (const n of /** @type {ERow} */ (cannonRow()).ownerEnd || []) cannonPlay(gen, n, cannonAt(k), { buff: false, tag: 'cannonBroken' }, { dir: cannonDir(k) });
+  }
+  /**
+   * The sim's fx 'cannon' { x, y: the cannon, carry: 1 | 0, pax } (it takes / drops a passenger), { fire: 1, tx, ty: the
+   * tile, t: the flight, pax, id: the cannon's unit } (content/devices.js fireCannon) or { dead: 1 } (it breaks:
+   * cannonBroken): its cast effect (EffectBehaviour `_effectsWhenStart` trap_cnnon_attack_start, SpecialPoint0 with its
+   * turn) and the shell's trail from the muzzle to that tile in `t` (the projectile's `_raiseHeight` 0.7 arc) — a trail a
+   * 'shotSlow' of that unit slows or clears (逻各斯 S3: the shell is a projectile of the sim). true = drawn.
    * @param {Ev} e
    */
   function cannonFx(e) {
     const o = /** @type {FxRec} */ (e[4] || {}), k = cannons.get(`${Number(e[2])},${Number(e[3])}`);
     if (!k || !cannonOn()) return false;
+    if (o.dead) { cannonBroken(k); return true; }
     if (o.carry != null) { cannonCarry(k, !!o.carry); return true; }
     const part = /** @type {ERow} */ (cannonRow()).skills?.enemycannon00d, pr = part?.proj;
     const tx = Number(o.tx), ty = Number(o.ty), t = Number(o.t);
@@ -7288,9 +7314,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const r = efx(Array.isArray(pr.trail) ? pr.trail[0] : null);
     if (r && t > 0 && t <= 6) {
       const p0 = cannonAt(k, CANNON_MUZZLE.up, CANNON_MUZZLE.fwd);
-      if (dry) { if (trace) trace({ kind: 'spawn', names: [r[1]], by: null, on: null, tag: 'cannonShell', at: p0, to: { x: tx, y: ty } }); return true; } // tests
+      if (dry) { if (trace) trace({ kind: 'spawn', names: [r[1]], by: null, on: null, tag: 'cannonShell', at: p0, to: { x: tx, y: ty }, esrc: o.id ?? null }); return true; } // tests
       if (!camRef || trailFull()) return true;
-      const rec = { inst: null, esrc: null, etgt: null, tgt: null, x0: p0.x, y0: p0.y, z0: p0.z, tx, ty, tz: tileTop(tx, ty), k: 0, dur: Math.max(0.04, t), ...(lobOf(pr) ?? { arc: 0 }) };
+      const rec = { inst: null, esrc: o.id ?? null, etgt: null, tgt: null, cannon: k, x0: p0.x, y0: p0.y, z0: p0.z, tx, ty, tz: tileTop(tx, ty), k: 0, dur: Math.max(0.04, t), ...(lobOf(pr) ?? { arc: 0 }) };
       ensure().then((ok) => { if (ok && lib) launchTrail(rec, r[0], r[1]); }, () => {});
     }
     return true;
@@ -9515,7 +9541,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       for (const d of Array.isArray(list) ? list : []) {
         const r = Number(d?.r), c = Number(d?.c);
         if (!Number.isInteger(r) || !Number.isInteger(c)) continue;
-        cannons.set(`${c},${r}`, { r, c, z: Number(d.z) || 0, dir: CANNON_STEP[d.dir] ? d.dir : 'DOWN', pax: null, paxOn: false, laid: false, t0: clockS });
+        cannons.set(`${c},${r}`, { r, c, z: Number(d.z) || 0, dir: CANNON_STEP[d.dir] ? d.dir : 'DOWN', pax: null, paxOn: false, laid: false, t0: clockS, idle: [], dead: false });
       }
     },
     /**

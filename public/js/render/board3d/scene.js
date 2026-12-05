@@ -7,6 +7,7 @@
 //   board.setArea(rects)             the built areas (layout.js AREAS / areaFor: normal field + pen, 联防, boss)
 //   board.setFocus(rect)             the lit field (others fade, animated)
 //   board.setBattleRect(rect|null)   crates / turrets inside a running battle are sim units: static ones hide
+//   board.setBrokenCannons(keys)     the 盐坨子炮 broken in the running battle: their models are gone
 //   board.createDevice()             → handle { update(cam, { x, y, z, size, height, top, side, alpha, rot }), mesh: null, destroy() }
 //                                      (render/units.js DeviceView boxes, drawn as the official crate mesh)
 //   board.flashObjective(r, c)       leak flash of a blue objective box
@@ -47,6 +48,8 @@ import { InfectionFx } from './infection.js'; // local patch: the 活性源石 t
  * @typedef {{ position: Float32Array, normal?: Float32Array | null, uv?: Float32Array | null, color?: Float32Array | null,
  *   index: Uint16Array | Uint32Array }} MeshData board-space mesh arrays (layout.js Geom, obj.js parseObj)
  * @typedef {ReturnType<typeof buildBoard>} Board
+ * @typedef {{ id?: string, highlandHeight?: unknown, rows?: unknown[], devices?: unknown[],
+ *   _wide?: number, [key: string]: unknown }} StageIn a data/stages.json entry: the fields read here (layout.js buildBoard reads the rest)
  * @typedef {ReturnType<typeof buildOfficialScene>} OfficialBuilt
  * @typedef {Record<string, ThreeObj | null>} Meshes the board's meshes by part
  * @typedef {{ x: number, y: number, z: number, size?: number, height?: number, alpha?: number, tint?: number, key?: string,
@@ -173,10 +176,10 @@ export class BoardScene {
   /**
    * @param {Three} THREE three.js module
    * @param {BoardPack | null | undefined} pack load.js loadBoardPack result
-   * @param {{ canvas?: HTMLCanvasElement, quality?: string, antialias?: boolean, renderer?: any,
+   * @param {{ canvas?: HTMLCanvasElement, quality?: string, antialias?: boolean, renderer?: ThreeObj,
    *   preserveDrawingBuffer?: boolean, shadows?: boolean, environment?: boolean, official?: boolean,
-   *   loadOfficial?: (stageId: string, o: { retry: boolean, partial: boolean }) => any, officialRetryMs?: number[],
-   *   onOfficial?: (scene: any) => void, onOfficialMissing?: (stageId: string, why: string, tries: number) => void }} [opts]
+   *   loadOfficial?: (stageId: string, o: { retry: boolean, partial: boolean }) => SceneData | null | Promise<SceneData | null>, officialRetryMs?: number[],
+   *   onOfficial?: (scene: ThreeObj | null) => void, onOfficialMissing?: (stageId: string, why: string, tries: number) => void }} [opts]
    *   the header's opts
    */
   constructor(THREE, pack, opts = {}) {
@@ -266,7 +269,7 @@ export class BoardScene {
     this.scene.add(this.root, this.dynamic, this.officialRoot);
     /** @type {string | null} */
     this.stageKey = null;
-    /** @type {any} data/stages.json entry */
+    /** @type {StageIn | null} data/stages.json entry */
     this.stage = null;
     this.area = AREAS.normal;
     this.areaKey = areaKey(AREAS.normal);
@@ -385,10 +388,10 @@ export class BoardScene {
     return true;
   }
 
-  /** Rebuild everything for a stage (no-op when the same stage object/grid is set again). @param {any} stage data/stages.json entry */
+  /** Rebuild everything for a stage (no-op when the same stage object/grid is set again). @param {StageIn | null | undefined} stage data/stages.json entry */
   setStage(stage) {
     if (this.destroyed) return;
-    const key = stage ? `${stage.id || ''}|${stage.highlandHeight ?? ''}|${(stage.rows || []).join('/')}|${JSON.stringify((stage.devices || []).map((/** @type {{ key?: string, pos?: number[], active?: boolean, dir?: string }} */ d) => [d.key, d.pos, d.active, d.dir]))}` : '';
+    const key = stage ? `${stage.id || ''}|${stage.highlandHeight ?? ''}|${(stage.rows || []).join('/')}|${JSON.stringify(/** @type {Array<{ key?: string, pos?: number[], active?: boolean, dir?: string }>} */ (stage.devices || []).map((d) => [d.key, d.pos, d.active, d.dir]))}` : '';
     if (key === this.stageKey) return;
     this.stageKey = key;
     this.stage = stage || null;
@@ -440,7 +443,7 @@ export class BoardScene {
     this.renderer.shadowMap.needsUpdate = true;
   }
 
-  /** The loaded official scene of `stage` (null while loading / none); starts the load once per stage. @param {any} stage */
+  /** The loaded official scene of `stage` (null while loading / none); starts the load once per stage. @param {StageIn | null | undefined} stage */
   _officialFor(stage) {
     const id = stage?.id;
     const load = this.opts.loadOfficial;
@@ -460,7 +463,7 @@ export class BoardScene {
     this.officialPending.add(id);
     const delays = this.opts.officialRetryMs || OFFICIAL_RETRY_MS;
     const last = tries >= delays.length;
-    Promise.resolve().then(() => /** @type {NonNullable<typeof this.opts.loadOfficial>} */ (this.opts.loadOfficial)(id, { retry: tries > 0, partial: last })).then((data) => ({ data }), (err) => ({ err })).then(/** @param {{ data?: any, err?: any }} res */ ({ data, err }) => {
+    Promise.resolve().then(() => /** @type {NonNullable<typeof this.opts.loadOfficial>} */ (this.opts.loadOfficial)(id, { retry: tries > 0, partial: last })).then((data) => ({ data }), (err) => ({ err })).then(/** @param {{ data?: SceneData | null, err?: { message?: unknown } | null }} res */ ({ data, err }) => {
       if (this.destroyed) return;
       if (err && !last) {
         this.opts.onOfficialMissing?.(id, String(err?.message || err), tries + 1);
@@ -514,7 +517,7 @@ export class BoardScene {
    * Compile the programs of the meshes under `obj` as they will be drawn in this.scene (`compileAsync`: in parallel
    * where the browser has KHR_parallel_shader_compile), then upload their textures one per animation frame. Resolves
    * when done, at WARM_MAX_MS at the latest, or at once when the renderer has neither; never rejects.
-   * @param {any} obj @param {any} [target] the scene `obj` will be drawn in (default this.scene; null: `obj` itself)
+   * @param {ThreeObj} obj @param {ThreeObj | null} [target] the scene `obj` will be drawn in (default this.scene; null: `obj` itself)
    */
   _prepare(obj, target = this.scene) {
     const R = this.renderer;
@@ -593,9 +596,13 @@ export class BoardScene {
         g.position.set(d.c, d.r, d.z0);
         // the 盐坨子炮 model as exported faces DOWN (its barrel toward −row), the way all four of m10 face; another
         // direction turns it about the up axis
-        if (d.kind === 'cannon') g.rotation.z = /** @type {Record<string, number>} */ ({ DOWN: 0, RIGHT: Math.PI / 2, UP: Math.PI, LEFT: -Math.PI / 2 })[d.dir] ?? 0;
+        if (d.kind === 'cannon') {
+          g.rotation.z = /** @type {Record<string, number>} */ ({ DOWN: 0, RIGHT: Math.PI / 2, UP: Math.PI, LEFT: -Math.PI / 2 })[d.dir] ?? 0;
+          g.userData.cannon = `${d.c},${d.r}`;   // (setBrokenCannons)
+        }
         this._addOfficialDevice(g);
       }
+      this._showCannons();
     }
     const wind = this.pack?.meshes?.blower ? objToBoard(this.pack.meshes.blower, 1) : null;
     for (const d of board.devices) {
@@ -645,6 +652,30 @@ export class BoardScene {
     const list = (this.staticCrates || []).filter((d) => !inside(d)).map((d) => placeMesh(this.crateGeometry(), { x: d.c, y: d.r, z: d.z0 }));
     if (list.length) /** @type {Meshes} */ (this.meshes).crates = this._mesh(mergeInto(list), this.mat.board);
     this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  /**
+   * The 盐坨子炮 broken in the running battle (`${col},${row}` of their tiles; none: all stand): a broken one's model is
+   * gone until the next battle — the client's token dies and leaves (docs/rules/fx.md 「규정 대포 「염괴포」」 부서질 때).
+   * @param {Iterable<string>} keys
+   */
+  setBrokenCannons(keys) {
+    const next = new Set(keys);
+    const now = this._brokenCannons;
+    if (now && now.size === next.size && [...next].every((k) => now.has(k))) return;
+    /** @type {Set<string> | undefined} */
+    this._brokenCannons = next;
+    this._showCannons();
+  }
+
+  _showCannons() {
+    let changed = false;
+    for (const g of this._officialStatic || []) {
+      if (!g.userData.cannon) continue;
+      const on = !this._brokenCannons?.has(g.userData.cannon);
+      if (g.visible !== on) { g.visible = on; changed = true; }
+    }
+    if (changed) { this._touch(); this.renderer.shadowMap.needsUpdate = true; }
   }
 
   /** Battle rect (null in prep): static crates inside it are hidden (the sim spawns them as device units). @param {Rect | null | undefined} rect */

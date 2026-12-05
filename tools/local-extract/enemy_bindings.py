@@ -1520,6 +1520,14 @@ def render_entry(r, projs):
     pax = [o['fx'] for a in r['abilities'] for o in a.get('otherFx') or [] if o.get('field') == '_passengerEffects']
     if pax:
         out['passenger'] = pax
+    # 2026-12-05: a trap has no dead effect of its own (`Trap.get_deadEffect` above); what shows as it breaks is a passive
+    # buff's ON_OWNER_FINISH (Buff.Event 4) CreateEffect on its owner — 盐坨子炮's trap_cnnon_a[death_effect]:
+    # trap_cnnon_destroyed (`ownerEnd`; render/fxgame.js cannonFx `dead`). Traps only: the one kind it was read on
+    if r.get('trap'):
+        end = uniq(x for a in r['abilities'] for b in a.get('buffs') or [] if b.get('by') == 'passive'
+                   for x in ((b.get('template') or {}).get('onEvent') or {}).get('4', []) if x not in STATUS_DRAWN)
+        if end:
+            out['ownerEnd'] = end
     # (2026-10-23) its rebirths' effects (RebornTalent `_effects`, enemy_record `rebornFx`): [{ mode: the mode holding the
     # talent (absent: outside the modes), fx, clear: finished as the rebirth ends, to: the mode it reborns into }]
     reborn = [dict({'fx': a['rebornFx']['fx'], 'clear': a['rebornFx']['clear'], 'to': a['rebornFx']['mode']},
@@ -1564,7 +1572,7 @@ def render_entry(r, projs):
 
 def entry_names(e):
     out = [e.get('start'), e.get('dead')] + list(e.get('aura', [])) + list(e.get('handed', [])) + list(e.get('auraNested', []))
-    out += list(e.get('camera', [])) + list(e.get('born', [])) + list(e.get('passenger', []))
+    out += list(e.get('camera', [])) + list(e.get('born', [])) + list(e.get('passenger', [])) + list(e.get('ownerEnd', []))
     out += [x for lst in (e.get('tileBind') or {}).values() for x in lst]
     out += [x for rb in e.get('reborn') or [] for x in rb['fx']]
     out += [x for ra in e.get('rebornAbility') or [] for x in ra['cast'] + [b['fx'] for b in ra['buffs']]]
