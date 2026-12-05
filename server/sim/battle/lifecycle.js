@@ -343,8 +343,9 @@ export class BattleLifecycle {
     // official countdown runs while the pieces come in — docs/rules/sim.md 「작전 시작 차례 배치」); only the spawns wait
     // for the wave clock
     if (this.time >= this.timeLimit - 1e-9) { this._timeout(); return; }
+    // (`mem.noHold`: an enemy-side stage device that is no enemy of the wave — 规程's 盐坨子炮, content/devices.js)
     if (this.waveT0 == null) { if (this.time >= MAX_BATTLE_TIME) this._timeout(); return; } // the battle-start deployment runs
-    if (this.autoFinish && !poolHolds && !this._pending.length && !this.enemies.some((e) => e.alive) && this.started) {
+    if (this.autoFinish && !poolHolds && !this._pending.length && !this.enemies.some((e) => e.alive && !e.mem.noHold) && this.started) {
       if (!this._hasPendingEnemySchedules()) { this._finish('cleared'); return; }
     }
     if (this.time >= MAX_BATTLE_TIME) { this._timeout(); return; }

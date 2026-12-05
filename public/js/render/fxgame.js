@@ -834,8 +834,8 @@ export function stageTileFx(stage) {
 
 /**
  * 2026-11-12 (docs/rules/fx.md 「규정 대포 「염괴포」」, official client: token prefab trap_196_cnnon of pkgrps/btl_pfb_tokens_2.ab):
- * 规程 m10's 盐坨子炮, an enemy-side stage device the sim runs by its key (content/devices.js tickCannon) — no unit, so its
- * effects are the board's (createFxLayer setCannons / cannonFx). Its muzzle (`Graphic/Mesh/FixedMuzzle`, the MeshAnimator's
+ * 规程 m10's 盐坨子炮, an enemy-side stage device the sim runs by its key (content/devices.js tickCannon) — its unit has no model
+ * (shared/trap-tokens.js EMPTY_BODY_UNITS: the board draws the cannon), so its effects are the board's (createFxLayer setCannons / cannonFx). Its muzzle (`Graphic/Mesh/FixedMuzzle`, the MeshAnimator's
  * `_muzzleTransform`: local (0, −0.138, −0.456), the mesh facing DOWN) stands 0.456 above the cannon and 0.138 along its
  * barrel; its SpecialPoint0 (`_specialPoint0`, the mesh node trap_196_cnnon) is at the root with the turn of the
  * 土石结构's (the same quaternion, MOUND_SP0_TURN) — every 盐坨子炮 of the data faces DOWN, the only turn read.
@@ -7238,7 +7238,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   /**
    * Every frame: the battle's cannons stand (once each, when the layer and its tables are up): each one's trap_cnnon_a[effect_1] (INFINITY: trap_cnnon_idle at SpecialPoint0, held) and
    * trap_cnnon[born] (lifeTime 5: trap_cnnon_start on the ground, ended with the buff) — the client's token spawns as the
-   * battle starts. Its trap_cnnon_a[death_effect] (trap_cnnon_destroyed as it dies) never plays: the sim's cannon does not die.
+   * battle starts. Its trap_cnnon_a[death_effect] (trap_cnnon_destroyed as it dies) is not played yet (the sim's 'cannon' `dead`).
    */
   function stepCannons() {
     if (!cannons.size || !cannonOn()) return;

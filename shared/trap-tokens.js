@@ -33,8 +33,12 @@ export const NO_SP_TOKENS = Object.freeze(new Set(['enemy_9012_acloon']));
 export const FLASH_HP_TOKENS = Object.freeze(new Set(['enemy_9012_acloon']));
 /** Summons with no body of their own: only their effect is drawn. */
 export const BODYLESS_TOKENS = Object.freeze(new Set(['token_10071_aglna2_agairp']));
-/** Units with an empty body (EmptyAnimator, no Spine) that keep their shadow and bars: no model, no avatar diamond. */
-export const EMPTY_BODY_UNITS = Object.freeze(new Set(['enemy_9036_acweb']));
+/**
+ * Units with an empty body (EmptyAnimator, no Spine) that keep their shadow and bars: no model, no avatar diamond. 规程's
+ * 盐坨子炮 (trap_196_cnnon) is here for another reason: its model is a mesh the 3D board draws (render/board3d), so the
+ * unit layer adds only its bars.
+ */
+export const EMPTY_BODY_UNITS = Object.freeze(new Set(['enemy_9036_acweb', 'trap_196_cnnon']));
 /** Summons placed without the direction step. */
 export const FACINGLESS_TOKENS = Object.freeze(new Set(['token_10064_wang_stone1', 'token_10000_silent_healrb']));
 

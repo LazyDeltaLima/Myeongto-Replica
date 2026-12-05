@@ -283,6 +283,7 @@ export class BattleSpawns {
    * @this {Battle}
    */
   _clampPos(e) {
+    if (e.mem.offField) return;   // a stage device standing outside the field's edge (规程's 盐坨子炮, content/devices.js)
     const R = this.rect, m = 0.5 - FIELD_EDGE_INSET; // inside the edge: on the edge tile, never halfway (body.js)
     if (e.x < R.c0 - m) e.x = R.c0 - m;
     if (e.x > R.c1 + m) e.x = R.c1 + m;

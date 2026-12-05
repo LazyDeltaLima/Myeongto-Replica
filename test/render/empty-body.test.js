@@ -24,7 +24,8 @@ const frames = (v, n) => { for (let i = 0; i < n; i++) { t += 1 / 60; v.update(1
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('淤困之茧: no model, no diamond — its shadow and HP bar kept', async () => {
-  assert.deepEqual([...EMPTY_BODY_UNITS], ['enemy_9036_acweb']);
+  // (规程's 盐坨子炮 too: its mesh is the 3D board's, the unit layer adds only its bars — shared/trap-tokens.js)
+  assert.deepEqual([...EMPTY_BODY_UNITS], ['enemy_9036_acweb', 'trap_196_cnnon']);
   assert.ok(emptyBody('enemy_9036_acweb') && !bodyless('enemy_9036_acweb'), 'not a bodiless marker: those hide shadow and bars');
   const v = enemy('enemy_9036_acweb');
   frames(v, 2);

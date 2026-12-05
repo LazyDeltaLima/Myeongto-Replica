@@ -299,6 +299,71 @@ test('规程 盐坨子炮: a passenger stays the cannon\'s until its shell lands
   assert.ok(Math.abs(carry[1][2] - 18.8) <= 0.1, `released as the shell lands: ${carry[1][2]}`);
 });
 
+// docs/rules/sim.md 대포 「염괴포」 장치 유닛: the cannon is an enemy-side unit operators attack, not an enemy of the wave
+const cannonUnit = (h) => h.b.enemies.find((e) => e.defId === 'trap_196_cnnon' && e.x === 6 && e.y === 13);
+const hitterRec = (id, atk) => chessRec({ id, profession: 'SNIPER', skill: null, rangeGrid: [[0, 0], [-1, 0], [-2, 0], [-3, 0], [-4, 0], [1, 0], [2, 0], [3, 0], [4, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, -1], [0, -2], [0, -3], [0, -4]], stats: { atk, maxHp: 1e6, def: 0, res: 0, blockCnt: 1, bat: 1 } });
+
+test('规程 盐坨子炮 unit: HP 60000 (table 30000 + the scene\'s rune), DEF 3000, taunt −1; attacked after every other enemy; no enemy of the wave — no total, no leak, and the battle clears with it standing', () => {
+  const id = 'act3autochess_m10';
+  const enemies = { enemy_walk: enemyRec({ key: 'enemy_walk', hp: 3000, speed: 1, mass: 4 }) };
+  const h = makeBattle({ stageId: id, defs: { ...stageDefs(id), chess: { t_hit: hitterRec('t_hit', 4000) }, enemies },
+    units: [{ chessId: 't_hit', row: 11, col: 6 }],
+    enemies: [{ key: 'enemy_walk', pos: [12.5, 6], route: standStill([12.5, 6]) }], timeLimit: 60 });
+  h.step(1);
+  const u = cannonUnit(h);
+  assert.ok(u && u.alive, '盐坨子炮 trap_196_cnnon stands as a unit at its device tile (devices.js spawnCannonUnit)');
+  assert.deepEqual([u.s.maxHp, u.s.def, u.s.taunt, u.counted], [60000, 3000, -1, false]);
+  assert.equal(h.b.total, 1, 'the cannon is in no total');
+  h.runUntil(() => !h.enemy('enemy_walk').alive, 10);
+  assert.equal(u.hp, 60000, 'taunt −1: the wave\'s enemy is taken first');
+  h.run(0.5);
+  assert.ok(h.b.finished && u.alive, 'all enemies down ends the battle with the cannon standing (Battle._checkEnd mem.noHold)');
+  assert.equal(h.b.reason, 'cleared');
+  assert.deepEqual([h.b.result().killed, h.b.result().total], [1, 1], 'the cannon is no kill and no total');
+});
+
+test('规程 盐坨子炮 unit breaks as cnnon_t[death]: at 1 HP with nobody aboard it breaks at once, nobody\'s kill; with a passenger it turns untargetable, fires once more and breaks as that shell lands and drops the passenger', () => {
+  const id = 'act3autochess_m10';
+  // nobody aboard (the enemy weighs 4): the blow that would break it leaves it dead by its own buff
+  const heavy = { enemy_heavy: enemyRec({ key: 'enemy_heavy', hp: 1e9, speed: 1, mass: 4 }) };
+  const h = makeBattle({ stageId: id, defs: { ...stageDefs(id), chess: { t_hit: hitterRec('t_hit', 33000) }, enemies: heavy },
+    units: [{ chessId: 't_hit', row: 11, col: 6 }],
+    enemies: [{ key: 'enemy_heavy', pos: [9, 2], route: standStill([9, 2]) }], autoFinish: false, timeLimit: 60 });
+  const kills = [];
+  h.b.on('kill', (c) => kills.push([c.victim.defId, c.killer ? c.killer.defId : null]));
+  h.step(1);
+  const u = cannonUnit(h);
+  h.runUntil(() => !u.alive, 10);
+  assert.ok(!u.alive, 'two blows of 30000 break it');
+  assert.deepEqual(kills, [['trap_196_cnnon', null]], 'its own buff kills it (InstantKill of the buff owner): no operator\'s kill');
+  const fired = [];
+  const fx = h.b.fx.bind(h.b);
+  h.b.fx = (kind, p) => { if (kind === 'cannon' && p.fire && p.x === 6 && p.y === 13) fired.push(h.b.time); return fx(kind, p); };
+  h.run(20);
+  assert.equal(fired.length, 0, 'a broken cannon fires no more');
+
+  // a passenger aboard: untargetable at 1 HP, one more shot at once, broken as it lands
+  const light = { enemy_walk: enemyRec({ key: 'enemy_walk', hp: 1e9, speed: 1, mass: 1, taunt: -2 }) };
+  const h2 = makeBattle({ stageId: id, defs: { ...stageDefs(id), chess: { t_hit: hitterRec('t_hit', 33000) }, enemies: light },
+    units: [{ chessId: 't_hit', row: 11, col: 6 }],
+    enemies: [{ key: 'enemy_walk', pos: [12.6, 6], route: standStill([12.6, 6]) }], autoFinish: false, timeLimit: 60 });
+  const sig = [];
+  const fx2 = h2.b.fx.bind(h2.b);
+  h2.b.fx = (kind, p) => { if (kind === 'cannon' && p.x === 6 && p.y === 13) sig.push({ ...p, at: h2.b.time }); return fx2(kind, p); };
+  h2.step(1);
+  const u2 = cannonUnit(h2), w = h2.enemy('enemy_walk');
+  assert.ok(w.hidden, 'aboard');
+  h2.runUntil(() => u2.hp <= 1, 10);
+  assert.ok(u2.alive && u2.hp === 1 && u2.s.flags.untargetable, 'UNDEADABLE: 1 HP, cnnon_t[target_free]');
+  const fire = sig.find((s) => s.fire);
+  assert.ok(fire && fire.pax === w.id && h2.b.time < 10, `the last shot leaves at once, long before 18 s, with the passenger: ${JSON.stringify(fire)}`);
+  h2.run(0.5);
+  assert.ok(u2.alive && w.hidden, 'the shell flies 0.8 s');
+  h2.run(0.5);
+  assert.ok(!u2.alive && !w.hidden && w.alive, 'landed: the passenger is dropped and the cannon breaks');
+  assert.ok(sig.some((s) => s.dead), 'the renderer\'s `dead` signal');
+});
+
 test('规程 盐坨子炮 Eat: the highest 仇恨 in the circle first (taunt before nearness), an enemy whose 0.1 collider touches radius 1; 寻险水手 dropped by a shell runs × 2 for 1 s', () => {
   const id = 'act3autochess_m10';
   const enemies = {

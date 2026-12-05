@@ -66,7 +66,7 @@ import { abOf, T } from './enemies/helpers.js';
  * @typedef {{ fx: number, fy: number, dir: string, bb: Record<string, unknown> }} Flow
  * @typedef {{ d: StageDevice, dir: string, damage: number, atkMul: number, moveMul: number, interval: number }} Storm
  * @typedef {{ alias: string | null, x: number, y: number, lane: Set<number>, far: number, atk: number, every: number,
- *   sp: number, pax: Unit | null, shot: boolean }} Cannon
+ *   sp: number, pax: Unit | null, shot: boolean, d: StageDevice, hp: number, unit: Unit | null, dying: boolean }} Cannon
  * @typedef {{ byPlayer: Map<string, Map<string, boolean>>, global: Map<string, boolean>, terrain: Uint8Array,
  *   hasTerrain: boolean, flow: Map<number, Flow>, turrets: Map<string, Unit>, platformOn: Set<number>,
  *   platformOff: Set<number>, crateOff: Set<number>, storms: Storm[], mounds: Set<number>, cannons: Cannon[],
@@ -773,6 +773,10 @@ const CANNON_EAT_MASS = 3;
 const CANNON_DROP_SCATTER = 0.2;
 /** cnnon_projectile_arrive (0.1 s on a released passenger): Eat's TargetValidator leaves it out meanwhile. */
 const CANNON_ARRIVE = 0.1;
+/** cnnon_a[taunt] (GeneralAbilities/Taunt): taunt level −1 — operators take it after every other enemy. */
+const CANNON_TAUNT = -1;
+/** cnnon_a[passive]: immune to STUNNED, COLD, FROZEN, SILENCED, LEVITATE and the 沉睡 combo. */
+const CANNON_IMMUNE = Object.freeze(['stun', 'cold', 'frozen', 'silence', 'levitate', 'sleep']);
 
 /**
  * 盐坨子炮 (`trap_196_cnnon`, 规程 m10 — docs/rules/sim.md 「규정 전장을 19×21 틀로」 장치): an enemy-side stage device off
@@ -785,9 +789,9 @@ const CANNON_ARRIVE = 0.1;
  * `talent@branch_id`'s branch route is not found in this mode's level data, and the client then keeps the route
  * (DurbusAbility._DoReleasePassengers; maintainer decision 2026-11-11) [추정·미조사: which level fills the scheduler's
  * branches and the map's extra routes in this mode — research note on 盐坨子炮].
- * [추정·엔진] the device is no unit here: no HP (30000 + the scene's 30000, DEF 3000, taunt −1, on an unbuildable tile
- * off the board) and nobody attacks it — an enemy-side unit that lives through the battle would hold the 「all enemies
- * down」 end.
+ * The device stands as an enemy-side unit operators can attack (spawnCannonUnit: HP 30000 + the scene's rune, DEF 3000,
+ * taunt −1); it is no enemy of the wave — no total, no kill, no leak, and it does not hold the 「all enemies down」 end
+ * (`mem.noHold`, Battle._checkEnd). How it breaks: cannonFatal.
  * @param {Battle} battle @param {DeviceState} st
  */
 function buildCannons(battle, st) {
@@ -803,14 +807,70 @@ function buildCannons(battle, st) {
     if (!lane.length) continue;   // a cannon of another field: its lane is not on this battle's
     const stats = d.raw?.stats ?? d.stats ?? {};
     // the level's runes (m10's scene: char_attribute_add ATK −300, char_skill_cd_mul scale 3 — 900 a shot, one every 18 s)
-    let atk = num(stats.atk, 0), every = CANNON_EVERY;
+    let atk = num(stats.atk, 0), hp = num(stats.maxHp, 1), every = CANNON_EVERY;
     for (const r of levelRunes(battle, CANNON_KEY)) {
-      if (r.key === 'char_attribute_add') atk += num(r.bb?.ATK, 0);
+      if (r.key === 'char_attribute_add') { atk += num(r.bb?.ATK, 0); hp += num(r.bb?.MAX_HP, 0); }
       else if (r.key === 'char_skill_cd_mul') every = Math.round(every * num(r.bb?.scale, 1));
     }
     // `far`: the farthest tile of its lane on this battle's grid, where every shell falls (fireCannon)
-    st.cannons.push({ alias: aliasOf(d), x: d.col, y: d.row, lane: new Set(lane), far: /** @type {number} */ (lane.at(-1)), atk: Math.max(0, atk), every: Math.max(1, every), sp: 0, pax: null, shot: false });
+    st.cannons.push({ alias: aliasOf(d), x: d.col, y: d.row, lane: new Set(lane), far: /** @type {number} */ (lane.at(-1)), atk: Math.max(0, atk), every: Math.max(1, every), sp: 0, pax: null, shot: false,
+      d, hp: Math.max(1, hp), unit: null, dying: false });
   }
+  // cnnon_t[death] (GeneralAbilities/Death): UNDEADABLE — a blow that would break it leaves it at 1 HP (cannonFatal)
+  if (st.cannons.length) battle.on('fatal', (c) => { const k = st.cannons.find((o) => o.unit === c.unit); if (k) cannonFatal(battle, k, c); }, { priority: 10 });
+}
+
+/**
+ * The cannon's unit: a token of the enemy side on its device tile (character_table trap_196_cnnon — 「可以受到我方攻击」
+ * with 「不容易受到我方单位的攻击」 = taunt −1). It never moves, blocks nobody and is not blocked; the round's enemy effects
+ * do not reach it (they work on an Enemy, this is a token — as the boss fields' devices, bosses.js spawnBrood). Not part
+ * of the wave: no total, no kill count, no leak, no hold on the battle's end. Stood up at the battle start (tickCannon).
+ * @param {Battle} battle @param {Cannon} k
+ */
+function spawnCannonUnit(battle, k) {
+  const st = k.d.raw?.stats ?? k.d.stats ?? {};
+  const pos = [k.y, k.x];
+  const u = battle.spawnEnemy(CANNON_KEY, {
+    def: { name: k.d.name || CANNON_KEY, rank: 'NORMAL', applyWay: 'NONE', notCountInTotal: true, staticBody: true, spine: CANNON_KEY, immune: CANNON_IMMUNE,
+      stats: { maxHp: k.hp, atk: k.atk, def: num(st.def, 0), res: num(st.res, 0), bat: num(st.bat, 1), aspd: num(st.aspd, 100), moveSpeed: 0, massLevel: num(st.massLevel, 0), motion: 'WALK', lpr: 0, tauntLevel: CANNON_TAUNT } },
+    pos, route: { motion: 'FLY', start: pos, end: pos, steps: [{ t: 'wait', s: 99999 }] }, tag: 'part', countInTotal: false });
+  if (!u) return null;
+  // its device tile lies one row outside the battle field: it stands there, not on the field's edge (Battle._clampPos)
+  u.mem.offField = true;
+  u.x = u.spawnX = k.x; u.y = u.spawnY = k.y;
+  u.mem.noLeak = true;   // never a leak at the time limit (Battle._timeout)
+  u.mem.noHold = true;   // nor an enemy the battle waits for (Battle._checkEnd)
+  battle.addBuff(u, { key: 'cnnon_a[passive]', persist: true, flags: { noMove: true, noDisplace: true, unblockable: true } });
+  return u;
+}
+
+/**
+ * cnnon_t[death] on a blow that would break the cannon (its `hp` 1: the HP stops at 1, and ON_TAKE_DAMAGE asks for
+ * exactly that — FilterByTargetHp reads the buff's `hp`; 공식 클라에서 확인 2026-12-05):
+ *   - Eat holds a passenger (one in a flying shell is still held): Eat stops looking, the cannon becomes untargetable
+ *     (cnnon_t[target_free]), is marked (cnnon_kill_mark) and casts once more at once (cnnon_s[enemy_canon_death] → the
+ *     same EnemyCannon00D; cnnon_death[stop_attack] ends its SP). The next of its shells to land lets its passenger go
+ *     and, the cannon being marked, breaks it (the shell's ON_REACHED_TARGET actions).
+ *   - no passenger: it breaks at once, by its own buff (InstantKill of the buff's owner) — nobody's kill.
+ * @param {Battle} battle @param {Cannon} k @param {{ prevented: boolean }} c the 'fatal' context
+ */
+function cannonFatal(battle, k, c) {
+  const u = /** @type {Unit} */ (k.unit);
+  c.prevented = true;
+  if (k.dying) return;
+  if (!k.pax || !k.pax.alive) { cannonBreak(battle, k); return; }
+  k.dying = true;
+  battle.addBuff(u, { key: 'cnnon_t[target_free]', persist: true, flags: { untargetable: true } });
+  fireCannon(battle, k);
+}
+
+/** The cannon breaks: its unit dies with no killer; the renderer's signal `dead`. @param {Battle} battle @param {Cannon} k */
+function cannonBreak(battle, k) {
+  const u = k.unit;
+  if (!u || !u.alive) return;
+  k.dying = true;
+  battle.fx('cannon', { x: k.x, y: k.y, dead: 1 });
+  battle.kill(u, null);
 }
 
 /**
@@ -826,8 +886,7 @@ function buildCannons(battle, st) {
  * @type {Readonly<Record<string, Readonly<{ where: string, reads: readonly string[], unread: Readonly<Record<string, string>> }>>>}
  */
 export const LEVEL_RUNES_READ = Object.freeze({
-  [`char_attribute_add@${CANNON_KEY}`]: Object.freeze({ where: 'devices.js buildCannons', reads: ['ATK'],
-    unread: { MAX_HP: 'the cannon is no unit: it has no HP and takes no hits (docs/rules/sim.md, 염괴포 [추정·엔진])' } }),
+  [`char_attribute_add@${CANNON_KEY}`]: Object.freeze({ where: 'devices.js buildCannons', reads: ['ATK', 'MAX_HP'], unread: {} }),
   [`char_skill_cd_mul@${CANNON_KEY}`]: Object.freeze({ where: 'devices.js buildCannons', reads: ['scale'], unread: {} }),
 });
 
@@ -855,7 +914,7 @@ function levelRunes(battle, key) {
  * @param {Battle} battle @param {Cannon} k @param {Unit} e
  */
 function cannonCanEat(battle, k, e) {
-  if (!e.alive || e.hidden || e.isFlying || e.isBoss || e.s.flags.untargetable) return false;
+  if (!e.alive || e.hidden || e.isFlying || e.isBoss || e.s.flags.untargetable || e.defId === CANNON_KEY) return false;   // (`_excludeOwner`; a token is no passenger)
   if (e.hitArea ? !bodyInRadius(e, k.x, k.y, CANNON_EAT_RADIUS) : hypot(e.x - k.x, e.y - k.y) > CANNON_EAT_RADIUS + colliderRadius(e) + 1e-9) return false;
   if ((e.mem.cannonArrive ?? -Infinity) > battle.time + 1e-9) return false;   // cnnon_projectile_arrive
   return (e.weight ?? 0) <= CANNON_EAT_MASS;
@@ -864,7 +923,11 @@ function cannonCanEat(battle, k, e) {
 /** A cannon of this battle, every tick (ensureTick): Eat looks for a passenger, the SP charges, a shot at 6 SP. @param {Battle} battle @param {Cannon} k @param {number} dt */
 function tickCannon(battle, k, dt) {
   if (!battle.started) return;
+  if (!k.unit) k.unit = spawnCannonUnit(battle, k);
+  if (k.unit && !k.unit.alive) return;   // broken
   if (k.pax && !k.pax.alive) { cannonCarry(battle, k, k.pax, 0); k.pax = null; k.shot = false; }
+  // marked for its end with nobody left to carry (the passenger died aboard): it breaks
+  if (k.dying) { if (!k.pax) cannonBreak(battle, k); return; }   // Eat looks no more, the SP stands (cnnon_death[stop_attack])
   if (!k.pax) {
     // Eat (DurbusAbility._SearchPassengers every tick, max_target 1): of the enemies its circle holds, the one of the
     // highest 仇恨 — `_Filter_HatredDes`, Enemy.get_hatred = taunt level × a large constant − the remaining route: the
@@ -911,15 +974,20 @@ function fireCannon(battle, k) {
   // (projectile_trap_cnnon_small_death) from the cannon to the tile, `t` s in the air; its landing is the 'explode' below
   battle.fx('cannon', { x: k.x, y: k.y, fire: 1, tx: c, ty: r, t: flight, pax: pax ? pax.id : null });
   battle.after(flight, () => {
+    // the cannon broke while this shell flew: it goes with it (cnnon_t[death] ON_OWNER_BEFORE_DEAD FinishManagedProjectiles
+    // stops its shells) [ASSUMED·engine: whether a shell stopped this way still bursts where it is was not followed — it
+    // can only be the empty last shell behind the one that carried the passenger]
+    if (k.unit && !k.unit.alive) return;
     // the shell's range x-4: the 3×3 around its point, any motion, 迷彩 ignored — physical, the device's ATK × 1
     const hit = battle.allies().filter((a) => a.alive && a.deployed && !a.hidden && a.kind !== 'device' && areaSelectable(null, a)
       && Math.abs(a.tileR - r) <= 1 && Math.abs(a.tileC - c) <= 1);
     // `hit`: the units it hits (the renderer plays the shell's `_effectsWhenHit` on them)
     battle.fx('explode', { x: c, y: r, r: 1.5, kind: 'cnnonShell', hit: hit.map((a) => a.id) });
     for (const a of hit) battle.dealDamage(null, a, { amount: k.atk, type: 'phys', sourceless: true, isSplash: true, tags: ['cnnonShell'] });
-    if (!pax) return;
-    if (k.pax === pax) { k.pax = null; k.shot = false; cannonCarry(battle, k, pax, 0); }
-    if (!pax.alive) return;
+    // the shell's ON_REACHED_TARGET actions: let the marked passenger go, then break a cannon marked cnnon_kill_mark
+    if (pax && k.pax === pax) { k.pax = null; k.shot = false; cannonCarry(battle, k, pax, 0); }
+    if (k.dying) cannonBreak(battle, k);
+    if (!pax || !pax.alive) return;
     // DurBusAbilityReleasePassenger on the shell's trace point ± `_randomOffsetBound`; the route stays its own
     pax.x = c + battle.rng.range(-CANNON_DROP_SCATTER, CANNON_DROP_SCATTER);
     pax.y = r + battle.rng.range(-CANNON_DROP_SCATTER, CANNON_DROP_SCATTER);
