@@ -116,6 +116,35 @@ describe('stage device tip in the browser', { skip: !ENABLED && 'set SP_E2E=1 (a
     await page.close();
   });
 
+  // 规程 m10's 盐坨子炮 (docs/rules/ui.md 「장치 탭 설명」 염괴포): the stage gives it no role and its tile lies one row above
+  // the own field — the tap on its tile must still reach the card, which counts down to the rest phase's next shot
+  // (SP_SHOT_DIR: the card's screenshots, desktop and a phone, for the look before a commit)
+  test('the engine canvas, 规程 m10: a tap on the 盐坨子炮 opens its card with its numbers and the countdown', async () => {
+    for (const view of [{ name: 'desktop', w: 1600, h: 900 }, { name: 'phone', w: 844, h: 390, touch: true }]) {
+      const { page, problems } = await open('/dev/game-mock.html?phase=PREP&season=act3autochess&stage=act3autochess_m10', { w: view.w, h: view.h, waitUntil: 'domcontentloaded' });
+      if (view.touch) { await page.setViewport({ width: view.w, height: view.h, isMobile: true, hasTouch: true }); await page.reload({ waitUntil: 'domcontentloaded' }); }
+      await page.waitForFunction(() => !!globalThis.__SP_VIEW__?.tileScreen, { timeout: 30000 });
+      await loadingScreenGone(page);
+      await sleep(1500);
+      const pt = await page.evaluate(() => { const t = globalThis.__SP_VIEW__.tileScreen(13, 6); return t && { x: t.x, y: t.y }; });
+      assert.ok(pt, `${view.name}: the cannon's tile has a screen position`);
+      // (with the shop open the prep camera puts that tile under the bond strip: the press is given to the canvas itself)
+      await page.evaluate(([x, y, touch]) => {
+        document.elementsFromPoint(x, y).find((el) => el.tagName === 'CANVAS').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 1, pointerType: touch ? 'touch' : 'mouse', clientX: x, clientY: y }));
+      }, [pt.x, pt.y, !!view.touch]);
+      await page.waitForSelector('.dpanel', { timeout: 5000 });
+      await sleep(300);
+      const text = await card(page);
+      assert.match(text, /盐坨子炮/, `${view.name}: ${text}`);
+      assert.match(text, /60,?000/, `${view.name}: HP under the level's rune — ${text}`);
+      assert.match(text, /900/, `${view.name}: ${text}`);
+      assert.match(text, /下次炮击\s*\d+s/, `${view.name}: the countdown to the rest phase's next shot — ${text}`);
+      if (process.env.SP_SHOT_DIR) await page.screenshot({ path: `${process.env.SP_SHOT_DIR}/cannon-card-${view.name}.png` });
+      assert.deepEqual(problems, [], view.name);
+      await page.close();
+    }
+  });
+
   // A battle: the crates are device UNITS that come in with 'spawn' events after the field meta (the mock's ?variant=devices
   // streams them like the sim). The tap finds the unit, the card draws its live HP, and it closes when the crate is destroyed.
   // (the plain card's `.dhp` "60 / 100", or the official-form card's HP box `.dart__hp b` "60/100" — DeviceDetailArt, GitHub #3)

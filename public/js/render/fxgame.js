@@ -9565,6 +9565,15 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       }
     },
     /**
+     * Seconds until the rest phase's 盐坨子炮 on tile (row, col) shoots next (stepCannons: its own clock); null when no
+     * such cannon is laid, it is a battle's (the sim fires it) or the layer draws no cannon effects (it never shoots).
+     * @param {number} row @param {number} col
+     */
+    cannonCountdown(row, col) {
+      const k = cannons.get(`${col},${row}`);
+      return k && k.rest && k.far && !k.dead && cannonOn() ? Math.max(0, k.next - clockS) : null;
+    },
+    /**
      * @param {{ c0: number, c1: number, dir: string }[] | null | undefined} storm
      * @param {{ r: number, c: number, z: number }[]} mounds
      */

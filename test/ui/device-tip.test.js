@@ -14,11 +14,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setLang, setMessages, registerLangs } from '../../shared/i18n.js';
+import { setLang, setMessages, registerLangs, t } from '../../shared/i18n.js';
+import { getData } from '../../server/data.js';
 import { makeBattle } from '../helpers/battleHarness.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { resolveDetail } = await import('../../public/js/ui/detailPanel.js');
+const { deviceCountdown } = await import('../../public/js/ui/detailArt.js');
 const { deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry, effectiveStage, closesOnFieldPress } = await import('../../public/js/ui/gameLogic.js');
 
 const stages = JSON.parse(readFileSync(path.join(ROOT, 'data', 'stages.json'), 'utf8'));
@@ -330,4 +332,73 @@ test('the Korean data overlay carries the device names and skill texts the card 
   const ko = JSON.parse(readFileSync(path.join(ROOT, 'data', 'i18n', 'ko.json'), 'utf8'));
   const text = JSON.stringify(ko);
   for (const w of ['차단 공사', '사격대', '오리지늄 기류 발생 장치', '적의 진격로 변경', '위에 고지대 오퍼레이터 배치 가능']) assert.ok(text.includes(w), w);
+});
+
+// ---- 规程 m10's 盐坨子炮 (docs/rules/ui.md 「장치 탭 설명」 염괴포) -------------------------------------------------------
+// The official game opens the device panel on a tap on the cannon: its name, its text, attack, HP and defence, and a
+// countdown to its next shot. The stage data gives it no role (the sim runs it by its key), a battle stands it up as an
+// enemy-side unit one row outside the field, and the rest phase has no unit at all.
+const ACT3 = getData({ log: { warn() {}, error() {}, info() {} }, season: 'act3autochess' });
+const M10 = 'act3autochess_m10';
+
+test('盐坨子炮: the card says the numbers the sim fights with — the level\'s runes on its table stats — in zh / en / ko', () => {
+  const st = ACT3.stages[M10];
+  const tip = deviceInfo(st, 13, 6);
+  assert.equal(tip.key, 'cannon');
+  assert.equal(tip.name, '盐坨子炮');
+  assert.deepEqual(tip.stats, [{ k: '生命上限', v: 60000 }, { k: '攻击', v: 900 }, { k: '防御', v: 3000 }], 'table 30000 / 1200 under char_attribute_add, DEF as the table');
+  assert.equal(tip.skill.name, '吃盐坨子吧！');
+  assert.deepEqual(tip.lines, ['不容易受到我方单位的攻击', '每 18 秒向前方开炮一次，炮弹落在射程内最远的一格'], 'sktok_cnnon 6 s × char_skill_cd_mul 3');
+  assert.deepEqual(tip.facts, []);
+  // all four of the stage answer, and the tile beside one does not
+  for (const [r, c] of [[13, 6], [13, 14], [6, 6], [6, 14]]) assert.equal(deviceInfo(st, r, c)?.key, 'cannon', `${r},${c}`);
+  assert.equal(deviceInfo(st, 13, 7), null);
+  assert.deepEqual(resolveDetail({ kind: 'device', device: tip }, new Map()), { type: 'device', device: tip });
+  LANGS();
+  for (const [lang, line, next] of [['en', 'Fires ahead once every 18 seconds; the shell lands on the farthest tile in its range', 'Next shot'],
+    ['ko', '18초마다 전방으로 한 번 포격하며, 포탄은 사거리 안 가장 먼 칸에 떨어집니다', '다음 포격']]) {
+    setLang(lang);
+    assert.equal(deviceInfo(st, 13, 6).lines[1], line, lang);
+    assert.equal(t('下次炮击'), next, lang);
+  }
+});
+
+test('盐坨子炮 in a battle: found by its enemy-side UNIT (live HP), its charge counts up to the shot, and a broken one is gone', () => {
+  const st = ACT3.stages[M10];
+  const h = makeBattle({ stageId: M10, defs: { stages: { [M10]: st } }, autoFinish: false, timeLimit: 60 });
+  assert.equal(deviceTipAt(st, 13, 6, screenView(h)).unitId, undefined, 'before the battle stands it up: the stage entry answers');
+  h.step(1);
+  const v = screenView(h);
+  const u = h.battle.enemies.find((e) => e.defId === 'trap_196_cnnon' && e.x === 6 && e.y === 13);
+  assert.ok(u && v.units.some((x) => x.id === u.id), 'noteDeviceUnits keeps the cannon\'s unit, though its kind is no device');
+  const tip = deviceTipAt(st, 13, 6, v);
+  assert.equal(tip.key, 'cannon');
+  assert.equal(tip.unitId, u.id, 'the unit rides along: live HP and the countdown are read through it');
+  assert.equal(v.snap.get(u.id)[4], 60000);
+  // the boss field's cannons are not this battle's: no unit, the stage entry answers (no live numbers)
+  assert.equal(deviceTipAt(st, 6, 6, v).key, 'cannon');
+  assert.equal(deviceTipAt(st, 6, 6, v).unitId, undefined);
+  // the charge the card counts down from (Battle.cannonCharge): `sp` of `every` seconds, back to 0 with the shot
+  assert.equal(h.battle.cannonCharge(u.id).every, 18);
+  const sp0 = h.battle.cannonCharge(u.id).sp;
+  h.run(10);
+  assert.ok(Math.abs(h.battle.cannonCharge(u.id).sp - sp0 - 10) < 0.2, 'one SP a second');
+  h.run(8);
+  assert.ok(h.battle.cannonCharge(u.id).sp < 1, 'it fired at 18: the charge starts over');
+  assert.equal(h.battle.cannonCharge(-1), null);
+  assert.equal(h.battle.cannonCharge(h.battle.enemies.find((e) => e !== u)?.id ?? 0), null, 'another unit is no cannon');
+  // broken: no charge, and the tap falls through to the tile
+  u.hp = 1;
+  h.battle.dealDamage(null, u, { amount: 10, type: 'true' });
+  h.step(1);
+  assert.equal(u.alive, false);
+  assert.equal(h.battle.cannonCharge(u.id), null);
+  assert.equal(deviceTipAt(st, 13, 6, screenView(h)), null);
+});
+
+test('the card\'s countdown is the live entry\'s whole seconds left, and absent without one', () => {
+  assert.equal(deviceCountdown({ src: 'battle', countdown: 17.2 }), 18);
+  assert.equal(deviceCountdown({ src: 'device', countdown: 0 }), 0);
+  assert.equal(deviceCountdown({ src: 'device', countdown: -0.3 }), 0);
+  for (const live of [null, undefined, {}, { countdown: null }, { countdown: NaN }, { countdown: '3' }, 5]) assert.equal(deviceCountdown(live), null);
 });

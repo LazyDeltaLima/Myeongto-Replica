@@ -10,6 +10,7 @@
 /** @import { Bag } from './shared.js' */
 import { isObj } from './shared.js';
 import { t, N_ } from '../../../../shared/i18n.js';
+import { CANNON_KEY, cannonStats } from '../../../../shared/stage-cannon.js';
 
 // ---- special terrain tips (GitHub issue #184: 特殊地形的单击信息提示) ----------------------------------------
 
@@ -17,8 +18,8 @@ import { t, N_ } from '../../../../shared/i18n.js';
  * The shown field's stage, the keys the tips read (data/stages.json).
  * @typedef {{ rows?: string[], tiles?: Record<string, any>, special?: Bag, devices?: Bag[], [key: string]: any }} TipStage
  * @typedef {{ name: string, tag: string, lines: (st: Bag | null | undefined) => Array<string | null> }} TerrainTip
- * @typedef {{ lines: (st: Bag | null | undefined, d: Bag) => Array<string | null>, facts: (st?: Bag | null, d?: Bag) => string[],
- *   stats?: (st: Bag | null | undefined, d: Bag) => Array<{ k: string, v: string | number }>, range?: boolean }} DeviceTip
+ * @typedef {{ lines: (st: Bag | null | undefined, d: Bag, stage: TipStage) => Array<string | null>, facts: (st?: Bag | null, d?: Bag) => string[],
+ *   stats?: (st: Bag | null | undefined, d: Bag, stage: TipStage) => Array<{ k: string, v: string | number }>, range?: boolean }} DeviceTip
  */
 
 /**
@@ -143,7 +144,13 @@ export function terrainInfo(stage, row, col) {
 // ---- stage device tips (GitHub #228, PR #229 by @rickylxw: the stage DEVICES, not only the tiles) ---------------------
 
 /** The device roles a tap explains; the rest is invisible (盟约寒风, the 沼泽 / 涨潮 controllers) or not fielded this season. */
-const DEVICE_TIP_ROLES = Object.freeze(['crate', 'turret', 'platform', 'blower']);
+const DEVICE_TIP_ROLES = Object.freeze(['crate', 'turret', 'platform', 'blower', 'cannon']);
+/** Devices the stage data gives no role (the sim runs them by their key): the tip they take. 规程 m10's 盐坨子炮. */
+const DEVICE_KEY_TIPS = /** @type {Readonly<Record<string, string>>} */ (Object.freeze({ [CANNON_KEY]: 'cannon' }));
+/** The DEVICE_TIPS key of stage device `d`: its role, else its key's. @param {Bag} d @returns {string} */
+const tipKey = (d) => (typeof d.role === 'string' && d.role ? d.role : DEVICE_KEY_TIPS[d.key] || '');
+/** A battle's unit that is a stage device a tap explains: a device unit, or the enemy-side unit of a 盐坨子炮. @param {unknown} u */
+const isDeviceUnit = (u) => isObj(u) && (u.kind === 'device' || u.defId === CANNON_KEY);
 /** Roles the battle spawns as device UNITS (Battle._spawnStageDevices, devices.js spawnTurret): in a battle a tap finds them by unit. */
 const DEVICE_UNIT_ROLES = Object.freeze(['crate', 'turret']);
 const TIP_TAG = N_('场地装置');
@@ -231,6 +238,23 @@ const DEVICE_TIPS = Object.freeze({
     },
     facts: () => [t(BUILDABILITY.NONE)],
   },
+  // 规程 m10's 盐坨子炮 (docs/rules/ui.md 「장치 탭 설명」 염괴포): the official panel shows its name, its text, attack, HP and
+  // defence — the numbers under the level's runes, the ones the sim fights with (shared/stage-cannon.js cannonStats) —
+  // and the time to its next shot (the card's `countdown`, read live by the screen)
+  cannon: {
+    lines: (st, d, stage) => [
+      typeof d.desc === 'string' && d.desc ? d.desc : null,
+      t('每 {sec} 秒向前方开炮一次，炮弹落在射程内最远的一格', { sec: cannonStats(d.stats, stage.runes).every }),
+    ],
+    stats: (st, d, stage) => {
+      const { atk, hp } = cannonStats(d.stats, stage.runes);
+      /** @type {Array<{ k: string, v: string | number }>} */
+      const out = [{ k: t('生命上限'), v: hp }, { k: t('攻击'), v: atk }];
+      if (param(d.stats?.def, 0)) out.push({ k: t('防御'), v: param(d.stats?.def, 0) });
+      return out;
+    },
+    facts: () => [],
+  },
 });
 /** @param {number} v */
 const round2 = (v) => Math.round(v * 100) / 100;
@@ -238,16 +262,17 @@ const round2 = (v) => Math.round(v * 100) / 100;
 /** A stage device entry is drawn: `active` when it carries it, else not `hidden` (render/tiles.js _stageDevices, board3d/layout.js stageDevices). */
 const deviceDrawn = (/** @type {Bag} */ d) => (typeof d.active === 'boolean' ? d.active : !d.hidden);
 
-/** The card of stage device `d` standing at (row, col) — `tip` is DEVICE_TIPS[d.role]. @param {TipStage} stage @param {Bag} d @param {number} row @param {number} col */
+/** The card of stage device `d` standing at (row, col) — `tip` is DEVICE_TIPS[tipKey(d)]. @param {TipStage} stage @param {Bag} d @param {number} row @param {number} col */
 function deviceCard(stage, d, row, col) {
-  const tip = DEVICE_TIPS[d.role];
-  const lines = /** @type {string[]} */ (tip.lines(stage.special, d).filter((s) => typeof s === 'string' && s));
-  const stats = typeof tip.stats === 'function' ? tip.stats(stage.special, d) : null;
-  const name = typeof d.name === 'string' && d.name ? d.name : String(d.role);
+  const key = tipKey(d);
+  const tip = DEVICE_TIPS[key];
+  const lines = /** @type {string[]} */ (tip.lines(stage.special, d, stage).filter((s) => typeof s === 'string' && s));
+  const stats = typeof tip.stats === 'function' ? tip.stats(stage.special, d, stage) : null;
+  const name = typeof d.name === 'string' && d.name ? d.name : key;
   const skill = deviceSkill(d);
   const range = tip.range && Array.isArray(d.rangeGrid) && d.rangeGrid.length ? d.rangeGrid : null;
   return {
-    key: d.role, name, tag: t(TIP_TAG), row, col, lines, facts: tip.facts(stage.special, d).filter(Boolean),
+    key, name, tag: t(TIP_TAG), row, col, lines, facts: tip.facts(stage.special, d).filter(Boolean),
     ...(stats && stats.length ? { stats } : {}),
     ...(skill ? { skill } : {}),
     ...(range ? { range } : {}),
@@ -289,7 +314,7 @@ export function deviceInfo(stage, row, col, { roles = DEVICE_TIP_ROLES } = {}) {
   if (!list || !Number.isInteger(row) || !Number.isInteger(col)) return null;
   for (const d of list) {
     if (!isObj(d) || !Array.isArray(d.pos) || d.pos[0] !== row || d.pos[1] !== col) continue;
-    if (!roles.includes(d.role) || !DEVICE_TIPS[d.role] || !deviceDrawn(d)) continue;
+    if (!roles.includes(tipKey(d)) || !DEVICE_TIPS[tipKey(d)] || !deviceDrawn(d)) continue;
     return deviceCard(/** @type {TipStage} */ (stage), d, row, col);
   }
   return null;
@@ -300,7 +325,9 @@ export function deviceInfo(stage, row, col, { roles = DEVICE_TIP_ROLES } = {}) {
  * turrets are device UNITS there (kind 'device', one per drawn stage device, `defId` = the device key), so they are
  * found by the unit standing on the tile — a turret outside the battle's rect stands on another tile than its stage `pos`
  * (devices.js deviceTile) — and what the card says comes from the stage entry of that key. The platforms and blowers are no
- * units: they answer by their stage `pos`, as in the prep.
+ * units: they answer by their stage `pos`, as in the prep. A 盐坨子炮 this battle runs is an enemy-side unit on its device
+ * tile (content/devices.js spawnCannonUnit) and is found like a crate; one of another field has no unit and answers by
+ * its stage `pos`.
  * A destroyed device (HP gone, or no longer in the snapshots once its DIE animation is over) is not there any more: the
  * tap belongs to the tile under the wreck (null here, so it falls through to `terrainInfo`). Before the first snapshot of the
  * battle has arrived (`snap` empty) a unit counts as standing.
@@ -313,14 +340,14 @@ export function deviceInfo(stage, row, col, { roles = DEVICE_TIP_ROLES } = {}) {
  */
 export function deviceTipAt(stage, row, col, { units = null, snap = null } = {}) {
   if (!Number.isInteger(row) || !Number.isInteger(col)) return null;
-  const u = (Array.isArray(units) ? units : []).find((x) => isObj(x) && x.kind === 'device' && Math.round(Number(x.x)) === col && Math.round(Number(x.y)) === row);
+  const u = (Array.isArray(units) ? units : []).find((x) => isDeviceUnit(x) && Math.round(Number(x.x)) === col && Math.round(Number(x.y)) === row);
   if (!u) return deviceInfo(stage, row, col, { roles: DEVICE_TIP_ROLES.filter((r) => !DEVICE_UNIT_ROLES.includes(r)) });
   if (snap && snap.size > 0) {
     const tuple = snap.get(u.id);
     if (!Array.isArray(tuple) || !(tuple[3] > 0)) return null;
   }
   const list = Array.isArray(stage?.devices) ? stage.devices : [];
-  const same = list.filter((d) => isObj(d) && d.key === u.defId && DEVICE_UNIT_ROLES.includes(d.role));
+  const same = list.filter((d) => isObj(d) && d.key === u.defId && (DEVICE_UNIT_ROLES.includes(d.role) || !!DEVICE_KEY_TIPS[d.key]));
   const d = same.find((x) => Array.isArray(x.pos) && x.pos[0] === row && x.pos[1] === col) || same[0];
   return d ? { ...deviceCard(/** @type {TipStage} */ (stage), d, row, col), unitId: u.id } : null;
 }
@@ -329,13 +356,13 @@ export function deviceTipAt(stage, row, col, { units = null, snap = null } = {})
  * Fold the device units a battle shows into `map` (UnitInfo by unit id): the field meta's `units` (what stands when the field
  * is entered) and the 'spawn' event tuples `['spawn', UnitInfo]` after it — the stage crates and the “双眼皮” turrets come
  * into being with the battle's first step (`battleStart`), after the meta of a battle shown from its beginning was taken.
- * Only kind 'device' is kept; `deviceTipAt` reads the map's values.
+ * Only kind 'device' and the 盐坨子炮's unit are kept; `deviceTipAt` reads the map's values.
  * @param {Map<number, any>} map
  * @param {{ units?: any[]|null, events?: any[]|null }} [from]
  */
 export function noteDeviceUnits(map, { units = null, events = null } = {}) {
-  for (const u of Array.isArray(units) ? units : []) if (isObj(u) && u.kind === 'device' && u.id != null) map.set(u.id, u);
-  for (const e of Array.isArray(events) ? events : []) if (Array.isArray(e) && e[0] === 'spawn' && isObj(e[1]) && e[1].kind === 'device' && e[1].id != null) map.set(e[1].id, e[1]);
+  for (const u of Array.isArray(units) ? units : []) if (isDeviceUnit(u) && u.id != null) map.set(u.id, u);
+  for (const e of Array.isArray(events) ? events : []) if (Array.isArray(e) && e[0] === 'spawn' && isDeviceUnit(e[1]) && e[1].id != null) map.set(e[1].id, e[1]);
   return map;
 }
 

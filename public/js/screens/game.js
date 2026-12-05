@@ -1711,6 +1711,23 @@ function MatchScreen() {
     }
     // a battle unit's card, or an own board piece's card left open into the battle (its unit found by uid)
     const id = resolved?.unitId;
+    // a 盐坨子炮's card counts down to its next shot (`countdown`, seconds): in the battle this browser runs the sim's own
+    // charge beside its unit's live stats; with no unit (the rest phase, a scouted board) the view's cannon, which
+    // shoots on its own clock there
+    const cannon = resolved?.type === 'device' && resolved.device?.key === 'cannon' ? resolved.device : null;
+    if (cannon && id == null) {
+      return () => {
+        const s = view ? view.cannonCountdown(cannon.row, cannon.col) : null;
+        return typeof s === 'number' ? { src: 'device', countdown: s } : null;
+      };
+    }
+    if (cannon && cc && battleRunner && field?.local && !showPrep) {
+      const fid = field.fieldId;
+      return () => {
+        const e = /** @type {NonNullable<typeof battleRunner>} */ (battleRunner).unitStats(id, fid);
+        return e ? { ...e, src: 'battle', countdown: /** @type {NonNullable<typeof battleRunner>} */ (battleRunner).cannonCountdown(id, fid) } : null;
+      };
+    }
     const pieceUid = id == null && Number.isInteger(resolved?.piece?.uid) ? /** @type {NonNullable<typeof resolved>} */ (resolved).piece.uid : null;
     if ((id == null && pieceUid == null) || !cc || !battleRunner || !field?.local || showPrep) return null;
     const fid = field.fieldId;

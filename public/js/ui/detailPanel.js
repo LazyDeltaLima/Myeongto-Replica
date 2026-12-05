@@ -46,7 +46,7 @@ import { SKILL_SUMMON_START_DEPLOY } from '../../../shared/constants.js';
 import { moduleBadge, fullTraitText } from './loadoutModel.js';
 import { t, tc, N_ } from '../../../shared/i18n.js';
 import { audio } from '../audio.js';
-import { ChessDetailArt, DeviceDetailArt, EnemyDetailArt, ItemDetailArt, TokenDetailArt } from './detailArt.js'; // local patch: the official card look (css/hud-art.css)
+import { ChessDetailArt, DeviceDetailArt, EnemyDetailArt, ItemDetailArt, TokenDetailArt, deviceCountdown } from './detailArt.js'; // local patch: the official card look (css/hud-art.css)
 import { hudArt } from './hudArt.js'; // local patch
 import { skinArt, skinPic, cardWorn } from './skins.js';
 import { settingsStore } from './settings.js';
@@ -779,6 +779,7 @@ function DeviceDetail({ device, snapHp = null, live = null }) {
   const stats = Array.isArray(device.stats) && device.stats.length ? device.stats : null;
   const range = Array.isArray(device.range) && device.range.length ? device.range : null;
   const sk = device.skill && typeof device.skill === 'object' && device.skill.text ? device.skill : null;
+  const next = deviceCountdown(live);   // a 盐坨子炮: the seconds to its next shot
   return html`
     <div class="dhead" data-device=${device.key || ''}>
       <div class="dhead__icon"><${Icon} name="info" /></div>
@@ -788,8 +789,8 @@ function DeviceDetail({ device, snapHp = null, live = null }) {
         ${hp ? html`<div class="dhp"><i style=${`width:${Math.max(0, Math.min(100, (hp.hp / Math.max(1, hp.max)) * 100))}%`}></i><span class="num">${fmtNum(hp.hp)} / ${fmtNum(hp.max)}</span></div>` : null}
       </div>
     </div>
-    ${stats || range ? html`<div class="dstats-wrap">
-      ${stats ? html`<div class="dstats">${stats.map((x) => html`<${Stat} key=${x.k} k=${x.k} v=${x.v} />`)}</div>` : null}
+    ${stats || range || next != null ? html`<div class="dstats-wrap">
+      ${stats || next != null ? html`<div class="dstats">${(stats || []).map((x) => html`<${Stat} key=${x.k} k=${x.k} v=${x.v} />`)}${next != null ? html`<${Stat} key="next" k=${t('下次炮击')} v=${`${next}s`} />` : null}</div>` : null}
       ${range ? html`<div class="drange"><span class="dstat__k">${t('攻击范围')}</span><${RangeGrid} grid=${range} /></div>` : null}
     </div>` : null}
     ${sk ? html`<${Section} title=${t('技能')} micro="SKILL" class="dsec--skill">

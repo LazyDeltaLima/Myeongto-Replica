@@ -246,6 +246,17 @@ export function ChessDetailArt(props) {
 }
 
 /**
+ * The whole seconds until a device's next shot, from its card's live entry (`countdown`: the game screen's, for a
+ * 盐坨子炮 — the sim's charge in a battle, the view's own cannon in the rest phase); null when the entry carries none.
+ * @param {unknown} live
+ * @returns {number | null}
+ */
+export function deviceCountdown(live) {
+  const s = live && typeof live === 'object' ? /** @type {{ countdown?: unknown }} */ (live).countdown : null;
+  return typeof s === 'number' && Number.isFinite(s) ? Math.max(0, Math.ceil(s)) : null;
+}
+
+/**
  * A stage device's card (阻隔工事 / “双眼皮” / 射击台 / 源石流发生装置 — detailPanel DeviceDetail's data, gameLogic deviceInfo /
  * deviceTipAt) in the operator card's official form, while the HUD has its official look: in the client a device is a
  * trap (`Trap : Token : Character`), and a press on it goes the operator's way — AutoChessHighlightState._OnTileClicked →
@@ -253,7 +264,8 @@ export function ChessDetailArt(props) {
  * plugin hooks for every character alike (GitHub #3, maintainer decision 2026-10-14; docs/rules/ui.md). So the same
  * layout and the same press pass-through as ChessDetailArt: the name, the stat list and the 攻击范围 tile (the turret's),
  * the HP bar (a battle's live HP, a prep card shows the record's 生命上限), and the tabs 技能 (the device's own skill text)
- * / 装置机制 (our mechanism lines and what the tile allows). No art (a trap has no 立绘 — [ASSUMED] the client's panel
+ * / 装置机制 (our mechanism lines and what the tile allows); a 盐坨子炮's stat list ends with the seconds to its next shot
+ * (deviceCountdown — the official panel counts it down at its upper right). No art (a trap has no 立绘 — [ASSUMED] the client's panel
  * then shows none); the class box is a TRAP's (ClassBox; an info glyph without the local-client sprite).
  * @param {{ device: { key?: string, name?: string, tag?: string, lines?: string[], facts?: string[],
  *   stats?: { k: string, v: string | number }[], skill?: { name?: string, text?: string }, range?: number[][] } | null,
@@ -268,6 +280,7 @@ export function DeviceDetailArt({ device, snapHp = null, live = null }) {
   const maxRow = stats.find((x) => x && x.k === t('生命上限'));
   const hp = battle || snapHp || (maxRow && Number.isFinite(Number(maxRow.v)) ? { hp: Number(maxRow.v), max: Number(maxRow.v) } : null);
   const pct = hp && hp.max > 0 ? Math.max(0, Math.min(100, (hp.hp / hp.max) * 100)) : 100;
+  const next = deviceCountdown(live);
   const tabs = /** @type {ArtTab[]} */ ([
     sk ? { id: 'skill', label: N_('技能'), nodes: [
       sk.name ? html`<p key="n" class="dtext"><b>${sk.name}</b></p>` : null,
@@ -289,8 +302,8 @@ export function DeviceDetailArt({ device, snapHp = null, live = null }) {
         <h3 class="dart__name">${device?.name || ''}</h3>
         <div class="dart__tier"><span class="dtag-kind">${device?.tag || ''}</span></div>
       </div>
-      ${stats.length || range ? html`<div class="dart__mid">
-        ${stats.length ? html`<div class="dart__stats">${stats.map((x) => html`<${Line} key=${x.k} k=${x.k} v=${x.v} />`)}</div>` : null}
+      ${stats.length || range || next != null ? html`<div class="dart__mid">
+        ${stats.length || next != null ? html`<div class="dart__stats">${stats.map((x) => html`<${Line} key=${x.k} k=${x.k} v=${x.v} />`)}${next != null ? html`<${Line} key="next" k=${t('下次炮击')} v=${`${next}s`} />` : null}</div>` : null}
         ${range ? html`<div class="dart__tiles"><div class="dart__tile dart__range"><${RangeGrid} grid=${range} /><span>${t('攻击范围')}</span></div></div>` : null}
       </div>` : null}
       ${hp ? html`<div class="dart__hp"><i style=${`width:${pct}%`}></i><span><em>${t('生命')}</em><b class="num">${fmtNum(hp.hp)}/${fmtNum(hp.max)}</b></span></div>` : null}

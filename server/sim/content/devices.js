@@ -942,6 +942,17 @@ function cannonCarry(battle, k, e, on) {
   battle.fx('cannon', { x: k.x, y: k.y, carry: on, pax: e.id });
 }
 
+/**
+ * The charge of the 盐坨子炮 whose unit is `unitId`, for the screen's card (its countdown to the next shot): `sp` of
+ * `every` seconds; null for another unit, or a cannon that shoots no more (broken, or marked for its end).
+ * @param {Battle} battle @param {number} unitId
+ * @returns {{ sp: number, every: number } | null}
+ */
+export function cannonCharge(battle, unitId) {
+  const k = STATE.get(battle)?.cannons.find((o) => o.unit && o.unit.id === unitId);
+  return k && k.unit?.alive && !k.dying ? { sp: k.sp, every: k.every } : null;
+}
+
 /** @param {Battle} battle @param {Cannon} k */
 function fireCannon(battle, k) {
   // EnemyCannon00D is a ProjectileToTileAbility whose TileSelector (`_filterType` 12 DIST_DES_IN_FRONT_LINE, range 4-1)

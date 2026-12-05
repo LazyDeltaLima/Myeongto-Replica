@@ -157,7 +157,7 @@ import { layoutPen, penSignature } from './pen.js';
 import { IDENTITY, bossPrepField, tilesToDisp, leaderStand } from './prepfield.js';
 import { pickOnTile, pickBattle, hitTiles } from './pick.js';
 import { promotionsOf, newElitesOf, remadeOf, placementSoundsOf, dummyTypeOf } from './promote.js';
-import { createFxLayer, stageTileFx, stageCannons } from './fxgame.js'; // local patch: official battle effects
+import { createFxLayer, stageTileFx, stageCannons, CANNON_KEY } from './fxgame.js'; // local patch: official battle effects
 import { syncStatusFx, statusSource } from './fxstatus.js'; // local patch: official status effects
 import { ensurePixi } from './app/pixi.js';
 import { uploadCheck } from './app/gl-check.js';
@@ -255,6 +255,7 @@ import { createRouteCursors, createBattleCursors } from './fxroute.js'; // the b
  *   pickAt(clientX: number, clientY: number): { piece: { uid: number, kind?: string, area: string } | null,
  *     tile: { row: number, col: number } | null } | null,
  *   stripesUnder(): boolean, prepField(): { kind: string, side: string, mirror: boolean },
+ *   cannonCountdown(row: number, col: number): number | null,
  *   holdPiece(uid: number, tile: { row: number, col: number } | null | undefined): boolean,
  *   setPieceDir(uid: unknown, dir: unknown): boolean,
  *   setSettings(s: { damageNumbers?: unknown, eliteBadge?: unknown, otherSkins?: unknown, frameLimit?: unknown,
@@ -1872,7 +1873,8 @@ export async function createFieldView(host, options = {}) {
   function battleUnitAt(x, y) {
     const units = [];
     for (const v of views.values()) {
-      if (!v.info || v.info.kind === 'device') continue;
+      // (a 盐坨子炮's unit is a stage device too: the tap goes to its tile, the screen opens the device's card)
+      if (!v.info || v.info.kind === 'device' || v.info.defId === CANNON_KEY) continue;
       const enemy = v.info.side !== 'ally';
       // a huge boss: its hit area (data/enemies.json `hitArea`, the sim's hit rectangle) is pickable too
       const u = pickUnitOf(v, enemy, enemy ? data.enemy(v.info.defId)?.hitArea ?? null : null);
@@ -3161,6 +3163,8 @@ export async function createFieldView(host, options = {}) {
      * board): the direction wheel then needs no striped overlay of its own (it would cover the units).
      */
     stripesUnder() { return !destroyed && (!board3d || !!board3d.overlay); }, // local patch: the 3D board's own range overlay
+    /** Seconds until the rest phase's 盐坨子炮 on stage tile (row, col) shoots next, or null (fxgame.js cannonCountdown). @param {number} row @param {number} col */
+    cannonCountdown(row, col) { return destroyed ? null : fxGame.cannonCountdown(row, col); },
     /** Where the prep pieces are shown: { kind: 'board'|'bossPrep', side: 'L'|'R', mirror } (render/prepfield.js). */
     prepField() { return { kind: prepXf.kind, side: prepXf.side, mirror: prepXf.mirror }; },
     holdPiece(uid, tile) {

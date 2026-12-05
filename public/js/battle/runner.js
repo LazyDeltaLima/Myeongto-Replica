@@ -98,7 +98,7 @@ import { data as appData } from '../data.js';
  *   step: () => void, drainEvents: () => EvTuple[] | undefined, forceEnd: (reason: string) => void,
  *   snapshot: () => Bag, result: () => Bag, fieldMeta: () => Bag,
  *   getPlayer?: (id: string) => Bag | null, tempLayerGainsOf?: (id: string) => Record<string, number>,
- *   unitById?: (id: number) => Bag | null }} SimBattle
+ *   unitById?: (id: number) => Bag | null, cannonCharge?: (unitId: number) => { sp: number, every: number } | null }} SimBattle
  */
 /**
  * The sim's /spec.js module, the functions the runner calls.
@@ -1021,6 +1021,18 @@ export function createBattleRunner(deps) {
       try { u = typeof e.battle.unitById === 'function' ? e.battle.unitById(unitId) : null; } catch { u = null; }
       if (!u) return null;
       try { return unitStatsEntry(u, u._s || null); } catch { return null; }
+    },
+    /**
+     * Seconds until the 盐坨子炮 whose unit is `unitId` shoots next, in the battle on screen (the sim's own charge:
+     * Battle.cannonCharge); null when it is no such cannon, it shoots no more, or `fieldId` names another field.
+     * @param {number} unitId @param {string|null} [fieldId]
+     */
+    cannonCountdown(unitId, fieldId = null) {
+      const e = cur;
+      if (!e || !Number.isInteger(unitId) || (fieldId != null && e.fieldId !== fieldId)) return null;
+      let c = null;
+      try { c = typeof e.battle.cannonCharge === 'function' ? e.battle.cannonCharge(unitId) : null; } catch { c = null; }
+      return c ? Math.max(0, c.every - c.sp) : null;
     },
     /**
      * The unit id of the board piece `uid` owned by `ownerId` in the battle on screen (an own operator's card opened in

@@ -50,7 +50,8 @@ const METHODS = /** @type {const} */ (['setStage', 'setCamera', 'setPrep', 'ente
 // stripes range previews under the units itself), isReady (false while the engine's first frame is still held back
 // behind the loading screen, its 'ready' event ends it) — render/app.js; the DOM fallback lacks them (→ null); pickAt (the
 // piece / tile under a client point: ui/bandSkill.js's drag), park (a view made ahead: prewarmField)
-const OPTIONAL = /** @type {const} */ (['pieceScreenRect', 'setSettings', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'isReady', 'pickAt', 'park']);
+// cannonCountdown (seconds to the next shot of a rest-phase 盐坨子炮: the device card's countdown)
+const OPTIONAL = /** @type {const} */ (['pieceScreenRect', 'setSettings', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'isReady', 'pickAt', 'park', 'cannonCountdown']);
 
 /**
  * Camera padding (px) that keeps the field clear of the DOM HUD (top bar + bond strip, team panel, shop bar /

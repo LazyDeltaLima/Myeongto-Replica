@@ -14,7 +14,7 @@ import { EVENT_BUFFER_CAP } from '../constants.js';
 import { elementView } from '../damage.js';
 import { unitInfo, snapshotUnits } from '../snapshot.js';
 import { hudLists } from '../local-hud.js'; // local patch
-import { stormView } from '../content/devices.js'; // 战场#06's 沙尘暴 for the client (fieldMeta)
+import { stormView, cannonCharge } from '../content/devices.js'; // 战场#06's 沙尘暴 for the client (fieldMeta); a 盐坨子炮's charge
 import { sandView } from '../content/bonds/nation/sargon.js'; // 规程 萨尔贡 6's 流沙 tiles for the client (fieldMeta)
 import { tileBindView } from '../content/enemies/leaders.js'; // “邪魔的利刃”'s 【国度】 tiles for the client (fieldMeta)
 
@@ -136,6 +136,13 @@ export class BattleEvents {
     Object.assign(snap, hudLists(this.units)); // local patch: official bullet bar / boss SP (local-hud.js `ammo`, `bsp`)
     return snap;
   }
+
+  /**
+   * The charge of the 盐坨子炮 whose unit is `unitId` ({ sp, every } seconds; null: no such cannon, or it shoots no more) —
+   * the detail card's countdown to its next shot (content/devices.js cannonCharge). Read only.
+   * @this {Battle} @param {number} unitId
+   */
+  cannonCharge(unitId) { return cannonCharge(this, unitId); }
 
   /**
    * Field meta for m.field: { fieldId, kind, rect, stageId, units: UnitInfo[], storm?, wide? } — the units on the field,
