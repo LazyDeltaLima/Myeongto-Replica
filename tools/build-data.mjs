@@ -4246,6 +4246,22 @@ function buildStages(ctx, modesById) {
       }
       rows.push(line);
     }
+    // 规程: the part of sub_01 beside the own field (level-fields.mjs SOLO_SIDE), for the screen — the terrain and the
+    // enemy preview area shown there while one field is on screen. `pen` = the box of its tiles that are not forbidden,
+    // in the form of config.enemy_place_rect.
+    let soloSide = null;
+    if (lv.soloSide) {
+      const { row0, col0, tiles: st } = lv.soloSide;
+      let r0 = Infinity, r1 = -Infinity, c0 = Infinity, c1 = -Infinity;
+      const sideRows = st.map((line, i) => line.map((t, j) => {
+        const g = tileGlyph(t, bagHand);
+        if (g === '?' || !glyphTiles[g]) throw new Error(`stage ${stageId}: the tile beside the own field at (${row0 + i},${col0 + j}) (${t.tileKey}) is none of the frame's`);
+        if (t.tileKey !== 'tile_forbidden') { r0 = Math.min(r0, row0 + i); r1 = Math.max(r1, row0 + i); c0 = Math.min(c0, col0 + j); c1 = Math.max(c1, col0 + j); }
+        return g;
+      }).join(''));
+      if (!Number.isFinite(r0)) throw new Error(`stage ${stageId}: no tile beside the own field`);
+      soloSide = { row0, col0, rows: sideRows, pen: `((${r0},${c0}),(${r1},${c1}))` };
+    }
     const devices = (lv.predefines?.tokenInsts || []).map((t) => deviceRecord(ctx, t));
     for (const d of devices) d.active = deviceActiveAtStart(stageId, d);
     const mapChars = (lv.predefines?.characterInsts || []).map((c) => ({
@@ -4323,7 +4339,7 @@ function buildStages(ctx, modesById) {
     out[stageId] = {
       id: stageId, name: helpers ? UNITE_STAGE_NAMES[helpers] : stageDisplayName(stageId, researchStages[stageId]?.name),
       weight: sd ? sd.weight : 0, active: sd ? sd.weight > 0 : false, ...(helpers ? { kind: 'unite', helpers } : {}),
-      modes, size: [H, W], rows, tiles: glyphTiles,
+      modes, size: [H, W], rows, tiles: glyphTiles, ...(soloSide ? { soloSide } : {}),
       devices, mapChars, special, runes, globalBuffs,
       deployTiles: { normal: deployIn(9, 12, 2, 10), bossLeft: deployIn(1, 5, 2, 10), bossRight: deployIn(1, 5, 10, 18) },
       groundPaths, groundPathsWithDevices,

@@ -37,8 +37,13 @@ board's atlas, the first-season look): act1 m01–m07, act2 m02 and m04 use `map
   takes this path when the three prefabs exist (`export_stage_pieces`): the render settings and reflection come from the
   stage scene, and the pieces are cut and moved the way `tools/level-fields.mjs` `STAGE_PIECES` puts the sub-levels'
   tiles into the sim's 19×21 frame (`FRAME_PIECES`: sub_03 rows ≤ 6 stay, rows ≥ 7 up 7; sub_01 cols ≤ 10 up 7; sub_02
-  cols ≥ 11 up 8, with the island around each; triangles across a cut are clipped, `clip_rect`). scene.json lists the
-  pieces (`pieces`), three lightmaps (one per prefab) and no hidden sets. Themes: `map_autochesssand` (m01–m04, m06),
+  cols ≥ 11 up 8, with the island around each; triangles across a cut are clipped, `clip_rect`). The part of sub_01
+  right of the own field (its enemy area, what the official game shows while one field is on screen) is cut for the
+  same place as sub_02's field: the two are the sides `solo` and `pair`, groups with the hidden keys `side:solo` /
+  `side:pair`, and the board draws one (`official.js setSide`). The level prefabs are found by their plain bundle
+  names (the CN client's files carry a hash); a stage whose scene has no mesh and whose prefabs are missing stops the
+  run before anything is written. scene.json lists the pieces (`pieces`), three lightmaps (one per prefab) and the two
+  sides as its hidden sets (`{ side }`). Themes: `map_autochesssand` (m01–m04, m06),
   `map_survivaloasis_city` (m05), `map_icewild` (m09, m11, `Torappu/Scene/Standard-Ice`), `map_ltny2` (m10, m12,
   `StandardBloom`) — drawn by the Standard path of `official.js`. A run on the CN client (`--cn`, or `--client` naming
   it) reads its own CAB index (`.cache/scene-cab-index-cn.json`) and writes its textures to `scene/tex/cn/`: the two

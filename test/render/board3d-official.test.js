@@ -14,7 +14,7 @@ import { buildOfficialScene, sceneGroup, OFFICIAL_DEVICE } from '../../public/js
 import { focusUniforms } from '../../public/js/render/board3d/materials.js';
 import { AREAS, unionAreas, classifyStage, stageDevices } from '../../public/js/render/board3d/layout.js';
 import { TILE_H, tileTop, TILEKEY_GLYPH } from '../../public/js/render/style.js';
-import { STAGE_PIECES } from '../../tools/level-fields.mjs';
+import { STAGE_PIECES, SOLO_SIDE } from '../../tools/level-fields.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TOOL = path.join(ROOT, 'tools/local-extract');
@@ -53,7 +53,7 @@ describe('scene_extract.py', { skip: (!HAS_PIL && 'no python3 + Pillow') }, () =
       'b = (12.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 255.0, 0.0, 0.0, 255.0)',
       'c = (10.0, 2.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 255.0)',
       'poly = clip_rect([a, b, c], (-INF, 10.5, -INF, INF))',
-      "print(json.dumps({'poly': poly, 'pieces': [[s, [None if abs(v) >= INF else v for v in r], dy] for s, r, dy in FRAME_PIECES]}))",
+      "print(json.dumps({'poly': poly, 'pieces': [[s, [None if abs(v) >= INF else v for v in r], dy, side] for s, r, dy, side in FRAME_PIECES]}))",
     ].join('\n');
     const r = spawnSync(PY, ['-c', src], { encoding: 'utf8', env: ENV });
     assert.equal(r.status, 0, r.stderr);
@@ -65,16 +65,22 @@ describe('scene_extract.py', { skip: (!HAS_PIL && 'no python3 + Pillow') }, () =
     assert.deepEqual([ab[0], ab[2], ab[6], ab[10]], [10.5, 0.25, 0.25, 63.75]);
     assert.ok(Math.abs(Math.hypot(ab[3], ab[4], ab[5]) - 1) < 1e-9, 'normal renormalised');
     // every tile of a sub-level STAGE_PIECES puts in the frame lies inside a FRAME_PIECES cut of that sub-level, moved the same rows
-    for (const p of STAGE_PIECES) {
+    // (the frame's pieces are drawn always or as the 'pair' side; the part of sub_01 beside the own field — level-fields
+    // SOLO_SIDE — is the 'solo' side, cut for the place of the frame's right-hand field)
+    for (const [p, solo] of [...STAGE_PIECES.map((x) => [x, false]), [SOLO_SIDE, true]]) {
       const dy = p.row0 - p.rows[0];
       for (let row = p.rows[0]; row <= p.rows[1]; row++) {
         for (let col = p.cols[0]; col <= p.cols[1]; col++) {
-          const hit = pieces.find(([sub, [x0, x1, y0, y1], d]) => sub === p.sub && d === dy
+          const hit = pieces.find(([sub, [x0, x1, y0, y1], d, side]) => sub === p.sub && d === dy && (side === 'solo') === solo
             && (x0 === null || x0 <= col - 0.5) && (x1 === null || x1 >= col + 0.5) && (y0 === null || y0 <= row - 0.5) && (y1 === null || y1 >= row + 0.5));
-          assert.ok(hit, `sub_0${p.sub + 1} (${row},${col}) → frame row ${row + dy}`);
+          assert.ok(hit, `sub_0${p.sub + 1} (${row},${col}) → frame row ${row + dy}${solo ? ' (solo side)' : ''}`);
         }
       }
     }
+    // the two sides are cut for the same columns: the board draws one of them (official.js setSide)
+    const sides = pieces.filter((x) => x[3]);
+    assert.deepEqual(sides.map((x) => x[3]).sort(), ['pair', 'solo']);
+    assert.ok(sides.every((x) => x[1][0] === 10.5 && x[1][1] === null), 'both sides start at the own field\'s right edge');
   });
 });
 
@@ -127,6 +133,26 @@ describe('quantized geometry (geom.bin version 2)', { skip: !PY && 'no python3' 
     assert.equal(doc.groups[2].idxType, 'u32');
     assert.ok(mc.geometry.index.array instanceof Uint32Array);
     assert.deepEqual([...mc.geometry.index.array], [0, 65539, 65538, 65539, 0, 1]);
+    built.dispose();
+  });
+
+  test('a scene with two sides (规程: scene.json hidden { side }) draws one of them: setSide, then setArea', () => {
+    const { doc, bin } = JSON.parse(r.stdout);
+    doc.groups[0].hidden = 'side:solo';
+    doc.groups[1].hidden = 'side:pair';
+    doc.hidden = { 'side:solo': { side: 'solo' }, 'side:pair': { side: 'pair' } };
+    const raw = Buffer.from(bin, 'base64');
+    const buffer = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+    const built = buildOfficialScene(THREE, { stageId: 't', doc, buffer, textures: {}, lightmaps: [] }, focusUniforms(THREE));
+    const [solo, pair, always] = built.meshes;
+    const shown = () => [solo.visible, pair.visible, always.visible];
+    // the frame's right-hand field unless the stage is shown with the enemy area beside the own field; no area decides
+    built.setArea([{ r0: 6, r1: 13, c0: 0, c1: 10 }]);
+    assert.deepEqual(shown(), [false, true, true], 'the frame by default (docs/rules/render.md 「규정 전장 공식 씬」 판 하나를 볼 때)');
+    built.setSide('solo'); built.setArea([{ r0: 6, r1: 13, c0: 0, c1: 10 }]);
+    assert.deepEqual(shown(), [true, false, true]);
+    built.setSide(undefined); built.setArea([{ r0: 6, r1: 13, c0: 0, c1: 20 }]);
+    assert.deepEqual(shown(), [false, true, true]);
     built.dispose();
   });
 });
@@ -314,9 +340,17 @@ describe('extracted 规程 scenes (three level prefabs per stage)', { skip: !ext
       const bin = readFileSync(onDisk(g.geom.path));
       assert.equal(doc.stage, id);
       assert.equal(doc.pieces?.length, 3);
-      doc.pieces.forEach((p, i) => assert.match(p.source, new RegExp(`level_${id}_sub_0${i + 1}\\.ab$`)));
+      // (the CN client's bundle files carry a hash in the name)
+      doc.pieces.forEach((p, i) => assert.match(p.source, new RegExp(`level_${id}_sub_0${i + 1}(\\.[0-9a-f]+)?\\.ab$`)));
       assert.equal(doc.lightmaps.length, 3, 'one lightmap per prefab');
-      assert.deepEqual(doc.hidden, {});
+      // the terrain right of the own field twice: the frame's right-hand field (sub_02) and the enemy area beside the own
+      // field (sub_01), each with geometry, one drawn at a time (docs/rules/render.md 「규정 전장 공식 씬」 판 하나를 볼 때)
+      assert.deepEqual(doc.hidden, { 'side:pair': { side: 'pair' }, 'side:solo': { side: 'solo' } });
+      for (const side of ['pair', 'solo']) {
+        const gs = doc.groups.filter((x) => x.hidden === `side:${side}`);
+        assert.ok(gs.length > 0 && gs.every((x) => x.bounds[0][0] >= 10.5 - 1e-3 && x.bounds[0][1] >= 6.5 - 1e-3 && x.bounds[1][1] <= 13.5 + 1e-3), `${side}: right of the own field, rows 7–13`);
+      }
+      assert.ok(doc.groups.every((x) => !x.hidden || doc.hidden[x.hidden]), 'every hidden key listed');
       for (const gr of doc.groups) {
         const [off, n] = gr.idx;
         assert.ok(off + n * (gr.idxType === 'u16' ? 2 : 4) <= bin.length, `${gr.material} idx in range`);

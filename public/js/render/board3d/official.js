@@ -819,11 +819,17 @@ export function buildOfficialScene(THREE, data, focus, opts = {}) {
   /** @param {readonly number[] | null | undefined} t @param {Rect} a */
   const overlaps = (t, a) => !!t && t[0] <= a.r1 && t[1] >= a.r0 && t[2] <= a.c1 && t[3] >= a.c0;
   const hl = Number(doc.map?.highlandHeight);
+  // 规程 (scene_extract.py FRAME_PIECES): the terrain right of the own field comes twice — 'pair' the right-hand field
+  // of the frame, 'solo' the enemy area the official game shows there while one field is on screen — as hidden sets
+  // that name their side ({ side }) and no tiles; one of them is drawn (setSide)
+  let side = 'pair';
   /** @param {readonly ThreeObj[]} list @param {readonly Rect[]} rects */
   const showHidden = (list, rects) => {
     for (const m of list) {
       const k = m.userData.hidden;
-      if (k && !m.userData.tideWarning) m.visible = rects.some((a) => overlaps(hiddenTiles[k]?.tiles, a));
+      if (!k || m.userData.tideWarning) continue;
+      const set = hiddenTiles[k];
+      m.visible = typeof set?.side === 'string' ? set.side === side : rects.some((a) => overlaps(set?.tiles, a));
     }
   };
   // the 8-player mode's wide 联防 field (setWide): a second copy of the island `shift` columns to the right, drawn from
@@ -849,6 +855,12 @@ export function buildOfficialScene(THREE, data, focus, opts = {}) {
     camera: typeof doc.map?.cameraEffect === 'string' && doc.map.cameraEffect ? doc.map.cameraEffect : null,
     meshes,
     materials: [...materials.values()],
+    /**
+     * Which terrain stands right of the own field in a scene that carries both (规程): 'solo' = the enemy area beside
+     * the own field, anything else the frame's right-hand field. Takes effect with the next setArea.
+     * @param {unknown} v
+     */
+    setSide(v) { side = v === 'solo' ? 'solo' : 'pair'; },
     /** @param {readonly Rect[] | null | undefined} rects */
     setArea(rects) {
       area = Array.isArray(rects) ? rects : [];

@@ -164,7 +164,7 @@ import { uploadCheck } from './app/gl-check.js';
 import { pieceDirOf, pickUnitOf } from './app/pick.js';
 import { dirVector } from './face-turn.js'; // an operator's front (render.md 「공격 방향」)
 import { CAMERA_MS, BOARD3D_STABLE_MS, BOARD3D_RETRY_MS, PEN_CAMERA_MS, RANGE_GROUPS, LEADER_HIT_STYLE, DRAG_HOLD_TILES, CHAIN_KINDS, DROP_PENDING_MS } from './app/tune.js';
-import { boardPreference, switchableBox, bandFor, fieldRows, boardArea, viewKind, penShown, leaderShown } from './app/view.js';
+import { boardPreference, switchableBox, bandFor, fieldRows, boardArea, viewKind, penShown, leaderShown, soloSideStage, sidePenOf } from './app/view.js';
 import { renderInfo, FORCED_EXIT, showsDeathFx, deviceAsEnemy } from './app/info.js';
 import { resolveAssets, makeData, unitRecordOf, withTimeout, capWait, QUALITY_RES, BOARD_RES, releaseGl } from './app/host.js';
 import { prewarmEpRings } from './hud-bars.js'; // 2026-11-15: the element ring's sprites asked for ahead
@@ -203,7 +203,7 @@ import { createRouteCursors, createBattleCursors } from './fxroute.js'; // the b
  *   prepMapChars?: unknown, bossMate?: { units?: unknown } | null, bandSkill?: { chests?: unknown, marks?: unknown } | null,
  *   [key: string]: unknown }} PrivState
  * @typedef {StageDevice & { skill?: { skillId?: string, level: number } | null }} AppDevice
- * @typedef {StageRec & { id?: string, rows: unknown[], _wide?: number, highlandHeight?: number | null,
+ * @typedef {StageRec & { id?: string, rows: unknown[], _wide?: number, _side?: string, soloSide?: { row0?: unknown, col0?: unknown, rows?: unknown, pen?: unknown } | null, config?: Record<string, unknown> | null, mapChars?: unknown, highlandHeight?: number | null,
  *   platformHeight?: number | null, waterPlatformHeight?: number | null, devices?: AppDevice[] }} AppStage
  * @typedef {{ boss?: unknown, enemyKey?: unknown, start?: unknown, source?: unknown, [key: string]: unknown } | null | undefined} PenItem
  * @typedef {{ rect?: RectLike | null, side?: unknown, half?: unknown, halfOffset?: number | null, shop?: unknown,
@@ -268,7 +268,7 @@ import { createRouteCursors, createBattleCursors } from './fxroute.js'; // the b
 
 export { ensurePixi } from './app/pixi.js';
 export { PEN_CAMERA_MS, LEADER_HIT_STYLE, DRAG_HOLD_TILES } from './app/tune.js';
-export { viewKind, boardArea, bandFor, fieldRows, penShown, leaderShown, boardPreference, switchableBox } from './app/view.js';
+export { viewKind, boardArea, bandFor, fieldRows, penShown, leaderShown, boardPreference, switchableBox, soloSideStage, sidePenOf } from './app/view.js';
 export { FORCED_EXIT, showsDeathFx, renderInfo } from './app/info.js';
 export { releaseGl } from './app/host.js';
 
@@ -451,6 +451,8 @@ export async function createFieldView(host, options = {}) {
   let stageBase = null; // the stage as set (stageRec: as shown — widened on a wide 联防 field, showStage)
   /** @type {{ base: AppStage | null, halves: number, out: AppStage | null }} */
   let wideMemo = { base: null, halves: 0, out: null };
+  /** The stage shown with its enemy area beside the own field (showStage; app/view.js soloSideStage). @type {{ base: unknown, out: unknown }} */
+  let soloMemo = { base: null, out: null };
   let cam = presetCamera('prep', { width: s0.width, height: s0.height, padding: defaultPadding('prep', s0) }, { hud: hudBands('prep', s0) });
   /** @type {Camera | null} */
   let camFrom = null, /** @type {Camera | null} */ camTo = null, camT0 = 0, camKind = 'prep', /** @type {CamOpts} */ camOpts = {}, camMs = CAMERA_MS, /** @type {number | undefined} */ camTurnMs = 0;
@@ -685,7 +687,7 @@ export async function createFieldView(host, options = {}) {
         const fu = assets.localUrl?.('board/fx', 'flow_26'), mu = assets.localUrl?.('board/fx', 'mask_123');
         if (fu && mu && assets.image) Promise.all([assets.image(fu), assets.image(mu)]).then(([flow, mask]) => { if (board3d === b) b.infectionFx?.setImages({ flow, mask }); }, () => {});
       } catch { /* no tile effect */ }
-      b.setArea(boardArea(viewKind(camKind, camOpts), shownWide()));
+      b.setArea(boardArea(viewKind(camKind, camOpts), shownWide(), sidePen()));
       if (stageRec) b.setStage(stageRec);
       b.setFocus(camRect());
       b.setBattleRect(mode === 'battle' && battleMeta ? battleMeta.rect : null);
@@ -846,7 +848,7 @@ export async function createFieldView(host, options = {}) {
 
   function camRect() {
     const k = viewKind(camKind, camOpts);
-    if (k === 'pen') return { r0: 14, r1: 18, c0: 7, c1: 13 };
+    if (k === 'pen') return sidePen() || { r0: 14, r1: 18, c0: 7, c1: 13 };
     // prep lights the bench (hand row 7 / temp row 8) with the field, like the official prep view
     if (camOpts.rect) { const r = normRect(camOpts.rect); return k === 'prep' ? { ...r, r0: Math.min(r.r0, GEO.HAND_ROW) } : r; }
     // the boss round's prep lights the whole boss field: the pair partner's half is shown with its pieces (item 51)
@@ -867,7 +869,7 @@ export async function createFieldView(host, options = {}) {
     const vk = viewKind(kind, o); // (a 'prep' camera on the boss rows = the Final Assault prep)
     // `sideBy` / `at`: the official side camera of a held or selected piece; `at` is a board tile, the camera's a shown one
     return presetCamera(k, { width: sz.width, height: sz.height, padding: o.padding || defaultPadding(k, sz) }, {
-      rect, side: o.side, half: !!o.half, halfOffset: o.halfOffset, shop: o.shop, fit: !!o.fit, config: stageCameraConfig(stageRec),
+      rect, side: o.side, half: !!o.half, halfOffset: o.halfOffset, shop: o.shop, fit: !!o.fit, config: stageCameraConfig(stageRec), pen: sidePen(),
       sideBy: !!o.sideBy, at: o.at ? prepXf.toDisp(o.at.row, o.at.col) : null,
       hud: hudBands(vk, sz, { shop: o.shop !== false && !o.at }), // a selected piece folds the bar, not the camera's height
     });
@@ -881,7 +883,7 @@ export async function createFieldView(host, options = {}) {
     /** @type {CamOpts} */
     let o = options && typeof options === 'object' ? options : {};
     const prevView = viewKind(camKind, camOpts);
-    const prevBand = bandFor(prevView), prevField = fieldRows(prevView);
+    const prevBand = bandFor(prevView, sidePen()), prevField = fieldRows(prevView, sidePen());
     const nextKind = typeof kind === 'string' ? kind : 'normal';
     // the enemy pen is a detour of the prep camera: remember where it came from; the same kind asked again without
     // framing options goes back to exactly that camera (Final Assault half, shop state…)
@@ -898,8 +900,8 @@ export async function createFieldView(host, options = {}) {
     if (vk === 'prep') setPrepField(IDENTITY);
     else if (vk === 'bossPrep') setPrepField(bossPrepField(camOpts.side === 'R' ? 'R' : 'L'));
     const target = targetCamera(camKind, camOpts);
-    const band = bandFor(vk);
-    const field = fieldRows(vk);
+    const band = bandFor(vk, sidePen());
+    const field = fieldRows(vk, sidePen());
     const focus = camRect();
     board3d?.setFocus(focus);
     camMs = Number.isFinite(o.ms) && /** @type {number} */ (o.ms) >= 0 ? /** @type {number} */ (o.ms) : (vk === 'pen' || prevView === 'pen' ? PEN_CAMERA_MS : CAMERA_MS);
@@ -908,10 +910,10 @@ export async function createFieldView(host, options = {}) {
     const first = firstShownCam;
     if (!parked) firstShownCam = false;
     if (o.instant || camMs === 0 || (mode === 'idle' || first) && !camTo) {
-      board3d?.setArea(boardArea(vk, shownWide()));
+      board3d?.setArea(boardArea(vk, shownWide(), sidePen()));
       cam = target; camFrom = camTo = null;
       tiles.setView(band, focus, field);
-      setPenHidden(!penShown(vk));
+      setPenHidden(!penShown(vk, null, sidePen()));
       setLeaderHidden(!leaderShown(vk));
       pendingView = null;
     } else {
@@ -920,10 +922,10 @@ export async function createFieldView(host, options = {}) {
       camT0 = performance.now();
       // keep both fields drawn (and lit) while the camera flies between them
       tiles.setView([Math.min(prevBand[0], band[0]), Math.max(prevBand[1], band[1])], focus, [Math.min(prevField[0], field[0]), Math.max(prevField[1], field[1])]);
-      board3d?.setArea(unionAreas(boardArea(prevView, shownWide()), boardArea(vk, shownWide())));
-      setPenHidden(!penShown(vk, prevView));
+      board3d?.setArea(unionAreas(boardArea(prevView, shownWide(), sidePen()), boardArea(vk, shownWide(), sidePen())));
+      setPenHidden(!penShown(vk, prevView, sidePen()));
       setLeaderHidden(!leaderShown(vk, prevView));
-      pendingView = { band, focus, field, area: boardArea(vk, shownWide()), pen: penShown(vk), leader: leaderShown(vk) };
+      pendingView = { band, focus, field, area: boardArea(vk, shownWide(), sidePen()), pen: penShown(vk, null, sidePen()), leader: leaderShown(vk) };
     }
     return true;
   }
@@ -938,6 +940,7 @@ export async function createFieldView(host, options = {}) {
     if (next.kind === prepXf.kind && next.side === prepXf.side) return;
     prepXf = next;
     if (mode !== 'prep') return;
+    layCannons();   // (规程 m10: the rest phase's 盐坨子炮 are the prep field's)
     if (lastPrep) applyPrep(lastPrep.ps, lastPrep.o, true);
     for (const e of prepPieces) {
       const v = views.get(e.key);
@@ -1001,6 +1004,18 @@ export async function createFieldView(host, options = {}) {
   function shownWide() {
     return mode === 'battle' && battleMeta && battleMeta.kind === 'unite' ? battleMeta.wide : 0;
   }
+  /**
+   * 规程: is one field on screen (the prep, a normal battle, a scouted board, the boss field) — the stage is then shown
+   * with the enemy area beside the own field (app/view.js soloSideStage), as the official game does — or the two fields
+   * of a 联防 battle, which stand side by side as in the frame?
+   */
+  function soloShown() {
+    return !(mode === 'battle' && battleMeta && battleMeta.kind === 'unite');
+  }
+  /** The pen rect of the stage on the board when its enemy area stands beside the own field, else null (app/view.js sidePenOf). */
+  function sidePen() {
+    return sidePenOf(stageRec);
+  }
 
   /** @param {{ rows?: unknown, [key: string]: unknown } | null | undefined} st */
   function setStage(st) {
@@ -1056,7 +1071,12 @@ export async function createFieldView(host, options = {}) {
       // one widened record per stage set (the game screen sets the same stage again on every change)
       if (wideMemo.base !== st || wideMemo.halves !== halves) wideMemo = { base: st, halves, out: widenStageData(st, halves) };
       st = /** @type {AppStage} */ (wideMemo.out);
+    } else if (soloShown() && st.soloSide) {
+      // 规程: one field on screen = the enemy area beside it (one record per stage set, like the widened one)
+      if (soloMemo.base !== st) soloMemo = { base: st, out: soloSideStage(st) };
+      st = /** @type {AppStage} */ (soloMemo.out);
     }
+    const sideWas = stageRec?._side || '';
     // local patch: a stage drawn from its official scene stands on the scene's tile heights (style.js tileTop)
     const hl = board3d?.highlandFor?.(/** @type {string} */ (st.id)) ?? null;
     if (hl != null && st.highlandHeight !== hl) st = { ...st, highlandHeight: hl };
@@ -1077,6 +1097,14 @@ export async function createFieldView(host, options = {}) {
     // a pen laid out before the stage arrived (setPrep / a scouting board first) used the default zones and the old
     // tile heights: lay it out again on this stage
     if (penList) { const l = penList; clearPen(); setPenList(l); }
+    // the pen moved with the side (规程: beside the own field ↔ above it): the built area, the drawn rows and whether the
+    // pen's figures show follow the stage now on the board
+    if ((st._side || '') !== sideWas) {
+      const vk = viewKind(camKind, camOpts);
+      board3d?.setArea(boardArea(vk, shownWide(), sidePen()));
+      tiles.setView(bandFor(vk, sidePen()), camRect(), fieldRows(vk, sidePen()));
+      setPenHidden(!penShown(vk, null, sidePen()));
+    }
     return true;
   }
 
@@ -1463,7 +1491,7 @@ export async function createFieldView(host, options = {}) {
     infos.clear();
     gone.clear();
     battleMeta = null;
-    if (stageRec?._wide) showStage();
+    if (stageRec?._wide || (!!stageRec?.soloSide && stageRec._side !== 'solo')) showStage();
     interp.reset();
     fx.clear(); fxGame.clear(); // local patch
     fxGame.prewarm(); // 2026-10-27: the effect layer and its shaders ready before the battle (render/fxgame.js)
@@ -1999,13 +2027,17 @@ export async function createFieldView(host, options = {}) {
    * 规程 m10's 盐坨子炮 of the field shown (fxgame.js setCannons: their idle, born and target-mark effects), laid anew as
    * each phase is entered — the official token is made again between the rest phase and the battle, so its born effect
    * plays and its shots count from 0 each time (maintainer, on the official screen 2026-12-05). In a battle the sim's
-   * 'cannon' signals fire them; in the rest phase (the own board: every cannon of the stage; a scouted board: its field's)
-   * they shoot by themselves and hit nobody (docs/rules/fx.md 「규정 대포 「염괴포」」 정비 중).
+   * 'cannon' signals fire them; in the rest phase (the own board's or the Final Assault prep's boss field's cannons; a
+   * scouted board: its field's) they shoot by themselves and hit nobody (docs/rules/fx.md 「규정 대포 「염괴포」」 정비 중).
    */
   function layCannons() {
     const rest = mode !== 'battle' || !!battleMeta?.prep;
     cannonStage = stageRec?.id ?? null;
-    fxGame.setCannons(stageCannons(stageRec, mode === 'battle' && battleMeta ? battleMeta.rect : null).map((k) => ({ ...k, z: tiles.grid[k.r]?.[k.c]?.h || 0 })), { rest });
+    // the field the cannons stand at: a battle's or a scouted board's rect; the own rest phase's field — the own board,
+    // or the boss field in the Final Assault prep (the official rest phase shows that field's level alone: sub_01 has
+    // the own board's cannon only)
+    const field = mode === 'battle' && battleMeta ? battleMeta.rect : prepXf.kind === 'bossPrep' ? GEO.BOSS_RECT : GEO.NORMAL_RECT;
+    fxGame.setCannons(stageCannons(stageRec, field).map((k) => ({ ...k, z: tiles.grid[k.r]?.[k.c]?.h || 0 })), { rest });
     brokenCannons.clear();   // (every cannon stands again as a field is entered)
     board3d?.setBrokenCannons(brokenCannons);
   }
@@ -2053,7 +2085,7 @@ export async function createFieldView(host, options = {}) {
     if (meta.stageId && (!stageRec || stageRec.id !== meta.stageId)) {
       const st = data.stage(meta.stageId);
       if (st) { stageGiven = null; setStage(st); }
-    } else if ((stageRec?._wide || 0) !== battleMeta.wide) showStage();
+    } else if ((stageRec?._wide || 0) !== battleMeta.wide || (stageRec?._side === 'solo') !== (soloShown() && !!stageRec?.soloSide)) showStage();
     tiles.setBattleRect(rect);
     board3d?.setBattleRect(rect);
     for (const u of Array.isArray(meta.units) ? meta.units : []) addInfo(u);

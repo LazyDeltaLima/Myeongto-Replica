@@ -69,7 +69,7 @@ export const DEG = Math.PI / 180;
  * @typedef {OfficialOpts & { rect?: RectLike | null, side?: unknown, half?: unknown, halfOffset?: number | null, shop?: unknown,
  *   fit?: unknown, config?: Record<string, unknown> | null, hud?: { top?: number, bottom?: number } | null,
  *   at?: { row: number, col: number } | null, tilt?: number, dist?: number, margin?: number, headroom?: number,
- *   maxTilePx?: number, minTilePx?: number }} PresetOptions
+ *   maxTilePx?: number, minTilePx?: number, pen?: TileRect | null }} PresetOptions
  */
 
 /** Columns of the battle grid (GEO.WIDE_COLS: room for the widest 联防 field) and the last column of a stage (21 wide). */
@@ -610,7 +610,8 @@ const sameRect = (a, b) => !!a && !!b && a.r0 === b.r0 && a.r1 === b.r1 && a.c0 
  * camera keeps the bench and the field clear of it (`clearHud`, the preset's `keep` band). `opts.sideBy`: the official
  * side camera (SIDE_BY); `opts.at` = { row, col } (display tile): the official camera of a selected piece, the controller
  * over that tile at the height the shop state gives (AutoChessCameraPlugin CUSTOM_CHARACTER) — the band to keep clear is
- * then that tile.
+ * then that tile. `opts.pen`: the pen's rect when it is not the frame's (规程: beside the own field) — the pen camera
+ * moves with it.
  * @param {string} kind @param {Viewport} viewport @param {PresetOptions | null} [options]
  * @returns {Camera}
  */
@@ -619,6 +620,8 @@ export function presetCamera(kind, viewport, options) {
   let k = kind === 'hidden' ? 'boss' : kind;
   if (!CAMERA_PRESETS[k]) k = 'normal';
   let rect = opts.rect ? normRect(opts.rect) : null;
+  const pen = k === 'pen' && opts.pen ? normRect(opts.pen) : null;
+  if (pen && !rect) rect = pen;   // (the fitted fallback frames the pen where it stands)
   // the Final Assault prep happens on the boss field: a 'prep' camera asked for the boss rows is the boss one
   if (k === 'prep' && rect && rect.r1 <= 6) k = 'bossPrep';
   const preset = CAMERA_PRESETS[k];
@@ -638,6 +641,11 @@ export function presetCamera(kind, viewport, options) {
     let param = (cfg && parseCameraParam(cfg[key])) || parseCameraParam(OFFICIAL_PARAMS[key])
       || (alt ? (cfg && parseCameraParam(cfg[alt])) || parseCameraParam(OFFICIAL_PARAMS[alt]) : null);
     if (halfAt != null && param) param = [param[0] + halfAt, ...param.slice(1)];
+    // 规程 with one field on screen: the pen stands beside the own field (opts.pen), and the pen camera goes with it —
+    // the level's enemy_camera_param moved by as much as the pen is from the frame's. [ASSUMED · needs an official
+    // recording: 规程's levels still carry the default season's enemy_camera_param and the client's camera settings for
+    // this season are not in the prefabs]
+    if (k === 'pen' && pen && param) param = [param[0] + pen.c0 - preset.rect.c0, param[1] + pen.r0 - preset.rect.r0, ...param.slice(2)];
     const at = opts.at && Number.isFinite(opts.at.row) && Number.isFinite(opts.at.col) ? opts.at : null;
     if (at && param) param = [at.col - OFFICIAL.center[0], at.row - OFFICIAL.center[1], param[2], param[3]];
     const cam = officialCamera(param, { width: W, height: H }, opts);

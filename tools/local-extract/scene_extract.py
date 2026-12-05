@@ -486,22 +486,29 @@ INF = 1e9
 # (the own field, its hand rows and the island left of it) go up 7 (frame 7–13); sub_02 cols ≥ 11 rows −1…5 (the right-
 # hand field and the island right of it) go up 8 — frame row 7 cols 11–20 is no sub-level's tile in the sim's frame, so
 # the prefab's row below its hand row fills it. Triangles crossing a cut are clipped (attributes interpolated).
+# The fourth field is the piece's side: the frame's right-hand field (sub_02) is 'pair', and the part of sub_01 beside the
+# own field — its enemy area, which the official game shows there while one field is on screen (level-fields.mjs
+# SOLO_SIDE) — is cut for the same place as 'solo'. The groups of a side carry the hidden key `side:<side>` and scene.json
+# `hidden` lists it ({ side }), so the board draws one of the two (official.js setSide); None = always drawn.
 PREFAB_ANCHOR = (0.0, 0.0, 0.0)
 FRAME_PIECES = (
-    (2, (-INF, INF, -INF, 6.5), 0),
-    (2, (-INF, INF, 6.5, INF), 7),
-    (0, (-INF, 10.5, -0.5, 6.5), 7),
-    (1, (10.5, INF, -1.5, 5.5), 8),
+    (2, (-INF, INF, -INF, 6.5), 0, None),
+    (2, (-INF, INF, 6.5, INF), 7, None),
+    (0, (-INF, 10.5, -0.5, 6.5), 7, None),
+    (1, (10.5, INF, -1.5, 5.5), 8, 'pair'),
+    (0, (10.5, INF, -0.5, 6.5), 7, 'solo'),
 )
+SIDES = ('pair', 'solo')
 
 
 def piece_paths(roots, stage):
-    """The three level prefabs of a stage built from them (规程), else None."""
+    """The three level prefabs of a stage built from them (规程), else None. The bundles are looked up by their plain
+    names (the CN client's files carry a hash in the name)."""
     act = stage.split('_')[0]
+    game = roots['pd'].parent.parent
     out = []
     for n in (1, 2, 3):
-        rel = Path(LEVEL_PREFAB_DIR) / act / f'level_{stage}' / f'level_{stage}_sub_{n:02d}' / f'level_{stage}_sub_{n:02d}.ab'
-        p = next((roots[k] / rel for k in ('pd', 'sa') if (roots[k] / rel).is_file()), None)
+        p = client_bundle(game, f'{LEVEL_PREFAB_DIR}/{act}/level_{stage}/level_{stage}_sub_{n:02d}/level_{stage}_sub_{n:02d}.ab')
         if p is None:
             return None
         out.append(p)
@@ -539,12 +546,13 @@ def clip_rect(poly, rect):
 def bake_renderers(sc, ctx, lm_of=None, lm_base=0, pieces=None, anchor=ANCHOR):
     """Bake the active MeshRenderers of `sc` into ctx['groups'] (per material, lightmap, hidden key), in board space.
     `lm_of`: renderer path id → (lightmap index, (sx, sy, ox, oy)) for a prefab (PrefabLightmapData), its indices offset
-    by `lm_base`; else the renderer's own m_LightmapIndex / m_LightmapTilingOffset (a scene). `pieces`: [(rect, dy)] —
-    only the parts of the triangles inside each rect (prefab board space), moved up dy rows (FRAME_PIECES); None = all.
+    by `lm_base`; else the renderer's own m_LightmapIndex / m_LightmapTilingOffset (a scene). `pieces`: [(rect, dy, side)]
+    — only the parts of the triangles inside each rect (prefab board space), moved up dy rows, into the groups of that
+    side (FRAME_PIECES); None = all.
     `anchor`: Unity position of tile (0,0) (the scenes' Map/Anchor; a level prefab's root, PREFAB_ANCHOR)."""
     from UnityPy.helpers.MeshHelper import MeshHandler
     meshes, groups, materials, skipped = ctx['meshes'], ctx['groups'], ctx['materials'], ctx['skipped']
-    pieces = pieces or [(None, 0.0)]
+    pieces = pieces or [(None, 0.0, None)]
     for o in sc.objects:
         if o.type.name != 'MeshRenderer':
             continue
@@ -600,9 +608,10 @@ def bake_renderers(sc, ctx, lm_of=None, lm_base=0, pieces=None, anchor=ANCHOR):
                     except Exception as e:
                         log(f'  warn texture {mname}.{k}: {e}')
                 materials[mname] = info
-            grp = groups.setdefault((mname, lmi, hkey or ''), {'material': mname, 'lightmap': lmi, 'hidden': hkey, 'pos': [], 'nrm': [], 'uv0': [], 'uv1': [],
-                                                    'col': [], 'idx': [], 'renderers': 0})
-            grp['renderers'] += 1
+            def group_of(side):
+                hk = hkey or (f'side:{side}' if side else None)
+                return groups.setdefault((mname, lmi, hk or ''), {'material': mname, 'lightmap': lmi, 'hidden': hk, 'pos': [], 'nrm': [], 'uv0': [],
+                                                                   'uv1': [], 'col': [], 'idx': [], 'renderers': 0})
             base_sub = mesh.m_SubMeshes[sub]
             bv = getattr(base_sub, 'baseVertex', 0) or 0
             V, N, U0, U1, C = h.m_Vertices, h.m_Normals, h.m_UV0, h.m_UV1, h.m_Colors
@@ -630,6 +639,7 @@ def bake_renderers(sc, ctx, lm_of=None, lm_base=0, pieces=None, anchor=ANCHOR):
                 return recs[vi]
 
             def emit(v, dy):
+                grp = cur[0]
                 grp['pos'] += (v[0], v[1] + dy, v[2])
                 grp['nrm'] += v[3:6]
                 grp['uv0'] += v[6:8]
@@ -639,9 +649,12 @@ def bake_renderers(sc, ctx, lm_of=None, lm_base=0, pieces=None, anchor=ANCHOR):
 
             def tri_out(ids):
                 # board space mirrors Unity's (z flipped): reverse the winding (and again for a mirrored transform)
-                grp['idx'] += ids if flip else (ids[0], ids[2], ids[1])
+                cur[0]['idx'] += ids if flip else (ids[0], ids[2], ids[1])
 
-            for rect, dy in pieces:
+            cur = [None]
+            for rect, dy, side in pieces:
+                cur[0] = group_of(side)
+                cur[0]['renderers'] += 1
                 remap = {}
                 for tri in tris[sub]:
                     vis = [vi + bv for vi in tri]
@@ -715,6 +728,10 @@ def export_stage(roots, index, stage, out_root, manifest, written):
     if pieces:
         return export_stage_pieces(roots, index, stage, out_root, manifest, written, (env, scene_file, deps, missing), scene_path, pieces)
     sc = Scene(env, scene_file)
+    # a scene without one active mesh is a season built from level prefabs whose prefabs were not found (规程: the scene
+    # holds the tile objects only): stop before the stage's files are overwritten with an empty scene
+    if not any(o.type.name == 'MeshFilter' for o in sc.objects):
+        raise SystemExit(f'{stage}: the scene holds no mesh and its level prefabs ({LEVEL_PREFAB_DIR}) were not found — nothing written')
     out = out_root / 'scene' / stage
     out.mkdir(parents=True, exist_ok=True)
 
@@ -781,7 +798,7 @@ def export_stage_pieces(roots, index, stage, out_root, manifest, written, loaded
         all_deps |= {os.path.relpath(p, game) for p in ploaded}
         sc = Scene(penv, pfile)
         the_map = the_map or sc.map
-        rects = [(rect, float(dy)) for sub, rect, dy in FRAME_PIECES if sub == si]
+        rects = [(rect, float(dy), side) for sub, rect, dy, side in FRAME_PIECES if sub == si]
         # PrefabLightmapData: the prefab's lightmaps / shadowmasks and per renderer its index and scale / offset
         lm_of, base = {}, len(lightmaps)
         for o in sc.objects:
@@ -813,11 +830,12 @@ def export_stage_pieces(roots, index, stage, out_root, manifest, written, loaded
                     lights.append(e)
         bake_renderers(sc, ctx, lm_of=lm_of, lm_base=base, pieces=rects, anchor=PREFAB_ANCHOR)
     write_scene(out, stage, ctx, {
-        'source': sources[0], 'pieces': [{'source': s, 'rects': [[None if abs(v) >= INF else v for v in rect] + [dy]
-                                                                  for sub, rect, dy in FRAME_PIECES if sub == i]}
+        'source': sources[0], 'pieces': [{'source': s, 'rects': [[None if abs(v) >= INF else v for v in rect] + [dy] + ([side] if side else [])
+                                                                  for sub, rect, dy, side in FRAME_PIECES if sub == i]}
                                          for i, s in enumerate(sources[1:])],
         'dependencies': sorted(all_deps), 'unresolved': missing, 'settings': settings, 'lights': lights,
-        'lightmaps': lightmaps, 'reflection': reflection, 'map': the_map, 'hidden': {}}, manifest)
+        'lightmaps': lightmaps, 'reflection': reflection, 'map': the_map,
+        'hidden': {f'side:{side}': {'side': side} for side in SIDES}}, manifest)
     return True
 
 

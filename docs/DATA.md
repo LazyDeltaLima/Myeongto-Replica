@@ -54,7 +54,10 @@ Unknown options or a missing option value are errors (exit code 2); `--refresh` 
   19×21 one by `tools/level-fields.mjs`: a stage level is a 36×55 scene of every field whose battle fields are three
   sub-levels (`level_<stage>/level_<stage>_sub_01…03`: the own field with an enemy area beside it, two fields side by
   side, the boss field over the enemy area), set into the frame where the default season has them (their
-  configBlackBoard is the default season's, rects of the 19×21 frame); a wave level's routes are on its field's
+  configBlackBoard is the default season's, rects of the 19×21 frame); the part of sub_01 beside the own field, which
+  the frame has no place for, is the stage's `soloSide` (`{ row0, col0, rows, pen }`: its glyph rows in frame
+  coordinates and the enemy preview rect on it) — read by the screen only, which shows it while one field is on
+  screen (`docs/rules/render.md` 「규정 전장 공식 씬」); a wave level's routes are on its field's
   placeholder (5×9 one field, 6×17 the boss field, 5×17 联防's two), moved by its origin, (1, 2) for a placeholder with
   teleport entries, else (9, 2) — the shift that turns the routes of every template both seasons have into the default
   season's. Its 临时整备区 slots are `tile_acbag` (glyph `A`), its hand `tile_achand` without isValidHand (glyph `a`). Its

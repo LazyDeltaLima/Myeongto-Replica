@@ -49,7 +49,7 @@ import { InfectionFx } from './infection.js'; // local patch: the 活性源石 t
  *   index: Uint16Array | Uint32Array }} MeshData board-space mesh arrays (layout.js Geom, obj.js parseObj)
  * @typedef {ReturnType<typeof buildBoard>} Board
  * @typedef {{ id?: string, highlandHeight?: unknown, rows?: unknown[], devices?: unknown[],
- *   _wide?: number, [key: string]: unknown }} StageIn a data/stages.json entry: the fields read here (layout.js buildBoard reads the rest)
+ *   _wide?: number, _side?: string, [key: string]: unknown }} StageIn a data/stages.json entry: the fields read here (layout.js buildBoard reads the rest)
  * @typedef {ReturnType<typeof buildOfficialScene>} OfficialBuilt
  * @typedef {Record<string, ThreeObj | null>} Meshes the board's meshes by part
  * @typedef {{ x: number, y: number, z: number, size?: number, height?: number, alpha?: number, tint?: number, key?: string,
@@ -391,7 +391,7 @@ export class BoardScene {
   /** Rebuild everything for a stage (no-op when the same stage object/grid is set again). @param {StageIn | null | undefined} stage data/stages.json entry */
   setStage(stage) {
     if (this.destroyed) return;
-    const key = stage ? `${stage.id || ''}|${stage.highlandHeight ?? ''}|${(stage.rows || []).join('/')}|${JSON.stringify(/** @type {Array<{ key?: string, pos?: number[], active?: boolean, dir?: string }>} */ (stage.devices || []).map((d) => [d.key, d.pos, d.active, d.dir]))}` : '';
+    const key = stage ? `${stage.id || ''}|${stage._side || ''}|${stage.highlandHeight ?? ''}|${(stage.rows || []).join('/')}|${JSON.stringify(/** @type {Array<{ key?: string, pos?: number[], active?: boolean, dir?: string }>} */ (stage.devices || []).map((d) => [d.key, d.pos, d.active, d.dir]))}` : '';
     if (key === this.stageKey) return;
     this.stageKey = key;
     this.stage = stage || null;
@@ -418,6 +418,7 @@ export class BoardScene {
       // the 8-player mode's wide 联防 field (render/app.js shows the stage widened): a second copy of the island
       const copy = this.officialBuilt.setWide?.(stage._wide || 0);
       if (copy && copy.parent !== this.officialRoot) this.officialRoot.add(copy);
+      this.officialBuilt.setSide?.(stage._side);   // 规程: the enemy area or the right-hand field beside the own one
       this.officialBuilt.setArea(this.area);
       this._buildDevices(board);
       this._buildGates(board);

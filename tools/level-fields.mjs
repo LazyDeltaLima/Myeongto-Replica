@@ -14,8 +14,11 @@
 // 7 — rects of the 19×21 frame), the own field of sub_01 and of sub_02 is the same tile for tile on all ten stages, and
 // the routes of every wave level both seasons have are the default season's shifted by the placeholder's origin (9, 2)
 // on one field, (1, 2) on the boss field. composeStageLevel puts the pieces back into the frame and placeWaveLevel moves
-// a wave level onto it, so build-data reads both seasons the same way. Which sub-level the client shows for which mode
-// (sub_01 alone vs sub_02 with a neighbour) is not read: the own field's tiles, devices and routes are the same in both.
+// a wave level onto it, so build-data reads both seasons the same way. The sim reads the frame alone: the own field's
+// tiles, devices and routes are the same in sub_01 and sub_02. What the frame cannot hold is the part of sub_01 beside
+// the own field — the enemy area the official game shows there while one field is on screen (the maintainer, on the
+// official screen 2026-12-05) — which lies where the frame has sub_02's right-hand field: composeStageLevel carries it
+// as `soloSide` for the screen (SOLO_SIDE), and the sim never reads it.
 
 /** The battle frame (GEO.ROWS × GEO.COLS). */
 export const FRAME_ROWS = 19;
@@ -49,6 +52,13 @@ export const STAGE_PIECES = Object.freeze([
   Object.freeze({ sub: 0, rows: [0, 6], cols: [0, 10], row0: 7 }),
   Object.freeze({ sub: 1, rows: [0, 5], cols: [11, 20], row0: 8, predef: [10, 20] }),
 ]);
+
+/**
+ * The part of sub_01 beside the own field (its enemy area), in the frame's coordinates where the screen draws it while
+ * one field is shown: sub rows 0–6 → frame rows 7–13, the same cols (sub_01 is 20 wide: the frame's last col is
+ * forbidden). It overlaps sub_02's right-hand field of STAGE_PIECES and is not part of the frame's map.
+ */
+export const SOLO_SIDE = Object.freeze({ sub: 0, rows: [0, 6], cols: [11, 20], row0: 7 });
 
 const rowsOf = (lv) => {
   const m = lv.mapData.map;
@@ -103,8 +113,26 @@ export function composeStageLevel(scene, subs) {
     for (const ch of s.predefines?.characterInsts || []) if (inPiece(p, ch.position)) characterInsts.push(moved(ch, dr, 0));
   }
   const base = subs[0];
+  // sub_01 beside the own field (SOLO_SIDE): tiles only — a device or a character standing there would be one the frame
+  // does not carry, so the generator stops on it
+  const side = SOLO_SIDE, sideSrc = rowsOf(subs[side.sub]);
+  const sideTiles = [];
+  for (let r = side.rows[0]; r <= side.rows[1]; r++) {
+    const line = [];
+    for (let c = side.cols[0]; c <= side.cols[1]; c++) {
+      const i = sideSrc[r]?.[c];
+      if (i == null && c < sideSrc[r].length) throw new Error(`composeStageLevel: sub_01 has no tile at (${r},${c})`);
+      line.push(i == null ? forbidden : subs[side.sub].mapData.tiles[i]);
+    }
+    sideTiles.push(line);
+  }
+  const inSide = (pos) => pos && pos.row >= side.rows[0] && pos.row <= side.rows[1] && pos.col >= side.cols[0];
+  for (const t of [...(subs[side.sub].predefines?.tokenInsts || []), ...(subs[side.sub].predefines?.characterInsts || [])]) {
+    if (inSide(t.position)) throw new Error(`composeStageLevel: sub_01 has ${t.inst?.characterKey} beside the own field at (${t.position.row},${t.position.col}) — the frame does not carry it`);
+  }
   return {
     ...scene,
+    soloSide: { row0: side.row0, col0: side.cols[0], tiles: sideTiles },
     options: base.options,
     // the scene's runes, not the battle fields' (m10's 盐坨子炮: the scene ATK −300 / MAX_HP +30000 / skill cost ×3, the
     // three sub-levels −400 / +170000 / ×2): the official device card shows ATK 900 and HP 60000 (1200 / 30000 + the

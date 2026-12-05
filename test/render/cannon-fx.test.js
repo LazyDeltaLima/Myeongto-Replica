@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { createFxLayer, stageCannons, CANNON_KEY, CANNON_MUZZLE } from '../../public/js/render/fxgame.js';
 import { getData } from '../../server/data.js';
+import { GEO } from '../../shared/constants.js';
 import { makeBattle, chessRec, enemyRec } from '../helpers/battleHarness.js';
 
 const ROOT = new URL('../../', import.meta.url);
@@ -102,7 +103,12 @@ test('the target mark and the rest phase: trap_cnnon_lockon held on the tile the
     assert.deepEqual([own.far.x, own.far.y], [fire.e[4].tx, fire.e[4].ty], 'the mark lies where the sim\'s shell falls');
     assert.ok(Math.abs(fire.at - own.every) < 0.11, `the sim\'s first shot at ${fire.at} s, the renderer\'s period ${own.every}`);
     assert.equal(own.every, 18);
-    assert.deepEqual(stageCannons(st, null).map((k) => `${k.r},${k.c}>${k.far.y},${k.far.x}`).sort(), ['13,14>9,14', '13,6>9,6', '6,14>2,14', '6,6>2,6'], 'the rest phase: every cannon of the stage, four tiles ahead');
+    const lanes = (rect) => stageCannons(st, rect).map((k) => `${k.r},${k.c}>${k.far.y},${k.far.x}`).sort();
+    assert.deepEqual(lanes(null), ['13,14>9,14', '13,6>9,6', '6,14>2,14', '6,6>2,6'], 'every cannon of the stage, four tiles ahead');
+    // the rest phase's are the prep field's (the official rest phase shows that field's level alone): the own board's
+    // one, the boss field's two in the Final Assault prep
+    assert.deepEqual(lanes(GEO.NORMAL_RECT), ['13,6>9,6'], 'the own rest phase: the own board\'s cannon');
+    assert.deepEqual(lanes(GEO.BOSS_RECT), ['6,14>2,14', '6,6>2,6'], 'the Final Assault prep: the boss field\'s');
     // a battle's cannon: the mark with its idle effect, no shot of its own
     let { L, seen, frame } = await layer();
     L.setCannons([{ ...own, z: 0 }]);
@@ -208,7 +214,8 @@ test('at quality \'low\' the cannon\'s events stay with the procedural FX (the m
 
 test('render/app.js lays the cannons as each phase is entered: the battle\'s on its rect, the rest phase\'s (`rest`) shooting by themselves', () => {
   const app = read('public/js/render/app.js');
-  assert.match(app, /fxGame\.setCannons\(stageCannons\(stageRec, mode === 'battle' && battleMeta \? battleMeta\.rect : null\)[^\n]*\{ rest \}\)/);
+  assert.match(app, /const field = mode === 'battle' && battleMeta \? battleMeta\.rect : prepXf\.kind === 'bossPrep' \? GEO\.BOSS_RECT : GEO\.NORMAL_RECT;/);
+  assert.match(app, /fxGame\.setCannons\(stageCannons\(stageRec, field\)[^\n]*\{ rest \}\)/);
   assert.match(app, /const rest = mode !== 'battle' \|\| !!battleMeta\?\.prep;/);
   const calls = app.split('layCannons();').length - 1;
   assert.ok(calls >= 3, `enterBattle, enterPrepMode and a stage arriving in the rest phase lay them (${calls})`);
