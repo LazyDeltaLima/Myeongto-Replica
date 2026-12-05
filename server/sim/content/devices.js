@@ -54,6 +54,7 @@ import { abOf, T } from './enemies/helpers.js';
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
+/** @import { Projectile } from '../projectiles.js' */
 /** @import { Scheduled } from '../battle/hooks.js' */
 /** @import { MetaRegistry } from '../../match/effectsMeta.js' */
 /**
@@ -66,7 +67,7 @@ import { abOf, T } from './enemies/helpers.js';
  * @typedef {{ fx: number, fy: number, dir: string, bb: Record<string, unknown> }} Flow
  * @typedef {{ d: StageDevice, dir: string, damage: number, atkMul: number, moveMul: number, interval: number }} Storm
  * @typedef {{ alias: string | null, x: number, y: number, lane: Set<number>, far: number, atk: number, every: number,
- *   sp: number, pax: Unit | null, shot: boolean, d: StageDevice, hp: number, unit: Unit | null, dying: boolean }} Cannon
+ *   sp: number, pax: Unit | null, marked: Unit | null, shells: Projectile[], d: StageDevice, hp: number, unit: Unit | null, dying: boolean }} Cannon
  * @typedef {{ byPlayer: Map<string, Map<string, boolean>>, global: Map<string, boolean>, terrain: Uint8Array,
  *   hasTerrain: boolean, flow: Map<number, Flow>, turrets: Map<string, Unit>, platformOn: Set<number>,
  *   platformOff: Set<number>, crateOff: Set<number>, storms: Storm[], mounds: Set<number>, cannons: Cannon[],
@@ -759,7 +760,10 @@ const CANNON_KEY = 'trap_196_cnnon';
 const CANNON_EVERY = 6;
 /** EnemyCannon00D's range 4-1 at the device's level 1 (character_table talents): its own tile and four ahead. */
 const CANNON_REACH = 4;
-/** projectile_trap_cnnon_small_death: speed 5 tiles/s. */
+/** projectile_trap_cnnon_small_death: speed 5 tiles/s. A SimpleProjectile with a `_mainEffect` and its
+ * `_eliminatableStatus` / `_movementAdjustableStatus` AUTOMATIC: one that may be wiped and slowed in the air (逻各斯 S3 —
+ * tools/local-extract/enemy_projectiles.py writes `elim` 0 / `adjust` 0 on those that may not, none on this one;
+ * test/seasons-act3-stages.test.js holds the two to the extraction). */
 const CANNON_SHOT_SPEED = 5;
 /** Others/Direction/Talents/Eat's Selector: a PhysicsRange with a CircleCollider2D of radius 1 around the device — a 2D
  * physics overlap, so an enemy counts while its own collider circle (body.js colliderRadius: 0.1) touches it, as the
@@ -813,7 +817,7 @@ function buildCannons(battle, st) {
       else if (r.key === 'char_skill_cd_mul') every = Math.round(every * num(r.bb?.scale, 1));
     }
     // `far`: the farthest tile of its lane on this battle's grid, where every shell falls (fireCannon)
-    st.cannons.push({ alias: aliasOf(d), x: d.col, y: d.row, lane: new Set(lane), far: /** @type {number} */ (lane.at(-1)), atk: Math.max(0, atk), every: Math.max(1, every), sp: 0, pax: null, shot: false,
+    st.cannons.push({ alias: aliasOf(d), x: d.col, y: d.row, lane: new Set(lane), far: /** @type {number} */ (lane.at(-1)), atk: Math.max(0, atk), every: Math.max(1, every), sp: 0, pax: null, marked: null, shells: [],
       d, hp: Math.max(1, hp), unit: null, dying: false });
   }
   // cnnon_t[death] (GeneralAbilities/Death): UNDEADABLE — a blow that would break it leaves it at 1 HP (cannonFatal)
@@ -850,7 +854,8 @@ function spawnCannonUnit(battle, k) {
  *   - Eat holds a passenger (one in a flying shell is still held): Eat stops looking, the cannon becomes untargetable
  *     (cnnon_t[target_free]), is marked (cnnon_kill_mark) and casts once more at once (cnnon_s[enemy_canon_death] → the
  *     same EnemyCannon00D; cnnon_death[stop_attack] ends its SP). The next of its shells to land lets its passenger go
- *     and, the cannon being marked, breaks it (the shell's ON_REACHED_TARGET actions).
+ *     and, the cannon being marked, breaks it (the shell's ON_REACHED_TARGET actions); one wiped in the air kills the
+ *     passenger and breaks it as well (its ON_PROJECTILE_ELIMINATE actions — cannonShellWiped).
  *   - no passenger: it breaks at once, by its own buff (InstantKill of the buff's owner) — nobody's kill.
  * @param {Battle} battle @param {Cannon} k @param {{ prevented: boolean }} c the 'fatal' context
  */
@@ -864,11 +869,19 @@ function cannonFatal(battle, k, c) {
   fireCannon(battle, k);
 }
 
-/** The cannon breaks: its unit dies with no killer; the renderer's signal `dead`. @param {Battle} battle @param {Cannon} k */
+/**
+ * The cannon breaks: its unit dies with no killer; the renderer's signal `dead`. Its shells in the air stop with it
+ * (cnnon_t[death] ON_OWNER_BEFORE_DEAD FinishManagedProjectiles → Projectile.Interrupt): a stopped shell is not a wiped
+ * one and has neither `_alwaysReachInTheEnd` nor `_alwaysHitTraceTargetInTheEnd`, so it neither lands nor hits, and its
+ * ON_PROJECTILE_STOP has no action (공식 클라에서 확인 2026-12-05).
+ * @param {Battle} battle @param {Cannon} k
+ */
 function cannonBreak(battle, k) {
   const u = k.unit;
   if (!u || !u.alive) return;
   k.dying = true;
+  for (const p of k.shells) battle.projectiles.stop(p);
+  k.shells.length = 0;
   battle.fx('cannon', { x: k.x, y: k.y, dead: 1 });
   battle.kill(u, null);
 }
@@ -925,7 +938,7 @@ function tickCannon(battle, k, dt) {
   if (!battle.started) return;
   if (!k.unit) k.unit = spawnCannonUnit(battle, k);
   if (k.unit && !k.unit.alive) return;   // broken
-  if (k.pax && !k.pax.alive) { cannonCarry(battle, k, k.pax, 0); k.pax = null; k.shot = false; }
+  if (k.pax && !k.pax.alive) { cannonCarry(battle, k, k.pax, 0); k.pax = null; k.marked = null; }
   // marked for its end with nobody left to carry (the passenger died aboard): it breaks
   if (k.dying) { if (!k.pax) cannonBreak(battle, k); return; }   // Eat looks no more, the SP stands (cnnon_death[stop_attack])
   if (!k.pax) {
@@ -964,47 +977,84 @@ function fireCannon(battle, k) {
   // the field's bottom, a unit right next to the cannon is never shot」; 공식 클라에서 확인 — TileSelector._DoFilter)
   if (k.far < 0) return;
   const r = Math.floor(k.far / COLS), c = k.far % COLS;
-  // cnnon_t[mark_passenger] at the cast start: the passenger it carries now. It stays one of the cannon's passengers until
-  // the shell lands (DurBusAbilityReleasePassenger on arrival), so Eat (max_target 1: `_SearchPassengers` takes nobody
-  // while it holds `m_maxCount`) takes no other meanwhile
-  const pax = k.shot ? null : k.pax;
-  if (pax) k.shot = true;
+  // cnnon_t[mark_passenger] at the cast start (DurBusAbilityCheckPassengers `_markCurrentPassengers`): the passenger it
+  // carries now is the marked one. It stays the cannon's passenger until a shell lands (DurBusAbilityReleasePassenger on
+  // arrival, `_releaseMarkedOnly`), so Eat (max_target 1: `_SearchPassengers` takes nobody while it holds `m_maxCount`)
+  // takes no other meanwhile. The passenger rides in the cannon, not in a shell: whichever shell lands first lets the
+  // marked one go at its own point, and whichever is wiped kills the one aboard (cannonShellWiped)
+  const fresh = k.pax && k.marked !== k.pax ? k.pax : null;
+  k.marked = k.pax;
   const flight = hypot(c - k.x, r - k.y) / CANNON_SHOT_SPEED;
   // the renderer's signal (render/fxgame.js cannonFx): the cast (trap_cnnon_attack_start on the cannon) and the shell
-  // (projectile_trap_cnnon_small_death) from the cannon to the tile, `t` s in the air; its landing is the 'explode' below
-  battle.fx('cannon', { x: k.x, y: k.y, fire: 1, tx: c, ty: r, t: flight, pax: pax ? pax.id : null });
-  battle.after(flight, () => {
-    // the cannon broke while this shell flew: it goes with it (cnnon_t[death] ON_OWNER_BEFORE_DEAD FinishManagedProjectiles
-    // stops its shells) [ASSUMED·engine: whether a shell stopped this way still bursts where it is was not followed — it
-    // can only be the empty last shell behind the one that carried the passenger]
-    if (k.unit && !k.unit.alive) return;
-    // the shell's range x-4: the 3×3 around its point, any motion, 迷彩 ignored — physical, the device's ATK × 1
-    const hit = battle.allies().filter((a) => a.alive && a.deployed && !a.hidden && a.kind !== 'device' && areaSelectable(null, a)
-      && Math.abs(a.tileR - r) <= 1 && Math.abs(a.tileC - c) <= 1);
-    // `hit`: the units it hits (the renderer plays the shell's `_effectsWhenHit` on them)
-    battle.fx('explode', { x: c, y: r, r: 1.5, kind: 'cnnonShell', hit: hit.map((a) => a.id) });
-    for (const a of hit) battle.dealDamage(null, a, { amount: k.atk, type: 'phys', sourceless: true, isSplash: true, tags: ['cnnonShell'] });
-    // the shell's ON_REACHED_TARGET actions: let the marked passenger go, then break a cannon marked cnnon_kill_mark
-    if (pax && k.pax === pax) { k.pax = null; k.shot = false; cannonCarry(battle, k, pax, 0); }
-    if (k.dying) cannonBreak(battle, k);
-    if (!pax || !pax.alive) return;
-    // DurBusAbilityReleasePassenger on the shell's trace point ± `_randomOffsetBound`; the route stays its own
-    pax.x = c + battle.rng.range(-CANNON_DROP_SCATTER, CANNON_DROP_SCATTER);
-    pax.y = r + battle.rng.range(-CANNON_DROP_SCATTER, CANNON_DROP_SCATTER);
-    battle._clampPos(pax);
-    const R = pax.route;
-    if (R) pax.route = { legs: R.legs.slice(), legIdx: R.legIdx, pts: null, ptIdx: 0, suffix: null, version: -1, waitLeft: R.waitLeft };
-    pax.pauseUntil = -Infinity;
-    pax.mem.cannonArrive = battle.time + CANNON_ARRIVE;
-    battle._setHidden(pax, false, { fx: false });
-    // cnnon_t[release] (Eat's `_buffsToReleasedPassenger`) is what 寻险水手's talent buff sailor_t[move_speed_up] looks
-    // for: then move speed × `MoveSpeedUp.move_speed` (FINAL_SCALER) for `MoveSpeedUp.speed_up_duration` s (규정 표
-    // buff_template_data; handbook 「被<盐坨子炮>传送时，移动速度短暂提升」). Its rope-bridge branch (tile_quicksand) has no
-    // tile on a battle field.
-    const ab = abOf(battle, pax);
-    const up = T(ab, 'MoveSpeedUp.move_speed'), upFor = T(ab, 'MoveSpeedUp.speed_up_duration');
-    if (up != null && upFor) battle.addBuff(pax, { key: 'sailor_t[speed_up]', duration: upFor, refresh: 'replace', mods: { moveMul: Math.max(0, up) } });
-  });
+  // (projectile_trap_cnnon_small_death) from the cannon to the tile, `t` s in the air at its own speed (`id`: the
+  // cannon's unit — a 'shotSlow' names the shell by it); its landing is the 'explode' below
+  battle.fx('cannon', { x: k.x, y: k.y, fire: 1, tx: c, ty: r, t: flight, pax: fresh ? fresh.id : null, id: k.unit ? k.unit.id : null });
+  // the shell is a projectile of the battle: 逻各斯 S3 slows it on his range and wipes it there as the skill ends
+  const shell = battle.addProjectile({ from: { x: k.x, y: k.y }, to: { x: c, y: r }, speed: CANNON_SHOT_SPEED, visual: 'enemy', source: k.unit,
+    onWipe: () => { dropShell(k, shell); cannonShellWiped(battle, k); },
+    onHit: () => { dropShell(k, shell); cannonShellLands(battle, k, r, c); } });
+  k.shells.push(shell);
+}
+
+/** @param {Cannon} k @param {Projectile} p */
+function dropShell(k, p) {
+  const i = k.shells.indexOf(p);
+  if (i >= 0) k.shells.splice(i, 1);
+}
+
+/**
+ * A shell wiped in the air (逻各斯 S3's end — Projectile.TryEliminate): it does not land, and its ON_PROJECTILE_ELIMINATE
+ * actions run instead — DurBusAbilityKillPassengers `_killLastPassenger` (DurbusAbility.KillLastPassenger: the last
+ * passenger still aboard dies by itself, marked or not, whichever shell it was), then a cannon marked cnnon_kill_mark
+ * breaks (공식 클라에서 확인 2026-12-05).
+ * @param {Battle} battle @param {Cannon} k
+ */
+function cannonShellWiped(battle, k) {
+  if (k.unit && !k.unit.alive) return;
+  const pax = k.pax;
+  if (pax && pax.alive) {
+    k.pax = null; k.marked = null;
+    cannonCarry(battle, k, pax, 0);
+    battle.kill(pax, null);   // Entity.Suicide: nobody's kill
+  }
+  if (k.dying) cannonBreak(battle, k);
+}
+
+/**
+ * A shell of cannon `k` lands on tile (`r`, `c`): its splash, then its ON_REACHED_TARGET actions.
+ * @param {Battle} battle @param {Cannon} k @param {number} r @param {number} c
+ */
+function cannonShellLands(battle, k, r, c) {
+  if (k.unit && !k.unit.alive) return;   // (its shells stop as it breaks: cannonBreak)
+  // the shell's range x-4: the 3×3 around its point, any motion, 迷彩 ignored — physical, the device's ATK × 1. Its
+  // `professionMask` 1023 is every profession, traps and tokens too; the sim's ally devices stay out of area damage
+  // as everywhere (no ally-side trap stands on a 规程 field — docs/rules/sim.md 대포 「염괴포」)
+  const hit = battle.allies().filter((a) => a.alive && a.deployed && !a.hidden && a.kind !== 'device' && areaSelectable(null, a)
+    && Math.abs(a.tileR - r) <= 1 && Math.abs(a.tileC - c) <= 1);
+  // `hit`: the units it hits (the renderer plays the shell's `_effectsWhenHit` on them)
+  battle.fx('explode', { x: c, y: r, r: 1.5, kind: 'cnnonShell', hit: hit.map((a) => a.id) });
+  for (const a of hit) battle.dealDamage(null, a, { amount: k.atk, type: 'phys', sourceless: true, isSplash: true, tags: ['cnnonShell'] });
+  // the shell's ON_REACHED_TARGET actions: let the marked passenger go, then break a cannon marked cnnon_kill_mark
+  const pax = k.marked && k.pax === k.marked ? k.marked : null;
+  if (pax) { k.pax = null; k.marked = null; cannonCarry(battle, k, pax, 0); }
+  if (k.dying) cannonBreak(battle, k);
+  if (!pax || !pax.alive) return;
+  // DurBusAbilityReleasePassenger on the shell's trace point ± `_randomOffsetBound`; the route stays its own
+  pax.x = c + battle.rng.range(-CANNON_DROP_SCATTER, CANNON_DROP_SCATTER);
+  pax.y = r + battle.rng.range(-CANNON_DROP_SCATTER, CANNON_DROP_SCATTER);
+  battle._clampPos(pax);
+  const R = pax.route;
+  if (R) pax.route = { legs: R.legs.slice(), legIdx: R.legIdx, pts: null, ptIdx: 0, suffix: null, version: -1, waitLeft: R.waitLeft };
+  pax.pauseUntil = -Infinity;
+  pax.mem.cannonArrive = battle.time + CANNON_ARRIVE;
+  battle._setHidden(pax, false, { fx: false });
+  // cnnon_t[release] (Eat's `_buffsToReleasedPassenger`) is what 寻险水手's talent buff sailor_t[move_speed_up] looks
+  // for: then move speed × `MoveSpeedUp.move_speed` (FINAL_SCALER) for `MoveSpeedUp.speed_up_duration` s (규정 표
+  // buff_template_data; handbook 「被<盐坨子炮>传送时，移动速度短暂提升」). Its rope-bridge branch (tile_quicksand) has no
+  // tile on a battle field.
+  const ab = abOf(battle, pax);
+  const up = T(ab, 'MoveSpeedUp.move_speed'), upFor = T(ab, 'MoveSpeedUp.speed_up_duration');
+  if (up != null && upFor) battle.addBuff(pax, { key: 'sailor_t[speed_up]', duration: upFor, refresh: 'replace', mods: { moveMul: Math.max(0, up) } });
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -6,6 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { getData } from '../server/data.js';
 import { makeMatch } from './match/harness.js';
 import { makeBattle, chessRec, enemyRec } from './helpers/battleHarness.js';
@@ -362,6 +363,105 @@ test('规程 盐坨子炮 unit breaks as cnnon_t[death]: at 1 HP with nobody abo
   h2.run(0.5);
   assert.ok(!u2.alive && !w.hidden && w.alive, 'landed: the passenger is dropped and the cannon breaks');
   assert.ok(sig.some((s) => s.dead), 'the renderer\'s `dead` signal');
+});
+
+test('规程 盐坨子炮 shell is a projectile 逻各斯 S3 holds and wipes: wiped, it does not land and the passenger aboard dies by itself; a cannon marked for its end breaks on the wipe; the shells of a broken cannon stop', () => {
+  // docs/rules/sim.md 대포 「염괴포」 「포탄이 지워질 때」: the shell's ON_PROJECTILE_ELIMINATE actions (KillLastPassenger, then
+  // the kill mark). The cause it guards: a shell flown by a timer is no projectile, and 逻各斯 S3 cannot wipe it.
+  const id = 'act3autochess_m10';
+  const shot = JSON.parse(readFileSync(new URL('../tools/assets/local-enemy-bindings.json', import.meta.url), 'utf8')).$projectiles.projectile_trap_cnnon_small_death;
+  assert.ok(shot && shot.speed === 5 && shot.elim !== 0 && shot.adjust !== 0, `the extracted shell flies at 5 and may be wiped and slowed (devices.js CANNON_SHOT_SPEED): ${JSON.stringify(shot)}`);
+  const defs = { ...stageDefs(id), enemies: {
+    enemy_walk: enemyRec({ key: 'enemy_walk', hp: 1e9, speed: 1, mass: 1, taunt: -2 }),
+    enemy_far: enemyRec({ key: 'enemy_far', hp: 1e9, speed: 1, mass: 4 }) } };
+  const logos = { uid: 1, diy: { slot: 'chess_char_6_diy1_a', charId: 'char_4133_logos', skillIndex: 2 }, elite: true, row: 11, col: 4 };
+  const mine = (p) => p.x === 6 && p.y === 13;
+
+  // 逻各斯 S3 (30 s) over the shell's lane: a shell flies his three tiles at 5 % in 12 s, so the first one (18 s) gets
+  // through and the second (36 s, with the passenger that boards at 32 s) is still held as the skill ends — wiped
+  const h = makeBattle({ stageId: id, defs, units: [logos], flags: { dpPerSec: 0 }, captureNoisy: true,
+    enemies: [{ key: 'enemy_walk', time: 32, pos: [12.6, 6], route: standStill([12.6, 6]) }, { key: 'enemy_far', pos: [11, 6], route: standStill([11, 6]) }],
+    autoFinish: false, timeLimit: 120 });
+  const kills = [], sig = [], blasts = [], slow = [];
+  h.b.on('kill', (c) => kills.push([c.victim.defId, c.killer ? c.killer.defId : null]));
+  const fx = h.b.fx.bind(h.b);
+  h.b.fx = (kind, p) => {
+    if (kind === 'cannon' && mine(p)) sig.push({ ...p, at: h.b.time });
+    if (kind === 'explode' && p.kind === 'cnnonShell' && p.x === 6) blasts.push(h.b.time);
+    if (kind === 'shotSlow') slow.push({ ...p });
+    return fx(kind, p);
+  };
+  h.step(1);
+  const u = h.unit(1), k = cannonUnit(h);
+  h.run(10);
+  u.skill.gainSp(999);
+  assert.ok(u.skill.activate('test'), '延异视阈 cast');
+  h.runUntil(() => sig.some((x) => x.fire), 10);
+  h.step(2);
+  const first = h.b.projectiles.list.find((p) => p.source === k);
+  assert.ok(first && !first.noWipe && !first.fixed, 'the shell is a projectile of the battle, one that may be wiped and slowed');
+  h.run(3);
+  assert.ok(!first.done && Math.abs(first.moveScale - 0.05) < 1e-9 && blasts.length === 0, `held on his range at 5 % (its 0.8 s of flight long over): ${first.moveScale}`);
+  assert.ok(slow.some((x) => x.from === k.id && x.rate < 1), 'the view is told the held shell by the cannon\'s id');
+  h.runUntil(() => sig.filter((x) => x.fire).length === 2, 20);
+  assert.ok(first.done && blasts.length === 1, 'the first shell left his range and landed');
+  const w = h.enemy('enemy_walk'), fire = sig.filter((x) => x.fire)[1];
+  assert.ok(w.hidden, 'aboard');
+  assert.ok(fire.id === k.id && fire.pax === w.id, `the shot's signal names the cannon's unit (a 'shotSlow' finds its trail by it) and its passenger: ${JSON.stringify(fire)}`);
+  h.step(2);
+  const shell = h.b.projectiles.list.find((p) => p.source === k);
+  assert.ok(shell && shell !== first, 'the second shell');
+  slow.length = 0;
+  h.runUntil(() => !u.skill.active, 10);
+  h.step();
+  assert.ok(shell.done && blasts.length === 1, 'wiped as the skill ends: it never lands');
+  assert.ok(slow.some((x) => x.from === k.id && x.clear), 'the view is told the wipe');
+  assert.ok(!w.alive, 'ON_PROJECTILE_ELIMINATE: the passenger aboard dies (KillLastPassenger)');
+  assert.deepEqual(kills.filter((x) => x[0] === 'enemy_walk'), [['enemy_walk', null]], 'by itself: nobody\'s kill');
+  assert.ok(k.alive && sig.some((x) => x.carry === 0 && x.pax === w.id), 'the cannon stands (no kill mark) and its passenger sign goes');
+  h.run(3);
+  assert.equal(blasts.length, 1, 'nothing lands afterwards');
+
+  // a cannon marked for its end (1 HP with a passenger aboard): its last shell wiped kills the passenger and breaks it
+  const h2 = makeBattle({ stageId: id, defs: { ...defs, chess: { t_hit: hitterRec('t_hit', 33000) } },
+    units: [{ chessId: 't_hit', row: 11, col: 6 }],
+    enemies: [{ key: 'enemy_walk', pos: [12.6, 6], route: standStill([12.6, 6]) }], autoFinish: false, timeLimit: 60 });
+  const blasts2 = [];
+  const fx2 = h2.b.fx.bind(h2.b);
+  h2.b.fx = (kind, p) => { if (kind === 'explode' && p.kind === 'cnnonShell' && p.x === 6) blasts2.push(h2.b.time); return fx2(kind, p); };
+  h2.step(1);
+  const k2 = cannonUnit(h2), w2 = h2.enemy('enemy_walk');
+  h2.runUntil(() => k2.hp <= 1, 10);
+  h2.step(2);
+  const last = h2.b.projectiles.list.find((p) => p.source === k2);
+  assert.ok(last && k2.alive && w2.hidden, 'its last shell is in the air');
+  h2.b.projectiles.wipe(last);
+  assert.ok(!w2.alive && !k2.alive, 'wiped: the passenger dies and the marked cannon breaks');
+  h2.run(2);
+  assert.equal(blasts2.length, 0, 'nothing lands');
+
+  // a cannon that breaks with a shell in the air: the shell stops there — no landing, no hit
+  const h3 = makeBattle({ stageId: id, defs: { ...defs, chess: { t_guard: guardRec() } },
+    units: [{ chessId: 't_guard', row: 11, col: 2 }],
+    enemies: [{ key: 'enemy_far', pos: [9, 2], route: standStill([9, 2]) }], autoFinish: false, timeLimit: 60 });
+  const blasts3 = [];
+  const fx3 = h3.b.fx.bind(h3.b);
+  let fired3 = false;
+  h3.b.fx = (kind, p) => {
+    if (kind === 'explode' && p.kind === 'cnnonShell' && p.x === 6) blasts3.push(h3.b.time);
+    if (kind === 'cannon' && mine(p) && p.fire) fired3 = true;
+    return fx3(kind, p);
+  };
+  h3.step(1);
+  const k3 = cannonUnit(h3);
+  h3.runUntil(() => fired3, 20);
+  h3.step(2);
+  const flying = h3.b.projectiles.list.find((p) => p.source === k3);
+  assert.ok(flying && !flying.done, 'a shell in the air');
+  h3.b.dealDamage(null, k3, { amount: 1e9, type: 'true', sourceless: true });
+  assert.ok(!k3.alive, 'broken (nobody aboard)');
+  h3.run(2);
+  assert.ok(flying.done && blasts3.length === 0, 'stopped with its cannon: it neither lands nor hits (a stopped shell is not a wiped one)');
 });
 
 test('规程 盐坨子炮 Eat: the highest 仇恨 in the circle first (taunt before nearness), an enemy whose 0.1 collider touches radius 1; 寻险水手 dropped by a shell runs × 2 for 1 s', () => {

@@ -93,7 +93,7 @@ const enemyShot = (p) => p && p.source && p.source.side === 'enemy';
  * 'shotSlow' { from: its shooter, tgt: its target, rate: the speed share now | clear: 1 it is gone } (render/fx/shotslow.js).
  * @param {Battle} battle @param {Unit} unit @param {Projectile} p @param {Record<string, number>} change
  */
-const shotFx = (battle, unit, p, change) => battle.fx('shotSlow', { x: p.x, y: p.y, id: unit.id, from: p.source.id, tgt: p.target?.id ?? null, ...change });
+const shotFx = (battle, unit, p, change) => battle.fx('shotSlow', { x: p.x, y: p.y, id: unit.id, from: /** @type {Unit} */ (p.source).id, tgt: p.target?.id ?? null, ...change });
 
 /**
  * A shot's speed share: the holders' scales multiplied (`BasicMovement._CalculateFinalMoveScale`: every registered modifier),
@@ -139,12 +139,13 @@ function endShots(battle, unit, clear) {
   const set = unit.rangeKeySet;
   let n = 0;
   if (clear && set && battle.projectiles) {
-    const keep = [];
-    for (const p of battle.projectiles.list) {
-      // (`Projectile.eliminatable`: tools/local-extract/enemy_projectiles.py `elim`)
-      if (enemyShot(p) && !p.noWipe && set.has(tileOf(p))) { n++; SLOWED.delete(p); shotFx(battle, unit, p, { clear: 1 }); } else keep.push(p);
+    const sys = battle.projectiles;
+    for (const p of sys.list.slice()) {
+      // (`Projectile.eliminatable`: tools/local-extract/enemy_projectiles.py `elim`); a wiped shot runs its own
+      // ON_PROJECTILE_ELIMINATE actions (ProjectileSystem.wipe — the 盐坨子炮's shell kills the passenger aboard)
+      if (enemyShot(p) && !p.noWipe && set.has(tileOf(p))) { n++; SLOWED.delete(p); shotFx(battle, unit, p, { clear: 1 }); sys.wipe(p); }
     }
-    battle.projectiles.list = keep;
+    sys.compact();
   }
   for (const p of battle.projectiles?.list ?? []) {
     const by = enemyShot(p) && SLOWED.get(p);

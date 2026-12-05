@@ -6,6 +6,7 @@
 // A straight shot (`dir` {x,y}, an official FIXED_DIRECTION projectile) flies that way at `speed` without a target and
 // asks `sweep(projectile)` after each step for a unit it touches: the first one ends it there (`onHit` with that target);
 // none within `maxAge` s and it ends unseen (`onExpire(ctx)` if given).
+// `onWipe(ctx)`: what a shot wiped in the air does instead of landing (wipe(): 逻各斯 S3's end on an `eliminatable` shot).
 // A projectile is a battle object of its own (the client's Projectile is a BObject): it takes a `seq` from the units'
 // counter (Battle._deploySeq) when fired and flies in the units' tick line (battle/lifecycle.js _tickUnits, step()),
 // first in the step after the one it was fired in — fired in a unit's turn, by a timer before the line or by the
@@ -21,8 +22,20 @@
 import { PROJECTILE_SPEED } from './constants.js';
 import { hypot } from './detmath.js';
 /** @import { Battle } from './Battle.js' */
+/** @import { Unit } from './units.js' */
+/** @import { HitInfo } from './ai.js' */
 
 /** A projectile in flight (ProjectileSystem.add's record). @typedef {ReturnType<ProjectileSystem['add']>} Projectile */
+/** What a callback of a shot is given. @typedef {{ battle: Battle, projectile: (Projectile & { cachedAtk?: HitInfo['cachedAtk'] }) | { cachedAtk?: HitInfo['cachedAtk'] }, target: Unit | null, x: number, y: number }} ShotCtx
+ * (`projectile`: the record, or what a kit that lands a shot again by hand passes in its place) */
+/**
+ * A shot's options (the header): the fields ProjectileSystem.add reads.
+ * @typedef {{ from?: { x?: number, y?: number, id?: number } | null, to?: { x: number, y: number } | null, target?: Unit | null,
+ *   dir?: { x: number, y: number } | null, ends?: { from?: readonly number[], to?: readonly number[] } | null, speed?: number,
+ *   visual?: string, source?: Unit | { x: number, y: number, id?: number } | null, hitDead?: boolean, fixed?: boolean, noWipe?: boolean, data?: unknown, maxAge?: number,
+ *   onHit?: ((c: ShotCtx) => unknown) | null, onExpire?: ((c: ShotCtx) => unknown) | null, onWipe?: ((c: ShotCtx) => unknown) | null,
+ *   sweep?: ((p: Projectile) => Unit | null | undefined) | null, [key: string]: unknown }} ShotOpts
+ */
 
 let seq = 0;
 /** @param {unknown} v @param {number} d @returns {number} */
@@ -38,7 +51,7 @@ export class ProjectileSystem {
     this.landing = 0;
   }
 
-  /** @param {Record<string, any>} p the shot's options (header) */
+  /** @param {ShotOpts} p the shot's options (header) */
   add(p) {
     const from = p.from || { x: 0, y: 0 };
     // non-finite coordinates would never "arrive" (NaN distance) and leak the projectile for maxAge
@@ -63,10 +76,11 @@ export class ProjectileSystem {
       // where it flies to off the target's spot (`ends.to`: the hit point; none at a fixed point)
       ax: p.to ? 0 : fin(lead?.to?.[0], 0),
       ay: p.to ? 0 : fin(lead?.to?.[1], 0),
-      speed: p.speed > 0 ? p.speed : PROJECTILE_SPEED,
+      speed: p.speed != null && p.speed > 0 ? p.speed : PROJECTILE_SPEED,
       onHit: p.onHit ?? null,
       visual: p.visual ?? 'arrow',
-      source: p.source ?? (p.from && p.from.id != null ? p.from : null),
+      // (a shooter that is no unit — a spot with an id — is kept as it was given)
+      source: /** @type {Unit | null} */ (p.source ?? (p.from && p.from.id != null ? p.from : null)),
       hitDead: !!p.hitDead,
       // may 逻各斯 S3 slow / wipe it (tools/local-extract/enemy_projectiles.py `adjust` / `elim`; the client's movementAdjustable / eliminatable)
       fixed: !!p.fixed,
@@ -75,8 +89,10 @@ export class ProjectileSystem {
       dir: /** @type {{ x: number, y: number } | null} */ (null),
       sweep: typeof p.sweep === 'function' ? p.sweep : null,
       onExpire: p.onExpire ?? null,
+      // runs when it is wiped in the air (wipe): the client's ON_PROJECTILE_ELIMINATE actions
+      onWipe: typeof p.onWipe === 'function' ? p.onWipe : null,
       age: 0,
-      maxAge: p.maxAge > 0 ? p.maxAge : 10,
+      maxAge: p.maxAge != null && p.maxAge > 0 ? p.maxAge : 10,
       moveScale: 1,
     };
     if (p.dir) {
@@ -110,11 +126,13 @@ export class ProjectileSystem {
     if (p.dir) {
       p.x += p.dir.x * p.speed * t;
       p.y += p.dir.y * p.speed * t;
-      const hit = p.sweep ? this.battle._safe(() => p.sweep(p), 'projectile.sweep', p.source) : null;
+      const sweep = p.sweep;
+      const hit = sweep ? this.battle._safe(() => sweep(p), 'projectile.sweep', p.source) : null;
       if (hit) { p.target = hit; p.tseq = hit.deploySeq; this._land(p); }
       else if (p.age >= p.maxAge) {
         p.done = true;
-        if (p.onExpire) this.battle._safe(() => p.onExpire({ battle: this.battle, projectile: p, target: null, x: p.x, y: p.y }), 'projectile.onExpire', p.source);
+        const end = p.onExpire;
+        if (end) this.battle._safe(() => end({ battle: this.battle, projectile: p, target: null, x: p.x, y: p.y }), 'projectile.onExpire', p.source);
       }
       return;
     }
@@ -138,13 +156,30 @@ export class ProjectileSystem {
   /** @param {Projectile} p */
   _land(p) {
     p.done = true;
-    if (!p.onHit) return;
+    const onHit = p.onHit;
+    if (!onHit) return;
     const t = p.target && p.target.alive && p.target.deploySeq === p.tseq ? p.target : null;
     this.battle._safe(() => {
       this.landing++;
-      try { p.onHit({ battle: this.battle, projectile: p, target: t, x: p.x, y: p.y }); } finally { this.landing--; }
+      try { onHit({ battle: this.battle, projectile: p, target: t, x: p.x, y: p.y }); } finally { this.landing--; }
     }, 'projectile.onHit', p.source);
   }
+
+  /**
+   * Wipe projectile `p` in the air (the client's Projectile.TryEliminate, for one that is `eliminatable` — the caller
+   * asks `noWipe`): it ends without landing, and its `onWipe` runs (ON_PROJECTILE_ELIMINATE). Dropped at the next compact().
+   * @param {Projectile} p
+   */
+  wipe(p) {
+    if (p.done) return;
+    p.done = true;
+    const wiped = p.onWipe;
+    if (wiped) this.battle._safe(() => wiped({ battle: this.battle, projectile: p, target: null, x: p.x, y: p.y }), 'projectile.onWipe', p.source);
+  }
+
+  /** Stop projectile `p` in the air with nothing run (the client's Projectile.Interrupt on one that neither reaches nor
+   * hits in the end). @param {Projectile} p */
+  stop(p) { p.done = true; }
 
   clear() { this.list = []; }
 }

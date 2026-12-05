@@ -4,6 +4,7 @@
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
+/** @import { ShotOpts } from '../projectiles.js' */
 import { dealDamage as pipeDamage, heal as pipeHeal, applyHpLoss, makeDamageInfo, reduceElement, leaderHitLimit, hitFx } from '../damage.js';
 import { effectiveProfile, performAttack, acquireTargets } from '../ai.js';
 
@@ -36,7 +37,7 @@ export class BattleCombat {
    * — except with `noHitLimit: true`: a share of the leader's pool that is no hit (胄's 死亡集群 drone link, content/bosses.js).
    * `moment`: a kit's official effect moment for the loss (the 'dmg' event's 9th field, damage.js fxField).
    * @param {Unit} target @param {number} amount
-   * @param {{ source?: Unit | null, silent?: boolean, tags?: string[] | null, from?: Record<string, any> | null,
+   * @param {{ source?: Unit | null, silent?: boolean, tags?: string[] | null, from?: Record<string, unknown> | null,
    *   sourceless?: boolean, noHitLimit?: boolean, moment?: string | null }} [opts]
    * @this {Battle}
    */
@@ -73,7 +74,7 @@ export class BattleCombat {
 
   /**
    * @this {Battle}
-   * @param {object} p a projectile descriptor (projectiles.js add)
+   * @param {ShotOpts} p a projectile descriptor (projectiles.js add)
    */
   addProjectile(p) { return this.projectiles.add(p); }
 
