@@ -225,6 +225,17 @@
 //     seats it gets room.nudged { reason: 'seated' } (maintainer decision 2026-12-02: the reservation is the consent to
 //     it — no host, no cooldown, not gated by the page's call setting); the page alerts it only while hidden. Neither is
 //     handed over on a deploy (the pages report again to the new server).
+//   * Away host (maintainer decision 2026-12-05, a remake feature): room.voteHostAway { playerId } — a seated Doctor
+//     votes to move the room's host, whose page has been hidden `awayMs`, to a spectator seat (before the match;
+//     playerId = the host the Doctor saw: BAD_TARGET when the host changed, is offline or is not away; ROOM_FULL with
+//     no spectator seat free; a spectator: SPECTATOR). The Doctors who decide are the connected seated humans other
+//     than the host (Room.hostVoters): when every one of them has voted — at once when there is one — the host's seat
+//     is freed as its own room.spectate would (seatToSpectatorSeat, migrateHost, a reservation takes the seat) and the
+//     moved host alone gets room.nudged { reason: 'voted' }. A vote counts against that host and that absence only
+//     (Room.hostVote keeps both: the host showing its page, or another host, drops the votes without a step of its
+//     own), and a deciding Doctor who leaves, drops or moves to a spectator seat may complete it (settleHostVote).
+//     room.state `hostVote` { ids, of } = who voted and how many decide, while a vote is open. Not handed over on a
+//     deploy.
 //   * Seat log (maintainer decision 2026-10-17: a "could not reconnect" report had nothing to go on): one info line per
 //     seated human (player or spectator) who drops, comes back (and after how long), leaves a running match, or whose
 //     reconnect window expires — `[lobby] <code> <name> (<playerId>) <event>`, with `R<round> <phase>` during a match.
@@ -459,6 +470,9 @@ export class Room {
     this.away = new Map();
     /** @type {Map<string, number>} nudged playerId → until when the host's next room.nudge of it is refused */
     this.nudges = new Map();
+    /** @type {{ hostId: string, since: number, ids: Set<string> } | null} the votes to move the away host (header
+     * 「Away host」): against this host, for the absence that began at `since` */
+    this.hostVote = null;
     /** the last AI seat's number: `botSeq` orders the AI seats, the last added gives way first (header 「공개방」) */
     this.botSeq = 0;
     /** @type {string | null} */
@@ -524,6 +538,20 @@ export class Room {
   /** Humans that have not departed, in seat order. @returns {Seat[]} */
   activeHumans() { return /** @type {Seat[]} */ (this.seats.filter((s) => s && !s.isBot && !s.left)); }
 
+  /** The Doctors who decide room.voteHostAway (header 「Away host」): the connected seated humans other than the host. @returns {Seat[]} */
+  hostVoters() { return this.activeHumans().filter((s) => s.connected && s.playerId !== this.hostId); }
+
+  /**
+   * The votes that count now (header 「Away host」): cast against the present host for its present absence, by Doctors
+   * who still decide. @returns {string[]} playerIds
+   */
+  hostVotes() {
+    const v = this.hostVote;
+    if (!v || this.match || v.hostId !== this.hostId || this.away.get(v.hostId) !== v.since) return [];
+    if (!this.seatOf(v.hostId)?.connected) return [];
+    return this.hostVoters().map((s) => s.playerId).filter((id) => v.ids.has(id));
+  }
+
   /**
    * An 8-seat room that may not start yet: fewer than LARGE_MIN_PLAYERS Doctors, or an AI seat (header; local debug
    * mode: AI seats count toward the five — server/local-patch.js largeBots). room.start, and the new match of a vote.
@@ -538,6 +566,7 @@ export class Room {
   /** `room.state` frame (DESIGN §8.1) plus `inMatch`. */
   toState() {
     const reserved = this.reservedSpectators();
+    const hostVotes = this.hostVotes();
     return {
       t: 'room.state',
       code: this.code,
@@ -556,6 +585,8 @@ export class Room {
       public: this.public,
       autoStart: this.autoStart,
       ...(this.autoStartAt != null ? { autoStartAt: this.autoStartAt } : {}),
+      // an open vote to move the away host (header 「Away host」): who voted, and how many decide
+      ...(hostVotes.length ? { hostVote: { ids: hostVotes, of: this.hostVoters().length } } : {}),
       inMatch: !!this.match,
       // the room's match number (DESIGN §14): a briefing reroll replaces the match while inMatch stays true
       matchNo: this.matchCount,
@@ -727,6 +758,7 @@ export class Lobby {
       case 'room.reserveSeat': return this.reserveSeat(session, msg);
       case 'room.presence': return this.presence(session, msg);
       case 'room.nudge': return this.nudge(session, msg);
+      case 'room.voteHostAway': return this.voteHostAway(session, msg);
       case 'room.setSpectatorSeats': return this.setSpectatorSeats(session, msg);
       case 'room.setPublic': return this.setPublic(session, msg);
       case 'room.setAutoStart': return this.setAutoStart(session, msg);
@@ -756,7 +788,8 @@ export class Lobby {
     this.seatLog(room, session, player ? 'dropped' : 'dropped (spectator)');
     // a spectator's seat is kept like a player's (nothing to tell the match: it plays no field)
     if (room.match) { if (player) this.callMatch(room, 'onDisconnect', session.playerId); } else this.startGrace(room, seat);
-    this.broadcastState(room);
+    // a deciding Doctor dropped: the others' votes may be all of them now (header 「Away host」)
+    if (!this.settleHostVote(room)) this.broadcastState(room);
   }
 
   /** The session's reconnect window elapsed (already removed from the registry). @param {Session} session */
@@ -937,7 +970,7 @@ export class Lobby {
     if (room.hostId === session.playerId) this.migrateHost(room);
     this.seatLog(room, session, 'moved to a spectator seat');
     this.fillReservedSeats(room); // a spectator with a reservation takes the freed seat
-    this.broadcastState(room);
+    if (!this.settleHostVote(room)) this.broadcastState(room); // one Doctor fewer decides (header 「Away host」)
     return OK;
   }
 
@@ -1094,6 +1127,50 @@ export class Lobby {
     this.broadcastState(room);
     this.log.info(`[lobby] ${room.code} ${target.name} nudged by the host`);
     return OK;
+  }
+
+  /**
+   * room.voteHostAway (header 「Away host」): a seated Doctor votes to move the host, whose page has been hidden
+   * `awayMs`, to a spectator seat. playerId = the host the Doctor saw.
+   * @param {Session} session @param {{ playerId: string }} msg
+   */
+  voteHostAway(session, { playerId }) {
+    const room = this.roomOf(session);
+    if (!room) return fail(ERR.NOT_IN_ROOM);
+    if (room.spectatorOf(session.playerId)) return fail(ERR.SPECTATOR);
+    if (room.match) return fail(ERR.ROOM_STARTED);
+    if (room.hostId === session.playerId) return fail(ERR.BAD_TARGET, 'the host moves itself with room.spectate');
+    if (room.hostId !== playerId) return fail(ERR.BAD_TARGET, 'the host changed');
+    if (!room.seatOf(playerId)?.connected) return fail(ERR.BAD_TARGET, 'offline');
+    const since = room.away.get(playerId);
+    if (since == null || this.now() - since < this.opts.awayMs) return fail(ERR.BAD_TARGET, 'not away');
+    if (room.spectators.length >= room.spectatorSeats) return fail(ERR.ROOM_FULL, 'no free spectator seat');
+    this.dropReplay(room, session.playerId);
+    if (!room.hostVote || room.hostVote.hostId !== playerId || room.hostVote.since !== since) room.hostVote = { hostId: playerId, since, ids: new Set() };
+    room.hostVote.ids.add(session.playerId);
+    if (!this.settleHostVote(room)) this.broadcastState(room);
+    return OK;
+  }
+
+  /**
+   * Move the away host to a spectator seat once every deciding Doctor has voted (header 「Away host」): after a vote,
+   * and when a deciding Doctor leaves, drops or moves to a spectator seat. Broadcasts the state when it moved.
+   * @param {Room} room @returns {boolean} whether the host was moved
+   */
+  settleHostVote(room) {
+    if (room.disposed) return false;
+    const votes = room.hostVotes();
+    if (!votes.length || votes.length < room.hostVoters().length) return false;
+    if (room.spectators.length >= room.spectatorSeats) return false;
+    const host = /** @type {Seat} */ (room.seatOf(/** @type {string} */ (room.hostId)));
+    room.hostVote = null;
+    this.seatToSpectatorSeat(room, host, host.connected);
+    this.migrateHost(room);
+    this.sendToPlayer(room, host.playerId, { t: 'room.nudged', reason: 'voted' });
+    this.log.info(`[lobby] ${room.code} ${host.name} (${host.playerId}) moved to a spectator seat by the room's vote (${votes.length}) while away`);
+    this.fillReservedSeats(room); // a spectator with a reservation takes the freed seat
+    this.broadcastState(room);
+    return true;
   }
 
   /** @param {Session} session @param {{ ready: boolean }} msg */
@@ -2101,7 +2178,7 @@ export class Lobby {
     if (room.activeHumans().length === 0) this.disposeRoom(room, 'empty');
     else {
       this.fillReservedSeats(room); // no-op during a match: the seat stays the departed player's until it ends
-      this.broadcastState(room);
+      if (!this.settleHostVote(room)) this.broadcastState(room); // one Doctor fewer decides (header 「Away host」)
     }
   }
 

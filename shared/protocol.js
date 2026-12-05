@@ -613,6 +613,9 @@ export const C2S = {
   // ROOM_AWAY_MS — the confirmed player, as room.kick — before the match, once per NUDGE_COOLDOWN_MS per Doctor
   'room.presence': { hidden: isBool },
   'room.nudge': { seat: (v) => isInt(v, 0, LARGE_SEATS - 1), playerId: isId },
+  // a seated Doctor votes to move the host, whose page has been hidden for ROOM_AWAY_MS, to a spectator seat
+  // (server/lobby.js header 「Away host」); playerId = the host the Doctor saw
+  'room.voteHostAway': { playerId: isId },
   // 공개방 (server/lobby.js header 「공개방」): the host puts a co-op room on the public room list or takes it off (any
   // phase), and turns its auto start on (a public room only) or off; the 연합 매칭 screen subscribes to lobby.rooms while
   // it is open
@@ -731,7 +734,8 @@ export const S2C = [
   'room.state', 'room.closed',
   // room.nudged { by } — to the Doctor the host called back (server/lobby.js 「Room nudge」): `by` = the host's name;
   // public/js/ui/roomNudge.js alerts by the title, a sound and a system notification. `reason` 'seated' (a reservation
-  // seated the hidden page) and 'spectated' (the host's room.moveToSpectator) pick other alerts
+  // seated the hidden page), 'spectated' (the host's room.moveToSpectator) and 'voted' (the away host moved by the
+  // room's vote, room.voteHostAway) pick other alerts
   'room.nudged',
   // 랜덤 매칭: room.queueState { queued, difficulty, ruleset, size, season, anySeason?, count?, waitedMs?, reason? } · room.matchFound
   // { difficulty, ruleset, size, season, players, accepted, mine, inMs, room? } (`room`: a public room's offer,

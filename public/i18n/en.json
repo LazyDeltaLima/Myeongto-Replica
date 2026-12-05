@@ -2211,5 +2211,9 @@
   "移至观战席": "Move to spectators",
   "将这位博士移至观战席": "Move this Doctor to a spectator seat",
   "你已被移至观战席": "You were moved to a spectator seat",
-  "{name} 将你移至观战席": "{name} moved you to a spectator seat"
+  "{name} 将你移至观战席": "{name} moved you to a spectator seat",
+  "投票移席 · {n}/{m}": "Vote to move · {n}/{m}",
+  "已投票 · {n}/{m}": "Voted · {n}/{m}",
+  "其他博士全部同意后，创建者将移至观战席": "The host is away: once every other Doctor agrees, the host moves to a spectator seat",
+  "你暂时离开期间，其他博士将你移至观战席": "The other Doctors moved you to a spectator seat while you were away"
 }

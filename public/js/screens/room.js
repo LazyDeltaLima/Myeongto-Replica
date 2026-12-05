@@ -53,6 +53,11 @@
 // decision 2026-12-02): the name card's ⋯ (btn_card/tag) shows on another human Doctor's card too, to the host only, and
 // its menu (group_unfold, where the official card puts btn_friend) holds 移至观战席 (room.moveToSpectator, sent at once:
 // the menu is the second press; locked while every spectator seat is taken).
+// Away host (docs/rules/ui.md 「자리 비운 방장을 관전석으로」, maintainer decision 2026-12-05): on the away host's card the
+// band holds, for a seated guest, 移至观战席 where the host's 呼叫 sits (room.voteHostAway; hostVoteOption): every other
+// connected Doctor must vote — 「이동 투표 · n/m」 while a vote is open (room.state hostVote; short: the phone's band is
+// about 107 px wide), 「투표함 · n/m」 once this
+// page voted; one Doctor alone moves the host at once.
 // Texts go through t() (docs/I18N.md).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
@@ -100,7 +105,8 @@ import { modeArt, ModeSegs } from '../ui/modeCapsule.js';
  * @typedef {{ code?: string, mode?: string, size?: number, difficulty?: string, grade?: number | null, season?: string,
  *   hostId?: string | null, seats?: unknown, spectators?: unknown, spectatorSeats?: number, maxBots?: number | null,
  *   largeBots?: boolean, aiPicksLast?: boolean, public?: boolean, autoStart?: boolean, autoStartAt?: number | null,
- *   console?: boolean, inMatch?: boolean, ruleset?: unknown, [key: string]: unknown }} RoomState
+ *   console?: boolean, inMatch?: boolean, ruleset?: unknown, hostVote?: { ids?: unknown, of?: unknown } | null,
+ *   [key: string]: unknown }} RoomState
  * @typedef {{ seat: number, playerId: string, name: string, isBot: boolean, ready: boolean, connected: boolean, card?: string,
  *   awaySince?: number, nudgeUntil?: number, [key: string]: unknown }} SeatRecord a taken seat of room.state
  * @typedef {{ playerId: string, name?: string, connected?: boolean, reserved?: number, [key: string]: unknown }} SpectatorRecord
@@ -140,6 +146,21 @@ export function seatAway(seat, now) {
 export function nudgeLeft(seat, now) {
   const until = seat.nudgeUntil;
   return typeof until === 'number' && until > now ? Math.ceil((until - now) / 1000) : 0;
+}
+
+/**
+ * Away host (header): what the band on the away host's card offers a seated guest — null on any other card and to the
+ * host or a spectator. `voted`: this page voted; `n` of `of`: the open vote (of 0: none open); `full`: no spectator
+ * seat is free (the server refuses the vote).
+ * @param {RoomState} room @param {{ isHost: boolean, mine: RoomSeat | null, spectators: unknown[], spectatorSeats: number }} facts
+ * @param {RoomSeat} seat @param {number} now server time
+ */
+export function hostVoteOption(room, facts, seat, now) {
+  if (!facts.mine || facts.isHost || seat.playerId !== room.hostId || !seatAway(seat, now)) return null;
+  const ids = Array.isArray(room.hostVote?.ids) ? room.hostVote.ids : [];
+  const of = room.hostVote?.of;
+  return { voted: ids.includes(facts.mine.playerId), n: ids.length, of: typeof of === 'number' && ids.length ? of : 0,
+    full: facts.spectators.length >= facts.spectatorSeats };
 }
 
 /**
@@ -467,9 +488,9 @@ function useSeatBox() {
  * empty seat: + 邀请 (copies the key; the first empty seat says so) and, for the host of a co-op room, 添加 AI 队友 in the
  * empty name card's place — nothing else (maintainer decision 2026-11-08); a spectator sees the event's waiting
  * figure. A portrait that fails to load gives way to the avatar frame.
- * @param {{ seat: RoomSeat | null, index: number, room: RoomState, facts: RoomFacts, myId: string | null, busy: string | null, onAddBot: () => void, onRemoveBot: (seat: number) => void, onKick: (seat: number, name: unknown, playerId: string) => void, onNudge: (seat: number, playerId: string) => void, onMoveToSpectator: (seat: number, playerId: string) => void, onInvite: () => void, pics?: Parameters<typeof seatPicture>[0], operator?: { name?: string } | null, onPickCard?: (() => void) | null, toSpectate?: { enabled: boolean, onClick: () => void } | null, firstEmpty?: boolean }} props
+ * @param {{ seat: RoomSeat | null, index: number, room: RoomState, facts: RoomFacts, myId: string | null, busy: string | null, onAddBot: () => void, onRemoveBot: (seat: number) => void, onKick: (seat: number, name: unknown, playerId: string) => void, onNudge: (seat: number, playerId: string) => void, onMoveToSpectator: (seat: number, playerId: string) => void, onVoteHost: (playerId: string) => void, onInvite: () => void, pics?: Parameters<typeof seatPicture>[0], operator?: { name?: string } | null, onPickCard?: (() => void) | null, toSpectate?: { enabled: boolean, onClick: () => void } | null, firstEmpty?: boolean }} props
  */
-function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot, onKick, onNudge, onMoveToSpectator, onInvite, pics = [], operator = null, onPickCard = null, toSpectate = null, firstEmpty = false }) {
+function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot, onKick, onNudge, onMoveToSpectator, onVoteHost, onInvite, pics = [], operator = null, onPickCard = null, toSpectate = null, firstEmpty = false }) {
   const [badArt, setBadArt] = useState(/** @type {string[]} */ ([]));
   const menu = useUpMenu();
   const coop = room.mode !== 'solo';
@@ -505,6 +526,8 @@ function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot,
   const now = serverNow();
   const away = seatAway(seat, now);
   const callLeft = away && facts.isHost && !isMe ? nudgeLeft(seat, now) : 0;
+  // away host (header): a seated guest's 移至观战席 on the host's band
+  const vote = hostVoteOption(room, facts, seat, now);
   const pic = seat.isBot ? null : seatPicture(pics, badArt);
   const art = pic ? pic.src : null;
   // a 立绘 by its RectTransform frame (room.css .rseat__art img.is-rect); a 180×360 portrait fills the box's width
@@ -538,6 +561,12 @@ function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot,
         ? html`<${Button} variant="secondary" size="sm" icon="bell" disabled=${true} data-testid="seat-called">${t('已呼叫 · {n}秒', { n: callLeft })}<//>`
         : html`<${Button} variant="secondary" size="sm" icon="bell" loading=${busy === `nudge${index}`} data-testid="seat-call"
             title=${t('提醒这位博士回到等待室')} onClick=${() => onNudge(index, seat.playerId)}>${t('呼叫')}<//>`}
+      ${!vote ? null : vote.voted
+        ? html`<${Button} variant="secondary" size="sm" icon="eye" disabled=${true} data-testid="seat-voted"
+            title=${t('其他博士全部同意后，创建者将移至观战席')}>${t('已投票 · {n}/{m}', { n: vote.n, m: vote.of })}<//>`
+        : html`<${Button} variant="secondary" size="sm" icon="eye" loading=${busy === 'hostvote'} disabled=${vote.full} data-testid="seat-vote"
+            title=${vote.full ? t('观战席已满') : t('其他博士全部同意后，创建者将移至观战席')}
+            onClick=${() => onVoteHost(seat.playerId)}>${vote.of ? t('投票移席 · {n}/{m}', { n: vote.n, m: vote.of }) : t('移至观战席')}<//>`}
     </div>` : null}
     ${offline ? html`<span class="rseat__lost"><i class="rseat__lost-ico" aria-hidden="true"><${Icon} name="wifiOff" /></i>${t('连接中断')}</span>` : null}
     ${seat.isBot && facts.isHost ? html`<button type="button" class="rseat__kick" disabled=${busy === `rm${index}`} onClick=${() => onRemoveBot(index)}
@@ -834,6 +863,10 @@ export function RoomScreen() {
   // the host saw goes along as with room.kick
   /** @param {number} seat @param {string} playerId */
   const moveToSpectator = (seat, playerId) => run(`tospec${seat}`, () => net.request('room.moveToSpectator', { seat, playerId }));
+  // away host (header): a seated guest votes to move the host whose page has been hidden to a spectator seat
+  // (server/lobby.js room.voteHostAway); the id of the host the guest saw goes along
+  /** @param {string} playerId */
+  const voteHost = (playerId) => run('hostvote', () => net.request('room.voteHostAway', { playerId }));
   const offerCall = coop && !!facts.mine && !facts.isHost && !facts.spectating && callAlert && notifyPerm === 'default';
   /** @param {boolean} on */
   const setAiLast = (on) => run('ailast', () => net.request('room.setAiPicksLast', { on }));
@@ -1038,7 +1071,7 @@ export function RoomScreen() {
           { src: chessPortraitUrl(m, op.chess) },
         ] : [];
         return html`<${SeatCard} key=${s ? `p${s.playerId}` : `e${i}`} seat=${s} index=${i} room=${room} facts=${facts}
-          myId=${me.playerId} busy=${busy} onAddBot=${addBot} onRemoveBot=${removeBot} onKick=${kick} onNudge=${nudge} onMoveToSpectator=${moveToSpectator} onInvite=${() => copy('code')}
+          myId=${me.playerId} busy=${busy} onAddBot=${addBot} onRemoveBot=${removeBot} onKick=${kick} onNudge=${nudge} onMoveToSpectator=${moveToSpectator} onVoteHost=${voteHost} onInvite=${() => copy('code')}
           pics=${pics} operator=${op?.chess} onPickCard=${() => setPicking(true)} toSpectate=${toSpectate}
           firstEmpty=${!s && i === firstEmpty} />`;
       })}

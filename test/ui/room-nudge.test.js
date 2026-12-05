@@ -85,6 +85,12 @@ describe('the alert and its gates', () => {
     assert.equal(a?.shown, true);
     assert.match(String(a?.body), /방장/);
   });
+  test('nudgeAlert voted: the room moved the away host — said always, on a shown page too', () => {
+    const a = nudgeAlert({ reason: 'voted' }, { callAlert: false });
+    assert.equal(a?.reason, 'voted');
+    assert.equal(a?.shown, true);
+    assert.equal(a?.lobby, true);
+  });
   test('askNotifyOnReserve: the browser asks only while it has not been asked', () => {
     let asked = 0;
     const N = { permission: 'default', requestPermission(cb) { asked += 1; N.permission = 'denied'; cb('denied'); } };
@@ -269,12 +275,35 @@ describe('the room screen: 「자리 비움」 band, the host\'s 呼叫, the gue
     assert.match(src, /\$\{away \? ' is-away' : ''\}/, 'the dimmed portrait');
   });
 
-  test('SeatCard: the band holds 呼叫 only — 移至观战席 is the ⋯ menu\'s (maintainer decision 2026-12-02)', () => {
+  test('SeatCard: the host\'s band holds 呼叫 only — its 移至观战席 is the ⋯ menu\'s (maintainer decision 2026-12-02)', () => {
     const src = seatCardSrc();
     const band = src.slice(src.indexOf('data-testid="seat-away"'), src.indexOf('</div>` : null}', src.indexOf('data-testid="seat-away"')));
     assert.match(band, /data-testid="seat-call"/);
-    assert.doesNotMatch(band, /移至观战席|onMoveToSpectator|icon="eye"/, 'no move button in the band: one place for one action (the ⋯ menu, test/ui/room-to-spectate.test.js)');
+    assert.doesNotMatch(band, /onMoveToSpectator/, 'the host\'s move is not in the band: one place for one action (the ⋯ menu, test/ui/room-to-spectate.test.js)');
     assert.doesNotMatch(src, /seat-to-spectator|rseat__away-acts/);
+  });
+
+  test('away host: a seated guest\'s band on the host\'s card offers the vote (hostVoteOption)', async () => {
+    const { hostVoteOption } = await import('../../public/js/screens/room.js');
+    const { ROOM_AWAY_MS } = await import('../../shared/constants.js');
+    const now = 10_000_000;
+    const host = seat({ playerId: 'p_host', awaySince: now - 2 * ROOM_AWAY_MS });
+    const me = seat({ playerId: 'p_me', seat: 1 });
+    const room = { hostId: 'p_host' };
+    const facts = { isHost: false, mine: me, spectators: [], spectatorSeats: 2 };
+    assert.deepEqual(hostVoteOption(room, facts, host, now), { voted: false, n: 0, of: 0, full: false }, 'no vote open: the plain label');
+    assert.deepEqual(hostVoteOption({ ...room, hostVote: { ids: ['p_other'], of: 2 } }, facts, host, now), { voted: false, n: 1, of: 2, full: false });
+    assert.deepEqual(hostVoteOption({ ...room, hostVote: { ids: ['p_me'], of: 2 } }, facts, host, now), { voted: true, n: 1, of: 2, full: false });
+    assert.equal(hostVoteOption(room, { ...facts, spectators: [{}, {}] }, host, now)?.full, true, 'no spectator seat free');
+    assert.equal(hostVoteOption(room, facts, seat({ playerId: 'p_host', awaySince: now - 1000 }), now), null, 'hidden, not yet away');
+    assert.equal(hostVoteOption(room, facts, seat({ playerId: 'p_other', awaySince: now - 2 * ROOM_AWAY_MS }), now), null, 'an away guest: nothing for a guest');
+    assert.equal(hostVoteOption(room, { ...facts, mine: null }, host, now), null, 'a spectator does not decide');
+    assert.equal(hostVoteOption(room, { ...facts, isHost: true, mine: host }, host, now), null, 'the host\'s own card');
+    const src = seatCardSrc();
+    const band = src.slice(src.indexOf('data-testid="seat-away"'), src.indexOf('</div>` : null}', src.indexOf('data-testid="seat-away"')));
+    assert.match(band, /data-testid="seat-vote"[\s\S]*onClick=\$\{\(\) => onVoteHost\(seat\.playerId\)\}/);
+    assert.match(band, /disabled=\$\{true\} data-testid="seat-voted"/);
+    assert.match(roomSrc(), /net\.request\('room\.voteHostAway', \{ playerId \}\)/);
   });
 
   test('RoomScreen: room.nudge with the confirmed player, the clock ticks while a seat is hidden or cooling down, the guest\'s offer', () => {
