@@ -836,6 +836,14 @@ def template_info(key, BT, FX, proj_keys, depth=0, seen=None, GB=None):
             # battle, the tiles the ability's selector finds added to it): its prefab's `_tileEffect`, created on each tile as
             # it is added and held to the battle's end (TryAddBindingTiles → CreateEffect; AbstractBindingTileGlobalBuff.OnReset
             # finishes them) — '데몬의 칼날''s 【国度】 enemy_smgrd_buff_03_range
+            # (2026-12-05) a projectile the buff's start sends to the tile an ability's selector picks (Nodes.EmitProjectile
+            # with `_useAbilityTileSelector` + `_useTileAsTarget`: 盐坨子炮's cnnon_a[effect_manager] → projectile_cnnon_target_mark
+            # on SelectNormalTarget's tile) — `tileShot` [{ proj, ability }]; render_entry reads a trap's as its `tileMark`
+            if depth == 0 and ev == '0' and typ.endswith('+EmitProjectile') and o.get('_useAbilityTileSelector') and o.get('_useTileAsTarget') \
+                    and isinstance(o.get('_projectileKey'), str) and o['_projectileKey'] in proj_keys:
+                shot = {'proj': o['_projectileKey'], 'ability': str(o.get('_abilityName') or '')}
+                if shot not in out.setdefault('tileShot', []):
+                    out['tileShot'].append(shot)
             gk = o.get('_globalBuffPrefabKey')
             if typ.endswith('+CreateTileBindingGlobalBuff') and isinstance(gk, str) and gk:
                 fx = ((GB or {}).get(gk) or {}).get('tileEffect')
@@ -1528,6 +1536,19 @@ def render_entry(r, projs):
                    for x in ((b.get('template') or {}).get('onEvent') or {}).get('4', []) if x not in STATUS_DRAWN)
         if end:
             out['ownerEnd'] = end
+    # 2026-12-05: the mark a trap keeps on the tile it shoots at — a passive buff whose start sends a projectile to the tile
+    # an ability's selector picks (template_info `tileShot`), the projectile staying there with its `_effectsWhenReached`
+    # until its source stops it (`_managedBySource`, `_clearReachedEffectWhenStop`): 盐坨子炮's cnnon_a[effect_manager] →
+    # projectile_cnnon_target_mark (speed 1000, `_delayAfterReached` 10000 s) → trap_cnnon_lockon on SelectNormalTarget's
+    # tile (`tileMark` { ability, fx }; render/fxgame.js stepCannons). Traps only: the one kind it was read on
+    if r.get('trap'):
+        for a in r['abilities']:
+            for b in a.get('buffs') or []:
+                for shot in ((b.get('template') or {}).get('tileShot') or []) if b.get('by') == 'passive' else []:
+                    pr = projs.get(shot['proj']) or {}
+                    fx = [x for x in pr.get('reached') or [] if x not in STATUS_DRAWN]
+                    if fx and 'tileMark' not in out:
+                        out['tileMark'] = {'ability': shot['ability'].lower(), 'fx': fx}
     # (2026-10-23) its rebirths' effects (RebornTalent `_effects`, enemy_record `rebornFx`): [{ mode: the mode holding the
     # talent (absent: outside the modes), fx, clear: finished as the rebirth ends, to: the mode it reborns into }]
     reborn = [dict({'fx': a['rebornFx']['fx'], 'clear': a['rebornFx']['clear'], 'to': a['rebornFx']['mode']},
@@ -1573,7 +1594,7 @@ def render_entry(r, projs):
 def entry_names(e):
     out = [e.get('start'), e.get('dead')] + list(e.get('aura', [])) + list(e.get('handed', [])) + list(e.get('auraNested', []))
     out += list(e.get('camera', [])) + list(e.get('born', [])) + list(e.get('passenger', [])) + list(e.get('ownerEnd', []))
-    out += [x for lst in (e.get('tileBind') or {}).values() for x in lst]
+    out += [x for lst in (e.get('tileBind') or {}).values() for x in lst] + list((e.get('tileMark') or {}).get('fx', []))
     out += [x for rb in e.get('reborn') or [] for x in rb['fx']]
     out += [x for ra in e.get('rebornAbility') or [] for x in ra['cast'] + [b['fx'] for b in ra['buffs']]]
     for k in ('buffFx', 'buffEnd', 'buffBlocked'):

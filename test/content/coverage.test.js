@@ -128,7 +128,7 @@ test('every season: each level rune of a played stage is applied or inert (runes
       'apply it in the sim and list it in devices.js LEVEL_RUNES_READ (a number it does not read: `unread` with why)');
     seen.push(...rep.runes.map((r) => `${r.id} ${r.key} ${r.target} ${r.inert ? 'inert' : r.where}`));
   }
-  assert.ok(seen.includes('act3autochess_m10 char_skill_cd_mul trap_196_cnnon devices.js buildCannons'), seen.join('\n'));
+  assert.ok(seen.includes('act3autochess_m10 char_skill_cd_mul trap_196_cnnon shared/stage-cannon.js cannonStats'), seen.join('\n'));
   assert.ok(seen.includes('act2autochess_m03 map_tile_blackb_assign tile_reed|tile_reedf|tile_reedw inert'), 'no reed tile on that field');
   assert.ok(!seen.some((s) => s.startsWith('act1autochess_m07 ')), 'a stage no match plays is not read');
 });

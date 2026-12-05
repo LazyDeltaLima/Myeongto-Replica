@@ -91,6 +91,7 @@ import { aglGlideBack } from './fx/kinds.js'; // 予愿安洁莉娜 S2: when her
 import { bodyTurn, effectTurn, faceSwitchCopy, followDir, playSpeed, upwardMajor } from './fx/face.js'; // 2026-10-11 (maintainer decision 15): `_usePlaybackSpeed` / `_limitedPlaybackSpeed`; 2026-10-22 FollowDirection, SwitchableEffectByFaceDirection; 2026-10-27 a projectile body's turn
 import { kitOfficialPlan, kitOperator, KIT_NO_STAND_IN } from './fx/kitofficial.js'; // 2026-10-16: kit events the buff templates draw
 import { rangeEdges } from './fx/edges.js'; // 2026-11-10: a range's edge lines (RangeLineEffectHandler)
+import { CANNON_KEY, cannonLane, cannonStats } from '../../../shared/stage-cannon.js'; // 盐坨子炮: the sim's lane and period
 import { UF } from '../../../shared/constants.js'; // local patch: the views' skill flag (skillByFlag)
 import { enemyRecordMode, isOwnSubMode, SKILL_SUB_MODES, skillModeIndex } from '../../../shared/skill-modes.js'; // 2026-10-23: an ally from an enemy record (炎佑)
 import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immuneTo, movePause, pauseIfNow, unitModeFinishes } from './fx/pause.js'; // 2026-10-21: the client's pause / finish behaviours
@@ -178,7 +179,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ modes?: (EMode | null)[], skills?: Record<string, EPart | undefined>, aura?: string[], camera?: string[],
  *   points?: PtsTable, _buffMemo?: Map<string, EnemyBuffs | null>, buffFx?: Record<string, string[] | undefined>,
  *   buffEnd?: Record<string, string[] | undefined>, buffOnce?: string[],
- *   passenger?: string[], ownerEnd?: string[], tileBind?: Record<string, string[] | undefined>, born?: string[], start?: string, dead?: string, _animSkill?: Map<string, string>, buffBlocked?: Record<string, string[] | undefined>,
+ *   passenger?: string[], ownerEnd?: string[], tileMark?: { ability: string, fx: string[] }, tileBind?: Record<string, string[] | undefined>, born?: string[], start?: string, dead?: string, _animSkill?: Map<string, string>, buffBlocked?: Record<string, string[] | undefined>,
  *   auraEnd?: Record<string, string | undefined>, reborn?: { fx: string[], mode?: number | null, to?: number, clear?: number }[],
  *   rebornAbility?: (EPart & { mode?: number | null, to?: number, buffs?: { fx: string, ev: number, once?: unknown }[] })[],
  *   [key: string]: unknown }} ERow an enemy's
@@ -233,8 +234,10 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ x: number, y: number, id: unknown, pr: EProj, src: View, marks: LiveEntry[], done: boolean }} DShell an enemy
  *   projectile lying on a spot until its blast (`dshells`: dshellFx, eprojTelegraph, eprojDrop)
  * @typedef {{ r: number, c: number, z: number, dir: string, pax: LiveEntry | null, paxOn: boolean, laid: boolean, t0: number,
- *   idle: LiveEntry[], dead: boolean }} Cannon a 盐坨子炮 on the field (`cannons`: setCannons; `idle` its held idle effects,
- *   `dead` broken — cannonBroken)
+ *   idle: LiveEntry[], dead: boolean, far: { x: number, y: number } | null, every: number, rest: boolean, next: number,
+ *   lands: { at: number, x: number, y: number }[] }} Cannon a 盐坨子炮 on the field (`cannons`: setCannons; `idle` the effects
+ *   it holds — its idle effect and its target mark on `far` —, `dead` broken — cannonBroken; `rest` one of the rest
+ *   phase, shooting by itself every `every` s: `next` its next shot, `lands` its shells in the air — stepCannons)
  * @typedef {{ at: Pt, ang: number, speed: number, rad: number, l: LiveEntry | null, done: boolean, hit: string[] }} SoulBall
  *   a fireball circling its caster (`soulBalls`: soulFx 'orbit')
  * @typedef {{ l: LiveEntry | null, from: Pt, to: Pt, done: boolean }} SoulLine a soul mage's laser line (`soulLines`)
@@ -841,21 +844,21 @@ export function stageTileFx(stage) {
  * barrel; its SpecialPoint0 (`_specialPoint0`, the mesh node trap_196_cnnon) is at the root with the turn of the
  * 土石结构's (the same quaternion, MOUND_SP0_TURN) — every 盐坨子炮 of the data faces DOWN, the only turn read.
  */
-export const CANNON_KEY = 'trap_196_cnnon';
+export { CANNON_KEY };
 export const CANNON_MUZZLE = Object.freeze({ fwd: 0.138, up: 0.456 });
 /** Board steps (x = column, y = row) of a device direction (server/sim/dir.js DIR_VEC: DOWN = −row). */
 /** @type {Readonly<Record<string, readonly [number, number]>>} */
 /** @type {Readonly<Record<string, readonly number[]>>} */
 const CANNON_STEP = Object.freeze({ UP: [0, 1], DOWN: [0, -1], LEFT: [-1, 0], RIGHT: [1, 0] });
-/** content/devices.js CANNON_REACH: its own tile and the four ahead (range 4-1). */
-const CANNON_REACH = 4;
 
 /**
- * The 盐坨子炮 of a stage on the battle `rect` ({ r0, r1, c0, c1 }): [{ r, c, dir }] — active ones whose lane (its tile and
- * the four ahead) reaches the rect, as the sim's buildCannons takes them.
+ * The 盐坨子炮 of a stage on the battle `rect` ({ r0, r1, c0, c1 }; none = the whole stage, the rest phase): [{ r, c, dir,
+ * far, every }] — active ones whose lane (its tile and the four ahead) reaches the rect, as the sim's buildCannons takes
+ * them through the same shared/stage-cannon.js: `far` the last tile of the lane there (where its shells fall and its
+ * target mark lies), `every` the seconds between its shots under the stage's runes.
  * @param {StageRec | null | undefined} stage
  * @param {{ r0: number, r1: number, c0: number, c1: number } | null | undefined} rect
- * @returns {{ r: number, c: number, dir: string }[]}
+ * @returns {{ r: number, c: number, dir: string, far: { x: number, y: number }, every: number }[]}
  */
 export function stageCannons(stage, rect) {
   const out = [];
@@ -863,12 +866,8 @@ export function stageCannons(stage, rect) {
     if (d?.key !== CANNON_KEY || !Array.isArray(d.pos) || !(typeof d.active === 'boolean' ? d.active : !d.hidden)) continue;
     const [r, c] = d.pos, dir = CANNON_STEP[d.dir] ? d.dir : 'DOWN', [sx, sy] = CANNON_STEP[dir];
     if (!Number.isInteger(r) || !Number.isInteger(c)) continue;
-    let on = !rect;
-    for (let k = 0; k <= CANNON_REACH && !on; k++) {
-      const rr = r + sy * k, cc = c + sx * k;
-      on = rr >= /** @type {TileRect} */ (rect).r0 && rr <= /** @type {TileRect} */ (rect).r1 && cc >= /** @type {TileRect} */ (rect).c0 && cc <= /** @type {TileRect} */ (rect).c1;
-    }
-    if (on) out.push({ r, c, dir });
+    const far = cannonLane(r, c, sy, sx, rect ? (rr, cc) => rr >= rect.r0 && rr <= rect.r1 && cc >= rect.c0 && cc <= rect.c1 : null).at(-1);
+    if (far) out.push({ r, c, dir, far: { x: far[1], y: far[0] }, every: cannonStats(d.stats, stage?.runes).every });
   }
   return out;
 }
@@ -7199,6 +7198,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   /** @type {Map<string, Cannon>} */
   const cannons = new Map();
+  /** (a shell of the rest phase lands on nobody: cannonBlast) @type {Views} */
+  const NO_VIEWS = new Map();
   const cannonRow = () => emodes?.[CANNON_KEY] || null;
   const cannonOn = () => !!(index && emodes && !failed && q() !== 'low' && cannonRow());
   /**
@@ -7245,10 +7246,26 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (!cannons.size || !cannonOn()) return;
     const row = /** @type {ERow} */ (cannonRow()), gen = stormGen;   // (cannonOn tested it)
     for (const k of cannons.values()) {
+      // a cannon of the rest phase (setCannons `rest`): no battle runs it, so it shoots by this clock — the same cast,
+      // shell and landing as the sim's signals draw, every `every` s from the moment it stood, hitting nobody
+      if (k.rest && k.far && !k.dead) {
+        if (clockS >= k.next) {
+          k.next = Math.max(k.next + k.every, clockS);
+          const t = Math.hypot(k.far.x - k.c, k.far.y - k.r) / (Number(row.skills?.enemycannon00d?.proj?.speed) || 5);
+          if (cannonFx(['fx', 'cannon', k.c, k.r, { fire: 1, tx: k.far.x, ty: k.far.y, t }])) k.lands.push({ at: clockS + t, x: k.far.x, y: k.far.y });
+        }
+        while (k.lands.length && k.lands[0].at <= clockS) { const l = /** @type {Cannon['lands'][number]} */ (k.lands.shift()); cannonBlast(['fx', 'explode', l.x, l.y, { kind: 'cnnonShell', hit: [] }], NO_VIEWS); }
+      }
       if (k.laid) continue;
       k.laid = true;
-      for (const n of row.aura || []) cannonPlay(gen, n, cannonAt(k), { buff: true, keep: true, pinned: true, tag: 'cannonIdle' }, { turn: MOUND_SP0_TURN, dir: cannonDir(k) })
-        .then((l) => { if (!l) return; if (k.dead || gen !== stormGen) { l.keep = false; l.inst.stop(true); } else k.idle.push(l); }, () => {});
+      /** @param {LiveEntry | null} l */
+      const hold = (l) => { if (!l) return; if (k.dead || gen !== stormGen) { l.keep = false; l.inst.stop(true); } else k.idle.push(l); };
+      for (const n of row.aura || []) cannonPlay(gen, n, cannonAt(k), { buff: true, keep: true, pinned: true, tag: 'cannonIdle' }, { turn: MOUND_SP0_TURN, dir: cannonDir(k) }).then(hold, () => {});
+      // its target mark: the passive buff cnnon_a[effect_manager] (TargetEffectManager) sends projectile_cnnon_target_mark
+      // to SelectNormalTarget's tile as it starts — the tile its shells fall on —, which stays there with its reach effect
+      // trap_cnnon_lockon until the cannon stops it (`_managedBySource`; cnnon_t[death] FinishManagedProjectiles): held as
+      // its idle effect, in the rest phase and the battle alike
+      if (k.far) for (const n of row.tileMark?.fx || []) cannonPlay(gen, n, { x: k.far.x, y: k.far.y, z: tileTop(k.far.x, k.far.y) }, { buff: true, keep: true, pinned: true, tag: 'cannonMark' }).then(hold, () => {});
       // (laid late — the effect files still loading — its born effect only while its 5 s last)
       if (clockS < k.t0 + 5) for (const n of row.buffFx?.['trap_cnnon[born]'] || []) cannonPlay(gen, n, cannonAt(k), { buff: true, until: k.t0 + 5, tag: 'cannonBorn' }, { dir: cannonDir(k) });
     }
@@ -9531,17 +9548,20 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       for (const n of Array.isArray(names) ? names : []) if (typeof n === 'string' && n) stageCams.add(n);
     },
     /**
-     * 2026-11-12: the 盐坨子炮 of this battle ([{ r, c, z, dir }] — render/app.js enterBattle: stageCannons of the stage on
-     * the battle rect; [] none), laid as the battle starts (stepCannons), until the next clear().
-     * @param {readonly { r: number, c: number, z?: number, dir: string }[] | null | undefined} list
+     * 2026-11-12: the 盐坨子炮 of the field shown ([{ r, c, z, dir, far, every }] — render/app.js layCannons: stageCannons
+     * of the stage; [] none), laid as the phase starts (stepCannons), until the next clear(). `rest`: the rest phase's —
+     * no battle signals them, they shoot by themselves (docs/rules/fx.md 「규정 대포 「염괴포」」 정비 중).
+     * @param {readonly { r: number, c: number, z?: number, dir: string, far?: { x: number, y: number } | null, every?: number }[] | null | undefined} list
+     * @param {{ rest?: boolean }} [opts]
      */
-    setCannons(list) {
+    setCannons(list, { rest = false } = {}) {
       for (const k of cannons.values()) cannonCarry(k, false);
       cannons.clear();
       for (const d of Array.isArray(list) ? list : []) {
         const r = Number(d?.r), c = Number(d?.c);
         if (!Number.isInteger(r) || !Number.isInteger(c)) continue;
-        cannons.set(`${c},${r}`, { r, c, z: Number(d.z) || 0, dir: CANNON_STEP[d.dir] ? d.dir : 'DOWN', pax: null, paxOn: false, laid: false, t0: clockS, idle: [], dead: false });
+        cannons.set(`${c},${r}`, { r, c, z: Number(d.z) || 0, dir: CANNON_STEP[d.dir] ? d.dir : 'DOWN', pax: null, paxOn: false, laid: false, t0: clockS, idle: [], dead: false,
+          far: d.far && Number.isFinite(d.far.x) && Number.isFinite(d.far.y) ? { x: d.far.x, y: d.far.y } : null, every: Math.max(1, Number(d.every) || 1), rest: !!rest, next: clockS + Math.max(1, Number(d.every) || 1), lands: [] });
       }
     },
     /**

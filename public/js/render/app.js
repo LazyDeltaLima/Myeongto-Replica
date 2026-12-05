@@ -1066,6 +1066,7 @@ export async function createFieldView(host, options = {}) {
     stageRec = st;
     tiles.setStage(st);
     fxGame.setStageTiles(stageTileFx(st)); // 2026-11-12: the tiles' map effects (规程's 草地, the 泥沼 — fxgame.js TILE_FX)
+    if (mode === 'prep' && cannonStage !== (st.id ?? null)) layCannons();   // (a stage that arrives after the rest phase began)
     tiles.setBattleRect(mode === 'battle' && battleMeta ? battleMeta.rect : null);
     if (board3d) {
       board3d.setStage(st); board3d.setBattleRect(mode === 'battle' && battleMeta ? battleMeta.rect : null);
@@ -1474,6 +1475,7 @@ export async function createFieldView(host, options = {}) {
     tiles.setBattleRect(null);
     board3d?.setBattleRect(null);
     clearHl();
+    layCannons();   // 2026-12-05: 规程 m10's 盐坨子炮 shoot through the rest phase too (no damage)
   }
 
   // ---- enemy preview pen (render/pen.js) -----------------------------------------------------------------------
@@ -1989,6 +1991,23 @@ export async function createFieldView(host, options = {}) {
     if (release) { try { release(); } catch { /* ignore */ } }
   }
 
+  /** The stage whose 盐坨子炮 the rest phase laid (layCannons; showStage lays them again only for another stage). @type {unknown} */
+  let cannonStage = null;
+  /**
+   * 规程 m10's 盐坨子炮 of the field shown (fxgame.js setCannons: their idle, born and target-mark effects), laid anew as
+   * each phase is entered — the official token is made again between the rest phase and the battle, so its born effect
+   * plays and its shots count from 0 each time (maintainer, on the official screen 2026-12-05). In a battle the sim's
+   * 'cannon' signals fire them; in the rest phase (the own board: every cannon of the stage; a scouted board: its field's)
+   * they shoot by themselves and hit nobody (docs/rules/fx.md 「규정 대포 「염괴포」」 정비 중).
+   */
+  function layCannons() {
+    const rest = mode !== 'battle' || !!battleMeta?.prep;
+    cannonStage = stageRec?.id ?? null;
+    fxGame.setCannons(stageCannons(stageRec, mode === 'battle' && battleMeta ? battleMeta.rect : null).map((k) => ({ ...k, z: tiles.grid[k.r]?.[k.c]?.h || 0 })), { rest });
+    brokenCannons.clear();   // (every cannon stands again as a field is entered)
+    board3d?.setBrokenCannons(brokenCannons);
+  }
+
   /** @param {FieldMetaIn | null | undefined} meta */
   function enterBattle(meta) {
     if (destroyed || !meta || typeof meta !== 'object') return false;
@@ -2044,10 +2063,7 @@ export async function createFieldView(host, options = {}) {
     const moundAt = (/** @type {AppDevice} */ d) => ({ r: d.pos[0], c: d.pos[1], z: tiles.grid[d.pos[0]]?.[d.pos[1]]?.h || 0 });
     if (mounds.length) fxGame.strengthenMounds(mounds.filter((d) => d.skill?.skillId === 'sktok_mound' && d.skill.level >= 2).map(moundAt));
     if (!battleMeta.prep && Array.isArray(meta.storm) && meta.storm.length) fxGame.setStorm(meta.storm, mounds.map(moundAt));
-    // 2026-11-12: 规程 m10's 盐坨子炮 on this field (fxgame.js setCannons: their idle and born effects, the sim's 'cannon')
-    fxGame.setCannons(battleMeta.prep ? [] : stageCannons(stageRec, rect).map((k) => ({ ...k, z: tiles.grid[k.r]?.[k.c]?.h || 0 })));
-    brokenCannons.clear();   // (every cannon stands again as a field is entered)
-    board3d?.setBrokenCannons(brokenCannons);
+    layCannons();   // 2026-11-12: 规程 m10's 盐坨子炮 on this field
     // 2026-11-16: 萨尔贡 6's 流沙 tiles laid before this entry (m.field `sand`; the clear() above dropped their floors)
     if (!battleMeta.prep) fxGame.setSargonSand(meta.sand);
     // 2026-11-26: the tile-binding global buffs' tiles added before this entry (m.field `tileBind`: “邪魔的利刃”'s 【国度】)

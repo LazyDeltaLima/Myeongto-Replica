@@ -51,6 +51,7 @@ import { DIR_VEC, normDir, oppositeDir } from '../dir.js';
 import { hypot } from '../detmath.js';
 import { bodyInRadius, colliderRadius } from '../body.js';
 import { abOf, T } from './enemies/helpers.js';
+import { CANNON_KEY, cannonLane, cannonStats } from '../../../shared/stage-cannon.js';
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
@@ -754,12 +755,7 @@ function tickStorm(battle, st, u) {
 // ---------------------------------------------------------------------------------------------------------------
 // 盐坨子炮 (规程 m10)
 
-const CANNON_KEY = 'trap_196_cnnon';
-/** sktok_cnnon: SP 6, 1 SP a second (spType 1), from 0 — a shot every 6 s from the battle start, × the level's
- * char_skill_cd_mul (levelRunes: m10's scene ×3 → 18 s). */
-const CANNON_EVERY = 6;
-/** EnemyCannon00D's range 4-1 at the device's level 1 (character_table talents): its own tile and four ahead. */
-const CANNON_REACH = 4;
+// (its key, its lane and its stats under the level's runes: shared/stage-cannon.js — the board's effects read the same)
 /** projectile_trap_cnnon_small_death: speed 5 tiles/s. A SimpleProjectile with a `_mainEffect` and its
  * `_eliminatableStatus` / `_movementAdjustableStatus` AUTOMATIC: one that may be wiped and slowed in the air (逻各斯 S3 —
  * tools/local-extract/enemy_projectiles.py writes `elim` 0 / `adjust` 0 on those that may not, none on this one;
@@ -784,7 +780,7 @@ const CANNON_IMMUNE = Object.freeze(['stun', 'cold', 'frozen', 'silence', 'levit
 
 /**
  * 盐坨子炮 (`trap_196_cnnon`, 规程 m10 — docs/rules/sim.md 「규정 전장을 19×21 틀로」 장치): an enemy-side stage device off
- * the board, facing its `dir`. Every CANNON_EVERY s (sktok_cnnon → cnnon_s[enemy_canon] → TriggerAbility EnemyCannon00D:
+ * the board, facing its `dir`. Every 6 s × the level's rune (cannonStats; sktok_cnnon → cnnon_s[enemy_canon] → TriggerAbility EnemyCannon00D:
  * the main story boss's buffs that pick the other branches never exist here) it shoots at the farthest tile of its lane
  * (its own tile and the four ahead, range 4-1 — fireCannon); the shell (speed 5) lands there and deals physical ATK × 1
  * to every ally of any motion in the 3×3 around it (`x-4`, camouflage ignored). Between shots its Eat (a DurbusAbility)
@@ -802,23 +798,13 @@ function buildCannons(battle, st) {
   for (const d of battle.stage?.devices || []) {
     if (d.key !== CANNON_KEY || d.active === false || d.hidden) continue;
     const [dr, dc] = DIR_VEC[normDir(d.dir, 'DOWN')];
-    /** @type {number[]} */
-    const lane = [];
-    for (let k = 0; k <= CANNON_REACH; k++) {
-      const r = d.row + dr * k, c = d.col + dc * k;
-      if (battle.grid.inRect(r, c)) lane.push(r * COLS + c);
-    }
+    const lane = cannonLane(d.row, d.col, dr, dc, (r, c) => battle.grid.inRect(r, c)).map(([r, c]) => r * COLS + c);
     if (!lane.length) continue;   // a cannon of another field: its lane is not on this battle's
-    const stats = d.raw?.stats ?? d.stats ?? {};
     // the level's runes (m10's scene: char_attribute_add ATK −300, char_skill_cd_mul scale 3 — 900 a shot, one every 18 s)
-    let atk = num(stats.atk, 0), hp = num(stats.maxHp, 1), every = CANNON_EVERY;
-    for (const r of levelRunes(battle, CANNON_KEY)) {
-      if (r.key === 'char_attribute_add') { atk += num(r.bb?.ATK, 0); hp += num(r.bb?.MAX_HP, 0); }
-      else if (r.key === 'char_skill_cd_mul') every = Math.round(every * num(r.bb?.scale, 1));
-    }
+    const { atk, hp, every } = cannonStats(d.raw?.stats ?? d.stats, battle.stage?.runes ?? battle.stage?.raw?.runes);
     // `far`: the farthest tile of its lane on this battle's grid, where every shell falls (fireCannon)
-    st.cannons.push({ alias: aliasOf(d), x: d.col, y: d.row, lane: new Set(lane), far: /** @type {number} */ (lane.at(-1)), atk: Math.max(0, atk), every: Math.max(1, every), sp: 0, pax: null, marked: null, shells: [],
-      d, hp: Math.max(1, hp), unit: null, dying: false });
+    st.cannons.push({ alias: aliasOf(d), x: d.col, y: d.row, lane: new Set(lane), far: /** @type {number} */ (lane.at(-1)), atk, every, sp: 0, pax: null, marked: null, shells: [],
+      d, hp, unit: null, dying: false });
   }
   // cnnon_t[death] (GeneralAbilities/Death): UNDEADABLE — a blow that would break it leaves it at 1 HP (cannonFatal)
   if (st.cannons.length) battle.on('fatal', (c) => { const k = st.cannons.find((o) => o.unit === c.unit); if (k) cannonFatal(battle, k, c); }, { priority: 10 });
@@ -899,22 +885,9 @@ function cannonBreak(battle, k) {
  * @type {Readonly<Record<string, Readonly<{ where: string, reads: readonly string[], unread: Readonly<Record<string, string>> }>>>}
  */
 export const LEVEL_RUNES_READ = Object.freeze({
-  [`char_attribute_add@${CANNON_KEY}`]: Object.freeze({ where: 'devices.js buildCannons', reads: ['ATK', 'MAX_HP'], unread: {} }),
-  [`char_skill_cd_mul@${CANNON_KEY}`]: Object.freeze({ where: 'devices.js buildCannons', reads: ['scale'], unread: {} }),
+  [`char_attribute_add@${CANNON_KEY}`]: Object.freeze({ where: 'shared/stage-cannon.js cannonStats', reads: ['ATK', 'MAX_HP'], unread: {} }),
+  [`char_skill_cd_mul@${CANNON_KEY}`]: Object.freeze({ where: 'shared/stage-cannon.js cannonStats', reads: ['scale'], unread: {} }),
 });
-
-/**
- * A stage rune as stages.json keeps it (the fields read here).
- * @typedef {{ key?: string, bb?: Record<string, number>, bbStr?: Record<string, string>, [field: string]: unknown }} StageRune
- * @param {Battle} battle @param {string} key @returns {StageRune[]}
- */
-function levelRunes(battle, key) {
-  const runes = battle.stage?.runes ?? battle.stage?.raw?.runes ?? [];   // (simdata.js normalizeStage keeps the record as `raw`)
-  return (Array.isArray(runes) ? runes : []).filter((r) => {
-    const ids = typeof r?.bbStr?.char === 'string' ? r.bbStr.char.split('|') : null;
-    return !ids || ids.includes(key);
-  });
-}
 
 /**
  * Eat: may the cannon `k` take enemy `e` on board (ground, weight ≤ 3, on the field, its collider within the circle, not

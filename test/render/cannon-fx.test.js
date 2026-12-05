@@ -24,10 +24,11 @@ const standStill = (pos) => ({ motion: 'WALK', start: pos, end: [9, 2], checkpoi
 // the parts of the extracted binding these cases read (enemy-modes.json, enemy_bindings.py)
 const ROW = {
   modes: [{ name: 'Default', anim: [] }], dead: '', aura: ['trap_cnnon_idle'], buffFx: { 'trap_cnnon[born]': ['trap_cnnon_start'] }, passenger: ['trap_cnnon_buff'], ownerEnd: ['trap_cnnon_destroyed'],
+  tileMark: { ability: 'selectnormaltarget', fx: ['trap_cnnon_lockon'] },
   skills: { enemycannon00d: { cast: ['trap_cnnon_attack_start'], opt: {}, hit: [],
     proj: { key: 'projectile_trap_cnnon_small_death', mount: 2, trail: ['trap_cnnon_trail_1'], hit: ['trap_cnnon_explode_hit'], reached: ['trap_cnnon_explode_1'], move: 'OTHER', speed: 5, raise: 0.7, noRaise: 1.3 } } },
 };
-const NAMES = ['trap_cnnon_idle', 'trap_cnnon_start', 'trap_cnnon_buff', 'trap_cnnon_attack_start', 'trap_cnnon_trail_1', 'trap_cnnon_explode_1', 'trap_cnnon_explode_hit', 'trap_cnnon_destroyed'];
+const NAMES = ['trap_cnnon_idle', 'trap_cnnon_start', 'trap_cnnon_buff', 'trap_cnnon_attack_start', 'trap_cnnon_trail_1', 'trap_cnnon_explode_1', 'trap_cnnon_explode_hit', 'trap_cnnon_destroyed', 'trap_cnnon_lockon'];
 
 async function layer(row = ROW, load = () => 0) {
   const m = { [CANNON_KEY]: row, $fx: Object.fromEntries(NAMES.map((n) => [n, ['trap', n]])) };
@@ -36,7 +37,7 @@ async function layer(row = ROW, load = () => 0) {
   const seen = [];
   const L = createFxLayer({ host: null, above: null, quality: () => 'high', load, dry: true, trace: (p) => seen.push(p) });
   await new Promise((r) => setTimeout(r, 10));
-  const frame = () => L.update(1 / 60, { dist: 20 }, { width: 100, height: 100 });
+  const frame = (dt = 1 / 60) => L.update(dt, { dist: 20 }, { width: 100, height: 100 });
   return { L, seen, frame };
 }
 const spawns = (seen) => seen.splice(0).filter((p) => p.kind === 'spawn' || p.kind === 'cannonCarryOff');
@@ -87,6 +88,47 @@ test('setCannons: each cannon\'s idle (held, SpecialPoint0) and born effects onc
     L.setCannons([]);
     frame();
     assert.deepEqual(spawns(seen), []);
+  } finally { globalThis.fetch = fetch0; }
+});
+
+test('the target mark and the rest phase: trap_cnnon_lockon held on the tile the shells fall on (the sim\'s tile), gone with a broken cannon; a rest-phase cannon shoots by itself every `every` s and hits nobody', async () => {
+  const fetch0 = globalThis.fetch;
+  try {
+    const st = ACT3.stages[M10], { h, evs } = battle();
+    const own = stageCannons(st, h.b.grid.rect).find((k) => k.r === 13 && k.c === 6);
+    // one source with the sim (shared/stage-cannon.js): the tile every shell falls on and the seconds between shots
+    h.run(20);
+    const fire = evs.find((x) => x.e[0] === 'fx' && x.e[1] === 'cannon' && x.e[4]?.fire && x.e[2] === 6 && x.e[3] === 13);
+    assert.deepEqual([own.far.x, own.far.y], [fire.e[4].tx, fire.e[4].ty], 'the mark lies where the sim\'s shell falls');
+    assert.ok(Math.abs(fire.at - own.every) < 0.11, `the sim\'s first shot at ${fire.at} s, the renderer\'s period ${own.every}`);
+    assert.equal(own.every, 18);
+    assert.deepEqual(stageCannons(st, null).map((k) => `${k.r},${k.c}>${k.far.y},${k.far.x}`).sort(), ['13,14>9,14', '13,6>9,6', '6,14>2,14', '6,6>2,6'], 'the rest phase: every cannon of the stage, four tiles ahead');
+    // a battle's cannon: the mark with its idle effect, no shot of its own
+    let { L, seen, frame } = await layer();
+    L.setCannons([{ ...own, z: 0 }]);
+    frame();
+    const laid = spawns(seen);
+    assert.deepEqual(laid.map((p) => `${p.tag}:${p.names[0]}`).sort(), ['cannonBorn:trap_cnnon_start', 'cannonIdle:trap_cnnon_idle', 'cannonMark:trap_cnnon_lockon']);
+    assert.deepEqual([laid.find((p) => p.tag === 'cannonMark').at.x, laid.find((p) => p.tag === 'cannonMark').at.y], [6, 9]);
+    for (let i = 0; i < 40; i++) frame(1);
+    assert.deepEqual(spawns(seen), [], 'a battle\'s cannon waits for the sim\'s signal');
+    // the rest phase's: a shot at 18 s, its landing 0.8 s later (4 tiles at speed 5), again at 36 s
+    ({ L, seen, frame } = await layer());
+    L.setCannons([{ ...own, z: 0 }], { rest: true });
+    frame();
+    assert.equal(spawns(seen).length, 3);
+    for (let i = 0; i < 17; i++) frame(1);
+    assert.deepEqual(spawns(seen), [], 'nothing before its period');
+    frame(1);
+    const shot = spawns(seen);
+    assert.deepEqual(shot.map((p) => `${p.tag}:${p.names[0]}`), ['cannonCast:trap_cnnon_attack_start', 'cannonShell:trap_cnnon_trail_1']);
+    assert.deepEqual(shot[1].to, { x: 6, y: 9 });
+    frame(0.5);
+    assert.deepEqual(spawns(seen), [], 'the shell is in the air');
+    frame(0.5);
+    assert.deepEqual(spawns(seen).map((p) => `${p.tag}:${p.names[0]}`), ['cannonBlast:trap_cnnon_explode_1'], 'the reach effect on the tile, no hit effect');
+    for (let i = 0; i < 17; i++) frame(1);
+    assert.equal(spawns(seen).filter((p) => p.tag === 'cannonCast').length, 1, 'the next shot one period later');
   } finally { globalThis.fetch = fetch0; }
 });
 
@@ -164,9 +206,12 @@ test('at quality \'low\' the cannon\'s events stay with the procedural FX (the m
   } finally { globalThis.fetch = fetch0; }
 });
 
-test('render/app.js hands the battle\'s cannons to the layer (none in prep)', () => {
+test('render/app.js lays the cannons as each phase is entered: the battle\'s on its rect, the rest phase\'s (`rest`) shooting by themselves', () => {
   const app = read('public/js/render/app.js');
-  assert.match(app, /fxGame\.setCannons\(battleMeta\.prep \? \[\] : stageCannons\(stageRec, rect\)/);
+  assert.match(app, /fxGame\.setCannons\(stageCannons\(stageRec, mode === 'battle' && battleMeta \? battleMeta\.rect : null\)[^\n]*\{ rest \}\)/);
+  assert.match(app, /const rest = mode !== 'battle' \|\| !!battleMeta\?\.prep;/);
+  const calls = app.split('layCannons();').length - 1;
+  assert.ok(calls >= 3, `enterBattle, enterPrepMode and a stage arriving in the rest phase lay them (${calls})`);
 });
 
 // docs/rules/fx.md 「규정 대포 「염괴포」」 부서질 때
@@ -209,6 +254,7 @@ test('the extracted binding: trap_196_cnnon\'s row and its effects', (t) => {
   assert.deepEqual(row.buffFx['trap_cnnon[born]'], ROW.buffFx['trap_cnnon[born]']);
   assert.deepEqual(row.passenger, ROW.passenger);
   assert.deepEqual(row.ownerEnd, ROW.ownerEnd, 'trap_cnnon_a[death_effect]: ON_OWNER_FINISH creates trap_cnnon_destroyed');
+  assert.deepEqual(row.tileMark, ROW.tileMark, 'cnnon_a[effect_manager]: projectile_cnnon_target_mark on SelectNormalTarget\'s tile');
   assert.deepEqual(row.skills.enemycannon00d, ROW.skills.enemycannon00d);
   const idx = JSON.parse(read('public/assets/local/fx/enemy-index.json'));
   for (const n of NAMES) {
