@@ -58,14 +58,19 @@
 //   or when she is stunned, frozen or silenced. A linked target knocked out queues additional_token_cnt summons (no tile).
 // - S3 冠死以冕 (MANUAL, data DEFAULT on its skill box, the 3-3): passive — when she has no special form, the next 悲叹的仆役 made becomes it
 //   (her hidden talent: +200 % max HP / ATK, +100 % DEF, +10 RES, +0.7 s attack interval, block +1), which holds 怨火缠身
-//   (AUTO, 15 SP over time, 8 s: every second its ATK × attack@atk_scale arts on every enemy of its 1-1, the first 0.7 s
-//   after the cast — CHANNEL_FIRST) and is upgraded only by this skill (≤ attack@max_stack_cnt): +attack@max_hp / atk / def (Σpct per upgrade), healed
-//   attack@hp_ratio of its max HP; the 3rd and 6th add block +attack@block_cnt and 攻击距离 +attack@ability_range_forward_extend.
-//   Active — her range is the 3-3 while it runs; two "attacks" at her attack interval (the first at the cast; no target needed):
-//   each strikes every enemy of the 3-3 for ATK × attack@atk_scale arts, then consumes her earliest normal 悲叹的仆役 (withdrawn)
-//   and upgrades the special form once — twice (0.1 s apart) when the consumed one was upgraded.
-// [ASSUMED] the earliest-made normal summon is the one consumed (PRTS: 实体栈 order, unpredictable); the special form's 攻击距离
-// widens its x-5 too (the attribute ABILITY_RANGE_FORWARD_EXTEND); the S3 strikes are skill damage (no normal-attack procs).
+//   (AUTO, 15 SP over time, 8 s: its Skill mode's channel — a normal attack, its ATK × attack@atk_scale arts on every ground
+//   enemy of its 1-1, every second, the first 0.7 s after the cast — CHANNEL_FIRST; a stun / freeze / sleep cuts it and it is
+//   cast again from its start once it can act and its cooldown is over) and is upgraded only by this skill
+//   (≤ attack@max_stack_cnt): +attack@max_hp / atk / def (Σpct per upgrade), healed attack@hp_ratio of its max HP; the 3rd
+//   and 6th add block +attack@block_cnt and 攻击距离 +attack@ability_range_forward_extend — on 怨火缠身's range only (its
+//   Default / Dragon mode ranges are not `_extendable`).
+//   Active — her range is the 3-3 while it runs; two attacks of her S3 mode (normal attacks, Battle.forceAttack) at her attack
+//   interval (the first at the cast; no target needed): each strikes every enemy of the 3-3 for ATK × attack@atk_scale arts,
+//   then consumes her earliest normal 悲叹的仆役 (withdrawn) and upgrades the special form once — twice (0.1 s apart) when
+//   the consumed one was upgraded.
+// [ASSUMED] the earliest-made normal summon is the one consumed: the official necras_s_3[after_attack] CreateBuffToToken
+// (`_onlyToFirstTarget`) takes the first of her tokens in the battle's list of all units (Character.FetchTokenOrHost walks
+// UnitManager's unordered unit array), whose order other units' removals may change — not modelled (PRTS: 实体栈 order).
 
 import { num, talentBb, traitBb, skillRec, moduleOn, up, batMod } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets, aggroCmp } from '../../../targeting.js';
@@ -78,6 +83,7 @@ import { COLS, TICK } from '../../../constants.js';
 /** @import { HitEv } from '../../support/index.js' */
 /** @typedef {{ queue: Array<number[] | null>, skels: Unit[], dragon: Unit | null, timer: Scheduled | null }} NecrasState */
 /** @typedef {{ e: Unit, seq: number, flying: boolean, done: boolean }} NecrasLink */
+/** @typedef {{ from: number, casting: boolean, castAt: number, next: number, prog: number }} NecrasChannel */
 
 const S1 = 'skchr_necras_1';
 const S2 = 'skchr_necras_2';
@@ -95,6 +101,8 @@ const DELAY_UPGRADE = 0.1;
  * Skill_Loop, whose OnAttack is its frame 2 — the first strike; the others `_triggerDelta` 1 s apart (CHANNEL_EVERY).
  */
 const CHANNEL_FIRST = 2 * TICK + (17 + 2) / 30;
+/** …of which the channel's own wait from its cast to its first strike (Skill_Begin, then Skill_Loop's OnAttack). */
+const CHANNEL_HIT = (17 + 2) / 30;
 const CHANNEL_EVERY = 1;
 const UPGRADE_KEY = 'necras:upgrade';
 const DRAGON_KEY = 'necras:dragon';
@@ -240,7 +248,10 @@ export default {
       battle.addBuff(d, { key: DRAGON_UP_KEY, persist: true, allowDead: true, tags: ['skill'], mods: {
         hpPct: num(b3['attack@max_hp']) * n, atkPct: num(b3['attack@atk']) * n, defPct: num(b3['attack@def']) * n,
         ...(num(b3['attack@magic_resistance']) ? { resFlat: num(b3['attack@magic_resistance']) * n } : {}),
-        ...(third ? { blockCnt: num(b3['attack@block_cnt'], 1) * third, rangeExtend: num(b3['attack@ability_range_forward_extend'], 1) * third } : {}) } });
+        ...(third ? { blockCnt: num(b3['attack@block_cnt'], 1) * third } : {}) } });
+      // 攻击距离 (necras_upgrade_dragon[interval]'s ABILITY_RANGE_FORWARD_EXTEND) widens only what is `_extendable`: the token
+      // prefab's Skill mode range (怨火缠身), not its Default / Dragon attack range (PhysicsRange.UpdateExtend)
+      d.mem.necrasExt = third ? num(b3['attack@ability_range_forward_extend'], 1) * third : 0;
       battle.heal(d, d, d.s.maxHp * num(b3['attack@hp_ratio']), { self: true, ignoreHealFree: true });
       battle.fx('grow', { x: d.x, y: d.y, id: d.id, n });
     };
@@ -252,26 +263,55 @@ export default {
       const sb = sk?.bb ?? {};
       const grid = sk?.rangeGrid ?? [[0, 0], [0, 1]];
       const scale = num(sb['attack@atk_scale']);
+      const dur = num(sb['attack@duration'], num(sk?.duration, 8));
+      /** @param {Battle} b @param {Unit} me — one strike of the channel: a normal attack on every ground enemy of the 1-1 */
+      const strike = (b, me) => {
+        // the Skill mode's AutoLoadBoxRange is `_extendable`: the unit's 攻击距离 and the S3 upgrades' widen it
+        const keys = absoluteRangeKeys(grid, me.tileR, me.tileC, me.dir, (me.s.rangeExtend || 0) + (me.mem.necrasExt || 0));
+        const targets = b.enemiesInKeys(keys, me, { canHitFly: false });
+        if (targets.length) b.forceAttack(me, targets, { face: 'D' });   // `_faceToDefault`
+        b.fx('aoe', { x: me.x, y: me.y, radius: 1, id: me.id, skill: 'necras:dragon' });
+      };
       /** @type {KitSkill | null} */
       const dragonSkill = sk && sk.id === 'sktok_necras_skeltn_3' ? {
-        // 怨火缠身 (the special form only: the normal form holds 阻回 / 沉默): every second its ATK × attack@atk_scale arts on every
-        // enemy of its 1-1 (攻击距离 included), 8 s, the first CHANNEL_FIRST after the cast
+        // 怨火缠身 (the special form only: the normal form holds 阻回 / 沉默): skeltn_s_3[mode] switches it to its Skill mode,
+        // whose attack is a ChannelingMeleeAttack (`_allowNoTarget`, `_triggerDelta` 1 s, `_selectTargetTiming` 1, no target
+        // limit, ground only, `atk_scale` from the skill's attack@ keys): a normal attack, so the hits are attacks
+        // (Battle.forceAttack) and the unit makes no other. Its cast comes CHANNEL_FIRST − CHANNEL_HIT after the skill's,
+        // its strikes CHANNEL_HIT after its cast, then every second while its `duration` (attack@duration) less the time
+        // since the cast is above 0 — the skill's end (the mode switched back, the ability detached) comes first. A stun,
+        // freeze or sleep interrupts the channel (`Ability.InterruptIfNot`: the cooldown left as it is) and the skill runs
+        // on; the attack state casts it again from Skill_Begin once the unit can act and the ability is ready — its cooldown
+        // (`_timeMode` 0: the unit's attack interval, from the cast's start, `AbstractAnimatedAbility.OnAttackTimeChanged`
+        // keeping its progress) over. Official client: the token prefab's Skill mode, sktok_necras_skeltn_3.
         kind: 'duration',
-        duration: num(sb['attack@duration'], num(sk.duration, 8)),
-        attack: { noAttack: true },
-        onStart({ battle: b, unit: me, skill }) {
-          const seq = skill.activations;
-          const hit = () => {
-            if (!skill.active || skill.activations !== seq || !up(me)) return false;
-            const keys = absoluteRangeKeys(grid, me.tileR, me.tileC, me.dir, me.s.rangeExtend || 0);
-            for (const e of b.enemiesInKeys(keys, me, { canHitFly: false })) b.dealDamage(me, e, { amount: me.s.atk * scale, type: 'arts', isSkill: true, tags: ['summon', 'skill'] });
-            b.fx('aoe', { x: me.x, y: me.y, radius: 1, id: me.id, skill: 'necras:dragon' });
-            return true;
-          };
-          b.after(CHANNEL_FIRST, () => {
-            if (hit()) b.every(CHANNEL_EVERY, (/** @type {Battle} */ _b2, /** @type {Scheduled} */ sc) => { if (!hit()) sc.cancel(); }, { owner: me });
-          }, { owner: me });
+        duration: dur,
+        attack: { noAttack: true, atkScale: scale },
+        onStart({ battle: b, unit: me }) {
+          me.mem.necrasCh = { from: b.time, casting: false, castAt: 0, next: Infinity, prog: 1 };
         },
+        onTick({ battle: b, unit: me, skill, dt }) {
+          /** @type {NecrasChannel | null} */
+          const ch = me.mem.necrasCh;
+          if (!ch || !skill.active || !up(me)) return;
+          // the cooldown runs whatever the unit is doing (Ability.OnTick)
+          if (ch.prog < 1) ch.prog = Math.min(1, ch.prog + /** @type {number} */ (dt) / Math.max(me.s.interval, TICK));
+          if (!me.canAct) { ch.casting = false; ch.next = Infinity; return; }
+          const castFrom = ch.from + CHANNEL_FIRST - CHANNEL_HIT;
+          if (!ch.casting && ch.prog >= 1 - 1e-9 && b.time + 1e-9 >= castFrom) {
+            ch.casting = true;
+            ch.castAt = Math.max(b.time, castFrom);
+            ch.next = ch.castAt + CHANNEL_HIT;
+            ch.prog = 0;
+          }
+          while (ch.casting && b.time + 1e-9 >= ch.next) {
+            const at = ch.next;
+            ch.next = dur - (at - ch.castAt) > 0 ? at + CHANNEL_EVERY : Infinity;
+            strike(b, me);
+            if (!skill.active || !me.alive) return;
+          }
+        },
+        onEnd({ unit: me }) { me.mem.necrasCh = null; },
       } : null;
       return {
         skill: dragonSkill,
@@ -364,7 +404,9 @@ export default {
           kind: 'duration',
           duration: 999,
           targeting: { rangeGrid: s3?.rangeGrid ?? null },
-          attack: { noAttack: true },
+          // her S3 mode's attack (Modes/S3: `_allowNoTarget`, `_faceToDefault`, no target limit, its shot
+          // projectile_chr_necras_s3 lands at once) — a normal attack (PRTS 「进行技能描述的普通攻击」), here Battle.forceAttack
+          attack: { noAttack: true, atkScale: num(b3['attack@atk_scale']) },
           onStart({ battle, unit, skill }) {
             const seq = skill.activations;
             /** @param {number} k */
@@ -372,10 +414,8 @@ export default {
               if (!skill.active || skill.activations !== seq || !up(unit)) return;
               // a normal attack of the S3 mode: none while she cannot act (晕眩 / 冻结 …) — it waits
               if (!unit.canAct) { battle.after(0.1, () => strike(k), { owner: unit }); return; }
-              const scale = num(b3['attack@atk_scale']);
-              for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile)) {
-                battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'necras:s3'] });
-              }
+              const targets = battle.enemiesInKeys(unit.rangeKeys, unit, battle.effectiveProfile(unit));
+              if (targets.length) battle.forceAttack(unit, targets, { face: 'D' });
               battle.fx('aoe', { x: unit.x, y: unit.y, radius: 3, id: unit.id, skill: 'necras:s3' });
               // 消耗一个悲叹的仆役使特殊仆役升级 (twice for an upgraded one)
               const prey = skelsUp(unit).filter((s) => !s.mem.necrasDragon).sort((a, b) => a.deploySeq - b.deploySeq)[0] ?? null;

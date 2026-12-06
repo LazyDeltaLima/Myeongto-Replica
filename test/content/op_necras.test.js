@@ -347,16 +347,20 @@ test('S3 冠死以冕: the next 悲叹的仆役 is the special form (+200 % HP /
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `T${tier}: 3-3 while it runs`);
     const tCast = h.b.time;
     assert.ok(h.runUntil(() => !u.skill.active, 5), `T${tier}: ends after its 2 strikes`);
-    const strikes = h.hooksOf('damaged').filter((x) => x.source === u && x.target === foe && x.dmg.tags?.includes('necras:s3'));
+    // her S3 mode's attacks are normal attacks (Battle.forceAttack; PRTS 「进行技能描述的普通攻击」): not skill damage of the kit
+    const strikes = h.hooksOf('damaged').filter((x) => x.source === u && x.target === foe && x.t >= tCast - 0.1 && x.t <= h.b.time);   // (runUntil stops a tick after the cast)
     assert.equal(strikes.length, 2, `T${tier}: 2 strikes`);
+    assert.ok(strikes.every((x) => x.dmg.isAttack), `T${tier}: the strikes are attacks of hers (docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)`);
     approx(strikes[0].amount, u0atk * sk.bb['attack@atk_scale'] * (1 - foe.s.res / 100), `T${tier}: ${sk.bb['attack@atk_scale'] * 100} % arts`, 1e-3);
     approx(strikes[1].t - strikes[0].t, u.s.interval, `T${tier}: at her attack interval`, 0.05);
-    void tCast;
     h.run(0.3);
     assert.ok(!n1.alive && !n2.alive, `T${tier}: both normal summons consumed`);
     void up1;
     assert.equal(d.mem.necrasUps, 3, `T${tier}: 2 (the upgraded one) + 1 upgrades`);
-    assert.deepEqual(d.findBuff('necras:dragonUp').mods, { hpPct: 0.8 * 3, atkPct: 0.8 * 3, defPct: 0.4 * 3, blockCnt: 1, rangeExtend: 1 }, `T${tier}: 3 upgrades — block +1, 攻击距离 +1`);
+    assert.deepEqual(d.findBuff('necras:dragonUp').mods, { hpPct: 0.8 * 3, atkPct: 0.8 * 3, defPct: 0.4 * 3, blockCnt: 1 }, `T${tier}: 3 upgrades — block +1`);
+    // 攻击距离 +1 widens 怨火缠身's range only: the Default / Dragon mode ranges are not `_extendable` (PhysicsRange.UpdateExtend)
+    assert.equal(d.mem.necrasExt, 1, `T${tier}: 攻击距离 +1 for 怨火缠身`);
+    assert.equal(d.s.rangeExtend, 0, `T${tier}: its normal attack range is not widened (docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)`);
     assert.equal(u.liveRangeGrid.length, formOf(tier, elite).rangeGrid.length, `T${tier}: her range back`);
     done(h);
   }
@@ -372,12 +376,42 @@ test('怨火缠身 (the special form\'s skill): 15 SP over time, 8 s, its ATK ×
   approx(d.skill.timeLeft, 8, '8 s', 0.05);
   const t0 = h.hooksOf('skillStart').filter((x) => x.unit === d).at(-1).t;   // runUntil stops a tick after the cast
   h.runUntil(() => !d.skill.active, 10);
-  const ticks = h.hooksOf('damaged').filter((x) => x.source === d && x.target === e && x.dmg.isSkill && x.t >= t0 - 1e-9);
+  const ticks = h.hooksOf('damaged').filter((x) => x.source === d && x.target === e && x.t >= t0 - 1e-9);
   assert.equal(ticks.length, 8, 'one per second for 8 s');
+  // the channel is the Skill mode's attack: its hits are normal attacks (Battle.forceAttack)
+  assert.ok(ticks.every((x) => x.dmg.isAttack), 'the strikes are attacks (docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)');
   // the first at Skill_Loop's OnAttack: 1 tick (ActiveBuffAbility) + 1 tick (the Skill mode's attack) + Skill_Begin 17 frames + 2 frames
   approx(ticks[0].t - t0, 0.7, 'first strike 0.7 s after the cast (op-necras.js CHANNEL_FIRST; docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)', 0.02);
   for (let i = 1; i < ticks.length; i++) approx(ticks[i].t - ticks[i - 1].t, 1, `strike ${i + 1}: 1 s after the last (_triggerDelta)`, 0.02);
   approx(ticks[0].amount, d.s.atk * 1.2 * (1 - e.s.res / 100), '120 % arts', 1e-3);
+  done(h);
+});
+
+test('怨火缠身: a stun cuts the channel (the skill runs on); it is cast again from Skill_Begin once she can act and its cooldown (the attack interval from the cut cast) is over', () => {
+  const { h, u } = field({ tier: 6, elite: true, skill: 2 });
+  killAt(h, [10, 5]);
+  h.run(0.2);
+  const [d] = skels(u);
+  const e = h.spawn('enemy_dummy', { pos: [10, 6] });
+  assert.ok(h.runUntil(() => d.skill.active, 17), 'cast');
+  const t0 = h.hooksOf('skillStart').filter((x) => x.unit === d).at(-1).t;
+  const hits = () => h.hooksOf('damaged').filter((x) => x.source === d && x.target === e && x.t >= t0 - 1e-9);
+  h.runUntil(() => hits().length >= 2, 3);
+  // stunned 0.5 s after its 2nd strike (t0 + 1.7): cut; the cooldown (its attack interval, from the cast at t0 + 2 ticks) is over
+  // well before it wakes, so the channel is cast again as the stun ends and strikes Skill_Begin + 2 frames later
+  h.run(0.5);
+  const stunAt = h.b.time;
+  h.b.applyStatus(d, 'stun', { duration: 2, source: null });
+  h.run(2.2);
+  assert.ok(d.skill.active, 'the skill runs on through the stun');
+  const during = hits().filter((x) => x.t > stunAt + 1e-9 && x.t < stunAt + 2 - 1e-9);
+  assert.equal(during.length, 0, 'no strike while stunned (docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)');
+  h.runUntil(() => !d.skill.active, 10);
+  const after = hits().filter((x) => x.t > stunAt + 1e-9);
+  assert.ok(after.length >= 2, 'it strikes again after the stun');
+  approx(after[0].t - (stunAt + 2), (17 + 2) / 30, 'from Skill_Begin: 19 frames after it can act', 0.05);
+  for (let i = 1; i < after.length; i++) approx(after[i].t - after[i - 1].t, 1, `strike ${i + 1} after the stun: 1 s later`, 0.02);
+  assert.ok(after.at(-1).t <= t0 + 8 + 1e-6, 'none after the skill ends');
   done(h);
 });
 

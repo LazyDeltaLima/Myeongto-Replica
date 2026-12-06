@@ -62,8 +62,6 @@ export const OUT_OF_REACH = {
     'ON_ABILITY_START.token_10043_necras_skeltn.attack.2': 'todo: the 悲叹的仆役 mode set sfx.units.token_10043_necras_skeltn.tm.Skill has it (2026-12-02), but nothing tells audio.js the summon\'s mode (tokenModeName knows 流形\'s Melee / Range only)',
     'ON_ABILITY_ON.token_10043_necras_skeltn.attack.2': 'todo: the 悲叹的仆役 mode set sfx.units.token_10043_necras_skeltn.tm.Skill has it (2026-12-02), but nothing tells audio.js the summon\'s mode (tokenModeName knows 流形\'s Melee / Range only)',
     'ON_ABILITY_HIT.token_10043_necras_skeltn.attack.2': 'todo: the 悲叹的仆役 mode set sfx.units.token_10043_necras_skeltn.tm.Skill has it (2026-12-02), but nothing tells audio.js the summon\'s mode (tokenModeName knows 流形\'s Melee / Range only)',
-    // 死芒 (2026-11-29): S3's mode attack (Modes/S3 _allowNoTarget) is the kit's own strike pair (op-necras.js S3 strike)
-    'ON_ABILITY_ON.char_450_necras.attack.1': 'gap: S3 冠死以冕\'s two strikes are the kit\'s own, not her mode attack; its ON bank is not sounded yet',
   },
   char_4152_morphs: {
     'ON_CUSTOM_TRIGGER.morphs_nightmare_wake_aoe': 'the wake of an S2 噩梦 (op-morphs.js wake \'aoe\' `k` morphs:wake): it needs 40 % of the sleeper\'s max HP within one 3.5 s sleep, which the sweep runs never deal',
