@@ -521,6 +521,27 @@ test('歌蕾蒂娅 S3: the closing 捕网 lands where the target stood at the ca
   checkInvariants(h.b);
 });
 
+test('歌蕾蒂娅 S3: the closing 捕网 pulls to 0.5 + random 0–0.3 tiles in front of her, stopping 0.05 short or inside her block range (NetCatcherProjectile OnInit / _DoPull)', () => {
+  const id = 'chess_char_4_12_a';
+  // (the random draw decides: 0 → the block range 0.6708 stops it first; 0.3 → 0.05 short of the point 0.8 ahead)
+  for (const [draw, want] of [[0, 0.6708], [0.3, 0.85]]) {
+    const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy({ mass: 0 }) } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false });
+    h.step();
+    const u = h.unit(id);
+    const far = h.spawn('enemy_dummy', { pos: [10, 6] });
+    h.step();
+    assert.ok(u.skill.activate('test', { free: true }));
+    h.run(0.15);
+    const range = h.b.rng.range;
+    h.b.rng.range = (a, b) => a + draw * (b - a) / 0.3;
+    u.skill.end('test');
+    h.run(0.6);
+    h.b.rng.range = range;
+    approx(Math.hypot(far.x - u.x, far.y - u.y), want, 0.051, `draw ${draw}: stops ${want} from her (docs/rules/sim.md 「글래디아 S3 시작 순서」)`);
+    checkInvariants(h.b);
+  }
+});
+
 test('歌蕾蒂娅 S3: no closing FinalAttack while she cannot use her attack (缴械: _checkCanUseAbilityFlag) — no 捕网, no hold', () => {
   const id = 'chess_char_4_12_a';
   const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false });

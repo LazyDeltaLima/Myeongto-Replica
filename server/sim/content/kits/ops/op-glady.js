@@ -9,7 +9,7 @@ import {
 import { hasPower } from '../shared/powers.js';
 import { canUseAttack } from '../shared/funnel.js';
 import { hypot } from '../../../detmath.js';
-import { TICK } from '../../../constants.js';
+import { TICK, PULL_STOP_RADIUS } from '../../../constants.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -47,10 +47,26 @@ export default withDefaults({
     const farR = num(mb['skill@range_radius'], num(mb['attack@range_radius'], 0)), farF = num(mb['skill@delta_force'], num(mb['attack@delta_force'], 0));
     const selfForce = (/** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ f) => (farR > 0 && farF > 0 && hypot(e.x - unit.x, e.y - unit.y) > farR + 1e-9 ? f + farF : f);
     // her pulls toward herself ride projectiles (HarpoonProjectile projectile_chr_glady_s1 / _s2, the S3 捕网
-    // NetCatcherProjectile projectile_chr_glady_s3_3): one stopping on a living target makes her search at once
+    // NetCatcherProjectile projectile_chr_glady_s3_3 — netPull below): one stopping on a living target makes her search at once
     const pullSelf = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ f) => {
       if (!e || !e.alive) return;
       dragDmg(battle, unit, e, pullToFront(battle, unit, e, selfForce(unit, e, f)));
+      if (e.alive) battle.searchBlockeeImmediate(unit);
+    };
+    // the closing 捕网 (NetCatcherProjectile projectile_chr_glady_s3_3, one per enemy within NET_R of the net's place — its
+    // selector has no `_limitTargetNum`, so `_maxNum` 3 does not cap it: AdvancedSelector.SetData takes 128; docs/rules/sim.md
+    // 「글래디아 S3 시작 순서」): its second pull aims `_secondPullSourceOffset` 0.5 + a random 0–`_maxRandomOffset` 0.3 tiles in
+    // front of her (OnInit, a battle-random draw per projectile) and stops 0.05 short of that point or inside her block range
+    // (`_DoPull`: CheckDistance 0.05, CheckTargetWithinBlockRange) — not at the fixed 0.5 of her harpoons
+    const NET_OFFSET = 0.5, NET_RANDOM = 0.3, NET_ARRIVE = 0.05;
+    const netPull = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e) => {
+      if (!e || !e.alive) return;
+      const f = Array.isArray(unit.fwd) ? unit.fwd : [0, 1];
+      const off = NET_OFFSET + battle.rng.range(0, NET_RANDOM);
+      const tx = unit.x + f[1] * off, ty = unit.y + f[0] * off;
+      const dx = e.x - tx, dy = e.y - ty, d = hypot(dx, dy);
+      const to = d > NET_ARRIVE ? { x: tx + dx / d * NET_ARRIVE, y: ty + dy / d * NET_ARRIVE } : { x: e.x, y: e.y };
+      dragDmg(battle, unit, e, battle.pull(e, selfForce(unit, e, force), { to, center: unit, stop: PULL_STOP_RADIUS }));
       if (e.alive) battle.searchBlockeeImmediate(unit);
     };
     // one hit of the S3 tornado (projectile_chr_glady_s3_2 VortexMultiHitBehaviour, every `interval`): 85 % ATK arts to each enemy
@@ -133,7 +149,7 @@ export default withDefaults({
             if (!canUseAttack(unit)) return;
             const N = T.net;
             const net = () => {
-              for (const e of battle.foesInRadius(N.x, N.y, NET_R)) pullSelf(battle, unit, e, force);   // the 捕网
+              for (const e of battle.foesInRadius(N.x, N.y, NET_R)) netPull(battle, unit, e);   // the 捕网
               battle.fx('pull', { x: N.x, y: N.y, id: unit.id });
             };
             if (reason !== 'duration') { net(); return; }

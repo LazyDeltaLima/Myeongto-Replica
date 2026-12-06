@@ -1610,7 +1610,17 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   (`op-glady.js` `TORNADO_DELAY`·`strike`). 전에는 0.3초 뒤 피해 없는 끌어당김 한 번, 피해는 그 1.5초 뒤부터(스킬 하나에 맥동 피해 한 번 적었음).
   **끝의 捕网은 시전 때 대상 자리에**(2026-12-04, 공식 클라에서 확인): 두 번째 `FinalAttack`은 대상 없이 `AbilityStandard.CastToTarget(null)` → `_allowNoTarget`이라
   `CastDirectly`, 그 입력 자리는 가상 `GetCastDirectlyMapPosition` = 기억한 자리(`m_cachedPosition`)다. sim: 捕网은 회오리 중심이 아니라 시전 때 대상 자리(`net`)
-  둘레 반경 1(그 사이 대상이 걸으면 둘이 다르다). **공격할 수 없으면 끝의 捕网·쉬는 시간이 없다**: 두 번째 호출은 `_checkCanUseAbilityFlag`라 주인
+  둘레 반경 1(그 사이 대상이 걸으면 둘이 다르다). **捕网이 당기는 적·자리·끝 버프**(2026-12-06, 공식 클라에서 확인): 선택자(r 1, `_maxNum` 3)에
+  `_limitTargetNum`이 없어 `AdvancedSelector.SetData`가 최대 수를 128로 둔다 — 반경 안 적 모두(sim 그대로), 적마다 `NetCatcherProjectile` 하나(대상 하나에 붙는 `LinkProjectile`). 투사체는
+  첫 단계 `_firstPartTime` 0.3초 동안 적을 捕网 자리로, 둘째 단계 `_secondPartTime` 1초 동안 그녀 앞 `_secondPullSourceOffset` 0.5 + 전투 난수
+  0~`_maxRandomOffset` 0.3칸(`OnInit`, 투사체마다 한 번) 자리로 당기고(`_DoPull`: 힘 = `CalculatePullForce(_pullForceLevel(블랙보드 attack@force) + 주인
+  baseForceLevel, 무게)`, 힘 등급 − 무게 ≤ −2면 그 단계 시간 절반), 그 자리 0.05 안에 들거나 그녀의 저지 범위 안에 들면(`CheckTargetWithinBlockRange`) 멈춘다
+  (`_stopAfterSecondPulledBack`). sim: 끝 자리를 그녀 앞 0.5 + 난수 0~0.3칸에서 0.05 모자란 곳으로, 저지 범위(0.6708)에서도 멈춤(`op-glady.js` `netPull`) —
+  전에는 S1·S2 작살과 같은 0.5칸(`pullToFront`)이라 늘 0.6708에 섰다. 끝 버프 `_extraBuffsInTheEnd`는 `loadFromDB`라 버프 표 행 `sluggish`(停顿, 이동 속도
+  −80 %, 기절 플래그 없음 — `BuffData.EnsureBuffData`가 행으로 바꿈)이고 그 길이 키가 스킬 블랙보드에 없어 `Buff.FetchDuration`이 `lifeTime` 0을 준다 —
+  0초라 sim에 넣지 않음. 두 단계에 걸친 시간(0.3 + 최대 1초)은 엔진의 당기기가 한 번에 옮기고 `pullUnbalance` 동안 失衡으로 두는 모양이라 그대로(모든 당기기에
+  같은 엔진 모양, 따로 고칠 일). 재발 방지: `test/content/kits_t4.test.js` 「歌蕾蒂娅 S3: the closing 捕网 pulls to 0.5 + random 0–0.3 tiles …」.
+  **공격할 수 없으면 끝의 捕网·쉬는 시간이 없다**: 두 번째 호출은 `_checkCanUseAbilityFlag`라 주인
   `canUseAtkOrCbt`가 거짓이면(기절·빙결·부양·마비·수면, 缴械 — `Entity.get_canUseAtkOrCbt`) 시전 없이 끝 콜백 — sim: 스킬 시간 끝에 `canUseAttack`
   (`shared/funnel.js`)이 거짓이면 `endHolds`가 쉬지 않고 捕网도 없다. 전에는 缴械 때도 던지고 2.667초 쉬었다. 테스트 `kits_t4.test.js` 「歌蕾蒂娅 S3」(시전 3프레임,
   捕网 자리, 缴械). 조사 기록은 관리자 노트.
