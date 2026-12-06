@@ -1168,9 +1168,14 @@
     `COUNTDOWN_SUMMONS`는 지움. 스냅숏은 `sp`·`spMax` = 남은 초·전체 수명, 뷰는 주황 시전 막대(`UnitInfo.lifeBar`, `render/units.js lifeCast`). 제시카 S1이
     늘린 수명은 막대 전체에도 더한다 [추정·미조사: 늘어난 버프의 `get_spShowedBuffProgress` 분모는 클라에서 안 읽음]. 무적·禁疗: 시본은 프리팹 `skadi2_dedant[passive]`
     (이상 상태 5·7)대로 확정(무적은 토큰 키트 `holdInvincible`, 禁疗는 데이터 `abnormal`). 드론·인형은 프리팹에 이상 상태 버프가 하나도 없고, 적이 노리지 않는 것은
-    루트 `_category` 2(TRAP_OR_ITEM, 시본·위디의 工程蓄水炮와 같음 — 적 선택기가 안 잡음)에서 온다(공식 클라에서 확인). 그래서 무적+禁疗는 [추정·미조사]로 남김
-    (`tokens.js holdUnhurt`): 이유 — 커뮤니티 제보(2026-10-06 「원석 바닥 포함 외부 피해 없음·치료 안 됨」)와 관리자의 플레이 관찰(적 광역 공격에 사라지는 것을
-    본 적 없음 — 확인 아님)뿐이고, 카테고리 2 유닛에 칸 효과(활성 오리지늄)·선택 무시 타격이 닿는지는 클라에서 안 읽음. 같은 까닭으로 위디·트라고디아 키트의 아무 일도
+    루트 `_category` 2(TRAP_OR_ITEM, 시본·위디의 工程蓄水炮와 같음 — 적 선택기가 안 잡음)에서 온다(공식 클라에서 확인). 공식은 무적이 아니라 **닿지 않음**이다
+    (2026-12-07, 공식 클라에서 확인): 모든 대상 검사(`TargetOptions.VerifyTarget`·`VerifyTargetWithoutCheckingTargetSide` → `BattleUtil.VerifyTarget`)가
+    `_VerifyAdvanced`(선택 불가 무시·`ignoreTargetFree` 포함)보다 먼저 이동 방식과 `targetCategory & 유닛 분류`를 보고, `Token.get_category`는 노드
+    `SwitchTokenCategory`가 바꾼 값이 없으면 프리팹 `_category`다(드론·인형·시본은 바꾸는 템플릿 없음). 칸 버프(`BuffTile.OnCharacterEnter`·`OnTokenCategoryChanged`)도
+    칸 프리팹 `_targetOptions`를 거치는데 활성 오리지늄·늪·연막·심해(EN `[uc]tiles.ab`)는 모두 `targetCategory` 1. 이 모드 적 344종(EN·CN 적 프리팹 전부)의
+    선택기·검사기 중 분류 2를 고르는 것은 꼬리표가 붙은 대상만 고르는 넷(`TRFOOD`·`gunctrl`·`vgctrl`·`tower`)과 원핵의 악생자 `dslntf_s_1[block]` 오라(증식
+    갑각에만 효과)뿐, 적 투사체·이 모드 맹약 전역 버프에도 분류 2 피해는 없다. 그래서 피해도 치료(분류 1 선택기)도 칸 효과도 닿지 않아 보기엔 무적+禁疗와 같다.
+    시뮬은 아직 소환물 분류가 없어 `tokens.js holdUnhurt`(무적+禁疗 깃발)로 대신한다 — 분류를 데이터로 읽어 걷는 일은 묶음 줄. 같은 까닭으로 위디·트라고디아 키트의 아무 일도
     안 하던 `startCountdown` 호출도 지움. 시험 `test/sim/feedback5-countdown-summons.test.js`·`test/content/op_jesca2.test.js`(방패 SP 막대),
     재발 방지: 원인 제거 — 추출(`token_abnormal.py spShow`) → `tokenLifeBar`, 뷰까지는 `test/render/render-info-fields.test.js`.
 - 이펙트·공격 타이밍·투사체·스킬 시전·모드·HUD 데이터: EN 클라에서 뽑음(2026-11-04, `tools/local-extract/add_operator.py --id …` 셋 한 번). 소환물 이펙트

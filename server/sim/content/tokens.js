@@ -254,8 +254,11 @@ export function holdInvincible(battle, unit) {
  * mode: 「不会受到外来伤害（包括源石地板），也不会被干员治疗」) and the maintainer's play (2026-12-07: never seen one gone to an enemy
  * area attack — an observation, not a check). Their prefabs hold neither 无敌 (flag 5) nor 禁疗 (flag 7) — no abnormal buff
  * at all (tools/assets/local-token-abnormal.json); what keeps the enemies off them is their prefab's `_category` 2
- * (TRAP_OR_ITEM, as 温蒂's 工程蓄水炮 and 斯卡蒂的海嗣), which no enemy selector takes (official client). Whether a tile
- * effect (活性源石) or a hit that ignores selectability reaches a unit of that category is not checked against the client. Their HP bar is their HP (the official HUD's: docs/rules/diy.md 「선발 추가 제시카 더 리버레이티드·파죰카·
+ * (TRAP_OR_ITEM, as 温蒂's 工程蓄水炮 and 斯卡蒂的海嗣), which no enemy selector takes (official client). Officially they are
+ * not 无敌 but out of reach: every target check tests the motion and `targetCategory & category` before the advanced
+ * options (an `ignoreTargetFree` hit too), the tiles (活性源石 …) and this mode's enemies, heals and auras use category 1
+ * (official client, docs/rules/diy.md 수명 막대 bullet). Until the sim reads the category this stand-in keeps them out of
+ * damage and heals. Their HP bar is their HP (the official HUD's: docs/rules/diy.md 「선발 추가 제시카 더 리버레이티드·파죰카·
  * 에이야퍄들라」 '타자기' 수명 막대) — full, as nothing hurts them.
  * @param {Battle} battle @param {Unit} unit
  */
