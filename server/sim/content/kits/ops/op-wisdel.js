@@ -326,7 +326,7 @@ function wisdel(bb, chess, def) {
         const pool = inRange(battle, unit).filter((e) => !e.isFlying);
         if (!pool.length) return;
         ctx.targets = [battle.rng.pick(pool)];
-        const gap = OL_GAP * /** @type {number} */ (attackTiming(unit).scale), seq = unit.deploySeq;
+        const gap = OL_GAP * attackTiming(unit).scale, seq = unit.deploySeq;
         /** @param {number} left */
         const shot = (left) => {
           if (!live(unit) || unit.deploySeq !== seq || !unit.canAct) return;

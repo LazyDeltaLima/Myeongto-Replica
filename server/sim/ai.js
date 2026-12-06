@@ -539,7 +539,7 @@ function allyStrike(b, u, prof, off = null) {
   performAttack(b, u, prof, targets, off ? { noAmmo: true, signal: sw.signal } : sw.signal ? { signal: sw.signal } : null);
 }
 
-const TIMING = { strike: 0, action: 0, sel: 0, begun: false };
+const TIMING = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 };
 
 /**
  * The clip timing record of `u`'s next swing: an enemy's one clip, an operator's Default mode or its active skill's —
@@ -628,7 +628,7 @@ function attackModeOf(u) {
   return attackRecordOf(u);
 }
 
-/** @typedef {{ strike: number, action: number, sel: number, begun: boolean, scale?: number }} AttackTiming */
+/** @typedef {{ strike: number, action: number, sel: number, begun: boolean, scale: number }} AttackTiming */
 
 /**
  * The timing of a unit's next normal attack (the client's `AbstractAnimatedAbility.UpdatePlaybackSpeed`, docs/rules/
@@ -654,7 +654,7 @@ function attackModeOf(u) {
  * @returns {AttackTiming} game seconds into `out`; `sel` = `_selectTargetTiming`; `scale` (always written) = the swing's
  *   `m_animScale`, which also scales a MultiRangedAttack's `_triggerDelta`
  */
-export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false }, first = false, ranged = false) {
+export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false) {
   let a = attackClipOf(u);
   if (ranged && a?.ranged) a = a.ranged;
   out.begun = false;
@@ -1580,7 +1580,7 @@ function standRest(e) {
   const r = attackStand(e, STAND).rest;
   return r > 0 && e.def?.attackAnim?.dur > 0 ? e.castLeft : r;
 }
-const STAND_T = { strike: 0, action: 0, sel: 0, begun: false };
+const STAND_T = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 };
 
 /**
  * The damage frame of an enemy's normal attack: seconds from the start of its swing to the strike (attackTiming — a

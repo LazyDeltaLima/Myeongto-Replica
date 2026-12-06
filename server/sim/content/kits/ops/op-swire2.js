@@ -143,7 +143,7 @@ export default {
         if ((unit.mem.coins ?? 0) < coinCost) return;
         const best = healTarget();
         if (!best) return;
-        const t = attackTiming(unit, { strike: 0, action: 0, sel: 0, begun: false }, false);
+        const t = attackTiming(unit, { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, false);
         unit.atkCd = Math.max(unit.atkCd, unit.s.interval);
         const cast = { target: best };
         unit.mem.swire2Heal = cast;
