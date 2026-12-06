@@ -501,7 +501,7 @@
 
 **소환물·표시**
 - 토큰 모델은 미러에 없을 수 있다 → `tools/local-extract/extract.py TOKEN_SPINES`에 추가해 클라이언트에서 뽑고 `fetch-assets --local-spines`로 매니페스트에 싣는다.
-- 함정·방향 없는 소환물은 `shared/trap-tokens.js`(`noHpBar`, `facingless`)에 등록한다.
+- HP 바 없는 함정형 소환물은 `shared/trap-tokens.js`(`noHpBar`)에 등록한다. 방향 없이 놓는 소환물은 손으로 적지 않는다 — 프리팹 값이 데이터 `noDir`로 온다(`tools/local-extract/build_direction.py --id <token>`, `docs/rules/ui.md` 「방향 없이 놓는 유닛」).
 - 공식 이펙트: 오퍼레이터 번들은 `fx_extract.py --bundle <key>`, 소환물 이펙트는 공용 팩에서 `--pack pkgrps/btl_pfb_fx_token_N.ab --match`.
   게임 이벤트 연결은 `fxgame.js`(왕 `stoneFx` 참고).
 

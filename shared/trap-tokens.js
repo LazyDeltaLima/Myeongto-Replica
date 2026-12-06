@@ -1,9 +1,8 @@
-// Summons without HP bar / facing (local patch, docs/LOCAL-PATCH.md) — shared by the server and the browser.
+// Summons without HP bar (local patch, docs/LOCAL-PATCH.md) — shared by the server and the browser.
 //
 // 望's 棋子 is a trap (陷阱师): never an attack target, takes no damage (server/sim/content/kits/ops/op-wang.js), so the client
-// draws no HP bar over it. Summons whose range does not depend on the facing (a rotation-symmetric grid) and that the
-// user asked to place without the direction step (2026-10-05): 望's 棋子 ([[0,0]]) and 医疗探机 (3×3) — dropping one on
-// the board skips the facing wheel (ui/facing.js needsFacing) and shows no facing chevron (render/units.js).
+// draws no HP bar over it. (Which summons are placed without the direction step is no hand list: the record's `noDir`,
+// from the prefab — ui/facing.js hasFacing.)
 
 // 琳琅诗怀雅's 香槟炸弹 shows no HP bar either — PRTS 香槟炸弹 备注 "即使自身生命值未满，模型下方也不会显示生命值槽" (upstream
 // dd23572b, maintainer decision 2026-10-09: the bar only — it still takes damage and healing, upstream's invulnerability
@@ -39,12 +38,9 @@ export const BODYLESS_TOKENS = Object.freeze(new Set(['token_10071_aglna2_agairp
  * unit layer adds only its bars.
  */
 export const EMPTY_BODY_UNITS = Object.freeze(new Set(['enemy_9036_acweb', 'trap_196_cnnon']));
-/** Summons placed without the direction step. */
-export const FACINGLESS_TOKENS = Object.freeze(new Set(['token_10064_wang_stone1', 'token_10000_silent_healrb']));
 
 export const noHpBar = (/** @type {unknown} */ id) => typeof id === 'string' && NO_HP_TOKENS.has(id);
 export const noSpBar = (/** @type {unknown} */ id) => typeof id === 'string' && NO_SP_TOKENS.has(id);
 export const flashHpBar = (/** @type {unknown} */ id) => typeof id === 'string' && FLASH_HP_TOKENS.has(id);
-export const facingless = (/** @type {unknown} */ id) => typeof id === 'string' && FACINGLESS_TOKENS.has(id);
 export const bodyless = (/** @type {unknown} */ id) => typeof id === 'string' && BODYLESS_TOKENS.has(id);
 export const emptyBody = (/** @type {unknown} */ id) => typeof id === 'string' && EMPTY_BODY_UNITS.has(id);

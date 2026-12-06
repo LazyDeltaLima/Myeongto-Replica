@@ -14,7 +14,6 @@
 
 import { GEO } from '../../../shared/constants.js';
 import { attackRangeGrid } from '../../../shared/loadoutRecord.js';
-import { facingless } from '../../../shared/trap-tokens.js'; // local patch
 import { N_ } from '../../../shared/i18n.js';
 
 /**
@@ -207,18 +206,22 @@ export function previewHeal(lookups, piece) {
 }
 
 /**
- * Whether an Art is placed with a direction (its range reaches beyond its own tile, e.g. 画卷 `[[0,0],[0,1]]`).
- * @param {UnitRecord | null | undefined} item
+ * Whether a summon or an Art is placed with a direction: the official prep board shows the direction selector only for
+ * a unit whose prefab asks for one (`needSpecifyDirection` of its build condition) and places any other at once facing
+ * RIGHT — the record's `noDir` (tools/build-data.mjs placeDirection; docs/rules/ui.md 「방향 없이 놓는 유닛」): of the Arts
+ * 画卷 alone asks for one, of the summons 赫默's 医疗探机, 夜莺's 幻影 and others do not.
+ * @param {UnitRecord | null | undefined} rec a tokens.json / backups.json summon or an items.json record
  */
-export function artHasFacing(item) {
-  const g = Array.isArray(item?.rangeGrid) ? item.rangeGrid : [];
-  return g.some((x) => Array.isArray(x) && (x[0] !== 0 || x[1] !== 0));
+export function hasFacing(rec) {
+  return rec?.noDir !== true;
 }
 
 /**
  * Whether dropping `uid` on `target` enters the direction step (instead of sending the intent at once): operators and
- * summons dropped on a board tile (move, swap or their own tile), and directional Arts used on a tile.
- * @param {{ pieces: Map<number, FaceEntry>, getItem?: (id: string) => UnitRecord | null | undefined }} ctx placementContext (gameLogic.js)
+ * summons dropped on a board tile (move, swap or their own tile) and Arts used on a tile, unless the record says the
+ * unit is placed without a direction (hasFacing).
+ * @param {{ pieces: Map<number, FaceEntry>, getToken?: (id: string) => UnitRecord | null | undefined,
+ *   getItem?: (id: string) => UnitRecord | null | undefined }} ctx placementContext (gameLogic.js)
  * @param {number} uid
  * @param {unknown} target
  * @param {{ ok: boolean, action?: string }} res canPlace(ctx, uid, target)
@@ -227,9 +230,9 @@ export function needsFacing(ctx, uid, target, res) {
   if (!res || !res.ok || !isObj(target) || target.area !== 'board') return false;
   const piece = ctx?.pieces?.get(uid)?.piece;
   if (!piece) return false;
-  if (piece.kind === 'token' && facingless(piece.id)) return false; // local patch: no direction step
+  if (piece.kind === 'token' && !hasFacing(ctx.getToken?.(piece.id))) return false;
   if (piece.kind === 'chess' || piece.kind === 'token') return res.action === 'move' || res.action === 'swap' || res.action === 'orient';
-  if (piece.kind === 'item' && res.action === 'art') return artHasFacing(ctx.getItem?.(piece.id));
+  if (piece.kind === 'item' && res.action === 'art') return hasFacing(ctx.getItem?.(piece.id));
   return false;
 }
 

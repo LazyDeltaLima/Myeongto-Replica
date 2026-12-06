@@ -492,6 +492,7 @@ async function loadContext() {
     enemyProjectiles: await loadLocalJson('tools/assets/local-enemy-projectiles.json', 'enemy projectiles (tools/local-extract/enemy_projectiles.py): no `proj` …'),
     skillCast: await loadLocalJson('tools/assets/local-skill-cast.json', 'skill classes (tools/local-extract/skill_cast.py): no skill `cast` …'),
     skillHud: await loadLocalJson('tools/assets/local-skill-hud.json', 'skill HUD rows (tools/local-extract/skill_hud.py): no skill `bulletMode` / `overload` …'),
+    buildDirection: await loadLocalJson('tools/assets/local-build-direction.json', 'placement directions (tools/local-extract/build_direction.py): no summon / item `noDir` …'),
     tokenAbnormal: await loadLocalJson('tools/assets/local-token-abnormal.json', 'summon abnormal flags (tools/local-extract/token_abnormal.py): no summon `abnormal` …'),
     charPoints: await loadLocalJson('tools/assets/local-char-points.json', 'operator model points (tools/local-extract/char_points.py): no `hitAt` …'),
     enemyBindings: await loadLocalJson('tools/assets/local-enemy-bindings.json', 'enemy model points (tools/local-extract/enemy_bindings.py): no enemy `hitAt` …'),
@@ -1810,6 +1811,39 @@ function tokenAbnormal(ctx, tokenId, char = null, variants = {}) {
 }
 
 /**
+ * Whether a unit is placed without a direction: the official prep board shows the direction selector only for a dropped
+ * unit whose prefab build condition says `needSpecifyDirection`, and places any other at once facing RIGHT (official
+ * client: `AutoChessDragState._TryMoveToNextState`; the prefab root's `Character._buildCondition`, read into
+ * tools/assets/local-build-direction.json by tools/local-extract/build_direction.py; docs/rules/ui.md 「방향 없이 놓는 유닛」).
+ * → `{ noDir: true }` for such a summon or item (its trap), nothing otherwise. A unit the table has no row for stops the
+ * build; without the table (no local extraction) nothing is emitted (loadLocalJson warns).
+ */
+function placeDirection(ctx, unitId, what) {
+  const table = ctx.buildDirection?.units;
+  if (!table) return null;
+  const v = table[unitId];
+  if (v !== 0 && v !== 1) throw new Error(`placeDirection: ${what} ${unitId} has no row in tools/assets/local-build-direction.json — run tools/local-extract/build_direction.py --id ${unitId}`);
+  return v ? null : { noDir: true };
+}
+
+/**
+ * Every operator of the chess and 自选 data asks for a direction on its prefab (build_direction.py): the client reads
+ * `noDir` of summons and items only (ui/facing.js needsFacing, server/match/player/placement.js), so an operator without
+ * one stops the build until the chess path reads it too. Returns the error lines.
+ */
+function checkOperatorDirections(ctx, chess, backups) {
+  if (!ctx.buildDirection?.units) return [];
+  const ids = new Set([...Object.values(chess).map((c) => c.charId), ...Object.keys(backups.units || {})].filter((id) => typeof id === 'string' && id.startsWith('char_')));
+  const out = [];
+  for (const id of [...ids].sort(naturalCmp)) {
+    const v = ctx.buildDirection.units[id];
+    if (v === 0) out.push(`operator ${id} is placed without a direction on its prefab — the chess placement path reads no noDir yet (docs/rules/ui.md 「방향 없이 놓는 유닛」)`);
+    else if (v !== 1) out.push(`operator ${id} has no row in tools/assets/local-build-direction.json — run tools/local-extract/build_direction.py --id ${id}`);
+  }
+  return out;
+}
+
+/**
  * Whether a summon shows its life on its SP bar: the official HUD draws the remaining time ÷ the life of a buff whose
  * template runs `SpShowBuff` on itself (`Unit.SetSpShowedBuff`, called by that node alone; `Character.get_hudPluginMask`:
  * the plain SP slider when the node's `_isSkillCountDown`, else the cast slider) — tools/assets/local-token-abnormal.json
@@ -1949,6 +1983,8 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     displayType, placeable: displayType !== 'HIDDEN' && produced && displayed, ownerRange,
     ...(ownerRangeOutside ? { ownerRangeOutside: true } : null), ...(rangedTilesOnly ? { rangedTilesOnly: true } : null),
     ...(ownerBeside ? { ownerBeside: true } : null),
+    // placed without the direction step (placeDirection: its prefab's build condition)
+    ...placeDirection(ctx, tokenId, 'summon'),
     owners,
     // Defaults = first owner's variant; per-owner data in variants[owner].
     stats: first.stats, rangeGrid: first.rangeGrid, dmgType: first.dmgType, attackKind: first.attackKind,
@@ -2536,6 +2572,8 @@ function buildItems(ctx, effects) {
       implFormula: rule?.implFormula || ri?.implFormula || null,
       note: rule?.note || null,
       rangeGrid: Array.isArray(ri?.rangeGrids) ? ri.rangeGrids.map((g) => [g.row, g.col]) : null,
+      // used without the direction step (placeDirection: its trap prefab's build condition — 画卷 alone asks for one)
+      ...placeDirection(ctx, t.charId, `item ${chessId} trap`),
       flavor: ri?.flavor || null,
     };
     if (!ri) warn(`item ${chessId}: no research 04 entry (category/kind unknown)`);
@@ -6147,7 +6185,7 @@ async function main() {
   const files = { config, chess, bonds, garrisons, items, bands, effects, choices, enemies, factions, waves, stages, bosses, tokens, backups };
 
   // the unit forms rebuild every PRESET chess at every rank (before the annotation: each pass as built)
-  const errors = [...validateAll(files), ...passes.flatMap((p) => checkUnitFormParity(p.ctx, p.chess).map((e) => `${e} (potential rank ${p.ctx.potRank})`))];
+  const errors = [...validateAll(files), ...checkOperatorDirections(ctx, chess, backups), ...passes.flatMap((p) => checkUnitFormParity(p.ctx, p.chess).map((e) => `${e} (potential rank ${p.ctx.potRank})`))];
   errors.push(...attachPotential(passes));
   let total = 0;
   const sizes = {};

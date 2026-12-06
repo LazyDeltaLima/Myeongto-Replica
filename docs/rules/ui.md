@@ -662,6 +662,18 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
     중심을 둔 4단위 선(2026-10-31, 전에는 변 위 3.6). 고른 방향은 색만 바뀐다(전에 있던 빛 번짐은 프리팹에 없어 뺐다).
   - [추정] 마름모를 바닥 평면에 투영(아래 칸의 화면 모양으로 기울임)하고 반대각 2.6칸(`DIR_HALF_TILES`, 캡처: 약 325 px / 칸 125 px). 말풍선은
     글자가 눌리지 않게 화면에 똑바로. 엄지(`sprite_direction_thumb`)는 캡처에 안 보여 그리지 않음.
+- **방향 없이 놓는 유닛**(2026-12-07, 관리자 제보 — 나이팅게일의 소환물 환영(`token_10003_cgbird_bird`, 새장 모양)·사일런스의 메딕프로브(`token_10000_silent_healrb`)는 공식에서 방향을 고르지 않음): 공식 정비 판은
+  전장 칸에 놓을 때 끄는 더미의 `Character.buildCondition.needSpecifyDirection`이 거짓이면(또는 놓은 곳이 대기석이면) 방향 선택기를 띄우지 않고
+  바로 오른쪽(RIGHT)으로 놓는다(`AutoChessDragState._TryMoveToNextState` → `_OnDirectionSelected(true, RIGHT)`, 공식 클라에서 확인). 그 값은
+  프리팹 루트의 `Character._buildCondition`(직렬화 필드; `get_buildCondition`이 합치는 `AdditionalBuildCondition`에는 방향 칸이 없음)이고 표에는 없다.
+  奇术도 같은 길이다(더미 = 함정 프리팹; 장비는 같은 단계 뒤 `_EquipCharacter`). 두 클라 프리팹을 읽은 결과(`tools/local-extract/build_direction.py`
+  → `tools/assets/local-build-direction.json`, 360개): 오퍼레이터는 전원 방향을 고름, 소환물 31개는 고르지 않음(메딕프로브·환영·望의 바둑돌·
+  伺夜의 狼群 등), 장비 함정 전부와 奇术 중 「神秘顾客」·「教鞭」은 고르지 않음, 画卷만 고름. 우리: `tools/build-data.mjs placeDirection`이 그 소환물·
+  아이템 기록에 `noDir: true`를 싣고(표에 줄이 없으면 생성이 멈춤; 방향 없는 오퍼레이터가 생기면 `checkOperatorDirections`가 멈춤 — 기물 쪽은 아직
+  `noDir`를 읽지 않음), 클라 `ui/facing.js hasFacing`이 방향 휠과(`needsFacing`) 판 위 방향 표시(`render/units.js`)를 그것으로 끄며, 서버
+  `PlayerState.move`·`useArt`는 그런 유닛에 온 방향을 RIGHT로 바꾼다(공식 클라가 늘 RIGHT를 보내므로). 전에는 손 표 `FACINGLESS_TOKENS`(바둑돌·
+  메딕프로브)와 奇术의 범위 칸 수로 정했다 — 표를 지움. 규정의 `tokens.json`·`backups.json`은 아직 다시 생성하지 않아 그 시즌 소환물에는 `noDir`가 없다(그 생성에 앞선 생성기 변경 — 회수 지연 `recycle`, 수명 막대 `lifeBar` — 이 같이 실려 규정 전투 golden이 움직이므로 따로 한다). 재발 방지: 원인 제거 — 프리팹 값을 `build_direction.py`가 읽고 생성기가 없는 줄에서 멈춤;
+  서버 쪽은 `test/match/facing.test.js`(방향 없는 소환물은 RIGHT). [화면 미확인]
 - 2D 보드(WebGL2·로컬 그림 없음)는 초록·주황 강조가 원본 그대로(방향 선택 그림만 공식).
 - 확인: `public/dev/game-mock.html?stage=act1autochess_m02`(사막)·`act2autochess_m01`, 2000×1125·1920×1080 headless 캡처를 관리자 캡처와 나란히 비교,
   취소 태그 누르기·방향 확정 동작. 테스트 `test/render/placement-ui.test.js`.

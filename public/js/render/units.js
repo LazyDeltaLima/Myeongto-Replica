@@ -75,7 +75,7 @@ import { SpineActor } from './spine.js';
 import { diamondTexture, shadowTexture, fxAtlas, tierChip, statusTexture, itemTexture, hudRings, ringArc, downLabel, HUD_DISC, ELEMENT_RING } from './textures.js';
 import { COLORS, TIER_COLORS, ENEMY_FRAME, UNIT, PROJ, statusIconKey, statusIconSuppressed } from './style.js';
 import { drawCrate, rowDepthKey, ROW_KEY, deviceBoxOf, DEVICE_BOX } from './tiles.js';
-import { noHpBar, noSpBar, flashHpBar, facingless, bodyless, emptyBody } from '../../../shared/trap-tokens.js'; // local patch; 2026-10-11 bodyless markers
+import { noHpBar, noSpBar, flashHpBar, bodyless, emptyBody } from '../../../shared/trap-tokens.js'; // local patch; 2026-10-11 bodyless markers
 import { UF_CAMOU, UF_LIFTOFF } from '../../../shared/local.js'; // local patch: 迷彩 icon; 起飞
 import { FacingMarker, facingTextures } from './facing.js'; // local patch: official facing marker
 import { EliteRing, eliteBadgeTexture, ELITE_BADGE } from './elite-mark.js'; // the prep elite ring (low quality) and badge (setting)
@@ -1135,6 +1135,8 @@ export class UnitView {
     this.modelSX = NaN;           // the Spine model's display scale (x with the facing mirror) — render/fxgame.js specialPoint
     this.modelSY = NaN;
     this.bodyless = bodyless(info.defId);   // a summon drawn by its effect only (shared/trap-tokens.js BODYLESS_TOKENS)
+    // a summon placed without a direction (its record's `noDir`, ui/facing.js hasFacing) shows no facing chevron
+    this.noDir = !!(ctx.lookupDef && ctx.lookupDef(info)?.noDir);
     this.emptyBody = emptyBody(info.defId);  // 2026-11-12: no model or diamond, its shadow and bars kept (EMPTY_BODY_UNITS)
     this.dir = this.enemyModel ? null : unitDir(info);
     // whether the direction is known (UnitInfo / piece `dir`), not just the legacy ±1: battle and scouting views show
@@ -2565,7 +2567,7 @@ export class UnitView {
     // facing chevron on the ground, like the original's orange › (research 09 §1.2: prep and combat): own prep pieces
     // on the board (app.js sets _showFacing; bench pieces have none); battle / scouting allies whose dir is known
     let wedge = this._showFacing !== undefined ? this._showFacing && this.prep : this.hasDir && this.info.kind !== 'device';
-    if (wedge && (facingless(this.info.defId) || this.bodyless)) wedge = false; // local patch: summons placed without a facing
+    if (wedge && (this.noDir || this.bodyless)) wedge = false; // summons placed without a facing
     if (wedge && this.flying) wedge = false; // a flying ally (炎佑) has no deploy tile nor facing
     // local patch (LOCAL-PATCH.md 「전투 화면 UI」): the official ring + arrow on the ground when the art is there (facing.js)
     const facingTex = wedge && this.alive ? facingTextures(P, this.ctx.assets) : null;

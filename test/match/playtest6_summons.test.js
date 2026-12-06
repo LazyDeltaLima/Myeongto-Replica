@@ -63,7 +63,7 @@ test('#2 赫默 on the board sends a 医疗探机 card to the hand; it is placed
   const piece = ps.board.get(`${t[0]},${t[1]}`);
   assert.equal(piece.kind, 'token');
   assert.equal(piece.id, DRONE);
-  assert.equal(piece.dir, 'UP');
+  assert.equal(piece.dir, 'RIGHT', 'placed without a direction (tokens.json noDir, its prefab): faces RIGHT whatever dir is sent');
   assert.equal(ps.deployCount, deployed, 'summons use no deploy slot (PRTS 医疗探机 部署占用数 0)');
   const input = ps.battleInput({ side: 'L', colOffset: 0 });
   assert.ok(input.units.some((u) => u.kind === 'token' && u.tokenId === DRONE && u.ownerUid === hm.uid && u.row === t[0] && u.col === t[1]));

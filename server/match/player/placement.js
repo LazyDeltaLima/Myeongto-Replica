@@ -19,7 +19,8 @@ export class PlayerPlacement {
    * g.move {uid, to, dir?}. Pieces: chess / token between board, hand and temp; items only within the hand (规程: within
    * the 装备区, `to.area` 'temp' idx 0…4 — bagMode). `dir`
    * (UP|RIGHT|DOWN|LEFT, absent ⇒ RIGHT; `to.dir` is read when the top-level one is absent) is the facing of a piece
-   * moved onto the board — onto its own tile it re-orients the piece in place.
+   * moved onto the board — onto its own tile it re-orients the piece in place. A summon its record marks `noDir` (placed
+   * without a direction: docs/rules/ui.md 「방향 없이 놓는 유닛」) always faces RIGHT, as the official client sends it.
    * @param {number} uid
    * @param {{ area: 'board', row: number, col: number, dir?: string } | { area: 'hand' | 'temp', idx: number, dir?: string }} to
    *   (shared/protocol.js C2S `g.move` target)
@@ -34,8 +35,9 @@ export class PlayerPlacement {
     const piece = loc.piece;
     if (to.area === 'board') {
       if (piece.kind === 'item') return fail(ERR.BAD_TARGET, 'items are equipped, not placed');
-      const d = parseDir(dir !== undefined ? dir : to.dir);
+      let d = parseDir(dir !== undefined ? dir : to.dir);
       if (!d) return fail(ERR.BAD_TARGET, 'bad dir');
+      if (piece.kind === 'token' && this.gd.token(piece.id)?.noDir) d = 'RIGHT';
       return piece.kind === 'token' ? this._moveTokenToBoard(loc, to.row, to.col, d) : this._moveChessToBoard(loc, to.row, to.col, d);
     }
     if (to.area === 'hand') {

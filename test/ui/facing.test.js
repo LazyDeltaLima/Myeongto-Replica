@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  DIRS, normDir, rotateOffset, rangeTiles, dirFromDelta, dirFromKey, pieceDir, previewGrid, artHasFacing, needsFacing,
+  DIRS, normDir, rotateOffset, rangeTiles, dirFromDelta, dirFromKey, pieceDir, previewGrid, hasFacing, needsFacing,
   facingIntent, underframeActions, retreatSlot, DEAD_ZONE_TILES,
 } from '../../public/js/ui/facing.js';
 import { placementContext, canPlace, dropIntent } from '../../public/js/ui/gameLogic.js';
@@ -116,8 +116,9 @@ describe('which drops enter the direction step', () => {
     assert.equal(check(eq.uid, { area: 'board', row: 9, col: 3 }), false, 'equip');
     assert.equal(check(scroll.uid, { area: 'board', row: 10, col: 5 }), true, '画卷 picks its front tile with the wheel');
     assert.equal(check(customer.uid, { area: 'board', row: 10, col: 5 }), false, 'a single-tile Art needs no direction');
-    assert.equal(artHasFacing(getItem(SCROLL)), true);
-    assert.equal(artHasFacing(getItem(CUSTOMER)), false);
+    // the trap prefabs' build condition (data `noDir`, tools/build-data.mjs placeDirection): 画卷 alone asks for a direction
+    assert.equal(hasFacing(getItem(SCROLL)), true);
+    assert.equal(hasFacing(getItem(CUSTOMER)), false);
     assert.equal(needsFacing(ctx, r.uid, { area: 'board', row: 0, col: 0 }, { ok: false }), false, 'illegal never');
   });
 

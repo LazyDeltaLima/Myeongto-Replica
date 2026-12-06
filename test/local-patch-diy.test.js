@@ -1013,18 +1013,21 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
     }
   });
 
-  test('棋子 / 医疗探机: no HP bar on the stone, no direction step (shared/trap-tokens.js, ui/facing.js needsFacing)', async () => {
-    const { noHpBar, facingless } = await import('../shared/trap-tokens.js');
+  test('棋子 / 医疗探机: no HP bar on the stone; placed without the direction step by their prefabs (`noDir`, ui/facing.js needsFacing)', async () => {
+    const { noHpBar } = await import('../shared/trap-tokens.js');
     const { needsFacing } = await import('../public/js/ui/facing.js');
     assert.equal(noHpBar(STONE), true);
     assert.equal(noHpBar('token_10000_silent_healrb'), false);
-    const ctx = (piece) => ({ pieces: new Map([[7, { piece }]]) });
+    const TOKENS = JSON.parse(readFileSync(path.join(ROOT, 'data/tokens.json'), 'utf8'));
+    const getToken = (id) => TOKENS[id] || BACKUPS.tokens[id] || null;
+    const ctx = (piece) => ({ pieces: new Map([[7, { piece }]]), getToken });
     const tgt = { area: 'board', row: 10, col: 5 }, res = { ok: true, action: 'move' };
-    for (const id of [STONE, 'token_10000_silent_healrb']) {
-      assert.equal(facingless(id), true);
+    // the official prefab build condition (Character._buildCondition.needSpecifyDirection, tools/local-extract/build_direction.py)
+    for (const id of [STONE, 'token_10000_silent_healrb', 'token_10003_cgbird_bird']) {
+      assert.equal(getToken(id)?.noDir, true, `${id}: its record carries noDir (tools/build-data.mjs placeDirection)`);
       assert.equal(needsFacing(ctx({ uid: 7, kind: 'token', id }), 7, tgt, res), false, `${id}: placed at once`);
     }
-    assert.equal(needsFacing(ctx({ uid: 7, kind: 'token', id: 'token_10028_vigil_wolf' }), 7, tgt, res), true, 'other summons keep the wheel');
+    assert.equal(needsFacing(ctx({ uid: 7, kind: 'token', id: 'token_10009_weedy_cannon' }), 7, tgt, res), true, 'a summon whose prefab asks for a direction keeps the wheel');
     assert.equal(needsFacing(ctx({ uid: 7, kind: 'chess', id: 'chess_char_6_diy1_a' }), 7, tgt, res), true, 'operators keep the wheel');
   });
 });

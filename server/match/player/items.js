@@ -115,18 +115,21 @@ export class PlayerItems {
   }
 
   /**
-   * g.art {itemUid, row, col, dir?}: the Art's range grid is rotated by `dir` (absent ⇒ RIGHT).
+   * g.art {itemUid, row, col, dir?}: the Art's range grid is rotated by `dir` (absent ⇒ RIGHT; an Art its record marks
+   * `noDir` — placed without a direction, docs/rules/ui.md 「방향 없이 놓는 유닛」 — always faces RIGHT, as the official
+   * client sends it).
    * @param {number} itemUid @param {number} row @param {number} col @param {string} [dir]
    * @this {PlayerState}
    */
   useArt(itemUid, row, col, dir) {
     const g = this._gate(); if (g) return g;
-    const d = parseDir(dir);
+    let d = parseDir(dir);
     if (!d) return fail(ERR.BAD_TARGET, 'bad dir');
     const loc = this.find(itemUid);
     if (!loc || loc.piece.kind !== 'item' || (loc.area !== 'hand' && loc.area !== 'temp')) return fail(ERR.BAD_TARGET);
     const rec = this.gd.item(loc.piece.id);
     if (!rec || rec.itemType !== 'MAGIC') return fail(ERR.BAD_TARGET, 'not an art');
+    if (rec.noDir) d = 'RIGHT';
     if (!inField(row, col)) return fail(ERR.BAD_TILE);
     if (this.round.arts >= this.gd.maxArtsPerRound) return fail(ERR.BAD_TARGET, 'art limit');
     const key = 'item:' + itemKey(loc.piece.id, this.gd.raw);

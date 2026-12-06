@@ -27,6 +27,29 @@ function prepMatch(o = {}) {
   ps.recompute();
   return { h, m: h.m, ps };
 }
+/**
+ * A pool chess with a placeable summon placed with a direction (`facing` true) or without one (false: the token record's
+ * `noDir`, from its prefab — docs/rules/ui.md 「방향 없이 놓는 유닛」), or undefined.
+ */
+const summonerOf = (m, facing) => [1, 2, 3, 4, 5, 6].flatMap((t) => chessOfTier(t))
+  .find((id) => m.pool.has(id) && m.gd.placeableTokens(id).some((t) => !m.gd.token(t.tokenId)?.noDir === facing));
+/** Put `summoner` on the board and place one of its summons that is placed with / without a direction on a free legal tile. */
+function placeSummon(m, ps, summoner, facing, dir) {
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear();
+  ps.hand.fill(null);
+  ps.temp.fill(null);
+  ps.recompute();
+  const [sr, sc] = legalTileFor(m, ps, summoner);
+  const s = give(m, ps, summoner, 'hand');
+  assert.deepEqual(ps.move(s.uid, { area: 'board', row: sr, col: sc }, 'UP'), OK);
+  const stack = [...ps.hand, ...ps.temp].find((p) => p && p.kind === 'token' && !m.gd.token(p.id)?.noDir === facing);
+  assert.ok(stack, 'its summons joined the hand');
+  const free = [...ps.deployMap()].map(([k]) => k.split(',').map(Number)).find(([r, c]) => !ps.board.has(tileKey(r, c)) && ps._legal(stack, r, c));
+  assert.ok(free, `a legal tile for ${m.gd.token(stack.id)?.name ?? stack.id}`);
+  assert.deepEqual(ps.move(stack.uid, { area: 'board', row: free[0], col: free[1] }, dir), OK);
+  return { placed: ps.board.get(tileKey(free[0], free[1])), free };
+}
 const meleeIds = (m, n) => chessOfTier(1, MELEE).filter((id) => m.pool.has(id) && !DATA.chess[id].tokens?.length).slice(0, n);
 
 test('protocol: g.move / g.art accept an optional dir ∈ UP|RIGHT|DOWN|LEFT and reject anything else', () => {
@@ -92,27 +115,26 @@ test('g.move onto the own tile re-orients in place; board↔board swaps keep eac
   assert.equal(ps.board.get(tileKey(9, 3)), c);
   assert.equal(c.dir, 'LEFT');
   // placeable summons: a token piece gets its dir, and re-orients in place
-  const summoner = [1, 2, 3, 4, 5, 6].flatMap((t) => chessOfTier(t)).find((id) => m.gd.placeableTokens(id).length && m.pool.has(id));
-  assert.ok(summoner, 'a chess with placeable summons exists');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
-  const [sr, sc] = legalTileFor(m, ps, summoner);
-  const s = give(m, ps, summoner, 'hand');
-  assert.deepEqual(ps.move(s.uid, { area: 'board', row: sr, col: sc }, 'UP'), OK);
-  const stack = [...ps.hand, ...ps.temp].find((p) => p && p.kind === 'token');
-  assert.ok(stack, 'its summons joined the hand');
-  const tokRec = m.gd.token(stack.id);
-  const free = [...ps.deployMap()].map(([k]) => k.split(',').map(Number)).find(([r, c]) => !ps.board.has(tileKey(r, c)) && ps._legal(stack, r, c));
-  assert.ok(free, `a legal tile for ${tokRec?.name ?? stack.id}`);
-  assert.deepEqual(ps.move(stack.uid, { area: 'board', row: free[0], col: free[1] }, 'DOWN'), OK);
-  const placed = ps.board.get(tileKey(free[0], free[1]));
+  const summoner = summonerOf(m, true);
+  assert.ok(summoner, 'a chess with a placeable summon placed with a direction exists');
+  const { placed, free } = placeSummon(m, ps, summoner, true, 'DOWN');
   assert.equal(placed.kind, 'token');
   assert.equal(placed.dir, 'DOWN');
   assert.deepEqual(ps.move(placed.uid, { area: 'board', row: free[0], col: free[1] }, 'LEFT'), OK, 'token re-oriented in place');
   assert.equal(placed.dir, 'LEFT');
   assert.equal(ps.battleInput().units.find((u) => u.uid === placed.uid).dir, 'LEFT');
+  checkInvariants(m);
+  m.dispose();
+});
+
+test('a summon placed without a direction (its record\'s noDir, from the prefab) always faces RIGHT, whatever dir is sent', () => {
+  const { m, ps } = prepMatch();
+  const summoner = summonerOf(m, false);
+  assert.ok(summoner, 'a pool chess with a placeable summon placed without a direction exists (data/tokens.json noDir)');
+  const { placed, free } = placeSummon(m, ps, summoner, false, 'DOWN');
+  assert.equal(placed.dir, 'RIGHT', 'the official client places it facing RIGHT without the direction selector');
+  assert.deepEqual(ps.move(placed.uid, { area: 'board', row: free[0], col: free[1] }, 'LEFT'), OK);
+  assert.equal(placed.dir, 'RIGHT', 'nor does a drop on its own tile turn it');
   checkInvariants(m);
   m.dispose();
 });
