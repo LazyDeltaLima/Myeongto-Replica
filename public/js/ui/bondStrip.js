@@ -41,7 +41,7 @@ import { bondIconUrl, uiUrl } from './assetUrls.js';
 import { store } from '../store.js';
 import { seasonFeature } from '../../../shared/seasons.js';
 import { data } from '../data.js';
-import { bondBoardStyle, bondBoardOf } from './hudArt.js'; // local patch
+import { bondBoardStyle, bondBoardOf, hudArt } from './hudArt.js'; // local patch
 import { t, tc, tParts, tName } from '../../../shared/i18n.js';
 
 const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
@@ -347,7 +347,7 @@ export function BondPopup({ bondId, entry, priv, banned = [], onClose, onMember,
               onClick=${() => (si ? onMember?.(mb.id, items, si.standInFor) : mb.pick ? onMember?.(mb.id, items, null, mb.pick) : onMember?.(mb.id, items))}
               data-granted=${mb.granted ? '1' : null} data-standin=${si ? si.charId : null} data-diy=${mb.diy ? mb.rec?.charId || '1' : null}
               title=${`${name}${si ? t('（{note}）', { note: standInForText(mb.name) }) : ''}${mb.granted ? t('（变形同构体：视为本盟约成员）') : ''}${mb.onBoard ? t('（在场）') : mb.owned ? t('（整备区）') : ''}`}>
-            <${UnitThumb} kind="chess" id=${mb.id} size="sm" dim=${!mb.owned} rec=${si || (mb.diy ? mb.rec : null)} title=${name} ownSkin=${!owner} skinsOf=${owner ? skins : null} />
+            <${UnitThumb} kind="chess" id=${mb.id} size="sm" dim=${!mb.owned} rec=${si || (mb.diy ? mb.rec : null)} title=${name} ownSkin=${!owner} skinsOf=${owner ? skins : null} plate=${!hudArt().cls} />
             <span class="bpop__mname">${name}</span>
             ${mb.granted ? html`<span class="bpop__iso" aria-hidden="true">${t('同构')}</span>` : null}
           </button>`;

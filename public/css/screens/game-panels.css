@@ -31,6 +31,13 @@
 .uthumb__art img { width: 100%; height: 100%; object-fit: cover; }
 .uthumb--item .uthumb__art img { object-fit: contain; width: 84%; height: 84%; }
 .uthumb--enemy .uthumb__art { background: linear-gradient(160deg, #3a1c18, #140d0c); border-color: rgba(255, 90, 74, .45); }
+/* plate=false (UnitThumb): the picture alone, as the official view draws it — no tinted plate, tier border, cut corner or
+   elite edge (an item icon fills the box: act3autochess_char_equip_pair icon_equip 100 in a 100 box). The official unit
+   card's equipped items (ui/detailArt.js, css/hud-art.css `.dart__pane`) take the same look by their place: their row
+   (ui/detailPanel.js ItemRow) is shared with the CSS fallback card. */
+.uthumb--bare .uthumb__art, .uthumb--bare.is-golden .uthumb__art, .dart__pane .ditem .uthumb__art { background: none; border: 0; clip-path: none; box-shadow: none; }
+.uthumb--bare.uthumb--item .uthumb__art img, .dart__pane .ditem .uthumb__art img { width: 100%; height: 100%; }
+.uthumb--bare.is-golden::after, .dart__pane .ditem .uthumb::after { content: none; }
 .uthumb__glyph { font-weight: 900; font-size: calc(var(--ut) * .44); color: var(--text-md); }
 .uthumb__tier { position: absolute; left: -.03rem; top: -.03rem; transform: scale(.82); transform-origin: top left; }
 .uthumb--xs .uthumb__tier, .uthumb--sm .uthumb__tier { transform: scale(.66); }

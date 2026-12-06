@@ -128,14 +128,18 @@ export const isGoldenPiece = (piece, chess) => !!(piece?.golden || chess?.isGold
  * Square unit thumbnail for a piece / chess / item / token / enemy: art + tier chip + elite frame.
  * @param {{ kind?: 'chess'|'item'|'token'|'enemy', id: string, golden?: boolean, size?: 'xs'|'sm'|'md'|'lg', tier?: number,
  *   showTier?: boolean, class?: string, dim?: boolean, badge?: unknown, title?: string, rec?: DataJson, skin?: string|null,
- *   ownSkin?: boolean, skinsOf?: Record<string, string>|null }} props
+ *   ownSkin?: boolean, skinsOf?: Record<string, string>|null, plate?: boolean }} props
  *   `rec`: the chess record to draw instead of the data's (a 自选 piece's composed record — 0.2.0, gameLogic/diy.js; a
  *   补位 stand-in's — gameLogic/standIn.js: drawn with a small 「替补」 mark in the corner)
  *   `skin` / `ownSkin`: an operator drawn in a skin's avatar (ui/skins.js skinPic) — `skin` the one it wears, `ownSkin`
  *   this browser's choice for it (one's own operator); `skinsOf` another Doctor's published choice for it (ui/skins.js
  *   playerSkins — null with 其他玩家的皮肤 off); the default avatar without the skin data or that picture
+ *   `plate`: false draws the picture alone, without this remake's tinted plate, tier border and cut corner — where the
+ *   official view puts the avatar or the item icon on no plate of its own (the bond popup's member, the unit card's
+ *   equipped item) or on a plate the screen draws itself (the equipment swap dialog's avatart_bg); callers pass false
+ *   only while those official views are drawn (their art installed), the plate stays the look of the CSS fallback
  */
-export function UnitThumb({ kind = 'chess', id, golden, size = 'md', tier, showTier = true, class: cls, dim = false, badge = null, title, rec = null, skin = null, ownSkin = false, skinsOf = null }) {
+export function UnitThumb({ kind = 'chess', id, golden, size = 'md', tier, showTier = true, class: cls, dim = false, badge = null, title, rec = null, skin = null, ownSkin = false, skinsOf = null, plate = true }) {
   const m = data.get('assets');
   const sk = skinArt();
   let src = null;
@@ -165,7 +169,7 @@ export function UnitThumb({ kind = 'chess', id, golden, size = 'md', tier, showT
     name = e?.name || '';
   }
   const glyph = [...(name || '?')][0] || '?';
-  return html`<span class=${cx('uthumb', `uthumb--${size}`, `uthumb--${kind}`, golden && 'is-golden', dim && 'is-dim', t && `uthumb--t${Math.max(1, Math.min(6, t | 0))}`, cls)}
+  return html`<span class=${cx('uthumb', `uthumb--${size}`, `uthumb--${kind}`, !plate && 'uthumb--bare', golden && 'is-golden', dim && 'is-dim', t && `uthumb--t${Math.max(1, Math.min(6, t | 0))}`, cls)}
       title=${title ?? name}>
     <span class="uthumb__art">
       <${Img} src=${src} fallback=${html`<span class="uthumb__glyph">${glyph}</span>`} />

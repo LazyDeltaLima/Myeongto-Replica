@@ -87,7 +87,7 @@ function ItemCard({ id, item, rec, selected = false, option = false, onPick }) {
   const tier = rec?.tier;
   const body = html`
     <span class="eqr__icon">
-      <${UnitThumb} kind="item" id=${id} size="md" showTier=${false} />
+      <${UnitThumb} kind="item" id=${id} size="md" showTier=${false} plate=${!localAsset('ui/battle', 'equip_replace_bg')} />
     </span>
     <span class="eqr__meta">
       <span class="eqr__chips">${tier ? html`<${TierChip} tier=${tier} golden=${!!rec?.isGolden} size="sm" />` : null}
@@ -135,7 +135,7 @@ export function EquipReplaceDialog({ request, getItem = () => null, busy = false
       <p class="eqr__lead">${tParts('「{name}」的装备栏已满（{n}/{n}）。选择一件装备进行替换，{warn}。', { n: request.options.length, name: html`<b>${request.targetName}</b>`, warn: html`<b class="t-red">${t('被替换的装备将被销毁')}</b>` })}</p>
       <div class="eqr__top">
         <div class="eqr__op" title=${request.targetName}>
-          <span class="eqr__ava"><${UnitThumb} kind="chess" id=${request.targetId} golden=${request.golden} size="md" rec=${request.targetRec || null} ownSkin=${true} /></span>
+          <span class="eqr__ava"><${UnitThumb} kind="chess" id=${request.targetId} golden=${request.golden} size="md" rec=${request.targetRec || null} ownSkin=${true} plate=${!localAsset('ui/battle', 'equip_replace_avatart_bg')} /></span>
           <span class="eqr__opname">${request.targetName}</span>
         </div>
         <span class="eqr__swap" aria-hidden="true">${swapIcon ? html`<img src=${swapIcon} alt="" draggable=${false} />` : html`<${GIcon} name="refresh" />`}</span>
