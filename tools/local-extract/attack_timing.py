@@ -30,6 +30,9 @@ its first mode used while blocked / unblocked (either may be missing), `emptyAtt
 when it plays no clip ('active' / 'passive', '?' unknown: empty_attack); `modes` =the same of each later mode of a prefab
 with several (`mode0` = the first one's name). An enemy ability's `anim` is a key: `clip` beside it is the clip the prefab
 animator's key table plays for it when that is another name ('' = the table lacks the key: no clip — anim_table).
+`die` (any row, only when the prefab's root unit has `_useSpecificDeadAnim`) = {mode name: the clip its 「Die」 key plays in
+that mode} and `dieSpeed` its key-table speed when not 1: the unit is recycled that clip's length after its death, not 1 s
+(dead_keys; tools/build-data.mjs recycleDelay).
 
 Usage (from the repo root; --client = an Arknights_Data folder, repeatable: the first client that has an operator's pack
 or an enemy decides it — by default the EN client, then the CN one for what the EN one lacks (client_path.py); an
@@ -173,7 +176,12 @@ def under(tree, base):
 
 def op_entry(path):
     tree, _ = load_tree(path)
-    return modes_entry(tree)
+    e = modes_entry(tree)
+    # (the keys only: main() turns them into the skin's clips, as it does the attack keys)
+    dead = dead_keys(tree, mode_paths(tree))
+    if e and dead:
+        e['die'] = dead
+    return e
 
 
 def token_entries(files):
@@ -188,7 +196,40 @@ def token_entries(files):
             # its born state lasts its Born clip at its own speed, not the common 1 s (Character.PlayBornAnimationAndEffect)
             if any(d.get('_useRealBornTimeFromAnim') for _, d, _ in sub):
                 e['realBorn'] = 1
+            e.update(dead_clips(sub, tid, mode_paths(sub)))
             out[tid] = e
+    return out
+
+
+def dead_keys(tree, modes):
+    """{mode name: the key its 「Die」 plays} when the prefab's root unit has `_useSpecificDeadAnim`, else None. Such a unit
+    is recycled its 「Die」 clip's length after it enters its dead state instead of the common 1 s (`Character` /
+    `Enemy.States.DeadState.OnEnter`: `GetAnimationTime("Die")`, when it finds a clip, becomes `m_delayToRecycle`; without the
+    flag the clip is stretched to the 1 s). The key goes through the hooker of the mode the unit is in (`UnitAnimator
+    .GetAnimationTime` asks the current mode's `_replaceAnimPairs` first: 悲叹的仆役's Default mode Die → Die_2), so one per
+    mode of `_modes` (`modes`, mode_paths; a prefab without one: 'Default'). docs/rules/diy.md 「선발 추가 나란투야·골든글로우·
+    네크라스·이프리트」 네크라스."""
+    root = next((d for gp, d, _ in tree if '/' not in gp and '_useSpecificDeadAnim' in d), None)
+    if not (root or {}).get('_useSpecificDeadAnim'):
+        return None
+    if not modes:
+        return {'Default': 'Die'}
+    return {p.split('/')[-1]: mode_renamer(tree, p)({'anim': 'Die'})['anim'] for p in modes if p}
+
+
+def dead_clips(sub, root, modes):
+    """{'die': {mode name: clip}, 'dieSpeed'?: {mode name: speed}} of a summon's or an enemy's prefab (dead_keys), its keys
+    turned into clips by the root unit's animator key table (anim_table; '' = the table lacks the key: no clip, the delay
+    stays 1 s) and the key table's speed when it is not 1 (anim_speeds: the clip's length is the clip ÷ it); {} without the
+    flag."""
+    keys = dead_keys(sub, modes)
+    if not keys:
+        return {}
+    table, speeds = anim_table(sub, root), anim_speeds(sub, root) or {}
+    out = {'die': {m: (k if table is None else table.get(k, '')) for m, k in keys.items()}}
+    sp = {m: speeds[k]['speed'] for m, k in keys.items() if k in speeds}
+    if sp:
+        out['dieSpeed'] = sp
     return out
 
 
@@ -409,6 +450,8 @@ def enemy_entries(path, wanted):
         sp = anim_speeds(sub, root)
         if sp:
             e['animSpeed'] = sp
+        # its 「Die」 clip per mode when it is recycled that long after its death (dead_clips; `with_clips` leaves it: no `anim`)
+        e.update(dead_clips(sub, root, modes or [base]))
         if e:
             out[root] = with_clips(e, anim_table(sub, root))
     return out
@@ -625,6 +668,10 @@ def main():
                 key = a.pop('turn', None) or a['anim']
                 if table.get(cid, {}).get(key, key) != a['anim']:
                     a['clip'] = table.get(cid, {}).get(key, key)
+        # its 「Die」 key per mode (dead_keys) → the clip the skin's key table plays for it (a key the table does not name
+        # plays itself, as the attack keys above)
+        if isinstance(row.get('die'), dict) and cid in read:
+            row['die'] = {m: table.get(cid, {}).get(k, k) for m, k in row['die'].items()}
     enemies.update(old_enemies)
     tokens.update(old_tokens)
     out = {'ops': dict(sorted(ops.items())), 'enemies': dict(sorted(enemies.items())), 'tokens': dict(sorted(tokens.items()))}

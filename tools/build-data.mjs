@@ -1377,6 +1377,8 @@ function buildUnitHead(ctx, charId) {
     },
     moduleNames,
     attackAnim,
+    // its 「Die」 clip per prefab mode when its prefab recycles it that long after its death (recycleDelays; none in the pool)
+    ...withRecycle(recycleDelays(ctx.attackTiming?.ops?.[charId], ctx.manifest?.chars?.[charId]?.spine?.front, `unit ${charId}`)),
     shot: opMounts(ctx, charId, opShot(ctx, charId, char.skills || []), attackAnim),
     ...(hitAt ? { hitAt } : null),
   };
@@ -1929,6 +1931,8 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     abnormal: tokenAbnormal(ctx, tokenId, char, variants),
     // its prefab's attack clip and ability timing (tokenAttackAnim; server/sim/ai.js attackTiming)
     ...withAttackAnim(tokenAttackAnim(ctx, tokenId)),
+    // how long after its death it leaves the battle's unit list, per prefab mode (recycleDelays; battle/deploy.js recycleDelay)
+    ...withRecycle(recycleDelays(ctx.attackTiming?.tokens?.[tokenId], tokenSpine(ctx, tokenId), `token ${tokenId}`)),
     // where the enemies' shots at it end (its prefab's hit point, as an operator's)
     ...withHitAt(opHitAt(ctx, tokenId)),
     variants,
@@ -3335,6 +3339,56 @@ function opAttackAnim(ctx, charId, skillCount) {
 
 const withAttackAnim = (attackAnim) => (attackAnim ? { attackAnim } : null);
 
+/** `{ recycle }` of recycleDelays, or nothing without one. */
+const withRecycle = (recycle) => (recycle ? { recycle } : null);
+
+/**
+ * How long a unit whose prefab's root unit has `_useSpecificDeadAnim` stays in the battle's unit list after its death,
+ * per prefab mode (tools/assets/local-attack-timing.json `die` / `dieSpeed`, attack_timing.py dead_keys): the length of the
+ * clip its 「Die」 key plays in that mode ÷ the key table's speed (`Character` / `Enemy.States.DeadState.OnEnter` sets
+ * `m_delayToRecycle` from `GetAnimationTime("Die")`); a key the table lacks ('') keeps the common 1 s. → `{ mode: seconds }`,
+ * or null without the flag (the engine's 1 s: battle/deploy.js recycleDelay). A clip the model `sp` (data/assets.json
+ * `animations`) lacks stops the build: the delay would silently fall back to 1 s (a unit without any model warns and keeps
+ * the 1 s). docs/rules/diy.md
+ * 「선발 추가 나란투야·골든글로우·네크라스·이프리트」 네크라스.
+ */
+function recycleDelays(row, sp, what) {
+  if (!row?.die) return null;
+  // no model at all (刺胄之弹 enemy_9016_acstmr: only its icon is fetched) — no clip length to read: the engine's 1 s, as
+  // enemyAttackAnim gives such an enemy no attack clip
+  if (!sp?.animations) { warn(`${what}: its prefab recycles it its 「Die」 clip's length after its death, but data/assets.json has no model for it: 1 s`); return null; }
+  const out = {};
+  for (const [mode, clip] of Object.entries(row.die)) {
+    if (clip === '') { out[mode] = 1; continue; }
+    const len = sp?.animations?.[clip];
+    if (!(typeof len === 'number' && len >= 0)) {
+      throw new Error(`${what}: its prefab recycles it its 「Die」 clip ${clip} (mode ${mode}) after its death, which its model `
+        + '(data/assets.json animations) lacks: extract the model or read which clip the client plays — tools/local-extract/attack_timing.py dead_keys');
+    }
+    const speed = row.dieSpeed?.[mode];
+    out[mode] = Number.isFinite(speed) && speed > 0 ? r3(len / speed) : len;
+  }
+  return out;
+}
+
+/**
+ * An enemy's `{ recycle }` (seconds; recycleDelays), or nothing. The engine does not follow an enemy's prefab mode for this, so
+ * the modes must agree: one that differs stops the build.
+ */
+function enemyRecycle(ctx, row, spineId, key) {
+  const r = recycleDelays(row, enemySpine(ctx.manifest, spineId), `enemy ${key}`);
+  if (!r) return {};
+  const v = Object.values(r);
+  if (v.some((x) => x !== v[0])) {
+    throw new Error(`enemy ${key}: its 「Die」 clip lasts differently per prefab mode (${JSON.stringify(r)}): battle/deploy.js recycleDelay `
+      + 'takes one length per enemy — make the engine follow its mode first (docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)');
+  }
+  return { recycle: v[0] };
+}
+
+/** A summon's official default model in data/assets.json (`tokens[id].spineLocal`, else `.spine`), or undefined. */
+const tokenSpine = (ctx, tokenId) => ctx.manifest?.tokens?.[tokenId]?.spineLocal ?? ctx.manifest?.tokens?.[tokenId]?.spine;
+
 /**
  * A summon's attack → tokens.json / backups.json `tokens` `attackAnim` { clip, dur, hit, … } as an enemy's: its prefab's Default
  * mode (tools/assets/local-attack-timing.json `tokens`), the clip's length and first OnAttack frame from the official default
@@ -3354,7 +3408,7 @@ function tokenAttackAnim(ctx, tokenId) {
       + '(data/assets.json tokens[id].spineLocal) — a skin must not time the summon (docs/rules/sim.md 「일반 공격 타이밍」): add it to '
       + 'tools/local-extract/extract.py TOKEN_SPINES, extract it and run node tools/fetch-assets.mjs --local-spines --offline');
   }
-  const sp = m?.spineLocal ?? m?.spine;
+  const sp = tokenSpine(ctx, tokenId);
   const dur = ab.anim ? sp?.animations?.[ab.anim] : null;
   // `born`: its prefab's `_useRealBornTimeFromAnim` — the born state lasts the Born clip (the skeleton's Start), not 1 s; a model with no
   // Born clip has no born state: `PlayBornAnimationAndEffect` calls its `noBornAnimationFallBack`, the state's `_OnLocate`, at once (server/sim/constants.js BORN_TIME)
@@ -3834,6 +3888,8 @@ function buildEnemies(ctx) {
       ...(modelScaleY != null && modelScaleY !== 1 ? { modelScaleY } : {}),
       ...(MIRRORED_PREFABS.has(mv(data.prefabKey) || key) ? { mirrorX: true } : {}),
       ...(attackAnim ? { attackAnim } : {}),
+      // how long after its death it leaves the battle's unit list (enemyRecycle; battle/deploy.js recycleDelay)
+      ...enemyRecycle(ctx, timingRow, mv(data.prefabKey) || key, key),
       // where the shots aimed at it end (enemyHitAt)
       ...withHitAt(enemyHitAt(ctx, mv(data.prefabKey) || key, attackAnim)),
       // `proj: null` only for an enemy with a range (rawRangeRadius > 0) whose attack has no projectile: its ranged hit lands at the strike
