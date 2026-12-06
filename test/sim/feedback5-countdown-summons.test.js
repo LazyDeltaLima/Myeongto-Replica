@@ -1,18 +1,20 @@
-// test/sim/feedback5-countdown-summons.test.js — the countdown summons (community report of 2026-10-06 「赫默的无人机、浊心
-// 斯卡蒂的海嗣等这种召唤物不会受到外来伤害（包括源石地板），也不会被干员治疗，血量随时间减少（血量就类似倒计时条，减少完召唤物就
-// 消失）」): the summons that "不会受到攻击" and leave after a fixed time — 医疗探机, 诅咒娃娃, 斯卡蒂的海嗣 (upstream's 自选
-// ones are gone with their kits) — hold 无敌 + 禁疗 (PRTS 海嗣 「持有禁疗、无敌」; the others [ASSUMED] from the report) and their bar (the snapshot's hp) shows the share of their life left (content/tokens.js
-// COUNTDOWN_SUMMONS / startCountdown). Until 0.2.0 a 海嗣 on 活性源石 lost 70 of its 100 HP every second and a hurt drone
-// drew the medics' heals. The 吟游者 trait (item 32) cannot refill such a bar either: their HP never moves.
+// test/sim/feedback5-countdown-summons.test.js — the summons that "不会受到攻击" and leave after a fixed time: 医疗探机,
+// 诅咒娃娃, 斯卡蒂的海嗣. Their HP bar is their HP (the official HUD's: Unit.get_hpToShow = Entity.hp; no life bar — only a
+// buff that runs SpShowBuff puts a life on the SP bar, data `lifeBar`, which none of them has) — docs/rules/diy.md
+// 「선발 추가 제시카 더 리버레이티드·파죰카·에이야퍄들라」 '타자기' 수명 막대. Until 2026-12-07 their HP bar ran down with
+// their life (a community report of 2026-10-06); the official game shows a 海嗣's HP not going down (official screen,
+// 2026-12-07). They still take no damage and no heal: 海嗣 by its prefab (skadi2_dedant[passive]: 无敌 + 禁疗), 医疗探机 /
+// 诅咒娃娃 [ASSUMED] (content/tokens.js holdUnhurt). Until 0.2.0 a 海嗣 on 活性源石 lost 70 of its 100 HP every second and a
+// hurt drone drew the medics' heals.
 // Run: node --test test/sim/feedback5-countdown-summons.test.js
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, checkInvariants } from '../helpers/battleHarness.js';
-import { unitTuple } from '../../server/sim/snapshot.js';
-import { COUNTDOWN_SUMMONS } from '../../server/sim/content/tokens.js';
+import { unitTuple, unitInfo } from '../../server/sim/snapshot.js';
 
-/** [label, owner entry (uid 1), token id, life in s] — every placed countdown summon of the pool. */
+const RULE = "docs/rules/diy.md 「선발 추가 제시카 더 리버레이티드·파죰카·에이야퍄들라」 '타자기' 수명 막대";
+/** [label, owner entry (uid 1), token id, life in s] — every placed timed summon of the pool that "不会受到攻击". */
 const CASES = [
   ['赫默 医疗探机', { chessId: 'chess_char_2_02_a' }, 'token_10000_silent_healrb', 10],
   ['巫恋 诅咒娃娃', { chessId: 'chess_char_3_15_a' }, 'token_10006_vodfox_doll', null],
@@ -27,42 +29,40 @@ function field(owner, tokenId) {
   h.step();
   return { h, t: h.b.allyUnits.find((u) => u.kind === 'token' && u.defId === tokenId) };
 }
-const bar = (h, t) => unitTuple(t, h.b.time)[3] / unitTuple(t, h.b.time)[4];
 
 for (const [label, owner, tokenId, lifeWant] of CASES) {
-  test(`${label}: 无敌 + 禁疗, no outside damage (活性源石 tick), no heal, a bar that runs down with its life`, () => {
-    assert.ok(COUNTDOWN_SUMMONS.has(tokenId));
+  test(`${label}: 无敌 + 禁疗, no outside damage (活性源石 tick), no heal; its HP bar is its HP (full) through its life, no life bar; it leaves when its life ends`, () => {
     const { h, t } = field(owner, tokenId);
     assert.ok(t && t.alive, 'deployed from its piece');
-    assert.ok(t.countdown, 'its life is counting down');
-    const life = t.countdown.until - t.countdown.from;
-    if (lifeWant != null) assert.ok(Math.abs(life - lifeWant) < 1e-6, `life ${life} s`);
+    assert.equal(t.def.lifeBar, null, `no life bar in its data (${RULE})`);
+    assert.equal(t.countdown, null, `no life bar (${RULE})`);
+    assert.equal(unitInfo(t).lifeBar, undefined);
     const f = t.s.flags;
-    assert.ok(f.invulnerable && f.noHeal && f.healFree, '无敌 + 禁疗');
-    // a 活性源石 tick (true, 无来源, 环境) and an enemy-style hit change nothing
+    assert.ok(f.untargetable && f.invulnerable && f.noHeal, '不会受到攻击, 无敌 + 禁疗');
     const hp0 = t.hp;
     h.b.dealDamage(null, t, { amount: 70, type: 'true', canDodge: false, tags: ['terrain'] });
     h.b.dealDamage(null, t, { amount: t.s.maxHp * 3, type: 'phys' });
     assert.equal(t.hp, hp0, 'no damage reaches it');
     assert.equal(h.b.heal(h.unit(1), t, 500), 0, 'no heal reaches it');
-    // the bar: full at the start, ~3/4 then ~1/4 of the way through, gone at the end
-    const from = t.countdown.from;
-    h.run(from + life * 0.25 - h.b.time);
-    assert.ok(Math.abs(bar(h, t) - 0.75) < 0.05, `a quarter in: ${bar(h, t).toFixed(3)}`);
-    h.run(life * 0.5);
-    assert.ok(Math.abs(bar(h, t) - 0.25) < 0.05, `three quarters in: ${bar(h, t).toFixed(3)}`);
-    assert.equal(t.hp, t.s.maxHp, 'its HP itself never moves');
-    h.run(life * 0.25 + 0.2);
-    assert.ok(!t.alive, 'it leaves when the bar is empty');
+    const sp0 = unitTuple(t, h.b.time).slice(5, 7);
+    const life = lifeWant ?? t.mem.expiresAt - h.b.time;
+    assert.ok(life > 1, `its life: ${life} s`);
+    h.run(life * 0.75);
+    const tup = unitTuple(t, h.b.time);
+    assert.ok(t.alive, 'still up three quarters in');
+    assert.equal(tup[3], tup[4], `three quarters in, its HP bar is still full: its HP (${RULE})`);
+    assert.deepEqual(tup.slice(5, 7), sp0, 'its SP row is its skill\'s, untouched by its life');
+    h.run(life * 0.25 + 0.3);
+    assert.ok(!t.alive, 'it leaves when its life ends');
     checkInvariants(h.b);
     assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
   });
 }
 
-test('a summon that is attacked keeps its HP as HP: 伺夜\'s 狼群 takes damage, is no countdown summon', () => {
+test('a summon that is attacked keeps its HP as HP: 伺夜\'s 狼群 takes damage', () => {
   const { h, t } = field({ chessId: 'chess_char_3_19_a' }, 'token_10028_vigil_wolf');
   h.run(1.1); // past its switch out of Recharge (each deployment's first 1 s is 无敌: tokens.js WOLF_BORN)
-  assert.ok(!COUNTDOWN_SUMMONS.has(t.defId) && t.countdown == null && !t.s.flags.invulnerable);
+  assert.ok(t.countdown == null && !t.s.flags.invulnerable);
   h.b.dealDamage(null, t, { amount: 100, type: 'true', canDodge: false, tags: ['terrain'] });
   assert.ok(t.hp < t.s.maxHp);
   assert.equal(unitTuple(t, h.b.time)[3], Math.ceil(t.hp), 'its bar is its HP');

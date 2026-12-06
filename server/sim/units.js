@@ -146,8 +146,8 @@ export class Unit {
     this.tags = new Set(init.tags || []);
     /** @type {Record<string, any>} */ // any: free scratch space for content, read field by field across the kits
     this.mem = {};              // free scratch space for content (per unit)
-    // a countdown summon's life on the field ({ from, until } battle times; content/tokens.js startCountdown, cleared by
-    // every deployment): its bar shows the time left (snapshot.js unitTuple), its HP never moves (无敌 + 禁疗)
+    // a summon's life on its SP bar ({ from, until } battle times; content/tokens.js startCountdown — data `lifeBar` only —,
+    // cleared by every deployment): snapshot.js unitTuple sends the time left as sp / spMax
     this.countdown = /** @type {{ from: number, until: number } | null} */ (null);
     // knocked out, the unit lies — and redeploys — on its home tile instead of where it fell (Battle._layBody) while content
     // holds this: 乌尔比安 moved by his S3 (the owner's decision of 2026-10-07, a deviation from PRTS's "where it fell");

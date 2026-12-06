@@ -3980,7 +3980,7 @@
       "hooks": [1,87,5587,160,160,179,178,2,8,84,3,3,20,2219,19,11,78,75,1,7,0,0,1],
       "events": {"atk":160,"deploy":6,"die":9,"dmg":178,"engage":2,"fx":13,"leak":75,"skill":6,"spawn":84,"status":92,"swing":162},
       "fx": {"bombard":1,"bombardShell":1,"buff":2,"dodge":1,"evadeReady":2,"phase":1,"turnDir":5},
-      "snaps": "168b9b86 7ccec619 4304009a d365f94a 47bb1016 1a7dc7ad c773aa6f 4d3a6430 734f181e 3a06175b c3cd7a2c 26a4d116 a1fa045b 5593244e e3dbb6e8 2c1d3612 2cd1a493 1433d183 3a779263"
+      "snaps": "4050e248 912259f5 abf5448c 93b0caa6 6a27d186 db5b245d 710e64ff e4e79a60 51e8b42e 58fa1c0b ae98363c d2b3f946 e22f664b ad05a9c7 dbd1de19 e989ef5b 92627002 3800953a e5594e2a"
     },
     "diy-summon-bgsnow": {
       "about": "chen3/S1 bgsnow/S3 token_10026_bgsnow_subbow",

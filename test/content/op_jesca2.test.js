@@ -14,6 +14,7 @@ import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { COLS } from '../../server/sim/constants.js';
 import { fxDir, stateFx } from '../../shared/protocol.js';
+import { unitTuple, unitInfo } from '../../server/sim/snapshot.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -227,6 +228,30 @@ test('T2 蓄能释放: each damage instance on the shield (next to her) gives he
   }
 });
 
+test('机动盾牌\'s life on its SP bar (jckshd_t runs SpShowBuff: data lifeBar \'cast\', the cast slider); its HP bar is its HP', () => {
+  assert.equal(TOKEN.lifeBar, 'cast', 'the data (tools/build-data.mjs tokenLifeBar, from its prefab)');
+  for (const f of [[5, false, null], [6, true, SPTX]]) {
+    const [tier, elite, mod] = f;
+    const { h, t } = field({ tier, elite, mod, skill: 1, shield: ABOVE });
+    const life = tokenTalent(tier, elite, mod).duration;
+    assert.ok(t.alive, `${label(f)}: deployed`);
+    assert.equal(unitInfo(t).lifeBar, 'cast', `${label(f)}: drawn as the cast slider`);
+    let [, , , hp, maxHp, sp, spMax] = unitTuple(t, h.b.time);
+    assert.equal(hp, maxHp, `${label(f)}: full HP`);
+    approx(spMax, life, `${label(f)}: the bar's whole is its life`);
+    assert.ok(Math.abs(sp - (t.mem.lifeEnd - h.b.time)) <= 0.051, `${label(f)}: the life left (the kit's own clock; the tuple rounds to 0.1 s): ${sp}`);
+    h.run(life / 2);
+    t.hp -= 1000;
+    [, , , hp, , sp, spMax] = unitTuple(t, h.b.time);
+    assert.equal(hp, Math.ceil(t.hp), `${label(f)}: its HP bar is its HP`);
+    assert.ok(Math.abs(sp - (t.mem.lifeEnd - h.b.time)) <= 0.051, `${label(f)}: half way, the life left: ${sp}`);
+    assert.ok(sp < spMax / 2 + 0.1 && sp > spMax / 2 - 0.2, `${label(f)}: half way, half the bar (${sp} / ${spMax})`);
+    h.run(life / 2 + 0.2);
+    assert.ok(!t.alive, `${label(f)}: gone when its life ends`);
+    done(h);
+  }
+});
+
 test('S1 坚守阵线 (AUTO, SP_FULL): at full SP with no enemy, 持续时间无限; ATK / DEF +40 % / +55 %; her shield DEF +40 % / +55 % and +20 s of life once per deployment', () => {
   for (const f of [[5, false, null], [6, true, SPTX]]) {
     const [tier, elite, mod] = f;
@@ -244,6 +269,7 @@ test('S1 坚守阵线 (AUTO, SP_FULL): at full SP with no enemy, 持续时间无
     approx(u.s.def, u.base.def * (1 + sk.bb.def + 0.18), `${label(f)}: DEF (+18 % T1)`);
     approx(t.s.def, t.base.def * (1 + sk.bb.def), `${label(f)}: shield DEF`);
     approx(t.mem.lifeEnd - t.deployedAt, life + 20, `${label(f)}: shield life +20 s`);
+    approx(unitTuple(t, h.b.time)[6], life + 20, `${label(f)}: its life bar (SP row) is the whole life, the +20 s included`, 1e-3);
     h.run(200);
     assert.ok(u.skill.active, `${label(f)}: still on 200 s later`);
     done(h);

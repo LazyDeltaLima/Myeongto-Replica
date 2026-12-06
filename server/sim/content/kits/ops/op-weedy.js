@@ -61,7 +61,6 @@ import { num, traitBb, skillRec, up, giveSp } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
-import { startCountdown } from '../../tokens.js';
 import { hypot } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
 /** @import { KitFns, KitChess, KitSpec, Bb, Grid } from '../shared/tier1.js' */
@@ -225,10 +224,9 @@ function cannonKit(t, owner) {
     },
     install(battle, unit) {
       battle.addBuff(unit, { key: 'trait:weedyCannon', flags: { noHeal: true }, persist: true, allowDead: true });   // 持有禁疗
-      // 部署后20秒自动撤退 — the life of a countdown summon (content/tokens.js startCountdown: the bar, only for COUNTDOWN_SUMMONS)
+      // 部署后20秒自动撤退 (no life bar: its prefab has no SpShowBuff buff — content/tokens.js startCountdown)
       battle.on('deploy', (ctx) => {
         if (ctx.unit !== unit || !(life > 0)) return;
-        startCountdown(battle, unit, life);
         const seq = unit.deploySeq;
         battle.after(life, () => { if (unit.alive && unit.deploySeq === seq) battle.retreat(unit, { reason: 'expired', permanent: true }); }, { owner: unit });
       }, { owner: unit });

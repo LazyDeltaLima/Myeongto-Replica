@@ -1810,6 +1810,34 @@ function tokenAbnormal(ctx, tokenId, char = null, variants = {}) {
 }
 
 /**
+ * Whether a summon shows its life on its SP bar: the official HUD draws the remaining time ÷ the life of a buff whose
+ * template runs `SpShowBuff` on itself (`Unit.SetSpShowedBuff`, called by that node alone; `Character.get_hudPluginMask`:
+ * the plain SP slider when the node's `_isSkillCountDown`, else the cast slider) — tools/assets/local-token-abnormal.json
+ * `spShow` (tools/local-extract/token_abnormal.py), a held buff of its prefab; no other summon has a life bar (its HP bar is
+ * its HP: docs/rules/diy.md 「선발 추가 제시카 더 리버레이티드·파죰카·에이야퍄들라」 '타자기' 수명 막대). → `{ lifeBar: 'sp' | 'cast' }`
+ * or nothing. A buff on a talent counts when every variant has that talent; one some variants lack stops the build (the
+ * field is one per summon), as one on a single mode of several does (the bar would follow the mode).
+ */
+function tokenLifeBar(ctx, tokenId, char = null, variants = {}) {
+  const row = ctx.tokenAbnormal?.tokens?.[tokenId];
+  if (!row?.spShow?.length) return {};
+  const talentIndex = (k) => (char?.talents || []).findIndex((t) => (t?.candidates || []).some((c) => String(c?.prefabKey) === k));
+  const vs = Object.values(variants || {});
+  const at = (b) => `tokenLifeBar: ${tokenId}: ${b.buff} (${b.template})`;
+  const counted = row.spShow.filter((b) => {
+    if (b.mode && row.modes.length > 1) throw new Error(`${at(b)} shows its life on the SP bar in mode ${b.mode} only — the field is one per summon (tools/local-extract/token_abnormal.py spShow)`);
+    if (b.talent == null) return true;
+    const i = talentIndex(b.talent);
+    const has = vs.filter((v) => (v.talents || []).some((t) => t.index === i)).length;
+    if (i < 0 || (has && has < vs.length)) throw new Error(`${at(b)} sits on talent ${b.talent}, which ${i < 0 ? 'the token row lacks' : 'only some variants have'} — the field is one per summon`);
+    return has > 0;
+  });
+  if (!counted.length) return {};
+  if (new Set(counted.map((b) => !!b.countDown)).size > 1) throw new Error(`tokenLifeBar: ${tokenId}: its life buffs disagree on the slider (countDown)`);
+  return { lifeBar: counted[0].countDown ? 'sp' : 'cast' };
+}
+
+/**
  * Summon deployment positions the client's token row gets wrong, from the PRTS summon pages: 望's 棋子 — PRTS 棋子
  * 部署位置 "全部位", 备注 "游戏内召唤物信息与实际不符（显示为仅部署在近战位）" (character_table: MELEE). The record's `position`
  * (the prep's placement class, board.js positionClass) takes this value.
@@ -1929,6 +1957,8 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     deployLimit: first.stats?.deployLimit ?? 1,
     count: first.count,
     abnormal: tokenAbnormal(ctx, tokenId, char, variants),
+    // its life on the SP bar (tokenLifeBar; server/sim/content/tokens.js startCountdown, snapshot.js unitTuple)
+    ...tokenLifeBar(ctx, tokenId, char, variants),
     // its prefab's attack clip and ability timing (tokenAttackAnim; server/sim/ai.js attackTiming)
     ...withAttackAnim(tokenAttackAnim(ctx, tokenId)),
     // how long after its death it leaves the battle's unit list, per prefab mode (recycleDelays; battle/deploy.js recycleDelay)

@@ -27,7 +27,8 @@
 // - T1 灵活应变: her 机动盾牌 is a hand piece the player places next to her ("只能放置于涤火杰西卡四周" — the prep's placement
 //   rule, tokens `ownerBeside`, server/match/player/placement.js summonRange; a piece on any other tile gets no turn, mark
 //   or aura here) and deploys with the board. Each deployment: it lasts
-//   the token talent's `duration` (50 s; SPT-X stage 3: 60 s), holds 禁疗 and taunt level `taunt_level` (its hidden talent:
+//   the token talent's `duration` (50 s; SPT-X stage 3: 60 s) — its SP bar shows what is left (jckshd_t runs SpShowBuff:
+//   the cast slider; content/tokens.js startCountdown) —, holds 禁疗 and taunt level `taunt_level` (its hidden talent:
 //   "更容易受到攻击"), makes no attack and blocks 2 (its stats); she turns to face it (her range turns with her) and turns
 //   back to the direction she had when it came, once it leaves — whatever the reason, stunned or not (PRTS 备注; the
 //   client's dir_set / dir_ctrl[reset]); while it stands next to her, she and the unit on the tile behind her (range b-1,
@@ -65,6 +66,7 @@ import { num, talentBb, traitBb, moduleOn, skillRec, batMod, up, giveSp, install
 import { offsetTile, dirFromDelta, dirVec } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
 import { hypot } from '../../../detmath.js';
+import { startCountdown, extendCountdown } from '../../tokens.js';
 /** @import { KitFns, KitChess, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -140,6 +142,7 @@ function shieldKit(owner, { s1Ext }) {
       battle.on('deploy', (c) => {
         if (c.unit !== t) return;
         t.mem.lifeEnd = battle.time + life;
+        startCountdown(battle, t, life);   // its life on its SP bar (jckshd_t's SpShowBuff: the data's lifeBar)
         t.mem.s1Done = false;
         t.mem.respawnCut = 0;
         // she turns to face it; it faces away from her (dir_set: AssignRelativeDirectionToBB, SetBodyDirection)
@@ -159,6 +162,7 @@ function shieldKit(owner, { s1Ext }) {
         if (!t.mem.s1Done && s1Ext > 0 && skillOn(owner, S1) && up(owner) && besideOf(owner, t)) {
           t.mem.s1Done = true;
           t.mem.lifeEnd += s1Ext;
+          extendCountdown(t, s1Ext);
         }
         if (battle.time + 1e-9 >= t.mem.lifeEnd) battle.retreat(t, { reason: 'expired', permanent: true });
       }, { owner: t });

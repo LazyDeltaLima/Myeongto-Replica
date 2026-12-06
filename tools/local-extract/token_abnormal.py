@@ -19,6 +19,10 @@ while that mode is on (`mode`); `Talents/<k>` / `Talent/<k>` when the summon's t
 `other` = the flag-carrying buffs of any other ability (a skill, a trigger, a toggle, an event): held only when something
 happens, so never read as held — listed for the reader, with the ability class (`cls`).
 A flag-carrying held buff in a place none of the above names stops the run (the build would not know when it holds).
+`spShow` = the held buffs (flags or not) whose template runs the node `SpShowBuff` on itself (`_isSelf`): the official HUD
+draws such a buff's remaining time ÷ its life on the summon's SP bar (`Unit.SetSpShowedBuff` is called by that node alone;
+`Character.get_hudPluginMask`: SP when `_isSkillCountDown`, else SP_CAST) — `countDown` is that field. The templates come
+from the public buff_template_data (TEMPLATE_DATA); a held buff whose template it lacks is not listed.
 
 Usage (from the repo root; --client = an Arknights_Data folder, repeatable — by default the EN client, then the CN one for
 what the EN one lacks, client_path.py; a summon neither client has keeps the row of the earlier run):
@@ -159,13 +163,53 @@ def place(rel):
     return None
 
 
+_SP_SHOW = None
+
+
+def sp_show_templates():
+    """{templateKey: _isSkillCountDown} of the buff templates whose actions run `SpShowBuff` on the buff itself."""
+    global _SP_SHOW
+    if _SP_SHOW is None:
+        _SP_SHOW = {}
+
+        def nodes(o):
+            if isinstance(o, dict):
+                if 'Nodes+SpShowBuff,' in str(o.get('$type', '')):
+                    yield o
+                for v in o.values():
+                    yield from nodes(v)
+            elif isinstance(o, list):
+                for v in o:
+                    yield from nodes(v)
+        for f in TEMPLATE_DATA:
+            if f.exists():
+                for k, t in json.loads(f.read_text(encoding='utf-8')).items():
+                    if k in _SP_SHOW:
+                        continue
+                    own = [n for n in nodes(t.get('eventToActions') or {}) if n.get('_isSelf') and not n.get('_spShowBuffKey')]
+                    if own:
+                        _SP_SHOW[k] = bool(own[0].get('_isSkillCountDown'))
+    return _SP_SHOW
+
+
 def entry(tid, tree, externals, scripts):
     sub = [x for x in tree if x[0] == tid or x[0].startswith(tid + '/')]
     modes = [p.rsplit('/', 1)[-1] for p in (mode_paths(sub) or [])]
-    held, other = [], []
+    held, other, sp_show = [], [], []
+    shows = sp_show_templates()
     for gp, d, _ in sub:
         bl = d.get('_buffs')
-        if not isinstance(bl, list) or not flagged(bl):
+        if not isinstance(bl, list):
+            continue
+        shown = [b for b in bl if isinstance(b, dict) and b.get('templateKey') in shows]
+        if shown:
+            rel = gp[len(tid) + 1:]
+            where = place(rel)
+            if held_by_owner(scripts.name(externals, d.get('m_Script') or {}), d) and where is not None and where.get('talent') != '-1':
+                for b in shown:
+                    sp_show.append({'at': rel, 'buff': b.get('buffKey'), 'template': b['templateKey'],
+                                    'countDown': shows[b['templateKey']], **where})
+        if not flagged(bl):
             continue
         rel = gp[len(tid) + 1:]
         cls = scripts.name(externals, d.get('m_Script') or {})
@@ -183,7 +227,7 @@ def entry(tid, tree, externals, scripts):
             if life:
                 where = {**where, 'life': life, 'template': b.get('templateKey')}
             held.append({**row, **where})
-    return {'modes': modes, 'held': held, 'other': other}
+    return {'modes': modes, 'held': held, 'other': other, **({'spShow': sp_show} if sp_show else {})}
 
 
 def main():

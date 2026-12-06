@@ -414,7 +414,16 @@
      "template": "jesca2_jckshd_t[suicide]"
     }
    ],
-   "other": []
+   "other": [],
+   "spShow": [
+    {
+     "at": "Others/Direction/Talents/1",
+     "buff": "jckshd_t",
+     "template": "jesca2_jckshd_t[suicide]",
+     "countDown": false,
+     "talent": "1"
+    }
+   ]
   },
   "token_10035_wisdel_wward": {
    "modes": [

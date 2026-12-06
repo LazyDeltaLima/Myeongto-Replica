@@ -5,10 +5,10 @@
 // stats / talents / trait / skill at the owner's phase — a golden owner gets the `_b` variant).
 // Every tokenId of data/tokens.json has a kit, so `battle.spawnToken(owner, tokenId, r, c)` works with data defaults
 // even when the summoner's kit passes no options:
-//   医疗探机      heal profile (data), untargetable, self-destructs after its withdraw skill time (10 s); a countdown
-//                 summon (COUNTDOWN_SUMMONS: 无敌, 禁疗, its bar = the life left)
-//   诅咒娃娃      no attack, aura: enemies in its range ATK/DEF + bb.atk/bb.def (−25 %/−30 %), 15 s (skill duration; a
-//                 countdown summon);
+//   医疗探机      heal profile (data), untargetable, self-destructs after its withdraw skill time (10 s); 无敌 + 禁疗
+//                 [ASSUMED] (holdUnhurt)
+//   诅咒娃娃      no attack, aura: enemies in its range ATK/DEF + bb.atk/bb.def (−25 %/−30 %), 15 s (skill duration;
+//                 无敌 + 禁疗 [ASSUMED], holdUnhurt);
 //                 leaves when 巫恋 leaves (PRTS 备注) — the drone stays when 赫默 leaves (PRTS 医疗探机 备注)
 //   沙之碑        on appear: owner ATK × atk_scale arts + stun (skill range 3×3), blocks 3 (no attack), talent duration 20 s
 //   战术装备      on appear: stun around (bb.stun), blocked enemies DEF + talent def (−160), talent duration 25 s
@@ -16,7 +16,8 @@
 //   斯卡蒂的海嗣  untargetable range extension of 浊心斯卡蒂: her trait's 生命回复速度 on the allies in its range (owner
 //                 ATK × trait ratio /s);
 //                 while the owner's skill runs: owner ATK × atk_scale true dmg/s to enemies + 鼓舞 owner ATK × bb.atk;
-//                 talent duration 25/30 s (a countdown summon), then redeploys after respawnTime (30/25 s, DP cost from data)
+//                 talent duration 25/30 s, then redeploys after respawnTime (30/25 s, DP cost from data); 无敌 (its prefab's
+//                 passive, holdInvincible) and 禁疗 (the data's `abnormal`)
 //   “耀阳”        on appear: owner ATK × atk_scale true + stun in the skill grid (+1 hit if the previously deployed
 //                 operator is 卡西米尔); golden trait ×atk_scale vs blocked enemies; lasts while the owner's skill runs
 //   纸偶          on appear: token ATK × damage_scale arts to the 8 surrounding tiles; does not block (data)
@@ -81,7 +82,7 @@
 // makes the token (Battle.spawnToken also refuses summons the owner's loadout does not produce).
 //
 // Exports for other content: ownVariant (the owner's variant of a token record), spawnYanyou, spawnMapChar, findSummonTile, summonToken, tacticalPoint, wolfShadows,
-// COUNTDOWN_SUMMONS / startCountdown (the countdown summons' 无敌 + 禁疗 and timer bar, shared with the kits that time them),
+// startCountdown (a summon's life on its SP bar, data `lifeBar`, shared with the kits that time it),
 // holdInvincible (a marker summon's 无敌, shared with 乌尔比安's kit, kits/ops/op-ulpia.js),
 // champagneHold / champagneLeavesWithOwner (香槟炸弹's durability and 装置 selection barrier, and its leaving with her, shared
 // with 琳琅诗怀雅's kit, kits/ops/op-swire2.js),
@@ -249,37 +250,48 @@ export function holdInvincible(battle, unit) {
 }
 
 /**
- * Countdown summons — the summons that "不会受到攻击" and leave after a fixed time: 赫默's 医疗探机 (10 s, skcom_withdraw),
- * 巫恋's 诅咒娃娃 (15 s, its skill) and 浊心斯卡蒂's 斯卡蒂的海嗣 (talent 远古血亲 25 / 30 s); upstream also lists four 自选
- * summons whose operators this server does not offer (温蒂's 工程蓄水炮, 莱伊's 沙地兽, 鸿雪's “打字机”, 酒神's 本能的召唤).
- * Community report of 2026-10-06 (the official mode): they take no outside damage — 活性源石 included —, no operator heals
- * them and their bar runs down like a timer, the summon leaving when it is empty. PRTS / client data: 海嗣 holds 无敌 + 禁疗
- * (PRTS 海嗣 备注 「持有禁疗、无敌」; token prefab: abnormal flags 5 + 7); the others have no abnormal flag in the base-game
- * prefabs — [ASSUMED] the report's 无敌 + 禁疗 for every one of them. startCountdown gives them both (their HP never
- * moves) and the bar (Unit.countdown, shown by snapshot.js as the share of the life left). The other timed summons (沙之碑,
- * 战术装备, “小自在”, 结构性原理 …) block and are attacked: their HP stays HP. Until 0.2.0 a 海嗣 on 活性源石 lost 70 HP/s (of
- * 100) and a hurt drone drew every medic's heals.
+ * 医疗探机 (赫默) and 诅咒娃娃 (巫恋) take no damage and no heal — [ASSUMED]: a community report of 2026-10-06 (the official
+ * mode: 「不会受到外来伤害（包括源石地板），也不会被干员治疗」) and the maintainer's play (2026-12-07: never seen one gone to an enemy
+ * area attack — an observation, not a check). Their prefabs hold neither 无敌 (flag 5) nor 禁疗 (flag 7) — no abnormal buff
+ * at all (tools/assets/local-token-abnormal.json); what keeps the enemies off them is their prefab's `_category` 2
+ * (TRAP_OR_ITEM, as 温蒂's 工程蓄水炮 and 斯卡蒂的海嗣), which no enemy selector takes (official client). Whether a tile
+ * effect (活性源石) or a hit that ignores selectability reaches a unit of that category is not checked against the client. Their HP bar is their HP (the official HUD's: docs/rules/diy.md 「선발 추가 제시카 더 리버레이티드·파죰카·
+ * 에이야퍄들라」 '타자기' 수명 막대) — full, as nothing hurts them.
+ * @param {Battle} battle @param {Unit} unit
  */
-export const COUNTDOWN_SUMMONS = Object.freeze(new Set([
-  TOKEN_IDS.healDrone, TOKEN_IDS.curseDoll, TOKEN_IDS.seaborn,
-]));
-const COUNTDOWN_KEY = 'token:countdown';
+function holdUnhurt(battle, unit) {
+  battle.addBuff(unit, { key: 'token:unhurt', flags: { invulnerable: true, noHeal: true, healFree: true }, persist: true, allowDead: true });
+}
 
 /**
- * A countdown summon's life on the field starts (COUNTDOWN_SUMMONS; call it from the `deploy` hook of each deployment,
- * where its kit schedules its withdrawal): `seconds` from now its bar is empty. It holds 无敌 and 禁疗 from then on. A
- * summon that is not a countdown one is left alone (false).
+ * A summon's life on its SP bar starts (call it from the `deploy` hook of each deployment, where its kit schedules its
+ * withdrawal): `seconds` from now the bar is empty (Unit.countdown, shown by snapshot.js unitTuple as sp / spMax). Only a
+ * summon whose data has `lifeBar` (tools/build-data.mjs tokenLifeBar: its prefab holds a buff whose template runs
+ * `SpShowBuff` on itself — 机动盾牌 alone in this mode) gets one; the others are left alone (false) — their HP bar is their
+ * HP and no bar shows their life (official client, docs/rules/diy.md '타자기' 수명 막대). Until 2026-12-07 医疗探机,
+ * 诅咒娃娃 and 斯卡蒂的海嗣 showed their life on the HP bar (a community report of 2026-10-06 「血量随时间减少」; the official
+ * game shows a 海嗣's HP not going down — maintainer, official screen 2026-12-07).
  * @param {Battle} battle @param {Unit} unit @param {number} seconds
  */
 export function startCountdown(battle, unit, seconds) {
   const s = num(seconds, 0);
-  if (!unit || !COUNTDOWN_SUMMONS.has(unit.defId) || !(s > 0)) return false;
+  if (!unit || !unit.def?.lifeBar || !(s > 0)) return false;
   unit.countdown = { from: battle.time, until: battle.time + s };
-  if (!unit.findBuff(COUNTDOWN_KEY)) battle.addBuff(unit, { key: COUNTDOWN_KEY, flags: { invulnerable: true, noHeal: true, healFree: true }, persist: true, allowDead: true });
   return true;
 }
 
-/** Withdraw the token `seconds` after this deployment (the same deployment only); a countdown summon's bar runs with it. @param {Battle} battle @param {Unit} unit @param {number} seconds */
+/**
+ * A running life bar gets `seconds` longer (机动盾牌: 涤火杰西卡's S1 adds to its life buff's time). The bar shows what is
+ * left of the whole life, the extension included [ASSUMED: how `Unit.get_spShowedBuffProgress` reads the life of a buff
+ * whose time was lengthened is not checked against the client].
+ * @param {Unit} unit @param {number} seconds
+ */
+export function extendCountdown(unit, seconds) {
+  const s = num(seconds, 0);
+  if (unit?.countdown && s > 0) unit.countdown.until += s;
+}
+
+/** Withdraw the token `seconds` after this deployment (the same deployment only); a life bar (startCountdown) runs with it. @param {Battle} battle @param {Unit} unit @param {number} seconds */
 function scheduleLifetime(battle, unit, seconds) {
   const s = num(seconds, 0);
   if (!(s > 0)) return;
@@ -566,6 +578,7 @@ function healDrone() {
       const sk = v?.skill ?? unit.def?.raw?.skill ?? null;
       let life = /^skcom_withdraw/.test(String(sk?.skillId ?? sk?.id ?? '')) ? num(sk.duration, 0) : 0;
       if (!(life > 0)) { const m = String(sk?.desc ?? sk?.description ?? '').match(/(\d+(?:\.\d+)?)秒后自动销毁/); if (m) life = +m[1]; }
+      holdUnhurt(battle, unit);
       onDeploy(battle, unit, () => scheduleLifetime(battle, unit, life));
     },
   };
@@ -593,6 +606,7 @@ function curseDoll(bb, raw, def) {
     },
     trait: { noAttack: true },
     install(battle, unit) {
+      holdUnhurt(battle, unit);
       onDeploy(battle, unit, () => scheduleLifetime(battle, unit, life));
       // PRTS 诅咒娃娃 备注: "巫恋退场时强制撤退场上的诅咒娃娃" (knocked out or withdrawn)
       battle.on('death', (ctx) => { if (ctx.unit === unit.ownerUnit && unit.alive) battle.retreat(unit, { reason: 'expired', permanent: true }); }, { owner: unit });
@@ -665,6 +679,7 @@ function seaborn(bb, raw, def) {
     skill: null,
     trait: { noAttack: true },
     install(battle, unit) {
+      holdInvincible(battle, unit);   // skadi2_dedant[passive] (CommonAbilities): 无敌 + 禁疗 — the 禁疗 is the data's `abnormal`
       onDeploy(battle, unit, () => { unit.mem.pulseAcc = 0; if (!managed(unit)) scheduleLifetime(battle, unit, life); });
       enableRespawn(battle, unit, { delay: (u) => u.base.respawnTime, onExpire: true, unlessManaged: true });
       battle.on('tick', ({ dt }) => {

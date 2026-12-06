@@ -1160,6 +1160,19 @@
     `Character.get_hudPluginMask`가 SP 막대에 그 버프의 남은 시간을 그린다(`SetSpShowedBuff`를 부르는 곳은 그 노드뿐). 타자기의 수명 퇴장
     `bgsnow_subbow_t_1[withdraw]`(재능 블랙보드 `interval` 25초 뒤 `Withdraw`)에는 그 노드가 없어 막대가 없다 — 키트가 부르던 `startCountdown`(아무 일도
     안 하던 호출)도 지웠다. 이 모드 소환물 43개 중 그 노드를 가진 것은 제시카 더 리버레이티드의 기동 방패(`jesca2_jckshd_t[suicide]`)뿐이다.
+  - 소환물 수명 막대를 공식대로 고침(2026-12-07): 「HP 막대 = 남은 수명」을 걷었다 — 의료 드론(`token_10000_silent_healrb`)·저주 인형
+    (`token_10006_vodfox_doll`)·스카디의 시본(`token_10017_skadi2_dedant`)의 HP 막대는 이제 체력 그대로다(공격받지 않으니 가득 찬 채). 근거: 위 공식 클라 규칙과
+    관리자가 공식 게임에서 본 시본(공식 화면에서 확인, 2026-12-07: 체력이 시간에 따라 줄지 않고, 적이 시본을 노리지 않는다). 수명이 끝나면 사라지는 것은 그대로.
+    기동 방패의 수명은 SP 막대에 그린다: 추출 `tools/local-extract/token_abnormal.py`가 토큰 프리팹이 늘 가진 버프 중 템플릿이 `SpShowBuff`를 자기에게 거는 것을
+    `spShow`로 적고(`_isSkillCountDown` 거짓이면 공식 SP_CAST = 시전 막대), `tools/build-data.mjs tokenLifeBar`가 `lifeBar: 'cast'`로 넣는다 — 손 표였던
+    `COUNTDOWN_SUMMONS`는 지움. 스냅숏은 `sp`·`spMax` = 남은 초·전체 수명, 뷰는 주황 시전 막대(`UnitInfo.lifeBar`, `render/units.js lifeCast`). 제시카 S1이
+    늘린 수명은 막대 전체에도 더한다 [추정·미조사: 늘어난 버프의 `get_spShowedBuffProgress` 분모는 클라에서 안 읽음]. 무적·禁疗: 시본은 프리팹 `skadi2_dedant[passive]`
+    (이상 상태 5·7)대로 확정(무적은 토큰 키트 `holdInvincible`, 禁疗는 데이터 `abnormal`). 드론·인형은 프리팹에 이상 상태 버프가 하나도 없고, 적이 노리지 않는 것은
+    루트 `_category` 2(TRAP_OR_ITEM, 시본·위디의 工程蓄水炮와 같음 — 적 선택기가 안 잡음)에서 온다(공식 클라에서 확인). 그래서 무적+禁疗는 [추정·미조사]로 남김
+    (`tokens.js holdUnhurt`): 이유 — 커뮤니티 제보(2026-10-06 「원석 바닥 포함 외부 피해 없음·치료 안 됨」)와 관리자의 플레이 관찰(적 광역 공격에 사라지는 것을
+    본 적 없음 — 확인 아님)뿐이고, 카테고리 2 유닛에 칸 효과(활성 오리지늄)·선택 무시 타격이 닿는지는 클라에서 안 읽음. 같은 까닭으로 위디·트라고디아 키트의 아무 일도
+    안 하던 `startCountdown` 호출도 지움. 시험 `test/sim/feedback5-countdown-summons.test.js`·`test/content/op_jesca2.test.js`(방패 SP 막대),
+    재발 방지: 원인 제거 — 추출(`token_abnormal.py spShow`) → `tokenLifeBar`, 뷰까지는 `test/render/render-info-fields.test.js`.
 - 이펙트·공격 타이밍·투사체·스킬 시전·모드·HUD 데이터: EN 클라에서 뽑음(2026-11-04, `tools/local-extract/add_operator.py --id …` 셋 한 번). 소환물 이펙트
   (`token_jesca2_*` 6개·`token_bgsnow_*` 17개)는 공용 토큰 팩 `pkgrps/btl_pfb_fx_token_1.ab`·`_0.ab`에서 따로. 화면 확인 전.
 - 테스트: `test/content/op_jesca2.test.js`(10)·`op_bgsnow.test.js`(8)·`op_amgoat.test.js`(8) — 모든 폼, 세 스킬, 두 재능, 특성, 모듈, 소환물; 선발 수를 세는 테스트

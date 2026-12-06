@@ -1112,6 +1112,8 @@ export class UnitView {
     this.mirrorX = this.enemyModel && !!(def && def.mirrorX);
     this.isToken = info.kind === 'token';
     this.noSp = noSpBar(info.defId);   // 2026-10-23: 炎佑 shows its HP bar only (shared/trap-tokens.js)
+    // a summon's life on its SP bar drawn as a running skill's (the official cast slider: 机动盾牌; sim snapshot.js unitInfo lifeBar)
+    this.lifeCast = info.lifeBar === 'cast';
     this.hpFlash = flashHpBar(info.defId) ? 0 : -1; // ≥ 0: the HP bar shows only this many seconds more (HP_FLASH)
     this.golden = !!info.golden;
     this.tier = clamp(Number(info.tier) || 1, 1, 6);
@@ -2703,7 +2705,7 @@ export class UnitView {
       } else if (lp) {
         // the bullet bar whenever the sim lists it (b.snap `ammo`, sim local-hud.js bulletView): a running ammo skill, or a
         // bullet-mode skill while it is affecting — a passive one (琳琅诗怀雅's coins) carries no UF.SKILL
-        const u = hudU(this.ctx), active = !!(this.flags & UF.SKILL);
+        const u = hudU(this.ctx), active = !!(this.flags & UF.SKILL) || this.lifeCast;
         const sp = this.spMax > 0 && !this.noSp ? clamp(this.sp / this.spMax, 0, 1) : null;
         const bar = shieldedBar(this.hp, this.maxHp, this.ghostHp, /** @type {number} */ (this.barrier));
         lpBottom = /** @type {AllyBars} */ (this.lpBars).update(this.screen.x + sx, this.screen.y, u, { hp: bar.hp, ghost: bar.ghost, split: bar.split, sp, cast: active, ammo: this.ammo, overload: this.overload, overloaded: this.overloaded }, this.ctx.assets);      }
@@ -2728,7 +2730,7 @@ export class UnitView {
     const spH = Math.max(2, bh * 0.6);
     let ready = false;
     if (showSp) {
-      const active = !!(this.flags & UF.SKILL);
+      const active = !!(this.flags & UF.SKILL) || this.lifeCast;
       const k = clamp(this.sp / this.spMax, 0, 1);
       ready = !active && k >= 0.999 && !this.isEnemy && !lp; // local patch: bullets, not a charged skill; no glow on the official bars
       const sy = cy + bh / 2 + spH / 2 + 1.5;

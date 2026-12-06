@@ -82,6 +82,9 @@ export function renderInfo(u) {
     // operator skins (UnitInfo.skin: the owning player's skinId, a summon its owner operator's): display only — the view
     // draws it when the skin gate lets it (render/skin-gate.js, docs/rules/render.md 「스킨 렌더 게이트」)
     skin: u.side === 'ally' && typeof u.skin === 'string' && u.skin ? u.skin : undefined,
+    // a summon whose SP bar is its life (UnitInfo `lifeBar`, sim snapshot.js unitInfo): 'cast' draws it as the official
+    // cast slider (render/units.js lifeCast — 机动盾牌)
+    lifeBar: u.lifeBar === 'cast' || u.lifeBar === 'sp' ? u.lifeBar : undefined,
   };
 }
 

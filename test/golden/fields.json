@@ -116,7 +116,7 @@
         "wanted": 9,
         "whitw2Drones": 645
       },
-      "snaps": "422f91c0 858a5ac6 8ad33cc2 ec0b234d 13f9224b 72c09e4c 7fb150c8 b5778275 4872d8c0 d6e5f52c 3628e3dd 935c3bfa 2b135b44 ef1c1989 d9cfa0d9 fceb568f 75cd13d0 99069982 05d76f44 ccf0f6f5"
+      "snaps": "71dee009 4c2611c2 76943e66 ffc54150 a158d252 29e70a5d 70e7edf1 3070654c bec2cc23 9d35ae3d d01c25be c6ffaa1e cee230f0 976f160d 86ed0135 e8bc4ad3 90aa9d3c 8513f14f e833580e d724e0af"
     },
     "boss-boss_1-solo": {
       "about": "假想敌：胄 solo pool 1800000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -436,7 +436,7 @@
         "wanted": 2,
         "whitw2Drones": 480
       },
-      "snaps": "85d8e8f1 69957d93 db45bf5b f452ff5c a243d5a4 046aa779 389dfe2c 21b06f61 41ddf9c8 10e3657f 527b0d8d b8ffd083 43d8cab3 9a2daca5 4464c321 d7421478 93bdcb16 a5e4365b 162364ee cf674306"
+      "snaps": "d66e8e58 a1b5d587 b1ce0939 46d40e04 e7d7aabc dfcd69bf 64a0e869 d21c4070 42d7399d d4b2a9b6 15135964 46239bea 1ce7f9f6 9ea9c1d4 fad3a06d cebc61f6 02bf5314 6d71442e 67875cd7 24848d13"
     },
     "boss-boss_3-solo": {
       "about": "假想敌：管 solo pool 2000000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -760,7 +760,7 @@
         "wanted": 6,
         "whitw2Drones": 240
       },
-      "snaps": "5cd45a2c e8e0bc01 28a1c919 f338925f a25d2a2b 03065c48 7cb50a9c 95050997"
+      "snaps": "3ea34a04 ec18395d c0656b49 3d4ec33c 6be73c24 02fb92ab f8ffb1c7 41a297d0"
     },
     "boss-boss_5-solo": {
       "about": "卢西恩，“猩红血钻” solo pool 780000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -1054,7 +1054,7 @@
         "wanted": 1,
         "whitw2Drones": 499
       },
-      "snaps": "56c6f806 817f29c8 5b027ad9 cb4d4b3a 2f532fe0 7a1d0aba 96456897 1f125471 6968fe51 0f8ee405 7e8346be 74b26484 cba39d07 d5400e14 cd855e4d fee68619 13c91dc1 0f285f40"
+      "snaps": "77b449f3 ff11d360 5e4e8966 bea7aad4 2c06eef6 2953336f 1a34b8d4 175e0215 a4458019 c93de45d 6332c026 47c0c5df fcf72207 798f3b21 2e2283ff 324fed8b 761c226a 4f4c2515"
     },
     "boss-boss_7-solo": {
       "about": "“萨米的意志” solo pool 2000000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -1417,7 +1417,7 @@
         "whitw2Drones": 539,
         "zone": 6
       },
-      "snaps": "2ab2365c 6d11fd3a 3b143c72 72351044 b97d0164 2eeb6d02 787288db 17f8c3aa 04d66c93 46caccc5 a1870be5 a470c600 ef737c4c 451af294 38d86bb4 4174f493 2685425e bf490899 9d06832e 130a5111"
+      "snaps": "c91ca224 ac9f1fd7 4172ed4e 33d04913 d629f82f 7d793fb9 98100674 0118fca5 74764b28 fbea13fa d0222e86 15437b53 60dd8ff3 c1fae39f 183842b6 c71812e1 6a0ebfa0 2c8439ab aa58da38 7c8495fb"
     },
     "hidden-boss_9-solo": {
       "about": "假想敌：铳 solo pool 2800000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -1695,7 +1695,7 @@
       "hooks": [1,24,5100,14,14,46,120,3536,10,14,7,6,7,10877,13,0,11,0,1,10,0,0,0],
       "events": {"atk":16,"bounty":1,"castHit":1,"deploy":13,"die":14,"dmg":47,"engage":2,"face":6,"fx":52,"skill":13,"spawn":23,"status":113,"swing":18},
       "fx": {"bombard":7,"bombardShell":7,"kitHit":5,"lightning":3,"lock":7,"scorchBurst":7,"snow":5,"stacks":5,"storm":1,"talent":1,"tide":4},
-      "snaps": "2a9b39dc c1ed4565 cf880be2 e44f0dcd 75612861 7681b371 886bc85a 016b1660 8ad51a75 4eb595b3 0a040e9d 34c58e0c 5797910b 76362878 bbdbca17 82b698d0 28516aff"
+      "snaps": "ac8062fb 525a8f10 3891e3d6 2011555a 1dae69c2 d7940051 8e2cfd80 c91eb544 30296bd4 f769952e cc5cf510 894cd8e6 81e4be5b 6f25fccd ab631e5e be7a1e1d 5af2d78b"
     },
     "unite-2": {
       "about": "联防 2 helper(s), 11 leaked: chess_char_6_15_b chess_char_6_17_b chess_char_6_09_b chess_char_6_11_b chess_char_6_12_b chess_char_6_13_b chess_char_6_14_b chess_char_6_16_b token_10030_mlyss_wtrman | chess_char_6_19_b chess_char_5_01_b chess_char_5_05_b chess_char_5_06_b chess_char_6_18_b chess_char_6_20_b chess_char_5_02_b chess_char_5_03_b",
@@ -1888,7 +1888,7 @@
       "hooks": [1,54,10350,275,275,1269,1753,5981,15,27,22,21,7,45337,191,9,11,0,1,15,0,0,0],
       "events": {"atk":679,"bounty":1,"deploy":43,"die":27,"dmg":1269,"engage":3,"face":107,"fx":1975,"heal":736,"skill":43,"spawn":43,"status":679,"swing":281},
       "fx": {"airstrike":5,"blink":3,"bombard":7,"bombardShell":7,"camouflage":3,"charges":2,"drone":635,"drones":5,"garrisonGrant":2,"link":2,"lock":7,"manifoldDown":5,"manifoldUp":6,"mote":103,"motes":118,"redistribute":60,"reweave":4,"snow":5,"spGift":1,"stacks":21,"sunBurst":3,"talent":4,"tide":7,"whitw2Drones":960},
-      "snaps": "e5168db6 238a99e9 d2e7f02f 881ec2be 10f313df f77fc723 cc9005a2 48c6ff2d 5e96e8c7 0dfcae2e ac0fa356 b9ec447a 76a4a15d 965ac0fd 1c112f0a 10950b37 44536c70 84de64f8 ef39e2d9 816cab7e 57d80e37 36e5da73 f9d264c4 824bc78c 427e3ae4 56c0c70e 0c1c943f 69bf28da 1f49ee40 aa273300 27e35890 ea312c57 8641b654 b6d8643c 5104f9c3"
+      "snaps": "51e40fc7 f3001b52 71e86e8c f88e957b e194208a 77d7717b c61ba8cf 1ea297e7 53f8a47b 4733fafa 5a8041da 055340ef dd861ef0 2727226c 0a125814 fa27ebe9 5621c5f8 559472b3 d136718b a52a4370 65845939 8822c50d 6e3811de 7cdc63e7 e913d515 109428e9 5e16c85c b5d9ee07 6aac6a5f 76fa7c36 e60fff6f 4562cd64 a7837ae3 0c406bb7 256a8bd0"
     }
   }
 }

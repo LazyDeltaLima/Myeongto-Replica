@@ -1,9 +1,10 @@
 // server/sim/snapshot.js — compact serialization for clients (DESIGN §8.2).
 //
 // b.snap  = { fieldId, t, units: [[id, x, y, hp, maxHp, sp, spMax, flags, anim]], dp, killed, total, resolved }
-//   (hp of a countdown summon — unit.countdown, content/tokens.js startCountdown — is maxHp × the share of its life left)
+//   (sp / spMax of a summon with a life bar — unit.countdown, content/tokens.js startCountdown — are the seconds of its life
+//   left / its whole life)
 // UnitInfo = { id, kind, side, ownerId, defId, name, tier, golden, spine, avatar, x, y, facing, dir, maxHp, motion?, boss?, uid?,
-//   form?, skillIndex?, moduleId?, items?, standInFor?, diy?, skin? }  (skin = the owning player's outfit skinId — a
+//   form?, skillIndex?, moduleId?, items?, standInFor?, diy?, skin?, lifeBar? }  (skin = the owning player's outfit skinId — a
 //   summon its owner operator's, which the client maps to the summon's own outfit through that skin's tokenSkinMap:
 //   display only, docs/rules/upstream.md 「오퍼레이터 스킨」; standInFor = the replaced operator's charId of a 补位
 //   stand-in; diy = a 自选 piece's pick { charId, skillIndex, uniEquipId } — defId is its slot, spine / avatar the operator's;
@@ -81,6 +82,9 @@ export function unitInfo(u) {
     // full potential, no 练度 — a stand-in, a prototype 自选 pick)
     potential: u.side === 'ally' && u.kind === 'op' && d.loadout?.potentialIsDefault === false ? d.loadout.potential : undefined,
     cultivate: u.side === 'ally' && u.kind === 'op' && Number.isInteger(u.cultivate) ? u.cultivate : undefined,
+    // a summon whose SP bar is its life (data `lifeBar`, content/tokens.js startCountdown): 'cast' — the official cast slider
+    // (SpShowBuff without `_isSkillCountDown`: 机动盾牌) — or 'sp' (render/units.js)
+    lifeBar: d.lifeBar === 'cast' || d.lifeBar === 'sp' ? d.lifeBar : undefined,
   };
 }
 
@@ -135,13 +139,14 @@ export function unitTuple(u, t) {
     }
   }
   if (u.lpAmmo) { sp = u.lpAmmo.left; spMax = u.lpAmmo.max; } // local patch: 圣堂剑士 bullets (content/local-patch.js)
-  // hp is rounded up (a living unit never shows 0) but never above the rounded max HP. A countdown summon (医疗探机, 海嗣 …:
-  // content/tokens.js startCountdown) shows the share of its life left instead — its bar runs down like a timer and it
-  // leaves when it is empty (community report of 2026-10-06; its HP itself never moves: 无敌, 禁疗)
-  const maxHp = Math.max(1, Math.round(u.s.maxHp));
+  // a summon's life bar (机动盾牌: content/tokens.js startCountdown) takes the SP bar, as the official HUD's SpShowBuff does
+  // (Character.get_hudPluginMask: a shown buff before the skill) — the seconds left of its whole life
   const cd = u.alive ? u.countdown : null;
-  const left = cd ? Math.max(0, Math.min(1, (cd.until - t) / Math.max(1e-9, cd.until - cd.from))) : 1;
-  const hp = u.alive ? Math.min(Math.max(1, Math.ceil(cd ? maxHp * left : u.hp)), maxHp) : 0;
+  if (cd) { spMax = r1(Math.max(0.1, cd.until - cd.from)); sp = Math.max(0, Math.min(spMax, cd.until - t)); }
+  // hp is rounded up (a living unit never shows 0) but never above the rounded max HP — the official HP bar is the HP
+  // (Unit.get_hpToShow = Entity.hp), never a summon's life
+  const maxHp = Math.max(1, Math.round(u.s.maxHp));
+  const hp = u.alive ? Math.min(Math.max(1, Math.ceil(u.hp)), maxHp) : 0;
   return [u.id, r2(u.x), r2(u.y), hp, maxHp, r1(sp), spMax, flagsOf(u), animOf(u, t)];
 }
 

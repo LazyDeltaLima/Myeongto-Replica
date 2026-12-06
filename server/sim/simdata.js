@@ -618,6 +618,8 @@ export function normalizeToken(id, t0, ownerChessId = null, variantOverride = nu
     // abnormal effects held from deployment (tokens.json `abnormal`, the summon's prefab): 'healFree' 禁疗, 'isolated' 孤立,
     // 'blockFree' 不可阻挡
     abnormal: Array.isArray(t0.abnormal) ? t0.abnormal.filter((/** @type {unknown} */ x) => typeof x === 'string') : [],
+    // its life on the SP bar ('sp' / 'cast' slider; tokens.json `lifeBar`, tools/build-data.mjs tokenLifeBar): content/tokens.js startCountdown
+    lifeBar: t0.lifeBar === 'sp' || t0.lifeBar === 'cast' ? t0.lifeBar : null,
     immune: immuneSet(t.immunities),
     trait: desc,
     traitBb: t.trait && typeof t.trait === 'object' ? { ...(t.trait.bb || {}) } : {},

@@ -19,7 +19,7 @@ const ABN = JSON.parse(readFileSync(new URL('../../tools/assets/local-token-abno
  * and the kit gives it for that time; `off`: the state is modelled off the field (nothing can reach it).
  */
 const INVINCIBLE = {
-  token_10017_skadi2_dedant: 'persist — content/tokens.js startCountdown (op-skadi2.js 远古血亲, or the token kit)',
+  token_10017_skadi2_dedant: 'persist — content/tokens.js holdInvincible (its token kit, under any owner kit)',
   token_10018_robrta_mach: 'persist — op-robrta.js robrta_mach_invincible',
   token_10027_ironmn_pile1: 'persist — op-ironmn.js ironmn:device (talent 1, every variant)',
   token_10027_ironmn_pile2: 'persist — op-ironmn.js ironmn:device (talent 1, every variant)',
