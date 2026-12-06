@@ -26,8 +26,8 @@ import { useMemo, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Modal, TierChip, Roman } from '../ui/components.js';
 import { Img, RichText, GIcon } from '../ui/gameComponents.js';
 import { natSizeVars } from '../ui/components.js';
-import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, chessAvatarUrl, itemIconUrl } from '../ui/assetUrls.js';
-import { skinArt, skinPic } from '../ui/skins.js';
+import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, itemIconUrl } from '../ui/assetUrls.js';
+import { skinArt, skinAvatarUrl } from '../ui/skins.js';
 import { fmtNum } from '../ui/gameLogic.js';
 import { abilityRows } from '../ui/abilityLines.js';
 import { data, useData, localAsset } from '../data.js';
@@ -37,7 +37,9 @@ import { openGuide, guidePages } from '../ui/guide.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { seasonFeature } from '../../../shared/seasons.js';
 
-/** @param {...any} p class names, arrays of them and falsy values (left out) */
+/** @import { DataJson } from '../data.js' */
+
+/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 const TAB_PREF = 'sweep.tab';
 const TABS = [
@@ -49,7 +51,7 @@ const TABS = [
 const EQUIP_TAB = { id: 'equip', name: N_('装备报告'), icon: () => html`<${Icon} name="shield" />` };
 const EQUIP_TIERS = [1, 2, 3, 4, 5, 6];
 /**
- * @typedef {{ item: any, golden: any | null }} EquipRow a row of the 装备报告 (equipReportGroups)
+ * @typedef {{ item: DataJson, golden: DataJson | null }} EquipRow a row of the 装备报告 (equipReportGroups): items.json records
  * @typedef {{ kind: 'boss' | 'type', id: string }} EnemySel the 敌方资料 tile on the left
  * @typedef {{ title: string | null, keys: string[] | null, key: string | null }} CodexOpen what the enemy codex opens on
  */
@@ -61,13 +63,13 @@ export const reportTabs = (season) => (seasonFeature(season, 'equipReport') ? [.
  * The 装备报告's rows: the base (non-golden) EQUIP of items.json, tiers 1–6 in order, `shopSortId` within a tier (then
  * id); shop-excluded pieces stay. `golden` is the `goldenId` record when it exists and is not the item itself (no
  * 进阶效果 block without it).
- * @param {Record<string, any> | any[] | null | undefined} items
- * @returns {{ tier: number, items: { item: any, golden: any | null }[] }[]}
+ * @param {Record<string, DataJson> | DataJson[] | null | undefined} items
+ * @returns {{ tier: number, items: EquipRow[] }[]}
  */
 export function equipReportGroups(items) {
   const list = (Array.isArray(items) ? items : items && typeof items === 'object' ? Object.values(items) : []).filter((it) => it && typeof it === 'object');
   const byId = new Map(list.filter((it) => typeof it.id === 'string').map((it) => [it.id, it]));
-  /** @param {any} it */
+  /** @param {DataJson} it */
   const sortId = (it) => (Number.isFinite(it.shopSortId) ? it.shopSortId : 1e9);
   const base = list.filter((it) => it.itemType === 'EQUIP' && it.isGolden !== true && typeof it.id === 'string' && EQUIP_TIERS.includes(it.tier))
     .sort((a, b) => a.tier - b.tier || sortId(a) - sortId(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -98,7 +100,7 @@ const DMG = { phys: N_('物理'), arts: N_('法术'), heal: N_('治疗') };
  * client): a grade's band holds `min <= value < max`, a negative max is open-ended, so a value on an edge takes the band
  * that starts there. '—' when the enemy has no such value (no attack, no movement) or the value is in no band.
  * @param {string} key enemies.json stat (maxHp, atk, def, res, moveSpeed, interval, elementRes, elementDmgRes)
- * @param {number|null|undefined} v @param {any[]} [levels] handbookLevels (default: the loaded factions.json)
+ * @param {number|null|undefined} v @param {DataJson[]} [levels] handbookLevels (default: the loaded factions.json)
  * @returns {string}
  */
 export function enemyGrade(key, v, levels = data.get('factions')?.handbookLevels) {
@@ -116,7 +118,7 @@ export function enemyGrade(key, v, levels = data.get('factions')?.handbookLevels
 /**
  * The codex's enemies: every enemy but the summon-only ones, one per 图鉴 number (a hidden boss variant shares its
  * number), by id.
- * @param {any[]} list enemies.json records
+ * @param {DataJson[]} list enemies.json records
  */
 export function codexEnemies(list) {
   const seen = new Set();
@@ -133,7 +135,7 @@ export function codexEnemies(list) {
   return out;
 }
 
-/** Unique enemy keys of a boss: the leader, then its escorts (every template). @param {any} boss bosses.json record */
+/** Unique enemy keys of a boss: the leader, then its escorts (every template). @param {DataJson} boss bosses.json record */
 export function bossEnemyKeys(boss) {
   const keys = [boss?.enemyKey];
   for (const list of Object.values(boss?.escortsByTemplate || {})) for (const e of Array.isArray(list) ? list : []) keys.push(e?.key);
@@ -144,7 +146,7 @@ export function bossEnemyKeys(boss) {
 
 /**
  * The big square at the top of the left panel (bracket corners, a ring behind a glyph or the art).
- * @param {{ src?: string | null, glyph?: boolean, art?: boolean, item?: boolean, name: string, sub?: any, fallback?: any, mark?: any, badge?: any }} props
+ * @param {{ src?: string | null, glyph?: boolean, art?: boolean, item?: boolean, name: string, sub?: unknown, fallback?: unknown, mark?: unknown, badge?: unknown }} props
  */
 function Hero({ src, glyph = false, art = false, item = false, name, sub = null, fallback, mark = null, badge = null }) {
   return html`<div class="sw-hero">
@@ -163,7 +165,7 @@ function Hero({ src, glyph = false, art = false, item = false, name, sub = null,
  * under a dark glyph in a 72 box (`img_icon_bond` #051b17); the left panel (`hero`) the grey disc
  * `img_left_bond_icon_bkg` (200 × 184) under a white glyph in a 150 box. The glyph is sized from its 128-unit sprite
  * rect (natSizeVars). Without the art, a light circle.
- * @param {{ bond: any, m: any, hero?: boolean }} props
+ * @param {{ bond: DataJson, m: DataJson, hero?: boolean }} props
  */
 function BondMark({ bond, m, hero = false }) {
   const bg = localAsset('ui/handbook', hero ? 'img_left_bond_icon_bkg' : 'img_bond_item_bkg');
@@ -174,7 +176,7 @@ function BondMark({ bond, m, hero = false }) {
 
 /**
  * One tile of the right grid.
- * @param {{ on: boolean, onClick: () => void, title: string, kind: string, children?: any, badge?: any }} props
+ * @param {{ on: boolean, onClick: () => void, title: string, kind: string, children?: unknown, badge?: unknown }} props
  */
 function Tile({ on, onClick, title, kind, children, badge = null }) {
   return html`<button type="button" class=${cx('sw-tile', `sw-tile--${kind}`, on && 'is-on')} onClick=${onClick} title=${title} aria-pressed=${on ? 'true' : 'false'}>
@@ -184,7 +186,7 @@ function Tile({ on, onClick, title, kind, children, badge = null }) {
 
 /**
  * A section of the right grid: a glyph above `[ name ]`, then its tiles.
- * @param {{ name: string, glyph: any, children?: any, count?: number | null }} props
+ * @param {{ name: string, glyph: unknown, children?: unknown, count?: number | null }} props
  */
 function Section({ name, glyph, children, count = null }) {
   return html`<section class="sw-sec">
@@ -198,7 +200,7 @@ function Section({ name, glyph, children, count = null }) {
 
 /**
  * A small enemy thumbnail with its 图鉴 number in the corner.
- * @param {{ e: any, m: any, on?: boolean, onClick?: (() => void) | null, size?: string }} props
+ * @param {{ e: DataJson, m: DataJson, on?: boolean, onClick?: (() => void) | null, size?: string }} props
  */
 function EnemyThumb({ e, m, on = false, onClick = null, size = 'sm' }) {
   const Tag = onClick ? 'button' : 'span';
@@ -211,13 +213,13 @@ function EnemyThumb({ e, m, on = false, onClick = null, size = 'sm' }) {
 
 // ---- 盟约报告 ----------------------------------------------------------------------------------------------------------
 
-/** @param {{ bond: any, m: any, notOwned: string[] }} props */
+/** @param {{ bond: DataJson, m: DataJson, notOwned: string[] }} props */
 function BondPanel({ bond, m, notOwned }) {
   const off = new Set(Array.isArray(notOwned) ? notOwned : []);
   const ids = Array.isArray(bond.visibleMembers) && bond.visibleMembers.length ? bond.visibleMembers : (bond.members || []);
   const members = ids.map((/** @type {string} */ id) => data.lookup('chess', id)).filter(Boolean)
-    .sort((/** @type {any} */ a, /** @type {any} */ b) => (b.tier - a.tier) || ((a.shopSortId ?? 0) - (b.shopSortId ?? 0)));
-  const anyOff = members.some((/** @type {any} */ c) => off.has(c.chessId));
+    .sort((/** @type {DataJson} */ a, /** @type {DataJson} */ b) => (b.tier - a.tier) || ((a.shopSortId ?? 0) - (b.shopSortId ?? 0)));
+  const anyOff = members.some((/** @type {DataJson} */ c) => off.has(c.chessId));
   const sk = skinArt(); // the members in this browser's chosen skin (docs/rules/ui.md 「스킨 고르기」)
   const steps = Array.isArray(bond.thresholds) ? bond.thresholds.filter((/** @type {number} */ n) => Number.isFinite(n)) : [];
   return html`<div class="sw-detail">
@@ -233,9 +235,9 @@ function BondPanel({ bond, m, notOwned }) {
         <span class="sw-box__k"><${Icon} name="user" />${t('对应干员')}<small class="num">${members.length}</small></span>
         ${anyOff ? html`<span class="sw-box__note"><span class="sw-box__swap" aria-hidden="true">⇄</span>${t('未持有的干员由替补干员上场')}</span>` : null}
       </div>
-      <div class="sw-ops">${members.map((/** @type {any} */ c) => html`<span key=${c.chessId} class=${cx('sw-op', `sw-op--t${c.tier}`, off.has(c.chessId) && 'is-standin')}
+      <div class="sw-ops">${members.map((/** @type {DataJson} */ c) => html`<span key=${c.chessId} class=${cx('sw-op', `sw-op--t${c.tier}`, off.has(c.chessId) && 'is-standin')}
           title=${c.name}>
-        <${Img} src=${skinPic(c, 'avatar', sk, { own: true }) || chessAvatarUrl(m, c)} fallback=${html`<span class="sw-op__txt">${[...(c.name || '?')][0]}</span>`} />
+        <${Img} src=${skinAvatarUrl(m, c, { own: true }, sk)} fallback=${html`<span class="sw-op__txt">${[...(c.name || '?')][0]}</span>`} />
         <span class="sw-op__tier"><${Roman} n=${c.tier} /></span>
         ${off.has(c.chessId) ? html`<span class="sw-op__sub">${t('替补')}</span>` : null}
       </span>`)}</div>
@@ -243,7 +245,7 @@ function BondPanel({ bond, m, notOwned }) {
   </div>`;
 }
 
-/** @param {{ m: any, sel: string | undefined, onSel: (id: string) => void }} props */
+/** @param {{ m: DataJson, sel: string | undefined, onSel: (id: string) => void }} props */
 function BondsTab({ m, sel, onSel }) {
   const all = (data.list('bonds') || []).filter((b) => b && b.bondId).sort((a, b) => (a.identifier ?? 99) - (b.identifier ?? 99));
   const sections = [
@@ -260,7 +262,7 @@ function BondsTab({ m, sel, onSel }) {
 
 // ---- 策略报告 ----------------------------------------------------------------------------------------------------------
 
-/** @param {{ band: any, m: any }} props */
+/** @param {{ band: DataJson, m: DataJson }} props */
 function BandPanel({ band, m }) {
   const modes = (Array.isArray(band.modeTypeList) ? band.modeTypeList : []).filter((/** @type {string} */ k) => MODE_NAME[k]);
   const bonds = (Array.isArray(band.bondIds) ? band.bondIds : []).map((/** @type {string} */ id) => data.lookup('bonds', id)).filter(Boolean);
@@ -274,13 +276,13 @@ function BandPanel({ band, m }) {
     <div class="sw-text">
       ${band.effectName ? html`<h4 class="sw-text__h">${band.effectName}</h4>` : null}
       <${RichText} as="p" text=${band.descRaw || band.desc || ''} />
-      ${bonds.length ? html`<p class="sw-text__bonds">${t('相关盟约')}${bonds.map((/** @type {any} */ b) => html`<span key=${b.bondId} class="sw-chip">
+      ${bonds.length ? html`<p class="sw-text__bonds">${t('相关盟约')}${bonds.map((/** @type {DataJson} */ b) => html`<span key=${b.bondId} class="sw-chip">
         <${Img} src=${bondIconUrl(m, b.bondId)} />${b.name}</span>`)}</p>` : null}
     </div>
   </div>`;
 }
 
-/** @param {{ m: any, sel: string | undefined, onSel: (id: string) => void }} props */
+/** @param {{ m: DataJson, sel: string | undefined, onSel: (id: string) => void }} props */
 function BandsTab({ m, sel, onSel }) {
   const all = (data.list('bands') || []).filter((b) => b && b.bandId).sort((a, b) => (a.sortId ?? 99) - (b.sortId ?? 99));
   return html`<${Section} name=${t('策略')} glyph=${html`<${Icon} name="rook" />`} count=${all.length}>
@@ -294,7 +296,7 @@ function BandsTab({ m, sel, onSel }) {
 
 // ---- 装备报告 (规程) ---------------------------------------------------------------------------------------------------
 
-/** @param {{ row: EquipRow, m: any }} props */
+/** @param {{ row: EquipRow, m: DataJson }} props */
 function EquipPanel({ row, m }) {
   const { item, golden } = row;
   const flavor = typeof item.flavor === 'string' ? item.flavor.trim() : '';
@@ -312,7 +314,7 @@ function EquipPanel({ row, m }) {
   </div>`;
 }
 
-/** @param {{ m: any, groups: ReturnType<typeof equipReportGroups>, sel: string | undefined, onSel: (id: string) => void }} props */
+/** @param {{ m: DataJson, groups: ReturnType<typeof equipReportGroups>, sel: string | undefined, onSel: (id: string) => void }} props */
 function EquipTab({ m, groups, sel, onSel }) {
   return groups.map((g) => html`<${Section} key=${g.tier} name=${t('{tier}阶', { tier: g.tier })} count=${g.items.length}
       glyph=${html`<${TierChip} tier=${g.tier} size="sm" />`}>
@@ -327,10 +329,10 @@ function EquipTab({ m, groups, sel, onSel }) {
 /** The enemies tab's entries: { kind: 'boss'|'type', id }. */
 const bossList = () => (data.list('bosses') || []).filter((b) => b && b.bossId && !b.hidden).sort((a, b) => (a.sortId ?? 99) - (b.sortId ?? 99));
 const typeList = () => Object.values(data.get('factions')?.types || {}).filter((f) => f && f.type).sort((a, b) => (a.sortId ?? 99) - (b.sortId ?? 99));
-/** @param {any} f */
+/** @param {DataJson} f factions.json types record */
 const typeKeys = (f) => [...new Set([...(Array.isArray(f?.pool) ? f.pool : []), ...(Array.isArray(f?.entries) ? f.entries : [])])];
 
-/** @param {{ sel: EnemySel, m: any, onCodex: (open: CodexOpen) => void }} props */
+/** @param {{ sel: EnemySel, m: DataJson, onCodex: (open: CodexOpen) => void }} props */
 function EnemyPanel({ sel, m, onCodex }) {
   if (sel.kind === 'boss') {
     const boss = data.lookup('bosses', sel.id);
@@ -373,7 +375,7 @@ function EnemyPanel({ sel, m, onCodex }) {
   </div>`;
 }
 
-/** @param {{ m: any, sel: Partial<EnemySel>, onSel: (sel: EnemySel) => void, onCodex: (open: CodexOpen) => void }} props */
+/** @param {{ m: DataJson, sel: Partial<EnemySel>, onSel: (sel: EnemySel) => void, onCodex: (open: CodexOpen) => void }} props */
 function EnemiesTab({ m, sel, onSel, onCodex }) {
   const bosses = bossList();
   const types = typeList();
@@ -405,7 +407,7 @@ const STAT_ROWS = [
   ['res', N_('法术抗性'), 'bolt'], ['elementDmgRes', N_('损伤抵抗'), 'warn'],
 ];
 
-/** @param {any} e @param {string} key */
+/** @param {DataJson} e enemies.json record @param {string} key */
 function statValue(e, key) {
   const s = e?.stats || {};
   if (key === 'interval' || key === 'atk') {
@@ -424,7 +426,7 @@ function statText(key, v) {
   return fmtNum(v);
 }
 
-/** @param {{ e: any, m: any }} props */
+/** @param {{ e: DataJson, m: DataJson }} props */
 function CodexDetail({ e, m }) {
   const s = e.stats || {};
   const factions = data.get('factions')?.types || {};
@@ -468,7 +470,7 @@ const RANK_TABS = [['all', N_('全部')], ['NORMAL', N_('普通')], ['ELITE', N_
 
 /**
  * The enemy codex over the report: a list at the left, the detail at the right.
- * @param {{ open: CodexOpen, m: any, onClose: () => void }} props
+ * @param {{ open: CodexOpen, m: DataJson, onClose: () => void }} props
  */
 function EnemyCodex({ open, m, onClose }) {
   const [rank, setRank] = useState('all');
@@ -476,7 +478,7 @@ function EnemyCodex({ open, m, onClose }) {
   const [scope, setScope] = useState(/** @type {string[] | null} */ (open.keys));
   const [sel, setSel] = useState(open.key);
   const all = useMemo(() => codexEnemies(data.list('enemies') || []), [data.get('enemies')]);
-  const pool = /** @type {any[]} */ (scope ? scope.map((k) => data.lookup('enemies', k)).filter(Boolean) : all);
+  const pool = /** @type {DataJson[]} */ (scope ? scope.map((k) => data.lookup('enemies', k)).filter(Boolean) : all);
   const needle = q.trim().toLowerCase();
   const list = pool.filter((e) => (rank === 'all' || e.rank === rank)
     && (!needle || String(e.name || '').toLowerCase().includes(needle) || String(e.handbookIndex || '').toLowerCase().includes(needle)));

@@ -122,7 +122,7 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   탭 5개 가로 — 오퍼레이터(등급 칩 공식 `chessLevelSprite/chess_level_icon_N`, 일반/정예, 종류 전체·선발 + 핵심/부가 맹약 버튼
   — 위 단추(`.cxp__seg`) 모양의 네모 안에 공식 문양 `icon_<맹약>`(mask, 고르면 민트 바탕에 어두운 문양) + 이름, 한 줄 8칸 격자라 첫 버튼이 위 등급·종류 단추와 같은
   선에서 시작, 5자 이름(라이타니엔)은 한 단계 작게, 휴대폰은 묶음마다 한 줄을 옆으로 넘김(끝 칸이 반쯤 보임; 관리자 결정 2026-11-22 시안 C2 — 그 전엔 이름 없는
-  `bondBoardIcon/1_0`·`1_1` 원판 칩), 검색, 칸은 `equipReplace/avatart_bg`·`avatart_frame` 위 초상;
+  `bondBoardIcon/1_0`·`1_1` 원판 칩), 검색, 칸은 장비 교체 창과 같은 판(`ui/equipReplace.js swapAvatarArt`: 로컬 `equip_replace_avatart_bg`·`_frame`, 없으면 웹 목록의 같은 그림) 위 초상, 등급은 공용 `TierChip`;
   선발은 작은 창: 단계·일반/정예·스킬·모듈, 누른 칸 바로 아래(아래가 모자라면 위)에 뜨고 이름은 페이지의 번역된 `backups`에서) ·
   장비(희귀도 원판 `itemRarity/rN`, 일반/강화 — 강화는 합성되는 장비만: `upgradeNum` 100인 변형 구조체·호출 모듈 등은 맹약 표에 같은 글의
   강화 레코드가 있어도 없는 것으로, `shared/local.js strengthenedItemId`, 서버 `con.addItem`도 같음) ·
@@ -3126,7 +3126,7 @@ upstream v0.4.0 대조에서 받은 화면 수정(`docs/rules/upstream.md` 「�
   오퍼레이터 설정·선발 편성·선발 선택의 목록과 머리 그림, 전략 고르기의 선발 미리보기, 그리고(관리자 요청 2026-11-17 「스킨 설정을 하면 아이콘이나 초상화가
   보이는 모든 곳이 스킨」) 브리핑·판 정보의 금지 오퍼레이터(`ui/matchInfo.js ChessIcon`), 업적 통계의 오퍼레이터 초상·맹약 오퍼레이터, S.W.E.E.P. 보고서의 맹약
   오퍼레이터, 콘솔의 오퍼레이터 목록·선발 창, 명함 오퍼레이터 고르기 목록, 오퍼레이터 보유 목록(오퍼레이터와 대체 오퍼레이터 모두 — 각자 고른 스킨).
-  기물이 있으면 그 기물이 입은 스킨(`pieceView.skin`), 없으면 이 브라우저의 선택(`ui/skins.js skinPic`·`skinPicture` — 업적 기록에는 입은 스킨이 남지 않으므로
+  기물이 있으면 그 기물이 입은 스킨(`pieceView.skin`), 없으면 이 브라우저의 선택(`ui/skins.js skinPic`·`skinPicture`; 아바타는 화면마다 `skinAvatarUrl` 하나로 — 스킨, 없으면 기본 아바타 — 업적 기록에는 입은 스킨이 남지 않으므로
   지난 판의 오퍼레이터도 지금 선택). 그림은 스킨 데이터의 `art.json`(공개 그림 저장소에서 받은 것, 위 「목록」 — 오퍼레이터 스킨 모두 있음, 추출 불필요)이고,
   스킨 데이터를 다 받았고('done') 그 그림이 캐시에 있을 때만 — 안 받았거나 받는 중이면 기본 그림(관리자 결정 2026-11-17). 전략 고르기 순서 줄의 좌석 초상은 대기실
   좌석 카드와 같은 스킨(`seatCardSkin`)을 같은 'done' 조건으로. 그대로 기본 그림인 곳은 고르기 칸의 「기본」 타일뿐이다(기본 모습을 고르는 칸, 관리자 결정
@@ -3137,8 +3137,8 @@ upstream v0.4.0 대조에서 받은 화면 수정(`docs/rules/upstream.md` 「�
   (전투 중에 바꾼 스킨은 필드의 유닛은 그대로, 아이콘은 새 선택), 보스 대미지 순위의 내 줄은 이 브라우저 선택. 스킨 데이터를 안 받았으면 모두 기본 그림.
   잎 컴포넌트는 훅 없이 `skinArt()`로 지금 값을 읽고, 앱 뿌리(`main.js App`의 `useSkinArt`)가 선택·목록·받기 상태가 바뀔 때 트리 전체를 다시 그리고 목록을
   받는다(스킨 데이터를 다 받기 전에는 목록도 받지 않음). WebGL 없는 대체 필드는 다음 그리기에서 바뀐다.
-  재발 방지: `test/ui/skin-picker.test.js` 「every operator picture goes through the skin」(`chessAvatarUrl`·`chessPortraitUrl`을 부르는 줄은 같은 줄에
-  `skinPic`이 있거나 파일이 이유와 함께 예외 목록에 있어야 함 — 상점 카드를 되돌려 실패를 봄; 2026-11-17부터 예외는 부르는 쪽이 기본으로 돌아가는 자리와
+  재발 방지: `test/ui/skin-picker.test.js` 「every operator picture goes through the skin」(`chessAvatarUrl`·`chessPortraitUrl`·`skinAvatarUrl`을 부르는 줄은 같은 줄에
+  `skinPic`·`skinAvatarUrl`이 있거나 파일이 이유와 함께 예외 목록에 있어야 함 — 상점 카드를 되돌려 실패를 봄; 2026-11-17부터 예외는 부르는 쪽이 기본으로 돌아가는 자리와
   「기본」 타일뿐, S.W.E.E.P. 줄을 되돌려 실패를 봄)·「skinPicture」·「wornSkin / skinPic」·「another player's operator
   icon」·「the leader ranking, the result's lineups and a teammate's bond popup」(`UnitThumb`의 `of: skinsOf`를 빼서 실패를 봄).
 - 오퍼레이터 설정의 「기본값으로」·「모두 기본값으로」(관리자 요청 2026-11-17): 스킨 선택도 오퍼레이터의 설정이다 — 스킨을 고른 오퍼레이터는 스킬·모듈·잠재능력·

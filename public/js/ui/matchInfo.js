@@ -36,20 +36,24 @@ import { useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, MicroLabel, Tooltip, Modal, TierChip, natSizeVars } from './components.js';
 import { Img } from './gameComponents.js';
 import { bannedPerBond, disabledBondSets, briefingBondTip, diyBannedPieces } from './gameLogic.js';
-import { bondIconUrl, chessAvatarUrl } from './assetUrls.js';
-import { skinArt, skinPic } from './skins.js';
+import { bondIconUrl } from './assetUrls.js';
+import { skinAvatarUrl } from './skins.js';
 import { data, localAsset } from '../data.js';
 import { t, dn } from '../../../shared/i18n.js';
 import { customSummary, CustomRulesInfo } from './customSummary.js';
 import { officialBans } from '../../../shared/ruleset.js';
+
+/** @typedef {import('../data.js').DataJson} DataJson */
+/** @import { Pub, Bag } from './gameLogic/shared.js' */
+/** @typedef {{ core?: number, addon?: number }} BondBans the difficulty's official bond ban counts (shared/ruleset.js officialBans) */
 
 /** @param {...unknown} p */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * @typedef {{ sets: { drawn: Set<string>, off: Set<string> }, stateOf: (bondId: string) => 'off'|'drawn'|null,
- *   bonds: any[], core: any[], addon: any[], banned: string[], perBond: Map<string, number>,
- *   bannedGroups: Array<{ bond: any, chess: string[] }>,
+ *   bonds: DataJson[], core: DataJson[], addon: DataJson[], banned: string[], perBond: Map<string, number>,
+ *   bannedGroups: Array<{ bond: DataJson, chess: string[] }>,
  *   diyBanned: Array<{ slotId: string, charId: string, name: string }>,
  *   custom: Array<{ key: string, tab: string, text: string }> | null,
  *   groups: { groups: string[][], picked: number } | null, addonIncomplete: boolean, bannedAll: string[] }} MatchInfoModel
@@ -57,8 +61,9 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * Everything the match-info blocks show.
- * @param {any} pub m.public (drawnDisabledBonds / disabledBonds, bannedChess)
- * @param {{ bonds?: any[], chess?: (id: string) => any, mode?: any, priv?: any, diyData?: any, bans?: any }} [src]
+ * @param {Pub | null | undefined} pub m.public (drawnDisabledBonds / disabledBonds, bannedChess)
+ * @param {{ bonds?: DataJson[], chess?: (id: string) => DataJson, mode?: DataJson, priv?: Bag | null,
+ *   diyData?: { chess?: DataJson, backups?: DataJson } | null, bans?: BondBans | null }} [src]
  *   bonds: bonds.json records (data.list('bonds')); chess: the chess lookup; mode: config.json modes[pub.modeId]; priv: the
  *   viewer's m.private (its 自选 pieces out of the shop, diyBanned) with diyData (`{ chess, backups }`: data.get('chess') /
  *   data.get('backups')) to name them; bans: the difficulty's official bond ban counts (shared/ruleset.js officialBans,
@@ -108,7 +113,7 @@ export function matchInfoModel(pub, { bonds = [], chess = () => null, mode = nul
 
 /**
  * The custom rules lines of a match (m.public.ruleset.custom), or null when it is not a 自定义 match.
- * @param {any} pub @param {any[]} bonds @param {any} mode @param {any} bans
+ * @param {Pub | null | undefined} pub @param {DataJson[]} bonds @param {DataJson} mode @param {BondBans | null | undefined} bans
  */
 function customLines(pub, bonds, mode, bans) {
   const rs = pub?.ruleset;
@@ -117,8 +122,8 @@ function customLines(pub, bonds, mode, bans) {
   const name = (/** @type {string} */ kind, /** @type {string} */ id) => (kind === 'bond' ? bondNames.get(id) : kind === 'type' ? data.lendable('types', id)?.name
     : kind === 'stage' ? data.lendable('stages', id)?.name : data.lookup('bosses', id)?.name) || id;
   return customSummary(rs.custom, {
-    solo: String(pub.modeId || '').includes('single'),
-    bans: bans !== undefined ? bans : officialBans(data.get('config'), pub.difficulty, pub.size),
+    solo: String(/** @type {Pub} */ (pub).modeId || '').includes('single'),
+    bans: bans !== undefined ? bans : officialBans(data.get('config'), /** @type {Pub} */ (pub).difficulty, /** @type {Pub} */ (pub).size),
     rounds: Number.isInteger(mode?.lastRound) ? mode.lastRound : null,
     name,
     hidden: (/** @type {string} */ id) => !!data.lookup('bosses', id)?.hidden,
@@ -147,7 +152,7 @@ const outerArt = (/** @type {string} */ name) => localAsset('ui/outer', name);
  * sprite names (official CN screens 2026-11-18, the maintainer checked a 盟约 screen too: maintainer decision 2026-11-18).
  * img_group_title is drawn sliced as the client's (borders L41 / R492: its RHODES ISLAND logo once, at the right end);
  * `bar` names another bar sprite (规程 solo's 核心盟约 takes img_group_title, as its official screen).
- * @param {{ kind: 'perm'|'temp'|'chess'|'enemy', title: string, micro: string, extra?: any, bar?: string|null }} props
+ * @param {{ kind: 'perm'|'temp'|'chess'|'enemy', title: string, micro: string, extra?: unknown, bar?: string|null }} props
  */
 export function InfoTitle({ kind, title, micro, extra = null, bar: barName = null }) {
   const name = barName || (kind === 'perm' ? 'img_group_title_perm_bond' : 'img_group_title');
@@ -161,7 +166,7 @@ export function InfoTitle({ kind, title, micro, extra = null, bar: barName = nul
 /**
  * One bond as the stage-info view draws it (bond_item, or the bond panel of a banned group): the mint disc with a dark
  * glyph, or — greyed — the grey disc, a grey glyph and the banned mark; the name under it.
- * @param {{ bond: any, off: boolean, small?: boolean }} props
+ * @param {{ bond: DataJson, off: boolean, small?: boolean }} props
  */
 export function InfoBond({ bond, off, small = false }) {
   const bg = outerArt(off ? 'img_bond_banned_bkg' : 'img_bond_bkg');
@@ -182,7 +187,7 @@ export function InfoBond({ bond, off, small = false }) {
  * One row of bonds (核心盟约 / 附加盟约, MatchInfoModel core / addon — the mode's switched-off bonds are not in them): a
  * greyed item (the banned mark) for a bond in the drawn set D; the tooltip says how many of its operators cannot appear
  * (briefingBondTip). `extra`: after the title (the 附加盟约 tip, IncompleteTip).
- * @param {{ title: string, micro: string, bonds: any[], model: MatchInfoModel, kind?: 'perm'|'temp', extra?: any }} props
+ * @param {{ title: string, micro: string, bonds: DataJson[], model: MatchInfoModel, kind?: 'perm'|'temp', extra?: unknown }} props
  */
 export function MatchBondRow({ title, micro, bonds, model, kind = 'temp', extra = null }) {
   return html`<div class="brief-bonds">
@@ -273,7 +278,7 @@ export function groupRows(list) {
  * (g.bondGroup); a bond icon opens no detail anywhere (maintainer decision 2026-11-18); `hint`: the text_tips line over
  * the panels (the briefing's).
  * Hookless; sized in --u (one prefab unit), set by the caller's CSS.
- * @param {{ model: MatchInfoModel, onPick?: ((i: number) => void)|null, hint?: any }} props
+ * @param {{ model: MatchInfoModel, onPick?: ((i: number) => void)|null, hint?: unknown }} props
  */
 export function BondGroups({ model, onPick = null, hint = null }) {
   const g = model?.groups;
@@ -376,7 +381,7 @@ export function MatchLegend(_props) {
  */
 export function ChessIcon({ id = null, src = null, name = '', tier = null, banned = false, title = null, class: cls = null }) {
   const c = id ? data.lookup('chess', id) : null;
-  const url = src || (c ? skinPic(c, 'avatar', skinArt(), { own: true }) || chessAvatarUrl(data.get('assets'), c) : null);
+  const url = src || (c ? skinAvatarUrl(data.get('assets'), c, { own: true }) : null);
   const label = name || c?.name || '';
   const n = tier ?? c?.tier ?? null;
   const corner = banned ? outerArt('img_chess_banned') : null;
@@ -455,7 +460,7 @@ export function MatchInfo({ model, onChess = null }) {
  * The read-only match-info dialog (the strategy draft's 盟约信息, 确定自选编队's 本局信息): MatchInfo in a Modal that 关闭, a
  * tap outside or Esc closes. `title` follows the caller's button (default 本局信息). `status` (the caller's line, e.g. the
  * draft's turn and countdown) sits left of 关闭.
- * @param {{ open: boolean, onClose: Function, model: MatchInfoModel|null, title?: string | null, hideTitle?: boolean, status?: any }} props
+ * @param {{ open: boolean, onClose: Function, model: MatchInfoModel|null, title?: string | null, hideTitle?: boolean, status?: unknown }} props
  */
 export function MatchInfoDialog({ open, onClose, model, title = null, hideTitle = false, status = null }) {
   return html`<${Modal} open=${open && !!model} onClose=${onClose} title=${title ?? t('本局信息')} hideTitle=${hideTitle} micro="MATCH INFO // BONDS & BANNED OPERATORS" class="minfo-dlg"

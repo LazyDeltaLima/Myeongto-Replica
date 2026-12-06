@@ -177,7 +177,7 @@ test('roman numerals that always show as text go through Roman (Krona One), fall
     'public/js/screens/loadout.js': ['<span class="lo-bbar__roman num"><${Roman} n=${tier} /></span>', '<span class="num"><${Roman} n=${tier} /></span></button>'],
     'public/js/screens/sweep.js': ['<span class="sw-op__tier"><${Roman} n=${c.tier} /></span>'],
     'public/js/ui/customRules.js': ["${row(t('阶级'), tiers.map((k) => html`<${Roman} n=${k} />`))}"],
-    'public/js/ui/consolePanel.js': [': html`<${Roman} n=${n} />`}</b>', '<b class="cxp__tier"><${Roman} n=${tier} /></b>', '[n, html`<${Roman} n=${n} />`]'],
+    'public/js/ui/consolePanel.js': [': html`<${Roman} n=${n} />`}</b>', '[n, html`<${Roman} n=${n} />`]'],
   };
   for (const [f, list] of Object.entries(uses)) for (const u of list) assert.ok(read(f).includes(u), `${f}: ${u} — roman text in Krona One (docs/rules/ui.md 「HUD 숫자 글꼴」 2026-11-19)`);
 });

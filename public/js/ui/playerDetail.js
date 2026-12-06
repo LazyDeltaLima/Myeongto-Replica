@@ -17,10 +17,10 @@
 import { html, BondDisc, doctorNo } from './components.js';
 import { Img } from './gameComponents.js';
 import { sortBonds } from './gameLogic.js';
-import { bondIconUrl, bandIconUrl, chessAvatarUrl } from './assetUrls.js';
+import { bondIconUrl, bandIconUrl } from './assetUrls.js';
 import { bondBoardOf } from './hudArt.js';
 import { H_SCROLL } from './bondStrip.js';
-import { skinArt, skinPic, playerSkins } from './skins.js';
+import { skinArt, playerSkins, skinAvatarUrl } from './skins.js';
 import { settingsStore } from './settings.js';
 import { data, localAsset } from '../data.js';
 import { t } from '../../../shared/i18n.js';
@@ -113,7 +113,7 @@ function Operators({ lineup, own, skins }) {
     ${lineup.map((u, i) => {
       const rec = { charId: u.char, assets: { avatar: u.avatar || u.char } };
       const name = charName(u.char);
-      const src = skinPic(rec, 'avatar', sk, { own, of: skins }) || chessAvatarUrl(m, rec);
+      const src = skinAvatarUrl(m, rec, { own, of: skins }, sk);
       const tier = Math.max(1, Math.min(6, u.tier | 0));
       // the field's equipment bar (render/hud-bars.js EquipBar): equip_bg with a white pill per item, a golden item's
       // gold pill; none without items or past two slots (the field shows none there either)

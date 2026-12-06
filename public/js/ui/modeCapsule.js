@@ -8,13 +8,13 @@
 
 import { DIFFICULTY_NAMES } from '../../../shared/constants.js';
 import { html, DifficultyIcon, Icon } from './components.js';
-import { uiUrl, chessAvatarUrl } from './assetUrls.js';
+import { uiUrl } from './assetUrls.js';
 import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { presetName } from './ruleset.js';
 import { SeasonSeg } from './season.js';
 import { useCardOperators } from './seatCards.js';
-import { skinArt, skinPic } from './skins.js';
+import { skinArt, skinAvatarUrl } from './skins.js';
 import { settingsStore } from './settings.js';
 import { useStore } from '../store.js';
 
@@ -102,7 +102,7 @@ export function RoomSeats({ seats, size }) {
       if (s?.kind === 'bot') return html`<i key=${i} class="pubroom__seat is-bot" title=${t('AI 队友')}><${Icon} name="robot" /></i>`;
       if (s?.kind !== 'human') return html`<i key=${i} class="pubroom__seat is-empty"><${Icon} name="plus" /></i>`;
       const rec = s.card && cards.byChar ? cards.byChar.get(s.card) : null;
-      const src = rec ? skinPic(rec, 'avatar', sk, { skin: others ? s.skin : null }) || chessAvatarUrl(m, rec) : null;
+      const src = rec ? skinAvatarUrl(m, rec, { skin: others ? s.skin : null }, sk) : null;
       return html`<i key=${i} class=${`pubroom__seat is-human${s.host ? ' is-host' : ''}`}>
         ${src ? html`<img src=${src} alt="" draggable=${false} />` : html`<${Icon} name="user" />`}
         ${s.host ? html`<b class="pubroom__crown" title=${t('创建者')}><${Icon} name="crown" /></b>` : null}

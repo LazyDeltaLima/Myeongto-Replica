@@ -7,11 +7,11 @@ import { data, useData, localAsset } from '../data.js';
 import { parseRichText, rtClassName } from './richText.js';
 import { FactionGlyph, FactionIcon, useSeatFaction } from './faction.js';
 import { t as tr } from '../../../shared/i18n.js';
-import { skinArt, skinPic } from './skins.js';
+import { skinArt, skinAvatarUrl } from './skins.js';
 import { diyRecordFor } from './gameLogic/diy.js';
 import { cardStandIn, standInForText } from './gameLogic/standIn.js';
 import {
-  uiUrl, chessAvatarUrl, itemIconUrl, tokenAvatarUrl, enemyIconUrl, bondIconUrl, bandIconUrl,
+  uiUrl, itemIconUrl, tokenAvatarUrl, enemyIconUrl, bondIconUrl, bandIconUrl,
 } from './assetUrls.js';
 
 /** @param {...unknown} p */
@@ -163,7 +163,7 @@ export function UnitThumb({ kind = 'chess', id, golden, size = 'md', tier, showT
   if (kind === 'chess') {
     const c = rec || data.lookup('chess', id);
     si = rec && typeof rec.standInFor === 'string' && rec.standInFor ? rec : null;
-    src = skinPic(c, 'avatar', sk, { skin, own: ownSkin, of: skinsOf }) || chessAvatarUrl(m, c);
+    src = skinAvatarUrl(m, c, { skin, own: ownSkin, of: skinsOf }, sk);
     name = c?.name || '';
     t = t ?? c?.tier;
     golden = golden ?? !!c?.isGolden;
@@ -228,7 +228,7 @@ export function fieldedAvatarUrl(u, { ownSkin = false, skinsOf = null } = {}) {
   const backups = data.get('backups');
   const dr = u.diy ? diyRecordFor(chess, u.diy, { chess: data.get('chess'), backups }) : null;
   const rec = dr || cardStandIn(chess, { unit: u, backups }) || chess;
-  return skinPic(rec, 'avatar', skinArt(), { own: ownSkin, of: skinsOf }) || chessAvatarUrl(data.get('assets'), rec);
+  return skinAvatarUrl(data.get('assets'), rec, { own: ownSkin, of: skinsOf });
 }
 
 /** Thumbnail for an m.private Piece. @param {{ piece: PieceLike | null | undefined, size?: string, class?: string, badge?: unknown }} props */

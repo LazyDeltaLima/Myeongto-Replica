@@ -24,6 +24,7 @@ import { createStore, loadPref, savePref, useStore } from '../store.js';
 import { SKIN_LIMITS, isCharId, isSkinId } from '../../../shared/protocol.js';
 import { illustEntry, illustFull, illustStore } from '../illust-res.js';
 import { resStore, resourceCached, skinPackState } from '../resources.js';
+import { chessAvatarUrl } from './assetUrls.js';
 
 /** The pref (`sp.pref.<key>`) of this browser's choice. */
 export const SKINS_PREF = 'skins';
@@ -35,7 +36,17 @@ export const SKINS_SYNC_KEY = 'skinsSync';
 export const SKIN_LIST_URL = '/assets/local/spine/skin/skins.json';
 export const SKIN_ART_URL = '/assets/local/spine/skin/art.json';
 
-/** @param {unknown} v @returns {v is Record<string, any>} */
+/** @typedef {{ x: number, y: number, w: number, h: number }} SkinFrame a 立绘's card frame (frame units) */
+/**
+ * One skin of the catalogue (buildSkinCatalog): null where a list has no picture.
+ * @typedef {{ id: string, owner: string, name: string|null, illust: string|null, frame: SkinFrame|null, rect: SkinFrame|null,
+ *   avatar: string|null, portrait: string|null }} SkinRow
+ */
+/** @typedef {{ byOwner: Map<string, SkinRow[]>, bySkin: Map<string, SkinRow> }} SkinCatalog loadSkinCatalog's record */
+/** @typedef {{ skins?: unknown, [key: string]: unknown }} SkinList skins.json / art.json as fetched */
+/** An operator record a picture is drawn for, by the fields read here (a chess / 自选 / 补位 record). @typedef {{ charId?: string, tmplId?: string|null }} SkinRec */
+
+/** @param {unknown} v @returns {v is Record<string, unknown>} */
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 /** @param {unknown} v @returns {string | null} */
 const str = (v) => (typeof v === 'string' && v ? v : null);
@@ -43,7 +54,7 @@ const str = (v) => (typeof v === 'string' && v ? v : null);
 const pathOf = (v) => (isObj(v) && typeof v.path === 'string' && v.path.startsWith('/assets/') ? v.path : null);
 /** A 立绘 record's card frame (`{ x, y, w, h }`, frame units), or null. @param {unknown} v @param {string} [key] */
 const frameOf = (v, key = 'frame') => {
-  const f = isObj(v) ? v[key] : null;
+  const f = /** @type {SkinFrame | null} checked below */ (isObj(v) ? v[key] : null);
   return isObj(f) && [f.x, f.y, f.w, f.h].every(Number.isFinite) && f.w > 0 && f.h > 0 ? { x: f.x, y: f.y, w: f.w, h: f.h } : null;
 };
 
@@ -72,7 +83,7 @@ export function parseStoredSkins(raw) {
  * lists are not on this server, else loadSkinCatalog's record). Apart from the app store: it survives room / match resets.
  */
 export const skinsStore = createStore({ [SKINS_KEY]: parseStoredSkins(loadPref(SKINS_PREF, null)), [SKINS_SYNC_KEY]: 'idle',
-  catalog: /** @type {any} */ (null) });
+  catalog: /** @type {any} */ (null) }); // any: null, 'missing' or a SkinCatalog; screens (room.js) read its fields before narrowing
 
 /** Replace the whole choice (saved at once; the sync picks the change up). @param {unknown} entries */
 export function setSkins(entries) {
@@ -99,8 +110,9 @@ export function clearSkin(charId) {
  * The catalogue from the two lists: the operators' skins grouped by owner in the list's order (the summons' own skins
  * are not chosen — they follow their owner's), each `{ id, name, illust, frame, rect, avatar, portrait }` (null where a list
  * has no picture: the default one is drawn; `frame` the 立绘's unit-card frame, `rect` its seat-card frame).
- * @param {any} list skins.json @param {any} art art.json (may be null: no avatars / portraits)
+ * @param {SkinList | null} list skins.json @param {SkinList | null} art art.json (may be null: no avatars / portraits)
  * @param {boolean} [hi] the 立绘's original-resolution copy (default: the page's choice, illust-res.js)
+ * @returns {SkinCatalog}
  */
 export function buildSkinCatalog(list, art, hi = illustFull()) {
   const byOwner = new Map();
@@ -109,7 +121,7 @@ export function buildSkinCatalog(list, art, hi = illustFull()) {
   const pics = isObj(art?.skins) ? art.skins : {};
   for (const [id, rec] of Object.entries(skins)) {
     if (!isObj(rec) || !isSkinId(id) || !isCharId(rec.owner)) continue;
-    const a = isObj(pics[id]) ? pics[id] : {};
+    const a = /** @type {Record<string, unknown>} */ (isObj(pics[id]) ? pics[id] : {});
     const row = { id, owner: rec.owner, name: str(rec.name), illust: pathOf(illustEntry(rec.illust, hi)), frame: frameOf(rec.illust),
       rect: frameOf(rec.illust, 'rect'), avatar: pathOf(a.avatar), portrait: pathOf(a.portrait) };
     if (!byOwner.has(rec.owner)) byOwner.set(rec.owner, []);
@@ -119,14 +131,14 @@ export function buildSkinCatalog(list, art, hi = illustFull()) {
   return { byOwner, bySkin };
 }
 
-/** @type {Promise<any> | null} */
+/** @type {Promise<SkinCatalog | 'missing' | null> | null} */
 let loading = null;
-/** @type {{ list: any, art: any } | null} */
+/** @type {{ list: SkinList, art: SkinList | null } | null} */
 let lists = null; // the two lists the catalogue was built from: { list, art }
 /**
  * Fetch the two lists once (both are listed files: the resource worker keeps them) and put the catalogue in the store.
  * A server without them ('missing') shows no skin section; a failed fetch is tried again on the next call.
- * @param {(url: string) => Promise<any>} [getJson] resolves null for a 404
+ * @param {(url: string) => Promise<SkinList | null>} [getJson] resolves null for a 404
  */
 export function loadSkinCatalog(getJson = fetchJson) {
   if (skinsStore.get().catalog) return Promise.resolve(skinsStore.get().catalog);
@@ -158,7 +170,8 @@ async function fetchJson(url) {
  * names (skins.json: tmplId, else charId — skin_extract.py skin_owner), so a chess whose body is another form of the
  * operator (`tmplId` ≠ `charId`: 阿米娅 (医疗) is char_002_amiya drawn as char_1037_amiya3) also lists that form's skins.
  * The choice stays keyed by charId (the server reads it so, PlayerState.skinFor).
- * @param {any} catalog @param {string} charId @param {string|null} [tmplId] the chess record's body form
+ * @param {unknown} catalog @param {string} charId @param {string|null} [tmplId] the chess record's body form
+ * @returns {SkinRow[]}
  */
 export function skinRows(catalog, charId, tmplId = null) {
   if (!isObj(catalog) || !(catalog.byOwner instanceof Map)) return [];
@@ -170,7 +183,7 @@ export function skinRows(catalog, charId, tmplId = null) {
 /**
  * The skin an operator wears by this browser's choice: the stored skinId when the catalogue lists it for that operator
  * (a skin a newer list dropped counts as the default), null for the default.
- * @param {string} charId @param {Record<string, string>} [map] @param {any} [catalog] @param {string|null} [tmplId] as skinRows
+ * @param {string} charId @param {Record<string, string>} [map] @param {unknown} [catalog] @param {string|null} [tmplId] as skinRows
  */
 export function chosenSkin(charId, map = skinsStore.get()[SKINS_KEY], catalog = skinsStore.get().catalog, tmplId = null) {
   const id = str(charId) && isObj(map) ? str(map[charId]) : null;
@@ -183,7 +196,7 @@ export function chosenSkin(charId, map = skinsStore.get()[SKINS_KEY], catalog = 
  * unless 其他玩家的皮肤 (`otherSkins`) is off. Nothing without the skin data (`pack`): a player who did not take it sees
  * everybody in the default appearance (resource packs plan, 「같은 길」).
  * @param {string} charId
- * @param {{ ownerId?: any, myId?: any, players?: any[], localSkins?: Record<string, string>, otherSkins?: boolean, pack?: boolean }} ctx
+ * @param {{ ownerId?: unknown, myId?: unknown, players?: unknown[], localSkins?: Record<string, string>, otherSkins?: boolean, pack?: boolean }} ctx
  * @returns {string|null}
  */
 export function ownerSkin(charId, { ownerId, myId = null, players = [], localSkins = {}, otherSkins = true, pack = true } = {}) {
@@ -198,7 +211,7 @@ export function ownerSkin(charId, { ownerId, myId = null, players = [], localSki
  * when 其他玩家的皮肤 (`otherSkins`) is off or they chose none — what an icon of their operator wears where no piece of
  * theirs is at hand (the leader ranking's rows, the result's lineups, a watched teammate's bond popup: UnitThumb
  * `skinsOf`), read by the operator of the body drawn, as the server's skinFor (docs/rules/ui.md 「스킨 고르기」).
- * @param {any[]} players @param {any} playerId @param {boolean} [otherSkins]
+ * @param {unknown} players a list of `{ playerId, skins }` @param {unknown} playerId @param {boolean} [otherSkins]
  * @returns {Record<string, string>|null}
  */
 export function playerSkins(players, playerId, otherSkins = true) {
@@ -216,8 +229,8 @@ export function playerSkins(players, playerId, otherSkins = true) {
  * the card draws the default art.
  * The waiting room's seat card asks the same with `by: 'rect'`: its frame is the 立绘's RectTransform (docs/rules/ui.md
  * 「명함 오퍼레이터」), returned as `frame`.
- * @param {any} skinId @param {Array<any>} ids
- * @param {{ catalog?: any, ready?: boolean, cached?: (paths: string[]) => boolean, by?: 'frame'|'rect' }} [ctx]
+ * @param {unknown} skinId @param {unknown[]} ids
+ * @param {{ catalog?: unknown, ready?: boolean, cached?: (paths: string[]) => boolean, by?: 'frame'|'rect' }} [ctx]
  * @returns {{ src: string, frame: { x: number, y: number, w: number, h: number } } | null}
  */
 export function cardSkinArt(skinId, ids, { catalog = skinsStore.get().catalog, ready = false, cached = () => false, by = 'frame' } = {}) {
@@ -236,8 +249,8 @@ export function cardSkinArt(skinId, ids, { catalog = skinsStore.get().catalog, r
  * card draws), art.json's pictures from the picture repository, for the body `ids` (tmplId / charId) the catalogue lists
  * it for — under the same gate as cardSkinArt: the skin data downloaded (`ready`) and that picture cached (`cached`).
  * Else null: the default picture (docs/rules/ui.md 「스킨 고르기」 operator pictures).
- * @param {any} skinId @param {Array<any>} ids @param {'avatar'|'portrait'} kind
- * @param {{ catalog?: any, ready?: boolean, cached?: (paths: string[]) => boolean }} [ctx]
+ * @param {unknown} skinId @param {unknown[]} ids @param {'avatar'|'portrait'} kind
+ * @param {{ catalog?: unknown, ready?: boolean, cached?: (paths: string[]) => boolean }} [ctx]
  * @returns {string|null}
  */
 export function skinPicture(skinId, ids, kind, { catalog = skinsStore.get().catalog, ready = false, cached = () => false } = {}) {
@@ -256,22 +269,22 @@ export function skinPicture(skinId, ids, kind, { catalog = skinsStore.get().cata
  * `skin` when the caller hands one it shows (a piece's or a unit's worn skin), else with `own` this browser's choice for
  * that operator (`map`, keyed by charId — a card opened without a piece: a shop slot, a bond popup's own row), else
  * another Doctor's published choice `of` (playerSkins: already null when 其他玩家的皮肤 is off); null for the default.
- * @param {any} rec @param {{ skin?: any, own?: boolean, map?: Record<string, string>, of?: Record<string, string>|null }} [worn]
+ * @param {SkinRec | null | undefined} rec @param {{ skin?: unknown, own?: boolean, map?: Record<string, string>, of?: Record<string, string>|null }} [worn]
  * @returns {string|null}
  */
 export function wornSkin(rec, { skin = null, own = false, map = skinsStore.get()[SKINS_KEY], of = null } = {}) {
   const id = str(skin);
   if (id) return id;
   if (!rec) return null;
-  if (own) return isObj(map) ? str(map[rec.charId]) : null;
-  return isObj(of) ? str(of[rec.charId]) : null;
+  if (own) return isObj(map) ? str(map[/** @type {string} */ (rec.charId)]) : null;
+  return isObj(of) ? str(of[/** @type {string} */ (rec.charId)]) : null;
 }
 
 /**
  * The skin a detail card's operator wears, as wornSkin's `worn`: the own piece's (pieceView `skin`), else for a card opened
  * without a piece this browser's choice (resolveDetail `skin.own`: a shop slot, the own bond popup's row), else a unit's
  * (`skin.id`) — another player's (not `skin.mine`) only with 其他玩家的皮肤 on (`others`), as render/skin-gate.js draws its model.
- * @param {any} piece @param {any} skin resolveDetail's `skin` @param {boolean} [others]
+ * @param {{ skin?: unknown, [key: string]: unknown } | null | undefined} piece @param {unknown} skin resolveDetail's `skin` @param {boolean} [others]
  * @returns {{ skin?: string, own?: boolean }}
  */
 export function cardWorn(piece, skin, others = true) {
@@ -279,7 +292,7 @@ export function cardWorn(piece, skin, others = true) {
   if (ps) return { skin: ps };
   if (!isObj(skin)) return {};
   if (skin.own === true) return { own: true };
-  return str(skin.id) && (skin.mine === true || others) ? { skin: skin.id } : {};
+  return str(skin.id) && (skin.mine === true || others) ? { skin: /** @type {string} */ (skin.id) } : {};
 }
 
 /**
@@ -309,10 +322,22 @@ export function useSkinArt() {
 
 /**
  * The `kind` picture of operator record `rec` in the skin it wears (wornSkin), or null: the caller draws the default one.
- * @param {any} rec @param {'avatar'|'portrait'} kind @param {ReturnType<typeof skinArt>} ctx
- * @param {{ skin?: any, own?: boolean, of?: Record<string, string>|null }} [worn]
+ * @param {SkinRec} rec @param {'avatar'|'portrait'} kind @param {ReturnType<typeof skinArt>} ctx
+ * @param {{ skin?: unknown, own?: boolean, of?: Record<string, string>|null }} [worn]
  */
 export function skinPic(rec, kind, ctx, worn = {}) {
   const id = rec ? wornSkin(rec, { ...worn, map: ctx?.map }) : null;
   return id ? skinPicture(id, [rec.tmplId, rec.charId], kind, ctx) : null;
+}
+
+/**
+ * The avatar of operator record `rec` (a chess record, a 自选 record, a 补位 stand-in: the body drawn) as a screen draws
+ * it: in the skin it wears (skinPic, `worn` as there), else its default avatar (assetUrls.js chessAvatarUrl, manifest
+ * `m`). Every screen's operator picture reads this one rule. Null without a record or art.
+ * @param {Parameters<typeof chessAvatarUrl>[0]} m @param {SkinRec | null | undefined} rec
+ * @param {Parameters<typeof skinPic>[3]} [worn] @param {ReturnType<typeof skinArt>} [ctx]
+ * @returns {string|null}
+ */
+export function skinAvatarUrl(m, rec, worn = {}, ctx = skinArt()) {
+  return rec ? skinPic(rec, 'avatar', ctx, worn) || chessAvatarUrl(m, rec) : null;
 }

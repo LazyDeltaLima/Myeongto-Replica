@@ -88,12 +88,12 @@ import { CustomRulesDialog, openCustomRules } from '../ui/customRules.js';
 import { customDraft, customRulesStore } from '../ui/customRulesStore.js';
 import { customSummary } from '../ui/customSummary.js';
 import { data, useData, getBond, getBoss, getConfig, getMode } from '../data.js';
-import { chessAvatarUrl, chessPortraitUrl, uiUrl } from '../ui/assetUrls.js';
+import { chessPortraitUrl, uiUrl } from '../ui/assetUrls.js';
 import { Sprite } from '../ui/gameComponents.js';
 /** @import { CardEntry } from '../../../shared/cardOperators.js' */
 import { CARD_KEY, cardStore, setCard, seatOperator, seatPicture, seatIllust, seatCardSkin } from '../ui/seatArt.js';
 import { useCardOperators } from '../ui/seatCards.js';
-import { skinsStore, SKINS_KEY, loadSkinCatalog, skinArt, skinPic, cardSkinArt } from '../ui/skins.js';
+import { skinsStore, SKINS_KEY, loadSkinCatalog, skinArt, cardSkinArt, skinAvatarUrl } from '../ui/skins.js';
 import { resStore, resourceCached, skinPackState } from '../resources.js';
 import { illustStore } from '../illust-res.js';
 import { DEFAULT_SEASON, seasonOf } from '../../../shared/seasons.js';
@@ -401,7 +401,7 @@ function CardPicker({ current, list, m, onPick, onClose }) {
         const on = known && c.charId === current;
         return html`<button key=${c.charId} type="button" class=${`cardpick__op r${c.rarity}${on ? ' is-on' : ''}`} aria-pressed=${on ? 'true' : 'false'}
             data-char=${c.charId} data-autofocus=${on ? '' : undefined} title=${c.name} onClick=${() => onPick(c.charId)}>
-          <${CardThumb} src=${skinPic(c, 'avatar', sk, { own: true }) || chessAvatarUrl(m, c)} name=${c.name} />
+          <${CardThumb} src=${skinAvatarUrl(m, c, { own: true }, sk)} name=${c.name} />
           <span class="cardpick__name">${c.name}</span>${c.rarity ? html`<span class="cardpick__star num">${c.rarity}★</span>` : null}
         </button>`;
       })}

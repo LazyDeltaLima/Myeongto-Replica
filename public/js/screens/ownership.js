@@ -12,14 +12,16 @@
 import { useMemo, useState } from '../../vendor/hooks.module.js';
 import { html, TierChip, Icon } from '../ui/components.js';
 import { Img } from '../ui/gameComponents.js';
-import { chessAvatarUrl } from '../ui/assetUrls.js';
-import { skinArt, skinPic } from '../ui/skins.js';
+import { skinArt, skinAvatarUrl } from '../ui/skins.js';
 import { data } from '../data.js';
 import { PROF_NAME } from '../ui/loadoutModel.js';
 import { ownershipRoster, rosterByTier, isOwned, standInSummary } from '../ui/ownershipModel.js';
 import { t, tParts } from '../../../shared/i18n.js';
 
-/** @param {...any} p class names, arrays of them and falsy values (left out) */
+/** @typedef {import('../data.js').DataJson} DataJson */
+/** @import { RosterChess } from '../ui/ownershipModel.js' */
+
+/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
 
@@ -33,7 +35,8 @@ export function useOwnershipRoster(ready) {
 
 /**
  * One chess: the operator → its stand-in, and the 持有 switch (the whole card is the switch).
- * @param {{ m: any, chess: any, backups: any, owned: boolean, onToggle: (chessId: string, owned: boolean) => void }} props
+ * @param {{ m: DataJson, chess: DataJson, backups: DataJson, owned: boolean, onToggle: (chessId: string, owned: boolean) => void }} props
+ *   m: the asset manifest; chess: a chess.json record; backups: data/backups.json
  */
 export function OwnCard({ m, chess, backups, owned, onToggle }) {
   const si = standInSummary(chess, backups);
@@ -45,7 +48,7 @@ export function OwnCard({ m, chess, backups, owned, onToggle }) {
       class=${cx('own-card', `own-card--t${chess.tier}`, !owned && 'is-off')} onClick=${() => onToggle(chess.chessId, !owned)}
       title=${owned ? t('点击标记为未持有：由 {standIn} 上场', { standIn: si?.name || t('替补干员') }) : t('点击恢复为持有')}>
     <span class="own-card__op">
-      <span class="own-card__ava"><${Img} src=${skinPic(chess, 'avatar', sk, { own: true }) || chessAvatarUrl(m, chess)} fallback=${html`<b>${[...(chess.name || '?')][0]}</b>`} /></span>
+      <span class="own-card__ava"><${Img} src=${skinAvatarUrl(m, chess, { own: true }, sk)} fallback=${html`<b>${[...(chess.name || '?')][0]}</b>`} /></span>
       <span class="own-card__txt">
         <b class="own-card__name">${chess.name}</b>
         <small>${t(/** @type {Record<string, string>} */ (PROF_NAME)[chess.profession] || '')}${chess.subProfessionName ? ` · ${chess.subProfessionName}` : ''}</small>
@@ -53,7 +56,7 @@ export function OwnCard({ m, chess, backups, owned, onToggle }) {
     </span>
     <span class="own-card__arrow" aria-hidden="true"><${Icon} name="chevronRight" /></span>
     <span class="own-card__sub" data-standin=${si?.charId || ''}>
-      <span class="own-card__ava own-card__ava--sub">${si ? html`<${Img} src=${skinPic(si.record, 'avatar', sk, { own: true }) || chessAvatarUrl(m, si.record)} fallback=${html`<b>${[...(si.name || '?')][0]}</b>`} />` : null}</span>
+      <span class="own-card__ava own-card__ava--sub">${si ? html`<${Img} src=${skinAvatarUrl(m, si.record, { own: true }, sk)} fallback=${html`<b>${[...(si.name || '?')][0]}</b>`} />` : null}</span>
       <span class="own-card__txt">
         <b class="own-card__name">${si ? si.name : '—'}</b>
         <small>${si ? `${t(/** @type {Record<string, string>} */ (PROF_NAME)[si.profession] || '')}${slot ? ` · ${slot} ${(/** @type {NonNullable<typeof skill>} */ (skill)).name || ''}` : ''}` : t('无替补数据')}</small>
@@ -65,7 +68,7 @@ export function OwnCard({ m, chess, backups, owned, onToggle }) {
 
 /**
  * The tab's body.
- * @param {{ m: any, roster: any[], notOwned: string[], onToggle: (chessId: string, owned: boolean) => void }} props
+ * @param {{ m: DataJson, roster: RosterChess[], notOwned: string[], onToggle: (chessId: string, owned: boolean) => void }} props
  */
 export function OwnershipPanel({ m, roster, notOwned, onToggle }) {
   const [offOnly, setOffOnly] = useState(false);
@@ -82,7 +85,7 @@ export function OwnershipPanel({ m, roster, notOwned, onToggle }) {
       ${groups.length ? groups.map((g) => html`<section key=${g.tier} class="own-tier" data-tier=${g.tier} aria-label=${t('{tier}阶', { tier: g.tier })}>
         <h3 class="own-tier__head"><${TierChip} tier=${g.tier} size="sm" />${tParts('{tier}阶', { tier: html`<span class="num">${ROMAN[g.tier]}</span>` })}<span class="num t-dim">${g.list.length}</span></h3>
         <div class="own-grid">
-          ${g.list.map((/** @type {any} */ c) => html`<${OwnCard} key=${c.chessId} m=${m} chess=${c} backups=${backups} owned=${isOwned(notOwned, c.chessId)} onToggle=${onToggle} />`)}
+          ${g.list.map((c) => html`<${OwnCard} key=${c.chessId} m=${m} chess=${c} backups=${backups} owned=${isOwned(notOwned, c.chessId)} onToggle=${onToggle} />`)}
         </div>
       </section>`) : html`<p class="lo-empty t-dim">${offOnly ? t('全部持有：没有由替补干员上场的棋子') : t('没有可下掉的干员')}</p>`}
     </div>

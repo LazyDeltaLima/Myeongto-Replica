@@ -40,7 +40,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../ven
 import { html, Icon, MicroLabel, Button, TierChip, Roman, TextField, Countdown, Spinner, confirmDialog, hasDeadline, Modal, Fragment } from '../ui/components.js';
 import { Img, UnitThumb, PromotionIcon } from '../ui/gameComponents.js';
 import { chessAvatarUrl, chessPortraitUrl, profGlyphUrl, subProfIconUrl, bondIconUrl, uiUrl } from '../ui/assetUrls.js';
-import { skinArt, skinPic, skinsStore, SKINS_KEY, setSkins, clearSkin } from '../ui/skins.js';
+import { skinArt, skinPic, skinsStore, SKINS_KEY, setSkins, clearSkin, skinAvatarUrl } from '../ui/skins.js';
 import { GarrisonBlock } from '../ui/detailPanel.js';
 import { data, useData, DATA_FILES } from '../data.js';
 import { useStore, loadPref, savePref } from '../store.js';
@@ -71,7 +71,12 @@ import { reducedMotion } from '../ui/device.js';
 
 export { openLoadout, closeLoadout };
 
-/** @param {...any} p class names, arrays of them and falsy values (left out) */
+/** @import { DataJson } from '../data.js' */
+/** @import { LoadoutEntries, LoadoutOps } from '../ui/loadoutModel.js' */
+/** @import { LoadoutState } from '../ui/loadoutSync.js' */
+/** @import { DiyPick } from '../../../shared/diy.js' */
+
+/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
 /**
@@ -80,6 +85,7 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
  * @typedef {{ skill?: number, module?: string }} LoadoutPatch a choice change (setChoice)
  * @typedef {(charId: string, patch: { potential?: number, cultivate?: number }) => void} OpsSetter
  * @typedef {PointerEvent & { currentTarget: HTMLElement, target: Element | null }} DeckPointer
+ * @typedef {{ mode: 'export' | 'import', kind: string, text: string, file?: string }} IoDialog the 导出 / 导入 dialog (`kind`: its tab)
  */
 
 // ---- export / import (干员调配 presets) -----------------------------------------------------------------------------
@@ -136,7 +142,7 @@ function exportFilename(now = new Date(), what = 'loadout') {
 
 /**
  * One skill to tap: its icon, the equipped one ringed; the label / tooltip says slot, name, SP and duration (quickSkillTags).
- * @param {{ m: any, opt: SkillOpt, on: boolean, elite: boolean, onPick: (index: number) => void }} props
+ * @param {{ m: DataJson, opt: SkillOpt, on: boolean, elite: boolean, onPick: (index: number) => void }} props
  */
 function QuickSkill({ m, opt, on, elite, onPick }) {
   const rec = elite ? opt.elite || opt.normal : opt.normal || opt.elite;
@@ -150,7 +156,7 @@ function QuickSkill({ m, opt, on, elite, onPick }) {
 
 /**
  * One module to tap (不装备 first): the type icon with its letter in the corner; the elite's equipped one ringed.
- * @param {{ m: any, opt: ModuleOpt, on: boolean, onPick: (id: string) => void }} props
+ * @param {{ m: DataJson, opt: ModuleOpt, on: boolean, onPick: (id: string) => void }} props
  */
 function QuickModule({ m, opt, on, onPick }) {
   const label = opt.id === MODULE_NONE ? t('不装备模组') : `${opt.rec?.typeName || ''} · ${opt.rec?.name || opt.id}`;
@@ -176,7 +182,7 @@ export function RosterHead() {
  * the detail), three skill slots (an empty one when the chess has two skills), the elite's modules, the 潜能 / 练度 selects.
  * `level` 'elite': the skills' details at 精锐 Lv.7 (the shared preview). A chess marked not owned (干员持有) shows the
  * 「替补」 tag: its stand-in fights with a fixed skill and no 潜能 / 练度, the choices here apply once it is owned again.
- * @param {{ m: any, chess: any, golden: any, entries: Record<string, any>, ops?: Record<string, any>, selected: boolean, onPick: (id: string) => void, onChange: (id: string, patch: LoadoutPatch) => void, onOps: OpsSetter, level?: string, notOwned?: boolean }} props
+ * @param {{ m: DataJson, chess: DataJson, golden: DataJson, entries: LoadoutEntries, ops?: LoadoutOps, selected: boolean, onPick: (id: string) => void, onChange: (id: string, patch: LoadoutPatch) => void, onOps: OpsSetter, level?: string, notOwned?: boolean }} props
  */
 export function RosterRow({ m, chess, golden, entries, ops = {}, selected, onPick, onChange, onOps, level = 'normal', notOwned = false }) {
   const skinCtx = skinArt(); // the operator's pictures in this browser's chosen skin (ui/skins.js skinPic)
@@ -192,7 +198,7 @@ export function RosterRow({ m, chess, golden, entries, ops = {}, selected, onPic
       class=${cx('lo-card', `lo-card--t${chess.tier}`, selected && 'is-sel', changed && 'is-changed', notOwned && 'is-standin')}>
     <button type="button" class="lo-card__pick" aria-pressed=${selected ? 'true' : 'false'} title=${chess.name} onClick=${() => onPick(chess.chessId)}>
       <span class="lo-card__art">
-        <${Img} src=${skinPic(chess, 'avatar', skinCtx, { own: true }) || chessAvatarUrl(m, chess)} fallback=${html`<span class="lo-card__glyph">${[...(chess.name || '?')][0]}</span>`} />
+        <${Img} src=${skinAvatarUrl(m, chess, { own: true }, skinCtx)} fallback=${html`<span class="lo-card__glyph">${[...(chess.name || '?')][0]}</span>`} />
         <${TierChip} tier=${chess.tier} size="sm" class="lo-card__tier" />
       </span>
       <span class="lo-card__id">
@@ -221,22 +227,22 @@ export function RosterRow({ m, chess, golden, entries, ops = {}, selected, onPic
  * The same attribute record and rich-text renderer as the in-match card, including literal trigger markers. Only the first
  * record is drawn, as the card does: the tables put the operator's whole text on it and a part of that text (the part with
  * its own cap or trigger) on the later records, so drawing them all shows the same line twice.
- * @param {{ chess: any, m: any }} props
+ * @param {{ chess: DataJson, m: DataJson }} props
  */
 export function LoadoutGarrisons({ chess, m }) {
   const first = chess?.garrisonIds?.[0] ? data.lookup('garrisons', chess.garrisonIds[0]) : null;
   const records = first ? [first] : [];
   return records.length ? html`<section class="lo-garrisons" data-variant=${chess.isGolden ? 'elite' : 'normal'}>
-    ${records.map((/** @type {any} */ garrison) => html`<${GarrisonBlock} key=${garrison.garrisonId} garrison=${garrison} m=${m} />`)}
+    ${records.map((/** @type {DataJson} */ garrison) => html`<${GarrisonBlock} key=${garrison.garrisonId} garrison=${garrison} m=${m} />`)}
   </section>` : null;
 }
 
-/** The name of a chess's 补位 stand-in (data/backups.json), or null. @param {any} chess */
+/** The name of a chess's 补位 stand-in (data/backups.json), or null. @param {DataJson} chess */
 const standInName = (chess) => data.get('backups')?.units?.[chess?.backup?.charId]?.name ?? null;
 
 
 /**
- * @param {{ m: any, chess: any, golden: any, entries: Record<string, any>, ops?: Record<string, any>, onChange: (patch: LoadoutPatch) => void, onOps: OpsSetter, onReset: () => void, locked: boolean, level?: string, onLevel: (level: string) => void, notOwned?: boolean }} props
+ * @param {{ m: DataJson, chess: DataJson, golden: DataJson, entries: LoadoutEntries, ops?: LoadoutOps, onChange: (patch: LoadoutPatch) => void, onOps: OpsSetter, onReset: () => void, locked: boolean, level?: string, onLevel: (level: string) => void, notOwned?: boolean }} props
  */
 function Detail({ m, chess, golden, entries, ops = {}, onChange, onOps, onReset, locked, level = 'normal', onLevel, notOwned = false }) {
   const [statLevel, setStatLevel] = useState('elite'); // 局内数值: the 精锐 shows the chosen module's effect
@@ -287,10 +293,10 @@ function Detail({ m, chess, golden, entries, ops = {}, onChange, onOps, onReset,
 
 /**
  * The roster's filters; `onDeck` (the list view): a button at the end that switches to the 卡片视图.
- * @param {{ m: any, filters: any, onFilters: (filters: any) => void, bonds: any[], onDeck?: (() => void) | null }} props
+ * @param {{ m: DataJson, filters: RosterFilters, onFilters: (filters: RosterFilters) => void, bonds: DataJson[], onDeck?: (() => void) | null }} props
  */
 function Filters({ m, filters, onFilters, bonds, onDeck = null }) {
-  /** @param {Record<string, any>} patch */
+  /** @param {Partial<RosterFilters>} patch */
   const set = (patch) => onFilters({ ...filters, ...patch });
   return html`<div class="lo-filters">
     <div class="lo-frow">
@@ -338,7 +344,7 @@ function PotPips({ n }) {
  * One operator card: tier, the normal / elite levels, the half-body portrait with its branch icon, the equipped skill and
  * module, 潜能 (when editable: cultivationView), name and bonds; a 替补 ribbon when marked not owned. `quick` ('skill' |
  * 'module' | 'cult') adds a column of quick choices beside the card — the same handlers as the list's RosterRow.
- * @param {{ m: any, chess: any, golden: any, entries: Record<string, any>, ops?: Record<string, any>, selected?: boolean, quick?: string | null, onPick: (id: string) => void, onChange: (id: string, patch: LoadoutPatch) => void, onOps: OpsSetter, notOwned?: boolean }} props
+ * @param {{ m: DataJson, chess: DataJson, golden: DataJson, entries: LoadoutEntries, ops?: LoadoutOps, selected?: boolean, quick?: string | null, onPick: (id: string) => void, onChange: (id: string, patch: LoadoutPatch) => void, onOps: OpsSetter, notOwned?: boolean }} props
  */
 export function DeckCard({ m, chess, golden, entries, ops = {}, selected = false, quick = null, onPick, onChange, onOps, notOwned = false }) {
   const skinCtx = skinArt();
@@ -392,7 +398,7 @@ export function DeckCard({ m, chess, golden, entries, ops = {}, selected = false
 /**
  * A tier group's tall marker: the official shopLevelSprite/shop_level_tag_N (it carries 'NO.', the numeral and the
  * event's own vertical line) or, without that art, the CSS marker (NO. and the Roman numeral); the group's count below.
- * @param {{ m: any, tier: number, count: number }} props
+ * @param {{ m: DataJson, tier: number, count: number }} props
  */
 export function TierMark({ m, tier, count }) {
   return html`<div class=${cx('lo-tmark', `tier--${tier}`)} aria-hidden="true">
@@ -404,18 +410,18 @@ export function TierMark({ m, tier, count }) {
 
 /**
  * The 甄选干员 card closing tiers 5 and 6: the 自选编队 slots of that tier, filled / total; opens the 自选编队 tab.
- * @param {{ m: any, tier: number, slots: ReturnType<typeof diySlotList>, picks: Record<string, any> | null, onOpen: () => void }} props
+ * @param {{ m: DataJson, tier: number, slots: ReturnType<typeof diySlotList>, picks: Record<string, DiyPick> | null, onOpen: () => void }} props
  */
 function DiyDeckCard({ m, tier, slots, picks, onOpen }) {
   const skinCtx = skinArt();
   const mine = slots.filter((s) => s.tier === tier);
   if (!mine.length) return null;
   const D = diyData();
-  const recs = /** @type {any[]} */ (mine.map((s) => (picks?.[s.slotId] ? slotRecord(s.slotId, picks[s.slotId], D) : null)).filter(Boolean));
+  const recs = /** @type {DataJson[]} */ (mine.map((s) => (picks?.[s.slotId] ? slotRecord(s.slotId, picks[s.slotId], D) : null)).filter(Boolean));
   return html`<button type="button" class=${cx('lo-op', 'lo-op--diy', `lo-op--t${tier}`)} data-diy-tier=${tier} onClick=${onOpen}
       title=${t('{tier}阶 自选名额：持有的 6★ 干员或原型干员', { tier })}>
     <span class="lo-diy__frame">
-      ${recs.length ? html`<span class="lo-diy__faces">${recs.map((r, i) => html`<${Img} key=${i} src=${skinPic(r, 'avatar', skinCtx, { own: true }) || chessAvatarUrl(m, r)} class="lo-diy__face" fallback=${html`<span class="lo-diy__face">${[...(r.name || '?')][0]}</span>`} />`)}</span>`
+      ${recs.length ? html`<span class="lo-diy__faces">${recs.map((r, i) => html`<${Img} key=${i} src=${skinAvatarUrl(m, r, { own: true }, skinCtx)} class="lo-diy__face" fallback=${html`<span class="lo-diy__face">${[...(r.name || '?')][0]}</span>`} />`)}</span>`
         : html`<${Icon} name="user" class="lo-diy__glyph" />`}
     </span>
     <span class="lo-diy__label">${t('甄选干员')}</span>
@@ -465,7 +471,7 @@ function useDragScroll() {
  * The deck: one group per tier present in `list` (a tall marker, then the cards flowing in two rows), the 甄选 card closing
  * tiers 5 / 6 (not while filtering). A vertical wheel scrolls it sideways; `onTier` reports the tier group at the left
  * edge (the bottom bar).
- * @param {{ m: any, list: any[], getChess: (id: string) => any, st: any, selId: string | null, quick: string | null, onPick: (id: string) => void, onChange: (id: string, patch: LoadoutPatch) => void, onOps: OpsSetter, onDiy: () => void, diySlots: ReturnType<typeof diySlotList>, diyPicks: Record<string, any>, deckRef: any, drawer: boolean, onTier: (tier: number) => void, filtered: boolean }} props
+ * @param {{ m: DataJson, list: DataJson[], getChess: (id: string) => DataJson, st: LoadoutState, selId: string | null, quick: string | null, onPick: (id: string) => void, onChange: (id: string, patch: LoadoutPatch) => void, onOps: OpsSetter, onDiy: () => void, diySlots: ReturnType<typeof diySlotList>, diyPicks: Record<string, DiyPick>, deckRef: { current: HTMLElement | null }, drawer: boolean, onTier: (tier: number) => void, filtered: boolean }} props
  */
 function DeckView({ m, list, getChess, st, selId, quick, onPick, onChange, onOps, onDiy, diySlots, diyPicks, deckRef, drawer, onTier, filtered }) {
   const groups = DECK_TIERS.map((tier) => ({ tier, items: list.filter((c) => c.tier === tier) }))
@@ -530,7 +536,7 @@ export function DeckBar({ counts, active, onJump, diyOpen, quick, onConfirm, loc
 /**
  * DeckBar with the tier at the deck's left edge as its own state: the deck reports a crossing through `sink` while it
  * scrolls, so only the bar redraws — not the overlay and its 112 cards (PR #811 review).
- * @param {{ sink: { current: ((tier: number) => void) | null } } & Record<string, any>} props
+ * @param {{ sink: { current: ((tier: number) => void) | null } } & Omit<Parameters<typeof DeckBar>[0], 'active'>} props
  */
 function DeckBarLive({ sink, ...props }) {
   const [active, setActive] = useState(1);
@@ -601,7 +607,7 @@ export function importRefusal(kind, ready, status = data.status) {
  * A loadout payload that carries `ops` (including empty `ops`) replaces 潜能 / 练度. 自选 operators are in that list and
  * only backups.json names them, so the refusal is the 自选编队 one: chess.json and backups.json both loaded. Null when the
  * payload has no `ops` (an older file leaves the current 练度 alone) or that data is ready (upstream PR #538).
- * @param {Record<string, any> | null | undefined} ops
+ * @param {LoadoutOps | null | undefined} ops
  * @param {boolean} ready
  * @param {(name: string) => string} [status]
  * @returns {{ text: string, tone: 'warn'|'error' } | null}
@@ -624,7 +630,7 @@ export function DataMissing({ files }) {
   </div>`;
 }
 
-/** The overlay screen. @param {{ st: any }} props the 干员调配 store's state (loadoutStore) */
+/** The overlay screen. @param {{ st: LoadoutState }} props the 干员调配 store's state (loadoutStore) */
 function LoadoutScreen({ st }) {
   const ready = useData('chess', 'bonds', 'assets', 'local', 'backups', 'garrisons', 'effects');
   const phase = useStore((s) => s.match?.public?.phase || null);
@@ -656,7 +662,7 @@ function LoadoutScreen({ st }) {
   const [narrowDetail, setNarrowDetail] = useState(false); // phones: the detail slides over the roster
   // the detail's 普通 / 精锐 skill toggle: one preview for its skills, its 特质 and the rows' skill details (display only)
   const [previewLevel, setPreviewLevel] = useState('normal');
-  const [io, setIo] = useState(/** @type {any} */ (null));                      // 导出 / 导入 dialog: { mode, text } | null
+  const [io, setIo] = useState(/** @type {IoDialog | null} */ (null));                      // 导出 / 导入 dialog: { mode, text } | null
   // 卡片视图: the view, 快速配置, the detail drawer, the 筛选 / 更多 popovers, ⓘ, the tier at the deck's left edge
   const [view, setViewState] = useState(loadoutViewPref);
   const [quick, setQuick] = useState(/** @type {'skill' | 'module' | 'cult' | null} */ (null));                // null | 'skill' | 'module' | 'cult'
@@ -669,8 +675,8 @@ function LoadoutScreen({ st }) {
   /** @param {number} tier */
   const setActiveTier = (tier) => tierSink.current?.(tier);
   const deckRef = useRef(/** @type {HTMLElement | null} */ (null));
-  /** @type {{ current: Record<string, any> }} */
-  const ui = useRef({});
+  // the card view's layers as the key handler reads them (set on every render, below)
+  const ui = useRef(/** @type {{ drawer: boolean, menu: typeof menu, quick: typeof quick, setDrawer: typeof setDrawer, setMenu: typeof setMenu, setQuick: typeof setQuick }} */ ({}));
   ui.current = { drawer, menu, quick, setDrawer, setMenu, setQuick };
   const diySlots = ready ? diySlotList(diyData()) : [];
 
@@ -684,10 +690,10 @@ function LoadoutScreen({ st }) {
   // 自选编队 (0.2.0 DIY): the stored picks, those the server would keep (the kit list of the last welcome)
   const nDiy = diyCount(st.diy);
   const diyLegal = ready ? sanitizeDiyPicks(st.diy, diyData(), st.diyKitted || []) : {};
-  /** @param {string} slotId @param {any} pick */
+  /** @param {string} slotId @param {DiyPick | null} pick */
   const setDiySlot = (slotId, pick) => setDiyPicks(setPick(loadoutStore.get().diy, slotId, pick));
   // the tier picker's 确认: its slots in one write (one sync)
-  /** @param {Array<[string, any]>} entries */
+  /** @param {Array<[string, DiyPick | null]>} entries */
   const setDiySlots = (entries) => setDiyPicks(entries.reduce((p, [slotId, pick]) => setPick(p, slotId, pick), loadoutStore.get().diy));
   const clearDiy = async () => {
     if (!nDiy) return;
@@ -735,11 +741,11 @@ function LoadoutScreen({ st }) {
     if (!ok) return;
     // the roster's operators only: a 自选 pick's settings belong to the 自选编队 tab
     const rosterChars = new Set(roster.map((c) => c.charId));
-    const keep = /** @type {Record<string, any>} */ ({});
+    const keep = /** @type {LoadoutOps} */ ({});
     for (const [id, e] of Object.entries(loadoutStore.get().ops || {})) if (!rosterChars.has(id)) keep[id] = e;
     setOpsMap(keep);
     setEntries({});
-    const keepSkins = /** @type {Record<string, any>} */ ({});
+    const keepSkins = /** @type {Record<string, string>} */ ({});
     for (const [id, skin] of Object.entries(skinsStore.get()[SKINS_KEY] || {})) if (!rosterChars.has(id)) keepSkins[id] = skin;
     setSkins(keepSkins);
   };
@@ -775,11 +781,12 @@ function LoadoutScreen({ st }) {
     // refuse a huge pick before reading it into memory (a real payload is a few KB)
     if (ioDiy && f.size > DIY_IMPORT_MAX_BYTES) { toast(t('文件过大，请选择「导出」下载的自选编队文件'), 'error'); return; }
     if (f.size > (ioOwn ? OWNERSHIP_IMPORT_MAX_BYTES : LOADOUT_IMPORT_MAX_BYTES)) { toast(ioOwn ? t('文件过大，请选择「导出」下载的干员持有文件') : t('文件过大，请选择「导出」下载的调配文件'), 'error'); return; }
-    try { setIo({ ...io, mode: 'import', text: await readFileText(f) }); } catch { toast(t('读取文件失败'), 'error'); }
+    try { setIo({ .../** @type {IoDialog} */ (io), mode: 'import', text: await readFileText(f) }); } catch { toast(t('读取文件失败'), 'error'); }
   };
   const ioApply = async () => {
     // an import before chess.json is loaded, or when it never arrived, would sanitise every entry away — refuse instead
     // of wiping the loadout
+    if (!io) return; // the dialog's 导入 only shows while it is open
     const refused = importRefusal(io.kind, ready);
     if (refused) { toast(refused.text, refused.tone); return; }
     if (ioDiy) {
@@ -895,7 +902,7 @@ function LoadoutScreen({ st }) {
     deck.scrollTo({ left: Math.max(0, sec.offsetLeft - (drawer ? deck.clientWidth * 0.4 : 0)), behavior: reducedMotion() ? 'auto' : 'smooth' });
     setActiveTier(tier);
   };
-  const nFilters = ['tier', 'prof', 'bond', 'changedOnly'].filter((k) => !!st.filters?.[k]).length + (String(st.filters?.query || '').trim() ? 1 : 0);
+  const nFilters = /** @type {const} */ (['tier', 'prof', 'bond', 'changedOnly']).filter((k) => !!st.filters?.[k]).length + (String(st.filters?.query || '').trim() ? 1 : 0);
   const tierCounts = Object.fromEntries(DECK_TIERS.map((tier) => [tier, list.filter((c) => c.tier === tier).length + (nFilters ? 0 : diySlots.filter((s) => s.tier === tier).length)]));
   const diyOpen = Object.fromEntries(DECK_TIERS.map((tier) => [tier, diySlots.filter((s) => s.tier === tier && !diyLegal[s.slotId]).length]));
   const clearFilters = () => loadoutStore.set({ filters: { ...st.filters, tier: null, prof: null, bond: null, query: '', changedOnly: false } });
@@ -1125,10 +1132,10 @@ export function LoadoutHost() {
  * never applies) once chess.json is loaded; before that the stored entries (the badge alone must not trigger the 1.6 MB
  * download). Review fix: it counted stale entries the screen does not. With `ops` (0.2.2) the operators whose 潜能 / 练度
  * differ count too (before chess.json: the stored entries plus the stored settings, an operator possibly twice).
- * @param {Record<string, any>} entries @param {((id: string) => any) | null} getChess null while chess.json is not loaded
+ * @param {LoadoutEntries} entries @param {((id: string) => DataJson) | null} getChess null while chess.json is not loaded
  * With `skins` the operators wearing a chosen skin count too (skinSetOf; before chess.json: plus the stored choices).
- * @param {Record<string, any>|null} [ops] @param {any[]|null} [roster] rosterOf(…) of the loaded data
- * @param {Record<string, any>|null} [skins] this browser's skin choice
+ * @param {LoadoutOps|null} [ops] @param {DataJson[]|null} [roster] rosterOf(…) of the loaded data
+ * @param {Record<string, string>|null} [skins] this browser's skin choice
  */
 export function badgeCount(entries, getChess, ops = null, roster = null, skins = null) {
   return getChess ? changedCount(entries, getChess, ops, roster, skins)

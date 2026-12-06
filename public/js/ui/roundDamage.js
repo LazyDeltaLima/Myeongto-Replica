@@ -13,8 +13,7 @@
 import { useEffect, useState } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
 import { useGameData, Img } from './gameComponents.js';
-import { chessAvatarUrl } from './assetUrls.js';
-import { skinArt, skinPic } from './skins.js';
+import { skinArt, skinAvatarUrl } from './skins.js';
 import { fmtNum, isCombatPhase, ownDiyRecord, ownStandIn, roundDamageSource, roundDamageRows, ROUND_DAMAGE_ROWS } from './gameLogic.js';
 import { settingsStore } from './settings.js';
 import { useStore, loadPref, savePref } from '../store.js';
@@ -138,7 +137,7 @@ export function RoundDamage({ pub, priv, myId, place, spectator = false }) {
           const bar = html`<span class="rdmg__track"><i class=${r.parts ? 'is-stack' : heal ? 'is-heal' : ''} style=${`width:${(r.bar * 100).toFixed(1)}%`}>${r.parts
             ? TYPE_MARKS.map(([id], k) => ((/** @type {number[]} */ (r.parts))[k] > 0 ? html`<span key=${id} class=${`is-${id}`} style=${`flex-grow:${(/** @type {number[]} */ (r.parts))[k].toFixed(3)}`}></span>` : null)) : null}</i></span>`;
           return html`<li key=${r.uid} class=${cx('rdmg__row', !heal && i === 0 && r.value > 0 && 'is-top')} title=${`${name} · ${fmtNum(r.value)}`}>
-            <${Img} class="rdmg__av" src=${rec ? skinPic(rec, 'avatar', sk, { skin: r.piece.skin }) || chessAvatarUrl(m, rec) : null} alt="" fallback=${html`<b>${[...name][0] || '?'}</b>`} />
+            <${Img} class="rdmg__av" src=${rec ? skinAvatarUrl(m, rec, { skin: r.piece.skin }, sk) : null} alt="" fallback=${html`<b>${[...name][0] || '?'}</b>`} />
             ${full ? html`<span class="rdmg__nm">${name}</span>${val}${bar}` : html`${bar}${val}`}
           </li>`;
         })}

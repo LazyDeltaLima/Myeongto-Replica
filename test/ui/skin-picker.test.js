@@ -364,7 +364,7 @@ describe('operator pictures in the chosen skin (shop card, icons)', () => {
   });
 
   test('the leader ranking, the result\'s lineups and a teammate\'s bond popup draw others\' operators in their published skins', () => {
-    assert.match(read('public/js/ui/gameComponents.js'), /skinPic\(c, 'avatar', sk, \{ skin, own: ownSkin, of: skinsOf \}\)/);
+    assert.match(read('public/js/ui/gameComponents.js'), /skinAvatarUrl\(m, c, \{ skin, own: ownSkin, of: skinsOf \}, sk\)/);
     const badges = read('public/js/ui/avatarBadges.js');
     assert.match(badges, /ownSkin=\$\{r\.pid === myId\} skinsOf=\$\{r\.pid === myId \? null : playerSkins\(pub\?\.players \|\| \[\], r\.pid, others\)\}/);
     assert.match(read('public/js/screens/game.js'), /<\$\{BossDamagePanel\} pub=\$\{pub\} myId=\$\{myId\} \/>/);
@@ -393,7 +393,8 @@ describe('operator pictures in the chosen skin (shop card, icons)', () => {
     } finally { data.lookup = was.lookup; data.get = was.get; }
   });
 
-  // Every operator picture of the page goes through the skin (ui/skins.js skinPic / skinPicture on the same line), or is
+  // Every operator picture of the page goes through the skin (ui/skins.js skinAvatarUrl for an avatar, skinPic / skinPicture
+  // on the same line otherwise), or is
   // listed here with why it keeps the default (docs/rules/ui.md 「스킨 고르기」 operator pictures).
   // (since 2026-11-17 every operator picture wears the chosen skin — the briefing, 成就统计, S.W.E.E.P., the console, 干员持有
   // and the 名片干员 list too, maintainer request; only the defaults the callers fall back to and the 默认 tile stay)
@@ -418,13 +419,13 @@ describe('operator pictures in the chosen skin (shop card, icons)', () => {
     let routed = 0;
     for (const f of files) {
       read(f).split('\n').forEach((line, i) => {
-        if (!/\bchess(Avatar|Portrait)Url\(/.test(line) || /^\s*(\/\/|\*)/.test(line)) return;
-        if (/\bskinPic(ture)?\(/.test(line)) { routed++; return; }
+        if (!/\b(chess(Avatar|Portrait)|skinAvatar)Url\(/.test(line) || /^\s*(\/\/|\*)/.test(line)) return;
+        if (/\bskin(Pic(ture)?|AvatarUrl)\(/.test(line)) { routed++; return; }
         if (!Object.hasOwn(DEFAULT_ONLY, f)) bare.push(`${f}:${i + 1}`);
       });
     }
     assert.ok(routed >= 10, `pictures through the skin: ${routed}`);
-    assert.deepEqual(bare, [], 'an operator picture without the chosen skin: draw it with ui/skins.js skinPic(rec, kind, skinArt(), { own | skin }) before the default, '
+    assert.deepEqual(bare, [], 'an operator picture without the chosen skin: draw an avatar with ui/skins.js skinAvatarUrl(m, rec, { own | skin }), another picture with skinPic(rec, kind, skinArt(), { own | skin }) before the default, '
       + 'or list the file with its reason (docs/rules/ui.md 「스킨 고르기」)');
     for (const f of Object.keys(DEFAULT_ONLY)) assert.ok(files.includes(f), `${f} is gone: drop it from the list`);
   });

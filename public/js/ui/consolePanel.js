@@ -15,14 +15,15 @@
 // on m.private changes, the icon grid only for the open tab (docs/rules/render.md 「함정」).
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, roman, Roman, tierChipUrl } from './components.js';
+import { html, roman, Roman, tierChipUrl, TierChip } from './components.js';
 import { BondDisc } from './components.js';
 import { act } from './gameActions.js';
 import { toast, toastError } from './toasts.js';
 import { FeedbackModal, feedbackStore } from './feedback.js';
 import { bondBoardOf } from './hudArt.js';
-import { bondIconUrl, chessAvatarUrl, enemyIconUrl, itemIconUrl, uiUrl } from './assetUrls.js';
-import { skinArt, skinPic } from './skins.js';
+import { swapAvatarArt } from './equipReplace.js';
+import { bondIconUrl, enemyIconUrl, itemIconUrl, uiUrl } from './assetUrls.js';
+import { skinArt, skinAvatarUrl } from './skins.js';
 import { DIY, consoleItemEntries, debugEnemyEntries, debugEntries, diySlotsFullOf, filterDebugEntries, filterItemEntries, ourSideEnemyKeys, ownedBondSets } from './consoleLists.js';
 import { ownDiyRecord, pieceBondIds } from './gameLogic.js';
 import { useDocClass } from './device.js';
@@ -237,23 +238,16 @@ function Seg({ value, options, onChange, amber = false }) {
   return html`<span class=${cx('cxp__seg', amber && 'amber')}>${options.map(([v, label]) => html`<b key=${v} class=${cx(value === v && 'on')} onClick=${() => onChange(v)}>${label}</b>`)}</span>`;
 }
 
-/** @param {{ tier: number }} props */
-function TierBadge({ tier }) {
-  const u = tierChipUrl(tier);
-  return u ? html`<img class="cxp__tier" src=${u} alt=${roman(tier)} />` : html`<b class="cxp__tier"><${Roman} n=${tier} /></b>`;
-}
-
 /**
- * An operator / enemy picture on the official avatar plate and frame (equipReplace avatart_bg / _frame).
+ * An operator / enemy picture on the official avatar plate and frame (the swap dialog's: equipReplace.js swapAvatarArt).
  * @param {{ src?: string | null, kind?: string, tier?: number, children?: unknown }} props
  */
 function Pic({ src, kind = 'op', tier = 0, children }) {
-  const m = data.get('assets');
-  const bg = uiUrl(m, 'equipReplace/avatart_bg'), fr = uiUrl(m, 'equipReplace/avatart_frame');
+  const { bg, frame: fr } = swapAvatarArt();
   return html`<span class=${cx('cxp__pic', kind)} style=${bg ? `--ava:url("${bg}")` : undefined}>
     ${src ? html`<img src=${src} alt="" loading="lazy" />` : null}
     ${fr ? html`<i class="fr" style=${`--fr:url("${fr}")`}></i>` : null}
-    ${tier ? html`<${TierBadge} tier=${tier} />` : null}${children}</span>`;
+    ${tier ? html`<${TierChip} tier=${tier} size="sm" class="cxp__tier" />` : null}${children}</span>`;
 }
 
 /** @param {{ con: ConsoleView, priv: ConsolePriv | null, prep: boolean }} props */
@@ -280,7 +274,7 @@ function OpsTab({ con, priv, prep }) {
   };
   // in this browser's chosen skin (docs/rules/ui.md 「스킨 고르기」)
   const sk = skinArt();
-  const avatar = (/** @type {DebugEntry} */ e) => { const rec = e.kind === 'diy' ? { charId: e.charId } : data.lookup('chess', e.key); return skinPic(rec, 'avatar', sk, { own: true }) || chessAvatarUrl(m, rec); };
+  const avatar = (/** @type {DebugEntry} */ e) => { const rec = e.kind === 'diy' ? { charId: e.charId } : data.lookup('chess', e.key); return skinAvatarUrl(m, rec, { own: true }, sk); };
   // the bond filter button (css/console-panel.css .cxp__bchip): the official glyph as a mask over a token colour, the name
   // inside; five letters and more (라이타니엔) a size smaller
   const chip = (/** @type {ConsoleBond} */ b) => {
@@ -375,7 +369,7 @@ function DiyPop({ entry, at, priv, tierF, prep, onClose }) {
     if (ok) onClose();
   };
   return html`<div class="cxp__pop" ref=${ref} role="dialog" aria-label=${entry.name}>
-    <div class="ttl"><img src=${skinPic({ charId: cand.charId }, 'avatar', skinArt(), { own: true }) || chessAvatarUrl(m, { charId: cand.charId }) || ''} alt="" /><span><b>${entry.name}</b><small>${t('自选干员')}</small></span>
+    <div class="ttl"><img src=${skinAvatarUrl(m, { charId: cand.charId }, { own: true }) || ''} alt="" /><span><b>${entry.name}</b><small>${t('自选干员')}</small></span>
       <span class="cxp__sp"></span><button type="button" class="cxp__x" aria-label=${t('关闭')} onClick=${onClose}>×</button></div>
     <div class="cxp__row"><span class="cxp__k">${t('阶级')}</span>
       <${Seg} value=${tier} options=${Object.keys(cand.tiers).map(Number).map((n) => [n, html`<${Roman} n=${n} />`])} onChange=${setTier} /><span class="cxp__sp"></span>

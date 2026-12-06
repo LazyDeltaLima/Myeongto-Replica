@@ -4,7 +4,8 @@
 // (icon, tier, name, effect); the player picks the one to replace — it is DESTROYED — and confirms: g.equip
 // {itemUid, targetUid, replaceUid}. 取消 / ✕ / Esc / the backdrop change nothing (no intent is sent).
 // Official look from the local ui/battle sprites (equip_replace_bg, _opiton_bg, _opition_select_01/02_bg, _arrow_line /
-// _arrow_head, _avatart_bg / _frame, _round, _close, _comfirm_icon, _replace_icon), CSS look-alikes without them
+// _arrow_head, _avatart_bg / _frame, _round, _close, _comfirm_icon, _replace_icon; the avatar plate and frame else from the
+// web list's copies, swapAvatarArt), CSS look-alikes without them
 // (css/screens/game-panels.css .eqr).
 //
 //   replaceRequest(ctx, intent, getChess, getItem) → { targetUid, targetId, targetName, targetRec, item: {uid,id,name},
@@ -16,7 +17,8 @@
 import { useEffect, useState } from '../../vendor/hooks.module.js';
 import { html, Modal, Button, TierChip, MicroLabel } from './components.js';
 import { UnitThumb, RichText, GIcon } from './gameComponents.js';
-import { localAsset } from '../data.js';
+import { data, localAsset } from '../data.js';
+import { uiUrl } from './assetUrls.js';
 import { t, tParts } from '../../../shared/i18n.js';
 
 const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
@@ -79,6 +81,20 @@ const spriteVar = (/** @type {string} */ name, /** @type {string} */ sprite) => 
 };
 
 /**
+ * The dialog's avatar plate and frame (equip_replace_avatart_bg 110 / _avatart_frame 74): the local ui/battle sprites,
+ * else the web list's copies of the same pictures (equipReplace/avatart_bg / _frame). The console's operator cells
+ * (ui/consolePanel.js Pic) draw the same plate.
+ * @returns {{ bg: string|null, frame: string|null }}
+ */
+export function swapAvatarArt() {
+  const m = data.get('assets');
+  return {
+    bg: localAsset('ui/battle', 'equip_replace_avatart_bg') || uiUrl(m, 'equipReplace/avatart_bg') || null,
+    frame: localAsset('ui/battle', 'equip_replace_avatart_frame') || uiUrl(m, 'equipReplace/avatart_frame') || null,
+  };
+}
+
+/**
  * An item card of the dialog (the incoming item on top, the two equipped options below).
  * @param {{ id: string, item: { uid: number, id?: string, name?: string }, rec?: EqItem | null, selected?: boolean,
  *   option?: boolean, onPick?: (uid: number) => void }} props
@@ -116,11 +132,12 @@ export function EquipReplaceDialog({ request, getItem = () => null, busy = false
   useEffect(() => { setSel(null); }, [key]);
   if (!request) return null;
   const chosen = request.options.find((o) => o.uid === sel) || null;
+  const ava = swapAvatarArt();
   const style = [
     spriteVar('--eqr-bg', 'equip_replace_bg'), spriteVar('--eqr-opt', 'equip_replace_opiton_bg'),
     spriteVar('--eqr-sel', 'equip_replace_opition_select_02_bg'), spriteVar('--eqr-selbar', 'equip_replace_opition_select_01_bg'),
-    spriteVar('--eqr-round', 'equip_replace_round'), spriteVar('--eqr-ava', 'equip_replace_avatart_bg'),
-    spriteVar('--eqr-avaf', 'equip_replace_avatart_frame'), spriteVar('--eqr-aline', 'equip_replace_arrow_line'),
+    spriteVar('--eqr-round', 'equip_replace_round'), ava.bg ? `--eqr-ava:url("${ava.bg}");` : '',
+    ava.frame ? `--eqr-avaf:url("${ava.frame}");` : '', spriteVar('--eqr-aline', 'equip_replace_arrow_line'),
     spriteVar('--eqr-ahead', 'equip_replace_arrow_head'),
   ].join('');
   const confirmIcon = localAsset('ui/battle', 'equip_replace_comfirm_icon');
@@ -135,7 +152,7 @@ export function EquipReplaceDialog({ request, getItem = () => null, busy = false
       <p class="eqr__lead">${tParts('「{name}」的装备栏已满（{n}/{n}）。选择一件装备进行替换，{warn}。', { n: request.options.length, name: html`<b>${request.targetName}</b>`, warn: html`<b class="t-red">${t('被替换的装备将被销毁')}</b>` })}</p>
       <div class="eqr__top">
         <div class="eqr__op" title=${request.targetName}>
-          <span class="eqr__ava"><${UnitThumb} kind="chess" id=${request.targetId} golden=${request.golden} size="md" rec=${request.targetRec || null} ownSkin=${true} plate=${!localAsset('ui/battle', 'equip_replace_avatart_bg')} /></span>
+          <span class="eqr__ava"><${UnitThumb} kind="chess" id=${request.targetId} golden=${request.golden} size="md" rec=${request.targetRec || null} ownSkin=${true} plate=${!ava.bg} /></span>
           <span class="eqr__opname">${request.targetName}</span>
         </div>
         <span class="eqr__swap" aria-hidden="true">${swapIcon ? html`<img src=${swapIcon} alt="" draggable=${false} />` : html`<${GIcon} name="refresh" />`}</span>

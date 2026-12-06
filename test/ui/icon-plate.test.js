@@ -47,7 +47,7 @@ describe('UnitThumb draws no plate where the official view has none', () => {
     assert.match(read('public/js/ui/bondStrip.js'), /<\$\{UnitThumb\} kind="chess" id=\$\{mb\.id\}[^>]*plate=\$\{!hudArt\(\)\.cls\}/, `bond popup member — ${WHY}`);
     const eqr = read('public/js/ui/equipReplace.js');
     assert.match(eqr, /<\$\{UnitThumb\} kind="item"[^>]*plate=\$\{!localAsset\('ui\/battle', 'equip_replace_bg'\)\}/, `swap dialog item — ${WHY}`);
-    assert.match(eqr, /<\$\{UnitThumb\} kind="chess"[^>]*plate=\$\{!localAsset\('ui\/battle', 'equip_replace_avatart_bg'\)\}/, `swap dialog avatar — ${WHY}`);
+    assert.match(eqr, /<\$\{UnitThumb\} kind="chess"[^>]*plate=\$\{!ava\.bg\}/, `swap dialog avatar (swapAvatarArt) — ${WHY}`);
   });
 });
 

@@ -18,8 +18,8 @@ import { html, Icon, Spinner, Modal } from '../ui/components.js';
 import { makeLookups, BandIcon, BondGlyph, Img } from '../ui/gameComponents.js';
 import { data, useData } from '../data.js';
 import { fmtNum, diyRecordFor, cardStandIn } from '../ui/gameLogic.js';
-import { uiUrl, chessAvatarUrl, chessPortraitUrl, itemIconUrl } from '../ui/assetUrls.js';
-import { skinArt, skinPic } from '../ui/skins.js';
+import { uiUrl, chessPortraitUrl, itemIconUrl } from '../ui/assetUrls.js';
+import { skinArt, skinPic, skinAvatarUrl } from '../ui/skins.js';
 import { TITLE_HEX_SECTORS, titleSectorClip } from '../ui/titleHexagon.js';
 import { useStore, loadPref, savePref } from '../store.js';
 import {
@@ -35,15 +35,19 @@ import { seasonInfo, DEFAULT_SEASON } from '../../../shared/seasons.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { scriptOf } from '../../../shared/i18nPacks.js';
 
-/** @param {...any} p class names, arrays of them and falsy values (left out) */
+/** @import { DataJson } from '../data.js' */
+/** @import { GameLookups } from '../ui/gameComponents.js' */
+/** @import { StatsAggregate, StatsRecord, LineupEntry } from '../ui/stats.js' */
+
+/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * The doctor's line (name, trophies), the solo / co-op rows and the six titles: 总览 and the lobby's 成就统计.
- * @param {{ agg: any, gd: any, nickname: string }} props
+ * @param {{ agg: StatsAggregate, gd: GameLookups, nickname: string }} props
  */
 function ProfileBlock({ agg, gd, nickname }) {
-  const titles = (Array.isArray(gd.config?.titles) ? gd.config.titles : []).map((/** @type {any} */ x) => ({ ...x, count: agg.titles[x.id]?.count || 0 }));
+  const titles = (Array.isArray(gd.config?.titles) ? gd.config.titles : []).map((/** @type {DataJson} */ x) => ({ ...x, count: agg.titles[x.id]?.count || 0 }));
   // records whose room mode is unknown (`roomMode` null) count in the total but in neither mode row
   const unknownMode = Math.max(0, agg.count - agg.modes.solo.games - agg.modes.coop.games);
   return html`<div class="st-overview-details">
@@ -58,7 +62,7 @@ function ProfileBlock({ agg, gd, nickname }) {
         </div>
       <table class="st-modegrid"><tbody>
         ${[['solo', N_('独立模拟')], ['coop', N_('同盟模拟')]].map(([mode, label]) => {
-          const v = agg.modes[mode];
+          const v = agg.modes[/** @type {'solo' | 'coop'} */ (mode)];
           const metrics = [
             { value: v.games, label: N_('总模拟数') },
             { value: v.wins, label: N_('成功卫戍') },
@@ -83,7 +87,7 @@ function ProfileBlock({ agg, gd, nickname }) {
     </div>`;
 }
 
-/** @param {{ title: any, manifest: any, class?: string }} props */
+/** @param {{ title: string, manifest: DataJson, class?: string }} props */
 function RecordHeading({ title, manifest, class: cls }) {
   return html`<h3 class=${cx('st-record-heading', cls)} style=${`background-image:url(${uiUrl(manifest, 'statistics/headingBar')})`}>
     <span class="st-record-heading__icon" aria-hidden="true">
@@ -93,7 +97,7 @@ function RecordHeading({ title, manifest, class: cls }) {
   </h3>`;
 }
 
-/** @param {{ unit: any, gd: any }} props */
+/** @param {{ unit: LineupEntry, gd: GameLookups }} props */
 function AchievementOperator({ unit, gd }) {
   const base = gd.chess(unit.id);
   const backups = data.get('backups');
@@ -119,11 +123,11 @@ function AchievementOperator({ unit, gd }) {
 /**
  * 卫戍成就's peak (ui/stats.js highestBondRecord): the alliance of the most layers, that match's lineup (ten slots: the
  * portrait, tier, elite level and gear of each operator) and its active alliances.
- * @param {{ peak: ReturnType<typeof highestBondRecord>, gd: any }} props
+ * @param {{ peak: ReturnType<typeof highestBondRecord>, gd: GameLookups }} props
  */
 export function BondAchievement({ peak, gd }) {
   if (!peak) return html`<p class="st-hint">${t('暂无可用的盟约最高叠加战绩')}</p>`;
-  const bonds = (peak.player.bonds || []).filter((/** @type {any} */ b) => b.active).sort((/** @type {any} */ a, /** @type {any} */ b) => b.layers - a.layers);
+  const bonds = (peak.player.bonds || []).filter((b) => b.active).sort((a, b) => b.layers - a.layers);
   const lineup = peak.player.lineup;
   return html`<div class="st-achievement">
     <div class="st-achievement__peak">
@@ -137,7 +141,7 @@ export function BondAchievement({ peak, gd }) {
         : html`<li key=${i} class="st-achievement-unit is-empty" aria-hidden="true"><i></i><span>${t('NO INFO')}</span>
           <div class="st-achievement-unit__items"><div class="st-achievement-unit__slot"><i></i></div><div class="st-achievement-unit__slot"><i></i></div></div>
         </li>`)}</ul>
-      <ul class="st-achievement__bonds">${bonds.map((/** @type {any} */ bond) => html`<li key=${bond.bondId} title=${gd.bond(bond.bondId)?.name || bond.bondId}
+      <ul class="st-achievement__bonds">${bonds.map((bond) => html`<li key=${bond.bondId} title=${gd.bond(bond.bondId)?.name || bond.bondId}
         style=${`background-image:url(${uiUrl(gd.m, 'statistics/achievementBondTile')})`}>
         <${BondGlyph} bondId=${bond.bondId} />${gd.bond(bond.bondId)?.noStack ? null : html`<b class="num">${fmtNum(bond.layers)}</b>`}
       </li>`)}</ul>
@@ -145,7 +149,7 @@ export function BondAchievement({ peak, gd }) {
   </div>`;
 }
 
-/** The official statistics view fills and highlights counts at 20 awards. @param {{ titles: any[], manifest: any }} props */
+/** The official statistics view fills and highlights counts at 20 awards. @param {{ titles: DataJson[], manifest: DataJson }} props config.json titles with their counts */
 function TitleHexagon({ titles, manifest }) {
   const byId = new Map(titles.map((x) => [x.id, x]));
   const mask = uiUrl(manifest, 'statistics/titleMask');
@@ -189,7 +193,7 @@ function TitleHexagon({ titles, manifest }) {
 
 /**
  * Single-match records, always in the requested funds / promotions / defeats order.
- * @param {{ maxima: Record<string, number | null>, manifest: any }} props
+ * @param {{ maxima: Record<string, number | null>, manifest: DataJson }} props
  */
 function MatchRecords({ maxima, manifest }) {
   const rows = [
@@ -207,7 +211,7 @@ function MatchRecords({ maxima, manifest }) {
   </div>`;
 }
 
-/** 盟约记录: the three most used alliances and the first one's operators (盟约&策略 and the lobby's 成就统计). @param {{ agg: any, gd: any }} props */
+/** 盟约记录: the three most used alliances and the first one's operators (盟约&策略 and the lobby's 成就统计). @param {{ agg: StatsAggregate, gd: GameLookups }} props */
 function BondRecords({ agg, gd }) {
   useData('chess');
   const bonds = Object.entries(agg.bonds).sort((a, b) => (b[1].games - a[1].games) || a[0].localeCompare(b[0]));
@@ -234,7 +238,7 @@ function BondRecords({ agg, gd }) {
       <ul class="st-bond-members">
         ${members.map((chess) => html`<li key=${`${chess.charId}#${chess.tier}`} class="st-bond-member" title=${chess.name}
           style=${`background-image:url(${uiUrl(gd.m, 'statistics/memberFrame')})`}>
-          <${Img} src=${skinPic(chess, 'avatar', sk, { own: true }) || chessAvatarUrl(gd.m, chess)} class="st-bond-member__avatar" fallback=${html`<span>${chess.name}</span>`} />
+          <${Img} src=${skinAvatarUrl(gd.m, chess, { own: true }, sk)} class="st-bond-member__avatar" fallback=${html`<span>${chess.name}</span>`} />
           <${Img} src=${uiUrl(gd.m, `statistics/memberTier${chess.tier}`)} class="st-bond-member__tier" />
         </li>`)}
       </ul>` : null}`;
@@ -242,7 +246,7 @@ function BondRecords({ agg, gd }) {
 
 /**
  * 策略记录: the three most used strategies and the ones with the special mark (`records`: ui/stats.js achievementRecords).
- * @param {{ agg: any, gd: any, records: any[] }} props
+ * @param {{ agg: StatsAggregate, gd: GameLookups, records: StatsRecord[] }} props
  */
 function StrategyRecords({ agg, gd, records }) {
   const badges = strategyBadgeIds(records, data.get('bands'));
