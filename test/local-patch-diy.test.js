@@ -357,7 +357,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
       assert.equal(u.skill.sp, 0);
     });
 
-    test('持续攻击 under S3: a blank attack plays 2 piano notes at the S3 attack@atk_scale, phys (the skill override; review 2026-10-06)', () => {
+    test('持续攻击 under S3: a blank attack plays 2 piano notes, one hit each, at the S3 attack@atk_scale, phys (the skill override; review 2026-10-06)', () => {
       const scale = recOf('oblvns', { sk: 2 }).skill.bb['attack@atk_scale'];
       assert.ok(scale > 1);
       const h = makeBattle({ seed: 5, timeLimit: 60, captureNoisy: true, autoFinish: false,
@@ -373,7 +373,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
       h.b.dealDamage = (src, t, d) => { if (src === u && d?.tags?.includes('blankNote') && u.skill.active) hits.push({ d, atk: u.s.atk }); return orig(src, t, d); };
       h.run(3);
       const born = h.eventsOf('fx').filter((e) => e[1] === 'oblvnsNote' && e[4].e === 'born' && e[4].m === 's3'); // s3m: the 2 organ notes, one each
-      assert.ok(born.length > 0 && born.every((e) => e[4].w === 2), `S3 piano notes are 2 each (${born.map((e) => e[4].w)})`);
+      assert.ok(born.length > 0 && born.every((e) => (e[4].w ?? 1) === 1), `S3 piano notes are one note each (${born.map((e) => e[4].w)})`);
       h.run(12);
       assert.ok(hits.length > 0, 'a blank note landed during S3');
       for (const { d } of hits) assert.equal(d.type, 'phys');
@@ -509,6 +509,77 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
       const twice = [...strikes.values()].filter((l) => l.length === 2);
       assert.ok(twice.length > 0 && twice.every((l) => l[1] > l[0]), 'a Fever attack lands twice, its notes at different times');
       assert.ok([...strikes.values()].every((l) => l.length <= 2));
+    });
+
+    // docs/rules/diy.md 「사키코」 S1 / S3 음표 간격 (op-oblvns.js S1_GAP / S3_GAP; skill prefab skchr_oblvns_1, charpack mode S3)
+
+    test('S1 新月的苏醒: the 8 notes are spells 0.1 s × the Skill_1 clip scale apart, each at the enemy her attack would pick', () => {
+      const h = makeBattle({ seed: 5, timeLimit: 60, captureNoisy: true,
+        units: [op('oblvns', { sk: 0, row: 10, col: 4, carryState: { sp: 999 } })],
+        enemies: [{ key: ENEMY, time: 0, route: 0, count: 8, interval: 1.2 }, { key: ENEMY, time: 1, route: 1, count: 6, interval: 1.6 }] });
+      const u = h.unit(1);
+      const out = [];
+      const fx0 = h.b.fx.bind(h.b);
+      h.b.fx = (k, p) => {
+        if (k === 'oblvnsNote' && p.e === 'born' && p.id === u.id && p.m === 's1') out.push({ t: h.b.time, i: p.i ?? 0, target: p.t ?? null });
+        return fx0(k, p);
+      };
+      h.run(16);
+      assert.equal(h.b.errors.length, 0);
+      const cast = u.skill.cast;
+      const scale = Math.min(cast.max, Math.max(0.1, u.s.interval / cast.dur));
+      const first = out.findIndex((n) => n.i === 1);
+      assert.ok(first >= 0 && out.length >= first + 8, `${out.length} S1 notes`);
+      const one = out.slice(first, first + 8);
+      assert.deepEqual(one.map((n) => n.i), [1, 2, 3, 4, 5, 6, 7, 8]);
+      const gaps = one.slice(1).map((n, k) => n.t - one[k].t);
+      // (the sim steps in battle.dt: each gap within one step of 0.1 × scale)
+      assert.ok(gaps.every((g) => Math.abs(g - 0.1 * scale) <= h.b.dt + 1e-9), `gaps ${gaps.map((g) => g.toFixed(3))} ≈ ${(0.1 * scale).toFixed(3)}`);
+      assert.ok(scale > 0.6, `her attack interval scales the clip (${scale})`);
+      // HATRED_DES, one target per spell: notes of one cast share their target while it lives
+      assert.ok(one.filter((n) => n.target != null).length >= 2 && new Set(one.map((n) => n.target).filter((t) => t != null)).size === 1,
+        `targets ${one.map((n) => n.target)}`);
+    });
+
+    test('S3 残月的余响: per attack 2 piano notes 0.1 s × swing scale apart at one target, 2 organ notes at once and 0.05 s later; blank: 0.2 s, organ 0.1 / 0.15 s', async () => {
+      const { attackTiming } = await import('../server/sim/ai.js');
+      const h = makeBattle({ seed: 5, timeLimit: 90, captureNoisy: true, autoFinish: false,
+        enemies: [{ key: ENEMY, time: 6, route: 0, count: 6, interval: 1.5 }],
+        units: [op('oblvns', { sk: 2, row: 10, col: 4 })] });
+      h.step(1);
+      const u = h.unit(1);
+      u.skill.activate('manual', { free: true });
+      h.runUntil(() => u.skill.active, 2);
+      assert.ok(u.skill.active);
+      const strikes = [];
+      const fx0 = h.b.fx.bind(h.b);
+      const piano = [], organ = [];
+      h.b.fx = (k, p) => {
+        if (k === 'oblvnsNote' && p.e === 'born' && p.id === u.id && u.skill.active) (p.m === 's3' ? piano : p.m === 's3m' ? organ : []).push({ t: h.b.time, target: p.t ?? null, blank: !!p.b, w: p.w ?? 1 });
+        return fx0(k, p);
+      };
+      h.b.on('beforeAttack', (c) => { if (c.attacker === u) strikes.push({ t: h.b.time, scale: attackTiming(u).scale }); });
+      h.run(20);
+      assert.equal(h.b.errors.length, 0);
+      assert.ok(piano.every((n) => n.w === 1), 'one hit per piano note');
+      const near = (a, b) => Math.abs(a - b) <= h.b.dt + 1e-9;
+      // blank attacks (before the enemies come): piano at 0 and 0.2, organ at 0.1 and 0.15
+      const b0 = piano.find((n) => n.blank);
+      assert.ok(b0, 'a blank S3 attack');
+      assert.ok(piano.some((n) => n.blank && near(n.t - b0.t, 0.2)), 'blank piano spell 2 at 0.2 s');
+      assert.ok(organ.some((n) => near(n.t - b0.t, 0.1)) && organ.some((n) => near(n.t - b0.t, 0.15)), `organ at 0.1 / 0.15 s (${organ.slice(0, 4).map((n) => (n.t - b0.t).toFixed(3))})`);
+      // an attack on an enemy: piano at the strike and 0.1 × scale later, same target; organ at the strike and 0.05 s later
+      const s = strikes.find((x) => piano.some((n) => !n.blank && near(n.t, x.t)));
+      assert.ok(s, 'an S3 attack on an enemy');
+      const p = piano.filter((n) => !n.blank && n.t >= s.t - 1e-9 && n.t <= s.t + 0.1 * s.scale + h.b.dt + 1e-9);
+      assert.equal(p.length, 2, `two piano spells (${p.map((n) => (n.t - s.t).toFixed(3))})`);
+      assert.ok(near(p[1].t - p[0].t, 0.1 * s.scale) && p[0].target != null && p[1].target === p[0].target, 'spell 2 0.1 × scale later at the same target');
+      const o = organ.filter((n) => n.t >= s.t - 1e-9 && n.t <= s.t + 0.05 + h.b.dt + 1e-9);
+      assert.equal(o.length, 2, `two organ notes (${o.map((n) => (n.t - s.t).toFixed(3))})`);
+      assert.ok(near(o[0].t, s.t) && near(o[1].t - o[0].t, 0.05) && o[0].target != null && o[1].target === o[0].target);
+      // one ExtraAttackMagic per attack: as many organ notes as twice the attacks (blank or not)
+      const attacks = piano.length / 2;
+      assert.ok(Math.abs(organ.length - piano.length) <= 2, `organ ${organ.length} vs piano ${piano.length} (${attacks} attacks)`);
     });
   });
 

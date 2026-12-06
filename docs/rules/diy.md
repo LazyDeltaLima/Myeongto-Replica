@@ -335,10 +335,16 @@
     `angle` 15 → 정면 ±13.125°(3.75° 간격, 30° 부채꼴) 8개. 그 전엔 비율을 360°에 곱해 한 바퀴로 뿌렸다 [추정이었음]. **1번 음표(가장 센 1.0배)는
     보는 방향의 왼쪽(반시계)** (관리자 결정 2026-10-11 「공식 부호」): 공식 클라 `LitePhysicsUtil.Rotate` = `Quaternion.AngleAxis(a, up)
     · dir`, 축 `up` (0,0,−1) — 축이 −z면 +a가 시계 방향이라 1번(a = −13.125°)은 반시계, 8번(+13.125°)이 시계 쪽. 오른쪽을 보면 1번이 화면 위쪽,
-    0.06초마다 아래로. 그 전(2026-10-10 ~ 10-11)엔 거울상(1번이 시계 쪽). **[추정]**: 이 부호는 전투 월드 좌표가 x = 열, y = 행(화면 위), 높이 = −z라는
+    한 간격마다 아래로. 그 전(2026-10-10 ~ 10-11)엔 거울상(1번이 시계 쪽). **[추정·화면]**: 이 부호는 전투 월드 좌표가 x = 열, y = 행(화면 위), 높이 = −z라는
     전제에서만 맞다 — 그 전제는 화면으로 확인 안 함(관리자는 S1을 거의 안 쓰고 이 가정을 받아들임, 2026-10-11). ±20° 무작위는 대칭이라 영향 없음.
     `op-oblvns.js` S1 `deg` 부호. 테스트 `test/local-patch-diy.test.js` 「丰川祥子 S1」, 실제 경기 경로 `test/local-patch-diy-oblvns.test.js`
-    「丰川祥子 S1 through the real match path」(오른쪽을 볼 때 1번 +13.125° … 8번 −13.125°). 공격 대상이 있으면 그 적을, 없으면 음표 반경 안에서 음표에
+    「丰川祥子 S1 through the real match path」(오른쪽을 볼 때 1번 +13.125° … 8번 −13.125°).
+    **S1 음표 간격·대상** (2026-12-06 공식 클라에서 확인, 스킬 프리팹 `skchr_oblvns_1` = `AbilitySelectableGroup`): 시전이 시작될 때 사거리에 적이 있으면
+    `RangedMulti`(`_additionalTimes` 7 → 시전 8번), 없으면 `RangedAlways`(무작위 칸)를 고른다. 시전 사이는 `_triggerDelta` × m_animScale — `RangedMulti` 0.1,
+    `RangedAlways` 0.04 — 이고, 둘 다 `Skill_1` 클립(`_maxAnimScale` 1.2)이라 m_animScale = 공격 간격 ÷ 클립 길이를 [0.1, 1.2]로 자른 값(시전 클립 배율과 같음).
+    `RangedMulti`는 시전마다 대상을 다시 고르고(`_selectTargetTiming` 1 BEFORE_SPELL_START) 선택자가 일반 공격과 같은 HATRED_DES·`_maxNum` 1이라 8개가
+    모두 그때 그녀의 공격 대상 한 명을 쫓는다. 2026-12-06 전엔 0.06초 고정 간격에 음표마다 사거리의 적을 돌아가며 골랐다(근거 없음). `op-oblvns.js S1_GAP`.
+    시험 `test/local-patch-diy.test.js` 「S1 新月的苏醒」. 공격 대상이 있으면 그 적을, 없으면 음표 반경 안에서 음표에
     가장 가까운 선택 가능한 적을 주기마다 찾는다(PRTS 「选择自身一定范围内距离音符自身最近的可选目标」). 최소 자유 시간이 지나고 대상이 있으면
     추적, 대상이 사라지면 현재 방향으로 다시 자유 비행(PRTS 「以当前运动方向重新进入至【自由移动】状态」). 사키코의 공격 범위 밖에서 대상 없이
     연속 `delay`(재능 bb 1초, 클라이언트 `passby_delay` 1.0)초 있으면 사라진다(PRTS 「音符位于自身攻击范围外时，若连续1s以上不存在跟踪目标则消失」)
@@ -353,7 +359,20 @@
     키트가 엔진 투사체를 넘겨받을 때 `projectile.cachedAtk`(공격력·攻击倍率 배수)를 적고 엔진 `resolveHit`이 그 값을 쓴다. 트레잇의 원거리 감소(80%)와
     LOR-Y의 「스킬 중 감소 없음」은 지금처럼 도착 때 판정 [추론: 공식은 감소도 캐시에 들어갈 수 있음]. 테스트 `test/local-patch-diy-oblvns.test.js`
     (버프 없이·쏜 직후 공격력 2배 두 판의 같은 음표 피해가 같음, 실제 매치 경로 포함). S2 피아노의 관통은
-    그림만(피해는 1명: `_maxHitNum` 1). 사인 비행은 그림만, 시뮬레이션은 직선. 한 음표가 2타(S3 피아노)면 `w: 2`로 세고 그림도 2개.
+    그림만(피해는 1명: `_maxHitNum` 1). 사인 비행은 그림만, 시뮬레이션은 직선.
+    **S3 음표 수·간격** (2026-12-06 공식 클라에서 확인, charpack 모드 `S3`): 피아노는 `Attack/RangedMulti`(`MultiRangedAttack`, `_additionalTimes` 1,
+    `_triggerDelta` 0.1, `_maxAnimScale` 1)의 시전 둘 — 공격마다 **따로 나는 음표 둘**(1타씩, 둘째는 m_animScale × 0.1초 뒤, 첫 시전의 대상
+    = 저항이 가장 높은 적(MAGIC_RESIST_DES)을 그대로 쫓음(`_selectTargetTiming` 0; 그 적이 사라졌으면 자유 비행), 그때 공격력 캐시). 지속 공격
+    `Attack/RangedAlways`는 클립이 없어 m_animScale 1, 둘째가 0.2초 뒤. 오르간 음표 둘은 `GeneralAbilities/ExtraAttackMagic`(`RangedMulti`: 방어가 가장 높은
+    적(DEF_DES), 없으면 `RangedAlways`: 무작위 칸; `_additionalTimes` 1·`_triggerDelta` 0.05, 클립 없음 → 0.05초 간격)이고, 그것을 부르는 것은
+    `oblvns_s_3[trigger_ability_ranged]`의 ON_BUFF_FINISH `TriggerAbility`(`_checkCanUseAblityFlag`: 행동할 수 없으면 없음)다. 두 공격 능력의
+    `BuffToOwnerDuringAbility`(`_startEvent` 4 ON_SPELL_ON, `_endEvent` 3 ON_CAST_END)는 `m_buffAdded`로 **한 시전에 한 번만** 그 버프를 붙이므로
+    공격마다 오르간 시전은 하나(음표 둘)다. `RangedMulti` 쪽 버프는 수명 유형이 IMMEDIATELY라(`Buff.FetchDuration` → `Misc.GetLifeValue` 0) 첫 버프
+    틱에 끝나 첫 피아노 시전과 함께, `RangedAlways` 쪽은 LIMITED 0.1초라 첫 시전 0.1초 뒤(시전이 먼저 끝나면 그때) 오르간이 나간다
+    **[추론: 능력 블랙보드에 `duration` 키가 없다고 봄 — S3 블랙보드에 없음 — 있으면 그 값이 수명]**. `ExtraAttackMagic`의 `_cooldown` 0.1은 공격마다
+    한 번이라 막는 일이 없다. **[추정·엔진: IMMEDIATELY 버프가 시전과 같은 틱에 끝나는지 다음 프레임인지는 안 읽음, 같은 틱으로 둠]**.
+    2026-12-06 전엔 피아노 한 음표가 2타(`w: 2`)였고 오르간은 공격 0.1·0.2초 뒤였다. `op-oblvns.js S3_GAP`. 시험 `test/local-patch-diy.test.js`
+    「S3 残月的余响」·「持续攻击 under S3」.
     **S2 Fever의 둘째 음표** (2026-12-04 공식 클라에서 확인, charpack 모드 `S2_Fever`·`S2_Fever_Mag`): 두 모드의 공격 능력 셋(`Combat`·`Attack/RangedMulti`
     `MultiRangedAttack`, `Attack/RangedAlways` `MultiProjectileToTileAbility`)이 모두 `_additionalTimes` 1·`_triggerDelta` 0.2다 — 공격마다 둘째 시전이
     m_animScale × 0.2초 뒤(`OnWaitForTriggerDelta`, `_waitAttackEventForAllAttacks` 꺼짐) **따로 나는 음표 하나**(1타, 그때 공격력을 캐시)를 쏘고, 그 시전은
@@ -361,7 +380,8 @@
     둘째는 없다. 2026-12-04 전엔 한 음표가 2타(`w: 2`)였다. 두 모드의 `GeneralAbilities/ExtraAttack`(오르간 `_s2_slow`·`_s2_slow_t`)·`ExtraAttackMelee`는
     이 모드에서 아무것도 시전하지 않는다: 버프 템플릿의 `TriggerAbility`는 S3의 `ExtraAttackMagic`만 부르고(EN 전체·CN 규정 표), 사키코·Ave Mujica 다른
     멤버의 프리팹에도 그 이름을 부르는 컴포넌트가 없다 — 재능 2 `ComposedRangeTalent._attachedAbilityNames`는 그 능력들에 재능 범위를 붙일 뿐이다.
-    **[추정·미조사: 지속 공격(RangedAlways)은 제 클립이 없어 그 m_animScale을 그녀 휘두름의 배율로 씀 — 클립 없는 능력의 배율 계산을 안 읽음]**.
+    지속 공격(RangedAlways)은 `_animKey`가 없어 `AbstractAnimatedAbility.UpdatePlaybackSpeed`가 클립을 찾지 못하고 m_animScale 1을 두므로 둘째는
+    배율 없이 0.2초 뒤다(2026-12-06 공식 클라에서 확인; 그 전엔 추정으로 휘두름 배율을 곱함).
     `op-oblvns.js FEVER_GAP`. 시험 `test/local-patch-diy.test.js` 「S2 满月的舞会」(실제 경기 경로는 Fever 450에 닿지 않아 없음).
     도착 판정 거리는 피아노 0.8(PRTS 「激活0.8半径的碰撞」; 클라 `projectile_chr_oblvns_s2`·`_s2_t` 루트 `CircleCollider2D` m_Radius 0.8 + `_maxHitNum` 1,
     도착하면 `MovementSwitchControllerOblvns`가 3.0칸/s로 `passby_delay` 0.5초 미끄러진 뒤 멈춤 — 2026-10-10 확인. 클라 히트 검사는 0.1초 주기의

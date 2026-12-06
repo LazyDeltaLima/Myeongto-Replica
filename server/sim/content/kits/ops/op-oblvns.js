@@ -20,8 +20,8 @@
 // that 57 client projectiles use with `_lifeTime` 0 (shields, rays living until their logic ends) — so not a timer
 // [inference]; NOTE_SAFETY only bounds a note that could chase forever (a sim guard, not a game rule).
 // When she leaves, every note not tracing is cleared (PRTS "自身退场时，清除所有不处于【跟踪移动】状态的音符"). The note
-// count is the live notes (client: oblvns_t_1[cnt] +1 on a note's birth, −1 on its end). One note per attack (S3 piano: 2,
-// its profile hits), 8 per S1 cast, S3 + 2 organ notes; S2 in Fever: a second note FEVER_GAP later (FEVER_GAP below). Each note change is a battle.fx 'oblvnsNote' event
+// count is the live notes (client: oblvns_t_1[cnt] +1 on a note's birth, −1 on its end). One note per attack, 8 per S1
+// cast S1_GAP apart; S3: 2 piano + 2 organ notes (S3_GAP); S2 in Fever: a second note FEVER_GAP later (FEVER_GAP below). Each note change is a battle.fx 'oblvnsNote' event
 // for the client's official note effect (render/fxgame.js).
 // 持续攻击 (talent 1, local patch 2026-10-05; namu 4.6 / PRTS 备注): with no enemy in range she keeps attacking at her
 // attack interval — each such attack recovers attack-type SP and plays an untargeted note (counts for the stacks), which
@@ -82,10 +82,33 @@ const FEVER_NEED = 450, FEVER_TIME = 20, NOTE_SAFETY = 60;
  * Until 2026-12-04 one note hit twice (`w` 2). The modes' GeneralAbilities `ExtraAttack` / `ExtraAttackMelee` (organ notes
  * _s2_slow / _s2_slow_t) are cast by nothing in this mode: no buff template (`TriggerAbility` names only S3's
  * `ExtraAttackMagic`), no prefab component, no Ave Mujica member's prefab names them — talent 2's ComposedRangeTalent
- * `_attachedAbilityNames` only lends them its range. [추정·미조사: the RangedAlways (blank) ability plays no clip of its own —
- * its m_animScale is taken as her swing's, attackTiming().scale; how the client scales it is not read.]
+ * `_attachedAbilityNames` only lends them its range. The RangedAlways (blank) ability has no `_animKey`: the client's
+ * `AbstractAnimatedAbility.UpdatePlaybackSpeed` finds no clip for it and keeps m_animScale 1, so its spell 2 comes 0.2 s
+ * after the first, unscaled (official client check 2026-12-06); the swing's own scale is the RangedMulti / Combat one's.
  */
 const FEVER_GAP = 0.2;
+/**
+ * S1 (skill prefab `skchr_oblvns_1`, an AbilitySelectableGroup; official client check 2026-12-06): `RangedMulti` (an enemy in
+ * range at the cast; `_additionalTimes` 7) spaces its 8 spells `_triggerDelta` 0.1 × m_animScale, `RangedAlways` (none:
+ * notes to random tiles) 0.04 × m_animScale; both play `Skill_1` (`_maxAnimScale` 1.2), so m_animScale is the cast's clip
+ * scale (skills.js castTiming: attack interval ÷ clip within [0.1, 1.2]). Until 2026-12-06 0.06 s flat.
+ */
+const S1_GAP = Object.freeze({ multi: 0.1, always: 0.04 });
+/**
+ * S3 (charpack mode `S3`; official client check 2026-12-06): `Attack/RangedMulti` (`MultiRangedAttack`, `_additionalTimes` 1,
+ * `_triggerDelta` 0.1 × m_animScale, `_maxAnimScale` 1) fires its 2 piano notes as two spells, one note each, the second
+ * at the first spell's target (`_selectTargetTiming` 0; gone → it flies free); `Attack/RangedAlways` (blank, no clip:
+ * m_animScale 1) 0.2 s apart. The organ notes are `GeneralAbilities/ExtraAttackMagic` (RangedMulti: DEF_DES target, else
+ * RangedAlways: random tile; `_additionalTimes` 1, `_triggerDelta` 0.05, no clip), cast by `oblvns_s_3[trigger_ability_ranged]`'s
+ * ON_BUFF_FINISH `TriggerAbility` (`_checkCanUseAblityFlag`). Each attack ability's `BuffToOwnerDuringAbility` adds that buff
+ * on ON_SPELL_ON once per cast (`m_buffAdded`, cleared on ON_CAST_END), so one ExtraAttackMagic — 2 organ notes — per attack:
+ * RangedMulti's buff is IMMEDIATELY (`Buff.FetchDuration` → `Misc.GetLifeValue` 0) and ends on its first tick, at the first
+ * piano spell; RangedAlways' is LIMITED 0.1 s [추론: her ability blackboard has no `duration` key — the S3 blackboard has
+ * none —, so the buff's own `lifeTime` 0.1 holds]. Its `_cooldown` 0.1 never blocks a cast (one per attack). [ASSUMED: engine
+ * internals — the IMMEDIATELY buff ending in the same step as the spell, not the next frame.] Until 2026-12-06 one piano
+ * note hit twice (`w` 2) and the organ notes left 0.1 / 0.2 s after the attack.
+ */
+const S3_GAP = Object.freeze({ piano: 0.1, blank: 0.2, organ: 0.05, organAfterBlank: 0.1 });
 /**
  * Note flight per client projectile prefab (tiles/s, s): `free` the free-flight speed (`sine`: its 扩张正弦 amplitude,
  * drawn by the client only — the sim flies straight), tracing at `track` turning `turn`/s (direction lerp; PRTS "转向速度
@@ -250,16 +273,34 @@ function sakiko(bb, chess, def) {
       if (n.outT >= noteDelay) end('gone');
     }
   };
-  /** S3: the 2 organ notes of an attack (_s3_mag, arts, attack@atk_scale with the ATK of the attack), 0.1 s apart. @param {Battle} battle @param {Unit} unit @param {Unit | null | undefined} target */
-  const s3Organ = (battle, unit, target) => {
-    const seq = unit.deploySeq, amount = unit.s.atk * num(bb['attack@atk_scale'], 1.8);
-    for (let i = 0; i < 2; i++) {
-      battle.after(0.1 * (i + 1), () => {
-        if (unit.deploySeq !== seq || !live(unit)) return;
-        spawnNote(battle, unit, { mode: 's3m', target: target && target.alive ? target : null,
-          hit: (t) => battle.dealDamage(unit, t, { amount, type: 'arts', isAttack: true, tags: ['note'] }) });
-      }, { owner: unit });
-    }
+  /** Her cast's m_animScale (skills.js castTiming: the skill clip scaled to its time). @param {Unit} unit */
+  const castScale = (unit) => {
+    const sk = unit.skill, dur = num(sk?.cast?.dur);
+    return sk && dur > 0 ? sk.castTiming().action / dur : 1;
+  };
+  /**
+   * S3: ExtraAttackMagic, `wait` s from now (S3_GAP) — 2 organ notes (_s3_mag, arts, attack@atk_scale with the ATK cached as
+   * each leaves) S3_GAP.organ apart, at the highest-DEF enemy of her range picked as it casts (none: they fly free).
+   * @param {Battle} battle @param {Unit} unit @param {number} wait
+   */
+  const s3Organ = (battle, unit, wait) => {
+    const seq = unit.deploySeq;
+    const ok = () => unit.deploySeq === seq && live(unit) && unit.canAct && s3On(unit);
+    /** @param {Unit | null} target */
+    const one = (target) => {
+      const amount = unit.s.atk * num(bb['attack@atk_scale'], 1.8) * num(unit.s.atkScaleMul, 1);
+      spawnNote(battle, unit, { mode: 's3m', target: target && noteTargetOk(target) ? target : null,
+        hit: (t) => battle.dealDamage(unit, t, { amount, type: 'arts', isAttack: true, tags: ['note'] }) });
+    };
+    const cast = () => {
+      if (!ok()) return;
+      const pool = inRange(battle, unit);
+      const target = pool.length ? [...pool].sort((a, b) => num(b.s?.def) - num(a.s?.def))[0] : null;
+      one(target);
+      battle.after(S3_GAP.organ, () => { if (ok()) one(target); }, { owner: unit });
+    };
+    if (wait > 0) battle.after(wait, cast, { owner: unit });
+    else cast();
   };
   /** Live notes (the 颂乐音符 count). @param {Unit} unit */
   const noteCount = (unit) => /** @type {OblvnsNote[]} */ (unit.mem.noteList || []).reduce((a, n) => a + n.w, 0);
@@ -268,11 +309,17 @@ function sakiko(bb, chess, def) {
       // 新月的苏醒 (charges 2): 8 notes, arts, decreasing scales, fanned over the enemies of her range
       skchr_oblvns_1: {
         kind: instantKind(def),
-        onStart({ battle, unit }) { startFeverIfFull(battle, unit); },
+        onStart({ battle, unit }) {
+          startFeverIfFull(battle, unit);
+          // the group picks its ability as the cast starts: RangedMulti with an enemy in range, else RangedAlways (S1_GAP)
+          unit.mem.s1Gap = (inRange(battle, unit).length ? S1_GAP.multi : S1_GAP.always) * castScale(unit);
+        },
         onStrike({ battle, unit }) {   // (RangedAlways / RangedMulti `_selectTargetTiming` 1)
           const scales = [bb.atk_scale, bb.atk_scale_2, bb.atk_scale_3, bb.atk_scale_4, bb.atk_scale_5, bb.atk_scale_6, bb.atk_scale_7, bb.atk_scale_8].map((v) => num(v));
-          const seq = unit.deploySeq, fanAngle = num(bb.angle, 15);
-          // local patch 2026-10-06: 8 notes (client projectile_chr_oblvns_s1_1…8), each at an enemy of her range, the
+          const seq = unit.deploySeq, fanAngle = num(bb.angle, 15), gap = num(unit.mem.s1Gap, S1_GAP.multi * castScale(unit));
+          // local patch 2026-10-06: 8 notes (client projectile_chr_oblvns_s1_1…8), one spell each S1_GAP apart: each spell
+          // picks again (`_selectTargetTiming` 1 BEFORE_SPELL_START) the one enemy her attack would (selector HATRED_DES,
+          // `_maxNum` 1 — until 2026-12-06 the notes went round the enemies of her range), the
           // damage (ATK cached at the cast) when it arrives. Their free flight fans around her facing (2026-10-10, client
           // code BasicMovement._InitDirectionByStart with `_useSourceDirectionArcAngleWithRatio`): angle × (2·ratio − 1),
           // ratio = `_sourceDirectionArcAngleRatio` (2i+1)/16, angle = the skill blackboard `angle` (15) → ±13.125° in
@@ -281,12 +328,11 @@ function sakiko(bb, chess, def) {
           // note 1 (a = −13.125°, the 1.0× one) leaves to the LEFT of her facing, note 8 to the right (maintainer decision
           // 2026-10-11: the official sign; until then the mirror image). [ASSUMED: battle world x = column, y = row (screen
           // up), height −z — the premise of that sign, not checked on screen.] Here + = counter-clockwise (spawnNote).
-          scales.forEach((s, i) => battle.after(0.06 * i, () => {
+          scales.forEach((s, i) => battle.after(gap * i, () => {
             if (unit.deploySeq !== seq || !live(unit)) return;
             const pool = inRange(battle, unit);
-            if (pool.length) sortEnemyTargets(battle, unit, pool, null);
             const amount = unit.s.atk * s;
-            spawnNote(battle, unit, { mode: 's1', target: pool.length ? pool[i % pool.length] : null, deg: -fanAngle * (2 * ((2 * i + 1) / 16) - 1), fan: i + 1,
+            spawnNote(battle, unit, { mode: 's1', target: pool.length ? sortEnemyTargets(battle, unit, pool, null)[0] : null, deg: -fanAngle * (2 * ((2 * i + 1) / 16) - 1), fan: i + 1,
               hit: (t) => {
                 battle.fx('burst', { x: t.x, y: t.y, id: unit.id });
                 battle.dealDamage(unit, t, { amount, type: 'arts', isSkill: true, tags: ['skill', 'note'] });
@@ -311,11 +357,11 @@ function sakiko(bb, chess, def) {
         },
       },
       // 残月的余响: range 3-21; each attack: 2 piano notes (phys) at the highest-RES enemy + 2 organ notes (arts) at the
-      // highest-DEF one, attack@atk_scale each
+      // highest-DEF one, attack@atk_scale each — each note its own spell, one hit (S3_GAP)
       skchr_oblvns_3: {
         kind: 'duration',
         targeting: { rangeGrid: skillGridOf(def), showOwnRange: true },
-        attack: { atkScale: num(bb['attack@atk_scale'], 1.8), hits: 2, dmgType: 'phys' },
+        attack: { atkScale: num(bb['attack@atk_scale'], 1.8), dmgType: 'phys' },
         onStart({ battle, unit }) { startFeverIfFull(battle, unit); },
         ...recastInFever,
       },
@@ -335,12 +381,19 @@ function sakiko(bb, chess, def) {
           const mine = P.list.filter((p) => p.source === unit && p.age === 0 && p.onHit);
           if (!mine.length) return;
           P.list = P.list.filter((p) => !mine.includes(p));
-          const mode = modeOf(unit), w = Math.max(1, num(battle.effectiveProfile(unit)?.hits, 1)); // S3's hits: 2 is a skill override
+          const mode = modeOf(unit), w = Math.max(1, num(battle.effectiveProfile(unit)?.hits, 1));
           const cachedAtk = { atk: unit.s.atk, atkScaleMul: unit.s.atkScaleMul };
-          const twice = feverTwice(battle, unit), seq = unit.deploySeq;
+          const twice = feverTwice(battle, unit), s3 = s3On(unit), seq = unit.deploySeq;
           for (const p of mine) {
             /** @type {Projectile & { cachedAtk?: unknown }} */ (p).cachedAtk = cachedAtk;
             spawnNote(battle, unit, { mode, target: p.target, w, hit: (t, n) => p.onHit?.({ battle, projectile: p, target: t, x: n.x, y: n.y }) });
+            // S3: the RangedMulti's spell 2 (S3_GAP.piano × the swing's scale) — its own note, at the same target, the ATK cached as it leaves
+            if (s3) battle.after(S3_GAP.piano * /** @type {number} */ (attackTiming(unit).scale), () => {
+              if (unit.deploySeq !== seq || !live(unit) || !unit.canAct || !s3On(unit)) return;
+              const again = { cachedAtk: { atk: unit.s.atk, atkScaleMul: unit.s.atkScaleMul } };
+              spawnNote(battle, unit, { mode, target: p.target && noteTargetOk(p.target) ? p.target : null,
+                hit: (t, n) => p.onHit?.({ battle, projectile: again, target: t, x: n.x, y: n.y }) });
+            }, { owner: unit });
             // S2 in Fever: the spell 2 of the same attack (FEVER_GAP) — its own note, with the ATK cached as it leaves
             if (twice) battle.after(FEVER_GAP * /** @type {number} */ (attackTiming(unit).scale), () => {
               if (unit.deploySeq !== seq || !live(unit) || !unit.canAct) return;
@@ -368,7 +421,7 @@ function sakiko(bb, chess, def) {
           // the attack clip, no target; 'RangedAlways' (the 'atk' 5th field) names the attack group's child the client casts
           // here — it has no ability bank, so audio.js sounds none of the attack's cues, only the note's birth (fx `b`)
           battle._ev(['atk', unit.id, null, prof.projectile || 'arrow', 'RangedAlways']);
-          // the cached ATK × attack scale of this attack; S2 organ: arts (its profile copy); S3: two hits
+          // the cached ATK × attack scale of this attack; S2 organ: arts (its profile copy); S3: phys
           const atk = unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1);
           const type = prof.dmgType === 'arts' ? 'arts' : 'phys', hits = Math.max(1, num(prof.hits, 1));
           /** @param {number} amount */
@@ -379,14 +432,16 @@ function sakiko(bb, chess, def) {
           };
           const blankMode = modeOf(unit, true);
           spawnNote(battle, unit, { mode: blankMode, w: hits, blank: true, hit: blankHit(atk) });
-          if (feverTwice(battle, unit)) {   // S2 in Fever: RangedAlways' spell 2 (FEVER_GAP)
+          // S2 in Fever / S3: RangedAlways' spell 2 (FEVER_GAP / S3_GAP.blank — no clip, so unscaled)
+          const s3 = s3On(unit), gap2 = feverTwice(battle, unit) ? FEVER_GAP : s3 ? S3_GAP.blank : 0;
+          if (gap2 > 0) {
             const seq = unit.deploySeq;
-            battle.after(FEVER_GAP * /** @type {number} */ (attackTiming(unit).scale), () => {
-              if (unit.deploySeq !== seq || !live(unit) || !unit.canAct) return;
-              spawnNote(battle, unit, { mode: blankMode, blank: true, hit: blankHit(unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1)) });
+            battle.after(gap2, () => {
+              if (unit.deploySeq !== seq || !live(unit) || !unit.canAct || (s3 && !s3On(unit))) return;
+              spawnNote(battle, unit, { mode: blankMode, w: hits, blank: true, hit: blankHit(unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1)) });
             }, { owner: unit });
           }
-          if (s3On(unit)) s3Organ(battle, unit, null);   // S3: + 2 organ notes (_s3_mag)
+          if (s3) s3Organ(battle, unit, S3_GAP.organAfterBlank);   // S3: + 2 organ notes (_s3_mag) as its buff ends
           const sk = unit.skill;   // attack-type SP, as for any attack that is not a skill attack (skills.js onAttackPerformed)
           if (sk && !sk.noSkill && sk.spType === 'attack' && !(sk.active && sk.isTimed)) sk.gainSp(1, 'attack');
         }, { owner: unit });
@@ -461,10 +516,8 @@ function sakiko(bb, chess, def) {
           if (ctx.attacker !== unit || !unit.skill?.active || unit.skill.id !== 'skchr_oblvns_3') return;
           const pool = inRange(battle, unit);
           if (!pool.length) return;
-          const byRes = [...pool].sort((a, b) => num(b.s?.res) - num(a.s?.res))[0];
-          const byDef = [...pool].sort((a, b) => num(b.s?.def) - num(a.s?.def))[0];
-          ctx.targets = [byRes];
-          s3Organ(battle, unit, byDef);
+          ctx.targets = [[...pool].sort((a, b) => num(b.s?.res) - num(a.s?.res))[0]];   // RangedMulti's MAGIC_RESIST_DES
+          s3Organ(battle, unit, 0);   // its first spell's buff ends at once (S3_GAP)
         }, { owner: unit });
         // Fever: a fatal hit does not knock her out while S3 runs in Fever; she leaves when the Fever ends
         battle.on('fatal', (c) => {
