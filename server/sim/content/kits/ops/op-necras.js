@@ -72,9 +72,12 @@
 // (`_onlyToFirstTarget`) takes the first of her tokens in the battle's list of all units (Character.FetchTokenOrHost walks
 // UnitManager's unordered unit array), whose order other units' removals change — not modelled (PRTS: 实体栈 order). Checked
 // against the official client: every unit, enemies too, is added at the end as it is born (Unit.OnBorn → UnitManager
-// .Register) and removed as it is recycled (Unit.OnRecycle → Unregister: its finish + `delayToRecycle`, a Character's 1 s or
-// its 「Die」 clip with `_useSpecificDeadAnim`), the last one moving into the gap (UnorderedArray.Remove swaps) — modelling
-// it needs every unit's recycle delay, which the sim does not hold.
+// .Register) and removed as it is recycled (Unit.OnRecycle → Unregister), the last one moving into the gap
+// (UnorderedArray.Remove swaps). The recycle (the game mode's DestroyEntity): a 卫戍协议 chess operator at once (a dead-like
+// dummy takes its tile), any other unit after its `delayToRecycle` on a death reason or REACH_EXIT, else at once; the
+// delay is 1 s, or its 「Die」 clip with `_useSpecificDeadAnim` once it enters its dead state (her consumed summon: the
+// Withdraw node's `_switchToDeadState` → DEADLIKE_WITHDRAW, a death reason) — docs/rules/diy.md. Modelling it needs that
+// list in the engine and every unit's recycle delay in the data, neither of which exists yet.
 
 import { num, talentBb, traitBb, skillRec, moduleOn, up, batMod } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets, aggroCmp } from '../../../targeting.js';
