@@ -99,4 +99,33 @@ test('浊心斯卡蒂 捕食习性 counts a 孤立 operator (skadi2_t_2: ignoreA
     assert.ok(Math.abs(atkPct - (a1 + (isoSecond ? 0 : mod.atk))) < 1e-9, `module ${isoSecond ? 'not met: the seaborn\'s operator is 孤立' : 'met through the seaborn\'s range'} (${atkPct})`);
     done(h);
   }
+  // C (module 蜕化的残迹, cnt 2): one operator stepping into her range and a seaborn's at once — each aura updates in its
+  // owner's tick, the owners in deploySeq order: she ticks first ⇒ her mark is there when the token_mark starts (counted
+  // once, not met); a seaborn deployed before her ⇒ it counts the operator too (met). docs/rules/sim.md 「치료 금지와 孤立」
+  for (const sebFirst of [false, true]) {
+    const id = 'chess_char_6_04_b';
+    const h = makeBattle({
+      seed: 7, autoFinish: false, timeLimit: 200, defs: { chess: { t_a: plain('t_a') } },
+      units: [{ chessId: id, row: 10, col: 4 }, { chessId: 't_a', row: 12, col: 9 }],
+    });
+    h.step();
+    const u = h.unit(id), op = h.unit('t_a');
+    const mod = u.def.raw.talents.find((t) => t.index === -1)?.bb ?? {};
+    const t = h.b.spawnToken(u, SEABORN, 10, 6, { anySource: true });
+    assert.ok(t && t.alive, 'a seaborn');
+    if (sebFirst) t.deploySeq = u.deploySeq - 0.5;   // as if she had been redeployed after it
+    h.run(1.1);
+    assert.ok(!u.rangeKeySet.has(keyOf(op)) && !t.rangeKeySet.has(keyOf(op)), 'the operator starts outside both ranges');
+    for (const k of t.rangeKeySet) {
+      if (!u.rangeKeySet.has(k) || h.b.unitAt(Math.floor(k / COLS), k % COLS)) continue;
+      h.b.relocate(op, Math.floor(k / COLS), k % COLS);
+      if (keyOf(op) === k) break;
+    }
+    assert.ok(t.rangeKeySet.has(keyOf(op)) && u.rangeKeySet.has(keyOf(op)), 'in both ranges');
+    h.run(1.1);
+    const atkPct = u.findBuff('skadi2:predator')?.mods.atkPct ?? 0;
+    const a1 = u.def.talents[1]?.bb?.['skadi2_t_2[atk][1].atk'] ?? 0;
+    assert.ok(Math.abs(atkPct - (a1 + (sebFirst ? mod.atk : 0))) < 1e-9, `module ${sebFirst ? 'met: the seaborn ticked first' : 'not met: her mark came first'} (${atkPct})`);
+    done(h);
+  }
 });

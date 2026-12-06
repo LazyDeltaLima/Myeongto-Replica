@@ -232,12 +232,21 @@ test('S3 无言为真 麻痹付与 and the cap 2: 0.1 s after the cast every ene
     const n0 = h.hooksOf('damaged').length;
     const sent = [], arcs = [], fx0 = h.b.fx.bind(h.b);
     h.b.fx = (k, o) => { if (k === 'kitHit') sent.push(o); if (k === 'mantraArc') arcs.push({ target: o.target, t: h.b.time }); return fx0(k, o); };
+    // the bounce projectile's first leg (holder → holder) lands in its first tick, the step after the trigger
+    // (docs/rules/diy.md 「선발 추가 만트라」 보유자 첫 타격)
+    const legs = [], add0 = h.b.addProjectile.bind(h.b);
+    h.b.addProjectile = (p) => { if (p.speed === 30) legs.push({ target: p.target.id, tick: h.b.tickCount }); return add0(p); };
+    const hitTicks = new Map();
+    h.b.on('damaged', (c) => { if (c.source === u && (c.dmg.tags || []).includes('mantraOverflow') && !hitTicks.has(c.target.id)) hitTicks.set(c.target.id, h.b.tickCount); });
     inside.skill.gainSp(999); inside.skill.activate('test');
     h.step();
     assert.deepEqual([palsy(e), palsy(near)], [2, 2], `T${tier}: capped at 2`);
     h.run(0.1);   // mantra_s_3[enemy_trigger] triggers every 0.1 s from the holder's entry
+    h.step();
     let bounces = h.hooksOf('damaged').slice(n0).filter((c) => c.source === u && (c.dmg.tags || []).includes('mantraOverflow'));
-    assert.deepEqual(bounces.map((c) => c.target.id).sort(), [e.id, near.id].sort(), `T${tier}: each holder hit on its trigger`);
+    assert.deepEqual(bounces.map((c) => c.target.id).sort(), [e.id, near.id].sort(), `T${tier}: each holder hit on its trigger's first leg`);
+    assert.equal(legs.length, 2, `T${tier}: one first leg per holder`);
+    for (const l of legs) assert.equal(hitTicks.get(l.target), l.tick + 1, `T${tier}: the holder hit lands the step after its trigger, not on it (docs/rules/diy.md 「선발 추가 만트라」)`);
     for (const c of bounces) {
       approx(c.amount, u.s.atk * sk.bb.atk_scale, `T${tier}: ${sk.bb.atk_scale * 100} % ATK`);
       assert.deepEqual([c.type, c.dmg.element], ['elemental', 'neural']);
@@ -283,15 +292,18 @@ test('S3 无言为真: an enemy holding 3 麻痹 entering her range keeps 2 and 
   assert.equal(palsy(e), 2, 'on her range: 2');
   assert.equal(tagged(h, u, 'mantraOverflow').filter((c) => c.target === e).length, 0, 'the third waits for the first trigger');
   h.run(0.1);
-  assert.equal(tagged(h, u, 'mantraOverflow').filter((c) => c.target === e).length, 1, 'the third bounced 0.1 s after the entry');
+  h.step();
+  assert.equal(tagged(h, u, 'mantraOverflow').filter((c) => c.target === e).length, 1, 'the third bounced 0.1 s after the entry (its hit a step later)');
   // a neural burst's 3 麻痹 on a holder at the cap: 3 溢出麻痹 — they wait for the run's check (1.7 s after the last one);
   // it leaves ⇒ all three at once
   const n0 = tagged(h, u, 'mantraOverflow').length;
   h.b.applyStatus(e, 'palsy', { value: 3 });
   h.run(0.5);
   assert.equal(tagged(h, u, 'mantraOverflow').length - n0, 0, 'none inside the run');
-  e.x = 13; h.step();
+  // (the harness clamps x = 13 back onto the board: the three first legs chase the holder there, in one step)
+  e.x = 13; h.step(); h.run(0.2);
   assert.equal(tagged(h, u, 'mantraOverflow').length - n0, 3, 'all three at once when it leaves');
+  assert.equal(new Set(tagged(h, u, 'mantraOverflow').slice(n0).map((c) => c.t)).size, 1, 'in one step');
   assert.equal(palsy(e), 2, 'its stacks stay (cap 3 again)');
   // the skill ends with 溢出麻痹 held: all of it bounces
   const f = h.spawn('enemy_dummy', { pos: [10, 6] });
@@ -300,6 +312,7 @@ test('S3 无言为真: an enemy holding 3 麻痹 entering her range keeps 2 and 
   h.b.applyStatus(f, 'palsy', { value: 3 });
   const n1 = tagged(h, u, 'mantraOverflow').filter((c) => c.target === f).length;
   u.skill.end('test');
+  h.step();
   assert.equal(tagged(h, u, 'mantraOverflow').filter((c) => c.target === f).length - n1, 4, 'all of it at the end');
   // 麻痹免疫: her grants count (ineffective stacks), so the second grant overflows
   const { h: h2, u: u2 } = field({ tier: 6, elite: true, skill: 2, others: [{ uid: 2, chessId: 'chess_char_1_08_a', row: 11, col: 6 }] });
@@ -311,6 +324,7 @@ test('S3 无言为真: an enemy holding 3 麻痹 entering her range keeps 2 and 
   const ally = h2.unit(2);
   ally.skill.gainSp(999); ally.skill.activate('test');
   h2.run(0.1);
+  h2.step();
   assert.equal(tagged(h2, u2, 'mantraOverflow').filter((c) => c.target === imm).length, 1, 'its 溢出麻痹 bounces');
   done(h);
   done(h2);

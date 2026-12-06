@@ -70,7 +70,11 @@
 //   the consumed one was upgraded.
 // [ASSUMED] the earliest-made normal summon is the one consumed: the official necras_s_3[after_attack] CreateBuffToToken
 // (`_onlyToFirstTarget`) takes the first of her tokens in the battle's list of all units (Character.FetchTokenOrHost walks
-// UnitManager's unordered unit array), whose order other units' removals may change — not modelled (PRTS: 实体栈 order).
+// UnitManager's unordered unit array), whose order other units' removals change — not modelled (PRTS: 实体栈 order). Checked
+// against the official client: every unit, enemies too, is added at the end as it is born (Unit.OnBorn → UnitManager
+// .Register) and removed as it is recycled (Unit.OnRecycle → Unregister: its finish + `delayToRecycle`, a Character's 1 s or
+// its 「Die」 clip with `_useSpecificDeadAnim`), the last one moving into the gap (UnorderedArray.Remove swaps) — modelling
+// it needs every unit's recycle delay, which the sim does not hold.
 
 import { num, talentBb, traitBb, skillRec, moduleOn, up, batMod } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets, aggroCmp } from '../../../targeting.js';

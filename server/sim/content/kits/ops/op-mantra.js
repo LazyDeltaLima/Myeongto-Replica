@@ -38,10 +38,10 @@
 //   【反隐】 / the overflow by 碰撞判定 — an enemy's body —, 【麻痹付与】 by the enemy's tile) enemies lose 隐匿 (reveal) and
 //   their 麻痹 cap falls to 2 (text "降为2"; no blackboard key): stacks above it, held when the cap falls or gained later, become
 //   "溢出麻痹" (麻痹免疫 enemies count too — 备注 "仅为令麻痹失效": the stacks 真言 gives them are kept here); each one turns
-//   into an 元素伤害 bounce of atk_scale × ATK — on the holder, then (chain_times) to the nearest other enemy within 2.0 tiles
-//   at 4 tiles/s, max_target hits — on the holder's 0.1 s trigger grid, 1.7 s apart (OVER_TRIGGER; 备注 "跳跃间存在短暂间隔";
-//   the bounce projectile itself waits nowhere: `_delayToBounce` 0, its `_interval` unused under
-//   `_onlyCheckHitWhenReachTarget`, `_perDamageInterval` only with `_bounceTimesAsDamageTimes`), all of them
+//   into an 元素伤害 bounce of atk_scale × ATK — on the holder (the step after the trigger), then (chain_times) to the nearest
+//   other enemy within 2.0 tiles at 4 tiles/s, max_target hits — on the holder's 0.1 s trigger grid, 1.7 s apart
+//   (OVER_TRIGGER; 备注 "跳跃间存在短暂间隔"; the bounce projectile itself waits nowhere: `_delayToBounce` 0, its
+//   `_interval` unused under `_onlyCheckHitWhenReachTarget`, `_perDamageInterval` only with `_bounceTimesAsDamageTimes`), all of them
 //   at once when the holder leaves the range, falls or the skill ends (备注). 【麻痹付与】: 0.1 s after the cast and whenever
 //   another operator on her range starts a skill, every enemy on her range gets per_active 麻痹, max_trigger_cnt times per
 //   cast, a grant with no enemy there kept (备注 "在范围内不存在可选敌方单位时保留可付与次数").
@@ -71,9 +71,11 @@ const JUMP_RADIUS = 2.0;
 /** A jump's speed (tiles/s), checked against the official client: the bounce projectile's BouncedAdvancedMovement flies
  *  every leg after its first reach at `_speedAfterFirstReach` — 意识联协's projectile_chr_mantra_s2 3.2 (its first leg
  *  `_speed` 10 is the shot), 无言为真's projectile_chr_mantra_s3_2 4 (its first leg `_speed` 30 starts on the holder and
- *  aims at it: `_useTargetAsStartPoint`, so it lands at once). PRTS 备注 "速度3.2" holds for 意识联协 only. */
+ *  aims at it: `_useTargetAsStartPoint`, so it lands in its first tick). PRTS 备注 "速度3.2" holds for 意识联协 only. */
 const S2_JUMP_SPEED = 3.2;
 const S3_JUMP_SPEED = 4;
+/** 无言为真's first leg (holder → holder): projectile_chr_mantra_s3_2's `_speed`. */
+const S3_FIRST_SPEED = 30;
 /** 无言为真 "麻痹层数上限降为2" (text only). */
 const S3_CAP = 2;
 /** 溢出麻痹 → bounce, checked against the official client: each holder's mantra_s_3[enemy_trigger] buff (its parent
@@ -172,8 +174,6 @@ export default {
       /** @param {Unit} t */
       const elem = (t) => battle.dealDamage(unit, t, { amount, type: 'elemental', element: 'neural', canDodge: false, isSkill: true, tags: ['skill', 'mantraOverflow'] });
       let left = Math.max(1, Math.floor(num(b3.max_target, 2)));
-      if (holder.alive && hasHp(holder)) { elem(holder); left--; }
-      battle.fx('mantraArc', { x: holder.x, y: holder.y, id: unit.id, target: holder.id, k: 'mantra:s3' }); // mantra_s_3[enemy_trigger]'s ON_HIT_OBJECT PlayProjectileAudio mantra_s_3_element
       /** @param {Unit} from @param {number} jumps */
       const jump = (from, jumps) => {
         if (jumps <= 0 || left <= 0) return;
@@ -192,7 +192,19 @@ export default {
           },
         });
       };
-      jump(holder, Math.max(0, Math.floor(num(b3.chain_times, 1))));
+      // the first leg: the projectile starts on the holder and aims at it (`_useTargetAsStartPoint`, 30 tiles/s), so it
+      // lands in its first tick, the step after the trigger — checked against the official client: made inside the
+      // holder's buff tick, it is not in the list ObjectManager.OnFixedUpdate copied as that step began, and
+      // AdvancedMovement.OnTick moves, then checks the reach (projectiles.js: a shot first flies in the next step); it hits
+      // the holder there, then jumps
+      battle.addProjectile({
+        from: { x: holder.x, y: holder.y }, target: holder, speed: S3_FIRST_SPEED, visual: 'none', source: unit, hitDead: true,
+        onHit: (/** @type {ShotHit} */ { target }) => {
+          if (target && hasHp(target)) { elem(target); left--; }
+          battle.fx('mantraArc', { x: holder.x, y: holder.y, id: unit.id, target: holder.id, k: 'mantra:s3' }); // mantra_s_3[enemy_trigger]'s ON_HIT_OBJECT PlayProjectileAudio mantra_s_3_element
+          jump(holder, Math.max(0, Math.floor(num(b3.chain_times, 1))));
+        },
+      });
     }
 
     /** 溢出麻痹 gained by a holder: it waits for the holder's next trigger (ON_PALSY_OVERFLOW only adds to `remain`). @param {OverRec} rec @param {number} n */

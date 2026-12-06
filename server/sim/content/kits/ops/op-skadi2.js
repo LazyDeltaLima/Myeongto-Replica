@@ -203,26 +203,34 @@ function skadi2(bb, chess, def) {
         // skadi2_e_002_tr[token_count] (each seaborn's token_mark aura, its own buff per seaborn: independentCharacterSource).
         // A token_mark adds one at its start only if the operator has no mark of hers then, and takes one off whenever it
         // ends (FinishBuffsById, decCnt 1) — checked against the official client (buff templates, [uc]equips.ab). Both mark
-        // auras: professionMask 639 (operators), no ignoreAllyTargetFree. Her aura is updated before the seaborns' within a
-        // pulse [ASSUMED: the client's aura update order between two entities is not read]
+        // auras: professionMask 639 (operators), no ignoreAllyTargetFree. Each aura updates its targets every tick in its owner's
+        // own tick (AuraAbility.OnTick → its enter / exit handler), and the owners tick by instanceUid (deploySeq here: battle/
+        // lifecycle.js _tickUnits) — checked against the official client: a seaborn deployed before her (she was redeployed)
+        // checks an operator new to both ranges against her marks of the step before, so it counts it too
         /** @type {Map<string, true>} */
         const tokMarks = new Map();
         let tokCount = 0, seq = -1;
+        /** her marks as the last pulse left them (what a seaborn ticking before her sees) @type {Set<Unit>} */
+        let prevMarked = new Set();
         aura(battle, unit, 0.5, () => {
           const toks = seaborns(battle, unit);
           const ops = covered(battle, unit, toks, ALL_ALLIES).filter((a) => a !== unit && a.kind === 'op');
           const val = ops.some((a) => isAbyssal(a)) ? a2 : ops.length ? a1 : 0;
-          if (seq !== unit.deploySeq) { seq = unit.deploySeq; tokMarks.clear(); tokCount = 0; } // her buffs went with her
+          if (seq !== unit.deploySeq) { seq = unit.deploySeq; tokMarks.clear(); tokCount = 0; prevMarked = new Set(); } // her buffs went with her
           const marked = new Set(battle.alliesInGrid(unit).filter((a) => a !== unit && a.kind === 'op'));
           const seen = new Set();
-          for (const t of toks) for (const a of battle.alliesInGrid(t)) {
-            if (a.kind !== 'op') continue;
-            const k = `${t.id}:${a.id}`;
-            seen.add(k);
-            if (tokMarks.has(k)) continue;
-            tokMarks.set(k, true);
-            if (!marked.has(a)) tokCount++;
+          for (const t of toks) {
+            const hers = t.deploySeq < unit.deploySeq ? prevMarked : marked;   // who ticks first
+            for (const a of battle.alliesInGrid(t)) {
+              if (a.kind !== 'op') continue;
+              const k = `${t.id}:${a.id}`;
+              seen.add(k);
+              if (tokMarks.has(k)) continue;
+              tokMarks.set(k, true);
+              if (!hers.has(a)) tokCount++;
+            }
           }
+          prevMarked = marked;
           for (const k of [...tokMarks.keys()]) if (!seen.has(k)) { tokMarks.delete(k); tokCount = Math.max(0, tokCount - 1); }
           const total = val + (marked.size + tokCount >= mCnt ? mAtk : 0);
           const dPct = ops.length ? d1 : 0;
