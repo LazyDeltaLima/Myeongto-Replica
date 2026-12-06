@@ -216,7 +216,7 @@ test('S3 吞日 (20 s): 3 boomerangs per attack (3 hits of 145 % / 160 %, flying
     for (const c of slows) approx(c.duration, 1, '1 s');
     // the blast steals too (narant_t_1[steal] behind IsDamage: any damage, not only attacks — docs/rules/diy.md
     // 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)
-    for (const c of blast) assert.ok(c.target.findBuff('narant:stolen')?.mods.atkFlat < 0, `T${tier}: the blast steals`);
+    for (const c of blast) assert.ok(c.target.findBuff('narant:stolen')?.mods.atkFinal < 0, `T${tier}: the blast steals`);
     done(h);
   }
 });
@@ -235,20 +235,29 @@ test('T1 “我见，我得”: every landing hit (S3 blast too) steals 27 ATK /
       const { h, u } = field({ tier, elite, mod, skill: 2 });
       const e = h.spawn('enemy_brute', { pos: [10, 5] });
       assert.ok(h.runUntil(() => atkHits(h, u).length === 1, 3));
-      assert.deepEqual(u.findBuff('talent:narant:loot')?.mods, { atkFlat: 27, defFlat: 21 }, `${label(f)}: she gains`);
-      assert.deepEqual(e.findBuff('narant:stolen')?.mods, { atkFlat: -27, defFlat: -21 }, `${label(f)}: the enemy loses`);
+      assert.deepEqual(u.findBuff('talent:narant:loot')?.mods, { atkFinal: 27, defFinal: 21 }, `${label(f)}: she gains`);
+      assert.deepEqual(e.findBuff('narant:stolen')?.mods, { atkFinal: -27, defFinal: -21 }, `${label(f)}: the enemy loses`);
       assert.deepEqual([e.s.atk, e.s.def], [373, 279], `${label(f)}: its stats`);
       h.b.kill(e, null);
       const near = h.spawn('enemy_brute', { pos: [10, 4] });
       assert.ok(h.runUntil(() => atkHits(h, u).length === 2, 4));
       const k = twice ? 2 : 1;
-      assert.deepEqual(near.findBuff('narant:stolen')?.mods, { atkFlat: -27 * k, defFlat: -21 * k }, `${label(f)}: within one tile ×${k}`);
-      assert.deepEqual(u.findBuff('talent:narant:loot')?.mods, { atkFlat: 27 * (1 + k), defFlat: 21 * (1 + k) }, `${label(f)}: hers`);
+      assert.deepEqual(near.findBuff('narant:stolen')?.mods, { atkFinal: -27 * k, defFinal: -21 * k }, `${label(f)}: within one tile ×${k}`);
+      assert.deepEqual(u.findBuff('talent:narant:loot')?.mods, { atkFinal: 27 * (1 + k), defFinal: 21 * (1 + k) }, `${label(f)}: hers`);
       // the caps
       h.run(40);
-      assert.deepEqual(u.findBuff('talent:narant:loot')?.mods, { atkFlat: capA, defFlat: capD }, `${label(f)}: her cap`);
-      assert.deepEqual(near.findBuff('narant:stolen')?.mods, { atkFlat: -capA, defFlat: -capD }, `${label(f)}: its cap`);
-      approx(u.s.atk, (u.base.atk + capA) * (1 + calmAtk(tier, elite, mod)), `${label(f)}: her ATK`);
+      assert.deepEqual(u.findBuff('talent:narant:loot')?.mods, { atkFinal: capA, defFinal: capD }, `${label(f)}: her cap`);
+      assert.deepEqual(near.findBuff('narant:stolen')?.mods, { atkFinal: -capA, defFinal: -capD }, `${label(f)}: its cap`);
+      approx(u.s.atk, u.base.atk * (1 + calmAtk(tier, elite, mod)) + capA, `${label(f)}: her ATK`);
+      // 最终加算 (StealAttributeAbility `_formulaType` 2 FINAL_ADDITION, steal_attr_target modifiers FINAL_ADDITION): a
+      // percentage buff scales neither her gain nor the enemy's loss
+      h.b.addBuff(u, { key: 'test:pct', mods: { atkPct: 0.5, defPct: 0.5 } });
+      h.b.addBuff(near, { key: 'test:pct', mods: { atkPct: 0.5, defPct: 0.5 } });
+      approx(u.s.atk, u.base.atk * (1.5 + calmAtk(tier, elite, mod)) + capA, `${label(f)}: her ATK, +50 %`);
+      approx(u.s.def, u.base.def * 1.5 + capD, `${label(f)}: her DEF, +50 %`);
+      assert.deepEqual([near.s.atk, near.s.def], [400 * 1.5 - capA, 300 * 1.5 - capD], `${label(f)}: its stats, +50 %`);
+      h.b.removeBuff(u, 'test:pct');
+      h.b.removeBuff(near, 'test:pct');
       // she leaves: nothing kept, everything given back
       h.b.retreat(u);
       h.step();
@@ -265,7 +274,7 @@ test('T1 “我见，我得”: every landing hit (S3 blast too) steals 27 ATK /
   h.run(8);
   const n1 = atkHits(h, u).filter((c) => c.target === e).length, n2 = atkHits(h, v).filter((c) => c.target === e).length;
   assert.ok(n1 >= 3 && n2 >= 3, `both hit it (${n1}, ${n2})`);
-  assert.deepEqual(e.findBuff('narant:stolen')?.mods.atkFlat, -Math.min(270, 27 * Math.max(n1, n2)), 'the larger loss');
+  assert.deepEqual(e.findBuff('narant:stolen')?.mods.atkFinal, -Math.min(270, 27 * Math.max(n1, n2)), 'the larger loss');
   const ghost = h.spawn('enemy_brute', { pos: [11, 4] });
   h.b.kill(e, null);
   h.b.addBuff(ghost, { key: 'test:dodge', mods: { dodgePhys: 1 } });

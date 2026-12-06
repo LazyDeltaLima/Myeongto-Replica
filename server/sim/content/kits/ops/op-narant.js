@@ -18,8 +18,10 @@
 // - T1 “我见，我得” "在场时，每次攻击到敌人偷取其25点攻击力（最高250点）与20点防御力（最高200点）" (full potential: 27 (at most
 //   270) / 21 (210)): every damage of hers that lands on an enemy (normal attacks, S1 bounces, S2 hits and its way back, each
 //   S3 boomerang and S3's recall blast — official client: narant_t_1[steal] runs on ON_BEFORE_TARGET_APPLY_MODIFIER behind
-//   IsDamage, which is any damage to HP, not only attacks) steals: the enemy loses steal_atk ATK / steal_def DEF of its base
-//   (flat, at most steal_atk_max / steal_def_max in all) and she gains as much (flat, the same caps) — ba.steal
+//   IsDamage, which is any damage to HP, not only attacks) steals: the enemy loses steal_atk ATK / steal_def DEF (at most
+//   steal_atk_max / steal_def_max in all) and she gains as much (the same caps), both as 最终加算 (`atkFinal` / `defFinal`:
+//   no percentage buff scales them — official client: StealAttributeAbility `_formulaType` 2 FINAL_ADDITION on her buff,
+//   and the buff table's steal_attr_target[atk] / [def] modifiers on the enemy are FINAL_ADDITION too) — ba.steal
 //   "减少目标的基础属性作为自身加成，目标减少和自身加成的属性不超过指定上限（同类属性取最高）": one loss per enemy, the largest of the
 //   娜仁图亚 that stole from it. Both last while she is on the field (在场时; official client: StealAttributeAbility —
 //   each target's loss is capped on its own, her gain is the sum capped at the same max and stays when a victim dies
@@ -96,7 +98,7 @@ function applyLoss(battle, e, per) {
   let a = 0, d = 0;
   for (const v of per.values()) { a = Math.max(a, v.a); d = Math.max(d, v.d); }
   if (!(a > 0) && !(d > 0)) { battle.removeBuff(e, STOLEN_KEY); return; }
-  battle.addBuff(e, { key: STOLEN_KEY, mods: { atkFlat: -a, defFlat: -d }, tags: ['steal'] });
+  battle.addBuff(e, { key: STOLEN_KEY, mods: { atkFinal: -a, defFinal: -d }, tags: ['steal'] });
 }
 
 // ---- T2 命中率: one battle-wide handler over every 娜仁图亚 of the battle -------------------------------------------------
@@ -254,7 +256,7 @@ export default {
             }
             per.set(unit.id, loss);
             victims.add(e);
-            battle.addBuff(unit, { key: LOOT_KEY, mods: { atkFlat: me.a, defFlat: me.d }, tags: ['talent'] });
+            battle.addBuff(unit, { key: LOOT_KEY, mods: { atkFinal: me.a, defFinal: me.d }, tags: ['talent'] });
             if (e.alive) applyLoss(battle, e, per);
           }, { owner: unit });
           // 在场时: off the field she keeps nothing (her buff goes with the removal) and the enemies get back what she took

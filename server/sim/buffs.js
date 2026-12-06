@@ -28,11 +28,12 @@ function resistPalsyDecay({ battle, unit }) {
 }
 
 /**
- * Additive mod keys (summed; × stacks). `atkFinal` = 最终加算: added after the percentages (units.js _recalc). `aspdPct` =
+ * Additive mod keys (summed; × stacks). `atkFinal` / `defFinal` = 最终加算 (FINAL_ADDITION): added after the percentages
+ * (units.js _recalc). `aspdPct` =
  * an ATTACK_SPEED MULTIPLIER: (base + Σ`aspd`) × (1 + Σ`aspdPct`), as the attribute formula multiplies every other one.
  */
 export const ADD_KEYS = Object.freeze([
-  'atkFlat', 'atkPct', 'atkFinal', 'defFlat', 'defPct', 'hpFlat', 'hpPct', 'resFlat', 'aspd', 'aspdPct', 'batPct', 'blockCnt',
+  'atkFlat', 'atkPct', 'atkFinal', 'defFlat', 'defPct', 'defFinal', 'hpFlat', 'hpPct', 'resFlat', 'aspd', 'aspdPct', 'batPct', 'blockCnt',
   'rangeExtend', 'defIgnoreFlat', 'defIgnorePct', 'resIgnoreFlat', 'resIgnorePct', 'dodgePhys', 'dodgeArts',
   'spRecoveryFlat', 'maxTargets', 'taunt', 'hpRegen', 'hpRegenRatio', 'spCostFlat', 'moveFlat', 'massFlat',
   // 阻挡半径倍率 (PRTS 数值范围 BLOCK_RADIUS_SCALE, default 1): the air-block radius 0.8944 × (1 + Σ) — Battle._searchBlockees
