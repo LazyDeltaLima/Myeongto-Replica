@@ -38,6 +38,11 @@ describe('UnitThumb draws no plate where the official view has none', () => {
     }
   });
 
+  test('the official card\'s equipped item draws no tier badge (icon_equip only)', () => {
+    const r = ruleWith(read('public/css/hud-art.css'), '.dart__pane .ditem .uthumb__tier');
+    assert.match(r || '', /display: none/, `.dart__pane .ditem .uthumb__tier — ${WHY}`);
+  });
+
   test('the bond popup member and the swap dialog pass plate=false while their official art is drawn', () => {
     assert.match(read('public/js/ui/bondStrip.js'), /<\$\{UnitThumb\} kind="chess" id=\$\{mb\.id\}[^>]*plate=\$\{!hudArt\(\)\.cls\}/, `bond popup member — ${WHY}`);
     const eqr = read('public/js/ui/equipReplace.js');

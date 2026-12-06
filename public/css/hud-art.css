@@ -843,6 +843,8 @@
 .dart__pane .dtalent > b { padding: .02rem .1rem; background: rgba(110, 110, 110, .75); color: #fff; font-size: .19rem; font-weight: 500; }
 .dart__pane .ditem { align-items: center; gap: .16rem; margin-top: .1rem; }
 .dart__pane .ditem .uthumb { --ut: .86rem; }
+/* act3autochess_char_equip_pair: icon_equip only, no tier badge (docs/rules/ui.md 「아이콘 바탕판 없음」) */
+.dart__pane .ditem .uthumb__tier { display: none; }
 /* image_autochess_ability_decorator: acbattle_img_bg_bond_desc (629×112, 58 %) behind the 特质 block */
 .dart__pane--garrison .dgarrison { margin: -.16rem -.2rem 0; padding: .16rem .2rem .2rem; border: 0;
   background: var(--ha-ability-bg, linear-gradient(rgba(27, 180, 141, .25), rgba(27, 180, 141, 0))) left top / 100% 100% no-repeat; }
