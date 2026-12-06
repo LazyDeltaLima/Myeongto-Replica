@@ -57,7 +57,7 @@ describe('the official card draws an item with its skill icon', () => {
   const WHY2 = 'docs/rules/ui.md 「정비 화면 HUD」 「장비 아이콘 바탕」: the official card draws the item\'s skill icon (plate drawn in)';
   const seasons = ['data/items.json', 'data/seasons/act3autochess/items.json'].map((f) => [f, JSON.parse(read(f))]);
 
-  test('every item record names its skill icon; plain _1, merged _2, a 组合 result _1 (skillIndex 0)', () => {
+  test('every item record names its skill icon; plain _1, merged _2, a 组合 result _2 (golden though skillIndex 0)', () => {
     for (const [f, items] of seasons) {
       const recs = Object.values(items);
       assert.ok(recs.length > 50, `${f}: the items were read`);
@@ -66,8 +66,11 @@ describe('the official card draws an item with its skill icon', () => {
     const [, act3] = seasons[1];
     assert.equal(act3.chess_item_3_12_e_a.skillIconId, 'sktok_acarm138_1', `plain item — ${WHY2}`);
     assert.equal(act3.chess_item_3_12_e_b.skillIconId, 'sktok_acarm138_2', `merged item — ${WHY2}`);
-    assert.ok(act3.chess_item_6_05_e_a.isGolden, 'the 组合 result is a golden record');
-    assert.equal(act3.chess_item_6_05_e_a.skillIconId, 'sktok_acarm145_1', `组合 result: the table's skillIndex 0, not isGolden — ${WHY2}`);
+    for (const id of ['6_05', '6_06', '6_08', '6_10', '6_12']) {
+      const it = act3[`chess_item_${id}_e_a`];
+      assert.ok(it.isGolden, `${id}: the 组合 result is a golden record`);
+      assert.match(it.skillIconId, /_2$/, `${id}: a 组合 result takes the gold _2 icon as a golden item though the table's skillIndex is 0 (maintainer decision 2026-12-06) — ${WHY2}`);
+    }
   });
 
   test('the equipped-item row and the item card\'s skill tab draw it in place of the bare item picture', () => {

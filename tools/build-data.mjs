@@ -2464,9 +2464,10 @@ function buildItems(ctx, effects) {
     const rule = defId && Object.hasOwn(ITEM_RULES, defId) ? ITEM_RULES[defId] : null;
     // the icon the official card draws for the item (the equipped-item row and the item card's skill tab): the skill icon
     // of the trap's skill at the table's status.skillIndex — the chess squad's inst takes that index and the card asks
-    // ArtCollection.GetSkillIcon(mainSkill); _1 (grey plate) for a plain item, _2 (gold) for a merged one, and a 组合
-    // result reads skillIndex 0 though isGolden (docs/rules/ui.md 「정비 화면 HUD」 「장비 아이콘 바탕」)
-    const skillIndex = t.status?.skillIndex;
+    // ArtCollection.GetSkillIcon(mainSkill); _1 (grey plate) for a plain item, _2 (gold) for a merged one. A 组合 result
+    // reads skillIndex 0 though isGolden; it takes the gold skill at index 1 as a golden item (maintainer decision
+    // 2026-12-06; docs/rules/ui.md 「정비 화면 HUD」 「장비 아이콘 바탕」)
+    const skillIndex = isGolden && (t.status?.skillIndex ?? 0) === 0 && trap?.skills?.[1] ? 1 : t.status?.skillIndex;
     const trapSkill = trap ? trap.skills?.[skillIndex]?.skillId : null;
     if (trap && !trapSkill) throw new Error(`item ${chessId}: trap ${t.charId} has no skill at status.skillIndex ${skillIndex}`);
     if (trapSkill && !ctx.skillTable[trapSkill]) throw new Error(`item ${chessId}: skill ${trapSkill} missing from skill_table`);
