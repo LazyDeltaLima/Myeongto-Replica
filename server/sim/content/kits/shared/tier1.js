@@ -67,7 +67,7 @@ import { isHpLoss } from '../../../damage.js';
  *   attackId: number, isSkill: boolean, home: () => boolean, comeBack: (x: number, y: number) => unknown,
  *   hit: (target: Unit | null, x: number, y: number) => unknown }} BoomerangCtx
  * @typedef {{ [key: string]: unknown, attack?: KitAttack | null, onStart?: SkillHook, onEnd?: SkillHook, onTick?: SkillHook,
- *   onHit?: SkillHook, onAttack?: SkillHook, onStrike?: SkillHook, onCastEnd?: SkillHook, onCastCut?: SkillHook,
+ *   onHit?: SkillHook, onAttack?: SkillHook, onStrike?: SkillHook, onCastEnd?: SkillHook, onCastCut?: SkillHook, onCastStart?: SkillHook,
  *   onBeginLost?: SkillHook, autoTrigger?: SkillHook, castCheck?: SkillHook, castVariant?: SkillHook }} KitSkill
  * @typedef {{ [key: string]: unknown, install?: (battle: Battle, unit: Unit) => void }} KitTalent
  * @typedef {{ [key: string]: unknown, skill?: KitSkill | null, skills?: Record<string, KitSkill>,

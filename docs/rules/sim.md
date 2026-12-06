@@ -1751,8 +1751,9 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     새로 배치된 처음 1초(`vigil_wolf_state_1`) 동안 S1은 SP가 차도 기다리고, 전환이 끝나면 시전된다(`op-vigil.js installCall`). 그 1초에 시전이 났다면
     ①이었을 것이다(`CheckFirstRallyPointMode` = 첫 `RallyPoint` 토큰의 `m_category` 2). 그래도 효과는 없다: 같은 `[trigger][imme]`의 `TriggerAbility`가
     부르는 `CastToTarget`은 `isReady`를 요구하는데, 이미 시전 중인 전환(`_timeMode` 2, 쿨다운 1초)은 준비가 아니다. 복귀 전환 중의 ①도 같아서 아무것도 하지
-    않는다(`wolfSwitchBack`의 `switching`). 전에는 시뮬이 그 1초에도 S1을 시전했다. 다만 시뮬은 대체 시전의 효과를 타격 때 내므로(`skills.js fireReplacement`;
-    공식 S1·S2는 `BuffToOwner` `_runActionOnEvent` 2 = 시전 시작 — 아직 안 고침) ②·③은 전환이 끝난 뒤에 났다. S2의 발동
+    않는다(`wolfSwitchBack`의 `switching`). 전에는 시뮬이 그 1초에도 S1을 시전했다. S1·S2의 DP(`vigil_s_1[cost]`·`vigil_s_2[cost]`)와 무리 효과(`vigil_s_1[enhance]`·`vigil_s_2`)는
+    `Skill1`/`Skill2` 휘두름이 **시작할 때** 난다(2026-12-06 고침 — 스킬 프리팹 `BuffToOwner` `_runActionOnEvent` 2 = ON_CAST_START, 아래 「즉발 스킬의 시전」 대체 시전의
+    시작 효과; 전에는 휘두름 끝의 타격 때라 1초 늦었다). S2의 발동
     (`_checkBuff` `vigil_wolf_s_2` `_isExcluded`)은 이 버프를 보지 않는다. 재발 방지: 같은 파일 「3_19 伺夜 S1 领袖的呼唤 (自动触发, the pack on the field) …」.
 - **RallyPoint 소환물의 복귀엔 탄생 상태가 없다** (2026-12-04, 공식 클라에서 확인 — `RallyPoint.RecoverHpLikeReborn`·
   `Character.OnRallyPointLikeReborn`): 전술 포인트 형태에서 돌아오는 부활 버프 `RallyPointReborn`은 `RallyPoint.RecoverHpLikeReborn`으로 체력을 채우고
@@ -2248,6 +2249,12 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     `Character.ClearReplacement`(스킬 능력 쿨다운을 공격 능력으로). 구현: `skills.js activate`(`replacing`)·`fireReplacement`, `ai.js startReplacement`.
     휘두름이 끊기면(기절·缴械) 시전은 그 휘두름과 함께 소모된다(2026-10-25 정정 — 아래 「「다음 공격」 스킬은 그 휘두름이 끝나면 꺼짐」). 华法琳 S1 두 키트는 키트가 「막 나갈 치료」를 스킬 치료로 바꾸는 방식이라(대체되는 공격을 키트가
     직접 모델) SkillSpec `inAttack: true`로 엔진 대기를 끈다.
+    - **대체 시전의 시작 효과**(2026-12-06, 공식 클라에서 확인 — 스킬 프리팹): 루트의 주인 쪽 컴포넌트(BuffToOwner·ActionToOwner)는 스킬 능력의 사건
+      `_runActionOnEvent`에 건다. 2 = ON_CAST_START이면 그 대체 공격의 휘두름이 **시작할 때**(타격이 아니라), 4 = ON_SPELL_ON이면 타격 때다. 시작인 것은 키트
+      `onCastStart`에 두고 `ai.js`가 휘두름 시작에 부른다(`startReplacement`, 공격 덮어쓰기면 그 휘두름의 시작). 휘두름이 타격 전에 끊겨도 이미 났다.
+      `skill_cast.py`가 그 사건들을 `own`으로 적는다(`tools/assets/local-skill-cast.json`). 풀 대체 시전 중 시작인 것: 비질 S1·S2(DP·무리 효과),
+      불피스폴리아 S1(`vulpis_s_1[cost]` DP — 전에는 타격 때), 산크타 믹사파라토 S1(`rmixer_sk1[mark-cleaner]`: 내부 표식만 지우는 버프라 키트가 두지 않음);
+      타격인 것: 휴머스 S1·비나 빅토리아 S1. 재발 방지: `test/content/replace-cast-start.test.js`(풀 전수, 예외 목록).
   - `state` = `CastSkill` `_switchToState` 1(풀 149개; 공격 없는 즉발 약 20개): 곧바로 시전하고 Skill 상태 — 진행 중 휘두름은 끊기고(쿨다운 유지,
     계속 흐름) 스킬 능력이 끝날 때까지(`unit.skillStateUntil`) 공격하지 않는다. 기절·빙결·수면은 상태를 끝낸다.
     공식 클라 `Character.States.SkillState._StartSkill`(`BasicSkill.Cast`의 끝 콜백 = 상태 끝), `SkillState.OnTick`.

@@ -268,7 +268,8 @@ export default {
           skchr_vigil_1: (s) => ({
             kind: 'instant',
             trigger: 'NEVER',
-            onStart({ battle, unit }) {
+            // (BuffToOwner on ON_CAST_START: as his Skill1 swing starts, not at its end — ai.js startReplacement)
+            onCastStart({ battle, unit }) {
               dpGain(battle, unit, num(s.bb.cost, 0));
               const w = packOf(unit);
               if (!w) return;
@@ -290,7 +291,8 @@ export default {
           skchr_vigil_2: (s) => ({
             kind: 'instant',
             trigger: 'NEVER',
-            onStart({ battle, unit }) {
+            // (BuffToOwner on ON_CAST_START: as his Skill2 swing starts, not at its end — ai.js startReplacement)
+            onCastStart({ battle, unit }) {
               dpGain(battle, unit, num(s.bb.cost, 0));
               const w = packOf(unit);
               if (!w) return;

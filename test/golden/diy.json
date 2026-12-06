@@ -3587,8 +3587,8 @@
       ],
       "enemies": {"enemy_1005_yokai_2":[12,3,9,1880,8678],"enemy_1041_lazerd_2":[24,4,20,23247,72660],"enemy_1042_frostd":[30,3,26,0,63393]},
       "hooks": [1,88,6900,145,145,307,360,0,28,83,26,26,0,10978,0,0,66,55,1,28,0,0,0],
-      "events": {"atk":198,"deploy":19,"die":28,"dmg":338,"engage":12,"face":4,"fx":42,"leak":55,"skill":52,"spawn":81,"status":34,"swing":151},
-      "fx": {"aoe":19,"flame":23},
+      "events": {"atk":198,"deploy":19,"die":28,"dmg":338,"engage":12,"face":4,"fx":41,"leak":55,"skill":52,"spawn":81,"status":34,"swing":151},
+      "fx": {"aoe":19,"flame":22},
       "snaps": "32b4fbaf 457fdd9a 54591c15 7bf8e65e 8b13d5e0 73025d0f d4d5a891 536d464f ab3940a8 3e831926 55c94fe5 67707c06 a0c2f51d 22bad39d acfcf782 934f7240 c3707e00 1f09d772 1b6d67fc 2debff94 75a06e63 50f65819 ff945d65"
     },
     "diy-082": {

@@ -19,7 +19,9 @@ within [0.1, `_maxAnimScale`] as an attack's; its facing flags (`face`, as tools
 main target, 2 its deploy direction, 3 front, 4 its first cast target, 0 none) say where the unit turns as the cast
 starts (`AbstractAnimatedAbility.DealWithFaceDirection`, docs/rules/render.md 「공격 방향」). tools/build-data.mjs folds this, with the clip lengths of data/assets.json,
 into every skill record of data/chess.json / data/backups.json (`cast`). `word` 0 = the skill's `_playCharWordVoice` is
-off (no 作战中 line as it is cast; the record's `charWord: false`; any skill class). `spClear` 1 = the skill's own start buffs
+off (no 作战中 line as it is cast; the record's `charWord: false`; any skill class). `own` (ReplacementSkill) = the
+events of its skill ability on which the root's owner-side components act (`_runActionOnEvent`: 2 ON_CAST_START, 4
+ON_SPELL_ON …; 伺夜 S1 / S2's DP and pack effects on 2 — the kits' onCastStart). `spClear` 1 = the skill's own start buffs
 empty the SP as it is cast (ClearCharacterSp: all the charges, not one — clears_sp; any skill class). `born` 0 = the cast is refused while the
 unit is in its born state after a deployment: `CastSkill.UseSkill` checks `_canSwitchDuringBorn` (`_switchToState` 1) or
 `_canCastDuringBorn` (0) against `Character.CheckIsBornState`; the other skill classes do not check it. `range` 0 = the
@@ -478,6 +480,14 @@ def skill_entry(sid, comps3, templates, klass=None):
     word = {} if sk.get('_playCharWordVoice', 1) else {'word': 0}
     if '_cancelIfSearchTargetFailed' in sk:
         e = {'cls': 'replace', **word}
+        # `own`: the events on which the root's owner-side components (a `_runActionOnEvent` with buffs or actions —
+        # BuffToOwner / ActionToOwner, 伺夜 S1 vigil_s_1[cost] / [enhance]) act, of the skill ability's events: 2
+        # ON_CAST_START (as the attack it took over starts: the kit's onCastStart, server/sim/ai.js), 4 ON_SPELL_ON (its
+        # strike) … — test/content/replace-cast-start.test.js holds every kit to it (docs/rules/sim.md 「즉발 스킬의 시전」)
+        own = sorted({int(d['_runActionOnEvent']) for d in root if '_runActionOnEvent' in d and (
+            d.get('_buffs') or str((d.get('_actions') or {}).get('SerializedState') or '[]') != '[]')})
+        if own:
+            e['own'] = own
     elif '_switchToState' in sk:
         state = int(sk.get('_switchToState') or 0)
         e = {'cls': 'cast', 'state': state, 'reset': int(sk.get('_resetAbilityCooldownWhenCastEnd') or 0), **word}

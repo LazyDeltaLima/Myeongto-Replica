@@ -722,7 +722,7 @@ test('3_17 流星 S1 碎甲击: next attack ×atk_scale and the target DEF − f
   }
 });
 
-test('3_18 忍冬 S1 小施惩戒: next attack + extra arts and +DP; S2 坠刃拷问: +DP, ≤6 in its range, 停顿, then stun if already 停顿', () => {
+test('3_18 忍冬 S1 小施惩戒: next attack + extra arts, +DP as that attack starts; S2 坠刃拷问: +DP, ≤6 in its range, 停顿, then stun if already 停顿', () => {
   for (const id of BOTH('chess_char_3_18_a')) {
     const b1 = SB(id, 'skchr_vulpis_1');
     const h = makeBattle({ defs: { enemies: { enemy_d: dummy('enemy_d') } }, timeLimit: 60, hooks: ['damaged'], captureNoisy: true, flags: { dpPerSec: 0 },
@@ -732,6 +732,11 @@ test('3_18 忍冬 S1 小施惩戒: next attack + extra arts and +DP; S2 坠刃�
     const dp0 = p.dp;
     fill(u);
     assert.equal(u.skill.charges, LD(id, 'skchr_vulpis_1').skill.maxCharges);
+    // vulpis_s_1[cost] is a BuffToOwner on ON_CAST_START: the DP as the attack the cast took over starts, before its hit
+    // (the kit's onCastStart — docs/rules/sim.md 「즉발 스킬의 시전」 대체 시전의 시작 효과)
+    assert.ok(h.runUntil(() => !!u.swing?.isSkill, 5), 'her next attack goes out as the skill');
+    approx(p.dp, dp0 + b1.cost);
+    assert.equal(tagged(h, 'vulpisPunish', u).length, 0, 'the DP before the hit');
     assert.ok(h.runUntil(() => tagged(h, 'vulpisPunish', u).length >= 1, 5));
     const x = tagged(h, 'vulpisPunish', u)[0];
     assert.equal(x.type, 'arts');
@@ -938,11 +943,16 @@ test('3_19 伺夜 S1 领袖的呼唤 by the pack\'s state (PRTS 备注 ①②③
     const w = u.trait.reinforcement;
     assert.ok(w && w.alive && (!piece || w === h.unit(2)), tag);
     silence(h, u, true); // casts only when the test asks (the SP refills in 24–27 s)
-    const cast = () => {
+    // (its effects — DP and the pack's — come as his Skill1 swing starts: skchr_vigil_1's BuffToOwner acts on ON_CAST_START,
+    // not at the swing's end; `atStart` runs then)
+    const cast = (/** @type {(() => void) | undefined} */ atStart) => {
       const n0 = u.skill.activations, dp0 = p.dp;
       silence(h, u, false);
       fill(u);
       h.step();
+      assert.ok(h.runUntil(() => !!u.swing?.replace, 3), `${tag}: his next attack goes out as the cast`);
+      approx(p.dp, dp0 + b.cost, 1e-9, `${tag}: +cost DP as the swing starts`);
+      atStart?.();
       out(h, u);
       silence(h, u, true);
       assert.equal(u.skill.activations, n0 + 1, `${tag}: cast`);
@@ -970,11 +980,12 @@ test('3_19 伺夜 S1 领袖的呼唤 by the pack\'s state (PRTS 备注 ①②③
     assert.ok(!w.alive && wolfTacticalPoint(w), `${tag}: 战术点形态`);
     h.run(3);
     assert.equal(w.alive, false, `${tag}: waits in its 战术点形态 without a cast`);
-    cast();
-    const tCast = h.b.time;
-    assert.equal(w.alive, false, `${tag} ①: switching`);
-    assert.ok(h.runUntil(() => w.alive, 1.5), `${tag} ①: back`);
-    close(h.b.time - tCast, 1, 0.05, `${tag} ①: after the switch's 1 s`);
+    cast(() => {
+      const tCast = h.b.time;
+      assert.equal(w.alive, false, `${tag} ①: switching`);
+      assert.ok(h.runUntil(() => w.alive, 1.5), `${tag} ①: back`);
+      close(h.b.time - tCast, 1, 0.05, `${tag} ①: after the switch's 1 s from the Skill1 swing's start`);
+    });
     assert.equal(wolfTacticalPoint(w), null);
     assert.equal(wolfShadows(w), 1, `${tag} ①: one 狼影`);
     assert.equal(w.hp, w.s.maxHp, `${tag} ①: full HP`);

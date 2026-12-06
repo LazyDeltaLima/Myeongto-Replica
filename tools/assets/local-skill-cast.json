@@ -2344,7 +2344,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "own": [
+    4
+   ]
   },
   "skchr_humus_2": {
    "ability": null,
@@ -3986,7 +3989,10 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "own": [
+    2
+   ]
   },
   "skchr_rmixer_2": {
    "ability": null,
@@ -4201,7 +4207,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "own": [
+    4
+   ]
   },
   "skchr_siege2_2": {
    "ability": null,
@@ -5196,7 +5205,10 @@
     "time": 1,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "own": [
+    2
+   ]
   },
   "skchr_vigil_2": {
    "ability": {
@@ -5209,7 +5221,10 @@
     "time": 1,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "own": [
+    2
+   ]
   },
   "skchr_vigil_3": {
    "ability": null,
@@ -5253,7 +5268,10 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "own": [
+    2
+   ]
   },
   "skchr_vulpis_2": {
    "ability": {
