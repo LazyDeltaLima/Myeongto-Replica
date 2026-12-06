@@ -1059,7 +1059,8 @@ instance) and skip `'counter'` / `'reflect'` damage. When the guard trips, the l
   DEFAULT every tick. Silence blocks activation. MANUAL skills are cast by the automatic operations only (official client
   `AutoChessBattleTrigger`, maintainer decision 2026-10-11): every `AUTO_TRIGGER_INTERVAL` 0.2 s one pass over the units in
   the client's `UnitManager.characters` order (`Battle._chars`: appended at each deployment, the last moved into the hole of
-  one that leaves; `battle/lifecycle.js _autoTriggerPass` → `skills.js autoTrigger`) casts at once the first whose rule
+  one that is recycled — at once for a board piece, a summon its recycle delay after its death, `battle/deploy.js
+  recycleDelay`; `battle/lifecycle.js _autoTriggerPass` → `skills.js autoTrigger`) casts at once the first whose rule
   holds and blocks it `BLOCK_SKILL_TICK` 10 passes (checked again ≈ 2.2 s later; a charged skill spends its charges that far
   apart) — one automatic cast per pass in the whole battle; for `constants.js BORN_TIME` 1 s after any deployment the unit
   is in its born state: it starts no attack, and the 5 skills whose prefab refuses a cast there (data `cast.bornWait`,

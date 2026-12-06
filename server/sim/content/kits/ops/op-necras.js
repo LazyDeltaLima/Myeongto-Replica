@@ -66,18 +66,13 @@
 //   Default / Dragon mode ranges are not `_extendable`).
 //   Active — her range is the 3-3 while it runs; two attacks of her S3 mode (normal attacks, Battle.forceAttack) at her attack
 //   interval (the first at the cast; no target needed): each strikes every enemy of the 3-3 for ATK × attack@atk_scale arts,
-//   then consumes her earliest normal 悲叹的仆役 (withdrawn) and upgrades the special form once — twice (0.1 s apart) when
-//   the consumed one was upgraded.
-// [ASSUMED] the earliest-made normal summon is the one consumed: the official necras_s_3[after_attack] CreateBuffToToken
-// (`_onlyToFirstTarget`) takes the first of her tokens in the battle's list of all units (Character.FetchTokenOrHost walks
-// UnitManager's unordered unit array), whose order other units' removals change — not modelled (PRTS: 实体栈 order). Checked
-// against the official client: every unit, enemies too, is added at the end as it is born (Unit.OnBorn → UnitManager
-// .Register) and removed as it is recycled (Unit.OnRecycle → Unregister), the last one moving into the gap
-// (UnorderedArray.Remove swaps). The recycle (the game mode's DestroyEntity): a 卫戍协议 chess operator at once (a dead-like
-// dummy takes its tile), any other unit after its `delayToRecycle` on a death reason or REACH_EXIT, else at once; the
-// delay is 1 s, or its 「Die」 clip with `_useSpecificDeadAnim` once it enters its dead state (her consumed summon: the
-// Withdraw node's `_switchToDeadState` → DEADLIKE_WITHDRAW, a death reason) — docs/rules/diy.md. Modelling it needs that
-// list in the engine and every unit's recycle delay in the data, neither of which exists yet.
+//   then consumes her first normal 悲叹的仆役 of the battle's unit list (withdrawn as a death) and upgrades the special form
+//   once — twice (0.1 s apart) when the consumed one was upgraded.
+// The consumed summon (official client): necras_s_3[after_attack] CreateBuffToToken (`_onlyToFirstTarget`) takes the first
+// of her tokens in the battle's list of all units (Character.FetchTokenOrHost walks UnitManager._allUnits — Battle
+// `_allUnits`: appended as each unit is born, taken out as it is recycled, the last one moving into the gap; battle/deploy.js
+// recycleDelay). The Withdraw node's `_switchToDeadState` (DEADLIKE_WITHDRAW) makes it a death: recycled its 「Die」 clip
+// later (data `recycle`, per prefab mode — prefabMode below) — docs/rules/diy.md. [ASSUMED: engine] a living one (s3Prey).
 
 import { num, talentBb, traitBb, skillRec, moduleOn, up, batMod } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets, aggroCmp } from '../../../targeting.js';
@@ -128,6 +123,18 @@ function activeModule(chess) {
 const stateOf = (unit) => unit.mem.necras ?? (unit.mem.necras = { queue: [], skels: [], dragon: null, timer: null });
 /** @param {Unit} unit */
 const skelsUp = (unit) => stateOf(unit).skels.filter((s) => up(s));
+/**
+ * S3's prey: her first normal 悲叹的仆役 in the battle's unit list (necras_s_3[after_attack] CreateBuffToToken
+ * `_onlyToFirstTarget`: Character.FetchTokenOrHost walks UnitManager._allUnits from its start) — a living one [ASSUMED:
+ * engine — the client does not look whether it lives, so a dead one still waiting to be recycled would be taken first;
+ * whether `Entity.AddBuff` takes on an ended unit is not read].
+ * @param {Battle} battle @param {Unit} unit
+ */
+const s3Prey = (battle, unit) => {
+  const mine = stateOf(unit).skels;
+  for (const s of battle._allUnits) if (up(s) && !s.mem.necrasDragon && mine.includes(s)) return s;
+  return null;
+};
 /** Her own attack range (no extra keys): the live grid behind her rangeKeys. @param {Unit} unit */
 const ownRange = (unit) => new Set(absoluteRangeKeys(unit.liveRangeGrid ?? unit.rangeGrid ?? [[0, 0]], unit.tileR, unit.tileC, unit.dir, 0));
 
@@ -324,6 +331,9 @@ export default {
         skill: dragonSkill,
         trait: {},
         talents: [],
+        // its prefab mode (battle/deploy.js recycleDelay: the 「Die」 clip per mode): Default, the special form Dragon, Skill
+        // while 怨火缠身 runs (skeltn_s_3[mode])
+        prefabMode: (/** @type {Unit} */ me) => (!me.mem.necrasDragon ? 'Default' : me.skill?.active ? 'Skill' : 'Dragon'),
         install(battle, me) {
           battle.addBuff(me, { key: 'necras:healFree', flags: { noHeal: true }, persist: true, allowDead: true });   // 禁疗
           battle.addBuff(me, { key: 'necras:normal', flags: { noSp: true, silence: true }, persist: true, allowDead: true });
@@ -425,10 +435,11 @@ export default {
               if (targets.length) battle.forceAttack(unit, targets, { face: 'D' });
               battle.fx('aoe', { x: unit.x, y: unit.y, radius: 3, id: unit.id, skill: 'necras:s3' });
               // 消耗一个悲叹的仆役使特殊仆役升级 (twice for an upgraded one)
-              const prey = skelsUp(unit).filter((s) => !s.mem.necrasDragon).sort((a, b) => a.deploySeq - b.deploySeq)[0] ?? null;
+              const prey = s3Prey(battle, unit);
               if (prey) {
                 const twice = !!prey.findBuff(UPGRADE_KEY);
-                battle.retreat(prey, { reason: 'expired', permanent: true });
+                // the Withdraw node's `_switchToDeadState` (DEADLIKE_WITHDRAW): it goes as a death (battle/deploy.js recycleDelay)
+                battle.retreat(prey, { reason: 'expired', permanent: true, dying: true });
                 upgradeDragon(battle, unit);
                 if (twice) battle.after(DELAY_UPGRADE, () => upgradeDragon(battle, unit), { owner: unit });
               }

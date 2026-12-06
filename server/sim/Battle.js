@@ -88,16 +88,25 @@ export { pushTiles } from './battle/displacement.js';
  * The constructor's options (header): the fields it reads by name, and whatever else a part or the content reads
  * (`quiet`, `verbose`, `devices` …).
  * @typedef {{ seed?: unknown, kind?: string, modeId?: string | null, round?: number, fieldId?: string | null,
- *   season?: unknown, logger?: any, recordEvents?: boolean, autoFinish?: boolean, data?: any,
- *   stage?: Record<string, any> | null, stageId?: string | null, wide?: unknown,
- *   rect?: { r0: number, r1: number, c0: number, c1: number }, timeLimit?: unknown, flags?: Record<string, any>,
- *   sharedBoss?: import('./units.js').BossPool | null, routes?: Record<string, any>[],
- *   enemyOverrides?: Record<string, any>, players?: PlayerInput[], spawns?: SpawnInput[], content?: string,
- *   extraContent?: import('./content/index.js').ExtraContent | null, setup?: (b: Battle) => void, [key: string]: any }} BattleOpts
+ *   season?: unknown, logger?: { error?: (msg: string) => void, warn?: (msg: string) => void }, recordEvents?: boolean, autoFinish?: boolean, data?: unknown,
+ *   stage?: Record<string, unknown> | null, stageId?: string | null, wide?: unknown,
+ *   rect?: { r0: number, r1: number, c0: number, c1: number }, timeLimit?: unknown, flags?: Record<string, unknown>,
+ *   sharedBoss?: import('./units.js').BossPool | null, routes?: Record<string, unknown>[],
+ *   enemyOverrides?: Record<string, EnemyOverride>, kits?: import('./content/index.js').KitRegistry | null,
+ *   slotKeys?: Record<string, string> | null, players?: PlayerInput[], spawns?: SpawnInput[], content?: string,
+ *   extraContent?: import('./content/index.js').ExtraContent | null, setup?: (b: Battle) => void, [key: string]: unknown }} BattleOpts
  * The battle's flags (constructor): its DP knobs, the born state, the battle-start deployment's interval, and the
  * switches content and tests set.
  * @typedef {{ layerGainsEnabled: boolean, dpInit: number, dpPerSec: number, dpMax: number, bornTime: number,
- *   prebuiltInterval: number, noLayerCap?: boolean, bossHitLimit?: number, bossHitClamp?: boolean, [key: string]: any }} BattleFlags
+ *   prebuiltInterval: number, noLayerCap?: boolean, bossHitLimit?: number, bossHitClamp?: boolean, enemyScale?: EnemyScale | null,
+ *   [key: string]: unknown }} BattleFlags
+ * A template's override of one enemy (data/waves.json `overrides`): stat fields, its talents' blackboards, its skills.
+ * @typedef {{ stats?: Record<string, number>, talents?: { bb?: Record<string, number>, bbStr?: Record<string, string> },
+ *   skills?: Array<{ prefabKey?: string, [key: string]: unknown }>, [key: string]: unknown }} EnemyOverride
+ * The enemies' stat scale of a field (`flags.enemyScale`: content/bosses.js summonMods, spawns.js).
+ * (the multipliers as numbers: the readers check `Number.isFinite` on each)
+ * @typedef {{ hpMul: number, atkMul: number, speedMul: number, supplyHpMul: number, aspdAdd?: number, defMul?: number,
+ *   resMul?: number, [key: string]: unknown }} EnemyScale
  */
 
 /** @type {Readonly<Record<string, { r0: number, r1: number, c0: number, c1: number }>>} */
@@ -178,6 +187,12 @@ export class Battle {
     this.allyUnits = [];
     /** @type {import('./units.js').Unit[]} deployed allies in the operations pass order (battle/lifecycle.js _autoTriggerPass) */
     this._chars = [];
+    /** @type {import('./units.js').Unit[]} every unit in the client's `UnitManager._allUnits` order: appended as it is born,
+     * taken out as it is recycled (battle/deploy.js _deploy, _unregister; spawns.js spawnEnemy, summons.js spawnDevice) */
+    this._allUnits = [];
+    /** @type {Map<import('./units.js').Unit, number>} units that ended → the battle time they are recycled at (battle/deploy.js recycleDelay, _recycleDue) */
+    this._recycleAt = new Map();
+    this._recycleDueList = /** @type {import('./units.js').Unit[]} */ ([]);   // _recycleDue's scratch list
     this._hooks = Object.create(null);
     this._emitDepth = 0;
     this._frameName = new Array(MAX_HOOK_DEPTH).fill(null);   // open hook/callback frames (diagnostics, _chain)
@@ -224,7 +239,7 @@ export class Battle {
     this.remainingDistance = (/** @type {Unit} */ e) => remainingDistance(this, e);
 
     // ---- players
-    this.players = /** @type {any[]} */ ([]);   // BattlePlayer (battle/players.js); content reads fields of its own
+    this.players = /** @type {any[]} */ ([]);   // any: BattlePlayer (battle/players.js), whose `input` the content reads fields of its own of (bands, bonds, devices: 26 readers)
     this._perPlayer = Object.create(null);
     for (const p of opts.players ?? []) if (p && typeof p === 'object') this._addPlayer(p);
 

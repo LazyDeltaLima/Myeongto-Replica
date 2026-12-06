@@ -136,6 +136,7 @@ export class BattleSummons {
     u.deployedAt = this.time;
     u.rangeKeys = [];
     this._occ[row * COLS + col] = u;
+    this._allUnits.push(u);   // born: the end of the battle's unit list (deploy.js _deploy); no character of the operations pass
     if (u.obstacle) this.grid.setObstacle(row, col, true, u.obstacleKind);
     this._ev(['spawn', unitInfo(u)]);
     if (this._hooks.deploy) this.emit('deploy', { unit: u, initial: !this.started });

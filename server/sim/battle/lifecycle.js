@@ -140,6 +140,7 @@ export class BattleLifecycle {
       if (!this.started) this._phase('start', () => this.start());
       else if (this._prebuilt) this._phase('prebuilt', () => this._prebuiltStep());
       const dt = this.dt;
+      if (this._recycleAt.size) this._phase('recycle', () => this._recycleDue());   // battle/deploy.js recycleDelay
       this._phase('scheduled', () => this._runScheduled());
       this._phase('spawns', () => this._processSpawns());
       this._phase('dp', () => {
@@ -280,8 +281,8 @@ export class BattleLifecycle {
    * characters, one whose block runs counts it down and is skipped; the first whose MANUAL skill casts
    * (SkillRuntime.autoTrigger) is blocked BLOCK_SKILL_TICK passes and the pass ends there — one automatic cast per pass in
    * the whole battle. The client runs one trigger per battle over `UnitManager.characters`, whoever's side (a shared
-   * field: every player's units in one pass); that list is `_chars` (Battle._deploy appends, _remove moves the last
-   * into the hole).
+   * field: every player's units in one pass); that list is `_chars` (Battle._deploy appends, _unregister moves the last
+   * into the hole as the unit is recycled — battle/deploy.js recycleDelay).
    * @this {Battle}
    */
   _autoTriggerPass() {

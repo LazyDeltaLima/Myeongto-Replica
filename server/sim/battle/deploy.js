@@ -21,6 +21,44 @@ import { unitInfo } from '../snapshot.js';
 import { fin } from './util.js';
 import { roundHalfEven } from '../detmath.js';
 
+/** A unit's `delayToRecycle` without a specific 「Die」 clip: the `Character` / `Enemy` constructors' 1 s. */
+const RECYCLE_DELAY = 1;
+
+/**
+ * How long (s) after `u` ended it stays in the battle's unit lists (`_allUnits`, `_chars`): the official game mode's
+ * `DestroyEntity` (docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」 네크라스). A 卫戍协议 board
+ * piece (`uid`) is recycled at once — a dead-like dummy takes its tile (a token piece too [ASSUMED: not checked whether
+ * a `runtimeToken2CardDict` card goes through `DestroyEntityToDummy`]) —, a device at once (`Entity.delayToRecycle` 0),
+ * a leak (REACH_EXIT) after 1 s, an end that is no death (a withdrawal: no knock-out, not `dying`) at once; a death after
+ * the unit's `delayToRecycle`: its 「Die」 clip when its prefab sets `_useSpecificDeadAnim` (data `recycle`: seconds, or
+ * seconds per prefab mode — the mode its kit's `prefabMode(u)` names, else `Default`), else 1 s.
+ * @param {Unit} u @param {string} reason @param {boolean} dying
+ */
+export function recycleDelay(u, reason, dying) {
+  if (u.side === 'ally' && u.uid != null) return 0;
+  if (u.kind === 'device') return 0;
+  if (reason === 'leak') return RECYCLE_DELAY;
+  if (reason !== 'killed' && !dying) return 0;
+  /** @type {unknown} */
+  const r = u.def?.raw?.recycle;
+  if (typeof r === 'number') return Number.isFinite(r) && r >= 0 ? r : RECYCLE_DELAY;
+  if (r && typeof r === 'object') {
+    const byMode = /** @type {Record<string, unknown>} */ (r);
+    const pm = typeof u.kit?.prefabMode === 'function' ? u.kit.prefabMode(u) : null;
+    const v = byMode[typeof pm === 'string' && pm in byMode ? pm : 'Default'];
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return v;
+  }
+  return RECYCLE_DELAY;
+}
+
+/** Take `u` out of `list` the client's way (`UnorderedArray.Remove`): the last one moves into its hole. @param {Unit[]} list @param {Unit} u */
+function swapOut(list, u) {
+  const i = list.indexOf(u);
+  if (i < 0) return;
+  const last = /** @type {Unit} */ (list.pop());
+  if (last !== u) list[i] = last;
+}
+
 export class BattleDeploy {
   /**
    * Deploy `u` on its home tile, or on `tile` ([r, c]: a one-off landing tile — the home stays the board tile; an
@@ -95,9 +133,14 @@ export class BattleDeploy {
     // the born state of every deployment (constants.js BORN_TIME): no attack until it ends, nor a cast of a skill that waits
     // for it (skills.js _born); no block either
     u.bornUntil = this.time + (born && this.flags.bornTime > 0 ? u.def?.attackAnim?.born ?? this.flags.bornTime : 0);
-    // the operations pass walks the characters in the client's `UnitManager.characters` order: appended at each
-    // deployment, the last one moved into the hole of one that leaves (`UnorderedArray.Remove`; _remove)
-    if (!this._chars.includes(u)) this._chars.push(u);
+    // the battle's unit lists, the client's `UnitManager`: every unit is appended as it is born (`Unit.OnBorn` →
+    // `Register`) — `_allUnits`, and an ally `_chars` too (`characters`, the operations pass's order) — and taken out as
+    // it is recycled (_unregister: recycleDelay after it ended), the last one moved into its hole (`UnorderedArray
+    // .Remove`). A unit deployed again before its last life was recycled leaves the lists now and is appended anew
+    // [ASSUMED: engine — the client's new character would stand at the end while the old one waits out its delay; one
+    // Unit here carries both lives]
+    if (this._recycleAt.has(u)) this._unregister(u);
+    if (!this._chars.includes(u)) { this._chars.push(u); this._allUnits.push(u); }
     // keepSp (突袭 "保留技力"): the official jump makes a new character, born with its initial SP (`Entity.Init`:
     // min(initSp, maxSp)), and then adds RoundToInt(maxSp × the old one's SP ratio) (`AssignCurSpToBB` _isRatio →
     // `modify_sp[ratio]`, `ModifySp` adds a modifier) — so the SP total before the jump on top of the initial SP, capped
@@ -169,8 +212,10 @@ export class BattleDeploy {
       unit.skill.active = false;
     }
     unit._removing = false;
-    const ci = this._chars.indexOf(unit);
-    if (ci >= 0) { const last = /** @type {Unit} */ (this._chars.pop()); if (last !== unit) this._chars[ci] = last; }
+    // out of the battle's unit lists at once, or at the first step past its delay (recycleDelay, _recycleDue)
+    const rd = recycleDelay(unit, reason, dying);
+    if (rd > 0) this._recycleAt.set(unit, this.time + rd);
+    else this._unregister(unit);
     if (unit.side === 'ally') {
       this.releaseBlocked(unit);
       const k = unit.tileR * COLS + unit.tileC;
@@ -249,6 +294,31 @@ export class BattleDeploy {
       if (!w) delete this._hooks[name];
     }
     for (const sc of this._sched) if (sc.interval > 0 && sc.owner != null && set.has(sc.owner)) sc.cancelled = true;
+  }
+
+  /**
+   * Recycle `u`: out of the battle's unit lists (`Unit.OnRecycle` → `UnitManager.Unregister`; swapOut) and off the wait.
+   * @param {Unit} u
+   * @this {Battle}
+   */
+  _unregister(u) {
+    this._recycleAt.delete(u);
+    swapOut(this._allUnits, u);
+    swapOut(this._chars, u);
+  }
+
+  /**
+   * The units whose recycle delay (recycleDelay) is over, recycled at the start of a step in the order they fall due
+   * (the same time: the order they ended) [ASSUMED: engine — the client's delayed `DestroyMe` runs on its own timer].
+   * @this {Battle}
+   */
+  _recycleDue() {
+    const due = this._recycleDueList;
+    due.length = 0;
+    for (const [u, at] of this._recycleAt) if (this.time + 1e-9 >= at) due.push(u);
+    if (due.length > 1) due.sort((a, b) => /** @type {number} */ (this._recycleAt.get(a)) - /** @type {number} */ (this._recycleAt.get(b)));
+    for (const u of due) this._unregister(u);
+    due.length = 0;
   }
 
   /**

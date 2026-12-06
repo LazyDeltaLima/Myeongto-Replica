@@ -433,3 +433,70 @@ test('复燃: a stealthed enemy knocked out on her range counts (天赋无视隐
   assert.ok(s1.findBuff('necras:upgrade'), '… the upgrade instead');
   done(h);
 });
+
+test('S3 consumes her first normal 悲叹的仆役 of the battle\'s unit list, whose order the recycles change (real match path: seats[].diy → Match board → buildBattleSpec → createBattleFromSpec); each unit leaves the list its recycle delay after it ended', async () => {
+  const { makeMatch } = await import('../match/harness.js');
+  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [SLOT[6]]: { charId: NEC, skillIndex: 2, uniEquipId: null } } }];
+  const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
+  mh.toPrep(1);
+  mh.setStage('act2autochess_m04');
+  const m = mh.m, ps = mh.ps('p_0');
+  ps.initDiyStock?.(new Set());
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  const piece = ps.acquireChess(SLOT[6], { source: 'buy' });
+  assert.ok(m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row: 9, col: 3 }, dir: 'RIGHT' }).ok, 'her piece on 9,3');
+  const spec = JSON.parse(JSON.stringify(buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent })));
+  spec.spawns = [];   // only the enemies the test makes
+  spec.timeLimit = 900;
+  const b = createBattleFromSpec(spec, m.ds);
+  b.autoFinish = false;   // (no enemy left must not end it)
+  b.start();
+  while (b.waveT0 == null) b.step();
+  const u = b.allyUnits.find((x) => x.kind === 'op');
+  assert.equal(u.skill.id, S3);
+  const run = (s) => { const t = b.time + s; while (b.time < t - 1e-9) { assert.ok(!b.finished, b.reason); b.step(); } };
+  const stay = (at) => ({ pos: at, route: { motion: 'WALK', start: at, end: at, steps: [{ t: 'wait', s: 99999 }] } });
+  /** a knock-out on her range: 复燃 makes a 悲叹的仆役 there 0.1 s later */
+  const knock = (at) => { const e = b.spawnEnemy('enemy_1007_slime', stay(at)); b.step(); b.kill(e, null); run(0.2); return e; };
+  const k1 = knock([9, 5]);
+  const k2 = knock([9, 4]);
+  const k3 = knock([10, 4]);
+  const [d, a, c] = skels(u);
+  assert.ok(d.mem.necrasDragon && !a.mem.necrasDragon && !c.mem.necrasDragon && a.deploySeq < c.deploySeq, 'the special form, then two normal ones');
+  // born at the end of the list; a knocked-out enemy (no specific 「Die」: 1 s) stays in it 1 s
+  const list = () => b._allUnits.filter((x) => [k1, k2, k3, d, a, c].includes(x));
+  assert.deepEqual(list(), [k1, d, k2, a, k3, c], 'appended as born, the dead enemies still in it');
+  run(1.0);
+  // k1 recycled: the last (c) moves into its hole; k2: k3 moves into its hole; k3: a moves into its hole
+  assert.deepEqual(list(), [c, d, a], 'each recycle moved the last unit into the hole (docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)');
+  assert.deepEqual(b._chars.filter((x) => [u, d, a, c].includes(x)), [u, d, a, c], 'the operations pass order (`_chars`, allies only) holds no enemy: it kept its order');
+  // the cast: its first strike consumes c (first in the list), not a (made earlier)
+  const foe = b.spawnEnemy('enemy_1007_slime', { ...stay([9, 5]), mods: { hpMul: 1e4 } });
+  u.skill.gainSp(999);
+  let tCast = null;
+  for (let i = 0; i < 90 && tCast == null; i++) { b.step(); if (u.skill.active) tCast = b.time; }
+  assert.ok(tCast != null, 'S3 cast (an enemy in its box)');
+  assert.ok(!c.alive && a.alive, 'the first strike consumed c, the first normal one of the list (by making order it would be a)');
+  // a consumed one goes as a death (Withdraw `_switchToDeadState`): its Default mode 「Die_2」 0.333 s in the list
+  assert.ok(b._allUnits.includes(c) && b._chars.includes(c), 'still in the lists right after');
+  run(0.3);
+  assert.ok(b._allUnits.includes(c), '… at 0.3 s');
+  run(0.1);
+  assert.ok(!b._allUnits.includes(c) && !b._chars.includes(c), '… recycled by 0.4 s (recycle.Default 0.333)');
+  run(2);
+  assert.ok(!a.alive, 'the second strike consumed a');
+  // the special form knocked out: its Dragon mode 「Die」 1 s
+  assert.ok(!u.skill.active && d.alive && !d.skill.active);
+  b.kill(d, null);
+  run(0.9);
+  assert.ok(b._allUnits.includes(d), 'the special form stays 0.9 s');
+  run(0.2);
+  assert.ok(!b._allUnits.includes(d), '… and is recycled by 1.1 s (recycle.Dragon 1)');
+  // a board piece leaves at once (a dead-like dummy takes its tile)
+  b.kill(u, null);
+  assert.ok(!b._allUnits.includes(u) && !b._chars.includes(u), 'the chess operator recycled at once');
+  void foe;
+  assert.equal(b.errors.length, 0, JSON.stringify(b.errors[0]));
+});
