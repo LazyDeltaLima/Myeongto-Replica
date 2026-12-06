@@ -107,3 +107,54 @@ test('白面鸮 talent 技力光环: operators only — no walking ally, no summ
   assert.equal(tok.findBuff('aura:spRecovery'), null, 'no SP aura on a summon (TOKEN is not in 639)');
   done(h);
 });
+
+// 引星棘刺's S1 selector and 心相's aura sit on an AutoLoadBoxRange with `_extendable` off: her own range without any
+// 攻击距离 extend (battle.ownRangeKeys; the same rules section, its range-box bullet)
+const BOX = 'her S1 selector / 心相 aura range box is not _extendable: her own range, no 攻击距离 extend — docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」';
+/** 引星棘刺 S1 on 10,4 facing right with an 攻击距离 +1 buff; 角峰 on 10,6 (her own range) and 10,7 (only the extended one). */
+function thornBox() {
+  const h = makeBattle({
+    timeLimit: 60, autoFinish: false, seed: 2, flags: { dpPerSec: 0, dpMax: 999 },
+    units: [
+      { uid: 1, chessId: 'chess_char_5_15_b', row: 10, col: 4, dir: 'RIGHT', skillIndex: 0 },
+      { uid: 2, chessId: 'chess_char_1_02_a', row: 10, col: 6 },
+      { uid: 3, chessId: 'chess_char_1_02_a', row: 10, col: 7 },
+    ],
+  });
+  h.step();
+  const [u, inside, outside] = [1, 2, 3].map((uid) => h.unit(uid));
+  h.b.addBuff(u, { key: 'test:range', mods: { rangeExtend: 1 }, persist: true });
+  h.step();
+  assert.equal(u.skill.id, 'skchr_thorn2_1');
+  assert.ok(h.b.alliesInGrid(u).includes(outside) && !h.b.alliesInGrid(u, { own: true }).includes(outside), 'the extend reaches 10,7, her own range does not');
+  return { h, u, inside, outside };
+}
+
+test('引星棘刺 S1 度算浪波: an 攻击距离 extend does not widen the selector — the most hurt ally of the extended range only is skipped', () => {
+  const { h, u, inside, outside } = thornBox();
+  outside.hp = outside.s.maxHp * 0.1;
+  inside.hp = inside.s.maxHp * 0.5;
+  u.skill.gainSp(999);
+  assert.ok(h.runUntil(() => (u.mem.zones ?? []).length > 0, 5), 'cast');
+  const z = /** @type {Array<{ type: string, r: number, c: number }>} */ (u.mem.zones ?? []).find((q) => q.type === 'guard');
+  assert.ok(z && z.r === inside.tileR && z.c === inside.tileC, `the zone lands on 10,6: ${BOX}`);
+  done(h);
+});
+
+test('引星棘刺 心相: a 孤立 operator of her own range extends the zone (ignoreAllyTargetFree), one of the extended range only does not', () => {
+  const { h, u, inside, outside } = thornBox();
+  const zoneDur = () => {
+    u.mem.zones = [];
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => (u.mem.zones ?? []).length > 0, 10), 'cast');
+    return /** @type {Array<{ dur: number }>} */ (u.mem.zones ?? [])[0].dur;
+  };
+  h.b.addBuff(inside, { key: 'test:isolated', flags: { isolated: true }, persist: true });
+  const withIsolated = zoneDur();
+  h.b.retreat(inside, { permanent: true });
+  h.run(2);
+  const withOutsideOnly = zoneDur();
+  assert.ok(withIsolated > withOutsideOnly + 1, `a 孤立 operator counts (${withIsolated}), the extended range does not (${withOutsideOnly}): ${BOX}`);
+  assert.ok(outside.deployed, 'the operator of the extended range stayed (the case ran)');
+  done(h);
+});

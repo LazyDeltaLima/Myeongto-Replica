@@ -152,6 +152,25 @@ test('莱塔尼亚小鼓: an ally or a walking ally knocked out in range gives t
   done(h);
 });
 
+// 莱塔尼亚小鼓 / 聚合急救箱: their AutoLoadBoxRange is not `_extendable` and takes the default range id — an 攻击距离 extend
+// or a running skill's range does not widen it (battle.ownRangeKeys; docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」)
+const BOX_WHY = 'the equipment aura\'s range box is not _extendable: the carrier\'s own range, no 攻击距离 extend — docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」';
+test('莱塔尼亚小鼓 / 聚合急救箱: an 攻击距离 extend of the carrier does not widen their range (AutoLoadBoxRange, `_extendable` off)', () => {
+  const ops = { t_op: op('t_op'), t_a: op('t_a') };
+  const h = fight({ ops, units: [{ chessId: 't_op', row: 10, col: 4, items: [I('4_09', 'a'), I('2_09', 'a')] }, { chessId: 't_a', row: 10, col: 9 }], foes: [[10, 9]] });
+  const u = h.unit('t_op'), a = h.unit('t_a');
+  h.b.addBuff(u, { key: 'test:range', mods: { rangeExtend: 1 }, persist: true });
+  h.step();
+  assert.ok(h.b.alliesInGrid(u).includes(a), 'the extended attack range reaches 10,9');
+  assert.ok(!h.b.alliesInGrid(u, { own: true }).includes(a), 'its own range does not');
+  const was = u.skill.sp;
+  h.b.kill(foes(h)[0], u);
+  close(u.skill.sp - was, 0, `小鼓: ${BOX_WHY}`);
+  h.b.dealDamage(null, a, { amount: 1200, type: 'true', canDodge: false });
+  close(a.hp, 800, `急救箱: ${BOX_WHY}`);
+  done(h);
+});
+
 test('可靠怀表: SP cost × 0.8 / × 0.6 (not below 3, once per operator), ASPD × 0.75 during the skill', () => {
   for (const [q, cost] of [['a', 48], ['b', 36]]) {
     const h = fight({ units: [{ chessId: 't_op', row: 10, col: 4, items: [I('4_11', q), I('4_11', q)] }] });

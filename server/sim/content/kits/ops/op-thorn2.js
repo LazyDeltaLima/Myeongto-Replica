@@ -144,13 +144,14 @@ function seaTargets(battle, z) {
 }
 
 /**
- * The farthest tile straight ahead of her inside her current range (PRTS 解构涌潮 备注: no enemy in range → thrown there;
- * `AssignFarthestForwardTileInAnchorRangeToBB` of the ALC-Y special unit), or null.
- * @param {Battle} battle @param {Unit} unit @returns {{ x: number, y: number } | null}
+ * The farthest tile straight ahead of her inside range `keys` (PRTS 解构涌潮 备注: no enemy in range → thrown there — S2's
+ * tile selector, whose AutoLoadBoxRange is not `_extendable`: her own range, battle.ownRangeKeys;
+ * `AssignFarthestForwardTileInAnchorRangeToBB` of the ALC-Y special unit: her current range), or null.
+ * @param {Battle} battle @param {Unit} unit @param {Iterable<number>} keys @returns {{ x: number, y: number } | null}
  */
-function farthestForward(battle, unit) {
+function farthestForward(battle, unit, keys) {
   let best = null;
-  for (const k of unit.rangeKeys || []) {
+  for (const k of keys) {
     const r = Math.floor(k / COLS), c = k % COLS;
     if (!battle.grid.inRect(r, c)) continue;
     const [lat, d] = toLocal(r - unit.tileR, c - unit.tileC, unit.dir);
@@ -227,8 +228,11 @@ export default {
     const atkUp = num(traitBb(chess).atk_up, 1);
     /** @param {Unit} unit */
     const unitAtk = (unit) => unit.s.atk * atkUp;
+    // 心相's zone time extension: another operator in her range — the talent's AuraAbility (`_selfOption` EXCLUDE) with a
+    // TargetValidator of advanced options, professionMask 639 and `ignoreAllyTargetFree` (a 孤立 operator counts) over an
+    // AutoLoadBoxRange whose `_extendable` is off: her own range without any 攻击距离 extend (공식 클라에서 확인; battle.ownRangeKeys)
     /** @param {Battle} battle @param {Unit} unit */
-    const extend = (battle, unit) => (battle.alliesInGrid(unit).some((a) => a !== unit && isOp(a)) ? Math.min(num(t0.projectile_extend), num(t0.projectile_extend_max, Infinity)) : 0);
+    const extend = (battle, unit) => (battle.alliesInGrid(unit, { own: true, ignoreAllyTargetFree: true }).some((a) => a !== unit && isOp(a)) ? Math.min(num(t0.projectile_extend), num(t0.projectile_extend_max, Infinity)) : 0);
     // S3 ramp: value after `steps` intervals, clamped towards the max ("效果逐渐提升…15秒后达到最大")
     /** @param {unknown} base @param {unknown} per @param {unknown} max @param {number} steps */
     const ramp = (base, per, max, steps) => {
@@ -282,8 +286,10 @@ export default {
             // PRTS 备注 「※优先选择生命比例最低>最晚部署的我方单位（不含装置职业单位）」: the lowest HP ratio, a tie to the
             // latest deployment; until 0.2.2 a tie went to more blocking, then the nearer. The skill's selector (공식 클라에서
             // 확인: AdvancedSelector `_professionMask` 767, `_ignoreAllyTargetFree`) takes operators and summons — no device, no
-            // walking ally (targeting.js professionTakes) — and a 孤立 ally too (docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」)
-            const keys = unit.rangeKeySet || new Set(unit.rangeKeys || []);
+            // walking ally (targeting.js professionTakes) — and a 孤立 ally too (docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」),
+            // in its AutoLoadBoxRange: `_extendable` off and no skill range id — her own range without any 攻击距离 extend
+            // (battle.ownRangeKeys)
+            const keys = battle.ownRangeKeys(unit);
             const t = battle.allyUnits.filter((a) => a.alive && a.deployed && !a.hidden && a.hp > 0 && keys.has(a.tileR * COLS + a.tileC) && professionTakes(PROF_OPERATORS_TOKENS, a)).sort((a, b) => a.hpRatio - b.hpRatio || b.deploySeq - a.deploySeq || a.id - b.id)[0];
             if (!t) return;
             const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;   // its regen buff ("效果均可叠加")
@@ -303,7 +309,7 @@ export default {
           onStrike({ battle, unit, skill }) {
             const n = Math.max(1, num(bb.max_target_token, 3));
             const ops = skill.trigAllyTargets(skill.cast?.trig, n)
-              ?? battle.alliesInGrid(unit).filter(isOp).sort((a, b) => (a.s.blockCnt || 0) - (b.s.blockCnt || 0) || b.deploySeq - a.deploySeq).slice(0, n);
+              ?? battle.alliesInGrid(unit, { own: true }).filter(isOp).sort((a, b) => (a.s.blockCnt || 0) - (b.s.blockCnt || 0) || b.deploySeq - a.deploySeq).slice(0, n);
             // `projectile_delay_time` (+ 心相's extension) is the area's time from its reach (`AttachToTarget` `_delayAfterReached`
             // → `EnsureLifeTime`; its own `_lifeTime` 10 is unused: `_lifeTimeType` INFINITY)
             const dur = num(bb.projectile_delay_time, 19) + extend(battle, unit);
@@ -343,9 +349,11 @@ export default {
         }),
         skchr_thorn2_2: () => ({
           kind: maxCharges(chess, def) > 1 ? 'charges' : 'instant',
-          // Mark picks its enemy as the cast starts (`_selectTargetTiming` 0); without one Token looks for a tile as it strikes (1)
+          // Mark picks its enemy as the cast starts (`_selectTargetTiming` 0); without one Token looks for a tile as it strikes (1).
+          // Both selectors' AutoLoadBoxRange has `_extendable` off and the skill no range id: her own range without any
+          // 攻击距离 extend (공식 클라에서 확인; battle.ownRangeKeys, also farthestForward)
           onStart({ battle, unit, skill }) {
-            const list = battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile);
+            const list = battle.enemiesInKeys([...battle.ownRangeKeys(unit)], unit, unit.profile);
             sortEnemyTargets(battle, unit, list, null);
             skill.castPick = list.find((e) => !e.isFlying) ?? list[0] ?? null;
           },
@@ -353,10 +361,10 @@ export default {
             let t = skill.castPick?.alive ? skill.castPick : null;
             if (!t) {
               // PRTS 备注: no enemy in range → thrown at the farthest tile straight ahead inside her range
-              t = farthestForward(battle, unit);
+              t = farthestForward(battle, unit, battle.ownRangeKeys(unit));
               if (!t) return;
             }
-            const extra = battle.alliesInGrid(unit).some((a) => a !== unit && isOp(a)) ? Math.min(num(t0.projectile_extend), num(t0.projectile_extend_max, Infinity)) : 0;
+            const extra = extend(battle, unit);
             // it drifts away from her deployment tile ("移动方向始终为远离棘刺部署位置中心的方向")
             const dx = t.x - unit.x, dy = t.y - unit.y, len = hypot(dx, dy) || 1;
             // `key`: the fx re-sent every second as the unit drifts and grows is this one zone — the client updates it in
@@ -410,7 +418,7 @@ export default {
             unit.mem.thorn2Extra = null;
             flight?.cancel();
             flight = null;
-            const target = special ? farthestForward(battle, unit) : null;
+            const target = special ? farthestForward(battle, unit, unit.rangeKeys || []) : null;
             // the special unit thrown to its tile (projectile_chr_thorn2_e003_s1 / _s2 / _s3 by her skill, drawn by
             // render/fx/kitofficial.js 'thorn2Extra': its reach effect `reach` s later)
             if (target) battle.fx('thorn2Extra', { x: target.x, y: target.y, id: unit.id, reach: EXTRA_REACH });

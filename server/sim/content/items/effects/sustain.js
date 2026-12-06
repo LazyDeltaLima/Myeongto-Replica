@@ -25,7 +25,8 @@ export const BUFFS = {
   //   healed hp_ratio × its max HP (HealViaMaxHpRatio, effect common_heal_hit_01) — once per ally and battle, whatever
   //   the kits (the flag is the ally's shared blackboard). The ability's TargetValidator (공식 클라에서 확인): side ALLY,
   //   advanced options with professionMask 639 — operators only, no summon, no walking ally, no 孤立 one (targeting.js
-  //   professionTakes, alliesInGrid; docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」)
+  //   professionTakes, alliesInGrid; docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」); its range box (AutoLoadBoxRange,
+  //   `_extendable` off) is the carrier's own range without any 攻击距离 extend, not a running skill's range (ownRangeKeys)
   act3autochess_equip_acarm136_ability: late(function act3_firstAidKit(battle, u, p, S) {
     const r = num(p.hp_ratio), thr = num(p.check_hp_ratio, 0.5);
     if (!(r > 0)) return;
@@ -33,7 +34,7 @@ export const BUFFS = {
     S.on('damaged', (c) => {
       const a = c.target;
       if (!a || a.side !== 'ally' || a.kind === 'device' || healed.has(a) || !hasHp(a) || !(a.hpRatio < thr) || !onField(u)) return;
-      if (!professionTakes(PROF_OPERATORS, a) || !battle.alliesInGrid(u).includes(a)) return;
+      if (!professionTakes(PROF_OPERATORS, a) || !battle.alliesInGrid(u, { own: true }).includes(a)) return;
       healed.add(a);
       battle.heal(u, a, a.s.maxHp * r);
       tplFx(battle, a, 'common_heal_hit_01', u);

@@ -2,7 +2,7 @@
 // Keyed by the official buff key (bbStr.key of the item record's battle buff); items/battle.js runs them for every record
 // that carries the key, whatever its item id (items/shared.js: the entry shape and the early / late order).
 
-import { num, onField, unitBonds, fxOn, tplFx, inRange, battleStore } from '../../support/index.js';
+import { num, onField, unitBonds, fxOn, tplFx, onKeys, battleStore } from '../../support/index.js';
 import { late, chance } from '../shared.js';
 
 /** chess_item_3_05_e, chess_item_4_08_e; 规程: 莱塔尼亚小鼓, 可靠怀表 */
@@ -11,13 +11,15 @@ export const BUFFS = {
   //   the carrier's range; one knocked out under it (ON_OWNER_FINISH HP_ZERO / HP_ZERO_WITH_NO_SOURCE / FALLDOWN) gives the
   //   carrier +sp SP (ModifySp). The ability's TargetValidator (공식 클라에서 확인): side 7 (ally, enemy, neutral),
   //   category DEFAULT, no advanced options, `_selfOption` EXCLUDE — every unit in range but the carrier and the devices,
-  //   allies and walking allies too ("攻击范围内每次有单位被击倒"; docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」)
+  //   allies and walking allies too ("攻击范围内每次有单位被击倒"; docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」).
+  //   Its range box (AutoLoadBoxRange, `_extendable` off) is the carrier's own range without any 攻击距离 extend, not a
+  //   running skill's range (battle.ownRangeKeys)
   act3autochess_equip_acarm134_ability: late(function act3_leithanienDrum(battle, u, p, S) {
     const sp = num(p.sp);
     if (!(sp > 0)) return;
     S.on('death', (c) => {
       const t = c.unit;
-      if (c.reason !== 'killed' || !t || t === u || t.kind === 'device' || !onField(u) || !u.skill || !inRange(u, t)) return;
+      if (c.reason !== 'killed' || !t || t === u || t.kind === 'device' || !onField(u) || !u.skill || !onKeys(t, battle.ownRangeKeys(u))) return;
       u.skill.gainSp(sp, 'item');
     });
   }),

@@ -11,6 +11,10 @@ import { absoluteRangeKeys, canTargetEnemy, extendedGrid, enemyStealthed } from 
 import { bodyKeys, bodyInRadius, bodyInRange, colliderRadius } from '../body.js';
 import { roundHalfEven } from '../detmath.js';
 
+/** ownRangeKeys' cache: per unit, the tile, facing and grid its keys were built for.
+ * @type {WeakMap<Unit, { tile: number, dir: Unit['dir'], grid: ReadonlyArray<ReadonlyArray<number>>, set: Set<number> }>} */
+const OWN_RANGE = new WeakMap();
+
 /** @param {number[]} a @param {number[]} b */
 function sameKeys(a, b) {
   if (a.length !== b.length) return false;
@@ -316,12 +320,13 @@ export class BattleQueries {
    * `ignoreAllyTargetFree`: the client's TargetOptions option of that name lets a friendly selector take a 孤立 ally
    * (`TargetOptions._VerifyAdvanced`; the 鼓舞 auras of 魔王 S2 / S3 and 浊心斯卡蒂 S2 / S3 have it) — never a `trapCategory`
    * one (category TRAP_OR_ITEM: their `_targetCategory` 1 DEFAULT does not take it). docs/rules/sim.md
-   * 「치료 금지와 孤立」
-   * @param {Unit} unit @param {{ ignoreAllyTargetFree?: boolean }} [opts]
+   * 「치료 금지와 孤立」. `own`: inside its own range without any 攻击距离 extend instead (ownRangeKeys: a range box that is
+   * not `_extendable`).
+   * @param {Unit} unit @param {{ ignoreAllyTargetFree?: boolean, own?: boolean }} [opts]
    * @this {Battle}
    */
   alliesInGrid(unit, opts) {
-    const set = unit.rangeKeySet || new Set(unit.rangeKeys || []);
+    const set = opts?.own ? this.ownRangeKeys(unit) : unit.rangeKeySet || new Set(unit.rangeKeys || []);
     const all = !!opts?.ignoreAllyTargetFree;
     return this.allyUnits.filter((a) => a.alive && a.deployed && !a.hidden && a.kind !== 'device' && set.has(a.tileR * COLS + a.tileC)
       && (all ? (a === unit || !a.s.flags.trapCategory) : this.allySelectable(a, unit)));
@@ -533,6 +538,31 @@ export class BattleQueries {
     }
     if (u.kind !== 'device') u.baseRangeKeys = absoluteRangeKeys(u.rangeGrid || [[0, 0]], u.tileR, u.tileC, u.dir, u.s.baseRangeExtend);
     if (u.skill) u.skill._trigKeys = null; // CUSTOM_RANGE trigger grid is relative to the tile
+  }
+
+  /**
+   * The unit's own range at its tile and facing, as tile keys, without any 攻击距离 extend: its own grid (`rangeGrid` —
+   * the range of its default mode, which the content sets to a passive skill's, a module's or a talent's range), no running
+   * skill's range, no extend, no extra keys. The range box (`AutoLoadBoxRange`) of an ability whose `_extendable` is off
+   * covers this (공식 클라에서 확인): `PhysicsRange.UpdateExtend` leaves such a box as it is, and the box takes its ability's
+   * range id — a dynamic ability's (equipment: `Unit._SetDynamicAbilityData`) is the default mode's range id for general
+   * abilities (`Character.GetModeRangeId`: the equipped skill's range id when the skill feeds it to that mode, else a
+   * talent's override, else the unit's default range id), set once as the unit is initialised (`Unit.InitDynamicAbilities`)
+   * and never switched with a skill (`Unit.UpdateAttackRange` changes only a mode's attack and attack trigger); a skill
+   * ability's without a skill range id is the unit's default range id (`BasicSkill.AssignData`). Users: 莱塔尼亚小鼓 /
+   * 聚合急救箱 (items/effects), 引星棘刺 S1 / S2 and 心相 (op-thorn2.js) — docs/rules/diy.md 「걷는 아군은 직업 마스크에
+   * 걸린다」. Cached per unit while its tile, facing and grid stay.
+   * @param {Unit} u @returns {Set<number>}
+   * @this {Battle}
+   */
+  ownRangeKeys(u) {
+    const grid = u.rangeGrid || [[0, 0]];
+    const tile = u.tileR * COLS + u.tileC;
+    const c = OWN_RANGE.get(u);
+    if (c && c.tile === tile && c.dir === u.dir && c.grid === grid) return c.set;
+    const set = new Set(absoluteRangeKeys(grid, u.tileR, u.tileC, u.dir, 0));
+    OWN_RANGE.set(u, { tile, dir: u.dir, grid, set });
+    return set;
   }
 
   /**

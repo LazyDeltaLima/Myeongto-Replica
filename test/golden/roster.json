@@ -2784,7 +2784,7 @@
         "enemy_9006_actoxi": [12,12,0,15274,298598]
       },
       "hooks": [1,87,5636,746,746,2539,2697,1423,73,74,19,14,19,30627,721,54,64,0,1,79,9,9,4],
-      "events": {"atk":898,"bounty":4,"castHit":2,"deploy":20,"die":74,"dmg":2671,"engage":13,"face":25,"fx":210,"heal":1364,"layer":9,"skill":33,"spawn":80,"status":668,"swing":781,"tplfx":1},
+      "events": {"atk":898,"bounty":4,"castHit":2,"deploy":20,"die":74,"dmg":2671,"engage":13,"face":25,"fx":210,"heal":1364,"layer":9,"skill":33,"spawn":80,"status":660,"swing":781,"tplfx":1},
       "fx": {"aoe":4,"beam":1,"bloodBattle":1,"burnTiles":20,"burst":9,"crit":20,"displace":37,"dodge":4,"dollEnd":1,"enemyShot":12,"enemySkill":3,"garrison":9,"kitHit":2,"meltdown":7,"overload":2,"phase":3,"reborn":1,"revive":1,"roadTiles":2,"seaArea":1,"sp":1,"stacks":10,"substitute":5,"summon":1,"swap":3,"telegraph":2,"zone":48},
       "snaps": "8df21d25 5299a6d8 ad807486 396b1cd2 a1a4ea91 ac3dd955 90e94b2c 55881ba1 58185c95 9b298236 1233a8aa 83c225d6 766060d3 52e76a55 9408b279 05d426f4 8ec05a7b 90e79355 de724b5b"
     },
