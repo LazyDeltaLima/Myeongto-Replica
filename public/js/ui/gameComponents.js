@@ -17,6 +17,19 @@ import {
 /** @param {...unknown} p */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
+/**
+ * The icon the official card draws for an item (the equipped-item row, the item card's skill tab): the skill icon of
+ * its trap's skill (items.json `skillIconId` — grey plate `_1`, gold `_2` when merged), plate and frame drawn in; null
+ * when the asset manifest lacks it (the caller keeps the bare item picture). docs/rules/ui.md 「장비 아이콘 바탕」.
+ * @param {unknown} m data/assets.json @param {unknown} item an items.json record
+ */
+export function itemSkillIconUrl(m, item) {
+  const id = item && typeof item === 'object' ? /** @type {{ skillIconId?: unknown }} */ (item).skillIconId : null;
+  const skills = m && typeof m === 'object' ? /** @type {{ skills?: Record<string, unknown> }} */ (m).skills : null;
+  const url = typeof id === 'string' && id && skills && Object.hasOwn(skills, id) ? skills[id] : null;
+  return typeof url === 'string' && url ? url : null;
+}
+
 /** Data files the in-match screens use (`backups`: the 补位 stand-ins' bodies — cards, the board model, the detail card; `cards`: the seat card operators behind the order rows, ui/seatCards.js). */
 export const GAME_FILES = ['config', 'assets', 'chess', 'bonds', 'items', 'bands', 'enemies', 'bosses', 'stages', 'tokens',
   'choices', 'effects', 'garrisons', 'factions', 'local', 'backups', 'cards'];
@@ -146,6 +159,7 @@ export function UnitThumb({ kind = 'chess', id, golden, size = 'md', tier, showT
   let name = '';
   let t = tier;
   let si = null;
+  let skillIcon = null;
   if (kind === 'chess') {
     const c = rec || data.lookup('chess', id);
     si = rec && typeof rec.standInFor === 'string' && rec.standInFor ? rec : null;
@@ -156,6 +170,7 @@ export function UnitThumb({ kind = 'chess', id, golden, size = 'md', tier, showT
   } else if (kind === 'item') {
     const it = data.lookup('items', id);
     src = itemIconUrl(m, it);
+    skillIcon = itemSkillIconUrl(m, it);
     name = it?.name || '';
     t = t ?? it?.tier;
     golden = golden ?? !!it?.isGolden;
@@ -169,8 +184,8 @@ export function UnitThumb({ kind = 'chess', id, golden, size = 'md', tier, showT
     name = e?.name || '';
   }
   const glyph = [...(name || '?')][0] || '?';
-  return html`<span class=${cx('uthumb', `uthumb--${size}`, `uthumb--${kind}`, !plate && 'uthumb--bare', golden && 'is-golden', dim && 'is-dim', t && `uthumb--t${Math.max(1, Math.min(6, t | 0))}`, cls)}
-      title=${title ?? name}>
+  return html`<span class=${cx('uthumb', `uthumb--${size}`, `uthumb--${kind}`, !plate && 'uthumb--bare', skillIcon && 'has-skill-icon', golden && 'is-golden', dim && 'is-dim', t && `uthumb--t${Math.max(1, Math.min(6, t | 0))}`, cls)}
+      title=${title ?? name} style=${skillIcon ? `--uthumb-skill:url("${skillIcon}")` : null}>
     <span class="uthumb__art">
       <${Img} src=${src} fallback=${html`<span class="uthumb__glyph">${glyph}</span>`} />
     </span>

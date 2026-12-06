@@ -249,6 +249,25 @@ export async function seasonEnemyIds() {
   return [...ids].sort();
 }
 
+/**
+ * The skill icons the official card draws for equipment (data/items.json and every data/seasons/<id>/items.json
+ * `skillIconId`: the trap's skill at the table's status.skillIndex — tools/build-data.mjs buildItems), planned as skill
+ * icons (plan.mjs `itemSkillIcons`).
+ * @returns {Promise<string[]>}
+ */
+export async function itemSkillIconIds() {
+  const files = ['data/items.json'];
+  for (const d of await readdir(join(ROOT, 'data/seasons'), { withFileTypes: true }).catch(() => [])) {
+    if (d.isDirectory()) files.push(`data/seasons/${d.name}/items.json`);
+  }
+  const ids = new Set();
+  for (const f of files) {
+    const t = await readJson(f).catch(() => null);
+    for (const it of Object.values(t || {})) if (typeof it?.skillIconId === 'string' && it.skillIconId) ids.add(it.skillIconId);
+  }
+  return [...ids].sort();
+}
+
 /** The units every season's data/seasons/<id>/backups.json marks `preTable` (dataExtras), by charId. */
 async function preTableUnits() {
   const out = {};
@@ -495,6 +514,7 @@ async function main() {
     extraOperators: extras.extraOperators,
     cardOperators: [...CARD_EXTRA_OPERATORS], // the seat card's avatar, portrait and battle Front model only (plan.mjs)
     moduleTypes: extras.moduleTypes,
+    itemSkillIcons: await itemSkillIconIds(),
     statsTemplate,
   });
   const leaves = collectLeaves(plan.template);

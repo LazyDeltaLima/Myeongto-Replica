@@ -37,7 +37,7 @@
 
 import { useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, TierChip, Button, useScrollEdges } from './components.js';
-import { Img, RichText, GIcon } from './gameComponents.js';
+import { Img, RichText, GIcon, itemSkillIconUrl } from './gameComponents.js';
 import { ChessDetail, liveStat, RangeGrid, cardRangeGrid, resolveDetail, hpOf, enemyImmunities, RANK, DMG, MorphPairings, MorphGrantLine, PROF_NAME, chessTalents, skillTags, skillTextNote, summonDeployHint, itemText } from './detailPanel.js';
 import { abilityRows } from './abilityLines.js';
 import { attackInterval, fmtNum, chessLoadout, pickGetter, standInLoadout, standInLabel, standInTip, standInForText } from './gameLogic.js';
@@ -431,10 +431,13 @@ export function ItemDetailArt({ item, piece = null, editable = false, onDestroy 
   const golden = !!item?.isGolden;
   const magic = item?.itemType === 'MAGIC';
   const range = Array.isArray(item?.rangeGrid) && item.rangeGrid.length ? item.rangeGrid : [[0, 0]];
+  // the official skill tab draws the item's skill icon (its plate and white frame drawn in); the bare item picture on a
+  // CSS plate only when the manifest lacks it
+  const plate = itemSkillIconUrl(m, item);
   const tabs = /** @type {ArtTab[]} */ ([
     { id: 'skill', label: N_('技能'), nodes: [
       html`<div key="s" class="dskill" data-item=${item?.id || ''}>
-        <${Img} src=${itemIconUrl(m, item)} class="dskill__icon dskill__icon--item" fallback=${html`<span class="dskill__icon dskill__icon--empty"><${GIcon} name="bolt" /></span>`} />
+        <${Img} src=${plate || itemIconUrl(m, item)} class=${plate ? 'dskill__icon dskill__icon--item is-plate' : 'dskill__icon dskill__icon--item'} fallback=${html`<span class="dskill__icon dskill__icon--empty"><${GIcon} name="bolt" /></span>`} />
         <div class="dskill__meta">
           <b class="dskill__name">${item?.effectName || item?.name || ''}</b>
           <div class="dskill__tags"><span class="dsp dsp--trig">${t('被动')}</span></div>

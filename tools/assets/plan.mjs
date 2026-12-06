@@ -414,12 +414,13 @@ export function collectEnemyIds({ assets07, enemies05, maps05, ops03 }) {
  *   patternOperator, no Back model, skills or sounds
  * @param {string[]} [p.moduleTypes] module type icon ids (`typeIcon`, e.g. 'sol-x') → manifest `modules[typeIcon]`, the
  *   official type icon (arts/ui/uniequiptype) the 干员调配 / 自选 module tiles draw when the local-client art lacks it
+ * @param {string[]} [p.itemSkillIcons] the equipment's skill icon ids (data items `skillIconId`) → manifest `skills[iconId]`
  * @returns {{ template: any, models: Map<string, any>, notes: string[] }}
  */
 export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsData, charword = null, voiceLang = 'cn',
   voiceSlots = VOICE_BATTLE_SLOTS,
   extraEnemyIds = [], extraTokenIds = [], extraHandbook = {}, localEnemySpines = {}, localTokenSpines = {}, localItemSpines = {}, extraOperators = {}, cardOperators = [],
-  moduleTypes = [], statsTemplate = [], charModes = loadCharModes(), charAudio = loadCharAudio(), tokenSkills = loadTokenSkills(), skillCast = loadSkillCast(), skillBegin = loadSkillBegin() }) { // local patch: charModes, charAudio (2026-10-10)
+  moduleTypes = [], itemSkillIcons = [], statsTemplate = [], charModes = loadCharModes(), charAudio = loadCharAudio(), tokenSkills = loadTokenSkills(), skillCast = loadSkillCast(), skillBegin = loadSkillBegin() }) { // local patch: charModes, charAudio (2026-10-10)
   const notes = [];
   /** @type {Map<string, any>} */
   const models = new Map();
@@ -750,6 +751,11 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
   const itemSpines = {};
   for (const [trapId, loc] of Object.entries(localItemSpines || {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     if (loc && typeof loc === 'object' && /^trap_\d+_[a-z0-9_]+$/i.test(trapId)) itemSpines[trapId] = literal({ group: `spine/item/${trapId}`, ...loc });
+  }
+  // the equipment's skill icons (fetch-assets.mjs itemSkillIconIds): the official card draws the item with the icon of its
+  // trap's skill (grey plate _1, gold _2), not with the bare item picture
+  for (const iconId of itemSkillIcons) {
+    if (!skills[iconId]) skills[iconId] = leaf(alt(`skill/${safeName(iconId)}.png`, `${RAW.yuanyan}skill/skill_icon_${encodeURIComponent(iconId)}.png`));
   }
   const bands = {};
   for (const [bandId, b] of Object.entries(assets07?.bands || {})) bands[bandId] = leaf(alt(`band/${bandId}.png`, b.icon?.url, b.icon?.bytes));

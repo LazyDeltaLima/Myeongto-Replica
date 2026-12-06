@@ -2462,9 +2462,18 @@ function buildItems(ctx, effects) {
     const excluded = SEASON !== DEFAULT_SEASON && seasonHammers.has(baseId) ? '维多利亚盟约每25层 / 凯瑟琳特质'
       : defId && Object.hasOwn(SHOP_EXCLUDED_ITEMS, defId) ? SHOP_EXCLUDED_ITEMS[defId] : null;
     const rule = defId && Object.hasOwn(ITEM_RULES, defId) ? ITEM_RULES[defId] : null;
+    // the icon the official card draws for the item (the equipped-item row and the item card's skill tab): the skill icon
+    // of the trap's skill at the table's status.skillIndex — the chess squad's inst takes that index and the card asks
+    // ArtCollection.GetSkillIcon(mainSkill); _1 (grey plate) for a plain item, _2 (gold) for a merged one, and a 组合
+    // result reads skillIndex 0 though isGolden (docs/rules/ui.md 「정비 화면 HUD」 「장비 아이콘 바탕」)
+    const skillIndex = t.status?.skillIndex;
+    const trapSkill = trap ? trap.skills?.[skillIndex]?.skillId : null;
+    if (trap && !trapSkill) throw new Error(`item ${chessId}: trap ${t.charId} has no skill at status.skillIndex ${skillIndex}`);
+    if (trapSkill && !ctx.skillTable[trapSkill]) throw new Error(`item ${chessId}: skill ${trapSkill} missing from skill_table`);
     out[chessId] = {
       id: chessId, baseId, goldenId: shop?.goldenItemId || null, isGolden,
       trapId: t.charId, iconId: t.charId, identifier: t.identifier,
+      skillIconId: trapSkill ? ctx.skillTable[trapSkill].iconId || trapSkill : null,
       name: trap?.name || eff?.name || chessId,
       itemType: t.itemType, tier: shop?.itemLevel ?? null, shopSortId: shop?.shopLevelSortId ?? null,
       price: t.purchasePrice, hideInShop: !!shop?.hideInShop,

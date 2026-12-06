@@ -731,6 +731,7 @@
 .dart.is-item .dart__prof .icon { width: 56%; height: 56%; color: #fff; }
 .dart.is-item.is-golden .dart__prof { border-color: #e3b53f; box-shadow: 0 0 .12rem rgba(227, 181, 63, .5); }
 .dart__pane--skill .dskill__icon--item { width: .92rem; height: .92rem; padding: .04rem; object-fit: contain; border: .03rem solid #e6e6e6; background: rgba(70, 70, 70, .55); }
+.dart__pane--skill .dskill__icon--item.is-plate { padding: 0; border: 0; background: none; object-fit: fill; } /* the skill icon: plate and frame drawn in (docs/rules/ui.md 「장비 아이콘 바탕」) */
 .dart__pane--skill .dskill[data-item] { gap: .2rem; align-items: flex-start; }
 .dart__pane--skill .dskill[data-item] .dskill__name { font-size: .26rem; font-weight: 500; color: #e8e8e8; }
 .dart__pane--skill .dskill[data-item] .dsp--trig { padding: .02rem .26rem; background: #8a8a8a; border: 0; border-radius: .05rem; color: #fff; font-size: .19rem; }
@@ -843,6 +844,10 @@
 .dart__pane .dtalent > b { padding: .02rem .1rem; background: rgba(110, 110, 110, .75); color: #fff; font-size: .19rem; font-weight: 500; }
 .dart__pane .ditem { align-items: center; gap: .16rem; margin-top: .1rem; }
 .dart__pane .ditem .uthumb { --ut: .86rem; }
+/* the official equipped-item row (act3autochess_char_equip_pair icon_equip) draws the item's skill icon, its grey / gold
+   plate and frame drawn in (UnitThumb --uthumb-skill, items.json skillIconId; docs/rules/ui.md 「장비 아이콘 바탕」) */
+.dart__pane .ditem .uthumb.has-skill-icon .uthumb__art { background: var(--uthumb-skill) center / 100% 100% no-repeat; }
+.dart__pane .ditem .uthumb.has-skill-icon .uthumb__art > * { display: none; }
 /* act3autochess_char_equip_pair: icon_equip only, no tier badge (docs/rules/ui.md 「아이콘 바탕판 없음」) */
 .dart__pane .ditem .uthumb__tier { display: none; }
 /* image_autochess_ability_decorator: acbattle_img_bg_bond_desc (629×112, 58 %) behind the 特质 block */

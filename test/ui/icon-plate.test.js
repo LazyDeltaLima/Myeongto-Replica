@@ -50,3 +50,34 @@ describe('UnitThumb draws no plate where the official view has none', () => {
     assert.match(eqr, /<\$\{UnitThumb\} kind="chess"[^>]*plate=\$\{!localAsset\('ui\/battle', 'equip_replace_avatart_bg'\)\}/, `swap dialog avatar — ${WHY}`);
   });
 });
+
+// docs/rules/ui.md 「장비 아이콘 바탕」: the official card draws an item with its trap's skill icon (the grey / gold plate and
+// the white frame are drawn in), the one ArtCollection.GetSkillIcon gives for the skill at the table's status.skillIndex.
+describe('the official card draws an item with its skill icon', () => {
+  const WHY2 = 'docs/rules/ui.md 「정비 화면 HUD」 「장비 아이콘 바탕」: the official card draws the item\'s skill icon (plate drawn in)';
+  const seasons = ['data/items.json', 'data/seasons/act3autochess/items.json'].map((f) => [f, JSON.parse(read(f))]);
+
+  test('every item record names its skill icon; plain _1, merged _2, a 组合 result _1 (skillIndex 0)', () => {
+    for (const [f, items] of seasons) {
+      const recs = Object.values(items);
+      assert.ok(recs.length > 50, `${f}: the items were read`);
+      for (const it of recs) assert.match(String(it.skillIconId), /^sktok_ac\w+_\d$/, `${f} ${it.id}: no skillIconId — ${WHY2}`);
+    }
+    const [, act3] = seasons[1];
+    assert.equal(act3.chess_item_3_12_e_a.skillIconId, 'sktok_acarm138_1', `plain item — ${WHY2}`);
+    assert.equal(act3.chess_item_3_12_e_b.skillIconId, 'sktok_acarm138_2', `merged item — ${WHY2}`);
+    assert.ok(act3.chess_item_6_05_e_a.isGolden, 'the 组合 result is a golden record');
+    assert.equal(act3.chess_item_6_05_e_a.skillIconId, 'sktok_acarm145_1', `组合 result: the table's skillIndex 0, not isGolden — ${WHY2}`);
+  });
+
+  test('the equipped-item row and the item card\'s skill tab draw it in place of the bare item picture', () => {
+    const gc = read('public/js/ui/gameComponents.js');
+    assert.match(gc, /skillIcon = itemSkillIconUrl\(m, it\)/, `UnitThumb reads the item's skill icon — ${WHY2}`);
+    assert.match(gc, /--uthumb-skill:url\(/, `UnitThumb hands it to CSS — ${WHY2}`);
+    const hud = read('public/css/hud-art.css');
+    assert.match(ruleWith(hud, '.dart__pane .ditem .uthumb.has-skill-icon .uthumb__art') || '', /background: var\(--uthumb-skill\)/, `equipped-item row — ${WHY2}`);
+    assert.match(ruleWith(hud, '.dart__pane .ditem .uthumb.has-skill-icon .uthumb__art > *') || '', /display: none/, `equipped-item row hides the bare picture — ${WHY2}`);
+    assert.match(read('public/js/ui/detailArt.js'), /const plate = itemSkillIconUrl\(m, item\)/, `item card skill tab — ${WHY2}`);
+    assert.match(ruleWith(hud, '.dart__pane--skill .dskill__icon--item.is-plate') || '', /border: 0; background: none/, `item card skill tab draws no CSS frame on it — ${WHY2}`);
+  });
+});
