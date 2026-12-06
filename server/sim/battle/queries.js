@@ -11,9 +11,12 @@ import { absoluteRangeKeys, canTargetEnemy, extendedGrid, enemyStealthed } from 
 import { bodyKeys, bodyInRadius, bodyInRange, colliderRadius } from '../body.js';
 import { roundHalfEven } from '../detmath.js';
 
-/** ownRangeKeys' cache: per unit, the tile, facing and grid its keys were built for.
- * @type {WeakMap<Unit, { tile: number, dir: Unit['dir'], grid: ReadonlyArray<ReadonlyArray<number>>, set: Set<number> }>} */
+/** ownRangeKeys' caches (without / with the 攻击距离 extend): per unit, the tile, facing, grid and extend its keys were built for.
+ * @typedef {{ tile: number, dir: Unit['dir'], grid: ReadonlyArray<ReadonlyArray<number>>, ext: number, set: Set<number> }} OwnRange */
+/** @type {WeakMap<Unit, OwnRange>} */
 const OWN_RANGE = new WeakMap();
+/** @type {WeakMap<Unit, OwnRange>} */
+const OWN_RANGE_EXT = new WeakMap();
 
 /** @param {number[]} a @param {number[]} b */
 function sameKeys(a, b) {
@@ -511,7 +514,7 @@ export class BattleQueries {
   _refreshRange(u) {
     const tg = u.skill && u.skill.active ? u.skill.spec.targeting : null;
     const grid = (tg && tg.rangeGrid) || u.rangeGrid || [[0, 0]];
-    const ext = (tg && tg.noRangeExtend ? 0 : u.s.rangeExtend) + ((tg && tg.rangeExtend) || 0);
+    const ext = tg && tg.noRangeExtend ? (tg.rangeExtend || 0) : this.attackDistance(u);
     u._rangeExtend = u.s.rangeExtend;
     u._baseExtend = u.s.baseRangeExtend;
     const keys = absoluteRangeKeys(grid, u.tileR, u.tileC, u.dir, ext);
@@ -551,18 +554,36 @@ export class BattleQueries {
    * and never switched with a skill (`Unit.UpdateAttackRange` changes only a mode's attack and attack trigger); a skill
    * ability's without a skill range id is the unit's default range id (`BasicSkill.AssignData`). Users: 莱塔尼亚小鼓 /
    * 聚合急救箱 (items/effects), 引星棘刺 S1 / S2 and 心相 (op-thorn2.js) — docs/rules/diy.md 「걷는 아군은 직업 마스크에
-   * 걸린다」. Cached per unit while its tile, facing and grid stay.
-   * @param {Unit} u @returns {Set<number>}
+   * 걸린다」. `extend`: the same box with `_extendable` on — grown by the unit's 攻击距离 (attackDistance; an aura's box
+   * follows it: `Entity.OnAttributeDirty` tells every attached ability, `AuraAbility.OnAbilityExtendUpdated` /
+   * `AuraAbility.Reset` → `Range.UpdateExtend`), still without the running skill's range or the extra keys: the 聚合 bond
+   * aura (bonds/nation/doc.js). Cached per unit while its tile, facing, grid and extend stay.
+   * @param {Unit} u @param {{ extend?: boolean }} [opts] @returns {Set<number>}
    * @this {Battle}
    */
-  ownRangeKeys(u) {
+  ownRangeKeys(u, opts) {
     const grid = u.rangeGrid || [[0, 0]];
     const tile = u.tileR * COLS + u.tileC;
-    const c = OWN_RANGE.get(u);
-    if (c && c.tile === tile && c.dir === u.dir && c.grid === grid) return c.set;
-    const set = new Set(absoluteRangeKeys(grid, u.tileR, u.tileC, u.dir, 0));
-    OWN_RANGE.set(u, { tile, dir: u.dir, grid, set });
+    const ext = opts?.extend ? this.attackDistance(u) : 0;
+    const cache = opts?.extend ? OWN_RANGE_EXT : OWN_RANGE;
+    const c = cache.get(u);
+    if (c && c.tile === tile && c.dir === u.dir && c.grid === grid && c.ext === ext) return c.set;
+    const set = new Set(absoluteRangeKeys(grid, u.tileR, u.tileC, u.dir, ext));
+    cache.set(u, { tile, dir: u.dir, grid, ext, set });
     return set;
+  }
+
+  /**
+   * The unit's 攻击距离 (attribute ABILITY_RANGE_FORWARD_EXTEND): its buffs' `rangeExtend` plus the running skill's
+   * `targeting.rangeExtend` (a skill blackboard's `ability_range_forward_extend` — official skills apply it as an attribute
+   * modifier of their buff, `ActiveBuffAbility` `attributeType` 15 `loadFromBlackboard`: 공식 클라에서 확인). Every range box
+   * with `_extendable` grows by it (Battle._refreshRange: the attack range; ownRangeKeys `extend`).
+   * @param {Unit} u @returns {number}
+   * @this {Battle}
+   */
+  attackDistance(u) {
+    const tg = u.skill && u.skill.active ? u.skill.spec.targeting : null;
+    return u.s.rangeExtend + ((tg && tg.rangeExtend) || 0);
   }
 
   /**

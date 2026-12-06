@@ -157,7 +157,7 @@
       "boost": null,
       "setup": {"stageId":"act3autochess_m04","bossId":"boss_1","hiddenBossId":"boss_16","factions":["FLY","ELEMENT","REFLECTION"]},
       "end": {"victory":false,"roundsPassed":11,"hiddenReached":false,"hiddenCleared":false,"reason":"eliminated","teamLp":null,"bossPoolLeft":null,"virtualMs":104800},
-      "rng": {"setup":29,"shop":282,"waves":0,"draft":58,"bots":11853,"meta":8},
+      "rng": {"setup":29,"shop":282,"waves":0,"draft":58,"bots":11832,"meta":8},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
         {
@@ -203,22 +203,22 @@
         {
           "round": 9,
           "ai_0": [1,14,12,0,0,4,8,"197de6c7",102,"arcaneShip 2/13, deputShip 1/9, lethaniaShip 1/8, miraShip 1/13, siracusaShip 1/45, skillfulShip 0/18, soloShip 1/8, suntShip 1/6",10,16,6,72],
-          "ai_1": [1,2,18,5,1,4,8,"ae5c5e33",106,"docShip 2/22, siracusaShip 1/31, skillfulShip 1/25, soloShip 1/1, suntShip 1/0, swiftShip 1/27",9,16,7,77]
+          "ai_1": [1,3,18,5,1,4,8,"73048bea",105,"docShip 2/21, siracusaShip 1/31, skillfulShip 1/25, soloShip 1/1, suntShip 1/0, swiftShip 1/27",10,16,6,77]
         },
         {
           "round": 10,
           "ai_0": [1,7,12,0,0,5,8,"197de6c7",126,"arcaneShip 2/18, deputShip 1/12, lethaniaShip 1/11, miraShip 1/16, siracusaShip 1/51, skillfulShip 0/18, soloShip 1/10, suntShip 1/8",17,24,7,84],
-          "ai_1": [0,0,19,0,0,5,0,"811c9dc5",0,"docShip 0/22, siracusaShip 0/37, skillfulShip 0/27, soloShip 0/1, swiftShip 0/29",16,24,8,91]
+          "ai_1": [0,0,19,0,0,5,0,"811c9dc5",0,"docShip 0/21, siracusaShip 0/37, skillfulShip 0/27, soloShip 0/1, swiftShip 0/29",16,24,8,91]
         },
         {
           "round": 11,
-          "ai_0": [1,2,12,0,1,5,8,"581e4a7b",145,"arcaneShip 2/20, deputShip 0/12, lethaniaShip 1/14, miraShip 1/20, raidShip 1/8, siracusaShip 1/65, skillfulShip 0/18, soloShip 1/10, suntShip 2/8",11,16,5,96],
-          "ai_1": [0,0,0,0,0,5,0,"811c9dc5",0,"docShip 0/22, siracusaShip 0/37, skillfulShip 0/27, soloShip 0/1, swiftShip 0/29",null,null,null,91]
+          "ai_0": [1,3,12,0,1,5,8,"767208b5",145,"arcaneShip 2/20, deputShip 0/12, lethaniaShip 1/14, miraShip 1/20, raidShip 1/8, siracusaShip 1/65, skillfulShip 0/18, soloShip 1/10, suntShip 2/8",12,16,4,96],
+          "ai_1": [0,0,0,0,0,5,0,"811c9dc5",0,"docShip 0/21, siracusaShip 0/37, skillfulShip 0/27, soloShip 0/1, swiftShip 0/29",null,null,null,91]
         },
         {
           "round": 12,
-          "ai_0": [0,0,13,0,0,6,0,"811c9dc5",0,"arcaneShip 0/22, deputShip 0/12, lethaniaShip 0/14, miraShip 0/20, raidShip 0/16, siracusaShip 0/69, skillfulShip 0/18, soloShip 0/10, suntShip 0/8",21,55,34,110],
-          "ai_1": [0,0,0,0,0,5,0,"811c9dc5",0,"docShip 0/22, siracusaShip 0/37, skillfulShip 0/27, soloShip 0/1, swiftShip 0/29",null,null,null,91]
+          "ai_0": [0,0,13,0,0,6,0,"811c9dc5",0,"arcaneShip 0/22, deputShip 0/12, lethaniaShip 0/14, miraShip 0/20, raidShip 0/12, siracusaShip 0/69, skillfulShip 0/18, soloShip 0/10, suntShip 0/8",22,55,33,110],
+          "ai_1": [0,0,0,0,0,5,0,"811c9dc5",0,"docShip 0/21, siracusaShip 0/37, skillfulShip 0/27, soloShip 0/1, swiftShip 0/29",null,null,null,91]
         }
       ],
       "players": {
@@ -232,9 +232,9 @@
           "title": {"id":"comment_4","name":"救火队长","picId":"comment_icon_2_0","text":"晋升精锐次数最多"},
           "trophies": 2,
           "reward": 0,
-          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":4169843,"gold":110,"itemsEquipped":12,"kills":162,"leaks":79,"lpLost":48,"merges":5,"perfectRounds":6,"refreshes":8},
+          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":4215057,"gold":110,"itemsEquipped":12,"kills":164,"leaks":77,"lpLost":47,"merges":5,"perfectRounds":6,"refreshes":8},
           "lineup": [],
-          "bonds": ["arcaneShip 0/22","deputShip 0/12","lethaniaShip 0/14","miraShip 0/20","raidShip 0/16","siracusaShip 0/69","skillfulShip 0/18","soloShip 0/10","suntShip 0/8"]
+          "bonds": ["arcaneShip 0/22","deputShip 0/12","lethaniaShip 0/14","miraShip 0/20","raidShip 0/12","siracusaShip 0/69","skillfulShip 0/18","soloShip 0/10","suntShip 0/8"]
         },
         "ai_1": {
           "alive": false,
@@ -246,9 +246,9 @@
           "title": {"id":"comment_6","name":"力挽狂澜","picId":"comment_icon_2_2","text":"消耗资金最多"},
           "trophies": 2,
           "reward": 0,
-          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":1451508,"gold":91,"itemsEquipped":3,"kills":126,"leaks":41,"lpLost":33,"merges":2,"perfectRounds":4,"refreshes":12},
+          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":1490166,"gold":91,"itemsEquipped":3,"kills":127,"leaks":40,"lpLost":32,"merges":2,"perfectRounds":4,"refreshes":12},
           "lineup": [],
-          "bonds": ["docShip 0/22","siracusaShip 0/37","skillfulShip 0/27","soloShip 0/1","swiftShip 0/29"]
+          "bonds": ["docShip 0/21","siracusaShip 0/37","skillfulShip 0/27","soloShip 0/1","swiftShip 0/29"]
         }
       }
     },

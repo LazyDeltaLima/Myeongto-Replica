@@ -711,6 +711,24 @@ test('规程 聚合: a walking ally and a 孤立 ally of the range regenerate to
   assert.deepEqual(h.b.errors, []);
 });
 
+test('规程 聚合: the aura covers the member\'s own range grown by its 攻击距离 — a skill blackboard\'s extend too — never a running skill\'s range or extra tiles (docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」 늘지 않는 범위 상자)', () => {
+  const run = (skill, setup) => {
+    const list = [['d0_a', ['docShip'], { rangeGrid: [[0, 0], [0, 1]], skill: { durationType: 'NONE', duration: 30, ...skill } }], ['d1_a', ['docShip']], ['d2_a', ['docShip']], ['x_a', ['preciShip']]];
+    const h = fight(list, { docShip: bondOn(3, 50, [2, 3]) }, { units: [{ chessId: 'd0_a', row: 10, col: 3 }, { chessId: 'x_a', row: 10, col: 5 }, { chessId: 'd1_a', row: 12, col: 8 }, { chessId: 'd2_a', row: 12, col: 10 }] });
+    const d0 = h.unit('d0_a'), x = h.unit('x_a');
+    setup(h, d0, x);
+    h.run(0.5);
+    assert.deepEqual(h.b.errors, []);
+    return { on: !!x.findBuff('bond:doc:regen'), seen: d0.rangeKeySet.has(x.tileR * COLS + x.tileC) };
+  };
+  const cast = (h, d0) => { d0.skill.gainSp(99); d0.skill.activate(); assert.ok(d0.skill.active, 'the skill runs'); };
+  assert.deepEqual(run({}, () => {}), { on: false, seen: false }, 'two tiles ahead: out of the range');
+  assert.deepEqual(run({ rangeGrid: [[0, 0], [0, 1], [0, 2]] }, cast), { on: false, seen: true }, 'a running skill\'s range is not the aura\'s');
+  assert.deepEqual(run({}, (h, d0, x) => h.b.setExtraRange(d0, [x.tileR * COLS + x.tileC])), { on: false, seen: true }, 'nor a kit\'s extra tiles');
+  assert.deepEqual(run({ bb: { ability_range_forward_extend: 1 } }, cast), { on: true, seen: true }, 'the skill\'s 攻击距离 +1 (an attribute) grows it');
+  assert.deepEqual(run({}, (h, d0) => h.b.addBuff(d0, { key: 'test:ext', duration: 99, mods: { rangeExtend: 1 } })), { on: true, seen: true }, 'a 攻击距离 buff grows it');
+});
+
 test('规程 维多利亚 / 阿戈尔: the same templates with the season\'s numbers (equipment ATK 0.4 + 0.4; 阿戈尔\'s revive at 6)', () => {
   const vb = coreBb('victoriaShip', undefined, { data: { all: ACT3 } });
   assert.equal(vb.atk_normal_equip, 0.4);
