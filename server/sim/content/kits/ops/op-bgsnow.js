@@ -61,7 +61,6 @@ import { bodyKeys, bodyInRange } from '../../../body.js';
 import { toLocal } from '../../../dir.js';
 import { hasHp } from '../../../damage.js';
 import { COLS } from '../../../constants.js';
-import { startCountdown } from '../../tokens.js';
 /** @import { KitFns, KitChess, KitSpec, KitSkill, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -175,11 +174,12 @@ function typewriterKit(t, owner, chess) {
     install(battle, unit) {
       if (sk?.id === TS1) installIamb(battle, unit, num(tb.prob), num(tb.atk_scale, 1), skillOn);
       // 持续25秒: leaves `life` s after each deployment (its talent bgsnow_subbow_t_1[withdraw]). No 禁疗 / 无敌: the token
-      // prefab gives it no abnormal flag (confirmed in the official client) — it is untargetable, so its HP never moves;
-      // startCountdown leaves it alone (not one of content/tokens.js COUNTDOWN_SUMMONS)
+      // prefab gives it no abnormal flag (confirmed in the official client) — it is untargetable, so its HP never moves.
+      // No life bar either: the official client shows a summon's life only on its SP bar, through a buff whose template
+      // runs SpShowBuff (Unit.SetSpShowedBuff → Character.get_hudPluginMask), and its withdraw buff does not (confirmed in
+      // the official client; docs/rules/diy.md 「선발 추가 제시카 더 리버레이티드·파죰카·에이야퍄들라」)
       battle.on('deploy', (ctx) => {
         if (ctx.unit !== unit || !(life > 0)) return;
-        startCountdown(battle, unit, life);
         const seq = unit.deploySeq;
         battle.after(life, () => { if (unit.alive && unit.deploySeq === seq) battle.retreat(unit, { reason: 'expired', permanent: true }); }, { owner: unit });
       }, { owner: unit });

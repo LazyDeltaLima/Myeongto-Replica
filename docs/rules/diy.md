@@ -1154,7 +1154,12 @@
   - 파죰카 '타자기' 재배치: 그녀가 필드에 있을 때만 — 그녀가 퇴장하면 `BattleController.OnCharacterFinished` → `Deck.RecycleCard`가 소환물 카드의
     `m_hostIsAlive`를 끄고(`TokenCard.OnHostRecycled`), 그 카드는 숨겨진다(`TokenCard.get_isHiddenByCardState`); 그녀가 다시 서면 켜짐(`OnHostSpawned`). 지금 규칙 그대로.
   - 파죰카 '타자기' 禁疗: 없다 — 토큰 프리팹 `token_10026_bgsnow_subbow`에 이상 상태 버프가 없다(수명 퇴장 `bgsnow_subbow_t_1[withdraw]`·카드 재충전·방향·방어 감소뿐).
-    공격받지 않아 체력이 안 변하니 치료될 일도 없다. 키트도 禁疗를 걸지 않는다(`startCountdown`은 `COUNTDOWN_SUMMONS`가 아닌 타자기를 건드리지 않음) — 주석만 고침.
+    공격받지 않아 체력이 안 변하니 치료될 일도 없다. 키트도 禁疗를 걸지 않는다 — 주석만 고침.
+  - 파죰카 '타자기' 수명 막대: 없다(2026-12-06, 공식 클라에서 확인). 공식 클라에서 유닛의 HP 막대는 지금 체력 그대로이고(`Unit.get_hpToShow` = `Entity.hp`,
+    덮어쓰는 것은 집결 지점뿐), 수명을 보이는 길은 SP 막대 하나다: 버프 템플릿의 노드 `SpShowBuff`가 `Unit.SetSpShowedBuff`로 그 버프를 걸면
+    `Character.get_hudPluginMask`가 SP 막대에 그 버프의 남은 시간을 그린다(`SetSpShowedBuff`를 부르는 곳은 그 노드뿐). 타자기의 수명 퇴장
+    `bgsnow_subbow_t_1[withdraw]`(재능 블랙보드 `interval` 25초 뒤 `Withdraw`)에는 그 노드가 없어 막대가 없다 — 키트가 부르던 `startCountdown`(아무 일도
+    안 하던 호출)도 지웠다. 이 모드 소환물 43개 중 그 노드를 가진 것은 제시카 더 리버레이티드의 기동 방패(`jesca2_jckshd_t[suicide]`)뿐이다.
 - 이펙트·공격 타이밍·투사체·스킬 시전·모드·HUD 데이터: EN 클라에서 뽑음(2026-11-04, `tools/local-extract/add_operator.py --id …` 셋 한 번). 소환물 이펙트
   (`token_jesca2_*` 6개·`token_bgsnow_*` 17개)는 공용 토큰 팩 `pkgrps/btl_pfb_fx_token_1.ab`·`_0.ab`에서 따로. 화면 확인 전.
 - 테스트: `test/content/op_jesca2.test.js`(10)·`op_bgsnow.test.js`(8)·`op_amgoat.test.js`(8) — 모든 폼, 세 스킬, 두 재능, 특성, 모듈, 소환물; 선발 수를 세는 테스트
