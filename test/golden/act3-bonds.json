@@ -1444,7 +1444,7 @@
       "hooks": [1,50,2810,386,386,760,751,5,34,41,28,26,20,7557,675,21,33,0,1,39,0,0,2],
       "events": {"atk":521,"deploy":17,"die":41,"dmg":751,"engage":7,"face":21,"fx":103,"heal":4,"hide":6,"skill":54,"spawn":42,"status":169,"swing":400,"tplfx":36},
       "fx": {"aoe":2,"blink":6,"bombard":1,"bombardShell":1,"buff":2,"cannon":11,"charges":2,"dilemma":4,"dodge":2,"explode":5,"garrison":2,"kitHit":1,"link":2,"shieldBreak":7,"stacks":51,"substitute":2,"swap":2},
-      "snaps": "3d44b41e 6433d695 7b0503b8 957a4859 f0126c2a bba51b65 6ab0bb37 6b547294 4142288c abb87934"
+      "snaps": "9fcd5e97 271af6ab 0b2147e1 e1a0f52b f829c85b ae89a282 48f95be4 fcb00a17 6fcd2843 55f8d4f1"
     },
     "bond-sargonShip-low": {
       "about": "萨尔贡 low: tier 1 layers 1; chess_char_2_03_a chess_char_4_13_a chess_char_4_14_a chess_char_1_02_a chess_char_4_10_a chess_char_4_11_a chess_char_2_04_a chess_char_4_12_a token_10032_jesca2_jckshd",
@@ -1485,7 +1485,7 @@
       "hooks": [1,24,1462,74,74,128,128,11,12,12,5,1,0,6371,23,11,12,0,1,18,1,0,0],
       "events": {"atk":83,"deploy":9,"die":12,"dmg":128,"engage":4,"face":7,"fx":54,"heal":10,"layer":1,"skill":6,"spawn":24,"status":14,"swing":78,"tplfx":7},
       "fx": {"aoe":1,"bombard":1,"bombardShell":1,"buff":1,"explode":5,"garrison":1,"link":1,"stacks":35,"substitute":1,"telegraph":5,"turnDir":2},
-      "snaps": "e6ff54bc 47165f44 ed7ab0c7 7d7364da 45beb7cf"
+      "snaps": "40d78716 da4816f6 9e6042ca 034d0bcc 5ac8548d"
     },
     "bond-sargonShip-high": {
       "about": "萨尔贡 high: tier 2 layers 999; chess_char_1_02_b chess_char_2_03_b chess_char_4_16_b chess_char_4_15_b chess_char_4_08_b chess_char_2_04_b chess_char_3_02_b chess_char_3_24_b token_10027_ironmn_pile3 token_10027_ironmn_pile3",
@@ -2198,7 +2198,7 @@
       "hooks": [1,36,2226,206,206,284,986,291,22,25,13,9,1,3639,4,13,19,0,1,22,0,0,0],
       "events": {"atk":368,"deploy":17,"die":25,"dmg":284,"engage":6,"face":39,"fx":69,"heal":56,"skill":23,"spawn":32,"status":87,"swing":223,"tplfx":1},
       "fx": {"buff":1,"disappear":1,"dp":1,"kitHit":47,"liberate":7,"overclock":1,"phase":2,"summon":1,"teleport":3,"turnDir":3,"zone":2},
-      "snaps": "3b0d7353 2a31642c 9fdacb43 949895fb a2880b78 4e26bcb5 15073730 ae41e70d"
+      "snaps": "d77586ad d090ad10 51450696 5a7a5d6f f389a3f7 b5005754 febd0185 09d9629c"
     },
     "bond-visiShip-low": {
       "about": "远见 low: tier 1 layers 1; chess_char_4_21_a chess_char_4_23_a chess_char_4_19_a chess_char_2_17_a chess_char_3_16_a chess_char_4_18_a chess_char_4_20_a chess_char_4_22_a token_10037_mitm_trshrb token_10003_cgbird_bird token_10003_cgbird_bird",

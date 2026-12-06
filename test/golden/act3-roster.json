@@ -902,7 +902,7 @@
       "hooks": [1,96,5100,1044,1044,2424,2476,2609,62,76,78,76,43,36153,1120,56,67,7,1,81,1,10,0],
       "events": {"atk":1212,"bounty":6,"castHit":31,"deploy":26,"die":69,"dmg":2447,"engage":12,"face":34,"fx":366,"heal":433,"layer":1,"leak":7,"skill":153,"spawn":86,"status":652,"swing":1092,"tplfx":44},
       "fx": {"aoe":64,"bombard":2,"bombardShell":2,"buff":2,"burst":10,"charge":2,"charges":57,"cleanse":4,"dilemma":4,"displace":9,"emergency":2,"enemyShot":3,"enemySkill":5,"explode":6,"firewall":2,"frostNova":34,"garrison":1,"kitHit":24,"link":3,"parry":12,"phase":7,"revive":3,"shield":4,"stacks":77,"substitute":3,"summon":2,"swap":2,"telegraph":2,"thorns":12,"turnDir":5,"zone":1},
-      "snaps": "1695f64a a44c1e7d 16adf2ab 334fd980 ba3ca650 98448024 0215b057 bf1dd795 f7e36b85 e2390016 feb568f9 c8618f1e eb0001f0 8eb038c6 296999a5 b2324d22 31c23705"
+      "snaps": "a885e6c3 d6199f32 ad0b25c4 68b1b990 92a27b72 d6844fef f0e19748 0406d262 c819f0ca 713f6095 9b2f518a 459c1b8b 1bac7f40 c995c679 71afb0e9 fa630015 73aa411d"
     },
     "roster-014": {
       "about": "pass 0 band 5: chess_char_4_21_a chess_char_4_23_a chess_char_4_19_a chess_char_4_17_a chess_char_4_18_a chess_char_4_20_a chess_char_4_22_a chess_char_4_24_a chess_char_4_25_a chess_char_4_26_a chess_char_4_27_a chess_char_4_01_b token_10003_cgbird_bird token_10003_cgbird_bird",
@@ -2817,7 +2817,7 @@
       "hooks": [1,85,5343,613,613,910,1067,4233,69,71,88,86,0,17633,248,29,65,0,1,83,2,0,7],
       "events": {"atk":706,"bounty":4,"deploy":20,"die":71,"dmg":903,"engage":6,"face":84,"fx":108,"heal":13,"layer":2,"skill":174,"spawn":82,"status":482,"swing":652,"tplfx":2},
       "fx": {"aoe":14,"buff":3,"crit":41,"dodge":7,"explode":6,"garrison":2,"kitHit":17,"phase":6,"shield":1,"telegraph":6,"turnDir":5},
-      "snaps": "dfa36342 07f5bf07 a746cb53 e2eef057 8425906d b6245839 c34f276c e50389fc 4dc55b04 2933a877 d1cbef3f 7d6872d5 74f1887b 7ae616be c8881588 097b90de ee631f2d 5a386639"
+      "snaps": "910cba07 2f8dda1b 47d4fcc4 d336d1ad 12f8134c 7831f141 20f88504 a1314494 0510b272 19a3e0b7 f212b45d bc4559a1 7aa0cb63 5e69ef2d 852aeb85 77630efa 86240751 cb8ad115"
     },
     "roster-041": {
       "about": "pass 1 band 5: chess_char_5_05_a chess_char_5_02_a chess_char_5_03_a chess_char_5_04_a chess_char_5_06_a chess_char_5_08_a chess_char_5_10_a chess_char_4_26_b chess_char_4_27_b chess_char_5_01_a chess_char_5_07_a chess_char_5_09_a",
