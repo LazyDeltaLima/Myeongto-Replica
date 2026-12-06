@@ -39,7 +39,9 @@
 //   their 麻痹 cap falls to 2 (text "降为2"; no blackboard key): stacks above it, held when the cap falls or gained later, become
 //   "溢出麻痹" (麻痹免疫 enemies count too — 备注 "仅为令麻痹失效": the stacks 真言 gives them are kept here); each one turns
 //   into an 元素伤害 bounce of atk_scale × ATK — on the holder, then (chain_times) to the nearest other enemy within 2.0 tiles
-//   at 4 tiles/s, max_target hits — one at once when gained and one every interval_projectile_trigger s after, all of them
+//   at 4 tiles/s, max_target hits — on the holder's 0.1 s trigger grid, 1.7 s apart (OVER_TRIGGER; 备注 "跳跃间存在短暂间隔";
+//   the bounce projectile itself waits nowhere: `_delayToBounce` 0, its `_interval` unused under
+//   `_onlyCheckHitWhenReachTarget`, `_perDamageInterval` only with `_bounceTimesAsDamageTimes`), all of them
 //   at once when the holder leaves the range, falls or the skill ends (备注). 【麻痹付与】: 0.1 s after the cast and whenever
 //   another operator on her range starts a skill, every enemy on her range gets per_active 麻痹, max_trigger_cnt times per
 //   cast, a grant with no enemy there kept (备注 "在范围内不存在可选敌方单位时保留可付与次数").
@@ -58,6 +60,7 @@ import { hypot } from '../../../detmath.js';
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { ShotHit } from '../../../ai.js' */
+/** @typedef {{ over: number, run: boolean, time: number, next: number }} OverRec 溢出麻痹 held, the run state, the next 0.1 s trigger */
 
 const S1 = 'skchr_mantra_1';
 const S2 = 'skchr_mantra_2';
@@ -73,6 +76,14 @@ const S2_JUMP_SPEED = 3.2;
 const S3_JUMP_SPEED = 4;
 /** 无言为真 "麻痹层数上限降为2" (text only). */
 const S3_CAP = 2;
+/** 溢出麻痹 → bounce, checked against the official client: each holder's mantra_s_3[enemy_trigger] buff (its parent
+ *  mantra_s_3[enemy] defaults `mantra_s_3[enemy_trigger].interval` to 0.1 — no data key) triggers every 0.1 s from the
+ *  holder's entry (Buff.Reset: bb `interval`, waitFirstTriggerInterval; PrecisePeriodicTimer keeps the remainder). Idle,
+ *  a trigger with 溢出麻痹 sends one and starts a run; in a run each trigger adds 0.1 to `time` and, once `time` >
+ *  interval_projectile_trigger (MathUtil.GT, 1e-5 slack: 1.5 + 0.1 is the first above 1.5), resets it and sends the next
+ *  one — or, none left, ends the run. So bounces are 1.7 s apart and a new 溢出麻痹 waits for the run's check. */
+const OVER_TRIGGER = 0.1;
+const GT_EPS = 1e-5;
 /** 无言为真 备注 "【麻痹付与】效果在自身技能开启后的0.1s触发一次". */
 const GRANT_DELAY = 0.1;
 /** 噤声限域 备注 "全场光环存在0.5秒检测周期". */
@@ -184,15 +195,24 @@ export default {
       jump(holder, Math.max(0, Math.floor(num(b3.chain_times, 1))));
     }
 
-    /** 溢出麻痹 gained by `e`: one turns into a bounce at once, the next one interval later. @param {Battle} battle @param {Unit} unit @param {unknown} st @param {Unit} e @param {{ over: number, next: number }} rec @param {number} n */
-    function overflow(battle, unit, st, e, rec, n) {
-      if (!(n > 0)) return;
-      rec.over += n;
-      rec.over--;
-      rec.next = battle.time + num(b3.interval_projectile_trigger, 1.5);
-      bounce(battle, unit, e);
+    /** 溢出麻痹 gained by a holder: it waits for the holder's next trigger (ON_PALSY_OVERFLOW only adds to `remain`). @param {OverRec} rec @param {number} n */
+    function overflow(rec, n) {
+      if (n > 0) rec.over += n;
     }
-    /** `e` leaves the overflow (range, fall, skill end): every 溢出麻痹 left bounces at once. @param {Battle} battle @param {Unit} unit @param {Unit} e @param {{ over: number, next: number }} rec */
+    /** One 0.1 s trigger of `e`'s mantra_s_3[enemy_trigger] (OVER_TRIGGER). @param {Battle} battle @param {Unit} unit @param {Unit} e @param {OverRec} rec */
+    function trigger(battle, unit, e, rec) {
+      if (!rec.run) {
+        if (rec.over <= 0) return;
+        rec.over--;
+        rec.time = 0;
+        rec.run = true;
+        bounce(battle, unit, e);
+      } else if (rec.time > num(b3.interval_projectile_trigger, 1.5) + GT_EPS) {
+        rec.time = 0;
+        if (rec.over > 0) { rec.over--; bounce(battle, unit, e); } else rec.run = false;
+      } else rec.time += OVER_TRIGGER;
+    }
+    /** `e` leaves the overflow (range, fall, skill end): every 溢出麻痹 left bounces at once. @param {Battle} battle @param {Unit} unit @param {Unit} e @param {OverRec} rec */
     function flush(battle, unit, e, rec) {
       let guard = 0;
       const limit = burstLimit(PALSY_MAX);
@@ -208,7 +228,7 @@ export default {
       const cur = palsyOf(e);
       const add = Math.min(n, Math.max(0, cap - cur));
       e.mem.mantraPalsy = cur + add;
-      if (owner && n > add) overflow(battle, owner, owner.mem.mantraS3, e, owner.mem.mantraS3.map.get(e), n - add);
+      if (owner && n > add) overflow(owner.mem.mantraS3.map.get(e), n - add);
     }
     /** 【麻痹付与】: per_active 麻痹 to every enemy she can select on her range (by its tile); kept when there is none (备注
      *  "在范围内不存在可选敌方单位时保留可付与次数" — 隐匿 ones there are revealed by then, onTick).
@@ -266,14 +286,13 @@ export default {
               if (e.s.flags.stealth) battle.applyStatus(e, 'reveal', { duration: 2 * dt + 0.05, source: unit });
               let rec = st.map.get(e);
               if (!rec) {
-                rec = { over: 0, next: Infinity };
+                rec = { over: 0, run: false, time: 0, next: battle.time + OVER_TRIGGER };
                 st.map.set(e, rec);
                 const cur = palsyOf(e);
-                if (cur > S3_CAP) { setPalsy(battle, e, S3_CAP); overflow(battle, unit, st, e, rec, cur - S3_CAP); }
-              } else if (rec.over > 0 && battle.time >= rec.next - 1e-9) {
-                rec.over--;
-                rec.next = battle.time + num(b3.interval_projectile_trigger, 1.5);
-                bounce(battle, unit, e);
+                if (cur > S3_CAP) { setPalsy(battle, e, S3_CAP); overflow(rec, cur - S3_CAP); }
+              } else if (battle.time >= rec.next - 1e-6) {
+                rec.next += OVER_TRIGGER;
+                trigger(battle, unit, e, rec);
               }
             }
             for (const [e, rec] of [...st.map]) if (!seen.has(e)) { st.map.delete(e); flush(battle, unit, e, rec); }
@@ -345,7 +364,7 @@ export default {
           const room = Math.max(0, S3_CAP - palsyOf(c.target));
           if (n <= room) return;
           if (room > 0) c.value = room; else c.cancel = true;
-          overflow(battle, unit, st, c.target, rec, n - room);
+          overflow(rec, n - room);
         }, { owner: unit });
         // 【麻痹付与】 when another operator on her range starts a skill
         battle.on('skillStart', (ctx) => {

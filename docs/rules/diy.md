@@ -809,6 +809,17 @@
   - 튕김 속도(2026-12-04, 공식 클라에서 확인해 고침): 튕김 탄의 `BouncedAdvancedMovement._speedAfterFirstReach` — S2 의식 연계 3.2칸/초(PRTS 비고와 같음),
     S3 침묵이 곧 진실의 넘친 마비 튕김 `projectile_chr_mantra_s3_2` **4칸/초**(전에는 PRTS 비고 「速度3.2」). 근거는 `fx.md` 「선발 만트라 키트 순간 이펙트」.
     golden: `diy-019`·`diy-020`, act3-roster `roster-023`.
+  - 넘친 마비가 튕김이 되는 때(2026-12-06, 공식 클라에서 확인해 고침): 보유자마다 버프 `mantra_s_3[enemy_trigger]`가 0.1초마다 돈다(부모
+    `mantra_s_3[enemy]`가 `mantra_s_3[enemy_trigger].interval`을 0.1로 채움 — 데이터 키 없음; `Buff.Reset`의 블랙보드 `interval`, 처음 한 주기 기다림,
+    `PrecisePeriodicTimer`는 나머지를 넘김). 쉬는 중이면 넘친 마비가 있는 첫 틱에 하나를 보내고 한 차례를 시작한다; 차례 안에서는 틱마다 `time`에
+    0.1을 더하다가 `time` > `interval_projectile_trigger`(1.5, `MathUtil.GT`는 1e-5 여유라 1.6이 처음 넘음)이면 0으로 되돌리며 다음 하나를 보내고,
+    남은 게 없으면 차례를 끝낸다. 그래서 튕김은 보유자가 범위에 든 때부터의 0.1초 격자에서 **1.7초 간격**이고, 차례 중에 새로 넘친 마비는 그 검사를
+    기다린다(전에는 얻자마자 하나·1.5초마다, 새로 넘치면 곧바로). 떠날 때·쓰러질 때·스킬이 끝날 때 남은 것은 모두 한꺼번에(`ON_BUFF_FINISH`, 그대로).
+    튕김 탄 `projectile_chr_mantra_s3_2` 자체는 튕김 사이에 기다리지 않는다: `BouncedAdvancedMovement`의 대기 = 블랙보드 `delay` 또는
+    `_delayToBounce`(0), `SelectorHitBehaviour._interval` 0.5는 `_onlyCheckHitWhenReachTarget`이면 안 쓰이고(`checkHitWhenTick` 거짓, 닿을 때만
+    `DoSelectTargetToHit`), `BounceHitBehaviour._perDamageInterval` 0.05는 `_bounceTimesAsDamageTimes`(꺼짐)일 때만 쓰인다 — 문구 「跳跃间存在短暂间隔」은
+    위 1.7초다(추론). 재발 방지: `test/content/op_mantra.test.js`(두 S3 시험: 첫 트리거·1.7초 간격·차례 안의 대기). golden: `diy-019`·`diy-020`,
+    act3-roster `roster-023`.
 - 이펙트·공격 타이밍·투사체·스킬 시전 데이터: EN 클라에서 뽑음(2026-11-03, `tools/local-extract/add_operator.py --id char_4204_mantra`). 재능 1 피해는
   공식 이펙트를 그린다: 템플릿 `mantra_t_1`(ON_TRIGGER_PALSY)의 `mantra_bounce_hit_01`을 마비가 끊은 적에게(키트 피해 `moment` → `render/fx/kitofficial.js` `hit`).
   키트 사건 `mantraGate`·`mantraGrant`·`mantraArc`는 지금 절차 이펙트(`render/fx/kinds.js`). 그녀의 맞춤 트리거 소리 6개(`mantra_t_tile`·`mantra_s_1_proj_*`·
