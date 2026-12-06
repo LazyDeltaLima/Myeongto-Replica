@@ -34,6 +34,13 @@ function echoOf(battle, unit) {
 }
 
 /**
+ * The targets of her 鼓舞 (S2 `GeneralAbilities/Encourage`, S3 `Encourage`): the allies of her range, 孤立 ones too — both
+ * auras' FilterBuffTargetValidator has `ignoreAllyTargetFree` (checked against the official client; her trait's AuraHeal
+ * and S3's HP redistribution, which ride that heal aura, do not: alliesInGrid without it). docs/rules/sim.md 「치료 금지와 孤立」
+ */
+const ENCOURAGE_OPTS = Object.freeze({ ignoreAllyTargetFree: true });
+
+/**
  * 鼓舞 (ba.inspire "获得额外附加的基础属性加成（同类属性取最高）"): +`val` ATK (or max HP) on top of the target's own
  * percentage multipliers (the flat mod is compensated, so an ATK+% skill does not scale it), the strongest source wins
  * (the ATK key `inspire` is shared with 浊心斯卡蒂's 鼓舞); units flagged `mem.noInspire` (bards: 自身不受鼓舞影响) never
@@ -84,7 +91,7 @@ export default withDefaults({
               battle.fx('reweave', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.motes.length });
             },
             onTick({ battle, unit }) { // 鼓舞: other allies in range ATK + x % of her ATK
-              for (const a of battle.alliesInGrid(unit)) if (a !== unit) inspire(battle, a, unit.s.atk * num(bb['attack@atk'], 0.65), unit);
+              for (const a of battle.alliesInGrid(unit, ENCOURAGE_OPTS)) if (a !== unit) inspire(battle, a, unit.s.atk * num(bb['attack@atk'], 0.65), unit);
             },
             onEnd({ battle, unit }) {
               // back to the normal cap: the motes that come back first are kept
@@ -102,8 +109,7 @@ export default withDefaults({
             battle.fx('reweave', { x: unit.x, y: unit.y, id: unit.id });
           },
           onTick({ battle, unit, dt }) {
-            const others = battle.alliesInGrid(unit).filter((a) => a !== unit);
-            for (const a of others) inspire(battle, a, unit.s.maxHp * num(bb.max_hp, 0.65), unit, 'hp');
+            for (const a of battle.alliesInGrid(unit, ENCOURAGE_OPTS)) if (a !== unit) inspire(battle, a, unit.s.maxHp * num(bb.max_hp, 0.65), unit, 'hp');
             unit.mem.redist += dt;
             if (unit.mem.redist + 1e-9 < redistIv) return;
             unit.mem.redist -= redistIv;
@@ -210,7 +216,8 @@ export default withDefaults({
         if (!a) return;
         whileDeployed(battle, unit, AURA, () => {
           const set = new Set(unit.baseRangeKeys || []);
-          const n = battle.allies(unit.ownerId).filter((o) => o !== unit && o.kind === 'op' && set.has(o.tileR * COLS + o.tileC)).length;
+          // the module's mark aura (cetsyr_e_002_tr[mark]: professionMask 639, no ignoreAllyTargetFree) skips a 孤立 operator
+          const n = battle.allies(unit.ownerId).filter((o) => o !== unit && o.kind === 'op' && set.has(o.tileR * COLS + o.tileC) && battle.allySelectable(o, unit)).length;
           toggleBuff(battle, unit, 'cetsyr:module', n >= cnt, { atkPct: a });
         });
       },

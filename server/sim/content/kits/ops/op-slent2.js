@@ -134,7 +134,7 @@ function alliesOn(battle, by, keys) {
  */
 function lampKit(t, owner, t1) {
   const def = t.def;
-  const tal = (def?.talents ?? []).find((/** @type {{ bb?: Record<string, any>, rangeGrid?: Grid } | null} */ x) => x && x.bb && x.bb.damage_resistance_base != null) ?? null;
+  const tal = (def?.talents ?? []).find((/** @type {{ bb?: Bb, rangeGrid?: Grid } | null} */ x) => x && x.bb && x.bb.damage_resistance_base != null) ?? null;
   const tb = tal?.bb ?? t1;
   const grid = tal?.rangeGrid ?? def?.rangeGrid ?? X4;
   const scale = num(def?.skill?.bb?.damage_resistance_scale, num(owner.skill?.bb?.damage_resistance_scale, 1));
@@ -222,11 +222,13 @@ export default {
             for (const a of [...regen.keys()]) if (!now.has(a) || !a.alive) stopRegen(a);
             prevIn = now;
           }, { owner: unit, immediate: true });
-          // BLS-Y: a damage instance that would leave an operator of her range below barrierBelow — the barrier takes it
+          // BLS-Y: a damage instance that would leave an operator of her range below barrierBelow — the barrier takes it.
+          // Its aura's validator (slent2_equip_2_*_p2: professionMask 639, no ignoreAllyTargetFree, no purposeMask — so
+          // no ignoreHealFree is needed, checked against the official client) takes a 禁疗 operator but not a 孤立 one
           if (barrierScale > 0) {
             battle.on('hpDamage', (c) => {
               const a = c.target;
-              if (!up(unit) || !a || a.side !== 'ally' || !(c.amount > 0) || !inKeys(unit.rangeKeySet, a)) return;
+              if (!up(unit) || !a || a.side !== 'ally' || !(c.amount > 0) || !inKeys(unit.rangeKeySet, a) || !battle.allySelectable(a, unit)) return;
               if (a.hp - c.amount < a.s.maxHp * barrierBelow - 1e-9) giveBarrier(battle, unit, a, c);
             }, { owner: unit, priority: 100 });
           }

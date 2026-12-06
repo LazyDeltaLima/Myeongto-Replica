@@ -1,0 +1,102 @@
+// test/content/encourage-isolated.test.js — 鼓舞 and the 孤立 ally (docs/rules/sim.md 「치료 금지와 孤立」): the 鼓舞 auras of
+// 魔王 (char_4134_cetsyr) S2 / S3 and 浊心斯卡蒂 (char_1012_skadi2) S2 / S3 have `ignoreAllyTargetFree` in their
+// FilterBuffTargetValidator, so a 孤立 ally of their range receives 鼓舞; their trait's heal aura does not, so it gets no
+// 生命回复速度 (checked against the official client). 浊心斯卡蒂's 捕食习性 (skadi2_t_2, also ignoreAllyTargetFree) counts a 孤立
+// operator; her module 蜕化的残迹 counts the operators of her range plus those its seaborns' token_mark reached first — never a
+// 孤立 one (no ignoreAllyTargetFree).
+// Run: node --test test/content/encourage-isolated.test.js
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { COLS } from '../../server/sim/constants.js';
+
+const SEABORN = 'token_10017_skadi2_dedant';
+const plain = (id) => chessRec({ id, skill: null, stats: { maxHp: 1e5, atk: 400, def: 100 } });
+const isolate = (h, u) => h.b.addBuff(u, { key: 'test:isolated', flags: { isolated: true }, persist: true });
+const keyOf = (u) => u.tileR * COLS + u.tileC;
+const done = (h) => { checkInvariants(h.b); assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0])); };
+
+/** A bard `chessId` with skill `skillIndex` at (10, 4), a 孤立 ally at (10, 5) and a plain one at (11, 4) — both in her range. */
+function bardField(chessId, skillIndex) {
+  const h = makeBattle({
+    seed: 7, autoFinish: false, timeLimit: 200,
+    defs: { chess: { t_iso: plain('t_iso'), t_plain: plain('t_plain') }, enemies: { e: enemyRec({ key: 'e', hp: 1e7, speed: 0 }) } },
+    units: [{ chessId, row: 10, col: 4, skillIndex }, { chessId: 't_iso', row: 10, col: 5 }, { chessId: 't_plain', row: 11, col: 4 }],
+  });
+  h.step();
+  const u = h.unit(chessId), iso = h.unit('t_iso'), ok = h.unit('t_plain');
+  isolate(h, iso);
+  for (const a of [iso, ok]) assert.ok(u.rangeKeySet.has(keyOf(a)), `${chessId}: ${a.defId} in her range`);
+  return { h, u, iso, ok };
+}
+
+test('魔王 S2 / S3: a 孤立 ally of her range receives 鼓舞 (ignoreAllyTargetFree) but not her trait 生命回复速度', () => {
+  for (const [skillIndex, key] of [[1, 'inspire'], [2, 'inspire:hp']]) {
+    const { h, u, iso, ok } = bardField('chess_char_4_25_a', skillIndex);
+    assert.ok(u.skill.activate('test', { free: true }), `S${skillIndex + 1} on`);
+    h.run(1.1);
+    assert.ok(ok.findBuff(key), `S${skillIndex + 1}: 鼓舞 on the plain ally`);
+    assert.ok(iso.findBuff(key), `S${skillIndex + 1}: 鼓舞 on the 孤立 ally too`);
+    assert.ok(ok.findBuff(`trait:bard:${u.id}`) && !iso.findBuff(`trait:bard:${u.id}`), `S${skillIndex + 1}: the trait heal aura skips the 孤立 ally`);
+    done(h);
+  }
+});
+
+test('浊心斯卡蒂 S2 / S3: a 孤立 ally of her range receives 鼓舞 (ignoreAllyTargetFree) but not her trait 生命回复速度', () => {
+  for (const skillIndex of [1, 2]) {
+    const { h, u, iso, ok } = bardField('chess_char_6_04_a', skillIndex);
+    assert.ok(u.skill.activate('test', { free: true }), `S${skillIndex + 1} on`);
+    h.run(1.1);
+    assert.ok(ok.findBuff('inspire') && iso.findBuff('inspire'), `S${skillIndex + 1}: 鼓舞 on both`);
+    if (skillIndex === 1) assert.ok(iso.findBuff('inspire:def'), 'S2: DEF 鼓舞 on the 孤立 ally too');
+    if (skillIndex === 1) assert.ok(ok.findBuff(`trait:bard:${u.id}`) && !iso.findBuff(`trait:bard:${u.id}`), 'S2: the trait heal aura skips the 孤立 ally');
+    done(h);
+  }
+});
+
+test('浊心斯卡蒂 捕食习性 counts a 孤立 operator (skadi2_t_2: ignoreAllyTargetFree); the module counts a seaborn\'s operator, never a 孤立 one', () => {
+  // A: only a 孤立 operator in her range ⇒ 捕食习性's ATK / DEF, no module
+  {
+    const h = makeBattle({
+      seed: 7, autoFinish: false, timeLimit: 200, defs: { chess: { t_iso: plain('t_iso') } },
+      units: [{ chessId: 'chess_char_6_04_a', row: 10, col: 4 }, { chessId: 't_iso', row: 10, col: 5 }],
+    });
+    h.step();
+    isolate(h, h.unit('t_iso'));
+    h.run(1.1);
+    const p = h.unit('chess_char_6_04_a').findBuff('skadi2:predator');
+    assert.ok(p && p.mods.atkPct > 0, '捕食习性 counts the 孤立 operator');
+    done(h);
+  }
+  // B (module 蜕化的残迹, cnt 2): one operator in her range + one only in a seaborn's range ⇒ +atk; a 孤立 second one ⇒ no
+  for (const isoSecond of [false, true]) {
+    const id = 'chess_char_6_04_b';
+    const h = makeBattle({
+      seed: 7, autoFinish: false, timeLimit: 200, defs: { chess: { t_a: plain('t_a'), t_b: plain('t_b') } },
+      units: [{ chessId: id, row: 10, col: 4 }, { chessId: 't_a', row: 10, col: 5 }, { chessId: 't_b', row: 12, col: 4 }],
+    });
+    h.step();
+    const u = h.unit(id), second = h.unit('t_b');
+    assert.ok(second.deployed, 'the second operator on the field');
+    const mod = u.def.raw.talents.find((t) => t.index === -1)?.bb ?? {};
+    assert.equal(mod.cnt, 2);
+    const t = h.b.spawnToken(u, SEABORN, 10, 8, { anySource: true });
+    assert.ok(t && t.alive, 'a seaborn');
+    h.step();
+    if (isoSecond) isolate(h, second);
+    // onto the first tile of the seaborn's range outside hers that takes it
+    for (const k of t.rangeKeySet) {
+      if (u.rangeKeySet.has(k) || h.b.unitAt(Math.floor(k / COLS), k % COLS)) continue;
+      h.b.relocate(second, Math.floor(k / COLS), k % COLS);
+      if (keyOf(second) === k) break;
+    }
+    assert.ok(t.rangeKeySet.has(keyOf(second)) && !u.rangeKeySet.has(keyOf(second)), 'in the seaborn\'s range only');
+    h.run(1.1);
+    const atkPct = u.findBuff('skadi2:predator')?.mods.atkPct ?? 0;
+    const a1 = u.def.talents[1]?.bb?.['skadi2_t_2[atk][1].atk'] ?? 0;
+    assert.ok(a1 > 0, '捕食习性 [atk][1]');
+    assert.ok(Math.abs(atkPct - (a1 + (isoSecond ? 0 : mod.atk))) < 1e-9, `module ${isoSecond ? 'not met: the seaborn\'s operator is 孤立' : 'met through the seaborn\'s range'} (${atkPct})`);
+    done(h);
+  }
+});

@@ -45,7 +45,8 @@
 //   +ability_range_forward_extend; each attack heals attack@hp_ratio of his max HP (hodrer_s[heal], once per attack) and stuns
 //   each target attack@stun s with attack@buff_prob. hodrer_s_3[damage] (triggerInterval 1 s, the first after 1 s): he loses
 //   attack@value HP every second (FixedValueDamage that skips the damage events: a 流失 that can knock him out — the node is not
-//   `_undeadable`, checked against the official client); every damage he outputs on an enemy, and every damage an enemy deals him, marks that enemy if it is
+//   `_undeadable` — and that goes through his 无敌 — not `_considerUnhurtable`, so `Entity.ApplyModifier` skips its
+//   unhurtable check; both checked against the official client); every damage he outputs on an enemy, and every damage an enemy deals him, marks that enemy if it is
 //   not 无敌 (one hodrer_s_3[burn] per enemy and 赫德雷, PRTS 备注 "仅判定本次技能期间满足条件的非无敌敌方单位…不可叠加"): from
 //   then on it takes attack@damage 无来源 true damage (NoSourceDamage PURE: damage.js periodicDamage, credited to him) every
 //   second of its own (triggerInterval 1 s from its mark) until the skill ends (a derived buff of the skill's).

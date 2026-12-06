@@ -314,6 +314,25 @@ test('BLS-Y stage 3 (丰润羽翼): a hit that would leave an operator of her ra
   }
 });
 
+// docs/rules/sim.md 「치료 금지와 孤立」 — the barrier aura's validator (slent2_equip_2_*_p2) has neither ignoreHealFree nor
+// ignoreAllyTargetFree and no purposeMask (official client): a 禁疗 operator gets the barrier, a 孤立 one does not.
+test('BLS-Y stage 3 barrier: a 禁疗 operator of her range gets it (the aura has no heal purpose), a 孤立 one does not', () => {
+  const { h, u } = field({ tier: 6, elite: true, mod: Y, skill: 0, others: [ally(2, 10, 6), ally(3, 11, 6)] });
+  const hf = h.unit(2), iso = h.unit(3);
+  h.b.addBuff(hf, { key: 'test:healFree', flags: { noHeal: true, healFree: true }, persist: true });
+  h.b.addBuff(iso, { key: 'test:isolated', flags: { isolated: true }, persist: true });
+  const e = h.spawn('enemy_dummy', { pos: [11, 9] });
+  h.run(0.2);
+  // 2000 HP: 900 leaves 1100 (55 %); then 200 would leave 900 (45 %)
+  for (const x of [hf, iso]) h.b.dealDamage(e, x, { amount: 900, type: 'true' });
+  h.b.dealDamage(e, hf, { amount: 200, type: 'true' });
+  assert.equal(hf.hp, 1100, '禁疗: the barrier took the hit');
+  h.b.dealDamage(e, iso, { amount: 200, type: 'true' });
+  assert.equal(iso.hp, 900, '孤立: no barrier');
+  assert.ok(!iso.findBuff(`slent2:barrier#${u.id}`), '孤立: no barrier buff');
+  done(h);
+});
+
 test('S3 无畏者协议 (60 s, at most 2 casts per battle): ATK +20 % / +30 %; the first operator of her range taking lethal damage keeps 1 HP and holds 不死 for 6 / 7 s (outlasting her) — once per cast, not a summon, not one outside her range, not one already holding 不死; no third cast', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S3);

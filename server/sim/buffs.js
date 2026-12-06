@@ -66,6 +66,9 @@ export const FLAG_KEYS = Object.freeze([
   // a unit of ours on the enemy camp's side (白铁's 铁钳号·原型机, prefab `_sideType` ENEMY): no enemy selection takes it
   // (targeting.js canTargetAlly / auraSelectable), our enemy selections do (Battle.setAllyTarget)
   'enemyCamp',
+  // entity category TRAP_OR_ITEM (a token prefab's `_category` 2): no ally selector of `_targetCategory` 1 DEFAULT takes it,
+  // whatever its options — 孤立 (`isolated`) alone gives way to `ignoreAllyTargetFree` (Battle.alliesInGrid)
+  'trapCategory',
 ]);
 
 /**

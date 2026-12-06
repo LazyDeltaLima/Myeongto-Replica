@@ -1895,7 +1895,9 @@
   - 외드레르 S3 매초 생명 손실(`hodrer_s_3[damage]`의 `FixedValueDamage`, 순수 피해·피해 사건 건너뜀)은 `_undeadable`이 꺼져 있어(공유 깃발 `DAMAGE_IS_UNDEADABLE_THIS_TIME`을 안 붙임) 그를 쓰러뜨릴 수 있다.
   - 사일런스 BLS-Y 보호막(2·3단계, 규정엔 없음)은 소환물이 받지 않는다 — 그 오라(`slent2_equip_2_*_p2`)의 대상 검사가 `professionMask` 639(오퍼레이터 직군만)다. BLS-X 최대 HP 오라는 이 마스크가 없어 소환물도 받는다(키트와 같음).
   - 사일런스 S2 시작 때 이미 선 야등(전투 시작 배치)이 그 스킬의 드론이다 — 스킬 끝의 `slent2_s_2` `WithdrawTokens`(`_checkContainsBuff` 꺼짐)가 그녀의 소환물을 모두(`Character.FetchTokenOrHost`) 거둬들이므로 전투 시작 배치는 첫 S2가 끝날 때까지 선다.
-  - 재발 방지: `test/content/op_hodrer.test.js` 「S2 / S3 stun lands on a dodged hit…」, `test/content/op_slent2_pick.test.js` 「BLS-Y stage 3…」(소환물 줄), `op_slent2.test.js` 「S2 俯瞰视界 + 夜灯…」.
+  - 외드레르 S3 생명 손실은 무적도 뚫는다(2026-12-06): 그 `FixedValueDamage`는 `_skipModifierEvent` 켜짐·`_considerUnhurtable` 꺼짐이라 공유 깃발 7(SKIP_MODIFIER_EVENT)만 붙고 15(SKIP_MODIFIER_CONSIDER_UNHURTABLE)는 안 붙는다. `Entity.ApplyModifier`는 7이 붙은 피해에서 15가 있을 때만 `IsUnhurtableWithModifier`(무적 등)로 취소하고, 그 뒤 `DoApplyModifier`(캐릭터는 덮어쓰지 않음)와 게임 모드 `OnEntityApplyModifier`(위수협의: 단계 모드에서만 일함)도 무적을 보지 않는다. 키트의 `loseHp`도 무적을 보지 않아 같다.
+  - 사일런스 BLS-Y 보호막은 치료 금지 오퍼레이터도 받고 孤立 오퍼레이터는 못 받는다(2026-12-06) → `rules/sim.md` 「치료 금지와 孤立」 고무 불릿.
+  - 재발 방지: `test/content/op_hodrer.test.js` 「S2 / S3 stun lands on a dodged hit…」(무적이어도 쓰러짐), `test/content/op_slent2_pick.test.js` 「BLS-Y stage 3…」(소환물 줄)·「BLS-Y stage 3 barrier: a 禁疗 operator…」, `op_slent2.test.js` 「S2 俯瞰视界 + 夜灯…」.
 - 키트 주석에 남은 추정:
   - 메커니스트 [추정·CN: CN에만 있는 오퍼레이터라 클라 로직을 못 읽음] — 구조성 원리 금지 치료 깃발, 자동 재배치, S2 회피된 타격의 전율, 그녀가 쓰러진 사이의 돌진, 착지할 칸이 없을 때(5곳).
 - 시험 `test/content/op_slent2.test.js`(11)·`op_hodrer.test.js`(8)·`op_mcnist.test.js`(9): 두 폼·모듈 선택, 세 스킬, 두 재능, 특성, 소환물, 실제 대전 경로(`seasonPieces.js realMatch`). 선발 시험을 규정 기록으로 옮기는 틀은 `seasonPieces.js pieceForms`. 소환물 모델 야등(`token_10029_slent2_protrb`, EN)·구조성 원리(`token_10069_mcnist_mcgraf`, CN)를 `extract.py TOKEN_SPINES`에 더했다.

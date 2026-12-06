@@ -678,8 +678,8 @@ function seaborn(bb, raw, def) {
         const skillOn = !!(o && o.alive && o.skill && o.skill.active && o.skill.kind !== 'passive');
         if (skillOn) {
           for (const e of enemiesOnKeys(battle, keys)) battle.dealDamage(unit, e, { amount: atk * dmgScale, type: 'true', isSkill: true, canDodge: false, tags: ['seaborn'] });
-          if (inspire > 0) {
-            for (const a of battle.alliesInGrid(unit)) {
+          if (inspire > 0) { // sktok_skadi2_2 / _3: the 鼓舞 validator has ignoreAllyTargetFree (docs/rules/sim.md 「치료 금지와 孤立」)
+            for (const a of battle.alliesInGrid(unit, { ignoreAllyTargetFree: true })) {
               if (a === unit || a === o) continue; // 自身不受鼓舞影响
               battle.addBuff(a, { key: `inspire:${o.id}`, duration: 1.25, refresh: 'replace', mods: { atkFlat: atk * inspire }, source: unit });
             }
@@ -1258,7 +1258,9 @@ export const CHAMPAGNE_TRIGGER = Object.freeze({ canHitFly: false, groundOnly: t
  * @param {Battle} battle @param {Unit} bomb
  */
 export function champagneHold(battle, bomb) {
-  battle.addBuff(bomb, { key: 'token:champagneHold', flags: { noHeal: true, healFree: true, isolated: true }, persist: true, allowDead: true });
+  // (its prefab's `_category` is 2 TRAP_OR_ITEM, checked against the official client: `trapCategory` keeps it off a selector
+  // that ignores 孤立 too, such as 鼓舞)
+  battle.addBuff(bomb, { key: 'token:champagneHold', flags: { noHeal: true, healFree: true, isolated: true, trapCategory: true }, persist: true, allowDead: true });
   battle.on('hit', (ctx) => { if (ctx.target === bomb) ctx.dmg.cancel = true; }, { owner: bomb, priority: 1000 });
   battle.on('elementHit', (ctx) => { if (ctx.target === bomb) ctx.dmg.cancel = true; }, { owner: bomb, priority: 1000 });
   battle.on('damaged', (ctx) => { if (ctx.target === bomb && bomb.alive) bomb.hp = bomb.s.maxHp; }, { owner: bomb, priority: 1000 });

@@ -289,8 +289,9 @@ test('S3 死境硝烟 (MANUAL, DEFAULT — 规程 has no trigger row for him): c
 // docs/rules/diy.md 「새 시즌 사일런스 더 패러디그매틱·외드레르·메커니스트」 — both checked against the official client (2026-12-04):
 // the attack ability attaches its `_activeBuffs` (the S2 / S3 stun) to each target before it runs the damage action, and a
 // dodge cancels only the damage (the stun buffs are not `isDamageMissable`); hodrer_s_3[damage]'s FixedValueDamage is not
-// `_undeadable`, so the S3 loss can knock him out.
-test('S2 / S3 stun lands on a dodged hit (the attack\'s buffs come before its damage); the S3 HP loss knocks him out', () => {
+// `_undeadable`, so the S3 loss can knock him out; nor `_considerUnhurtable`, so it goes through his 无敌 (Entity.ApplyModifier
+// checks unhurtable on a SKIP_MODIFIER_EVENT damage only with SKIP_MODIFIER_CONSIDER_UNHURTABLE).
+test('S2 / S3 stun lands on a dodged hit (the attack\'s buffs come before its damage); the S3 HP loss knocks him out, 无敌 or not', () => {
   for (const [skill, sk] of [[1, S2], [2, S3]]) {
     const { h, u } = field({ id: A, skill, row: 9, col: 5, seed: 7 });
     const e = h.spawn('enemy_dummy', { pos: [9, 6] });
@@ -309,8 +310,9 @@ test('S2 / S3 stun lands on a dodged hit (the attack\'s buffs come before its da
     if (sk === S3) {
       h.b.kill(e, null);              // no more attacks, so no more heals
       h.step();
+      h.b.addBuff(u, { key: 'test:invincible', flags: { invulnerable: true }, persist: true });
       u.hp = 150;
-      assert.ok(h.runUntil(() => !u.alive, 3), 'S3: 每秒流失100点生命 knocks him out — no floor');
+      assert.ok(h.runUntil(() => !u.alive, 3), 'S3: 每秒流失100点生命 knocks him out — no floor, through 无敌');
     }
     done(h);
   }

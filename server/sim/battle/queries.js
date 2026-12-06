@@ -312,13 +312,19 @@ export class BattleQueries {
   }
 
   /**
-   * Allies inside `unit`'s current range (for auras) — not the 孤立 ones ("无法被同阵营选中": 炎佑), `unit` aside.
-   * @param {Unit} unit
+   * Allies inside `unit`'s current range (for auras) — not the 孤立 ones ("无法被同阵营选中": 炎佑), `unit` aside, unless
+   * `ignoreAllyTargetFree`: the client's TargetOptions option of that name lets a friendly selector take a 孤立 ally
+   * (`TargetOptions._VerifyAdvanced`; the 鼓舞 auras of 魔王 S2 / S3 and 浊心斯卡蒂 S2 / S3 have it) — never a `trapCategory`
+   * one (category TRAP_OR_ITEM: their `_targetCategory` 1 DEFAULT does not take it). docs/rules/sim.md
+   * 「치료 금지와 孤立」
+   * @param {Unit} unit @param {{ ignoreAllyTargetFree?: boolean }} [opts]
    * @this {Battle}
    */
-  alliesInGrid(unit) {
+  alliesInGrid(unit, opts) {
     const set = unit.rangeKeySet || new Set(unit.rangeKeys || []);
-    return this.allyUnits.filter((a) => a.alive && a.deployed && !a.hidden && a.kind !== 'device' && set.has(a.tileR * COLS + a.tileC) && this.allySelectable(a, unit));
+    const all = !!opts?.ignoreAllyTargetFree;
+    return this.allyUnits.filter((a) => a.alive && a.deployed && !a.hidden && a.kind !== 'device' && set.has(a.tileR * COLS + a.tileC)
+      && (all ? (a === unit || !a.s.flags.trapCategory) : this.allySelectable(a, unit)));
   }
 
   /**

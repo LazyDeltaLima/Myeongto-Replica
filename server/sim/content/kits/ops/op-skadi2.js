@@ -17,6 +17,13 @@ import {
 /** @param {number} v @param {number} a @param {number} b */
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
+/**
+ * The selectors that take a 孤立 ally too (`ignoreAllyTargetFree`, checked against the official client): her S2 / S3 鼓舞
+ * auras (and the seaborn's sktok_skadi2_2 / _3), and 捕食习性's skadi2_t_2 aura (hers and the seaborn's Talents/2). Her
+ * trait's HealAura (the seaborn's too) and the module's mark aura do not have it. docs/rules/sim.md 「치료 금지와 孤立」
+ */
+const ALL_ALLIES = Object.freeze({ ignoreAllyTargetFree: true });
+
 /** 深海猎人: the group tag `abyssal` (skadi2_t_2 CheckCharacterGroupTag). @param {Unit} a */
 const isAbyssal = (a) => hasPower(a, 'abyssal');
 
@@ -52,10 +59,10 @@ function skadi2(bb, chess, def) {
   const skillRatio = num(bb['attack@atk_to_hp_recovery_ratio'], auraRatio);
   /** @param {Battle} battle @param {Unit} unit */
   const seaborns = (battle, unit) => battle.allyUnits.filter((t) => isTok(t, tokId, unit) && live(t));
-  /** @param {Battle} battle @param {Unit} unit @param {Unit[]} toks */
-  const covered = (battle, unit, toks) => { // allies inside her range ∪ the seaborns' ranges
-    const set = new Set(battle.alliesInGrid(unit));
-    for (const t of toks) for (const a of battle.alliesInGrid(t)) set.add(a);
+  /** @param {Battle} battle @param {Unit} unit @param {Unit[]} toks @param {{ ignoreAllyTargetFree?: boolean }} [opts] */
+  const covered = (battle, unit, toks, opts) => { // allies inside her range ∪ the seaborns' ranges
+    const set = new Set(battle.alliesInGrid(unit, opts));
+    for (const t of toks) for (const a of battle.alliesInGrid(t, opts)) set.add(a);
     for (const t of toks) set.delete(t);
     return [...set];
   };
@@ -105,7 +112,7 @@ function skadi2(bb, chess, def) {
           const on = !!(sk && sk.active);
           if (on && isDef) {
             const val = unit.s.atk * num(bb.atk);
-            for (const a of allies) if (a !== unit) inspire(battle, a, val, unit);
+            for (const a of covered(battle, unit, toks, ALL_ALLIES)) if (a !== unit) inspire(battle, a, val, unit);
             if (n % 2 === 0) {
               const dmg = unit.s.atk * num(bb.atk_scale);
               if (dmg > 0) for (const src of [unit, ...toks]) for (const e of enemiesIn(battle, src)) {
@@ -118,7 +125,7 @@ function skadi2(bb, chess, def) {
           }
           if (on && sid === 'skchr_skadi2_2') {
             const va = unit.s.atk * num(bb.atk), vd = unit.s.def * num(bb.def);
-            for (const a of allies) if (a !== unit) { inspire(battle, a, va, unit); inspire(battle, a, vd, unit, 'def'); }
+            for (const a of covered(battle, unit, toks, ALL_ALLIES)) if (a !== unit) { inspire(battle, a, va, unit); inspire(battle, a, vd, unit, 'def'); }
           }
           // the trait over her range ∪ the 海嗣' ranges, refreshed every pulse (it lapses 0.75 s after the last one)
           const v = unit.s.atk * (on ? skillRatio : num(unit.profile?.auraRatio, auraRatio));
@@ -155,7 +162,8 @@ function skadi2(bb, chess, def) {
       if (flat > 0) {
         battle.on('hit', (ctx) => {
           const t = ctx.target, d = ctx.dmg;
-          if (!t || t.side !== 'ally' || t.kind === 'device' || !live(unit) || !unit.skill?.active || !inCover(battle, unit, t)) return;
+          // (its damage_reduce aura has no ignoreAllyTargetFree: not on a 孤立 ally)
+          if (!t || t.side !== 'ally' || t.kind === 'device' || !live(unit) || !unit.skill?.active || !battle.allySelectable(t, unit) || !inCover(battle, unit, t)) return;
           if (d.type === 'phys') d.defIgnoreFlat -= flat; // +flat effective DEF ⇒ −flat damage (above the 5 % floor; × (1 − %) under a % 穿透, damage.js mitigate)
           else if (d.type === 'arts') d.amount = Math.max(0, d.amount - flat / Math.max(0.05, 1 - (t.s.res ?? 0) / 100));
         }, { owner: unit, priority: -10 });
@@ -191,12 +199,32 @@ function skadi2(bb, chess, def) {
         const a2 = num(t1['skadi2_e_003_t_2[atk][2].atk'], bv(t1, 'skadi2_t_2[atk][2].atk', a1));
         const d1 = num(t1['skadi2_e_003_t_2[def].def']), sp = num(t1.sp);
         const mCnt = num(mod.cnt, Infinity), mAtk = num(mod.atk);
+        // module 蜕化的残迹 (BAR-X): "≥ cnt operators" counts skadi2_e_002_tr[count] (her mark aura over her range) plus
+        // skadi2_e_002_tr[token_count] (each seaborn's token_mark aura, its own buff per seaborn: independentCharacterSource).
+        // A token_mark adds one at its start only if the operator has no mark of hers then, and takes one off whenever it
+        // ends (FinishBuffsById, decCnt 1) — checked against the official client (buff templates, [uc]equips.ab). Both mark
+        // auras: professionMask 639 (operators), no ignoreAllyTargetFree. Her aura is updated before the seaborns' within a
+        // pulse [ASSUMED: the client's aura update order between two entities is not read]
+        /** @type {Map<string, true>} */
+        const tokMarks = new Map();
+        let tokCount = 0, seq = -1;
         aura(battle, unit, 0.5, () => {
           const toks = seaborns(battle, unit);
-          const ops = covered(battle, unit, toks).filter((a) => a !== unit && a.kind === 'op');
+          const ops = covered(battle, unit, toks, ALL_ALLIES).filter((a) => a !== unit && a.kind === 'op');
           const val = ops.some((a) => isAbyssal(a)) ? a2 : ops.length ? a1 : 0;
-          const own = battle.alliesInGrid(unit).filter((a) => a !== unit && a.kind === 'op').length;
-          const total = val + (own >= mCnt ? mAtk : 0);
+          if (seq !== unit.deploySeq) { seq = unit.deploySeq; tokMarks.clear(); tokCount = 0; } // her buffs went with her
+          const marked = new Set(battle.alliesInGrid(unit).filter((a) => a !== unit && a.kind === 'op'));
+          const seen = new Set();
+          for (const t of toks) for (const a of battle.alliesInGrid(t)) {
+            if (a.kind !== 'op') continue;
+            const k = `${t.id}:${a.id}`;
+            seen.add(k);
+            if (tokMarks.has(k)) continue;
+            tokMarks.set(k, true);
+            if (!marked.has(a)) tokCount++;
+          }
+          for (const k of [...tokMarks.keys()]) if (!seen.has(k)) { tokMarks.delete(k); tokCount = Math.max(0, tokCount - 1); }
+          const total = val + (marked.size + tokCount >= mCnt ? mAtk : 0);
           const dPct = ops.length ? d1 : 0;
           if (total > 0 || dPct > 0) battle.addBuff(unit, { key: 'skadi2:predator', mods: { atkPct: total, defPct: dPct }, duration: 0.75, refresh: 'replace' });
           // the eye over her (overrideEffectKey skadi2_buff_01_eye): skadi2_t_2 gives it to its [atk][2] only (an abyssal operator
