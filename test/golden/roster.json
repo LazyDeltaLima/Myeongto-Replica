@@ -631,7 +631,7 @@
         "enemy_2034_sythef_2": [1,0,1,0,0]
       },
       "hooks": [1,122,5100,455,455,1107,1082,393,73,107,25,26,0,8202,408,11,93,34,1,167,2,0,17],
-      "events": {"atk":540,"bounty":2,"castHit":6,"deploy":26,"die":73,"dmg":1028,"engage":11,"face":8,"fx":221,"heal":8,"layer":2,"leak":34,"skill":52,"spawn":110,"status":361,"swing":494},
+      "events": {"atk":540,"bounty":2,"castHit":6,"deploy":26,"die":73,"dmg":1028,"engage":11,"face":8,"fx":222,"heal":8,"layer":2,"leak":34,"skill":52,"spawn":110,"status":361,"swing":494},
       "fx": {
         "block": 8,
         "catShield": 2,
@@ -649,7 +649,7 @@
         "frostNova": 4,
         "garrison": 2,
         "garrisonGrant": 1,
-        "kitHit": 1,
+        "kitHit": 2,
         "overclock": 1,
         "parry": 4,
         "phase": 26,
@@ -825,7 +825,7 @@
         "enemy_2050_smsha": [1,1,0,4435,46080]
       },
       "hooks": [1,122,4912,448,448,1428,1428,220,106,110,93,92,0,17553,1252,34,99,1,1,113,1,0,2],
-      "events": {"atk":595,"bounty":5,"castHit":59,"deploy":20,"die":109,"dmg":1415,"engage":10,"face":66,"fx":458,"heal":212,"hide":10,"layer":1,"leak":1,"skill":187,"spawn":116,"status":587,"swing":489,"tplfx":2},
+      "events": {"atk":595,"bounty":5,"castHit":59,"deploy":20,"die":109,"dmg":1415,"engage":10,"face":66,"fx":460,"heal":212,"hide":10,"layer":1,"leak":1,"skill":187,"spawn":116,"status":587,"swing":489,"tplfx":2},
       "fx": {
         "beam": 3,
         "blink": 2,
@@ -843,7 +843,7 @@
         "garrison": 1,
         "garrisonGrant": 1,
         "healField": 2,
-        "kitHit": 6,
+        "kitHit": 8,
         "overclock": 2,
         "palsy": 3,
         "parry": 13,

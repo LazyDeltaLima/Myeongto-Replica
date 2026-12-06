@@ -471,6 +471,67 @@ for (const [aspd, k, action] of [[0, 1, 2.667], [80, 1 / 1.8, 0.367 / 1.8 + 1.3 
   });
 }
 
+// An attack-speed change during that channel re-fits its scale (AbstractAnimatedAbility.OnAttackTimeChanged, `_timeMode` 0), which
+// only the end clip picks up — it plays from the moment the 捕网 is gone; the begin clip and its OnAttack (the 捕网) keep the cast's
+// scale (DoPlayAnimation waits each clip for the length its play call gave) and the cap keeps the cast's attack time
+// (m_cachedDuration) — skills.js _closeEndClip, the 'endScale' event (docs/rules/sim.md 「글래디아 S3 끝 FinalAttack」)
+for (const [from, to] of [[0, 80], [80, 0]]) {
+  const T0 = 1.8 * 100 / (100 + from), k0 = Math.min(1, T0 / 1.8), k1 = Math.min(1, 1.8 * 100 / (100 + to) / 1.8);
+  const gone = 0.367 * k0 + 1.3, action = gone + Math.min(1.167 * k1, Math.max(T0 - gone, 1));
+  test(`歌蕾蒂娅 S3: attack speed ${from} → ${to} during the closing FinalAttack: the end clip at ${k1.toFixed(3)}, ${action.toFixed(3)} s in all`, async () => {
+    const { makeMatch, give } = await import('../match/harness.js');
+    const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
+    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
+    h.toPrep(1);
+    h.setStage('act2autochess_m04');
+    const m = h.m, ps = h.ps('p_0');
+    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    const p = give(m, ps, 'chess_char_4_12_a', 'hand');
+    assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 9, col: 4 }, dir: 'RIGHT' }).ok, 'on the board');
+    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
+    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    /** @type {unknown[][]} */
+    const evs = [];
+    const ev = b._ev.bind(b);
+    b._ev = (e) => { evs.push(e); return ev(e); };
+    b.start();
+    const u = b.allyUnits.find((x) => x.kind === 'op' && x.def.charId === 'char_474_glady');
+    assert.ok(u, '歌蕾蒂娅 on the field');
+    if (from) b.addBuff(u, { key: 'test:aspd', duration: Infinity, mods: { aspd: from } });
+    let tries = 0;
+    while (!(u.skill.id === 'skchr_glady_3' && u.skill.active) && tries++ < Math.round(60 / b.dt)) {
+      b.step();
+      if (u.skill.id === 'skchr_glady_3' && !u.skill.active && b.enemiesInKeys(u.rangeKeys, u, u.profile).length) u.skill.activate('test', { free: true });
+    }
+    assert.ok(u.skill.active, 'her S3 runs');
+    let t1 = b.time;
+    while (u.skill.active) { t1 = b.time; b.step(); }
+    const first = /** @type {number} */ (u.skillStateUntil);
+    close(first - t1, 0.367 * k0 + 1.3 + Math.min(1.167 * k0, Math.max(T0 - gone, 1)), 1e-6, 'the Skill state as the cast starts');
+    // the attack speed changes in the channel's begin clip
+    b.step();
+    if (from) b.removeBuff(u, 'test:aspd');
+    if (to) b.addBuff(u, { key: 'test:aspd', duration: Infinity, mods: { aspd: to } });
+    evs.length = 0;
+    let net = null, scaled = null;
+    while (b.time < t1 + action + 1) {
+      b.step();
+      for (const e of evs.splice(0)) {
+        if (e[0] === 'fx' && e[1] === 'pull' && net == null) net = b.time - t1;
+        if (e[0] === 'endScale' && e[1] === u.id) { assert.equal(scaled, null, 'one endScale event'); scaled = { t: b.time - t1, k: e[2] }; }
+      }
+      if (scaled && b.time - t1 < action - 1e-6) close(/** @type {number} */ (u.skillStateUntil) - t1, action, b.dt + 1e-6, 'the Skill state to the re-fit end clip');
+    }
+    assert.ok(net != null && net - b.dt >= 0.367 * k0 - 1e-6 && net - b.dt < 0.367 * k0 + b.dt + 1e-6, `the 捕网 at the cast's scale: ${net}`);
+    assert.ok(scaled, "the 'endScale' event");
+    close(/** @type {number} */ (scaled.k), Math.round(k1 * 1e4) / 1e4, 1e-9, 'its scale');
+    close(scaled.t - b.dt, gone, b.dt + 1e-6, 'as the 捕网 is gone (seen after the tick that runs it)');
+    assert.equal(b.errors.length, 0, JSON.stringify(b.errors[0]));
+  });
+}
+
 test('锏 S3: no attack through Skill_3_End after her slashes, 1.567 s from the end of the skill', () => {
   const dummy = enemyRec({ key: 'e_d', hp: 1e9, atk: 0, speed: 0, mass: 0, def: 0, res: 0 });
   const h = makeBattle({ defs: { enemies: { e_d: dummy } }, timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 }, captureNoisy: true,

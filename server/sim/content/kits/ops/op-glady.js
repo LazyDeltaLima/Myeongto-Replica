@@ -120,6 +120,11 @@ export default withDefaults({
             // `net`: where the closing 捕网 lands — the first FinalAttack keeps the target's place as the skill is cast
             // (RangedAttackWithDoubleConfirm `m_cachedPosition`; the second casts there: `_useCachedPositionForced`)
             const seq = unit.deploySeq, at = { x: t.x, y: t.y };
+            // the Chant's ON (p_skill_seasummon) sounds at its spell, one frame after the cast — two before the tornado forms
+            // (docs/rules/audio.md 「스킬 시전 능력 소리」)
+            battle.after(TICK, () => {
+              if (unit.deploySeq === seq && unit.alive && skill.active && unit.skill === skill) battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'glady:s3' });
+            }, { owner: unit });
             battle.after(TORNADO_DELAY, () => {
               if (unit.deploySeq !== seq || !unit.alive || !skill.active || unit.skill !== skill) return;
               const T = t.alive ? { x: t.x, y: t.y, acc: 0, net: at } : { ...at, acc: 0, net: at };
@@ -127,8 +132,7 @@ export default withDefaults({
               const left = Math.max(0, skill.timeLeft);
               if (t.alive) battle.applyStatus(t, 'bind', { duration: left, source: unit });
               // `tgt`: the target of the client's opening ability (skchr_glady_3/Chant), which carries glady_s3[effect] (render only)
-              // `k` (2026-10-29): the Chant's ON (docs/rules/audio.md 「스킬 시전 능력 소리」)
-              battle.fx('tornado', { x: T.x, y: T.y, id: unit.id, tgt: t.alive ? t.id : null, r: R, duration: left, k: 'glady:s3' });
+              battle.fx('tornado', { x: T.x, y: T.y, id: unit.id, tgt: t.alive ? t.id : null, r: R, duration: left });
               strike(battle, unit, T);
             }, { owner: unit });
           },

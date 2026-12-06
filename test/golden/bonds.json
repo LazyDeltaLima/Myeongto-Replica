@@ -157,8 +157,8 @@
       ],
       "enemies": {"enemy_1005_yokai_2":[4,4,0,106,5357],"enemy_1005_yokai_3":[2,2,0,831,69120],"enemy_9009_acfort":[2,2,0,588,55296]},
       "hooks": [1,21,2896,202,202,329,329,1992,8,8,13,11,0,11415,92,0,8,0,1,7,0,0,0],
-      "events": {"atk":203,"castHit":5,"deploy":10,"die":8,"dmg":329,"engage":5,"face":30,"fx":38,"heal":70,"skill":24,"spawn":21,"status":76,"swing":208},
-      "fx": {"beam":2,"counter":14,"enemyShot":1,"enemySkill":2,"pull":1,"slippery":2,"taunt":4,"tornado":1,"tornadoPulse":6,"zone":5},
+      "events": {"atk":203,"castHit":5,"deploy":10,"die":8,"dmg":329,"engage":5,"face":30,"fx":39,"heal":70,"skill":24,"spawn":21,"status":76,"swing":208},
+      "fx": {"beam":2,"counter":14,"enemyShot":1,"enemySkill":2,"kitHit":1,"pull":1,"slippery":2,"taunt":4,"tornado":1,"tornadoPulse":6,"zone":5},
       "snaps": "3970668a 5a133129 3e690065 5dcff056 ecc7a5bd 7121faba 17115840 9850bf34 092b7e59 aedce903"
     },
     "bond-egirShip-low": {
@@ -916,8 +916,8 @@
       ],
       "enemies": {"enemy_1249_lysdb_2":[5,5,0,0,27000],"enemy_1251_lysyta":[15,15,0,0,37125],"enemy_1328_cbjedi":[1,1,0,0,9000]},
       "hooks": [1,34,1524,66,66,125,120,0,21,21,8,6,0,6214,21,0,21,0,1,21,3,0,0],
-      "events": {"atk":86,"deploy":10,"die":21,"dmg":120,"engage":5,"face":14,"fx":61,"layer":3,"skill":14,"spawn":34,"status":40,"swing":73},
-      "fx": {"charge":3,"dilemma":2,"displace":16,"garrison":3,"levitate":10,"mysticStore":3,"pull":1,"shadowWeave":5,"shieldBreak":5,"slippery":1,"splash":3,"stealth":1,"talent":1,"tornado":1,"tornadoPulse":6},
+      "events": {"atk":86,"deploy":10,"die":21,"dmg":120,"engage":5,"face":14,"fx":62,"layer":3,"skill":14,"spawn":34,"status":40,"swing":73},
+      "fx": {"charge":3,"dilemma":2,"displace":16,"garrison":3,"kitHit":1,"levitate":10,"mysticStore":3,"pull":1,"shadowWeave":5,"shieldBreak":5,"slippery":1,"splash":3,"stealth":1,"talent":1,"tornado":1,"tornadoPulse":6},
       "snaps": "641996a3 21388536 05702ba7 765afeac d5e84936"
     },
     "bond-preciShip-high": {
@@ -956,8 +956,8 @@
       ],
       "enemies": {"enemy_1019_jshoot_2":[7,7,0,2571,21773],"enemy_1299_ymkilr_2":[3,3,0,4204,38016],"enemy_1422_lrsldr_2":[14,14,0,0,88704]},
       "hooks": [1,37,2177,65,65,119,119,736,26,26,8,7,0,4868,84,11,24,0,1,26,0,0,0],
-      "events": {"atk":66,"castHit":2,"deploy":10,"die":26,"dmg":119,"engage":6,"face":27,"fx":37,"skill":14,"spawn":37,"status":7,"swing":78},
-      "fx": {"charges":9,"crit":2,"displace":2,"frostNova":2,"kitHit":1,"levitate":4,"mysticStore":7,"overclock":1,"pull":1,"slippery":1,"tornado":1,"tornadoPulse":6},
+      "events": {"atk":66,"castHit":2,"deploy":10,"die":26,"dmg":119,"engage":6,"face":27,"fx":38,"skill":14,"spawn":37,"status":7,"swing":78},
+      "fx": {"charges":9,"crit":2,"displace":2,"frostNova":2,"kitHit":2,"levitate":4,"mysticStore":7,"overclock":1,"pull":1,"slippery":1,"tornado":1,"tornadoPulse":6},
       "snaps": "db149bb0 e8e8443d 1c3e12d8 bf365e5e e63cb21d 4eabcc5f a938bb17 a0690622"
     },
     "bond-raidShip-low": {
@@ -1575,8 +1575,8 @@
       ],
       "enemies": {"enemy_1010_demon":[7,7,0,706,60480],"enemy_1422_lrsldr_2":[14,14,0,0,88704],"enemy_1425_lrcmra_2":[3,3,0,5764,86400]},
       "hooks": [1,34,3013,276,276,515,515,300,26,26,34,30,69,3644,100,8,24,0,1,26,0,0,0],
-      "events": {"atk":311,"deploy":10,"die":26,"dmg":515,"engage":7,"face":15,"fx":163,"skill":64,"spawn":34,"status":160,"swing":296,"tplfx":33},
-      "fx": {"charge":18,"crit":47,"dilemma":3,"displace":17,"garrisonGrant":1,"levitate":23,"pull":1,"quadShot":2,"slippery":2,"sp":29,"splash":7,"tornado":2,"tornadoPulse":11},
+      "events": {"atk":311,"deploy":10,"die":26,"dmg":515,"engage":7,"face":15,"fx":165,"skill":64,"spawn":34,"status":160,"swing":296,"tplfx":33},
+      "fx": {"charge":18,"crit":47,"dilemma":3,"displace":17,"garrisonGrant":1,"kitHit":2,"levitate":23,"pull":1,"quadShot":2,"slippery":2,"sp":29,"splash":7,"tornado":2,"tornadoPulse":11},
       "snaps": "62661f40 857eabec c121f262 a2a0cce9 68dd41b0 c7ce3533 70f3bd3a 797e00a7 7b30f053 8f383fd8"
     },
     "bond-victoriaShip-low": {

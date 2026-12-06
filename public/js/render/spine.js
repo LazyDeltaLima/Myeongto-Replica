@@ -1149,7 +1149,7 @@ export class SpineActor {
    */
   setSkill(on, variant = null, endScale = 1) {
     on = !!on;
-    if (!on) this.endScale = endScale > 0 && endScale < 1 ? endScale : 1;
+    if (!on) { this.endScale = endScale > 0 && endScale < 1 ? endScale : 1; this.endTailScale = 0; }
     if (on && this.skillOn && variant && variant !== this.skillVariant && !this.dead) {
       // the 'skill' event's variant after the snapshot flag already turned the skill on (render/units.js sync): its clips
       this.skillVariant = variant;
@@ -1262,7 +1262,8 @@ export class SpineActor {
    * Skill_3_Begin → _Loop → _End) — in mode skillEnd; false when it has none. A row whose channel waits for its projectile
    * (anims skill `endProj`, tools/assets/anim-keys.mjs; docs/rules/render.md 「스킬 끝 채널의 루프」) loops its middle clip
    * from the begin clip's end until `endProj` s after the begin clip's OnAttack frame — not for the loop clip's length; its
-   * begin and end clips play at 1/`endScale` (the sim's scale, setSkill: the channel's UpdatePlaybackSpeed), the loop at 1.
+   * begin and end clips play at 1/`endScale` (the sim's scale, setSkill: the channel's UpdatePlaybackSpeed), the loop at 1 —
+   * the end clip at the sim's later scale when the unit's attack time changed meanwhile (setEndScale).
    * @param {SpineRole} sk
    */
   _skillEnd(sk) {
@@ -1275,20 +1276,49 @@ export class SpineActor {
     if (!down && /** @type {number} */ (sk.endProj) > 0 && clips.length === 3) {
       const k = /** @type {number} */ (this.endScale) > 0 && /** @type {number} */ (this.endScale) < 1 ? /** @type {number} */ (this.endScale) : 1;
       const hit = this._hitTime(clips[0], durs[0]) * k;
+      const k2 = /** @type {number} */ (this.endTailScale) > 0 ? /** @type {number} */ (this.endTailScale) : k;
       durs[0] *= k;
-      durs[2] *= k;
-      ts[0] = ts[2] = 1 / k;
+      durs[2] *= k2;
+      ts[0] = 1 / k;
+      ts[2] = 1 / k2;
       durs[1] = Math.max(0, hit + /** @type {number} */ (sk.endProj) - durs[0]);
       loops[1] = true;
     }
     this.mode = 'skillEnd';
     this._play(clips[0], false, { mix: 0.08, timeScale: ts[0] });
-    const rest = clips.map((n, i) => ({ n, d: durs[i], loop: loops[i], ts: ts[i] })).slice(1).filter((c) => c.d > 0);
+    const recs = clips.map((n, i) => ({ n, d: durs[i], loop: loops[i], ts: ts[i] }));
+    const rest = recs.slice(1).filter((c) => c.d > 0);
+    this.endTail = loops[1] ? recs[2] : null;
     this.endNext = rest;
     this.endRow = clips.length > 1;
     this.endNextAt = this.clock + durs[0];
     this.skillEndUntil = this.clock + durs[0] + rest.reduce((t, c) => t + c.d, 0);
     return true;
+  }
+
+  /**
+   * The closing channel's end clip re-fit: the sim's 'endScale' event (server/sim/skills.js `_closeEndClip` — the unit's attack
+   * time changed during the channel, and its end clip, played once the projectile is gone, takes the scale of that moment). A
+   * pending end clip gets the new length and speed; one already on the track keeps its progress at the new speed.
+   * @param {number} k
+   */
+  setEndScale(k) {
+    if (!(k > 0 && k <= 1) || this.dead) return;
+    this.endTailScale = k;
+    const tail = /** @type {{ n: string, d: number, loop: boolean, ts: number } | null | undefined} */ (this.endTail);
+    if (this.mode !== 'skillEnd' || !tail || this.clock >= /** @type {number} */ (this.skillEndUntil)) return;
+    if (this.endNext?.includes(tail)) {
+      const d = this.dur(tail.n) * k;
+      /** @type {number} */ (this.skillEndUntil) += d - tail.d;
+      tail.d = d;
+      tail.ts = 1 / k;
+    } else if (this.current === tail.n) {
+      // (the time left in clip seconds is (until − clock) × the old speed)
+      this.skillEndUntil = this.clock + (/** @type {number} */ (this.skillEndUntil) - this.clock) * tail.ts * k;
+      tail.ts = 1 / k;
+      const e = this.spine.state.tracks[0];
+      if (e) e.timeScale = tail.ts;
+    }
   }
 
   /**

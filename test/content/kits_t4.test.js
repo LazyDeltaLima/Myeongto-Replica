@@ -500,6 +500,31 @@ test('歌蕾蒂娅 S3: the tornado forms 3 frames after the cast, its first puls
   checkInvariants(h.b);
 });
 
+test('歌蕾蒂娅 S3: the Chant\'s ON sounds at its spell, 1 frame after the cast — 2 frames before the tornado forms (docs/rules/audio.md 「스킬 시전 능력 소리」)', () => {
+  const id = 'chess_char_4_12_a';
+  const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false });
+  h.step();
+  const u = h.unit(id);
+  h.spawn('enemy_dummy', { pos: [10, 6] });
+  h.step();
+  h.events.splice(0);
+  assert.ok(u.skill.activate('test', { free: true }));
+  const t0 = h.b.time;
+  let on = null, tornado = null;
+  for (let i = 0; i < 10; i++) {
+    h.step();
+    for (const e of h.events.splice(0)) {
+      if (e[0] !== 'fx' || e[4]?.id !== u.id) continue;
+      if (e[1] === 'kitHit' && e[4].k === 'glady:s3') { assert.equal(on, null, 'one ON'); on = h.b.time - t0; }
+      if (e[1] === 'tornado') { tornado = h.b.time - t0; assert.equal(e[4].k, undefined, 'the tornado carries no sound'); }
+    }
+  }
+  assert.ok(on != null && tornado != null, `both: ${on} ${tornado}`);
+  approx(tornado - on, 2 * h.b.dt, 1e-6, 'the ON 2 frames before the tornado');
+  approx(on, h.b.dt, h.b.dt + 1e-6, 'the ON 1 frame after the cast');
+  checkInvariants(h.b);
+});
+
 test('歌蕾蒂娅 S3: the closing 捕网 lands where the target stood at the cast (RangedAttackWithDoubleConfirm m_cachedPosition), not on the tornado', () => {
   const id = 'chess_char_4_12_a';
   const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false });

@@ -111,7 +111,7 @@ export const KIT_HIT_BANKS = Object.freeze({
   'svash2:s3hit': 'battle.ON_PROJECTILE_HIT.projectile_chr_svash2_s3_bird_self',
   // 2026-10-29: 薄绿 S2's end — her skill ability's ON_ABILITY_ATTACK_FINISH as the end clip starts (audio.js on the 'skill' off)
   'mint:s2end': 'battle.ON_ABILITY_ATTACK_FINISH.skchr_mint_2',
-  // 2026-10-29: 歌蕾蒂娅 S3's tornado as it forms (its Chant, the sequence's 2nd child — kit fx 'tornado')
+  // 2026-10-29: 歌蕾蒂娅 S3's Chant (the sequence's 2nd child) as it spells, one frame after the cast — kit fx 'kitHit'
   'glady:s3': 'battle.ON_ABILITY_ON.skchr_glady_3.2',
   // 뮤엘시스's 流形 (token_10030_mlyss_wtrman): the copy turning melee / ranged (mlyss_wtrman_s_begin's audio buffs), S3's
   // pull pulse of a melee copy (mlyss_s_3[token_melee_holder] audio buff, ON_BUFF_TRIGGER every pulse)

@@ -221,7 +221,7 @@ import { createRouteCursors, createBattleCursors } from './fxroute.js'; // the b
  * @typedef {{ [key: string]: unknown }} FxExtra a b.ev fx's extra record (`e[4]`)
  * @typedef {[kind: 'fx', fx: unknown, x: unknown, y: unknown, extra: FxExtra, ...rest: unknown[]]} FxEv
  * @typedef {[kind: 'spawn' | 'deploy' | 'swing' | 'atk' | 'dmg' | 'heal' | 'blk' | 'skill' | 'leak' | 'status' | 'layer'
- *   | 'bounty', a: unknown, b: unknown, c: unknown, d: unknown, ...rest: unknown[]]} UnitEv
+ *   | 'bounty' | 'endScale', a: unknown, b: unknown, c: unknown, d: unknown, ...rest: unknown[]]} UnitEv
  * @typedef {[kind: 'die', id: unknown, reason: string | null | undefined, ...rest: unknown[]]} DieEv
  * @typedef {FxEv | UnitEv | DieEv} Ev a b.ev entry as handleEvent's switch reads it: the kinds of its cases (another kind falls to
  *   `default`), each case testing what it reads before using it
@@ -2365,6 +2365,8 @@ export async function createFieldView(host, options = {}) {
         skillEvent(v, e);
         break;
       }
+      // the closing channel's end clip at a later scale (sim skills.js _closeEndClip: the attack time changed during it)
+      case 'endScale': { const v = views.get(e[1]); if (v) /** @type {UnitView} */ (v).setEndScale?.(Number(e[2]) || 1); break; }
       case 'die': {
         const v = views.get(e[1]);
         const used = consumedIds.delete(e[1]);

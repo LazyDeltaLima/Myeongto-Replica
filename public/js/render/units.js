@@ -2143,6 +2143,9 @@ export class UnitView {
 
   onHit() { this.flash = 1; }
 
+  /** The closing channel's end clip at the sim's later scale (the 'endScale' event — SpineActor.setEndScale). @param {number} k */
+  setEndScale(k) { this.actor?.setEndScale?.(k); }
+
   /**
    * The skill turned on / off (`variant`: the cast's clip variant, the sim's 'skill' event 4th field — anims skill `variants`;
    * `endScale`: an off event's 4th field, the closing channel's clip scale — SpineActor.setSkill).

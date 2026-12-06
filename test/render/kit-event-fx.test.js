@@ -798,7 +798,7 @@ test('引星棘刺 S3 (2026-11-19): the area\'s line (Thorn2S3Renderer thorn2_sk
 test('歌蕾蒂娅 S3: glady_s3[effect]\'s glady_skill_03_buff on the target the kit binds (`tgt`), for the skill', { skip: !LOCAL_ROWS && 'the key\'s row is a client-only row' }, () => {
   const plan = kitOfficialPlan('tornado', { id: 1, tgt: 2 }, 'glady', { skill: 2, plays: PLAYS });
   assert.deepEqual(plan.play, [{ n: 'glady_skill_03_buff', on: 'tgt', life: 'skill' }]);
-  assert.match(readFileSync(path.join(KITS, 'ops/op-glady.js'), 'utf8'), /battle\.fx\('tornado', \{ x: T\.x, y: T\.y, id: unit\.id, tgt: t\.alive \? t\.id : null, r: R, duration: left, k: 'glady:s3' \}/);
+  assert.match(readFileSync(path.join(KITS, 'ops/op-glady.js'), 'utf8'), /battle\.fx\('tornado', \{ x: T\.x, y: T\.y, id: unit\.id, tgt: t\.alive \? t\.id : null, r: R, duration: left \}/);
 });
 
 test('纯烬艾雅法拉 S2: the barrier\'s range effect follows what it can still absorb and ends when it is spent', () => {
