@@ -1414,6 +1414,47 @@ test('引星棘刺 S2: with no enemy in range the unit is thrown at the farthest
   clean(h);
 });
 
+// docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」 늘지 않는 범위 상자 불릿: S2's group casts Token (a ground enemy
+// only, `_targetMotion` 1) when it finds one, else Mark (the tile); Token re-selects around a fallen target as it strikes
+test('引星棘刺 S2: a flyer in range is no target — the unit goes to the farthest tile straight ahead (skchr_thorn2_2 Token selector ground only)', () => {
+  const h = makeBattle({
+    defs: { enemies: { enemy_fly: dummy('enemy_fly', { motion: 'FLY' }) } },
+    units: [{ chessId: 'chess_char_5_15_a', row: 10, col: 3 }], enemies: [{ key: 'enemy_fly', pos: [10, 4] }], autoFinish: false, timeLimit: 30,
+  });
+  const u = h.unit('chess_char_5_15_a');
+  h.step();
+  assert.ok(h.b.enemies[0].isFlying, 'the test enemy flies');
+  u.skill.gainSp(1000);
+  assert.ok(u.skill.activate('test'));
+  h.strike(u);
+  const z = u.mem.zones[0];
+  assert.ok(z, 'a unit was thrown');
+  assert.deepEqual([z.y, z.x], [10, 5], 'to the tile, not at the flyer on 10,4');
+  clean(h);
+});
+
+test('引星棘刺 S2: a ground target fallen before the strike — another ground enemy around it, else the tile it fell on', () => {
+  for (const second of [false, true]) {
+    const enemies = [{ key: 'enemy_dummy', pos: [10, 4] }];
+    if (second) enemies.push({ key: 'enemy_dummy', pos: [9, 6] });   // out of her range, inside her range moved onto 10,4
+    const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: 'chess_char_5_15_a', row: 10, col: 3 }], enemies, autoFinish: false, timeLimit: 30 });
+    const u = h.unit('chess_char_5_15_a');
+    h.step();
+    const [e0, e1] = h.b.enemies;
+    assert.ok(!h.b.ownRangeKeys(u).has(9 * COLS + 6), 'the second enemy is out of her own range');
+    u.skill.gainSp(1000);
+    assert.ok(u.skill.activate('test'));
+    assert.ok(u.skill.castPick?.enemy === e0, 'Token took the ground enemy in range');
+    h.b.dealDamage(null, e0, { type: 'true', amount: 1e8 });
+    assert.ok(!e0.alive);
+    h.strike(u);
+    const z = u.mem.zones[0];
+    assert.ok(z, 'a unit was thrown');
+    assert.deepEqual([z.y, z.x], second ? [e1.y, e1.x] : [10, 4], second ? 'at the ground enemy around the fallen one' : 'on the fallen target\'s tile');
+    clean(h);
+  }
+});
+
 test('隐德来希 S3: candles have their own record (neutral, no attack, original weight) and ignore other sources entirely', () => {
   const h = makeBattle({
     defs: { enemies: { e_a: dummy('e_a', { hp: 1e6, mass: 3 }) } },

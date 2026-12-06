@@ -3,7 +3,7 @@
 
 import { COLS, ALLY_COLLIDER_RADIUS } from '../../../constants.js';
 import { hitRect, colliderRadius } from '../../../body.js';
-import { sortEnemyTargets, professionTakes, PROF_OPERATORS_TOKENS } from '../../../targeting.js';
+import { sortEnemyTargets, professionTakes, PROF_OPERATORS_TOKENS, absoluteRangeKeys } from '../../../targeting.js';
 import { toLocal } from '../../../dir.js';
 import {
   AURA_IV, AURA_DUR, RING1, num, on, talent, talentRec, traitBb, skillGrid, maxCharges, mods, isOp, selectedId, lazySkills,
@@ -144,9 +144,12 @@ function seaTargets(battle, z) {
 }
 
 /**
- * The farthest tile straight ahead of her inside range `keys` (PRTS 解构涌潮 备注: no enemy in range → thrown there — S2's
- * tile selector, whose AutoLoadBoxRange is not `_extendable`: her own range, battle.ownRangeKeys;
- * `AssignFarthestForwardTileInAnchorRangeToBB` of the ALC-Y special unit: her current range), or null.
+ * The tile of range `keys` closest to straight ahead of her, the farthest first — the farthest tile straight ahead whenever
+ * the range has one (PRTS 解构涌潮 备注: no enemy in range → thrown there). S2's Mark `TileSelector` is `_filterType` 29
+ * DIST_DES_FRONT_FIRST (공식 클라에서 확인: `TileSelector._DoFilter` sorts the tiles of its range stably by the angle between
+ * her facing and the tile, then the farther first, and keeps `_maxNum` 1; its `_options` let every tile through). Her own
+ * tile is left out [ASSUMED: the angle of a zero vector is not read; her ranges always reach ahead of her].
+ * Users: S2's tile (her own range, battle.ownRangeKeys) and the ALC-Y special unit's (`AssignFarthestForwardTileInAnchorRangeToBB`).
  * @param {Battle} battle @param {Unit} unit @param {Iterable<number>} keys @returns {{ x: number, y: number } | null}
  */
 function farthestForward(battle, unit, keys) {
@@ -155,8 +158,11 @@ function farthestForward(battle, unit, keys) {
     const r = Math.floor(k / COLS), c = k % COLS;
     if (!battle.grid.inRect(r, c)) continue;
     const [lat, d] = toLocal(r - unit.tileR, c - unit.tileC, unit.dir);
-    if (lat !== 0) continue;
-    if (d > 0 && (!best || d > best.d)) best = { d, x: c, y: r };
+    const len = hypot(lat, d);
+    if (len === 0) continue;
+    // a smaller angle = a larger cosine d / len (MathUtil.LT / GT: 1e-5 apart); a tie goes to the farther, then the first
+    const cos = d / len;
+    if (!best || cos > best.cos + 1e-5 || (cos > best.cos - 1e-5 && len > best.len + 1e-5)) best = { cos, len, x: c, y: r };
   }
   return best ? { x: best.x, y: best.y } : null;
 }
@@ -349,21 +355,41 @@ export default {
         }),
         skchr_thorn2_2: () => ({
           kind: maxCharges(chess, def) > 1 ? 'charges' : 'instant',
-          // Mark picks its enemy as the cast starts (`_selectTargetTiming` 0); without one Token looks for a tile as it strikes (1).
-          // Both selectors' AutoLoadBoxRange has `_extendable` off and the skill no range id: her own range without any
-          // 攻击距离 extend (공식 클라에서 확인; battle.ownRangeKeys, also farthestForward)
+          // The skill's `AbilitySelectableGroup` (공식 클라에서 확인: `_DoCastInternal` tries its configs in order and casts the
+          // first whose ability is ready and whose trigger finds a target) holds [0] `Token`, a RangedAttack whose trigger and
+          // selector are an `AdvancedSelector` of `_targetMotion` 1 — a ground enemy only —, and [1] `Mark`, a
+          // ProjectileToTileAbility behind a self trigger (always found) whose `TileSelector` picks its tile as the cast starts
+          // (farthestForward). So a ground enemy in range at the cast's start is the target; with none — no enemy, or flying
+          // ones only — the unit goes to the tile, even if a ground enemy steps in before the strike. Both selectors'
+          // AutoLoadBoxRange has `_extendable` off and the skill no range id: her own range without any 攻击距离 extend
+          // (battle.ownRangeKeys)
           onStart({ battle, unit, skill }) {
-            const list = battle.enemiesInKeys([...battle.ownRangeKeys(unit)], unit, unit.profile);
+            const keys = battle.ownRangeKeys(unit);
+            const list = battle.enemiesInKeys([...keys], unit, unit.profile).filter((e) => !e.isFlying);
             sortEnemyTargets(battle, unit, list, null);
-            skill.castPick = list.find((e) => !e.isFlying) ?? list[0] ?? null;
+            const enemy = list[0] ?? null;
+            skill.castPick = { enemy, tile: enemy ? null : farthestForward(battle, unit, keys) };
           },
           onStrike({ battle, unit, skill }) {
-            let t = skill.castPick?.alive ? skill.castPick : null;
-            if (!t) {
-              // PRTS 备注: no enemy in range → thrown at the farthest tile straight ahead inside her range
-              t = farthestForward(battle, unit, battle.ownRangeKeys(unit));
-              if (!t) return;
+            /** @type {{ x: number, y: number } | null} */
+            let t = skill.castPick?.tile ?? null;
+            /** @type {Unit | null} */
+            const pick = skill.castPick?.enemy ?? null;
+            if (pick) {
+              t = pick.alive ? pick : null;
+              if (!t) {
+                // Token selects again as it strikes (`_selectTargetTiming` 1 BEFORE_SPELL_START, `_selectTargetSource` 2
+                // INPUT_TARGET): its range box moved onto the fallen target (`PhysicsRange.DoFindTargets_DISPOSE` sets the box
+                // at the given position) — a ground enemy there takes it; with none the unit goes to the tile under the
+                // target's last position (`RangedAttack.DoCastOnTargets`: `_emitToInputRootTileWhenTargetIsInvalid`, the input
+                // position updated as it strikes — `UpdateTargets(true)`). 공식 클라에서 확인; the box placed on its tile
+                const r = Math.round(pick.y), c = Math.round(pick.x);
+                const near = battle.enemiesInKeys(absoluteRangeKeys(unit.rangeGrid || [[0, 0]], r, c, unit.dir, 0), unit, unit.profile).filter((e) => !e.isFlying);
+                sortEnemyTargets(battle, unit, near, null);
+                t = near[0] ?? { x: c, y: r };
+              }
             }
+            if (!t) return;
             const extra = extend(battle, unit);
             // it drifts away from her deployment tile ("移动方向始终为远离棘刺部署位置中心的方向")
             const dx = t.x - unit.x, dy = t.y - unit.y, len = hypot(dx, dy) || 1;
@@ -418,7 +444,11 @@ export default {
             unit.mem.thorn2Extra = null;
             flight?.cancel();
             flight = null;
-            const target = special ? farthestForward(battle, unit, unit.rangeKeys || []) : null;
+            // `AssignFarthestForwardTileInAnchorRangeToBB` (`_useOwnerAsAnchor`): the same pick as S2's tile, in her own range
+            // without any 攻击距离 extend [추정·CN: the node's body exists only in the CN client's protected code and its fields
+            // name no range — the client's EN nodes that read a unit's attack range (`CreateBuffInRange` `_useAttackRange`)
+            // take the ability's range id with no extend, and at her birth no skill runs: her own range, battle.ownRangeKeys]
+            const target = special ? farthestForward(battle, unit, battle.ownRangeKeys(unit)) : null;
             // the special unit thrown to its tile (projectile_chr_thorn2_e003_s1 / _s2 / _s3 by her skill, drawn by
             // render/fx/kitofficial.js 'thorn2Extra': its reach effect `reach` s later)
             if (target) battle.fx('thorn2Extra', { x: target.x, y: target.y, id: unit.id, reach: EXTRA_REACH });
