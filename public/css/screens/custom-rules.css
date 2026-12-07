@@ -272,3 +272,6 @@
   .crs__list { gap: 3px; }
   .crs__i { font-size: 9px; padding: 1px 4px; border-left-width: 2px; }
 }
+
+/* the effect picker's sort direction on the chosen filter (maintainer decision 2026-12-07) */
+.crx-sorticon { margin-left: 4px; vertical-align: -0.125em; fill: currentColor; }

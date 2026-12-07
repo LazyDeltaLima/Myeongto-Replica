@@ -143,7 +143,7 @@ function Switch({ on, onChange, disabled, testid }) {
     disabled=${disabled} data-testid=${testid} onClick=${() => onChange(!on)}></button>`;
 }
 
-/** `onRepeat` runs when the chosen option is pressed again. @param {{ options: { v: string, label: string }[], value: string, onChange: (v: string) => void, onRepeat?: (v: string) => void, disabled?: boolean }} p */
+/** `onRepeat` runs when the chosen option is pressed again. @param {{ options: { v: string, label: unknown }[], value: string, onChange: (v: string) => void, onRepeat?: (v: string) => void, disabled?: boolean }} p */
 function Seg({ options, value, onChange, onRepeat, disabled }) {
   return html`<span class="crx-seg" role="radiogroup">${options.map((o) => html`<button key=${o.v} type="button" role="radio"
     aria-checked=${o.v === value ? 'true' : 'false'} class=${o.v === value ? 'is-on' : ''} disabled=${disabled}
@@ -689,7 +689,7 @@ function EffectPicker({ r, cur, infos, official, hasOfficial, prev, modes, onPic
   const famOpts = [{ v: 'all', label: `${t('全部')} ${infos.length}` }, ...FX_FAMILIES.map((x) => x.id).filter((id) => infos.some((f) => f.fam === id))
     .map((id) => ({ v: id, label: `${famHead(id)} ${infos.filter((f) => f.fam === id).length}` }))];
   const kindOpts = [{ v: 'all', label: t('全部') }, { v: 'atk', label: t('攻击力') }, { v: 'hp', label: t('生命值') }, { v: 'down', label: t('削弱') }, { v: 'aspd', label: t('攻击速度') }]
-    .map((o) => (o.v === kind ? { ...o, label: `${o.label} ${asc ? '▲' : '▼'}` } : o));
+    .map((o) => (o.v === kind ? { ...o, label: html`${o.label}<${Icon} name=${asc ? 'chevronUp' : 'chevronDown'} class="crx-sorticon" />` } : o));
   const a = fxSorted(infos.filter((f) => used.has(f.id) && pass(f)), kind, asc), b = fxSorted(infos.filter((f) => !used.has(f.id) && pass(f)), kind, asc);
   return html`<${Modal} open=${true} title=${t('第 {n} 回合的敌方强化效果', { n: r })} micro="ENEMY EFFECT" onClose=${onClose} class=${cx('crx-fxpick', !big && 'crx-fxpick--sm')}
       actions=${html`<span class="crx-foot__sp"></span><${Button} variant="secondary" onClick=${onClose}>${t('取消')}<//>`}>
