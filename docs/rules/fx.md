@@ -2910,7 +2910,18 @@
   뼈 월드 크기), 아니면 (1, 1), `followSkeletonFlip`이면 y에 스켈레톤 뒤집기 부호. 운영자 지점 310개·적 234개가 뼈 크기를 따르고, 뒤집기를 안 따르는 지점은
   6개(아코르트·이네스·르무엔 — 크기 따르는 이펙트에 안 쓰임).
 - 끝 시간(`ParticleEffect._maxLifetime`): `OnEnable`이 시작하는 `_CheckIfAlive`가 `_maxLifetime` ≥ 0이면 그 초를 **실시간**(`WaitForSecondsRealtime`)으로 기다린 뒤
-  `FinishMe(false)` — 첫 입자계를 멈추고 `_delayToFinish` 뒤 회수(서서히 끝). 아니면 0.5 s마다 입자가 다 죽었으면 바로 끝(우리 `done`과 같음).
+  `FinishMe(false)` — 첫 입자계를 멈추고 `_delayToFinish` 뒤 회수(서서히 끝). 아니면 0.5 s마다 입자가 다 죽었으면 바로 끝(우리 `done`과 거의 같음 — 공식은
+  첫 입자계(`Awake`의 `GetComponentInChildren<ParticleSystem>`)와 그 자식의 `IsAlive(true)`만 보고 클립·꼬리·다른 가지의 입자계는 안 본다; 우리 `FxInstance.done`은
+  모든 입자계·클립·꼬리를 기다린다 — 남은 일, 관리자 노트).
+- 제 길이(2026-12-07, 위 `_CheckIfAlive`): 시간 상한이 없다 — `_maxLifetime`이 없는 이펙트는 입자가 다 죽을 때까지 몇 초든 남는다. 우리 추출 `duration`(`fx_extract.py
+  effect_duration`: 입자계마다 시작 지연 + 길이(반복이면 2초) + 가장 긴 수명, 상태 기계 아닌 클립 길이 중 가장 긴 것)은 렌더가 한 번 트는 이펙트를 거기 + 0.5초에
+  거두는 끝(`fxgame.js` `until`)인데, 첫 추출부터 모든 이펙트를 10초로 잘라 스스로 끝나는 이펙트 24개(스킨 포함)가 일찍 사라졌다 — 래트킹 [모래 지옥] 모래 폭풍
+  `mousek_skill_02_range`(입자 16초·클립 18.1초 → 10.5초), 아로마 S2 범위 35초, 켈시 에스페란타 S3 머리 표식 20초, 포덴코 S2 맞음 20초, 그라벨 S1·S2 버프, 유키 마코토 맞음 다섯,
+  적 '제국의 갑옷' 표식 `enemy_vtsk_skill_01_marker_01` 등. 이제 반복 입자계가 없는 이펙트는 제 길이 그대로. 반복 입자계가 있는 이펙트는 공식에서 스스로 끝나지 않으므로(그 버프·투사체·스킬이 끝냄)
+  그 길이는 끝을 안 보내는 바인딩을 위한 우리 멈춤일 뿐이라 10초 상한을 둔다(`LOOP_FALLBACK_CAP`). 추출물은 다시 뽑지 않고 저장된 JSON에서 같은 함수로
+  `duration`만 다시 셈(9,828개 중 나머지는 같은 값 — 식이 저장값을 그대로 냄). 확인: 추출 JSON 골든 EN 36·CN 12 그대로 + `mousek/mousek_skill_02_range` 더함(18.1333),
+  이펙트 이벤트 골든 그대로. [화면 미확인]
+  재발 방지: `test/render/mousek-sandstorm-fx.test.js` 「extracted effects that end by themselves keep their whole length」(반복 없는 이펙트 전수).
 - 멈춤 갈래: `PauseEffectWithAnimation`·`PauseEffectIfSpineEvent`·`SwitchableBackEffect`도 `_useBehaviourPause`면 자기 몫, 아니면 함께 쓰는 깃발 — 함께 쓰는
   깃발은 마지막에 쓴 행동이 이긴다(`PauseEffectIf`가 매 프레임 쓰면 그것이 덮음). `Effect.get_isPaused` = 깃발 ∨ 남이 건 멈춤 ∨ 행동별 멈춤.
 - 예전: 크기를 안 따라 플레임테일 버프·혼 S1–S3·머드락·스펙터 디 언체인드·글래디아 S1·버블·적 머드락 이펙트가 지점 뼈가 커지고 작아져도 그대로였고,

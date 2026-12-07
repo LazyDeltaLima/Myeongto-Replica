@@ -9,7 +9,7 @@
 // at the end).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
@@ -120,4 +120,29 @@ test('the extracted binding: 沙狱\'s cast-target effect and its projectile\'s 
   assert.deepEqual(s?.proj?.hit, SANDSTORM.proj.hit);
   assert.ok(!s?.proj?.reached && !s?.proj?.start && !s?.proj?.targetStart, 'projectile_mousek_s2 has no effect of its own while it lasts');
   for (const n of NAMES) assert.ok(m.$fx[n], `${n} extracted`);
+});
+
+// (2026-12-07, docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」) the client ends an effect without `_maxLifetime` when its
+// particles are gone (ParticleEffect._CheckIfAlive), and the player keeps a one-shot to its prefab's `duration` + 0.5 s
+// (fxgame.js `until`): the extraction once capped every `duration` at 10 s, and 沙狱's 16 s sandstorm stopped at 10.5 s.
+// Every extracted effect with no looping system (tools/local-extract/fx_extract.py effect_duration) keeps its whole length.
+const FX = new URL('../../public/assets/local/fx/', import.meta.url);
+test('extracted effects that end by themselves keep their whole length (no 10 s cap): 沙狱\'s sandstorm lasts its 15 s', { skip: !existsSync(new URL('index.json', FX)) && 'no extracted effects' }, () => {
+  let checked = 0, range = null;
+  const short = [];
+  for (const bundle of readdirSync(FX, { withFileTypes: true }).filter((e) => e.isDirectory() && !['tex', 'mesh', 'skin'].includes(e.name)).map((e) => e.name)) {
+    for (const name of readdirSync(new URL(`${bundle}/`, FX)).filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5))) {
+      const d = JSON.parse(readFileSync(new URL(`${bundle}/${name}.json`, FX), 'utf8'));
+      if (d?.version !== 1 || !Array.isArray(d.nodes)) continue;
+      const systems = (d.nodes || []).map((n) => n.ps).filter(Boolean);
+      if (systems.some((p) => p.loop)) continue;   // never ends by itself in the client: the player's fallback stop
+      const ends = [...systems.map((p) => (p.delay?.s || 0) + p.dur), ...(d.clips || []).filter((c) => !('sm' in c)).map((c) => c.len)];
+      if (name === RANGE) range = d.duration;
+      checked++;
+      if (ends.some((t) => t > d.duration + 1e-3)) short.push(`${bundle}/${name} ${d.duration}`);
+    }
+  }
+  assert.ok(checked > 1000 && range != null, `the sweep ran (${checked} effects, ${RANGE} among them)`);
+  assert.deepEqual(short, [], 'an effect ending by itself has a `duration` shorter than its systems or clips: fx_extract.py effect_duration caps it again (docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」)');
+  assert.ok(range >= 15, `${RANGE} lasts the sandstorm's 15 s (its duration ${range})`);
 });

@@ -974,6 +974,35 @@ def collide_planes(nodes, tfs):
             n['ps']['mods'].pop('collide')
 
 
+def effect_duration(nodes, clips, sms=()):
+    """An extracted effect's `duration` (s): the longest of its systems (start delay + duration, a looping one 2 s, + the
+    longest particle lifetime) and of its clips (a state machine's only through its default state). The player keeps a
+    one-shot no longer than this + 0.5 s (fxgame.js `until`); its own end (FxInstance.done) usually comes first.
+    (2026-12-07, official client `ParticleEffect._CheckIfAlive`, docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」) without `_maxLifetime`
+    the client ends an effect when its particles are gone, however long that takes: an effect that ends by itself (no
+    looping system) keeps its whole length — the cap of 10 s every effect had since the first extraction cut 鼠王's 沙狱
+    sandstorm mousek_skill_02_range (16 s particles, an 18.1 s clip) at 10.5 s. One with a looping system never ends by
+    itself in the client (something finishes it: its buff, projectile, skill); its length here is only the player's stop for
+    a binding that sends no end, and keeps that cap (LOOP_FALLBACK_CAP)."""
+    dur, loops = 0, False
+    for n in nodes:
+        ps = n.get('ps')
+        if ps:
+            life = ps['life'] or {}
+            lmax = max(life.get('s', 0), life.get('n', 0)) if life.get('m') in (0, 3) else max([k[1] for k in life.get('c', [[0, 1]])] or [1]) * life.get('s', 1)
+            dly = (ps['delay'] or {}).get('s', 0)
+            dur = max(dur, dly + (ps['dur'] if not ps['loop'] else 2) + lmax)
+            loops = loops or bool(ps['loop'])
+    first = {sm['states'][sm['def']]['clip'] for sm in sms}
+    for i, c in enumerate(clips):
+        if 'sm' not in c or i in first:   # a state machine's other states play only when something switches to them
+            dur = max(dur, c['len'])
+    return r4(min(dur, LOOP_FALLBACK_CAP) if loops else dur)
+
+
+LOOP_FALLBACK_CAP = 10   # s: effect_duration of an effect with a looping system (not the client's: it never ends one itself)
+
+
 # ---------------------------------------------------------------- extraction
 
 class Extractor:
@@ -1423,19 +1452,7 @@ class Extractor:
             clips.extend(self.animator_clips(anim, aidx, nodes, paths, mats, len(clips), sms))
         clip_modules(nodes, clips)
         self.no_material(no_mat, nodes, clips)
-        dur = 0
-        for n in nodes:
-            ps = n.get('ps')
-            if ps:
-                life = ps['life'] or {}
-                lmax = max(life.get('s', 0), life.get('n', 0)) if life.get('m') in (0, 3) else max([k[1] for k in life.get('c', [[0, 1]])] or [1]) * life.get('s', 1)
-                dly = (ps['delay'] or {}).get('s', 0)
-                dur = max(dur, dly + (ps['dur'] if not ps['loop'] else 2) + lmax)
-        first = {sm['states'][sm['def']]['clip'] for sm in sms}
-        for i, c in enumerate(clips):
-            if 'sm' not in c or i in first:   # a state machine's other states play only when something switches to them
-                dur = max(dur, c['len'])
-        out_def = {'version': 1, 'name': nodes[0]['name'], 'duration': r4(min(dur, 10)), 'nodes': nodes, 'materials': mats, 'clips': clips}
+        out_def = {'version': 1, 'name': nodes[0]['name'], 'duration': effect_duration(nodes, clips, sms), 'nodes': nodes, 'materials': mats, 'clips': clips}
         if sms:
             out_def['sms'] = sms
             for key, v in self.anim_scripts(root, nodes, sms).items():
@@ -2726,7 +2743,7 @@ class Extractor:
                 continue
             d['clips'] = clips
             if new:
-                d['duration'] = r4(min(max(d.get('duration') or 0, *(c['len'] for c in new)), 10))
+                d['duration'] = effect_duration(nodes, clips, d.get('sms') or [])
             f.write_text(json.dumps(d, separators=(',', ':'), ensure_ascii=False))
             changed += 1
         print(f'[fx] {bundle}: {found} prefab(s) with a legacy clip, {changed} file(s) changed')
