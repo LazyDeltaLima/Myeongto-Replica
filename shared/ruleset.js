@@ -821,7 +821,6 @@ export function customSpRound(schedule, modes, modeId, enemies, plan, r) {
   if (!kind) return null;
   const pr = plan.rounds[r - 1];
   const bId = customBaseModeId(modeId, modes, enemies?.base);
-  const own = bId ?? modeId;
   /** @type {Array<[string, unknown]>} */
   let families;
   if (kind !== 'random') families = [[kind, 1]];
@@ -830,25 +829,38 @@ export function customSpRound(schedule, modes, modeId, enemies, plan, r) {
     families = !w && d.sp === 'random' ? schedFamilies(schedRounds(schedule, bId)[pr.src])
       : CUSTOM_SP_FAMILIES.map((f) => /** @type {[string, unknown]} */ ([f, (w ?? d.w)[/** @type {keyof SpWeights} */ (f)]])).filter(([, n]) => Number(n) > 0);
   }
-  const type = isObj(modes) && isObj(modes[modeId]) ? modes[modeId].type : undefined;
-  const others = isObj(modes) ? Object.keys(modes).filter((id) => id !== own && isObj(modes[id]) && modes[id].type === type) : [];
   /** @type {Record<string, { mode: string, round: number } | null>} */
   const cards = {};
-  for (const [f] of families) {
-    if (Object.hasOwn(cards, f)) continue;
-    const has = (/** @type {SpEntry} */ e) => liveFamilies(e).some(([x]) => x === f);
-    const mine = nearestRound(schedRounds(schedule, own), pr.src, has);
-    /** @type {{ mode: string, round: number, dist: number } | null} */
-    let hit = mine ? { mode: own, round: mine.round, dist: mine.dist } : null;
-    if (!hit) {
-      for (const id of others) {
-        const h = nearestRound(schedRounds(schedule, id), pr.src, has);
-        if (h && (!hit || h.dist < hit.dist)) hit = { mode: id, round: h.round, dist: h.dist };
-      }
-    }
-    cards[f] = hit ? { mode: hit.mode, round: hit.round } : null;
-  }
+  for (const [f] of families) if (!Object.hasOwn(cards, f)) cards[f] = customSpCards(schedule, modes, modeId, enemies?.base, plan, r, f);
   return { kind, families, cards };
+}
+
+/**
+ * The official round whose cards a 机变 of `family` builds at plan round `r` of a custom match (customSpRound `cards`):
+ * the nearest round of the base mode's schedule (the room's under 'none') where the family comes officially, else the
+ * nearest one in another mode of the room's type, else null. The custom dialog reads it too, to say what a 道具补给 /
+ * 机密商店 card of the round holds.
+ * @param {unknown} schedule choices.json schedule @param {unknown} modes config.json modes @param {string} modeId
+ * @param {unknown} base enemies.base @param {ReturnType<typeof customRoundPlan>} plan @param {number} r @param {string} family
+ * @returns {{ mode: string, round: number } | null}
+ */
+export function customSpCards(schedule, modes, modeId, base, plan, r, family) {
+  const pr = plan?.rounds?.[r - 1];
+  if (!pr) return null;
+  const own = customBaseModeId(modeId, modes, base) ?? modeId;
+  const type = isObj(modes) && isObj(modes[modeId]) ? modes[modeId].type : undefined;
+  const others = isObj(modes) ? Object.keys(modes).filter((id) => id !== own && isObj(modes[id]) && modes[id].type === type) : [];
+  const has = (/** @type {SpEntry} */ e) => liveFamilies(e).some(([x]) => x === family);
+  const mine = nearestRound(schedRounds(schedule, own), pr.src, has);
+  /** @type {{ mode: string, round: number, dist: number } | null} */
+  let hit = mine ? { mode: own, round: mine.round, dist: mine.dist } : null;
+  if (!hit) {
+    for (const id of others) {
+      const h = nearestRound(schedRounds(schedule, id), pr.src, has);
+      if (h && (!hit || h.dist < hit.dist)) hit = { mode: id, round: h.round, dist: h.dist };
+    }
+  }
+  return hit ? { mode: hit.mode, round: hit.round } : null;
 }
 
 /** The multiplier of each prep length setting (`fixed` takes flow.prepSec instead). */

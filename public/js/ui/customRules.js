@@ -15,7 +15,7 @@
 //   openCustomRules({ rules, readonly, roomMode, difficulty, grade, size, onApply })   CustomRulesDialog (mounted by the lobby and the room)
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, Icon, Button, Modal, confirmDialog, Roman } from './components.js';
+import { html, Icon, Button, Modal, confirmDialog, Roman, roman } from './components.js';
 import { Img } from './gameComponents.js';
 import { bondIconUrl, enemyIconUrl, factionIconUrl, lentTypeIconUrl } from './assetUrls.js';
 import { createStore, useStore, loadPref, savePref } from '../store.js';
@@ -29,7 +29,7 @@ import {
 import {
   sanitizeCustom, customDiffs, customRoundPlan, customPrepSeconds, customStagePool, customPoolCount, CUSTOM_OFFICIAL, CUSTOM_CASUAL,
   CUSTOM_LIMITS, CUSTOM_FIRST_HALF_STAGES, OFFICIAL_TYPE_COUNT, officialBans, customBanLimits, seasonOfficialOptions, customEnemyRows,
-  customPlanMode, customBaseMode, customSpDefault, customSpRound, withCustomRound, enemyEffectStep, enemyEffectBuffs, enemySupplyBuff,
+  customPlanMode, customBaseMode, customSpDefault, customSpRound, customSpCards, withCustomRound, enemyEffectStep, enemyEffectBuffs, enemySupplyBuff,
   ENEMY_FOLD_START, CUSTOM_SP_FAMILIES, CUSTOM_SP_MIN_FAMILIES,
 } from '../../../shared/ruleset.js';
 import { BASE_LABELS, SP_SHORT, weightPct } from './customSummary.js';
@@ -187,7 +187,7 @@ async function fitToSeason(rules, from) {
  *   grade: number | null, size: number, onApply: ((rules: Rules) => void) | null }} p
  */
 function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, size, onApply }) {
-  useData('config', 'bonds', 'bosses', 'stages', 'factions', 'assets', 'local', 'effects', 'choices');
+  useData('config', 'bonds', 'bosses', 'stages', 'factions', 'assets', 'local', 'effects', 'choices', 'items');
   const [own, setWork] = useState(init);
   // read-only: what the room has now (its host may change it while this is open)
   const liveRules = useStore(() => (live ? live() : null));
@@ -520,6 +520,34 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
   const fxName = (list) => (list.length ? list.map((e) => entryText(e, byId).name).join(' + ') : t('无效果'));
   /** @param {unknown[]} list */
   const fxFull = (list) => (list.length ? list.map((e) => { const x = entryText(e, byId); return x.vals ? `${x.name} (${x.vals})` : x.name; }).join(' + ') : t('无效果'));
+  /**
+   * 道具补给 and 机密商店 side by side (maintainer request 2026-12-07: their official texts are the same): the items a card
+   * of round `r` holds, from the official round it is built as (customSpCards) — 道具补给 its `supplyTiers`, 机密商店 the
+   * `shopDraft` slots at the rounds the draft lists, else any tier (server/match/choices.js buildCards). '' when a family
+   * has no official round to read.
+   * @param {number} r
+   */
+  const itemLine = (r) => {
+    const rawCh = data.getRaw('choices');
+    const span = (/** @type {number[]} */ ns) => { const lo = Math.min(...ns), hi = Math.max(...ns); return lo === hi ? roman(lo) : `${roman(lo)}–${roman(hi)}`; };
+    const at = (/** @type {string} */ f) => customSpCards(schedule, modes, modeId, enemies.base, plan, r, f);
+    const sup = at('supply'), shop = at('shop');
+    if (!sup || !shop) return '';
+    const st = schedule?.[sup.mode]?.rounds?.[String(sup.round)]?.supplyTiers;
+    const supply = Array.isArray(st) && st.length === 2 ? t('{a}阶装备', { a: span(st) }) : '';
+    const sd = rawCh?.shopDraft;
+    /** @type {string[][]} the keys of each slot (tiers, `coin`) */
+    const slots = Array.isArray(sd?.slots) && (!Array.isArray(sd.rounds) || sd.rounds.includes(shop.round))
+      ? sd.slots.map((/** @type {Record<string, unknown>} */ x) => Object.keys(x ?? {})) : [];
+    const tiers = (/** @type {string[][]} */ list) => list.flat().map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    const top = tiers(slots.filter((ks) => ks.length === 1)), rest = slots.filter((ks) => ks.length > 1);
+    const coin = rest.some((ks) => ks.includes('coin')) && typeof sd?.coin === 'string' ? data.lookup('items', sd.coin)?.name ?? '' : '';
+    const shopText = !slots.length ? t('{a}阶装备', { a: span([1, 6]) })
+      : top.length && tiers(rest).length ? (coin ? t('以{a}阶为主，其余为{b}阶装备或{coin}', { a: span(top), b: span(tiers(rest)), coin })
+        : t('以{a}阶为主，其余为{b}阶装备', { a: span(top), b: span(tiers(rest)) }))
+      : t('{a}阶装备', { a: span(tiers(slots)) });
+    return supply ? t('道具补给：{supply} · 机密商店：{shop}', { supply, shop: shopText }) : '';
+  };
   /** @param {number} r */
   const placeName = (r) => { const c = cellOf(r); return c?.place === 'boss' ? t('最终攻势') : c?.place === 'hidden' ? t('隐秘核心') : ''; };
 
@@ -555,6 +583,7 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
   const live = wNow ? CUSTOM_SP_FAMILIES.filter((f) => /** @type {Record<string, number>} */ (/** @type {unknown} */ (wNow))[f] > 0) : [];
   const wSrc = !d ? '' : wEdited ? t('修改后的比例') : wBase(d, c.pr.src);
   const kOpts = ['', 'random', ...CUSTOM_SP_FAMILIES].map((v) => ({ v, label: kindName(v) }));
+  const items = k === 'supply' || k === 'shop' || (k === 'random' && wOpen === pick) ? itemLine(pick) : '';
   const weightBlock = d && k === 'random' && wNow ? html`<div class="crx-wline">
       <span class=${cx('crx-wline__t', wEdited && 'is-over')}>${wSrc} · ${wText(wNow)}${wEdited ? html` <i class="crx-dot"></i>` : null}</span>
       <${Button} variant="secondary" size="sm" class="crx-undo" onClick=${() => setWOpen(wOpen === pick ? 0 : pick)} data-testid="custom-weights-toggle">${wOpen === pick ? t('收起') : t('编辑权重')}<//>
@@ -573,9 +602,10 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
           <span class="crx-w__p">${weightPct(W)[f]} %</span>
         </div>`;
       })}</div>
+      ${items ? html`<div class="crx-note crx-wnote" data-testid="custom-item-line">${items}</div>` : null}
       ${live.length <= CUSTOM_SP_MIN_FAMILIES ? html`<div class="crx-note crx-wnote">${t('只剩两种类型，不能再降为 0 — 只剩一种就等于固定为该类型')}</div>` : null}
     </div>` : null}` : null;
-  const kNote = k === 'random' ? t('按下面的比例抽取类型') : k ? String(choices?.families?.[k]?.desc ?? '') : t('这个回合前没有选卡');
+  const kNote = k === 'random' ? t('按下面的比例抽取类型') : items || (k ? String(choices?.families?.[k]?.desc ?? '') : t('这个回合前没有选卡'));
   const curFx = o.fx !== undefined ? o.fx : dfltFx(c.pr);
   const fxNowList = fxNow(pick);
   const panel = html`<div class="crx-rpanel" data-testid="custom-round-panel">
