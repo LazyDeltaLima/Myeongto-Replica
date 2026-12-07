@@ -1163,7 +1163,7 @@
         "enemy_9006_actoxi": [1,0,1,0,4782]
       },
       "hooks": [1,153,6900,894,941,6833,6963,57288,110,141,32,30,29,31593,701,53,126,27,1,120,2,3,4],
-      "events": {"atk":2059,"bounty":5,"deploy":27,"die":114,"dmg":6903,"engage":10,"face":31,"fx":865,"heal":100,"layer":2,"leak":27,"skill":62,"spawn":143,"status":1907,"swing":938},
+      "events": {"atk":2059,"bounty":5,"deploy":27,"die":114,"dmg":6903,"engage":10,"face":31,"fx":865,"heal":100,"layer":2,"leak":27,"skill":62,"spawn":143,"status":1909,"swing":938},
       "fx": {"aoe":6,"bombard":29,"bombardShell":29,"burst":3,"crit":57,"dodge":4,"enemySkill":6,"explode":20,"firewall":1,"garrison":2,"iceSpike":59,"kitHit":221,"lock":29,"lure":3,"phase":3,"rangeMax":2,"revive":1,"snow":177,"stacks":150,"talent":1,"telegraph":7,"tide":3,"wanted":48,"weightless":4},
       "snaps": "2daf906a a02ccaaf 6d3aaa57 4a66778e aaef78a5 8435d535 1ac63a8c 16a9cf29 7348b336 aea181da f47d9da5 ac46db0f 8c5b34d5 4f826488 27f8fd5b 9f10768b 7e065db0 27622223 d9029e5f f823305c 5aaefd14 0c170bef 467fdb13"
     },
@@ -2849,7 +2849,7 @@
         "enemy_2085_skzjxd": [1,0,1,0,94563]
       },
       "hooks": [1,163,6817,1977,1977,4452,4452,4710,101,149,44,42,0,26441,3211,143,119,47,1,106,0,0,4],
-      "events": {"atk":2411,"bounty":4,"castHit":5,"deploy":42,"die":102,"dmg":4448,"engage":21,"face":10,"fx":314,"heal":180,"leak":47,"skill":86,"spawn":146,"status":733,"swing":2060,"tplfx":9},
+      "events": {"atk":2411,"bounty":4,"castHit":5,"deploy":42,"die":102,"dmg":4448,"engage":21,"face":10,"fx":314,"heal":180,"leak":47,"skill":86,"spawn":146,"status":734,"swing":2060,"tplfx":9},
       "fx": {"blink":1,"crit":27,"displace":64,"dodge":4,"enemySkill":1,"explode":5,"kitHit":1,"roadTiles":1,"sp":7,"stacks":168,"substitute":5,"summon":13,"swap":4,"teleport":3,"zone":10},
       "snaps": "9a858624 7bb18718 6d312f46 242d377a 3d2e50da a0d181af 24f54d5e f63f1868 7033cd01 9fa9cd8b ac7fb105 adf048dd d2bcb787 e028c39f 87d9bd08 7067ffef 063bda45 4df1e71f d51da8e3 d80b4b65 bfe52030 9495a22e cb51cfe1"
     },

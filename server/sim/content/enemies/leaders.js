@@ -485,10 +485,14 @@ function kitLeaderMisc(key, ab, e) {
         setForm(b, e2, 'Fly');   // its clips Move_02 / Die_02 (render/units.js FORMS)
         b.addBuff(e2, {
           key: 'ab:takeoff', duration: s.bb.duration ?? 0, flags: { unblockable: true, float: true, noDisplace: true }, mods: { moveMul: 1 + (s.bb['balloon_s[fly].move_speed'] ?? 0) }, visible: true,
-          onExpire: (/** @type {BuffTick} */ { battle }) => { if (e2.alive) { mode(battle, e2, null); setForm(battle, e2, null); battle.addBuff(e2, { key: 'ab:landing', duration: LANDING, flags: { unblockable: true }, mods: BRAKE }); } },
+          // its end is balloon_s[fly]'s ON_BUFF_FINISH, whose CreateEffect lays enemy_balloon_land_01_start_* on it (`buff` / `ev`:
+          // render/fxgame.js ebuffSwitch, enemy-modes.json `buffEvent`)
+          onExpire: (/** @type {BuffTick} */ { battle }) => { if (e2.alive) { mode(battle, e2, null); setForm(battle, e2, null, 'phase', { buff: 'balloon_s[fly]', ev: 1 }); battle.addBuff(e2, { key: 'ab:landing', duration: LANDING, flags: { unblockable: true }, mods: BRAKE }); } },
         });
         b.addBuff(e2, { key: 'ab:takeoffBrake', duration: BRAKE_UP, mods: BRAKE });
-        b.fx('telegraph', { x: e2.x, y: e2.y, r: 0.5, kind: 'takeoff', id: e2.id });
+        // the moment of balloon_s[trigger]'s tick (ON_BUFF_TRIGGER) that creates balloon_s[fly]: its CreateEffect
+        // enemy_balloon_take_off_01_start_* on it (`buff` / `ev`, as the landing above)
+        b.fx('telegraph', { x: e2.x, y: e2.y, r: 0.5, kind: 'takeoff', id: e2.id, buff: 'balloon_s[trigger]', ev: 2 });
       }, { atStrike: true, cond: (b, e2) => !!e2.blockedBy })];
     }
     case 'enemy_2005_axetro':

@@ -879,6 +879,14 @@ def template_info(key, BT, FX, proj_keys, depth=0, seen=None, GB=None):
                     lst += [n for n in names if n not in lst]
             for k, v in o.items():
                 if isinstance(v, str) and v:
+                    # (2026-12-07) a buff spec's (BuffData: a CreateBuff node's `_buff`) `overrideKey` names its override group,
+                    # never an effect, though it may share an effect's name (神勇的帕拉杜利斯's enemy_mnctur_check_target_advance:
+                    # common_V069_buff); past the start, its `overrideEffectKey` is the created buff's own effect, held with that
+                    # buff (Entity.AddBuffEffect: `derived` / `given`), not one the event creates once (Nodes.CreateEffect).
+                    # Until then a tick read them as its effects: 萨卡兹穿刺手's dlancer_t[trigger] (its speed layer's
+                    # dlancer_buff_01_start), 狂暴凶豕兽's mhboar_t[trigger], 神勇的帕拉杜利斯's enemy_mnctur_check_target
+                    if 'buffKey' in o and (k == 'overrideKey' or (k == 'overrideEffectKey' and ev != '0')):
+                        continue
                     # (2026-11-10) a camera effect (Nodes.CreateCameraEffect / ActiveCameraEffect: 假想敌：鳍's
                     # screen_act3autochess_aceel_weather) — on the camera while the buff lasts, not on its owner: `camera`
                     # from ON_BUFF_START; the other events' nodes only switch it off (ActiveCameraEffect `_active` false)
@@ -1516,6 +1524,23 @@ def render_entry(r, projs):
         out['buffFx'] = buff_fx
     if buff_blocked:
         out['buffBlocked'] = buff_blocked
+    # (2026-12-07) the other events of a buff its buffs' nodes create (template `subEvent`, the end of one with an effect of its
+    # own aside — that is `buffEnd`): what each creates on its owner once, by that buff's key and the event (`buffEvent`
+    # { buff key: { Buff.Event: [effects] } }; the sim names the moment: an fx { id, buff, ev }, render/fxgame.js
+    # ebuffSwitch) — 喷气人's balloon_s[trigger] tick (2) that lifts it, enemy_balloon_take_off_01_start_*, and its
+    # balloon_s[fly] end (1), enemy_balloon_land_01_start_*
+    buff_event = {}
+    for a in r['abilities']:
+        for kk in ('buffs', 'activeBuffs', 'passiveBuffs'):
+            for b in a.get(kk) or []:
+                for sk, evs in ((b.get('template') or {}).get('subEvent') or {}).items():
+                    for ev, lst0 in evs.items():
+                        names = [x for x in lst0 if x not in STATUS_DRAWN]
+                        if names and not (ev == '1' and sk in buff_fx):
+                            lst = buff_event.setdefault(sk, {}).setdefault(ev, [])
+                            lst += [x for x in names if x not in lst]
+    if buff_event:
+        out['buffEvent'] = buff_event
     if switched['24']:
         out['buffEnable'] = switched['24']
     if switched['25']:
@@ -1616,6 +1641,7 @@ def entry_names(e):
     for k in ('buffFx', 'buffEnd', 'buffBlocked', 'buffEnable', 'buffDisable'):
         for lst in (e.get(k) or {}).values():
             out += lst
+    out += [x for evs in (e.get('buffEvent') or {}).values() for lst in evs.values() for x in lst]
     for m in e['modes']:
         out += [m.get('start'), m.get('dead')] + list(m.get('attach', [])) + list(m.get('aura', []))
         for k in ('melee', 'ranged'):

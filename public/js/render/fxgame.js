@@ -179,7 +179,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ modes?: (EMode | null)[], skills?: Record<string, EPart | undefined>, aura?: string[], camera?: string[],
  *   points?: PtsTable, _buffMemo?: Map<string, EnemyBuffs | null>, buffFx?: Record<string, string[] | undefined>,
  *   buffEnd?: Record<string, string[] | undefined>, buffOnce?: string[],
- *   passenger?: string[], ownerEnd?: string[], tileMark?: { ability: string, fx: string[] }, tileBind?: Record<string, string[] | undefined>, born?: string[], start?: string, dead?: string, _animSkill?: Map<string, string>, buffBlocked?: Record<string, string[] | undefined>, buffEnable?: Record<string, string[] | undefined>, buffDisable?: Record<string, string[] | undefined>,
+ *   passenger?: string[], ownerEnd?: string[], tileMark?: { ability: string, fx: string[] }, tileBind?: Record<string, string[] | undefined>, born?: string[], start?: string, dead?: string, _animSkill?: Map<string, string>, buffBlocked?: Record<string, string[] | undefined>, buffEnable?: Record<string, string[] | undefined>, buffDisable?: Record<string, string[] | undefined>, buffEvent?: Record<string, Record<string, string[] | undefined> | undefined>,
  *   auraEnd?: Record<string, string | undefined>, reborn?: { fx: string[], mode?: number | null, to?: number, clear?: number }[],
  *   rebornAbility?: (EPart & { mode?: number | null, to?: number, buffs?: { fx: string, ev: number, once?: unknown }[] })[],
  *   [key: string]: unknown }} ERow an enemy's
@@ -7550,15 +7550,21 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * ON_BUFF_ENABLE / ON_BUFF_DISABLE (Buff.Event 24 / 25) creates on its owner, once (enemy-modes.json `buffEnable` /
    * `buffDisable` by the buff key, enemy_bindings.py): 吉兆飞鳞's parrot_fly — enemy_parrot_land as a stun grounds it,
    * enemy_parrot_takeoff as it floats again. True when it played one (that is the moment's effect: no stand-in puff).
+   * 2026-12-07 (docs/rules/fx.md 「적 이펙트 바인딩」 중첩 버프 템플릿의 사건): an fx { id, buff, ev } (any kind) names the
+   * event `ev` (Buff.Event) of a buff its buffs' nodes create — what that event creates on its owner, once (enemy-modes.json
+   * `buffEvent` { buff key: { event: [effects] } }): 喷气人's balloon_s[trigger] tick (2) as it takes off, its
+   * balloon_s[fly] end (1) as it lands.
    * @param {Views} views
    * @param {FxRec} o
    */
   function ebuffSwitch(o, views) {
     const v = views.get(o.id);
     if (!eOn(v)) return false;
-    const ns = (ebindOf(v)?.[o.on ? 'buffEnable' : 'buffDisable']?.[/** @type {string} */ (o.buff)] || []).filter((n) => efx(n));
-    if (ns.length) eplay(/** @type {View} */ (v), ns);
-    return ns.length > 0;
+    const b = ebindOf(v), key = /** @type {string} */ (o.buff);
+    const ns = (o.ev != null ? b?.buffEvent?.[key]?.[String(o.ev)] : b?.[o.on ? 'buffEnable' : 'buffDisable']?.[key] || []) || [];
+    const play = ns.filter((n) => efx(n));
+    if (play.length) eplay(/** @type {View} */ (v), play);
+    return play.length > 0;
   }
   /**
    * @param {Views} views
@@ -9873,7 +9879,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
             formHeldEnd(e[4], views);   // 2026-11-12: 暴走食人花's digest
             if (formSwitchOnly(e[4], views)) ownFx.add(e);   // 2026-11-12: a known form's switch, no puff
           }
-          if (e[1] === 'phase' && e[4]?.id != null && typeof e[4].buff === 'string' && ebuffSwitch(e[4], views)) ownFx.add(e);   // 2026-12-07: 吉兆飞鳞
+          // 2026-12-07: 吉兆飞鳞's 'phase' { buff, on }; any fx { buff, ev } (喷气人's 'telegraph' takeoff, 'phase' landing)
+          if ((e[1] === 'phase' || e[4]?.ev != null) && e[4]?.id != null && typeof e[4].buff === 'string' && ebuffSwitch(e[4], views)) ownFx.add(e);
           if (acBossFx(e, views)) { ownFx.add(e); return; }   // 2026-11-10: 假想敌：茧 / 鳍 (规程)
           if (SOUL_KINDS.has(/** @type {string} */ (e[1])) && e[4]?.id != null) { if (soulFx(e, views)) ownFx.add(e); return; }   // 2026-11-12: 魂灵法骸 / 魂灵残迹
           // 2026-11-11: an enemy's summon (fx 'summon' { id: its parent, key }) whose summoned enemy has an extracted

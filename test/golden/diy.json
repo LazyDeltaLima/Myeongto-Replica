@@ -1206,7 +1206,7 @@
       ],
       "enemies": {"enemy_1010_demon_2":[36,0,36,10364,83754],"enemy_1071_dftman":[51,2,49,4379,83177],"enemy_1072_dlancer":[60,0,60,22930,149085]},
       "hooks": [1,170,6567,441,441,868,868,0,21,166,27,27,0,11865,44,31,147,145,1,22,0,0,0],
-      "events": {"atk":443,"deploy":23,"die":21,"dmg":746,"engage":10,"face":1,"fx":351,"leak":145,"skill":54,"spawn":159,"status":512,"swing":451},
+      "events": {"atk":443,"deploy":23,"die":21,"dmg":746,"engage":10,"face":1,"fx":351,"leak":145,"skill":54,"spawn":159,"status":608,"swing":451},
       "fx": {"aoe":20,"crit":1,"kitHit":66,"logosLexicon":44,"parry":129,"shield":9,"thorns":82},
       "snaps": "a9228041 7704eed4 1f7d9467 8b8ee75b 4e3d2d34 249d08b7 81cbf27e b3838c88 10b011f8 6b7f8a70 44f0fbce a47dcd52 35e63fda d60fa3cf 8dbc5582 f80f11aa 4419404e 9daa0a0b a0965182 0dd161e4 2acb58dd 5ac17063"
     },

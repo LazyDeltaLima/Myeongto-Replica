@@ -227,9 +227,12 @@ const RUSH_LISTEN = 0.1;
  * (`_finishDerivedBuffIfParentFinish`, as here for both), and its bonus hit MAGICAL: `Rush.enemy_mmstck_t[trigger].*`,
  * `FirstAttack.atk_scale` 550, arts). Its RopeTriggerAbility answers a stage rope no 规程 stage has.
  * @typedef {EnemyAbility & { on: boolean, n: number, tries: number, acc: number }} RushAb
- * @param {AbState} ab @param {{ prefix?: string, scaleKey?: string, type?: string }} [opts] @returns {AbList}
+ * `fxTag`: the client key of its speed layers' buff when they carry an effect (Entity.AddBuffEffect: one per name, held
+ * until the last layer goes) — 穿刺手's dlancer_t[core] → dlancer_buff_01_start from the first layer on (2026-12-07; until
+ * then not drawn: the status was not shown); the 骑士's enemy_mmstck_t[core] has none.
+ * @param {AbState} ab @param {{ prefix?: string, scaleKey?: string, type?: string, fxTag?: string }} [opts] @returns {AbList}
  */
-function kitRush(ab, { prefix = 'rush.dlancer_t[trigger]', scaleKey = 'firstattack.atk_scale', type = 'phys' } = {}) {
+function kitRush(ab, { prefix = 'rush.dlancer_t[trigger]', scaleKey = 'firstattack.atk_scale', type = 'phys', fxTag = '' } = {}) {
   const ms = T(ab, `${prefix}.move_speed`) ?? 0, iv = T(ab, `${prefix}.interval`) ?? 0.5;
   const max = T(ab, `${prefix}.trig_cnt`) ?? 0, scale = T(ab, scaleKey) ?? 0;
   // 晕眩 / 束缚 only (the client's STUNNED / UNMOVABLE flags: not 冻结, 沉睡 or 浮空, which hold flags.stun here too)
@@ -249,7 +252,7 @@ function kitRush(ab, { prefix = 'rush.dlancer_t[trigger]', scaleKey = 'firstatta
       a.acc += dt;
       let grew = false;
       while (a.acc >= iv - 1e-9 && a.tries < max) { a.acc -= iv; a.tries++; a.n++; grew = true; }
-      if (grew) b.addBuff(e, { key: 'ab:rush', mods: { moveMul: 1 + ms * a.n }, persist: true });
+      if (grew) b.addBuff(e, { key: 'ab:rush', mods: { moveMul: 1 + ms * a.n }, persist: true, ...(fxTag ? { visible: true, fxTag } : {}) });
     },
     dealt(c, b, e, a) {
       if (!a.on) return;
@@ -533,7 +536,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
   enemy_1119_vofsd: kitPrisoner(),                                   // 强壮囚犯 · + RES and regen when freed
   enemy_1121_lifbos: kitPrisoner(true),                              // 重犯 · confined DEF up; first liberation frees every prisoner
   enemy_1121_lifbos_2: kitPrisoner(true),                            // 传奇重犯 · same
-  enemy_1072_dlancer: (ab) => kitRush(ab),                          // 萨卡兹穿刺手 · accelerates while walking; first hit after block ×speed
+  enemy_1072_dlancer: (ab) => kitRush(ab, { fxTag: 'buff:dlancer_t[core]' }),                          // 萨卡兹穿刺手 · accelerates while walking; first hit after block ×speed
   enemy_1320_wdrrl_2: kitFirstAoe,                                   // 萨卡兹悖谬暴虐兵长 · block ≥3 only (data); first attack splashes
   enemy_1302_ymtro_2: (ab) => kitBus(ab, { camel: false }),         // “越长尘” · block ≥4 (data); carries up to 4 passengers (no slow)
   enemy_1329_cbshld: kitDefDecay,                                    // 弧光镜卫 · DEF/RES drop with every damage instance

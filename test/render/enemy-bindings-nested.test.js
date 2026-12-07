@@ -60,3 +60,17 @@ test("'제국의 갑옷': the 3×3 tile warning is only a tile effect 0.8 s on, 
     assert.ok(!all.includes('enemy_vtsk_skill_01_range_01'), `${WHY}`);
   }
 });
+
+test('a buff a tick creates is no effect of that tick: its overrideEffectKey is its own held effect, an overrideKey none', () => {
+  // (2026-12-07) 萨卡兹穿刺手's dlancer_t[trigger] tick creates a speed layer dlancer_t[core] (overrideEffectKey
+  // dlancer_buff_01_start, held with the layers: `derived`); 狂暴凶豕兽 the same; 神勇的帕拉杜利斯's enemy_mnctur_check_target
+  // creates enemy_mnctur_check_target_advance, whose overrideKey common_V069_buff only shares an effect's name
+  for (const [eid, tmpl, core, fx] of [['enemy_1072_dlancer', 'dlancer_t_listener[c]', 'dlancer_t[core]', 'dlancer_buff_01_start'],
+    ['enemy_1309_mhboar_2', 'enemy_mhboar_t_listener[e]', 'mhboar_t[core]', 'enemy_mhboar_buff'],
+    ['enemy_10163_mnctur_2', 'enemy_mnctur_direction', 'enemy_mnctur_check_target_advance', 'enemy_mnctur_move_2']]) {
+    for (const t of templates(eid, tmpl)) {
+      assert.deepEqual(t.subEvent, undefined, `${eid} ${tmpl}: no tick effect of its nested buffs — ${WHY}`);
+      assert.deepEqual(t.derived?.[core], [fx], `${eid} ${tmpl}: ${core}'s own effect — ${WHY}`);
+    }
+  }
+});
