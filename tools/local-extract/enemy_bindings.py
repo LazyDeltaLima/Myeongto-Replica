@@ -877,15 +877,33 @@ def template_info(key, BT, FX, proj_keys, depth=0, seen=None, GB=None):
                 if names:
                     lst = out.setdefault('given', {}).setdefault(b['buffKey'], [])
                     lst += [n for n in names if n not in lst]
+            # (2026-12-07) a buff a summon node puts on each enemy it summons (`_buffToEnemy`, unless `_addBuffToEnemy` is
+            # false: SummonEnemiesFollowMyRoute …): its own effect is on each summoned unit, held with that buff — `given`, never
+            # an effect of this buff's event. 蕴核饲育者's dsfull_tr_1[derived][n] ON_OWNER_KILLED hands the sea monster it breeds
+            # dsfull_tr_1[speed_up] (enemy_dsfull_buff_03, for good); 枯朽萃聚使徒's enemy_wdarft[skill] each 枯朽之种
+            # enemy_wdarft[summon_fx] (enemy_wdarft_skill_summon, 1 s). Until then the start's one was read as its owner's
+            # effect and the other events' were dropped
+            bt = o.get('_buffToEnemy')
+            if isinstance(bt, dict) and bt.get('buffKey') and o.get('_addBuffToEnemy', True):
+                sub = template_info(bt.get('templateKey'), BT, FX, proj_keys, depth + 1, set(seen), GB) or {}
+                names = list(dict.fromkeys(n for n in [bt.get('overrideEffectKey')] + list(sub.get('fx') or []) if isinstance(n, str) and n and n.lower() in FX))
+                if names:
+                    lst = out.setdefault('given', {}).setdefault(bt['buffKey'], [])
+                    lst += [n for n in names if n not in lst]
             for k, v in o.items():
+                if k == '_buffToEnemy':
+                    continue
                 if isinstance(v, str) and v:
                     # (2026-12-07) a buff spec's (BuffData: a CreateBuff node's `_buff`) `overrideKey` names its override group,
                     # never an effect, though it may share an effect's name (神勇的帕拉杜利斯's enemy_mnctur_check_target_advance:
                     # common_V069_buff); past the start, its `overrideEffectKey` is the created buff's own effect, held with that
                     # buff (Entity.AddBuffEffect: `derived` / `given`), not one the event creates once (Nodes.CreateEffect).
                     # Until then a tick read them as its effects: 萨卡兹穿刺手's dlancer_t[trigger] (its speed layer's
-                    # dlancer_buff_01_start), 狂暴凶豕兽's mhboar_t[trigger], 神勇的帕拉杜利斯's enemy_mnctur_check_target
-                    if 'buffKey' in o and (k == 'overrideKey' or (k == 'overrideEffectKey' and ev != '0')):
+                    # dlancer_buff_01_start), 狂暴凶豕兽's mhboar_t[trigger], 神勇的帕拉杜利斯's enemy_mnctur_check_target.
+                    # So is one a nested template's start creates (depth > 0): it starts with that nested buff, but is held with
+                    # its own buff, not created once by the event that creates the nested one — 残党乐团's siwtch_mode_enthu tick
+                    # creates buff_enthu, whose start creates depressed_fxx (common_gloomyl_01); until then that read as a tick effect
+                    if 'buffKey' in o and (k == 'overrideKey' or (k == 'overrideEffectKey' and (ev != '0' or depth > 0))):
                         continue
                     # (2026-11-10) a camera effect (Nodes.CreateCameraEffect / ActiveCameraEffect: 假想敌：鳍's
                     # screen_act3autochess_aceel_weather) — on the camera while the buff lasts, not on its owner: `camera`

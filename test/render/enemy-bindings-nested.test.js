@@ -74,3 +74,32 @@ test('a buff a tick creates is no effect of that tick: its overrideEffectKey is 
     }
   }
 });
+
+test('a buff a nested buff\'s start creates is held with it, not an effect of the event that creates the nested one', () => {
+  // (2026-12-07) 残党乐团's enemy_act29side[siwtch_mode_enthu] tick creates buff_enthu / buff_depressed, whose start creates
+  // depressed_fxx / enthu_fxx (overrideEffectKey common_gloomyl_01 / common_radical_01, derived, INFINITY): their own
+  // effects, held with them — the tick itself creates none (and needs env_008_act29side_audio_type_switcher, absent here)
+  for (const eid of ['enemy_1373_ltnhor', 'enemy_1375_ltnclr', 'enemy_1376_ltndru']) {
+    for (const tmpl of ['enemy_act29side[switchmode_buff_creator]', 'enemy_act29side[siwtch_mode_enthu]', 'enemy_act29side[siwtch_mode_depressed]']) {
+      for (const t of B[eid]?.abilities.flatMap((a) => KINDS.flatMap((k) => (a[k] || []).filter((b) => (b.tmpl || b.key) === tmpl && b.template).map((b) => b.template))) || []) {
+        assert.deepEqual([t.onEvent, t.subEvent], [undefined, undefined], `${eid} ${tmpl}: no tick effect — ${WHY}`);
+      }
+    }
+    const all = templates(eid, 'enemy_act29side[switchmode_buff_creator]')[0];
+    assert.deepEqual(all.derived?.['enemy_act29side[depressed_fxx]'], ['common_gloomyl_01'], `${eid}: depressed_fxx's own effect — ${WHY}`);
+  }
+});
+
+test('a buff a summon node hands each enemy it summons is `given`, never its own buff\'s effect', () => {
+  // (2026-12-07) SummonEnemiesFollowMyRoute `_buffToEnemy`: 蕴核饲育者's dsfull_tr_1[derived][n] ON_OWNER_KILLED gives the sea
+  // monster dsfull_tr_1[speed_up] (enemy_dsfull_buff_03); 枯朽萃聚使徒's enemy_wdarft[skill] start each 枯朽之种
+  // enemy_wdarft[summon_fx] (enemy_wdarft_skill_summon)
+  for (const [eid, tmpl, key, fx] of [['enemy_1437_dsfull', 'dsfull_tr_1', 'dsfull_tr_1[speed_up]', 'enemy_dsfull_buff_03'],
+    ['enemy_1437_dsfull_2', 'dsfull_tr_1', 'dsfull_tr_1[speed_up]', 'enemy_dsfull_buff_03'],
+    ['enemy_1321_wdarft', 'enemy_wdarft[skill]', 'enemy_wdarft[summon_fx]', 'enemy_wdarft_skill_summon']]) {
+    for (const t of templates(eid, tmpl)) {
+      assert.deepEqual(t.given?.[key], [fx], `${eid} ${tmpl}: ${key} on each unit summoned — ${WHY}`);
+      assert.ok(!ownEvents(t).includes(fx), `${eid} ${tmpl}: not its own effect — ${WHY}`);
+    }
+  }
+});
