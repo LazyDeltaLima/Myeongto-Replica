@@ -127,7 +127,7 @@ describe('공개방 (server/lobby.js, server/matchmaking.js)', () => {
     await ok(a, { t: 'room.card', charId: CARD });
     await ok(a, { t: 'room.skins', skins: { [CARD]: `${CARD}@test#1`, [OTHER]: `${OTHER}@test#1` } });
     const ra = await room(a, { bots: 1 });
-    const rb = await room(b, { season: 'act3autochess', ruleset: 'custom', custom: { enemies: { hp: 150 } } });
+    const rb = await room(b, { season: 'act3autochess', ruleset: 'custom', custom: { leaders: { hp: 150 } } });
     await room(c, { pub: false });
     const list = await watcher.waitFor('lobby.rooms', (m) => m.rooms.length === 2, W);
     const rowA = list.rooms.find((r) => r.code === ra.code);
@@ -144,7 +144,7 @@ describe('공개방 (server/lobby.js, server/matchmaking.js)', () => {
     assert.equal(typeof rowA.since, 'number');
     assert.equal(rowB.season, 'act3autochess');
     assert.equal(rowB.ruleset.preset, 'custom');
-    assert.equal(rowB.custom.enemies.hp, 150, 'a custom room carries its settings');
+    assert.equal(rowB.custom.leaders.hp, 150, 'a custom room carries its settings');
     const raw = JSON.stringify(list);
     for (const id of [a.id, b.id, c.id, watcher.id]) assert.ok(!raw.includes(id), 'no playerId on the list');
     // the card's skin taken off: the row follows
@@ -176,7 +176,7 @@ describe('공개방 (server/lobby.js, server/matchmaking.js)', () => {
     const h1 = await pool.player('H1');
     const h2 = await pool.player('H2');
     const h3 = await pool.player('H3');
-    const custom = await room(h2, { ruleset: 'custom', custom: { enemies: { hp: 200 } } });
+    const custom = await room(h2, { ruleset: 'custom', custom: { leaders: { hp: 200 } } });
     await wait(5);
     const casual = await room(h1, { ruleset: 'casual' });
     await room(h3, { difficulty: 'HARD' });
@@ -196,7 +196,7 @@ describe('공개방 (server/lobby.js, server/matchmaking.js)', () => {
     const q = await offerOf(quick);
     assert.equal(q.room.code, custom.code, 'a quick player: either room fits; one Doctor each, the one made public first');
     assert.equal(q.quick, true);
-    assert.equal(q.custom.enemies.hp, 200, 'the custom room\'s settings to accept');
+    assert.equal(q.custom.leaders.hp, 200, 'the custom room\'s settings to accept');
   });
 
   test('anySeason: every season\'s public rooms are candidates (the queue stays the season\'s); a season\'s own queue sees its rooms only', async () => {

@@ -62,17 +62,14 @@ export function customSummary(raw, { solo = false, bans = null, rounds = null, n
   if (banned.length) add('bonds.pick.ban', t('始终禁用盟约：{names}', { names: names('bond', banned) }));
   if (allowed.length) add('bonds.pick.allow', t('始终允许盟约：{names}', { names: names('bond', allowed) }));
 
-  for (const [sec, label] of /** @type {['enemies' | 'leaders', string][]} */ ([['enemies', N_('普通敌人')], ['leaders', N_('敌方领袖')]])) {
+  // the enemies' round effects get their lines with the 回合 tab that edits them
+  for (const [sec, label] of /** @type {['leaders', string][]} */ ([['leaders', N_('敌方领袖')]])) {
     // the percents of a section by stat name (STAT_LABELS' keys; a section without one has no line for it)
     const stats = Object.keys(STAT_LABELS).filter((k) => k in c[sec] && /** @type {Record<string, number>} */ (c[sec])[k] !== /** @type {Record<string, number>} */ (O[sec])[k]);
     if (stats.length) {
       add(`${sec}.stats`, t('{who}：{list}', { who: t(label), list: stats.map((k) => `${t(STAT_LABELS[k])} ${/** @type {Record<string, number>} */ (c[sec])[k]}%`).join(' · ') }));
     }
   }
-  // the multipliers per step set (the official one of a stat left out; both official = no line)
-  const steps = /** @type {['stepHp' | 'stepAtk', string][]} */ ([['stepHp', STAT_LABELS.hp], ['stepAtk', STAT_LABELS.atk]]).filter(([k]) => c.enemies[k] != null)
-    .map(([k, label]) => `${t(label)} ×${(/** @type {number} */ (c.enemies[k]) / 100).toFixed(2)}`);
-  if (steps.length) add('enemies.steps', t('敌人能力每级成长倍率：{list}', { list: steps.join(' · ') }));
 
   if (c.types.count !== null && c.types.count !== OFFICIAL_TYPE_COUNT) add('types.count', t('特训敌人类型 {n} 种', { n: c.types.count }));
   /** @param {string[]} ids */

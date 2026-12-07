@@ -92,17 +92,20 @@ test('casual: a 999-layer 炎 board\'s leader hits of ≥ 300000 land as 300000 
 test('custom (maintainer decision 2026-10-18): the match carries the settings and reads them (the battle ones: test/match/custom-battle.test.js)', async () => {
   const { INFO_REROLL_MIN_MS } = await import('../../server/match/match/phases.js');
   const { ERR } = await import('../../shared/constants.js');
-  const custom = { enemies: { hp: 1000, atk: 500 }, bonds: { noLayerCap: true }, stages: { reroll: true } };
+  const custom = { enemies: { base: 'none' }, leaders: { hp: 1000, atk: 500 }, bonds: { noLayerCap: true }, stages: { reroll: true } };
   const h = makeMatch({ mode: 'solo', difficulty: 'HARD', seed: 3, fake: true, ruleset: { preset: 'custom', custom } }).start();
   const pub = h.m.publicView();
   assert.equal(pub.ruleset.preset, 'custom');
-  assert.equal(pub.ruleset.custom.enemies.hp, 1000);
+  assert.equal(pub.ruleset.custom.enemies.base, 'none');
+  assert.equal(pub.ruleset.custom.leaders.hp, 1000);
   assert.equal(pub.ruleset.custom.bonds.noLayerCap, true);
   assert.deepEqual({ ...pub.ruleset.options }, { battlefieldInfo: false, infoReroll: true, bossRoutePreview: false, bossHitClamp: false });
   // the enemy stats change no draw (the match-flow settings: test/match/custom-flow.test.js)
   const classic = makeMatch({ mode: 'solo', difficulty: 'HARD', seed: 3, fake: true }).start();
   assert.equal(h.m.gd.lastRound, classic.m.gd.lastRound);
-  assert.equal(h.m.gd.enemyScale(5).hpMul, classic.m.gd.enemyScale(5).hpMul * 10);
+  assert.deepEqual(h.m.gd.enemyScale(5), { hpMul: 1, atkMul: 1, speedMul: 1 }, 'no round effects');
+  assert.notDeepEqual(classic.m.gd.enemyScale(5), h.m.gd.enemyScale(5), "the official round 5 has its multipliers");
+  assert.equal(h.m.gd.leaderScale(5).atkMul, 5);
   assert.equal(h.m.gd.layerCap, Infinity);
   assert.equal(h.m.stageId, classic.m.stageId, 'the same draws');
   assert.equal(h.m.bossId, classic.m.bossId);

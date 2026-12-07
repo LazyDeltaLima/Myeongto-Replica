@@ -1,13 +1,13 @@
 // test/match/custom-borrow.test.js — a custom 规则 match borrowing another season's battlefields and 特训敌人 types
-// (shared/seasonBorrow.js; maintainer request 2026-11-15) and the 'step' growth curve (shared/ruleset.js stepScale;
-// maintainer decision 2026-11-15), on the real match path (harness → Match → setupMatchWaves → buildBattleSpec →
+// (shared/seasonBorrow.js; maintainer request 2026-11-15) and 规程's round effects (shared/ruleset.js customEnemyRows;
+// maintainer decision 2026-12-04), on the real match path (harness → Match → setupMatchWaves → buildBattleSpec →
 // createBattleFromSpec): a 盟约 match draws a 规程 battlefield and fights on it, a 规程 match a 盟约 one, a forced 规程 type
 // fields its enemies in a 盟约 match while an unpicked one never joins the draw; the browser's data store merges the
 // same records as the server's match (public/js/data.js setBorrow / borrowRaw ↔ server/match/borrow.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { sanitizeCustom, customDiffs, officialStep, stepScale, customStagePool } from '../../shared/ruleset.js';
+import { sanitizeCustom, customDiffs, customStagePool } from '../../shared/ruleset.js';
 import { customBorrowIds, borrowPlan, withBorrowed, borrowSeasons, sameField, fitCustomToSeason } from '../../shared/seasonBorrow.js';
 import { startServer } from '../../server/index.js';
 import { StubMatch } from '../../server/match/StubMatch.js';
@@ -232,29 +232,19 @@ test('sameField: 规程 m01–m04 / m06 play as 盟约 战场#01–#04 / #06(下
   assert.equal(borrowPlan(DATA, [[ACT3_ID, ACT3]], { stages: ['act3autochess_m01', 'act3autochess_m06'], types: [] }), null);
 });
 
-test('the step multipliers: each official step after round 1 at the set multiplier; null = official; leaders alike', () => {
-  const mode = DATA.config.modes.mode_multi_hard;
-  assert.equal(officialStep(mode, 'hp'), 1.2);
-  assert.equal(officialStep(mode, 'atk'), 1.1);
-  // 规程 co-op 终极 folds its measured round effects (攻坚装备 XIII / XIV / XVII / XIX: ATK ×1.1 each), not 攻坚装备 ×1.11
-  if (ACT3) assert.equal(officialStep(ACT3.config.modes.mode_multi_abyss, 'atk'), 1.1);
-  if (ACT3) assert.equal(officialStep(ACT3.config.modes.mode_multi_abyss, 'hp'), 1.2, 'the 补给线 share left out');
-  assert.equal(stepScale(2, 3, 1, 1.2, 1.2), 2);
-  const gd = new GameData(DATA, 'mode_multi_hard', sanitizeCustom({ enemies: { stepHp: 130, stepAtk: 100 } }));
-  const off = new GameData(DATA, 'mode_multi_hard');
-  const e = mode.enemyScale;
-  assert.deepEqual(gd.enemyScale(1), off.enemyScale(1), 'round 1 as it is');
-  for (const r of [4, 9, 13]) {
-    const k = e[r].kHp - e[1].kHp;
-    assert.ok(Math.abs(gd.enemyScale(r).hpMul - e[r].hp * (1.3 / 1.2) ** k) < 1e-9, `round ${r} hp`);
-    // the table's own numbers are rounded (1.948717 for 1.1^7): round 1's within that
-    assert.ok(Math.abs(gd.enemyScale(r).atkMul - e[1].atk) < 1e-4, `round ${r} atk ×1.00 per step = round 1's`);
-    assert.ok(Math.abs(gd.leaderScale(r).atkMul - gd.enemyScale(r).atkMul) < 1e-9, `round ${r} leader atk`);
-  }
-  const same = new GameData(DATA, 'mode_multi_hard', sanitizeCustom({ enemies: { curve: 'step' } }));
-  for (const r of [1, 7, 14]) assert.deepEqual(same.enemyScale(r), off.enemyScale(r), `round ${r}: the official multipliers`);
-  assert.deepEqual(customDiffs({ enemies: { curve: 'step' } }), [], "the former 'step' curve at the official values is no difference");
-  assert.deepEqual(customDiffs({ enemies: { stepHp: 125 } }), ['enemies.stepHp']);
+test('round effects in 规程 (maintainer decision 2026-12-04): an HP-only 补给线 effect joins the 补给线 share, an HP-only 攻坚装备 the hit-count enemies take does not', { skip }, () => {
+  const MODE = 'mode_multi_abyss';
+  const off = new GameData(ACT3, MODE);
+  const at = (fx) => new GameData(ACT3, MODE, sanitizeCustom({ enemies: { rounds: { 2: { fx } } } }));
+  const r1 = off.enemyScale(1);
+  // round 2 on top of the official round 1: 补给线II (HP ×1.3, the 补给线 exclusions) / 攻坚装备 XXV (HP ×1.2, the 攻坚装备 ones)
+  const supply = at('aceffect_enemy_2_2').enemyScale(2), plain = at('aceffect_enemy_11').enemyScale(2);
+  assert.ok(Math.abs(supply.hpMul - r1.hpMul * 1.3) < 1e-9 && Math.abs(plain.hpMul - r1.hpMul * 1.2) < 1e-9);
+  assert.ok(Math.abs((supply.supplyHpMul ?? 1) - (r1.supplyHpMul ?? 1) * 1.3) < 1e-9, '补给线II: in the share');
+  assert.equal(plain.supplyHpMul ?? 1, r1.supplyHpMul ?? 1, '攻坚装备 XXV: not in the share');
+  assert.equal(supply.atkMul, r1.atkMul);
+  assert.deepEqual(customDiffs({ enemies: { base: 'ABYSS', rounds: { 2: { fx: 'aceffect_enemy_11', sp: 'shop' } } } }, { difficulty: 'ABYSS' }),
+    ['enemies.rounds.2.fx', 'enemies.rounds.2.sp'], "the room's own difficulty as the base is no difference");
 });
 
 test("browser data store: setBorrow reads the same borrowed records the server's match does", { skip }, async () => {

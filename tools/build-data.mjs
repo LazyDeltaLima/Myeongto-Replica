@@ -52,6 +52,7 @@ import { DEFAULT_SEASON, SEASONS, isSeasonId, seasonDataDir, seasonFeature } fro
 import { pickCoreBonds, powersOf } from './diy-bonds.mjs';
 import { UI_THEME_SEASONS } from '../shared/protocol.js';
 import { buildCards, cardExtra, CARD_EXTRA_OPERATORS } from '../shared/cardOperators.js';
+import { ENEMY_FOLD_START, enemyEffectStep } from '../shared/ruleset.js';
 import { gamedataBase, SEASON_GAMEDATA } from './gamedata-url.mjs';
 import { normalizeFlat } from './gamedata-flat.mjs';
 import { composeStageLevel, isFrameLevel, levelDrift, placeWaveLevel, subLevelPath, waveOrigin } from './level-fields.mjs';
@@ -5399,9 +5400,8 @@ const SEASON_ENEMY_ROUND_EFFECTS = {
  * The fold of round effects behind the round rows (SEASON_ENEMY_ROUND_EFFECTS, config `modes[m].enemyEffects`), from ×1
  * with no base multiplier. One round's entry is null (no new effect: the row before repeats), an ENEMY effect id, or
  * the round's own share `{ atk?, hp?, speed?, supplyHp?, aspdAdd? }` (factors on the row before, `aspdAdd` added) for a
- * round no single effect gives. An effect's buffs (data/effects.json) multiply in — `enemy_attribute_mul` atk / max_hp,
- * `env_gbuff_new` enemy_move_speed_mul (×(1 + move_speed)) — and `enemy_attribute_add` attack_speed adds up (`aspdAdd`).
- * `kAtk` / `kHp` count the ATK / HP buffs (the custom-step rules read them). `supplyHp` = the share of `hp` from the
+ * round no single effect gives — the fold is the match's (shared/ruleset.js enemyEffectStep: a custom match stacks its
+ * round effects with it). `kAtk` / `kHp` count the ATK / HP buffs (the custom round plan's drop order reads them). `supplyHp` = the share of `hp` from the
  * HP-only buffs, whose `enemy_exclude` leaves out the 器物 hit-count keys and two leader summons — the engine takes it
  * back out of those (archetypes.js `times`, bosses.js supplyExcluded, which read the 补给线 effects' lists). `buffsOf`
  * stops on an id the season lacks, a buff or field it does not know, or an exclusion list the engine would not honour:
@@ -5431,28 +5431,13 @@ function enemyRoundFold(effects) {
     }
     return buffs;
   };
-  /** @typedef {{ atk: number, hp: number, speed: number, kAtk: number, kHp: number, aspdAdd: number, supplyHp: number }} FoldState */
-  /** @type {FoldState} */
-  const start = { atk: 1, hp: 1, speed: 1, kAtk: 0, kHp: 0, aspdAdd: 0, supplyHp: 1 };
-  /** The state after one round's entry. @param {FoldState} s @param {null | string | Record<string, number>} entry @param {string} at */
-  const step = (s, entry, at) => {
-    const n = { ...s };
-    if (entry == null) return n;
-    if (typeof entry === 'object') {
-      for (const k of ['atk', 'hp', 'speed', 'supplyHp']) n[k] *= entry[k] ?? 1;
-      n.aspdAdd += entry.aspdAdd ?? 0;
-      return n;
-    }
-    for (const b of buffsOf(entry, at)) {
-      const bb = b.bb || {};
-      if (b.key === 'enemy_attribute_mul') {
-        if (bb.atk != null) { n.atk *= bb.atk; n.kAtk++; }
-        if (bb.max_hp != null) { n.hp *= bb.max_hp; n.kHp++; if (bb.atk == null) n.supplyHp *= bb.max_hp; }
-      } else if (b.key === 'enemy_attribute_add') n.aspdAdd += bb.attack_speed;
-      else n.speed *= 1 + bb.move_speed;
-    }
-    return n;
-  };
+  /** @typedef {import('../shared/ruleset.js').EnemyFold} FoldState */
+  const start = ENEMY_FOLD_START;
+  /**
+   * The state after one round's entry: the match's fold (shared/ruleset.js enemyEffectStep, which custom rules stack
+   * with too) on the checked buffs. @param {FoldState} s @param {null | string | Record<string, number>} entry @param {string} at
+   */
+  const step = (s, entry, at) => enemyEffectStep(s, entry, (id) => buffsOf(id, at));
   /** The config row of a state. @param {FoldState} s */
   const row = (s) => ({
     atk: cleanNum(s.atk), hp: cleanNum(s.hp), speed: cleanNum(s.speed), kAtk: s.kAtk, kHp: s.kHp,

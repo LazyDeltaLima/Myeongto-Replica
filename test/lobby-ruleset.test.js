@@ -59,7 +59,7 @@ test('protocol: room.create takes an optional preset; room.setRuleset takes exac
   assert.equal(validateC2S({ t: 'room.create', mode: 'coop', difficulty: 'NORMAL' }), null);
   assert.equal(validateC2S({ t: 'room.create', mode: 'coop', difficulty: 'NORMAL', ruleset: 'casual' }), null);
   assert.equal(validateC2S({ t: 'room.create', mode: 'coop', difficulty: 'NORMAL', ruleset: 'custom' }), null);
-  assert.equal(validateC2S({ t: 'room.create', mode: 'coop', difficulty: 'NORMAL', ruleset: 'custom', custom: { enemies: { hp: 150 } } }), null);
+  assert.equal(validateC2S({ t: 'room.create', mode: 'coop', difficulty: 'NORMAL', ruleset: 'custom', custom: { leaders: { hp: 150 } } }), null);
   assert.equal(validateC2S({ t: 'room.setRuleset', preset: 'classic' }), null);
   assert.equal(validateC2S({ t: 'room.setRuleset', preset: 'casual' }), null);
   assert.equal(validateC2S({ t: 'room.setRuleset', preset: 'custom' }), null);
@@ -67,7 +67,7 @@ test('protocol: room.create takes an optional preset; room.setRuleset takes exac
   for (const preset of [undefined, null, '', 'zany', 'CASUAL', 1, {}, []]) {
     assert.notEqual(validateC2S({ t: 'room.setRuleset', preset }), null, JSON.stringify(preset));
   }
-  for (const custom of [null, 1, 'x', [], { pad: 'x'.repeat(5000) }]) {
+  for (const custom of [null, 1, 'x', [], { pad: 'x'.repeat(9000) }]) {
     assert.notEqual(validateC2S({ t: 'room.setRuleset', preset: 'custom', custom }), null, JSON.stringify(custom).slice(0, 40));
     assert.notEqual(validateC2S({ t: 'room.create', mode: 'solo', difficulty: 'NORMAL', ruleset: 'custom', custom }), null);
   }
@@ -141,10 +141,10 @@ describe('room ruleset (lobby)', () => {
 
   test('custom: the settings travel sanitized; a change of a setting un-readies the guests, the same settings do not; the match gets them', async () => {
     const host = await pool.player('Host');
-    const st = await createRoom(host, { ruleset: 'custom', custom: { enemies: { hp: 5000 }, stages: { info: true }, junk: 1 } });
+    const st = await createRoom(host, { ruleset: 'custom', custom: { leaders: { hp: 5000 }, stages: { info: true }, junk: 1 } });
     assert.equal(presetOf(st), 'custom');
-    assert.equal(st.ruleset.custom.enemies.hp, 1000, 'clamped into 10–1000 %');
-    assert.equal(st.ruleset.custom.v, 1);
+    assert.equal(st.ruleset.custom.leaders.hp, 1000, 'clamped into 10–1000 %');
+    assert.equal(st.ruleset.custom.v, 2);
     assert.equal('junk' in st.ruleset.custom, false);
     assert.equal(st.ruleset.options.battlefieldInfo, true, 'the options follow the settings');
     assert.equal(st.ruleset.options.infoReroll, false);
@@ -153,13 +153,13 @@ describe('room ruleset (lobby)', () => {
     await ok(guest, { t: 'room.ready', ready: true });
     await host.waitFor('room.state', (s) => seatOf(s, guest.id)?.ready);
     guest.clearInbox();
-    await ok(host, { t: 'room.setRuleset', preset: 'custom', custom: { enemies: { hp: 1000 }, stages: { info: true } } });
-    await ok(host, { t: 'room.setRuleset', preset: 'custom', custom: { enemies: { hp: 1200 }, stages: { info: true } } });
+    await ok(host, { t: 'room.setRuleset', preset: 'custom', custom: { leaders: { hp: 1000 }, stages: { info: true } } });
+    await ok(host, { t: 'room.setRuleset', preset: 'custom', custom: { leaders: { hp: 1200 }, stages: { info: true } } });
     const room = srv.lobby.rooms.get(st.code);
     assert.ok(room.seatOf(guest.id).ready === true, 'the same settings (after sanitizing): nothing changed');
-    assert.equal(room.ruleset.custom.enemies.hp, 1000);
-    await ok(host, { t: 'room.setRuleset', preset: 'custom', custom: { enemies: { hp: 200 } } });
-    const changed = await guest.waitFor('room.state', (s) => s.ruleset?.custom?.enemies?.hp === 200);
+    assert.equal(room.ruleset.custom.leaders.hp, 1000);
+    await ok(host, { t: 'room.setRuleset', preset: 'custom', custom: { leaders: { hp: 200 } } });
+    const changed = await guest.waitFor('room.state', (s) => s.ruleset?.custom?.leaders?.hp === 200);
     assert.equal(seatOf(changed, guest.id).ready, false, 'the settings changed: the guest confirms again');
     assert.equal(changed.ruleset.options.battlefieldInfo, false);
     await ok(guest, { t: 'room.ready', ready: true });
@@ -168,12 +168,12 @@ describe('room ruleset (lobby)', () => {
     await ok(host, { t: 'room.start' });
     await guest.waitFor('room.state', (s) => s.inMatch);
     assert.equal(started[n].ruleset?.preset, 'custom');
-    assert.equal(started[n].ruleset.custom.enemies.hp, 200, 'opts.ruleset carries the settings');
+    assert.equal(started[n].ruleset.custom.leaders.hp, 200, 'opts.ruleset carries the settings');
   });
 
   test('custom: room.queue never takes it (a room no longer queues: room.queueRoom is BAD_MSG)', async () => {
     const host = await pool.player('Host');
-    await createRoom(host, { ruleset: 'custom', custom: { enemies: { hp: 200 } } });
+    await createRoom(host, { ruleset: 'custom', custom: { leaders: { hp: 200 } } });
     await err(host, { t: 'room.queueRoom' }, ERR.BAD_MSG);
     await err(host, { t: 'room.queue', difficulty: 'NORMAL', ruleset: 'custom' }, ERR.BAD_MSG);
   });

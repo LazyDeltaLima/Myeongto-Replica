@@ -805,8 +805,9 @@ export function matchScenarios() {
   out.push({ id: 'coop2-NORMAL-1-unowned-roster', mode: 'coop', difficulty: 'NORMAL', bots: 1, seed: 1,
     human: { notOwned: STANDIN_CHESS.filter((c) => !c.isGolden).map((c) => c.chessId) } });
   // 自定义 rules (shared/ruleset.js; maintainer decision 2026-10-18): the match flow (fewer rounds, bond / leader / stage
-  // bans, shared 目标生命值 without the per-round cap, a longer prep) and the battle settings (enemy and leader stats on
-  // a steeper curve, extra rounds, no 限伤, no layer cap with layers past 999 from the first prep)
+  // bans, shared 目标生命值 without the per-round cap, a longer prep) and the battle settings (the enemies' round effects
+  // of another difficulty with rounds set by hand, leader stats, extra rounds, no 限伤, no layer cap with layers past
+  // 999 from the first prep)
   out.push({ id: 'custom-coop2-HARD-11-flow', mode: 'coop', difficulty: 'HARD', bots: 2, seed: 11, custom: MATCH_CUSTOM_FLOW });
   out.push({ id: 'custom-solo-ABYSS-12-battle-boosted', mode: 'solo', difficulty: 'ABYSS', bots: 1, seed: 12, boost: { lp: 400, layers: 1200 }, custom: MATCH_CUSTOM_BATTLE });
   const humanAbout = (h) => (h.notOwned ? ` + 1 human seat (AI 托管) without ${h.notOwned.length} operators (补位 stand-ins)`
@@ -835,7 +836,7 @@ const MATCH_CUSTOM_FLOW = Object.freeze({
 });
 const MATCH_CUSTOM_BATTLE = Object.freeze({
   bonds: { noLayerCap: true },
-  enemies: { hp: 130, atk: 120, def: 150, res: 140, speed: 90, stepHp: 126, stepAtk: 113 },
+  enemies: { base: 'HARD', rounds: { 5: { fx: 'aceffect_enemy_3' }, 8: { fx: '' }, 15: { fx: 'aceffect_enemy_2_2' } } },
   leaders: { hp: 70, atk: 130, def: 80, res: 200 },
   bosses: { ban: ['boss_8'], hitMode: 'none' },
   flow: { rounds: 16 },

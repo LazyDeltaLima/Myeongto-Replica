@@ -27,7 +27,7 @@ import {
 } from './customRulesStore.js';
 import {
   sanitizeCustom, customDiffs, customRoundPlan, customPrepSeconds, customStagePool, customPoolCount, CUSTOM_OFFICIAL, CUSTOM_CASUAL,
-  CUSTOM_LIMITS, CUSTOM_FIRST_HALF_STAGES, OFFICIAL_TYPE_COUNT, officialBans, customBanLimits, seasonOfficialOptions, officialStep, stepScale, stepPreset, CUSTOM_STEP_PRESETS,
+  CUSTOM_LIMITS, CUSTOM_FIRST_HALF_STAGES, OFFICIAL_TYPE_COUNT, officialBans, customBanLimits, seasonOfficialOptions, customEnemyRows,
 } from '../../../shared/ruleset.js';
 import { borrowSeasons, fitCustomToSeason, lendableBoss, lendableStage, lendableType, sameField } from '../../../shared/seasonBorrow.js';
 import { seasonInfo } from '../../../shared/seasons.js';
@@ -168,7 +168,7 @@ async function fitToSeason(rules, from) {
   const season = data.season();
   const lenders = borrowSeasons(season).map((sid) => [sid, data.seasonStore(sid)]).filter(([, st]) => st);
   await Promise.all(lenders.flatMap(([, st]) => ['stages', 'factions', 'bosses'].map((n) => st.load(n))));
-  const own = Object.fromEntries(['bonds', 'bosses', 'stages', 'factions', 'config'].map((n) => [n, data.getRaw(n)]));
+  const own = Object.fromEntries(['bonds', 'bosses', 'stages', 'factions', 'config', 'effects'].map((n) => [n, data.getRaw(n)]));
   /** @type {[string, { stages?: unknown, factions?: unknown, bosses?: unknown }][]} */
   const foreign = lenders.map(([sid, st]) => [sid, { stages: st.getRaw('stages'), factions: st.getRaw('factions'), bosses: st.getRaw('bosses') }]);
   return fitCustomToSeason(rules, own, foreign, { season, from });
@@ -196,7 +196,7 @@ function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, si
   const mode = getMode(modeIdFor(solo ? 'solo' : 'coop', difficulty, solo ? grade : null));
   const bans = officialBans(config, difficulty, size);
   const banLimits = customBanLimits(config);
-  const base = { bans, rounds: Number.isInteger(mode?.lastRound) ? mode.lastRound : null };
+  const base = { bans, rounds: Number.isInteger(mode?.lastRound) ? mode.lastRound : null, difficulty: mode?.difficulty ?? null };
   const diffs = customDiffs(work, base);
   /** @param {{ keys: string[] }} tb */
   const tabCount = (tb) => diffs.filter((d) => tb.keys.some((k) => d.startsWith(k))).length;
@@ -390,97 +390,46 @@ function BondsPane({ work, set, readonly, mode, bans, banLimits }) {
     <//>`;
 }
 
-/** @param {PaneProps} p */
+/**
+ * 敌人能力: the leaders' percents and the hp curve. The enemies' round effects (enemies.base / rounds, maintainer
+ * decision 2026-12-04) have no editor here yet — the 回合 tab that edits them replaces this pane.
+ * @param {PaneProps} p
+ */
 function EnemiesPane({ work, set, readonly, mode }) {
   /**
-   * @param {'enemies' | 'leaders'} sec
    * @param {string} k
    * @param {string} label
    * @param {string} [note]
    */
-  const pct = (sec, k, label, note) => html`<${Row} label=${label} note=${note} official=${t('官方 100%')}>
-    <${Stepper} value=${/** @type {Record<string, number>} */ (work[sec])[k]} min=${CUSTOM_LIMITS.pct[0]} max=${CUSTOM_LIMITS.pct[1]} step=${10} suffix="%" disabled=${readonly}
-      testid=${`custom-${sec}-${k}`} onChange=${(/** @type {number} */ v) => set(sec, k, v)} />
+  const pct = (k, label, note) => html`<${Row} label=${label} note=${note} official=${t('官方 100%')}>
+    <${Stepper} value=${/** @type {Record<string, number>} */ (work.leaders)[k]} min=${CUSTOM_LIMITS.pct[0]} max=${CUSTOM_LIMITS.pct[1]} step=${10} suffix="%" disabled=${readonly}
+      testid=${`custom-leaders-${k}`} onChange=${(/** @type {number} */ v) => set('leaders', k, v)} />
   <//>`;
-  // the multiplier per official step (maintainer decision 2026-11-15), the step rounds kept — null = the mode's own
-  // (officialStep); the quick setups below only fill both (stepPreset)
-  /**
-   * @param {'stepHp' | 'stepAtk'} k
-   * @param {'hp' | 'atk'} stat
-   * @param {string} label
-   * @param {string} note
-   */
-  const stepRow = (k, stat, label, note) => {
-    const off = Math.round(officialStep(mode, stat) * 100);
-    return html`<${Row} label=${label} note=${note} official=${t('官方 ×{n}', { n: (off / 100).toFixed(2) })}>
-      <${Stepper} value=${work.enemies[k] ?? off} min=${CUSTOM_LIMITS.step[0]} max=${CUSTOM_LIMITS.step[1]} step=${1} prefix="×" scale=${100}
-        disabled=${readonly} testid=${`custom-enemies-${k}`} onChange=${(/** @type {number} */ v) => set('enemies', k, v === off ? null : v)} />
-    <//>`;
-  };
   return html`
-    <${Sec} title=${t('普通敌人')} sub=${t('含特训敌人、护卫、部件 · 各 {lo}% – {hi}%', { lo: CUSTOM_LIMITS.pct[0], hi: CUSTOM_LIMITS.pct[1] })}>
-      ${pct('enemies', 'hp', t('生命值'))}
-      ${pct('enemies', 'atk', t('攻击力'))}
-      ${pct('enemies', 'def', t('防御力'))}
-      ${pct('enemies', 'res', t('法术抗性'), t('乘以倍率后法术抗性也不超过 100'))}
-      ${pct('enemies', 'speed', t('移动速度'))}
-    <//>
     <${Sec} title=${t('敌方领袖')} sub=${t('最终攻势、隐秘核心的敌方领袖及其召唤物')}>
-      ${pct('leaders', 'hp', t('生命值'), t('乘在共享生命值池（按人数）上'))}
-      ${pct('leaders', 'atk', t('攻击力'))}
-      ${pct('leaders', 'def', t('防御力'))}
-      ${pct('leaders', 'res', t('法术抗性'))}
+      ${pct('hp', t('生命值'), t('乘在共享生命值池（按人数）上'))}
+      ${pct('atk', t('攻击力'))}
+      ${pct('def', t('防御力'))}
+      ${pct('res', t('法术抗性'))}
     <//>
     <${Sec} title=${t('逐回合能力成长')} sub=${t('以难度的官方曲线为基础 — 图表为生命值倍率')}>
-      ${stepRow('stepHp', 'hp', t('生命值成长倍率'), t('官方表格每升一级时乘上的值 · ×{lo} – ×{hi} · ×1.00 则保持第 1 回合',
-        { lo: (CUSTOM_LIMITS.step[0] / 100).toFixed(2), hi: (CUSTOM_LIMITS.step[1] / 100).toFixed(2) }))}
-      ${stepRow('stepAtk', 'atk', t('攻击力成长倍率'), t('同一级时乘在攻击力上的值'))}
-      <${StepPresets} work=${work} mode=${mode} readonly=${readonly} onPick=${(/** @type {StepPair} */ p) => { set('enemies', 'stepHp', p.stepHp); set('enemies', 'stepAtk', p.stepAtk); }} />
       <${CurveChart} work=${work} mode=${mode} />
     <//>`;
 }
 
-/** @typedef {{ stepHp: number | null, stepAtk: number | null }} StepPair */
-/** @type {Readonly<Record<string, string>>} */
-const STEP_PRESET_LABELS = { official: N_('官方'), gentle: N_('平缓'), steep: N_('陡峭'), flat: N_('持平') };
-
 /**
- * The 快速设置 row under the step multipliers: each button fills both with its values for this difficulty (stepPreset)
- * and is lit while both are those; values set by hand light none. Its note lists what each fills in.
- * @param {{ work: Rules, mode: Bag | null, readonly: boolean, onPick: (p: StepPair) => void }} p
- */
-function StepPresets({ work, mode, readonly, onPick }) {
-  /** @param {'hp' | 'atk'} stat */
-  const off = (stat) => Math.round(officialStep(mode, stat) * 100);
-  /** @param {StepPair} p */
-  const eff = (p) => [p.stepHp ?? off('hp'), p.stepAtk ?? off('atk')];
-  const now = eff(work.enemies);
-  const opts = ['official', ...Object.keys(CUSTOM_STEP_PRESETS)].map((v) => ({ v, label: t(STEP_PRESET_LABELS[v]), p: stepPreset(mode, v) }));
-  const on = opts.find((o) => { const [h, a] = eff(o.p); return h === now[0] && a === now[1]; })?.v ?? '';
-  /** @param {number} n */
-  const x = (n) => `×${(n / 100).toFixed(2)}`;
-  const note = opts.map((o) => { const [h, a] = eff(o.p); return `${o.label} ${x(h)} · ${x(a)}`; }).join(' · ');
-  return html`<${Row} label=${t('快速配置')} note=${note}>
-    <span class="crx-seg crx-seg--chips" role="group">${opts.map((o) => html`<button key=${o.v} type="button" aria-pressed=${o.v === on ? 'true' : 'false'}
-      class=${o.v === on ? 'is-on' : ''} disabled=${readonly} data-testid=${`custom-steps-${o.v}`}
-      onClick=${() => onPick(o.p)}>${o.label}</button>`)}</span>
-  <//>`;
-}
-
-/**
- * The hp multiplier per round as the match spawns it (config.json enemyScale hp): the official line (dashed) and the
- * custom one (the steps × hp%, over the custom rounds) — left out while it is the official line itself (the official steps,
- * hp 100 %, the official round count: maintainer request 2026-10-18).
+ * The hp multiplier per round as the match spawns it (shared/ruleset.js customEnemyRows, as server/match/gamedata.js
+ * reads it): the official line (dashed) and the custom one (the round effects over the custom rounds) — left out while
+ * it is the official line itself (maintainer request 2026-10-18).
  * @param {{ work: Rules, mode: Bag | null }} p
  */
 export function CurveChart({ work, mode }) {
   if (!mode) return null;
-  const plan = customRoundPlan(mode, work.flow.rounds);
-  const off = customRoundPlan(mode, null).rounds.map((r) => r.hp);
-  const k1 = plan.rounds[0]?.kHp ?? 0;
-  const oHp = officialStep(mode, 'hp');
-  const sHp = work.enemies.stepHp != null ? work.enemies.stepHp / 100 : oHp;
-  const cus = plan.rounds.map((r) => (work.enemies.hp / 100) * stepScale(r.hp, r.kHp, k1, sHp, oHp));
+  const modes = data.get('config')?.modes, effects = data.get('effects');
+  /** @param {Rules['enemies'] | null} enemies @param {number | null} n */
+  const hpOf = (enemies, n) => customEnemyRows(mode, modes, effects, enemies, customRoundPlan(mode, n)).rounds.map((r) => r.hp);
+  const off = hpOf(null, null);
+  const cus = hpOf(work.enemies, work.flow.rounds);
   const same = cus.length === off.length && cus.every((v, i) => Math.abs(v - off[i]) < 1e-9);
   const W = 1000, H = 220, P = 40;
   const nX = Math.max(off.length, cus.length);

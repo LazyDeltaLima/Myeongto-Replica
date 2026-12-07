@@ -1,12 +1,12 @@
 // test/match/custom-battle.test.js — the custom 규칙 모드's battle settings (shared/ruleset.js simRuleFlags,
-// server/match/gamedata.js enemyScale / leaderScale / bossHpMul / layerCap; maintainer decisions 2026-10-18): the enemy
-// and leader stat percents on the round's official multipliers shaped by the curve, the 限伤 value and its 不限制 mode,
+// server/match/gamedata.js enemyScale / leaderScale / bossHpMul / layerCap; maintainer decisions 2026-10-18, 2026-12-04):
+// the enemies' round effects (the base order, the rounds set by hand) and the leader percents on them, the 限伤 value and its 不限制 mode,
 // and the lifted 999-layer cap — on the real match path (harness → buildBattleSpec → createBattleFromSpec). Every
 // official value leaves the multipliers and the battle specs as a classic match has them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PHASE, GEO, BOND_LAYER_CAP, layerGainRoom, layerCapOf, bossHitLimitOf } from '../../shared/constants.js';
-import { sanitizeCustom, stepScale, simRuleFlags } from '../../shared/ruleset.js';
+import { sanitizeCustom, simRuleFlags } from '../../shared/ruleset.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { bossPoolHp, SharedBossPool } from '../../server/match/finalAssault.js';
 import { buildBossWave, setupMatchWaves } from '../../server/match/waves.js';
@@ -38,75 +38,72 @@ test('every official value: the enemy and leader multipliers, the leader pools a
   assert.deepEqual(simRuleFlags(custom({})), {});
 });
 
-test('enemy and leader percents on the steps: normal enemies take the 敌人 ones, the leaders and their summons the 敌方领袖 ones', () => {
+test('round effects and leader percents: a round set by hand adds its effect from there on, the leaders take the 敌方领袖 percents on the round\'s', () => {
+  // 盟约 co-op 险境 (enemyEffects 3 3 - 3 - - - - 3 3 3 - 3 3 -): 攻坚装备 (ATK ×1.1, HP ×1.2) in round 5 where none was,
+  // none in round 8 where none was — every round from 5 on stands one 攻坚装备 above the official one
   const c = sanitizeCustom({
-    enemies: { hp: 200, atk: 50, def: 300, res: 400, speed: 80, stepHp: 126, stepAtk: 113 },
+    enemies: { rounds: { 5: { fx: 'aceffect_enemy_3' }, 8: { fx: '' } } },
     leaders: { hp: 300, atk: 150, def: 50, res: 200 },
   });
   const off = new GameData(DATA, 'mode_multi_hard');
   const gd = new GameData(DATA, 'mode_multi_hard', c);
-  const b1 = off.baseEnemyScale(1);
-  const es = DATA.config.modes.mode_multi_hard.enemyScale;
-  const hpAt = (r, m) => stepScale(m, es[r].kHp, es[1].kHp, 1.26, 1.2);
-  const atkAt = (r, m) => stepScale(m, es[r].kAtk, es[1].kAtk, 1.13, 1.1);
-  for (const r of [1, 5, 10, 14, 15]) {
+  assert.equal(DATA.config.modes.mode_multi_hard.enemyEffects[5], null, 'round 5 adds no effect officially');
+  for (let r = 1; r <= 15; r++) {
     const base = off.baseEnemyScale(r);
     const e = gd.enemyScale(r);
-    close(e.hpMul, hpAt(r, base.hpMul) * 2, `R${r} hp`);
-    close(e.atkMul, atkAt(r, base.atkMul) * 0.5, `R${r} atk`);
-    close(e.speedMul, base.speedMul * 0.8, `R${r} speed`);
-    assert.equal(e.defMul, 3);
-    assert.equal(e.resMul, 4);
-    assert.equal(e.supplyHpMul, base.supplyHpMul, 'the 补给线 share stays the official ratio');
+    if (r < 5) assert.deepEqual(e, base, `R${r}: the official multipliers to the last digit before the first round set`);
+    // folded from round 4 on: the table's 6-digit rounding apart (config enemyScale is cleanNum'd)
+    const near = (x, y, msg) => assert.ok(Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(y)), `${msg}: ${x} ≠ ${y}`);
+    near(e.hpMul, base.hpMul * (r < 5 ? 1 : 1.2), `R${r} hp`);
+    near(e.atkMul, base.atkMul * (r < 5 ? 1 : 1.1), `R${r} atk`);
+    close(e.speedMul, base.speedMul, `R${r} speed`);
+    assert.ok(!('defMul' in e) && !('resMul' in e), 'no DEF / RES for the normal enemies');
     const l = gd.leaderScale(r);
-    close(l.hpMul, hpAt(r, base.hpMul) * 3, `R${r} leader summons' hp`);
-    close(l.atkMul, atkAt(r, base.atkMul) * 1.5, `R${r} leader atk`);
-    assert.equal(l.speedMul, base.speedMul, 'the leaders keep the round speed');
+    close(l.hpMul, e.hpMul * 3, `R${r} leader summons' hp`);
+    close(l.atkMul, e.atkMul * 1.5, `R${r} leader atk`);
+    assert.equal(l.speedMul, e.speedMul, 'the leaders keep the round speed');
     assert.equal(l.defMul, 0.5);
     assert.equal(l.resMul, 2);
   }
-  assert.ok(gd.enemyScale(14).hpMul / 2 > off.enemyScale(14).hpMul, '×1.26 per step rises faster than the official');
   // the shared pool: × the leader HP percent (both pool sizes)
   for (const id of ['boss_1', 'boss_8']) {
     assert.equal(bossPoolHp(gd, id, 4), Math.round(bossPoolHp(off, id, 4) * 3));
     assert.equal(gd.bossPoolHp(id, 4), bossPoolHp(gd, id, 4));
   }
-  // ×1.00 per step (the 持平 quick setup; the former 'flat' curve reads as it): every round at round 1's multipliers,
-  // within the table's own rounding; 100 % DEF / RES add no field
-  const flat = new GameData(DATA, 'mode_multi_hard', sanitizeCustom({ enemies: { curve: 'flat' } }));
-  for (const r of [2, 9, 14]) {
-    assert.ok(Math.abs(flat.enemyScale(r).hpMul - b1.hpMul) < 1e-4, `R${r} flat hp`);
-    assert.ok(Math.abs(flat.enemyScale(r).atkMul - b1.atkMul) < 1e-4, `R${r} flat atk`);
-    assert.equal(flat.enemyScale(r).speedMul, off.baseEnemyScale(r).speedMul, 'the speed takes no steps');
-    assert.ok(!('defMul' in flat.enemyScale(r)) && !('resMul' in flat.enemyScale(r)));
+  // the base order: another difficulty's official rows as they are, none at all, an effect the season lacks ignored
+  const abyss = new GameData(DATA, 'mode_multi_abyss');
+  const asAbyss = new GameData(DATA, 'mode_multi_hard', sanitizeCustom({ enemies: { base: 'ABYSS' } }));
+  const none = new GameData(DATA, 'mode_multi_hard', sanitizeCustom({ enemies: { base: 'none' } }));
+  const junk = new GameData(DATA, 'mode_multi_hard', sanitizeCustom({ enemies: { rounds: { 5: { fx: 'aceffect_enemy_99' }, 6: { sp: 'shop' } } } }));
+  for (let r = 1; r <= 15; r++) {
+    assert.deepEqual(asAbyss.enemyScale(r), abyss.enemyScale(r), `R${r}: 终极's rows`);
+    assert.deepEqual(none.enemyScale(r), { hpMul: 1, atkMul: 1, speedMul: 1 }, `R${r}: no effects`);
+    assert.deepEqual(junk.enemyScale(r), off.enemyScale(r), `R${r}: an unknown effect and a 机变 setting change no multiplier`);
   }
 });
 
-test('the boss wave: the leader spawns with the 敌方领袖 multipliers, its parts and escorts with the 敌人 ones', () => {
-  const c = sanitizeCustom({ enemies: { atk: 200, def: 300 }, leaders: { atk: 50, res: 150 } });
+test('the boss wave: the leader spawns with the 敌方领袖 multipliers, its parts and escorts with the round\'s', () => {
+  const c = sanitizeCustom({ enemies: { base: 'none' }, leaders: { atk: 50, res: 150 } });
   const gd = new GameData(DATA, 'mode_multi_hard', c);
-  const off = new GameData(DATA, 'mode_multi_hard');
   const setup = setupMatchWaves(gd, createRng(3));
   for (const [bossId, round] of [['boss_1', 14], ['boss_8', 15]]) {
     const wave = buildBossWave(gd, createRng(1), setup.factions, round, { bossId, solo: false });
-    const base = off.enemyScale(round);
     const leaders = wave.spawns.filter((s) => s.tag === 'boss');
     const others = wave.spawns.filter((s) => s.tag !== 'boss');
     assert.ok(leaders.length && others.length, `${bossId}: a leader and other enemies`);
     for (const s of leaders) {
-      close(s.mods.atkMul, base.atkMul * 0.5, `${bossId} leader atk`);
+      close(s.mods.atkMul, 0.5, `${bossId} leader atk`);
       assert.equal(s.mods.resMul, 1.5);
       assert.ok(!('hpMul' in s.mods) && !('defMul' in s.mods), 'no HP multiplier (the pool), no DEF at 100 %');
     }
     for (const s of others) {
-      close(s.mods.atkMul, base.atkMul * 2, `${bossId} ${s.enemyKey} atk`);
-      assert.equal(s.mods.defMul, 3);
-      assert.ok(!('resMul' in s.mods));
+      close(s.mods.atkMul ?? 1, 1, `${bossId} ${s.enemyKey} atk`);
+      assert.ok(!('resMul' in s.mods) && !('defMul' in s.mods));
     }
   }
 });
 
-test('real match path: a normal field spawns its enemies with the custom stats, RES never above 100; a classic one as before', () => {
+test('real match path: a normal field spawns its enemies with the custom round effects; a classic one as before', () => {
   const run = (ruleset) => {
     const h = makeMatch({ mode: 'solo', difficulty: 'HARD', seed: 5, ruleset }).start();
     h.toPrep(2);
@@ -114,24 +111,25 @@ test('real match path: a normal field spawns its enemies with the custom stats, 
     const b = createBattleFromSpec(spec, undefined, { recordEvents: false, quiet: true });
     for (let i = 0; i < 30 * 40 && b.enemies.length < 3; i++) b.step();
     const seen = new Map();
-    for (const e of b.units.filter((u) => u.side === 'enemy')) if (!seen.has(e.defId)) seen.set(e.defId, { base: { ...e.base }, res: e.s.res });
+    for (const e of b.units.filter((u) => u.side === 'enemy')) if (!seen.has(e.defId)) seen.set(e.defId, { base: { ...e.base } });
+    const sc = h.m.gd.enemyScale(2);
     h.m.dispose();
-    return { spec, seen };
+    return { spec, seen, sc };
   };
   const off = run(undefined);
-  const cus = run(custom({ enemies: { hp: 50, def: 200, res: 1000 } }));
+  const cus = run(custom({ enemies: { base: 'none' } }));
   assert.ok(off.seen.size > 0, 'enemies spawned');
+  assert.ok(off.sc.hpMul !== 1 || off.sc.atkMul !== 1, 'the official round 2 has a multiplier to take away');
+  assert.deepEqual(cus.sc, { hpMul: 1, atkMul: 1, speedMul: 1 });
   assert.deepEqual(off.spec.flags.noLayerCap, undefined);
   let compared = 0;
   for (const [key, o] of off.seen) {
     const x = cus.seen.get(key);
     if (!x) continue;
     compared++;
-    close(x.base.maxHp, o.base.maxHp * 0.5, `${key} hp`);
-    close(x.base.def, o.base.def * 2, `${key} def`);
-    close(x.base.atk, o.base.atk, `${key} atk`);
-    assert.ok(x.res <= 100, `${key}: RES ${x.res} stays ≤ 100`);
-    if (o.base.res > 0) assert.equal(x.res, Math.min(100, o.base.res * 10));
+    assert.ok(Math.abs(x.base.maxHp - o.base.maxHp / off.sc.hpMul) <= 1, `${key} hp`);
+    assert.ok(Math.abs(x.base.atk - o.base.atk / off.sc.atkMul) <= 1, `${key} atk`);
+    close(x.base.def, o.base.def, `${key} def`);
   }
   assert.ok(compared > 0, 'the same enemies on both fields');
 });

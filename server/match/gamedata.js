@@ -13,8 +13,8 @@
 //
 // A custom 规则 match (shared/ruleset.js) hands its settings to the constructor: the round plan (customRoundPlan — every
 // round-keyed table is read at the round's source round, srcRound), the bond ban counts, the leader and stage bans, the
-// co-op prep, the 目标生命值 rules, the layer cap, the enemy / leader stat multipliers (the steps and the percents:
-// enemyScale, leaderScale, bossHpMul) and the shop pool sizes (poolCopies, itemPoolCopies) come out of the accessors below; without settings every accessor is the official
+// co-op prep, the 目标生命值 rules, the layer cap, the enemies' round effects and the leader percents (enemyScale,
+// leaderScale, bossHpMul) and the shop pool sizes (poolCopies, itemPoolCopies) come out of the accessors below; without settings every accessor is the official
 // one (and returns the same object shapes, so a classic battle spec is unchanged).
 //
 // An 8-player co-op match (shared/constants.js LARGE_SEATS; the constructor's `seats`) reads config.eightPlayer over the
@@ -27,7 +27,7 @@
 import { getConfig, getMode } from '../data.js';
 import { isShopItem } from '../sim/simdata.js';
 import { standInRecord } from '../../shared/standIn.js';
-import { customRoundPlan, customPrepSeconds, keepUnbanned, customPoolCount, customBanLimits, officialStep, stepScale, lpSharedBandOff } from '../../shared/ruleset.js';
+import { customRoundPlan, customEnemyRows, customPrepSeconds, keepUnbanned, customPoolCount, customBanLimits, lpSharedBandOff } from '../../shared/ruleset.js';
 import { BOND_LAYER_CAP, LARGE_SEATS, MAX_SEATS } from '../../shared/constants.js';
 
 /**
@@ -230,11 +230,22 @@ export class GameData {
     const n = this.custom?.flow?.rounds;
     /**
      * The custom round plan (shared/ruleset.js customRoundPlan), null while the round count is the mode's own: `rounds`
-     * [{ src, kind, hp, atk … }] for rounds 1..n, `hidden` the 隐秘核心 after them.
+     * [{ src, kind, fx }] for rounds 1..n, `hidden` the 隐秘核心 after them.
      */
-    this.plan = Number.isInteger(n) && n !== this._lastRound0
-      ? customRoundPlan({ ...this.mode, lastRound: this._lastRound0, hiddenRound: this._hiddenRound0, spRounds: this._spRounds0 }, n)
+    this.plan = Number.isInteger(n) && n !== this._lastRound0 ? customRoundPlan(this._planMode(), n) : null;
+    const e = this.custom?.enemies;
+    /**
+     * The enemies' multipliers per round of a custom match whose rounds or round effects differ from the official ones
+     * (shared/ruleset.js customEnemyRows: { rounds, hidden }), null otherwise (the official table: baseEnemyScale).
+     */
+    this.enemyRows = this.plan || e?.base != null || Object.keys(e?.rounds || {}).length
+      ? customEnemyRows(this.mode, this.config.modes, this.raw.effects, e, this.plan ?? customRoundPlan(this._planMode(), null))
       : null;
+  }
+
+  /** The mode as customRoundPlan reads it (its own round numbers). */
+  _planMode() {
+    return { ...this.mode, lastRound: this._lastRound0, hiddenRound: this._hiddenRound0, spRounds: this._spRounds0 };
   }
 
   /**
@@ -248,17 +259,6 @@ export class GameData {
     if (r >= 1 && r <= p.rounds.length) return p.rounds[r - 1].src;
     if (p.hidden && r === p.rounds.length + 1) return p.hidden.src;
     return r;
-  }
-
-  /**
-   * The plan entry of round r (hp / atk: its stat multipliers), null without a plan or outside it.
-   * @param {number} r
-   */
-  _planRound(r) {
-    const p = this.plan;
-    if (!p) return null;
-    if (r >= 1 && r <= p.rounds.length) return p.rounds[r - 1];
-    return p.hidden && r === p.rounds.length + 1 ? p.hidden : null;
   }
 
   /**
@@ -703,23 +703,26 @@ export class GameData {
   }
 
   /**
-   * Official enemy multipliers of round r (config enemyScale: the PRTS table + 终极 speed ×1.15 from R3). `supplyHpMul`
-   * (only when ≠ 1: the rounds from a 规程 co-op mode's first HP-only effect on) = the share of hpMul from 补给线 / 补给线II (config `supplyHp`), effects whose
-   * `enemy_exclude` leaves out the 14 器物 hit-count keys — they take hpMul / supplyHpMul (archetypes.js `times`).
-   * `aspdAdd` (only when ≠ 0: a measured round order with an attack-speed effect — 规程 co-op 终极 before the 2026-12-02
-   * update, none since) = attack speed added to every enemy's.
-   * A custom round plan's round reads its source round's entry with the plan's HP / ATK (an added round's rise on).
+   * Enemy multipliers of round r: the official table (config enemyScale — the PRTS table + 终极 speed ×1.15 from R3, or a
+   * measured order's folded effects) at its source round, or under a custom 规则 match whose rounds or round effects
+   * differ the custom rows (enemyRows). `supplyHpMul` (only when ≠ 1: the rounds from a 规程 co-op mode's first HP-only
+   * effect on) = the share of hpMul from 补给线 / 补给线II (config `supplyHp`), effects whose `enemy_exclude` leaves out
+   * the 14 器物 hit-count keys — they take hpMul / supplyHpMul (archetypes.js `times`). `aspdAdd` (only when ≠ 0: an
+   * order with an attack-speed effect — 规程 co-op 终极 before the 2026-12-02 update, none since, or a custom round set
+   * to one) = attack speed added to every enemy's.
    * @param {number} r
    */
   baseEnemyScale(r) {
-    const e = this.mode.enemyScale && this.mode.enemyScale[String(this.srcRound(r))];
+    const rows = this.enemyRows;
+    const row = !rows || !Number.isInteger(r) ? null
+      : r >= 1 && r <= rows.rounds.length ? rows.rounds[r - 1] : rows.hidden && r === rows.rounds.length + 1 ? rows.hidden : null;
+    const e = row ?? (this.mode.enemyScale && this.mode.enemyScale[String(this.srcRound(r))]);
     if (!e || typeof e !== 'object') return { hpMul: 1, atkMul: 1, speedMul: 1 };
     const supply = numOr(e.supplyHp, 1);
     const aspdAdd = numOr(e.aspdAdd, 0);
-    const pr = this._planRound(r);
     return {
-      hpMul: Math.max(0.01, numOr(pr ? pr.hp : e.hp, 1)),
-      atkMul: Math.max(0, numOr(pr ? pr.atk : e.atk, 1)),
+      hpMul: Math.max(0.01, numOr(e.hp, 1)),
+      atkMul: Math.max(0, numOr(e.atk, 1)),
       speedMul: Math.max(0.01, numOr(e.speed, 1)),
       ...(supply > 0 && supply !== 1 ? { supplyHpMul: supply } : {}),
       ...(aspdAdd !== 0 ? { aspdAdd } : {}),
@@ -728,61 +731,31 @@ export class GameData {
 
   /**
    * Enemy multipliers of round r for every enemy but the leaders (their parts, escorts and the 特训 enemies included):
-   * the official table (baseEnemyScale) — under a custom 规则 match on its enemy steps and times its 敌人 percents
-   * (customScale). The leaders take leaderScale.
+   * baseEnemyScale — a custom match changes them only through its round effects (maintainer decision 2026-12-04: no
+   * percents for them). The leaders take leaderScale.
    * @param {number} r
    */
   enemyScale(r) {
-    const base = this.baseEnemyScale(r);
-    const e = this.custom?.enemies;
-    return e ? this._customScale(r, base, e) : base;
+    return this.baseEnemyScale(r);
   }
 
   /**
    * Multipliers of the leaders of round r (the 最终攻势 / 隐秘核心 leaders: their ATK / speed / DEF / RES — HP is the shared
    * pool, bossHpMul — and their mid-fight summons, content/bosses.js summonMods, which take the HP too): the round's
-   * official ones (baseEnemyScale), under a custom 规则 match on its enemy steps and times its 敌方领袖 percents (the
-   * 敌人 percents never reach them; their speed keeps the round's).
+   * (baseEnemyScale), under a custom 规则 match times its 敌方领袖 percents (their speed keeps the round's); `defMul` /
+   * `resMul` only when not 100 % (a spawn reads a missing one as 1; RES stays ≤ 100 in the unit's stats, units.js).
    * @param {number} r
    */
   leaderScale(r) {
     const base = this.baseEnemyScale(r);
-    const c = this.custom;
-    return c ? this._customScale(r, base, { ...c.leaders, speed: 100, stepHp: c.enemies?.stepHp, stepAtk: c.enemies?.stepAtk }) : base;
-  }
-
-  /**
-   * The official stat steps round r takes (config enemyScale kHp / kAtk; a custom round plan's own).
-   * @param {number} r
-   */
-  _steps(r) {
-    const pr = this._planRound(r);
-    const e = this.mode.enemyScale && this.mode.enemyScale[String(this.srcRound(r))];
-    return { kHp: numOr(pr ? pr.kHp : e?.kHp, 0), kAtk: numOr(pr ? pr.kAtk : e?.kAtk, 0) };
-  }
-
-  /**
-   * The custom form of a round's multipliers `base`: HP / ATK with each official step after round 1's at the setting's
-   * multiplier (shared/ruleset.js stepScale; null = the official one), then × the
-   * percents; `defMul` / `resMul` only when not 100 % (a spawn reads a missing one as 1; RES stays ≤ 100 in the unit's
-   * stats, units.js). `supplyHpMul` (the 补给线 share of hpMul) is kept as the official ratio.
-   * @param {number} r @param {ReturnType<GameData['baseEnemyScale']>} base
-   * @param {{ hp?: number, atk?: number, def?: number, res?: number, speed?: number, stepHp?: number|null, stepAtk?: number|null }} pct
-   */
-  _customScale(r, base, pct) {
+    const l = this.custom?.leaders;
+    if (!l) return base;
     /** @param {number | undefined} v */
     const p = (v) => (Number.isFinite(v) ? /** @type {number} */ (v) / 100 : 1);
-    let { hpMul, atkMul } = base;
-    if ((Number.isFinite(pct.stepHp) || Number.isFinite(pct.stepAtk)) && r !== 1) {
-      const k = this._steps(r), k1 = this._steps(1);
-      const oHp = officialStep(this.mode, 'hp'), oAtk = officialStep(this.mode, 'atk');
-      hpMul = stepScale(hpMul, k.kHp, k1.kHp, Number.isFinite(pct.stepHp) ? /** @type {number} */ (pct.stepHp) / 100 : oHp, oHp);
-      atkMul = stepScale(atkMul, k.kAtk, k1.kAtk, Number.isFinite(pct.stepAtk) ? /** @type {number} */ (pct.stepAtk) / 100 : oAtk, oAtk);
-    }
-    /** @type {{ hpMul: number, atkMul: number, speedMul: number, supplyHpMul?: number, aspdAdd?: number, defMul?: number, resMul?: number }} */
-    const out = { ...base, hpMul: hpMul * p(pct.hp), atkMul: atkMul * p(pct.atk), speedMul: base.speedMul * p(pct.speed) };
-    if (p(pct.def) !== 1) out.defMul = p(pct.def);
-    if (p(pct.res) !== 1) out.resMul = p(pct.res);
+    /** @type {ReturnType<GameData['baseEnemyScale']> & { defMul?: number, resMul?: number }} */
+    const out = { ...base, hpMul: base.hpMul * p(l.hp), atkMul: base.atkMul * p(l.atk) };
+    if (p(l.def) !== 1) out.defMul = p(l.def);
+    if (p(l.res) !== 1) out.resMul = p(l.res);
     return out;
   }
 

@@ -275,13 +275,14 @@ export function withBorrowed(own, foreign, ids, extraStages = []) {
  * within its range (customBanLimits); `stages.firstHalf` only where its data has those stages; `stages.extra` only
  * what another season lends it (borrowPlan: not its own, not one that plays as its own); `stages.ban` only its own
  * stages and those extra ones; `types.pick` 'ban' / 'force' of its own draw and 'allow' / 'force' of a type another
- * season lends. `from` = the season the settings were made in (a share code says it): a type that season picked was its
+ * season lends; `enemies.rounds` effects (`fx`) only the season's ENEMY effects (shared/ruleset.js customEnemyRows), a
+ * round left with no field dropped. `from` = the season the settings were made in (a share code says it): a type that season picked was its
  * own type, so another season does not turn it into a borrowed one — the pick is dropped, as the season's own types it
  * borrowed become its own picks ('force' kept, 'allow' = random). A file `own` lacks leaves its part as it is. The
  * match ignores whatever this drops (GameData keeps the ids its data knows and caps the ban counts), so a fitted ruleset
  * plays the same; the room's summary and the dialog then show what the match plays.
  * @param {unknown} raw custom settings
- * @param {{ bonds?: unknown, bosses?: unknown, stages?: unknown, factions?: unknown, config?: unknown }} own the season's
+ * @param {{ bonds?: unknown, bosses?: unknown, stages?: unknown, factions?: unknown, config?: unknown, effects?: unknown }} own the season's
  *   own files (a borrowed record in them is skipped)
  * @param {[string, PlanFiles][]} foreign [season, files] in borrowSeasons(season) order
  * @param {{ season?: string, from?: string | null }} [opts]
@@ -329,9 +330,18 @@ export function fitCustomToSeason(raw, own, foreign, { season, from = null } = {
       return sameSeason && lentTypes.has(k) && (v === 'allow' || v === 'force');
     }))
     : c.types.pick;
+  const effects = isObj(own?.effects) ? own.effects : null;
+  /** @type {Record<string, import('./ruleset.js').CustomRound>} */
+  const rounds = {};
+  for (const [r, o] of Object.entries(c.enemies.rounds)) {
+    const ok = !effects || o.fx === undefined || o.fx === '' || (isObj(effects[o.fx]) && sub(effects, o.fx).effectType === 'ENEMY');
+    if (!ok) dropped++;
+    rounds[r] = ok ? o : Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'fx'));
+  }
   return {
     rules: sanitizeCustom({
       ...c,
+      enemies: { ...c.enemies, rounds },
       bonds: { ...bonds, banCore, banAddon, pick: bondPick },
       types: { ...c.types, pick: typePick },
       bosses: { ...c.bosses, ban: bossBan, extra: bossExtra },

@@ -64,11 +64,14 @@ export const isQueuePreset = (v) => typeof v === 'string' && QUEUE_PRESETS.inclu
 
 // ---- custom settings ---------------------------------------------------------------------------------------------
 
-/** The settings' format version (the stored presets and the share codes carry it; sanitizeCustom reads older ones). */
-export const CUSTOM_VERSION = 1;
+/**
+ * The settings' format version (the stored presets and the share codes carry it; sanitizeCustom reads older ones). 2:
+ * the enemies' round effects (`enemies.base` / `enemies.rounds`) in place of the stat percents and steps.
+ */
+export const CUSTOM_VERSION = 2;
 
-/** The largest custom settings object the wire takes (JSON length; protocol.js isCustomWire). */
-export const CUSTOM_MAX_JSON = 4096;
+/** The largest custom settings object the wire takes (JSON length; protocol.js isCustomWire): every round set too. */
+export const CUSTOM_MAX_JSON = 8192;
 
 /**
  * The ranges of the numeric settings (maintainer decisions 2026-10-18). The bond ban counts keep the official range of
@@ -84,21 +87,28 @@ export const CUSTOM_LIMITS = Object.freeze({
   hitLimit: Object.freeze([100000, 5000000]),
   /** 特训敌人 types per match: the 15 round slots hold five types of three (factions.json maxLevelCnt / types[].count) */
   types: Object.freeze([0, 5]),
-  /** the enemies' rise per official stat step (enemies.stepHp / stepAtk), in hundredths: ×1.00 – ×2.00 */
-  step: Object.freeze([100, 200]),
+  /** the round numbers enemies.rounds may set: the most rounds and the 隐秘核心 after them */
+  round: Object.freeze([1, 21]),
+  /** a 机变 family's weight in a 随机 round (enemies.rounds[r].w), the integers of choices.json schedule's weights */
+  weight: Object.freeze([0, 100]),
   /** list / map sizes: far above the data's 23 bonds, 10 leaders and 11 stages */
   ids: 48,
 });
 
 /**
- * The quick picks of the enemies' rise per step (the dialog's 快速选择, stepPreset): the power each puts on the mode's
- * official multiplier per step — gentle ¾, steep 1¼, flat none (round 1's stats the whole match) [ASSUMED·자료 없음: the shapes are
- * this remake's, maintainer decision 2026-10-18 named them only; the first powers ½ / 1½ were too far apart, maintainer
- * feedback the same day]. Since maintainer decision 2026-11-15 they only fill enemies.stepHp / stepAtk; settings saved
- * with the former `curve` field read as these (sanitizeCustom).
+ * The base orders of the enemies' round effects (enemies.base, maintainer decision 2026-12-04): a difficulty's official
+ * order (config.json modes[m].enemyEffects of the room's type, co-op or solo: customBaseMode) or none at all.
  */
-/** @type {Readonly<Record<string, number>>} */
-export const CUSTOM_STEP_PRESETS = Object.freeze({ gentle: 0.75, steep: 1.25, flat: 0 });
+export const CUSTOM_ENEMY_BASES = Object.freeze(['FUNNY', 'NORMAL', 'HARD', 'ABYSS', 'none']);
+/** The 机变 families a round may be set to (choices.json schedule families: 赏金通缉 / 物资补给 / 机密商店 / 战术决策). */
+export const CUSTOM_SP_FAMILIES = Object.freeze(['bounty', 'supply', 'shop', 'tactic']);
+/**
+ * A round's 机变 setting (enemies.rounds[r].sp, maintainer decision 2026-12-07): none, 随机 (the families by weight),
+ * or one family.
+ */
+export const CUSTOM_SP_KINDS = Object.freeze(['', 'random', ...CUSTOM_SP_FAMILIES]);
+/** A 随机 round's weights need this many families above 0 (maintainer decision 2026-12-07: one left is a fixed family). */
+export const CUSTOM_SP_MIN_FAMILIES = 2;
 /** What a hit of the limit or more on a leader does: cancelled (official), lands as the limit, no limit. */
 export const CUSTOM_HIT_MODES = Object.freeze(['void', 'clamp', 'none']);
 /** The prep length (co-op only): official, ×1.5, ×2, or a fixed number of seconds (`prepSec`). */
@@ -116,9 +126,11 @@ export const OFFICIAL_TYPE_COUNT = 3;
 /**
  * Every custom setting at its official value. `null` = the difficulty's own value (the bond ban counts, the round count).
  *   bonds    banCore / banAddon: bonds drawn absent each match · noLayerCap: no 999-layer cap · pick: { bondId: 'ban'|'allow' }
- *   enemies  normal enemies (特训 enemies, escorts, parts too): percent of hp / atk / def / res / speed · stepHp /
- *            stepAtk: the multiplier per official stat step in hundredths, the leaders' too (null = the official one;
- *            stepScale)
+ *   enemies  the round effects of every enemy, the leaders too (maintainer decisions 2026-12-04, 2026-12-07): base — the
+ *            order the rounds take their ENEMY effect from (CUSTOM_ENEMY_BASES, null = the room's difficulty's own) ·
+ *            rounds: { [round]: { fx?, sp?, w? } } the rounds set by hand, only the fields set (absent = the base's):
+ *            fx an ENEMY effect id ('' = none: customEnemyRows), sp the 机变 kind (CUSTOM_SP_KINDS), w the 随机 weights
+ *            { bounty, supply, shop, tactic } (only beside sp 'random' or none; withCustomRound leaves out a default)
  *   leaders  the leaders of 最终攻势 / 隐秘核心 and their summons: percent of hp (the shared pool) / atk / def / res
  *   types    the 特训敌人 types of the match (factions.json types with involveRandom): count — how many are drawn (null =
  *            the official 3) · pick: { type: 'ban'|'force'|'allow' } — never / always drawn, another season's
@@ -137,7 +149,7 @@ export const OFFICIAL_TYPE_COUNT = 3;
 export const CUSTOM_OFFICIAL = deepFreeze({
   v: CUSTOM_VERSION,
   bonds: { banCore: null, banAddon: null, noLayerCap: false, pick: {} },
-  enemies: { hp: 100, atk: 100, def: 100, res: 100, speed: 100, stepHp: null, stepAtk: null },
+  enemies: { base: null, rounds: {} },
   leaders: { hp: 100, atk: 100, def: 100, res: 100 },
   types: { count: null, pick: {} },
   bosses: { ban: [], hitMode: 'void', hitLimit: BOSS_HIT_LIMIT, extra: [] },
@@ -151,7 +163,7 @@ export const CUSTOM_OFFICIAL = deepFreeze({
  * @typedef {{
  *   v: number,
  *   bonds: { banCore: number|null, banAddon: number|null, noLayerCap: boolean, pick: Record<string, string> },
- *   enemies: { hp: number, atk: number, def: number, res: number, speed: number, stepHp: number|null, stepAtk: number|null },
+ *   enemies: { base: string|null, rounds: Record<string, CustomRound> },
  *   leaders: { hp: number, atk: number, def: number, res: number },
  *   types: { count: number|null, pick: Record<string, string> },
  *   bosses: { ban: string[], hitMode: string, hitLimit: number, extra: string[] },
@@ -160,6 +172,7 @@ export const CUSTOM_OFFICIAL = deepFreeze({
  *   pool: { chess: number, items: number },
  * }} CustomSettings
  */
+/** One round set by hand (CUSTOM_OFFICIAL `enemies.rounds`). @typedef {{ fx?: string, sp?: string, w?: Record<string, number> }} CustomRound */
 
 /** The settings field of each boolean option (the custom ruleset's options are read from them). */
 /** @type {Readonly<Record<string, (c: CustomSettings) => boolean>>} */
@@ -223,10 +236,8 @@ export function sanitizeCustom(raw) {
     return out;
   };
   const pick = picks(b.pick, CUSTOM_BOND_PICKS);
-  // the former `curve` field (settings saved before maintainer decision 2026-11-15): a shaped curve reads as its quick
-  // pick at the 盟约 steps (stepPreset without a mode), 'step' / 'official' as the multipliers given
-  const legacy = typeof e.curve === 'string' && Object.hasOwn(CUSTOM_STEP_PRESETS, e.curve) ? stepPreset(null, e.curve) : null;
-  const steps = e.curve === 'official' ? { stepHp: null, stepAtk: null } : legacy ?? e;
+  // settings saved before the round effects (their percents, steps and `curve`) read as the official order
+  // (maintainer decision 2026-12-04): those fields are dropped like any unknown one
   return deepFreeze({
     v: CUSTOM_VERSION,
     bonds: {
@@ -235,11 +246,7 @@ export function sanitizeCustom(raw) {
       noLayerCap: bool(b.noLayerCap, O.bonds.noLayerCap),
       pick,
     },
-    enemies: {
-      hp: pct(e.hp, 100), atk: pct(e.atk, 100), def: pct(e.def, 100), res: pct(e.res, 100), speed: pct(e.speed, 100),
-      stepHp: intOrNull(steps.stepHp, CUSTOM_LIMITS.step),
-      stepAtk: intOrNull(steps.stepAtk, CUSTOM_LIMITS.step),
-    },
+    enemies: { base: oneOf(e.base, CUSTOM_ENEMY_BASES, null), rounds: customRounds(e.rounds) },
     leaders: { hp: pct(l.hp, 100), atk: pct(l.atk, 100), def: pct(l.def, 100), res: pct(l.res, 100) },
     types: { count: intOrNull(ty.count, CUSTOM_LIMITS.types), pick: picks(ty.pick, CUSTOM_TYPE_PICKS) },
     bosses: {
@@ -263,6 +270,64 @@ export function sanitizeCustom(raw) {
     },
     pool: { chess: pct(p.chess, 100), items: pct(p.items, 100) },
   });
+}
+
+/**
+ * The weights of a 随机 round in CUSTOM_SP_FAMILIES order (each an integer in CUSTOM_LIMITS.weight, a missing one 0), or
+ * null when fewer than CUSTOM_SP_MIN_FAMILIES are above 0 (the default weights then: maintainer decision 2026-12-07).
+ * @param {unknown} v @returns {Record<string, number> | null}
+ */
+function spWeights(v) {
+  if (!isObj(v)) return null;
+  const w = Object.fromEntries(CUSTOM_SP_FAMILIES.map((f) => [f, intIn(v[f], CUSTOM_LIMITS.weight, 0)]));
+  return Object.values(w).filter((n) => n > 0).length >= CUSTOM_SP_MIN_FAMILIES ? w : null;
+}
+
+/**
+ * The rounds set by hand (enemies.rounds) as sanitizeCustom keeps them: round keys in CUSTOM_LIMITS.round, ascending;
+ * `fx` an id of the right form or '' (the match keeps the ENEMY effects its season has), `sp` a CUSTOM_SP_KINDS value,
+ * `w` beside an absent or 'random' `sp` only (spWeights); a round with no field left is dropped.
+ * @param {unknown} m @returns {Record<string, CustomRound>}
+ */
+function customRounds(m) {
+  /** @type {Record<string, CustomRound>} */
+  const out = {};
+  if (!isObj(m)) return out;
+  const [lo, hi] = CUSTOM_LIMITS.round;
+  const keys = Object.keys(m).filter((k) => /^[1-9]\d*$/.test(k) && Number(k) >= lo && Number(k) <= hi).sort((a, b) => Number(a) - Number(b));
+  for (const k of keys) {
+    const v = m[k];
+    if (!isObj(v)) continue;
+    /** @type {CustomRound} */
+    const o = {};
+    if (v.fx === '' || isIdStr(v.fx)) o.fx = /** @type {string} */ (v.fx);
+    if (typeof v.sp === 'string' && CUSTOM_SP_KINDS.includes(v.sp)) o.sp = v.sp;
+    const w = o.sp === undefined || o.sp === 'random' ? spWeights(v.w) : null;
+    if (w) o.w = w;
+    if (Object.keys(o).length) out[k] = o;
+  }
+  return out;
+}
+
+/**
+ * Round `r` of the rounds set by hand (enemies.rounds) with `patch` applied: a field given `undefined`, or a value equal
+ * to the default `dflt` gives for it (the base order's effect, the official 机变 kind, the default weights), is left out
+ * — a default is never stored, so the round follows the official data when it changes (maintainer decision
+ * 2026-12-07) —, `w` too when `sp` is a fixed family or none, and the round when nothing is left. The dialog's one way
+ * to edit a round.
+ * @param {unknown} rounds @param {number} r @param {CustomRound} patch @param {CustomRound} [dflt]
+ * @returns {Record<string, CustomRound>}
+ */
+export function withCustomRound(rounds, r, patch, dflt = {}) {
+  const all = customRounds(rounds);
+  const key = String(r);
+  /** @type {Record<string, unknown>} */
+  const cur = { ...(all[key] || {}), ...patch };
+  const same = (/** @type {string} */ k) => cur[k] === undefined || (/** @type {Record<string, unknown>} */ (dflt)[k] !== undefined
+    && JSON.stringify(k === 'w' ? spWeights(cur[k]) : cur[k]) === JSON.stringify(k === 'w' ? spWeights(/** @type {Record<string, unknown>} */ (dflt)[k]) : /** @type {Record<string, unknown>} */ (dflt)[k]));
+  for (const k of ['fx', 'sp', 'w']) if (same(k)) delete cur[k];
+  delete all[key];
+  return customRounds({ ...all, [key]: cur });
 }
 
 /**
@@ -397,10 +462,11 @@ export function officialBans(config, difficulty, size) {
 
 /**
  * The settings that differ from the official ones, as dotted paths grouped by the dialog's tab (`bonds.banCore`,
- * `bonds.pick.yanShip`, `bosses.ban.boss_5` …: one per bond, leader and stage). `base` gives the difficulty's own values
- * of the `null` fields (bans { core, addon }, rounds): an explicit value equal to them is no difference.
+ * `bonds.pick.yanShip`, `bosses.ban.boss_5`, `enemies.rounds.6.sp` …: one per bond, leader, stage and round field set).
+ * `base` gives the difficulty's own values of the `null` fields (bans { core, addon }, rounds, the difficulty the
+ * enemies' base order names): an explicit value equal to them is no difference.
  * @param {unknown} raw
- * @param {{ bans?: { core?: number, addon?: number } | null, rounds?: number | null }} [base]
+ * @param {{ bans?: { core?: number, addon?: number } | null, rounds?: number | null, difficulty?: string | null }} [base]
  * @returns {string[]}
  */
 export function customDiffs(raw, base = {}) {
@@ -412,9 +478,9 @@ export function customDiffs(raw, base = {}) {
   if (!same(c.bonds.banAddon, base.bans?.addon)) out.push('bonds.banAddon');
   if (c.bonds.noLayerCap !== O.bonds.noLayerCap) out.push('bonds.noLayerCap');
   for (const k of Object.keys(c.bonds.pick)) out.push(`bonds.pick.${k}`);
-  for (const sec of /** @type {const} */ (['enemies', 'leaders'])) {
-    for (const [k, v] of Object.entries(c[sec])) if (v !== /** @type {Record<string, unknown>} */ (O[sec])[k]) out.push(`${sec}.${k}`);
-  }
+  if (c.enemies.base !== null && c.enemies.base !== base.difficulty) out.push('enemies.base');
+  for (const [r, o] of Object.entries(c.enemies.rounds)) for (const k of Object.keys(o)) out.push(`enemies.rounds.${r}.${k}`);
+  for (const [k, v] of Object.entries(c.leaders)) if (v !== /** @type {Record<string, unknown>} */ (O.leaders)[k]) out.push(`leaders.${k}`);
   if (!same(c.types.count, OFFICIAL_TYPE_COUNT)) out.push('types.count');
   for (const k of Object.keys(c.types.pick)) out.push(`types.pick.${k}`);
   for (const id of c.bosses.ban) out.push(`bosses.ban.${id}`);
@@ -444,98 +510,35 @@ export function customPoolCount(n, pct) {
   return Math.max(1, Math.round((n * /** @type {number} */ (pct)) / 100));
 }
 
-// ---- the custom round plan and stat steps ------------------------------------------------------------------------
+// ---- the custom round plan and the round effects ------------------------------------------------------------------
 
 /**
- * The official multiplier of one stat step of a mode (config.json enemyScale: hp = base × step^kHp, atk = base ×
- * step^kAtk) — read off its rows with the fewest and the most steps, HP from the rows without a 补给线 share (supplyHp:
- * co-op 终极's HP rows carry it on top): 盟约 HP ×1.2, ATK ×1.1, 规程 ATK ×1.11. A mode
- * whose rows never step: ×1.2 / ×1.1. @param {StepMode | null | undefined} mode @param {'hp'|'atk'} stat
- */
-export function officialStep(mode, stat) {
-  const kKey = stat === 'hp' ? 'kHp' : 'kAtk';
-  const scale = mode?.enemyScale;
-  /** @type {{ k: number, v: number }[]} */
-  const rows = [];
-  for (const e of isObj(scale) ? Object.values(scale) : []) {
-    if (!isObj(e)) continue;
-    const k = e[kKey], v = Number(e[stat]);
-    if (typeof k === 'number' && Number.isFinite(k) && v > 0 && (stat !== 'hp' || e.supplyHp == null || e.supplyHp === 1)) rows.push({ k, v });
-  }
-  /** @type {{ k: number, v: number } | null} */
-  let lo = null;
-  /** @type {{ k: number, v: number } | null} */
-  let hi = null;
-  for (const e of rows) {
-    if (!lo || e.k < lo.k) lo = e;
-    if (!hi || e.k > hi.k) hi = e;
-  }
-  if (!lo || !hi || hi.k === lo.k) return stat === 'hp' ? 1.2 : 1.1;
-  return Math.round((hi.v / lo.v) ** (1 / (hi.k - lo.k)) * 1e4) / 1e4;
-}
-
-/** A mode record as officialStep / stepPreset read it (config.json modes[id]: its enemyScale rows). @typedef {{ enemyScale?: unknown }} StepMode */
-
-/**
- * The multipliers a quick pick (CUSTOM_STEP_PRESETS) fills in, in hundredths: the mode's official step to the pick's
- * power, rounded — 盟约 gentle ×1.15 HP / ×1.07 ATK, steep ×1.26 / ×1.13, flat ×1.00 / ×1.00. Another name (official)
- * gives nulls, the official steps. @param {StepMode | null | undefined} mode (null: the 盟约 steps, officialStep's own) @param {string} name
- * @returns {{ stepHp: number | null, stepAtk: number | null }}
- */
-export function stepPreset(mode, name) {
-  const p = Object.hasOwn(CUSTOM_STEP_PRESETS, name) ? CUSTOM_STEP_PRESETS[name] : null;
-  if (p == null) return { stepHp: null, stepAtk: null };
-  const at = (/** @type {'hp'|'atk'} */ stat) => intIn(100 * officialStep(mode, stat) ** p, CUSTOM_LIMITS.step, null);
-  return { stepHp: at('hp'), stepAtk: at('atk') };
-}
-
-/**
- * A stat multiplier of a round under custom steps (enemies.stepHp / stepAtk): the official multiplier `m` with each
- * official step it took after round 1 (`k − k1`) at `step` instead of the official `official` — round 1 stays as it is
- * (maintainer decision 2026-11-15: the multiplier per step, the official step rounds kept). @param {number} m
- * @param {number} k @param {number} k1 @param {number} step @param {number} official
- */
-export function stepScale(m, k, k1, step, official) {
-  if (!(official > 0) || !(step > 0) || step === official || !Number.isFinite(k - k1)) return m;
-  return m * (step / official) ** (k - k1);
-}
-
-/**
- * The rounds of a custom round count: for each round 1..n its `src` (the official round whose waves, timers and
- * stats it uses) and `kind` — 'normal', 'sp' (a 机变 round), 'ext' (an added round), 'boss' (最终攻势, always the
- * last) —, `kHp` / `kAtk`, the official stat steps it takes, and `hp` / `atk`, its official multipliers (config.json
- * enemyScale: a step is officialStep — 盟约 ×1.2 hp, ×1.1 atk — on the mode's base); `hidden` = the 隐秘核心 after it (src = the mode's), or
- * null. Fewer rounds drop normal rounds from the middle, first those whose stat steps another kept round has (the 机变
- * rounds, round 1 and the final assault stay); more rounds keep 1..last−1 and add rounds that cycle the three late waves
- * before the final assault (last−3..last−1), their steps rising on from the last of them by the slope of those three
- * [ASSUMED], the final assault and the hidden core rising as much.
- * @param {{ lastRound?: number, hiddenRound?: number | null, spRounds?: number[], enemyScale?: Record<string, { kHp?: number, kAtk?: number, hp?: number, atk?: number }> }} mode
+ * The rounds of a custom round count: for each round 1..n its `src` (the official round whose waves, timers and 机变
+ * schedule it uses), `kind` — 'normal', 'sp' (a 机变 round), 'ext' (an added round), 'boss' (最终攻势, always the
+ * last) — and `fx`, the official rounds whose ENEMY effects (config.json enemyEffects) it adds: a kept round those
+ * of the rounds dropped before it too, so it stands at its official multipliers; `hidden` = the 隐秘核心 after them
+ * (src = the mode's), or null. Fewer rounds drop normal rounds from the middle, first those whose stat steps another
+ * kept round has (config enemyScale kHp / kAtk; the 机变 rounds, round 1 and the final assault stay); more rounds keep
+ * 1..last−1 and add rounds that cycle the three late waves before the final assault (last−3..last−1), each adding the
+ * effect of the round it repeats (maintainer decision 2026-12-04), the final assault and the hidden core their own on top.
+ * @param {{ lastRound?: number, hiddenRound?: number | null, spRounds?: number[], enemyScale?: Record<string, { kHp?: number, kAtk?: number }> }} mode
  * @param {number | null} [n] the custom count (null = the mode's)
- * @returns {{ rounds: PlanRound[], hidden: { src: number, kHp: number, kAtk: number, hp: number, atk: number } | null }}
+ * @returns {{ rounds: PlanRound[], hidden: { src: number, fx: number[] } | null }}
  */
 export function customRoundPlan(mode, n = null) {
   const lr = mode?.lastRound;
   const last = typeof lr === 'number' && Number.isInteger(lr) && lr > 0 ? lr : 14;
   const sp = new Set((Array.isArray(mode?.spRounds) ? mode.spRounds : []).filter(Number.isInteger));
-  const num = (/** @type {unknown} */ v, /** @type {number} */ d) => (Number.isFinite(v) ? /** @type {number} */ (v) : d);
-  const stats = (/** @type {number} */ r) => {
-    const e = mode?.enemyScale?.[r];
-    return { kHp: num(e?.kHp, 0), kAtk: num(e?.kAtk, 0), hp: num(e?.hp, 1), atk: num(e?.atk, 1) };
-  };
-  /** steps added on top of a round's own (an added round, or what the added rounds lift the final rounds by) */
-  const sHp = officialStep(mode, 'hp'), sAtk = officialStep(mode, 'atk');
-  /** @param {{ kHp: number, kAtk: number, hp: number, atk: number }} st @param {number} dHp @param {number} dAtk */
-  const lifted = (st, dHp, dAtk) => ({ kHp: st.kHp + dHp, kAtk: st.kAtk + dAtk, hp: st.hp * sHp ** dHp, atk: st.atk * sAtk ** dAtk });
+  const num = (/** @type {unknown} */ v) => (Number.isFinite(v) ? /** @type {number} */ (v) : 0);
   const want = Number.isInteger(n) ? /** @type {number} */ (n) : last;
   /** @type {(r: number) => 'normal'|'sp'|'boss'} */
   const kindOf = (r) => (r === last ? 'boss' : sp.has(r) ? 'sp' : 'normal');
   /** @type {PlanRound[]} */
   let list = [];
-  let lift = { kHp: 0, kAtk: 0 };
   if (want <= last) {
     const kept = Array.from({ length: last }, (_, i) => i + 1);
     const mid = (last + 1) / 2;
-    const key = (/** @type {number} */ r) => { const s = stats(r); return `${s.kHp}/${s.kAtk}`; };
+    const key = (/** @type {number} */ r) => { const e = mode?.enemyScale?.[r]; return `${num(e?.kHp)}/${num(e?.kAtk)}`; };
     while (kept.length > Math.max(1, want)) {
       const removable = kept.filter((r) => kindOf(r) === 'normal' && r !== 1);
       if (!removable.length) break;
@@ -544,24 +547,151 @@ export function customRoundPlan(mode, n = null) {
       pool.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
       kept.splice(kept.indexOf(pool[0]), 1);
     }
-    list = kept.map((r) => ({ src: r, kind: kindOf(r), ...stats(r) }));
+    list = kept.map((r, i) => ({ src: r, kind: kindOf(r), fx: Array.from({ length: r - (i ? kept[i - 1] : 0) }, (_, j) => r - j).reverse() }));
   } else {
-    for (let r = 1; r < last; r++) list.push({ src: r, kind: kindOf(r), ...stats(r) });
+    for (let r = 1; r < last; r++) list.push({ src: r, kind: kindOf(r), fx: [r] });
     const late = [last - 3, last - 2, last - 1].filter((r) => r >= 1);
-    const a = stats(late[0] ?? 1), b = stats(late[late.length - 1] ?? 1);
-    const per = late.length > 1 ? { kHp: (b.kHp - a.kHp) / (late.length - 1), kAtk: (b.kAtk - a.kAtk) / (late.length - 1) } : { kHp: 0, kAtk: 0 };
-    const extra = want - last;
-    for (let i = 1; i <= extra; i++) {
-      list.push({ src: late[(i - 1) % late.length], kind: 'ext', ...lifted(b, per.kHp * i, per.kAtk * i) });
+    for (let i = 1; i <= want - last; i++) {
+      const src = late[(i - 1) % late.length] ?? 1;
+      list.push({ src, kind: 'ext', fx: [src] });
     }
-    lift = { kHp: per.kHp * extra, kAtk: per.kAtk * extra };
-    list.push({ src: last, kind: 'boss', ...lifted(stats(last), lift.kHp, lift.kAtk) });
+    list.push({ src: last, kind: 'boss', fx: [last] });
   }
-  const h = Number.isInteger(mode?.hiddenRound) ? mode.hiddenRound : null;
-  return { rounds: list, hidden: h ? { src: h, ...lifted(stats(h), lift.kHp, lift.kAtk) } : null };
+  const h = Number.isInteger(mode?.hiddenRound) ? /** @type {number} */ (mode.hiddenRound) : null;
+  return { rounds: list, hidden: h ? { src: h, fx: [h] } : null };
 }
 
-/** @typedef {{ src: number, kind: 'normal'|'sp'|'ext'|'boss', kHp: number, kAtk: number, hp: number, atk: number }} PlanRound */
+/** @typedef {{ src: number, kind: 'normal'|'sp'|'ext'|'boss', fx: number[] }} PlanRound */
+
+/**
+ * The fold of the enemies' round effects (config.json enemyScale / enemyEffects; tools/build-data.mjs builds and checks
+ * the rows with it): the multipliers from ×1, `kAtk` / `kHp` counting the ATK / HP buffs, `supplyHp` the share of `hp`
+ * from the HP-only buffs (补给线: the 器物 hit-count keys and two leader summons do not take it — archetypes.js `times`,
+ * bosses.js supplyExcluded).
+ * @typedef {{ atk: number, hp: number, speed: number, kAtk: number, kHp: number, aspdAdd: number, supplyHp: number }} EnemyFold
+ */
+/** @type {Readonly<EnemyFold>} */
+export const ENEMY_FOLD_START = Object.freeze({ atk: 1, hp: 1, speed: 1, kAtk: 0, kHp: 0, aspdAdd: 0, supplyHp: 1 });
+
+/**
+ * The fold after one round's effect entry: null (no new effect: the state as it is), an ENEMY effect id — its buffs
+ * (`buffsOf(id)`) multiply in, `enemy_attribute_mul` atk / max_hp, `env_gbuff_new` enemy_move_speed_mul ×(1 + move_speed),
+ * and `enemy_attribute_add` attack_speed adds up (`aspdAdd`) — or a round's own share `{ atk?, hp?, speed?, supplyHp?,
+ * aspdAdd? }` (factors on the state, `aspdAdd` added: a round no single effect gives). A max_hp buff joins `supplyHp`
+ * when `supplyOf(buff)` says the 补给线 exclusions are its own (default: an HP-only buff — what tools/build-data.mjs
+ * checks every buff of an official order against; a match asks enemySupplyBuff, as 规程's HP-only 攻坚装备 XXV / XLVI /
+ * XLIX / LI leave the 器物 hit-count keys in).
+ * @param {Readonly<EnemyFold>} s @param {unknown} entry
+ * @param {(id: string) => readonly EffectBuff[]} buffsOf
+ * @param {(b: EffectBuff) => boolean} [supplyOf]
+ * @returns {EnemyFold}
+ */
+export function enemyEffectStep(s, entry, buffsOf, supplyOf = (b) => b.bb?.atk == null) {
+  const n = { ...s };
+  if (entry == null) return n;
+  if (typeof entry === 'object') {
+    const e = /** @type {Record<string, unknown>} */ (entry);
+    const f = (/** @type {string} */ k) => (typeof e[k] === 'number' ? /** @type {number} */ (e[k]) : 1);
+    n.atk *= f('atk'); n.hp *= f('hp'); n.speed *= f('speed'); n.supplyHp *= f('supplyHp');
+    n.aspdAdd += typeof e.aspdAdd === 'number' ? e.aspdAdd : 0;
+    return n;
+  }
+  if (typeof entry !== 'string') return n;
+  for (const b of buffsOf(entry)) {
+    const bb = b.bb || {};
+    if (b.key === 'enemy_attribute_mul') {
+      if (bb.atk != null) { n.atk *= bb.atk; n.kAtk++; }
+      if (bb.max_hp != null) { n.hp *= bb.max_hp; n.kHp++; if (supplyOf(b)) n.supplyHp *= bb.max_hp; }
+    } else if (b.key === 'enemy_attribute_add') n.aspdAdd += bb.attack_speed ?? 0;
+    else if (b.key === 'env_gbuff_new' && b.bbStr?.key === 'enemy_move_speed_mul') n.speed *= 1 + (bb.move_speed ?? 0);
+  }
+  return n;
+}
+
+/** An effect buff as the fold reads it (effects.json buffs[]). @typedef {{ key?: string, bb?: Record<string, number>, bbStr?: Record<string, string> }} EffectBuff */
+
+/**
+ * The buffs of a season's ENEMY effect (effects.json), none for any other id — what enemyEffectStep folds in a match.
+ * @param {unknown} effects @returns {(id: string) => EffectBuff[]}
+ */
+export function enemyEffectBuffs(effects) {
+  return (id) => {
+    const e = isObj(effects) && Object.hasOwn(effects, id) ? effects[id] : null;
+    return isObj(e) && e.effectType === 'ENEMY' && Array.isArray(e.buffs) ? e.buffs : [];
+  };
+}
+
+/** A buff's enemy_exclude keys, sorted and joined. @param {EffectBuff | null | undefined} b */
+const excludeList = (b) => [...new Set(String(b?.bbStr?.enemy_exclude ?? '').split('|').filter(Boolean))].sort().join('|');
+
+/**
+ * Whether a max_hp buff of a season's effect is a 补给线 share (enemyEffectStep `supplyOf`): its enemy_exclude list is
+ * the season's 补给线II (`aceffect_enemy_2_2`) one — the 器物 hit-count keys out (the engine takes the share back out of
+ * them: archetypes.js `times`); without that effect, an HP-only buff.
+ * @param {unknown} effects @returns {(b: EffectBuff) => boolean}
+ */
+export function enemySupplyBuff(effects) {
+  const ref = enemyEffectBuffs(effects)('aceffect_enemy_2_2').find((b) => b.key === 'enemy_attribute_mul' && b.bb?.max_hp != null);
+  const list = ref ? excludeList(ref) : null;
+  return (b) => (list == null ? b.bb?.atk == null : excludeList(b) === list);
+}
+
+/** A mode record as the round effects read it (config.json modes[id]). @typedef {{ type?: string, difficulty?: string, enemyScale?: Record<string, Record<string, number>>, enemyEffects?: Record<string, unknown> }} EffectMode */
+
+/**
+ * The mode whose official order the enemies' base (enemies.base) names: the room's own mode for null or its own
+ * difficulty, else the first mode of the room's type (co-op / solo) with that difficulty in config.json order (规程's
+ * solo grades of one difficulty share one table), the room's own when the season has none; null for 'none'.
+ * @param {EffectMode | null | undefined} mode @param {unknown} modes config.json modes @param {unknown} base
+ * @returns {EffectMode | null}
+ */
+export function customBaseMode(mode, modes, base) {
+  if (base === 'none') return null;
+  const own = mode || {};
+  if (typeof base !== 'string' || !CUSTOM_ENEMY_BASES.includes(base) || own.difficulty === base) return own;
+  const hit = isObj(modes) ? Object.values(modes).find((m) => isObj(m) && m.type === own.type && m.difficulty === base) : null;
+  return /** @type {EffectMode | undefined} */ (hit) ?? own;
+}
+
+/**
+ * The enemies' multipliers of each round of a custom match (maintainer decision 2026-12-04: the base order + the rounds
+ * set by hand): `rounds` for the plan's rounds 1..n, `hidden` for its 隐秘核心. Each round adds the base order's effects
+ * of its plan `fx` rounds (customBaseMode's enemyEffects; 'none': none) — or, set by hand (`enemies.rounds[r].fx`), that
+ * one effect or none ('' ) in their place; an id the season's `effects` lacks as an ENEMY effect is ignored. Until the
+ * first round set by hand or added, a round takes its base mode's enemyScale row of its `src` as it is (the rows are
+ * the folded effects rounded: an untouched round plays the official numbers to the last digit).
+ * @param {EffectMode | null | undefined} mode the room's mode @param {unknown} modes config.json modes
+ * @param {unknown} effects the season's effects.json @param {{ base?: unknown, rounds?: unknown } | null | undefined} enemies
+ * @param {ReturnType<typeof customRoundPlan>} plan
+ * @returns {{ rounds: EnemyRow[], hidden: EnemyRow | null }}
+ */
+export function customEnemyRows(mode, modes, effects, enemies, plan) {
+  const baseMode = customBaseMode(mode, modes, enemies?.base);
+  const buffs = enemyEffectBuffs(effects), supplyOf = enemySupplyBuff(effects);
+  const set = isObj(enemies?.rounds) ? /** @type {Record<string, unknown>} */ (enemies.rounds) : {};
+  const num = (/** @type {unknown} */ v, /** @type {number} */ d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+  /** @type {EnemyFold} */
+  let s = ENEMY_FOLD_START;
+  let exact = true;
+  /** @param {EnemyFold} f @returns {EnemyRow} */
+  const rowOf = (f) => ({ atk: f.atk, hp: f.hp, speed: f.speed, supplyHp: f.supplyHp, aspdAdd: f.aspdAdd });
+  /** @param {{ src: number, fx: number[], kind?: string }} pr @param {number} r */
+  const next = (pr, r) => {
+    const o = set[String(r)];
+    const fx = isObj(o) && typeof o.fx === 'string' && (o.fx === '' || buffs(o.fx).length) ? o.fx : null;
+    const row = baseMode ? baseMode.enemyScale?.[pr.src] : { atk: 1, hp: 1, speed: 1 };
+    if (fx != null || pr.kind === 'ext') exact = false;
+    if (fx != null) s = enemyEffectStep(s, fx || null, buffs, supplyOf);
+    else if (exact && isObj(row)) {
+      s = { ...ENEMY_FOLD_START, atk: num(row.atk, 1), hp: num(row.hp, 1), speed: num(row.speed, 1), supplyHp: num(row.supplyHp, 1), aspdAdd: num(row.aspdAdd, 0) };
+    } else for (const src of pr.fx) s = enemyEffectStep(s, baseMode?.enemyEffects?.[src] ?? null, buffs, supplyOf);
+    return rowOf(s);
+  };
+  const rounds = plan.rounds.map((pr, i) => next(pr, i + 1));
+  return { rounds, hidden: plan.hidden ? next(plan.hidden, plan.rounds.length + 1) : null };
+}
+
+/** A round's enemy multipliers (customEnemyRows; supplyHp 1 / aspdAdd 0 = none). @typedef {{ atk: number, hp: number, speed: number, supplyHp: number, aspdAdd: number }} EnemyRow */
 
 /** The multiplier of each prep length setting (`fixed` takes flow.prepSec instead). */
 /** @type {Readonly<Record<string, number>>} */

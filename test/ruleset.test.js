@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 import {
   RULE_OPTIONS, RULE_PRESETS, QUEUE_PRESETS, DEFAULT_PRESET, PRESET_LABELS, isRulePreset, isQueuePreset, resolveRuleset, rulesetKey,
-  simRuleFlags, sanitizeCustom, optionsOfCustom, customDiffs, sameRuleset, rulesetWire, customRoundPlan, stepPreset, CUSTOM_STEP_PRESETS,
+  simRuleFlags, sanitizeCustom, optionsOfCustom, customDiffs, sameRuleset, rulesetWire, customRoundPlan, customEnemyRows, withCustomRound, enemySupplyBuff,
   customPrepSeconds, keepUnbanned, customPoolCount, seasonOfficialOptions,
   CUSTOM_OFFICIAL, CUSTOM_CASUAL, CUSTOM_LIMITS, CUSTOM_VERSION,
 } from '../shared/ruleset.js';
@@ -114,7 +114,12 @@ test('custom settings: every field at its official value by default; numbers cla
   const c = sanitizeCustom({
     v: 99, extra: 1,
     bonds: { banCore: 9, banAddon: -2.4, noLayerCap: 'yes', pick: { yanShip: 'ban', raidShip: 'allow', bad: 'maybe', 'x y': 'ban' } },
-    enemies: { hp: 5000, atk: 1, def: 149.6, res: 'x', curve: 'wild' },
+    enemies: { hp: 5000, atk: 1, stepHp: 130, curve: 'gentle', base: 'EXTREME', rounds: {
+      0: { fx: 'aceffect_enemy_3' }, 22: { fx: 'aceffect_enemy_3' }, '05': { fx: 'aceffect_enemy_3' }, x: {},
+      12: { fx: 'bad id!', sp: 'gamble', w: { bounty: 5 } },
+      11: { sp: 'random', w: { bounty: 150, supply: -3, shop: 4.4, tactic: 'x' }, junk: 1 },
+      9: { fx: '', sp: 'shop', w: { bounty: 1, shop: 1 } }, 3: { w: { bounty: 0, supply: 7, shop: 0, tactic: 0 } },
+    } },
     leaders: { hp: 250 },
     bosses: { ban: ['boss_5', 'boss_1', 'boss_5', 7, ''], hitMode: 'none', hitLimit: 1 },
     stages: { info: true, ban: ['b', 'a'] },
@@ -128,8 +133,13 @@ test('custom settings: every field at its official value by default; numbers cla
   assert.equal(c.bonds.noLayerCap, false);
   assert.deepEqual({ ...c.bonds.pick }, { raidShip: 'allow', yanShip: 'ban' });
   assert.deepEqual(Object.keys(c.bonds.pick), ['raidShip', 'yanShip'], 'sorted keys');
-  assert.deepEqual([c.enemies.hp, c.enemies.atk, c.enemies.def, c.enemies.res, c.enemies.stepHp, c.enemies.stepAtk], [1000, 10, 150, 100, null, null]);
-  assert.equal('curve' in c.enemies, false, 'the former curve field is read, never kept');
+  // the former percents, steps and curve read as the official order (maintainer decision 2026-12-04); round keys
+  // 1–21, a 随机 round's weights clamped, fewer than two above 0 = the default (maintainer decision 2026-12-07)
+  assert.deepEqual(c.enemies, { base: null, rounds: {
+    9: { fx: '', sp: 'shop' }, 11: { sp: 'random', w: { bounty: 100, supply: 0, shop: 4, tactic: 0 } },
+  } });
+  assert.deepEqual(Object.keys(c.enemies.rounds), ['9', '11']);
+  assert.equal(sanitizeCustom({ enemies: { base: 'ABYSS' } }).enemies.base, 'ABYSS');
   assert.equal(c.leaders.hp, 250);
   assert.deepEqual([...c.bosses.ban], ['boss_1', 'boss_5']);
   assert.equal(c.bosses.hitMode, 'none');
@@ -178,14 +188,15 @@ test('sameRuleset / rulesetWire: custom rulesets compare by their sanitized sett
 test('customDiffs: one path per differing setting (one per bond, leader and stage); a difficulty default given explicitly is none', () => {
   assert.deepEqual(customDiffs(null), []);
   assert.deepEqual(customDiffs(CUSTOM_CASUAL), ['bosses.hitMode', 'stages.info', 'stages.reroll', 'flow.routePreview']);
-  const d = customDiffs({ bonds: { banCore: 3, pick: { yanShip: 'ban', sargonShip: 'allow' } }, enemies: { hp: 120 }, leaders: { res: 50 },
+  const d = customDiffs({ bonds: { banCore: 3, pick: { yanShip: 'ban', sargonShip: 'allow' } }, enemies: { base: 'HARD', rounds: { 6: { sp: 'random', w: { shop: 1, tactic: 2 } } } }, leaders: { res: 50 },
     bosses: { ban: ['boss_5'], hitLimit: 500000 }, stages: { ban: ['m1', 'm2'] }, flow: { rounds: 14, prep: 'x2', lpCapOff: true } },
   { bans: { core: 3, addon: 4 }, rounds: 14 });
-  assert.deepEqual(d, ['bonds.pick.sargonShip', 'bonds.pick.yanShip', 'enemies.hp', 'leaders.res', 'bosses.ban.boss_5', 'bosses.hitLimit',
+  assert.deepEqual(d, ['bonds.pick.sargonShip', 'bonds.pick.yanShip', 'enemies.base', 'enemies.rounds.6.sp', 'enemies.rounds.6.w', 'leaders.res', 'bosses.ban.boss_5', 'bosses.hitLimit',
     'stages.ban.m1', 'stages.ban.m2', 'flow.prep', 'flow.lpCapOff']);
   assert.deepEqual(customDiffs({ bonds: { banCore: 3 }, flow: { rounds: 14 } }), ['bonds.banCore', 'flow.rounds'], 'no base: explicit is a difference');
   assert.deepEqual(customDiffs({ bosses: { hitMode: 'none', hitLimit: 500000 } }), ['bosses.hitMode'], 'no limit: its value does not count');
   assert.deepEqual(customDiffs({ pool: { chess: 150, items: 100 } }), ['pool.chess']);
+  assert.deepEqual(customDiffs({ enemies: { base: 'HARD' } }, { difficulty: 'HARD' }), [], "the room's own difficulty as the base");
 });
 
 test('customPoolCount: the official count × percent, rounded, at least 1 while the count is above 0; 100 % or none is the count', () => {
@@ -212,40 +223,53 @@ describe('custom round plan and curves', () => {
     for (const keep of [1, 3, 9, 11, 14]) assert.ok(six.some((r) => r.src === keep), `keeps ${keep}`);
     assert.equal(customRoundPlan(mode('mode_single_funny'), 6).rounds.length, 6);
   });
-  test('more rounds cycle the three late waves before the final assault, their steps rising on [ASSUMED]', () => {
+  test('more rounds cycle the three late waves before the final assault, each adding the effect of the round it repeats', () => {
     const p = customRoundPlan(mode('mode_multi_hard'), 18);
     assert.equal(p.rounds.length, 18);
     assert.deepEqual(p.rounds.slice(13).map((r) => `${r.src}${r.kind[0]}`), ['11e', '12e', '13e', '11e', '14b']);
-    const k = p.rounds.map((r) => r.kHp);
-    for (let i = 13; i < 18; i++) assert.ok(k[i] > k[i - 1], `rising at ${i + 1}`);
-    assert.ok(p.hidden.kHp > mode('mode_multi_hard').enemyScale[15].kHp);
+    assert.deepEqual(p.rounds.slice(12).map((r) => r.fx), [[13], [11], [12], [13], [11], [14]]);
+    assert.deepEqual(p.hidden, { src: 15, fx: [15] });
+    // fewer rounds: a kept round adds the effects of the rounds dropped before it
+    const ten = customRoundPlan(mode('mode_multi_hard'), 10).rounds;
+    assert.deepEqual(ten.map((r) => r.fx.join('+')), ['1', '2', '3', '4', '5+6+7+8+9', '10', '11', '12', '13', '14']);
   });
-  test('stepPreset: the quick setups fill the official step to their power (gentle ¾, steep 1¼, flat 0), rounded; the former curves read as them', () => {
-    assert.deepEqual({ ...CUSTOM_STEP_PRESETS }, { gentle: 0.75, steep: 1.25, flat: 0 });
-    assert.deepEqual(stepPreset(null, 'official'), { stepHp: null, stepAtk: null });
-    assert.deepEqual(stepPreset(null, 'gentle'), { stepHp: 115, stepAtk: 107 });
-    assert.deepEqual(stepPreset(null, 'steep'), { stepHp: 126, stepAtk: 113 });
-    assert.deepEqual(stepPreset(null, 'flat'), { stepHp: 100, stepAtk: 100 });
-    // a mode whose ATK steps ×1.11 (规程): its own powers
-    const m = { enemyScale: { 1: { kHp: 0, kAtk: 0, hp: 1, atk: 1 }, 2: { kHp: 2, kAtk: 2, hp: 1.44, atk: 1.2321 } } };
-    assert.deepEqual(stepPreset(m, 'gentle'), { stepHp: 115, stepAtk: 108 });
-    for (const [curve, want] of [['gentle', [115, 107]], ['steep', [126, 113]], ['flat', [100, 100]], ['official', [null, null]]]) {
-      const e = sanitizeCustom({ enemies: { curve, stepHp: 150 } }).enemies;
-      assert.deepEqual([e.stepHp, e.stepAtk], want, `former curve ${curve}`);
-    }
-    assert.equal(sanitizeCustom({ enemies: { curve: 'step', stepHp: 130 } }).enemies.stepHp, 130, "the former 'step' curve keeps its multipliers");
-  });
-  test('the plan carries the multipliers the match spawns with (config.json enemyScale), the added rounds rising on from them', () => {
+  test('customEnemyRows: an untouched plan plays the config.json rows to the last digit; the added rounds rise on by their effects', () => {
+    const effects = JSON.parse(readFileSync(new URL('../data/effects.json', import.meta.url), 'utf8'));
     for (const id of Object.keys(config.modes)) {
       const m = mode(id);
       if (!m.enemyScale?.[1]) continue;
-      for (const r of customRoundPlan(m, null).rounds) {
-        assert.equal(r.hp, m.enemyScale[r.src].hp, `${id} r${r.src} hp`);
-        assert.equal(r.atk, m.enemyScale[r.src].atk, `${id} r${r.src} atk`);
+      for (const n of [null, 8]) {
+        const plan = customRoundPlan(m, n);
+        const rows = customEnemyRows(m, config.modes, effects, null, plan);
+        rows.rounds.forEach((r, i) => {
+          const o = m.enemyScale[plan.rounds[i].src];
+          assert.deepEqual([r.hp, r.atk, r.speed, r.supplyHp, r.aspdAdd], [o.hp, o.atk, o.speed, o.supplyHp ?? 1, o.aspdAdd ?? 0], `${id} ${n} R${i + 1}`);
+        });
       }
     }
-    const p = customRoundPlan(mode('mode_multi_abyss'), 16).rounds;
-    assert.ok(p[13].hp > mode('mode_multi_abyss').enemyScale[13].hp && p[15].hp > mode('mode_multi_abyss').enemyScale[14].hp);
+    const m = mode('mode_multi_abyss');
+    const rows = customEnemyRows(m, config.modes, effects, null, customRoundPlan(m, 16)).rounds;
+    assert.ok(rows[13].hp > m.enemyScale[13].hp && rows[15].hp > m.enemyScale[14].hp);
+  });
+  test('withCustomRound: a value equal to the default is never stored; weights only beside 随机 or none', () => {
+    const dflt = { fx: 'aceffect_enemy_3', sp: 'random', w: { bounty: 14, supply: 0, shop: 4, tactic: 4 } };
+    let r = withCustomRound({}, 11, { fx: 'aceffect_enemy_3', sp: 'random', w: { bounty: 14, supply: 0, shop: 4, tactic: 4 } }, dflt);
+    assert.deepEqual(r, {}, 'all defaults: nothing stored');
+    r = withCustomRound(r, 11, { w: { bounty: 8, supply: 4, shop: 4, tactic: 4 } }, dflt);
+    assert.deepEqual(r, { 11: { w: { bounty: 8, supply: 4, shop: 4, tactic: 4 } } });
+    r = withCustomRound(r, 11, { sp: 'shop' }, dflt);
+    assert.deepEqual(r, { 11: { sp: 'shop' } }, 'a fixed family drops the weights');
+    r = withCustomRound(r, 11, { sp: undefined }, dflt);
+    assert.deepEqual(r, {}, 'reverted: the round goes');
+  });
+  test('enemySupplyBuff: a max_hp buff is a 补给线 share when it leaves out the 补给线II list', () => {
+    const fx = (list, bb = { max_hp: 1.2 }) => ({ key: 'enemy_attribute_mul', bb, bbStr: { enemy_exclude: list } });
+    const effects = { aceffect_enemy_2_2: { effectType: 'ENEMY', buffs: [fx('a|h1|h2')] } };
+    const isSupply = enemySupplyBuff(effects);
+    assert.equal(isSupply(fx('h2|a|h1')), true);
+    assert.equal(isSupply(fx('a')), false, 'an HP-only buff the hit-count enemies take');
+    assert.equal(enemySupplyBuff({})(fx('a')), true, 'without 补给线II: every HP-only buff');
+    assert.equal(enemySupplyBuff({})(fx('a', { atk: 1.1, max_hp: 1.2 })), false);
   });
 });
 

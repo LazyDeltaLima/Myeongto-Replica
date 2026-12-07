@@ -104,7 +104,7 @@ test('rounds: fewer or more rounds follow the custom round plan — waves, timer
       if (r <= 13 || n < 14) assert.deepEqual(gd.enemyScale(r), og.enemyScale(s), `R${r}: stats of R${s}`);
     }
     if (n === 20) {
-      // the added rounds rise on from R13 by the slope of R11–R13 (customRoundPlan), the final rounds as much
+      // the added rounds repeat the effects of R11–R13 in turn (customRoundPlan), the final rounds add their own on top
       assert.ok(gd.enemyScale(14).hpMul > og.enemyScale(13).hpMul);
       assert.ok(gd.enemyScale(19).hpMul > gd.enemyScale(16).hpMul);
       assert.ok(gd.enemyScale(20).hpMul > og.enemyScale(14).hpMul);

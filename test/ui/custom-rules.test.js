@@ -24,7 +24,7 @@ mem.set('sp.pref.customRules', JSON.stringify({
   v: 1,
   presets: [{ id: 'p1', name: '  Hard   leaders ', rules: { leaders: { hp: 150 } } }, { id: 'p1', name: 'dup' }, { name: 'no id' }, 'junk'],
   active: 'p1',
-  draft: { enemies: { hp: 99999 } },
+  draft: { leaders: { hp: 99999 } },
 }));
 
 const S = await import('../../public/js/ui/customRulesStore.js');
@@ -38,13 +38,13 @@ beforeEach(() => {
 test('the stored envelope is cleaned: duplicate / id-less presets dropped, names trimmed, every rules object sanitized', () => {
   const st = S.parseStoredCustom(JSON.parse(JSON.stringify({
     presets: [{ id: 'p1', name: '  Hard   leaders ', rules: { leaders: { hp: 150 } } }, { id: 'p1', name: 'dup' }, { name: 'no id' }, 'junk'],
-    active: 'p1', draft: { enemies: { hp: 99999 } },
+    active: 'p1', draft: { leaders: { hp: 99999 } },
   })));
   assert.equal(st.presets.length, 1);
   assert.equal(st.presets[0].name, 'Hard leaders');
   assert.equal(st.presets[0].rules.leaders.hp, 150);
   assert.equal(st.active, 'p1');
-  assert.equal(st.draft.enemies.hp, 1000);
+  assert.equal(st.draft.leaders.hp, 1000);
   const empty = S.parseStoredCustom(null);
   assert.deepEqual(empty.presets, []);
   assert.equal(empty.active, null);
@@ -53,12 +53,12 @@ test('the stored envelope is cleaned: duplicate / id-less presets dropped, names
 });
 
 test('presets: add (shown in the picker), save, rename, delete; the lobby settings (draft) are their own', () => {
-  const id = S.addPreset('Mine', { enemies: { atk: 200 } });
+  const id = S.addPreset('Mine', { leaders: { atk: 200 } });
   assert.ok(id && id !== 'p1');
   assert.equal(S.customRulesStore.get().active, id);
-  assert.equal(S.presetOf(id).rules.enemies.atk, 200);
-  assert.equal(S.savePreset(id, { enemies: { atk: 300 } }), true);
-  assert.equal(S.presetOf(id).rules.enemies.atk, 300);
+  assert.equal(S.presetOf(id).rules.leaders.atk, 200);
+  assert.equal(S.savePreset(id, { leaders: { atk: 300 } }), true);
+  assert.equal(S.presetOf(id).rules.leaders.atk, 300);
   assert.equal(S.savePreset('nope', {}), false);
   assert.equal(S.renamePreset(id, '   '), false, 'an empty name is refused');
   assert.equal(S.renamePreset(id, 'x'.repeat(40)), true);
@@ -73,7 +73,7 @@ test('presets: add (shown in the picker), save, rename, delete; the lobby settin
   assert.equal(S.presetOf('p1'), null);
   assert.equal(S.customRulesStore.get().active, null, 'the shown preset was deleted');
   assert.equal(S.customDraft().flow.rounds, 18, 'the lobby settings stay');
-  assert.equal(stored().v, 1);
+  assert.equal(stored().v, 2);
 });
 
 test('the preset list is bounded', () => {
@@ -105,12 +105,14 @@ test('per season: each season keeps its own settings and presets; the default se
 });
 
 test('share code: only the settings that differ from the official ones, compressed; decoding fills the rest and sanitizes', async () => {
-  const rules = sanitizeCustom({ enemies: { hp: 150 }, bonds: { pick: { yanShip: 'ban' } }, stages: { ban: ['act2autochess_m02'] } });
-  assert.deepEqual(S.customDelta(rules), { bonds: { pick: { yanShip: 'ban' } }, enemies: { hp: 150 }, stages: { ban: ['act2autochess_m02'] } });
+  const rules = sanitizeCustom({ leaders: { hp: 150 }, bonds: { pick: { yanShip: 'ban' } }, stages: { ban: ['act2autochess_m02'] },
+    enemies: { rounds: { 6: { sp: 'random', w: { bounty: 1, shop: 2 } } } } });
+  assert.deepEqual(S.customDelta(rules), { bonds: { pick: { yanShip: 'ban' } }, enemies: { rounds: { 6: { sp: 'random', w: { bounty: 1, supply: 0, shop: 2, tactic: 0 } } } },
+    leaders: { hp: 150 }, stages: { ban: ['act2autochess_m02'] } });
   assert.deepEqual(S.customDelta(CUSTOM_OFFICIAL), {});
   const code = await S.encodeCustomCode(rules);
-  assert.match(code, /^SPC1j?\.[A-Za-z0-9_-]+$/);
-  assert.ok(code.length < 160, `short: ${code.length}`);
+  assert.match(code, /^SPC2j?\.[A-Za-z0-9_-]+$/);
+  assert.ok(code.length < 240, `short: ${code.length}`);
   const back = await S.decodeCustomCode(` ${code.slice(0, 20)}\n${code.slice(20)} `);
   assert.equal(back.ok, true);
   assert.deepEqual(back.rules, rules);
@@ -127,10 +129,10 @@ test('share code: only the settings that differ from the official ones, compress
   assert.match(dlg, /await fitToSeason\(r\.rules, r\.season\)/, 'a pasted code is fitted to the season on screen');
   for (const bad of ['', 'junk', 'SPC1.@@@', 'SPC1.AAAA', null, 42]) assert.equal((await S.decodeCustomCode(bad)).ok, false, String(bad));
   // a hand-made code: out-of-range values come back clamped; a newer version is read with a warning
-  const raw = Buffer.from(JSON.stringify({ enemies: { hp: 99999 } })).toString('base64url');
+  const raw = Buffer.from(JSON.stringify({ leaders: { hp: 99999 } })).toString('base64url');
   const hand = await S.decodeCustomCode(`SPC9j.${raw}`);
   assert.equal(hand.ok, true);
-  assert.equal(hand.rules.enemies.hp, 1000);
+  assert.equal(hand.rules.leaders.hp, 1000);
   assert.equal(hand.newer, true);
 });
 
@@ -206,7 +208,7 @@ test('the stat curve chart leaves out the custom line while it is the official o
   };
   assert.deepEqual(lines({}), ['crx-chart__off'], 'official curve, hp 100 %, official rounds: the official line only');
   assert.deepEqual(lines({ flow: { rounds: 14 } }), ['crx-chart__off'], 'the official round count given explicitly');
-  for (const c of [{ enemies: { stepHp: 115 } }, { enemies: { hp: 150 } }, { flow: { rounds: 16 } }, { flow: { rounds: 8 } }]) {
+  for (const c of [{ enemies: { base: 'none' } }, { flow: { rounds: 16 } }, { flow: { rounds: 8 } }]) {
     assert.deepEqual(lines(c), ['crx-chart__off', 'crx-chart__cus'], JSON.stringify(c));
   }
 });
