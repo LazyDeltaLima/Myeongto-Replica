@@ -5,10 +5,10 @@
 // stats / talents / trait / skill at the owner's phase — a golden owner gets the `_b` variant).
 // Every tokenId of data/tokens.json has a kit, so `battle.spawnToken(owner, tokenId, r, c)` works with data defaults
 // even when the summoner's kit passes no options:
-//   医疗探机      heal profile (data), untargetable, self-destructs after its withdraw skill time (10 s); 无敌 + 禁疗
-//                 [ASSUMED] (holdUnhurt)
+//   医疗探机      heal profile (data), untargetable, self-destructs after its withdraw skill time (10 s); out of reach of
+//                 enemies, tiles and heals by its entity category TRAP_OR_ITEM (data `trapCategory`; healDrone)
 //   诅咒娃娃      no attack, aura: enemies in its range ATK/DEF + bb.atk/bb.def (−25 %/−30 %), 15 s (skill duration;
-//                 无敌 + 禁疗 [ASSUMED], holdUnhurt);
+//                 out of reach by its category, as 医疗探机);
 //                 leaves when 巫恋 leaves (PRTS 备注) — the drone stays when 赫默 leaves (PRTS 医疗探机 备注)
 //   沙之碑        on appear: owner ATK × atk_scale arts + stun (skill range 3×3), blocks 3 (no attack), talent duration 20 s
 //   战术装备      on appear: stun around (bb.stun), blocked enemies DEF + talent def (−160), talent duration 25 s
@@ -247,23 +247,6 @@ function untargetable(battle, unit) {
  */
 export function holdInvincible(battle, unit) {
   battle.addBuff(unit, { key: 'trait:invincible', flags: { invulnerable: true }, persist: true, allowDead: true });
-}
-
-/**
- * 医疗探机 (赫默) and 诅咒娃娃 (巫恋) take no damage and no heal — [ASSUMED]: a community report of 2026-10-06 (the official
- * mode: 「不会受到外来伤害（包括源石地板），也不会被干员治疗」) and the maintainer's play (2026-12-07: never seen one gone to an enemy
- * area attack — an observation, not a check). Their prefabs hold neither 无敌 (flag 5) nor 禁疗 (flag 7) — no abnormal buff
- * at all (tools/assets/local-token-abnormal.json); what keeps the enemies off them is their prefab's `_category` 2
- * (TRAP_OR_ITEM, as 温蒂's 工程蓄水炮 and 斯卡蒂的海嗣), which no enemy selector takes (official client). Officially they are
- * not 无敌 but out of reach: every target check tests the motion and `targetCategory & category` before the advanced
- * options (an `ignoreTargetFree` hit too), the tiles (活性源石 …) and this mode's enemies, heals and auras use category 1
- * (official client, docs/rules/diy.md 수명 막대 bullet). Until the sim reads the category this stand-in keeps them out of
- * damage and heals. Their HP bar is their HP (the official HUD's: docs/rules/diy.md 「선발 추가 제시카 더 리버레이티드·파죰카·
- * 에이야퍄들라」 '타자기' 수명 막대) — full, as nothing hurts them.
- * @param {Battle} battle @param {Unit} unit
- */
-function holdUnhurt(battle, unit) {
-  battle.addBuff(unit, { key: 'token:unhurt', flags: { invulnerable: true, noHeal: true, healFree: true }, persist: true, allowDead: true });
 }
 
 /**
@@ -581,7 +564,6 @@ function healDrone() {
       const sk = v?.skill ?? unit.def?.raw?.skill ?? null;
       let life = /^skcom_withdraw/.test(String(sk?.skillId ?? sk?.id ?? '')) ? num(sk.duration, 0) : 0;
       if (!(life > 0)) { const m = String(sk?.desc ?? sk?.description ?? '').match(/(\d+(?:\.\d+)?)秒后自动销毁/); if (m) life = +m[1]; }
-      holdUnhurt(battle, unit);
       onDeploy(battle, unit, () => scheduleLifetime(battle, unit, life));
     },
   };
@@ -609,7 +591,6 @@ function curseDoll(bb, raw, def) {
     },
     trait: { noAttack: true },
     install(battle, unit) {
-      holdUnhurt(battle, unit);
       onDeploy(battle, unit, () => scheduleLifetime(battle, unit, life));
       // PRTS 诅咒娃娃 备注: "巫恋退场时强制撤退场上的诅咒娃娃" (knocked out or withdrawn)
       battle.on('death', (ctx) => { if (ctx.unit === unit.ownerUnit && unit.alive) battle.retreat(unit, { reason: 'expired', permanent: true }); }, { owner: unit });
@@ -768,7 +749,9 @@ export function wolfShadows(unit) { return unit && unit.defId === TOKEN_IDS.wolf
 // deployment, and Recharge's vigil_wolf_t_1[trigger] (after the interval) or 伺夜 S1's vigil_s_1[enhance]
 // (CheckFirstRallyPointMode → the same [trigger][imme]) casts it on a return; its `_preDelay` (WOLF_SWITCH) passes before
 // its reborn buff brings the pack into its combat mode. So every deployment starts that long off the fight (WOLF_BORN:
-// no block, not targetable, no attack — as 樱桃三号 and 流形, op-mitm.js BORN, op-mlyss.js MANIFOLD_BORN), a return
+// no block, not targetable, no attack — as 樱桃三号 and 流形, op-mitm.js BORN, op-mlyss.js MANIFOLD_BORN — and of entity
+// category TRAP_OR_ITEM: RallyPoint.get_category is the prefab's `_category` 2 until the reborn buff's SwitchRallyPointCategory
+// (blackboard `category` 1) — 공식 클라에서 확인, docs/rules/sim.md 「치료 금지와 孤立」), a return
 // spends it in its 战术点形态, and the 狼影 cycle (vigil_wolf_t_1_enhance[trigger], a talent of the combat mode) starts
 // when it ends (wolfGrowth).
 
@@ -889,7 +872,7 @@ export function installWolfTacticalPoint(battle, unit, { onEnter = null } = {}) 
   // every deployment but a return (which spent it in its 战术点形态) starts in its switch out of Recharge
   battle.on('deploy', (ctx) => {
     if (ctx.unit !== unit || unit.mem.wolfReturn) return;
-    battle.addBuff(unit, { key: WOLF_BORN, duration: WOLF_SWITCH, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true } });
+    battle.addBuff(unit, { key: WOLF_BORN, duration: WOLF_SWITCH, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true, trapCategory: true } });
   }, { owner: unit });
   // its owner leaving ends the form without a return ("不触发上述效果"): the piece waits for the owner's redeploy, which
   // brings a fresh pack (its initial 狼影) — as for a standing pack, which leaves with its owner
@@ -1270,15 +1253,15 @@ export const CHAMPAGNE_TRIGGER = Object.freeze({ canHitFly: false, groundOnly: t
  * picks it), loses no HP (every damage to it is cancelled — the 活性源石 tick, an element hit too — and a 流失 is given back
  * before the knock-out check) and so never leaves because of its HP; it goes when its 见面礼 is spent. PRTS 香槟炸弹: 1000
  * HP, the 备注 "即使自身生命值未满，模型下方也不会显示生命值槽" (officially it can lose HP — this is upstream's deliberate
- * deviation), and entity type 装置 — not chosen by ordinary ally abilities, so the internal `isolated` flag keeps every
- * ally selector (auras, 鼓舞, heals: Battle.allySelectable) off it. Flags only: no status icon, no 无敌 badge (its HP bar is
+ * deviation), and entity type 装置 — not chosen by ordinary ally abilities: its entity category TRAP_OR_ITEM (data
+ * `trapCategory`) keeps every ally selector that goes through Battle.allySelectable off it; the internal `isolated` flag
+ * stays for the kits that scan the allies themselves and check 孤立 alone, until they read the category. Flags only: no status icon, no 无敌 badge (its HP bar is
  * hidden on the client, shared/trap-tokens.js NO_HP_TOKENS). The token kit below and 琳琅诗怀雅's own bomb both install it.
  * @param {Battle} battle @param {Unit} bomb
  */
 export function champagneHold(battle, bomb) {
-  // (its prefab's `_category` is 2 TRAP_OR_ITEM, checked against the official client: `trapCategory` keeps it off a selector
-  // that ignores 孤立 too, such as 鼓舞)
-  battle.addBuff(bomb, { key: 'token:champagneHold', flags: { noHeal: true, healFree: true, isolated: true, trapCategory: true }, persist: true, allowDead: true });
+  // (its prefab's `_category` 2 TRAP_OR_ITEM comes with its data: tokens.json `trapCategory` — official client)
+  battle.addBuff(bomb, { key: 'token:champagneHold', flags: { noHeal: true, healFree: true, isolated: true }, persist: true, allowDead: true });
   battle.on('hit', (ctx) => { if (ctx.target === bomb) ctx.dmg.cancel = true; }, { owner: bomb, priority: 1000 });
   battle.on('elementHit', (ctx) => { if (ctx.target === bomb) ctx.dmg.cancel = true; }, { owner: bomb, priority: 1000 });
   battle.on('damaged', (ctx) => { if (ctx.target === bomb && bomb.alive) bomb.hp = bomb.s.maxHp; }, { owner: bomb, priority: 1000 });

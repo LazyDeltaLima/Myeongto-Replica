@@ -1,12 +1,15 @@
 // Friendly selectors and the entity category TRAP_OR_ITEM (docs/rules/sim.md 「치료 금지와 孤立」, 고무 bullet): the official
 // target check tests a selector's `targetCategory` mask against the unit's category before anything else, and nearly every
-// friendly selector (heals, auras, buffs) takes 1 DEFAULT only — a summon of category 2 (tokens.json `trapCategory`, the
+// friendly selector (heals, auras, buffs) takes 1 DEFAULT only; no enemy selector, tile or stage device takes it either, an
+// 无视无法选择 hit included (targeting.js outOfCategory) — a summon of category 2 (tokens.json `trapCategory`, the
 // engine flag of the same name) is no heal / buff / aura target, unless the selector's mask holds 2 (维娜·维多利亚's
 // 诸王的叹息: Battle.allySelectable `trapCategory`).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { COLS } from '../../server/sim/constants.js';
+import { canTargetAlly, areaSelectable } from '../../server/sim/targeting.js';
+import { hasGeneratedData } from '../../server/sim/simdata.js';
 
 /** '타자기' (酒神's summon): category 2 in its data, no 禁疗 / 孤立 of its own. */
 const TYPEWRITER = 'token_10054_phatm2_encdool';
@@ -105,4 +108,53 @@ test('real match path (Match board → buildBattleSpec → createBattleFromSpec)
   assert.ok(g.hp > gHp, 'the guard is healed');
   assert.equal(b.errors.length, 0);
   m.dispose?.();
+});
+
+const ENEMY_WHY = 'docs/rules/sim.md 「치료 금지와 孤立」 고무 불릿: no enemy selection, tile or effect with no source reaches a TRAP_OR_ITEM unit, `ignoreSelect` included (targeting.js outOfCategory)';
+const REAL = { skip: !hasGeneratedData() };
+
+test('a TRAP_OR_ITEM summon: no enemy attack / area / 无视无法选择 hit, status or 流失, no 活性源石 effect — its own side\'s damage still lands', REAL, () => {
+  const h = makeBattle({
+    seed: 5, autoFinish: false, timeLimit: 60, content: 'none', stageId: 'act1autochess_m04',
+    defs: { chess: { t_a: guard('t_a') }, enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e7, speed: 0, atk: 500 }) } },
+    units: [{ chessId: 't_a', row: 10, col: 6 }], enemies: [{ key: 'enemy_dummy', pos: [10, 7] }],
+  });
+  h.step();
+  const a = h.unit('t_a'), e = h.enemy('enemy_dummy');
+  const t = h.b.spawnToken(a, TYPEWRITER, 11, 6, { anySource: true });   // (11, 6): an 活性源石 tile of act1 m04
+  assert.ok(t && t.alive && t.s.flags.trapCategory === true);
+  h.run(2);
+  assert.equal(t.findBuff('terrain:infection'), null, `no 活性源石 effect (its tile takes category 1) — ${ENEMY_WHY}`);
+  assert.equal(t.hp, t.s.maxHp, 'no tile damage');
+  assert.ok(!canTargetAlly(e, t) && canTargetAlly(e, a), `canTargetAlly: ${ENEMY_WHY}`);
+  assert.ok(!areaSelectable(e, t) && areaSelectable(e, a), `areaSelectable: ${ENEMY_WHY}`);
+  assert.equal(h.b.dealDamage(e, t, { amount: 300, type: 'true', canDodge: false, ignoreSelect: true }), 0, `an 无视无法选择 hit: ${ENEMY_WHY}`);
+  assert.equal(h.b.dealDamage(e, t, { amount: 300, type: 'true', canDodge: false, sourceless: true }), 0, `a 无来源 hit credited to the enemy: ${ENEMY_WHY}`);
+  assert.equal(h.b.applyStatus(t, 'stun', { duration: 2, source: e, ignoreSelect: true }), false, `a status: ${ENEMY_WHY}`);
+  assert.equal(h.b.loseHp(t, 300, { source: e }), 0, `a 流失: ${ENEMY_WHY}`);
+  assert.equal(t.hp, t.s.maxHp);
+  assert.ok(h.b.dealDamage(a, t, { amount: 300, type: 'true', canDodge: false }) > 0, 'its own side\'s damage lands (no 无敌)');
+  done(h);
+});
+
+test('医疗探机 holds no stand-in 无敌 / 禁疗: its category keeps it out of reach, and 诸王的叹息 (targetCategory 3) reaches it', REAL, () => {
+  const h = makeBattle({ seed: 5, autoFinish: false, timeLimit: 200, units: [{ chessId: 'chess_char_6_07_a', row: 10, col: 4 }] });
+  h.step();
+  const v = h.unit('chess_char_6_07_a');
+  const d = h.b.spawnToken(v, 'token_10000_silent_healrb', 11, 4, { anySource: true });
+  assert.ok(d && d.alive && d.s.flags.trapCategory, '医疗探机 holds trapCategory from its data');
+  assert.ok(!d.s.flags.invulnerable && !d.s.flags.noHeal, `no 无敌 / 禁疗 of its own (its prefab holds no abnormal buff) — ${ENEMY_WHY}`);
+  h.run(0.6);
+  assert.ok(d.findBuff('siege2:sigh'), '诸王的叹息 on 医疗探机 (docs/rules/sim.md 「치료 금지와 孤立」)');
+  done(h);
+});
+
+test('a RallyPoint summon (伺夜\'s 狼群) is TRAP_OR_ITEM through its switch out of Recharge, DEFAULT in its combat mode', () => {
+  const h = makeBattle({ seed: 3, autoFinish: false, timeLimit: 60, units: [{ uid: 1, row: 10, col: 3, chessId: 'chess_char_3_19_a' }, { uid: 2, kind: 'token', tokenId: 'token_10028_vigil_wolf', ownerUid: 1, row: 10, col: 4 }] });
+  h.step();
+  const w = h.b.allyUnits.find((u) => u.defId === 'token_10028_vigil_wolf');
+  assert.ok(w && w.alive && w.s.flags.trapCategory, `born: RallyPoint.get_category = its prefab's _category 2 (tokens.js WOLF_BORN) — ${ENEMY_WHY}`);
+  h.run(1.1);
+  assert.ok(w.alive && !w.s.flags.trapCategory, 'after vigil_wolf_t_1[reborn] (blackboard category 1): DEFAULT');
+  done(h);
 });

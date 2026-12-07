@@ -116,7 +116,7 @@
         "wanted": 9,
         "whitw2Drones": 645
       },
-      "snaps": "71dee009 3d04c739 fe0026ee cff1698c 9ff31f36 029f8af9 dd43d225 dc8c44a8 58f69bcf 85e49269 a00304c2 eede0544 2b8e056a 89ea50eb 79dc0bf3 a32b6105 13df5dda 8af142b5 496ce64c ee735d5d"
+      "snaps": "71dee009 3d04c739 fe0026ee cff1698c 43529c06 5ccbf0a9 b6fbd975 27784578 a801599f 8ef46a79 62777432 9863ab94 950b3713 1b665a02 224b44a6 f101001c 5495227b eacace44 0cb56ad9 bbc23190"
     },
     "boss-boss_1-solo": {
       "about": "假想敌：胄 solo pool 1800000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -436,7 +436,7 @@
         "wanted": 2,
         "whitw2Drones": 480
       },
-      "snaps": "d66e8e58 b077e2d3 4eed95db 0f508688 085ace78 1a91cc45 07a61656 6a439667 14241ebe 3882fa35 451a2343 6d270a95 d722ba89 a4411d9f 8e47a5fe aef1499b f3af9cd9 fee1df7b b3b8470e dd4d54a6"
+      "snaps": "7f43ac98 780c1693 78aa879b 6dd58448 77b74338 71027505 021a9796 3d0df4a7 cf274f7e e5f61b75 33882c83 e3192755 8fb675c9 030eb3df 776b51be d7ac8ddb 0f639d19 c55705bb e23bd24e a9655a66"
     },
     "boss-boss_3-solo": {
       "about": "假想敌：管 solo pool 2000000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -760,7 +760,7 @@
         "wanted": 6,
         "whitw2Drones": 240
       },
-      "snaps": "3ea34a04 f3fee9ca f07f12b0 a423d15d ff86fa61 b41feeb6 d10df502 7de23665"
+      "snaps": "3ea34a04 f3fee9ca f07f12b0 42e86ec2 9c7c4f32 9b520e81 0afb1105 d85679de"
     },
     "boss-boss_5-solo": {
       "about": "卢西恩，“猩红血钻” solo pool 780000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -992,7 +992,7 @@
         ["p1",9,"op","chess_char_6_09_b",0,"uniequip_002_cello",1454.2,1,15,0,235650,0,0,36,36],
         ["p1",10,"op","chess_char_6_11_b",2,"uniequip_002_mlyss",2082.3,1,19,0,153111,8343,798,178,4],
         ["p1",11,"token","token_10017_skadi2_dedant",null,null,100,0,22,0,0,0,0,0,null],
-        ["p1",12,"token","token_10030_mlyss_wtrman",null,null,778.09,1,1147,0,1775,10989,0,72,1],
+        ["p1",12,"token","token_10030_mlyss_wtrman",null,null,778.09,1,1147,0,1775,11089,0,72,1],
         ["p2",13,"op","chess_char_6_15_b",2,"uniequip_002_qiubai",2787.84,1,33,2,420940,72,0,142,3],
         ["p2",14,"op","chess_char_6_19_b",2,"uniequip_002_blkkgt",3043.7,1,2,0,0,0,0,0,0],
         ["p2",15,"op","chess_char_5_01_b",1,"uniequip_002_excu2",2545.4,1,6,0,0,0,0,0,0],
@@ -1018,8 +1018,8 @@
         "enemy_1249_lysdb_2": [4,4,0,0,103196],
         "enemy_9033_acdeer": [1,1,0,36412,4000000]
       },
-      "hooks": [1,52,5270,1397,1397,3286,3582,3054,20,29,81,77,288,41437,1415,1,17,0,1,19,0,10,0],
-      "events": {"atk":1572,"deploy":35,"die":29,"dmg":3321,"engage":16,"face":46,"fx":1154,"heal":416,"skill":158,"spawn":47,"status":634,"swing":1446},
+      "hooks": [1,52,5270,1397,1397,3287,3583,3054,20,29,81,77,288,41437,1415,1,17,0,1,19,0,10,0],
+      "events": {"atk":1572,"deploy":35,"die":29,"dmg":3322,"engage":16,"face":46,"fx":1154,"heal":416,"skill":158,"spawn":47,"status":632,"swing":1446},
       "fx": {
         "airstrike": 79,
         "beam": 3,
@@ -1054,7 +1054,7 @@
         "wanted": 1,
         "whitw2Drones": 499
       },
-      "snaps": "77b449f3 fb71adf3 8b33252f 01aef851 f05a1ddb f7f2f9d1 452ae70b b5057706 970ae07e dd0d69f6 5c9843e1 ebc4e19f 4308a8db 152af027 db2c4d3c 607cc544 06670971 13cbecb2"
+      "snaps": "3153627f 7b17684e 17a808c8 fb88222e 1bdfbdb4 5be53eda 4d7984e8 c2ce8431 c82a27b5 a504ea29 047067d2 7586f548 fe36420c 12d9885f bc28e474 5919487c cdd57109 ad3777aa"
     },
     "boss-boss_7-solo": {
       "about": "“萨米的意志” solo pool 2000000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -1344,10 +1344,10 @@
         ["-","~5","device","trap_1105_accrate",null,null,100,1,5,0,0,0,0,0,null],
         ["-","~6","device","trap_1105_accrate",null,null,100,1,6,0,0,0,0,0,null],
         ["p1","~1","token","token_10030_mlyss_wtrman",null,null,0,0,109,0,23,2612,0,2,null],
-        ["p1","~2","token","token_10030_mlyss_wtrman",null,null,0,0,219,0,39,2612,0,4,null],
+        ["p1","~2","token","token_10030_mlyss_wtrman",null,null,0,0,219,0,39,2593,0,4,null],
         ["p2","~1","token","token_10019_nearl2_sword",null,null,8280,0,233,0,0,0,0,0,null],
         ["p1","~3","token","token_10030_mlyss_wtrman",null,null,0,0,345,0,93,3604,992,18,null],
-        ["p1","~4","token","token_10030_mlyss_wtrman",null,null,0,0,408,0,149,2270,0,24,null],
+        ["p1","~4","token","token_10030_mlyss_wtrman",null,null,0,0,408,0,149,2256,0,24,null],
         ["p2","~2","token","token_10019_nearl2_sword",null,null,5329.17,0,619,0,18860,1271,0,0,null],
         ["p1","~5","token","token_10030_mlyss_wtrman",null,null,0,0,843,0,43,1893,0,7,null],
         ["p1","~1","token","token_10040_siege2_vlion",null,null,3768.66,0,964,0,4750,270,0,10,null],
@@ -1360,7 +1360,7 @@
       "enemies": {
         "enemy_1267_nhpbr_2": [6,6,0,3300,141894],
         "enemy_9007_acelem": [2,2,0,6945,309587],
-        "enemy_9017_achunt_2": [2,0,0,89623,2062028],
+        "enemy_9017_achunt_2": [2,0,0,89604,2062028],
         "enemy_9018_actrpa": [1,0,0,16772,576385],
         "enemy_9019_actrpb": [1,0,0,26924,66566],
         "enemy_9020_actrpc": [1,0,0,20544,916330]
@@ -1417,7 +1417,7 @@
         "whitw2Drones": 539,
         "zone": 6
       },
-      "snaps": "c91ca224 1c7a88f7 8d2b6a0c d42dffc9 26dd12c9 8ea23c07 bba2ffa2 7de94d63 4c649de2 0857a9f0 296e1f64 34e1addf 47983120 2985e138 97694a7d b2332a56 8d24a57f 15c887fc 321051ab 2bafc39c"
+      "snaps": "c91ca224 91509d36 2809dcc5 87c9fbf4 499eb444 67fa0a49 5755038c 18f8613d 4a67d8f0 a3c356b2 b9c561ee d9192411 20010fa2 015f5d22 d97c0ff3 0abb3308 f9d9fc45 a2e36e62 c28389e9 dd5771fe"
     },
     "hidden-boss_9-solo": {
       "about": "假想敌：铳 solo pool 2800000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -1868,7 +1868,7 @@
         ["p2",15,"op","chess_char_6_11_b",2,"uniequip_002_mlyss",3706.49,1,20,0,0,0,0,0,0],
         ["p2",16,"op","chess_char_6_12_b",1,"uniequip_002_rosmon",7875.19,1,5,0,0,0,0,0,0],
         ["p2",17,"op","chess_char_6_13_b",1,"uniequip_002_angel2",4084.4,1,14,5,38656,13169,1057,0,0],
-        ["p2",18,"token","token_10030_mlyss_wtrman",null,null,2235.7,1,169,0,0,10899,0,0,0],
+        ["p2",18,"token","token_10030_mlyss_wtrman",null,null,2135.7,1,169,0,0,10961,0,0,0],
         ["p3",19,"op","chess_char_6_15_b",2,"uniequip_002_qiubai",2804.11,1,38,1,102952,19170,0,35,1],
         ["p3",20,"op","chess_char_6_19_b",2,"uniequip_002_blkkgt",4200.31,1,18,0,0,0,0,0,0],
         ["p3",21,"op","chess_char_5_01_b",1,"uniequip_002_excu2",3512.65,1,157,0,0,0,0,0,0],
@@ -1885,10 +1885,10 @@
         ["p1","~6","token","token_10017_skadi2_dedant",null,null,100,1,168,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_10030_vtwand":[1,0,0,0,0],"enemy_1251_lysyta_2":[4,4,0,64,38221],"enemy_1252_lysytb_2":[3,3,0,260,80622],"enemy_1329_cbshld_2":[3,3,0,2870,116453]},
-      "hooks": [1,54,10350,275,275,1269,1753,5980,15,27,22,21,7,45337,191,9,11,0,1,15,0,0,0],
-      "events": {"atk":679,"bounty":1,"deploy":43,"die":27,"dmg":1269,"engage":3,"face":107,"fx":1975,"heal":736,"skill":43,"spawn":43,"status":658,"swing":281},
+      "hooks": [1,54,10350,275,275,1270,1754,5980,15,27,22,21,7,45337,191,9,11,0,1,15,0,0,0],
+      "events": {"atk":679,"bounty":1,"deploy":43,"die":27,"dmg":1270,"engage":3,"face":107,"fx":1975,"heal":736,"skill":43,"spawn":43,"status":658,"swing":281},
       "fx": {"airstrike":5,"blink":3,"bombard":7,"bombardShell":7,"camouflage":3,"charges":2,"drone":635,"drones":5,"garrisonGrant":2,"link":2,"lock":7,"manifoldDown":5,"manifoldUp":6,"mote":103,"motes":118,"redistribute":60,"reweave":4,"snow":5,"spGift":1,"stacks":21,"sunBurst":3,"talent":4,"tide":7,"whitw2Drones":960},
-      "snaps": "51e40fc7 f3001b52 71e86e8c f88e957b e194208a d99bf058 0e58ca62 9d71bc78 26a331bf a59422c6 09d4886e 523a9c53 53962ba8 6f35f704 be882595 51728f2c b7b880ca dba0ba33 d0a48362 7e970a7d 64afd0c4 768ae81c 1fecf071 684215c9 f4caab61 5186a923 ab509902 d68a09ab ddf5202d 55a67392 559ee0b2 b327ed61 ab1c79ce f5c9ad5a 0781cdec"
+      "snaps": "ba243311 1e62163d cb828d67 dc66c527 b5dc4f3e e287af4c a625d65f f28f9543 bde3637c 264d41e8 320c3909 ee01d1fc 91cd9267 3b486a26 8ea58697 6405d083 261c98bf a24c3828 5885e06a 4febd5e5 f599349d fff35bc6 0071d0a5 28895c9f ce06cdc6 c997b7b4 66fa8d19 014cdcbf ae15629d 7fd2f35b 2d9fcccd fbf416f3 f60277d8 53cc1db6 62afdb9f"
     }
   }
 }

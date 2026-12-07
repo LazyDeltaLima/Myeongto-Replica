@@ -18,6 +18,8 @@ import { shelterOf, RHINE } from '../../server/sim/content/kits/ops/op-slent2.js
 
 const ID = 'char_1031_slent2';
 const LAMP = 'token_10029_slent2_protrb';
+/** 夕's 小自在 (token_10015_dusk_drgn): a summon of entity category 1 DEFAULT. */
+const PLAIN_SUMMON = 'token_10015_dusk_drgn';
 const P = pieceForms('chess_char_4_20_a');
 const X = 'uniequip_002_slent2', Y = 'uniequip_003_slent2';
 const S1 = 'skchr_slent2_1', S2 = 'skchr_slent2_2', S3 = 'skchr_slent2_3';
@@ -349,8 +351,9 @@ test('S3: a summon is no 干员 (no 不死); a lethal hit on an operator already
   u.skill.gainSp(999);
   assert.ok(h.runUntil(() => u.skill.active, 3));
   const a = h.unit(2), b = h.unit(3);
-  // a summon of her range (a 夜灯 spawned for the test) takes no 不死
-  const tok = h.b.spawnToken(u, LAMP, 11, 5, { anySource: true });
+  // a summon of her range takes no 不死 (a category-1 summon: a 夜灯 is TRAP_OR_ITEM, which no enemy hit reaches —
+  // targeting.js outOfCategory)
+  const tok = h.b.spawnToken(u, PLAIN_SUMMON, 11, 5, { anySource: true });
   assert.ok(tok && tok.alive && u.rangeKeySet.has(11 * COLS + 5));
   h.b.dealDamage(e, tok, { amount: 1e6, type: 'true' });
   assert.ok(!tok.alive && !tok.findBuff('slent2:grave'), 'a summon is no 干员');

@@ -1,7 +1,8 @@
 // server/sim/damage.js — damage & heal pipeline, shields, dodge, element gauges (DESIGN §5.5).
 //
 // dealDamage order: (element → gauge path) | invulnerable? / 对地规避 (a ground enemy's damage to an airborne 起飞 ally —
-//   targeting.js evadesGround; not `ignoreSelect` damage: no selection, e.g. a debuff's tick) → 'hit' hook (mutable DamageInfo, may set cancel)
+//   targeting.js evadesGround; not `ignoreSelect` damage: no selection, e.g. a debuff's tick) / entity category
+//   TRAP_OR_ITEM (no damage but its own side's — targeting.js outOfCategory) → 'hit' hook (mutable DamageInfo, may set cancel)
 //   → dodge (phys/arts, canDodge) → mitigation (phys: DEF, arts: RES, true: none)
 //   → × source dmgDealtMul (× phys/artsDealtMul) × target dmgTakenMul (not for 元素伤害) × type-taken mul × dmg.mul
 //   → 限伤 (leaders in boss / hidden battles: a hit of ceil(final) ≥ BOSS_HIT_LIMIT is cancelled — 休闲: lands as
@@ -77,7 +78,7 @@
 
 import { MIN_DAMAGE_RATIO, ELEMENT, ELEMENT_ORDER, PALSY_MAX, TICK } from './constants.js';
 import { bossHitLimitOf } from '../../shared/constants.js';
-import { evadesGround } from './targeting.js';
+import { evadesGround, outOfCategory } from './targeting.js';
 import { damageNumberFlag, blockedEvent } from './local-hud.js'; // local patch
 
 /** @import { Unit } from './units.js' */
@@ -422,6 +423,9 @@ export function dealDamage(battle, source, target, dmgIn) {
   const hs = dmg.sourceless ? null : source;
   let ts = target.s;
   if (liftoffEvades(target, hs, dmg)) return 0;
+  // entity category TRAP_OR_ITEM: nothing of the other side (or of no side) reaches it, `ignoreSelect` included (credit:
+  // a 无来源 hit still comes from its credited unit's selection — targeting.js outOfCategory)
+  if (outOfCategory(source, target)) return 0;
   if (ts.flags.invulnerable || sleepBlocks(target, hs, dmg)) return voided(battle, hs, target, dmg, source, 'invulnerable');
   if (battle._hooks.hit) {
     battle.emit('hit', { source: hs, target, dmg, credit: source });
@@ -707,6 +711,7 @@ export function applyElement(battle, source, target, dmg) {
   if (!hasHp(target)) return 0; // a killing blow's rider: the target is dead, nothing fills or bursts (header)
   if (target.s.flags.invulnerable || sleepBlocks(target, source, dmg)) return 0;
   if (liftoffEvades(target, dmg.sourceless ? null : source, dmg)) return 0;
+  if (outOfCategory(source, target)) return 0;   // entity category TRAP_OR_ITEM (as dealDamage)
   if (burstLocked(target, el)) return 0;
   if (battle._hooks.elementHit) {
     battle.emit('elementHit', { source, target, dmg });

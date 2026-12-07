@@ -24,6 +24,8 @@ const CHESS = load('chess');
 const BACKUPS = load('backups');
 const ID = 'char_1031_slent2';
 const LAMP = 'token_10029_slent2_protrb';
+/** 夕's 小自在 (token_10015_dusk_drgn): a summon of entity category 1 DEFAULT. */
+const PLAIN_SUMMON = 'token_10015_dusk_drgn';
 const FORMS = BACKUPS.units[ID].forms;
 const SLOT = { 5: 'chess_char_5_diy1_a', 6: 'chess_char_6_diy1_a' };
 const X = 'uniequip_002_slent2', Y = 'uniequip_003_slent2';
@@ -290,7 +292,7 @@ test('BLS-Y stage 3 (丰润羽翼): a hit that would leave an operator of her ra
     h.b.dealDamage(e, r, { amount: 1200, type: 'true' });
     if (on) approx(r.hp, 2000 - Math.max(0, 1200 - 2 * cap), '莱茵生命: twice the barrier');
     // a summon of her range gets none: the barrier aura's validator has professionMask 639 (operators only; official client)
-    const tok = h.b.spawnToken(u, LAMP, 9, 6, { anySource: true });
+    const tok = h.b.spawnToken(u, PLAIN_SUMMON, 9, 6, { anySource: true });   // (category 1: a 夜灯 takes no enemy hit — targeting.js outOfCategory)
     assert.ok(tok && tok.alive && u.rangeKeySet.has(9 * COLS + 6), 'a summon in her range');
     h.step();
     const tHp = tok.hp;
@@ -382,8 +384,9 @@ test('S3: a summon is no 干员 (no 不死); a lethal hit on an operator already
   u.skill.gainSp(999);
   assert.ok(h.runUntil(() => u.skill.active, 3));
   const a = h.unit(2), b = h.unit(3);
-  // a summon of her range (a 夜灯 spawned for the test) takes no 不死
-  const tok = h.b.spawnToken(u, LAMP, 11, 5, { anySource: true });
+  // a summon of her range takes no 不死 (a category-1 summon: a 夜灯 is TRAP_OR_ITEM, which no enemy hit reaches —
+  // targeting.js outOfCategory)
+  const tok = h.b.spawnToken(u, PLAIN_SUMMON, 11, 5, { anySource: true });
   assert.ok(tok && tok.alive && u.rangeKeySet.has(11 * COLS + 5));
   h.b.dealDamage(e, tok, { amount: 1e6, type: 'true' });
   assert.ok(!tok.alive && !tok.findBuff('slent2:grave'), 'a summon is no 干员');

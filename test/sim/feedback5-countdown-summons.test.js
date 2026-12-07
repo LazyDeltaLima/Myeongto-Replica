@@ -3,8 +3,9 @@
 // buff that runs SpShowBuff puts a life on the SP bar, data `lifeBar`, which none of them has) — docs/rules/diy.md
 // 「선발 추가 제시카 더 리버레이티드·파죰카·에이야퍄들라」 '타자기' 수명 막대. Until 2026-12-07 their HP bar ran down with
 // their life (a community report of 2026-10-06); the official game shows a 海嗣's HP not going down (official screen,
-// 2026-12-07). They still take no damage and no heal: 海嗣 by its prefab (skadi2_dedant[passive]: 无敌 + 禁疗), 医疗探机 /
-// 诅咒娃娃 [ASSUMED] (content/tokens.js holdUnhurt). Until 0.2.0 a 海嗣 on 活性源石 lost 70 of its 100 HP every second and a
+// 2026-12-07). They still take no damage and no heal: 海嗣 by its prefab (skadi2_dedant[passive]: 无敌 + 禁疗), all three by
+// their entity category TRAP_OR_ITEM (data `trapCategory`: no selection of the other side, no effect with no source and no
+// category-1 heal reaches them — targeting.js outOfCategory, docs/rules/sim.md 「치료 금지와 孤立」). Until 0.2.0 a 海嗣 on 活性源石 lost 70 of its 100 HP every second and a
 // hurt drone drew the medics' heals.
 // Run: node --test test/sim/feedback5-countdown-summons.test.js
 
@@ -31,14 +32,14 @@ function field(owner, tokenId) {
 }
 
 for (const [label, owner, tokenId, lifeWant] of CASES) {
-  test(`${label}: 无敌 + 禁疗, no outside damage (活性源石 tick), no heal; its HP bar is its HP (full) through its life, no life bar; it leaves when its life ends`, () => {
+  test(`${label}: TRAP_OR_ITEM, no outside damage (活性源石 tick), no heal; its HP bar is its HP (full) through its life, no life bar; it leaves when its life ends`, () => {
     const { h, t } = field(owner, tokenId);
     assert.ok(t && t.alive, 'deployed from its piece');
     assert.equal(t.def.lifeBar, null, `no life bar in its data (${RULE})`);
     assert.equal(t.countdown, null, `no life bar (${RULE})`);
     assert.equal(unitInfo(t).lifeBar, undefined);
     const f = t.s.flags;
-    assert.ok(f.untargetable && f.invulnerable && f.noHeal, '不会受到攻击, 无敌 + 禁疗');
+    assert.ok(f.untargetable && f.trapCategory, '不会受到攻击: entity category TRAP_OR_ITEM from its data (tools/build-data.mjs tokenCategory)');
     const hp0 = t.hp;
     h.b.dealDamage(null, t, { amount: 70, type: 'true', canDodge: false, tags: ['terrain'] });
     h.b.dealDamage(null, t, { amount: t.s.maxHp * 3, type: 'phys' });

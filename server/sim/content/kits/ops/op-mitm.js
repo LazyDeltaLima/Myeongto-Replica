@@ -108,7 +108,9 @@ export default {
           // a return has already spent its `_preDelay` in the 战术点形态 (back below); any other deployment spends it here
           battle.on('deploy', (ctx) => {
             if (ctx.unit !== car || car.mem.mitmTac) return;
-            battle.addBuff(car, { key: BORN, duration: REBORN, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true } });
+            // (and of entity category TRAP_OR_ITEM meanwhile — RallyPoint `_category` 2 until trshrb_t_1[reborn]'s
+            // SwitchRallyPointCategory, blackboard `category` 1: 공식 클라에서 확인)
+            battle.addBuff(car, { key: BORN, duration: REBORN, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true, trapCategory: true } });
             battle.fx('mitmReborn', { x: car.x, y: car.y, id: car.id, src: owner.id, k: 'mitm:reborn' }); // `k`: trshrb_switch START (2026-11-07)
           }, { owner: car });
           battle.on('death', (ctx) => {

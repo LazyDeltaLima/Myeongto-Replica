@@ -124,6 +124,7 @@ export function canTargetAlly(e, a, ranged) {
   if (!a.alive || !a.deployed || a.hidden || a.kind === 'device') return false;
   const f = a.s.flags;
   if (f.untargetable || f.sleep || f.enemyCamp) return false;   // enemyCamp: 白铁's 铁钳号, a unit of the enemy side
+  if (f.trapCategory) return false;   // entity category TRAP_OR_ITEM: outOfCategory (no enemy selector takes it)
   if (ranged && (f.stealth || f.camou) && (e.blockedBy !== a || (e.profile && e.profile.blockFree))) return false;
   if (f.liftoff && evadesGround(e, a)) return false;
   return true;
@@ -194,7 +195,8 @@ export function professionTakes(mask, a) {
  *     进行攻击"). Its splash, blast, zone and aura do not (GitHub #97, owner 2026-10-04; the 0.1.2 [ASSUMED] that the
  *     blocker's area also hit is withdrawn). A dead `src` (death blasts) blocks nobody;
  *   - an untargetable (不可选中) or sleeping (沉睡 = 无敌 + 无法行动) ally;
- *   - an airborne 起飞 ally when `src` walks (evadesGround — the same refusal the damage pipeline makes).
+ *   - an airborne 起飞 ally when `src` walks (evadesGround — the same refusal the damage pipeline makes);
+ *   - an ally of entity category TRAP_OR_ITEM (flag `trapCategory`, outOfCategory) — `ignoreSelect` damage too.
  * An invulnerable (`invulnerable`, 无敌) ally is still selected, as by canTargetAlly — a known deviation from 无法选择
  * [ASSUMED, DESIGN §21.22] (its damage is 0 anyway). 迷彩 (flag `camou`) is not checked: the area effects that call this
  * are splash-type, 中点判定 / 格子判定, auras or carry a PRTS "无视迷彩" note (gamedata_const ba.camou "（无法躲避溅射类
@@ -221,8 +223,24 @@ export function areaSelectable(src, a) {
 export function auraSelectable(src, a) {
   if (!a || !a.alive || !a.deployed || a.hidden || a.kind === 'device') return false;
   const f = a.s.flags;
-  if (f.untargetable || f.sleep || f.stealth || f.enemyCamp) return false;   // enemyCamp: as canTargetAlly
+  if (f.untargetable || f.sleep || f.stealth || f.enemyCamp || f.trapCategory) return false;   // enemyCamp, trapCategory: as canTargetAlly
   return true;
+}
+
+/**
+ * Is ally `a` out of reach of an effect from `src` by its entity category? A unit of category TRAP_OR_ITEM (flag
+ * `trapCategory`: tokens.json `trapCategory`, read from the summon's prefab, or a RallyPoint summon's switch state) is
+ * taken by no selection of the other side: every target check of the official client tests the selector's
+ * `targetCategory` mask against the unit's category before the advanced options (so an `ignoreTargetFree` selector — an
+ * "无视无法选择" ability — does not take it either), and every enemy selector, projectile, tile and stage device of this
+ * mode takes 1 DEFAULT only (공식 클라에서 확인 — docs/rules/diy.md 「선발 추가 제시카 더 리버레이티드·파죰카·에이야퍄들라」 수명
+ * 막대 bullet). canTargetAlly and auraSelectable / areaSelectable refuse it; the damage, element and status pipelines and
+ * 流失 refuse whatever reaches it from anything but a unit of its own side — DamageInfo / applyStatus `ignoreSelect` and an
+ * effect with no source (terrain, a debuff's tick) included. docs/rules/sim.md 「치료 금지와 孤立」 고무 bullet.
+ * @param {Unit | null | undefined} src @param {Unit | null | undefined} a
+ */
+export function outOfCategory(src, a) {
+  return !!(a && a.s && a.s.flags.trapCategory && !(src && src.side === a.side));
 }
 
 /**

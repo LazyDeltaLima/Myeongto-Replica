@@ -26,7 +26,7 @@
 import { COLD_FREEZE_DURATION, LEVITATE_HALF_WEIGHT, RESIST_DEFAULT } from '../constants.js';
 import { makeBuff, STATUS, RESIST_STATUSES } from '../buffs.js';
 import { palsyBuff } from '../damage.js';
-import { evadesGround } from '../targeting.js';
+import { evadesGround, outOfCategory } from '../targeting.js';
 import { stampFear } from '../fear.js';
 
 /**
@@ -224,7 +224,8 @@ export class BattleStatus {
    * A unit that is 无敌 and 无法选中 at once (a 重生 in progress, a hovering or 永久无敌 leader part) takes no status from
    * the other side, `force` included — PRTS 无敌 "无法被不同阵营选中": so a status carried by the very hit that knocked an
    * enemy out does not land after its 重生's cleanse (DESIGN §21.4). A ground enemy's status never lands on an airborne
-   * 起飞 ally (对地规避: targeting.js evadesGround) unless `opts.ignoreSelect`.
+   * 起飞 ally (对地规避: targeting.js evadesGround) unless `opts.ignoreSelect`, and none but its own side's on a unit of entity
+   * category TRAP_OR_ITEM, `ignoreSelect` or not (targeting.js outOfCategory).
    * @param {Unit | null | undefined} target @param {string} key @param {StatusOpts} [opts]
    * @this {Battle}
    */
@@ -233,6 +234,7 @@ export class BattleStatus {
     const src = opts.source;
     if (src && src.side && src.side !== target.side && target.s.flags.invulnerable && target.s.flags.untargetable) return false;
     if (!opts.ignoreSelect && target.s.flags.liftoff && evadesGround(src, target)) return false;
+    if (outOfCategory(src, target)) return false;   // entity category TRAP_OR_ITEM: no status but its own side's, `ignoreSelect` too
     const tpl = /** @type {Readonly<Record<string, StatusTpl>>} */ (STATUS)[key] || { flags: { [key]: true } };
     let duration = opts.duration == null ? Infinity : Number(opts.duration);
     let value = opts.value;

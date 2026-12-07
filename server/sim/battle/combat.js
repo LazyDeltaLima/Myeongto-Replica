@@ -7,6 +7,7 @@
 /** @import { ShotOpts } from '../projectiles.js' */
 import { dealDamage as pipeDamage, heal as pipeHeal, applyHpLoss, makeDamageInfo, reduceElement, leaderHitLimit, hitFx } from '../damage.js';
 import { effectiveProfile, performAttack, acquireTargets } from '../ai.js';
+import { outOfCategory } from '../targeting.js';
 
 export class BattleCombat {
   /**
@@ -43,6 +44,7 @@ export class BattleCombat {
    */
   loseHp(target, amount, { source = null, silent = false, tags = null, from = null, sourceless = false, noHitLimit = false, moment = null } = {}) {
     if (!target || !target.alive || !(amount > 0)) return 0;
+    if (outOfCategory(source, target)) return 0;   // entity category TRAP_OR_ITEM: no 流失 but its own side's
     // 限伤 (shared/constants.js BOSS_HIT_LIMIT): a loss passed on to a leader (the parts' 传递) is one hit too
     if (!noHitLimit) {
       amount = leaderHitLimit(this, target, amount);

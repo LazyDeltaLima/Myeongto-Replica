@@ -518,8 +518,16 @@ function tickMire(battle, st, u) {
 }
 
 /**
+ * The tiles whose prefab `_targetOptions` take entity category 1 DEFAULT only (EN `[uc]tiles.ab`: 活性源石, 沼泽, 烟雾, 深水 —
+ * 공식 클라에서 확인): a unit of category TRAP_OR_ITEM (flag `trapCategory`, targeting.js outOfCategory) gets nothing from them.
+ * 规程's 加速 and 草地 are left as they are [ASSUMED, CN-only: their category is not read].
+ */
+/** @type {ReadonlySet<number>} */
+const CATEGORY_ONE_TILES = new Set([TERRAIN.mire, TERRAIN.smog, TERRAIN.deepsea, TERRAIN.infection]);
+
+/**
  * Terrain code under a unit (0 = none). Air units (Unit.isFlying: flyers, hovering 近地悬浮 and levitated enemies) and
- * hidden units ignore ground terrain; smog only helps allies.
+ * hidden units ignore ground terrain; smog only helps allies; a TRAP_OR_ITEM unit takes no tile of CATEGORY_ONE_TILES.
  * @param {Battle} battle @param {DeviceState} st @param {Unit} u
  */
 function terrainFor(battle, st, u) {
@@ -534,6 +542,7 @@ function terrainFor(battle, st, u) {
   let code = st.terrain[k];
   if (code === TERRAIN.smog && u.side !== 'ally') code = 0;
   if (code === TERRAIN.deepsea && u.side === 'ally') code = 0;
+  if (u.s.flags.trapCategory && CATEGORY_ONE_TILES.has(code)) code = 0;
   return code;
 }
 
@@ -549,7 +558,8 @@ export function airflowRelationOf(unitDir, flowDir) {
 function tickAirflowAlly(battle, st, u) {
   const f = st.flow.get(u.tileR * COLS + u.tileC);
   let atk = 0;
-  if (f && u.motion !== 'FLY') atk = num(f.bb[`blower_s_character[${airflowRelationOf(u.dir, f.dir)}].atk`], 0);
+  // (the blower's attack selector takes entity category 1 DEFAULT only — trap_013_blower, 공식 클라에서 확인: no TRAP_OR_ITEM unit)
+  if (f && u.motion !== 'FLY' && !u.s.flags.trapCategory) atk = num(f.bb[`blower_s_character[${airflowRelationOf(u.dir, f.dir)}].atk`], 0);
   if (atk === (u.mem.airAtk ?? 0)) return;
   u.mem.airAtk = atk;
   // shown (`visible`): the client's buff blower_s[atk] wears wind_buff_02 when it raises ATK ([equal]) and wind_buff_01
@@ -734,6 +744,8 @@ const stormDamage = (battle, u, amount) => {
  */
 function tickStorm(battle, st, u) {
   if (!u.alive || !u.deployed || u.kind === 'device' || u.hidden) return;
+  // the storm's attack selector takes entity category 1 DEFAULT only (trap_036_storm, 공식 클라에서 확인): no TRAP_OR_ITEM unit
+  if (u.s.flags.trapCategory) return;
   const ally = u.side === 'ally';
   const r = ally ? u.tileR : Math.round(u.y), c = ally ? u.tileC : Math.round(u.x);
   const s = stormFor(battle, st, playerForCol(battle, c));

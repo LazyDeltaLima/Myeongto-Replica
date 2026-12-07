@@ -149,8 +149,9 @@ and regardless of the holding (PRTS §作战阶段 "所有手动部署的召唤�
 waits on its tile and takes the field there each time the skill gives one (stock ≤ 1, after the token's redeploy time
 once it left, free; never while its owner is off the field [ASSUMED] — a stocked one deploys as soon as the owner is
 back; the doll also leaves when 巫恋 leaves, the drone stays when 赫默 leaves: PRTS token 备注). The summons that
-"不会受到攻击" and leave after a fixed time (医疗探机, 诅咒娃娃, 海嗣) take no damage and no heal (海嗣: its prefab's 无敌 + 禁疗;
-the other two [ASSUMED], content/tokens.js `holdUnhurt`); their HP bar is their HP, as every unit's (the official HUD). A
+"不会受到攻击" and leave after a fixed time (医疗探机, 诅咒娃娃, 海嗣) take no damage and no heal: their entity category
+TRAP_OR_ITEM (data `trapCategory`) keeps every enemy selection, tile and category-1 heal off them (targeting.js
+`outOfCategory`; 海嗣 also holds its prefab's 无敌 + 禁疗); their HP bar is their HP, as every unit's (the official HUD). A
 summon's life shows only on its SP bar, and only when its prefab holds a buff that runs `SpShowBuff` (data `lifeBar`,
 tools/build-data.mjs `tokenLifeBar`: 机动盾牌) — `startCountdown`, `unit.countdown`, the snapshot's sp / spMax. Until
 2026-12-07 the three showed their life on the HP bar (a community report of 2026-10-06, 0.2.0). A skill's summon, a
