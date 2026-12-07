@@ -143,11 +143,11 @@ function Switch({ on, onChange, disabled, testid }) {
     disabled=${disabled} data-testid=${testid} onClick=${() => onChange(!on)}></button>`;
 }
 
-/** @param {{ options: { v: string, label: string }[], value: string, onChange: (v: string) => void, disabled?: boolean }} p */
-function Seg({ options, value, onChange, disabled }) {
+/** `onRepeat` runs when the chosen option is pressed again. @param {{ options: { v: string, label: string }[], value: string, onChange: (v: string) => void, onRepeat?: (v: string) => void, disabled?: boolean }} p */
+function Seg({ options, value, onChange, onRepeat, disabled }) {
   return html`<span class="crx-seg" role="radiogroup">${options.map((o) => html`<button key=${o.v} type="button" role="radio"
     aria-checked=${o.v === value ? 'true' : 'false'} class=${o.v === value ? 'is-on' : ''} disabled=${disabled}
-    onClick=${() => o.v !== value && onChange(o.v)}>${o.label}</button>`)}</span>`;
+    onClick=${() => (o.v !== value ? onChange(o.v) : onRepeat?.(o.v))}>${o.label}</button>`)}</span>`;
 }
 
 /** @param {{ label: unknown, note?: string | null, official?: string | null, children?: unknown, locked?: boolean, cls?: string }} p */
@@ -647,8 +647,18 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
 
 /** The order the picker lists effects in: family, then the bigger buff first. */
 const FAM_ORDER = /** @type {Record<string, number>} */ ({ tac: 0, sup: 1, march: 2 });
-/** @param {FxInfo[]} l */
-const fxSorted = (l) => l.slice().sort((a, b) => FAM_ORDER[a.fam] - FAM_ORDER[b.fam] || b.atk - a.atk || b.hp - a.hp || b.aspdAdd - a.aspdAdd);
+/** The value the picker's second filter sorts by (削弱: how much it takes off). @type {Readonly<Record<string, ((f: FxInfo) => number) | undefined>>} */
+const FX_SORT_KEYS = { atk: (f) => f.atk, hp: (f) => f.hp, down: (f) => Math.max(1 - f.atk, 1 - f.hp), aspd: (f) => f.aspdAdd };
+/**
+ * Sort by the filter's value (全部: family, then the bigger buff first), descending, or ascending when `asc`: pressing the
+ * chosen filter again flips it (maintainer decision 2026-12-07). Ties keep the family order.
+ * @param {FxInfo[]} l @param {string} [kind] @param {boolean} [asc]
+ */
+const fxSorted = (l, kind = 'all', asc = false) => {
+  const key = FX_SORT_KEYS[kind], sign = asc ? -1 : 1;
+  return l.slice().sort((a, b) => (key ? sign * (key(b) - key(a)) : 0) || FAM_ORDER[a.fam] - FAM_ORDER[b.fam]
+    || sign * (b.atk - a.atk || b.hp - a.hp || b.aspdAdd - a.aspdAdd));
+};
 /** What the picker's second filter keeps. @type {Readonly<Record<string, (f: FxInfo) => boolean>>} */
 const FX_KIND_FILTERS = { all: () => true, atk: (f) => f.atk > 1, hp: (f) => f.hp > 1, down: (f) => f.atk < 1 || f.hp < 1, aspd: (f) => f.aspdAdd > 0 };
 
@@ -662,6 +672,7 @@ const FX_KIND_FILTERS = { all: () => true, atk: (f) => f.atk > 1, hp: (f) => f.h
 function EffectPicker({ r, cur, infos, official, hasOfficial, prev, modes, onPick, onClose }) {
   const [fam, setFam] = useState('all');
   const [kind, setKind] = useState('all');
+  const [asc, setAsc] = useState(false);
   const big = infos.length > 10;
   const used = new Set(Object.values(/** @type {Record<string, EffectMode>} */ (modes || {})).flatMap((m) => Object.values(m?.enemyEffects || {})).filter((e) => typeof e === 'string'));
   const pass = (/** @type {FxInfo} */ f) => (fam === 'all' || f.fam === fam) && FX_KIND_FILTERS[kind](f);
@@ -677,19 +688,20 @@ function EffectPicker({ r, cur, infos, official, hasOfficial, prev, modes, onPic
   const famHead = (/** @type {string} */ id) => infos.find((f) => f.fam === id && !f.roman)?.name ?? id;
   const famOpts = [{ v: 'all', label: `${t('全部')} ${infos.length}` }, ...FX_FAMILIES.map((x) => x.id).filter((id) => infos.some((f) => f.fam === id))
     .map((id) => ({ v: id, label: `${famHead(id)} ${infos.filter((f) => f.fam === id).length}` }))];
-  const kindOpts = [{ v: 'all', label: t('全部') }, { v: 'atk', label: t('攻击力 +') }, { v: 'hp', label: t('生命值 +') }, { v: 'down', label: t('削弱 −') }, { v: 'aspd', label: t('攻击速度 +') }];
-  const a = fxSorted(infos.filter((f) => used.has(f.id) && pass(f))), b = fxSorted(infos.filter((f) => !used.has(f.id) && pass(f)));
+  const kindOpts = [{ v: 'all', label: t('全部') }, { v: 'atk', label: t('攻击力') }, { v: 'hp', label: t('生命值') }, { v: 'down', label: t('削弱') }, { v: 'aspd', label: t('攻击速度') }]
+    .map((o) => (o.v === kind ? { ...o, label: `${o.label} ${asc ? '▲' : '▼'}` } : o));
+  const a = fxSorted(infos.filter((f) => used.has(f.id) && pass(f)), kind, asc), b = fxSorted(infos.filter((f) => !used.has(f.id) && pass(f)), kind, asc);
   return html`<${Modal} open=${true} title=${t('第 {n} 回合的敌方强化效果', { n: r })} micro="ENEMY EFFECT" onClose=${onClose} class=${cx('crx-fxpick', !big && 'crx-fxpick--sm')}
       actions=${html`<span class="crx-foot__sp"></span><${Button} variant="secondary" onClick=${onClose}>${t('取消')}<//>`}>
     <div class="crx-note">${t('官方：{n}', { n: official })} · ${t('到第 {n} 回合累计 攻击力 ×{a} · 生命值 ×{h}', { n: r - 1, a: (prev?.atk ?? 1).toFixed(2), h: (prev?.hp ?? 1).toFixed(2) })}</div>
     ${big ? html`<div class="crx-fxfilters">
       <${Seg} options=${famOpts} value=${fam} onChange=${setFam} />
-      <${Seg} options=${kindOpts} value=${kind} onChange=${setKind} />
+      <${Seg} options=${kindOpts} value=${kind} onChange=${(/** @type {string} */ v) => { setKind(v); setAsc(false); }} onRepeat=${() => setAsc((x) => !x)} />
     </div>` : null}
     <div class="crx-fxscroll">
       ${big ? html`<div class="crx-note">${t('官方顺序使用的效果 · {n}', { n: a.length })}</div>
         <div class="crx-bonds crx-fxcards">${lead}${a.map(card)}</div>
-        <div class="crx-note">${t('其他效果 · {n}', { n: b.length })}</div>
+        <div class="crx-note">${t('官方顺序未使用的效果 · {n}', { n: b.length })}</div>
         <div class="crx-bonds crx-fxcards">${b.map(card)}</div>`
         : html`<div class="crx-bonds crx-fxcards">${lead}${fxSorted(infos).map(card)}</div>`}
       <div class="crx-note">${big ? t('「计次型除外」：该效果的生命值提升不作用于计次型敌人（器物）与两种领袖召唤物 — 补给线系列都是如此')
