@@ -2,7 +2,7 @@
 // public room list over the left half of 选择模拟协议 for 同盟匹配 (screens/lobby.js ProtocolSelect `stage`), its picture and
 // brief blurred under it. The official client has no room list: the rows are ours, each room drawn with the waiting
 // room's own parts (ui/modeCapsule.js — the mode capsule, the seats).
-//   - lobby.watchRooms { on } while the list is open (again on every reconnect); lobby.rooms → store ui.publicRooms (null:
+//   - lobby.watchRooms { on, z } while the list is open (again on every reconnect; z: compressed, net.js INFLATES); lobby.rooms → store ui.publicRooms (null:
 //     not received yet, `.pubrooms.is-loading`). Every season's public rooms: the picked season's first, the others
 //     under a divider per season with the season part in their capsule (a join switches the page to the room's season,
 //     as an invitation does: ui/season.js installSeasons).
@@ -26,7 +26,7 @@ import { DIFFICULTY_COLORS, seatsOf } from '../../../shared/constants.js';
 import { DEFAULT_SEASON, seasonOf } from '../../../shared/seasons.js';
 import { html, Button, Icon, useTicker } from './components.js';
 import { toastError } from './toasts.js';
-import { net } from '../net.js';
+import { INFLATES, net } from '../net.js';
 import { store, useStore, serverNow } from '../store.js';
 import { t } from '../../../shared/i18n.js';
 import { offeredSeasonsOf, seasonName } from './season.js';
@@ -36,14 +36,20 @@ import { CustomRulesInfo } from './customSummary.js';
 import { openCustomRules } from './customRules.js';
 import { customFound, useCustomNames } from './matchQueue.js';
 
-/** @import { Bag } from './gameLogic/shared.js' */
+/**
+ * A lobby.rooms row (shared/protocol.js S2C, server/lobby.js roomRow).
+ * @typedef {{ kind: string, host?: boolean, card?: string, skin?: string }} RoomSeat
+ * @typedef {{ code: string, season?: string, host?: { name?: string, no?: string }, difficulty: string, ruleset?: { preset?: string },
+ *   custom?: unknown, size?: number, seats?: Array<RoomSeat | null>, state: string, round?: number, spectators?: number,
+ *   spectatorSeats?: number, since?: number }} RoomRow
+ */
 /** @typedef {{ code: string, el: HTMLElement | null, hover?: boolean }} CustomOpen a custom chip whose panel is open */
 /** @typedef {{ frame: DOMRect, chip: DOMRect }} Anchor the list's frame and the chip, where the panel goes */
 
-/** Seats a Doctor may take in a row: empty ones and AI ones (a public room's AI seat gives way). @param {any} row */
-export const openSeats = (row) => (Array.isArray(row?.seats) ? row.seats.filter((/** @type {Bag | null} */ s) => s?.kind !== 'human').length : 0);
-/** The Doctors seated in a row. @param {any} row */
-export const humansOf = (row) => (Array.isArray(row?.seats) ? row.seats.filter((/** @type {Bag | null} */ s) => s?.kind === 'human').length : 0);
+/** Seats a Doctor may take in a row: empty ones and AI ones (a public room's AI seat gives way). @param {RoomRow | null | undefined} row */
+export const openSeats = (row) => (Array.isArray(row?.seats) ? row.seats.filter((s) => s?.kind !== 'human').length : 0);
+/** The Doctors seated in a row. @param {RoomRow | null | undefined} row */
+export const humansOf = (row) => (Array.isArray(row?.seats) ? row.seats.filter((s) => s?.kind === 'human').length : 0);
 
 /**
  * What 开始匹配 looks for, from the list's drop-down (header): 'all' → the picked season's queue with every season's
@@ -58,7 +64,7 @@ export const queueTarget = (pick, season) => (pick === 'all' ? { season: seasonO
  * they are — the drop-down's season (any for 'all') and the difficulty, a room in LOBBY with a seat a Doctor may take,
  * and for 精准匹配 the ruleset and size too —, 'quick' when only 快速匹配 would (the difficulty alone; a custom room is
  * the quick players'), else null.
- * @param {any} row a lobby.rooms row
+ * @param {RoomRow | null | undefined} row a lobby.rooms row
  * @param {{ season: string, difficulty: string, ruleset: string, size: number, quick: boolean }} pick `season`: 'all' or one
  * @returns {'fit' | 'quick' | null}
  */
@@ -73,8 +79,8 @@ export function roomFit(row, { season, difficulty, ruleset, size, quick }) {
  * before the running, else in the server's order (made public first) —, `others` — the other seasons' rooms, a group per
  * season in `offered` order, each in the same order —, `fits` (the matchmaking's rooms of the whole list). `pick`: 'all'
  * or one season; `fitOnly`: the matchmaking's rooms only (`fit`, which follows the drop-down); `live`: rooms in a match too.
- * @param {any[] | null} rows lobby.rooms @param {{ season: string, offered?: string[], pick?: string, fitOnly?: boolean,
- *   live?: boolean, fit: (row: any) => 'fit' | 'quick' | null }} o
+ * @param {RoomRow[] | null} rows lobby.rooms @param {{ season: string, offered?: string[], pick?: string, fitOnly?: boolean,
+ *   live?: boolean, fit: (row: RoomRow) => 'fit' | 'quick' | null }} o
  */
 export function listRooms(rows, { season, offered = [], pick = 'all', fitOnly = false, live = true, fit }) {
   const all = Array.isArray(rows) ? rows : [];
@@ -92,7 +98,7 @@ export function listRooms(rows, { season, offered = [], pick = 'all', fitOnly = 
 
 /**
  * The waiting public rooms of a difficulty (the 同盟匹配 cards' 「房间 n」) in the drop-down's season: one, or 'all' (every
- * season summed). @param {any[] | null} rows @param {string} season @param {string} difficulty
+ * season summed). @param {RoomRow[] | null} rows @param {string} season @param {string} difficulty
  */
 export function roomsWaiting(rows, season, difficulty) {
   return (Array.isArray(rows) ? rows : []).filter((r) => r.state === 'lobby' && r.difficulty === difficulty && (season === 'all' || seasonOf(r.season) === seasonOf(season))).length;
@@ -105,7 +111,7 @@ export function roomsWaiting(rows, season, difficulty) {
 function useWatchRooms(online) {
   useEffect(() => {
     if (!online) return undefined;
-    net.request('lobby.watchRooms', { on: true }).catch(() => {});
+    net.request('lobby.watchRooms', { on: true, z: INFLATES }).catch(() => {}); // z: the list compressed (net.js header)
     return () => { net.request('lobby.watchRooms', { on: false }).catch(() => {}); };
   }, [online]);
   useEffect(() => () => store.patch('ui', { publicRooms: null }), []);
@@ -183,7 +189,7 @@ function SeasonFilter({ value, current, offered, counts, onPick }) {
  * A custom room's chip: how many settings differ from the official ones; pressed (or hovered with a mouse) it shows them
  * — CustomRulesInfo, as the briefing — and 查看全部设置 (the read-only settings dialog). The panel is drawn in the list's
  * frame, not inside the scrolling list (which would cut it), under the chip or over it when there is no room below.
- * @param {{ row: Bag, open: boolean, onOpen: (o: CustomOpen | null) => void, anchor: Anchor | null }} p
+ * @param {{ row: RoomRow, open: boolean, onOpen: (o: CustomOpen | null) => void, anchor: Anchor | null }} p
  */
 function CustomChip({ row, open, onOpen, anchor }) {
   const size = seatsOf(row.size);
@@ -203,7 +209,7 @@ function CustomChip({ row, open, onOpen, anchor }) {
 
 /**
  * The custom chip's panel (CustomChip), placed against the list's frame (`anchor`: { frame, chip } rects).
- * @param {{ row: Bag, found: ReturnType<typeof customFound>, anchor: Anchor }} p
+ * @param {{ row: RoomRow, found: ReturnType<typeof customFound>, anchor: Anchor }} p
  */
 function CustomPanel({ row, found, anchor }) {
   const { frame, chip } = anchor;
@@ -220,8 +226,8 @@ function CustomPanel({ row, found, anchor }) {
 
 /**
  * One room (header).
- * @param {{ row: Bag, fit: 'fit' | 'quick' | null, other: boolean, busy: string | null, onJoin: (row: Bag) => void,
- *   onSpectate: (row: Bag) => void, customOpen: boolean, onCustom: (o: CustomOpen | null) => void, anchor: Anchor | null }} p
+ * @param {{ row: RoomRow, fit: 'fit' | 'quick' | null, other: boolean, busy: string | null, onJoin: (row: RoomRow) => void,
+ *   onSpectate: (row: RoomRow) => void, customOpen: boolean, onCustom: (o: CustomOpen | null) => void, anchor: Anchor | null }} p
  */
 function RoomRow({ row, fit, other, busy, onJoin, onSpectate, customOpen, onCustom, anchor }) {
   const live = row.state === 'match';
@@ -276,7 +282,7 @@ export function PublicRooms({ season, pick, onPick, difficulty, ruleset, size, q
   const customRef = useOutside(!!custom, () => setCustom(null));
   const frame = useRef(/** @type {HTMLElement | null} */ (null));
   const [busy, setBusy] = useState(/** @type {string | null} */ (null));
-  /** @param {Bag} row */
+  /** @param {RoomRow} row */
   const fit = (row) => roomFit(row, { season: pick, difficulty, ruleset, size, quick });
   const view = listRooms(rows, { season, offered, pick, fitOnly, live, fit });
   /** @type {Record<string, number>} */
@@ -294,9 +300,9 @@ export function PublicRooms({ season, pick, onPick, difficulty, ruleset, size, q
     setBusy(key);
     try { await fn(); } catch (err) { toastError(err); } finally { setBusy(null); }
   };
-  /** @param {Bag} row */
+  /** @param {RoomRow} row */
   const join = (row) => run(`j${row.code}`, () => net.request('room.join', { code: row.code }));
-  /** @param {Bag} row */
+  /** @param {RoomRow} row */
   const spectate = (row) => run(`s${row.code}`, () => net.request('room.spectate', { code: row.code }));
   const toggles = [
     html`<${Toggle} key="fit" on=${fitOnly} label=${t('仅匹配对象')} n=${view.fits} onPick=${setFitOnly} />`,

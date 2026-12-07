@@ -1,6 +1,9 @@
 // WebSocket client for the game server (DESIGN §8).
 //
-// - One socket at ws(s)://<host>/ws, JSON text frames `{ t, ...payload }`.
+// - One socket at ws(s)://<host>/ws, JSON text frames `{ t, ...payload }`. A binary frame is such a frame compressed with
+//   deflate-raw (server/net.js deflateFrame — the public room list, when lobby.watchRooms asked for it with `z`:
+//   INFLATES): it is inflated (inflateFrame) and handled as its text; while one is being inflated the frames after it
+//   wait, so the messages are handled in the order they came.
 // - Auto-reconnect with exponential backoff + jitter; a heartbeat (`ping`) measures latency and
 //   detects dead sockets (a ping left unanswered — no inbound frame at all — for DEAD_AFTER_MS ⇒
 //   close ⇒ reconnect). Measured from the oldest unanswered ping, not from the last inbound frame,
@@ -117,16 +120,29 @@ export function defaultWsUrl(loc = globalThis.location) {
 const WS_OPEN = 1;
 const WS_CONNECTING = 0;
 
+/** Whether this page reads binary frames (DecompressionStream deflate-raw): lobby.watchRooms `z`. */
+export const INFLATES = typeof globalThis.DecompressionStream === 'function';
+
+/**
+ * A binary frame's text (header: deflate-raw).
+ * @param {ArrayBuffer | Blob} data
+ * @returns {Promise<string>}
+ */
+export function inflateFrame(data) {
+  const blob = data instanceof Blob ? data : new Blob([data]);
+  return new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+}
+
 /**
  * Game server connection. Construct with injectable dependencies for tests.
- * @typedef {{ [key: string]: any }} WireMsg a server message, read field by field
- * @typedef {{ msg: object, resolve: (reply: any) => void, reject: (err: Error) => void, sent: boolean, timer: unknown }} PendingRequest
+ * @typedef {{ [key: string]: any }} WireMsg a server message, read field by field (any: every listener reads its own message's fields)
+ * @typedef {{ msg: object, resolve: (reply: WireMsg) => void, reject: (err: Error) => void, sent: boolean, timer: unknown }} PendingRequest
  */
 export class Net {
   /**
    * @param {object} [opts]
    * @param {string} [opts.url] socket URL (default: derived from location at connect time)
-   * @param {any} [opts.WebSocket] WebSocket constructor (default: globalThis.WebSocket)
+   * @param {new (url: string) => WebSocket} [opts.WebSocket] WebSocket constructor (default: globalThis.WebSocket)
    * @param {() => (string|null)} [opts.getToken] reconnect-token provider for `hello`
    * @param {() => ({ noReplace: boolean, claimAt?: number, takeover?: boolean })} [opts.getTokenClaim] local ownership for this hello
    * @param {() => number} [opts.now]
@@ -181,6 +197,9 @@ export class Net {
     /** @type {Array<{ offset: number, rtt: number }>} */
     this._clockSamples = [];   // [{ offset, rtt }]
     this.rx = { n: 0, ms: 0, bytes: 0 }; // inbound frames handled, the main-thread time they took, their size (the perf HUD)
+    /** @type {Promise<void>} the frames waiting behind a binary frame being inflated (header), handled in order */
+    this._rxChain = Promise.resolve();
+    this._rxWaiting = 0;
   }
 
   // ---- events ----------------------------------------------------------------------------------
@@ -189,7 +208,7 @@ export class Net {
    * Subscribe to a message type (any S2C `t`), '*' (all messages) or a client event
    * ('status' | 'ping' | 'clock' | 'helloError' | 'unhandledError').
    * @param {string} type
-   * @param {(payload: any) => void} fn
+   * @param {(payload: any) => void} fn a listener (any: each one reads its own message's fields, as WireMsg)
    * @returns {() => void} unsubscribe
    */
   on(type, fn) {
@@ -252,16 +271,36 @@ export class Net {
     this.ws = ws;
     if (!quiet) this._setStatus(this.attempt > 0 ? 'reconnecting' : 'connecting');
     ws.onopen = () => { if (ws === this.ws) this._onOpen(); };
+    try { ws.binaryType = 'arraybuffer'; } catch { /* a test double */ }
     ws.onmessage = (ev) => {
       if (ws !== this.ws) return;
-      const t0 = globalThis.performance?.now() ?? 0;
-      try { this._onMessage(ev?.data); } finally {
-        const rx = this.rx;
-        rx.n++; rx.ms += (globalThis.performance?.now() ?? 0) - t0; rx.bytes += typeof ev?.data === 'string' ? ev.data.length : 0;
-      }
+      /** @type {unknown} */
+      const data = ev?.data;
+      if (typeof data === 'string' && !this._rxWaiting) { this._receive(data, data.length); return; }
+      // a binary frame, or a frame behind one: in order, after the inflate (header)
+      const size = typeof data === 'string' ? data.length : data instanceof ArrayBuffer ? data.byteLength : data instanceof Blob ? data.size : 0;
+      const text = typeof data === 'string' ? Promise.resolve(data)
+        : data instanceof ArrayBuffer || data instanceof Blob ? inflateFrame(data) : Promise.reject(new Error('unknown frame'));
+      this._rxWaiting++;
+      this._rxChain = this._rxChain.then(() => text).then(
+        (s) => { if (ws === this.ws) this._receive(s, size); },
+        (err) => console.warn('[net] dropped a binary frame that did not inflate', err),
+      ).finally(() => { this._rxWaiting--; });
     };
     ws.onerror = () => { /* followed by close */ };
     ws.onclose = (ev) => { if (ws === this.ws) this._onClose(ev); };
+  }
+
+  /**
+   * Handle one inbound frame's text and count it for the perf HUD (`size`: the bytes that came over the wire).
+   * @param {string} data @param {number} size
+   */
+  _receive(data, size) {
+    const t0 = globalThis.performance?.now() ?? 0;
+    try { this._onMessage(data); } finally {
+      const rx = this.rx;
+      rx.n++; rx.ms += (globalThis.performance?.now() ?? 0) - t0; rx.bytes += size;
+    }
   }
 
   /** Close for good (no reconnect). Pending requests reject with CLOSED. */
@@ -480,7 +519,7 @@ export class Net {
    * @param {string} t message type (C2S)
    * @param {object} [fields]
    * @param {{timeout?: number}} [opts]
-   * @returns {Promise<any>}
+   * @returns {Promise<WireMsg>}
    */
   request(t, fields = {}, opts = {}) {
     return new Promise((resolve, reject) => {
@@ -803,11 +842,11 @@ function defaultChannel() {
 
 /**
  * Create the identity helper (nickname, "entered" flag and reconnect-token selection; see above).
- * @typedef {{ postMessage: Function, addEventListener?: Function, onmessage?: any }} IdentityChannel
+ * @typedef {{ postMessage: Function, addEventListener?: Function, onmessage?: ((ev: MessageEvent) => void) | null }} IdentityChannel
  * @typedef {{ owned: boolean, at: number | null, live: boolean }} TokenClaim what a tab says of a token it holds
  * @param {{ local?: Storage|null, session?: Storage|null, tabId?: string,
  *           channel?: IdentityChannel | null,
- *           setTimeout?: (fn: Function, ms: number) => any, queryMs?: number, now?: () => number,
+ *           setTimeout?: (fn: Function, ms: number) => unknown, queryMs?: number, now?: () => number,
  *           onYield?: () => void }} [deps]
  */
 export function createIdentity(deps = {}) {

@@ -28,6 +28,10 @@
 //   * Send helpers that never throw, with a backpressure guard: non-critical `b.snap` frames are skipped
 //     while the socket has more than 1 MB queued; a socket with more than 16 MB queued is terminated
 //     (the client reconnects and receives a full state resync).
+//   * Frames are text (JSON), except a binary frame: a whole message's JSON compressed with deflate-raw
+//     (`deflateFrame`), sent only to a session that said its page reads them — the public room list to a watcher that
+//     subscribed with `lobby.watchRooms { z: true }` (server/lobby.js 「공개방」). Never per-message deflate: the battle
+//     frames share the socket.
 //
 // Close codes used by the server (clients should NOT auto-reconnect on 4001):
 //   4001 session replaced (the same token connected from another socket/tab)
@@ -54,6 +58,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
+import { deflateRawSync } from 'node:zlib';
 import { C2S, validateC2S } from '../shared/protocol.js';
 import { ERR, ERR_TEXT, NAME_MAX_LEN, PROTOCOL_VERSION } from '../shared/constants.js';
 
@@ -144,7 +149,7 @@ export class Session {
     this.notOwned = null;
     /** @type {Readonly<Record<string, { charId: string, skillIndex: number, uniEquipId: string|null }>> | null} checked 自选 picks (lobby-owned, 0.2.0 自选编队) */
     this.diy = null;
-    /** @type {Record<string, { loadout: any, ops: any, notOwned: any, diy: any }> | null} the four above of the other 卫戍协议 seasons, by season (lobby-owned, settingsOf) */
+    /** @type {Record<string, { loadout: Session['loadout'], ops: Session['ops'], notOwned: Session['notOwned'], diy: Session['diy'] }> | null} the four above of the other 卫戍协议 seasons, by season (lobby-owned, settingsOf) */
     this.seasonal = null;
     /** @type {Readonly<Record<string, string>> | null} chosen operator outfits { [charId]: skinId } (lobby-owned, room.skins; PUBLIC, not per season — docs/rules/upstream.md 「오퍼레이터 스킨」) */
     this.skins = null;
@@ -316,18 +321,28 @@ export function encode(msg) {
   }
 }
 
+/**
+ * A text frame as a binary frame (header: compressed with deflate-raw), or null when it is null.
+ * @param {string | null} text an encoded frame (encode)
+ * @returns {Buffer | null}
+ */
+export function deflateFrame(text) {
+  return text == null ? null : deflateRawSync(text);
+}
+
 const onSendDone = (/** @type {Error | undefined} */ err) => { void err; }; // errors surface through the socket's 'error'/'close' events
 
 /**
  * Send an already-encoded frame. Skips when the socket is not OPEN, when `droppable` and the socket is
  * congested (> 1 MB queued), and terminates sockets whose queue exceeds 16 MB.
  * @param {import('ws').WebSocket | null | undefined} ws
- * @param {string | null} data an encoded frame (encode: null when the message did not serialize, then nothing is sent)
+ * @param {string | Buffer | null} data an encoded frame (encode: null when the message did not serialize, then nothing is
+ *   sent), or its binary form (deflateFrame)
  * @param {{ droppable?: boolean }} [opts]
  * @returns {boolean} true when the frame was queued
  */
 export function sendRaw(ws, data, { droppable = false } = {}) {
-  if (!ws || ws.readyState !== WS_OPEN || typeof data !== 'string') return false;
+  if (!ws || ws.readyState !== WS_OPEN || (typeof data !== 'string' && !Buffer.isBuffer(data))) return false;
   try {
     const queued = ws.bufferedAmount;
     if (queued > NET_DEFAULTS.hardBufferBytes) { ws.terminate(); return false; }
@@ -701,7 +716,12 @@ export class Network {
     } else if (validRid(rid)) this.reply(conn, { t: 'ok', rid });
   }
 
-  /** @param {Connection} conn @param {any} msg @param {number} now */
+  /**
+   * @param {Connection} conn
+   * @param {{ t: 'hello', rid?: unknown, name: string, token?: string | null, version?: number | null, noReplace?: boolean,
+   *   claimAt?: number, takeover?: boolean, bid?: string }} msg a hello validateC2S passed (shared/protocol.js C2S.hello)
+   * @param {number} now
+   */
   onHelloMsg(conn, msg, now) {
     const rid = msg.rid;
     if (msg.version != null && msg.version !== PROTOCOL_VERSION) {
@@ -725,7 +745,7 @@ export class Network {
           this.log.info?.(`[net] ${name}: hello for ${session.playerId} took the session over from its other socket${seen}`);
         } else if (held && silent) {
           this.log.info?.(`[net] ${name}: hello for ${session.playerId} replaced a socket that did not answer a probe${seen}`);
-        } else if (held && (msg.noReplace || (Number.isFinite(msg.claimAt) && session.claimAt != null && msg.claimAt > session.claimAt))) {
+        } else if (held && (msg.noReplace || (typeof msg.claimAt === 'number' && Number.isFinite(msg.claimAt) && session.claimAt != null && msg.claimAt > session.claimAt))) {
           this.log.info?.(`[net] ${name}: hello for ${session.playerId} refused, session in use (${msg.noReplace ? 'no-replace' : 'newer claim'}${seen})`);
           if (session.probeAt == null || session.lastSeen >= session.probeAt) session.probeAt = now;
           try { if (typeof /** @type {import('ws').WebSocket} */ (session.ws).ping === 'function') /** @type {import('ws').WebSocket} */ (session.ws).ping(); } catch { /* closing */ }
@@ -744,7 +764,7 @@ export class Network {
       conn.session = session;
       session.ws = conn.ws;
       session.connected = true;
-      session.claimAt = Number.isFinite(msg.claimAt) ? msg.claimAt : null;
+      session.claimAt = typeof msg.claimAt === 'number' && Number.isFinite(msg.claimAt) ? msg.claimAt : null;
       session.disconnectedAt = null;
     }
     session.name = name;

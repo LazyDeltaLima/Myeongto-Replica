@@ -10,6 +10,8 @@ import { isSeasonId, seasonOf } from './seasons.js';
 import { cultivatedStats, isPotential, isCultivate, POTENTIAL_DEFAULT, CULTIVATE_DEFAULT } from './potential.js';
 
 /** @import { ChessRecord, SkillRecord } from './loadoutRecord.js' */
+/** @import { DiyData } from './diy.js' */
+/** A chess record lookup (normal and golden ids). @typedef {(id: string) => ChessRecord | null | undefined} ChessLookup */
 
 // ---- tiny validators -------------------------------------------------------
 // (each takes a wire value: anything JSON can hold)
@@ -23,7 +25,7 @@ const isId = (/** @type {unknown} */ v) => typeof v === 'string' && v.length > 0
 const isUid = (/** @type {unknown} */ v) => isInt(v, 1, 2 ** 31);
 /** @param {unknown} v @param {number} [lo] @param {number} [hi] */
 const isNum = (v, lo = -Infinity, hi = Infinity) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
-/** @param {unknown} v @returns {v is Record<string, any>} */
+/** @param {unknown} v @returns {v is Record<string, unknown>} */
 const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 /** @param {Check} check @returns {Check} */
 const optional = (check) => (v) => v === undefined || check(v);
@@ -96,10 +98,10 @@ const isUnspawned = (/** @type {unknown} */ u) => isPlain(u) && isId(u.enemyKey)
  * @param {unknown} v
  */
 export function isBattleResult(v) {
-  return isPlain(v) && ['cleared', 'timeout', 'forced'].includes(v.reason) && isNum(v.time, 0, 1e5)
+  return isPlain(v) && /** @type {unknown[]} */ (['cleared', 'timeout', 'forced']).includes(v.reason) && isNum(v.time, 0, 1e5)
     && optional((x) => isInt(x, 0, 1e5))(v.killed) && optional((x) => isInt(x, 0, 1e5))(v.total)
     && optional((x) => isInt(x, 0, 1e5))(v.resolved)
-    && isMap(v.perPlayer, RESULT_LIMITS.players, isId, isPerPlayer) && Object.keys(v.perPlayer).length > 0
+    && isMap(v.perPlayer, RESULT_LIMITS.players, isId, isPerPlayer) && Object.keys(/** @type {object} */ (v.perPlayer)).length > 0
     && (v.unspawned === undefined || isList(v.unspawned, RESULT_LIMITS.unspawned, isUnspawned))
     && optional((x) => isInt(x, 0, 1e9))(v.errors) && optional((x) => isNum(x, 0, BIG))(v.bossHpLeft);
 }
@@ -195,17 +197,18 @@ export function loadoutOptions(base, golden = null) {
  * Semantic check + normalisation of a loadout against the game data (DESIGN §16). Strict: any unknown / hidden / elite
  * chess id, illegal skill index or module rejects the whole loadout. Entries equal to the defaults are dropped, the
  * rest are stored complete: `{ skill, module }` (module null for a chess without an elite record).
- * @param {any} entries `room.loadout.entries`
- * @param {(id: string) => any} getChess chess record lookup (normal and golden ids)
+ * @param {unknown} entries `room.loadout.entries`
+ * @param {ChessLookup} getChess chess record lookup (normal and golden ids)
  * @returns {{ ok: true, loadout: Record<string, { skill: number, module: string|null }>, error?: undefined, detail?: undefined }
  *   | { ok?: undefined, loadout?: undefined, error: 'BAD_MSG'|'BAD_TARGET', detail: string }}
  */
 export function checkLoadout(entries, getChess) {
   if (!isLoadoutEntries(entries)) return { error: 'BAD_MSG', detail: 'bad loadout entries' };
+  const map = /** @type {Record<string, { skill?: number, module?: string }>} */ (entries);
   /** @type {Record<string, { skill: number, module: string|null }>} */
   const out = {};
-  for (const id of Object.keys(entries)) {
-    const e = entries[id];
+  for (const id of Object.keys(map)) {
+    const e = map[id];
     const base = typeof getChess === 'function' ? getChess(id) : null;
     if (!base || base.isGolden || base.visible === false || base.isHidden || base.isDiy || (base.baseId && base.baseId !== id)) {
       return { error: 'BAD_TARGET', detail: `unknown chess ${id}` };
@@ -213,10 +216,10 @@ export function checkLoadout(entries, getChess) {
     const golden = base.goldenId ? getChess(base.goldenId) || null : null;
     const opt = loadoutOptions(base, golden);
     const skill = e.skill ?? opt.defaultSkill;
-    if (!opt.skills.includes(skill)) return { error: 'BAD_TARGET', detail: `skill ${e.skill} not available for ${id}` };
+    if (skill == null || !opt.skills.includes(skill)) return { error: 'BAD_TARGET', detail: `skill ${e.skill} not available for ${id}` };
     if (e.module !== undefined && !golden) return { error: 'BAD_TARGET', detail: `${id} has no elite module` };
     const module = golden ? (e.module ?? opt.defaultModule) : null;
-    if (golden && !opt.modules.includes(module)) return { error: 'BAD_TARGET', detail: `module ${e.module} not available for ${id}` };
+    if (golden && (module == null || !opt.modules.includes(module))) return { error: 'BAD_TARGET', detail: `module ${e.module} not available for ${id}` };
     if (skill === opt.defaultSkill && module === opt.defaultModule) continue;
     out[id] = { skill, module };
   }
@@ -228,13 +231,13 @@ export function checkLoadout(entries, getChess) {
  * normal chess → `{ skillIndex, moduleId: null }` (normal chess have no module); elite → `moduleId` = uniEquipId or
  * 'none'. Chess the loadout does not mention use their defaults.
  * @param {Record<string, { skill: number, module: string|null }> | null | undefined} loadout
- * @param {any} chess the piece's chess record (normal or golden)
- * @param {(id: string) => any} getChess
+ * @param {ChessRecord | null | undefined} chess the piece's chess record (normal or golden)
+ * @param {ChessLookup} getChess
  * @returns {{ skillIndex: number|null, moduleId: string|null }}
  */
 export function resolveLoadout(loadout, chess, getChess) {
   if (!chess || typeof chess !== 'object') return { skillIndex: null, moduleId: null };
-  const baseId = chess.baseId || chess.chessId;
+  const baseId = chess.baseId || chess.chessId || '';
   const base = chess.isGolden ? (getChess(baseId) || chess) : chess;
   const golden = chess.isGolden ? chess : null;
   const opt = loadoutOptions(base, chess.isGolden ? chess : (base.goldenId ? getChess(base.goldenId) || null : null));
@@ -256,8 +259,8 @@ export const isLoadoutOps = (/** @type {unknown} */ v) => isMap(v, LOADOUT_LIMIT
  * (checkLoadout's targets; a hidden chess shares its visible twin's charId: 锡人, 耶拉 …) — and the owned 6★ 自选 picks
  * (data/backups.json `diy.ownedPool`). A PRESET (特许) operator the player does not own is set by hand (潜能 1, 未精英化:
  * the official 「未持有的特许按1潜」 and +0 %); a 补位 stand-in or a prototype pick takes neither.
- * @param {Record<string, any>|null|undefined} chess data/chess.json
- * @param {any} [backups] data/backups.json
+ * @param {Record<string, ChessRecord>|null|undefined} chess data/chess.json
+ * @param {{ diy?: { ownedPool?: unknown } | null } | null} [backups] data/backups.json
  * @returns {Set<string>}
  */
 export function cultivationCharIds(chess, backups = null) {
@@ -273,7 +276,7 @@ export function cultivationCharIds(chess, backups = null) {
  * Semantic check + normalisation of `room.loadout.ops` (0.2.2) — strict like checkLoadout: an operator `isOperator` does
  * not know (cultivationCharIds) rejects the whole message. Entries equal to the defaults (潜能 6, 练度 3) are dropped, the
  * rest stored complete `{ potential, cultivate }`. `undefined` / `null` = no settings (`{}`).
- * @param {any} ops
+ * @param {unknown} ops
  * @param {(charId: string) => boolean} isOperator
  * @returns {{ ok: true, ops: Record<string, { potential: number, cultivate: number }>, error?: undefined, detail?: undefined }
  *   | { ok?: undefined, ops?: undefined, error: 'BAD_MSG'|'BAD_TARGET', detail: string }}
@@ -281,12 +284,13 @@ export function cultivationCharIds(chess, backups = null) {
 export function checkLoadoutOps(ops, isOperator) {
   if (ops == null) return { ok: true, ops: {} };
   if (!isLoadoutOps(ops)) return { error: 'BAD_MSG', detail: 'bad operator settings' };
+  const map = /** @type {Record<string, { potential?: number, cultivate?: number }>} */ (ops);
   /** @type {Record<string, { potential: number, cultivate: number }>} */
   const out = {};
-  for (const id of Object.keys(ops)) {
+  for (const id of Object.keys(map)) {
     if (typeof isOperator !== 'function' || !isOperator(id)) return { error: 'BAD_TARGET', detail: `unknown operator ${id}` };
-    const potential = ops[id].potential ?? POTENTIAL_DEFAULT;
-    const cultivate = ops[id].cultivate ?? CULTIVATE_DEFAULT;
+    const potential = map[id].potential ?? POTENTIAL_DEFAULT;
+    const cultivate = map[id].cultivate ?? CULTIVATE_DEFAULT;
     if (potential === POTENTIAL_DEFAULT && cultivate === CULTIVATE_DEFAULT) continue;
     out[id] = { potential, cultivate };
   }
@@ -325,7 +329,7 @@ const SKIN_OPS = new WeakMap();
 /**
  * The operators a season's content has, as charIds: every chess record (hidden and golden share the base charId), the
  * 补位 stand-in bodies (`backups.units`) and the 自选 operators (`diy.ownedPool`, `diy.operators`).
- * @param {{ chess?: Record<string, any>, backups?: any }|null|undefined} data
+ * @param {{ chess?: unknown, backups?: { units?: unknown, diy?: { ownedPool?: unknown, operators?: unknown } | null } | null }|null|undefined} data
  * @returns {Set<string>}
  */
 export function operatorCharIds(data) {
@@ -334,7 +338,7 @@ export function operatorCharIds(data) {
   if (ids) return ids;
   ids = new Set();
   const chess = isPlain(data.chess) ? data.chess : null;
-  if (chess) for (const c of Object.values(chess)) if (c && isCharId(c.charId)) ids.add(c.charId);
+  if (chess) for (const c of Object.values(chess)) if (isPlain(c) && isCharId(c.charId)) ids.add(c.charId);
   const backups = data.backups && typeof data.backups === 'object' ? data.backups : null;
   if (isPlain(backups?.units)) for (const id of Object.keys(backups.units)) if (isCharId(id)) ids.add(id);
   const diy = backups?.diy && typeof backups.diy === 'object' ? backups.diy : null;
@@ -347,19 +351,20 @@ export function operatorCharIds(data) {
 /**
  * A skin selection to store: the shape is `isSkinSelection` (a failure refuses the whole map); a charId `hasOperator`
  * rejects is dropped and the rest kept.
- * @param {any} skins
+ * @param {unknown} skins
  * @param {(charId: string) => boolean} [hasOperator]
  * @returns {{ ok: true, skins: Record<string, string>, dropped: number, error?: undefined, detail?: undefined }
  *   | { ok?: undefined, skins?: undefined, dropped?: undefined, error: 'BAD_MSG', detail: string }}
  */
 export function checkSkinSelection(skins, hasOperator) {
   if (!isSkinSelection(skins)) return { error: 'BAD_MSG', detail: 'bad skin selection' };
+  const map = /** @type {Record<string, string>} */ (skins);
   /** @type {Record<string, string>} */
   const out = {};
   let dropped = 0;
-  for (const id of Object.keys(skins)) {
+  for (const id of Object.keys(map)) {
     if (typeof hasOperator === 'function' && !hasOperator(id)) { dropped++; continue; }
-    out[id] = skins[id];
+    out[id] = map[id];
   }
   return { ok: true, skins: out, dropped };
 }
@@ -400,20 +405,21 @@ export const isNotOwnedList = (/** @type {unknown} */ v) => isList(v, OWNERSHIP_
  * Semantic check + normalisation of a not-owned list against the game data: keeps the ids of droppable chess
  * (shared/standIn.js isDroppableChess — NORMAL base chess with a stand-in), deduplicated and sorted; drops the rest.
  * Used by the server (lobby, match) and by the client before it sends or imports a list.
- * @param {any} list `room.ownership.notOwned`
- * @param {(id: string) => any} getChess chess record lookup
+ * @param {unknown} list `room.ownership.notOwned`
+ * @param {(id: string) => unknown} getChess chess record lookup (a record of data/chess.json, or nothing)
  * @returns {{ ok: true, notOwned: string[], dropped: number, error?: undefined, detail?: undefined }
  *   | { ok?: undefined, notOwned?: undefined, dropped?: undefined, error: 'BAD_MSG', detail: string }}
  */
 export function checkNotOwned(list, getChess) {
   if (!isNotOwnedList(list)) return { error: 'BAD_MSG', detail: 'bad notOwned list' };
+  const ids = /** @type {string[]} */ (list);
   const keep = new Set();
-  for (const id of list) {
-    const c = typeof getChess === 'function' ? getChess(id) : null;
+  for (const id of ids) {
+    const c = typeof getChess === 'function' ? /** @type {ChessRecord | null | undefined} */ (getChess(id)) : null;
     if (c && c.chessId === id && isDroppableChess(c)) keep.add(id);
   }
   const notOwned = [...keep].sort();
-  return { ok: true, notOwned, dropped: list.length - notOwned.length };
+  return { ok: true, notOwned, dropped: ids.length - notOwned.length };
 }
 
 // ---- 自选编队 (0.2.0 DIY): room.diy { picks } ------------------------------------------------------------------------
@@ -441,21 +447,22 @@ export const isDiyPicks = (/** @type {unknown} */ v) => isMap(v, DIY_LIMITS.slot
  * passes shared/diy.js validateDiyPicks — so the result always passes it, and of two picks that clash (one owned operator
  * in two slots, one operator twice in a tier) the first slot keeps it. Kept picks are complete
  * (`{ charId, skillIndex, uniEquipId }`: a prototype's locked selection, uniEquipId null = no module).
- * @param {any} picks `room.diy.picks`
- * @param {{ data: any, kitted?: Iterable<string>|((id: string) => boolean)|null }} opts
+ * @param {unknown} picks `room.diy.picks`
+ * @param {{ data: DiyData | null, kitted?: Iterable<string>|((id: string) => boolean)|null }} opts
  * @returns {{ ok: true, picks: Record<string, { charId: string, skillIndex: number, uniEquipId: string|null }>, dropped: number,
  *     error?: undefined, detail?: undefined }
  *   | { ok?: undefined, picks?: undefined, dropped?: undefined, error: 'BAD_MSG', detail: string }}
  */
 export function checkDiyPicks(picks, { data, kitted = null } = { data: null }) {
   if (!isDiyPicks(picks)) return { error: 'BAD_MSG', detail: 'bad 自选 picks' };
+  const map = /** @type {Record<string, unknown>} */ (picks);
   const slots = diySlotIds(data);
   /** @type {Record<string, { charId: string, skillIndex: number, uniEquipId: string|null }>} */
   const kept = {};
   let dropped = 0;
-  for (const id of Object.keys(picks)) if (picks[id] != null && !slots.includes(id)) dropped++;
+  for (const id of Object.keys(map)) if (map[id] != null && !slots.includes(id)) dropped++;
   for (const slotId of slots) {
-    const pick = Object.hasOwn(picks, slotId) ? picks[slotId] : null;
+    const pick = Object.hasOwn(map, slotId) ? map[slotId] : null;
     if (pick == null) continue;
     const res = validateDiyPicks({ ...kept, [slotId]: pick }, { data, kitted });
     if ('ok' in res) kept[slotId] = res.picks[slotId];
@@ -472,15 +479,16 @@ const round1 = (/** @type {number} */ v) => Math.round(v * 10) / 10;
 const round2 = (/** @type {number} */ v) => Math.round(v * 100) / 100;
 /**
  * Attack interval (s) of a stats object: its own `interval`, else bat × 100 / aspd (null without an attack time).
- * @param {Record<string, any>} x
+ * @param {StatsIn} x
  */
 const intervalOf = (x) => {
-  if (Number.isFinite(x.interval) && x.interval > 0) return round2(x.interval);
+  if (fin(x.interval) > 0) return round2(fin(x.interval));
   const bat = fin(x.bat, 0);
   const aspd = fin(x.aspd, 100) > 0 ? fin(x.aspd, 100) : 100;
   return bat > 0 ? round2((bat * 100) / aspd) : null;
 };
-const statView = (/** @type {Record<string, any>} */ x) => ({
+/** A stats object as unitStatsEntry reads it (numbers by name, `flags.silence`). @typedef {{ flags?: { silence?: unknown } | null, [stat: string]: unknown }} StatsIn */
+const statView = (/** @type {StatsIn} */ x) => ({
   maxHp: Math.round(fin(x.maxHp)), atk: Math.round(fin(x.atk)), def: Math.round(fin(x.def)), res: round1(fin(x.res)),
   interval: intervalOf(x), blockCnt: Math.max(0, Math.round(fin(x.blockCnt))), moveSpeed: round2(fin(x.moveSpeed)),
 });
@@ -496,9 +504,9 @@ const statView = (/** @type {Record<string, any>} */ x) => ({
  * target-selection grid (the sim's `unit.liveRangeGrid`, Battle._refreshRange; community report E1 after 0.1.0: 烛煌
  * S3's 4-11 never reached the card). `dir`: the unit's facing now (UP / RIGHT / DOWN / LEFT; UnitInfo.dir is the facing
  * at send time and the snapshot tuples carry none) — the detail card's range overlay rotates by it (GitHub PR #281).
- * @param {{ id?: number, uid?: number|null, defId?: string, side?: string, hp?: number, alive?: boolean, base?: any,
- *   cultMul?: any, liveRangeGrid?: any, dir?: string } | null} u
- * @param {any} [s] aggregated stats (missing ⇒ the base)
+ * @param {{ id?: number, uid?: number|null, defId?: string, side?: string, hp?: number, alive?: boolean, base?: StatsIn | null,
+ *   cultMul?: Parameters<typeof cultivatedStats>[1], liveRangeGrid?: unknown, dir?: string } | null} u
+ * @param {StatsIn | null} [s] aggregated stats (missing ⇒ the base)
  * @returns {{ id: number|null, uid: number|null, defId: string|null, hp: number, alive: boolean, maxHp: number, atk: number,
  *   def: number, res: number, interval: number|null, blockCnt: number, moveSpeed: number,
  *   base: { maxHp: number, atk: number, def: number, res: number, interval: number|null, blockCnt: number, moveSpeed: number },
@@ -542,7 +550,7 @@ const target = (v) => {
 
 /**
  * One message's fields: a checker per field, and the fields that may be absent.
- * @typedef {{ $optional?: string[], [field: string]: ((v: any) => boolean) | string[] | undefined }} C2SSpec
+ * @typedef {{ $optional?: string[], [field: string]: ((v: any) => boolean) | string[] | undefined }} C2SSpec (any: each one-line checker below narrows its wire value itself; validateC2S calls it as a Check)
  */
 /** @type {Record<string, C2SSpec>} */
 export const C2S = {
@@ -618,10 +626,10 @@ export const C2S = {
   'room.voteHostAway': { playerId: isId },
   // 공개방 (server/lobby.js header 「공개방」): the host puts a co-op room on the public room list or takes it off (any
   // phase), and turns its auto start on (a public room only) or off; the 연합 매칭 screen subscribes to lobby.rooms while
-  // it is open
+  // it is open (`z`: the page reads the list as a binary frame, deflate-raw JSON — server/net.js deflateFrame)
   'room.setPublic': { on: isBool },
   'room.setAutoStart': { on: isBool },
-  'lobby.watchRooms': { on: isBool },
+  'lobby.watchRooms': { on: isBool, z: isBool, $optional: ['z'] },
   // 랜덤 매칭 (server/matchmaking.js): the per-difficulty co-op queue of four (`size` 8: of eight); queue = alone,
   // unqueue leaves, queueAccept answers room.matchFound (a group, or a public room's offer), queueVote proposes
   // 「바로 시작」 in an 8-player queue of five or more (its vote is answered with queueAccept). A room no longer queues
@@ -745,7 +753,7 @@ export const S2C = [
   // server/matchmaking.js) · lobby.rooms { rooms: [{ code, season?, host: { name, no }, difficulty, ruleset: { preset },
   // custom?, size, seats: [{ kind: 'human'|'bot'|'empty', host?: true, card?, skin? }], state: 'lobby'|'match', round?,
   // spectators, spectatorSeats, since }] } (the public room list, to the sessions of lobby.watchRooms — server/lobby.js
-  // 「공개방」)
+  // 「공개방」; to a watcher that subscribed with `z`, the binary frame of this JSON compressed with deflate-raw)
   'room.queueState', 'room.matchFound', 'lobby.queueCounts', 'lobby.rooms',
   // m.public: a broadcast after the match's first is a delta (`delta: true`, mergePublic); a one-to-one m.public (a
   // reconnect / resync, a spectator taking a seat) and the match's final broadcast are whole
@@ -791,7 +799,7 @@ function patchValue(k, old, v) {
   return v;
 }
 
-/** @param {unknown} base @param {Record<string, any>} d @returns {Record<string, any>} */
+/** @param {unknown} base @param {Record<string, unknown>} d @returns {Record<string, unknown>} */
 function patchObject(base, d) {
   const { $rm, $d, delta, ...changed } = d;
   void $d; void delta;
@@ -811,24 +819,28 @@ function patchObject(base, d) {
  * changed, the others by id). Most of a broadcast repeated the previous one — the bonds alone were 62 % of an
  * 8-player match's bytes, and an 8-player room sends each broadcast to eight browsers. A frame without `delta` (the
  * first broadcast, a one-to-one resync, the match's final one) is whole.
- * @param {any} prev the m.public held (merged; or null) @param {any} next the m.public that arrived
- * @returns {any} `next` itself when whole, else the merged frame (no `delta` / `$rm` / `$d` / `$list` keys)
+ * @template {Record<string, unknown>} T
+ * @param {T | null | undefined} prev the m.public held (merged; or null) @param {T | null | undefined} next the m.public that arrived
+ * @returns {T | null | undefined} `next` itself when whole, else the merged frame (no `delta` / `$rm` / `$d` / `$list` keys)
  */
 export function mergePublic(prev, next) {
   if (!next || next.delta !== true || !Array.isArray(next.players)) return next;
-  const before = new Map((Array.isArray(prev?.players) ? prev.players : []).filter(Boolean).map((/** @type {Record<string, any>} */ p) => [p.playerId, p]));
+  const before = new Map((Array.isArray(prev?.players) ? prev.players : []).filter(isPlain).map((p) => [p.playerId, p]));
   const players = next.players.map((/** @type {unknown} */ d) => (isPlain(d) ? patchObject(before.get(d.playerId), d) : d));
-  return { ...patchObject(prev, { ...next, players: null }), players };
+  return /** @type {T} */ (/** @type {unknown} */ ({ ...patchObject(prev, { ...next, players: null }), players }));
 }
+
+/** @param {unknown} v @returns {v is Record<string, unknown>} */
+const isObjectMsg = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
  * Validate a decoded client message. Returns `null` when valid, otherwise a short reason string.
  * Extra unknown fields are ignored (not copied by handlers).
- * @param {any} msg a decoded frame
+ * @param {unknown} msg a decoded frame
  * @returns {string|null}
  */
 export function validateC2S(msg) {
-  if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return 'not an object';
+  if (!isObjectMsg(msg)) return 'not an object';
   const spec = typeof msg.t === 'string' && Object.hasOwn(C2S, msg.t) ? C2S[msg.t] : null;
   if (!spec) return `unknown type ${String(msg.t).slice(0, 32)}`;
   if (msg.rid != null && !isInt(msg.rid, 0, 2 ** 31)) return 'bad rid';
@@ -837,7 +849,7 @@ export function validateC2S(msg) {
     if (k === '$optional') continue;
     const v = msg[k];
     if (v === undefined && optional.includes(k)) continue;
-    if (!(/** @type {(v: any) => boolean} */ (check))(v)) return `bad field ${k}`;
+    if (!(/** @type {Check} */ (check))(v)) return `bad field ${k}`;
   }
   return null;
 }

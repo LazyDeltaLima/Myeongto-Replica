@@ -172,6 +172,32 @@ describe('공개방 (server/lobby.js, server/matchmaking.js)', () => {
     await ok(watcher, { t: 'lobby.watchRooms', on: false });
   });
 
+  test('lobby.rooms compressed: a watcher that subscribed with z gets one binary frame (deflate-raw JSON), the others text', async () => {
+    assert.equal(validateC2S({ t: 'lobby.watchRooms', on: true, z: true }), null);
+    assert.equal(validateC2S({ t: 'lobby.watchRooms', on: true }), null, 'z is optional: a page without it gets text');
+    assert.match(validateC2S({ t: 'lobby.watchRooms', on: true, z: 1 }), /bad field z/);
+    const zw = await pool.player('Zip');
+    const tw = await pool.player('Txt');
+    await ok(zw, { t: 'lobby.watchRooms', on: true, z: true });
+    await ok(tw, { t: 'lobby.watchRooms', on: true });
+    await zw.waitFor('lobby.rooms', () => true, W);
+    await tw.waitFor('lobby.rooms', () => true, W);
+    const host = await pool.player('Host');
+    const ra = await room(host, { ruleset: 'custom', custom: { enemies: { base: 'HARD', rounds: { 3: { fx: 'aceffect_enemy_2', sp: 'random', w: { bounty: 50, supply: 50 } } } } } });
+    const zl = await zw.waitFor('lobby.rooms', (m) => m.rooms.some((r) => r.code === ra.code), W);
+    const tl = await tw.waitFor('lobby.rooms', (m) => m.rooms.some((r) => r.code === ra.code), W);
+    assert.deepEqual(zl, tl, 'the same list either way');
+    assert.equal(zl.rooms.find((r) => r.code === ra.code).custom.enemies.rounds[3].sp, 'random');
+    assert.ok(zw.binaryTypes.length >= 2 && zw.binaryTypes.every((t) => t === 'lobby.rooms'), 'every list binary, nothing else');
+    assert.deepEqual(tw.binaryTypes, [], 'no z: text');
+    // subscribing again without z: the list it answers with (sent before the ok) is text
+    const n = zw.binaryTypes.length;
+    const lists = zw.log.filter((m) => m.t === 'lobby.rooms').length;
+    await ok(zw, { t: 'lobby.watchRooms', on: true });
+    assert.equal(zw.log.filter((m) => m.t === 'lobby.rooms').length, lists + 1);
+    assert.equal(zw.binaryTypes.length, n, 'the list after z went away came as text');
+  });
+
   test('a waiting player is offered the public room that fits: its preset and size (regular) or any (quick, custom included)', async () => {
     const h1 = await pool.player('H1');
     const h2 = await pool.player('H2');

@@ -1,6 +1,7 @@
 // test/helpers/wsClient.js — promise-based WebSocket test client for server tests.
 //
-// Every inbound JSON frame is appended to an inbox (m.public merged like the browser's: mergePublic). `waitFor(type, predicate)` consumes the first matching
+// Every inbound JSON frame is appended to an inbox (a binary frame is one inflated — deflate-raw, server/net.js
+// deflateFrame —, its type kept in `binaryTypes`) (m.public merged like the browser's: mergePublic). `waitFor(type, predicate)` consumes the first matching
 // frame already in the inbox or the next one to arrive (so there is no race between an action and the
 // wait for its effect). `request(msg)` assigns a `rid` and resolves with the server's direct reply
 // (`ok` / `error` / `welcome` / `pong` carrying that rid).
@@ -12,6 +13,7 @@
 //   await c.close();
 
 import WebSocket from 'ws';
+import { inflateRawSync } from 'node:zlib';
 import { mergePublic } from '../../shared/protocol.js';
 
 const REPLY_TYPES = new Set(['ok', 'error', 'welcome', 'pong']);
@@ -39,6 +41,8 @@ export class TestClient {
     this.inbox = [];
     /** @type {any[]} every frame ever received (never consumed) */
     this.log = [];
+    /** @type {string[]} the types of the frames that came binary (compressed), in order */
+    this.binaryTypes = [];
     /** the m.public held (merged) */
     this.lastPublic = null;
     /** @type {{ match: (m: any) => boolean, resolve: Function }[]} */
@@ -54,9 +58,9 @@ export class TestClient {
     });
     ws.on('error', () => {});
     ws.on('message', (data, isBinary) => {
-      if (isBinary) return;
       let msg;
-      try { msg = JSON.parse(data.toString()); } catch { return; }
+      try { msg = JSON.parse(isBinary ? inflateRawSync(/** @type {Buffer} */ (data)).toString() : data.toString()); } catch { return; }
+      if (isBinary) this.binaryTypes.push(msg.t);
       // m.public as the browser holds it: a broadcast is a delta (shared/protocol.js mergePublic)
       if (msg.t === 'm.public') msg = this.lastPublic = mergePublic(this.lastPublic, msg);
       this.log.push(msg);

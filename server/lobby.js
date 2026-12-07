@@ -202,6 +202,9 @@
 //     difficulty, ruleset { preset }, custom? (a custom room's settings), size, seats [{ kind, host?, card?, skin? }], state, round?,
 //     spectators, spectatorSeats, since) — sent on subscribing and then whole, at most once per `countsMinGapMs` and
 //     only when it changed; a room that kicked the watcher within `kickBlockMs` is left out of that watcher's list.
+//     A watcher that subscribed with `z: true` (its page reads binary frames: public/js/net.js) gets the list as one
+//     binary frame, the JSON compressed with deflate-raw (server/net.js deflateFrame) — about an eighth of the text,
+//     compressed once per change for every such watcher; the others get the text frame.
 //     room.join of a public room is the list's 「참가」 (no confirmation); matchmaking offers its seats too
 //     (server/matchmaking.js 「공개방」). A Doctor who comes into a public room with no free seat takes the seat of the
 //     AI added last (AI seats give way; a private room's AI seat stays taken). room.setAutoStart { on } (host, public
@@ -244,7 +247,7 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { DIFFICULTIES, ERR, LARGE_MIN_PLAYERS, LARGE_SEATS, MAX_SEATS, MIN_SPECTATORS, NUDGE_COOLDOWN_MS, ROOM_AWAY_MS, ROOM_CODE_LEN, SPECTATOR_SEATS, firstGrade, gradeDifficulty, isGrade, modeIdFor, seatsOf } from '../shared/constants.js';
 import { checkLoadout, checkLoadoutOps, cultivationCharIds, checkNotOwned, checkDiyPicks, checkSkinSelection, operatorCharIds } from '../shared/protocol.js';
-import { encode, isDroppable, isErrCode, sendRaw, sendSession } from './net.js';
+import { deflateFrame, encode, isDroppable, isErrCode, sendRaw, sendSession } from './net.js';
 import { getData as defaultGetData, lookup } from './data.js';
 import { Match as DefaultMatch } from './match/Match.js';
 import * as localPatch from './local-patch.js'; // local patch: room chat, chat factions, SP_MAX_BOTS
@@ -650,6 +653,8 @@ export class Lobby {
     /** @type {NodeJS.Timeout | null} */
     this.roomsTimer = null;
     this.roomsDue = 0;
+    /** @type {WeakSet<Session>} the watchers that take lobby.rooms compressed (lobby.watchRooms `z`, header 「공개방」) */
+    this.roomsZ = new WeakSet();
     /** set by shutdown: nothing goes out after it */
     this.closed = false;
   }
@@ -1412,11 +1417,14 @@ export class Lobby {
   }
 
   /**
-   * lobby.watchRooms: the session's 연합 매칭 screen opens (the list goes out at once) or closes (header).
-   * @param {Session} session @param {{ on: boolean }} msg
+   * lobby.watchRooms: the session's 연합 매칭 screen opens (the list goes out at once) or closes (header); `z`: its page
+   * takes the list compressed.
+   * @param {Session} session @param {{ on: boolean, z?: boolean }} msg
    */
-  watchRooms(session, { on }) {
+  watchRooms(session, { on, z }) {
     session.watchRooms = on;
+    if (on && z === true) this.roomsZ.add(session);
+    else this.roomsZ.delete(session);
     if (on) this.sendRooms(session);
     return OK;
   }
@@ -1501,9 +1509,14 @@ export class Lobby {
     const rooms = [...this.rooms.values()].filter((r) => r.public && r.mode === 'coop' && !r.disposed)
       .sort((a, b) => (a.match ? 1 : 0) - (b.match ? 1 : 0) || a.publicSince - b.publicSince);
     const rows = rooms.map((r) => this.roomRow(r));
+    /** @type {Map<string, Buffer | null>} each text frame compressed once (header 「공개방」: `z`) */
+    const packed = new Map();
     const frameFor = (/** @type {Session} */ session, /** @type {string | null} */ shared) => {
       const hidden = rooms.filter((r) => r.kicks.size && this.kickedFrom(r, session.playerId));
-      return hidden.length ? encode({ t: 'lobby.rooms', rooms: rows.filter((_, i) => !hidden.includes(rooms[i])) }) : shared;
+      const text = hidden.length ? encode({ t: 'lobby.rooms', rooms: rows.filter((_, i) => !hidden.includes(rooms[i])) }) : shared;
+      if (text == null || !this.roomsZ.has(session)) return text;
+      if (!packed.has(text)) packed.set(text, deflateFrame(text));
+      return packed.get(text) ?? null;
     };
     if (only) {
       if (only.connected) sendRaw(only.ws, frameFor(only, encode({ t: 'lobby.rooms', rooms: rows })));
