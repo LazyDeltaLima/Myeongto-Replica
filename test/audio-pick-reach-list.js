@@ -141,7 +141,6 @@ export const OUT_OF_REACH = {
     'ON_ABILITY_START.char_2025_shu.attack': 'her normal attack strikes only an enemy on her own tile (one she blocks), and the dummies stand beside her',
     'ON_ABILITY_HIT.char_2025_shu.attack': 'her normal attack strikes only an enemy on her own tile (one she blocks), and the dummies stand beside her',
     'ON_ABILITY_ON.char_2025_shu.attack.2.2': 'S3\'s Heal child: an attack with no target heals (S3 备注), and the dummies stand in her S3 range until it ends',
-    'ON_BUFF_START.shu_s_3[enemy][mark]': `S3's 【播种标记】 marks a ground enemy entering a sown tile, and ${NO_MOVE}`,
     'ON_BUFF_TRIGGER.shu_s_3[enemy][mark]': `S3 puts a marked enemy back once it walked far from its tile, and ${NO_MOVE}`,
   },
   char_416_zumama: {

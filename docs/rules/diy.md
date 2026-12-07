@@ -1034,6 +1034,13 @@
     표식 칸과의 거리를 보고(`FilterRootTileOffset` ≥ max_distance) 바로 되돌린다(`ForceSetToTilePosition`) — 적 자신의 이동 안이라, 그 적이 max_distance 칸에서
     한 틱을 끝내는 일이 없다. upstream은 슈의 스킬 틱에서 봤고, 유닛이 한 줄로 차례대로 도는 지금(`sim.md` 「유닛 틱 차례」)은 먼저 배치된 슈가 적보다 먼저 돌아
     한 틱 늦었다. 이제 표식 버프의 틱(적의 틱 안, 이동 뒤)에서.
+  - 슈 S3 우거진 성쇠의 「공격 시 치료」(2026-12-07 플레이 제보 「S3 공격 때 회복을 안 함」, 공식 클라에서 확인): 적을 치는 공격마다 S3 범위에서 HP 비율이
+    가장 낮은 부상 아군 하나를 공격력만큼 치료하고, **슈 자신도 후보**다. upstream 키트는 자신을 빼서, 슈만 다쳐 있을 때(적을 막는 가디언에게 흔함) 공격해도
+    아무도 치료하지 않았다. 공식: S3 모드 공격 능력의 `BuffToOwner`가 `shu_s_3[heal_in_attack]`을 슈 자신에게 걸고, 그 `ON_BUFF_START`의
+    `CreateBuffUseAbilitySelector`(`_excludeTarget` 거짓)가 버프 주인(`Buff.OnStart` → `_RunActions`의 `setMeAsTarget`)인 슈의 자리에서 슈의 `Heal` 능력
+    선택기를 돌려 찾은 대상에 `heal_on_start`(`ApplyHeal`)를 건다. 그 선택기는 `AdvancedSelector`(아군·`HP_RATIO_NOT_FULL_ASC`·대상 1, `_excludeOwner` 거짓) —
+    적이 없을 때의 치료 공격(같은 모드의 `Heal` 능력)과 같은 고르기다. 그 치료에는 이펙트가 없다(템플릿 효과 키 없음, `Heal` 능력의 `shu_skill_03_hit`는
+    치료 공격 자신의 것) — 공용 치료음과 숫자만. 재발 방지: `test/content/op_shu.test.js` 「S3 离离枯荣 (SKILL_RANGE …」.
   - 리 재능 1 화기생재의 「주위 8칸에 적이 하나뿐」: 템플릿 `lmlee_t_1`이 범위 x-4의 적 수를 센다(`CheckHasEnemyInRange` EQUALS cnt) — 그가 막는 적도 위치대로
     들어간다 → upstream 추정 표시를 지움(동작 같음). S3 귀빈내방의 밀치기 방향: 템플릿 `knockback[relative]`(`_useSourceDirection` false) — 리에게서 바깥쪽 →
     추정 표시를 지움(동작 같음).

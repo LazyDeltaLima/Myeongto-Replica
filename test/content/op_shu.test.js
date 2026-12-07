@@ -174,7 +174,7 @@ test('S2 嘉禾盈仓 (重装 TAKE_DAMAGE: casts at her attack on an enemy): 25 
   }
 });
 
-test('S3 离离枯荣 (SKILL_RANGE + an injured ally of x-2 — no enemy needed, an enemy alone does not cast it): range x-2, ATK +22 % / +34 %, every attack on an enemy also heals the most injured other ally for ATK; with no enemy her attack heals (herself included)', () => {
+test('S3 离离枯荣 (SKILL_RANGE + an injured ally of x-2 — no enemy needed, an enemy alone does not cast it): range x-2, ATK +22 % / +34 %, every attack on an enemy also heals the most injured ally of x-2 (herself included) for ATK; with no enemy her attack heals the same pick', () => {
   for (const [tier, elite, mod] of [[5, false, null], [6, true, GUAX]]) {
     const sk = skillOf(tier, elite, S3);
     const others = [{ uid: 2, chessId: 't_a', row: 12, col: 5 }, { uid: 3, chessId: 't_b', row: 12, col: 9 }];
@@ -198,12 +198,24 @@ test('S3 离离枯荣 (SKILL_RANGE + an injured ally of x-2 — no enemy needed,
     const hh = healsBy(h, u, (x) => x.t >= hit.t - 1e-9);
     assert.equal(hh[0]?.target, a, `T${tier}: the attack heals the injured ally`);
     approx(hh[0].amount, u.s.atk, `T${tier}: for ATK`, 1e-3);
-    // she alone injured: an enemy attack heals nobody; with no enemy her attack heals her
+    // she alone injured: an attack on the enemy heals her (her Heal selector has no _excludeOwner); with no enemy her
+    // attack heals her too
+    a.hp = a.s.maxHp;
+    u.hp = u.s.maxHp * 0.4;
+    const n1 = healsBy(h, u).length;
+    assert.ok(h.runUntil(() => healsBy(h, u).length > n1, 3), `T${tier}: an attack on the enemy heals her, the only injured one`);
+    const self = healsBy(h, u)[n1];
+    assert.equal(self.target, u, `T${tier}: on herself`);
+    assert.ok(h.hooksOf('damaged').some((x) => x.source === u && x.target === e && Math.abs(x.t - self.t) < 1e-9), `T${tier}: at her strike on the enemy`);
+    // both injured: the lower HP ratio wins (HP_RATIO_NOT_FULL_ASC)
+    a.hp = a.s.maxHp * 0.3;
+    u.hp = u.s.maxHp * 0.6;
+    const n2 = healsBy(h, u).length;
+    assert.ok(h.runUntil(() => healsBy(h, u).length > n2, 3), `T${tier}: the next attack heals`);
+    assert.equal(healsBy(h, u)[n2].target, a, `T${tier}: the more injured of the two`);
     a.hp = a.s.maxHp;
     u.hp = u.s.maxHp * 0.7;
     const n0 = healsBy(h, u).length;
-    h.run(3);
-    assert.equal(healsBy(h, u).length, n0, `T${tier}: the attack-heal is for the others`);
     h.b.kill(e, u);
     assert.ok(h.runUntil(() => healsBy(h, u).length > n0, 3), `T${tier}: no enemy: a heal attack`);
     assert.equal(healsBy(h, u)[n0].target, u, `T${tier}: on herself`);
