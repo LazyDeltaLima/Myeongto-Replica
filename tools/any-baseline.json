@@ -134,7 +134,6 @@
  "server/match/finalAssault.js": 2,
  "server/match/invariants.js": 2,
  "server/match/Match.js": 8,
- "server/match/match/bandSkill.js": 11,
  "server/match/match/bossRounds.js": 5,
  "server/match/match/clientCombat.js": 3,
  "server/match/match/combat.js": 6,

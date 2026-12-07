@@ -64,18 +64,33 @@ import * as garrisons from '../garrisons.js';
  */
 /** @typedef {{ unlockType?: string, unlockParams?: unknown[], [key: string]: unknown }} StageNext a stage's unlock condition (stageUnlocked) */
 /**
- * A strategy stage: one of bands.json `skills` (规程), or the strategy's own buffs as its one stage (bandStages).
- * @typedef {{ type?: string, desc?: string, effectId?: string | null, buffs?: BandBuffRec[], next?: StageNext | null,
- *   cost?: unknown, avail?: { type?: string, count?: unknown } | null, target?: { type?: string, filter?: unknown } | null,
+ * A strategy stage: one of bands.json `skills` (规程), or the strategy's own buffs as its one stage (bandStages). Read
+ * here and by match/match/bandSkill.js (the 指令's use, panel and 更换指令 cards).
+ * @typedef {{ type?: string, name?: string, desc?: string, descRaw?: string | null, effectId?: string | null,
+ *   buffs?: BandBuffRec[], next?: StageNext | null, cost?: unknown, avail?: { type?: string, count?: unknown } | null,
+ *   target?: { type?: string, filter?: string | null } | null, showTag?: unknown, unusableAtSpecialRecruit?: boolean,
  *   [key: string]: unknown }} BandStage
  */
 /** @typedef {{ key: string, bb?: Record<string, unknown>, [key: string]: unknown } | null} BandBuffRec a buff of a stage (bands.json) */
-/** @typedef {{ skills?: BandStage[], effectId?: string | null, desc?: string, buffs?: BandBuffRec[], [key: string]: unknown }} BandRec a strategy record (bands.json) */
 /**
- * The event a 指令 hook gets (bandSkill.js): its target (checked there by kind), and `error` / `handled` the hook writes
- * back.
- * @typedef {{ bandId?: string, target?: { kind: 'chess', uid: number } | { kind: 'shop', slot: number }
- *   | { kind: 'tile', row: number, col: number } | null, [key: string]: unknown }} BandSkillEv
+ * A strategy record (bands.json).
+ * @typedef {{ skills?: BandStage[], effectId?: string | null, effectName?: string, name?: string, iconId?: string | null,
+ *   desc?: string, buffs?: BandBuffRec[], [key: string]: unknown }} BandRec
+ */
+/**
+ * A 指令's target as match/match/bandSkill.js _bandSkillTarget checked it for the stage's target type: an operator on
+ * the board or in hand, an unsold shop card, or a board tile.
+ * @typedef {{ kind: 'chess', uid: number, area: string } | { kind: 'shop', slot: number, id: string, slotKind: string }
+ *   | { kind: 'tile', row: number, col: number }} BandSkillTarget
+ */
+/**
+ * The event of a 指令's use (match/match/bandSkill.js useBandSkill → onBandSkill, then `{ ...ev, cost }` → onBandSkillUsed):
+ * the hook sets `handled` when it carried the use out, `error` (a fail) when there is nothing to act on, `cooldown` a
+ * COOLDOWN stage's rounds. The hooks get it as every hook's event (effectsMeta.js MetaHook), so the helpers here take a
+ * `Partial<BandSkillEv>`.
+ * @typedef {{ round: number, bandId: string | null, stageIndex: number, stage: BandStage, effectId: string | null,
+ *   target: BandSkillTarget | null | undefined, cost: number, handled: boolean,
+ *   error: import('../../../match/match/common.js').Fail | null, cooldown: number | null }} BandSkillEv
  */
 
 const int = (/** @type {unknown} */ v, d = 0) => Math.trunc(num(v, d));
@@ -593,7 +608,7 @@ K.skill_gain_gold_cd_by_gold = (ps) => ({
 // dispatches as one), the 指令's 「必定包含 / 优先」 written over the new cards before anyone sees them.
 
 /** ev.error for a 指令 that has nothing to act on (bandSkill.js returns it as it is; nothing is paid). */
-const nothing = (/** @type {BandSkillEv} */ ev, /** @type {string} */ detail) => { ev.error = { error: ERR.BAD_TARGET, detail }; };
+const nothing = (/** @type {Partial<BandSkillEv>} */ ev, /** @type {string} */ detail) => { ev.error = { error: ERR.BAD_TARGET, detail }; };
 
 /** Take shop slot `i`'s operator card for free (its slot empties); false when it is no unsold operator card. @param {MetaCtx} ctx @param {number} i */
 function takeShopChess(ctx, i) {
@@ -804,12 +819,12 @@ K.skill_drop_hp_to_low_gain_coin = (ps) => ({
 // client; the table texts say what, not these edges].
 
 /** The target operator of a COMMON_CHESS 指令 (its view), or null. */
-const targetChess = (/** @type {MetaCtx} */ ctx, /** @type {BandSkillEv} */ ev) => {
+const targetChess = (/** @type {MetaCtx} */ ctx, /** @type {Partial<BandSkillEv>} */ ev) => {
   const v = ev.target && ev.target.kind === 'chess' ? ctx.piece(ev.target.uid) : null;
   return v && v.kind === 'chess' ? v : null;
 };
 /** The target card of a SHOP_SLOT 指令 ({ i, id, tier }), or null. */
-const targetCard = (/** @type {MetaCtx} */ ctx, /** @type {BandSkillEv} */ ev) => {
+const targetCard = (/** @type {MetaCtx} */ ctx, /** @type {Partial<BandSkillEv>} */ ev) => {
   if (!ev.target || ev.target.kind !== 'shop') return null;
   const s = ctx.shopSlots()[ev.target.slot];
   return s && s.kind === 'chess' && !s.sold ? { i: ev.target.slot, id: s.id, tier: ctx.gd.tierOf(s.id) } : null;
@@ -992,7 +1007,7 @@ K.skill_transform_char_up_tier = () => ({
 // 整备区) gets nothing [ASSUMED·CN].
 export const BAND_MARK = 'effect:band_mark';
 const MARK_SEQ = 'band:mark:n';
-/** @param {MetaCtx} ctx @param {BandSkillEv} ev @param {Record<string, unknown>} data */
+/** @param {MetaCtx} ctx @param {Partial<BandSkillEv>} ev @param {Record<string, unknown>} data */
 function addMark(ctx, ev, data) {
   const n = ctx.incCounter(MARK_SEQ, 1);
   ctx.addEffect({
@@ -1059,7 +1074,7 @@ K.skill_mark_shop_equip_tag = (ps) => ({
 
 // The two MAP_TILE 指令 (target { kind: 'tile', row, col }: board coordinates — the battle maps them onto its field as it
 // maps the pieces; the tile check is match/bandSkill.js _bandSkillTile).
-const targetTile = (/** @type {BandSkillEv} */ ev) => (ev.target && ev.target.kind === 'tile' && Number.isInteger(ev.target.row) && Number.isInteger(ev.target.col) ? ev.target : null);
+const targetTile = (/** @type {Partial<BandSkillEv>} */ ev) => (ev.target && ev.target.kind === 'tile' && Number.isInteger(ev.target.row) && Number.isInteger(ev.target.col) ? ev.target : null);
 
 // 妮芙 溃心领域 「选择一个可用地块，战斗开始后首次经过该地块的敌人获得恐惧，持续3秒」: skill_mark_pos_grow_use_cnt { tag: eff_band19 } —
 // a mark on the tile for the round's battle (addMark, row / col); its uses per round grow by the stage (第4、8、12回合时升级,

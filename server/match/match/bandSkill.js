@@ -33,6 +33,7 @@
 
 /** @import { Match } from '../Match.js' */
 /** @import { PlayerState } from '../PlayerState.js' */
+/** @import { BandRec, BandStage, BandSkillEv, BandSkillTarget } from '../../sim/content/bands/meta.js' */
 /**
  * A g.bandSkill message (shared/protocol.js C2S): the target fields its stage asks for.
  * @typedef {{ uid?: number, slot?: number, row?: number, col?: number }} BandSkillMsg
@@ -94,7 +95,7 @@ export class MatchBandSkill {
     const src = ps.bandCommand || ps.bandId;
     const rec = src ? gd.band(src) : null;
     const stages = bandStages(rec);
-    if (!stages.some((/** @type {{ type?: string } | null} */ s) => s && s.type === 'ACTIVE')) return null;
+    if (!stages.some((s) => s && s.type === 'ACTIVE')) return null;
     const ctx = this._bandSkillCtx(ps, write);
     const stageIndex = bandStageIndex(ctx, stages, ps.bandCommand ? COMMAND_STAGE_COUNTER : STAGE_COUNTER);
     const stage = stages[stageIndex];
@@ -131,8 +132,8 @@ export class MatchBandSkill {
 
   /**
    * The intent's target for the stage, or a fail(...) result.
-   * @param {PlayerState} ps @param {Record<string, any>} stage @param {BandSkillMsg} msg
-   * @returns {{ target: Record<string, any> | null, error?: undefined } | (import('./common.js').Fail & { target?: undefined })}
+   * @param {PlayerState} ps @param {BandStage} stage @param {BandSkillMsg} msg
+   * @returns {{ target: BandSkillTarget | null, error?: undefined } | (import('./common.js').Fail & { target?: undefined })}
    * @this {Match}
    */
   _bandSkillTarget(ps, stage, msg) {
@@ -156,12 +157,12 @@ export class MatchBandSkill {
         if (!s || s.sold) return fail(ERR.BAD_TARGET);
         const want = t.filter === 'EQUIP' ? 'item' : t.filter === 'CHAR' ? 'chess' : null;
         if (want && s.kind !== want) return fail(ERR.BAD_TARGET);
-        return { target: { kind: 'shop', slot: msg.slot, id: s.id, slotKind: s.kind } };
+        return { target: { kind: 'shop', slot: /** @type {number} */ (msg.slot), id: s.id, slotKind: s.kind } };
       }
       case 'MAP_TILE': {
         if (!only('row', 'col')) return fail(ERR.BAD_TARGET);
         const { row, col } = /** @type {{ row: number, col: number }} */ (msg);
-        if (!this._bandSkillTile(ps, row, col, t.filter)) return fail(ERR.BAD_TILE);
+        if (!this._bandSkillTile(ps, row, col, t.filter ?? '')) return fail(ERR.BAD_TILE); // (the filter is only compared with names)
         return { target: { kind: 'tile', row, col } };
       }
       default:
@@ -214,12 +215,7 @@ export class MatchBandSkill {
     const src = ps.bandCommand || ps.bandId;
     const key = ps.bandCommand ? bandCommandKey(/** @type {string} */ (src)) : `band:${src}`; // src is the bandCommand
     const source = { kind: 'band', bandId: src, band: st.rec };
-    /**
-     * the stage handler's answer (the header): `error` a fail(...), `cooldown` a COOLDOWN stage's rounds
-     * @type {{ round: number, bandId: string | null, stageIndex: number, stage: Record<string, any>, effectId: string | null,
-     *   target: Record<string, any> | null | undefined, cost: number, handled: boolean, error: import('./common.js').Fail | null,
-     *   cooldown: number | null }}
-     */
+    /** the stage handler's answer (the header): `error` a fail(...), `cooldown` a COOLDOWN stage's rounds @type {BandSkillEv} */
     const ev = {
       round: this.round, bandId: src, stageIndex: st.stageIndex, stage: st.stage, effectId: st.stage.effectId ?? null,
       target: tr.target, cost: st.cost, handled: false, error: null, cooldown: null,
@@ -333,7 +329,7 @@ export class MatchBandSkill {
   /**
    * The bonds whose effect the strategy switches for this player ({ bondId: effectId }, content/bonds/dispatch.js
    * swapBondRecord — only a direction the battle runs: a written one), so the bond dialog shows that direction's text.
-   * @param {PlayerState} ps @param {Record<string, any> | null} rec the player's strategy
+   * @param {PlayerState} ps @param {BandRec | null} rec the player's strategy
    * @this {Match}
    */
   _bandBondSwaps(ps, rec) {
@@ -423,7 +419,7 @@ export class MatchBandSkill {
     if (!pool.length) return fail(ERR.BAD_TARGET, 'no band skill to offer');
     const gd = ps.gd || this.gd;
     const cards = this.rngMeta.shuffle(pool.slice()).slice(0, offerCount(desc))
-      .map((/** @type {string} */ bandId) => ({ bandId, effectId: /** @type {Record<string, any>} */ (gd.band(bandId)).effectId ?? bandId }));
+      .map((/** @type {string} */ bandId) => ({ bandId, effectId: /** @type {BandRec} */ (gd.band(bandId)).effectId ?? bandId }));
     ps.personalChoice = {
       id: `${this.battlePrefix}.choice.${this.nextUid()}`, round: this.round, kind: 'bandSkill',
       choiceEvent: typeof choiceEvent === 'string' ? choiceEvent : null, sourceItemId, sourceBandId, cards,
@@ -462,27 +458,22 @@ export class MatchBandSkill {
     const i = this._commandStageNow(ps, c.bandId);
     const st = stages[i];
     return {
-      kind: 'bandSkill', id: c.effectId, bandId: c.bandId, bandName: /** @type {Record<string, any>} */ (rec).name ?? null, iconId: /** @type {Record<string, any>} */ (rec).iconId ?? null,
-      name: st.name ?? /** @type {Record<string, any>} */ (rec).effectName ?? '', desc: st.desc ?? '', descRaw: st.descRaw ?? null,
+      kind: 'bandSkill', id: c.effectId, bandId: c.bandId, bandName: /** @type {BandRec} */ (rec).name ?? null, iconId: /** @type {BandRec} */ (rec).iconId ?? null,
+      name: st.name ?? /** @type {BandRec} */ (rec).effectName ?? '', desc: st.desc ?? '', descRaw: st.descRaw ?? null,
       // a passive 指令 has no cost (the card shows none)
       stage: i, stageCount: stages.length, type: st.type ?? null, cost: st.type === 'PASSIVE' ? null : Math.max(0, int(st.cost)),
     };
   }
 }
 
-/**
- * A stage of a strategy's 指令 table, as far as these checks read it (content/bands/meta.js bandStages).
- * @typedef {{ buffs?: Array<{ key: string } | null> } | null | undefined} BandStage
- */
-
-/** Is the strategy “追随者们” (its 指令 opens 更换指令 itself: never in the pool)? @param {Record<string, any> | null | undefined} rec */
+/** Is the strategy “追随者们” (its 指令 opens 更换指令 itself: never in the pool)? @param {BandRec | null | undefined} rec */
 function isCommandChoice(rec) {
-  return bandStages(rec).some((/** @type {BandStage} */ st) => (st?.buffs || []).some((b) => b && b.key === COMMAND_CHOICE_KEY));
+  return bandStages(rec).some((st) => (st?.buffs || []).some((b) => b && b.key === COMMAND_CHOICE_KEY));
 }
 
-/** Does the strategy act once for the whole team (TEAM_UNIQUE_KEYS: Touch, 鸭爵)? @param {Record<string, any> | null | undefined} rec */
+/** Does the strategy act once for the whole team (TEAM_UNIQUE_KEYS: Touch, 鸭爵)? @param {BandRec | null | undefined} rec */
 function isTeamUnique(rec) {
-  return bandStages(rec).some((/** @type {BandStage} */ st) => (st?.buffs || []).some((b) => b && TEAM_UNIQUE_KEYS.includes(b.key)));
+  return bandStages(rec).some((st) => (st?.buffs || []).some((b) => b && TEAM_UNIQUE_KEYS.includes(b.key)));
 }
 
 /** How many 指令 an offer shows: the N of its text's 「从N个…指令」 (no blackboard field holds it), 1–3. @param {unknown} desc */
