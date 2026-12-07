@@ -5396,18 +5396,19 @@ const SEASON_ENEMY_ROUND_EFFECTS = {
 };
 
 /**
- * Fold a measured round-effect order (SEASON_ENEMY_ROUND_EFFECTS) into the round rows, from ×1 with no base multiplier
- * (a null round adds nothing and repeats the row before it): each effect's buffs (data/effects.json) multiply in — `enemy_attribute_mul` atk / max_hp, `env_gbuff_new`
- * enemy_move_speed_mul (×(1 + move_speed)) — and `enemy_attribute_add` attack_speed adds up (`aspdAdd`). `kAtk` /
- * `kHp` count the ATK / HP buffs (the custom-step rules read them). `supplyHp` = the share of `hp` from the HP-only
- * buffs, whose `enemy_exclude` leaves out the 器物 hit-count keys and two leader summons — the engine takes it back out
- * of those (archetypes.js `times`, bosses.js supplyExcluded, which read the 补给线 effects' lists). The generator stops on
- * an id the season lacks, a buff or field it does not know, or an exclusion list the engine would not honour: an
- * HP-only buff must leave out exactly the 补给线II keys, any other exactly the 攻坚装备 keys (all of them our side's units).
- * @param {Record<string, { buffs?: { key: string, bb?: Record<string, number>, bbStr?: Record<string, string> }[] }>} effects
- * @param {(string | null)[]} order @param {string} modeId
+ * The fold of round effects behind the round rows (SEASON_ENEMY_ROUND_EFFECTS, config `modes[m].enemyEffects`), from ×1
+ * with no base multiplier. One round's entry is null (no new effect: the row before repeats), an ENEMY effect id, or
+ * the round's own share `{ atk?, hp?, speed?, supplyHp?, aspdAdd? }` (factors on the row before, `aspdAdd` added) for a
+ * round no single effect gives. An effect's buffs (data/effects.json) multiply in — `enemy_attribute_mul` atk / max_hp,
+ * `env_gbuff_new` enemy_move_speed_mul (×(1 + move_speed)) — and `enemy_attribute_add` attack_speed adds up (`aspdAdd`).
+ * `kAtk` / `kHp` count the ATK / HP buffs (the custom-step rules read them). `supplyHp` = the share of `hp` from the
+ * HP-only buffs, whose `enemy_exclude` leaves out the 器物 hit-count keys and two leader summons — the engine takes it
+ * back out of those (archetypes.js `times`, bosses.js supplyExcluded, which read the 补给线 effects' lists). `buffsOf`
+ * stops on an id the season lacks, a buff or field it does not know, or an exclusion list the engine would not honour:
+ * an HP-only buff must leave out exactly the 补给线II keys, any other exactly the 攻坚装备 keys (all of them our side's units).
+ * @param {Record<string, { effectType?: string, buffs?: { key: string, bb?: Record<string, number>, bbStr?: Record<string, string> }[] }>} effects
  */
-function measuredEnemyScale(effects, order, modeId) {
+function enemyRoundFold(effects) {
   const excl = (/** @type {{ bbStr?: Record<string, string> }} */ b) => [...new Set(String(b.bbStr?.enemy_exclude ?? '').split('|').filter(Boolean))].sort().join('|');
   const ref = (/** @type {string} */ id) => {
     const lists = new Set((effects[id]?.buffs || []).map(excl));
@@ -5415,29 +5416,108 @@ function measuredEnemyScale(effects, order, modeId) {
     return [...lists][0];
   };
   const supplyList = ref('aceffect_enemy_2_2'), plainList = ref('aceffect_enemy_3');
-  let atk = 1, hp = 1, speed = 1, kAtk = 0, kHp = 0, aspdAdd = 0, supplyHp = 1;
-  return order.map((id, i) => {
-    const buffs = id == null ? [] : effects[id]?.buffs ?? [];
-    if (id != null && !buffs.length) throw new Error(`enemy round effects ${modeId} R${i + 1}: ${id} is not an enemy effect of this season`);
+  /** @param {string} id @param {string} at */
+  const buffsOf = (id, at) => {
+    const buffs = effects[id]?.buffs ?? [];
+    if (!buffs.length) throw new Error(`enemy round effects ${at}: ${id} is not an enemy effect of this season`);
     for (const b of buffs) {
       const bb = b.bb || {}, keys = Object.keys(bb);
       const hpOnly = b.key === 'enemy_attribute_mul' && bb.max_hp != null && bb.atk == null;
       const known = b.key === 'enemy_attribute_mul' ? keys.every((k) => k === 'atk' || k === 'max_hp')
         : b.key === 'enemy_attribute_add' ? keys.every((k) => k === 'attack_speed')
           : b.key === 'env_gbuff_new' ? b.bbStr?.key === 'enemy_move_speed_mul' && keys.every((k) => k === 'move_speed') : false;
-      if (!known || !keys.length) throw new Error(`enemy round effects ${modeId} R${i + 1}: ${id} buff ${b.key} ${JSON.stringify(bb)} is not one the round scale knows`);
-      if (excl(b) !== (hpOnly ? supplyList : plainList)) throw new Error(`enemy round effects ${modeId} R${i + 1}: ${id} buff ${b.key} leaves out other enemies than the engine does`);
-      if (b.key === 'enemy_attribute_mul') {
-        if (bb.atk != null) { atk *= bb.atk; kAtk++; }
-        if (bb.max_hp != null) { hp *= bb.max_hp; kHp++; if (hpOnly) supplyHp *= bb.max_hp; }
-      } else if (b.key === 'enemy_attribute_add') aspdAdd += bb.attack_speed;
-      else speed *= 1 + bb.move_speed;
+      if (!known || !keys.length) throw new Error(`enemy round effects ${at}: ${id} buff ${b.key} ${JSON.stringify(bb)} is not one the round scale knows`);
+      if (excl(b) !== (hpOnly ? supplyList : plainList)) throw new Error(`enemy round effects ${at}: ${id} buff ${b.key} leaves out other enemies than the engine does`);
     }
-    return {
-      atk: cleanNum(atk), hp: cleanNum(hp), speed: cleanNum(speed), kAtk, kHp,
-      ...(aspdAdd ? { aspdAdd: cleanNum(aspdAdd) } : {}), ...(cleanNum(supplyHp) !== 1 ? { supplyHp: cleanNum(supplyHp) } : {}),
-    };
+    return buffs;
+  };
+  /** @typedef {{ atk: number, hp: number, speed: number, kAtk: number, kHp: number, aspdAdd: number, supplyHp: number }} FoldState */
+  /** @type {FoldState} */
+  const start = { atk: 1, hp: 1, speed: 1, kAtk: 0, kHp: 0, aspdAdd: 0, supplyHp: 1 };
+  /** The state after one round's entry. @param {FoldState} s @param {null | string | Record<string, number>} entry @param {string} at */
+  const step = (s, entry, at) => {
+    const n = { ...s };
+    if (entry == null) return n;
+    if (typeof entry === 'object') {
+      for (const k of ['atk', 'hp', 'speed', 'supplyHp']) n[k] *= entry[k] ?? 1;
+      n.aspdAdd += entry.aspdAdd ?? 0;
+      return n;
+    }
+    for (const b of buffsOf(entry, at)) {
+      const bb = b.bb || {};
+      if (b.key === 'enemy_attribute_mul') {
+        if (bb.atk != null) { n.atk *= bb.atk; n.kAtk++; }
+        if (bb.max_hp != null) { n.hp *= bb.max_hp; n.kHp++; if (bb.atk == null) n.supplyHp *= bb.max_hp; }
+      } else if (b.key === 'enemy_attribute_add') n.aspdAdd += bb.attack_speed;
+      else n.speed *= 1 + bb.move_speed;
+    }
+    return n;
+  };
+  /** The config row of a state. @param {FoldState} s */
+  const row = (s) => ({
+    atk: cleanNum(s.atk), hp: cleanNum(s.hp), speed: cleanNum(s.speed), kAtk: s.kAtk, kHp: s.kHp,
+    ...(s.aspdAdd ? { aspdAdd: cleanNum(s.aspdAdd) } : {}), ...(cleanNum(s.supplyHp) !== 1 ? { supplyHp: cleanNum(s.supplyHp) } : {}),
   });
+  return { buffsOf, start, step, row };
+}
+
+/**
+ * Fold a measured round-effect order (SEASON_ENEMY_ROUND_EFFECTS) into the round rows (enemyRoundFold).
+ * @param {Parameters<typeof enemyRoundFold>[0]} effects @param {(string | null)[]} order @param {string} modeId
+ */
+function measuredEnemyScale(effects, order, modeId) {
+  const f = enemyRoundFold(effects);
+  let s = f.start;
+  return order.map((id, i) => f.row(s = f.step(s, id, `${modeId} R${i + 1}`)));
+}
+
+/** The round scale's factors an entry is compared on (1e-6 of cleanNum, one step of float drift: 2e-6 relative). */
+const ROUND_FACTORS = /** @type {const} */ (['atk', 'hp', 'speed', 'supplyHp']);
+const sameRow = (/** @type {Record<string, any>} */ a, /** @type {Record<string, any>} */ b, tol = 2e-6) =>
+  ROUND_FACTORS.every((k) => Math.abs((a[k] ?? 1) - (b[k] ?? 1)) <= tol * Math.max(1, Math.abs(b[k] ?? 1)))
+  && Math.abs((a.aspdAdd ?? 0) - (b.aspdAdd ?? 0)) <= 1e-9;
+
+/**
+ * The round effects of a mode (config `modes[m].enemyEffects`, the custom rules' official order): a measured order as
+ * it is; otherwise the stack-table rows unfolded — per round null when the row repeats the one before, else the first
+ * ENEMY effect of the season (table order: 攻坚装备 before its variants, 补给线II before 攻坚装备XX) whose buffs turn the
+ * row before into this one, else the round's own share (enemyRoundFold) — 盟约 co-op 终极's rounds 6, 7, 13 and 14,
+ * whose table counts ATK and HP steps apart (DEFAULT_ENEMY_MULTIPLIERS), and the 规程 single rows' pulled rounds. The
+ * generator stops when the entries do not fold back to the rows. `rows` = enemyScale in round order.
+ * @param {Parameters<typeof enemyRoundFold>[0]} effects @param {Record<string, any>[]} rows
+ * @param {(string | null)[] | undefined} order @param {string} modeId
+ * @returns {(null | string | Record<string, number>)[]}
+ */
+function enemyRoundEffects(effects, rows, order, modeId) {
+  const f = enemyRoundFold(effects);
+  const known = (/** @type {string} */ id) => { try { f.buffsOf(id, modeId); return true; } catch { return false; } };
+  const ids = Object.keys(effects).filter((id) => effects[id].effectType === 'ENEMY' && known(id));
+  let prev = f.start;
+  /** @type {(null | string | Record<string, number>)[]} */
+  const entries = order ?? rows.map((row, i) => {
+    const at = `${modeId} R${i + 1}`;
+    let entry = null;
+    if (!sameRow(f.row(prev), row)) {
+      entry = ids.find((id) => sameRow(f.row(f.step(prev, id, at)), row)) ?? null;
+      if (entry == null) {
+        const share = {};
+        for (const k of ROUND_FACTORS) {
+          const v = cleanNum((row[k] ?? 1) / prev[k]);
+          if (v !== 1) share[k] = v;
+        }
+        if ((row.aspdAdd ?? 0) !== prev.aspdAdd) share.aspdAdd = cleanNum((row.aspdAdd ?? 0) - prev.aspdAdd);
+        entry = share;
+      }
+    }
+    prev = { ...prev, atk: row.atk, hp: row.hp, speed: row.speed, supplyHp: row.supplyHp ?? 1, aspdAdd: row.aspdAdd ?? 0 };
+    return entry;
+  });
+  let s = f.start;
+  for (const [i, entry] of entries.entries()) {
+    s = f.step(s, entry, `${modeId} R${i + 1}`);
+    if (!sameRow(f.row(s), rows[i], 1e-5)) throw new Error(`enemy round effects ${modeId} R${i + 1}: ${JSON.stringify(entries.slice(0, i + 1))} fold to ${JSON.stringify(f.row(s))}, not the row ${JSON.stringify(rows[i])}`);
+  }
+  return entries;
 }
 
 function enemyScaleFor(table, type, difficulty, round, isHidden, steps = enemySteps({})) {
@@ -5571,6 +5651,10 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       combatTimeLimit[r] = rounds[r].combatTimeLimit;
       if (isHidden) hiddenRound = r; else { lastRound = r; if (isBoss) bossRound = r; }
     }
+    const effectList = enemyRoundEffects(ctx.effects ?? {}, roundNums.map((r) => enemyScale[r]), order, modeId);
+    const enemyEffects = Object.fromEntries(roundNums.map((r, i) => [r, effectList[i]]));
+    // the stack table stands for no source in another season (规程's single grades) and for nothing on a mode it lacks
+    const enemyEffectsAssumed = (!order && SEASON !== DEFAULT_SEASON) || roundNums.some((r) => enemyScale[r].assumed === true);
     const shopLv = act.shopLevelDataDict[modeId] || {};
     const levels = Object.keys(shopLv).map(Number).sort((a, b) => a - b);
     modes[modeId] = {
@@ -5584,7 +5668,7 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       activeBondIds: m.activeBondIdList || [], inactiveBondIds: m.inactiveBondIdList || [], inactiveEnemyKeys: m.inactiveEnemyKey || [],
       lastRound, bossRound, hiddenRound,
       rounds, spRounds: roundNums.filter((r) => rounds[r].isSpPrepare),
-      combatTimeLimit, enemyScale,
+      combatTimeLimit, enemyScale, enemyEffects, enemyEffectsAssumed,
       // the pool rule's numbers live in the global bossHpScale below (one place restores the fixed pool); a key set here
       // would override it for this mode (match/gamedata.js bossPoolShareOf)
       bossHpScale: { bloodPointKey: DIFF_KEYS[m.modeDifficulty] || null, unaffectedByEnemyScale: true },

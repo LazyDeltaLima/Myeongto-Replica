@@ -85,6 +85,48 @@ test('规程 co-op: each round row is its order\'s effects folded from the seaso
   }
 });
 
+test('config enemyEffects: every mode\'s round effects (an effect id, null, or the round\'s own share) fold back to its enemyScale; the orders behind the custom rules', REAL, () => {
+  const short = (e) => (e == null ? '-' : typeof e === 'string' ? e.replace('aceffect_enemy_', '') : 'share');
+  for (const [D, name] of [[ACT3, '规程'], [DATA, '盟约']]) {
+    for (const [id, m] of Object.entries(D.config.modes)) {
+      const rounds = Object.keys(m.enemyScale);
+      assert.deepEqual(Object.keys(m.enemyEffects), rounds, `${name} ${id}: one entry per round`);
+      let atk = 1, hp = 1, speed = 1, aspd = 0, supply = 1;
+      for (const r of rounds) {
+        const e = m.enemyEffects[r], at = `${name} ${id} R${r}`;
+        if (typeof e === 'string') {
+          assert.equal(D.effects[e]?.effectType, 'ENEMY', `${at}: ${e} is an enemy effect of the season`);
+          for (const b of D.effects[e].buffs) {
+            if (b.key === 'enemy_attribute_mul') {
+              if (b.bb.atk != null) atk *= b.bb.atk;
+              if (b.bb.max_hp != null) { hp *= b.bb.max_hp; if (b.bb.atk == null) supply *= b.bb.max_hp; }
+            } else if (b.key === 'enemy_attribute_add') aspd += b.bb.attack_speed;
+            else speed *= 1 + b.bb.move_speed;
+          }
+        } else if (e) {
+          atk *= e.atk ?? 1; hp *= e.hp ?? 1; speed *= e.speed ?? 1; supply *= e.supplyHp ?? 1; aspd += e.aspdAdd ?? 0;
+        }
+        const row = m.enemyScale[r], tol = (a, b, k) => assert.ok(Math.abs(a - b) <= 1e-5 * Math.max(1, b), `${at} ${k}: ${a} ≈ ${b}`);
+        tol(atk, row.atk, 'atk'); tol(hp, row.hp, 'hp'); tol(speed, row.speed, 'speed'); tol(supply, row.supplyHp ?? 1, 'supplyHp');
+        assert.equal(aspd, row.aspdAdd ?? 0, `${at} aspdAdd`);
+      }
+    }
+  }
+  const seq = (D, id) => Object.values(D.config.modes[id].enemyEffects).map(short).join(' ');
+  // 规程 co-op: the measured / tool orders as they are
+  for (const [id, order] of [[MODE, ORDER], ...Object.entries(OTHER_ORDERS)]) assert.deepEqual(Object.values(ACT3.config.modes[id].enemyEffects), order, id);
+  // 盟约: the PRTS table unfolded — 攻坚装备III / II as the base before round 1, 急行军 at 终极 round 3; co-op 终极 counts ATK
+  // and HP steps apart, so rounds 6, 7, 13 and 14 carry their own share (maintainer decision 2026-12-04)
+  assert.equal(seq(DATA, 'mode_single_normal'), '5 - - 3 - - - 3 - - 3 3 3 - -');
+  assert.equal(seq(DATA, 'mode_multi_hard'), '3 3 - 3 - - - - 3 3 3 - 3 3 -');
+  assert.equal(seq(DATA, 'mode_multi_abyss'), '3 3 1 3 2_2 share share 2_2 - - 3 2_2 share share -');
+  assert.deepEqual(DATA.config.modes.mode_multi_abyss.enemyEffects['6'], { atk: 1.1, hp: 1.08, supplyHp: 0.9 });
+  // only 规程's single grades (no source order) and the modes without a table are marked assumed
+  const assumed = (D) => Object.values(D.config.modes).filter((m) => m.enemyEffectsAssumed).map((m) => m.modeId);
+  assert.deepEqual(assumed(DATA), ['mode_training_1']);
+  assert.deepEqual(assumed(ACT3), Object.keys(ACT3.config.modes).filter((id) => id.startsWith('mode_single_')));
+});
+
 /** 规程 with co-op 终极's round rows given `add` attack speed: the engine path an attack-speed round effect would take. */
 const withAspd = (add) => {
   const m = ACT3.config.modes[MODE];
