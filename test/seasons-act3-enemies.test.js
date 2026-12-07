@@ -386,6 +386,50 @@ test('冲击之械: hit on the rows ±1 of its column once down; counts its row 
   assert.equal(alive(h3, ARMOR).length, 0, 'its hit box meets the KillArmorAura box: every 冲击之械 goes');
 });
 
+// docs/rules/render.md 「적 프리팹 모드의 클립」 가상적: 기계·충격의 기계: the CN prefab's Launch / FalldownImpl switch the
+// mode at their cast's end (BuffToOwner ON_CAST_END: acfnca[switch-mode] 1 MoveMode / 3 AfterFalldown), FalldownImpl's
+// MeleeAttack strikes at Move_A_End's OnAttack; each mode switch is told to the view (fx 'phase' `form`)
+test('冲击之械 launched: Move_A_Begin before it flies, then standing through Move_A_End — the strike at its OnAttack, hittable and AfterFalldown at its end', () => {
+  const cast = (k) => E3[ARMOR].skillCast[k];
+  assert.deepEqual([cast('launch').clip, cast('launch').dur], ['Move_A_Begin', 0.833]);
+  assert.deepEqual([cast('falldownimpl').clip, cast('falldownimpl').dur, cast('falldownimpl').hit], ['Move_A_End', 3, 1.1]);
+  // w1 on its row, two columns from where the left one is born: counted (and come down on) at once — a count of 1
+  const { h, boss, L } = armorField([['w1', 4, 6]], 1);
+  const forms = (u) => h.events.filter((x) => x[0] === 'fx' && x[4]?.id === u.id && x[4] && typeof x[4] === 'object' && 'form' in x[4]).map((x) => x[4].form);
+  assert.deepEqual(forms(boss), ['WithArmor'], 'born with its 冲击之械: WithArmor');
+  const seen = [];
+  let last = L.mem.fnc.state, struck = null, hover = null;
+  h.b.on('hit', ({ source }) => { if (source === L && struck == null) { struck = h.b.time; hover = !!L.s.flags.invulnerable; } });
+  h.runUntil(() => {
+    const s = L.mem.fnc.state;
+    if (s !== last) { seen.push([s, h.b.time, L.x]); last = s; }
+    return s === 'down';
+  }, 40);
+  assert.deepEqual(seen.map((x) => x[0]), ['launch', 'fly', 'slam', 'down']);
+  const at = Object.fromEntries(seen.map(([s, t, x]) => [s, { t, x }]));
+  assert.ok(Math.abs(at.fly.t - at.launch.t - 0.833) <= TICK + 1e-9, `MoveMode as Launch's Move_A_Begin ends (${at.fly.t - at.launch.t})`);
+  assert.ok(Math.abs(at.fly.x - at.launch.x) < 0.05, `it does not move before (one tick's flight at most: ${at.launch.x} → ${at.fly.x})`);
+  assert.ok(Math.abs(struck - at.slam.t - 1.1) <= TICK + 1e-9, `the strike at Move_A_End's OnAttack (${struck - at.slam.t})`);
+  assert.equal(hover, true, 'still invincible as it strikes');
+  assert.ok(Math.abs(at.down.t - at.slam.t - 3) <= TICK + 1e-9, `AfterFalldown as the cast ends (${at.down.t - at.slam.t})`);
+  assert.equal(at.down.x, at.slam.x, 'it stands through the cast');
+  assert.ok(!L.s.flags.invulnerable && L.mode === 'AfterFalldown');
+  assert.deepEqual(forms(L), ['MoveMode', null], 'MoveMode flying, its first mode\'s clips down (AfterFalldown\'s hooker is empty)');
+  assert.deepEqual(forms(boss), ['WithArmor', null], 'the boss back to Default as it launches them');
+});
+
+test('冲击之械 touching the hidden 械: that one in SpecialDie before every 冲击之械 goes; the boss back to Default', () => {
+  const { h, boss, L } = armorField([['w1', 5, 4]]);
+  const R = alive(h, ARMOR).find((o) => o !== L);
+  L.x = boss.x - 2 + 0.06;
+  runFor(h, 0.2);
+  assert.equal(alive(h, ARMOR).length, 0);
+  const forms = (u) => h.events.filter((x) => x[0] === 'fx' && x[4]?.id === u.id && x[4] && typeof x[4] === 'object' && 'form' in x[4]).map((x) => x[4].form);
+  assert.deepEqual([forms(L), L.mode], [['SpecialDie'], 'SpecialDie'], 'acfnc[kill-too-close-armor] SwitchMode 2 on the one it touches');
+  assert.deepEqual([forms(R), R.mode ?? null], [[], null], 'the other dies in its own mode');
+  assert.deepEqual(forms(boss), ['WithArmor', null]);
+});
+
 // docs/rules/sim.md 「적마다 다른 충돌체 반지름」: the prefab root's CircleCollider2D radius is the enemy's collider — the
 // extraction reads it (tools/assets/local-enemy-bindings.json `hitRadius`) and the data carries it where it is not 0.1
 test('魂灵涡流: its prefab collider circle 0.25 — in a range 0.2 past a tile edge, in a collider radius 0.25 wider', () => {

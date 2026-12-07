@@ -708,6 +708,15 @@ const DSLNTF_AWAKE = Object.freeze({ 1: Object.freeze({ change: null, roles: cli
 /** 乌顶巨角卢鲁's Fail / Fail_stun stand: the channel's loop (its hooker leaves Idle / Move / Attack nothing to play). */
 const XDELK_FAIL = Object.freeze({ idle: 'Stun', deploy: 'Stun', move: loop('Stun'), attack: null, skill: null });
 const AVENGER_RUSH = Object.freeze({ change: null, roles: Object.freeze({ move: loop('Skill_Loop') }) });
+const MACHINE_ARMOR = Object.freeze({
+  WithArmor: Object.freeze({
+    change: null,
+    roles: Object.freeze({
+      idle: 'B_Idle', deploy: 'B_Idle', die: 'B_Die', attack: loop('B_Attack', 'attackAny'),
+      skill: Object.freeze({ begin: null, loop: 'B_Attack', end: null, via: 'attack', index: 0, idle: null }),
+    }),
+  }),
+});
 const BLADE_BACK = Object.freeze({ backEnd: Object.freeze({ change: 'Back_End', roles: Object.freeze({ idle: 'Idle_B', deploy: 'Idle_B', move: loop('Idle_B') }) }) });
 /** A manifest token mode (anims `tmodes[name]`) → its FORMS-shaped specs (UnitView._tmodeSpec). */
 /** @type {WeakMap<TokenMode, { loud: FormMode, quiet: FormMode }>} */
@@ -733,6 +742,16 @@ export const FORMS = Object.freeze({
   // Move → Skill_1 while it charges
   enemy_9017_achunt: Object.freeze({
     charge: Object.freeze({ change: null, roles: Object.freeze({ move: loop('Skill_1') }) }),
+  }),
+  // 2026-12-07: 假想敌：械 with its 冲击之械 (bosses.js kitMachine → form 'WithArmor', null as it launches them or loses
+  // them): the prefab mode WithArmor — its hooker Idle / Die / Skill_1 → B_*, its attack abilities' B_Attack (it never walks)
+  enemy_9029_acfnc: MACHINE_ARMOR, enemy_9029_acfnc_2: MACHINE_ARMOR,
+  // 冲击之械 (kitArmor): flying, mode MoveMode (Idle → Move_A_Loop; its walk is Move_A_Loop already; null back as it lands
+  // in AfterFalldown, whose hooker is empty); the one KillArmorAura touches, mode SpecialDie (Die → Die_2) right before
+  // they all go
+  enemy_9027_acfnca: Object.freeze({
+    MoveMode: Object.freeze({ change: null, roles: Object.freeze({ idle: 'Move_A_Loop' }) }),
+    SpecialDie: Object.freeze({ change: null, roles: Object.freeze({ die: 'Die_2' }) }),
   }),
   // 2026-11-14: the Combat cast before it (server kitParasite → form 'cast', null if it is cut): mode Default's Combat
   // `_animKey` Parasitic — the clip plays twice, once casting, once more as mode Parasitic's Anim on the attachment

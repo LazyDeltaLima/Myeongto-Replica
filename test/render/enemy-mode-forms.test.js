@@ -38,13 +38,12 @@ function arena(wall, o = {}) {
   });
 }
 const cam = () => presetCamera('normal', { width: 1280, height: 720 });
-function store(id) {
-  const entry = assets.enemies[id].spine;
+function store(id, entry = assets.enemies[id].spine) {
   const names = Object.keys(entry.animations || {});
   return { picture: () => null, image: async () => null, spineEntry: () => entry, spine: { acquire: async () => ({ animations: names.map((name) => ({ name })) }), release() {} } };
 }
-async function view(id, x, y, spine = id) {
-  const v = new UnitView(fakeViewCtx(fake.P, { assets: store(id), cam }), { id: 7, side: 'enemy', kind: 'enemy', defId: id, spine, tier: 1, x, y, maxHp: 1000, facing: -1 });
+async function view(id, x, y, spine = id, entry = undefined) {
+  const v = new UnitView(fakeViewCtx(fake.P, { assets: store(id, entry), cam }), { id: 7, side: 'enemy', kind: 'enemy', defId: id, spine, tier: 1, x, y, maxHp: 1000, facing: -1 });
   await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
   assert.ok(v.actor, 'Spine model built');
   v.sync({ x, y, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: 0, vx: 0 }, 0);
@@ -481,4 +480,55 @@ modelTest('复仇者\'s 【冲锋】: the rush mode\'s hooker walks it on Skill_
   const back = play(h, e, v, 5);
   assert.deepEqual(back.forms.map((f) => f[0]), [null], 'back as the rush ends');
   assert.equal(v.actor.roles.move.loop, 'Move');
+});
+
+// 2026-12-07: 假想敌：械 / 冲击之械 (bosses.js kitMachine / kitArmor; the CN prefabs' modes, docs/rules/render.md 「적 프리팹
+// 모드의 클립」 시뮬은 바꾸는데 형태를 안 알리던 셋): their models are the local official ones (manifest `spineLocal`)
+const FNC2 = 'enemy_9029_acfnc_2', ARMOR = 'enemy_9027_acfnca';
+const localEntry = (id) => assets.enemies[id]?.spineLocal;
+test('假想敌：械 隐秘核心 and its 冲击之械: WithArmor\'s B_* clips until it launches them; MoveMode flying, its first mode\'s clips down; SpecialDie\'s Die_2 for the one that touches it', { skip: !(localEntry(FNC2) && localEntry(ARMOR)) && 'no model' }, async () => {
+  const W = (id) => chessRec({ id, profession: 'TANK', stats: { atk: 0, maxHp: 1e7, def: 0, res: 0, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });
+  const tpl = JSON.parse(readFileSync(path.join(ROOT, 'data/seasons/act3autochess/waves.json'), 'utf8')).act3autochess_h07_08;
+  const stage = JSON.parse(readFileSync(path.join(ROOT, 'data/seasons/act3autochess/stages.json'), 'utf8')).act3autochess_m01;
+  const h = makeBattle({
+    content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600, kind: 'boss', stage,
+    sharedBoss: { hp: 1e7, maxHp: 1e7, damage(_pid, a) { this.hp = Math.max(0, this.hp - a); } }, enemies: [],
+    defs: { chess: { t_wall: W('t_wall') }, enemies: { [FNC2]: E3[FNC2], [ARMOR]: E3[ARMOR], enemy_9028_acfncb: E3.enemy_9028_acfncb } },
+    kits: { t_wall: () => ({ trait: { noAttack: true } }) }, units: [{ chessId: 't_wall', row: 4, col: 4 }],
+    setup(b) { b.opts.waveTemplate = tpl; },
+  });
+  h.step();
+  const boss = h.spawn(FNC2, { pos: [3, 10], routeIndex: 0, tag: 'boss' });
+  const [L, R] = h.b.enemies.filter((o) => o.alive && o.defId === ARMOR).sort((p, q) => p.x - q.x);
+  const views = new Map();
+  for (const u of [boss, L, R]) views.set(u.id, await view(u.defId, u.x, u.y, u.defId, localEntry(u.defId)));
+  const vb = views.get(boss.id), vl = views.get(L.id), vr = views.get(R.id);
+  let seen = 0;
+  const feed = () => {
+    for (const x of h.events.slice(seen)) {
+      const v = x[0] === 'fx' && x[4] && typeof x[4] === 'object' && 'form' in x[4] ? views.get(x[4].id) : null;
+      if (v) v.setForm(x[4].form, x[4]);
+    }
+    seen = h.events.length;
+  };
+  feed();
+  assert.deepEqual([vb.form, vb.actor.roles.idle, vb.actor.roles.die, vb.actor.roles.attack.loop], ['WithArmor', 'B_Idle', 'B_Die', 'B_Attack'], 'born with its 冲击之械: mode WithArmor');
+  frames(vb, 0.1);
+  assert.equal(vb.actor.current, 'B_Idle');
+  h.runUntil(() => L.mem.fnc.state === 'fly', 30);
+  feed();
+  assert.equal(vb.form, null, 'launched: back to Default');
+  assert.deepEqual([vb.actor.roles.idle, vb.actor.roles.attack.loop], ['A_Idle', 'A_Attack']);
+  assert.deepEqual([vl.form, vl.actor.roles.idle, vl.actor.roles.move.loop, vl.actor.roles.die], ['MoveMode', 'Move_A_Loop', 'Move_A_Loop', 'Die'], 'flying: MoveMode\'s hooker Idle → Move_A_Loop');
+  h.runUntil(() => L.mem.fnc.state === 'down', 30);
+  feed();
+  assert.deepEqual([vl.form, vl.actor.roles.idle], [null, 'Idle'], 'down: AfterFalldown, whose hooker is empty');
+  L.x = boss.x - 1;
+  h.run(0.2);
+  feed();
+  assert.equal(L.alive || R.alive, false, 'KillArmorAura: every 冲击之械 goes');
+  assert.equal(vl.form, 'SpecialDie', 'the one that touched it in SpecialDie');
+  assert.notEqual(vr.form, 'SpecialDie', `the other in its own mode (${vr.form})`);
+  vl.die(); vr.die();
+  assert.deepEqual([vl.actor.current, vr.actor.current], ['Die_2', 'Die'], 'Die_2 for that one, Die for the other');
 });

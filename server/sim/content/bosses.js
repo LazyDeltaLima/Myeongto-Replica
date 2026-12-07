@@ -90,7 +90,7 @@ import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies,
   remainingRoute, stayRoute, stepToward, setHits, hitCount, setForm, lpLoss, blinkForward, canCast, unbalancedNow, absorbArts, shoot,
-  castStrikeAt,
+  castStrikeAt, castLength,
 } from './enemies.js';
 import { hypot, powi } from '../detmath.js';
 import { hitRect, bodyInRadius } from '../body.js';
@@ -2322,6 +2322,9 @@ function kitMachine(ab, e, b, tpl) {
     if (best) spawnPart(b2, t, best);
   };
   const killArmors = (/** @type {Battle} */ b2) => { for (const o of mine(b2)) b2.kill(o, null); };
+  // the mode WithArmor (acfnc[summon_armor] SwitchMode 1) / Default, told to the view: its hooker Idle / Die / Skill_1 →
+  // B_*, its attack abilities' B_Attack (render/units.js FORMS)
+  const toMode = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {string | null} */ m) => { if (enemyMode(b2, e2, m)) setForm(b2, e2, m); };
   const summonArmor = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {boolean} */ kill) => { // acfnc[summon_armor] (kill = EnemyKillToken first) / acfnc_t2[summon-immediately]
     if (kill) killArmors(b2);
     const br = tpl && tpl.branches && tpl.branches.acfnca;
@@ -2337,7 +2340,7 @@ function kitMachine(ab, e, b, tpl) {
       o.mem.fnc = { host: e2, side: Math.round(o.x) < c0 ? -1 : 1, end: rt.end, state: 'hover' };
     }
     P.armorOn = true;
-    enemyMode(b2, e2, 'WithArmor');
+    toMode(b2, e2, 'WithArmor');
     if (launchA) launchA.left = launchA.icd;   // the mode's LaunchArmor attaches anew (`_resetCdWaitFirstPeriod`)
   };
   /** @type {EnemyAbility | null} */
@@ -2346,7 +2349,7 @@ function kitMachine(ab, e, b, tpl) {
     fire(b2, e2) { // acfnc[trigger-armor-launch] on its 冲击之械, then acfnc[after-launch]: Default mode
       for (const o of mine(b2)) if (o.mem.fnc.state === 'hover' && o.mem.ab && o.mem.ab.launch) o.mem.ab.launch(b2, o);
       P.armorOn = false;
-      enemyMode(b2, e2, null);
+      toMode(b2, e2, null);
     },
   } : null;
   const bounce = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ from, /** @type {number} */ k) => { // the next hop of projectile_enemy_acfnc_2
@@ -2424,10 +2427,14 @@ function kitMachine(ab, e, b, tpl) {
     },
     hidden && {
       tick(b2, e2) { // KillArmorAura: a 冲击之械 whose hit box meets its box → every 冲击之械 goes, the boss back to Default
-        if (!mine(b2).some((o) => fncKillTouch(e2, o))) return;
+        const o = mine(b2).find((x) => fncKillTouch(e2, x));
+        if (!o) return;
+        // acfnc[kill-too-close-armor] on that one: SwitchMode 2 (SpecialDie — its hooker Die → Die_2), then EnemyKillToken
+        // (the boss's: all of them, the others dying in their own mode) and the boss's SwitchMode back to Default
+        if (enemyMode(b2, o, 'SpecialDie')) setForm(b2, o, 'SpecialDie');
         killArmors(b2);
         P.armorOn = false;
-        enemyMode(b2, e2, null);
+        toMode(b2, e2, null);
       },
     },
     gSquad && gSquad.ab, gRe && gRe.ab,
@@ -2436,11 +2443,12 @@ function kitMachine(ab, e, b, tpl) {
 
 /**
  * 冲击之械 (no attack; CommonAbilities/Ability0: invincible + UNMOVABLE_PRIVATE + BLOCK_FREE / UNBALANCE_IMMUNE). Only a
- * hidden 械's LaunchArmor launches it ("未释放【威光冲击】时无法被攻击"): Launch → MoveMode (move speed × `MoveSpeed.move_speed`,
- * FINAL_SCALER) along its branch route outward. AuraCheck counts each operator it passes (acfnca[pass-cnt], a stack on it
+ * hidden 械's LaunchArmor launches it ("未释放【威光冲击】时无法被攻击"): Launch (Move_A_Begin) → at its end MoveMode (move speed
+ * × `MoveSpeed.move_speed`, FINAL_SCALER) along its branch route outward. AuraCheck counts each operator it passes (acfnca[pass-cnt], a stack on it
  * that leaves when that operator does); it comes down (FalldownImpl, ATK × `atk_scale` phys on one operator) where the
  * `Falldown.max_valid_stack_cnt`-th was counted, else past the last operator ahead (acfnca[no-char-executor]), else at its
- * route's end (IsEnemyReached). Down (AfterFalldown) it can be hit, and every `Init.damage_threshold` damage it takes moves it
+ * route's end (IsEnemyReached), standing through the cast (Move_A_End: the strike at its OnAttack, AfterFalldown at its end).
+ * Down (AfterFalldown) it can be hit, and every `Init.damage_threshold` damage it takes moves it
  * `Init.move_step` back toward the boss (at most `Init.max_offset_per_second`); its Bound casts projectile_enemy_acfnca once
  * at the other 冲击之械 — a laser following it, operators inside get ATTACK_SPEED + `Bound.attack_speed`.
  * @param {AbState} ab @param {Unit} e @returns {AbList}
@@ -2448,7 +2456,7 @@ function kitMachine(ab, e, b, tpl) {
 function kitArmor(ab, e) {
   const fallN = T(ab, 'Falldown.max_valid_stack_cnt') ?? 5, speed = T(ab, 'MoveSpeed.move_speed') ?? 1;
   const thr = T(ab, 'Init.damage_threshold') ?? Infinity, step = T(ab, 'Init.move_step') ?? 0, cap = T(ab, 'Init.max_offset_per_second') ?? 0;
-  const slam = ab.sk.FalldownImpl, bound = ab.sk.Bound;
+  const slam = ab.sk.FalldownImpl, bound = ab.sk.Bound, launchSk = ab.sk.Launch;
   const F = () => e.mem.fnc || { side: 1, state: 'hover' };
   /** @type {{ passed: Set<Unit>, triggerX: number | null, aheadCheck: number, fallCheck: number, sawAhead: boolean, acc: number, pending: number, laser: Unit | null }} the kit's state */
   const P = { passed: new Set(), triggerX: null, aheadCheck: 0, fallCheck: 0, sawAhead: false, acc: 0, pending: 0, laser: null };
@@ -2458,12 +2466,7 @@ function kitArmor(ab, e) {
     const onRows = (/** @type {Unit} */ u) => (R ? u.tileR + 0.5 > R.y0 && u.tileR - 0.5 < R.y1 : u.tileR === Math.round(e.y));
     return ops(b2).some((u) => onRows(u) && (self ? (u.tileC - c) * s >= 0 : (u.tileC - c) * s > 0));
   };
-  const fall = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { // FalldownImpl
-    const f = F();
-    f.state = 'down';
-    b2.removeBuff(e2, 'boss:hover');
-    b2.removeBuff(e2, 'boss:armorFly');
-    enemyMode(b2, e2, 'AfterFalldown');
+  const strike = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { // FalldownImpl's MeleeAttack at its clip's OnAttack
     let best = null, bd = Infinity;
     for (const u of b2.allies()) {
       if (!u.alive || !u.deployed || !areaSelectable(e2, u) || !fncBoxMeets(e2, FNC_SLAM_BOX, u)) continue;
@@ -2472,16 +2475,45 @@ function kitArmor(ab, e) {
     }
     b2.fx('explode', { x: e2.x, y: e2.y, r: 0.6, kind: 'acfncaFall', id: e2.id });
     if (best && slam) hurt(b2, e2, best, e2.s.atk * (slam.bb.atk_scale ?? 1), 'phys', { tags: ['acfncaFall'] });
+  };
+  const land = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { // FalldownImpl's cast end
+    const f = F();
+    f.state = 'down';
+    b2.removeBuff(e2, 'boss:hover');   // acfnca[finish-invincible]
+    b2.removeBuff(e2, 'boss:armorFly');   // (MoveMode's MoveSpeed talent leaves with the mode)
+    enemyMode(b2, e2, 'AfterFalldown');   // acfnca[switch-mode] 3: its hooker is empty — the first mode's clips
+    setForm(b2, e2, null);
     // Bound: at the other 冲击之械 that has no laser yet (acfnca[casted-proj] on both ends)
     const other = b2.enemies.find((o) => isFncArmor(o) && o !== e2 && o.mem.fnc && o.mem.fnc.host === f.host && !o.mem.fnc.lasered);
     if (other && !f.lasered) { f.lasered = true; other.mem.fnc.lasered = true; P.laser = other; }
   };
-  ab.launch = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { // Launch → MoveMode
+  // FalldownImpl (acfnca[falldown-trigger] / IsEnemyReached, the skill cast at once): it stands through Move_A_End (3 s, the
+  // clip's time — `_timeMode` 1), strikes at its OnAttack (1.1 s, `_waitForAttackEvent`), and only as the cast ends
+  // (BuffToOwner `_runActionOnEvent` 3 ON_CAST_END) loses its invincibility and switches to AfterFalldown (2026-12-07,
+  // 공식 클라에서 확인 — the CN prefab's FalldownImpl; before, all of it at once as it came down)
+  const fall = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
     const f = F();
-    f.state = 'fly';
-    enemyMode(b2, e2, 'MoveMode');
-    b2.addBuff(e2, { key: 'boss:armorFly', persist: true, mods: { moveMul: speed } });
+    f.state = 'slam';
+    const at = (slam && castStrikeAt(e2, slam.cast, slam.bb)) || 0, len = slam ? castLength(e2, slam.cast, slam.bb) : 0;
+    b2.after(Math.max(0, at - 1e-9), () => { if (e2.alive && f.state === 'slam') strike(b2, e2); }, { owner: e2 });
+    b2.after(Math.max(0, len - 1e-9), () => { if (e2.alive && f.state === 'slam') land(b2, e2); }, { owner: e2 });
+  };
+  // Launch (acfnc[trigger-armor-launch]): it plays Move_A_Begin in its first mode — acfnca[vfx] (enemy_acfnca_move_01) from
+  // the cast's start — and only as the cast ends (ON_CAST_END) switches to MoveMode (acfnca[switch-mode] 1, its hooker Idle →
+  // Move_A_Loop) and loses its UNMOVABLE_PRIVATE (acfnca[finish-unmovable]) (2026-12-07, 공식 클라에서 확인 — the CN prefab's
+  // Launch; before, it flew at once)
+  ab.launch = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
+    const f = F();
+    f.state = 'launch';
     b2.fx('charge', { x: e2.x, y: e2.y, id: e2.id, tx: f.end ? f.end[1] : e2.x, ty: f.end ? f.end[0] : e2.y, kind: 'acfncaLaunch' });
+    const len = launchSk ? castLength(e2, launchSk.cast, launchSk.bb) : 0;
+    b2.after(Math.max(0, len - 1e-9), () => {
+      if (!e2.alive || f.state !== 'launch') return;
+      f.state = 'fly';
+      enemyMode(b2, e2, 'MoveMode');
+      setForm(b2, e2, 'MoveMode');
+      b2.addBuff(e2, { key: 'boss:armorFly', persist: true, mods: { moveMul: speed } });
+    }, { owner: e2 });
   };
   return [
     {
