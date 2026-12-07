@@ -84,6 +84,7 @@ function kitBlackCloud(ab, e) {
       if (!list.length) return;
       b.addBuff(e2, { key: 'ab:grabbing', duration: dur, flags: { bind: true, noMove: true } });   // 技能持续4秒，期间持有束缚
       b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: list[0].id, kind: 'devour' });
+      return { faceTo: list[0] };   // its KillOthers turns to the nearest prey (`_faceToTarget`; castSkill `face`)
     }, { sil: true, cond: (b, e2) => prey(b, e2).length > 0, atStrike: (b, e2, a) => {
       const list = /** @type {Unit[] | null} */ (a.prey) || [];
       a.prey = null;

@@ -210,6 +210,32 @@ test('“喷射罐”: the set follows its body direction — the target\'s FOUR
   assert.equal(v.actor.current, 'Skill_Down_Begin', 'its next channel at a target within 0.2: the way its last cast faced');
 });
 
+test('an enemy channel turns its model\'s left / right to its target as the cast starts (`_faceToTarget`, the data\'s `face`), not an ability with `face` 0', async () => {
+  // docs/rules/sim.md 「투사체 채널 스킬은 채널 동안 시전이다」: Entity.FaceToTarget (beyond 0.2 tiles) → the Spine animator's
+  // OnFaceChanged → UnitAnimator.CalculateDirection: LEFT / RIGHT by ParseDirection, else the sign of x beyond 0.05, else kept
+  const A3 = getData({ log: quiet, season: 'act3autochess' }).enemies;
+  const cast = async (key, ability, walk, aim, uid) => {
+    const v = await view(key, uid, 8, 9, A3[key]);
+    v.sync({ x: 8, y: 9, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: 0, vx: walk, vy: 0 }, 0);
+    v.sync({ x: 8, y: 9, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: 0, vx: 0, vy: 0 }, 0);   // it stops
+    const was = v.visFacing;
+    v.onEnemySkill(ability, 0, { dur: 4, aim: aim && { x: 8 + aim[0], y: 9 + aim[1] } });
+    return [was, v.visFacing, v.moveWay];
+  };
+  const WIZ = 'enemy_1429_lrwzrd', XI = 'enemy_1517_xi';
+  assert.equal(A3[WIZ].skillCast.laser.face, undefined, '魂灵残迹 Laser: `_faceToTarget` (face 1, left out)');
+  assert.equal(A3[XI].skillCast.shieldburst.face, 0, '“自在” ShieldBurst: no facing flag set');
+  assert.deepEqual(await cast(WIZ, 'Laser', 0.6, [-3, 0], 31), [1, -1, 'side'], 'walked right, a target on its left: it turns left');
+  assert.deepEqual(await cast(WIZ, 'Laser', -0.6, [2, 0], 32), [-1, 1, 'side'], 'walked left, a target on its right: right');
+  assert.deepEqual(await cast(WIZ, 'Laser', 0.6, [-0.1, -2], 33), [1, -1, 'DOWN'], 'below, 0.1 to its left: DOWN, and left (beyond 0.05)');
+  assert.deepEqual(await cast(WIZ, 'Laser', 0.6, [-0.04, -2], 34), [1, 1, 'DOWN'], 'below, 0.04 to its left: DOWN, its left / right kept');
+  assert.deepEqual(await cast(WIZ, 'Laser', 0.6, [-0.15, 0], 35), [1, 1, 'side'], 'within 0.2 tiles: no turn');
+  assert.deepEqual(await cast(WIZ, 'Laser', 0.6, null, 36), [1, 1, 'side'], 'no target: no turn');
+  assert.deepEqual(await cast(XI, 'ShieldBurst', 0.6, [-3, 0], 37), [1, 1, 'side'], '“自在” ShieldBurst (face 0): no turn');
+  assert.deepEqual(await cast(XI, 'ShieldBurst', 0.6, [0, -3], 38), [1, 1, 'side'], '… nor its set');
+  assert.deepEqual(await cast('enemy_1385_winbom', 'Flame', 0.6, [-3, 0], 39), [1, -1, 'side'], '“喷射罐” Flame (a normal attack\'s channel, attackAnim face 1): left');
+});
+
 /** The default season's field: still walls at (row, col) and enemy `key` at `pos`, every event logged with its battle time. */
 function field2(key, walls, pos) {
   const D = getData({ log: quiet });

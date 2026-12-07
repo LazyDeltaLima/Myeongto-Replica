@@ -2082,6 +2082,22 @@ test('魂灵残迹: with a soul and a unit in its row / column (any distance), a
   }
 });
 
+test('魂灵残迹: its Laser names the unit it turns to as the cast starts (`face` — `_faceToTarget`), no cast target (the laser leaves at the spell)', () => {
+  // (docs/rules/sim.md 「투사체 채널 스킬은 채널 동안 시전이다」: the view turns the channel's set and left / right to it)
+  const { h } = waveField([LRWZRD, LRSOUL], walls([[10, 1]]));
+  // (the payload itself: content/enemies.js castSkill puts the fire's `face` on it after the fx is made)
+  const casts = [], prev = h.b.fx.bind(h.b);
+  h.b.fx = (k, p) => { const r = prev(k, p); if (k === 'enemySkill') casts.push(r ?? p); return r; };
+  const e = put(h, LRWZRD, [10, 6], { tag: null });
+  put(h, LRSOUL, [10, 6.1], { tag: null });
+  h.runUntil(() => casts.some((c) => c.id === e.id && c.ability === 'Laser'), 20);
+  const c = casts.find((x) => x.id === e.id && x.ability === 'Laser');
+  const wall = h.b.allies().find((u) => u.tileR === 10 && u.tileC === 1);
+  assert.ok(c && wall, 'it casts at the unit in its row');
+  assert.ok(c.face === wall.id, 'the unit it turns to');
+  assert.equal(c.tgt, undefined, 'no cast target for the effects');
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // 特训敌人 special entries of 规程 and their escorts: 假想敌：影役 / 镜眼 / 镜波, the new escorts of the old entries
 

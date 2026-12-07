@@ -379,6 +379,7 @@ function kitLeaderMisc(key, ab, e) {
           a.at = { r, cc };
           b.addBuff(e2, { key: 'ab:charging', duration: dur, visible: true, flags: { disarm: true } });
           b.fx('telegraph', { x: cc, y: r, r: 1, dur, kind: 'chargeAttack', tiles: 'plus', id: e2.id });
+          return { faceTo: t };   // its ChargeAttack turns to its blocker (`_faceToTarget`; castSkill `face`)
         }, { cond: (b, e2) => !!(e2.blockedBy && e2.blockedBy.alive), atStrike: (b, e2, a) => {
           const at = /** @type {{ r: number, cc: number } | null} */ (a.at);
           a.at = null;

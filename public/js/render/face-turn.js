@@ -103,6 +103,25 @@ export function turnFace(f, dx, dy, idle = false) {
   return changed;
 }
 
+/** UnitAnimator.CalculateDirection: an enemy model's mirror follows a face vector's x beyond this (map tiles). */
+export const SPINE_LR_TOLERANCE = 0.05;
+
+/**
+ * The mirror (±1) of an enemy's model after its face turns to the vector (dx, dy) — `Entity.FaceTo(target − own position)`
+ * → `Enemy.OnFaceChanged` → its Spine animator's `OnFaceChanged` (SingleSpineAnimator / MultiSpineAnimator) →
+ * `UnitAnimator.CalculateDirection`: `ParseDirection(v, 0)` when that is LEFT / RIGHT, else the sign of v.x beyond
+ * SPINE_LR_TOLERANCE, else (UP / DOWN) no change — `lr`. Unlike an operator's CharacterAnimator (turnFace) it has no
+ * Back / Front half.
+ * @param {number} dx @param {number} dy @param {number} lr
+ */
+export function enemyLr(dx, dy, lr) {
+  const plain = parseDir(dx, dy, 0);
+  if (plain === 'LEFT') return -1;
+  if (plain === 'RIGHT') return 1;
+  if (!plain) return lr;
+  return dx < -SPINE_LR_TOLERANCE ? -1 : dx > SPINE_LR_TOLERANCE ? 1 : lr;
+}
+
 /** The vector of a direction name (UP = +y). @param {string} dir */
 export function dirVector(dir) {
   return VEC[Math.max(0, DIRS.indexOf(dir))];

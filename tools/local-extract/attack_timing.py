@@ -505,7 +505,7 @@ def cast_fields(d, by_pid, depth=0, by_go=None):
     일반 공격 차례」 시전 길이):
       an animated ability — its clip (`anim`, `max`, `wait`, `pre`), `time` = `_timeMode` (the attack time it plays to, the
         client's `AbstractAnimatedAbility.get_cooldown`: 0 the enemy's attack time, 1 the clip, 2 `_cooldown` → `cd`, 3 the
-        blackboard's `_cooldownKey` → `cdKey`), `proj` 1 when it waits for its projectile to vanish (RangedAttack
+        blackboard's `_cooldownKey` → `cdKey`), `face` its facing flag as the attack's (ability), `proj` 1 when it waits for its projectile to vanish (RangedAttack
         `_waitForProjectileInvalid`; `projFin` 1 when it then sends the attack-finish event,
         `_fireAttackFinishWhenProjectileInvalid`);
       `kind` 'buff' — an ActiveBuffAbility (`wfc` 1 with `_waitForCasting`: it waits out its life time, else one tick before
@@ -536,6 +536,10 @@ def cast_fields(d, by_pid, depth=0, by_go=None):
     a = ability(d)
     if a and a.get('anim'):
         rec.update({k: a[k] for k in ('anim', 'max', 'wait', 'pre') if k in a})
+    # where it turns as its cast starts (`face`, as the attack's: AbstractAnimatedAbility.OnCastStart → DealWithFaceDirection
+    # — 1 its target, 0 not at all: 萨卡兹子裔工匠's charge_gunctrl, “自在”'s ShieldBurst); the view turns a channel by it
+    if a and 'face' in a:
+        rec['face'] = a['face']
     if '_timeMode' in d:
         rec['time'] = num(d['_timeMode'])
         if rec['time'] == 2:

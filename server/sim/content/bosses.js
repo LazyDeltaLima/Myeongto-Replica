@@ -2167,7 +2167,8 @@ function kitDeer(ab, e) {
       name: lasso.name, cd: lasso.cd, icd: lasso.icd, cond: (b) => allTargets(b, e).length > 0,
       projAlive: () => P.lassos.size > 0,
       onCut: () => { for (const l of [...P.lassos]) l.end(); },
-      fire(b, e2, a) { a.picks = fairOrder(b, e2, allTargets(b, e2), P).slice(0, P.low ? skN : (lasso.bb.max_target ?? 1)); },
+      // its Lasso turns to the first of them (`_faceToTarget`; castSkill `face`) — the lassos leave at the spell
+      fire(b, e2, a) { a.picks = fairOrder(b, e2, allTargets(b, e2), P).slice(0, P.low ? skN : (lasso.bb.max_target ?? 1)); return { faceTo: /** @type {Unit[]} */ (a.picks)[0] ?? null }; },
       atStrike(b, e2, a) {
         const picks = /** @type {Unit[] | null} */ (a.picks) || [];
         a.picks = null;

@@ -79,7 +79,7 @@ import { noHpBar, noSpBar, flashHpBar, bodyless, emptyBody } from '../../../shar
 import { UF_CAMOU, UF_LIFTOFF } from '../../../shared/local.js'; // local patch: 迷彩 icon; 起飞
 import { FacingMarker, facingTextures } from './facing.js'; // local patch: official facing marker
 import { EliteRing, eliteBadgeTexture, ELITE_BADGE } from './elite-mark.js'; // the prep elite ring (low quality) and badge (setting)
-import { faceOf, turnFace, turnWidth, dirVector, NEAR_SQ, SWITCH_TIME } from './face-turn.js'; // an operator turns to its target (「공격 방향」)
+import { faceOf, turnFace, turnWidth, dirVector, enemyLr, NEAR_SQ, SWITCH_TIME } from './face-turn.js'; // an operator turns to its target (「공격 방향」)
 import { aglGlideBack } from './fx/kinds.js'; // 予愿安洁莉娜 S2's glide: when her model is back
 import { syncHeldWeapon } from './heldWheel.js'; // local patch: a 回环射手's boomerang in her hand (Spine skin 'Bullet')
 import { loadPlaces, modelPlace, placesVersion } from './fxpoints.js'; // a model's place and shadow in its battle prefab
@@ -532,11 +532,11 @@ export const ESKILL_CLIPS = Object.freeze({
  * 'enemySkillEnd'.
  */
 const CHAN_WAIT_MAX = 360;
-/** The three-part channel of cast record `c` (data `skillCast.*`: itself, else a child of its sequence), or null. @param {SkillCast | null | undefined} c @returns {EnemySkillChan | null} */
-function chanOf(c) {
+/** The record of cast record `c` (data `skillCast.*`: itself, else a child of its sequence) that plays a three-part channel, or null. @param {SkillCast | null | undefined} c @returns {SkillCast & { chan: EnemySkillChan } | null} */
+function chanRec(c) {
   if (!c || typeof c !== 'object') return null;
-  if (c.chan && typeof c.chan.loop === 'string') return c.chan;
-  for (const s of Array.isArray(c.subs) ? c.subs : []) { const r = chanOf(s); if (r) return r; }
+  if (c.chan && typeof c.chan.loop === 'string') return /** @type {SkillCast & { chan: EnemySkillChan }} */ (c);
+  for (const s of Array.isArray(c.subs) ? c.subs : []) { const r = chanRec(s); if (r) return r; }
   return null;
 }
 /**
@@ -1002,7 +1002,7 @@ function bar(P, parent, color, alpha = 1) {
  *   [key: string]: unknown }} UnitInfo a view's unit as app.js hands it (UnitInfo, a prep piece's info, a pen figure)
  * @typedef {{ modelScale?: unknown, modelScaleY?: unknown, mirrorX?: unknown, giantBoss?: { sx?: unknown, off?: unknown } | null,
  *   stats?: { moveSpeed?: unknown, bat?: number, aspd?: number } | null, skillCast?: Record<string, SkillCast | undefined> | null,
- *   attackAnim?: { chan?: EnemySkillChan | null, [key: string]: unknown } | null,
+ *   attackAnim?: { chan?: EnemySkillChan | null, face?: unknown, [key: string]: unknown } | null,
  *   [key: string]: unknown }} UnitDef a unit's data record (app.js lookupDef: data/enemies.json, the chess / token tables)
  * @typedef {SpineEntry & { fallback?: unknown, local?: unknown }} ViewEntry a manifest Spine entry as a view loads it:
  *   `fallback` the optional local-client model's entry, `local` from it
@@ -1063,7 +1063,8 @@ function bar(P, parent, color, alpha = 1) {
  * @typedef {ChanPart & { down?: ChanPart | null, up?: ChanPart | null, ability?: string }} EnemySkillChan an enemy ability's three-part channel
  *   (`ability`: the ability it is, on a normal attack's `attackAnim.chan`)
  * @typedef {string | EnemySkillChan} EnemySkillClip an ability's clip once, or its channel (ESKILL_CLIPS)
- * @typedef {{ chan?: EnemySkillChan | null, subs?: unknown, [key: string]: unknown }} SkillCast a data `skillCast.*` record
+ * @typedef {{ chan?: EnemySkillChan | null, face?: unknown, subs?: unknown, [key: string]: unknown }} SkillCast a data `skillCast.*` record
+ *   (`face` beside a channel: where its ability turns as it starts — abilityFace, none = 1 its target)
  */
 
 export class UnitView {
@@ -2023,7 +2024,8 @@ export class UnitView {
    * its three-part channel — the data's (`skillCast.*.chan` of the enemy's record, 2026-11-15; `attackAnim.chan` when the
    * ability is its normal attack) — over
    * `dur` (or held) in the way it faces `aim` (within 0.2 tiles of `aim`, the way it last walked), or its own clip once
-   * (ESKILL_CLIPS), unless that would have ended already. True when it plays.
+   * (ESKILL_CLIPS), unless that would have ended already. A channel whose ability turns to its target (`face` 1, the data's
+   * default) turns the model's left / right to `aim` as well (2026-12-07). True when it plays.
    * @param {unknown} ability @param {number} [late] @param {{ dur?: unknown, hold?: unknown, aim?: { x: number, y: number } | null } | null} [o]
    */
   onEnemySkill(ability, late = 0, o = null) {
@@ -2031,8 +2033,9 @@ export class UnitView {
     const def = this.ctx.lookupDef ? this.ctx.lookupDef(this.info) : null;
     // (a normal attack that is a channel: the data's `attackAnim.chan`, named by its ability — “喷射罐”'s Flame)
     const ac = def?.attackAnim?.chan;
-    const spec = chanOf(def?.skillCast?.[String(ability).toLowerCase()]) || (ac && ac.ability === ability && typeof ac.loop === 'string' ? ac : null)
-      || ESKILL_CLIPS[this.info.spine || this.info.defId]?.[/** @type {string} */ (ability)];
+    const rec = chanRec(def?.skillCast?.[String(ability).toLowerCase()]);
+    const atk = !rec && ac && ac.ability === ability && typeof ac.loop === 'string' ? ac : null;
+    const spec = rec?.chan || atk || ESKILL_CLIPS[this.info.spine || this.info.defId]?.[/** @type {string} */ (ability)];
     if (!spec) return false;
     if (typeof spec === 'string') {
       if (!this.actor.has(spec)) return false;
@@ -2040,12 +2043,20 @@ export class UnitView {
       if (!(dur > 0) || late >= dur) return false;
       return this.actor.chant({ loop: spec, total: dur });
     }
+    // the channel's ability turns it as its cast starts (AbstractAnimatedAbility.OnCastStart → DealWithFaceDirection; the
+    // data's `face`, abilityFace — none = 1): `_faceToTarget` → Entity.FaceToTarget, only beyond 0.2 tiles (NEAR_SQ), and
+    // the face turns both its body the FOUR_WAYS way (Enemy.SetBodyDirectionWithPolicy, DEFAULT_FOUR_WAYS: the set of
+    // clips) and its model's left / right (its Spine animator's OnFaceChanged: enemyLr); 0 (萨卡兹子裔工匠's charge_gunctrl,
+    // “自在”'s ShieldBurst) keeps both — nearer or without a target, the walk's way stays. It turned even when the fx is
+    // shown too late for its clips.
+    const face = rec ? rec.face ?? 1 : def?.attackAnim?.face ?? 1;
+    const dx = o?.aim ? o.aim.x - this.x : NaN, dy = o?.aim ? o.aim.y - this.y : NaN;
+    if (face === 1 && Number.isFinite(dx) && Number.isFinite(dy) && dx * dx + dy * dy > NEAR_SQ) {
+      this.moveWay = faceWay(dx, dy);
+      this.visFacing = enemyLr(dx, dy, this.visFacing);
+    }
     const total = (o?.hold ? CHAN_WAIT_MAX : Number(o?.dur)) - late;
     if (!(total > 0)) return false;
-    // the ability's `_faceToTarget` turns it to the target (Entity.FaceToTarget: only beyond 0.2 tiles) and an enemy's face
-    // turns its body the FOUR_WAYS way (Enemy.SetBodyDirectionWithPolicy, DEFAULT_FOUR_WAYS); nearer, the walk's way stays
-    const dx = o?.aim ? o.aim.x - this.x : NaN, dy = o?.aim ? o.aim.y - this.y : NaN;
-    if (Number.isFinite(dx) && Number.isFinite(dy) && dx * dx + dy * dy > 0.04) this.moveWay = faceWay(dx, dy);
     const way = this.moveWay;
     const set = (way === 'DOWN' ? spec.down : way === 'UP' ? spec.up : null) || spec;
     const a = this.actor;

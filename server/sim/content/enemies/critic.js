@@ -941,6 +941,9 @@ function kitSoulWizard(ab) {
       a.boost = { v: 0, cap: ladder * P.souls, next: b.time + LRWZRD_BOOST_EVERY, until: b.time + LRWZRD_LIFE };
       a.laser = null;
       a.aim = { at, id: t.id };
+      // the unit its Laser turns to as the cast starts (`_faceToTarget`: the channel's set and left / right — castSkill
+      // `face`; its laser leaves at the spell, no cast-start effects)
+      return { faceTo: t };
     }, { cond: (b, e) => P.souls > 0 && !!pick(b, e), atStrike: (b, e, a) => {
       // the spell after `_preDelay` (data skillCast laser.pre; content/enemies.js castStrikeAt)
       const aim = /** @type {LaserAb} */ (a).aim;

@@ -3623,6 +3623,16 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
   시전 길이(`castLength` — `_timeMode` 2·3이면 정한 값·블랙보드 값) 또는 `wait`이면 `hold` 1을 싣고, 키트의 `fire`가 대상 유닛을 돌려주면 그것을 `tgt`로(줄 투사체, 아래·위 세트 — 재즈 연주가·정예 캐스터). 강화 석궁 기습자(`enemy_1404_msnip`) `CrossAttack`은 `{ faceTo: 대상 }`을 돌려주어 `face`로만 싣는다(2026-11-26): `tgt`가 있으면 `fxgame.js eskillFx`가 시전 시작에 스킬 투사체의 꼬리를 띄우는데 이 볼트는 주문 때 키트 `lineShot`의 `enemyShot`으로 나가고, 시전 대상 이펙트도 없다. 렌더는 `face`(없으면 `tgt`) 쪽으로 아래·위 세트를 고른다(`render/app.js`). 근거(공식 클라에서 확인): 프리팹 `Skills/CrossAttack`의 `RangedAttack` `_faceToTarget` 1, 적 스킬은 `AttackWrapper.Cast` → `EnemySkill.CastToTarget`으로 찾은 대상에 시전, `Ability.StartCastingInternal`의 `AbstractAnimatedAbility.OnCastStart`가 `DealWithFaceDirection` → `Entity.FaceToTarget`(0.2칸 넘으면) → `Enemy.OnFaceChanged` → 몸 방향(FOUR_WAYS)을 먼저 바꾸고, 그 뒤 `_DoCast` 코루틴 첫 단계가 능력의 동작들 `OnCastStart`를 부르며 `ThreePartChannelingAnimation.OnCastStart` → `_GetAnimBundle`이 그 몸 방향으로 `_down`·`_up`을 고른다 — 전에는 아무것도 안 돌려줘 걸어온 쪽 세트였다. 재발 방지: `test/render/eskill-clip.test.js` 강화 석궁 기습자 시험(키트가 `face`를 안 실으면 실패).
   시전이 끝나면 — 끊김, 투사체를 기다리는 시전의 끝(위 `projCastOver`), `hold` 시전의 시간 끝 — fx `enemySkillEnd`를 한 번 낸다(`chanEnd`). 렌더는 적 기록의 `chan`을 읽어 그
   길이에(`hold`면 끝 신호까지) 세 클립을 틀고(`units.js onEnemySkill` → `SpineActor.chant`), 기절·쓰러짐은 전처럼 클립을 끊는다.
+  - **좌우도 돈다**(2026-12-07, 공식 클라에서 확인): 시전 시작의 `Entity.FaceToTarget`은 몸 방향만이 아니라 모델 좌우도 바꾼다 — `Enemy.OnFaceChanged` → 적의 Spine 애니메이터
+    (`SingleSpineAnimator`·`MultiSpineAnimator`) `OnFaceChanged` → `UnitAnimator.CalculateDirection`: 방향 벡터(대상 − 자기 위치)의 `ParseDirection(v, 0)`이 좌·우면 그쪽,
+    아니면(위·아래) x가 ±0.05를 넘는 쪽, 아니면 그대로 — 그 뒤 `FaceSwitcher.StartSwitch`(없으면 바로 `SetLeftOrRight`). 전에는 렌더가 아래·위 세트만 대상 쪽으로 고르고 좌우는 걸음으로만
+    바꿔, 걸어온 쪽과 반대편 대상에 등을 진 채 채널했다. 이제 `onEnemySkill`이 그 규칙(`face-turn.js enemyLr`)으로 좌우도 돌린다. 도는 것은 채널 능력의 `_faceToTarget`이 켜졌을 때만이다:
+    추출(`attack_timing.py cast_fields`)이 시전 기록에 능력의 얼굴 플래그를 싣고, 빌드가 채널 기록에 1이 아닐 때만 `face`로 둔다(`abilityFace`, 공격의 `attackAnim.face`와 같은 꼴).
+    채널 능력 프리팹을 훑은 결과 `_faceToTarget` 1이 대부분이고(재즈 연주가 `fire`·정예 캐스터 `LineAttack`·강화 석궁 기습자 `CrossAttack`·영혼의 잔해 `Laser`·부패한 기사 `ChargeAttack`·
+    자로, '늑대 군주' `FearCage`/`WildCalling`·가상적: 흑운 `KillOthers`·가상적: 총 `2`·'사미의 의지' `Lasso`·'제트 캐니스터' `Flame` 등), 0은 살카즈 후예 기술자 `charge_gunctrl`·'즈자이' `ShieldBurst`(·`Reborn`) — 이 둘은
+    대상 쪽으로 세트도 안 고른다. 대상은 fx `enemySkill`의 `face`(없으면 `tgt`)라, 대상을 안 돌려주던 키트가 `{ faceTo }`를 돌려준다: 응집된/분산된 영혼의 잔해 `Laser`(줄의 대상), 부패한 기사
+    `ChargeAttack`(막은 자), 가상적: 흑운 `KillOthers`(가장 가까운 먹이), '사미의 의지' `Lasso`(첫 대상). 재발 방지: `test/render/eskill-clip.test.js` 좌우 시험(좌우를 안 돌리면 실패),
+    `test/seasons-act3-enemies.test.js` 영혼의 잔해 `face` 시험(키트가 대상을 안 돌려주면 실패).
   - **채널의 끝**(2026-11-26, 공식 클라에서 확인): 시전이 끝나면 `ThreePartChannelingAnimation.OnCastFinish`는 코루틴만 지운다 — 아직 닿지 않은 끝 클립은 안 나오고, 다음 틱
     적 `AttackState`가 MOVE로 돌아가 걷기(`Enemy.PlayMoveAnim`, 멈춰 있으면 `Idle`)를 튼다. 그래서 `enemySkillEnd`에 렌더는 끝 클립 없이 채널을 멈춘다(`onEnemySkillEnd` →
     `chantStop`; 시간 채널의 끝 클립은 제 `dur` 안에서 나온다). `hold` 채널의 끝 클립은 주인의 공격 끝 신호(엔티티 이벤트 `ON_ATTACK_FINISHED_EVENT`)에만 나오는데, 이 신호를 내는 곳은
