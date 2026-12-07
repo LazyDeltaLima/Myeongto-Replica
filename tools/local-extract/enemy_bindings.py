@@ -1500,10 +1500,26 @@ def render_entry(r, projs):
                 for gk, gl in ((b.get('template') or {}).get('given') or {}).items():
                     lst = buff_fx.setdefault(gk, [])
                     lst += [x for x in gl if x not in STATUS_DRAWN and x not in lst]
+    # (2026-12-07) what its own passive buff's ON_BUFF_ENABLE / ON_BUFF_DISABLE (Buff.Event 24 / 25) creates on its owner once
+    # — 吉兆飞鳞's parrot_fly (template parrot_a[fly]): enemy_parrot_takeoff as it floats again, enemy_parrot_land as a stun
+    # grounds it (`buffEnable` / `buffDisable` by the buff key; the sim names the moment: fx 'phase' { buff, on },
+    # render/fxgame.js ebuffSwitch)
+    switched = {'24': {}, '25': {}}
+    for a in r['abilities']:
+        for b in a.get('buffs') or []:
+            for ev, tbl in switched.items():
+                names = [x for x in ((b.get('template') or {}).get('onEvent') or {}).get(ev, []) if x not in STATUS_DRAWN]
+                if names and b.get('key') and b.get('by') == 'passive':
+                    lst = tbl.setdefault(b['key'], [])
+                    lst += [x for x in names if x not in lst]
     if buff_fx:
         out['buffFx'] = buff_fx
     if buff_blocked:
         out['buffBlocked'] = buff_blocked
+    if switched['24']:
+        out['buffEnable'] = switched['24']
+    if switched['25']:
+        out['buffDisable'] = switched['25']
     # (2026-10-23) the IMMEDIATELY ones (life 0): the buff ends as it starts, so its effect is finished at once and goes its
     # `_delayToFinish` later — “碎铳之簧”'s achunt_dog_silence as its MoveToHunter mode comes on (`buffOnce`: their buffFx keys)
     once = [k for a in r['abilities'] for kk in ('buffs', 'activeBuffs', 'passiveBuffs') for b in a.get(kk) or []
@@ -1597,7 +1613,7 @@ def entry_names(e):
     out += [x for lst in (e.get('tileBind') or {}).values() for x in lst] + list((e.get('tileMark') or {}).get('fx', []))
     out += [x for rb in e.get('reborn') or [] for x in rb['fx']]
     out += [x for ra in e.get('rebornAbility') or [] for x in ra['cast'] + [b['fx'] for b in ra['buffs']]]
-    for k in ('buffFx', 'buffEnd', 'buffBlocked'):
+    for k in ('buffFx', 'buffEnd', 'buffBlocked', 'buffEnable', 'buffDisable'):
         for lst in (e.get(k) or {}).values():
             out += lst
     for m in e['modes']:

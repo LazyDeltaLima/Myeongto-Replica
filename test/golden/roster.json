@@ -1164,7 +1164,7 @@
         "enemy_9006_actoxi": [1,0,1,0,4782]
       },
       "hooks": [1,153,6900,894,941,6833,6963,57288,110,141,32,30,29,31593,701,53,126,27,1,120,2,3,4],
-      "events": {"atk":2059,"bounty":5,"deploy":27,"die":114,"dmg":6903,"engage":10,"face":31,"fx":863,"heal":100,"layer":2,"leak":27,"skill":62,"spawn":143,"status":1905,"swing":938},
+      "events": {"atk":2059,"bounty":5,"deploy":27,"die":114,"dmg":6903,"engage":10,"face":31,"fx":863,"heal":100,"layer":2,"leak":27,"skill":62,"spawn":143,"status":1907,"swing":938},
       "fx": {"aoe":6,"bombard":29,"bombardShell":29,"burst":3,"crit":57,"dodge":4,"enemySkill":6,"explode":20,"firewall":1,"garrison":2,"iceSpike":59,"kitHit":221,"lock":29,"lure":3,"phase":1,"rangeMax":2,"revive":1,"snow":177,"stacks":150,"talent":1,"telegraph":7,"tide":3,"wanted":48,"weightless":4},
       "snaps": "2daf906a a02ccaaf 6d3aaa57 4a66778e aaef78a5 8435d535 1ac63a8c 16a9cf29 7348b336 aea181da f47d9da5 ac46db0f 8c5b34d5 4f826488 27f8fd5b 9f10768b 7e065db0 27622223 d9029e5f f823305c 5aaefd14 0c170bef 467fdb13"
     },
@@ -2291,7 +2291,7 @@
         "enemy_9007_acelem": [1,1,0,0,34560]
       },
       "hooks": [1,142,5648,334,334,530,838,1305,125,128,64,60,7,21732,447,8,125,0,1,125,2,25,0],
-      "events": {"atk":521,"blk":2,"bounty":4,"castHit":1,"deploy":17,"die":128,"dmg":838,"engage":6,"face":92,"fx":229,"heal":12,"layer":2,"skill":124,"spawn":142,"status":916,"swing":374,"tplfx":57},
+      "events": {"atk":521,"blk":2,"bounty":4,"castHit":1,"deploy":17,"die":128,"dmg":838,"engage":6,"face":92,"fx":229,"heal":12,"layer":2,"skill":124,"spawn":142,"status":917,"swing":374,"tplfx":57},
       "fx": {"bombard":2,"bombardShell":2,"burst":25,"copy":1,"expose":112,"frostNova":1,"garrison":2,"heal":3,"kitHit":5,"manifoldUp":1,"parry":8,"phase":1,"pulse":3,"shieldBreak":1,"snow":17,"sp":33,"talent":1,"wanted":11},
       "snaps": "4098a523 36ded332 efbebe56 9420f185 339135d7 cf7618bd 426078d2 99ee8ea7 a4ea8f6c ab7a53d0 4b6572f1 e142ac7b 4c56d5c2 c079a951 4e689a61 c5b19560 abffbea0 c048d6b5 f9b7aa58"
     },

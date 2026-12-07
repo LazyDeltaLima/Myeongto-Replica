@@ -165,7 +165,10 @@ function kitParrot(ab) {
     taken(c, b, e, a) {
       if (a.ran || a.down) return;
       a.ran = true;
-      b.addBuff(e, { key: 'ab:parrotRun', duration: T(ab, 'M0SpeedUp.duration') ?? 0, mods: { moveMul: T(ab, 'M0SpeedUp.move_speed') ?? 1 } });
+      // parrot_m0_t[speed_up]'s ON_TAKE_DAMAGE buff parrot_m0_t[speed_up_core] (overrideEffectKey enemy_parrot_move_1): its effect
+      // while it lasts (`fxTag`, render/fxstatus.js)
+      b.addBuff(e, { key: 'ab:parrotRun', duration: T(ab, 'M0SpeedUp.duration') ?? 0, mods: { moveMul: T(ab, 'M0SpeedUp.move_speed') ?? 1 },
+        visible: true, fxTag: 'buff:parrot_m0_t[speed_up_core]' });
     },
     status(c, b, e, a) {
       if (c.status === 'freeze') { a.chill = true; return; }
@@ -178,7 +181,8 @@ function kitParrot(ab) {
       if (down > 0) b.applyStatus(e, 'stun', { duration: down, source: null });
       // the model's mode Stun (its hooker: Die → Stun_Die; idle / move / Default excluded, so kept): render/units.js FORMS
       e.form = 'Stun';
-      b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'grounded', form: 'Stun' });
+      // `buff` / `on`: the moment of parrot_fly's ON_BUFF_DISABLE (its CreateEffect enemy_parrot_land: render/fxgame.js ebuffSwitch)
+      b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'grounded', form: 'Stun', buff: 'parrot_fly', on: false });
     },
     tick(b, e, a) {
       if (a.chill && !e.s.flags.freeze) { a.chill = false; b.applyStatus(e, 'stun', { duration: PARROT_CHILL_STUN, source: null }); }
@@ -191,7 +195,8 @@ function kitParrot(ab) {
         setFloat(b, e, true);
         mode(b, e, null);   // parrot_a[fly] ON_BUFF_ENABLE SwitchMode 0
         e.form = null;
-        b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'float', form: null });
+        // ON_BUFF_ENABLE's: enemy_parrot_takeoff (only after a landing: parrot_a[takeoff_effect] marks the first one, at its birth)
+        b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'float', form: null, buff: 'parrot_fly', on: true });
       }
     },
   }];
