@@ -1872,6 +1872,34 @@ function tokenLifeBar(ctx, tokenId, char = null, variants = {}) {
 }
 
 /**
+ * The entity category a summon holds for its whole life, from its prefab's root (tools/assets/local-token-abnormal.json
+ * `root`, tools/local-extract/token_abnormal.py) → `{ trapCategory: true }` for TRAP_OR_ITEM (2), nothing for DEFAULT (1).
+ * The official target checks test `targetCategory & category` before any other option (`BattleUtil.VerifyTarget`, ahead
+ * of `TargetOptions._VerifyAdvanced`), and the tiles, this mode's enemies, heals and auras ask for DEFAULT, so a category-2
+ * summon is out of their reach (docs/rules/sim.md 「치료 금지와 孤立」; the sim's engine flag `trapCategory`, buffs.js).
+ * The root's class says whose category it is: a `Token` (`Trap`, `PropLikeStaticBlockToken` are Tokens) keeps the
+ * `_category` it was born with (`Token.OnBorn`; no `SwitchTokenCategory` of this mode's templates touches one); a
+ * `RallyPoint` (狼群, 流形, 樱桃三号, 指挥中心) switches it with its state (`SwitchRallyPointCategory`: its born switch and its
+ * 战术点形态 are TRAP_OR_ITEM, its combat form DEFAULT) — that is its kit's state, nothing here; a `Character` / `Enemy`
+ * root has no field and is DEFAULT (`Unit.get_category`). An unknown class or category value stops the build; without
+ * the table (no local extraction) nothing is emitted.
+ */
+const CATEGORY_CLASSES = Object.freeze({ Token: 'born', Trap: 'born', PropLikeStaticBlockToken: 'born', RallyPoint: 'state', Character: 'unit', Enemy: 'unit' });
+function tokenCategory(ctx, tokenId) {
+  const table = ctx.tokenAbnormal?.tokens;
+  if (!table) return {};
+  const root = table[tokenId]?.root;
+  const fix = `tools/local-extract/token_abnormal.py --id ${tokenId} (docs/rules/sim.md 「치료 금지와 孤立」)`;
+  if (!root) throw new Error(`tokenCategory: ${tokenId} has no root in tools/assets/local-token-abnormal.json — ${fix}`);
+  const how = CATEGORY_CLASSES[root.cls];
+  if (!how) throw new Error(`tokenCategory: ${tokenId}: root class ${root.cls} is not in CATEGORY_CLASSES — read its get_category (${fix})`);
+  if (how !== 'born') return {};
+  if (root.category === 1) return {};
+  if (root.category === 2) return { trapCategory: true };
+  throw new Error(`tokenCategory: ${tokenId}: entity category ${root.category} — say what the sim does with it (docs/rules/sim.md 「치료 금지와 孤立」)`);
+}
+
+/**
  * Summon deployment positions the client's token row gets wrong, from the PRTS summon pages: 望's 棋子 — PRTS 棋子
  * 部署位置 "全部位", 备注 "游戏内召唤物信息与实际不符（显示为仅部署在近战位）" (character_table: MELEE). The record's `position`
  * (the prep's placement class, board.js positionClass) takes this value.
@@ -1963,7 +1991,8 @@ function summonDisplayType(ctx, tokenId) {
  * on a ranged (高台) tile, the mode's "所有行动内远程干员可部署在近战位" being an operators' rule: 凯尔希·思衡托's 战术锚点
  * "仅可以部署在凯尔希·思衡托攻击范围外的远程位" (PRTS 战术锚点 特性; 0.2.0 WE2, O24). `ownerBeside` (present when true): an owner's
  * talent reads "…只能放置于…四周" — the piece may only stand on one of the four tiles next to its owner: 涤火杰西卡's 机动盾牌.
- * `abnormal` = tokenAbnormal (its prefab); `position` = TOKEN_POSITION_CORRECTIONS (PRTS) or the token row's.
+ * `abnormal` = tokenAbnormal (its prefab); `trapCategory` = tokenCategory (its prefab's root); `position` =
+ * TOKEN_POSITION_CORRECTIONS (PRTS) or the token row's.
  */
 function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
   const displayType = summonDisplayType(ctx, tokenId);
@@ -1993,6 +2022,8 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     deployLimit: first.stats?.deployLimit ?? 1,
     count: first.count,
     abnormal: tokenAbnormal(ctx, tokenId, char, variants),
+    // entity category TRAP_OR_ITEM for life (tokenCategory: its prefab's root; Battle._setupUnit)
+    ...tokenCategory(ctx, tokenId),
     // its life on the SP bar (tokenLifeBar; server/sim/content/tokens.js startCountdown, snapshot.js unitTuple)
     ...tokenLifeBar(ctx, tokenId, char, variants),
     // its prefab's attack clip and ability timing (tokenAttackAnim; server/sim/ai.js attackTiming)
@@ -2139,7 +2170,7 @@ function buildTokens(ctx, chess, tokenOwners, enemies) {
       // its enemy prefab's attack clip and ability timing (enemies.json `attackAnim`): the strike waits for its OnAttack frame
       attackAnim: loon.attackAnim ?? null,
       ...withHitAt(loon.hitAt),
-      abnormal: tokenAbnormal(ctx, 'enemy_9012_acloon'), variants: {},
+      abnormal: tokenAbnormal(ctx, 'enemy_9012_acloon'), ...tokenCategory(ctx, 'enemy_9012_acloon'), variants: {},
       assets: { avatar: loon.iconId, spine: loon.spine, isEnemyModel: true },
     };
   } else warn('炎佑 enemy_9012_acloon missing from enemies');

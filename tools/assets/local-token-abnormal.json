@@ -1,5 +1,5 @@
 {
- "$comment": "tools/local-extract/token_abnormal.py — the abnormal flags each summon's prefab gives it (docs/rules/sim.md 「치료 금지와 孤立」)",
+ "$comment": "tools/local-extract/token_abnormal.py — the abnormal flags each summon's prefab gives it and its root's entity category (docs/rules/sim.md 「치료 금지와 孤立」)",
  "tokens": {
   "enemy_9012_acloon": {
    "modes": [
@@ -16,7 +16,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Enemy",
+    "category": null
+   }
   },
   "enemy_9024_acsgnt": {
    "modes": [
@@ -57,7 +61,11 @@
      ],
      "cls": "AuraAbility"
     }
-   ]
+   ],
+   "root": {
+    "cls": "Enemy",
+    "category": null
+   }
   },
   "enemy_9025_aclts": {
    "modes": [
@@ -72,7 +80,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Enemy",
+    "category": null
+   }
   },
   "enemy_9026_acltm": {
    "modes": [
@@ -87,14 +99,22 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Enemy",
+    "category": null
+   }
   },
   "token_10000_silent_healrb": {
    "modes": [
     "Default"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Trap",
+    "category": 2
+   }
   },
   "token_10003_cgbird_bird": {
    "modes": [
@@ -110,21 +130,33 @@
      "mode": "Default"
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Character",
+    "category": null
+   }
   },
   "token_10006_vodfox_doll": {
    "modes": [
     "Default"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Trap",
+    "category": 2
+   }
   },
   "token_10008_cqbw_box": {
    "modes": [
     "Default"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10009_weedy_cannon": {
    "modes": [
@@ -139,7 +171,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10011_beewax_oblisk": {
    "modes": [
@@ -154,7 +190,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10012_rosmon_shield": {
    "modes": [
@@ -169,7 +209,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10015_dusk_drgn": {
    "modes": [
@@ -187,7 +231,11 @@
      "template": "suicide_after_buff[switch_to_dead]"
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10017_skadi2_dedant": {
    "modes": [
@@ -206,7 +254,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10018_robrta_mach": {
    "modes": [
@@ -223,7 +275,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10019_nearl2_sword": {
    "modes": [
@@ -238,21 +294,33 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10022_kazema_shadow": {
    "modes": [
     "Default"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10024_ebnhlz_rcube": {
    "modes": [
     "Default"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10026_bgsnow_subbow": {
    "modes": [
@@ -262,7 +330,11 @@
     "S3[D]"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10027_ironmn_pile1": {
    "modes": [
@@ -280,7 +352,11 @@
      "talent": "1"
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10027_ironmn_pile2": {
    "modes": [
@@ -298,7 +374,11 @@
      "talent": "1"
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10027_ironmn_pile3": {
    "modes": [
@@ -317,7 +397,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10028_vigil_wolf": {
    "modes": [
@@ -342,14 +426,22 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "RallyPoint",
+    "category": 2
+   }
   },
   "token_10029_slent2_protrb": {
    "modes": [
     "Default"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10030_mlyss_wtrman": {
    "modes": [
@@ -388,7 +480,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "RallyPoint",
+    "category": 2
+   }
   },
   "token_10031_swire2_gdtrap": {
    "modes": [
@@ -396,7 +492,11 @@
     "M2"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10032_jesca2_jckshd": {
    "modes": [
@@ -423,7 +523,11 @@
      "countDown": false,
      "talent": "1"
     }
-   ]
+   ],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10035_wisdel_wward": {
    "modes": [
@@ -438,7 +542,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10037_mitm_trshrb": {
    "modes": [
@@ -465,7 +573,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "RallyPoint",
+    "category": 2
+   }
   },
   "token_10039_ulpia_block": {
    "modes": [
@@ -481,7 +593,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10040_siege2_vlion": {
    "modes": [
@@ -496,14 +612,22 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10041_cathy_catsld": {
    "modes": [
     "Default"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10043_necras_skeltn": {
    "modes": [
@@ -528,7 +652,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10050_monstr_prosts": {
    "modes": [
@@ -557,7 +685,11 @@
      ],
      "cls": "PassiveBuffAbility"
     }
-   ]
+   ],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10054_phatm2_encdool": {
    "modes": [
@@ -565,7 +697,11 @@
     "S1"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10055_phatm2_mndclv": {
    "modes": [
@@ -581,7 +717,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "PropLikeStaticBlockToken",
+    "category": 1
+   }
   },
   "token_10056_angel2_target": {
    "modes": [
@@ -597,28 +737,44 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10057_svash2_eagle1": {
    "modes": [
     "Default"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10057_svash2_eagle2": {
    "modes": [
     "Default"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10057_svash2_eagle3": {
    "modes": [
     "Default"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10058_sbell2_icetgt": {
    "modes": [
@@ -635,14 +791,22 @@
      "mode": "Default"
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10064_wang_stone1": {
    "modes": [
     "Default"
    ],
    "held": [],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10065_demetr_dmtpos": {
    "modes": [
@@ -658,7 +822,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10066_closur_ourbase": {
    "modes": [
@@ -687,7 +855,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "RallyPoint",
+    "category": 2
+   }
   },
   "token_10068_kalts2_mtship": {
    "modes": [
@@ -703,7 +875,11 @@
      "talent": "1"
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10069_mcnist_mcgraf": {
    "modes": [
@@ -730,7 +906,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   },
   "token_10071_aglna2_agairp": {
    "modes": [
@@ -747,7 +927,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
   },
   "token_10073_morphs_ghost": {
    "modes": [
@@ -762,7 +946,11 @@
      ]
     }
    ],
-   "other": []
+   "other": [],
+   "root": {
+    "cls": "Token",
+    "category": 1
+   }
   }
  }
 }

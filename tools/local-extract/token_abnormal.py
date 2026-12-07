@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The abnormal flags (异常效果) the summons hold from deployment, from their prefabs in the local client.
+"""The abnormal flags (异常效果) the summons hold from deployment, from their prefabs in the local client, and the
+entity category of each prefab's root.
 
 The official client gives a summon its 禁疗 (`AbnormalFlag.HEAL_FREE` 7), 孤立 (`ALLY_TARGET_FREE` 15) and the like through
 buffs on its own prefab (pkgrps/btl_pfb_tokens_*.ab; 炎佑 and 规程's walking allies, bond summons built from an enemy,
@@ -9,7 +10,7 @@ data/backups.json `tokens[…].abnormal` (and, for an enemy key, its enemies.jso
 
   { "tokens": { "token_10003_cgbird_bird": { "modes": ["Default"],
                   "held": [ { "at": "Modes/Default/Passive", "buff": "bird_c_healfree", "flags": [7], "mode": "Default" } ],
-                  "other": [] }, … } }
+                  "other": [], "root": { "cls": "Character", "category": null } }, … } }
 
 `held` = the buffs the summon holds from the moment the ability that carries them attaches: a `PassiveBuffAbility` with no
 selector of its own (its `_buffs` go on the owner as it attaches) and a `BuffToOwner` that runs on `ON_ATTACHED` (0) with no
@@ -23,6 +24,12 @@ A flag-carrying held buff in a place none of the above names stops the run (the 
 draws such a buff's remaining time ÷ its life on the summon's SP bar (`Unit.SetSpShowedBuff` is called by that node alone;
 `Character.get_hudPluginMask`: SP when `_isSkillCountDown`, else SP_CAST) — `countDown` is that field. The templates come
 from the public buff_template_data (TEMPLATE_DATA); a held buff whose template it lacks is not listed.
+`root` = the unit component on the prefab's root object: its class (`cls`) and its `_category` (`Torappu.Battle.EntityCategory`:
+NONE 0, DEFAULT 1, TRAP_OR_ITEM 2, OBSTACLE 4; null when the class has no such field). The client's target checks test
+`targetCategory & category` before any other option (`BattleUtil.VerifyTarget`): `Token.get_category` gives the category it
+was born with (`Token.OnBorn` copies `_category`; `SwitchTokenCategory` may change it), `RallyPoint.get_category` the one its
+state switched to (`SwitchRallyPointCategory`), and a `Unit` without the field (`Character`, `Enemy`) is DEFAULT. tools/build-data.mjs
+(tokenCategory) reads it; a root with two components holding `_category`, or with none and no `Character` / `Enemy`, stops the run.
 
 Usage (from the repo root; --client = an Arknights_Data folder, repeatable — by default the EN client, then the CN one for
 what the EN one lacks, client_path.py; a summon neither client has keeps the row of the earlier run):
@@ -192,6 +199,21 @@ def sp_show_templates():
     return _SP_SHOW
 
 
+def root_unit(tid, sub, externals, scripts):
+    """{cls, category} of the unit component on the prefab's root object (the module docstring's `root`)."""
+    comps = [(scripts.name(externals, d.get('m_Script') or {}), d) for gp, d, _ in sub if gp == tid]
+    held = [(c, d['_category']) for c, d in comps if '_category' in d]
+    if len(held) > 1:
+        sys.exit(f'{tid}: two root components hold `_category` ({", ".join(c for c, _ in held)}) — read which one the unit is')
+    if held:
+        return {'cls': held[0][0], 'category': held[0][1]}
+    units = [c for c, _ in comps if c in ('Character', 'Enemy')]
+    if len(units) != 1:
+        sys.exit(f'{tid}: no root component holds `_category` and the root has {len(units)} Character / Enemy components '
+                 f'({", ".join(c for c, _ in comps)}) — read its class\'s get_category')
+    return {'cls': units[0], 'category': None}
+
+
 def entry(tid, tree, externals, scripts):
     sub = [x for x in tree if x[0] == tid or x[0].startswith(tid + '/')]
     modes = [p.rsplit('/', 1)[-1] for p in (mode_paths(sub) or [])]
@@ -227,7 +249,8 @@ def entry(tid, tree, externals, scripts):
             if life:
                 where = {**where, 'life': life, 'template': b.get('templateKey')}
             held.append({**row, **where})
-    return {'modes': modes, 'held': held, 'other': other, **({'spShow': sp_show} if sp_show else {})}
+    return {'modes': modes, 'held': held, 'other': other, **({'spShow': sp_show} if sp_show else {}),
+            'root': root_unit(tid, sub, externals, scripts)}
 
 
 def main():
@@ -257,7 +280,7 @@ def main():
     for t in sorted(set(ids) - set(rows) - set(old)):
         print('missing', t, file=sys.stderr)
     rows.update(old)
-    out = {'$comment': 'tools/local-extract/token_abnormal.py — the abnormal flags each summon\'s prefab gives it (docs/rules/sim.md 「치료 금지와 孤立」)',
+    out = {'$comment': 'tools/local-extract/token_abnormal.py — the abnormal flags each summon\'s prefab gives it and its root\'s entity category (docs/rules/sim.md 「치료 금지와 孤立」)',
            'tokens': dict(sorted(rows.items()))}
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     n = sum(1 for r in rows.values() if r['held'])

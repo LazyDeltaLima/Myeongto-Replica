@@ -1878,17 +1878,17 @@
         ["p3",25,"op","chess_char_6_18_b",2,"uniequip_002_whitw2",2339.24,1,15,0,0,0,0,0,4],
         ["p3",26,"op","chess_char_6_20_b",2,"uniequip_002_agoat2",2293.7,1,6,0,0,0,85200,87,4],
         ["p1","~1","token","token_10017_skadi2_dedant",null,null,138,0,158,0,0,0,0,0,null],
-        ["p1","~2","token","token_10017_skadi2_dedant",null,null,2167.26,0,161,0,0,0,0,0,null],
+        ["p1","~2","token","token_10017_skadi2_dedant",null,null,138,0,161,0,0,0,0,0,null],
         ["p1","~3","token","token_10017_skadi2_dedant",null,null,100,0,163,0,0,0,0,0,null],
         ["p1","~4","token","token_10017_skadi2_dedant",null,null,138,0,165,0,0,0,0,0,null],
-        ["p1","~5","token","token_10017_skadi2_dedant",null,null,1570.48,0,167,0,0,0,0,0,null],
+        ["p1","~5","token","token_10017_skadi2_dedant",null,null,100,0,167,0,0,0,0,0,null],
         ["p1","~6","token","token_10017_skadi2_dedant",null,null,138,1,168,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_10030_vtwand":[1,0,0,0,0],"enemy_1251_lysyta_2":[4,4,0,64,38221],"enemy_1252_lysytb_2":[3,3,0,260,80622],"enemy_1329_cbshld_2":[3,3,0,2870,116453]},
-      "hooks": [1,54,10350,275,275,1269,1753,5981,15,27,22,21,7,45337,191,9,11,0,1,15,0,0,0],
-      "events": {"atk":679,"bounty":1,"deploy":43,"die":27,"dmg":1269,"engage":3,"face":107,"fx":1975,"heal":736,"skill":43,"spawn":43,"status":679,"swing":281},
+      "hooks": [1,54,10350,275,275,1269,1753,5980,15,27,22,21,7,45337,191,9,11,0,1,15,0,0,0],
+      "events": {"atk":679,"bounty":1,"deploy":43,"die":27,"dmg":1269,"engage":3,"face":107,"fx":1975,"heal":736,"skill":43,"spawn":43,"status":671,"swing":281},
       "fx": {"airstrike":5,"blink":3,"bombard":7,"bombardShell":7,"camouflage":3,"charges":2,"drone":635,"drones":5,"garrisonGrant":2,"link":2,"lock":7,"manifoldDown":5,"manifoldUp":6,"mote":103,"motes":118,"redistribute":60,"reweave":4,"snow":5,"spGift":1,"stacks":21,"sunBurst":3,"talent":4,"tide":7,"whitw2Drones":960},
-      "snaps": "51e40fc7 f3001b52 71e86e8c f88e957b e194208a 77d7717b c61ba8cf 1ea297e7 53f8a47b 4733fafa 5a8041da 055340ef dd861ef0 2727226c 0a125814 fa27ebe9 5621c5f8 559472b3 d136718b a52a4370 65845939 8822c50d 6e3811de 7cdc63e7 e913d515 109428e9 5e16c85c b5d9ee07 6aac6a5f 76fa7c36 e60fff6f 4562cd64 a7837ae3 0c406bb7 256a8bd0"
+      "snaps": "51e40fc7 f3001b52 71e86e8c f88e957b e194208a 393822c6 3baea701 e5358d75 dc6eb4b5 db004368 a2306a18 e5b3ae05 8f5f62aa 94614646 2eceab07 7a42aa6e bc265ceb 2d79dfec 4ba8a474 5b831a2b cba99862 a3ad6a6a 53864a83 5bc30059 cf47963f fe4c53a3 65911382 d2d285ad 21f7598d 8fcb54f2 9c0b9a12 a5216241 632a222e 3477476e c28651d9"
     }
   }
 }

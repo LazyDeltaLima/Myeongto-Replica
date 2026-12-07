@@ -4,6 +4,7 @@
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { PlayerResult } from './lifecycle.js' */
+/** @import { Profile, ProfiledUnit } from '../professions.js' */
 /**
  * A unit entry of a PlayerBattleInput (docs/SIM.md): a chess piece (an operator and its loadout), a token piece
  * (`kind` 'token', its owner by `ownerUid`) or a 整备区 operator (`slot`, createReserveAlly); `row` / `col` are coerced.
@@ -338,17 +339,22 @@ export class BattlePlayers {
       if (ab.includes('blockFree')) flags.noBlock = true;
       if (Object.keys(flags).length) this.addBuff(u, { key: 'trait:abnormal', flags, persist: true, allowDead: true });
     }
+    // entity category TRAP_OR_ITEM a summon holds for life (tokens.json `trapCategory`, its prefab's root): the engine flag
+    // the category checks read (buffs.js FLAG_KEYS; docs/rules/sim.md 「치료 금지와 孤立」)
+    if (u.def.raw?.trapCategory === true) this.addBuff(u, { key: 'trait:category', flags: { trapCategory: true }, persist: true, allowDead: true });
     const spec = u.kit.skill || null;
     u.skill = new SkillRuntime(this, u, u.def.skill, spec, u.def.skill?.bb ?? {});
     // the profile resolved above
-    if (/** @type {Record<string, any>} */ (u.profile).install && !u._profInstalled) {
+    const profile = /** @type {Profile} */ (u.profile);
+    if (profile.install && !u._profInstalled) {
       u._profInstalled = true;
-      this._safe(() => /** @type {Record<string, any>} */ (u.profile).install(this, u), 'profile.install', u);
+      this._safe(() => profile.install?.(this, /** @type {ProfiledUnit} */ (u)), 'profile.install', u);
     }
     for (const t of u.kit.talents || []) {
       if (t && typeof t.install === 'function') this._safe(() => t.install(this, u), 'talent.install', u);
     }
-    if (typeof u.kit.install === 'function') this._safe(() => /** @type {Record<string, any>} */ (u.kit).install(this, u), 'kit.install', u);
+    const ownKit = u.kit;
+    if (typeof ownKit.install === 'function') this._safe(() => ownKit.install(this, u), 'kit.install', u);
     return u.kit;
   }
 }

@@ -3,7 +3,8 @@
 // FilterBuffTargetValidator, so a 孤立 ally of their range receives 鼓舞; their trait's heal aura does not, so it gets no
 // 生命回复速度 (checked against the official client). 浊心斯卡蒂's 捕食习性 (skadi2_t_2, also ignoreAllyTargetFree) counts a 孤立
 // operator; her module 蜕化的残迹 counts the operators of her range plus those its seaborns' token_mark reached first — never a
-// 孤立 one (no ignoreAllyTargetFree).
+// 孤立 one (no ignoreAllyTargetFree). A summon of category TRAP_OR_ITEM (its prefab root's `_category` 2: 斯卡蒂的海嗣) gets
+// no 鼓舞 even so: the official target check tests the category before the advanced options.
 // Run: node --test test/content/encourage-isolated.test.js
 
 import { test } from 'node:test';
@@ -39,6 +40,21 @@ test('魔王 S2 / S3: a 孤立 ally of her range receives 鼓舞 (ignoreAllyTarg
     assert.ok(ok.findBuff(key), `S${skillIndex + 1}: 鼓舞 on the plain ally`);
     assert.ok(iso.findBuff(key), `S${skillIndex + 1}: 鼓舞 on the 孤立 ally too`);
     assert.ok(ok.findBuff(`trait:bard:${u.id}`) && !iso.findBuff(`trait:bard:${u.id}`), `S${skillIndex + 1}: the trait heal aura skips the 孤立 ally`);
+    done(h);
+  }
+});
+
+test('魔王 S2 / S3: a TRAP_OR_ITEM summon of her range (斯卡蒂的海嗣, its prefab\'s category 2) receives no 鼓舞 — the category check comes before ignoreAllyTargetFree', () => {
+  for (const [skillIndex, key] of [[1, 'inspire'], [2, 'inspire:hp']]) {
+    const { h, u, ok } = bardField('chess_char_4_25_a', skillIndex);
+    const t = h.b.spawnToken(u, SEABORN, 11, 5, { anySource: true });
+    assert.ok(t && t.alive && u.rangeKeySet.has(keyOf(t)), 'a seaborn in her range');
+    assert.ok(t.s.flags.trapCategory && t.findBuff('trait:category'),
+      'the seaborn holds the engine flag trapCategory from its data (tools/build-data.mjs tokenCategory; docs/rules/sim.md 「치료 금지와 孤立」)');
+    assert.ok(u.skill.activate('test', { free: true }), `S${skillIndex + 1} on`);
+    h.run(1.1);
+    assert.ok(ok.findBuff(key), `S${skillIndex + 1}: 鼓舞 on the plain ally`);
+    assert.ok(!t.findBuff(key), `S${skillIndex + 1}: no 鼓舞 on the TRAP_OR_ITEM seaborn (docs/rules/sim.md 「치료 금지와 孤立」)`);
     done(h);
   }
 });
@@ -128,4 +144,31 @@ test('浊心斯卡蒂 捕食习性 counts a 孤立 operator (skadi2_t_2: ignoreA
     assert.ok(Math.abs(atkPct - (a1 + (sebFirst ? mod.atk : 0))) < 1e-9, `module ${sebFirst ? 'met: the seaborn ticked first' : 'not met: her mark came first'} (${atkPct})`);
     done(h);
   }
+});
+
+test('real match path (Match board → buildBattleSpec → createBattleFromSpec): a TRAP_OR_ITEM summon holds trapCategory from its data, its owner does not', async () => {
+  const { hasGeneratedData } = await import('../../server/sim/simdata.js');
+  if (!hasGeneratedData()) return;
+  const { makeMatch } = await import('../match/harness.js');
+  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
+  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 3 }).start();
+  h.toPrep(3);
+  const m = h.m, ps = h.ps('p_0');
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  const piece = ps.acquireChess('chess_char_6_04_a', { source: 'buy' });
+  assert.ok(m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row: 10, col: 4 }, dir: 'RIGHT' }).ok);
+  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'cat', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
+  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  b.start();
+  while (b.time < 1) b.step();
+  const u = b.allyUnits.find((x) => x.defId === 'chess_char_6_04_a');
+  assert.ok(u && u.alive, '浊心斯卡蒂 on the field');
+  const t = b.spawnToken(u, SEABORN, 10, 6, { anySource: true });
+  assert.ok(t && t.alive, 'a seaborn');
+  assert.ok(t.s.flags.trapCategory === true, 'the seaborn holds trapCategory (tools/build-data.mjs tokenCategory; docs/rules/sim.md 「치료 금지와 孤立」)');
+  assert.ok(!u.s.flags.trapCategory, 'an operator is DEFAULT');
+  assert.equal(b.errors.length, 0);
+  m.dispose?.();
 });

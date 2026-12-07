@@ -167,7 +167,6 @@
  "server/packs.js": 1,
  "server/sim/battle/events.js": 1,
  "server/sim/battle/hooks.js": 4,
- "server/sim/battle/players.js": 3,
  "server/sim/body.js": 1,
  "server/sim/buffs.js": 2,
  "server/sim/content/bands.js": 3,
