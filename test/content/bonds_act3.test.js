@@ -711,6 +711,21 @@ test('规程 聚合: a walking ally and a 孤立 ally of the range regenerate to
   assert.deepEqual(h.b.errors, []);
 });
 
+test('规程 聚合: a summon of entity category TRAP_OR_ITEM in the range gets nothing — the category check comes before the advanced options (docs/rules/sim.md 「치료 금지와 孤立」 고무 불릿)', () => {
+  const list = [['d0_a', ['docShip'], { rangeGrid: [[0, 0], [0, 1], [0, 2]] }], ['d1_a', ['docShip']], ['d2_a', ['docShip']], ['x_a', ['preciShip']]];
+  const h = fight(list, { docShip: bondOn(3, 50, [2, 3]) }, { units: [{ chessId: 'd0_a', row: 10, col: 3 }, { chessId: 'x_a', row: 10, col: 4 }, { chessId: 'd1_a', row: 12, col: 8 }, { chessId: 'd2_a', row: 12, col: 10 }] });
+  const d0 = h.unit('d0_a'), x = h.unit('x_a');
+  // '타자기' (酒神's summon): category 2 in its data, no 禁疗 / 孤立 of its own
+  const t = h.b.spawnToken(d0, 'token_10054_phatm2_encdool', 10, 5, { anySource: true });
+  assert.ok(t && t.alive && t.s.flags.trapCategory === true && !t.s.flags.isolated, `'타자기' holds trapCategory from its data`);
+  assert.ok(d0.rangeKeySet.has(t.tileR * COLS + t.tileC), 'it stands in the member\'s range');
+  h.run(1);
+  assert.ok(x.findBuff('bond:doc:regen'), 'the operator of the range regenerates');
+  assert.equal(t.findBuff('bond:doc:regen'), null, `'타자기' does not: the aura's validator takes category 1 DEFAULT (Battle.allySelectable)`);
+  assert.equal(t.findBuff('protect'), null, `nor 庇护`);
+  assert.deepEqual(h.b.errors, []);
+});
+
 test('规程 聚合: the aura covers the member\'s own range grown by its 攻击距离 — a skill blackboard\'s extend too — never a running skill\'s range or extra tiles (docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」 늘지 않는 범위 상자)', () => {
   const run = (skill, setup) => {
     const list = [['d0_a', ['docShip'], { rangeGrid: [[0, 0], [0, 1]], skill: { durationType: 'NONE', duration: 30, ...skill } }], ['d1_a', ['docShip']], ['d2_a', ['docShip']], ['x_a', ['preciShip']]];

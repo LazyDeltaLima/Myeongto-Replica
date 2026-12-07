@@ -231,3 +231,27 @@ test('缄默德克萨斯 module: a summon beside her keeps her lonely ATK (Adjac
   assert.ok(u.findBuff('texas2:module'), 'no operator on the 4 tiles beside her: the module ATK holds with a summon there (shared/tier4.js lonely)');
   done(h);
 });
+
+test('a generic kit\'s ally heal (a non-healer skill that "恢复…友方…生命"): its nearest-injured fallback never picks a TRAP_OR_ITEM summon', REAL, () => {
+  const g = chessRec({
+    id: 'g_heal', stats: { atk: 500 }, rangeGrid: [[0, 0], [0, 1]],
+    skill: { durationType: 'NONE', duration: 30, spCost: 1, initSp: 1, desc: '攻击时恢复一名友方单位攻击力100%的生命', bb: { heal_scale: 1 } },
+  });
+  const h = makeBattle({
+    seed: 5, autoFinish: false, timeLimit: 60, content: 'generic',
+    defs: { chess: { g_heal: g }, enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e7, speed: 0, atk: 0 }) } },
+    units: [{ chessId: 'g_heal', row: 10, col: 3 }], enemies: [{ key: 'enemy_dummy', pos: [10, 4] }],
+  });
+  h.step();
+  const u = h.unit('g_heal');
+  const t = h.b.spawnToken(u, TYPEWRITER, 11, 3, { anySource: true });   // within 1.5 of her, outside her range
+  assert.ok(t && t.alive && t.s.flags.trapCategory);
+  t.hp = t.s.maxHp * 0.2;
+  const tHp = t.hp;
+  if (!u.skill.active) { u.skill.gainSp(99, 'test'); u.skill.activate('test'); }
+  assert.ok(u.skill.active, 'the skill runs');
+  const hits = u.stats.attacks;
+  assert.ok(h.runUntil(() => u.stats.attacks >= hits + 2, 10), 'she attacks during the skill');
+  assert.equal(t.hp, tHp, `no heal on '타자기' — ${KIT_WHY}`);
+  done(h);
+});

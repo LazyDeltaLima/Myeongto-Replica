@@ -35,7 +35,8 @@
 //   香槟炸弹      untargetable trap: the first ground enemy touching its tile takes owner ATK × atk_scale phys (+1 hit
 //                 after duration_switch s on the field) and sluggish; the bomb is used up ('expired', never a knock-out;
 //                 its blast fx carries `consumed: true` so clients play the explosion, not a death sound); 禁疗, no HP
-//                 loss, never gone because of its HP, and no ally selector picks it (champagneHold); it leaves with
+//                 loss, never gone because of its HP (champagneHold), and no ally selector picks it (its data
+//                 category TRAP_OR_ITEM); it leaves with
 //                 琳琅诗怀雅 when she leaves the field for any reason (champagneLeavesWithOwner, die_to_kill_token)
 //   从不混淆的方向 untargetable marker; when the owner's skill ends it vanishes and the owner returns to its tile
 //   黄金盟誓      attacks deal true damage (trait); lasts while the owner's skill runs; 维娜 S3 places one on every
@@ -1254,14 +1255,14 @@ export const CHAMPAGNE_TRIGGER = Object.freeze({ canHitFly: false, groundOnly: t
  * before the knock-out check) and so never leaves because of its HP; it goes when its 见面礼 is spent. PRTS 香槟炸弹: 1000
  * HP, the 备注 "即使自身生命值未满，模型下方也不会显示生命值槽" (officially it can lose HP — this is upstream's deliberate
  * deviation), and entity type 装置 — not chosen by ordinary ally abilities: its entity category TRAP_OR_ITEM (data
- * `trapCategory`) keeps every ally selector that goes through Battle.allySelectable off it; the internal `isolated` flag
- * stays for the kits that scan the allies themselves and check 孤立 alone, until they read the category. Flags only: no status icon, no 无敌 badge (its HP bar is
+ * `trapCategory`) keeps every ally selector off it (Battle.allySelectable — the kits, bonds and items that scan the allies
+ * themselves read it too), so it holds no stand-in 孤立. Flags only: no status icon, no 无敌 badge (its HP bar is
  * hidden on the client, shared/trap-tokens.js NO_HP_TOKENS). The token kit below and 琳琅诗怀雅's own bomb both install it.
  * @param {Battle} battle @param {Unit} bomb
  */
 export function champagneHold(battle, bomb) {
   // (its prefab's `_category` 2 TRAP_OR_ITEM comes with its data: tokens.json `trapCategory` — official client)
-  battle.addBuff(bomb, { key: 'token:champagneHold', flags: { noHeal: true, healFree: true, isolated: true }, persist: true, allowDead: true });
+  battle.addBuff(bomb, { key: 'token:champagneHold', flags: { noHeal: true, healFree: true }, persist: true, allowDead: true });
   battle.on('hit', (ctx) => { if (ctx.target === bomb) ctx.dmg.cancel = true; }, { owner: bomb, priority: 1000 });
   battle.on('elementHit', (ctx) => { if (ctx.target === bomb) ctx.dmg.cancel = true; }, { owner: bomb, priority: 1000 });
   battle.on('damaged', (ctx) => { if (ctx.target === bomb && bomb.alive) bomb.hp = bomb.s.maxHp; }, { owner: bomb, priority: 1000 });

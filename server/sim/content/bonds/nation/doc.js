@@ -58,11 +58,14 @@ function installDoc(battle, pid, bb, members) {
  * with a TargetValidator of side ALLY, category DEFAULT and no advanced options (its professionMask 1023 and
  * ignoreAllyTargetFree / ignoreHealFree are never read: TargetOptions._VerifyAdvanced returns at once) — so a 孤立 ally, a
  * summon and a walking ally (莱塔尼亚's “一个小节”, 谢拉格's “不眠雪山”: bonds/walker.js) are taken too (공식 클라에서 확인;
- * docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」). @param {Battle} battle @param {Unit} m
+ * docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」), but never a summon of entity category TRAP_OR_ITEM: the category
+ * check runs before the advanced ones (Battle.allySelectable; docs/rules/sim.md 「치료 금지와 孤立」).
+ * @param {Battle} battle @param {Unit} m
  */
 function alliesInRange(battle, m) {
   const set = battle.ownRangeKeys(m, { extend: true });
-  return battle.allyUnits.filter((/** @type {Unit} */ a) => a.alive && a.deployed && !a.hidden && a.kind !== 'device' && set.has(a.tileR * S.COLS + a.tileC));
+  return battle.allyUnits.filter((/** @type {Unit} */ a) => a.alive && a.deployed && !a.hidden && a.kind !== 'device' && set.has(a.tileR * S.COLS + a.tileC)
+    && battle.allySelectable(a, m, { ignoreAllyTargetFree: true }));
 }
 
 /** @type {Readonly<Record<string, BondTemplate>>} */

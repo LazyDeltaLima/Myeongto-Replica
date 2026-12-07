@@ -271,7 +271,8 @@ export function genericSkillSpec(sk, bb = sk?.bb ?? {}, def = null) {
     }
     let best = null;
     for (const a of battle.injuredAlliesInKeys(unit.rangeKeys, unit)) if (!(allyHealOthersOnly && a === unit)) { best = a; break; }
-    if (!best) best = battle.alliesInRadius(unit.x, unit.y, 1.5, null).filter((a) => a.hp < a.s.maxHp && !(allyHealOthersOnly && a === unit) && (a === unit || !(a.s.flags.noHeal || a.profile?.noHeal))).sort((a, b) => a.hpRatio - b.hpRatio)[0] ?? null;
+    // (a heal selector: never 孤立 nor of entity category TRAP_OR_ITEM — Battle.allySelectable)
+    if (!best) best = battle.alliesInRadius(unit.x, unit.y, 1.5, null).filter((a) => a.hp < a.s.maxHp && !(allyHealOthersOnly && a === unit) && battle.allySelectable(a, unit) && (a === unit || !(a.s.flags.noHeal || a.profile?.noHeal))).sort((a, b) => a.hpRatio - b.hpRatio)[0] ?? null;
     if (best) battle.heal(unit, best, unit.s.atk * /** @type {number} */ (allyHealScale));
   };
   const onHit = hitStatuses.length || hasForce || hitElement || allyHeal
