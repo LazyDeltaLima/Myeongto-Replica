@@ -3339,6 +3339,21 @@ function checkEnemyKeySpeeds(row, key) {
   }
 }
 
+/**
+ * An enemy row's `moveScale` (attack_timing.py move_scale) as data: { keep: true } | { bySpeed?: true, range?: [lo, hi] },
+ * or null for the common way. Stops on a field it does not know.
+ */
+function moveScaleOf(ms) {
+  if (ms == null) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(ms)) {
+    if ((k === 'keep' || k === 'bySpeed') && v) out[k] = true;
+    else if (k === 'range' && Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) && v[0] <= v[1]) out.range = [v[0], v[1]];
+    else throw new Error(`moveScale: unknown field ${k} ${JSON.stringify(v)} (tools/local-extract/attack_timing.py move_scale) — docs/rules/render.md 「적 키 표의 재생 배율」`);
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 /** An enemy's row of local-attack-timing.json `enemies` (by its prefab, else its key), or undefined. */
 function enemyTiming(ctx, spineId, key) {
   return ctx.attackTiming?.enemies?.[spineId] ?? ctx.attackTiming?.enemies?.[key];
@@ -3963,6 +3978,10 @@ function buildEnemies(ctx) {
       // the walk clip's key-table speed when it is not 1 (display only: tools/assets/spine.mjs overlayEnemyAttackKeys puts it
       // on the model's move role, render/spine.js plays the walk at it — docs/rules/render.md 「적 키 표의 재생 배율」)
       ...(timingRow?.animSpeed?.Move ? { moveAnim: { clip: timingRow.animSpeed.Move.clip, speed: timingRow.animSpeed.Move.speed } } : {}),
+      // how the walk clip follows the move speed when not by the speed's ratio to its raw value (attack_timing.py move_scale:
+      // { keep } stays at 1, { bySpeed } plays at the move speed itself, `range` [lo, hi] clamps it; display only: the
+      // snapshot's `walk`, server/sim/snapshot.js walkScale — docs/rules/render.md 「적 키 표의 재생 배율」)
+      ...(moveScaleOf(timingRow?.moveScale) ? { moveScale: moveScaleOf(timingRow?.moveScale) } : {}),
       // an enemy without a normal attack of its own (applyWay NONE / ATK 0) whose prefab's mode still has an Attack ability:
       // its attack slot comes round for its skills (the client's `Enemy.AttackWrapper.SearchTarget` asks `Unit.hasAttack`
       // = the mode's `_attack`, not the table, then whether that ability `isReady`) — content/enemies.js skillSlot

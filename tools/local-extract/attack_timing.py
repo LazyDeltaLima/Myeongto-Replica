@@ -33,7 +33,8 @@ animator's key table plays for it when that is another name ('' = the table lack
 `die` (any row, only when the prefab's root unit has `_useSpecificDeadAnim`) = {mode name: the clip its 「Die」 key plays in
 that mode} and `dieSpeed` its key-table speed when not 1: the unit is recycled that clip's length after its death, not 1 s
 (dead_keys; tools/build-data.mjs recycleDelay). An enemy's `roles` = {idle, move, die}: the clips its first mode's Idle /
-Move / Die keys play (base_roles; the view's model roles, tools/assets/spine.mjs loadEnemyAttackClips).
+Move / Die keys play (base_roles; the view's model roles, tools/assets/spine.mjs loadEnemyAttackClips); `moveScale` =
+how its walk clip follows its move speed when not the common way ({keep: 1} | {bySpeed: 1, range?: [lo, hi]}: move_scale).
 
 Usage (from the repo root; --client = an Arknights_Data folder, repeatable: the first client that has an operator's pack
 or an enemy decides it — by default the EN client, then the CN one for what the EN one lacks (client_path.py); an
@@ -394,6 +395,27 @@ def anim_speeds(sub, root):
     return out or None
 
 
+def move_scale(sub, root):
+    """How the prefab's root unit (an `Enemy`) scales its walk clip, when not the common way, or None: `Enemy.PlayMoveAnim`
+    plays the `Move` key at the speed asked × the key table's `speed` (anim_speeds), the speed asked being `animSlowDown` ×
+    (1 with `_keepMoveAnimScale` → `keep` 1; else the move speed attribute's value ÷ its raw value, or the move speed itself
+    with `_scaleMoveBySpeed` → `bySpeed` 1), clamped into `_scaleMoveAnimationRange` when that is not (0, 0) → `range`
+    [lo, hi]. docs/rules/render.md 「적 키 표의 재생 배율」 걷기."""
+    unit = next((d for gp, d, _ in sub if gp == root and '_keepMoveAnimScale' in d), None)
+    if unit is None:
+        return None
+    out = {}
+    if unit.get('_keepMoveAnimScale'):
+        out['keep'] = 1
+    if unit.get('_scaleMoveBySpeed'):
+        out['bySpeed'] = 1
+    r = unit.get('_scaleMoveAnimationRange') or {}
+    lo, hi = r.get('x') or 0, r.get('y') or 0
+    if lo or hi:
+        out['range'] = [num(lo), num(hi)]
+    return out or None
+
+
 def with_clips(o, table):
     """`o` (an enemy row or a part of it) with `clip` beside every ability's `anim` key: the clip the animator's key table
     plays for it when that is another name, '' when the table lacks the key (no clip). A channel's clips (`chan`: keys of
@@ -463,6 +485,10 @@ def enemy_entries(path, wanted):
         sp = anim_speeds(sub, root)
         if sp:
             e['animSpeed'] = sp
+        # how its walk clip follows its move speed (move_scale; tools/build-data.mjs `moveScale`, the snapshot's `walk`)
+        ms = move_scale(sub, root)
+        if ms:
+            e['moveScale'] = ms
         # its 「Die」 clip per mode when it is recycled that long after its death (dead_clips; `with_clips` leaves it: no `anim`)
         e.update(dead_clips(sub, root, modes or [base]))
         e = with_clips(e, anim_table(sub, root)) if e else e

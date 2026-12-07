@@ -86,7 +86,7 @@
  *   getAttachment?: () => SpAttachment | null, clippingContainer?: { mask: unknown } | null,
  *   currentGraphics?: SpGraphics | null, color: { a: number }, setAttachment(attachment: unknown): void }} SpSlot
  * @typedef {{ timeScale: number, mixDuration: number, trackTime: number, loop: boolean, mixingFrom: unknown,
- *   animationEnd: number, animationStart: number }} SpTrackEntry
+ *   animationEnd: number, animationStart: number, animation?: { name: string } | null }} SpTrackEntry
  * @typedef {{ tracks: Array<SpTrackEntry | null>, setAnimation(track: number, name: string, loop: boolean): SpTrackEntry | null,
  *   addAnimation(track: number, name: string, loop: boolean, delay: number): SpTrackEntry | null,
  *   addListener(listener: { event: (entry: unknown, ev: { data?: { name?: string }, stringValue?: string } | null) => void }): void
@@ -399,6 +399,7 @@ export class SpineActor {
     this.frozen = false;
     this.still = false;           // standStill: the idle clip's first frame for good (规程's battle bench)
     this.stunFall = false;        // the stun is an operator's (setBase `fall`): no Stun clip → the Die clip (_enterStun)
+    this.walkScale = 1;           // the speed its walk is asked for (setWalkScale), × the move role's key-table speed
     /** @type {'clip' | 'fall' | 'freeze' | null} */
     this.stunHow = null;          // mode 'stun': 'clip' | 'fall' | 'freeze'
     this.dead = false;
@@ -671,13 +672,30 @@ export class SpineActor {
   }
 
   /**
-   * The walk loop's key-table speed (the move role's `speed`, an enemy's `Move` key: tools/assets/anim-overrides.mjs
-   * putEnemyAttackKeys — the client's `SpineAnimator.PlayAnimation` plays a key's clip at its `_animations` row's `speed`;
-   * docs/rules/render.md 「적 키 표의 재생 배율」), 1 for any other clip. @param {string} name @param {boolean} loop
+   * The walk loop's speed: the speed its walk is asked for (`walkScale`, setWalkScale) × its key-table speed (the move
+   * role's `speed`, an enemy's `Move` key: tools/assets/anim-overrides.mjs putEnemyAttackKeys — the client's
+   * `SpineAnimator.PlayAnimation` plays a key's clip at the speed asked × its `_animations` row's `speed`; docs/rules/render.md
+   * 「적 키 표의 재생 배율」), 1 for any other clip. @param {string} name @param {boolean} loop
    */
   _walkSpeed(name, loop) {
     const mv = this.roles.move;
-    return loop && mv && mv.loop === name && typeof mv.speed === 'number' && mv.speed > 0 ? mv.speed : 1;
+    if (!loop || !mv || mv.loop !== name) return 1;
+    return (typeof mv.speed === 'number' && mv.speed > 0 ? mv.speed : 1) * this.walkScale;
+  }
+
+  /**
+   * The speed an enemy's walk is asked for (render/units.js: b.snap `walk` — its move speed buffs and slows, the client's
+   * `Enemy.PlayMoveAnim`, played again by `Enemy.OnAttributeDirty` as they change): a walk loop on track 0 takes it at
+   * once. @param {number} k
+   */
+  setWalkScale(k) {
+    const v = Number.isFinite(k) && k >= 0 ? k : 1;
+    if (v === this.walkScale) return;
+    this.walkScale = v;
+    const e = this.spine.state.tracks[0];
+    const name = e?.animation?.name;
+    // (the walk loop is played at its walk speed alone: _baseName through _play / _queue without a timeScale)
+    if (e && name && e.loop && this.roles.move?.loop === name) e.timeScale = this._walkSpeed(name, true);
   }
 
   /**

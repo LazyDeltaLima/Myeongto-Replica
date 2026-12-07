@@ -162,7 +162,6 @@
  "server/match/waves.js": 28,
  "server/net.js": 5,
  "server/packs.js": 1,
- "server/sim/battle/events.js": 1,
  "server/sim/battle/hooks.js": 4,
  "server/sim/body.js": 1,
  "server/sim/buffs.js": 2,

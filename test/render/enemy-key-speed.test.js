@@ -68,7 +68,7 @@ test('every key-table speed reaches the sim\'s attack record and the view\'s wal
   assert.deepEqual(bad, [], `${WHY}\n${bad.join('\n')}`);
   // the cases that ran at 1× until 2026-11-27 (the sweep really ran over them)
   assert.equal(seen.get('enemy_1001_bigbo Move'), 0.45, '大鲍勃 walk');
-  assert.equal(seen.get('enemy_2001_duckmi Move'), 0.7, '“神秘顾客” walk');
+  assert.equal(seen.get('enemy_2001_duckmi Move'), 0.7, '鸭爵 walk');
   assert.deepEqual(seen.get('enemy_1288_duskls Attack'), [1.071, 0.272], '深池逐火战士: 1.5 s ÷ 1.4, OnAttack 0.533 ÷ 1.96');
   assert.deepEqual(seen.get('enemy_1104_lfkght Attack'), [1.429, 0.493], '锋盔骑士团学徒: 2 s ÷ 1.4, OnAttack 0.967 ÷ 1.96');
   assert.ok([...seen.keys()].filter((k) => k.endsWith(' Move')).length >= 30, `${seen.size} speeds checked`);
@@ -103,4 +103,70 @@ test('大鲍勃 walks its Move_Loop at the key\'s 0.45 (render/spine.js _walkSpe
   assert.equal(a.spine.state.tracks[0].timeScale, 0.45, WHY);
   a.setBase('idle');
   assert.equal(a.spine.state.tracks[0].timeScale, 1, 'the idle');
+});
+
+// The walk also follows the move speed: `Enemy.PlayMoveAnim` asks for the move speed attribute's value ÷ its raw value
+// (`_scaleMoveBySpeed`: the move speed itself; `_keepMoveAnimScale`: 1; clamped into `_scaleMoveAnimationRange`) and the key
+// table's speed is multiplied on top; `Enemy.OnAttributeDirty` plays it again as a slow comes and goes. Until 2026-12-07 the
+// view walked every slowed or hastened enemy at its key-table speed alone. attack_timing.py move_scale reads the prefab
+// fields (`moveScale`), build-data carries them to data/*/enemies.json, the sim's snapshot sends the speed asked (`walk`:
+// snapshot.js walkScale) and render/spine.js setWalkScale plays the walk loop at it.
+const WALK_WHY = 'the walk clip follows the move speed (the client\'s Enemy.PlayMoveAnim): the prefab\'s `moveScale` '
+  + '(local-attack-timing.json, attack_timing.py move_scale) must reach data/*/enemies.json (`node tools/build-data.mjs --offline`, '
+  + 'also `--season <id>`), the snapshot\'s `walk` (server/sim/snapshot.js walkScale) and render/spine.js setWalkScale — '
+  + 'docs/rules/render.md 「적 키 표의 재생 배율」';
+
+test('every prefab\'s walk scaling (`moveScale`) reaches the enemy records — both seasons', () => {
+  const bad = [], seen = new Map();
+  for (const [season, j] of DATA) {
+    for (const [id, e] of Object.entries(j.enemies ?? j)) {
+      const ms = (TIMING[e?.spine] ?? TIMING[id])?.moveScale;
+      const want = ms ? { ...(ms.keep ? { keep: true } : {}), ...(ms.bySpeed ? { bySpeed: true } : {}), ...(ms.range ? { range: ms.range } : {}) } : undefined;
+      if (JSON.stringify(e?.moveScale) !== JSON.stringify(want)) bad.push(`${id} (${season}): ${JSON.stringify(e?.moveScale)}, prefab ${JSON.stringify(ms)}`);
+      else if (want) seen.set(id, want);
+    }
+  }
+  assert.deepEqual(bad, [], `${WALK_WHY}\n${bad.join('\n')}`);
+  assert.deepEqual(seen.get('enemy_2001_duckmi'), { keep: true }, '鸭爵 keeps its walk speed');
+  assert.deepEqual(seen.get('enemy_1502_crowns'), { bySpeed: true }, '弑君者 walks by its move speed');
+  assert.deepEqual(seen.get('enemy_1309_mhboar_2'), { bySpeed: true, range: [0, 4] }, '狂暴凶豕兽 clamps it into [0, 4]');
+  assert.ok(seen.size >= 10, `${seen.size} enemies`);
+});
+
+test('a slowed enemy walks its clip slower: the snapshot\'s `walk` is its speed ratio, the view plays the walk loop at it × the key speed', async () => {
+  const { normalizeSnapshot } = await import('../../public/js/render/interp.js');
+  const enemies = read('data/enemies.json');
+  const bigbo = enemies.enemy_1001_bigbo, crowns = enemies.enemy_1502_crowns, duck = enemies.enemy_2001_duckmi;
+  const h = makeBattle({
+    defs: { chess: {}, enemies: { enemy_1001_bigbo: bigbo, enemy_1502_crowns: crowns, enemy_2001_duckmi: duck } },
+    units: [], enemies: [{ key: 'enemy_1001_bigbo' }, { key: 'enemy_1502_crowns' }, { key: 'enemy_2001_duckmi' }],
+    content: 'none', autoFinish: false, timeLimit: 30,
+  });
+  h.step(); h.step();
+  const [bob, crown, dk] = ['enemy_1001_bigbo', 'enemy_1502_crowns', 'enemy_2001_duckmi'].map((k) => h.enemy(k));
+  for (const u of [bob, crown, dk]) assert.ok(u.moving && !u.blockedBy, `${u.defId} walks`);
+  const walkOf = () => new Map((h.b.snapshot().walk || []).map(([id, k]) => [id, k]));
+  let w = walkOf();
+  assert.equal(w.has(bob.id), false, '大鲍勃 at its own speed: no entry (1)');
+  assert.equal(w.get(crown.id), crowns.stats.moveSpeed, `弑君者 asks for its move speed ${crowns.stats.moveSpeed} — ${WALK_WHY}`);
+  for (const u of [bob, crown, dk]) h.b.addBuff(u, { key: 'test:slow', duration: Infinity, mods: { moveMul: 0.6 } });
+  h.step();
+  const snap = h.b.snapshot();
+  w = new Map((snap.walk || []).map(([id, k]) => [id, k]));
+  assert.equal(w.get(bob.id), 0.6, `大鲍勃 slowed to 60 % asks for 0.6 — ${WALK_WHY}`);
+  assert.equal(w.get(crown.id), Math.round(crowns.stats.moveSpeed * 0.6 * 100) / 100, '弑君者: its slowed move speed');
+  assert.equal(w.has(dk.id), false, '鸭爵 keeps 1 (_keepMoveAnimScale)');
+  // the view: the sample carries it, the walk loop plays at 0.6 × the key's 0.45 and changes as the slow ends
+  const s = normalizeSnapshot({ ...snap, gt: snap.t });
+  assert.equal(s?.units.get(bob.id)?.walk, 0.6, 'normalizeSnapshot keeps `walk`');
+  const m = ASSETS.enemy_1001_bigbo.spine;
+  const a = new SpineActor({ animations: Object.keys(m.animations).map((name) => ({ name })) }, m);
+  a.setWalkScale(0.6);
+  a.setBase('move');
+  assert.ok(near(a.spine.state.tracks[0].timeScale, 0.27), `Move_Loop at ${a.spine.state.tracks[0].timeScale} (0.6 × 0.45)`);
+  a.setWalkScale(1);
+  assert.ok(near(a.spine.state.tracks[0].timeScale, 0.45), 'back at the key speed as the slow ends, on the loop playing');
+  a.setBase('idle');
+  a.setWalkScale(0.5);
+  assert.equal(a.spine.state.tracks[0].timeScale, 1, 'the idle is not the walk');
 });

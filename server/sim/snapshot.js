@@ -124,6 +124,26 @@ export function animOf(u, t) {
   return ANIM.IDLE;
 }
 
+/**
+ * The speed an enemy's walk clip is asked for, before the key table's `speed` (the view's move role multiplies that in):
+ * the client's `Enemy.PlayMoveAnim` — with the prefab's `_keepMoveAnimScale` (data `moveScale.keep`) only `animSlowDown`,
+ * else the move speed attribute's value ÷ its raw value (`_scaleMoveBySpeed`, `moveScale.bySpeed`: the move speed itself)
+ * × `animSlowDown`, clamped into `_scaleMoveAnimationRange` when that is not (0, 0) (`moveScale.range`); `Enemy
+ * .OnAttributeDirty` plays it again whenever an attribute changes while it walks. `animSlowDown` is the SLOW_DOWN attribute,
+ * which the sim has none of: 1. The raw value is the unit's base speed (the stage's speed multiplier included). The
+ * prefab's fields: data `moveScale` (tools/build-data.mjs moveScaleOf).
+ * docs/rules/render.md 「적 키 표의 재생 배율」 걷기. @param {Unit} u
+ */
+export function walkScale(u) {
+  // (the enemy's data record: simdata.js normalizeEnemy keeps it as `raw`)
+  const ms = /** @type {{ raw?: { moveScale?: { keep?: boolean, bySpeed?: boolean, range?: [number, number] } } }} */ (u.def || {}).raw?.moveScale;
+  if (ms?.keep) return 1;
+  const v = u.s.moveSpeed;
+  let k = ms?.bySpeed ? v : u.base.moveSpeed > 0 ? v / u.base.moveSpeed : 1;
+  if (ms?.range) k = Math.min(ms.range[1], Math.max(ms.range[0], k));
+  return Number.isFinite(k) && k > 0 ? k : 0;
+}
+
 /** Snapshot tuple for one unit. @param {Unit} u @param {number} t */
 export function unitTuple(u, t) {
   const sk = u.skill;

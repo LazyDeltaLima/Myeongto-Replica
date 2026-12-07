@@ -93,7 +93,8 @@
  * and `t` is sent as `gt` because the frame's `t` is the message type (DESIGN §8.2).
  * `dp` is one number. `down`, `elem`, `stand` and `standCut` are omitted when empty: `stand` [id, until] = the game
  * time an enemy's attack recovery ends, `standCut` [id, at] = the latest time it was cut or ignored (enemies in the
- * snapshot's death window included).
+ * snapshot's death window included), `walk` [id, k] = the speed a walking enemy's walk clip is asked for where it is not 1
+ * (sim snapshot.js walkScale).
  *
  * @typedef {Object} FieldSnapshot
  * @property {string} fieldId
@@ -108,6 +109,7 @@
  * @property {ElemSnap[]} [elem]
  * @property {[number, number][]} [stand]
  * @property {[number, number][]} [standCut]
+ * @property {number[][]} [walk]
  */
 
 /**

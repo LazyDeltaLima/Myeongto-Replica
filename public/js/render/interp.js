@@ -37,6 +37,8 @@
 //     it stays linear.
 //   * `shield` [[id, amount]] — an ally's barrier HP (sim local-hud.js): handed out by sample() as `shield` (render/hud-bars.js
 //     shieldedBar).
+//   * `walk` [[id, k]] — the speed a walking enemy's walk clip is asked for where it is not 1 (sim snapshot.js walkScale):
+//     handed out by sample() as `walk` (1 without an entry; render/spine.js setWalkScale).
 // Game times in all of them (`cooldownEnd`, `respawnAt`, `until`, `at`) are on the snapshots' clock, so a view compares
 // them with renderT.
 
@@ -47,10 +49,10 @@ import { ANIM, UF } from '../../../shared/constants.js';
  * @typedef {number | string} UnitId
  * @typedef {[id: UnitId, x: number, y: number, hp: number, maxHp: number, sp: number, spMax: number, flags: number,
  *   anim: number, el?: string, elFill?: number, elUntil?: number, elDur?: number]} UnitTupleBase a normalised unit tuple
- * @typedef {UnitTupleBase & { ammo?: number[], bsp?: number[], shield?: number, charge?: number, ovl?: number }} UnitTuple
+ * @typedef {UnitTupleBase & { ammo?: number[], bsp?: number[], shield?: number, charge?: number, ovl?: number, walk?: number }} UnitTuple
  * @typedef {[id: UnitId, respawnAt: number, respawnTime: number, state: number, row?: number, col?: number]} DownEntry
  * @typedef {{ gt?: unknown, t?: unknown, units?: unknown, elem?: unknown, ammo?: unknown, bsp?: unknown, shield?: unknown,
- *   charge?: unknown, ovl?: unknown, down?: unknown, stand?: unknown, standCut?: unknown, [key: string]: unknown }} SnapIn
+ *   charge?: unknown, ovl?: unknown, walk?: unknown, down?: unknown, stand?: unknown, standCut?: unknown, [key: string]: unknown }} SnapIn
  *   a b.snap payload as received
  * @typedef {{ t: number, units: Map<UnitId, UnitTuple>, down: DownEntry[] | null, stand: Map<UnitId, number> | null,
  *   standCut: Map<UnitId, number> | null, raw: SnapIn, at?: number }} Snapshot a normalised snapshot (normalizeSnapshot)
@@ -59,7 +61,7 @@ import { ANIM, UF } from '../../../shared/constants.js';
  * @typedef {{ t: number, at: number }} Arrival a snapshot's game time and real arrival time
  * @typedef {{ id: UnitId, x: number, y: number, hp: number, maxHp: number, sp: number, spMax: number, flags: number,
  *   anim: number, vx: number, vy: number, seen: number, el: string | null, elFill: number, elUntil: number, elDur: number,
- *   ammo?: number[] | null, bsp?: number[] | null, shield?: number, charge?: number, ovl?: number }} UnitSample
+ *   ammo?: number[] | null, bsp?: number[] | null, shield?: number, charge?: number, ovl?: number, walk?: number }} UnitSample
  */
 
 export const TUPLE = Object.freeze({ ID: 0, X: 1, Y: 2, HP: 3, MAXHP: 4, SP: 5, SPMAX: 6, FLAGS: 7, ANIM: 8, EL: 9, EL_FILL: 10, EL_UNTIL: 11, EL_DUR: 12 });
@@ -151,6 +153,8 @@ export function normalizeSnapshot(snap) {
   if (Array.isArray(snap.charge)) for (const e of snap.charge) { const tu = Array.isArray(e) && units.get(e[0]); if (tu && finite(e[1]) >= 1) tu.charge = Math.floor(finite(e[1])); }
   // b.snap `ovl` [[id, 1?]] (a running 过载 skill, sim local-hud.js overloadMark) rides on it as `.ovl`: 2 once it has overloaded
   if (Array.isArray(snap.ovl)) for (const e of snap.ovl) { const tu = Array.isArray(e) && units.get(e[0]); if (tu) tu.ovl = e[1] === 1 ? 2 : 1; }
+  // b.snap `walk` [[id, k]] (a walking enemy's walk clip speed, sim snapshot.js walkScale) rides on it as `.walk`
+  if (Array.isArray(snap.walk)) for (const e of snap.walk) { const tu = Array.isArray(e) && units.get(e[0]); if (tu && typeof e[1] === 'number' && Number.isFinite(e[1]) && e[1] >= 0) tu.walk = e[1]; }
   /** @type {DownEntry[] | null} */
   let down = null;
   if (Array.isArray(snap.down)) {
@@ -452,6 +456,7 @@ export class SnapshotBuffer {
       o.shield = a.shield || 0; // the barrier on the official HP bar
       o.charge = a.charge || 0; // the stored charges of the official skill mark (hud-bars.js SkillMark)
       o.ovl = a.ovl || 0; // a running 过载 skill (2: overloaded): the official overload bar (hud-bars.js overloadBar)
+      o.walk = a.walk ?? 1; // the walk clip's speed asked (b.snap `walk`; render/spine.js setWalkScale)
       o.seen = stamp;
     }
     for (const id of out.keys()) if (!A.units.has(id)) out.delete(id);

@@ -8,11 +8,11 @@
  * The snapshot of a field (Battle.snapshot): the lists after `resolved` only when non-empty.
  * @typedef {{ fieldId: string | null, t: number, units: unknown[][], dp: number, killed: number, total: number,
  *   resolved: number, dps?: Record<string, number>, boss?: { hp: number, max: number }, down?: number[][],
- *   elem?: unknown[][], stand?: number[][], standCut?: number[][] }} FieldSnapshot
+ *   elem?: unknown[][], stand?: number[][], standCut?: number[][], walk?: number[][] }} FieldSnapshot
  */
 import { EVENT_BUFFER_CAP } from '../constants.js';
 import { elementView } from '../damage.js';
-import { unitInfo, snapshotUnits } from '../snapshot.js';
+import { unitInfo, snapshotUnits, walkScale } from '../snapshot.js';
 import { hudLists } from '../local-hud.js'; // local patch
 import { stormView, cannonCharge } from '../content/devices.js'; // 战场#06's 沙尘暴 for the client (fieldMeta); a 盐坨子炮's charge
 import { sandView } from '../content/bonds/nation/sargon.js'; // 规程 萨尔贡 6's 流沙 tiles for the client (fieldMeta)
@@ -22,11 +22,11 @@ export class BattleEvents {
   /**
    * A client fx event; returns its payload (an enemy skill's cast adds its target to it later in the same tick).
    * @param {string} kind
-   * @param {Record<string, any>} [params]
+   * @param {Record<string, unknown>} [params]
    * @this {Battle}
    */
   fx(kind, params = {}) {
-    const { x = 0, y = 0, ...extra } = params || {};
+    const { x = 0, y = 0, ...extra } = /** @type {{ x?: number, y?: number, [key: string]: unknown }} */ (params || {});
     // inside an enemy skill's cast (content/enemies.js onTick): the fx it makes carry the official ability name and its
     // caster (docs/SIM.md events) unless they name one themselves
     const cast = this._castAbility;
@@ -87,7 +87,9 @@ export class BattleEvents {
    *   stand: [[id, until]] — when each enemy's attack recovery ends (atkStandUntil; alive, deployed, visible, not
    *         feared or stunned) — display metadata (render/interp.js holds the position until then);
    *   standCut: [[id, at]] — the latest time each listed enemy's recovery was cut or ignored (_cutAttackStand), the
-   *         dying ones in their death window included.
+   *         dying ones in their death window included;
+   *   walk: [[id, k]] — the speed each walking enemy's walk clip is asked for where it is not 1 (snapshot.js walkScale:
+   *         its move speed buffs and slows) — display only (render/spine.js plays the walk loop at k × its key-table speed).
    * @this {Battle}
    */
   snapshot() {
@@ -115,6 +117,7 @@ export class BattleEvents {
     }
     if (down) snap.down = down;
     let elem = /** @type {unknown[][] | null} */ (null), stand = /** @type {number[][] | null} */ (null), standCut = /** @type {number[][] | null} */ (null);
+    let walk = /** @type {number[][] | null} */ (null);
     let listed = null;   // the ids in snap.units, built for the first enemy with a cut to report
     for (const u of this.units) {
       // (both set on every enemy as it spawns: spawns.js)
@@ -127,12 +130,17 @@ export class BattleEvents {
       if (u.side === 'enemy' && !u.s.flags.fear && !u.s.flags.stun && Number.isFinite(until) && until > snap.t) {
         (stand || (stand = [])).push([u.id, until]);
       }
+      if (u.side === 'enemy' && u.moving && !u.blockedBy) {
+        const k = r2(walkScale(u));
+        if (k !== 1) (walk || (walk = [])).push([u.id, k]);
+      }
       const v = elementView(u, this.time);
       if (v) (elem || (elem = [])).push([u.id, v[0], v[1], v[2], v[3]]);
     }
     if (elem) snap.elem = elem;
     if (stand) snap.stand = stand;
     if (standCut) snap.standCut = standCut;
+    if (walk) snap.walk = walk;
     Object.assign(snap, hudLists(this.units)); // local patch: official bullet bar / boss SP (local-hud.js `ammo`, `bsp`)
     return snap;
   }

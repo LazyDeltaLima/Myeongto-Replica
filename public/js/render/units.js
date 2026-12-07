@@ -1241,6 +1241,8 @@ export class UnitView {
     this.body.addChild(this.fallback);
     /** @type {SpineActor | null} */
     this.actor = null;
+    /** the speed its walk clip is asked for (b.snap `walk`, sync) */
+    this.walkScale = 1;
     this.spineReady = false;
     this._modelDirty = false;            // died / stood up since the last frame: update() checks Front ⇄ Back (_syncModel)
     this._spineBusy = false;             // a Spine load of this view is in flight
@@ -1439,6 +1441,7 @@ export class UnitView {
         if (at > 0) this.actor.update(at);
       } else {
         if (this.flags & UF.SKILL) this.actor.setSkill(true);
+        if (this.enemyModel) this.actor.setWalkScale(this.walkScale);
         this.actor.setBase(this._baseFromAnim(), this._stunFalls());
         if (deployed != null) { this.actor.deploy(this._deployKey); if (deployed > 0) this.actor.update(deployed); }
         else if (swung) {
@@ -1774,6 +1777,9 @@ export class UnitView {
     this.overloaded = s.ovl === 2; // … that has overloaded
     this.barrier = Number(s.shield) > 0 ? Number(s.shield) : 0; // the barrier on the HP bar (b.snap `shield`, hud-bars.js shieldedBar)
     this.bsp = s.bsp || null;   // local patch: a boss's official SP (b.snap `bsp`)
+    // the speed its walk clip is asked for (b.snap `walk`: its move speed buffs and slows — the client's Enemy.PlayMoveAnim)
+    this.walkScale = s.walk ?? 1;
+    if (this.enemyModel && this.actor) this.actor.setWalkScale(this.walkScale);
     const prevFlags = this.flags;
     this.flags = s.flags | 0;
     this.anim = s.anim | 0;
