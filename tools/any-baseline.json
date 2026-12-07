@@ -128,7 +128,6 @@
  "server/match/bot.js": 3,
  "server/match/botEmotes.js": 1,
  "server/match/builtinMeta.js": 9,
- "server/match/choices.js": 12,
  "server/match/effectsMeta.js": 27,
  "server/match/fields.js": 21,
  "server/match/finalAssault.js": 2,

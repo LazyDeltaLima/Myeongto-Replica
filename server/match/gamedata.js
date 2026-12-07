@@ -13,7 +13,7 @@
 //
 // A custom 规则 match (shared/ruleset.js) hands its settings to the constructor: the round plan (customRoundPlan — every
 // round-keyed table is read at the round's source round, srcRound), the bond ban counts, the leader and stage bans, the
-// co-op prep, the 目标生命值 rules, the layer cap, the enemies' round effects and the leader percents (enemyScale,
+// co-op prep, the 目标生命值 rules, the layer cap, the 机变 rounds (customSp, spRounds), the enemies' round effects and the leader percents (enemyScale,
 // leaderScale, bossHpMul) and the shop pool sizes (poolCopies, itemPoolCopies) come out of the accessors below; without settings every accessor is the official
 // one (and returns the same object shapes, so a classic battle spec is unchanged).
 //
@@ -27,7 +27,7 @@
 import { getConfig, getMode } from '../data.js';
 import { isShopItem } from '../sim/simdata.js';
 import { standInRecord } from '../../shared/standIn.js';
-import { customRoundPlan, customEnemyRows, customPrepSeconds, keepUnbanned, customPoolCount, customBanLimits, lpSharedBandOff } from '../../shared/ruleset.js';
+import { customRoundPlan, customPlanMode, customEnemyRows, customSpRound, customPrepSeconds, keepUnbanned, customPoolCount, customBanLimits, lpSharedBandOff } from '../../shared/ruleset.js';
 import { BOND_LAYER_CAP, LARGE_SEATS, MAX_SEATS } from '../../shared/constants.js';
 
 /**
@@ -238,14 +238,24 @@ export class GameData {
      * The enemies' multipliers per round of a custom match whose rounds or round effects differ from the official ones
      * (shared/ruleset.js customEnemyRows: { rounds, hidden }), null otherwise (the official table: baseEnemyScale).
      */
-    this.enemyRows = this.plan || e?.base != null || Object.keys(e?.rounds || {}).length
-      ? customEnemyRows(this.mode, this.config.modes, this.raw.effects, e, this.plan ?? customRoundPlan(this._planMode(), null))
+    const full = this.custom ? this.plan ?? customRoundPlan(this._planMode(), null) : null;
+    this.enemyRows = full && (this.plan || e?.base != null || Object.keys(e?.rounds || {}).length)
+      ? customEnemyRows(this.mode, this.config.modes, this.raw.effects, e, full)
       : null;
+    /**
+     * The 机变 rounds of a custom match (shared/ruleset.js customSpRound — the base order's, then the rounds set by hand):
+     * round → { kind, families, cards } read by spRounds and choices.js generateDraft; null in an official match.
+     * @type {Map<number, NonNullable<ReturnType<typeof customSpRound>>> | null}
+     */
+    this.customSp = full ? new Map(full.rounds.flatMap((_, i) => {
+      const sp = customSpRound(this.choices.schedule, this.config.modes, this.modeId, e, full, i + 1);
+      return sp ? [/** @type {[number, NonNullable<typeof sp>]} */ ([i + 1, sp])] : [];
+    })) : null;
   }
 
-  /** The mode as customRoundPlan reads it (its own round numbers). */
+  /** The mode as customRoundPlan reads it (its own round numbers; the 机变 rounds of the enemies' base order: customPlanMode). */
   _planMode() {
-    return { ...this.mode, lastRound: this._lastRound0, hiddenRound: this._hiddenRound0, spRounds: this._spRounds0 };
+    return customPlanMode({ ...this.mode, lastRound: this._lastRound0, hiddenRound: this._hiddenRound0 }, this.config.modes, this.custom?.enemies?.base);
   }
 
   /**
@@ -620,8 +630,9 @@ export class GameData {
     return /** @type {string | undefined} */ (ids[0]) ?? null;
   }
 
+  /** The 机变 rounds: a custom match's (customSp, ascending), else the mode's. */
   spRounds() {
-    if (this.plan) return this.plan.rounds.flatMap((x, i) => (x.kind === 'sp' ? [i + 1] : []));
+    if (this.customSp) return [...this.customSp.keys()];
     return this._spRounds0;
   }
 

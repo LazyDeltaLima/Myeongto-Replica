@@ -521,6 +521,9 @@ export function customPoolCount(n, pct) {
  * kept round has (config enemyScale kHp / kAtk; the 机变 rounds, round 1 and the final assault stay); more rounds keep
  * 1..last−1 and add rounds that cycle the three late waves before the final assault (last−3..last−1), each adding the
  * effect of the round it repeats (maintainer decision 2026-12-04), the final assault and the hidden core their own on top.
+ * A custom match passes customPlanMode (the base order's 机变 rounds). A round set to a 机变 by hand
+ * (enemies.rounds[r].sp, customSpRound) is a place of the plan, not a source round: fewer rounds drop source rounds and
+ * never a place before the final assault, so that 机变 round stays too (maintainer decision 2026-12-07 4).
  * @param {{ lastRound?: number, hiddenRound?: number | null, spRounds?: number[], enemyScale?: Record<string, { kHp?: number, kAtk?: number }> }} mode
  * @param {number | null} [n] the custom count (null = the mode's)
  * @returns {{ rounds: PlanRound[], hidden: { src: number, fx: number[] } | null }}
@@ -636,7 +639,7 @@ export function enemySupplyBuff(effects) {
   return (b) => (list == null ? b.bb?.atk == null : excludeList(b) === list);
 }
 
-/** A mode record as the round effects read it (config.json modes[id]). @typedef {{ type?: string, difficulty?: string, enemyScale?: Record<string, Record<string, number>>, enemyEffects?: Record<string, unknown> }} EffectMode */
+/** A mode record as the round effects read it (config.json modes[id]). @typedef {{ type?: string, difficulty?: string, spRounds?: unknown, enemyScale?: Record<string, Record<string, number>>, enemyEffects?: Record<string, unknown> }} EffectMode */
 
 /**
  * The mode whose official order the enemies' base (enemies.base) names: the room's own mode for null or its own
@@ -648,9 +651,29 @@ export function enemySupplyBuff(effects) {
 export function customBaseMode(mode, modes, base) {
   if (base === 'none') return null;
   const own = mode || {};
-  if (typeof base !== 'string' || !CUSTOM_ENEMY_BASES.includes(base) || own.difficulty === base) return own;
-  const hit = isObj(modes) ? Object.values(modes).find((m) => isObj(m) && m.type === own.type && m.difficulty === base) : null;
-  return /** @type {EffectMode | undefined} */ (hit) ?? own;
+  return /** @type {EffectMode | undefined} */ (baseModeEntry(own, modes, base)?.[1]) ?? own;
+}
+
+/**
+ * The id of the mode customBaseMode names: `modeId` itself for null or the room's difficulty (or when the season has
+ * none of that difficulty), null for 'none'.
+ * @param {string} modeId @param {unknown} modes config.json modes @param {unknown} base @returns {string | null}
+ */
+export function customBaseModeId(modeId, modes, base) {
+  if (base === 'none') return null;
+  const own = isObj(modes) && isObj(modes[modeId]) ? /** @type {EffectMode} */ (modes[modeId]) : {};
+  return baseModeEntry(own, modes, base)?.[0] ?? modeId;
+}
+
+/**
+ * The [id, record] of the first mode of `own`'s type with the difficulty `base` in config.json order, null when `base`
+ * is no difficulty, is `own`'s own, or the season has none.
+ * @param {EffectMode} own @param {unknown} modes @param {unknown} base @returns {[string, EffectMode] | null}
+ */
+function baseModeEntry(own, modes, base) {
+  if (typeof base !== 'string' || !CUSTOM_ENEMY_BASES.includes(base) || base === 'none' || own.difficulty === base || !isObj(modes)) return null;
+  const hit = Object.entries(modes).find(([, m]) => isObj(m) && m.type === own.type && m.difficulty === base);
+  return hit ? /** @type {[string, EffectMode]} */ (hit) : null;
 }
 
 /**
@@ -692,6 +715,141 @@ export function customEnemyRows(mode, modes, effects, enemies, plan) {
 }
 
 /** A round's enemy multipliers (customEnemyRows; supplyHp 1 / aspdAdd 0 = none). @typedef {{ atk: number, hp: number, speed: number, supplyHp: number, aspdAdd: number }} EnemyRow */
+
+/**
+ * The mode a custom match builds its round plan from (customRoundPlan): the room's mode with the 机变 rounds of the
+ * order the enemies' base names (customBaseMode's config.json spRounds; 'none': none) — the base order sets the 机变
+ * rounds with the round effects (maintainer decision 2026-12-07), and the plan keeps them when it drops rounds.
+ * @template {EffectMode} M @param {M} mode @param {unknown} modes config.json modes @param {unknown} base enemies.base
+ * @returns {M & { spRounds: number[] }}
+ */
+export function customPlanMode(mode, modes, base) {
+  const b = customBaseMode(mode, modes, base);
+  const sp = b && Array.isArray(b.spRounds) ? b.spRounds.filter((n) => typeof n === 'number' && Number.isInteger(n)) : [];
+  return { ...mode, spRounds: /** @type {number[]} */ (sp) };
+}
+
+// ---- the custom 机变 rounds ----------------------------------------------------------------------------------------
+
+/** The 随机 weights of the four families (enemies.rounds[r].w). @typedef {{ bounty: number, supply: number, shop: number, tactic: number }} SpWeights */
+/** A choices.json schedule entry as the custom 机变 reads it. @typedef {{ families?: unknown, [key: string]: unknown }} SpEntry */
+
+/**
+ * The 随机 weights of a round that has no official mix (maintainer decision 2026-12-07 3: a difficulty with no 随机
+ * round — 盟约 solo 标准 / 险境, 规程 solo grades 5–8 — draws the four families alike).
+ */
+export const CUSTOM_SP_EVEN = Object.freeze({ bounty: 25, supply: 25, shop: 25, tactic: 25 });
+
+/** A schedule entry's families as the data lists them, [family, weight]. @param {unknown} e @returns {Array<[string, unknown]>} */
+const schedFamilies = (e) => (isObj(e) && Array.isArray(e.families)
+  ? e.families.filter((f) => isObj(f) && typeof f.family === 'string').map((f) => /** @type {[string, unknown]} */ ([f.family, f.weight])) : []);
+/** The families of a schedule entry that can come (a CUSTOM_SP_FAMILIES family above 0). @param {unknown} e */
+const liveFamilies = (e) => schedFamilies(e).filter(([f, w]) => CUSTOM_SP_FAMILIES.includes(f) && Number(w) > 0);
+/** A mode's schedule rounds (choices.json schedule[id].rounds). @param {unknown} schedule @param {string | null} id @returns {Record<string, SpEntry>} */
+const schedRounds = (schedule, id) => {
+  const m = isObj(schedule) && id != null ? schedule[id] : null;
+  return isObj(m) && isObj(m.rounds) ? /** @type {Record<string, SpEntry>} */ (m.rounds) : {};
+};
+/**
+ * The round of `rounds` nearest to `src` whose entry passes `ok` (the earlier one of two as near), or null.
+ * @param {Record<string, SpEntry>} rounds @param {number} src @param {(e: SpEntry) => boolean} ok
+ * @returns {{ round: number, dist: number, entry: SpEntry } | null}
+ */
+function nearestRound(rounds, src, ok) {
+  /** @type {{ round: number, dist: number, entry: SpEntry } | null} */
+  let best = null;
+  for (const [k, e] of Object.entries(rounds)) {
+    const round = Number(k);
+    if (!Number.isInteger(round) || !ok(e)) continue;
+    const dist = Math.abs(round - src);
+    if (!best || dist < best.dist || (dist === best.dist && round < best.round)) best = { round, dist, entry: e };
+  }
+  return best;
+}
+
+/**
+ * The default of plan round `r`'s 机变 as the base order gives it (maintainer decision 2026-12-07 2·3) — what
+ * withCustomRound takes as `dflt` for `sp` and `w`, and what the dialog shows as the official value:
+ *   sp    '' (no 机变), 'random' (an official round that mixes families) or the one family of an official 机变 round
+ *         of the base mode (customBaseModeId; 'none' has none; the final assault and the added rounds never);
+ *   w     the 随机 weights: the round's own official ones when it mixes, else those of the nearest round that mixes in
+ *         the base mode's schedule (the room's mode under 'none'; co-op and solo apart, as the schedule's mode ids are),
+ *         else CUSTOM_SP_EVEN;
+ *   from  the official round `w` comes from (null: CUSTOM_SP_EVEN).
+ * Null for a round that cannot be a 机变 round (the final assault, the 隐秘核心, a round past the plan).
+ * @param {unknown} schedule choices.json schedule @param {unknown} modes config.json modes @param {string} modeId the room's mode
+ * @param {unknown} base enemies.base @param {ReturnType<typeof customRoundPlan>} plan @param {number} r
+ * @returns {{ sp: string, w: SpWeights, from: number | null } | null}
+ */
+export function customSpDefault(schedule, modes, modeId, base, plan, r) {
+  const pr = plan?.rounds?.[r - 1];
+  if (!pr || pr.kind === 'boss') return null;
+  const bId = customBaseModeId(modeId, modes, base);
+  const bm = bId && isObj(modes) && isObj(modes[bId]) ? modes[bId] : null;
+  const isSp = !!bm && pr.kind !== 'ext' && Array.isArray(bm.spRounds) && bm.spRounds.includes(pr.src);
+  const entry = isSp ? schedRounds(schedule, bId)[pr.src] : null;
+  const fams = liveFamilies(entry);
+  // an official 机变 round the schedule lacks drafts 道具补给 (server/match/choices.js scheduleFor)
+  const sp = !isSp ? '' : fams.length >= 2 ? 'random' : fams[0]?.[0] ?? 'supply';
+  const mix = fams.length >= 2 && entry ? { round: pr.src, entry } : nearestRound(schedRounds(schedule, bId ?? modeId), pr.src, (e) => liveFamilies(e).length >= 2);
+  /** @type {SpWeights} */
+  const w = { ...CUSTOM_SP_EVEN };
+  if (mix) for (const f of CUSTOM_SP_FAMILIES) w[/** @type {keyof SpWeights} */ (f)] = liveFamilies(mix.entry).filter(([x]) => x === f).reduce((a, [, n]) => a + Number(n), 0);
+  return { sp, w, from: mix ? mix.round : null };
+}
+
+/**
+ * The 机变 of plan round `r` of a custom match (maintainer decision 2026-12-07 2·3·6), null when it has none: the round's
+ * `sp` set by hand (enemies.rounds[r]) or else its default (customSpDefault) — '' none, a family, or 'random' with the
+ * weights set by hand (`w`) or the default ones (an untouched official mix keeps the data's own list, so it draws as the
+ * official round does). `families` is what the draft picks from by weight; `cards[family]` the official round whose
+ * cards it builds (the schedule entry's `cards`, `supplyTiers`, `bountyDraft`, `events` and the 机密商店 / 战术决策
+ * rounds of server/match/choices.js): the nearest round of the base mode's schedule (the room's under 'none') where the
+ * family comes officially, else the nearest one in another mode of the room's type (a family the difficulty never
+ * drafts: another difficulty's), else null (the generic 道具补给 of scheduleFor). Solo rooms read solo modes: 3 cards.
+ * @param {unknown} schedule choices.json schedule @param {unknown} modes config.json modes @param {string} modeId
+ * @param {{ base?: unknown, rounds?: unknown } | null | undefined} enemies @param {ReturnType<typeof customRoundPlan>} plan
+ * @param {number} r
+ * @returns {{ kind: string, families: Array<[string, unknown]>, cards: Record<string, { mode: string, round: number } | null> } | null}
+ */
+export function customSpRound(schedule, modes, modeId, enemies, plan, r) {
+  const d = customSpDefault(schedule, modes, modeId, enemies?.base, plan, r);
+  if (!d) return null;
+  const set = isObj(enemies?.rounds) ? /** @type {Record<string, unknown>} */ (enemies.rounds)[String(r)] : null;
+  const o = isObj(set) ? set : {};
+  const kind = typeof o.sp === 'string' && CUSTOM_SP_KINDS.includes(o.sp) ? o.sp : d.sp;
+  if (!kind) return null;
+  const pr = plan.rounds[r - 1];
+  const bId = customBaseModeId(modeId, modes, enemies?.base);
+  const own = bId ?? modeId;
+  /** @type {Array<[string, unknown]>} */
+  let families;
+  if (kind !== 'random') families = [[kind, 1]];
+  else {
+    const w = spWeights(o.w);
+    families = !w && d.sp === 'random' ? schedFamilies(schedRounds(schedule, bId)[pr.src])
+      : CUSTOM_SP_FAMILIES.map((f) => /** @type {[string, unknown]} */ ([f, (w ?? d.w)[/** @type {keyof SpWeights} */ (f)]])).filter(([, n]) => Number(n) > 0);
+  }
+  const type = isObj(modes) && isObj(modes[modeId]) ? modes[modeId].type : undefined;
+  const others = isObj(modes) ? Object.keys(modes).filter((id) => id !== own && isObj(modes[id]) && modes[id].type === type) : [];
+  /** @type {Record<string, { mode: string, round: number } | null>} */
+  const cards = {};
+  for (const [f] of families) {
+    if (Object.hasOwn(cards, f)) continue;
+    const has = (/** @type {SpEntry} */ e) => liveFamilies(e).some(([x]) => x === f);
+    const mine = nearestRound(schedRounds(schedule, own), pr.src, has);
+    /** @type {{ mode: string, round: number, dist: number } | null} */
+    let hit = mine ? { mode: own, round: mine.round, dist: mine.dist } : null;
+    if (!hit) {
+      for (const id of others) {
+        const h = nearestRound(schedRounds(schedule, id), pr.src, has);
+        if (h && (!hit || h.dist < hit.dist)) hit = { mode: id, round: h.round, dist: h.dist };
+      }
+    }
+    cards[f] = hit ? { mode: hit.mode, round: hit.round } : null;
+  }
+  return { kind, families, cards };
+}
 
 /** The multiplier of each prep length setting (`fixed` takes flow.prepSec instead). */
 /** @type {Readonly<Record<string, number>>} */

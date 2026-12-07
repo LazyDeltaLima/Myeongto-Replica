@@ -1,8 +1,9 @@
 // server/match/choices.js — 机变 (SP draft) card generation and application (DESIGN §6.1, research 01 A4,
 // data/choices.json).
 //
-// Generation (generateDraft): the family is a weighted pick from choices.schedule[modeId].rounds[r].families; the card
-// count is `cards` (co-op 6, solo 3):
+// Generation (generateDraft): the family is a weighted pick from choices.schedule[modeId].rounds[r].families — a custom
+// match's from its 机变 of the round (GameData.customSp: the kind set by hand, the 随机 weights, and the official round
+// each family's cards are built as; shared/ruleset.js customSpRound) —; the card count is `cards` (co-op 6, solo 3):
 //   bounty  悬赏决策  six distinct cards.bounty entries (solo: 3 of them) built like the official draft of the round
 //                     (`bountyDraftCards`; player feedback after 0.1.0, report #2 — late bounty enemies in the early
 //                     drafts; 66 official screenshots of 22 matches, tools/build-data.mjs BOUNTY_INITIAL_SETS): schedule
@@ -67,7 +68,10 @@ import { weightedPick } from './waves.js';
 /** @import { Rng } from './pool.js' */
 /** @import { Match } from './Match.js' */
 /** @import { PlayerState } from './PlayerState.js' */
-/** A choices.json card entry (cards.bounty / cards.tactic) or a draft card made from one, read field by field. @typedef {Record<string, any>} ChoiceCard */
+/** A choices.json card entry (cards.bounty / cards.tactic) or a draft card made from one, read field by field. @typedef {Record<string, unknown>} ChoiceCard */
+
+/** An integer `v`, else `d`. @param {unknown} v @param {number} d */
+const intOr = (v, d) => (typeof v === 'number' && Number.isInteger(v) ? v : d);
 
 /** @type {Record<string, string>} */
 export const FAMILY_NAMES = { bounty: '悬赏决策', supply: '道具补给', shop: '机密商店', tactic: '战术决策' }; // i18n-ignore: = choices.json families (the client shows the localized record)
@@ -105,13 +109,27 @@ export function bountyText(text, c) {
     .replace(/(?:之后的|后续的?)每场作战/g, `接下来${battles}`);
 }
 
-/** @param {GameData} gd @param {number} round @returns {Record<string, any>} */
+/** @param {GameData} gd @param {number} round @returns {Record<string, unknown>} */
 function scheduleFor(gd, round) {
   const sch = gd.choices.schedule && gd.choices.schedule[gd.modeId];
   const r = sch && sch.rounds && sch.rounds[String(round)];
   if (r && typeof r === 'object') return r;
   // fallback: a supply draft
   return { families: [{ family: 'supply', weight: 1 }], cards: gd.isSolo ? 3 : 6, supplyTiers: [1, Math.min(6, 1 + Math.floor(round / 3))] };
+}
+
+/**
+ * The schedule entry and the round a draft of `family` is built as: in a custom match the official round its 机变
+ * names for the family (shared/ruleset.js customSpRound `cards`: the nearest round where the family comes officially —
+ * maintainer decision 2026-12-07 2), else the round's own.
+ * @param {GameData} gd @param {{ cards: Record<string, { mode: string, round: number } | null> } | null} csp
+ * @param {string} family @param {Record<string, unknown>} sch @param {number} round
+ * @returns {{ sch: Record<string, unknown>, round: number }}
+ */
+function draftRound(gd, csp, family, sch, round) {
+  const c = csp ? csp.cards[family] : null;
+  const e = c ? gd.choices.schedule?.[c.mode]?.rounds?.[String(c.round)] : null;
+  return c && e && typeof e === 'object' ? { sch: e, round: c.round } : { sch, round };
 }
 
 /**
@@ -150,25 +168,34 @@ function itemCard(gd, id) {
  * @param {GameData} gd @param {Rng} rng @param {number} matchRound
  * @param {{ stageId?: string | null, bondAvailable?: ((bondId: string) => boolean) | null,
  *   itemAvailable?: ((id: string) => boolean) | null }} [opts]
- * @returns {{ family: string, name: string, desc: string, eventId: string|null, cards: Array<Record<string, any>> } | null}
+ * @returns {{ family: string, name: string, desc: string, eventId: string|null, cards: Array<Record<string, unknown>> } | null}
  */
 export function generateDraft(gd, rng, matchRound, { stageId = null, bondAvailable = null, itemAvailable = null } = {}) {
   // a custom round plan's 机变 round drafts as its source round (GameData.srcRound)
   const round = gd.srcRound ? gd.srcRound(matchRound) : matchRound;
   const sch = scheduleFor(gd, round);
+  // a custom match's 机变 round (GameData.customSp: the families and the round each family's cards are built as)
+  const csp = gd.customSp ? gd.customSp.get(matchRound) ?? null : null;
   /** @type {Array<[string, unknown]>} */
-  const fams = Array.isArray(sch.families) && sch.families.length ? sch.families.map((/** @type {Record<string, any>} */ f) => [f.family, f.weight]) : [['supply', 1]];
+  const fams = csp && csp.families.length ? csp.families
+    : Array.isArray(sch.families) && sch.families.length ? sch.families.map((/** @type {Record<string, unknown>} */ f) => [String(f.family), f.weight]) : [['supply', 1]];
   let family = weightedPick(rng, fams) || 'supply';
+  let at = draftRound(gd, csp, family, sch, round);
   // co-op: 6 cards, 12 in an 8-player match (GameData.spDraftCards)
-  const n = Number.isInteger(sch.cards) && sch.cards > 0 ? (/** @type {Partial<GameData>} */ (gd).spDraftCards && !gd.isSolo ? gd.spDraftCards(sch.cards) : Math.min(sch.cards, 6)) : formatCount(gd);
-  const opts = { stageId, bondAvailable, round, itemAvailable };
-  let cards = buildCards(gd, rng, family, n, sch, opts);
-  if (!cards.length && family !== 'supply') { family = 'supply'; cards = buildCards(gd, rng, family, n, sch, opts); }
+  const count = (/** @type {Record<string, unknown>} */ s) => { const c = intOr(s.cards, 0); return c > 0 ? (/** @type {Partial<GameData>} */ (gd).spDraftCards && !gd.isSolo ? gd.spDraftCards(c) : Math.min(c, 6)) : formatCount(gd); };
+  const opts = { stageId, bondAvailable, itemAvailable };
+  let cards = buildCards(gd, rng, family, count(at.sch), at.sch, { ...opts, round: at.round });
+  if (!cards.length && family !== 'supply') {
+    family = 'supply';
+    at = draftRound(gd, csp, family, sch, round);
+    cards = buildCards(gd, rng, family, count(at.sch), at.sch, { ...opts, round: at.round });
+  }
   if (!cards.length) return null;
   cards.forEach((c, i) => { c.idx = i; c.family = family; });
   const famInfo = gd.choices.families && gd.choices.families[family];
-  const events = sch.events && Array.isArray(sch.events[family]) ? sch.events[family] : [];
-  const eventId = events.length ? events[Math.floor(rng() * events.length)] : null;
+  const evs = at.sch.events && typeof at.sch.events === 'object' ? /** @type {Record<string, unknown>} */ (at.sch.events)[family] : null;
+  const events = Array.isArray(evs) ? evs : [];
+  const eventId = events.length ? /** @type {string} */ (events[Math.floor(rng() * events.length)]) : null;
   return { family, name: famInfo && famInfo.name ? famInfo.name : FAMILY_NAMES[family] || family, desc: famInfo && famInfo.desc ? famInfo.desc : '', eventId, cards };
 }
 
@@ -176,7 +203,7 @@ export function generateDraft(gd, rng, matchRound, { stageId = null, bondAvailab
 export function reinforcementBond(gd, effectId) {
   const eff = gd.effect(effectId);
   const buffs = eff && Array.isArray(eff.buffs) ? eff.buffs : [];
-  const b = buffs.find((/** @type {Record<string, any> | null} */ x) => x && x.key === 'single_special_choice_gain_bond_chess');
+  const b = buffs.find((/** @type {Record<string, unknown> | null} */ x) => x && x.key === 'single_special_choice_gain_bond_chess');
   return b && b.bbStr && typeof b.bbStr.bond === 'string' ? b.bbStr.bond : null;
 }
 
@@ -218,7 +245,7 @@ export function draftBounty(c, kind = null) {
 export function bountyCard(gd, c) {
   const eff = typeof gd.effect === 'function' ? gd.effect(c.effectId) : null;
   return {
-    kind: 'bounty', id: c.effectId, name: c.name, desc: bountyText(c.desc || '', c), descRaw: bountyText((eff && eff.descRaw) || null, c), tier: c.tier, coin: c.coin,
+    kind: 'bounty', id: c.effectId, name: c.name, desc: bountyText(typeof c.desc === 'string' ? c.desc : '', c), descRaw: bountyText((eff && eff.descRaw) || null, c), tier: c.tier, coin: c.coin,
     payout: c.payout, rounds: bountyBattles(c), enemyKey: c.enemyKey, count: c.count,
   };
 }
@@ -256,12 +283,12 @@ function drawWeighted(rng, list, weights, k) {
 /**
  * The cards of an unseen R3 set (`spec.rule`, [ASSUMED]): one card per tier of `tiers` from the two-battle cards of
  * `series`, at most `perSeries` of one series; a tier the `prefer` cards have is filled first, by one of them.
- * @param {Rng} rng @param {Record<string, any>} rule @param {ChoiceCard[]} all
+ * @param {Rng} rng @param {Record<string, unknown>} rule @param {ChoiceCard[]} all
  */
 function initialRuleSet(rng, rule, all) {
   /** @type {ChoiceCard[]} */
   const out = [];
-  const perSeries = Number.isInteger(rule.perSeries) ? rule.perSeries : 1;
+  const perSeries = intOr(rule.perSeries, 1);
   const ofSeries = (/** @type {unknown} */ s) => out.filter((c) => c.series === s).length;
   const prefer = new Set(Array.isArray(rule.prefer) ? rule.prefer : []);
   const series = new Set(Array.isArray(rule.series) ? rule.series : []);
@@ -281,14 +308,14 @@ function initialRuleSet(rng, rule, all) {
  * Fill an R11 list up to `rule.size` (an unseen event: from nothing; a seen group: its `open` cards) [ASSUMED]: a list
  * without a 特异III giant gets one, the rest are tier I / II cards, at most one per `onePerSeries` series and
  * `maxSeries16` of series 16.
- * @param {Rng} rng @param {Record<string, any>} rule @param {ChoiceCard[]} list @param {Map<string, ChoiceCard>} byId
+ * @param {Rng} rng @param {Record<string, unknown>} rule @param {ChoiceCard[]} list @param {Map<string, ChoiceCard>} byId
  */
 function hunterFill(rng, rule, list, byId) {
   const out = list.slice();
-  const size = Number.isInteger(rule.size) ? rule.size : 7;
+  const size = intOr(rule.size, 7);
   const giants = /** @type {ChoiceCard[]} */ ((Array.isArray(rule.giants) ? rule.giants : []).map((/** @type {string} */ id) => byId.get(id)).filter(Boolean));
   const onePer = new Set(Array.isArray(rule.onePerSeries) ? rule.onePerSeries : []);
-  const max16 = Number.isInteger(rule.maxSeries16) ? rule.maxSeries16 : 2;
+  const max16 = intOr(rule.maxSeries16, 2);
   if (out.length < size && !out.some((c) => giants.includes(c))) { const g = rng.pick(giants.filter((c) => !out.includes(c))); if (g) out.push(g); }
   const fits = (/** @type {ChoiceCard} */ c) => !out.includes(c) && (onePer.has(c.series) ? !out.some((x) => x.series === c.series) : c.series !== 16 || out.filter((x) => x.series === 16 && !giants.includes(x)).length < max16);
   for (const c of rng.shuffle(/** @type {ChoiceCard[]} */ ((Array.isArray(rule.cards) ? rule.cards : []).map((/** @type {string} */ id) => byId.get(id)).filter(Boolean)))) {
@@ -305,20 +332,20 @@ function hunterFill(rng, rule, list, byId) {
  *               10th set; R11 has `slots` = its 7 seen lists, so none is built);
  *   pick 'seen': a group by the number of official matches it came in.
  * The draft is `count` different cards of the list drawn by the group's `weights` (a rule-built card weighs 1).
- * @param {Rng} rng @param {string} kind @param {Record<string, any>} spec @param {Map<string, ChoiceCard>} byId
+ * @param {Rng} rng @param {string} kind @param {Record<string, unknown>} spec @param {Map<string, ChoiceCard>} byId
  */
 function structuredBounty(rng, kind, spec, byId) {
-  const count = Number.isInteger(spec.count) ? spec.count : 6;
+  const count = intOr(spec.count, 6);
   const groups = Array.isArray(spec.groups) ? spec.groups : [];
   let group = null;
   if (spec.pick === 'seen') {
-    group = weightedPick(rng, groups.map((/** @type {Record<string, any>} */ g) => [g, (Array.isArray(g.seen) ? g.seen.filter((x) => Number.isInteger(x)).length : 0) || 1]));
+    group = weightedPick(rng, groups.map((/** @type {Record<string, unknown>} */ g) => [g, (Array.isArray(g.seen) ? g.seen.filter((x) => Number.isInteger(x)).length : 0) || 1]));
   } else {
-    const slots = Math.max(groups.length, Number.isInteger(spec.slots) ? spec.slots : 0);
+    const slots = Math.max(groups.length, intOr(spec.slots, 0));
     const slot = slots > 0 ? rng.int(slots) : 0;
     group = slot < groups.length ? groups[slot] : null;
   }
-  const rule = spec.rule || {};
+  const rule = /** @type {Record<string, unknown>} */ (spec.rule && typeof spec.rule === 'object' ? spec.rule : {});
   /** @type {ChoiceCard[]} */
   let list;
   /** @type {unknown[] | undefined} */
@@ -343,7 +370,7 @@ function structuredBounty(rng, kind, spec, byId) {
  * Build `n` 悬赏决策 cards for `round` (module header): the official structure of the round's kind, topped up with other
  * eligible cards of that kind when it falls short (test fixtures with a restricted card list), shuffled into place —
  * the official card positions vary — and cut to `n` (solo 3 [ASSUMED]).
- * @param {GameData} gd @param {Rng} rng @param {number} n @param {Record<string, any>} sch the round's schedule @param {number} round
+ * @param {GameData} gd @param {Rng} rng @param {number} n @param {Record<string, unknown>} sch the round's schedule @param {number} round
  * @returns {ChoiceCard[]}
  */
 function bountyDraftCards(gd, rng, n, sch, round) {
@@ -424,14 +451,14 @@ export function tacticDraftCards(gd, rng, n, { stageId = null, bondAvailable = n
   const w = official && spec.weights && typeof spec.weights === 'object' ? spec.weights : {};
   const ofKinds = kinds ? pool.filter((/** @type {ChoiceCard} */ c) => kinds.includes(c.kind)) : pool;
   /** @type {Array<[ChoiceCard, unknown]>} */
-  const pairs = (ofKinds.length ? ofKinds : pool).map((/** @type {ChoiceCard} */ c) => [c, Object.hasOwn(w, c.effectId) ? w[c.effectId] : 1]);
+  const pairs = (ofKinds.length ? ofKinds : pool).map((/** @type {ChoiceCard} */ c) => [c, Object.hasOwn(w, String(c.effectId)) ? w[String(c.effectId)] : 1]);
   const out = [];
   for (let i = 0; i < n && pairs.length; i++) out.push(tacticCard(/** @type {ChoiceCard} */ (weightedPick(rng, pairs)))); // pairs is not empty
   return out;
 }
 
 /**
- * @param {GameData} gd @param {Rng} rng @param {string} family @param {number} n @param {Record<string, any>} sch the round's schedule
+ * @param {GameData} gd @param {Rng} rng @param {string} family @param {number} n @param {Record<string, unknown>} sch the round's schedule
  * @param {{ stageId?: string | null, bondAvailable?: ((bondId: string) => boolean) | null, round?: number,
  *   itemAvailable?: ((id: string) => boolean) | null }} [opts]
  * @returns {ChoiceCard[]}
@@ -496,7 +523,7 @@ function applyDefault(m, ps, card) {
     return;
   }
   if (card.kind === 'item') {
-    ps.acquireItem(card.id, { source: 'choice' });
+    ps.acquireItem(String(card.id), { source: 'choice' });
     return;
   }
   if (card.kind !== 'tactic') return;
@@ -569,14 +596,14 @@ function applyDefault(m, ps, card) {
 }
 
 /**
- * @param {PlayerState} ps @param {ChoiceCard} card @param {Record<string, any> | null} eff the card's effect record
+ * @param {PlayerState} ps @param {ChoiceCard} card @param {Record<string, unknown> | null} eff the card's effect record
  * @param {string} key @param {{ counter?: number | null, battle?: boolean }} [opts]
  */
 function addRef(ps, card, eff, key, { counter = null, battle = true } = {}) {
   const id = `${card.id}#${ps.m.nextUid()}`;
   ps.effects.push({
     id, key, name: card.name, desc: card.desc, iconKind: card.team ? 'team' : 'choice', iconId: eff && eff.decoIconId ? eff.decoIconId : card.id,
-    counter, battle, params: eff && eff.params ? { ...eff.params } : {}, data: { effectId: card.id, tacticKind: card.tacticKind ?? null },
+    counter, battle, params: eff && eff.params && typeof eff.params === 'object' ? { ...eff.params } : {}, data: { effectId: card.id, tacticKind: card.tacticKind ?? null },
   });
   ps.dirty();
 }
