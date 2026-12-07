@@ -54,12 +54,14 @@ export function fliesFromPoint(s) {
 /**
  * The clip and clip time a flying shot of an attack record leaves at (ai.js attackTiming in clip seconds): a 要塞's ranged
  * swing (`ranged`) fires it; the strike is the OnAttack frame (`hit`, the end of the clip without one), or `_preDelay` when the
- * ability does not wait for the event (`wait` 0). null without a clip.
+ * ability does not wait for the event (`wait` 0). A record with a key-table `speed` (build-data opAttackAnim: `dur` the clip
+ * ÷ it, `hit` the frame ÷ its square) is turned back into clip seconds. null without a clip.
  */
 export function shotClipAt(anim) {
   const a = anim?.ranged ?? anim;
   if (!a || typeof a.clip !== 'string' || !(a.dur > 0)) return null;
-  const t = a.wait === 0 ? Math.min(a.pre > 0 ? a.pre : 0, a.dur) : Number.isFinite(a.hit) ? a.hit : a.dur;
+  const s = a.speed > 0 ? a.speed : 1, len = a.dur * s;
+  const t = a.wait === 0 ? Math.min(a.pre > 0 ? a.pre * s * s : 0, len) : Number.isFinite(a.hit) ? a.hit * s * s : len;
   return { clip: a.clip, t: Math.round(t * 1000) / 1000 };
 }
 

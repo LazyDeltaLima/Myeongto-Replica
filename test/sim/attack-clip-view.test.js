@@ -64,7 +64,7 @@ test('a skill\'s attack is timed from the clip the view plays', () => {
       const clip = v._loopOf(role);
       seen.set(`${c} S${i + 1}`, clip);
       const hit = e.hits?.[clip]?.[0] ?? null;
-      if (e.animations[clip] !== a.dur || hit !== (a.hit ?? null)) found.push(`${c} S${i + 1}: sim ${a.clip} ${a.dur}/${a.hit}, view ${clip} ${e.animations[clip]}/${hit}`);
+      if (!sameClock(e, clip, hit, a)) found.push(`${c} S${i + 1}: sim ${a.clip} ${a.dur}/${a.hit}, view ${clip} ${e.animations[clip]}/${hit}`);
     });
   }
   assert.ok(seen.size > 40, `only ${seen.size} skills read`);
@@ -76,13 +76,24 @@ test('a skill\'s attack is timed from the clip the view plays', () => {
   assert.equal(seen.get('char_416_zumama S3'), 'Skill_2_Loop', '森蚺 S3: mode S3, not the cast Hensin');
 });
 
+/**
+ * Whether the sim's attack record `rec` times clip `clip` of model entry `e` (OnAttack `hit`): its `dur` / `hit` are the clip's,
+ * or with a key-table `speed` the clip ÷ it and the frame ÷ its square (build-data opAttackAnim; 수르트 S3, 스즈란 S2).
+ */
+function sameClock(e, clip, hit, rec) {
+  const s = rec.speed > 0 ? rec.speed : 1;
+  if (s === 1) return e.animations[clip] === rec.dur && hit === (rec.hit ?? null);
+  const close = (x, y) => (x == null || y == null ? x === y : Math.abs(x - y) < 1e-6);
+  return close(e.animations[clip], rec.dur * s) && close(hit, rec.hit == null ? null : rec.hit * s * s);
+}
+
 /** The clip the view plays for an attack of `a` (model entry `e`), and what the sim's record `rec` says of it; a mismatch's line, or null. */
 const compare = (label, e, a, rec) => {
   const role = a._attackClip();
   if (!role) return a._stance() ? null : `${label} attacks with no clip`;
   const clip = a._loopOf(role);
   const hit = e.hits?.[clip]?.[0] ?? null;
-  return e.animations[clip] !== rec.dur || hit !== (rec.hit ?? null) ? `${label}: sim ${rec.clip} ${rec.dur}/${rec.hit}, view ${clip} ${e.animations[clip]}/${hit}` : null;
+  return !sameClock(e, clip, hit, rec) ? `${label}: sim ${rec.clip} ${rec.dur}/${rec.hit}, view ${clip} ${e.animations[clip]}/${hit}` : null;
 };
 
 /** Whether a chess's skill is still on when it attacks (attacksInSkill's question, for a shop chess). */

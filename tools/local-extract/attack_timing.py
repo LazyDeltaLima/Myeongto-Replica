@@ -35,6 +35,8 @@ that mode} and `dieSpeed` its key-table speed when not 1: the unit is recycled t
 (dead_keys; tools/build-data.mjs recycleDelay). An enemy's `roles` = {idle, move, die}: the clips its first mode's Idle /
 Move / Die keys play (base_roles; the view's model roles, tools/assets/spine.mjs loadEnemyAttackClips); `moveScale` =
 how its walk clip follows its move speed when not the common way ({keep: 1} | {bySpeed: 1, range?: [lo, hi]}: move_scale).
+An operator's `animSpeed` = {key: {clip, speed}} of its default skin's key-table rows whose playback speed is not 1
+(anim_keys.py `skin.speed`, as an enemy's `animSpeed` from its prefab animator: anim_speeds).
 
 Usage (from the repo root; --client = an Arknights_Data folder, repeatable: the first client that has an operator's pack
 or an enemy decides it — by default the EN client, then the CN one for what the EN one lacks (client_path.py); an
@@ -54,7 +56,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from char_modes import load_tree, pool_char_ids  # noqa: E402
 from char_points import token_files  # noqa: E402
-from client_path import skin_keys  # noqa: E402
+from client_path import skin_keys, skin_speeds  # noqa: E402
 from client_path import bundle, bundle_files, clients, earlier, enemy_keys, kept, kept_all  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -733,8 +735,14 @@ def main():
     # `clip`: the clip the key plays when it is not the key itself (the skin's key table; docs/rules/sim.md 「일반 공격 타이밍」).
     # The default model's table only: a skin model is display only and the battle is timed by the default model (the skin
     # models' own tables are anim_keys.py `skins`, for the view — docs/rules/render.md 「스킨 모델 소재」)
-    table = skin_keys()
+    table, speeds = skin_keys(), skin_speeds()
     for cid, row in ops.items():
+        # the key table's playback speeds that are not 1 ({animKey: {clip, speed}} as an enemy's anim_speeds; tools/build-data.mjs
+        # applies them to the attack abilities' keys and the skill casts' clips and stops on any other — docs/rules/render.md
+        # 「적 키 표의 재생 배율」)
+        row.pop('animSpeed', None)
+        if speeds.get(cid):
+            row['animSpeed'] = {k: {'clip': table.get(cid, {}).get(k, k), 'speed': v} for k, v in sorted(speeds[cid].items())}
         for ab in row.get('attack') or []:
             for a in (ab, (ab or {}).get('ranged'), (ab or {}).get('combat')):
                 if not a or not a.get('anim'):

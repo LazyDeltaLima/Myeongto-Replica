@@ -18,6 +18,9 @@ const dmgOn = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e);
 test('Skill2_Begin is the clip the kit holds for', () => {
   const manifest = JSON.parse(readFileSync(new URL('../../data/assets.json', import.meta.url)));
   assert.equal(manifest.chars.char_218_cuttle.spine.front.animations.Skill2_Begin, S2_BEGIN);
+  // the skin's key table plays Skill2_Begin at speed 2, so the engine waits half of it (`PlayBeginAnimation` waits what
+  // `PlayAnimation` returns — docs/rules/render.md 「적 키 표의 재생 배율」 오퍼레이터)
+  for (const id of FORMS) assert.equal(ACT3.chess[id].skills.find((s) => s.skillId === S2).cast.begin, Math.round(S2_BEGIN / 2 * 1000) / 1000, id);
 });
 
 test('T1: ASPD on every 深海猎人 of her player and herself, not on the others; two of her add up', () => {
@@ -53,7 +56,7 @@ test('S2: no attack during its begin clip, ATK +, the hit slows by its blackboar
     const e = h.spawn('enemy_dummy', { pos: [10, 6] });
     const atk = u.s.atk;
     cast(u);
-    near(u.skillStateUntil, h.b.time + S2_BEGIN, `${id}: held (the clip in whole ticks)`, 1 / 60);
+    near(u.skillStateUntil, h.b.time + ACT3.chess[id].skills.find((s) => s.skillId === S2).cast.begin, `${id}: held (the clip ÷ its key speed 2, in whole ticks)`, 1 / 60);
     assert.equal(u.s.atk, atk, `${id}: no ATK before the clip has played`);
     begun(h, u);
     near(u.s.atk, atk + u.base.atk * b2.atk, `${id}: ATK`);

@@ -6,7 +6,8 @@ The client plays a Spine clip by key only. Abilities, modes and skill prefabs na
 `_mixSettings` put a clip between two others. tools/assets/anim-keys.mjs builds the render roles from these keys
 (tools/assets/spine.mjs). What is read, per operator:
 
-  skin    { keys: { animKey: animName } (the pairs whose name differs), mix: [[source, target, mix]] }
+  skin    { keys: { animKey: animName } (the pairs whose name differs), mix: [[source, target, mix]],
+            speed?: { animKey: speed } (the rows whose playback speed is not 1) }
   modes   [ { name, pairs: { from: to } (`_replaceAnimPairs` of the mode's animator hooker), exclude: [keys],
               combat: <ability path> (UnitMode `_combat`), abilities: { <path under the mode>: ability } } ]
   skills  [ { id, begin?, beginDown?, end? (the skill's `_beginAnim` when `_playSkillBeginAnim`, `_beginAnimDown`, `_endAnim`),
@@ -251,7 +252,11 @@ def skin_of(path, tree=None, at='DefaultSkin'):
                     if isinstance(a, dict) and s(a.get('animKey')) and s(a.get('animName')) and a['animKey'] != a['animName']}
             mix = [[m.get('sourceAnimName'), m.get('targetAnimName'), m.get('mixAnimName')] for m in d.get('_mixSettings') or []
                    if isinstance(m, dict)]
-            return {'keys': keys, 'mix': mix}
+            # the rows' playback speed when not 1 (`SpineAnimator.PlayAnimation`: the clip plays at the speed asked × it;
+            # `GetAnimationTimeInternal`: its length is the clip ÷ it — docs/rules/render.md 「적 키 표의 재생 배율」)
+            speed = {a['animKey']: round(float(a['speed']), 4) for a in d['_animations']
+                     if isinstance(a, dict) and s(a.get('animKey')) and isinstance(a.get('speed'), (int, float)) and abs(a['speed'] - 1) > 1e-6}
+            return {'keys': keys, 'mix': mix, **({'speed': speed} if speed else {})}
     return None
 
 

@@ -72,6 +72,17 @@ def skin_keys():
     return {c: (v.get('skin') or {}).get('keys') or {} for c, v in ops.items()}
 
 
+def skin_speeds():
+    """{ charId: { animKey: speed } } of the operators' skin key-table rows whose playback speed is not 1
+    (`.cache/anim-keys.json` `skin.speed`, anim_keys.py; {} without it — docs/rules/render.md 「적 키 표의 재생 배율」)."""
+    import json
+    path = ROOT / '.cache/anim-keys.json'
+    if not path.exists():
+        return {}
+    ops = json.loads(path.read_text(encoding='utf-8')).get('ops') or {}
+    return {c: sp for c, v in ops.items() if (sp := (v.get('skin') or {}).get('speed'))}
+
+
 def client_data(*sub):
     """The client's Arknights_Data folder (joined with `sub`), as a string."""
     base = os.environ.get(ENV_KEY) or _from_dotenv() or str(ROOT / '.client' / 'Arknights_Data')

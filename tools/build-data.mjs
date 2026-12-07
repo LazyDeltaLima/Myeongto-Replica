@@ -3409,15 +3409,22 @@ function opAttackAnim(ctx, charId, skillCount) {
   const t = ctx.attackTiming?.ops?.[charId];
   const sp = ctx.manifest?.chars?.[charId]?.spine?.front;
   if (!t || !sp?.animations) return null;
+  checkOpKeySpeeds(ctx, charId, t);
   const clipOf = (ab, fallback) => {
     // `clip`: the skin's key table; the rest for a key the table does not name (the client plays no other clip then)
     for (const n of [ab?.clip, ab?.anim, ab?.anim ? `${ab.anim}_Loop` : null, fallback]) {
-      const dur = n ? sp.animations[n] : null;
-      if (typeof dur === 'number' && dur > 0) {
+      const len = n ? sp.animations[n] : null;
+      if (typeof len === 'number' && len > 0) {
         const h = sp.hits?.[n];
-        const hit = Array.isArray(h) && Number.isFinite(h[0]) ? Math.min(dur, Math.max(0, h[0])) : null;
+        const at = Array.isArray(h) && Number.isFinite(h[0]) ? Math.min(len, Math.max(0, h[0])) : null;
+        // the key table's playback speed of the ability's key, as an enemy's (enemyAttackAnim): the clip's length is the
+        // clip ÷ it, and the attack ability plays it at it twice over — the OnAttack frame ÷ its square (수르트 S3, 스즈란 S2).
+        // Not rounded, and `speed` kept: the shot's mount pose is looked up at the clip time hit × speed² (mount-poses.mjs shotClipAt)
+        const speed = n === (ab?.clip ?? ab?.anim) ? enemyKeySpeed(t, ab?.anim) : 1;
+        const dur = len / speed;
+        const hit = at == null ? null : Math.min(dur, at / (speed * speed));
         // (`det` 1: a mode switch that detaches this ability cuts its swing — `_interruptAbilityOnDetach`, ai.js updateAlly)
-        return { clip: n, dur, ...(hit != null ? { hit } : {}), ...abilityTiming(ab), ...firstBegin(ab), ...abilityFace(ab), ...(ab?.det === 1 ? { det: 1 } : {}) };
+        return { clip: n, dur, ...(hit != null ? { hit } : {}), ...(speed !== 1 ? { speed } : {}), ...abilityTiming(ab), ...firstBegin(ab), ...abilityFace(ab), ...(ab?.det === 1 ? { det: 1 } : {}) };
       }
     }
     return null;
@@ -3456,6 +3463,42 @@ function opAttackAnim(ctx, charId, skillCount) {
 }
 
 const withAttackAnim = (attackAnim) => (attackAnim ? { attackAnim } : null);
+
+/**
+ * The key-table playback speed of clip `clip` of an operator's default skin (local-attack-timing.json `ops[…].animSpeed`
+ * {key: {clip, speed}}, attack_timing.py from anim_keys.py `skin.speed`; 1 when no row names it) — for the skill casts,
+ * whose records carry clip names (skill_cast.py). Stops when two keys play the clip at different speeds.
+ */
+function opClipSpeed(row, clip) {
+  const s = [...new Set(Object.values(row?.animSpeed || {}).filter((e) => e?.clip === clip).map((e) => e.speed))];
+  if (s.length > 1) throw new Error(`operator clip ${clip}: its skin key table plays it at speeds ${s.join(', ')} — read which key the cast plays (docs/rules/render.md 「적 키 표의 재생 배율」)`);
+  return Number.isFinite(s[0]) && s[0] > 0 ? s[0] : 1;
+}
+
+/**
+ * Stops on an operator key-table speed this build does not apply (as checkEnemyKeySpeeds): it scales the attack abilities'
+ * clips (opAttackAnim: their keys, any mode, `ranged` / `combat` too) and a skill cast's channel begin / end clips and its
+ * 'state' begin clip (skillCast); a speed on any other key (a skill ability's own clip, a ThreePart oneshot, a first-attack
+ * begin, Idle …) is not read.
+ */
+function checkOpKeySpeeds(ctx, charId, row) {
+  const sp = row?.animSpeed;
+  if (!sp) return;
+  const keys = new Set();
+  for (const ab of row.attack || []) for (const a of [ab, ab?.ranged, ab?.combat]) if (typeof a?.anim === 'string') keys.add(a.anim);
+  const clips = new Set();
+  for (const se of ctx.charTable?.[charId]?.skills || []) {
+    const c = ctx.skillCast?.skills?.[se?.skillId];
+    if (typeof c?.begin === 'string') clips.add(c.begin);
+    if (c?.ability?.chan) for (const k of ['begin', 'end']) if (typeof c.ability.chan[k] === 'string') clips.add(c.ability.chan[k]);
+  }
+  for (const [k, e] of Object.entries(sp)) {
+    if (!keys.has(k) && !clips.has(e?.clip)) {
+      throw new Error(`operator ${charId}: its skin key table plays ${k} (${e?.clip}) at speed ${e?.speed}, which only the attack clips and a skill cast's channel / begin clips take `
+        + '(tools/build-data.mjs opAttackAnim, skillCast): read how the client times that clip and apply it — docs/rules/render.md 「적 키 표의 재생 배율」');
+    }
+  }
+}
 
 /** `{ recycle }` of recycleDelays, or nothing without one. */
 const withRecycle = (recycle) => (recycle ? { recycle } : null);
@@ -3777,8 +3820,14 @@ function skillCast(ctx, charId, s) {
   // the begin clip of a 'state' cast (`begin` s): the Skill state plays it and starts the skill once it has played
   // (`BasicSkill.PlayBeginAnimation` waits the clip's length — none when the skeleton lacks it; server/sim/skills.js
   // _beginCast). The `beginDown` clip of a unit deployed facing down is as long in every pool skeleton, so it is not kept.
+  // (the key table's playback speed of that clip divides it: `PlayBeginAnimation` waits what `PlayAnimation` returns, the
+  // clip ÷ (1 × its speed) — 안드레아나 S2 `Skill2_Begin`)
   const beginLen = out.mode === 'state' && typeof c.begin === 'string' && c.begin ? sp?.animations?.[c.begin] : null;
-  if (typeof beginLen === 'number' && beginLen > 0) out.begin = beginLen;
+  const timing = ctx.attackTiming?.ops?.[charId];
+  if (typeof beginLen === 'number' && beginLen > 0) {
+    const s = opClipSpeed(timing, c.begin);
+    out.begin = s === 1 ? beginLen : r3(beginLen / s);
+  }
   const close = closingChannel(s, c, sp);
   if (close) out.close = close;
   const a = c.ability;
@@ -3798,7 +3847,12 @@ function skillCast(ctx, charId, s) {
   const len = (n) => (n && typeof sp?.animations?.[n] === 'number' ? sp.animations[n] : 0);
   const frame = (n) => (n && Array.isArray(sp?.hits?.[n]) && Number.isFinite(sp.hits[n][0]) ? sp.hits[n][0] : null);
   if (a.chan && len(a.chan.begin) > 0 && frame(a.chan.begin) != null) {
-    Object.assign(out, { clip: a.chan.begin, dur: len(a.chan.begin) + len(a.chan.end), hit: frame(a.chan.begin), hold: 1 });
+    // the key table's playback speed of each clip: the channel fits the clips' lengths (the clip ÷ its speed,
+    // `GetAnimationTime`) into the ability's time and asks for 1/k, which the key table's speed multiplies once — the begin's
+    // OnAttack frame ÷ its speed (ThreePartChannelingAnimation.UpdatePlaybackSpeed / DoPlayAnimation; 클리프하트 S1·S2)
+    const sb = opClipSpeed(timing, a.chan.begin), se = opClipSpeed(timing, a.chan.end);
+    const dur = len(a.chan.begin) + len(a.chan.end), hit = frame(a.chan.begin);
+    Object.assign(out, { clip: a.chan.begin, ...(sb === 1 && se === 1 ? { dur, hit } : { dur: r3(len(a.chan.begin) / sb + len(a.chan.end) / se), hit: r3(hit / sb) }), hold: 1 });
     return Object.assign(out, abilityTiming({ max: 1, pre: a.pre, wait: a.wait }), abilityFace(a));
   }
   if (a.three && len(a.three.oneshot) > 0 && frame(a.three.oneshot) != null) {

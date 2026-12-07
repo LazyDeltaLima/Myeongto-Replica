@@ -232,7 +232,7 @@
           "title": {"id":"comment_4","name":"救火队长","picId":"comment_icon_2_0","text":"晋升精锐次数最多"},
           "trophies": 2,
           "reward": 0,
-          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":4215057,"gold":110,"itemsEquipped":12,"kills":164,"leaks":77,"lpLost":47,"merges":5,"perfectRounds":6,"refreshes":8},
+          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":4215097,"gold":110,"itemsEquipped":12,"kills":164,"leaks":77,"lpLost":47,"merges":5,"perfectRounds":6,"refreshes":8},
           "lineup": [],
           "bonds": ["arcaneShip 0/22","deputShip 0/12","lethaniaShip 0/14","miraShip 0/20","raidShip 0/12","siracusaShip 0/69","skillfulShip 0/18","soloShip 0/10","suntShip 0/8"]
         },
