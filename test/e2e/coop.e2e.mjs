@@ -35,7 +35,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { Client, ROOT, sleep, hasChrome, startRealServer, problemsOf } from './client.mjs';
+import { Client, ROOT, sleep, hasChrome, startRealServer, problemsOf, cameraSettled, cameraState } from './client.mjs';
 
 const ENABLED = (process.env.SP_E2E === '1' || !process.env.NODE_TEST_CONTEXT) && hasChrome() && existsSync(path.join(ROOT, 'public/assets'));
 const ONLY = process.env.SP_E2E_ONLY || '';
@@ -380,16 +380,10 @@ async function reorientInPlace(c, dir = 'LEFT', { midShot = null } = {}) {
   if (!unit) return false;
   await c.hookRequests();
   const from = await c.piecePoint(unit.uid);
-  const home = await c.tilePoint(unit.row, unit.col);
-  if (!from || !home) return false;
-  // off the tile and back: a plain drag whose release lands on the unit's own tile
-  const m = c.page.mouse;
-  await m.move(from.x, from.y);
-  await m.down();
-  for (let i = 1; i <= 8; i++) { await m.move(from.x + i * 9, from.y - i * 4); await sleep(14); }
-  for (let i = 1; i <= 10; i++) { await m.move(from.x + 72 + ((home.x - from.x - 72) * i) / 10, from.y - 32 + ((home.y - from.y + 32) * i) / 10); await sleep(14); }
-  await sleep(150);
-  await m.up();
+  if (!from || !(await c.tilePoint(unit.row, unit.col))) return false;
+  // off the tile and back: a drag whose release lands on the unit's own tile, aimed after the pickup — picking a piece up
+  // flies the camera (docs/rules/ui.md 「기물을 고르고 집을 때의 측면 카메라」), so a point measured before the press is another tile
+  await c.drag(from, { x: from.x + 72, y: from.y - 32 }, { steps: 13, retarget: () => c.tilePoint(unit.row, unit.col) });
   await chooseDirection(c, unit.uid, { row: unit.row, col: unit.col }, dir, { midShot });
   await sleep(500);
   const after = await c.boardPiece(unit.uid);
@@ -452,7 +446,8 @@ async function sellByTap(c, { shot = 'underframe' } = {}) {
   assert.ok(await tapUnit(c, unit.uid), `${c.label}: tapping the unit opens its underframe`);
   assert.ok(await c.exists('.uframe__btn--retreat'), 'underframe: 撤退');
   assert.ok(await c.exists('.uframe__btn--sell'), 'underframe: 出售');
-  const price = await c.page.$eval('.uframe__btn--sell .hex__value', (e) => e.textContent.trim());
+  // the price: the official plate's (ui/underframeArt.js, when the client's sprites are installed) or the original hex badge
+  const price = await c.page.$eval('.ufa__util--sell .ufa__price, .uframe__btn--sell .hex__value', (e) => e.textContent.trim());
   assert.match(price, /^\+\d+$/, `出售 shows +N (${price})`);
   await sleep(300);
   if (shot) await c.shot(shot);
@@ -772,11 +767,20 @@ async function dropOnTile(c, uid, tile) {
   return to;
 }
 
-/** The same with touch input (pointerType 'touch': CDP touch events). */
-async function touchDrag(c, from, to, steps = 12) {
+/**
+ * The same with touch input (pointerType 'touch': CDP touch events), aimed after the pickup like `aimedDrag`: the first
+ * `lead` moves pick the piece up (the camera flies to the side camera), then the path ends on `retarget()`'s point.
+ */
+async function touchDrag(c, from, to, { steps = 12, lead = 3, retarget = null } = {}) {
   const t = c.page.touchscreen;
+  const camera = await cameraState(c.page);
   await t.touchStart(from.x, from.y);
-  for (let i = 1; i <= steps; i++) { await t.touchMove(from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps); await sleep(16); }
+  const at = (k) => ({ x: from.x + ((to.x - from.x) * k) / steps, y: from.y + ((to.y - from.y) * k) / steps });
+  for (let i = 1; i <= lead; i++) { const p = at(i); await t.touchMove(p.x, p.y); await sleep(16); }
+  let dest = to;
+  if (retarget) { await cameraSettled(c.page, { from: camera }); dest = (await retarget()) || to; }
+  const start = at(lead);
+  for (let i = 1; i <= steps - lead; i++) { await t.touchMove(start.x + ((dest.x - start.x) * i) / (steps - lead), start.y + ((dest.y - start.y) * i) / (steps - lead)); await sleep(16); }
   await sleep(120);
   await t.touchEnd();
 }
@@ -811,13 +815,28 @@ async function facingTour(c, did) {
     const w = await c.wheel();
     const m = c.page.mouse;
     await m.move(w.x, w.y); await m.down();
-    for (let i = 1; i <= 10; i++) { await m.move(w.x + 1, w.y - (w.half * 0.72 * i) / 10); await sleep(16); }
+    const [ux, uy] = w.verts.UP;
+    for (let i = 1; i <= 10; i++) { await m.move(w.x + 1 + ((ux - w.x) * 0.72 * i) / 10, w.y + ((uy - w.y) * 0.72 * i) / 10); await sleep(16); }
     await sleep(250);
-    assert.ok(await c.exists('.fwheel__chev.is-on'), 'the UP chevron lights');
-    assert.ok(await c.exists('.fwheel__tip'), 'tooltip 拖回中心区域取消 outside the centre');
-    if (p.n > 1) assert.ok(await c.exists('.fwheel__stripes polygon'), 'striped range tiles');
-    // with the 3D board the stripes lie between the board and the Pixi canvas: under the units, like the original
-    if (p.n > 1 && (await c.viewStats())?.board3d?.on) assert.ok(await c.exists('.fwheel__stripes--under polygon'), 'stripes under the units (3D board)');
+    // the official selector (ui/placeArt.js, drawn when the client's sprites are installed) or the original wheel
+    if (await c.exists('.pwheel')) {
+      assert.ok(await c.exists('.fwheel.is-up .pwheel__chev'), 'the UP arrow lights (official selector)');
+      assert.ok(await c.exists('.pwheel__bubble.is-on'), 'bubble 拖回中心区域取消 outside the centre (official selector)');
+    } else {
+      assert.ok(await c.exists('.fwheel__chev.is-on'), 'the UP chevron lights');
+      assert.ok(await c.exists('.fwheel__tip'), 'tooltip 拖回中心区域取消 outside the centre');
+    }
+    if (p.n > 1) {
+      // the 3D board with its own overlay draws the range stripes in the board (render/board3d/tileOverlay.js); a 3D board
+      // without it gets the SVG stripes between the board and the Pixi canvas (under the units); the 2D board an overlay
+      const own = await c.page.evaluate(() => {
+        const d = globalThis.__SP_VIEW__?.raw?.debug;
+        return d?.board3d?.overlay ? { facing: d.overlay3d?.get?.('facing')?.length || 0, drawn: !!d.board3d.overlay.keys?.stripes } : null;
+      });
+      if (own) assert.ok(own.facing > 0 && own.drawn, `striped range tiles in the 3D board's overlay (${JSON.stringify(own)})`);
+      else if ((await c.viewStats())?.board3d?.on) assert.ok(await c.exists('.fwheel__stripes--under polygon'), 'stripes under the units (3D board)');
+      else assert.ok(await c.exists('.fwheel__stripes polygon'), 'striped range tiles');
+    }
     await c.shot('wheel-up');
     await m.up();
     const sent = (await c.requests('g.move')).pop();
@@ -914,14 +933,11 @@ async function facingTour(c, did) {
     const other = (await frontUnits(c)).find((b) => b.uid !== u.uid) || u;
     const n0 = (await c.requests('g.move')).length;
     const from = await c.piecePoint(other.uid);
-    const home = await c.tilePoint(other.row, other.col);
-    const m = c.page.mouse;
-    await m.move(from.x, from.y); await m.down();
-    for (let i = 1; i <= 8; i++) { await m.move(from.x + i * 9, from.y - i * 4); await sleep(14); }
-    for (let i = 1; i <= 10; i++) { await m.move(from.x + 72 + ((home.x - from.x - 72) * i) / 10, from.y - 32 + ((home.y - from.y + 32) * i) / 10); await sleep(14); }
-    await sleep(150); await m.up();
+    await c.drag(from, { x: from.x + 72, y: from.y - 32 }, { steps: 13, retarget: () => c.tilePoint(other.row, other.col) }); // aimed: reorientInPlace
     if (await c.page.waitForSelector('.fwheel__dia', { timeout: 3000 }).then(() => true, () => false)) {
-      assert.equal(await c.exists('.dpanel'), false, 'a drag closes the right-click detail card');
+      // the official look shows the card of the piece being placed instead (.dart-placing, docs/rules/ui.md 「배치 중에도」)
+      const cards = await c.page.evaluate(() => [...document.querySelectorAll('.dpanel')].filter((e) => !e.closest('.dart-placing')).length);
+      assert.equal(cards, 0, 'a drag closes the right-click detail card');
       await c.page.keyboard.press('Escape');
       await sleep(300);
       assert.equal(await c.exists('.fwheel'), false, 'Esc cancels the wheel');
@@ -937,7 +953,7 @@ async function facingTour(c, did) {
     const tile = await c.freeTileFor(p.uid);
     const from = await c.piecePoint(p.uid);
     const to = await c.tilePoint(tile.row, tile.col);
-    await touchDrag(c, from, to);
+    await touchDrag(c, from, to, { retarget: () => c.tilePoint(tile.row, tile.col) });
     const open = await c.page.waitForSelector('.fwheel__dia', { timeout: 4000 }).then(() => true, () => false);
     if (open) {
       const w = await c.wheel();

@@ -427,14 +427,14 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
     assert.ok(s.hand.some((x) => x && x.uid === target.uid), 'board unit swapped into the hand');
     assert.equal(s.board.find((x) => x.uid === hc.uid).dir, 'LEFT', 'the mock server stores the wheel direction');
     assert.equal(s.hand.find((x) => x && x.uid === target.uid).dir, undefined, 'bench pieces carry no direction');
-    // re-orient in place: drop the unit on its own tile → wheel → UP (no duplicate piece)
+    // re-orient in place: drop the unit on its own tile → wheel → UP (no duplicate piece). Off the tile and back onto it,
+    // aimed after the pickup: picking a piece up flies the camera (docs/rules/ui.md 「기물을 고르고 집을 때의 측면 카메라」),
+    // so the point measured before the press is another tile by the release
     const here = await rect(hc.uid);
-    await page.mouse.move(here.x, here.y);
-    await page.mouse.down();
-    for (let i = 1; i <= 8; i++) { await page.mouse.move(here.x + i * 12, here.y - i * 6); await sleep(16); } // off the tile…
-    for (let i = 7; i >= 0; i--) { await page.mouse.move(here.x + i * 12, here.y - i * 6); await sleep(16); } // …and back onto it
-    await sleep(100);
-    await page.mouse.up();
+    const home = s.board.find((x) => x.uid === hc.uid);
+    await aimedDrag(page, here, { x: here.x + 96, y: here.y - 48 }, {
+      steps: 8, pause: 16, settle: 100, retarget: () => Client.prototype.tilePoint.call({ page }, home.row, home.col),
+    });
     await sleep(600);
     await swipeWheel(page, 'UP');
     const s3 = await mockState(page);
