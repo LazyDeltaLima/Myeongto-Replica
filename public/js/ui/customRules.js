@@ -950,12 +950,6 @@ function BossesPane({ work, set, setWork, readonly, mode }) {
   const hasHidden = Object.keys(mode?.hiddenBossWeights || {}).length > 0;
   const modes = [{ v: 'void', label: t('无效（官方）') }, { v: 'clamp', label: t('按上限计算') }, { v: 'none', label: t('不限制') }];
   return html`
-    <${Sec} title=${t('敌方领袖')} sub=${t('最终攻势、隐秘核心的敌方领袖及其召唤物')}>
-      ${pct('hp', t('生命值'), t('乘在共享生命值池（按人数）上'))}
-      ${pct('atk', t('攻击力'))}
-      ${pct('def', t('防御力'))}
-      ${pct('res', t('法术抗性'))}
-    <//>
     <${Sec} title=${t('最终攻势敌方领袖')} sub=${t('禁用的领袖不会被抽到 — 至少保留 1 名 · 其余按官方权重抽取')}>
       <div class="crx-bosses">${finals.map(card)}</div>
     <//>
@@ -970,6 +964,12 @@ function BossesPane({ work, set, setWork, readonly, mode }) {
           <div class="crx-bosses" data-testid=${`custom-lent-bosses-${sid}-${hidden ? 'hidden' : 'final'}`}>${group.map(lentCard)}</div>` : null;
       })}
     <//>`)}
+    <${Sec} title=${t('敌方领袖')} sub=${t('最终攻势、隐秘核心的敌方领袖及其召唤物')}>
+      ${pct('hp', t('生命值'), t('乘在共享生命值池（按人数）上'))}
+      ${pct('atk', t('攻击力'))}
+      ${pct('def', t('防御力'))}
+      ${pct('res', t('法术抗性'))}
+    <//>
     <${Sec} title=${t('领袖限伤')} sub=${t('对敌方领袖单次造成的伤害')}>
       <${Row} label=${t('超过上限的一击')} note=${t('官方：达到上限的一击整个无效 · 按上限计算：只计上限的伤害（与休闲规则相同）')}>
         <${Seg} options=${modes} value=${work.bosses.hitMode} disabled=${readonly} onChange=${(/** @type {string} */ v) => setWork((w) => sanitizeCustom({ ...w, bosses: { ...w.bosses, hitMode: v } }))} />
