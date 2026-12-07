@@ -630,7 +630,12 @@ function projCastOver(b, e, ab) {
  * fear, leaving the field, or its kit's interruptEnemyCast). The client finishes the ability INTERRUPTED and
  * `EnemySkill._OnCastFinish` runs for any reason: the skill's cooldown restarts now (`m_cooldownTimer.Reset`, paused while
  * it cast), the main attack's too with `resetMain` (`ResetCooldown(_resetCdWaitFirstPeriod)`); the ability's `onCut` ends
- * what lasted only while it cast (BuffDuringCasting's buffs).
+ * what lasted only while it cast (BuffDuringCasting's buffs). The view hears the cut as 'enemySkillEnd' — a channel's
+ * through chanEnd, a cast that is no channel here: `AbilityStandard.OnCastEnd` raises ON_CAST_END whatever the finish
+ * reason and its ON_SPELL_ON never comes (`OnSpellStart` runs only in a cast still going), so its cast effects of the end
+ * come now and those of its spell not at all — whatever cut it (a 浮空, 失衡, fear or kit cut shows no view flag; an open
+ * cast's end, projCastOver, comes this way too; 공식
+ * 클라에서 확인, docs/rules/fx.md 「적 범위 공격의 경고 칸」 주문·시전 끝).
  * @param {Battle} b @param {{ enemy: Unit }} c
  */
 function onSkillCut(b, c) {
@@ -640,7 +645,8 @@ function onSkillCut(b, c) {
   if (!k) return;
   ab.casting = null;
   if (!(b.time < k.until - 1e-9)) return;
-  chanEnd(b, e, k);
+  if (k.chan) chanEnd(b, e, k);
+  else if (!chanCast(k.cast) && e.alive && k.a.name) b.fx('enemySkillEnd', { x: e.x, y: e.y, id: e.id, ability: k.a.name });
   k.a.left = Math.max(TICK, k.a.cd);
   if (k.cast.resetMain) e.atkCd = k.cast.waitFirst ? e.s.interval : 0;
   if (k.a.onCut) safe(b, e, () => k.a.onCut(b, e, k.a));

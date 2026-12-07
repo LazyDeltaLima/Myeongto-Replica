@@ -159,9 +159,9 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   inputLate?: string[] | null, ctLate?: string[] | null, spell?: number, part?: EPart, [key: string]: unknown }} FxCast an attack's cast
  *   (beginCast)
  * @typedef {{ part: EPart, t: number, hold: unknown, until: number | null, held: Set<unknown> | null, inPlace: boolean, late?: number,
- *   tgtStart?: Set<unknown>, swing?: boolean, castEnd?: number | null, endDue?: string[] | null, due?: number, cut?: boolean }} ESkillRec
- *   an enemy's skill cast (eskillFx): `castEnd` its end, `endDue` its ON_CAST_END effects still to come, `due` the last of
- *   its spell's effects still to come and `cut` a stun / freeze / sleep seen before it (stepEnemies)
+ *   tgtStart?: Set<unknown>, swing?: boolean, castEnd?: number | null, endDue?: string[] | null, cut?: boolean }} ESkillRec
+ *   an enemy's skill cast (eskillFx): `castEnd` its end, `endDue` its ON_CAST_END effects still to come and `cut` its
+ *   'enemySkillEnd' come (a cast that is no channel cut short: its spell's effects never come)
  * @typedef {{ key?: string, reached?: string[], hit?: string[], trail?: string[], stop?: string[], targetStart?: string[],
  *   move?: string, hook?: unknown, mount?: unknown, link?: number, speed?: number, raise?: number, noRaise?: number,
  *   start?: string[], tileStart?: string[], ground?: string[], sub?: (EProj | null)[], rope?: string, onSrc?: number,
@@ -513,8 +513,6 @@ const AREA_SHOT_BLASTS = new Set(['uareap']);
 const DFAT_STUN = Object.freeze({ StunAttack: 'dfatStun' });
 /** @type {Readonly<Record<string, Readonly<Record<string, string>> | undefined>>} */
 const SPELL_BLASTS = Object.freeze({ enemy_1362_dfat: DFAT_STUN, enemy_1362_dfat_2: DFAT_STUN });
-/** The view flags of a status that cuts an enemy's cast (server/sim/ai.js: a stun, freeze or sleep — cutEnemySwing). */
-const ESKILL_CUT_FLAGS = UF.STUNNED | UF.FROZEN | UF.SLEEP;
 /**
  * 2026-11-12 (docs/rules/fx.md 「규정 재생 무리」): an enemy kit's moment (the sim's fx 'kitHit' { id, k }) whose client buff
  * creates an effect once on that enemy — k → the buff key in the enemy's binding `buffFx` (ekitHitFx): 元核孽生者 / 异形孽生者
@@ -8497,6 +8495,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       // (2026-11-27) its cast effects of the cast's end (ON_CAST_END) not played yet come now — a held cast cut or ended early
       const due = cur && cur.part === part ? cur.endDue : null;
       if (cur) cur.endDue = null;
+      // (2026-12-07) and a cast that is no channel, cut (content/enemies.js onSkillCut), never reaches its spell
+      if (cur && cur.part === part) cur.cut = true;
       if (due && v.alive !== false) eplay(v, edirs(v, part, due), { tag: 'cast' });
       if (v._fxESkill) { v._fxESkill.hold = false; v._fxESkill.t = -99; v._fxESkill.late = undefined; }   // a held skill's end: its later damage is no hit of it
       return true;
@@ -8562,10 +8562,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       else later.set(t, [...(later.get(t) || []), n]);
     }
     playNow(now);
-    // its end ('enemySkillEnd': hold off), the enemy's death, a new cast or — a cast that is no channel — a stun, freeze or
-    // sleep (rec.cut, stepEnemies: the sim cuts the cast and its spell never comes) before that moment play none of them
+    // its end ('enemySkillEnd': hold off; a cast that is no channel — rec.cut — cut by anything the sim cuts it with: a
+    // stun, freeze, sleep, 浮空, 失衡, fear, its kit), the enemy's death or a new cast before that moment play none of them
     for (const [t, base] of later) {
-      if (!hold && (rec.due == null || t0 + t > rec.due)) rec.due = t0 + t;
       castsDelayed.push({ t: t0 + t, run: () => { if (v._fxESkill === rec && (hold ? rec.hold : !rec.cut) && v.alive !== false && eOn(v)) playNow(base); } });
     }
     // the cast's end comes cut or not (ON_CAST_END: a held cast's 'enemySkillEnd' plays them, above)
@@ -8942,10 +8941,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if ((v?.info?.side !== 'enemy' && !v?.info?.walks) || v.alive === false || !ebindOf(v)) continue;
       const cams = !v.remove && eOn(v) ? /** @type {ERow} */ (ebindOf(v)).camera : null;
       if (cams) for (const n of cams) camWant.add(n);
-      // 2026-11-27: a skill cast that is no channel cut before its spell (a stun, freeze or sleep — the sim's cutEnemySwing;
-      // a held one's cut is its 'enemySkillEnd'): its spell's cast effects never come (eskillFx)
-      const sk = /** @type {ESkillRec | undefined} */ (v._fxESkill);
-      if (sk && sk.due != null && !sk.cut && clockS < sk.due && ((/** @type {number} */ (v.flags) | 0) & ESKILL_CUT_FLAGS)) sk.cut = true;
       if (v._fxEMode === undefined) { v._fxEMode = emodeOf(v); v._fxEClip = v.actor?.current; v._fxEForm = v.form ?? null; v._fxRebSeen = v.form === 'reborn'; continue; } // on the field before this layer
       // 2026-10-23: a rebirth starting — the 重生 form coming on (a leader's reborn()) — plays its RebornTalent `_effects`;
       // 2026-10-31: and the ability that handles it starts (ON_CAST_START) / ends with the rebirth (ON_CAST_END)

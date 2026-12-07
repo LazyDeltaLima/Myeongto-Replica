@@ -125,6 +125,13 @@ test('萨卡兹子裔责罚者: StunAttack plays Skill; a stun cuts it; only the
   frames(v, 0.3);
   v.actor.setBase('stun');
   assert.equal(v.actor.mode, 'stun', 'a stun cuts the cast clip');
+  // (2026-12-07) a cut the view has no flag for (fear, 浮空, its kit): the sim's 'enemySkillEnd' for a cast that is no
+  // channel (content/enemies.js onSkillCut) stops the clip
+  const f = await view(DFAT, 7);
+  assert.equal(f.onEnemySkill('StunAttack'), true);
+  frames(f, 0.3);
+  assert.equal(f.onEnemySkillEnd('StunAttack'), true, 'its cast\'s end stops the one clip');
+  assert.equal(f.onEnemySkillEnd('StunAttack'), false, 'a second end does nothing');
   const w = await view(DFAT, 8);
   assert.equal(w.onEnemySkill('Attack'), false, 'an ability the table does not list');
   assert.equal(w.onEnemySkill('StunAttack', 2), false, 'shown 2 s late: its 1.6 s clip is over');

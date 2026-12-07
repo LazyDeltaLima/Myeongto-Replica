@@ -2074,7 +2074,10 @@ export class UnitView {
       if (!this.actor.has(spec)) return false;
       const dur = this.actor.dur(spec);
       if (!(dur > 0) || late >= dur) return false;
-      return this.actor.chant({ loop: spec, total: dur });
+      // (2026-12-07) its cast cut short ('enemySkillEnd': a 浮空, fear, its kit — content/enemies.js onSkillCut) stops it too
+      const one = this.actor.chant({ loop: spec, total: dur });
+      this._eskill = one ? ability : null;
+      return one;
     }
     // the channel's ability turns it as its cast starts (AbstractAnimatedAbility.OnCastStart → DealWithFaceDirection; the
     // data's `face`, abilityFace — none = 1): `_faceToTarget` → Entity.FaceToTarget, only beyond 0.2 tiles (NEAR_SQ), and

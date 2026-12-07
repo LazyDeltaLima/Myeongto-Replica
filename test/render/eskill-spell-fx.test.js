@@ -8,12 +8,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
-import { UF } from '../../shared/constants.js';
 import { getData } from '../../server/data.js';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 import { castStrikeAt, castLength } from '../../server/sim/content/enemies/helpers.js';
+import { interruptEnemyCast } from '../../server/sim/ai.js';
 
 const MODES = new URL('../../public/assets/local/fx/enemy-modes.json', import.meta.url);
 const HAVE = existsSync(MODES);
@@ -122,16 +122,18 @@ test('卢西恩 (real kit): blink\'s enemy_csphtm_skill_01_start (ON_CAST_END) a
   assert.ok(st[0].t > tb - t0 + 1e-6 && Math.abs(st[0].t - cast[4].len) < 0.03, `at the cast's end, after the blink (${st[0].t.toFixed(3)} s; blink ${(tb - t0).toFixed(3)} s)`);
 });
 
-// a cast that is no channel (the sim sends no 'enemySkillEnd' for it): 假想敌：鳍's 离子环波 shape — its ON_SPELL_ON start
-// effect at the spell 2.433 s in; a stun before it cuts the cast (the spell's effect never comes); a later fx of the cast
+// a cast that is no channel (the sim sends no 'enemySkillEnd' for it played out): 假想敌：鳍's 离子环波 shape — its ON_SPELL_ON start
+// effect at the spell 2.433 s in; a cut before it — the sim's 'enemySkillEnd' (content/enemies.js onSkillCut), whatever cut
+// it, a stun's view flag no sign of its own since 2026-12-07 — and the spell's effect never comes; a later fx of the cast
 // (its 'explode' at the spell, `ability` on it) plays none of its cast effects again
-test('a cast that is no channel: its spell\'s effect at `spell`, none after a stun before it, none again at the cast\'s later fx', async () => {
+test('a cast that is no channel: its spell\'s effect at `spell`, none after a cut before it, none again at the cast\'s later fx', async () => {
   const ev = (k, o) => ['fx', k, 0, 0, o];
-  const run = async (stunAt) => {
+  const run = async (cutAt) => {
     const { play } = await layerOn(() => null);
     const foe = { id: 1, x: 0, y: 0, alive: true, isEnemy: true, form: null, flags: 0, statuses: new Set(), info: { id: 1, side: 'enemy', defId: EEL, form: null } };
-    const list = [[0, ev('enemySkill', { id: 1, ability: 'Discharge', n: 1, spell: 2.433, len: 2.933 })], [2.433, ev('explode', { id: 1, r: 1, kind: 'aceelDischarge', ability: 'Discharge', caster: 1 })]];
-    return play(list, 0, 3.5, new Map([[1, foe]]), (t) => { foe.flags = stunAt != null && t >= stunAt && t < stunAt + 0.3 ? UF.STUNNED : 0; });
+    const list = cutAt != null ? [[0, ev('enemySkill', { id: 1, ability: 'Discharge', n: 1, spell: 2.433, len: 2.933 })], [cutAt, ev('enemySkillEnd', { id: 1, ability: 'Discharge' })]]
+      : [[0, ev('enemySkill', { id: 1, ability: 'Discharge', n: 1, spell: 2.433, len: 2.933 })], [2.433, ev('explode', { id: 1, r: 1, kind: 'aceelDischarge', ability: 'Discharge', caster: 1 })]];
+    return play(list, 0, 3.5, new Map([[1, foe]]));
   };
   const of = (sp, n) => sp.filter((p) => p.names[0] === n);
   const plain = await run(null);
@@ -140,7 +142,47 @@ test('a cast that is no channel: its spell\'s effect at `spell`, none after a st
   assert.equal(of(plain, S).length, 1, `the spell's effect once (${JSON.stringify(of(plain, S))})`);
   assert.ok(Math.abs(of(plain, S)[0].t - 2.433) < 0.03, `at the spell (${of(plain, S)[0].t.toFixed(3)} s)`);
   const cut = await run(1);
-  assert.equal(of(cut, S).length, 0, `a stun 1 s in cuts the cast: no spell effect (${JSON.stringify(of(cut, S))})`);
+  assert.equal(of(cut, S).length, 0, `a cut 1 s in: no spell effect (${JSON.stringify(of(cut, S))})`);
+});
+
+// (2026-12-07) the real 假想敌：鳍's 离子环波 cut 1 s in by what shows no view flag — fear, its kit's cut
+// (interruptEnemyCast): the sim sends 'enemySkillEnd' for the cast that is no channel (content/enemies.js onSkillCut), and
+// the view plays none of its spell's effects; played out, the cast sends none (its `len` times its end)
+test('假想敌：鳍 (real kit): Discharge cut before its spell by fear or by its kit — \'enemySkillEnd\' then, and no spell effect', async () => {
+  const D3 = getData({ season: 'act3autochess', log: quiet });
+  const cast = (cut) => {
+    const h = makeBattle({
+      content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
+      kind: 'normal', sharedBoss: null, enemies: [], defs: { chess: { t_wall: WALL }, enemies: { [EEL]: D3.enemies[EEL] } },
+      kits: { t_wall: () => ({ trait: { noAttack: true } }) },
+      units: [{ chessId: 't_wall', row: 10, col: 5, uid: 1 }],
+    });
+    h.step();
+    const b = h.battle, ev0 = b._ev.bind(b), rec = [];
+    b._ev = (x) => { rec.push([b.time, x]); return ev0(x); };
+    const e = h.spawn(EEL, { pos: [10, 5], routeIndex: 0, mods: { speedMul: 0 }, tag: null });
+    h.runUntil(() => rec.some(([, x]) => fxIs(x, 'enemySkill', 'Discharge')), 120);
+    const [t0, ev] = rec.find(([, x]) => fxIs(x, 'enemySkill', 'Discharge'));
+    assert.ok(!(ev[4].dur > 0) && !ev[4].hold && Math.abs(ev[4].spell - 2.433) < 1e-6, `a cast that is no channel, its spell 2.433 s in (${JSON.stringify(ev[4])})`);
+    h.run(1);
+    if (cut === 'fear') assert.ok(b.applyStatus(e, 'fear', { duration: 0.5, force: true }), 'feared (past its immunity: the cut is the point)');
+    if (cut === 'kit') interruptEnemyCast(b, e);
+    h.run(3);
+    return { e, t0, rec, ends: rec.filter(([t, x]) => t >= t0 && fxIs(x, 'enemySkillEnd', 'Discharge')) };
+  };
+  const plain = cast(null);
+  assert.equal(plain.ends.length, 0, 'played out: no \'enemySkillEnd\'');
+  for (const how of ['fear', 'kit']) {
+    const { e, t0, rec, ends } = cast(how);
+    assert.equal(ends.length, 1, `${how} 1 s in: one 'enemySkillEnd' (${ends.length})`);
+    assert.ok(Math.abs(ends[0][0] - t0 - 1) < 0.05, `at the cut (${(ends[0][0] - t0).toFixed(3)} s)`);
+    const { play } = await layerOn(() => null);
+    const foe = viewOf(e);
+    const spawns = play(rec, t0, t0 + 3.5, new Map([[e.id, foe]]));
+    assert.equal(foe.flags, 0, 'no view flag shows the cut');
+    assert.equal(spawns.filter((p) => p.names[0] === C).length, 1, `${how}: the start effect as the cast starts`);
+    assert.equal(spawns.filter((p) => p.names[0] === S).length, 0, `${how}: no spell effect (${JSON.stringify(spawns.filter((p) => p.names[0] === S))})`);
+  }
 });
 
 // Every enemy ability whose cast effects start at ON_SPELL_ON / ON_CAST_END: the sim's 'enemySkill' can time that moment
