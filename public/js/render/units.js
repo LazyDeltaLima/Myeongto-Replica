@@ -858,9 +858,15 @@ export const FORMS = Object.freeze({
   enemy_2004_balloon: Object.freeze({ Fly: Object.freeze({ change: null, roles: Object.freeze({ move: loop('Move_02'), die: 'Die_02' }) }) }),
   // 雪孩子 while 失衡 holds (leaders.js → form 'Unbalanced'): mode Unbalanced Die → Die_2
   enemy_10138_xdsnow: Object.freeze({ Unbalanced: Object.freeze({ change: null, roles: Object.freeze({ die: 'Die_2' }) }) }),
-  // 吉兆飞鳞 grounded (special.js kitParrot → form 'Stun' until it floats again): mode Stun Die → Stun_Die (its idle, move and
-  // Default keys are excluded from the hooker: kept)
-  enemy_10045_parrot: Object.freeze({ Stun: Object.freeze({ change: null, roles: Object.freeze({ die: 'Stun_Die' }) }) }),
+  // 吉兆飞鳞 grounded (special.js kitParrot → form 'Stun' until it floats again): mode Stun Die → Stun_Die; its hooker excludes
+  // Idle / Move / Default (UnitAnimator.PlayAnimation plays nothing for them), so the clip running goes on — the Stun clip of
+  // the mode's own 8 s stun (talent parrot_stun, STUNNED), also once a 缚地 or a sleep holds it down past that; no attack
+  // ability there. Running after its first hit (special.js → form 'Run', null as it ends): parrot_m0_t[speed_up_core]'s
+  // ModifyAnimatorHookerReplacePair Move → Move_2_A on its mode (Fly), cleared as the buff ends
+  enemy_10045_parrot: Object.freeze({
+    Stun: Object.freeze({ change: null, roles: Object.freeze({ idle: 'Stun', deploy: 'Stun', move: loop('Stun'), die: 'Stun_Die', attack: null, skill: null }) }),
+    Run: Object.freeze({ change: null, roles: Object.freeze({ move: loop('Move_2_A') }) }),
+  }),
   // 鸭爵 (and its 神秘顾客 form, the same model) once hurt (archetypes.js runWhenHit → form 'Run' for good): mode Run Move → Run
   enemy_2001_duckmi: Object.freeze({ Run: Object.freeze({ change: null, roles: Object.freeze({ move: loop('Run') }) }) }),
   // 枯朽之种 killing itself as its attack ends (fly.js → form 'DieMode' right before the kill): mode DieMode Die → Die_2
@@ -927,9 +933,11 @@ export const FORMS = Object.freeze({
     reborn: Object.freeze({ change: 'Revive', next: 'form2', roles: Object.freeze({ idle: 'Idle_2', deploy: 'Idle_2', move: loop('Idle_2'), stun: loop('Idle_2'), attack: null, skill: null }) }),
     form2: Object.freeze({ change: null, roles: Object.freeze({ ...clipSet('Idle_2', 'Move_2', 'Die'), stun: loop('Stun_2') }) }),
   }),
+  // 自在 reborn (form2): mode Reborn (no hooker) — its attack and combat DuoRangedAttack `_animKey` Attack_02 (the sim times it
+  // from the same clip, enemies.json attackAnim.modes.Reborn)
   enemy_1517_xi: Object.freeze({
     reborn: Object.freeze({ change: 'Revive_01', next: 'form2', roles: Object.freeze({}) }),
-    form2: Object.freeze({ change: null, roles: Object.freeze({}) }),
+    form2: Object.freeze({ change: null, roles: Object.freeze({ attack: loop('Attack_02', 'attackAny') }) }),
   }),
   enemy_1516_jakill: Object.freeze({
     reborn: Object.freeze({ change: 'C1_Die', roles: JAKILL2 }),

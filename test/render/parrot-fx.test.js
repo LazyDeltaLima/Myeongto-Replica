@@ -34,7 +34,8 @@ const phases = (ev, id) => ev.filter((x) => x[0] === 'fx' && x[1] === 'phase' &&
 
 test('吉兆飞鳞 (sim): its landing and floating again name parrot_fly\'s disable / enable; its sprint names parrot_m0_t[speed_up_core]', () => {
   const { e, ev } = run();
-  assert.deepEqual(phases(ev, e.id).map((x) => [x[4].kind, x[4].buff, x[4].on]), [['grounded', 'parrot_fly', false], ['float', 'parrot_fly', true]]);
+  // (its run first — form 'Run', the walk clip: render/units.js FORMS — which the landing ends)
+  assert.deepEqual(phases(ev, e.id).map((x) => [x[4].kind, x[4].buff, x[4].on]), [['Run', undefined, undefined], ['grounded', 'parrot_fly', false], ['float', 'parrot_fly', true]]);
   const run0 = ev.find((x) => x[0] === 'status' && x[1] === e.id && x[2] === 'ab:parrotRun' && x[3]);
   assert.equal(run0?.[5]?.fx, 'buff:parrot_m0_t[speed_up_core]', 'the sprint\'s status names its client buff');
   assert.ok(ev.some((x) => x[0] === 'status' && x[1] === e.id && x[2] === 'ab:parrotRun' && !x[3]), 'and ends (dropped as it lands)');
@@ -59,7 +60,9 @@ test('吉兆飞鳞 (render): enemy_parrot_land as it lands, enemy_parrot_takeoff
   try {
     const { e, ev } = run();
     const { L, seen } = await layer();
-    const v = { id: e.id, x: e.x, y: e.y, alive: true, isEnemy: true, form: null, flags: 0, statuses: new Set(), info: { id: e.id, side: 'enemy', defId: PARROT, form: null } };
+    // (knowsForm: the forms its model draws, render/units.js FORMS — a known form's switch draws no stand-in)
+    const v = { id: e.id, x: e.x, y: e.y, alive: true, isEnemy: true, form: null, flags: 0, statuses: new Set(), info: { id: e.id, side: 'enemy', defId: PARROT, form: null },
+      knowsForm: (/** @type {unknown} */ k) => k == null || k === 'Run' || k === 'Stun' };
     const views = new Map([[e.id, v]]);
     L.onEvent(['tick'], views);
     const out = phases(ev, e.id).map((x) => {
@@ -68,7 +71,7 @@ test('吉兆飞鳞 (render): enemy_parrot_land as it lands, enemy_parrot_takeoff
       L.onEvent(x, views);
       return [x[4].kind, seen.filter((p) => Array.isArray(p.names)).flatMap((p) => p.names), L.ownsFx(x)];
     });
-    assert.deepEqual(out, [['grounded', ['enemy_parrot_land'], true], ['float', ['enemy_parrot_takeoff'], true]]);
+    assert.deepEqual(out, [['Run', [], true], ['grounded', ['enemy_parrot_land'], true], ['float', ['enemy_parrot_takeoff'], true]]);
     const r = L.enemyBuffFx(v, 'key', 'parrot_m0_t[speed_up_core]');
     assert.deepEqual(r?.on.map((sp) => sp[1]), ['enemy_parrot_move_1'], 'the status ab:parrotRun (fxTag) draws it');
   } finally { globalThis.fetch = fetch0; }

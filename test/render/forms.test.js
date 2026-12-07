@@ -589,7 +589,10 @@ test('“巨大的丑东西” / “自在”: the 重生 plays the skeleton’s
   assert.equal(mc.form2.roles.attack, null, 'the 大祭司 never attacks');
   const xi = FORMS.enemy_1517_xi;
   assert.equal(xi.reborn.change, 'Revive_01', 'the 5.33 s Revive_01 is the 5 s 重生');
-  assert.deepEqual(xi.form2.roles, {}, 'the same model, only stronger (reborn.atk)');
+  // the same model, stronger (reborn.atk), in prefab mode Reborn (fxgame.js FORM_MODES form2): its attack ability's key
+  // Attack_02, the clip the sim times it by (docs/rules/render.md 「적 프리팹 모드의 클립 — 액젓 추천자·수둔 닌자」)
+  const xiData = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../data/enemies.json'), 'utf8'));
+  assert.equal(xi.form2.roles.attack.loop, (xiData.enemies ?? xiData).enemy_1517_xi.attackAnim.modes.Reborn.clip, 'mode Reborn attacks on Attack_02');
 });
 
 // Every clip a form set names must exist in that model's manifest entry: a typo is a silently missing animation.

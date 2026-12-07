@@ -169,6 +169,8 @@ function kitParrot(ab) {
       // while it lasts (`fxTag`, render/fxstatus.js)
       b.addBuff(e, { key: 'ab:parrotRun', duration: T(ab, 'M0SpeedUp.duration') ?? 0, mods: { moveMul: T(ab, 'M0SpeedUp.move_speed') ?? 1 },
         visible: true, fxTag: 'buff:parrot_m0_t[speed_up_core]' });
+      // its ON_BUFF_START ModifyAnimatorHookerReplacePair Move → Move_2_A on its mode, cleared as it ends: render/units.js FORMS
+      setForm(b, e, 'Run');
     },
     status(c, b, e, a) {
       if (c.status === 'freeze') { a.chill = true; return; }
@@ -179,13 +181,14 @@ function kitParrot(ab) {
       b.addBuff(e, { key: 'ab:parrotDown', flags: { unblockable: true }, persist: true });
       mode(b, e, 'Stun', false);   // parrot_a[fly] ON_BUFF_DISABLE SwitchMode 2 (no restart): no attack ability there
       if (down > 0) b.applyStatus(e, 'stun', { duration: down, source: null });
-      // the model's mode Stun (its hooker: Die → Stun_Die; idle / move / Default excluded, so kept): render/units.js FORMS
+      // the model's mode Stun (its hooker: Die → Stun_Die; Idle / Move / Default excluded, so the Stun clip goes on): render/units.js FORMS
       e.form = 'Stun';
       // `buff` / `on`: the moment of parrot_fly's ON_BUFF_DISABLE (its CreateEffect enemy_parrot_land: render/fxgame.js ebuffSwitch)
       b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'grounded', form: 'Stun', buff: 'parrot_fly', on: false });
     },
     tick(b, e, a) {
       if (a.chill && !e.s.flags.freeze) { a.chill = false; b.applyStatus(e, 'stun', { duration: PARROT_CHILL_STUN, source: null }); }
+      if (e.form === 'Run' && !e.hasBuff('ab:parrotRun')) setForm(b, e, null);   // the run over: Move back to Move_A
       // "离开上述异常效果影响后进入初始模式": s.flags.stun also holds while asleep / frozen (units.js), so a sleep that
       // outlasts the mode stun keeps it down; so does a 缚地 (flag `groundbind`)
       if (a.down && !e.s.flags.stun && !e.s.flags.groundbind) {

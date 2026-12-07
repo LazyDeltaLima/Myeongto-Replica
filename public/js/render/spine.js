@@ -693,8 +693,8 @@ export class SpineActor {
     if (this.mode === 'change') { this.stunWanted = b === 'stun'; if (b !== 'stun') this.base = b; return; }
     if (this.mode === 'held') { if (b !== 'stun') this.base = b; return; }   // a held change clip: the form's end decides
     if (b === 'stun') { this._enterStun(); return; }
-    if (this.mode === 'stun') this._leaveStun();
-    if (b === this.base && this.mode !== 'stun') return;
+    if (this.mode === 'stun') { this.base = b; this._leaveStun(); return; }
+    if (b === this.base) return;
     this.base = b;
     if (this.mode === 'base') this._play(this._baseName(), true);
   }
@@ -739,10 +739,13 @@ export class SpineActor {
   }
 
   _leaveStun() {
+    // a resting clip that is the looping stun clip itself goes on (a mode whose hooker excludes Idle / Move plays nothing
+    // for them, so the client's Stun clip keeps running: 吉兆飞鳞's Stun, render/units.js FORMS)
+    const keep = this.stunHow === 'clip' && this._stunLoops() && this.current === this._baseName();
     this.frozen = false;
     this.mode = 'base';
     this.stunHow = null;
-    this._play(this._baseName(), true);
+    if (!keep) this._play(this._baseName(), true);
   }
 
   /**

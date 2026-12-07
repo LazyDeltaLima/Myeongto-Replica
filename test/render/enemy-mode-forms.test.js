@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
+import { UF } from '../../shared/constants.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 
@@ -351,7 +352,8 @@ modelTest('吉兆飞鳞 grounded by a stun: mode Stun\'s Stun_Die while it lies 
   assert.deepEqual(r.forms.map((f) => f[0]), ['Stun'], 'mode Stun as it lands');
   assert.equal(e.mode, 'Stun', 'the sim\'s mode');
   assert.equal(e.form, 'Stun', 'the snapshot\'s form (a view built later)');
-  assert.deepEqual([v.actor.roles.die, v.actor.roles.idle, v.actor.roles.move.loop], ['Stun_Die', 'Idle_A', 'Move_A'], 'Die → Stun_Die only');
+  assert.deepEqual([v.actor.roles.die, v.actor.roles.idle, v.actor.roles.move.loop, v.actor.roles.attack], ['Stun_Die', 'Stun', 'Stun', null],
+    'Die → Stun_Die; Idle / Move / Default excluded (the Stun clip goes on); no attack ability');
   // the mode's 8 s stun over: it floats again in its first mode
   const back = play(h, e, v, 9);
   assert.deepEqual(back.forms.map((f) => f[0]), [null], 'back to its first mode');
@@ -364,6 +366,49 @@ modelTest('吉兆飞鳞 grounded by a stun: mode Stun\'s Stun_Die while it lies 
   play(h, e, v, 0.1);
   v.die();
   assert.equal(v.actor.current, 'Stun_Die', 'it falls on Stun_Die');
+});
+
+// what a 缚地 holding it down past the mode's 8 s stun shows: mode Stun's hooker excludes Idle / Move (UnitAnimator.PlayAnimation
+// plays nothing for them), so the Stun clip goes on — not the first mode's Idle_A, not restarted
+modelTest('吉兆飞鳞 held down by 缚地 past its 8 s stun: the Stun clip goes on (its mode excludes Idle / Move)', 'enemy_10045_parrot', async () => {
+  const ID = 'enemy_10045_parrot';
+  const h = arena(null);
+  h.step();
+  const e = h.spawn(ID, { pos: [9, 5], routeIndex: 0, mods: { speedMul: 0 } });
+  const v = await view(ID, e.x, e.y);
+  const snap = () => v.sync({ x: e.x, y: e.y, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: e.s.flags.stun ? UF.STUNNED : 0, anim: 0, vx: 0 }, h.b.time);
+  play(h, e, v, 0.1);
+  h.b.applyStatus(e, 'groundbind', { duration: 12, source: null });
+  play(h, e, v, 0.2);
+  snap();
+  assert.equal(v.actor.current, 'Stun', 'the mode\'s own stun: Stun');
+  const entry = v.actor.spine.state.tracks[0];
+  for (let i = 0; i < 9 / 0.5; i++) { play(h, e, v, 0.5); snap(); }
+  assert.ok(!e.s.flags.stun && e.s.flags.groundbind && e.form === 'Stun', 'the stun is over, 缚地 holds it down');
+  assert.equal(v.actor.current, 'Stun', 'still the Stun clip, not Idle_A');
+  assert.ok(v.actor.spine.state.tracks[0] === entry, 'the same Stun clip going on, not played again');
+  const back = play(h, e, v, 4);
+  snap();
+  assert.deepEqual(back.forms.map((f) => f[0]), [null], '缚地 over: it floats again');
+  assert.equal(v.actor.current, 'Idle_A', 'its first mode\'s idle');
+});
+
+// parrot_m0_t[speed_up_core] (its first hit): ON_BUFF_START ModifyAnimatorHookerReplacePair Move → Move_2_A while it runs
+modelTest('吉兆飞鳞 running after its first hit walks on Move_2_A; the run over, Move_A again', 'enemy_10045_parrot', async () => {
+  const ID = 'enemy_10045_parrot';
+  const h = arena(null);
+  h.step();
+  const e = h.spawn(ID, { pos: [9, 5], routeIndex: 0, mods: { speedMul: 0 } });
+  const v = await view(ID, e.x, e.y);
+  play(h, e, v, 0.1);
+  h.b.dealDamage(null, e, { amount: 10, type: 'true' });
+  const r = play(h, e, v, 0.2);
+  assert.deepEqual(r.forms.map((f) => f[0]), ['Run'], 'the run as it is first hit');
+  assert.ok(e.hasBuff('ab:parrotRun') && e.form === 'Run', 'the sim\'s run and form');
+  assert.equal(v.actor.roles.move.loop, 'Move_2_A');
+  const end = play(h, e, v, (E.enemies ?? E)[ID].talents.bb['M0SpeedUp.duration'] + 0.2);
+  assert.deepEqual(end.forms.map((f) => f[0]), [null], 'its end');
+  assert.equal(v.actor.roles.move.loop, 'Move_A');
 });
 
 // 2026-11-26: modes the sim switched without telling the view (each mode's UnitMode `_animatorHooker`, the channel of

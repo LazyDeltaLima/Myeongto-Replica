@@ -1184,8 +1184,8 @@
         "enemy_9024_acsgnt": [1,1,0,45249,74477]
       },
       "hooks": [1,93,5435,991,1075,3120,3120,10809,75,75,31,27,0,26883,2083,81,74,0,1,105,25,0,0],
-      "events": {"atk":1384,"bounty":7,"castHit":3,"deploy":17,"die":75,"dmg":3120,"engage":9,"face":84,"fx":588,"heal":639,"layer":25,"skill":58,"spawn":88,"status":842,"swing":1059,"tplfx":77},
-      "fx": {"anchor":2,"aoe":8,"bandage":8,"bombard":12,"bombardShell":12,"displace":17,"enemyShot":30,"enemySkill":8,"explode":1,"garrison":57,"garrisonGrant":1,"healField":1,"iceSpike":99,"kitHit":97,"lure":3,"phase":1,"pull":4,"snow":100,"spGift":48,"stacks":3,"summon":1,"tornado":4,"tornadoPulse":24,"zone":47},
+      "events": {"atk":1384,"bounty":7,"castHit":3,"deploy":17,"die":75,"dmg":3120,"engage":9,"face":84,"fx":590,"heal":639,"layer":25,"skill":58,"spawn":88,"status":842,"swing":1059,"tplfx":77},
+      "fx": {"anchor":2,"aoe":8,"bandage":8,"bombard":12,"bombardShell":12,"displace":17,"enemyShot":30,"enemySkill":8,"explode":1,"garrison":57,"garrisonGrant":1,"healField":1,"iceSpike":99,"kitHit":97,"lure":3,"phase":3,"pull":4,"snow":100,"spGift":48,"stacks":3,"summon":1,"tornado":4,"tornadoPulse":24,"zone":47},
       "snaps": "0df96dd4 57edb91e d6d8d17b 7635e819 f464a437 77287967 2179e5ef 676ac035 fabe5276 20d018d7 a20e12dc a7266f73 9232f5d4 5b9ec894 ff3910bd ed884c74 b1d239ce 87a0d362 8d94ea82"
     },
     "roster-018": {
@@ -4149,8 +4149,8 @@
         "enemy_9006_actoxi": [15,10,5,7173,370635]
       },
       "hooks": [1,100,5095,593,593,1726,1742,990,56,86,46,44,0,10728,821,14,70,23,1,73,4,0,2],
-      "events": {"atk":791,"bounty":2,"castHit":19,"deploy":27,"die":63,"dmg":1740,"engage":9,"face":21,"fx":199,"heal":325,"layer":4,"leak":23,"skill":90,"spawn":91,"status":822,"swing":375,"tplfx":10},
-      "fx": {"aoe":4,"charges":40,"dilemma":3,"displace":3,"dodge":2,"dollEnd":1,"ebnhlzVolley":2,"enemyShot":6,"frostNova":19,"garrison":2,"kitHit":46,"mysticHeld":5,"mysticStore":14,"parry":2,"phase":2,"pull":3,"shield":2,"shieldBreak":2,"substitute":1,"summon":11,"weightless":4,"zone":25},
+      "events": {"atk":791,"bounty":2,"castHit":19,"deploy":27,"die":63,"dmg":1740,"engage":9,"face":21,"fx":201,"heal":325,"layer":4,"leak":23,"skill":90,"spawn":91,"status":822,"swing":375,"tplfx":10},
+      "fx": {"aoe":4,"charges":40,"dilemma":3,"displace":3,"dodge":2,"dollEnd":1,"ebnhlzVolley":2,"enemyShot":6,"frostNova":19,"garrison":2,"kitHit":46,"mysticHeld":5,"mysticStore":14,"parry":2,"phase":4,"pull":3,"shield":2,"shieldBreak":2,"substitute":1,"summon":11,"weightless":4,"zone":25},
       "snaps": "d308daa6 73291b4c 31ea2127 ea372717 2ff52cdc 3dda8125 033eb6e5 0d311377 6572469d 4d9994e1 844a0bd0 b7bea00d a8ee1659 50ba502c 00161c27 d3b3b89d 2d51d973"
     },
     "roster-062": {
