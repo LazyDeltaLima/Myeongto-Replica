@@ -1885,6 +1885,8 @@
   "道具补给：{supply} / 机密商店：{shop}": "Item Supply: {supply} / Secret Shop: {shop}",
   "第 {n} 回合": "Round {n}",
   "敌方强化效果": "Enemy effect",
+  "对比官方{difficulty}的最终攻势：{list}": "Final Assault vs. official {difficulty}: {list}",
+  "对比官方{difficulty}的隐秘核心：{list}": "Hidden Core vs. official {difficulty}: {list}",
   "到第 {n} 回合累计 攻击力 ×{a} · 生命值 ×{h}": "Total through round {n}: ATK ×{a} · HP ×{h}",
   "不加新效果": "No new effect",
   "第 {n} 回合 · {what}": "Round {n} · {what}",

@@ -235,7 +235,8 @@ export function customFound(custom, difficulty, size, season) {
   /** @type {Record<string, (id: string) => { name?: string, hidden?: boolean } | null | undefined>} */
   const lookup = { bond: (id) => st.lookup('bonds', id), boss: (id) => st.lookup('bosses', id) ?? data.lendable('bosses', id),
     stage: (id) => own.stage(id) ?? data.lendable('stages', id), type: (id) => own.type(id) ?? data.lendable('types', id), effect: (id) => st.lookup('effects', id) };
-  const lines = customSummary(custom, { ...base, name: (kind, id) => lookup[kind](id)?.name || id, hidden: (id) => !!lookup.boss(id)?.hidden });
+  const lines = customSummary(custom, { ...base, name: (kind, id) => lookup[kind](id)?.name || id, hidden: (id) => !!lookup.boss(id)?.hidden,
+    mode, modes: cfg?.modes, effects: st.getRaw('effects') });
   return { n: customDiffs(custom, base).length, lines: lines.map((l) => l.text), items: lines };
 }
 

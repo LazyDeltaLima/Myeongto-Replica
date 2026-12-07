@@ -218,10 +218,13 @@ test('the stat curve chart leaves out the custom line while it is the official o
 test('every round plan of the dialog is the match\'s: customRoundPlan(customPlanMode(…)) — the base order keeps its 机变 rounds when rounds are dropped', () => {
   // server/match/gamedata.js builds its plan from customPlanMode (the base order's spRounds): a plan of the dialog built
   // from the room's mode alone drops other rounds than the match does once the base differs from the room's difficulty
-  const src = read('public/js/ui/customRules.js');
-  const calls = [...src.matchAll(/customRoundPlan\(([^,]+?),/g)].map((m) => m[1].trim());
-  assert.ok(calls.length >= 3, `the 回合 tab, the cumulative rows and 进程's prep table build plans (${calls.length})`);
-  for (const a of calls) assert.match(a, /^customPlanMode\(/, `customRoundPlan(${a}, …) in ui/customRules.js: pass customPlanMode(mode, modes, enemies.base)`);
+  // the cumulative rows and the summary's multipliers come from shared/ruleset.js customMatchRows, checked here too
+  const calls = (p) => [...read(p).matchAll(/(?<!function )customRoundPlan\(([^,]+?),/g)].map((m) => [p, m[1].trim()]);
+  const dialog = calls('public/js/ui/customRules.js');
+  assert.ok(dialog.length >= 2, `the 回合 tab and 进程's prep table build plans (${dialog.length})`);
+  assert.match(read('public/js/ui/customRules.js'), /cus: customMatchRows\(/, 'the cumulative rows');
+  assert.match(read('shared/ruleset.js'), /customEnemyRows\(mode, modes, effects, enemies, customRoundPlan\(customPlanMode\(/, 'customMatchRows');
+  for (const [p, a] of [...dialog, ...calls('public/js/ui/customSummary.js')]) assert.match(a, /^customPlanMode\(/, `customRoundPlan(${a}, …) in ${p}: pass customPlanMode(mode, modes, enemies.base)`);
 });
 
 test('the 回合 tab (maintainer decision 2026-12-07): its diffs, the round count moved from 进程, the leaders\' percents in 敌方领袖', async () => {

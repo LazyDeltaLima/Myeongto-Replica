@@ -80,7 +80,7 @@ test('回合 (maintainer decisions 2026-12-04 / 2026-12-07): the base order, the
   const l = customSummary(c, { name, rounds: 14, difficulty: 'HARD' });
   assert.deepEqual(l.map((x) => [x.key, x.text]), [
     ['flow.rounds', '回合数 16'], ['enemies.base', '基础顺序：终极'],
-    ['enemies.rounds.sp', '机变回合：第 3 回合 无、第 6 回合 随机 (悬赏 64 % · 商店 18 % · 战术 18 %)、第 9 回合 随机 (悬赏 50 % · 补给 50 %)、第 11 回合 战术'],
+    ['enemies.rounds.sp', '机变回合：第 3 回合 无、第 6 回合 随机 (悬赏 64 %、商店 18 %、战术 18 %)、第 9 回合 随机 (悬赏 50 %、补给 50 %)、第 11 回合 战术'],
     ['enemies.rounds.fx', '敌方强化效果：第 5 回合 effect:aceffect_enemy_8、第 13 回合 无效果'], ['leaders.stats', '敌方领袖：生命值 150%'],
   ]);
   assert.ok(!customSummary(c, { name, rounds: 14, difficulty: 'ABYSS' }).some((x) => x.key === 'enemies.base'), "the room's own difficulty as the base is no line (as customDiffs)");
@@ -143,6 +143,33 @@ test('a custom match on the real match path: matchInfoModel names the bonds, lea
     const o = makeMatch({ mode: 'coop', difficulty: 'HARD', humans: 1, seed: 3, fake: true, ruleset: rulesetWire(preset) }).start();
     assert.equal(matchInfoModel(JSON.parse(JSON.stringify(o.m.publicView())), { bonds: data.list('bonds') }).custom, null, preset);
   }
+});
+
+test('enemy effects carry their values; the multipliers against the room\'s official order at the 最终攻势, and the 隐秘核心 when it differs', () => {
+  const config = JSON.parse(read('data/seasons/act3autochess/config.json'));
+  const effects = JSON.parse(read('data/seasons/act3autochess/effects.json'));
+  const mode = config.modes.mode_multi_hard;
+  const ctx = { mode, modes: config.modes, effects, rounds: mode.lastRound, difficulty: 'HARD', name: (_k, id) => effects[id].name };
+  const of = (rounds) => customSummary({ enemies: { rounds } }, ctx);
+  const text = (l) => l.map((x) => [x.key, x.text]);
+  const xix = '攻坚装备XIX (攻击力 +10%、生命值 +20%)';
+  // two rounds: 5 replaces the official 补给线II, 8 has none officially; the change carries to the end
+  const mid = of({ 5: { fx: 'aceffect_enemy_9' }, 8: { fx: 'aceffect_enemy_13' } });
+  assert.deepEqual(text(mid), [
+    ['enemies.rounds.fx', `敌方强化效果：第 5 回合 ${xix}、第 8 回合 攻坚装备XXIX (攻击力 +13%、生命值 +20%)`],
+    ['enemies.cum.final', '对比官方绝境的最终攻势：攻击力 ×1.24、生命值 ×1.11'],
+  ]);
+  assert.deepEqual(mid[0].items, [`第 5 回合：${xix}`, '第 8 回合：攻坚装备XXIX (攻击力 +13%、生命值 +20%)']);
+  // a higher-looking effect in the place of the official one may leave the HP lower
+  assert.equal(of({ 5: { fx: 'aceffect_enemy_9' } })[1].text, '对比官方绝境的最终攻势：攻击力 ×1.10、生命值 ×0.92');
+  // the 隐秘核心 alone: named, not numbered, and only its multiplier line
+  assert.deepEqual(text(of({ [mode.lastRound + 1]: { fx: 'aceffect_enemy_9' } })), [
+    ['enemies.rounds.fx', `敌方强化效果：隐秘核心 ${xix}`],
+    ['enemies.cum.hidden', '对比官方绝境的隐秘核心：攻击力 ×1.10、生命值 ×1.11'],
+  ]);
+  // nothing set: no line at all; another base order alone: the multipliers
+  assert.deepEqual(of({}), []);
+  assert.deepEqual(customSummary({ enemies: { base: 'ABYSS' } }, ctx).map((x) => x.key).slice(0, 2), ['enemies.base', 'enemies.cum.final']);
 });
 
 test('the screens show it: MatchInfo (briefing, draft dialog), the in-game 本局信息 tab, the step header tag, the briefing\'s battlefield count', () => {

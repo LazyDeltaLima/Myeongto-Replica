@@ -1137,13 +1137,16 @@ describe('screen helpers', () => {
     let lines = inviteMessage(room, 'Host').split('\n');
     assert.equal(lines.length, 2);
     assert.match(lines[0], /\?room=ABCD Host邀请你加入卫戍协议：盟约【/);
-    assert.equal(lines[1], '8 人同盟 · 休闲');
+    assert.equal(lines[1], '8 人同盟 / 休闲');
     lines = inviteMessage({ ...room, size: undefined, ruleset: undefined }, 'Host').split('\n');
-    assert.equal(lines[1], '4 人同盟 · 经典', 'no size / ruleset: 4 seats, the default preset');
+    assert.equal(lines[1], '4 人同盟 / 经典', 'no size / ruleset: 4 seats, the default preset');
     lines = inviteMessage({ ...room, ruleset: { preset: 'custom', custom: { leaders: { hp: 150 }, flow: { lpShared: true } } } }, 'Host').split('\n');
-    assert.deepEqual(lines.slice(1), ['8 人同盟 · 自定义', '自定义规则', '- 敌方领袖：生命值 150%', '- 所有回合共享目标生命值']);
+    assert.deepEqual(lines.slice(1), ['8 人同盟 / 自定义', '自定义规则', '- 敌方领袖：生命值 150%', '- 所有回合共享目标生命值']);
     lines = inviteMessage({ ...room, ruleset: { preset: 'custom' } }, 'Host').split('\n');
     assert.equal(lines[2], '自定义规则：与官方规则相同');
+    // the rounds whose enemy effect was set: one bullet each below the line's head
+    lines = inviteMessage({ ...room, ruleset: { preset: 'custom', custom: { enemies: { rounds: { 5: { fx: '' }, 8: { fx: '' } } } } } }, 'Host').split('\n');
+    assert.deepEqual(lines.slice(3, 6), ['- 敌方强化效果', '  • 第 5 回合：无效果', '  • 第 8 回合：无效果']);
   });
 
   test('room: spectator seats (community report #26) — isSpectating; roomFacts never counts a spectator as a player', async () => {

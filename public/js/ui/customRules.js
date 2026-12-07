@@ -30,9 +30,9 @@ import {
   sanitizeCustom, customDiffs, customRoundPlan, customPrepSeconds, customStagePool, customPoolCount, CUSTOM_OFFICIAL, CUSTOM_CASUAL,
   CUSTOM_LIMITS, CUSTOM_FIRST_HALF_STAGES, OFFICIAL_TYPE_COUNT, officialBans, customBanLimits, seasonOfficialOptions, customEnemyRows,
   customPlanMode, customBaseMode, customSpDefault, customSpRound, customSpCards, withCustomRound, enemyEffectStep, enemyEffectBuffs, enemySupplyBuff,
-  ENEMY_FOLD_START, CUSTOM_SP_FAMILIES, CUSTOM_SP_MIN_FAMILIES,
+  ENEMY_FOLD_START, customMatchRows, CUSTOM_SP_FAMILIES, CUSTOM_SP_MIN_FAMILIES,
 } from '../../../shared/ruleset.js';
-import { BASE_LABELS, SP_SHORT, weightPct } from './customSummary.js';
+import { BASE_LABELS, SP_SHORT, weightPct, fxVals } from './customSummary.js';
 import { borrowSeasons, fitCustomToSeason, lendableBoss, lendableStage, lendableType, sameField } from '../../../shared/seasonBorrow.js';
 import { seasonInfo } from '../../../shared/seasons.js';
 import { modeIdFor, DIFFICULTIES, LARGE_SEATS, isGrade, gradeDifficulty } from '../../../shared/constants.js';
@@ -429,12 +429,6 @@ function fxInfos(raw) {
   });
 }
 
-/** @param {number} m */
-const pctText = (m) => { const p = Math.round((m - 1) * 100); return `${p < 0 ? '−' : '+'}${Math.abs(p)}%`; };
-/** What an effect changes. @param {Pick<FxInfo, 'atk' | 'hp' | 'speed' | 'aspdAdd'>} f */
-const fxVals = (f) => [f.atk !== 1 && t('攻击力 {v}', { v: pctText(f.atk) }), f.hp !== 1 && t('生命值 {v}', { v: pctText(f.hp) }),
-  f.aspdAdd && t('攻击速度 +{n}', { n: f.aspdAdd }), f.speed !== 1 && t('移动速度 {v}', { v: pctText(f.speed) })].filter(Boolean).join(' · ');
-
 /**
  * A round's entry of an official order (config.json enemyEffects: an effect id, or a round's own share no single effect
  * gives — 盟约 多人终极 6 / 7 / 13 / 14, maintainer decision 2026-12-04 5) as the editor names it: full name, values, short.
@@ -449,7 +443,7 @@ function entryText(e, byId) {
   }
   const o = e && typeof e === 'object' ? /** @type {Record<string, unknown>} */ (e) : {};
   const n = (/** @type {string} */ k) => (typeof o[k] === 'number' ? /** @type {number} */ (o[k]) : 1);
-  return { name: t('官方值'), vals: [n('atk') !== 1 && t('攻击力 ×{v}', { v: n('atk').toFixed(2) }), n('hp') !== 1 && t('生命值 ×{v}', { v: n('hp').toFixed(2) })].filter(Boolean).join(' · '), short: t('官方值') };
+  return { name: t('官方值'), vals: [n('atk') !== 1 && t('攻击力 ×{v}', { v: n('atk').toFixed(2) }), n('hp') !== 1 && t('生命值 ×{v}', { v: n('hp').toFixed(2) })].filter(Boolean).join(t('、')), short: t('官方值') };
 }
 
 /**
@@ -741,16 +735,13 @@ function EffectPicker({ r, cur, infos, official, hasOfficial, prev, modes, onPic
 }
 
 /**
- * The enemies' multipliers per round as the match spawns them (shared/ruleset.js customEnemyRows over
- * customRoundPlan(customPlanMode(…)), as server/match/gamedata.js reads them): the room's official order and the custom
- * one (base order, rounds set by hand, round count).
+ * The enemies' multipliers per round as the match spawns them (shared/ruleset.js customMatchRows): the room's official
+ * order and the custom one (base order, rounds set by hand, round count).
  * @param {Rules} work @param {Bag} mode
  */
 function cumRows(work, mode) {
   const modes = data.get('config')?.modes, effects = data.getRaw('effects');
-  /** @param {Rules['enemies'] | null} enemies @param {number | null} n */
-  const rows = (enemies, n) => customEnemyRows(mode, modes, effects, enemies, customRoundPlan(customPlanMode(mode, modes, enemies?.base), n));
-  return { off: rows(null, null), cus: rows(work.enemies, work.flow.rounds) };
+  return { off: customMatchRows(mode, modes, effects), cus: customMatchRows(mode, modes, effects, work.enemies, work.flow.rounds) };
 }
 
 /** The cumulative table's columns: rounds 5 and 10, the final assault, the 隐秘核心 (when the mode has one). */

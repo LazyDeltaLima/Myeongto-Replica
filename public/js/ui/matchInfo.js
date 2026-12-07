@@ -128,6 +128,7 @@ function customLines(pub, bonds, mode, bans) {
     difficulty: typeof mode?.difficulty === 'string' ? mode.difficulty : null,
     name,
     hidden: (/** @type {string} */ id) => !!data.lookup('bosses', id)?.hidden,
+    mode, modes: data.get('config')?.modes, effects: data.getRaw('effects'),
   });
 }
 

@@ -714,6 +714,17 @@ export function customEnemyRows(mode, modes, effects, enemies, plan) {
   return { rounds, hidden: plan.hidden ? next(plan.hidden, plan.rounds.length + 1) : null };
 }
 
+/**
+ * customEnemyRows over the round plan of a match with these settings (as server/match/gamedata.js reads them) — what the
+ * settings dialog and the rules summary show; `enemies` null and `rounds` null = the room's official order.
+ * @param {(EffectMode & { lastRound?: number, hiddenRound?: number | null }) | null | undefined} mode the room's mode
+ * @param {unknown} modes config.json modes @param {unknown} effects the season's effects.json
+ * @param {{ base?: unknown, rounds?: unknown } | null} [enemies] @param {number | null} [rounds] the custom round count
+ */
+export function customMatchRows(mode, modes, effects, enemies = null, rounds = null) {
+  return customEnemyRows(mode, modes, effects, enemies, customRoundPlan(customPlanMode(mode || {}, modes, enemies?.base), rounds));
+}
+
 /** A round's enemy multipliers (customEnemyRows; supplyHp 1 / aspdAdd 0 = none). @typedef {{ atk: number, hp: number, speed: number, supplyHp: number, aspdAdd: number }} EnemyRow */
 
 /**

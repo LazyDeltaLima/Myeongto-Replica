@@ -318,7 +318,7 @@ export function inviteLink(code, season = DEFAULT_SEASON) {
 /**
  * The copied invitation: the link with its invitation line (#103: 「{name}邀请你加入卫戍协议：盟约【{difficulty}】」), then
  * the room's size and 规则 preset, and in a 自定义 room its differences from the official rules, one per line, as the
- * match screens list them (ui/customSummary.js).
+ * match screens list them (ui/customSummary.js) — the rounds of a line that lists them as bullets below it.
  * @param {RoomState | null | undefined} room room.state payload
  * @param {string} name the inviting Doctor's name
  * @returns {string}
@@ -332,7 +332,7 @@ export function inviteMessage(room, name) {
     `${inviteLink(room?.code ?? '', room?.season)} ${seasonOf(room?.season) === DEFAULT_SEASON
       ? t('{name}邀请你加入卫戍协议：盟约【{difficulty}】', { name: name ?? '', difficulty })
       : t('{name}邀请你加入卫戍协议：{season}【{difficulty}】', { name: name ?? '', season: seasonName(room?.season), difficulty })}`,
-    `${t('{n} 人同盟', { n: seatsOf(room?.size) })} · ${presetName(rs)}`,
+    `${t('{n} 人同盟', { n: seatsOf(room?.size) })} / ${presetName(rs)}`,
   ];
   if (rs.custom) {
     const mode = DIFFICULTIES.includes(diff) ? getMode(modeIdFor('coop', diff)) : null;
@@ -344,8 +344,9 @@ export function inviteMessage(room, name) {
       difficulty: DIFFICULTIES.includes(diff) ? diff : null,
       name: (kind, id) => lookup[kind](id)?.name || id,
       hidden: (id) => !!getBoss(id)?.hidden,
+      mode, modes: getConfig()?.modes, effects: data.getRaw('effects'),
     });
-    if (lines.length) out.push(t('自定义规则'), ...lines.map((l) => `- ${l.text}`));
+    if (lines.length) out.push(t('自定义规则'), ...lines.flatMap((l) => (l.items ? [`- ${l.head}`, ...l.items.map((x) => `  • ${x}`)] : [`- ${l.text}`])));
     else out.push(t('{who}：{list}', { who: t('自定义规则'), list: t('与官方规则相同') }));
   }
   return out.join('\n');
@@ -790,10 +791,10 @@ export function RoomScreen() {
   }, [room]);
   // 名片干员: the operators a seat card can show and the default pool (ui/seatArt.js), one's own pick (a pref the sync
   // sends: ui/cardSync.js)
-  // factions: the 特训敌人 names of a custom room's summary (the invitation text)
+  // factions, config, effects: the 特训敌人 names, enemy effects and multipliers of a custom room's summary (the invitation text)
   // local: the 立绘 (chararts) the seat cards draw by their RectTransform frame (ui/seatArt.js seatIllust)
   // — of every offered season (ui/seatCards.js; the default card's pool is the room's season's)
-  useData('chess', 'assets', 'backups', 'factions', 'local');
+  useData('chess', 'assets', 'backups', 'factions', 'local', 'config', 'effects');
   const { list: cardList, cards } = useCardOperators();
   const myCard = useStore((s) => s[CARD_KEY], Object.is, cardStore);
   // the seat cards' skins (ui/seatArt.js seatCardSkin): one's own choice, the seats' published ones, with the skin data
