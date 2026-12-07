@@ -264,12 +264,14 @@ export class BattleQueries {
   /**
    * Allies (not devices) within tiles `keys`, sorted by HP ratio (lowest first) that need healing. A `noHeal` (禁疗) ally
    * is left out unless the healer's profile heals it through its 禁疗 (`healThrough(healer, ally)`: 凯尔希's Mon3tr —
-   * damage.js heal).
+   * damage.js heal). A `trapCategory` one (entity category TRAP_OR_ITEM) is left out as well — the heal selectors take
+   * `_targetCategory` 1 DEFAULT and the category check runs before every other one (Battle.allySelectable), the healer's
+   * `healThrough` included; `opts.trapCategory`: a selector whose category takes TRAP_OR_ITEM.
    * @param {readonly number[] | Set<number> | null | undefined} keys @param {Unit | null} healer
-   * @param {boolean} [includeElement] @returns {Unit[]}
+   * @param {boolean} [includeElement] @param {{ trapCategory?: boolean }} [opts] @returns {Unit[]}
    * @this {Battle}
    */
-  injuredAlliesInKeys(keys, healer, includeElement = false) {
+  injuredAlliesInKeys(keys, healer, includeElement = false, opts) {
     /** @type {Unit[]} */
     const out = [];
     if (!keys) return out;
@@ -278,6 +280,7 @@ export class BattleQueries {
     for (const a of this.allyUnits) {
       if (!a.alive || !a.deployed || a.hidden || a.kind === 'device') continue;
       if (!set.has(a.tileR * COLS + a.tileC)) continue;
+      if (a !== healer && a.s.flags.trapCategory && !opts?.trapCategory) continue;
       if (a !== healer && (((a.s.flags.noHeal || a.s.flags.isolated) && !(through && through(healer, a))) || (a.profile && a.profile.noHeal))) continue;
       const injured = a.hp < a.s.maxHp - 1e-6;
       const elem = includeElement && (a.elem.burn + a.elem.neural + a.elem.apoptosis + a.elem.erosion + a.elem.rampage) > 0;
@@ -321,39 +324,49 @@ export class BattleQueries {
   /**
    * Allies inside `unit`'s current range (for auras) — not the 孤立 ones ("无法被同阵营选中": 炎佑), `unit` aside, unless
    * `ignoreAllyTargetFree`: the client's TargetOptions option of that name lets a friendly selector take a 孤立 ally
-   * (`TargetOptions._VerifyAdvanced`; the 鼓舞 auras of 魔王 S2 / S3 and 浊心斯卡蒂 S2 / S3 have it) — never a `trapCategory`
-   * one (category TRAP_OR_ITEM: their `_targetCategory` 1 DEFAULT does not take it). docs/rules/sim.md
-   * 「치료 금지와 孤立」. `own`: inside its own range without any 攻击距离 extend instead (ownRangeKeys: a range box that is
-   * not `_extendable`).
-   * @param {Unit} unit @param {{ ignoreAllyTargetFree?: boolean, own?: boolean }} [opts]
+   * (`TargetOptions._VerifyAdvanced`; the 鼓舞 auras of 魔王 S2 / S3 and 浊心斯卡蒂 S2 / S3 have it); never a `trapCategory`
+   * one unless `trapCategory` (Battle.allySelectable). docs/rules/sim.md 「치료 금지와 孤立」. `own`: inside its own range
+   * without any 攻击距离 extend instead (ownRangeKeys: a range box that is not `_extendable`).
+   * @param {Unit} unit @param {{ ignoreAllyTargetFree?: boolean, trapCategory?: boolean, own?: boolean }} [opts]
    * @this {Battle}
    */
   alliesInGrid(unit, opts) {
     const set = opts?.own ? this.ownRangeKeys(unit) : unit.rangeKeySet || new Set(unit.rangeKeys || []);
-    const all = !!opts?.ignoreAllyTargetFree;
     return this.allyUnits.filter((a) => a.alive && a.deployed && !a.hidden && a.kind !== 'device' && set.has(a.tileR * COLS + a.tileC)
-      && (all ? (a === unit || !a.s.flags.trapCategory) : this.allySelectable(a, unit)));
+      && this.allySelectable(a, unit, opts));
   }
 
   /**
-   * May an ability of ally `by` select ally `a`? Never a 孤立 unit (炎佑, 从不混淆的方向; flag `isolated`) other than `by`
-   * itself — PRTS 选择器: selectors decide "天赋是否能给予某个干员Buff" and every heal / buff / aura target, and their 可选判定
-   * rejects a 孤立 target of a friendly selector ("若掩码中孤立为1，且选择器的阵营与目标为友好关系，则不可选中"; user playtest #6
-   * item 18). Enemies still target it (a hostile selector). 禁疗 only keeps heals off (heal pipeline, injuredAlliesInKeys).
+   * May an ability of ally `by` select ally `a`? Never one other than `by` itself that is:
+   * - of entity category TRAP_OR_ITEM (flag `trapCategory`: 医疗无人机, 诅咒娃娃, 海嗣 … — tokens.json `trapCategory`, read from
+   *   the summon's prefab) unless `opts.trapCategory`: the client's target check tests the selector's `targetCategory` mask
+   *   against the unit's category before anything else (`BattleUtil.VerifyTarget`, ahead of `_VerifyAdvanced`, so no
+   *   ignore-option passes it), and nearly every friendly selector takes 1 DEFAULT only — `trapCategory` is for the few whose
+   *   mask holds 2 (维娜·维多利亚's 诸王的叹息; 공식 클라에서 확인);
+   * - 孤立 (炎佑, 从不混淆的方向; flag `isolated`) unless `opts.ignoreAllyTargetFree` — PRTS 选择器: selectors decide
+   *   "天赋是否能给予某个干员Buff" and every heal / buff / aura target, and their 可选判定 rejects a 孤立 target of a friendly
+   *   selector ("若掩码中孤立为1，且选择器的阵营与目标为友好关系，则不可选中"; user playtest #6 item 18).
+   * Enemies still target a 孤立 unit (a hostile selector). 禁疗 only keeps heals off (heal pipeline, injuredAlliesInKeys).
+   * docs/rules/sim.md 「치료 금지와 孤立」.
    * @param {Unit | null | undefined} a @param {Unit | null} [by]
+   * @param {{ ignoreAllyTargetFree?: boolean, trapCategory?: boolean } | null} [opts]
    * @this {Battle}
    */
-  allySelectable(a, by = null) {
-    return !!a && (a === by || !a.s.flags.isolated);
+  allySelectable(a, by = null, opts = null) {
+    if (!a) return false;
+    if (a === by) return true;
+    if (a.s.flags.trapCategory && !opts?.trapCategory) return false;
+    return !a.s.flags.isolated || !!opts?.ignoreAllyTargetFree;
   }
 
   /**
-   * Deployed allies (no devices) an ability of ally `by` may select: allies(ownerId) without the 孤立 ones.
-   * @param {Unit | null} by @param {string | null} [ownerId]
+   * Deployed allies (no devices) an ability of ally `by` may select: allies(ownerId) without the ones Battle.allySelectable
+   * refuses (孤立, category TRAP_OR_ITEM).
+   * @param {Unit | null} by @param {string | null} [ownerId] @param {{ ignoreAllyTargetFree?: boolean, trapCategory?: boolean } | null} [opts]
    * @this {Battle}
    */
-  alliesFor(by, ownerId = null) {
-    return this.allies(ownerId).filter((a) => this.allySelectable(a, by));
+  alliesFor(by, ownerId = null, opts = null) {
+    return this.allies(ownerId).filter((a) => this.allySelectable(a, by, opts));
   }
 
   /**

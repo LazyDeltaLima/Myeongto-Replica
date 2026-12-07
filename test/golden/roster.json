@@ -1292,12 +1292,12 @@
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null],
         ["p1","~1","token","token_10030_mlyss_wtrman",null,null,0,0,46,0,7922,2044,0,9,null],
         ["p1","~2","token","token_10030_mlyss_wtrman",null,null,0,0,131,0,284,2956,656,11,null],
-        ["p1","~1","token","token_10017_skadi2_dedant",null,null,123.2,0,213,0,0,0,0,0,null],
+        ["p1","~1","token","token_10017_skadi2_dedant",null,null,100,0,213,0,0,0,0,0,null],
         ["p1","~3","token","token_10030_mlyss_wtrman",null,null,0,0,215,1,14335,2395,63,18,null],
         ["p1","~4","token","token_10030_mlyss_wtrman",null,null,2044.44,0,357,3,17098,2585,1017,24,null],
         ["p1","~2","token","token_10017_skadi2_dedant",null,null,100,0,433,0,0,0,0,0,null],
         ["p1","~5","token","token_10030_mlyss_wtrman",null,null,0,0,470,1,17314,2741,696,30,null],
-        ["p1","~3","token","token_10017_skadi2_dedant",null,null,123.2,0,594,0,0,0,0,0,null],
+        ["p1","~3","token","token_10017_skadi2_dedant",null,null,100,0,594,0,0,0,0,0,null],
         ["p1","~6","token","token_10030_mlyss_wtrman",null,null,2332.18,1,603,1,7261,0,0,18,null]
       ],
       "enemies": {
@@ -1322,7 +1322,7 @@
       "hooks": [1,147,5938,591,591,1317,1494,3534,127,132,44,40,31,35772,390,7,122,0,1,127,11,4,0],
       "events": {"atk":701,"bounty":6,"castHit":7,"deploy":23,"die":132,"dmg":1408,"engage":15,"face":150,"fx":405,"heal":148,"layer":11,"skill":84,"spawn":147,"status":580,"swing":667},
       "fx": {"beam":2,"bombard":31,"bombardShell":31,"burst":4,"camouflage":2,"copy":1,"dp":5,"enemySkill":1,"enemySkillEnd":1,"firewall":1,"garrison":8,"kitHit":25,"lightning":87,"link":1,"lock":31,"lure":2,"manifoldUp":1,"phase":1,"refresh":8,"scorchBurst":15,"snow":14,"spGain":3,"split":6,"stacks":106,"storm":7,"summon":4,"talent":1,"tide":4,"wanted":2},
-      "snaps": "c02c616b fe06de05 10c5a22d 86bd3db6 e5ffba11 8d4d875b 25158dfe 5ee98667 da39e44c 3507c0ea 16f49644 3b7644b1 ca9fc426 188a1371 1d42f3ab 71c5598f 807e29e5 92624ff8 bc8bc5cf e4e43f51"
+      "snaps": "c02c616b fe06de05 10c5a22d 86bd3db6 e5ffba11 d7da9d0c 93d0965f ec4ac4bc 604b74f1 11edff93 111a55e5 5f8ebc3c 7b27e267 f804aeac 90fec3c6 147d1492 be33a424 58049949 fa713c52 ed01bade"
     },
     "roster-019": {
       "about": "pass 0 band 7: chess_char_6_15_b chess_char_6_19_b chess_char_5_01_b chess_char_5_05_b chess_char_6_17_b chess_char_6_13_b chess_char_6_14_b chess_char_6_16_b chess_char_6_18_b chess_char_6_20_b chess_char_5_02_b chess_char_5_03_b",
@@ -2983,7 +2983,7 @@
       "hooks": [1,171,6900,242,242,530,542,1573,26,166,15,14,6,5346,526,21,134,132,1,27,1,2,0],
       "events": {"atk":293,"bounty":1,"castHit":2,"deploy":37,"die":34,"dmg":530,"engage":7,"fx":291,"heal":52,"layer":1,"leak":132,"skill":29,"spawn":150,"status":568,"swing":263},
       "fx": {"blessing":1,"blink":5,"burst":2,"camouflage":2,"charges":3,"displace":2,"enemySkill":2,"explode":66,"garrison":1,"garrisonGrant":2,"heal":1,"kitHit":48,"link":2,"parry":12,"pull":1,"snow":25,"stacks":37,"sunBurst":7,"talent":2,"telegraph":2,"teleport":2,"zone":66},
-      "snaps": "65a819f1 947dd253 70e670e1 90294697 83929a00 f010fb6f 4f35c488 8af576f5 cb867ed1 db42ee57 64912dae 04b8a949 4ee0f301 bfde7b89 53aed914 861e8c35 cf6a3f36 3864b01b 74479d78 630d0761 2f2c255d 20c98dbe 15a0c24d"
+      "snaps": "2287120d 3a7927dd 284313fb a3db8e79 a9fe670e ded355dd 0d9e19de def6379b 36ffafb3 9f236cc1 4f7c411c 67418ab7 712777b3 52ba500f 74ad2e2e c29f983f c2a29a24 9bf3c1f1 a90f046c 288d2f25 c1fa9fb9 e3ef5eca a4814fc1"
     },
     "roster-047": {
       "about": "pass 2 band 7: chess_char_6_06_b chess_char_6_15_b chess_char_6_07_b chess_char_6_17_b chess_char_6_08_b chess_char_6_09_b chess_char_6_11_b chess_char_6_12_b chess_char_6_13_b chess_char_6_14_b chess_char_6_16_b chess_char_6_18_b token_10030_mlyss_wtrman",

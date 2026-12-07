@@ -11,6 +11,9 @@ import { professionTakes, PROF_OPERATORS_TOKENS } from '../../../targeting.js';
 // ------------------------------------------------------------------------------------------------------------------
 // 维娜·维多利亚 chess_char_6_07 (术战者) — S3 俱以我之名; 诸王的叹息; 无拘的锋芒; module 城主的冒险
 
+/** 诸王的叹息's selector: `targetCategory` 3 = DEFAULT | TRAP_OR_ITEM (Battle.allySelectable). */
+const TAKES_TRAP = Object.freeze({ trapCategory: true });
+
 /** @type {KitFn} */
 function siege2(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {}, mod = moduleBb(chess);
@@ -110,8 +113,9 @@ function siege2(bb, chess, def) {
         const dr = num(t0.damage_resistance), atk = num(t0.atk);
         aura(battle, unit, 0.25, () => {
           // siege2_t_1's validator: professionMask 767 — operators and summons, no device, no walking ally built from an enemy
-          // record (targeting.js professionTakes; 공식 클라에서 확인)
-          const allies = battle.unitsInGrid(unit, tGrid, { side: 'ally' }).filter((a) => professionTakes(PROF_OPERATORS_TOKENS, a) && a.kind !== 'device' && battle.allySelectable(a, unit));
+          // record (targeting.js professionTakes; 공식 클라에서 확인); its targetCategory 3 takes the summons of category
+          // TRAP_OR_ITEM too (Battle.allySelectable `trapCategory`; 공식 클라에서 확인)
+          const allies = battle.unitsInGrid(unit, tGrid, { side: 'ally' }).filter((a) => professionTakes(PROF_OPERATORS_TOKENS, a) && a.kind !== 'device' && battle.allySelectable(a, unit, TAKES_TRAP));
           if (!allies.includes(unit)) allies.push(unit);
           if (dr > 0) for (const a of allies) battle.addBuff(a, { key: 'siege2:sigh', mods: { physTakenMul: 1 - dr }, duration: 0.4, refresh: 'replace' });
           const n = allies.filter((a) => a !== unit).length;

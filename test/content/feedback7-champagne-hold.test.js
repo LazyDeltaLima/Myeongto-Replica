@@ -21,7 +21,8 @@ for (const path of ['owner', 'token']) test(`香槟炸弹 (${path}) rejects ordi
   const angelina = h.unit(2), skadi = h.unit(3);
   if (path === 'token') h.b.retreat(ownBomb, { reason: 'expired', permanent: true });
   const bomb = path === 'owner' ? ownBomb : h.b.spawnToken(h.unit(1), TRAP, 9, 6);
-  const control = h.b.spawnToken(skadi, 'token_10017_skadi2_dedant', 9, 4);
+  // (a DEFAULT-category summon: 斯卡蒂's 海嗣 is TRAP_OR_ITEM, which no DEFAULT selector takes — docs/rules/sim.md 「치료 금지와 孤立」)
+  const control = h.b.spawnToken(skadi, 'token_10015_dusk_drgn', 9, 4, { anySource: true });
   assert.ok(bomb && control);
   assert.ok(skadi.skill.activate('test', { free: true })); h.run(0.7);
   assert.equal(h.b.allySelectable(bomb, angelina), false);

@@ -1100,7 +1100,7 @@ export function resolveHit(b, u, prof, target, info, x, y) {
  * The next unit of a 链愈师 heal chain of `healer` from `prev` — PRTS 分支特性信息 链愈师: "跳跃范围为x-4，无特殊说明的场合一次
  * 治疗链不会对已跳跃过的单位重复跳跃", "优先跳跃至范围内生命比例最低＞部署时间点最晚的我方单位。可选择满生命我方单位为跳跃目标，但仍受
  * 禁疗制约": an ally on the 3×3 of tiles around prev's (range x-4), not yet in this chain (`seen` ids), no device, no hidden
- * or 孤立 unit, no 禁疗 / 无法被治疗 one (as Battle.injuredAlliesInKeys: the healer's `healThrough` lets its own summon in —
+ * or 孤立 unit, no unit of category TRAP_OR_ITEM (Battle.allySelectable), no 禁疗 / 无法被治疗 one (as Battle.injuredAlliesInKeys: the healer's `healThrough` lets its own summon in —
  * 凯尔希 / Mon3tr); the lowest HP ratio first — a full-HP ally too, healed for nothing, and the chain jumps on from it —,
  * then the latest deployed (aggroSeq). Null when none. Shared by the profession (doHeal) and Mon3tr's kit. `opts`: a jump
  * selector's options (the client's TargetOptions) — `ignoreAllyTargetFree` takes a 孤立 ally, `ignoreHealFree` a 禁疗 one
@@ -1117,6 +1117,7 @@ export function chainHealNext(b, healer, prev, seen, opts = null) {
   for (const a of b.allyUnits) {
     if (!a.alive || !a.deployed || a.hidden || a.kind === 'device' || seen.has(a.id)) continue;
     if (Math.abs(a.tileR - r0) > 1 || Math.abs(a.tileC - c0) > 1) continue;
+    if (a !== healer && a.s.flags.trapCategory) continue;   // category TRAP_OR_ITEM: the jump selectors take 1 DEFAULT (Battle.allySelectable)
     if (a !== healer && ((a.s.flags.isolated && !(opts && opts.ignoreAllyTargetFree))
       || (a.s.flags.noHeal && !(through && through(healer, a)) && !(opts && opts.ignoreHealFree)) || (a.profile && a.profile.noHeal))) continue;
     if (!best || a.hpRatio < best.hpRatio - 1e-12 || (Math.abs(a.hpRatio - best.hpRatio) <= 1e-12 && a.aggroSeq > best.aggroSeq)) best = a;
