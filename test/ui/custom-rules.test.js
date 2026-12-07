@@ -212,3 +212,31 @@ test('the stat curve chart leaves out the custom line while it is the official o
     assert.deepEqual(lines(c), ['crx-chart__off', 'crx-chart__cus'], JSON.stringify(c));
   }
 });
+
+test('the 回合 tab (maintainer decision 2026-12-07): its diffs, the round count moved from 进程, the leaders\' percents in 敌方领袖', async () => {
+  const { CUSTOM_ROUNDS_HELPERS: H } = await import('../../public/js/ui/customRules.js');
+  const { customDiffs } = await import('../../shared/ruleset.js');
+  const diffs = customDiffs({ enemies: { base: 'none', rounds: { 6: { sp: 'shop' }, 11: { w: { bounty: 8, supply: 4, shop: 4, tactic: 4 } } } },
+    flow: { rounds: 16, prep: 'x2' }, leaders: { hp: 150 } }, { rounds: 14, difficulty: 'ABYSS' });
+  assert.deepEqual(Object.fromEntries(diffs.map((d) => [d, H.tabOf(d)])), {
+    'enemies.base': 'enemies', 'enemies.rounds.6.sp': 'enemies', 'enemies.rounds.11.w': 'enemies', 'leaders.hp': 'bosses',
+    'flow.rounds': 'enemies', 'flow.prep': 'flow',
+  });
+  const src = read('public/js/ui/customRules.js');
+  assert.doesNotMatch(src.slice(src.indexOf('function FlowPane')), /testid="custom-rounds"/, 'the round count is no row of 进程');
+});
+
+test('the 回合 tab: the 随机 weights as whole percents summing to 100, the effects as the match folds them', async () => {
+  const { CUSTOM_ROUNDS_HELPERS: H } = await import('../../public/js/ui/customRules.js');
+  assert.deepEqual(H.weightPct({ bounty: 14, supply: 0, shop: 4, tactic: 4 }), { bounty: 64, supply: 0, shop: 18, tactic: 18 });
+  assert.deepEqual(H.weightPct({ bounty: 1, supply: 1, shop: 1, tactic: 0 }), { bounty: 34, supply: 33, shop: 33, tactic: 0 });
+  const fx = H.fxInfos(JSON.parse(read('data/seasons/act3autochess/effects.json')));
+  const fams = fx.reduce((a, f) => ({ ...a, [f.fam]: (a[f.fam] ?? 0) + 1 }), {});
+  assert.deepEqual(fams, { march: 1, sup: 5, tac: 37 }, '规程: 43 ENEMY effects — 攻坚装备 37 · 补给线 5 · 急行军 1');
+  const by = Object.fromEntries(fx.map((f) => [f.id, f]));
+  assert.equal(by.aceffect_enemy_8.roman, 'XVII');
+  assert.deepEqual([by.aceffect_enemy_8.atk, by.aceffect_enemy_8.hp, by.aceffect_enemy_8.aspdAdd], [1.1, 1.2, 10]);
+  assert.equal(by.aceffect_enemy_7.count, false, '攻坚装备XIV: its HP reaches the hit-count enemies');
+  assert.equal(by.aceffect_enemy_2_2.count, false, 'the tag is for 攻坚装备 only (every 补给线 skips them)');
+  assert.ok(fx.some((f) => f.count), 'some 攻坚装备 carry the 补给线 exclusions');
+});

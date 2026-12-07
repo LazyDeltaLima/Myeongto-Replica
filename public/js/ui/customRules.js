@@ -1,5 +1,6 @@
-// 커스텀 규칙 설정 창 (maintainer decisions 2026-10-18): the settings of the custom 규칙 모드 — six tabs (盟约 · 敌人能力
-// · 敌人类型 · 领袖 · 战场 · 进程; 敌人类型 = the 特训敌人 types, maintainer decision 2026-11-15), the preset row on top (ui/customRulesStore.js: 预设 picker, 保存 · 新建 · 改名 · 删除, the count of
+// 커스텀 규칙 설정 창 (maintainer decisions 2026-10-18): the settings of the custom 규칙 모드 — six tabs (盟约 · 回合
+// · 敌人类型 · 领袖 · 战场 · 进程; 敌人类型 = the 特训敌人 types, maintainer decision 2026-11-15; 回合 = the round count and
+// each round's 机变 and enemy effect, maintainer decisions 2026-12-04 / 2026-12-07), the preset row on top (ui/customRulesStore.js: 预设 picker, 保存 · 新建 · 改名 · 删除, the count of
 // settings that differ from the official ones and the unsaved mark, 复制代码 · 粘贴代码) and 休闲值 / 官方值 / 取消 / 应用.
 // The ⚙ of the 规则 switch opens it (ui/ruleset.js): in the lobby it edits the lobby's settings, in a room the host's
 // edit the room's (room.setRuleset), anybody else sees them read-only with 保存为我的预设.
@@ -28,13 +29,15 @@ import {
 import {
   sanitizeCustom, customDiffs, customRoundPlan, customPrepSeconds, customStagePool, customPoolCount, CUSTOM_OFFICIAL, CUSTOM_CASUAL,
   CUSTOM_LIMITS, CUSTOM_FIRST_HALF_STAGES, OFFICIAL_TYPE_COUNT, officialBans, customBanLimits, seasonOfficialOptions, customEnemyRows,
+  customPlanMode, customBaseMode, customSpDefault, customSpRound, withCustomRound, enemyEffectStep, enemyEffectBuffs, enemySupplyBuff,
+  ENEMY_FOLD_START, CUSTOM_SP_FAMILIES, CUSTOM_SP_MIN_FAMILIES,
 } from '../../../shared/ruleset.js';
 import { borrowSeasons, fitCustomToSeason, lendableBoss, lendableStage, lendableType, sameField } from '../../../shared/seasonBorrow.js';
 import { seasonInfo } from '../../../shared/seasons.js';
 import { modeIdFor, DIFFICULTIES, LARGE_SEATS, isGrade, gradeDifficulty } from '../../../shared/constants.js';
 import { t, N_ } from '../../../shared/i18n.js';
 
-/** @import { CustomSettings, BanCounts } from '../../../shared/ruleset.js' */
+/** @import { CustomSettings, BanCounts, CustomRound, SpWeights, PlanRound, EffectMode } from '../../../shared/ruleset.js' */
 /** @import { Bag } from './gameLogic/shared.js' */
 /** @typedef {Readonly<CustomSettings>} Rules */
 /** @typedef {Exclude<keyof CustomSettings, 'v'>} RuleSection */
@@ -44,21 +47,25 @@ import { t, N_ } from '../../../shared/i18n.js';
  * @typedef {{ work: Rules, set: (sec: RuleSection, k: string, v: unknown) => void,
  *   setWork: (next: Rules | ((w: Rules) => Rules)) => void, readonly: boolean, solo: boolean, mode: Bag | null, bans: BanCounts | null,
  *   banLimits: ReturnType<typeof customBanLimits>, base: { bans: BanCounts | null, rounds: number | null }, difficulty: string,
- *   size: number, config: Bag | null }} PaneProps
+ *   size: number, config: Bag | null, modeId: string, graded: boolean }} PaneProps
  */
 /** @typedef {Event & { target: HTMLInputElement }} InputEv */
 
 /** @param {...unknown} p */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
-/** The tabs: id, name, the settings paths it counts (customDiffs prefixes). */
+/**
+ * The tabs: id, name, the settings paths it counts (customDiffs prefixes, `not` the paths another tab counts). The 回合
+ * tab keeps the id `enemies` (the stored tab pref) and has the round count of 进程 (maintainer decision 2026-12-07).
+ * @type {{ id: string, name: string, micro: string, keys: string[], not?: string[] }[]}
+ */
 const TABS = [
   { id: 'bonds', name: N_('盟约'), micro: 'BONDS', keys: ['bonds.'] },
-  { id: 'enemies', name: N_('敌人能力'), micro: 'ENEMIES', keys: ['enemies.', 'leaders.'] },
+  { id: 'enemies', name: N_('回合'), micro: 'ROUNDS', keys: ['enemies.', 'flow.rounds'] },
   { id: 'types', name: N_('敌人类型'), micro: 'ENEMY TYPES', keys: ['types.'] },
-  { id: 'bosses', name: N_('敌方领袖'), micro: 'LEADERS', keys: ['bosses.'] },
+  { id: 'bosses', name: N_('敌方领袖'), micro: 'LEADERS', keys: ['bosses.', 'leaders.'] },
   { id: 'stages', name: N_('战场'), micro: 'BATTLEFIELD', keys: ['stages.'] },
-  { id: 'flow', name: N_('进程'), micro: 'FLOW', keys: ['flow.', 'pool.'] },
+  { id: 'flow', name: N_('进程'), micro: 'FLOW', keys: ['flow.', 'pool.'], not: ['flow.rounds'] },
 ];
 
 /**
@@ -142,9 +149,9 @@ function Seg({ options, value, onChange, disabled }) {
     onClick=${() => o.v !== value && onChange(o.v)}>${o.label}</button>`)}</span>`;
 }
 
-/** @param {{ label: string, note?: string | null, official?: string | null, children?: unknown, locked?: boolean }} p */
-function Row({ label, note, official, children, locked }) {
-  return html`<div class=${cx('crx-row', locked && 'is-locked')}>
+/** @param {{ label: unknown, note?: string | null, official?: string | null, children?: unknown, locked?: boolean, cls?: string }} p */
+function Row({ label, note, official, children, locked, cls }) {
+  return html`<div class=${cx('crx-row', locked && 'is-locked', cls)}>
     <div class="crx-row__l"><span>${label}</span>${note ? html`<em>${note}</em>` : null}</div>
     ${official ? html`<span class="crx-official">${official}</span>` : null}
     ${children}
@@ -179,7 +186,7 @@ async function fitToSeason(rules, from) {
  *   grade: number | null, size: number, onApply: ((rules: Rules) => void) | null }} p
  */
 function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, size, onApply }) {
-  useData('config', 'bonds', 'bosses', 'stages', 'factions', 'assets', 'local');
+  useData('config', 'bonds', 'bosses', 'stages', 'factions', 'assets', 'local', 'effects', 'choices');
   const [own, setWork] = useState(init);
   // read-only: what the room has now (its host may change it while this is open)
   const liveRules = useStore(() => (live ? live() : null));
@@ -193,13 +200,14 @@ function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, si
 
   const solo = roomMode === 'solo';
   const config = data.get('config');
-  const mode = getMode(modeIdFor(solo ? 'solo' : 'coop', difficulty, solo ? grade : null));
+  const modeId = modeIdFor(solo ? 'solo' : 'coop', difficulty, solo ? grade : null);
+  const mode = getMode(modeId);
   const bans = officialBans(config, difficulty, size);
   const banLimits = customBanLimits(config);
   const base = { bans, rounds: Number.isInteger(mode?.lastRound) ? mode.lastRound : null, difficulty: mode?.difficulty ?? null };
   const diffs = customDiffs(work, base);
-  /** @param {{ keys: string[] }} tb */
-  const tabCount = (tb) => diffs.filter((d) => tb.keys.some((k) => d.startsWith(k))).length;
+  /** @param {{ keys: string[], not?: string[] }} tb */
+  const tabCount = (tb) => diffs.filter((d) => tb.keys.some((k) => d.startsWith(k)) && !tb.not?.some((k) => d.startsWith(k))).length;
   const active = presetOf(store.active);
   const dirty = !!active && JSON.stringify(active.rules) !== JSON.stringify(work);
 
@@ -293,7 +301,7 @@ function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, si
       <${Button} variant="secondary" size="sm" icon="close" onClick=${() => setPaste(null)}>${t('关闭窗口')}<//>
     </div>` : null;
 
-  const ctx = { work, set, readonly, solo, mode, bans, banLimits, base, difficulty, size, config, setWork };
+  const ctx = { work, set, readonly, solo, mode, bans, banLimits, base, difficulty, size, config, setWork, modeId, graded: grade != null };
   const Pane = PANES[tab];
 
   const actions = readonly
@@ -390,31 +398,322 @@ function BondsPane({ work, set, readonly, mode, bans, banLimits }) {
     <//>`;
 }
 
+// ---- 回合: the round count and each round's 机变 and enemy effect (maintainer decisions 2026-12-04 / 2026-12-07) -----
+
+/** The base orders (enemies.base), short. @type {Readonly<Record<string, string>>} */
+const BASE_LABELS = { FUNNY: N_('标准'), NORMAL: N_('险境'), HARD: N_('绝境'), ABYSS: N_('终极'), none: N_('清空') };
+/** The 机变 families' short names on the round strip. @type {Readonly<Record<string, string>>} */
+const SP_SHORT = { bounty: N_('悬赏'), supply: N_('补给'), shop: N_('商店'), tactic: N_('战术') };
 /**
- * 敌人能力: the leaders' percents and the hp curve. The enemies' round effects (enemies.base / rounds, maintainer
- * decision 2026-12-04) have no editor here yet — the 回合 tab that edits them replaces this pane.
+ * The ENEMY effect families by the head of their raw names (effects.json) and their short names on the strip (a
+ * family's numeral follows; 急行军 keeps its name).
+ */
+const FX_FAMILIES = [
+  { id: 'tac', head: '攻坚装备', short: N_('战术') }, // i18n-ignore: effects.json raw name heads
+  { id: 'sup', head: '补给线', short: N_('补给') }, // i18n-ignore: effects.json raw name heads
+  { id: 'march', head: '急行军', short: '' }, // i18n-ignore: effects.json raw name heads
+];
+
+/**
+ * A season's ENEMY effect as the round editor shows it: its name, family, numeral and what it changes (the match's
+ * own fold, shared/ruleset.js enemyEffectStep — `count`: its max_hp is a 补给线 share the 器物 hit-count keys skip).
+ * @typedef {{ id: string, name: string, fam: string, roman: string, atk: number, hp: number, speed: number, aspdAdd: number, count: boolean }} FxInfo
+ */
+/** @param {unknown} raw effects.json as the data has it @returns {FxInfo[]} */
+function fxInfos(raw) {
+  const buffs = enemyEffectBuffs(raw), supplyOf = enemySupplyBuff(raw);
+  const all = raw && typeof raw === 'object' ? Object.entries(/** @type {Record<string, Bag>} */ (raw)) : [];
+  return all.filter(([, e]) => e?.effectType === 'ENEMY').map(([id, e]) => {
+    const rawName = String(e.name ?? id);
+    const fam = FX_FAMILIES.find((f) => rawName.startsWith(f.head)) ?? FX_FAMILIES[0];
+    const f = enemyEffectStep(ENEMY_FOLD_START, id, buffs, supplyOf);
+    return { id, name: data.lookup('effects', id)?.name ?? rawName, fam: fam.id, roman: rawName.slice(fam.head.length).trim(),
+      atk: f.atk, hp: f.hp, speed: f.speed, aspdAdd: f.aspdAdd, count: fam.id === 'tac' && f.supplyHp !== 1 };
+  });
+}
+
+/** @param {number} m */
+const pctText = (m) => { const p = Math.round((m - 1) * 100); return `${p < 0 ? '−' : '+'}${Math.abs(p)}%`; };
+/** What an effect changes. @param {Pick<FxInfo, 'atk' | 'hp' | 'speed' | 'aspdAdd'>} f */
+const fxVals = (f) => [f.atk !== 1 && t('攻击力 {v}', { v: pctText(f.atk) }), f.hp !== 1 && t('生命值 {v}', { v: pctText(f.hp) }),
+  f.aspdAdd && t('攻击速度 +{n}', { n: f.aspdAdd }), f.speed !== 1 && t('移动速度 {v}', { v: pctText(f.speed) })].filter(Boolean).join(' · ');
+
+/**
+ * A round's entry of an official order (config.json enemyEffects: an effect id, or a round's own share no single effect
+ * gives — 盟约 多人终极 6 / 7 / 13 / 14, maintainer decision 2026-12-04 5) as the editor names it: full name, values, short.
+ * @param {unknown} e @param {Map<string, FxInfo>} byId
+ */
+function entryText(e, byId) {
+  if (typeof e === 'string') {
+    const f = byId.get(e);
+    if (!f) return { name: e, vals: '', short: e };
+    const fam = FX_FAMILIES.find((x) => x.id === f.fam);
+    return { name: f.name, vals: fxVals(f), short: fam?.short ? `${t(fam.short)}${f.roman ? ` ${f.roman}` : ''}` : f.name };
+  }
+  const o = e && typeof e === 'object' ? /** @type {Record<string, unknown>} */ (e) : {};
+  const n = (/** @type {string} */ k) => (typeof o[k] === 'number' ? /** @type {number} */ (o[k]) : 1);
+  return { name: t('官方值'), vals: [n('atk') !== 1 && t('攻击力 ×{v}', { v: n('atk').toFixed(2) }), n('hp') !== 1 && t('生命值 ×{v}', { v: n('hp').toFixed(2) })].filter(Boolean).join(' · '), short: t('官方值') };
+}
+
+/** Weights → whole percents summing to 100 (largest remainders first). @param {SpWeights} w @returns {Record<string, number>} */
+function weightPct(w) {
+  const W = /** @type {Record<string, number>} */ (/** @type {unknown} */ (w));
+  const tot = CUSTOM_SP_FAMILIES.reduce((a, f) => a + (W[f] || 0), 0) || 1;
+  const raw = CUSTOM_SP_FAMILIES.map((f) => ((W[f] || 0) * 100) / tot), fl = raw.map(Math.floor);
+  let rest = 100 - fl.reduce((a, b) => a + b, 0);
+  for (const i of raw.map((v, j) => [v - fl[j], j]).sort((a, b) => b[0] - a[0]).map(([, j]) => j)) {
+    if (rest <= 0) break;
+    if (raw[i] > 0) { fl[i]++; rest--; }
+  }
+  return Object.fromEntries(CUSTOM_SP_FAMILIES.map((f, i) => [f, fl[i]]));
+}
+
+/**
+ * 回合: the round count (moved from 进程), the base order and the round strip with the picked round's editor — its 机变
+ * (none / 随机 with the weights folded under 编辑权重 / one family) and its enemy effect (the picker) —, the rounds set by
+ * hand with 还原, and the hp curve. Every edit of a round goes through withCustomRound with the round's defaults (the
+ * base order's effect, customSpDefault's kind and weights): a default is never stored.
  * @param {PaneProps} p
  */
-function EnemiesPane({ work, set, readonly, mode }) {
-  /**
-   * @param {string} k
-   * @param {string} label
-   * @param {string} [note]
-   */
-  const pct = (k, label, note) => html`<${Row} label=${label} note=${note} official=${t('官方 100%')}>
-    <${Stepper} value=${/** @type {Record<string, number>} */ (work.leaders)[k]} min=${CUSTOM_LIMITS.pct[0]} max=${CUSTOM_LIMITS.pct[1]} step=${10} suffix="%" disabled=${readonly}
-      testid=${`custom-leaders-${k}`} onChange=${(/** @type {number} */ v) => set('leaders', k, v)} />
-  <//>`;
+function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, graded }) {
+  const [sel, setSel] = useState(1);
+  const [wOpen, setWOpen] = useState(0);
+  const [picking, setPicking] = useState(false);
+  if (!mode) return null;
+  const modes = config?.modes;
+  const rawFx = data.getRaw('effects');
+  const choices = data.get('choices');
+  const schedule = data.getRaw('choices')?.schedule;
+  const infos = fxInfos(rawFx);
+  const byId = new Map(infos.map((f) => [f.id, f]));
+  const enemies = work.enemies;
+  const set0 = /** @type {Record<string, CustomRound>} */ (enemies.rounds);
+  const plan = customRoundPlan(customPlanMode(mode, modes, enemies.base), work.flow.rounds);
+  const baseMode = customBaseMode(mode, modes, enemies.base);
+  const rows = customEnemyRows(mode, modes, rawFx, enemies, plan);
+  const n = plan.rounds.length;
+  /** @type {{ r: number, pr: { src: number, fx: number[], kind?: string }, place: string }[]} */
+  const cells = [...plan.rounds.map((pr, i) => ({ r: i + 1, pr, place: pr.kind })), ...(plan.hidden ? [{ r: n + 1, pr: plan.hidden, place: 'hidden' }] : [])];
+  const cellOf = (/** @type {number} */ r) => cells.find((c) => c.r === r) ?? null;
+  const pick = cellOf(sel) ? sel : 1;
+  /** the base order's entries the round adds @param {{ fx: number[] }} pr */
+  const baseEntries = (pr) => (baseMode ? pr.fx.map((s) => baseMode.enemyEffects?.[s] ?? null).filter((e) => e != null) : []);
+  /** the round's default effect: one id, '' for none, undefined when no single effect gives it @param {{ fx: number[] }} pr */
+  const dfltFx = (pr) => { const e = baseEntries(pr); return !e.length ? '' : e.length === 1 && typeof e[0] === 'string' ? e[0] : undefined; };
+  /** @param {number} r */
+  const spDefault = (r) => customSpDefault(schedule, modes, modeId, enemies.base, plan, r);
+  /** @param {number} r @returns {CustomRound} */
+  const dfltOf = (r) => {
+    const c = cellOf(r), d = spDefault(r);
+    /** @type {CustomRound} */
+    const o = {};
+    const fx = c ? dfltFx(c.pr) : undefined;
+    if (fx !== undefined) o.fx = fx;
+    if (d) { o.sp = d.sp; o.w = /** @type {Record<string, number>} */ (/** @type {unknown} */ (d.w)); }
+    return o;
+  };
+  /** @param {number} r @param {CustomRound} patch */
+  const edit = (r, patch) => setWork((w) => sanitizeCustom({ ...w, enemies: { ...w.enemies, rounds: withCustomRound(w.enemies.rounds, r, patch, dfltOf(r)) } }));
+  /** @param {string} f */
+  const famName = (f) => String(choices?.families?.[f]?.name ?? f);
+  /** @param {string} k */
+  const kindName = (k) => (k === '' ? t('无') : k === 'random' ? t('随机') : famName(k));
+  /** @param {SpWeights} w @param {boolean} [short] */
+  const wText = (w, short = false) => {
+    const p = weightPct(w), W = /** @type {Record<string, number>} */ (/** @type {unknown} */ (w));
+    return CUSTOM_SP_FAMILIES.filter((f) => W[f] > 0).map((f) => `${short ? t(SP_SHORT[f]) : famName(f)} ${p[f]} %`).join(' · ');
+  };
+  /** where the default 随机 weights come from @param {{ sp: string, from: number | null }} dd @param {number} src */
+  const wBase = (dd, src) => (dd.sp === 'random' && dd.from === src ? t('官方比例')
+    : dd.from ? t('默认 = 第 {n} 回合官方', { n: dd.from }) : t('默认（本难度没有官方随机）'));
+  /** @param {number} r @returns {SpWeights | null} */
+  const weightsOf = (r) => { const d = spDefault(r); return d ? /** @type {SpWeights} */ (/** @type {unknown} */ (set0[r]?.w)) ?? d.w : null; };
+  /** the round's 机变 kind now ('' none) @param {number} r */
+  const kindOf = (r) => customSpRound(schedule, modes, modeId, enemies, plan, r)?.kind ?? '';
+  /** @param {number} r */
+  const fxNow = (r) => { const c = cellOf(r); const o = set0[r]?.fx; return o !== undefined ? (o ? [o] : []) : c ? baseEntries(c.pr) : []; };
+  /** @param {unknown[]} list */
+  const fxName = (list) => (list.length ? list.map((e) => entryText(e, byId).name).join(' + ') : t('无效果'));
+  /** @param {unknown[]} list */
+  const fxFull = (list) => (list.length ? list.map((e) => { const x = entryText(e, byId); return x.vals ? `${x.name} (${x.vals})` : x.name; }).join(' + ') : t('无效果'));
+  /** @param {number} r */
+  const placeName = (r) => { const c = cellOf(r); return c?.place === 'boss' ? t('最终攻势') : c?.place === 'hidden' ? t('隐秘核心') : ''; };
+
+  // ---- the base order
+  const bases = ['FUNNY', 'NORMAL', 'HARD', 'ABYSS'].filter((d) => d === mode.difficulty
+    || Object.values(/** @type {Record<string, Bag>} */ (modes || {})).some((m) => m?.type === mode.type && m?.difficulty === d));
+  const baseOpts = [...bases, 'none'].map((v) => ({ v, label: t(BASE_LABELS[v]) }));
+  const own = String(mode.difficulty ?? '');
+  const official = base.rounds ?? 14;
+
+  // ---- the strip
+  const strip = cells.map(({ r, pr, place }) => {
+    const k = place === 'boss' || place === 'hidden' ? '' : kindOf(r);
+    const fx = fxNow(r);
+    const label = placeName(r);
+    return html`<button key=${r} type="button" data-round=${r} aria-pressed=${r === pick ? 'true' : 'false'}
+        class=${cx(`k-${place === 'boss' || place === 'hidden' ? place : k ? 'sp' : 'normal'}`, set0[r] && 'is-over', r === pick && 'is-sel')}
+        onClick=${() => { setSel(r); setWOpen(0); }}>
+      <b>${r}${label ? ` ${label}` : ''}${place === 'ext' ? html`<small> ←${pr.src}</small>` : null}</b>
+      <i>${k === '' ? '\u00a0' : k === 'random' ? t('随机') : t(SP_SHORT[k])}</i>
+      <small>${fx.length ? fx.map((e) => entryText(e, byId).short).join('+') : '—'}</small>
+    </button>`;
+  });
+
+  // ---- the picked round's editor
+  const c = /** @type {NonNullable<ReturnType<typeof cellOf>>} */ (cellOf(pick));
+  const d = spDefault(pick);
+  const k = d ? kindOf(pick) : '';
+  const o = set0[pick] || {};
+  const prev = pick > 1 ? rows.rounds[pick - 2] : null;
+  const wNow = weightsOf(pick);
+  const wEdited = !!o.w;
+  const live = wNow ? CUSTOM_SP_FAMILIES.filter((f) => /** @type {Record<string, number>} */ (/** @type {unknown} */ (wNow))[f] > 0) : [];
+  const wSrc = !d ? '' : wEdited ? t('修改后的比例') : wBase(d, c.pr.src);
+  const kOpts = ['', 'random', ...CUSTOM_SP_FAMILIES].map((v) => ({ v, label: kindName(v) }));
+  const weightBlock = d && k === 'random' && wNow ? html`<div class="crx-wline">
+      <span class=${cx('crx-wline__t', wEdited && 'is-over')}>${wSrc} · ${wText(wNow)}${wEdited ? html` <i class="crx-dot"></i>` : null}</span>
+      <${Button} variant="secondary" size="sm" class="crx-undo" onClick=${() => setWOpen(wOpen === pick ? 0 : pick)} data-testid="custom-weights-toggle">${wOpen === pick ? t('收起') : t('编辑权重')}<//>
+    </div>
+    ${wOpen === pick ? html`<div class="crx-row crx-wrow">
+      <div class="crx-row__l"><span>${t('随机权重')}${wEdited ? html` <i class="crx-dot"></i>` : null}</span><em>${t('按这个比例抽取四种类型 · 0 为不出现')}</em></div>
+      <span class="crx-official">${wBase(d, c.pr.src)}: ${wText(d.w, true)}</span>
+      ${wEdited ? html`<${Button} variant="secondary" size="sm" icon="refresh" class="crx-undo" disabled=${readonly} onClick=${() => edit(pick, { w: undefined })}>${t('还原')}<//>` : null}
+      <div class="crx-wgrid">${CUSTOM_SP_FAMILIES.map((f) => {
+        const W = /** @type {Record<string, number>} */ (/** @type {unknown} */ (wNow)), D = /** @type {Record<string, number>} */ (/** @type {unknown} */ (d.w));
+        const over = W[f] !== D[f];
+        return html`<div key=${f} class=${cx('crx-w', over && 'is-over', !W[f] && 'is-zero')} data-family=${f}>
+          <span class="crx-w__n">${famName(f)}${over ? html` <i class="crx-dot"></i>` : null}</span>
+          <${Stepper} value=${W[f]} min=${W[f] > 0 && live.length <= CUSTOM_SP_MIN_FAMILIES ? 1 : CUSTOM_LIMITS.weight[0]} max=${CUSTOM_LIMITS.weight[1]} disabled=${readonly}
+            testid=${`custom-weight-${f}`} onChange=${(/** @type {number} */ v) => edit(pick, { w: { ...W, [f]: v } })} />
+          <span class="crx-w__p">${weightPct(wNow)[f]} %</span>
+        </div>`;
+      })}</div>
+      ${live.length <= CUSTOM_SP_MIN_FAMILIES ? html`<div class="crx-note crx-wnote">${t('只剩两种类型，不能再降为 0 — 只剩一种就等于固定为该类型')}</div>` : null}
+    </div>` : null}` : null;
+  const kNote = k === 'random' ? t('按下面的比例抽取类型') : k ? String(choices?.families?.[k]?.desc ?? '') : t('这个回合前没有选卡');
+  const curFx = o.fx !== undefined ? o.fx : dfltFx(c.pr);
+  const fxNowList = fxNow(pick);
+  const panel = html`<div class="crx-rpanel" data-testid="custom-round-panel">
+    <div class="crx-rpanel__h">${t('第 {n} 回合', { n: pick })}${placeName(pick) ? ` · ${placeName(pick)}` : ''}${set0[pick] ? html` <i class="crx-dot"></i>` : null}</div>
+    ${d ? html`<${Row} label=${html`${t('机变回合')}${o.sp !== undefined ? html` <i class="crx-dot"></i>` : null}`} note=${kNote} official=${t('官方：{n}', { n: kindName(d.sp) })}>
+      <${Seg} options=${kOpts} value=${k} disabled=${readonly}
+        onChange=${(/** @type {string} */ v) => edit(pick, v === 'random' ? { sp: v } : { sp: v, w: undefined })} />
+    <//>` : null}
+    ${weightBlock}
+    <${Row} label=${html`${t('敌方强化效果')}${o.fx !== undefined ? html` <i class="crx-dot"></i>` : null}`}
+        note=${t('到第 {n} 回合累计 攻击力 ×{a} · 生命值 ×{h}', { n: pick - 1, a: (prev?.atk ?? 1).toFixed(2), h: (prev?.hp ?? 1).toFixed(2) })}
+        official=${t('官方：{n}', { n: fxName(c ? baseEntries(c.pr) : []) })}>
+      <button type="button" class="crx-select crx-pickbtn" disabled=${readonly} data-testid="custom-fx-pick" onClick=${() => setPicking(true)}>
+        <b>${fxName(fxNowList)}</b><small>${fxNowList.length ? fxNowList.map((e) => entryText(e, byId).vals).join(' + ') : t('不加新效果')}</small>
+      </button>
+    <//>
+  </div>`;
+
+  // ---- the rounds set by hand
+  const changes = Object.entries(set0).flatMap(([key, ro]) => {
+    const r = Number(key), cc = cellOf(r), dd = spDefault(r);
+    const out = [];
+    /** @param {string} what @param {string} note @param {string} now @param {CustomRound} undo */
+    const line = (what, note, now, undo) => html`<${Row} key=${`${r}-${what}`} label=${html`${t('第 {n} 回合 · {what}', { n: r, what })} <i class="crx-dot"></i>`}
+        note=${cc ? note : t('不在当前回合数内')}>
+      <span class="crx-now">${now}</span>
+      <${Button} variant="secondary" size="sm" icon="refresh" class="crx-undo" disabled=${readonly} onClick=${() => edit(r, undo)}>${t('还原')}<//>
+    <//>`;
+    if (ro.sp !== undefined) {
+      const long = (/** @type {string} */ kk) => (kk === 'random' && dd ? `${t('随机')} (${wText(weightsOf(r) ?? dd.w)})` : kindName(kk));
+      out.push(line(t('机变回合'), t('官方：{n}', { n: dd ? (dd.sp === 'random' ? `${t('随机')} (${wText(dd.w)})` : kindName(dd.sp)) : '—' }), long(ro.sp), { sp: undefined, w: undefined }));
+    }
+    if (ro.w) {
+      const ww = /** @type {SpWeights} */ (/** @type {unknown} */ (ro.w));
+      out.push(line(t('随机权重'), dd && cc ? `${wBase(dd, cc.pr.src)}: ${wText(dd.w)}` : '—', wText(ww, true), { w: undefined }));
+    }
+    if (ro.fx !== undefined) out.push(line(t('敌方强化效果'), t('官方：{n}', { n: cc ? fxFull(baseEntries(cc.pr)) : '—' }), fxFull(ro.fx ? [ro.fx] : []), { fx: undefined }));
+    return out;
+  });
+
   return html`
-    <${Sec} title=${t('敌方领袖')} sub=${t('最终攻势、隐秘核心的敌方领袖及其召唤物')}>
-      ${pct('hp', t('生命值'), t('乘在共享生命值池（按人数）上'))}
-      ${pct('atk', t('攻击力'))}
-      ${pct('def', t('防御力'))}
-      ${pct('res', t('法术抗性'))}
+    <${Sec} title=${t('回合')} sub=${t('增加时在最终攻势前加入轮换后期波次的追加回合，减少时先去掉敌人能力相同的中期普通回合')}>
+      <${Row} cls="crx-rcount" label=${t('回合数')} note=${t('{lo} – {hi} · 追加回合的敌人能力按成长曲线继续提升 [推定]', { lo: CUSTOM_LIMITS.rounds[0], hi: CUSTOM_LIMITS.rounds[1] })}
+          official=${t('官方 {n}', { n: official })}>
+        <${Stepper} value=${work.flow.rounds ?? official} min=${CUSTOM_LIMITS.rounds[0]} max=${CUSTOM_LIMITS.rounds[1]} disabled=${readonly} testid="custom-rounds"
+          onChange=${(/** @type {number} */ v) => set('flow', 'rounds', v === official ? null : v)} />
+      <//>
+    <//>
+    <${Sec} title=${t('回合构成')} sub=${t('每个回合的机变（选卡）与敌方强化效果（一直叠加到模拟结束）')}>
+      <${Row} cls="crx-rbase" label=${t('基础顺序')} note=${graded ? `${t('机变回合与敌方强化效果都按该难度的官方顺序 — 官方更新时未修改的回合随之改变')} · ${t('单人等级的官方顺序没有资料 [推定·无资料]')}`
+          : t('机变回合与敌方强化效果都按该难度的官方顺序 — 官方更新时未修改的回合随之改变')} official=${t('官方：{n}', { n: BASE_LABELS[own] ? t(BASE_LABELS[own]) : own })}>
+        <${Seg} options=${baseOpts} value=${enemies.base ?? own} disabled=${readonly}
+          onChange=${(/** @type {string} */ v) => set('enemies', 'base', v === own ? null : v)} />
+      <//>
+      <div class="crx-note">${t('点击回合，修改该回合的机变回合与敌方强化效果')}</div>
+      <div class="crx-rounds crx-rstrip" data-testid="custom-round-strip">${strip}</div>
+      <div class="crx-legend"><span><i class="lg-sp"></i>${t('机变回合')}</span><span><i class="lg-boss"></i>${t('最终攻势')}</span>
+        ${plan.hidden ? html`<span><i class="lg-hid"></i>${t('隐秘核心（满足条件时）')}</span>` : null}<span><i class="lg-ext"></i>${t('已修改')}</span>
+        ${plan.rounds.some((r) => r.kind === 'ext') ? html`<span>${t('追加回合（←原波次）')}</span>` : null}</div>
+      ${panel}
+      <div class="crx-note">${t('已修改的回合 · {n}', { n: changes.length })}</div>
+      ${changes}
     <//>
     <${Sec} title=${t('逐回合能力成长')} sub=${t('以难度的官方曲线为基础 — 图表为生命值倍率')}>
       <${CurveChart} work=${work} mode=${mode} />
-    <//>`;
+    <//>
+    ${picking ? html`<${EffectPicker} r=${pick} cur=${curFx} infos=${infos} official=${fxName(baseEntries(c.pr))} hasOfficial=${dfltFx(c.pr) === undefined}
+      prev=${prev} modes=${modes} onClose=${() => setPicking(false)}
+      onPick=${(/** @type {string | undefined} */ id) => { edit(pick, { fx: id }); setPicking(false); }} />` : null}`;
+}
+
+/** The order the picker lists effects in: family, then the bigger buff first. */
+const FAM_ORDER = /** @type {Record<string, number>} */ ({ tac: 0, sup: 1, march: 2 });
+/** @param {FxInfo[]} l */
+const fxSorted = (l) => l.slice().sort((a, b) => FAM_ORDER[a.fam] - FAM_ORDER[b.fam] || b.atk - a.atk || b.hp - a.hp || b.aspdAdd - a.aspdAdd);
+/** What the picker's second filter keeps. @type {Readonly<Record<string, (f: FxInfo) => boolean>>} */
+const FX_KIND_FILTERS = { all: () => true, atk: (f) => f.atk > 1, hp: (f) => f.hp > 1, down: (f) => f.atk < 1 || f.hp < 1, aspd: (f) => f.aspdAdd > 0 };
+
+/**
+ * The enemy effect picker of a round (maintainer decision 2026-12-04, the 12-04 mockup's dialog): no effect, the
+ * official value when no single effect gives the round, then the season's ENEMY effects — a long list (规程 43) filtered
+ * by family and by what it changes, the effects of the official orders first.
+ * @param {{ r: number, cur: string | undefined, infos: FxInfo[], official: string, hasOfficial: boolean, prev: { atk: number, hp: number } | null,
+ *   modes: unknown, onPick: (id: string | undefined) => void, onClose: () => void }} p
+ */
+function EffectPicker({ r, cur, infos, official, hasOfficial, prev, modes, onPick, onClose }) {
+  const [fam, setFam] = useState('all');
+  const [kind, setKind] = useState('all');
+  const big = infos.length > 10;
+  const used = new Set(Object.values(/** @type {Record<string, EffectMode>} */ (modes || {})).flatMap((m) => Object.values(m?.enemyEffects || {})).filter((e) => typeof e === 'string'));
+  const pass = (/** @type {FxInfo} */ f) => (fam === 'all' || f.fam === fam) && FX_KIND_FILTERS[kind](f);
+  /** @param {FxInfo} f */
+  const card = (f) => html`<button key=${f.id} type="button" class=${cx('crx-bond', 'crx-fxcard', cur === f.id && 'is-allow')} data-fx=${f.id}
+      aria-pressed=${cur === f.id ? 'true' : 'false'} onClick=${() => onPick(f.id)}>
+    <span class="crx-bond__n">${f.name}${f.count ? html`<span class="crx-stage__tag">${t('计次型除外')}</span>` : null}</span><span class="crx-official">${fxVals(f)}</span>
+  </button>`;
+  const lead = html`<button type="button" class=${cx('crx-bond', 'crx-fxcard', cur === '' && 'is-allow')} data-fx="" aria-pressed=${cur === '' ? 'true' : 'false'} onClick=${() => onPick('')}>
+      <span class="crx-bond__n">${t('无效果')}</span><span class="crx-official">${t('不加新效果')}</span></button>
+    ${hasOfficial ? html`<button type="button" class=${cx('crx-bond', 'crx-fxcard', cur === undefined && 'is-allow')} data-fx="official" aria-pressed=${cur === undefined ? 'true' : 'false'} onClick=${() => onPick(undefined)}>
+      <span class="crx-bond__n">${t('官方值')}</span><span class="crx-official">${t('无法用一个效果表示的回合')}</span></button>` : null}`;
+  const famHead = (/** @type {string} */ id) => infos.find((f) => f.fam === id && !f.roman)?.name ?? id;
+  const famOpts = [{ v: 'all', label: `${t('全部')} ${infos.length}` }, ...FX_FAMILIES.map((x) => x.id).filter((id) => infos.some((f) => f.fam === id))
+    .map((id) => ({ v: id, label: `${famHead(id)} ${infos.filter((f) => f.fam === id).length}` }))];
+  const kindOpts = [{ v: 'all', label: t('全部') }, { v: 'atk', label: t('攻击力 +') }, { v: 'hp', label: t('生命值 +') }, { v: 'down', label: t('削弱 −') }, { v: 'aspd', label: t('攻击速度 +') }];
+  const a = fxSorted(infos.filter((f) => used.has(f.id) && pass(f))), b = fxSorted(infos.filter((f) => !used.has(f.id) && pass(f)));
+  return html`<${Modal} open=${true} title=${t('第 {n} 回合的敌方强化效果', { n: r })} micro="ENEMY EFFECT" onClose=${onClose} class=${cx('crx-fxpick', !big && 'crx-fxpick--sm')}
+      actions=${html`<span class="crx-foot__sp"></span><${Button} variant="secondary" onClick=${onClose}>${t('取消')}<//>`}>
+    <div class="crx-note">${t('官方：{n}', { n: official })} · ${t('到第 {n} 回合累计 攻击力 ×{a} · 生命值 ×{h}', { n: r - 1, a: (prev?.atk ?? 1).toFixed(2), h: (prev?.hp ?? 1).toFixed(2) })}</div>
+    ${big ? html`<div class="crx-fxfilters">
+      <${Seg} options=${famOpts} value=${fam} onChange=${setFam} />
+      <${Seg} options=${kindOpts} value=${kind} onChange=${setKind} />
+    </div>` : null}
+    <div class="crx-fxscroll">
+      ${big ? html`<div class="crx-note">${t('官方顺序使用的效果 · {n}', { n: a.length })}</div>
+        <div class="crx-bonds crx-fxcards">${lead}${a.map(card)}</div>
+        <div class="crx-note">${t('其他效果 · {n}', { n: b.length })}</div>
+        <div class="crx-bonds crx-fxcards">${b.map(card)}</div>`
+        : html`<div class="crx-bonds crx-fxcards">${lead}${fxSorted(infos).map(card)}</div>`}
+      <div class="crx-note">${big ? t('「计次型除外」：该效果的生命值提升不作用于计次型敌人（器物）与两种领袖召唤物 — 补给线系列都是如此')
+        : t('补给线系列的生命值提升不作用于计次型敌人（器物）')}</div>
+    </div>
+  <//>`;
 }
 
 /**
@@ -550,6 +849,15 @@ const bossOrder = (a, b) => (a.sortId ?? 99) - (b.sortId ?? 99) || String(a.boss
 /** @param {PaneProps} p */
 function BossesPane({ work, set, setWork, readonly, mode }) {
   const m = data.get('assets');
+  /**
+   * @param {string} k
+   * @param {string} label
+   * @param {string} [note]
+   */
+  const pct = (k, label, note) => html`<${Row} label=${label} note=${note} official=${t('官方 100%')}>
+    <${Stepper} value=${/** @type {Record<string, number>} */ (work.leaders)[k]} min=${CUSTOM_LIMITS.pct[0]} max=${CUSTOM_LIMITS.pct[1]} step=${10} suffix="%" disabled=${readonly}
+      testid=${`custom-leaders-${k}`} onChange=${(/** @type {number} */ v) => set('leaders', k, v)} />
+  <//>`;
   // the season's own leaders (a leader the room borrows is in the data too: `borrowed`, listed below with its season)
   const all = (data.list('bosses') || []).filter((/** @type {Bag} */ b) => !b.borrowed);
   const ban = new Set(work.bosses.ban);
@@ -615,6 +923,12 @@ function BossesPane({ work, set, setWork, readonly, mode }) {
   const hasHidden = Object.keys(mode?.hiddenBossWeights || {}).length > 0;
   const modes = [{ v: 'void', label: t('无效（官方）') }, { v: 'clamp', label: t('按上限计算') }, { v: 'none', label: t('不限制') }];
   return html`
+    <${Sec} title=${t('敌方领袖')} sub=${t('最终攻势、隐秘核心的敌方领袖及其召唤物')}>
+      ${pct('hp', t('生命值'), t('乘在共享生命值池（按人数）上'))}
+      ${pct('atk', t('攻击力'))}
+      ${pct('def', t('防御力'))}
+      ${pct('res', t('法术抗性'))}
+    <//>
     <${Sec} title=${t('最终攻势敌方领袖')} sub=${t('禁用的领袖不会被抽到 — 至少保留 1 名 · 其余按官方权重抽取')}>
       <div class="crx-bosses">${finals.map(card)}</div>
     <//>
@@ -745,9 +1059,7 @@ function StagesPane({ work, set, setWork, readonly, mode }) {
 
 
 /** @param {PaneProps} p */
-function FlowPane({ work, set, readonly, solo, mode, base, size, config }) {
-  const official = base.rounds ?? 14;
-  const n = work.flow.rounds ?? official;
+function FlowPane({ work, set, readonly, solo, mode, size, config }) {
   const plan = mode ? customRoundPlan(mode, work.flow.rounds) : { rounds: [], hidden: null };
   /** @param {number} src */
   const prepOf = (src) => mode?.rounds?.[src]?.prepTime ?? null;
@@ -767,19 +1079,6 @@ function FlowPane({ work, set, readonly, solo, mode, base, size, config }) {
   const custom = (p) => customPrepSeconds(work.flow, p);
   const preps = [{ v: 'official', label: t('官方') }, { v: 'x1.5', label: '×1.5' }, { v: 'x2', label: '×2' }, { v: 'fixed', label: t('固定秒数') }];
   return html`
-    <${Sec} title=${t('回合')} sub=${t('增加时在最终攻势前加入轮换后期波次的追加回合，减少时先去掉敌人能力相同的中期普通回合')}>
-      <${Row} label=${t('回合数')} note=${t('{lo} – {hi} · 追加回合的敌人能力按成长曲线继续提升 [推定]', { lo: CUSTOM_LIMITS.rounds[0], hi: CUSTOM_LIMITS.rounds[1] })}
-          official=${t('官方 {n}', { n: official })}>
-        <${Stepper} value=${n} min=${CUSTOM_LIMITS.rounds[0]} max=${CUSTOM_LIMITS.rounds[1]} disabled=${readonly} testid="custom-rounds"
-          onChange=${(/** @type {number} */ v) => set('flow', 'rounds', v === official ? null : v)} />
-      <//>
-      <div class="crx-rounds" data-testid="custom-round-strip">
-        ${plan.rounds.map((r, i) => html`<span key=${i} class=${`k-${r.kind}`}>${r.kind === 'boss' ? html`${i + 1} ${t('最终攻势')}` : i + 1}${r.src !== i + 1 && r.kind !== 'boss' ? html`<small>←${r.src}</small>` : null}</span>`)}
-        ${plan.hidden ? html`<span class="k-hidden">${plan.rounds.length + 1} ${t('隐秘核心')}</span>` : null}
-      </div>
-      <div class="crx-legend"><span><i class="lg-sp"></i>${t('机变回合')}</span><span><i class="lg-boss"></i>${t('最终攻势')}</span>
-        ${plan.hidden ? html`<span><i class="lg-hid"></i>${t('隐秘核心（满足条件时）')}</span>` : null}<span><i class="lg-ext"></i>${t('追加回合（←原波次）')}</span></div>
-    <//>
     <${Sec} title=${t('休整期')} sub=${solo ? t('仅同盟 — 独立模拟按官方规则不限时') : t('仅同盟')}>
       <${Row} label=${t('休整期时长')} locked=${solo}>
         <${Seg} options=${preps} value=${work.flow.prep} disabled=${readonly || solo} onChange=${(/** @type {string} */ v) => set('flow', 'prep', v)} />
@@ -860,7 +1159,9 @@ function PoolSec({ work, set, readonly, solo, size, config }) {
 }
 
 /** @type {Readonly<Record<string, (p: PaneProps) => unknown>>} */
-const PANES = { bonds: BondsPane, enemies: EnemiesPane, types: TypesPane, bosses: BossesPane, stages: StagesPane, flow: FlowPane };
+const PANES = { bonds: BondsPane, enemies: RoundsPane, types: TypesPane, bosses: BossesPane, stages: StagesPane, flow: FlowPane };
 
 /** The tabs' names, for tests. */
 export const CUSTOM_TABS = Object.freeze(TABS.map((x) => x.id));
+/** The 回合 tab's helpers, for tests. */
+export const CUSTOM_ROUNDS_HELPERS = Object.freeze({ weightPct, fxInfos, tabOf: (/** @type {string} */ d) => TABS.find((tb) => tb.keys.some((k) => d.startsWith(k)) && !tb.not?.some((k) => d.startsWith(k)))?.id ?? null });
