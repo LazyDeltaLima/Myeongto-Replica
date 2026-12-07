@@ -229,18 +229,18 @@ export function customFound(custom, difficulty, size, season) {
   const cfg = st.get('config');
   const mode = DIFFICULTIES.includes(difficulty) ? getMode(modeIdFor('coop', difficulty), cfg) : null;
   const rounds = Number.isInteger(mode?.lastRound) ? mode.lastRound : null;
-  const bans = officialBans(cfg, difficulty, size);
+  const base = { bans: officialBans(cfg, difficulty, size), rounds, difficulty: DIFFICULTIES.includes(difficulty) ? difficulty : null };
   // stages, 特训敌人 types and leaders: the room's season first, then whichever public season lends it (data.lendable)
   const own = { stage: (/** @type {string} */ id) => st.lookup('stages', id), type: (/** @type {string} */ id) => st.get('factions')?.types?.[id] };
   /** @type {Record<string, (id: string) => { name?: string, hidden?: boolean } | null | undefined>} */
   const lookup = { bond: (id) => st.lookup('bonds', id), boss: (id) => st.lookup('bosses', id) ?? data.lendable('bosses', id),
-    stage: (id) => own.stage(id) ?? data.lendable('stages', id), type: (id) => own.type(id) ?? data.lendable('types', id) };
-  const lines = customSummary(custom, { bans, rounds, name: (kind, id) => lookup[kind](id)?.name || id, hidden: (id) => !!lookup.boss(id)?.hidden });
-  return { n: customDiffs(custom, { bans, rounds }).length, lines: lines.map((l) => l.text), items: lines };
+    stage: (id) => own.stage(id) ?? data.lendable('stages', id), type: (id) => own.type(id) ?? data.lendable('types', id), effect: (id) => st.lookup('effects', id) };
+  const lines = customSummary(custom, { ...base, name: (kind, id) => lookup[kind](id)?.name || id, hidden: (id) => !!lookup.boss(id)?.hidden });
+  return { n: customDiffs(custom, base).length, lines: lines.map((l) => l.text), items: lines };
 }
 
 /** The files customFound reads. */
-export const CUSTOM_NAME_FILES = Object.freeze(['config', 'bonds', 'bosses', 'stages', 'factions']);
+export const CUSTOM_NAME_FILES = Object.freeze(['config', 'bonds', 'bosses', 'stages', 'factions', 'effects']);
 
 /** The data store of a room's season: the page's own (`data`) for its season or none given, else that season's peer. @param {unknown} season */
 export function customStore(season) {

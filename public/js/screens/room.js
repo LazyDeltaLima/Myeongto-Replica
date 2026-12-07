@@ -336,10 +336,12 @@ export function inviteMessage(room, name) {
   ];
   if (rs.custom) {
     const mode = DIFFICULTIES.includes(diff) ? getMode(modeIdFor('coop', diff)) : null;
-    const lookup = { bond: getBond, boss: getBoss, stage: (/** @type {string} */ id) => data.lendable('stages', id), type: (/** @type {string} */ id) => data.lendable('types', id) };
+    const lookup = { bond: getBond, boss: getBoss, stage: (/** @type {string} */ id) => data.lendable('stages', id), type: (/** @type {string} */ id) => data.lendable('types', id),
+      effect: (/** @type {string} */ id) => data.lookup('effects', id) };
     const lines = customSummary(rs.custom, {
       bans: officialBans(getConfig(), diff, room?.size),
       rounds: Number.isInteger(mode?.lastRound) ? mode.lastRound : null,
+      difficulty: DIFFICULTIES.includes(diff) ? diff : null,
       name: (kind, id) => lookup[kind](id)?.name || id,
       hidden: (id) => !!getBoss(id)?.hidden,
     });

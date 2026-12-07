@@ -120,11 +120,12 @@ function customLines(pub, bonds, mode, bans) {
   if (rs?.preset !== 'custom') return null;
   const bondNames = new Map(bonds.map((b) => [b.bondId, b.name]));
   const name = (/** @type {string} */ kind, /** @type {string} */ id) => (kind === 'bond' ? bondNames.get(id) : kind === 'type' ? data.lendable('types', id)?.name
-    : kind === 'stage' ? data.lendable('stages', id)?.name : data.lookup('bosses', id)?.name) || id;
+    : kind === 'stage' ? data.lendable('stages', id)?.name : kind === 'effect' ? data.lookup('effects', id)?.name : data.lookup('bosses', id)?.name) || id;
   return customSummary(rs.custom, {
     solo: String(/** @type {Pub} */ (pub).modeId || '').includes('single'),
     bans: bans !== undefined ? bans : officialBans(data.get('config'), /** @type {Pub} */ (pub).difficulty, /** @type {Pub} */ (pub).size),
     rounds: Number.isInteger(mode?.lastRound) ? mode.lastRound : null,
+    difficulty: typeof mode?.difficulty === 'string' ? mode.difficulty : null,
     name,
     hidden: (/** @type {string} */ id) => !!data.lookup('bosses', id)?.hidden,
   });

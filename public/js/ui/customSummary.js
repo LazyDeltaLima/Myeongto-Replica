@@ -1,12 +1,13 @@
 // Custom rules summary — what a 自定义 match changes from the official rules, as short lines for the match screens (feat,
 // maintainer decision 2026-10-18): the briefing's right column, the strategy draft's 本局信息 dialog (both through
 // ui/matchInfo.js MatchInfo) and the in-game 本局信息 tab (ui/enemyDrawer.js). One line per setting group, in the settings
-// dialog's tab order (ui/customRules.js), with the value it takes (not the official one: the lines stay short).
+// dialog's tab order (ui/customRules.js: the round count, the base order and the rounds set by hand under 回合, the
+// leaders' percents under 敌方领袖), with the value it takes (not the official one: the lines stay short).
 // The co-op-only settings (prep, 目标生命值) are left out of a solo match, where they do nothing (gamedata.js).
 // customSummary is pure (unit-tested); CustomRulesInfo draws it. Styles: css/screens/custom-rules.css (.crs-*).
 
 import { html, MicroLabel } from './components.js';
-import { sanitizeCustom, CUSTOM_OFFICIAL, CUSTOM_FIRST_HALF_STAGES, OFFICIAL_TYPE_COUNT } from '../../../shared/ruleset.js';
+import { sanitizeCustom, CUSTOM_OFFICIAL, CUSTOM_FIRST_HALF_STAGES, OFFICIAL_TYPE_COUNT, CUSTOM_SP_FAMILIES } from '../../../shared/ruleset.js';
 import { t, N_ } from '../../../shared/i18n.js';
 
 /** @type {Readonly<Record<string, string>>} */
@@ -15,18 +16,42 @@ const STAT_LABELS = { hp: N_('生命值'), atk: N_('攻击力'), def: N_('防御
 /** @param {number} n */
 const fmt = (n) => Number(n).toLocaleString('en-US');
 
+/** The enemies' base orders (enemies.base), short — the 回合 tab's 基础顺序 and the summary line. @type {Readonly<Record<string, string>>} */
+export const BASE_LABELS = { FUNNY: N_('标准'), NORMAL: N_('险境'), HARD: N_('绝境'), ABYSS: N_('终极'), none: N_('清空') };
+/** The 机变 families' short names (the 回合 tab's round strip and weights, the summary line). @type {Readonly<Record<string, string>>} */
+export const SP_SHORT = { bounty: N_('悬赏'), supply: N_('补给'), shop: N_('商店'), tactic: N_('战术') };
+
+/**
+ * 随机 weights (enemies.rounds[r].w) → whole percents summing to 100 (largest remainders first).
+ * @param {Readonly<Record<string, number>>} w @returns {Record<string, number>}
+ */
+export function weightPct(w) {
+  const tot = CUSTOM_SP_FAMILIES.reduce((a, f) => a + (w[f] || 0), 0) || 1;
+  const raw = CUSTOM_SP_FAMILIES.map((f) => ((w[f] || 0) * 100) / tot), fl = raw.map(Math.floor);
+  let rest = 100 - fl.reduce((a, b) => a + b, 0);
+  for (const i of raw.map((v, j) => [v - fl[j], j]).sort((a, b) => b[0] - a[0]).map(([, j]) => j)) {
+    if (rest <= 0) break;
+    if (raw[i] > 0) { fl[i]++; rest--; }
+  }
+  return Object.fromEntries(CUSTOM_SP_FAMILIES.map((f, i) => [f, fl[i]]));
+}
+
+/** The families a weight list draws, short, with their percents (「悬赏 64 % · 商店 18 %」). @param {Readonly<Record<string, number>>} w */
+export const weightText = (w) => { const p = weightPct(w); return CUSTOM_SP_FAMILIES.filter((f) => w[f] > 0).map((f) => `${t(SP_SHORT[f])} ${p[f]} %`).join(' · '); };
+
 /**
  * The lines of a custom ruleset's differences from the official rules.
  * @param {unknown} raw the custom settings (m.public.ruleset.custom)
- * @param {{ solo?: boolean, bans?: { core?: number, addon?: number } | null, rounds?: number | null,
- *   name?: (kind: 'bond'|'boss'|'stage'|'type', id: string) => string, hidden?: (bossId: string) => boolean }} [ctx]
- *   solo: a 独立模拟 match (no co-op-only lines); bans / rounds: the difficulty's official bond ban counts and round
- *   count (config.json bans[difficulty], modes[modeId].lastRound); name: a display name of a bond, leader, stage or
- *   特训敌人 type (factions.json types; its 「特训敌人·」 is dropped here);
+ * @param {{ solo?: boolean, bans?: { core?: number, addon?: number } | null, rounds?: number | null, difficulty?: string | null,
+ *   name?: (kind: 'bond'|'boss'|'stage'|'type'|'effect', id: string) => string, hidden?: (bossId: string) => boolean }} [ctx]
+ *   solo: a 独立模拟 match (no co-op-only lines); bans / rounds / difficulty: the difficulty's official bond ban counts,
+ *   round count and the difficulty the enemies' base order compares with (config.json bans[difficulty],
+ *   modes[modeId].lastRound / .difficulty — as customDiffs takes them); name: a display name of a bond, leader, stage,
+ *   特训敌人 type (factions.json types; its 「特训敌人·」 is dropped here) or ENEMY effect (effects.json);
  *   hidden: whether a leader is a 隐秘核心 one (bosses.json `hidden` — the 假想敌 leaders are in both groups under one name)
  * @returns {Array<{ key: string, tab: string, text: string }>} `key` = the customDiffs path (or its group)
  */
-export function customSummary(raw, { solo = false, bans = null, rounds = null, name = (_k, id) => id, hidden = () => false } = {}) {
+export function customSummary(raw, { solo = false, bans = null, rounds = null, difficulty = null, name = (_k, id) => id, hidden = () => false } = {}) {
   const c = sanitizeCustom(raw);
   const O = CUSTOM_OFFICIAL;
   /** @type {Array<{ key: string, tab: string, text: string }>} */
@@ -36,7 +61,7 @@ export function customSummary(raw, { solo = false, bans = null, rounds = null, n
    * @param {string} text
    */
   const add = (key, text) => out.push({ key, tab: key.split('.')[0], text });
-  /** @typedef {'bond'|'boss'|'stage'|'type'} NameKind */
+  /** @typedef {'bond'|'boss'|'stage'|'type'|'effect'} NameKind */
   /**
    * @param {NameKind} kind
    * @param {readonly string[]} ids
@@ -62,14 +87,19 @@ export function customSummary(raw, { solo = false, bans = null, rounds = null, n
   if (banned.length) add('bonds.pick.ban', t('始终禁用盟约：{names}', { names: names('bond', banned) }));
   if (allowed.length) add('bonds.pick.allow', t('始终允许盟约：{names}', { names: names('bond', allowed) }));
 
-  // the enemies' round effects get their lines with the 回合 tab that edits them
-  for (const [sec, label] of /** @type {['leaders', string][]} */ ([['leaders', N_('敌方领袖')]])) {
-    // the percents of a section by stat name (STAT_LABELS' keys; a section without one has no line for it)
-    const stats = Object.keys(STAT_LABELS).filter((k) => k in c[sec] && /** @type {Record<string, number>} */ (c[sec])[k] !== /** @type {Record<string, number>} */ (O[sec])[k]);
-    if (stats.length) {
-      add(`${sec}.stats`, t('{who}：{list}', { who: t(label), list: stats.map((k) => `${t(STAT_LABELS[k])} ${/** @type {Record<string, number>} */ (c[sec])[k]}%`).join(' · ') }));
-    }
-  }
+  // 回合: the round count, the base order (customDiffs: not when it is the room's own difficulty) and the rounds set by
+  // hand — their 机变 (随机 with its weights when they were set) and their enemy effect, one line each
+  if (c.flow.rounds !== null && c.flow.rounds !== rounds) add('flow.rounds', t('回合数 {n}', { n: c.flow.rounds }));
+  const base = c.enemies.base;
+  if (base !== null && base !== difficulty) add('enemies.base', t('{who}：{list}', { who: t('基础顺序'), list: t(BASE_LABELS[base] ?? base) }));
+  const set = Object.entries(c.enemies.rounds).map(([r, o]) => /** @type {[number, typeof o]} */ ([Number(r), o])).sort((a, b) => a[0] - b[0]);
+  const at = (/** @type {number} */ r, /** @type {string} */ what) => `${t('第 {n} 回合', { n: r })} ${what}`;
+  /** @param {string | undefined} sp @param {Record<string, number> | undefined} w */
+  const spText = (sp, w) => (sp === '' ? t('无') : sp && sp !== 'random' ? t(SP_SHORT[sp] ?? sp) : w ? `${t('随机')} (${weightText(w)})` : t('随机'));
+  const sps = set.filter(([, o]) => o.sp !== undefined || o.w).map(([r, o]) => at(r, spText(o.sp, o.w)));
+  if (sps.length) add('enemies.rounds.sp', t('{who}：{list}', { who: t('机变回合'), list: sps.join(t('、')) }));
+  const fxs = set.filter(([, o]) => o.fx !== undefined).map(([r, o]) => at(r, o.fx ? name('effect', o.fx) : t('无效果')));
+  if (fxs.length) add('enemies.rounds.fx', t('{who}：{list}', { who: t('敌方强化效果'), list: fxs.join(t('、')) }));
 
   if (c.types.count !== null && c.types.count !== OFFICIAL_TYPE_COUNT) add('types.count', t('特训敌人类型 {n} 种', { n: c.types.count }));
   /** @param {string[]} ids */
@@ -82,6 +112,10 @@ export function customSummary(raw, { solo = false, bans = null, rounds = null, n
   const joined = typePicks.filter(([, v]) => v === 'allow').map(([id]) => id);
   if (joined.length) add('types.pick.allow', t('加入抽取的其他赛季特训敌人：{names}', { names: typeNames(joined) }));
 
+  // 敌方领袖: the leaders' percents, then the leader bans
+  const lead = /** @type {Record<string, number>} */ (c.leaders), leadO = /** @type {Record<string, number>} */ (O.leaders);
+  const stats = Object.keys(STAT_LABELS).filter((k) => k in lead && lead[k] !== leadO[k]);
+  if (stats.length) add('leaders.stats', t('{who}：{list}', { who: t('敌方领袖'), list: stats.map((k) => `${t(STAT_LABELS[k])} ${lead[k]}%`).join(' · ') }));
   const finals = c.bosses.ban.filter((id) => !hidden(id));
   const hiddens = c.bosses.ban.filter((id) => hidden(id));
   if (finals.length) add('bosses.ban.final', t('禁用最终攻势领袖 {names}', { names: quoted('boss', finals) }));
@@ -101,7 +135,6 @@ export function customSummary(raw, { solo = false, bans = null, rounds = null, n
   if (c.stages.ban.length) add('stages.ban', t('禁用战场：{names}', { names: names('stage', c.stages.ban) }));
   if (c.stages.extra.length) add('stages.extra', t('加入其他赛季战场：{names}', { names: names('stage', c.stages.extra) }));
 
-  if (c.flow.rounds !== null && c.flow.rounds !== rounds) add('flow.rounds', t('回合数 {n}', { n: c.flow.rounds }));
   if (!solo) {
     if (c.flow.prep === 'fixed') add('flow.prep', t('休整期每回合 {n} 秒', { n: c.flow.prepSec }));
     else if (c.flow.prep !== O.flow.prep) add('flow.prep', t('休整期 {x}', { x: c.flow.prep.replace('x', '×') }));

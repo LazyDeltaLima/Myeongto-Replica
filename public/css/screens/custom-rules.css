@@ -207,7 +207,7 @@
 /* touch screens: the 回合 tab's new controls and the picker are 44 px (maintainer decision 2026-12-04 8: the new section only) */
 .sp-coarse .crx-rstrip > button, .sp-coarse .crx-pickbtn, .sp-coarse .crx-fxcard, .sp-coarse .crx-undo { min-height: var(--tap-min, 44px); }
 .sp-coarse .crx-undo { min-width: var(--tap-min, 44px); }
-.sp-coarse .crx-rpanel .crx-seg button, .sp-coarse .crx-rbase .crx-seg button, .sp-coarse .crx-fxfilters .crx-seg button { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
+.sp-coarse .crx-rpanel .crx-seg button, .sp-coarse .crx-rbase .crx-seg button, .sp-coarse .crx-fxfilters .crx-seg button, .sp-coarse .crx-cumchart .crx-seg button { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 .sp-coarse .crx-wrow .crx-step button, .sp-coarse .crx-rcount .crx-step button { width: var(--tap-min, 44px); height: var(--tap-min, 44px); }
 .sp-coarse .crx-wrow .crx-step input, .sp-coarse .crx-rcount .crx-step input { height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 .sp-coarse .crx-fxpick .modal__actions .btn { min-height: var(--tap-min, 44px); }

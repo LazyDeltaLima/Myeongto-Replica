@@ -32,6 +32,7 @@ import {
   customPlanMode, customBaseMode, customSpDefault, customSpRound, withCustomRound, enemyEffectStep, enemyEffectBuffs, enemySupplyBuff,
   ENEMY_FOLD_START, CUSTOM_SP_FAMILIES, CUSTOM_SP_MIN_FAMILIES,
 } from '../../../shared/ruleset.js';
+import { BASE_LABELS, SP_SHORT, weightPct } from './customSummary.js';
 import { borrowSeasons, fitCustomToSeason, lendableBoss, lendableStage, lendableType, sameField } from '../../../shared/seasonBorrow.js';
 import { seasonInfo } from '../../../shared/seasons.js';
 import { modeIdFor, DIFFICULTIES, LARGE_SEATS, isGrade, gradeDifficulty } from '../../../shared/constants.js';
@@ -400,10 +401,6 @@ function BondsPane({ work, set, readonly, mode, bans, banLimits }) {
 
 // ---- 回合: the round count and each round's 机变 and enemy effect (maintainer decisions 2026-12-04 / 2026-12-07) -----
 
-/** The base orders (enemies.base), short. @type {Readonly<Record<string, string>>} */
-const BASE_LABELS = { FUNNY: N_('标准'), NORMAL: N_('险境'), HARD: N_('绝境'), ABYSS: N_('终极'), none: N_('清空') };
-/** The 机变 families' short names on the round strip. @type {Readonly<Record<string, string>>} */
-const SP_SHORT = { bounty: N_('悬赏'), supply: N_('补给'), shop: N_('商店'), tactic: N_('战术') };
 /**
  * The ENEMY effect families by the head of their raw names (effects.json) and their short names on the strip (a
  * family's numeral follows; 急行军 keeps its name).
@@ -455,23 +452,10 @@ function entryText(e, byId) {
   return { name: t('官方值'), vals: [n('atk') !== 1 && t('攻击力 ×{v}', { v: n('atk').toFixed(2) }), n('hp') !== 1 && t('生命值 ×{v}', { v: n('hp').toFixed(2) })].filter(Boolean).join(' · '), short: t('官方值') };
 }
 
-/** Weights → whole percents summing to 100 (largest remainders first). @param {SpWeights} w @returns {Record<string, number>} */
-function weightPct(w) {
-  const W = /** @type {Record<string, number>} */ (/** @type {unknown} */ (w));
-  const tot = CUSTOM_SP_FAMILIES.reduce((a, f) => a + (W[f] || 0), 0) || 1;
-  const raw = CUSTOM_SP_FAMILIES.map((f) => ((W[f] || 0) * 100) / tot), fl = raw.map(Math.floor);
-  let rest = 100 - fl.reduce((a, b) => a + b, 0);
-  for (const i of raw.map((v, j) => [v - fl[j], j]).sort((a, b) => b[0] - a[0]).map(([, j]) => j)) {
-    if (rest <= 0) break;
-    if (raw[i] > 0) { fl[i]++; rest--; }
-  }
-  return Object.fromEntries(CUSTOM_SP_FAMILIES.map((f, i) => [f, fl[i]]));
-}
-
 /**
  * 回合: the round count (moved from 进程), the base order and the round strip with the picked round's editor — its 机变
  * (none / 随机 with the weights folded under 编辑权重 / one family) and its enemy effect (the picker) —, the rounds set by
- * hand with 还原, and the hp curve. Every edit of a round goes through withCustomRound with the round's defaults (the
+ * hand with 还原, and the cumulative multipliers (CumSec). Every edit of a round goes through withCustomRound with the round's defaults (the
  * base order's effect, customSpDefault's kind and weights): a default is never stored.
  * @param {PaneProps} p
  */
@@ -520,7 +504,7 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
   const kindName = (k) => (k === '' ? t('无') : k === 'random' ? t('随机') : famName(k));
   /** @param {SpWeights} w @param {boolean} [short] */
   const wText = (w, short = false) => {
-    const p = weightPct(w), W = /** @type {Record<string, number>} */ (/** @type {unknown} */ (w));
+    const W = /** @type {Record<string, number>} */ (/** @type {unknown} */ (w)), p = weightPct(W);
     return CUSTOM_SP_FAMILIES.filter((f) => W[f] > 0).map((f) => `${short ? t(SP_SHORT[f]) : famName(f)} ${p[f]} %`).join(' · ');
   };
   /** where the default 随机 weights come from @param {{ sp: string, from: number | null }} dd @param {number} src */
@@ -586,7 +570,7 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
           <span class="crx-w__n">${famName(f)}${over ? html` <i class="crx-dot"></i>` : null}</span>
           <${Stepper} value=${W[f]} min=${W[f] > 0 && live.length <= CUSTOM_SP_MIN_FAMILIES ? 1 : CUSTOM_LIMITS.weight[0]} max=${CUSTOM_LIMITS.weight[1]} disabled=${readonly}
             testid=${`custom-weight-${f}`} onChange=${(/** @type {number} */ v) => edit(pick, { w: { ...W, [f]: v } })} />
-          <span class="crx-w__p">${weightPct(wNow)[f]} %</span>
+          <span class="crx-w__p">${weightPct(W)[f]} %</span>
         </div>`;
       })}</div>
       ${live.length <= CUSTOM_SP_MIN_FAMILIES ? html`<div class="crx-note crx-wnote">${t('只剩两种类型，不能再降为 0 — 只剩一种就等于固定为该类型')}</div>` : null}
@@ -634,7 +618,7 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
 
   return html`
     <${Sec} title=${t('回合')} sub=${t('增加时在最终攻势前加入轮换后期波次的追加回合，减少时先去掉敌人能力相同的中期普通回合')}>
-      <${Row} cls="crx-rcount" label=${t('回合数')} note=${t('{lo} – {hi} · 追加回合的敌人能力按成长曲线继续提升 [推定]', { lo: CUSTOM_LIMITS.rounds[0], hi: CUSTOM_LIMITS.rounds[1] })}
+      <${Row} cls="crx-rcount" label=${t('回合数')} note=${t('{lo} – {hi} · 追加回合重复后期回合的敌方强化效果', { lo: CUSTOM_LIMITS.rounds[0], hi: CUSTOM_LIMITS.rounds[1] })}
           official=${t('官方 {n}', { n: official })}>
         <${Stepper} value=${work.flow.rounds ?? official} min=${CUSTOM_LIMITS.rounds[0]} max=${CUSTOM_LIMITS.rounds[1]} disabled=${readonly} testid="custom-rounds"
           onChange=${(/** @type {number} */ v) => set('flow', 'rounds', v === official ? null : v)} />
@@ -655,9 +639,7 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
       <div class="crx-note">${t('已修改的回合 · {n}', { n: changes.length })}</div>
       ${changes}
     <//>
-    <${Sec} title=${t('逐回合能力成长')} sub=${t('以难度的官方曲线为基础 — 图表为生命值倍率')}>
-      <${CurveChart} work=${work} mode=${mode} />
-    <//>
+    <${CumSec} work=${work} mode=${mode} />
     ${picking ? html`<${EffectPicker} r=${pick} cur=${curFx} infos=${infos} official=${fxName(baseEntries(c.pr))} hasOfficial=${dfltFx(c.pr) === undefined}
       prev=${prev} modes=${modes} onClose=${() => setPicking(false)}
       onPick=${(/** @type {string | undefined} */ id) => { edit(pick, { fx: id }); setPicking(false); }} />` : null}`;
@@ -717,18 +699,63 @@ function EffectPicker({ r, cur, infos, official, hasOfficial, prev, modes, onPic
 }
 
 /**
- * The hp multiplier per round as the match spawns it (shared/ruleset.js customEnemyRows, as server/match/gamedata.js
- * reads it): the official line (dashed) and the custom one (the round effects over the custom rounds) — left out while
- * it is the official line itself (maintainer request 2026-10-18).
+ * The enemies' multipliers per round as the match spawns them (shared/ruleset.js customEnemyRows over
+ * customRoundPlan(customPlanMode(…)), as server/match/gamedata.js reads them): the room's official order and the custom
+ * one (base order, rounds set by hand, round count).
+ * @param {Rules} work @param {Bag} mode
+ */
+function cumRows(work, mode) {
+  const modes = data.get('config')?.modes, effects = data.getRaw('effects');
+  /** @param {Rules['enemies'] | null} enemies @param {number | null} n */
+  const rows = (enemies, n) => customEnemyRows(mode, modes, effects, enemies, customRoundPlan(customPlanMode(mode, modes, enemies?.base), n));
+  return { off: rows(null, null), cus: rows(work.enemies, work.flow.rounds) };
+}
+
+/** The cumulative table's columns: rounds 5 and 10, the final assault, the 隐秘核心 (when the mode has one). */
+const CUM_ROUNDS = [5, 10];
+
+/**
+ * 累计倍率 (maintainer decision 2026-12-04, the 12-04 mockup's table and chart): the enemies' ATK and HP multipliers at
+ * rounds 5 / 10, the final assault and the 隐秘核心, official and custom (crx-ptable, as 进程's prep table), and the
+ * curve of one of them (CurveChart, 生命值 / 攻击力). The HP is the common enemies' (the leaders' HP is their pool).
  * @param {{ work: Rules, mode: Bag | null }} p
  */
-export function CurveChart({ work, mode }) {
+function CumSec({ work, mode }) {
+  const [stat, setStat] = useState(/** @type {'hp' | 'atk'} */ ('hp'));
   if (!mode) return null;
-  const modes = data.get('config')?.modes, effects = data.get('effects');
-  /** @param {Rules['enemies'] | null} enemies @param {number | null} n */
-  const hpOf = (enemies, n) => customEnemyRows(mode, modes, effects, enemies, customRoundPlan(mode, n)).rounds.map((r) => r.hp);
-  const off = hpOf(null, null);
-  const cus = hpOf(work.enemies, work.flow.rounds);
+  const { off, cus } = cumRows(work, mode);
+  /** @param {ReturnType<typeof customEnemyRows>} rs @param {number | 'boss' | 'hidden'} at */
+  const cell = (rs, at) => {
+    const r = at === 'boss' ? rs.rounds[rs.rounds.length - 1] : at === 'hidden' ? rs.hidden : at < rs.rounds.length ? rs.rounds[at - 1] : null;
+    return r ? `×${r.atk.toFixed(2)} · ×${r.hp.toFixed(2)}` : '—';
+  };
+  /** @type {{ at: number | 'boss' | 'hidden', label: string }[]} */
+  const cols = [...CUM_ROUNDS.filter((r) => r < Math.max(off.rounds.length, cus.rounds.length)).map((r) => ({ at: r, label: String(r) })),
+    { at: 'boss', label: t('最终攻势') }, ...(off.hidden || cus.hidden ? [{ at: /** @type {'hidden'} */ ('hidden'), label: t('隐秘核心') }] : [])];
+  const stats = [{ v: 'hp', label: t('生命值') }, { v: 'atk', label: t('攻击力') }];
+  return html`<${Sec} title=${t('累计倍率')} sub=${t('敌方强化效果叠加到该回合的值 · 敌方领袖的生命值不受效果的生命值提升影响')}>
+    <div class="crx-ptable crx-cum" style=${`--cols:${cols.length}`} data-testid="custom-cum-table">
+      <span class="k">${t('回合')}</span>${cols.map((c) => html`<span key=${`r${c.at}`}>${c.label}</span>`)}
+      <span class="k">${t('官方（攻击力 · 生命值）')}</span>${cols.map((c) => html`<span key=${`o${c.at}`}>${cell(off, c.at)}</span>`)}
+      <span class="k">${t('自定义（攻击力 · 生命值）')}</span>${cols.map((c) => html`<span key=${`c${c.at}`} class="v">${cell(cus, c.at)}</span>`)}
+    </div>
+    <${Row} cls="crx-cumchart" label=${t('累计倍率图表')} note=${t('虚线为该难度的官方顺序')}>
+      <${Seg} options=${stats} value=${stat} onChange=${(/** @type {string} */ v) => setStat(v === 'atk' ? 'atk' : 'hp')} />
+    <//>
+    <${CurveChart} work=${work} mode=${mode} stat=${stat} />
+    <div class="crx-note">${t('补给线系列的生命值提升不作用于计次型敌人（器物）')}</div>
+  <//>`;
+}
+
+/**
+ * One multiplier per round as the match spawns it (cumRows): the official line (dashed) and the custom one — left out
+ * while it is the official line itself (maintainer request 2026-10-18).
+ * @param {{ work: Rules, mode: Bag | null, stat?: 'hp' | 'atk' }} p
+ */
+export function CurveChart({ work, mode, stat = 'hp' }) {
+  if (!mode) return null;
+  const rows = cumRows(work, mode);
+  const off = rows.off.rounds.map((r) => r[stat]), cus = rows.cus.rounds.map((r) => r[stat]);
   const same = cus.length === off.length && cus.every((v, i) => Math.abs(v - off[i]) < 1e-9);
   const W = 1000, H = 220, P = 40;
   const nX = Math.max(off.length, cus.length);
@@ -1060,7 +1087,7 @@ function StagesPane({ work, set, setWork, readonly, mode }) {
 
 /** @param {PaneProps} p */
 function FlowPane({ work, set, readonly, solo, mode, size, config }) {
-  const plan = mode ? customRoundPlan(mode, work.flow.rounds) : { rounds: [], hidden: null };
+  const plan = mode ? customRoundPlan(customPlanMode(mode, config?.modes, work.enemies.base), work.flow.rounds) : { rounds: [], hidden: null };
   /** @param {number} src */
   const prepOf = (src) => mode?.rounds?.[src]?.prepTime ?? null;
   // the prep table: the first round of each official prep length, then the final assault

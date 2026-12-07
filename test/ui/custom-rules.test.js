@@ -211,6 +211,17 @@ test('the stat curve chart leaves out the custom line while it is the official o
   for (const c of [{ enemies: { base: 'none' } }, { flow: { rounds: 16 } }, { flow: { rounds: 8 } }]) {
     assert.deepEqual(lines(c), ['crx-chart__off', 'crx-chart__cus'], JSON.stringify(c));
   }
+  const atk = (c) => JSON.stringify(CurveChart({ work: sanitizeCustom(c), mode, stat: 'atk' }), (k, v) => (typeof v === 'function' ? undefined : v)).match(/crx-chart__(off|cus)/g);
+  assert.deepEqual(atk({ enemies: { base: 'none' } }), ['crx-chart__off', 'crx-chart__cus'], 'the ATK curve');
+});
+
+test('every round plan of the dialog is the match\'s: customRoundPlan(customPlanMode(…)) — the base order keeps its 机变 rounds when rounds are dropped', () => {
+  // server/match/gamedata.js builds its plan from customPlanMode (the base order's spRounds): a plan of the dialog built
+  // from the room's mode alone drops other rounds than the match does once the base differs from the room's difficulty
+  const src = read('public/js/ui/customRules.js');
+  const calls = [...src.matchAll(/customRoundPlan\(([^,]+?),/g)].map((m) => m[1].trim());
+  assert.ok(calls.length >= 3, `the 回合 tab, the cumulative rows and 进程's prep table build plans (${calls.length})`);
+  for (const a of calls) assert.match(a, /^customPlanMode\(/, `customRoundPlan(${a}, …) in ui/customRules.js: pass customPlanMode(mode, modes, enemies.base)`);
 });
 
 test('the 回合 tab (maintainer decision 2026-12-07): its diffs, the round count moved from 进程, the leaders\' percents in 敌方领袖', async () => {

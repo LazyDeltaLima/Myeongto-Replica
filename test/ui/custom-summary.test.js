@@ -73,6 +73,21 @@ test('one line per group, in the dialog\'s tab order, with the values (not the o
   assert.deepEqual(new Set(l.map((x) => x.tab)), tabs);
 });
 
+test('回合 (maintainer decisions 2026-12-04 / 2026-12-07): the base order, the 机变 and the effects of the rounds set by hand, after the round count', () => {
+  const name = (kind, id) => `${kind}:${id}`;
+  const c = { enemies: { base: 'ABYSS', rounds: { 11: { sp: 'tactic' }, 5: { fx: 'aceffect_enemy_8' }, 6: { sp: 'random', w: { bounty: 14, supply: 0, shop: 4, tactic: 4 } }, 13: { fx: '' },
+    9: { w: { bounty: 1, supply: 1, shop: 0, tactic: 0 } }, 3: { sp: '' } } }, flow: { rounds: 16 }, leaders: { hp: 150 } };
+  const l = customSummary(c, { name, rounds: 14, difficulty: 'HARD' });
+  assert.deepEqual(l.map((x) => [x.key, x.text]), [
+    ['flow.rounds', '回合数 16'], ['enemies.base', '基础顺序：终极'],
+    ['enemies.rounds.sp', '机变回合：第 3 回合 无、第 6 回合 随机 (悬赏 64 % · 商店 18 % · 战术 18 %)、第 9 回合 随机 (悬赏 50 % · 补给 50 %)、第 11 回合 战术'],
+    ['enemies.rounds.fx', '敌方强化效果：第 5 回合 effect:aceffect_enemy_8、第 13 回合 无效果'], ['leaders.stats', '敌方领袖：生命值 150%'],
+  ]);
+  assert.ok(!customSummary(c, { name, rounds: 14, difficulty: 'ABYSS' }).some((x) => x.key === 'enemies.base'), "the room's own difficulty as the base is no line (as customDiffs)");
+  assert.deepEqual(customSummary({ enemies: { base: 'none' } }).map((x) => x.text), ['基础顺序：清空']);
+  assert.deepEqual(new Set(l.map((x) => x.tab)), new Set(customDiffs(c, { rounds: 14, difficulty: 'HARD' }).map((d) => d.split('.')[0])));
+});
+
 test('限伤: none, a cancelled hit at another value, a fixed prep; solo leaves the co-op-only lines out', () => {
   assert.equal(customSummary({ bosses: { hitMode: 'none' } })[0].text, '领袖限伤：不限制');
   assert.equal(customSummary({ bosses: { hitLimit: 1000000 } })[0].text, '领袖限伤：1,000,000');
@@ -111,7 +126,7 @@ test('a custom match on the real match path: matchInfoModel names the bonds, lea
   const mode = getMode(pub.modeId);
   const model = matchInfoModel(pub, { bonds: data.list('bonds'), chess: (id) => data.lookup('chess', id), mode });
   const text = Object.fromEntries(model.custom.map((x) => [x.key, x.text]));
-  assert.deepEqual(Object.keys(text), ['bonds.pick.ban', 'types.pick.force', 'bosses.ban.final', 'bosses.ban.hidden', 'stages.ban', 'flow.rounds', 'flow.lpShared']);
+  assert.deepEqual(Object.keys(text), ['bonds.pick.ban', 'flow.rounds', 'types.pick.force', 'bosses.ban.final', 'bosses.ban.hidden', 'stages.ban', 'flow.lpShared']);
   assert.equal(text['bonds.pick.ban'], `始终禁用盟约：${data.lookup('bonds', 'yanShip').name}`);
   assert.equal(text['types.pick.force'], `固定特训敌人：${data.get('factions').types.FLY.name.replace('特训敌人·', '')}`);
   assert.ok(h.m.factions.includes('FLY'), 'the fixed type is drawn');
