@@ -9,7 +9,9 @@ import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { COLS } from '../../server/sim/constants.js';
 import { canTargetAlly, areaSelectable } from '../../server/sim/targeting.js';
-import { hasGeneratedData } from '../../server/sim/simdata.js';
+import { hasGeneratedData, getDefaultSource } from '../../server/sim/simdata.js';
+import { field as seasonField } from '../helpers/seasonPieces.js';
+import { PROTECT } from '../../server/sim/content/kits/shared/tier1.js';
 
 /** '타자기' (酒神's summon): category 2 in its data, no 禁疗 / 孤立 of its own. */
 const TYPEWRITER = 'token_10054_phatm2_encdool';
@@ -156,5 +158,76 @@ test('a RallyPoint summon (伺夜\'s 狼群) is TRAP_OR_ITEM through its switch 
   assert.ok(w && w.alive && w.s.flags.trapCategory, `born: RallyPoint.get_category = its prefab's _category 2 (tokens.js WOLF_BORN) — ${ENEMY_WHY}`);
   h.run(1.1);
   assert.ok(w.alive && !w.s.flags.trapCategory, 'after vigil_wolf_t_1[reborn] (blackboard category 1): DEFAULT');
+  done(h);
+});
+
+// Kits that scan the allies themselves (battle.allyUnits / allies() / alliesInRadius) — a selector of targetCategory 1
+// goes through Battle.allySelectable too (docs/rules/sim.md 「치료 금지와 孤立」 고무 bullet).
+const KIT_WHY = `${WHY} — a kit's own scan of the allies included`;
+const plain = (id) => chessRec({ id, skill: null, stats: { maxHp: 1e5 } });
+const skillIx = (id, sid) => getDefaultSource().rawChess(id).skills.findIndex((s) => s.skillId === sid);
+
+test('流明 S1 沐雨: the rain reaches the healed ally and its neighbour, not a TRAP_OR_ITEM summon beside it', REAL, () => {
+  const id = 'chess_char_6_14_a';
+  const h = makeBattle({
+    seed: 7, autoFinish: false, timeLimit: 200,
+    defs: { chess: { a1: plain('a1'), a2: plain('a2') } },
+    units: [{ chessId: id, row: 10, col: 3, skillIndex: skillIx(id, 'skchr_lumen_1'), carryState: { sp: 999 } }, { chessId: 'a1', row: 10, col: 5 }, { chessId: 'a2', row: 11, col: 5 }],
+  });
+  h.step();
+  const u = h.unit(id), a1 = h.unit('a1'), a2 = h.unit('a2');
+  const t = h.b.spawnToken(u, TYPEWRITER, 9, 5, { anySource: true });
+  assert.ok(t && t.alive && t.s.flags.trapCategory);
+  a1.hp = a1.s.maxHp * 0.3; a2.hp = a2.s.maxHp * 0.9; t.hp = t.s.maxHp * 0.9;
+  const key = `lumen:rain:${u.id}`;
+  assert.ok(h.runUntil(() => !!a1.findBuff(key), 8), 'the rain on the healed ally');
+  assert.ok(a2.findBuff(key), 'and on its neighbour');
+  assert.equal(t.findBuff(key), null, `no rain on '타자기' — ${KIT_WHY}`);
+  done(h);
+});
+
+test('퀘르쿠스 丛林的荫庇: 庇护 on the ally of her range, not on a TRAP_OR_ITEM summon there', REAL, () => {
+  const { h, u } = seasonField('chess_char_1_11_a', { others: [{ uid: 3, chessId: 'chess_char_1_02_a', row: 10, col: 5 }] });
+  const y = h.unit(3);
+  const t = h.b.spawnToken(u, TYPEWRITER, 10, 6, { anySource: true });
+  assert.ok(t && t.alive && t.s.flags.trapCategory);
+  assert.ok(u.rangeKeySet.has(t.tileR * COLS + t.tileC), "'타자기' in her range");
+  h.run(0.5);
+  assert.ok(y.findBuff(PROTECT), 'the ally has 庇护');
+  assert.equal(t.findBuff(PROTECT), null, `no 庇护 on '타자기' — ${KIT_WHY}`);
+  done(h);
+});
+
+test('引星棘刺 S1: the guard zone goes to the lowest ally of her range, never a lower TRAP_OR_ITEM summon', REAL, () => {
+  const id = 'chess_char_5_15_a';
+  const h = makeBattle({
+    seed: 7, autoFinish: false, timeLimit: 200,
+    defs: { chess: { a1: plain('a1') } },
+    units: [{ chessId: id, row: 10, col: 3, skillIndex: skillIx(id, 'skchr_thorn2_1') }, { chessId: 'a1', row: 10, col: 4 }],
+  });
+  h.step();
+  const u = h.unit(id), a1 = h.unit('a1');
+  const keys = h.b.ownRangeKeys(u);
+  const tile = [[11, 4], [9, 4], [10, 5]].find(([r, c]) => keys.has(r * COLS + c) && !h.b.unitAt(r, c));
+  const t = h.b.spawnToken(u, TYPEWRITER, tile[0], tile[1], { anySource: true });
+  assert.ok(t && t.alive && t.s.flags.trapCategory);
+  a1.hp = a1.s.maxHp * 0.8; t.hp = t.s.maxHp * 0.1;
+  u.skill.gainSp(u.skill.spCost + 1, 'test');
+  assert.ok(u.skill.activate('test'));
+  assert.ok(h.runUntil(() => (u.mem.zones ?? []).some((z) => z.type === 'guard'), 5), 'a guard zone');
+  const z = u.mem.zones.find((x) => x.type === 'guard');
+  assert.deepEqual([z.r, z.c], [a1.tileR, a1.tileC], `on the ally, not '타자기' — ${KIT_WHY}`);
+  done(h);
+});
+
+test('缄默德克萨斯 module: a summon beside her keeps her lonely ATK (AdjacentAllyToggleChecker `_professionMask` 639: operators only)', REAL, () => {
+  const id = 'chess_char_4_16_b';
+  const h = makeBattle({ units: [{ chessId: id, row: 10, col: 5 }], timeLimit: 30, hooks: [] });
+  h.step();
+  const u = h.unit(id);
+  const t = h.b.spawnToken(u, TYPEWRITER, 10, 6, { anySource: true });
+  assert.ok(t && t.alive);
+  h.run(0.3);
+  assert.ok(u.findBuff('texas2:module'), 'no operator on the 4 tiles beside her: the module ATK holds with a summon there (shared/tier4.js lonely)');
   done(h);
 });

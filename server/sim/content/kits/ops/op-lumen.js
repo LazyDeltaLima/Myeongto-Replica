@@ -37,7 +37,7 @@ function lumen(bb, chess, def) {
         if (!(sc > 0) || !(life > 0)) return;
         battle.fx('healField', { x: target.x, y: target.y, id: unit.id, tgt: target.id, t: life });
         for (const a of battle.alliesInRadius(target.x, target.y, 1.5, target.ownerId)) {
-          if (a.kind === 'device' || a.s.flags.noHeal || a.profile?.noHeal) continue; // a heal: never on 禁疗 / 孤立
+          if (a.kind === 'device' || a.s.flags.noHeal || a.profile?.noHeal || !battle.allySelectable(a, unit)) continue; // a heal: never on 禁疗 / 孤立 / category TRAP_OR_ITEM
           battle.addBuff(a, {
             key: `lumen:rain:${unit.id}`, duration: life, interval: iv, refresh: 'replace', visible: true, source: unit,
             onTick: ({ unit: x }) => { if (x.hp < x.s.maxHp) battle.heal(unit, x, unit.s.atk * sc, { hot: true }); },

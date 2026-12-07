@@ -176,12 +176,12 @@
       "killed": 8,
       "total": 8,
       "unspawned": 0,
-      "bossHpLeft": 5316752,
+      "bossHpLeft": 5316480,
       "rngDraws": 777,
       "errors": {"count":0,"kinds":[]},
       "players": {
         "p1": {"killed":8,"total":8,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":732055,"bossDmg":373567,"heal":46736,"deaths":2,"layerGains":{}},
-        "p2": {"killed":0,"total":0,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":813512,"bossDmg":308539,"heal":6625,"deaths":9,"layerGains":{}}
+        "p2": {"killed":0,"total":0,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":813785,"bossDmg":308811,"heal":6625,"deaths":9,"layerGains":{}}
       },
       "units": [
         ["p1",1,"op","chess_char_5_19_b",2,"uniequip_002_mlynar",4297.7,1,9,1,269060,10216,2763,70,3],
@@ -197,7 +197,7 @@
         ["p2",11,"op","chess_char_4_11_b",1,"uniequip_002_cathy",0,0,805,0,39,7494,357,1,2],
         ["p2",12,"op","chess_char_4_04_b",1,"uniequip_002_ines",3900.44,1,846,1,216830,6021,725,277,6],
         ["p2",13,"op","chess_char_4_07_b",1,"uniequip_002_bpipe",0,0,8,0,5295,3158,537,23,6],
-        ["p2",14,"op","chess_char_4_16_b",2,"uniequip_002_texas2",517.83,1,764,2,96966,8680,2718,98,9],
+        ["p2",14,"op","chess_char_4_16_b",2,"uniequip_002_texas2",517.83,1,764,2,97238,8680,2718,98,9],
         ["p2",15,"op","chess_char_4_09_b",1,"uniequip_002_mizuki",3055.36,1,785,0,112392,3447,392,63,5],
         ["p2",16,"op","chess_char_4_06_b",1,"uniequip_002_kroos2",1717.1,1,2,0,276361,0,0,214,3],
         ["p2",17,"op","chess_char_4_10_b",1,"uniequip_002_aroma",1830.4,1,4,0,0,0,0,0,0],
@@ -207,7 +207,7 @@
         ["p2",21,"token","token_10041_cathy_catsld",null,null,100,1,21,0,0,0,0,0,null],
         ["p2",22,"token","token_10041_cathy_catsld",null,null,100,1,22,0,0,0,0,0,null]
       ],
-      "enemies": {"enemy_1005_yokai_2":[6,6,0,3494,62190],"enemy_1430_lrrook":[2,2,0,0,802449],"enemy_9017_achunt":[2,0,0,83928,683248]},
+      "enemies": {"enemy_1005_yokai_2":[6,6,0,3494,62190],"enemy_1430_lrrook":[2,2,0,0,802449],"enemy_9017_achunt":[2,0,0,83928,683520]},
       "hooks": [1,51,6000,1280,1287,2468,2518,4258,19,29,104,98,32,34176,817,0,10,0,1,20,0,23,6],
       "events": {"atk":1313,"castHit":51,"deploy":41,"die":29,"dmg":2504,"engage":17,"face":139,"fx":939,"heal":82,"hide":4,"skill":202,"spawn":32,"status":495,"swing":1278,"tplfx":8},
       "fx": {
@@ -247,7 +247,7 @@
         "weightless": 4,
         "zone": 270
       },
-      "snaps": "17063cd4 fabe013e 2c4ee6f5 be73d34b 9ced893a db3e61a2 ce281f5b 0f53bf2d 2bb5613a 4f45a841 492f421b 9fecee61 c037747d 8288bb83 d5b3c560 958535d7 3bfa2d7f 897977a4 8d40e619 79ed87d7"
+      "snaps": "17063cd4 fabe013e 2c4ee6f5 be73d34b 9ced893a db3e61a2 ce281f5b 0f53bf2d 2bb5613a 4f45a841 492f421b 9fecee61 c037747d 8288bb83 6358812e bcb75da3 0fb67fc5 1a0cb034 1abe67f5 9e8d9818"
     },
     "boss-boss_2-solo": {
       "about": "假想敌：铳 solo pool 3000000: chess_char_4_17_b chess_char_4_18_b chess_char_4_23_b chess_char_4_19_b chess_char_4_22_b chess_char_4_20_b chess_char_4_21_b chess_char_4_24_b chess_char_4_25_b chess_char_4_26_b",

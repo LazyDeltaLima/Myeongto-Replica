@@ -47,7 +47,7 @@ export default {
       const at = unit.tileR * COLS + unit.tileC;
       if (unit.mem.sariaAt !== at) { unit.mem.sariaAt = at; unit.mem.sariaKeys = new Set(absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0)); }
       const keys = unit.mem.sariaKeys;
-      return battle.allies().filter((a) => keys.has(a.tileR * COLS + a.tileC) && (a === unit || !(a.s.flags.noHeal || a.profile?.noHeal)));
+      return battle.allies().filter((a) => keys.has(a.tileR * COLS + a.tileC) && battle.allySelectable(a, unit) && (a === unit || !(a.s.flags.noHeal || a.profile?.noHeal)));
     };
     /** @param {Unit} a @param {Unit} unit */
     const healable = (a, unit) => a.kind !== 'device' && (a === unit || !(a.s.flags.noHeal || a.profile?.noHeal));
@@ -84,7 +84,7 @@ export default {
             if (unit.mem.calcAcc < 1 - 1e-9) return;
             unit.mem.calcAcc -= 1;
             const amt = unit.s.atk * num(bb['attack@heal_scale']);
-            if (amt > 0) for (const a of battle.unitsInGrid(unit, grid, { side: 'ally' })) if (healable(a, unit) && a.hp < a.s.maxHp - 1e-6) battle.heal(unit, a, amt);
+            if (amt > 0) for (const a of battle.unitsInGrid(unit, grid, { side: 'ally' })) if (healable(a, unit) && battle.allySelectable(a, unit) && a.hp < a.s.maxHp - 1e-6) battle.heal(unit, a, amt);
           },
         }),
         skchr_demkni_2: () => ({

@@ -123,7 +123,7 @@ export default {
       const hs = num(bb['attack@heal_scale'], num(bb.heal_scale, 0));
       const healable = (/** @type {Unit} */ a) => {
         if (!alive(a) || a.hidden || a.kind === 'device' || a.hpRatio >= healRatio) return false;
-        if (a !== unit && (a.s.flags.noHeal || a.profile?.noHeal)) return false; // 禁疗 / 孤立: never a heal target
+        if (a !== unit && (a.s.flags.noHeal || a.profile?.noHeal || !battle.allySelectable(a, unit))) return false; // 禁疗 / 孤立 / category TRAP_OR_ITEM: never a heal target
         if (a === unit && a.s.flags.healFree) return false; // her own 禁疗 (HEAL_FREE) stops a heal of herself too
         return Math.max(Math.abs(a.tileR - unit.tileR), Math.abs(a.tileC - unit.tileC)) <= 1; // x-4: the 3×3, her tile too
       };

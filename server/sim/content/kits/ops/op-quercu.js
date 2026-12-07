@@ -36,7 +36,7 @@ export default {
             if (!up(unit)) return;
             const keys = unit.rangeKeySet ?? new Set(unit.rangeKeys);
             for (const a of battle.allyUnits) {
-              if (!up(a) || a.hidden || !keys.has(a.tileR * COLS + a.tileC)) continue;
+              if (!up(a) || a.hidden || !keys.has(a.tileR * COLS + a.tileC) || !battle.allySelectable(a, unit)) continue;
               if (a.hp / a.s.maxHp + 1e-9 >= ratio) holdProtect(battle, a, v, CHECK + battle.dt, unit);
             }
           }, { owner: unit, immediate: true });

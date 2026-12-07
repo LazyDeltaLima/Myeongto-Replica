@@ -29,7 +29,7 @@
 //   `node tools/kit-coverage.mjs --tier 4 --strict`; tests: test/content/kits_alt_t4.test.js.
 
 import { bodyInRange } from '../../../body.js';
-import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
+import { canTargetEnemy, sortEnemyTargets, professionTakes, PROF_OPERATORS } from '../../../targeting.js';
 import { normalizeChess } from '../../../simdata.js';
 import { hasPower } from './powers.js';
 import { moduleRangeGrid } from '../../../../../shared/loadoutRecord.js';
@@ -132,7 +132,12 @@ function alt(def, builders) {
 }
 /** Instant or charges kind from the data (maxChargeTime). @param {{ skill?: { maxCharges?: number } | null } | null | undefined} def */
 const instantKind = (def) => ((def?.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant');
-/** No other ally operator / summon on the 4 (or 8) tiles around the unit. @param {Battle} battle @param {Unit} unit @param {boolean} [diag] */
+/**
+ * No other ally operator on the 4 (or 8) tiles around the unit — the modules' AdjacentAllyToggleChecker (check type ALL,
+ * `_professionMask` 639: 공식 클라에서 확인 — the module prefabs of 缄默德克萨斯, 泥岩 and char_615_acspec) counts operators only: a summon
+ * (TOKEN) or a device (TRAP) beside it, a walking ally (no character: targeting.js professionTakes) never breaks it.
+ * @param {Battle} battle @param {Unit} unit @param {boolean} [diag]
+ */
 function lonely(battle, unit, diag = false) {
   for (let dr = -1; dr <= 1; dr++) {
     for (let dc = -1; dc <= 1; dc++) {
@@ -140,7 +145,7 @@ function lonely(battle, unit, diag = false) {
       const r = unit.tileR + dr, c = unit.tileC + dc;
       if (!battle.grid.inBounds(r, c)) continue;
       const o = battle.unitAt(r, c);
-      if (o && o !== unit && o.side === 'ally' && o.kind !== 'device') return false;
+      if (o && o !== unit && o.side === 'ally' && professionTakes(PROF_OPERATORS, o)) return false;
     }
   }
   return true;

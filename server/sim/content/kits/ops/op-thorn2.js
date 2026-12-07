@@ -293,10 +293,12 @@ export default {
             // latest deployment; until 0.2.2 a tie went to more blocking, then the nearer. The skill's selector (공식 클라에서
             // 확인: AdvancedSelector `_professionMask` 767, `_ignoreAllyTargetFree`) takes operators and summons — no device, no
             // walking ally (targeting.js professionTakes) — and a 孤立 ally too (docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」),
+            // never one of entity category TRAP_OR_ITEM (its `_targetCategory` 1: Battle.allySelectable),
             // in its AutoLoadBoxRange: `_extendable` off and no skill range id — her own range without any 攻击距离 extend
             // (battle.ownRangeKeys)
             const keys = battle.ownRangeKeys(unit);
-            const t = battle.allyUnits.filter((a) => a.alive && a.deployed && !a.hidden && a.hp > 0 && keys.has(a.tileR * COLS + a.tileC) && professionTakes(PROF_OPERATORS_TOKENS, a)).sort((a, b) => a.hpRatio - b.hpRatio || b.deploySeq - a.deploySeq || a.id - b.id)[0];
+            const t = battle.allyUnits.filter((a) => a.alive && a.deployed && !a.hidden && a.hp > 0 && keys.has(a.tileR * COLS + a.tileC) && professionTakes(PROF_OPERATORS_TOKENS, a)
+              && battle.allySelectable(a, unit, { ignoreAllyTargetFree: true })).sort((a, b) => a.hpRatio - b.hpRatio || b.deploySeq - a.deploySeq || a.id - b.id)[0];
             if (!t) return;
             const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;   // its regen buff ("效果均可叠加")
             /** @type {GuardZone} */
