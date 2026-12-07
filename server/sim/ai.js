@@ -571,14 +571,35 @@ function attackClipOf(u) {
 function attackRecordOf(u) {
   const a = u.def?.attackAnim;
   if (!a) return null;
-  // an enemy: its current prefab mode's attack ability (enemyMode; a mode not listed attaches the first mode's)
-  if (!('base' in a)) { const m = u.mode ?? a.mode0; return m != null && a.modes && m in a.modes ? a.modes[m] : a; }
+  if (!('base' in a)) return enemyModeRecord(a, u);
   const i = u.def.skill?.index;
   if (u.skill && u.skill.active && !u.skill.spec?.baseClip && Number.isInteger(i) && a.skills[i]) {
     const r = a.skills[i];
     return u.atkSub && r.sub ? r.sub : r;
   }
   return a.base;
+}
+
+/**
+ * An enemy's attack record for its current prefab mode (enemyMode; a mode not listed attaches the first mode's), from its
+ * attackAnim `a` — the normalised one (attackRecordOf) or the data's (emptySwing).
+ * @template {{ mode0?: unknown, modes?: Record<string, unknown> | null }} T @param {T} a @param {Unit} u @returns {T | null}
+ */
+function enemyModeRecord(a, u) {
+  const m = u.mode ?? /** @type {string | null | undefined} */ (a.mode0);
+  return m != null && a.modes && m in a.modes ? /** @type {T | null} */ (a.modes[m]) : a;
+}
+
+/**
+ * Whether enemy `e`'s swing is an EmptyAnimatedAbility's (data/enemies.json `attackAnim…empty`, tools/local-extract/
+ * attack_timing.py EMPTY_ANIMATED: 逐火 embers' Prop `_combat`, 妖怪's): the data's record of the ability attackClipOf times.
+ * @param {Unit} e
+ */
+function emptySwing(e) {
+  /** @typedef {{ empty?: number, combat?: EmptyRec | null, mode0?: unknown, modes?: Record<string, EmptyRec | null> | null }} EmptyRec */
+  const a = /** @type {EmptyRec | undefined} */ (e.def?.raw?.attackAnim);
+  const r = a ? enemyModeRecord(a, e) : null;
+  return (e.atkCombat && r?.combat ? r.combat : r)?.empty === 1;
 }
 
 /**
@@ -1861,6 +1882,9 @@ function enemyStrike(b, e, radius, reach, own) {
   // displacement (失衡) ends it (updateEnemy, advanceRoute, Battle.displace)
   e.atkStandUntil = b.time + standRest(e);
   if (!targets.length) return;   // a whiff: every target died or left the field during the swing
+  // an EmptyAnimatedAbility's swing (enemies.json `attackAnim…empty`, attack_timing.py EMPTY_ANIMATED): its clip plays and
+  // nothing else — the ability has no action (docs/rules/sim.md 「일반 공격 타이밍」 「한 모드의 공격·저지 능력」)
+  if (emptySwing(e)) return;
   // `enemyAttackStart` { enemy, targets }: the enemy starts a normal attack, before 麻痹 may interrupt it (the client's
   // ON_BEFORE_ABILITY_SPELL_ON of an attack that 麻痹 can interrupt — 酒神 堕梦 "攻击范围内的敌人普通攻击时受到70点神经损伤",
   // PRTS 备注 "于敌人成功普通攻击前之前触发（意味着触发的元素爆发可打断当次普攻…）": a burst it causes interrupts this attack)

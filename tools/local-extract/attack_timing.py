@@ -26,7 +26,8 @@ tools/assets/local-attack-timing.json, which tools/build-data.mjs folds into dat
 `attack[i]` = the attack ability of mode i (null when the mode has none), its clip renamed by the mode's
 `_replaceAnimPairs`; a summon's the same, from its prefab in pkgrps/btl_pfb_tokens_*.ab (data/tokens.json and the summons of
 data/backups.json); an enemy's `combat` / `attack` = the abilities of
-its first mode used while blocked / unblocked (either may be missing), `emptyAttack` = the class of that mode's `_attack`
+its first mode used while blocked / unblocked — the abilities its UnitMode's `_combat` / `_attack` point at (either may be
+missing; `combat` null: no blocked swing of its own; `empty` 1: an EmptyAnimatedAbility, a swing that deals nothing) —, `emptyAttack` = the class of that mode's `_attack`
 when it plays no clip ('active' / 'passive', '?' unknown: empty_attack); `modes` =the same of each later mode of a prefab
 with several (`mode0` = the first one's name). An enemy ability's `anim` is a key: `clip` beside it is the clip the prefab
 animator's key table plays for it when that is another name ('' = the table lacks the key: no clip — anim_table).
@@ -319,8 +320,14 @@ def mode_channels(sub, base):
     return out
 
 
+# the MonoScript PathID of EmptyAnimatedAbility (the same in the EN and CN clients): an animated ability whose cast plays
+# its clip and runs no action (`GetEventActions` / `GetProjectileActions` give none) — a swing that deals nothing
+# (docs/rules/sim.md 「일반 공격 타이밍」 「한 모드의 공격·저지 능력」)
+EMPTY_ANIMATED = 8145049199648393782
+
+
 def mode_pointers(sub, base):
-    """{'attack' / 'combat': (path relative to mode GameObject `base`, PathID) of the ability its UnitMode's `_attack` /
+    """{'attack' / 'combat': (path relative to mode GameObject `base`, PathID, whether it is an EmptyAnimatedAbility) of the ability its UnitMode's `_attack` /
     `_combat` points at, None when the field is empty} — the abilities the client attaches as the mode's attack and its
     blocked attack (`UnitMode._InitAbilities`; `Unit.get_attack` / `get_combat` read those fields, `Unit.hasAttack` /
     `hasCombat` whether they are set) —, or None when the mode has no UnitMode or a pointer leads out of `base` (to another
@@ -345,7 +352,7 @@ def mode_pointers(sub, base):
             first = next(p for g, dd, p in sub if g == gp and ability(dd) is not None)
             if first != pid:
                 raise SystemExit(f'{base}: its `_{key}` is not the first animated ability on {gp} — under() reads only that one')
-        out[key] = (gp[len(base) + 1:], pid)
+        out[key] = (gp[len(base) + 1:], pid, ((d or {}).get('m_Script') or {}).get('m_PathID') == EMPTY_ANIMATED)
     return out
 
 
@@ -355,14 +362,15 @@ def enemy_mode_abilities(cands, renamed=lambda ab: ab, chans=None, ptrs=None):
     by the mode's `_replaceAnimPairs` (`renamed`: mode_renamer). An ability found through its pointer carries its channel
     (`chan`, the clips; with `wait` 1 its loop lasts until the attack-finish event) and its GameObject's name (`ab`: the
     ability its kit names in the fx 'enemySkill' it sends the view — “喷射罐” `Flame`).
-    `combat` follows the mode's `_combat` pointer (`ptrs`, mode_pointers; given for the first mode): the ability it points
-    at, none when it is empty or the very ability `_attack` points at (one ability, one cooldown: its `attack` record
-    stands — tools/build-data.mjs reads a `combat` beside `attack` as a separate ability), and an ability the names took
-    as the attack that only `_combat` points at is the combat one (深池逐火战士: no `_attack`, it strikes only when
-    blocked — `Unit.hasAttack`). Only where the names' attack is the `_attack` one: a `_attack` the names miss (暴鸰
-    `MockCombat`, a `Body/Combat` that `_attack` points at too) keeps the names' records — following `_attack` too and the
-    later modes' pointers are the open lines of the sim work (docs/rules/sim.md 「투사체 채널 스킬은 채널 동안 시전이다」
-    재발 방지)."""
+    With the mode's pointers (`ptrs`, mode_pointers — every mode whose UnitMode they do not lead out of) the records are
+    the abilities they point at, not the names (`Unit.get_attack` / `get_combat`; docs/rules/sim.md 「일반 공격 타이밍」
+    「한 모드의 공격·저지 능력」): `attack` the one `_attack` points at, `combat` the one `_combat` points at — none when
+    that is the very ability `_attack` points at (one ability, one cooldown: its `attack` record stands —
+    tools/build-data.mjs reads a `combat` beside `attack` as a separate ability), and null beside an `attack` when the
+    mode has no blocked swing of its own (`_combat` unset or a clip-less EmptyAbility: 陀螺 M1). An ability only `_combat`
+    points at is the `combat` record and there is no `attack` (深池逐火战士: no `_attack`, it strikes only when blocked —
+    `Unit.hasAttack`); a `_attack` the names miss is read all the same (暴鸰 `MockCombat`, 泥岩 Tier 1–5's `Body/Combat`
+    that `_attack` points at too). An EmptyAnimatedAbility (`empty` 1) swings its clip and does nothing else."""
     e = {}
     found_rel = lambda names: next((n for n in names if n in cands), None) or next(
         (r for r in sorted(cands) if any(r.startswith(n + '/') and '/' not in r[len(n) + 1:] for n in names)), None)
@@ -377,16 +385,24 @@ def enemy_mode_abilities(cands, renamed=lambda ab: ab, chans=None, ptrs=None):
             a = {**cands[rel], 'chan': ch, 'ab': rel.rsplit('/', 1)[-1]}
         if a is not None:
             e[key] = renamed(a)
-    att, com = (ptrs or {}).get('attack'), (ptrs or {}).get('combat')
-    if ptrs and ((att[0] if att else None) == rel_of['attack'] or (att is None and com and com[0] == rel_of['attack'])):
-        c = at(com[0]) if com and not (att and att[1] == com[1]) else None
-        if c is None:
-            e.pop('combat', None)
-        else:
-            ch = (chans or {}).get('combat')
-            e['combat'] = renamed({**c, 'chan': ch[1], 'ab': ch[0].rsplit('/', 1)[-1]} if ch and ch[0] == com[0] else c)
-            if att is None:
-                e.pop('attack', None)
+    if ptrs:
+        att, com = ptrs.get('attack'), ptrs.get('combat')
+
+        def by_ptr(key, p):
+            a = at(p[0]) if p else None
+            if a is None:
+                return None
+            ch = (chans or {}).get(key)
+            a = {**a, 'empty': 1} if p[2] else a
+            return renamed({**a, 'chan': ch[1], 'ab': ch[0].rsplit('/', 1)[-1]} if ch and ch[0] == p[0] else a)
+        e = {}
+        a = by_ptr('attack', att)
+        same = att and com and att[1] == com[1]
+        c = by_ptr('combat', com) if not same else None
+        if c is not None or (a is not None and not same):
+            e['combat'] = c
+        if a is not None:
+            e['attack'] = a
     return e
 
 
@@ -528,7 +544,7 @@ def enemy_entries(path, wanted):
         # abilities as the first mode's, {} = none}
         if modes and len(modes) > 1:
             e['mode0'] = modes[0].split('/')[-1] if modes[0] else '?'
-            e['modes'] = {p.split('/')[-1]: enemy_mode_abilities(under(sub, p), mode_renamer(sub, p), mode_channels(sub, p)) for p in modes[1:] if p}
+            e['modes'] = {p.split('/')[-1]: enemy_mode_abilities(under(sub, p), mode_renamer(sub, p), mode_channels(sub, p), mode_pointers(sub, p)) for p in modes[1:] if p}
         sk = enemy_skills(sub, modes)
         if sk:
             e['skills'] = sk

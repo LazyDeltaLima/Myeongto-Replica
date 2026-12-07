@@ -372,7 +372,8 @@ function withPotential(char, attrs, potRank, label) {
  * The version of `activity.AUTOCHESS.<season>` the season plays: the one with the greatest
  * `autoChessData.versionInfoDict[<version>].sortId` (V3_1 is 1, its update V3_1_1 is 2). Stops on a version without a
  * sortId or two versions sharing the greatest.
- * @param {any} activity the activity table @param {Record<string, any>} versions the season's section
+ * @param {{ autoChessData?: { versionInfoDict?: Record<string, { sortId?: number }> }, [key: string]: unknown }} activity the activity table
+ * @param {Record<string, unknown>} versions the season's section
  * @returns {string}
  */
 function seasonVersion(activity, versions) {
@@ -1044,7 +1045,7 @@ const LOADOUT_DEFAULTS = {
  * Write this build's season's LOADOUT_DEFAULTS onto the normal chess records (`loadoutDefault: { skill?, module? }`).
  * Stops on an entry that names a missing or elite chess, another operator, a skill the chess does not offer, or a
  * module its elite lacks.
- * @param {Record<string, any>} chess the built records, keyed by chess id
+ * @param {Record<string, Record<string, unknown>>} chess the built records, keyed by chess id
  */
 function applyLoadoutDefaults(chess) {
   if (!Object.hasOwn(LOADOUT_DEFAULTS, SEASON)) throw new Error(`LOADOUT_DEFAULTS: no entry for season ${SEASON} (add its 干员调配 defaults, or {} for none)`);
@@ -1578,7 +1579,8 @@ const PRE_TABLE_PIECES = Object.freeze({});
 /**
  * The units of PRE_TABLE_PIECES for this season: each at the one normal and the one elite status its tier's PRESET chess
  * share (a chess's status follows its tier alone), else the build stops.
- * @param {any} ctx @param {Record<string, any>} chess @param {Set<string>} roster the season's chess operators
+ * @param {{ charTable: Record<string, unknown>, [key: string]: unknown }} ctx @param {Record<string, Record<string, unknown>>} chess
+ * @param {Set<string>} roster the season's chess operators
  */
 function buildPreTableUnits(ctx, chess, roster) {
   const units = {};
@@ -3076,6 +3078,8 @@ function enemyAttackAnim(manifest, spineId, timing = null, own = false, row = nu
   // (`det` 1: a mode switch that detaches this ability cuts its swing — `_interruptAbilityOnDetach`, ai.js enemyMode)
   return {
     clip, dur, ...(hit != null ? { hit } : {}), ...(speed !== 1 ? { speed } : {}), ...abilityTiming(timing), ...(timing?.det === 1 ? { det: 1 } : {}),
+    // (`empty` 1: an EmptyAnimatedAbility — the swing plays its clip and deals nothing, ai.js enemyStrike)
+    ...(timing?.empty === 1 ? { empty: 1 } : {}),
     // a normal attack that is a three-part channel (attack_timing.py `chan`, its ability's name `ab`: “喷射罐”'s Flame) —
     // `chan` { ability, begin, loop, end, down?, up? }, played as the kit's fx 'enemySkill' names that ability
     // (render/units.js onEnemySkill)
@@ -3097,7 +3101,7 @@ function enemyModeAnims(ctx, spineId, key, applyWay, base) {
   const t = enemyTiming(ctx, spineId, key);
   if (!t?.modes) return null;
   const out = {};
-  const pick = (m) => (applyWay === 'MELEE' ? (m.combat ?? m.attack ?? null) : (m.attack ?? m.combat ?? null));
+  const pick = (m) => meleePick(m, applyWay);
   const strip = (r) => r && (({ combat, modes, ...rest }) => rest)(r);
   for (const [name, m] of Object.entries(t.modes)) {
     const ab = pick(m);
@@ -3380,7 +3384,18 @@ function enemyHasAttackSlot(ctx, spineId, key) {
 function enemyAbility(ctx, spineId, key, applyWay) {
   const e = enemyTiming(ctx, spineId, key);
   if (!e) return null;
-  return applyWay === 'MELEE' ? (e.combat ?? e.attack ?? null) : (e.attack ?? e.combat ?? null);
+  return meleePick(e, applyWay);
+}
+
+/**
+ * The ability that times a mode's swings (a mode's record of local-attack-timing.json `enemies`, attack_timing.py
+ * enemy_mode_abilities): a melee enemy strikes only its blocker — its `combat` ability, else the `attack` one that `_combat`
+ * points at too; `combat` null = the mode attaches no blocked swing (`_combat` unset or a clip-less EmptyAbility: 水遁忍者
+ * M1, whose `_attack` RotateAttack has a NeverTrigger), so none —; any other enemy its `attack`, else its `combat`.
+ */
+function meleePick(m, applyWay) {
+  if (applyWay === 'MELEE') return 'combat' in m ? m.combat : (m.attack ?? null);
+  return m.attack ?? m.combat ?? null;
 }
 
 /**
@@ -5534,7 +5549,7 @@ function measuredEnemyScale(effects, order, modeId) {
 
 /** The round scale's factors an entry is compared on (1e-6 of cleanNum, one step of float drift: 2e-6 relative). */
 const ROUND_FACTORS = /** @type {const} */ (['atk', 'hp', 'speed', 'supplyHp']);
-const sameRow = (/** @type {Record<string, any>} */ a, /** @type {Record<string, any>} */ b, tol = 2e-6) =>
+const sameRow = (/** @type {Record<string, number | undefined>} */ a, /** @type {Record<string, number | undefined>} */ b, tol = 2e-6) =>
   ROUND_FACTORS.every((k) => Math.abs((a[k] ?? 1) - (b[k] ?? 1)) <= tol * Math.max(1, Math.abs(b[k] ?? 1)))
   && Math.abs((a.aspdAdd ?? 0) - (b.aspdAdd ?? 0)) <= 1e-9;
 
@@ -5545,7 +5560,7 @@ const sameRow = (/** @type {Record<string, any>} */ a, /** @type {Record<string,
  * row before into this one, else the round's own share (enemyRoundFold) — 盟约 co-op 终极's rounds 6, 7, 13 and 14,
  * whose table counts ATK and HP steps apart (DEFAULT_ENEMY_MULTIPLIERS), and the 规程 single rows' pulled rounds. The
  * generator stops when the entries do not fold back to the rows. `rows` = enemyScale in round order.
- * @param {Parameters<typeof enemyRoundFold>[0]} effects @param {Record<string, any>[]} rows
+ * @param {Parameters<typeof enemyRoundFold>[0]} effects @param {Record<string, number | undefined>[]} rows
  * @param {(string | null)[] | undefined} order @param {string} modeId
  * @returns {(null | string | Record<string, number>)[]}
  */
@@ -5912,7 +5927,7 @@ const THEME_VOICE_PACKS = new Set(['NONE', 'SINGLE', 'MULTI']);
  * order: name, skinDesc, sortId, the thumbnail and preview picture ids, voicePackType. A season with no listed theme (盟约:
  * its table has no skin system) gets none; a listed theme, the default skin or a field the table lacks stops the build.
  * Nothing else of the dictionary is read (the paid 可露希尔 theme is never offered: maintainer decision 2026-11-15).
- * @param {Record<string, any>} ac
+ * @param {{ skinDataDict?: Record<string, Record<string, unknown>>, skinConsts?: { defaultAutoChessSkinId?: string }, [key: string]: unknown }} ac
  */
 function uiThemesOf(ac) {
   const listed = Object.keys(UI_THEME_SEASONS).filter((id) => UI_THEME_SEASONS[/** @type {keyof typeof UI_THEME_SEASONS} */ (id)].includes(SEASON));

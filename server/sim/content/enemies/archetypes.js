@@ -700,7 +700,7 @@ function husk({ hits, delay, stealthy = true, unblock = false, onHusk = null, ke
       b.addBuff(e, { key: `${key}:inv`, visible: true, duration: HUSK_REBIRTH, flags: { invulnerable: true, untargetable: true, unblockable: true, noMove: true, noDisplace: true } });
       if (e.route) e.route.pts = null;
       setForm(b, e, 'husk', 'ember', { hits, dur: HUSK_REBIRTH + /** @type {number} */ (delay) });
-      // (`mode`: the husk's prefab mode, switched to as the 重生 ends — Unit.DoReborn → SwitchMode; it has no attack ability)
+      // (`mode`: the husk's prefab mode, switched to as the 重生 ends — Unit.DoReborn → SwitchMode; its blocked swing, if any, is an empty one — 逐火 embers' Prop `_combat`, data `attackAnim.modes.Prop.empty` —, and the husk is disarmed besides)
       b.after(HUSK_REBIRTH, () => { if (e.alive && a.state === 'husk') { rebirthCooldowns(e); if (toMode !== undefined) mode(b, e, toMode); if (onHusk) onHusk(b, e); } }, { owner: e });
       b.after(HUSK_REBIRTH + /** @type {number} */ (delay), () => revive(b, e, a), { owner: e });
       return true;
