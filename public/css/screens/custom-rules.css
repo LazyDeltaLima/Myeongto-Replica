@@ -147,31 +147,27 @@
 .crx-stage.is-ban .crx-stage__i { filter: grayscale(1) brightness(.35); }
 .crx-stage.is-off { opacity: .45; }
 
-.crx-rounds { display: flex; gap: .03rem; }
-.crx-rounds span { flex: 1 1 0; min-width: 0; display: grid; place-items: center; height: .34rem; background: var(--bg-3); color: var(--text-md);
-  font-size: max(.12rem, 9px); line-height: 1.1; text-align: center; overflow: hidden; }
-.crx-rounds small { font-size: .8em; color: var(--text-dim); }
-.crx-rounds .k-sp { background: rgba(78, 216, 175, .25); color: var(--mint-400); }
-.crx-rounds .k-boss { flex-grow: 1.6; background: rgba(231, 49, 24, .35); color: #ffb3a6; font-weight: 800; }
-.crx-rounds .k-hidden { flex-grow: 1.6; background: rgba(246, 163, 41, .2); color: var(--amber); }
-.crx-rounds .k-ext { background: rgba(180, 140, 255, .18); color: var(--custom-hi); border: 1px dashed rgba(180, 140, 255, .6); }
 .crx-ptable { display: grid; grid-template-columns: auto repeat(var(--cols, 7), 1fr); gap: 1px; background: var(--line); font-size: max(.12rem, 9px); text-align: center; }
 .crx-ptable > * { padding: .04rem; background: var(--bg-1); }
 .crx-ptable .k { color: var(--text-lo); text-align: left; padding-left: .08rem; }
 .crx-ptable .v { color: var(--custom-hi); font-weight: 700; }
 
 /* 回合 tab (maintainer decision 2026-12-07, 안 B): the round strip's cells as buttons of three lines (round / 机变 / effect),
-   the picked round's editor, the 随机 weights folded under 编辑权重, the rounds set by hand, the enemy effect picker */
-.crx-rstrip > button { flex: 1 1 0; min-width: 0; display: grid; place-items: center; align-content: center; height: .62rem; padding: 0; border: 1px solid transparent;
+   the picked round's editor, the 随机 weights folded under 编辑权重, the rounds set by hand, the enemy effect picker.
+   The strip's rows (customRules.js STRIP_ROW): a wide screen splits more than 15 cells evenly over rows, so a cell never
+   gets too narrow for its effect name; the narrow layout below wraps the cells itself (rows display: contents). */
+.crx-rstrip { display: flex; flex-direction: column; gap: .03rem; }
+.crx-rstrip__row { display: flex; gap: .03rem; }
+.crx-rstrip button { flex: 1 1 0; min-width: 0; display: grid; place-items: center; align-content: center; height: .62rem; padding: 0; border: 1px solid transparent;
   background: var(--bg-3); color: var(--text-md); font: inherit; font-size: max(.12rem, 9px); line-height: 1.2; text-align: center; overflow: hidden; }
-.crx-rstrip > button b { font-weight: inherit; white-space: nowrap; }
-.crx-rstrip > button i { font-style: normal; font-weight: 700; white-space: nowrap; }
-.crx-rstrip > button > small { white-space: nowrap; color: var(--text-lo); font-size: 1em; }
-.crx-rstrip > button.k-sp { background: rgba(78, 216, 175, .25); color: var(--mint-400); }
-.crx-rstrip > button.k-boss { flex-grow: 1.6; background: rgba(231, 49, 24, .35); color: #ffb3a6; font-weight: 800; }
-.crx-rstrip > button.k-hidden { flex-grow: 1.6; background: rgba(246, 163, 41, .2); color: var(--amber); }
-.crx-rstrip > button.is-over { border: 1px dashed rgba(180, 140, 255, .6); }
-.crx-rstrip > button.is-sel { border: 1px solid var(--custom); }
+.crx-rstrip button b { font-weight: inherit; white-space: nowrap; }
+.crx-rstrip button i { font-style: normal; font-weight: 700; white-space: nowrap; }
+.crx-rstrip button > small { white-space: nowrap; color: var(--text-lo); font-size: 1em; }
+.crx-rstrip button.k-sp { background: rgba(78, 216, 175, .25); color: var(--mint-400); }
+.crx-rstrip button.k-boss { flex-grow: 1.6; background: rgba(231, 49, 24, .35); color: #ffb3a6; font-weight: 800; }
+.crx-rstrip button.k-hidden { flex-grow: 1.6; background: rgba(246, 163, 41, .2); color: var(--amber); }
+.crx-rstrip button.is-over { border: 1px dashed rgba(180, 140, 255, .6); }
+.crx-rstrip button.is-sel { border: 1px solid var(--custom); }
 .crx-rpanel { display: flex; flex-direction: column; gap: .04rem; padding: .06rem .1rem .1rem; border: 1px solid var(--custom); background: rgba(180, 140, 255, .05); }
 .crx-rpanel__h { font-weight: 800; color: var(--custom-hi); }
 .crx-pickbtn { flex: none; display: inline-flex; flex-direction: column; justify-content: center; align-items: flex-start; width: 2.9rem; min-width: 0; height: auto;
@@ -205,7 +201,7 @@
 .crx-fxcard .crx-bond__n { display: flex; align-items: center; gap: .06rem; flex: none; max-width: 100%; }
 .crx-fxcard:hover { border-color: var(--line-3); }
 /* touch screens: the 回合 tab's new controls and the picker are 44 px (maintainer decision 2026-12-04 8: the new section only) */
-.sp-coarse .crx-rstrip > button, .sp-coarse .crx-pickbtn, .sp-coarse .crx-fxcard, .sp-coarse .crx-undo { min-height: var(--tap-min, 44px); }
+.sp-coarse .crx-rstrip button, .sp-coarse .crx-pickbtn, .sp-coarse .crx-fxcard, .sp-coarse .crx-undo { min-height: var(--tap-min, 44px); }
 .sp-coarse .crx-undo { min-width: var(--tap-min, 44px); }
 .sp-coarse .crx-rpanel .crx-seg button, .sp-coarse .crx-rbase .crx-seg button, .sp-coarse .crx-fxfilters .crx-seg button, .sp-coarse .crx-cumchart .crx-seg button { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 .sp-coarse .crx-wrow .crx-step button, .sp-coarse .crx-rcount .crx-step button { width: var(--tap-min, 44px); height: var(--tap-min, 44px); }
@@ -252,8 +248,9 @@
   .crx-sw.is-on::after { left: calc(100% - max(.2rem, 16px) - 2px); }
   .crx-tri button, .crx-seg button { min-height: 24px; }
   .crx-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .crx-rstrip { flex-wrap: wrap; }
-  .crx-rstrip > button { flex: 1 0 11%; height: 52px; }
+  .crx-rstrip { flex-direction: row; flex-wrap: wrap; }
+  .crx-rstrip__row { display: contents; }
+  .crx-rstrip button { flex: 1 0 11%; height: 52px; }
   .crx-rpanel .crx-row, .crx-rbase { flex-wrap: wrap; }
   .crx-pickbtn { width: 46%; }
   .crx-wgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }

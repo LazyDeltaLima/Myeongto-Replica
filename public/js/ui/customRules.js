@@ -446,8 +446,11 @@ function entryText(e, byId) {
   return { name: t('官方值'), vals: [n('atk') !== 1 && t('攻击力 ×{v}', { v: n('atk').toFixed(2) }), n('hp') !== 1 && t('生命值 ×{v}', { v: n('hp').toFixed(2) })].filter(Boolean).join(t('、')), short: t('官方值') };
 }
 
+/** The most round cells one row of the wide strip holds: the official length (14 rounds and the 隐秘核心) fits one row. */
+const STRIP_ROW = 15;
+
 /**
- * 回合: the round count (moved from 进程), the base order and the round strip with the picked round's editor — its 机变
+ * 回合:the round count (moved from 进程), the base order and the round strip with the picked round's editor — its 机变
  * (none / 随机 with the weights folded under 编辑权重 / one family) and its enemy effect (the picker) —, the rounds set by
  * hand with 还原, and the cumulative multipliers (CumSec). Every edit of a round goes through withCustomRound with the round's defaults (the
  * base order's effect, customSpDefault's kind and weights): a default is never stored.
@@ -565,6 +568,10 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
       <small>${fx.length ? fx.map((e) => entryText(e, byId).short).join('+') : '—'}</small>
     </button>`;
   });
+  // a wide screen keeps the cells on rows of at most STRIP_ROW, split evenly (20 rounds: 11 + 10), so a long effect name
+  // is not cut; the narrow layout lets the cells wrap by itself (custom-rules.css: the rows there are display: contents)
+  const perRow = Math.ceil(strip.length / Math.ceil(strip.length / STRIP_ROW));
+  const stripRows = Array.from({ length: Math.ceil(strip.length / perRow) }, (_, i) => strip.slice(i * perRow, (i + 1) * perRow));
 
   // ---- the picked round's editor
   const c = /** @type {NonNullable<ReturnType<typeof cellOf>>} */ (cellOf(pick));
@@ -655,7 +662,7 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
           onChange=${(/** @type {string} */ v) => set('enemies', 'base', v === own ? null : v)} />
       <//>
       <div class="crx-note">${t('点击回合，修改该回合的机变回合与敌方强化效果')}</div>
-      <div class="crx-rounds crx-rstrip" data-testid="custom-round-strip">${strip}</div>
+      <div class="crx-rstrip" data-testid="custom-round-strip">${stripRows.map((row, i) => html`<div key=${i} class="crx-rstrip__row">${row}</div>`)}</div>
       <div class="crx-legend"><span><i class="lg-sp"></i>${t('机变回合')}</span><span><i class="lg-boss"></i>${t('最终攻势')}</span>
         ${plan.hidden ? html`<span><i class="lg-hid"></i>${t('隐秘核心（满足条件时）')}</span>` : null}<span><i class="lg-ext"></i>${t('已修改')}</span>
         ${plan.rounds.some((r) => r.kind === 'ext') ? html`<span>${t('追加回合（←原波次）')}</span>` : null}</div>
