@@ -2146,6 +2146,11 @@ test(`${nm('enemy_10044_wintun')}: fast with its barrel; first hit ×${skb('enem
   h.step();
   const e = put(h, 'enemy_10044_wintun', [9, 5]);
   assert.ok(e.findBuff('ab:barrel'));
+  // the speed is M1's passive (wintun_m0_t[move_speed]): it goes with the mode at the switch to M2 as it is blocked, before
+  // the smash (docs/rules/render.md 「적 프리팹 모드의 클립 — 액젓 추천자·수둔 닌자」)
+  h.runUntil(() => e.mode === 'M2', 5);
+  assert.ok(!e.findBuff('ab:barrel'), 'blocked: M2, the barrel\'s speed (M1\'s passive wintun_m0_t[move_speed]) gone with M1 — docs/rules/render.md 「적 프리팹 모드의 클립 — 액젓 추천자·수둔 닌자」 통 이동 속도');
+  assert.equal(e.stats.attacks, 0, 'before the smash');
   h.runUntil(() => e.stats.attacks >= 1, 10);
   approx(h.hooksOf('damaged').find((c) => c.source === e).amount, e.s.atk * skb('enemy_10044_wintun', 'BlockedBoom').bb.blockee_atk_scale);
   assert.ok(!e.findBuff('ab:barrel'));
@@ -2790,14 +2795,14 @@ test(`${nm('enemy_1275_dwlock_2')}: a stun during 死亡之眼 interrupts the ch
   assert.ok(!e.findBuff('ab:channel'));
 });
 
-test(`${nm('enemy_10044_wintun')}: its first attack (SILENCE-flagged) is plain while silenced — the barrel is kept for later`, () => {
+test(`${nm('enemy_10044_wintun')}: its first attack (SILENCE-flagged) is plain while silenced — the smash waits, the speed is gone with M1`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], captureNoisy: true, hooks: ['damaged'] });
   h.step();
   const e = put(h, 'enemy_10044_wintun', [9, 5]);
   h.b.applyStatus(e, 'silence', { duration: 4 });
   h.runUntil(() => e.stats.attacks >= 1, 10);
   approx(h.hooksOf('damaged').find((c) => c.source === e).amount, e.s.atk);
-  assert.ok(e.findBuff('ab:barrel'));
+  assert.ok(!e.findBuff('ab:barrel'), 'silenced too: the speed went with M1 at the block (wintun_m0_t[move_speed]) — docs/rules/render.md 「적 프리팹 모드의 클립 — 액젓 추천자·수둔 닌자」 통 이동 속도');
   h.run(4);
   h.runUntil(() => e.stats.attacks >= 3, 20);
   const hits = h.hooksOf('damaged').filter((c) => c.source === e).map((c) => c.amount);

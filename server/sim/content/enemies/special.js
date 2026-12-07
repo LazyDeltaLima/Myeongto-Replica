@@ -715,13 +715,15 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
     const boomClip = bc && /** @type {number} */ (bc.dur) > 0 ? { clip: bc.clip, dur: bc.dur, hit: bc.hit, max: bc.max ?? 1 } : null;
     /** @type {EnemyAbility} */
     const boom = {
-      sil: true,                                                     // silenced: the barrel is kept (and its speed) until an unsilenced attack
+      sil: true,                                                     // silenced: the smash waits for an unsilenced attack (its speed is gone since the block)
+      // the barrel's speed: wintun_m0_t[move_speed], a passive of the first mode M1 (Modes/M1/Body/Talents/1) — attached by
+      // Unit.ActivateMode and gone with M1 at the switch to M2 (the tick below), not at the smash (2026-12-07, 공식 클라에서 확인 —
+      // prefab; until then the speed lasted until the smash, longer while silenced)
       spawn(b, e) { b.addBuff(e, { key: 'ab:barrel', persist: true, mods: { moveMul: T(ab, '1.move_speed') ?? 1 } }); },
       hitOut(c, b, e, a) { if (!a.done && c.dmg.isAttack) c.dmg.amount *= s.blockee_atk_scale ?? 1; },
       attack(c, b, e, a) {
         if (a.done) return;
         a.done = true;
-        b.removeBuff(e, 'ab:barrel');
         // 2026-11-26 (공식 클라에서 확인): the smash's damage on its blocker is wintun_m1_s1[damage_to_blockee] (BuffToOwner at
         // ON_SPELL_ON) → CreateBuffToBlockee wintun_m1_s1[real_damage], whose CreateEffect puts enemy_wintun_attack_1_hit on
         // that unit — the moment of this strike's damage (render: the binding's buffFx of that key)
@@ -768,7 +770,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
             b.fx('enemySkill', { x: e.x, y: e.y, id: e.id, ability: 'BlockedBoom', n: 1, swing: 1, ...(t ? { tgt: t.id } : null) });
           }
         }
-        if (e.blockedBy) mode(b, e, 'M2');
+        if (e.blockedBy && mode(b, e, 'M2')) b.removeBuff(e, 'ab:barrel'); // M1's passive goes with its mode
         if (e.mode !== 'M2') { if (/** @type {AttackProfile} */ (e.profile).swingClip) /** @type {AttackProfile} */ (e.profile).swingClip = null; return; }
         const f = boom.done || e.s.flags.silence ? 'M2' : 'M2boom';
         /** @type {AttackProfile} */ (e.profile).swingClip = f === 'M2boom' ? boomClip : null;
