@@ -33,12 +33,15 @@ export function loadAttackTiming(repo) {
 /**
  * The enemies' attack clips by their prefab animator's key table (anim-overrides.mjs putEnemyAttackKeys): enemy id →
  * data/enemies.json `attackAnim` { clip, combat } (+ `move`: its `moveAnim` { clip, speed }, the walk's key-table speed), the seasons' data/seasons/<id>/enemies.json after it for the enemies the
- * base data lacks ({} when none is readable).
+ * base data lacks ({} when none is readable); `roles`: the clips its prefab's first mode plays for Idle / Move / Die
+ * (tools/assets/local-attack-timing.json, the row of the record's `spine` = its prefab key).
  * @param {string} repo the repository root
- * @returns {Record<string, { clip?: string, combat?: { clip?: string } | null, move?: { clip: string, speed: number } }>}
+ * @returns {Record<string, { clip?: string, combat?: { clip?: string } | null, move?: { clip: string, speed: number },
+ *   roles?: { idle?: string, move?: string, die?: string } }>}
  */
 export function loadEnemyAttackClips(repo) {
   const out = {};
+  const timing = loadAttackTiming(repo).enemies || {};
   const files = [join(repo, 'data/enemies.json')];
   try {
     for (const s of readdirSync(join(repo, 'data/seasons')).sort()) files.push(join(repo, 'data/seasons', s, 'enemies.json'));
@@ -51,8 +54,10 @@ export function loadEnemyAttackClips(repo) {
       if (Object.hasOwn(out, id)) continue;
       // (the walk's key-table speed, `moveAnim`, comes with the attack clips — also for an enemy without an attack)
       const mv = e?.moveAnim && typeof e.moveAnim.clip === 'string' ? { move: e.moveAnim } : null;
-      if (a && typeof a.clip === 'string') out[id] = { clip: a.clip, combat: a.combat ?? null, ...mv };
-      else if (mv) out[id] = mv;
+      const roles = (timing[e?.spine] ?? timing[id])?.roles;
+      const rest = { ...mv, ...(roles ? { roles } : null) };
+      if (a && typeof a.clip === 'string') out[id] = { clip: a.clip, combat: a.combat ?? null, ...rest };
+      else if (Object.keys(rest).length) out[id] = rest;
     }
   }
   return out;

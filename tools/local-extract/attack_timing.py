@@ -32,7 +32,8 @@ with several (`mode0` = the first one's name). An enemy ability's `anim` is a ke
 animator's key table plays for it when that is another name ('' = the table lacks the key: no clip — anim_table).
 `die` (any row, only when the prefab's root unit has `_useSpecificDeadAnim`) = {mode name: the clip its 「Die」 key plays in
 that mode} and `dieSpeed` its key-table speed when not 1: the unit is recycled that clip's length after its death, not 1 s
-(dead_keys; tools/build-data.mjs recycleDelay).
+(dead_keys; tools/build-data.mjs recycleDelay). An enemy's `roles` = {idle, move, die}: the clips its first mode's Idle /
+Move / Die keys play (base_roles; the view's model roles, tools/assets/spine.mjs loadEnemyAttackClips).
 
 Usage (from the repo root; --client = an Arknights_Data folder, repeatable: the first client that has an operator's pack
 or an enemy decides it — by default the EN client, then the CN one for what the EN one lacks (client_path.py); an
@@ -271,11 +272,23 @@ def modes_entry(tree):
     return {'modes': [p.split('/')[-1] if p else '?' for p in modes], 'attack': attack}
 
 
+def mode_hooker(tree, p):
+    """The animator hooker of the mode whose UnitMode sits on GameObject `p`: the component its `_animatorHooker` points at
+    (`Unit.get_animatorHooker` reads that field of the current mode and nothing else), {} without one. The hooker may sit
+    on another GameObject (碎骨's Ignite mode: on `Graphic`, Move → Move_Ignite), and one that merely sits on the mode's
+    GameObject without the pointer is not used (森蚺's Default mode — anim_keys.py pack_of reads the summons' the same way)."""
+    um = next((d for gp, d, _ in tree if gp == p and '_animatorHooker' in d), None)
+    ref = (um or {}).get('_animatorHooker') or {}
+    if not ref.get('m_PathID') or ref.get('m_FileID'):
+        return {}
+    return next((d for _, d, pid in tree if pid == ref['m_PathID']), None) or {}
+
+
 def mode_renamer(tree, p):
-    """The clip renames of mode GameObject `p`'s `_replaceAnimPairs` (维什戴尔 S2: Attack → Skill_2_Loop): ability fields → the
-    same, `anim` renamed, and its alternate-swing key `turn` too (王 S2: Attack_A → Attack_2_A — left as it was, the skin's
-    key table turned it into the Default mode's Attack_1_A)."""
-    rep = next((d.get('_replaceAnimPairs') for gp, d, _ in tree if gp == p and isinstance(d.get('_replaceAnimPairs'), list)), None)
+    """The clip renames of mode GameObject `p`'s hooker `_replaceAnimPairs` (mode_hooker; 维什戴尔 S2: Attack → Skill_2_Loop):
+    ability fields → the same, `anim` renamed, and its alternate-swing key `turn` too (王 S2: Attack_A → Attack_2_A — left
+    as it was, the skin's key table turned it into the Default mode's Attack_1_A)."""
+    rep = mode_hooker(tree, p).get('_replaceAnimPairs')
     ren = lambda k: next((r['toAnimKey'] for r in rep or [] if isinstance(r, dict) and r.get('fromAnimKey') == k and r.get('toAnimKey')), k)
     return lambda ab: {**ab, 'anim': ren(ab['anim']), **({'turn': ren(ab['turn'])} if isinstance(ab.get('turn'), str) else {})} if ab and ab.get('anim') else ab
 
@@ -452,8 +465,39 @@ def enemy_entries(path, wanted):
             e['animSpeed'] = sp
         # its 「Die」 clip per mode when it is recycled that long after its death (dead_clips; `with_clips` leaves it: no `anim`)
         e.update(dead_clips(sub, root, modes or [base]))
+        e = with_clips(e, anim_table(sub, root)) if e else e
+        # the clips the first mode's Idle / Move / Die keys play (base_roles; tools/assets/anim-overrides.mjs putEnemyAttackKeys
+        # puts them on the model's roles in place of the names guessed by anim-roles.mjs)
+        roles = base_roles(sub, root, base)
+        if roles:
+            e['roles'] = roles
         if e:
-            out[root] = with_clips(e, anim_table(sub, root))
+            out[root] = e
+    return out
+
+
+# the keys the enemy's states play by name (`Enemy` idle / move / dead states: `Idle`, `Enemy.PlayMoveAnim` `Move`, `Die`)
+ROLE_KEYS = (('idle', 'Idle'), ('move', 'Move'), ('die', 'Die'))
+
+
+def base_roles(sub, root, base):
+    """{idle, move, die}: the clip each of those keys plays in the prefab's first mode — renamed by that mode's hooker
+    (mode_hooker), then turned into the clip by the root unit's animator key table (anim_table; '' = the table lacks the
+    key: it plays nothing). A key the hooker excludes (`_excludeAnimKeys`: the clip playing goes on) is left out; {} without
+    a key table. docs/rules/render.md 「적 공격 클립은 키 표로」 대기·걷기·쓰러짐."""
+    table = anim_table(sub, root)
+    if table is None:
+        return {}
+    hook = mode_hooker(sub, base) if base else {}
+    pairs = {p['fromAnimKey']: p['toAnimKey'] for p in hook.get('_replaceAnimPairs') or []
+             if isinstance(p, dict) and p.get('fromAnimKey') and p.get('toAnimKey')}
+    excluded = set(k for k in hook.get('_excludeAnimKeys') or [] if isinstance(k, str))
+    out = {}
+    for role, key in ROLE_KEYS:
+        if key in excluded:
+            continue
+        k = pairs.get(key, key)
+        out[role] = table.get(k, '')
     return out
 
 

@@ -353,9 +353,10 @@ export function putCombat(anims, map, names = null) {
  * dropped — the table names one clip), and the
  * blocked clip as the role's `combat` (render/spine.js _swingClip: the sim's enemy 'swing' 7th field) where it differs.
  * `entry` = one model of the enemy (data/assets.json `enemies[id].spine` / `.spineLocal`, its `anims` / `animations`);
- * `rec` = { clip?, combat?, move? }. Returns the roles it changed ([] when none); a clip the skeleton lacks is left out.
+ * `rec` = { clip?, combat?, move?, roles? }. Returns the roles it changed ([] when none); a clip the skeleton lacks is left out.
  * @param {{ anims?: any, animations?: Record<string, number> }} entry
- * @param {{ clip?: string, combat?: { clip?: string } | null, move?: { clip: string, speed: number } } | null | undefined} rec
+ * @param {{ clip?: string, combat?: { clip?: string } | null, move?: { clip: string, speed: number },
+ *   roles?: { idle?: string, move?: string, die?: string } } | null | undefined} rec
  * @returns {string[]}
  */
 export function putEnemyAttackKeys(entry, rec) {
@@ -373,6 +374,24 @@ export function putEnemyAttackKeys(entry, rec) {
   if (a.attack && has(c)) {
     if (c === a.attack.loop) { if (a.attack.combat) { delete a.attack.combat; done.push('combat (the attack clip)'); } }
     else if (a.attack.combat?.loop !== c) { a.attack.combat = { loop: c }; done.push(`combat ${c}`); }
+  }
+  // the idle, the walk and the death: the clips the first mode's Idle / Move / Die keys play (`roles`,
+  // tools/local-extract/attack_timing.py base_roles) in place of the names anim-roles.mjs guessed — 碎骨's first mode walks
+  // Move_02, not the Ignite mode's Move_01 (the walk is its loop: render/spine.js _baseName). A deploy that fell back on
+  // the idle follows the idle.
+  const r = rec.roles;
+  if (r && has(r.idle) && a.idle !== r.idle) {
+    if (a.deploy === a.idle) a.deploy = r.idle;
+    a.idle = r.idle;
+    done.push(`idle ${r.idle}`);
+  }
+  if (r && has(r.move) && a.move?.loop !== r.move) {
+    a.move = { begin: null, loop: r.move, end: null };
+    done.push(`move ${r.move}`);
+  }
+  if (r && has(r.die) && a.die !== r.die) {
+    a.die = r.die;
+    done.push(`die ${r.die}`);
   }
   // the walk: the clip of the `Move` key at its key-table speed (`move` { clip, speed }; render/spine.js plays the walk
   // loop at it — docs/rules/render.md 「적 키 표의 재생 배율」)

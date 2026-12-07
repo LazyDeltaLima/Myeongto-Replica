@@ -108,6 +108,39 @@ test('putEnemyAttackKeys: the table\'s clip replaces a guess (its begin / end / 
   assert.deepEqual(putEnemyAttackKeys(d, { clip: 'Attack2', combat: { clip: 'Combat_NoPre' } }), [], 'clips the skeleton lacks are left out');
 });
 
+test('every enemy model idles, walks and dies on the clips its first mode\'s Idle / Move / Die keys play — both seasons', () => {
+  // (until 2026-12-07 these roles were names guessed by tools/assets/anim-roles.mjs: 碎骨 walked the Ignite mode's Move_01 in
+  // both modes, 斩胄之剑 / 破胄之锤 a Move its first mode hooks onto Idle_B, 杰斯顿·威廉姆斯 died on C1_Die — the clip of its Reborn key)
+  const TIMING = read('tools/assets/local-attack-timing.json').enemies;
+  const bad = [], seen = new Map(), done = new Set();
+  for (const [season, j] of DATA) {
+    for (const [id, e] of Object.entries(j.enemies ?? j)) {
+      if (done.has(id)) continue;
+      done.add(id);
+      const roles = (TIMING[e?.spine] ?? TIMING[id])?.roles;
+      const a = ASSETS[id];
+      if (!roles || !a) continue;
+      for (const which of ['spine', 'spineLocal']) {
+        const m = a[which];
+        if (!m?.anims || (which === 'spine' && a.spineAliasOf)) continue;
+        for (const [role, clip] of Object.entries(roles)) {
+          // ('' = the key table lacks the key: the client plays nothing — the guess stays, see docs/rules/render.md)
+          if (!clip || !Object.hasOwn(m.animations || {}, clip)) continue;
+          const got = role === 'move' ? m.anims.move?.loop : m.anims[role];
+          if (got !== clip) bad.push(`${id} ${which} (${season}): ${role} ${got} — the key table's ${clip}`);
+          else seen.set(`${id} ${role}`, got);
+        }
+      }
+    }
+  }
+  assert.deepEqual(bad, [], `${WHY}\n${bad.join('\n')}`);
+  assert.ok(seen.size > 700, `${seen.size} roles checked`);
+  assert.equal(seen.get('enemy_1500_skulsr move'), 'Move_02', '碎骨: its first mode walks Move_02 (Move_01 is the Ignite mode\'s Move_Ignite)');
+  assert.equal(seen.get('enemy_9014_acstma move'), 'Idle_B', '斩胄之剑: the first mode hooks Move onto Idle_B');
+  assert.equal(seen.get('enemy_1516_jakill die'), 'C2_Die', '杰斯顿·威廉姆斯: Die is C2_Die (C1_Die is its Reborn key)');
+  assert.equal(seen.get('enemy_1111_ucommd_2 idle'), 'Idile', 'the key table names the skeleton\'s own spelling');
+});
+
 test('碎骨 (real kit and data): its blocked swings carry the 7th field 1 (its _combat ability), its unblocked ones none', () => {
   const WALL = chessRec({ id: 't_wall', profession: 'TANK', stats: { atk: 0, maxHp: 1e7, def: 0, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });
   const swings = (pos, units) => {

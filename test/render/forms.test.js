@@ -415,7 +415,9 @@ describe('逐火 embers and the 再生 puppet (user report after 0.1.0, #8)', ()
   });
 
   test('beaten in its last second (the stand-up clip already playing, still a husk in the sim): the ember dies on Die_2, 再生\'s 傀儡 on B_Die — the warrior\'s / A_* death clip only after the revive fx', async () => {
-    for (const [id, end, die, die0] of [['enemy_1288_duskls', 'Revive', 'Die_2', 'Die'], ['enemy_9010_acpupp', 'B_Revive', 'B_Die', 'A_Die']]) {
+    // (假想敌：再生 stood up dies on its key table's Die = B_Die in either mode: its A_Die is the Reborn key's clip, the
+    // knock-out — docs/rules/render.md 「적 공격 클립은 키 표로」 대기·걷기·쓰러짐)
+    for (const [id, end, die, die0] of [['enemy_1288_duskls', 'Revive', 'Die_2', 'Die'], ['enemy_9010_acpupp', 'B_Revive', 'B_Die', 'B_Die']]) {
       const anims = assets.enemies[id].spine.animations;
       const v = await enemy(id);
       v.setForm('husk', { dur: 4 });
