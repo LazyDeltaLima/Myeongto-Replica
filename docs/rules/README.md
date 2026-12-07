@@ -89,7 +89,7 @@
 | 라운드 작전 종료 효과음 (내 일반 전투 결과에 공식 `ui.ON_ACT1AUTOCHESS_BATTLEOVER_*`) | `public/js/audioOfficial.js battleOverOf` | `audio.md` 「작전 종료 효과음」 |
 | 랜덤 매칭 성사·실패·취소음, 방 입장음, 대기 중 숨은 탭에서도 소리 유지 + 탭 제목 깜빡임 | `public/js/ui/matchQueue.js queueCue`, `public/js/screens/room.js joinedDoctors`, `public/js/audio.js keepAwake` | `audio.md` 「랜덤 매칭·방 알림음」 |
 | 카운트다운 경고음을 공식대로 주황이 되는 순간 1회 (단계별 공식 경고 시간) | `public/js/ui/gameLogic/phases.js countdownWarnAt`, `public/js/ui/components.js Countdown onWarn` | `audio.md` 「카운트다운 경고음」 |
-| 갱신 버튼 강조 (전략이 다음 수동 갱신에 작용할 때 테두리가 빛남: 두요야 라운드 첫 2회, 梓兰 매번, 佩佩 특수 갱신 대기, 贾维 N번째 갱신 직전) | `server/local-patch.js refreshBoost`, `public/css/refresh-boost.css` | — |
+| 갱신 버튼 강조 (전략이 다음 수동 갱신에 작용할 때 테두리가 빛남: 두요야 라운드 첫 2회, 오키드 매번, 페페 특수 갱신 대기, 키아베 N번째 갱신 직전; 시즌 표가 같은 규칙을 다른 이름으로 쓰면(규정 페페 `shop_up_bond_refresh_once`) 전략 규칙 표의 별칭으로 읽음 — `bands/meta.js bandRuleKey`) | `server/local-patch.js refreshBoost`, `server/sim/content/bands/meta.js bandRuleKey`, `public/css/refresh-boost.css`, `test/local-patch.test.js` | — |
 | 상점 칸을 바꾸는 효과는 그 칸의 얼림을 따름 (원본은 `setShopSlot`이 항상 `frozen: false`; 佩佩·杜遥夜 특수 갱신은 수동 갱신이라 upstream #584 이식 뒤엔 동결이 먼저 풀림) | `server/match/effectsMeta.js setShopSlot` | — |
 | 디버그용 재화 고정 (`SP_DEBUG_FUNDS=<0..999>`이면 사람 플레이어 재화가 그 값으로 고정, 봇은 그대로) | `server/local-patch.js debugFunds` | `ui.md` 「디버그 패널」 |
 | 콘솔 모드 (단독 방에서 켬, 로컬 디버그 모드는 모든 방: 오퍼레이터·선발·장비·적 추가, 라운드 이동, 완성 보드, 리더 변경, 맹약 층수, 재화 고정, 리더·탈락 뒤 같은 라운드 정비, 기록 제외, 판 도중 제보; 옛 게임 내 디버그 패널) | `server/local-console.js`, `server/local-patch.js` `setConsole`·`onMatchCreate`, `server/local-debug-board.js`, `public/js/ui/consolePanel.js`·`consoleLists.js`·`consoleToggle.js`, `public/css/console-panel.css` | `ui.md` 「콘솔 모드」 |

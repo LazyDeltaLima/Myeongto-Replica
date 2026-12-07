@@ -53,7 +53,29 @@ import * as garrisons from '../garrisons.js';
 /**
  * The hooks of one buff key of a strategy stage (K): the params of every buff of that key in the stage (`ps`), the
  * strategy id and the stage record.
- * @typedef {(ps: Record<string, any>[], bandId: string, stage: Record<string, any>) => MetaHandlers} BandKeyFn
+ * @typedef {(ps: BandParams[], bandId: string, stage: BandStage) => MetaHandlers} BandKeyFn
+ */
+/**
+ * A strategy buff's params (bands.json `buffs[].bb`, `p` of buffsOf): the text fields read by name — a key that reads
+ * one has it in every season's table (`bond` of the bond keys, `pool`, `event`, `choice_event`); the others are
+ * checked where they are read. Numbers are read through int() / num() / list(), which take any value.
+ * @typedef {{ bond: string, pool: string, event: string, choice_event: string, chess?: string, chess_id?: string,
+ *   event_type?: string, cond?: string, [key: string]: unknown }} BandParams
+ */
+/** @typedef {{ unlockType?: string, unlockParams?: unknown[], [key: string]: unknown }} StageNext a stage's unlock condition (stageUnlocked) */
+/**
+ * A strategy stage: one of bands.json `skills` (规程), or the strategy's own buffs as its one stage (bandStages).
+ * @typedef {{ type?: string, desc?: string, effectId?: string | null, buffs?: BandBuffRec[], next?: StageNext | null,
+ *   cost?: unknown, avail?: { type?: string, count?: unknown } | null, target?: { type?: string, filter?: unknown } | null,
+ *   [key: string]: unknown }} BandStage
+ */
+/** @typedef {{ key: string, bb?: Record<string, unknown>, [key: string]: unknown } | null} BandBuffRec a buff of a stage (bands.json) */
+/** @typedef {{ skills?: BandStage[], effectId?: string | null, desc?: string, buffs?: BandBuffRec[], [key: string]: unknown }} BandRec a strategy record (bands.json) */
+/**
+ * The event a 指令 hook gets (bandSkill.js): its target (checked there by kind), and `error` / `handled` the hook writes
+ * back.
+ * @typedef {{ bandId?: string, target?: { kind: 'chess', uid: number } | { kind: 'shop', slot: number }
+ *   | { kind: 'tile', row: number, col: number } | null, [key: string]: unknown }} BandSkillEv
  */
 
 const int = (/** @type {unknown} */ v, d = 0) => Math.trunc(num(v, d));
@@ -70,7 +92,7 @@ const bumpRound = (/** @type {MetaCtx} */ ctx, /** @type {string} */ key, n = 1)
 /** The same counter read without writing (price queries must be pure): 0 when it was last written in another round. */
 const roundCount = (/** @type {MetaCtx} */ ctx, /** @type {string} */ key) => (ctx.counter(`${key}:r`) === ctx.round ? ctx.counter(key) : 0);
 
-/** Grant a chess or an item by id. @param {MetaCtx} ctx @param {string} id @param {Record<string, any>} [opts] */
+/** Grant a chess or an item by id. @param {MetaCtx} ctx @param {string} id @param {Parameters<MetaCtx['grantChess']>[1] & Parameters<MetaCtx['grantItem']>[1]} [opts] */
 function grant(ctx, id, opts = {}) {
   if (ctx.gd.item(id)) return ctx.grantItem(id, opts);
   if (ctx.gd.chess(id)) return ctx.grantChess(id, opts);
@@ -358,7 +380,7 @@ K.round_start_activate_char_chess_effect_in_board = (ps) => ({
 // of the official game. With no operator card in the shop there is no swap and the operator sells as usual
 // [추정·화면: the shown price of that case]. The 特质 that read a sell price (旅骨, 棘刺) read the operator's own price
 // [추정·화면: 0 not seen on an official screen].
-const vodfoxPending = (/** @type {MetaCtx} */ ctx, /** @type {Record<string, any>[]} */ ps, /** @type {Record<string, any> | null | undefined} */ piece) => !!(piece && piece.kind === 'chess' && isNormalChess(ctx, piece.id)
+const vodfoxPending = (/** @type {MetaCtx} */ ctx, /** @type {BandParams[]} */ ps, /** @type {{ kind: string, id: string } | null | undefined} */ piece) => !!(piece && piece.kind === 'chess' && isNormalChess(ctx, piece.id)
   && roundCount(ctx, 'band:vodfox') < Math.max(1, int(ps[0].count, 1)) && chessSlots(ctx).length);
 K.first_sell_char_chess_exchange_char_chess_in_shop = (ps) => ({
   onSellPrice(ctx, ev) {
@@ -489,7 +511,7 @@ K.promote_equip_extra_award = (ps) => ({
 // no discount yet, its level-up price drops by `value` (not below 0) and `count` are used up. Counted ones past that wait
 // for the next level (checked again after a level-up) [ASSUMED·화면: 이미 할인된 등급에서 센 수가 다음 등급으로 넘어가는지 —
 // 「{@tag}」 진행 표시를 공식 화면으로 확인 전]
-/** @param {MetaCtx} ctx @param {Record<string, any>} p */
+/** @param {MetaCtx} ctx @param {BandParams} p */
 function sandDiscount(ctx, p) {
   const need = Math.max(1, int(p.count, 3));
   if (ctx.counter('band:narant:gained') < need) return;
@@ -571,7 +593,7 @@ K.skill_gain_gold_cd_by_gold = (ps) => ({
 // dispatches as one), the 指令's 「必定包含 / 优先」 written over the new cards before anyone sees them.
 
 /** ev.error for a 指令 that has nothing to act on (bandSkill.js returns it as it is; nothing is paid). */
-const nothing = (/** @type {Record<string, any>} */ ev, /** @type {string} */ detail) => { ev.error = { error: ERR.BAD_TARGET, detail }; };
+const nothing = (/** @type {BandSkillEv} */ ev, /** @type {string} */ detail) => { ev.error = { error: ERR.BAD_TARGET, detail }; };
 
 /** Take shop slot `i`'s operator card for free (its slot empties); false when it is no unsold operator card. @param {MetaCtx} ctx @param {number} i */
 function takeShopChess(ctx, i) {
@@ -621,7 +643,7 @@ K.skill_gain_bond_char = (ps) => ({
 // The cost keys: COST_DELTA (server/match/match/bandSkill.js adds it to the stage's skillCost; the cost never falls below 0,
 // so a cut stops at the stage's cost).
 export const SKILL_COST_COUNTER = 'band:skill:cost';
-const cutCost = (/** @type {MetaCtx} */ ctx, /** @type {Record<string, any> | null | undefined} */ stage, /** @type {number} */ n) => {
+const cutCost = (/** @type {MetaCtx} */ ctx, /** @type {BandStage | null | undefined} */ stage, /** @type {number} */ n) => {
   const base = Math.max(0, int(stage?.cost, 0));
   ctx.setCounter(SKILL_COST_COUNTER, Math.max(-base, ctx.counter(SKILL_COST_COUNTER) - Math.max(0, n)));
 };
@@ -782,19 +804,19 @@ K.skill_drop_hp_to_low_gain_coin = (ps) => ({
 // client; the table texts say what, not these edges].
 
 /** The target operator of a COMMON_CHESS 指令 (its view), or null. */
-const targetChess = (/** @type {MetaCtx} */ ctx, /** @type {Record<string, any>} */ ev) => {
+const targetChess = (/** @type {MetaCtx} */ ctx, /** @type {BandSkillEv} */ ev) => {
   const v = ev.target && ev.target.kind === 'chess' ? ctx.piece(ev.target.uid) : null;
   return v && v.kind === 'chess' ? v : null;
 };
 /** The target card of a SHOP_SLOT 指令 ({ i, id, tier }), or null. */
-const targetCard = (/** @type {MetaCtx} */ ctx, /** @type {Record<string, any>} */ ev) => {
+const targetCard = (/** @type {MetaCtx} */ ctx, /** @type {BandSkillEv} */ ev) => {
   if (!ev.target || ev.target.kind !== 'shop') return null;
   const s = ctx.shopSlots()[ev.target.slot];
   return s && s.kind === 'chess' && !s.sold ? { i: ev.target.slot, id: s.id, tier: ctx.gd.tierOf(s.id) } : null;
 };
 /** Does the operator have a 特质 of `event` that runs where it stands (a hand piece skips the board-only ones)? */
-const hasTrait = (/** @type {MetaCtx} */ ctx, /** @type {Record<string, any>} */ v, /** @type {string} */ event) => ctx.garrisonsOf(v.uid)
-  .some((/** @type {Record<string, any>} */ g) => g.eventType === event && !(v.area !== 'board' && g.bbStr.conditionkey === 'character_target_inboard'));
+const hasTrait = (/** @type {MetaCtx} */ ctx, /** @type {{ uid?: number, area?: string }} */ v, /** @type {string} */ event) => ctx.garrisonsOf(Number(v.uid))
+  .some((g) => g.eventType === event && !(v.area !== 'board' && g.bbStr.conditionkey === 'character_target_inboard'));
 
 // 望 黑白相易 「选择一名我方干员移除，获得1名不高于该干员等阶的【炎】干员」 (in_shop 0): the operator is destroyed — no sale, no
 // funds, its equipment back to the 整备区, its copies back to the pool (ctx.destroyPiece) — and a random <bond> operator of
@@ -970,7 +992,7 @@ K.skill_transform_char_up_tier = () => ({
 // 整备区) gets nothing [ASSUMED·CN].
 export const BAND_MARK = 'effect:band_mark';
 const MARK_SEQ = 'band:mark:n';
-/** @param {MetaCtx} ctx @param {Record<string, any>} ev @param {Record<string, any>} data */
+/** @param {MetaCtx} ctx @param {BandSkillEv} ev @param {Record<string, unknown>} data */
 function addMark(ctx, ev, data) {
   const n = ctx.incCounter(MARK_SEQ, 1);
   ctx.addEffect({
@@ -1037,7 +1059,7 @@ K.skill_mark_shop_equip_tag = (ps) => ({
 
 // The two MAP_TILE 指令 (target { kind: 'tile', row, col }: board coordinates — the battle maps them onto its field as it
 // maps the pieces; the tile check is match/bandSkill.js _bandSkillTile).
-const targetTile = (/** @type {Record<string, any>} */ ev) => (ev.target && ev.target.kind === 'tile' && Number.isInteger(ev.target.row) && Number.isInteger(ev.target.col) ? ev.target : null);
+const targetTile = (/** @type {BandSkillEv} */ ev) => (ev.target && ev.target.kind === 'tile' && Number.isInteger(ev.target.row) && Number.isInteger(ev.target.col) ? ev.target : null);
 
 // 妮芙 溃心领域 「选择一个可用地块，战斗开始后首次经过该地块的敌人获得恐惧，持续3秒」: skill_mark_pos_grow_use_cnt { tag: eff_band19 } —
 // a mark on the tile for the round's battle (addMark, row / col); its uses per round grow by the stage (第4、8、12回合时升级,
@@ -1136,7 +1158,7 @@ function duckParams(ctx) {
 
 /**
  * The round's swap count, min..max (exported for tests); `rng` is the round's shared stream (duckGlobal).
- * @param {MetaCtx['rng']} rng @param {Record<string, any>} p
+ * @param {MetaCtx['rng']} rng @param {BandParams} p
  */
 export function duckCount(rng, p) {
   const lo = Math.max(0, int(p.min, 0)), hi = Math.max(lo, int(p.max, lo));
@@ -1147,8 +1169,8 @@ export function duckCount(rng, p) {
  * Rewrite `spawns` in place (exported for tests). Returns the replaced spawn specs. `want`: the round's shared count
  * (default: rolled from ctx.rng). `side` ('L' | 'R', a pair boss field) limits the swap to the spawns whose route
  * (`routes[routeIndex]`) ends on that half of the field.
- * @param {MetaCtx} ctx @param {Array<SpawnSpec | null>} spawns @param {Record<string, any>} p @param {string} ownerPlayerId
- * @param {{ routes?: Array<Record<string, any> | null> | null, side?: string | null, want?: number | null, leader?: boolean }} [opts]
+ * @param {MetaCtx} ctx @param {Array<SpawnSpec | null>} spawns @param {BandParams} p @param {string} ownerPlayerId
+ * @param {{ routes?: Array<{ start?: number[], end?: number[] } | null> | null, side?: string | null, want?: number | null, leader?: boolean }} [opts]
  */
 export function duckReplace(ctx, spawns, p, ownerPlayerId, { routes = null, side = null, want = null, leader = false } = {}) {
   const gd = ctx.gd;
@@ -1181,7 +1203,7 @@ export function duckReplace(ctx, spawns, p, ownerPlayerId, { routes = null, side
     // the lower lane only: a route starting at the lower gate (gateOf; no route known → every lane, as before)
     const route = Array.isArray(routes) ? routes[s.routeIndex] : null;
     return !s.tag && s.countInTotal !== false && e && e.rank !== 'BOSS' && !e.notCountInTotal && e.stats?.motion !== 'FLY'
-      && frac >= w0 - 1e-9 && frac <= w1 + 1e-9 && gateOf(route?.start, leader) === 'lower';
+      && frac >= w0 - 1e-9 && frac <= w1 + 1e-9 && gateOf(route?.start ?? null, leader) === 'lower';
   });
   const picked = ctx.rng.shuffle(ok).slice(0, want);
   if (!picked.length) return [];
@@ -1275,12 +1297,12 @@ export const COMMAND_STAGE_COUNTER = 'band:cmd:stage';
 export const bandCommandKey = (/** @type {string} */ bandId) => `band:${bandId}#command`;
 export const bandPassiveKey = (/** @type {string} */ bandId) => `band:${bandId}#passive`;
 /** Does the strategy record have an ACTIVE stage (an active 指令)? */
-export const hasActiveStage = (/** @type {Record<string, any> | null | undefined} */ rec) => bandStages(rec).some((s) => s && s.type === 'ACTIVE');
+export const hasActiveStage = (/** @type {BandRec | null | undefined} */ rec) => bandStages(rec).some((s) => s && s.type === 'ACTIVE');
 /**
  * Is the strategy a 规程 one with a 指令 (bands.json `skills`: active or passive stages) — one 更换指令 may offer? The
  * default season's strategies have no `skills` and no 指令.
  */
-export const hasCommandStages = (/** @type {Record<string, any> | null | undefined} */ rec) => !!rec && Array.isArray(rec.skills) && rec.skills.length > 0;
+export const hasCommandStages = (/** @type {BandRec | null | undefined} */ rec) => !!rec && Array.isArray(rec.skills) && rec.skills.length > 0;
 /** The buff key of “追随者们” 好多委托 (the 指令 that opens 更换指令 itself: never in its pool). */
 export const COMMAND_CHOICE_KEY = 'gain_band_skill_from_pool_in_prep';
 /** A strategy's bond-direction swap (变约): its owner's only, never part of a 指令 taken from it (bonds/dispatch.js). */
@@ -1300,7 +1322,7 @@ const FIXED_ROUND_KEYS = new Set([
  * passive one when one of its buffs — the bond-direction swap left out — is not a fixed-round gift, or is one of a
  * later round (the offer opens in prep, after this round's income, round start and prep start ran). An empty passive
  * (歌利亚 坚不可摧: its effect is the match's starting target HP) does nothing. [ASSUMED·서버: the pool has no table]
- * @param {Record<string, any> | null | undefined} stage @param {number} round
+ * @param {BandStage | null | undefined} stage @param {number} round
  */
 export function commandStageActs(stage, round) {
   if (!stage) return false;
@@ -1315,7 +1337,7 @@ const STAGE_HOOKS = ['onRoundStart', 'onPrepStart', 'onLevelUp', 'onSpend', 'onG
 
 /**
  * The strategy's stages: bands.json `skills` (规程), else its own buffs as its one stage.
- * @param {Record<string, any> | null | undefined} rec @returns {Record<string, any>[]}
+ * @param {BandRec | null | undefined} rec @returns {BandStage[]}
  */
 export function bandStages(rec) {
   if (!rec) return [];
@@ -1329,7 +1351,7 @@ export function bandStages(rec) {
  */
 export const UNLOCK_TYPES = Object.freeze(['band_skill_load_by_round', 'band_skill_load_by_shop_lv', 'band_skill_load_by_coin_cost', 'band_skill_load_by_bond_act_count']);
 
-/** Does a stage's `next` condition hold for the player now? @param {StageCtx} ctx @param {Record<string, any> | null | undefined} next */
+/** Does a stage's `next` condition hold for the player now? @param {StageCtx} ctx @param {StageNext | null | undefined} next */
 export function stageUnlocked(ctx, next) {
   const a = Array.isArray(next?.unlockParams) ? next.unlockParams : [];
   switch (next?.unlockType) {
@@ -1344,7 +1366,7 @@ export function stageUnlocked(ctx, next) {
 /**
  * The player's current stage index of `stages`, moved on as far as the conditions hold (writes the counter `key`:
  * STAGE_COUNTER, or COMMAND_STAGE_COUNTER for a 指令 taken from another strategy).
- * @param {StageCtx} ctx @param {Record<string, any>[]} stages @param {string} [key]
+ * @param {StageCtx} ctx @param {BandStage[]} stages @param {string} [key]
  */
 export function bandStageIndex(ctx, stages, key = STAGE_COUNTER) {
   let i = Math.max(0, Math.min(stages.length - 1, int(ctx.counter(key), 0)));
@@ -1356,15 +1378,15 @@ export function bandStageIndex(ctx, stages, key = STAGE_COUNTER) {
 /**
  * Hooks of one stage's buffs (null when none has a prep effect). `part`: 'all', or only the buffs that are the 指令
  * ('command': a handler with onBandSkill / onBandSkillUsed) or only the others ('passive').
- * @param {Record<string, any>} stage @param {string} bandId @param {string} [part]
+ * @param {BandStage} stage @param {string} bandId @param {string} [part]
  */
 function stageHooks(stage, bandId, part = 'all') {
-  /** @type {Map<string, Record<string, any>[]>} */
+  /** @type {Map<string, BandParams[]>} */
   const groups = new Map();
   for (const b of buffsOf(stage)) {
     if (!b.key || !K[b.key]) continue;
     if (!groups.has(b.key)) groups.set(b.key, []);
-    /** @type {Record<string, any>[]} */ (groups.get(b.key)).push(b.p);
+    /** @type {BandParams[]} */ (groups.get(b.key)).push(b.p);
   }
   if (!groups.size) return null;
   const parts = [...groups].map(([k, ps]) => K[k](ps, bandId, stage))
@@ -1375,7 +1397,7 @@ function stageHooks(stage, bandId, part = 'all') {
 /**
  * Hooks of one band (null when it has no prep effect), from its record in `data` (default: the default season's).
  * `part` / `counter`: the 指令 or the passive part only (stageHooks), staged on that counter (bandCommandKey).
- * @param {string} bandId @param {Record<string, any> | null} [data] @param {{ part?: string, counter?: string }} [opts]
+ * @param {string} bandId @param {Record<string, unknown> | null} [data] @param {{ part?: string, counter?: string }} [opts]
  * @returns {MetaHandlers | null}
  */
 export function bandMetaHandler(bandId, data = null, { part = 'all', counter = STAGE_COUNTER } = {}) {
@@ -1400,7 +1422,20 @@ export function bandMetaHandler(bandId, data = null, { part = 'all', counter = S
 /** The prep buff keys this file handles (the coverage report, content/coverage.js). */
 export const PREP_BAND_KEYS = Object.freeze(Object.keys(K));
 
-/** @param {MetaRegistry} registry @param {Record<string, any> | null} [data] the season's data the handlers are for (shared/seasons.js) */
+/**
+ * The name a buff key's rule is written under: a season's other name for the same rule (`K.shop_up_bond_refresh_once =
+ * K.up_shop_next_refresh_must_present_bond_char`) gives the first name, so code outside this file that asks about a
+ * rule names it once and every season's spelling follows. An unknown key is returned as it is.
+ * @param {string} key @returns {string}
+ */
+export function bandRuleKey(key) {
+  const fn = Object.hasOwn(K, key) ? K[key] : null;
+  if (!fn) return key;
+  for (const k of PREP_BAND_KEYS) if (K[k] === fn) return k;
+  return key;
+}
+
+/** @param {MetaRegistry} registry @param {Record<string, unknown> | null} [data] the season's data the handlers are for (shared/seasons.js) */
 export function registerMeta(registry, data = gameData()) {
   for (const id of Object.keys((data && data.bands) || {})) {
     const h = bandMetaHandler(id, data);

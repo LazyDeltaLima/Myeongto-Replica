@@ -46,6 +46,7 @@ import { sendSession } from './net.js';
 import { PlayerState } from './match/PlayerState.js';
 import { Match } from './match/Match.js';
 import { consoleMessage, debugMode, fundsPinActive, fundsPinOf, isConsoleMessage } from './local-console.js';
+import { bandRuleKey } from './sim/content/bands/meta.js';
 
 export { debugFunds, debugMode, DEBUG_PIN_DEFAULT } from './local-console.js';
 
@@ -348,6 +349,8 @@ export function onMatchEnd(lobby, room) {
 //   梓兰   band_shop_refresh_copy_max_lv_char      every manual refresh
 //   佩佩   up_shop_next_refresh_must_present_bond_char  a special refresh is pending (after a listed level-up)
 //   贾维   refresh_shop_count_gain_coin_bond_char_chess the next refresh completes refresh_count, round cap not reached
+// A season's other name for one of these rules (规程's 佩佩 shop_up_bond_refresh_once) is read through bandRuleKey, the
+// handler table's own aliases, so no season's spelling is listed here.
 /** @param {PlayerState} ps */
 export function refreshBoost(ps) {
   return bandBuffs(ps).some((b) => buffBoosts(ps, b));
@@ -366,7 +369,7 @@ function buffBoosts(ps, b) {
   const bb = b?.bb || {};
   const c = (/** @type {string} */ k) => (Number.isFinite(/** @type {Record<string, number>} */ (ps.counters)?.[k]) ? /** @type {Record<string, number>} */ (ps.counters)[k] : 0);
   const n = (/** @type {unknown} */ v, /** @type {number} */ d) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : d);
-  switch (b?.key) {
+  switch (b?.key ? bandRuleKey(b.key) : null) {
     case 'band_first_self_refresh_present_char': return (ps.round?.refreshes || 0) < 2;
     case 'band_shop_refresh_copy_max_lv_char': return true;
     case 'up_shop_next_refresh_must_present_bond_char': return c('band:pepe:special') > 0;
@@ -386,13 +389,19 @@ function buffBoosts(ps, b) {
 // item's / 特质's offer = BUFF) take the shop row in the same way, so each queued offer gets a number the view sends as
 // shop.rewardOffer.seq: a new one plays the special clip once (ui/shopBar.js, docs/rules/ui.md 「상점 화면」). A strategy's
 // 「特殊刷新」 refresh (杜遥夜 / 梓兰 / 佩佩) leaves normal goods and plays the normal clip.
+/** @typedef {(this: PlayerState, ...args: unknown[]) => { seq?: number } | null | undefined} PushOffer */
+const offerMethods = /** @type {Record<string, PushOffer>} */ (/** @type {unknown} */ (PlayerState.prototype));
+// a function that writes `this.x` reads as a constructor to the type checker, so the counter moves here
+const nextOfferSeq = (/** @type {PlayerState} */ ps) => (ps.offerSeq = (Number(ps.offerSeq) || 0) + 1);
 for (const k of ['pushRewardOffer', 'pushItemOffer']) {
-  const upstream = /** @type {Record<string, (...args: any[]) => any>} */ (/** @type {unknown} */ (PlayerState.prototype))[k];
-  /** @type {Record<string, (...args: any[]) => any>} */ (/** @type {unknown} */ (PlayerState.prototype))[k] = /** @this {PlayerState} @param {...any} args */ function pushOffer(...args) {
+  const upstream = offerMethods[k];
+  /** @type {PushOffer} */
+  const pushOffer = function pushOffer(...args) {
     const offer = upstream.apply(this, args);
-    if (offer) offer.seq = this.offerSeq = (Number(this.offerSeq) || 0) + 1;
+    if (offer) offer.seq = nextOfferSeq(this);
     return offer;
   };
+  offerMethods[k] = pushOffer;
 }
 
 const upstreamPrivateView = PlayerState.prototype.privateView;

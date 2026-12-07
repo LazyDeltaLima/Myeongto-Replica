@@ -1368,6 +1368,25 @@ test('佩佩 博学多通: special refreshes do not stack — one saved from Lv2
   m.dispose();
 });
 
+test('갱신 버튼 강조: 佩佩\'s pending special refresh makes the refresh button glow in 盟约 and in 规程, whose table names the rule shop_up_bond_refresh_once (server/local-patch.js refreshBoost reads it through bands/meta.js bandRuleKey; docs/rules/README.md)', async () => {
+  const { ACT3 } = await import('./helpers/seasonPieces.js');
+  for (const season of [null, 'act3autochess']) {
+    const h = makeMatch({ mode: 'solo', humans: 1, seed: 1, ...(season ? { data: ACT3, season, modeId: 'mode_single_1' } : {}) }).start();
+    h.toPrep(1, { band: 'band_pepe' });
+    const m = h.m, ps = h.ps('p_0');
+    const name = season ?? '盟约';
+    assert.equal(ps.bandId, 'band_pepe', name);
+    ps.funds = 99; ps.shop.upgradePrice = 0;
+    assert.equal(ps.privateView().shop.refreshBoost, false, `${name}: no special refresh pending yet`);
+    assert.equal(m.handle('p_0', { t: 'g.levelUp' }).ok, true);
+    assert.equal(ps.counters['band:pepe:special'], 1, `${name}: Lv2 leaves a special refresh`);
+    assert.equal(ps.privateView().shop.refreshBoost, true, `${name}: the refresh button glows while it waits (${ps.gd.band('band_pepe').buffs[0].key})`);
+    assert.equal(m.handle('p_0', { t: 'g.refresh' }).ok, true);
+    assert.equal(ps.privateView().shop.refreshBoost, false, `${name}: the refresh used it`);
+    m.dispose();
+  }
+});
+
 test('특수 상품 연출: each pick-one offer the shop row shows carries a new shop.rewardOffer.seq; a 特殊刷新 refresh sends no special mark (server/local-patch.js)', async () => {
   await import('../server/local-patch.js');
   const { makeMatch } = await import('./match/harness.js');
