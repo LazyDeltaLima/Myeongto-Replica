@@ -1166,7 +1166,10 @@
     기동 방패의 수명은 SP 막대에 그린다: 추출 `tools/local-extract/token_abnormal.py`가 토큰 프리팹이 늘 가진 버프 중 템플릿이 `SpShowBuff`를 자기에게 거는 것을
     `spShow`로 적고(`_isSkillCountDown` 거짓이면 공식 SP_CAST = 시전 막대), `tools/build-data.mjs tokenLifeBar`가 `lifeBar: 'cast'`로 넣는다 — 손 표였던
     `COUNTDOWN_SUMMONS`는 지움. 스냅숏은 `sp`·`spMax` = 남은 초·전체 수명, 뷰는 주황 시전 막대(`UnitInfo.lifeBar`, `render/units.js lifeCast`). 제시카 S1이
-    늘린 수명은 막대 전체에도 더한다 [추정·미조사: 늘어난 버프의 `get_spShowedBuffProgress` 분모는 클라에서 안 읽음]. 무적·禁疗: 시본은 프리팹 `skadi2_dedant[passive]`
+    늘린 수명은 막대 전체에도 더한다(2026-12-07, 공식 클라에서 확인): S1 오라가 거는 `jckshd_t`는 방패가 가진 같은 키 버프의 EXTEND_TIME 덮어쓰기
+    (`BuffData.OverrideType` 4)라 새 버프로 붙지 않고, `Buff.OverrideGroup._DoAddInternal` → `Buff._ExtendRemainingTime`이 그 수명을 가진 버프의 남은 시간과
+    수명 둘 다에 더한다 — SP 막대(`Unit.get_spShowedBuffProgress`, 보이기 방식 NONE = `Buff.get_remainingRatio` = 남은 시간 ÷ 수명)의 분모는 늘어난 전체 수명.
+    재발 방지: `test/content/op_jesca2.test.js` S1 시험(막대 전체 = 수명 + 20초). 무적·禁疗: 시본은 프리팹 `skadi2_dedant[passive]`
     (이상 상태 5·7)대로 확정(무적은 토큰 키트 `holdInvincible`, 禁疗는 데이터 `abnormal`). 드론·인형은 프리팹에 이상 상태 버프가 하나도 없고, 적이 노리지 않는 것은
     루트 `_category` 2(TRAP_OR_ITEM, 시본·위디의 工程蓄水炮와 같음 — 적 선택기가 안 잡음)에서 온다(공식 클라에서 확인). 공식은 무적이 아니라 **닿지 않음**이다
     (2026-12-07, 공식 클라에서 확인): 모든 대상 검사(`TargetOptions.VerifyTarget`·`VerifyTargetWithoutCheckingTargetSide` → `BattleUtil.VerifyTarget`)가

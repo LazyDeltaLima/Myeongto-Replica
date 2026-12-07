@@ -269,8 +269,10 @@ export function startCountdown(battle, unit, seconds) {
 
 /**
  * A running life bar gets `seconds` longer (机动盾牌: 涤火杰西卡's S1 adds to its life buff's time). The bar shows what is
- * left of the whole life, the extension included [ASSUMED: how `Unit.get_spShowedBuffProgress` reads the life of a buff
- * whose time was lengthened is not checked against the client].
+ * left of the whole life, the extension included — official client: the S1 aura's `jckshd_t` is an EXTEND_TIME override
+ * (`BuffData.OverrideType` 4) of the shield's own `jckshd_t`, and `Buff.OverrideGroup._DoAddInternal` →
+ * `Buff._ExtendRemainingTime` adds its lifetime to both the remaining time and the lifetime of the held buff, whose
+ * `Buff.get_remainingRatio` (remaining ÷ lifetime) `Unit.get_spShowedBuffProgress` draws.
  * @param {Unit} unit @param {number} seconds
  */
 export function extendCountdown(unit, seconds) {
