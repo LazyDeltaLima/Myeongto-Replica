@@ -1882,7 +1882,7 @@
   "{a}阶装备": "tier {a} equipment",
   "以{a}阶为主，其余为{b}阶装备或{coin}": "mostly tier {a}, the rest tier {b} equipment or {coin}",
   "以{a}阶为主，其余为{b}阶装备": "mostly tier {a}, the rest tier {b} equipment",
-  "道具补给：{supply} · 机密商店：{shop}": "Item Supply: {supply} · Secret Shop: {shop}",
+  "道具补给：{supply} / 机密商店：{shop}": "Item Supply: {supply} / Secret Shop: {shop}",
   "第 {n} 回合": "Round {n}",
   "敌方强化效果": "Enemy effect",
   "到第 {n} 回合累计 攻击力 ×{a} · 生命值 ×{h}": "Total through round {n}: ATK ×{a} · HP ×{h}",

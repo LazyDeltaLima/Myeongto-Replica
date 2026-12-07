@@ -546,7 +546,7 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
       : top.length && tiers(rest).length ? (coin ? t('以{a}阶为主，其余为{b}阶装备或{coin}', { a: span(top), b: span(tiers(rest)), coin })
         : t('以{a}阶为主，其余为{b}阶装备', { a: span(top), b: span(tiers(rest)) }))
       : t('{a}阶装备', { a: span(tiers(slots)) });
-    return supply ? t('道具补给：{supply} · 机密商店：{shop}', { supply, shop: shopText }) : '';
+    return supply ? t('道具补给：{supply} / 机密商店：{shop}', { supply, shop: shopText }) : '';
   };
   /** @param {number} r */
   const placeName = (r) => { const c = cellOf(r); return c?.place === 'boss' ? t('最终攻势') : c?.place === 'hidden' ? t('隐秘核心') : ''; };
