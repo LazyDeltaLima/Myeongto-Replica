@@ -771,6 +771,14 @@ const WOLF_SWITCH = 1;
 /** The pack's Passive buff: each deployment's switch, off the fight until it ends. */
 export const WOLF_BORN = 'vigil_wolf_state_1';
 
+/**
+ * The start of the pack's switch cast (vigil_wolf_switch): its cast effect vigil_token_start plays then (token prefab Modes/
+ * Recharge/Body/Talents/1 `_castEffects` ON_CAST_START, official client) — at each deployment and as a return begins (`back`),
+ * WOLF_SWITCH before it stands (render/fxgame.js packEvent).
+ * @param {Battle} battle @param {Unit} unit @param {boolean} back
+ */
+const wolfSwitchFx = (battle, unit, back) => battle.fx('wolfSwitch', { x: unit.x, y: unit.y, id: unit.id, back });
+
 /** The 狼群领袖 talent of a 狼群 def (its 狼影 stack talent), else its first talent. @param {Def | null} def */
 const wolfLeader = (def) => talentWith(def, 'vigil_wolf_t_1_enhance[trigger].max_stack_cnt') ?? def?.talents?.[0] ?? null;
 
@@ -823,6 +831,7 @@ export function wolfSwitchBack(battle, unit, src = null, onBack = null) {
   if (tp.switching) return true;
   tp.switching = true;
   if (tp.timer) tp.timer.cancel();
+  wolfSwitchFx(battle, unit, true);
   const land = () => {
     if (wolfTacticalPoint(unit) !== tp || battle.finished) return;
     if (wolfReturnNow(battle, unit, src)) { if (onBack) onBack(unit); return; }
@@ -876,6 +885,7 @@ export function installWolfTacticalPoint(battle, unit, { onEnter = null } = {}) 
   battle.on('deploy', (ctx) => {
     if (ctx.unit !== unit || unit.mem.wolfReturn) return;
     battle.addBuff(unit, { key: WOLF_BORN, duration: WOLF_SWITCH, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true, trapCategory: true } });
+    wolfSwitchFx(battle, unit, false);
   }, { owner: unit });
   // its owner leaving ends the form without a return ("不触发上述效果"): the piece waits for the owner's redeploy, which
   // brings a fresh pack (its initial 狼影) — as for a standing pack, which leaves with its owner

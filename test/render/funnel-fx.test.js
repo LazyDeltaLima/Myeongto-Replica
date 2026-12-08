@@ -158,10 +158,18 @@ test("伺夜's pack: extra wolves by the count, a lost one's sub_die, its bite b
     const lost = plays.filter((p) => p.kind === 'spawn' && /^vigil_token_(die|ghost)$/.test(p.names[0])).map((p) => `${p.names[0]} ${p.facing}`).sort();
     assert.deepEqual(got(), ['vigil_token_die', 'vigil_token_ghost']);
     assert.deepEqual(lost, ['vigil_token_die -1', 'vigil_token_ghost -1']);
+    // (2026-12-08) its return starts with its switch cast (vigil_wolf_switch ON_CAST_START): vigil_token_start then, on the tile
+    // it waits on as it faced, 1 s before it stands — not at the redeploy
+    wolf.alive = false;
+    fx('wolfSwitch', { back: true });
+    const sw = plays.filter((p) => p.kind === 'spawn' && p.names[0] === 'vigil_token_start').map((p) => p.facing);
+    assert.deepEqual(got(), ['vigil_token_start']);
+    assert.deepEqual(sw, [-1]);
+    wolf.alive = true;
     fx('summon', { src: 7, wolves: 1 });
     layer.onEvent(['deploy', 3], views);
     layer.update(0.02, null, null);
-    assert.deepEqual(got(), ['vigil_token_buff_1', 'vigil_token_buff_2', 'vigil_token_buff_3', 'vigil_token_buff_4', 'vigil_token_start'], 'one wolf: no extra');
+    assert.deepEqual(got(), ['vigil_token_buff_1', 'vigil_token_buff_2', 'vigil_token_buff_3', 'vigil_token_buff_4'], 'one wolf: no extra, its start already played');
   } finally { globalThis.fetch = fetch0; }
 });
 
@@ -176,11 +184,15 @@ test("伺夜's pack (2026-10-21): a board piece's first count ('wolfCount'), its
     const views = new Map([[3, wolf]]);
     const got = () => plays.splice(0).filter((p) => p.kind === 'spawn').map((p) => p.names[0]).filter((n) => n.startsWith('vigil')).sort();
     const fx = (name, o) => layer.onEvent(fxEvent(name, { x: 1, y: 0, id: 3, ...o }), views);
-    // a board piece: its deploy, then the sim's count (3 here — not the old assumed 2)
+    // a board piece: its deploy, then the sim's count (3 here — not the old assumed 2); (2026-12-08) every deployment starts
+    // with its switch cast: vigil_token_start on the standing wolf
     layer.onEvent(['deploy', 3], views);
     layer.update(0.02, null, null);
+    fx('wolfSwitch', { back: false });
     fx('wolfCount', { n: 3 });
-    assert.ok(got().includes('vigil_token_sub_start_2'), 'two extra wolves');
+    const first = got();
+    assert.ok(first.includes('vigil_token_sub_start_2'), 'two extra wolves');
+    assert.ok(first.includes('vigil_token_start'), 'its switch at its first deployment');
     fx('wolfShadowLost', { wolves: 0 });
     assert.deepEqual(got(), ['vigil_token_die', 'vigil_token_ghost']);
     fx('wolfTacEnd', {});

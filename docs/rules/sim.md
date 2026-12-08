@@ -1743,8 +1743,9 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   무리) 모두: 새 배치마다 처음 1초는 저지 없음·표적 안 됨·공격 안 함·무적(버프 `vigil_wolf_state_1`, `installWolfTacticalPoint`), 복귀는 쓰러진 뒤 25 + 1초,
   S1 ①은 시전 1초 뒤(`wolfSwitchBack` — 전환 동안 이미 돌던 복귀 타이머는 취소, 칸이 막히면 0.25초마다 다시), 狼影 주기는 첫 배치에선 배치 1초 뒤부터,
   복귀에선 선 때부터(`wolfGrowth`). 전에는 배치 즉시 전투(엔진 탄생 상태 1초만 공격 안 함), 복귀 25초, S1 ① 즉시였다. 철수는 이미 쓰러짐과 같다
-  (`WOLF_TAC_EXITS`). 복귀엔 엔진 탄생 상태가 없다(아래 「RallyPoint 소환물의 복귀엔 탄생 상태가 없다」). 이펙트 `vigil_token_start`는 렌더가 아직
-  선 때(배치) 튼다(rules/fx.md 「伺夜 늑대 무리」). 재발 방지: `test/content/kits_alt_t3.test.js` 「3_19 伺夜 狼群: each deployment starts in its switch …」.
+  (`WOLF_TAC_EXITS`). 복귀엔 엔진 탄생 상태가 없다(아래 「RallyPoint 소환물의 복귀엔 탄생 상태가 없다」). 전환 시전이 시작될 때(새 배치마다, 복귀는
+  선 때보다 1초 먼저 — S1 ①도) 표시 이벤트 'wolfSwitch'를 낸다(2026-12-08, `wolfSwitchFx`): 렌더가 그때 시전 이펙트 `vigil_token_start`를 튼다
+  (rules/fx.md 「伺夜 늑대 무리」). 재발 방지: `test/content/kits_alt_t3.test.js` 「3_19 伺夜 狼群: each deployment starts in its switch …」.
   - 새 배치의 처음 1초 동안 비질 S1은 시전되지 않는다(2026-12-04, 공식 클라에서 확인 — 스킬 프리팹 `skchr_vigil_1`, 토큰 프리팹, 버프 템플릿,
     `Nodes.CheckFirstRallyPointMode.Execute`·`RallyPoint.get_inRallyPointMode`·`Nodes.TriggerAbility.Execute`·`AbilityStandard.CastToTarget`·`Ability.get_isReady`):
     S1의 `SkillTrigger`(`TokenOrHostSelector` `_checkBuff` `vigil_wolf_t_1_enhance[born_override]`, `_minTargetNum` 1)는 그 버프를 지닌 무리만 찾는다.

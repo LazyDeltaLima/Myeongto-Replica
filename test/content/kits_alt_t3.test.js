@@ -858,6 +858,11 @@ const vigilUnits = (id, skillId, piece) => {
 };
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} ≈ ${b}`);
 const silence = (h, u, on) => (on ? h.b.addBuff(u, { key: 'test:silence', flags: { silence: true } }) : h.b.removeBuff(u, 'test:silence'));
+/**
+ * The pack's switch casts so far: the sim's 'wolfSwitch' (its cast effect vigil_token_start plays then, render/fxgame.js
+ * packEvent; docs/rules/fx.md 「伺夜 늑대 무리」) — at each deployment and as a return starts, 1 s before it stands.
+ */
+const switches = (h, w) => h.eventsOf('fx').filter((e) => e[1] === 'wolfSwitch' && e[4]?.id === w.id).length;
 
 test('3_19 伺夜 狼群 战术点形态: the fatal hit on the last 狼影 — out of the fight for the 狼影 interval (data) and its 1 s switch, then back on its tile at full HP with one 狼影 and a fresh cycle (kit pack and prep piece)', () => {
   for (const id of BOTH('chess_char_3_19_a')) for (const piece of [false, true]) {
@@ -883,15 +888,18 @@ test('3_19 伺夜 狼群 战术点形态: the fatal hit on the last 狼影 — o
     assert.ok(h.b.isReservedTile(tile[0], tile[1]), `${tag}: its tile stays taken`);
     assert.deepEqual(w.blocking, [], `${tag}: no block`);
     assert.notEqual(e.blockedBy, w);
-    const bites0 = h.hooksOf('attack').filter((c) => c.attacker === w).length;
+    const bites0 = h.hooksOf('attack').filter((c) => c.attacker === w).length, sw0 = switches(h, w);
     h.run(iv - 0.5);
     assert.equal(w.alive, false, `${tag}: still in its 战术点形态 (not back after the token's 10 s redeploy time)`);
     assert.equal(h.hooksOf('attack').filter((c) => c.attacker === w).length, bites0, `${tag}: no attack`);
     assert.notEqual(e.blockedBy, w, `${tag}: blocks nothing`);
+    assert.equal(switches(h, w), sw0, `${tag}: no switch yet`);
     // vigil_wolf_t_1[trigger] casts vigil_wolf_switch after the interval: it stands when its `_preDelay` (1 s) ends
     h.run(1);
     assert.equal(w.alive, false, `${tag}: still switching`);
+    assert.equal(switches(h, w), sw0 + 1, `${tag}: its switch cast started (vigil_token_start)`);
     assert.ok(h.runUntil(() => w.alive, 1), `${tag}: back`);
+    assert.equal(switches(h, w), sw0 + 1, `${tag}: the return's deploy is no second switch`);
     close(h.b.time - t0, iv + 1, 0.1, `${tag}: after the 狼影 interval and its switch`);
     assert.equal(w.findBuff(WOLF_BORN), null, `${tag}: a return spent its switch in the 战术点形态`);
     assert.equal(wolfTacticalPoint(w), null);
@@ -920,6 +928,7 @@ test('3_19 伺夜 狼群: each deployment starts in its switch out of Recharge �
     assert.ok(w && w.alive, `${tag}: deployed`);
     const born = w.findBuff(WOLF_BORN);
     assert.ok(born, `${tag}: in its switch`);
+    assert.equal(switches(h, w), 1, `${tag}: its switch cast at the deployment (vigil_token_start)`);
     for (const f of ['noBlock', 'untargetable', 'invulnerable', 'disarm']) assert.equal(w.hasFlag(f), true, `${tag}: ${f} during the switch`);
     h.run(0.8);
     assert.notEqual(e.blockedBy, w, `${tag}: blocks nothing during its switch`);
@@ -980,9 +989,11 @@ test('3_19 伺夜 S1 领袖的呼唤 by the pack\'s state (PRTS 备注 ①②③
     assert.ok(!w.alive && wolfTacticalPoint(w), `${tag}: 战术点形态`);
     h.run(3);
     assert.equal(w.alive, false, `${tag}: waits in its 战术点形态 without a cast`);
+    const sw0 = switches(h, w);
     cast(() => {
       const tCast = h.b.time;
       assert.equal(w.alive, false, `${tag} ①: switching`);
+      assert.equal(switches(h, w), sw0 + 1, `${tag} ①: its switch cast at once (vigil_token_start)`);
       assert.ok(h.runUntil(() => w.alive, 1.5), `${tag} ①: back`);
       close(h.b.time - tCast, 1, 0.05, `${tag} ①: after the switch's 1 s from the Skill1 swing's start`);
     });

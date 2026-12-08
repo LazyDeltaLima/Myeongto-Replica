@@ -627,8 +627,8 @@
         "enemy_2135_shkrbt": [1,0,0,5398,14355]
       },
       "hooks": [1,124,4200,727,727,1509,1510,9737,84,106,26,22,0,14446,231,74,94,14,1,101,2,0,0],
-      "events": {"atk":1038,"bounty":1,"deploy":30,"die":92,"dmg":1509,"engage":12,"face":56,"fx":101,"heal":13,"layer":2,"leak":14,"skill":48,"spawn":109,"status":469,"swing":774,"tplfx":16},
-      "fx": {"blink":2,"camouflage":3,"dp":6,"enemyShot":4,"enemySkill":8,"enemySkillEnd":1,"explode":2,"garrison":2,"kitHit":53,"parry":1,"shield":2,"shieldBreak":1,"sp":5,"summon":5,"telegraph":1,"teleport":3,"wolfCount":1,"wolfShadow":1},
+      "events": {"atk":1038,"bounty":1,"deploy":30,"die":92,"dmg":1509,"engage":12,"face":56,"fx":102,"heal":13,"layer":2,"leak":14,"skill":48,"spawn":109,"status":469,"swing":774,"tplfx":16},
+      "fx": {"blink":2,"camouflage":3,"dp":6,"enemyShot":4,"enemySkill":8,"enemySkillEnd":1,"explode":2,"garrison":2,"kitHit":53,"parry":1,"shield":2,"shieldBreak":1,"sp":5,"summon":5,"telegraph":1,"teleport":3,"wolfCount":1,"wolfShadow":1,"wolfSwitch":1},
       "snaps": "f41cc607 546fac8a c2b06bc1 3a5f810c d65005b6 0bc937ac 217c10d6 47008412 eea2faf0 5717826a c6954504 f9328458 b518e1b7 39a9e7de"
     },
     "roster-010": {
@@ -766,8 +766,8 @@
         "enemy_9007_acelem": [1,0,1,2016,89155]
       },
       "hooks": [1,130,5100,946,946,2306,2317,690,109,117,39,37,27,15958,755,72,105,2,1,128,21,1,0],
-      "events": {"atk":1604,"bounty":6,"deploy":22,"die":115,"dmg":2317,"engage":13,"face":96,"fx":266,"heal":169,"layer":21,"leak":2,"skill":76,"spawn":121,"status":1111,"swing":1008,"tplfx":10},
-      "fx": {"beam":13,"blink":8,"burst":1,"camouflage":3,"dp":9,"drone":26,"enemyShot":2,"enemySkill":7,"explode":4,"garrison":7,"kitHit":158,"phase":6,"revive":2,"shield":1,"sp":2,"summon":2,"teleport":2,"undying":3,"wolfCount":1,"wolfShadow":4,"wolfShadowLost":5},
+      "events": {"atk":1604,"bounty":6,"deploy":22,"die":115,"dmg":2317,"engage":13,"face":96,"fx":269,"heal":169,"layer":21,"leak":2,"skill":76,"spawn":121,"status":1111,"swing":1008,"tplfx":10},
+      "fx": {"beam":13,"blink":8,"burst":1,"camouflage":3,"dp":9,"drone":26,"enemyShot":2,"enemySkill":7,"explode":4,"garrison":7,"kitHit":158,"phase":6,"revive":2,"shield":1,"sp":2,"summon":2,"teleport":2,"undying":3,"wolfCount":1,"wolfShadow":4,"wolfShadowLost":5,"wolfSwitch":3},
       "snaps": "41ad5dad 44005d80 abc839b8 91beb710 f79c8a09 35eb70cd 54089494 97e044a7 c6b5e726 b4d6ceeb 39eb1788 311a80fb 67a29749 39255f62 8d1b934e a49dde02 884d7e95"
     },
     "roster-012": {
@@ -2404,8 +2404,8 @@
         "enemy_2001_duckmi_2": [1,1,0,0,8062]
       },
       "hooks": [1,127,3919,653,653,1005,1322,588,106,113,49,49,0,14907,21,25,99,0,1,116,6,10,35],
-      "events": {"atk":720,"bounty":4,"deploy":25,"die":113,"dmg":1190,"engage":11,"face":60,"fx":101,"heal":350,"layer":6,"skill":102,"spawn":118,"status":195,"swing":724,"tplfx":79},
-      "fx": {"blink":1,"bombard":11,"bombardShell":11,"burst":10,"dodge":35,"dp":9,"garrison":6,"kitHit":1,"phase":1,"revive":2,"shield":1,"summon":6,"undying":1,"volley":2,"wolfCount":1,"wolfShadow":1,"wolfShadowLost":2},
+      "events": {"atk":720,"bounty":4,"deploy":25,"die":113,"dmg":1190,"engage":11,"face":60,"fx":103,"heal":350,"layer":6,"skill":102,"spawn":118,"status":195,"swing":724,"tplfx":79},
+      "fx": {"blink":1,"bombard":11,"bombardShell":11,"burst":10,"dodge":35,"dp":9,"garrison":6,"kitHit":1,"phase":1,"revive":2,"shield":1,"summon":6,"undying":1,"volley":2,"wolfCount":1,"wolfShadow":1,"wolfShadowLost":2,"wolfSwitch":2},
       "snaps": "060461c2 8eca4cd8 4502f2de 40fa5c3c d17e8bef ad32d250 b3e0e98f 6e1a7d8c 68daee61 3ecb1af1 5f01d03e 28177254 1b362b13"
     },
     "roster-034": {
@@ -3413,8 +3413,8 @@
         "enemy_9039_acrefm": [9,7,0,13547,206464]
       },
       "hooks": [1,73,5100,1008,1008,1887,1897,5064,54,59,94,94,0,15917,559,67,48,0,1,59,8,0,0],
-      "events": {"atk":1246,"bounty":4,"castHit":55,"deploy":25,"die":59,"dmg":1897,"engage":13,"face":117,"fx":324,"heal":50,"layer":8,"skill":189,"spawn":62,"status":998,"swing":1083,"tplfx":54},
-      "fx": {"aoe":32,"beam":1,"blink":4,"bondMilestone":1,"buff":20,"charges":10,"dp":40,"enemyShot":12,"enemySkill":2,"garrison":8,"revive":3,"sandChains":5,"shield":2,"sp":37,"summon":1,"talent":5,"telegraph":2,"volley":132,"wolfCount":2,"wolfShadow":3,"wolfShadowLost":2},
+      "events": {"atk":1246,"bounty":4,"castHit":55,"deploy":25,"die":59,"dmg":1897,"engage":13,"face":117,"fx":326,"heal":50,"layer":8,"skill":189,"spawn":62,"status":998,"swing":1083,"tplfx":54},
+      "fx": {"aoe":32,"beam":1,"blink":4,"bondMilestone":1,"buff":20,"charges":10,"dp":40,"enemyShot":12,"enemySkill":2,"garrison":8,"revive":3,"sandChains":5,"shield":2,"sp":37,"summon":1,"talent":5,"telegraph":2,"volley":132,"wolfCount":2,"wolfShadow":3,"wolfShadowLost":2,"wolfSwitch":2},
       "snaps": "cd78817d 1a9f51a8 d075cb42 a88917ba 363bdc05 072adfe9 dc6d3db3 ed2fef18 2f224795 796bdc75 1ed782c9 58fab929 14e87887 77f6225d e205fbe2 999b839b 66c577ef"
     },
     "roster-050": {

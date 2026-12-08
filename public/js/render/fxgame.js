@@ -292,7 +292,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @import { KitPlay } from './fx/kitofficial.js'
  * @typedef {{ k?: string, slot: number, p: Promise<LiveEntry | null> }} ChargeHeld a held energy's effect (`charges`)
  * @typedef {{ n: number, subs: (Promise<LiveEntry | null> | null)[], ghost: Promise<LiveEntry | null> | null,
- *   ready: Promise<LiveEntry | null> | null, tac: boolean, subsT?: number, readyOn?: boolean }} PackRec 伺夜's wolf pack (`packs`)
+ *   ready: Promise<LiveEntry | null> | null, subsT?: number, readyOn?: boolean }} PackRec 伺夜's wolf pack (`packs`)
  * @typedef {{ n: number, l: LiveEntry | null, src: unknown, ended: boolean }} LemMark a locked target's mark (`lemMarkFx`)
  * @typedef {{ l: LiveEntry | null, pts: Pt[], done: boolean }} EdgeLoop one loop's line of an edge set
  * @typedef {{ name: string, ls: EdgeLoop[] }} EdgeSet a range's edge lines (`edgeSets`: edgeLines)
@@ -4918,24 +4918,27 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // effects beside the model: vigil_wolf_t_1_enhance[holder] — the first extra wolf vigil_token_sub_start_1, the second _2
   // (INFINITY); a lost one (vigil_wolf_t_1[listener] ON_TAKE_DAMAGE / 41) vigil_token_sub_die_2 or _1; the last one
   // (ON_BEFORE_TRY_SET_HP_ZERO) vigil_token_die and its Recharge mode (vigil_wolf_t_1[trigger] vigil_token_ghost) — the
-  // sim's 战术点形态 — until its vigil_wolf_switch cast vigil_token_start; [block_cnt] vigil_token_buff_1–4 on its head / body /
+  // sim's 战术点形态 — until it stands again; [block_cnt] vigil_token_buff_1–4 on its head / body /
   // hands (SPECIAL_0–3) while it stands. Its bite (vigil_wolf_hit_effect): _hit_1 / _2 / _3 by its extra wolves, _extra with
   // 伺夜 S2's gift (vigil_wolf_s_2: vigil_token_skill_02_hint at the cast, _ready until that bite); the extra wolves' cast
   // (_vigilWolfCastEffects) vigil_token_sub_attack_1 / _2; S1 ③'s heal and S2's (at the gifted bite: vigil_wolf_s_2
   // ON_ABILITY_CAST_ON_TARGET) vigil_token_heal. The count comes with the sim's 'summon' / 'revive' / 'wolfShadow' /
   // 'wolfShadowLost' / 'wolfCount' (a board piece's first, 2026-10-21) (`wolves` / `n`); its 战术点 ghost stays at the tile it
-  // fell on until it comes back or 'wolfTacEnd' (伺夜 left: the Recharge mode leaves with the token) — 40 s at most otherwise
+  // fell on until it comes back or 'wolfTacEnd' (伺夜 left: the Recharge mode leaves with the token) — 40 s at most otherwise.
+  // Its switch cast vigil_wolf_switch (token prefab Modes/Recharge/Body/Talents/1 `_castEffects` ON_CAST_START) plays
+  // vigil_token_start as the cast starts: the sim's 'wolfSwitch' — at each deployment, and 1 s before a return stands
+  // (2026-12-08; it used to play at the return's deploy only)
   const PACK = 'token_10028_vigil_wolf', PACK_FX = 'vigil';
   /** @param {View | Anchor | null | undefined} v */
   const isPack = (v) => !!(v?.info && (v.info.defId === PACK || v.info.spine === PACK));
   const packOn = () => !!(index?.bundles?.[PACK_FX]?.includes('vigil_token_sub_start_1') && q() !== 'low' && !failed);
   /** @type {Map<unknown, PackRec>} */
-  const packs = new Map();   // wolf id → { n, subs: [live|null, live|null], ghost, ready, tac }
+  const packs = new Map();   // wolf id → { n, subs: [live|null, live|null], ghost, ready }
   /**
    * @param {unknown} id
    * @returns {PackRec}
    */
-  const packOf = (id) => { let p = packs.get(id); if (!p) packs.set(id, (p = { n: 2, subs: [null, null], ghost: null, ready: null, tac: false })); return p; };
+  const packOf = (id) => { let p = packs.get(id); if (!p) packs.set(id, (p = { n: 2, subs: [null, null], ghost: null, ready: null })); return p; };
   /**
    * `facing`: for a point `at` (no view), the wolf's facing (2026-10-21: vigil_token_die is FLIP_TWO_SIDE). `hook` (2026-11-17):
    * the wolf that makes it — `at` when that is the wolf; a skin of the wolf token (伺夜 `epoque#27`'s) turns its vigil_token_*.
@@ -4967,7 +4970,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     }
   }
   /**
-   * Its deploy at clock `t` (flushDeploys): the decorations, the extra wolves, back from the 战术点形态.
+   * Its deploy at clock `t` (flushDeploys): the decorations, the extra wolves; back from the 战术点形态, its ghost ends.
    * @param {View} v
    * @param {unknown} id
    * @param {number} t
@@ -4976,7 +4979,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (!packOn()) return;
     const p = packOf(id);
     if (p.ghost) { p.ghost.then((l) => l?.inst.stop()); p.ghost = null; }
-    if (p.tac) { p.tac = false; packFx('vigil_token_start', v, { owner: null, buff: false }); }
     if (!(/** @type {number} */ (p.subsT) >= t)) p.subs = [null, null];   // (extra wolves its 'summon' started since are this deployment's)
     for (let k = 1; k <= 4; k++) packFx(`vigil_token_buff_${k}`, v, { owner: id, buff: false, onCaster: true, until: null, tag: 'pack' });
     packSubs(id, v, p.n, false);
@@ -5003,7 +5005,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       const p = packs.get(o.id);
       if (!p) return true;
       if (p.ghost) { p.ghost.then((l) => l?.inst.stop()); p.ghost = null; }
-      p.tac = false;
+      return true;
+    }
+    if (e[1] === 'wolfSwitch') {   // 2026-12-08: its switch cast starts — on the wolf deployed, or on the tile it waits on (`back`)
+      const wolf = isPack(v) ? /** @type {View} */ (v) : null;
+      const at = wolf && !o.back ? wolf : { x: Number(e[2]), y: Number(e[3]), z: v?.z || 0 };
+      packFx('vigil_token_start', at, { owner: null, buff: false }, v?.info ? efacing(/** @type {View} */ (v)) : 1, wolf);
       return true;
     }
     const n = Number(o.wolves ?? o.n);
@@ -5011,7 +5018,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const p = packOf(o.id), was = p.n;
     p.n = n;
     if (n === 0) {   // its 战术点形态
-      p.tac = true;
       for (let k = 0; k < 2; k++) if (p.subs[k]) { /** @type {Promise<LiveEntry | null>} */ (p.subs[k]).then((l) => l?.inst.stop()); p.subs[k] = null; }
       const at = { x: Number(e[2]), y: Number(e[3]), z: v?.z || 0 }, f = v?.info ? efacing(v) : 1;   // (the place it fell on, as the wolf faced)
       const wolf = isPack(v) ? v : null;
@@ -10039,7 +10045,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (e[1] === 'whitw2Drones' && e[4]) { wolfFx(e); officialKitFx(e, views); return; }
           if (e[1] === 'buffProgress' && e[4]) { buffProgress(e[4]); ownFx.add(e); return; }
           // 2026-10-16: 伺夜's wolf pack (its count, its gift)
-          if (['summon', 'revive', 'wolfShadow', 'wolfShadowLost', 'wolfCount', 'wolfTacEnd', 'buff'].includes(/** @type {string} */ (e[1])) && packEvent(e, views)) ownFx.add(e);
+          if (['summon', 'revive', 'wolfShadow', 'wolfShadowLost', 'wolfCount', 'wolfTacEnd', 'wolfSwitch', 'buff'].includes(/** @type {string} */ (e[1])) && packEvent(e, views)) ownFx.add(e);
           // 2026-10-16: 荒芜拉普兰德's 头狼 stage (stage 3: one more drone — droneIdle)
           if (e[1] === 'talent' && e[4]?.name === 'alpha') { const v = views.get(e[4].id); if (v) { v._fxAlpha = Number(e[4].stage) || 0; droneIdle(v); } }
           if (e[1] === 'mysticStore' && e[4] && chargeStore(e, views)) { ownFx.add(e); return; } // 2026-10-21: a 秘术师's stored energy

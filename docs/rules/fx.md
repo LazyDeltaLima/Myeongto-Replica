@@ -3394,7 +3394,7 @@
   (`vigil_wolf_s_2`)이 있으면 `_extra`; 추가 늑대의 시전 `_vigilWolfCastEffects` `vigil_token_sub_attack_1`/`_2`; S2 시전 `vigil_token_skill_02_hint`,
   선물 동안 `_ready`; S1 ③·S2 회복 `vigil_token_heal`.
 - 고친 것: `fxgame.js` `packEvent`·`packDeploy`·`packAtk` — 늑대 수는 시뮬의 'summon'·'revive'·'wolfShadow'·'wolfShadowLost'·'wolfCount'(`wolves`/`n`)에서
-  (시뮬 변경 없음). 0이면 전술점 형태: 쓰러진 칸에 `die` + `ghost`(돌아오는 배치까지), 돌아오면 `start`. 칸(점)에 트는 둘은 늑대 뷰가 있으면 그
+  (시뮬 변경 없음). 0이면 전술점 형태: 쓰러진 칸에 `die` + `ghost`(돌아오는 배치까지), 돌아오면 `start`(2026-12-08부터 전환 시작 때 — 아래 「전환 시작」). 칸(점)에 트는 둘은 늑대 뷰가 있으면 그
   늑대가 바라보던 쪽으로 튼다(2026-10-21 — 전엔 점이라 늘 +1; `vigil_token_die`는 `_rotateType` 1 FLIP_TWO_SIDE라 왼쪽을 보던 늑대면 뒤집힘,
   `ghost`는 0이라 안 바뀜; `test/render/funnel-fx.test.js`, `trace`의 spawn에 `facing`).
 - 장식 자리 (2026-10-16 묶음 3 재점검): `vigil_token_buff_1~4`가 발밑에 겹쳐 있었다 — 프리팹의 FollowMountPoint(`mount` 5·6·8·9 = SPECIAL_0~3)는 맞았는데
@@ -3406,6 +3406,13 @@
   토큰과 함께 떠남) → 렌더가 `ghost`를 끝내고 다음 배치를 귀환(`vigil_token_start`)으로 보지 않는다; 40초 상한은 안전장치로만 남음. S2의 회복과
   `vigil_token_heal`은 선물 물기 때(`vigil_wolf_s_2` ON_ABILITY_CAST_ON_TARGET — 시뮬도 옮김: rules/sim.md 「伺夜 S2 领袖的馈赠 회복은 물 때」) → `packAtk`,
   시전 때는 `_skill_02_hint`·`_ready`만. 확인 `test/render/funnel-fx.test.js`.
+- 전환 시작 (2026-12-08, 공식 클라에서 확인 — 토큰 프리팹 `Modes/Recharge/Body/Talents/1`의 `vigil_wolf_switch` `_castEffects` ON_CAST_START,
+  바인딩 표 생애 `cast`): `vigil_token_start`는 전환 시전이 **시작할 때** 난다. 그 시전은 새 배치마다(`Passive` `vigil_wolf_state_1`이 곧바로 시전)와
+  전술점 형태에서의 복귀(`vigil_wolf_t_1[trigger]` 25초 뒤, 비질 S1 ①)에 있고, 늑대 무리는 `_preDelay` 1초 뒤에 선다(rules/sim.md 「비질(伺夜) 늑대
+  무리의 전환 1초」). 전에는 렌더가 복귀의 배치(선 때) `packDeploy`에서만 틀어 1초 늦었고 첫 배치엔 안 나왔다. 고친 것: 시뮬 `tokens.js wolfSwitchFx`가
+  전환 시작마다 'wolfSwitch' { x, y, id }(`installWolfTacticalPoint` 배치 처리기·`wolfSwitchBack`, 두 무리 모두) → `fxgame.js packEvent`가 선 늑대 뷰에,
+  복귀면 기다리는 칸에 늑대가 보던 쪽으로 튼다(프리팹에 반복 시스템이 없어 시전 끝의 정지는 모습을 안 바꿈). 재발 방지: `test/render/funnel-fx.test.js`
+  (렌더), `test/content/kits_alt_t3.test.js` 「3_19 伺夜」 세 시험의 `switches`(시뮬).
 - [추정]: 쓰러질 때 토큰의 일반 사망 이펙트도 남음.
 - 확인: 단위 `test/render/funnel-fx.test.js`. 디버그 아레나(오류 0): `vigil_token_buff_1~4`·`sub_start_1`(늑대 둘), S2 `_skill_02_hint`·`_heal` 2·`_ready` 1
   (아레나에선 늑대가 샌드백에 닿지 않아 물기는 단위만). [화면 미확인: 실제 판, 추가 늑대 자리·물기·전술점 모양을 공식 녹화와]
