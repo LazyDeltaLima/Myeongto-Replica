@@ -197,10 +197,14 @@ export function resolveProxyPrefix(source, offline = false, value = process.env.
  * and its summons (the record's `tokens`) their models.
  * A season's pre-table unit (`preTableUnits`: the units of data/seasons/<id>/backups.json marked `preTable`, tools/build-data.mjs
  * PRE_TABLE_PIECES — an operator its coming update adds, fought before its chess record exists) is planned as a backups.json unit.
- * @param {any} backups data/backups.json (or null)
- * @param {any} chess data/chess.json (or null)
- * @param {any[]} [seasonPieces] chess records of a hidden season
- * @param {Record<string, any>} [preTableUnits] the seasons' pre-table units by charId
+ * @typedef {{ index?: number, skillId: string, iconId?: string }} ExtraSkill a skill of a unit form or a chess record
+ * @typedef {{ name?: string, subProfessionId?: string, nationId?: string, skills?: ExtraSkill[], modules?: { typeIcon?: string }[],
+ *   forms?: Record<string, { skills?: ExtraSkill[], modules?: { typeIcon?: string }[] }>, standsIn?: unknown[], tokens?: string[] }} ExtraUnit
+ *   the fields dataExtras reads of a backups.json unit or a chess.json record
+ * @param {{ diy?: { ownedPool?: string[] }, units?: Record<string, ExtraUnit>, tokens?: Record<string, { owners?: string[] }> } | null} backups data/backups.json (or null)
+ * @param {Record<string, ExtraUnit> | null} chess data/chess.json (or null)
+ * @param {ExtraUnit[]} [seasonPieces] chess records of a hidden season
+ * @param {Record<string, ExtraUnit>} [preTableUnits] the seasons' pre-table units by charId
  */
 export function dataExtras(backups, chess, seasonPieces = [], preTableUnits = {}) {
   const extraOperators = {};

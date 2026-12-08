@@ -363,7 +363,7 @@ function previewInfo(gd, key, route, boss = false, leader = undefined) {
 
 /**
  * The actions of a template with the round pick applied.
- * @returns {{ spawns: object[], actions: object[] }} actions[i] = { index, key, tplKey, slot, time, count, tplCount, window, routeIndex, valid,
+ * @returns {{ spawns: SpawnSpec[], actions: object[] }} actions[i] = { index, key, tplKey, slot, time, count, tplCount, window, routeIndex, valid,
  *   server } (`server` = client ShouldActionUpToServer: valid, not the leader, no random spawn group)
  * @param {GameData} gd @param {Record<string, any>} tpl the wave template @param {number} round @param {RoundPick | null} pick
  */
@@ -373,6 +373,7 @@ function templateSpawns(gd, tpl, round, pick) {
   const ph = placeholderMap(gd);
   const routes = Array.isArray(tpl.routes) ? tpl.routes : [];
   const leader = isLeaderTemplate(tpl);
+  /** @type {SpawnSpec[]} */
   const spawns = [];
   const actions = [];
   const list = Array.isArray(tpl.spawns) ? tpl.spawns : [];
@@ -448,7 +449,7 @@ function entriesView(gd, pick) {
  * @param {WaveFactions} factions setupMatchWaves().factions (carries the schedule), the setup object, or a plain
  *   factions array (the round's type is then drawn with `rng`)
  * @param {number} round
- * @returns {{ templateId: string|null, spawns: object[], routes: object[], extraRoutes: object[], timeLimit: number,
+ * @returns {{ templateId: string|null, spawns: SpawnSpec[], routes: object[], extraRoutes: object[], timeLimit: number,
  *   overrides: object, pick: object|null, entries: { ground: object|null, fly: object|null }, actions: object[] }}
  */
 export function buildNormalWave(gd, rng, factions, round) {

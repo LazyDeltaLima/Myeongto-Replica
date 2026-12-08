@@ -193,7 +193,7 @@ export class PlayerPlacement {
    */
   _roomForOutOfRange(owner, ownerKey, dir) {
     const at = { key: ownerKey, piece: owner, dir };
-    const stacks = [...this.hand, ...this.temp].filter((p) => p && p.kind === 'token' && p.ownerUid === owner.uid);
+    const stacks = /** @type {Piece[]} */ ([...this.hand, ...this.temp].filter((p) => p && p.kind === 'token' && p.ownerUid === owner.uid));
     const needSlot = new Set();
     for (const [k, p] of this.board) {
       if (p.kind !== 'token' || p.ownerUid !== owner.uid || stacks.some((s) => s.id === p.id)) continue;

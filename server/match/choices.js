@@ -600,10 +600,12 @@ function applyDefault(m, ps, card) {
  * @param {string} key @param {{ counter?: number | null, battle?: boolean }} [opts]
  */
 function addRef(ps, card, eff, key, { counter = null, battle = true } = {}) {
-  const id = `${card.id}#${ps.m.nextUid()}`;
+  const c = /** @type {{ id: string, name?: string, desc?: string, team?: unknown, tacticKind?: string | null }} */ (card);
+  const e = /** @type {{ decoIconId?: string, params?: Record<string, unknown> } | null} */ (eff);
+  const id = `${c.id}#${ps.m.nextUid()}`;
   ps.effects.push({
-    id, key, name: card.name, desc: card.desc, iconKind: card.team ? 'team' : 'choice', iconId: eff && eff.decoIconId ? eff.decoIconId : card.id,
-    counter, battle, params: eff && eff.params && typeof eff.params === 'object' ? { ...eff.params } : {}, data: { effectId: card.id, tacticKind: card.tacticKind ?? null },
+    id, key, name: c.name, desc: c.desc, iconKind: c.team ? 'team' : 'choice', iconId: e && e.decoIconId ? e.decoIconId : c.id,
+    counter, battle, params: e && e.params && typeof e.params === 'object' ? { ...e.params } : {}, data: { effectId: c.id, tacticKind: c.tacticKind ?? null },
   });
   ps.dirty();
 }

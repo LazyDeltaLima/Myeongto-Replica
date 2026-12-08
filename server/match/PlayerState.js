@@ -134,6 +134,23 @@ import { PlayerRound } from './player/round.js';
 import { PlayerViews } from './player/views.js';
 import { PlayerDiy, DiyStock } from './player/diy.js';
 /** @import { ShopSlot } from './player/economy.js' */
+/** @import { Piece } from './player/pieces.js' */
+/**
+ * An effect entry of a player (`PlayerState.effects`; content/choices addRef, effectsMeta addEffect): its text and icon,
+ * a counter, the battle flag, the card's `params` and the `data` the band marks and chests keep.
+ * @typedef {{ id: string, key?: string, name?: string, desc?: string, iconKind?: string, iconId?: string, counter?: unknown,
+ *   battle?: boolean, hidden?: boolean, params?: Record<string, unknown>,
+ *   data?: { effectId?: string, tacticKind?: string | null, round?: number, uid?: number, itemId?: string, capAdd?: number,
+ *     row?: number, col?: number, enemyId?: string, coin?: number, [field: string]: unknown },
+ *   [field: string]: unknown }} EffectRef
+ */
+/**
+ * The open personal choice (`PlayerState.personalChoice`): cards.bounty entries (read field by field), or 规程's 指令 cards
+ * (`kind` 'bandSkill').
+ * @typedef {{ id: string, round: number, sourceItemId: string | null, choiceEvent?: string | null, sourceBandId?: string | null }} PersonalChoiceBase
+ * @typedef {PersonalChoiceBase & { kind?: 'bounty', cards: Record<string, unknown>[] }
+ *   | PersonalChoiceBase & { kind: 'bandSkill', cards: { bandId: string, effectId: string }[] }} PersonalChoice
+ */
 
 export class PlayerState {
   /**
@@ -213,9 +230,9 @@ export class PlayerState {
     this.shop = { level: 1, upgradePrice: this.gd.upgradeBase(1) ?? 0, slots: [], frozen: false, freeRefreshes: 0 };
     /** reward offers queue (merge rewards, special refreshes): { tier, source, label, slots: [{ kind, id, price, sold }] } */
     this.offers = /** @type {import('./player/acquire.js').Offer[]} */ ([]);
-    /** @type {Array<any>} */
+    /** @type {Array<Piece | null>} */
     this.hand = new Array(HAND_SIZE).fill(null);
-    /** @type {Array<any>} */
+    /** @type {Array<Piece | null>} */
     this.temp = new Array(TEMP_SIZE).fill(null);
     /** preps of this player that ended so far (endPrep) = index of the current (or next) prep */
     this.prepsEnded = 0;
@@ -223,7 +240,7 @@ export class PlayerState {
     this._tempDue = new Map();
     /** @type {number[]} shop positions drawn anew at the last round start (PlayerRound.startRound → onRoundStart) */
     this._shopFresh = [];
-    /** @type {Map<string, any>} 'r,c' → piece */
+    /** @type {Map<string, Piece>} 'r,c' → piece */
     this.board = new Map();
     /** @type {Record<string, number>} persistent bond layers */
     this.layers = {};
@@ -242,15 +259,15 @@ export class PlayerState {
     /** optional per-bond count bonus written by effects */
     this.bondCountBonus = /** @type {Record<string, number>} */ ({});
     /** EffectRef list: { id, key, name, desc, iconKind, iconId, counter?, battle, params, data } */
-    this.effects = /** @type {Array<Record<string, any>>} */ ([]);
+    this.effects = /** @type {EffectRef[]} */ ([]);
     /** active bounties: { id, card, roundsLeft, chooser } */
-    this.bounties = /** @type {Array<{ id: string, card: { enemyKey: string, count: number, [field: string]: any }, roundsLeft: number, debugEnemies?: boolean }>} */ ([]);
+    this.bounties = /** @type {Array<{ id: string, card: { enemyKey: string, count: number, payout?: string, coin?: number, [field: string]: unknown }, roundsLeft: number, debugEnemies?: boolean }>} */ ([]);
     /**
      * The open personal choice of the Art 教鞭 (Match.offerBountyChoice): up to three cards.bounty entries the owner picks one
      * of with `g.choice { idx, choiceId }` — m.private only; Ready is refused while it is open, the prep's deadline (or the
      * bot) resolves it
      * — or 规程's 更换指令 (`kind` 'bandSkill', Match.offerBandSkillChoice: cards { bandId, effectId } of the 指令 pool)
-     * @type {null | { id: string, round: number, sourceItemId: string | null, cards: any[], kind?: 'bandSkill', choiceEvent?: string | null, sourceBandId?: string | null }}
+     * @type {null | PersonalChoice}
      */
     this.personalChoice = null;
     /**

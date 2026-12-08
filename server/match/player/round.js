@@ -200,8 +200,8 @@ export class PlayerRound {
     /** @type {Array<{ effectId: string, uid?: number, itemId?: string, capAdd?: number, row?: number, col?: number }>} */
     const out = [];
     for (const e of this.effects) {
-      if (!e || e.key !== BAND_MARK || !e.data || e.data.round !== this.m.round || typeof e.data.effectId !== 'string') continue;
-      const d = e.data;
+      const d = e?.data;
+      if (!e || e.key !== BAND_MARK || !d || d.round !== this.m.round || typeof d.effectId !== 'string') continue;
       if (d.uid != null && !this.find(d.uid)) continue;
       out.push({
         effectId: d.effectId, ...(d.uid != null ? { uid: d.uid } : null), ...(d.itemId ? { itemId: d.itemId } : null), ...(d.capAdd ? { capAdd: d.capAdd } : null),
@@ -222,7 +222,7 @@ export class PlayerRound {
     const out = [];
     for (const e of this.effects) {
       if (!e || e.key !== BAND_CHEST || !e.data || !Number.isInteger(e.data.row) || !Number.isInteger(e.data.col) || typeof e.data.enemyId !== 'string') continue;
-      out.push({ id: e.id, row: e.data.row, col: e.data.col, enemyId: e.data.enemyId, coin: Number(e.data.coin) || 0 });
+      out.push({ id: e.id, row: /** @type {number} */ (e.data.row), col: /** @type {number} */ (e.data.col), enemyId: e.data.enemyId, coin: Number(e.data.coin) || 0 });
     }
     return out;
   }

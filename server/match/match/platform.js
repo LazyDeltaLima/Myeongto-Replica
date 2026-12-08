@@ -309,7 +309,7 @@ export class MatchPlatform {
     for (const h of this._timers) { try { this.sched.clearTimeout(h); } catch { /* ignore */ } }
     this._timers.clear();
     // (through a cast: a part's own `this._pubTimer =` would declare the field again, types/README.md "Split classes")
-    if (this._pubTimer) { try { this.sched.clearTimeout(this._pubTimer); } catch { /* ignore */ } /** @type {Match} */ (this)._pubTimer = null; }
+    if (this._pubTimer) { try { this.sched.clearTimeout(/** @type {ReturnType<typeof setTimeout>} */ (this._pubTimer)); } catch { /* ignore */ } /** @type {Match} */ (this)._pubTimer = null; }
     if (this.ownsScheduler) this.sched.dispose();
   }
 }

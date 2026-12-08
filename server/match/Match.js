@@ -235,6 +235,7 @@ import { MatchSettle } from './match/settle.js';
 import { MatchRestart } from './match/restart.js';
 import { MatchSurrender } from './match/surrender.js';
 import { MatchBandSkill } from './match/bandSkill.js';
+/** @import { MetaRegistry } from './effectsMeta.js' */
 import { resolveRuleset } from '../../shared/ruleset.js';
 import { borrowedData } from './borrow.js';
 import { DEFAULT_SEASON, seasonFeature, seasonOf } from '../../shared/seasons.js';
@@ -260,7 +261,7 @@ export function parseVerify(v) {
 const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
 
 const dsCache = new WeakMap();
-/** @param {Record<string, any> | null | undefined} data */
+/** @param {Record<string, unknown> | null | undefined} data */
 function dataSourceFor(data) {
   if (!data || typeof data !== 'object' || !data.chess) return undefined;
   let ds = dsCache.get(data);
@@ -269,12 +270,24 @@ function dataSourceFor(data) {
 }
 
 /**
+ * What `new Match` takes (the MATCH INTERFACE above): the callbacks and the seats are required, the rest has defaults.
+ * @typedef {{ seats: ConstructorParameters<typeof PlayerState>[1][], send: (playerId: string, msg: import('../lobby.js').MatchMsg) => unknown,
+ *   broadcast: (msg: import('../lobby.js').MatchMsg) => void, onEnd: { (summary: Record<string, unknown>): void, consoleWrapped?: boolean }, roomCode?: string, mode?: string, difficulty?: string,
+ *   modeId?: string, ruleset?: unknown, size?: number, aiPicksLast?: boolean, spectators?: string[],
+ *   factionOf?: (playerId: string) => string | null, seed?: number, matchNo?: number, data?: Record<string, unknown>,
+ *   season?: string, seasonData?: (season: string) => unknown, log?: { info: Function, warn: Function, error: Function, debug?: Function },
+ *   now?: () => number, scheduler?: RealScheduler, registry?: MetaRegistry, BattleClass?: typeof Battle,
+ *   battleContent?: string, timerScale?: number, combatSpeed?: number, botRehearsal?: number, botSliceMs?: number,
+ *   headlessSliceMs?: number, clientCombat?: boolean, verify?: string }} MatchOpts
+ */
+
+/**
  * A spectator seat's stand-in (watch.js _spectator): what every watch path reads of a viewer, like an eliminated human's.
  * @typedef {{ playerId: string, isBot: false, left: false, alive: false, connected: true, spectator: true }} SpectatorSeat
  */
 
 export class Match {
-  /** @param {Record<string, any>} opts see MATCH INTERFACE above */
+  /** @param {MatchOpts} opts see MATCH INTERFACE above */
   constructor(opts) {
     if (!opts || !Array.isArray(opts.seats) || opts.seats.length === 0) throw new TypeError('Match: seats required');
     if (typeof opts.send !== 'function' || typeof opts.broadcast !== 'function' || typeof opts.onEnd !== 'function') {
@@ -284,7 +297,7 @@ export class Match {
     this.roomCode = opts.roomCode ?? '----';
     this.mode = opts.mode === 'solo' ? 'solo' : 'coop';
     this.difficulty = opts.difficulty;
-    this.modeId = opts.modeId || modeIdFor(this.mode, opts.difficulty);
+    this.modeId = opts.modeId || modeIdFor(this.mode, opts.difficulty ?? '');
     this.seed = (Number(opts.seed) >>> 0) || 1;
     this.log = opts.log || noopLog;
     this.sendFn = opts.send;
@@ -317,18 +330,18 @@ export class Match {
     this.dispatcher = new EffectDispatcher(this, this.registry);
     this.BattleClass = typeof opts.BattleClass === 'function' ? opts.BattleClass : Battle;
     this.battleContent = opts.battleContent || 'full';
-    this.timerScale = Number.isFinite(opts.timerScale) && opts.timerScale >= 0 ? opts.timerScale : 1;
-    this.gameSpeed = Number.isFinite(opts.combatSpeed) && opts.combatSpeed > 0 ? Math.min(opts.combatSpeed, 200) : GAME_SPEED;
+    this.timerScale = opts.timerScale !== undefined && Number.isFinite(opts.timerScale) && opts.timerScale >= 0 ? opts.timerScale : 1;
+    this.gameSpeed = opts.combatSpeed !== undefined && Number.isFinite(opts.combatSpeed) && opts.combatSpeed > 0 ? Math.min(opts.combatSpeed, 200) : GAME_SPEED;
     /** layouts a bot rehearses per prep with the real simulation (bot.js; 0 = heuristic placement only) */
-    this.botRehearsal = Number.isInteger(opts.botRehearsal) && opts.botRehearsal >= 0 ? Math.min(opts.botRehearsal, 8) : BOT_REHEARSAL_DEFAULT;
+    this.botRehearsal = opts.botRehearsal !== undefined && Number.isInteger(opts.botRehearsal) && opts.botRehearsal >= 0 ? Math.min(opts.botRehearsal, 8) : BOT_REHEARSAL_DEFAULT;
     /** wall-clock budget of one rehearsal slice (scheduleBotPrep) */
-    this.botSliceMs = Number.isFinite(opts.botSliceMs) && opts.botSliceMs > 0 ? opts.botSliceMs : this.sched.virtual ? Infinity : BOT_SLICE_MS;
+    this.botSliceMs = opts.botSliceMs !== undefined && Number.isFinite(opts.botSliceMs) && opts.botSliceMs > 0 ? opts.botSliceMs : this.sched.virtual ? Infinity : BOT_SLICE_MS;
     this.ds = dataSourceFor(this.data);
     /** client-side combat (DESIGN §14) — see the header */
     this.clientCombat = opts.clientCombat != null ? !!opts.clientCombat : envClientCombat();
     this.verifyMode = parseVerify(opts.verify ?? env('SP_VERIFY'));
     /** wall-clock ms per slice of a server-run normal / 联防 field (virtual time: at once) */
-    this.headlessSliceMs = Number.isFinite(opts.headlessSliceMs) && opts.headlessSliceMs > 0 ? opts.headlessSliceMs : this.sched.virtual ? Infinity : HEADLESS_SLICE_MS;
+    this.headlessSliceMs = opts.headlessSliceMs !== undefined && Number.isFinite(opts.headlessSliceMs) && opts.headlessSliceMs > 0 ? opts.headlessSliceMs : this.sched.virtual ? Infinity : HEADLESS_SLICE_MS;
     this.verifyStats = { checked: 0, mismatches: 0, rejected: 0, takeovers: 0 };
     this._battleSeq = 0;
     /** solo pause (g.pause, DESIGN §14): the field clocks / deadlines are frozen while true (m.public.paused) */
@@ -344,7 +357,7 @@ export class Match {
      * battleId prefix (DESIGN §14): the seed (+ the room's match number) — a b.progress / b.result that crossed into the
      * next match of the room (the same socket, the same field ids) never names a battle of this match.
      */
-    this.battlePrefix = `${this.seed.toString(36)}${Number.isInteger(opts.matchNo) && opts.matchNo > 0 ? `-${opts.matchNo.toString(36)}` : ''}`;
+    this.battlePrefix = `${this.seed.toString(36)}${opts.matchNo !== undefined && Number.isInteger(opts.matchNo) && opts.matchNo > 0 ? `-${opts.matchNo.toString(36)}` : ''}`;
     this._progressTimer = /** @type {unknown} */ (null);
     this._bossClock = /** @type {unknown} */ (null);
     this._lastPoolAt = -Infinity;
@@ -422,9 +435,8 @@ export class Match {
     /** INFO_CHECK: the seats voting 重新抽取, in vote order (phases.js voteReroll / rerollProposer) */
     this.infoRerollers = /** @type {string[]} */ ([]);
     /** the in-match 重新开始 vote (restart.js): the open vote, its outcome, the seats' next allowed proposal (sched ms) */
-    this.restartVote = /** @type {Record<string, any> | null} */ (null);
-    /** @type {'restart' | null} */
-    this.restartOutcome = null;
+    this.restartVote = /** @type {{ target: 'restart' | 'room', by: string, yes: Set<string>, deadline: number, ms: number, timer: unknown } | null} */ (null);
+    this.restartOutcome = /** @type {'restart' | 'room' | null} */ (null);
     /** @type {Map<string, number>} */
     this.restartRetryAt = new Map();
     this.round = 0;
@@ -437,7 +449,7 @@ export class Match {
     this.ended = false;
     this.disposed = false;
     this.startedAt = this.sched.now();
-    /** @type {Set<any>} */
+    /** @type {Set<any>} any: the scheduler's timer handle (`later` hands it out opaque; the tests' VirtualScheduler has its own kind) */
     this._timers = new Set();
     this._phaseTimer = /** @type {unknown} */ (null);
     this._turnTimer = /** @type {unknown} */ (null);
@@ -454,9 +466,9 @@ export class Match {
     this.simErrorLog = new Map();
     this._prepEndQueued = false;
 
-    this.draft = /** @type {Record<string, any> | null} */ (null);
+    this.draft = /** @type {import('./match/phases.js').BandDraftState | null} */ (null);
     this.sp = /** @type {import('./match/common.js').SpDraft | null} */ (null);
-    this.wave = /** @type {Record<string, any> | null} */ (null);
+    this.wave = /** @type {ReturnType<typeof import('./waves.js').buildNormalWave> | null} */ (null);
     this.bossWaves = /** @type {import('./match/common.js').BossWave[] | null} */ (null);
     this.fields = /** @type {import('./match/common.js').MatchField[]} */ ([]);
     this.runner = /** @type {import('./fields.js').FieldRunner | null} */ (null);
@@ -471,13 +483,13 @@ export class Match {
     this.lastResults = new Map();
     this.unitePlan = /** @type {import('./match/settle.js').UnitePlan | null} */ (null);
     /** 联防 outcome for the SETTLE view: { through, helpers, leakers, losses } (settle()), null when no 联防 resolved */
-    this.uniteResultView = /** @type {Record<string, any> | null} */ (null);
+    this.uniteResultView = /** @type {{ through: number, helpers: string[], leakers: string[], losses: Record<string, number> } | null} */ (null);
     /** every alive player's LP charge of the round for the SETTLE view: { playerId: n } (settle()), null outside it */
     this.roundLossesView = /** @type {Record<string, number> | null} */ (null);
     /** server-run 联防: the leakers' counts last published (_uniteTick) */
     this._uniteLeftKey = /** @type {string | null} */ (null);
     /** 联防: { plan, bounds } — per leaker the most survivors settlement can bill (_uniteLeft's clamp) */
-    this._uniteBounds = /** @type {Record<string, any> | null} */ (null);
+    this._uniteBounds = /** @type {{ plan: import('./match/settle.js').UnitePlan, bounds: Map<string, number> } | null} */ (null);
     this.teamLp = /** @type {number | null} */ (null);
     this.bossPool = /** @type {import('./finalAssault.js').SharedBossPool | null} */ (null);
     this.hiddenLayerSum = 0;

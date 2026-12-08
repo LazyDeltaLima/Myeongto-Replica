@@ -367,7 +367,7 @@ export class MatchBoss {
     if (this.phase !== PHASE.FINAL_ASSAULT && this.phase !== PHASE.HIDDEN_CORE) return;
     if (this.paused) return; // re-armed by _resume
     const now = this.sched.now();
-    this._applyOvertime(((now - this._bossStartAt) / 1000) * this.gameSpeed);
+    this._applyOvertime(((now - /** @type {number} */ (this._bossStartAt)) / 1000) * this.gameSpeed);
     for (const f of this.fields) {
       // reports held back by the plausibility budget are credited as the field clock advances
       if (f.cc && !f.done && f.mode === 'client') {
@@ -485,7 +485,7 @@ export class MatchBoss {
    */
   _settleBossBounties(ps, pp, perfect) {
     let coins = Math.max(0, Math.trunc(Number(pp.coins) || 0));
-    if (perfect) for (const b of ps.bounties) if (b.card.payout === 'perfect') coins += b.card.coin;
+    if (perfect) for (const b of ps.bounties) if (b.card.payout === 'perfect') coins += Number(b.card.coin);
     if (coins > 0) { ps.pendingFunds += coins; ps.stats.fundsGained += coins; }
     if (!ps.bounties.length) return;
     for (const b of ps.bounties) b.roundsLeft--;

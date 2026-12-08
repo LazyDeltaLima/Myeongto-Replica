@@ -52,7 +52,7 @@ export class MatchInfra {
   /** @param {unknown} h a handle of `later` @this {Match} */
   cancel(h) {
     if (!h) return;
-    this.sched.clearTimeout(h);
+    this.sched.clearTimeout(/** @type {ReturnType<typeof setTimeout>} */ (h)); // the handle `later` returned, the scheduler's own
     this._timers.delete(h);
   }
 

@@ -104,7 +104,7 @@ export function collectViolations(m, { limit = 25 } = {}) {
     }
 
     // pieces
-    const all = [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)];
+    const all = [...ps.board.values(), ...ps.hand.filter((p) => p != null), ...ps.temp.filter((p) => p != null)];
     const boardChessUids = new Set();
     for (const p of ps.board.values()) if (p.kind === 'chess') boardChessUids.add(p.uid);
     const itemCounts = new Map();
@@ -135,7 +135,7 @@ export function collectViolations(m, { limit = 25 } = {}) {
         countItem(p);
       } else if (p.kind === 'token') {
         if (!pgd.token(p.id)) fail(`${id}: unknown token ${p.id}`);
-        if (!(p.count >= 1)) fail(`${id}: token stack count ${p.count}`);
+        if (!((p.count ?? 0) >= 1)) fail(`${id}: token stack count ${p.count}`);
         // summons exist only while their owner is deployed (withdrawing / selling / merging it removes them)
         if (!boardChessUids.has(p.ownerUid)) fail(`${id}: token ${p.uid} without a deployed owner (${p.ownerUid})`);
       } else {

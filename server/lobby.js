@@ -618,7 +618,7 @@ export class Lobby {
    * @param {{
    *   registry: import('./net.js').SessionRegistry,
    *   log?: { info: Function, warn: Function, error: Function, debug?: Function },
-   *   MatchClass?: new (opts: object) => Match,
+   *   MatchClass?: new (opts: import('./match/Match.js').MatchOpts) => Match,
    *   getData?: (opts?: { season?: string }) => object,
    *   now?: () => number,
    *   seedFn?: () => number,

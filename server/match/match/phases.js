@@ -253,7 +253,8 @@ export class MatchPhases {
       d.turnDeadline = 0;
       this.deadline = 0;
     }
-    const cur = this.players.get(this.draftTurn());
+    const turn = this.draftTurn();
+    const cur = turn ? this.players.get(turn) : undefined;
     if (cur && cur.botControlled) this.scheduleBandBot();
     this.markPublic();
   }
@@ -266,7 +267,8 @@ export class MatchPhases {
     const token = this._turnToken;
     this.later(0, () => {
       if (this.phase !== PHASE.BAND_DRAFT || token !== this._turnToken) return;
-      const ps = this.players.get(this.draftTurn());
+      const turn = this.draftTurn();
+      const ps = turn ? this.players.get(turn) : undefined;
       if (!ps || !ps.botControlled) return;
       // a strategy a teammate already took is not selectable (队友已选): the bot re-draws, else the first free one
       let id = botPickBand(this, ps);
@@ -449,8 +451,9 @@ export class MatchPhases {
    */
   maybeEndDraftConfirm() {
     const d = this.draft;
-    if (this.phase !== PHASE.BAND_DRAFT || !d || !d.confirm || this.ended) return;
-    if (!this.draftConfirmAwaited().every((p) => d.confirm.ready.has(p.playerId))) return;
+    const confirm = d?.confirm;
+    if (this.phase !== PHASE.BAND_DRAFT || !d || !confirm || this.ended) return;
+    if (!this.draftConfirmAwaited().every((p) => confirm.ready.has(p.playerId))) return;
     const token = ++this._turnToken;
     this.later(0, () => { if (token === this._turnToken) this.finishBandDraft(false); });
   }

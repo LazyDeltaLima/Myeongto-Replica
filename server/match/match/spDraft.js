@@ -165,8 +165,7 @@ export class MatchSpDraft {
     if (!pending || pending.id !== choiceId || pending.round !== this.round) return fail(ERR.BAD_TARGET);
     if (!Number.isInteger(idx) || idx < 0 || idx >= pending.cards.length) return fail(ERR.BAD_TARGET);
     // 规程's 更换指令 (match/bandSkill.js offerBandSkillChoice): the card is a 指令, not a bounty
-    const card = pending.cards[idx];
-    if (pending.kind === 'bandSkill' ? !this.setBandCommand(ps, card.bandId) : !this.addBounty(ps, card)) return fail(ERR.BAD_TARGET);
+    if (pending.kind === 'bandSkill' ? !this.setBandCommand(ps, pending.cards[idx].bandId) : !this.addBounty(ps, pending.cards[idx])) return fail(ERR.BAD_TARGET);
     ps.personalChoice = null;
     ps.dirty();
     return OK;

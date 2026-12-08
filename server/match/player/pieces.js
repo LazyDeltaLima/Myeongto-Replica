@@ -82,8 +82,8 @@ export class PlayerPieces {
   _chessLocations() {
     /** @type {PieceLoc[]} */
     const out = [];
-    for (let i = 0; i < this.temp.length; i++) if (this.temp[i] && this.temp[i].kind === 'chess') out.push({ piece: this.temp[i], area: 'temp', idx: i });
-    for (let i = 0; i < this.hand.length; i++) if (this.hand[i] && this.hand[i].kind === 'chess') out.push({ piece: this.hand[i], area: 'hand', idx: i });
+    for (let i = 0; i < this.temp.length; i++) { const p = this.temp[i]; if (p && p.kind === 'chess') out.push({ piece: p, area: 'temp', idx: i }); }
+    for (let i = 0; i < this.hand.length; i++) { const p = this.hand[i]; if (p && p.kind === 'chess') out.push({ piece: p, area: 'hand', idx: i }); }
     for (const { r, c, piece } of boardOrder(this.board)) if (piece.kind === 'chess') out.push({ piece, area: 'board', key: tileKey(r, c) });
     return out;
   }
@@ -166,8 +166,8 @@ export class PlayerPieces {
    * @this {PlayerState}
    */
   tempPieces() {
-    if (this.bagMode) return this.temp.slice(TEMP_SIZE).filter(Boolean);
-    return this.temp.slice(0, TEMP_SIZE).reverse().concat(this.temp.slice(TEMP_SIZE)).filter(Boolean);
+    if (this.bagMode) return this.temp.slice(TEMP_SIZE).filter((p) => p != null);
+    return this.temp.slice(0, TEMP_SIZE).reverse().concat(this.temp.slice(TEMP_SIZE)).filter((p) => p != null);
   }
 
   /**
@@ -187,7 +187,7 @@ export class PlayerPieces {
       const p = this.temp[j];
       if (p && this.zoneOf(p.kind) !== 'bag') { this._detach({ piece: p, area: 'temp', idx: j }); this._putTemp(Math.max(TEMP_SIZE, this.temp.length), p); }
     }
-    const queue = this.temp.slice(TEMP_SIZE).filter(Boolean);
+    const queue = this.temp.slice(TEMP_SIZE).filter((p) => p != null);
     const rest = [];
     this.temp.length = TEMP_SIZE;
     for (const p of queue) {
@@ -286,8 +286,8 @@ export class PlayerPieces {
    */
   removeTokensOf(ownerUid) {
     for (const [k, p] of [...this.board]) if (p.kind === 'token' && p.ownerUid === ownerUid) this.board.delete(k);
-    for (let i = 0; i < this.hand.length; i++) if (this.hand[i] && this.hand[i].kind === 'token' && this.hand[i].ownerUid === ownerUid) this.hand[i] = null;
-    for (let i = 0; i < this.temp.length; i++) if (this.temp[i] && this.temp[i].kind === 'token' && this.temp[i].ownerUid === ownerUid) this.temp[i] = null;
+    for (let i = 0; i < this.hand.length; i++) { const p = this.hand[i]; if (p && p.kind === 'token' && p.ownerUid === ownerUid) this.hand[i] = null; }
+    for (let i = 0; i < this.temp.length; i++) { const p = this.temp[i]; if (p && p.kind === 'token' && p.ownerUid === ownerUid) this.temp[i] = null; }
   }
 
   /**
@@ -314,7 +314,8 @@ export class PlayerPieces {
    * @this {PlayerState}
    */
   _tokenCountOf(ownerUid, tokenId) {
-    const mine = (/** @type {Piece | null} */ p) => !!p && p.kind === 'token' && p.ownerUid === ownerUid && p.id === tokenId;
+    /** @param {Piece | null} p @returns {p is Piece} */
+    const mine = (p) => !!p && p.kind === 'token' && p.ownerUid === ownerUid && p.id === tokenId;
     let n = 0;
     for (const p of this.board.values()) if (mine(p)) n += p.count || 1;
     for (const p of this.hand) if (mine(p)) n += p.count || 1;

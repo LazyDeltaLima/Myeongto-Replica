@@ -910,7 +910,7 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
     setTileOverride: (/** @type {number} */ r, /** @type {number} */ c, /** @type {string} */ cls) => { if (Number.isInteger(r) && Number.isInteger(c) && ['melee', 'ranged', 'none'].includes(cls)) { ps.tileOverrides[`${r},${c}`] = cls; ps.invalidateDeployMap(); ps.dirty(); } },
 
     // ---- effects (EffectRef: { id, key?, name, desc, iconKind, iconId, counter?, battle?, params?, data?, hidden? })
-    addEffect: (/** @type {Record<string, any> | null | undefined} */ ref) => {
+    addEffect: (/** @type {import('./PlayerState.js').EffectRef | null | undefined} */ ref) => {
       if (!ref || typeof ref.id !== 'string') return null;
       const existing = ps.effects.find((e) => e.id === ref.id);
       if (existing) { Object.assign(existing, ref); ps.dirty(); return existing; }

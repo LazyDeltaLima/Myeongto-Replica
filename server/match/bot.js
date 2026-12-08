@@ -2316,7 +2316,7 @@ function makeHandRoom(m, ps, piece = null) {
   if (room()) return true;
   if (sellWeakestHand(m, ps, { handOnly: true }) && room()) return true;
   const gd = ps?.gd || m.gd;
-  const junk = ps.isBot && !ps.autoplay ? ps.hand.filter((p) => p && p.kind === 'item' && !isMutationCell(gd, p.id))
+  const junk = ps.isBot && !ps.autoplay ? /** @type {Piece[]} */ (ps.hand.filter((p) => p && p.kind === 'item' && !isMutationCell(gd, p.id)))
     .sort((a, b) => ((gd.item(a.id) || {}).price || 0) - ((gd.item(b.id) || {}).price || 0) || a.uid - b.uid)[0] : null;
   if (junk && tryDo(() => ps.destroy(junk.uid)) && room()) return true;
   return sellWeakestHand(m, ps, { handOnly: true, keepPairs: false }) && room();
@@ -2332,7 +2332,7 @@ function resolveQueuedItem(m, ps, p) {
   const gd = ps?.gd || m.gd;
   const inBag = () => ps.temp.indexOf(p) >= 0 && ps.isBagSlot(ps.temp.indexOf(p));
   if (isMutationCell(gd, p.id) && ps.isBot && !ps.autoplay) {
-    const junk = ps.temp.filter((x, i) => x && ps.isBagSlot(i) && x.kind === 'item' && !isMutationCell(gd, x.id))
+    const junk = /** @type {Piece[]} */ (ps.temp.filter((x, i) => x && ps.isBagSlot(i) && x.kind === 'item' && !isMutationCell(gd, x.id)))
       .sort((a, b) => ((gd.item(a.id) || {}).price || 0) - ((gd.item(b.id) || {}).price || 0) || a.uid - b.uid)[0];
     if (junk && tryDo(() => ps.destroy(junk.uid)) && inBag()) return;
   }

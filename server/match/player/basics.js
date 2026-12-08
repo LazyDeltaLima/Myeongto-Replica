@@ -85,7 +85,7 @@ export class PlayerBasics {
    * The pieces that overflowed (temp; in bagMode only the queue behind the 装备区), in temp order.
    * @this {PlayerState}
    */
-  overflowPieces() { return (this.bagMode ? this.temp.slice(TEMP_SIZE) : this.temp).filter(Boolean); }
+  overflowPieces() { return (this.bagMode ? this.temp.slice(TEMP_SIZE) : this.temp).filter((p) => p != null); }
 
   /**
    * Index of the prep whose deadline resolves a temp piece (compare with `prepsEnded`): recorded when the piece entered
