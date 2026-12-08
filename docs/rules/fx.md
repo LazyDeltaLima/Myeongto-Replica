@@ -4511,7 +4511,7 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
   모드가 바뀔 때마다 `mlyss_wtrman_t_1[listener]` `ON_BUFF_START`가 그녀 버프를 다시 트리거해 새 모드 것으로 바뀌고, 스킬이 끝나면
   `FinishTokenBuffsById`로 지워지며, 쓰러지면 `_retainedBuffsWhenDead`에 없어 사라진다. S3 분열 복제(`mlyss_wtrman_s3[summon_mark]`)는
   `mlyss_s_3[buff_refresh]`의 `ON_BUFF_TRIGGER`가 같은 버프를 조건 없이 `c2_skill_03_buff_01`로 준다(원거리 복제인데 c2 — 템플릿 그대로).
-  재능 분열 복제는 `mlyss_s_N[buff]` 갈래라 모드대로 c3다. [추정: 엔진 내부 — 복제는 `mlyss_wtrman_summon[override]`가 listener와 같은
+  재능 분열 복제는 `mlyss_s_N[buff]` 갈래라 모드대로 c3다. [추정·엔진: 복제는 `mlyss_wtrman_summon[override]`가 listener와 같은
   `overrideKey`로 우선하는데, 그때도 listener의 `ON_BUFF_START`가 도는지는 엔진이 정함; summon_mark 갈래가 복제에만 뜻이 있어 돈다고 봄]
   - 구현: 시뮬 버프 `mlyss:s3`는 상태로 안 보내므로(보내면 전투 golden 사건 수가 움직임) 렌더가 고른다 — `fxstatus.js SUMMON_FX`(키를 인용,
     모드를 `when`의 `mode`로) + `fxgame.js summonFx`(주인 `_fxTowner`의 스킬이 돌고, `manifoldUp`·`split` 뒤 Recharge 시간
