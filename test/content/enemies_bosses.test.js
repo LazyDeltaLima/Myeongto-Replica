@@ -1947,13 +1947,15 @@ test(`${nm('enemy_10159_mntrjn')}: unblockable`, () => {
 });
 
 const BUS = 'enemy_10159_mntrjn';
-test(`${nm(BUS)}: takes the ground non-machine non-leader enemies it touches on board (hidden, held), −${-tb(BUS, 'bus.move_speed') * 100} % speed each`, () => {
+test(`${nm(BUS)}: takes the ground non-machine non-leader enemies it touches on board, one a tick (hidden, held), −${-tb(BUS, 'bus.move_speed') * 100} % speed each`, () => {
   const h = arena();
   h.step();
   const bus = put(h, BUS, [10, 7], { move: true });
   const v = bus.s.moveSpeed;
   const pax = [put(h, 'enemy_1007_slime', [10, 7]), put(h, 'enemy_1006_shield', [10, 7])];
   const stay = [put(h, 'enemy_1005_yokai', [10, 7]), put(h, 'enemy_1254_lypa_2', [10, 7]), put(h, 'enemy_1001_bigbo', [10, 7]), put(h, 'enemy_1007_slime', [12, 7])];
+  h.step();
+  assert.deepEqual(pax.map((p) => p.hidden), [true, false], 'one a tick: its Selector picks one (`_maxNum` 1)');
   h.step();
   for (const p of pax) { assert.ok(p.alive && p.hidden, `${p.defId} on board`); assert.equal(p.mem.busOf, bus); }
   for (const o of stay) assert.ok(!o.hidden, `${o.defId} (flyer / machine / leader / out of reach) stays off`);
@@ -1963,13 +1965,40 @@ test(`${nm(BUS)}: takes the ground non-machine non-leader enemies it touches on 
   pax.forEach((p, i) => { assert.ok(p.hidden); assert.deepEqual([p.x, p.y], at[i], 'a passenger does not walk'); });
 });
 
+// docs/rules/sim.md 「나무 버든비스트 승객」 (공식 클라에서 확인 2026-12-08): its Selector is a CircleRange (a 2D physics overlap
+// with the enemy's 0.1 collider), sorted HATRED_DES (`_postFilter` 4), and the TargetValidator judges the one it picked
+test(`${nm(BUS)}: its circle reaches an enemy's collider (0.5 + 0.1), takes the most taunting first, and a leader it picks boards nobody`, () => {
+  const h = arena();
+  h.step();
+  const bus = put(h, BUS, [10, 7]);
+  const near = put(h, 'enemy_1007_slime', [10, 7]), far = put(h, 'enemy_1007_slime', [10, 7]);
+  near.x = bus.x + 0.58; far.x = bus.x - 0.62;
+  h.step();
+  assert.ok(near.hidden, 'centre 0.58 away: its 0.1 collider touches the 0.5 circle — sim.md 「나무 버든비스트 승객」');
+  assert.ok(!far.hidden, 'centre 0.62 away: out of reach');
+  const h2 = arena();
+  h2.step();
+  put(h2, BUS, [10, 7]);
+  const first = put(h2, 'enemy_1007_slime', [10, 7]), taunting = put(h2, 'enemy_1007_slime', [10, 7]);
+  taunting.s.taunt = 1;
+  h2.step();
+  assert.ok(taunting.hidden && !first.hidden, 'HATRED_DES: the taunting one first (targeting.js trigFirst)');
+  const h3 = arena();
+  h3.step();
+  put(h3, BUS, [10, 7]);
+  const leader = put(h3, 'enemy_1001_bigbo', [10, 7]), slime = put(h3, 'enemy_1007_slime', [10, 7]);
+  leader.s.taunt = 1;
+  h3.run(1);
+  assert.ok(!leader.hidden && !slime.hidden, 'the Selector picks the leader, the validator refuses it: nobody boards');
+});
+
 test(`${nm(BUS)}: at most ${tb(BUS, 'bus.max_cnt')} passengers; full, it crawls at the 移动速度 floor 0.1`, () => {
   const h = arena();
   h.step();
   const bus = put(h, BUS, [10, 7], { move: true });
   const all = [];
   for (let i = 0; i < 7; i++) all.push(put(h, 'enemy_1007_slime', [10, 7]));
-  h.step();
+  for (let i = 0; i < 7; i++) h.step();
   assert.equal(all.filter((o) => o.hidden).length, tb(BUS, 'bus.max_cnt'));
   approx(bus.s.moveSpeed, 0.1);
 });
@@ -2028,7 +2057,7 @@ test(`${nm(BUS)}: its model form follows the passengers — 'half' from ${tb(BUS
   h.step();
   assert.equal(bus.form, 'half');
   for (let i = 0; i < 3; i++) put(h, 'enemy_1007_slime', [10, 7]);
-  h.step();
+  for (let i = 0; i < 3; i++) h.step();
   assert.equal(bus.form, 'full');
   killed(h, bus);
   assert.equal(bus.form, null);
@@ -2044,7 +2073,7 @@ test(`${nm(YMTRO)}: carries at most ${tb(YMTRO, 'Bus.max_cnt')} passengers, no s
   const all = [];
   for (let i = 0; i < 6; i++) all.push(put(h, 'enemy_1007_slime', [10, 7]));
   const stay = [put(h, 'enemy_1005_yokai', [10, 7]), put(h, 'enemy_1254_lypa_2', [10, 7])];
-  h.step();
+  for (let i = 0; i < 6; i++) h.step();
   assert.equal(tb(YMTRO, 'Bus.max_cnt'), 4);
   assert.equal(all.filter((o) => o.hidden).length, 4);
   for (const o of stay) assert.ok(!o.hidden, `${o.defId} (flyer / machine) stays off`);
@@ -2065,12 +2094,13 @@ test(`${nm(YMTRO)}: fx 'passengers' { id, n } at every change of its passenger c
   for (let i = 0; i < 2; i++) put(h, 'enemy_1007_slime', [10, 7]);
   h.step();
   h.step();
-  assert.deepEqual(pax(), [1, 3], 'one, then two more in one tick: one signal each tick it changes');
+  h.step();
+  assert.deepEqual(pax(), [1, 2, 3], 'one, then two more, one a tick: one signal each tick it changes');
   killed(h, a);
   h.step();
-  assert.deepEqual(pax(), [1, 3, 2], 'a passenger lost on board');
+  assert.deepEqual(pax(), [1, 2, 3, 2], 'a passenger lost on board');
   killed(h, bus);
-  assert.deepEqual(pax(), [1, 3, 2, 0], 'they get off as it is knocked out');
+  assert.deepEqual(pax(), [1, 2, 3, 2, 0], 'they get off as it is knocked out');
   const h2 = arena();
   h2.step();
   put(h2, BUS, [10, 7]);

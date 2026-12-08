@@ -2,7 +2,8 @@
 // …) and their part of KITS (split from content/enemies.js).
 
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
-import { canTargetAlly, areaSelectable } from '../../targeting.js';
+import { canTargetAlly, areaSelectable, trigFirst } from '../../targeting.js';
+import { colliderInCircle } from '../../body.js';
 import { periodicDamage, hitFx } from '../../damage.js';
 import {
   nthOf, stOf, T, elem, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
@@ -51,9 +52,10 @@ const BARREL_RADIUS = 1.5;
 /** 水遁忍者's spin effect: s into the spin (its Talents/RotateEffect `timer_threshold` 0.5 at `timer_addition` 0.1 per 0.1 s). */
 const SPIN_FX_AFTER = 0.5;
 
-/** 伊利昂的木驮兽 passengers (client prefab `Talents/bus`, a DurbusAbility): the boarding circle (its Selector's
- *  CircleCollider2D, radius in tiles) and the drop-off scatter (`_randomOffsetBound`, ± per axis). The stacked −20 % per
- *  passenger reaches 0 at 5; the engine's 移动速度 floor (constants.js MOVE_SPEED_MIN) keeps it at 0.1. */
+/** 伊利昂的木驮兽 / “越长尘” passengers (client prefabs `Talents/bus` / `Talents/Bus`, a DurbusAbility): the boarding circle
+ *  (its Selector's CircleRange CircleCollider2D, radius in tiles — both prefabs 0.5) and the 驮兽's drop-off scatter
+ *  (`_randomOffsetBound`, ± per axis). The stacked −20 % per passenger reaches 0 at 5; the engine's 移动速度 floor
+ *  (constants.js MOVE_SPEED_MIN) keeps it at 0.1. */
 const BUS_RADIUS = 0.5, BUS_DROP_SCATTER = 0.2;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -304,12 +306,15 @@ function kitExposeOnHit(ab) {
 /**
  * 伊利昂的木驮兽 (handbook "可以装载最多5名乘客，每名乘客使移动速度下降一定比例"), the client's DurbusAbility on the prefab's
  * `Talents/bus` (docs/rules/sim.md 「나무 버든비스트 승객」):
- * - every tick it is not stunned / frozen / levitated / asleep (`OnTick` → `_SearchPassengers`), it takes on board the
- *   enemies inside its circle (Selector: same side, not itself, no `machine`, not untargetable; TargetValidator: NORMAL /
- *   ELITE only — no leader —, ground only) until it carries `bus.max_cnt`. A passenger leaves the field
+ * - every tick it is not stunned / frozen / levitated / asleep (`OnTick` → `_SearchPassengers`) and carries fewer than
+ *   `bus.max_cnt`, its Selector picks one enemy (`max_target` absent: `_maxNum` 1) and the TargetValidator then takes it
+ *   or nobody (공식 클라에서 확인 2026-12-08). Selector: a CircleRange — a 2D physics overlap, so an enemy counts while its
+ *   collider (body.js colliderInCircle: its 0.1 circle) touches the 0.5 circle —, same side, not itself, no `machine`,
+ *   not untargetable, ground only, `_postFilter` 4 HATRED_DES (targeting.js trigFirst: the highest taunt, then the
+ *   nearest its exit); TargetValidator: NORMAL / ELITE only — no leader —, ground only. A passenger leaves the field
  *   (`SetDisappeared`: hidden, it does not move or act) and the 驮兽 takes one stack of `bus.move_speed` (buff
  *   enemy_mntrjn_add → enemy_mntrjn_move[stack], MOVE_SPEED MULTIPLIER: the stacks add up, 1 + n × −0.2, floored at
- *   the attribute minimum). Boarding order inside the circle: nearest first [ASSUMED].
+ *   the attribute minimum).
  * - when it leaves the field (`OnDetached` → `ReleaseAllPassengers`: knocked out, leaked, any removal) every passenger
  *   gets off at its position ± `_randomOffsetBound` and walks on along the 驮兽's own route from where it was
  *   (`_useHostRoute`: the host's route and cursor index); a leaked 驮兽 drops them at the exit, where they leak in turn.
@@ -318,7 +323,9 @@ function kitExposeOnHit(ab) {
  * are empty). The cart's spine skin (default → half at `bus.half_cnt` → full at max) is the model form (below).
  *
  * “越长尘” (`enemy_1302_ymtro_2`, `camel` false; PRTS 天赋&能力 as upstream 18cb28fe reads it): the same boarding, up to
- * `Bus.max_cnt` (4, its talent blackboard), no slow and no model form; each passenger gets off on the centre of the
+ * `Bus.max_cnt` (4, its talent blackboard), no slow and no model form, but its Selector has no `_postFilter` (ALL: the
+ * physics query's first — nearest first here [추정·엔진: the order Unity's overlap query returns]) and takes fliers
+ * too (`_targetMotion` 3), which its ground-only validator then refuses, boarding nobody that tick; each passenger gets off on the centre of the
  * carrier's tile (rounded half to even, as body.js) and walks on along its OWN remaining route from where it boarded
  * [ASSUMED, upstream: PRTS names no route replacement for this one]. Its block weight 4 is its prefab's (data `blockVolume`). Its bus's
  * `_passengerEffects` (enemy_ymtro_buff_01 … _04) show on it the n-th while it carries n, none with none
@@ -341,11 +348,14 @@ function kitBus(ab, { camel = true } = {}) {
     e.form = form;
     b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'passengers', form });
   };
-  const board = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {Unit} */ o) => {
-    if (o === e || !o.alive || o.hidden || o.motion === 'FLY' || o.isBoss || (o.def && o.def.rank === 'BOSS')) return false;
-    if ((o.def && Array.isArray(o.def.tags) && o.def.tags.includes('machine')) || o.s.flags.untargetable) return false;
-    return true;
+  // its Selector (AdvancedSelectorWithTagAndBuffKey on a CircleRange): one enemy, `_postFilter` 4 the 驮兽's, 0 “越长尘”'s
+  const select = (/** @type {Unit} */ e, /** @type {Unit} */ o) => {
+    if (o === e || !o.alive || o.hidden || o.s.flags.untargetable || (camel && o.motion === 'FLY')) return false;
+    if (o.def && Array.isArray(o.def.tags) && o.def.tags.includes('machine')) return false;
+    return colliderInCircle(o, e.x, e.y, BUS_RADIUS);
   };
+  // its TargetValidator (AdvancedEnemyValidator: `_enemyLevelMask` 3 NORMAL / ELITE, `_motionMask` 1 ground)
+  const valid = (/** @type {Unit} */ o) => o.motion !== 'FLY' && !o.isBoss && !(o.def && o.def.rank === 'BOSS');
   // “越长尘”: its passenger mark follows the count (a passenger lost on board too: `_SearchPassengers` drops it first)
   const mark = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {BusAb} */ a) => {
     if (camel || a.shown === a.pax.length) return;
@@ -359,11 +369,11 @@ function kitBus(ab, { camel = true } = {}) {
       a.pax = a.pax.filter((/** @type {Unit} */ p) => p.alive);
       mark(b, e, a);
       if (e.hidden || e.s.flags.stun || a.pax.length >= max) return;
-      const near = b.enemiesInRadius(e.x, e.y, BUS_RADIUS).filter((o) => board(b, e, o))
-        .map((o) => ({ o, d: hypot(o.x - e.x, o.y - e.y) })).sort((p, q) => p.d - q.d || p.o.spawnSeq - q.o.spawnSeq);
+      const near = b.enemiesInRadius(e.x, e.y, BUS_RADIUS + 0.5).filter((o) => select(e, o));
+      if (!camel) near.sort((p, q) => hypot(p.x - e.x, p.y - e.y) - hypot(q.x - e.x, q.y - e.y) || p.spawnSeq - q.spawnSeq);
+      const o = trigFirst(b, e, near, camel ? 4 : 0);
       let n = 0;
-      for (const { o } of near) {
-        if (a.pax.length >= max) break;
+      if (o && valid(o)) {
         b._cutAttackStand(o);
         b._setHidden(o, true, { fx: false });
         o.pauseUntil = Infinity;   // carried: it neither walks its route nor waits out its legs

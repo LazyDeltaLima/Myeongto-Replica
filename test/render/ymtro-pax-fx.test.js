@@ -27,7 +27,7 @@ async function layer() {
 const viewOf = (u) => ({ id: u.id, x: u.x, y: u.y, alive: true, isEnemy: true, form: null, flags: 0, statuses: new Set(),
   info: { id: u.id, side: 'enemy', defId: u.defId, form: null } });
 
-/** A real battle: “越长尘” standing still takes one 源石虫, then two more, loses one on board and is knocked out. */
+/** A real battle: “越长尘” standing still takes one 源石虫, then two more (one a tick), loses one on board and is knocked out. */
 function ride() {
   const h = makeBattle({ content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600, enemies: [] });
   h.step();
@@ -37,6 +37,7 @@ function ride() {
   h.step();
   put('enemy_1007_slime');
   put('enemy_1007_slime');
+  h.step();
   h.step();
   h.b.kill(first, null);
   h.step();
@@ -50,7 +51,7 @@ test('“越长尘”: the n-th passenger mark on it at each count the sim signa
   try {
     const { h, bus } = ride();
     const sig = h.events.filter((x) => x[0] === 'fx' && x[1] === 'passengers' && x[4]?.id === bus.id);
-    assert.deepEqual(sig.map((x) => x[4].n), [1, 3, 2, 0], 'the sim: one, three, one lost on board, the drop');
+    assert.deepEqual(sig.map((x) => x[4].n), [1, 2, 3, 2, 0], 'the sim: one, two, three (one a tick), one lost on board, the drop');
     const { L, seen } = await layer();
     const views = new Map([[bus.id, viewOf(bus)]]);
     L.onEvent(['tick'], views);
@@ -62,7 +63,7 @@ test('“越长尘”: the n-th passenger mark on it at each count the sim signa
       got.push(seen.splice(0).filter((p) => p.kind === 'spawn' || p.kind === 'paxEnd').map((p) => (p.kind === 'paxEnd' ? 'end' : `${p.names[0]}>${p.on}:${p.tag}`)));
     }
     assert.deepEqual(got, [
-      [`enemy_ymtro_buff_01>${bus.id}:pax`], [`enemy_ymtro_buff_03>${bus.id}:pax`], [`enemy_ymtro_buff_02>${bus.id}:pax`], ['end'],
+      [`enemy_ymtro_buff_01>${bus.id}:pax`], [`enemy_ymtro_buff_02>${bus.id}:pax`], [`enemy_ymtro_buff_03>${bus.id}:pax`], [`enemy_ymtro_buff_02>${bus.id}:pax`], ['end'],
     ]);
   } finally { globalThis.fetch = fetch0; }
 });

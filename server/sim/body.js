@@ -188,6 +188,13 @@ export function bodyInRadius(u, x, y, r) {
   return bodyDist(u, x, y) <= r + 1e-9;
 }
 
+/** Does a circle of radius `r` around (x, y) — a CircleRange / PhysicsRange selector's CircleCollider2D, a 2D physics
+ * overlap — touch the unit's collider: its circle (colliderRadius) or, for a huge unit, its rectangle?
+ * @param {BodyLike} u @param {number} x @param {number} y @param {number} r */
+export function colliderInCircle(u, x, y, r) {
+  return bodyInRadius(u, x, y, hitRect(u) ? r : r + colliderRadius(u));
+}
+
 /**
  * Chebyshev reach in tiles from tile (r, c) to the unit's body (0 = it occupies that tile; 1 = one of the 8 tiles
  * around it; …): "周围八格"-style square areas centred on a tile.

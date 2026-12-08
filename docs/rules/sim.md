@@ -2749,9 +2749,12 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   每名乘客使移动速度下降一定比例」, 재능 블랙보드 `bus.max_cnt 5`·`bus.move_speed −0.2`·`bus.half_cnt 2`.
 - 원본·옛 동작: 저지 불가만 있고 승객이 없었다(「passengers n/a」).
 - 공식(EN 클라 프리팹 `Talents/bus` = `DurbusAbility`, 버프 템플릿 `enemy_mntrjn_add`·`_reduce`·`_mark`; 핫픽스 없음):
-  - 탑승: `OnTick`이 버든비스트가 기절·빙결·부유·수면이 아닐 때 매 틱 `_SearchPassengers` — 승객이 `max_cnt` 미만이면 Selector
-    (`CircleCollider2D` 반경 0.5, 같은 편, 자기 제외, `machine` 태그 제외, 선택 불가 제외)·TargetValidator(`_enemyLevelMask 3` = 일반·엘리트만,
-    리더 제외; `_motionMask 1` = 지상만)로 고른 적을 태운다. 탄 적은 `SetDisappeared` — 필드에서 사라져 움직이지도 행동하지도 않는다.
+  - 탑승: `OnTick`이 버든비스트가 기절·빙결·부유·수면이 아닐 때 매 틱 `_SearchPassengers` — 승객이 `max_cnt` 미만이면 Selector가 적
+    **한 명**을 고르고(`_maxTargetKey` `max_target`이 블랙보드에 없어 `_maxNum` 1; `AbilityStandard.UpdateTargets` → `FindTargets`), 그 한 명을
+    TargetValidator(`_enemyLevelMask 3` = 일반·엘리트만, 리더 제외; `_motionMask 1` = 지상만)가 통과시키면 태운다 — 통과 못 하면 그 틱은 아무도 안
+    탄다(공식 클라에서 확인 2026-12-08). Selector는 `CircleRange`(`PhysicsRange`의 하위 — 2D 물리 겹침이라 적의 충돌 원 0.1이 반경 0.5 원에 닿으면
+    든다, 아래 「적 충돌 반경 0.1」)·같은 편·자기 제외·`machine` 태그 제외·선택 불가 제외·지상만(`_targetMotion` 1)이고 `_postFilter` 4
+    HATRED_DES(도발 → 출구에 가까운 순, 염괴포 `Eat`과 같은 정렬). 탄 적은 `SetDisappeared` — 필드에서 사라져 움직이지도 행동하지도 않는다.
   - 감속: 승객마다 `enemy_mntrjn_add` → `enemy_mntrjn_move[stack]`(MOVE_SPEED MULTIPLIER, 블랙보드 `move_speed`) 한 스택. MULTIPLIER는 더해지므로
     1 + n × (−0.2), 5명이면 0 → 속성 하한 0.1(PRTS 数值范围 MOVE_SPEED 최소 0.1).
   - 하차: 버든비스트가 필드를 떠날 때(`OnDetached` → `ReleaseAllPassengers`: 격파·도달·그 밖의 제거) 모든 승객이 그 위치 ± `_randomOffsetBound` 0.2
@@ -2761,7 +2764,10 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - 로컬(`server/sim/content/enemies/special.js` `kitBus`): 위 규칙 그대로. 승객은 `hidden`(스냅샷에서 빠짐)·`pauseUntil = ∞`로 멈추고, 하차 때 버든비스트의
   경로 구간(`legs`·`legIdx`·`waitLeft`)을 복사한다. 감속은 버프 `ab:bus` 하나(`moveMul = max(0, 1 + n × move_speed)`), 하한 0.1은 엔진 전역 하한
   (아래 「이동 속도 하한 0.1」)이 맡는다. 클라처럼 탄 채로 사라진 승객의 스택은 남는다.
-  [추정] 원 안에 여럿이면 가까운 순(같으면 먼저 나온 적), 적의 판정 반경 없이 중심점 거리. 버든비스트가 숨어 있는 동안(DISAPPEAR 구간)은 태우지 않는다.
+  원 안 판정은 `body.js colliderInCircle`(염괴포 `Eat`과 같은 함수), 정렬은 `targeting.js trigFirst`. '월장진'(`enemy_1302_ymtro_2`)도 같은 반경 0.5
+  `CircleRange`지만 `_postFilter`가 없어(ALL) 물리 질의가 낸 첫째를 고르고 — 우리는 가까운 순 [추정·엔진: Unity 겹침 질의의 순서] —, Selector가
+  비행 적도 받아(`_targetMotion` 3) 그 적이 뽑히면 지상만 받는 TargetValidator가 거절해 그 틱은 아무도 안 탄다. 버든비스트가 숨어 있는 동안(DISAPPEAR
+  구간)은 태우지 않는다. 재발 방지: `test/content/enemies_bosses.test.js` 「…its circle reaches an enemy's collider (0.5 + 0.1)…」.
 - 외형(로컬): 시뮬이 스택 수를 모델 형태 `half`(2 이상)·`full`(5)·없음으로 낸다(`e.form`, 소리·그림 없는 `phase` fx `kind: 'passengers'`; 스냅샷
   `UnitInfo.form`이라 나중에 만든 화면도 그 형태로 시작). 렌더는 `render/units.js` `SKIN_FORMS`로 그 형태를 같은 스켈레톤의 스파인 스킨으로 입힌다
   (`SpineActor.setSkin`: 기본 스킨 = 자전거와 운전자(GuysA), `Half` = 승객 둘(GuysB·GuysD), `Full` = 다섯(GuysB~GuysF); 클립은 그대로).

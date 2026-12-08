@@ -49,7 +49,7 @@ import { performAttack, attackCountdown } from '../ai.js';
 import { sortEnemyTargets, areaSelectable, trigFirst } from '../targeting.js';
 import { DIR_VEC, normDir, oppositeDir } from '../dir.js';
 import { hypot } from '../detmath.js';
-import { bodyInRadius, colliderRadius } from '../body.js';
+import { colliderInCircle } from '../body.js';
 import { abOf, T } from './enemies/helpers.js';
 import { CANNON_KEY, cannonLane, cannonStats } from '../../../shared/stage-cannon.js';
 
@@ -913,7 +913,7 @@ export const LEVEL_RUNES_READ = Object.freeze({
  */
 function cannonCanEat(battle, k, e) {
   if (!e.alive || e.hidden || e.isFlying || e.isBoss || e.s.flags.untargetable || e.defId === CANNON_KEY) return false;   // (`_excludeOwner`; a token is no passenger)
-  if (e.hitArea ? !bodyInRadius(e, k.x, k.y, CANNON_EAT_RADIUS) : hypot(e.x - k.x, e.y - k.y) > CANNON_EAT_RADIUS + colliderRadius(e) + 1e-9) return false;
+  if (!colliderInCircle(e, k.x, k.y, CANNON_EAT_RADIUS)) return false;
   if ((e.mem.cannonArrive ?? -Infinity) > battle.time + 1e-9) return false;   // cnnon_projectile_arrive
   return (e.weight ?? 0) <= CANNON_EAT_MASS;
 }
