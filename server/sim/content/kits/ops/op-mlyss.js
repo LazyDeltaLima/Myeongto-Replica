@@ -34,6 +34,11 @@ const MANIFOLD_BORN = 'mlyss_wtrman_state_1';
 const MANIFOLD_BORN_FLAGS = Object.freeze({ noBlock: true, untargetable: true, invulnerable: true, disarm: true, trapCategory: true });
 /** Removal reasons that put a 流形 in its Recharge mode: a knock-out, and a withdrawal (RallyPoint.Withdraw in its default category sets its HP to 0). */
 const TAC_EXITS = new Set(['killed', 'retreat', FORCED_EXIT]);
+/**
+ * The model forms of a fallen 流形 (render/units.js FORMS token_10030_mlyss_wtrman — display only, `unit.form` and the fx's
+ * `form`): its puddle 'Recharge' while it waits, then the switch cast it rises on, by the mode it comes back in.
+ */
+const RISE_FORMS = Object.freeze({ Default: 'switch', Melee: 'switch_melee', Range: 'switch_range' });
 
 // ------------------------------------------------------------------------------------------------------------------
 // 缪尔赛思 chess_char_6_11 (战术家) — S3 浅层非熵适应; 净水即生命 (流形); 开源节流; module 梳妆流形
@@ -264,6 +269,9 @@ function mlyss(bb, chess, def) {
             if (d === t || !mine(d) || !d.mem.mlyssDown || d.alive || d.removed) continue;
             d.mem.mlyssDown = 0;
             d.removed = true;
+            // its puddle goes (render: the `stands` form ends with the fade)
+            d.form = null;
+            battle.fx('manifoldGone', { x: d.x, y: d.y, id: d.id, form: null });
           }
         };
         battle.on('deploy', ({ unit: t }) => {
@@ -319,13 +327,17 @@ function mlyss(bb, chess, def) {
           const wait = respawnOf(t);
           // `mode`: the one it fell in (its effect back to c0), `t`: s until it stands again (its Recharge look lasts that long)
           // `k` (2026-11-20): its fall, mlyss_wtrman_t_1[fakedeath] (its 'die' in the same batch stays silent: audio.js)
-          battle.fx('manifoldDown', { x: t.x, y: t.y, id: t.id, by: unit.id, mode, t: wait + MANIFOLD_REBORN, k: 'mlyss:fakedeath' });
+          // `form` (2026-12-08): its puddle, mode Recharge (render/units.js FORMS)
+          t.form = 'Recharge';
+          battle.fx('manifoldDown', { x: t.x, y: t.y, id: t.id, by: unit.id, mode, t: wait + MANIFOLD_REBORN, form: 'Recharge', k: 'mlyss:fakedeath' });
           const back = () => {
             if (t.mem.mlyssDown !== seq || battle.finished || t.alive || t.removed) return;
             t.mem.mlyssReborn = true;
+            const rise = t.form;
+            t.form = null;
             let ok;
             try { ok = battle.redeploy(t, { free: true, born: false }); } finally { t.mem.mlyssReborn = false; }
-            if (!ok) { battle.after(1, back, { owner: t }); return; } // its tile is taken: retry in 1 s
+            if (!ok) { t.form = rise; battle.after(1, back, { owner: t }); return; } // its tile is taken: retry in 1 s
             t.mem.mlyssDown = 0;
             t.skill?.setSpTotal?.(0);
             const m = t.mem.mlyss;
@@ -334,7 +346,9 @@ function mlyss(bb, chess, def) {
           battle.after(wait, () => {
             if (t.mem.mlyssDown !== seq || battle.finished || t.alive || t.removed) return;
             // mlyss_wtrman_t_1[trigger] ON_BUFF_TRIGGER: the switch cast and its effect c0 → c1 / c2 / c3, then the reborn
-            battle.fx('manifoldUp', { x: t.x, y: t.y, id: t.id, by: unit.id, mode, k: 'mlyss:reborn' });
+            // `form` (2026-12-08): the cast's clip (ReBorn = Start, A_Start, B_Start), its return (render/units.js FORMS)
+            t.form = RISE_FORMS[mode];
+            battle.fx('manifoldUp', { x: t.x, y: t.y, id: t.id, by: unit.id, mode, form: t.form, k: 'mlyss:reborn' });
             battle.after(MANIFOLD_REBORN, back, { owner: t });
           }, { owner: t });
         }, { owner: unit });

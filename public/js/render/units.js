@@ -695,6 +695,25 @@ const CAR = Object.freeze({
   skill: Object.freeze({ change: 'Skill_Begin', leave: 'Skill_End', roles: Object.freeze({ idle: 'Skill_Loop', deploy: 'Skill_Loop', die: 'Die', ...OFF_ATTACK }) }),
 });
 /**
+ * 2026-12-08 (official client: the token prefab, docs/rules/render.md 「Spine 클립 커버리지」): 缪尔赛思's 流形
+ * (token_10030_mlyss_wtrman, op-mlyss.js) fallen and waiting on its tile — mode 0 Recharge, its puddle (hooker Idle →
+ * Idle_2), the model staying there off the fight (`stands`). It goes in through the skin's `_mixSettings` from the clip it
+ * fell on (`mix`: Idle_1 / Attack → Die, the A_* set → A_Die, the B_* set → B_Die; none from a stun or B_Attack_2 — a
+ * cut), and rises on its switch cast's clip (`_animKey` ReBorn = Start, A_Start, B_Start, `_preDelay` 1 s), which is its
+ * return (`quiet`), resting meanwhile in the mode it comes back in.
+ */
+const WTRMAN_RISE = (/** @type {string} */ change, /** @type {string} */ idle) => Object.freeze({ change, stands: true, quiet: true, roles: Object.freeze({ idle, deploy: idle, ...OFF_ATTACK }) });
+const WTRMAN = Object.freeze({
+  Recharge: Object.freeze({
+    change: null, stands: true,
+    mix: Object.freeze({ Idle_1: 'Die', Attack: 'Die', A_Idle: 'A_Die', A_Combat: 'A_Die', A_Attack: 'A_Die', B_Idle: 'B_Die', B_Combat: 'B_Die', B_Attack: 'B_Die' }),
+    roles: Object.freeze({ idle: 'Idle_2', deploy: 'Idle_2', stun: loop('Idle_2'), ...OFF_ATTACK }),
+  }),
+  switch: WTRMAN_RISE('Start', 'Idle_1'),
+  switch_melee: WTRMAN_RISE('A_Start', 'A_Idle'),
+  switch_range: WTRMAN_RISE('B_Start', 'B_Idle'),
+});
+/**
  * 全自动造型仪 (token_10018_robrta_mach, op-robrta.js): mode Default Idle → Default, mode Running its Idle while its DEF
  * buff stands on someone (robrta_mach_t[mode]). Graphic: Die → End, Born → Start.
  */
@@ -735,6 +754,7 @@ export const FORMS = Object.freeze({
     }),
   }),
   token_10037_mitm_trshrb: CAR,
+  token_10030_mlyss_wtrman: WTRMAN,
   token_10018_robrta_mach: MACH,
   // 假想敌：淤困 attached to its blocker (server kitParasite → form 'parasitic', null when the block ends): the client prefab's
   // mode Parasitic — its Anim ability plays Parasitic once, `_replaceAnimPairs` Idle → Idle_2 while attached
@@ -1082,7 +1102,8 @@ function bar(P, parent, color, alpha = 1) {
  *   a status's source (onStatus; fxstatus.js statusSource) and its layer count
  * @typedef {{ change?: string | readonly string[] | null, end?: string | null, next?: string | null,
  *   leave?: string | readonly string[] | null, hold?: boolean, stands?: boolean, quiet?: boolean, endsWithSkill?: boolean,
- *   endsOnDeath?: boolean, roles: SpineRoles, bySkill?: undefined }} FormMode a FORMS mode of a model
+ *   endsOnDeath?: boolean, mix?: Readonly<Record<string, string>>, roles: SpineRoles, bySkill?: undefined }} FormMode a FORMS mode of a model
+ *   (`mix`: a `stands` form's change clip by the clip the unit fell on — the skin's `_mixSettings` into its idle)
  * @typedef {FormMode | { bySkill: readonly FormMode[], roles?: undefined }} FormSpec a FORMS mode, or one per picked skill
  * @typedef {{ change?: string | null, roles: SpineRoles }} TokenMode a manifest token mode (anims `tmodes[name]`)
  * @typedef {{ lift: number, high?: number, highSkill?: number }} LiftHeight
@@ -1503,7 +1524,7 @@ export class UnitView {
     if (!this.alive && f?.stands) { this.dying = 0; this.remove = false; this.alpha = 1; }
     else if (!this.alive && prev?.stands) { this.dying = DIE_FADE_TAIL; this.dieDur = DIE_FADE_TAIL; }
     if (!this.actor) return;
-    if (!this.alive && f?.stands) { this.actor.stand(f.roles, fx ? f.change || null : null); return; }
+    if (!this.alive && f?.stands) { this.actor.stand(f.roles, !fx ? null : f.mix ? f.mix[this._dieFrom ?? ''] ?? null : f.change || null); return; }
     if (SKIN_FORMS[id]) this.actor.setSkin(SKIN_FORMS[id][/** @type {string} */ (k)] ?? null);   // (null: no skin of that name)
     const dur = /** @type {number} */ (fx && Number(fx.dur));   // (no fx: null, never > 0)
     let next = f && f.next ? FORMS[this.info.spine || this.info.defId]?.[f.next]?.roles || null : null;
@@ -2297,6 +2318,9 @@ export class UnitView {
     if (this._dieForm?.endsOnDeath) { this.form = null; this.info.form = null; }
     // a skill's mode it dies in (SpineActor.skillDying: its own Die pair) — kept for the model built for the knock-out
     this._dieSkill = this.actor ? this.actor.skillDying() : !!(this.flags & UF.SKILL);
+    // the clip it fell on: a `stands` form's `mix` goes on from it (the 流形's puddle)
+    /** @type {string | null} */
+    this._dieFrom = this.actor ? this.actor.current || null : null;
     let d = this.actor ? this.actor.die(this._dieSkill) : 0;
     if (this.actor && !d) d = this._fallDur();
     const rate = this.ctx.animRate?.() || 1;
@@ -2318,6 +2342,8 @@ export class UnitView {
     if (this._formSpec()?.stands) { this.form = null; this.info.form = null; this.actor?.setForm(null); }
     // a model built while it lay in a form's death pose (_dieForm) stands up on the unit's own clips
     if (this._dieForm && this.actor && !this._formSpec()) this.actor.setForm(null);
+    // a summon back in its prefab mode (setTokenMode: a 流形's copy), at once — its rise clip was the change
+    if (this._tmode) this._tmodeSwitch(this._tmodeKind(), false);
     this._dieForm = null;
     this._dieSkill = false;
     this.dying = 0; this.remove = false; this.alpha = 1;

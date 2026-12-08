@@ -18,10 +18,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const ID = 'token_10030_mlyss_wtrman';
 const entry = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8')).tokens[ID].spine;
 
-let fake, UnitView;
+let fake, UnitView, FORMS;
 before(async () => {
   fake = installFakePixi();
-  ({ UnitView } = await import('../../public/js/render/units.js'));
+  ({ UnitView, FORMS } = await import('../../public/js/render/units.js'));
 });
 after(() => fake.restore());
 
@@ -111,4 +111,73 @@ test('a model without token modes ignores them', async () => {
   const v = await view();
   assert.equal(v.setTokenMode('Nope'), false);
   assert.equal(v.form, null);
+});
+
+// 2026-12-08: fallen, it waits on its tile in mode 0 Recharge (its puddle, hooker Idle → Idle_2) — the skin's `_mixSettings`
+// into Idle_2 from the clip it fell on — and rises on its switch cast's clip (ReBorn = Start, A_Start, B_Start), back in its
+// copied mode with no deploy clip (render/units.js FORMS token_10030_mlyss_wtrman, sim op-mlyss.js 'manifoldDown' /
+// 'manifoldUp' `form`). It used to fade on its fall and drop in again like a deployment.
+test('its fallen forms\' clips are in the skeleton', () => {
+  for (const [form, spec] of Object.entries(FORMS[ID])) {
+    for (const c of [spec.change, spec.roles.idle, ...Object.values(spec.mix || {}), ...Object.keys(spec.mix || {})].filter(Boolean)) assert.ok(c in entry.animations, `${form}: ${c}`);
+  }
+});
+
+test('fallen: the mix of its mode into the puddle Idle_2, kept on its tile; the switch clip; back in its copy, no deploy clip', async () => {
+  const v = await view();
+  frames(v, 3);
+  v.setTokenMode('Melee', { by: owner(2, false) });
+  frames(v, 60);
+  assert.equal(v.actor.current, 'A_Idle');
+  v.die();
+  v.setForm('Recharge', { id: 7, form: 'Recharge' });
+  assert.equal(v.actor.current, 'A_Die', 'A_Idle → Idle_2 = A_Die');
+  assert.equal(v.dying, 0, 'no fade');
+  frames(v, 90);
+  assert.equal(v.actor.current, 'Idle_2');
+  assert.equal(v.remove, false, 'it stays');
+  assert.ok(v.alpha > 0.9, 'in full');
+  v.setForm('switch_melee', { id: 7, form: 'switch_melee' });
+  assert.equal(v.actor.current, 'A_Start', 'mlyss_wtrman_switch_melee');
+  frames(v, 30);
+  v.onDeploy();
+  assert.equal(v.alive, true);
+  assert.equal(v._fxQuietDeploy, true, 'no deploy effect');
+  assert.notEqual(v.actor.mode, 'deploy', 'no deploy clip over its rise');
+  assert.equal(v.form, 'Melee', 'its copy');
+  frames(v, 60);
+  assert.equal(v.actor.current, 'A_Idle');
+});
+
+test('fallen uncopied: Die into Idle_2, rises on Start (ReBorn); a stun or B_Attack_2 has no mix (a cut)', async () => {
+  const v = await view();
+  v.onDeploy();
+  frames(v, 90);
+  v.die();
+  v.setForm('Recharge', { id: 7, form: 'Recharge' });
+  assert.equal(v.actor.current, 'Die', 'Idle_1 → Idle_2 = Die');
+  v.setForm('switch', { id: 7, form: 'switch' });
+  assert.equal(v.actor.current, 'Start');
+  frames(v, 70);
+  v.onDeploy();
+  assert.equal(v.form, null);
+  assert.equal(v.actor.current, 'Idle_1');
+  const w = await view();
+  w.setTokenMode('Range', { quiet: true, by: owner(1, true) });
+  frames(w, 3);
+  w.actor.current = 'B_Attack_2';   // (mid-swing of her S2's ranged mode)
+  w.die();
+  w.setForm('Recharge', { id: 7, form: 'Recharge' });
+  assert.equal(w.actor.current, 'Idle_2', 'no mix from B_Attack_2');
+});
+
+test('fallen for good (another 流形 of hers stands): the puddle fades', async () => {
+  const v = await view();
+  v.onDeploy();
+  frames(v, 90);
+  v.die();
+  v.setForm('Recharge', { id: 7, form: 'Recharge' });
+  frames(v, 30);
+  v.setForm(null, { id: 7, form: null });
+  assert.ok(v.dying > 0, 'the fade');
 });

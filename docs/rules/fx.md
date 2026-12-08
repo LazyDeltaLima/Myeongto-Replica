@@ -4494,7 +4494,7 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
 - 구현: 키트 사건 `manifoldDown`(`id` 유동체, `by` 그녀, `mode` 쓰러진 모드, `t` 다시 설 때까지)·`manifoldUp`(`mode`, 배치면 `born` 1)을 `kitofficial.js`가
   그린다 — 쓰러짐·다시 섬은 유닛이 쓰러져 있으므로 그 칸(`point`)에, 배치는 유닛 위에. 분열은 `split` 계획에 웅덩이·`_c0_to_c3`(`after` 0.2)·끝 `_c3_to_c0`을 더함.
   전에는 시뮬이 쓰러진 유동체를 지웠다가 새로 소환해 이 일곱 프리팹이 안 났다(`fx-unplayed-local-list.js` 넷, `fx-bindings.test.js` UNPLAYED 일곱 줄을 지움).
-  Spine 몸(웅덩이 `Idle_2`, `A_Start`·`B_Start`)은 아직 아니다 — rules/render.md 뮤엘시스 유동체 줄.
+  Spine 몸(웅덩이 `Idle_2`, 다시 서는 `Start`·`A_Start`·`B_Start`)은 같은 사건의 `form`으로 그린다(2026-12-08) — rules/render.md 뮤엘시스 유동체 줄.
 - 확인: `test/render/kit-event-fx.test.js`(계획), `test/content/tokens_summons.test.js` 「a fallen 流形 …」(사건의 `by`·`mode`·`t`). 공식 화면과는 대조하지 않음 [화면 미확인].
 
 ## 소환물의 공격 이펙트 (2026-11-07, 공식 클라에서 확인)

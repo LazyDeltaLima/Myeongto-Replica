@@ -270,8 +270,28 @@ test('#5 流形: a fallen 流形 waits on its tile and stands again after 25 + 1
   const u = h.unit('chess_char_6_11_a');
   const fx = (k) => h.eventsOf('fx').filter((e) => e[1] === k && e[4]?.id === first.id).map((e) => e[4]);
   const mode = copy.ranged ? 'Range' : 'Melee';
-  assert.deepEqual(fx('manifoldDown').map((o) => [o.by, o.mode, o.t]), [[u.id, mode, respawn + 1]]);
+  assert.deepEqual(fx('manifoldDown').map((o) => [o.by, o.mode, o.t, o.form]), [[u.id, mode, respawn + 1, 'Recharge']]);
   assert.deepEqual(fx('manifoldUp').map((o) => [o.by, o.mode, !!o.born]), [[u.id, 'Default', true], [u.id, mode, false]], 'born once, then back');
+  // its model's forms (render/units.js FORMS token_10030_mlyss_wtrman): the puddle, then the switch cast of its copy
+  assert.deepEqual(fx('manifoldUp').map((o) => o.form), [undefined, copy.ranged ? 'switch_range' : 'switch_melee']);
+  assert.equal(again.form, null, 'standing: no form');
+  noErrors(h);
+});
+
+test('#5 流形: another 流形 of hers standing ends a fallen one\'s wait for good — its puddle goes (fx manifoldGone, form null)', REAL, () => {
+  const h = makeBattle({
+    defs: { enemies: { enemy_dummy: dummy() } }, timeLimit: 60, autoFinish: false,
+    units: [{ chessId: 'chess_char_6_11_a', row: 12, col: 2, uid: 1 }, { kind: 'token', tokenId: MF, row: 9, col: 6, uid: 3, ownerUid: 1 }],
+  });
+  h.step();
+  const first = standing(h)[0], u = h.unit('chess_char_6_11_a');
+  h.b.retreat(first, { reason: 'retreat' });
+  assert.equal(first.form, 'Recharge', 'its puddle (render/units.js FORMS)');
+  assert.ok(h.b.spawnToken(u, MF, 9, 4), 'another one');
+  assert.equal(first.removed, true);
+  assert.equal(first.form, null);
+  const gone = h.eventsOf('fx').filter((e) => e[1] === 'manifoldGone').map((e) => e[4]);
+  assert.deepEqual(gone.map((o) => [o.id, o.form]), [[first.id, null]]);
   noErrors(h);
 });
 
