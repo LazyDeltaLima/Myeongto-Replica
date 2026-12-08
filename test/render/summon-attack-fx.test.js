@@ -15,6 +15,10 @@ import { wantedStatusFx } from '../../public/js/render/fxstatus.js';
 import { fxEvent } from '../helpers/fxEvent.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+// 流形 Melee / Melee_S3: both abilities sit on GameObjects named `Body/wtrman_melee_Attack`; the UnitMode's `_combat` / `_attack`
+// pointers tell them apart (char_modes.py modes_of `ptr_go`)
+const MELEE_SPLIT = { attack: { cast: ['token_10030_mlyss_wtrman_c2_attack_start_01'], hit: ['token_10030_mlyss_wtrman_c2c3_attack_hit_01'] },
+  combat: { cast: ['token_10030_mlyss_wtrman_c2_combat_start_01'], hit: ['token_10030_mlyss_wtrman_c1c2c3_combat_hit_01'] } };
 const MLY = 'token_10030_mlyss_wtrman', TW = 'token_10026_bgsnow_subbow', CANNON = 'token_10009_weedy_cannon', WOLF = 'token_10028_vigil_wolf', SHADOW = 'token_10022_kazema_shadow';
 const SLOTS = (up, side, down) => [up, side, down, side];
 // the rows as char_modes.py writes them (trimmed to the fields the layer reads)
@@ -41,8 +45,8 @@ const ROWS = {
     hit: [[], ['token_10030_mlyss_wtrman_c1c2c3_combat_hit_01'], ['token_10030_mlyss_wtrman_c2c3_attack_hit_01', 'token_10030_mlyss_wtrman_c1c2c3_combat_hit_01'],
       ['token_10030_mlyss_wtrman_c2c3_attack_hit_01', 'token_10030_mlyss_wtrman_c1c2c3_combat_hit_01'], ['token_10030_mlyss_wtrman_c2c3_attack_hit_01'],
       ['token_10030_mlyss_wtrman_c2c3_attack_hit_01', 'token_10030_mlyss_wtrman_c1c2c3_combat_hit_01']],
-    combatSplit: [null, null, null, { attack: { cast: ['token_10030_mlyss_wtrman_c3_attack_start_01'], hit: ['token_10030_mlyss_wtrman_c2c3_attack_hit_01'] },
-      combat: { cast: ['token_10030_mlyss_wtrman_c3_combat_start_01'], hit: ['token_10030_mlyss_wtrman_c1c2c3_combat_hit_01'] } }, null, null],
+    combatSplit: [null, null, MELEE_SPLIT, { attack: { cast: ['token_10030_mlyss_wtrman_c3_attack_start_01'], hit: ['token_10030_mlyss_wtrman_c2c3_attack_hit_01'] },
+      combat: { cast: ['token_10030_mlyss_wtrman_c3_combat_start_01'], hit: ['token_10030_mlyss_wtrman_c1c2c3_combat_hit_01'] } }, null, MELEE_SPLIT],
     trail: [[], [], [], [], [], []] },
   [SHADOW]: { owner: 'char_4016_kazema', modes: ['Default'], cast: [['kazema_attack_01_start_b']], hit: [['kazema_attack_01_hit_b']], trail: [[]] },
 };
@@ -156,7 +160,13 @@ test('缪尔赛思\'s 流形: Default before its copy; the copy\'s Melee / Range
   take();
   layer.onEvent(['swing', 1, 0.2, 'melee', null, 9, 1], views);   // at an enemy it blocks
   layer.onEvent(['atk', 1, 9, 'melee'], views);
-  assert.ok(shown().includes('attackStart:token_10030_mlyss_wtrman_c2_attack_start_01'), 'Melee: its own cast, not Range\'s');
+  assert.deepEqual(shown().filter((x) => x.startsWith('attackStart')), ['attackStart:token_10030_mlyss_wtrman_c2_combat_start_01'],
+    'Melee at an enemy it blocks: its `_combat` ability\'s cast only, not Range\'s, not both');
+  layer.update(1);
+  layer.onEvent(['swing', 1, 0.2, 'melee'], views);   // at one it does not block
+  layer.onEvent(['atk', 1, 9, 'melee'], views);
+  assert.deepEqual(shown().filter((x) => x.startsWith('attackStart')), ['attackStart:token_10030_mlyss_wtrman_c2_attack_start_01'],
+    'Melee at an enemy it does not block: its `_attack` ability\'s cast only');
 }));
 
 test('伺夜\'s wolves: no name rule plays her own attack effects on them', () => withLayer(async ({ layer, tok, foe, take }) => {
@@ -211,4 +221,6 @@ test('char_modes.py token_modes: the summons\' rows', { skip: !existsSync(FX) &&
   assert.deepEqual(m[CANNON].trail, [['token_weedy_attack_01_trail']]);
   assert.equal(m['token_10037_mitm_trshrb'].base, 1, '樱桃三号: Reborn is mode 0');
   assert.ok(!m['token_10017_skadi2_dedant']?.cast, '斯卡蒂的海嗣: no attack effects, its auras only');
+  assert.deepEqual([2, 5].map((i) => m[MLY].combatSplit?.[i]), [MELEE_SPLIT, MELEE_SPLIT],
+    '流形 Melee / Melee_S3: the UnitMode `_combat` / `_attack` pointers split the two same-named abilities (docs/rules/fx.md 「소환물의 공격 이펙트」)');
 });

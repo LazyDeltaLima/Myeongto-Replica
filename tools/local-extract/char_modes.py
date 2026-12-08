@@ -1134,6 +1134,19 @@ def modes_of(path, projectiles=None, tree=None):
     # on an enemy it blocks, Character._FetchCombatTarget) beside its Body/Attack casts and hits with that one's effects on
     # such a swing (the sim's 'swing' 7th field), the attack's (+ its projectile's hit) otherwise: `combatSplit[mode]`
     cpart = [{'attack': {'cast': [], 'hit': []}, 'combat': {'cast': [], 'hit': []}} for _ in range(n)]
+    # 2026-12-08 (official client: UnitMode._InitAbilities attaches the abilities its `_combat` / `_attack` point at): the
+    # GameObjects of those two abilities decide first — 뮤엘시스's 流形 Melee / Melee_S3 name both `Body/wtrman_melee_Attack`
+    # (Combat clip vs Attack clip), which the path rule below cannot tell apart; the path rule stays for the rest
+    go_of = lambda d: (d.get('m_GameObject') or {}).get('m_PathID')   # noqa: E731
+    ptr_go = []
+    for r in root['_modes']:
+        um = mb.get(r.get('m_PathID')) if isinstance(r, dict) else None
+        g = {}
+        for k in ('combat', 'attack'):
+            ref = (um or {}).get('_' + k)
+            ab = mb.get(ref.get('m_PathID')) if isinstance(ref, dict) and ref.get('m_PathID') and not ref.get('m_FileID') else None
+            g[k] = go_of(ab) if ab else None
+        ptr_go.append({g['combat']: 'combat', g['attack']: 'attack'} if g['combat'] and g['attack'] and g['combat'] != g['attack'] else {})
     doll_born, doll_back = [], []
     # 2026-10-16 (이펙트 연결 전수 묶음 3): a 驭械术师's drones — per mode, its `Funnel*` abilities (their projectile and mount
     # point) and their FunnelEffectEmitter (same GameObject), and the drone's idle look of a mode without an emitter: the buffs
@@ -1213,7 +1226,7 @@ def modes_of(path, projectiles=None, tree=None):
             if projectiles and isinstance(d.get('_projectileKey'), str) and d['_projectileKey']:
                 add(part['hit'], projectiles.effects(d['_projectileKey'])['hit'])
         csub = gp[len(mode_paths[i]):] + '/'
-        ck = 'combat' if csub.startswith('/Body/Combat/') else 'attack' if csub.startswith('/Body/Attack/') else None
+        ck = ptr_go[i].get(go_of(d)) or ('combat' if csub.startswith('/Body/Combat/') else 'attack' if csub.startswith('/Body/Attack/') else None)
         if ck:
             part = cpart[i][ck]
             part['seen'] = True
