@@ -111,7 +111,8 @@ test('#4 audio classes (official ON_UNIT_DEAD/BORN defaults): only operators pla
   assert.equal(deathSfxUrl(manifest, op), SFX.battle.charDie);
   assert.equal(deathSfxUrl(manifest, tok), TOKEN_DEAD, 'summon ⇒ b_char_tokendead');
   assert.equal(deathSfxUrl(manifest, own), SFX.units[MF].die, 'own ON_UNIT_DEAD first (流形)');
-  assert.equal(deathSfxUrl(manifest, bomb), TOKEN_DEAD);
+  // its prefab keys ON_UNIT_DEAD by its own id and the table has no such bank (docs/rules/audio.md 「소환물·장치의 죽음 소리」)
+  assert.equal(deathSfxUrl(manifest, bomb), null, 'own-id death signal without a bank ⇒ silent (dieOff)');
   assert.equal(deathSfxUrl(manifest, bomb, { consumed: true }), null, 'used up ⇒ silent');
   assert.equal(deathSfxUrl(manifest, mapChar), SFX.battle.charDie, 'band map characters are operators');
   assert.equal(deathSfxUrl(manifest, crate), TOKEN_DEAD, 'act crate trap_1105 ⇒ b_char_tokendead');

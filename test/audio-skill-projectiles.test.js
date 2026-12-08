@@ -331,7 +331,8 @@ describe('W mine and D12 sounds', () => {
         const ev = h.events.splice(0);
         const from = a.played.length;
         a.handleBattleEvents(ev);
-        ticks.push({ ks: ev.filter((e) => e[0] === 'fx' && e[1] === 'kitHit' && /^cqbw:/.test(e[4]?.k)).map((e) => e[4]), f: a.played.slice(from).map((p) => p.f) });
+        ticks.push({ ks: ev.filter((e) => e[0] === 'fx' && e[1] === 'kitHit' && /^cqbw:/.test(e[4]?.k)).map((e) => e[4]), f: a.played.slice(from).map((p) => p.f),
+          dies: ev.filter((e) => e[0] === 'die').map((e) => e[1]) });
       }
     };
     return { h, u, a, ticks, run };
@@ -351,6 +352,31 @@ describe('W mine and D12 sounds', () => {
       assert.ok(!w.ticks[arm].f.includes(BLAST), `nothing of the blast as it arms: ${w.ticks[arm].f}`);
       const blasts = w.ticks[hit].f.filter((f) => f === BLAST).length;
       assert.equal(blasts, w.ticks[hit].ks.filter((k) => k.k === 'cqbw:mineHit').length, `one ON per mine: ${w.ticks[hit].f}`);
+    });
+  });
+
+  // docs/rules/audio.md 「소환물·장치의 죽음 소리」: the mine's prefab keys its ON_UNIT_DEAD by its own id
+  // (`_useIdForAudioSignalMask` 3) and the table has no such bank — its suicide (DEADLIKE_WITHDRAW, a death reason) is silent
+  test('S2: the used-up mine leaves without a death sound (its own-id ON_UNIT_DEAD has no bank)', async () => {
+    const { onBattleClock } = await import('./helpers/audio-sweep.js');
+    const { deathSfxUrl } = await import('../public/js/audio.js');
+    const MINE = 'token_10008_cqbw_box', TOKEN_DEAD = 'b_char_tokendead.mp3';
+    assert.equal(manifest.audio.sfx.units[MINE]?.dieOff, 1, 'manifest: the mine dies silent (tools/assets/plan.mjs ownIdDeath)');
+    assert.equal(deathSfxUrl(manifest, { side: 'ally', kind: 'token', def: MINE, defId: MINE }, { reason: 'expired' }), null);
+    // a summon keyed by its class still dies with the token sound (伺夜's wolf pack: `_useIdForAudioSignalMask` 1)
+    assert.equal(file(deathSfxUrl(manifest, { side: 'ally', kind: 'token', def: 'token_10028_vigil_wolf', defId: 'token_10028_vigil_wolf' })), TOKEN_DEAD);
+    const w = await wField(1, [[10, 6], [10, 7]]);
+    onBattleClock((tick) => {
+      const run = (s, f) => { w.run(s, f); tick(w.ticks.length * w.h.b.dt); };
+      w.u.skill.gainSp?.(999);
+      run(8);
+      const hit = w.ticks.findIndex((x) => x.ks.some((k) => k.k === 'cqbw:mineHit'));
+      assert.ok(hit >= 0, 'a mine went off');
+      const mineId = w.ticks[hit].ks.find((k) => k.k === 'cqbw:mineHit').id;
+      const gone = w.ticks.findIndex((x) => x.dies.includes(mineId));
+      assert.ok(gone >= hit, `the mine leaves as it goes off (${hit} → ${gone})`);
+      assert.equal(w.a.units.get(mineId)?.def, MINE, 'the audio manager knows the mine');
+      assert.ok(!w.ticks.some((x) => x.f.includes(TOKEN_DEAD)), 'no token death sound');
     });
   });
 

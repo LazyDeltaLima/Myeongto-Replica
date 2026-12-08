@@ -847,7 +847,8 @@ describe('generated manifest data/assets.json', () => {
     for (const k of ['buy', 'sell', 'refresh', 'levelup', 'merge', 'ready', 'timer', 'error', 'draft']) assert.ok(sfx.ui[k], `sfx.ui.${k}`);
     const units = Object.values(sfx.units);
     assert.ok(units.length > 300);
-    for (const u of units) for (const v of Object.values(u)) assert.ok(typeof v === 'string' || (v && typeof v === 'object'));
+    // (`dieOff` 1: its own-id death signal has no bank — tools/assets/plan.mjs ownIdDeath)
+    for (const u of units) for (const [k, v] of Object.entries(u)) assert.ok(typeof v === 'string' || (v && typeof v === 'object') || (k === 'dieOff' && v === 1), `${k}: ${v}`);
     assert.ok(manifest.fonts.css && existsSync(join(PUBLIC, manifest.fonts.css)));
   });
 });

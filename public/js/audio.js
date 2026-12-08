@@ -46,7 +46,8 @@
 //   below 1 is quieter (妖怪's 0.7), none is louder than before (unitGain).
 // - Deaths/deployments follow the official per-class defaults (unitSoundClass): only operators play the
 //   operator-knocked-down sound; summons use the token sounds; a summon used up by its own effect (fx `consumed`,
-//   香槟炸弹) plays its impact sound instead of a death sound.
+//   香槟炸弹) plays its impact sound instead of a death sound. A unit whose prefab keys its death signal by its own id
+//   and has no bank of that name dies silent (sfx.units[id].dieOff: W's 此面向敌; docs/rules/audio.md 「소환물·장치의 죽음 소리」).
 // - Buffers are fetched once and cached (LRU); failed fetch/decode ⇒ silent (logged once as a warning).
 //
 // `bgmKeyFor(route, pub)` picks the track for the current screen/phase (main.js calls `audio.install()`,
@@ -755,6 +756,8 @@ function tokenDieUrl(manifest) {
  * operators play the operator-knocked-down sound (charDie). A summon that fired and was used up (香槟炸弹: its
  * explosion is the sound) is silent, and so is an operator leaving without being knocked out, when the event says so
  * (`reason` ≠ 'killed').
+ * 2026-12-08, docs/rules/audio.md 「소환물·장치의 죽음 소리」: a unit whose prefab keys its death signal by its own id and
+ * has no bank of that name (sfx.units[def].dieOff, tools/assets/plan.mjs ownIdDeath — W's 此面向敌) dies silent.
  * @param {any} manifest data/assets.json (any: data read field by field)
  * @param {{ side?: string, kind?: string, defId?: string, def?: string, boss?: boolean }|null} info
  * @param {{ consumed?: boolean, reason?: string|null }} [o]
@@ -764,7 +767,9 @@ export function deathSfxUrl(manifest, info, { consumed = false, reason = null } 
   if (!info || consumed) return null;
   const cls = unitSoundClass(info);
   if (cls === 'char' && reason && reason !== 'killed') return null;
-  const own = manifest?.audio?.sfx?.units?.[/** @type {string} */ (info.def)]?.die;
+  const mine = manifest?.audio?.sfx?.units?.[/** @type {string} */ (info.def)];
+  if (mine?.dieOff) return null;
+  const own = mine?.die;
   if (typeof own === 'string') return own;
   const b = manifest?.audio?.sfx?.battle ?? {};
   if (cls === 'enemy') return (info.boss ? b.enemyDieHeavy : null) ?? b.enemyDie ?? null;

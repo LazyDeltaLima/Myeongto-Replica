@@ -267,6 +267,25 @@ function unitSounds(audio, sfx) {
   return { roles, mix };
 }
 
+/**
+ * 2026-12-08, docs/rules/audio.md 「소환물·장치의 죽음 소리」: Character.PlayAudioSignal keys an operator's / summon's
+ * ON_UNIT_DEAD by its own id only when its prefab sets bit 2 of `_useIdForAudioSignalMask` (local-char-audio.json `idSig`),
+ * else by its class (`battle.ON_UNIT_DEAD.char` / `.token`), and the middleware plays a missing bank as nothing. So a unit
+ * keyed by its own id without a bank dies silent (`dieOff`: W's 此面向敌), and one keyed by its class drops its own bank.
+ * Call it on the pickUnitSfx result before unitSounds / unitGroups; returns the flag to store in the unit's entry.
+ * @param {Record<string, unknown>} sfx @param {string} id @param {any} ca its local-char-audio.json entry
+ * @returns {boolean} the death signal is the unit's own and has no bank
+ */
+function ownIdDeath(sfx, id, ca) {
+  if (!ca) return false;
+  if (typeof ca.idSig !== 'number') {
+    throw new Error(`${id}: its tools/assets/local-char-audio.json entry has no idSig (_useIdForAudioSignalMask) — re-extract it: `
+      + `.venv-extract/bin/python tools/local-extract/char_audio.py --id ${id} (docs/rules/audio.md 「소환물·장치의 죽음 소리」)`);
+  }
+  if (!(ca.idSig & 2)) { delete sfx.die; return false; }
+  return !sfx.die;
+}
+
 /** Expected bytes for a 07 {url, bytes} record when it matches `url`. */
 function bytesOf(rec, url) {
   return rec && typeof rec === 'object' && rec.url === url && Number.isInteger(rec.bytes) ? rec.bytes : undefined;
@@ -486,7 +505,9 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
       hit: firstBank(audio, [...defProj.flatMap((k) => [`battle.ON_PROJECTILE_HIT.${k}`, `battle.ON_PROJECTILE_REACH.${k}`]),
         `battle.ON_PROJECTILE_HIT.projectile_chr_${short}`, `battle.ON_PROJECTILE_HIT.projectile_chr_${short}_default`]) };
     const sfx = pickUnitSfx(defaultModeBanks(audio.unitBanks.get(id), info), { operator: true, defaultZero: !!info, projectile: proj });
+    const dieOff = ownIdDeath(sfx, id, charAudio[id]);
     const { roles: u, mix } = unitSounds(audio, sfx);
+    if (dieOff) u.dieOff = 1;
     const skillSfx = {};
     const skillPaths = {}; // local patch: start sound paths per index (their mixer groups, skill-mode-sfx.mjs unitGroups)
     const skillMix = {}; // local patch: their bank mix (audioOfficial.js officialGain: skill start volume)
@@ -617,7 +638,9 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     }
     tokens[id] = entry;
     const tokenSfx = pickUnitSfx(audio.unitBanks.get(id)); // local patch: kept for its mixer groups
+    const dieOff = ownIdDeath(tokenSfx, id, charAudio[id]);
     const { roles: u, mix } = unitSounds(audio, tokenSfx);
+    if (dieOff) u.dieOff = 1;
     if (mix) u.mix = mix;
     const tokenGrp = unitGroups(audio, tokenSfx); if (tokenGrp) u.grp = tokenGrp; // local patch
     // 2026-10-10, docs/rules/audio.md 「공격 소리 신호」: a summon's attack signals from its own Default mode (유동체's

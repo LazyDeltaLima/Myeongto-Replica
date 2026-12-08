@@ -745,6 +745,7 @@
     키트 fx `cqbw:bomb` — 폭탄마다), 멈출 때 그 자리 둘레에서 맞힌 적마다 HIT(`e_skill_wc4explo`, `cqbw:bombHit`의 `n` = 맞힌 적 수, 뱅크 한도 2·`popOldest`). 대상이 쓰러져 일찍 터졌는데
     둘레에 적이 없으면(`n` 0) HIT도 없다(그림 `cqbw_skill_03_hit`은 멈출 때라 그대로 남). 전에는 셋 다 무음이었다 — 폭탄은 스킬이 끝난 뒤 붙고 터져 `kd[2]`가 안 받았다.
     도달 목록에서 W 항목이 다 빠졌다: 지뢰·D12가 `e_skill_wc4explo`를 내자 적 W의 키 `ON_PROJECTILE_REACH.projectile_cqbw_s1`(클라 노드 없음, 같은 파일)도 파일로 「닿음」이 되어 그 `none` 줄도 지웠다.
+    터진 지뢰가 물러날 때는 소리가 없다(2026-12-08) → 아래 「소환물·장치의 죽음 소리」.
     재발 방지: `test/audio-skill-projectiles.test.js` 「W mine and D12 sounds」, `test/audio-pick-reach.test.js`. [화면 미확인]
   - **토가와 사키코 음표의 탄생**(2026-11-28, 공식 클라 캐릭터 프리팹 — 작업표 `link_sheet.py`): 공격 묶음(`Body/Attack`)은 두 자식 RangedMulti(공격, 투사체
     `projectile_chr_oblvns` 등)와 RangedAlways(대상 없이도 치는 재능1 지속 공격)이고, RangedAlways에는 능력 뱅크가 없다(`attack.<n>.1`만 있음) — 그 소리는 모드마다 제
@@ -1316,6 +1317,26 @@
 - 확인: 단위 `test/local-patch-audio.test.js` 「deploy sounds on every placement」, 소스 `test/render/local-deploy-drop.test.js`. 실제 솔로 판(Chrome:
   1라운드 정비에서 구매 → 보드 → 벤치, 자동 배치, 전투 시작) — 세 경로 모두 b_char_set,
   전용 소리(b_char_tpartclce·snwlprdg·p_skill_frbytrtn_bn) 확인, 전투 뒤 정비 시작에 전체가 울리지 않음.
+
+### 소환물·장치의 죽음 소리 (2026-12-08, 공식 클라·프리팹·표)
+- 공식 클라에서 확인: 유닛이 끝나면(`BattleController.OnUnitFinished`) 끝난 이유가 사망류(`HP_ZERO`·`FALLDOWN`·`DEADLIKE_WITHDRAW`·`HP_ZERO_WITH_NO_SOURCE` —
+  `Entity.IfReasonIsDeath`)일 때 `ON_UNIT_DEAD`, 손으로 철수(`WITHDRAW`)일 때 철수 신호를 내고, 그 밖(`SILENT_WITHDRAW` 등)은 아무것도 내지 않는다. 신호의 키는
+  `Character.PlayAudioSignal`이 정한다: 소환물(`isToken`)은 `token`, 오퍼레이터는 `char`(형식 갈래 포함)인데, 프리팹 루트의 `_useIdForAudioSignalMask`
+  비트 1이면 `ON_UNIT_BORN`을, 비트 2면 `ON_UNIT_DEAD`를 그 유닛의 id로(스킬이 `overrideAudioSignalId`면 스킬 id로) 낸다. 미들웨어는 없는 이름의 뱅크를 다른 것으로
+  대신하지 않으므로 그 id의 뱅크가 표에 없으면 무음이다(모드 훅 `HookPlayAudioSignal`은 이 모드에서 거짓, 애니메이터 훅은 `CharacterAudioHooker`·`SpineSkinAudioHooker`가
+  있는 프리팹만). EN 소환물 프리팹은 거의 모두 마스크 3(467개 중 442개), 오퍼레이터는 대개 0이나 1.
+- W의 적 방향(此面向敌, `token_10008_cqbw_box`, 마스크 3): 터진 뒤 `sktok_cqbw_token`의 `BuffAfterAffecting`이 자기에게(출처도 자기) `suicide` 템플릿
+  (`Withdraw` `_withdrawSource`·`_switchToDeadState`)을 걸고 `Character.Withdraw`가 `DEADLIKE_WITHDRAW`로 끝낸다 — 사망류라 `ON_UNIT_DEAD`가 나가지만 키가
+  `ON_UNIT_DEAD.token_10008_cqbw_box`이고 그런 뱅크가 없어 **무음**이다. 수명이 다하거나 W와 함께 사라질 때도 같은 키라 무음. 전에는 소환물 쓰러짐(`b_char_tokendead`)을 냈다.
+- 구현(원인 제거): 추출기 `tools/local-extract/char_audio.py`가 오퍼레이터·소환물 항목에 마스크를 `idSig`로 적고(`tools/assets/local-char-audio.json`),
+  매니페스트 생성 `tools/assets/plan.mjs` `ownIdDeath`가 비트 2면 자기 `ON_UNIT_DEAD` 뱅크를, 없으면 `dieOff`를, 비트 2가 아니면 자기 뱅크를 버리고 부류 기본을 쓰게
+  한다(`idSig`가 없는 항목이면 생성이 멈춤). `public/js/audio.js deathSfxUrl`은 `dieOff`면 무음. 이 갈래로 무음이 된 소환물 9종: 적 방향, 샴페인 폭탄
+  (`token_10031_swire2_gdtrap` — 키트의 `consumed`로 이미 무음), 메딕프로브(`token_10000_silent_healrb`), 밤의 등불(`token_10029_slent2_protrb`), 저주인형
+  (`token_10006_vodfox_doll`), 사막의 오벨리스크(`token_10011_beewax_oblisk`), 본능의 부름(`token_10054_phatm2_encdool`), 칼튼(`token_10073_morphs_ghost`),
+  战术锚点(`token_10068_kalts2_mtship`). 자기 뱅크를 버린 유닛은 지금 데이터에 없다.
+- 배치음(비트 1)은 아직 이 마스크를 따르지 않는다 → 묶음 audio-C 「배치음도 `_useIdForAudioSignalMask`를 따를 것」.
+- 재발 방지: 원인 제거 — `tools/assets/plan.mjs ownIdDeath`가 `local-char-audio.json` `idSig`를 읽음; 실제 사건 길 `test/audio-skill-projectiles.test.js`
+  「W mine and D12 sounds」(지뢰가 터지고 물러날 때 소환물 쓰러짐이 없음). [화면 미확인]
 
 ### 望 棋子 효과음 (관리자 제보 2026-10-07: 터지는 소리, 재능 바둑돌 배치음)
 - 터진 돌은 사망음이 없다(fx `consumed`) [추정·엔진: `ON_UNIT_DEAD`는 사망류 이유(`HP_ZERO`·`FALLDOWN`·`DEADLIKE_WITHDRAW`·`HP_ZERO_WITH_NO_SOURCE`)일 때만 나고(`Entity.IfReasonIsDeath`) 돌은 `Withdraw {_switchToDeadState: false}`로 물러나므로 사망류가 아니라고 봄 — `Character.Withdraw`에서 그 이유까지의 길은 끝까지 안 읽음].

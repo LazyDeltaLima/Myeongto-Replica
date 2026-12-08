@@ -25,6 +25,10 @@ when, so tools/assets/plan.mjs reads them from tools/assets/local-char-audio.jso
       "skillProj": [[key, …], …],                    per skill (skill order of data/chess.json / backups.json): the projectiles
                                                      of its prefab in battle/prefabs/[uc]skills.ab (+ sub-projectiles)
       "talentProj": [key, …],                        the projectiles of the unit's Talents / other abilities outside its modes
+      "idSig": 0..3,                                 (2026-12-08; operators and summons) the root's `_useIdForAudioSignalMask`:
+                                                     Character.PlayAudioSignal keys ON_UNIT_BORN (bit 1) / ON_UNIT_DEAD (bit 2)
+                                                     by the unit's own id, else by its class (`char` / `token`); an own-id
+                                                     signal without a bank is silent (docs/rules/audio.md 「소환물·장치의 죽음 소리」)
       "skills": { name: [key, …] },                  an enemy's skills (its Skills/<name> GameObjects): their projectiles
       "skillSig": { name: 0 | 1 },                   an enemy skill's EnemySkill `_addEnemyIdToSignalId`: EnemySkill.AssignData
                                                      signals it as `'{enemy id}.{name}'` when 1, as its bare `name` when 0
@@ -290,6 +294,8 @@ def unit_audio(tree, prefab_root='', klass=None):
            'ab': [{} for _ in range(n)], 'proj': [[] for _ in range(n)], 'talentProj': []}
     if klass is not None:
         out['hitRead'] = 1
+    if '_useIdForAudioSignalMask' in root:   # a Character's (operator / summon) — the enemies' entries drop it below
+        out['idSig'] = int(root['_useIdForAudioSignalMask'] or 0)
     body = [{} for _ in range(n)]   # per mode: Body/<name> → its signal facts
     for gp, d, _ in tree:
         if prefab_root and not (gp == prefab_root or gp.startswith(prefab_root + '/')):
@@ -520,6 +526,8 @@ def main():
             e.pop('skills', None)
             e.pop('skillSig', None)
             e.pop('skillKids', None)
+        else:
+            e.pop('idSig', None)
     doc = {'$comment': 'Sound signal facts of the operators and summons (mode signal flags, attack ability groups, the '
                        'projectiles of each mode / skill / talent). Written by tools/local-extract/char_audio.py from the '
                        'local client; read by tools/assets/plan.mjs (skill-mode-sfx.mjs). docs/rules/audio.md 「공격 소리 신호」.'}
