@@ -508,9 +508,12 @@ describe('丰川祥子 note births', () => {
 
 // 2026-11-28 (docs/rules/audio.md 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S3): the area (projectile_chr_thorn2_s3_polygon) reaching
 // sounds its PolygonSelectorHitBehaviour `_audioSignal` thorn2_polygon_appear when it has two tiles or more — the kit's 'seaArea',
-// its `delay` (the area's reach) after the strike; her tile alone sounds none.
+// its `delay` (the area's reach) after the strike; her tile alone sounds none. 2026-12-08: each unit thrown at an operator
+// (projectile_chr_thorn2_s3) sounds its STOP as it stops, its `_lifeTime` 0.5 s after the throw (Projectile.OnTick → StopMe →
+// OnProjectileStop), not at the strike — the 'zone' fx's `k` [key, 0.5].
 describe('引星棘刺 S3 area sound', () => {
   const AREA = 'p_atk_trshldacyl_s.mp3';
+  const THROW = 'p_atk_trshldacyd_h.mp3';
 
   test('the key', { skip }, () => {
     const audio = indexAudio(JSON.parse(readFileSync(OFFICIAL, 'utf8')));
@@ -534,16 +537,17 @@ describe('引星棘刺 S3 area sound', () => {
     a.setFieldUnits([...h.b.allyUnits, ...h.b.enemies].filter((x) => x.alive).map((x) => (x.side === 'enemy'
       ? { id: x.id, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' }
       : { id: x.id, kind: 'op', side: 'ally', spine: x.def.charId, ...(x === u ? { skillIndex: 2 } : null) })));
-    const areas = [];
+    const areas = [], thrown = [];
     for (let i = 0, n = Math.round(3 / h.b.dt); i < n; i++) {
       if (!u.skill.activations) u.skill.gainSp?.(999);
       h.step();
       const ev = h.events.splice(0);
       areas.push(...ev.filter((e) => e[0] === 'fx' && e[1] === 'seaArea').map((e) => e[4]));
+      thrown.push(...ev.filter((e) => e[0] === 'fx' && e[1] === 'zone' && e[4]?.thrown).map((e) => e[4]));
       a.handleBattleEvents(ev);
     }
     assert.ok(u.skill.activations > 0, 'S3 cast');
-    return { areas, sounds: a.played.filter((p) => p.f === AREA) };
+    return { areas, thrown, sounds: a.played.filter((p) => p.f === AREA), throws: a.played.filter((p) => p.f === THROW) };
   }
 
   test('two tiles: once, as the area reaches', async () => {
@@ -551,6 +555,13 @@ describe('引星棘刺 S3 area sound', () => {
     assert.equal(areas.length, 1, 'one area');
     assert.deepEqual(sounds, [{ f: AREA, bank: 'kit:thorn2:s3area', delay: areas[0].delay }], 'one thorn2_polygon_appear at the reach');
     assert.equal(areas[0].delay, 0.5, 'AttachToTarget _delayToStart');
+  });
+
+  test('each thrown unit: its STOP once, as it stops 0.5 s after the throw', async () => {
+    const { thrown, throws } = await cast([{ uid: 2, chessId: 'chess_char_1_18_b', row: 9, col: 5 }]);
+    assert.equal(thrown.length, 2, 'one unit thrown at each operator (her and the one beside her)');
+    assert.deepEqual(throws, thrown.map(() => ({ f: THROW, bank: 'kit:thorn2:s3', delay: 0.5 })),
+      'projectile_chr_thorn2_s3 STOP at its _lifeTime (docs/rules/audio.md 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S3), not at the strike');
   });
 
   test('her tile alone: none', async () => {

@@ -343,9 +343,17 @@ export default {
             const sea = { type: 'sea', anchors: ops, area, t: -SEA_DELAY, acc: Math.max(0.1, num(bb.interval, 1)) - AURA_IV - SEA_DELAY, dur, atk: unitAtk(unit) };
             (unit.mem.zones ??= []).push(sea);
             for (const a of ops) {
-              // `thrown`: the unit thrown at that operator (skill prefab Token → projectile_chr_thorn2_s3, whose STOP sounds);
-              // `duration` the area's time (the stand-in ring), `life` its own (SEA_TOKEN_LIFE)
-              battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: SEA_DELAY + dur, life: SEA_TOKEN_LIFE, thrown: 1, k: 'thorn2:s3' });
+              // `thrown`: the unit thrown at that operator (skill prefab Token → projectile_chr_thorn2_s3); `duration` the area's
+              // time (the stand-in ring), `life` its own (SEA_TOKEN_LIFE). Its STOP sounds as it stops, SEA_TOKEN_LIFE after the
+              // throw (2026-12-08; before, at the strike): `Projectile.OnTick` stops it (`StopMe` → `OnProjectileStop`, which plays
+              // ON_PROJECTILE_STOP) once its time reaches its `_lifeTime`, before its movement's tick — its AdvancedMovement
+              // TWO_POINTS lerps it over that time, so the stop itself makes it reach (`_forceReachedWhenTimeup`); hits do not
+              // stop it (no `_stopAfterFirstHit` / `_stopAfterMaxHit`), nor her leaving (no `_stopWhenSourceInvalid`) — official
+              // client. [추정·미조사: a unit thrown at a tile close enough to land within 0.1 a tick before its time (her own) reaches
+              // in its movement's tick, and then stops at once, or lives the blackboard's `projectile_delay_time` more
+              // (AdvancedMovement.DoCheckReached → EnsureLifeTime) when the Token ability's blackboard reaches it — GetLerpRatio
+              // and that blackboard not read]
+              battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: SEA_DELAY + dur, life: SEA_TOKEN_LIFE, thrown: 1, k: [['thorn2:s3', SEA_TOKEN_LIFE]] });
             }
             // the area's line (projectile_chr_thorn2_s3_polygon's Thorn2S3Renderer `_mainEffect` thorn2_skill_03_line, laid as
             // it reaches): through `pts` (the hull; closed from three, `m_isLoop`), for the area's time; one tile draws none

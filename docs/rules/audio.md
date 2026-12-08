@@ -819,7 +819,12 @@
     `…_attach` HIT `p_imp_whtolfdrkslfnl_s`(fx `drone`에 `lock` 1; 전에는 순항 투사체 HIT `p_imp_whtolfdrksltr_s`가 났다 — 그것은 이제 돌아다니는 늑대의
     1초 펄스만).
   - 쏜즈 더 로드스타 S3: 스킬 프리팹 `Token` 능력이 오퍼레이터마다 던지는 `projectile_chr_thorn2_s3`(수명 0.5초)의 STOP `p_atk_trshldacyd_h` →
-    S3 시전의 fx `zone`에 `thrown` 1. 영역(다각형 `projectile_chr_thorn2_s3_polygon`)이 닿을 때 칸이 둘 이상이면 그 `PolygonSelectorHitBehaviour`가
+    S3 시전의 fx `zone`(`thrown` 1)의 `k` `[['thorn2:s3', 0.5]]` — 던진 뒤 0.5초, 멈출 때(2026-12-08, 전에는 타격 순간). 공식 클라에서 확인: STOP은
+    `Projectile.StopMe` → `OnProjectileStop`이 내고, 이 투사체는 `Projectile.OnTick`이 시간이 `_lifeTime`에 닿을 때 이동 틱보다 먼저 멈춘다 — 이동
+    `AdvancedMovement` TWO_POINTS가 그 시간에 걸쳐 옮기므로 멈춤이 도착을 시킨다(`_forceReachedWhenTimeup`). 맞혀도(`_stopAfterFirstHit`·`_stopAfterMaxHit`
+    없음), 그녀가 떠나도(`_stopWhenSourceInvalid` 없음) 안 멈춘다. [추정·미조사: 한 틱 앞서 0.1 안에 닿을 만큼 가까운 칸(그녀 자신)에 던진 것은 이동 틱에 도착해
+    그때 바로 멈추거나, `Token` 능력의 블랙보드가 실려 오면 `projectile_delay_time`만큼 더 산다(`AdvancedMovement.DoCheckReached` → `EnsureLifeTime`) —
+    `GetLerpRatio`와 그 블랙보드를 안 읽음] 재발 방지: `test/audio-skill-projectiles.test.js` 「each thrown unit: its STOP once …」. 영역(다각형 `projectile_chr_thorn2_s3_polygon`)이 닿을 때 칸이 둘 이상이면 그 `PolygonSelectorHitBehaviour`가
     `_audioSignal` `thorn2_polygon_appear`(`p_atk_trshldacyl_s`, 상한 2·popOldest)를 낸다(`OnProjectileReached`, 공식 클라에서 확인) → 키트 fx `seaArea`(칸이
     둘 이상일 때만 옴)의 `delay`(0.5초, 영역이 닿는 때) 뒤에 키 `thorn2:s3area`; 그녀 칸 하나뿐이면 무음(2026-11-28, 전에는 늘 무음).
     재발 방지: `test/audio-skill-projectiles.test.js` 「引星棘刺 S3 area sound」.
