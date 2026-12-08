@@ -19,7 +19,7 @@ import { TEMP_SIZE } from './common.js';
 
 /** The charIds a player may set a potential / 练度 for, per game-data object (shared/protocol.js cultivationCharIds). */
 const OPS_IDS = new WeakMap();
-/** @param {{ chess?: Record<string, any>, backups?: any } | null | undefined} raw */
+/** @param {{ chess?: Parameters<typeof cultivationCharIds>[0], backups?: Parameters<typeof cultivationCharIds>[1] } | null | undefined} raw */
 function opsCharIds(raw) {
   if (!raw || typeof raw !== 'object') return new Set();
   let ids = OPS_IDS.get(raw);
@@ -126,8 +126,8 @@ export class PlayerBasics {
    * set, undefined = unchanged) — after re-checking them against this match's data. Accepts the checked form
    * `{ id: { skill, module|null } }` or raw `room.loadout` entries, and the checked or raw `ops`. Returns false (nothing
    * changes) when either does not fit the data; bots keep the defaults.
-   * @param {any} loadout
-   * @param {any} [ops]
+   * @param {unknown} loadout
+   * @param {unknown} [ops]
    * @returns {boolean}
    * @this {PlayerState}
    */
@@ -219,7 +219,7 @@ export class PlayerBasics {
   /**
    * Replace the not-owned list (0.2.0 补位; the seat's list at the match start — the setting never changes during a
    * match): keeps the droppable chess (checkNotOwned) whose stand-in this match's data has. Bots own every operator.
-   * @param {any} list base chess ids
+   * @param {unknown} list base chess ids
    * @returns {boolean} false when the list is malformed (nothing changes) or the player is a bot
    * @this {PlayerState}
    */
@@ -289,7 +289,7 @@ export class PlayerBasics {
    * match's content does not have is dropped — but the 名片干员's (`this.card`, any season: the 协议启动！ screen wears it);
    * an empty map clears. Bots wear the default models. No dirty() here: the
    * constructor calls it too — Match.setSkins marks the views.
-   * @param {any} skins
+   * @param {unknown} skins
    * @returns {boolean} false when refused (nothing changes)
    * @this {PlayerState}
    */

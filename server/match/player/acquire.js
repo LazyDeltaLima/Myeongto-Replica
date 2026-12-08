@@ -6,6 +6,7 @@
 // the player state).
 
 /** @import { PlayerState } from '../PlayerState.js' */
+/** @import { GameData } from '../gamedata.js' */
 /** @import { Piece, PieceLoc } from './pieces.js' */
 /**
  * The piece a merge is gaining, not stowed yet, beside the owned copies it consumes (`area: 'new'`).
@@ -17,9 +18,16 @@
  * @typedef {{ tier: number | null, source: string, label: string | null,
  *   slots: Array<{ kind: string, id: string, price: number, sold: boolean }>, seq?: number }} Offer
  */
+/**
+ * The fields of an item's data record this file reads.
+ * @typedef {{ upgradeNum?: number, upgradeChessId?: string, goldenId?: string, [key: string]: unknown }} ItemRec
+ */
 import { pieceDir, parseDir, mergeTile } from '../board.js';
 import { MAX_OFFER_SLOTS } from './common.js';
 import { onMerge } from '../botEmotes.js';
+
+/** How many copies of an item merge into its golden: the record's own count, else the mode's. @param {GameData} gd @param {ItemRec} rec */
+const mergeNeed = (gd, rec) => (typeof rec.upgradeNum === 'number' && Number.isInteger(rec.upgradeNum) ? rec.upgradeNum : gd.itemMergeCount);
 
 export class PlayerAcquire {
   /**
@@ -204,9 +212,9 @@ export class PlayerAcquire {
    * tile, else the hand — the carrier's freed tile is no copy's). Returned equipment waits in the same queue.
    * Official footage (bilibili BV1vzyVBuEN9, BV1Qkw1zMEoR; pointed out in PR #2): at the
    * next prep the carrier's tile is empty, one more deployment is left and the new operator waits in the 整备区.
-   * @param {any} piece the carrier (an owned chess piece)
+   * @param {Piece} piece the carrier (an owned chess piece)
    * @param {string} newId chess id gained in its place
-   * @returns {any} the gained piece (the elite when it completed a merge) or null
+   * @returns {Piece | null} the gained piece (the elite when it completed a merge) or null
    * @this {PlayerState}
    */
   transformChess(piece, newId) {
@@ -307,7 +315,7 @@ export class PlayerAcquire {
   _itemMergeable(id) {
     const rec = this.gd.item(id);
     if (!rec || rec.isGolden || rec.itemType !== 'EQUIP' || !rec.mergeable) return false;
-    const n = Number.isInteger(rec.upgradeNum) ? rec.upgradeNum : this.gd.itemMergeCount;
+    const n = mergeNeed(this.gd, rec);
     if (!(n > 1 && n < 100)) return false;
     const gid = rec.upgradeChessId || rec.goldenId;
     return !!(gid && this.gd.item(gid));
@@ -326,8 +334,8 @@ export class PlayerAcquire {
   /** @param {string} id @this {PlayerState} */
   completesItemMerge(id) {
     if (!this._itemMergeable(id)) return false;
-    const rec = /** @type {Record<string, any>} */ (this.gd.item(id));
-    const n = Number.isInteger(rec.upgradeNum) ? rec.upgradeNum : this.gd.itemMergeCount;
+    const rec = /** @type {ItemRec} */ (this.gd.item(id));
+    const n = mergeNeed(this.gd, rec);
     return this._itemLocations(id).length + 1 >= n;
   }
 
@@ -366,7 +374,7 @@ export class PlayerAcquire {
     }
     const left = pool.left(itemId);
     const short = noPool || left === Infinity ? 0 : Math.max(0, pool.need(itemId) - left);
-    /** @type {Record<string, any>} */
+    /** @type {{ noPool?: boolean, overStock?: number }} */
     const marks = noPool ? { noPool: true } : short > 0 ? { overStock: short } : {};
     /** @type {Piece | null} */
     let piece = this.newPiece('item', itemId, marks);
@@ -389,8 +397,8 @@ export class PlayerAcquire {
 
   /** @param {string} itemId @param {Piece | null} [incoming] @returns {Piece | null} @this {PlayerState} */
   _mergeItem(itemId, incoming = null) {
-    const rec = /** @type {Record<string, any>} */ (this.gd.item(itemId));
-    const need = Number.isInteger(rec.upgradeNum) ? rec.upgradeNum : this.gd.itemMergeCount;
+    const rec = /** @type {ItemRec} */ (this.gd.item(itemId));
+    const need = mergeNeed(this.gd, rec);
     const locs = this._itemLocations(itemId);
     /** @type {Array<PieceLoc | NewLoc>} */
     const consumed = incoming ? [{ piece: incoming, area: 'new' }] : [];
@@ -401,12 +409,13 @@ export class PlayerAcquire {
     // the bought copies held — `poolHeld` (pool.js SharedItemPool.held), not the golden's 2: a trait copy merged with a
     // bought one occupies 1, so a cap of 1 is never passed (until 2026-10-22 such a golden held 2)
     const pooled = consumed.filter((l) => !l.piece.noPool).reduce((n, l) => n + this.m.itemPool.copiesOf(l.piece), 0);
-    /** @type {Record<string, any>} */
-    const extra = pooled === 0 ? { noPool: true } : pooled < this.m.itemPool.need(rec.upgradeChessId || rec.goldenId) ? { poolHeld: pooled } : {};
+    const gid = /** @type {string} */ (rec.upgradeChessId || rec.goldenId);
+    /** @type {{ noPool?: boolean, poolHeld?: number, overStock?: number }} */
+    const extra = pooled === 0 ? { noPool: true } : pooled < this.m.itemPool.need(gid) ? { poolHeld: pooled } : {};
     // the copies the consumed pieces held past the stock (acquireItem `displayed`) stay held by the golden
     const over = pooled === 0 ? 0 : consumed.reduce((n, l) => n + (Number.isInteger(l.piece.overStock) ? l.piece.overStock : 0), 0);
     if (over > 0) extra.overStock = Math.min(over, pooled);
-    const golden = this.newPiece('item', rec.upgradeChessId || rec.goldenId, extra);
+    const golden = this.newPiece('item', gid, extra);
     this.stow(golden, { allowTemp: true });
     this.stats.itemMerges++;
     this.m.dispatch(this, 'onMerge', { kind: 'item', piece: golden, itemId, consumed: consumed.map((l) => l.piece.uid) });
@@ -473,8 +482,8 @@ export class PlayerAcquire {
       for (const holder of this.allChess()) for (const it of holder.items || []) scan(it);
       let did = false;
       for (const [id, n] of counts) {
-        const rec = /** @type {Record<string, any>} */ (this.gd.item(id));
-        const need = Number.isInteger(rec.upgradeNum) ? rec.upgradeNum : this.gd.itemMergeCount;
+        const rec = /** @type {ItemRec} */ (this.gd.item(id));
+        const need = mergeNeed(this.gd, rec);
         if (n >= need) { if (this._mergeItem(id, null)) did = true; break; }
       }
       // then 组合 pairs (_fuseItem)

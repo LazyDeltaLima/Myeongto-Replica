@@ -72,7 +72,18 @@ import { DEBUG_LAYER_LEVELS, applyDebugBoard, assignDebugBonds, bondMembers, deb
 
 /**
  * @import { GameData } from './match/gamedata.js'
- * @typedef {{ t: string, [key: string]: any }} ConsoleMsg a validated con.* message (shared/local.js)
+ * @typedef {{ t: 'con.funds' | 'con.bandUnlimited', on: boolean }
+ *   | { t: 'con.end', to: 'lobby' | 'result', victory?: boolean }
+ *   | { t: 'con.addDiy', charId: string, tier: 5 | 6, golden?: boolean, skill?: number, module?: string }
+ *   | { t: 'con.addChess', chessId: string, golden?: boolean }
+ *   | { t: 'con.addItem', itemId: string, golden?: boolean }
+ *   | { t: 'con.addEnemy', enemyKey: string, count?: number }
+ *   | { t: 'con.clearEnemies', enemyKey?: string }
+ *   | { t: 'con.jumpRound', round: number }
+ *   | { t: 'con.presetBoard', layers: 'keep' | 'normal' | 'strong' | 'max', bondId?: string }
+ *   | { t: 'con.setBoss', final?: string, hidden?: string }
+ *   | { t: 'con.setLayers', bondId: string, layers: number }
+ *   | { t: 'con.resetLayers' }} ConsoleMsg a validated con.* message, one shape per `t` (shared/local.js C2S)
  */
 
 const OK = Object.freeze({ ok: true });
@@ -450,7 +461,7 @@ function run(m, ps, msg) {
       const g = gate(); if (g) return g;
       if (!gd.bond(msg.bondId)) return fail(ERR.BAD_TARGET, 'no such bond');
       // 调和 协防干员 独行 绝技 (bonds.json noStack): the game keeps no layers for them, the panel offers no stepper
-      if (/** @type {Record<string, any>} */ (gd.bond(msg.bondId)).noStack) return fail(ERR.BAD_TARGET, 'bond without layers');
+      if (/** @type {{ noStack?: boolean }} */ (gd.bond(msg.bondId)).noStack) return fail(ERR.BAD_TARGET, 'bond without layers');
       const n = Math.min(layerCapOf(gd), Math.max(0, Math.trunc(msg.layers)));
       if (!ps.consoleLayersBase) ps.consoleLayersBase = { ...(ps.layers || {}) };
       /** @type {Record<string, number>} */
@@ -474,13 +485,14 @@ function run(m, ps, msg) {
 
 /**
  * Lobby side: a con.* message of `session` (server/local-patch.js onMessage).
- * @param {import('./lobby.js').Lobby} lobby @param {import('./net.js').Session} session @param {ConsoleMsg} msg
+ * @param {import('./lobby.js').Lobby} lobby @param {import('./net.js').Session} session
+ * @param {{ t: string, [key: string]: unknown }} msg checked against shared/local.js C2S before it gets here
  */
 export function consoleMessage(lobby, session, msg) {
   const room = lobby.roomOf(session);
   if (!room) return fail(ERR.NOT_IN_ROOM);
   if (!room.match) return fail(ERR.WRONG_PHASE, 'no running match');
-  const res = consoleIntent(room.match, session.playerId, msg);
+  const res = consoleIntent(room.match, session.playerId, /** @type {ConsoleMsg} */ (msg));
   try { room.match?.flush?.(); } catch { /* the next push carries it */ }
   return res;
 }
@@ -524,7 +536,7 @@ Match.prototype.finish = /** @param {{ victory?: boolean, hiddenCleared?: boolea
     // and a feedback report from the settlement screen carries the log
     const onEnd = this.onEndFn;
     if (typeof onEnd === 'function' && !onEnd.consoleWrapped) {
-      const wrapped = (/** @type {Record<string, any>} */ summary) => onEnd({ ...summary, console: { log: Array.isArray(this.consoleLog) ? this.consoleLog : [] } });
+      const wrapped = (/** @type {Record<string, unknown>} */ summary) => onEnd({ ...summary, console: { log: Array.isArray(this.consoleLog) ? this.consoleLog : [] } });
       wrapped.consoleWrapped = true;
       this.onEndFn = wrapped;
     }
@@ -535,7 +547,7 @@ Match.prototype.finish = /** @param {{ victory?: boolean, hiddenCleared?: boolea
 // a player whose LP ran out stays in a console match: LP back to the start value; the round is played again (afterSettle)
 const upstreamEliminate = PlayerState.prototype.eliminate;
 PlayerState.prototype.eliminate = /** @param {number} round */ function eliminate(round) {
-  const ps = /** @type {any} */ (this);
+  const ps = /** @type {PlayerState} */ (this);
   const m = ps.m;
   if (m && m.console === true && !ps.isBot && !ps.left && !ps._consoleQuit && !m._consoleEnding) {
     ps.lp = m.gd.startLp(ps.bandId);

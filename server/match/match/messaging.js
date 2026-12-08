@@ -13,7 +13,8 @@ import { DELAYS } from './common.js';
 import { wireMessage } from '../../../shared/i18n.js';
 import { PUBLIC_LIST_KEYS } from '../../../shared/protocol.js';
 
-/** The m.public frame (MatchViews.publicView) and its deltas. @typedef {{ t: string, players: Record<string, any>[], [key: string]: any }} PublicFrame */
+/** The m.public frame (MatchViews.publicView) and its deltas. @typedef {{ t: string, players: Bag[], [key: string]: unknown }} PublicFrame */
+/** A JSON-like record read by key. @typedef {{ [key: string]: unknown }} Bag */
 
 /** m.public fields every delta carries (the rest only when changed; _publicDelta) */
 const ALWAYS = new Set(['t', 'serverNow', 'players']);
@@ -28,7 +29,7 @@ const isPlain = (/** @type {unknown} */ v) => !!v && typeof v === 'object' && !A
 /**
  * What _publicDelta remembers of a field sent: its JSON and, `depth` levels down, an object's fields (`sub`) or a
  * PUBLIC_LIST_KEYS list's entries by key (`items`; only when every entry has its own key).
- * @typedef {{ json: string, sub?: Map<string, Entry>, items?: Map<any, string> }} Entry
+ * @typedef {{ json: string, sub?: Map<string, Entry>, items?: Map<unknown, string> }} Entry
  * @param {string} k @param {unknown} v @param {number} depth
  * @returns {Entry}
  */
@@ -41,12 +42,12 @@ function entryOf(k, v, depth) {
     const items = new Map(v.map((x) => [isPlain(x) ? x[key] : undefined, JSON.stringify(x)]));
     if (items.size === v.length && !items.has(undefined)) e.items = items;
   } else if (isPlain(v)) {
-    e.sub = entriesOf(/** @type {Record<string, any>} */ (v), depth - 1);
+    e.sub = entriesOf(/** @type {Bag} */ (v), depth - 1);
   }
   return e;
 }
 
-/** @param {Record<string, any>} obj @param {number} depth @param {Set<string>} [skip] @returns {Map<string, Entry>} */
+/** @param {Bag} obj @param {number} depth @param {Set<string>} [skip] @returns {Map<string, Entry>} */
 function entriesOf(obj, depth, skip) {
   const out = new Map();
   for (const [k, v] of Object.entries(obj)) if (!skip?.has(k)) out.set(k, entryOf(k, v, depth));
@@ -56,11 +57,11 @@ function entriesOf(obj, depth, skip) {
 /**
  * The fields of `obj` whose JSON (`now`) differs from `before`, each whole or as its own delta when that is shorter
  * (fieldDelta), and `$rm`: those `before` had and `now` lacks.
- * @param {Record<string, any>} obj @param {Map<string, Entry>} now @param {Map<string, Entry>} before
- * @returns {Record<string, any>}
+ * @param {Bag} obj @param {Map<string, Entry>} now @param {Map<string, Entry>} before
+ * @returns {Bag}
  */
 function changedOf(obj, now, before) {
-  /** @type {Record<string, any>} */
+  /** @type {Bag} */
   const out = {};
   for (const [k, e] of now) {
     const b = before.get(k);
@@ -76,14 +77,14 @@ function changedOf(obj, now, before) {
  * @param {string} k @param {unknown} v @param {Entry} e @param {Entry} b
  */
 function fieldDelta(k, v, e, b) {
-  /** @type {Record<string, any> | null} */
+  /** @type {Bag | null} */
   let d = null;
   if (e.items && b.items) {
     const key = PUBLIC_LIST_KEYS[k];
     // `items` is set only for a list (entryOf)
-    d = { $list: /** @type {any[]} */ (v).map((x) => (/** @type {Map<any, string>} */ (b.items).get(x[key]) === /** @type {Map<any, string>} */ (e.items).get(x[key]) ? x[key] : x)) };
+    d = { $list: /** @type {Bag[]} */ (v).map((x) => (/** @type {Map<unknown, string>} */ (b.items).get(x[key]) === /** @type {Map<unknown, string>} */ (e.items).get(x[key]) ? x[key] : x)) };
   } else if (e.sub && b.sub) {
-    d = { $d: 1, ...changedOf(/** @type {Record<string, any>} */ (v), e.sub, b.sub) };
+    d = { $d: 1, ...changedOf(/** @type {Bag} */ (v), e.sub, b.sub) };
   }
   return d && JSON.stringify(d).length < e.json.length ? d : v;
 }

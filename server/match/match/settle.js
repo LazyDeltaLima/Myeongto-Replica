@@ -5,7 +5,13 @@
 
 /** @import { Match } from '../Match.js' */
 /** @import { PlayerState } from '../PlayerState.js' */
+/** @import { BattleResult, PlayerResult } from '../../sim/battle/lifecycle.js' */
 /** @typedef {NonNullable<ReturnType<typeof import('../unite.js').planUnite>>} UnitePlan */
+/** @typedef {ReturnType<typeof import('../results.js').buildResult>} BuiltResult */
+/**
+ * m.result: buildResult's, or the bare fallback `finish` sends when it throws (only these keys).
+ * @typedef {Partial<Omit<BuiltResult, 't' | 'victory' | 'players'>> & { t: string, victory: boolean, players: BuiltResult['players'] }} ResultMsg
+ */
 import { PHASE, layerGainRoom } from '../../../shared/constants.js';
 import { uniteSurvivors } from '../unite.js';
 import { buildResult } from '../results.js';
@@ -19,7 +25,7 @@ import { onSettle, resetRoundCounters } from '../botEmotes.js';
 export class MatchSettle {
   /**
    * @param {UnitePlan | null | undefined} plan the round's 联防 plan (null without one)
-   * @param {Record<string, any> | null | undefined} uniteResult the 联防 field's result
+   * @param {BattleResult | null | undefined} uniteResult the 联防 field's result
    * @this {Match}
    */
   settle(plan, uniteResult) {
@@ -138,7 +144,7 @@ export class MatchSettle {
    * 临时层数 are offered to the converting 特质 during the dispatch and lapse after it. The normal round's settle, and
    * a boss / hidden field where the season stacks layers there (shared/seasons.js bossLayerGains: 规程 — bossRounds.js
    * _finishFinal), as after a normal battle.
-   * @param {PlayerState} ps @param {Record<string, any>} r the player's part of the result @param {Record<string, any>} ev
+   * @param {PlayerState} ps @param {PlayerResult} r the player's part of the result @param {{ [key: string]: unknown }} ev
    * @this {Match}
    */
   _battleResultLayers(ps, r, ev) {
@@ -181,7 +187,7 @@ export class MatchSettle {
     }
   }
 
-  /** @param {PlayerState} ps @param {Record<string, any>} r the player's part of the result @this {Match} */
+  /** @param {PlayerState} ps @param {PlayerResult} r the player's part of the result @this {Match} */
   _charDamageTickers(ps, r) {
     const steps = (Array.isArray(this.gd.config.broadcasts) ? this.gd.config.broadcasts : []).filter((/** @type {{ type?: string, params?: unknown }} */ b) => b.type === 'CHAR_DAMAGE' && Array.isArray(b.params)).map((/** @type {{ params: unknown[] }} */ b) => Number(b.params[0])).filter((/** @type {number} */ n) => n > 0).sort((/** @type {number} */ a, /** @type {number} */ b) => b - a);
     if (!steps.length) return;
@@ -204,7 +210,7 @@ export class MatchSettle {
    * m.roundDmg { round, units: [[uid, dmg], …] } (the round damage panel, shared/roundDamage.js): what each board
    * operator dealt in the player's own battle of this round, summons in their summoner — never the 联防 battle. Kept on
    * the player (`roundDmg`) and sent again on a resync (platform.js), so a reload in the next prep still shows it.
-   * @param {PlayerState | null | undefined} ps @param {Record<string, any> | null | undefined} r
+   * @param {PlayerState | null | undefined} ps @param {PlayerResult | null | undefined} r
    * @this {Match}
    */
   _sendRoundDamage(ps, r) {
@@ -234,7 +240,7 @@ export class MatchSettle {
     this.deadline = 0;
     for (const f of this.fields) f.live = false;
     this.outcome = { victory: !!victory, hiddenReached: this.hiddenReached, hiddenCleared: !!hiddenCleared, reason };
-    /** @type {{ t: string, [key: string]: any }} m.result: buildResult's, or the bare fallback below */
+    /** @type {ResultMsg} m.result: buildResult's, or the bare fallback below */
     let result;
     try {
       result = buildResult(this, /** @type {import('../results.js').MatchOutcome} */ (this.outcome));
@@ -247,9 +253,9 @@ export class MatchSettle {
     try { this.flush(true); } catch (e) { this.reportError('flush', e); }
     // every human still here gets the settlement — the spectator seats the same public rows (none of them their own)
     for (const ps of this._viewers()) this.sendTo(ps.playerId, { ...result, playerId: ps.playerId });
-    const { t, ...summary } = result;
+    const { t, ...rest } = result;
     void t;
-    summary.errors = this.errorCount;
+    const summary = { ...rest, errors: this.errorCount };
     try { this.onEndFn(summary); } catch (e) { this.reportError('onEnd', e); }
   }
 }

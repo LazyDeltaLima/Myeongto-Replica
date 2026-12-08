@@ -309,12 +309,13 @@ export class MatchViews {
     if (this.phase === PHASE.BAND_DRAFT && this.draft) {
       const d = this.draft;
       // turnSeconds: the length of a turn (the countdown gauge's total; 0 when untimed) — deadline = turnDeadline
-      v.draft = {
+      /** @type {{ [key: string]: unknown, confirm?: { deadline: number, seconds: number } }} */
+      const draft = v.draft = {
         order: d.order.slice(), turn: this.draftTurn(), picks: { ...d.picks }, skipsLeft: { ...d.skipsLeft }, turnDeadline: d.turnDeadline || 0,
         turnSeconds: d.untimed ? 0 : this.bandTurnMs() / 1000, untimed: !!d.untimed,
       };
       // 编队确认 after the last pick (phases.js enterDraftConfirm): its end (= m.public.deadline) and length
-      if (d.confirm) v.draft.confirm = { deadline: d.confirm.deadline, seconds: this.scaled(DRAFT_CONFIRM_SECONDS * 1000) / 1000 };
+      if (d.confirm) draft.confirm = { deadline: d.confirm.deadline, seconds: this.scaled(DRAFT_CONFIRM_SECONDS * 1000) / 1000 };
     }
     if (this.phase === PHASE.SP_DRAFT && this.sp) {
       const s = this.sp;

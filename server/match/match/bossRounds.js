@@ -9,6 +9,8 @@
 /** @import { Battle } from '../../sim/Battle.js' */
 /** @import { PlayerState } from '../PlayerState.js' */
 /** @import { MatchField, BossWave } from './common.js' */
+/** @import { BattleResult, PlayerResult } from '../../sim/battle/lifecycle.js' */
+/** @import { SpawnSpec } from '../waves.js' */
 import { PHASE, GEO } from '../../../shared/constants.js';
 import { deriveSeed } from '../../sim/rng.js';
 import { buildBossWave, bountySpawns, markBounties } from '../waves.js';
@@ -89,8 +91,8 @@ export class MatchBoss {
       const solo = this.isSolo || g.length === 1;
       const wave = reuse ? /** @type {BossWave[]} */ (this.bossWaves)[i].wave : buildBossWave(this.gd, this.rngWaves, this.factions, this.round, { bossId, solo });
       // one spawn list per field, shared by the field's players' onBattleStart handlers (edit it in place)
-      /** @type {Record<string, any>[]} */
-      const spawns = wave.spawns.map((/** @type {Record<string, any>} */ s) => ({ ...s, mods: s.mods ? { ...s.mods } : undefined }));
+      /** @type {SpawnSpec[]} */
+      const spawns = /** @type {SpawnSpec[]} */ (wave.spawns).map((s) => ({ ...s, mods: s.mods ? { ...s.mods } : undefined }));
       // bounties with battles left (a multi-round card lasts MULTI_ROUND_BOUNTY_BATTLES) follow their player into the
       // boss field, on the player's half
       g.forEach((ps, j) => {
@@ -293,7 +295,7 @@ export class MatchBoss {
    * (b.progress `leaksBy`; reports without the split explain nothing), and the player's leaked list must show at least the
    * leak LP reported for it (a leak is never moved to the other seat or dropped). A modified authority can still lie in
    * both; what the server cannot see it cannot check (the boss path never re-simulates).
-   * @param {MatchField} f @param {Record<string, any>} res the field's result @param {string} pid
+   * @param {MatchField} f @param {BattleResult} res the field's result @param {string} pid
    * @this {Match}
    */
   _bossLeaksAgree(f, res, pid) {
@@ -477,7 +479,7 @@ export class MatchBoss {
    * 战术特训 card: PRTS "若各自行动阶段就达成完美作战，获得N资金", the same sum SETTLE pays after a normal battle) go to
    * pending funds (spent in the Hidden Core's prep), and every bounty used one of its battles, exactly like SETTLE does
    * for normal rounds.
-   * @param {PlayerState} ps @param {Record<string, any>} pp the player's part of the field's result
+   * @param {PlayerState} ps @param {PlayerResult} pp the player's part of the field's result
    * @param {boolean} perfect the player's own field was perfect and the team won (`_finishFinal`)
    * @this {Match}
    */
@@ -609,7 +611,7 @@ export class MatchBoss {
 
   /**
    * Every boss field is over: stats, bounties, then the Hidden Core or RESULT.
-   * @param {boolean} hidden @param {(f: MatchField) => Record<string, any>} resultOf the field's result
+   * @param {boolean} hidden @param {(f: MatchField) => BattleResult} resultOf the field's result
    * @this {Match}
    */
   _finishFinal(hidden, resultOf) {

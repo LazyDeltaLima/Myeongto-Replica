@@ -317,7 +317,7 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
     runInvariants();
     check('band draft', () => {
       if (m.phase !== PHASE.BAND_DRAFT) return;
-      const d = /** @type {Record<string, any>} */ (m.draft); // set for the whole BAND_DRAFT
+      const d = /** @type {NonNullable<typeof m.draft>} */ (m.draft); // set for the whole BAND_DRAFT
       const ids = m.order.map((p) => p.playerId).sort();
       if (JSON.stringify(d.order.slice().sort()) !== JSON.stringify(ids)) fail(`draft order ${d.order} != seats ${ids}`);
       // one countdown (user playtest #4 item 4): the step's deadline IS the current turn's, BAND_TURN_SECONDS long
@@ -409,7 +409,7 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
   // the 联防 decision (both combat modes): made after the COMBAT_END pause from the players still in
   wrap(m, '_afterCombat', function (orig) {
     if (m.phase === PHASE.COMBAT) check('unite trigger', () => {
-      const counted = (/** @type {string} */ pid) => ((m.lastResults.get(pid) || {}).leaked || []).filter((/** @type {Record<string, any> | null} */ l) => l && l.counted !== false).length;
+      const counted = (/** @type {string} */ pid) => ((m.lastResults.get(pid) || {}).leaked || []).filter((/** @type {{ counted?: boolean } | null} */ l) => l && l.counted !== false).length;
       const alive = m.alivePlayers();
       const leak = alive.some((p) => counted(p.playerId) > 0);
       const perfect = alive.some((p) => counted(p.playerId) === 0);
@@ -420,7 +420,7 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
   wrap(m, 'startUnite', function (orig, plan) {
     check('unite plan', () => {
       const res = m.lastResults;
-      const counted = (/** @type {string} */ pid) => ((res.get(pid) || {}).leaked || []).filter((/** @type {Record<string, any> | null} */ l) => l && l.counted !== false).length;
+      const counted = (/** @type {string} */ pid) => ((res.get(pid) || {}).leaked || []).filter((/** @type {{ counted?: boolean } | null} */ l) => l && l.counted !== false).length;
       const alive = m.alivePlayers();
       const leakers = alive.filter((p) => counted(p.playerId) > 0).map((p) => p.playerId).sort();
       const perfect = alive.filter((p) => counted(p.playerId) === 0);
@@ -451,7 +451,7 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
         let sum = 0;
         for (const [ps] of before) {
           const r = m.lastResults.get(ps.playerId) || { leaked: [] };
-          const counted = (r.leaked || []).filter((/** @type {Record<string, any> | null} */ l) => l && l.counted !== false).length;
+          const counted = (r.leaked || []).filter((/** @type {{ counted?: boolean } | null} */ l) => l && l.counted !== false).length;
           const max = uniteRan && plan.leakers.includes(ps) ? cap : Math.min(cap, counted);
           const loss = m.roundLossesView?.[ps.playerId] ?? 0;
           if (loss > max || (!uniteRan && loss !== max)) fail(`${ps.playerId}: charged ${loss} LP with ${counted} counted leaks (cap ${cap})`);
@@ -465,7 +465,7 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
       }
       for (const [ps, lp0] of before) {
         const r = m.lastResults.get(ps.playerId) || { leaked: [] };
-        const counted = (r.leaked || []).filter((/** @type {Record<string, any> | null} */ l) => l && l.counted !== false).length;
+        const counted = (r.leaked || []).filter((/** @type {{ counted?: boolean } | null} */ l) => l && l.counted !== false).length;
         // after 联防 a leaker pays for every surviving enemy of its source — not the enemies the field itself spawned while
         // it ran (splitters, summoners: `uniteRuntime`) — so only the cap bounds it; everybody else never exceeds own leaks
         const max = uniteRan && plan.leakers.includes(ps) ? cap : Math.min(cap, counted);
@@ -520,11 +520,11 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
     check('result', () => {
       const r = m.lastResultMsg;
       if (!r) { fail('no m.result'); return; }
-      const titles = r.players.map((/** @type {Record<string, any>} */ p) => p.title && p.title.id).filter(Boolean);
+      const titles = r.players.map((p) => p.title && p.title.id).filter(Boolean);
       if (new Set(titles).size !== titles.length) fail(`a title was given twice: ${titles}`);
       const cfg = Array.isArray(gd.config.titles) ? gd.config.titles : [];
       for (const p of r.players) {
-        const t = p.title && cfg.find((/** @type {Record<string, any>} */ x) => x.id === p.title.id);
+        const t = p.title && cfg.find((/** @type {{ id?: string }} */ x) => x.id === p.title.id);
         if (t && t.onlyOnWin && !r.victory) fail(`${p.playerId}: win-only title ${t.id} on a defeat`);
         const ps = /** @type {PlayerState} */ (m.players.get(p.playerId)); // every result player is seated
         const want = !ps.alive && ps.eliminatedRound != null ? Math.max(0, ps.eliminatedRound - 1) : r.victory ? gd.bossRound + (r.hiddenCleared ? 1 : 0) : Math.max(0, Math.min(m.round, gd.bossRound) - 1);
@@ -533,7 +533,7 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
       if (r.hiddenReached && !m.hiddenReached) fail('hiddenReached mismatch');
       // after the Final Assault the alive players' LP are their shares of the merged team pool
       if (r.teamLp != null && m.alivePlayers().some((p) => p.lpAtFinal != null)) {
-        const sum = r.players.filter((/** @type {Record<string, any>} */ p) => p.alive).reduce((/** @type {number} */ s, /** @type {Record<string, any>} */ p) => s + p.lp, 0);
+        const sum = r.players.filter((p) => p.alive).reduce((s, p) => s + p.lp, 0);
         if (sum !== r.teamLp) fail(`Σ alive result LP ${sum} != team LP ${r.teamLp}`);
       }
     });
