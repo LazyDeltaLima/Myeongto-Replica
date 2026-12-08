@@ -7233,8 +7233,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   /** @param {Cannon} k */
   const cannonDir = (k) => { const [x, y] = CANNON_STEP[k.dir] || CANNON_STEP.DOWN; return { x, y }; };
   /**
-   * One effect of a cannon (no owner, on the upper layer, for battle `gen`): `turn` its root's turn (SpecialPoint0's), `dir`
-   * the direction it is played with (the cannon's: `ParticleEffect.FaceTo`). Resolves its live entry, or null.
+   * One effect of a cannon (no owner, for battle `gen`): `turn` its root's turn (SpecialPoint0's), `dir` the direction it
+   * is played with (the cannon's: `ParticleEffect.FaceTo`). Resolves its live entry, or null. On the ground as an enemy
+   * shell's landing is (dshellFx, spawn `over: false`): split by its renderers' sorting at 'high', else under the units —
+   * on the upper layer the target mark trap_cnnon_lockon and the landing covered the operator standing on the tile
+   * (maintainer report 2026-12-08).
    * @param {number} gen
    * @param {string} name
    * @param {Pt} at
@@ -7245,15 +7248,16 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   async function cannonPlay(gen, name, at, extra, { turn = null, dir = null } = {}) {
     const r = efx(name);
     if (!r) return null;
-    if (trace) trace({ kind: 'spawn', names: [r[1]], by: null, on: null, tag: extra.tag, at: { x: at.x, y: at.y, z: at.z } }); // tests
+    const lay = splitOn() ? 'split' : 'under';
+    if (trace) trace({ kind: 'spawn', names: [r[1]], by: null, on: null, tag: extra.tag, at: { x: at.x, y: at.y, z: at.z }, layer: lay }); // tests
     if (dry) { dryFollow(r[0], r[1], null, null); return null; }
     if (!(await ensure()) || !lib) return null;
     const def = await lib.load(r[0], r[1]);
     if (!mod || !def || gen !== stormGen) return null;
-    const inst = new mod.fxp.FxInstance(def, { quality: q(), dir, pinned: !!extra.pinned });
+    const inst = new mod.fxp.FxInstance(def, { quality: q(), dir, split: lay === 'split', floor: at.z || 0, pinned: !!extra.pinned });
     inst.object.position.set(at.x, at.y, at.z || 0);
     if (turn) inst.nodes[0]?.quaternion.set(turn[0], turn[1], turn[2], turn[3]);
-    return addLive(inst, { view: at, owner: null, ...extra }, layers.over);
+    return addLive(inst, { view: at, owner: null, ...extra }, layers[lay]);
   }
   /**
    * Every frame: the battle's cannons stand (once each, when the layer and its tables are up): each one's trap_cnnon_a[effect_1] (INFINITY: trap_cnnon_idle at SpecialPoint0, held) and

@@ -31,12 +31,12 @@ const ROW = {
 };
 const NAMES = ['trap_cnnon_idle', 'trap_cnnon_start', 'trap_cnnon_buff', 'trap_cnnon_attack_start', 'trap_cnnon_trail_1', 'trap_cnnon_explode_1', 'trap_cnnon_explode_hit', 'trap_cnnon_destroyed', 'trap_cnnon_lockon'];
 
-async function layer(row = ROW, load = () => 0) {
+async function layer(row = ROW, load = () => 0, under = () => false) {
   const m = { [CANNON_KEY]: row, $fx: Object.fromEntries(NAMES.map((n) => [n, ['trap', n]])) };
   const files = { '/assets/local/fx/index.json': { bundles: { trap: NAMES } }, '/assets/local/fx/enemy-modes.json': m };
   globalThis.fetch = async (url) => (files[url] ? { ok: true, json: async () => files[url] } : { ok: false, json: async () => null });
   const seen = [];
-  const L = createFxLayer({ host: null, above: null, quality: () => 'high', load, dry: true, trace: (p) => seen.push(p) });
+  const L = createFxLayer({ host: null, above: null, quality: () => 'high', load, under, dry: true, trace: (p) => seen.push(p) });
   await new Promise((r) => setTimeout(r, 10));
   const frame = (dt = 1 / 60) => L.update(dt, { dist: 20 }, { width: 100, height: 100 });
   return { L, seen, frame };
@@ -170,6 +170,30 @@ test('the sim\'s \'cannon\' events: passenger mark from boarding to landing, cas
     const other = { ...fx[1], e: ['fx', 'cannon', 14, 13, fx[1].e[4]] };
     assert.deepEqual(tags(other.e), []);
     assert.ok(!L.ownsFx(other.e));
+  } finally { globalThis.fetch = fetch0; }
+});
+
+// 2026-12-08 (maintainer report: the cannon's effects covered the operator on its tile): the cannon's own effects lie on
+// the ground as an enemy shell's landing does — split by their renderers' sorting where the 3D board shows under the units
+// canvas, else under the units — never on the upper layer (docs/rules/fx.md 「규정 대포 「염괴포」」 그리는 층)
+test('the cannon\'s idle, target mark, born, passenger, cast, blast and break effects are on the ground layer, not over the units', async () => {
+  const fetch0 = globalThis.fetch;
+  try {
+    const { h, evs } = battle();
+    h.run(19.5);
+    const fx = evs.filter((x) => x.e[0] === 'fx' && (x.e[1] === 'cannon' || x.e[4]?.kind === 'cnnonShell'));
+    const views = new Map([...h.b.allies(), ...h.b.enemies].map((u) => [u.id, viewOf(u)]));
+    for (const [board3d, want] of [[true, 'split'], [false, 'under']]) {
+      const { L, seen, frame } = await layer(ROW, () => 0, () => board3d);
+      const ks = stageCannons(ACT3.stages[M10], h.b.grid.rect).map((k) => ({ ...k, z: 0 }));
+      L.setCannons(ks);
+      frame();
+      for (const x of fx) L.onEvent(x.e, views);
+      L.onEvent(['fx', 'cannon', ks[0].c, ks[0].r, { dead: 1 }], views);
+      const own = spawns(seen).filter((p) => p.kind === 'spawn' && !['cannonShell', 'cannonHit'].includes(p.tag));
+      assert.deepEqual([...new Set(own.map((p) => p.tag))].sort(), ['cannonBlast', 'cannonBorn', 'cannonBroken', 'cannonCast', 'cannonIdle', 'cannonMark', 'cannonPax'], 'every cannon effect ran');
+      for (const p of own) assert.equal(p.layer, want, `${p.tag} ${p.names[0]} is on the ${want} layer (3D board ${board3d}): on the upper layer it covers the operator on its tile — fxgame.js cannonPlay, docs/rules/fx.md 「규정 대포 「염괴포」」`);
+    }
   } finally { globalThis.fetch = fetch0; }
 });
 
