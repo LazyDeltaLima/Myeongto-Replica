@@ -32,9 +32,10 @@ const SEA_LINE_HALF = 0.325 / 2, SEA_OFFSET = 0.325;
 /** `_delayToStart` of its `AttachToTarget`: the area reaches (and starts hitting) this long after the strike. */
 const SEA_DELAY = 0.5;
 /**
- * The unit thrown at each operator (projectile_chr_thorn2_s3: `_lifeTime` 0.5 LIMITED, its EffectBehaviour
- * `_clearReachedEffectWhenStop`): its reach effects (thorn2_token_start, thorn2_skill_03_token) end as it stops, this long
- * after the throw — the 'zone' fx's `life` (render/fxgame.js zoneFx).
+ * The unit thrown at each operator (projectile_chr_thorn2_s3: `_lifeTime` 0.5 LIMITED): it reaches its tile this long after
+ * the throw, then lives the area's time more and stops as the area ends (see the S3 cast below). Its EffectBehaviour
+ * `_clearReachedEffectWhenStop` keeps its reach effects (thorn2_token_start, thorn2_skill_03_token) until it stops; the
+ * 'zone' fx's `life` (render/fxgame.js zoneFx) still ends them here [docs/rules/fx.md: to be moved to the stop].
  */
 const SEA_TOKEN_LIFE = 0.5;
 /**
@@ -304,7 +305,10 @@ export default {
             /** @type {GuardZone} */
             const z = { type: 'guard', r: t.tileR, c: t.tileC, x: t.x, y: t.y, t: 0, acc: 0, dur: num(bb.projectile_delay_time, 6) + extend(battle, unit), atk: unitAtk(unit), key };
             (unit.mem.zones ??= []).push(z);
-            battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: RING1, duration: z.dur });
+            // its sounds (2026-12-08, official client): the unit's REACH as it lands, and its STOP as the zone ends — its
+            // AdvancedMovement (TRACE_TARGET_WITH_SPEED, `_lifeTime` 100) reaching the ally makes it live the blackboard's
+            // `projectile_delay_time` (the skill's, with 心相's extension) more (`DoCheckReached` → `EnsureLifeTime`)
+            battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: RING1, duration: z.dur, k: ['thorn2:s1', ['thorn2:s1stop', z.dur]] });
           },
         }),
         skchr_thorn2_3: () => ({
@@ -344,16 +348,17 @@ export default {
             (unit.mem.zones ??= []).push(sea);
             for (const a of ops) {
               // `thrown`: the unit thrown at that operator (skill prefab Token → projectile_chr_thorn2_s3); `duration` the area's
-              // time (the stand-in ring), `life` its own (SEA_TOKEN_LIFE). Its STOP sounds as it stops, SEA_TOKEN_LIFE after the
-              // throw (2026-12-08; before, at the strike): `Projectile.OnTick` stops it (`StopMe` → `OnProjectileStop`, which plays
-              // ON_PROJECTILE_STOP) once its time reaches its `_lifeTime`, before its movement's tick — its AdvancedMovement
-              // TWO_POINTS lerps it over that time, so the stop itself makes it reach (`_forceReachedWhenTimeup`); hits do not
-              // stop it (no `_stopAfterFirstHit` / `_stopAfterMaxHit`), nor her leaving (no `_stopWhenSourceInvalid`) — official
-              // client. [추정·미조사: a unit thrown at a tile close enough to land within 0.1 a tick before its time (her own) reaches
-              // in its movement's tick, and then stops at once, or lives the blackboard's `projectile_delay_time` more
-              // (AdvancedMovement.DoCheckReached → EnsureLifeTime) when the Token ability's blackboard reaches it — GetLerpRatio
-              // and that blackboard not read]
-              battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: SEA_DELAY + dur, life: SEA_TOKEN_LIFE, thrown: 1, k: [['thorn2:s3', SEA_TOKEN_LIFE]] });
+              // time (the stand-in ring), `life` its reach effects' (SEA_TOKEN_LIFE). Its STOP (`Projectile.StopMe` →
+              // `OnProjectileStop`, ON_PROJECTILE_STOP) sounds as her area ends, SEA_TOKEN_LIFE + `dur` after the throw (2026-12-08;
+              // official client): its AdvancedMovement TWO_POINTS places it at the throw-to-tile lerp of its time ratio
+              // (`GetLerpRatio` returns the ratio), and the battle tick — the client's Fixed Timestep 0.0333333 as fixed point —
+              // makes 15 ticks 0.4999995 s, just short of its `_lifeTime`, so `Projectile.OnTick` does not stop it there and the
+              // 15th movement tick puts it within 0.1 of its tile (`DoCheckReached`): it reaches, and lives the blackboard's
+              // `projectile_delay_time` more (`EnsureLifeTime`) — its blackboard is the Token ability's, the skill's, whose
+              // `projectile_delay_time` 心相 raises at the cast as for the area. Hits do not stop it (no `_stopAfterFirstHit` /
+              // `_stopAfterMaxHit`), nor her leaving (no `_stopWhenSourceInvalid`). [추정·엔진: a unit within 1.5 of her muzzle
+              // point (3D) reaches a tick earlier (0.75: two), its STOP as early — where her muzzle is at the throw is not read]
+              battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: SEA_DELAY + dur, life: SEA_TOKEN_LIFE, thrown: 1, k: [['thorn2:s3', SEA_TOKEN_LIFE + dur]] });
             }
             // the area's line (projectile_chr_thorn2_s3_polygon's Thorn2S3Renderer `_mainEffect` thorn2_skill_03_line, laid as
             // it reaches): through `pts` (the hull; closed from three, `m_isLoop`), for the area's time; one tile draws none
@@ -408,7 +413,10 @@ export default {
             const key = `thorn2:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;
             const z = { x: t.x, y: t.y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur: baseDur + extra, atk: unitAtk(unit), key };
             (unit.mem.zones ??= []).push(z);
-            battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: r0, duration: z.dur, key, reach: 1, k: 'thorn2:s2' }); // its landing: projectile_chr_thorn2_s2 REACH
+            // its landing (projectile_chr_thorn2_s2 REACH) and its STOP as the zone ends (2026-12-08, official client): its
+            // Thorn2S2AdvancedMovement keeps AdvancedMovement's `DoCheckReached` — on reaching it lives the blackboard's
+            // `projectile_delay_time` (with 心相's extension) more, drifting (its own `DealReached` / `OnTick` only move it)
+            battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: r0, duration: z.dur, key, reach: 1, k: ['thorn2:s2', ['thorn2:s2stop', z.dur]] });
           },
         }),
       }),

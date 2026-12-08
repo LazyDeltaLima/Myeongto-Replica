@@ -630,7 +630,7 @@
   - 스킬이 타격에 끝나면(`charges`) 열린 스윙이 지워져 같은 타격의 둘째 발·스플래시가 무음이었다 → 첫 착탄의 스윙(스킬 중 휘두른 것만)을 이어받는다: 미니멀리스트 S2 둘째 발 `strikeImpactKey`, 에이야퍄들라 S2·벨로네 S1·헬라그 S1·님프 S2의 다른 대상.
   - 슈 S3: 공격 묶음은 FirstSucceed(Attack → Heal) — 적을 치면 키트 'swing' 신호 `Attack`으로 자식 1(START·HIT `attack.2.1`), 적 없이 치유하면 자식 2.
   - 위셔델 S1: 사격 `wisdel:s1`(`projectile_chr_wisdel_s1` HIT, 대상마다), 여진은 라운드마다 kitHit `wisdel:bomb`(`projectile_chr_wisdel_s1_shock` HIT, 대상 수 `n`).
-  - 쏜즈 더 로드스타 S2: 연금 유닛 착지 `thorn2:s2`(`projectile_chr_thorn2_s2` REACH, 첫 fx `zone`의 `reach`), 틱은 적마다 `thorn2:s2hit`(`thorn2_s2_damage` ON_BUFF_TRIGGER PlayAudio, 'dmg' 9번째 칸). 그 투사체의 STOP은 안 이음.
+  - 쏜즈 더 로드스타 S2: 연금 유닛 착지 `thorn2:s2`(`projectile_chr_thorn2_s2` REACH, 첫 fx `zone`의 `reach`), 틱은 적마다 `thorn2:s2hit`(`thorn2_s2_damage` ON_BUFF_TRIGGER PlayAudio, 'dmg' 9번째 칸). 그 투사체의 STOP은 2026-12-08부터 영역이 끝날 때 → 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S1·S2.
   - 울피아누스 S3: 닻 착지 kitHit `ulpia:s3reach`(`projectile_chr_ulpia_s3` REACH, 적이 없어도).
 - 목록 지금 10건(모두 `none`). 근거는 뱅크 이름 대조이고 프리팹까지 읽지는 않았다.
 - 확인: 지마·페페 수정을 각각 되돌리면 `char_1051_headb2 S3`·`chess_char_6_06_b`가 실패하고, 목록에 낡은 항목을 넣어도 실패한다.
@@ -819,15 +819,23 @@
     `…_attach` HIT `p_imp_whtolfdrkslfnl_s`(fx `drone`에 `lock` 1; 전에는 순항 투사체 HIT `p_imp_whtolfdrksltr_s`가 났다 — 그것은 이제 돌아다니는 늑대의
     1초 펄스만).
   - 쏜즈 더 로드스타 S3: 스킬 프리팹 `Token` 능력이 오퍼레이터마다 던지는 `projectile_chr_thorn2_s3`(수명 0.5초)의 STOP `p_atk_trshldacyd_h` →
-    S3 시전의 fx `zone`(`thrown` 1)의 `k` `[['thorn2:s3', 0.5]]` — 던진 뒤 0.5초, 멈출 때(2026-12-08, 전에는 타격 순간). 공식 클라에서 확인: STOP은
-    `Projectile.StopMe` → `OnProjectileStop`이 내고, 이 투사체는 `Projectile.OnTick`이 시간이 `_lifeTime`에 닿을 때 이동 틱보다 먼저 멈춘다 — 이동
-    `AdvancedMovement` TWO_POINTS가 그 시간에 걸쳐 옮기므로 멈춤이 도착을 시킨다(`_forceReachedWhenTimeup`). 맞혀도(`_stopAfterFirstHit`·`_stopAfterMaxHit`
-    없음), 그녀가 떠나도(`_stopWhenSourceInvalid` 없음) 안 멈춘다. [추정·미조사: 한 틱 앞서 0.1 안에 닿을 만큼 가까운 칸(그녀 자신)에 던진 것은 이동 틱에 도착해
-    그때 바로 멈추거나, `Token` 능력의 블랙보드가 실려 오면 `projectile_delay_time`만큼 더 산다(`AdvancedMovement.DoCheckReached` → `EnsureLifeTime`) —
-    `GetLerpRatio`와 그 블랙보드를 안 읽음] 재발 방지: `test/audio-skill-projectiles.test.js` 「each thrown unit: its STOP once …」. 영역(다각형 `projectile_chr_thorn2_s3_polygon`)이 닿을 때 칸이 둘 이상이면 그 `PolygonSelectorHitBehaviour`가
+    S3 시전의 fx `zone`(`thrown` 1)의 `k` `[['thorn2:s3', 0.5 + 영역 시간]]` — 영역이 끝날 때(2026-12-08: 전에는 타격 순간, 그다음 던진 뒤 0.5초).
+    공식 클라에서 확인: STOP은 `Projectile.StopMe` → `OnProjectileStop`이 내고, `Projectile.OnTick`은 시간이 `_lifeTime`에 닿으면 이동 틱보다 먼저 멈춘다.
+    이동 `AdvancedMovement` TWO_POINTS는 던진 자리→칸을 시간 비율(`GetLerpRatio`는 비율 그대로)로 옮기는데, 전투 틱이 클라 Fixed Timestep 0.0333333을
+    고정소수점으로 바꾼 값이라(`GlobalConsts.FIXED_DELTA_TIME_FP` → `BattleController.s_deltaPlayTimeFP`) 15틱이 0.4999995초 — `_lifeTime` 0.5에 못 미쳐
+    15번째 이동 틱이 칸 0.1 안에 놓는다(`DoCheckReached`). 그래서 모든 유닛이 닿고, 블랙보드(`Token` 능력의 것 = 스킬 블랙보드, `Projectile.ActionController.Init`)의
+    `projectile_delay_time`만큼 더 산다(`EnsureLifeTime`) — 재능 「심상」이 시전 때 그 값을 늘리므로 영역(닿는 때 0.5초 + 같은 값)과 함께 끝난다. 맞혀도
+    (`_stopAfterFirstHit`·`_stopAfterMaxHit` 없음), 그녀가 떠나도(`_stopWhenSourceInvalid` 없음) 안 멈춘다. [추정·엔진: 그녀의 총구 점에서 3D 1.5 안의 칸은
+    한 틱(0.75 안은 두 틱) 앞서 닿아 STOP도 그만큼 이르다 — 던질 때 총구 점의 자리는 안 읽음] 보스전(`AutoChessGameManager.StartBattle`의 스텝 모드)은
+    틱이 0.05초(`AutoChessBattleConst.DELTA_TIME_FP_IN_STEPMODE`)라 다르나 sim은 보스전도 1/30이라 아직 안 맞춤. 재발 방지: `test/audio-skill-projectiles.test.js` 「each thrown unit: its STOP once …」. 영역(다각형 `projectile_chr_thorn2_s3_polygon`)이 닿을 때 칸이 둘 이상이면 그 `PolygonSelectorHitBehaviour`가
     `_audioSignal` `thorn2_polygon_appear`(`p_atk_trshldacyl_s`, 상한 2·popOldest)를 낸다(`OnProjectileReached`, 공식 클라에서 확인) → 키트 fx `seaArea`(칸이
     둘 이상일 때만 옴)의 `delay`(0.5초, 영역이 닿는 때) 뒤에 키 `thorn2:s3area`; 그녀 칸 하나뿐이면 무음(2026-11-28, 전에는 늘 무음).
     재발 방지: `test/audio-skill-projectiles.test.js` 「引星棘刺 S3 area sound」.
+  - 쏜즈 더 로드스타 S1·S2(2026-12-08, 공식 클라에서 확인): 연금 유닛(`projectile_chr_thorn2_s1`·`_s2`, 수명 100초)은 이동 `AdvancedMovement`·
+    `Thorn2S2AdvancedMovement`(`DoCheckReached`는 물려받음) TRACE_TARGET_WITH_SPEED로 대상에 닿을 때 스킬 블랙보드 `projectile_delay_time`(「심상」 연장 포함)만큼
+    더 살아 영역이 끝날 때 멈춘다 → 키트 fx `zone`의 `k`에 `['thorn2:s1stop' | 'thorn2:s2stop', 영역 시간]`(STOP `p_atk_trshldacyd_h`). S1 착지 REACH
+    `p_imp_trshldacy_d`(`Projectile.DealProjectileReached`)는 아군 오라라 타격이 없어 안 났다 → 같은 fx의 `thorn2:s1`. [추정·엔진: 날아가는 시간(속도 10)은
+    키트 영역처럼 0으로 봄 — 영역 시작도 같이 옮길 일] 재발 방지: `test/audio-skill-projectiles.test.js` 「引星棘刺 S1 / S2 unit stop」.
   - 위셔델(선발) S3: 공격 묶음(`_mainAbility`, 자식 모두)의 `AimEff`가 대상에 `wisdel_s_3_mark[target]`(audioSignal `WISDEL_S3_MARK`, `p_atk_dkmrcaygnam`)
     → 휘두름마다(`MainAttack`과 달리 `AimEff`에는 `_waitForAttackEvent`가 없어 시전 순간에 붙음, 공식 클라에서 확인). `WISDEL_S3_BOMB_EFF`는 그 신호를 내는 곳이 EN 클라 캐릭터·스킬·투사체
     프리팹과 버프 템플릿에 없다 — 안 냄.

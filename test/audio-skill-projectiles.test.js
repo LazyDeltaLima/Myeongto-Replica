@@ -509,8 +509,9 @@ describe('丰川祥子 note births', () => {
 // 2026-11-28 (docs/rules/audio.md 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S3): the area (projectile_chr_thorn2_s3_polygon) reaching
 // sounds its PolygonSelectorHitBehaviour `_audioSignal` thorn2_polygon_appear when it has two tiles or more — the kit's 'seaArea',
 // its `delay` (the area's reach) after the strike; her tile alone sounds none. 2026-12-08: each unit thrown at an operator
-// (projectile_chr_thorn2_s3) sounds its STOP as it stops, its `_lifeTime` 0.5 s after the throw (Projectile.OnTick → StopMe →
-// OnProjectileStop), not at the strike — the 'zone' fx's `k` [key, 0.5].
+// (projectile_chr_thorn2_s3) sounds its STOP as it stops, not at the strike: it reaches its tile on the 15th tick, just short of
+// its `_lifeTime` 0.5, and lives the skill's `projectile_delay_time` more (AdvancedMovement.DoCheckReached → EnsureLifeTime) —
+// 0.5 s + the area's time after the throw, as the area ends: the 'zone' fx's `k` [key, 0.5 + dur].
 describe('引星棘刺 S3 area sound', () => {
   const AREA = 'p_atk_trshldacyl_s.mp3';
   const THROW = 'p_atk_trshldacyd_h.mp3';
@@ -557,11 +558,13 @@ describe('引星棘刺 S3 area sound', () => {
     assert.equal(areas[0].delay, 0.5, 'AttachToTarget _delayToStart');
   });
 
-  test('each thrown unit: its STOP once, as it stops 0.5 s after the throw', async () => {
-    const { thrown, throws } = await cast([{ uid: 2, chessId: 'chess_char_1_18_b', row: 9, col: 5 }]);
+  test('each thrown unit: its STOP once, as her area ends', async () => {
+    const { areas, thrown, throws } = await cast([{ uid: 2, chessId: 'chess_char_1_18_b', row: 9, col: 5 }]);
     assert.equal(thrown.length, 2, 'one unit thrown at each operator (her and the one beside her)');
-    assert.deepEqual(throws, thrown.map(() => ({ f: THROW, bank: 'kit:thorn2:s3', delay: 0.5 })),
-      'projectile_chr_thorn2_s3 STOP at its _lifeTime (docs/rules/audio.md 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S3), not at the strike');
+    const end = 0.5 + areas[0].duration;
+    assert.ok(areas[0].duration > 10, 'the area\'s time (projectile_delay_time)');
+    assert.deepEqual(throws, thrown.map(() => ({ f: THROW, bank: 'kit:thorn2:s3', delay: end })),
+      'projectile_chr_thorn2_s3 STOP 0.5 s + the area\'s time after the throw (docs/rules/audio.md 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S3), not at the strike or its _lifeTime');
   });
 
   test('her tile alone: none', async () => {
@@ -569,4 +572,53 @@ describe('引星棘刺 S3 area sound', () => {
     assert.equal(areas.length, 0);
     assert.deepEqual(sounds, []);
   });
+});
+
+// 2026-12-08 (docs/rules/audio.md 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S1·S2): her S1 / S2 alchemy unit
+// (projectile_chr_thorn2_s1 / _s2, `_lifeTime` 100) reaching its target lives the skill's `projectile_delay_time` more
+// (AdvancedMovement.DoCheckReached → EnsureLifeTime): its STOP sounds once, as its zone ends — the zone fx's `k` [key, duration];
+// S1's REACH sounds as it lands (an ally aura: no hit to sound it).
+describe('引星棘刺 S1 / S2 unit stop', () => {
+  const STOP = 'p_atk_trshldacyd_h.mp3';
+  const REACH = { 0: 'p_imp_trshldacy_d.mp3', 1: 'p_imp_trshldacy_h.mp3' };
+
+  test('the keys', { skip }, () => {
+    const audio = indexAudio(JSON.parse(readFileSync(OFFICIAL, 'utf8')));
+    for (const [k, f] of [['thorn2:s1', REACH[0]], ['thorn2:s1stop', STOP], ['thorn2:s2stop', STOP]]) {
+      assert.equal(file(audio.bank(KIT_HIT_BANKS[k])?.[0]), f, k);
+      assert.equal(file(manifest.audio.sfx.kit[k]), f, `${k} in the manifest`);
+    }
+  });
+
+  for (const skillIndex of [0, 1]) {
+    test(`S${skillIndex + 1}: its landing, then its STOP once as its zone ends`, async () => {
+      const { makeBattle, enemyRec } = await import('./helpers/battleHarness.js');
+      const dummy = enemyRec({ key: 'e_d', hp: 1e9, speed: 0, mass: 0, def: 0, res: 0 });
+      const h = makeBattle({ defs: { enemies: { e_d: dummy } }, timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 }, captureNoisy: true,
+        units: [{ uid: 1, chessId: 'chess_char_5_15_a', skillIndex, row: 10, col: 5 }, { uid: 2, chessId: 'chess_char_1_18_b', row: 9, col: 5 }] });
+      h.step();
+      const u = h.unit(1);
+      assert.equal(u.skill.id, `skchr_thorn2_${skillIndex + 1}`);
+      h.spawn('e_d', { pos: [10, 6] });
+      h.unit(2).hp = h.unit(2).maxHp * 0.5;
+      const a = manager();
+      a.setFieldUnits([...h.b.allyUnits, ...h.b.enemies].filter((x) => x.alive).map((x) => (x.side === 'enemy'
+        ? { id: x.id, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' }
+        : { id: x.id, kind: 'op', side: 'ally', spine: x.def.charId, ...(x === u ? { skillIndex } : null) })));
+      const zones = [];
+      for (let i = 0, n = Math.round(3 / h.b.dt); i < n && !zones.length; i++) {
+        if (!u.skill.activations) u.skill.gainSp?.(999);
+        h.step();
+        const ev = h.events.splice(0);
+        zones.push(...ev.filter((e) => e[0] === 'fx' && e[1] === 'zone' && Array.isArray(e[4]?.k)).map((e) => e[4]));
+        a.handleBattleEvents(ev);
+      }
+      assert.equal(zones.length, 1, 'one unit thrown');
+      assert.ok(zones[0].duration > 5, 'its zone time (projectile_delay_time)');
+      const key = `kit:thorn2:s${skillIndex + 1}`;
+      assert.deepEqual(a.played.filter((p) => p.f === STOP), [{ f: STOP, bank: `${key}stop`, delay: zones[0].duration }],
+        'the unit\'s STOP once, as its zone ends (docs/rules/audio.md 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S1·S2)');
+      assert.equal(a.played.filter((p) => p.f === REACH[skillIndex] && p.bank === key).length, 1, 'its REACH as it lands');
+    });
+  }
 });

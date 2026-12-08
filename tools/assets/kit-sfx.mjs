@@ -191,7 +191,7 @@ export const KIT_HIT_BANKS = Object.freeze({
   'whitw2:s3born': 'battle.ON_PROJECTILE_BORN.projectile_chr_whitw2_funnel_s3',
   'whitw2:mark': 'battle.ON_BUFF_SHOW_EFFECT.whitw2_find_target_mark',
   'whitw2:s3lock': 'battle.ON_PROJECTILE_HIT.projectile_chr_whitw2_funnel_s3_attach',
-  // 引星棘刺 S3: each alchemy unit thrown at an operator (skill prefab Token → projectile_chr_thorn2_s3, STOP)
+  // 引星棘刺 S3: each alchemy unit thrown at an operator (skill prefab Token → projectile_chr_thorn2_s3, STOP — as her area ends)
   'thorn2:s3': 'battle.ON_PROJECTILE_STOP.projectile_chr_thorn2_s3',
   // 2026-11-28: its area reaching over two tiles or more (projectile_chr_thorn2_s3_polygon's PolygonSelectorHitBehaviour
   // `_audioSignal`, as the polygon reaches; public/js/audio.js 'seaArea')
@@ -200,6 +200,11 @@ export const KIT_HIT_BANKS = Object.freeze({
   // anchor landing, enemies or none (the skill's AOEAttack projectile)
   'thorn2:s2': 'battle.ON_PROJECTILE_REACH.projectile_chr_thorn2_s2',
   'thorn2:s2hit': 'battle.ON_CUSTOM_TRIGGER.thorn2_s2_projectile_hit',
+  // 2026-12-08: 引星棘刺 S1's unit landing on the ally (projectile_chr_thorn2_s1 REACH), and her S1 / S2 units stopping as their
+  // zone ends (STOP: on reaching they live `projectile_delay_time` more — op-thorn2.js)
+  'thorn2:s1': 'battle.ON_PROJECTILE_REACH.projectile_chr_thorn2_s1',
+  'thorn2:s1stop': 'battle.ON_PROJECTILE_STOP.projectile_chr_thorn2_s1',
+  'thorn2:s2stop': 'battle.ON_PROJECTILE_STOP.projectile_chr_thorn2_s2',
   'wisdel:s1': 'battle.ON_PROJECTILE_HIT.projectile_chr_wisdel_s1',
   'ulpia:s3reach': 'battle.ON_PROJECTILE_REACH.projectile_chr_ulpia_s3',
   // 维什戴尔 S3: each attack's AimEff marks its target (wisdel_s_3_mark[target], audioSignal WISDEL_S3_MARK)
