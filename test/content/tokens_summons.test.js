@@ -136,6 +136,37 @@ test('#4 audio classes (official ON_UNIT_DEAD/BORN defaults): only operators pla
   assert.deepEqual(played.slice(2), [SFX.battle.charDie]);
 });
 
+// docs/rules/audio.md 「소환물·장치의 죽음 소리」: the deploy signal follows bit 1 of the prefab's _useIdForAudioSignalMask
+// (Character.PlayAudioSignal: ON_UNIT_BORN.<own id> with the bit, else .char / .token; tools/assets/plan.mjs ownIdSignals)
+test('deploy sound follows _useIdForAudioSignalMask bit 1: an own-id signal without its bank is silent (안젤리나 더 멜로우 위시, 사막의 오벨리스크)', () => {
+  const ca = JSON.parse(readFileSync(path.join(ROOT, 'tools', 'assets', 'local-char-audio.json'), 'utf8'));
+  let own = 0, off = 0;
+  for (const [id, e] of Object.entries(ca)) {
+    const u = SFX.units[id];
+    if (!u || typeof e?.idSig !== 'number') continue;
+    if (e.idSig & 1) {
+      if (u.born) own++;
+      else { assert.equal(u.bornOff, 1, `${id}: ON_UNIT_BORN.${id} has no bank → bornOff`); off++; }
+    } else {
+      assert.ok(!u.born && !u.bornOff, `${id}: keyed by its class (bit 1 unset) → no own deploy sound`);
+      for (const d of Object.values(u.dub || {})) assert.ok(!d.born, `${id}: no dub of an own deploy bank it never plays`);
+    }
+  }
+  assert.ok(own >= 40 && off >= 4, `the sweep ran (${own} own deploy banks, ${off} silent)`);
+  const AG = 'char_1015_aglna2', OB = 'token_10011_beewax_oblisk';
+  const ag = { side: 'ally', kind: 'op', def: AG, defId: AG }, ob = { side: 'ally', kind: 'token', def: OB, defId: OB };
+  assert.equal(deploySfxUrl(manifest, ag), null, '안젤리나 더 멜로우 위시: no b_char_set');
+  assert.equal(deploySfxUrl(manifest, ob), null, '사막의 오벨리스크: no b_char_tokenset');
+  // through the battle event and the prep drop-in
+  const { a, played } = recordingAudio();
+  a.setFieldUnits([{ id: 1, ...ag, spine: AG }, { id: 2, ...ob, spine: OB }]);
+  a.handleBattleEvents([['deploy', 1], ['deploy', 2]]);
+  assert.deepEqual(played, [SFX.kit['aglna2:born']], 'her Born clip sound only (AudioWhenPlayAnimation), the obelisk silent');
+  a.prepDeploy({ kind: 'op', defId: AG, spine: AG }, 7);
+  a.prepDeploy({ kind: 'token', defId: OB, spine: OB }, 8);
+  assert.equal(played.length, 1, 'prep drop-ins silent too');
+});
+
 test('#4 die events carry their reason: a retreat plays no knock-down sound, a knock-out does (integration)', REAL, () => {
   const h = makeBattle({
     defs: { chess: { test_guard: guard() }, enemies: { enemy_dummy: dummy() } }, timeLimit: 60, autoFinish: false,

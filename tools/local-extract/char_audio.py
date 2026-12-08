@@ -29,6 +29,9 @@ when, so tools/assets/plan.mjs reads them from tools/assets/local-char-audio.jso
                                                      Character.PlayAudioSignal keys ON_UNIT_BORN (bit 1) / ON_UNIT_DEAD (bit 2)
                                                      by the unit's own id, else by its class (`char` / `token`); an own-id
                                                      signal without a bank is silent (docs/rules/audio.md 「소환물·장치의 죽음 소리」)
+      "idSkill": [i, …],                             (2026-12-08) the skills (indices of `skillProj`) whose prefab sets AppearSkill
+                                                     `_overrideAudioSignalId`: with such a skill an own-id signal is keyed by the
+                                                     skill id instead (Character.PlayAudioSignal); absent = none
       "skills": { name: [key, …] },                  an enemy's skills (its Skills/<name> GameObjects): their projectiles
       "skillSig": { name: 0 | 1 },                   an enemy skill's EnemySkill `_addEnemyIdToSignalId`: EnemySkill.AssignData
                                                      signals it as `'{enemy id}.{name}'` when 1, as its bare `name` when 0
@@ -405,8 +408,17 @@ def main():
             sk_proj = {}
             for gp, d, _ in skills_tree(client):
                 proj_keys(d, sk_proj.setdefault(gp.split('/')[0], []))
+                if d.get('_overrideAudioSignalId') == 1:   # AppearSkill (2026-12-08: 槐琥 S1, 弑君者 S2 / S3 in EN 1014)
+                    id_skill.add(gp.split('/')[0])
             ctx[client] = (Projectiles(client), Classes(client), sk_proj)
         return ctx[client]
+    id_skill = set()   # the skill prefabs that key their unit's own-id signals by the skill id (`idSkill`)
+
+    def skill_ids(e, pids):
+        """`idSkill` of an entry: the indices of `pids` (its skill prefabs, `skillProj` order) in id_skill."""
+        hit = [i for i, pid in enumerate(pids) if pid in id_skill]
+        if hit:
+            e['idSkill'] = hit
     prefabs = char_skill_prefabs()
     out = json.loads(OUT.read_text(encoding='utf-8')) if OUT.exists() else {}
     out.pop('$comment', None)
@@ -433,6 +445,7 @@ def main():
         e['proj'] = [projectiles.closure(lst) for lst in e['proj']]
         close_ab(e, projectiles)
         e['skillProj'] = [[k for k in projectiles.closure(sk_proj.get(pid) or []) if k not in mode_keys] for pid in (prefabs.get(cid) or [])]
+        skill_ids(e, prefabs.get(cid) or [])
         e['talentProj'] = [k for k in projectiles.closure(e['talentProj']) if k not in mode_keys]
         out[cid] = e
     if toks:
@@ -462,6 +475,7 @@ def main():
                         e['proj'] = [projectiles.closure(lst) for lst in e['proj']]
                         close_ab(e, projectiles)
                         e['skillProj'] = [[k for k in projectiles.closure(sk_proj.get(sid) or []) if k not in mode_keys]] if sid else []
+                        skill_ids(e, [sid] if sid else [])
                         e['talentProj'] = [k for k in projectiles.closure(e['talentProj']) if k not in mode_keys]
                         if 'PersistentData' in str(base):
                             e['_from'] = 'persistent'

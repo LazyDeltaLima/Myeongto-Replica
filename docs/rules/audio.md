@@ -1329,17 +1329,27 @@
   (`Withdraw` `_withdrawSource`·`_switchToDeadState`)을 걸고 `Character.Withdraw`가 `DEADLIKE_WITHDRAW`로 끝낸다 — 사망류라 `ON_UNIT_DEAD`가 나가지만 키가
   `ON_UNIT_DEAD.token_10008_cqbw_box`이고 그런 뱅크가 없어 **무음**이다. 수명이 다하거나 W와 함께 사라질 때도 같은 키라 무음. 전에는 소환물 쓰러짐(`b_char_tokendead`)을 냈다.
 - 구현(원인 제거): 추출기 `tools/local-extract/char_audio.py`가 오퍼레이터·소환물 항목에 마스크를 `idSig`로 적고(`tools/assets/local-char-audio.json`),
-  매니페스트 생성 `tools/assets/plan.mjs` `ownIdDeath`가 비트 2면 자기 `ON_UNIT_DEAD` 뱅크를, 없으면 `dieOff`를, 비트 2가 아니면 자기 뱅크를 버리고 부류 기본을 쓰게
+  매니페스트 생성 `tools/assets/plan.mjs` `ownIdSignals`가 비트 2면 자기 `ON_UNIT_DEAD` 뱅크를, 없으면 `dieOff`를, 비트 2가 아니면 자기 뱅크를 버리고 부류 기본을 쓰게
   한다(`idSig`가 없는 항목이면 생성이 멈춤). `public/js/audio.js deathSfxUrl`은 `dieOff`면 무음. 이 갈래로 무음이 된 소환물 9종: 적 방향, 샴페인 폭탄
   (`token_10031_swire2_gdtrap` — 키트의 `consumed`로 이미 무음), 메딕프로브(`token_10000_silent_healrb`), 밤의 등불(`token_10029_slent2_protrb`), 저주인형
   (`token_10006_vodfox_doll`), 사막의 오벨리스크(`token_10011_beewax_oblisk`), 본능의 부름(`token_10054_phatm2_encdool`), 칼튼(`token_10073_morphs_ghost`),
   战术锚点(`token_10068_kalts2_mtship`). 자기 뱅크를 버린 유닛은 지금 데이터에 없다.
-- 배치음(비트 1)은 아직 이 마스크를 따르지 않는다 → 묶음 audio-C 「배치음도 `_useIdForAudioSignalMask`를 따를 것」.
-- 재발 방지: 원인 제거 — `tools/assets/plan.mjs ownIdDeath`가 `local-char-audio.json` `idSig`를 읽음; 실제 사건 길 `test/audio-skill-projectiles.test.js`
-  「W mine and D12 sounds」(지뢰가 터지고 물러날 때 소환물 쓰러짐이 없음). [화면 미확인]
+- 배치음(비트 1, 2026-12-08): 같은 `ownIdSignals`가 비트 1이면 자기 `ON_UNIT_BORN` 뱅크를, 없으면 `bornOff`를, 비트 1이 아니면 자기 뱅크(와 그 더빙,
+  `skill-mode-sfx.mjs dubbedSfx`의 `born`)를 버리고 부류 기본(`.char` b_char_set / `.token` b_char_tokenset)을 쓰게 한다. `audio.js deploySfxUrl`은 `bornOff`면
+  무음 — 전투 'deploy'와 정비 낙하(`prepDeploy`) 모두. 지금 데이터(EN 프리팹)에서 바뀐 것은 비트 1인데 뱅크가 없는 넷: 안젤리나 더 멜로우 위시(선발 오퍼레이터
+  `char_1015_aglna2`, 마스크 3 — 배치 때 그의 Born 클립 소리 `aglna2:born`만 남음), 사막의 오벨리스크(`token_10011_beewax_oblisk`), 체리 3호(`token_10037_mitm_trshrb`),
+  재구성체(`token_10050_monstr_prosts`) — 전에는 b_char_set / b_char_tokenset을 냈다. 자기 배치 뱅크가 있는 유닛은 모두 비트 1이라 자기 뱅크를 버린 유닛은 없다.
+- 스킬 id 키: `overrideAudioSignalId`를 덮는 스킬은 `AppearSkill`뿐이고(`_overrideAudioSignalId`), EN `[uc]skills.ab`에서 켜진 스킬은 槐琥 S1·弑君者 S2·S3뿐(둘 다 이 모드에
+  없음). 추출기가 그런 스킬을 `idSkill`(스킬 순번)로 적고, 마스크가 있는 유닛에 `idSkill`이 있으면 매니페스트 생성이 멈춘다(스킬별 배치·죽음 소리를 먼저 만들 것).
+- 재발 방지: 원인 제거 — `tools/assets/plan.mjs ownIdSignals`가 `local-char-audio.json` `idSig`·`idSkill`을 읽음; 실제 사건 길 `test/audio-skill-projectiles.test.js`
+  「W mine and D12 sounds」(지뢰가 터지고 물러날 때 소환물 쓰러짐이 없음), `test/content/tokens_summons.test.js` 「deploy sound follows _useIdForAudioSignalMask bit 1」. [화면 미확인]
 
 ### 望 棋子 효과음 (관리자 제보 2026-10-07: 터지는 소리, 재능 바둑돌 배치음)
-- 터진 돌은 사망음이 없다(fx `consumed`) [추정·엔진: `ON_UNIT_DEAD`는 사망류 이유(`HP_ZERO`·`FALLDOWN`·`DEADLIKE_WITHDRAW`·`HP_ZERO_WITH_NO_SOURCE`)일 때만 나고(`Entity.IfReasonIsDeath`) 돌은 `Withdraw {_switchToDeadState: false}`로 물러나므로 사망류가 아니라고 봄 — `Character.Withdraw`에서 그 이유까지의 길은 끝까지 안 읽음].
+- 터진 돌은 사망음이 없다(fx `consumed`) — 공식 클라·프리팹에서 확인(2026-12-08): 돌의 스킬 프리팹 `sktok_wang_1`·`_3`(S2는 `ExplodeCross`·`ExplodeRow`·`ExplodeCol` 셋)의
+  터지는 능력에 붙은 `ActionToOwner`가 능력 사건 5에서 `Withdraw {_withdrawSource: true, _switchToDeadState: false, _force: false}`를 돌리고, `Nodes.Withdraw`는
+  `manual` 거짓으로 `Character.Withdraw`를 불러 끝난 이유가 `SILENT_WITHDRAW`(사망 상태 아님·손 철수 아님)다. `BattleController.OnUnitFinished`는 이 이유에 아무 신호도
+  내지 않으므로, 마스크 3에 자기 `ON_UNIT_DEAD` 뱅크(b_char_tokendead)가 있어도 터진 돌은 무음이다. 돌 프리팹의 재능 버프(`wang_stone1_t_1[trigger]`)와
+  `wang_stone*` 템플릿에는 다른 철수·사망 노드가 없다(`ActionToOwner`가 물리는 출처가 돌 자신인지는 따로 읽지 않았다 — 돌이 물러나는 노드가 이것뿐이라 그렇게 봄).
 - 공식(EN `audio_data.json` + zh_CN `buff_template_data.json`): 놓은 바둑돌(토큰)이 터지면 그 토큰 능력 `ON_ABILITY_START.sktok_wang_<n>`
   = **p_atk_stwctp_d / _h / _s**(Battle_P_SAtk) + 타격 p_imp_stwctp_*(Battle_P_SImp). 우리는 타격음만 냈다(빠진 쪽 = 터지는 소리 자체).
   - S1 取势 타격 `wang_stone1_t[damage_audio]`: 적에게 거는 `wang_stone1_t[damage]`(지속 `sluggish`, `triggerInterval 1`, 첫 발 즉시)의 자식 버프가
@@ -1351,8 +1361,7 @@
 - 고친 것: `tools/assets/kit-sfx.mjs` 키 5개(`wang:1s/2s/2fs/3s`, `wang:thrown`, 파일 5개 새로 받음), `audio.js kitStartKey`(터지는 소리 → 그다음 `kitHitKey` 타격),
   S1의 `wang:1`은 `server/sim/content/kits/ops/op-wang.js` DoT 틱마다 소리 전용 fx `kitHit`(`zone`에서는 S1 타격음을 빼 이중 재생 없음). 재능 바둑돌은 같은 틱의 `summon` fx `follower`
   플래그로 알아보고 토큰 탄생음 대신 `wang:thrown`.
-- 안 한 것 [추정·화면]: 다 쓴 바둑돌의 `ON_UNIT_DEAD`(b_char_tokendead) — 우리 시뮬레이션은 터진 바둑돌을 퇴장시키지만 `consumed`라 무음으로 둔다(공식이 이때 죽음 소리를
-  내는지 자료로 확인 못 함 — 공식 녹화로 확인할 것). 동시에 여럿 터질 때는 공식 popOldest(최대 1~2) 그대로(2026-10-10, 키별 160ms 간격 삭제).
+- 다 쓴 바둑돌의 `ON_UNIT_DEAD`(b_char_tokendead): 우리 시뮬레이션은 터진 바둑돌을 퇴장시키고 `consumed`라 무음 — 공식과 같다(첫 항목). 동시에 여럿 터질 때는 공식 popOldest(최대 1~2) 그대로(2026-10-10, 키별 160ms 간격 삭제).
 - 확인: `test/local-patch.test.js` 「望 client-data rules」(틱 수 = kitHit 수, 시뮬 수정 전 실패 확인), 「望 (maintainer report 2026-10-07)」, `test/local-patch-audio.test.js`
   「望 stone pop」·跟子 배치. 디버그 아레나(샌드백을 활성 바둑돌 칸으로 옮김) —
   S1 p_atk_stwctp_d + p_imp_stwctp_d, 이후 1초마다 p_imp_stwctp_d(총 7), S2 _h, S3 _s, 재배치 바둑돌 tkin, 재능 바둑돌 tkpa(tkin 없음).

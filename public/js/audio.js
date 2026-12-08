@@ -757,7 +757,7 @@ function tokenDieUrl(manifest) {
  * explosion is the sound) is silent, and so is an operator leaving without being knocked out, when the event says so
  * (`reason` ≠ 'killed').
  * 2026-12-08, docs/rules/audio.md 「소환물·장치의 죽음 소리」: a unit whose prefab keys its death signal by its own id and
- * has no bank of that name (sfx.units[def].dieOff, tools/assets/plan.mjs ownIdDeath — W's 此面向敌) dies silent.
+ * has no bank of that name (sfx.units[def].dieOff, tools/assets/plan.mjs ownIdSignals — W's 此面向敌) dies silent.
  * @param {any} manifest data/assets.json (any: data read field by field)
  * @param {{ side?: string, kind?: string, defId?: string, def?: string, boss?: boolean }|null} info
  * @param {{ consumed?: boolean, reason?: string|null }} [o]
@@ -780,12 +780,16 @@ export function deathSfxUrl(manifest, info, { consumed = false, reason = null } 
 /**
  * Deployment sound of an allied unit ('deploy' event): its own ON_UNIT_BORN sound, else operators b_char_set
  * (sfx.battle.deploy), summons b_char_tokenset (tokenDeploy); stage devices have none.
+ * 2026-12-08, docs/rules/audio.md 「소환물·장치의 죽음 소리」: a unit whose prefab keys its deploy signal by its own id and
+ * has no bank of that name (sfx.units[def].bornOff, tools/assets/plan.mjs ownIdSignals — 안젤리나 더 멜로우 위시) is silent.
  * @returns {string|null}
  * @param {any} manifest data/assets.json @param {Parameters<typeof unitSoundClass>[0]} info (any: data read field by field)
  */
 export function deploySfxUrl(manifest, info) {
   if (!info || info.side === 'enemy') return null;
-  const own = manifest?.audio?.sfx?.units?.[/** @type {string} */ (info.def)]?.born;
+  const mine = manifest?.audio?.sfx?.units?.[/** @type {string} */ (info.def)];
+  if (mine?.bornOff) return null;
+  const own = mine?.born;
   if (typeof own === 'string') return own;
   const b = manifest?.audio?.sfx?.battle ?? {};
   const cls = unitSoundClass(info);
@@ -2656,8 +2660,6 @@ export class AudioManager {
             if (opening && this.voicePolicy) this._armBattleStartLine(step); // summons come last: they move it on too
           }
           if (this._skillEarly?.has(e[1])) this._flushSkillEarly(e[1]); // local patch: its deploy-time skill (see 'spawn')
-          const m = this.getManifest();
-          const url = deploySfxUrl(m, u);
           // the battle start's line (the opening deployment, below) and the 部署 line of a later deployment
           // (a knocked-out operator redeploying in the same battle is one of the others; a summon says nothing).
           // Kept ahead of the deploy-SFX guards below: the voice channel is independent of the unit sound's roll.
@@ -2676,7 +2678,7 @@ export class AudioManager {
               if (!this.voice(u.def, 'start')) this.voice(u.def, 'place', { unitKey: e[1] });
             } else this.voice(u.def, 'place', { unitKey: e[1] });
           }
-          if (!url) continue;
+          // (no deploy sound — a device, or an own-id signal without its bank (bornOff) — still lets the clip sounds below play)
           // local patch (maintainer report 2026-10-07): a piece dropped in by the prep just before the battle began sounded there
           const prep = this._prepDeployAt?.get(u.def);
           if (prep != null && now - prep < PREP_DEPLOY_OVERLAP_MS) continue;

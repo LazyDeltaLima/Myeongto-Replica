@@ -269,21 +269,29 @@ function unitSounds(audio, sfx) {
 
 /**
  * 2026-12-08, docs/rules/audio.md 「소환물·장치의 죽음 소리」: Character.PlayAudioSignal keys an operator's / summon's
- * ON_UNIT_DEAD by its own id only when its prefab sets bit 2 of `_useIdForAudioSignalMask` (local-char-audio.json `idSig`),
- * else by its class (`battle.ON_UNIT_DEAD.char` / `.token`), and the middleware plays a missing bank as nothing. So a unit
- * keyed by its own id without a bank dies silent (`dieOff`: W's 此面向敌), and one keyed by its class drops its own bank.
- * Call it on the pickUnitSfx result before unitSounds / unitGroups; returns the flag to store in the unit's entry.
+ * ON_UNIT_BORN (bit 1 of its prefab's `_useIdForAudioSignalMask`, local-char-audio.json `idSig`) and ON_UNIT_DEAD (bit 2)
+ * by its own id when the bit is set, else by its class (`battle.ON_UNIT_BORN.char` / `.token`, `ON_UNIT_DEAD.…`), and the
+ * middleware plays a missing bank as nothing. So a unit keyed by its own id without a bank is silent there (`bornOff`:
+ * 안젤리나 더 멜로우 위시, 사막의 오벨리스크 …; `dieOff`: W's 此面向敌), and one keyed by its class drops its own bank
+ * (and a dub of it, skill-mode-sfx.mjs dubbedSfx). A skill whose prefab overrides the signal id (`idSkill`: AppearSkill
+ * `_overrideAudioSignalId`, 槐琥 S1) keys them by the skill id instead — not built: the generation stops on it.
+ * Call it on the pickUnitSfx result before unitSounds / unitGroups; store the flags in the unit's entry.
  * @param {Record<string, unknown>} sfx @param {string} id @param {any} ca its local-char-audio.json entry
- * @returns {boolean} the death signal is the unit's own and has no bank
+ * @returns {{ bornOff: boolean, dieOff: boolean }} the signal is the unit's own and has no bank
  */
-function ownIdDeath(sfx, id, ca) {
-  if (!ca) return false;
+function ownIdSignals(sfx, id, ca) {
+  if (!ca) return { bornOff: false, dieOff: false };
   if (typeof ca.idSig !== 'number') {
     throw new Error(`${id}: its tools/assets/local-char-audio.json entry has no idSig (_useIdForAudioSignalMask) — re-extract it: `
       + `.venv-extract/bin/python tools/local-extract/char_audio.py --id ${id} (docs/rules/audio.md 「소환물·장치의 죽음 소리」)`);
   }
-  if (!(ca.idSig & 2)) { delete sfx.die; return false; }
-  return !sfx.die;
+  if ((ca.idSig & 3) && Array.isArray(ca.idSkill) && ca.idSkill.length) {
+    throw new Error(`${id}: skill ${ca.idSkill.join(', ')} overrides its own-id sound signal (AppearSkill _overrideAudioSignalId: `
+      + `ON_UNIT_BORN / ON_UNIT_DEAD keyed by the skill id) — build that per skill first (docs/rules/audio.md 「소환물·장치의 죽음 소리」)`);
+  }
+  if (!(ca.idSig & 1)) delete sfx.born;
+  if (!(ca.idSig & 2)) delete sfx.die;
+  return { bornOff: !!(ca.idSig & 1) && !sfx.born, dieOff: !!(ca.idSig & 2) && !sfx.die };
 }
 
 /** Expected bytes for a 07 {url, bytes} record when it matches `url`. */
@@ -505,8 +513,9 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
       hit: firstBank(audio, [...defProj.flatMap((k) => [`battle.ON_PROJECTILE_HIT.${k}`, `battle.ON_PROJECTILE_REACH.${k}`]),
         `battle.ON_PROJECTILE_HIT.projectile_chr_${short}`, `battle.ON_PROJECTILE_HIT.projectile_chr_${short}_default`]) };
     const sfx = pickUnitSfx(defaultModeBanks(audio.unitBanks.get(id), info), { operator: true, defaultZero: !!info, projectile: proj });
-    const dieOff = ownIdDeath(sfx, id, charAudio[id]);
+    const { bornOff, dieOff } = ownIdSignals(sfx, id, charAudio[id]);
     const { roles: u, mix } = unitSounds(audio, sfx);
+    if (bornOff) u.bornOff = 1;
     if (dieOff) u.dieOff = 1;
     const skillSfx = {};
     const skillPaths = {}; // local patch: start sound paths per index (their mixer groups, skill-mode-sfx.mjs unitGroups)
@@ -585,7 +594,11 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     if (ends) u.ends = ends;
     // docs/rules/audio.md 「더빙 효과음」: the deploy / skill-start banks a dub replaces (浊心斯卡蒂), in the planned dubs
     const dub = dubbedSfx(audio, id, (o.skills || []).filter((k) => idx.includes(k.index)), [voiceLang, ...Object.values(VOICE_TWINS)], dubLeaf);
-    if (dub) u.dub = dub;
+    // a dub replaces the bank of the signal played: an operator deployed as `ON_UNIT_BORN.char` (ownIdSignals) never sounds its own
+    if (dub && charAudio[id] && !(charAudio[id].idSig & 1)) {
+      for (const [lang, d] of Object.entries(dub)) { delete d.born; if (!Object.keys(d).length) delete dub[lang]; }
+    }
+    if (dub && Object.keys(dub).length) u.dub = dub;
     if (Object.keys(u).length) unitsSfx[id] = u;
   }
   const cardOnly = new Set();
@@ -638,8 +651,9 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     }
     tokens[id] = entry;
     const tokenSfx = pickUnitSfx(audio.unitBanks.get(id)); // local patch: kept for its mixer groups
-    const dieOff = ownIdDeath(tokenSfx, id, charAudio[id]);
+    const { bornOff, dieOff } = ownIdSignals(tokenSfx, id, charAudio[id]);
     const { roles: u, mix } = unitSounds(audio, tokenSfx);
+    if (bornOff) u.bornOff = 1;
     if (dieOff) u.dieOff = 1;
     if (mix) u.mix = mix;
     const tokenGrp = unitGroups(audio, tokenSfx); if (tokenGrp) u.grp = tokenGrp; // local patch
