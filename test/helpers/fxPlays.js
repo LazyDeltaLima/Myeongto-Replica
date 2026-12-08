@@ -69,7 +69,6 @@ export const PLAYS = Object.freeze({ keys: {
     { role: 'held', n: 'blaze2_revive_buff', b: 'blaze2_t_2[reborn_state]', if: ['!CheckUnitCurrentMode(1)'] },
   ] },
   'nymph_t_1[listener]': { when: [
-    { role: 'held', n: 'nymph_talent_buff_01', b: 'nymph_t_1[ep_damage]', if: ['FilterEPBreakRecoveryType', '!CheckContainsBuff(nymph_e_003_t_1[ep_damage]|nymph_t_1[ep_damage])'] },
     { role: 'held', n: 'nymph_talent_buff_01', b: 'nymph_t_1[ep_damage]', if: ['FilterEPBreakRecoveryType'] },
   ] },
   'kalts2_s_3[indicator_fx]': { held: ['kalts2_skill_03_indicator_head_01'] },
@@ -118,7 +117,6 @@ export const PLAYS = Object.freeze({ keys: {
     { role: 'held', n: 'rockr_buff_01', b: 'rockr_t_1[effect_1]', if: ['FilterByBuffStackCount(EQUALS @max_stack_cnt rockr_t_1[atk])'] },
   ] },
   'ascln_t_1': { when: [
-    { role: 'held', n: 'ascln_buff_01', b: 'ascln_t_1[debuff]', if: ['CheckMotionMode'] },
     { role: 'held', n: 'ascln_buff_01', b: 'ascln_t_1[debuff]', if: ['FilterDamageModifer'] },
     { role: 'held', n: 'ascln_buff_02', b: 'ascln_t_1[max_eff]', if: ['FilterByBuffStackCount(GE @max_stack_cnt ascln_t_1[debuff])'] },
   ] },

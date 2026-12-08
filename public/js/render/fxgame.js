@@ -89,7 +89,7 @@ import { boomerangThrown, boomerangCaught } from './heldWheel.js'; // local patc
 import { PROJ } from './style.js';
 import { aglGlideBack } from './fx/kinds.js'; // 予愿安洁莉娜 S2: when her model is back home
 import { bodyTurn, effectTurn, faceSwitchCopy, followDir, playSpeed, upwardMajor } from './fx/face.js'; // 2026-10-11 (maintainer decision 15): `_usePlaybackSpeed` / `_limitedPlaybackSpeed`; 2026-10-22 FollowDirection, SwitchableEffectByFaceDirection; 2026-10-27 a projectile body's turn
-import { kitOfficialPlan, kitOperator, KIT_NO_STAND_IN } from './fx/kitofficial.js'; // 2026-10-16: kit events the buff templates draw
+import { kitOfficialPlan, kitOperator, KIT_NO_STAND_IN, MANIFOLD_SWITCH, MANIFOLD_BORN_TRIGGER } from './fx/kitofficial.js'; // 2026-10-16: kit events the buff templates draw
 import { rangeEdges } from './fx/edges.js'; // 2026-11-10: a range's edge lines (RangeLineEffectHandler)
 import { CANNON_KEY, cannonLane, cannonStats } from '../../../shared/stage-cannon.js'; // 盐坨子炮: the sim's lane and period
 import { UF } from '../../../shared/constants.js'; // local patch: the views' skill flag (skillByFlag)
@@ -5312,6 +5312,20 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     v._fxTmode = o.mode;
     v._fxTowner = views.get(o.by) ?? null;
   }
+  /**
+   * 2026-12-08 (official client; docs/rules/fx.md 「소환물의 공격 이펙트」 「유동체의 스킬 버프」): a 流形 coming out of its Recharge
+   * mode — born or back from its fall ('manifoldUp': the switch cast's `_preDelay`), or a split copy ('split': its born trigger's
+   * interval first; `s3` its S3 cast's, mlyss_wtrman_s3[summon_mark]) — stands at `_fxUpAt`; `by` her, its owner.
+   * @param {View | null | undefined} v @param {{ by?: unknown, s3?: unknown }} o @param {number} wait @param {Views} views
+   */
+  function manifoldStands(v, o, wait, views) {
+    if (!v) return;
+    v._fxUpAt = clockS + wait;
+    v._fxTowner = views.get(o.by) ?? v._fxTowner ?? null;
+    if (o.s3) v._fxS3Copy = true;
+  }
+  /** The state summonFx hands over (one object, rewritten per call). @type {import('./fxstatus.js').SummonState} */
+  const SUMMON_STATE = { skill: 0, mode: 0, copy: false };
   // local patch (maintainer report 2026-10-07, 11 items): the skill's own effects (modes.json `skills[i]`, char_modes.py from
   // [uc]skills.ab: cast / castLoop / buff on the caster, target / targetBuff on its targets, end = a finishing ability's)
   /** @param {View | null | undefined} v */
@@ -9327,6 +9341,25 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       return r;
     },
     /**
+     * 2026-12-08 (docs/rules/fx.md 「소환물의 공격 이펙트」 「유동체의 스킬 버프」): for fxstatus.js SUMMON_FX, the state of a summon
+     * whose owner's running skill gives it a buff by its mode — her skill index, its mode index (Default before a copy), an S3
+     * split copy — or null: no owner known, her skill off, or still in its Recharge mode (`_fxUpAt`). Asked per unit per frame.
+     * @param {View} v
+     * @returns {import('./fxstatus.js').SummonState | null}
+     */
+    summonFx(v) {
+      const o = v?._fxTowner;
+      if (!o || !o._fxSkillOn || o.alive === false || o.remove || (v._fxUpAt != null && clockS < v._fxUpAt)) return null;
+      const bind = bindOf(v);
+      if (!bind || !Array.isArray(bind.modes)) return null;
+      const t = tmodeOf(v), mode = t >= 0 ? t : bind.modes.indexOf('Default');
+      if (mode < 0) return null;
+      SUMMON_STATE.skill = skillIdx(o);
+      SUMMON_STATE.mode = mode;
+      SUMMON_STATE.copy = !!v._fxS3Copy;
+      return SUMMON_STATE;
+    },
+    /**
      * 2026-10-21 (docs/rules/fx.md 「적 이펙트 바인딩」 「적 상태의 버프 이펙트」): an enemy's own buff effects for
      * render/fxstatus.js — the client draws a status by its buff's effect (Entity.AddBuffEffect), and an enemy's buffs are
      * its prefab's (enemy-modes.json `buffFx` / `buffEnd` / `inv` / `stealth`, enemy_bindings.py). `kind` 'key': the buffs
@@ -9863,6 +9896,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (e[1] === 'copy' && e[4]?.id != null) copyMode(views.get(e[4].id), e[4], views);   // 2026-11-07: 缪尔赛思's 流形
           // 2026-11-14: its split copy is born in its origin's mode (mlyss_wtrman_range[mark] → mlyss_wtrman_switch_range)
           if (e[1] === 'split' && e[4]?.id != null && views.get(e[4].src)?._fxTmode) copyMode(views.get(e[4].id), { mode: /** @type {View} */ (views.get(e[4].src))._fxTmode, by: e[4].by }, views);
+          // 2026-12-08: when it stands out of Recharge (its skill buff, summonFx)
+          if (e[1] === 'split' && e[4]?.id != null) manifoldStands(views.get(e[4].id), e[4], MANIFOLD_BORN_TRIGGER + MANIFOLD_SWITCH, views);
+          if (e[1] === 'manifoldUp' && e[4]?.id != null) manifoldStands(views.get(e[4].id), e[4], MANIFOLD_SWITCH, views);
           if (stoneFx(e, views)) return;
           if (e[1] === 'caperBoomerang2' && e[4]) { caperSecond(e, views); return; } // 2026-10-10: 跃跃 S2's second boomerang
           // 2026-10-10: an enemy content skill's official projectile (eshotFx), and no stand-in beam for a shot drawn so

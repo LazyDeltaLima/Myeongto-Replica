@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { attackMode, boundEffects } from '../../public/js/render/fxmap.js';
+import { wantedStatusFx } from '../../public/js/render/fxstatus.js';
 import { fxEvent } from '../helpers/fxEvent.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -163,6 +164,41 @@ test('伺夜\'s wolves: no name rule plays her own attack effects on them', () =
   layer.onEvent(['swing', 1, 0.2, 'melee'], views);
   assert.ok(!take().some((x) => /vigil_attack_start/.test(x)));
 }));
+
+// 2026-12-08 (docs/rules/fx.md 「소환물의 공격 이펙트」 「유동체의 스킬 버프」): her skill's buff on each standing 流形, by its mode
+test('缪尔赛思\'s 流形: summonFx — her skill on, out of Recharge; its mode, Default before a copy; an S3 split copy', () => withLayer(async ({ layer, tok }) => {
+  const m = tok(1, MLY), cl = tok(2, MLY), her = { id: 5, x: 1, y: 0, alive: true, info: { id: 5, side: 'ally', kind: 'op', defId: 'char_249_mlyss', spine: 'char_249_mlyss', skillIndex: 2 } };
+  const views = new Map([[1, m], [2, cl], [5, her]]);
+  const state = (v) => { const s = layer.summonFx(v); return s && { ...s }; };
+  layer.onEvent(fxEvent('manifoldUp', { x: 0, y: 0, id: 1, by: 5, mode: 'Default', born: 1 }), views);
+  layer.onEvent(['skill', 5, 1], views);
+  assert.equal(state(m), null, 'in Recharge for the switch cast\'s 1 s');
+  layer.update(1.05);
+  assert.deepEqual(state(m), { skill: 2, mode: 1, copy: false }, 'Default (c1)');
+  layer.onEvent(fxEvent('copy', { x: 0, y: 0, id: 1, src: 7, mode: 'Melee', by: 5 }), views);
+  assert.deepEqual(state(m), { skill: 2, mode: 5, copy: false }, 'Melee_S3 while her S3 runs (c2)');
+  layer.onEvent(fxEvent('split', { x: 0, y: 0, id: 2, src: 1, by: 5, s3: 1 }), views);
+  layer.update(1.1);
+  assert.equal(state(cl), null, 'its born trigger 0.2 s, then the switch 1 s');
+  layer.update(0.2);
+  assert.equal(state(cl)?.copy, true, 'mlyss_wtrman_s3[summon_mark]: mlyss_s_3[buff_refresh]\'s');
+  layer.onEvent(['skill', 5, 0], views);
+  assert.equal(state(m), null, 'her skill\'s end finishes it');
+}));
+
+test('SUMMON_FX: the 流形\'s prefab by mode from plays.json (c1 Default, c2 Melee / Melee_S3, c3 Range / Range_S2), the S3 copy\'s c2', { skip: !existsSync(path.join(ROOT, 'public/assets/local/fx/plays.json')) && 'no extracted effects' }, () => {
+  const plays = JSON.parse(readFileSync(path.join(ROOT, 'public/assets/local/fx/plays.json'), 'utf8'));
+  const v = { flags: 0, info: { defId: MLY } };
+  const names = (s) => [...wantedStatusFx(v, new Map(), null, plays, null, null, () => s).values()].map((x) => x[1]);
+  const c = (n, s) => `token_10030_mlyss_wtrman_c${n}_skill_${s}buff_01`;
+  assert.deepEqual(names({ skill: 2, mode: 1 }), [c(1, '')]);
+  assert.deepEqual(names({ skill: 2, mode: 2 }), [c(2, '03_')]);
+  assert.deepEqual(names({ skill: 2, mode: 5 }), [c(2, '03_')], 'Any(CheckUnitCurrentMode(2),CheckUnitCurrentMode(5))');
+  assert.deepEqual(names({ skill: 2, mode: 3 }), [c(3, '03_')], 'not mlyss_s_3[buff_refresh]\'s c2: another creator of the same buff (build-fx-plays rowsFor)');
+  assert.deepEqual(names({ skill: 1, mode: 4 }), [c(3, '02_')]);
+  assert.deepEqual(names({ skill: 0, mode: 0 }), [], 'Recharge: none');
+  assert.deepEqual(names({ skill: 2, mode: 3, copy: true }), [c(2, '03_')]);
+});
 
 // the extracted rows (git-ignored): the extractor's reading of the prefabs
 const FX = path.join(ROOT, 'public/assets/local/fx/modes.json');

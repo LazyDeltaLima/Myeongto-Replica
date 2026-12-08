@@ -80,16 +80,17 @@ function cloneTime(battle, t, dur) {
 }
 
 /**
- * A split copy of the ranged 流形 `t` on tile (r, c), lasting `dur` s (the 'deploy' listener copies `t` into it).
- * @param {Battle} battle @param {Unit} unit @param {string} tokId @param {Unit} t @param {number} r @param {number} c @param {number} dur
+ * A split copy of the ranged 流形 `t` on tile (r, c), lasting `dur` s (the 'deploy' listener copies `t` into it). `s3`: her S3's
+ * (SpawnTokenS3 `_buffsToToken` mlyss_wtrman_s3[summon_mark]: its skill buff effect is mlyss_s_3[buff_refresh]'s — the 'split' `s3`, render/fxstatus.js SUMMON_FX).
+ * @param {Battle} battle @param {Unit} unit @param {string} tokId @param {Unit} t @param {number} r @param {number} c @param {number} dur @param {boolean} [s3]
  */
-function splitCopy(battle, unit, tokId, t, r, c, dur) {
+function splitCopy(battle, unit, tokId, t, r, c, dur, s3 = false) {
   unit.mem.mlyssCloneOf = t;
   let cl;
   try { cl = battle.spawnToken(unit, tokId, r, c, { kit: { skill: null } }); } finally { unit.mem.mlyssCloneOf = null; }
   if (!cl) return null;
   cloneTime(battle, cl, dur);
-  battle.fx('split', { x: cl.x, y: cl.y, id: cl.id, src: t.id, by: unit.id });   // `by` her: render/fx/kitofficial.js
+  battle.fx('split', { x: cl.x, y: cl.y, id: cl.id, src: t.id, s3: s3 ? 1 : 0, by: unit.id });   // `by` her: render/fx/kitofficial.js
   return cl;
 }
 
@@ -202,7 +203,7 @@ function mlyss(bb, chess, def) {
                   if (there.mem.mlyssClone) cloneTime(battle, there, dur);
                   // its refill effect; `src` the casting 流形 (its own tile is one of the five: its cast effect too)
                   battle.fx('refresh', { x: there.x, y: there.y, id: there.id, src: t.id, by: unit.id });
-                } else if (battle.grid.inRect(r, c) && !battle.isReservedTile(r, c, null, unit) && battle.grid.canStand(r, c, { ranged: true })) splitCopy(battle, unit, tokId, t, r, c, dur);
+                } else if (battle.grid.inRect(r, c) && !battle.isReservedTile(r, c, null, unit) && battle.grid.canStand(r, c, { ranged: true })) splitCopy(battle, unit, tokId, t, r, c, dur, true);
               }
             }
           }

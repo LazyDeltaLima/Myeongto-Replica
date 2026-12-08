@@ -85,9 +85,9 @@ const EBNHLZ_MOUNTS = Object.freeze([5, 6, 8, 9]);
 /** 缪尔赛思's 流形: the form of each of its modes in its effects' names (c0 is Recharge's puddle). @type {Readonly<Record<string, string>>} */
 const MANIFOLD_FORM = Object.freeze({ Default: 'c1', Melee: 'c2', Range: 'c3' });
 /** Its Recharge mode's switch casts (mlyss_wtrman_switch / _melee / _range): `_preDelay` 1 s (kits op-mlyss.js MANIFOLD_REBORN). */
-const MANIFOLD_SWITCH = 1;
+export const MANIFOLD_SWITCH = 1;
 /** Its mlyss_wtrman_born_trigger's `triggerInterval` (BornTrigger, the token prefab): a split copy's switch then. */
-const MANIFOLD_BORN_TRIGGER = 0.2;
+export const MANIFOLD_BORN_TRIGGER = 0.2;
 
 /**
  * `<bundle>|<event>`: a kit event whose kind fxgame.js STAND_IN keeps (a mark every operator shows: a lift ring, a crit flash,

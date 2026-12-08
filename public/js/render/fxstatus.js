@@ -45,7 +45,7 @@ import { whenPlays } from './fx/conds.js';
 /**
  * A status effect spec: [bundle, prefab — or `{ tpl, when? }`, the client key of a `keyed` spec —, height share (0 feet,
  * .5 body, HEAD head) or OWN, hold (s: frozen there), kept]; a PlaySpec names its prefab.
- * @typedef {{ readonly tpl: string, readonly when?: { readonly all: boolean } }} KeyRef
+ * @typedef {{ readonly tpl: string, readonly when?: Readonly<import('./fx/conds.js').FxState> }} KeyRef
  * @typedef {readonly [bundle: string, prefab: string | KeyRef, frac: number | string, hold?: number | null, kept?: boolean]} FxSpec
  * @typedef {readonly [bundle: string, prefab: string, frac: number | string, hold?: number | null, kept?: boolean]} PlaySpec
  */
@@ -103,6 +103,7 @@ import { whenPlays } from './fx/conds.js';
  *   enemyBuffFx?(view: object, kind: string, tag?: string | null): EnemyBuffs | null,
  *   plays?(): Plays | null,
  *   readyFx?(view: object): ReadyFx | null,
+ *   summonFx?(view: object): SummonState | null,
  * }} StatusFxApi
  */
 
@@ -631,6 +632,48 @@ export function statusFxKey(key) {
   return null;
 }
 
+/**
+ * 2026-12-08 (official client; docs/rules/fx.md 「소환물의 공격 이펙트」 「유동체의 스킬 버프」): the buff a summon holds by its
+ * mode while its owner's skill runs — fxgame.js summonFx says which (SummonState). 缪尔赛思's 流形: mlyss_s_N[buff] ON_BUFF_START
+ * gives every 流形 mlyss_wtrman_s_N[effect_trigger], which makes mlyss_wtrman_s_N[effect] (INFINITY) by the 流形's mode
+ * (CheckUnitCurrentMode: Default c1, Melee / Melee_S3 c2, Range / Range_S2 c3, none in Recharge); every mode it switches to
+ * gives it again (mlyss_wtrman_t_1[listener] ON_BUFF_START → TriggerHostsBuffsByKeys mlyss_s_N[buff]), her skill's end
+ * finishes it (FinishTokenBuffsById), its fall keeps none (`_retainedBuffsWhenDead`). An S3 split copy
+ * (mlyss_wtrman_s3[summon_mark]) has it from mlyss_s_3[buff_refresh] instead, c2 in its Range mode as the template says.
+ * `skills[n]`: skill n's key, played by mode (`when`); `copy`: the S3 copy's.
+ * @type {Readonly<Record<string, { skills: readonly FxSpec[], copy?: FxSpec }>>}
+ */
+export const SUMMON_FX = Object.freeze({
+  token_10030_mlyss_wtrman: Object.freeze({
+    skills: Object.freeze([1, 2, 3].map((n) => keyed(`mlyss_wtrman_s_${n}[effect_trigger]`, 'mlyss_token', OWN))),
+    copy: Object.freeze(cite('mlyss_s_3[buff_refresh]', /** @type {FxSpec} */ (['mlyss_token', 'token_10030_mlyss_wtrman_c2_skill_03_buff_01', OWN]))),
+  }),
+});
+/** A summon's state for SUMMON_FX: its owner's running skill index, its mode index, whether it is an S3 split copy. @typedef {{ skill: number, mode: number, copy?: boolean }} SummonState */
+/** @type {Map<FxSpec, Map<number, FxSpec>>} */
+const BY_MODE = new Map();   // a SUMMON_FX `skills` spec → mode index → the spec with that mode as its state
+/**
+ * The SUMMON_FX spec of a summon `v` in state `s`, or null.
+ * @param {StatusView} v
+ * @param {SummonState} s
+ * @returns {FxSpec | null}
+ */
+function summonSpec(v, s) {
+  const e = SUMMON_FX[/** @type {string} */ (v.info?.defId)];
+  if (!e) return null;
+  if (s.copy) return e.copy ?? null;
+  const base = e.skills[s.skill];
+  if (!base) return null;
+  let by = BY_MODE.get(base);
+  if (!by) BY_MODE.set(base, (by = new Map()));
+  let spec = by.get(s.mode);
+  if (!spec) {
+    const t = /** @type {KeyRef} */ (base[1]);
+    by.set(s.mode, (spec = Object.freeze(/** @type {FxSpec} */ ([base[0], Object.freeze({ tpl: t.tpl, when: Object.freeze({ mode: s.mode }) }), base[2]]))));
+  }
+  return spec;
+}
+
 /** @type {Map<string, FxSpec>} */
 const WANT = new Map();
 /**
@@ -835,9 +878,10 @@ export function readyHolds(v, stop, f = v.flags | 0) {
  * @param {Plays | null} [plays]
  * @param {((view: StatusView) => ReadyFx | null) | null} [readyOf]
  * @param {((id: unknown) => StatusView | null | undefined) | null} [viewOf]
+ * @param {((view: StatusView) => SummonState | null) | null} [summonOf] a summon's state for SUMMON_FX (fxgame.js summonFx)
  * @returns {Map<string, FxSpec>}
  */
-export function wantedStatusFx(v, out = WANT, ebuff = null, plays = null, readyOf = null, viewOf = null) {
+export function wantedStatusFx(v, out = WANT, ebuff = null, plays = null, readyOf = null, viewOf = null, summonOf = null) {
   out.clear();
   WANT_BY.clear();
   byNow = null;
@@ -943,6 +987,9 @@ export function wantedStatusFx(v, out = WANT, ebuff = null, plays = null, readyO
     }
   }
   byNow = null;
+  // 2026-12-08: the buff its owner's skill gives a summon, by its mode (SUMMON_FX)
+  const sm = summonOf && !v.isEnemy ? summonOf(v) : null;
+  if (sm) byName(out, summonSpec(v, sm));
   const ready = readyOf && !v.isEnemy ? readyOf(v) : null;
   if (ready && readyHolds(v, ready.stop, f)) for (const [k, spec] of ready.specs) put(out, k, spec);
   return out;
@@ -971,6 +1018,7 @@ export function syncStatusFx(views, fxGame, battle) {
   const ebuff = typeof fxGame.enemyBuffFx === 'function' ? fxGame.enemyBuffFx : null;
   const plays = typeof fxGame.plays === 'function' ? fxGame.plays() : null;
   const readyOf = typeof fxGame.readyFx === 'function' ? fxGame.readyFx : null;
+  const summonOf = typeof fxGame.summonFx === 'function' ? fxGame.summonFx : null;
   const viewOf = (/** @type {unknown} */ id) => views.get(id);
   countForStatus(views);
   for (const v of views.values()) {
@@ -978,7 +1026,7 @@ export function syncStatusFx(views, fxGame, battle) {
     v._statusIcons = icons;
     const on = v._fxStatusOn;
     const live = battle && v.alive && !v.prep && !v.remove;
-    const want = live ? wantedStatusFx(v, WANT, ebuff, plays, readyOf, viewOf) : (WANT.clear(), WANT);
+    const want = live ? wantedStatusFx(v, WANT, ebuff, plays, readyOf, viewOf, summonOf) : (WANT.clear(), WANT);
     for (const [k, spec] of want) {
       if (on && on.has(k)) continue;
       const [bundle, name, frac, hold, kept] = spec;

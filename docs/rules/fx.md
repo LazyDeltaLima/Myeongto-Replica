@@ -4505,6 +4505,25 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
 - **아래 방향 모드 `downMode`**: '타자기'는 아래로 배치되면 `bgsnow_subbow_direction`(`ON_BUFF_START`, `CheckCharacterDefaultDirection` DOWN → `SwitchMode` 1)으로 `Default[D]`에, S3 동안 `bgsnow_subbow_s3[switch]`로 `S3[D]`(아니면 `S3`), 끝날 때 1 / 0으로 간다. `char_modes.py down_switches`가 그 IfElse를 읽어 모드마다 아래 모드를 적고, 렌더는 뷰의 배치 방향(`v.dir`)이 DOWN이면 그것을 쓴다. `[D]` 모드의 방출기는 `_directionType` 0(NONE, 늘 0번 칸)이라 `_down` 사본이 나고, 1·3번 칸의 `token_10026_bgsnow_subbow_attack_start_01`은 어느 묶음에도 없는 이름이다: `token_modes`가 그 모드의 시전 목록을 0번 칸 이름으로 적는다(그 모드의 묶음인지는 `castOpt`의 이름으로 가른다). 오퍼레이터의 NONE 묶음은 0번 칸이 이미 남긴 이름과 같아 안 바뀐다.
 - **스킬 모드**: 소환물 스킬 프리팹의 `switch_mode` 모드는 이름이 `S…`가 아니어도 그 스킬의 모드다(샴페인 폭탄 `sktok_swire2_gdtrap` → 1 `M2`, 그 모드의 `token_gdtrap_passive[eff]` 버프 `token_swire2_buff_01_start`는 스킬 동안 돈다). 스킬이 아닌 모드의 상시 이펙트(`attach`)는 줄에 넣지 않는다(오라 쪽).
 - **유동체의 모드**: 키트 사건 `copy`의 `mode`(Melee / Range, `mlyss_wtrman_switch_melee` / `_range`)를 렌더가 소환물에 적고, 그녀 S2·S3 동안은 `Range_S2`·`Melee_S3`(`mlyss_wtrman_switch_*`: 그녀가 `mlyss_s_2[buff]`·`mlyss_s_3[buff]`를 가지면 `SwitchMode` 4 / 5)로 고른다 — 소리 쪽 `audio.js tokenModeName`과 같은 규칙(`fxgame.js tmodeOf`). 유동체 자체 프리팹 28개를 `mlyss_token`으로 뽑았다(상시 `_buff_01`도 이제 난다).
+- **유동체의 스킬 버프**(2026-12-08, 공식 클라에서 확인): 뮤엘시스 스킬 N(S1·S2·S3)의 `mlyss_s_N[buff]`가 `ON_BUFF_START`에 모든 유동체에
+  `mlyss_wtrman_s_N[effect_trigger]`를 주고, 그것이 유동체의 모드로 `mlyss_wtrman_s_N[effect]`(INFINITY)를 만든다 — Default `c1_skill_buff_01`(셋 공통),
+  Melee·Melee_S3 `c2_skill_0N_buff_01`, Range·Range_S2 `c3_skill_0N_buff_01`, Recharge 없음(`CheckUnitCurrentMode`, c2는 `Any(…2…,…5…)`).
+  모드가 바뀔 때마다 `mlyss_wtrman_t_1[listener]` `ON_BUFF_START`가 그녀 버프를 다시 트리거해 새 모드 것으로 바뀌고, 스킬이 끝나면
+  `FinishTokenBuffsById`로 지워지며, 쓰러지면 `_retainedBuffsWhenDead`에 없어 사라진다. S3 분열 복제(`mlyss_wtrman_s3[summon_mark]`)는
+  `mlyss_s_3[buff_refresh]`의 `ON_BUFF_TRIGGER`가 같은 버프를 조건 없이 `c2_skill_03_buff_01`로 준다(원거리 복제인데 c2 — 템플릿 그대로).
+  재능 분열 복제는 `mlyss_s_N[buff]` 갈래라 모드대로 c3다. [추정: 엔진 내부 — 복제는 `mlyss_wtrman_summon[override]`가 listener와 같은
+  `overrideKey`로 우선하는데, 그때도 listener의 `ON_BUFF_START`가 도는지는 엔진이 정함; summon_mark 갈래가 복제에만 뜻이 있어 돈다고 봄]
+  - 구현: 시뮬 버프 `mlyss:s3`는 상태로 안 보내므로(보내면 전투 golden 사건 수가 움직임) 렌더가 고른다 — `fxstatus.js SUMMON_FX`(키를 인용,
+    모드를 `when`의 `mode`로) + `fxgame.js summonFx`(주인 `_fxTowner`의 스킬이 돌고, `manifoldUp`·`split` 뒤 Recharge 시간
+    `MANIFOLD_SWITCH`(분열은 `MANIFOLD_BORN_TRIGGER`를 더해)이 지났을 때 모드 번호, 키트 'split'의 `s3` 1이면 S3 복제) →
+    `syncStatusFx`가 넘김. 막혀 있던 둘을 같이 고침: `fx/conds.js judge`가 `Any(…)`를 판정(`judgeable`이 바인딩 시험의 'cond' 판정),
+    `tools/build-fx-plays.mjs rowsFor`가 옮겨 온 버프 키로 다른 생성자의 행(`by`가 인용한 키 쪽에 없음)을 끌어오지 않음 — 전에는
+    `mlyss_wtrman_s_3[effect_trigger]`에 buff_refresh의 c2가 늘 들었다. 그 수정으로 같은 버프를 여럿이 만드는 다른 키도 제 생성자
+    것만 남음: `closur_s_1[block]`이 `halo_s_1`의 `halo_skill_01_buff`까지 들던 것이 빠짐(그 키는 키트가 상태로 그림), `angel2_s_2[…]`·
+    `blower_s_character[…]`·`humus_s_2[peak_N]`·`ascln_*`·`nymph_t_1[listener]`·`chen3_t2[timer]`·`mudrok_t_1[…]`·`swire2_tr`는
+    행만 갈림(손 표가 이름으로 그리거나 같은 프리팹이 남아 그림은 그대로).
+  - 확인: `test/render/summon-attack-fx.test.js`(summonFx의 상태, plays.json의 모드별 프리팹), 이펙트 골든(뮤엘시스 판 다섯에 상태 둘씩 더해짐).
+    공식 화면과는 대조하지 않음 [화면 미확인].
 - **새로 뽑은 프리팹**: 공유 팩에서 `dusk_token`(`btl_pfb_fx_token_0.ab`, 공격 시작·타격·오라 둘), `swire2_token`·`siege2_token`(`btl_pfb_fx_token_2.ab`, 공격·버프). '작은 즈자이'·황금의 맹세의 오라(`aura`)는 줄에 있었으나 파일이 없어 안 났다.
 - **공격 없는 소환물의 스킬 이펙트**(2026-11-11, 공식 클라에서 확인): 줄에 `skills`가 없는(공격 이펙트가 없는) 소환물 셋의 스킬 프리팹은 모두 소환물 자신의
   스킬 능력이 시전 시작(ON_CAST_START)에 `_castEffects`로 한 번 트는 것이다. `token_modes` 조건은 넓히지 않았다(오라·키트 사건이 그리는 소환물에 공격 경로를 열면

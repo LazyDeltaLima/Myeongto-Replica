@@ -128,6 +128,9 @@ declare module '../public/js/render/units.js' {
     _fxTgt?: unknown;
     _fxTmode?: string;
     _fxTowner?: View | null;
+    /** a summon's: when it stands out of its Recharge mode (battle clock), whether it is an S3 split copy (fxgame.js summonFx) */
+    _fxUpAt?: number;
+    _fxS3Copy?: boolean;
     /** a kit mark's end (battle clock) */
     _clemntMark?: number;
     /** a status effect's ready state and sources (fxstatus.js) */

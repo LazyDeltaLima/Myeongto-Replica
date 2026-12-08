@@ -11,6 +11,31 @@
 export const JUDGED = /^!?(SwitchDirection|CheckCharacterDefaultDirection|CheckSkillIndex|CheckUnitCurrentMode|FilterByBuffStackCount|CheckContainsBuff|CheckContainsDerviedBuff)\b/;
 
 /**
+ * The conditions of an `Any(a,b,…)` (the client's OR node): its arguments at the top level (2026-12-08: 뮤엘시스's 流形 picks
+ * its skill buff by `Any(CheckUnitCurrentMode(2),CheckUnitCurrentMode(5))`, mlyss_wtrman_s_N[effect_trigger]).
+ * @param {string} arg
+ * @returns {string[]}
+ */
+function anyArgs(arg) {
+  const out = [];
+  let depth = 0, at = 0;
+  for (let i = 0; i < arg.length; i++) {
+    const c = arg[i];
+    if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (c === ',' && depth === 0) { out.push(arg.slice(at, i).trim()); at = i + 1; }
+  }
+  out.push(arg.slice(at).trim());
+  return out;
+}
+
+/** Whether a renderer can judge condition `c` from a state: JUDGED, or an `Any` of such conditions. @param {string} c @returns {boolean} */
+export function judgeable(c) {
+  const or = /^!?Any\((.*)\)$/.exec(c);
+  return or ? anyArgs(or[1]).every(judgeable) : JUDGED.test(c);
+}
+
+/**
  * State:
  *   back    the operator was deployed facing UP (CheckCharacterDefaultDirection(UP); another direction is not told)
  *   dir     the direction its buff was given (SwitchDirection)
@@ -48,6 +73,15 @@ export function judge(c, s, held, m = s.stacks || {}) {
     case 'SwitchDirection': return s.dir ? s.dir === arg : null;
     case 'CheckSkillIndex': return Number.isInteger(s.skill) ? s.skill === Number(arg) : null;
     case 'CheckUnitCurrentMode': return Number.isInteger(s.mode) && /^\d+$/.test(arg) ? s.mode === Number(arg) : null;
+    case 'Any': {   // true when one holds, false when none does, null when none holds and one cannot be told
+      let unknown = false;
+      for (const a of anyArgs(arg)) {
+        const v = judge(a, s, held, m);
+        if (v === true) return true;
+        if (v == null) unknown = true;
+      }
+      return unknown ? null : false;
+    }
     case 'FilterByBuffStackCount': {
       const [op, v, key] = arg.split(' ');
       const n = key != null ? m[key] : undefined;

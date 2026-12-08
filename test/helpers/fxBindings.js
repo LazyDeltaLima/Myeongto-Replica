@@ -11,8 +11,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KIT_OFFICIAL, tplPlays } from '../../public/js/render/fx/kitofficial.js';
 import { rowsFor, buildPlays, isGuard } from '../../tools/build-fx-plays.mjs';
-import { JUDGED, whenPlays } from '../../public/js/render/fx/conds.js';
-import { KEY_FX, HINT_FX, SOURCE_FX, LAYER_FX, STACK_FX, END_FX, STATUS_FX } from '../../public/js/render/fxstatus.js';
+import { judgeable, whenPlays } from '../../public/js/render/fx/conds.js';
+import { KEY_FX, HINT_FX, SOURCE_FX, LAYER_FX, STACK_FX, END_FX, STATUS_FX, SUMMON_FX } from '../../public/js/render/fxstatus.js';
 import { TALENT_ALWAYS, SKILL_HELD, SKILL_EDGE, CAST_END, NOTE_FX, DEPLOY_FX, noteEffects, effectsFor, isVariant, isDirectional, fxBundleOf, DOLL_SWITCH_FX } from '../../public/js/render/fxmap.js';
 import { PLAYS as FIXED } from './fxPlays.js';
 
@@ -187,6 +187,15 @@ export function handEntries() {
   for (const [k, v] of Object.entries(LAYER_FX)) put('LAYER_FX', k, v, specPlays(v));
   for (const [k, v] of Object.entries(STACK_FX)) put('STACK_FX', k, v, v.tpl ? stackedPlays(v) : v.flatMap((x) => specPlays(x[1])));
   for (const [k, v] of Object.entries(END_FX)) put('END_FX', k, v, specPlays(v).map(({ n }) => ({ n, life: 'once' })));
+  // 2026-12-08: a summon's skill buff by its mode (fxgame.js summonFx gives the mode): every mode its key's rows ask about
+  const byMode = (s) => {
+    const modes = new Set((keyPlays().keys[s[1].tpl]?.when || []).flatMap((r) => r.if.flatMap((c) => [...c.matchAll(/CheckUnitCurrentMode\((\d+)\)/g)].map((m) => Number(m[1])))));
+    return [...modes].flatMap((mode) => specPlays([s[0], { tpl: s[1].tpl, when: { mode } }, s[2]]));
+  };
+  for (const [k, v] of Object.entries(SUMMON_FX)) {
+    v.skills.forEach((s, i) => put('SUMMON_FX', `${k}.${i}`, s, byMode(s)));
+    if (v.copy) put('SUMMON_FX', `${k}.copy`, v.copy, specPlays(v.copy));
+  }
   // 2026-11-12: a 傀儡师 switch's own one-shots (fxmap.js DOLL_SWITCH_FX, fxgame.js personaFx)
   for (const [k, v] of Object.entries(DOLL_SWITCH_FX)) put('DOLL_SWITCH_FX', k, v, Object.values(v).flatMap((x) => x.fx || []).map(({ n }) => ({ n, life: 'once' })));
   // a talent's `born` prefabs are created once (ON_OWNER_BORN) and kept by their prefab
@@ -358,7 +367,7 @@ export function unplayed(tables) {
     const k = `${r.key}|${r.fx}`;
     const conds = (r.conds || []).filter((c) => !isGuard(c, r));
     const reason = emitted.has(r.fx) ? 'emitted' : isDirectional(r.fx) ? 'directional'
-      : conds.some((c) => JUDGED.test(c)) ? 'cond' : conds.length ? 'condOther' : 'unconditional';
+      : conds.some((c) => judgeable(c)) ? 'cond' : conds.length ? 'condOther' : 'unconditional';
     const prev = out.get(k);
     // a prefab with an unconditional row is unconditional; else the most judgeable reason wins
     const rank = { unconditional: 0, cond: 1, condOther: 2, directional: 3, emitted: 4 };

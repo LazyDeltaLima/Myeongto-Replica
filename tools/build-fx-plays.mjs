@@ -30,7 +30,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KIT_OFFICIAL } from '../public/js/render/fx/kitofficial.js';
-import { STATUS_FX, SOURCE_FX, KEY_FX, LAYER_FX, STACK_FX, END_FX } from '../public/js/render/fxstatus.js';
+import { STATUS_FX, SOURCE_FX, KEY_FX, LAYER_FX, STACK_FX, END_FX, SUMMON_FX } from '../public/js/render/fxstatus.js';
 import { TALENT_ALWAYS, SKILL_HELD, SKILL_EDGE, NOTE_FX } from '../public/js/render/fxmap.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,8 +50,12 @@ const isPath = (k) => k.includes('/') || /^(projectile_|token_|skchr_|sktok_|cha
 /**
  * The rows a set of client keys stands for: the rows of those keys (a template, a buff, a projectile, a prefab path and
  * the GameObjects under it), and — transitively — the buffs they create (`by`) and the templates those buffs run (`tpl`).
+ * A buff reached that way is the one these keys create: a row of another creator making the same buff (its `by` none of
+ * them) is not theirs (2026-12-08: mlyss_s_3[buff_refresh] makes mlyss_wtrman_s_3[effect] too, with no condition — it held
+ * the c2 prefab for every mode of mlyss_wtrman_s_3[effect_trigger]). A key cited by itself keeps every creator's rows.
  */
 export function rowsFor(keys, rows) {
+  const K = new Set(keys);
   const S = new Set(keys);
   const paths = keys.filter(isPath);
   const under = (x) => typeof x === 'string' && paths.some((k) => x === k || x.startsWith(`${k}/`));
@@ -60,7 +64,7 @@ export function rowsFor(keys, rows) {
     const before = out.size;
     for (const r of rows) {
       if (out.has(r)) continue;
-      if (S.has(r.key) || (r.by && S.has(r.by)) || under(r.key) || under(r.at)) {
+      if (K.has(r.key) || (S.has(r.key) && !r.by) || (r.by && S.has(r.by)) || under(r.key) || under(r.at)) {
         out.add(r);
         S.add(r.key);
         if (r.tpl) S.add(r.tpl);
@@ -137,7 +141,7 @@ export function citedKeys() {
     for (const k of v.src || []) keys.add(k);
     if (typeof v === 'object') for (const x of Object.values(v)) walk(x, depth + 1);
   };
-  for (const t of [KIT_OFFICIAL, STATUS_FX, SOURCE_FX, KEY_FX, LAYER_FX, STACK_FX, END_FX, TALENT_ALWAYS, SKILL_HELD, SKILL_EDGE, NOTE_FX]) walk(t);
+  for (const t of [KIT_OFFICIAL, STATUS_FX, SOURCE_FX, KEY_FX, LAYER_FX, STACK_FX, END_FX, SUMMON_FX, TALENT_ALWAYS, SKILL_HELD, SKILL_EDGE, NOTE_FX]) walk(t);
   return [...keys].sort();
 }
 

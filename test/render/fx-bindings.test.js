@@ -145,11 +145,6 @@ const UNPLAYED = {
   'svash2_s_3[target_bird_onuse]|svash2_eagle_fly_01': 'unconditional',
   // 森蚺 RA-A's skill range: its buff needs a 生息演算 food buff (SandboxCheckHasFoodBuff), so never on a roster here
   'zumama_e_4|zumama_equipment_range_01': 'unconditional',
-  // 2026-11-07: 뮤엘시스's 流形, its own prefabs extracted (mlyss_token) — todo: its skill buffs by mode (mlyss_wtrman_s_N[effect]);
-  // its form changes c0 ↔ c1 / c2 / c3 (born, fall, return, a split copy) are the 缪尔赛思 kit's 'manifoldUp' / 'manifoldDown' / 'split' (2026-11-16)
-  'mlyss_wtrman_s_1[effect]|token_10030_mlyss_wtrman_c1_skill_buff_01': 'cond',
-  'mlyss_wtrman_s_2[effect]|token_10030_mlyss_wtrman_c1_skill_buff_01': 'cond',
-  'mlyss_wtrman_s_3[effect]|token_10030_mlyss_wtrman_c1_skill_buff_01': 'cond',
   'bgsnow_s3[eff_up]|token_bgsnow_subbow_skill_03_buff_01_up': 'directional',          // 鸿雪 the typewriter's S3 copy
   'bgsnow_s3[eff_down]|token_bgsnow_subbow_skill_03_buff_01_down': 'directional',
   // 娜仁图亚 S3's recall slash and 死芒's 悲叹的仆役 (upgrade, special form, 怨火缠身), 2026-11-29: kit events not wired to their template rows yet (bundle fx-V)
