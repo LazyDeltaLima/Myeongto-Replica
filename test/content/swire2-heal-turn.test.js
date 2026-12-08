@@ -2,7 +2,8 @@
 // is the heal (maintainer decision 2026-10-22 「공식대로」): the client's S1 attack is the AbilitySelectableGroup Body/Trigger,
 // which casts the first config that can cast as a turn starts (`_DoCastInternal`) — HealAlly (coin buff +
 // an ally ≤ 70 % HP of x-4, `_animKey "Skill_1"`, the heal on its OnAttack event) before Attack. No enemy is hit by that
-// turn; with no enemy at all she still heals (owner's decision 2026-10-04). kits/ops/op-swire2.js installS1.
+// turn; with no enemy at all she still heals (the S1 mode's attack trigger is an AlwaysTrigger, so the turn starts without
+// an enemy — checked against the official client). kits/ops/op-swire2.js installS1.
 // Run: node --test test/content/swire2-heal-turn.test.js
 
 import { test } from 'node:test';
@@ -74,7 +75,7 @@ test('an enemy in front: a heal turn hits nobody, its heal lands at her attack\'
   assert.equal(h.b.errors.length, 0);
 });
 
-test('no enemy: she still heals on her attack cadence (owner\'s decision 2026-10-04)', () => {
+test('no enemy: she still heals on her attack cadence (her S1 attack trigger is an AlwaysTrigger)', () => {
   const { h, u, ally } = field({ coins: 2, enemy: false });
   const t = timeline(h, u, 6);
   assert.ok(t.casts.length >= 2);

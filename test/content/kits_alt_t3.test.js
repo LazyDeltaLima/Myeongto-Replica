@@ -234,8 +234,9 @@ test('3_04 琳琅诗怀雅 S1 仗义疏财: 2 coins; an attack spends one to hea
   }
 });
 
-// Owner's decision 2026-10-04 (community report #5 「琳琅诗怀雅1技能不会主动奶身边受伤的干员」), a deliberate deviation from the official
-// 「下一次攻击会为…」: S1 heals an injured ally beside her without an enemy too. Maintainer decision 2026-10-22 「공식대로 변경」: the
+// Community report #5 「琳琅诗怀雅1技能不会主动奶身边受伤的干员」: S1 heals an injured ally beside her without an enemy too — the
+// official client's S1 attack trigger is an AlwaysTrigger, so her attack turn starts with no enemy (docs/rules/sim.md
+// 「스와이어 디 엘리건트 위트 S1 동전 치유 = 그 공격 차례」). Maintainer decision 2026-10-22 「공식대로 변경」: the
 // heal is her attack's turn (the client's HealAlly before Attack in one AbilitySelectableGroup) — one per attack interval,
 // landing at her attack's strike time, and no attack in that turn (test/content/swire2-heal-turn.test.js has the timing).
 test('3_04 琳琅诗怀雅 S1 仗义疏财: an injured ally beside her is healed with no enemy on the field, one heal turn per attack interval; with an enemy the heal turns replace her attacks', () => {

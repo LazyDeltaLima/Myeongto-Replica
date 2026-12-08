@@ -52,7 +52,7 @@ export default {
   //      大买家: coin at skill start + coin & ATK stack per trait payment; 破财消灾: DP-paid revive (cost doubles)
   //      S1 仗义疏财 (passive, 2 coins): with a coin and an injured ally (< 70 % HP) in the 3×3 around her — herself
   //      included — her attack's turn is a heal of attack@heal_scale × ATK instead (the client's HealAlly before Attack),
-  //      with or without an enemy to attack (owner's decision 2026-10-04, against the official 「下一次攻击会为…」; installS1). S3 千金一掷 (持续时间无限): attacks hit twice, kills give a coin;
+  //      with or without an enemy to attack (the client's S1 attack trigger is an AlwaysTrigger; installS1). S3 千金一掷 (持续时间无限): attacks hit twice, kills give a coin;
   //      it stays open until she leaves the field, keeping its coins (cap bb.sp = 10): PRTS 卫戍协议/帮助 技能操作
   //      「通常不会自动关闭技能」, and the skill spends its coins only when 「主动关闭」, which this mode never does — so no coin
   //      burst and no push (maintainer decision 2026-10-22, withdrawing the inherited 2026-10-04 close at the cap).
@@ -109,9 +109,12 @@ export default {
      * coin buff swire2_can_use_gold AND an ally of its selector, `_animKey "Skill_1"`, the heal on its OnAttack event
      * (`_waitForAttackEvent`); [1] Attack. So with a coin and an injured ally the whole turn is the heal and no enemy is
      * hit (until 2026-10-22 the heal rode on the attack's strike and the attack still hit — maintainer decision
-     * 2026-10-22 「공식대로」). The group itself needs an enemy, so with none around she never healed (community report
-     * #5 「琳琅诗怀雅1技能不会主动奶身边受伤的干员」); owner's decision 2026-10-04 (a deliberate deviation, like §21.29's 重装
-     * casts): she heals with no enemy too. The turn: her attack is held back while a heal is due (`canAttack`) and the
+     * 2026-10-22 「공식대로」). The turn needs no enemy (checked against the official client): mode S1's attack trigger
+     * (`UnitMode._attackTrigger`) is an `AlwaysTrigger`, whose Search is always true, so her idle state starts an attack
+     * turn whenever the group is ready (`Character._SearchAttackTarget`), and with no enemy the group still tries
+     * HealAlly first — with no enemy around she heals too (community report #5 「琳琅诗怀雅1技能不会主动奶身边受伤的干员」,
+     * kept since 2026-10-04 as a deviation that turned out to be the official behaviour). With neither a heal nor an
+     * enemy the turn casts nothing. The turn: her attack is held back while a heal is due (`canAttack`) and the
      * 'tick' hook (after the attacks) casts once her attack is ready — the attack interval spent, the heal at her attack's
      * strike time (Skill_1 is as long as Attack, its OnAttack at the same 0.2 s: ai.js attackTiming), the target the
      * cast's, again if it is no longer one by then; a stun, freeze or disarm meanwhile cancels it, coin kept.

@@ -3044,7 +3044,14 @@ AUTO 스킬은 스킬 시작(`[trig]`) 경로뿐이었다. 瑕光 S1(`skchr_blem
   훅이 시전 — 공격 간격을 쓰고(`atkCd`), 시전 대상 쪽으로 'face', fx 'swire2Heal' `{ signal: 'healAlly', t }`(렌더 `Skill_1` 한 번, rules/render.md
   「스킬 중 공격 클립」), 그녀의 평타 타격 시각(`ai.js attackTiming` — `Skill_1`과 `Attack`은 길이 1 s·OnAttack 0.2 s가 같음)에 동전을 쓰고 치유
   (시전 대상, 그때 대상이 아니면 다시 고름). 시전 중 기절·빙결·무장 해제면 취소, 동전 유지 [ASSUMED: 능력 중단 때 `_runActionOnEvent` 동작을 안 탐].
-  적이 없을 때도 치유(2026-10-04 관리자 결정 — 공식 묶음은 적이 있어야 시전) 그대로. 예전의 「치유는 공격 주기마다 한 번」 타이머는 공격 간격 자체로 바뀜.
+  적이 없을 때도 치유 — 공식과 같다(2026-12-08, 공식 클라에서 확인 — EN charpack + 코드): S1 모드의 공격 트리거 `UnitMode._attackTrigger`가
+  적 선택기가 아니라 `AlwaysTrigger`(`Search` 늘 참, 대상 없음)다. 캐릭터의 공격 트리거는 지금 모드의 것(`Unit.get_attackTrigger`)이고, IDLE
+  상태는 공격 능력(묶음)이 `isReady`이면 그 트리거로 `_SearchAttackTarget`해 ATTACK으로 가며, `AttackState.OnEnter` → `_StartAttack`이 대상 없이
+  묶음 `CastToTarget` → `_DoCastInternal`이 [0] `HealAlly`를 먼저 시도한다(그 트리거가 동전 + 다친 아군을 찾고, 대상도 그 트리거의 것). 그래서
+  적이 없어도 공격 차례는 공격 간격마다 시작되고 동전과 다친 아군이 있으면 치유한다; 치유도 적도 없으면 아무것도 시전하지 않고 IDLE로 돌아간다.
+  S2 모드도 같은 `AlwaysTrigger`라 적이 없어도 샴페인 폭탄을 던진다(`op-swire2.js installS2` 그대로). 2026-10-04 관리자 결정(community #5)으로
+  둔 「적 없을 때의 치유」는 편차가 아니었다 — 관리자 결정 2026-11-26에 따른 클라 확인으로 근거만 공식으로 바뀌고 동작은 그대로(golden 불변).
+  예전의 「치유는 공격 주기마다 한 번」 타이머는 공격 간격 자체로 바뀜.
 - 테스트 `test/content/swire2-heal-turn.test.js`(치유 차례에 스윙·타격 없음, 치유는 시전 뒤 타격 시각, 적 없을 때 치유, 기절 취소, 다친 아군 없으면 공격),
   `test/content/feedback5-swire2-self-heal.test.js`(자기 치유) 그대로 통과. golden: 아래 커밋 메시지.
 
