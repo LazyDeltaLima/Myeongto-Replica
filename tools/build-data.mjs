@@ -498,6 +498,7 @@ async function loadContext() {
     tokenAbnormal: await loadLocalJson('tools/assets/local-token-abnormal.json', 'summon abnormal flags (tools/local-extract/token_abnormal.py): no summon `abnormal` …'),
     charPoints: await loadLocalJson('tools/assets/local-char-points.json', 'operator model points (tools/local-extract/char_points.py): no `hitAt` …'),
     enemyBindings: await loadLocalJson('tools/assets/local-enemy-bindings.json', 'enemy model points (tools/local-extract/enemy_bindings.py): no enemy `hitAt` …'),
+    enemyStealth: await loadLocalJson('tools/assets/local-enemy-stealth.json', 'enemy 隐匿 restore times (tools/local-extract/enemy_stealth.py): no enemy `stealth` …'),
     // the other seasons' shop states, for a summon this season's table does not list (summonDisplayType)
     otherShopStates: await loadOtherShopStates(),
     mountPoses: await loadLocalJson(MOUNT_POSES_FILE, 'shot mount poses (tools/assets/mount-poses.mjs): no shot `from` …'),
@@ -2906,6 +2907,25 @@ function enemyGiantBoss(ctx, prefab, key) {
 }
 
 /**
+ * How soon an enemy's 隐匿 comes back after a block ends → enemies.json `stealth` `{ node, delay }`: its prefab's 隐匿 toggle
+ * (a ToggleablePassiveBuffAbility giving INVISIBLE, checker AdvancedCompoundToggleChecker `_disableWhenBlocked`) — `delay`
+ * the checker's `_restoreDelay` (3 for most; 0 / 1 where the enemy page says 「解除阻挡N秒后恢复」), `node` the ability's
+ * object name: the checker reads the ability blackboard's `delay` first (a talent bb `<node>.delay`, content/enemies/
+ * archetypes.js stealth). Read by tools/local-extract/enemy_stealth.py into tools/assets/local-enemy-stealth.json; null for
+ * an enemy without one or without the table. Stops on a row without a usable delay. docs/rules/sim.md 「은신이 돌아오는 시간」.
+ */
+function enemyStealth(ctx, prefab, key) {
+  const rows = ctx.enemyStealth?.enemies;
+  const rec = rows?.[prefab] ?? rows?.[key];
+  if (!rec) return null;
+  if (!(Number.isFinite(rec.delay) && rec.delay >= 0) || typeof rec.node !== 'string' || !rec.node) {
+    throw new Error(`${key}: a 隐匿 row without a node or a delay ≥ 0 in tools/assets/local-enemy-stealth.json — run `
+      + 'tools/local-extract/enemy_stealth.py (docs/rules/sim.md 「은신이 돌아오는 시간」)');
+  }
+  return { node: rec.node, delay: rec.delay };
+}
+
+/**
  * An enemy's block weight → enemies.json `blockVolume`, only where it is not 1: its prefab root's `_blockVolume`
  * (Enemy.blockVolume), read by tools/local-extract/enemy_bindings.py into tools/assets/local-enemy-bindings.json (a season
  * `_2` copy with the same prefab shares it). A blocker stops an enemy only while its free block count holds that weight
@@ -4035,6 +4055,7 @@ function buildEnemies(ctx) {
     const attackModes = attackAnim ? enemyModeAnims(ctx, mv(data.prefabKey) || key, key, applyWay, attackAnim) : null;
     if (attackModes) { attackAnim.mode0 = enemyTiming(ctx, mv(data.prefabKey) || key, key).mode0; attackAnim.modes = attackModes; }
     const shots = enemyProjectiles(ctx, mv(data.prefabKey) || key, key);
+    const stealth = enemyStealth(ctx, mv(data.prefabKey) || key, key);
     const skillCast = enemySkillCast(ctx, ctx.manifest, mv(data.prefabKey) || key, key);
     out[key] = {
       key, name, level: wantLevel, rank: mv(data.levelType, 'NORMAL'), handbookIndex: hb?.enemyIndex || null,
@@ -4090,6 +4111,8 @@ function buildEnemies(ctx) {
       ...(shots?.attackMotionModes ? { attackMotionModes: shots.attackMotionModes } : {}),
       ...(shots && Object.keys(shots.talentProj).length ? { talentProj: shots.talentProj } : {}),
       ...(attacksOnTheMove(abilities) ? { attackMoves: true } : {}),
+      // its 隐匿's restore time after a block (enemyStealth; content/enemies/archetypes.js stealth)
+      ...(stealth ? { stealth } : {}),
     };
   }
   for (const k of STATIC_BODIES) if (!out[k]) warn(`STATIC_BODIES: ${k} is not an enemy of the mode`);

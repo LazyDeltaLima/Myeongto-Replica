@@ -49,33 +49,6 @@ const BOOM_RADIUS = 1.25;
 /** 【污染秽蚀】 ticks once per second; "同名效果不叠加": a unit inside several zones takes one tick per second. */
 const POLLUTION_INTERVAL = 1;
 
-/**
- * 隐匿 that comes back sooner after a block than the general 3 s (PRTS 作战机制 §隐匿 "对于绝大部分可隐匿的敌人而言…不被阻挡的
- * 3秒后重新进入隐匿"; engine STEALTH_RESTORE): the enemy pages' 天赋 "隐匿（解除阻挡N秒后恢复）" — PRTS text search
- * "解除阻挡0秒后恢复" (21 enemies; these 6 are in this mode) and "解除阻挡1秒后恢复" (the two 家族灭迹人), checked
- * 2026-10-03. Every other stealthy enemy here has a plain "隐匿" (3 s), the 深池逐火 embers included. 清明 / 堂皇's veil
- * ("获得隐匿（解除阻挡0秒后恢复）") is kitInvisShield's.
- */
-const STEALTH_RESTORE_BY_KEY = /** @type {Readonly<Record<string, number>>} */ (Object.freeze({
-  enemy_10031_cnvsld: 0,     // 业余竞演者
-  enemy_10034_cnvsax: 0,     // 节日爵士乐手
-  enemy_9008_acbunn: 0,      // 假想敌：骨刺
-  enemy_2034_sythef: 0,      // 流泪小子
-  enemy_2034_sythef_2: 0,    // 流泪小子 (its stronger copy)
-  enemy_1389_winbab_2: 0,    // 访问团强攻冠军
-  enemy_1283_sgkill: 1,      // 家族灭迹人
-  enemy_1283_sgkill_2: 1,    // 家族暗影灭迹人
-}));
-
-/**
- * 隐匿 of the 鸭爵 strategy's swapped-in enemies (spawn tag 'duck': content/bands/meta.js duckReplace) comes back no sooner
- * than this many seconds after a block ends — in practice 流泪小子 (enemy_2034_sythef_2, the only one of the four with 隐匿;
- * officially 0 s, STEALTH_RESTORE_BY_KEY). A deliberate deviation from the official game: the owner's decision of
- * 2026-10-07 「鸭爵策略产生的泪眼汪汪…要不等待个1秒这样再重新隐匿」 (community report of 2026-10-07, GitHub #214). The same
- * enemy anywhere else — the 流泪小子 of a bounty card (enemy_2034_sythef), a test spawn — keeps the official time.
- */
-const DUCK_STEALTH_RESTORE = 1;
-
 /** Splash radius (中点判定 around the target) of 烹泉 / 沏虹's attack (PRTS 天赋 "普通攻击对目标对及目标周围半径1.0范围内的所有
  *  我方单位造成法术普通伤害（无视迷彩，不可对空）") and of 集团军重型火炮's shell (PRTS "对目标半径1.0范围内的所有我方单位造成攻击力
  *  100%的物理伤害（此弹道会强制击中主目标，碰撞无视迷彩，不可对空）"). */
@@ -809,6 +782,6 @@ const onTerrain = (b, u, terrain) => { const [r, c] = tileOf(u); return b.grid.t
 
 // used by the other enemy modules (content/enemies.js and content/enemies/*.js)
 export {
-  BOOM_RADIUS, POLLUTION_INTERVAL, STEALTH_RESTORE_BY_KEY, DUCK_STEALTH_RESTORE, TEA_SPLASH_RADIUS, SHELL_SPLASH_RADIUS, stOf, safe, dispatch,
+  BOOM_RADIUS, POLLUTION_INTERVAL, TEA_SPLASH_RADIUS, SHELL_SPLASH_RADIUS, stOf, safe, dispatch,
   num, auraBuff, watchDeaths, onTerrain,
 };

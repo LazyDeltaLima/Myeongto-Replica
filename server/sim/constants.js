@@ -78,8 +78,9 @@ export const BLOCK_SEARCH_TICKS = 3;
 export const BLOCK_WEIGHT_GAP = 0.01;
 /**
  * An enemy's 隐匿 after a block ends (s): PRTS 作战机制 §隐匿 "对于绝大部分可隐匿的敌人而言，在被我方单位阻挡后会解除隐匿，不被
- * 阻挡的3秒后重新进入隐匿" / §隐匿与Buff的关系 "阻挡状态解除后3s开关重新被开启而恢复隐匿". An enemy page's "（解除阻挡N秒后
- * 恢复）" overrides it per 隐匿 source (buff `data.stealthRestore`: content/enemies/helpers.js STEALTH_RESTORE_BY_KEY). Battle._stealthSwitch; our
+ * 阻挡的3秒后重新进入隐匿" / §隐匿与Buff的关系 "阻挡状态解除后3s开关重新被开启而恢复隐匿". The default for a 隐匿
+ * source without its own time (buff `data.stealthRestore`): an enemy's own 隐匿 takes its prefab's (data `stealth`,
+ * content/enemies/archetypes.js stealth — 3 for most, 0 / 1 where the enemy page says "（解除阻挡N秒后恢复）"). Battle._stealthSwitch; our
  * operators' 隐匿 / 迷彩 are never lifted by blocking ("我方干员并不会因为阻挡而解除隐匿").
  */
 export const STEALTH_RESTORE = 3;

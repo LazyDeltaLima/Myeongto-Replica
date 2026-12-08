@@ -1,8 +1,8 @@
-// test/content/feedback5-duck-restealth.test.js — the owner's decision of 2026-10-07 (「鸭爵策略产生的泪眼汪汪我想了一下，要不
-// 等待个1秒这样再重新隐匿」, after the community report of 2026-10-07 and GitHub #214): the 鸭爵 strategy's swapped-in
-// 流泪小子 (spawn tag 'duck', content/bands/meta.js duckReplace) hides again 1 s after a block ends instead of the official
-// 0 s (content/enemies/helpers.js DUCK_STEALTH_RESTORE) — a deliberate deviation, so the operators beside the one it
-// stuns get a second to hit it. The same enemy anywhere else keeps the official 0 s.
+// test/content/feedback5-duck-restealth.test.js — the 鸭爵 strategy's swapped-in 流泪小子 (spawn tag 'duck',
+// content/bands/meta.js duckReplace) hides again 0 s after a block ends, as the same enemy anywhere else: the official
+// client's 隐匿 toggle (its prefab's AdvancedCompoundToggleChecker `_restoreDelay` 0, data/enemies.json `stealth`,
+// tools/local-extract/enemy_stealth.py). From the owner's decision of 2026-10-07 (GitHub #214) until 2026-12-08 the swap's
+// copy waited 1 s; withdrawn once the client confirmed the official time (docs/rules/sim.md 「은신이 돌아오는 시간」).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,6 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import { duckReplace } from '../../server/sim/content/bands/meta.js';
-import { TICK } from '../../server/sim/constants.js';
 import { enemyStealthed } from '../../server/sim/targeting.js';
 
 const E = JSON.parse(readFileSync(new URL('../../data/enemies.json', import.meta.url), 'utf8'));
@@ -28,39 +27,33 @@ function arena(o = {}) {
   });
 }
 
-test('the 鸭爵 swap\'s 流泪小子 hides again 1 s after its strike frees it (its stunned blocker lets go), and a ranged operator hits it in that second', () => {
-  const h = arena({ units: [{ chessId: 'w1', row: 9, col: 6 }, { chessId: 'gun', row: 11, col: 3 }] });
+test('the 鸭爵 swap\'s 流泪小子 hides again the moment its strike frees it (its stunned blocker lets go): the official 0 s', () => {
+  const h = arena({ units: [{ chessId: 'w1', row: 9, col: 6 }] });
   h.step();
   const e = h.spawn(DOG, { routeIndex: 0, tag: 'duck', bounty: { coins: 1, ownerPlayerId: 'p1' } });
-  assert.equal(e.findBuff('ab:stealth').data.stealthRestore, 1);
+  assert.equal(e.findBuff('ab:stealth').data.stealthRestore, 0);
   assert.ok(enemyStealthed(e), '隐匿 on its way');
   assert.ok(h.runUntil(() => e.stats.attacks >= 1, 60), 'it strikes its blocker');
   assert.equal(e.blockedBy, null, 'the stunned wall let it go');
-  const ts = h.b.time, hp0 = e.hp;
-  h.run(1 - 2 * TICK);
-  assert.equal(enemyStealthed(e), false, 'still revealed 1 s after (officially 隐匿 at once)');
-  assert.ok(e.hp < hp0, 'the sniper hit it in that second');
-  h.run(4 * TICK);
-  assert.equal(enemyStealthed(e), true, `隐匿 again ${(h.b.time - ts).toFixed(3)} s after the strike`);
+  h.step();
+  assert.equal(enemyStealthed(e), true, '隐匿 again at once');
   checkInvariants(h.b);
 });
 
-test('the same enemy outside the swap keeps the official 0 s: the act2 copy spawned without the tag, and the original 流泪小子 of the bounty card', () => {
+test('its restore time is its prefab\'s (data `stealth`): 流泪小子 and its act2 copy 0 s, tagged or not; a talent bb `<node>.delay` (a stage override) takes its place', () => {
+  for (const key of [DOG, 'enemy_2034_sythef']) assert.deepEqual(E[key].stealth, { node: 'Combat', delay: 0 }, key);
   const h = arena({ units: [{ chessId: 'w1', row: 9, col: 6 }] });
   h.step();
-  for (const key of [DOG, 'enemy_2034_sythef']) {
-    const e = h.spawn(key, { pos: [10, 8], routeIndex: 0, mods: { speedMul: 0 } });
-    assert.equal(e.findBuff('ab:stealth').data.stealthRestore, 0, key);
+  for (const [key, tag] of [[DOG, 'duck'], [DOG, null], ['enemy_2034_sythef', null]]) {
+    const e = h.spawn(key, { pos: [10, 8], routeIndex: 0, tag, mods: { speedMul: 0 } });
+    assert.equal(e.findBuff('ab:stealth').data.stealthRestore, 0, `${key} ${tag}`);
   }
-  const e = h.spawn(DOG, { routeIndex: 0 });
-  assert.ok(h.runUntil(() => e.stats.attacks >= 1, 60));
-  assert.equal(enemyStealthed(e), true, 'untagged: 隐匿 the moment its strike frees it');
-  // a 3 s 隐匿 stays 3 s even when tagged (the rule only lengthens a shorter restore)
-  const lurker = h.spawn('enemy_1009_lurker', { pos: [10, 7], routeIndex: 0, tag: 'duck', mods: { speedMul: 0 } });
-  assert.equal(lurker.findBuff('ab:stealth').data.stealthRestore, undefined);
+  h.b.enemyOverrides = { [DOG]: { talents: { bb: { 'Combat.delay': 2 } } } };
+  const o = h.spawn(DOG, { pos: [10, 9], routeIndex: 0, mods: { speedMul: 0 } });
+  assert.equal(o.findBuff('ab:stealth').data.stealthRestore, 2, 'the blackboard\'s `delay` first (the checker\'s LoadData)');
 });
 
-test('the band\'s own swap (duckReplace) tags the copy, and the battle it builds gives that copy the 1 s', () => {
+test('the band\'s own swap (duckReplace) tags the copy, and the battle it builds gives that copy the official 0 s', () => {
   const p = BANDS.band_ducklord.params;
   assert.ok(p.enemylist.split(',').includes(DOG));
   const spawns = [{ time: 2, enemyKey: 'enemy_1007_slime', routeIndex: 0, count: 4, interval: 3 }];
@@ -75,5 +68,5 @@ test('the band\'s own swap (duckReplace) tags the copy, and the battle it builds
   assert.ok(h.runUntil(() => h.b.enemies.some((x) => x.defId === DOG), 30), 'the copy spawns');
   const dog = h.b.enemies.find((x) => x.defId === DOG);
   assert.equal(dog.tag, 'duck');
-  assert.equal(dog.findBuff('ab:stealth').data.stealthRestore, 1);
+  assert.equal(dog.findBuff('ab:stealth').data.stealthRestore, 0);
 });

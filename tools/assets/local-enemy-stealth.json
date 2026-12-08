@@ -1,0 +1,120 @@
+{
+ "$comment": "tools/local-extract/enemy_stealth.py — how soon each stealthy enemy's 隐匿 comes back after a block ends (docs/rules/sim.md 「은신이 돌아오는 시간」)",
+ "enemies": {
+  "enemy_10031_cnvsld": {
+   "at": "CommonAbilities/Ability0",
+   "node": "Ability0",
+   "delay": 0.0
+  },
+  "enemy_10034_cnvsax": {
+   "at": "CommonAbilities/Ability0",
+   "node": "Ability0",
+   "delay": 0.0
+  },
+  "enemy_10042_prtrop": {
+   "at": "Talents/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  },
+  "enemy_10042_prtrop_2": {
+   "at": "Talents/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  },
+  "enemy_1009_lurker": {
+   "at": "Talent/1",
+   "node": "1",
+   "delay": 3.0
+  },
+  "enemy_1019_jshoot": {
+   "at": "Talent/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  },
+  "enemy_1019_jshoot_2": {
+   "at": "Talent/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  },
+  "enemy_1023_jmage": {
+   "at": "Talent/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  },
+  "enemy_1158_divman": {
+   "at": "Modes/Swim/Talents/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  },
+  "enemy_1175_dushdo_2": {
+   "at": "Talent/invisible",
+   "node": "invisible",
+   "delay": 3.0
+  },
+  "enemy_1283_sgkill": {
+   "at": "Talent/Invisible",
+   "node": "Invisible",
+   "delay": 1.0
+  },
+  "enemy_1283_sgkill_2": {
+   "at": "Talent/Invisible",
+   "node": "Invisible",
+   "delay": 1.0
+  },
+  "enemy_1288_duskls": {
+   "at": "Modes/Prop/Talents/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  },
+  "enemy_1288_duskls_2": {
+   "at": "Modes/Prop/Talents/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  },
+  "enemy_1292_duskld": {
+   "at": "Modes/Prop/Talents/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  },
+  "enemy_1299_ymkilr": {
+   "at": "Talents/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  },
+  "enemy_1299_ymkilr_2": {
+   "at": "Talents/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  },
+  "enemy_1389_winbab_2": {
+   "at": "Talents/Invisible",
+   "node": "Invisible",
+   "delay": 0.0
+  },
+  "enemy_1404_msnip": {
+   "at": "CommonAbilities/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  },
+  "enemy_1525_blkswb": {
+   "at": "Modes/Reborn/Talents/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  },
+  "enemy_2034_sythef": {
+   "at": "Talents/Combat",
+   "node": "Combat",
+   "delay": 0.0
+  },
+  "enemy_9008_acbunn": {
+   "at": "Talents/talent",
+   "node": "talent",
+   "delay": 0.0
+  },
+  "enemy_9034_acblk": {
+   "at": "Talents/Aura/Invisible",
+   "node": "Invisible",
+   "delay": 3.0
+  }
+ }
+}

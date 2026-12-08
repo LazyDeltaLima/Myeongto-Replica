@@ -11,12 +11,17 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
+import { INVISIBLE_KITS } from '../../server/sim/content/enemies/invisible.js';
+import { readFileSync } from 'node:fs';
 import { canTargetEnemy, canTargetAlly, enemyStealthed, stealthOffKey } from '../../server/sim/targeting.js';
 import { flagsOf } from '../../server/sim/snapshot.js';
 import { STEALTH_RESTORE } from '../../server/sim/constants.js';
 import { UF } from '../../shared/constants.js';
 import { statusIconKey } from '../../public/js/render/style.js';
 import { STATUS_KEYS } from '../../public/js/render/textures.js';
+
+const ENEMIES = JSON.parse(readFileSync(new URL('../../data/enemies.json', import.meta.url), 'utf8'));
+const ENEMIES_ACT3 = JSON.parse(readFileSync(new URL('../../data/seasons/act3autochess/enemies.json', import.meta.url), 'utf8'));
 
 const { HUSK_REBIRTH } = enemiesMod;
 const clean = (h) => { assert.deepEqual(h.b.errors.map((e) => `${e.label}: ${e.message}`), []); checkInvariants(h.b); };
@@ -225,7 +230,7 @@ describe('#43: a blocked 隐匿 enemy hides again only 3 s after the block ends 
     clean(h);
   });
 
-  test('"（解除阻挡N秒后恢复）" on the enemy pages: 0 s (业余竞演者, 清明\'s veil …), 1 s (家族灭迹人); a veil over its own 隐匿 hides it at once, its own switch takes over when the veil ends', () => {
+  test('the prefab\'s restore time (data `stealth`, "（解除阻挡N秒后恢复）" on the enemy pages): 0 s (业余竞演者, 清明\'s veil …), 1 s (家族灭迹人), 3 s (潜伏者); a veil over its own 隐匿 hides it at once, its own switch takes over when the veil ends', () => {
     const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall', row: 11, col: 5 }, { chessId: 't_wall', row: 12, col: 7 }] });
     h.step();
     const [w1, w2, w3] = h.allies();
@@ -237,7 +242,7 @@ describe('#43: a blocked 隐匿 enemy hides again only 3 s after the block ends 
     assert.ok(thief.blockedBy && killer.blockedBy && lurker.blockedBy);
     assert.equal(thief.findBuff('ab:stealth').data.stealthRestore, 0);
     assert.equal(killer.findBuff('ab:stealth').data.stealthRestore, 1);
-    assert.equal(lurker.findBuff('ab:stealth').data.stealthRestore, undefined, 'a plain 隐匿: the general 3 s');
+    assert.equal(lurker.findBuff('ab:stealth').data.stealthRestore, 3, 'a plain 隐匿: its prefab\'s 3 s');
     // the 清明 veil the same way kitInvisShield gives it, over the lurker's own 隐匿
     h.b.addBuff(lurker, { key: 'ab:veiled', duration: 0.5, flags: { stealth: true }, visible: true, data: { stealthRestore: 0 } });
     for (const w of [w1, w2, w3]) stun(h, w, 30);
@@ -255,7 +260,7 @@ describe('#43: a blocked 隐匿 enemy hides again only 3 s after the block ends 
     clean(h);
   });
 
-  test('清明 / 堂皇 give their veil a 0 s switch; every other stealthy enemy here keeps the general 3 s unless its PRTS page says otherwise', () => {
+  test('清明 / 堂皇 give their veil a 0 s switch; every 隐匿 kit\'s enemy takes its prefab\'s restore time (data `stealth`), which matches its PRTS page', () => {
     const h = arena({ units: [{ chessId: 't_wall', row: 12, col: 3 }] });
     h.step();
     const lamp = put(h, 'enemy_1209_sfden', [10, 7]);
@@ -266,8 +271,16 @@ describe('#43: a blocked 隐匿 enemy hides again only 3 s after the block ends 
     const ZERO = ['enemy_10031_cnvsld', 'enemy_10034_cnvsax', 'enemy_9008_acbunn', 'enemy_2034_sythef', 'enemy_2034_sythef_2', 'enemy_1389_winbab_2'];
     const ONE = ['enemy_1283_sgkill', 'enemy_1283_sgkill_2'];
     const PLAIN = ['enemy_1009_lurker', 'enemy_1019_jshoot', 'enemy_1019_jshoot_2', 'enemy_1023_jmage', 'enemy_1299_ymkilr', 'enemy_1299_ymkilr_2', 'enemy_1404_msnip', 'enemy_10042_prtrop', 'enemy_10042_prtrop_2', 'enemy_1175_dushdo_2'];
-    for (const [keys, n] of [[ZERO, 0], [ONE, 1], [PLAIN, undefined]]) {
+    for (const [keys, n] of [[ZERO, 0], [ONE, 1], [PLAIN, 3]]) {
       for (const k of keys) assert.equal(put(h, k, [10, 9]).findBuff('ab:stealth').data.stealthRestore, n, k);
+    }
+    // every 隐匿 kit (content/enemies/invisible.js INVISIBLE_KITS) has its data row — the PRTS lists above are all of them
+    const kits = Object.keys(INVISIBLE_KITS);
+    const SEASON = ['enemy_9034_acblk'];   // 假想敌：影役, 规程 only (data/seasons/act3autochess): 3 s
+    assert.equal(ENEMIES_ACT3[SEASON[0]].stealth.delay, 3);
+    assert.deepEqual([...ZERO, ...ONE, ...PLAIN, ...SEASON].sort(), kits.slice().sort(), 'a 隐匿 kit outside the lists above');
+    for (const k of kits) {
+      assert.ok((ENEMIES[k] ?? ENEMIES_ACT3[k])?.stealth, `${k}: no data \`stealth\` — run tools/local-extract/enemy_stealth.py, then tools/build-data.mjs (docs/rules/sim.md 「은신이 돌아오는 시간」)`);
     }
   });
 

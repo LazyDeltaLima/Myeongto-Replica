@@ -4554,3 +4554,25 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   끝난 것으로 봄 — 공식 트윈은 버프와 따로 돎].
 - 재발 방지: `test/sim/rampage-ally.test.js`(작열·침식 안의 광조 폭발, 끝 훅 한 번, 사이의 열림·게이지 다시 쓰기·새 폭발·남은 트윈이 새 냉각을 끝냄, 훅 차례
   잠금, 같은 원소 재귀 없음, 광조·괴사 안은 없음 — 효과 창을 빼면, 사이를 안 열면 실패함을 봄), `test/content/op_caledo.test.js`(S2 + 재능 `hp_ratio_2`).
+
+## 은신이 돌아오는 시간 (2026-12-08, 공식 클라에서 확인, 관리자 결정 2026-11-26으로 편차를 걷음)
+출처: 공식 클라(EN 판) `ToggleablePassiveBuffAbility.DoSetData`(체커에 능력 블랙보드를 넘김)·`AdvancedCompoundToggleChecker.LoadData`·`OnTick`·
+`ToggleablePassiveBuffAbility.Checker.UpdateNextActiveTime`, 적 프리팹(EN `battle/enm_pfb_*.ab`, 규정 전용은 CN).
+코드 `server/sim/content/enemies/archetypes.js` `stealth`, `battle/blocking.js` `_stealthSwitch`, 추출 `tools/local-extract/enemy_stealth.py` →
+`tools/assets/local-enemy-stealth.json` → `tools/build-data.mjs enemyStealth` → 적 기록 `stealth` `{ node, delay }`.
+- **어디서 오나**: 적의 은신(隐匿)은 프리팹의 `ToggleablePassiveBuffAbility`(버프 `abnormalFlags`에 INVISIBLE 9)이고, 그 `_checker`
+  `AdvancedCompoundToggleChecker`가 `_disableWhenBlocked`면 저지된 틱마다 끄고 다음 켤 시각을 「지금 + `restoreDelay`」로 미룬다. 풀린 뒤 전투 시각이
+  그 시각에 닿는 첫 틱에 다시 켠다. `restoreDelay`는 `LoadData`가 정함: 능력 블랙보드의 `delay`, 없으면 프리팹의 `_restoreDelay`.
+- **값**(이 모드 적 23종, 표에는 없음): 대부분 3초(PRTS 作战机制 「不被阻挡的3秒后重新进入隐匿」), 0초 — 아마추어 경연자(`enemy_10031_cnvsld`)·
+  축제 재즈 연주가(`enemy_10034_cnvsax`)·가상적: 골극(`enemy_9008_acbunn`)·눈물 흘리는 사내(`enemy_2034_sythef`, `_2`도 같은 프리팹)·
+  방문단 공격수 챔피언(`enemy_1389_winbab_2`), 1초 — 패밀리 멸살자(`enemy_1283_sgkill`·`_2`). PRTS 적 페이지의 「解除阻挡N秒后恢复」와 모두 같다.
+  2026-12-08까지는 PRTS를 옮긴 손 표 `STEALTH_RESTORE_BY_KEY`가 0·1초만 적고 나머지는 엔진 기본 3초였다(값이 같아 동작 그대로).
+  블랙보드 `delay`는 적 재능 블랙보드의 `<능력 오브젝트 이름>.delay`(우리 `T(ab, …)`, 스테이지 덮어쓰기 포함)로 읽는다 — 지금 그 키를 가진 적은 없다.
+  [추정·엔진: 재능 블랙보드 키 앞머리 = 능력 오브젝트 이름 — `Combat.attack@stun`이 `Talents/Combat`에 있는 것처럼 다른 재능 읽기와 같은 꼴로 봄, 은신
+  능력의 블랙보드가 어떻게 잘리는지는 안 읽음].
+- **덕로드의 눈물 흘리는 사내**: 덕로드(전략, `band_ducklord`)가 바꿔 넣은 눈물 흘리는 사내(`enemy_2034_sythef_2`)도 다른 곳과 같이 0초에 돌아온다.
+  2026-10-07 관리자 결정(#214)으로 1초를 기다리게 했던 편차(`DUCK_STEALTH_RESTORE`)는 관리자 결정 2026-11-26으로 걷음 — 클라가 0초를 확인했다
+  (프리팹 `Talents/Combat`의 체커 `_restoreDelay` 0, 재능 블랙보드에 `Combat.delay` 없음). 스폰 꼬리표 `'duck'`은 남았지만 읽는 곳이 없다.
+- 재발 방지: 원인 제거 — 추출 `enemy_stealth.py`가 프리팹 `_restoreDelay`를 읽고(다른 체커 클래스·노드마다 다른 값이면 멈춤) `build-data.mjs
+  enemyStealth`가 값 없는 줄에서 멈춤. 은신 키트(`invisible.js INVISIBLE_KITS`)마다 데이터 줄이 있는지는 `test/sim/feedback2-surtr-stealth.test.js`,
+  덕로드 쪽은 `test/content/feedback5-duck-restealth.test.js`.

@@ -3,9 +3,9 @@
 // unbalanced, artsBarrier, husk, statue, bleed, pollution, dmgZone, skill(), blinkForward … and the archetype kits
 // reused by several keys (kitEp, kitTimes …).
 
-import { MOVE_SCALE, COLS, STEALTH_RESTORE } from '../../constants.js';
+import { MOVE_SCALE, COLS } from '../../constants.js';
 import {
-  HUSK_REBIRTH, BOOM_RADIUS, POLLUTION_INTERVAL, STEALTH_RESTORE_BY_KEY, DUCK_STEALTH_RESTORE, nthOf, stOf, safe, num, T, elem, hurt,
+  HUSK_REBIRTH, BOOM_RADIUS, POLLUTION_INTERVAL, nthOf, stOf, safe, num, T, elem, hurt,
   areaAllies, areaAlliesInTiles, zone, spawnChildren, stepToward, setHits, hitCount, setForm, absorbArts, auraBuff,
   unbalancedNow, mode,
 } from './helpers.js';
@@ -28,16 +28,19 @@ const DEAD_SPAWN_BOUND = 0.5, DEAD_SPAWN_DELAY = 0.7;
 // archetypes
 
 /**
- * 隐匿: permanent stealth. Blocked it is lifted; it hides again STEALTH_RESTORE s after the block ends, or after its own
- * "（解除阻挡N秒后恢复）" (STEALTH_RESTORE_BY_KEY → buff `data.stealthRestore`; Battle._stealthSwitch) — a 鸭爵 swap (tag
- * 'duck') no sooner than DUCK_STEALTH_RESTORE s (the owner's decision of 2026-10-07, a deliberate deviation).
+ * 隐匿: permanent stealth. Blocked it is lifted; it hides again its restore time after the block ends (buff
+ * `data.stealthRestore`; Battle._stealthSwitch): the enemy's data `stealth` — its prefab's 隐匿 toggle, whose checker
+ * (AdvancedCompoundToggleChecker) takes the ability blackboard's `delay` (the talent bb `<node>.delay`, a stage override
+ * included) else the prefab's `_restoreDelay` (공식 클라에서 확인; 3 for most, 0 / 1 where the enemy page says
+ * 「解除阻挡N秒后恢复」). Without the data row: the general constants.js STEALTH_RESTORE. Whoever spawned it — a 鸭爵 swap too — the same
+ * time (docs/rules/sim.md 「은신이 돌아오는 시간」).
  * @returns {EnemyAbility}
  */
 const stealth = () => ({
   spawn(b, e, a, ab) {
-    let n = STEALTH_RESTORE_BY_KEY[ab.key];
-    if (e.tag === 'duck' && (n ?? STEALTH_RESTORE) < DUCK_STEALTH_RESTORE) n = DUCK_STEALTH_RESTORE;
-    b.addBuff(e, { key: 'ab:stealth', flags: { stealth: true }, persist: true, data: n != null ? { stealthRestore: n } : {} });
+    const row = /** @type {{ node?: string, delay?: number } | undefined} */ (e.def?.raw?.stealth);
+    const n = row ? T(ab, `${row.node}.delay`) ?? row.delay : undefined;
+    b.addBuff(e, { key: 'ab:stealth', flags: { stealth: true }, persist: true, data: Number.isFinite(n) ? { stealthRestore: n } : {} });
   },
 });
 
