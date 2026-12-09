@@ -2355,7 +2355,13 @@
     넣고, 활성의 attach 목록도 `KIT_OWNED`를 뺀다(`fxmap.js activationEffects`). 뒤 아레나: 시작엔 없음, 40타에 셋, 스킬 끝에 꺼짐; 妮芙 T1 凋亡 폭발 중인 적(`[ep_damage]`)에
     `nymph_talent_buff_01` — 2026-12-03부터 효과 사건이 아니라 재능 경로 버프의 상태(KEY_FX 'nymph:soul', 버프가 끝나면 꺼짐; S2가 먼저 건
     버프엔 없음 — docs/rules/sim.md 님프 재능 1 「실혼」의 이펙트); 隐德来希 S3 心烛(`etlchi_s3[to_enemy]` → `entlec_effect`) 그 적에 `ghosting_01`, 베낀 적과 잇는 선
-    `etlchi_skill_03_line_01` [추정·미조사: 선의 방향] — 心烛이 서 있는 동안. 키트 'splash'·'candle'에 오퍼 `src`를 실음.
+    `etlchi_skill_03_line_01` — 心烛이 서 있는 동안. 키트 'splash'·'candle'에 오퍼 `src`를 실음. 선의 방향(2026-12-09, 공식 클라에서 확인):
+    心烛에서 베낀 적으로. `SummonEnemiesOnAttackRange`가 心烛의 host를 노드의 `_source`(BUFF_OWNER = 베낀 적)로 소환하고(`Enemy.FetchHost` =
+    `hostUid`의 유닛) `entlec_effect`를 `_buffsUseTargetAsSource`로 출처 = 그녀로 건다; 그 `CreateLineEffect.Execute`는 시작 주인 = `_sourceType`
+    (BUFF_OWNER = 心烛), 끝 주인 = 대상(`_useHostAsTarget`이면 시작 주인의 host = 베낀 적; `_useTargetAsEffectSource`는 이펙트의 출처만 바꿈).
+    그래서 프리팹의 `_endEffect` `etlchi_skill_03_ghosting_02`는 베낀 적 쪽 끝에 선다(아래 「선의 시작·끝 이펙트」). 전에는 거꾸로(적 → 心烛) 그렸다
+    (`kitofficial.js candle`). EN 표의 옛 길(`entlec_a[line_effect]` → host에 `entlec_a[line_effect_core]`)은 CN 표에서 비었다.
+    재발 방지: `test/render/kit-event-fx.test.js`
   - 2026-10-16 미판정 쌍 정리(클라 버프 템플릿·charpack·`[uc]skills`·`[uc]projectiles` 대조):
     - 魔王 微尘(`projectile_chr_cetsyr_talent*`, 그녀 둘레를 도는 투사체): 오퍼에 닿으면 `_effectsWhenHit` `cetsyr_hit_01`, S2에서 적에 닿으면
       `cetsyr_skill_02_hit_01`(묶임의 `cetsyr_skill_02_tie`는 'bind' 상태가 그림); S3 HP 나눔마다(`cetsyr_s_3[collect_hp_ratio]`)
@@ -5070,6 +5076,13 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - `_fetchStartEndViaBuff`(`etlchi_skill_03_line_01_end`의 두 끝을 버프 주인·출처에서 가져옴): 버프 템플릿·표·추출 이펙트·그녀 캐릭터 번들·두 클라의
   skills·dynamicabilities 번들·EN projectiles 번들·心烛(`enemy_5601_entlec`) 프리팹 어디에도 이 프리팹 이름이 없어 아무도 틀지 않는다고 봄 → 커버리지 none.
 - 재발 방지: `test/render/disappear-fx.test.js`
+- **선의 시작·끝 이펙트** (2026-12-09, 공식 클라에서 확인): `LineEffectEmitterDynamic._TryUpdateEffects`는 `_startEffect`를 선의 첫 점에,
+  `_endEffect`를 마지막 점에 두고(`get_startEffect`·`get_endEffect`: 처음 쓸 때 `CreateEffectAtWorldPos`, 주인 없음) 점이 움직이면 옮기며,
+  마지막 두 점이 같으면 끝 이펙트를 멈춘다; `OnFinish`가 둘을 `FinishMe`한다(선과 같이 끝). 전에는 시작 이펙트만 제 길이로 한 번 틀고 끝 이펙트는
+  안 그렸다 — 엔텔레키아 S3 `etlchi_skill_03_ghosting_02`(베낀 적 쪽 끝)·르무엔 S2 `lemuen_skill_02_crosshair_01`(조준한 적 쪽 끝), 둘 다 반복
+  이펙트. 이제 `fxgame.js startLine`이 둘을 끝까지 붙들고 `stepLine`이 옮기며 `lineEndsDone`이 선과 같이 끝낸다(사라진 동안엔 `pauseLine`이 같이 멈춤).
+  두 유닛 사이라 길이 0인 선은 없어 끝 이펙트 멈춤은 두지 않음. 추출한 선 프리팹 일곱의 `_effectGeneratedOnTargetIfFinish`·`_OnSourceIfFinish`는
+  모두 비어 있음. [화면 미확인] 재발 방지: `test/render/line-tween.test.js`
 
 ## 블랙보드 값으로 고르는 이펙트 (2026-11-20, 공식 클라에서 확인)
 - 공식: `SwitchableEffectByBlackboardValue._UpdateEffect`(매 `_updateInterval` 초)는 주인 버프 `_buffKey`의 블랙보드 정수 `_blackboardKey` v가 바뀌면

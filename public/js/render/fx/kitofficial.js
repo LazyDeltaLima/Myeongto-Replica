@@ -542,12 +542,15 @@ export const KIT_OFFICIAL = {
     kroos2: cite('kroos2_s_2[warming_counter]', () => ({ play: [{ tpl: 'kroos2_s_2[warming_counter]', on: 'op', life: 'skill', when: ALL }] })),
   },
   // 隐德来希 S3: a summoned 心烛 (etlchi_s3[to_enemy] SummonEnemiesOnAttackRange: buff entlec_effect, effect
-  // etlchi_skill_03_ghosting_01 on it, whose CreateLineEffect etlchi_skill_03_line_01 joins it to the enemy it copies, `of`
-  // [추정: drawn from that enemy to the candle]) — both while it stands
+  // etlchi_skill_03_ghosting_01 on it, whose CreateLineEffect etlchi_skill_03_line_01 joins it to the enemy it copies, `of`)
+  // — both while it stands. 2026-12-09 (official client): the line runs from the candle to that enemy — the summon's host is
+  // the enemy it copies (the node's `_source` BUFF_OWNER), entlec_effect's source is her (`_buffsUseTargetAsSource`), and
+  // CreateLineEffect.Execute gives start = its `_sourceType` (BUFF_OWNER: the candle), end = `_useHostAsTarget`'s host (the
+  // enemy); the prefab's `_endEffect` etlchi_skill_03_ghosting_02 sits on the enemy's end
   candle: {
     etlchi: cite(['etlchi_s3[to_enemy]', 'entlec_effect', 'entlec_a[line_effect_core]'], () => ({ play: [
       { n: 'etlchi_skill_03_ghosting_01', on: 'id', life: 'unit' },
-      { n: 'etlchi_skill_03_line_01', line: ['of', 'id'] },
+      { n: 'etlchi_skill_03_line_01', line: ['id', 'of'] },
     ] })),
   },
   // 魔王 T1 微尘 (projectile_chr_cetsyr_talent*, orbiting her): one touching an operator — its `_effectsWhenHit` cetsyr_hit_01

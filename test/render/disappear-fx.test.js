@@ -86,13 +86,13 @@ test('fxgame.js PauseEffectIfDisappeared: paused while the unit it sits on is di
   assert.match(SRC, /const sitsOn = \(l\) => \(l\.unit \? ownerOf\(l\.unit\) : l\.view\?\.info \? l\.view\.id : l\.on \?\? l\.owner\) \?\? null;/);
 });
 
-test('fxgame.js `_pauseWhenDisappear`: the line and its start effect pause while an end is disappeared, its buff running on', () => {
+test('fxgame.js `_pauseWhenDisappear`: the line and its start / end effects pause while an end is disappeared, its buff running on', () => {
   const s = fn('function stepLines()', 'const reb = rec.dyn?.endDead');
   assert.match(s, /if \(rec\.dyn\?\.gonePause && rec\.l && lineHeld\(rec\)\) \{ if \(clockS > rec\.until\) \{/);
   const h = fn('function lineHeld(rec)', 'function stepLines()');
   assert.match(h, /pauseLine\(rec, true\);/);
   assert.match(h, /if \(now && now\.alive !== false && !now\.remove\) rec\[end\] = now;/);
-  assert.match(fn('function pauseLine(rec, on)', 'function lineHeld('), /for \(const l of \[rec\.l, rec\.spLive\]\) if \(l\) \{ l\.pzSelf = on; setPaused\(l\); \}/);
+  assert.match(fn('function pauseLine(rec, on)', 'function lineHeld('), /for \(const l of \[rec\.l, rec\.spLive, rec\.epLive\]\) if \(l\) \{ l\.pzSelf = on; setPaused\(l\); \}/);
 });
 
 test('fxgame.js SwitchableEffectByBlackboardValue: the root draws nothing, the effect for the status\'s count plays and the last one finishes', () => {

@@ -266,7 +266,8 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
   assert.deepEqual(kitOfficialPlan('revive', { id: 1 }, 'blaze2'), { stop: ['blazeDown'], play: [{ n: 'blaze2_revive_end_start', on: 'op', life: 'once' }], pass: false });
   // on the event's unit: 阿罗玛's landing hit, 隐德来希's candle + its line to the copied enemy
   assert.deepEqual(kitOfficialPlan('splash', { id: 5, src: 1 }, 'aroma').play, [{ n: 'aroma_skill_02_hit_02', on: 'id', life: 'once' }]);
-  assert.deepEqual(kitOfficialPlan('candle', { id: 5, of: 6, src: 1 }, 'etlchi').play[1], { n: 'etlchi_skill_03_line_01', line: ['of', 'id'] });
+  // (official client: CreateLineEffect's start = the candle, end = its summoner, the copied enemy — docs/rules/fx.md 「키트 이벤트의 공식 이펙트」)
+  assert.deepEqual(kitOfficialPlan('candle', { id: 5, of: 6, src: 1 }, 'etlchi').play[1], { n: 'etlchi_skill_03_line_01', line: ['id', 'of'] });
   assert.equal(kitOfficialPlan('candle', { id: 5 }, null), null);
   // 魔王's motes: the hit of the talent's motes on an operator, of S2's on an enemy; S1's own start is its skill's
   assert.deepEqual(names(kitOfficialPlan('mote', { id: 5, src: 1 }, 'cetsyr')), ['cetsyr_hit_01']);

@@ -36,3 +36,27 @@ test('the extracted 逻各斯 S2 lock line carries its 0.2 s tween (when the loc
   if (!existsSync(LOGOS)) return t.skip('local effects not extracted');
   assert.equal(JSON.parse(readFileSync(LOGOS, 'utf8')).lineDyn?.tween, 0.2);
 });
+
+// 2026-12-09 (official client `LineEffectEmitterDynamic._TryUpdateEffects` / `get_endEffect` / `OnFinish`; docs/rules/fx.md
+// 「사라진 적의 이펙트 멈춤」 → 「선의 시작·끝 이펙트」): the `_startEffect` and `_endEffect` sit on the line's first and
+// last points and finish with the line. Only the start one was drawn, for its own length; 隐德来希 S3's
+// etlchi_skill_03_ghosting_02 and 蕾缪安 S2's lemuen_skill_02_crosshair_01 (both `_endEffect`s) never showed.
+test('startLine makes the line\'s start and end effects at its two ends, stepLine moves them, and they finish with the line', () => {
+  const start = SRC.slice(SRC.indexOf('function startLine('), SRC.indexOf('function lineEndsDone('));
+  assert.match(start, /for \(const end of \/\*\* @type \{const\} \*\/ \(\['start', 'end'\]\)\) \{/, 'both ends\' effects (docs/rules/fx.md 「선의 시작·끝 이펙트」)');
+  assert.match(start, /spawn\(r\[0\], r\[1\], pt, \{ owner: null, buff: false, until: null,/, 'held until the line ends (a loop: ghosting_02, crosshair_01)');
+  assert.match(start, /if \(nrec\.ended \|\| !elines\.has\(key\)\) \{ s2\.inst\.stop\(\); return; \}/, 'a line gone while its end effect loaded');
+  const step = SRC.slice(SRC.indexOf('function stepLine(rec)'), SRC.indexOf('function stepLine(rec)') + 1300);
+  assert.match(step, /if \(rec\.ep\) \{ rec\.ep\.x = b\.x; rec\.ep\.y = b\.y; rec\.ep\.z = b\.z; \}/, 'the end effect follows the last point');
+  const lines = SRC.slice(SRC.indexOf('function stepLines()'), SRC.indexOf('function stepLines()') + 2600);
+  assert.equal((lines.match(/lineEndsDone\(rec, null\);/g) || []).length, 2, 'a held line past its end, an end owner gone: at once');
+  assert.match(lines, /rec\.fade = clockS \+ 0\.5; rec\.l\.until = rec\.fade; lineEndsDone\(rec, rec\.fade\);/, 'a fading line: with its fade');
+  assert.match(SRC, /for \(const l of \[rec\.spLive, rec\.epLive\]\) if \(l\) \{ if \(until == null\) l\.inst\.stop\(\); else l\.until = until; \}/);
+});
+
+test('the extracted lines name their end effects (when the local effects are installed)', (t) => {
+  const fx = (n) => new URL(`../../public/assets/local/fx/${n}.json`, import.meta.url);
+  if (!existsSync(fx('etlchi/etlchi_skill_03_line_01'))) return t.skip('local effects not extracted');
+  assert.equal(JSON.parse(readFileSync(fx('etlchi/etlchi_skill_03_line_01'), 'utf8')).lineDyn?.end, 'etlchi_skill_03_ghosting_02');
+  assert.equal(JSON.parse(readFileSync(fx('lemuen/lemuen_skill_02_trail_01'), 'utf8')).lineDyn?.end, 'lemuen_skill_02_crosshair_01');
+});

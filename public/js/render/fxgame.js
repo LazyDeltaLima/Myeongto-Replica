@@ -246,7 +246,8 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ sMount: number, eMount: number, sOff?: unknown, eOff?: unknown, tween?: number, start?: unknown, gonePause?: unknown,
  *   endDead?: string, [key: string]: unknown }} LineDyn a line's mount points and ends (fx_extract.py `lineDyn` / `lineEm`)
  * @typedef {{ src: View | Anchor, tgt: View | Anchor, until: number, l: LiveEntry | null, sp: Pt | null, dyn: LineDyn,
- *   ended: boolean, tag: string | null, owner: unknown, skill: boolean, spLive?: LiveEntry, fade?: number, t0?: number,
+ *   ended: boolean, tag: string | null, owner: unknown, skill: boolean, spLive?: LiveEntry, ep?: Pt | null, epLive?: LiveEntry,
+ *   fade?: number, t0?: number,
  *   held?: boolean, heldWait?: number | null, head?: Anchor, key?: string }} ELine a line between two units (`elines`:
  *   startLine; its `dyn` is set as its prefab loads, with `l`)
  * @typedef {{ tgt: View, l: LiveEntry | null, until: number, done: boolean }} BreathRec 炎佑's 祛恶之焰 on its target (`ebreath`)
@@ -8259,13 +8260,37 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       nrec.dyn = /** @type {LineDyn} */ (l.inst.def?.lineDyn || (l.inst.def?.lineEm ? { ...dyn0, ...l.inst.def.lineEm } : dyn0));
       if (life < 0) nrec.until = clockS + (l.inst.def?.duration || 1);
       stepLine(nrec);
-      const st = typeof nrec.dyn.start === 'string' ? nrec.dyn.start : null;
-      const sr = st && (efx(st) || (index?.bundles?.[bundle]?.includes(st) ? [bundle, st] : null));
-      if (sr) {
-        nrec.sp = { x: lineA.x, y: lineA.y, z: lineA.z };
-        spawn(sr[0], sr[1], nrec.sp, { owner: null, buff: false }, { hook }).then((s2) => { if (s2) nrec.spLive = s2; });
+      // 2026-12-09 (official client `LineEffectEmitterDynamic._TryUpdateEffects` / `get_startEffect` / `get_endEffect` /
+      // `OnFinish`): its `_startEffect` and `_endEffect` are made at the world point of the line's first and last point
+      // (`CreateEffectAtWorldPos`, no owner), moved there whenever that point moves, and finished with the line — two loops
+      // (隐德来希 S3's etlchi_skill_03_ghosting_02 on the copied enemy, 蕾缪安 S2's lemuen_skill_02_crosshair_01 on her aim)
+      // were never drawn, and a start effect played only its own length. The end effect is also paused while the last two
+      // points are one (a zero-length line), which two units never are here.
+      for (const end of /** @type {const} */ (['start', 'end'])) {
+        const nm = typeof nrec.dyn[end] === 'string' ? /** @type {string} */ (nrec.dyn[end]) : null;
+        const r = nm && (efx(nm) || (index?.bundles?.[bundle]?.includes(nm) ? [bundle, nm] : null));
+        if (!r) continue;
+        const pt = end === 'start' ? { x: lineA.x, y: lineA.y, z: lineA.z } : { x: lineB.x, y: lineB.y, z: lineB.z };
+        if (end === 'start') nrec.sp = pt; else nrec.ep = pt;
+        const unit = end === 'start' ? src : tgt;
+        spawn(r[0], r[1], pt, { owner: null, buff: false, until: null, on: unit?.info ? ownerOf(unit) : null }, { hook }).then((s2) => {
+          if (!s2) return;
+          if (nrec.ended || !elines.has(key)) { s2.inst.stop(); return; }
+          if (end === 'start') nrec.spLive = s2; else nrec.epLive = s2;
+          if (nrec.fade != null) s2.until = nrec.fade;
+          if (nrec.held) pauseLine(nrec, true);
+        });
       }
     });
+  }
+  /**
+   * A line's start / end effects finish with it (official client `LineEffectEmitterDynamic.OnFinish`: FinishMe on both):
+   * as the line fades (`until` its fade's end) or at once.
+   * @param {ELine} rec
+   * @param {number | null} until  null: now
+   */
+  function lineEndsDone(rec, until) {
+    for (const l of [rec.spLive, rec.epLive]) if (l) { if (until == null) l.inst.stop(); else l.until = until; }
   }
   /**
    * 2026-11-16 (official client `LineEffectEmitterDynamic._UpdateMountPoint`, fx-C): with `_tweenEndPosition` (`lineDyn.tween`
@@ -8286,6 +8311,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       : elinePoint(/** @type {View} */ (rec.tgt), rec.dyn.eMount, lineB, rec.dyn.eOff);
     rec.l.inst.setLine?.(a, b);
     if (rec.sp) { rec.sp.x = a.x; rec.sp.y = a.y; rec.sp.z = a.z; }
+    if (rec.ep) { rec.ep.x = b.x; rec.ep.y = b.y; rec.ep.z = b.z; }
   }
   /**
    * 2026-10-23 (docs/rules/fx.md 「적 이펙트 바인딩」 적 기록으로 만든 아군): 炎佑's 祛恶之焰 tick (content/tokens.js yanyouKit: fx
@@ -8345,7 +8371,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {boolean} on
    */
   function pauseLine(rec, on) {
-    for (const l of [rec.l, rec.spLive]) if (l) { l.pzSelf = on; setPaused(l); }
+    for (const l of [rec.l, rec.spLive, rec.epLive]) if (l) { l.pzSelf = on; setPaused(l); }
   }
   /**
    * 2026-11-20 (official client `LineEffectEmitterDynamic._PauseIfDisappear`, `lineDyn.gonePause`: 隐德来希 S3's line): while
@@ -8381,7 +8407,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   function stepLines() {
     for (const [k, rec] of elines) {
-      if (rec.dyn?.gonePause && rec.l && lineHeld(rec)) { if (clockS > rec.until) { rec.ended = true; rec.l.inst.stop(true); elines.delete(k); } continue; }
+      if (rec.dyn?.gonePause && rec.l && lineHeld(rec)) { if (clockS > rec.until) { rec.ended = true; rec.l.inst.stop(true); lineEndsDone(rec, null); elines.delete(k); } continue; }
       // 2026-10-27 (official client `LineEffectEmitterDynamic.Update`, effect bundle W2d): `_finishIfEitherOfOwnersNotExist`
       // (`endDead` 'alive') also finishes it while an end is in its 重生 (`alive` false there; 'reborn', `aliveOrReborn`,
       // keeps it, as a line without either does)
@@ -8390,13 +8416,14 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (gone2(rec.tgt) || gone2(rec.src)) {
         rec.ended = true;
         rec.l?.inst.stop(true);
+        lineEndsDone(rec, null);
         elines.delete(k);
         continue;
       }
       if (clockS > rec.until) {
         if (!rec.l) { if (clockS > rec.until + 2) { rec.ended = true; elines.delete(k); } continue; }   // still loading
-        if (rec.fade == null) { rec.fade = clockS + 0.5; rec.l.until = rec.fade; }
-        if (clockS > rec.fade) { elines.delete(k); continue; }
+        if (rec.fade == null) { rec.fade = clockS + 0.5; rec.l.until = rec.fade; lineEndsDone(rec, rec.fade); }
+        if (clockS > rec.fade) { rec.ended = true; elines.delete(k); continue; }
       }
       stepLine(rec);
     }
