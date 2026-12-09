@@ -10131,7 +10131,6 @@
    "enemy_9019_actrpb spawn lemuen_skill_03_crosshair_range",
    "enemy_9019_actrpb spawn lemuen_skill_03_trail_01 → self",
    "enemy_9019_actrpb spawn:cast enemy_actrpa_attack_start → self",
-   "enemy_9019_actrpb spawn:cast enemy_actrpb_shield → self",
    "enemy_9019_actrpb spawn:cast enemy_actrpb_skill_b_start → self",
    "enemy_9020_actrpc spawn lemuen_skill_03_crosshair_01 → self",
    "enemy_9020_actrpc spawn lemuen_skill_03_crosshair_02 → self",
@@ -10270,10 +10269,8 @@
    "enemy_9017_achunt_2 spawn:cast enemy_achunt_attack_start_1 → self",
    "enemy_9018_actrpa spawn:cast enemy_actrpa_attack_start → self",
    "enemy_9019_actrpb spawn:cast enemy_actrpa_attack_start → self",
-   "enemy_9019_actrpb spawn:cast enemy_actrpb_shield → self",
    "enemy_9019_actrpb spawn:cast enemy_actrpb_skill_b_start → self",
-   "enemy_9020_actrpc spawn:cast enemy_actrpa_attack_start → self",
-   "enemy_9020_actrpc spawn:cast enemy_actrpc_shield → self"
+   "enemy_9020_actrpc spawn:cast enemy_actrpa_attack_start → self"
   ],
   "roster-001": [
    "- spawn common_enemy_hit_01 → ally",

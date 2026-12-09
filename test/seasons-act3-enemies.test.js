@@ -418,6 +418,29 @@ test('冲击之械 launched: Move_A_Begin before it flies, then standing through
   assert.deepEqual(forms(boss), ['WithArmor', null], 'the boss back to Default as it launches them');
 });
 
+// docs/rules/render.md 「적 프리팹 모드의 클립」 가상적: 기계·충격지계: Launch's BuffToOwner (ON_CAST_START) acfnca[vfx]
+// (enemy_acfnca_move_01) lasts to FalldownImpl's cast end (acfnca[finish-vfx]); both casts tell the view as they start
+test('冲击之械: its two casts are fx enemySkill with their times, acfnca[vfx] a status from Launch to FalldownImpl\'s end', () => {
+  const { h, L } = armorField([['w1', 4, 6]], 1);
+  const skills = () => h.events.filter((x) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4]?.id === L.id).map((x) => x[4]);
+  const vfx = () => L.buffs.some((b) => b.fxTag === 'buff:acfnca[vfx]');
+  const seen = [];
+  let last = L.mem.fnc.state;
+  h.runUntil(() => {
+    const s = L.mem.fnc.state;
+    if (s !== last) { seen.push([s, vfx()]); last = s; }
+    return s === 'down';
+  }, 40);
+  assert.deepEqual(seen, [['launch', true], ['fly', true], ['slam', true], ['down', false]], 'acfnca[vfx] held from Launch\'s start until FalldownImpl ends');
+  assert.deepEqual(skills().map((p) => p.ability), ['Launch', 'FalldownImpl']);
+  const [launch, fall] = skills();
+  assert.equal(launch.len, 0.833, 'Launch: Move_A_Begin\'s length');
+  assert.deepEqual([fall.spell, fall.len], [1.1, 3], 'FalldownImpl: its OnAttack and Move_A_End\'s length');
+  const st = h.events.findIndex((x) => x[0] === 'status' && x[1] === L.id && x[2] === 'boss:acfncaVfx' && x[3]);
+  const sk = h.events.findIndex((x) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4]?.id === L.id);
+  assert.ok(st >= 0 && st < sk, 'the status before its cast (the view then holds the buff\'s effect by it, not once more at the cast)');
+});
+
 test('冲击之械 touching the hidden 械: that one in SpecialDie before every 冲击之械 goes; the boss back to Default', () => {
   const { h, boss, L } = armorField([['w1', 5, 4]]);
   const R = alive(h, ARMOR).find((o) => o !== L);

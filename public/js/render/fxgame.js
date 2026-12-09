@@ -2600,6 +2600,22 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   /** @type {BbSwitch[]} */
   const bbSwitches = [];   // { view, bundle, key, frac, sw: the `swBB` record, cur: the value shown, next: clockS of the next look }
   /**
+   * 2026-12-09: `bundle/prefab` of each effect enemy `v`'s statuses hold now by the client buffs their `fxTag` names
+   * ('buff:<keys>' — render/fxstatus.js draws them through api.enemyBuffFx 'key'); empty without one.
+   * @param {View} v
+   * @returns {Set<string>}
+   */
+  function statusHeldFx(v) {
+    /** @type {Set<string>} */
+    const out = new Set();
+    if (!v?.statusFrom) return out;
+    for (const [k, from] of v.statusFrom) {
+      if (!v.statuses?.has(k) || typeof from?.fx !== 'string' || !from.fx.startsWith('buff:')) continue;
+      for (const s of api.enemyBuffFx(v, 'key', from.fx.slice(5))?.on || []) out.add(`${s[0]}/${s[1]}`);
+    }
+    return out;
+  }
+  /**
    * The count of `v`'s status whose `fx` hint names client buff `buff` (0 without one).
    * @param {View | null | undefined} v
    * @param {string} buff
@@ -8732,7 +8748,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       rec.endDue = atEnd;
       castsDelayed.push({ t: t0 + /** @type {number} */ (endT), run: () => { if (v._fxESkill === rec && rec.endDue === atEnd && v.alive !== false && eOn(v)) { rec.endDue = null; playNow(atEnd); } } });
     }
-    const own = [...(part.buff || []), ...(part.attach || [])];
+    // (2026-12-09) an effect of its own buffs that a status of it names (`fxTag` 'buff:<keys>', render/fxstatus.js) is that
+    // status's, held as long as the sim holds it — 冲击之械's acfnca[vfx] from Launch to FalldownImpl's end —, not played here too
+    const held = statusHeldFx(v);
+    const own = [...(part.buff || []), ...(part.attach || [])].filter((n) => { const r = efx(n); return !r || !held.has(`${r[0]}/${r[1]}`); });
     if (own.length) eplay(v, own, loop ? { buff: true, tag: 'eskill', until: clockS + cap } : { tag: 'cast' });
     ecastTgtFx(v, part, targets || [target], hold ? clockS + holdFor : null, 'eskill');
     const pr = part.proj;

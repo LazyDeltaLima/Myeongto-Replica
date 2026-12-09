@@ -90,7 +90,7 @@ import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies,
   remainingRoute, stayRoute, stepToward, setHits, hitCount, setForm, lpLoss, blinkForward, canCast, unbalancedNow, absorbArts, shoot,
-  castStrikeAt, castLength,
+  castStrikeAt, castLength, castView,
 } from './enemies.js';
 import { hypot, powi } from '../detmath.js';
 import { hitRect, bodyInRadius } from '../body.js';
@@ -2454,6 +2454,7 @@ function kitMachine(ab, e, b, tpl) {
  * @param {AbState} ab @param {Unit} e @returns {AbList}
  */
 function kitArmor(ab, e) {
+  const ACFNCA_VFX = 'boss:acfncaVfx';
   const fallN = T(ab, 'Falldown.max_valid_stack_cnt') ?? 5, speed = T(ab, 'MoveSpeed.move_speed') ?? 1;
   const thr = T(ab, 'Init.damage_threshold') ?? Infinity, step = T(ab, 'Init.move_step') ?? 0, cap = T(ab, 'Init.max_offset_per_second') ?? 0;
   const slam = ab.sk.FalldownImpl, bound = ab.sk.Bound, launchSk = ab.sk.Launch;
@@ -2481,6 +2482,7 @@ function kitArmor(ab, e) {
     f.state = 'down';
     b2.removeBuff(e2, 'boss:hover');   // acfnca[finish-invincible]
     b2.removeBuff(e2, 'boss:armorFly');   // (MoveMode's MoveSpeed talent leaves with the mode)
+    b2.removeBuff(e2, ACFNCA_VFX);   // acfnca[finish-vfx]
     enemyMode(b2, e2, 'AfterFalldown');   // acfnca[switch-mode] 3: its hooker is empty — the first mode's clips
     setForm(b2, e2, null);
     // Bound: at the other 冲击之械 that has no laser yet (acfnca[casted-proj] on both ends)
@@ -2494,6 +2496,8 @@ function kitArmor(ab, e) {
   const fall = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
     const f = F();
     f.state = 'slam';
+    // its cast as it starts: fx 'enemySkill' — the view's cast effect enemy_acfnca_skill_02_start_01 (ON_CAST_START)
+    if (slam) b2.fx('enemySkill', { x: e2.x, y: e2.y, id: e2.id, ability: slam.name, n: 1, ...castView(e2, slam, true) });
     const at = (slam && castStrikeAt(e2, slam.cast, slam.bb)) || 0, len = slam ? castLength(e2, slam.cast, slam.bb) : 0;
     b2.after(Math.max(0, at - 1e-9), () => { if (e2.alive && f.state === 'slam') strike(b2, e2); }, { owner: e2 });
     b2.after(Math.max(0, len - 1e-9), () => { if (e2.alive && f.state === 'slam') land(b2, e2); }, { owner: e2 });
@@ -2505,6 +2509,11 @@ function kitArmor(ab, e) {
   ab.launch = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
     const f = F();
     f.state = 'launch';
+    // Launch's BuffToOwner of ON_CAST_START: acfnca[vfx] (`overrideEffectKey` enemy_acfnca_move_01) on it until FalldownImpl's
+    // cast end (acfnca[finish-vfx], land) — a status naming that buff, which the view holds (enemy-modes.json `buffFx`);
+    // then the cast itself (fx 'enemySkill', after the status: the view does not play that buff's effect a second time)
+    b2.addBuff(e2, { key: ACFNCA_VFX, persist: true, visible: true, fxTag: 'buff:acfnca[vfx]' });
+    if (launchSk) b2.fx('enemySkill', { x: e2.x, y: e2.y, id: e2.id, ability: launchSk.name, n: 1, ...castView(e2, launchSk, true) });
     b2.fx('charge', { x: e2.x, y: e2.y, id: e2.id, tx: f.end ? f.end[1] : e2.x, ty: f.end ? f.end[0] : e2.y, kind: 'acfncaLaunch' });
     const len = launchSk ? castLength(e2, launchSk.cast, launchSk.bb) : 0;
     b2.after(Math.max(0, len - 1e-9), () => {

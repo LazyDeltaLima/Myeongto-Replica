@@ -485,7 +485,7 @@ function chanView(e, ch, bb) {
  * plays the effects of those two moments then (render/fxgame.js eskillFx), not as the cast starts.
  * @param {Unit} e @param {AbSkill} s @param {boolean} plain whether the cast is no three-part channel
  */
-function castView(e, s, plain) {
+export function castView(e, s, plain) {
   if (!s.cast) return null;
   const sp = castStrikeAt(e, s.cast, s.bb), ln = plain ? castLength(e, s.cast, s.bb) : 0;
   const r3 = (/** @type {number} */ x) => Math.round(x * 1000) / 1000;
