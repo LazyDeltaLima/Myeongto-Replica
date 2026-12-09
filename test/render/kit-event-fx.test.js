@@ -9,7 +9,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fxSpec } from '../../public/js/render/fx/kinds.js';
-import { KIT_OFFICIAL, kitOfficialPlan, kitOperator, tplPlays } from '../../public/js/render/fx/kitofficial.js';
+import { KIT_NO_STAND_IN, KIT_OFFICIAL, kitOfficialPlan, kitOperator, tplPlays } from '../../public/js/render/fx/kitofficial.js';
 import { keyPlays, HIT_KEYS } from '../helpers/fxBindings.js';
 import { createFxLayer, buffProgressOn } from '../../public/js/render/fxgame.js';
 import { activationEffects, KIT_CAST } from '../../public/js/render/fxmap.js';
@@ -941,7 +941,8 @@ test('kitOfficialPlan (2026-11-03): 斥罪\'s barrier start / break, reflect and
   assert.deepEqual(p('aoe', { id: 1, skill: 'narant:sunswallower', targets: [8] }, 'narant'), [{ n: 'narant_skill_03_slash_01', on: 'op', life: 'once' }, { n: 'narant_skill_03_hit_04', on: 'targets', life: 'once' }]);
   // 死芒 (2026-12-09): S1's strike around a summon (necras_t_3 on it: `tok`); a 悲叹的仆役's T1 upgrade (`up`; the heal alone draws
   // nothing) and the special form's S3 upgrades (`n`: necras_upgrade_dragon[vfx] from the 3rd, [vfx] _02 from the 6th, one slot
-  // each); S2's link reaching an enemy and each tick on it
+  // each); S2's link: the projectile reaching an enemy (on 1) and re-hitting it with each tick hold necras_skill_02_hit_01 on it
+  // until the link ends (on 0, docs/rules/fx.md 「선발 네크라스의 소환물·S1·S2 이펙트」), the tick's own (necras_s_2) its length
   const nt = (n, on = 'id') => ({ n, on, life: 'once', bundle: 'necras_token' });
   assert.deepEqual(p('aoe', { id: 1, skill: 'necras:s1', tok: 7 }, 'necras'), [nt('token_necras_skeltn1_range_01', 'tok')]);
   assert.equal(p('aoe', { id: 7, src: 1, skill: 'necras:dragon' }, 'necras'), undefined);
@@ -951,10 +952,16 @@ test('kitOfficialPlan (2026-11-03): 斥罪\'s barrier start / break, reflect and
   assert.deepEqual(vfx(2), []);
   assert.deepEqual(vfx(5), [['token_necras_skeltn2_buff_01', 'necrasVfx0'], ['token_necras_skeltn2_buff_01_02', 'necrasVfx1']]);
   assert.deepEqual(vfx(6), [['token_necras_skeltn2_buff_02', 'necrasVfx0'], ['token_necras_skeltn2_buff_02_02', 'necrasVfx1']]);
-  assert.deepEqual(p('sleep', { id: 8, src: 1 }, 'necras'), [{ n: 'necras_skill_02_hit_01', on: 'id', life: 'once' }]);
-  assert.deepEqual(p('hit', { id: 8, src: 1, k: 'necras_s_2' }, 'necras'), [{ n: 'necras_skill_02_hit_01', on: 'id', life: 'once' }]);
+  const linkHit = { n: 'necras_skill_02_hit_01', on: 'id', life: 'tag', tag: 'necrasLink:8', leave: true };
+  assert.equal(p('sleep', { id: 8, src: 1 }, 'necras'), undefined);
+  assert.ok(KIT_NO_STAND_IN.has('necras|sleep'));
+  assert.deepEqual(p('necrasLink', { id: 8, src: 1, on: 1 }, 'necras'), [linkHit]);
+  assert.deepEqual(kitOfficialPlan('necrasLink', { id: 8, src: 1, on: 0 }, 'necras').stop, ['necrasLink:8']);
+  assert.deepEqual(p('necrasLink', { id: 8, src: 1, on: 0 }, 'necras'), []);
+  assert.equal(kitOperator({ id: 8, src: 1, on: 0 }, 'necrasLink'), 1);
+  assert.deepEqual(p('hit', { id: 8, src: 1, k: 'necras_s_2' }, 'necras'), [{ n: 'necras_skill_02_hit_01', on: 'id', life: 'once' }, linkHit]);
   const necrasKit = readFileSync(path.join(KITS, 'ops/op-necras.js'), 'utf8');
-  for (const re of [/battle\.fx\('grow', \{ x: s\.x, y: s\.y, id: s\.id, src: unit\.id/, /battle\.fx\('grow', \{ x: d\.x, y: d\.y, id: d\.id, src: unit\.id/, /battle\.fx\('sleep', \{[^}]*src: unit\.id/, /skill: 'necras:s1', tok: s\.id/, /b\.fx\('aoe', \{[^}]*src: owner\.id/, /moment: 'necras_s_2'/]) assert.match(necrasKit, re, "死芒's kit names her on her summons' and her targets' events (docs/rules/fx.md 「선발 네크라스의 소환물·S1·S2 이펙트」)");
+  for (const re of [/battle\.fx\('grow', \{ x: s\.x, y: s\.y, id: s\.id, src: unit\.id/, /battle\.fx\('grow', \{ x: d\.x, y: d\.y, id: d\.id, src: unit\.id/, /battle\.fx\('sleep', \{[^}]*src: unit\.id/, /battle\.fx\('necrasLink', \{ x: l\.e\.x, y: l\.e\.y, id: l\.e\.id, src: unit\.id, on: 1 \}\)/, /skill: 'necras:s1', tok: s\.id/, /b\.fx\('aoe', \{[^}]*src: owner\.id/, /moment: 'necras_s_2'/]) assert.match(necrasKit, re, "死芒's kit names her on her summons' and her targets' events (docs/rules/fx.md 「선발 네크라스의 소환물·S1·S2 이펙트」)");
   assert.equal(p('aoe', { id: 1, skill: 'headb2:hammer' }, 'headb2'), undefined);
   assert.deepEqual(p('aoe', { id: 7, src: 1, skill: 'ebnhlz:flashback', t: 0.93 }, 'ebnhlz').map((x) => [x.n, x.after ?? 0]), [['token_ebnhlz_skill_02_start_01', 0], ['token_ebnhlz_skill_02_hit', 0.93], ['token_ebnhlz_skill_02_range', 0.93]]);
   assert.equal(p('aoe', { id: 1, skill: 'other' }, 'judge'), undefined);

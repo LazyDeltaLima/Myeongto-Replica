@@ -87,6 +87,18 @@ import { COLS, TICK } from '../../../constants.js';
 /** @typedef {{ e: Unit, seq: number, flying: boolean, done: boolean }} NecrasLink */
 /** @typedef {{ from: number, casting: boolean, castAt: number, next: number, prog: number }} NecrasChannel */
 
+/**
+ * S2's link `l` of `unit` ends (broken, its target knocked out, the skill's end): its sleep released and fx 'necrasLink' on 0 —
+ * the link projectile stops, finishing the hit effects it made on the target (render/fx/kitofficial.js).
+ * @param {Battle} battle @param {Unit} unit @param {NecrasLink} l
+ */
+function endLink(battle, unit, l) {
+  if (l.done) return;
+  l.done = true;
+  battle.fx('necrasLink', { x: l.e.x, y: l.e.y, id: l.e.id, src: unit.id, on: 0 });
+  if (l.e.alive && l.e.findBuff('sleep')) battle.removeStatus(l.e, 'sleep');
+}
+
 const S1 = 'skchr_necras_1';
 const S2 = 'skchr_necras_2';
 const S3 = 'skchr_necras_3';
@@ -386,6 +398,9 @@ export default {
               unit.mem.necrasLinks = links;
               const dur = skill.timeLeft;
               for (const l of links) {
+                // the shot reaching it (sleep or not): fx 'necrasLink' on 1, on 0 as its link ends (render/fx/kitofficial.js — the
+                // projectile's `_effectsWhenHit`, made again on each re-hit, are finished then: `_clearHitEffectOnStop`)
+                battle.fx('necrasLink', { x: l.e.x, y: l.e.y, id: l.e.id, src: unit.id, on: 1 });
                 if (battle.applyStatus(l.e, 'sleep', { duration: dur, source: unit })) battle.fx('sleep', { x: l.e.x, y: l.e.y, id: l.e.id, src: unit.id });
               }
               const scale = num(b2.atk_scale);
@@ -403,19 +418,14 @@ export default {
               /** @type {NecrasLink[] | null} */
               const links = unit.mem.necrasLinks;
               for (const l of links ?? []) {
-                if (l.done || !broken(l)) continue;
-                l.done = true;
-                if (l.e.alive && l.e.findBuff('sleep')) b.removeStatus(l.e, 'sleep');
+                if (!l.done && broken(l)) endLink(b, unit, l);
               }
               const f = unit.s.flags;
               if ((links && links.every((l) => l.done)) || f.stun || f.freeze || f.silence) skill.end('links');
             }, { owner: unit });
           },
           onEnd({ battle, unit }) {
-            for (const l of unit.mem.necrasLinks ?? []) {
-              if (!l.done && l.e.alive && l.e.findBuff('sleep')) battle.removeStatus(l.e, 'sleep');
-              l.done = true;
-            }
+            for (const l of unit.mem.necrasLinks ?? []) endLink(battle, unit, l);
             unit.mem.necrasLinks = null;
           },
         },
@@ -477,7 +487,7 @@ export default {
             if (ctx.reason !== 'killed' || !up(unit) || unit.skill?.id !== S2 || !unit.skill.active) return;
             const l = /** @type {NecrasLink[]} */ (unit.mem.necrasLinks ?? []).find((x) => x.e === ctx.unit && !x.done);
             if (!l) return;
-            l.done = true;
+            endLink(battle, unit, l);
             queue(battle, unit, Math.max(0, Math.floor(num(b2.additional_token_cnt, 2))), null);
           }, { owner: unit, priority: -5 });
         } },

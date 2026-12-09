@@ -56,6 +56,12 @@ function done(h) {
   checkInvariants(h.b);
   assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
 }
+/** Her S2 links' fx 'necrasLink' events as [enemy id, on, her id]. */
+function logLinks(h) {
+  const log = [], fx = h.b.fx.bind(h.b);
+  h.b.fx = (kind, o) => { if (kind === 'necrasLink') log.push([o.id, o.on, o.src]); return fx(kind, o); };
+  return log;
+}
 /** Knock an enemy out at `pos` (the kill is credited to nobody: anyone's kill counts). */
 function killAt(h, pos, key = 'enemy_weak') {
   const e = h.spawn(key, { pos });
@@ -272,6 +278,7 @@ test('S2 折朽: 12 s; up to 2 enemies of her range sleep while linked and take 
     const sk = skillOf(tier, elite, S2);
     assert.deepEqual([sk.duration, sk.bb.atk_scale, sk.bb.max_target, sk.bb.interval, sk.bb.additional_token_cnt], [12, elite ? 1.3 : 1, 2, 0.5, 2], `T${tier}`);
     const { h, u } = field({ tier, elite, skill: 1 });
+    const links = logLinks(h);
     const a = h.spawn('enemy_dummy', { pos: [10, 5] });
     const b = h.spawn('enemy_dummy', { pos: [9, 5] });
     const c = h.spawn('enemy_dummy', { pos: [11, 5] });
@@ -281,6 +288,7 @@ test('S2 折朽: 12 s; up to 2 enemies of her range sleep while linked and take 
     h.run(0.7);
     const slept = [a, b, c].filter((e) => e.findBuff('sleep'));
     assert.equal(slept.length, 2, `T${tier}: two asleep`);
+    assert.deepEqual([...links].sort(), slept.map((e) => [e.id, 1, u.id]).sort(), `T${tier}: fx necrasLink on 1 as the shot reaches each (docs/rules/fx.md 「선발 네크라스의 소환물·S1·S2 이펙트」)`);
     assert.deepEqual(u.skill.spec.attack, { noAttack: true });
     const t0 = h.b.time;
     h.run(3.01);
@@ -297,10 +305,12 @@ test('S2 折朽: 12 s; up to 2 enemies of her range sleep while linked and take 
     h.b.kill(slept[1], null);
     h.step(3);
     assert.equal(u.skill.active, false, `T${tier}: every link broken ⇒ ends`);
+    assert.deepEqual(links.slice(2), slept.map((e) => [e.id, 0, u.id]), `T${tier}: fx necrasLink on 0 as each link breaks, once`);
     done(h);
   }
   // the end releases the sleep; a stun interrupts it
   const { h, u } = field({ tier: 6, elite: true, skill: 1 });
+  const links = logLinks(h);
   const e = h.spawn('enemy_dummy', { pos: [10, 5] });
   u.skill.gainSp(999);
   assert.ok(h.runUntil(() => u.skill.active, 3));
@@ -309,6 +319,7 @@ test('S2 折朽: 12 s; up to 2 enemies of her range sleep while linked and take 
   h.b.applyStatus(u, 'stun', { duration: 1 });
   h.step(3);
   assert.ok(!u.skill.active && !e.findBuff('sleep'), 'stunned: interrupted, the sleep gone');
+  assert.deepEqual(links, [[e.id, 1, u.id], [e.id, 0, u.id]], 'the skill ending ends its links: fx necrasLink on 0');
   done(h);
 });
 

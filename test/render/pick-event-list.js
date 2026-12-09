@@ -89,6 +89,7 @@ export const PICK_EVENTS = Object.freeze({
   'gdglow|drone': "official: fxgame.js lockDroneFx draws each locked hit with her funnels' hit prefabs (gdglow_token_hit_L / R_0N; LOCK_BY_FX)",
   'gdglow|explode': "official: fxgame.js droneBlastFx plays the boom projectile's gdglow_token_exp_<slot> and gdglow_token_explosion_01 on the target",
   'necras|summon': "official: flushDeploys draws the 悲叹的仆役's own token_necras_skeltn1_birth_01; `id` is the token, the stand-in off for her",
+  'necras|sleep': "official: the sleep status draws buff_sleep (fxstatus.js STATUS_FX) and necras_s_2's sleep creates no effect of its own — the link projectile's hit is her 'necrasLink' (on 1, sleep or not) — so no sleep mark either (KIT_NO_STAND_IN)",
   'morphs|summon': "official: flushDeploys draws the 卡尔顿's own `_startEffect` morphs_ghost_start_01 (modes.json start); `id` is the token, the stand-in off for her",
   'morphs|grow': "official: nothing: morphs_t_1[upgrade] creates no effect, only its PlayAudio morphs_upgrade (the kit's `k`); an all-stacked heal (morphs_token_heal) neither",
   'morphs|sleep': "official: the sleep status draws buff_sleep (fxstatus.js STATUS_FX) and morphs_s_2's sleep creates no effect of its own, so no sleep mark either (KIT_NO_STAND_IN)",

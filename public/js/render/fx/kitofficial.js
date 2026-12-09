@@ -78,6 +78,8 @@ const once = (n, on = 'op') => ({ n, on, life: 'once' });
 const NECRAS_TOKEN = 'necras_token';
 /** @param {string} n @param {string} [on] */
 const necrasToken = (n, on = 'id') => ({ n, on, life: 'once', bundle: NECRAS_TOKEN });
+/** 死芒's link projectile's hit effect on its enemy `id`, until that link ends ('necrasLink' on 0) or she leaves. @param {KitEv} o */
+const necrasHit = (o) => ({ n: 'necras_skill_02_hit_01', on: 'id', life: 'tag', tag: `necrasLink:${o.id}`, leave: true });
 const CRAB_SPEED = 10;   // kits/ops/op-ironmn.js CRAB_SPEED: the sim's shot lands then
 /** 引星棘刺's special alchemy unit (projectile_chr_thorn2_e003_s*): AdvancedMovement `_speed` (tiles / s); its reach time comes with the event. */
 const THORN2_EXTRA_SPEED = 10;
@@ -106,7 +108,7 @@ export const MANIFOLD_BORN_TRIGGER = 0.2;
  * the generic mark would draw on top of them (test/render/pick-event-list.js says what draws each).
  */
 export const KIT_NO_STAND_IN = Object.freeze(new Set(['aglna2|takeoff', 'bgsnow|crit', 'chen3|teleport', 'haruka|heal', 'haruka|levitate', 'irene|slash', 'judge|crit',
-  'kalts2|takeoff', 'lmlee|mark', 'mcnist|shield', 'morphs|sleep', 'oblvns|spGain', 'thorns|thorns']));
+  'kalts2|takeoff', 'lmlee|mark', 'mcnist|shield', 'morphs|sleep', 'necras|sleep', 'oblvns|spGain', 'thorns|thorns']));
 
 // (2026-11-16, official client) 予愿安洁莉娜's S3 edge line: skchr_aglna2_3/Toggle/BlockToggle's RangeLineEffectEmitter
 // (`_edgeLineRendererEffectKey` aglna2_skill_03_range_line_01, `_heightOffset` 0.4, `_lineOffsetToMapCenter` as 테리토리야's)
@@ -255,9 +257,6 @@ export const KIT_OFFICIAL = {
         ...vfx.map((n, i) => ({ n, on: 'id', bundle: NECRAS_TOKEN, slot: `necrasVfx${i}` }))] };
     }),
   },
-  // (2026-12-09) 死芒 S2 折朽's link reaching an enemy: projectile_chr_necras_s2 `_effectsWhenHit` necras_skill_02_hit_01 on it
-  // (its sleep look is necras_s_2's overrideEffectKey buff_sleep: the status path's)
-  sleep: { necras: cite('projectile_chr_necras_s2', () => ({ play: [once('necras_skill_02_hit_01', 'id')] })) },
   emergency: { lumen: cite('lumen_t_2[listener]', () => ({ pass: true, play: [once('lumen_buff_01_hit', 'id')] })) },
   // (2026-10-24, 묶음 S3) the official effect moments of a hit / heal: the sim's 'dmg' 9th / 'heal' 5th field (damage.js
   // fxField) — `k` the moment's key, `src` its owner (the operator), `id` the unit hit / healed, `by` the attacker / healer,
@@ -280,8 +279,9 @@ export const KIT_OFFICIAL = {
     // (2026-12-04) 隐德来希 S2's 血镰 (kits op-etlchi.js SICKLE_MOMENT): etlchi_s_2[aoe] runs the template etlchi_s_2, whose
     // ON_BUFF_TRIGGER AOEDamage creates its blackboard `effect` etlchi_skill_02_hit_01 on each enemy it cuts (TARGET)
     // (2026-12-09) 死芒 S2 折朽's tick on a linked enemy: necras_s_2 ON_BUFF_TRIGGER, its AdvancedApplyDamage and CreateEffect
-    // necras_skill_02_hit_01 on it (BUFF_OWNER)
-    necras: cite('necras_s_2', (o) => (o.k === 'necras_s_2' ? { play: [once('necras_skill_02_hit_01', 'id')] } : null)),
+    // necras_skill_02_hit_01 on it (BUFF_OWNER), its own length — and the link projectile's re-hit at the same moment (every
+    // `_keepAlreadyHitTime` 0.5 s = the blackboard's interval), its `_effectsWhenHit` until the link ends ('necrasLink')
+    necras: cite(['necras_s_2', 'projectile_chr_necras_s2'], (o) => (o.k === 'necras_s_2' ? { play: [once('necras_skill_02_hit_01', 'id'), necrasHit(o)] } : null)),
     etlchi: cite('etlchi_s_2[aoe]', (o) => (o.k === 'etlchi_s_2[aoe]' ? { play: [once('etlchi_skill_02_hit_01', 'id')] } : null)),
     // 泡泡 T1 尖刺盾: bubble_t_1 ON_TAKE_DAMAGE puts bubble_t_1[atk_down] (overrideEffectKey bubble_talent_buff, its blackboard
     // duration) on the attacker; a later hit extends the one buff (maxStackCnt 1) — one slot per attacker
@@ -407,6 +407,11 @@ export const KIT_OFFICIAL = {
     }),
   },
   lemuenAim: { lemuen: cite('lemuen_s2_aim_attack[effect]', (o) => (Number(o.on) ? null : { stop: ['lemuenAim'], play: [] })) },
+  // (2026-12-09) 死芒 S2 折朽's link (`id` the enemy, `src` her): projectile_chr_necras_s2 (LassoProjectile, `_keepHitTarget`)
+  // hits it as the shot reaches it (on 1) and again every `_keepAlreadyHitTime` 0.5 s while linked (the 'hit' ticks above), each
+  // making its `_effectsWhenHit` necras_skill_02_hit_01 on it; as the link ends (on 0: broken, the skill's end) OnProjectileStop
+  // finishes them all (`_clearHitEffectOnStop`: FinishMe(false)). Its sleep look is necras_s_2's buff_sleep (the status path's)
+  necrasLink: { necras: cite('projectile_chr_necras_s2', (o) => (Number(o.on) ? { play: [necrasHit(o)] } : { stop: [`necrasLink:${o.id}`], play: [] })) },
   // 伊内丝 T2 影哨: projectile_chr_ines_guard `_effectsWhenReached` label_start_01 + label_01 + range_01 where it lands;
   // they last while the sentry stands (a new one replaces it, S3's recall — her 'beam' — ends it)
   sentry: {
