@@ -570,6 +570,22 @@ class Projectiles:
                             add(out[r], sub[r])
         return out
 
+    def side(self, key):
+        """2026-12-09, official client: a NarantS3Movement on the projectile's root (the only mover with `_pitchOffsetBound`:
+        娜仁图亚 S3's projectile_chr_narant_s3 / _s3_1 / _s3_2) flies its root straight at the target and moves its body
+        sideways — { h: `_curveHeight`, b: `_pitchOffsetBound`, peak: `_timeWhenReachMaxHeight`, min:
+        `_noCurveHeightThreshold`, cw: `_clockwiseOffset` } (render/fx/projectiles.js sideOffset reads them). None for any
+        other mover and for one that never moves its body (h = b = 0)."""
+        for d in self.roots.get(key, []):
+            if not d.get('$onRoot') or '_pitchOffsetBound' not in d:
+                continue
+            h, b = float(d.get('_curveHeight') or 0), float(d.get('_pitchOffsetBound') or 0)
+            if h <= 0 and b <= 0:
+                return None
+            return {'h': round(h, 4), 'b': round(b, 4), 'peak': round(float(d['_timeWhenReachMaxHeight']), 4),
+                    'min': round(float(d['_noCurveHeightThreshold']), 4), 'cw': 1 if d.get('_clockwiseOffset') == 1 else 0}
+        return None
+
 
 def hit_groups(d):
     """2026-10-16, official client — a MultiHitUberEffectEmitter's per-strike hits, or None: `MultiHitUberEffectEmitter
@@ -632,6 +648,10 @@ def shot_groups(projectiles, keys, base_hits, d=None):
     out = {'g': g, 'base': base_hits, 'shots': shots}
     if any(starts):
         out['starts'] = starts
+    # 2026-12-09: each strike's projectile that swings its body sideways (Projectiles.side: 娜仁图亚 S3's second and third)
+    side = [projectiles.side(k) for k in keys]
+    if any(side):
+        out['side'] = side
     # the time between two strikes (`_triggerDelta`, MultiRangedAttack.OnWaitForTriggerDelta)
     dt = (d or {}).get('_triggerDelta')
     if isinstance(dt, (int, float)) and dt > 0:

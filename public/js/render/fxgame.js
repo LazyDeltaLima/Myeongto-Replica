@@ -87,6 +87,7 @@ import { shotOf, MAX_SLOWED } from './fx/shotslow.js';
 import { shotSpeedOf, shotFlightOf, shotLobOf, lobOf, shotKeyOf, shotGroundOf, lobZ, flightSink } from './fx/projectiles.js'; // 2026-10-16: an operator shot's flight time (data/chess.json `shot`); 2026-10-27 its key (bodyTurn)
 import { opShot } from './fx/speeds.js'; // 2026-10-21: a skill's own shot record (skillShotOut)
 import { boomerangThrown, boomerangCaught } from './heldWheel.js'; // local patch: a 回环射手's boomerang leaves / is back in her hand
+import { sideOffset } from './fx/sidecurve.js'; // 2026-12-09: 娜仁图亚 S3's boomerangs swing to the side
 import { PROJ } from './style.js';
 import { aglGlideBack } from './fx/kinds.js'; // 予愿安洁莉娜 S2: when her model is back home
 import { bodyTurn, effectTurn, faceSwitchCopy, followDir, playSpeed, upwardMajor } from './fx/face.js'; // 2026-10-11 (maintainer decision 15): `_usePlaybackSpeed` / `_limitedPlaybackSpeed`; 2026-10-22 FollowDirection, SwitchableEffectByFaceDirection; 2026-10-27 a projectile body's turn
@@ -218,7 +219,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ inst: FxInstance | null, tgt: View | null | undefined, x0: number, y0: number, z0?: number, tx: number, ty: number,
  *   tz?: number, k: number, dur: number, arc?: number, key?: string | null, src?: View, back?: number, rate?: number,
  *   phase?: number, ride?: View, d0?: number, gx?: number, gy?: number, still?: boolean, sink?: number,
- *   home?: { x: number, y: number, z: number }, [key: string]: unknown }} ShotRec a flying trail (`trails`: trailShot, launchTrail, stepTrails)
+ *   home?: { x: number, y: number, z: number }, side?: SideCurve | null, sideD?: number, [key: string]: unknown }} ShotRec a flying trail (`trails`: trailShot, launchTrail, stepTrails)
  * @typedef {{ t: number, run: () => void, esrc?: unknown, etgt?: unknown, rate?: number }} Delayed a delayed run on the
  *   battle clock (`castsDelayed`)
  * @typedef {{ src: View, names: string[], buff: boolean, t: number, done?: Set<unknown> }} Pend a hit waiting for its
@@ -227,7 +228,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   hitT?: number, n?: number, cast?: FxCast | null, spellHit?: number, reach?: boolean, epart?: EPart, ground?: unknown,
  *   [key: string]: unknown }} AtkRec an attack's record on its target (`lastAtk`, `healAtk`; its `mode` attackModeOf's)
  * @typedef {{ g: string[][], base?: string[], starts?: string[][], shots?: string[][], dt?: number, loop?: boolean | number,
- *   rand?: boolean | number }} HitGroups an attack's per-strike hits (modes.json `hitGroups[mode]`, skills[i].hitGroups: strikeGroups)
+ *   rand?: boolean | number, side?: (SideCurve | null)[] }} HitGroups an attack's per-strike hits (modes.json `hitGroups[mode]`, skills[i].hitGroups: strikeGroups)
  * @typedef {{ at: Pt, onProj: boolean, vx: number, vy: number, sx: number, sy: number, st: number, until: number, r0: number,
  *   list: LiveEntry[], aura: Set<LiveEntry> }} ZoneRec a skill projectile's reach effects (`zones`: zoneFx)
  * @typedef {{ x: number, y: number, hits: string[][], marks: LiveEntry[], shell: LiveEntry | null, done: boolean }} EMortar
@@ -291,6 +292,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @import { SkinFxDoc } from './fxskin.js'
  * @import { TileRect, StageTile as GridTile } from './tiles.js'
  * @import { KitPlay } from './fx/kitofficial.js'
+ * @import { SideCurve } from './fx/sidecurve.js'
  * @typedef {{ k?: string, slot: number, p: Promise<LiveEntry | null> }} ChargeHeld a held energy's effect (`charges`)
  * @typedef {{ n: number, subs: (Promise<LiveEntry | null> | null)[], ghost: Promise<LiveEntry | null> | null,
  *   ready: Promise<LiveEntry | null> | null, subsT?: number, readyOn?: boolean }} PackRec 伺夜's wolf pack (`packs`)
@@ -2922,7 +2924,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (!tgt || mode == null || failed) return false;
     const spec = /** @type {Readonly<Record<string, { arc?: number } | undefined>>} */ (PROJ)[/** @type {string} */ (e[3])];
     let name = null;
-    const sg = spec && e[3] !== 'boomerang' ? strikeGroups(src, mode, shot) : null; // 跃跃's second boomerang: caperSecond
+    // a boomerang's later strikes fly from here when they leave with the first (娜仁图亚 S3: no `dt`); 跃跃 S2's second one
+    // (`dt` 0.1) comes as its own sim event (caperSecond)
+    const sg0 = spec ? strikeGroups(src, mode, shot) : null;
+    const sg = sg0 && !(e[3] === 'boomerang' && /** @type {number} */ (sg0.dt) > 0) ? sg0 : null;
     if (spec && mode === -1) ({ name, mode } = modelessTrail(bindOf(src), bundleOf(src)?.prefabs, skillIdx(src), shot));
     else if (spec) {
       // 2026-10-21: the trail of the ability cast in place of the attack (modePart: a talent's 'T.1' arrow, 凯尔希·思衡托 S2's
@@ -2940,8 +2945,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (fake && !fake.names.length) { trailAtks.add(e); return true; }
     const drawn = sk ? skinName(src, fake ? fake.names[0] : name) : name;
     const key = `${b.bundle}/${drawn}`;
+    /** @param {string} n */
+    const loadTrail = (n) => { ensure().then((ok) => (ok ? lib.load(b.bundle, n) : null)).then((def) => { if (def) trailReady.add(`${b.bundle}/${n}`); }, () => {}); };
     if (!trailReady.has(key)) {
-      ensure().then((ok) => (ok ? lib.load(b.bundle, drawn) : null)).then((def) => { if (def) trailReady.add(key); }, () => {});
+      loadTrail(drawn);
+      // (2026-12-09) and the later strikes' own trails with it: loaded at their first strike, the next attack only drew them
+      for (const s of sg?.shots?.slice(1) || []) { const n0 = Array.isArray(s) ? s.find((x) => b.prefabs.includes(x)) : null; if (n0) loadTrail(sk ? skinName(src, n0) : n0); }
       skips.first++;
       return false;
     }
@@ -2973,6 +2982,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       // Hers only (2026-12-09): 娜仁图亚 S2's projectile_chr_narant_s2 moves by NarantS2Movement, an AdvancedMovement — straight
       if (/^caper_skill_02_/.test(name)) rec.arc = caperArc(dist, false);
     }
+    // 2026-12-09: a projectile that swings its body to the side (sidecurve.js; its flight's length on the board at launch)
+    if (sg?.side?.[0]) { rec.side = sg.side[0]; rec.sideD = Math.hypot(rec.tx - rec.x0, rec.ty - rec.y0); }
     launchTrail(rec, b.bundle, drawn);
     // 2026-10-21: a skill shot's rope (its list's `_line`: 歌蕾蒂娅 S1, 崖心 S1, 溯光星源 S2) from her to the flying head
     if (shot && mode === -1) { const line = shotLine(src, name); if (line) ropeLine(b.bundle, line, src, rec); }
@@ -2983,8 +2994,16 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       const n0 = Array.isArray(s) ? s.find((x) => b.prefabs.includes(x)) : null;
       if (!n0) return;
       const n = sk ? skinName(src, n0) : n0;
-      if (!trailReady.has(`${b.bundle}/${n}`)) { ensure().then((ok) => (ok ? lib.load(b.bundle, n) : null)).then((def) => { if (def) trailReady.add(`${b.bundle}/${n}`); }, () => {}); skips.first++; return; }
-      const go = () => { if (!trailFull() && !gone.has(ownerOf(tgt))) launchTrail({ ...rec, inst: null, k: 0, ...aimOf(tgt) }, b.bundle, n); };
+      if (!trailReady.has(`${b.bundle}/${n}`)) { loadTrail(n); skips.first++; return; }
+      // 2026-12-09: a boomerang strike's own (娜仁图亚 S3's _s3_1 / _s3_2): out of her hand too (heldWheel), its own side swing
+      const side = sg?.side?.[k + 1] ?? null;
+      const go = () => {
+        if (trailFull() || gone.has(ownerOf(tgt))) return;
+        const r = { ...rec, inst: null, k: 0, ...aimOf(tgt), side };
+        if (side) r.sideD = Math.hypot(r.tx - r.x0, r.ty - r.y0);
+        if (r.back) boomerangThrown(src);
+        launchTrail(r, b.bundle, n);
+      };
       if (/** @type {number} */ (/** @type {HitGroups} */ (sg).dt) > 0) castsDelayed.push({ t: clockS + /** @type {number} */ (/** @type {HitGroups} */ (sg).dt) * (k + 1), run: go }); else go();
     });
     return true;
@@ -3290,9 +3309,15 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       rec.inst?.object.position.set(rec.x0, rec.y0, 0);
       return;
     }
-    const x = rec.x0 + (rec.tx - rec.x0) * k, y = rec.y0 + (rec.ty - rec.y0) * k;
+    let x = rec.x0 + (rec.tx - rec.x0) * k, y = rec.y0 + (rec.ty - rec.y0) * k;
     const z = lobZ(rec, k, LOB_NO_RAISE)[0];
     if (!rec.inst) return;
+    if (rec.side) {
+      // 2026-12-09 (official client NarantS3Movement): the body off the root's line, to the side of where it travels
+      const back = rec.phase === 1, ux = back ? rec.x0 - rec.tx : rec.tx - rec.x0, uy = back ? rec.y0 - rec.ty : rec.ty - rec.y0;
+      const [ox, oy] = sideOffset(rec.side, rec.sideD ?? Math.hypot(ux, uy), k, back, ux, uy);
+      x += ox; y += oy;
+    }
     rec.inst.object.position.set(x, y, z);
     rec.inst.setSink(rec.sink = flightSink(rec, rec.sink));   // 深水区 (docs/rules/fx.md 「심해 구역의 바닥 자르기」)
     bodyTurn(rec.inst, /** @type {FxMods} */ (mod).THREE, flightDir(rec, k), undefined, rec.key);
