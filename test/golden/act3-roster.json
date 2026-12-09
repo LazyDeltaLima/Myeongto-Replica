@@ -64,7 +64,7 @@
         "enemy_9036_acweb": [1,0,0,0,10752]
       },
       "hooks": [1,62,2700,457,457,1527,1585,1989,37,37,12,10,0,15464,6,44,46,0,1,38,0,0,0],
-      "events": {"atk":591,"bounty":5,"deploy":13,"die":37,"dmg":1492,"engage":9,"face":12,"fx":128,"heal":915,"skill":22,"spawn":62,"status":45,"swing":499},
+      "events": {"atk":591,"bounty":5,"deploy":13,"die":37,"dmg":1492,"engage":9,"face":12,"fx":128,"heal":915,"skill":22,"spawn":62,"status":45,"swing":499,"voidHit":79},
       "fx": {"drone":19,"ember":1,"enemyShot":5,"enemySkill":4,"explode":2,"mysticStore":10,"parry":83,"phase":1,"revive":1,"summon":2},
       "snaps": "8e0945d8 a995b241 88fe151e ae6d4160 a084758d d00bcb45 f8b14596 1b56470f 110265b2"
     },
@@ -125,7 +125,7 @@
         "enemy_9038_achest": [1,0,0,0,0]
       },
       "hooks": [1,51,3300,448,448,565,524,1971,17,37,17,16,0,14126,74,19,34,20,1,12,2,0,0],
-      "events": {"atk":454,"bounty":1,"castHit":5,"deploy":17,"die":17,"dmg":519,"engage":7,"face":22,"fx":115,"heal":30,"layer":2,"leak":20,"skill":33,"spawn":46,"status":137,"swing":469,"tplfx":4},
+      "events": {"atk":454,"bounty":1,"castHit":5,"deploy":17,"die":17,"dmg":519,"engage":7,"face":22,"fx":115,"heal":30,"layer":2,"leak":20,"skill":33,"spawn":46,"status":137,"swing":469,"tplfx":4,"voidHit":46},
       "fx": {"enemyShot":6,"enemySkill":9,"explode":40,"garrison":2,"phase":9,"revive":2,"summon":6,"telegraph":41},
       "snaps": "caf59698 620f9bd0 4c924981 2089e0c3 7125b831 12d4ecc6 b1b62065 d4814419 4387c5ab 07855d73 e571c89d"
     },
@@ -187,7 +187,7 @@
         "enemy_9039_acrefm": [1,0,0,2752,15296]
       },
       "hooks": [1,66,3300,652,651,1269,1303,570,47,49,33,31,0,13955,343,47,49,2,1,53,0,0,6],
-      "events": {"atk":736,"bounty":7,"castHit":10,"deploy":14,"die":47,"dmg":1195,"engage":11,"face":53,"fx":113,"heal":548,"leak":2,"skill":64,"spawn":64,"status":195,"swing":686,"tplfx":372},
+      "events": {"atk":736,"bounty":7,"castHit":10,"deploy":14,"die":47,"dmg":1195,"engage":11,"face":53,"fx":113,"heal":548,"leak":2,"skill":64,"spawn":64,"status":195,"swing":686,"tplfx":372,"voidHit":74},
       "fx": {"dodge":6,"drone":12,"enemySkill":1,"enemySkillEnd":1,"explode":1,"mysticStore":17,"parry":70,"revive":1,"stone":1,"summon":2,"telegraph":1},
       "snaps": "de8f4bb4 1a0a434d b2430ba2 da5851e8 73ad1779 b1e0dd6d bafe5852 cb43d6f3 22b4bf4a b31ab1bc 0b7afaa8"
     },
@@ -298,7 +298,7 @@
         "enemy_9040_accrit": [1,1,0,0,9504]
       },
       "hooks": [1,111,3300,339,339,1042,1270,110,97,97,33,32,0,16330,34,76,48,0,1,127,16,0,0],
-      "events": {"atk":459,"bounty":6,"castHit":10,"deploy":60,"die":97,"dmg":1013,"engage":48,"face":81,"fx":167,"heal":47,"layer":16,"skill":65,"spawn":110,"status":398,"swing":374,"tplfx":137},
+      "events": {"atk":459,"bounty":6,"castHit":10,"deploy":60,"die":97,"dmg":1013,"engage":48,"face":81,"fx":167,"heal":47,"layer":16,"skill":65,"spawn":110,"status":398,"swing":374,"tplfx":137,"voidHit":42},
       "fx": {"aoe":11,"buff":1,"ember":30,"enemySkill":4,"enemySkillHit":2,"explode":4,"garrison":10,"hunterReload":28,"hunterRound":6,"kitHit":25,"parry":22,"phase":1,"revive":3,"shieldBreak":1,"strike":4,"summon":4,"telegraph":5,"tileBind":4,"volley":2},
       "snaps": "475114ce 46a297fa 982d5202 a6a4674f 55087779 af2079c6 d316faa9 a7d84cb4 99c58999 93586e61 6afecf77"
     },
@@ -371,7 +371,7 @@
         "enemy_2050_smsha": [1,1,0,7134,46080]
       },
       "hooks": [1,64,3300,604,604,1497,1491,2358,44,45,18,15,0,18701,327,6,48,0,1,44,4,0,0],
-      "events": {"atk":645,"bounty":6,"castHit":8,"deploy":16,"die":45,"dmg":1485,"engage":7,"face":48,"fx":172,"heal":49,"hide":4,"layer":4,"skill":33,"spawn":62,"status":198,"swing":626,"tplfx":2},
+      "events": {"atk":645,"bounty":6,"castHit":8,"deploy":16,"die":45,"dmg":1485,"engage":7,"face":48,"fx":172,"heal":49,"hide":4,"layer":4,"skill":33,"spawn":62,"status":198,"swing":626,"tplfx":2,"voidHit":43},
       "fx": {"aoe":1,"camouflage":2,"disappear":1,"dp":23,"enemySkill":6,"explode":1,"garrison":2,"kitHit":45,"mitmReborn":2,"mitmSkill":2,"parry":45,"passengers":4,"phase":3,"saltWard":1,"summon":7,"takeoff":2,"telegraph":1,"zone":24},
       "snaps": "2c829691 2fa1f1ea 89ed699b b95431d1 d1d09bc1 422b83dc ef0693aa 61d24001 1856467a b6d4d315 bd14240f"
     },
@@ -432,7 +432,7 @@
         "enemy_2052_smgia": [1,0,1,1709,960]
       },
       "hooks": [1,172,4146,582,582,1084,1124,306,92,160,75,74,0,21434,87,28,149,68,1,92,3,0,0],
-      "events": {"atk":710,"bounty":1,"castHit":18,"deploy":21,"die":92,"dmg":1108,"engage":11,"face":105,"fx":275,"heal":280,"hide":10,"layer":3,"leak":68,"skill":149,"spawn":163,"status":332,"swing":628,"tplfx":13},
+      "events": {"atk":710,"bounty":1,"castHit":18,"deploy":21,"die":92,"dmg":1108,"engage":11,"face":105,"fx":275,"heal":280,"hide":10,"layer":3,"leak":68,"skill":149,"spawn":163,"status":332,"swing":628,"tplfx":13,"voidHit":22},
       "fx": {"aoe":16,"buff":4,"counter":60,"enemySkill":9,"explode":26,"garrison":3,"hunterReload":24,"hunterRound":1,"kitHit":14,"phase":4,"pulse":18,"strike":8,"summon":79,"telegraph":1,"volley":8},
       "snaps": "3c49b68b 1cbac657 7c2348fe d8afa0bb 2b6869f2 8f2e0975 394ebbb0 e297de39 a5b83ae2 0ac4567a b6dded97 86df4eba 12bda1ec c63d9b9e"
     },
@@ -566,7 +566,7 @@
         "trap_196_cnnon": [1,0,0,0,57437]
       },
       "hooks": [1,110,4200,713,713,1690,1959,7403,90,97,40,40,23,30863,916,60,96,7,1,90,3,0,0],
-      "events": {"atk":914,"bounty":5,"castHit":5,"deploy":14,"die":90,"dmg":1678,"engage":9,"face":59,"fx":188,"heal":685,"hide":14,"layer":3,"leak":7,"skill":79,"spawn":108,"status":521,"swing":790,"tplfx":4},
+      "events": {"atk":914,"bounty":5,"castHit":5,"deploy":14,"die":90,"dmg":1678,"engage":9,"face":59,"fx":188,"heal":685,"hide":14,"layer":3,"leak":7,"skill":79,"spawn":108,"status":521,"swing":790,"tplfx":4,"voidHit":10},
       "fx": {"cannon":21,"charges":6,"devour":1,"dodge":5,"drone":75,"enemyShot":3,"enemySkill":4,"explode":11,"garrison":3,"kitHit":6,"shieldBreak":1,"stacks":22,"steal":4,"summon":1,"talent":1,"taraxaFly":4,"taraxaSecond":1,"taraxaSplash":8,"telegraph":6,"volley":3,"zone":2},
       "snaps": "6606ff5e 1bb10f8f d218edfd 4a8abf7b a0c53336 9abe8b5b 96676f7a ead58cee 7aa2b388 eab6aa23 f9567915 9cbe1366 9e4cb7f0 6d1dfa47"
     },
@@ -627,7 +627,7 @@
         "enemy_2135_shkrbt": [1,0,0,5398,14355]
       },
       "hooks": [1,124,4200,727,727,1509,1510,9737,84,106,26,22,0,14446,231,74,94,14,1,101,2,0,0],
-      "events": {"atk":1038,"bounty":1,"deploy":30,"die":92,"dmg":1509,"engage":12,"face":56,"fx":102,"heal":13,"layer":2,"leak":14,"skill":48,"spawn":109,"status":469,"swing":774,"tplfx":16},
+      "events": {"atk":1038,"bounty":1,"deploy":30,"die":92,"dmg":1509,"engage":12,"face":56,"fx":102,"heal":13,"layer":2,"leak":14,"skill":48,"spawn":109,"status":469,"swing":774,"tplfx":16,"voidHit":1},
       "fx": {"blink":2,"camouflage":3,"dp":6,"enemyShot":4,"enemySkill":8,"enemySkillEnd":1,"explode":2,"garrison":2,"kitHit":53,"parry":1,"shield":2,"shieldBreak":1,"sp":5,"summon":5,"telegraph":1,"teleport":3,"wolfCount":1,"wolfShadow":1,"wolfSwitch":1},
       "snaps": "f41cc607 546fac8a c2b06bc1 3a5f810c d65005b6 0bc937ac 217c10d6 47008412 eea2faf0 5717826a c6954504 f9328458 b518e1b7 39a9e7de"
     },
@@ -691,7 +691,7 @@
         "enemy_9006_actoxi": [1,1,0,15461,48522]
       },
       "hooks": [1,116,5100,2014,2014,5067,5079,5642,82,97,193,190,0,29847,94,65,96,13,1,59,0,0,0],
-      "events": {"atk":2552,"bounty":6,"castHit":17,"deploy":20,"die":84,"dmg":5047,"engage":13,"face":56,"fx":731,"heal":394,"leak":13,"skill":383,"spawn":114,"status":117,"swing":2073,"tplfx":138},
+      "events": {"atk":2552,"bounty":6,"castHit":17,"deploy":20,"die":84,"dmg":5047,"engage":13,"face":56,"fx":731,"heal":394,"leak":13,"skill":383,"spawn":114,"status":117,"swing":2073,"tplfx":138,"voidHit":41},
       "fx": {"aoe":4,"charges":6,"devour":6,"dodge":21,"dp":7,"enemyShot":1,"enemySkill":24,"enemySkillEnd":1,"explode":1,"kitHit":425,"overclock":1,"parry":23,"phase":24,"sp":126,"summon":14,"talent":6,"taraxaFly":7,"taraxaSecond":1,"taraxaSplash":12,"telegraph":5,"volley":8,"zone":8},
       "snaps": "219851eb ef2e11ae e3deb6ab 8a414e7c b80e3827 34588db3 f9e53a5f 924a0842 ab14b034 097fb0b7 4d064728 7a7702cf 0912af70 b1fa2784 127efafb f72f35b7 696f1569"
     },
@@ -766,7 +766,7 @@
         "enemy_9007_acelem": [1,0,1,2016,89155]
       },
       "hooks": [1,130,5100,946,946,2306,2317,690,109,117,39,37,27,15958,755,72,105,2,1,128,21,1,0],
-      "events": {"atk":1604,"bounty":6,"deploy":22,"die":115,"dmg":2317,"engage":13,"face":96,"fx":269,"heal":169,"layer":21,"leak":2,"skill":76,"spawn":121,"status":1111,"swing":1008,"tplfx":10},
+      "events": {"atk":1604,"bounty":6,"deploy":22,"die":115,"dmg":2317,"engage":13,"face":96,"fx":269,"heal":169,"layer":21,"leak":2,"skill":76,"spawn":121,"status":1111,"swing":1008,"tplfx":10,"voidHit":5},
       "fx": {"beam":13,"blink":8,"burst":1,"camouflage":3,"dp":9,"drone":26,"enemyShot":2,"enemySkill":7,"explode":4,"garrison":7,"kitHit":158,"phase":6,"revive":2,"shield":1,"sp":2,"summon":2,"teleport":2,"undying":3,"wolfCount":1,"wolfShadow":4,"wolfShadowLost":5,"wolfSwitch":3},
       "snaps": "41ad5dad 44005d80 abc839b8 91beb710 f79c8a09 35eb70cd 54089494 97e044a7 c6b5e726 b4d6ceeb 39eb1788 311a80fb 67a29749 39255f62 8d1b934e a49dde02 884d7e95"
     },
@@ -835,7 +835,7 @@
         "enemy_9008_acbunn": [1,0,0,9585,4669]
       },
       "hooks": [1,75,5100,622,622,1102,1232,8379,45,60,48,47,21,28597,46,22,40,0,1,45,11,0,0],
-      "events": {"atk":666,"bounty":6,"deploy":35,"die":60,"dmg":1196,"engage":9,"face":56,"fx":182,"layer":11,"skill":95,"spawn":64,"status":155,"swing":660,"tplfx":86},
+      "events": {"atk":666,"bounty":6,"deploy":35,"die":60,"dmg":1196,"engage":9,"face":56,"fx":182,"layer":11,"skill":95,"spawn":64,"status":155,"swing":660,"tplfx":86,"voidHit":1},
       "fx": {"aoe":8,"beam":3,"camouflage":2,"catShield":1,"displace":1,"dp":4,"ebnhlzVolley":2,"enemyShot":4,"enemySkill":1,"explode":5,"garrison":1,"kitHit":33,"mysticHeld":2,"mysticStore":52,"phase":3,"pull":1,"revive":1,"summon":14,"telegraph":1,"veenBounce":21,"veenVolley":22},
       "snaps": "a1de5ad9 996621a6 8bfcbd89 bdcafcbf b952de6a 7cc96786 a5163873 51a8cd61 1d236f75 cb6a4503 bb08e44b 916718bf 1db79a05 adbd3bf9 33686f2d f5ef3a15 13be513d"
     },
@@ -900,7 +900,7 @@
         "enemy_9009_acfort": [1,0,0,2293,41752]
       },
       "hooks": [1,96,5100,1044,1044,2424,2476,2609,62,76,78,76,43,36153,1120,56,67,7,1,81,1,10,0],
-      "events": {"atk":1212,"bounty":6,"castHit":31,"deploy":26,"die":69,"dmg":2447,"engage":12,"face":34,"fx":366,"heal":433,"layer":1,"leak":7,"skill":153,"spawn":86,"status":652,"swing":1092,"tplfx":44},
+      "events": {"atk":1212,"bounty":6,"castHit":31,"deploy":26,"die":69,"dmg":2447,"engage":12,"face":34,"fx":366,"heal":433,"layer":1,"leak":7,"skill":153,"spawn":86,"status":652,"swing":1092,"tplfx":44,"voidHit":185},
       "fx": {"aoe":64,"bombard":2,"bombardShell":2,"buff":2,"burst":10,"charge":2,"charges":57,"cleanse":4,"dilemma":4,"displace":9,"emergency":2,"enemyShot":3,"enemySkill":5,"explode":6,"firewall":2,"frostNova":34,"garrison":1,"kitHit":24,"link":3,"parry":12,"phase":7,"revive":3,"shield":4,"stacks":77,"substitute":3,"summon":2,"swap":2,"telegraph":2,"thorns":12,"turnDir":5,"zone":1},
       "snaps": "a885e6c3 d6199f32 ad0b25c4 68b1b990 92a27b72 d6844fef f0e19748 0406d262 c819f0ca 713f6095 9b2f518a 459c1b8b 1bac7f40 c995c679 71afb0e9 fa630015 73aa411d"
     },
@@ -978,7 +978,7 @@
         "enemy_9010_acpupp": [1,0,1,3960,9689]
       },
       "hooks": [1,151,5295,783,813,2829,2954,8723,47,146,21,21,0,14356,211,65,115,96,1,48,1,5,17],
-      "events": {"atk":974,"bounty":1,"deploy":33,"die":50,"dmg":2865,"engage":9,"face":19,"fx":237,"heal":68,"layer":1,"leak":96,"skill":42,"spawn":135,"status":591,"swing":695,"tplfx":1},
+      "events": {"atk":974,"bounty":1,"deploy":33,"die":50,"dmg":2865,"engage":9,"face":19,"fx":237,"heal":68,"layer":1,"leak":96,"skill":42,"spawn":135,"status":591,"swing":695,"tplfx":1,"voidHit":31},
       "fx": {"aoe":3,"bandage":2,"buff":1,"burst":5,"crit":33,"displace":60,"dodge":17,"ebnhlzVolley":1,"enemySkill":3,"garrison":1,"garrisonGrant":1,"iceSpike":45,"kitHit":29,"mysticHeld":1,"mysticStore":2,"palsy":3,"phase":1,"pull":9,"shieldBreak":14,"stacks":3,"summon":3},
       "snaps": "f5e8f3ba 4918fd7d a52599f8 bf4058c1 d9002b06 52e140f8 287c9d23 02f011f2 a2f8d2a2 b929fcad 6ec58a51 3c949463 7216c0d6 e5c8f0e9 79c69c44 4ad1ff5e 62494245 c1501da4"
     },
@@ -1037,7 +1037,7 @@
         "enemy_9011_acrefr": [1,1,0,3353,195910]
       },
       "hooks": [1,143,5291,1104,1102,5434,6049,3179,126,131,44,42,43,25598,419,117,119,2,1,136,0,42,11],
-      "events": {"atk":1482,"bounty":7,"castHit":19,"deploy":24,"die":129,"dmg":5784,"engage":12,"face":69,"fx":397,"heal":48,"leak":2,"skill":86,"spawn":132,"status":764,"swing":1162,"tplfx":81},
+      "events": {"atk":1482,"bounty":7,"castHit":19,"deploy":24,"die":129,"dmg":5784,"engage":12,"face":69,"fx":397,"heal":48,"leak":2,"skill":86,"spawn":132,"status":764,"swing":1162,"tplfx":81,"voidHit":36},
       "fx": {"aoe":3,"burst":42,"charges":26,"cleanse":1,"dilemma":5,"displace":56,"dodge":11,"dollEnd":1,"emergency":1,"firewall":2,"frostNova":22,"kitHit":8,"link":2,"mysticStore":56,"phase":2,"shieldBreak":21,"stacks":65,"substitute":4,"summon":4,"swap":2,"veenBounce":41,"veenVolley":22},
       "snaps": "f8c4d920 60b54d28 28a68dcc f4f02bdf 18d13cbc 9277cc88 128cb16f 51b71d10 0046f75d 185fb515 0d2322fc d1d8194f 307e9fea 865f0494 7f256438 58d5b623 e58e5e60 ed5556ac"
     },
@@ -1113,7 +1113,7 @@
         "enemy_9016_acstmr": [1,1,0,0,8]
       },
       "hooks": [1,127,5174,1092,1092,2009,1978,6964,112,112,95,92,0,19383,135,24,106,0,1,119,2,2,13],
-      "events": {"atk":1284,"bounty":7,"deploy":19,"die":112,"dmg":1666,"engage":8,"face":33,"fx":256,"heal":482,"layer":2,"skill":187,"spawn":124,"status":342,"swing":777,"tplfx":2},
+      "events": {"atk":1284,"bounty":7,"deploy":19,"die":112,"dmg":1666,"engage":8,"face":33,"fx":256,"heal":482,"layer":2,"skill":187,"spawn":124,"status":342,"swing":777,"tplfx":2,"voidHit":795},
       "fx": {"aoe":70,"bombard":1,"bombardShell":1,"buff":1,"burst":2,"crit":44,"displace":7,"dodge":13,"enemySkill":1,"expose":19,"garrison":2,"kitHit":81,"phase":8,"shield":1,"weightless":4,"zone":1},
       "snaps": "2faa641a 290ec6a4 f52f40c5 917a8eb9 f08d5d07 89d3a66b ea6a3d6c 5be7e7a1 bfa8d731 b770034b 0e31a8db a5c37388 bcecb4ab 0add0dc8 e9fee16a 1bcd791d 63d3feb7 04572405"
     },
@@ -1262,7 +1262,7 @@
         "trap_196_cnnon": [1,0,0,0,357]
       },
       "hooks": [1,107,5700,1079,1079,3618,4564,5052,44,98,31,33,0,23425,6389,32,79,48,1,52,2,5,16],
-      "events": {"atk":1784,"bounty":5,"deploy":28,"die":50,"dmg":3643,"engage":13,"face":15,"fx":265,"heal":473,"hide":10,"layer":2,"leak":48,"skill":67,"spawn":94,"status":1023,"swing":1107,"tplfx":6},
+      "events": {"atk":1784,"bounty":5,"deploy":28,"die":50,"dmg":3643,"engage":13,"face":15,"fx":265,"heal":473,"hide":10,"layer":2,"leak":48,"skill":67,"spawn":94,"status":1023,"swing":1107,"tplfx":6,"voidHit":44},
       "fx": {"burst":5,"candle":4,"cannon":20,"disappear":2,"dodge":16,"dp":2,"enemyShot":15,"enemySkill":9,"explode":52,"garrison":2,"healAoe":6,"kitHit":35,"liberate":21,"link":14,"mark":6,"phase":8,"reborn":2,"shield":15,"shieldBreak":12,"stacks":4,"summon":7,"teleport":2,"undying":2,"vvanaS3Later":1,"zone":3},
       "snaps": "72e70a34 f3b15eba c68d6474 0c47d440 585c0202 90015066 f4e2758b 002d7af4 8ad7a17f 87256efe 33dbfbc6 7c0f8580 9695267c 066b08d1 fce3000a b08c536d ed0eeb1d 00d12c59 285e3ee6"
     },
@@ -1335,7 +1335,7 @@
         "enemy_9026_acltm": [1,1,0,6732,66610]
       },
       "hooks": [1,137,6092,773,773,5473,5500,2041,125,125,30,27,0,16708,1500,38,125,0,1,159,19,0,0],
-      "events": {"atk":1245,"bounty":7,"castHit":8,"deploy":12,"die":125,"dmg":5500,"engage":9,"face":65,"fx":841,"heal":170,"layer":19,"skill":57,"spawn":137,"status":2086,"swing":827,"tplfx":647},
+      "events": {"atk":1245,"bounty":7,"castHit":8,"deploy":12,"die":125,"dmg":5500,"engage":9,"face":65,"fx":841,"heal":170,"layer":19,"skill":57,"spawn":137,"status":2086,"swing":827,"tplfx":647,"voidHit":5},
       "fx": {"aoe":473,"camouflage":1,"displace":9,"enemyShot":1,"enemySkill":5,"enemySkillEnd":1,"explode":5,"flame":3,"garrison":5,"garrisonGrant":1,"healField":1,"kitHit":156,"lure":3,"phase":3,"pull":1,"snow":130,"sp":10,"summon":4,"telegraph":7,"tockaFx":7,"tockaMove":6,"tornado":1,"tornadoPulse":6,"zone":2},
       "snaps": "3500d1e6 50548a7b 1b1f3054 19443f6a f1ad17ac 0c5f238e 6455e1e3 3a59990e 95a95031 ddcbaced a58bb910 715774b0 e2cd1d86 67d018b4 ba13bf3b fbae31db c73b8be0 c609be5f 1ebebe2b f512f576 fa4e52a6"
     },
@@ -1400,7 +1400,7 @@
         "enemy_9027_acfnca": [1,0,0,0,0]
       },
       "hooks": [1,157,6900,555,555,1552,1549,4879,131,135,32,31,0,26511,2738,54,132,0,1,139,0,0,0],
-      "events": {"atk":793,"bounty":6,"castHit":4,"deploy":25,"die":135,"dmg":1549,"engage":8,"face":71,"fx":115,"heal":86,"skill":65,"spawn":149,"status":586,"swing":603,"tplfx":11},
+      "events": {"atk":793,"bounty":6,"castHit":4,"deploy":25,"die":135,"dmg":1549,"engage":8,"face":71,"fx":115,"heal":86,"skill":65,"spawn":149,"status":586,"swing":603,"tplfx":11,"voidHit":3},
       "fx": {"anchor":4,"candle":2,"dp":3,"enemySkill":3,"explode":10,"healAoe":1,"kitHit":21,"liberate":1,"link":41,"mark":7,"phase":1,"shield":1,"stacks":5,"summon":4,"telegraph":3,"teleport":8},
       "snaps": "a4ed64cb 30f0572a 7755710a 13114fa3 c74a0296 d2947cc6 bebfca6c 9f1cc5ac 850a168c 8d5b933b d0b9a4fd 62872ec1 3bea0119 fe0ec94f dc91a393 69ea03fe 1f4f2c7d cd805a90 2bfc539c bfd61992 f9969975 1b6687ec dd6dcb7a"
     },
@@ -1479,7 +1479,7 @@
         "enemy_9028_acfncb": [1,0,1,0,5158]
       },
       "hooks": [1,139,6370,608,608,2565,2768,4037,54,131,42,42,69,25453,208,27,111,70,1,63,4,21,8],
-      "events": {"atk":668,"bounty":5,"castHit":1,"deploy":25,"die":61,"dmg":2679,"engage":12,"face":22,"fx":709,"heal":134,"layer":4,"leak":70,"skill":84,"spawn":131,"status":566,"swing":641,"tplfx":4},
+      "events": {"atk":668,"bounty":5,"castHit":1,"deploy":25,"die":61,"dmg":2679,"engage":12,"face":22,"fx":709,"heal":134,"layer":4,"leak":70,"skill":84,"spawn":131,"status":566,"swing":641,"tplfx":4,"voidHit":30},
       "fx": {
         "anchor": 2,
         "beam": 1,
@@ -1589,7 +1589,7 @@
         "enemy_9030_acpara": [1,1,0,1052,204678]
       },
       "hooks": [1,189,6900,914,914,6641,10963,18080,119,177,38,34,7,43003,774,94,156,51,1,286,5,164,0],
-      "events": {"atk":1102,"bounty":4,"castHit":2,"deploy":33,"die":126,"dmg":10070,"engage":12,"face":35,"fx":1683,"heal":473,"layer":5,"leak":51,"skill":72,"spawn":170,"status":881,"swing":1009,"tplfx":13},
+      "events": {"atk":1102,"bounty":4,"castHit":2,"deploy":33,"die":126,"dmg":10070,"engage":12,"face":35,"fx":1683,"heal":473,"layer":5,"leak":51,"skill":72,"spawn":170,"status":881,"swing":1009,"tplfx":13,"voidHit":45},
       "fx": {
         "aoe": 95,
         "blast": 168,
@@ -1717,7 +1717,7 @@
         "enemy_9031_acrefd": [1,1,0,0,40553]
       },
       "hooks": [1,175,6099,1001,1001,8075,8517,2406,148,160,103,98,168,31628,1290,52,145,1,1,157,26,95,100],
-      "events": {"atk":1167,"bounty":7,"castHit":25,"deploy":27,"die":159,"dmg":8358,"engage":11,"face":140,"fx":3513,"heal":371,"layer":26,"leak":1,"skill":201,"spawn":171,"status":990,"swing":1089,"tplfx":90},
+      "events": {"atk":1167,"bounty":7,"castHit":25,"deploy":27,"die":159,"dmg":8358,"engage":11,"face":140,"fx":3513,"heal":371,"layer":26,"leak":1,"skill":201,"spawn":171,"status":990,"swing":1089,"tplfx":90,"voidHit":123},
       "fx": {
         "anchor": 7,
         "aoe": 164,
@@ -1823,7 +1823,7 @@
         "enemy_9034_acblk": [1,1,0,4206,13437]
       },
       "hooks": [1,165,5841,645,645,2377,3131,1170,144,151,33,30,14,20306,371,101,137,0,1,387,0,36,0],
-      "events": {"atk":756,"bounty":7,"deploy":25,"die":151,"dmg":2676,"engage":9,"face":86,"fx":446,"heal":389,"skill":63,"spawn":154,"status":342,"swing":733,"tplfx":2},
+      "events": {"atk":756,"bounty":7,"deploy":25,"die":151,"dmg":2676,"engage":9,"face":86,"fx":446,"heal":389,"skill":63,"spawn":154,"status":342,"swing":733,"tplfx":2,"voidHit":14},
       "fx": {"aoe":67,"blast":69,"bombard":12,"bombardShell":12,"burst":36,"dp":1,"ember":4,"enemyShot":49,"explode":6,"lock":14,"overload":3,"oxiWave":47,"phase":1,"shield":4,"stacks":23,"summon":7,"talent":1,"wanted":5,"zone":85},
       "snaps": "2265f4d1 c7e580ad 42129ff8 e2410062 ec3fd7d3 53107eb6 1dd2c70c 66aa3edc d3b55999 0e9044d7 a9783a45 0741cb91 c6624bf3 1bd4ec13 bf929694 b0f46ed5 38b86793 d2ed69ad fe815d9e 71783fd2"
     },
@@ -1998,7 +1998,7 @@
         "enemy_2025_syufo": [1,0,1,2080,36240]
       },
       "hooks": [1,47,3300,781,781,1328,1403,884,25,32,66,64,0,17974,42,22,28,7,1,25,0,0,27],
-      "events": {"atk":781,"bounty":3,"deploy":17,"die":25,"dmg":1403,"engage":8,"face":12,"fx":68,"heal":73,"leak":7,"skill":130,"spawn":42,"status":150,"swing":775,"tplfx":449},
+      "events": {"atk":781,"bounty":3,"deploy":17,"die":25,"dmg":1403,"engage":8,"face":12,"fx":68,"heal":73,"leak":7,"skill":130,"spawn":42,"status":150,"swing":775,"tplfx":449,"voidHit":27},
       "fx": {"camouflage":1,"dodge":27,"explode":1,"mysticStore":10,"pulse":19,"revive":3,"stacks":1,"summon":6},
       "snaps": "9b5f56b9 b7121e12 bef5c0a9 9fea8357 d6a28e9d 6c449c8b fa9300be 27a88611 43dca68c fc31b081 79592b51"
     },
@@ -2079,7 +2079,7 @@
         "trap_196_cnnon": [1,1,0,0,60000]
       },
       "hooks": [1,72,3300,632,632,1070,1332,277,51,53,25,23,0,16832,29,53,32,2,1,51,2,1,0],
-      "events": {"atk":777,"bounty":4,"castHit":3,"deploy":40,"die":51,"dmg":1188,"engage":26,"face":50,"fx":149,"heal":196,"hide":4,"layer":2,"leak":2,"skill":48,"spawn":69,"status":247,"swing":664,"tplfx":4},
+      "events": {"atk":777,"bounty":4,"castHit":3,"deploy":40,"die":51,"dmg":1188,"engage":26,"face":50,"fx":149,"heal":196,"hide":4,"layer":2,"leak":2,"skill":48,"spawn":69,"status":247,"swing":664,"tplfx":4,"voidHit":55},
       "fx": {"buff":2,"burst":1,"cannon":8,"enemySkill":1,"enemySkillReady":4,"explode":21,"garrison":2,"hunterReload":55,"kitHit":10,"palsy":2,"phase":1,"shield":2,"stacks":4,"strike":6,"summon":11,"telegraph":17,"zone":2},
       "snaps": "fed0c994 adb0f0d2 91499272 ac471803 ab6d1fcb f1b342a4 759db174 ce53f174 9c59e8c4 75248be2 c02aec27"
     },
@@ -2201,7 +2201,7 @@
         "enemy_2005_axetro": [1,0,1,11580,64272]
       },
       "hooks": [1,85,4200,482,482,1043,1113,790,60,78,46,45,0,15498,7,22,66,18,1,60,1,0,0],
-      "events": {"atk":551,"bounty":3,"deploy":19,"die":60,"dmg":993,"engage":10,"face":91,"fx":118,"heal":27,"layer":1,"leak":18,"skill":91,"spawn":78,"status":269,"swing":513,"tplfx":5},
+      "events": {"atk":551,"bounty":3,"deploy":19,"die":60,"dmg":993,"engage":10,"face":91,"fx":118,"heal":27,"layer":1,"leak":18,"skill":91,"spawn":78,"status":269,"swing":513,"tplfx":5,"voidHit":120},
       "fx": {"buff":4,"explode":21,"garrison":4,"hunterReload":46,"hunterRound":18,"liberate":8,"phase":2,"shield":3,"strike":11,"summon":1},
       "snaps": "858a0153 22eb9393 8265bd76 8ed204de 078283c3 725c41f9 5c28d776 ffefaf6a cf280342 e81e11ad 079d697f e159a7db 98b73aa6 2d6cedfa"
     },
@@ -2278,7 +2278,7 @@
         "enemy_2085_skzjxd": [1,0,1,0,30007]
       },
       "hooks": [1,102,4200,1167,1167,2306,2373,7453,46,75,45,43,0,18943,1281,102,70,21,1,111,2,0,0],
-      "events": {"atk":1198,"bounty":4,"castHit":8,"deploy":29,"die":54,"dmg":2358,"engage":11,"face":25,"fx":149,"heal":445,"layer":2,"leak":21,"skill":88,"spawn":94,"status":695,"swing":1198,"tplfx":4},
+      "events": {"atk":1198,"bounty":4,"castHit":8,"deploy":29,"die":54,"dmg":2358,"engage":11,"face":25,"fx":149,"heal":445,"layer":2,"leak":21,"skill":88,"spawn":94,"status":695,"swing":1198,"tplfx":4,"voidHit":12},
       "fx": {"aoe":8,"disappear":8,"dp":8,"ember":52,"enemySkill":1,"explode":15,"garrison":1,"kitHit":1,"mitmReborn":8,"revive":23,"summon":14,"takeoff":1,"zone":9},
       "snaps": "7cfaa755 e4e52403 2a3c4ea1 205ca452 625194c6 dfabd54b 5d30ea03 8c769050 0d3c4221 85183a3e fd056bbf e3ca2d60 7d55ae6c 908a492f"
     },
@@ -2332,7 +2332,7 @@
         "enemy_9025_aclts": [1,1,0,0,2193]
       },
       "hooks": [1,90,4200,550,550,1536,1506,7933,71,75,20,17,0,20061,332,32,72,4,1,69,3,0,0],
-      "events": {"atk":965,"bounty":4,"castHit":4,"deploy":18,"die":71,"dmg":1506,"engage":9,"face":41,"fx":147,"heal":167,"layer":3,"leak":4,"skill":37,"spawn":84,"status":504,"swing":575,"tplfx":5},
+      "events": {"atk":965,"bounty":4,"castHit":4,"deploy":18,"die":71,"dmg":1506,"engage":9,"face":41,"fx":147,"heal":167,"layer":3,"leak":4,"skill":37,"spawn":84,"status":504,"swing":575,"tplfx":5,"voidHit":31},
       "fx": {"charges":11,"dodge":1,"ember":2,"enemySkill":11,"enemySkillHit":2,"explode":1,"garrison":3,"kitHit":15,"parry":33,"phase":8,"revive":1,"shell":4,"shieldBreak":1,"talent":4,"taraxaFly":1,"telegraph":5,"zone":44},
       "snaps": "62521980 6f88c1dd 93a63fca a7b75df3 04a07a87 5f281c3d ee4068e1 2e99b559 fcecd48d 9506e0e4 79f52d23 ecdb2b10 85feebb8 03934784"
     },
@@ -2404,7 +2404,7 @@
         "enemy_2001_duckmi_2": [1,1,0,0,8062]
       },
       "hooks": [1,127,3919,653,653,1005,1322,588,106,113,49,49,0,14907,21,25,99,0,1,116,6,10,35],
-      "events": {"atk":720,"bounty":4,"deploy":25,"die":113,"dmg":1190,"engage":11,"face":60,"fx":103,"heal":350,"layer":6,"skill":102,"spawn":118,"status":195,"swing":724,"tplfx":79},
+      "events": {"atk":720,"bounty":4,"deploy":25,"die":113,"dmg":1190,"engage":11,"face":60,"fx":103,"heal":350,"layer":6,"skill":102,"spawn":118,"status":195,"swing":724,"tplfx":79,"voidHit":35},
       "fx": {"blink":1,"bombard":11,"bombardShell":11,"burst":10,"dodge":35,"dp":9,"garrison":6,"kitHit":1,"phase":1,"revive":2,"shield":1,"summon":6,"undying":1,"volley":2,"wolfCount":1,"wolfShadow":1,"wolfShadowLost":2,"wolfSwitch":2},
       "snaps": "060461c2 8eca4cd8 4502f2de 40fa5c3c d17e8bef ad32d250 b3e0e98f 6e1a7d8c 68daee61 3ecb1af1 5f01d03e 28177254 1b362b13"
     },
@@ -2465,7 +2465,7 @@
         "enemy_9010_acpupp": [15,7,1,107702,452100]
       },
       "hooks": [1,170,5100,1401,1401,3723,3530,8728,132,146,96,93,0,18684,17,76,145,14,1,142,0,1,13],
-      "events": {"atk":2110,"bounty":4,"castHit":32,"deploy":22,"die":132,"dmg":3491,"engage":10,"face":78,"fx":415,"heal":421,"leak":14,"skill":191,"spawn":162,"status":159,"swing":1489,"tplfx":32},
+      "events": {"atk":2110,"bounty":4,"castHit":32,"deploy":22,"die":132,"dmg":3491,"engage":10,"face":78,"fx":415,"heal":421,"leak":14,"skill":191,"spawn":162,"status":159,"swing":1489,"tplfx":32,"voidHit":257},
       "fx": {"aoe":1,"burst":1,"camouflage":2,"charges":11,"dodge":18,"dp":2,"ember":9,"enemySkill":11,"enemySkillReady":6,"explode":3,"kitHit":66,"parry":33,"revive":3,"shell":4,"shield":35,"shieldBreak":36,"sp":29,"substitute":1,"summon":92,"swap":1,"talent":4,"taraxaFly":6,"telegraph":9,"zone":32},
       "snaps": "206f12ab 429aca1a 2a92a618 c0ebdc43 82eaad4f 69e1345d 3274075c 145f55a4 6f68e186 085f08c3 67af32c4 1bd706b2 a890cdd7 8db7f0aa 84c8a4e0 55a5acf1 e8bac004"
     },
@@ -2531,7 +2531,7 @@
         "enemy_9011_acrefr": [9,5,4,25603,713230]
       },
       "hooks": [1,78,5031,606,606,1780,1873,123,48,71,184,185,0,6596,30,32,51,18,1,48,4,7,7],
-      "events": {"atk":746,"bounty":3,"deploy":27,"die":53,"dmg":1872,"engage":11,"face":40,"fx":215,"heal":93,"layer":4,"leak":18,"skill":374,"spawn":63,"status":196,"swing":633,"tplfx":125},
+      "events": {"atk":746,"bounty":3,"deploy":27,"die":53,"dmg":1872,"engage":11,"face":40,"fx":215,"heal":93,"layer":4,"leak":18,"skill":374,"spawn":63,"status":196,"swing":633,"tplfx":125,"voidHit":8},
       "fx": {"blink":5,"burst":7,"dodge":7,"dp":9,"enemySkill":6,"explode":1,"garrison":4,"kitHit":1,"parry":1,"phase":1,"shield":2,"shieldBreak":1,"sp":113,"summon":1,"volley":52,"zone":4},
       "snaps": "05c0b706 8b15c194 6ff89b31 e005f64d c706b2cd 14b313b9 664f84e1 c2782d00 6719e1db 3fa3f9ff 5784f2c3 7f5075f5 7e223f28 84fe26a0 33040610 6564f298 5113fcfd"
     },
@@ -2591,7 +2591,7 @@
         "enemy_9034_acblk": [1,0,1,5114,0]
       },
       "hooks": [1,89,5100,731,730,1300,1310,1492,50,73,50,51,0,12841,19,68,57,16,1,52,9,0,0],
-      "events": {"atk":735,"bounty":2,"deploy":30,"die":57,"dmg":1296,"engage":12,"face":21,"fx":138,"heal":606,"layer":9,"leak":16,"skill":104,"spawn":75,"status":257,"swing":766,"tplfx":14},
+      "events": {"atk":735,"bounty":2,"deploy":30,"die":57,"dmg":1296,"engage":12,"face":21,"fx":138,"heal":606,"layer":9,"leak":16,"skill":104,"spawn":75,"status":257,"swing":766,"tplfx":14,"voidHit":10},
       "fx": {"aoe":1,"dollEnd":1,"dp":2,"ebnhlzVolley":5,"enemyShot":7,"enemySkill":8,"explode":6,"garrison":1,"kitHit":16,"mysticHeld":5,"mysticStore":35,"palsy":2,"parry":10,"revive":1,"stacks":2,"stone":1,"substitute":1,"summon":5,"telegraph":3,"veenVolley":2,"zone":24},
       "snaps": "34969cf6 5d4e9b4b 82599388 047eca14 cbb8e931 c418dc51 a064e9ac c9fddb06 19aa94e7 e49e4737 43acf496 31d9b8b0 402bfc13 ab2a3b0e af04f242 b1d37de4 d90f745d"
     },
@@ -2648,7 +2648,7 @@
         "enemy_2008_flking": [1,0,0,25696,12859]
       },
       "hooks": [1,63,5100,879,879,2555,3061,19151,21,46,68,67,0,24840,505,50,35,20,1,21,1,16,0],
-      "events": {"atk":968,"bounty":3,"deploy":26,"die":26,"dmg":2677,"engage":12,"face":27,"fx":145,"heal":155,"layer":1,"leak":20,"skill":137,"spawn":52,"status":477,"swing":890,"tplfx":7},
+      "events": {"atk":968,"bounty":3,"deploy":26,"die":26,"dmg":2677,"engage":12,"face":27,"fx":145,"heal":155,"layer":1,"leak":20,"skill":137,"spawn":52,"status":477,"swing":890,"tplfx":7,"voidHit":118},
       "fx": {"burst":16,"crit":1,"displace":13,"emergency":5,"enemySkill":4,"explode":16,"frostNova":3,"garrison":1,"healField":12,"hpShare":1,"kitHit":4,"liberate":1,"parry":4,"phase":1,"revive":1,"shield":1,"stacks":51,"substitute":2,"summon":2,"swap":2,"thorns":4},
       "snaps": "0b41fa7c 1b0200fb ebaf50c0 e5e2945a e9c128d9 e92ff510 b5604faf 274449f4 0ac99205 3ed43968 3144c24c dfc2d675 8856bcd0 e153959f 0679dcdf 32011ddb 29891e18"
     },
@@ -2704,7 +2704,7 @@
         "trap_196_cnnon": [1,0,0,0,32941]
       },
       "hooks": [1,103,5700,1015,1015,1783,1961,9354,27,89,89,88,0,27104,327,29,78,62,1,28,2,0,8],
-      "events": {"atk":1273,"castHit":8,"deploy":25,"die":27,"dmg":1770,"engage":10,"face":33,"fx":133,"heal":367,"hide":14,"layer":2,"leak":62,"skill":177,"spawn":92,"status":889,"swing":1039,"tplfx":2},
+      "events": {"atk":1273,"castHit":8,"deploy":25,"die":27,"dmg":1770,"engage":10,"face":33,"fx":133,"heal":367,"hide":14,"layer":2,"leak":62,"skill":177,"spawn":92,"status":889,"swing":1039,"tplfx":2,"voidHit":13},
       "fx": {"aoe":10,"bloodBattle":2,"buff":1,"cannon":24,"crit":24,"dodge":8,"ebnhlzVolley":1,"explode":21,"garrison":2,"kitHit":33,"mysticHeld":1,"mysticStore":5,"phase":1},
       "snaps": "b2165eba 8e80a440 944ca901 7c501b01 36c2ec26 a136e9cf 150c6ee9 6af20fcb 1eef171b 990f214c 11d4046d 9d6daaf3 0f2c3d8e f2ff7cd1 ed076cd2 43fb7382 a20d17e0 c73d8b10 fa7310dc"
     },
@@ -2757,7 +2757,7 @@
         "enemy_9026_acltm": [1,0,1,20085,22257]
       },
       "hooks": [1,75,5700,501,501,1120,1095,716,32,71,49,50,0,12467,318,11,48,36,1,39,0,1,4],
-      "events": {"atk":512,"bounty":2,"deploy":27,"die":35,"dmg":1095,"engage":11,"face":18,"fx":197,"heal":79,"leak":36,"skill":100,"spawn":61,"status":273,"swing":516,"tplfx":22},
+      "events": {"atk":512,"bounty":2,"deploy":27,"die":35,"dmg":1095,"engage":11,"face":18,"fx":197,"heal":79,"leak":36,"skill":100,"spawn":61,"status":273,"swing":516,"tplfx":22,"voidHit":40},
       "fx": {"burst":1,"displace":6,"dodge":4,"dollEnd":2,"ember":1,"enemyShot":2,"enemySkill":2,"frostNova":3,"healField":7,"hpShare":1,"kitHit":10,"mysticStore":17,"parry":33,"phase":5,"stacks":92,"substitute":3,"swap":1,"undying":3,"veenVolley":4},
       "snaps": "92c78fbd 09205275 62e09b4f 238b9ba6 ba9578ce 3a3f2dfd 11d9a97e 804ed66a a0f8a35d ee788700 76f9ee92 3537f377 19f71a53 7be0ab3f bddf3a1e a4d379f5 597ef1a2 0c189742 d3f98e3e"
     },
@@ -2815,7 +2815,7 @@
         "enemy_9011_acrefr": [9,9,0,980,236361]
       },
       "hooks": [1,85,5343,613,613,910,1067,4233,69,71,88,86,0,17633,248,29,65,0,1,83,2,0,7],
-      "events": {"atk":706,"bounty":4,"deploy":20,"die":71,"dmg":903,"engage":6,"face":84,"fx":108,"heal":13,"layer":2,"skill":174,"spawn":82,"status":482,"swing":652,"tplfx":2},
+      "events": {"atk":706,"bounty":4,"deploy":20,"die":71,"dmg":903,"engage":6,"face":84,"fx":108,"heal":13,"layer":2,"skill":174,"spawn":82,"status":482,"swing":652,"tplfx":2,"voidHit":7},
       "fx": {"aoe":14,"buff":3,"crit":41,"dodge":7,"explode":6,"garrison":2,"kitHit":17,"phase":6,"shield":1,"telegraph":6,"turnDir":5},
       "snaps": "910cba07 2f8dda1b 47d4fcc4 d336d1ad 12f8134c 7831f141 20f88504 a1314494 0510b272 19a3e0b7 f212b45d bc4559a1 7aa0cb63 5e69ef2d 852aeb85 77630efa 86240751 cb8ad115"
     },
@@ -2941,7 +2941,7 @@
         "enemy_9010_acpupp": [1,0,1,244,8400]
       },
       "hooks": [1,127,5700,867,867,1612,3283,961,39,120,91,92,0,14633,3040,52,101,74,1,43,1,24,10],
-      "events": {"atk":1081,"castHit":4,"deploy":26,"die":46,"dmg":2358,"engage":12,"face":27,"fx":165,"heal":201,"layer":1,"leak":74,"skill":185,"spawn":116,"status":750,"swing":889,"tplfx":4},
+      "events": {"atk":1081,"castHit":4,"deploy":26,"die":46,"dmg":2358,"engage":12,"face":27,"fx":165,"heal":201,"layer":1,"leak":74,"skill":185,"spawn":116,"status":750,"swing":889,"tplfx":4,"voidHit":23},
       "fx": {"aoe":7,"burst":24,"counter":2,"crit":6,"disappear":2,"dodge":10,"dp":2,"enemySkill":9,"explode":38,"garrison":1,"healAoe":4,"kitHit":3,"parry":2,"phase":3,"revive":1,"shield":19,"shieldBreak":11,"stacks":4,"summon":2,"telegraph":2,"vvanaCharge":13},
       "snaps": "377ef3be 4ed95e21 72180233 5ecfc110 ef330e88 54701814 a02ffc88 7916493f 59fa7e6f 6b5a0c98 b6e87641 9b6f7be5 e548a082 dc6a1a05 e3ee7c1f 51f9a45f 5ec645bf 9da61e29 28419ec6"
     },
@@ -3010,7 +3010,7 @@
         "enemy_9036_acweb": [1,1,0,0,156728]
       },
       "hooks": [1,107,6900,1555,1555,3138,3113,17000,60,99,192,192,0,28281,1288,58,84,39,1,87,4,0,46],
-      "events": {"atk":1663,"bounty":2,"castHit":98,"deploy":20,"die":60,"dmg":3077,"engage":11,"face":53,"fx":944,"heal":1206,"layer":4,"leak":39,"skill":383,"spawn":99,"status":1621,"swing":1650,"tplfx":217},
+      "events": {"atk":1663,"bounty":2,"castHit":98,"deploy":20,"die":60,"dmg":3077,"engage":11,"face":53,"fx":944,"heal":1206,"layer":4,"leak":39,"skill":383,"spawn":99,"status":1621,"swing":1650,"tplfx":217,"voidHit":61},
       "fx": {"anchor":34,"aoe":5,"blessing":1,"displace":258,"dodge":46,"dp":6,"enemySkill":17,"explode":2,"expose":1,"frostNova":54,"garrison":198,"garrisonGrant":1,"healField":3,"kitHit":140,"palsy":14,"parry":19,"revive":1,"riposte":6,"snow":80,"sp":5,"stacks":19,"stone":1,"summon":24,"tockaFx":6,"vvanaCharge":3},
       "snaps": "25d1db30 a576add1 7c703d41 1261cb83 dd656288 28cf957e d9ef968e 45cf053b 878c476a 8d6a8a78 156cc342 ec618e36 0fa99267 ba5038ca 6952fea1 d821ee52 bce8abf6 ebd14608 5e7e848c 3de0d2a5 4bdff43f da7967e9 462e37eb"
     },
@@ -3083,7 +3083,7 @@
         "enemy_9006_actoxi": [42,42,0,40515,705439]
       },
       "hooks": [1,138,5738,1166,1166,3395,5642,14276,119,122,167,163,0,25411,156,89,119,0,1,119,9,0,7],
-      "events": {"atk":1423,"bounty":4,"castHit":62,"deploy":16,"die":122,"dmg":2859,"engage":8,"face":98,"fx":983,"heal":560,"layer":9,"skill":330,"spawn":136,"status":557,"swing":1285,"tplfx":105},
+      "events": {"atk":1423,"bounty":4,"castHit":62,"deploy":16,"die":122,"dmg":2859,"engage":8,"face":98,"fx":983,"heal":560,"layer":9,"skill":330,"spawn":136,"status":557,"swing":1285,"tplfx":105,"voidHit":526},
       "fx": {"aoe":16,"crit":32,"dodge":7,"dp":24,"enemyShot":42,"garrison":9,"healAoe":37,"kitHit":90,"parry":533,"shield":1,"sp":55,"stacks":5,"summon":5,"tockaFx":50,"zone":77},
       "snaps": "55d1f8f1 de10d1e5 51304fd9 b0847e74 ff2ef236 18d71161 f4ac0c83 af433d4a ef133949 64eed540 e3512062 00800898 38c55b5f 68e01f1a add2627e 4129fae2 c0abca4c 6ce458a1 b07bf5f3 6300e871"
     },
@@ -3153,7 +3153,7 @@
         "enemy_2135_shkrbt": [1,0,1,6343,1756]
       },
       "hooks": [1,138,6572,1415,1415,3918,5478,8091,107,127,266,264,0,30345,346,107,114,16,1,126,32,133,0],
-      "events": {"atk":1415,"bounty":4,"castHit":25,"deploy":24,"die":111,"dmg":5474,"engage":10,"face":84,"fx":1824,"heal":47,"layer":32,"leak":16,"skill":530,"spawn":130,"status":1283,"swing":1665,"tplfx":247},
+      "events": {"atk":1415,"bounty":4,"castHit":25,"deploy":24,"die":111,"dmg":5474,"engage":10,"face":84,"fx":1824,"heal":47,"layer":32,"leak":16,"skill":530,"spawn":130,"status":1283,"swing":1665,"tplfx":247,"voidHit":2},
       "fx": {"aoe":25,"burst":133,"devour":2,"enemySkill":8,"explode":8,"garrison":30,"heal":211,"kitHit":374,"logosExecute":28,"logosLexicon":96,"mantraGate":2,"meltdown":33,"mote":8,"motes":18,"palsy":164,"phase":1,"revive":18,"roadTiles":1,"shield":217,"sp":162,"stacks":203,"stone":18,"summon":1,"sunBurst":1,"talent":4,"teleport":1,"zone":57},
       "snaps": "de065b2b 9021378c 060f8e5d 242baa77 fd599a1f 2b102457 f4419e63 206fce17 58d03eac e2246dff c1df58a5 1cacdae6 85acaf0a 07ea2f66 4988d834 e0e4d86a a2be4f5c 52c84c32 4cff99f8 301e75d9 145a506d b0fe8d9c"
     },
@@ -3220,7 +3220,7 @@
         "enemy_9027_acfnca": [1,0,0,0,0]
       },
       "hooks": [1,164,6900,1422,1422,11611,13614,12515,35,148,167,166,44,32396,75,78,123,105,1,46,0,122,0],
-      "events": {"atk":1487,"bounty":2,"castHit":14,"deploy":39,"die":43,"dmg":13606,"engage":20,"face":81,"fx":1559,"heal":265,"leak":105,"skill":333,"spawn":150,"status":730,"swing":1442,"tplfx":20},
+      "events": {"atk":1487,"bounty":2,"castHit":14,"deploy":39,"die":43,"dmg":13606,"engage":20,"face":81,"fx":1559,"heal":265,"leak":105,"skill":333,"spawn":150,"status":730,"swing":1442,"tplfx":20,"voidHit":8},
       "fx": {"aoe":14,"burst":122,"copy":1,"ember":2,"enemyShot":3,"explode":11,"expose":13,"heal":3,"kitHit":1,"liberate":25,"manifoldDown":1,"manifoldUp":2,"meltdown":117,"phase":18,"roadTiles":2,"shield":6,"sp":15,"split":7,"stacks":18,"talent":1,"thorn2Extra":1,"wanted":92,"zone":1084},
       "snaps": "6f66bf40 27be51b7 ef895537 50dbff26 393baac2 0997c6b4 5c391f09 f6398af3 842040ce 3d10013b cd93ef32 6e603235 5371adbc a49da000 822fe2e2 d8cd9a20 577aedbd 7234d63a 3f7ba984 1fe63e27 1082ef11 d4371ee8 d60f6d9a"
     },
@@ -3288,7 +3288,7 @@
         "enemy_9006_actoxi": [51,1,50,36228,998125]
       },
       "hooks": [1,156,6900,1052,1052,2177,2884,5642,22,146,88,85,3,14198,526,34,125,117,1,75,9,84,0],
-      "events": {"atk":1057,"bounty":1,"deploy":29,"die":29,"dmg":2877,"engage":11,"face":10,"fx":1069,"heal":172,"layer":9,"leak":117,"skill":173,"spawn":140,"status":1385,"swing":1132,"tplfx":7},
+      "events": {"atk":1057,"bounty":1,"deploy":29,"die":29,"dmg":2877,"engage":11,"face":10,"fx":1069,"heal":172,"layer":9,"leak":117,"skill":173,"spawn":140,"status":1385,"swing":1132,"tplfx":7,"voidHit":7},
       "fx": {"blink":2,"bondMilestone":1,"burst":84,"ember":4,"enemyShot":1,"garrison":7,"garrisonGrant":2,"heal":139,"kitHit":197,"liberate":1,"logosLexicon":54,"mantraGate":4,"mote":62,"motes":120,"palsy":59,"phase":1,"shield":149,"stacks":126,"sunBurst":8,"talent":3,"undying":7,"zone":38},
       "snaps": "2ec28d1a 0f4cc9dd efb2e5ca da0e28a0 70c0ef72 28582650 0d74068c afd1c0f9 eb2342da 26873960 e125a9d8 81b8e1f6 39bf0c3b c1d1530f 62493681 aa13dd35 456c0b26 ac02e8c4 4bafcba4 f6e3452c ab0cc779 4f7a3a6b 91df5325"
     },
@@ -3413,7 +3413,7 @@
         "enemy_9039_acrefm": [9,7,0,13547,206464]
       },
       "hooks": [1,73,5100,1008,1008,1887,1897,5064,54,59,94,94,0,15917,559,67,48,0,1,59,8,0,0],
-      "events": {"atk":1246,"bounty":4,"castHit":55,"deploy":25,"die":59,"dmg":1897,"engage":13,"face":117,"fx":326,"heal":50,"layer":8,"skill":189,"spawn":62,"status":998,"swing":1083,"tplfx":54},
+      "events": {"atk":1246,"bounty":4,"castHit":55,"deploy":25,"die":59,"dmg":1897,"engage":13,"face":117,"fx":326,"heal":50,"layer":8,"skill":189,"spawn":62,"status":998,"swing":1083,"tplfx":54,"voidHit":20},
       "fx": {"aoe":32,"beam":1,"blink":4,"bondMilestone":1,"buff":20,"charges":10,"dp":40,"enemyShot":12,"enemySkill":2,"garrison":8,"revive":3,"sandChains":5,"shield":2,"sp":37,"summon":1,"talent":5,"telegraph":2,"volley":132,"wolfCount":2,"wolfShadow":3,"wolfShadowLost":2,"wolfSwitch":2},
       "snaps": "cd78817d 1a9f51a8 d075cb42 a88917ba 363bdc05 072adfe9 dc6d3db3 ed2fef18 2f224795 796bdc75 1ed782c9 58fab929 14e87887 77f6225d e205fbe2 999b839b 66c577ef"
     },
@@ -3466,7 +3466,7 @@
         "enemy_9038_achest": [1,1,0,0,323]
       },
       "hooks": [1,103,5100,359,359,1107,1127,14342,33,95,24,23,0,20601,222,36,81,60,1,35,0,1,2],
-      "events": {"atk":454,"bounty":2,"castHit":3,"deploy":22,"die":35,"dmg":1123,"engage":12,"face":36,"fx":322,"heal":36,"leak":60,"skill":47,"spawn":94,"status":231,"swing":374,"tplfx":5},
+      "events": {"atk":454,"bounty":2,"castHit":3,"deploy":22,"die":35,"dmg":1123,"engage":12,"face":36,"fx":322,"heal":36,"leak":60,"skill":47,"spawn":94,"status":231,"swing":374,"tplfx":5,"voidHit":3},
       "fx": {"burst":1,"charges":7,"coldWind":1,"displace":6,"dodge":2,"dollEnd":1,"ebnhlzVolley":3,"enemyShot":4,"enemySkill":5,"explode":4,"explosion":11,"expose":196,"featherArrow":1,"frostNova":2,"heal":2,"iceSpike":1,"kitHit":24,"mysticHeld":5,"mysticStore":29,"palsy":2,"pull":1,"ripple":1,"stacks":3,"substitute":2,"swap":1,"teleport":2,"veenVolley":5},
       "snaps": "541add59 a00eef82 c1cb6656 e47cc854 3e54b473 77ae204c 29fccee7 c3f34ba8 a6f2060b fe5b947d 1abbb625 cfdc37bf bb4ba471 6410a27b c6543dc0 3954dcb3 601b4b41"
     },
@@ -3531,7 +3531,7 @@
         "enemy_9010_acpupp": [15,1,8,66333,299199]
       },
       "hooks": [1,157,5100,816,816,1444,1854,4689,91,140,26,24,0,21262,1855,56,123,43,1,104,2,0,11],
-      "events": {"atk":980,"bounty":3,"castHit":6,"deploy":31,"die":97,"dmg":1321,"engage":11,"face":38,"fx":504,"heal":342,"layer":2,"leak":43,"skill":50,"spawn":143,"status":804,"swing":870,"tplfx":5},
+      "events": {"atk":980,"bounty":3,"castHit":6,"deploy":31,"die":97,"dmg":1321,"engage":11,"face":38,"fx":504,"heal":342,"layer":2,"leak":43,"skill":50,"spawn":143,"status":804,"swing":870,"tplfx":5,"voidHit":133},
       "fx": {"blink":1,"buff":1,"crit":7,"dodge":11,"ember":5,"enemySkill":6,"explode":18,"garrison":2,"kitHit":156,"lightning":61,"parry":14,"revive":4,"shield":23,"shieldBreak":18,"stacks":66,"storm":2,"summon":75,"sword":2,"telegraph":18,"thorns":14},
       "snaps": "e9ac6a75 f90474e8 cf45b95e f73ea894 cc5b0d99 49968849 9313a039 93c80779 5dd982cb cd4420bf 15ce7402 2cf1e3b9 b46e4d53 f1811225 b367268e 698f6a25 d594eaf6"
     },
@@ -3583,7 +3583,7 @@
         "enemy_9006_actoxi": [16,16,0,16461,223949]
       },
       "hooks": [1,93,5302,654,654,2000,2015,10866,79,82,54,51,0,29621,1180,30,70,0,1,79,0,0,0],
-      "events": {"atk":779,"bounty":4,"castHit":11,"deploy":23,"die":82,"dmg":2012,"engage":11,"face":62,"fx":230,"heal":49,"skill":105,"spawn":83,"status":288,"swing":701},
+      "events": {"atk":779,"bounty":4,"castHit":11,"deploy":23,"die":82,"dmg":2012,"engage":11,"face":62,"fx":230,"heal":49,"skill":105,"spawn":83,"status":288,"swing":701,"voidHit":2},
       "fx": {"charges":20,"coldWind":2,"displace":25,"ebnhlzVolley":3,"enemyShot":16,"enemySkill":12,"enemySkillEnd":1,"explode":10,"explosion":24,"frostNova":4,"heal":8,"iceSpike":2,"kitHit":9,"mysticHeld":6,"mysticStore":30,"pull":1,"ripple":2,"summon":2,"teleport":2,"veenVolley":3,"zone":48},
       "snaps": "2696ee58 99b0ea77 3e170efc 718dc2fd a9d03851 e4b538f8 be28365f 19b1a8ac 134fded0 a397a29f 9ac42bf0 b3cf2220 808d0abf 2026cbf5 d0adebce 29865c5f 052702d4 2625b599"
     },
@@ -3647,7 +3647,7 @@
         "enemy_9028_acfncb": [1,1,0,562,10156]
       },
       "hooks": [1,103,5700,1192,1192,1927,2291,4437,70,85,51,48,0,20058,4943,89,66,10,1,70,2,0,26],
-      "events": {"atk":1453,"bounty":5,"castHit":14,"deploy":34,"die":75,"dmg":1747,"engage":11,"face":48,"fx":679,"heal":533,"layer":2,"leak":10,"skill":99,"spawn":86,"status":403,"swing":1231,"tplfx":15},
+      "events": {"atk":1453,"bounty":5,"castHit":14,"deploy":34,"die":75,"dmg":1747,"engage":11,"face":48,"fx":679,"heal":533,"layer":2,"leak":10,"skill":99,"spawn":86,"status":403,"swing":1231,"tplfx":15,"voidHit":180},
       "fx": {"buff":2,"crit":34,"dodge":26,"enemyShot":11,"enemySkill":14,"enemySkillReady":20,"explode":109,"featherArrow":3,"garrison":2,"kitHit":146,"parry":58,"phase":2,"shield":30,"stacks":24,"summon":31,"sword":10,"telegraph":100,"thorns":57},
       "snaps": "18c3a753 f4d652f8 a40105ae 761ea35f 668ab8c9 adf710d3 eb4ac3a7 c4f1aca1 15607911 93c6efc8 88f747ca 0a81a914 a70cc598 df483ecf 97450797 5b704f90 91a2a433 726e7778 1e2cb871"
     },
@@ -3702,7 +3702,7 @@
         "enemy_2003_rockman": [1,0,1,1401,27827]
       },
       "hooks": [1,144,5700,746,746,2985,2947,6024,54,134,23,22,0,19246,523,66,112,80,1,125,0,0,54],
-      "events": {"atk":904,"bounty":1,"castHit":14,"deploy":29,"die":54,"dmg":2947,"engage":11,"face":23,"fx":295,"heal":162,"hide":10,"leak":80,"skill":45,"spawn":127,"status":801,"swing":798,"tplfx":19},
+      "events": {"atk":904,"bounty":1,"castHit":14,"deploy":29,"die":54,"dmg":2947,"engage":11,"face":23,"fx":295,"heal":162,"hide":10,"leak":80,"skill":45,"spawn":127,"status":801,"swing":798,"tplfx":19,"voidHit":68},
       "fx": {"aoe":31,"blessing":1,"displace":6,"dodge":54,"enemySkill":4,"garrison":11,"healField":2,"kitHit":53,"liberate":1,"lightning":64,"phase":7,"shield":3,"shieldBreak":14,"slash":2,"snow":18,"storm":2,"summon":2,"telegraph":1,"thorns":11,"undying":6,"wake":1,"zone":1},
       "snaps": "767e7751 223646a5 e5e94bee 9dd65491 9bc0bee0 bd5bd32f 533dc3d7 5f600977 d88a94cb 80a054c8 55ad64e5 6687d3ba 900f9aca 784c3103 bc1494bc b5cc4d06 8cdd5051 bd7766c8 fb5a5802"
     },
@@ -3759,7 +3759,7 @@
         "enemy_9006_actoxi": [15,10,4,28559,951965]
       },
       "hooks": [1,92,5700,1061,1059,3462,5295,607,68,81,45,45,0,17066,9273,81,68,9,1,71,1,0,19],
-      "events": {"atk":1600,"bounty":4,"deploy":24,"die":72,"dmg":3429,"engage":12,"face":18,"fx":1430,"heal":451,"layer":1,"leak":9,"skill":94,"spawn":84,"status":1138,"swing":1114,"tplfx":177},
+      "events": {"atk":1600,"bounty":4,"deploy":24,"die":72,"dmg":3429,"engage":12,"face":18,"fx":1430,"heal":451,"layer":1,"leak":9,"skill":94,"spawn":84,"status":1138,"swing":1114,"tplfx":177,"voidHit":33},
       "fx": {"aoe":4,"beam":12,"camouflage":1,"disappear":2,"displace":1069,"dodge":19,"dp":4,"enemyShot":25,"enemySkill":7,"enemySkillEnd":4,"explode":1,"garrison":1,"kitHit":152,"link":43,"phase":1,"reborn":1,"shield":15,"shieldBreak":14,"stacks":3,"summon":6,"teleport":3,"zone":43},
       "snaps": "fa7e90e0 cc761137 fb12a207 c392d0b8 d31a2c30 859f8c84 19ea8de1 e9bcb1d3 7df83f1a 5e654be0 6039d55a 67611668 04bcfe43 53d527c1 b92697df 67f2f89e 2057dff0 76305fd0 ef498c9e"
     },
@@ -3821,7 +3821,7 @@
         "enemy_9039_acrefm": [24,24,0,7383,403108]
       },
       "hooks": [1,141,5544,735,704,1638,1593,284,104,108,77,73,0,31477,1117,92,102,0,1,109,8,0,39],
-      "events": {"atk":787,"bounty":4,"castHit":44,"deploy":37,"die":108,"dmg":1593,"engage":10,"face":113,"fx":211,"heal":59,"layer":8,"skill":150,"spawn":122,"status":1037,"swing":819,"tplfx":21},
+      "events": {"atk":787,"bounty":4,"castHit":44,"deploy":37,"die":108,"dmg":1593,"engage":10,"face":113,"fx":211,"heal":59,"layer":8,"skill":150,"spawn":122,"status":1037,"swing":819,"tplfx":21,"voidHit":48},
       "fx": {"aoe":13,"displace":16,"dodge":39,"enemyShot":16,"enemySkill":1,"explode":1,"garrison":8,"link":9,"phase":1,"shield":10,"shieldBreak":9,"sp":11,"stacks":5,"summon":4,"summonStun":6,"telegraph":1,"teleport":18,"tockaFx":39,"wake":4},
       "snaps": "42bfef2e f61f8929 a1c20f5c 8ad9eab3 2b1b64f9 b12ea25a 895c6080 604b659f 6b6fe8b3 8963c376 4130da4f d22050fd 980974b3 7e827e87 04b7b0c9 4223feef fc9d1645 8cf5266c de8d17d9"
     },
@@ -3898,7 +3898,7 @@
         "enemy_9039_acrefm": [1,0,1,2235,36406]
       },
       "hooks": [1,156,6900,1568,1568,2952,5857,12228,70,140,57,54,5,22734,298,106,115,55,1,81,6,18,19],
-      "events": {"atk":2466,"bounty":3,"castHit":27,"deploy":39,"die":85,"dmg":3539,"engage":11,"face":46,"fx":461,"heal":360,"layer":6,"leak":55,"skill":113,"spawn":137,"status":867,"swing":1617,"tplfx":16},
+      "events": {"atk":2466,"bounty":3,"castHit":27,"deploy":39,"die":85,"dmg":3539,"engage":11,"face":46,"fx":461,"heal":360,"layer":6,"leak":55,"skill":113,"spawn":137,"status":867,"swing":1617,"tplfx":16,"voidHit":19},
       "fx": {"aoe":5,"blast":15,"burnTiles":21,"burst":18,"charge":3,"disappear":3,"displace":81,"dodge":19,"dp":13,"enemySkill":4,"enemySkillEnd":1,"explode":3,"garrison":6,"kitHit":145,"lock":5,"meltdown":13,"palsy":2,"phase":10,"revive":10,"riposte":19,"roadTiles":4,"shield":3,"sp":9,"stacks":8,"stone":11,"summon":3,"sunBurst":1,"talent":4,"tockaFx":21,"zone":1},
       "snaps": "2c69f0a0 f00c8496 42f2aff5 7bea4b97 5e3b765f 167736ee 23f4ca5c 33202ce8 2813615c 741b4e75 0a3b5949 3153e8e5 6a4e0c7e d34384e4 ac58f368 a286ee1a 1288da8f be3270b6 95185ab3 8dce04ad b211711b 69296a0d 01a39de6"
     },
@@ -3954,7 +3954,7 @@
         "trap_196_cnnon": [1,1,0,0,59999]
       },
       "hooks": [1,157,6161,975,975,2986,3767,3156,58,155,25,25,20,17018,163,76,126,91,1,135,0,32,0],
-      "events": {"atk":1041,"bounty":2,"castHit":12,"deploy":31,"die":64,"dmg":3606,"engage":13,"face":28,"fx":1145,"heal":589,"hide":6,"leak":91,"skill":50,"spawn":141,"status":555,"swing":1090,"tplfx":4},
+      "events": {"atk":1041,"bounty":2,"castHit":12,"deploy":31,"die":64,"dmg":3606,"engage":13,"face":28,"fx":1145,"heal":589,"hide":6,"leak":91,"skill":50,"spawn":141,"status":555,"swing":1090,"tplfx":4,"voidHit":58},
       "fx": {"aoe":10,"blast":11,"burst":32,"cannon":10,"crit":7,"ember":2,"explode":15,"heal":44,"kitHit":511,"lemuenAim":14,"levitate":80,"lock":7,"logosLexicon":16,"lure":9,"mantraGate":2,"mote":19,"motes":27,"palsy":30,"pulse":41,"reweave":1,"shield":60,"shieldBreak":8,"slash":1,"sp":1,"stacks":54,"summon":5,"talent":1,"telegraph":12,"wanted":9,"zone":106},
       "snaps": "bd3c1fc7 a2059df3 5958bf9a 81e02cc7 1e3925c9 feeecfc4 a808c3c6 e59cf6f9 dd818677 09f15cea adc5812d bd672b7f 66595f4f 9d726ad6 801249a7 041fb652 67f95913 b5cecd6e d2de4bf2 6f7ae3f5 a32e79d2"
     },
@@ -4015,7 +4015,7 @@
         "enemy_9007_acelem": [1,0,1,1559,38765]
       },
       "hooks": [1,124,6900,479,479,1305,1655,3919,51,119,20,20,3,16135,139,6,77,60,1,54,2,56,0],
-      "events": {"atk":544,"bounty":1,"castHit":3,"deploy":47,"die":59,"dmg":1628,"engage":15,"face":12,"fx":457,"heal":1,"layer":2,"leak":60,"skill":40,"spawn":97,"status":531,"swing":551,"tplfx":3},
+      "events": {"atk":544,"bounty":1,"castHit":3,"deploy":47,"die":59,"dmg":1628,"engage":15,"face":12,"fx":457,"heal":1,"layer":2,"leak":60,"skill":40,"spawn":97,"status":531,"swing":551,"tplfx":3,"voidHit":22},
       "fx": {"aoe":5,"beam":2,"blast":9,"burnTiles":11,"burst":56,"copy":1,"downed":2,"dp":2,"enemySkill":3,"garrison":2,"garrisonGrant":1,"kitHit":158,"lock":3,"logosLexicon":18,"lure":13,"manifoldDown":5,"manifoldUp":5,"mantraGate":1,"palsy":41,"parry":12,"phase":4,"revive":1,"roadTiles":1,"seaArea":2,"sp":1,"split":3,"stacks":76,"summon":4,"sunBurst":3,"telegraph":3,"teleport":2,"zone":7},
       "snaps": "a28306df cabf12d1 8a9fcce0 d0a0879f 95e062f2 5ab5daa6 3358e9aa 15054b5a 5dd19e9f ed7d6937 2e517b87 5955e76e 98e04c14 c7272cdb c21dae6e 26a5dc94 96dd4978 bcc8ab76 2d6e5f0e 87f168e1 629ba63e 68e5b3e6 2f8ee142"
     },
@@ -4073,7 +4073,7 @@
         "enemy_9030_acpara": [1,1,0,385,29113]
       },
       "hooks": [1,165,6015,808,808,1792,2086,13143,148,152,34,32,35,26916,73,108,142,0,1,185,0,23,0],
-      "events": {"atk":845,"bounty":5,"castHit":12,"deploy":23,"die":152,"dmg":2009,"engage":16,"face":68,"fx":467,"heal":56,"skill":66,"spawn":159,"status":350,"swing":895},
+      "events": {"atk":845,"bounty":5,"castHit":12,"deploy":23,"die":152,"dmg":2009,"engage":16,"face":68,"fx":467,"heal":56,"skill":66,"spawn":159,"status":350,"swing":895,"voidHit":77},
       "fx": {"aoe":40,"blast":9,"burst":23,"copy":1,"crit":22,"dp":3,"ember":1,"enemyShot":9,"enemySkill":5,"explode":11,"heal":1,"kitHit":1,"lemuenAim":44,"lock":22,"manifoldUp":1,"mote":26,"motes":53,"reweave":3,"shield":18,"shieldBreak":8,"stacks":77,"summon":8,"talent":1,"telegraph":4,"teleport":3,"wanted":50,"zone":23},
       "snaps": "17454cb8 4510ec5d 68b6b66d 3e6e0f97 7fd0d2b5 fad6f856 47c010ac 9a579214 4716d786 4bcb7f35 9aec8376 2819325c 755c8184 73b238ce 2672e0c6 0f00e304 d5da2710 30bcd834 46ff7334 32654b53"
     },
@@ -4148,7 +4148,7 @@
         "enemy_9006_actoxi": [15,10,5,7173,370635]
       },
       "hooks": [1,100,5095,593,593,1726,1742,990,56,86,46,44,0,10728,821,14,70,23,1,73,4,0,2],
-      "events": {"atk":791,"bounty":2,"castHit":19,"deploy":27,"die":63,"dmg":1740,"engage":9,"face":21,"fx":201,"heal":325,"layer":4,"leak":23,"skill":90,"spawn":91,"status":822,"swing":375,"tplfx":10},
+      "events": {"atk":791,"bounty":2,"castHit":19,"deploy":27,"die":63,"dmg":1740,"engage":9,"face":21,"fx":201,"heal":325,"layer":4,"leak":23,"skill":90,"spawn":91,"status":822,"swing":375,"tplfx":10,"voidHit":6},
       "fx": {"aoe":4,"charges":40,"dilemma":3,"displace":3,"dodge":2,"dollEnd":1,"ebnhlzVolley":2,"enemyShot":6,"frostNova":19,"garrison":2,"kitHit":46,"mysticHeld":5,"mysticStore":14,"parry":2,"phase":4,"pull":3,"shield":2,"shieldBreak":2,"substitute":1,"summon":11,"weightless":4,"zone":25},
       "snaps": "d308daa6 73291b4c 31ea2127 ea372717 2ff52cdc 3dda8125 033eb6e5 0d311377 6572469d 4d9994e1 844a0bd0 b7bea00d a8ee1659 50ba502c 00161c27 d3b3b89d 2d51d973"
     },

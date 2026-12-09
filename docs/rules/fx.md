@@ -225,6 +225,15 @@
     공격자가 시전자·그 소환물(维什戴尔 그림자 `token_10035_wisdel_wward` 등: 소환 관계는 스냅숏에 없어 오퍼레이터만 거름)·무출처(null)면 받는다. 골든 전
     수에서 가로챈 피해의 대부분이 다른 오퍼레이터·적의 것이었다(이벤트 골든의 `- spawn … → ally` 줄, 塑心 S1·夕 S1 등의 `→ enemy` 일부가 빠짐). 공격자를
     시전자와 똑같이 맞추면 소환물·무출처 피해까지 빠졌다(10-21 첫 시도).
+    (2026-12-09) **취소된 피해의 타격**: 회피·무적(무적·수면)·`hit` 처리기의 취소·限伤으로 취소되거나 보호막·처리기가 다 받아 HP에 안 닿은 피해도
+    대상에 타격 이펙트가 난다 — 공식 클라 `AbilityStandard.OnCastOnTarget`은 피해 동작 뒤 결과를 보지 않고 행동 요소의 `OnCastOnTarget`(`_hitEffects`)을
+    부르고, 투사체 `Projectile.OnHitTarget`도 결과를 안 보고 `EffectBehaviour.OnHitTarget`(살아 있는 대상)을 부른다. 시뮬레이션은 그런 피해마다 'dmg' 대신
+    `['voidHit', 대상, 0, 종류, 0, 공격자, dot, strike]`(`damage.js voidHitEvent` — 'dmg'와 같은 칸)를 내고, `fxgame.js`는 그것을 'dmg'와 같은 갈래로 받는다:
+    평타 타격(`lastAtk`), 인자 없는 `castHit`의 기다리는 순간(`pendingHit`: 치우바이·울피아누스·위·아이린·체르니), 적 능력 타격 모두. 피해가 0인 일격·`silent`는 내지 않음.
+    9번째 칸(키트 순간)은 싣지 않음 — 그 순간들이 버프 그래프의 것이라 취소된 피해에도 나는지는 안 읽음.
+    같은 순간 같은 대상의 타격을 한 번으로 줄이는 `HIT_GAP_S`(0.12초, 이 포크의 솎음)는 재능 자체 공격(`sig`, 圣约送葬人 'T.1')을 따로 센다 — 회피된 S2 공격의
+    타격이 이제 나오면서 뒤따르는 T.1 사격의 `excu2_beidong_hit`가 솎여 사라졌다(이펙트 골든 roster-014); 공식은 두 능력의 타격을 다 튼다.
+    재발 방지: `test/sim/void-hit-event.test.js`, `test/render/pick-moment-fx.test.js` 「voidHit」.
   - **4방향 회전**: `_useFourDirectionalFace: 1`인 이펙트(풀 12명: 野鬃 S2 start 등, `modes.json turn`)는 좌우 반전 대신 프리팹의 `rotation_z`를
     유닛 방향으로 돌린다(RIGHT 0° / UP 90° / LEFT 180° / DOWN 270°, 첸 S3 검기와 같은 `aimMover`). 좌우는 지금 그려진 방향(visFacing).
     `_directionType`의 방향별 사본(위·아래 배치)은 아직 기본 사본만 [남음].
@@ -5070,7 +5079,7 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - 반복 입자가 있는 프리팹을 한 번짜리로 틀면 영원히 남는다 → 주인이 있으면 버프로 붙여 죽을 때 멈추고, 없으면 프리팹 길이로 끊는다(`until`).
 - 이펙트 루트가 움직이거나 돌아도 월드 공간 꼬리·입자는 따라오지 않아야 한다(`fxplayer.js` `followWorld`는 root 변환 전체를 되돌림, 이동만 되돌리면 투사체 꼬리가 비행 방향을 따라 돈다; 위 「공식 전투 이펙트」의 `worldSpace` 줄). 재발 방지: `test/render/fx-world-follow.test.js`.
 - 캐릭터 앞·뒤는 공식에서 렌더러 `sortingOrder`로 갈린다(Spine은 깊이를 안 쓴다) → 품질 높음 + 3D 보드에서 유닛에 붙는 이펙트는 `FxInstance` `split`으로 렌더러마다 위·아래 캔버스에 나눠 그린다. 중간 이하·2D 보드는 시전자 것 아래, 나머지 위.
-- 공격 이벤트 없이 피해를 주는 스킬(텍사스 S2의 검 두 발 등)의 대상 이펙트는 그 틱의 `'dmg'`로 고른다(`fxgame.js` `expect`·`pendingHit`). `'dmg'`에는 공격자가 없으므로 거리와 다른 공격자로 거른다.
+- 공격 이벤트 없이 피해를 주는 스킬(텍사스 S2의 검 두 발 등)의 대상 이펙트는 그 틱의 `'dmg'`로 고른다(`fxgame.js` `expect`·`pendingHit`). `'dmg'`에는 공격자가 없으므로 거리와 다른 공격자로 거른다. 회피·무적·보호막으로 HP에 안 닿은 피해는 `'dmg'`가 없고 `'voidHit'`이 같은 칸으로 온다 — 'dmg'를 받는 새 갈래는 그것도 받는다(위 「취소된 피해의 타격」).
 - 이펙트가 없는 주기적 체력 유실은 `Battle.loseHp`에 `silent`를 준다. 안 주면 틱마다 `'dmg'`가 나가 트루 대미지의 흰 발광·입자를 초당 열 번 그린다 → 위 「효과 없는 주기적 유실」. 재발 방지: `eslint.config.js`의 `loseHp` 규칙(모든 호출이 `silent`를 적음), `test/render/op-sweep-fx.test.js`(전 선발 × 스킬, 초당 3번 넘는 유실), `test/content/hp-loss-silent.test.js`.
 - 이펙트를 추출한 뒤 `node tools/build-browser-resources.mjs`를 돌린다. 리소스 워커는 목록의 해시가 캐시와 같으면 캐시의 파일을 주므로, 그 페이지를 열어 본 브라우저는 서버를 다시 띄우고 강력 새로고침을 해도 옛 파일을 본다(처음 여는 브라우저는 멀쩡하다). 재발 방지: `test/render/browser-resources-current.test.js`.
 - Unity 문서나 기본 플레이어의 식을 공식 동작이라고 적기 전에 공식 화면으로 확인한다 → 「메시 입자 pivot」.

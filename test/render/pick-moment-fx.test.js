@@ -127,3 +127,32 @@ test('锏 S3: the finisher\'s hit effect goes on the targets its castHit names, 
   layer.onEvent(['dmg', 9, 100, 'phys', 0, 1, 0, null], views);
   assert.ok(!has(take(), 'blkkgt_skill_03_hit_2'), 'its damage plays it no second time');
 }));
+
+test('a hit whose damage was dodged (\'voidHit\') plays the hit effects a \'dmg\' would: the attack\'s, a castHit moment\'s — once (docs/rules/fx.md 「공식 전투 이펙트」 voidHit)', { skip: NO_DATA }, () => withLayer(async ({ layer, take }) => {
+  const tx = new Map([on(1, 'ally', 'char_1028_texas2'), on(9, 'enemy', 'enemy_x', 1)]);
+  layer.onEvent(['atk', 1, 9, 'none'], tx);
+  take();
+  layer.onEvent(['voidHit', 9, 0, 'phys', 0, 1, 0, null], tx);
+  assert.ok(has(take(), 'texas2_attack_01_hit'), 'the attack\'s hit on its dodging target');
+  const u = on(1, 'ally', 'char_4082_qiubai');
+  u[1].info.skillIndex = 1;
+  const qb = new Map([u, on(9, 'enemy', 'enemy_x', 1)]);
+  layer.onEvent(['skill', 1, 1], qb);
+  layer.onEvent(['castHit', 1], qb);
+  take();
+  layer.onEvent(['voidHit', 9, 0, 'phys', 0, 1, 0, null], qb);
+  assert.ok(has(take(), 'qiubai_skill_02_hit_01'), '치우바이 S2: the cast\'s hit on its dodging target');
+  layer.onEvent(['dmg', 9, 100, 'phys', 0, 1, 0, null], qb);
+  assert.ok(!has(take(), 'qiubai_skill_02_hit_01'), 'a damage of the same moment plays it no second time');
+}));
+
+test('圣约送葬人: his talent\'s own shot (\'T.1\') hits beside the attack it follows on the same target in the same moment (docs/rules/fx.md 「공식 전투 이펙트」 voidHit)', { skip: NO_DATA }, () => withLayer(async ({ layer, take }) => {
+  const u = on(1, 'ally', 'char_1032_excu2');
+  u[1].info.skillIndex = 0;
+  const views = new Map([u, on(9, 'enemy', 'enemy_x', 1)]);
+  layer.onEvent(['atk', 1, 9, 'none'], views);
+  layer.onEvent(['voidHit', 9, 0, 'phys', 0, 1, 0, 0], views);
+  layer.onEvent(['atk', 1, 9, 'none', 'T.1'], views);
+  layer.onEvent(['dmg', 9, 3, 'phys', 0, 1, 0, 0], views);
+  assert.ok(has(take(), 'excu2_beidong_hit'), 'the T.1 shot\'s own hit, not thinned by the dodged attack\'s');
+}));

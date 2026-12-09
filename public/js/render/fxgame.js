@@ -28,6 +28,7 @@
 //                  (its 8th field, or a numbered strike of the 'dmg') the cast's ON_SPELL_ON ones again (spellFx)
 //   'dmg'        → <op>_attack_hit_01 / <op>_skill_0N_hit_01 on the target of that attacker's last attack (≤ HIT_GAP_S; local
 //                  patch: once per attack — the first damage after it)
+//   'voidHit'    → (2026-12-09) the same as a 'dmg', for a hit whose damage was dodged, cancelled or all shielded
 //   'deploy'     → (2026-10-11) the operator's / token's deploy effect (flushDeploys); 'die' 'killed' → its dead effect
 //                  and (2026-10-16) its always-on effects (modes.json `common`), until its 'die'
 //   fx 'palsy'   → (2026-10-11) the enemy's cast cut by 麻痹 ends its effects (cutCast); (2026-10-31) its 麻痹震颤
@@ -6419,7 +6420,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {boolean} [landed]
    */
   function attackHit(a, tgt, tid, map, strike = null, landed = false) {
-    const key = `${a.src.id ?? a.src.info?.id}:${tid}`;
+    // (2026-12-09) a talent's own attack (`sig`) is an ability of its own: its hit is not thinned by the attack's of the same
+    // moment (圣约送葬人's 'T.1' shot after his S2 attack on a target that dodged it — both hit in the client)
+    const key = `${a.src.id ?? a.src.info?.id}:${tid}${a.sig ? `:${a.sig}` : ''}`;
     const sg = strikeGroups(a.src, a.mode, a.shot);
     const again = !!sg && (a.hitT === clockS || (strike != null && strike > (a.n ?? -1))); // a later strike of the same attack (strikeGroups)
     if (!again && clockS - (lastHit.get(key) ?? -9) < HIT_GAP_S) return;
@@ -9877,6 +9880,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (src) chargeSwing(src);   // 2026-11-06: 维伊's held energies as a real attack starts
           return;
         }
+        // 2026-12-09: a hit whose damage was cancelled at its target (dodge, 无敌, a cancel, 限伤) or all taken by shields
+        // (sim damage.js voidHitEvent: the 'dmg' fields at the same places) plays the hit effects of a 'dmg' — the official
+        // AbilityStandard.OnCastOnTarget runs its behaviours (`_hitEffects`) after the damage without looking at the result,
+        // a projectile's EffectBehaviour.OnHitTarget too; it claims a skill's waiting moment (pendingHit) as a 'dmg' does
+        case 'voidHit':
         case 'dmg': {
           const tid = e[1];
           // 2026-10-10: the attacker, the 6th field of the sim's damage event (null: 无来源 damage / an older sim)

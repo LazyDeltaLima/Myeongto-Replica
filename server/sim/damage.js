@@ -402,8 +402,34 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
  * @param {'invulnerable' | 'cancel' | 'dodge' | 'limit'} why
  */
 function voided(battle, hs, target, dmg, source, why) {
+  voidHitEvent(battle, target, dmg, source);
   if (battle._hooks.voidHit) battle.emit('voidHit', { source: hs, target, dmg, credit: source, why });
   return 0;
+}
+
+/**
+ * The 'voidHit' event (2026-12-09): a hit whose damage never reaches the HP — cancelled at the target (`voided`: 无敌 /
+ * 沉睡, a `hit` handler's cancel, a dodge, 限伤) or all of it taken by shields or a handler — still hits its target in the
+ * official client: `AbilityStandard.OnCastOnTarget` runs its behaviours (an UberEffectEmitter's `_hitEffects`) after the
+ * damage action without looking at the result, and a projectile's `Projectile.OnHitTarget` its `EffectBehaviour.OnHitTarget`
+ * (alive target only). The tuple carries the 'dmg' event's fields a hit is bound by, at the same places —
+ * `['voidHit', tgt, 0, type, 0, attackerId, dot, strike]` — so the renderer plays the hit effects a 'dmg' would
+ * (render/fxgame.js); no damage number. Not for a hit of no damage at all (`amount` 0) nor a silent one. Display only.
+ * @param {Battle} battle @param {Unit} target @param {DamageIn} dmg @param {Unit | null} source
+ */
+function voidHitEvent(battle, target, dmg, source) {
+  if (dmg.silent || !(dmg.amount > 0) || dmg.type === 'element') return;
+  battle._ev(['voidHit', target.id, 0, dmg.type, 0, attackerId(source, dmg), dotFlag(dmg), dmg.strike]);
+}
+
+/**
+ * applyHpLoss of a damage instance that reached its target: one whose `amount` sends no 'dmg' event (shields took it all,
+ * a handler cut it to nothing, a 频次 unit's refused type) still sends its hit (voidHitEvent).
+ * @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {number} amount @param {DamageInfo} dmg
+ */
+function landHit(battle, source, target, amount, dmg) {
+  if (!(amount >= 0.5) && target.alive) voidHitEvent(battle, target, dmg, source);
+  return applyHpLoss(battle, source, target, amount, dmg);
 }
 
 /**
@@ -452,7 +478,7 @@ export function dealDamage(battle, source, target, dmgIn) {
   // handlers still recognise their own (tagged) damage — never re-create such a loss with a fresh loseHp.
   if (ts.flags.hitCount || ts.flags.hitCountArts) {
     const counts = ts.flags.hitCount || type === 'arts' || type === 'true';
-    return applyHpLoss(battle, source, target, absorbShields(battle, target, counts ? 1 : 0, type), dmg);
+    return landHit(battle, source, target, absorbShields(battle, target, counts ? 1 : 0, type), dmg);
   }
   // 无来源 damage (element bursts) takes nothing from its source's stats; the source still gets the credit below
   const ss = source && source.s && !dmg.sourceless ? source.s : null;
@@ -497,7 +523,7 @@ export function dealDamage(battle, source, target, dmgIn) {
     battle.emit('hpDamage', hctx);
     if (Number.isFinite(hctx.amount)) final = Math.max(0, Math.min(final, hctx.amount));
   }
-  return applyHpLoss(battle, source, target, final, dmg);
+  return landHit(battle, source, target, final, dmg);
 }
 
 /**
