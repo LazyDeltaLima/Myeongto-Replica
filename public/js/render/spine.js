@@ -1368,18 +1368,24 @@ export class SpineActor {
    * closes the `total` —, and at `total` `after` plays as the skill's begin clip (mode skillBegin: the skill's idle / loop
    * follow). Attacks wait meanwhile (mode 'chant'), a 'skill' on only sets the flag. 予愿安洁莉娜 S2 (render/units.js glide).
    * `speed`: the loop's playback speed when there is no `begin` (an enemy ability's one clip fitted to its cast,
-   * UnitView.onEnemySkill).
-   * @param {{ begin?: string | null, loop?: string | null, end?: string | null, endAt?: number, total: number, after?: string, speed?: number }} o
+   * UnitView.onEnemySkill). `delay`: game s before its clips start — the mode is 'chant' from now and the clip that plays
+   * goes on meanwhile (2026-12-10: an enemy sequence's one clip after its earlier children, UnitView.onEnemySkill).
+   * @param {{ begin?: string | null, loop?: string | null, end?: string | null, endAt?: number, total: number, after?: string, speed?: number, delay?: number }} o
    */
-  chant({ begin, loop, end, endAt, total, after, speed = 1 }) {
+  chant({ begin, loop, end, endAt, total, after, speed = 1, delay = 0 }) {
     if (this.dead || !(total > 0) || !this.has(loop)) return false;
     this.mode = 'chant';
     this.frozen = false;
-    if (this.has(begin)) { this._play(begin, false, { mix: 0.08 }); this._queue(loop, true); } else this._play(loop, true, { mix: 0.08, ...(speed > 0 && speed !== 1 ? { timeScale: speed } : null) });
+    const wait = delay > 0 ? delay : 0;
+    /** @type {(() => void) | null} */
+    const start = () => {
+      if (this.has(begin)) { this._play(/** @type {string} */ (begin), false, { mix: 0.08 }); this._queue(/** @type {string} */ (loop), true); } else this._play(/** @type {string} */ (loop), true, { mix: 0.08, ...(speed > 0 && speed !== 1 ? { timeScale: speed } : null) });
+    };
+    if (wait > 0) { this.chantStart = start; this.chantStartAt = this.clock + wait; } else { this.chantStart = null; start(); }
     this.chantEnd = this.has(end) ? end : null;
     const at = Number.isFinite(endAt) ? /** @type {number} */ (endAt) : total - (this.chantEnd ? this.dur(/** @type {string} */ (end)) : 0);
-    this.chantEndAt = this.clock + Math.max(this.has(begin) ? this.dur(begin) : 0, at);
-    this.chantUntil = this.clock + total;
+    this.chantEndAt = this.clock + wait + Math.max(this.has(begin) ? this.dur(begin) : 0, at);
+    this.chantUntil = this.clock + wait + total;
     this.chantAfter = this.has(after) ? after : null;
     return true;
   }
@@ -1387,6 +1393,7 @@ export class SpineActor {
   /** The 吟唱's loop ends early (a held enemy channel's attack-finish event, UnitView.onEnemyAttackFinish): its end clip now, unless it already plays. */
   chantCut() {
     if (this.dead || this.mode !== 'chant') return false;
+    this.chantStart = null;   // (a delayed one's clips never start)
     if (this.chantEnd) {
       this._play(this.chantEnd, false, { mix: 0.08 });
       this.chantUntil = Math.min(this.chantUntil, this.clock + this.dur(this.chantEnd));
@@ -1409,6 +1416,7 @@ export class SpineActor {
 
   /** The 吟唱 is over: its after clip as the skill's begin (setSkill), or the resting state. */
   _chantDone() {
+    this.chantStart = null;
     const sk = this.roles.skill;
     if (this.skillOn && this.chantAfter) {
       this.mode = 'skillBegin';
@@ -1620,6 +1628,7 @@ export class SpineActor {
         if (this.clock >= /** @type {number} */ (this.skillEndUntil)) { this.mode = 'base'; this._play(this._baseName(), true); }
         break;
       case 'chant':
+        if (this.chantStart && this.clock >= /** @type {number} */ (this.chantStartAt) && this.clock < this.chantUntil) { const s = this.chantStart; this.chantStart = null; s(); }
         if (this.clock >= this.chantUntil) this._chantDone();
         else if (this.chantEnd && this.clock >= /** @type {number} */ (this.chantEndAt)) { this._play(this.chantEnd, false, { mix: 0.08 }); this.chantEnd = null; }
         break;

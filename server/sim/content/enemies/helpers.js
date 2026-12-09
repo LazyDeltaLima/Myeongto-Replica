@@ -658,6 +658,32 @@ export function castStrikeAt(e, cast, bb) {
 }
 
 /**
+ * When and how long the one clip of a skill's cast plays (docs/rules/render.md 「적 스킬의 한 클립」, 공식 클라에서 확인):
+ * the first record with a clip of its own, depth first — the cast itself, else a child of its group; render/units.js
+ * clipRec takes the same record for the clip's name —, which plays as that record's cast starts
+ * (AbstractAnimatedAbility.OnCastStart): `at` s after the skill's cast starts — a sequence (`seq`) casts its earlier
+ * children first (`_MoveToNextActiveAbility` as each finishes, castLength each: 破城者 `SkyProjectile`'s and
+ * 假想敌：堡 `FireWeapon`'s buff, two ticks), a parallel or selectable group's children start with it — and `len` = that
+ * record's castLength (`UpdatePlaybackSpeed` fits its clip to it); `own` when the record (`rec`) is the cast itself. Null for a
+ * channel, a cast without such a record, or one whose clip starts after a projectile is gone (`proj`: no fixed time).
+ * @param {Unit} e @param {AbCastRec | null | undefined} cast @param {Record<string, number> | null | undefined} bb
+ * @returns {{ at: number, len: number, own: boolean, rec: AbCastRec } | null}
+ */
+export function castClip(e, cast, bb) {
+  if (!cast || cast.chan) return null;
+  if (typeof cast.clip === 'string' && cast.dur != null && cast.dur > 0) return { at: 0, len: castLength(e, cast, bb), own: true, rec: cast };
+  let t = 0;
+  for (const c of cast.subs || []) {
+    const r = castClip(e, c, bb);
+    if (r) return { ...r, at: t + r.at, own: false };
+    if (cast.kind !== 'seq') continue;
+    if (c.proj) return null;
+    t += castLength(e, c, bb);
+  }
+  return null;
+}
+
+/**
  * When the spell of a three-part channel's ability comes, s from the cast's start (castStrikeAt; 공식 클라에서 확인): the ability
  * plays no clip of its own — its ThreePartChannelingAnimation plays the begin clip, the loop for what is left of the
  * ability's time `len` and the end clip (`UpdatePlaybackSpeed`: begin and end squeezed into `len` when longer, the loop

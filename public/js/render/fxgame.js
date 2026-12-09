@@ -9640,6 +9640,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       // 2026-12-10 (docs/rules/render.md 「적 프리팹 모드의 클립 — 액젓 추천자·수둔 닌자」): the status of a client buff whose
       // effect its enemy's cast has just played as the cast's own (eskillFx — the kit added it after the cast's 'enemySkill')
       // is that one buff: its effect is the status's from now, the cast's goes at once (one still loading is not drawn: addLive)
+      // — while the cast lasts (its end, a held one's `until`), at least 1 s from its start [ASSUMED·자료 없음: the client has
+      // one buff, so no such window; ours matches the sim's two events of it, 1 s being well past the ticks a kit takes to add
+      // the status after its 'enemySkill' — the value is ours]
       const rec = /** @type {ESkillRec | undefined} */ (view._fxESkill);
       if (rec?.own?.has(key) && clockS <= (rec.hold ? rec.until ?? Infinity : Math.max(rec.t + 1, rec.castEnd ?? -Infinity)) + FIXED_FRAME_S
         && statusHeldFx(view).has(key)) {

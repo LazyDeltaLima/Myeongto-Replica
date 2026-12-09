@@ -532,10 +532,11 @@ function chanRec(c) {
 }
 /**
  * The record of cast record `c` (data `skillCast.*`: itself, else the first of its children, depth first) that plays one
- * clip (`clip` with its `dur`), or null — the clip its animated ability plays as the cast starts (AbstractAnimatedAbility).
+ * clip (`clip` with its `dur`), or null — the clip its animated ability plays as the cast starts (AbstractAnimatedAbility);
+ * the sim times the same record (content/enemies/helpers.js castClip — test/render/eskill-clip.test.js holds them to one).
  * @param {SkillCast | null | undefined} c @returns {SkillCast & { clip: string, dur: number } | null}
  */
-function clipRec(c) {
+export function clipRec(c) {
   if (!c || typeof c !== 'object' || c.chan) return null;
   if (typeof c.clip === 'string' && Number(c.dur) > 0) return /** @type {SkillCast & { clip: string, dur: number }} */ (c);
   for (const s of Array.isArray(c.subs) ? c.subs : []) { const r = clipRec(s); if (r) return r; }
@@ -2089,9 +2090,10 @@ export class UnitView {
    * (`skillCast.*.chan` of the enemy's record, 2026-11-15; `attackAnim.chan` when the ability is its normal attack) — over
    * `dur` (or held) in the way it faces `aim` (within 0.2 tiles of `aim`, the way it last walked), or its one clip
    * (`skillCast.*.clip`, the first child's of a group, 2026-12-10) once over `len` (none: the clip as it is), unless that would
-   * have ended already. The ability turns the model's left / right to `aim` as its cast starts when it turns to its target
-   * (`face` 1, the data's default). True when it plays.
-   * @param {unknown} ability @param {number} [late] @param {{ dur?: unknown, hold?: unknown, len?: unknown, swing?: unknown, aim?: { x: number, y: number } | null } | null} [o]
+   * have ended already — a group child's over its own `clipLen`, `clipAt` s after the cast starts (the sim's castView /
+   * castClip: a sequence's earlier children first). The ability turns the model's left / right to `aim` as its cast starts
+   * when it turns to its target (`face` 1, the data's default). True when it plays.
+   * @param {unknown} ability @param {number} [late] @param {{ dur?: unknown, hold?: unknown, len?: unknown, clipAt?: unknown, clipLen?: unknown, swing?: unknown, aim?: { x: number, y: number } | null } | null} [o]
    */
   onEnemySkill(ability, late = 0, o = null) {
     if (!this.isEnemy || !this.alive || !this.actor) return false;
@@ -2112,12 +2114,16 @@ export class UnitView {
       const clip = (fm && !('bySkill' in fm && fm.bySkill) && /** @type {FormMode} */ (fm).eskill?.[/** @type {string} */ (ability)]) || one.clip;
       if (!this.actor.has(clip)) return false;
       const dur = this.actor.dur(clip);
-      // the cast's length (`len`, castLength — `UpdatePlaybackSpeed` plays the clip × clamp(attack time / clip, 0.1, max)) is
-      // the clip's when the cast is that record alone; a group's child keeps the clip's own speed
-      const len = one === sc && Number(o?.len) > 0 ? Number(o?.len) : dur;
-      if (!(dur > 0) || late >= len) return false;
+      // the record's cast length (castLength — `UpdatePlaybackSpeed` plays the clip × clamp(attack time / clip, 0.1, max)):
+      // a group child's `clipLen`, the cast's `len` when the cast is that record alone, else the clip's own; it starts
+      // `clipAt` after the cast (2026-12-10: 破城者 SkyProjectile's F_Skill after its buff's two ticks) — the model keeps
+      // the clip it plays meanwhile [ASSUMED·미조사: the buff ability has no clip; whether the enemy's attack state plays one
+      // on entering was not read — two ticks], attacks wait (mode 'chant')
+      const len = Number(o?.clipLen) > 0 ? Number(o?.clipLen) : one === sc && Number(o?.len) > 0 ? Number(o?.len) : dur;
+      const at = Number(o?.clipAt) > 0 ? Number(o?.clipAt) : 0;
+      if (!(dur > 0) || late >= at + len) return false;
       // (2026-12-07) its cast cut short ('enemySkillEnd': a 浮空, fear, its kit — content/enemies.js onSkillCut) stops it too
-      const ok = this.actor.chant({ loop: clip, total: len, speed: dur / len });
+      const ok = this.actor.chant({ loop: clip, total: len, speed: dur / len, delay: at - late });
       this._eskill = ok ? ability : null;
       return ok;
     }

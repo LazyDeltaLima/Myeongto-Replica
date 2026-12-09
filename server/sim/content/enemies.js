@@ -114,7 +114,7 @@
 // Every name this file exported before the split is still exported from here.
 
 import { TICK } from '../constants.js';
-import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castStrikeAt } from './enemies/helpers.js';
+import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castStrikeAt, castClip } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
 import { ELEMENT_KITS } from './enemies/element.js';
@@ -486,14 +486,20 @@ function chanView(e, ch, bb) {
  * 「시전 이펙트의 때」): `spell` = the frame the ability waits for before its spell (castStrikeAt — the client raises
  * ON_SPELL_ON there), `len` = how long a cast that is no channel lasts (castLength — ON_CAST_END; a channel's is its `dur`),
  * s from the cast's start, each when known and > 0 (a parallel group's, a sequence's after a projectile: none). The view
- * plays the effects of those two moments then (render/fxgame.js eskillFx), not as the cast starts.
+ * plays the effects of those two moments then (render/fxgame.js eskillFx), not as the cast starts. 2026-12-10: the one clip
+ * of a cast that is no channel (castClip, render/units.js onEnemySkill) — `clipAt` s from the cast's start when it comes
+ * later (a sequence's earlier children: 破城者 `SkyProjectile`'s two ticks), `clipLen` its own length when it is a child's.
  * @param {Unit} e @param {AbSkill} s @param {boolean} plain whether the cast is no three-part channel
  */
 export function castView(e, s, plain) {
   if (!s.cast) return null;
   const sp = castStrikeAt(e, s.cast, s.bb), ln = plain ? castLength(e, s.cast, s.bb) : 0;
+  const cl = plain ? castClip(e, s.cast, s.bb) : null;
   const r3 = (/** @type {number} */ x) => Math.round(x * 1000) / 1000;
-  return { ...(sp != null && sp > 1e-9 ? { spell: r3(sp) } : null), ...(ln > 1e-9 ? { len: r3(ln) } : null) };
+  return {
+    ...(sp != null && sp > 1e-9 ? { spell: r3(sp) } : null), ...(ln > 1e-9 ? { len: r3(ln) } : null),
+    ...(cl && cl.at > 1e-9 ? { clipAt: r3(cl.at) } : null), ...(cl && !cl.own && cl.len > 1e-9 ? { clipLen: r3(cl.len) } : null),
+  };
 }
 
 /**

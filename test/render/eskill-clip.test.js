@@ -21,6 +21,7 @@ import { getData } from '../../server/data.js';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
+import { castClip } from '../../server/sim/content/enemies/helpers.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
@@ -28,10 +29,10 @@ const MODES = path.join(ROOT, 'public/assets/local/fx/enemy-modes.json');
 const quiet = { warn() {}, error() {}, info() {} };
 const UAREAP = 'enemy_10123_uareap', DFAT = 'enemy_1362_dfat';
 
-let fake, UnitView, ESKILL_SWUNG, FORMS, faceWay;
+let fake, UnitView, ESKILL_SWUNG, FORMS, faceWay, clipRec;
 before(async () => {
   fake = installFakePixi();
-  ({ UnitView, ESKILL_SWUNG, FORMS, faceWay } = await import('../../public/js/render/units.js'));
+  ({ UnitView, ESKILL_SWUNG, FORMS, faceWay, clipRec } = await import('../../public/js/render/units.js'));
 });
 after(() => fake.restore());
 
@@ -78,6 +79,23 @@ test('ESKILL_SWUNG: each row is an ability of the enemy\'s data with a one clip,
   assert.ok(n >= 2, 'the list was read');
 });
 
+test('the sim times the one clip the view plays: castClip and render clipRec take the same record of every cast of the data; a sequence\'s clip after its earlier children', () => {
+  const e = { s: { interval: 1.5 } };
+  let n = 0, later = 0;
+  for (const recs of [MAIN, A3D]) {
+    for (const [id, d] of Object.entries(recs)) {
+      for (const [ability, sc] of Object.entries(d?.skillCast ?? {})) {
+        const view = clipRec(sc), sim = castClip(e, sc, {});
+        if (sim) n++;
+        if (sim && sim.at > 0) later++;
+        assert.ok((sim?.rec ?? null) === view || (view && sim === null && JSON.stringify(sc).includes('"proj":true')),
+          `${id} ${ability}: render/units.js clipRec and enemies/helpers.js castClip must pick one record (docs/rules/render.md 「적 스킬의 한 클립」 묶음의 한 클립)`);
+      }
+    }
+  }
+  assert.ok(n > 100 && later >= 2, `the data was read (${n} one clips, ${later} after a sequence's earlier children)`);
+});
+
 test('破城者 (real kit): SkyProjectile plays F_Skill once over its three missiles — no F_Attack for each —, then a plain attack plays F_Attack', async () => {
   const ACT3 = getData({ log: quiet, season: 'act3autochess' });
   const WALL = chessRec({ id: 't_wall', profession: 'TANK', stats: { atk: 0, maxHp: 1e7, def: 0, res: 0, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });
@@ -98,16 +116,25 @@ test('破城者 (real kit): SkyProjectile plays F_Skill once over its three miss
   const dur = assets.enemies[UAREAP].spine.animations.F_Skill;
   assert.ok(shots.at(-1)[0] - cast[0] < dur, 'all three inside the one F_Skill');
 
+  // its sequence casts the buff first (two ticks, castLength) and F_Skill after it: the fx says when and how long
+  // (content/enemies.js castView `clipAt` / `clipLen`, enemies/helpers.js castClip) — the first missile at F_Skill's
+  // attack event after those two ticks
+  const p = cast[1][4];
+  assert.ok(Math.abs(p.clipAt - 2 / 30) < 1e-3, `F_Skill starts two ticks into the cast (${p.clipAt})`);
+  assert.ok(Math.abs(p.clipLen - dur) < 1e-3 && Math.abs(p.len - p.clipAt - p.clipLen) < 2e-3, `F_Skill at its own speed (${p.clipLen} of ${p.len})`);
   const v = await view(UAREAP, e.id, 8, 9, ACT3.enemies[UAREAP]);
   let at = cast[0];
-  assert.equal(v.onEnemySkill('SkyProjectile'), true);
-  assert.equal(v.actor.current, 'F_Skill');
+  assert.equal(v.onEnemySkill('SkyProjectile', 0, { len: p.len, clipAt: p.clipAt, clipLen: p.clipLen }), true);
+  assert.notEqual(v.actor.current, 'F_Skill', 'not yet: the buff\'s two ticks first');
+  assert.equal(v.actor.mode, 'chant', 'its attacks wait meanwhile');
+  frames(v, p.clipAt + 0.01); at += p.clipAt + 0.01;
+  assert.equal(v.actor.current, 'F_Skill', 'F_Skill after the buff');
   for (const [t] of shots) {
     frames(v, t - at); at = t;
     v.onAttack(null, clock, 'uareapMissile');
     assert.equal(v.actor.current, 'F_Skill', 'a missile leaves the skill clip alone');
   }
-  frames(v, cast[0] + dur + 0.05 - at);
+  frames(v, cast[0] + p.clipAt + dur + 0.05 - at);
   assert.ok(!v.log.includes('F_Attack'), `no attack clip during the cast (${v.log.join(' ')})`);
   assert.equal(v.log.filter((n) => n === 'F_Skill').length, 1, 'F_Skill once');
   assert.notEqual(v.actor.current, 'F_Skill', 'back to its resting clip as F_Skill ends');
@@ -189,7 +216,7 @@ test('“喷射罐” (real kit): its Flame channel over the fx\'s `dur` — Att
 
 test('render/app.js hands each fx \'enemySkill\' to its view, aimed at `face` (the unit it only turns to) or else `tgt`', () => {
   const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
-  assert.match(app, /if \(e\[1\] === 'enemySkill' && e\[4\] && typeof e\[4\]\.ability === 'string' && e\[4\]\.id != null\) \{\n {10}const ft = e\[4\]\.face \?\? e\[4\]\.tgt, t = ft != null \? views\.get\(ft\) : null;\n {10}views\.get\(e\[4\]\.id\)\?\.onEnemySkill\?\.\(e\[4\]\.ability, LATE\.get\(e\) \|\| 0, \{ dur: Number\(e\[4\]\.dur\) \|\| 0, hold: !!e\[4\]\.hold, len: Number\(e\[4\]\.len\) \|\| 0, swing: !!e\[4\]\.swing, aim: t \? \{ x: t\.x, y: t\.y \} : null \}\);/);
+  assert.match(app, /if \(e\[1\] === 'enemySkill' && e\[4\] && typeof e\[4\]\.ability === 'string' && e\[4\]\.id != null\) \{\n {10}const ft = e\[4\]\.face \?\? e\[4\]\.tgt, t = ft != null \? views\.get\(ft\) : null;\n {10}views\.get\(e\[4\]\.id\)\?\.onEnemySkill\?\.\(e\[4\]\.ability, LATE\.get\(e\) \|\| 0, \{ dur: Number\(e\[4\]\.dur\) \|\| 0, hold: !!e\[4\]\.hold, len: Number\(e\[4\]\.len\) \|\| 0, clipAt: Number\(e\[4\]\.clipAt\) \|\| 0, clipLen: Number\(e\[4\]\.clipLen\) \|\| 0, swing: !!e\[4\]\.swing, aim: t \? \{ x: t\.x, y: t\.y \} : null \}\);/);
 });
 
 test('“喷射罐”: the set follows its body direction — the target\'s FOUR_WAYS axis beyond 0.2 tiles, nearer the way it last walked (or last faced)', async () => {
