@@ -101,7 +101,7 @@ test('Mon3tr S3: the move onto her 重构体 and the return are born again — t
   assert.deepEqual([u.tileR, u.tileC], [9, 6]);
   bornThen(h, u, BORN_TIME, 'the move');
   assert.ok(h.runUntil(() => !u.skill.active, 60), 'the skill ends');
-  assert.equal(deploysOf(h, u).length, 3, 'the return');
+  assert.ok(h.runUntil(() => deploysOf(h, u).length === 3, 1), 'the return (the RespawnEnd cast\'s end, 0.4 s later)');
   assert.deepEqual([u.tileR, u.tileC], [10, 5]);
   close(u.bornUntil - u.deployedAt, BORN_TIME, 1e-9, 'the return');
   done(h);

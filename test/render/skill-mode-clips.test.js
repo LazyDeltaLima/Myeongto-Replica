@@ -306,7 +306,7 @@ test('乌尔比安 S3: the 【移动】 to the anchor restarts on Skill_3_ReStar
   assert.equal(w.actor.current, 'Start', 'a plain deployment');
 });
 
-test('Mon3tr S3: she lands on Skill_3_ReStart in the Front model whatever her facing, rests on Skill_3_Idle, attacks on Skill_3_Loop, returns on Skill_3_Back', async () => {
+test('Mon3tr S3: she lands on Skill_3_ReStart in the Front model whatever her facing, rests on Skill_3_Idle, attacks on Skill_3_Loop, plays Skill_3_End as the skill ends (the RespawnEnd cast, still the Front model), returns on Skill_3_Back', async () => {
   const v = await view('char_4179_monstr', { skillIndex: 2, dir: 'UP' });
   assert.equal(v.entryBack, true, 'facing UP: the Back model');
   v.flags |= UF.SKILL;   // (the snapshot's flag: a model rebuilt meanwhile replays the skill)
@@ -320,9 +320,13 @@ test('Mon3tr S3: she lands on Skill_3_ReStart in the Front model whatever her fa
   v.actor.attack();
   assert.equal(v.actor.current, 'Skill_3_Loop');
   secs(v, 2);
-  v.onDeploy('back');   // the 【返回】 comes in onEnd, before the skill's off event
+  // the skill ends: the RespawnEnd cast (0.4 s) plays Skill_3_End in mode S3_Reborn — the Front model stays
   v.flags &= ~UF.SKILL;
   v.setSkill(false);
+  assert.equal(v.actor.current, 'Skill_3_End');
+  secs(v, 0.4); await tick(); await tick();
+  assert.equal(v.entryBack, false, 'the Front model through the RespawnEnd cast');
+  v.onDeploy('back');   // the 【返回】: the cast's end, RespawnCharacter
   assert.equal(v.actor.current, 'Skill_3_Back');
   secs(v, 0.05); await tick(); await tick();
   assert.equal(v.entryBack, true, 'back on her tile facing UP: the Back model again');

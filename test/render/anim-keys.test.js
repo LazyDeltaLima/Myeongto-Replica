@@ -279,6 +279,8 @@ test('a respawn mode named `<mode>_Reborn` (Mon3tr S3): the skill attacks, rests
   };
   const r = keyRoles(op, clips('Idle', 'Die', 'Start', 'Attack', 'Skill_3_Begin', 'Skill_3_Loop', 'Skill_3_Idle', 'Skill_3_End', 'Skill_3_ReStart'));
   assert.deepEqual([r.skills[2].begin, r.skills[2].loop, r.skills[2].idle], ['Skill_3_Begin', 'Skill_3_Loop', 'Skill_3_Idle'], r.why[2]);
+  // its closing ability RespawnEnd has no key of its own (an EmptyAnimatedAbility): the clip it emits on its spell is the end
+  assert.equal(r.skills[2].end, 'Skill_3_End', r.why[2]);
   assert.deepEqual(r.tables.states[2], { die: 'Skill_3_End', deploy: 'Skill_3_ReStart' }, 'the respawn mode\'s Born / Die pairs; Stun→Die not drawn');
 });
 

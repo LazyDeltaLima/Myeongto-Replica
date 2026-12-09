@@ -3562,6 +3562,15 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
   상태 기계가 같은 상태(BORN)로 다시 시작해(`Unit.OnSwitchMode`: `Stop` → `Start(currentStateId)`) 그 모드가 `Born`으로 트는 클립을 튼다. 등장 상태의 길이는 위 「배치 직후(BORN)」대로 —
   `_useRealBornTimeFromAnim`인 프리팹(울피아누스·벨로네)만 그 클립 길이, 나머지는 1초. 엔진은 `Battle.moveRedeploy`의 `born`(`true` = 1초, 초 = 클립)으로 준다.
   - Mon3tr S3: 이동 = `monstr_s_3_buff[respawn]`, 【반환】 = `RespawnEnd`의 `RespawnCharacter` — 둘 다 1초(이동은 `monstr_s_3[route]`가 모드 4 `S3_Reborn`, 반환은 모드 3의 `Born` → `Skill_3_Back`).
+    【반환】은 스킬이 끝나는 순간이 아니라 **0.4초 뒤**다(2026-12-09 고침, 공식 클라에서 확인 — 스킬 프리팹 `skchr_monstr_3`, 버프 템플릿): 스킬 끝에 스킬의 `_restoreAbility`
+    `RespawnEnd`를 시전한다 — 제 클립이 없는 `EmptyAnimatedAbility`(`_animKey` 빔)에 `_timeMode` 2라 시전 길이가 `_cooldown` 0.4초(위 「클립이 없는 스킬」).
+    시전 시작부터 끝까지 `monstr_respawn_end`(INVINCIBLE·SP_RECOVER_STOPPED·SKILL_NOT_ACTIVATABLE·BLOCK_FREE·FORCE_DISARMED, 기절·빙결 면역이자 지움)라
+    무적·저지 없음·공격 없음이고, 그 템플릿 `[finish_eff]`가 `monstr[free_jump]`를 끝낸다. `_preDelay` 0.05초 뒤(ON_SPELL_ON) 클립 `Skill_3_End`, 시전 끝(ON_CAST_END)에
+    `WithdrawTokens`(路标形态 표식 — 그때까지 칸을 붙듦) → `RespawnCharacter`(실패하면 `InstantKill`·`KillTokens`). 키트 `op-monstr.js` `RESPAWN_END`·`RETURN_GUARD_KEY`
+    (벨로네의 `RespawnEnd`와 같은 꼴). 전에는 스킬 끝 그 순간에 옮겼다.
+    재구성체는 프리팹의 첫 모드 `Route`로 내려앉고 그 패시브 `prosts_passive[route]`(0.05초 뒤 한 번)가 `Default`(모드 1; 모드 2 `S3`는 표식)로 바꾼다 — 오라
+    `prosts[atk_up]`·유실 `prosts_t_1[born_charge]`(그 1초 뒤)·자유 고리 `monstr[free_jump]`가 그 모드의 것이라 모두 착지 0.05초 뒤부터다(`PROSTS_ROUTE`; 전에는 착지부터).
+    시험 `test/content/op_monstr.test.js` 「S3 不死…」·「T1 自我修复…」.
   - 벨로네 S3: 【이동】마다(`FlyToTarget`·`FlyToTargetSecond`) `demetr_s3_t[born_sync]`가 모드 3 `S3_Resapwn` → `Born` = `Skill_3_ReStart_End` **0.3초**, 【반환】은 모드 4 `S3_Restore` → `Skill_3_Back` **0.5초**
     (`op-demetr.js MOVE_BORN`·`BACK_BORN`; 울피아누스는 `op-ulpia.js MOVE_BORN` 1·`BACK_BORN` 0.833 — 시험이 data/assets.json 클립 길이와 맞춰 봄).
   - 첸 더 던스트릭 S2: 베기가 끝나면 `chen3_s2[try_resapwn]`의 투사체가 멈출 때 `RespawnCharacter` — 대상이 살아 있으면 그 칸, 대상이 쓰러졌으면(`_respawnInSameTile`) 또는 그 칸이 거절되면

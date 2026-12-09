@@ -4299,8 +4299,15 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
 - **메시 입자 회전 부호**(2026-11-04, 공식 클라에서 확인): 3D 회전 입자는 오일러 (+x, +y, +z)를 Z-X-Y 순서로, 2D 회전 입자는 낼 때 넣는 축 (0, 0, 1)로 +각도만큼 돈다(`axisOfRotation`의 배열 기본값 (0, 1, 0)은 입자를 낼 때 덮인다). 수명 중 회전이 축별(`rotOL` x·y)이면 세 축 모두 반대. 전 셰이더의 (x, y, −z)는 근거 없는 첫 판이었다. `fxplayer.js meshRotSign`. z 각도가 있는 메시 입자 1,003계의 도는 방향·시작 각이 뒤집히고, 축별 254계는 x·y 쪽이 뒤집힌다. 공용 버프 `common_ignite_attack`의 띠는 그대로 몸을 가로지르는 열린 호(공식 녹화 설명과 같음). 정렬이 Local이 아닌 메시 입자(View 300·Velocity 28·World 8계)는 정렬을 안 그려 여기 포함되지 않는다. [화면 미확인: 공식 대조]
 - Mon3tr S3 책략: 용해: 재구성체 칸으로 【이동】하면 S3_Reborn 모드의 `monstr_s_3[reborned_passive]`가 그녀에게 `monstr_skill_03_begin_02`. 떠난 칸의
   路标形态 표식(모드 2로 바뀐 재구성체: `prosts_s_3[mode]`가 `prost_s_3[[effect]` `monstr_skill_03_begin_03`을 들고 `common_spine_hide`로 모델을 숨김)은
-  시뮬에 없어 렌더가 그 칸(사건의 `fromX`·`fromY`)에 스킬이 끝날 때까지 그린다. 【복귀】(`teleport`의 새 `back` 1) 때 그 모드가 끝나며
+  시뮬에 없어 렌더가 그 칸(사건의 `fromX`·`fromY`)에 【복귀】까지 그린다. 【복귀】(`teleport`의 새 `back` 1) 때 그 모드가 끝나며
   `ON_BUFF_FINISH` `monstr_skill_03_end_02`를 그 자리에.
+  【복귀】는 스킬 끝 0.4초 뒤 `RespawnEnd` 시전 끝이다(2026-12-09, 공식 클라에서 확인 — 규칙·근거는 sim.md 「다른 【이동】 키트도 다시 태어난다」 Mon3tr): 표식은 그
+  `WithdrawTokens`까지라 `life: 'tag'`(`monstrMark`, 그녀가 떠나도 끝)로 그리고 `back`이 끝낸다(전에는 스킬 끝). 그 시전의 `AnimationEmitBehaviour`가 트는
+  `Skill_3_End`(키 없는 `EmptyAnimatedAbility`라 `anim-keys.mjs`가 그 `emit`을 스킬 `end`로 — 이 꼴은 Mon3tr 하나)를 스킬 끄기 사건에 틀고, 그동안 모드
+  `S3_Reborn`이 그대로라 앞모델도 다음 배치(【복귀】)까지(`units.js FACE_FRONT_DEPLOYS`, 전에는 스킬 끝에 돌아옴). 화면은 그 클립을 시전 시작(스킬 끄기 사건)에 튼다 — 공식은
+  `_preDelay` 0.05초 뒤라 0.05초 이르다(묶음 줄로 남김). 재구성체가 【복귀】 뒤 다시 놓일 때는 보통 배치 길 그대로다: 루트
+  `_startEffect` `token_monstr_prosts_start`(`_onlyPlayStartEffectOnce` 0이라 매번)·`Born` = `Start`(첫 모드 `Route`에 짝 없음, `_useRealBornTimeFromAnim` 0).
+  시험 `test/render/skill-mode-clips.test.js` 「Mon3tr S3…」, `kit-event-fx.test.js` 「kitOfficialPlan (2026-11-03)…」, `anim-keys.test.js` 「…`<mode>_Reborn`…」.
 - Mon3tr·벨로네 S3 공격 이펙트의 모드 (2026-11-04, 관리자 제보 「Mon3tr S3가 치유 이펙트로 공격」): 이펙트 층은 스킬 공격을 이름 규칙의 모드(`S3`)로 그려
   Mon3tr S3가 S3 모드의 치료탄(`monstr_skill_03_heal`)으로 공격했다. 공식은 【이동】 착지 때 `monstr_s_3[route]`가 `SwitchMode` 4 `S3_Reborn`(벨로네는 모드 3
   `S3_Resapwn`)으로 바꾼다 → `fxgame.js followSubMode`: 사건 `teleport`(복귀 아님)에서 `SKILL_SUB_MODES` `teleport`의 모드를 스킬이 끝날 때까지

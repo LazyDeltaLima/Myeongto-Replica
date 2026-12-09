@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
+import { RESPAWN_END, RETURN_GUARD_KEY } from '../../server/sim/content/kits/ops/op-monstr.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -186,6 +187,9 @@ test('T1 自我修复 — the 重构体: only her heals reach it (禁疗), it lo
     const others = [{ uid: 3, chessId: YAK, row: 11, col: 6 }, { uid: 4, chessId: ESTELLE, row: 12, col: 6 }, { uid: 5, chessId: SILENCE, row: 9, col: 3 }];
     const { h, u, p } = field({ tier, elite, mod, skill: 0, prosts: { row: 10, col: 6 }, others, dp: 50 });
     const yak = h.unit(3), tx = h.unit(4), sil = h.unit(5);
+    // it lands in mode Route; prosts_passive[route] switches it to Default — the aura's mode — 0.05 s later
+    h.step();
+    approx(yak.s.atk, yak.base.atk, `${label(f)}: no aura in its first 0.05 s (mode Route)`);
     h.run(0.3);
     approx(yak.s.atk, yak.base.atk * (1 + atkUp), `${label(f)}: 角峰 next to it ATK +${atkUp * 100} %`);
     approx(u.s.atk, u.base.atk, `${label(f)}: Mon3tr (two tiles off) nothing`);
@@ -380,7 +384,9 @@ test('S3 策略：熔毁 (MANUAL, data DEFAULT: an enemy in its x-4 box, 25 s): 
     // the end: back on her tile, SP 0, the 重构体 returns (its 15 s are long past) for 3 DP
     const dp0 = h.b.players[0].dp;
     h.runUntil(() => !u.skill.active, 30);
-    assert.deepEqual([u.tileR, u.tileC, u.skill.sp], [10, 4, 0], `${label(f)}: 【返回】, SP emptied`);
+    assert.deepEqual([u.tileR, u.tileC], [10, 6], `${label(f)}: still on its tile as the RespawnEnd cast starts`);
+    h.run(RESPAWN_END + 0.02);
+    assert.deepEqual([u.tileR, u.tileC, u.skill.sp], [10, 4, 0], `${label(f)}: 【返回】 at the cast's end, SP emptied`);
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `${label(f)}: y-2 again`);
     approx(u.s.maxHp, u.base.maxHp, `${label(f)}: max HP back`);
     assert.ok(h.runUntil(() => p.alive, 0.5), `${label(f)}: the 重构体 back`);
@@ -405,7 +411,18 @@ test('S3 不死: a fatal blow leaves her at 1 HP (untargetable, blocking nothing
   assert.ok(h.hooksOf('fatal').some((c) => c.unit === u && c.prevented));
   h.step();
   assert.ok(!u.skill.active, 'the skill ended');
-  assert.deepEqual([u.tileR, u.tileC], [10, 4], 'returned');
+  // the RespawnEnd cast (0.4 s): monstr_respawn_end — invincible, blocking nothing, no attack, stun-immune — still on its tile
+  assert.deepEqual([u.tileR, u.tileC], [10, 6], 'not yet back');
+  assert.deepEqual([u.s.flags.invulnerable, u.s.flags.noBlock, u.s.flags.disarm, u.s.flags.noSp, u.s.flags.skillLock], [true, true, true, true, true], 'monstr_respawn_end');
+  assert.ok(!h.b.applyStatus(u, 'stun', { duration: 3 }), 'no stun lands during the cast');
+  const hp0 = u.hp;
+  h.b.dealDamage(null, u, { amount: 1e7, type: 'true', sourceless: true });
+  assert.ok(u.alive && u.hp === hp0, 'invincible during the cast');
+  h.run(RESPAWN_END - 0.05);
+  assert.deepEqual([u.tileR, u.tileC], [10, 6], 'still there 0.35 s on');
+  h.run(0.1);
+  assert.deepEqual([u.tileR, u.tileC], [10, 4], 'returned at the cast\'s end');
+  assert.ok(!u.findBuff(RETURN_GUARD_KEY) && !u.s.flags.invulnerable, 'the cast\'s buff is gone');
   assert.ok(!u.s.flags.untargetable, 'targetable again');
   // the return is a new character born (monstr_t_1[born_charge] at the 【移动】's born too): her 重构体, withdrawn at the
   // cast well under its 15 s redeploy time ago, is back on its tile at the next try, as after a deployment of hers
@@ -442,6 +459,8 @@ test('S3 路标形态: the tile she left stays hers while she is away — 黑键
   const rem = h.b.allyUnits.filter((t) => t.defId === REMNANT);
   assert.ok(!rem.some((t) => t.tileR === 10 && t.tileC === 4), `no remnant on her tile: ${JSON.stringify(rem.map((t) => [t.tileR, t.tileC]))}`);
   h.runUntil(() => !u.skill.active, 30);
+  assert.ok(h.b.isReservedTile(10, 4), 'held through the RespawnEnd cast (its WithdrawTokens is at the cast\'s end)');
+  h.run(RESPAWN_END + 0.02);
   assert.deepEqual([u.tileR, u.tileC], [10, 4], '【返回】 to her tile');
   assert.equal(h.b._heldTiles.size, 0, 'the hold is released');
   done(h);
@@ -454,6 +473,7 @@ test('S3 路标形态: the tile she left stays hers while she is away — 黑键
   f2.h.b.kill(trig2, null);
   assert.ok(f2.h.b.relocate(f2.h.unit(3), 10, 4), 'a unit moved onto her tile');
   f2.h.runUntil(() => !f2.u.skill.active, 30);
+  f2.h.run(RESPAWN_END + 0.02);
   assert.ok(!f2.u.alive, 'knocked out at the end');
   done(f2.h);
 });
@@ -516,7 +536,7 @@ test('her kit moments for the official effects: T2 shown on an ally but not on h
     assert.ok(h.runUntil(() => u.skill.active, 1));
     h.b.kill(e, null);
     assert.ok(h.runUntil(() => !u.skill.active, 30));
-    h.step();
+    h.run(RESPAWN_END + 0.02);
     const tp = h.eventsOf('fx').filter((x) => x[1] === 'teleport' && x[4]?.id === u.id);
     assert.deepEqual(tp.map((x) => [Math.round(x[4].fromX), Math.round(x[4].fromY), Math.round(x[2]), Math.round(x[3]), x[4].back ?? 0]), [[4, 10, 6, 10, 0], [6, 10, 4, 10, 1]]);
     done(h);

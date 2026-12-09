@@ -158,7 +158,10 @@ export function keyRoles(op, durations) {
     // the skill's own ability: its root, else the shallowest with a clip (隐德来希 S2 `Self` beside a clip-less `Ally`);
     // an ability that closes the others (`EndAttack`) is the skill's end
     const withClip = (p) => (!!clipKeyOf(abs[p]) || !!abs[p]?.emit?.length) && !RESTORE.test(p);
-    const endPath = Object.keys(abs).find((p) => p && END.test(p) && typeof abs[p]?.key === 'string' && abs[p].key);
+    // — its own key, or (no key: an EmptyAnimatedAbility) the clip its AnimationEmitBehaviour plays (Mon3tr S3 `RespawnEnd`:
+    // Skill_3_End on its spell, the 【返回】's cast — docs/rules/sim.md Mon3tr 【반환】)
+    const endKey = (p) => (typeof abs[p]?.key === 'string' && abs[p].key) || (abs[p]?.emit?.length === 1 && abs[p].key === '' ? abs[p].emit[0] : null);
+    const endPath = Object.keys(abs).find((p) => p && END.test(p) && endKey(p));
     // … or a closing channel (歌蕾蒂娅 S3 `FinalAttack`: Skill_3_Begin / _Loop / _End played in a row as the skill ends)
     const endChanPath = endPath ? null : Object.keys(abs).find((p) => p && END.test(p) && abs[p]?.chan);
     const castPath = Object.hasOwn(abs, '') && withClip('') ? ''
@@ -178,7 +181,7 @@ export function keyRoles(op, durations) {
     // (a mode without an Idle pair rests on the plain Idle, also where the Default mode pairs it away: 森蚺 Default Idle→Skill_2_Idle,
     // S2 no pair)
     const sIdle = work > 0 && (pairs(work).Idle || pairs(0).Idle) ? J('Idle', work) : null;
-    const c = { begin: force == null ? J(s?.begin) : null, loop: null, end: endPath ? J(abs[endPath].key, m > 0 ? m : 0) : null, idle: sIdle !== idle ? sIdle : null, index: i };
+    const c = { begin: force == null ? J(s?.begin) : null, loop: null, end: endPath ? J(endKey(endPath), m > 0 ? m : 0) : null, idle: sIdle !== idle ? sIdle : null, index: i };
     let why = [];
     let loopAb = null;
     if (endPath) why.push(`end ${endPath}`);

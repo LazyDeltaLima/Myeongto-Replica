@@ -40,7 +40,8 @@
 // - T1 自我修复 (cnt 1): her 重构体 is a hand piece the player places (the talent's summon) on a ground tile of her attack
 //   range — "可以在攻击范围内的地面使用": the data's `ownerRange` from that talent text (tools/build-data.mjs summonRecord,
 //   0.2.0 WE2) and its MELEE position, enforced by the match. Its kit: 禁疗 (only her heals reach it), blocks nothing, taunt
-//   −1, loses 8 HP every 0.1 s from 1 s after it lands (流失, Battle.loseHp — PRTS "每0.1s流失8生命值"; trait damage_per_second
+//   −1, loses 8 HP every 0.1 s from 1.05 s after it lands (its Default mode comes 0.05 s after the landing: PROSTS_ROUTE;
+//   流失, Battle.loseHp — PRTS "每0.1s流失8生命值"; trait damage_per_second
 //   80); every ally of its
 //   3×3 but itself (checked every tick) (no 孤立 one) ATK +atk (0.2; XAH-X stage 3 0.3; 同名效果取最高). Gone (destroyed or withdrawn) ⇒ back on its
 //   tile its redeploy time (15 s) after, paying its cost (3 DP), only while she stands — her deployment (her S3 【移动】s too: a new
@@ -68,7 +69,8 @@
 //   takes up to her block count of ground enemies of her range, the blocked ones first (ai.js `hitAllBlocked`, the 强攻手 rule
 //   of PRTS 分支特性信息) for ATK true damage, and each attack starts a chain heal on herself at attack@heal_scale × ATK
 //   (she is a free link). 不死: a hit or 流失 that would knock her out leaves her at 1 HP, untargetable and blocking nothing, and
-//   the skill ends on the next tick. At the end she 【返回】s to the tile she left (her SP emptied; the max HP drop keeps the ratio,
+//   the skill ends on the next tick. At the end she 【返回】s to the tile she left — the 0.4 s cast of the skill's RespawnEnd
+//   ability first (RESPAWN_END: invincible, blocking nothing, no attack) — (her SP emptied; the max HP drop keeps the ratio,
 //   so after a fatal blow she stands at ≤ 1 HP) with 1 s of 不死. The tile she left keeps the 路标形态 重构体 the move leaves
 //   there (PRTS S3 备注 "完成移动时在原位置部署另一个路标形态的重构体作为【返回】移动的标志物"; PRTS 重构体: 无敌, not selectable by
 //   either side, blocks nothing): modelled by what it does to the field — the tile is held for her (Battle.holdTile), so no
@@ -81,6 +83,7 @@ import { chainHealNext } from '../../../ai.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
+/** @import { Hook } from '../../../battle/hooks.js' */
 
 const S1 = 'skchr_monstr_1';
 const S2 = 'skchr_monstr_2';
@@ -93,6 +96,14 @@ const S2_EXTRA_DELAY = 0.6;
 const PROSTS_BLEED_IV = 0.1;
 const PROSTS_BLEED_FIRST = 1;
 /**
+ * The 重构体 lands in its prefab's first mode, Route, whose passive prosts_passive[route] switches it 0.05 s later
+ * (triggerInterval, one trigger) to Default (mode 1; mode 2 S3 is the 路标形态 marker's) — the mode of its aura (Talents/1),
+ * its 流失 (prosts_t_1[born_charge], 1 s after that) and its free-link passive monstr[free_jump] (official client).
+ */
+const PROSTS_ROUTE = 0.05;
+/** Its Default mode is on (PROSTS_ROUTE after it landed). @param {Battle} battle @param {Unit} t */
+const prostsDefault = (battle, t) => battle.time + 1e-9 >= num(t.mem.defaultAt, 0);
+/**
  * The 重构体's ATK aura (its Talents/1: an AuraAbility — no interval field, it updates every tick, AuraAbility.OnTick;
  * `_removeBuffWhenTargetLeave` — here the buff outlives a leaver by installAura's 0.1 s margin).
  */
@@ -103,6 +114,16 @@ const S3_BLEED_IV = 0.1;
 const S3_TRIGGER_PROFILE = Object.freeze({ canHitFly: false });
 /** S3: 不死 after the return (monstr_s_3[end_undeadable_restore] lifeTime). */
 const RETURN_UNDEAD = 1;
+/**
+ * S3's 【返回】 is the cast of its RespawnEnd ability as the skill ends (official client: skill prefab skchr_monstr_3, its
+ * `_restoreAbility`): an EmptyAnimatedAbility with no clip of its own (`_animKey` empty) and `_timeMode` 2 SPECIFIED, so its
+ * cast lasts its `_cooldown`, 0.4 s (AbstractAnimatedAbility.get_cooldown; a clip-less cast keeps that attack time —
+ * docs/rules/sim.md 「클립이 없는 스킬」). monstr_respawn_end runs from its cast start to its cast end; the move
+ * (WithdrawTokens of the 路标形态 marker, then RespawnCharacter) is its ON_CAST_END action.
+ */
+export const RESPAWN_END = 0.4;
+/** monstr_respawn_end: INVINCIBLE, SP_RECOVER_STOPPED, SKILL_NOT_ACTIVATABLE, BLOCK_FREE, FORCE_DISARMED during that cast. */
+export const RETURN_GUARD_KEY = 'skill:monstr:respawnEnd';
 /** How often a waiting 重构体 tries to come back once ready (the client's AutoChessBattleTrigger loop). */
 const RETRY = AUTO_TRIGGER_INTERVAL;
 
@@ -139,7 +160,7 @@ const nearX4 = (a, b) => Math.abs(a.tileR - b.tileR) <= 1 && Math.abs(a.tileC - 
  */
 function chainFrom(battle, unit, main, base, { count, step, extra, mainDone = false, selfFree = false }) {
   /** @param {Unit} t */
-  const free = (t) => isProstsOf(t, unit) || (selfFree && t === unit);
+  const free = (t) => (isProstsOf(t, unit) && prostsDefault(battle, t)) || (selfFree && t === unit);
   let amount = base;
   if (!mainDone) battle.heal(unit, main, amount, HEAL_OPTS);
   let counted = free(main) ? 0 : 1;
@@ -169,11 +190,12 @@ function prostsKit(owner, { atk }) {
       const dps = num(t.def?.traitBb?.damage_per_second, 80);
       // (its 不可阻挡 is the data's `abnormal`, monstr[block_free])
       battle.addBuff(t, { key: PROSTS_ABN_KEY, flags: { noHeal: true }, mods: { taunt: -1 }, persist: true, allowDead: true });
-      if (atk > 0) installAura(battle, t, { key: PROSTS_ATK_KEY, select: (a) => a !== t && nearX4(a, t), mods: { atkPct: atk }, value: atk, interval: PROSTS_AURA_IV, visible: true });
+      if (atk > 0) installAura(battle, t, { key: PROSTS_ATK_KEY, select: (a) => a !== t && nearX4(a, t) && prostsDefault(battle, t), mods: { atkPct: atk }, value: atk, interval: PROSTS_AURA_IV, visible: true });
       battle.on('deploy', (c) => {
         if (c.unit !== t) return;
         const seq = t.deploySeq;
-        battle.after(PROSTS_BLEED_FIRST, () => {
+        t.mem.defaultAt = battle.time + PROSTS_ROUTE;
+        battle.after(PROSTS_ROUTE + PROSTS_BLEED_FIRST, () => {
           if (t.deploySeq !== seq || !up(t)) return;
           battle.every(PROSTS_BLEED_IV, (b, sched) => {
             if (t.deploySeq !== seq || !up(t)) { sched.cancel(); return; }
@@ -280,21 +302,40 @@ export default {
             unit.mem.mHome = null;
             unit.mem.mFatal = false;
             battle.removeBuff(unit, S3_UNDEAD_KEY);
-            battle.releaseTile(unit);
-            if (!h || !unit.alive || !unit.deployed) return;
-            // 【返回】 to the tile she left: SP emptied (S3_Restore ModifySp −100 %), 1 s 不死
-            const fromX = unit.x, fromY = unit.y, dir0 = unit.dir;
-            unit.dir = h.dir;
-            // (`back`: the return — the 路标形态 marker's mode ends there, render/fx/kitofficial.js)
-            // (RespawnEnd's RespawnCharacter: born anew as the move, Born = Skill_3_Back in mode S3_Restore — 1 s, as above)
-            if (!battle.moveRedeploy(unit, h.r, h.c, { clearSp: true, clip: 'back', born: true })) {
-              // 不能返回的场合（地块已不合法/标志物已不存在）自身将被击倒 (PRTS S3 备注)
-              unit.dir = dir0;
-              battle.kill(unit, null);
-              return;
-            }
-            battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY, back: 1, k: 'monstr:s3back' }); // RespawnEnd's sound
-            unit.mem.mUndeadUntil = battle.time + RETURN_UNDEAD;
+            if (!h || !unit.alive || !unit.deployed) { battle.releaseTile(unit); return; }
+            // the RespawnEnd cast (RESPAWN_END): monstr_respawn_end from its cast start — invincible, blocking nothing, no SP, no
+            // skill, no attack (the swing under way too); its abnormalImmunes / abnormalAntis STUNNED, FROZEN: one she carries
+            // ends and none lands meanwhile. Its [finish_eff] ends monstr[free_jump] then (the render's skill-off: its _dspr)
+            unit.swing = null;
+            battle.addBuff(unit, { key: RETURN_GUARD_KEY, duration: RESPAWN_END, refresh: 'replace', flags: { invulnerable: true, noBlock: true, noSp: true, skillLock: true, disarm: true }, tags: ['skill'] });
+            battle.releaseBlocked(unit);
+            battle.removeStatus(unit, 'stun');
+            battle.removeStatus(unit, 'freeze');
+            const immune = battle.on('beforeStatus', (c) => {
+              if (c.target === unit && (c.status === 'stun' || c.status === 'freeze')) c.cancel = true;
+            }, { owner: unit });
+            const seq = unit.deploySeq;
+            // its cast end (ON_CAST_END): WithdrawTokens (the marker: the tile held till now), then RespawnCharacter onto her
+            // located tile
+            battle.after(RESPAWN_END, () => {
+              battle.off(/** @type {Hook} */ (immune));
+              battle.removeBuff(unit, RETURN_GUARD_KEY);
+              battle.releaseTile(unit);
+              if (!unit.alive || !unit.deployed || unit.deploySeq !== seq) return;
+              // 【返回】 to the tile she left: SP emptied (S3_Restore ModifySp −100 %), 1 s 不死
+              const fromX = unit.x, fromY = unit.y, dir0 = unit.dir;
+              unit.dir = h.dir;
+              // (`back`: the return — the 路标形态 marker's mode ends there, render/fx/kitofficial.js)
+              // (RespawnCharacter: born anew as the move, Born = Skill_3_Back in mode S3_Restore — 1 s, as above)
+              if (!battle.moveRedeploy(unit, h.r, h.c, { clearSp: true, clip: 'back', born: true })) {
+                // 不能返回的场合（地块已不合法/标志物已不存在）自身将被击倒 (PRTS S3 备注; the client's fail branch: InstantKill, KillTokens)
+                unit.dir = dir0;
+                battle.kill(unit, null);
+                return;
+              }
+              battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY, back: 1, k: 'monstr:s3back' }); // RespawnEnd's sound
+              unit.mem.mUndeadUntil = battle.time + RETURN_UNDEAD;
+            }, { owner: unit });
           },
         },
       },

@@ -574,10 +574,12 @@ export const FORTRESS_CLIPS = Object.freeze({
 /** @type {Readonly<Record<string, number>>} */
 export const MODEL_SHIFT = Object.freeze({ enemy_9021_acduml_2: 1 });
 /**
- * A skill's 【移动】 after which the operator shows its Front model until the skill ends or another deployment, whatever its
- * direction: charId → the deploy key (the sim's 'deploy' event 4th field). Mon3tr S3 — monstr_s_3[route] runs
+ * A skill's 【移动】 after which the operator shows its Front model until her next deployment, whatever its direction:
+ * charId → the deploy key (the sim's 'deploy' event 4th field). Mon3tr S3 — monstr_s_3[route] runs
  * ForceCharacterAnimatorFaceFront with its SwitchMode to S3_Reborn as she lands on her 重构体's tile (official client; her
- * Back model has none of that mode's clips).
+ * Back model has none of that mode's clips); she stays in that mode through the RespawnEnd cast after the skill (its
+ * Skill_3_End) until the 【返回】's RespawnCharacter makes her anew, 0.4 s after the skill's end (2026-12-09; before: the
+ * skill's end).
  */
 /** @type {Readonly<Record<string, string>>} */
 export const FACE_FRONT_DEPLOYS = Object.freeze({ char_4179_monstr: 'reborn' });
@@ -2229,7 +2231,7 @@ export class UnitView {
   setSkill(on, variant = null, endScale = 1) {
     if (on) this.statuses.add('skill'); else this.statuses.delete('skill');
     if (this.actor) this.actor.setSkill(on, variant, endScale);
-    if (!on && this._faceFront) { this._faceFront = false; this._syncModel(); }
+    // (the Front model of FACE_FRONT_DEPLOYS stays past the skill's end: until the next deployment — Mon3tr's 【返回】 0.4 s later)
     // a skill's sub-mode (FORMS `endsWithSkill`) ends with it — its End clip was chosen in that mode just above
     if (!on && this._formSpec()?.endsWithSkill) {
       this.form = null;

@@ -1020,8 +1020,9 @@ test('kitOfficialPlan (2026-11-03): 贝洛内\'s S3 moves and return; Mon3tr\'s 
   const p = (ev, o, b) => kitOfficialPlan(ev, o, b)?.play;
   assert.deepEqual(p('teleport', { id: 1, fromX: 5, fromY: 10 }, 'demetr'), [{ n: 'demetr_skill3_restart_begin_01', on: 'op', life: 'once' }]);
   assert.deepEqual(p('teleport', { id: 1, fromX: 4, fromY: 10 }, 'monstr'),
-    [{ n: 'token_monstr_prosts_skill_03_start', on: 'point', life: 'once', bundle: 'monstr_token' }, { n: 'monstr_skill_03_begin_02', on: 'op', life: 'once' }, { n: 'monstr_skill_03_begin_03', on: 'point', at: [4, 10], life: 'skill' }]);
-  assert.deepEqual(p('teleport', { id: 1, fromX: 6, fromY: 10, back: 1 }, 'monstr'), [{ n: 'monstr_skill_03_end_02', on: 'point', life: 'once' }]);
+    [{ n: 'token_monstr_prosts_skill_03_start', on: 'point', life: 'once', bundle: 'monstr_token' }, { n: 'monstr_skill_03_begin_02', on: 'op', life: 'once' }, { n: 'monstr_skill_03_begin_03', on: 'point', at: [4, 10], life: 'tag', tag: 'monstrMark', leave: true }]);
+  // the marker lasts until the 【返回】 — the RespawnEnd cast's end, 0.4 s after the skill's (its WithdrawTokens) —, not the skill's end
+  assert.deepEqual(kitOfficialPlan('teleport', { id: 1, fromX: 6, fromY: 10, back: 1 }, 'monstr'), { pass: false, stop: ['monstrMark'], play: [{ n: 'monstr_skill_03_end_02', on: 'point', life: 'once' }] });
   const shot = (n, hit) => ({ n, fly: 10, to: 'target', hit: [hit] });
   assert.deepEqual(p('veenVolley', { id: 1, target: 8, stored: 2, merged: 1 }, 'veen'),
     [{ ...shot('veen_trail_02', 'veen_attack_rank_02_hit_02'), mount: 5 }, { ...shot('veen_trail_01', 'veen_attack_rank_01_hit_02'), mount: 6 }, { ...shot('veen_trail_01', 'veen_attack_rank_01_hit_02'), mount: 8 }]);

@@ -438,7 +438,8 @@ describe('선발 贝洛内 / 维伊 / 怒潮凛冬 / Mon3tr: buff, custom-trigge
   test('a battle: Mon3tr S3 — the move onto her 重构体, S3_Reborn attacks on the enemy she blocks, the return', { skip: NO_DATA }, () => {
     const units = [{ uid: 1, diy: { slot: SLOT5, charId: MONSTR, skillIndex: 2, uniEquipId: null }, row: 10, col: 4 },
       { uid: 2, kind: 'token', tokenId: PROSTS, ownerUid: 1, row: 10, col: 6 }];
-    const r = hear({ units, secs: 40, until: (h) => h.unit(1).skill.activations && !h.unit(1).skill.active,
+    // (until the 【返回】: the RespawnEnd cast's end, 0.4 s after the skill's — its buff goes then)
+    const r = hear({ units, secs: 40, until: (h) => h.unit(1).skill.activations && !h.unit(1).skill.active && !h.unit(1).findBuff('skill:monstr:respawnEnd'),
       prep: (h, u) => { h.spawn('e_d', { pos: [10, 5] }); u.skill.gainSp(999); } });
     assert.deepEqual(r.fx('teleport').filter((o) => o.id === r.u.id).map((o) => o.back ?? 0), [0, 1]);
     assert.equal(count(r.played, 'p_atk_kxdtctmpr_s'), 1, 'monstr_s_3[respawn]');

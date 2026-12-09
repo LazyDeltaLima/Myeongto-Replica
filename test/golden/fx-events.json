@@ -8492,7 +8492,6 @@
    "char_4179_monstr attackStart monstr_skill_03_start_01",
    "char_4179_monstr skillBuff monstr_skill_03_buff_01_root",
    "char_4179_monstr skillStart monstr_skill_03_begin_01",
-   "char_4179_monstr spawn monstr_skill_03_begin_03",
    "char_4179_monstr spawn:born common_char_birth_01 → self",
    "char_4179_monstr spawn:born monstr_skill_03_end_01 → self",
    "char_4179_monstr spawn:emit monstr_skill_03_buff_01 → self",
@@ -8504,6 +8503,7 @@
    "char_4179_monstr spawn:emit monstr_skill_03_buff_04_dspr → self",
    "char_4179_monstr spawn:emit monstr_skill_03_buff_05 → self",
    "char_4179_monstr spawn:emit monstr_skill_03_buff_05_dspr → self",
+   "char_4179_monstr spawn:monstrMark monstr_skill_03_begin_03",
    "token_10050_monstr_prosts spawn:born token_monstr_prosts_start → self",
    "token_10050_monstr_prosts spawn:tokAura token_monstr_prosts_idle → self"
   ],
@@ -8976,7 +8976,6 @@
    "char_4179_monstr attackStart monstr_skill_03_start_01",
    "char_4179_monstr skillBuff monstr_skill_03_buff_01_root",
    "char_4179_monstr skillStart monstr_skill_03_begin_01",
-   "char_4179_monstr spawn monstr_skill_03_begin_03",
    "char_4179_monstr spawn:born common_char_birth_01 → self",
    "char_4179_monstr spawn:born monstr_skill_03_end_01 → self",
    "char_4179_monstr spawn:emit monstr_skill_03_buff_01 → self",
@@ -8988,6 +8987,7 @@
    "char_4179_monstr spawn:emit monstr_skill_03_buff_04_dspr → self",
    "char_4179_monstr spawn:emit monstr_skill_03_buff_05 → self",
    "char_4179_monstr spawn:emit monstr_skill_03_buff_05_dspr → self",
+   "char_4179_monstr spawn:monstrMark monstr_skill_03_begin_03",
    "token_10050_monstr_prosts spawn:born token_monstr_prosts_start → self",
    "token_10050_monstr_prosts spawn:tokAura token_monstr_prosts_idle → self"
   ],

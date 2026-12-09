@@ -958,8 +958,9 @@ export const KIT_OFFICIAL = {
   // demetr_s3[effect_1] — ON_BUFF_START CreateEffect demetr_skill3_restart_begin_01 on him (`_constDirection` UP).
   // Mon3tr S3 策略：熔毁: the 【移动】 onto her 重构体's tile — the S3_Reborn mode's monstr_s_3[reborned_passive] creates
   // monstr_skill_03_begin_02 on her; the 路标形态 marker on the tile she left (a 重构体 switched to its mode 2: prosts_s_3[mode]
-  // holds prost_s_3[[effect] monstr_skill_03_begin_03, its model hidden by common_spine_hide) until the skill ends; the 【返回】
-  // (`back`): that mode ends where she lands — ON_BUFF_FINISH CreateEffect monstr_skill_03_end_02. (2026-11-04) the 重构体 she
+  // holds prost_s_3[[effect] monstr_skill_03_begin_03, its model hidden by common_spine_hide) until the 【返回】 (`back`), the end
+  // of the RespawnEnd cast 0.4 s after the skill (its WithdrawTokens — 2026-12-09; before: the skill's end) or her leaving: that
+  // mode ends where she lands — ON_BUFF_FINISH CreateEffect monstr_skill_03_end_02. (2026-11-04) the 重构体 she
   // lands on is withdrawn with token_monstr_prosts[eff] token_monstr_prosts_skill_03_start (monstr_s_3_buff[self] ON_BUFF_START)
   teleport: {
     yu: cite('yu_s_2[try_tp]', () => ({ play: [once('yu_skill2_teleport_02', 'id')] })),
@@ -967,9 +968,9 @@ export const KIT_OFFICIAL = {
     shu: cite('shu_s_3[enemy][mark]', () => ({ play: [once('shu_teleport_hit', 'id'), once('shu_teleport_hit_02', 'point')] })),
     demetr: cite('demetr_s3[effect_1]', () => ({ play: [once('demetr_skill3_restart_begin_01')] })),
     monstr: cite(['monstr_s_3[reborned_passive]', 'prost_s_3[[effect]', 'prosts_s_3[mode]', 'token_monstr_prosts[eff]'], (o) => (Number(o.back)
-      ? { play: [once('monstr_skill_03_end_02', 'point')] }
+      ? { stop: ['monstrMark'], play: [once('monstr_skill_03_end_02', 'point')] }
       : { play: [{ ...once('token_monstr_prosts_skill_03_start', 'point'), bundle: 'monstr_token' }, once('monstr_skill_03_begin_02'),
-        { n: 'monstr_skill_03_begin_03', on: 'point', at: [Number(o.fromX), Number(o.fromY)], life: 'skill' }] })),
+        { n: 'monstr_skill_03_begin_03', on: 'point', at: [Number(o.fromX), Number(o.fromY)], life: 'tag', tag: 'monstrMark', leave: true }] })),
   },
   // (2026-11-10) 테리토리야's 国度 (Others/Direction/CommonAbilities/Kingdom): TileEffectFollowRangeBehaviour's `_tileEffectKey`
   // dminon_talent_range_01 on each tile of his range — one slot a tile, so a tile that stays keeps its effect; a tile the range
