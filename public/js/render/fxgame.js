@@ -219,7 +219,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ inst: FxInstance | null, tgt: View | null | undefined, x0: number, y0: number, z0?: number, tx: number, ty: number,
  *   tz?: number, k: number, dur: number, arc?: number, key?: string | null, src?: View, back?: number, rate?: number,
  *   phase?: number, ride?: View, d0?: number, gx?: number, gy?: number, still?: boolean, sink?: number,
- *   home?: { x: number, y: number, z: number }, side?: SideCurve | null, sideD?: number, [key: string]: unknown }} ShotRec a flying trail (`trails`: trailShot, launchTrail, stepTrails)
+ *   flown?: boolean, hx?: number, hy?: number, side?: SideCurve | null, sideD?: number, [key: string]: unknown }} ShotRec a flying trail (`trails`: trailShot, launchTrail, stepTrails)
  * @typedef {{ t: number, run: () => void, esrc?: unknown, etgt?: unknown, rate?: number }} Delayed a delayed run on the
  *   battle clock (`castsDelayed`)
  * @typedef {{ src: View, names: string[], buff: boolean, t: number, done?: Set<unknown> }} Pend a hit waiting for its
@@ -3237,7 +3237,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * with no trail drawn) and
    * 'boomerangAhead' { id, x, y, tx, ty, speed } (S2 恶魇: NarantS2Movement's AHEAD state runs on along its flight for the
    * blackboard's move_ahead_time at `_moveAheadSpeed` 1, then comes back). Her newest trail out leaves where it is now for
-   * that enemy or point; at its end it comes back to where it left her (stepTrails, `home`). false: no trail of hers is out
+   * that enemy or point; at its end it comes back to her hit point (stepTrails, `flown`). false: no trail of hers is out
    * (the stand-in draws).
    * @param {Ev} e
    * @param {Views} views
@@ -3257,7 +3257,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (!Number.isFinite(dx) || !Number.isFinite(dy) || (e[1] === 'bounce' && !tgt)) return false;
     const k = Math.min(1, rec.k);
     const x = rec.x0 + (rec.tx - rec.x0) * k, y = rec.y0 + (rec.ty - rec.y0) * k, z = lobZ(rec, k, LOB_NO_RAISE)[0];
-    rec.home ??= { x: rec.x0, y: rec.y0, z: rec.z0 ?? 0 };
+    rec.flown = true;
     Object.assign(rec, { x0: x, y0: y, z0: z, k: 0, phase: 0, arc: 0, tgt: tgt ?? null, dur: Math.max(0.04, Math.hypot(dx, dy) / speed) });
     delete rec.flat;
     if (tgt) Object.assign(rec, aimOf(tgt));
@@ -3343,15 +3343,27 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     inst.finishMain?.();
     if (l && fin > 0) { if (!(/** @type {number} */ (l.finishAt) <= clockS + fin)) l.finishAt = clockS + fin; } else inst.stop(true);
   }
+  /**
+   * 2026-12-09 (official client: AdvancedMovement / ParacurveMovement / NarantS3Movement `Comeback` fly back to the
+   * thrower's `Entity.hitMountPoint`, a live point, not to the Muzzle it left): a boomerang's way back ends at her hit point
+   * (shotTo) — taken again only when she moved.
+   * @param {ShotRec} rec @param {View} s
+   */
+  function backTo(rec, s) {
+    if (rec.hx === s.x && rec.hy === s.y) return;
+    const p = shotTo(s);
+    Object.assign(rec, { x0: p.x, y0: p.y, z0: p.z, hx: s.x, hy: s.y });
+  }
   /** Fly the trails one frame (game time); a trail that arrived ends as its projectile's main effect (finishShot). @param {number} g */
   function stepTrails(g) {
     for (let i = trails.length - 1; i >= 0; i--) {
       const rec = trails[i];
       if (rec.phase === 1) {
-        // local patch: a boomerang on its way back, from the hit point to where it left her (her Muzzle) at
+        // local patch: a boomerang on its way back, from the hit point to her hit point (backTo) at
         // .25 of its speed, turned to her (`_rotateToTarget`); caught there — or gone with her — it is gone at once (its
         // wheel is a 5 s particle: stopped, it hung where it ended)
         const home = !!rec.src && rec.src.alive !== false && !rec.src.remove;
+        if (home) backTo(rec, /** @type {View} */ (rec.src));
         rec.k = Math.max(0, rec.k - g / /** @type {number} */ (rec.back));
         placeTrail(rec);
         bodyTurn(rec.inst, /** @type {FxMods} */ (mod).THREE, flightDir(rec, Math.min(1, rec.k), -1), undefined, rec.key);
@@ -3371,9 +3383,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       rec.k += g * (rec.rate ?? 1) / rec.dur;
       placeTrail(rec);
       if (rec.k >= 1 && rec.back) { // local patch: turns back at the hit point
-        // (2026-12-09) one that flew on (boomerangOn) comes back from where it is to where it left her
-        const h = rec.home;
-        if (h) { rec.x0 = h.x; rec.y0 = h.y; rec.z0 = h.z; delete rec.flat; rec.back = Math.max(0.04, Math.hypot(rec.tx - h.x, rec.ty - h.y) / projSpeed('boomerangReturn')); }
+        // (2026-12-09) one that flew on (boomerangOn) comes back from where it is: its way back timed from there
+        delete rec.hx;   // (x0 is where it left her or flew on from: her hit point is taken anew)
+        if (rec.flown && rec.src) { backTo(rec, rec.src); rec.back = Math.max(0.04, Math.hypot(rec.tx - rec.x0, rec.ty - rec.y0) / projSpeed('boomerangReturn')); }
         rec.phase = 1; rec.k = 1; rec.tgt = null; continue;
       }
       if (rec.k >= 1) { finishShot(rec.inst); trails.splice(i, 1); }

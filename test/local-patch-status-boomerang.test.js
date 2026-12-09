@@ -162,8 +162,13 @@ describe('回环射手: the wheel in her hand while no boomerang of hers flies',
     assert.match(shot, /if \(e\[3\] === 'boomerang'\) \{\n\s+rec\.src = src; rec\.back = Math\.max\(0\.04, dist \/ projSpeed\('boomerangReturn'\)\); boomerangThrown\(src\);/);
     const step = s.slice(s.indexOf('function stepTrails('), s.indexOf("// ---- 荒芜拉普兰德 S3's wolves"));
     assert.match(step, /if \(rec\.k >= 1 && rec\.back\) \{[^\n]*\n(?:[^\n]*\n){0,3}\s+rec\.phase = 1; rec\.k = 1; rec\.tgt = null; continue;\n\s+\}/, 'turns back at the hit point');
-    // (2026-12-09) one that flew on (娜仁图亚's bounce / run ahead: boomerangOn) comes back from there to where it left her
-    assert.match(step, /const h = rec\.home;\n\s+if \(h\) \{ rec\.x0 = h\.x; rec\.y0 = h\.y; rec\.z0 = h\.z;/, 'comes back to where it left her');
+    // (2026-12-09, official client: the `Comeback` of AdvancedMovement / ParacurveMovement / NarantS3Movement flies to the
+    // thrower's hitMountPoint, docs/rules/fx.md 「선발 나란투야의 재능·S3 회수 폭발 이펙트」) every boomerang comes back to her
+    // hit point, not to the Muzzle it left; one that flew on (娜仁图亚's bounce / run ahead: boomerangOn) from where it is
+    const back = s.slice(s.indexOf('function backTo('), s.indexOf('function stepTrails('));
+    assert.match(back, /const p = shotTo\(s\);\n\s+Object\.assign\(rec, \{ x0: p\.x, y0: p\.y, z0: p\.z,/, 'the way back ends at her hit point (shotTo), not her Muzzle');
+    assert.match(step, /if \(rec\.phase === 1\) \{\n(?:[^\n]*\n){0,5}\s+if \(home\) backTo\(rec, /, 'followed on every frame of the way back');
+    assert.match(step, /delete rec\.hx;[^\n]*\n\s+if \(rec\.flown && rec\.src\) \{ backTo\(rec, rec\.src\);/, 'one that flew on comes back from there to her hit point');
     assert.match(step, /rec\.inst\?\.stop\(true\); trails\.splice\(i, 1\); boomerangCaught\(rec\.src\);/, 'caught: the wheel (a 5 s particle) goes at once');
     assert.match(s, /for \(const r of trails\) if \(r\.back\) boomerangCaught\(r\.src\);/, 'clear() hands the boomerangs back');
   });
