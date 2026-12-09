@@ -44,7 +44,7 @@ import { Grid, DEPLOY_REFUSED_TILES, HAND_TILES } from '../server/sim/grid.js';
 import { TRIG_SORTS } from '../server/sim/targeting.js';
 import { ENEMY_COLLIDER_RADIUS } from '../server/sim/constants.js';
 import { bandBondIds } from '../shared/bandBonds.js';
-import { statusKey, composeUnitRecord, standInRecord, unitForm } from '../shared/standIn.js';
+import { statusKey, composeUnitRecord, standInRecord, unitForm, chessBody } from '../shared/standIn.js';
 import { LOCAL_DIY_PICKS } from '../shared/local-diy.js';
 import { FULL_RANK, atRank, stripPotential } from '../shared/potential.js';
 import { isOwnSubMode, skillModeIndex, SKILL_SUB_MODES } from '../shared/skill-modes.js';
@@ -6370,6 +6370,63 @@ async function writeCards(chess, backups, charTable) {
   await rename(tmp, dest);
 }
 
+/**
+ * data/kit-only.json (docs/DATA.md §20): the units with a kit (the operator kits of server/sim/content/kits/index.js
+ * KITS, the enemy kits of server/sim/content/enemies.js KITS) that no season's data holds — an operator no chess body
+ * (shared/standIn.js chessBody) and no backups.json unit is, an enemy no enemies.json names: a unit a later table left
+ * out while its kit stays (2026-12-02: 鼠, 乌有 and three 规程 enemies). Every season's data counts — this run's own, the
+ * others' as written in data/ (as writeCards). The record of each is its official table's (this run's character /
+ * uniequip / enemy handbook tables), so the tools that work per unit keep its rows without a data record of it
+ * (tools/fetch-assets.mjs plans its models, icons and sounds; tools/local-extract/client_path.py kit_only: its
+ * extracted bindings and attack timing). A kit-only id the tables lack stops the run.
+ * @param {Record<string, any>} chess @param {Record<string, any>} backups @param {Record<string, any>} enemies this run's
+ * @param {any} ctx this run's tables
+ */
+async function writeKitOnly(chess, backups, enemies, ctx) {
+  const [{ KITS: opKits }, { KITS: enemyKits }] = await Promise.all([
+    import('../server/sim/content/kits/index.js'), import('../server/sim/content/enemies.js')]);
+  const readSeason = (id, name) => {
+    const own = join(ROOT, 'data', seasonDataDir(id), `${name}.json`);
+    return JSON.parse(readFileSync(existsSync(own) ? own : join(ROOT, 'data', `${name}.json`), 'utf8'));
+  };
+  const bodies = new Set(), enemyIds = new Set();
+  for (const id of [DEFAULT_SEASON, ...Object.keys(SEASONS).filter((s) => s !== DEFAULT_SEASON)]) {
+    const mine = id === SEASON;
+    if (!mine && id !== DEFAULT_SEASON && !existsSync(join(ROOT, 'data', seasonDataDir(id)))) continue;
+    for (const c of Object.values(mine ? chess : readSeason(id, 'chess'))) bodies.add(chessBody(c));
+    for (const u of Object.keys((mine ? backups : readSeason(id, 'backups')).units || {})) bodies.add(u);
+    for (const e of Object.keys(mine ? enemies : readSeason(id, 'enemies'))) enemyIds.add(e);
+  }
+  const operators = {}, outEnemies = {};
+  for (const id of Object.keys(opKits).filter((k) => !bodies.has(k)).sort()) {
+    const c = ctx.charTable[id];
+    if (!c) throw new Error(`data/kit-only.json: the kit ${id} is in no season's data and not in character_table`);
+    const modules = (ctx.uniequip?.charEquip?.[id] || []).map((e) => ctx.uniequip.equipDict[e])
+      .filter((m) => m && m.type !== 'INITIAL').map((m) => ({ typeIcon: m.typeIcon || null }));
+    operators[id] = {
+      name: c.name, subProfessionId: c.subProfessionId, nationId: c.nationId || null,
+      // `duration`: the table's top level (the extractors read only whether the skill is timed: char_modes.py skill_durations)
+      skills: (c.skills || []).filter((s) => s.skillId).map((s, index) => {
+        const sk = ctx.skillTable[s.skillId];
+        if (!sk) throw new Error(`data/kit-only.json: ${id}'s skill ${s.skillId} is not in skill_table`);
+        const top = sk.levels?.[sk.levels.length - 1];
+        return { index, skillId: s.skillId, iconId: sk.iconId || s.skillId, prefabId: top?.prefabId || s.skillId, duration: top?.duration ?? 0 };
+      }),
+      modules,
+    };
+  }
+  for (const id of Object.keys(enemyKits).filter((k) => !enemyIds.has(k)).sort()) {
+    const h = ctx.handbook?.enemyData?.[id];
+    if (!h) throw new Error(`data/kit-only.json: the enemy kit ${id} is in no season's data and not in enemy_handbook_table`);
+    outEnemies[id] = { name: h.name };
+  }
+  const own = resolve(OPTS.out) === resolve(join(ROOT, 'data', seasonDataDir(SEASON)));
+  const dest = join(own ? join(ROOT, 'data') : OPTS.out, 'kit-only.json');
+  const tmp = `${dest}.tmp-${process.pid}`;
+  await writeFile(tmp, JSON.stringify({ operators, enemies: outEnemies }, null, 1) + '\n');
+  await rename(tmp, dest);
+}
+
 async function main() {
   const t0 = Date.now();
   const ctx = await loadContext();
@@ -6430,6 +6487,7 @@ async function main() {
       await rename(tmp, dest);
     }
     await writeCards(chess, backups, ctx.charTable);
+    await writeKitOnly(chess, backups, enemies, ctx);
   }
   const report = {
     counts: {

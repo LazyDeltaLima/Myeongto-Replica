@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tools/assets/local-char-modes.json'
 # the effect bindings for the game's effect layer (render/fxgame.js), beside the extracted effects (git-ignored like them)
 FX_OUT = ROOT / 'public/assets/local/fx/modes.json'
-from client_path import bundle, bundle_copies, client_data  # noqa: E402
+from client_path import bundle, bundle_copies, client_data, kit_only  # noqa: E402
 DEFAULT_CLIENT = client_data()  # SP_CLIENT / .env / .client (client_path.py); --client overrides
 
 
@@ -71,10 +71,19 @@ def pre_table_operators():
     return out
 
 
+def kit_only_operators():
+    """{charId: [skill prefabId, …]} of the operators only a kit keeps (data/kit-only.json, client_path.py kit_only: a later
+    table left them out — 2026-12-02 鼠 char_4221_ju, 乌有 char_455_nothin). No chess record and no backups.json unit names
+    them, so without this a full run dropped their rows (maintainer decision 2026-12-08: their kits stay, so do their effects)."""
+    return {cid: [x.get('prefabId') or x.get('skillId') for x in (u.get('skills') or []) if isinstance(x, dict)]
+            for cid, u in kit_only(ROOT)['operators'].items() if isinstance(cid, str) and cid.startswith('char_') and isinstance(u, dict)}
+
+
 def backup_operators():
-    """The operators fought from a backups.json unit and not from a chess record: the 선발 picks, then the seasons' pre-table units."""
+    """The operators fought from a backups.json unit and not from a chess record: the 선발 picks, then the seasons' pre-table
+    units — and the operators only a kit keeps (kit_only_operators), read the same way."""
     out = diy_operators()
-    for cid, sk in pre_table_operators().items():
+    for cid, sk in [*pre_table_operators().items(), *kit_only_operators().items()]:
         out.setdefault(cid, sk)
     return out
 
@@ -123,6 +132,9 @@ def skill_durations():
                 continue
             for f in ((u or {}).get('forms') or {}).values():
                 skills += (f.get('skills') or []) if isinstance(f, dict) else []
+    # (the operators only a kit keeps: their official skills, data/kit-only.json)
+    for u in kit_only(ROOT)['operators'].values():
+        skills += (u.get('skills') or []) if isinstance(u, dict) else []
     for s in skills:
         if isinstance(s, dict) and isinstance(s.get('duration'), (int, float)):
             out.setdefault(s.get('prefabId') or s.get('skillId'), s['duration'])

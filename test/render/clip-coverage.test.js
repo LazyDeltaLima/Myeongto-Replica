@@ -8,7 +8,7 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installFakePixi } from './fakepixi.js';
@@ -98,9 +98,6 @@ test('every listed clip still exists, is still unplayed and has a well-formed st
   const now = unplayed();
   const stale = [];
   for (const [charId, clips] of Object.entries(UNPLAYED)) {
-    // an operator out of the season's tables is out of the manifest too (tools/fetch-assets.mjs) while its kit stays
-    // (乌有 since the 规程 tables of 2026-12-02): its entries wait for the model; once the kit goes, they go
-    if (!assets.chars?.[charId] && existsSync(path.join(ROOT, 'server/sim/content/kits/ops', `op-${charId.replace(/^char_\d+_/, '')}.js`))) continue;
     for (const [clip, status] of Object.entries(clips)) {
       if (!STATUS.test(status)) stale.push(`${charId} ${clip}: bad status ${JSON.stringify(status)}`);
       else if (!now.get(charId)?.has(clip)) stale.push(`${charId} ${clip}: played or gone — drop the entry`);

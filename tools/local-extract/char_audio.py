@@ -41,8 +41,8 @@ when, so tools/assets/plan.mjs reads them from tools/assets/local-char-audio.jso
 Usage (from the repo root): .venv-extract/bin/python tools/local-extract/char_audio.py [--client <…/Arknights_Data>]… [--id …]…
 Without --id: every operator char_modes.py covers + every summon of the game data (data_tokens). The clients: --client (repeatable), else
 the EN client and then the CN one (client_path.clients) — an operator or summon is read from the first that has its prefab
-(2026-12-02: the CN-only operators, whose entries an EN-only run left as they were). The enemies: those of data/enemies.json
-and of every season's data/seasons/<id>/enemies.json, the same way.
+(2026-12-02: the CN-only operators, whose entries an EN-only run left as they were). The enemies: those of data/enemies.json,
+of every season's data/seasons/<id>/enemies.json and of data/kit-only.json (the enemies only a kit keeps), the same way.
 Everything is (c) Hypergryph; private fan use only.
 """
 import argparse
@@ -54,7 +54,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from char_modes import load_tree, pool_char_ids, char_skill_prefabs, skills_tree  # noqa: E402
-from client_path import bundle, bundle_copies, bundle_glob, clients  # noqa: E402
+from client_path import bundle, bundle_copies, bundle_glob, clients, kit_only  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tools/assets/local-char-audio.json'
@@ -490,6 +490,8 @@ def main():
     enemies = dict(of_json(ROOT / 'data/enemies.json'))
     for p in sorted((ROOT / 'data/seasons').glob('*/enemies.json')):
         enemies.update(of_json(p))
+    for k, v in kit_only(ROOT)['enemies'].items():   # the enemies only a kit keeps (data/kit-only.json)
+        enemies.setdefault(k, v)
     eids = [i for i in ids if i.startswith('enemy_')] if a.id else sorted(enemies)
     for client in cls:
         if not eids:

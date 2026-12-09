@@ -577,7 +577,7 @@ print(json.dumps([c.kept(old, {'char_a'}, {'char_a', 'char_b', 'char_new'}), c.e
 print(json.dumps([c.kept_all(old, {'char_a'}), sorted(c.skills_of(['char_a', 'char_x'], {'char_a': ['sk_a1', None, 'sk_a2'], 'char_b': ['sk_b']}))]))`);
     assert.deepEqual(out, [{ char_b: 2, char_gone: 3 }, ['sk_a1', 'sk_a2']]);
   });
-  test('char_modes.py: the operator pool and skills include every other season\'s chess (data/seasons/<id>/chess.json), the current season first, and its pre-table units', () => {
+  test('char_modes.py: the operator pool and skills include every other season\'s chess (data/seasons/<id>/chess.json), the current season first, its pre-table units and the operators only a kit keeps', () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'sp-extract-seasons-'));
     try {
       const write = (rel, doc) => { mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); writeFileSync(path.join(dir, rel), JSON.stringify(doc)); };
@@ -591,12 +591,15 @@ print(json.dumps([c.kept_all(old, {'char_a'}), sorted(c.skills_of(['char_a', 'ch
         char_8_pre: { charId: 'char_8_pre', preTable: { tier: 1 }, forms: { '1/55/4/0': { skills: [{ prefabId: 'sk_pre1', duration: -1 }, { prefabId: 'sk_pre2', duration: 35 }] } } },
         char_7_backup: { charId: 'char_7_backup', forms: { '1/55/4/0': { skills: [{ prefabId: 'sk_backup', duration: 5 }] } } },
       } });
+      // an operator only a kit keeps (data/kit-only.json, tools/build-data.mjs writeKitOnly: a later table left it out)
+      write('data/kit-only.json', { operators: { char_6_kit: { name: 'k', skills: [{ index: 0, skillId: 'sk_kit', prefabId: 'sk_kit', duration: 20 }] } }, enemies: {} });
       const src = `import sys, json\nfrom pathlib import Path\nsys.path.insert(0, ${JSON.stringify(TOOL)})\nimport char_modes as m\nm.ROOT = Path(${JSON.stringify(dir)})\n`
         + 'print(json.dumps([m.pool_char_ids(), m.char_skill_prefabs(), m.skill_durations()]))';
       const r = spawnSync(PY, ['-c', src], { encoding: 'utf8', env: ENV });
       assert.equal(r.status, 0, r.stderr);
-      assert.deepEqual(JSON.parse(r.stdout), [['char_1_a', 'char_8_pre', 'char_9_new'],
-        { char_1_a: ['sk_a'], char_9_new: ['sk_new'], char_8_pre: ['sk_pre1', 'sk_pre2'] }, { sk_a: 10, sk_new: 0, sk_pre1: -1, sk_pre2: 35 }]);
+      assert.deepEqual(JSON.parse(r.stdout), [['char_1_a', 'char_6_kit', 'char_8_pre', 'char_9_new'],
+        { char_1_a: ['sk_a'], char_9_new: ['sk_new'], char_8_pre: ['sk_pre1', 'sk_pre2'], char_6_kit: ['sk_kit'] }, { sk_a: 10, sk_new: 0, sk_pre1: -1, sk_pre2: 35, sk_kit: 20 }],
+        'an operator only a kit keeps is read like a pre-table unit (char_modes.py kit_only_operators; docs/DATA.md §20)');
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
   test('add_operator.py: codenames, and only a row that names none of the added operators counts as moved', () => {

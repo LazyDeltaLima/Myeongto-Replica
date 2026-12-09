@@ -125,8 +125,8 @@ describe('规程 enemy sounds (2026-11-12)', () => {
   test('the ability sounds the sound facts missed: 鼓手\'s aoeAttack, 帕拉杜利斯\'s rush (local-char-audio.json → manifest sk)', { skip: NO_DATA }, () => {
     const u = MANIFEST.audio.sfx.units;
     assert.ok(u.enemy_1376_ltndru.sk?.aoeattack?.some((c) => file(c.u) === 'e_atk_drmsndwv.mp3'), '鼓手 aoeAttack ON');
-    // (out of the 2026-12-02 tables, 神勇的帕拉杜利斯 is out of the manifest too: tools/fetch-assets.mjs lists the season's enemies)
-    if (!leftTheTables('enemy_10163_mnctur_2')) assert.ok(u.enemy_10163_mnctur_2.sk?.rush?.some((c) => file(c.u) === 'e_atk_lghtnhrshk.mp3'), 'rush START');
+    // (out of the 2026-12-02 tables, 神勇的帕拉杜利斯 stays in the manifest while its kit stays: data/kit-only.json, docs/DATA.md §20)
+    assert.ok(u.enemy_10163_mnctur_2.sk?.rush?.some((c) => file(c.u) === 'e_atk_lghtnhrshk.mp3'), 'rush START (an enemy only a kit keeps: tools/fetch-assets.mjs plans data/kit-only.json)');
     const a = manager();
     a.setFieldUnits([{ id: 1, kind: 'enemy', side: 'enemy', spine: 'enemy_1376_ltndru' }]);
     a.handleBattleEvents([fxEvent('enemySkill', { x: 0, y: 0, id: 1, ability: 'aoeAttack', n: 1 })]);

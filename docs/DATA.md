@@ -820,3 +820,19 @@ character_table (`cardExtra`, which stops the build on an id the table lacks). `
 browser localizes it with the overlays' `names` map, `data.localeName`). Read by the server's `room.card` check
 (`server/lobby.js cardAllowed`: a season the server offers) and the browser's picker (`public/js/ui/seatArt.js`
 `cardOperators`); `test/ui/room-cards.test.js` checks it against the current chess / backups.
+
+## 20. `kit-only.json` — the units only a kit keeps — `{ operators: { charId: Op }, enemies: { id: { name } } }`
+
+Written by `tools/build-data.mjs` (`writeKitOnly`, after `cards.json`): the operator kits (`server/sim/content/kits/index.js`
+`KITS`) whose charId no season's data has as a chess body (`shared/standIn.js` `chessBody`) or a `backups.json` unit, and
+the enemy kits (`server/sim/content/enemies.js` `KITS`) no season's `enemies.json` names — units a later table left out
+while their kits stay (the 2026-12-02 规程 tables: 鼠 `char_4221_ju`, 乌有 `char_455_nothin`, 无畏掷弹兵
+`enemy_1405_boomer_2`, 神勇的帕拉杜利斯 `enemy_10163_mnctur_2`, 搏命享受者 `enemy_10196_ubba_2`). Every season counts, this
+run's own data and the others' as written in `data/` (as `cards.json`), so building either season writes the same file.
+`Op` = `{ name, subProfessionId, nationId, skills: [{ index, skillId, iconId, prefabId, duration }], modules: [{ typeIcon }] }`
+from this run's character_table / skill_table (`duration`: the top level's) / uniequip_table (the modules past the
+INITIAL one); an enemy's `name` from enemy_handbook_table. An id the tables lack stops the build. The game never reads
+it: the tools that work per unit read it so that a full run keeps these units' rows — `tools/fetch-assets.mjs` plans
+their models, icons, sounds and module icons (`dataExtras`), and `tools/local-extract/client_path.py` `kit_only` feeds
+`char_modes.py` `backup_operators` (every extractor's operator list), `enemy_keys`, `enemy_bindings.py` `enemy_table`
+and `char_audio.py`'s enemies (maintainer decision 2026-12-08: their kits stay, so do their effects).

@@ -46,7 +46,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from client_path import bundle, bundle_copies, bundle_files, client_data, plain_bundle_name  # noqa: E402
+from client_path import bundle, bundle_copies, bundle_files, client_data, kit_only, plain_bundle_name  # noqa: E402
 from char_modes import load_tree  # noqa: E402
 from enemy_projectiles import reach_ground  # noqa: E402
 
@@ -154,11 +154,14 @@ def data_files(name):
 
 
 def enemy_table():
-    """{enemy id: record} of data/enemies.json, then the ids only a season's enemies.json has."""
+    """{enemy id: record} of data/enemies.json, then the ids only a season's enemies.json has, then the enemies only a kit
+    keeps (data/kit-only.json: client_path.py kit_only — bound by their own prefab, as before a table left them out)."""
     E = {}
     for p in data_files('enemies.json'):
         for k, v in json.loads(p.read_text(encoding='utf-8')).items():
             E.setdefault(k, v)
+    for k, v in kit_only(ROOT)['enemies'].items():
+        E.setdefault(k, v)
     return E
 
 

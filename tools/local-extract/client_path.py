@@ -245,10 +245,20 @@ def is_current_bundle(client, path):
     return True
 
 
+def kit_only(root=None):
+    """<root, default the repository>/data/kit-only.json (tools/build-data.mjs writeKitOnly): {'operators': {charId: record}, 'enemies': {id: record}} —
+    the units a kit keeps that no season's data holds (a later table left them out). A tool that reads per unit reads
+    these too, so a full run keeps their rows (maintainer decision 2026-12-08: their kits stay, so do their effects)."""
+    p = Path(root or ROOT) / 'data/kit-only.json'
+    j = json.loads(p.read_text(encoding='utf-8')) if p.exists() else {}
+    return {'operators': j.get('operators') or {}, 'enemies': j.get('enemies') or {}}
+
+
 def enemy_keys(season_new=False):
     """The enemy keys a tool reads (their record keys and the `prefabKey` / `spine` they name): those of data/enemies.json,
-    and of every season's data/seasons/<id>/enemies.json. `season_new`: only the seasons' enemies data/enemies.json lacks
-    (a run that adds a season's new enemies and leaves every row of the current one as it is)."""
+    of every season's data/seasons/<id>/enemies.json and of data/kit-only.json (kit_only). `season_new`: only the seasons'
+    enemies data/enemies.json lacks (a run that adds a season's new enemies and leaves every row of the current one as it
+    is)."""
     def of(path):
         if not path.exists():
             return {}
@@ -260,6 +270,7 @@ def enemy_keys(season_new=False):
         recs.update({k: v for k, v in of(p).items() if not (season_new and k in base)})
     if not season_new:
         recs.update(base)
+        recs.update({k: v for k, v in kit_only(ROOT)['enemies'].items() if k not in recs})
     out = set(recs)
     for e in recs.values():
         if isinstance(e, dict):

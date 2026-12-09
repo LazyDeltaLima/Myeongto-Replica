@@ -197,6 +197,9 @@ export function resolveProxyPrefix(source, offline = false, value = process.env.
  * and its summons (the record's `tokens`) their models.
  * A season's pre-table unit (`preTableUnits`: the units of data/seasons/<id>/backups.json marked `preTable`, tools/build-data.mjs
  * PRE_TABLE_PIECES — an operator its coming update adds, fought before its chess record exists) is planned as a backups.json unit.
+ * An operator only a kit keeps (`kitOnly`: data/kit-only.json `operators`, tools/build-data.mjs writeKitOnly — a later table
+ * left it out, its kit stays) is planned from its official record there, as a season piece: its model, icons, sounds and
+ * module type icons stay in data/assets.json (tools/fetch-skin-models.mjs reads its default model for its skins).
  * @typedef {{ index?: number, skillId: string, iconId?: string }} ExtraSkill a skill of a unit form or a chess record
  * @typedef {{ name?: string, subProfessionId?: string, nationId?: string, skills?: ExtraSkill[], modules?: { typeIcon?: string }[],
  *   forms?: Record<string, { skills?: ExtraSkill[], modules?: { typeIcon?: string }[] }>, standsIn?: unknown[], tokens?: string[] }} ExtraUnit
@@ -205,8 +208,9 @@ export function resolveProxyPrefix(source, offline = false, value = process.env.
  * @param {Record<string, ExtraUnit> | null} chess data/chess.json (or null)
  * @param {ExtraUnit[]} [seasonPieces] chess records of a hidden season
  * @param {Record<string, ExtraUnit>} [preTableUnits] the seasons' pre-table units by charId
+ * @param {Record<string, ExtraUnit>} [kitOnly] data/kit-only.json `operators` by charId
  */
-export function dataExtras(backups, chess, seasonPieces = [], preTableUnits = {}) {
+export function dataExtras(backups, chess, seasonPieces = [], preTableUnits = {}, kitOnly = {}) {
   const extraOperators = {};
   const moduleTypes = new Set();
   // local patch: an owned-6★ 自选 pick this server does not offer (shared/local-diy.js) and no 补位 stand-in plans no art
@@ -228,6 +232,12 @@ export function dataExtras(backups, chess, seasonPieces = [], preTableUnits = {}
     if (!body || extraOperators[body]) continue;
     const skills = (c.skills || []).map((sk, i) => ({ index: sk.index ?? i, skillId: sk.skillId, iconId: sk.iconId || sk.skillId }));
     extraOperators[body] = { name: c.name, subProfessionId: c.subProfessionId, nationId: c.nationId, skills };
+  }
+  for (const [id, u] of Object.entries(kitOnly || {})) {
+    for (const m of u?.modules || []) if (m.typeIcon) moduleTypes.add(m.typeIcon);
+    if (extraOperators[id]) continue;
+    const skills = (u.skills || []).map((sk, i) => ({ index: sk.index ?? i, skillId: sk.skillId, iconId: sk.iconId || sk.skillId }));
+    extraOperators[id] = { name: u.name, subProfessionId: u.subProfessionId, nationId: u.nationId, skills };
   }
   const ownerOf = (key) => String(key).split('@')[0];
   const tokenIds = Object.entries(backups?.tokens || {}) // local patch: no summons of a dropped pick
@@ -497,7 +507,8 @@ async function main() {
   // enemy's skill puts down (enemies.json `devices`: 黄金回响 trap_185_vtlntw) are drawn as tokens
   const deviceIds = [...new Set([...Object.values(dataWaves || {}), ...Object.values(dataEnemies || {})]
     .flatMap((w) => (w?.devices || []).map((d) => d?.key)).filter(Boolean))];
-  const extras = dataExtras(dataBackups, dataChess, await hiddenSeasonPieces(), await preTableUnits());
+  const kitOnly = await readJson('data/kit-only.json').catch(() => null);
+  const extras = dataExtras(dataBackups, dataChess, await hiddenSeasonPieces(), await preTableUnits(), kitOnly?.operators);
   const extraHandbook = {};
   for (const b of Object.values(dataBosses || {})) if (b?.enemyKey && typeof b.handbookId === 'string') extraHandbook[b.enemyKey] = b.handbookId;
   const localEnemySpines = await syncLocalSpines(opts, 'enemy');
@@ -509,7 +520,7 @@ async function main() {
     assets07, ops03, enemies05, maps05, audio, modelsData, charword, voiceLang: opts.voiceLang,
     // default: only the slots a battle can play (plan.mjs VOICE_BATTLE_SLOTS); --voice-all takes the whole official set
     voiceSlots: opts.voiceAll ? null : undefined,
-    extraEnemyIds: [...Object.keys(dataEnemies || {}), ...await seasonEnemyIds()],
+    extraEnemyIds: [...Object.keys(dataEnemies || {}), ...await seasonEnemyIds(), ...Object.keys(kitOnly?.enemies || {})],
     extraTokenIds: [...Object.keys(dataTokens || {}), ...extras.tokenIds, ...deviceIds],
     extraHandbook,
     localEnemySpines,

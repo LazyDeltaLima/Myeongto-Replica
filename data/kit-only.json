@@ -1,0 +1,67 @@
+{
+ "operators": {
+  "char_4221_ju": {
+   "name": "矩",
+   "subProfessionId": "siegesniper",
+   "nationId": "yan",
+   "skills": [
+    {
+     "index": 0,
+     "skillId": "skchr_ju_1",
+     "iconId": "skchr_ju_1",
+     "prefabId": "skchr_ju_1",
+     "duration": 0
+    },
+    {
+     "index": 1,
+     "skillId": "skchr_ju_2",
+     "iconId": "skchr_ju_2",
+     "prefabId": "skchr_ju_2",
+     "duration": 30
+    }
+   ],
+   "modules": [
+    {
+     "typeIcon": "sie-x"
+    }
+   ]
+  },
+  "char_455_nothin": {
+   "name": "乌有",
+   "subProfessionId": "merchant",
+   "nationId": "yan",
+   "skills": [
+    {
+     "index": 0,
+     "skillId": "skchr_nothin_1",
+     "iconId": "skchr_nothin_1",
+     "prefabId": "skchr_nothin_1",
+     "duration": 5
+    },
+    {
+     "index": 1,
+     "skillId": "skchr_nothin_2",
+     "iconId": "skchr_nothin_2",
+     "prefabId": "skchr_nothin_2",
+     "duration": -1
+    }
+   ],
+   "modules": [
+    {
+     "typeIcon": "mer-x"
+    }
+   ]
+  }
+ },
+ "enemies": {
+  "enemy_10163_mnctur_2": {
+   "name": "神勇的帕拉杜利斯"
+  },
+  "enemy_10196_ubba_2": {
+   "name": "搏命享受者"
+  },
+  "enemy_1405_boomer_2": {
+   "name": "无畏掷弹兵"
+  }
+ }
+}

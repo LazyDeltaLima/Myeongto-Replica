@@ -1765,7 +1765,11 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 ## 스킨 모델 소재 (2026-11-16, 관리자 결정 「스킨 소재는 전부」)
 
 - 무엇: 우리 오퍼레이터(`data/assets.json chars`, 전투 모델이 있는 221명)와 소환물(`tokens`, 그리고 오퍼레이터 스킨의 `tokenSkinMap`이 입히는
-  소환물)의 공식 스킨 전부의 전투 Spine 모델. 목록은 공식 스킨 표(`excel/skin_table.json` `charSkins`)에서 `battleSkin.skinOrPrefabId`가 자기 프리팹인
+  소환물)의 공식 스킨 전부의 전투 Spine 모델. `chars`에는 표에서 빠졌지만 키트가 남은 오퍼레이터(`data/kit-only.json`, docs/DATA.md §20 — 쥐
+  `char_4221_ju`·우요우 `char_455_nothin`)도 든다(관리자 결정 2026-12-08: 키트가 남으면 그 자료도). 전에는 12-02 표 뒤 `fetch-assets.mjs`가 우요우의
+  기본 모델을 빼서 `fetch-skin-models.mjs`가 그 스킨에서 멈췄고, 그 뒤의 스킨(골든글로우 셋·니어 더 래디언트 나이트 `epoque#17`·파투스
+  `whirlwind#5`의 믹스 클립 역할)이 실리지 않았다. 재발 방지: 원인 제거 — 오퍼레이터 목록을 데이터 기록과 `data/kit-only.json`에서 읽음
+  (`tools/fetch-assets.mjs dataExtras`). 목록은 공식 스킨 표(`excel/skin_table.json` `charSkins`)에서 `battleSkin.skinOrPrefabId`가 자기 프리팹인
   것이다(`DefaultSkin`·null은 기본 모델). 2026-11-16 기준 오퍼레이터 스킨 266벌(178명), 소환물 스킨 49벌. 오퍼레이터 스킨은 `tokenSkinMap`(소환물 →
   소환물 스킨 키)을 같이 적는다.
 - 스킨의 주인(2026-11-20): 기록의 `tmplId`가 있으면 그것, 없으면 `charId`(`skin_extract.py skin_owner`, 이름 번역의 `build-i18n.mjs skinOwner`도 같음).
