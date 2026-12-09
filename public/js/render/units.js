@@ -1212,6 +1212,9 @@ export class UnitView {
     this.remove = false;          // set when the death fade ended (owner removes the view)
     /** @type {DownState | null} */
     this.down = null;             // knocked out, waiting to redeploy: { until, total, state } (setDown) — no fade meanwhile
+    // a unit that is not alive keeps its shadow only while it lies down (setDown) or stands in a `stands` form; else the
+    // shadow goes the moment it ends (update: the shadow)
+    this.shadowKept = false;
     this._holdIn = 1;             // fade-in of a downed body back from an empty death clip's end (SpineActor.holdBody)
     this.gameT = 0;               // battle game time of the frame (render clock), for the redeploy ring's countdown and the element bar's refill
     this.el = null; this.elFill = 0; this.elUntil = 0; this.elDur = 0;   // shown element gauge (sync)
@@ -1521,8 +1524,8 @@ export class UnitView {
     this.info.form = k;
     const f = this._formSpec();
     // `stands`: a form the unit is in off the fight: no fade while it lasts, the fade when it ends without a return
-    if (!this.alive && f?.stands) { this.dying = 0; this.remove = false; this.alpha = 1; }
-    else if (!this.alive && prev?.stands) { this.dying = DIE_FADE_TAIL; this.dieDur = DIE_FADE_TAIL; }
+    if (!this.alive && f?.stands) { this.dying = 0; this.remove = false; this.alpha = 1; this.shadowKept = true; }
+    else if (!this.alive && prev?.stands) { this.dying = DIE_FADE_TAIL; this.dieDur = DIE_FADE_TAIL; this.shadowKept = false; }
     if (!this.actor) return;
     if (!this.alive && f?.stands) { this.actor.stand(f.roles, !fx ? null : f.mix ? f.mix[this._dieFrom ?? ''] ?? null : f.change || null); return; }
     if (SKIN_FORMS[id]) this.actor.setSkin(SKIN_FORMS[id][/** @type {string} */ (k)] ?? null);   // (null: no skin of that name)
@@ -2312,6 +2315,7 @@ export class UnitView {
   die(instant = false) {
     if (!this.alive) return;
     this.alive = false;
+    this.shadowKept = false;   // its shadow goes now (update: the shadow; setDown gives it back to a body lying down)
     this._modelDirty = true;
     this._dieForm = this._formSpec();
     // a form that ends with a knock-out (`endsOnDeath`: 烛煌 downed) — the death clip still comes from it (_dieForm)
@@ -2347,7 +2351,7 @@ export class UnitView {
     this._dieForm = null;
     this._dieSkill = false;
     this.dying = 0; this.remove = false; this.alpha = 1;
-    this.down = null;
+    this.down = null; this.shadowKept = false;
     this.hp = this.maxHp; this.ghostHp = this.hp;
     if (this.actor) this.actor.revive();
   }
@@ -2377,6 +2381,8 @@ export class UnitView {
     }
     if (this.zTarget == null) this.z = this.zTarget = groundZ(this.ctx, this.x, this.y); // never synced: its tile top
     this.dying = 0; // no death fade while down
+    this.shadowKept = true;   // the body lying under its ring keeps its shadow (and fades with it when it leaves)
+    // [ASSUMED: not yet checked against the client — the official body lying down is a dead-like dummy piece]
     const dn = this.down || (this.down = { until: 0, total: 0, state: /** @type {number} */ (DOWN_STATE.COUNTING) });
     dn.until = Number(d[1]) || 0;
     dn.total = Math.max(0, Number(d[2]) || 0);
@@ -2563,7 +2569,11 @@ export class UnitView {
     }
     // 深水区: hidden under the water (DEEP_SHADOW_FADE)
     const dry = this.enemyModel && this.z < 0 ? Math.max(0, 1 + this.z / DEEP_SHADOW_FADE) : 1;
-    this.shadow.alpha = this.bodyless || shadowless ? 0 : 0.5 * alpha * (this.lift > 0 ? 0.6 : 1) * dry;
+    // a unit that ended (died, withdrew, expired, leaked) has no shadow from that moment while its Die clip plays: the
+    // client's `Unit.OnFinish` turns the shadow off unless the prefab sets `_hideShadowOnRecycle`, which no operator,
+    // summon or enemy prefab does (docs/rules/render.md 「끝난 유닛의 그림자」); a body lying down or a `stands` form keeps it
+    const ended = !this.alive && !this.shadowKept;
+    this.shadow.alpha = this.bodyless || shadowless || ended ? 0 : 0.5 * alpha * (this.lift > 0 ? 0.6 : 1) * dry;
 
     // model / fallback
     const spineShown = this.actor && this.spineReady;

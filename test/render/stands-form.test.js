@@ -60,6 +60,7 @@ test('knocked out: Die into Idle_2, no fade, off the fight; ReBorn; back with no
   assert.equal(v.actor.current, 'Idle_2');
   assert.equal(v.remove, false, 'it stays');
   assert.ok(v.alpha > 0.9, 'in full');
+  assert.ok(v.shadow.alpha > 0.4, `its shadow stays with the pose (docs/rules/render.md 「끝난 유닛의 그림자」): ${v.shadow.alpha}`);
   v.setForm('reborn', { id: 7, form: 'reborn' });
   assert.equal(v.actor.current, 'Start', 'ReBorn');
   frames(v, 30);
