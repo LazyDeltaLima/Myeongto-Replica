@@ -211,7 +211,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   again?: (() => void) | null, posCell?: number[] | null, backSw?: FaceSwitch | null, rightSw?: FaceSwitch | null,
  *   backOf?: LiveEntry, sinkFrom?: View | Anchor | null, shotEnd?: number | null, offHeld?: boolean, paused?: boolean, frozen?: boolean,
  *   pzSelf?: boolean, pzBy?: Set<LiveEntry>, pzBeh?: Set<unknown>, tileZ?: number, fly?: Fly | null, flight?: ShotRec,
- *   bbSw?: BbSwitch, on?: unknown, tiled?: boolean, [key: string]: unknown }} LiveEntry a live effect (addLive):
+ *   bbSw?: BbSwitch, on?: unknown, tiled?: boolean, ownerHold?: boolean, [key: string]: unknown }} LiveEntry a live effect (addLive):
  *   its instance, what it follows, whose it is, when it ends
  * @typedef {{ from: THREE.Vector3 | null, to: THREE.Vector3 | null, dur: number, real: boolean, t: number,
  *   ease: (t: number) => number }} Fly a FlyToPredefinedLocation flight (startFly)
@@ -1277,6 +1277,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     layer.scene.add(inst.object);
     layer.n++;
     const l = { inst, ...entry, layer, posCell: inst.posCell || null };
+    // 2026-12-09 (official client: a buff's effect lives until FinishMe): a lasting effect (a buff, or no end of its own) whose
+    // root only emits others is held as playStatus holds one (emitsOnly) — Mon3tr S3_Reborn's monstr[free_jump] wrapper
+    // monstr_skill_03_buff_01_root was `done` as it was made, so it played only its OnFinishEmitter `_dspr` set at once
+    if (l.held === undefined && (l.buff || l.until === null) && emitsOnly(inst)) l.held = true;
     // 2026-11-16 (BuffsKeyAnimatorTrigger, fx_extract.py `animBuff`): the owner's buffs as its view tells them (fx/pause.js viewHoldsBuff)
     if (inst.def?.animBuff) inst.heldBuff = (key) => viewHoldsBuff(entryOwner(l), key);
     live.push(l);
@@ -1892,7 +1896,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const kids = [];
     for (const n of /** @type {string[]} */ (rec.effects)) {
       if (!fxIn(bundle, n)) continue;
-      kids.push(spawn(bundle, n, at, { owner: l.owner ?? null, buff: !!l.buff, on: unit?.id ?? l.on ?? null, tag: 'emit', until: rec.clear ? l.until : undefined },
+      // (2026-12-09, official client) a kid the wrapper does not keep (`_clearWhenFinish` off) and that its owner holds
+      // (`_holdByOwner` → Entity.HoldEffect) ends with that owner (Entity.OnFinish → ClearHoldEffects: FinishMe at once), not
+      // with its prefab's length: `ownerHold` (spawn) — only under a buff, which stopBuffs / stopOwned end with the owner
+      kids.push(spawn(bundle, n, at, { owner: l.owner ?? null, buff: !!l.buff, on: unit?.id ?? l.on ?? null, tag: 'emit', until: rec.clear ? l.until : undefined, ...(!rec.clear && unit && l.buff ? { ownerHold: true } : null) },
         { over: l.layer === layers.over, facing: unit ? efacing(unit) : 1 }));
     }
     return kids;
@@ -3586,7 +3593,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // 2026-10-24: a flying shot (`drop`) is moved by stepTrails, not pinned to the point it left (the live loop follows `view`
     // every frame — 流星 S2's arrow sat at her muzzle for the whole flight, maintainer report)
     const e = { view: drop ? null : at, ...entry, speed: sp, backSw: backSwitch(def, unit, bundle), rightSw: rightSwitch(def, unit, bundle), ...(drop ? { flight: drop } : null) };
-    if (e.until === undefined) e.until = clockS + (def.duration || 3) + 0.5 + inst.lead / sp;
+    if (e.until === undefined) e.until = e.ownerHold && unit && def.face?.hold ? null : clockS + (def.duration || 3) + 0.5 + inst.lead / sp;
     if (drop) { drop.inst = inst; placeTrail(drop); }
     const l = addLive(inst, e, split ? layers.split : over ? layers.over : layers.under);
     if (l && def.fly) startFly(l);   // 2026-10-24 (묶음 S5): a FlyToPredefinedLocation prefab played on its own flies too

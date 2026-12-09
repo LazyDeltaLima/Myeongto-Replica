@@ -185,3 +185,45 @@ test('mergeIndex merges the enemies\' `emitted` lists with the operators\'', () 
   const m = mergeIndex({ bundles: { a: ['x', 'y'] }, emitted: { a: ['y'] } }, { bundles: { e: ['p', 'q'], a: ['z'] }, emitted: { e: ['q'], a: ['z'] } });
   assert.deepEqual(m.emitted, { a: ['y', 'z'], e: ['q'] });
 });
+
+// (2026-12-09) Mon3tr(선발) S3_Reborn's monstr[free_jump] buff effect monstr_skill_03_buff_01_root is an emitting wrapper too
+// (OnPlayEmitter: monstr_skill_03_buff_01…05, `_clearWhenFinish` off; OnFinishEmitter: the `_dspr` set) but it is a skill
+// mode's buff (play 'skillBuff'), not a status: it was `done` as it was made, so only the `_dspr` set played, at once. A lasting
+// effect (buff, or no end) that only emits is held by addLive; the kids it does not keep but its owner holds (`_holdByOwner`)
+// last until that owner ends them (official client: Entity.OnFinish → ClearHoldEffects at her 【返回】's RespawnCharacter) —
+// stopBuffs / stopOwned here — not their prefab's 3.5 s.
+const MON3TR_ROOT = path.join(FX, 'monstr/monstr_skill_03_buff_01_root.json');
+test('a skill mode\'s buff that only emits (Mon3tr S3_Reborn monstr_skill_03_buff_01_root) is held: its kids play, stay while she holds them, the `_dspr` set at its end', { skip: !existsSync(MON3TR_ROOT) && 'no extracted effects' }, async () => {
+  const fxp = await import('../../public/js/render/fxplayer.js');
+  const def = JSON.parse(readFileSync(MON3TR_ROOT, 'utf8'));
+  const inst = new fxp.FxInstance(def, { quality: 'high' });
+  const fns = new Function(`${HELD}\nreturn { emitsOnly, ended };`)();
+  assert.equal(fns.emitsOnly(inst), true, 'monstr_skill_03_buff_01_root is an emitting wrapper');
+  const add = body(SRC, 'function addLive(inst, entry, layer)');
+  const hold = add.match(/if \(l\.held === undefined && [^\n]*\n/)?.[0];
+  assert.ok(hold, 'addLive holds a lasting emitting wrapper (docs/rules/fx.md 「감싸개 상태 이펙트」 — Mon3tr S3_Reborn)');
+  const holds = new Function('emitsOnly', 'inst', 'l', `${hold}; return !!l.held;`);
+  assert.equal(holds(fns.emitsOnly, inst, { inst, buff: true, until: null }), true, 'a buff (play skillBuff) is held');
+  assert.equal(holds(fns.emitsOnly, inst, { inst, buff: false, until: 5 }), false, 'a one-shot is not');
+  // the kids it does not keep: with their owner, not their length
+  assert.match(body(SRC, 'function onEmitPlay(l, rec, here)'), /!rec\.clear && unit && l\.buff \? \{ ownerHold: true \}/, 'onEmitPlay marks the kids the wrapper does not keep');
+  assert.match(body(SRC, 'async function spawn('), /e\.until = e\.ownerHold && unit && def\.face\?\.hold \? null :/, 'spawn: an owner-held kid has no end of its own');
+  for (const n of def.nodes[0].onPlay.effects) {
+    const kid = JSON.parse(readFileSync(path.join(FX, 'monstr', `${n}.json`), 'utf8'));
+    assert.equal(kid.face?.hold, 1, `${n} is held by its owner (\`_holdByOwner\`)`);
+  }
+  const make = new Function('onEmitPlay', 'onEmitNow', 'onEmitIf', `${HELD}\n${FINISH}\n${body(SRC, 'function stepOnEmit(l)')}\nreturn stepOnEmit;`);
+  const calls = [];
+  const kid = { inst: { stopping: false, stop() { this.stopping = true; }, finish() { this.stopping = true; } } };
+  const step = make((l, rec) => { calls.push(...rec.effects); return [kid]; }, () => true, () => true);
+  const l = { inst, buff: true, until: null, held: true };
+  inst.update(1 / 60);
+  step(l); step(l);
+  assert.deepEqual(calls, def.nodes[0].onPlay.effects, 'its five kids play once on the first step');
+  assert.equal(fns.ended(l), false, 'held while the mode lasts');
+  inst.finish();   // stopBuffs at the skill's end (FinishMe: `_delayToFinish` 2.5 s)
+  step(l);
+  await Promise.resolve(); await Promise.resolve();
+  assert.deepEqual(calls.slice(5), def.nodes[0].onFinish.effects, 'its `_dspr` set as it finishes');
+  assert.equal(kid.inst.stopping, false, 'the wrapper leaves its kids (`_clearWhenFinish` off): their owner ends them');
+});
