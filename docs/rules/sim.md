@@ -4604,8 +4604,13 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   공식에서 사슬이 끝나는 곳은 수의 표현뿐이다: 엔진의 수는 고정소수점(`FP`, 소수 32비트)이라 단계마다 약 0.07배(S2 `atk_scale_extra` 1.4 ×
   마법 저항 × 부리 `heal_scale` 0.05)로 줄던 양이 2^-32 아래에서 0이 되고, S2의 `value > 0` 필터가 그 갈래를 멈춘다 — 치유 300이면 약 11단계,
   피해 약 3^11번.
-- **[추정·엔진: 피해·치유 식(`FixedValueDamage`의 피해 계산, `AdvancedApplyHeal`)이 양을 정수로 자르는지 아직 안 읽음 — 자르면 공식 사슬은 훨씬 일찍
-  끝남]** 지금 동작(위 안전장치)은 공식과 다르다: 첫 치유의 피해 3번과 그 뒤 깊이 제한까지의 한 갈래(양은 단계마다 약 1/14 이하)만 들어간다.
-  공식대로 하려면 엔진이 고정소수점 자름을 흉내 내야 하고, 그래도 치유 한 번에 피해 수십만 번이 될 수 있어 안전장치는 남는다.
+  피해·치유 식에는 정수 자름이 없다(공식 클라에서 확인 2026-12-09): `FixedValueDamage`는 블랙보드 값 × 배율을 공격값으로
+  `BattleUtil.CalculateDamageByAtkWithSourceNoOnCalDmg` → `BattleFormula.CalculateDamage`에 넘기고(최소 피해 `MIN_ATK_FACTOR`도 그 값에 비례),
+  `AdvancedApplyHeal`의 `BattleFormula.CalculateHeal`도 같은 식(`CalculateDamageNoEvent`)이며, 둘 다 고정소수점 곱셈과 `Max`뿐이다. 단계마다 합이
+  약 0.21배(3갈래 × 0.07)로 줄어 공식 총 피해는 첫 단계 피해(치유량 × 1.4 × 3)의 약 1.27배다.
+- **공식과 다르게 둔다(관리자 결정 2026-12-09, 서버 보호)**: 위 안전장치가 첫 깊이 초과에서 사슬을 끊어 첫 치유의 피해 3번과 깊이 제한까지의 한
+  갈래(양은 단계마다 약 1/14 이하)만 들어간다 — 총 피해는 첫 단계의 약 1.0배(공식 약 1.27배), 하루카 S2와 부리를 한 유닛이 함께 가질 때만의 차이다.
+  공식대로 끝까지 돌리면 하루카의 치유마다 사건 수십만 번이라 서버가 다시 멈출 수 있고, 끊긴 갈래를 등비 합으로 더하는 방법은 이 조합 전용
+  코드(키트와 아이템을 함께 아는 곳)가 되고 갈래마다의 다른 훅은 여전히 맞지 않아 택하지 않았다.
 - 재발 방지: `test/content/haruka-beak-loop.test.js`, `test/sim/robustness.test.js`(「a branching hook loop is cut at its first trip」·
   「a wide hook tree under MAX_HOOK_DEPTH」).
