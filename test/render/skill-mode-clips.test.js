@@ -309,6 +309,23 @@ test('乌尔比安 S3: the 【移动】 to the anchor restarts on Skill_3_ReStar
   assert.equal(w.actor.current, 'Start', 'a plain deployment');
 });
 
+test('乌尔比安 / 贝洛内 S3: the RespawnEnd clip (Skill_3_End / Skill_3_ReStart_Begin) plays at 1/scale over his attack time when that is shorter — the skill off event\'s scale (`_timeMode` 0), so the 【返回】 at its cast end cuts nothing', async () => {
+  for (const [id, clip] of [['char_4145_ulpia', 'Skill_3_End'], ['char_4037_demetr', 'Skill_3_ReStart_Begin']]) {
+    const len = assets.chars[id].spine.front.animations[clip];
+    const v = await view(id, { skillIndex: 2 });
+    v.setSkill(true);
+    secs(v, 2);
+    v.setSkill(false, null, 0.5);   // (his attack time half the clip: sim skill.endClipScale)
+    assert.equal(v.actor.current, clip, id);
+    assert.equal(v.actor.spine.state.tracks[0].timeScale, 2, `${id}: twice as fast`);
+    assert.ok(Math.abs(v.actor.skillEndUntil - v.actor.clock - len * 0.5) < 1e-9, `${id}: over half its length`);
+    secs(v, len * 0.5 + 0.02);
+    assert.notEqual(v.actor.current, clip, `${id}: played out before the 【返回】`);
+    v.onDeploy('back');
+    assert.equal(v.actor.current, 'Skill_3_Back', id);
+  }
+});
+
 test('Mon3tr S3: she lands on Skill_3_ReStart in the Front model whatever her facing, rests on Skill_3_Idle, attacks on Skill_3_Loop, plays Skill_3_End as the skill ends (the RespawnEnd cast, still the Front model), returns on Skill_3_Back', async () => {
   const v = await view('char_4179_monstr', { skillIndex: 2, dir: 'UP' });
   assert.equal(v.entryBack, true, 'facing UP: the Back model');

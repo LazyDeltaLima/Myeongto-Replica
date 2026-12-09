@@ -323,6 +323,8 @@ export class SkillRuntime {
     this._durationFrom = 0;
     this._castLost = false;
     this._offPending = false;
+    /** the end clip's scale a kit's onEnd set (endClipScale), read as the 'skill' off event goes out */
+    this._endClipScale = 1;
     /** @type {any} a kit's own pick of targets as the cast starts (`_selectTargetTiming` 0), in the kit's own shape */ // any: each kit reads its own shape back (Unit, Unit[], tiles — op-blaze2 / op-chnut …)
     this.castPick = null;
     if (this.unit) this.unit.skillStateUntil = 0;
@@ -1310,6 +1312,7 @@ export class SkillRuntime {
     this.ammoMax = 0;
     const n = this.activations;
     this._castStage = null;
+    this._endClipScale = 1;
     this._call('onEnd', { reason });
     // onEnd started the next cast (耀骑士临光 S2 retreats on its duration end and 不屈 redeploys her inside that call; the
     // deploy-timed skill starts again, PR #109): that cast owns the mods and its events — a trailing skillEnd would make
@@ -1318,9 +1321,11 @@ export class SkillRuntime {
     this._removeMods();
     // the rest of a sequence group after the skill's time: the unit stays in the Skill state of its CastSkill (锏 S3's EndAttack,
     // 歌蕾蒂娅 S3's closing FinalAttack)
-    // (a kit's function gives that action and the `scale` its closing clips play at — the 'skill' off event's 4th field)
+    // (a kit's function gives that action and the `scale` its closing clips play at — the 'skill' off event's 4th field;
+    // so does a closing ability the kit casts in onEnd itself: endClipScale)
     const hold = this.spec.endHolds;
-    let endScale = 1;
+    const own = this._endClipScale;
+    let endScale = own > 0 && own < 1 ? Math.round(own * 1e4) / 1e4 : 1;
     if (hold && reason === 'duration' && u.alive && this.cast?.mode === 'state' && this.cast.dur > 0) {
       const t = typeof hold === 'function' ? this._call('endHolds') : typeof hold === 'number' ? { action: hold } : this.castTiming();
       if (t?.scale > 0 && t.scale < 1) endScale = Math.round(t.scale * 1e4) / 1e4;
@@ -1338,6 +1343,15 @@ export class SkillRuntime {
     if (reason === 'instant' && this.spec.onStrike && this.cast?.mode === 'state' && this.cast.dur > 0) this._offPending = true;
     else if (this.kind !== 'passive') b._ev(endScale < 1 ? ['skill', u.id, 0, endScale] : ['skill', u.id, 0]);
   }
+
+  /**
+   * From onEnd: the skill's end clip (anims skill `end`) plays at 1/k — a closing ability the kit casts itself as the skill
+   * ends, its clip fitted into the unit's attack time (`_timeMode` 0, `_maxAnimScale` 1: AbstractAnimatedAbility.
+   * UpdatePlaybackSpeed — 乌尔比安 / 贝洛内 S3's RespawnEnd). Goes out as the 'skill' off event's 4th field (render/spine.js
+   * _skillEnd).
+   * @param {number} k
+   */
+  endClipScale(k) { this._endClipScale = k; }
 
   /** The attack override to use for the next attack, or null. */
   attackOverride() {

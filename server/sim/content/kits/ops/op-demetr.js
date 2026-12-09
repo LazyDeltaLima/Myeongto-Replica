@@ -99,9 +99,10 @@ export const RETURN_GUARD = 0.2;
  * @typedef {{ home: [number, number], bond: Unit | null, next: number, act: number, lastHit: Unit | null, lastHitAt: number,
  *   retarget: boolean, undead: boolean, flyAt?: number }} DemetrS3
  */
-/** @param {Unit} unit @param {SkillRuntime | null | undefined} skill */
-const respawnEndTime = (unit, skill) => {
-  const clip = skill?.cast?.dur > 0 ? /** @type {SkillRuntime} */ (skill).cast.dur : RETURN_GUARD;   // FlyToTarget's clip: the same Skill_3_ReStart_Begin
+/** @param {SkillRuntime | null | undefined} skill */
+const respawnEndClip = (skill) => (skill?.cast?.dur > 0 ? /** @type {SkillRuntime} */ (skill).cast.dur : RETURN_GUARD);   // FlyToTarget's clip: the same Skill_3_ReStart_Begin
+/** @param {Unit} unit @param {number} clip */
+const respawnEndTime = (unit, clip) => {
   const iv = unit.s?.interval;
   return iv > 0 ? Math.min(iv, clip) : clip;
 };
@@ -347,7 +348,9 @@ export default {
             if (!atHome && !bondUp) { retreatBond(battle, st); battle.retreat(unit, { reason: 'retreat' }); return; }
             // RespawnEnd, cast where he stands: demetr_s3[respawn_end] from its cast start to its cast end, and demetr_s3[effect_1]
             // as FlyToTarget's (fx 'teleport', in place too; `back`; `k`: its own START sound)
-            const guard = respawnEndTime(unit, skill);
+            const clip = respawnEndClip(skill);
+            const guard = respawnEndTime(unit, clip);
+            skill.endClipScale(guard / clip);   // (its clip, the skill's `end` role, fitted into his attack time: the off event's scale)
             battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, back: 1, k: 'demetr:s3back' });
             unit.swing = null;
             battle.addBuff(unit, { key: RETURN_GUARD_KEY, duration: guard, refresh: 'replace', flags: { invulnerable: true, noBlock: true, noSp: true, disarm: true }, tags: ['skill'] });

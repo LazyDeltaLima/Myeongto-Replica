@@ -1165,7 +1165,8 @@ export class SpineActor {
    * Skill active flag changed. `variant` (on): the cast's clip variant — the sim's 'skill' event 4th field, anims skill
    * `variants` (tools/assets/anim-overrides.mjs SKILL_VARIANTS: 灵知's charged S2 Skill_3, 缄默德克萨斯's S3 recast Start_3_2) —
    * kept until the next cast. `endScale` (off): the sim's 'skill' off event's 4th field — the closing channel's begin / end
-   * clips fit into the unit's attack time at this scale (server/sim/skills.js `endHolds`: 歌蕾蒂娅 S3's FinalAttack, _skillEnd).
+   * clips fit into the unit's attack time at this scale (server/sim/skills.js `endHolds`: 歌蕾蒂娅 S3's FinalAttack; `endClipScale`:
+   * 乌尔比安 / 贝洛内 S3's RespawnEnd — _skillEnd).
    * @param {boolean | number | null | undefined} on @param {string | null} [variant] @param {number} [endScale]
    */
   setSkill(on, variant = null, endScale = 1) {
@@ -1284,7 +1285,8 @@ export class SpineActor {
    * (anims skill `endProj`, tools/assets/anim-keys.mjs; docs/rules/render.md 「스킬 끝 채널의 루프」) loops its middle clip
    * from the begin clip's end until `endProj` s after the begin clip's OnAttack frame — not for the loop clip's length; its
    * begin and end clips play at 1/`endScale` (the sim's scale, setSkill: the channel's UpdatePlaybackSpeed), the loop at 1 —
-   * the end clip at the sim's later scale when the unit's attack time changed meanwhile (setEndScale). An end clip its
+   * the end clip at the sim's later scale when the unit's attack time changed meanwhile (setEndScale). Any other end clip
+   * plays at 1/`endScale` too (a closing ability with `_timeMode` 0: 乌尔比安 / 贝洛内 S3's RespawnEnd). An end clip its
    * ability emits on its spell (anims skill `endAt`: Mon3tr S3's RespawnEnd, 0.05 s after the skill's off) starts that late —
    * the clip on the track plays on till then.
    * @param {SpineRole} sk
@@ -1296,8 +1298,8 @@ export class SpineActor {
     const durs = clips.map((n) => this.dur(n));
     const loops = clips.map(() => false);
     const ts = clips.map(() => 1);
+    const k = /** @type {number} */ (this.endScale) > 0 && /** @type {number} */ (this.endScale) < 1 ? /** @type {number} */ (this.endScale) : 1;
     if (!down && /** @type {number} */ (sk.endProj) > 0 && clips.length === 3) {
-      const k = /** @type {number} */ (this.endScale) > 0 && /** @type {number} */ (this.endScale) < 1 ? /** @type {number} */ (this.endScale) : 1;
       const hit = this._hitTime(clips[0], durs[0]) * k;
       const k2 = /** @type {number} */ (this.endTailScale) > 0 ? /** @type {number} */ (this.endTailScale) : k;
       durs[0] *= k;
@@ -1306,6 +1308,10 @@ export class SpineActor {
       ts[2] = 1 / k2;
       durs[1] = Math.max(0, hit + /** @type {number} */ (sk.endProj) - durs[0]);
       loops[1] = true;
+    } else if (k < 1) {
+      // an end clip its closing ability fits into the unit's attack time (`_timeMode` 0: 乌尔比安 / 贝洛内 S3's RespawnEnd —
+      // the sim's skill.endClipScale): at 1/k, over k × its length
+      for (let i = 0; i < clips.length; i++) { durs[i] *= k; ts[i] = 1 / k; }
     }
     this.mode = 'skillEnd';
     const recs = clips.map((n, i) => ({ n, d: durs[i], loop: loops[i], ts: ts[i] }));

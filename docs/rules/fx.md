@@ -4307,7 +4307,8 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
   `S3_Reborn`이 그대로라 앞모델도 다음 배치(【복귀】)까지(`units.js FACE_FRONT_DEPLOYS`, 전에는 스킬 끝에 돌아옴). 그 클립은 그 능력의 ON_SPELL_ON(`AnimationEmitBehaviour` `ev` 4), 곧
   `_preDelay` 0.05초 뒤라 화면도 스킬 끄기 사건 0.05초 뒤에 튼다(2026-12-09 고침, 공식 클라에서 확인 — `anim_keys.py`가 `emitOn`·`pre`를 읽고
   `anim-keys.mjs`가 스킬 역할 `endAt`으로, `render/spine.js _skillEnd`가 그때까지 트랙의 클립을 둠; 다른 사건이면 생성이 멈춤. 전에는 0.05초 일렀다).
-  벨로네의 `RespawnEnd`는 제 `_animKey`(`Skill_3_ReStart_Begin`)·`_preDelay` 0이라 시전 시작에 트는 지금 그대로가 공식과 같다. 재구성체가 【복귀】 뒤 다시 놓일 때는 보통 배치 길 그대로다: 루트
+  벨로네의 `RespawnEnd`는 제 `_animKey`(`Skill_3_ReStart_Begin`)·`_preDelay` 0이라 시전 시작에 트는 지금 그대로가 공식과 같다(그 클립의 공격 시간 배율은
+  울피아누스와 같이 `sim.md` 「울피아누스 S3의 【이동】은 반드시 일어난다」 이동 때 문단). 재구성체가 【복귀】 뒤 다시 놓일 때는 보통 배치 길 그대로다: 루트
   `_startEffect` `token_monstr_prosts_start`(`_onlyPlayStartEffectOnce` 0이라 매번)·`Born` = `Start`(첫 모드 `Route`에 짝 없음, `_useRealBornTimeFromAnim` 0).
   시험 `test/render/skill-mode-clips.test.js` 「Mon3tr S3…」, `kit-event-fx.test.js` 「kitOfficialPlan (2026-11-03)…」, `anim-keys.test.js` 「…`<mode>_Reborn`…」.
 - Mon3tr·벨로네 S3 공격 이펙트의 모드 (2026-11-04, 관리자 제보 「Mon3tr S3가 치유 이펙트로 공격」): 이펙트 층은 스킬 공격을 이름 규칙의 모드(`S3`)로 그려

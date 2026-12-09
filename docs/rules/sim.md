@@ -3564,6 +3564,11 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
   (`_canRespawnInPlace`, 실패하면 `InstantKill`). 스킬 수치(최대 HP·공격력)는 그 전에 끝난다. 키트 `op-ulpia.js` `RESPAWN_END`·`RETURN_GUARD_KEY`(Mon3tr·벨로네와 같은 꼴),
   화면은 스킬 끄기 사건에 `Skill_3_End`, 【반환】에 `Skill_3_Back`. 전에는 스킬 끝 그 순간에, 스킬 수치가 켜진 채 옮겼다. 시험 `test/content/kits_t5.test.js`
   「乌尔比安 S3: anchor 135 %…」(시전 동안 닻 칸·무적·표식), `test/sim/move-born.test.js`(`Skill_3_End` 길이), `test/render/skill-mode-clips.test.js` 「乌尔比安 S3…」.
+  그의 공격 시간이 클립보다 짧으면 그 클립도 공격 시간에 맞춰 빨리 튼다(2026-12-09 고침, `_timeMode` 0의 `UpdatePlaybackSpeed` — 시전 길이와 같은 배율): 키트가 `onEnd`에서
+  `skill.endClipScale(시전 ÷ 클립)`을 부르면 `skills.js end`가 스킬 끄기 사건 4번째 칸에 그 배율을 싣고 `render/spine.js _skillEnd`가 끝 클립을 1/배율로 튼다.
+  벨로네 S3의 `RespawnEnd`(`Skill_3_ReStart_Begin`, `diy.md` 「벨로네 S3 청산이 끝나 돌아올 때」)도 같다. 전에는 화면이 속도 1로 틀어 【반환】 배치 클립이 끊었다.
+  시험 `kits_t5.test.js` 「乌尔比安 S3: the RespawnEnd cast fits…」, `op_demetr.test.js` 「S3 清算 RespawnEnd with an attack time shorter…」,
+  `skill-mode-clips.test.js` 「乌尔比安 / 贝洛内 S3: the RespawnEnd clip…」.
 - **다른 【이동】 키트도 다시 태어난다**(2026-11-19 고침, 공식 클라에서 확인 — 스킬 프리팹·charpack·버프 템플릿): 옮기는 노드가 모두 `RespawnCharacter`(`_useExternalRespawn` 꺼짐)라
   `Character.MoveLikeRespawnSelf` → `Deck.SpawnCharacterOrToken`(`spawnManually` 거짓 — 등장 상태를 건너뛰지 않음)의 배치 길이다. 태어날 때 버프가 `SwitchMode(_restartFSM)`으로 모드를 바꾸면
   상태 기계가 같은 상태(BORN)로 다시 시작해(`Unit.OnSwitchMode`: `Stop` → `Start(currentStateId)`) 그 모드가 `Born`으로 트는 클립을 튼다. 등장 상태의 길이는 위 「배치 직후(BORN)」대로 —

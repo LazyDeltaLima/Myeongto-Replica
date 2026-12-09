@@ -212,7 +212,7 @@ export default {
             if (stop > 0) battle.after(stop / ANCHOR_SPEED, land, { owner: unit });
             else land();
           },
-          onEnd({ battle, unit }) {
+          onEnd({ battle, unit, skill }) {
             const h = unit.mem.anchorHome;
             unit.mem.anchorHome = null;
             // the skill over with him standing: no longer moved by it (knocked out, the flag stays for Battle._layBody)
@@ -224,6 +224,7 @@ export default {
             // off event right after this call), ulpia_respawn_end from its cast start — invincible, blocking nothing, no SP,
             // no skill, no attack (the swing under way too); one stun / freeze he carries ends and none lands meanwhile
             const guard = respawnEndTime(unit);
+            skill.endClipScale(guard / RESPAWN_END);   // (that clip fitted into his attack time: the off event's scale)
             unit.swing = null;
             battle.addBuff(unit, { key: RETURN_GUARD_KEY, duration: guard, refresh: 'replace', flags: { invulnerable: true, noBlock: true, noSp: true, skillLock: true, disarm: true }, tags: ['skill'] });
             battle.releaseBlocked(unit);

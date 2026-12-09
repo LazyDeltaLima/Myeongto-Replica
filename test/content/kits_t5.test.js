@@ -270,6 +270,35 @@ test('乌尔比安 S3: anchor 135 % ATK + stun on the first enemy ahead, moves t
   clean(h);
 });
 
+test('乌尔比安 S3: the RespawnEnd cast fits Skill_3_End into his attack time when that is shorter (`_timeMode` 0) — the 【返回】 then, the skill off event carrying the clip\'s scale', () => {
+  for (const fast of [false, true]) {
+    const h = makeBattle({
+      defs: { enemies: { enemy_dummy: dummy() } },
+      units: [{ chessId: 'chess_char_5_05_a', row: 9, col: 3 }],
+      enemies: [{ key: 'enemy_dummy', pos: [9, 7] }], hooks: ['skillEnd'], autoFinish: false, timeLimit: 120,
+    });
+    const u = h.unit('chess_char_5_05_a');
+    h.step();
+    u.skill.gainSp(1000);
+    assert.ok(h.runUntil(() => u.skill.active, 2));
+    h.castDone(u);
+    if (fast) h.b.addBuff(u, { key: 'test:aspd', duration: Infinity, mods: { aspd: 500, batPct: -0.5 } });
+    h.step();
+    const iv = u.s.interval;
+    assert.ok(fast ? iv < ULPIA_RESPAWN_END : iv > ULPIA_RESPAWN_END, `his attack time ${iv}`);
+    assert.ok(h.runUntil(() => !u.skill.active, 30));
+    const tEnd = h.hooksOf('skillEnd').find((c) => c.unit === u).t;
+    const off = h.eventsOf('skill').filter((e) => e[1] === u.id && !e[2]).at(-1);
+    const guard = fast ? u.s.interval : ULPIA_RESPAWN_END;
+    if (fast) approx(off[3], Math.round(guard / ULPIA_RESPAWN_END * 1e4) / 1e4, 1e-9, 'the end clip at 1/scale');
+    else assert.equal(off.length, 3, 'the clip at its own speed: no scale');
+    assert.ok(h.runUntil(() => u.tileC === 3, 1), 'the 【返回】');
+    const dt = h.b.time - tEnd;
+    assert.ok(dt >= guard - 1e-6 && dt <= guard + 2 / 30 + 1e-6, `at the RespawnEnd cast's end, ${guard} s after the skill's (${dt})`);
+    clean(h);
+  }
+});
+
 test('乌尔比安 S3 while he blocks (e.g. after a 突袭 landing): the anchor lands on his own tile — a 【移动】 where he stands, no marker (PRTS 备注; upstream #903)', () => {
   // PRTS 乌尔比安 S3 备注: target = his own tile (only while blocking) > the nearest tile of the skill range with an enemy >
   // its farthest tile; the 从不混淆的方向 only when the 【移动】 changes his tile

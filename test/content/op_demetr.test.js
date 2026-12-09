@@ -413,6 +413,7 @@ test('S3 清算: a lethal hit while it runs ⇒ 不死 / untargetable / no block
     assert.equal(h.b.applyStatus(u, 'stun', { duration: 5, source: e }), false, 'stun immune');
     assert.equal(h.b.applyStatus(u, 'freeze', { duration: 5, source: e }), false, 'freeze immune');
     const tEnd = h.hooksOf('skillEnd').find((c) => c.unit === u).t;
+    assert.equal(h.eventsOf('skill').filter((x) => x[1] === u.id && !x[2]).at(-1).length, 3, 'its clip at its own speed: the off event carries no scale');
     assert.ok(h.runUntil(() => moves(h, u).length > n, 0.4), 'the move');
     const dt = moves(h, u).at(-1).t - tEnd;
     assert.ok(dt >= RETURN_GUARD - 1e-6 && dt <= RETURN_GUARD + 1 / 30 + 1e-6, `at its cast end, ${RETURN_GUARD} s after the skill's (${dt})`);
@@ -446,6 +447,28 @@ test('S3 清算: a lethal hit while it runs ⇒ 不死 / untargetable / no block
     assert.equal(moves(h, u).length, 0, `S${skill + 1}: no 【移动】`);
     done(h);
   }
+});
+
+test('S3 清算 RespawnEnd with an attack time shorter than its clip (`_timeMode` 0): the cast and its Skill_3_ReStart_Begin last his attack time — the skill off event carries the clip\'s scale', () => {
+  const { h, u } = field({ tier: 5, elite: false, skill: 2 });
+  const e = h.spawn('enemy_dummy', { pos: [11, 7] });
+  u.skill.gainSp(999);
+  assert.ok(h.runUntil(() => u.skill.active, 1));
+  land(h, u);
+  h.b.addBuff(u, { key: 'test:aspd', duration: Infinity, mods: { aspd: 500, batPct: -0.5 } });
+  h.step();
+  const iv = u.s.interval;
+  assert.ok(iv < RETURN_GUARD, `his attack time ${iv}`);
+  h.b.dealDamage(e, u, { amount: 1e7, type: 'true' });
+  assert.ok(h.runUntil(() => !u.skill.active, 1));
+  const n = moves(h, u).length;
+  const tEnd = h.hooksOf('skillEnd').find((c) => c.unit === u).t;
+  const off = h.eventsOf('skill').filter((x) => x[1] === u.id && !x[2]).at(-1);
+  assert.ok(Math.abs(off[3] - Math.round(iv / RETURN_GUARD * 1e4) / 1e4) < 1e-9, `the end clip at 1/scale (${off[3]})`);
+  assert.ok(h.runUntil(() => moves(h, u).length > n, 0.4), 'the move');
+  const dt = moves(h, u).at(-1).t - tEnd;
+  assert.ok(dt >= iv - 1e-6 && dt <= iv + 2 / 30 + 1e-6, `at its cast end, ${iv} s after the skill's (${dt})`);
+  done(h);
 });
 
 test('his kit moments for the official effects: the acting 【手段】 shown on the enemy (demetr_t1[def_dec_core]), every S3 【移动】 and the 【返回】 — in place too — as fx teleport (demetr_s3[effect_1])', () => {
