@@ -146,6 +146,47 @@ test('S2: it stays when she falls, hitting at her ATK', () => {
   done(h);
 });
 
+test('S2: the spirit is told as it is thrown (\'zone\' with its `flight`, no sound) and its REACH sounds as it lands, before the first hit', () => {
+  const b2 = bbOf(B, S2);
+  const { h, u } = field(B, { skill: 1 });
+  const e = h.spawn('enemy_dummy', { pos: [10, 7] });
+  const seen = [];
+  const fx0 = h.b.fx.bind(h.b);
+  h.b.fx = (kind, o) => {
+    if ((kind === 'zone' && o?.skill === 'christ') || (kind === 'kitHit' && String(o?.k).startsWith('christ:s2'))) seen.push({ kind, o, t: h.b.time, hits: spirit(h, e).length });
+    return fx0(kind, o);
+  };
+  cast(u);
+  const t0 = h.b.time;
+  h.runUntil(() => spirit(h, e).length >= 1, 5);
+  const fly = Math.hypot(7 - u.x, 10 - u.y) / SPIRIT_SPEED;
+  const [zone, reach, tick] = seen;
+  assert.equal(zone.kind, 'zone', 'the throw comes first (render/fxgame.js zoneFx flies skills[1].throw, christ_skill_02_trail_01)');
+  near(zone.t - t0, S2_PRE_DELAY, 'thrown after the pre-delay', 0.05);
+  near(zone.o.flight, fly, 'its flight', 1e-6);
+  near(zone.o.dur, fly + b2.projectile_delay_time, 'the reach effect (christ_skill_02_range) lasts its stay after the flight', 1e-6);
+  assert.equal(zone.o.k, undefined, 'no sound at the throw: ON_PROJECTILE_REACH is the landing\'s');
+  assert.deepEqual([reach.kind, reach.o.k, reach.hits], ['kitHit', 'christ:s2reach', 0], 'its REACH as it lands, before any hit');
+  near(reach.t - zone.t, fly, 'the reach: after the flight', 0.05);
+  assert.equal(tick.o.k, 'christ:s2tick');
+  done(h);
+});
+
+test('S2: a spirit in flight still lands when she falls (`_stopWhenSourceInvalid` off)', () => {
+  const { h, u } = field(B, { skill: 1 });
+  const e = h.spawn('enemy_dummy', { pos: [10, 7] });
+  let thrown = false;
+  const fx0 = h.b.fx.bind(h.b);
+  h.b.fx = (kind, o) => { if (kind === 'zone' && o?.skill === 'christ') thrown = true; return fx0(kind, o); };
+  cast(u);
+  h.runUntil(() => thrown, 2);
+  h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
+  assert.ok(!u.alive && spirit(h, e).length === 0, 'she fell with the spirit in the air');
+  h.run(3);
+  assert.ok(spirit(h, e).length >= 2, `it landed and hits: ${spirit(h, e).length}`);
+  done(h);
+});
+
 test('S2: the spirit does not come if she falls in the pre-delay', () => {
   const { h, u } = field(B, { skill: 1 });
   const e = h.spawn('enemy_dummy', { pos: [10, 7] });

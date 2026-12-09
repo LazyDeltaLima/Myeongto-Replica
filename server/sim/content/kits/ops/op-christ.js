@@ -48,20 +48,22 @@ export default {
               if (!t) return;
               const x = Math.round(t.x), y = Math.round(t.y);
               const r = num(b2.projectile_range), scale = num(b2.atk_scale), ep = num(b2.atk_scale_ep);
-              battle.after(hypot(x - unit.x, y - unit.y) / SPIRIT_SPEED, () => {
-                makeZone(battle, unit, {
-                  x, y, radius: r, duration: num(b2.projectile_delay_time), interval: num(b2.interval, 1), skill: 'christ', k: 'christ:s2reach', // the orb's REACH as it lands
-                  onPulse(b) {
-                    // SelectorHitBehaviour `_playAudioWhenSelect`: each tick before it looks for targets, enemies or none
-                    b.fx('kitHit', { x, y, id: unit.id, k: 'christ:s2tick' });
-                    for (const e of b.foesInRadius(x, y, r, true)) {
-                      // the hit's `_activeBuffs` come before its damage (Projectile.ActionController.OnHitTarget)
-                      if (ep > 0 && e.findBuff(BURST)) b.dealDamage(unit, e, { amount: unit.s.atk * ep, type: 'elemental', element: 'neural', canDodge: false, tags: ['element', 'christ'] });
-                      if (e.alive) b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, tags: ['skill', 'christ:spirit'] });
-                    }
-                  },
-                });
-              }, { owner: unit });
+              // thrown now (the view flies skills[1].throw, christ_skill_02_trail_01, over `flight`), working from its reach on,
+              // whether she stands or not (`_stopWhenSourceInvalid` off: the flight too)
+              makeZone(battle, unit, {
+                x, y, radius: r, duration: num(b2.projectile_delay_time), interval: num(b2.interval, 1), skill: 'christ',
+                flight: hypot(x - unit.x, y - unit.y) / SPIRIT_SPEED,
+                onReach(b) { b.fx('kitHit', { x, y, id: unit.id, k: 'christ:s2reach' }); }, // the orb's REACH as it lands
+                onPulse(b) {
+                  // SelectorHitBehaviour `_playAudioWhenSelect`: each tick before it looks for targets, enemies or none
+                  b.fx('kitHit', { x, y, id: unit.id, k: 'christ:s2tick' });
+                  for (const e of b.foesInRadius(x, y, r, true)) {
+                    // the hit's `_activeBuffs` come before its damage (Projectile.ActionController.OnHitTarget)
+                    if (ep > 0 && e.findBuff(BURST)) b.dealDamage(unit, e, { amount: unit.s.atk * ep, type: 'elemental', element: 'neural', canDodge: false, tags: ['element', 'christ'] });
+                    if (e.alive) b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, tags: ['skill', 'christ:spirit'] });
+                  }
+                },
+              });
             }, { owner: unit });
           },
         },

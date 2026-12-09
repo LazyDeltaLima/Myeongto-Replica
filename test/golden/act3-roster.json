@@ -371,8 +371,8 @@
         "enemy_2050_smsha": [1,1,0,7134,46080]
       },
       "hooks": [1,64,3300,604,604,1497,1491,2358,44,45,18,15,0,18701,327,6,48,0,1,44,4,0,0],
-      "events": {"atk":645,"bounty":6,"castHit":8,"deploy":16,"die":45,"dmg":1485,"engage":7,"face":48,"fx":172,"heal":49,"hide":4,"layer":4,"skill":33,"spawn":62,"status":198,"swing":626,"tplfx":2,"voidHit":43},
-      "fx": {"aoe":1,"camouflage":2,"disappear":1,"dp":23,"enemySkill":6,"explode":1,"garrison":2,"kitHit":45,"mitmReborn":2,"mitmSkill":2,"parry":45,"passengers":4,"phase":3,"saltWard":1,"summon":7,"takeoff":2,"telegraph":1,"zone":24},
+      "events": {"atk":645,"bounty":6,"castHit":8,"deploy":16,"die":45,"dmg":1485,"engage":7,"face":48,"fx":173,"heal":49,"hide":4,"layer":4,"skill":33,"spawn":62,"status":198,"swing":626,"tplfx":2,"voidHit":43},
+      "fx": {"aoe":1,"camouflage":2,"disappear":1,"dp":23,"enemySkill":6,"explode":1,"garrison":2,"kitHit":46,"mitmReborn":2,"mitmSkill":2,"parry":45,"passengers":4,"phase":3,"saltWard":1,"summon":7,"takeoff":2,"telegraph":1,"zone":24},
       "snaps": "2c829691 2fa1f1ea 89ed699b b95431d1 d1d09bc1 422b83dc ef0693aa 61d24001 1856467a b6d4d315 bd14240f"
     },
     "roster-006": {
@@ -506,8 +506,8 @@
         "enemy_2085_skzjxd": [1,0,1,0,13511]
       },
       "hooks": [1,102,4200,519,519,1146,1329,3423,45,88,24,23,0,18062,352,40,73,40,1,54,4,0,0],
-      "events": {"atk":593,"bounty":3,"castHit":7,"deploy":27,"die":48,"dmg":1165,"engage":9,"face":58,"fx":163,"heal":50,"layer":4,"leak":40,"skill":47,"spawn":89,"status":328,"swing":555,"tplfx":11},
-      "fx": {"aoe":1,"disappear":2,"dp":24,"enemySkill":2,"garrison":2,"kitHit":69,"liberate":8,"mitmReborn":4,"mitmSkill":2,"palsy":1,"phase":12,"pulse":8,"saltWard":1,"stacks":11,"summon":2,"takeoff":3,"telegraph":2,"zone":9},
+      "events": {"atk":593,"bounty":3,"castHit":7,"deploy":27,"die":48,"dmg":1165,"engage":9,"face":58,"fx":165,"heal":50,"layer":4,"leak":40,"skill":47,"spawn":89,"status":328,"swing":555,"tplfx":11},
+      "fx": {"aoe":1,"disappear":2,"dp":24,"enemySkill":2,"garrison":2,"kitHit":71,"liberate":8,"mitmReborn":4,"mitmSkill":2,"palsy":1,"phase":12,"pulse":8,"saltWard":1,"stacks":11,"summon":2,"takeoff":3,"telegraph":2,"zone":9},
       "snaps": "d3498a63 88e77003 f87acd40 aedb5f24 4006a817 8754bf76 23ede3de b4382d53 e30a7217 1220fbd0 297e8147 f46e24a2 dca4ce7c bcae2151"
     },
     "roster-008": {

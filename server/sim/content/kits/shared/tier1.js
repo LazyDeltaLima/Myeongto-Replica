@@ -309,19 +309,26 @@ export function chargeStageKey(unit, who, n) {
 /**
  * Lingering area (spores, alchemy units): `onPulse(battle)` runs immediately and then every `interval` s,
  * `round(duration / interval)` times in total. Not owned by the caster: it keeps working after the caster falls.
+ * `flight` (s): a projectile thrown to the spot first (a timed skill's ProjectileToTileAbility, modes.json skills[i].throw):
+ * the 'zone' fx goes at the throw and carries it (render/fxgame.js zoneFx flies the throw and plays the reach effects as it
+ * lands), and the pulses start as it reaches, after `onReach`.
  * @param {Battle} battle
  * @param {Unit} caster
- * @param {{ x: number, y: number, radius: number, duration: number, interval?: number, skill?: string, k?: string,
- *   onPulse: (battle: Battle) => void, onEnd?: (battle: Battle) => void }} opts
+ * @param {{ x: number, y: number, radius: number, duration: number, interval?: number, skill?: string, k?: string, flight?: number,
+ *   onReach?: (battle: Battle) => void, onPulse: (battle: Battle) => void, onEnd?: (battle: Battle) => void }} opts
  */
-export function makeZone(battle, caster, { x, y, radius, duration, interval = 1, skill, k, onPulse, onEnd }) {
+export function makeZone(battle, caster, { x, y, radius, duration, interval = 1, skill, k, flight = 0, onReach, onPulse, onEnd }) {
   const total = Math.max(1, Math.round(duration / interval));
+  const fly = flight > 0 ? flight : 0;
   let n = 0;
-  battle.fx('zone', { x, y, radius, dur: duration, id: caster.id, skill, ...(k ? { k } : {}) }); // `k`: its sound (audio.js kitKeys)
-  return battle.every(interval, (/** @type {Battle} */ b, /** @type {Scheduled} */ sc) => {
-    onPulse(b);
-    if (++n >= total) { sc.cancel(); if (onEnd) onEnd(b); }
+  // `k`: its sound (audio.js kitKeys)
+  battle.fx('zone', { x, y, radius, dur: fly + duration, ...(fly ? { flight: fly } : {}), id: caster.id, skill, ...(k ? { k } : {}) });
+  const pulses = (/** @type {Battle} */ b) => b.every(interval, (/** @type {Battle} */ b2, /** @type {Scheduled} */ sc) => {
+    onPulse(b2);
+    if (++n >= total) { sc.cancel(); if (onEnd) onEnd(b2); }
   }, { immediate: true });
+  if (!fly) { if (onReach) onReach(battle); pulses(battle); return; }
+  battle.after(fly, (/** @type {Battle} */ b) => { if (onReach) onReach(b); pulses(b); });
 }
 
 /**

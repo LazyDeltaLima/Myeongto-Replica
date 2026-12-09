@@ -105,6 +105,22 @@ test('레이지 아이언하이드 T1 knock-out burst: projectile_chr_acrbot_t2\
   assert.equal(kitOfficialPlan('aoe', { x: 3, y: 2, id: 7, skill: 'other' }, 'acrbot', {}), null);
 });
 
+test('미스 크리스틴 S2: the spirit flies its trail over the sim\'s flight and its range plays as it lands', { skip: NO_DATA }, () => withLayer(async ({ layer, take }) => {
+  const op = { id: 1, x: 4, y: 10, alive: true, info: { id: 1, side: 'ally', defId: 'chess_char_2_09_b', spine: 'char_4198_christ', skillIndex: 1, kind: 'op' } };
+  const views = new Map([[1, op], [2, { id: 2, x: 7, y: 10, z: 0, alive: true, info: { id: 2, side: 'enemy', defId: 'enemy_x' } }]]);
+  layer.onEvent(['skill', 1, 1], views);
+  take();
+  // the kit's order (ops/op-christ.js, shared/tier1.js makeZone `flight`): 'zone' at the throw, its REACH sound as it lands
+  layer.onEvent(fxEvent('zone', { x: 7, y: 10, radius: 1.5, dur: 10.375, flight: 0.375, id: 1, skill: 'christ' }), views);
+  const thrown = take();
+  assert.deepEqual([count(thrown, 'christ_skill_02_trail_01'), count(thrown, 'christ_skill_02_range')], [1, 0],
+    `${thrown}: modes.json skills[1].throw (projectile_chr_christ_s2's main effect) flies first`);
+  layer.update(0.4);
+  assert.equal(count(take(), 'christ_skill_02_range'), 1, 'its _effectsWhenReached as it lands');
+  layer.onEvent(fxEvent('kitHit', { x: 7, y: 10, id: 1, k: 'christ:s2reach' }), views);
+  assert.equal(count(take(), 'christ_skill_02_range'), 0, 'the reach sound draws nothing more');
+}));
+
 test('지에윈 S2: the disc flies its trail over the sim\'s flight, its reach effect plays as it lands, each hit plays its hit, its 减速 its own debuff', { skip: NO_DATA }, () => withLayer(async ({ layer, take }) => {
   const op = { id: 1, x: 4, y: 10, alive: true, info: { id: 1, side: 'ally', defId: 'pre_bdhkgt_a', spine: 'char_4078_bdhkgt', skillIndex: 1, kind: 'op' } };
   const views = new Map([[1, op], [2, { id: 2, x: 7, y: 10, z: 0, alive: true, info: { id: 2, side: 'enemy', defId: 'enemy_x' } }]]);
