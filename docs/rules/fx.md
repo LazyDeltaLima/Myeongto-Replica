@@ -5082,6 +5082,13 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
   그 이펙트의 `FinishEffectViaOwnerBuff`가 `[first_attack]`이 없으면 끝내는지 안 봄). [화면 미확인]
 - 재발 방지: `test/render/disappear-fx.test.js`
 
+## 선발 나란투야의 재능·S3 회수 폭발 이펙트 (2026-12-09, 공식 클라에서 확인)
+
+- 재능 1 「'본 것, 얻은 것'」: 캐릭터 팩 `char_4138_narant`의 `Others/Direction/Talents/1`은 `PassiveBuffAbility`이고 그 `_buffs`가 `narant_t_1[steal]`(INFINITY, `overrideEffectKey` `narant_buff_01`)을 배치부터 그녀에게 건다 — 훔칠 때가 아니라 늘 있는 표시다(모든 폼에 재능이 있음). 훔치기 자체(`narant_steal_atk`·`_def`, `StealAttributeAbility`)는 이펙트를 만들지 않는다. → `fxmap.js TALENT_ALWAYS`.
+- S3 吞日 회수 폭발: 특성 `BoomberangTrait`의 `_activeBuffsWhenProjectileComeback` `narant_s_3[AOE]`(ON_BUFF_START, `CheckContainsBuff(narant_s_3)` 뒤)가 `AOEDamage`(`_createEffect`, `_hitEffectKey` `narant_skill_03_hit_04` — 맞은 적마다, 위 「선발 키트 사건의 대체 그림 판정」의 페넌스 S2 파동과 같은 노드) 다음 `CreateEffect` `narant_skill_03_slash_01`을 그녀에게(맞은 적이 없어도) 만든다. 키트의 `aoe`(`narant:sunswallower`)가 맞은 적을 `targets`로 싣고 `fx/kitofficial.js`가 둘을 튼다. 전에는 일반 범위 표시였다. 템플릿 표(`tools/assets/fx-templates.json`)는 이 노드를 `@effect`로 적는다(`_hitEffectKey`를 안 읽음 — 페넌스 행도 같음).
+- 남은 것(bundles/ fx-V 나란투야 줄): S1 旋刃 튕김의 비행 — 공식 `projectile_chr_narant_s1`은 `BounceProjectile`(`_mainEffect` `narant_skill_01_trail_01`, `_replaceMainEffectWhenReach` 꺼짐 — 그래서 `_mainEffectToReplace` `archet_skill_02_trail_02`는 쓰이지 않는다고 봄, 교체 코드는 안 읽음)·`BouncedWithParacurveMovement` `_speedAfterFirstReach` 6이라 같은 꼬리가 다음 적으로 날아가고 튕김마다 `_effectsWhenHit` `narant_skill_01_hit_01`; 우리 화면은 꼬리가 첫 적에서 바로 돌아오고 튕김은 일반 표시(`bounce`)다. S2 恶魇의 앞으로 나아감(`NarantS2Movement` `_moveAheadTime`)도 화면 꼬리가 따르지 않는다. [화면 미확인]
+- 재발 방지: `test/render/kit-event-fx.test.js` 「kitOfficialPlan (2026-11-03)」의 나란투야 줄, `test/golden/fx-events.json`(diy-074~076).
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 이펙트 코드(`public/js/render/fxgame.js`·`fxplayer.js`·`fx/`)를 고치기 전에 읽는 목록. 한 번 값을 치른 원인만 적고, 시험이 지키는 것은 그 시험을 적는다(시험이 실패하면 메시지가 원인을 말한다). 새 줄은 시험·린트로 못 잡는 것만 더한다(`CONTRIBUTING.md` 2절 「Regression guards」).

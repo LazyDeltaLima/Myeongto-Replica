@@ -84,7 +84,6 @@ export const PICK_EVENTS = Object.freeze({
   // 娜仁图亚·澄闪·死芒·伊芙利特 (2026-11-29): the generic looks until their official prefabs are wired (bundle fx-V)
   'narant|dodge': 'stand-in: the same miss mark as every other missed attack (婀娜虚影); no prefab of hers is named for it',
   'narant|bounce': "stand-in: S1 旋刃's bounce flight, until wired (fx-V): the official look is the boomerang projectile's own trail",
-  'narant|aoe': "stand-in: S3 吞日's recall blast, until narant_s_3[AOE]'s narant_skill_03_slash_01 is wired (fx-V)",
   'gdglow|drones': "official: fxgame.js droneFx draws her skill modes' funnels going out (gdglow_token_skill_01 … _03, modes.json funnels; fx golden diy-077)",
   'gdglow|droneLock': "official: nothing of its own (fxgame.js, LOCK_BY_FX operators): the lock is the drone's hide and first hit, which her 'drone' draws (LOCK_BY_FX)",
   'gdglow|drone': "official: fxgame.js lockDroneFx draws each locked hit with her funnels' hit prefabs (gdglow_token_hit_L / R_0N; LOCK_BY_FX)",

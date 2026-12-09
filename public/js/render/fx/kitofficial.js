@@ -877,6 +877,11 @@ export const KIT_OFFICIAL = {
     // (2026-12-03) 莫菲丝 S2: a 噩梦 waking — morphs_s_2[nightmare_listener] ON_NIGHTMARE_WAKE creates morphs_skill_02_hit_01_02 on
     // that enemy (BUFF_OWNER, `_constDirection` UP: `tgt`); its ON_BUFF_FINISH blast creates none (its sound: the kit's `k`)
     morphs: cite('morphs_s_2[nightmare_listener]', (o) => (o.skill === 'morphs:wake' ? { play: [once('morphs_skill_02_hit_01_02', 'tgt')] } : null)),
+    // (2026-12-09) 娜仁图亚 S3 吞日's recall blast: narant_s_3[AOE] (BoomberangTrait `_activeBuffsWhenProjectileComeback`, ON_BUFF_START
+    // behind CheckContainsBuff(narant_s_3)) — AOEDamage with `_createEffect` and `_hitEffectKey` narant_skill_03_hit_04 on each enemy
+    // it strikes (`targets`), then CreateEffect narant_skill_03_slash_01 on her (BUFF_OWNER), enemies struck or not
+    narant: cite('narant_s_3[AOE]', (o) => (o.skill === 'narant:sunswallower'
+      ? { play: [once('narant_skill_03_slash_01'), { n: 'narant_skill_03_hit_04', on: 'targets', life: 'once' }] } : null)),
   },
   // (2026-11-03) 逻各斯 S1 殁亡: logos_s_1 on the enemy it executes — CreateEffect logos_skill1_hit_03 there (the HP check is the
   // sim's); T1's shot landing: projectile_chr_logos_t `_effectsWhenHit` logos_talent_hit_01; S3 延异视阈's clearing end: the

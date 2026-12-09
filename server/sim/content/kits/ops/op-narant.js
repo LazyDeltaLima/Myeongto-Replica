@@ -211,8 +211,10 @@ export default {
     const blast = (battle, unit) => {
       if (!up(unit)) return;
       const n = count(b3['attack@aoe.max_target'], 3), scale = num(b3.atk_scale_aoe, 1), slug = num(b3.sluggish);
-      battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1, id: unit.id, skill: 'narant:sunswallower' });
-      for (const e of enemiesInGrid(battle, unit, AROUND, { n, canHitFly: true })) {
+      const foes = enemiesInGrid(battle, unit, AROUND, { n, canHitFly: true });
+      // `targets`: the enemies it strikes (narant_s_3[AOE]'s AOEDamage `_hitEffectKey` on each; render/fx/kitofficial.js 'aoe')
+      battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1, id: unit.id, skill: 'narant:sunswallower', targets: foes.map((e) => e.id) });
+      for (const e of foes) {
         battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'narant:blast'] });
         if (e.alive && slug > 0) battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });
       }

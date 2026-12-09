@@ -169,7 +169,7 @@ test('the rules name prefabs the client binds for that operator', () => {
       if (n === 'buff' && b === 'jesca2') Object.assign(o, { kind: 'turn', shield: 2 });
       if (n === 'counter') Object.assign(o, { tgt: 2, t: 2 });
       if (n === 'summon' && b === 'mitm') o.waste = 1;
-      if (n === 'aoe') o.skill = b === 'branch' ? 'resolve' : b === 'mitm' ? 'mitm:s1' : b === 'headb2' ? 'headb2:highland' : b === 'ebnhlz' ? 'ebnhlz:flashback' : b === 'ironmn' ? 'ironmn:crab' : b === 'dminon' ? 'dminon:spread' : b === 'mcnist' ? 'mcnist:charge' : b === 'acrbot' ? 'acrbot_t2' : b === 'morphs' ? 'morphs:wake' : b === 'etlchi' ? 'etlchiSickle' : 'judge:atonement';   // 折桠's opening blast, 斥罪's S2 pulse (the shared 'aoe' event: their skills only)
+      if (n === 'aoe') o.skill = b === 'branch' ? 'resolve' : b === 'mitm' ? 'mitm:s1' : b === 'headb2' ? 'headb2:highland' : b === 'ebnhlz' ? 'ebnhlz:flashback' : b === 'ironmn' ? 'ironmn:crab' : b === 'dminon' ? 'dminon:spread' : b === 'mcnist' ? 'mcnist:charge' : b === 'acrbot' ? 'acrbot_t2' : b === 'morphs' ? 'morphs:wake' : b === 'etlchi' ? 'etlchiSickle' : b === 'narant' ? 'narant:sunswallower' : 'judge:atonement';   // 折桠's opening blast, 斥罪's S2 pulse (the shared 'aoe' event: their skills only)
       if (n === 'aoe' && b === 'etlchi') o.carrier = 2;   // (隐德来希 S2: the other 血镰's carrier)
       // ('hit' rules answer their own moment keys)
       const plans = [{ skill: 0 }, { skill: 1 }, { skill: 2, back: true }].map((c) => ({ ...c, plays: PLAYS }))
@@ -937,6 +937,8 @@ test('kitOfficialPlan (2026-11-03): 斥罪\'s barrier start / break, reflect and
   assert.deepEqual(p('aoe', { id: 1, skill: 'judge:atonement', n: 0 }, 'judge'), [{ n: 'judge_skill_02_weapon_hit_01', on: 'op', life: 'once' }, { n: 'judge_skill_02_hit_01', on: 'targets', life: 'once' }]);
   // 怒潮凛冬's 高台: the tile's effect, the hit on what it damages; 黑键's 残影: _start_01 now, _hit and _range at its strike (`t`)
   assert.deepEqual(p('aoe', { id: 1, skill: 'headb2:highland', targets: [8] }, 'headb2'), [{ n: 'headb2_highground', on: 'point', life: 'once' }, { n: 'headb2_highground_hit', on: 'targets', life: 'once' }]);
+  // 娜仁图亚 S3 吞日's recall blast (narant_s_3[AOE]): the slash on her, AOEDamage's `_hitEffectKey` on each enemy struck (2026-12-09)
+  assert.deepEqual(p('aoe', { id: 1, skill: 'narant:sunswallower', targets: [8] }, 'narant'), [{ n: 'narant_skill_03_slash_01', on: 'op', life: 'once' }, { n: 'narant_skill_03_hit_04', on: 'targets', life: 'once' }]);
   assert.equal(p('aoe', { id: 1, skill: 'headb2:hammer' }, 'headb2'), undefined);
   assert.deepEqual(p('aoe', { id: 7, src: 1, skill: 'ebnhlz:flashback', t: 0.93 }, 'ebnhlz').map((x) => [x.n, x.after ?? 0]), [['token_ebnhlz_skill_02_start_01', 0], ['token_ebnhlz_skill_02_hit', 0.93], ['token_ebnhlz_skill_02_range', 0.93]]);
   assert.equal(p('aoe', { id: 1, skill: 'other' }, 'judge'), undefined);
