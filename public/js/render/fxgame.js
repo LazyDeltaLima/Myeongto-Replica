@@ -89,6 +89,7 @@ import { opShot } from './fx/speeds.js'; // 2026-10-21: a skill's own shot recor
 import { boomerangThrown, boomerangCaught } from './heldWheel.js'; // local patch: a 回环射手's boomerang leaves / is back in her hand
 import { sideOffset } from './fx/sidecurve.js'; // 2026-12-09: 娜仁图亚 S3's boomerangs swing to the side
 import { PROJ } from './style.js';
+import { ABILITY_SHOT_ATKS } from './app/tune.js';
 import { aglGlideBack } from './fx/kinds.js'; // 予愿安洁莉娜 S2: when her model is back home
 import { bodyTurn, effectTurn, faceSwitchCopy, followDir, playSpeed, upwardMajor } from './fx/face.js'; // 2026-10-11 (maintainer decision 15): `_usePlaybackSpeed` / `_limitedPlaybackSpeed`; 2026-10-22 FollowDirection, SwitchableEffectByFaceDirection; 2026-10-27 a projectile body's turn
 import { kitOfficialPlan, kitOperator, KIT_NO_STAND_IN, MANIFOLD_SWITCH, MANIFOLD_BORN_TRIGGER } from './fx/kitofficial.js'; // 2026-10-16: kit events the buff templates draw
@@ -497,9 +498,8 @@ export const TILE_WARN_SKILLS = Object.freeze(/** @type {Readonly<Record<string,
 /**
  * 2026-11-12 (docs/rules/fx.md 「규정 수배 카드 적」): 'atk' kinds that are the shot of the enemy's running ability, not its plain
  * attack — 破城者's SkyProjectile missiles (bounty.js kitUareap, MultiRangedAttack of projectile_enemy_uareap_skill): no
- * plain-attack effects; the projectile shows only at its burst ('explode', AREA_SHOT_BLASTS).
+ * plain-attack effects; the projectile shows only at its burst ('explode', AREA_SHOT_BLASTS). The kinds: app/tune.js ABILITY_SHOT_ATKS.
  */
-const ABILITY_SHOT_ATKS = new Set(['uareapMissile']);
 /**
  * 2026-11-12: 'explode' kinds of an ability's projectile bursting where it reached (eprojAreaFx) whose units hit get the
  * projectile's `_effectsWhenHit` only (dblastHit) — not its reach effects again, nor the enemy's plain hit: 破城者's missile

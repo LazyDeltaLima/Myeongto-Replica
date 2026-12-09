@@ -613,6 +613,10 @@ function kitHelm(ab, e, b, tpl) {
   const range = () => e.base.rangeRadius || 8;
   // 灭顶之灾 "触发索敌和普通攻击相同：选择攻击范围内攻击力最高的1名我方干员" (PRTS 技能, both copies)
   const shellTargets = (/** @type {Battle} */ b2) => opsOnly(targetsNear(b2, e, range()));
+  // the unit skills 1 and 2 turn to as their cast starts (`_faceToTarget`): they have no `_trigger`, so their input target is
+  // the attack trigger's pick as the attack slot opens — its AdvancedSelector `_postFilter` 14, one at random in range
+  // (Enemy.AttackWrapper.SearchTarget, 공식 클라에서 확인; the normal attack's `before` draws the same way at its swing)
+  const aimPick = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { const l = targetsNear(b2, e2, range()); return l.length ? b2.rng.pick(l) : null; };
   return [
     {
       spawn(b2, e2, a, ab2) { ab2.atkType = 'arts'; },
@@ -627,7 +631,7 @@ function kitHelm(ab, e, b, tpl) {
       },
     },
     s1 && {
-      name: s1.name, cd: s1.cd, icd: s1.icd, atStrike: true, cond: (b2) => shellTargets(b2).length > 0,
+      name: s1.name, cd: s1.cd, icd: s1.icd, atStrike: true, cond: (b2) => shellTargets(b2).length > 0, faceTo: aimPick,
       // 【灭顶之灾】 one shell, also below 20 %: the handbook's "额外发射<刺胄之弹>" is wrong in game (PRTS 能力修正 原因 6
       // "描述与游戏实际表现不符合": "【灭顶之灾】不会额外发射") and no blackboard holds a second shell (skill 1 has none)
       fire(b2, e2) {
@@ -636,7 +640,7 @@ function kitHelm(ab, e, b, tpl) {
       },
     },
     s2 && {
-      name: s2.name, cd: s2.cd, icd: s2.icd, atStrike: true,
+      name: s2.name, cd: s2.cd, icd: s2.icd, atStrike: true, faceTo: aimPick,
       // 【死亡集群】: a drone on the branch route; when it dies (PRTS 能力修正 "该无人机单位死亡时", whoever kills it) the leader
       // loses hp_ratio × max HP. Drone HP: `summon.hp_ratio` (隐秘核心 only) scales it [ASSUMED: the summon's max HP]; the
       // `max_hp` 0.5 both copies carry is not read [ASSUMED] — no source says what it does (PRTS 技能 lists the 2 % only,
@@ -1500,6 +1504,12 @@ function kitString(ab, e, b, tpl) {
             });
           }
         });
+        // the echo it turns to as the cast starts (`_faceToTarget`: the input target, its trigger's first — an own-side
+        // AdvancedSelectorWithEnemyOptions over the field, HATRED_DES, data key `_enemyKey` enemy_9023_acdums kept
+        // (`_filterEnemyKeyMode` Include) in mode index `_enemyMode` 0 (`_filterByEnemiesMode` on — OnPostFilter compares
+        // `currentModeIndex`, 공식 클라에서 확인): the gold echo (Passion) with the most hatred
+        const f = hatredFirst(b2, (o) => o.defId === ECHO_KEY && o.mem.ab?.form === 'gold');
+        return f ? { faceTo: f } : null;
       },
     },
     g && g.ab, // local patch: the SP gain
@@ -2729,6 +2739,11 @@ function kitSpider(ab, e) {
     net && {
       name: net.name, cd: net.cd, icd: net.icd, atStrike: true,
       cond: (b2, e2) => ground(b2, e2).some((u) => u.kind === 'op'),
+      // the unit it turns to as the cast starts (`_faceToTarget`): the input target, the first its trigger finds as the slot
+      // opens — the same ParallelGroupSelector (a random pick per field, in field order: `_sortAsSelectorOrder`); the nets
+      // themselves are drawn again before the spell (`_selectTargetSource` INPUT_TARGET, `_selectTargetTiming`
+      // BEFORE_SPELL_START: AbilityStandard.UpdateTargets runs the selector anew — 공식 클라에서 확인), as `fire` does
+      faceTo: (b2, e2) => netTargets(b2, e2)[0] ?? null,
       fire(b2, e2) { // 【淤困捕食】
         for (const t of netTargets(b2, e2)) {
           shoot(b2, e2, t, WEB_SHOT, (/** @type {Unit | null} */ t2) => {
@@ -3022,7 +3037,9 @@ function kitJu(ab) {
     const m = 1 - dr;
     b2.addBuff(e2, { key: 'boss:juGuard', persist: true, refresh: 'replace', mods: { physTakenMul: m, artsTakenMul: m } });
   };
-  // the forced cast (TriggerEnemySkill): its clip starts now, its attack event comes at the clip's OnAttack frame
+  // the forced cast (TriggerEnemySkill): its clip starts now, its attack event comes at the clip's OnAttack frame. It names
+  // no unit to turn to: enemy_dyjsfg_t[trigger_aoe]'s TriggerEnemySkill casts on `_targetType` BUFF_SOURCE, and that buff's
+  // source is its owner (ToggleablePassiveBuffAbility.AddPassiveBuffs: `Ability.get_owner`, 공식 클라에서 확인) — itself
   const crushStart = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
     b2.fx('enemySkill', { x: e2.x, y: e2.y, id: e2.id, ability: crush ? crush.name : 'CombatAoe' });
     P.cast = { at: b2.time + crushHit, tgt: e2.blockedBy };

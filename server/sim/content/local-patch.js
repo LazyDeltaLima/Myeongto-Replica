@@ -161,7 +161,9 @@ function chargedTriple(mc) {
   return {
     name: mc.name, cd: mc.cd, icd: mc.icd,
     cond: (b, e) => !!e.blockedBy,
-    fire(b, e, /** @type {TripleAb} */ a) { a.ready = n; },
+    // it turns to its blocker as the cast starts (`_faceToTarget`: a COMBAT skill without `_trigger` is cast on the combat
+    // target — Enemy.CombatWrapper.StartCombat → `_DoCast` → EnemySkill.CastToTarget with `Enemy.get_blocker`, 공식 클라에서 확인)
+    fire(b, e, /** @type {TripleAb} */ a) { a.ready = n; return { faceTo: e.blockedBy }; },
     dealt(c, b, e, /** @type {TripleAb} */ a) {
       if (!(/** @type {number} */ (a.ready) > 1) || c.target !== e.blockedBy) return;
       const m = /** @type {number} */ (a.ready);

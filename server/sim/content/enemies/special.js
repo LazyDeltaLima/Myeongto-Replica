@@ -711,7 +711,8 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
     }, mc ? {
       // MultiCombat's `_familyMask` is COMBAT only: cast while blocked, on the blocker (content/enemies.js onSkillSlot;
       // until 2026-10-22 its ranged attacks took it too). A battle replaces it with content/local-patch.js chargedTriple.
-      name: mc.name, cd: mc.cd, icd: mc.icd, fire(b, e) { e.mem.ab.multi = mc.bb.times ?? 1; },
+      // (it turns to that blocker as the cast starts: `_faceToTarget`, castSkill `face`)
+      name: mc.name, cd: mc.cd, icd: mc.icd, fire(b, e) { e.mem.ab.multi = mc.bb.times ?? 1; return { faceTo: e.blockedBy }; },
       dealt(c, b, e) {
         const m = e.mem.ab.multi;
         if (!(m > 1)) return;

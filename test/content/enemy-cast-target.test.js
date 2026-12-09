@@ -120,17 +120,7 @@ const NO_FACE = Object.freeze({
   'enemy_10077_mpbarr spawn': 'no input target: AlwaysTrigger, SelfSelector',
   'enemy_9019_actrpb 1': 'the kit casts it on its normal swing (render ESKILL_SWUNG) — not yet an engine cast',
   'enemy_9020_actrpc 1': '(as enemy_9019_actrpb)',
-  // not yet named (open): the input target is a random pick of the attack trigger / its own (postFilter 14) — naming it
-  // needs a draw the sim does not make now; an own-side selector whose filter is not read; a kit-driven cast
-  'enemy_9013_acstmk 1': 'open: no `_trigger` — the attack trigger\'s random pick',
-  'enemy_9013_acstmk 2': '(as enemy_9013_acstmk 1)',
-  'enemy_9013_acstmk_2 1': '(as enemy_9013_acstmk 1)',
-  'enemy_9013_acstmk_2 2': '(as enemy_9013_acstmk 1)',
-  'enemy_9035_acspider net': 'open: its trigger\'s ParallelGroupSelector picks at random; the kit picks at the spell',
-  'enemy_9035_acspider_2 net': '(as enemy_9035_acspider)',
-  'enemy_9022_acdumm 1': 'open: its trigger is an own-side AdvancedSelectorWithEnemyOptions (_filterByEnemiesMode 1, acdums)',
-  'enemy_10027_vtsk multicombat': 'open: no `_trigger` — the attack trigger\'s target; the kit (content/local-patch.js) not yet read',
-  'enemy_2124_dyjsfg combataoe': 'open: NeverTrigger — cast by a buff\'s TriggerEnemySkill (content/bosses.js crushStart)',
+  'enemy_2124_dyjsfg combataoe': 'its input target is itself: NeverTrigger, cast by enemy_dyjsfg_t[trigger_aoe]\'s TriggerEnemySkill on BUFF_SOURCE — its own passive buff (content/bosses.js crushStart)',
 });
 
 test('every one-clip enemy skill that turns to its input target names that unit as its cast starts (the arena, 60 s)', () => {
@@ -149,7 +139,10 @@ test('every one-clip enemy skill that turns to its input target names that unit 
       else if (!NO_FACE[k] && !bad.includes(k)) bad.push(k);
     }
   }
-  for (const k of ['enemy_1040_bombd boomb', 'enemy_1521_dslily rockfall', 'enemy_2003_rockman stunattack', 'enemy_1373_ltnhor attacktwotarget']) assert.ok(named.includes(k), `the sweep saw ${k} named`);
+  for (const k of ['enemy_1040_bombd boomb', 'enemy_1521_dslily rockfall', 'enemy_2003_rockman stunattack', 'enemy_1373_ltnhor attacktwotarget',
+    // the attack trigger's random pick (假想敌：胄), its trigger's per-field random pick (假想敌：茧 Net), the gold echo (假想敌：弦),
+    // the blocker (“帝国的甲胄”, a COMBAT skill)
+    'enemy_9013_acstmk 1', 'enemy_9013_acstmk 2', 'enemy_9035_acspider net', 'enemy_9022_acdumm 1', 'enemy_10027_vtsk multicombat']) assert.ok(named.includes(k), `the sweep saw ${k} named`);
   for (const k of Object.keys(NO_FACE)) assert.ok(!named.includes(k), `${k} names its unit now — take it out of NO_FACE`);
   assert.deepEqual(bad, [], 'these casts turn to their input target (`_faceToTarget`) but name no unit — the kit\'s fire must return { faceTo: <the EnemySkill trigger\'s first, else the attack trigger\'s> } or the ability a faceTo hook (content/enemies.js castSkill; docs/rules/render.md 「적 스킬의 한 클립」)');
 });
@@ -180,6 +173,13 @@ test('暴走食人花 Eat names no unit: its input target is itself (enemy_trwlp
   const o = /** @type {Record<string, unknown>} */ (got[4]);
   assert.equal(o.face, undefined);
   assert.equal(o.tgt, undefined);
+});
+
+test('暴走食人花\'s bite swing names the unit it bites: its attack turns to it as it starts, not at the devour (_faceToTarget)', () => {
+  // (kitTrwlpl sends its own 'swing'; render/face-turn.js turns an enemy on a swing's 6th field, else at its strike)
+  const { got, ids } = eventsWith('enemy_10003_trwlpl_2', 60, (ev, e) => ev.find((x) => x[0] === 'swing' && x[1] === e.id));
+  assert.ok(got, 'bite');
+  assert.ok(ids.has(got[5]), `the bite's 'swing' 6th field ${got[5]} is not its target (content/enemies/bounty.js kitTrwlpl)`);
 });
 
 test('a fire that returns the enemies it summons names no target (枯朽萃聚使徒 BornBugs)', () => {

@@ -291,7 +291,9 @@ function kitTrwlpl(ab, e0) {
       e.atkStandUntil = Math.max(/** @type {number} */ (e.atkStandUntil), b.time + biteDur);
       b.addBuff(e, { key: 'ab:trwlplHold', duration: biteDur, flags: { noMove: true, noDisplace: true } });
       setImmune(e, TRWLPL_BITE_IMMUNE);
-      b._ev(['swing', e.id, Math.round(biteHit * 1000) / 1000, 'none']);
+      // its bite turns to its target as it starts (the attack's MeleeAttack `_faceToTarget` 1 — the attack trigger's first;
+      // 'swing' 6th field, ai.js enemyAttack), not at the devour
+      b._ev(['swing', e.id, Math.round(biteHit * 1000) / 1000, 'none', 0, t.id]);
       b.after(biteHit - 1e-9, () => {
         if (!e.alive || a.state !== 'bite') return;
         if (t.alive && t.deployed) { b._ev(['atk', e.id, t.id, 'devour']); b.kill(t, e); a.ate = true; } else a.ate = false;

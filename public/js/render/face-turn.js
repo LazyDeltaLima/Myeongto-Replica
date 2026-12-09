@@ -20,7 +20,7 @@
 // (`StartSwitch(immediately)`); a turn begun during another completes that one first (`_KillLastTween` → Kill(true)). Map axes as the sim's: x = column, y = row, UP = +y (row 0 is the
 // bottom). Pure logic (no PIXI); render/units.js UnitView holds the state.
 
-import { CHAIN_KINDS } from './app/tune.js';
+import { ABILITY_SHOT_ATKS, CHAIN_KINDS } from './app/tune.js';
 
 /** The four directions in the client's `SharedConsts.Direction` order (UP 0, RIGHT 1, DOWN 2, LEFT 3) and vectors. */
 const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
@@ -176,12 +176,12 @@ export function faceEvent(e, now, views) {
 
 /**
  * The target an 'atk' event turns its attacker `v` to at the strike (faceEvent), or null: none for a bounce (its "source"
- * is its previous target) or a talent's own attack, the strike of a swing / cast that turned it already, or the other
- * targets of the same attack.
+ * is its previous target), a talent's own attack or the shot of an enemy's skill cast (ABILITY_SHOT_ATKS: its cast turned
+ * it as it started), the strike of a swing / cast that turned it already, or the other targets of the same attack.
  * @param {TurnView} v @param {ReadonlyArray<unknown>} e @param {number} now @param {ReadonlyMap<unknown, TurnView>} views
  */
 function strikeTurn(v, e, now, views) {
-  if (/** @type {ReadonlySet<unknown>} */ (CHAIN_KINDS).has(e[3]) || e.length > 4) return null;
+  if (/** @type {ReadonlySet<unknown>} */ (CHAIN_KINDS).has(e[3]) || /** @type {ReadonlySet<unknown>} */ (ABILITY_SHOT_ATKS).has(e[3]) || e.length > 4) return null;
   if (v._swingTurn) { v._swingTurn = false; v._atkTurnAt = now; return null; }
   if (v._atkTurnAt === now) return null;
   v._atkTurnAt = now;

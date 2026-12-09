@@ -174,9 +174,11 @@ test('an enemy turns its model to its swing\'s target as the swing starts, not a
   assert.equal(e.visFacing, 1, 'that swing\'s strike, at another target: no turn (onAttack turns an enemy no more)');
   faceEvent(['atk', 7, 22, 'none'], 1.5, views);
   assert.equal(e.visFacing, 1, 'nor its other targets');
-  faceEvent(['atk', 7, 22, 'uareapMissile'], 3, views);
+  faceEvent(['atk', 7, 22, 'uareapMissile'], 2, views);
+  assert.equal(e.visFacing, 1, 'the shot of a skill cast (破城者\'s missile, ABILITY_SHOT_ATKS): no turn — the cast turned it as it started');
+  faceEvent(['atk', 7, 22, 'droneBomb'], 3, views);
   assert.equal(e.visFacing, -1, 'a kit\'s attack with no swing: at its strike');
-  faceEvent(['atk', 7, 21, 'uareapMissile'], 3, views);
+  faceEvent(['atk', 7, 21, 'droneBomb'], 3, views);
   assert.equal(e.visFacing, -1, 'its other targets at the same moment: no turn');
   faceEvent(['swing', 7, 0.5, 'none', 0, 21, 0, 'N'], 4, views);
   faceEvent(['atk', 7, 21, 'none'], 4.5, views);

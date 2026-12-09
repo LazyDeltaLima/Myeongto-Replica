@@ -1044,7 +1044,7 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act2autochess_m01","bossId":"boss_1","hiddenBossId":"boss_8","factions":["DOT","INVISIBLE","REFLECTION"]},
-      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":3299572,"virtualMs":140500},
+      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":3219330,"virtualMs":140500},
       "rng": {"setup":25,"shop":794,"waves":0,"draft":54,"bots":23940,"meta":68},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
@@ -1151,7 +1151,7 @@
           "title": {"id":"comment_2","name":"不朽盟约","picId":"comment_icon_2","text":"激活的盟约层数总和最高"},
           "trophies": 3,
           "reward": 340,
-          "stats": {"activatedLayers":170,"bossDamage":300428,"dmgDealt":6726190,"gold":139,"itemsEquipped":14,"kills":200,"leaks":69,"lpLost":30,"merges":4,"perfectRounds":7,"refreshes":25},
+          "stats": {"activatedLayers":170,"bossDamage":380670,"dmgDealt":6860339,"gold":139,"itemsEquipped":14,"kills":201,"leaks":69,"lpLost":30,"merges":4,"perfectRounds":7,"refreshes":25},
           "lineup": ["4_13_b@12,4[3_04_e_b+3_05_e_a]","6_05_a@12,8[3_11_e_b]","4_14_a@11,4[3_06_e_b]","1_17_b@11,8","4_02_a@10,4","1_19_b@10,8[1_05_e_a+2_04_e_a]","6_02_a@9,3","5_14_a@9,9[1_02_e_b+2_01_e_a]"],
           "bonds": ["arcaneShip 2/14","kazimierzShip 0/8","kjeragShip 1/35","preciShip 2/58","skillfulShip 0/20","suntShip 1/0","swiftShip 1/63"]
         },
@@ -1482,7 +1482,7 @@
       "combat": "server",
       "boost": null,
       "setup": {"stageId":"act1autochess_m01","bossId":"boss_1","hiddenBossId":"boss_9","factions":["FLY","DOT","REFLECTION"]},
-      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":23983,"virtualMs":116900},
+      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":58115,"virtualMs":116900},
       "rng": {"setup":25,"shop":450,"waves":0,"draft":34,"bots":18062,"meta":83},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
@@ -1563,7 +1563,7 @@
           "title": {"id":"comment_3","name":"坚若磐石","picId":"comment_icon_3","text":"目标生命值损失最少"},
           "trophies": 3,
           "reward": 320,
-          "stats": {"activatedLayers":227,"bossDamage":614812,"dmgDealt":3837002,"gold":145,"itemsEquipped":26,"kills":266,"leaks":30,"lpLost":21,"merges":4,"perfectRounds":9,"refreshes":21},
+          "stats": {"activatedLayers":227,"bossDamage":566536,"dmgDealt":3814115,"gold":145,"itemsEquipped":26,"kills":266,"leaks":30,"lpLost":21,"merges":4,"perfectRounds":9,"refreshes":21},
           "lineup": ["6_09_a@11,3","4_14_b@11,6[2_01_e_b+4_03_e_b]","1_01_b@11,7","1_17_a@10,3[1_01_e_a]","4_10_a@10,7[3_06_e_a+6_11_e_a]","4_16_a@10,8[4_04_e_b+2_01_e_b]","4_02_b@9,8[3_11_e_b+4_03_e_a]","1_08_a@9,9[1_02_e_b+1_02_e_a]"],
           "bonds": ["arcaneShip 2/35","indomShip 0/8","lateranoShip 1/3","preciShip 1/49","raidShip 0/4","siracusaShip 1/107","soloShip 1/3","steadShip 0/23","suntShip 1/0","swiftShip 1/30","victoriaShip 0/8","visiShip 0/8"]
         },
@@ -1577,7 +1577,7 @@
           "title": {"id":"comment_2","name":"不朽盟约","picId":"comment_icon_2","text":"激活的盟约层数总和最高"},
           "trophies": 3,
           "reward": 320,
-          "stats": {"activatedLayers":262,"bossDamage":711205,"dmgDealt":3810560,"gold":132,"itemsEquipped":30,"kills":243,"leaks":30,"lpLost":21,"merges":7,"perfectRounds":10,"refreshes":16},
+          "stats": {"activatedLayers":262,"bossDamage":725349,"dmgDealt":3799306,"gold":132,"itemsEquipped":30,"kills":243,"leaks":30,"lpLost":21,"merges":7,"perfectRounds":10,"refreshes":16},
           "lineup": ["2_10_a@12,3[1_05_e_b+1_02_e_a]","1_02_b@12,4[3_11_e_a+4_02_e_a]","3_20_b@11,3[3_03_e_a+4_09_e_a]","1_06_b@11,6[4_03_e_a+5_07_e_a]","1_17_b@11,7[5_01_e_a+3_08_e_a]","5_11_b@11,8[4_06_e_a+5_02_e_b]","3_11_b@10,3[1_05_e_b+4_08_e_a]","6_07_a@10,8"],
           "bonds": ["arcaneShip 1/22","deputShip 1/14","indomShip 0/8","kjeragShip 1/58","preciShip 1/51","soloShip 1/8","steadShip 1/38","suntShip 2/14","victoriaShip 1/57","visiShip 0/8"]
         }
