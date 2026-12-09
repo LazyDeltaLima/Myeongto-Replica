@@ -4,7 +4,7 @@
 import { TICK, PROJECTILE_SPEEDS, ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import {
   num, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, fieldAllies, byPriority, spawnChildren,
-  setForm, expose, shoot, mode,
+  setForm, expose, shoot, mode, remainingRoute,
 } from './helpers.js';
 import { enemyAura, allyAura, selfFear, skill, kitSelfFear, ep } from './archetypes.js';
 import { aggroCmp } from '../../targeting.js';
@@ -47,8 +47,15 @@ const SHELL_FLIGHT = 3, SHELL_RADIUS = 1.2, SHELL_REACH = SHELL_RADIUS + ALLY_CO
  *  "短暂延迟后" the 延迟吞噬 lands (at the ability's spell: kitBlackCloud); its SP (= 全弹发射 hits) caps at the data's spData.maxSp. */
 const GRAB_RADIUS_SCALE = 2.5, GRAB_MAX_PREY = 3;
 
-/** 枯朽之种 summoned per BornBugs cast ("数个") [ASSUMED]. */
-const BUGS_PER_CAST = 3;
+/** 枯朽萃聚使徒 BornBugs (prefab Skills/BornBugs: its BuffToOwner gives enemy_wdarft[skill] at the ability's spell, ON_SPELL_ON):
+ *  the template's ON_BUFF_START runs three SummonEnemiesFollowMyRoute nodes, one 枯朽之种 each (`_summonCount` 1, the buff's
+ *  blackboard holds only `enemy_key`) — PRTS "召唤数个枯朽之种". Each waits `_delayTime` (no `_useRandomDelay`) and stands at the
+ *  使徒's map position when the node ran (`_useMapPosition`) + its `_offset` in map x (`_useOffsetForEach` off: added once;
+ *  `_randomOffsetBound` 0: no jitter) — Nodes.SummonEnemiesFollowMyRoute.Execute, checked against the official client. */
+const BUGS_OFFSETS = Object.freeze([1, 0, -1]), BUGS_DELAY = 0.7;
+/** …and gives each seed `_buffToEnemy` enemy_wdarft[summon_fx] (LIMITED `lifeTime` 1 s, overrideEffectKey
+ *  enemy_wdarft_skill_summon — drawn from the 使徒's binding, render/fxstatus.js wantedStatusFx bySrc). */
+const BUGS_FX_LIFE = 1;
 
 // ---------------------------------------------------------------------------------------------------------------
 // kits
@@ -287,7 +294,24 @@ function kitDsflys(ab) {
   ];
 }
 
-export const FLY_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Object.freeze({
+/**
+ * 枯朽萃聚使徒's BornBugs at its spell (BUGS_OFFSETS): the spot and the route are taken now, the three seeds come BUGS_DELAY
+ * later in node order — also when the 使徒 fell meanwhile (`_stopSummonIfHostDead` off), the battle waiting for them
+ * (`_managedByScheduler`) — each with the 1 s summon buff from the 使徒.
+ * @param {Battle} b @param {Unit} e
+ */
+function bornBugs(b, e) {
+  const route = remainingRoute(e), y = e.y, x = e.x;
+  b.after(BUGS_DELAY, () => {
+    for (const dx of BUGS_OFFSETS) {
+      for (const s of spawnChildren(b, e, 'enemy_1269_nhfly', 1, { route, pos: [y, x + dx], spot: { map: true } })) {
+        b.addBuff(s, { key: 'ab:wdarftSummon', duration: BUGS_FX_LIFE, visible: true, source: e, fxTag: 'buff:enemy_wdarft[summon_fx]' });
+      }
+    }
+  }, { holdsBattle: true });
+}
+
+export const FLY_KITS =/** @type {Readonly<Record<string, EnemyKit>>} */ (Object.freeze({
   // --- FLY 飞行 (motion is engine; abilities)
   enemy_1017_defdrn: (ab) => [enemyAura(T(ab, 'defup.range_radius') ?? 2.5, 'ab:defdrn', { defFlat: T(ab, 'defup.def') ?? 0 })],        // 御4 · DEF aura
   enemy_1355_mrfly: (ab, e) => [enemyAura(e.base.rangeRadius || 2.5, 'ab:mrfly', { resFlat: T(ab, 'magdef_add.magic_resistance') ?? 0 })], // 护障 · RES aura
@@ -301,7 +325,7 @@ export const FLY_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Objec
   enemy_9009_acfort: kitBlackCloud,                                  // 假想敌：黑云 · devours ≤ 3 normal flyers for ammo, fires it all at random allies
   enemy_1112_emppnt: kitShell,                                       // 帝国炮火先兆者 · attacks are shells landing 3 s later (r 1.2)
   enemy_1112_emppnt_2: kitShell,                                     // 帝国炮火中枢先兆者 · same
-  enemy_1321_wdarft: (ab) => [skill(ab.sk.BornBugs, (b, e) => { spawnChildren(b, e, 'enemy_1269_nhfly', BUGS_PER_CAST); }, { atStrike: true })], // 枯朽萃聚使徒 · spawns 枯朽之种
+  enemy_1321_wdarft: (ab) => [skill(ab.sk.BornBugs, bornBugs, { atStrike: true })], // 枯朽萃聚使徒 · spawns 枯朽之种
   // 枯朽之种 · its 自毁 is its normal attack (PRTS 枯朽之种 天赋 「普通攻击结束时，若自身未持有晕眩/冻结/浮空/沉睡，强制击杀自身」·
   // 「攻击弹道飞行速度10」; data: attack radius 2, attackAnim 0.367 s, proj projectile_enemy_nhfly TRACE 10): the engine's ranged
   // attack (wind-up, enemy target order, the official projectile, physical damage on impact even with the seed gone), and

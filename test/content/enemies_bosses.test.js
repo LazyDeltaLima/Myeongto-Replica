@@ -1523,7 +1523,7 @@ test(`${nm('enemy_1321_wdarft')} + ${nm('enemy_1269_nhfly')}: the apostle spawns
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 4 }] });
   h.step();
   put(h, 'enemy_1321_wdarft', [9, 8], { route: 2, move: true });
-  h.run(skb('enemy_1321_wdarft', 'BornBugs').initCooldown + 0.1);
+  h.run(skb('enemy_1321_wdarft', 'BornBugs').initCooldown + 0.8);   // the seeds come 0.7 s after the spell (fly.js bornBugs)
   const seeds = alive(h, 'enemy_1269_nhfly');
   assert.ok(seeds.length > 0);
   h.runUntil(() => seeds.some((s) => !s.alive), 60);
