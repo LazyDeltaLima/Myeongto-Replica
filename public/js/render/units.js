@@ -507,17 +507,6 @@ export const STEALTH_FORMS = Object.freeze({ enemy_9008_acbunn: 'revealed' });
 /** @type {Readonly<Record<string, Readonly<Record<string, string>>>>} */
 export const SKIN_FORMS = Object.freeze({ enemy_10159_mntrjn: Object.freeze({ half: 'Half', full: 'Full' }) });
 /**
- * 2026-12-10 (docs/rules/render.md 「적 스킬의 한 클립」): the enemy casts whose one clip (the data's `skillCast.*.clip`) the
- * view leaves alone because the sim draws them otherwise, per Spine id: ability → why. Each is a kit that casts the skill
- * inside a normal swing — the swing's attack clip is on screen —, where the client casts it in the attack slot on its own
- * clip; a kit cast that is its swing's (`swing` on its fx 'enemySkill': 咸鳞汁推荐者's BlockedBoom, FORMS M2boom) needs no entry.
- */
-/** @type {Readonly<Record<string, Readonly<Record<string, string>>>>} */
-export const ESKILL_SWUNG = Object.freeze({
-  enemy_9019_actrpb: Object.freeze({ 1: 'content/bosses.js: its skill shot rides its swing\'s strike (deferHit), Attack on screen, not Skill_b' }),
-  enemy_9020_actrpc: Object.freeze({ 1: '(as enemy_9019_actrpb: Skill_c)' }),
-});
-/**
  * The longest a channel waiting for its ability's attack-finish event loops (ThreePartChannelingAnimation
  * `_waitForAttachFinishEvent`: `DoPlayAnimation` waits at most 360 s) — the sim's fx 'enemySkill' `hold`, closed by its
  * 'enemySkillEnd'.
@@ -2105,8 +2094,8 @@ export class UnitView {
     const atk = !rec && ac && ac.ability === ability && typeof ac.loop === 'string' ? ac : null;
     const spec = rec?.chan || atk;
     if (!spec) {
-      // its one clip — not when its own swing plays the cast (`swing`) or a kit's swing draws it (ESKILL_SWUNG)
-      const one = o?.swing || ESKILL_SWUNG[this.info.spine || this.info.defId]?.[/** @type {string} */ (ability)] ? null : clipRec(sc);
+      // its one clip — not when its own swing plays the cast (`swing`: 咸鳞汁推荐者's BlockedBoom, FORMS M2boom)
+      const one = o?.swing ? null : clipRec(sc);
       if (!one) return false;
       if ((one.face ?? 1) === 1 && o?.aim) this.enemyTurnToward(o.aim.x, o.aim.y);
       // the clip of the ability's key in the mode the unit is in (FORMS `eskill`: its hooker's rename), else the data's

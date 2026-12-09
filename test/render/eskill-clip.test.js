@@ -29,10 +29,10 @@ const MODES = path.join(ROOT, 'public/assets/local/fx/enemy-modes.json');
 const quiet = { warn() {}, error() {}, info() {} };
 const UAREAP = 'enemy_10123_uareap', DFAT = 'enemy_1362_dfat';
 
-let fake, UnitView, ESKILL_SWUNG, FORMS, faceWay, clipRec;
+let fake, UnitView, FORMS, faceWay, clipRec;
 before(async () => {
   fake = installFakePixi();
-  ({ UnitView, ESKILL_SWUNG, FORMS, faceWay, clipRec } = await import('../../public/js/render/units.js'));
+  ({ UnitView, FORMS, faceWay, clipRec } = await import('../../public/js/render/units.js'));
 });
 after(() => fake.restore());
 
@@ -65,19 +65,6 @@ const A3D = getData({ log: quiet, season: 'act3autochess' }).enemies;
 const MAIN = getData({ log: quiet }).enemies;
 /** The data record of enemy `id` (the 规程 season's, else the default's). */
 const recOf = (id) => A3D[id] ?? MAIN[id];
-
-test('ESKILL_SWUNG: each row is an ability of the enemy\'s data with a one clip, and says why', () => {
-  let n = 0;
-  for (const [id, row] of Object.entries(ESKILL_SWUNG)) {
-    for (const [ability, why] of Object.entries(row)) {
-      n++;
-      assert.ok(typeof why === 'string' && why.length > 8, `${id} ${ability}: say why`);
-      const c = recOf(id)?.skillCast?.[ability.toLowerCase()];
-      assert.ok(c && typeof c.clip === 'string' && !c.chan, `${id} ${ability}: a one-clip skill of the data — remove the row when the data changed`);
-    }
-  }
-  assert.ok(n >= 2, 'the list was read');
-});
 
 test('the sim times the one clip the view plays: castClip and render clipRec take the same record of every cast of the data; a sequence\'s clip after its earlier children', () => {
   const e = { s: { interval: 1.5 } };
@@ -465,10 +452,13 @@ test('a one-clip skill of the data plays over the cast\'s `len` (UpdatePlaybackS
   assert.equal(f.visFacing, fw, '`face` 0: no turn');
 });
 
-test('ESKILL_SWUNG: “碎铳之簧”\'s skill 1 plays no clip of its own (its kit\'s swing draws it)', async () => {
-  const KEY = 'enemy_9019_actrpb';
-  const v = await view(KEY, 41, 8, 9, recOf(KEY));
-  assert.equal(v.onEnemySkill('1', 0, { len: 3 }), false);
+test('“碎铳之簧”\'s skill 1 plays its own clip (Skill_b / Skill_c): the sim casts it at the attack slot, not on a swing', async () => {
+  for (const [KEY, clip, len, id] of [['enemy_9019_actrpb', 'Skill_b', 3, 41], ['enemy_9020_actrpc', 'Skill_c', 6.967, 42]]) {
+    assert.equal(recOf(KEY).skillCast['1'].clip, clip);
+    const v = await view(KEY, id, 8, 9, recOf(KEY));
+    assert.equal(v.onEnemySkill('1', 0, { len }), true, KEY);
+    assert.equal(v.actor.current, clip, KEY);
+  }
 });
 
 test('假想敌：械 in WithArmor: SommonSquad plays its hooker\'s B_Skill_1 (FORMS eskill), A_Skill_1 of the data otherwise', async () => {

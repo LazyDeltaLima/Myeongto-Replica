@@ -2514,6 +2514,14 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   총이 `achunt_summonee`를 가졌을 때만 `FilterDamageModifer`(PHYSICAL_AND_MAGICAL) → `ModifierScaleUp damage_scale`. HATRED_DES = 도발 × k − 출구까지
   남은 거리 → 도발이 같으면 출구에 가장 가까운 것(리드 피해 전달의 총 고르기와 같은 `hatredFirst`).
 - 리드는 0 s, 총은 0.1 s(단독 판·2인 판 거울 총)·10 s(2인 판 첫 총)에 나오므로 보통 리드 하나(2인 판의 나중 총은 먼저 나온 총일 수도)가 골린다.
+- **【末日布道】의 트리거** (2026-12-10): 스킬 `2`는 고른 동료가 “碎铳之簧”이고 살아 있을 때만 시전된다. `Skills/2/Selector`는 `GlobalRange`(유닛 관리자의
+  모든 유닛 중 대상 옵션을 지나는 것 — 주인도 빼지 않음) + `AdvancedSelectorWithEnemyOptions`(자기 진영, HATRED_DES, 최대 1)이고, 그 `OnPostFilter`가 데이터 키
+  `EnemyData.key` ≠ `_enemyKey` enemy_9017_achunt(`_filterEnemyKeyMode` Exclude — 키는 prefabKey라 히든 총도 enemy_9017_achunt: 총은 자신 포함 모두 빠짐)이고
+  `achunt_mark_by_boss`를 지닌(`_filterBuff`, `_buffKeyExcluded` 꺼짐 → `ContainsBuff`) 적만 남긴다; `SelectorTrigger` `_minTargetNum` 1(공식 클라에서 확인).
+  `achunt_mark_by_boss`는 위 0.03 s 고르기가 준 것(INFINITY). 그래서 고른 리드가 쓰러지면 다른 리드가 있어도 다시 안 부르고, 2인 판에서 두 총이 서로를
+  고르면(출구까지 남은 거리가 리드보다 짧을 때 — 우리 시험 마당과 golden 2인 판) 【末日布道】은 나오지 않는다. 시전 시작에 도는 쪽(`_faceToTarget`)도 그 리드.
+  이전(2026-12-10까지): 리드가 하나라도 살아 있으면 시전, 도는 쪽은 키가 기본 총이 아닌 첫째(히든 총 자신 포함). 테스트 「假想敌：铳 (隐秘核心) 末日布道 is cast
+  only while…」, `enemy-cast-target.test.js` 「假想敌：铳 【末日布道】 turns to a “碎铳之簧”…」; `hidden-gun-pursuit.test.js`는 부르는 때를 보므로 리드에 표식을 손으로 붙임.
 - 빼 둔 것: `achunt_passive` ON_OWNER_KILLED(`kill_achunt_mark_boss` = 선택기가 고른 하나 즉사). 총은 공유 풀이 0일 때만 쓰러지고 그때 모든 보스 필드가
   끝나므로 결과가 같다.
 - **옛 동작**(upstream 이식 `708caf7d`, PRTS 문구 기준): 다른 총이나 리드 중 하나라도 살아 있으면 감쇠, 등장 첫 타부터. 테스트 `enemies_bosses.test.js`
@@ -2625,10 +2633,16 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **저지 불가**: 세 종류 모두 늘 저지 불가 — 클라 프리팹 `CommonAbilities/Ability0`의 `actrpa/b/c_passive`가 abnormalFlags [3] BLOCK_FREE(영구). 보호막과
   무관(PRTS 능력 문구 「护盾生效时，自身无法被阻挡」와 다르다). 영구 버프 `boss:unblockable`, 보호막 표시는 `boss:springShield`(플래그 없음).
 - **조준**: 일반 공격과 스킬 `1`의 선택기가 `_postFilter` 8 DEF_DES — 사거리 안 방어력 최고, 같으면 `aggroCmp`(铳과 같음).
-- **스킬이 일반 공격을 대신함**: SP = enemy_database spData `INCREASE_WHEN_ATTACK`(일반 공격 1회 +1, 최대 = spCost: 元素 4, 频次 2). SP가 차면 다음
-  공격이 스킬 — 일반 공격 피해 없이 스킬만(엔진 `profile.deferHit`: 공격·쿨다운·'attack' 훅은 그대로, 'atk' 종류 `springSkill`은 렌더가 그리지 않음; 시전 fx
-  `enemySkill` `ability` '1'). 그래서 元素는 4번 일반 공격 뒤 5번째, 频次는 2번 뒤 3번째가 스킬. 보호막이 깨지면 재생 버프 `actrpb/c_t_1[regenerate]`가 沉默을
-  걸어 스킬이 안 나가고, 재생이 끝날 때 `ClearEnemySp` 뒤 보호막이 돌아온다 → 우리는 보호막이 있을 때만 스킬, 보호막이 돌아올 때 SP 0. 침묵(오퍼레이터)도 스킬을 막는다.
+- **스킬이 일반 공격 차례를 대신함** (2026-12-10): SP = enemy_database spData `INCREASE_WHEN_ATTACK`(일반 공격 1회 +1, 최대 = spCost: 元素 4, 频次 2).
+  `Skills/1`은 공격 칸의 `EnemySkill`(`_familyMask` 3)이고 `CheckAvailable`이 SP ≥ spCost를 묻는다(공식 클라에서 확인:
+  `EnemySkill.CheckAvailable`·`CastToTarget`) → SP가 차면 다음 공격 차례에 엔진이 일반 공격 대신 스킬을 시전한다(`content/enemies.js onSkillSlot`, 키트 `kitSpring`의 스킬 능력): 제 클립
+  `Skill_b`·`Skill_c`(`skillCast['1']`, `_timeMode` 0이라 공격 시간에 맞춰 늘고 줄어듦 — `castLength`)를 틀고, 탄·十连击 첫 발은 클립의 공격 사건(`castStrikeAt`)에
+  나가며, 대상은 시전 시작의 DEF_DES 첫째(`_selectTargetTiming` AT_BEGINING), 끊기면 안 쏜다. SP는 시전 시작에 쓴다(`CastToTarget` → `TryReduceSp`). 그래서 元素는
+  4번 일반 공격 뒤 다음 차례, 频次는 2번 뒤 다음 차례가 스킬. 보호막이 깨지면 재생 버프 `actrpb/c_t_1[regenerate]`가 沉默을 걸어 스킬이 안 나가고, 재생이 끝날 때
+  `ClearEnemySp` 뒤 보호막이 돌아온다 → 우리는 보호막이 있을 때만 스킬, 보호막이 돌아올 때 SP 0. 침묵(오퍼레이터)도 스킬을 막는다(능력 문구가 SILENCE가 아니라
+  `sil` 대신 `cond`가 묻는다). 이전(2026-12-10까지): 키트가 그 스킬을 일반 휘두름의 타격에 얹어(`profile.deferHit`, 'atk' `springSkill`) 화면은 `Attack`,
+  스킬은 휘두름 타격 때 나갔다 — 렌더 예외 목록 `ESKILL_SWUNG`도 그와 함께 지움. 테스트 「“碎铳之簧” 元素护盾 (9019)…」·「频次护盾 (9020): negates…」, 실제 판 경로
+  `boss-patterns-real.test.js` 「real boss_9 field: “碎铳之簧”…」.
 - **元素护盾 탄**: 스킬 프리팹 `Skills/1`(`_damageType` PHYSICAL, `_atkScale` 1, `_activeBuffs` `actrpb_s_1`) — 맞은 대상마다 ATK 100 % 물리 ×0.8^튕긴 횟수
   (투사체 `_atkScaleRatePerBounce`) + 침식 `ep_damage_ratio` 10 %(`actrpb_s_1` `ApplyElementDamage`, 감소 없음), 모두 `times` 4타. 튕김: 맞은 대상 둘레
   1.7(투사체 선택 원, `_ignoreRangeScale`) 안에서 0.7 s 안에 맞지 않은 다른 대상(`_keepAlreadyHitTime` 0.7), 없으면 같은 대상에게 다시(`_allowRepetitionIfNoTarget`).
@@ -3670,8 +3684,7 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
     대상 쪽으로 세트도 안 고른다. 대상은 fx `enemySkill`의 `face`(없으면 `tgt`)라, 대상을 안 돌려주던 키트가 `{ faceTo }`를 돌려준다: 응집된/분산된 영혼의 잔해 `Laser`(줄의 대상), 부패한 기사
     `ChargeAttack`(막은 자), 가상적: 흑운 `KillOthers`(가장 가까운 먹이), '사미의 의지' `Lasso`(첫 대상), 자로, '늑대 군주' `FearCage`(2026-12-10 — 공식 입력 대상은 트리거 선택자
     `FearCage/Selector`(전장 전체·모든 이동 방식·HATRED_DES)의 첫째: 우리를 씌우는 것은 그대로 주문 때(`atStrike`)이고, 능력의 `faceTo` 훅(`enemies/archetypes.js faced`)이 시전 시작에 그 오퍼레이터만 알린다 — `content/enemies.js castSkill`이 `face`로 실음, 다른 효과 없음),
-    가상적: 총(隐秘核心 `enemy_9017_achunt_2`) `2`(트리거 `AdvancedSelectorWithEnemyOptions`: 자기 편 전장 전체 HATRED_DES, 데이터 키가 `enemy_9017_achunt`가 아닌 적 —
-    `OnPostFilter`가 `EnemyData.key`를 견줌, 공식 클라에서 확인 — 곧 “碎铳之簧”, 그리고 `_excludeOwner`가 없어 이 총 자신: 자신이면 안 돎). 폭주 식인꽃 `Eat`은 대상이
+    가상적: 총(隐秘核心 `enemy_9017_achunt_2`) `2`(트리거의 첫째 — 아래 「假想敌：铳 【未尽的告解】 감쇠 대상」 【末日布道】의 트리거: 그 총이 고른 “碎铳之簧”). 폭주 식인꽃 `Eat`은 대상이
     없다: `enemy_trwlpl_eat`의 `TriggerEnemySkill`이 버프 주인(자신)을 대상으로 시전하고 선택자가 `SelfSelector`라 자기 자리를 본다. 재발 방지: `test/render/eskill-clip.test.js` 좌우 시험(좌우를 안 돌리면 실패),
     `test/seasons-act3-enemies.test.js` 영혼의 잔해 `face` 시험(키트가 대상을 안 돌려주면 실패), `test/content/enemy-cast-target.test.js` `FACES`(늑대 군주·총 — 키트를 되돌리면 실패).
   - **일반 공격도 휘두름 시작에 돈다**(2026-12-10, 공식 클라에서 확인 — 같은 `AbstractAnimatedAbility.OnCastStart` → `DealWithFaceDirection`): 전에는 렌더

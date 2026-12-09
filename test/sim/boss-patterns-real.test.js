@@ -158,12 +158,12 @@ test('real boss_3 field: 假想敌：管 fires 3 shots per attack (arts) at a da
 
 function approx(a, b, eps = 1e-6) { assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} ≈ ${b}`); }
 
-test('real boss_9 field: “碎铳之簧” are never blocked; with full SP the attack is the shield skill (no normal hit) — 十连击 ten shots 0.1 s apart; damage passes to 铳 only', () => {
+test('real boss_9 field: “碎铳之簧” are never blocked; with full SP the attack slot casts the shield skill (no normal attack) — 十连击 ten shots 0.1 s apart; damage passes to 铳 only', () => {
   const b = realBossField('boss_9', { hidden: true });
   const isSpring = (e) => e && /enemy_90(18|19|20)_actrp/.test(e.defId);
   const attacks = [], normal = [], combo = [], casts = [];
   const fx = b.fx.bind(b);
-  b.fx = (k, o) => { if (k === 'enemySkill' && isSpring(b.enemies.find((e) => e.id === o.id))) casts.push({ t: b.time, id: o.id }); return fx(k, o); };
+  b.fx = (k, o) => { if (k === 'enemySkill' && isSpring(b.enemies.find((e) => e.id === o.id))) casts.push({ t: b.time, id: o.id, len: o.len }); return fx(k, o); };
   b.on('attack', (c) => { if (isSpring(c.attacker)) attacks.push({ t: b.time, e: c.attacker }); }, { priority: -1000 });
   b.on('damaged', (c) => {
     if (!isSpring(c.source)) return;
@@ -180,13 +180,14 @@ test('real boss_9 field: “碎铳之簧” are never blocked; with full SP the 
   for (const key of ['enemy_9019_actrpb', 'enemy_9020_actrpc']) {
     assert.ok(castBy(key).length >= 1, `${key} cast its shield skill`);
     for (const x of castBy(key)) {
-      const at = attacks.find((a) => a.e.id === x.id && Math.abs(a.t - x.t) < 1e-6);
-      assert.ok(at, `${key}: the skill is one of its attacks (t ${x.t})`);
-      assert.ok(!normal.some((n) => n.e === at.e && n.t >= at.t && n.t < at.t + 1), `${key}: that attack has no normal hit`);
+      // the engine's attack-slot cast (content/enemies.js onSkillSlot), in place of a normal attack, for its clip's time
+      assert.ok(x.len > 0, `${key}: the cast has its clip's length (t ${x.t})`);
+      assert.ok(!attacks.some((a) => a.e.id === x.id && a.t >= x.t - 1e-6 && a.t < x.t + x.len - 1e-6), `${key}: no normal attack while it casts`);
+      assert.ok(!normal.some((n) => n.e.id === x.id && n.t >= x.t && n.t < x.t + x.len), `${key}: no normal hit while it casts`);
     }
   }
   const c0 = castBy('enemy_9020_actrpc')[0];
-  const shots = combo.filter((c) => c.e.id === c0.id && c.t >= c0.t && c.t < c0.t + 2);
+  const shots = combo.filter((c) => c.e.id === c0.id && c.t >= c0.t && c.t < c0.t + c0.len);
   // ten shots on the first shot's target; if it dies the rest are lost (official INPUT_TARGET, AT_BEGINING)
   assert.ok(shots.length >= 2 && shots.every((x) => x.to === shots[0].to), '十连击: one target');
   assert.ok(shots.length === 10 || !shots[0].to.alive, `ten shots, fewer only once the target died (${shots.length})`);

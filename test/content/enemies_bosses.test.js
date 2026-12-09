@@ -3979,6 +3979,23 @@ test('假想敌：铳 (隐秘核心): damage ×0.2 while springs live; 盲信之
   assert.ok(sp.s.flags.disarm, '追逐模式: 不进行普通攻击');
 });
 
+// official Skills/2/Selector (AdvancedSelectorWithEnemyOptions over a GlobalRange, SelectorTrigger `_minTargetNum` 1): its own
+// side, data key not enemy_9017_achunt (the prefabKey — no 铳), holding `achunt_mark_by_boss` (【未尽的告解】's pick)
+test('假想敌：铳 (隐秘核心) 末日布道 is cast only while the “碎铳之簧” its 未尽的告解 marked lives — another spring does not do', () => {
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 7 }], setup(b) { b.enemyOverrides = W.act1autochess_h08_02.overrides; } });
+  h.step();
+  const g = put(h, 'enemy_9017_achunt_2', [3, 10], { tag: 'boss' });
+  const marked = put(h, 'enemy_9020_actrpc', [3, 4], { tag: 'part' });
+  h.run(0.5);
+  assert.equal(g.mem.confessionPartner, marked.id, 'the only spring is the pick');
+  const other = put(h, 'enemy_9019_actrpb', [5, 4], { tag: 'part' });
+  h.b.kill(marked, null);
+  const s2 = W.act1autochess_h08_02.overrides.enemy_9017_achunt_2.skills.find((s) => s.prefabKey === '2');
+  h.run(s2.initCooldown + 10);
+  assert.ok(other.alive && !other.mem.ab.dash, 'no cast: the living spring holds no mark');
+  assert.equal(h.eventsOf('fx').filter((f) => f[1] === 'enemySkill' && f[4].id === g.id && f[4].ability === '2').length, 0);
+});
+
 /** Record every damage instance `src` deals, element ones included (a spy on b.dealDamage): { t, to, type, amount, atk, tags }. */
 const hitsBy = (h, src) => {
   const out = [], deal = h.b.dealDamage;
@@ -4087,7 +4104,10 @@ test('“碎铳之簧” 法术护盾 (9018): the counter\'s physical hit is 无
   approx(counter(3).g.stats.taken, g.stats.taken, 1e-6, 'the source\'s damage-dealt multiplier does not apply');
 });
 
-test('“碎铳之簧” 元素护盾 (9019): phys/arts ×0.1 until its own element burst; full SP makes the next attack the bullet — 4 hits, ATK 100 % phys ×0.8 per bounce + 10 % erosion each, no normal hit; SP restarts with the shield', () => {
+/** How many times “碎铳之簧” `sp` cast its skill 1 (the engine's attack-slot cast: content/enemies.js castSkill). */
+const springCasts = (sp) => sp.mem.ab.list.find((a) => a.name === '1')?.casts ?? 0;
+
+test('“碎铳之簧” 元素护盾 (9019): phys/arts ×0.1 until its own element burst; full SP makes the next attack slot cast the bullet (Skill_b) — 4 hits, ATK 100 % phys ×0.8 per bounce + 10 % erosion each, no normal hit; SP restarts with the shield', () => {
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 9 }, { chessId: 't_wall2', row: 10, col: 8 }] });
   h.step();
   const w = h.unit('t_wall'), w2 = h.unit('t_wall2');
@@ -4103,10 +4123,16 @@ test('“碎铳之簧” 元素护盾 (9019): phys/arts ×0.1 until its own elem
   assert.equal(hits.filter((x) => x.atk).length, sk.spCost);
   assert.ok(hits.every((x) => x.atk && x.type === 'phys' && x.amount === sp.s.atk));
   hits.length = 0;
-  h.runUntil(() => sp.stats.attacks >= sk.spCost + 1, 30);
+  h.runUntil(() => springCasts(sp) >= 1, 30);
+  // Skill_b (`_timeMode` 0) is fitted to the attack time: the cast's `len`, its attack event `spell` (castLength, castStrikeAt)
+  const t0 = h.b.time, cast = h.eventsOf('fx').filter((f) => f[1] === 'enemySkill' && f[4].id === sp.id).at(-1)?.[4];
+  assert.ok(cast && cast.ability === '1' && cast.len > 2 && cast.spell > 0 && cast.spell < cast.len, 'the engine casts Skills/1 (Skill_b)');
+  assert.equal(sp.stats.attacks, sk.spCost, 'in place of the normal attack');
+  h.run(cast.spell - 0.05);
+  assert.equal(bullets(), 0, 'the bullet leaves at the clip\'s attack event');
   h.run(1.5);   // the bullet flies 15 tiles/s, its bounces 6
   assert.ok(bullets() >= 1);
-  assert.equal(hits.filter((x) => x.atk).length, 0, 'the skill attack has no normal hit');
+  assert.equal(hits.filter((x) => x.atk && x.t < t0 + cast.len).length, 0, 'the skill cast has no normal hit');
   const phys = hits.filter((x) => x.type === 'phys'), ero = hits.filter((x) => x.type === 'element');
   assert.equal(phys.length, sk.bb.times);
   phys.forEach((x, k) => approx(x.amount, sp.s.atk * 0.8 ** k, 1e-9, `hit ${k}`));
@@ -4131,8 +4157,9 @@ test('“碎铳之簧” 元素护盾 (9019): phys/arts ×0.1 until its own elem
   h.runUntil(() => sp.stats.attacks >= a0 + sk.spCost, 60);
   h.run(0.5);
   assert.equal(bullets(), n0, 'SP cleared with the shield');
-  h.runUntil(() => sp.stats.attacks >= a0 + sk.spCost + 1, 30);
-  h.run(0.5);
+  assert.equal(springCasts(sp), 1);
+  h.runUntil(() => springCasts(sp) >= 2, 30);
+  h.run(cast.spell + 0.1);
   assert.ok(bullets() > n0);
 });
 
@@ -4152,7 +4179,7 @@ test('“碎铳之簧” 元素护盾 bullet: a bounce takes the first unit in r
   assert.ok(phys[1].to === h.unit('t_wall2'), 't_wall2 (1.41 away, listed first), not t_wall3 (1 away)');
 });
 
-test('“碎铳之簧” 频次护盾 (9020): negates 5 hits, back 25 s after breaking; full SP makes the next attack ten shots 0.1 s apart (ATK × atk_scale each), no normal hit', () => {
+test('“碎铳之簧” 频次护盾 (9020): negates 5 hits, back 25 s after breaking; full SP makes the next attack slot cast ten shots 0.1 s apart (Skill_c; ATK × atk_scale each), no normal hit', () => {
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 9 }] });
   h.step();
   const sp = put(h, 'enemy_9020_actrpc', [3, 10], { tag: 'part' });
@@ -4167,9 +4194,12 @@ test('“碎铳之簧” 频次护盾 (9020): negates 5 hits, back 25 s after br
   const w = h.unit('t_wall');
   const sk = skb('enemy_9020_actrpc', '1');
   const hits = hitsBy(h, sp);
-  h.runUntil(() => sp.stats.attacks >= sk.spCost + 1, 60);
-  h.run(1.5);   // 1 tile at 10 tiles/s (projectile_enemy_actrpc), the tenth shot 0.9 s after the first
-  assert.equal(hits.filter((x) => x.atk).length, sk.spCost, 'the skill attack has no normal hit');
+  h.runUntil(() => springCasts(sp) >= 1, 60);
+  const t0 = h.b.time, cast = h.eventsOf('fx').filter((f) => f[1] === 'enemySkill' && f[4].id === sp.id).at(-1)?.[4];
+  assert.ok(cast && cast.ability === '1' && cast.len > cast.spell + 1.2, 'Skills/1 (Skill_c fitted to the attack time) outlasts its ten shots');
+  h.run(cast.spell + 1.2);   // the first shot at the clip's attack event; 1 tile at 10 tiles/s (projectile_enemy_actrpc), the tenth 0.9 s later
+  assert.equal(hits.filter((x) => x.atk).length, sk.spCost, 'the skill cast has no normal hit');
+  assert.ok(hits.filter((x) => x.tags.includes('springCombo')).every((x) => x.t > t0 + cast.spell - 1e-6), 'no shot before the attack event');
   const combo = hits.filter((x) => x.tags.includes('springCombo'));
   assert.equal(combo.length, 10);
   for (let k = 1; k < 10; k++) approx(combo[k].t - combo[k - 1].t, 0.1, 0.02);
@@ -4206,10 +4236,9 @@ test('“碎铳之簧” 频次护盾 十连击: the shots stay on the first tar
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 9 }, { chessId: 't_wall2', row: 10, col: 11 }], chess: { t_wall: WALL('t_wall', { def: 500 }) } });
   h.step();
   const sp = put(h, 'enemy_9020_actrpc', [3, 10], { tag: 'part' });
-  const sk = skb('enemy_9020_actrpc', '1');
   const hits = hitsBy(h, sp);
-  h.runUntil(() => sp.stats.attacks >= sk.spCost + 1, 60);
-  h.runUntil(() => hits.filter((x) => x.tags.includes('springCombo')).length >= 3, 2);
+  h.runUntil(() => springCasts(sp) >= 1, 60);
+  h.runUntil(() => hits.filter((x) => x.tags.includes('springCombo')).length >= 3, 3);
   h.b.kill(h.unit('t_wall'), null);
   h.run(1.5);
   const combo = hits.filter((x) => x.tags.includes('springCombo'));

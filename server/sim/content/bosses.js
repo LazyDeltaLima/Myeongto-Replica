@@ -1025,6 +1025,7 @@ function kitGun(ab, e, b) {
           if (!e2.alive) return;
           partner = hatredFirst(b2, (o) => o !== e2 && (isGun(o) || isSpring(o)));
           e2.mem.confessionPartner = partner ? partner.id : null;
+          if (partner) partner.mem.achuntMarkByBoss = true;   // the mark (INFINITY) — 【末日布道】's trigger looks for it
           confession(b2, e2);
         }, { owner: e2 });
       },
@@ -1042,8 +1043,15 @@ function kitGun(ab, e, b) {
         }
       },
     });
+    // 【末日布道】's trigger (Skills/2 SelectorTrigger `_minTargetNum` 1 over its AdvancedSelectorWithEnemyOptions: GlobalRange,
+    // its own side, HATRED_DES, max 1): every enemy whose data key is not `_enemyKey` enemy_9017_achunt (`_filterEnemyKeyMode`
+    // Exclude; the key is the prefabKey, enemy_9017_achunt for 隐秘核心 too — so no 铳, itself included) and that holds
+    // `achunt_mark_by_boss` (`_filterBuff`): the “碎铳之簧” a 隐秘核心 铳's 【未尽的告解】 picked, while it lives (공식 클라에서 확인:
+    // AdvancedSelectorWithEnemyOptions.OnPostFilter, GlobalRange takes every unit the options accept). Until 2026-12-10 any
+    // living spring let it cast
+    const marked = (/** @type {Battle} */ b2) => hatredFirst(b2, (o) => !isGun(o) && !!o.mem.achuntMarkByBoss);
     if (s2) list.push({
-      name: s2.name, cd: s2.cd, icd: s2.icd, cond: (/** @type {Battle} */ b2) => b2.enemies.some((o) => o.alive && isSpring(o)),
+      name: s2.name, cd: s2.cd, icd: s2.icd, cond: (/** @type {Battle} */ b2) => !!marked(b2),
       fire(b2, e2) { // 【末日布道】 springs chase 铳 for the whole 5 s gain, invulnerable, trampling operators (kitSpring)
         // PRTS “碎铳之簧” 追逐模式 "不进行普通攻击": `disarm` for the dash (until 0.1.3 it kept shooting while it ran).
         // Each gun casts on its own data timer, and a cast takes every spring — on a pair field the later of the two
@@ -1058,12 +1066,9 @@ function kitGun(ab, e, b) {
             fxTag: 'buff:achunt_dog_silence' });
           b2.fx('dash', { x: sp.x, y: sp.y, id: sp.id, tx: e2.x, ty: e2.y });
         }
-        // the unit its channel turns to as the cast starts (`_faceToTarget`: the input target, the first its trigger's
-        // AdvancedSelectorWithEnemyOptions takes — the whole field, its own side, HATRED_DES, every enemy whose data key is
-        // not `_enemyKey` enemy_9017_achunt (`_filterEnemyKeyMode` Exclude, no blackboard key; OnPostFilter compares
-        // EnemyData.key, 공식 클라에서 확인): the springs, and this 隐秘核心 gun itself (no `_excludeOwner`) — itself
-        // turns it nowhere (castTargets)
-        const f = hatredFirst(b2, (o) => o.defId !== 'enemy_9017_achunt');
+        // the unit its channel turns to as the cast starts (`_faceToTarget`: the input target, the first its trigger takes —
+        // `marked` above)
+        const f = marked(b2);
         return f ? { faceTo: f } : null;
       },
     });
@@ -1076,8 +1081,8 @@ function kitSpring(ab, e) {
   const kind = /9018/.test(e.defId) ? 'arts' : /9019/.test(e.defId) ? 'element' : 'hits';
   const scale = T(ab, '1.damage_scale') ?? 1, regen = T(ab, '1.regenerate_duration') ?? 0;
   const sk = kind === 'arts' ? null : ab.sk['1'];
-  /** @type {{ up: boolean, barrier: number, hits: number, downAt: number | null, sp: number, skill: boolean }} the kit's state */
-  const P = { up: false, barrier: 0, hits: 0, downAt: null, sp: 0, skill: false };
+  /** @type {{ up: boolean, barrier: number, hits: number, downAt: number | null, sp: number, t0: Unit | null }} the kit's state (`t0`: the skill cast's target) */
+  const P = { up: false, barrier: 0, hits: 0, downAt: null, sp: 0, t0: null };
   // 【盲信之誓】 the share's receiver: the prefab's BossSelector (one 假想敌：铳, HATRED_DES — hatredFirst): with equal taunt
   // the gun nearest its EXIT (until 2026-10-15 the gun nearest the spring; the 隐秘核心 pair field has two, branch
   // boss_battle_multi_player)
@@ -1106,10 +1111,13 @@ function kitSpring(ab, e) {
     // (silent: actrpa_hp_trans's FixedValueDamage creates no effect — docs/rules/fx.md 「효과 없는 주기적 유실」)
     if (g) b.loseHp(g, c.amount * PART_TRANSFER, { silent: true, source: src, from: c.dmg, sourceless: true });
   };
-  // the shield's skill (enemy_database spData INCREASE_WHEN_ATTACK: +1 per normal attack, max = spCost): with full SP the
-  // next attack IS the skill — no normal hit (until 2026-10-15 it was added on top of every (spCost+1)-th attack). It needs
-  // the shield: the broken shield's regenerate buff silences the spring and clears its SP as the shield returns (raise)
-  const skillReady = (/** @type {Unit} */ e2) => !!sk && P.up && P.sp >= sk.sp && !e2.s.flags.silence;
+  // the shield's skill (enemy_database spData INCREASE_WHEN_ATTACK: +1 per normal attack, max = spCost): an EnemySkill of
+  // the attack slot (`_familyMask` 3) — `CheckAvailable` asks SP ≥ `spCost`, so with full SP the next attack slot casts
+  // Skills/1 in place of the normal attack, its own clip (Skill_b 3 s / Skill_c 6.967 s, `skillCast['1']`), and
+  // `CastToTarget` spends the SP (content/enemies.js onSkillSlot; until 2026-12-10 the kit fired it on a normal swing's
+  // strike, Attack on screen; until 2026-10-15 it was added on top of every (spCost+1)-th attack). It needs the shield:
+  // the broken shield's regenerate buff silences the spring and clears its SP as the shield returns (raise)
+  const skillReady = () => !!sk && P.up && P.sp >= sk.sp;
   const elementBullet = (/** @type {Battle} */ b, /** @type {Unit} */ e2, /** @type {Unit} */ t0) => { // `times` hits, ATK 100 % phys × 0.8 per bounce + erosion `ep_damage_ratio` each
     const times = /** @type {AbSkill} */ (sk).bb.times || 1, ratio = /** @type {AbSkill} */ (sk).bb.ep_damage_ratio || 0;
     // the bounces fly at SPRING_BOUNCE_SPEED; without a projectile every hit lands at once, as the first one
@@ -1149,27 +1157,8 @@ function kitSpring(ab, e) {
       before(c, b, e2) {
         const t = byDef(targetsNear(b, e2, range()));
         if (t) c.targets = [t];
-        // the skill attack: the engine makes the attack (cooldown, 'atk', the 'attack' hook) without its hit (ai.js deferHit)
-        P.skill = skillReady(e2);
-        /** @type {AttackProfile} */ (e2.profile).deferHit = P.skill;
-        /** @type {AttackProfile} */ (e2.profile).shot = P.skill ? 'springSkill' : undefined;
       },
-      attack(c, b, e2, a) {
-        if (!P.skill) { if (sk) P.sp = Math.min(sk.sp, P.sp + 1); return; }
-        P.skill = false;
-        /** @type {AttackProfile} */ (e2.profile).deferHit = false;
-        /** @type {AttackProfile} */ (e2.profile).shot = undefined;
-        P.sp = 0;
-        const t0 = c.targets.find((/** @type {Unit | null} */ u) => u && u.alive);
-        if (!t0) return;
-        // the cast names the official ability (Skills/1 — Skill_b / Skill_c, its effects; content/enemies.js onTick)
-        a.casts = (a.casts ?? 0) + 1;
-        e2.skillAnimUntil = b.time + 0.5;
-        b.fx('enemySkill', { x: e2.x, y: e2.y, id: e2.id, ability: /** @type {AbSkill} */ (sk).name, n: a.casts });
-        const prev = b._castAbility;
-        b._castAbility = { id: e2.id, ability: /** @type {AbSkill} */ (sk).name };
-        try { if (kind === 'element') elementBullet(b, e2, t0); else tenHits(b, e2, t0); } finally { b._castAbility = prev; }
-      },
+      attack() { if (sk) P.sp = Math.min(sk.sp, P.sp + 1); },   // a normal attack (the skill's cast is none: onSkillSlot)
       hitIn(c, b, e2) {
         if (!P.up) return;
         const ty = c.dmg.type;
@@ -1232,6 +1221,26 @@ function kitSpring(ab, e) {
         for (const u of areaAllies(b, e2, e2.x, e2.y, CHARGE_RADIUS)) if (!d.hit.has(u)) { d.hit.add(u); hurt(b, e2, u, e2.s.atk, 'phys'); n++; }
         if (n) b.fx('kitHit', { x: e2.x, y: e2.y, id: e2.id, k: 'actrp:dash', n });   // actrp*_s_1[damage] (audioSignal achunt_summonee.hit)
         if (b.time >= d.until) { e2.mem.ab.dash = null; b.removeBuff(e2, 'boss:dash'); enemyMode(b, e2, null); if (e2.route) e2.route.pts = null; }
+      },
+    },
+    sk && {
+      // Skills/1 (element bullet / 十连击): cast at the attack slot (onSkillSlot) on the attack's target — its trigger's
+      // DEF_DES first in range, taken as the cast starts (`_selectTargetTiming` AT_BEGINING) — the shots leaving at the
+      // clip's attack event (castStrikeAt: Skill_b 1.7 s, Skill_c 1.033 s); a cut cast shoots nothing
+      // (silenced, it waits — EnemySkill.CheckAvailable without `_ignoreSilence`; its handbook line is no SILENCE one, so
+      // the cond asks it rather than `sil`)
+      name: sk.name, cd: sk.cd, icd: sk.icd,
+      cond: (/** @type {Battle} */ b, /** @type {Unit} */ e2) => skillReady() && !e2.s.flags.silence && targetsNear(b, e2, range()).length > 0,
+      fire(b, e2) {
+        P.sp = Math.max(0, P.sp - /** @type {AbSkill} */ (sk).sp);   // EnemySkill.CastToTarget → TryReduceSp
+        P.t0 = byDef(targetsNear(b, e2, range())) ?? null;
+        return P.t0 ? { faceTo: P.t0 } : null;
+      },
+      atStrike(b, e2) {
+        const t0 = P.t0;
+        P.t0 = null;
+        if (!t0 || !t0.alive) return;
+        if (kind === 'element') elementBullet(b, e2, t0); else tenHits(b, e2, t0);
       },
     },
   ];

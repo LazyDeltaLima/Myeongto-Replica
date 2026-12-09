@@ -36,7 +36,13 @@ function arena({ solo = false, manual = false, cooldown = null } = {}) {
       { playerId: 'p1', seat: 0, side: 'L', colOffset: 0, units: [{ uid: 1, chessId: 'pursuit_wall', row: 3, col: 5, abs: true }] },
       ...solo ? [] : [{ playerId: 'p2', seat: 1, side: 'R', colOffset: 8, units: [{ uid: 2, chessId: 'pursuit_wall', row: 3, col: 15, abs: true }] }],
     ],
-    setup(b) { b.enemyOverrides = tpl.overrides; b.opts.waveTemplate = tpl; b.opts.bossMirror = !manual; },
+    setup(b) {
+      b.enemyOverrides = tpl.overrides; b.opts.waveTemplate = tpl; b.opts.bossMirror = !manual;
+      // every spring holds `achunt_mark_by_boss` from its spawn: 【末日布道】's trigger asks for a marked spring (bosses.js
+      // kitGun), and here the timing of the call is under test, not 【未尽的告解】's pick — on this pair field the two guns,
+      // nearer their exits, pick each other and no spring is marked; in the manual arenas a gun picks 0.03 s after it spawns
+      b.on('enemySpawn', (c) => { if (/_actrp[abc]$/.test(c.enemy.defId)) c.enemy.mem.achuntMarkByBoss = true; });
+    },
   });
 }
 

@@ -118,8 +118,6 @@ const NO_FACE = Object.freeze({
   'enemy_9029_acfnc_2 sksummonarmor': 'no input target: AlwaysTrigger',
   'enemy_9035_acspider_2 acidrain': 'no input target: AlwaysTrigger (the group and its children)',
   'enemy_10077_mpbarr spawn': 'no input target: AlwaysTrigger, SelfSelector',
-  'enemy_9019_actrpb 1': 'the kit casts it on its normal swing (render ESKILL_SWUNG) — not yet an engine cast',
-  'enemy_9020_actrpc 1': '(as enemy_9019_actrpb)',
   'enemy_2124_dyjsfg combataoe': 'its input target is itself: NeverTrigger, cast by enemy_dyjsfg_t[trigger_aoe]\'s TriggerEnemySkill on BUFF_SOURCE — its own passive buff (content/bosses.js crushStart)',
 });
 
@@ -158,7 +156,7 @@ for (const [key, skill, more] of FACES) {
 }
 
 test('假想敌：铳 【末日布道】 turns to a “碎铳之簧”, not to an operator (its selector takes its own side)', () => {
-  // (the spring nearer its exit than the gun: the higher hatred — the gun itself, nearer, would turn it nowhere)
+  // (the spring its 【未尽的告解】 marked — achunt_mark_by_boss; no 铳 passes the key filter, itself included)
   const { got, h } = eventsWith('enemy_9017_achunt_2', 120, (ev, e) => ev.find((x) => x[0] === 'fx' && x[1] === 'enemySkill'
     && /** @type {Record<string, unknown>} */ (x[4]).id === e.id && /** @type {Record<string, unknown>} */ (x[4]).ability === '2'), [['enemy_9019_actrpb', 10, 2]]);
   assert.ok(got, 'skill 2 cast');
