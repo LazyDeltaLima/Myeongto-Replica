@@ -310,7 +310,8 @@ export function roleAnimationNames(roles) {
     for (const k of ['begin', 'loop', 'end', 'idle']) if (typeof c[k] === 'string') out.add(c[k]);
   };
   if (!roles) return [];
-  for (const k of ['idle', 'deploy', 'die']) if (typeof roles[k] === 'string') out.add(roles[k]);
+  // ('' names no clip: an enemy whose key table lacks its Die key — anim-overrides.mjs putEnemyAttackKeys)
+  for (const k of ['idle', 'deploy', 'die']) if (typeof roles[k] === 'string' && roles[k] !== '') out.add(roles[k]);
   for (const k of ['attack', 'attackDown', 'skill', 'move', 'run', 'stun']) addClip(roles[k]);
   if (roles.skills) for (const c of Object.values(roles.skills)) addClip(c);
   return [...out];

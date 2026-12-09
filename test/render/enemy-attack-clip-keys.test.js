@@ -127,7 +127,13 @@ test('every enemy model idles, walks and dies on the clips its first mode\'s Idl
         const m = a[which];
         if (!m?.anims || (which === 'spine' && a.spineAliasOf)) continue;
         for (const [role, clip] of Object.entries(roles)) {
-          // ('' = the key table lacks the key: the client plays nothing — the guess stays, see docs/rules/render.md)
+          // ('' = the key table lacks the key: the client plays nothing — a Die becomes '' (the playing clip goes on,
+          // docs/rules/render.md 「적의 쓰러짐」); an idle or a walk keeps the guess: none of them walks)
+          if (role === 'die' && clip === '') {
+            if (m.anims.die !== '') bad.push(`${id} ${which} (${season}): die ${m.anims.die} — its key table has no Die clip: ''`);
+            else seen.set(`${id} die`, '');
+            continue;
+          }
           if (!clip || !Object.hasOwn(m.animations || {}, clip)) continue;
           const got = role === 'move' ? m.anims.move?.loop : m.anims[role];
           if (got !== clip) bad.push(`${id} ${which} (${season}): ${role} ${got} — the key table's ${clip}`);
@@ -143,6 +149,8 @@ test('every enemy model idles, walks and dies on the clips its first mode\'s Idl
     + rowless.join('\n'));
   assert.ok(seen.size > 700, `${seen.size} roles checked`);
   assert.equal(seen.get('enemy_10028_vtswd die'), 'Idle', '未装配刀片: its key table plays Idle for Die');
+  assert.equal(seen.get('enemy_10001_trslim die'), '', '简易饲育源石虫: its first mode hooks Die onto Die_A, which its key table lacks');
+  assert.equal(seen.get('enemy_1202_msfzhi_2 die'), '', '红木镇纸: no Die in its key table');
   assert.equal(seen.get('enemy_1500_skulsr move'), 'Move_02', '碎骨: its first mode walks Move_02 (Move_01 is the Ignite mode\'s Move_Ignite)');
   assert.equal(seen.get('enemy_9014_acstma move'), 'Idle_B', '斩胄之剑: the first mode hooks Move onto Idle_B');
   assert.equal(seen.get('enemy_1516_jakill die'), 'C2_Die', '杰斯顿·威廉姆斯: Die is C2_Die (C1_Die is its Reborn key)');

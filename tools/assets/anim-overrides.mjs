@@ -354,7 +354,10 @@ export function putCombat(anims, map, names = null) {
  * blocked clip as the role's `combat` (render/spine.js _swingClip: the sim's enemy 'swing' 7th field) where it differs.
  * `entry` = one model of the enemy (data/assets.json `enemies[id].spine` / `.spineLocal`, its `anims` / `animations`);
  * `rec` = { clip?, combat?, move?, roles? }. Returns the roles it changed ([] when none); a clip the skeleton lacks is left out.
- * @param {{ anims?: any, animations?: Record<string, number> }} entry
+ * @param {{ anims?: { attack?: { begin?: string | null, loop?: string | null, end?: string | null, combat?: { loop: string } } | null,
+ *   idle?: string | null, deploy?: string | null, die?: string | null,
+ *   move?: { begin?: string | null, loop?: string | null, end?: string | null, speed?: number } | null,
+ *   [key: string]: unknown }, animations?: Record<string, number> }} entry
  * @param {{ clip?: string, combat?: { clip?: string } | null, move?: { clip: string, speed: number },
  *   roles?: { idle?: string, move?: string, die?: string } } | null | undefined} rec
  * @returns {string[]}
@@ -392,6 +395,12 @@ export function putEnemyAttackKeys(entry, rec) {
   if (r && has(r.die) && a.die !== r.die) {
     a.die = r.die;
     done.push(`die ${r.die}`);
+  }
+  // a Die key the key table lacks ('': the client's DeadState finds no clip and plays nothing new — the clip that was
+  // playing goes on, docs/rules/render.md 「적의 쓰러짐」): '' in place of a guessed name, so no 'Die' is looked for either
+  if (r && r.die === '' && a.die !== '') {
+    a.die = '';
+    done.push('die none');
   }
   // the walk: the clip of the `Move` key at its key-table speed (`move` { clip, speed }; render/spine.js plays the walk
   // loop at it — docs/rules/render.md 「적 키 표의 재생 배율」)

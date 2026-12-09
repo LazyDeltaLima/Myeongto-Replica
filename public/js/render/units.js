@@ -136,7 +136,7 @@ export const TOKEN_MODEL_K = Object.freeze({
  */
 export function dieClipDur(entry) {
   const durs = entry && entry.animations && typeof entry.animations === 'object' ? entry.animations : null;
-  if (!durs) return 0;
+  if (!durs || /** @type {SpineEntry} */ (entry).anims?.die === '') return 0;   // ('': no death clip, putEnemyAttackKeys)
   // (`entry` is set: `durs` came from it)
   const name = (/** @type {SpineEntry} */ (entry).anims && typeof /** @type {SpineEntry} */ (entry).anims.die === 'string' && /** @type {SpineEntry} */ (entry).anims.die) || 'Die';
   const d = Object.hasOwn(durs, name) ? Number(durs[name]) : NaN;
@@ -358,8 +358,9 @@ export const SLIDE_FRICTION = 1;
 const DIE_FADE_TAIL = 0.55;
 /**
  * Longest Die clip a death plays out (s): the longest enemy Die clip of data/assets.json is 盐风主教昆图斯's 7.97 s (234
- * enemy Die clips; the old 1.6 s cap cut 25 of them short — the bosses' most), and the official client plays its clip
- * out (PR #380). It only bounds a view whose data lies.
+ * enemy Die clips; the old 1.6 s cap cut 25 of them short — the bosses' most). It only bounds a view whose data lies. An
+ * enemy no longer comes this way (UnitView._deadLook, 2026-12-10: the client fits its clip into the 1 s recycle delay
+ * unless its prefab sets `_useSpecificDeadAnim`, which plays it out — PR #380's "the client plays its clip out").
  */
 export const DIE_CLIP_MAX = 8;
 
@@ -1206,6 +1207,8 @@ export class UnitView {
     this.alive = true;
     this.dying = 0;               // seconds left of the death fade (0 = not dying)
     this.dieT = 0;                // seconds since die() (the Die clip's clock; a late Spine model catches up)
+    /** @type {{ delay: number, tween: boolean } | null} */
+    this.deadLook = null;         // an enemy's death in the client's DeadState (_deadLook), else null (the fade tail)
     this.remove = false;          // set when the death fade ended (owner removes the view)
     /** @type {DownState | null} */
     this.down = null;             // knocked out, waiting to redeploy: { until, total, state } (setDown) — no fade meanwhile
@@ -1457,7 +1460,7 @@ export class UnitView {
       // replay current state (a dead model resumes its Die clip where it would be — a knocked-down one holds its end)
       if (!this.alive && this._formSpec()?.stands) this.actor.stand(/** @type {FormMode} */ (this._formSpec()).roles);
       else if (!this.alive) {
-        const d = this.actor.die(!!this._dieSkill);
+        const d = this.actor.die(!!this._dieSkill, this.deadLook?.tween ? this.deadLook.delay : 0);
         const at = Math.min(d, this.dieT * (this.ctx.animRate?.() || 1));
         if (at > 0) this.actor.update(at);
       } else {
@@ -1522,7 +1525,7 @@ export class UnitView {
     const f = this._formSpec();
     // `stands`: a form the unit is in off the fight: no fade while it lasts, the fade when it ends without a return
     if (!this.alive && f?.stands) { this.dying = 0; this.remove = false; this.alpha = 1; this.shadowKept = true; }
-    else if (!this.alive && prev?.stands) { this.dying = DIE_FADE_TAIL; this.dieDur = DIE_FADE_TAIL; this.shadowKept = false; }
+    else if (!this.alive && prev?.stands) { this.dying = DIE_FADE_TAIL; this.dieDur = DIE_FADE_TAIL; this.deadLook = null; this.shadowKept = false; }
     if (!this.actor) return;
     if (!this.alive && f?.stands) { this.actor.stand(f.roles, !fx ? null : f.mix ? f.mix[this._dieFrom ?? ''] ?? null : f.change || null); return; }
     if (SKIN_FORMS[id]) this.actor.setSkin(SKIN_FORMS[id][/** @type {string} */ (k)] ?? null);   // (null: no skin of that name)
@@ -2351,13 +2354,38 @@ export class UnitView {
     // the clip it fell on: a `stands` form's `mix` goes on from it (the 流形's puddle)
     /** @type {string | null} */
     this._dieFrom = this.actor ? this.actor.current || null : null;
-    let d = this.actor ? this.actor.die(this._dieSkill) : 0;
-    if (this.actor && !d) d = this._fallDur();
     const rate = this.ctx.animRate?.() || 1;
     this.dieT = 0;
+    // an enemy's death in the client's DeadState (deadLook): its recycle delay in game seconds, no fade tail
+    this.deadLook = instant ? null : this._deadLook();
+    if (this.deadLook) {
+      const fit = this.deadLook.tween ? this.deadLook.delay : 0;
+      if (this.actor) this.actor.die(this._dieSkill, fit);
+      this.dying = this.deadLook.delay / rate;
+      this.dieDur = this.dying;
+      return;
+    }
+    let d = this.actor ? this.actor.die(this._dieSkill) : 0;
+    if (this.actor && !d) d = this._fallDur();
     this.dying = clamp(d / rate, 0.35, DIE_CLIP_MAX) + DIE_FADE_TAIL;
     this.dieDur = this.dying;
     if (instant) { this.dieT = 30; if (this.actor) this.actor.update(30); }
+  }
+
+  /**
+   * An enemy's death as the client's `Enemy.States.DeadState` shows it (2026-12-10, 공식 클라에서 확인 — docs/rules/render.md
+   * 「적의 쓰러짐」), or null for any other unit (the Die clip, then DIE_FADE_TAIL). Its prefab's root unit with
+   * `_useSpecificDeadAnim` (data `recycle`: its Die clip's length) plays the clip at its own speed and is recycled when it
+   * ends, with no colour tween (`tween` false). Every other enemy is recycled after the engine's delay (DEVICE_RECYCLE_DELAY,
+   * 1 s): its Die clip is fitted into it — none: the clip that was playing goes on (SpineActor.die `fit`) — under the
+   * dead colour tween (deviceDeath: a wait, to black, then the alpha, a third each).
+   * @returns {{ delay: number, tween: boolean } | null}
+   */
+  _deadLook() {
+    if (!this.isEnemy || this.down) return null;
+    const def = this.ctx.lookupDef ? this.ctx.lookupDef(this.info) : null;
+    const r = Number(def?.recycle);
+    return r > 0 ? { delay: r, tween: false } : { delay: DEVICE_RECYCLE_DELAY, tween: true };
   }
 
   /** Seconds of the fall of the model the unit wants now (its manifest entry's Die clip), 0 without one. */
@@ -2376,7 +2404,7 @@ export class UnitView {
     if (this._tmode) this._tmodeSwitch(this._tmodeKind(), false);
     this._dieForm = null;
     this._dieSkill = false;
-    this.dying = 0; this.remove = false; this.alpha = 1;
+    this.dying = 0; this.remove = false; this.alpha = 1; this.deadLook = null;
     this.down = null; this.shadowKept = false;
     this.hp = this.maxHp; this.ghostHp = this.hp;
     if (this.actor) this.actor.revive();
@@ -2397,7 +2425,7 @@ export class UnitView {
     if (!d) {
       if (!this.down) return;
       this.down = null;
-      if (!this.alive) { this.dying = DIE_FADE_TAIL; this.dieDur = DIE_FADE_TAIL; }
+      if (!this.alive) { this.dying = DIE_FADE_TAIL; this.dieDur = DIE_FADE_TAIL; this.deadLook = null; }
       return;
     }
     if (this.alive) this.die(instant);
@@ -2514,8 +2542,10 @@ export class UnitView {
     // a flyer keeps its lift through the Die clip and drops only as it fades out: the client removes the fly offset in
     // CharacterAnimator.OnFinish, when the finish state ends; a knocked-down flyer lies on the ground. An airborne (起飞)
     // operator rises to the same height and comes down when it lands (maintainer decision 2026-10-11, docs/rules/render.md
-    // 「이륙 높이」); its shadow stays on its tile
-    const hoverTo = (this.flying || this.liftoff) && !this.glideS && (this.alive || (this.dying > DIE_FADE_TAIL && !this.down)) ? this._liftHeight() : 0;
+    // 「이륙 높이」); its shadow stays on its tile. An enemy in its DeadState (_deadLook) stays up until it is recycled
+    // [추정·미조사: what lowers an enemy's flight in the client was not read — its SingleSpineAnimator.OnFinish does not]
+    const aloft = this.deadLook ? this.dying > 0 : this.dying > DIE_FADE_TAIL;
+    const hoverTo = (this.flying || this.liftoff) && !this.glideS && (this.alive || (aloft && !this.down)) ? this._liftHeight() : 0;
     if (this.riseDur > 0 && hoverTo > this.hover) this.hover = Math.min(hoverTo, this.hover + hoverTo / this.riseDur * dt * (this.ctx.animRate?.() || 1));
     else if (this.hover !== hoverTo) { this.riseDur = 0; this.hover = Math.abs(hoverTo - this.hover) < 1e-3 ? hoverTo : this.hover + (hoverTo - this.hover) * Math.min(1, dt * 6); }
     if (this.riseDur > 0 && this.hover >= hoverTo) this.riseDur = 0;
@@ -2544,7 +2574,9 @@ export class UnitView {
       this.dieT += dt;
       this.dying -= dt;
       const tail = DIE_FADE_TAIL;
-      if (this.dying < tail) alpha *= Math.max(0, this.dying / tail);
+      // an enemy in its DeadState (_deadLook): the colour tween's alpha (the tint below), or none — it is recycled whole
+      if (this.deadLook) { if (this.deadLook.tween) alpha *= deviceDeath(this.dieT * (this.ctx.animRate?.() || 1), 0).alpha; }
+      else if (this.dying < tail) alpha *= Math.max(0, this.dying / tail);
       if (this.dying <= 0) { this.dying = 0; this.remove = true; alpha = 0; }
     }
     // local patch (⑤): a 隐匿 drawn by its official effect takes the prefab's ColorModifier — grey (.5) at α .894
@@ -2620,6 +2652,11 @@ export class UnitView {
       if (flashK > 0) tint = mixTint(tint, 0xff8a80, flashK * 0.8);
       if (this._bornT > 0) tint = mixTint(tint, 0x000000, BORN_TINT_K * (this._bornT / BORN_TINT_S)); // local patch
       if (this.overlapped) tint = mulTint(tint, HOME_MARK.tint);
+      // an enemy in its DeadState's colour tween (_deadLook): the colour × 1 → 0, to black
+      if (this.deadLook?.tween && this.dying > 0) {
+        const v = Math.round(255 * deviceDeath(this.dieT * (this.ctx.animRate?.() || 1), 0).tint);
+        tint = mulTint(tint, (v << 16) | (v << 8) | v);
+      }
       let animDt = dt * (this.ctx.animRate?.() || 1);
       // local patch (maintainer 2026-10-08 「작전 시작할때 배치 효과음은 나오는데 배치 연출이 안나오고 있어」, not reproduced here [추정]):
       // the drop-in (Start, landing at ~0.2 s) is never swallowed — no off-screen catch-up while it plays, and a long
@@ -3611,6 +3648,8 @@ const GENERIC_DEVICE = Object.freeze({ size: 0.7, height: 0.36, top: 'platformTo
  * plays the animator's Die at speed clip / delayToRecycle (`_useSpecificDeadAnim` off: m_delayToRecycle stays 1 s, the
  * object is recycled then), and `_showDeadTweenColor` runs a DOTween sequence over that delay in thirds — a wait, the
  * colour × 1→0 (to black), then the alpha 1→0. [ASSUMED·엔진: the thirds' ease — DOTween's default OutQuad]
+ * An enemy's Enemy.States.DeadState does the same without `_useSpecificDeadAnim` (UnitView._deadLook; 2026-12-10, 공식
+ * 클라에서 확인): one delay and one tween for both.
  */
 export const DEVICE_RECYCLE_DELAY = 1;
 /** @param {number} u */

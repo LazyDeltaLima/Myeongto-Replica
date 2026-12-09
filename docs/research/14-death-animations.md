@@ -66,6 +66,10 @@ from the code paths that place the model (`FLY_HOVER`, the `zTarget` ease, `lift
 The lower bound (0.35 s) trims nothing: the shortest real clip is 0.50 s. The client plays its clip out — its `OnFinish`
 fires when the finish state ends — so the cap only ever made the remake's deaths shorter than the official's.
 
+> 2026-12-10: for enemies this no longer holds — the client's `Enemy.States.DeadState` plays the clip out only when the
+> prefab sets `_useSpecificDeadAnim` (20 enemies); every other enemy's Die is fitted into the 1 s recycle delay under a
+> colour tween. docs/rules/render.md 「적의 쓰러짐」.
+
 ## 4. A dying flyer drops at the end of the clip, like the client [DATA]
 
 The client's fly offset is one constant (`Vector3(0, 0.35f, 0)` in `Torappu.Battle.CharacterAnimator`, applied by

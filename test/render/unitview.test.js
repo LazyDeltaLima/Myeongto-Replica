@@ -874,43 +874,81 @@ describe('a push through SnapshotBuffer and UnitView in the app.js frame order (
   }
 });
 
-// PR #380, death: a flyer holds its lift through the Die clip (the official client drops its fly offset in
-// CharacterAnimator.OnFinish) and a long Die clip plays whole (DIE_CLIP_MAX, data/assets.json's longest 7.97 s)
-describe('death timing (PR #380): a dying flyer drops inside the fade, a long Die clip plays whole', () => {
-  test('a dying flyer keeps FLY_HOVER through its Die clip and sinks only in the fade tail; a walker stays down', async () => {
+// An enemy's death follows the client's Enemy.States.DeadState (docs/rules/render.md 「적의 쓰러짐」): without
+// `_useSpecificDeadAnim` its Die clip is fitted into the engine's 1 s recycle delay under the dead colour tween (a third
+// waiting, a third to black, a third to transparent), and a skeleton without a Die goes on with the clip it was playing;
+// with the flag (data `recycle`) the clip plays at its own speed and the unit is recycled whole when it ends. A flyer
+// keeps its lift until then. PR #380's longer death (the whole clip, then a 0.55 s fade) stays for the other units.
+describe('an enemy dies as the client DeadState shows it (PR #380 superseded for enemies)', () => {
+  test('a dying flyer keeps FLY_HOVER until it is recycled; a walker stays down', async () => {
     const { FLY_HOVER, UF } = { ...(await import('../../public/js/render/units.js')), ...(await import('../../shared/constants.js')) };
     const ctx = fakeViewCtx(fake.P, { cam });
     const fly = new UnitView(ctx, { id: 21, side: 'enemy', kind: 'enemy', defId: 'enemy_fly', motion: 'FLY', x: 5, y: 12, maxHp: 100 }, {});
     fly.sync({ x: 5, y: 12, hp: 100, maxHp: 100, sp: 0, spMax: 0, flags: UF.FLYING, anim: 1 }, 1);
     for (let i = 0; i < 120; i++) fly.update(1 / 60, cam(), 0);
     assert.ok(Math.abs(fly.hover - FLY_HOVER) < 1e-3, 'aloft while alive');
-    fly.die();                                   // no clip known: 0.35 s of clip, then the 0.55 s fade
-    for (let i = 0; i < 18; i++) fly.update(1 / 60, cam(), 0);
-    assert.ok(Math.abs(fly.hover - FLY_HOVER) < 1e-3, `still aloft in the Die clip (${fly.hover.toFixed(3)})`);
-    for (let i = 0; i < 30; i++) fly.update(1 / 60, cam(), 0);
-    assert.ok(fly.hover < FLY_HOVER * 0.25, `sinking in the fade (${fly.hover.toFixed(3)})`);
+    fly.die();                                   // no flag: the engine's 1 s
+    assert.ok(Math.abs(fly.dying - 1) < 1e-9, `recycled after 1 s (${fly.dying})`);
+    for (let i = 0; i < 54; i++) fly.update(1 / 60, cam(), 0);
+    assert.ok(Math.abs(fly.hover - FLY_HOVER) < 1e-3, `still aloft at 0.9 s (${fly.hover.toFixed(3)})`);
+    for (let i = 0; i < 8; i++) fly.update(1 / 60, cam(), 0);
+    assert.ok(fly.remove, 'recycled');
     const walker = new UnitView(ctx, { id: 22, side: 'enemy', kind: 'enemy', defId: 'enemy_walk', x: 5, y: 12, maxHp: 100 }, {});
     walker.die();
     walker.update(1 / 60, cam(), 0);
     assert.equal(walker.hover, 0);
   });
 
-  test('every enemy Die clip of data/assets.json is within DIE_CLIP_MAX, and a 7.97 s one is scheduled whole', async () => {
+  test('without the flag a 7.97 s Die is fitted into 1 s under the colour tween; with it (data recycle) the clip plays whole and the unit leaves unfaded', async () => {
     const { DIE_CLIP_MAX, dieClipDur } = await import('../../public/js/render/units.js');
     const durs = Object.values(ASSETS.enemies).map((e) => dieClipDur(e && e.spine)).filter((d) => d > 0);
     assert.ok(durs.length > 200, `${durs.length} enemy Die clips`);
     const longest = Math.max(...durs);
     assert.ok(longest <= DIE_CLIP_MAX, `longest Die clip ${longest} s ≤ ${DIE_CLIP_MAX}`);
-    assert.ok(durs.filter((d) => d > 1.6).length > 0, 'the old 1.6 s cap cut some clips short');
     const entry = { skel: '/s/q.skel', atlas: '/s/q.atlas', textures: ['/s/q.png'], anims: { idle: 'Idle', die: 'Die' }, animations: { Idle: 1, Die: longest } };
-    const assets = { ...store({ spine: true }), spineEntry: () => entry };
-    const v = new UnitView(fakeViewCtx(fake.P, { assets, cam }), { id: 23, side: 'enemy', kind: 'enemy', defId: 'enemy_1521_dslily', x: 5, y: 12, maxHp: 100 }, {});
+    const assets = { ...store({ spine: true }), spineEntry: () => entry, spine: { acquire: async () => ({ animations: [{ name: 'Idle', duration: 1 }, { name: 'Die', duration: longest }] }), release() {} } };
+    const view = async (id, def) => {
+      const v = new UnitView(fakeViewCtx(fake.P, { assets, cam, lookupDef: () => def }), { id, side: 'enemy', kind: 'enemy', defId: 'enemy_1521_dslily', x: 5, y: 12, maxHp: 100 }, {});
+      await tick(); await tick();
+      assert.ok(v.actor, 'the model is up');
+      return v;
+    };
+    const plain = await view(23, null);
+    plain.die();
+    assert.ok(Math.abs(plain.dying - 1) < 1e-9, `the engine's 1 s (${plain.dying})`);
+    assert.equal(plain.actor.current, 'Die');
+    assert.ok(Math.abs(plain.actor.spine.state.tracks[0].timeScale - longest) < 1e-6, 'the clip at clip ÷ 1 s');
+    for (let i = 0; i < 18; i++) plain.update(1 / 60, cam(), 0);   // 0.3 s: still waiting
+    assert.ok(plain.alpha > 0.99 && plain.actor.spine.tint === 0xffffff, `untouched in the first third (${plain.alpha}, ${plain.actor.spine.tint.toString(16)})`);
+    for (let i = 0; i < 21; i++) plain.update(1 / 60, cam(), 0);   // 0.65 s: nearly black, the alpha untouched
+    assert.ok(plain.actor.spine.tint < 0x101010 && plain.alpha > 0.99, `black at the end of the second third (${plain.actor.spine.tint.toString(16)}, ${plain.alpha})`);
+    for (let i = 0; i < 18; i++) plain.update(1 / 60, cam(), 0);   // 0.95 s
+    assert.ok(plain.alpha < 0.05 && !plain.remove, `nearly transparent (${plain.alpha})`);
+    for (let i = 0; i < 4; i++) plain.update(1 / 60, cam(), 0);
+    assert.ok(plain.remove, 'recycled after 1 s');
+    const flagged = await view(24, { recycle: longest });
+    flagged.die();
+    assert.ok(Math.abs(flagged.dying - longest) < 1e-9, `its clip's length (${flagged.dying})`);
+    assert.equal(flagged.actor.spine.state.tracks[0].timeScale, 1);
+    const frames = Math.floor(longest * 60) - 6;   // 0.1 s before it ends
+    for (let i = 0; i < frames; i++) flagged.update(1 / 60, cam(), 0);
+    assert.ok(!flagged.remove && flagged.alpha > 0.99 && flagged.actor.spine.tint === 0xffffff, `whole until it is recycled (${flagged.alpha})`);
+    for (let i = 0; i < 12; i++) flagged.update(1 / 60, cam(), 0);
+    assert.ok(flagged.remove, 'recycled as the clip ends');
+  });
+
+  test('an enemy without a Die clip goes on with the clip it was playing (no idle pose held)', async () => {
+    const entry = { skel: '/s/m.skel', atlas: '/s/m.atlas', textures: ['/s/m.png'], anims: { idle: 'Idle', move: { loop: 'Move' } }, animations: { Idle: 1, Move: 0.8 } };
+    const assets = { ...store({ spine: true }), spineEntry: () => entry, spine: { acquire: async () => ({ animations: [{ name: 'Idle', duration: 1 }, { name: 'Move', duration: 0.8 }] }), release() {} } };
+    const v = new UnitView(fakeViewCtx(fake.P, { assets, cam }), { id: 25, side: 'enemy', kind: 'enemy', defId: 'enemy_1202_msfzhi_2', x: 5, y: 12, maxHp: 100 }, {});
     await tick(); await tick();
     assert.ok(v.actor, 'the model is up');
+    v.actor._play('Move', true);
     v.die();
-    assert.ok(Math.abs(v.dying - (longest + 0.55)) < 1e-6, `the whole clip, then the fade (${v.dying.toFixed(3)} s)`);
-    for (let i = 0; i < 300; i++) v.update(1 / 60, cam(), 0);
-    assert.ok(!v.remove && v.alpha > 0.5, 'still on screen 5 s in');
+    const e = v.actor.spine.state.tracks[0];
+    assert.equal(v.actor.current, 'Move');
+    assert.ok(e && e.loop && e.timeScale === 1, 'the walk loop goes on');
+    assert.ok(Math.abs(v.dying - 1) < 1e-9, `recycled after the engine's 1 s under the tween (${v.dying})`);
   });
 });
 
