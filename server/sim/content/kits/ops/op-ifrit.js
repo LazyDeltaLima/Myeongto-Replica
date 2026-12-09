@@ -64,6 +64,7 @@ import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
 import { bodyInRange } from '../../../body.js';
 import { hasHp } from '../../../damage.js';
 import { hypot } from '../../../detmath.js';
+import { COLS } from '../../../constants.js';
 /** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -89,6 +90,8 @@ const MELT_KEY = 'ifrit:meltdown';
 const S2_DEF_KEY = 'ifrit:pyroDef';
 const S2_BURN_KEY = 'ifrit:pyroBurn';
 const S3_RES_KEY = 'ifrit:scorchRes';
+/** S2 炎爆's buff on each enemy it hits (client key; overrideEffectKey buff_burn): the 灼伤 buff's status, one per 伊芙利特 (render/fxstatus.js namedSpec). */
+const S2_BUFF = 'ifrit_s_2';
 const SCORCH_TAG = 'ifrit:scorch';
 
 /** @param {KitChess} chess @param {string} id @returns {Bb} */
@@ -114,21 +117,26 @@ function pyroclasm(battle, unit, e, b2) {
   const sc = num(b2['burn.atk_scale']);
   if (!(sc > 0)) return;
   battle.addBuff(e, {
-    key: perSource(S2_BURN_KEY, unit), duration: dur, interval: 1, source: unit, tags: ['dot'],
+    key: perSource(S2_BURN_KEY, unit), duration: dur, interval: 1, source: unit, tags: ['dot'], status: `${S2_BUFF}:${unit.id}`,
     // "伊芙利特当前攻击力": her ATK at each tick; it ticks on after she leaves the field (PRTS 备注)
     onTick: (/** @type {{ battle: Battle, unit: Unit }} */ { battle: b, unit: tgt }) => b.dealDamage(unit, tgt, { amount: unit.s.atk * sc, type: 'arts', isSkill: true, canDodge: false, tags: ['dot', 'skill', 'ifrit:burn'] }),
   });
 }
 
-/** S3 灼地 tick: every ground enemy on her range — the RES cut, then the damage. @param {Battle} battle @param {Unit} unit @param {Bb} b3 */
-function scorch(battle, unit, b3) {
+/**
+ * S3 灼地 tick: every ground enemy on her range — the RES cut, then the damage. The first tick (the ability's first ON_SPELL_ON)
+ * carries her range tiles `cells`: skchr_ifrit_3's RangeEffectEmitter (`_onlyCastOnce`) lays ifrit_skill_03_range on each tile
+ * of the ability's range until ON_ATTACK_FINISH (render/fx/kitofficial.js 'flame').
+ * @param {Battle} battle @param {Unit} unit @param {Bb} b3 @param {boolean} first
+ */
+function scorch(battle, unit, b3, first) {
   const scale = num(b3.atk_scale), mr = num(b3.magic_resistance);
   const victims = battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: false });
   for (const e of victims) {
     if (mr) battle.applyStrongest(e, perSource(S3_RES_KEY, unit), { duration: S3_RES_TIME, value: mr, mods: resCut, source: unit });
     if (e.alive && scale > 0) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', SCORCH_TAG] });
   }
-  battle.fx('flame', { x: unit.x, y: unit.y, id: unit.id, n: victims.length, skill: SCORCH_TAG });
+  battle.fx('flame', { x: unit.x, y: unit.y, id: unit.id, n: victims.length, skill: SCORCH_TAG, ...(first ? { cells: (unit.rangeKeys ?? []).map((k) => [k % COLS, Math.floor(k / COLS)]) } : null) });
 }
 
 /** @type {KitFns} */
@@ -155,7 +163,7 @@ export default {
           attack: { noAttack: true },
           onStart({ unit }) {
             unit.mem.scorchAt = 0;
-            unit.mem.scorchNext = unit.dir === 'UP' || unit.dir === 'DOWN' ? SCORCH_FIRST.vertical : SCORCH_FIRST.side;
+            unit.mem.scorchNext = unit.mem.scorchFirst = unit.dir === 'UP' || unit.dir === 'DOWN' ? SCORCH_FIRST.vertical : SCORCH_FIRST.side;
             unit.mem.scorchLoss = 0;
           },
           onTick({ battle, unit, skill, dt }) {
@@ -164,9 +172,9 @@ export default {
             const t = (unit.mem.scorchAt = (unit.mem.scorchAt ?? 0) + dt);
             while (t >= unit.mem.scorchNext - 1e-6 && unit.alive && skill.active) { // loop-cap: constant S3_CADENCE
               // `CheckAnotherSpell` right after the tick: another comes only while duration − time since the cast > S3_POST
-              const at = unit.mem.scorchNext;
+              const at = unit.mem.scorchNext, first = at === unit.mem.scorchFirst;
               unit.mem.scorchNext = skill.duration - at > S3_POST ? at + S3_CADENCE : Infinity;
-              scorch(battle, unit, b3);
+              scorch(battle, unit, b3, first);
             }
             const ratio = num(b3.hp_ratio);
             while (ratio > 0 && t >= (unit.mem.scorchLoss + 1) * S3_LOSS_IV - 1e-6 && unit.alive) { // loop-cap: constant S3_LOSS_IV

@@ -3545,7 +3545,7 @@
       ],
       "enemies": {"enemy_1005_yokai_2":[18,18,0,1288,20345],"enemy_1005_yokai_3":[12,0,11,11782,54175],"enemy_9009_acfort":[12,0,12,14473,42023]},
       "hooks": [1,64,6900,105,105,180,250,0,36,59,18,18,0,9821,0,0,42,23,1,22,0,0,0],
-      "events": {"atk":141,"deploy":19,"die":36,"dmg":207,"engage":9,"face":3,"fx":123,"leak":23,"skill":36,"spawn":57,"status":30,"swing":120},
+      "events": {"atk":141,"deploy":19,"die":36,"dmg":207,"engage":9,"face":3,"fx":123,"leak":23,"skill":36,"spawn":57,"status":49,"swing":120},
       "fx": {"aoe":12,"beam":27,"enemyShot":7,"enemySkill":33,"flame":44},
       "snaps": "7e17cf48 6bf7024b b89dd83e eb347a03 dc2e79c9 2a41e42e c5ebea2a 7665d4b5 b5626cd0 3fea35d9 032539d2 90b80fa9 0219b402 f771dac5 539e6342 d80403b7 6a15c660 08e9b2f5 991a97da d3656a30 1f705564 25ce46cc d565d851"
     },
@@ -3587,7 +3587,7 @@
       ],
       "enemies": {"enemy_1005_yokai_2":[12,3,9,1880,8678],"enemy_1041_lazerd_2":[24,4,20,23247,72660],"enemy_1042_frostd":[30,3,26,0,63393]},
       "hooks": [1,88,6900,145,145,307,360,0,28,83,26,26,0,10978,0,0,66,55,1,28,0,0,0],
-      "events": {"atk":198,"deploy":19,"die":28,"dmg":338,"engage":12,"face":4,"fx":41,"leak":55,"skill":52,"spawn":81,"status":34,"swing":151},
+      "events": {"atk":198,"deploy":19,"die":28,"dmg":338,"engage":12,"face":4,"fx":41,"leak":55,"skill":52,"spawn":81,"status":77,"swing":151},
       "fx": {"aoe":19,"flame":22},
       "snaps": "32b4fbaf 457fdd9a 54591c15 7bf8e65e 8b13d5e0 73025d0f d4d5a891 536d464f ab3940a8 3e831926 55c94fe5 67707c06 a0c2f51d 22bad39d acfcf782 934f7240 c3707e00 1f09d772 1b6d67fc 2debff94 75a06e63 50f65819 ff945d65"
     },

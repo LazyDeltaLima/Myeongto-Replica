@@ -81,7 +81,7 @@ export const PICK_EVENTS = Object.freeze({
   'mcnist|shield': "official: S2's 屏障 is mcnist_s_2_shield, its mcnist_skill_02_buff_01 held by the status path (fxstatus.js KEY_FX); T2 生命方程's mcnist_t_2 has no effect of its own, so no barrier look either (KIT_NO_STAND_IN)",
   'slent2|shield': "stand-in: the generic barrier look; BLS-Y's 屏障 is stage 3, not in 规程",
   'hbound|dodge': "stand-in: the same miss mark as every other missed attack (T1 hit rate; standin-acsupo.js sends it too); no prefab of hers is named for it",
-  // 娜仁图亚·澄闪·死芒·伊芙利特 (2026-11-29): the generic looks until their official prefabs are wired (bundle fx-V)
+  // 娜仁图亚·澄闪·死芒·伊芙利特 (2026-11-29; wired 2026-12-09)
   'narant|dodge': 'stand-in: the same miss mark as every other missed attack (婀娜虚影); no prefab of hers is named for it',
   'narant|bounce': "official: fxgame.js boomerangOn flies her S1 trail on from the enemy it hit to `target` (projectile_chr_narant_s1 `_speedAfterFirstReach`), the bounce hit her S1 mode's",
   'gdglow|drones': "official: fxgame.js droneFx draws her skill modes' funnels going out (gdglow_token_skill_01 … _03, modes.json funnels; fx golden diy-077)",
@@ -93,6 +93,5 @@ export const PICK_EVENTS = Object.freeze({
   'morphs|summon': "official: flushDeploys draws the 卡尔顿's own `_startEffect` morphs_ghost_start_01 (modes.json start); `id` is the token, the stand-in off for her",
   'morphs|grow': "official: nothing: morphs_t_1[upgrade] creates no effect, only its PlayAudio morphs_upgrade (the kit's `k`); an all-stacked heal (morphs_token_heal) neither",
   'morphs|sleep': "official: the sleep status draws buff_sleep (fxstatus.js STATUS_FX) and morphs_s_2's sleep creates no effect of its own, so no sleep mark either (KIT_NO_STAND_IN)",
-  'ifrit|aoe': "stand-in: S2 炎爆's cast, until wired (fx-V)",
-  'ifrit|flame': "stand-in: S3 灼地's ticks, until her channel ifrit_skill_03_start and hits are wired (fx-V)",
+  'ifrit|aoe': "official: nothing of its own: S2 炎爆's cast is skchr_ifrit_2's `_castEffects` ifrit_skill_02_start / _trail / _range (the skill's activation), its hits common_firemagic_hit_01 and the ifrit_s_2 status's buff_burn; the blast stand-in is off (standInOff)",
 });

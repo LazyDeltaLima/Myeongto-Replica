@@ -5104,6 +5104,12 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - 남은 것: 특수 형태가 될 때(`necras_t_4` `token_necras_skeltn2_birth_01`)와 Dragon 모드의 `necras_dragon[one_shot_fx][core]`(`token_necras_skeltn2_buff_00`)는 특수 형태의 Dragon 모드를 그리는 일과 함께(bundles/ fx-D 네크라스 소환물 특수 형태 줄). [화면 미확인]
 - 재발 방지: `test/render/kit-event-fx.test.js` 「kitOfficialPlan (2026-11-03)」의 네크라스 줄(키트가 사건에 그녀·소환물을 싣는지도), `test/content/op_necras.test.js` 「S2 折朽」(실제 전투에서 연결마다 `necrasLink` `on` 1·0이 한 번씩 — 대상 처치·스킬 끝 포함), `test/golden/fx-events.json`(diy-078·079).
 
+## 선발 이프리트의 S2·S3 이펙트 (2026-12-09, 공식 클라에서 확인)
+
+- S2 炎爆(`skchr_ifrit_2`, 공격을 대신하는 `MeleeAttack`): 시전 이펙트는 `UberEffectEmitter` `_castEffects` — `ifrit_skill_02_start`·`_trail`(한 번)·`_range`(시전 끝까지)를 ON_CAST_START에, 맞은 적마다 `_hitEffects` `common_firemagic_hit_01`. 우리는 스킬 시작의 활성화 이펙트와 기본 공격 타격으로 같은 것을 그린다(바꾸지 않음). 맞은 적에 거는 `_activeBuffs` `ifrit_s_2`(템플릿 `burn`, `overrideEffectKey` `buff_burn`, `independentCharacterSource`)는 전에 그려지지 않았다 → 키트의 灼伤 버프가 상태 `ifrit_s_2:<그녀 id>`를 달아 상태 경로(`fxstatus.js` namedSpec, `plays.json`의 `ifrit_s_2`)가 버프가 있는 동안 적에 `buff_burn`을 둔다 — 이프리트 둘이면 상태도 둘. 키트의 `aoe`(`ifrit:pyroclasm`)는 대체 그림(폭발 원)이 꺼진 채 아무것도 안 그린다(`pick-event-list.js`).
+- S3 灼地(`skchr_ifrit_3`): 채널 `ChannelingEffectEmitter` `ifrit_skill_03_start`는 첫 타격(ON_SPELL_ON)부터 끝까지(`channelFx`, 전과 같음), 자기 버프 `ifrit_s_3`의 `ifrit_skill_03_buff`는 스킬 동안. 틱의 대상에는 아무것도 없다(`_hitEffects` 없음, 채널 `_hitEffect` 빈 값, 적의 `ifrit_s_3`는 이펙트 없음). `ifrit_skill_03_range`는 `RangeEffectEmitter`(`_playCastEffectOnEvent` ON_SPELL_ON·`_onlyCastOnce`·`_stopCastEffectOnEvent` ON_ATTACK_FINISH·한 번짜리 아님)라 `RangeEffectEmitter.OnEvent`가 `Map.FilterTiles`로 **능력 사거리의 맵 칸마다** 하나씩 만들고 채널이 끝날 때 `_ClearEffects`로 지운다 — 전에는 `_range` 이름 규칙이 그녀 몸에 하나를 시전부터 그렸다. 이제 키트가 첫 틱의 `flame`에 사거리 칸 `cells`를 싣고 `fx/kitofficial.js` 'flame'이 칸마다 `life: 'skill'`로 틀며, 이름 규칙 몫은 `fxgame.js` `KIT_OWNED`. 이 꼴(`RangeEffectEmitter`)을 쓰는 스킬 프리팹은 이프리트 S3과 이 모드에 없는 `sktok_aegiret_1`뿐이다(EN `[uc]skills.ab` 전수). 이펙트 golden diy-080·081. [화면 미확인]
+- 재발 방지: `test/render/kit-event-fx.test.js` 「kitOfficialPlan (2026-11-03)」의 이프리트 줄(키트가 첫 틱에 `cells`를, 灼伤 버프에 상태를 싣는지도).
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 이펙트 코드(`public/js/render/fxgame.js`·`fxplayer.js`·`fx/`)를 고치기 전에 읽는 목록. 한 번 값을 치른 원인만 적고, 시험이 지키는 것은 그 시험을 적는다(시험이 실패하면 메시지가 원인을 말한다). 새 줄은 시험·린트로 못 잡는 것만 더한다(`CONTRIBUTING.md` 2절 「Regression guards」).

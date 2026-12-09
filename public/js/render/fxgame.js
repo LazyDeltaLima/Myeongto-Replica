@@ -5500,6 +5500,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   const KIT_OWNED = new Set(['yu_skill3_range_01',
     // 2026-11-10: 사일런스 더 패러디그매틱 S3's 不死 on the ally it saves (kitofficial.js, its undying plan): the `_buff` name rule drew it on her at the cast
     'slent2_skill_03_buff_02',
+    // 2026-12-09: 伊芙利特 S3's tile fire, on each tile of her range from the first strike (kitofficial.js, her S3 ticks): the `_range`
+    // name rule drew one on her from the cast
+    'ifrit_skill_03_range',
     // 2026-11-10: 메커니스트 S2's 屏障 look, held by the status path while it holds (fxstatus.js KEY_FX): the `_buff` name rule drew it at the cast
     'mcnist_skill_02_buff_01', 'mcnist_skill_02_buff_01_end', 'mcnist_skill_02_buff_01_end_02',   // … and its breaks (kitofficial.js shieldBreak)
     // 2026-11-10: 아미야 의료 형태 S1's range effect, at each damage of her attacks (kitofficial.js kitHit): the `_range` name rule drew it at the cast

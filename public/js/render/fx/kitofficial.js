@@ -979,8 +979,17 @@ export const KIT_OFFICIAL = {
   // 烛煌 S2: the burning tiles (charpack Modes/S2/Body/Talents/3 DoTile, an AttachListenerToTileAbility: `_effectSettings`
   // blaze2_skill_02_hit_plot from the first cast on a tile, castedTimeThreshold 1, ended with the ability at the skill's end
   // — OnDetached → _ClearEffects). `cells` [[x, y, 1 on / 0 off]…] (sim kit op-blaze2.js)
+  // 伊芙利特 S3 灼地 (2026-12-09, official client): skchr_ifrit_3's RangeEffectEmitter (`_playCastEffectOnEvent` ON_SPELL_ON,
+  // `_onlyCastOnce`, `_stopCastEffectOnEvent` ON_ATTACK_FINISH, not one-shot) creates ifrit_skill_03_range on every map tile of
+  // the ability's range (Map.FilterTiles) at its first strike and clears them as the channel finishes — the skill's end here.
+  // The first tick's `cells` (kit op-ifrit.js scorch); the later ticks create nothing (no `_hitEffects`, ChannelingEffectEmitter
+  // `_hitEffect` empty, ifrit_s_3 on the enemies has no effect) — her channel ifrit_skill_03_start is fxgame.js channelFx's
+  flame: {
+    ifrit: cite('skchr_ifrit_3', (o) => ({ play: (Array.isArray(o.cells) ? o.cells : [])
+      .map(([x, y]) => ({ n: 'ifrit_skill_03_range', on: 'point', at: [x, y], life: 'skill' })) })),
+  },
   burnTiles: {
-    blaze2: cite('char_1040_blaze2/Modes/S2/Body/Talents/3', (o) => ({ play: (Array.isArray(o.cells) ? o.cells : []).map(([x, y, on]) => {
+    blaze2:cite('char_1040_blaze2/Modes/S2/Body/Talents/3', (o) => ({ play: (Array.isArray(o.cells) ? o.cells : []).map(([x, y, on]) => {
       const slot = `burn${x},${y}`;
       return Number(on) > 0 ? { n: 'blaze2_skill_02_hit_plot', on: 'point', at: [x, y], slot } : { slot, off: true };
     }) })),
