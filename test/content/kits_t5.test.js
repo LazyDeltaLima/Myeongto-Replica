@@ -8,6 +8,7 @@ import { chessKitsOfTier } from '../helpers/chessKits.js';
 import { kitOf } from '../../server/sim/content/index.js';
 import { DOLL_SWITCH } from '../../server/sim/professions.js';
 import { COLS } from '../../server/sim/constants.js';
+import { RESPAWN_END as ULPIA_RESPAWN_END } from '../../server/sim/content/kits/ops/op-ulpia.js';
 
 const KITS = chessKitsOfTier(5);
 
@@ -227,6 +228,9 @@ test('华法琳 S1: the next heal on a target below half HP adds hp_ratio × max
   clean(h);
 });
 
+/** 乌尔比安 S3 ends, and its 【返回】 comes at the end of the RespawnEnd cast after it (op-ulpia.js RESPAWN_END). */
+const ulpiaBack = (h, u, max = 30) => { const ok = h.runUntil(() => !u.skill.active, max); h.run(ULPIA_RESPAWN_END + 0.05); return ok; };
+
 // ------------------------------------------------------------------------------------------------------------------
 test('乌尔比安 S3: anchor 135 % ATK + stun on the first enemy ahead, moves there (marker at home) and returns at the end', () => {
   const h = makeBattle({
@@ -252,6 +256,13 @@ test('乌尔比安 S3: anchor 135 % ATK + stun on the first enemy ahead, moves t
   const marker = h.b.allyUnits.find((x) => x.kind === 'token' && x.alive);
   assert.ok(marker && marker.tileR === 9 && marker.tileC === 3 && marker.s.flags.untargetable);
   assert.ok(h.runUntil(() => !u.skill.active, 30));
+  // the 【返回】 is the RespawnEnd cast's end (ULPIA_RESPAWN_END): till then on the anchor tile, invincible, blocking nothing,
+  // no SP, the marker up (docs/rules/sim.md 「울피아누스 S3의 【이동】은 반드시 일어난다」)
+  assert.deepEqual([u.tileR, u.tileC], [9, 7], 'the RespawnEnd cast: still on the anchor tile');
+  assert.ok(u.s.flags.invulnerable && u.s.flags.noBlock && u.s.flags.noSp && marker.alive, 'ulpia_respawn_end, the marker up');
+  h.run(ULPIA_RESPAWN_END - 0.05);
+  assert.deepEqual([u.tileR, u.tileC], [9, 7], 'not before the cast ends');
+  h.run(0.1);
   assert.deepEqual([u.tileR, u.tileC], [9, 3], 'back home');
   assert.equal(marker.alive, false);
   // the client's clips for the two 【移动】: the 'deploy' event's key (render anims skill `deploys`)
@@ -289,7 +300,7 @@ test('乌尔比安 S3 while he blocks (e.g. after a 突袭 landing): the anchor 
     assert.deepEqual(h.eventsOf('deploy').filter((x) => x[1] === u.id && x[3]).map((x) => x[3]), ['here']);
     assert.equal(h.hooksOf('deploy').filter((c) => c.unit === u && c.move).length, 1, 'one deployment (deploy effects again)');
     assert.ok(!h.b.allyUnits.some((x) => x.kind === 'token'), 'no 从不混淆的方向');
-    assert.ok(h.runUntil(() => !u.skill.active, 30));
+    assert.ok(ulpiaBack(h, u));
     assert.deepEqual([u.tileR, u.tileC], [9, 3]);
     // the reborn unit is a mover all the same: the skill's end is a 【返回】 where he stands (official client
     // UlpiaS3CastSkill._RespawnToLocatedPos finds his deployment tile under him)
@@ -306,7 +317,7 @@ test('乌尔比安 S3 while he blocks (e.g. after a 突袭 landing): the anchor 
     assert.deepEqual([u.tileR, u.tileC], [9, 7], 'moved onto the anchor tile');
     const marker = h.b.allyUnits.find((x) => x.kind === 'token' && x.alive);
     assert.ok(marker && marker.tileR === 9 && marker.tileC === 3, 'the marker on his tile');
-    assert.ok(h.runUntil(() => !u.skill.active, 30));
+    assert.ok(ulpiaBack(h, u));
     assert.deepEqual([u.tileR, u.tileC], [9, 3], 'back home');
     clean(h);
   }
@@ -1382,7 +1393,7 @@ test('乌尔比安 S3: lands one tile back from an occupied anchor tile, toward 
   assert.ok(h.runUntil(() => u.skill.active, 2));
   h.castDone(u);
   assert.deepEqual([u.tileR, u.tileC], [9, 5], 'anchor tile taken by an ally → the tile back from it (the free tile beyond, 9,7, is not tried)');
-  assert.ok(h.runUntil(() => !u.skill.active, 30));
+  assert.ok(ulpiaBack(h, u));
   assert.deepEqual([u.tileR, u.tileC], [9, 3], 'back home');
   const g = makeBattle({
     flat: { crates: [[9, 5]] },

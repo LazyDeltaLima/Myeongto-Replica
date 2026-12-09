@@ -63,7 +63,7 @@
  *   down?: { by?: string, map?: Record<string, string>, deployClips?: string[] }, strike?: unknown, stance?: unknown,
  *   plainAttack?: unknown, via?: string, modeAttack?: unknown, firstAttackBegin?: string | null, firstBegin?: unknown,
  *   attackBegin?: string | null, attackEnd?: string | null, variants?: Record<string, SpineRole>,
- *   downMode?: SpineRole & { by?: string }, beginDown?: string | null, endDown?: string | null, endProj?: number,
+ *   downMode?: SpineRole & { by?: string }, beginDown?: string | null, endDown?: string | null, endProj?: number, endAt?: number,
  *   stun?: string | null, die?: string | null, deploy?: string | null, deploys?: Record<string, string>, speed?: number,
  *   [key: string]: unknown }} SpineRole
  * @typedef {{ idle?: string | readonly string[] | null, deploy?: string | null, die?: string | null, attack?: SpineRole | null,
@@ -1195,8 +1195,8 @@ export class SpineActor {
     const sk = this.roles.skill;
     if (this.mode === 'stun' || this.mode === 'die' || this.mode === 'held') return;
     if (on && this.mode === 'chant') return;   // the 吟唱's clips run on (chant); its after clip begins the skill
-    // a skill that ends as the unit (re)deploys — 乌尔比安's 【返回】 is a 【移动】 (sim Battle.moveRedeploy) right before
-    // his S3's 'skill' off event — lets the deploy clip play out (then the plain idle) instead of cutting it with the End
+    // a skill that ends as the unit (re)deploys — a 【移动】 (sim Battle.moveRedeploy) right before the 'skill' off event —
+    // lets the deploy clip play out (then the plain idle) instead of cutting it with the End
     if (!on && this.mode === 'deploy') return;
     // a closing behaviour signalled as the skill ends (signalSwing in this frame: 予愿安洁莉娜 S3's way home) is its end
     if (!on && this.mode === 'attack' && this.signalAt === this.clock && this.swingAt == null) return;
@@ -1284,7 +1284,9 @@ export class SpineActor {
    * (anims skill `endProj`, tools/assets/anim-keys.mjs; docs/rules/render.md 「스킬 끝 채널의 루프」) loops its middle clip
    * from the begin clip's end until `endProj` s after the begin clip's OnAttack frame — not for the loop clip's length; its
    * begin and end clips play at 1/`endScale` (the sim's scale, setSkill: the channel's UpdatePlaybackSpeed), the loop at 1 —
-   * the end clip at the sim's later scale when the unit's attack time changed meanwhile (setEndScale).
+   * the end clip at the sim's later scale when the unit's attack time changed meanwhile (setEndScale). An end clip its
+   * ability emits on its spell (anims skill `endAt`: Mon3tr S3's RespawnEnd, 0.05 s after the skill's off) starts that late —
+   * the clip on the track plays on till then.
    * @param {SpineRole} sk
    */
   _skillEnd(sk) {
@@ -1306,14 +1308,15 @@ export class SpineActor {
       loops[1] = true;
     }
     this.mode = 'skillEnd';
-    this._play(clips[0], false, { mix: 0.08, timeScale: ts[0] });
     const recs = clips.map((n, i) => ({ n, d: durs[i], loop: loops[i], ts: ts[i] }));
-    const rest = recs.slice(1).filter((c) => c.d > 0);
+    const wait = !down && /** @type {number} */ (sk.endAt) > 0 ? /** @type {number} */ (sk.endAt) : 0;
+    const rest = wait ? recs.filter((c, i) => i === 0 || c.d > 0) : recs.slice(1).filter((c) => c.d > 0);
+    if (!wait) this._play(clips[0], false, { mix: 0.08, timeScale: ts[0] });
     this.endTail = loops[1] ? recs[2] : null;
     this.endNext = rest;
     this.endRow = clips.length > 1;
-    this.endNextAt = this.clock + durs[0];
-    this.skillEndUntil = this.clock + durs[0] + rest.reduce((t, c) => t + c.d, 0);
+    this.endNextAt = this.clock + (wait || durs[0]);
+    this.skillEndUntil = this.clock + (wait ? 0 : durs[0]) + wait + rest.reduce((t, c) => t + c.d, 0);
     return true;
   }
 

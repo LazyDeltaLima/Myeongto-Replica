@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { RESPAWN_END as ULPIA_RESPAWN_END } from '../../server/sim/content/kits/ops/op-ulpia.js';
 
 const ULPIA = 'chess_char_5_05_a';
 const DUMMY = { enemy_anchor_dummy: enemyRec({ key: 'enemy_anchor_dummy', hp: 1e9, speed: 0, mass: 0, atk: 0 }) };
@@ -64,6 +65,7 @@ test('narrow: after S3 has ended (and taken him back) and for any other moved op
   // S3 over: the 【返回】 brings him home, the flag is gone
   const { h, u, home } = movedByS3();
   assert.ok(h.runUntil(() => !u.skill.active, 40), 'S3 ends');
+  h.run(ULPIA_RESPAWN_END + 0.05);   // (the 【返回】: the end of the RespawnEnd cast after it)
   assert.deepEqual([u.tileR, u.tileC], home, 'back home (【返回】)');
   assert.equal(u.downAtHome, false);
   // a 突袭 member that jumped next to an enemy and fell there lies there (feedback1f-downed-tile.test.js has the full rule)

@@ -3557,6 +3557,13 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
   `ai.js updateAlly`). 던지는 클립의 붙잡기(`castHolds`, 클립 끝 1초)는 그 안에서 끝나므로 공격은 【이동】 1초 뒤부터다. 전에는 클립 끝에 옮기자마자 공격했다.
   닻이 멈출 때 그 배치가 그대로이고 스킬이 켜져 있어야 한다(`CheckCharSkillAffecting`). 던진 뒤 기절해도 옮긴다 [추정·엔진: 위 「지속 스킬의 효과가 나는 시점」의 끊김 — 날아가는 닻은 클립의 것이 아님].
   【반환】도 같은 노드 `RespawnCharacter`라 다시 태어난다(2026-11-19 고침): 모드 4 `S3_Restore`의 `Born` → `Skill_3_Back` 0.833초 동안 공격 없음. 전에는 【반환】 뒤 바로 공격했다.
+  【반환】은 스킬이 끝나는 순간이 아니라 복귀 능력 `RespawnEnd`의 **시전 끝**이다(2026-12-09 고침, 공식 클라에서 확인 — 스킬 프리팹 `skchr_ulpia_3`의 `_restoreAbility`):
+  `EmptyAnimatedAbility`가 클립 `Skill_3_End`(0.333초)를 `_timeMode` 0·`_maxAnimScale` 1로 틀어 시전 = 그 클립 길이, 그의 공격 시간이 더 짧으면 그만큼.
+  시전 시작부터 끝까지 `ulpia_respawn_end`(INVINCIBLE·SP_RECOVER_STOPPED·SKILL_NOT_ACTIVATABLE·BLOCK_FREE, 기절·빙결 면역이자 지움)라 무적·저지 없음·SP 없음이고
+  공격도 없다(시전이 휘두름을 끊음). 시전 끝(`_runActionOnEvent` 3 ON_CAST_END)에 `WithdrawTokens`(표식 — 그때까지 처음 칸을 붙듦) → `RespawnCharacter`
+  (`_canRespawnInPlace`, 실패하면 `InstantKill`). 스킬 수치(최대 HP·공격력)는 그 전에 끝난다. 키트 `op-ulpia.js` `RESPAWN_END`·`RETURN_GUARD_KEY`(Mon3tr·벨로네와 같은 꼴),
+  화면은 스킬 끄기 사건에 `Skill_3_End`, 【반환】에 `Skill_3_Back`. 전에는 스킬 끝 그 순간에, 스킬 수치가 켜진 채 옮겼다. 시험 `test/content/kits_t5.test.js`
+  「乌尔比安 S3: anchor 135 %…」(시전 동안 닻 칸·무적·표식), `test/sim/move-born.test.js`(`Skill_3_End` 길이), `test/render/skill-mode-clips.test.js` 「乌尔比安 S3…」.
 - **다른 【이동】 키트도 다시 태어난다**(2026-11-19 고침, 공식 클라에서 확인 — 스킬 프리팹·charpack·버프 템플릿): 옮기는 노드가 모두 `RespawnCharacter`(`_useExternalRespawn` 꺼짐)라
   `Character.MoveLikeRespawnSelf` → `Deck.SpawnCharacterOrToken`(`spawnManually` 거짓 — 등장 상태를 건너뛰지 않음)의 배치 길이다. 태어날 때 버프가 `SwitchMode(_restartFSM)`으로 모드를 바꾸면
   상태 기계가 같은 상태(BORN)로 다시 시작해(`Unit.OnSwitchMode`: `Stop` → `Start(currentStateId)`) 그 모드가 `Born`으로 트는 클립을 튼다. 등장 상태의 길이는 위 「배치 직후(BORN)」대로 —

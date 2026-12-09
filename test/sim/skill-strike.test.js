@@ -189,7 +189,7 @@ test('a stun between the OnAttack and the clip\'s end keeps the strike and loses
     assert.ok(skillDmg(h, u).length > 0, 'the anchor landed');
     assert.equal(u.tileC, 8, 'he moved');
     assert.ok(h.runUntil(() => !u.skill.active, 30));
-    h.run(0.2);
+    h.run(0.5);   // (the 【返回】 at the end of the RespawnEnd cast, op-ulpia.js RESPAWN_END)
     assert.equal(u.tileC, 5, 'and returns');
     checkInvariants(h.b);
   }

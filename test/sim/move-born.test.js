@@ -12,7 +12,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { BORN_TIME } from '../../server/sim/constants.js';
-import { MOVE_BORN as ULPIA_MOVE, BACK_BORN as ULPIA_BACK } from '../../server/sim/content/kits/ops/op-ulpia.js';
+import { MOVE_BORN as ULPIA_MOVE, BACK_BORN as ULPIA_BACK, RESPAWN_END as ULPIA_RESPAWN_END } from '../../server/sim/content/kits/ops/op-ulpia.js';
 import { MOVE_BORN as DEMETR_MOVE, BACK_BORN as DEMETR_BACK } from '../../server/sim/content/kits/ops/op-demetr.js';
 
 const REAL = { skip: !hasGeneratedData() };
@@ -45,6 +45,8 @@ test('the kits\' born times of a prefab that plays Born at speed 1 are the clips
   // 乌尔比安: the move's Born = Skill_3_ReStart_A / _B (ulpia_s3_switch_mode[born]), the return's = Skill_3_Back (mode S3_Restore)
   for (const n of ['Skill_3_ReStart_A', 'Skill_3_ReStart_B']) assert.equal(clip('char_4145_ulpia', n), ULPIA_MOVE, `乌尔比安 ${n} (MOVE_BORN, op-ulpia.js)`);
   assert.equal(clip('char_4145_ulpia', 'Skill_3_Back'), ULPIA_BACK, '乌尔比安 Skill_3_Back (BACK_BORN, op-ulpia.js)');
+  // 乌尔比安: the 【返回】's RespawnEnd cast plays Skill_3_End (`_timeMode` 0, `_maxAnimScale` 1)
+  assert.equal(clip('char_4145_ulpia', 'Skill_3_End'), ULPIA_RESPAWN_END, '乌尔比安 Skill_3_End (RESPAWN_END, op-ulpia.js)');
   // 贝洛内: mode S3_Resapwn's Born = Skill_3_ReStart_End, mode S3_Restore's = Skill_3_Back (charpack char_4037_demetr)
   assert.equal(clip('char_4037_demetr', 'Skill_3_ReStart_End'), DEMETR_MOVE, '贝洛内 Skill_3_ReStart_End (MOVE_BORN, op-demetr.js)');
   assert.equal(clip('char_4037_demetr', 'Skill_3_Back'), DEMETR_BACK, '贝洛内 Skill_3_Back (BACK_BORN, op-demetr.js)');
@@ -76,6 +78,7 @@ test('乌尔比安 S3: the 【返回】 is born again too — for Skill_3_Back',
   assert.ok(h.runUntil(() => deploysOf(h, u).length === 2, 2), 'the 【移动】');
   close(u.bornUntil - u.deployedAt, ULPIA_MOVE, 1e-9, 'the 【移动】');
   assert.ok(h.runUntil(() => !u.skill.active, 40), 'the skill ends');
+  h.run(ULPIA_RESPAWN_END + 0.05);   // (the RespawnEnd cast)
   assert.equal(deploysOf(h, u).length, 3, 'the 【返回】');
   assert.deepEqual([u.tileR, u.tileC], [10, 3]);
   close(u.bornUntil - u.deployedAt, ULPIA_BACK, 1e-9, 'the 【返回】');   // (the dummy is out of his reach from home)

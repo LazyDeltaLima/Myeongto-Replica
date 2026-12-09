@@ -17,6 +17,7 @@ import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { ANIM } from '../../shared/constants.js';
 import { TOKEN_IDS } from '../../server/sim/content/tokens.js';
 import { BORN_TIME } from '../../server/sim/constants.js';
+import { RESPAWN_END as ULPIA_RESPAWN_END } from '../../server/sim/content/kits/ops/op-ulpia.js';
 
 const REAL = { skip: !hasGeneratedData() };
 const ULP = 'chess_char_5_05_a';
@@ -28,6 +29,8 @@ const clean = (h) => { assert.deepEqual(h.b.errors.map((e) => `${e.label}: ${e.m
 const ITEMS = hasGeneratedData() ? JSON.parse(readFileSync(new URL('../../data/items.json', import.meta.url), 'utf8')) : {};
 const itemBb = (id) => ITEMS[id]?.buffs?.[0]?.bb ?? null;
 const deploysOf = (h, u) => h.hooksOf('deploy').filter((c) => c.unit === u);
+/** 乌尔比安 S3 ends, and its 【返回】 comes at the end of the RespawnEnd cast after it (op-ulpia.js RESPAWN_END). */
+const ulpiaBack = (h, u, max = 30) => { const ok = h.runUntil(() => !u.skill.active, max); h.run(ULPIA_RESPAWN_END + 0.05); return ok; };
 
 test('乌尔比安 S3: the 【移动】 and the 【返回】 are free redeploys — deploy effects fire, the return empties the SP first, no exit', REAL, () => {
   const ration = itemBb(RATION), grenade = itemBb(GRENADE);
@@ -76,14 +79,15 @@ test('乌尔比安 S3: the 【移动】 and the 【返回】 are free redeploys 
   // 突袭手雷: its window starts again at the landing (landT + duration), past the battle-start one (0 + duration)
   // leftover SP while the skill runs (gifts of 'init' kind reach a running skill): the return must empty it
   u.skill.sp = 7;
-  assert.ok(h.runUntil(() => !u.skill.active, 30));
+  assert.ok(ulpiaBack(h, u, 30));
   close(endT - castT, u.skill.duration, 0.1, 'the skill ran its own duration');
   // the 【返回】: another move, home; the SP emptied before the deploy effects, the ration's gift on top
   assert.deepEqual([u.tileR, u.tileC], [10, 3], 'back home');
   const back = deploysOf(h, u);
   assert.equal(back.length, 3);
   assert.equal(back[2].move, true);
-  close(u.deployedAt, endT, 1e-9);
+  // at the end of the RespawnEnd cast after the skill (op-ulpia.js RESPAWN_END: Skill_3_End, or his attack time when shorter)
+  close(u.deployedAt - endT, Math.min(u.s.interval, ULPIA_RESPAWN_END), 1 / 30 + 1e-9);
   close(u.skill.sp, gift, 0.1, 'the SP after the return = the ration only (7 cleared)');
   const late = stuns.filter((s) => Math.abs(s.d - grenade.stun) < 1e-9 && s.t > grenade.duration + 0.05);
   assert.ok(late.length > 0, `grenade stuns after ${grenade.duration} s (window from the landing at ${landT.toFixed(2)})`);
@@ -128,7 +132,7 @@ test('乌尔比安 S3 with 不屈 at 100 %: the moves roll nothing (a 【移动�
   assert.ok(h.runUntil(() => u.skill.active, 2));
   h.castDone(u);
   assert.equal(deploysOf(h, u).at(-1).move, true);
-  assert.ok(h.runUntil(() => !u.skill.active, 30));
+  assert.ok(ulpiaBack(h, u, 30));
   assert.equal(deploysOf(h, u).length, 3, 'start + move + return');
   assert.equal(h.hooksOf('death').filter((c) => c.unit === u).length, 0);
   assert.equal(u.mem.indomShip, undefined, '不屈 never rolled');
@@ -159,7 +163,7 @@ test('乌尔比安 S3: the 阿戈尔 devour gains stay through the 【移动】 
   assert.deepEqual([u.tileR, u.tileC], [10, 7], 'moved');
   assert.equal(deploysOf(h, u).at(-1).move, true);
   assert.deepEqual({ ...gain().mods }, mods, 'kept through the 【移动】');
-  assert.ok(h.runUntil(() => !u.skill.active, 30));
+  assert.ok(ulpiaBack(h, u, 30));
   assert.deepEqual([u.tileR, u.tileC], [10, 3], 'back');
   assert.equal(deploysOf(h, u).at(-1).move, true);
   assert.deepEqual({ ...gain().mods }, mods, 'kept through the 【返回】');
@@ -234,7 +238,7 @@ test('乌尔比安 S3: no legal tile where the anchor fell nor one back from it 
   assert.ok(u.deploySeq > seq0, 'a new deployment');
   assert.equal(deploysOf(h, u).at(-1).move, true);
   assert.ok(!b.allyUnits.some((x) => x.kind === 'token'), 'no 从不混淆的方向');
-  assert.ok(h.runUntil(() => !u.skill.active, 30));
+  assert.ok(ulpiaBack(h, u, 30));
   assert.deepEqual([u.tileR, u.tileC], [10, 3], 'and the 【返回】 where he stands');
   assert.equal(deploysOf(h, u).filter((c) => c.move).length, 2, 'the in-place 【移动】 and the in-place 【返回】');
   clean(h);
@@ -274,7 +278,7 @@ test('乌尔比安 S3: the 【移动】 and the 【返回】 empty his element g
   cleared('the 【移动】');
   assert.ok(u.findBuff(u.skill._buffKey), 'the 【移动】 keeps the running S3 and its own buff');
   injure();
-  assert.ok(h.runUntil(() => !u.skill.active, 40), 'the skill ends');
+  assert.ok(ulpiaBack(h, u, 40), 'the skill ends');
   assert.deepEqual([u.tileR, u.tileC], [10, 3], 'back home');
   cleared('the 【返回】');
   clean(h);
@@ -356,7 +360,7 @@ test('乌尔比安 S3 out and back: a 替身 stays up, 不屈 and the 阿戈尔 
   assert.ok(h.runUntil(() => u.skill.active, 2));
   h.castDone(u);
   assert.equal(deploysOf(h, u).at(-1).move, true);
-  assert.ok(h.runUntil(() => !u.skill.active, 30));
+  assert.ok(ulpiaBack(h, u, 30));
   assert.equal(deploysOf(h, u).length, 3, 'start + move + return');
   assert.equal(doll.form, 'doll', 'the 替身 was not knocked out of');
   assert.equal(doll.alive && doll.deployed, true);
@@ -419,7 +423,7 @@ test('a 【移动】 fires each deploy effect once: 卡西米尔 +20 % per move,
   h.castDone(u);
   close(kz.s.atk, 1000 * 2.4, 1e-6, 'his 【移动】 counts once');
   assert.equal(sr.findBuff('bond:siracusa').stacks, 1, 'he is not 叙拉古: his move does not stack her buff');
-  assert.ok(h.runUntil(() => !u.skill.active, 30));
+  assert.ok(ulpiaBack(h, u, 30));
   close(kz.s.atk, 1000 * 2.6, 1e-6, 'the 【返回】 counts once more');
   assert.equal(em.findBuff('band:band_emperor').stacks, 2, 'his moves did not stack someone else\'s 大帝 buff');
   em.skill.sp = 9;

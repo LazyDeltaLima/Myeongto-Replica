@@ -68,10 +68,19 @@ export function attackPath(abilities) {
 }
 
 /**
+ * An operator's or a summon's record in .cache/anim-keys.json (tools/local-extract/anim_keys.py: `ops[charId]` /
+ * `tokens[id]`) — the fields read here, the rest as the extractor wrote them.
+ * @typedef {{ skin?: { keys?: Record<string, string>, mix?: unknown[], speed?: Record<string, number> }, modes?: object[],
+ *   skills?: object[], switches?: object[], cn?: boolean, [key: string]: unknown }} KeyRecord
+ * A clip role this file builds (render/spine.js SpineRole reads it).
+ * @typedef {{ begin?: string | null, loop?: string | null, end?: string | string[] | null, endAt?: number, [key: string]: unknown }} KeyRole
+ */
+
+/**
  * Roles from the keys of one operator for one skeleton.
- * @param {any} op its record in .cache/anim-keys.json (`ops[charId]`)
+ * @param {KeyRecord} op its record in .cache/anim-keys.json (`ops[charId]`)
  * @param {Record<string, number>} durations the skeleton's clips
- * @returns {{ idle: string|null, deploy: string|null, die: string|null, attack: any, skills: Record<string, any>,
+ * @returns {{ idle: string|null, deploy: string|null, die: string|null, attack: KeyRole | null, skills: Record<string, KeyRole>,
  *   why: Record<string, string> }} `why`: per skill index, where its clip came from
  */
 export function keyRoles(op, durations) {
@@ -185,6 +194,15 @@ export function keyRoles(op, durations) {
     let why = [];
     let loopAb = null;
     if (endPath) why.push(`end ${endPath}`);
+    // an emitted end plays on its ability's event: ON_CAST_START (2) as the skill ends, ON_SPELL_ON (4) its `_preDelay` later
+    // (an EmptyAnimatedAbility that waits for no attack event: EasyToStartAbility.OnWaitForPreDelay — Mon3tr S3 RespawnEnd
+    // 0.05 s; render/spine.js _skillEnd holds the clip on till then). Another event stops the build
+    const endAb = endPath && !(typeof abs[endPath]?.key === 'string' && abs[endPath].key) ? abs[endPath] : null;
+    if (endAb) {
+      const ev = endAb.emitOn?.[0];
+      if (ev === 4 && endAb.pre > 0) c.endAt = endAb.pre;
+      else if (ev !== 2 && ev !== 4) throw new Error(`anim-keys: ${s?.id} ${endPath}: its end clip is emitted on ability event ${ev}, which the renderer does not time (2 ON_CAST_START / 4 ON_SPELL_ON; run tools/local-extract/anim_keys.py for \`emitOn\`)`);
+    }
     if (endChanPath) {
       const ec = abs[endChanPath];
       const row = [ec.chan.begin, ec.chan.loop, ec.chan.end].map((k) => J(k, m > 0 ? m : 0)).filter(Boolean);
@@ -453,7 +471,7 @@ export const KEY_ROLE_HOLD = Object.freeze({
  * one without a clip of its own (`via: 'attack'`, no begin) or whose mode attacks with the plain clip attacks with the attack
  * role; else its begin / loop / end / idle, a mode attack's first-attack begin and spell end; then the table rows of
  * keyTables through the anim-overrides.mjs appliers. The hand tables (anim-overrides.mjs) and the mode-attack rule come after.
- * @param {any} anims resolveRoles output
+ * @param {Record<string, unknown>} anims resolveRoles output
  * @param {ReturnType<typeof keyRoles>} kr
  * @param {string} [charId]
  */
@@ -479,10 +497,11 @@ export function overlayKeyRoles(anims, kr, charId = '') {
       if (k.begin) c.begin = k.begin;
       if (k.end && !k.clipless) c.end = k.end;
       if (k.endProj && c.end === k.end) c.endProj = k.endProj;
+      if (k.endAt && c.end === k.end) c.endAt = k.endAt;
       if (k.down) c.down = { by: c.down?.by ?? k.down.by, map: { ...k.down.map, ...c.down?.map } };
     } else {
       c = { begin: k.begin, loop: k.loop, end: k.end, idle: k.idle, index: Number(i) };
-      for (const f of ['firstAttackBegin', 'attackBegin', 'attackEnd', 'down', 'signals', 'modeAttack', 'endProj']) if (k[f]) c[f] = k[f];
+      for (const f of ['firstAttackBegin', 'attackBegin', 'attackEnd', 'down', 'signals', 'modeAttack', 'endProj', 'endAt']) if (k[f]) c[f] = k[f];
       // the mode attacks with no clip (anim-overrides.mjs applyModeAttacks reads the same from the attack timing file, which
       // has nothing where the mode's attack is not `Body/Attack`: 信仰搅拌机 Sk3, 小满 S2, 薄绿 S2)
       if (k.stance) c.stance = true;
@@ -516,7 +535,7 @@ export function overlayKeyRoles(anims, kr, charId = '') {
  * the first mode (its reborn / a split copy's birth: A_Start / B_Start), `die` the skin's mix clip from the mode's Idle into
  * the first mode's (a knock-out falls into the puddle: A_Idle → Idle_2 = A_Die), else its Die pair. Modes drawing the
  * same as the Default mode and the first mode of a rally point (its puddle) are left out. null without keys.
- * @param {any} tok @param {Record<string, number>} durations
+ * @param {KeyRecord} tok @param {Record<string, number>} durations
  */
 export function tokenKeyRoles(tok, durations) {
   const modes = tok?.modes || [];

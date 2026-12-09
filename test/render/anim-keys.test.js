@@ -275,12 +275,17 @@ test('a respawn mode named `<mode>_Reborn` (Mon3tr S3): the skill attacks, rests
         abilities: { 'Body/Attack': { key: 'Skill_3_Loop', end: 'Idle' }, 'Body/Combat': { key: 'Skill_3_Loop', end: 'Idle' } } },
     ],
     skills: [{ id: 's1', abilities: {} }, { id: 's2', abilities: {} },
-      { id: 's3', defaultMode: 1, abilities: { Respawn: { key: 'Skill_3_Begin' }, RespawnEnd: { key: '', emit: ['Skill_3_End'] } } }],
+      { id: 's3', defaultMode: 1, abilities: { Respawn: { key: 'Skill_3_Begin' }, RespawnEnd: { key: '', emit: ['Skill_3_End'], emitOn: [4], pre: 0.05 } } }],
   };
   const r = keyRoles(op, clips('Idle', 'Die', 'Start', 'Attack', 'Skill_3_Begin', 'Skill_3_Loop', 'Skill_3_Idle', 'Skill_3_End', 'Skill_3_ReStart'));
   assert.deepEqual([r.skills[2].begin, r.skills[2].loop, r.skills[2].idle], ['Skill_3_Begin', 'Skill_3_Loop', 'Skill_3_Idle'], r.why[2]);
   // its closing ability RespawnEnd has no key of its own (an EmptyAnimatedAbility): the clip it emits on its spell is the end
   assert.equal(r.skills[2].end, 'Skill_3_End', r.why[2]);
+  // … on its spell (ON_SPELL_ON), its `_preDelay` after the skill's off (render/spine.js _skillEnd)
+  assert.equal(r.skills[2].endAt, 0.05);
+  const at = (emitOn) => { const o = structuredClone(op); o.skills[2].abilities.RespawnEnd.emitOn = emitOn; return o; };
+  assert.equal(keyRoles(at([2]), clips('Idle', 'Die', 'Start', 'Attack', 'Skill_3_Begin', 'Skill_3_Loop', 'Skill_3_Idle', 'Skill_3_End', 'Skill_3_ReStart')).skills[2].endAt, undefined, 'ON_CAST_START: as the skill ends');
+  assert.throws(() => keyRoles(at([3]), clips('Idle', 'Skill_3_End')), /emitted on ability event 3/, 'an event the renderer does not time stops the build');
   assert.deepEqual(r.tables.states[2], { die: 'Skill_3_End', deploy: 'Skill_3_ReStart' }, 'the respawn mode\'s Born / Die pairs; Stun→Die not drawn');
 });
 

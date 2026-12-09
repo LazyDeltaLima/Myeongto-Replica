@@ -4304,8 +4304,10 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
   【복귀】는 스킬 끝 0.4초 뒤 `RespawnEnd` 시전 끝이다(2026-12-09, 공식 클라에서 확인 — 규칙·근거는 sim.md 「다른 【이동】 키트도 다시 태어난다」 Mon3tr): 표식은 그
   `WithdrawTokens`까지라 `life: 'tag'`(`monstrMark`, 그녀가 떠나도 끝)로 그리고 `back`이 끝낸다(전에는 스킬 끝). 그 시전의 `AnimationEmitBehaviour`가 트는
   `Skill_3_End`(키 없는 `EmptyAnimatedAbility`라 `anim-keys.mjs`가 그 `emit`을 스킬 `end`로 — 이 꼴은 Mon3tr 하나)를 스킬 끄기 사건에 틀고, 그동안 모드
-  `S3_Reborn`이 그대로라 앞모델도 다음 배치(【복귀】)까지(`units.js FACE_FRONT_DEPLOYS`, 전에는 스킬 끝에 돌아옴). 화면은 그 클립을 시전 시작(스킬 끄기 사건)에 튼다 — 공식은
-  `_preDelay` 0.05초 뒤라 0.05초 이르다(묶음 줄로 남김). 재구성체가 【복귀】 뒤 다시 놓일 때는 보통 배치 길 그대로다: 루트
+  `S3_Reborn`이 그대로라 앞모델도 다음 배치(【복귀】)까지(`units.js FACE_FRONT_DEPLOYS`, 전에는 스킬 끝에 돌아옴). 그 클립은 그 능력의 ON_SPELL_ON(`AnimationEmitBehaviour` `ev` 4), 곧
+  `_preDelay` 0.05초 뒤라 화면도 스킬 끄기 사건 0.05초 뒤에 튼다(2026-12-09 고침, 공식 클라에서 확인 — `anim_keys.py`가 `emitOn`·`pre`를 읽고
+  `anim-keys.mjs`가 스킬 역할 `endAt`으로, `render/spine.js _skillEnd`가 그때까지 트랙의 클립을 둠; 다른 사건이면 생성이 멈춤. 전에는 0.05초 일렀다).
+  벨로네의 `RespawnEnd`는 제 `_animKey`(`Skill_3_ReStart_Begin`)·`_preDelay` 0이라 시전 시작에 트는 지금 그대로가 공식과 같다. 재구성체가 【복귀】 뒤 다시 놓일 때는 보통 배치 길 그대로다: 루트
   `_startEffect` `token_monstr_prosts_start`(`_onlyPlayStartEffectOnce` 0이라 매번)·`Born` = `Start`(첫 모드 `Route`에 짝 없음, `_useRealBornTimeFromAnim` 0).
   시험 `test/render/skill-mode-clips.test.js` 「Mon3tr S3…」, `kit-event-fx.test.js` 「kitOfficialPlan (2026-11-03)…」, `anim-keys.test.js` 「…`<mode>_Reborn`…」.
 - Mon3tr·벨로네 S3 공격 이펙트의 모드 (2026-11-04, 관리자 제보 「Mon3tr S3가 치유 이펙트로 공격」): 이펙트 층은 스킬 공격을 이름 규칙의 모드(`S3`)로 그려

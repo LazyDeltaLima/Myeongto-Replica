@@ -13,6 +13,7 @@ import {
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
+/** @import { Hook } from '../../../battle/hooks.js' */
 
 /** projectile_chr_ulpia_s3 (TRACE_TARGET_WITH_SPEED): tiles per second. */
 const ANCHOR_SPEED = 15;
@@ -24,6 +25,22 @@ const ANCHOR_SPEED = 15;
  */
 export const MOVE_BORN = 1;
 export const BACK_BORN = 0.833;
+/**
+ * S3's 【返回】 is the cast of its RespawnEnd ability as the skill ends (official client: skill prefab skchr_ulpia_3, its
+ * `_restoreAbility`): an EmptyAnimatedAbility on clip Skill_3_End with `_timeMode` 0 (FROM_ATTACK_SPEED) and `_maxAnimScale`
+ * 1 — the clip's length, or his attack time when that is shorter (AbstractAnimatedAbility.UpdatePlaybackSpeed, the sim's
+ * castTiming; respawnEndTime). ulpia_respawn_end (BuffToOwnerDuringAbility ON_CAST_START → ON_CAST_END: INVINCIBLE,
+ * SP_RECOVER_STOPPED, SKILL_NOT_ACTIVATABLE, BLOCK_FREE; abnormalImmunes / abnormalAntis STUNNED, FROZEN) runs for that cast,
+ * and the move (WithdrawTokens of the marker, then RespawnCharacter; failing ⇒ InstantKill) is its ON_CAST_END action.
+ * RESPAWN_END: the clip's length (data/assets.json; test/sim/move-born.test.js holds it to it).
+ */
+export const RESPAWN_END = 0.333;
+export const RETURN_GUARD_KEY = 'skill:ulpia:respawnEnd';
+/** @param {Unit} unit */
+const respawnEndTime = (unit) => {
+  const iv = unit.s?.interval;
+  return iv > 0 ? Math.min(iv, RESPAWN_END) : RESPAWN_END;
+};
 /**
  * What both 【移动】s of S3 pass on besides the skill's progress: the second talent's stacks (PRTS 备注 "【移动】后仅继承下列效果：
  * 技能进度、第二天赋叠加层数") — Battle.moveRedeploy `keep`; every other buff of his ends with the old character.
@@ -45,7 +62,7 @@ const MOVE_KEEP = ['ulpia:blood', 'ulpia:bloodBlock'];
  * (castHolds) ends inside it.
  * That reborn unit is a mover all the same (ulpia_respawn), so the skill's end brings him "back" where he stands:
  * UlpiaS3CastSkill._RespawnToLocatedPos finds his deployment tile under him and runs the same 【返回】 (Skill_3_End,
- * ulpia_s3_restore empties the SP; onEnd), born again too (BACK_BORN).
+ * ulpia_s3_restore empties the SP; onEnd — at the end of the RespawnEnd cast, RESPAWN_END), born again too (BACK_BORN).
  * @param {Battle} battle @param {Unit} unit @param {number} sr @param {number} sc @param {number} stop @param {string} tokenId
  */
 function move(battle, unit, sr, sc, stop, tokenId) {
@@ -92,7 +109,7 @@ export default {
   // first enemy or at max distance — on his own tile while he blocks: 135 % ATK phys + 6 s stun around it
   // (projectile_range); moves onto the anchor tile when deployable (a tile of his own board) and not his own (a 从不混淆的方向
   // marker keeps his tile)
-  // and returns at skill end — both 【移动】, i.e. free redeploys (Battle.moveRedeploy; the return empties his SP). With no
+  // and returns at skill end, at the end of the RespawnEnd cast (RESPAWN_END) — both 【移动】, i.e. free redeploys (Battle.moveRedeploy; the return empties his SP). With no
   // such tile — the anchor's tile, then the one back from it toward him — or the anchor on his own tile, the 【移动】 still
   // happens, where he stands, with no marker, and so does the return.
   // Knocked out while moved, he lies and redeploys on his deployment tile (Unit.downAtHome — the owner's decision of
@@ -201,17 +218,36 @@ export default {
             // the skill over with him standing: no longer moved by it (knocked out, the flag stays for Battle._layBody)
             if (unit.alive) unit.downAtHome = false;
             if (!h) return;
-            if (h.marker && h.marker.alive) battle.retreat(h.marker, { reason: 'expired', permanent: true });
-            if (unit.alive && unit.deployed) {
+            const withdraw = () => { if (h.marker && h.marker.alive) battle.retreat(h.marker, { reason: 'expired', permanent: true }); };
+            if (!unit.alive || !unit.deployed) { withdraw(); return; }
+            // the RespawnEnd cast (RESPAWN_END), where he stands: its clip Skill_3_End (the skill's `end` role — the 'skill'
+            // off event right after this call), ulpia_respawn_end from its cast start — invincible, blocking nothing, no SP,
+            // no skill, no attack (the swing under way too); one stun / freeze he carries ends and none lands meanwhile
+            const guard = respawnEndTime(unit);
+            unit.swing = null;
+            battle.addBuff(unit, { key: RETURN_GUARD_KEY, duration: guard, refresh: 'replace', flags: { invulnerable: true, noBlock: true, noSp: true, skillLock: true, disarm: true }, tags: ['skill'] });
+            battle.releaseBlocked(unit);
+            battle.removeStatus(unit, 'stun');
+            battle.removeStatus(unit, 'freeze');
+            const immune = battle.on('beforeStatus', (c) => {
+              if (c.target === unit && (c.status === 'stun' || c.status === 'freeze')) c.cancel = true;
+            }, { owner: unit });
+            const seq = unit.deploySeq;
+            // its cast end (ON_CAST_END): WithdrawTokens (the marker: his tile held till now), then RespawnCharacter onto his
+            // located tile (in place when he stands on it: `_canRespawnInPlace`)
+            battle.after(guard, () => {
+              battle.off(/** @type {Hook} */ (immune));
+              battle.removeBuff(unit, RETURN_GUARD_KEY);
+              withdraw();
+              if (!unit.alive || !unit.deployed || unit.deploySeq !== seq) return;
               // ④ 【返回】: a 【移动】 back to his tile "【返回】时将清空技力，但仍可以享受后续由其他效果提供的技力" — the SP is
-              // emptied before the deploy effects of the return run (迅捷作战粮, 黄沙罗盘 … still give theirs, so do skillEnd
-              // effects after it: 迅捷). Here in onEnd the skill's mods are still on (skills.js end) [ASSUMED: officially the
-              // return comes "技能结束后"; none of the deploy effects that can reach him reads his stats]
+              // emptied before the deploy effects of the return run (迅捷作战粮, 黄沙罗盘 … still give theirs)
               // (after a 【移动】 where he stood: a 【返回】 where he stands, with no marker to take back)
               const fromX = unit.x, fromY = unit.y, moved = unit.tileR !== h.r || unit.tileC !== h.c;
               // (born again as the move: RespawnCharacter, Born = Skill_3_Back — BACK_BORN)
-              if (battle.moveRedeploy(unit, h.r, h.c, { clearSp: true, clip: 'back', born: BACK_BORN, keep: MOVE_KEEP }) && moved) battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
-            }
+              if (!battle.moveRedeploy(unit, h.r, h.c, { clearSp: true, clip: 'back', born: BACK_BORN, keep: MOVE_KEEP })) { battle.kill(unit, null); return; }   // its fail branch: InstantKill
+              if (moved) battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
+            }, { owner: unit });
           },
         }),
       }),

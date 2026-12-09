@@ -21,7 +21,8 @@ The client plays a Spine clip by key only. Abilities, modes and skill prefabs na
             (a ThreePart channel's `_default`, its `_down` likewise; wait 1 = `_waitForAttachFinishEvent`: its loop lasts until
             the owner's attack-finish event, not `m_loopTime`), fin: { proj, life } (beside a waiting channel: the ability's
             RangedAttack sends that event as its projectile `proj` ends, `_waitForProjectileInvalid` with
-            `_fireAttackFinishWhenProjectileInvalid` — `life` the projectile prefab's LIMITED `_lifeTime`), emit: [keys] (AnimationEmitBehaviour `_settings[].anim`),
+            `_fireAttackFinishWhenProjectileInvalid` — `life` the projectile prefab's LIMITED `_lifeTime`), emit: [keys] (AnimationEmitBehaviour `_settings[].anim`), emitOn: [ability
+            event of each, `_settings[].ev`: 2 ON_CAST_START, 4 ON_SPELL_ON …], pre (`_preDelay` when > 0),
             hook: { from: to } (its `_hookSettings`), src (`_sourceAnimKey`),
             turns: { anims: [keys], loop } (UberAnimationEffectEmitter `_replaceGroup[].anim`, `_loopType` 0 LOOP / 1 RANDOM),
             group: { of: [child paths], method?, diff?, seq? } (AbilityRandomGroup `_abilities` / `_selectMethod` /
@@ -134,6 +135,10 @@ def ability_of(d, out):
                 out[o] = d[k]
         if s(d.get('_downAnimKey')) or s(d.get('_downEndAnimKey')):
             out['dby'] = down_by(d)
+        if isinstance(d.get('_preDelay'), (int, float)) and d['_preDelay'] > 0:
+            # its spell (ON_SPELL_ON) `_preDelay` s after the cast starts when it waits for no attack event
+            # (EasyToStartAbility.OnWaitForPreDelay) — when a clip it emits on that event plays (Mon3tr S3 RespawnEnd)
+            out['pre'] = round(d['_preDelay'], 4)
         got = True
     if s(d.get('_oneshotAnim')):
         out['three'] = {'begin': s(d.get('_beginAnim')), 'oneshot': d['_oneshotAnim'], 'end': s(d.get('_endAnim')),
@@ -163,6 +168,7 @@ def ability_of(d, out):
         out['fin'] = {'proj': d['_projectileKey']}
     if isinstance(d.get('_settings'), list) and any(isinstance(x, dict) and 'anim' in x for x in d['_settings']):
         out['emit'] = [x['anim'] for x in d['_settings'] if isinstance(x, dict) and s(x.get('anim'))]
+        out['emitOn'] = [x.get('ev') for x in d['_settings'] if isinstance(x, dict) and s(x.get('anim'))]
         hook = {h['fromAnimKey']: h['toAnimKey'] for h in d.get('_hookSettings') or []
                 if isinstance(h, dict) and s(h.get('fromAnimKey')) and s(h.get('toAnimKey'))}
         if hook:

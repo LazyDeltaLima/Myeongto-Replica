@@ -289,7 +289,7 @@ test('予愿安洁莉娜 S1 (default mode S1_TakeOff): she deploys on her take-o
   }
 });
 
-test('乌尔比安 S3: the 【移动】 to the anchor restarts on Skill_3_ReStart_A, on his own tile Skill_3_ReStart_B, the 【返回】 Skill_3_Back', async () => {
+test('乌尔比安 S3: the 【移动】 to the anchor restarts on Skill_3_ReStart_A, on his own tile Skill_3_ReStart_B, the RespawnEnd cast Skill_3_End, the 【返回】 Skill_3_Back', async () => {
   const v = await view('char_4145_ulpia', { skillIndex: 2 });
   v.setSkill(true);
   v.onDeploy('anchor');
@@ -298,8 +298,11 @@ test('乌尔比安 S3: the 【移动】 to the anchor restarts on Skill_3_ReStar
   v.onDeploy('here');   // (the anchor on his own tile: a 【移动】 where he stands)
   assert.equal(v.actor.current, 'Skill_3_ReStart_B');
   secs(v, 2);
+  // the skill ends: the RespawnEnd cast plays Skill_3_End (its `_animKey`, from its cast start), the 【返回】 at its end
+  v.setSkill(false);
+  assert.equal(v.actor.current, 'Skill_3_End');
+  secs(v, 0.35);
   v.onDeploy('back');
-  v.setSkill(false);   // the return comes in onEnd, before the skill's off event
   assert.equal(v.actor.current, 'Skill_3_Back');
   const w = await view('char_4145_ulpia', { skillIndex: 2 });
   w.onDeploy();
@@ -322,9 +325,13 @@ test('Mon3tr S3: she lands on Skill_3_ReStart in the Front model whatever her fa
   secs(v, 2);
   // the skill ends: the RespawnEnd cast (0.4 s) plays Skill_3_End in mode S3_Reborn — the Front model stays
   v.flags &= ~UF.SKILL;
+  assert.equal(v.actor.current, 'Skill_3_Idle');
   v.setSkill(false);
+  // … on its spell, `_preDelay` 0.05 s after the cast starts (anims skill `endAt`): the clip on the track till then
+  assert.equal(v.actor.current, 'Skill_3_Idle');
+  secs(v, 0.05);
   assert.equal(v.actor.current, 'Skill_3_End');
-  secs(v, 0.4); await tick(); await tick();
+  secs(v, 0.35); await tick(); await tick();
   assert.equal(v.entryBack, false, 'the Front model through the RespawnEnd cast');
   v.onDeploy('back');   // the 【返回】: the cast's end, RespawnCharacter
   assert.equal(v.actor.current, 'Skill_3_Back');
