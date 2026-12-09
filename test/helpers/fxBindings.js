@@ -256,6 +256,9 @@ export function judge(entry, tables) {
     return { out: [{ n: '*', kind: 'untabled', note: entry.src.join(' ') }] };
   }
   const out = [];
+  // without the client-only rows, a cited key with no tracked row (a projectile's _effectsWhenHit) may hold the lifetime
+  // the play has: its lifetime is judged only with those rows
+  const partial = !local && entry.src.some((k) => !rowsFor([k], rows).length);
   for (const p of entry.plays) {
     const hit = found.filter((r) => sameFx(r.fx, p.n));
     if (!hit.length) {
@@ -264,7 +267,7 @@ export function judge(entry, tables) {
       continue;
     }
     const lives = hit.map(rowLife);
-    if (p.life === 'once' || p.life === 'held' || p.life === 'cast' || typeof p.life === 'number') {
+    if (!partial && (p.life === 'once' || p.life === 'held' || p.life === 'cast' || typeof p.life === 'number')) {
       const want = p.life === 'once' ? 'once' : 'held';
       if (!lives.some((l) => l === null || l === want)) out.push({ n: p.n, kind: 'life', note: `${p.life} vs ${[...new Set(hit.map((r) => r.life || r.kind))].join('/')}` });
       else if (typeof p.life === 'number') {
