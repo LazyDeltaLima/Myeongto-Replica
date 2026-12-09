@@ -81,7 +81,8 @@ export function attackPath(abilities) {
  * @param {KeyRecord} op its record in .cache/anim-keys.json (`ops[charId]`)
  * @param {Record<string, number>} durations the skeleton's clips
  * @returns {{ idle: string|null, deploy: string|null, die: string|null, attack: KeyRole | null, skills: Record<string, KeyRole>,
- *   why: Record<string, string> }} `why`: per skill index, where its clip came from
+ *   why: Record<string, string>, clipSpeed?: Record<string, number> }} `why`: per skill index, where its clip came from;
+ *   `clipSpeed`: the key-table speed of each clip a row that is not 1 plays
  */
 export function keyRoles(op, durations) {
   const has = (n) => typeof n === 'string' && Object.hasOwn(durations || {}, n);
@@ -100,7 +101,20 @@ export function keyRoles(op, durations) {
     return e ? e[2] : null;
   };
   const idle = J('Idle') ?? (has('Idle') ? 'Idle' : null);
-  const out = { idle, deploy: J('Born'), die: J('Die'), attack: null, skills: {}, why: {} };
+  // the key table's playback speeds by the clip each row plays (`skin.speed`: key → its row's `speed`, the rows that are not
+  // 1): the client's SpineAnimator.PlayAnimation plays a key's clip at the speed asked × that speed (docs/rules/render.md
+  // 「적 키 표의 재생 배율」 오퍼레이터). Two rows that play one clip at different speeds, or a row whose clip another key of the
+  // table plays at 1, stop the build: a role names clips, not keys
+  /** @type {Record<string, number>} */
+  const clipSpeed = {};
+  for (const [k, v] of Object.entries(op?.skin?.speed || {})) {
+    const name = skin[k] ?? k;
+    if (!has(name) || !(v > 0) || v === 1) continue;
+    const other = Object.entries(skin).find(([k2, n]) => n === name && k2 !== k && (op?.skin?.speed?.[k2] ?? 1) !== v);
+    if ((clipSpeed[name] != null && clipSpeed[name] !== v) || other) throw new Error(`anim-keys: clip ${name} is played by keys of different key-table speeds (${k} ×${v}${other ? `, ${other[0]}` : ''}); the roles name clips (docs/rules/render.md 「적 키 표의 재생 배율」)`);
+    clipSpeed[name] = v;
+  }
+  const out = { idle, deploy: J('Born'), die: J('Die'), attack: null, skills: {}, why: {}, ...(Object.keys(clipSpeed).length ? { clipSpeed } : null) };
   const abClip = (ab, m) => {
     if (!ab) return null;
     // a ThreePart attack without an `_endAnim` closes on its ability's `_endAnimKey` as the attacks stop (Idle = none)
@@ -467,6 +481,21 @@ function keyTables(op, out, meta, { J, pairs, abClip }) {
 }
 
 /**
+ * The key-table speeds (keyRoles `clipSpeed`) of the clips skill role `c` opens and closes with — its begin, its end (one
+ * clip or a row) and their facing-down forms — as { clip: speed }, or null when none has one.
+ * @param {Record<string, unknown>} c @param {Record<string, number> | undefined} clipSpeed
+ */
+export function skillClipSpeeds(c, clipSpeed) {
+  if (!clipSpeed) return null;
+  const dm = /** @type {Record<string, unknown> | undefined} */ (c.downMode);
+  const names = [c.begin, c.end, c.beginDown, c.endDown, dm?.begin, dm?.end].flat();
+  /** @type {Record<string, number>} */
+  const out = {};
+  for (const n of names) if (typeof n === 'string' && clipSpeed[n] > 0) out[n] = clipSpeed[n];
+  return Object.keys(out).length ? out : null;
+}
+
+/**
  * Skills whose clips the keys do not settle yet: the guess by name and the hand tables (anim-overrides.mjs) stay. charId →
  * 0-based skill indices.
  */
@@ -526,6 +555,11 @@ export function overlayKeyRoles(anims, kr, charId = '') {
     }
     // facing down: the skill prefab's begin, the mode its buff switches to (keyRoles)
     for (const f of ['beginDown', 'endDown', 'downMode']) if (k[f]) c[f] = k[f];
+    // the key-table speeds of the clips the skill opens and closes with (render/spine.js setSkill / _skillEnd play them at
+    // it: 崖心 S1 / S2's channel Skill_Start / Skill_End, 安哲拉 S2's Skill2_Begin); an attack clip's is the sim's swing
+    // (render/spine.js swing fits its OnAttack frame to the sim's strike)
+    const sp = skillClipSpeeds(c, kr.clipSpeed);
+    if (sp) c.speeds = sp;
     anims.skills[i] = c;
     if (anims.skill && anims.skill.index === Number(i)) anims.skill = c;
   }

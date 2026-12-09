@@ -131,7 +131,7 @@ export function sideFields(key, s, side, files, { animKeys, timing, charModes, c
   if (!sk.animations.length) throw new Error(`${key} ${side}: the skeleton has no animations`);
   if (sk.missingRegions?.length) problems.push(`${key} ${side}: ${sk.missingRegions.length} attachment(s) not in its atlas (e.g. ${sk.missingRegions[0]})`);
   const anims = modelAnims(op ? `op:${s.owner}:${side}` : `token:${s.owner}`, sk, {
-    skillIndices: op ? skillIndicesOf(base) : [0], animKeys, timing, charModes, skin: { keys: skin.keys || {}, mix: skin.mix || [] }, problems,
+    skillIndices: op ? skillIndicesOf(base) : [0], animKeys, timing, charModes, skin: { keys: skin.keys || {}, mix: skin.mix || [], ...(skin.speed ? { speed: skin.speed } : null) }, problems,
   });
   return { pma: kinds[0], anims, animations: sk.durations, events: sk.events, hits: sk.hits, bounds: sk.bounds };
 }

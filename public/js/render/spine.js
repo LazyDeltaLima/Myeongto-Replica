@@ -66,7 +66,7 @@
  *   attackBegin?: string | null, attackEnd?: string | null, variants?: Record<string, SpineRole>,
  *   downMode?: SpineRole & { by?: string }, beginDown?: string | null, endDown?: string | null, endProj?: number, endAt?: number,
  *   stun?: string | null, die?: string | null, deploy?: string | null, deploys?: Record<string, string>, speed?: number,
- *   [key: string]: unknown }} SpineRole
+ *   speeds?: Record<string, number>, [key: string]: unknown }} SpineRole
  * @typedef {{ idle?: string | readonly string[] | null, deploy?: string | null, die?: string | null, attack?: SpineRole | null,
  *   skill?: SpineRole | null, move?: SpineRole | null, stun?: SpineRole | null, run?: SpineRole | null,
  *   skills?: Record<string, SpineRole>, equip?: Record<string, SpineRoles>, [key: string]: unknown }} SpineRoles
@@ -1210,10 +1210,11 @@ export class SpineActor {
         // that attack plays it (windUp / attack), nothing at the cast
         if (this.mode === 'base') this._play(this._baseName(), true);
       } else if (this.has(this._skillBegin(sk))) {
-        const begin = this._skillBegin(sk);
+        const begin = /** @type {string} */ (this._skillBegin(sk));   // (the clip checked above)
+        const v = this._keySpeed(sk, begin);
         this.mode = 'skillBegin';
-        this._play(begin, false, { mix: 0.08 });
-        this.skillBeginUntil = this.clock + this.dur(/** @type {string} */ (begin));   // (the clip checked above)
+        this._play(begin, false, { mix: 0.08, timeScale: v });
+        this.skillBeginUntil = this.clock + this.dur(begin) / v;
         // then the skill's own idle until an attack plays its loop (community report #23); without one, the loop
         const next = this._afterBegin(sk);
         if (next) this._queue(next, true);
@@ -1234,8 +1235,11 @@ export class SpineActor {
       // local patch: a strike clip plays out — the 'skill' off comes in the same batch as its attack
       if (sk.strike && this.mode === 'attack') return;
       // an instant skill switches off while its own one-shot clip runs: let the clip finish — the state machine plays
-      // its End clip (or the base) when the window ends — instead of cutting it with End / base right now
-      if (this.skillClipOnce && this.clock < /** @type {number} */ (this.skillBeginUntil)) {
+      // its End clip (or the base) when the window ends — instead of cutting it with End / base right now. So does its
+      // begin clip: an instant cast's off comes at its strike (sim skills.js _instantStrike), the begin clip's OnAttack
+      // frame, and the client's channel plays its begin out before the end (ThreePartChannelingAnimation.DoPlayAnimation:
+      // 崖心 S1 / S2's Skill_Start, then Skill_End)
+      if ((this.skillClipOnce || this.mode === 'skillBegin') && this.clock < /** @type {number} */ (this.skillBeginUntil)) {
         this.skillEndPending = true;
         return;
       }
@@ -1248,6 +1252,18 @@ export class SpineActor {
         this._play(this._baseName(), true);
       }
     }
+  }
+
+  /**
+   * The key-table speed of clip `name` as skill role `sk` opens or closes with it (anims skill `speeds`, tools/assets/anim-keys.mjs
+   * skillClipSpeeds — the client's `SpineAnimator.PlayAnimation` plays a key's clip at the speed asked × its `_animations`
+   * row's `speed`; docs/rules/render.md 「적 키 표의 재생 배율」 오퍼레이터): 崖心 S1 / S2's Skill_Start / Skill_End, 安哲拉 S2's
+   * Skill2_Begin at 2. 1 for any other clip.
+   * @param {SpineRole | null | undefined} sk @param {string} name
+   */
+  _keySpeed(sk, name) {
+    const v = sk?.speeds?.[name];
+    return typeof v === 'number' && v > 0 ? v : 1;
   }
 
   /**
@@ -1289,33 +1305,35 @@ export class SpineActor {
    * the end clip at the sim's later scale when the unit's attack time changed meanwhile (setEndScale). Any other end clip
    * plays at 1/`endScale` too (a closing ability with `_timeMode` 0: 乌尔比安 / 贝洛内 S3's RespawnEnd). An end clip its
    * ability emits on its spell (anims skill `endAt`: Mon3tr S3's RespawnEnd, 0.05 s after the skill's off) starts that late —
-   * the clip on the track plays on till then.
+   * the clip on the track plays on till then. Every clip also plays at its key-table speed (_keySpeed: 崖心's Skill_End at 2).
    * @param {SpineRole} sk
    */
   _skillEnd(sk) {
     const down = sk.endDown && this.has(sk.endDown) && this._facesDown(sk.down?.by) ? sk.endDown : null;   // (a mix table row: anim-keys.mjs)
     const clips = this._changeClips((down ? [down] : [this._castOf(sk, 'end')].flat().map((n) => this._dn(sk, n))));
     if (!clips.length) return false;
-    const durs = clips.map((n) => this.dur(n));
+    // (each clip at its key-table speed v: over its length ÷ v — _keySpeed)
+    const vs = clips.map((n) => this._keySpeed(sk, n));
+    const durs = clips.map((n, i) => this.dur(n) / vs[i]);
     const loops = clips.map(() => false);
-    const ts = clips.map(() => 1);
+    const ts = vs.slice();
     const k = /** @type {number} */ (this.endScale) > 0 && /** @type {number} */ (this.endScale) < 1 ? /** @type {number} */ (this.endScale) : 1;
     if (!down && /** @type {number} */ (sk.endProj) > 0 && clips.length === 3) {
-      const hit = this._hitTime(clips[0], durs[0]) * k;
+      const hit = this._hitTime(clips[0], this.dur(clips[0])) / vs[0] * k;
       const k2 = /** @type {number} */ (this.endTailScale) > 0 ? /** @type {number} */ (this.endTailScale) : k;
       durs[0] *= k;
       durs[2] *= k2;
-      ts[0] = 1 / k;
-      ts[2] = 1 / k2;
+      ts[0] = vs[0] / k;
+      ts[2] = vs[2] / k2;
       durs[1] = Math.max(0, hit + /** @type {number} */ (sk.endProj) - durs[0]);
       loops[1] = true;
     } else if (k < 1) {
       // an end clip its closing ability fits into the unit's attack time (`_timeMode` 0: 乌尔比安 / 贝洛内 S3's RespawnEnd —
-      // the sim's skill.endClipScale): at 1/k, over k × its length
-      for (let i = 0; i < clips.length; i++) { durs[i] *= k; ts[i] = 1 / k; }
+      // the sim's skill.endClipScale): at v/k, over k × its length ÷ v
+      for (let i = 0; i < clips.length; i++) { durs[i] *= k; ts[i] = vs[i] / k; }
     }
     this.mode = 'skillEnd';
-    const recs = clips.map((n, i) => ({ n, d: durs[i], loop: loops[i], ts: ts[i] }));
+    const recs = clips.map((n, i) => ({ n, d: durs[i], loop: loops[i], ts: ts[i], v: vs[i] }));
     const wait = !down && /** @type {number} */ (sk.endAt) > 0 ? /** @type {number} */ (sk.endAt) : 0;
     const rest = wait ? recs.filter((c, i) => i === 0 || c.d > 0) : recs.slice(1).filter((c) => c.d > 0);
     if (!wait) this._play(clips[0], false, { mix: 0.08, timeScale: ts[0] });
@@ -1336,17 +1354,17 @@ export class SpineActor {
   setEndScale(k) {
     if (!(k > 0 && k <= 1) || this.dead) return;
     this.endTailScale = k;
-    const tail = /** @type {{ n: string, d: number, loop: boolean, ts: number } | null | undefined} */ (this.endTail);
+    const tail = /** @type {{ n: string, d: number, loop: boolean, ts: number, v: number } | null | undefined} */ (this.endTail);
     if (this.mode !== 'skillEnd' || !tail || this.clock >= /** @type {number} */ (this.skillEndUntil)) return;
     if (this.endNext?.includes(tail)) {
-      const d = this.dur(tail.n) * k;
+      const d = this.dur(tail.n) / tail.v * k;
       /** @type {number} */ (this.skillEndUntil) += d - tail.d;
       tail.d = d;
-      tail.ts = 1 / k;
+      tail.ts = tail.v / k;
     } else if (this.current === tail.n) {
       // (the time left in clip seconds is (until − clock) × the old speed)
-      this.skillEndUntil = this.clock + (/** @type {number} */ (this.skillEndUntil) - this.clock) * tail.ts * k;
-      tail.ts = 1 / k;
+      this.skillEndUntil = this.clock + (/** @type {number} */ (this.skillEndUntil) - this.clock) * tail.ts * k / tail.v;
+      tail.ts = tail.v / k;
       const e = this.spine.state.tracks[0];
       if (e) e.timeScale = tail.ts;
     }

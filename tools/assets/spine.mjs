@@ -361,7 +361,7 @@ export function namesAll(o, out = []) {
  * @param {string} key the model key: `op:<charId>:front|back`, `token:<id>`, `enemy:<id>` (a skin: its owner's)
  * @param {{ animations: string[], durations: Record<string, number> }} sk parseSkel output
  * @param {{ skillIndices?: number[], animKeys: ReturnType<typeof loadAnimKeys>, timing: any, charModes: any,
- *   skin?: { keys?: Record<string, string>, mix?: any[] } | null, problems?: string[] }} o
+ *   skin?: { keys?: Record<string, string>, mix?: any[], speed?: Record<string, number> } | null, problems?: string[] }} o
  */
 export function modelAnims(key, sk, { skillIndices, animKeys, timing, charModes, skin = null, problems = [] }) {
   key = String(key);
