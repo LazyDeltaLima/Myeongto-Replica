@@ -30,7 +30,8 @@ import { fileURLToPath } from 'node:url';
 import { buildPlan, ENEMY_SPINE_ALIAS } from '../tools/assets/plan.mjs';
 import { RAW } from '../tools/assets/sources.mjs';
 import { resolveTemplate, collectLeaves } from '../tools/assets/manifest.mjs';
-import { findLocalEnemyModels, localEnemySpineMeta, loadLocalEnemySpines, LOCAL_ENEMY_SPINES_FILE, localEnemySpineGroup } from '../tools/assets/spine.mjs';
+import { findLocalEnemyModels, localEnemySpineMeta, loadLocalEnemySpines, LOCAL_ENEMY_SPINES_FILE, localEnemySpineGroup, loadEnemyAttackClips } from '../tools/assets/spine.mjs';
+import { putEnemyAttackKeys } from '../tools/assets/anim-overrides.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 import { createAssets, spineEntry, validSpine } from '../public/js/assets.js';
 import { installFakePixi, fakeViewCtx } from './render/fakepixi.js';
@@ -48,6 +49,17 @@ const AC_OWN = ['enemy_9024_acsgnt', 'enemy_9025_aclts', 'enemy_9026_acltm', 'en
 const AC_BASE = { enemy_9029_acfnc_2: 'enemy_9029_acfnc', enemy_9037_aceel_2: 'enemy_9037_aceel' };
 const COMMITTED = readJson(LOCAL_ENEMY_SPINES_FILE).models;
 const MANIFEST = readJson('data/assets.json');
+/**
+ * Enemy `id`'s overlay as the manifest carries it: the committed metadata of model `own` with the enemy's key-table roles put
+ * on (tools/assets/spine.mjs overlayEnemyAttackKeys also keys the local models — “模拟宝藏” walks on Idle, its first mode's
+ * Move; docs/rules/render.md 「적 공격 클립은 키 표로」).
+ */
+const KEYED = loadEnemyAttackClips(ROOT);
+const overlayOf = (id, own = id) => {
+  const m = { group: `spine/enemy/${own}`, ...structuredClone(COMMITTED[own]) };
+  putEnemyAttackKeys(m, KEYED[id]);
+  return m;
+};
 /**
  * The plain 源石虫's web entry as the model pipeline makes it: without the walk speed its own key table puts on its move role
  * (`Move` 1.2, tools/assets/anim-overrides.mjs putEnemyAttackKeys — a stand-in for another enemy draws the model with that
@@ -134,12 +146,12 @@ describe('D3: the official slug models are an optional overlay of the web alias'
       if (!e.spineLocal) continue;
       if (AC_OWN.includes(id) || AC_BASE[id]) {   // 规程: no web model (the icon without the local client)
         const own = AC_BASE[id] || id;
-        assert.deepEqual(e.spineLocal, { group: `spine/enemy/${own}`, ...COMMITTED[own] }, `${id}: the committed metadata of ${own}`);
+        assert.deepEqual(e.spineLocal, overlayOf(id, own), `${id}: the committed metadata of ${own}`);
         assert.equal(spineEntry(MANIFEST, id), null, `${id}: no web dump carries it`);
         continue;
       }
       assert.ok(SLUGS.includes(id), id);
-      assert.deepEqual(e.spineLocal, { group: `spine/enemy/${id}`, ...COMMITTED[id] }, `${id}: the committed metadata`);
+      assert.deepEqual(e.spineLocal, overlayOf(id), `${id}: the committed metadata`);
       assert.ok(validSpine(spineEntry(MANIFEST, id)), `${id}: a web model without the local client`);
       assert.equal(MANIFEST.enemies[id].spineAliasOf, 'enemy_1007_slime');
       assert.deepEqual(spineEntry(MANIFEST, id), SLIME_WEB, `${id}: the plain 源石虫 on the web`);

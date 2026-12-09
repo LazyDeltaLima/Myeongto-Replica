@@ -112,13 +112,16 @@ test('every enemy model idles, walks and dies on the clips its first mode\'s Idl
   // (until 2026-12-07 these roles were names guessed by tools/assets/anim-roles.mjs: 碎骨 walked the Ignite mode's Move_01 in
   // both modes, 斩胄之剑 / 破胄之锤 a Move its first mode hooks onto Idle_B, 杰斯顿·威廉姆斯 died on C1_Die — the clip of its Reborn key)
   const TIMING = read('tools/assets/local-attack-timing.json').enemies;
-  const bad = [], seen = new Map(), done = new Set();
+  const bad = [], seen = new Map(), done = new Set(), rowless = [];
   for (const [season, j] of DATA) {
     for (const [id, e] of Object.entries(j.enemies ?? j)) {
       if (done.has(id)) continue;
       done.add(id);
       const roles = (TIMING[e?.spine] ?? TIMING[id])?.roles;
       const a = ASSETS[id];
+      // (an enemy with a model but no row kept the guessed roles: until 2026-12-10 the 21 enemies with no attack ability —
+      // 木制镇纸 and the rest — had none, because a full attack_timing.py run had been carried over only in part)
+      if (!roles && a && (a.spine?.anims || a.spineLocal?.anims)) rowless.push(`${id} (${season})`);
       if (!roles || !a) continue;
       for (const which of ['spine', 'spineLocal']) {
         const m = a[which];
@@ -134,7 +137,12 @@ test('every enemy model idles, walks and dies on the clips its first mode\'s Idl
     }
   }
   assert.deepEqual(bad, [], `${WHY}\n${bad.join('\n')}`);
+  assert.deepEqual(rowless, [], 'enemies with a model and no row of tools/assets/local-attack-timing.json (their roles are '
+    + 'name guesses): run `.venv-extract/bin/python tools/local-extract/attack_timing.py` whole and commit its output as it '
+    + 'is, then `node tools/fetch-assets.mjs --offline` — docs/rules/render.md 「적 공격 클립은 키 표로」 대기·걷기·쓰러짐\n'
+    + rowless.join('\n'));
   assert.ok(seen.size > 700, `${seen.size} roles checked`);
+  assert.equal(seen.get('enemy_10028_vtswd die'), 'Idle', '未装配刀片: its key table plays Idle for Die');
   assert.equal(seen.get('enemy_1500_skulsr move'), 'Move_02', '碎骨: its first mode walks Move_02 (Move_01 is the Ignite mode\'s Move_Ignite)');
   assert.equal(seen.get('enemy_9014_acstma move'), 'Idle_B', '斩胄之剑: the first mode hooks Move onto Idle_B');
   assert.equal(seen.get('enemy_1516_jakill die'), 'C2_Die', '杰斯顿·威廉姆斯: Die is C2_Die (C1_Die is its Reborn key)');
