@@ -156,3 +156,21 @@ test('圣约送葬人: his talent\'s own shot (\'T.1\') hits beside the attack i
   layer.onEvent(['dmg', 9, 3, 'phys', 0, 1, 0, 0], views);
   assert.ok(has(take(), 'excu2_beidong_hit'), 'the T.1 shot\'s own hit, not thinned by the dodged attack\'s');
 }));
+
+// 2026-12-09 (docs/rules/fx.md 「선발 나란투야의 재능·S3 회수 폭발 이펙트」): S1 旋刃's bounce hits with her S1 mode's hit (also with no
+// trail drawn — a dry layer loads none, so the bounce keeps its stand-in here); S2 恶魇's way back plays projectile_chr_narant_s2's hit
+test('娜仁图亚 S1 / S2: the bounce hit is her S1 mode\'s, S2\'s way back plays the projectile\'s hit on each enemy it passes', { skip: NO_DATA }, () => withLayer(async ({ layer, take }) => {
+  const views = new Map([on(1, 'ally', 'char_4138_narant'), on(5, 'enemy', 'enemy_x', 2), on(6, 'enemy', 'enemy_x', 3)]);
+  /** @type {any} */ (views.get(1)).info.skillIndex = 0;
+  layer.onEvent(['skill', 1, 30], views);
+  take();
+  layer.onEvent(['dmg', 6, 100, 'phys', 0, 1, 0, null], views);
+  assert.ok(!take().includes('narant_skill_01_hit_01@6'), 'no bounce: no hit of hers');
+  const bounce = fxEvent('bounce', { x: 2, y: 0, id: 1, target: 6, speed: 6 });
+  layer.onEvent(bounce, views);
+  assert.ok(!layer.ownsFx(bounce), 'no trail of hers out (dry): the stand-in');
+  layer.onEvent(['dmg', 6, 100, 'phys', 0, 1, 0, null], views);
+  assert.ok(take().includes('narant_skill_01_hit_01@6'), 'the bounce hit is her S1 mode\'s');
+  layer.onEvent(['dmg', 6, 100, 'phys', 0, 1, 0, null, [['projectile_chr_narant_s2', 1]]], views);
+  assert.ok(has(take(), 'narant_skill_02_hit_01'), 'S2\'s way back: the projectile\'s hit');
+}));

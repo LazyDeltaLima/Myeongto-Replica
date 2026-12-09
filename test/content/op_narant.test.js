@@ -178,6 +178,12 @@ test('S2 恶魇 (30 s, attack SP 18 from 5 / 8): 210 % / 225 % ATK + 停顿 1 s;
     assert.ok(back.every((c) => c.t - main.t >= 0.5), `T${tier}: after the 0.5 s dash`);
     assert.ok(!sk2.some((c) => c.target === off), `T${tier}: 2 tiles off the line`);
     assert.ok(back.every((c) => c.dmg.isAttack && c.type === 'phys'), `T${tier}: hits of the attack`);
+    // the way back's hits are projectile_chr_narant_s2's: its `_effectsWhenHit` (render/fx/kitofficial.js 'hit'; docs/rules/fx.md
+    // 「선발 나란투야의 재능·S3 회수 폭발 이펙트」)
+    assert.ok(back.every((c) => c.dmg.moment === 'projectile_chr_narant_s2') && main.dmg.moment == null, `T${tier}: the way back's hit moment`);
+    // the run ahead tells the render where the boomerang goes (fxgame.js boomerangOn: her trail follows it)
+    const ahead = h.events.filter((e) => e[0] === 'fx' && e[1] === 'boomerangAhead' && e[4]?.id === u.id).map((e) => ({ ...e[4], x: e[2], y: e[3] }));
+    assert.ok(ahead.length && ahead.every((o) => o.speed === 1 && Math.abs(Math.hypot(o.tx - o.x, o.ty - o.y) - sk.bb['attack@move_ahead_time']) < 1e-6), `T${tier}: boomerangAhead ${JSON.stringify(ahead[0])}`);
     const slows = h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'sluggish');
     assert.ok(slows.length && slows.every((c) => c.target === target && Math.abs(c.duration - 1) < 1e-9), `T${tier}: 停顿 1 s on the hit target only`);
     // the hit's ATK scale: her ATK at that hit (base + the steals before it) × 225 %

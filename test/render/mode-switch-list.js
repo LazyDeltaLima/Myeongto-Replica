@@ -88,7 +88,7 @@ export const MODE_SWITCH_STATUS = Object.freeze({
   },
   char_4047_pianst: { 'S2 Empty': 'ok: NeverTrigger, no attack in it (the kit holds her attacks); FinalAttack\'s cast effects come from the kit at this switch (kitofficial.js kitHit pianst:final, fxgame.js KIT_OWNED)' },
   char_4138_narant: {
-    'S2 S2[Down]': 'todo: her S2 mode deployed facing down (narant_s_2 switches by her direction) — its effects not followed yet (bundle fx-V)',
-    'S3 S3[Down]': 'todo: as S2 S2[Down], for S3',
+    'S2 S2[Down]': 'ok: modes.json downMode (narant_s_2 switches by her direction): deployed facing down her S2 attacks are drawn in it — the same projectile, cast, hit and trail lists',
+    'S3 S3[Down]': 'ok: modes.json downMode: deployed facing down her S3 attacks are drawn in it — the same projectile, cast, hit, trail and hitGroups lists',
   },
 });

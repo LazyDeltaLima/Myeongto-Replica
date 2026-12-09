@@ -66,6 +66,9 @@ const BOUNCE_RADIUS = 1.7;
 const BOUNCE_SPEED = 6;
 /** PRTS 恶魇 备注: "以1.0的速度再向前运动0.5s" (the time is the blackboard's move_ahead_time). */
 const DASH_SPEED = 1;
+/** S2's projectile: its EffectBehaviour `_effectsWhenHit` plays on each enemy its way back hits too (NarantS2HitBehaviour.DealHitTarget
+ * → the projectile's hit) — the 'dmg' moment (render/fx/kitofficial.js 'hit'). */
+const S2_PROJECTILE = 'projectile_chr_narant_s2';
 /** "周围8格": her tile and the eight around it. */
 const AROUND = Object.freeze([[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 0], [0, 1], [1, -1], [1, 0], [1, 1]]);
 /** 婀娜虚影's battle-wide `hit` handler runs before the enemy content's own riders (200), as Raidian's 诱引. */
@@ -176,7 +179,8 @@ export default {
             if (c.target) { hit.add(c.target); ctx.hit(c.target, c.x, c.y); }
             next();
           } });
-        battle.fx('bounce', { x, y, id: unit.id, target: tgt.id });
+        // (render/fxgame.js boomerangOn: her trail flies on to `target` at `speed`)
+        battle.fx('bounce', { x, y, id: unit.id, target: tgt.id, speed: BOUNCE_SPEED });
       };
       next();
     };
@@ -189,6 +193,8 @@ export default {
       const len = hypot(dx, dy);
       if (len > 1e-9) { dx /= len; dy /= len; } else { const [fr, fc] = unit.fwd; dx = fc; dy = fr; }
       const ahead = DASH_SPEED * Math.max(0, num(b2['attack@move_ahead_time'], 0.5));
+      // (render/fxgame.js boomerangOn: her trail runs on to (tx, ty) at `speed`, then comes back)
+      battle.fx('boomerangAhead', { x: ctx.x, y: ctx.y, id: unit.id, tx: ctx.x + dx * ahead, ty: ctx.y + dy * ahead, speed: DASH_SPEED });
       battle.addProjectile({ from: { x: ctx.x, y: ctx.y }, to: { x: ctx.x + dx * ahead, y: ctx.y + dy * ahead }, speed: DASH_SPEED, visual: 'boomerang', source: unit, hitDead: true,
         onHit: (/** @type {{ x: number, y: number }} */ c) => {
           const back = /** @type {{ x: number, y: number, tx: number, ty: number } | null} */ (ctx.comeBack(c.x, c.y));
@@ -199,7 +205,7 @@ export default {
             for (const e of battle.foesInRadius(back.x, back.y, r)) {
               if (passed.has(e) || !canTargetEnemy(unit, e, ctx.profile)) continue;
               passed.add(e);
-              battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, attackId: ctx.attackId, tags: ['skill', 'narant:comeback'] });
+              battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, attackId: ctx.attackId, tags: ['skill', 'narant:comeback'], moment: S2_PROJECTILE });
             }
             if (h && ((back.x === back.tx && back.y === back.ty) || !ctx.home())) battle.off(h);
           }, { owner: unit });

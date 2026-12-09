@@ -38,6 +38,7 @@ export const HIT_KEYS = Object.freeze(['bubble_t_1[atk_down]', 'etlchi_s_2[aoe]'
   'wang_stone3_t[damage]',   // (2026-11-15) 望 S3's 跟子 burst
   'reed2_t_2', 'branch_t_1', 'excu2_s_3[mark]', 'projectile_weedy_s3',
   'projectile_chr_bdhkgt_s2',   // (2026-12-02) 지에윈 S2's disc hits (op-bdhkgt.js)
+  'projectile_chr_narant_s2',   // (2026-12-09) 娜仁图亚 S2's way back (op-narant.js)
   'skchr_morphs_1',   // (2026-12-03) 莫菲丝 S1's strike (op-morphs.js)
   // 묶음 S6 (2026-10-24)
   'clemnt_t1[dice_damage]', 'ghost2_s_3[attack]', 'blkkgt_s_2[blocked]', 'blkkgt_s_2[not_blocked]', 'sbell2_t1[enemy_enter]',

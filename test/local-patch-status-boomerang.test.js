@@ -161,7 +161,9 @@ describe('回环射手: the wheel in her hand while no boomerang of hers flies',
     const shot = s.slice(s.indexOf('function trailShot('), s.indexOf('function shotFrom('));
     assert.match(shot, /if \(e\[3\] === 'boomerang'\) \{\n\s+rec\.src = src; rec\.back = Math\.max\(0\.04, dist \/ projSpeed\('boomerangReturn'\)\); boomerangThrown\(src\);/);
     const step = s.slice(s.indexOf('function stepTrails('), s.indexOf("// ---- 荒芜拉普兰德 S3's wolves"));
-    assert.match(step, /if \(rec\.k >= 1 && rec\.back\) \{ rec\.phase = 1; rec\.k = 1; rec\.tgt = null; continue; \}/, 'turns back at the hit point');
+    assert.match(step, /if \(rec\.k >= 1 && rec\.back\) \{[^\n]*\n(?:[^\n]*\n){0,3}\s+rec\.phase = 1; rec\.k = 1; rec\.tgt = null; continue;\n\s+\}/, 'turns back at the hit point');
+    // (2026-12-09) one that flew on (娜仁图亚's bounce / run ahead: boomerangOn) comes back from there to where it left her
+    assert.match(step, /const h = rec\.home;\n\s+if \(h\) \{ rec\.x0 = h\.x; rec\.y0 = h\.y; rec\.z0 = h\.z;/, 'comes back to where it left her');
     assert.match(step, /rec\.inst\?\.stop\(true\); trails\.splice\(i, 1\); boomerangCaught\(rec\.src\);/, 'caught: the wheel (a 5 s particle) goes at once');
     assert.match(s, /for \(const r of trails\) if \(r\.back\) boomerangCaught\(r\.src\);/, 'clear() hands the boomerangs back');
   });

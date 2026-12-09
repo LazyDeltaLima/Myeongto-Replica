@@ -218,7 +218,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ inst: FxInstance | null, tgt: View | null | undefined, x0: number, y0: number, z0?: number, tx: number, ty: number,
  *   tz?: number, k: number, dur: number, arc?: number, key?: string | null, src?: View, back?: number, rate?: number,
  *   phase?: number, ride?: View, d0?: number, gx?: number, gy?: number, still?: boolean, sink?: number,
- *   [key: string]: unknown }} ShotRec a flying trail (`trails`: trailShot, launchTrail, stepTrails)
+ *   home?: { x: number, y: number, z: number }, [key: string]: unknown }} ShotRec a flying trail (`trails`: trailShot, launchTrail, stepTrails)
  * @typedef {{ t: number, run: () => void, esrc?: unknown, etgt?: unknown, rate?: number }} Delayed a delayed run on the
  *   battle clock (`castsDelayed`)
  * @typedef {{ src: View, names: string[], buff: boolean, t: number, done?: Set<unknown> }} Pend a hit waiting for its
@@ -2969,8 +2969,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (e[3] === 'boomerang') {
       rec.src = src; rec.back = Math.max(0.04, dist / projSpeed('boomerangReturn')); boomerangThrown(src);
       // 2026-10-10: 跃跃 S2's boomerangs (projectile_chr_caper_s2 / _s2_1, ParacurveMovement `_raiseHeight` 0.3,
-      // none under `_noRaiseHeightThreshold` 1.3 tiles) arc; the second one (caperBoomerang2) the other way (`_inverseParacurve`)
-      if (/_skill_02_/.test(name)) rec.arc = caperArc(dist, false);
+      // none under `_noRaiseHeightThreshold` 1.3 tiles) arc; the second one (caperBoomerang2) the other way (`_inverseParacurve`).
+      // Hers only (2026-12-09): 娜仁图亚 S2's projectile_chr_narant_s2 moves by NarantS2Movement, an AdvancedMovement — straight
+      if (/^caper_skill_02_/.test(name)) rec.arc = caperArc(dist, false);
     }
     launchTrail(rec, b.bundle, drawn);
     // 2026-10-21: a skill shot's rope (its list's `_line`: 歌蕾蒂娅 S1, 崖心 S1, 溯光星源 S2) from her to the flying head
@@ -3209,6 +3210,41 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     ownFx.add(e);
     return true;
   }
+  /**
+   * 2026-12-09 (bundle fx-V): a boomerang that flies on after its first hit, the same `_mainEffect` all the way — 娜仁图亚's
+   * sim fx 'bounce' { id, target, x, y, speed } (S1 旋刃: projectile_chr_narant_s1, a BounceProjectile whose
+   * BouncedWithParacurveMovement goes on to the next enemy at `_speedAfterFirstReach` 6, `_raiseHeight` 0 — straight; each
+   * bounce hit plays its EffectBehaviour `_effectsWhenHit`, her S1 mode's hit, through `lastAtk` as an attack's does — also
+   * with no trail drawn) and
+   * 'boomerangAhead' { id, x, y, tx, ty, speed } (S2 恶魇: NarantS2Movement's AHEAD state runs on along its flight for the
+   * blackboard's move_ahead_time at `_moveAheadSpeed` 1, then comes back). Her newest trail out leaves where it is now for
+   * that enemy or point; at its end it comes back to where it left her (stepTrails, `home`). false: no trail of hers is out
+   * (the stand-in draws).
+   * @param {Ev} e
+   * @param {Views} views
+   */
+  function boomerangOn(e, views) {
+    const o = /** @type {FxRec} */ (e[4]);
+    const src = views.get(o.id);
+    const tgt = e[1] === 'bounce' ? views.get(o.target) : null;
+    // the bounce's hit is the attack's, its trail drawn or not
+    if (tgt && isOp(src)) lastAtk.set(o.target, { src: /** @type {View} */ (src), t: clockS, mode: modeNow(/** @type {View} */ (src)), kind: 'boomerang', shot: false });
+    let rec = null;
+    for (let i = trails.length - 1; i >= 0 && src; i--) if (trails[i].src === src && trails[i].back) { rec = trails[i]; break; }
+    const speed = Number(o.speed);
+    if (!rec || !(speed > 0)) return false;
+    const ex = Number(e[2]), ey = Number(e[3]);   // where it is in the sim (the event's x / y)
+    const dx = (tgt ? tgt.x : Number(o.tx)) - ex, dy = (tgt ? tgt.y : Number(o.ty)) - ey;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy) || (e[1] === 'bounce' && !tgt)) return false;
+    const k = Math.min(1, rec.k);
+    const x = rec.x0 + (rec.tx - rec.x0) * k, y = rec.y0 + (rec.ty - rec.y0) * k, z = lobZ(rec, k, LOB_NO_RAISE)[0];
+    rec.home ??= { x: rec.x0, y: rec.y0, z: rec.z0 ?? 0 };
+    Object.assign(rec, { x0: x, y0: y, z0: z, k: 0, phase: 0, arc: 0, tgt: tgt ?? null, dur: Math.max(0.04, Math.hypot(dx, dy) / speed) });
+    delete rec.flat;
+    if (tgt) Object.assign(rec, aimOf(tgt));
+    else Object.assign(rec, { tx: x + dx, ty: y + dy, tz: z });
+    return true;
+  }
   // local patch (was TRAIL_Z 0.35 tile at both ends — 空弦's arrows flew at her feet): a trail leaves
   // the shooter's point where it is at the shot and flies to the target's hit point. Client (official client 2026-10-10):
   // `RangedAttack._GetMountPoint` = the shooter's GetMountPoint(`_mountPointType`) — MUZZLE for 210 attacks,
@@ -3309,7 +3345,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (/** @type {number} */ (rec.rate) < 1 && rec.tgt && (rec.tgt.alive === false || rec.tgt.remove)) { finishShot(rec.inst); trails.splice(i, 1); continue; }
       rec.k += g * (rec.rate ?? 1) / rec.dur;
       placeTrail(rec);
-      if (rec.k >= 1 && rec.back) { rec.phase = 1; rec.k = 1; rec.tgt = null; continue; } // local patch: turns back at the hit point
+      if (rec.k >= 1 && rec.back) { // local patch: turns back at the hit point
+        // (2026-12-09) one that flew on (boomerangOn) comes back from where it is to where it left her
+        const h = rec.home;
+        if (h) { rec.x0 = h.x; rec.y0 = h.y; rec.z0 = h.z; delete rec.flat; rec.back = Math.max(0.04, Math.hypot(rec.tx - h.x, rec.ty - h.y) / projSpeed('boomerangReturn')); }
+        rec.phase = 1; rec.k = 1; rec.tgt = null; continue;
+      }
       if (rec.k >= 1) { finishShot(rec.inst); trails.splice(i, 1); }
     }
   }
@@ -9953,6 +9994,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (e[1] === 'manifoldUp' && e[4]?.id != null) manifoldStands(views.get(e[4].id), e[4], MANIFOLD_SWITCH, views);
           if (stoneFx(e, views)) return;
           if (e[1] === 'caperBoomerang2' && e[4]) { caperSecond(e, views); return; } // 2026-10-10: 跃跃 S2's second boomerang
+          if ((e[1] === 'bounce' || e[1] === 'boomerangAhead') && e[4]?.id != null && boomerangOn(e, views)) { ownFx.add(e); return; }   // 2026-12-09: 娜仁图亚 S1 / S2
           // 2026-10-10: an enemy content skill's official projectile (eshotFx), and no stand-in beam for a shot drawn so
           if (e[1] === 'enemyShot' && e[4]) { eshotFx(e[4], views); return; }
           if (e[1] === 'shotSlow' && e[4]) { shotSlowFx(e[4]); return; }

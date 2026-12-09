@@ -312,6 +312,9 @@ export const KIT_OFFICIAL = {
     // hits) on the target it traced: `_effectsWhenReached` weedy_skill_03_hit, `_effectsWhenHit` weedy_skill_01_hit
     // (`_onlyPlayHitEffectOnTraceTarget`)
     weedy: cite('projectile_weedy_s3', (o) => (o.k === 'projectile_weedy_s3' ? { play: [once('weedy_skill_03_hit', 'id'), once('weedy_skill_01_hit', 'id')] } : null)),
+    // (2026-12-09) 娜仁图亚 S2 恶魇: projectile_chr_narant_s2's EffectBehaviour `_effectsWhenHit` narant_skill_02_hit_01 on each
+    // enemy its way back hits (NarantS2HitBehaviour.DealHitTarget → the projectile's hit; op-narant.js S2_PROJECTILE)
+    narant: cite('projectile_chr_narant_s2', (o) => (o.k === 'projectile_chr_narant_s2' ? { play: [once('narant_skill_02_hit_01', 'id')] } : null)),
     // (2026-12-02) 지에윈 S2: the disc projectile_chr_bdhkgt_s2 (MultiHitBehaviour) — its `_effectsWhenHit` bdhkgt_skill_02_hit_01 on
     // each enemy it hits, every 1 s a while it stays (the kit's moment, ops/op-bdhkgt.js)
     bdhkgt: cite('projectile_chr_bdhkgt_s2', (o) => (o.k === 'projectile_chr_bdhkgt_s2' ? { play: [once('bdhkgt_skill_02_hit_01', 'id')] } : null)),
