@@ -103,7 +103,9 @@ test('fxgame: input effects on the main target, looping hits end with the cast, 
   assert.match(SRC, /play\(v, 'attackHit', 0, \{ at, names: \[n\], tag: loop \? 'castLoop' : 'cast', until: end, speed: c\.speed, cast: c \}\);/);
   // looping hits: tagged castLoop (endCast / stopOwned end them), until the cast's end
   assert.match(SRC, /play\(src, 'attackHit', 0, \{ at: tgt, names: \[n\], aim: src, tag: 'castLoop', until, cast: c \}\);/);
-  assert.match(SRC, /if \(l\.owner === ownerId && \(l\.buff \|\| l\.onCaster \|\| l\.tag === 'castLoop'\)\) l\.inst\.stop\(true\);/);
+  // stopOwned: its buffs, on-caster effects and looping hits stop at once — but a kit plan's `hold` (holdUntil) outlasts
+  // her as a timed zone effect (render/fx/kitofficial.js 'seaArea')
+  assert.match(SRC, /if \(l\.owner !== ownerId \|\| !\(l\.buff \|\| l\.onCaster \|\| l\.tag === 'castLoop'\)\) continue;\n(?:\s*\/\/[^\n]*\n)*\s*if \(Number\(l\.holdUntil\) > clockS\) \{[^\n]*zoneEnd\(l, [^\n]*continue; \}\n\s*l\.inst\.stop\(true\);/);
   // cast-target hits at the ability's speed
   assert.match(SRC, /names: quick, aim: src, speed: c\?\.speed \|\| 1/);
   // 麻痹: every effect of the cast, and what still loads

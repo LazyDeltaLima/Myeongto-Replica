@@ -838,6 +838,29 @@ test('凛御银灰 S2 auto-cast: rangeId box — an enemy inside the skill range
 });
 
 // ------------------------------------------------------------------------------------------------------------------
+// 2026-12-09 (official client: Thorn2CardTalent.Thorn2CardModifier.PreproccesssTileInfo) — docs/rules/sim.md 「引星棘刺 视界의 칸」
+test('引星棘刺 T2 视界: the tiles are every ≥ cnt straight walkable run of the whole stage map — a road leaving the field counts its tiles outside; row tiles then column tiles', () => {
+  const h = makeBattle({
+    stageId: 'act2autochess_m04', defs: { chess: { t_far: ally('t_far') } },
+    units: [{ chessId: 'chess_char_5_15_a', row: 12, col: 4 }, { chessId: 't_far', row: 9, col: 7 }],
+    autoFinish: false, timeLimit: 30,
+  });
+  const u = h.unit('chess_char_5_15_a');
+  h.run(0.5);
+  const t1 = tal(u, 1);
+  // row 9 of 战场 m04: road from col 6 to col 12 (7 tiles) — 5 of them in the field (cols ≤ 10), 2 beyond it
+  assert.equal(h.unit('t_far').s.aspd, 100 + t1.attack_speed_ally + t1.attack_speed_ally_extra,
+    'the ally on row 9 stands on a 7-tile road that leaves the field: doubled (docs/rules/sim.md 「引星棘刺 视界의 칸」)');
+  const roads = h.eventsOf('fx').filter((x) => x[1] === 'roadTiles');
+  assert.equal(roads.length, 1);
+  const cells = roads[0][4].cells;
+  const at = (c, r) => cells.findIndex(([x, y]) => x === c && y === r);
+  assert.ok(at(7, 9) >= 0 && at(12, 9) >= 0, 'the run\'s tiles outside the field too');
+  const firstUp = cells.findIndex((x) => x[2] === 1);
+  assert.ok(firstUp < 0 || cells.slice(firstUp).every((x) => x[2] === 1), 'the row tiles, then the column tiles (up 1)');
+  clean(h);
+});
+
 test('引星棘刺 S2: alchemy unit (+3 s with an op in range) — 120 % ATK arts/s, healing ×0.5 on ground enemies, allies recover (生命回复速度); T1 ATK +10 %; T2 ASPD ±10 on long roads', () => {
   const h = makeBattle({
     defs: { enemies: { enemy_dummy: dummy() }, chess: { t_near: ally('t_near') } },

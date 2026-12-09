@@ -4269,10 +4269,14 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           : p.life === 'deployed' ? { owner: opId, buff: false, onCaster: true, until: null, on, ...(p.tag ? { tag: p.tag } : {}) }
             : p.life === 'tag' ? { owner: opId, buff: false, onCaster: !!p.leave, until: null, tag: p.tag, on }
               : p.life === 'unit' ? { owner: null, buff: false, until: null, on }
+                // (2026-12-09) 'free': made only while she is on the field (`go` below), on its own once made
+                : p.life === 'free' ? { owner: null, buff: false, on }
                 : typeof p.life === 'number' ? { owner: null, buff: false, until: clockS + p.life, on }
                   : { owner: null, buff: false, on };
         // (2026-11-17) the plan's operator makes it, on whichever unit it sits: her skin's pairs (spawn `hook`)
-        const go = () => spawn(pb.bundle, name, at, entry, { over: p.on !== 'point', facing: v ? efacing(v) : 1, hook: op });
+        // (2026-12-09) `dir` [x, y]: a ground point's effect played with a direction of its own (引星棘刺 T2's tile effects)
+        const dir = !v && Array.isArray(p.dir) ? { x: Number(p.dir[0]) || 0, y: Number(p.dir[1]) || 0 } : null;
+        const go = () => (p.life === 'free' && gone.has(opId) ? null : spawn(pb.bundle, name, at, entry, { over: p.on !== 'point', facing: v ? efacing(v) : 1, hook: op, ...(dir ? { dir } : null) }));
         // (a number: that many battle seconds later, a token's `_preDelay` — 黑键's 闪回)
         if (p.after === 'fly' && flight > 0) castsDelayed.push({ t: clockS + flight, run: go });
         else if (typeof p.after === 'number' && p.after > 0) castsDelayed.push({ t: clockS + p.after, run: go });

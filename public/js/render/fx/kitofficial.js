@@ -32,6 +32,9 @@ import { whenPlays } from './conds.js';
  *   'deployed' until the operator leaves the field
  *   'unit'     until the `on` unit's 'die' — then `end` [prefab] plays where it stood (a buff template's ON_OWNER_FINISH)
  *   'tag'      until a later event's `stop` names `tag` (with `leave`: also when the operator leaves)
+ *   'free'     its own duration, made only while the operator is on the field (an `after` play waiting as she leaves is
+ *              not made) and not ended by her leaving (2026-12-09)
+ * A 'point' play may carry `dir: [x, y]`: the direction it is played with (its prefab's FaceTo).
  * A play whose `on` field holds a list plays on each of its units; `unit` names one unit by its id instead of `on`.
  * 2026-10-21: a `cast` play is the operator's own cast effect, played as its attacks' casts are (fxgame.js play: its
  * mode's `turn` — `_useFourDirectionalFace` — applies), for its prefab's duration.
@@ -74,6 +77,8 @@ const once = (n, on = 'op') => ({ n, on, life: 'once' });
 const CRAB_SPEED = 10;   // kits/ops/op-ironmn.js CRAB_SPEED: the sim's shot lands then
 /** 引星棘刺's special alchemy unit (projectile_chr_thorn2_e003_s*): AdvancedMovement `_speed` (tiles / s); its reach time comes with the event. */
 const THORN2_EXTRA_SPEED = 10;
+/** 引星棘刺 T2 视界's tile aura (Talent/2 tiles_ally CharacterSharedTileAuraAbility): `_effectInterval` (s) between its tile effects. */
+const THORN2_TILE_GAP = 0.06;
 /** @type {Readonly<Record<string, string>>} */
 const CRAB_START = Object.freeze({ UP: 'token_ironmn_pile3_skill_03_start_up', DOWN: 'token_ironmn_pile3_skill_03_start_down' });
 /** 余's 灼燃损伤 moments (the sim's 'dmg' 9th field). */
@@ -980,12 +985,17 @@ export const KIT_OFFICIAL = {
     // (2026-12-04) 予愿安洁莉娜 S3: her range changed between a take-off and a landing (kits op-aglna2.js syncEdge)
     aglna2: AGLNA2_EDGE,
   },
-  // 引星棘刺 T2 视界: Talent/2 tiles_ally (CharacterSharedTileAuraAbility `_showEffectWhenAttach`, `_tileEffectKey` thorn2_buff)
-  // on each tile her card chose, until she leaves — `cells` [[x, y]…] (sim kit op-thorn2.js). The client lays them
-  // `_effectInterval` 0.06 s apart; here all at once
+  // 引星棘刺 T2 视界: Talent/2 tiles_ally (CharacterSharedTileAuraAbility `_showEffectWhenAttach`, `_tileEffectKey` thorn2_buff,
+  // `_effectInterval` 0.06) on each tile her card chose — `cells` [[x, y, up?]…] (sim kit op-thorn2.js), the row tiles then the
+  // column tiles (`up` 1). 2026-12-09 (official client): as it attaches (`DoSetData`) its list is `ChoseTileDatas.tilesRow`
+  // then `tilesCol`, and its `OnTick` makes one effect per `_effectInterval` in that order (the timer reset without
+  // waiting: the first at once) — `BattleController.CreateEffect` on the tile with her as source, turned RIGHT for a row
+  // tile and UP for a column tile (`FaceTo`; thorn2_buff turns FOUR_DIRECTION), played out on its own (5.7 s, not
+  // looped): her leaving ends none, and none is made once she has left (`life: 'free'`) — before: all at once, each held
+  // until she left
   roadTiles: {
     thorn2: cite('char_1039_thorn2/Others/Talent/2/tiles_ally', (o) => ({ play: (Array.isArray(o.cells) ? o.cells : [])
-      .map(([x, y]) => ({ n: 'thorn2_buff', on: 'point', at: [x, y], slot: `road${x},${y}` })) })),
+      .map(([x, y, up], i) => ({ n: 'thorn2_buff', on: 'point', at: [x, y], dir: up ? [0, 1] : [1, 0], life: 'free', ...(i ? { after: +(i * THORN2_TILE_GAP).toFixed(4) } : null) })) })),
   },
   // 引星棘刺 ALC-Y stages 2 / 3 (2026-12-03, official client: the module's thorn2_e_003_deploy): the special alchemy unit she
   // throws as she deploys — projectile_chr_thorn2_e003_s1 / _s2 / _s3 by her skill (Thorn2ExtraProjectile, AdvancedMovement

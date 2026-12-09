@@ -172,15 +172,17 @@ test('引星棘刺 ALC-Y stage 3 (规程): 视界 throws a special unit on the f
   assert.deepEqual(act3.extra, [[2, 11, 1]], 'one thorn2Extra from her (uid 1) to (11,2): x = col, y = row');
   const around = [10, 11, 12].flatMap((r) => [1, 2, 3].map((c) => `${c},${r}`));
   assert.deepEqual(around.filter((k) => !act3.cells.includes(k)), [], 'roadTiles holds the 9 tiles around the unit');
-  assert.equal(new Set(act3.cells).size, act3.cells.length, 'no tile twice');
+  const late = act3.cells.slice(act3.early.length);
+  assert.ok(late.every((k) => !act3.early.includes(k)) && new Set(late).size === late.length, 'the 9 tiles not already chosen, once each');
   assert.ok(!act3.early.includes('2,11'), 'the 9 tiles are drawn as the unit reaches, not as she deploys');
   for (const [season, chessId, moduleId, why] of [['act3autochess', THORN_ACT3, 'uniequip_002_thorn2', 'ALC-X'], [null, THORN, 'uniequip_003_thorn2', 'stage 1']]) {
     const r = run(season, chessId, moduleId);
     assert.deepEqual(r.aspd, [5, 5, 5, 5], `${why}: no special unit`);
     assert.deepEqual(r.extra, [], `${why}: none drawn`);
-    // the straight-road tiles alone: the special unit's adds only tiles of the 9
-    const added = act3.cells.filter((k) => !r.cells.includes(k));
-    assert.ok(r.cells.every((k) => act3.cells.includes(k)) && added.length > 0 && added.every((k) => around.includes(k)), `${why}: ${added}`);
+    // the straight-road tiles alone (one event; stage 3's own roads differ: its cnt is 5): the special unit's adds only tiles of the 9
+    assert.equal(r.cells.length, r.early.length, `${why}: no second roadTiles`);
+    const added = act3.cells.slice(act3.early.length);
+    assert.ok(added.length > 0 && added.every((k) => around.includes(k)), `${why}: ${added}`);
   }
 });
 

@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-thorn2.js — 引星棘刺 (char_1039_thorn2) kit, tier 5.
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
-import { COLS, ALLY_COLLIDER_RADIUS } from '../../../constants.js';
+import { ROWS, COLS, ALLY_COLLIDER_RADIUS } from '../../../constants.js';
 import { hitRect, colliderRadius } from '../../../body.js';
 import { sortEnemyTargets, professionTakes, PROF_OPERATORS_TOKENS, absoluteRangeKeys } from '../../../targeting.js';
 import { toLocal } from '../../../dir.js';
@@ -168,31 +168,51 @@ function farthestForward(battle, unit, keys) {
   return best ? { x: best.x, y: best.y } : null;
 }
 
-/** Straight-road length through each tile (max of the horizontal and vertical runs of ground-passable tiles). */
-/** @type {WeakMap<Battle, Map<number, number>>} */
-const ROAD_CACHE = new WeakMap();
-/** @param {Battle} battle @param {number} r @param {number} c */
-function straightRun(battle, r, c) {
-  let m = ROAD_CACHE.get(battle);
-  if (!m) {
-    m = new Map();
-    const g = battle.grid, R = battle.rect;
-    const pass = (/** @type {number} */ rr, /** @type {number} */ cc) => g.groundPassable(rr, cc, true);
-    for (let rr = R.r0; rr <= R.r1; rr++) {
-      for (let cc = R.c0; cc <= R.c1; cc++) {
-        if (!pass(rr, cc)) continue;
-        let h = 1, v = 1;
-        for (let k = cc - 1; k >= R.c0 && pass(rr, k); k--) h++;
-        for (let k = cc + 1; k <= R.c1 && pass(rr, k); k++) h++;
-        for (let k = rr - 1; k >= R.r0 && pass(k, cc); k--) v++;
-        for (let k = rr + 1; k <= R.r1 && pass(k, cc); k++) v++;
-        m.set(rr * COLS + cc, Math.max(h, v));
-      }
+/**
+ * 视界's tiles (2026-12-09, 공식 클라에서 확인: `Thorn2CardTalent.CreateHoldDataModifier` → `Thorn2CardModifier.PreproccesssTileInfo`,
+ * once as her card is made; its `OnTick` does nothing): every row of the stage map left to right, then every column
+ * bottom to top (`_CheckTileValidRow` / `_CheckTileValidCol`), each maximal straight run of tiles a ground unit may walk
+ * (`Map.CheckPassable` WALK — terrain only, not what stands on it) and the map counts (`Map.CheckTileValid`: not
+ * `tile_empty`; this mode adds no rule of its own) that is `cnt` (the talent's `cnt`, `_passableCnt` 6) tiles or longer
+ * gives all its tiles. The whole map, not the battle's field: a road leaving the field counts its tiles outside too
+ * (before: runs inside the field only). `ChoseTileDatas.tilesRow` / `tilesCol` keep the two lists apart — a tile on a long
+ * row and a long column is in both — and the talent's tile aura (`CharacterSharedTileAuraAbility`) takes them as they are.
+ * @param {Battle} battle @param {number} cnt
+ * @returns {{ set: Set<number>, row: number[], col: number[] }} tile keys (row × COLS + col)
+ */
+function roadTiles(battle, cnt) {
+  let byCnt = ROAD_CACHE.get(battle);
+  if (!byCnt) ROAD_CACHE.set(battle, (byCnt = new Map()));
+  const had = byCnt.get(cnt);
+  if (had) return had;
+  const g = battle.grid;
+  const ok = (/** @type {number} */ r, /** @type {number} */ c) => { const t = g.tile(r, c); return t.key !== 'tile_empty' && t.pass === 'ALL'; };
+  /** @type {number[]} */ const row = [];
+  /** @type {number[]} */ const col = [];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS;) {
+      if (!ok(r, c)) { c++; continue; }
+      let e = c;
+      while (e < COLS && ok(r, e)) e++;
+      if (e - c >= cnt) for (let k = c; k < e; k++) row.push(r * COLS + k);
+      c = e;
     }
-    ROAD_CACHE.set(battle, m);
   }
-  return m.get(r * COLS + c) ?? 0;
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS;) {
+      if (!ok(r, c)) { r++; continue; }
+      let e = r;
+      while (e < ROWS && ok(e, c)) e++;
+      if (e - r >= cnt) for (let k = r; k < e; k++) col.push(k * COLS + c);
+      r = e;
+    }
+  }
+  const out = { set: new Set([...row, ...col]), row, col };
+  byCnt.set(cnt, out);
+  return out;
 }
+/** @type {WeakMap<Battle, Map<number, { set: Set<number>, row: number[], col: number[] }>>} */
+const ROAD_CACHE = new WeakMap();
 
 /**
  * GuardZone: an S1 alchemy unit's zone on an ally's tile; SeaZone: S3's area. `atk`: the ATK cached as it was thrown (see `unitAtk`).
@@ -456,15 +476,16 @@ export default {
           const landed = () => unit.mem.thorn2Extra ?? null;
           /** the unit still in flight (cancelled by her next deployment) @type {{ cancel: () => void } | null} */
           let flight = null;
+          const roads = roadTiles(battle, cnt);
           /** @param {number} r @param {number} c */
           const doubled = (r, c) => {
-            if (straightRun(battle, r, c) >= cnt) return true;
+            if (roads.set.has(r * COLS + c)) return true;
             const l = landed();
             return !!l && Math.abs(r - l.y) <= 1 && Math.abs(c - l.x) <= 1;
           };
-          // the official Talent/2 tiles_ally (CharacterSharedTileAuraAbility, `_showEffectWhenAttach`) shows thorn2_buff on the
-          // tiles her card chose as she deploys, until she leaves — `cells` [[x, y]…]: the tiles of a straight road ≥ cnt [추정:
-          // the card's chosen rows / columns are these] (render/fx/kitofficial.js 'roadTiles')
+          // the official Talent/2 tiles_ally (CharacterSharedTileAuraAbility `_showEffectWhenAttach`) shows thorn2_buff on the
+          // tiles her card chose as she deploys (roadTiles above): `cells` [[x, y, up]…] in its order — the row tiles, then the
+          // column tiles with `up` 1 (render/fx/kitofficial.js 'roadTiles')
           battle.on('deploy', (c) => {
             if (c.unit !== unit || c.move) return;
             unit.mem.thorn2Extra = null;
@@ -480,8 +501,8 @@ export default {
             if (target) battle.fx('thorn2Extra', { x: target.x, y: target.y, id: unit.id, reach: EXTRA_REACH });
             // Talent/2 global_ally `_passiveBuffs` thorn2_t_2[audio]: its PlayAudio thorn2_t_2_start as the talent attaches
             battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'thorn2:t2' });
-            const R = battle.rect, cells = [];
-            for (let r = R.r0; r <= R.r1; r++) for (let cc = R.c0; cc <= R.c1; cc++) if (doubled(r, cc)) cells.push([cc, r]);
+            const R = battle.rect;
+            const cells = [...roads.row.map((k) => [k % COLS, Math.floor(k / COLS)]), ...roads.col.map((k) => [k % COLS, Math.floor(k / COLS), 1])];
             if (cells.length) battle.fx('roadTiles', { x: unit.x, y: unit.y, id: unit.id, cells });
             if (!target) return;
             // as it reaches: its tile and the 8 around it join (the talent's tile aura takes them as its extra tiles —

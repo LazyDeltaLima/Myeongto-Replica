@@ -4614,3 +4614,20 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   코드(키트와 아이템을 함께 아는 곳)가 되고 갈래마다의 다른 훅은 여전히 맞지 않아 택하지 않았다.
 - 재발 방지: `test/content/haruka-beak-loop.test.js`, `test/sim/robustness.test.js`(「a branching hook loop is cut at its first trip」·
   「a wide hook tree under MAX_HOOK_DEPTH」).
+
+## 引星棘刺 视界의 칸 (2026-12-09, 공식 클라에서 확인)
+
+쏜즈 더 로드스타(引星棘刺 `char_1039_thorn2`) 재능 2 「视界」의 「连续6格或以上直线道路」 — 공격 속도 효과가 두 배가 되는 칸이자 칸 이펙트 `thorn2_buff`가 깔리는 칸.
+
+- 칸을 고르는 것은 카드 재능 `Thorn2CardTalent`(`_passableCnt` 6, 재능 블랙보드 `cnt`가 덮음 — ALC-Y 2·3단계는 5)이다. 카드가 만들어질 때
+  `CreateHoldDataModifier`가 `Thorn2CardModifier.PreproccesssTileInfo`를 한 번 돌리고(수정자의 `OnTick`은 아무것도 안 함) 결과를
+  `ChoseTileDatas`(`tilesRow`·`tilesCol`)로 그녀의 `sharedData`에 둔다. 재능 2의 칸 오라 `CharacterSharedTileAuraAbility`(`tiles_ally`·`tiles_enemy`)는
+  그 칸을 그대로 쓴다.
+- 고르는 법: 전장 지도 **전체**의 가로줄을 아래에서 위로·왼쪽에서 오른쪽으로, 다음에 세로줄을 왼쪽에서 오른쪽으로·아래에서 위로 훑으며
+  (`_CheckTileValidRow`·`_CheckTileValidCol`), 지상 유닛이 걸을 수 있는 칸(`Map.CheckPassable` WALK — 지형의 통과 표, 그 위에 선 것은 안 봄)이
+  끊기지 않고 이어진 줄마다 그 길이가 `cnt` 이상이면 줄의 칸 전부를 고른다. 지도가 세는 칸은 `Map.CheckTileValid`(`tile_empty`가 아님 — 이 모드의
+  게임 모드는 따로 거르지 않는 기본값)다. 그래서 전투 구역 밖으로 이어지는 길은 밖의 칸까지 세어 길이를 정하고, 밖의 칸도 고른다.
+- 전에는 짐작으로 전투 구역(`battle.rect`) 안에서만 줄을 셌다 — 구역 오른쪽 끝(일반 전투 11열째)을 넘어 이어지는 길이 짧게 세어졌다(일반 전투의
+  9행 — `act1autochess_m02`, `act2autochess_m01`·`m03`·`m04`: 공식은 6칸 이상, 우리는 5칸 이하; ALC-Y의 5칸이면 `act1autochess_m01`·`m04`도, 연합 방어는 `m02`·`m07`의 11열). 이제 키트(`op-thorn2.js roadTiles`)가 지도 전체(행 0–18, 열 전부)를 같은 순서로 훑는다.
+- 시뮬 `'roadTiles'`의 `cells`는 이 차례 그대로다(가로줄 칸, 다음에 세로줄 칸은 `[x, y, 1]` — 둘 다에 든 칸은 두 번). 그리기는 `fx.md`의 引星棘刺 T2 줄.
+- 재발 방지: `test/content/kits_t5.test.js` 「引星棘刺 T2 视界: the tiles are every ≥ cnt straight walkable run of the whole stage map…」(옛 규칙으로 되돌리면 실패 확인).

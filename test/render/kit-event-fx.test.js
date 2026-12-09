@@ -762,10 +762,15 @@ test('kitOfficialPlan (묶음 S11, 2026-10-24): 余\'s teleport and burns, 百�
   }
   assert.equal(kitOfficialPlan('hit', { k: 'other', src: 1, id: 5 }, 'yu'), null);
   assert.deepEqual(kitOfficialPlan('hit', { k: 'gvial2_s_1', src: 1, id: 1 }, 'gvial2').play, [{ n: 'gvial2_skill_1_heal', on: 'id', life: 'once' }]);
-  // one slot per tile, held until she leaves
-  assert.deepEqual(kitOfficialPlan('roadTiles', { id: 1, cells: [[3, 10], [4, 10]] }, 'thorn2').play, [
-    { n: 'thorn2_buff', on: 'point', at: [3, 10], slot: 'road3,10' }, { n: 'thorn2_buff', on: 'point', at: [4, 10], slot: 'road4,10' },
+  // (2026-12-09, official client) one per tile 0.06 s apart in the sim's order, a row tile turned RIGHT, a column tile UP,
+  // each played out on its own and none made once she has left ('free')
+  assert.deepEqual(kitOfficialPlan('roadTiles', { id: 1, cells: [[3, 10], [4, 10], [3, 10, 1]] }, 'thorn2').play, [
+    { n: 'thorn2_buff', on: 'point', at: [3, 10], dir: [1, 0], life: 'free' },
+    { n: 'thorn2_buff', on: 'point', at: [4, 10], dir: [1, 0], life: 'free', after: 0.06 },
+    { n: 'thorn2_buff', on: 'point', at: [3, 10], dir: [0, 1], life: 'free', after: 0.12 },
   ]);
+  assert.match(GAME, /: p\.life === 'free' \? \{ owner: null, buff: false, on \}/);
+  assert.match(GAME, /const go = \(\) => \(p\.life === 'free' && gone\.has\(opId\) \? null : spawn\([^\n]*\.\.\.\(dir \? \{ dir \} : null\)/);
 });
 
 test('引星棘刺 ALC-Y stages 2 / 3 (2026-12-03): the special alchemy unit — projectile_chr_thorn2_e003_s<skill> flown at 10 tiles / s, its reach effect from the sim\'s `reach` (0.5 s) on its tile until she leaves, or until the S3 area it is linked to ends (2026-12-09)', () => {

@@ -2647,9 +2647,12 @@
   - 迷彩: 이 상태엔 공용 이펙트가 없고 버프가 자기 이펙트를 단다 — 维什戴尔은 魂灵之影의 `token_wisdel_host[Camouflage]` `wisdel_camouflage_buff_01`,
     忍冬 S3 `vulpis_s_3[cam]`은 없고 그 `[cam][interval]` `vulpis_buff_02`가 **저지하지 않는 동안만**(`!CheckBlocked`, 시뮬 `'vulpis:camouShown'`). 다른
     적용자(寒芒克洛丝 S1 등)는 전처럼 공용 `common_buff_micai_01`(`SOURCE_FX.camou`·`STATUS_FALLBACK`).
-  - 引星棘刺 T2 视界: Talent/2 `tiles_ally`(CharacterSharedTileAuraAbility, `_showEffectWhenAttach`)가 배치 카드가 고른 칸(`ChoseTileDatas` 가로·세로 줄)마다
-    `thorn2_buff`를 그녀가 떠날 때까지 — 시뮬 `'roadTiles'` { cells }(배치 때 한 번; 6칸 이상 직선 도로 칸 [추정: 카드가 고른 줄 = 이 칸들]). 클라는
-    `_effectInterval` 0.06 s 간격으로 깔지만 여기선 한꺼번에.
+  - 引星棘刺 T2 视界: Talent/2 `tiles_ally`(CharacterSharedTileAuraAbility, `_showEffectWhenAttach`)가 배치 카드가 고른 칸(`ChoseTileDatas` 가로·세로 줄 —
+    지도 전체의 `cnt` 이상 직선 길, `sim.md` 「引星棘刺 视界의 칸」)마다 `thorn2_buff` — 시뮬 `'roadTiles'` { cells }(배치 때 한 번, 가로줄 칸 다음 세로줄 칸 `[x, y, 1]`).
+    2026-12-09(공식 클라에서 확인): 오라가 붙을 때(`DoSetData`) 목록은 `tilesRow` 다음 `tilesCol`이고, `OnTick`이 `_effectInterval` 0.06초마다 하나씩(타이머를
+    기다림 없이 놓아 첫 칸은 곧바로) `BattleController.CreateEffect`로 그 칸에 만든다 — 가로줄 칸은 RIGHT, 세로줄 칸은 UP으로 `FaceTo`(`thorn2_buff`는
+    FOUR_DIRECTION으로 돎), 만든 뒤에는 스스로 끝까지(5.7초, 반복 없음) — 그녀가 떠나도 안 꺼지고, 떠난 뒤에는 더 만들지 않음(`kitofficial.js` 'roadTiles'
+    `after`·`dir`·`life: 'free'`). 전에는 한꺼번에 깔고 그녀가 떠날 때까지 붙들었다.
     2026-12-03: ALC-Y 2·3단계(규정)의 특수 연금 유닛 칸과 둘레 8칸도 유닛이 닿을 때 두 번째 `'roadTiles'` `cells`로 든다(시뮬 판정 `doubled`와 같은 칸 — `ChoseTileDatas.extraTiles`·
     `_RefreshExtraTileEffects`는 이름만 읽음). 유닛 자체는 시뮬 `'thorn2Extra'`(배치 때, 그 칸, `reach` 닿는 때 — 키트 `EXTRA_REACH`): 투사체 `projectile_chr_thorn2_e003_s1`~`_s3`(그녀가 고른
     스킬 번호, `Thorn2ExtraProjectile`) — `AdvancedMovement` `_moveType` 1·`_speed` 10이라 꼬리 `thorn2_attack_trail`을 초당 10칸으로 날리고(닿으면 지움,
