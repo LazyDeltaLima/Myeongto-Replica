@@ -26,7 +26,7 @@
 import { hypot } from '../../../detmath.js';
 import { frontOf } from '../../../dir.js';
 import { COLS } from '../../../constants.js';
-import { num, talentBb, traitBb, skillRec, up, statBuff } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, statBuff, thrownSpeed } from '../shared/tier1.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -64,8 +64,7 @@ export function discTile(battle, unit) {
 export default {
   char_4078_bdhkgt: (_bb, chess, def) => {
     const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
-    const discSpeed = Number(def?.shot?.throws?.find((x) => x?.key === DISC)?.speed);
-    if (!(discSpeed > 0)) throw new Error(`char_4078_bdhkgt: no flying ${DISC} in its record's shot.throws (tools/build-data.mjs opShot)`);
+    const discSpeed = thrownSpeed(def, 'char_4078_bdhkgt', DISC);
     return {
       skills: {
         [S1]: { kind: 'duration', mods: { atkPct: num(b1.atk), aspd: num(b1.attack_speed) } },

@@ -45,7 +45,7 @@ import { DIRS, dirVec, normDir } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { weaknessRetype } from '../../items/battle.js';
-import { talentBb } from '../shared/tier1.js';
+import { talentBb, thrownSpeed } from '../shared/tier1.js';
 import { hypot } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
 /** @import { KitFns, KitFn, KitSkill, KitDef } from '../shared/tier1.js' */
@@ -67,7 +67,9 @@ const inRange = (battle, unit) => battle.enemiesInKeys(unit.rangeKeys || [], uni
 /** @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b */
 const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
 
-const QI_SPEED = 1.5, QI_RADIUS = 1.3, QI_LOOK = 0.25, QI_EPS = 0.02, S2_INTERVAL = 0.4, S2_PASS_RADIUS = 1.7;
+/** S3's 剑气 (FIXED_DIRECTION): its record in the piece's shot.throws (tools/build-data.mjs opShot) holds its `_speed`. */
+const QI = 'projectile_chr_chen3_s3';
+const QI_RADIUS = 1.3, QI_LOOK = 0.25, QI_EPS = 0.02, S2_INTERVAL = 0.4, S2_PASS_RADIUS = 1.7;
 /**
  * S3: the begin clip (s after the cast). EN client skchr_chen3_3: `_playSkillBeginAnim` 1, `_beginAnim` Skill_3_Begin;
  * its abilities start only once the begin clip has played (the client's BasicSkill.PlayBeginAnimation:
@@ -112,6 +114,7 @@ export function chen3QiAdvance(grid, st, dist) {
 
 /** @type {KitFn} */
 function chen3(bb, chess, def) {
+  const qiSpeed = thrownSpeed(def, 'char_1050_chen3', QI);
   const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
   const moduleAspd = num(chess?.trait?.bb?.attack_speed, 0);
 
@@ -125,7 +128,7 @@ function chen3(bb, chess, def) {
     const STEP = 1 / 30;   // the sim tick (constants.js TICK); the client hit interval is 0.03 s
     const job = battle.every(STEP, () => {
       if (unit.deploySeq !== seq || !unit.alive || !unit.skill?.active || unit.skill.id !== 'skchr_chen3_3') { job.cancel(); return; }
-      const turned = chen3QiAdvance(battle.grid, st, QI_SPEED * STEP) > 0;
+      const turned = chen3QiAdvance(battle.grid, st, qiSpeed * STEP) > 0;
       if (turned) hitSet = new Set();   // _clearTargetsAlreadyHitListWhenHit: "每次转向前对每个敌人仅判定一次伤害"
       const { x, y, d } = st;
       // render/fxgame.js moves her official S3 trail along it: every 0.1 s and at once on a turn (re-aims the dragon)

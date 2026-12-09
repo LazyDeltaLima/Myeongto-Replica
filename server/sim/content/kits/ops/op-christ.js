@@ -15,7 +15,7 @@
 import { hasHp } from '../../../damage.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { hypot } from '../../../detmath.js';
-import { num, talentBb, traitBb, skillRec, up, makeZone } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, makeZone, thrownSpeed } from '../shared/tier1.js';
 import { inRange, burstDamageUp } from '../shared/tier5.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Profile } from '../../../professions.js' */
@@ -34,8 +34,7 @@ const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 export default {
   char_4198_christ: (bb, chess, def) => {
     const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
-    const spiritSpeed = Number(def?.shot?.throws?.find((x) => x?.key === SPIRIT)?.speed);
-    if (!(spiritSpeed > 0)) throw new Error(`char_4198_christ: no flying ${SPIRIT} in its record's shot.throws (tools/build-data.mjs opShot)`);
+    const spiritSpeed = thrownSpeed(def, 'char_4198_christ', SPIRIT);
     const ratio = num(b1['attack@ep_damage_ratio']), talent = num(t0.atk_scale);
     return {
       skills: {

@@ -85,6 +85,17 @@ import { isHpLoss } from '../../../damage.js';
 /** Finite number or `d` (blackboard values may be strings). @param {unknown} v @param {number} [d] */
 export const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : d));
 
+/**
+ * The `_speed` of a projectile its skill's prefab ability throws, read from the piece's record (`shot.throws[i]`,
+ * tools/build-data.mjs opShot) by the projectile's key; a missing record stops the build (no default speed).
+ * @param {KitDef} def @param {string} charId @param {string} key
+ */
+export function thrownSpeed(def, charId, key) {
+  const speed = Number(def?.shot?.throws?.find((x) => x?.key === key)?.speed);
+  if (!(speed > 0)) throw new Error(`${charId}: no flying ${key} in its record's shot.throws (tools/build-data.mjs opShot)`);
+  return speed;
+}
+
 /** Named talent `i` (data index ≥ 0, in order) of a raw chess record. @param {KitChess} chess @param {number} i */
 function talentAt(chess, i) {
   const list = (chess?.talents ?? []).filter((t) => t && t.index !== -1);

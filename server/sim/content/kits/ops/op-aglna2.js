@@ -62,7 +62,7 @@
 //   data does not mark it placeable (tools/build-data.mjs summonRecord, 0.2.0 WE2 — until then the prep handed a piece out
 //   with S3 and this kit used it as the marker) and the skill summons it each time.
 
-import { num, talentBb, skillRec, batMod, up, installAura, toggleBuff } from '../shared/tier1.js';
+import { num, talentBb, skillRec, batMod, up, installAura, toggleBuff, thrownSpeed } from '../shared/tier1.js';
 import { absoluteRangeKeys, canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { hasHp } from '../../../damage.js';
@@ -87,7 +87,9 @@ const LIFTOFF = Object.freeze({ liftoff: true, blockFly: true });
 const X4 = Object.freeze([[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1, -1], [-1, 0], [-1, 1]]);
 const ANY = Object.freeze({ canHitFly: true });
 /** S2's sweep (PRTS 备注; projectile_chr_aglna2_s2_fly `_speed` 6, `_distanceMax` 4). */
-const GLIDE_SPEED = 6, GLIDE_DIST = 4, GLIDE_HALF_WIDTH = 1.5, GLIDE_HALF_THICK = 0.65;
+/** S2's glide (her prefab ability's projectile): its record in the piece's shot.throws (tools/build-data.mjs opShot) holds its `_speed`. */
+const GLIDE = 'projectile_chr_aglna2_s2_fly';
+const GLIDE_DIST = 4, GLIDE_HALF_WIDTH = 1.5, GLIDE_HALF_THICK = 0.65;
 /** S3's flight speed out to a flyer (projectile_chr_aglna2_s3_fly movements StrightForward / TurnTarget: `_speed` 2.4,
  *  `_useDynamicSpeed` off) and back home (Comback: `_speed` 2.0) [ASSUMED: constant — the movements' speed curves
  *  (≈0.8–1.06) and the sideways / height arcs are not modelled]. */
@@ -164,14 +166,14 @@ function glideDist(battle, unit) {
   return n;
 }
 
-/** S2's sweep from (x0, y0) along `fwd`: each selectable enemy once — an air unit 缚地 `gb` s, any other 浮空 `lev` s. @param {Battle} battle @param {Unit} unit @param {number} lev @param {number} gb @param {number} [chant] */
-function glide(battle, unit, lev, gb, chant = 0) {
+/** S2's sweep from (x0, y0) along `fwd`: each selectable enemy once — an air unit 缚地 `gb` s, any other 浮空 `lev` s. @param {Battle} battle @param {Unit} unit @param {number} speed @param {number} lev @param {number} gb @param {number} [chant] */
+function glide(battle, unit, speed, lev, gb, chant = 0) {
   const [fr, fc] = unit.fwd;
   const x0 = unit.x, y0 = unit.y, t0 = battle.time;
   const dist = glideDist(battle, unit);
   const hit = new Set();
   const sweep = () => {
-    const lead = Math.min(dist, (battle.time - t0) * GLIDE_SPEED);
+    const lead = Math.min(dist, (battle.time - t0) * speed);
     for (const e of battle.enemies) {
       if (hit.has(e) || !canTargetEnemy(unit, e, ANY)) continue;
       const dx = e.x - x0, dy = e.y - y0;
@@ -188,7 +190,7 @@ function glide(battle, unit, lev, gb, chant = 0) {
   // it, render/fxgame.js the official glide trail and its end (aglna2_s_2[flying] / [chant_end])
   // `k`: the sweep's BORN, then (2026-11-01) Skill_2_Begin (ChantWithProjectileBeforeSkill `_afterEndAnim`) as the glide's
   // 吟唱 ends, `chant` s on: its AudioWhenPlayAnimation signal [추정·CN: at the clip's start — the class is CN-only]
-  battle.fx('dash', { x: x0, y: y0, id: unit.id, tx: x0 + fc * dist, ty: y0 + fr * dist, t: dist / GLIDE_SPEED, chant, k: ['aglna2:s2fly', ['aglna2:s2begin', Math.max(0, Number(chant) || 0)]] });
+  battle.fx('dash', { x: x0, y: y0, id: unit.id, tx: x0 + fc * dist, ty: y0 + fr * dist, t: dist / speed, chant, k: ['aglna2:s2fly', ['aglna2:s2begin', Math.max(0, Number(chant) || 0)]] });
   if (sweep()) return;
   battle.every(TICK, (b, sched) => { if (sweep()) sched.cancel(); });
 }
@@ -202,7 +204,8 @@ function glide(battle, unit, lev, gb, chant = 0) {
 
 /** @type {KitFns} */
 export default {
-  char_1015_aglna2: (bb, chess) => {
+  char_1015_aglna2: (bb, chess, def) => {
+    const glideSpeed = thrownSpeed(def, 'char_1015_aglna2', GLIDE);
     const t0 = talentBb(chess, 0);   // atk_scale_lo / atk_scale_hi / mass_level
     const t1 = talentBb(chess, 1);   // atk / hp_recovery_per_sec_by_max_hp_ratio
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
@@ -401,7 +404,7 @@ export default {
             takeOff(battle, unit);
             const chant = num(b2.chant_duration);
             if (chant > 0) battle.addBuff(unit, { key: CHANT_KEY, duration: chant, flags: { disarm: true, invulnerable: true }, tags: ['skill'] });
-            glide(battle, unit, num(b2.buff_duration_levitate), num(b2.buff_duration_ground_bound), chant);
+            glide(battle, unit, glideSpeed, num(b2.buff_duration_levitate), num(b2.buff_duration_ground_bound), chant);
           },
           onEnd({ battle, unit, reason }) { battle.removeBuff(unit, CHANT_KEY); landClip(battle, unit, reason); },
         },
