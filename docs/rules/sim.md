@@ -4594,8 +4594,18 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   깊이 제한 안이라도 한 최상위 아래 중첩 프레임이 `MAX_CHAIN_EMITS`(100 000)를 넘으면 똑같이 끊는다(갈래가 넓고 얕은 순환). 둘 다 시각이 아니라 횟수라
   브라우저와 서버가 같은 자리에서 끊는다. 걸리면 `hookDepth:*`·`hookBudget:*` 오류로 사슬이 남는다(같은 내용은 한 번만 기록). 코드 `battle/hooks.js
   _enterFrame`.
-- **[추정·엔진: 공식 클라가 이 순환을 어디서 멈추는지는 엔진 내부라 아직 안 읽음]** 표 데이터로는 하루카 S2의 피해 노드
-  (`haruka_s_2[damage]` `FixedValueDamage`, `_skipModifierEvent` false)도 부리의 치유 노드(`AdvancedApplyHeal`, 그런 표시 없음)도 상대 이벤트를 막지
-  않는다. 지금 동작: 첫 치유의 피해 3번과 그 뒤 깊이 제한까지의 한 갈래(양은 단계마다 약 1/10)만 들어간다.
+- **공식 클라에는 이 순환을 막는 장치가 없다**(공식 클라에서 확인 2026-12-09): 버프 사건 분배(`BuffContainer.OnAfterOutputHeal`·
+  `OnAfterOutputDamage` → `Buff._RunActions` → `ActionUtil.RunActions`)에는 재진입 표시가 없고, `Context.BeginChangeGard`는 문맥 스택을
+  쌓을 뿐 한도가 없으며, 버프 목록(`DoubleBufferedList`)은 겹친 순회를 세기만 하고 막지 않는다. `Entity.AddBuff` → `BuffContainer.NewBuff`는
+  새 `haruka_s_2[damage]`를 넣자마자 `Buff.OnStart`(ON_BUFF_START, 피해)를 돌리고, 같은 키 쌓기·덮어쓰기는 그 **뒤**에 본다 — 그래서 같은 적이
+  이미 시작 중인 것을 들고 있어도 피해가 난다. 치유 쪽도 멈추지 않는다: `Entity.OnAppliedModifier`는 HP가 가득이어도(실제 회복 `realDelta` 0)
+  ON_AFTER_OUTPUT_HEAL을 내고, 하루카 S2의 `AssignModifierValueIntoBlackboard`는 깎이지 않은 치유값(`Modifier.value`)을 읽는다. 표 데이터로도
+  두 노드(`FixedValueDamage` `_skipModifierEvent` false, `AdvancedApplyHeal`)는 상대 사건을 막지 않는다.
+  공식에서 사슬이 끝나는 곳은 수의 표현뿐이다: 엔진의 수는 고정소수점(`FP`, 소수 32비트)이라 단계마다 약 0.07배(S2 `atk_scale_extra` 1.4 ×
+  마법 저항 × 부리 `heal_scale` 0.05)로 줄던 양이 2^-32 아래에서 0이 되고, S2의 `value > 0` 필터가 그 갈래를 멈춘다 — 치유 300이면 약 11단계,
+  피해 약 3^11번.
+- **[추정·엔진: 피해·치유 식(`FixedValueDamage`의 피해 계산, `AdvancedApplyHeal`)이 양을 정수로 자르는지 아직 안 읽음 — 자르면 공식 사슬은 훨씬 일찍
+  끝남]** 지금 동작(위 안전장치)은 공식과 다르다: 첫 치유의 피해 3번과 그 뒤 깊이 제한까지의 한 갈래(양은 단계마다 약 1/14 이하)만 들어간다.
+  공식대로 하려면 엔진이 고정소수점 자름을 흉내 내야 하고, 그래도 치유 한 번에 피해 수십만 번이 될 수 있어 안전장치는 남는다.
 - 재발 방지: `test/content/haruka-beak-loop.test.js`, `test/sim/robustness.test.js`(「a branching hook loop is cut at its first trip」·
   「a wide hook tree under MAX_HOOK_DEPTH」).
