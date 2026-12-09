@@ -44,18 +44,21 @@ for (const [key, b] of Object.entries(BIND)) {
 const W = (id, o = {}) => chessRec({ id, profession: 'TANK', stats: { atk: 0, maxHp: 1e9, def: 0, res: 0, blockCnt: 3, ...o }, rangeGrid: [[0, 0]], skill: null });
 const NOATK = () => ({ trait: { noAttack: true } });
 
-/** The events of a battle with enemy `key` pinned beside a blocking wall and three more units, run up to `secs`. */
-function eventsWith(key, secs, done) {
+/** The events of a battle with enemy `key` pinned beside a blocking wall and three more units, run up to `secs`; `more`:
+ *  other enemies pinned on the field first, [key, row, col] (their ids are in `ids` too). */
+function eventsWith(key, secs, done, more = []) {
   const rec = RECS.get(key);
   const h = makeBattle({
     content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
-    defs: { chess: { w1: W('w1'), w2: W('w2', { maxHp: 2e9 }), w3: W('w3', { maxHp: 5e8 }), w4: W('w4') }, enemies: { [key]: rec } },
+    defs: { chess: { w1: W('w1'), w2: W('w2', { maxHp: 2e9 }), w3: W('w3', { maxHp: 5e8 }), w4: W('w4') },
+      enemies: { [key]: rec, ...Object.fromEntries(more.map(([k]) => [k, RECS.get(k)])) } },
     kits: { w1: NOATK, w2: NOATK, w3: NOATK, w4: NOATK }, enemies: [], captureNoisy: true,
     units: [{ chessId: 'w1', row: 10, col: 6 }, { chessId: 'w2', row: 10, col: 4 }, { chessId: 'w3', row: 12, col: 7 }, { chessId: 'w4', row: 9, col: 5 }],
   });
   h.step();
+  const others = more.map(([k, r, c]) => h.spawn(k, { pos: [r, c], routeIndex: 0, mods: { speedMul: 0 } }));
   const e = h.spawn(key, { pos: [10, 6], routeIndex: 0, mods: { speedMul: 0 } });
-  const ids = new Set(h.allies().map((u) => u.id));
+  const ids = new Set([...h.allies(), ...others].map((u) => u.id));
   h.runUntil(() => done(h.events, e, ids), secs);
   return { got: done(h.events, e, ids), e, ids, h };
 }
@@ -85,6 +88,48 @@ for (const [key, p, skill] of CASES) {
     }
   });
 }
+
+// The skills whose ability turns to its input target as it starts (`_faceToTarget`, the data's `face` 1) and whose kit
+// names that unit — `face` (`{ faceTo }`) or `tgt` — on its fx 'enemySkill', so the view turns the model's left / right
+// there (docs/rules/render.md 「적 스킬의 한 클립」 좌우 돌기, docs/rules/sim.md 「투사체 채널 스킬은 채널 동안 시전이다」).
+// [enemy, ability, other enemies on the field ([key, row, col]) the cast needs]
+const FACES = [
+  ['enemy_1535_wlfmster', 'FearCage', []],                       // 扎罗，“狼之主” 【溶血骇惧】 (channel)
+  ['enemy_9017_achunt_2', '2', [['enemy_9019_actrpb', 10, 2]]],  // 假想敌：铳 (隐秘核心) 【末日布道】 (channel): a “碎铳之簧”
+  ['enemy_1504_cqbw', 'C4', []],
+  ['enemy_1509_mousek', 'Mark', []],
+  ['enemy_1513_dekght_2', 'TripleAttack', []],
+  ['enemy_1539_reid', 'Rush', []],
+  ['enemy_2003_rockman', 'StunAttack', []],
+];
+for (const [key, skill, more] of FACES) {
+  test(`${key} ${skill}: its cast start names the unit it turns to`, { skip: !RECS.has(key) && 'no data record' }, () => {
+    const name = skill.toLowerCase();
+    const { got, ids } = eventsWith(key, 120, (ev, e) => ev.find((x) => x[0] === 'fx' && x[1] === 'enemySkill'
+      && /** @type {Record<string, unknown>} */ (x[4]).id === e.id && String(/** @type {Record<string, unknown>} */ (x[4]).ability).toLowerCase() === name), more);
+    assert.ok(got, `${key}: ${skill} was never cast`);
+    const o = /** @type {Record<string, unknown>} */ (got[4]);
+    assert.ok(ids.has(o.face ?? o.tgt), `${key} ${skill}: 'enemySkill' face ${o.face} / tgt ${o.tgt} is no unit of the field — its fire must return { faceTo: <its input target> } (content/enemies.js castSkill; docs/rules/render.md 「적 스킬의 한 클립」)`);
+  });
+}
+
+test('假想敌：铳 【末日布道】 turns to a “碎铳之簧”, not to an operator (its selector takes its own side)', () => {
+  // (the spring nearer its exit than the gun: the higher hatred — the gun itself, nearer, would turn it nowhere)
+  const { got, h } = eventsWith('enemy_9017_achunt_2', 120, (ev, e) => ev.find((x) => x[0] === 'fx' && x[1] === 'enemySkill'
+    && /** @type {Record<string, unknown>} */ (x[4]).id === e.id && /** @type {Record<string, unknown>} */ (x[4]).ability === '2'), [['enemy_9019_actrpb', 10, 2]]);
+  assert.ok(got, 'skill 2 cast');
+  const f = /** @type {Record<string, unknown>} */ (got[4]).face;
+  assert.ok(h.b.enemies.some((o) => o.id === f && o.defId === 'enemy_9019_actrpb'), `face ${f}`);
+});
+
+test('暴走食人花 Eat names no unit: its input target is itself (enemy_trwlpl_eat TriggerEnemySkill on the buff owner, SelfSelector)', () => {
+  // (kitTrwlpl sends the cast's fx itself after a bite that devoured its unit)
+  const { got } = eventsWith('enemy_10003_trwlpl_2', 60, (ev, e) => ev.find((x) => x[0] === 'fx' && x[1] === 'enemySkill' && /** @type {Record<string, unknown>} */ (x[4]).id === e.id));
+  assert.ok(got, 'Eat cast');
+  const o = /** @type {Record<string, unknown>} */ (got[4]);
+  assert.equal(o.face, undefined);
+  assert.equal(o.tgt, undefined);
+});
 
 test('a fire that returns the enemies it summons names no target (枯朽萃聚使徒 BornBugs)', () => {
   const { got } = eventsWith('enemy_1321_wdarft', 60, (ev, e) => ev.find((x) => x[0] === 'fx' && x[1] === 'enemySkill' && /** @type {Record<string, unknown>} */ (x[4]).id === e.id));

@@ -9,7 +9,7 @@ import {
 } from './helpers.js';
 import {
   unblockable, maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, nthAttackStatus, lowHpBuff, lowHpMode,
-  freeAllPrisoners, reborn, frontGuard, faceCrowd, unbalanced, unbalancedBleed, artsBarrier, skill, blinkForward,
+  freeAllPrisoners, reborn, frontGuard, faceCrowd, unbalanced, unbalancedBleed, artsBarrier, skill, faced, blinkForward,
 } from './archetypes.js';
 import { hypot, powi } from '../../detmath.js';
 import { interruptEnemyCast } from '../../ai.js';
@@ -205,7 +205,8 @@ function kitLeaderMisc(key, ab, e) {
       /** A charge on its target: its blast and the scheduled call. @typedef {{ blow: () => void, h: Scheduled }} C4Charge */
       /** @type {Set<C4Charge>} */
       const live = new Set();
-      const mk = (/** @type {boolean} */ t1) => skill(s, (b, e2, a) => { a.picks = picks(b, e2); }, { cond: (b, e2) => T1(e2) === t1 && picks(b, e2).length > 0, atStrike: (b, e2, a) => {
+      // (the first of them is the unit its Skill turns to as the cast starts — `_faceToTarget`, the input target)
+      const mk = (/** @type {boolean} */ t1) => skill(s, (b, e2, a) => { const l = a.picks = picks(b, e2); return l[0] ? { faceTo: l[0] } : null; }, { cond: (b, e2) => T1(e2) === t1 && picks(b, e2).length > 0, atStrike: (b, e2, a) => {
         const l = /** @type {Unit[] | null} */ (a.picks) || [];
         a.picks = null;
         for (const t of l) {
@@ -268,6 +269,9 @@ function kitLeaderMisc(key, ab, e) {
           const t = picks[i];
           if (t && t.alive && t.deployed) b.fx('enemySkillHit', { x: t.x, y: t.y, id: e2.id, ability: mk.name, sub: i + 1, tgt: t.id });
         }, subs[i] ? castStrikeAt(e2, subs[i], mk.bb) : null));
+        // the unit MaxHpAsc's Skill_1 turns to as the cast starts (`_faceToTarget`: the input target, its trigger's pick);
+        // MaxHpDes faces front (`_faceToFront`, the data's `face` 3 — not read by the view)
+        return picks[0] ? { faceTo: picks[0] } : null;
       }, { cond: (b, e2) => !M.marked && allTargets(b, e2).length > 0 });
       /** @type {EnemyAbility} */
       const track = {
@@ -395,7 +399,8 @@ function kitLeaderMisc(key, ab, e) {
       // the three are taken as the cast begins (the RangedAttack's `_selectTargetTiming` 0 — UpdateTargets in CastToTarget) and
       // the arrows leave at the spell for those still alive on the field (DoCastOnTargets: ValidAndAlive); until 2026-11-20
       // taken again at the spell
-      return [kitDekght(ab), maxTargets(2), skill(s, (b, e2, a) => { a.picks = cands(b, e2).slice(0, 3); }, { cond: (b, e2) => cands(b, e2).length > 0, atStrike: (b, e2, a) => {
+      // (the first is the unit its Skill turns to as the cast starts: `_faceToTarget`, the input target — its trigger's pick)
+      return [kitDekght(ab), maxTargets(2), skill(s, (b, e2, a) => { const l = a.picks = cands(b, e2).slice(0, 3); return l[0] ? { faceTo: l[0] } : null; }, { cond: (b, e2) => cands(b, e2).length > 0, atStrike: (b, e2, a) => {
         const l = /** @type {Unit[] | null} */ (a.picks) || [];
         a.picks = null;
         const delay = s.bb['dekght_2[aoe].interval'] ?? 0, scale = s.bb['dekght_2[aoe].atk_scale'] ?? 1;
@@ -436,7 +441,12 @@ function kitLeaderMisc(key, ab, e) {
       };
       return [lowHpBuff(T(ab, 'atkup.hp_ratio') ?? 0.5, { atkPct: T(ab, 'AtkUp.atk', 'atkup.atk') ?? 0 }, 'ab:lowhp', 'buff:enemy_reid_atkup_effect'),
         reborn({ dur: T(ab, 'Reborn.duration') ?? 0, hpRatio: T(ab, 'Reborn.hp_ratio') ?? 0.5, invincible: T(ab, 'Reborn.invincible') ?? 0, mode: 'Reborn' }),
-        skill(rush, (b, e2) => {
+        // its cast's start names the unit its Skill_Begin turns to (`faceTo` — `_faceToTarget`: the input target, the first
+        // its EntityOnRouteTrigger's selector takes: `_postFilter` 11 DIST_TO_SOURCE_ASC, the nearest; content/enemies.js castSkill)
+        faced((b, e2) => {
+          const d2 = (/** @type {Unit} */ u) => (u.x - e2.x) * (u.x - e2.x) + (u.y - e2.y) * (u.y - e2.y);
+          return prey(b, e2).sort((p, q) => d2(p) - d2(q) || aggroCmp(p, q))[0] ?? null;
+        }, skill(rush, (b, e2) => {
           // the rush runs in the prefab's *_Rush mode of its form and ends back in that form (enemy_reid_switch_mode /
           // [reborn] SwitchMode at its start and finish): each switch attaches that mode's attack ready
           // (2026-11-26) and the view walks it on that mode's hooker clip (Move → Skill_Loop; render/units.js FORMS), back
@@ -452,7 +462,7 @@ function kitLeaderMisc(key, ab, e) {
               setForm(battle, e2, back ? 'form2' : null);
             } });
           b.fx('charge', { x: e2.x, y: e2.y, id: e2.id, kind: 'avengerRush' });
-        }, { atStrike: true, cond: (b, e2) => !e2.blockedBy && prey(b, e2).length > 0 })];
+        }, { atStrike: true, cond: (b, e2) => !e2.blockedBy && prey(b, e2).length > 0 }))];
     }
     case 'enemy_2003_rockman': {
       const s = ab.sk.StunAttack;
@@ -460,7 +470,8 @@ function kitLeaderMisc(key, ab, e) {
       // its target comes with the cast's start (the RangedAttack's `_selectTargetSource` 2, the input target, `_selectTargetTiming`
       // 0) and the stone leaves at the spell if it is still alive on the field (DoCastOnTargets: ValidAndAlive); until 2026-11-20
       // taken again at the spell
-      return [skill(s, (b, e2, a) => { a.aim = byPriority(e2, cands(b, e2))[0] || null; }, { cond: (b, e2) => cands(b, e2).length > 0, atStrike: (b, e2, a) => {
+      // (that target is also the unit its Skill turns to as the cast starts: `_faceToTarget`)
+      return [skill(s, (b, e2, a) => { const t = a.aim = byPriority(e2, cands(b, e2))[0] || null; return t ? { faceTo: t } : null; }, { cond: (b, e2) => cands(b, e2).length > 0, atStrike: (b, e2, a) => {
         const t = /** @type {Unit | null} */ (a.aim);
         a.aim = null;
         if (!t || !t.alive || !t.deployed) return;
@@ -1020,8 +1031,10 @@ function kitWolfLord(ab) {
       P.caught = n;
     },
   },
-  // 【溶血骇惧】 every spCost s (enemy SP +1/s [ASSUMED]), first form only, never during its 静默
-  P.cast = skill(fc, (b, e) => {
+  // 【溶血骇惧】 every spCost s (enemy SP +1/s [ASSUMED]), first form only, never during its 静默. Its cast's start names the
+  // unit its channel turns to (`faceTo` — `_faceToTarget`: the input target, the first its trigger's selector
+  // `FearCage/Selector` takes: the whole field, any motion, `_postFilter` 4 HATRED_DES; content/enemies.js castSkill)
+  P.cast = faced((b, e) => byPriority(e, allTargets(b, e).filter((u) => u.kind === 'op'))[0] ?? null, skill(fc, (b, e) => {
     const l = b.rng.shuffle(allTargets(b, e).filter((u) => u.kind === 'op' && !u.findBuff('ab:fearCage'))).slice(0, fc.bb.max_target ?? 3);
     const ramp = Math.max(1, fc.bb.duration_bleed ?? 40), peak = fc.bb.hp_ratio ?? 0;
     for (const u of l) {
@@ -1042,7 +1055,7 @@ function kitWolfLord(ab) {
           battle.loseHp(unit, unit.s.maxHp * peak * k, { silent: true, source: e });
         } });
     }
-  }, { cd: fc ? fc.sp || fc.cd : null, icd: fc ? fc.sp || fc.icd : null, atStrike: true, cond: (b, e) => !P.form2 && !caught(b) && b.time >= P.waitUntil && allTargets(b, e).some((u) => u.kind === 'op') }),
+  }, { cd: fc ? fc.sp || fc.cd : null, icd: fc ? fc.sp || fc.icd : null, atStrike: true, cond: (b, e) => !P.form2 && !caught(b) && b.time >= P.waitUntil && allTargets(b, e).some((u) => u.kind === 'op') })),
   doubleHit(() => P.form2),                                     // 攻击变为远程二连击
   reborn({
     dur: T(ab, 'Reborn.duration') ?? 0, invincible: T(ab, 'Passive2.invincible_time') ?? 0, mode: 'M2',

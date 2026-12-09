@@ -1052,6 +1052,13 @@ function kitGun(ab, e, b) {
             fxTag: 'buff:achunt_dog_silence' });
           b2.fx('dash', { x: sp.x, y: sp.y, id: sp.id, tx: e2.x, ty: e2.y });
         }
+        // the unit its channel turns to as the cast starts (`_faceToTarget`: the input target, the first its trigger's
+        // AdvancedSelectorWithEnemyOptions takes — the whole field, its own side, HATRED_DES, every enemy whose data key is
+        // not `_enemyKey` enemy_9017_achunt (`_filterEnemyKeyMode` Exclude, no blackboard key; OnPostFilter compares
+        // EnemyData.key, 공식 클라에서 확인): the springs, and this 隐秘核心 gun itself (no `_excludeOwner`) — itself
+        // turns it nowhere (castTargets)
+        const f = hatredFirst(b2, (o) => o.defId !== 'enemy_9017_achunt');
+        return f ? { faceTo: f } : null;
       },
     });
   }

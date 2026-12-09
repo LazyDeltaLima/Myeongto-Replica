@@ -3668,8 +3668,12 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
     채널 능력 프리팹을 훑은 결과 `_faceToTarget` 1이 대부분이고(재즈 연주가 `fire`·정예 캐스터 `LineAttack`·강화 석궁 기습자 `CrossAttack`·영혼의 잔해 `Laser`·부패한 기사 `ChargeAttack`·
     자로, '늑대 군주' `FearCage`/`WildCalling`·가상적: 흑운 `KillOthers`·가상적: 총 `2`·'사미의 의지' `Lasso`·'제트 캐니스터' `Flame` 등), 0은 살카즈 후예 기술자 `charge_gunctrl`·'즈자이' `ShieldBurst`(·`Reborn`) — 이 둘은
     대상 쪽으로 세트도 안 고른다. 대상은 fx `enemySkill`의 `face`(없으면 `tgt`)라, 대상을 안 돌려주던 키트가 `{ faceTo }`를 돌려준다: 응집된/분산된 영혼의 잔해 `Laser`(줄의 대상), 부패한 기사
-    `ChargeAttack`(막은 자), 가상적: 흑운 `KillOthers`(가장 가까운 먹이), '사미의 의지' `Lasso`(첫 대상). 재발 방지: `test/render/eskill-clip.test.js` 좌우 시험(좌우를 안 돌리면 실패),
-    `test/seasons-act3-enemies.test.js` 영혼의 잔해 `face` 시험(키트가 대상을 안 돌려주면 실패).
+    `ChargeAttack`(막은 자), 가상적: 흑운 `KillOthers`(가장 가까운 먹이), '사미의 의지' `Lasso`(첫 대상), 자로, '늑대 군주' `FearCage`(2026-12-10 — 공식 입력 대상은 트리거 선택자
+    `FearCage/Selector`(전장 전체·모든 이동 방식·HATRED_DES)의 첫째: 우리를 씌우는 것은 그대로 주문 때(`atStrike`)이고, 능력의 `faceTo` 훅(`enemies/archetypes.js faced`)이 시전 시작에 그 오퍼레이터만 알린다 — `content/enemies.js castSkill`이 `face`로 실음, 다른 효과 없음),
+    가상적: 총(隐秘核心 `enemy_9017_achunt_2`) `2`(트리거 `AdvancedSelectorWithEnemyOptions`: 자기 편 전장 전체 HATRED_DES, 데이터 키가 `enemy_9017_achunt`가 아닌 적 —
+    `OnPostFilter`가 `EnemyData.key`를 견줌, 공식 클라에서 확인 — 곧 “碎铳之簧”, 그리고 `_excludeOwner`가 없어 이 총 자신: 자신이면 안 돎). 폭주 식인꽃 `Eat`은 대상이
+    없다: `enemy_trwlpl_eat`의 `TriggerEnemySkill`이 버프 주인(자신)을 대상으로 시전하고 선택자가 `SelfSelector`라 자기 자리를 본다. 재발 방지: `test/render/eskill-clip.test.js` 좌우 시험(좌우를 안 돌리면 실패),
+    `test/seasons-act3-enemies.test.js` 영혼의 잔해 `face` 시험(키트가 대상을 안 돌려주면 실패), `test/content/enemy-cast-target.test.js` `FACES`(늑대 군주·총 — 키트를 되돌리면 실패).
   - **일반 공격도 휘두름 시작에 돈다**(2026-12-10, 공식 클라에서 확인 — 같은 `AbstractAnimatedAbility.OnCastStart` → `DealWithFaceDirection`): 전에는 렌더
     `onAttack`이 타격(`atk`)마다 x 차가 0.1을 넘으면 적 모델을 돌렸다. 이제 시뮬 'swing'의 여섯째 값(주 대상)으로 휘두름이 시작될 때 위 규칙(0.2칸 안은
     안 돎, `enemyLr`)대로 돌고(`face-turn.js faceEvent` → `UnitView.enemyTurnToward`), 그 휘두름의 타격과 같은 때의 다른 대상은 안 돌린다(오퍼레이터와 같은

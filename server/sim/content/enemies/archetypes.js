@@ -830,6 +830,14 @@ const skill = (s, fire, { cond = null, sil = false, cd = null, icd = null, id = 
   id: id ?? null, name: s?.name ?? null, sil, cd: cd ?? /** @type {AbSkill} */ (s).cd, icd: icd ?? /** @type {AbSkill} */ (s).icd, cond, fire, ...(atStrike ? { atStrike: typeof atStrike === 'function' ? atStrike : true } : {}),
 }) : null;
 
+/**
+ * Ability `a` (a skill's, or null) with a `faceTo` hook: the unit its ability turns to as the cast starts (`_faceToTarget`,
+ * its input target), for a cast whose whole fire waits for the spell (a plain `atStrike`) — content/enemies.js castSkill
+ * names it on the fx 'enemySkill' as `face`, with no other effect.
+ * @param {AbFn} faceTo @param {EnemyAbility | null} a @returns {EnemyAbility | null}
+ */
+const faced = (faceTo, a) => (a ? Object.assign(a, { faceTo }) : null);
+
 /** Blink past the blocker along the path (弑君者 / 卢西恩). Returns the start position. @param {Battle} b @param {Unit} e @param {number} dist @returns {{ x: number, y: number } | null} */
 export function blinkForward(b, e, dist) {
   if (unbalancedNow(b, e)) return null;                              // 失衡: 「无法…使用技能」 — no blink meanwhile
@@ -929,6 +937,6 @@ export {
   stealth, unblockable, runWhenHit, blockWeight, taunt, maxTargets, ep, onHitStatus, splashAttack, pathKeysAhead,
   noAirTargets, resist, immuneTo, nthAttackStatus, nthAttackPower, enemyAura, allyAura, lowHpBuff, lowHpMode, deathSpawn,
   deathBoom, refraction, setFloat, float, selfFear, freeAllPrisoners, reborn, frontGuard, faceMove, faceCrowd,
-  unbalanced, unbalancedBleed, artsBarrier, husk, statue, bleed, pollution, dmgZone, skill, kitEp, kitStealth, kitTimes, kitRefraction,
+  unbalanced, unbalancedBleed, artsBarrier, husk, statue, bleed, pollution, dmgZone, skill, faced, kitEp, kitStealth, kitTimes, kitRefraction,
   kitPrisoner, kitDeathSpawn, deadSpawnSpot, kitStun3, kitSelfFear, kitEmber, kitPolluted,
 };

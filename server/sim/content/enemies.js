@@ -184,6 +184,7 @@ export { HOVER_KEYS, blinkForward } from './enemies/archetypes.js';
  * An ability (the header's methods; the kit's own fields beside them).
  * @typedef {{ [key: string]: unknown, name?: string | null, cd?: number, icd?: number, left?: number, iv?: number, sil?: boolean,
  *   atStrike?: boolean | ((b: Battle, e: Unit, a: EnemyAbility) => unknown),
+ *   faceTo?(b: Battle, e: Unit, a: EnemyAbility): unknown,
  *   spawn?(b: Battle, e: Unit, a: EnemyAbility, ab: AbState): unknown,
  *   tick?(b: Battle, e: Unit, a: EnemyAbility, dt: number): unknown,
  *   cond?: ((b: Battle, e: Unit, a: EnemyAbility) => unknown) | null,
@@ -402,7 +403,9 @@ function castSkill(b, e, a, k = null) {
   // client plays on the cast's targets as it starts (`_castTargetEffects`, ON_CAST_START — 鼠王's DriftSand / SandStorm,
   // 乌顶巨角卢鲁's skill, 假想敌：械's SommonSquad). A fire that returns `{ faceTo: unit }` names only the unit its ability
   // turns to (`_faceToTarget`): `face` — the way its channel's set is chosen, none of the cast's effects (重弩突袭者's
-  // CrossAttack, whose bolt leaves at the spell: the view would fly a target's trail from the cast's start)
+  // CrossAttack, whose bolt leaves at the spell: the view would fly a target's trail from the cast's start). An ability
+  // whose whole fire waits for the spell (a plain `atStrike`) names that unit by its `faceTo(b, e, a)` hook instead, run
+  // as the cast starts with no other effect (扎罗's FearCage, “复仇者”'s Rush)
   const s = a.name ? e.mem.ab.sk[a.name] : null;
   const ch = chanCast(s && s.cast);
   const p = a.name ? b.fx('enemySkill', { x: e.x, y: e.y, id: e.id, ability: a.name, n: a.casts, ...(ch ? chanView(e, ch, s.bb) : null), ...(s ? castView(e, s, !ch) : null) }) : null;
@@ -422,6 +425,7 @@ function castSkill(b, e, a, k = null) {
   const at = a.atStrike && (k || part) && s ? /** @type {number} */ (castStrikeAt(e, s.cast, s.bb)) : 0;
   const t = at > 1e-9 && !part ? null : run(/** @type {AbFn} */ (a.fire));
   if (p) castTargets(p, e, t);
+  if (p && a.faceTo && p.face == null && p.tgt == null) castTargets(p, e, { faceTo: run(/** @type {AbFn} */ (a.faceTo)) });
   if (at > 1e-9) {
     b.after(at - 1e-9, () => {
       if (!e.alive || (k && (e.mem.ab.casting !== k || !(e.castLeft > 0) || e.castSwing))) return;
