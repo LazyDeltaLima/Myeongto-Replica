@@ -162,9 +162,11 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   inputLate?: string[] | null, ctLate?: string[] | null, spell?: number, part?: EPart, [key: string]: unknown }} FxCast an attack's cast
  *   (beginCast)
  * @typedef {{ part: EPart, t: number, hold: unknown, until: number | null, held: Set<unknown> | null, inPlace: boolean, late?: number,
- *   tgtStart?: Set<unknown>, swing?: boolean, castEnd?: number | null, endDue?: string[] | null, cut?: boolean }} ESkillRec
+ *   tgtStart?: Set<unknown>, swing?: boolean, castEnd?: number | null, endDue?: string[] | null, cut?: boolean,
+ *   own?: Set<string> | null }} ESkillRec
  *   an enemy's skill cast (eskillFx): `castEnd` its end, `endDue` its ON_CAST_END effects still to come and `cut` its
- *   'enemySkillEnd' come (a cast that is no channel cut short: its spell's effects never come)
+ *   'enemySkillEnd' come (a cast that is no channel cut short: its spell's effects never come); `own` the `bundle/prefab`
+ *   of its own buff effects it played that no status has taken over yet (statusOn)
  * @typedef {{ key?: string, reached?: string[], hit?: string[], trail?: string[], stop?: string[], targetStart?: string[],
  *   move?: string, hook?: unknown, mount?: unknown, link?: number, speed?: number, raise?: number, noRaise?: number,
  *   start?: string[], tileStart?: string[], ground?: string[], sub?: (EProj | null)[], rope?: string, onSrc?: number,
@@ -213,8 +215,10 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   again?: (() => void) | null, posCell?: number[] | null, backSw?: FaceSwitch | null, rightSw?: FaceSwitch | null,
  *   backOf?: LiveEntry, sinkFrom?: View | Anchor | null, shotEnd?: number | null, offHeld?: boolean, paused?: boolean, frozen?: boolean,
  *   pzSelf?: boolean, pzBy?: Set<LiveEntry>, pzBeh?: Set<unknown>, tileZ?: number, fly?: Fly | null, flight?: ShotRec,
- *   bbSw?: BbSwitch, on?: unknown, tiled?: boolean, ownerHold?: boolean, [key: string]: unknown }} LiveEntry a live effect (addLive):
- *   its instance, what it follows, whose it is, when it ends
+ *   bbSw?: BbSwitch, on?: unknown, tiled?: boolean, ownerHold?: boolean, ownBuff?: string, ownIn?: Set<string>,
+ *   [key: string]: unknown }} LiveEntry a live effect (addLive): its instance, what it follows, whose it is, when it ends;
+ *   `ownBuff` / `ownIn`: an enemy cast's own buff effect (its `bundle/prefab`) and the cast's set of those not taken over
+ *   by a status (ESkillRec `own`)
  * @typedef {{ from: THREE.Vector3 | null, to: THREE.Vector3 | null, dur: number, real: boolean, t: number,
  *   ease: (t: number) => number }} Fly a FlyToPredefinedLocation flight (startFly)
  * @typedef {{ inst: FxInstance | null, tgt: View | null | undefined, x0: number, y0: number, z0?: number, tx: number, ty: number,
@@ -1275,6 +1279,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   function addLive(inst, entry, layer) {
     if (entry.owner != null && gone.has(entry.owner) && (entry.buff || entry.onCaster)) { inst.dispose(); return null; }
     if (entry.cast?.cut) { inst.dispose(); return null; } // 2026-10-11: its cast was cut (cutCast) while the file loaded
+    // 2026-12-10: an enemy cast's own buff effect that a status of that buff took over while the file loaded (statusOn)
+    if (entry.ownIn && !entry.ownIn.has(/** @type {string} */ (entry.ownBuff))) { inst.dispose(); return null; }
     if (posCapped(inst)) { inst.dispose(); return null; }
     recent.push({ n: inst.def?.name ?? inst.name ?? '?', t: clockS, seq: ++recentSeq }); if (recent.length > 24) recent.shift(); // local patch
     layer.scene.add(inst.object);
@@ -6743,9 +6749,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {View} v
    * @param {readonly string[] | null | undefined} names
    * @param {{ at?: View | Anchor | null, over?: boolean, buff?: boolean, tag?: string | null, until?: number | null, owner?: unknown,
-   *   on?: unknown, speed?: number, aim?: View | Anchor | null, cast?: Rec | null }} [opts]
+   *   on?: unknown, speed?: number, aim?: View | Anchor | null, cast?: Rec | null, ownIn?: Set<string> | null }} [opts]
+   * `ownIn`: a cast's own buff effects (ESkillRec `own`) — each entry knows its `bundle/prefab` there (LiveEntry `ownBuff`)
    */
-  function eplay(v, names, { at = null, over = !!at, buff = false, tag = null, until, owner, on, speed = 1, aim = null, cast = null } = {}) {
+  function eplay(v, names, { at = null, over = !!at, buff = false, tag = null, until, owner, on, speed = 1, aim = null, cast = null, ownIn = null } = {}) {
     for (const n of names || []) {
       const r = efx(n);
       if (!r) continue;
@@ -6753,6 +6760,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       const entry = { owner: owner !== undefined ? owner : at ? null : ownerOf(v), buff, onCaster: !at, tag, speed, cast };
       if (buff) entry.until = until ?? null; else if (until != null) entry.until = until;
       if (on !== undefined) entry.on = on;
+      if (ownIn) { entry.ownBuff = `${r[0]}/${r[1]}`; entry.ownIn = ownIn; }
       spawn(r[0], r[1], at || v, entry, { over, facing: efacing(v), aim });
     }
   }
@@ -8699,7 +8707,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const rec = /** @type {ESkillRec} */ ({ part, t: clockS, hold, until: hold ? clockS + holdFor : null, held: hold ? new Set() : null, inPlace: swing || inPlaceOfAttack(v, part),
       castEnd: endT != null && endT > 0 ? clockS + endT : null, ...(swing ? { swing: true } : null) });
     v._fxESkill = rec;
-    if (dup) return true;
+    if (dup) { if (cur?.part === part && cur.own) rec.own = cur.own; return true; }   // (its own buff effects are still the first's)
     eskillSeen.set(k, clockS);
     // Each cast effect at its own events (opt `s` / `e`): (2026-11-26) ON_ATTACK_FINISH (echanFinishAt) starts or ends the
     // ones bound to it — 腐败骑士's gather to it, its three start effects from it —; (2026-11-27) ON_SPELL_ON the ones of the
@@ -8749,10 +8757,15 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       castsDelayed.push({ t: t0 + /** @type {number} */ (endT), run: () => { if (v._fxESkill === rec && rec.endDue === atEnd && v.alive !== false && eOn(v)) { rec.endDue = null; playNow(atEnd); } } });
     }
     // (2026-12-09) an effect of its own buffs that a status of it names (`fxTag` 'buff:<keys>', render/fxstatus.js) is that
-    // status's, held as long as the sim holds it — 冲击之械's acfnca[vfx] from Launch to FalldownImpl's end —, not played here too
+    // status's, held as long as the sim holds it — 冲击之械's acfnca[vfx] from Launch to FalldownImpl's end —, not played here too;
+    // (2026-12-10) one such status that comes after the cast's 'enemySkill' takes over the effect played here (statusOn: “自在”'s
+    // ShieldBurst, whose kit adds its three barrier layers as the cast fires)
     const held = statusHeldFx(v);
     const own = [...(part.buff || []), ...(part.attach || [])].filter((n) => { const r = efx(n); return !r || !held.has(`${r[0]}/${r[1]}`); });
-    if (own.length) eplay(v, own, loop ? { buff: true, tag: 'eskill', until: clockS + cap } : { tag: 'cast' });
+    if (own.length) {
+      const ownIn = rec.own = new Set(own.flatMap((n) => { const r = efx(n); return r ? [`${r[0]}/${r[1]}`] : []; }));
+      eplay(v, own, loop ? { buff: true, tag: 'eskill', until: clockS + cap, ownIn } : { tag: 'cast', ownIn });
+    }
     ecastTgtFx(v, part, targets || [target], hold ? clockS + holdFor : null, 'eskill');
     const pr = part.proj;
     if (target && pr && target !== v) {
@@ -9624,6 +9637,17 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       const on = view._fxStatusOn || (view._fxStatusOn = new Set());
       if (on.has(key)) return;
       on.add(key);
+      // 2026-12-10 (docs/rules/render.md 「적 프리팹 모드의 클립 — 액젓 추천자·수둔 닌자」): the status of a client buff whose
+      // effect its enemy's cast has just played as the cast's own (eskillFx — the kit added it after the cast's 'enemySkill')
+      // is that one buff: its effect is the status's from now, the cast's goes at once (one still loading is not drawn: addLive)
+      const rec = /** @type {ESkillRec | undefined} */ (view._fxESkill);
+      if (rec?.own?.has(key) && clockS <= (rec.hold ? rec.until ?? Infinity : Math.max(rec.t + 1, rec.castEnd ?? -Infinity)) + FIXED_FRAME_S
+        && statusHeldFx(view).has(key)) {
+        rec.own.delete(key);
+        const id = ownerOf(view);
+        for (const l of live) if (l.ownBuff === key && l.owner === id) l.inst.stop(true);
+        if (trace) trace({ kind: 'eskillBuffOff', names: [name], by: id ?? null, at: null });   // tests: the cast's copy ended
+      }
       statusTrace(src, name, (n) => {
         if (trace) trace({ kind: 'status', names: [n], by: ownerOf(view) ?? null, at: null, ...(once ? { once: true } : null) }); // tests: the status prefab on `view`
         if (dry) dryFollow(bundle, n, ownerOf(view) ?? null, frac === 'own' ? ownerOf(view) ?? null : null);
