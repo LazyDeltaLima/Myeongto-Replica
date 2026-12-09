@@ -184,7 +184,10 @@ test('an enemy turns its model to its swing\'s target as the swing starts, not a
   faceEvent(['atk', 7, 21, 'none'], 4.5, views);
   assert.equal(e.visFacing, -1, 'an ability that faces no way (“萨米的意志”, N): neither at its swing nor at its strike');
   faceEvent(['swing', 7, 0.5, 'none', 0, 21, 0, 'D'], 5, views);
-  assert.equal(e.visFacing, -1, 'its direction (D, 斩胄之剑\'s Back_End) [추정]: no turn');
+  assert.equal(e.visFacing, -1, 'its direction (D, 斩胄之剑\'s Back_End: FaceToDirection faces the m_direction its last turn set): no turn');
+  e.moveWay = 'UP';
+  faceEvent(['swing', 7, 0.5, 'none', 0, 21, 0, 'F'], 5.5, views);
+  assert.deepEqual([e.visFacing, e.moveWay], [-1, 'DOWN'], 'its front (F, Entity.FaceToFront: its own side × 0.5 + DOWN): the side kept, the body DOWN');
   faceEvent(['swing', 7, 0.5, 'none', 0, 23], 6, views);
   assert.equal(e.visFacing, -1, 'a target within 0.2 tiles: no turn');
   faceEvent(['swing', 7, 0.5, 'none', 0, 24], 7, views);
@@ -200,4 +203,24 @@ test('an enemy turns its model to its swing\'s target as the swing starts, not a
   faceEvent(['atk', 1, 21, 'none'], 1.5, ov);
   faceEvent(['atk', 1, 21, 'none'], 3, ov);
   assert.deepEqual(calls, [[6, 9], [10, 9]], 'its swing\'s target, then the next attack\'s at its strike');
+  // its front ('F', Entity.FaceToFront): the side it faces now × 0.5 + DOWN, not its deploy direction — deployed RIGHT and
+  // turned to a target behind it, it keeps the mirror and shows its Front model
+  const f = faceOf('RIGHT');
+  turnFace(f, -0.3, 1);
+  assert.deepEqual(halves(f), { lr: -1, ud: 'UP', dir4: 'UP' }, 'turned to one above it, a little behind');
+  const front = { x: 4, y: 10, face: f, dir: 'RIGHT', turnTo: (dx, dy) => turnFace(f, dx, dy), faceDeploy() {}, turnToward() {} };
+  faceEvent(['swing', 1, 0.5, 'none', 0, 'F'], 9, new Map([[1, front]]));
+  assert.deepEqual(halves(f), { lr: -1, ud: 'DOWN', dir4: 'DOWN' }, 'F: the mirror kept (it turned RIGHT from its deploy direction before)');
+});
+
+test('\'斩胄之剑\'\'s copy faces right as it enters Back_End ([copy_health] SetBodyDirection RIGHT, _onlyChangeFace) — at its form fx or built in it', () => {
+  const W = 'enemy_9014_acstma';
+  const st = { picture: () => null, image: async () => null, spineEntry: () => null, spine: { acquire: async () => null, release() {} } };
+  const cam = presetCamera('normal', { width: 1280, height: 720 });
+  const make = (form) => new UnitView(fakeViewCtx(fake.P, { assets: st, cam: () => cam }), { id: 9, side: 'enemy', kind: 'enemy', defId: W, spine: W, tier: 1, x: 3, y: 12, maxHp: 1000, form });
+  const v = make(null);
+  assert.equal(v.visFacing, -1, 'an enemy model starts facing left');
+  v.setForm('backEnd');
+  assert.equal(v.visFacing, 1, 'its copy: right');
+  assert.equal(make('backEnd').visFacing, 1, 'a view built in that form: right');
 });

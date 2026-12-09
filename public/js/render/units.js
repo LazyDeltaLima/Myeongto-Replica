@@ -731,7 +731,9 @@ const MACHINE_ARMOR = Object.freeze({
     }),
   }),
 });
-const BLADE_BACK = Object.freeze({ backEnd: Object.freeze({ change: 'Back_End', roles: Object.freeze({ idle: 'Idle_B', deploy: 'Idle_B', move: loop('Idle_B') }) }) });
+// (`face` 1: the copy's buff acstma_s_1 / acstmb_s_1[copy_health] ends with SetBodyDirection RIGHT `_onlyChangeFace`
+// `_force` — Entity.FaceTo(RIGHT, force) —, and Back_End's attack (`_faceToDefault`: FaceToDirection) keeps it there)
+const BLADE_BACK = Object.freeze({ backEnd: Object.freeze({ change: 'Back_End', face: 1, roles: Object.freeze({ idle: 'Idle_B', deploy: 'Idle_B', move: loop('Idle_B') }) }) });
 /** A manifest token mode (anims `tmodes[name]`) → its FORMS-shaped specs (UnitView._tmodeSpec). */
 /** @type {WeakMap<TokenMode, { loud: FormMode, quiet: FormMode }>} */
 const TMODE_SPECS = new WeakMap();
@@ -992,6 +994,16 @@ export const FORMS = Object.freeze({
 });
 
 /**
+ * The left / right (±1) an enemy model `v` faces in its form: the FORMS mode's `face` (a mode entered with the model
+ * turned one way: '斩胄之剑''s copy, BLADE_BACK), else `lr` as it is.
+ * @param {UnitView} v @param {number} lr
+ */
+function formFace(v, lr) {
+  const f = v.enemyModel && v.form ? FORMS[v.info.spine || v.info.defId]?.[v.form] : null;
+  return f && !('bySkill' in f && f.bySkill) && /** @type {FormMode} */ (f).face || lr;
+}
+
+/**
  * Keep `obj` in the right layer: the surface container of block row round(y) when it lies on a raised top at
  * height `z` (drawn after that row's blocks), else `fallback`. Reparents only on change.
  * @param {ViewCtx} ctx @param {PIXI.Container} obj @param {PIXI.Container} fallback @param {number} y @param {number} z
@@ -1097,9 +1109,10 @@ function bar(P, parent, color, alpha = 1) {
  *   a status's source (onStatus; fxstatus.js statusSource) and its layer count
  * @typedef {{ change?: string | readonly string[] | null, end?: string | null, next?: string | null,
  *   leave?: string | readonly string[] | null, hold?: boolean, stands?: boolean, quiet?: boolean, endsWithSkill?: boolean,
- *   endsOnDeath?: boolean, mix?: Readonly<Record<string, string>>, roles: SpineRoles,
+ *   endsOnDeath?: boolean, mix?: Readonly<Record<string, string>>, face?: number, roles: SpineRoles,
  *   bySkill?: undefined }} FormMode a FORMS mode of a model
- *   (`mix`: a `stands` form's change clip by the clip the unit fell on — the skin's `_mixSettings` into its idle)
+ *   (`mix`: a `stands` form's change clip by the clip the unit fell on — the skin's `_mixSettings` into its idle;
+ *   `face`: an enemy model's left / right (±1) as it enters the form — formFace)
  * @typedef {FormMode | { bySkill: readonly FormMode[], roles?: undefined }} FormSpec a FORMS mode, or one per picked skill
  * @typedef {{ change?: string | null, roles: SpineRoles }} TokenMode a manifest token mode (anims `tmodes[name]`)
  * @typedef {{ lift: number, high?: number, highSkill?: number }} LiftHeight
@@ -1233,6 +1246,7 @@ export class UnitView {
     this.placed = false;          // set by the first update's projection: until then `screen` is not on screen (bounds)
     this.destroyed = false;
     this.form = typeof info.form === 'string' ? info.form : null;   // the unit's model form: an enemy's mode, a 傀儡师's 替身 (setForm, FORMS)
+    this.visFacing = formFace(this, this.visFacing);
     /** @type {string | null} */
     this._deployKey = null;       // the latest deploy clip key (onDeploy): a model swapped mid-deploy plays the same clip
     this._faceFront = false;      // the Front model whatever the direction, until the skill ends (FACE_FRONT_DEPLOYS)
@@ -1519,6 +1533,8 @@ export class UnitView {
     const prev = this._formSpec();
     this.form = k;
     this.info.form = k;
+    const lr = formFace(this, this.visFacing);
+    if (lr !== this.visFacing) { this.visFacing = lr; if (this.imp) this.imp.dirty = true; }
     const f = this._formSpec();
     // `stands`: a form the unit is in off the fight: no fade while it lasts, the fade when it ends without a return
     if (!this.alive && f?.stands) { this.dying = 0; this.remove = false; this.alpha = 1; this.shadowKept = true; }
@@ -2082,7 +2098,8 @@ export class UnitView {
    * once over `len` (none: the clip as it is), unless that would
    * have ended already — a group child's over its own `clipLen`, `clipAt` s after the cast starts (the sim's castView /
    * castClip: a sequence's earlier children first). The ability turns the model's left / right to `aim` as its cast starts
-   * when it turns to its target (`face` 1, the data's default). True when it plays.
+   * when it turns to its target (`face` 1, the data's default); to its front (3) it keeps its side (enemyFaceFront). True
+   * when it plays.
    * @param {unknown} ability @param {number} [late] @param {{ dur?: unknown, hold?: unknown, len?: unknown, clipAt?: unknown, clipLen?: unknown, swing?: unknown, aim?: { x: number, y: number } | null } | null} [o]
    */
   onEnemySkill(ability, late = 0, o = null) {
@@ -2099,6 +2116,7 @@ export class UnitView {
       const one = o?.swing ? null : clipRec(sc);
       if (!one) return false;
       if ((one.face ?? 1) === 1 && o?.aim) this.enemyTurnToward(o.aim.x, o.aim.y);
+      else if (one.face === 3) this.enemyFaceFront();
       // the clip its key plays in the mode the unit is in (the data's `modeClips` by the form named as the prefab mode —
       // the mode's hooker renames the key: 假想敌：械 WithArmor's B_Skill_1; '' plays nothing), else the record's
       const mcs = one.modeClips && typeof one.modeClips === 'object' ? /** @type {Record<string, unknown>} */ (one.modeClips) : null;
@@ -2127,6 +2145,7 @@ export class UnitView {
     // shown too late for its clips.
     const face = rec ? rec.face ?? 1 : def?.attackAnim?.face ?? 1;
     if (face === 1 && o?.aim) this.enemyTurnToward(o.aim.x, o.aim.y);
+    else if (face === 3) this.enemyFaceFront();
     const total = (o?.hold ? CHAN_WAIT_MAX : Number(o?.dur)) - late;
     if (!(total > 0)) return false;
     const way = this.moveWay;
@@ -2177,6 +2196,17 @@ export class UnitView {
     this.moveWay = faceWay(dx, dy);
     const lr = enemyLr(dx, dy, this.visFacing);
     if (lr !== this.visFacing) { this.visFacing = lr; if (this.imp) this.imp.dirty = true; }
+  }
+
+  /**
+   * An enemy's ability turns it to its front as its cast starts (`_faceToFront`: `Entity.FaceToFront` = FaceTo(FOUR_WAYS[
+   * faceLOrR] × 0.5 + DOWN), faceLOrR its model's side now): `UnitAnimator.CalculateDirection` takes that vector's x sign,
+   * so the model keeps its left / right, and its body turns DOWN (`Enemy.SetBodyDirectionWithPolicy`, DEFAULT_FOUR_WAYS:
+   * the channel clip set, moveWay). Called for a swing's 'F' (render/face-turn.js faceEvent) and a cast whose record's
+   * `face` is 3 (onEnemySkill). docs/rules/sim.md 「투사체 채널 스킬은 채널 동안 시전이다」 좌우도 돈다.
+   */
+  enemyFaceFront() {
+    this.moveWay = 'DOWN';
   }
 
   /** One attack hit now (b.ev 'atk'); `signal` = its 5th field: the client ability it is (a talent's own attack 'T.1'). @param {{ x: number, y: number } | null | undefined} target @param {number} now @param {unknown} kind @param {unknown} [signal] */

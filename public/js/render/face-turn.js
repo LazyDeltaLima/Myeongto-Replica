@@ -129,7 +129,7 @@ export function enemyLr(dx, dy, lr) {
  * @typedef {{ x: number, y: number, face?: FaceState | null, dir?: unknown, isEnemy?: boolean, enemyModel?: unknown,
  *   _swingTurn?: boolean, _atkTurnAt?: number, faceDeploy?: (idle?: boolean) => void,
  *   turnTo?: (dx: number, dy: number, idle?: boolean) => void, turnToward?: (x: number, y: number) => void,
- *   enemyTurnToward?: (x: number, y: number) => void }} TurnView
+ *   enemyTurnToward?: (x: number, y: number) => void, enemyFaceFront?: () => void }} TurnView
  */
 
 /**
@@ -141,8 +141,10 @@ export function enemyLr(dx, dy, lr) {
  * attack) turns it to that target at the strike [추정: the client turns as that ability is cast, its flags unread].
  * An enemy turns its model's left / right the same way (UnitView.enemyTurnToward; docs/rules/sim.md 「투사체 채널 스킬은 채널
  * 동안 시전이다」 좌우도 돈다): its swing ['swing', unit, windup, kind, 0, aim, combat, turn] to `aim`, its main target, unless
- * `turn` is set — its ability turns it nowhere ('N') or to its direction / front ('D' / 'F': an enemy's `m_direction`,
- * which neither `Enemy.Init` nor `Enemy.OnBorn` sets, and its front are not known to turn its model [추정]); a kit's swing
+ * `turn` is set — its ability turns it nowhere ('N'), to its direction ('D': `FaceToDirection` faces `m_direction`, the
+ * four-way body direction its last turn set — `Enemy.OnFaceChanged` → `SetBodyDirectionWithPolicy` —, whose left / right
+ * is the model's already) or to its front ('F': `FaceToFront` faces its own left / right × 0.5 + DOWN, so the model keeps
+ * its side and its body turns DOWN — enemyFaceFront); a kit's swing
  * that names no target (4 fields) turns it at its strike, as a kit's attack with no swing. A unit that
  * walks on an enemy model but is ours (UnitView.onAttack) and a view without a facing are left alone.
  * @param {ReadonlyArray<unknown>} e @param {number} now @param {ReadonlyMap<unknown, TurnView>} views
@@ -157,6 +159,7 @@ export function faceEvent(e, now, views) {
     if (k === 'swing') v._swingTurn = e.length > 5 || e[7] != null;
     const t = k === 'swing' ? (e[7] == null && e[5] != null ? views.get(e[5]) : null) : k === 'atk' ? strikeTurn(v, e, now, views) : null;
     if (t) v.enemyTurnToward(t.x, t.y);
+    else if (k === 'swing' && e[7] === 'F') v.enemyFaceFront?.();
     return;
   }
   if (!v.face) return;
@@ -165,8 +168,9 @@ export function faceEvent(e, now, views) {
     v._swingTurn = true;
     const f = k === 'face' ? e[2] : e[5];
     if (f === 'D') v.faceDeploy?.(false);
-    // (`dir` null on an enemy's model: dirVector reads it as UP)
-    else if (f === 'F') { const [dx, dy] = dirVector(/** @type {string} */ (v.dir)); v.turnTo?.(dx * 0.5, dy * 0.5 - 1); }   // Entity.FaceToFront
+    // Entity.FaceToFront: FOUR_WAYS[faceLOrR] × 0.5 + DOWN — the side it faces now (CharacterAnimator.faceLOrR: its
+    // FaceSwitcher's m_currentLOrR), not its deploy direction: the mirror stays, the Front model shows
+    else if (f === 'F') v.turnTo?.(v.face.lr * 0.5, -1);
     else if (f != null) { const t = views.get(f); if (t) v.turnToward?.(t.x, t.y); }
     return;
   }

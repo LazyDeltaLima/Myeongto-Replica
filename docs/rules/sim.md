@@ -3698,10 +3698,16 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
     타격 때 돈다(같은 대상이면 달라지지 않음). 공격 능력의 얼굴 플래그가 대상이 아니면(빌드 `enemyAttackAnim`의 `abilityFace` → `attackAnim.face`, 모드별
     `attackAnim.modes.*.face`) 'swing'의 여덟째 값 'N'(0)·'D'(2)·'F'(3)(`ai.js enemySwingTurn`)이고 렌더는 안 돌린다: '사미의 의지'(`enemy_9033_acdeer`)
     `Attack` 0, '갑주를 베는 검'(`enemy_9014_acstma`)의 복사본 모드 `Back_End` 2 — 키트 `kitBlade`가 복사본을 시뮬 모드 `Back_End`로 둔다(타이밍은 첫 모드와
-    같음). 2는 `Entity.FaceToDirection` = `FaceTo(FOUR_WAYS[m_direction])`인데 적의 `m_direction`은 `Enemy.Init`·`Enemy.OnBorn`이 안 쓰고 쓰는 곳을 못 찾아
-    (위 끝 기본값 0 = 위라면 `CalculateDirection`이 좌우를 그대로 둠) 안 돌린다 [추정·엔진] 적의 `m_direction` 쓰기 위치 못 찾음. 3(앞)도 같다
-    [추정·미조사] 적의 `FaceToFront` 안 읽음 — 이 모드의 적 공격 중 3은 충격지계 `AfterFalldown`의 빈 공격뿐이라 렌더에 닿지 않는다. 걷는 아군(적 모델의 아군)은
-    'swing' 여섯째 값이 얼굴 대상이라 전처럼 타격 때 돈다. 재발 방지: `test/render/face-turn.test.js` 적 `faceEvent` 시험(`onAttack`이 적을 다시 돌리면 실패),
+    같음). 둘 다 모델의 좌우를 안 바꾼다(2026-12-10, 공식 클라에서 확인): 2는 `Entity.FaceToDirection` = `FaceTo(FOUR_WAYS[m_direction])`이고 적의
+    `m_direction`은 적이 돌 때마다 그 방향의 네 방향이 된다(`Enemy.OnFaceChanged` → `SetBodyDirectionWithPolicy`, 모드 전환 `Unit.SwitchMode`는 얼굴·방향을
+    그대로 둠) — 좌/우면 모델이 이미 그쪽이고, 위/아래면 x가 0이라 `UnitAnimator.CalculateDirection`이 좌우를 그대로 둔다. 다만 '갑주를 베는 검'·'갑주를
+    부수는 해머'의 복사본은 소환 때 붙는 버프 `acstma_s_1[copy_health]`·`acstmb_s_1[copy_health]`이 모드를 `Back_End`로 바꾼 뒤 행동 노드
+    `SetBodyDirection` RIGHT(`_onlyChangeFace` → `Entity.FaceTo(오른쪽, force)`)로 오른쪽을 보게 하고, 그 뒤 2가 그 오른쪽을 지킨다 — 렌더는 형태
+    `backEnd`에 들거나 그 형태로 만들어질 때 오른쪽을 본다(`units.js FORMS` `BLADE_BACK` `face`). 3은 `Entity.FaceToFront` = `FaceTo(FOUR_WAYS[faceLOrR] × 0.5 + 아래)`
+    (`faceLOrR` = 모델의 지금 좌우)라 x의 부호가 지금 좌우와 같아 좌우는 그대로이고 몸은 아래가 된다 — 렌더는 'F'와 스킬 기록 `face` 3(충격지계 `Launch`,
+    '래트킹'(`enemy_1509_mousek`) `Mark` 둘째 — 묶음의 둘째 기록이라 렌더는 첫째 기록만 봄)에 좌우를 두고 채널 세트의 방향만 아래로(`UnitView.enemyFaceFront`). 걷는 아군(적 모델의 아군)은
+    'swing' 여섯째 값이 얼굴 대상이라 전처럼 타격 때 돈다. 재발 방지: `test/render/face-turn.test.js` 적 `faceEvent` 시험(`onAttack`이 적을 다시 돌리면, 'F'가 몸을 아래로 안 돌리면 실패)·
+    복사본 시험(형태 `backEnd`가 오른쪽을 안 보면 실패),
     `test/content/enemies_bosses.test.js` '사미의 의지'·'갑주를 베는 검' 시험(`face`를 안 실으면 실패), `test/content/enemy-cast-target.test.js` 식인꽃 물기 시험
     (키트 'swing'이 대상을 안 실으면 실패) — 미사일은 같은 `face-turn.test.js`(`ABILITY_SHOT_ATKS`를 빼면 실패).
   - **채널의 끝**(2026-11-26, 공식 클라에서 확인): 시전이 끝나면 `ThreePartChannelingAnimation.OnCastFinish`는 코루틴만 지운다 — 아직 닿지 않은 끝 클립은 안 나오고, 다음 틱
