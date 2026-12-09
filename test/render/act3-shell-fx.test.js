@@ -1,5 +1,5 @@
 // test/render/act3-shell-fx.test.js — 规程's 赘生甲壳 family on screen (2026-11-12, docs/rules/fx.md 「규정 재생 무리」):
-// 复核洋流使者 eats a shell in its own Skill clip (fx 'enemySkill' 1 → render/units.js ESKILL_CLIPS), then draws its mode 1
+// 复核洋流使者 eats a shell in its own Skill clip (fx 'enemySkill' 1 → its data's `skillCast` clip, render/units.js onEnemySkill), then draws its mode 1
 // (fx 'phase' form '1' → FORMS B_* clips, FORM_MODES its binding's mode 1) and dspred_tr_1[attribute]'s
 // enemy_dspred_buff_01 (the status's `fxTag`); 元核孽生者 wakes into its mode 1 (Skill_* clips, dslntf_tr_1[aura_effect]'s
 // enemy_dslntf_buff_03) and, breaking a shell, shows dslntf_s_1[block]'s enemy_dslntf_buff_02 on itself (fx 'kitHit'
@@ -93,7 +93,7 @@ function store(id) {
   return { picture: () => null, image: async () => null, spineEntry: () => entry, spine: { acquire: async () => ({ animations: names.map((name) => ({ name })) }), release() {} } };
 }
 async function view(id, x, y) {
-  const v = new UnitView(fakeViewCtx(fake.P, { assets: store(id), cam }), { id: 7, side: 'enemy', kind: 'enemy', defId: id, spine: id, tier: 1, x, y, maxHp: 1000, facing: -1 });
+  const v = new UnitView(fakeViewCtx(fake.P, { assets: store(id), cam, lookupDef: () => getData({ log: { warn() {}, error() {}, info() {} }, season: 'act3autochess' }).enemies[id] ?? null }), { id: 7, side: 'enemy', kind: 'enemy', defId: id, spine: id, tier: 1, x, y, maxHp: 1000, facing: -1 });
   await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
   assert.ok(v.actor, 'Spine model built');
   v.sync({ x, y, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: 0, vx: 0 }, 0);
@@ -111,6 +111,7 @@ test('复核洋流使者 (real kit): skill 1 in its Skill clip, then mode 1\'s B
     const cast = fxOf(h, 'enemySkill', e.id).find((x) => x[4].ability === '1');
     const phase = fxOf(h, 'phase', e.id).find((x) => x[4].form === '1');
     assert.ok(cast && phase && !sh.alive, 'the sim casts skill 1, eats the shell and switches to mode 1 (fx phase)');
+    assert.equal(cast[4].face, sh.id, 'its Skill turns to the shell it eats (`face`, AnimatedActionToTargetAbility `_faceToTarget`)');
 
     const v = await view(DSPRED, e.x, e.y);
     assert.equal(v.onEnemySkill('1'), true);

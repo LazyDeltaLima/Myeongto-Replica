@@ -507,24 +507,15 @@ export const STEALTH_FORMS = Object.freeze({ enemy_9008_acbunn: 'revealed' });
 /** @type {Readonly<Record<string, Readonly<Record<string, string>>>>} */
 export const SKIN_FORMS = Object.freeze({ enemy_10159_mntrjn: Object.freeze({ half: 'Half', full: 'Full' }) });
 /**
- * 2026-11-12 (docs/rules/fx.md 「규정 수배 카드 적」·「규정 살카즈 후예 무리」): the enemy ability clips the data does not give the
- * view yet, per Spine id: ability (the sim's fx 'enemySkill' { id, ability }) → clip (the prefab's Skills/<ability> clip, the
- * effect binding's `anim` in enemy-modes.json) — one clip once from the cast (SpineActor.chant: the attacks meanwhile play no
- * attack clip; a stun or death cuts it): 破城者's SkyProjectile fires its three missiles inside its one F_Skill, not an
- * attack clip each; 萨卡兹子裔责罚者 / 惩戒者 strike their StunAttack in Skill. The other one-clip skills of
- * `skillCast.*.clip` play none yet (a sweep of whether the sim casts each and whether FORMS or the attack clip already draws
- * it is the open line of the enemy mode clips work, 「한 클립 전수」). A three-part channel is not here: the view plays the
- * data's (UnitView.onEnemySkill) — a skill's `skillCast.*.chan` (2026-11-15), a normal attack's `attackAnim.chan` (“喷射罐” /
- * “喷爆罐”'s Flame, sent by its kit with its `dur`: the ability its mode's `_attack` points at, tools/local-extract/
- * attack_timing.py mode_channels).
+ * 2026-12-10 (docs/rules/render.md 「적 스킬의 한 클립」): the enemy casts whose one clip (the data's `skillCast.*.clip`) the
+ * view leaves alone because the sim draws them otherwise, per Spine id: ability → why. Each is a kit that casts the skill
+ * inside a normal swing — the swing's attack clip is on screen —, where the client casts it in the attack slot on its own
+ * clip; a kit cast that is its swing's (`swing` on its fx 'enemySkill': 咸鳞汁推荐者's BlockedBoom, FORMS M2boom) needs no entry.
  */
-/** @type {Readonly<Record<string, Readonly<Record<string, EnemySkillClip>>>>} */
-export const ESKILL_CLIPS = Object.freeze({
-  enemy_10123_uareap: Object.freeze({ SkyProjectile: 'F_Skill' }),
-  enemy_1362_dfat: Object.freeze({ StunAttack: 'Skill' }),
-  enemy_1362_dfat_2: Object.freeze({ StunAttack: 'Skill' }),
-  // 复核洋流使者's skill 1 (eating a 赘生甲壳): AnimatedActionToTargetAbility `_animKey` Skill, `_timeMode` 1 (the clip, 2.6 s)
-  enemy_1438_dspred: Object.freeze({ 1: 'Skill' }),
+/** @type {Readonly<Record<string, Readonly<Record<string, string>>>>} */
+export const ESKILL_SWUNG = Object.freeze({
+  enemy_9019_actrpb: Object.freeze({ 1: 'content/bosses.js: its skill shot rides its swing\'s strike (deferHit), Attack on screen, not Skill_b' }),
+  enemy_9020_actrpc: Object.freeze({ 1: '(as enemy_9019_actrpb: Skill_c)' }),
 });
 /**
  * The longest a channel waiting for its ability's attack-finish event loops (ThreePartChannelingAnimation
@@ -537,6 +528,17 @@ function chanRec(c) {
   if (!c || typeof c !== 'object') return null;
   if (c.chan && typeof c.chan.loop === 'string') return /** @type {SkillCast & { chan: EnemySkillChan }} */ (c);
   for (const s of Array.isArray(c.subs) ? c.subs : []) { const r = chanRec(s); if (r) return r; }
+  return null;
+}
+/**
+ * The record of cast record `c` (data `skillCast.*`: itself, else the first of its children, depth first) that plays one
+ * clip (`clip` with its `dur`), or null — the clip its animated ability plays as the cast starts (AbstractAnimatedAbility).
+ * @param {SkillCast | null | undefined} c @returns {SkillCast & { clip: string, dur: number } | null}
+ */
+function clipRec(c) {
+  if (!c || typeof c !== 'object' || c.chan) return null;
+  if (typeof c.clip === 'string' && Number(c.dur) > 0) return /** @type {SkillCast & { clip: string, dur: number }} */ (c);
+  for (const s of Array.isArray(c.subs) ? c.subs : []) { const r = clipRec(s); if (r) return r; }
   return null;
 }
 /**
@@ -736,6 +738,8 @@ const MACHINE_ARMOR = Object.freeze({
       idle: 'B_Idle', deploy: 'B_Idle', die: 'B_Die', attack: loop('B_Attack', 'attackAny'),
       skill: Object.freeze({ begin: null, loop: 'B_Attack', end: null, via: 'attack', index: 0, idle: null }),
     }),
+    // its hooker's Skill_1 → B_Skill_1: SommonSquad, whose clip the data has from mode Default (A_Skill_1)
+    eskill: Object.freeze({ SommonSquad: 'B_Skill_1' }),
   }),
 });
 const BLADE_BACK = Object.freeze({ backEnd: Object.freeze({ change: 'Back_End', roles: Object.freeze({ idle: 'Idle_B', deploy: 'Idle_B', move: loop('Idle_B') }) }) });
@@ -1104,17 +1108,18 @@ function bar(P, parent, color, alpha = 1) {
  *   a status's source (onStatus; fxstatus.js statusSource) and its layer count
  * @typedef {{ change?: string | readonly string[] | null, end?: string | null, next?: string | null,
  *   leave?: string | readonly string[] | null, hold?: boolean, stands?: boolean, quiet?: boolean, endsWithSkill?: boolean,
- *   endsOnDeath?: boolean, mix?: Readonly<Record<string, string>>, roles: SpineRoles, bySkill?: undefined }} FormMode a FORMS mode of a model
- *   (`mix`: a `stands` form's change clip by the clip the unit fell on — the skin's `_mixSettings` into its idle)
+ *   endsOnDeath?: boolean, mix?: Readonly<Record<string, string>>, eskill?: Readonly<Record<string, string>>, roles: SpineRoles,
+ *   bySkill?: undefined }} FormMode a FORMS mode of a model
+ *   (`mix`: a `stands` form's change clip by the clip the unit fell on — the skin's `_mixSettings` into its idle; `eskill`: an
+ *   enemy ability's one clip in this mode, by ability, where the mode's hooker renames the data's — UnitView.onEnemySkill)
  * @typedef {FormMode | { bySkill: readonly FormMode[], roles?: undefined }} FormSpec a FORMS mode, or one per picked skill
  * @typedef {{ change?: string | null, roles: SpineRoles }} TokenMode a manifest token mode (anims `tmodes[name]`)
  * @typedef {{ lift: number, high?: number, highSkill?: number }} LiftHeight
  * @typedef {{ begin?: string | null, loop?: string | null, end?: string | null }} ChanPart
  * @typedef {ChanPart & { down?: ChanPart | null, up?: ChanPart | null, ability?: string }} EnemySkillChan an enemy ability's three-part channel
  *   (`ability`: the ability it is, on a normal attack's `attackAnim.chan`)
- * @typedef {string | EnemySkillChan} EnemySkillClip an ability's clip once, or its channel (ESKILL_CLIPS)
  * @typedef {{ chan?: EnemySkillChan | null, face?: unknown, subs?: unknown, [key: string]: unknown }} SkillCast a data `skillCast.*` record
- *   (`face` beside a channel: where its ability turns as it starts — abilityFace, none = 1 its target)
+ *   (`face` beside a channel or a clip: where its ability turns as it starts — abilityFace, none = 1 its target)
  */
 
 export class UnitView {
@@ -2078,32 +2083,43 @@ export class UnitView {
   }
 
   /**
-   * 2026-11-12: an enemy ability cast now (the sim's fx 'enemySkill' { id, ability, dur?, hold? }; `late` = game s the fx is
-   * shown late; `o`: { dur: its channel's game s, hold: it lasts until its 'enemySkillEnd', aim: { x, y } of its target }):
-   * its three-part channel — the data's (`skillCast.*.chan` of the enemy's record, 2026-11-15; `attackAnim.chan` when the
-   * ability is its normal attack) — over
-   * `dur` (or held) in the way it faces `aim` (within 0.2 tiles of `aim`, the way it last walked), or its own clip once
-   * (ESKILL_CLIPS), unless that would have ended already. A channel whose ability turns to its target (`face` 1, the data's
-   * default) turns the model's left / right to `aim` as well (2026-12-07). True when it plays.
-   * @param {unknown} ability @param {number} [late] @param {{ dur?: unknown, hold?: unknown, aim?: { x: number, y: number } | null } | null} [o]
+   * 2026-11-12: an enemy ability cast now (the sim's fx 'enemySkill' { id, ability, dur?, hold?, len?, swing? }; `late` = game
+   * s the fx is shown late; `o`: { dur: its channel's game s, hold: it lasts until its 'enemySkillEnd', len: the cast's game s,
+   * swing: the cast is its own swing's, aim: { x, y } of its target }): its three-part channel — the data's
+   * (`skillCast.*.chan` of the enemy's record, 2026-11-15; `attackAnim.chan` when the ability is its normal attack) — over
+   * `dur` (or held) in the way it faces `aim` (within 0.2 tiles of `aim`, the way it last walked), or its one clip
+   * (`skillCast.*.clip`, the first child's of a group, 2026-12-10) once over `len` (none: the clip as it is), unless that would
+   * have ended already. The ability turns the model's left / right to `aim` as its cast starts when it turns to its target
+   * (`face` 1, the data's default). True when it plays.
+   * @param {unknown} ability @param {number} [late] @param {{ dur?: unknown, hold?: unknown, len?: unknown, swing?: unknown, aim?: { x: number, y: number } | null } | null} [o]
    */
   onEnemySkill(ability, late = 0, o = null) {
     if (!this.isEnemy || !this.alive || !this.actor) return false;
     const def = this.ctx.lookupDef ? this.ctx.lookupDef(this.info) : null;
     // (a normal attack that is a channel: the data's `attackAnim.chan`, named by its ability — “喷射罐”'s Flame)
     const ac = def?.attackAnim?.chan;
-    const rec = chanRec(def?.skillCast?.[String(ability).toLowerCase()]);
+    const sc = def?.skillCast?.[String(ability).toLowerCase()];
+    const rec = chanRec(sc);
     const atk = !rec && ac && ac.ability === ability && typeof ac.loop === 'string' ? ac : null;
-    const spec = rec?.chan || atk || ESKILL_CLIPS[this.info.spine || this.info.defId]?.[/** @type {string} */ (ability)];
-    if (!spec) return false;
-    if (typeof spec === 'string') {
-      if (!this.actor.has(spec)) return false;
-      const dur = this.actor.dur(spec);
-      if (!(dur > 0) || late >= dur) return false;
+    const spec = rec?.chan || atk;
+    if (!spec) {
+      // its one clip — not when its own swing plays the cast (`swing`) or a kit's swing draws it (ESKILL_SWUNG)
+      const one = o?.swing || ESKILL_SWUNG[this.info.spine || this.info.defId]?.[/** @type {string} */ (ability)] ? null : clipRec(sc);
+      if (!one) return false;
+      if ((one.face ?? 1) === 1 && o?.aim) this.enemyTurnToward(o.aim.x, o.aim.y);
+      // the clip of the ability's key in the mode the unit is in (FORMS `eskill`: its hooker's rename), else the data's
+      const fm = this.form ? /** @type {FormSpec | undefined} */ (FORMS[this.info.spine || this.info.defId]?.[this.form]) : null;
+      const clip = (fm && !('bySkill' in fm && fm.bySkill) && /** @type {FormMode} */ (fm).eskill?.[/** @type {string} */ (ability)]) || one.clip;
+      if (!this.actor.has(clip)) return false;
+      const dur = this.actor.dur(clip);
+      // the cast's length (`len`, castLength — `UpdatePlaybackSpeed` plays the clip × clamp(attack time / clip, 0.1, max)) is
+      // the clip's when the cast is that record alone; a group's child keeps the clip's own speed
+      const len = one === sc && Number(o?.len) > 0 ? Number(o?.len) : dur;
+      if (!(dur > 0) || late >= len) return false;
       // (2026-12-07) its cast cut short ('enemySkillEnd': a 浮空, fear, its kit — content/enemies.js onSkillCut) stops it too
-      const one = this.actor.chant({ loop: spec, total: dur });
-      this._eskill = one ? ability : null;
-      return one;
+      const ok = this.actor.chant({ loop: clip, total: len, speed: dur / len });
+      this._eskill = ok ? ability : null;
+      return ok;
     }
     // the channel's ability turns it as its cast starts (AbstractAnimatedAbility.OnCastStart → DealWithFaceDirection; the
     // data's `face`, abilityFace — none = 1): `_faceToTarget` → Entity.FaceToTarget, only beyond 0.2 tiles (NEAR_SQ), and

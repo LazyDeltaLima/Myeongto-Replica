@@ -1733,6 +1733,15 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 - 근거: 모드별 능력·클립(적 바인딩 추출 `tools/assets/local-enemy-bindings.json`), 모드의 `_replaceAnimPairs`·능력 `_animKey`(공격 시간 조사의 프리팹 필드), 모델 클립은 `data/assets.json`. 첫 내려찍기 시간도 공식대로 `BlockedBoom`의 `Attack`(1.467초 중 0.7초 타격, 공격 시간에 맞춰 늘고 줆; 2026-11-14 — 이전: 시뮬이 M2 `B_Attack` 1.2초 중 0.467초로 재고 화면이 `Attack`의 타격 프레임을 그 시각에 맞춤): 키트가 그 휘두름의 클립을 `profile.swingClip`으로 엔진에 넘긴다(`ai.js attackClipOf`, sim.md 「적 스킬 = 일반 공격 차례」). 수둔 닌자의 다음 회전은 돌아온 뒤 쿨 60초 전체(sim.md 같은 절 「모드가 꺼진 스킬의 쿨」).
 - 시험 `test/render/enemy-mode-forms.test.js`(실제 키트의 사건을 실제 `UnitView`에: 막힘·첫 내려찍기·맨손, 침묵, 회전 시작·회전·失衡으로 끝) — `units.js`·`special.js`를 각각 되돌리면 셋 다 실패. 같은 꼴 아홉과 정체 시전 12건도 같은 파일(수정 전 코드에서 모두 실패). [화면 미확인]
 
+## 적 스킬의 한 클립 (2026-12-10, 공식 클라에서 확인)
+
+채널(`ThreePartChannelingAnimation`)이 아닌 적 스킬은 그 능력(`AbstractAnimatedAbility`)의 클립 하나를 시전 시작부터 튼다 — `UpdatePlaybackSpeed`가 클립을 시전 길이(클립 × clamp(공격 시간 ÷ 클립, 0.1, `_maxAnimScale`))에 맞춘다(sim.md 「적 스킬 = 일반 공격 차례」 시전 길이). 렌더 `units.js onEnemySkill`은 시뮬의 fx `enemySkill`에서 데이터 `skillCast.*`의 그 기록(묶음 능력이면 첫 자식, `clipRec`)의 `clip`을 `SpineActor.chant`로 한 번, 시전의 `len`(`castView`, 없으면 클립 길이)에 맞춘 속도로 튼다 — 그동안 공격은 공격 클립을 다시 틀지 않고 기절·쓰러짐·`enemySkillEnd`가 끊는다. 전에는 손 표 `ESKILL_CLIPS`의 넷(포트브레이커 `SkyProjectile`, 살카즈 후예 처벌자·징벌자 `StunAttack`, 복핵의 해류사자 `1`)만 틀고 나머지 적은 시전 동안 서 있었다(손 표 지움).
+- 전수(2026-12-10, 큰 확인 — 관리자 승인 2026-12-09): 데이터의 채널 아닌 한 클립 스킬 140개 중 시뮬이 능력을 만드는 것 74개, 그중 시험 마당(막는 벽 넷, 60초)에서 시전한 것 52개와 키트가 직접 내는 것 4개를 사건 차례로 보았다 — 시전 동안 그 적의 휘두름·타격·형태 사건이 겹치는 것은 셋: 포트브레이커(미사일 `atk`, 클립 안이라 그대로), 액젓 추천자 `BlockedBoom`(키트가 `swing` 1을 실음: 그 휘두름이 `FORMS` M2boom의 `Attack`으로 그리므로 렌더가 안 틂), “碎铳之簧”(총을 부수는 리드 `enemy_9019_actrpb`·`enemy_9020_actrpc`) 스킬 `1`(키트가 일반 휘두름의 타격에 얹음 — 예외 목록 `ESKILL_SWUNG`, 공식은 공격 칸에서 `Skill_b`·`Skill_c`로 시전: 묶음 줄). 형태가 바뀌는 시전(`enemy_1040_bombd` `Boomb`의 `bombed`, 가상적: 기계 `SommonSquad`의 `WithArmor`)은 전환 클립이 없어 `setForm`이 `chant`를 끊지 않는다.
+- 모드 훅: 데이터의 클립은 첫 모드의 키 표로 읽은 것이라, 다른 모드에서 훅이 이름을 바꾸는 능력은 `FORMS`의 그 모드 `eskill`이 클립을 준다 — 가상적: 기계(`enemy_9029_acfnc_2`) `WithArmor`의 `SommonSquad` `Skill_1` → `B_Skill_1`(데이터 `A_Skill_1`). 추출이 모드별 스킬 클립을 싣지 않아 손으로 적음(묶음 줄).
+- 좌우 돌기: 그 기록의 `face`(빌드 `enemySkillCast`의 `abilityFace`, 이제 채널 아닌 클립 기록에도 — 0이면 안 돎: 툼스톤 `enemy_2008_flking`·머드락 `enemy_1511_mdrock` `RefreshShield` 등)가 1(기본)이면 시전 시작에 `aim`(fx의 `face ?? tgt`) 쪽으로 `enemyTurnToward`. 포트브레이커·살카즈 후예 처벌자의 키트는 이제 `{ faceTo }`를, 복핵의 해류사자 키트는 `face`(먹을 갑각)를 싣는다. 대상을 안 알리는 다른 키트는 돌지 않는다(묶음 줄). 얼굴 3(정면: 충격지계 `Launch`, `enemy_1509_mousek` `Mark` 둘째)은 렌더가 안 읽음.
+- 시험: `test/render/eskill-clip.test.js`(데이터의 한 클립·`len` 속도·`face` 0·`swing`·`ESKILL_SWUNG` 행 검사·`WithArmor`의 `B_Skill_1`·실제 키트의 `face`), `test/render/act3-shell-fx.test.js`. [화면 미확인]
+- 재발 방지: `test/render/eskill-clip.test.js`
+
 ## 적 공격 클립은 키 표로 (2026-11-14, 공식 클라에서 확인)
 
 적 능력의 `_animKey`는 키이고, 적 프리팹 뿌리 유닛 `_animator`의 `_animations` 표가 그것을 모델 클립 이름으로 바꾼다(sim.md 「일반 공격 타이밍」 「적 클립의 키 표」 — 시뮬은 이 클립으로 휘두름을 잰다). 화면의 적 모델 역할은 클립 이름으로 짐작했다(`tools/assets/anim-roles.mjs`). 그래서 두 시즌의 적 모델 302개 중 14종이 시뮬과 다른 클립을 틀었고, 막힘 공격(`_combat`)의 클립은 어느 적도 따로 틀지 않았다.

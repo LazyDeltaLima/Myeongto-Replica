@@ -240,6 +240,8 @@ function kitPunisher(ab) {
       for (const u of hit) hurt(b, e, u, e.s.atk, 'phys');   // one gone meanwhile (knocked out, withdrawn) is not alive
       if (dur > 0) for (const u of hit) if (u.alive) b.applyStatus(u, 'stun', { duration: dur, source: e });
     });
+    // the unit its Skill turns to as the cast starts (`_faceToTarget`): the first it strikes, its blocker before the rest
+    return hit[0] ? { faceTo: hit[0] } : null;
   }, { sil: true, cond: (b, e) => cost > 0 && P.sp >= cost && pick(b, e).length > 0 }), onCut(b, e) { off(b, e, P.lit); } }];
 }
 
@@ -444,7 +446,8 @@ function kitShellEater(ab) {
       if (a.ate || !sh || !(len > 0)) return;
       a.next = { dur: len };
       e.skillAnimUntil = b.time + len;
-      b.fx('enemySkill', { x: e.x, y: e.y, id: e.id, ability: s1.name, n: 1 });
+      // `face`: the shell its Skill turns to as it starts (AnimatedActionToTargetAbility, `_faceToTarget`)
+      b.fx('enemySkill', { x: e.x, y: e.y, id: e.id, ability: s1.name, n: 1, face: sh.id });
       atCastEvent(b, e, s1, () => {
         if (!sh.alive || a.ate) return;
         b.kill(sh, e);

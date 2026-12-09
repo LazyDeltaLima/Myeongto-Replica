@@ -1367,13 +1367,15 @@ export class SpineActor {
    * `_afterEndAnim`): `begin` once, `loop` until the `end` clip — from `endAt` game seconds (after `begin`), else so that it
    * closes the `total` —, and at `total` `after` plays as the skill's begin clip (mode skillBegin: the skill's idle / loop
    * follow). Attacks wait meanwhile (mode 'chant'), a 'skill' on only sets the flag. 予愿安洁莉娜 S2 (render/units.js glide).
-   * @param {{ begin?: string | null, loop?: string | null, end?: string | null, endAt?: number, total: number, after?: string }} o
+   * `speed`: the loop's playback speed when there is no `begin` (an enemy ability's one clip fitted to its cast,
+   * UnitView.onEnemySkill).
+   * @param {{ begin?: string | null, loop?: string | null, end?: string | null, endAt?: number, total: number, after?: string, speed?: number }} o
    */
-  chant({ begin, loop, end, endAt, total, after }) {
+  chant({ begin, loop, end, endAt, total, after, speed = 1 }) {
     if (this.dead || !(total > 0) || !this.has(loop)) return false;
     this.mode = 'chant';
     this.frozen = false;
-    if (this.has(begin)) { this._play(begin, false, { mix: 0.08 }); this._queue(loop, true); } else this._play(loop, true, { mix: 0.08 });
+    if (this.has(begin)) { this._play(begin, false, { mix: 0.08 }); this._queue(loop, true); } else this._play(loop, true, { mix: 0.08, ...(speed > 0 && speed !== 1 ? { timeScale: speed } : null) });
     this.chantEnd = this.has(end) ? end : null;
     const at = Number.isFinite(endAt) ? /** @type {number} */ (endAt) : total - (this.chantEnd ? this.dur(/** @type {string} */ (end)) : 0);
     this.chantEndAt = this.clock + Math.max(this.has(begin) ? this.dur(begin) : 0, at);

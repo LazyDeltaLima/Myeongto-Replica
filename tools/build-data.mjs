@@ -3283,9 +3283,9 @@ function enemySkillCast(ctx, manifest, spineId, key) {
       // its ThreePartChannelingAnimation clips ({ begin, loop, end, down?, up?, wait? } — the view plays them as the engine's
       // cast tells it: render/units.js onEnemySkill, server/sim/content/enemies.js castSkill)
       ...(s.chan && typeof s.chan === 'object' ? { chan: s.chan } : {}),
-      // where the channel's ability turns as its cast starts (abilityFace: `face` only when it is not 1, its target — 0 it
-      // keeps its facing: 萨卡兹子裔工匠's charge_gunctrl, “自在”'s ShieldBurst; render/units.js onEnemySkill)
-      ...(s.chan && typeof s.chan === 'object' ? abilityFace(s) : {}),
+      // where the ability that plays a channel or a clip turns as its cast starts (abilityFace: `face` only when it is not 1,
+      // its target — 0 it keeps its facing: 萨卡兹子裔工匠's charge_gunctrl, “自在”'s ShieldBurst; render/units.js onEnemySkill)
+      ...((s.chan && typeof s.chan === 'object') || dur > 0 ? abilityFace(s) : {}),
       // the channel's clips — their lengths and first OnAttack frames, the first of which the channel's ability waits for
       // (`_waitForAttackEvent`), or `_preDelay` when it does not (`wait` 0): content/enemies.js castStrikeAt
       ...(s.chan && typeof s.chan === 'object' ? {

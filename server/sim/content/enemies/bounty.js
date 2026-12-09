@@ -185,6 +185,10 @@ function kitUareap(ab) {
         land(b, e, t, atk);
       }, first + i * UAREAP_SHOT_EVERY);
     }
+    // the unit its F_Skill turns to as the cast starts (`_faceToTarget`: the ability's target, the one its first shot would
+    // take now) — no cast-target effects: each missile picks its own at its shot
+    const f = byPriority(e, inRange(b, e))[0];
+    return f ? { faceTo: f } : null;
   }, { cond: (b, e) => inRange(b, e).length > 0 })];
 }
 

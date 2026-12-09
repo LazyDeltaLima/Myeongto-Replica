@@ -1,6 +1,6 @@
 // test/render/eskill-clip.test.js — enemy abilities cast in a clip of their own (2026-11-12, docs/rules/fx.md 「규정 수배 카드 적」·
-// 「규정 살카즈 후예 무리」): the sim's fx 'enemySkill' { id, ability } plays the ability's clip once (render/units.js ESKILL_CLIPS
-// → SpineActor.chant), and the attacks meanwhile play no attack clip — 破城者's SkyProjectile fires its three missiles ('atk'
+// 「규정 살카즈 후예 무리」): the sim's fx 'enemySkill' { id, ability } plays the ability's one clip of the data (`skillCast.*.clip`,
+// 2026-12-10 — docs/rules/render.md 「적 스킬의 한 클립」; it was a hand table) once over the cast's `len` (SpineActor.chant), and the attacks meanwhile play no attack clip — 破城者's SkyProjectile fires its three missiles ('atk'
 // uareapMissile) inside its one F_Skill (it played F_Attack for each); 萨卡兹子裔责罚者 / 惩戒者 strike StunAttack in Skill;
 // “喷射罐”'s Flame — its normal attack, the ability its mode's `_attack` points at — is a three-part channel over the fx's `dur`,
 // in the way it faces its target `tgt`, from the data's `attackAnim.chan` (tools/local-extract/attack_timing.py
@@ -28,17 +28,17 @@ const MODES = path.join(ROOT, 'public/assets/local/fx/enemy-modes.json');
 const quiet = { warn() {}, error() {}, info() {} };
 const UAREAP = 'enemy_10123_uareap', DFAT = 'enemy_1362_dfat';
 
-let fake, UnitView, ESKILL_CLIPS, faceWay;
+let fake, UnitView, ESKILL_SWUNG, FORMS, faceWay;
 before(async () => {
   fake = installFakePixi();
-  ({ UnitView, ESKILL_CLIPS, faceWay } = await import('../../public/js/render/units.js'));
+  ({ UnitView, ESKILL_SWUNG, FORMS, faceWay } = await import('../../public/js/render/units.js'));
 });
 after(() => fake.restore());
 
 const tick = () => new Promise((r) => setImmediate(r));
 const cam = () => presetCamera('normal', { width: 1280, height: 720 });
 function store(id) {
-  const entry = assets.enemies[id].spine;
+  const entry = assets.enemies[id].spine ?? assets.enemies[id].spineLocal;
   const names = Object.keys(entry.animations || {});
   return {
     picture: () => null, image: async () => null, spineEntry: () => entry,
@@ -60,23 +60,22 @@ async function view(id, uid = 7, x = 8, y = 9, def = null) {
 let clock = 0;
 const frames = (v, s, dt = 1 / 60) => { for (let t = 0; t < s - 1e-9; t += dt) { clock += dt; v.update(dt, cam(), clock); } };
 
-test('ESKILL_CLIPS: each clip is in its model, and is the ability\'s clip in the extracted binding', (t) => {
-  const clips = (spec) => (typeof spec === 'string' ? [spec] : [spec.begin, spec.loop, spec.end, ...clips2(spec.down), ...clips2(spec.up)]);
-  const clips2 = (set) => (set ? [set.begin, set.loop, set.end] : []);
-  for (const [id, row] of Object.entries(ESKILL_CLIPS)) {
-    for (const [ability, spec] of Object.entries(row)) for (const clip of clips(spec)) assert.ok(assets.enemies[id]?.spine?.animations?.[clip] > 0, `${id} ${ability}: ${clip} in its model`);
-  }
-  if (!existsSync(MODES)) return t.skip('no extracted enemy bindings');
-  const modes = JSON.parse(readFileSync(MODES, 'utf8'));
-  for (const [id, row] of Object.entries(ESKILL_CLIPS)) {
-    // a one-clip cast is the binding's `anim`; a channel (ThreePartChannelingAnimation) is no `anim` of it — its clips are checked above
-    // (复核洋流使者's skill 1 has no effect of its own: no row in the binding — its clip is the prefab's, act3-shell-fx.test.js)
-    for (const [ability, clip] of Object.entries(row)) {
-      const sk = modes[id]?.skills?.[ability.toLowerCase()];
-      if (typeof clip === 'string' && sk) assert.equal(sk.anim, clip, `${id} ${ability}`);
+const A3D = getData({ log: quiet, season: 'act3autochess' }).enemies;
+const MAIN = getData({ log: quiet }).enemies;
+/** The data record of enemy `id` (the 规程 season's, else the default's). */
+const recOf = (id) => A3D[id] ?? MAIN[id];
+
+test('ESKILL_SWUNG: each row is an ability of the enemy\'s data with a one clip, and says why', () => {
+  let n = 0;
+  for (const [id, row] of Object.entries(ESKILL_SWUNG)) {
+    for (const [ability, why] of Object.entries(row)) {
+      n++;
+      assert.ok(typeof why === 'string' && why.length > 8, `${id} ${ability}: say why`);
+      const c = recOf(id)?.skillCast?.[ability.toLowerCase()];
+      assert.ok(c && typeof c.clip === 'string' && !c.chan, `${id} ${ability}: a one-clip skill of the data — remove the row when the data changed`);
     }
-    assert.equal(modes.enemy_10123_uareap?.skills?.skyprojectile?.anim, 'F_Skill', 'a bound one is checked');
   }
+  assert.ok(n >= 2, 'the list was read');
 });
 
 test('破城者 (real kit): SkyProjectile plays F_Skill once over its three missiles — no F_Attack for each —, then a plain attack plays F_Attack', async () => {
@@ -99,7 +98,7 @@ test('破城者 (real kit): SkyProjectile plays F_Skill once over its three miss
   const dur = assets.enemies[UAREAP].spine.animations.F_Skill;
   assert.ok(shots.at(-1)[0] - cast[0] < dur, 'all three inside the one F_Skill');
 
-  const v = await view(UAREAP, e.id);
+  const v = await view(UAREAP, e.id, 8, 9, ACT3.enemies[UAREAP]);
   let at = cast[0];
   assert.equal(v.onEnemySkill('SkyProjectile'), true);
   assert.equal(v.actor.current, 'F_Skill');
@@ -116,8 +115,8 @@ test('破城者 (real kit): SkyProjectile plays F_Skill once over its three miss
   assert.equal(v.actor.current, 'F_Attack', 'its next plain attack');
 });
 
-test('萨卡兹子裔责罚者: StunAttack plays Skill; a stun cuts it; only the listed abilities, and none shown after its clip would have ended', async () => {
-  const v = await view(DFAT);
+test('萨卡兹子裔责罚者: StunAttack plays Skill; a stun cuts it; only the abilities of its data, and none shown after its clip would have ended', async () => {
+  const v = await view(DFAT, 7, 8, 9, recOf(DFAT));
   assert.equal(v.onEnemySkill('StunAttack'), true);
   assert.equal(v.actor.current, 'Skill');
   v.onAttack(null, clock, 'enemy');
@@ -127,16 +126,16 @@ test('萨卡兹子裔责罚者: StunAttack plays Skill; a stun cuts it; only the
   assert.equal(v.actor.mode, 'stun', 'a stun cuts the cast clip');
   // (2026-12-07) a cut the view has no flag for (fear, 浮空, its kit): the sim's 'enemySkillEnd' for a cast that is no
   // channel (content/enemies.js onSkillCut) stops the clip
-  const f = await view(DFAT, 7);
+  const f = await view(DFAT, 7, 8, 9, recOf(DFAT));
   assert.equal(f.onEnemySkill('StunAttack'), true);
   frames(f, 0.3);
   assert.equal(f.onEnemySkillEnd('StunAttack'), true, 'its cast\'s end stops the one clip');
   assert.equal(f.onEnemySkillEnd('StunAttack'), false, 'a second end does nothing');
-  const w = await view(DFAT, 8);
-  assert.equal(w.onEnemySkill('Attack'), false, 'an ability the table does not list');
+  const w = await view(DFAT, 8, 8, 9, recOf(DFAT));
+  assert.equal(w.onEnemySkill('Attack'), false, 'an ability its data has no cast of');
   assert.equal(w.onEnemySkill('StunAttack', 2), false, 'shown 2 s late: its 1.6 s clip is over');
   assert.equal(w.log.includes('Skill'), false);
-  const u = await view(UAREAP, 9);
+  const u = await view(UAREAP, 9, 8, 9, recOf(UAREAP));
   assert.equal(u.onEnemySkill('StunAttack'), false, 'another enemy\'s ability');
 });
 
@@ -162,7 +161,6 @@ test('“喷射罐” (real kit): its Flame channel over the fx\'s `dur` — Att
   const A = assets.enemies[WINBOM].spine.animations;
   const def = getData({ log: quiet, season: 'act3autochess' }).enemies[WINBOM];
   assert.equal(def.attackAnim?.chan?.ability, 'Flame', 'data: its normal attack is the Flame channel (attackAnim.chan, attack_timing.py mode_channels)');
-  assert.ok(!ESKILL_CLIPS[WINBOM], 'no hand-table row: the view plays the data\'s channel');
   for (const [walls, pos, set] of [[[[10, 7]], [10, 6], 'Attack'], [[[9, 6]], [10, 6], 'Skill_Down']]) {
     const { h, e, rec } = field(WINBOM, walls, pos);
     h.runUntil(() => rec.some(([, x]) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4]?.ability === 'Flame'), 12);
@@ -191,7 +189,7 @@ test('“喷射罐” (real kit): its Flame channel over the fx\'s `dur` — Att
 
 test('render/app.js hands each fx \'enemySkill\' to its view, aimed at `face` (the unit it only turns to) or else `tgt`', () => {
   const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
-  assert.match(app, /if \(e\[1\] === 'enemySkill' && e\[4\] && typeof e\[4\]\.ability === 'string' && e\[4\]\.id != null\) \{\n {10}const ft = e\[4\]\.face \?\? e\[4\]\.tgt, t = ft != null \? views\.get\(ft\) : null;\n {10}views\.get\(e\[4\]\.id\)\?\.onEnemySkill\?\.\(e\[4\]\.ability, LATE\.get\(e\) \|\| 0, \{ dur: Number\(e\[4\]\.dur\) \|\| 0, hold: !!e\[4\]\.hold, aim: t \? \{ x: t\.x, y: t\.y \} : null \}\);/);
+  assert.match(app, /if \(e\[1\] === 'enemySkill' && e\[4\] && typeof e\[4\]\.ability === 'string' && e\[4\]\.id != null\) \{\n {10}const ft = e\[4\]\.face \?\? e\[4\]\.tgt, t = ft != null \? views\.get\(ft\) : null;\n {10}views\.get\(e\[4\]\.id\)\?\.onEnemySkill\?\.\(e\[4\]\.ability, LATE\.get\(e\) \|\| 0, \{ dur: Number\(e\[4\]\.dur\) \|\| 0, hold: !!e\[4\]\.hold, len: Number\(e\[4\]\.len\) \|\| 0, swing: !!e\[4\]\.swing, aim: t \? \{ x: t\.x, y: t\.y \} : null \}\);/);
 });
 
 test('“喷射罐”: the set follows its body direction — the target\'s FOUR_WAYS axis beyond 0.2 tiles, nearer the way it last walked (or last faced)', async () => {
@@ -382,7 +380,6 @@ test('重弩突袭者 (real kit): CrossAttack plays the data\'s channel over its
   const KEY = 'enemy_1404_msnip';
   const D = getData({ log: quiet });
   const A = assets.enemies[KEY].spine.animations;
-  assert.equal(ESKILL_CLIPS[KEY], undefined, 'not in the hand table');
   // a wall straight below it in its column (CrossTileRange: its row and column)
   const { h, e, rec } = field2(KEY, [[12, 5]], [10, 5]);
   const isCast = ([, x]) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4]?.ability === 'CrossAttack';
@@ -413,4 +410,62 @@ test('render/app.js hands each fx \'enemySkillEnd\' and \'enemyAttackFinish\' to
   const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
   assert.match(app, /if \(e\[1\] === 'enemySkillEnd' && e\[4\] && typeof e\[4\]\.ability === 'string' && e\[4\]\.id != null\) views\.get\(e\[4\]\.id\)\?\.onEnemySkillEnd\?\.\(e\[4\]\.ability\);/);
   assert.match(app, /if \(e\[1\] === 'enemyAttackFinish' && e\[4\] && typeof e\[4\]\.ability === 'string' && e\[4\]\.id != null\) views\.get\(e\[4\]\.id\)\?\.onEnemyAttackFinish\?\.\(e\[4\]\.ability\);/);
+});
+
+test('a one-clip skill of the data plays over the cast\'s `len` (UpdatePlaybackSpeed), turns to `aim` (`face` 1), and not when its swing plays it (`swing`)', async () => {
+  // 枯朽萃聚使徒's BornBugs: Skill (0.833 s, `max` −1) stretched to its 5 s cast (`_timeMode` 0, the attack interval)
+  const KEY = 'enemy_1321_wdarft';
+  const rec = recOf(KEY), c = rec.skillCast.bornbugs;
+  assert.ok(c.clip === 'Skill' && c.time === 0 && c.max === -1, 'data: BornBugs plays Skill to the attack time, unbounded');
+  const v = await view(KEY, 31, 8, 9, rec);
+  const was = v.visFacing;
+  assert.equal(v.onEnemySkill('BornBugs', 0, { len: 5, aim: { x: 8 - 3 * was, y: 9 } }), true);
+  assert.equal(v.actor.current, 'Skill');
+  assert.ok(Math.abs(v.actor.spine.state.tracks[0].timeScale - c.dur / 5) < 1e-6, 'the clip at clip ÷ cast speed');
+  assert.equal(v.visFacing, -was, 'turned to the target behind it');
+  frames(v, 4.9);
+  assert.equal(v.actor.mode, 'chant', 'the clip lasts the cast');
+  frames(v, 0.2);
+  assert.equal(v.actor.mode, 'base', 'and ends with it');
+  const n = await view(KEY, 32, 8, 9, rec);
+  assert.equal(n.onEnemySkill('BornBugs', 0, { len: 5, swing: 1 }), false, 'a cast its own swing plays: no clip of its own');
+  // an ability whose `face` is 0 keeps its facing (“墓碑”'s RefreshShield: abilityFace on a one-clip record)
+  const FK = 'enemy_2008_flking', fr = recOf(FK);
+  assert.equal(fr.skillCast.refreshshield.face, 0, 'data: RefreshShield `face` 0');
+  const f = await view(FK, 33, 8, 9, fr);
+  const fw = f.visFacing;
+  assert.equal(f.onEnemySkill('RefreshShield', 0, { len: fr.skillCast.refreshshield.dur, aim: { x: 8 - 3 * fw, y: 9 } }), true);
+  assert.equal(f.visFacing, fw, '`face` 0: no turn');
+});
+
+test('ESKILL_SWUNG: “碎铳之簧”\'s skill 1 plays no clip of its own (its kit\'s swing draws it)', async () => {
+  const KEY = 'enemy_9019_actrpb';
+  const v = await view(KEY, 41, 8, 9, recOf(KEY));
+  assert.equal(v.onEnemySkill('1', 0, { len: 3 }), false);
+});
+
+test('假想敌：械 in WithArmor: SommonSquad plays its hooker\'s B_Skill_1 (FORMS eskill), A_Skill_1 of the data otherwise', async () => {
+  const KEY = 'enemy_9029_acfnc_2';
+  assert.equal(recOf(KEY).skillCast.sommonsquad.clip, 'A_Skill_1');
+  assert.equal(FORMS[KEY].WithArmor.eskill.SommonSquad, 'B_Skill_1');
+  const v = await view(KEY, 51, 8, 9, recOf(KEY));
+  assert.equal(v.onEnemySkill('SommonSquad', 0, { len: 3.467 }), true);
+  assert.equal(v.actor.current, 'A_Skill_1');
+  const w = await view(KEY, 52, 8, 9, recOf(KEY));
+  w.setForm('WithArmor');
+  assert.equal(w.onEnemySkill('SommonSquad', 0, { len: 3.467 }), true);
+  assert.equal(w.actor.current, 'B_Skill_1');
+});
+
+test('破城者 / 萨卡兹子裔责罚者 (real kits): the cast names the unit it turns to (`face`) — no cast target for the effects', () => {
+  for (const [key, walls, ability] of [[UAREAP, [[10, 7], [9, 6]], 'SkyProjectile'], [DFAT, [[10, 6], [10, 4], [12, 7], [9, 5]], 'StunAttack']]) {
+    const { h, rec } = field(key, walls, [10, 6]);
+    const isCast = ([, x]) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4]?.ability === ability;
+    h.runUntil(() => rec.some(isCast), 40);
+    const hit = rec.find(isCast);
+    assert.ok(hit, `${key}: ${ability} cast`);
+    const [, cast] = hit;
+    assert.ok(h.allies().some((u) => u.id === cast[4].face), `${key} ${ability}: 'enemySkill' face ${cast[4].face} is a unit of the field`);
+    assert.equal(cast[4].tgt, undefined, `${key}: no tgt`);
+  }
 });
