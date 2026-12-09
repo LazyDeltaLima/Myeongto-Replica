@@ -500,9 +500,32 @@ export function customDiffs(raw, base = {}) {
 }
 
 /**
+ * The shop pools' official multipliers of a match — server/match/gamedata.js poolCopies / itemPoolCopies, and the custom
+ * rules' table of a room: operators 1 in 独立模拟, economy.coopPoolMultiplier (2) in a 同盟 match, and in an 8-player match
+ * eightPlayer.coopPoolMultiplier (4) at 8 players, linear from the 4-player one by `share` (constants.js largeShareOf);
+ * equipment 1, and in an 8-player match eightPlayer.itemPoolMultiplier (2) at 8 players, linear from 1. The caller
+ * multiplies the official count and rounds.
+ * @param {{ economy?: { coopPoolMultiplier?: unknown } | null, eightPlayer?: { coopPoolMultiplier?: unknown, itemPoolMultiplier?: unknown } | null } | null | undefined} config
+ * @param {{ solo: boolean, large: boolean, share: number }} match `large`: an 8-seat co-op match
+ * @returns {{ chess: number, items: number }}
+ */
+export function poolMultipliers(config, { solo, large, share }) {
+  /** @param {unknown} v @param {number} d */
+  const pos = (v, d) => (Number.isInteger(v) && /** @type {number} */ (v) > 0 ? /** @type {number} */ (v) : d);
+  const coop = pos(config?.economy?.coopPoolMultiplier, 1);
+  const big = large && !solo && config?.eightPlayer && typeof config.eightPlayer === 'object' ? config.eightPlayer : null;
+  /** @param {number} v4 @param {number} v8 */
+  const at = (v4, v8) => v4 + (v8 - v4) * share;
+  return {
+    chess: solo ? 1 : big ? at(coop, pos(big.coopPoolMultiplier, coop)) : coop,
+    items: big ? at(1, pos(big.itemPoolMultiplier, 1)) : 1,
+  };
+}
+
+/**
  * A shop pool size under a custom percent (pool.chess / pool.items): the official count of the match — the room size's
- * multiplier already in it (co-op ×2, 8 players ×4, the 8 players' equipment ×2: server/match/gamedata.js poolCopies /
- * itemPoolCopies) — × pct ÷ 100, rounded, never below 1 while the official count is above 0. No percent: the count.
+ * multiplier already in it (poolMultipliers) — × pct ÷ 100, rounded, never below 1 while the official count is above 0.
+ * No percent: the count.
  * @param {number} n @param {number | null | undefined} pct
  */
 export function customPoolCount(n, pct) {

@@ -1961,6 +1961,7 @@
   "每名干员在共享卡池中的张数（自选干员的个人库存也一样）": "Copies of each Operator in the shared pool (a Custom Squad Operator's own stock too)",
   "装备库存": "Equipment Stock",
   "每件商店装备全队同时持有的上限": "How many of each shop Equipment the whole team can hold at once",
+  "{n} 名博士开局的 8 人同盟": "8-Doctor Alliance starting with {n}",
   "{who}的每阶数量 — 部分干员和装备的官方数量与本阶不同，同样按比例增减": "{who}, per tier — a few Operators and Equipment have their own official count, scaled the same way",
   "干员（官方）": "Operators (official)",
   "干员（自定义）": "Operators (custom)",

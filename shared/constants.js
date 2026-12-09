@@ -25,6 +25,14 @@ export const LARGE_SEATS = 8;
  */
 export const LARGE_MIN_PLAYERS = 5;
 export const ROOM_SIZES = Object.freeze([MAX_SEATS, LARGE_SEATS]);
+/**
+ * The 8-player numbers' share in an 8-seat match that starts with `players` seats filled: 0 at MAX_SEATS or fewer, 1 at
+ * LARGE_SEATS, linear between (and 1 when `players` is not a positive integer) — server/match/gamedata.js largeAt, and the
+ * custom rules' shop pool table for a room's head count.
+ * @param {unknown} players
+ */
+export const largeShareOf = (players) => (Number.isInteger(players) && /** @type {number} */ (players) > 0
+  ? Math.min(1, Math.max(0, (/** @type {number} */ (players) - MAX_SEATS) / (LARGE_SEATS - MAX_SEATS))) : 1);
 /** The seat count of a room / match size (anything else is the 4-seat co-op room). @param {unknown} size */
 export const seatsOf = (size) => (size === LARGE_SEATS ? LARGE_SEATS : MAX_SEATS);
 /**

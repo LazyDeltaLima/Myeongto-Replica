@@ -890,13 +890,16 @@ export function RoomScreen() {
   const roomRules = resolveRuleset(room.ruleset);
   const isCustom = roomRules.preset === 'custom';
   const rulesEditable = /** @type {NonNullable<ReturnType<typeof rulesetOption>>} */ (rulesetOption(room, me.playerId)).editable;
-  // 自定义 rules: the host edits the room's (sent at once), anybody else views them, live
+  // 自定义 rules: the host edits the room's (sent at once), anybody else views them, live. The size is the one on screen
+  // (选择模拟协议's 人数 while the host changes it), the head count the room's now (an 8-seat room's shop pool follows it)
+  const rulesSize = proto ? proto.size : room.size;
+  const seatedNow = () => roomFacts(store.get().room, me.playerId).occupied.length;
   const customGear = !isCustom ? null
     : rulesEditable
-      ? () => openCustomRules({ rules: roomRules.custom, roomMode: room.mode, difficulty: room.difficulty, grade: graded ? room.grade : null, size: room.size,
-        onApply: (custom) => run('rules', () => net.request('room.setRuleset', { preset: 'custom', custom })) })
-      : () => openCustomRules({ rules: roomRules.custom, readonly: true, roomMode: room.mode, difficulty: room.difficulty, grade: graded ? room.grade : null, size: room.size,
-        live: () => store.get().room?.ruleset?.custom ?? null });
+      ? () => openCustomRules({ rules: roomRules.custom, roomMode: room.mode, difficulty: room.difficulty, grade: graded ? room.grade : null, size: rulesSize,
+        players: seatedNow, onApply: (custom) => run('rules', () => net.request('room.setRuleset', { preset: 'custom', custom })) })
+      : () => openCustomRules({ rules: roomRules.custom, readonly: true, roomMode: room.mode, difficulty: room.difficulty, grade: graded ? room.grade : null, size: rulesSize,
+        players: seatedNow, live: () => store.get().room?.ruleset?.custom ?? null });
   // spectator seats: the host frees one; a spectator takes a free player seat with room.join of this room
   /** @param {string} playerId */
   const removeSpectator = (playerId) => run(`rs${playerId}`, () => net.request('room.removeSpectator', { playerId }));
@@ -981,7 +984,7 @@ export function RoomScreen() {
   const keepsCustom = proto?.ruleset === 'custom' && isCustom;
   const protoCustom = keepsCustom ? { ...customRules, draft: roomRules.custom } : customRules;
   const editCustom = () => (keepsCustom ? customGear?.()
-    : openCustomRules({ rules: customDraft(), roomMode: room.mode, difficulty: proto?.difficulty || room.difficulty, grade: proto ? proto.grade : graded ? room.grade : null, size: room.size }));
+    : openCustomRules({ rules: customDraft(), roomMode: room.mode, difficulty: proto?.difficulty || room.difficulty, grade: proto ? proto.grade : graded ? room.grade : null, size: rulesSize, players: seatedNow }));
 
   const statusLine = !online
     ? html`<span class="t-orange"><${Icon} name="wifiOff" />${t('连接中断，正在重连…')}</span>`

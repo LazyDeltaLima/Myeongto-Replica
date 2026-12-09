@@ -27,8 +27,8 @@
 import { getConfig, getMode } from '../data.js';
 import { isShopItem } from '../sim/simdata.js';
 import { standInRecord } from '../../shared/standIn.js';
-import { customRoundPlan, customPlanMode, customEnemyRows, customSpRound, customPrepSeconds, keepUnbanned, customPoolCount, customBanLimits, lpSharedBandOff } from '../../shared/ruleset.js';
-import { BOND_LAYER_CAP, LARGE_SEATS, MAX_SEATS } from '../../shared/constants.js';
+import { customRoundPlan, customPlanMode, customEnemyRows, customSpRound, customPrepSeconds, keepUnbanned, customPoolCount, poolMultipliers, customBanLimits, lpSharedBandOff } from '../../shared/ruleset.js';
+import { BOND_LAYER_CAP, LARGE_SEATS, MAX_SEATS, largeShareOf } from '../../shared/constants.js';
 
 /**
  * @param {Readonly<Record<string, any>> | null | undefined} map any: a data file — its records are read field by field by ~190 callers of the accessors below (a typed record per file is types/ work)
@@ -187,8 +187,9 @@ export class GameData {
     /** config.eightPlayer in an 8-player co-op match (header), else null */
     this.large = seats === LARGE_SEATS && !this.isSolo && big && typeof big === 'object' ? big : null;
     /** the 8-player numbers' share in this match (largeAt): 0 at 4 players or fewer, 1 at 8 (and when `players` is missing) */
-    this.largeShare = !this.large ? 0 : Number.isInteger(players) && /** @type {number} */ (players) > 0
-      ? Math.min(1, Math.max(0, (/** @type {number} */ (players) - MAX_SEATS) / (LARGE_SEATS - MAX_SEATS))) : 1;
+    this.largeShare = !this.large ? 0 : largeShareOf(players);
+    /** the shop pools' official multipliers (shared/ruleset.js poolMultipliers: also the custom rules' pool table) */
+    this.poolMultipliers = poolMultipliers(this.config, { solo: this.isSolo, large: !!this.large, share: this.largeShare });
     const chess = this.raw.chess && typeof this.raw.chess === 'object' ? this.raw.chess : {};
     this._chess = chess;
     this._items = this.raw.items && typeof this.raw.items === 'object' ? this.raw.items : {};
@@ -509,9 +510,7 @@ export class GameData {
     const pc = this.economy.poolCopies;
     const v = ov && typeof ov === 'object' && Number.isInteger(ov[baseId]) && ov[baseId] >= 0 ? ov[baseId] : (pc && typeof pc === 'object' ? pc[tier] : undefined);
     const base = Number.isInteger(v) && v >= 0 ? v : (DEFAULTS.poolCopies[tier] ?? 10);
-    const coop = posIntOr(this.economy.coopPoolMultiplier, 1);
-    const multiplier = this.isSolo ? 1 : this.large ? this.largeAt(coop, posIntOr(this.large.coopPoolMultiplier, coop)) : coop;
-    return customPoolCount(Math.round(base * multiplier), this.custom?.pool?.chess);
+    return customPoolCount(Math.round(base * this.poolMultipliers.chess), this.custom?.pool?.chess);
   }
 
   /**
@@ -526,8 +525,7 @@ export class GameData {
     const base = this.baseIdOf(id), rec = this.item(base);
     if (!rec || !isShopItem(rec)) return null;
     const count = this.economy.itemPoolCopiesOverrides?.[base] ?? this.economy.itemPoolCopies?.[rec.tier];
-    const multiplier = this.large ? this.largeAt(1, posIntOr(this.large.itemPoolMultiplier, 1)) : 1;
-    return Number.isInteger(count) && count >= 0 ? customPoolCount(Math.round(count * multiplier), this.custom?.pool?.items) : null;
+    return Number.isInteger(count) && count >= 0 ? customPoolCount(Math.round(count * this.poolMultipliers.items), this.custom?.pool?.items) : null;
   }
 
   /**

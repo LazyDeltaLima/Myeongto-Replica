@@ -12,7 +12,7 @@
 // stages; a 规程等级 room (`grade`) compares with that grade's mode, the bond ban counts keep the season's range
 // (customBanLimits), and 收录上半战场 shows only where this season's data has those stages.
 //
-//   openCustomRules({ rules, readonly, roomMode, difficulty, grade, size, onApply })   CustomRulesDialog (mounted by the lobby and the room)
+//   openCustomRules({ rules, readonly, roomMode, difficulty, grade, size, players, onApply })   CustomRulesDialog (mounted by the lobby and the room)
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Button, Modal, confirmDialog, Roman, roman } from './components.js';
@@ -27,7 +27,7 @@ import {
   encodeCustomCode, decodeCustomCode, CUSTOM_NAME_MAX,
 } from './customRulesStore.js';
 import {
-  sanitizeCustom, customDiffs, customRoundPlan, customPrepSeconds, customStagePool, customPoolCount, CUSTOM_OFFICIAL, CUSTOM_CASUAL,
+  sanitizeCustom, customDiffs, customRoundPlan, customPrepSeconds, customStagePool, customPoolCount, poolMultipliers, CUSTOM_OFFICIAL, CUSTOM_CASUAL,
   CUSTOM_LIMITS, CUSTOM_FIRST_HALF_STAGES, OFFICIAL_TYPE_COUNT, officialBans, customBanLimits, seasonOfficialOptions, customEnemyRows,
   customPlanMode, customBaseMode, customSpDefault, customSpRound, customSpCards, withCustomRound, enemyEffectStep, enemyEffectBuffs, enemySupplyBuff,
   ENEMY_FOLD_START, customMatchRows, CUSTOM_SP_FAMILIES, CUSTOM_SP_MIN_FAMILIES,
@@ -35,7 +35,7 @@ import {
 import { BASE_LABELS, SP_SHORT, weightPct, fxVals } from './customSummary.js';
 import { borrowSeasons, fitCustomToSeason, lendableBoss, lendableStage, lendableType, sameField } from '../../../shared/seasonBorrow.js';
 import { seasonInfo } from '../../../shared/seasons.js';
-import { modeIdFor, DIFFICULTIES, LARGE_SEATS, isGrade, gradeDifficulty } from '../../../shared/constants.js';
+import { modeIdFor, DIFFICULTIES, LARGE_SEATS, LARGE_MIN_PLAYERS, isGrade, gradeDifficulty, largeShareOf } from '../../../shared/constants.js';
 import { t, N_ } from '../../../shared/i18n.js';
 
 /** @import { CustomSettings, BanCounts, CustomRound, SpWeights, PlanRound, EffectMode } from '../../../shared/ruleset.js' */
@@ -48,7 +48,7 @@ import { t, N_ } from '../../../shared/i18n.js';
  * @typedef {{ work: Rules, set: (sec: RuleSection, k: string, v: unknown) => void,
  *   setWork: (next: Rules | ((w: Rules) => Rules)) => void, readonly: boolean, solo: boolean, mode: Bag | null, bans: BanCounts | null,
  *   banLimits: ReturnType<typeof customBanLimits>, base: { bans: BanCounts | null, rounds: number | null }, difficulty: string,
- *   size: number, config: Bag | null, modeId: string, graded: boolean }} PaneProps
+ *   size: number, players: number | null, config: Bag | null, modeId: string, graded: boolean }} PaneProps
  */
 /** @typedef {Event & { target: HTMLInputElement }} InputEv */
 
@@ -71,7 +71,8 @@ const TABS = [
 
 /**
  * @typedef {{ open: boolean, seq: number, rules: Rules | null, readonly: boolean, live: (() => unknown) | null,
- *   roomMode: string, difficulty: string, grade: number | null, size?: number, onApply: ((rules: Rules) => void) | null }} DialogState
+ *   roomMode: string, difficulty: string, grade: number | null, size?: number, players?: (() => number) | null,
+ *   onApply: ((rules: Rules) => void) | null }} DialogState
  */
 export const customDialogStore = createStore(/** @type {DialogState} */ ({ open: false, seq: 0, rules: null, readonly: false, live: null, roomMode: 'coop', difficulty: 'FUNNY', grade: null, onApply: null }));
 
@@ -79,14 +80,16 @@ export const customDialogStore = createStore(/** @type {DialogState} */ ({ open:
  * Open the settings. `onApply(rules)` runs after 应用 (the lobby picks custom, a room's host sends room.setRuleset).
  * `live` (read-only): a function giving the settings to show now — a room's, which its host may change meanwhile.
  * `size`: the room's seat count (an 8-seat room compares with the 8-player official values — shared/ruleset.js officialBans).
+ * `players`: a function giving the seats a room has filled now — an 8-seat room's shop pool follows its head count
+ * (PoolSec); without it an 8-seat room shows the full eight.
  * `grade`: a 规程 solo room's 规程等级 (its mode and difficulty are the grade's), null elsewhere.
  * @param {{ rules: unknown, readonly?: boolean, live?: (() => unknown) | null, roomMode?: 'solo'|'coop', difficulty?: string,
- *   grade?: number | null, size?: number, onApply?: ((rules: Rules) => void) | null }} opts
+ *   grade?: number | null, size?: number, players?: (() => number) | null, onApply?: ((rules: Rules) => void) | null }} opts
  */
-export function openCustomRules({ rules, readonly = false, live = null, roomMode = 'coop', difficulty = 'FUNNY', grade = null, size = 4, onApply = null }) {
+export function openCustomRules({ rules, readonly = false, live = null, roomMode = 'coop', difficulty = 'FUNNY', grade = null, size = 4, players = null, onApply = null }) {
   const graded = roomMode === 'solo' && isGrade(grade);
   customDialogStore.set((s) => ({ open: true, seq: s.seq + 1, rules: sanitizeCustom(rules), readonly, live: readonly ? live : null, roomMode,
-    difficulty: graded ? gradeDifficulty(/** @type {number} */ (grade)) : DIFFICULTIES.includes(difficulty) ? difficulty : 'FUNNY', grade: graded ? grade : null, size, onApply }));
+    difficulty: graded ? gradeDifficulty(/** @type {number} */ (grade)) : DIFFICULTIES.includes(difficulty) ? difficulty : 'FUNNY', grade: graded ? grade : null, size, players, onApply }));
 }
 
 export const closeCustomRules = () => customDialogStore.set({ open: false, onApply: null, live: null });
@@ -97,7 +100,7 @@ export function CustomRulesDialog() {
   useEffect(() => closeCustomRules, []);
   if (!st.open) return null;
   return html`<${CustomRulesBody} key=${st.seq} init=${st.rules} readonly=${st.readonly} live=${st.live} roomMode=${st.roomMode}
-    difficulty=${st.difficulty} grade=${st.grade} size=${st.size} onApply=${st.onApply} />`;
+    difficulty=${st.difficulty} grade=${st.grade} size=${st.size} players=${st.players ?? null} onApply=${st.onApply} />`;
 }
 
 /** @param {number} n */
@@ -184,14 +187,16 @@ async function fitToSeason(rules, from) {
 
 /**
  * @param {{ init: Rules, readonly: boolean, live: (() => unknown) | null, roomMode: string, difficulty: string,
- *   grade: number | null, size: number, onApply: ((rules: Rules) => void) | null }} p
+ *   grade: number | null, size: number, players: (() => number) | null, onApply: ((rules: Rules) => void) | null }} p
  */
-function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, size, onApply }) {
+function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, size, players, onApply }) {
   useData('config', 'bonds', 'bosses', 'stages', 'factions', 'assets', 'local', 'effects', 'choices', 'items');
   const [own, setWork] = useState(init);
   // read-only: what the room has now (its host may change it while this is open)
   const liveRules = useStore(() => (live ? live() : null));
   const work = readonly && liveRules ? sanitizeCustom(liveRules) : own;
+  // the room's filled seats now (an 8-seat room's shop pool follows them; people join and leave while this is open)
+  const seated = useStore(() => (players ? players() : null));
   const [tab, setTabState] = useState(() => { const v = loadPref('customRules.tab', 'bonds'); return TABS.some((x) => x.id === v) ? v : 'bonds'; });
   const [renaming, setRenaming] = useState(/** @type {string | null} */ (null));
   const [paste, setPaste] = useState(/** @type {{ text: string, copy?: boolean } | null} */ (null));
@@ -302,7 +307,7 @@ function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, si
       <${Button} variant="secondary" size="sm" icon="close" onClick=${() => setPaste(null)}>${t('关闭窗口')}<//>
     </div>` : null;
 
-  const ctx = { work, set, readonly, solo, mode, bans, banLimits, base, difficulty, size, config, setWork, modeId, graded: grade != null };
+  const ctx = { work, set, readonly, solo, mode, bans, banLimits, base, difficulty, size, players: seated, config, setWork, modeId, graded: grade != null };
   const Pane = PANES[tab];
 
   const actions = readonly
@@ -1126,7 +1131,7 @@ function StagesPane({ work, set, setWork, readonly, mode }) {
 
 
 /** @param {PaneProps} p */
-function FlowPane({ work, set, readonly, solo, mode, size, config }) {
+function FlowPane({ work, set, readonly, solo, mode, size, players, config }) {
   const plan = mode ? customRoundPlan(customPlanMode(mode, config?.modes, work.enemies.base), work.flow.rounds) : { rounds: [], hidden: null };
   /** @param {number} src */
   const prepOf = (src) => mode?.rounds?.[src]?.prepTime ?? null;
@@ -1175,7 +1180,7 @@ function FlowPane({ work, set, readonly, solo, mode, size, config }) {
         <${Switch} on=${work.flow.bandDup} disabled=${readonly} onChange=${(/** @type {boolean} */ v) => set('flow', 'bandDup', v)} />
       <//>
     <//>`}
-    <${PoolSec} work=${work} set=${set} readonly=${readonly} solo=${solo} size=${size} config=${config} />
+    <${PoolSec} work=${work} set=${set} readonly=${readonly} solo=${solo} size=${size} players=${players} config=${config} />
     <${Sec} title=${t('其他便利功能')} sub=${t('休闲规则的项目')}>
       <${Row} label=${t('移动型领袖路线预览')} note=${t('最终攻势休整期中敌方领袖将要走的路线')} official=${t('官方：没有')}>
         <${Switch} on=${work.flow.routePreview} disabled=${readonly} onChange=${(/** @type {boolean} */ v) => set('flow', 'routePreview', v)} />
@@ -1184,19 +1189,22 @@ function FlowPane({ work, set, readonly, solo, mode, size, config }) {
 }
 
 /**
- * The shop pool sizes (pool.chess / pool.items): two percents and the per-tier counts they give in a room of this size —
- * the official count already holds the room's multiplier (server/match/gamedata.js poolCopies / itemPoolCopies).
- * @param {Pick<PaneProps, 'work' | 'set' | 'readonly' | 'solo' | 'size' | 'config'>} p
+ * The shop pool sizes (pool.chess / pool.items): two percents and the per-tier counts they give in a room of this size
+ * and head count — the official count holds the match's multiplier (shared/ruleset.js poolMultipliers, as
+ * server/match/gamedata.js poolCopies / itemPoolCopies). An 8-seat room counts its filled seats, never fewer than it
+ * starts with (LARGE_MIN_PLAYERS), all eight without `players`.
+ * @param {Pick<PaneProps, 'work' | 'set' | 'readonly' | 'solo' | 'size' | 'players' | 'config'>} p
  */
-function PoolSec({ work, set, readonly, solo, size, config }) {
+function PoolSec({ work, set, readonly, solo, size, players, config }) {
   const eco = config?.economy || {};
-  const big = !solo && size === LARGE_SEATS ? config?.eightPlayer || {} : null;
-  const chessMul = solo ? 1 : (big?.coopPoolMultiplier || eco.coopPoolMultiplier || 1);
-  const itemMul = big?.itemPoolMultiplier || 1;
+  const large = !solo && size === LARGE_SEATS;
+  const heads = large && Number.isInteger(players) ? Math.min(LARGE_SEATS, Math.max(LARGE_MIN_PLAYERS, /** @type {number} */ (players))) : LARGE_SEATS;
+  const mul = poolMultipliers(config, { solo, large, share: largeShareOf(heads) });
   const tiers = [1, 2, 3, 4, 5, 6];
-  const chess = tiers.map((k) => (eco.poolCopies?.[k] ?? 0) * chessMul);
-  const items = tiers.map((k) => (eco.itemPoolCopies?.[k] ?? 0) * itemMul);
-  const who = solo ? t('独立模拟') : t('{n} 人同盟', { n: size === LARGE_SEATS ? LARGE_SEATS : 4 });
+  const chess = tiers.map((k) => Math.round((eco.poolCopies?.[k] ?? 0) * mul.chess));
+  const items = tiers.map((k) => Math.round((eco.itemPoolCopies?.[k] ?? 0) * mul.items));
+  const who = solo ? t('独立模拟') : !large ? t('{n} 人同盟', { n: 4 })
+    : heads < LARGE_SEATS ? t('{n} 名博士开局的 8 人同盟', { n: heads }) : t('{n} 人同盟', { n: LARGE_SEATS });
   /**
    * @param {'chess' | 'items'} k
    * @param {string} label
