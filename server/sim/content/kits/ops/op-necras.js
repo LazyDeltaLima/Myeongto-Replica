@@ -181,7 +181,8 @@ export default {
       for (const e of battle.foesInRadius(s.x, s.y, rad, true)) {
         if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'necras:s1'] });
       }
-      battle.fx('aoe', { x: s.x, y: s.y, radius: rad, id: unit.id, skill: 'necras:s1' });
+      // `tok`: the summon — necras_t_3's CreateEffect token_necras_skeltn1_range_01 on it (render/fx/kitofficial.js 'aoe')
+      battle.fx('aoe', { x: s.x, y: s.y, radius: rad, id: unit.id, skill: 'necras:s1', tok: s.id });
     };
 
     /** The T1 upgrade (or, every summon upgraded, the heal of the lowest one) — never the special form. */
@@ -199,7 +200,8 @@ export default {
         s1Strike(battle, unit, s);
       }
       battle.heal(s, s, s.s.maxHp, { self: true, ignoreHealFree: true });
-      battle.fx('grow', { x: s.x, y: s.y, id: s.id });
+      // `src` her; `up` an upgrade (necras_t_1[upgrade]'s effects), not the heal alone (necras_token_heal creates none)
+      battle.fx('grow', { x: s.x, y: s.y, id: s.id, src: unit.id, ...(fresh.length ? { up: 1 } : {}) });
       return true;
     };
 
@@ -267,7 +269,7 @@ export default {
       // prefab's Skill mode range (怨火缠身), not its Default / Dragon attack range (PhysicsRange.UpdateExtend)
       d.mem.necrasExt = third ? num(b3['attack@ability_range_forward_extend'], 1) * third : 0;
       battle.heal(d, d, d.s.maxHp * num(b3['attack@hp_ratio']), { self: true, ignoreHealFree: true });
-      battle.fx('grow', { x: d.x, y: d.y, id: d.id, n });
+      battle.fx('grow', { x: d.x, y: d.y, id: d.id, src: unit.id, n });   // `n`: necras_upgrade_dragon's upgrade_cnt
     };
 
     /** 悲叹的仆役 kit (`def` = its token def for her loadout: 怨火缠身 only when she carries S3). */
@@ -284,7 +286,7 @@ export default {
         const keys = absoluteRangeKeys(grid, me.tileR, me.tileC, me.dir, (me.s.rangeExtend || 0) + (me.mem.necrasExt || 0));
         const targets = b.enemiesInKeys(keys, me, { canHitFly: false });
         if (targets.length) b.forceAttack(me, targets, { face: 'D' });   // `_faceToDefault`
-        b.fx('aoe', { x: me.x, y: me.y, radius: 1, id: me.id, skill: 'necras:dragon' });
+        b.fx('aoe', { x: me.x, y: me.y, radius: 1, id: me.id, src: owner.id, skill: 'necras:dragon' });   // `src`: her (no stand-in)
       };
       /** @type {KitSkill | null} */
       const dragonSkill = sk && sk.id === 'sktok_necras_skeltn_3' ? {
@@ -384,13 +386,13 @@ export default {
               unit.mem.necrasLinks = links;
               const dur = skill.timeLeft;
               for (const l of links) {
-                if (battle.applyStatus(l.e, 'sleep', { duration: dur, source: unit })) battle.fx('sleep', { x: l.e.x, y: l.e.y, id: l.e.id });
+                if (battle.applyStatus(l.e, 'sleep', { duration: dur, source: unit })) battle.fx('sleep', { x: l.e.x, y: l.e.y, id: l.e.id, src: unit.id });
               }
               const scale = num(b2.atk_scale);
               const every = num(b2.interval, 0.5);
               battle.every(every, (b, sc) => {
                 if (!live()) { sc.cancel(); return; }
-                for (const l of links) if (!l.done && !broken(l)) b.dealDamage(unit, l.e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'necras:s2'] });
+                for (const l of links) if (!l.done && !broken(l)) b.dealDamage(unit, l.e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'necras:s2'], moment: 'necras_s_2' });
               }, { owner: unit });
             };
             const pre = Number(skill.cast?.pre);

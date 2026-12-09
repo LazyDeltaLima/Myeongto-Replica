@@ -40,6 +40,7 @@ export const HIT_KEYS = Object.freeze(['bubble_t_1[atk_down]', 'etlchi_s_2[aoe]'
   'projectile_chr_bdhkgt_s2',   // (2026-12-02) 지에윈 S2's disc hits (op-bdhkgt.js)
   'projectile_chr_narant_s2',   // (2026-12-09) 娜仁图亚 S2's way back (op-narant.js)
   'skchr_morphs_1',   // (2026-12-03) 莫菲丝 S1's strike (op-morphs.js)
+  'necras_s_2',   // (2026-12-09) 死芒 S2's tick on a linked enemy (op-necras.js)
   // 묶음 S6 (2026-10-24)
   'clemnt_t1[dice_damage]', 'ghost2_s_3[attack]', 'blkkgt_s_2[blocked]', 'blkkgt_s_2[not_blocked]', 'sbell2_t1[enemy_enter]',
   'sbell2_t1[s2_dot]', 'vulpis_t_1[vfx]', 'ascln_s_2[enemy]', 'char_4146_nymph/Modes/S3/Body/Attack', 'snhunt_t[effect]',

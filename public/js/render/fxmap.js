@@ -575,6 +575,9 @@ export const TALENT_ALWAYS = Object.freeze(/** @type {Record<string, TalentKey>}
   // (2026-12-09) 娜仁图亚 T1 “我见，我得”: Others/Direction/Talents/1's PassiveBuffAbility puts narant_t_1[steal] (INFINITY,
   // overrideEffectKey narant_buff_01) on her from deployment — every form has the talent; the steals themselves create no effect
   char_4138_narant: talentKey('narant_t_1[steal]'),
+  // (2026-12-09) 死芒 T2 回光黯淡: Others/Direction/Talents/2 (AuraAbility, as 熏衣草's) holds `_passiveBuffs` necras_t_2 (INFINITY,
+  // overrideEffectKey necras_buff_01) on her from deployment; its `_buffs` (on her and her summons) carry no effect
+  char_450_necras: talentKey('necras_t_2'),
   // 사일런스 더 패러디그매틱 (규정 기물) Others/Direction/Talents/1: its PassiveBuffAbility puts slent2_t_1[eff] (INFINITY,
   // overrideEffectKey slent2_buff_01: a held floor glow) on herself — not on the allies of her range (2026-11-10)
   char_1031_slent2: talentKey('slent2_t_1[eff]'),   // Others/Direction/Talents/1: akkord_t_1[atk] (ATK, INFINITY) on her (2026-10-24, 묶음 S2)

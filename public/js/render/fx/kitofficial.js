@@ -74,6 +74,10 @@ import { whenPlays } from './conds.js';
  */
 /** @param {string} n @param {string} [on] */
 const once = (n, on = 'op') => ({ n, on, life: 'once' });
+/** 死芒's 悲叹的仆役's effects (its own bundle): once on the event's unit `on`. */
+const NECRAS_TOKEN = 'necras_token';
+/** @param {string} n @param {string} [on] */
+const necrasToken = (n, on = 'id') => ({ n, on, life: 'once', bundle: NECRAS_TOKEN });
 const CRAB_SPEED = 10;   // kits/ops/op-ironmn.js CRAB_SPEED: the sim's shot lands then
 /** 引星棘刺's special alchemy unit (projectile_chr_thorn2_e003_s*): AdvancedMovement `_speed` (tiles / s); its reach time comes with the event. */
 const THORN2_EXTRA_SPEED = 10;
@@ -236,6 +240,24 @@ export const KIT_OFFICIAL = {
   // ON_OTHER_RESISTABLE_BUFF_START creates lumen_buff_01_hit on its BUFF_OWNER, the ally it heals (묶음 S3: S2 had it on her;
   // its HP-ratio and cooldown conditions are the sim's). The mark stays (`pass`). Her ready glow ([enable] after [cooldown])
   // is not drawn.
+  // (2026-12-09) 死芒's 悲叹的仆役 upgraded (`src` her, `id` it). T1 复燃 (`up`): necras_t_1[upgrade] ON_BUFF_START — unless it is
+  // the special form — creates token_necras_skeltn1_levelup_01 on it and puts necras_t_1[upgrade_mark] (overrideEffectKey
+  // token_necras_skeltn1_buff_01, INFINITY) on it for good; the heal alone of an upgraded one (necras_token_heal) creates
+  // nothing. S3's upgrade of the special form (`n` upgrades, necras_upgrade_dragon): token_necras_skeltn2_levelup_01 and
+  // _treat_01 on it, then — upgrade_cnt ÷ 3, floored, ≥ 2 / ≥ 1 — necras_upgrade_dragon[vfx] / [vfx][2] (overrideEffectKey
+  // token_necras_skeltn2_buff_02 / _02_02, else _01 / _01_02; UNIQUE, so a later tier replaces it) on it while it stands
+  grow: {
+    necras: cite(['necras_t_1[upgrade]', 'necras_upgrade_dragon'], (o) => {
+      if (o.n == null) return o.up ? { play: [necrasToken('token_necras_skeltn1_levelup_01'), { ...necrasToken('token_necras_skeltn1_buff_01'), life: 'unit' }] } : null;
+      const tier = Math.floor(Number(o.n) / 3);
+      const vfx = tier >= 2 ? ['token_necras_skeltn2_buff_02', 'token_necras_skeltn2_buff_02_02'] : tier >= 1 ? ['token_necras_skeltn2_buff_01', 'token_necras_skeltn2_buff_01_02'] : [];
+      return { play: [necrasToken('token_necras_skeltn2_levelup_01'), necrasToken('token_necras_skeltn2_treat_01'),
+        ...vfx.map((n, i) => ({ n, on: 'id', bundle: NECRAS_TOKEN, slot: `necrasVfx${i}` }))] };
+    }),
+  },
+  // (2026-12-09) 死芒 S2 折朽's link reaching an enemy: projectile_chr_necras_s2 `_effectsWhenHit` necras_skill_02_hit_01 on it
+  // (its sleep look is necras_s_2's overrideEffectKey buff_sleep: the status path's)
+  sleep: { necras: cite('projectile_chr_necras_s2', () => ({ play: [once('necras_skill_02_hit_01', 'id')] })) },
   emergency: { lumen: cite('lumen_t_2[listener]', () => ({ pass: true, play: [once('lumen_buff_01_hit', 'id')] })) },
   // (2026-10-24, 묶음 S3) the official effect moments of a hit / heal: the sim's 'dmg' 9th / 'heal' 5th field (damage.js
   // fxField) — `k` the moment's key, `src` its owner (the operator), `id` the unit hit / healed, `by` the attacker / healer,
@@ -257,6 +279,9 @@ export const KIT_OFFICIAL = {
     ju: cite('ju_s_2[damage]', (o) => (o.k === 'ju_s_2[damage]' ? { play: [once('ju_skill_02_hit_02', 'id')] } : null)),
     // (2026-12-04) 隐德来希 S2's 血镰 (kits op-etlchi.js SICKLE_MOMENT): etlchi_s_2[aoe] runs the template etlchi_s_2, whose
     // ON_BUFF_TRIGGER AOEDamage creates its blackboard `effect` etlchi_skill_02_hit_01 on each enemy it cuts (TARGET)
+    // (2026-12-09) 死芒 S2 折朽's tick on a linked enemy: necras_s_2 ON_BUFF_TRIGGER, its AdvancedApplyDamage and CreateEffect
+    // necras_skill_02_hit_01 on it (BUFF_OWNER)
+    necras: cite('necras_s_2', (o) => (o.k === 'necras_s_2' ? { play: [once('necras_skill_02_hit_01', 'id')] } : null)),
     etlchi: cite('etlchi_s_2[aoe]', (o) => (o.k === 'etlchi_s_2[aoe]' ? { play: [once('etlchi_skill_02_hit_01', 'id')] } : null)),
     // 泡泡 T1 尖刺盾: bubble_t_1 ON_TAKE_DAMAGE puts bubble_t_1[atk_down] (overrideEffectKey bubble_talent_buff, its blackboard
     // duration) on the attacker; a later hit extends the one buff (maxStackCnt 1) — one slot per attacker
@@ -885,6 +910,11 @@ export const KIT_OFFICIAL = {
     // it strikes (`targets`), then CreateEffect narant_skill_03_slash_01 on her (BUFF_OWNER), enemies struck or not
     narant: cite('narant_s_3[AOE]', (o) => (o.skill === 'narant:sunswallower'
       ? { play: [once('narant_skill_03_slash_01'), { n: 'narant_skill_03_hit_04', on: 'targets', life: 'once' }] } : null)),
+    // (2026-12-09) 死芒 S1 噩愿's strike around a 悲叹的仆役 made or upgraded: necras_t_3 (her Talents/3 on her summons, S1 only)
+    // ON_BUFF_START — and ON_OTHER_BUFF_START of necras_t_1[upgrade] — strikes the enemies around it (necras_t_3[damage]: no
+    // effect) and creates token_necras_skeltn1_range_01 on the summon (BUFF_OWNER: `tok`). Her S3 strikes and 怨火缠身's are their
+    // modes' attacks (the attack bindings draw them); none of the three draws a stand-in (`src` / `id`: her)
+    necras: cite('necras_t_3', (o) => (o.skill === 'necras:s1' ? { play: [necrasToken('token_necras_skeltn1_range_01', 'tok')] } : null)),
   },
   // (2026-11-03) 逻各斯 S1 殁亡: logos_s_1 on the enemy it executes — CreateEffect logos_skill1_hit_03 there (the HP check is the
   // sim's); T1's shot landing: projectile_chr_logos_t `_effectsWhenHit` logos_talent_hit_01; S3 延异视阈's clearing end: the

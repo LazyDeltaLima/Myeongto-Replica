@@ -5094,6 +5094,15 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - [화면 미확인] 꼬리의 튕김·나아감 비행은 메마른 층 시험이 꼬리를 싣지 않아 시험이 못 본다 — 첫 비행이 시뮬보다 늦으면 다음 튕김은 꼬리가 첫 적에 닿기 전 자리에서 떠난다.
 - 재발 방지: `test/render/kit-event-fx.test.js` 「kitOfficialPlan (2026-11-03)」의 나란투야 줄, `test/render/narant-s3-side.test.js`(S3 셋의 추출·옆 비킴·손의 회전검 셈), `test/render/pick-moment-fx.test.js` 「娜仁图亚 S1 / S2」, `test/content/op_narant.test.js` S2(돌아오는 타격의 `moment`·`boomerangAhead`), `test/local-patch-status-boomerang.test.js`(돌아오는 자리), `test/golden/fx-events.json`(diy-074~076).
 
+## 선발 네크라스의 소환물·S1·S2 이펙트 (2026-12-09, 공식 클라에서 확인)
+
+- 재능 2 「회광암담」: 캐릭터 팩 `char_450_necras`의 `Others/Direction/Talents/2`는 라벤더 재능 1과 같은 꼴의 `AuraAbility`이고, `_passiveBuffs` `necras_t_2`(INFINITY, `overrideEffectKey` `necras_buff_01`)를 배치부터 그녀에게 건다(`_buffs` 쪽 — 그녀와 소환물에게 거는 피해 배율 — 은 이펙트가 없다). → `fxmap.js TALENT_ALWAYS`.
+- S1 소환물 둘레 타격: 재능 3 `necras_t_3`(S1일 때 소환물에게)이 ON_BUFF_START(만들어질 때)와 ON_OTHER_BUFF_START `necras_t_1[upgrade]`(재능 1 강화 때)에 둘레 적을 치고(`necras_t_3[damage]`, 이펙트 없음) 그 소환물에 `token_necras_skeltn1_range_01`을 만든다. 키트의 `aoe`(`necras:s1`)가 소환물을 `tok`로 싣는다. S3 두 타격과 「몸에 두른 분노」 타격의 `aoe`는 모드 공격의 시전·타격 이펙트가 그리므로 대체 그림만 끈다(둘 다 그녀를 `id`·`src`로 실음).
+- 「비탄의 하인」 강화(`grow`, `src` 그녀): 재능 1 강화(`up`)는 `necras_t_1[upgrade]`가 — 특수 형태가 아니면 — `token_necras_skeltn1_levelup_01`과 `necras_t_1[upgrade_mark]`(`token_necras_skeltn1_buff_01`, INFINITY: 그 소환물이 쓰러질 때까지)를 만든다. 이미 강화된 것의 회복만(`necras_token_heal`)은 이펙트가 없다. S3의 특수 형태 강화(`n`)는 `necras_upgrade_dragon`이 `token_necras_skeltn2_levelup_01`·`_treat_01`을 만들고, 강화 수 ÷ 3(내림)이 2 이상이면 `necras_upgrade_dragon[vfx]`·`[vfx][2]`를 `token_necras_skeltn2_buff_02`·`_02_02`로, 1 이상이면 `_01`·`_01_02`로 건다(UNIQUE라 다음 단계가 바꿈) — 칸(`slot`) 둘로 그린다.
+- S2 연결: 연결 투사체 `projectile_chr_necras_s2`의 `_effectsWhenHit` `necras_skill_02_hit_01`이 연결된 적에 나고(키트 `sleep`, `src` 그녀; 잠 모습은 `necras_s_2`의 `overrideEffectKey` `buff_sleep` — 상태 길), 틱마다 `necras_s_2` ON_BUFF_TRIGGER가 같은 이펙트를 그 적에 만든다(피해의 `moment` `necras_s_2` → `fx/kitofficial.js` 'hit').
+- 남은 것: 특수 형태가 될 때(`necras_t_4` `token_necras_skeltn2_birth_01`)와 Dragon 모드의 `necras_dragon[one_shot_fx][core]`(`token_necras_skeltn2_buff_00`)는 특수 형태의 Dragon 모드를 그리는 일과 함께(bundles/ fx-D 네크라스 소환물 특수 형태 줄). S2 연결 줄 자체의 모습(투사체 몸체 — `necras_skill_02_trail_01`·`_hit_02`는 어느 바인딩에도 없음)은 bundles/ fx-V 줄. [화면 미확인]
+- 재발 방지: `test/render/kit-event-fx.test.js` 「kitOfficialPlan (2026-11-03)」의 네크라스 줄(키트가 사건에 그녀·소환물을 싣는지도), `test/golden/fx-events.json`(diy-078·079).
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 이펙트 코드(`public/js/render/fxgame.js`·`fxplayer.js`·`fx/`)를 고치기 전에 읽는 목록. 한 번 값을 치른 원인만 적고, 시험이 지키는 것은 그 시험을 적는다(시험이 실패하면 메시지가 원인을 말한다). 새 줄은 시험·린트로 못 잡는 것만 더한다(`CONTRIBUTING.md` 2절 「Regression guards」).
