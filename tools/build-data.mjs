@@ -3235,8 +3235,8 @@ function withSkillProjectiles(skills, P) {
 
 /**
  * How an enemy's skills are cast (tools/assets/local-attack-timing.json `enemies[…].skills`, tools/local-extract/
- * attack_timing.py) → enemies.json `skillCast` {skill name in lower case: { family, dur?, clip?, max?, time?, cd?, cdKey?, chan?,
- * resetMain?, waitFirst? }}.
+ * attack_timing.py) → enemies.json `skillCast` {skill name in lower case: { family, dur?, clip?, modeClips?, max?, time?, cd?,
+ * cdKey?, chan?, resetMain?, waitFirst? }}.
  * The client casts an enemy skill in place of a normal attack — at an attack slot, the skills first (the client's
  * `Enemy.AttackWrapper.SearchTarget` / `Cast`; `family` = its `_familyMask`, every skill of the mode has ATTACK and / or
  * COMBAT) — and restarts its cooldown as the cast ends (`EnemySkill._OnCastFinish`): `dur` = the clip of its animated
@@ -3263,6 +3263,17 @@ function enemySkillCast(ctx, manifest, spineId, key) {
     if (clip && !(dur > 0)) warn(`enemy ${key} skill ${name}: clip ${clip} not in data/assets.json`);
     const h = dur > 0 && s.wait === 1 ? sp?.hits?.[clip] : null;
     const hit = Array.isArray(h) && Number.isFinite(h[0]) ? Math.min(dur, Math.max(0, h[0])) : null;
+    // the clip another mode's hooker makes it play (`modeClips` {mode: clip}, attack_timing.py hooked_skill — 假想敌：械
+    // WithArmor SommonSquad B_Skill_1): the view plays it in the form of that name (render/units.js onEnemySkill); the sim
+    // times every mode by this record's clip, so a mode clip of another length or strike stops the build
+    const modeClips = dur > 0 && s.modeClips && typeof s.modeClips === 'object' ? s.modeClips : null;
+    for (const [m, c] of Object.entries(modeClips || {})) {
+      const h2 = s.wait === 1 ? sp?.hits?.[c] : null;
+      const hit2 = Array.isArray(h2) && Number.isFinite(h2[0]) ? Math.min(anims[c], Math.max(0, h2[0])) : null;
+      if (typeof c !== 'string' || anims[c] !== dur || hit2 !== hit) {
+        throw new Error(`enemy ${key} skill ${name}: mode ${m} plays ${c || 'no clip'} (${anims[c] ?? '?'} s, strike ${hit2 ?? '-'}) where the sim times ${clip} (${dur} s, strike ${hit ?? '-'}) — teach the sim the mode's clip (docs/rules/render.md 「적 스킬의 한 클립」 모드 훅)`);
+      }
+    }
     return {
       ...(s.kind ? { kind: s.kind } : {}),
       ...(s.kind === 'buff' && s.wfc ? { wfc: 1 } : {}),
@@ -3272,6 +3283,7 @@ function enemySkillCast(ctx, manifest, spineId, key) {
       ...(s.kind === 'par' && s.one ? { one: 1, ...(Number.isInteger(s.main) ? { main: s.main } : {}) } : {}),
       ...(s.kind === 'sel' && s.seqSel ? { seqSel: 1 } : {}),
       ...(dur > 0 ? { clip, dur, ...(hit != null ? { hit } : {}), ...(Number.isFinite(s.max) ? { max: s.max } : {}) } : clip ? { miss: 1 } : {}),
+      ...(modeClips ? { modeClips } : {}),
       // an ability that does not wait for its clip's attack event (`_waitForAttackEvent` 0): its spell comes after `_preDelay`
       // (content/enemies.js castStrikeAt)
       ...(dur > 0 && s.wait === 0 ? { wait: 0, ...(s.pre > 0 ? { pre: s.pre } : {}) } : {}),

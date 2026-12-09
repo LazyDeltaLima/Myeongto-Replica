@@ -729,8 +729,6 @@ const MACHINE_ARMOR = Object.freeze({
       idle: 'B_Idle', deploy: 'B_Idle', die: 'B_Die', attack: loop('B_Attack', 'attackAny'),
       skill: Object.freeze({ begin: null, loop: 'B_Attack', end: null, via: 'attack', index: 0, idle: null }),
     }),
-    // its hooker's Skill_1 → B_Skill_1: SommonSquad, whose clip the data has from mode Default (A_Skill_1)
-    eskill: Object.freeze({ SommonSquad: 'B_Skill_1' }),
   }),
 });
 const BLADE_BACK = Object.freeze({ backEnd: Object.freeze({ change: 'Back_End', roles: Object.freeze({ idle: 'Idle_B', deploy: 'Idle_B', move: loop('Idle_B') }) }) });
@@ -1099,10 +1097,9 @@ function bar(P, parent, color, alpha = 1) {
  *   a status's source (onStatus; fxstatus.js statusSource) and its layer count
  * @typedef {{ change?: string | readonly string[] | null, end?: string | null, next?: string | null,
  *   leave?: string | readonly string[] | null, hold?: boolean, stands?: boolean, quiet?: boolean, endsWithSkill?: boolean,
- *   endsOnDeath?: boolean, mix?: Readonly<Record<string, string>>, eskill?: Readonly<Record<string, string>>, roles: SpineRoles,
+ *   endsOnDeath?: boolean, mix?: Readonly<Record<string, string>>, roles: SpineRoles,
  *   bySkill?: undefined }} FormMode a FORMS mode of a model
- *   (`mix`: a `stands` form's change clip by the clip the unit fell on — the skin's `_mixSettings` into its idle; `eskill`: an
- *   enemy ability's one clip in this mode, by ability, where the mode's hooker renames the data's — UnitView.onEnemySkill)
+ *   (`mix`: a `stands` form's change clip by the clip the unit fell on — the skin's `_mixSettings` into its idle)
  * @typedef {FormMode | { bySkill: readonly FormMode[], roles?: undefined }} FormSpec a FORMS mode, or one per picked skill
  * @typedef {{ change?: string | null, roles: SpineRoles }} TokenMode a manifest token mode (anims `tmodes[name]`)
  * @typedef {{ lift: number, high?: number, highSkill?: number }} LiftHeight
@@ -2081,7 +2078,8 @@ export class UnitView {
    * swing: the cast is its own swing's, aim: { x, y } of its target }): its three-part channel — the data's
    * (`skillCast.*.chan` of the enemy's record, 2026-11-15; `attackAnim.chan` when the ability is its normal attack) — over
    * `dur` (or held) in the way it faces `aim` (within 0.2 tiles of `aim`, the way it last walked), or its one clip
-   * (`skillCast.*.clip`, the first child's of a group, 2026-12-10) once over `len` (none: the clip as it is), unless that would
+   * (`skillCast.*.clip`, the first child's of a group, 2026-12-10; `modeClips[form]` in a mode whose hooker renames it)
+   * once over `len` (none: the clip as it is), unless that would
    * have ended already — a group child's over its own `clipLen`, `clipAt` s after the cast starts (the sim's castView /
    * castClip: a sequence's earlier children first). The ability turns the model's left / right to `aim` as its cast starts
    * when it turns to its target (`face` 1, the data's default). True when it plays.
@@ -2101,10 +2099,12 @@ export class UnitView {
       const one = o?.swing ? null : clipRec(sc);
       if (!one) return false;
       if ((one.face ?? 1) === 1 && o?.aim) this.enemyTurnToward(o.aim.x, o.aim.y);
-      // the clip of the ability's key in the mode the unit is in (FORMS `eskill`: its hooker's rename), else the data's
-      const fm = this.form ? /** @type {FormSpec | undefined} */ (FORMS[this.info.spine || this.info.defId]?.[this.form]) : null;
-      const clip = (fm && !('bySkill' in fm && fm.bySkill) && /** @type {FormMode} */ (fm).eskill?.[/** @type {string} */ (ability)]) || one.clip;
-      if (!this.actor.has(clip)) return false;
+      // the clip its key plays in the mode the unit is in (the data's `modeClips` by the form named as the prefab mode —
+      // the mode's hooker renames the key: 假想敌：械 WithArmor's B_Skill_1; '' plays nothing), else the record's
+      const mcs = one.modeClips && typeof one.modeClips === 'object' ? /** @type {Record<string, unknown>} */ (one.modeClips) : null;
+      const mc = this.form && mcs ? mcs[this.form] : undefined;
+      const clip = typeof mc === 'string' ? mc : one.clip;
+      if (!clip || !this.actor.has(clip)) return false;
       const dur = this.actor.dur(clip);
       // the record's cast length (castLength — `UpdatePlaybackSpeed` plays the clip × clamp(attack time / clip, 0.1, max)):
       // a group child's `clipLen`, the cast's `len` when the cast is that record alone, else the clip's own; it starts

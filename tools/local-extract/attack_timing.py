@@ -31,6 +31,8 @@ missing; `combat` null: no blocked swing of its own; `empty` 1: an EmptyAnimated
 when it plays no clip ('active' / 'passive', '?' unknown: empty_attack); `modes` =the same of each later mode of a prefab
 with several (`mode0` = the first one's name). An enemy ability's `anim` is a key: `clip` beside it is the clip the prefab
 animator's key table plays for it when that is another name ('' = the table lacks the key: no clip — anim_table).
+`skills` = {skill name: its cast (enemy_skills)}, a record's `modeClips` = the clip another mode's hooker makes it play
+(hooked_skill).
 `die` (any row, only when the prefab's root unit has `_useSpecificDeadAnim`) = {mode name: the clip its 「Die」 key plays in
 that mode} and `dieSpeed` its key-table speed when not 1: the unit is recycled that clip's length after its death, not 1 s
 (dead_keys; tools/build-data.mjs recycleDelay). An enemy's `roles` = {idle, move, die}: the clips its first mode's Idle /
@@ -545,7 +547,7 @@ def enemy_entries(path, wanted):
         if modes and len(modes) > 1:
             e['mode0'] = modes[0].split('/')[-1] if modes[0] else '?'
             e['modes'] = {p.split('/')[-1]: enemy_mode_abilities(under(sub, p), mode_renamer(sub, p), mode_channels(sub, p), mode_pointers(sub, p)) for p in modes[1:] if p}
-        sk = enemy_skills(sub, modes)
+        sk = enemy_skills(sub, modes, anim_table(sub, root))
         if sk:
             e['skills'] = sk
         # the key table's playback speeds that are not 1 (anim_speeds; tools/build-data.mjs enemyKeySpeed reads them) — also
@@ -704,14 +706,70 @@ def cast_fields(d, by_pid, depth=0, by_go=None):
     return rec
 
 
-def enemy_skills(sub, modes):
+def mode_hooks(sub, modes):
+    """[(mode GameObject path, {fromAnimKey: toAnimKey}, excluded keys)] of the prefab's `_modes` in order: the renames and
+    `_excludeAnimKeys` of each mode's hooker (mode_hooker)."""
+    out = []
+    for p in modes or []:
+        if not p:
+            continue
+        h = mode_hooker(sub, p)
+        pairs = {r['fromAnimKey']: r['toAnimKey'] for r in h.get('_replaceAnimPairs') or []
+                 if isinstance(r, dict) and r.get('fromAnimKey') and r.get('toAnimKey')}
+        out.append((p, pairs, set(k for k in h.get('_excludeAnimKeys') or [] if isinstance(k, str))))
+    return out
+
+
+def hooked_skill(rec, where, hooks, own, table):
+    """Cast record `rec` (cast_fields) of the skill at GameObject `where` with its clip keys as its mode plays them: every
+    key of a skill passes the current mode's hooker before the key table (`UnitAnimator.GetAnimationTime` / the play by key:
+    `hooker` = `Unit.get_animatorHooker`, the current mode's — docs/rules/render.md 「적 스킬의 한 클립」 모드 훅). A skill
+    under a mode's GameObject (`own`) is cast in that mode only (its hooker renames `anim`); one outside every mode in each
+    mode: `anim` = the first mode's, `modeClips` = {later mode name: the clip its hooker and the key table make of it ('' =
+    it plays nothing: the table lacks the key or the hooker excludes it)} where that is another clip than the first mode's
+    (假想敌：械 `SommonSquad` Skill_1: A_Skill_1, WithArmor B_Skill_1). A channel key (`chan`) that one of those hookers
+    renames or excludes, or a key its own mode's hooker excludes: none in the two seasons — the run stops so that it is
+    read first."""
+    base = next((h for h in hooks if h[0] == own), None) or (hooks[0] if hooks and own is None else None)
+    others = [h for h in hooks if h is not base] if own is None else []
+    clip = lambda k: table.get(k, '') if table is not None else k
+    def walk(r):
+        if not isinstance(r, dict):
+            return r
+        r = {**r, **({'subs': [walk(s) for s in r['subs']]} if isinstance(r.get('subs'), list) else {})}
+        keys = [v for c in [r.get('chan') or {}] for part in [c, c.get('down') or {}, c.get('up') or {}]
+                for v in (part.get('begin'), part.get('loop'), part.get('end')) if isinstance(v, str) and v]
+        for p, pairs, ex in ([base] if base else []) + others:
+            if any(k in pairs or k in ex for k in keys):
+                raise SystemExit(f'{where}: mode {p} hooks a channel key of {keys} — read how its channel plays first')
+        a = r.get('anim')
+        if not isinstance(a, str) or not a:
+            return r
+        if base and a in base[2]:
+            raise SystemExit(f'{where}: its own mode {base[0]} excludes its key {a} — read what it plays first')
+        key = base[1].get(a, a) if base else a
+        r['anim'] = key
+        mc = {}
+        for p, pairs, ex in others:
+            c = '' if a in ex else clip(pairs.get(a, a))
+            if c != clip(key):
+                mc[p.split('/')[-1]] = c
+        if mc:
+            r['modeClips'] = mc
+        return r
+    return walk(rec)
+
+
+def enemy_skills(sub, modes, table=None):
     """{skill GameObject name: fields} of an enemy prefab's EnemySkill components (the MonoBehaviour with `_familyMask`,
     `<root>/Modes/<mode>/Skills/<name>`): its family mask and main-attack reset flags, and the clip of the animated ability
     on the same GameObject (`anim`, `max`, `wait`, `pre` as for the attack; none when the ability plays no clip) and its
     `_timeMode` (`time`; with `cd` = `_cooldown` for 2, `cdKey` = `_cooldownKey` for 3). The
     client casts such a skill in place of a normal attack (the client's `Enemy.AttackWrapper.SearchTarget` / `Cast`) and
     restarts its cooldown when the cast ends (`EnemySkill._OnCastFinish`). A name in several modes: the first mode's
-    (the prefab's `_modes` order), the others only when they differ (`alt`)."""
+    (the prefab's `_modes` order), the others only when they differ (`alt`). Its keys as its mode's hooker renames them,
+    `modeClips` where another mode plays another clip (hooked_skill; `table` = the key table, anim_table)."""
+    hooks = mode_hooks(sub, modes)
     order = {p: i for i, p in enumerate(modes or []) if p}
     rank = lambda gp: min((i for p, i in order.items() if gp.startswith(p + '/')), default=len(order))
     by_gp = {}
@@ -730,7 +788,8 @@ def enemy_skills(sub, modes):
         raw = next((d for d in ds if isinstance(d, dict) and (group_kind(d) or is_buff_ability(d))), None) \
             or next((d for d in ds if isinstance(d, dict) and '_timeMode' in d), None)
         if raw is not None:
-            rec.update(cast_fields(raw, by_pid, 0, by_go))
+            own = next((p for p in order if gp.startswith(p + '/')), None)
+            rec.update(hooked_skill(cast_fields(raw, by_pid, 0, by_go), gp, hooks, own, table))
         name = gp.rsplit('/', 1)[-1]
         if name not in out:
             out[name] = rec

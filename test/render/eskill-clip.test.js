@@ -461,10 +461,13 @@ test('“碎铳之簧”\'s skill 1 plays its own clip (Skill_b / Skill_c): the 
   }
 });
 
-test('假想敌：械 in WithArmor: SommonSquad plays its hooker\'s B_Skill_1 (FORMS eskill), A_Skill_1 of the data otherwise', async () => {
+test('假想敌：械 in WithArmor: SommonSquad plays its hooker\'s B_Skill_1 (data modeClips), A_Skill_1 otherwise', async () => {
   const KEY = 'enemy_9029_acfnc_2';
   assert.equal(recOf(KEY).skillCast.sommonsquad.clip, 'A_Skill_1');
-  assert.equal(FORMS[KEY].WithArmor.eskill.SommonSquad, 'B_Skill_1');
+  // the extraction reads the mode's hooker (attack_timing.py hooked_skill): no hand-written clip in FORMS
+  assert.deepEqual(recOf(KEY).skillCast.sommonsquad.modeClips, { WithArmor: 'B_Skill_1' },
+    'data: the WithArmor hooker\'s Skill_1 → B_Skill_1 (docs/rules/render.md 「적 스킬의 한 클립」 모드 훅)');
+  assert.equal('eskill' in FORMS[KEY].WithArmor, false, 'FORMS holds no hand-written skill clip');
   const v = await view(KEY, 51, 8, 9, recOf(KEY));
   assert.equal(v.onEnemySkill('SommonSquad', 0, { len: 3.467 }), true);
   assert.equal(v.actor.current, 'A_Skill_1');
