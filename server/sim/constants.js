@@ -303,6 +303,12 @@ export const EVENT_BUFFER_CAP = 50000;
 
 /** Nested hook emits deeper than this are skipped (content recursion, e.g. a `damaged` handler dealing damage). */
 export const MAX_HOOK_DEPTH = 32;
+/**
+ * Nested hook emits one top-level emit or callback may open (its whole chain, every branch): past this the rest of the chain
+ * is cut like a tripped depth guard. A loop whose handlers branch (one heal → damage to 3 enemies → 3 heals …) fills a tree
+ * of 3^depth emits under MAX_HOOK_DEPTH; a count, not a clock, so the browser and the server cut it at the same emit.
+ */
+export const MAX_CHAIN_EMITS = 100000;
 /** spawnEnemy refuses to exceed this many living enemies on one field (runaway content spawn loops). */
 export const MAX_ALIVE_ENEMIES = 600;
 

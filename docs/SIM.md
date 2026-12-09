@@ -546,7 +546,10 @@ Guarantees content can rely on (pinned by `test/sim/robustness.test.js`):
   because its unit is dying cannot redeploy it (use the `death` hook). `gainSp` / `dealDamage` re-read cost and stats
   after their `spGain` / `hit` hooks.
 - **Recursion.** Hook emits and content callbacks share one nesting counter; deeper than `MAX_HOOK_DEPTH` (32) the
-  handler/callback is skipped and a `hookDepth:*` content error is logged (deterministic — no stack overflow). Its message
+  handler/callback is skipped together with the rest of its top-level chain (every frame it would still open, until it
+  unwinds to the top), and so is a chain past `MAX_CHAIN_EMITS` nested frames — counts, not time, so a loop that branches
+  (one heal → damage to 3 enemies → 3 heals …) stays linear and the browser and the server cut it alike. A
+  `hookDepth:*` / `hookBudget:*` content error is logged (deterministic — no stack overflow). Its message
   lists the open frames (`chain: hit(enemy_x→chess_y) > damaged(chess_y) > …`) so the looping pair is named; see the
   re-entrancy rule in §5. A tripped guard is always a content bug, never a limit to raise.
 - **Bad numbers.** Helpers sanitize their inputs: DP flags and non-boss `timeLimit` (0/NaN ⇒ 60 s) fall back to defaults;

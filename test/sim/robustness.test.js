@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import { Battle } from '../../server/sim/Battle.js';
 import { createRng } from '../../server/sim/rng.js';
-import { MAX_HOOK_DEPTH, MAX_ALIVE_ENEMIES } from '../../server/sim/constants.js';
+import { MAX_HOOK_DEPTH, MAX_CHAIN_EMITS, MAX_ALIVE_ENEMIES } from '../../server/sim/constants.js';
 import { getDefaultSource, spawnsFromTemplate } from '../../server/sim/simdata.js';
 import { makeBattle, chessRec, enemyRec, flatStage, checkInvariants, hashOf } from '../helpers/battleHarness.js';
 import { COLS } from '../../server/sim/constants.js';
@@ -104,6 +104,38 @@ test('hook recursion is cut at MAX_HOOK_DEPTH deterministically (no stack overfl
   assert.equal(hashOf(a.events), hashOf(b.events), 'deterministic');
   assert.equal(a.b._emitDepth, 0);
   assert.ok(MAX_HOOK_DEPTH >= 16);
+});
+
+// Regression (production, a 规程 solo match): 遥 S2 (each heal → damage to 3 enemies) with 汲取者之喙 (each damage → a heal)
+// is a loop that branches 3 ways. The depth guard skipped only the frame past MAX_HOOK_DEPTH, so every other branch grew on —
+// a 3^32 tree from one heal that held the server for an hour. A tripped guard now cuts the rest of the chain.
+const CUT_MSG = 'a tripped recursion guard must cut the rest of its chain (battle/hooks.js _enterFrame; docs/rules/sim.md 「훅 사슬 끊기」)';
+test('a branching hook loop is cut at its first trip: the work stays linear in MAX_HOOK_DEPTH', () => {
+  let calls = 0;
+  const h = makeBattle({ content: 'none', timeLimit: 5, setup(b) {
+    // (the handler stops itself past 100 × the bound, so the unfixed engine fails here instead of hanging)
+    b.on('probe', (c) => { if (++calls > 300 * MAX_HOOK_DEPTH) return; for (let i = 0; i < 3; i++) b.emit('probe', { d: c.d + 1 }); });
+  } });
+  h.b.emit('probe', { d: 0 });
+  assert.ok(calls <= 3 * MAX_HOOK_DEPTH, `${calls} handler calls for one top-level emit — ${CUT_MSG}`);
+  assert.ok(h.b.errors.some((e) => e.label === 'hookDepth:probe'), 'the trip is reported');
+  calls = 0;
+  h.b.emit('probe', { d: 0 }); // the next top-level emit starts a fresh chain
+  assert.ok(calls >= MAX_HOOK_DEPTH - 1 && calls <= 3 * MAX_HOOK_DEPTH, `a new top-level emit runs again (${calls} calls)`);
+  assert.equal(h.b._emitDepth, 0);
+});
+
+test('a wide hook tree under MAX_HOOK_DEPTH is cut at MAX_CHAIN_EMITS nested frames', () => {
+  let calls = 0;
+  const depth = Math.min(24, MAX_HOOK_DEPTH - 2); // 2^24 frames, never deep enough to trip the depth guard
+  const h = makeBattle({ content: 'none', timeLimit: 5, setup(b) {
+    b.on('probe', (c) => { if (++calls > 2 * MAX_CHAIN_EMITS) return; if (c.d < depth) { b.emit('probe', { d: c.d + 1 }); b.emit('probe', { d: c.d + 1 }); } });
+  } });
+  h.b.emit('probe', { d: 0 });
+  assert.ok(calls <= MAX_CHAIN_EMITS + 1, `${calls} handler calls — ${CUT_MSG}`);
+  assert.ok(calls >= MAX_CHAIN_EMITS, 'the chain ran up to the budget');
+  assert.ok(h.b.errors.some((e) => e.label === 'hookBudget:probe'), 'the cut is reported');
+  assert.equal(h.b._emitDepth, 0);
 });
 
 // Regression (matchrun solo FUNNY seed 17, "hookDepth: hit → fatal → damaged → kill → death"): 忍冬's 追凶 deals bonus

@@ -4582,3 +4582,20 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - 재발 방지: 원인 제거 — 추출 `enemy_stealth.py`가 프리팹 `_restoreDelay`를 읽고(다른 체커 클래스·노드마다 다른 값이면 멈춤) `build-data.mjs
   enemyStealth`가 값 없는 줄에서 멈춤. 은신 키트(`invisible.js INVISIBLE_KITS`)마다 데이터 줄이 있는지는 `test/sim/feedback2-surtr-stealth.test.js`,
   덕로드 쪽은 `test/content/feedback5-duck-restealth.test.js`.
+
+## 훅 사슬 끊기 (2026-12-09, 운영 서버 멈춤)
+
+- **무엇이 있었나**: 규정 솔로 판에서 하루카(`char_4202_haruka`) S2 「틈새의 반딧불」(`skchr_haruka_2`: 그녀의 치유마다 치유된 유닛 주변 적 3명에게
+  치유량 × 2 마법 피해)과 아이템 「흡수자의 부리」(`chess_item_4_14_e_a`, `act3autochess_equip_acarm152`: 장착자가 피해를 줄 때마다 그 피해 × `heal_scale`
+  만큼 자기 치유)를 한 유닛이 함께 가지면 치유 → 적 3명 피해 → 피해마다 치유 → …로 서로를 부른다. 치유량은 단계마다 줄지만 0이 되지 않아 훅 깊이
+  제한(`MAX_HOOK_DEPTH` 32)까지 가는데, 그 제한은 넘친 한 프레임만 건너뛰고 나머지 가지는 계속 펼쳤다 — 치유 한 번이 3^32 갈래가 되어 서버가 그 판을
+  넘겨받아 계산하는 동안 약 한 시간 멈췄고(같은 서버의 모든 방이 끊김), 같은 계산을 하던 플레이어의 브라우저도 멈췄다.
+- **규칙**: 훅·콜백 중첩이 깊이 제한에 걸리면 그 최상위 emit·콜백 아래의 **남은 사슬 전체**를 건너뛴다(최상위로 풀릴 때까지 새 프레임을 열지 않음).
+  깊이 제한 안이라도 한 최상위 아래 중첩 프레임이 `MAX_CHAIN_EMITS`(100 000)를 넘으면 똑같이 끊는다(갈래가 넓고 얕은 순환). 둘 다 시각이 아니라 횟수라
+  브라우저와 서버가 같은 자리에서 끊는다. 걸리면 `hookDepth:*`·`hookBudget:*` 오류로 사슬이 남는다(같은 내용은 한 번만 기록). 코드 `battle/hooks.js
+  _enterFrame`.
+- **[추정·엔진: 공식 클라가 이 순환을 어디서 멈추는지는 엔진 내부라 아직 안 읽음]** 표 데이터로는 하루카 S2의 피해 노드
+  (`haruka_s_2[damage]` `FixedValueDamage`, `_skipModifierEvent` false)도 부리의 치유 노드(`AdvancedApplyHeal`, 그런 표시 없음)도 상대 이벤트를 막지
+  않는다. 지금 동작: 첫 치유의 피해 3번과 그 뒤 깊이 제한까지의 한 갈래(양은 단계마다 약 1/10)만 들어간다.
+- 재발 방지: `test/content/haruka-beak-loop.test.js`, `test/sim/robustness.test.js`(「a branching hook loop is cut at its first trip」·
+  「a wide hook tree under MAX_HOOK_DEPTH」).

@@ -11,7 +11,7 @@
  * @typedef {{ due: number, fn: (battle: Battle, s: Scheduled) => unknown, owner: unknown, interval: number, seq: number,
  *   cancelled: boolean, count?: number, holdsBattle: boolean, cancel: () => void }} Scheduled
  * A hook's callback: the payload `emit` passes (content's own hooks pass their own) and the battle.
- * @typedef {(ctx: any, battle: Battle) => unknown} HookFn
+ * @typedef {(ctx: any, battle: Battle) => unknown} HookFn  any: a stored handler takes the payload of whichever hook it was registered on (on() types it per name)
  * The payloads of the engine's hooks (content/support/index.js), by name.
  * @typedef {{ deploy: DeployEv, kill: KillEv, death: DeathEv, skillStart: SkillEv, skillEnd: SkillEv,
  *   ammoUsed: SkillEv, statusApplied: StatusEv, beforeStatus: BeforeStatusEv, hit: HitEv, damaged: DamagedEv,
@@ -21,7 +21,7 @@
  * What the error report reads of a hook's or callback's owner (a unit, mostly).
  * @typedef {{ defId?: string, name?: string }} Named
  */
-import { TICK, MAX_INTERNAL_ERRORS, MAX_HOOK_DEPTH } from '../constants.js';
+import { TICK, MAX_INTERNAL_ERRORS, MAX_HOOK_DEPTH, MAX_CHAIN_EMITS } from '../constants.js';
 
 let hookSeq = 0;
 
@@ -33,7 +33,7 @@ export class BattleHooks {
 
   /**
    * @template {string} K
-   * @param {K} name @param {(ctx: K extends keyof HookPayloads ? HookPayloads[K] : any, battle: Battle) => unknown} fn
+   * @param {K} name @param {(ctx: K extends keyof HookPayloads ? HookPayloads[K] : any, battle: Battle) => unknown} fn  any: content's own hooks carry payloads of their own shape
    * @param {{ priority?: number, owner?: unknown, once?: boolean }} [opts]
    * @returns {Hook | null}
    * @this {Battle}
@@ -91,19 +91,40 @@ export class BattleHooks {
   hasHook(name) { return !!this._hooks[name]; }
 
   /**
-   * @template {Record<string, any> | null | undefined} T
+   * The recursion guard of emit / _safe, before a frame opens: false = skip it. Handlers that re-trigger their own event
+   * (damaged → dealDamage → damaged …) would otherwise recurse until a stack overflow, whose depth (and thus the outcome)
+   * depends on the machine — not deterministic. Past MAX_HOOK_DEPTH, or past MAX_CHAIN_EMITS nested frames under one
+   * top-level emit / callback, the rest of that chain is cut: every frame it would still open is skipped until it unwinds
+   * to the top. Skipping only the deepest frame let the other branches of a branching loop grow on: one heal of 遥 S2
+   * (damage to 3 enemies) with 汲取者之喙 (heal on each damage) filled a 3^32 tree and held a server for an hour.
+   * @param {string} name @param {string} what 'hook' | 'callback' (the message) @param {string} verb @param {unknown} [owner]
+   * @this {Battle}
+   */
+  _enterFrame(name, what, verb, owner = null) {
+    if (this._emitDepth === 0) { this._chainCut = false; this._chainEmits = 0; return true; }
+    if (this._chainCut) return false;
+    if (this._emitDepth >= MAX_HOOK_DEPTH) {
+      this._chainCut = true;
+      this._handlerError(`hookDepth:${name}`, owner, new Error(`${what} nesting deeper than ${MAX_HOOK_DEPTH}; ${verb} and the rest of the chain cut — ${this._chain(name)}`));
+      return false;
+    }
+    if (++this._chainEmits > MAX_CHAIN_EMITS) {
+      this._chainCut = true;
+      this._handlerError(`hookBudget:${name}`, owner, new Error(`more than ${MAX_CHAIN_EMITS} nested ${what} frames under one top-level emit; the rest of the chain cut — ${this._chain(name)}`));
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * @template {object | null | undefined} T
    * @param {string} name @param {T} ctx @returns {T}
    * @this {Battle}
    */
   emit(name, ctx) {
     const list = this._hooks[name];
     if (!list) return ctx;
-    // Recursion guard: handlers that re-trigger their own event (damaged → dealDamage → damaged …) would otherwise
-    // recurse until a stack overflow, whose depth (and thus the outcome) depends on the machine — not deterministic.
-    if (this._emitDepth >= MAX_HOOK_DEPTH) {
-      this._handlerError(`hookDepth:${name}`, null, new Error(`hook nesting deeper than ${MAX_HOOK_DEPTH}; handlers skipped — ${this._chain(name)}`));
-      return ctx;
-    }
+    if (!this._enterFrame(name, 'hook', 'handlers')) return ctx;
     const arr = list.length === 1 ? [list[0]] : list.slice();
     const d = this._emitDepth++;
     this._frameCtx[d] = ctx;
@@ -114,7 +135,7 @@ export class BattleHooks {
         this._frameOwner[d] = h.owner;
         try { h.fn(ctx, this); } catch (e) { this._handlerError(`hook:${name}`, h.owner, e); }
         if (h.once) this.off(h);
-        if (ctx && ctx.stopPropagation) break;
+        if (ctx && /** @type {{ stopPropagation?: unknown }} */ (ctx).stopPropagation) break;
       }
     } finally {
       this._emitDepth--;
@@ -213,10 +234,7 @@ export class BattleHooks {
    * @returns {R | undefined}
    */
   _safe(fn, label, owner = null) {
-    if (this._emitDepth >= MAX_HOOK_DEPTH) {
-      this._handlerError(`hookDepth:${label}`, owner, new Error(`callback nesting deeper than ${MAX_HOOK_DEPTH}; skipped — ${this._chain(label)}`));
-      return undefined;
-    }
+    if (!this._enterFrame(label, 'callback', 'skipped', owner)) return undefined;
     const d = this._emitDepth++;
     this._frameName[d] = label;
     this._frameOwner[d] = owner;
@@ -225,10 +243,11 @@ export class BattleHooks {
   }
 
   /**
-   * @param {string} label @param {unknown} owner @param {any} e what was thrown @param {boolean} [internal]
+   * @param {string} label @param {unknown} owner @param {unknown} thrown what was thrown @param {boolean} [internal]
    * @this {Battle}
    */
-  _handlerError(label, owner, e, internal = false) {
+  _handlerError(label, owner, thrown, internal = false) {
+    const e = /** @type {{ message?: unknown, stack?: string } | null | undefined} */ (thrown);
     this.errorCount++;
     const who = owner && /** @type {Named} */ (owner).defId ? /** @type {Named} */ (owner).defId : (owner && /** @type {Named} */ (owner).name) || '';
     const key = `${label}|${who}|${e && e.message}`;

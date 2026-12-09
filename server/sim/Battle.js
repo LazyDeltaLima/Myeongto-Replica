@@ -195,6 +195,8 @@ export class Battle {
     this._recycleDueList = /** @type {import('./units.js').Unit[]} */ ([]);   // _recycleDue's scratch list
     this._hooks = Object.create(null);
     this._emitDepth = 0;
+    this._chainCut = false;   // a guard tripped: the rest of this top-level chain is skipped (battle/hooks.js _enterFrame)
+    this._chainEmits = 0;     // nested emits of the current top-level chain (MAX_CHAIN_EMITS)
     this._frameName = new Array(MAX_HOOK_DEPTH).fill(null);   // open hook/callback frames (diagnostics, _chain)
     this._frameOwner = new Array(MAX_HOOK_DEPTH).fill(null);
     this._frameCtx = new Array(MAX_HOOK_DEPTH).fill(null);

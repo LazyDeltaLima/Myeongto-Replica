@@ -150,7 +150,6 @@
  "server/match/unitTally.js": 1,
  "server/match/waves.js": 28,
  "server/packs.js": 1,
- "server/sim/battle/hooks.js": 4,
  "server/sim/body.js": 1,
  "server/sim/buffs.js": 2,
  "server/sim/content/bands.js": 3,
