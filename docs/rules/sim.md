@@ -3703,7 +3703,16 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
     그대로 둠) — 좌/우면 모델이 이미 그쪽이고, 위/아래면 x가 0이라 `UnitAnimator.CalculateDirection`이 좌우를 그대로 둔다. 다만 '갑주를 베는 검'·'갑주를
     부수는 해머'의 복사본은 소환 때 붙는 버프 `acstma_s_1[copy_health]`·`acstmb_s_1[copy_health]`이 모드를 `Back_End`로 바꾼 뒤 행동 노드
     `SetBodyDirection` RIGHT(`_onlyChangeFace` → `Entity.FaceTo(오른쪽, force)`)로 오른쪽을 보게 하고, 그 뒤 2가 그 오른쪽을 지킨다 — 렌더는 형태
-    `backEnd`에 들거나 그 형태로 만들어질 때 오른쪽을 본다(`units.js FORMS` `BLADE_BACK` `face`). 3은 `Entity.FaceToFront` = `FaceTo(FOUR_WAYS[faceLOrR] × 0.5 + 아래)`
+    `backEnd`에 들거나 그 형태로 만들어질 때 오른쪽을 본다(`units.js FORMS` `BLADE_BACK` `face`). 같은 노드를 가진 이 모드의 다른 두 적은 렌더가
+    따를 것이 없다(2026-12-10, 공식 클라에서 확인): '무덤지기 석상'·'성난 무덤지기 석상'(`enemy_1172_dugago`·`_2`)의 `Walk` 모드 재능
+    `attack_by_dupilr`(버프 `enemy_dugago_t[attack_by_dupilr]`)는 이 모드에서도 붙지만(`Enemy._AssignTalent`가 블랙보드 키가 없는 재능에도 데이터를 줌,
+    모드 재능은 등장 전 `Unit.OnInit`의 첫 `SwitchMode`로 붙음), 그 ON_OWNER_BORN `SetBodyDirection` RIGHT(`_includeFace` →
+    `Enemy.SetBodyAndFaceDirection` = `SetBodyDirectionWithPolicy` + `FaceTo`)는 `Entity.OnBorn`에서 돌고, 같은 `Enemy.OnBorn`의 뒤쪽이 곧바로
+    경로 방향으로 강제로 돌린다(`InitFaceTo`: 프리팹이 `_dontSetEnemyFaceByCursorWhenBorn`을 안 켬 — 켠 것은 '갑주를 베는 검'·'갑주를 부수는 해머'뿐).
+    이 모드의 걷는 경로는 첫 이동에 모두 좌우 성분이 있어(제자리 999초 대기 경로 말고) 오른쪽은 한 틱도 안 남고, 재생(`Unit.DoReborn`)은
+    ON_OWNER_BORN을 다시 안 낸다. '불안해하는 디자이너'(`enemy_10097_crshd`)의 `enemy_crshd_t[disable]`(블랙보드 `direction`으로
+    `SetBodyDirection`)은 `enemy_crshd_a[direction_listener]`가 환경 버프 `env_act43side[shooting]`(촬영 구역)이 있을 때만 붙이는데 이 모드엔 그
+    환경이 없고, 그것 없이는 `CheckEnemyFaceAndMoveDir`도 늘 거짓이라 `Shield_Back` 모드로 안 바뀐다 — 키트의 「돌지 않음」과 같다. 3은 `Entity.FaceToFront` = `FaceTo(FOUR_WAYS[faceLOrR] × 0.5 + 아래)`
     (`faceLOrR` = 모델의 지금 좌우)라 x의 부호가 지금 좌우와 같아 좌우는 그대로이고 몸은 아래가 된다 — 렌더는 'F'와 스킬 기록 `face` 3(충격지계 `Launch`,
     '래트킹'(`enemy_1509_mousek`) `Mark` 둘째 — 묶음의 둘째 기록이라 렌더는 첫째 기록만 봄)에 좌우를 두고 채널 세트의 방향만 아래로(`UnitView.enemyFaceFront`). 걷는 아군(적 모델의 아군)은
     'swing' 여섯째 값이 얼굴 대상이라 전처럼 타격 때 돈다. 재발 방지: `test/render/face-turn.test.js` 적 `faceEvent` 시험(`onAttack`이 적을 다시 돌리면, 'F'가 몸을 아래로 안 돌리면 실패)·
