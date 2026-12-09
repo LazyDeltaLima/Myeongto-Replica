@@ -9,11 +9,13 @@ import { ACT3, ACT3_ON_BASE_FIELD, field, done, cast, pieceRec } from '../helper
 import { enemyRec } from '../helpers/battleHarness.js';
 import { legalTileFor, makeMatch } from '../match/harness.js';
 import { checkLoadout } from '../../shared/protocol.js';
-import { S2_PRE_DELAY, DISC_SPEED } from '../../server/sim/content/kits/ops/op-bdhkgt.js';
+import { S2_PRE_DELAY } from '../../server/sim/content/kits/ops/op-bdhkgt.js';
 
 const CHAR = 'char_4078_bdhkgt';
 const A = 'chess_char_2_24_a', B = 'chess_char_2_24_b';
 const FORMS = [A, B];
+// the disc's AdvancedMovement `_speed` 11, which the kit reads from the record (tools/build-data.mjs opShot `throws`)
+const DISC_SPEED = ACT3.chess[A].shot.throws[1].speed;
 const S1 = 'skchr_bdhkgt_1', S2 = 'skchr_bdhkgt_2';
 const near = (a, b, m, e = 1e-6) => assert.ok(Math.abs(a - b) < e * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const bbOf = (id, sk) => pieceRec(id, sk === S1 ? 0 : 1).skills.find((s) => s.skillId === sk).bb;
@@ -150,5 +152,14 @@ test('real match path: a 规程 match buys, places and fights her piece with eac
     assert.equal(u.skill?.id, skill ? S2 : S1);
     assert.deepEqual(bt.errors, [], 'no handler error');
     m.dispose?.();
+  }
+});
+
+test('S2: the disc\'s record — its timed skill\'s own projectile (shot.throws), not the mode\'s attack — in both forms', () => {
+  for (const id of FORMS) {
+    const t = ACT3.chess[id].shot.throws;
+    assert.equal(t[0], null, `${id}: S1 throws nothing of its own`);
+    assert.deepEqual([t[1].key, t[1].move, t[1].speed, t[1].height], ['projectile_chr_bdhkgt_s2', 'TRACE_TARGET_WITH_SPEED', 11, undefined],
+      `${id}: projectile_chr_bdhkgt_s2 AdvancedMovement \`_speed\` 11, no lob`);
   }
 });

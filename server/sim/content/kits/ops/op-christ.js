@@ -25,15 +25,17 @@ const S2 = 'skchr_christ_2';
 const BURST = 'neuralBurst';
 /** skchr_christ_2 ProjectileToTileAbility `_preDelay`. */
 export const S2_PRE_DELAY = 0.2667;
-/** projectile_chr_christ_s2 `_speed`. */
-export const SPIRIT_SPEED = 8;
+/** S2's spirit: its record in the chess's shot.throws (tools/build-data.mjs opShot) holds its `_speed`. */
+const SPIRIT = 'projectile_chr_christ_s2';
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
-  char_4198_christ: (bb, chess) => {
+  char_4198_christ: (bb, chess, def) => {
     const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const spiritSpeed = Number(def?.shot?.throws?.find((x) => x?.key === SPIRIT)?.speed);
+    if (!(spiritSpeed > 0)) throw new Error(`char_4198_christ: no flying ${SPIRIT} in its record's shot.throws (tools/build-data.mjs opShot)`);
     const ratio = num(b1['attack@ep_damage_ratio']), talent = num(t0.atk_scale);
     return {
       skills: {
@@ -52,7 +54,7 @@ export default {
               // whether she stands or not (`_stopWhenSourceInvalid` off: the flight too)
               makeZone(battle, unit, {
                 x, y, radius: r, duration: num(b2.projectile_delay_time), interval: num(b2.interval, 1), skill: 'christ',
-                flight: hypot(x - unit.x, y - unit.y) / SPIRIT_SPEED,
+                flight: hypot(x - unit.x, y - unit.y) / spiritSpeed,
                 onReach(b) { b.fx('kitHit', { x, y, id: unit.id, k: 'christ:s2reach' }); }, // the orb's REACH as it lands
                 onPulse(b) {
                   // SelectorHitBehaviour `_playAudioWhenSelect`: each tick before it looks for targets, enemies or none

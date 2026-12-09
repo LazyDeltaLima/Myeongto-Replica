@@ -36,11 +36,9 @@ const S2 = 'skchr_bdhkgt_2';
 const T1 = 'bdhkgt_t_1';
 const SLOW = 'bdhkgt_s_2';
 /** The disc's projectile: each hit is its `_effectsWhenHit` moment (render/fx/kitofficial.js `hit`). */
-const DISC = 'projectile_chr_bdhkgt_s2';
+const DISC = 'projectile_chr_bdhkgt_s2';   // (its record in the chess's shot.throws — tools/build-data.mjs opShot — holds its AdvancedMovement `_speed`)
 /** skchr_bdhkgt_2 ProjectileToTileAbility `_preDelay`. */
 export const S2_PRE_DELAY = 0.3667;
-/** projectile_chr_bdhkgt_s2 AdvancedMovement `_speed`. */
-export const DISC_SPEED = 11;
 /** skchr_bdhkgt_2 TileSelector `_fixedDistance`. */
 export const DISC_TILES = 3;
 /** projectile_chr_bdhkgt_s2 `_keepAlreadyHitTime`: the same enemy again after this. */
@@ -64,8 +62,10 @@ export function discTile(battle, unit) {
 
 /** @type {KitFns} */
 export default {
-  char_4078_bdhkgt: (_bb, chess) => {
+  char_4078_bdhkgt: (_bb, chess, def) => {
     const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const discSpeed = Number(def?.shot?.throws?.find((x) => x?.key === DISC)?.speed);
+    if (!(discSpeed > 0)) throw new Error(`char_4078_bdhkgt: no flying ${DISC} in its record's shot.throws (tools/build-data.mjs opShot)`);
     return {
       skills: {
         [S1]: { kind: 'duration', mods: { atkPct: num(b1.atk), aspd: num(b1.attack_speed) } },
@@ -77,7 +77,7 @@ export default {
             const [y, x] = discTile(battle, unit);
             const stay = num(b2.projectile_delay_time), radius = num(b2.projectile_range), scale = num(b2.atk_scale);
             const slowMul = Math.max(0, 1 + num(b2.move_speed)), slowFor = num(b2.slow_down_duration);
-            const fly = hypot(x - unit.x, y - unit.y) / DISC_SPEED;
+            const fly = hypot(x - unit.x, y - unit.y) / discSpeed;
             // the skill lasts until the disc is gone (it ends it below); a tick's rounding of each wait to spare
             skill.timeLeft = S2_PRE_DELAY + fly + stay + 1;
             battle.after(S2_PRE_DELAY, () => {

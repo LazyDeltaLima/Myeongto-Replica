@@ -8,6 +8,7 @@ import { kitOfficialPlan } from '../../public/js/render/fx/kitofficial.js';
 import { fxEvent } from '../helpers/fxEvent.js';
 import { wantedStatusFx } from '../../public/js/render/fxstatus.js';
 import { keyPlays } from '../helpers/fxBindings.js';
+import { readFileSync } from 'node:fs';
 
 const count = (list, n) => list.filter((x) => x.split('@')[0] === n).length;
 
@@ -120,6 +121,27 @@ test('미스 크리스틴 S2: the spirit flies its trail over the sim\'s flight 
   layer.onEvent(fxEvent('kitHit', { x: 7, y: 10, id: 1, k: 'christ:s2reach' }), views);
   assert.equal(count(take(), 'christ_skill_02_range'), 0, 'the reach sound draws nothing more');
 }));
+
+// (2026-12-09) the thrown projectile's own lob: data/seasons/act3autochess/chess.json shot.throws[1] (tools/build-data.mjs opShot)
+const ACT3_CHESS = JSON.parse(readFileSync(new URL('../../data/seasons/act3autochess/chess.json', import.meta.url), 'utf8'));
+const act3Def = (/** @type {{ defId?: string }} */ info) => ACT3_CHESS[info?.defId] ?? null;
+const thrownLob = (recs, n) => recs.filter((p) => p.kind === 'spawn' && p.names[0] === n).map((p) => [p.arc ?? 0, p.noRaise ?? null]);
+
+test('미스 크리스틴 / 지에윈 S2: the thrown projectile flies on its own record\'s lob — the spirit\'s PARACURVE, the disc straight', { skip: NO_DATA }, () => withLayer(async ({ layer, trace }) => {
+  const at = (id, defId, spine) => new Map([[1, { id: 1, x: 4, y: 10, alive: true, info: { id: 1, side: 'ally', defId, spine, skillIndex: 1, kind: 'op' } }]]);
+  const christ = at(1, 'chess_char_2_09_b', 'char_4198_christ');
+  layer.onEvent(['skill', 1, 1], christ);
+  trace();
+  layer.onEvent(fxEvent('zone', { x: 7, y: 10, radius: 1.5, dur: 10.375, flight: 0.375, id: 1, skill: 'christ' }), christ);
+  assert.deepEqual(thrownLob(trace(), 'christ_skill_02_trail_01'), [[0.6, 0.3]],
+    'projectile_chr_christ_s2 ParacurveMovement `_raiseHeight` 0.6, `_noRaiseHeightThreshold` 0.3 (shot.throws[1]), not a straight line');
+  layer.update(1);
+  const disc = at(1, 'chess_char_2_24_a', 'char_4078_bdhkgt');
+  layer.onEvent(['skill', 1, 1], disc);
+  trace();
+  layer.onEvent(fxEvent('zone', { x: 7, y: 10, radius: 1.3, dur: 15.27, flight: 0.27, id: 1, skill: 'bdhkgt' }), disc);
+  assert.deepEqual(thrownLob(trace(), 'bdhkgt_skill_02_trail_01'), [[0, null]], 'projectile_chr_bdhkgt_s2 AdvancedMovement: no lob');
+}, { unitDef: act3Def }));
 
 test('지에윈 S2: the disc flies its trail over the sim\'s flight, its reach effect plays as it lands, each hit plays its hit, its 减速 its own debuff', { skip: NO_DATA }, () => withLayer(async ({ layer, take }) => {
   const op = { id: 1, x: 4, y: 10, alive: true, info: { id: 1, side: 'ally', defId: 'pre_bdhkgt_a', spine: 'char_4078_bdhkgt', skillIndex: 1, kind: 'op' } };

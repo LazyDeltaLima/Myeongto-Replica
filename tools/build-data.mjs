@@ -3623,7 +3623,8 @@ function tokenAttackAnim(ctx, tokenId) {
  * tools/local-extract/op_projectiles.py) → chess.json / backups.json `shot` { base, skills } (indexed as `attackAnim`:
  * `base` its Default mode, `skills[i]` the mode skill i switches to — shared/skill-modes.js skillModeIndex — null when the
  * skill keeps the Default one; `{ move: 'OTHER', speed: 0 }` when its mode has no attack ability read; a skill without
- * a mode and without table duration takes its prefab's own shot — its next attack / bullets fire it). A shot = `{ key, mount, move, speed, … }` (the
+ * a mode and without table duration takes its prefab's own shot — its next attack / bullets fire it; `throws[i]` the one a
+ * timed skill i's prefab throws by an ability of its own, absent when no skill has one). A shot = `{ key, mount, move, speed, … }` (the
  * projectile prefab, the model point, its movement as data/enemies.json `proj`), or `{ move: 'NONE', speed: 0 }` without
  * a key when the attack has no projectile (its hit lands at the strike); `combat: 1` = the mode attacks the enemies it
  * blocks with a blocked ability that has none (拉普兰德's `Body/Combat`). server/sim/ai.js opShot times the hit by it,
@@ -3645,11 +3646,12 @@ function opShot(ctx, charId, charSkills) {
     return t.combat?.[m] ? { ...out, combat: 1 } : out;
   };
   // a skill's own shot (`skills[prefabId]`: its prefab's ability fires it) for a skill with no mode and no table duration —
-  // its next attack / its bullets (维什戴尔 S1, 号角 S1); a timed skill's projectile is an ability of its own
-  const ownShot = (sk) => {
+  // its next attack / its bullets (维什戴尔 S1, 号角 S1); a timed skill's projectile is an ability of its own (`throws`)
+  const ownShot = (sk, timed) => {
     const lv = ctx.skillTable?.[sk?.skillId]?.levels?.at?.(-1);
     const a = src.skills?.[lv?.prefabId ?? sk?.skillId];
-    if (!a || typeof a.key !== 'string' || !(Number(lv?.duration) <= 0)) return null;
+    const d = Number(lv?.duration);
+    if (!a || typeof a.key !== 'string' || !(timed ? d > 0 : d <= 0)) return null;
     return { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(src.projectiles?.[a.key] || { move: 'NONE', speed: 0 }) };
   };
   const base = rec(0);
@@ -3657,9 +3659,13 @@ function opShot(ctx, charId, charSkills) {
   const skills = [];
   for (let i = 0; i < charSkills.length; i++) {
     const m = attackModeIndex(charId, t.modes, i, skillMode);
-    skills.push(m > 0 ? rec(m) : ownShot(charSkills[i]));
+    skills.push(m > 0 ? rec(m) : ownShot(charSkills[i], false));
   }
-  return base || skills.some(Boolean) ? { base, skills } : null;
+  // (2026-12-09) a timed skill's own projectile, by skill index (null for the others): the one its prefab's ability throws
+  // — the kit flies it at its `speed` (미스 크리스틴 S2's spirit, 截云 S2's disc) and the view on its arc (fxgame.js skillShotOut)
+  const throws = charSkills.map((sk) => ownShot(sk, true));
+  const thrown = throws.some(Boolean) ? { throws } : {};
+  return base || skills.some(Boolean) || throws.some(Boolean) ? { base, skills, ...thrown } : null;
 }
 
 /**

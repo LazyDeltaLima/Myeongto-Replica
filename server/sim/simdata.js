@@ -451,7 +451,7 @@ export function normShot(p) {
 }
 
 /**
- * data/chess.json `shot` { base, skills } (tools/build-data.mjs opShot) → { base, skills } of normShot plus `combat`
+ * data/chess.json `shot` { base, skills, throws } (tools/build-data.mjs opShot) → { base, skills, throws } of normShot plus `combat`
  * (1: the mode's blocked attack has no projectile), or undefined when absent. A shot without a key (`{ move: 'NONE',
  * speed: 0 }`: the attack has no projectile) normalises to { key: null, move: 'NONE', speed: 0, delay: 0 }; a skill
  * entry null = the skill keeps the Default mode's; `move` OTHER = not read (ai.js opShot: the kind's speed). `land`: when
@@ -470,7 +470,7 @@ function normOpShot(s) {
     const from = normMount(p.from);
     return { ...n, key: n.key || null, ...(Number.isFinite(land) && land > 0 ? { land } : {}), ...(p.trace ? { trace: true } : {}), ...(p.combat ? { combat: true } : {}), ...(from ? { from } : {}) };
   };
-  return { base: one(s.base), skills: Array.isArray(s.skills) ? s.skills.map(one) : [] };
+  return { base: one(s.base), skills: Array.isArray(s.skills) ? s.skills.map(one) : [], throws: Array.isArray(s.throws) ? s.throws.map(one) : [] };
 }
 
 /**

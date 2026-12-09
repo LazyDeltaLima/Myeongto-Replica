@@ -3,9 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
-import { SPIRIT_SPEED, S2_PRE_DELAY } from '../../server/sim/content/kits/ops/op-christ.js';
+import { S2_PRE_DELAY } from '../../server/sim/content/kits/ops/op-christ.js';
 
 const A = 'chess_char_2_09_a', B = 'chess_char_2_09_b';
+// the spirit's `_speed`, which the kit reads from the record (tools/build-data.mjs opShot `throws`)
+const SPIRIT_SPEED = ACT3.chess[B].shot.throws[1].speed;
 const FORMS = [A, B];
 const S1 = 'skchr_christ_1', S2 = 'skchr_christ_2';
 const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
@@ -224,4 +226,13 @@ test('T1: its aura\'s effect is told as she deploys (the view holds christ_buff_
   h.b.fx = (kind, o) => { if (kind === 'kitHit' && o?.k === 'christ:aura') seen.push(o.id); return fx0(kind, o); };
   h.b.emit('deploy', { unit: u });
   assert.deepEqual(seen, [u.id]);
+});
+
+test('S2: the spirit\'s record — its timed skill\'s own projectile (shot.throws), not the mode\'s attack — in both forms', () => {
+  for (const id of FORMS) {
+    const t = ACT3.chess[id].shot.throws;
+    assert.equal(t[0], null, `${id}: S1 throws nothing of its own`);
+    assert.deepEqual([t[1].key, t[1].move, t[1].speed, t[1].height, t[1].noRaise], ['projectile_chr_christ_s2', 'PARACURVE', 8, 0.6, 0.3],
+      `${id}: projectile_chr_christ_s2 ParacurveMovement \`_speed\` 8, \`_raiseHeight\` 0.6, \`_noRaiseHeightThreshold\` 0.3`);
+  }
 });

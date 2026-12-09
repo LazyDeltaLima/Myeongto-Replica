@@ -50,7 +50,7 @@
 // the last call (the layer not up, the trail cap) and the files fetched (the perf HUD); preload(views) loads
 // the effect files of a boss round's prep before its battle (PRELOAD_GAP_MS). `trace` (tests): called with
 // { kind, names, by, at } for every effect play() starts, before it loads (node has no WebP, so nothing is drawn there), and
-// { kind: 'spawn', names, by, on, tag, facing } for every extracted prefab spawn() starts, { kind: 'status', names, by } for every
+// { kind: 'spawn', names, by, on, tag, facing, arc? } for every extracted prefab spawn() starts, { kind: 'status', names, by } for every
 // status effect statusOn() starts on `by` (render/fxstatus.js, 2026-10-21). `dry` (tests, 2026-10-20): nothing ever
 // loads and the layer never fails — every event takes the path it takes in a browser up to the load, so `trace` sees them all
 // (without it node's missing WebP fails the layer at the first load and the later events skip the official effects); it
@@ -3018,7 +3018,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * of the projectile its skill prefab's ability shoots) from `src` to `to` (a unit, followed, or a ground point), for the kit
    * events of skills whose window has no attack to carry it (takeShot): 流星 S2 'volley', 崖心 S2 'pull', 波登可 S2 / 锡人 /
    * 引星棘刺 'zone'. At the sim's speed of that skill's shot (data/chess.json shot.skills[i]: speeds.js opShot; none read:
-   * 10 tiles / s [추정]) on its PARACURVE `height` arc, from her muzzle; a `_line` of the list (崖心's rope) runs from her to
+   * 10 tiles / s [추정]) on its PARACURVE `height` arc (a thrown one: its own record's), from her muzzle; a `_line` of the list (崖心's rope) runs from her to
    * the flying head (ropeLine). `land` runs as it lands. `via` { from, name, speed }: a bounce of that shot (BOUNCE_SHOT) from
    * the unit `from` it reached. The flight time (s), or -1 with nothing to fly.
    * @param {View} src
@@ -3050,8 +3050,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // hit point: trailShot, shotFlightOf)
     const ox = via ? from.x : src.x, oy = via ? from.y : src.y;
     const dur = thrown ? Math.max(0.04, thrown.dur) : Math.max(0.04, Math.hypot(tx - ox, ty - oy) / (via ? via.speed : Number(s?.speed) > 0 ? Number(s.speed) : 10));
-    const arc = !thrown && s?.move === 'PARACURVE' && Number(s.height) > 0 ? Number(s.height) : 0;
-    const rec = { inst: null, tgt: unit, x0: from.x, y0: from.y, z0: from.z, tx, ty, tz, k: 0, dur, arc };
+    // (2026-12-09) on the lob of its record — a thrown one its skill's own (data/chess.json shot.throws[i]: 미스 크리스틴 S2's
+    // spirit, PARACURVE `_raiseHeight` 0.6) — with its own `_noRaiseHeightThreshold` (lobOf, lobZ)
+    const lob = lobOf(thrown ? /** @type {{ shot?: { throws?: Parameters<typeof lobOf>[0][] } } | null} */ (def)?.shot?.throws?.[i] : s);
+    const rec = { inst: null, tgt: unit, x0: from.x, y0: from.y, z0: from.z, tx, ty, tz, k: 0, dur, ...(lob ?? { arc: 0 }) };
     const drawn = fake ? fake.names[0] : name;
     if (drawn) {
       trails.push(rec);
@@ -3629,7 +3631,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // one `hook` creates is `hook`'s (the client hooks every effect by its source: BattleController.CreateEffect → TryHookEffect)
     const ov = /** @type {View | null} */ (hook ?? (entry.owner == null ? null : at?.info && ownerOf(at) === entry.owner ? at : lastViews?.get(entry.owner) ?? null));   // (`at` with `info`: a unit)
     if (skinOf(ov)) name = await skinNameNow(ov, name);
-    if (trace) trace({ kind: 'spawn', names: [name], by: entry.owner ?? null, on: at && at.info ? ownerOf(at) ?? null : null, tag: entry.tag ?? null, facing: facing ?? 1, ...(entry.pinned ? { pinned: true } : null), ...(entry.mode != null ? { mode: entry.mode } : null), ...(plainPt(at) ? { pt: [at.x, at.y, at.z || 0] } : null) }); // tests (`pinned`: never ended by the caps; `pt`: a plain point's place)
+    if (trace) trace({ kind: 'spawn', names: [name], by: entry.owner ?? null, on: at && at.info ? ownerOf(at) ?? null : null, tag: entry.tag ?? null, facing: facing ?? 1, ...(entry.pinned ? { pinned: true } : null), ...(entry.mode != null ? { mode: entry.mode } : null), ...(plainPt(at) ? { pt: [at.x, at.y, at.z || 0] } : null), ...(drop?.arc ? { arc: drop.arc, noRaise: drop.noRaise } : null) }); // tests (`pinned`: never ended by the caps; `pt`: a plain point's place; `arc` / `noRaise`: a flying trail's lob)
     if (dry) dryFollow(bundle, name, entry.owner ?? null, at && at.info ? ownerOf(at) ?? null : null);
     if (!(await ensure())) return null;
     let def = await lib.load(bundle, name);
