@@ -837,6 +837,16 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     2 s(`sim.md` 「傀儡师 전환 2 s」). 归溟幽灵鲨도 같은 모양(2026-10-22): 바뀔 때 `Die`→`Start_B`, 돌아올 때 `Die_B`→`Start_2`(charpack `CommonAbilities` `ghost2[switch2stand]` Die2Stand·StandBorn, `[switch2normal]` Die2Normal·StandBorn의 `_animKey`) — 전엔 `Start_B` 하나에 `Die_B`를 替身 끝 1초에 뒀다(GitHub #44 때 모양). 늦게 받은 전환 fx는 이미 끝났을 클립을 앞에서부터 뺀다(`units.js setForm`). 부활로 替身이 끝날 때도 `Die_B`→`Start_2` [추정]. 烛煌 绝处重燃: 쓰러짐 `Revive_Begin`→`Revive_Idle`, 일어남 `Revive_End` — 키트의 'downed'·'revive' fx에
     `form`(`'downed'`/null)을 실어 `FORMS.char_1040_blaze2`로(이벤트 수는 그대로), 쓰러진 채 쓰러지면(`endsOnDeath`) 형태가 끝나고 `Die`. [화면 미확인]
   - **I** 믹스 전환: chararts `SpineAnimator._mixSettings` — 클립 A→B 사이에 끼우는 클립.
+    트는 법(2026-12-09, 공식 클라에서 확인): `SpineAnimator.PlayAnimation`이 새 클립을 틀 때 `TryApplyCustomMixAnimSettings`가 표를 훑어 지금 트랙의
+    클립 이름이 줄의 `sourceAnimName`(`acceptAllSource`면 아무것)이고 새 클립이 `targetAnimName`이면 그 줄의 클립을 틀고(`SetAnimation`, 반복 없음) 새 클립을
+    그 뒤에 잇는다(`AddAnimation`, 지연 0) — 돌려주는 시간은 새 클립의 것 그대로. 그래서 쉬는 클립에서 공격 클립으로 가는 줄은 「쉬다가 하는 공격」의 시작,
+    공격 클립에서 쉬는 클립으로 가는 줄은 공격이 그칠 때의 끝이다(공격 클립이 이어지면 원천이 공격 클립이라 안 틂). 구현: `anim-keys.mjs`가 ThreePart가 아닌
+    공격의 Idle → 공격 줄을 공격 역할의 `attackBegin`(+ 비어 있던 `begin`·`end`를 채움, 이름 짐작이 맨 `Attack`을 고른 골든글로우 `char_377_gdglow`
+    `Attack_Start`·`Attack_End`), 스킬 모드의 Idle 짝 ↔ 공격 줄을 스킬 역할의 `attackBegin`·`attackEnd`(골든글로우 S1 `Skill_Start`·`Skill_End`)로 주고,
+    `spine.js _firstBegin`이 공격 모드 밖에서 `FIRST_ATTACK_GAP` 넘게 쉰 뒤의 휘두름에 begin을 앞에 붙이며(쉰 시간으로 고르는 것은 위 C의 `FIRST_ATTACK_GAP`과 같은 가정), 공격 모드가 끝날 때
+    `end`·`attackEnd`를 튼다. 같은 줄로 맨 공격의 믹스 begin을 휘두름에 안 틀던 니어 더 래디언트 나이트(`char_1014_nearl2`)·파투스(`char_430_fartth`)
+    `Attack_Begin`도 쉬다가 하는 공격에 나온다. 시뮬은 믹스로 늦어지는 타격을 아직 안 셈 — begin은 시뮬의 전딜 안에 함께 압축된다(타격 시각 차이는 묶음 줄).
+    시험 `test/render/mix-attack-begin.test.js`, `anim-keys.test.js` 「澄闪」. 재발 방지: `test/render/clip-coverage.test.js`(목록에서 지운 넷). [화면 미확인]
   - **J** 스킨 키 표: chararts `SpineAnimator._animations`(키 → 클립 이름). 클라는 능력·모드의 **키**로만 튼다(`PlayAnimationInternal` → `GetAnimationData`).
     역할 추출(`anim-roles.mjs`, 이름 추측)은 이 표를 안 읽는다. 안젤리나·焰尾(`skills[]`가 한 칸 밀려 주 스킬 S3가 일반 공격 클립)·塞雷娅(S1·S2가 S3 钙质化
     클립)는 `anim-overrides.mjs`로 고쳤다 [화면 미확인]. 전 오퍼레이터 EN 표에서 `Born`→`Start` 말고 이름이 바뀌는 모델은 18명인데, 이름 추측을 키 이름에 돌리고 표로 바꾸는

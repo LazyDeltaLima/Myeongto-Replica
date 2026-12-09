@@ -35,7 +35,37 @@ test('Idle / Born / Die and the attack through the skin key table; mix clips ope
   };
   const r = keyRoles(op, clips('Idle', 'Start', 'Die', 'Attack_Begin', 'Attack_Loop', 'Attack_End'));
   assert.deepEqual([r.idle, r.deploy, r.die], ['Idle', 'Start', 'Die']);
-  assert.deepEqual(r.attack, { begin: 'Attack_Begin', loop: 'Attack_Loop', end: 'Attack_End' });
+  // the mix begin plays when the attack clip follows Idle itself: a swing from rest (`attackBegin`)
+  assert.deepEqual(r.attack, { begin: 'Attack_Begin', loop: 'Attack_Loop', end: 'Attack_End', attackBegin: 'Attack_Begin' });
+});
+
+test('澄闪: the skin mix clips around a plain Attack and between the S1 mode\'s Skill_Idle and Skill_Attack frame a spell of attacks', () => {
+  // the client's record in its shape (anim_keys.py): Default attacks with Attack, S1 with Skill_Attack resting on Skill_Idle;
+  // SpineAnimator.TryApplyCustomMixAnimSettings plays the mix clip when the current clip is the row's source
+  const op = {
+    skin: { keys: { Born: 'Start' }, mix: [['Idle', 'Attack', 'Attack_Start'], ['Attack', 'Idle', 'Attack_End'], ['Skill_Idle', 'Skill_Attack', 'Skill_Start'], ['Skill_Attack', 'Skill_Idle', 'Skill_End']] },
+    modes: [
+      { name: 'Default', pairs: {}, abilities: { 'Body/Attack': { key: 'Attack' } } },
+      { name: 'S1', pairs: { Idle: 'Skill_Idle' }, abilities: { 'Body/Attack': { key: 'Skill_Attack' } } },
+    ],
+    skills: [{ id: 'skchr_gdglow_1', mode: 1, abilities: {} }],
+  };
+  const dur = clips('Idle', 'Start', 'Die', 'Attack', 'Attack_Start', 'Attack_End', 'Skill_Idle', 'Skill_Attack', 'Skill_Start', 'Skill_End');
+  const r = keyRoles(op, dur);
+  assert.deepEqual(r.attack, { begin: 'Attack_Start', loop: 'Attack', end: 'Attack_End', attackBegin: 'Attack_Start' });
+  assert.deepEqual([r.skills[0].loop, r.skills[0].idle, r.skills[0].attackBegin, r.skills[0].attackEnd, r.skills[0].begin ?? null, r.skills[0].end ?? null],
+    ['Skill_Attack', 'Skill_Idle', 'Skill_Start', 'Skill_End', null, null]);
+  // the name guess takes the plain Attack without begin / end: the keys fill them (render/spine.js swing / update)
+  const guess = { attack: { begin: null, loop: 'Attack', end: null }, skills: { 0: { loop: 'Skill_Attack', index: 0 } } };
+  const a = overlayKeyRoles(guess, r, 'char_x');
+  assert.deepEqual(a.attack, { begin: 'Attack_Start', loop: 'Attack', end: 'Attack_End', attackBegin: 'Attack_Start' });
+  assert.equal(a.skills[0].attackBegin, 'Skill_Start');
+  // a ThreePart first-attack begin is no swing from rest: the table row (putFirst) marks it `firstBegin`, nothing `attackBegin`
+  const three = { ...op, modes: [{ name: 'Default', pairs: {}, abilities: { 'Body/Attack': { key: 'Attack', three: { begin: 'Attack_Start', oneshot: 'Attack', first: true } } } }], skills: [] };
+  const t = keyRoles(three, dur);
+  assert.equal(t.attack.attackBegin, undefined);
+  const ta = overlayKeyRoles({ attack: { begin: null, loop: 'Attack', end: null }, skills: {} }, t, 'char_x').attack;
+  assert.deepEqual([ta.firstBegin, ta.attackBegin], [true, undefined]);
 });
 
 test('a ThreePart attack: its first-attack begin and, without an _endAnim, its ability\'s end key', () => {

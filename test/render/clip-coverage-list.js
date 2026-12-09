@@ -169,14 +169,6 @@ export const UNPLAYED = {
   char_113_cqbw: {
     Attack_Down: 'none: no client key names it (Front model abilities, mode pairs, skin key table: no mix; her attack has no down key)',
   },
-  // 澄闪 (2026-11-29): her ThreePart attack begin / end and skill begin / end clip pairs (FB: both models) — which key plays them
-  // is not traced yet (her charpack modes S1 / S2 and the skin key table; bundle fx-V)
-  char_377_gdglow: {
-    Attack_Start: 'todo: C — not traced: no extracted key names it (charpack Default / S1 / S2 attacks, skin key table)',
-    Attack_End: 'todo: C — as Attack_Start',
-    Skill_Start: 'todo: G — not traced: no extracted key names it (skill prefabs skchr_gdglow_1-3, mode switches)',
-    Skill_End: 'todo: G — as Skill_Start',
-  },
   char_4228_closur: {
     Skill_2_End: 'none: no client key names it; the skin mix table has only the facing-down row (Skill_Down_2_Idle → Idle)',
     Skill_3_End: 'none: no client key names it; the skin mix table has only the facing-down row (Skill_Down_3_Idle → Idle)',

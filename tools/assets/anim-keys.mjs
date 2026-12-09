@@ -113,6 +113,10 @@ export function keyRoles(op, durations) {
   if (a0?.loop) {
     out.attack = { begin: a0.begin ?? mix(idle, a0.loop), loop: a0.loop, end: a0.end ?? mix(a0.loop, idle) };
     if (a0.first) out.attack.firstBegin = true;
+    // a begin only the skin's mix names plays when the attack clip follows Idle itself (SpineAnimator.PlayAnimation →
+    // TryApplyCustomMixAnimSettings: the mix clip, then the attack clip queued after it): a swing from rest (`attackBegin`,
+    // render/spine.js _firstBegin — 澄闪 Attack_Start, 耀骑士临光 / 远牙 Attack_Begin)
+    else if (!a0.begin && out.attack.begin) out.attack.attackBegin = out.attack.begin;
   }
   // the facing-down clips of abilities ([abilities, mode] pairs): AbstractAnimatedAbility `_downAnimKey` / `_downEndAnimKey`
   // (GetAnimKey / OnCastEnd: down, then up, then the plain key), a ThreePart attack's or channel's `_down` bundle
@@ -288,6 +292,13 @@ export function keyRoles(op, durations) {
     if (!c.end && se) { c.end = se; why.push(`end ${sem}`); }
     // a stance (the mode attacks with no clip) or a mode without an attack: its Idle pair is the skill's clip
     if (!c.loop && c.idle && (c.stance || !ma)) { c.loop = c.idle; if (!c.stance) c.idle = null; }
+    // the skin's mix clips between the mode's own Idle pair and its attack (澄闪 S1: Skill_Idle → Skill_Attack via
+    // Skill_Start, back via Skill_End) open a swing from that rest and close a spell of attacks, as the plain attack's
+    if (c.idle && c.loop && c.idle !== c.loop) {
+      const ab = mix(c.idle, c.loop), ae = mix(c.loop, c.idle);
+      if (ab && !c.attackBegin) c.attackBegin = ab;
+      if (ae && !c.attackEnd) c.attackEnd = ae;
+    }
     if (!c.end) c.end = mix(c.loop, idle) ?? (c.idle ? mix(c.idle, idle) : null);
     if (!c.begin && (c.idle || c.loop)) c.begin = mix(idle, c.idle ?? c.loop) ?? (c.idle && c.loop ? mix(idle, c.loop) : null);
     if (!c.loop && !c.begin && !c.idle) { why.push('attack'); c.via = 'attack'; }
@@ -487,6 +498,13 @@ export function overlayKeyRoles(anims, kr, charId = '') {
   if (kr.attack?.loop && kr.tables?.combat?.attack && anims.attack.via === 'attackAny' && !anims.attack.alts && kr.attack.loop !== anims.attack.loop) {
     const down = anims.attack.down;
     anims.attack = { ...kr.attack, ...(down ? { down } : null) };
+  }
+  // the skin's mix clips around the attack the name guess also took (澄闪: Attack_Start / Attack_End beside a plain
+  // Attack, which the guess leaves without begin / end); before the skills copy the attack role
+  // (a ThreePart first-attack begin comes later, as the table row putFirst applies: 斯卡蒂's skills keep no begin of it)
+  if (kr.attack?.loop && kr.attack.loop === anims.attack.loop && !kr.attack.firstBegin) {
+    for (const f of ['begin', 'end']) if (!anims.attack[f] && kr.attack[f]) anims.attack[f] = kr.attack[f];
+    if (kr.attack.attackBegin && kr.attack.attackBegin === anims.attack.begin) anims.attack.attackBegin = kr.attack.attackBegin;
   }
   const hold = KEY_ROLE_HOLD[charId] || [];
   for (const [i, k] of Object.entries(anims.skills ? kr.skills || {} : {})) {
