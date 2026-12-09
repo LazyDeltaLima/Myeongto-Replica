@@ -85,7 +85,7 @@
 import { MOVE_SCALE, ROWS, COLS, ALLY_COLLIDER_RADIUS, TICK } from '../constants.js';
 import { GEO } from '../../../shared/constants.js';
 import { aggroCmp, areaSelectable } from '../targeting.js';
-import { attackWindup, enemyMode } from '../ai.js';
+import { attackWindup, enemyMode, enemySwingTurn } from '../ai.js';
 import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies,
@@ -758,7 +758,8 @@ function kitShell(ab, e) {
  *     then it is killed (强制击杀自身; a part: no kill count, no bounty). The copy is a new unit [ASSUMED: only its HP is
  *     inherited] — its 掷剑 starts from the initial cooldown again, so the data's cooldown (80 s) never comes into play.
  *     The copy's mode in the client is Back_End (mode 2): the same passive [unmovable], attack and 掷剑 (cooldowns too) as
- *     the first mode — only its entrance clip (Back_End, facing its default way) and effect differ — so it plays as 初始模式.
+ *     the first mode — only its entrance clip (Back_End, facing its default way), effect and, for 斩胄之剑, its attack's turn
+ *     (to its direction, not its target) differ — so it plays as 初始模式 in mode Back_End.
  *   Every damage it takes is lost by 假想敌：胄 too (BLADE_TRANSFER = PART_TRANSFER 1, 无来源, credited to the attacker).
  * @param {AbState} ab @param {Unit} e @param {Battle} b @param {Tpl} tpl @returns {AbList}
  */
@@ -789,7 +790,9 @@ function kitBlade(ab, e, b, tpl) {
       b2.fx('blink', { x: n.x, y: n.y, id: n.id, fx: e2.x, fy: e2.y });
       // its [copy_health] switches it to Back_End (mode 2), whose passive [unmovable] sounds as it attaches; (2026-11-14) the
       // view draws that mode (form 'backEnd': its entrance clip Back_End and BornAnim effect, render/units.js FORMS) — the
-      // same moves and timing as the first mode (e.form only names the clip set)
+      // same moves and timing as the first mode (e.form names the clip set); (2026-12-10) the sim's mode is Back_End too, whose
+      // attack ability turns '斩胄之剑' to its direction, not its target (enemies.json attackAnim.modes.Back_End `face` 2)
+      enemyMode(b2, n, 'Back_End', false);
       setForm(b2, n, 'backEnd', 'kitHit', { k: n.defId === 'enemy_9015_acstmb' ? 'acstmb:back' : 'acstma:back' });
     }
     b2.kill(e2, null);
@@ -2145,7 +2148,9 @@ function kitDeer(ab, e) {
         if (!allTargets(b, e2).length) return;
         P.acc = 0;   // the cooldown restarts as the swing starts (AbilityStandard.CastToTarget)
         const w = attackWindup(e2);
-        b._ev(['swing', e2.id, Math.round(w * 1000) / 1000, 'none']);
+        // (its Attack ability faces no way, `face` 0: the 8th field 'N' — the view turns it neither now nor at the strike)
+        const turn = enemySwingTurn(e2);
+        b._ev(turn ? ['swing', e2.id, Math.round(w * 1000) / 1000, 'none', 0, null, 0, turn] : ['swing', e2.id, Math.round(w * 1000) / 1000, 'none']);
         P.swing = { left: w };
         if (!(w > 1e-9)) strike(b, e2);
       },

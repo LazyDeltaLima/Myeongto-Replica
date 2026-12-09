@@ -2112,11 +2112,7 @@ export class UnitView {
     // “自在”'s ShieldBurst) keeps both — nearer or without a target, the walk's way stays. It turned even when the fx is
     // shown too late for its clips.
     const face = rec ? rec.face ?? 1 : def?.attackAnim?.face ?? 1;
-    const dx = o?.aim ? o.aim.x - this.x : NaN, dy = o?.aim ? o.aim.y - this.y : NaN;
-    if (face === 1 && Number.isFinite(dx) && Number.isFinite(dy) && dx * dx + dy * dy > NEAR_SQ) {
-      this.moveWay = faceWay(dx, dy);
-      this.visFacing = enemyLr(dx, dy, this.visFacing);
-    }
+    if (face === 1 && o?.aim) this.enemyTurnToward(o.aim.x, o.aim.y);
     const total = (o?.hold ? CHAN_WAIT_MAX : Number(o?.dur)) - late;
     if (!(total > 0)) return false;
     const way = this.moveWay;
@@ -2152,6 +2148,23 @@ export class UnitView {
     return this.actor.chantCut();
   }
 
+  /**
+   * An enemy's ability turns it toward world point (x, y) as its cast starts (`AbstractAnimatedAbility.OnCastStart` →
+   * `DealWithFaceDirection`, `_faceToTarget`: `Entity.FaceToTarget`, nothing within 0.2 tiles — NEAR_SQ): its body the
+   * FOUR_WAYS way (`Enemy.SetBodyDirectionWithPolicy`, DEFAULT_FOUR_WAYS: the channel clip set, moveWay) and its model's
+   * left / right (its Spine animator's OnFaceChanged → `UnitAnimator.CalculateDirection`: enemyLr). Called for a channel's
+   * cast (onEnemySkill) and a normal attack's swing — or the strike of an attack with no swing (a kit's own) — by
+   * render/app.js faceEvent. docs/rules/sim.md 「투사체 채널 스킬은 채널 동안 시전이다」 좌우도 돈다.
+   * @param {number} x @param {number} y
+   */
+  enemyTurnToward(x, y) {
+    const dx = x - this.x, dy = y - this.y;
+    if (!(Number.isFinite(dx) && Number.isFinite(dy) && dx * dx + dy * dy > NEAR_SQ)) return;
+    this.moveWay = faceWay(dx, dy);
+    const lr = enemyLr(dx, dy, this.visFacing);
+    if (lr !== this.visFacing) { this.visFacing = lr; if (this.imp) this.imp.dirty = true; }
+  }
+
   /** One attack hit now (b.ev 'atk'); `signal` = its 5th field: the client ability it is (a talent's own attack 'T.1'). @param {{ x: number, y: number } | null | undefined} target @param {number} now @param {unknown} kind @param {unknown} [signal] */
   onAttack(target, now, kind, signal = null) {
     if (!this.alive) return;
@@ -2165,8 +2178,8 @@ export class UnitView {
       this.lastAtk = now;
     }
     if (target && !this.enemyModel && this.info.kind !== 'device') {
-      // operators turn at their swing's start instead (turnTo; render/app.js), not at the strike; enemies turn here
-    } else if (target && this.enemyModel) {
+      // operators turn at their swing's start instead (turnTo; render/app.js), not at the strike; enemies too (enemyTurnToward)
+    } else if (target && this.enemyModel && !this.isEnemy) {   // a walking ally on an enemy model: at the strike
       const dx = target.x - this.x;
       if (Math.abs(dx) > 0.1) this.visFacing = dx < 0 ? -1 : 1;
     }

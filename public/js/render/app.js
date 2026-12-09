@@ -162,7 +162,7 @@ import { syncStatusFx, statusSource } from './fxstatus.js'; // local patch: offi
 import { ensurePixi } from './app/pixi.js';
 import { uploadCheck } from './app/gl-check.js';
 import { pieceDirOf, pickUnitOf } from './app/pick.js';
-import { dirVector } from './face-turn.js'; // an operator's front (render.md 「공격 방향」)
+import { faceEvent } from './face-turn.js'; // a unit turns as its attack starts (render.md 「공격 방향」)
 import { CAMERA_MS, BOARD3D_STABLE_MS, BOARD3D_RETRY_MS, PEN_CAMERA_MS, RANGE_GROUPS, LEADER_HIT_STYLE, DRAG_HOLD_TILES, CHAIN_KINDS, DROP_PENDING_MS } from './app/tune.js';
 import { boardPreference, switchableBox, bandFor, fieldRows, boardArea, viewKind, penShown, leaderShown, soloSideStage, sidePenOf } from './app/view.js';
 import { renderInfo, FORCED_EXIT, showsDeathFx, deviceAsEnemy } from './app/info.js';
@@ -2247,7 +2247,7 @@ export async function createFieldView(host, options = {}) {
     LATE.clear();
     interp.takeEvents(renderT, EVS, renderT - 1.5, LATE);
     for (const e of EVS) {
-      try { faceEvent(e, renderT); } catch { /* the facing never breaks the view */ }
+      try { faceEvent(e, renderT, views); } catch { /* the facing never breaks the view */ }
       // a swing starts the view's clip first: its effects take the clip group of the clip it chose (spine.js _nextAlt,
       // fxgame.js castGroup) and the swing's Default-clip flag (onSwing base)
       const viewFirst = e[0] === 'swing';
@@ -2261,38 +2261,6 @@ export async function createFieldView(host, options = {}) {
   /** @param {BattleEvent} e @param {number} renderT */
   function handle(e, renderT) {
     try { handleEvent(/** @type {Ev} */ (e), renderT); } catch (err) { if (!(/** @type {typeof handleEvent & { warned?: boolean }} */ (handleEvent)).warned) { (/** @type {typeof handleEvent & { warned?: boolean }} */ (handleEvent)).warned = true; console.warn('[render] event failed', e, err); } }
-  }
-
-  /**
-   * An operator turns as its attack starts (docs/rules/render.md 「공격 방향」, render/face-turn.js) — before the event's
-   * effects, which take its facing: the sim's swing ['swing', unit, windup, kind, base, face, combat, first] with `face` its main
-   * target's id, 'D' its deploy direction or 'F' its front (no 6th field: the attack turns it nowhere); ['face', unit,
-   * turn] a skill ability cast (sim ai.js castFace: a 'replace' cast's attack, a CastSkill), `turn` as a swing's face;
-   * ['face', unit] no target left → its deploy direction. An 'atk' with no swing or cast turn before it (a kit's own
-   * attack) turns it to that target at the strike [추정: the client turns as that ability is cast, its flags unread].
-   * @param {BattleEvent} e @param {number} now
-   */
-  function faceEvent(e, now) {
-    const k = e[0];
-    if (k !== 'swing' && k !== 'face' && k !== 'atk') return;
-    const v = views.get(e[1]);
-    if (!v || !v.face) return;
-    if (k === 'face' && e.length < 3) { v.faceDeploy(true); return; }
-    if (k === 'swing' || k === 'face') {
-      v._swingTurn = true;
-      const f = k === 'face' ? e[2] : e[5];
-      if (f === 'D') v.faceDeploy(false);
-      // (`dir` null on an enemy's model: dirVector reads it as UP)
-      else if (f === 'F') { const [dx, dy] = dirVector(/** @type {string} */ (v.dir)); v.turnTo(dx * 0.5, dy * 0.5 - 1); }   // Entity.FaceToFront
-      else if (f != null) { const t = views.get(f); if (t) v.turnToward(t.x, t.y); }
-      return;
-    }
-    if (/** @type {ReadonlySet<unknown>} */ (CHAIN_KINDS).has(e[3]) || e.length > 4) return;   // a bounce's "source" is its previous target; a talent's own attack
-    if (v._swingTurn) { v._swingTurn = false; v._atkTurnAt = now; return; }   // the strike of a swing / cast that turned it already
-    if (v._atkTurnAt === now) return;   // the other targets of the same attack
-    v._atkTurnAt = now;
-    const t = views.get(e[2]);
-    if (t && t !== v) v.turnToward(t.x, t.y);
   }
 
   /** A 'skill' event on its view: the view's skill state and the procedural start (none over official effects). @param {AppView} v @param {BattleEvent} e */

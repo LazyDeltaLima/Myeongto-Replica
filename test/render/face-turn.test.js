@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseDir, faceOf, turnFace, turnWidth, SWITCH_TIME } from '../../public/js/render/face-turn.js';
+import { parseDir, faceOf, turnFace, turnWidth, SWITCH_TIME, faceEvent } from '../../public/js/render/face-turn.js';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 
@@ -152,4 +152,50 @@ test('UnitView.turnTo: the mirror changes half way through the turn, a second tu
   step(0.16);
   assert.equal(v.visFacing, -1);
   assert.ok(Math.abs(v.modelSX + full) < 1e-9);
+});
+
+test('an enemy turns its model to its swing\'s target as the swing starts, not at that swing\'s strikes; an ability that faces no target never; a kit\'s attack at its strike (faceEvent)', () => {
+  // docs/rules/sim.md 「투사체 채널 스킬은 채널 동안 시전이다」 좌우도 돈다: AbstractAnimatedAbility.OnCastStart → DealWithFaceDirection
+  // (`_faceToTarget`: Entity.FaceToTarget beyond 0.2 tiles) → UnitAnimator.CalculateDirection (enemyLr) — the sim's 'swing'
+  // 6th field its target, the 8th set ('N' / 'D' / 'F') when its ability does not face it (ai.js enemySwingTurn)
+  const W = 'enemy_1385_winbom';
+  const assets = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
+  const st = { picture: () => null, image: async () => null, spineEntry: () => assets.enemies[W]?.spine ?? null, spine: { acquire: async () => null, release() {} } };
+  const cam = presetCamera('normal', { width: 1280, height: 720 });
+  const e = new UnitView(fakeViewCtx(fake.P, { assets: st, cam: () => cam }), { id: 7, side: 'enemy', kind: 'enemy', defId: W, spine: W, tier: 1, x: 8, y: 9, maxHp: 1000, facing: -1 });
+  assert.ok(e.isEnemy && e.enemyModel && !e.face, 'an enemy view on its own model');
+  const R = { x: 10, y: 9 }, L = { x: 6, y: 9 }, NEAR = { x: 8.15, y: 9 }, BELOW = { x: 8.04, y: 7 };
+  const views = new Map([[7, e], [21, R], [22, L], [23, NEAR], [24, BELOW]]);
+  assert.equal(e.visFacing, -1);
+  faceEvent(['swing', 7, 0.5, 'none', 0, 21], 1, views);
+  assert.deepEqual([e.visFacing, e.moveWay], [1, 'side'], 'its swing at a target on its right: right');
+  e.onAttack(L, 1.5, 'none');
+  faceEvent(['atk', 7, 22, 'none'], 1.5, views);
+  assert.equal(e.visFacing, 1, 'that swing\'s strike, at another target: no turn (onAttack turns an enemy no more)');
+  faceEvent(['atk', 7, 22, 'none'], 1.5, views);
+  assert.equal(e.visFacing, 1, 'nor its other targets');
+  faceEvent(['atk', 7, 22, 'uareapMissile'], 3, views);
+  assert.equal(e.visFacing, -1, 'a kit\'s attack with no swing: at its strike');
+  faceEvent(['atk', 7, 21, 'uareapMissile'], 3, views);
+  assert.equal(e.visFacing, -1, 'its other targets at the same moment: no turn');
+  faceEvent(['swing', 7, 0.5, 'none', 0, 21, 0, 'N'], 4, views);
+  faceEvent(['atk', 7, 21, 'none'], 4.5, views);
+  assert.equal(e.visFacing, -1, 'an ability that faces no way (“萨米的意志”, N): neither at its swing nor at its strike');
+  faceEvent(['swing', 7, 0.5, 'none', 0, 21, 0, 'D'], 5, views);
+  assert.equal(e.visFacing, -1, 'its direction (D, 斩胄之剑\'s Back_End) [추정]: no turn');
+  faceEvent(['swing', 7, 0.5, 'none', 0, 23], 6, views);
+  assert.equal(e.visFacing, -1, 'a target within 0.2 tiles: no turn');
+  faceEvent(['swing', 7, 0.5, 'none', 0, 24], 7, views);
+  assert.deepEqual([e.visFacing, e.moveWay], [-1, 'DOWN'], 'below, 0.04 to its right: DOWN, its left / right kept (±0.05)');
+  faceEvent(['swing', 7, 0.5, 'none'], 8, views);
+  faceEvent(['atk', 7, 21, 'devour'], 8.5, views);
+  assert.equal(e.visFacing, 1, 'a kit\'s swing naming no target: at its strike');
+  // an operator still turns at its swing and not again at its strike (turnToward)
+  const calls = [];
+  const op = { x: 4, y: 10, face: faceOf('RIGHT'), dir: 'RIGHT', turnToward: (x, y) => calls.push([x, y]), faceDeploy() {}, turnTo() {} };
+  const ov = new Map([[1, op], [21, R], [22, L]]);
+  faceEvent(['swing', 1, 0.5, 'none', 0, 22], 1, ov);
+  faceEvent(['atk', 1, 21, 'none'], 1.5, ov);
+  faceEvent(['atk', 1, 21, 'none'], 3, ov);
+  assert.deepEqual(calls, [[6, 9], [10, 9]], 'its swing\'s target, then the next attack\'s at its strike');
 });

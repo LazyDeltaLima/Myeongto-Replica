@@ -3670,6 +3670,18 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
     대상 쪽으로 세트도 안 고른다. 대상은 fx `enemySkill`의 `face`(없으면 `tgt`)라, 대상을 안 돌려주던 키트가 `{ faceTo }`를 돌려준다: 응집된/분산된 영혼의 잔해 `Laser`(줄의 대상), 부패한 기사
     `ChargeAttack`(막은 자), 가상적: 흑운 `KillOthers`(가장 가까운 먹이), '사미의 의지' `Lasso`(첫 대상). 재발 방지: `test/render/eskill-clip.test.js` 좌우 시험(좌우를 안 돌리면 실패),
     `test/seasons-act3-enemies.test.js` 영혼의 잔해 `face` 시험(키트가 대상을 안 돌려주면 실패).
+  - **일반 공격도 휘두름 시작에 돈다**(2026-12-10, 공식 클라에서 확인 — 같은 `AbstractAnimatedAbility.OnCastStart` → `DealWithFaceDirection`): 전에는 렌더
+    `onAttack`이 타격(`atk`)마다 x 차가 0.1을 넘으면 적 모델을 돌렸다. 이제 시뮬 'swing'의 여섯째 값(주 대상)으로 휘두름이 시작될 때 위 규칙(0.2칸 안은
+    안 돎, `enemyLr`)대로 돌고(`face-turn.js faceEvent` → `UnitView.enemyTurnToward`), 그 휘두름의 타격과 같은 때의 다른 대상은 안 돌린다(오퍼레이터와 같은
+    `strikeTurn`). 휘두름 없이 키트가 내는 공격(포트브레이커 미사일·폭주 식인꽃 `devour` 등)과 대상을 안 싣는 키트 휘두름은 타격 때 돈다 [추정·미조사] 공식은 그 능력의
+    시전 시작인데 키트마다 능력 플래그를 안 읽음. 공격 능력의 얼굴 플래그가 대상이 아니면(빌드 `enemyAttackAnim`의 `abilityFace` → `attackAnim.face`, 모드별
+    `attackAnim.modes.*.face`) 'swing'의 여덟째 값 'N'(0)·'D'(2)·'F'(3)(`ai.js enemySwingTurn`)이고 렌더는 안 돌린다: '사미의 의지'(`enemy_9033_acdeer`)
+    `Attack` 0, '갑주를 베는 검'(`enemy_9014_acstma`)의 복사본 모드 `Back_End` 2 — 키트 `kitBlade`가 복사본을 시뮬 모드 `Back_End`로 둔다(타이밍은 첫 모드와
+    같음). 2는 `Entity.FaceToDirection` = `FaceTo(FOUR_WAYS[m_direction])`인데 적의 `m_direction`은 `Enemy.Init`·`Enemy.OnBorn`이 안 쓰고 쓰는 곳을 못 찾아
+    (위 끝 기본값 0 = 위라면 `CalculateDirection`이 좌우를 그대로 둠) 안 돌린다 [추정·엔진] 적의 `m_direction` 쓰기 위치 못 찾음. 3(앞)도 같다
+    [추정·미조사] 적의 `FaceToFront` 안 읽음 — 이 모드의 적 공격 중 3은 충격지계 `AfterFalldown`의 빈 공격뿐이라 렌더에 닿지 않는다. 걷는 아군(적 모델의 아군)은
+    'swing' 여섯째 값이 얼굴 대상이라 전처럼 타격 때 돈다. 재발 방지: `test/render/face-turn.test.js` 적 `faceEvent` 시험(`onAttack`이 적을 다시 돌리면 실패),
+    `test/content/enemies_bosses.test.js` '사미의 의지'·'갑주를 베는 검' 시험(`face`를 안 실으면 실패).
   - **채널의 끝**(2026-11-26, 공식 클라에서 확인): 시전이 끝나면 `ThreePartChannelingAnimation.OnCastFinish`는 코루틴만 지운다 — 아직 닿지 않은 끝 클립은 안 나오고, 다음 틱
     적 `AttackState`가 MOVE로 돌아가 걷기(`Enemy.PlayMoveAnim`, 멈춰 있으면 `Idle`)를 튼다. 그래서 `enemySkillEnd`에 렌더는 끝 클립 없이 채널을 멈춘다(`onEnemySkillEnd` →
     `chantStop`; 시간 채널의 끝 클립은 제 `dur` 안에서 나온다). `hold` 채널의 끝 클립은 주인의 공격 끝 신호(엔티티 이벤트 `ON_ATTACK_FINISHED_EVENT`)에만 나오는데, 이 신호를 내는 곳은

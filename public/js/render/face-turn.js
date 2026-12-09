@@ -20,6 +20,8 @@
 // (`StartSwitch(immediately)`); a turn begun during another completes that one first (`_KillLastTween` → Kill(true)). Map axes as the sim's: x = column, y = row, UP = +y (row 0 is the
 // bottom). Pure logic (no PIXI); render/units.js UnitView holds the state.
 
+import { CHAIN_KINDS } from './app/tune.js';
+
 /** The four directions in the client's `SharedConsts.Direction` order (UP 0, RIGHT 1, DOWN 2, LEFT 3) and vectors. */
 const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
 const VEC = [[0, 1], [1, 0], [0, -1], [-1, 0]];
@@ -120,6 +122,71 @@ export function enemyLr(dx, dy, lr) {
   if (plain === 'RIGHT') return 1;
   if (!plain) return lr;
   return dx < -SPINE_LR_TOLERANCE ? -1 : dx > SPINE_LR_TOLERANCE ? 1 : lr;
+}
+
+/**
+ * The fields of a view faceEvent reads and the turns it calls (render/units.js UnitView; a hand item or a device has none).
+ * @typedef {{ x: number, y: number, face?: FaceState | null, dir?: unknown, isEnemy?: boolean, enemyModel?: unknown,
+ *   _swingTurn?: boolean, _atkTurnAt?: number, faceDeploy?: (idle?: boolean) => void,
+ *   turnTo?: (dx: number, dy: number, idle?: boolean) => void, turnToward?: (x: number, y: number) => void,
+ *   enemyTurnToward?: (x: number, y: number) => void }} TurnView
+ */
+
+/**
+ * An operator turns as its attack starts (docs/rules/render.md 「공격 방향」) — render/app.js calls this before the event's
+ * effects, which take its facing: the sim's swing ['swing', unit, windup, kind, base, face, combat, first] with `face` its main
+ * target's id, 'D' its deploy direction or 'F' its front (no 6th field: the attack turns it nowhere); ['face', unit,
+ * turn] a skill ability cast (sim ai.js castFace: a 'replace' cast's attack, a CastSkill), `turn` as a swing's face;
+ * ['face', unit] no target left → its deploy direction. An 'atk' with no swing or cast turn before it (a kit's own
+ * attack) turns it to that target at the strike [추정: the client turns as that ability is cast, its flags unread].
+ * An enemy turns its model's left / right the same way (UnitView.enemyTurnToward; docs/rules/sim.md 「투사체 채널 스킬은 채널
+ * 동안 시전이다」 좌우도 돈다): its swing ['swing', unit, windup, kind, 0, aim, combat, turn] to `aim`, its main target, unless
+ * `turn` is set — its ability turns it nowhere ('N') or to its direction / front ('D' / 'F': an enemy's `m_direction`,
+ * which neither `Enemy.Init` nor `Enemy.OnBorn` sets, and its front are not known to turn its model [추정]); a kit's swing
+ * that names no target (4 fields) turns it at its strike, as a kit's attack with no swing. A unit that
+ * walks on an enemy model but is ours (UnitView.onAttack) and a view without a facing are left alone.
+ * @param {ReadonlyArray<unknown>} e @param {number} now @param {ReadonlyMap<unknown, TurnView>} views
+ */
+export function faceEvent(e, now, views) {
+  const k = e[0];
+  if (k !== 'swing' && k !== 'face' && k !== 'atk') return;
+  const v = views.get(e[1]);
+  if (!v) return;
+  if (!v.face && v.isEnemy && v.enemyModel && v.enemyTurnToward) {   // (an enemy gets no 'face' event)
+    // a kit's swing with no target named (no 6th field) leaves the turn to its strike
+    if (k === 'swing') v._swingTurn = e.length > 5 || e[7] != null;
+    const t = k === 'swing' ? (e[7] == null && e[5] != null ? views.get(e[5]) : null) : k === 'atk' ? strikeTurn(v, e, now, views) : null;
+    if (t) v.enemyTurnToward(t.x, t.y);
+    return;
+  }
+  if (!v.face) return;
+  if (k === 'face' && e.length < 3) { v.faceDeploy?.(true); return; }
+  if (k === 'swing' || k === 'face') {
+    v._swingTurn = true;
+    const f = k === 'face' ? e[2] : e[5];
+    if (f === 'D') v.faceDeploy?.(false);
+    // (`dir` null on an enemy's model: dirVector reads it as UP)
+    else if (f === 'F') { const [dx, dy] = dirVector(/** @type {string} */ (v.dir)); v.turnTo?.(dx * 0.5, dy * 0.5 - 1); }   // Entity.FaceToFront
+    else if (f != null) { const t = views.get(f); if (t) v.turnToward?.(t.x, t.y); }
+    return;
+  }
+  const t = strikeTurn(v, e, now, views);
+  if (t) v.turnToward?.(t.x, t.y);
+}
+
+/**
+ * The target an 'atk' event turns its attacker `v` to at the strike (faceEvent), or null: none for a bounce (its "source"
+ * is its previous target) or a talent's own attack, the strike of a swing / cast that turned it already, or the other
+ * targets of the same attack.
+ * @param {TurnView} v @param {ReadonlyArray<unknown>} e @param {number} now @param {ReadonlyMap<unknown, TurnView>} views
+ */
+function strikeTurn(v, e, now, views) {
+  if (/** @type {ReadonlySet<unknown>} */ (CHAIN_KINDS).has(e[3]) || e.length > 4) return null;
+  if (v._swingTurn) { v._swingTurn = false; v._atkTurnAt = now; return null; }
+  if (v._atkTurnAt === now) return null;
+  v._atkTurnAt = now;
+  const t = views.get(e[2]);
+  return t && t !== v ? t : null;
 }
 
 /** The vector of a direction name (UP = +y). @param {string} dir */

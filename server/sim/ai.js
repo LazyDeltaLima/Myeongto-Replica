@@ -1721,13 +1721,31 @@ function enemyAttack(b, e, dt) {
   // its `_combat` ability swings (atkCombat: enemies.json `attackAnim.combat`, blocked): the 7th field 1, as an operator's —
   // the renderer plays that ability's clip (the model's `attack.combat`, tools/assets/anim-overrides.mjs putEnemyAttackKeys).
   // The 6th field is its main target (the attack ability's cast target as it starts: the effects the client plays there
-  // then, `_castTargetEffects` ON_CAST_START — 自制投石机's lock-on); an enemy's model turns by no event (render/app.js faceEvent)
+  // then, `_castTargetEffects` ON_CAST_START — 自制投石机's lock-on). The swing turns the enemy to that target as it starts
+  // (`AbstractAnimatedAbility.OnCastStart` → `DealWithFaceDirection`, render/units.js faceAttack) unless its ability's face
+  // flag says otherwise (the record's `face`, abilityFace): then the 8th field — 'N' none (0: “萨米的意志”), 'D' its
+  // direction (2: '斩胄之剑''s Back_End), 'F' its front (3) — and the 7th 0 when it is not 1
   const aim = targets[0]?.id ?? null;
-  b._ev(e.atkCombat ? ['swing', e.id, roundMs(t.strike), shotKind(e, radius, targets), 0, aim, 1] : ['swing', e.id, roundMs(t.strike), shotKind(e, radius, targets), 0, aim]);
+  const turn = enemySwingTurn(e);
+  const ev = ['swing', e.id, roundMs(t.strike), shotKind(e, radius, targets), 0, aim];
+  if (e.atkCombat || turn) ev.push(e.atkCombat ? 1 : 0);
+  if (turn) ev.push(turn);
+  b._ev(ev);
   e.swing = { left: t.strike, targets, sel: t.sel };
   if (t.strike > 1e-9) return !moves;
   enemyStrike(b, e, radius, reach, own);
   return false;
+}
+
+/**
+ * The 'swing' 8th field of enemy `e`'s attack (enemyAttack, a kit's own swing): where its attack ability turns it as the
+ * swing starts when not to its target (`DealWithFaceDirection`; the record's `face`, enemies.json attackAnim / its mode's) —
+ * 'N' nowhere (0), 'D' its direction (2), 'F' its front (3) —, null for its target (1, 4).
+ * @param {Unit} e @returns {'N' | 'D' | 'F' | null}
+ */
+export function enemySwingTurn(e) {
+  const f = attackClipOf(e)?.face ?? 1;
+  return f === 0 ? 'N' : f === 2 ? 'D' : f === 3 ? 'F' : null;
 }
 
 /**

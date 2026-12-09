@@ -11,7 +11,7 @@ import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 import { spawnYanyou } from '../../server/sim/content/tokens.js';
-import { attackWindup, attackStand, interruptEnemyCast } from '../../server/sim/ai.js';
+import { attackWindup, attackStand, interruptEnemyCast, enemySwingTurn } from '../../server/sim/ai.js';
 import { canTargetEnemy } from '../../server/sim/targeting.js';
 import { MOVE_SCALE } from '../../server/sim/constants.js';
 import { leftTheTables } from '../helpers/act3LeftTables.js';
@@ -3744,7 +3744,12 @@ for (const key of ['enemy_9014_acstma', 'enemy_9015_acstmb']) {
     assert.equal(h.b.killed, killed0, 'a part: not counted');
     assert.equal(h.eventsOf('fx').filter((x) => x[1] === 'kitHit' && x[4]?.id === n[0].id && x[4].k === `${key === 'enemy_9015_acstmb' ? 'acstmb' : 'acstma'}:back`).length, 1,
       'its Back_End passive sounds as the copy appears (audio)');
+    assert.equal(n[0].mode, 'Back_End', 'the copy is in its prefab mode Back_End (its attack: data attackAnim.modes)');
     h.run(s.initCooldown + strikeOf(n[0], '1') - 0.2);
+    // its swings: 斩胄之剑's Back_End attack ability turns it to its direction, not its target (`_faceToDefault`: the 8th
+    // field 'D', docs/rules/sim.md 「투사체 채널 스킬은 채널 동안 시전이다」 좌우도 돈다); 破胄之锤's to its target (none)
+    assert.equal(enemySwingTurn(n[0]), key === 'enemy_9014_acstma' ? 'D' : null, 'the copy\'s swing turn');
+    assert.equal(enemySwingTurn(p), null, 'the first mode\'s attack turns to its target');
     assert.ok(n[0].s.flags.invulnerable, 'a new unit: 掷 waits for its initial cooldown');
     h.run(0.3);
     assert.ok(!n[0].s.flags.invulnerable);
@@ -4983,6 +4988,10 @@ test('“萨米的意志”: 冰凌 hits a whole column; 自然涌动 stun + art
   h.step();
   const e = put(h, 'enemy_9033_acdeer', [3, 10], { tag: 'boss' });
   h.run(e.s.interval + 0.1);
+  // its attack ability faces no way (`attackAnim.face` 0): its swings say so (8th field 'N') and the view does not turn it
+  // (render/face-turn.js faceEvent; docs/rules/sim.md 「투사체 채널 스킬은 채널 동안 시전이다」 좌우도 돈다)
+  const sw = h.eventsOf('swing').filter((x) => x[1] === e.id);
+  assert.ok(sw.length && sw.every((x) => x[7] === 'N'), `its swings carry 'N': ${JSON.stringify(sw)}`);
   const col = [h.unit('t_wall'), h.unit('t_wall2'), h.unit('t_wall3')].filter((u) => u.stats.taken > 0);
   assert.ok(col.length >= 1 && col.every((u) => u.tileC === col[0].tileC));
   if (col[0].tileC === 6) assert.equal(col.length, 2, 'both units of column 6');

@@ -3098,6 +3098,9 @@ function enemyAttackAnim(manifest, spineId, timing = null, own = false, row = nu
   // (`det` 1: a mode switch that detaches this ability cuts its swing — `_interruptAbilityOnDetach`, ai.js enemyMode)
   return {
     clip, dur, ...(hit != null ? { hit } : {}), ...(speed !== 1 ? { speed } : {}), ...abilityTiming(timing), ...(timing?.det === 1 ? { det: 1 } : {}),
+    // (`face`: where the ability turns the enemy as its swing starts when not its target — abilityFace; server/sim/ai.js
+    // enemyAttack's 'swing' 8th field, render/units.js faceAttack)
+    ...abilityFace(timing),
     // (`empty` 1: an EmptyAnimatedAbility — the swing plays its clip and deals nothing, ai.js enemyStrike)
     ...(timing?.empty === 1 ? { empty: 1 } : {}),
     // a normal attack that is a three-part channel (attack_timing.py `chan`, its ability's name `ab`: “喷射罐”'s Flame) —
@@ -6379,8 +6382,8 @@ async function writeCards(chess, backups, charTable) {
  * uniequip / enemy handbook tables), so the tools that work per unit keep its rows without a data record of it
  * (tools/fetch-assets.mjs plans its models, icons and sounds; tools/local-extract/client_path.py kit_only: its
  * extracted bindings and attack timing). A kit-only id the tables lack stops the run.
- * @param {Record<string, any>} chess @param {Record<string, any>} backups @param {Record<string, any>} enemies this run's
- * @param {any} ctx this run's tables
+ * @param {Record<string, unknown>} chess @param {Record<string, unknown>} backups @param {Record<string, unknown>} enemies this run's
+ * @param {{ [key: string]: unknown }} ctx this run's tables
  */
 async function writeKitOnly(chess, backups, enemies, ctx) {
   const [{ KITS: opKits }, { KITS: enemyKits }] = await Promise.all([
