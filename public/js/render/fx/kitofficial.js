@@ -58,6 +58,8 @@ import { whenPlays } from './conds.js';
  * `life: 'skill'` (2026-11-16) also as the operator's skill ends.
  * 2026-11-19: a `path` play (the event's field naming ground points [[x, y]…]) is its prefab's LineRenderers through those
  * points in order — closed back to the first with `loop` —, laid `after` s after the event for `life` s, then finished (FinishMe).
+ * 2026-12-09: a `hold` play (no `n`) keeps the operator's held effects of that `tag` (a 'deployed' play may carry one) past her
+ * leaving until `life` s from now, if that is later (a projectile linked to something that outlives her).
  * 2026-10-23: `tpl` (a key the plan cites) in place of `n`: each prefab the key holds (tools/build-fx-plays.mjs `held`) plays
  * as this play for `life` (none given: the key's LIMITED seconds) — with life 'unit' its `end` prefab as `end` —, and each
  * prefab it creates once (`once`) for its own duration. A projectile's key (its `trail` / `reach` / `hit`): with `fly`, the
@@ -990,11 +992,12 @@ export const KIT_OFFICIAL = {
   // TRACE_TARGET_WITH_SPEED `_speed` 10, reached by time `_onlyReachedInTime` 0.5): its `_mainEffect` thorn2_attack_trail flown
   // from her to the event's point (cleared as it reaches), then its `_effectsWhenReached` thorn2_token_0N_buff on that tile
   // from `reach` s on (the sim's EXTRA_REACH, kit op-thorn2.js: the tiles join her talent then and 'roadTiles' adds them)
-  // until she leaves (lifetime INFINITY, `_managedBySource`; her next deployment retires it — she has left by then).
+  // until she leaves (lifetime INFINITY, `_managedBySource`; her next deployment retires it — she has left by then) or, linked
+  // to her S3 area ('seaArea' `link`, below), until that area ends if that is later — tagged for the `hold` there.
   thorn2Extra: {
     thorn2: cite(['projectile_chr_thorn2_e003_s1', 'projectile_chr_thorn2_e003_s2', 'projectile_chr_thorn2_e003_s3'], (o, c) => ({ play: [
       { n: 'thorn2_attack_trail', fly: THORN2_EXTRA_SPEED },
-      { n: `thorn2_token_0${Math.min(2, Math.max(0, c.skill)) + 1}_buff`, on: 'point', life: 'deployed', after: Math.max(0, Number(o.reach) || 0) },
+      { n: `thorn2_token_0${Math.min(2, Math.max(0, c.skill)) + 1}_buff`, on: 'point', life: 'deployed', tag: 'thorn2Extra', after: Math.max(0, Number(o.reach) || 0) },
     ] })),
   },
   // 引星棘刺 S3's area (2026-11-19, official client: projectile_chr_thorn2_s3_polygon's Thorn2S3Renderer): its `_mainEffect`
@@ -1002,11 +1005,19 @@ export const KIT_OFFICIAL = {
   // OnTick → _SetLineRenderer) through Thorn2PolygonRange.resultForEffect — the hull of the operators' tiles, before the push
   // (`pts`) — looped from three points (`m_isLoop`), finished at the projectile's stop (OnProjectileStop → FinishMe). The
   // sim's 'seaArea' (kit op-thorn2.js): `delay` its reach after the strike, `duration` its time from then; the
-  // projectile sits on her GROUND mount point and the points are offset from its tile in the effect's space: on the ground
+  // projectile sits on her GROUND mount point and the points are offset from its tile in the effect's space: on the ground.
+  // (2026-12-09) `link` [x, y]: her ALC-Y special unit is a point of the area and linked to it (Thorn2ExtraProjectile
+  // `RegisterLink` [추정·CN], kit op-thorn2.js): its reach effect ('thorn2Extra' above) is held past her leaving until the
+  // area ends (`hold`, fxgame.js stopOwned).
   seaArea: {
-    thorn2: cite('projectile_chr_thorn2_s3_polygon', (o) => (Array.isArray(o.pts) && o.pts.length >= 2
-      ? { play: [{ n: 'thorn2_skill_03_line', path: 'pts', loop: o.pts.length > 2, after: Math.max(0, Number(o.delay) || 0), life: Math.max(0, Number(o.duration) || 0) }] }
-      : null)),
+    thorn2: cite('projectile_chr_thorn2_s3_polygon', (o) => {
+      const end = Math.max(0, Number(o.delay) || 0) + Math.max(0, Number(o.duration) || 0);
+      const play = [
+        ...(Array.isArray(o.pts) && o.pts.length >= 2 ? [{ n: 'thorn2_skill_03_line', path: 'pts', loop: o.pts.length > 2, after: Math.max(0, Number(o.delay) || 0), life: Math.max(0, Number(o.duration) || 0) }] : []),
+        ...(Array.isArray(o.link) ? [{ hold: 'thorn2Extra', life: end }] : []),
+      ];
+      return play.length ? { play } : null;
+    }),
   },
   // (2026-11-01) 冻河: a 触发型效果 put on an ally (`s` the skill 1–3) — the ON_BUFF_START CreateEffect of tocka_s1[trigger]
   // (tocka_skill_01_buff_02_start_01), tocka_s2[trigger] (_02_buff_02_start_01), tocka_s3[trigger] (_03_buff_start_02,

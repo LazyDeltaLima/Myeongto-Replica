@@ -34,8 +34,8 @@ const SEA_DELAY = 0.5;
 /**
  * The unit thrown at each operator (projectile_chr_thorn2_s3: `_lifeTime` 0.5 LIMITED): it reaches its tile this long after
  * the throw, then lives the area's time more and stops as the area ends (see the S3 cast below). Its EffectBehaviour
- * `_clearReachedEffectWhenStop` keeps its reach effects (thorn2_token_start, thorn2_skill_03_token) until it stops; the
- * 'zone' fx's `life` (render/fxgame.js zoneFx) still ends them here [docs/rules/fx.md: to be moved to the stop].
+ * `_clearReachedEffectWhenStop` keeps its reach effects (thorn2_token_start, thorn2_skill_03_token) until it stops: the
+ * 'zone' fx's `life` SEA_TOKEN_LIFE + the area's time (render/fxgame.js zoneFx; docs/rules/fx.md 「투사체가 멈출 때 끝나는 효과」).
  */
 const SEA_TOKEN_LIFE = 0.5;
 /**
@@ -348,7 +348,7 @@ export default {
             (unit.mem.zones ??= []).push(sea);
             for (const a of ops) {
               // `thrown`: the unit thrown at that operator (skill prefab Token → projectile_chr_thorn2_s3); `duration` the area's
-              // time (the stand-in ring), `life` its reach effects' (SEA_TOKEN_LIFE). Its STOP (`Projectile.StopMe` →
+              // time (the stand-in ring), `life` its reach effects' — until it stops (`_clearReachedEffectWhenStop`). Its STOP (`Projectile.StopMe` →
               // `OnProjectileStop`, ON_PROJECTILE_STOP) sounds as her area ends, SEA_TOKEN_LIFE + `dur` after the throw (2026-12-08;
               // official client): its AdvancedMovement TWO_POINTS places it at the throw-to-tile lerp of its time ratio
               // (`GetLerpRatio` returns the ratio), and the battle tick — the client's Fixed Timestep 0.0333333 as fixed point —
@@ -358,14 +358,22 @@ export default {
               // `projectile_delay_time` 心相 raises at the cast as for the area. Hits do not stop it (no `_stopAfterFirstHit` /
               // `_stopAfterMaxHit`), nor her leaving (no `_stopWhenSourceInvalid`). [추정·엔진: a unit within 1.5 of her muzzle
               // point (3D) reaches a tick earlier (0.75: two), its STOP as early — where her muzzle is at the throw is not read]
-              battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: SEA_DELAY + dur, life: SEA_TOKEN_LIFE, thrown: 1, k: [['thorn2:s3', SEA_TOKEN_LIFE + dur]] });
+              battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: SEA_DELAY + dur, life: SEA_TOKEN_LIFE + dur, thrown: 1, k: [['thorn2:s3', SEA_TOKEN_LIFE + dur]] });
             }
             // the area's line (projectile_chr_thorn2_s3_polygon's Thorn2S3Renderer `_mainEffect` thorn2_skill_03_line, laid as
             // it reaches): through `pts` (the hull; closed from three, `m_isLoop`), for the area's time; one tile draws none
             // (`resultForEffect` empty: every point of the line is the same) — render/fx/kitofficial.js 'seaArea'
             // (2026-11-28) its sound as it reaches, `delay` s after the strike: PolygonSelectorHitBehaviour.OnProjectileReached
             // sounds its `_audioSignal` thorn2_polygon_appear when the area has two tiles or more (a hull) — `k` [key, delay]
-            if (area.hull) battle.fx('seaArea', { x: unit.x, y: unit.y, id: unit.id, pts: area.hull.map(([x, y]) => [x, y]), delay: SEA_DELAY, duration: dur, k: [['thorn2:s3area', SEA_DELAY]] });
+            // (2026-12-09) `link` [x, y]: her special unit this area takes as a point (ALC-Y 2 / 3, `extra` above) — linked to it
+            // (`Thorn2ExtraProjectile.RegisterLink` / `m_links`), it stays past her leaving until this area ends (module text
+            // "自身离场时，未构成围绕区域的特殊炼金单元消失"): render/fx/kitofficial.js 'seaArea' holds its reach effect that long
+            // [추정·CN: the bodies are in the CN client's protected code only — linked whenever the reached unit is a point
+            // of the area, its tile already one or not; unlinked as the area stops; docs/rules/diy.md 「쏜즈 더 로드스타·르무엔
+            // 새 모듈」]. One tile with a link sends the event too, without a line (`pts` empty) or its sound
+            const link = extra ? { link: [extra.x, extra.y] } : null;
+            if (area.hull) battle.fx('seaArea', { x: unit.x, y: unit.y, id: unit.id, pts: area.hull.map(([x, y]) => [x, y]), delay: SEA_DELAY, duration: dur, ...link, k: [['thorn2:s3area', SEA_DELAY]] });
+            else if (link) battle.fx('seaArea', { x: unit.x, y: unit.y, id: unit.id, pts: [], delay: SEA_DELAY, duration: dur, ...link });
           },
         }),
         skchr_thorn2_2: () => ({

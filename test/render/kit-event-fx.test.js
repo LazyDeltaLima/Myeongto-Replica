@@ -768,18 +768,28 @@ test('kitOfficialPlan (묶음 S11, 2026-10-24): 余\'s teleport and burns, 百�
   ]);
 });
 
-test('引星棘刺 ALC-Y stages 2 / 3 (2026-12-03): the special alchemy unit — projectile_chr_thorn2_e003_s<skill> flown at 10 tiles / s, its reach effect from the sim\'s `reach` (0.5 s) on its tile until she leaves', () => {
+test('引星棘刺 ALC-Y stages 2 / 3 (2026-12-03): the special alchemy unit — projectile_chr_thorn2_e003_s<skill> flown at 10 tiles / s, its reach effect from the sim\'s `reach` (0.5 s) on its tile until she leaves, or until the S3 area it is linked to ends (2026-12-09)', () => {
   for (const skill of [0, 1, 2]) {
     assert.deepEqual(kitOfficialPlan('thorn2Extra', { id: 1, reach: 0.5 }, 'thorn2', { skill }).play, [
       { n: 'thorn2_attack_trail', fly: 10 },
-      { n: `thorn2_token_0${skill + 1}_buff`, on: 'point', life: 'deployed', after: 0.5 },
+      { n: `thorn2_token_0${skill + 1}_buff`, on: 'point', life: 'deployed', tag: 'thorn2Extra', after: 0.5 },
     ], `S${skill + 1}`);
   }
   assert.deepEqual(KIT_OFFICIAL.thorn2Extra.thorn2.src, ['projectile_chr_thorn2_e003_s1', 'projectile_chr_thorn2_e003_s2', 'projectile_chr_thorn2_e003_s3']);
   assert.equal(fxSpec('thorn2Extra').a, 'none', 'no stand-in');
+  // linked to her S3 area (the sim's 'seaArea' `link`): held from her leaving until the area ends (its delay + duration)
+  assert.deepEqual(kitOfficialPlan('seaArea', { id: 1, pts: [[0, 11], [1, 10], [4, 11]], delay: 0.5, duration: 19, link: [4, 11] }, 'thorn2').play, [
+    { n: 'thorn2_skill_03_line', path: 'pts', loop: true, after: 0.5, life: 19 }, { hold: 'thorn2Extra', life: 19.5 },
+  ]);
+  assert.deepEqual(kitOfficialPlan('seaArea', { id: 1, pts: [], delay: 0.5, duration: 19, link: [4, 11] }, 'thorn2').play, [{ hold: 'thorn2Extra', life: 19.5 }], 'one tile with a link: no line, the hold');
+  // fxgame.js: a 'deployed' play keeps its tag, a `hold` play marks her held effects of that tag, and her leaving (stopOwned)
+  // turns a held one into a timed zone effect finished at that time instead of stopping it
+  assert.match(GAME, /: p\.life === 'deployed' \? \{ owner: opId, buff: false, onCaster: true, until: null, on, \.\.\.\(p\.tag \? \{ tag: p\.tag \} : \{\}\) \}/);
+  assert.match(GAME, /for \(const l of live\) if \(l\.owner === opId && l\.tag === p\.hold && l\.onCaster\) \{ l\.holdUntil = Math\.max\(Number\(l\.holdUntil\) \|\| 0, t\); n\+\+; \}/);
+  assert.match(GAME, /if \(Number\(l\.holdUntil\) > clockS\) \{ l\.onCaster = false; l\.tag = null; l\.pinned = true; zoneEnd\(l, (?:\/\*\* @type \{number\} \*\/ \()?l\.holdUntil\)?, true\); continue; \}\s*l\.inst\.stop\(true\);/);
 });
 
-test('引星棘刺 S3 (2026-11-19): the area\'s line (Thorn2S3Renderer thorn2_skill_03_line) through the hull as it reaches — looped from three points, none for one; the thrown unit\'s reach effects for its own 0.5 s', () => {
+test('引星棘刺 S3 (2026-11-19): the area\'s line (Thorn2S3Renderer thorn2_skill_03_line) through the hull as it reaches — looped from three points, none for one; the thrown unit\'s reach effects until it stops with the area (2026-12-09)', () => {
   assert.deepEqual(kitOfficialPlan('seaArea', { id: 1, pts: [[4, 9], [7, 10], [4, 12]], delay: 0.5, duration: 19 }, 'thorn2').play, [
     { n: 'thorn2_skill_03_line', path: 'pts', loop: true, after: 0.5, life: 19 },
   ]);
@@ -790,9 +800,10 @@ test('引星棘刺 S3 (2026-11-19): the area\'s line (Thorn2S3Renderer thorn2_sk
   assert.match(GAME, /if \(p\.path\) \{ if \(pathLine\(pb\.bundle, name, o\[p\.path\], !!p\.loop, Number\((?:\/\*\* @type \{View\} \*\/ \()?op\)?\.z\) \|\| 0, Number\(p\.after\) \|\| 0, Number\(p\.life\) \|\| 0, op\)\) n\+\+; continue; \}/);
   assert.match(GAME, /if \(loop && ps\.length > 2\) ps\.push\(\{ \.\.\.ps\[0\] \}\);/);
   assert.match(GAME, /l\.inst\.setPath\?\.\(ps\);\s*zoneEnd\(l, until, true\);/);
-  // zoneFx: a zone's `life` (the thrown projectile's own time) ends its reach effects before the area's `duration`
+  // zoneFx: a zone's `life` (the thrown projectile's own time) ends its reach effects; 引星棘刺's unit reaches its tile at
+  // SEA_TOKEN_LIFE and lives projectile_delay_time more (`dur`), stopping as the area ends (docs/rules/fx.md 「투사체가 멈출 때 끝나는 효과」)
   assert.match(GAME, /const life = Number\(o\.life\) > 0 \? Number\(o\.life\) : dur;\s*const until = clockS \+ \(life > 0 \? life : 3\);/);
-  assert.match(readFileSync(path.join(KITS, 'ops/op-thorn2.js'), 'utf8'), /battle\.fx\('zone', \{ x: a\.x, y: a\.y, id: unit\.id, r: RING1, duration: SEA_DELAY \+ dur, life: SEA_TOKEN_LIFE, thrown: 1, k: \[\['thorn2:s3', SEA_TOKEN_LIFE \+ dur\]\] \}\);/);
+  assert.match(readFileSync(path.join(KITS, 'ops/op-thorn2.js'), 'utf8'), /battle\.fx\('zone', \{ x: a\.x, y: a\.y, id: unit\.id, r: RING1, duration: SEA_DELAY \+ dur, life: SEA_TOKEN_LIFE \+ dur, thrown: 1, k: \[\['thorn2:s3', SEA_TOKEN_LIFE \+ dur\]\] \}\);/);
 });
 
 test('歌蕾蒂娅 S3: glady_s3[effect]\'s glady_skill_03_buff on the target the kit binds (`tgt`), for the skill', { skip: !LOCAL_ROWS && 'the key\'s row is a client-only row' }, () => {

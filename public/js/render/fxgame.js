@@ -2075,7 +2075,13 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {unknown} ownerId
    */
   function stopOwned(ownerId) {
-    for (const l of live) if (l.owner === ownerId && (l.buff || l.onCaster || l.tag === 'castLoop')) l.inst.stop(true);
+    for (const l of live) {
+      if (l.owner !== ownerId || !(l.buff || l.onCaster || l.tag === 'castLoop')) continue;
+      // (2026-12-09) one a kit plan's `hold` keeps (render/fx/kitofficial.js: 引星棘刺's special unit linked to her S3 area)
+      // stays until then, as a timed zone effect: finished at its end, no longer hers to hold again
+      if (Number(l.holdUntil) > clockS) { l.onCaster = false; l.tag = null; l.pinned = true; zoneEnd(l, /** @type {number} */ (l.holdUntil), true); continue; }
+      l.inst.stop(true);
+    }
   }
 
   // the trail's 'rotation_z' node is the client's heading pivot: the dragon's head points along +x at 0° (the prefab's
@@ -4183,6 +4189,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     let n = 0, flight = 0;
     const casts = [];
     for (const p of plan.play) {
+      // (2026-12-09) `hold`: her held effects of that tag outlast her leaving until `life` s from now (stopOwned)
+      if (p.hold) {
+        const t = clockS + (Number(p.life) || 0);
+        for (const l of live) if (l.owner === opId && l.tag === p.hold && l.onCaster) { l.holdUntil = Math.max(Number(l.holdUntil) || 0, t); n++; }
+        continue;
+      }
       const slot = p.slot != null ? `${opId}|${p.slot}` : null;
       if (slot && p.off) { endSlot(slot, !!p.now); continue; }
       const pb = /** @type {FxBundle} */ (p.bundle ? { bundle: p.bundle, prefabs: index?.bundles?.[p.bundle] || [] } : b);   // (b: a plan needs it)
@@ -4254,7 +4266,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         const on = v ? ownerOf(v) : undefined;
         // (2026-10-24, 묶음 S8) a skill-long play may carry a `tag` a later plan's `stop` ends (海霓 S2's stages)
         const entry = p.life === 'skill' ? { owner: opId, buff: true, until: null, on, ...(p.tag ? { tag: p.tag } : {}) }
-          : p.life === 'deployed' ? { owner: opId, buff: false, onCaster: true, until: null, on }
+          : p.life === 'deployed' ? { owner: opId, buff: false, onCaster: true, until: null, on, ...(p.tag ? { tag: p.tag } : {}) }
             : p.life === 'tag' ? { owner: opId, buff: false, onCaster: !!p.leave, until: null, tag: p.tag, on }
               : p.life === 'unit' ? { owner: null, buff: false, until: null, on }
                 : typeof p.life === 'number' ? { owner: null, buff: false, until: clockS + p.life, on }
@@ -6225,8 +6237,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (!fx.length && !aura.length) return false;
     ownFx.add(e);
     const x = Number(e[2]), y = Number(e[3]), dur = Math.max(0, Number(o.duration ?? o.dur) || 0), r = Number(o.r ?? o.radius) || 0;
-    // (2026-11-19) `life`: the thrown projectile's own time, shorter than the area's `duration` (引星棘刺 S3's unit,
-    // projectile_chr_thorn2_s3 `_lifeTime` 0.5 with `_clearReachedEffectWhenStop`: its reach effects end as it stops)
+    // (2026-11-19) `life`: the thrown projectile's own time when it differs from the area's `duration` (引星棘刺 S3's unit,
+    // `_clearReachedEffectWhenStop`: its reach effects end as it stops — its reach + projectile_delay_time, kit op-thorn2.js)
     const life = Number(o.life) > 0 ? Number(o.life) : dur;
     const until = clockS + (life > 0 ? life : 3);
     const k = o.key != null ? `${o.id}:${o.key}` : null;

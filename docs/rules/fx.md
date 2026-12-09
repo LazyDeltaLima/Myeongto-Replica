@@ -882,9 +882,10 @@
   'zone' fx 이벤트 자리에서 틀고 지속 시간이 끝나면 끈다(`key`로 1초마다 다시 오는 S2는 그 속도로 따라 움직이고 범위는 반지름 비율로 키움 [추정: 프리팹은 처음
   반지름 크기]); 2D 원(`areaAway`)은 그 경우 안 그린다. 같은 구조: 锡人 S1·S2(`tinman_skill_0N_token_01`/`_range_01`), 号角 S1(`horn_skill_01_hit_02(_buff)`),
   波登可 S2(`podego_skill_02_range`) — 전에는 발동 틱 피해 대상에 한 번 틀었다. `thorn2_skill_01_range`의 `_overwriteHeight`(유닛 높이 + offset)는 안 함.
-  (2026-11-19, 공식 클라에서 확인) S3의 던진 유닛 `projectile_chr_thorn2_s3`는 수명 0.5초(LIMITED, `Projectile.ExtraCheckToFinish`는 참)라 그 닿음 효과
-  (`thorn2_token_start`·`thorn2_skill_03_token`)는 던진 뒤 0.5초에 끝난다(`_delayToFinish` 0.5 뒤 회수) — 키트 'zone'의 `life`, `zoneFx`가 `duration`(영역 시간,
-  절차 원의 시간) 대신 씀; 전에는 영역 시간(0.5 + 19초 남짓) 내내 남았다. 영역 자체의 그림은 `projectile_chr_thorn2_s3_polygon`의 `Thorn2S3Renderer`:
+  (2026-12-09, 공식 클라에서 확인 — 2026-11-19의 「던진 뒤 0.5초에 끝남」을 고침) S3의 던진 유닛 `projectile_chr_thorn2_s3`(수명 0.5초 LIMITED)는 전투 틱
+  15번째(0.4999995초)에 칸에 닿아 스킬 블랙보드 `projectile_delay_time`만큼 더 살고(`EnsureLifeTime`) 영역이 끝날 때 멈추므로, 그 닿음 효과
+  (`thorn2_token_start`·`thorn2_skill_03_token`, `_clearReachedEffectWhenStop`)도 던진 뒤 0.5 + 영역 시간에 끝난다(`_delayToFinish` 0.5 뒤 회수; 멈춤 소리와 같은 때 —
+  audio.md 「스킬·재능 투사체 소리」, 읽은 함수는 관리자 노트) — 키트 'zone'의 `life` = `SEA_TOKEN_LIFE + dur`, `zoneFx`가 `duration` 대신 씀. 영역 자체의 그림은 `projectile_chr_thorn2_s3_polygon`의 `Thorn2S3Renderer`:
   `Init`에서 `_mainEffect` `thorn2_skill_03_line`을 투사체 몸 아래 만들고(몸은 `AttachToTarget` GROUND 마운트 점 — 그녀 칸의 바닥) 모든 LineRenderer를
   `useWorldSpace` 끔·점 8개 모두 같은 자리로 켠 뒤, 영역이 닿을 때(`OnProjectileReached`, 다음 `OnTick`에 한 번 더) `_SetLineRenderer`가 점을
   `Thorn2PolygonRange.resultForEffect`(= `m_resultOrigin`: 껍질의 칸 중심, 0.325 밀기·직사각형 펴기 전 — `_OptimizeLineCollider`가 2점 미만이면 비움) − 투사체 칸으로
@@ -2653,7 +2654,11 @@
     `_RefreshExtraTileEffects`는 이름만 읽음). 유닛 자체는 시뮬 `'thorn2Extra'`(배치 때, 그 칸, `reach` 닿는 때 — 키트 `EXTRA_REACH`): 투사체 `projectile_chr_thorn2_e003_s1`~`_s3`(그녀가 고른
     스킬 번호, `Thorn2ExtraProjectile`) — `AdvancedMovement` `_moveType` 1·`_speed` 10이라 꼬리 `thorn2_attack_trail`을 초당 10칸으로 날리고(닿으면 지움,
     `_clearMainEffectWhenReached`), `_onlyReachedInTime` 0.5라 `reach`(0.5초)에 `_effectsWhenReached` `thorn2_token_01_buff`~`03_buff`를 그 칸에, 그녀가 떠날 때까지
-    (`_lifeTimeType` INFINITY·`_managedBySource`; 다음 배치의 `RetireThorn2ExtraProjectile`은 그녀가 떠난 뒤라 따로 없음). 착지 이펙트 셋은 EN 클라에 없어
+    (`_lifeTimeType` INFINITY·`_managedBySource`; 다음 배치의 `RetireThorn2ExtraProjectile`은 그녀가 떠난 뒤라 따로 없음). 2026-12-09: S3 영역의 점이 된 유닛은
+    그 영역에 이어져(`Thorn2ExtraProjectile.RegisterLink`·`m_links`) 그녀가 떠나도 영역이 끝날 때까지 남는다(모듈 문구 「自身离场时，未构成围绕区域的特殊炼金单元消失」) —
+    시뮬 'seaArea'의 `link` [x, y](한 점 영역이면 선 없이 `pts` 빈 사건) → `kitofficial.js` 'seaArea'의 `hold` 항목이 그녀의 `thorn2Extra` 꼬리표 착지 이펙트에
+    영역 끝 시각을 적고, 그녀가 떠날 때 `fxgame.js stopOwned`가 그것을 바로 끄지 않고 그 시각에 끝나는 장판 이펙트(`zoneEnd`)로 바꾼다 — 「그녀가 있는 동안」과
+    「이어진 영역이 끝날 때까지」 중 늦은 쪽 [추정·CN: 본문은 CN 클라의 보호된 코드에만 있음 — 영역의 점이면 이어짐, 영역이 멈출 때 풀림; diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」]. 착지 이펙트 셋은 EN 클라에 없어
     CN 2.8.01에서 추출(색인 `sources` `client: cn`). 칸 9개를 유닛이 닿은 뒤에 까는 것은 시뮬 판정의 짐작([추정·CN], diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」)을
     따른 것. 재발 방지: `test/render/kit-event-fx.test.js`, `test/content/modules_2801.test.js`. [화면 미확인]
   - 凛御银灰 S1 屏障 카드 `svash2_s_1[build]`: 템플릿 `shield`(BlockDamage `_useDynamicVar`)를 덱 블랙보드 `effect` `svash2_skill_01_shieldHit_01`로 —

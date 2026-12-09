@@ -200,18 +200,22 @@ test('引星棘刺 ALC-Y stage 3 (规程): S3 “我的海疆”\'s area takes h
     assert.ok(t.skill.activate('manual'), t.skill.id);
     for (let i = 0; i < 40 && !t.mem.zones?.some((z) => z.type === 'sea'); i++) h.run(0.1);
     const pts = h.eventsOf('fx').filter((e) => e[1] === 'seaArea').map((e) => e[4].pts);
+    const links = h.eventsOf('fx').filter((e) => e[1] === 'seaArea').map((e) => e[4].link ?? null);
     const extra = t.mem.thorn2Extra;
     h.run(2);
     const burns = h.hooksOf('damaged').filter((c) => c.source === t && c.target === foe && (c.dmg?.tags || []).includes('mySea')).length;
     done(h);
-    return { pts, extra, burns };
+    return { pts, links, extra, burns };
   };
   // [추정·CN] one point (the current unit), at the strike, once it has reached (docs/rules/diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」)
   const y = run('uniequip_003_thorn2');
   assert.deepEqual(y.extra, { x: 4, y: 11 }, 'ALC-Y: the special unit on the farthest tile ahead in her S3 range');
   assert.deepEqual(y.pts, [[[0, 11], [1, 10], [4, 11]]], 'ALC-Y: the area\'s hull runs through the special unit\'s tile');
   assert.ok(y.burns >= 1, `ALC-Y: an enemy inside the larger area burns (${y.burns})`);
+  // linked (RegisterLink [추정·CN]): the renderer holds the special unit's reach effect until the area ends (kitofficial.js 'seaArea')
+  assert.deepEqual(y.links, [[4, 11]], 'ALC-Y: the area names the special unit it is linked to');
   const x = run('uniequip_002_thorn2');
   assert.deepEqual(x.pts, [[[0, 11], [1, 10]]], 'ALC-X: the targets\' tiles only');
   assert.equal(x.burns, 0, 'ALC-X: that enemy is outside the area');
+  assert.deepEqual(x.links, [null], 'ALC-X: no link');
 });
