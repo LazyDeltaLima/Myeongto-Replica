@@ -839,6 +839,8 @@ function kitBlade(ab, e, b, tpl) {
     },
     s && {
       name: s.name, cd: s.cd, icd: s.icd, atStrike: true, cond: (b2) => P.state === 'hover' && opsOnly(allTargets(b2, e)).length > 0, // 存在至少1名可选我方干员
+      // the unit it turns to as the cast starts (`_faceToTarget`: its trigger's first on the field, HATRED_DES; castSkill `face`)
+      faceTo(b2, e2) { return byPriority(e2, opsOnly(allTargets(b2, e2)))[0] ?? null; },
       fire(b2, e2) { // 【掷剑】/【掷锤】 → 出击模式
         const t = opsOnly(b2.allies()).sort((p, q) => p.s.atk - q.s.atk || aggroCmp(p, q))[0];
         if (!t) return;
@@ -1523,6 +1525,8 @@ function kitQuintus(ab, e, b, tpl) {
     const br = tpl && tpl.branches && tpl.branches[s.bs.branch_id ?? 'dslily_dstnta'];
     return Array.isArray(br) && br.length ? br.length : Infinity;
   };
+  /** Its normal attack's targets: the highest DEF first. @param {Battle} b2 @param {Unit} e2 @returns {Unit[]} */
+  const defFirst = (b2, e2) => targetsNear(b2, e2, e2.base.rangeRadius || 99).sort((/** @type {Unit} */ p, /** @type {Unit} */ q) => q.s.def - p.s.def || aggroCmp(p, q));
   const mk = (/** @type {string} */ name, /** @type {number} */ stage) => {
     const s = ab.sk[name];
     if (!s) return null;
@@ -1532,7 +1536,9 @@ function kitQuintus(ab, e, b, tpl) {
     /** @type {EnemyAbility} */
     const a = { name: s.name, cd: s.cd, icd: s.icd, stage, cond: () => P.stage === stage && P.tent < phases };
     if (pick) { // its units taken as the cast begins, struck at the spell if still alive on the field (QUINTUS_PICK)
-      a.fire = (b2, e2, a2) => { a2.picks = pick(b2, e2, P); };
+      // it turns to its normal attack's first target as the cast starts (`_faceToTarget`: these EnemySkills have no `_trigger`,
+      // so the input target is the attack trigger's — Enemy.AttackWrapper.SearchTarget; castSkill `face`)
+      a.fire = (b2, e2, a2) => { a2.picks = pick(b2, e2, P); return { faceTo: defFirst(b2, e2)[0] ?? null }; };
       a.atStrike = (b2, e2, a2) => {
         const picks = (/** @type {Unit[] | null} */ (a2.picks) || []).filter((u) => u.alive && u.deployed);
         a2.picks = null;
@@ -1546,7 +1552,7 @@ function kitQuintus(ab, e, b, tpl) {
   const list = [{
     spawn(b2, e2) { P.t0 = b2.time; P.stageAt = b2.time; /** @type {AttackProfile} */ (e2.profile).maxTargets = 2; },
     before(c, b2, e2) { // 同时攻击防御最高的两个单位
-      const l = targetsNear(b2, e2, e2.base.rangeRadius || 99).sort((/** @type {Unit} */ p, /** @type {Unit} */ q) => q.s.def - p.s.def || aggroCmp(p, q));
+      const l = defFirst(b2, e2);
       if (l.length) c.targets = l.slice(0, 2);
     },
     dealt(c, b2, e2) { elem(b2, e2, c.target, 'neural', e2.s.atk * atkRatio); },
@@ -1799,7 +1805,8 @@ function lucienCore(ab, e) {
       // "该技能伤害无视迷彩": an area selection (areaAllies) — a 迷彩 operator is hit, an unblocking 隐匿 one not. Its units are
       // taken as the cast begins (the MeleeAttack's `_selectTargetTiming` 0 — UpdateTargets in CastToTarget) and hit at the
       // spell if still alive on the field (DoCastOnTargets: ValidAndAlive); until 2026-11-20 taken again at the spell
-      fire(b, e2, a) { a.picks = areaAllies(b, e2, e2.x, e2.y, LUCIEN_AOE_RADIUS); },
+      // (it turns to its trigger's first in the radius, HATRED_DES — `_faceToTarget`; castSkill `face`)
+      fire(b, e2, a) { a.picks = areaAllies(b, e2, e2.x, e2.y, LUCIEN_AOE_RADIUS); return { faceTo: byPriority(e2, targetsNear(b, e2, LUCIEN_AOE_RADIUS))[0] ?? null }; },
       atStrike(b, e2, a) {
         const picks = /** @type {Unit[] | null} */ (a.picks) || [];
         a.picks = null;
@@ -1962,6 +1969,7 @@ function kitLion(ab, e, b) {
         P.sp = 0;
         const t = b2.rng.pick(targetsNear(b2, e2, range()));
         atSpell(b2, e2, sk, () => { if (t && t.alive && t.deployed) decree(b2, e2, t); });
+        return { faceTo: t };   // its Skill_1 turns to that input target (`_faceToTarget`; castSkill `face`)
       },
     })),
     su && {
@@ -2358,6 +2366,8 @@ function kitMachine(ab, e, b, tpl) {
   /** @type {EnemyAbility | null} */
   const launchA = hidden && launch ? {
     name: launch.name, cd: launch.cd, icd: launch.icd, atStrike: true, cond: (/** @type {Battle} */ b2) => P.armorOn && mine(b2).some((o) => o.mem.fnc.state === 'hover'),
+    // it turns to its trigger's first — its EnemyTokenSelector: a 冲击之械 of its own (`_faceToTarget`; castSkill `face`)
+    faceTo(b2) { return mine(b2).find((o) => o.mem.fnc.state === 'hover') ?? null; },
     fire(b2, e2) { // acfnc[trigger-armor-launch] on its 冲击之械, then acfnc[after-launch]: Default mode
       for (const o of mine(b2)) if (o.mem.fnc.state === 'hover' && o.mem.ab && o.mem.ab.launch) o.mem.ab.launch(b2, o);
       P.armorOn = false;
@@ -2909,7 +2919,12 @@ function kitEel(ab, e) {
       // 【离子环波】 its units are taken as the cast begins (the MeleeAttack's `_selectTargetTiming` 0 — UpdateTargets in
       // CastToTarget) and hit at the spell if still alive on the field (DoCastOnTargets: ValidAndAlive); until 2026-11-20
       // taken again at the spell
-      fire(b2, e2, a) { a.picks = areaAllies(b2, e2, e2.x, e2.y, (dis.bb.range_radius ?? 0) + ALLY_COLLIDER_RADIUS).filter((u) => !u.isFlying); },
+      // (it turns to the first of them — its trigger's in the circle, ground, unsorted: `_faceToTarget`; castSkill `face`)
+      fire(b2, e2, a) {
+        const l = areaAllies(b2, e2, e2.x, e2.y, (dis.bb.range_radius ?? 0) + ALLY_COLLIDER_RADIUS).filter((u) => !u.isFlying);
+        a.picks = l;
+        return { faceTo: l[0] ?? null };
+      },
       atStrike(b2, e2, a) {
         const picks = /** @type {Unit[] | null} */ (a.picks) || [];
         a.picks = null;

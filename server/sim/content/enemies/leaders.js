@@ -921,6 +921,7 @@ function kitXi(ab) {
       const l = byDist(b, e);
       const at = (/** @type {Unit} */ t) => ({ t, x: t.x, y: t.y, r: t.tileR, c: t.tileC });
       a.picks = !l.length ? [] : P.form2 && l.length > 1 ? [at(l[0]), at(l[l.length - 1])] : [at(l[0])];   // 额外对最远目标释放
+      return { faceTo: l[0] ?? null };   // its CrossAttack turns to the nearest (`_faceToTarget`: its trigger's first; castSkill `face`)
     }, { cond: (b, e) => allTargets(b, e).length > 0, atStrike: (b, e, a) => {
       const l = /** @type {Array<{ t: Unit, x: number, y: number, r: number, c: number }> | null} */ (a.picks) || [];
       a.picks = null;
@@ -958,6 +959,8 @@ function kitMace(ab) {
   // airborne (起飞) operator for a ground enemy (§21.22), no unblocking 隐匿 or 迷彩 one
   /** @param {Battle} b @param {Unit} e @param {AbSkill | undefined} s */
   const inR = (b, e, s) => targetsNear(b, e, (s && s.bb.range_radius) || 0).length > 0;
+  /** @param {AbSkill | undefined} s @returns {AbFn} */
+  const near = (s) => (b, e) => targetsNear(b, e, (s && s.bb.range_radius) || 0)[0] ?? null;
   return [resist(), {
     hitOut(c, b, e) { const p = penOn(c, e); if (c.dmg.isAttack && p > 0) c.dmg.defIgnorePct = Math.min(1, (c.dmg.defIgnorePct || 0) + p); },
     taken(c, b, e) {                                             // 【瞬息杀机】 every hp_ratio of max HP lost (second form)
@@ -975,8 +978,9 @@ function kitMace(ab) {
   }, doubleHit(() => P.form2, (c, b, e) => ({ defIgnorePct: penOn(c, e) })),
   skill(ab.sk.Blink, blink(ab.sk.Blink || { bb: {} }), { id: 'blink', atStrike: true, cond: (b, e) => !P.form2 && !!e.blockedBy }),
   skill(ab.sk.Blink2, blink(ab.sk.Blink2 || { bb: {} }), { id: 'blink2', atStrike: true, cond: (b, e) => P.form2 && !!e.blockedBy }),
-  skill(ab.sk.CircleAttack, circle(ab.sk.CircleAttack || { bb: {} }), { id: 'circle', atStrike: true, cond: (b, e) => !P.form2 && inR(b, e, ab.sk.CircleAttack) }),
-  skill(ab.sk.CircleAttack2, circle(ab.sk.CircleAttack2 || { bb: {} }), { id: 'circle2', atStrike: true, cond: (b, e) => P.form2 && inR(b, e, ab.sk.CircleAttack2) }),
+  // (its CircleAttack turns to its trigger's first in the circle as the cast starts — `_faceToTarget`; castSkill `face`)
+  faced(near(ab.sk.CircleAttack), skill(ab.sk.CircleAttack, circle(ab.sk.CircleAttack || { bb: {} }), { id: 'circle', atStrike: true, cond: (b, e) => !P.form2 && inR(b, e, ab.sk.CircleAttack) })),
+  faced(near(ab.sk.CircleAttack2), skill(ab.sk.CircleAttack2, circle(ab.sk.CircleAttack2 || { bb: {} }), { id: 'circle2', atStrike: true, cond: (b, e) => P.form2 && inR(b, e, ab.sk.CircleAttack2) })),
   reborn({
     dur: T(ab, 'Reborn.duration') ?? 0, invincible: T(ab, 'Reborn.invincible') ?? 0, mode: 'Reborn',
     invincibleUntargetable: true,                                // 无敌 = 无法被不同阵营选中, as “自在” (kitXi)

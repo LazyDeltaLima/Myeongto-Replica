@@ -574,6 +574,7 @@ function kitLfKnight(ab) {
       if (!u.alive || u.findBuff(WEAKEN)) return;
       b.addBuff(u, { key: WEAKEN, duration: dur, visible: true, mods: { atkMul: 1 + cut }, source: e, fxTag: 'buff:lfkght_s[weaken]' });
     });
+    return { faceTo: u };   // it turns to that unit (`_faceToTarget`: its trigger's — the same selector; castSkill `face`)
   }, { sil: true, cond: (b, e) => !!pick(b, e) }), reborn({ dur: T(ab, 'reborn.duration') ?? 0 })];
 }
 

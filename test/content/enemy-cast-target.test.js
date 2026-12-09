@@ -92,16 +92,67 @@ for (const [key, p, skill] of CASES) {
 // The skills whose ability turns to its input target as it starts (`_faceToTarget`, the data's `face` 1) and whose kit
 // names that unit — `face` (`{ faceTo }`) or `tgt` — on its fx 'enemySkill', so the view turns the model's left / right
 // there (docs/rules/render.md 「적 스킬의 한 클립」 좌우 돌기, docs/rules/sim.md 「투사체 채널 스킬은 채널 동안 시전이다」).
-// [enemy, ability, other enemies on the field ([key, row, col]) the cast needs]
+// The input target is the EnemySkill's `_trigger`'s first, else (no `_trigger`) the normal attack trigger's
+// (Enemy.AttackWrapper.SearchTarget). One-clip skills: every enemy of the data in the sweep's arena, 60 s (below);
+// channels: [enemy, ability, other enemies on the field ([key, row, col]) the cast needs]
 const FACES = [
   ['enemy_1535_wlfmster', 'FearCage', []],                       // 扎罗，“狼之主” 【溶血骇惧】 (channel)
   ['enemy_9017_achunt_2', '2', [['enemy_9019_actrpb', 10, 2]]],  // 假想敌：铳 (隐秘核心) 【末日布道】 (channel): a “碎铳之簧”
-  ['enemy_1504_cqbw', 'C4', []],
-  ['enemy_1509_mousek', 'Mark', []],
-  ['enemy_1513_dekght_2', 'TripleAttack', []],
-  ['enemy_1539_reid', 'Rush', []],
-  ['enemy_2003_rockman', 'StunAttack', []],
 ];
+
+/**
+ * `<enemy> <ability, lower case>` of a one-clip `face` 1 skill cast in the arena whose kit names no unit, with why.
+ * @type {Readonly<Record<string, string>>}
+ */
+const NO_FACE = Object.freeze({
+  'enemy_1209_sfden invisibleshield': 'no input target: AlwaysTrigger, SelfSelector',
+  'enemy_1209_sfden_2 invisibleshield': '(as enemy_1209_sfden)',
+  'enemy_1321_wdarft bornbugs': 'no input target: AlwaysTrigger, SelfSelector',
+  'enemy_1521_dslily summontentac': 'no input target: LevelBranchTrigger, AnimatedActionToOwnerAbility',
+  'enemy_10085_hllevi_2 roar': 'no input target: AlwaysTrigger',
+  'enemy_1133_harchn summontoken': 'no input target: AlwaysTrigger, SelfSelector',
+  'enemy_1133_harchn_2 summontoken': '(as enemy_1133_harchn)',
+  'enemy_1376_ltndru aoeattack': 'no input target: AlwaysTrigger',
+  'enemy_1376_ltndru_2 aoeattack': '(as enemy_1376_ltndru)',
+  'enemy_1406_chghmr powerhit': 'its input target is itself: SelfSelectorInCertainCondition trigger',
+  'enemy_9029_acfnc_2 sksummonarmor': 'no input target: AlwaysTrigger',
+  'enemy_9035_acspider_2 acidrain': 'no input target: AlwaysTrigger (the group and its children)',
+  'enemy_10077_mpbarr spawn': 'no input target: AlwaysTrigger, SelfSelector',
+  'enemy_9019_actrpb 1': 'the kit casts it on its normal swing (render ESKILL_SWUNG) — not yet an engine cast',
+  'enemy_9020_actrpc 1': '(as enemy_9019_actrpb)',
+  // not yet named (open): the input target is a random pick of the attack trigger / its own (postFilter 14) — naming it
+  // needs a draw the sim does not make now; an own-side selector whose filter is not read; a kit-driven cast
+  'enemy_9013_acstmk 1': 'open: no `_trigger` — the attack trigger\'s random pick',
+  'enemy_9013_acstmk 2': '(as enemy_9013_acstmk 1)',
+  'enemy_9013_acstmk_2 1': '(as enemy_9013_acstmk 1)',
+  'enemy_9013_acstmk_2 2': '(as enemy_9013_acstmk 1)',
+  'enemy_9035_acspider net': 'open: its trigger\'s ParallelGroupSelector picks at random; the kit picks at the spell',
+  'enemy_9035_acspider_2 net': '(as enemy_9035_acspider)',
+  'enemy_9022_acdumm 1': 'open: its trigger is an own-side AdvancedSelectorWithEnemyOptions (_filterByEnemiesMode 1, acdums)',
+  'enemy_10027_vtsk multicombat': 'open: no `_trigger` — the attack trigger\'s target; the kit (content/local-patch.js) not yet read',
+  'enemy_2124_dyjsfg combataoe': 'open: NeverTrigger — cast by a buff\'s TriggerEnemySkill (content/bosses.js crushStart)',
+});
+
+test('every one-clip enemy skill that turns to its input target names that unit as its cast starts (the arena, 60 s)', () => {
+  /** @type {string[]} */
+  const bad = [], named = [];
+  for (const [key, rec] of RECS) {
+    const want = new Set(Object.entries(/** @type {Record<string, { clip?: string, chan?: { loop?: unknown }, face?: number, subs?: Array<{ clip?: string }> }>} */ (rec.skillCast || {}))
+      .filter(([, r]) => !(r.chan && r.chan.loop) && (r.clip || (r.subs && r.subs[0] && r.subs[0].clip)) && (r.face ?? 1) === 1).map(([n]) => n.toLowerCase()));
+    if (!want.size) continue;
+    const { h, e } = eventsWith(key, 60, () => false);
+    for (const x of h.events) {
+      const o = /** @type {Record<string, unknown>} */ (x[4]);
+      if (x[0] !== 'fx' || x[1] !== 'enemySkill' || o.id !== e.id || !want.has(String(o.ability).toLowerCase())) continue;
+      const k = `${key} ${String(o.ability).toLowerCase()}`;
+      if (o.face != null || o.tgt != null) named.push(k);
+      else if (!NO_FACE[k] && !bad.includes(k)) bad.push(k);
+    }
+  }
+  for (const k of ['enemy_1040_bombd boomb', 'enemy_1521_dslily rockfall', 'enemy_2003_rockman stunattack', 'enemy_1373_ltnhor attacktwotarget']) assert.ok(named.includes(k), `the sweep saw ${k} named`);
+  for (const k of Object.keys(NO_FACE)) assert.ok(!named.includes(k), `${k} names its unit now — take it out of NO_FACE`);
+  assert.deepEqual(bad, [], 'these casts turn to their input target (`_faceToTarget`) but name no unit — the kit\'s fire must return { faceTo: <the EnemySkill trigger\'s first, else the attack trigger\'s> } or the ability a faceTo hook (content/enemies.js castSkill; docs/rules/render.md 「적 스킬의 한 클립」)');
+});
 for (const [key, skill, more] of FACES) {
   test(`${key} ${skill}: its cast start names the unit it turns to`, { skip: !RECS.has(key) && 'no data record' }, () => {
     const name = skill.toLowerCase();

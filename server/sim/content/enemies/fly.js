@@ -230,6 +230,7 @@ function kitBombd(ab) {
           onHit: (/** @type {{ target: Unit | null, x: number, y: number }} */ c) => { land(b, e, atk, c.target, c.x, c.y); landed = true; done(); } });
         b.after(BOMBD_POST_DELAY, () => { waited = true; done(); }, { owner: e });
       }, { owner: e });
+      return { faceTo: t };   // its Boomb turns to the unit it drops on (`_faceToTarget`: its trigger's first; castSkill `face`)
     }, { cond: (b, e) => targetsNear(b, e, reach(e)).length > 0 }),
   ];
 }

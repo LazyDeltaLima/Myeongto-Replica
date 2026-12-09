@@ -542,6 +542,7 @@ function kitBandHorn(ab) {
         shoot(b, e, t, s.proj, (u) => { if (u && u.alive && u.deployed) b.dealDamage(e, u, { amount: e.s.atk * scale, type: 'phys', isAttack: true, isProjectile: true }); });
       }
     });
+    return { faceTo: ts[0] ?? null };   // it turns to the first (`_faceToTarget`: its trigger's — the blocker, else HATRED_DES)
   }, { sil: true, cond: (b, e) => sp.ready() && pick(b, e).length > 0 })];
 }
 

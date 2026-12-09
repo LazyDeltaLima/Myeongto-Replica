@@ -608,6 +608,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
       const len = castLength(e, sk.cast, sk.bb);
       b.addBuff(e, { key: 'ab:cannon', duration: len, flags: { noDisplace: true } });
       b.after(len - 1e-9, () => { if (cast === c) release(b, e); }, { owner: e });
+      return { faceTo: lock };   // its Cannon turns to that unit (`_faceToTarget`: its trigger's first; castSkill `face`)
     }, {
       cond: (b, e) => inRange(b, e).length > 0,
       atStrike: (b, e) => {
