@@ -30,9 +30,8 @@ function blkkgt(bb, chess, def) {
     sortEnemyTargets(battle, unit, c, null);
     return c.slice(0, maxT);
   };
-  /** @param {Battle} battle @param {Unit} unit @param {number} scale @param {readonly number[]} [keys] */
-  const slash = (battle, unit, scale, keys) => {
-    const v = victims(battle, unit, keys);
+  /** @param {Battle} battle @param {Unit} unit @param {number} scale @param {readonly number[]} [keys] @param {Unit[]} [v] its targets */
+  const slash = (battle, unit, scale, keys, v = victims(battle, unit, keys)) => {
     if (v.length) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length });
     for (const e of v) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'slash'] });
   };
@@ -111,9 +110,13 @@ function blkkgt(bb, chess, def) {
           battle.fx('finale', { x: unit.x, y: unit.y, id: unit.id });
           const keys = [...skillKeys(unit)];
           const strike = () => {
-            skill.castHit('end');
+            // EndAttack's hit effect (UberEffectEmitter `_hitEffects`) is cast on each target as it fires, whether its damage then
+            // lands or is dodged (AbilityStandard.OnCastOnTarget runs its behaviours after the damage either way): the view
+            // gets the targets, not the damage
+            const v = victims(battle, unit, keys);
+            skill.castHit('end', v.map((e) => e.id));
             unit.mem.dgbFinale = true; // the finisher is part of the skill (talent at 100 %, module +10 %)
-            try { slash(battle, unit, num(bb.e_atk_scale_end, 1), keys); } finally { unit.mem.dgbFinale = false; }
+            try { slash(battle, unit, num(bb.e_atk_scale_end, 1), keys, v); } finally { unit.mem.dgbFinale = false; }
             pull(battle, unit, num(bb.e_force), true, keys);
           };
           // EndAttack strikes on Skill_3_End's OnAttack (`_selectTargetTiming` 1); a stun meanwhile ends the Skill state and loses it

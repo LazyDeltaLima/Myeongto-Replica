@@ -1,4 +1,4 @@
-// test/render/pick-moment-fx.test.js — kit moments of 黍, 老鲤, 黑键, W, 클로저, 브리지드, 크리스틴, 체르니 and 리프레사 on the real effect layer (dry): each plays
+// test/render/pick-moment-fx.test.js — kit moments of 黍, 老鲤, 黑键, W, 클로저, 브리지드, 크리스틴, 체르니, 리프레사 and 锏 on the real effect layer (dry): each plays
 // its client prefab at the moment, on the unit the client names (docs/rules/fx.md 「선발 슈·리·에벤홀츠 키트 순간 이펙트」, 「W·클로저·브리지드·크리스틴·체르니·리프레사 키트 순간 이펙트」).
 
 import { test } from 'node:test';
@@ -111,4 +111,19 @@ test('체르니 S2: FinalAttack\'s damage right after an attack draws no attack 
   layer.onEvent(['dmg', 9, 100, 'arts', 0, 1, 0, null], views);
   const t = take();
   assert.ok(!has(t, 'pianst_skill_02_hit'), `${t}`);
+}));
+
+test('锏 S3: the finisher\'s hit effect goes on the targets its castHit names, with no damage (a dodge) — once, its damage claimed (docs/rules/fx.md 「공식 전투 이펙트」 end.hit)', { skip: NO_DATA }, () => withLayer(async ({ layer, take }) => {
+  const views = new Map([on(1, 'ally', 'char_4116_blkkgt'), on(8, 'enemy', 'enemy_x', 1), on(9, 'enemy', 'enemy_x', 2)]);
+  layer.onEvent(['skill', 1, 1], views);
+  layer.onEvent(['skill', 1, 0], views);
+  take();
+  layer.onEvent(['castHit', 1, 'end', []], views);
+  layer.onEvent(['dmg', 9, 100, 'phys', 0, 1, 0, null], views);
+  assert.ok(!has(take(), 'blkkgt_skill_03_hit_2'), 'no target named, none — not from a damage of the moment');
+  layer.onEvent(['castHit', 1, 'end', [8, 9]], views);
+  const t = take();
+  assert.equal(t.filter((x) => x.split('@')[0] === 'blkkgt_skill_03_hit_2').length, 2, `one on each target named, no damage needed: ${t}`);
+  layer.onEvent(['dmg', 9, 100, 'phys', 0, 1, 0, null], views);
+  assert.ok(!has(take(), 'blkkgt_skill_03_hit_2'), 'its damage plays it no second time');
 }));

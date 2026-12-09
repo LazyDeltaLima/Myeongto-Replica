@@ -119,6 +119,18 @@ test('锏 S3: the finisher on Skill_3_End\'s OnAttack, 0.333 s after the skill\'
   assert.ok(n > 0, 'the slashes');
   at(until(h, () => skillDmg(h, u).length > n, end), 0.333, 'the finisher');
   assert.equal(skillDmg(h, u).at(-1).target, e);
+  assert.deepEqual(h.eventsOf('castHit').filter((x) => x[1] === u.id).at(-1), ['castHit', u.id, 'end', [e.id]], 'the view gets its targets');
+  checkInvariants(h.b);
+});
+
+test('锏 S3: a dodged finisher still names its target for the view (EndAttack\'s hit effect is cast on it, docs/rules/fx.md 「공식 전투 이펙트」 end.hit)', REAL, () => {
+  const { h, u, e } = cast('chess_char_6_19_a', 2, { pos: [9, 6] });
+  assert.ok(h.runUntil(() => !u.skill.active, 10));
+  h.b.addBuff(e, { key: 'test:evade', persist: true, mods: { dodgePhys: 1, dodgeArts: 1 } });
+  const n = skillDmg(h, u).length;
+  assert.ok(h.runUntil(() => h.eventsOf('castHit').some((x) => x[1] === u.id && x[2] === 'end'), 1), 'the finisher');
+  assert.equal(skillDmg(h, u).length, n, 'its damage is dodged');
+  assert.deepEqual(h.eventsOf('castHit').find((x) => x[1] === u.id && x[2] === 'end'), ['castHit', u.id, 'end', [e.id]]);
   checkInvariants(h.b);
 });
 

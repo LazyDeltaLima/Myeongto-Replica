@@ -9790,9 +9790,20 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           const v = views.get(e[1]);
           if (!v || !bundleOf(v)) return;
           const sk = skillBind(v);
+          // 'end' (锏 S3's EndAttack): its hit effects go on the targets it names as it fires, dodged or not (its UberEffectEmitter
+          // `_hitEffects`: AbilityStandard.OnCastOnTarget runs the behaviours after the damage either way); its damage stays claimed
+          if (e[2] === 'end') {
+            const b = bundleOf(v);
+            for (const tid of Array.isArray(e[3]) ? e[3] : []) {
+              const tgt = views.get(tid);
+              if (tgt && b) for (const n of extracted(v, sk?.end?.hit)) spawn(b.bundle, n, tgt, { owner: null, buff: false }, { hook: v });
+            }
+            pending.push({ src: v, names: [], buff: false, t: clockS });
+            return;
+          }
           // (a row all a kit's own moment plays still claims the damage, no attack hit on it: 체르니 S2's FinalAttack)
-          if (e[2] !== 'end' && !skillTargets(v).length && extracted(v, sk?.target).length) pending.push({ src: v, names: [], buff: false, t: clockS });
-          else expect(v, e[2] === 'end' ? extracted(v, sk?.end?.hit) : skillTargets(v));
+          if (!skillTargets(v).length && extracted(v, sk?.target).length) pending.push({ src: v, names: [], buff: false, t: clockS });
+          else expect(v, skillTargets(v));
           return;
         }
         case 'atk': {

@@ -198,7 +198,6 @@
  "server/sim/nodeData.js": 3,
  "server/sim/routePreview.js": 3,
  "server/sim/simdata.js": 70,
- "server/sim/skills.js": 10,
  "server/sim/spec.js": 23,
  "server/sim/wideStage.js": 2,
  "shared/bandBonds.js": 1,

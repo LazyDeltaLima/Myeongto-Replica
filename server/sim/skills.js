@@ -84,18 +84,18 @@ import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
  * @typedef {{ tile: number, dir: Unit['dir'], ext: number, grid: ReadonlyArray<ReadonlyArray<number>>, keys: number[],
  *   set: Set<number> | null }} TrigBox
  * A content trigger range (addTriggerRange): its entries are ally units, tile-key lists or `{ keys, profile }`.
- * @typedef {(battle: Battle, unit: Unit) => Iterable<any> | null | undefined} TriggerRangeFn
+ * @typedef {(battle: Battle, unit: Unit) => Iterable<any> | null | undefined} TriggerRangeFn — any: entries of three shapes told apart field by field (_extraTriggerSatisfied)
  * A `castHolds` / instant cast's stages (_tickCast).
  * @typedef {{ strikeAt: number | null, endAt: number, instant?: boolean, cut?: boolean }} CastStage
  * A 'state' cast playing its begin clip (_beginCast).
  * @typedef {{ until: number, reason: string, free: boolean }} BeginCast
  * The ctx a SkillSpec callback gets (header): the battle, the unit, the skill, its blackboard and the call's own fields.
- * @typedef {{ battle: Battle, unit: Unit, skill: SkillRuntime, bb: Record<string, any>, [key: string]: any }} SkillCtx
+ * @typedef {{ battle: Battle, unit: Unit, skill: SkillRuntime, bb: Record<string, any>, [key: string]: any }} SkillCtx — any: a kit's blackboard and its call fields are read field by field across the kits
  */
 
 const TICK_RULES = new Set(['SP_FULL', 'SEARCH', 'CUSTOM_RANGE', 'SKILL_RANGE', 'ACTIVE_RANGE', 'GDGLOW_SKILL_2']);
 /** True when a SkillSpec `targeting` changes the unit's range while the skill runs (Battle._refreshRange). */
-/** @param {Record<string, any> | null | undefined} tg */
+/** @param {Record<string, unknown> | null | undefined} tg */
 const changesRange = (tg) => !!(tg && (tg.rangeGrid || tg.rangeExtend || tg.noRangeExtend));
 /** Enemies that satisfy a content trigger range (any targetable enemy, flyers included). */
 const TRIGGER_PROFILE = Object.freeze({ canHitFly: true });
@@ -122,9 +122,9 @@ export class SkillRuntime {
   /**
    * @param {import('./Battle.js').Battle} battle
    * @param {import('./units.js').Unit} unit
-   * @param {Record<string, any> | null} def normalised skill def (data)
-   * @param {Record<string, any> | null} spec SkillSpec from the kit
-   * @param {Record<string, any>} bb blackboard
+   * @param {Record<string, any> | null} def normalised skill def (data) — any: read field by field across this file (a typed def is its own task)
+   * @param {Record<string, any> | null} spec SkillSpec from the kit — any: each kit's own fields, read field by field (kits/README.md)
+   * @param {Record<string, any>} bb blackboard — any: blackboard values are numbers or strings by key, read per key
    */
   constructor(battle, unit, def, spec, bb = {}) {
     Object.defineProperty(this, 'battle', { value: battle, writable: true, enumerable: false });
@@ -262,10 +262,10 @@ export class SkillRuntime {
 
   get isTimed() { return this.kind === 'duration' || this.kind === 'ammo' || this.kind === 'toggle'; }
 
-  /** @param {Record<string, any>} [extra] @returns {SkillCtx} */
+  /** @param {Record<string, unknown>} [extra] @returns {SkillCtx} */
   _ctx(extra) { return { battle: this.battle, unit: this.unit, skill: this, bb: this.bb, ...extra }; }
 
-  /** @param {string} fnName @param {Record<string, any>} [extra] */
+  /** @param {string} fnName @param {Record<string, unknown>} [extra] */
   _call(fnName, extra) {
     const fn = this.spec[fnName];
     if (typeof fn !== 'function') return undefined;
@@ -323,7 +323,7 @@ export class SkillRuntime {
     this._durationFrom = 0;
     this._castLost = false;
     this._offPending = false;
-    /** @type {any} a kit's own pick of targets as the cast starts (`_selectTargetTiming` 0), in the kit's own shape */
+    /** @type {any} a kit's own pick of targets as the cast starts (`_selectTargetTiming` 0), in the kit's own shape */ // any: each kit reads its own shape back (Unit, Unit[], tiles — op-blaze2 / op-chnut …)
     this.castPick = null;
     if (this.unit) this.unit.skillStateUntil = 0;
     if (this.noSkill) return;
@@ -1222,12 +1222,15 @@ export class SkillRuntime {
 
   /**
    * The event of a cast's hit that comes after its cast: the damage right after it is the skill ability's, so the view puts that ability's
-   * effects on the targets (`part` 'end': its closing ability's, as 锏 S3's EndAttack). A display event: no rule reads it.
+   * effects on the targets (`part` 'end': its closing ability's, as 锏 S3's EndAttack, with `targets` — the unit ids its hit
+   * effects go on whether or not its damage lands). A display event: no rule reads it.
    * @param {string | null} [part]
+   * @param {readonly number[] | null} [targets]
    */
-  castHit(part = null) {
+  castHit(part = null, targets = null) {
     const ev = ['castHit', this.unit.id];
     if (part) ev.push(part);
+    if (part && targets) ev.push(targets);
     this.battle._ev(ev);
   }
 
