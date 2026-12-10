@@ -236,7 +236,7 @@ function sbell2(bb, chess, def) {
       },
       onEnd({ battle, unit }) {
         unit.mem.sbellS2 = null;
-        for (const t of battle.allyUnits) if (isTok(t, iceId, unit) && t.alive) battle.retreat(t, { reason: 'expired', permanent: true });
+        for (const t of battle.allyUnits) if (isTok(t, iceId, unit) && t.alive) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
       },
     },
   };

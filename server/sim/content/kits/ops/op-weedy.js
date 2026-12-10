@@ -228,7 +228,7 @@ function cannonKit(t, owner) {
       battle.on('deploy', (ctx) => {
         if (ctx.unit !== unit || !(life > 0)) return;
         const seq = unit.deploySeq;
-        battle.after(life, () => { if (unit.alive && unit.deploySeq === seq) battle.retreat(unit, { reason: 'expired', permanent: true }); }, { owner: unit });
+        battle.after(life, () => { if (unit.alive && unit.deploySeq === seq) battle.retreat(unit, { reason: 'expired', permanent: true, dying: true }); }, { owner: unit });
       }, { owner: unit });
       // back on its tile after its redeploy time, paying its cost, while 温蒂 is on the field (the piece is kept)
       battle.on('death', (ctx) => {

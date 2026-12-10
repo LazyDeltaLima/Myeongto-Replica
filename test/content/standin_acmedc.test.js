@@ -258,12 +258,12 @@ test('攫升 / 超脱 (the strategy\'s mapCharTalents): a healed unit +3 SP; an 
     h.b.kill(h.unit(4)); // (9,10): out of it
     close(u.skill.sp, mid, `${id}: not out of range`);
     // PRTS 备注: a forced exit with a death animation (史尔特尔's 余烬: a `dying` retreat) counts; not a skill's planned
-    // retreat (耀骑士临光 S2, 伊内丝 S3: a plain 'retreat'), the 商人's automatic 撤退 ('merchant') or the 突袭 jump ('raid')
+    // retreat (伊内丝 S3: a silent 'retreat'), the 商人's automatic 撤退 ('merchant') or the 突袭 jump ('raid')
     h.b.retreat(h.unit(5), { reason: 'retreat', dying: true }); // (11,4)
     close(u.skill.sp, mid + sp, `${id}: 超脱 on a dying forced exit`);
-    h.b.retreat(h.unit(6), { reason: 'retreat' }); // (11,5)
-    h.b.retreat(h.unit(7), { reason: 'merchant' }); // (9,5)
-    h.b.retreat(h.unit(8), { reason: 'raid' }); // (11,6)
+    h.b.retreat(h.unit(6), { reason: 'retreat', dying: false }); // (11,5)
+    h.b.retreat(h.unit(7), { reason: 'merchant', dying: false }); // (9,5)
+    h.b.retreat(h.unit(8), { reason: 'raid', dying: false }); // (11,6)
     close(u.skill.sp, mid + sp, `${id}: not on a planned, a 商人's or a 突袭 retreat`);
     checkInvariants(h.b);
   }

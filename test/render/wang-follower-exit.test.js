@@ -1,4 +1,4 @@
-// test/render/wang-follower-exit.test.js — 望's 跟子 leaves at once (render/app.js followerIds; user report 2026-10-10: the
+// test/render/wang-follower-exit.test.js — 望's 跟子 leaves at once (a silent exit, docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」; player report 2026-10-10: the
 // stones looked laid on top of each other). A stone coming back onto a 跟子's tile removes the 跟子 in the same tick
 // (op-wang.js 'deploy' hook, PRTS 铸子 备注); its view used to play the ≥ 0.9 s death fade under the returning stone. In the
 // client a 跟子 is a projectile (projectile_chr_wang_stone1/2/3: no `_mainEffect`, `_clearEffectsOnTileOnStop` 1) — no fall,
@@ -18,10 +18,8 @@ test('the sim marks a 跟子 birth (summon fx `follower`, `src` her — the thro
   assert.match(KIT, /battle\.fx\('summon', \{ x: f\.x, y: f\.y, id: f\.id, follower: true, src: unit\.id, k: 'wang:thrown' \}\);/);
 });
 
-test('app.js: a 跟子\'s die removes its view on the next frame, without death particles', () => {
-  assert.match(APP, /if \(e\[1\] === 'summon' && e\[4\] && typeof e\[4\] === 'object' && e\[4\]\.follower && e\[4\]\.id != null\) \{\n\s+followerIds\.add\(e\[4\]\.id\);/);
-  assert.match(APP, /const follower = followerIds\.delete\(e\[1\]\);/);
-  assert.match(APP, /if \(follower\) \{ v\.dying = 1e-3; v\.dieDur = 1e-3; \}/);
-  assert.match(APP, /else if \(showsDeathFx\(v\.info, used, e\[2\]\)(?: && !fxGame\.ownsDeath\?\.\(v\))?\) fx\.death\(v\);/);
-  assert.equal((APP.match(/followerIds\.clear\(\);/g) || []).length, 2, 'cleared with the battle like consumedIds');
+test('every exit of a 跟子 is silent (Battle.retreat `dying` false): its view goes on the next frame, without death particles (shared/protocol.js dieIsDeath)', () => {
+  const exits = KIT.split('\n').filter((l) => /battle\.retreat\((t|f|unit), \{ reason: 'expired'/.test(l)).map((l) => /dying: (.+?) \}/.exec(l)?.[1]);
+  assert.deepEqual(exits, ['!isFollower(t)', 'false', 'false'], 'with her, under a newcomer, used up');
+  assert.match(APP, /\.die\(e\[2\] === FORCED_EXIT, !dieIsDeath\(e\)\);/);
 });

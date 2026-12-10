@@ -862,6 +862,15 @@ export const EV = Object.freeze({
 });
 
 /**
+ * Whether a `b.ev` 'die' tuple ['die', id, reason, 1?] is a death in the client's sense (`Entity.IfReasonIsDeath`): a knock-out
+ * ('killed'), or an exit the sim marks (Battle.retreat `dying`: a withdrawal into the DeadState, an InstantKill). Only a death
+ * has the DeadState's look, its dead effect and its ON_UNIT_DEAD sound; any other exit leaves at once and without a sound
+ * (docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」).
+ * @param {readonly unknown[]} ev
+ */
+export const dieIsDeath = (ev) => ev[2] === 'killed' || !!ev[3];
+
+/**
  * The model form a `b.ev` 'fx' tuple ['fx', kind, x, y, extra] puts its unit in: `extra.form` (sim content/enemies/helpers.js
  * setForm — 转译基底·α's forms, a 逐火 余烬 and its revival, a leader's 重生, 守墓石像's modes, 掠海漂移体's crawl; a 傀儡师's 替身,
  * sim professions.js; a string is that clip set, null the base one), undefined for any other tuple. A form is state, not decoration: a view that misses

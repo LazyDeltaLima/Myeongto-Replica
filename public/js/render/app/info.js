@@ -10,10 +10,11 @@ export const FORCED_EXIT = 'forcedExit';
 /**
  * Generic death particles for a battle unit's 'die' event: never for stage devices, nor for a summon used up by its
  * own effect (user playtest #2 item 4: 香槟炸弹's blast — sim fx `{ consumed: true, id }` before its 'die' — is its end,
- * not a knock-out), nor for an operator entering the battle knocked out (FORCED_EXIT).
- * @param {{ kind?: unknown } | null | undefined} info the view's info (renderInfo) @param {boolean} [consumed] @param {string | null} [reason] the 'die' reason
+ * not a knock-out), nor for an end that is no death (`dead` false: shared/protocol.js dieIsDeath —
+ * a silent withdrawal, an operator entering the battle knocked out).
+ * @param {{ kind?: unknown } | null | undefined} info the view's info (renderInfo) @param {boolean} [consumed] @param {boolean} [dead]
  */
-export const showsDeathFx = (info, consumed = false, reason = null) => !consumed && reason !== FORCED_EXIT && info?.kind !== 'device';
+export const showsDeathFx = (info, consumed = false, dead = true) => !consumed && dead && info?.kind !== 'device';
 
 /**
  * A UnitInfo as renderInfo reads it: the wire types sim snapshot.js unitInfo writes for the fields copied as they are,

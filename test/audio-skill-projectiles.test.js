@@ -352,7 +352,7 @@ describe('W mine and D12 sounds', () => {
     const { deathSfxUrl } = await import('../public/js/audio.js');
     const MINE = 'token_10008_cqbw_box', TOKEN_DEAD = 'b_char_tokendead.mp3';
     assert.equal(manifest.audio.sfx.units[MINE]?.dieOff, 1, 'manifest: the mine dies silent (tools/assets/plan.mjs ownIdSignals)');
-    assert.equal(deathSfxUrl(manifest, { side: 'ally', kind: 'token', def: MINE, defId: MINE }, { reason: 'expired' }), null);
+    assert.equal(deathSfxUrl(manifest, { side: 'ally', kind: 'token', def: MINE, defId: MINE }, { dead: true }), null);
     // a summon keyed by its class still dies with the token sound (伺夜's wolf pack: `_useIdForAudioSignalMask` 1)
     assert.equal(file(deathSfxUrl(manifest, { side: 'ally', kind: 'token', def: 'token_10028_vigil_wolf', defId: 'token_10028_vigil_wolf' })), TOKEN_DEAD);
     const w = await wField(1, [[10, 6], [10, 7]]);

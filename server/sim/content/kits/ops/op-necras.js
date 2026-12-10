@@ -393,7 +393,7 @@ export default {
             let n = 0;
             for (const s of list) {
               n += s.findBuff(UPGRADE_KEY) ? 2 : 1;
-              battle.retreat(s, { reason: 'expired', permanent: true });
+              battle.retreat(s, { reason: 'expired', permanent: true, dying: false });
             }
             queue(battle, unit, n || 1, null);
           },
@@ -503,7 +503,7 @@ export default {
             if (ctx.unit !== unit) return;
             const st = stateOf(unit);
             st.queue.length = 0;
-            for (const s of skelsUp(unit)) battle.retreat(s, { reason: 'expired', permanent: true });
+            for (const s of skelsUp(unit)) battle.retreat(s, { reason: 'expired', permanent: true, dying: false });
           }, { owner: unit });
           // S2: a linked target knocked out ⇒ additional_token_cnt summons
           battle.on('death', (/** @type {{ unit: Unit, reason?: string }} */ ctx) => {

@@ -232,7 +232,7 @@ const installMerchant = (battle, unit) => {
     if (!unit.alive || !unit.deployed || (ctx && ctx.cancel)) return;
     const c = ctx && Number.isFinite(ctx.cost) ? Math.max(0, ctx.cost) : cost;
     if (pl.dp >= c) battle.addDp(unit.ownerId, -c);
-    else battle.retreat(unit, { reason: 'merchant' });
+    else battle.retreat(unit, { reason: 'merchant', dying: false });
   }, { owner: unit });
 };
 

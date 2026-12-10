@@ -100,7 +100,7 @@ export function summonDeck(battle, owner, { tokenIds, charge, start = 0, trait =
     withdraw(t, kind) {
       if (!up(t)) return false;
       t.mem.deckLeave = kind;
-      battle.retreat(t, { reason: 'retreat' });
+      battle.retreat(t, { reason: 'retreat', dying: true });
       return true;
     },
     /** 回收: the piece goes back to the holding (+1) and leaves the field (its redeploy timer runs: `_switchToDeadState`). */

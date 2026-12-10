@@ -118,6 +118,7 @@ export const OUT_OF_REACH = {
     'ON_ABILITY_HIT.char_4098_vvana.attack.4': 'S3\'s second cast of a deployment (mode 4 S3_2), and the runs cast each skill once',
   },
   char_4037_demetr: {
+    'ON_UNIT_DEAD.token_10065_demetr_dmtpos': 'his S3\'s end withdraws 牵绊 without a death (RespawnEnd WithdrawTokens, _switchToDeadState false: docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」); only a knock-out of it sounds, and no dummy deals damage',
     'ON_ABILITY_START.skchr_demetr_3.extra.1': 'S3\'s next 【移动】 (FlyToTargetSecond): 1 s without his damage or the elite he attacked last falling — he hits a dummy all along, and the dummies are no elites',
   },
   char_4226_veen: {

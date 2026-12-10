@@ -527,7 +527,7 @@ function sakiko(bb, chess, def) {
           if (!unit.mem.feverLeave) {
             unit.mem.feverLeave = true;
             const f = feverOf(battle, unit);
-            battle.after(Math.max(0.05, f.until - battle.time), () => { unit.mem.feverLeave = false; if (live(unit)) battle.retreat(unit, { reason: 'retreat' }); }, { owner: unit });
+            battle.after(Math.max(0.05, f.until - battle.time), () => { unit.mem.feverLeave = false; if (live(unit)) battle.retreat(unit, { reason: 'retreat', dying: true }); }, { owner: unit });
           }
         }, { owner: unit });
       }

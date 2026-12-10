@@ -334,16 +334,18 @@ test('every summon model\'s Die is its key table\'s: a clip of the skeleton or n
   assert.deepEqual(['token_10028_vigil_wolf', 'token_10019_nearl2_sword', 'token_10054_phatm2_encdool'].map(die), ['Stun', 'End', '']);
 });
 
+const entry0 = (id) => assetsJson.tokens[id].spineLocal || assetsJson.tokens[id].spine;
+
 test('a summon\'s death: its Die fitted into 1 s under the dead colour tween; flagged, its clip at its own speed, unfaded; no clip, the playing one goes on', async () => {
-  const dead = async (id, { def = null, form = null, uid = null } = {}) => {
-    const e = assetsJson.tokens[id].spineLocal || assetsJson.tokens[id].spine;
+  const dead = async (id, { def = null, form = null, uid = null, quiet = false } = {}) => {
+    const e = entry0(id);
     const assets = { picture: () => null, image: async () => null, spineEntry: () => e,
       spine: { acquire: async () => ({ animations: Object.entries(e.animations).map(([name, duration]) => ({ name, duration })) }), release() {} } };
     const v = new UnitView(fakeViewCtx(fake.P, { assets, cam, lookupDef: () => def }), { id: 7, uid, side: 'ally', kind: 'token', defId: id, spine: id, tier: 1, x: 5, y: 5, maxHp: 1000, facing: 1 });
     await tick(); await tick();
     frames(v, 60);
     if (form) assert.equal(v.setTokenMode(form), true);
-    v.die();
+    v.die(false, quiet);
     return v;
   };
   const box = await dead('token_10008_cqbw_box');
@@ -377,4 +379,11 @@ test('a summon\'s death: its Die fitted into 1 s under the dead colour tween; fl
 
   // a token piece of the board too: the dead-like dummy is for operators' cards alone
   assert.deepEqual((await dead('token_10008_cqbw_box', { uid: 12 })).deadLook, { delay: 1, tween: true });
+
+  // an exit that is no death (docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」): no Die clip, no tween — recycled at once
+  const gone = await dead('token_10008_cqbw_box', { quiet: true });
+  assert.equal(gone.deadLook, null);
+  assert.notEqual(gone.actor.current, entry0('token_10008_cqbw_box').anims.die);
+  frames(gone, 2);
+  assert.equal(gone.remove, true, 'a silent exit: gone on the next frame');
 });

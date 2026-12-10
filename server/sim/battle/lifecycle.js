@@ -114,7 +114,7 @@ export class BattleLifecycle {
     // redeploys at full HP.
     for (const u of this.allyUnits) {
       if (u.kind === 'op' && u.alive && u.carry && u.carry.down === true) {
-        this._safe(() => { u.hp = 0; this.retreat(u, { reason: FORCED_EXIT }); }, 'forcedExit', u);
+        this._safe(() => { u.hp = 0; this.retreat(u, { reason: FORCED_EXIT, dying: false }); }, 'forcedExit', u);
       }
     }
     this.emit('battleStart', {});

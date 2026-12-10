@@ -54,6 +54,7 @@
 // which follows the store).
 
 import { PHASE, PREBUILT_INTERVAL, UF } from '../../shared/constants.js';
+import { dieIsDeath } from '../../shared/protocol.js';
 import { enemyRecordMode } from '../../shared/skill-modes.js'; // 2026-10-23: an ally from an enemy record (炎佑)
 import { mediaUrl } from './media.js';
 import { officialGain, groupGain, battleGain, modeEntry, BATTLE_GROUP, VOICE_GAIN, startSkillLoop, stopSkillLoop, stopSkillLoops, holdsSkillLoop, skillLoopOf, loopGain, stopUnitLoops, skillExtrasOf, castCuesOf, skillBeginOf, dollSwitchSfx, bankPlayOf, sitePlayOf, battleSitePlay, playPitch, skillEndOf, modeOn, roleGroup, cueSetOf, cueAbility, pickVariant, cuesAt, cueFile } from './audioOfficial.js'; // local patch: official mix + skill-mode sounds + skill loops / extras + bank play values
@@ -556,20 +557,19 @@ function tokenDieUrl(manifest) {
 
 /**
  * Death sound of a battle unit ('die' event): the unit's own ON_UNIT_DEAD sound, else its class default — only
- * operators play the operator-knocked-down sound (charDie). A summon that fired and was used up (香槟炸弹: its
- * explosion is the sound) is silent, and so is an operator leaving without being knocked out, when the event says so
- * (`reason` ≠ 'killed').
+ * operators play the operator-knocked-down sound (charDie). An end that is no death (`dead` false: shared/protocol.js
+ * dieIsDeath — BattleController.OnUnitFinished sends ON_UNIT_DEAD for a death alone) is silent, and so is a summon that
+ * fired and was used up (`consumed`).
  * 2026-12-08, docs/rules/audio.md 「소환물·장치의 죽음 소리」: a unit whose prefab keys its death signal by its own id and
  * has no bank of that name (sfx.units[def].dieOff, tools/assets/plan.mjs ownIdSignals — W's 此面向敌) dies silent.
  * @param {any} manifest data/assets.json (any: data read field by field)
  * @param {{ side?: string, kind?: string, defId?: string, def?: string, boss?: boolean }|null} info
- * @param {{ consumed?: boolean, reason?: string|null }} [o]
+ * @param {{ consumed?: boolean, dead?: boolean }} [o]
  * @returns {string|null} sound URL
  */
-export function deathSfxUrl(manifest, info, { consumed = false, reason = null } = {}) {
-  if (!info || consumed) return null;
+export function deathSfxUrl(manifest, info, { consumed = false, dead = true } = {}) {
+  if (!info || consumed || !dead) return null;
   const cls = unitSoundClass(info);
-  if (cls === 'char' && reason && reason !== 'killed') return null;
   const mine = manifest?.audio?.sfx?.units?.[/** @type {string} */ (info.def)];
   if (mine?.dieOff) return null;
   const own = mine?.die;
@@ -2420,7 +2420,7 @@ export class AudioManager {
           // no deployment
           if (u.def === MLYSS_WTRMAN && ev.some((x) => Array.isArray(x) && x[0] === 'fx' && x[1] === 'manifoldDown' && x[4]?.id === e[1])) { u.mlyssDown = true; continue; }
           const m = this.getManifest();
-          const url = deathSfxUrl(m, u, { consumed, reason: typeof e[2] === 'string' ? e[2] : null });
+          const url = deathSfxUrl(m, u, { consumed, dead: dieIsDeath(e) });
           if (!url) continue;
           const own = url === m?.audio?.sfx?.units?.[u.def]?.die;
           const mix = own ? m.audio.sfx.units[u.def].mix?.die : null;

@@ -383,7 +383,7 @@ export default {
           battle.on('death', (ctx) => {
             if (ctx.unit !== unit) return;
             for (const t of basesOf(battle, unit)) {
-              if (t.alive) battle.retreat(t, { reason: 'expired', permanent: true });
+              if (t.alive) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
               else if (t.mem.closurTac) t.mem.closurTac = null;
             }
             unit.trait.reinforcement = null;

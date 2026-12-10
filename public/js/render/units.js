@@ -2484,9 +2484,11 @@ export class UnitView {
    * and a redeploy in one frame — a 突袭 jump, a 不屈 revive, a backlog after a hidden tab — load nothing); meanwhile the
    * Back model holds still (SpineActor.fall), and the Front model's clip times the fade. An operator falls as itself,
    * whatever form (a 傀儡师's 替身) or skill it was in: the dead-like dummy is a new model in its own mode. A summon dies
-   * in its mode (`_dieForm`, `_dieSkill`: also for a model built while it goes).
+   * in its mode (`_dieForm`, `_dieSkill`: also for a model built while it goes). `quiet`: an end that is no death
+   * (shared/protocol.js dieIsDeath) — a summon is recycled at once, with no DeadState: gone on the next frame (a summon
+   * that goes to wait on its tile: setForm, right after, keeps it).
    */
-  die(instant = false) {
+  die(instant = false, quiet = false) {
     if (!this.alive) return;
     this.alive = false;
     this.shadowKept = false;   // its shadow goes now (update: the shadow; setDown gives it back to a body lying down)
@@ -2501,6 +2503,7 @@ export class UnitView {
     this._dieFrom = this.actor ? this.actor.current || null : null;
     const rate = this.ctx.animRate?.() || 1;
     this.dieT = 0;
+    if (quiet && this.info.kind === 'token') { this.deadLook = null; this.dying = 1e-3; this.dieDur = 1e-3; return; }
     this.deadLook = instant ? null : this._deadLook();
     if (this.deadLook) { this._dieIn(this.deadLook); return; }
     let d = this.actor ? this._actorDie() : 0;

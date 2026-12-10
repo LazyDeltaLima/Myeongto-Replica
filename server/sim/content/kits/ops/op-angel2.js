@@ -102,7 +102,7 @@ function angel2(bb, chess, def) {
         if (!waiting.length) return;
         waiting.sort((a, b) => (b.respawnAt ?? 0) - (a.respawnAt ?? 0) || b.base.respawnTime - a.base.respawnTime || a.id - b.id);
         const a = waiting[0];
-        battle.retreat(c, { reason: 'expired', permanent: true });
+        battle.retreat(c, { reason: 'expired', permanent: true, dying: false });
         if (battle.redeploy(a, { free: true, tile: [r, col] })) {
           if (a.skill) a.skill.gainSp(num(bb['attack@sp']), 'skill');
           battle.fx('appear', { x: col, y: r, id: a.id, src: unit.id });

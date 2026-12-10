@@ -356,7 +356,7 @@ export default {
             if (ctx.unit !== unit) return;
             const st = stateOf(unit);
             st.queue.length = 0;
-            for (const s of ghostsUp(unit)) battle.retreat(s, { reason: 'expired', permanent: true });
+            for (const s of ghostsUp(unit)) battle.retreat(s, { reason: 'expired', permanent: true, dying: false });
             st.pen.clear();
             st.dots.clear();
             st.nightmares.clear();

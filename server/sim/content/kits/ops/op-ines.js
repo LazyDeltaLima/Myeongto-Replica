@@ -153,7 +153,7 @@ export default withDefaults({
             unit.mem.inesS3Placed = true;
             battle.after(0, () => {
               if (!unit.alive || !unit.deployed) return;
-              battle.retreat(unit, { reason: 'retreat' });
+              battle.retreat(unit, { reason: 'retreat', dying: false });
               unit.respawnAt = battle.time;
               battle.fx('sentry', { x: unit.x, y: unit.y, id: unit.id });
             }, { owner: unit });

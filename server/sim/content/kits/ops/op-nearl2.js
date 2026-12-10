@@ -67,7 +67,7 @@ function nearl2(bb, chess, def) {
         battle.removeBuff(unit, 'nearl2:shield');
         if (reason !== 'duration' || !live(unit)) return;
         const combo = unit.mem.nearl2Combo;
-        battle.retreat(unit, { reason: 'retreat' });
+        battle.retreat(unit, { reason: 'retreat', dying: true });
         const mul = combo ? num(bb['nearl2_s_2[withdraw][combo].respawn_time'], 1) : num(bb.respawn_time, 1);
         if (Number.isFinite(unit.respawnAt) && mul !== 1) unit.respawnAt = battle.time + (unit.respawnAt - battle.time) * mul;
         battle.fx('disappear', { x: unit.x, y: unit.y, id: unit.id, combo });
@@ -97,7 +97,7 @@ function nearl2(bb, chess, def) {
         onEnd({ battle, unit }) {
           const s = unit.mem.sun;
           unit.mem.sun = null;
-          if (s && s.alive) battle.retreat(s, { reason: 'expired', permanent: true });
+          if (s && s.alive) battle.retreat(s, { reason: 'expired', permanent: true, dying: true });
         },
       },
     },

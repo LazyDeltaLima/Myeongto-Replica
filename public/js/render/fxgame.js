@@ -96,6 +96,7 @@ import { kitOfficialPlan, kitOperator, KIT_NO_STAND_IN, MANIFOLD_SWITCH, MANIFOL
 import { rangeEdges } from './fx/edges.js'; // 2026-11-10: a range's edge lines (RangeLineEffectHandler)
 import { CANNON_KEY, cannonLane, cannonStats } from '../../../shared/stage-cannon.js'; // 盐坨子炮: the sim's lane and period
 import { UF } from '../../../shared/constants.js'; // local patch: the views' skill flag (skillByFlag)
+import { dieIsDeath } from '../../../shared/protocol.js';
 import { enemyRecordMode, isOwnSubMode, SKILL_SUB_MODES, skillModeIndex } from '../../../shared/skill-modes.js'; // 2026-10-23: an ally from an enemy record (炎佑)
 import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immuneTo, movePause, pauseIfNow, unitModeFinishes } from './fx/pause.js'; // 2026-10-21: the client's pause / finish behaviours
 
@@ -9099,11 +9100,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     }
   }
   /**
-   * @param {View} v
-   * @param {unknown} reason
+   * The dead effect of an ally's death (shared/protocol.js dieIsDeath: a knock-out or a withdrawal into the DeadState).
+   * @param {View} v @param {boolean} dead
    */
-  function allyDeathFx(v, reason) {
-    if (reason !== 'killed' || !isAlly(v) || failed || q() === 'low') return;
+  function allyDeathFx(v, dead) {
+    if (!dead || !isAlly(v) || failed || q() === 'low') return;
     const r = allyFx(v, deadEffect(bindOf(v)));
     if (!r) return;
     opDead.add(ownerOf(v));
@@ -10332,7 +10333,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           }
           const v = views.get(e[1]);
           if (v?.info?.side === 'enemy' && e[2] !== 'forcedExit') edeathFx(v); // 2026-10-10: its dead effect
-          else if (v) allyDeathFx(v, e[2]); // 2026-10-11: an operator's / token's dead effect
+          else if (v) allyDeathFx(v, dieIsDeath(e)); // 2026-10-11: an operator's / token's dead effect
           unitEndFx(e[1], v); // 2026-10-21: a kit plan's end effect where it stood (圣聆初雪's thawing tile)
           charges.delete(e[1]); // (its held charge effects: stopOwned above)
           linkAxes.delete(e[1]); // 望's stone: a stone that comes back links anew

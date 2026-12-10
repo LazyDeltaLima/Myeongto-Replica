@@ -239,7 +239,7 @@ export default {
     };
     /** @param {Battle} battle @param {DemetrS3} st */
     const retreatBond = (battle, st) => {
-      if (st.bond && st.bond.alive) battle.retreat(st.bond, { reason: 'expired', permanent: true });
+      if (st.bond && st.bond.alive) battle.retreat(st.bond, { reason: 'expired', permanent: true, dying: false });
       st.bond = null;
     };
     /**
@@ -347,7 +347,7 @@ export default {
             const bondUp = !!(st.bond && st.bond.alive);
             // DemetrS3CastSkill._RespawnToLocatedPos: on his located tile, or 牵绊 of his on it ⇒ the RespawnEnd ability; else
             // "贝洛内将被强制撤退"
-            if (!atHome && !bondUp) { retreatBond(battle, st); battle.retreat(unit, { reason: 'retreat' }); return; }
+            if (!atHome && !bondUp) { retreatBond(battle, st); battle.retreat(unit, { reason: 'retreat', dying: true }); return; }
             // RespawnEnd, cast where he stands: demetr_s3[respawn_end] from its cast start to its cast end, and demetr_s3[effect_1]
             // as FlyToTarget's (fx 'teleport', in place too; `back`; `k`: its own START sound)
             const clip = respawnEndClip(skill);
@@ -371,7 +371,7 @@ export default {
               retreatBond(battle, st);
               if (!unit.alive || !unit.deployed) return;
               // (clip: mode S3_Restore's Born pair; born anew as the moves, Born = Skill_3_Back — BACK_BORN)
-              if (!battle.moveRedeploy(unit, hr, hc, { clearSp: true, clip: 'back', born: BACK_BORN })) { battle.retreat(unit, { reason: 'retreat' }); return; }
+              if (!battle.moveRedeploy(unit, hr, hc, { clearSp: true, clip: 'back', born: BACK_BORN })) { battle.retreat(unit, { reason: 'retreat', dying: true }); return; }
               battle.releaseBlocked(unit);
             }, { owner: unit });
           },

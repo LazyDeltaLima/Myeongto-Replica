@@ -144,7 +144,7 @@ function remnantKit(owner) {
         if (ctx.unit !== t) return;
         const seq = t.deploySeq;
         t.mem.flashback = false;
-        if (life > 0) battle.after(life, () => { if (t.alive && t.deploySeq === seq) battle.retreat(t, { reason: 'expired', permanent: true }); }, { owner: t });
+        if (life > 0) battle.after(life, () => { if (t.alive && t.deploySeq === seq) battle.retreat(t, { reason: 'expired', permanent: true, dying: true }); }, { owner: t });
       }, { owner: t });
       battle.on('tick', () => {
         if (!t.alive || t.mem.flashback) return;
@@ -162,7 +162,7 @@ function remnantKit(owner) {
             battle.dealDamage(t, e, { amount: atk * scale, type: 'arts', isSkill: true, tags: ['summon', 'ebnhlz:flashback'] });
             if (e.alive && battle.push(e, force, { from: t, inward: true }) > 0) battle.fx('pull', { x: e.x, y: e.y, id: e.id, src: t.id });
           }
-          battle.retreat(t, { reason: 'expired', permanent: true });
+          battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
         }, { owner: t });
       }, { owner: t });
     },
@@ -341,7 +341,7 @@ export default {
         // 旧日残影 leave with him (PRTS 备注 "黑键离场时，自身自动撤退"; die_to_kill_token)
         battle.on('death', (ctx) => {
           if (ctx.unit !== unit) return;
-          for (const t of battle.allyUnits) if (t.alive && t.kind === 'token' && t.defId === REMNANT && t.ownerUnit === unit) battle.retreat(t, { reason: 'expired', permanent: true });
+          for (const t of battle.allyUnits) if (t.alive && t.kind === 'token' && t.defId === REMNANT && t.ownerUnit === unit) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
         }, { owner: unit });
       },
     };

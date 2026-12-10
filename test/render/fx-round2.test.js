@@ -120,7 +120,7 @@ test('fxgame: input effects on the main target, looping hits end with the cast, 
   assert.match(SRC, /const key = `\$\{tid\}:\$\{n\}`;/);
   // deploy effects after the view exists; dead effect on a knock-out only
   assert.match(SRC, /if \(index\) flushDeploys\(lastViews\);/);
-  assert.match(SRC, /if \(reason !== 'killed' \|\| !isAlly\(v\) \|\| failed \|\| q\(\) === 'low'\) return;/);
+  assert.match(SRC, /if \(!dead \|\| !isAlly\(v\) \|\| failed \|\| q\(\) === 'low'\) return;/);
 });
 
 // the layer driven with stub tables (no three.js in node: the decisions only, as test/render/enemy-fx-layer.test.js)

@@ -285,6 +285,6 @@ function withdrawLamps(battle, unit) {
   const stock = unit.mem.summonStock;
   if (stock) stock[LAMP] = 0;
   for (const t of battle.allyUnits) {
-    if (t.kind === 'token' && t.defId === LAMP && t.ownerUnit === unit && t.alive) battle.retreat(t, { reason: 'expired', permanent: true });
+    if (t.kind === 'token' && t.defId === LAMP && t.ownerUnit === unit && t.alive) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
   }
 }

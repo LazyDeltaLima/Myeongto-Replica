@@ -206,7 +206,7 @@ export function devicesLeaveWithOwner(battle, owner, keep = null) {
     for (const d of devicesUp(owner)) {
       if (keep && keep(d)) continue;
       d.mem.withOwner = true;
-      battle.retreat(d, { reason: 'expired' });
+      battle.retreat(d, { reason: 'expired', dying: true });
     }
   }, { owner });
 }

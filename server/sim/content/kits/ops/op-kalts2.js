@@ -238,7 +238,7 @@ function land(battle, unit) {
   collide(battle, unit, f);
   unit.mem.k2landed = true;
   setStock(unit, 0);
-  if (f.anchor.alive) battle.retreat(f.anchor, { reason: 'expired' });
+  if (f.anchor.alive) battle.retreat(f.anchor, { reason: 'expired', dying: true });
   const dir0 = unit.dir;
   unit.dir = f.dir;
   // (StartTransporting's RespawnCharacter: born anew — Character.MoveLikeRespawnSelf, the deployment path; her prefab plays
@@ -272,7 +272,7 @@ function startTransport(battle, unit, anchor) {
     battle.after(WITHDRAW_DELAY, () => {
       // kalts2_s_3[withdraw]: CheckUnitAlive(her) + CheckCharSkillAffecting(her), then Withdraw — and back at once
       if (!up(a) || a.deploySeq !== seq || !unit.alive || !skillOn(unit, S3)) return;
-      battle.retreat(a, { reason: 'retreat' });
+      battle.retreat(a, { reason: 'retreat', dying: false });
       if (a.alive) return;
       if (!battle.redeploy(a, { free: true })) a.respawnAt = Math.min(a.respawnAt, battle.time);   // 再部署时间视为0
     }, { owner: unit });
@@ -351,7 +351,7 @@ export default {
           onEnd({ battle, unit }) {
             // kalts2_s_3[token_ctrl] ON_BUFF_FINISH: WithdrawTokens, RechargeToken cnt_minus 0 (refresh)
             setStock(unit, 0);
-            for (const t of anchorsOf(battle, unit)) if (t.alive) battle.retreat(t, { reason: 'expired' });
+            for (const t of anchorsOf(battle, unit)) if (t.alive) battle.retreat(t, { reason: 'expired', dying: true });
             unit.mem.k2takeoff = false;
             if (unit.mem.k2flight) { unit.mem.k2flight = null; unit.hidden = false; }
           },

@@ -167,7 +167,7 @@ export default {
             for (const e of battle.enemiesInKeys(keys, unit, { canHitFly: false, groundOnly: true })) {
               battle.dealDamage(unit, e, { amount: atk * (isMine(unit, e.blockedBy) ? scale : 1), type: 'phys', isSkill: true, canDodge: false, tags: ['skill', 'mitm:s1'] });
             }
-            if (up(car)) battle.retreat(car, { reason: 'retreat' });
+            if (up(car)) battle.retreat(car, { reason: 'retreat', dying: true });
           },
         },
         [S2]: {
@@ -208,7 +208,7 @@ export default {
             }
             if (car?.findBuff(SKILL_FORM)) {
               battle.removeBuff(car, SKILL_FORM);
-              if (up(car)) battle.retreat(car, { reason: 'retreat' });
+              if (up(car)) battle.retreat(car, { reason: 'retreat', dying: true });
             }
           },
         },
@@ -248,7 +248,7 @@ export default {
           battle.on('death', (ctx) => {
             if (ctx.unit !== unit) return;
             for (const t of tokensOf(battle, unit)) {
-              if (t.alive) battle.retreat(t, { reason: 'expired', permanent: true });
+              if (t.alive) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
               // her leaving ends a 战术点形态 too: its model goes with it
               if (t.mem.mitmTac) { t.form = null; battle.fx('mitmGone', { x: t.x, y: t.y, id: t.id, form: null }); }
               t.mem.mitmTac = 0;

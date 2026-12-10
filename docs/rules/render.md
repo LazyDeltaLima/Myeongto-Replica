@@ -1800,7 +1800,7 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 - 클립은 이름 짐작이 아니라 `Die` 키다: 그 순간 모드의 훅(`_replaceAnimPairs`, `_excludeAnimKeys`면 클립 없음) → 스킨 키 표. `anim_keys.py`가 모드마다 적고(`tokens[id].die`) `anim-keys.mjs tokenKeyRoles`가 역할 `die`(모드는 `tmodes[모드].roles.die`)로 싣는다; 표나 골격에 없으면 `''`(돌던 클립이 그대로 돎). 바뀐 것: 늑대 무리·뮤엘시스 유동체 Default `Die` → `Stun`, 유동체 Melee `A_Die` → `Die`(앞 것은 기다리는 몸으로 가는 믹스), 칼튼 `Die` → 0초 `Default`(곧바로 회수), 체리 3호 잔해·지휘 센터(`token_10066_closur_ourbase`) Default는 없음, '눈 부신 태양'(`token_10019_nearl2_sword`)·전자동 스타일러·`token_10027_ironmn_pile1`·`pile2`는 없던 데서 `End`, 쉬기 첫 자세로 멈추던 시본·바둑돌·`token_10009_weedy_cannon` 등은 `Idle`. 战术锚点(`token_10068_kalts2_mtship`)만 손 표(`spine.mjs LOCAL_SPINE_ROLES`) 그대로.
 - 쓰러져 칸에서 기다리던 소환물이 주인과 함께 떠나면(`die_to_kill_token` → `KillTokens` → `Entity.Suicide`, 다시 서기 없이 HP 0) 기다리던 모드의 `Die`로 같은 죽음 상태를 돈다(`anims.wait[모드].die`: 늑대 무리 `Idle_2`, 유동체·체리 3호 `Die`). 전에는 0.55초 흐려졌다.
 - 렌더: `render/units.js UnitView._deadLook`·`_dieIn`. 적 기록으로 만든 걷는 아군(`walks`)은 적의 것을 따른다. 판 소환물 기물(`uid`)도 같다(2026-12-10, 공식 클라에서 확인: 죽은 듯한 더미는 오퍼레이터 카드만).
-- 아직 다른 것: 죽음이 아닌 퇴장(`Withdraw`의 `_switchToDeadState` 거짓 = `SILENT_WITHDRAW`)은 공식에서 `Die` 없이 그 자리에서 곧바로 사라지는데, 시뮬의 'die' 사건이 둘을 가르지 않아 렌더는 모든 퇴장을 죽음 상태로 그린다 [추정·미조사: 소환물·퇴장마다 어느 쪽인지 시뮬이 실어야 함].
+- 죽음이 아닌 퇴장(`SILENT_WITHDRAW`)은 공식대로 `Die`도 흐려짐도 사망 이펙트도 없이 다음 프레임에 사라진다(`UnitView.die`의 `quiet`; 어느 퇴장이 어느 쪽인지는 시뮬이 사건에 실음 — rules/sim.md 「죽음인 퇴장과 조용한 퇴장」). 왕의 跟子를 따로 지우던 `app.js followerIds`도 이것으로 대신한다. 전에는 모든 퇴장을 죽음 상태로 그렸다.
 - 재발 방지: 원인 제거(키 표가 정함, 옛 키 캐시면 생성이 멈춤), `test/render/token-modes.test.js` 「every summon model's Die」·「a summon's death」, `test/render/anim-keys.test.js`. [화면 미확인]
 
 ## 적 키 표의 재생 배율 (2026-11-27, 공식 클라에서 확인)

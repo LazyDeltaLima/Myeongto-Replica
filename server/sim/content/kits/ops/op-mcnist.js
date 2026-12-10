@@ -181,7 +181,7 @@ function grafKit(owner, { life, t2, b2, b3, aura }) {
         t.mem.chargeLanding = false;
         const seq = t.deploySeq;
         if (life > 0) {
-          battle.after(life, () => { if (t.alive && t.deploySeq === seq) battle.retreat(t, { reason: 'expired', permanent: true }); }, { owner: t });
+          battle.after(life, () => { if (t.alive && t.deploySeq === seq) battle.retreat(t, { reason: 'expired', permanent: true, dying: true }); }, { owner: t });
         }
         grantBarrier(battle, owner, t, T2_KEY, t2);                                   // 生命方程
         if (skillOn(owner, S2)) grantBarrier(battle, owner, t, S2_KEY, num(b2.hp_ratio));   // a deployment during S2
@@ -226,7 +226,7 @@ function chargeGraf(battle, mcn, t, b3) {
   const left = ft && ft.x !== t.x ? ft.x < t.x : t.dir === 'LEFT';
   const banks = !((t.dir === 'UP' || t.dir === 'DOWN') && !left);
   battle.fx('charge', { x: t.x, y: t.y, id: t.id, src: mcn.id, dir: t.dir, tx: stop[1], ty: stop[0], left: left ? 1 : 0, ...(banks ? { k: 'mcnist:s3born' } : null) });
-  battle.retreat(t, { reason: 'expired', permanent: true });
+  battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
   t.mem.charging = false;
   const atk = mcn.s.atk, scale = num(b3.atk_scale, 3), radius = num(b3.projectile_range, 1.5);
   battle.after(CHARGE_DELAY + dist / CHARGE_SPEED, () => {

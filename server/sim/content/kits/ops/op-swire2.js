@@ -40,7 +40,7 @@ function merchantInstall(onPay) {
         battle.addDp(unit.ownerId, -cost);
         onPay(battle, unit, cost);
         battle.emit('merchantPay', { unit, cost });
-      } else battle.retreat(unit, { reason: 'merchant' });
+      } else battle.retreat(unit, { reason: 'merchant', dying: false });
     }, { owner: unit });
   };
 }
@@ -95,7 +95,7 @@ export default {
             if (e.alive) battle.applyStatus(e, 'sluggish', { duration: slug, source: owner });
             // `consumed`: the bomb is used up by its own blast — clients play its impact sound, not a death sound
             fx(battle, 'explode', bomb, { src: owner.id, target: e.id, hits, consumed: true });
-            battle.retreat(bomb, { reason: 'expired', permanent: true });
+            battle.retreat(bomb, { reason: 'expired', permanent: true, dying: false });
             break;
           }
         }, { owner: bomb });

@@ -1097,7 +1097,7 @@ export function install(battle) {
     const k = u.tileR * COLS + u.tileC;
     if (u.kind === 'device') {
       // stage crates switched off by a map card vanish before anybody deploys on their tile
-      if (u.defId === CRATE_KEY && st.crateOff.has(k) && !st.started) { u.mem.removedByOverride = true; battle.retreat(u, { reason: 'removed', permanent: true }); }
+      if (u.defId === CRATE_KEY && st.crateOff.has(k) && !st.started) { u.mem.removedByOverride = true; battle.retreat(u, { reason: 'removed', permanent: true, dying: false }); }
       return;
     }
     if (u.motion === 'FLY') return; // an air unit (炎佑) stands on no platform

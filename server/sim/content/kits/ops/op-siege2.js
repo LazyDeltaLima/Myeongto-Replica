@@ -70,7 +70,7 @@ function siege2(bb, chess, def) {
         onEnd({ battle, unit }) {
           const lions = unit.mem.vlions || [];
           unit.mem.vlions = null;
-          for (const lion of lions) if (lion.alive) battle.retreat(lion, { reason: 'expired', permanent: true });
+          for (const lion of lions) if (lion.alive) battle.retreat(lion, { reason: 'expired', permanent: true, dying: true });
           battle.setExtraRange(unit, null);
         },
       },

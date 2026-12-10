@@ -75,7 +75,7 @@ describe('规程 sounds, third part (2026-11-12)', () => {
     assert.equal(unitSoundClass(walker), 'enemy');
     assert.equal(unitSoundClass({ ...walker, walks: false }), 'token', 'a summon that does not walk (炎佑) stays a summon');
     assert.equal(deploySfxUrl(MANIFEST, walker), null, 'no ON_UNIT_BORN.enemy bank');
-    assert.equal(deathSfxUrl(MANIFEST, walker, { reason: 'killed' }), MANIFEST.audio.sfx.battle.enemyDie, 'ON_UNIT_DEAD.enemy');
+    assert.equal(deathSfxUrl(MANIFEST, walker, { dead: true }), MANIFEST.audio.sfx.battle.enemyDie, 'ON_UNIT_DEAD.enemy');
     assert.equal(file(MANIFEST.audio.sfx.battle.enemyDie), 'b_enemy_dead_n.mp3');
   });
 

@@ -108,7 +108,7 @@ export default {
             run(false);
             counts();
             const seq = m.deploySeq;
-            if (life > 0) battle.after(life, () => { if (m.alive && m.deploySeq === seq) battle.retreat(m, { reason: 'retreat' }); }, { owner: m });
+            if (life > 0) battle.after(life, () => { if (m.alive && m.deploySeq === seq) battle.retreat(m, { reason: 'retreat', dying: true }); }, { owner: m });
           }, { owner: m });
           battle.on('tick', () => {
             if (!up(m)) return;

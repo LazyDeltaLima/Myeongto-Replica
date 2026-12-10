@@ -76,7 +76,7 @@ function copyInto(battle, t, src, scale, ranged) {
  */
 function cloneTime(battle, t, dur) {
   t.mem.mlyssCloneTimer?.cancel?.();
-  t.mem.mlyssCloneTimer = battle.after(dur, () => { if (t.alive) battle.retreat(t, { reason: 'expired', permanent: true }); }, { owner: t });
+  t.mem.mlyssCloneTimer = battle.after(dur, () => { if (t.alive) battle.retreat(t, { reason: 'expired', permanent: true, dying: true }); }, { owner: t });
 }
 
 /**

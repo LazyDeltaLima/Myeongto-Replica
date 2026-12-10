@@ -220,7 +220,7 @@ export default {
             // the skill over with him standing: no longer moved by it (knocked out, the flag stays for Battle._layBody)
             if (unit.alive) unit.downAtHome = false;
             if (!h) return;
-            const withdraw = () => { if (h.marker && h.marker.alive) battle.retreat(h.marker, { reason: 'expired', permanent: true }); };
+            const withdraw = () => { if (h.marker && h.marker.alive) battle.retreat(h.marker, { reason: 'expired', permanent: true, dying: false }); };
             if (!unit.alive || !unit.deployed) { withdraw(); return; }
             // the RespawnEnd cast (RESPAWN_END), where he stands: its clip Skill_3_End (the skill's `end` role — the 'skill'
             // off event right after this call), ulpia_respawn_end from its cast start — invincible, blocking nothing, no SP,

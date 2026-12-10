@@ -138,7 +138,7 @@ function callKit(t, owner, b2) {
         endAt = battle.time + life;
         atk = owner.s.atk;   // 缓存攻击力: her ATK at the deployment (PRTS 备注)
         const seq = tok.deploySeq;
-        battle.after(life, () => { if (tok.alive && tok.deploySeq === seq) battle.retreat(tok, { reason: 'expired', permanent: true }); }, { owner: tok });
+        battle.after(life, () => { if (tok.alive && tok.deploySeq === seq) battle.retreat(tok, { reason: 'expired', permanent: true, dying: true }); }, { owner: tok });
       }, { owner: tok });
       // 诱导 the enemies entering its x-1 (every 0.1 s, at most `cap` in all)
       battle.every(IV, () => {
@@ -161,7 +161,7 @@ function callKit(t, owner, b2) {
         if (!up(tok)) return;
         if (lured.some((e) => e.alive && mine(e) && hypot(e.x - tok.x, e.y - tok.y) <= arrive + 1e-9)) {
           tok.mem.callBoom = true;   // its skill's Boom (token_phatm2_encdool_kill ON_BUFF_TRIGGER): the leave's `boom` below
-          battle.retreat(tok, { reason: 'expired', permanent: true });
+          battle.retreat(tok, { reason: 'expired', permanent: true, dying: true });
         }
       }, { owner: tok });
       // leaving (any reason): 停顿 + the damage over time on every selectable enemy of its x-1; the 诱导 ends
@@ -213,7 +213,7 @@ function cageKit() {
       battle.on('hpDamage', (c) => { if (c.target === cage && c.amount > 1) c.amount = 1; }, { owner: cage });
       battle.on('tick', () => {
         if (!up(cage)) return;
-        if (!cage.blocking.length || (cage.mem.cageUntil != null && battle.time + 1e-9 >= cage.mem.cageUntil)) battle.retreat(cage, { reason: 'expired', permanent: true });
+        if (!cage.blocking.length || (cage.mem.cageUntil != null && battle.time + 1e-9 >= cage.mem.cageUntil)) battle.retreat(cage, { reason: 'expired', permanent: true, dying: true });
       }, { owner: cage });
     },
   };
@@ -381,7 +381,7 @@ export default {
           battle.on('death', (c) => {
             if (c.unit !== unit) return;
             withdrawCalls(battle, unit);
-            for (const t of cagesOf(battle, unit)) battle.retreat(t, { reason: 'expired', permanent: true });
+            for (const t of cagesOf(battle, unit)) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
           }, { owner: unit });
         } },
       ],
@@ -428,5 +428,5 @@ export default {
 function withdrawCalls(battle, unit) {
   const stock = unit.mem.summonStock;
   if (stock) stock[CALL] = 0;
-  for (const t of callsOf(battle, unit)) if (t.alive) battle.retreat(t, { reason: 'expired', permanent: true });
+  for (const t of callsOf(battle, unit)) if (t.alive) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
 }

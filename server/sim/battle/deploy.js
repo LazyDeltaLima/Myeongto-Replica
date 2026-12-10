@@ -186,14 +186,17 @@ export class BattleDeploy {
   /**
    * Withdraw an ally without a kill (it may redeploy after its respawn time): an operator lies down where it stood and
    * comes back there (isDown, GitHub #60) — unless `permanent`, or the 突袭 retreat ('raid') that redeploys it at once.
-   * `dying`: a forced exit that plays the operator's death animation — a knock-out put off by its own effect (史尔特尔's
-   * 余烬, 骑士戒律 + 竞技旗); the `death` hook carries it (Touch's 超脱 counts such an exit: content/tokens.js).
-   * @param {Unit} unit @param {{ reason?: string, permanent?: boolean, dying?: boolean }} [opts]
+   * `dying`, which every caller states: whether the client ends the unit as a death (`Entity.IfReasonIsDeath`) — a Withdraw /
+   * WithdrawTokens with `_switchToDeadState` (DEADLIKE_WITHDRAW), an InstantKill or KillTokens (HP 0) — or not
+   * (SILENT_WITHDRAW): its DeadState and dead effect, its ON_UNIT_DEAD sound, its recycle delay (recycleDelay) and the buffs'
+   * ON_OWNER_KILLED (Touch's 超脱: content/tokens.js, by the `death` hook) are a death's alone; a silent one is gone at once
+   * (docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」). It is no knock-out either way (`reason` is never 'killed').
+   * @param {Unit} unit @param {{ reason?: string, permanent?: boolean, dying: boolean }} [opts]
    * @this {Battle}
    */
-  retreat(unit, { reason = 'retreat', permanent = false, dying = false } = {}) {
+  retreat(unit, { reason = 'retreat', permanent = false, dying } = { dying: false }) {
     if (!unit || !unit.alive || unit.side !== 'ally') return;
-    this._remove(unit, reason, null, permanent, dying);
+    this._remove(unit, reason, null, permanent, !!dying);
   }
 
   /**
@@ -267,8 +270,9 @@ export class BattleDeploy {
         if (unit.bounty && unit.bounty.coins > 0) this.addCoins(this._bountyPayee(unit, killer), unit.bounty.coins);
       }
     }
-    // the reason ('killed' | 'retreat' | 'expired' | …) lets the client keep the knock-down sound for real knock-outs
-    if (reason !== 'leak') this._ev(['die', unit.id, reason]);
+    // the reason ('killed' | 'retreat' | 'expired' | …), and 1 for an end that is a death without a knock-out (retreat
+    // `dying`): shared/protocol.js dieIsDeath
+    if (reason !== 'leak') this._ev(dying && reason !== 'killed' ? ['die', unit.id, reason, 1] : ['die', unit.id, reason]);
     if (this._hooks.death) this.emit('death', { unit, reason, killer, dying: !!dying });
     if (unit.removed) this._toRelease.push(unit);
   }

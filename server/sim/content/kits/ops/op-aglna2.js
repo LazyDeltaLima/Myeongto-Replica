@@ -287,7 +287,8 @@ export default {
     /** @param {Battle} battle */
     function dropMarker(battle) {
       const m = st && st.marker;
-      if (m && m.alive) battle.retreat(m, { reason: 'expired', permanent: true });
+      // a death: the sound table has an ON_UNIT_DEAD bank of the marker's own (a_bat_arngmkdpr), which only a death plays
+      if (m && m.alive) battle.retreat(m, { reason: 'expired', permanent: true, dying: true });
       if (st) st.marker = null;
     }
     /** Her S3 range for where she stands: the 3-9 ∪ x-4 at home; away, the x-4 here + the anchored 3-9 (extra keys). @param {Battle} battle @param {Unit} unit */

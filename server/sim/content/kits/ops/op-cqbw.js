@@ -170,7 +170,7 @@ function mineKit(owner, def) {
             if (stun > 0 && hasHp(e)) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
           }
           battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: owner.id, k: 'cqbw:mineHit' });
-          battle.retreat(unit, { reason: 'expired', permanent: true });
+          battle.retreat(unit, { reason: 'expired', permanent: true, dying: true });
         }, { owner: unit });
       },
     },
@@ -353,7 +353,7 @@ export default {
           // W撤退时撤退全部此面向敌
           battle.on('death', (ctx) => {
             if (ctx.unit !== unit) return;
-            for (const t of battle.allyUnits) if (t.alive && isMineOf(t, unit)) battle.retreat(t, { reason: 'expired', permanent: true });
+            for (const t of battle.allyUnits) if (t.alive && isMineOf(t, unit)) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
           }, { owner: unit });
         }
       },

@@ -55,7 +55,7 @@ export default {
           },
           onEnd({ battle, unit }) {
             const d = unit.mem.doll;
-            if (d && d.alive) battle.retreat(d, { reason: 'expired', permanent: true });
+            if (d && d.alive) battle.retreat(d, { reason: 'expired', permanent: true, dying: true });
             unit.mem.doll = null;
           },
         },

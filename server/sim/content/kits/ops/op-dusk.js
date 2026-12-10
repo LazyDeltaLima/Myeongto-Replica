@@ -38,7 +38,7 @@ export default {
       if (!tk.alive) return;
       const left = num(tk.mem.duskUntil) - battle.time;
       if (left > 1e-6) battle.after(left, () => expire(battle, tk), { owner: tk });
-      else battle.retreat(tk, { reason: 'expired', permanent: true });
+      else battle.retreat(tk, { reason: 'expired', permanent: true, dying: true });
     };
     /** Summon 小自在 on (r, c), or move / refresh hers when one is out. @param {Battle} battle @param {Unit} unit @param {number} r @param {number} c */
     const summon = (battle, unit, r, c) => {

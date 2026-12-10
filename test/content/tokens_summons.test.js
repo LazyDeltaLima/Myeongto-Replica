@@ -118,8 +118,8 @@ test('#4 audio classes (official ON_UNIT_DEAD/BORN defaults): only operators pla
   assert.equal(deathSfxUrl(manifest, crate), TOKEN_DEAD, 'act crate trap_1105 ⇒ b_char_tokendead');
   assert.equal(deathSfxUrl(manifest, enemy), SFX.battle.enemyDie);
   assert.equal(deathSfxUrl(manifest, boss), SFX.battle.enemyDieHeavy);
-  assert.equal(deathSfxUrl(manifest, op, { reason: 'retreat' }), null, 'a retreat is no knock-down');
-  assert.equal(deathSfxUrl(manifest, op, { reason: 'killed' }), SFX.battle.charDie);
+  assert.equal(deathSfxUrl(manifest, op, { dead: false }), null, 'a silent retreat is no death');
+  assert.equal(deathSfxUrl(manifest, op, { dead: true }), SFX.battle.charDie);
   assert.equal(deathSfxUrl(null, op), null);
   // deployments
   assert.equal(deploySfxUrl(manifest, op), SFX.battle.deploy);
@@ -130,9 +130,9 @@ test('#4 audio classes (official ON_UNIT_DEAD/BORN defaults): only operators pla
   // through the event handler
   const { a, played } = recordingAudio();
   a.setFieldUnits([{ id: 1, ...op, spine: 'char_x' }, { id: 2, side: 'ally', kind: 'token', defId: 'token_nope', spine: 'token_nope' }, { id: 3, ...crate, spine: crate.def }]);
-  a.handleBattleEvents([['die', 2], ['die', 3], ['deploy', 3]]);
+  a.handleBattleEvents([['die', 2, 'killed'], ['die', 3, 'expired', 1], ['deploy', 3]]);
   assert.deepEqual(played, [TOKEN_DEAD, TOKEN_DEAD], 'summon + crate: token death sound, no operator one');
-  a.handleBattleEvents([['die', 1]]);
+  a.handleBattleEvents([['die', 1, 'killed']]);
   assert.deepEqual(played.slice(2), [SFX.battle.charDie]);
 });
 

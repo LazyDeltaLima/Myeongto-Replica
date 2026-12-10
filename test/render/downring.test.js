@@ -5,6 +5,7 @@
 // of the remaining 元素值, refilling in the element's colour over a 爆发冷却 (headless fake PIXI, test/render/fakepixi.js). User playtest #5 item 2: an operator entering
 // 联防 knocked out ('die' reason FORCED_EXIT) goes straight to the held pose, no burst.
 
+import { dieIsDeath } from '../../shared/protocol.js';
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
@@ -146,8 +147,8 @@ describe('knocked-down operator (UnitView.setDown)', () => {
     const { FORCED_EXIT, showsDeathFx } = await import('../../public/js/render/app.js');
     assert.equal(FORCED_EXIT, SIM_FORCED_EXIT, 'the renderer mirrors the sim reason');
     const info = { side: 'ally', kind: 'chess' };
-    assert.equal(showsDeathFx(info, false, FORCED_EXIT), false, 'no death particles');
-    assert.equal(showsDeathFx(info, false, 'killed'), true, 'a knock-out keeps them');
+    assert.equal(showsDeathFx(info, false, dieIsDeath(['die', 1, FORCED_EXIT])), false, 'no death particles');
+    assert.equal(showsDeathFx(info, false, dieIsDeath(['die', 1, 'killed'])), true, 'a knock-out keeps them');
     const v = view();
     frames(v, 2);
     v.die(true);                          // b.ev ['die', id, 'forcedExit'] (render/app.js handleEvent)

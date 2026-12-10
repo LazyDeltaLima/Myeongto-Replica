@@ -280,14 +280,19 @@ export function extendCountdown(unit, seconds) {
   if (unit?.countdown && s > 0) unit.countdown.until += s;
 }
 
-/** Withdraw the token `seconds` after this deployment (the same deployment only); a life bar (startCountdown) runs with it. @param {Battle} battle @param {Unit} unit @param {number} seconds */
-function scheduleLifetime(battle, unit, seconds) {
+/**
+ * Withdraw the token `seconds` after this deployment (the same deployment only); a life bar (startCountdown) runs with it.
+ * `dying`: whether that end is a death (Battle.retreat) — the token prefabs' `suicide_after_buff[switch_to_dead]`; the plain
+ * `suicide_after_buff` (医疗探机's skill skcom_withdraw) is none.
+ * @param {Battle} battle @param {Unit} unit @param {number} seconds @param {boolean} [dying]
+ */
+function scheduleLifetime(battle, unit, seconds, dying = true) {
   const s = num(seconds, 0);
   if (!(s > 0)) return;
   startCountdown(battle, unit, s);
   const seq = unit.deploySeq;
   unit.mem.expiresAt = battle.time + s;
-  battle.after(s, () => { if (unit.alive && unit.deploySeq === seq) battle.retreat(unit, { reason: 'expired', permanent: true }); }, { owner: unit });
+  battle.after(s, () => { if (unit.alive && unit.deploySeq === seq) battle.retreat(unit, { reason: 'expired', permanent: true, dying }); }, { owner: unit });
 }
 
 /** Visible enemies whose body is on any of the absolute tile keys (sim/body.js); auras / bursts hit stealthed ones. @param {Battle} battle @param {Iterable<number>} keys */
@@ -349,15 +354,19 @@ function enableRespawn(battle, unit, { delay, onExpire = false, unlessManaged = 
   }, { owner: unit, priority: -10 });
 }
 
-/** Lifetime bound to the owner's running timed skill (the token vanishes when that activation ends). @param {Battle} battle @param {Unit} unit */
-function bindToOwnerSkill(battle, unit) {
+/**
+ * Lifetime bound to the owner's running timed skill (the token goes when that activation ends). `dying`: as a death
+ * (KillTokens: nearl2_s_3, siege2_s_3[kill_token]), or a plain withdrawal (Battle.retreat).
+ * @param {Battle} battle @param {Unit} unit @param {{ dying: boolean }} o
+ */
+function bindToOwnerSkill(battle, unit, { dying }) {
   onDeploy(battle, unit, () => {
     const o = ownerOf(unit);
     unit.mem.boundActivation = o && o.skill && o.skill.active && o.skill.isTimed ? o.skill.activations : null;
   });
   battle.on('skillEnd', (ctx) => {
     if (!unit.alive || ctx.unit !== unit.ownerUnit || unit.mem.boundActivation == null) return;
-    if (ctx.skill.activations === unit.mem.boundActivation) battle.retreat(unit, { reason: 'expired', permanent: true });
+    if (ctx.skill.activations === unit.mem.boundActivation) battle.retreat(unit, { reason: 'expired', permanent: true, dying });
   }, { owner: unit });
 }
 
@@ -567,7 +576,7 @@ function healDrone() {
       const sk = v?.skill ?? unit.def?.raw?.skill ?? null;
       let life = /^skcom_withdraw/.test(String(sk?.skillId ?? sk?.id ?? '')) ? num(sk.duration, 0) : 0;
       if (!(life > 0)) { const m = String(sk?.desc ?? sk?.description ?? '').match(/(\d+(?:\.\d+)?)秒后自动销毁/); if (m) life = +m[1]; }
-      onDeploy(battle, unit, () => scheduleLifetime(battle, unit, life));
+      onDeploy(battle, unit, () => scheduleLifetime(battle, unit, life, false));
     },
   };
 }
@@ -596,7 +605,7 @@ function curseDoll(bb, raw, def) {
     install(battle, unit) {
       onDeploy(battle, unit, () => scheduleLifetime(battle, unit, life));
       // PRTS 诅咒娃娃 备注: "巫恋退场时强制撤退场上的诅咒娃娃" (knocked out or withdrawn)
-      battle.on('death', (ctx) => { if (ctx.unit === unit.ownerUnit && unit.alive) battle.retreat(unit, { reason: 'expired', permanent: true }); }, { owner: unit });
+      battle.on('death', (ctx) => { if (ctx.unit === unit.ownerUnit && unit.alive) battle.retreat(unit, { reason: 'expired', permanent: true, dying: true }); }, { owner: unit });
     },
   };
 }
@@ -712,7 +721,7 @@ function radiantSword(bb, raw, def) {
     skill: null,
     trait: blockedScale !== 1 ? { dmgMul: (b, u, t) => (t && t.blockedBy ? blockedScale : 1) } : {},
     install(battle, unit) {
-      bindToOwnerSkill(battle, unit);
+      bindToOwnerSkill(battle, unit, { dying: true });
       onDeploy(battle, unit, () => {
         const last = stateOf(battle).lastOp.get(unit.ownerId);
         const kaz = !!last && hasPower(last, 'kazimierz'); // the group tag, not the bond (kits/shared/powers.js)
@@ -995,7 +1004,7 @@ function wolfPack(bb, raw, def) {
       const tacticianOwner = () => ownerOf(unit)?.profile?.sub === 'tactician';
       battle.on('death', (ctx) => {
         if (ctx.unit !== unit.ownerUnit || !unit.alive || managed(unit) || !tacticianOwner()) return;
-        battle.retreat(unit, { reason: 'expired', permanent: true });
+        battle.retreat(unit, { reason: 'expired', permanent: true, dying: true });
       }, { owner: unit });
     },
   };
@@ -1307,7 +1316,7 @@ export function champagneHold(battle, bomb) {
 export function champagneLeavesWithOwner(battle, bomb) {
   const owner = bomb.ownerUnit;
   if (!owner) return;
-  const leave = () => { if (bomb.alive) battle.retreat(bomb, { reason: 'expired', permanent: true }); };
+  const leave = () => { if (bomb.alive) battle.retreat(bomb, { reason: 'expired', permanent: true, dying: true }); };
   battle.on('death', (ctx) => { if (ctx.unit === owner) leave(); }, { owner: bomb });
   if (!owner.alive) onDeploy(battle, bomb, leave);
 }
@@ -1338,7 +1347,7 @@ function champagne(bb) {
         for (let i = 0; i < hits && hit.alive; i++) battle.dealDamage(unit, hit, { amount, type: 'phys', isSkill: true, tags: ['summon', 'trap'] });
         if (hit.alive && slug > 0) battle.applyStatus(hit, 'sluggish', { duration: slug, source: unit });
         battle.fx('champagneBomb', { x: unit.x, y: unit.y, id: unit.id, target: hit.id, hits, consumed: true });
-        battle.retreat(unit, { reason: 'expired', permanent: true });
+        battle.retreat(unit, { reason: 'expired', permanent: true, dying: false });
       },
     },
     trait: { noAttack: true },
@@ -1359,11 +1368,11 @@ function ulpiaMarker() {
     install(battle, unit) {
       untargetable(battle, unit);
       holdInvincible(battle, unit);   // ulpia_block_passive: 无敌 (its 孤立 is the data's `abnormal`)
-      bindToOwnerSkill(battle, unit);
+      bindToOwnerSkill(battle, unit, { dying: false });
       const home = () => {
         if (!unit.alive) return;
         const r = unit.tileR, c = unit.tileC;
-        battle.retreat(unit, { reason: 'expired', permanent: true });
+        battle.retreat(unit, { reason: 'expired', permanent: true, dying: false });
         const o = ownerOf(unit);
         if (o && o.alive && o.deployed && (o.tileR !== r || o.tileC !== c) && battle.moveRedeploy(o, r, c, { clearSp: true })) battle.fx('ulpiaReturn', { x: c, y: r, id: o.id });
       };
@@ -1371,7 +1380,7 @@ function ulpiaMarker() {
       battle.on('skillEnd', (ctx) => {
         if (ctx.unit === unit.ownerUnit && unit.mem.boundActivation != null && ctx.skill.activations === unit.mem.boundActivation) home();
       }, { owner: unit, priority: 10 });
-      battle.on('death', (ctx) => { if (ctx.unit === unit.ownerUnit && unit.alive) battle.retreat(unit, { reason: 'expired', permanent: true }); }, { owner: unit });
+      battle.on('death', (ctx) => { if (ctx.unit === unit.ownerUnit && unit.alive) battle.retreat(unit, { reason: 'expired', permanent: true, dying: false }); }, { owner: unit });
     },
   };
 }
@@ -1382,7 +1391,7 @@ function goldenOath(bb, raw, def) {
   return {
     skill: null,
     trait: trueDmg ? { dmgType: 'true' } : {},
-    install(battle, unit) { bindToOwnerSkill(battle, unit); },
+    install(battle, unit) { bindToOwnerSkill(battle, unit, { dying: true }); },
   };
 }
 
@@ -1766,16 +1775,14 @@ export function spawnYanyou(battle, playerId, { atk, hp, atkMul = 1, dmgTakenMul
 // band map characters (预备干员-医疗 / Touch)
 
 /**
- * Exits that give Touch's 超脱 its SP (PRTS Touch(卫戍协议) 第二天赋 备注 "部分有死亡动画的强制撤退（如史尔特尔的天赋效果）也能触发这一
- * 天赋"): a knock-out ('killed') and a forced exit that plays the death animation — Battle.retreat `dying`, a knock-out put
- * off by the operator's own effect: 史尔特尔's 余烬 (the PRTS example) and 骑士戒律 + 竞技旗 ("受到致命伤害时不撤退，技能结束后
- * 退场" [ASSUMED: the same kind of exit]). Not the exits a skill plans — 耀骑士临光 S2's "技能结束后自动撤退", 伊内丝 S3's "放置
- * 一个影哨后离场" — nor the 商人's "不足时自动撤退" ('merchant'), the 突袭 jump ('raid'), the 联防 setup (FORCED_EXIT) or a
- * summon's end ('expired') [ASSUMED: plain 撤退 without a death animation]. A battle runs on its own — the player has no
- * 撤退 command in it — so none of these is a player's own retreat.
+ * Exits that give Touch's 超脱 its SP: its buff (acmedc_t_2) acts on ON_OWNER_KILLED, which the client runs for every end
+ * that is a death (Buff.OnOwnerFinish, Entity.IfReasonIsDeath) — a knock-out ('killed') and a Battle.retreat `dying`:
+ * 史尔特尔's 余烬 (PRTS Touch(卫戍协议) 第二天赋 备注 "部分有死亡动画的强制撤退（如史尔特尔的天赋效果）也能触发这一天赋"), 耀骑士临光
+ * S2's end, 丰川祥子 S3's Fever end … (docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」). Not 伊内丝 S3's first placement, a 商人
+ * that cannot pay, the 突袭 jump or the 联防 setup: silent ones.
  * @param {Rec} ctx
  */
-const touchExitCounts = (ctx) => ctx.reason === 'killed' || (ctx.reason === 'retreat' && !!ctx.dying);
+const touchExitCounts = (ctx) => ctx.reason === 'killed' || !!ctx.dying;
 
 /**
  * Talents of the band map characters (data talents of the character record) — and of the Touch 补位 stand-in, whose kit
@@ -2088,7 +2095,7 @@ export function install(battle) {
     for (const t of same.slice(0, same.length - lim)) {
       if (t === u) continue;
       t.mem.replaced = true; // withdrawn by the limit: no respawn (enableRespawn), or two pieces would take turns forever
-      battle.retreat(t, { reason: 'expired', permanent: true });
+      battle.retreat(t, { reason: 'expired', permanent: true, dying: false });
     }
   }, { priority: -90 });
 

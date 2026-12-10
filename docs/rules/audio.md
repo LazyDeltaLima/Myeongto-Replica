@@ -1372,6 +1372,7 @@
   재구성체(`token_10050_monstr_prosts`) — 전에는 b_char_set / b_char_tokenset을 냈다. 자기 배치 뱅크가 있는 유닛은 모두 비트 1이라 자기 뱅크를 버린 유닛은 없다.
 - 스킬 id 키: `overrideAudioSignalId`를 덮는 스킬은 `AppearSkill`뿐이고(`_overrideAudioSignalId`), EN `[uc]skills.ab`에서 켜진 스킬은 槐琥 S1·弑君者 S2·S3뿐(둘 다 이 모드에
   없음). 추출기가 그런 스킬을 `idSkill`(스킬 순번)로 적고, 마스크가 있는 유닛에 `idSkill`이 있으면 매니페스트 생성이 멈춘다(스킬별 배치·죽음 소리를 먼저 만들 것).
+- 죽음이 아닌 퇴장(2026-12-10): `deathSfxUrl`은 `dead`(사건이 죽음인지, `shared/protocol.js dieIsDeath`)가 거짓이면 무음이다 — 네크라스의 소환물과 칼튼이 주인과 떠날 때, 배달 좌표, 터진 바둑돌 …(목록: rules/sim.md 「죽음인 퇴장과 조용한 퇴장」). 쓰러짐은 아니지만 죽음인 오퍼레이터의 퇴장(수르트 잔불, 니어 더 래디언트 나이트 S2 끝 …)은 이제 오퍼레이터 쓰러짐 소리를 낸다.
 - 재발 방지: 원인 제거 — `tools/assets/plan.mjs ownIdSignals`가 `local-char-audio.json` `idSig`·`idSkill`을 읽음; 실제 사건 길 `test/audio-skill-projectiles.test.js`
   「W mine and D12 sounds」(지뢰가 터지고 물러날 때 소환물 쓰러짐이 없음), `test/content/tokens_summons.test.js` 「deploy sound follows _useIdForAudioSignalMask bit 1」. [화면 미확인]
 

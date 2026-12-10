@@ -517,7 +517,7 @@ function wang(bb, chess, def) {
           if (ctx.unit !== unit) return;
           for (const t of stonesOf(battle, unit)) {
             if (!isFollower(t)) t.mem.wangUsed = true;
-            battle.retreat(t, { reason: 'expired', permanent: true });
+            battle.retreat(t, { reason: 'expired', permanent: true, dying: !isFollower(t) });   // (a 跟子 is a projectile in the client)
           }
         }, { owner: unit, priority: -20 });
         // PRTS 铸子 备注 「跟子所在格进行部署（或进行类似部署的行为）时，该跟子会随之消失」: any ally deploying on the tile of a
@@ -529,7 +529,7 @@ function wang(bb, chess, def) {
           if (!a || a.side !== 'ally' || isFollower(a)) return;
           if (a === unit && !ctx.initial && !ctx.move) { refreshStock(unit); syncSpLock(battle, unit); } // her return: 铸子 again (ON_OWNER_BORN)
           for (const f of followers(battle, unit)) {
-            if (f !== a && f.tileR === a.tileR && f.tileC === a.tileC) battle.retreat(f, { reason: 'expired', permanent: true });
+            if (f !== a && f.tileR === a.tileR && f.tileC === a.tileC) battle.retreat(f, { reason: 'expired', permanent: true, dying: false });
           }
           // the battle-start deployment of a placed stone is a birth like any other: its 跟子 (maintainer decision
           // 2026-10-11 — the client's automatic deployment spawns with `spawnManually: true`, AutoChessBattleTrigger.
@@ -591,7 +591,7 @@ function wangStone(bb, raw, def) {
           // a trap is used up by its trigger (陷阱师 traps: "踩上去的第一个敌人会触发其效果"; the stone has an
           // ON_UNIT_DEAD sound) — its fx carries `consumed` so the client plays no knock-out sound
           unit.mem.wangUsed = true;
-          battle.retreat(unit, { reason: 'expired', permanent: true });
+          battle.retreat(unit, { reason: 'expired', permanent: true, dying: false });
           return;
         }
       },

@@ -230,7 +230,7 @@ export default {
         battle.on('death', (c) => {
           if (c.unit !== unit) return;
           const w = wolfOf(unit);
-          if (w) battle.retreat(w, { reason: 'expired', permanent: true });
+          if (w) battle.retreat(w, { reason: 'expired', permanent: true, dying: true });
         }, { owner: unit });
       } },
       skills: {

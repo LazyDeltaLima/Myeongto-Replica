@@ -561,7 +561,7 @@ function raidAutoTrig(battle, st, u) {
  * @param {Battle} battle @param {Unit} u @param {number} r @param {number} c
  */
 function raidRedeploy(battle, u, r, c) {
-  battle.retreat(u, { reason: 'raid' });
+  battle.retreat(u, { reason: 'raid', dying: false });
   if (u.alive) return false;
   if (battle.redeploy(u, { free: true, tile: [r, c], keepSp: true })) return 'raid';
   return battle.redeploy(u, { free: true, keepSp: true }) ? 'home' : false;

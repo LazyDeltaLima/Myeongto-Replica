@@ -286,7 +286,7 @@ export default {
             const { r, tile: to } = unit.mem.mS3To;
             unit.mem.mS3To = null;
             const home = { r: unit.tileR, c: unit.tileC, dir: unit.dir };
-            if (up(r)) battle.retreat(r, { reason: 'retreat', permanent: true });   // 撤退场上的重构体（返回待部署区）
+            if (up(r)) battle.retreat(r, { reason: 'retreat', permanent: true, dying: false });   // 撤退场上的重构体（返回待部署区）
             const fromX = unit.x, fromY = unit.y;
             // (clip 'reborn': she lands in mode S3_Reborn — render/units.js FACE_FRONT_DEPLOYS). Born anew: monstr_s_3_buff[respawn]'s
             // RespawnCharacter is the deployment path (Character.MoveLikeRespawnSelf), and monstr_s_3[route] restarts its born state
@@ -349,7 +349,7 @@ export default {
           battle.on('death', (c) => {
             if (c.unit !== unit) return;
             battle.releaseTile(unit);
-            for (const t of prostsOf(battle, unit)) if (t.alive) battle.retreat(t, { reason: 'retreat', permanent: true });
+            for (const t of prostsOf(battle, unit)) if (t.alive) battle.retreat(t, { reason: 'retreat', permanent: true, dying: true });
           }, { owner: unit });
           // monstr_t_1[born_charge] (ON_OWNER_BORN: no valid token ⇒ RechargeToken) — at her S3 【移动】s too: each is a new
           // character born on its tile (monstr_s_3[route] restarts her mode at that same born). On the way out its tile is hers,

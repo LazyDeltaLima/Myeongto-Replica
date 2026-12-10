@@ -181,7 +181,7 @@ function typewriterKit(t, owner, chess) {
       battle.on('deploy', (ctx) => {
         if (ctx.unit !== unit || !(life > 0)) return;
         const seq = unit.deploySeq;
-        battle.after(life, () => { if (unit.alive && unit.deploySeq === seq) battle.retreat(unit, { reason: 'expired', permanent: true }); }, { owner: unit });
+        battle.after(life, () => { if (unit.alive && unit.deploySeq === seq) battle.retreat(unit, { reason: 'expired', permanent: true, dying: true }); }, { owner: unit });
       }, { owner: unit });
       // 拥有独立的再部署时间: back on its tile after its redeploy time, paying its cost, while 鸿雪 stands (the piece is kept:
       // `removed` false, as content/tokens.js enableRespawn)

@@ -165,7 +165,7 @@ function shieldKit(owner, { s1Ext }) {
           t.mem.lifeEnd += s1Ext;
           extendCountdown(t, s1Ext);
         }
-        if (battle.time + 1e-9 >= t.mem.lifeEnd) battle.retreat(t, { reason: 'expired', permanent: true });
+        if (battle.time + 1e-9 >= t.mem.lifeEnd) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
       }, { owner: t });
       battle.on('death', (c) => {
         if (c.unit !== t || battle.finished) return;
