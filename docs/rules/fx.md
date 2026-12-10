@@ -3437,7 +3437,8 @@
   전환 시작마다 'wolfSwitch' { x, y, id }(`installWolfTacticalPoint` 배치 처리기·`wolfSwitchBack`, 두 무리 모두) → `fxgame.js packEvent`가 선 늑대 뷰에,
   복귀면 기다리는 칸에 늑대가 보던 쪽으로 튼다(프리팹에 반복 시스템이 없어 시전 끝의 정지는 모습을 안 바꿈). 재발 방지: `test/render/funnel-fx.test.js`
   (렌더), `test/content/kits_alt_t3.test.js` 「3_19 伺夜」 세 시험의 `switches`(시뮬).
-- [추정]: 쓰러질 때 토큰의 일반 사망 이펙트도 남음.
+- 쓰러질 때 공용 사망 이펙트·연기는 안 난다(`modes.json` `dead` '' — `ownsDeath`). Spine 몸(칸에 남는 `Idle_2`, 다시 서는 `Start`)은 같은 사건의 `form`으로
+  그린다(2026-12-10) — rules/render.md 「쓰러져 칸에서 기다리는 소환물」.
 - 확인: 단위 `test/render/funnel-fx.test.js`. 디버그 아레나(오류 0): `vigil_token_buff_1~4`·`sub_start_1`(늑대 둘), S2 `_skill_02_hint`·`_heal` 2·`_ready` 1
   (아레나에선 늑대가 샌드백에 닿지 않아 물기는 단위만). [화면 미확인: 실제 판, 추가 늑대 자리·물기·전술점 모양을 공식 녹화와]
 - 덤: 왕의 跟子를 던질 때 `wang_passive_01_start`(charpack SpawnToken/BuildStone·`skchr_wang_3` InstantSpawn `_startEffect`)는 **돌이 놓일 칸에**

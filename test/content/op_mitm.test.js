@@ -103,7 +103,7 @@ test('Knock-out: 战术点 for `interval` s, then ReBorn for 1 s, tile kept, bac
     const [w] = wastes(h);
     assert.ok(w?.alive, `${id}: 잔해`);
     assert.equal(Math.abs(w.tileR - r) + Math.abs(w.tileC - c), 1, `${id}: one of the four tiles`);
-    assert.ok(h.runUntil(() => t.form === 'reborn', iv + 1), `${id}: its ReBorn`);
+    assert.ok(h.runUntil(() => t.form === 'rise_Default', iv + 1), `${id}: its ReBorn`);
     near(h.b.time - t0, iv, `${id}: interval`, 0.01);
     assert.ok(!t.alive, `${id}: still off the fight during the clip`);
     assert.ok(h.runUntil(() => t.alive, 2), `${id}: back`);
@@ -259,7 +259,7 @@ test('What the model is told: 전술 포인트, ReBorn, 잔해 and S2 each as a 
   h.b.fx = (n, o) => { sent.push([n, o]); return fx(n, o); };
   h.b.kill(t, null);
   const tac = sent.find(([n, o]) => n === 'disappear' && o.id === t.id);
-  assert.equal(tac?.[1].form, 'tac');
+  assert.equal(tac?.[1].form, 'Reborn');
   assert.equal(tac[1].k, undefined, 'its car has no bank for it (trshrb_t_1[fakedeath])');
   assert.equal(tac[1].src, u.id, 'her plan draws it');
   h.step(); h.step();
@@ -268,7 +268,7 @@ test('What the model is told: 전술 포인트, ReBorn, 잔해 and S2 each as a 
   assert.equal(wastes(h)[0].form, 'waste', 'a view built from it starts on Waste');
   h.runUntil(() => t.alive, 20);
   const back = sent.find(([n, o]) => n === 'mitmReborn' && o.id === t.id);
-  assert.equal(back?.[1].form, 'reborn');
+  assert.equal(back?.[1].form, 'rise_Default');
   assert.equal(back[1].k, 'mitm:reborn', 'trshrb_switch START (its `k`)');
   assert.ok(!sent.some(([n, o]) => n === 'summon' && o.id === t.id), 'the return is no new summon');
   u.skill.locked = false;

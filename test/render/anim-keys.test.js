@@ -338,13 +338,17 @@ test('a summon\'s prefab modes: the Default mode rests on its pair, the others a
     change: 'Change_A',
     roles: { idle: 'A_Idle', attack: { begin: null, loop: 'A_Attack', end: null, combat: { loop: 'A_Combat' } }, stun: { begin: null, loop: 'A_Stun', end: null }, die: 'A_Die', deploy: 'A_Start' },
   });
+  // the mode it waits in after a fall: its Idle, the skin's clips into it, the clips out of it by the mode it comes back in
+  assert.deepEqual(r.wait, { Recharge: { idle: 'Idle_2', mix: { Idle_1: 'Die', A_Idle: 'A_Die' }, rise: { Default: 'Start', Melee: 'A_Start', Melee_S3: 'A_Start' } } });
+  // a first mode no ability switches out of is no waiting mode
+  assert.equal(tokenKeyRoles({ ...tok, switches: [{ key: 'Change_A', to: [3, 2] }] }, clips('Idle_1', 'Idle_2', 'A_Idle', 'Change_A')).wait, null);
   // a summon whose modes all draw the same has none
   assert.equal(tokenKeyRoles({ modes: [{ name: 'Default', pairs: {} }, { name: 'S1', pairs: {} }], skin: { keys: {}, mix: [] } }, clips('Idle')).tmodes, null);
 });
 
 test('without the key table a summon\'s committed prefab modes are kept: each name is a clip of its model', () => {
   const { tokens } = JSON.parse(readFileSync(new URL('../../data/assets.json', import.meta.url), 'utf8'));
-  const withModes = Object.entries(tokens).filter(([, t]) => t.spine?.anims?.tmodes);
+  const withModes = Object.entries(tokens).filter(([, t]) => t.spine?.anims?.tmodes || t.spine?.anims?.wait);
   assert.ok(withModes.length >= 1, '缪尔赛思\'s 流形 has them');
   for (const [id, t] of withModes) {
     const miss = namesAll(t.spine.anims).filter((n) => !Object.hasOwn(t.spine.animations || {}, n));

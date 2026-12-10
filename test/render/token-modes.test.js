@@ -19,10 +19,10 @@ const ID = 'token_10030_mlyss_wtrman';
 const assetsJson = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
 const entry = assetsJson.tokens[ID].spine;
 
-let fake, UnitView, FORMS;
+let fake, UnitView, waitForms;
 before(async () => {
   fake = installFakePixi();
-  ({ UnitView, FORMS } = await import('../../public/js/render/units.js'));
+  ({ UnitView, waitForms } = await import('../../public/js/render/units.js'));
 });
 after(() => fake.restore());
 
@@ -202,11 +202,56 @@ test('a model without token modes ignores them', async () => {
 
 // 2026-12-08: fallen, it waits on its tile in mode 0 Recharge (its puddle, hooker Idle → Idle_2) — the skin's `_mixSettings`
 // into Idle_2 from the clip it fell on — and rises on its switch cast's clip (ReBorn = Start, A_Start, B_Start), back in its
-// copied mode with no deploy clip (render/units.js FORMS token_10030_mlyss_wtrman, sim op-mlyss.js 'manifoldDown' /
+// copied mode with no deploy clip (the manifest's `wait`, render/units.js waitForms; sim op-mlyss.js 'manifoldDown' /
 // 'manifoldUp' `form`). It used to fade on its fall and drop in again like a deployment.
-test('its fallen forms\' clips are in the skeleton', () => {
-  for (const [form, spec] of Object.entries(FORMS[ID])) {
-    for (const c of [spec.change, spec.roles.idle, ...Object.values(spec.mix || {}), ...Object.keys(spec.mix || {})].filter(Boolean)) assert.ok(c in entry.animations, `${form}: ${c}`);
+// 2026-12-10: the same for 伺夜's 狼群 (tokens.js WOLF_FORMS) and 樱桃三号 (test/render/stands-form.test.js), from their prefab keys.
+test('the summons that wait on their tile: their forms by the sim\'s names, every clip in the skeleton', () => {
+  const forms = {};
+  for (const [id, t] of Object.entries(assetsJson.tokens)) for (const e of [t.spine, t.spineLocal]) {
+    const w = waitForms(e?.anims);
+    if (!w) continue;
+    forms[id] = Object.keys(w).sort();
+    for (const [form, spec] of Object.entries(w)) {
+      for (const c of [spec.change, spec.roles.idle, ...Object.entries(spec.mix || {}).flat()].filter(Boolean)) assert.ok(c in e.animations, `${id} ${form}: ${c}`);
+    }
+  }
+  assert.deepEqual(forms, {
+    token_10028_vigil_wolf: ['Recharge', 'rise_Default'],
+    token_10030_mlyss_wtrman: ['Recharge', 'rise_Default', 'rise_Melee', 'rise_Melee_S3', 'rise_Range', 'rise_Range_S2'],
+    token_10037_mitm_trshrb: ['Reborn', 'rise_Default'],
+  });
+});
+
+test('伺夜\'s 狼群 fallen: Die into Idle_2, kept on its tile; the switch\'s Start; back on Idle_1 with no deploy clip; a stun is a cut', async () => {
+  const WOLF = 'token_10028_vigil_wolf';
+  for (const e of [assetsJson.tokens[WOLF].spine, assetsJson.tokens[WOLF].spineLocal]) {
+    const v = await view(WOLF, e);
+    v.onDeploy();
+    assert.equal(v.actor.current, 'Start', 'its first deployment: the same switch clip (ReBorn = Start)');
+    frames(v, 90);
+    assert.equal(v.actor.current, 'Idle_1');
+    v.die();
+    v.setForm('Recharge', { id: 7, form: 'Recharge' });
+    assert.equal(v.actor.current, 'Die', 'the mix Idle_1 → Idle_2');
+    frames(v, 300);
+    assert.equal(v.actor.current, 'Idle_2');
+    assert.equal(v.remove, false, 'it stays');
+    assert.ok(v.alpha > 0.9, 'in full');
+    v.setForm('rise_Default', { id: 7, form: 'rise_Default' });
+    assert.equal(v.actor.current, 'Start');
+    frames(v, 60);
+    v.onDeploy();
+    assert.equal(v.alive, true);
+    assert.equal(v.form, null);
+    assert.equal(v._fxQuietDeploy, true, 'no deploy effect');
+    assert.notEqual(v.actor.mode, 'deploy', 'no deploy clip over its rise');
+    assert.equal(v.actor.current, 'Idle_1');
+    v.actor.current = 'Stun';
+    v.die();
+    v.setForm('Recharge', { id: 7, form: 'Recharge' });
+    assert.equal(v.actor.current, 'Idle_2', 'no mix from its Stun');
+    v.setForm(null, { id: 7, form: null });
+    assert.ok(v.dying > 0, '伺夜 left: the fade');
   }
 });
 
@@ -224,7 +269,7 @@ test('fallen: the mix of its mode into the puddle Idle_2, kept on its tile; the 
   assert.equal(v.actor.current, 'Idle_2');
   assert.equal(v.remove, false, 'it stays');
   assert.ok(v.alpha > 0.9, 'in full');
-  v.setForm('switch_melee', { id: 7, form: 'switch_melee' });
+  v.setForm('rise_Melee', { id: 7, form: 'rise_Melee' });
   assert.equal(v.actor.current, 'A_Start', 'mlyss_wtrman_switch_melee');
   frames(v, 30);
   v.onDeploy();
@@ -243,7 +288,7 @@ test('fallen uncopied: Die into Idle_2, rises on Start (ReBorn); a stun or B_Att
   v.die();
   v.setForm('Recharge', { id: 7, form: 'Recharge' });
   assert.equal(v.actor.current, 'Die', 'Idle_1 → Idle_2 = Die');
-  v.setForm('switch', { id: 7, form: 'switch' });
+  v.setForm('rise_Default', { id: 7, form: 'rise_Default' });
   assert.equal(v.actor.current, 'Start');
   frames(v, 70);
   v.onDeploy();

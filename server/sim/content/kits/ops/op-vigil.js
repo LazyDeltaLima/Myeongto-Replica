@@ -85,7 +85,7 @@ export default {
           onEnter: () => {
             w.mem.wolves = 0;
             apply();
-            fx(battle, 'wolfShadowLost', w, { wolves: 0 });
+            fx(battle, 'wolfShadowLost', w, { wolves: 0, form: w.form });
           },
         });
         const mod = tal.find((/** @type {{ bb?: Record<string, unknown> } | null} */ t) => t && t.bb && t.bb.damage_scale != null);

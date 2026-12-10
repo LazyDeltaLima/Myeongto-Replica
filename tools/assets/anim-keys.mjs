@@ -579,7 +579,7 @@ export function overlayKeyRoles(anims, kr, charId = '') {
 
 /**
  * Roles from a summon's prefab keys (tools/local-extract/anim_keys.py `tokens[id]`: its modes' hooker pairs, attack / combat
- * keys, the abilities that switch its mode, its skin key table) for one skeleton: { base, tmodes } — `base` the Default mode's
+ * keys, the abilities that switch its mode, its skin key table) for one skeleton: { base, tmodes, wait } — `base` the Default mode's
  * clip set (the summon's own roles; a role its keys name no clip for is absent), `base.idle` the Default
  * mode's Idle (the mode a rally-point summon is reborn into; 缪尔赛思's 流形 rests in Idle_1 there, the name guess took the
  * Melee mode's A_Idle — docs/rules/render.md 「Spine 클립 커버리지」), `tmodes` per other mode name the clip set that mode
@@ -590,7 +590,10 @@ export function overlayKeyRoles(anims, kr, charId = '') {
  * that switches into it from outside the modes (流形's copy: SwitchToMelee Change_A), `deploy` the clip of the one under
  * the first mode (its reborn / a split copy's birth: A_Start / B_Start), `die` the skin's mix clip from the mode's Idle into
  * the first mode's (a knock-out falls into the puddle: A_Idle → Idle_2 = A_Die), else its Die pair. Modes drawing the
- * same as the Default mode and the first mode of a rally point (its puddle) are left out. null without keys.
+ * same as the Default mode and the first mode of a rally point (its puddle) are left out. `wait` is that first mode, which a
+ * fallen rally point waits on its tile in (流形, 伺夜's 狼群, 樱桃三号): { [its name]: { idle, mix, rise } } — `idle` its Idle, `mix`
+ * the skin's clip into it by the clip the unit fell on (one it lacks is a cut), `rise` the clip of the switch cast out of it
+ * by the mode it comes back in (ReBorn = Start; render/units.js waitForms); null for any other summon. null without keys.
  * @param {KeyRecord} tok @param {Record<string, number>} durations
  */
 export function tokenKeyRoles(tok, durations) {
@@ -641,5 +644,13 @@ export function tokenKeyRoles(tok, durations) {
     const ch = sw(null);
     tmodes[modes[m].name] = { ...(ch && J(ch.key, base) ? { change: J(ch.key, base) } : null), roles };
   }
-  return { base: baseRoles, tmodes: Object.keys(tmodes).length ? tmodes : null };
+  return { base: baseRoles, tmodes: Object.keys(tmodes).length ? tmodes : null, wait: rest && rest !== baseRoles.idle ? waitOf() : null };
+  /** The rally point's first mode (above), or null when no ability switches out of it. */
+  function waitOf() {
+    const out = switches.filter((s) => s.from === modes[0].name && J(s.key, 0));
+    if (!out.length) return null;
+    const into = (tok?.skin?.mix || []).filter((x) => x[1] === rest && has(x[0]) && has(x[2]));
+    const rise = Object.fromEntries(modes.flatMap((m, i) => { const s = out.find((x) => x.to.includes(i)); return s ? [[m.name, J(s.key, 0)]] : []; }));
+    return { [modes[0].name]: { idle: rest, mix: Object.fromEntries(into.map((x) => [x[0], x[2]])), rise } };
+  }
 }

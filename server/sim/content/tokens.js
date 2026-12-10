@@ -774,10 +774,17 @@ export const WOLF_BORN = 'vigil_wolf_state_1';
 /**
  * The start of the pack's switch cast (vigil_wolf_switch): its cast effect vigil_token_start plays then (token prefab Modes/
  * Recharge/Body/Talents/1 `_castEffects` ON_CAST_START, official client) — at each deployment and as a return begins (`back`),
- * WOLF_SWITCH before it stands (render/fxgame.js packEvent).
+ * WOLF_SWITCH before it stands (render/fxgame.js packEvent). A return carries the model form it rises in (`form`,
+ * WOLF_FORMS): the cast's clip.
  * @param {Battle} battle @param {Unit} unit @param {boolean} back
  */
-const wolfSwitchFx = (battle, unit, back) => battle.fx('wolfSwitch', { x: unit.x, y: unit.y, id: unit.id, back });
+const wolfSwitchFx = (battle, unit, back) => battle.fx('wolfSwitch', { x: unit.x, y: unit.y, id: unit.id, back, ...(back ? { form: unit.form } : null) });
+
+/**
+ * The model forms of a fallen 狼群 (display only, `unit.form` and the fx's `form`; render/units.js waitForms): its prefab's
+ * mode 0 Recharge while it waits (hooker Idle → Idle_2), then the switch cast it rises on (`_animKey` ReBorn).
+ */
+const WOLF_FORMS = Object.freeze({ wait: 'Recharge', rise: 'rise_Default' });
 
 /** The 狼群领袖 talent of a 狼群 def (its 狼影 stack talent), else its first talent. @param {Def | null} def */
 const wolfLeader = (def) => talentWith(def, 'vigil_wolf_t_1_enhance[trigger].max_stack_cnt') ?? def?.talents?.[0] ?? null;
@@ -811,9 +818,11 @@ function wolfReturnNow(battle, unit, src) {
   const tp = wolfTacticalPoint(unit);
   if (!tp || battle.finished || !wolfOwnerStands(unit)) return false;
   unit.mem.wolfReturn = { src };
+  const rise = unit.form;
+  unit.form = null;
   let ok;
   try { ok = battle.redeploy(unit, { free: true, born: false }); } finally { unit.mem.wolfReturn = null; }
-  if (!ok) return false;
+  if (!ok) { unit.form = rise; return false; }
   if (unit.mem.wolfTac === tp) unit.mem.wolfTac = null;
   return true;
 }
@@ -831,6 +840,7 @@ export function wolfSwitchBack(battle, unit, src = null, onBack = null) {
   if (tp.switching) return true;
   tp.switching = true;
   if (tp.timer) tp.timer.cancel();
+  unit.form = WOLF_FORMS.rise;
   wolfSwitchFx(battle, unit, true);
   const land = () => {
     if (wolfTacticalPoint(unit) !== tp || battle.finished) return;
@@ -863,7 +873,7 @@ export function wolfGrowth(battle, unit, interval, grow) {
 
 /**
  * The 战术点形态 of a 狼群 unit (see above). `onEnter(battle, unit)` sets its 狼影 to 0 — each pack keeps its own count,
- * buff and fx.
+ * buff and fx ('wolfShadowLost', which carries the model's `form`: WOLF_FORMS, set before it).
  * @param {Battle} battle @param {Unit} unit @param {{ onEnter?: ((battle: Battle, unit: Unit) => void) | null }} [opts]
  */
 export function installWolfTacticalPoint(battle, unit, { onEnter = null } = {}) {
@@ -878,6 +888,7 @@ export function installWolfTacticalPoint(battle, unit, { onEnter = null } = {}) 
     /** @type {{ seq: number, since: number, until: number, timer: Scheduled | null, switching?: boolean }} */
     const tp = { seq, since: battle.time, until: battle.time + t, timer: null };
     unit.mem.wolfTac = tp;
+    unit.form = WOLF_FORMS.wait;
     if (onEnter) onEnter(battle, unit);
     tp.timer = battle.after(t, () => { if (wolfTacticalPoint(unit) === tp) wolfSwitchBack(battle, unit); }, { owner: unit });
   }, { owner: unit, priority: -10 });
@@ -895,7 +906,8 @@ export function installWolfTacticalPoint(battle, unit, { onEnter = null } = {}) 
     if (!tp || !unit.ownerUnit || ctx.unit !== unit.ownerUnit) return;
     unit.mem.wolfTac = null;
     if (tp.timer) tp.timer.cancel();
-    battle.fx('wolfTacEnd', { x: unit.x, y: unit.y, id: unit.id });
+    unit.form = null;
+    battle.fx('wolfTacEnd', { x: unit.x, y: unit.y, id: unit.id, form: null });
   }, { owner: unit });
 }
 
@@ -954,7 +966,7 @@ function wolfPack(bb, raw, def) {
       installWolfTacticalPoint(battle, unit, {
         onEnter: (b, u) => {
           setShadows(b, u, 0);
-          b.fx('wolfShadowLost', { x: u.x, y: u.y, id: u.id, n: 0 });
+          b.fx('wolfShadowLost', { x: u.x, y: u.y, id: u.id, n: 0, form: u.form });
         },
       });
       // 狼群天性 ("伺夜和狼群对其的攻击无视其175防御力", 200 at full potential) and the owner's S3 bonus ("狼群与伺夜攻击被狼群阻挡的单位造成伤害

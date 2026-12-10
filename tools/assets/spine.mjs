@@ -288,10 +288,12 @@ export async function localSpineMeta(root, found, animKeys = null) {
 /**
  * A summon's roles with its prefab keys' (tokenKeyRoles) over them, when its prefab has modes of their own clips: its Default
  * mode's clip set and `tmodes`, the others' (render/units.js setTokenMode). The name guess's `skill` clips that are a mode's
- * channel go: that mode's attack plays them when it is cast, not the skill as it starts and ends (悲叹的仆役's 怨火缠身).
+ * channel go: that mode's attack plays them when it is cast, not the skill as it starts and ends (悲叹的仆役's 怨火缠身). `wait`:
+ * the mode a fallen rally point waits in (render/units.js waitForms).
  * @param {any} anims @param {ReturnType<typeof tokenKeyRoles>} tk
  */
 function overlayTokenRoles(anims, tk) {
+  if (tk?.wait) anims.wait = tk.wait;
   if (!tk?.tmodes) return;
   for (const [role, v] of Object.entries(tk.base)) if (v) anims[role] = v;
   anims.tmodes = tk.tmodes;
@@ -500,10 +502,10 @@ export async function processModels(models, { root, dl, cachePath, download = tr
     if (!sk.animations.length) { problems.push(`${m.key}: skeleton has no animations`); continue; }
     const key = String(m.key);
     const op = key.startsWith('op:') ? key.split(':')[1] : null; // op:<char>:front|back
-    // a summon whose roles came from its prefab keys (`tmodes`): kept the same way without the keys
+    // a summon whose roles came from its prefab keys (`tmodes`, `wait`): kept the same way without the keys
     const tok = key.startsWith('token:') ? key.slice('token:'.length) : null;
     const prevTok = tok && !animKeys ? committed.tokens[tok]?.spine?.anims : null;
-    const prev = op && !animKeys ? committed.chars[op]?.spine?.[key.split(':')[2]]?.anims : prevTok?.tmodes ? prevTok : null;
+    const prev = op && !animKeys ? committed.chars[op]?.spine?.[key.split(':')[2]]?.anims : prevTok?.tmodes || prevTok?.wait ? prevTok : null;
     let anims;
     if (prev && namesAll(prev).every((n) => Object.hasOwn(sk.durations || {}, n))) {
       anims = structuredClone(prev);

@@ -119,23 +119,24 @@ export default {
             const seq = (car.mem.mitmTacSeq ?? 0) + 1;
             car.mem.mitmTacSeq = seq;
             car.mem.mitmTac = seq;
-            // trshrb_t_1[dead_listener]: mode Reborn (Idle → Idle_2, entered on the skin's mix = Die), its die effect
-            car.form = 'tac';
-            battle.fx('disappear', { x: car.x, y: car.y, id: car.id, src: owner.id, form: 'tac' });
+            // trshrb_t_1[dead_listener]: mode Reborn (Idle → Idle_2, entered on the skin's mix = Die: render/units.js
+            // waitForms), its die effect
+            car.form = 'Reborn';
+            battle.fx('disappear', { x: car.x, y: car.y, id: car.id, src: owner.id, form: 'Reborn' });
             battle.after(battle.dt, () => { if (car.mem.mitmTac === seq) spawnWaste(battle, owner, car); }, { owner: car });
             const back = () => {
               if (car.mem.mitmTac !== seq || battle.finished || car.alive || car.removed) return;
               if (!up(owner)) { car.mem.mitmTac = 0; return; }
               // trshrb_t_1[trigger] casts trshrb_switch: its clip and birth effect now, the 小车 back when its `_preDelay` ends
-              if (car.form !== 'reborn') {
-                car.form = 'reborn';
-                battle.fx('mitmReborn', { x: car.x, y: car.y, id: car.id, src: owner.id, form: 'reborn', k: 'mitm:reborn' });
+              if (car.form !== 'rise_Default') {
+                car.form = 'rise_Default';
+                battle.fx('mitmReborn', { x: car.x, y: car.y, id: car.id, src: owner.id, form: 'rise_Default', k: 'mitm:reborn' });
                 battle.after(REBORN, back, { owner: car });
                 return;
               }
               car.form = null;
               if (battle.redeploy(car, { free: true, born: false })) { car.mem.mitmTac = 0; return; }
-              car.form = 'reborn';
+              car.form = 'rise_Default';
               battle.after(RETRY, back, { owner: car });
             };
             battle.after(refresh, back, { owner: car });

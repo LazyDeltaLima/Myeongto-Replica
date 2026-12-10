@@ -863,6 +863,7 @@ const silence = (h, u, on) => (on ? h.b.addBuff(u, { key: 'test:silence', flags:
  * The pack's switch casts so far: the sim's 'wolfSwitch' (its cast effect vigil_token_start plays then, render/fxgame.js
  * packEvent; docs/rules/fx.md 「伺夜 늑대 무리」) — at each deployment and as a return starts, 1 s before it stands.
  */
+const formsOf = (h, w) => h.eventsOf('fx').filter((e) => e[4]?.id === w.id && 'form' in e[4]).map((e) => e[4].form); // its model's (render/units.js waitForms)
 const switches = (h, w) => h.eventsOf('fx').filter((e) => e[1] === 'wolfSwitch' && e[4]?.id === w.id).length;
 
 test('3_19 伺夜 狼群 战术点形态: the fatal hit on the last 狼影 — out of the fight for the 狼影 interval (data) and its 1 s switch, then back on its tile at full HP with one 狼影 and a fresh cycle (kit pack and prep piece)', () => {
@@ -885,6 +886,7 @@ test('3_19 伺夜 狼群 战术点形态: the fatal hit on the last 狼影 — o
     assert.ok(wolfTacticalPoint(w), `${tag}: 战术点形态`);
     assert.equal(w.removed, false, `${tag}: kept, not removed`);
     assert.equal(wolfShadows(w), 0, `${tag}: 狼影 0`);
+    assert.equal(w.form, 'Recharge', `${tag}: its model waits in Recharge`);
     assert.equal(u.trait.reinforcement, w, `${tag}: still his 援军`);
     assert.ok(h.b.isReservedTile(tile[0], tile[1]), `${tag}: its tile stays taken`);
     assert.deepEqual(w.blocking, [], `${tag}: no block`);
@@ -899,7 +901,9 @@ test('3_19 伺夜 狼群 战术点形态: the fatal hit on the last 狼影 — o
     h.run(1);
     assert.equal(w.alive, false, `${tag}: still switching`);
     assert.equal(switches(h, w), sw0 + 1, `${tag}: its switch cast started (vigil_token_start)`);
+    assert.equal(w.form, 'rise_Default', `${tag}: rising on its clip`);
     assert.ok(h.runUntil(() => w.alive, 1), `${tag}: back`);
+    assert.deepEqual([w.form ?? null, ...formsOf(h, w)], [null, 'Recharge', 'rise_Default'], `${tag}: the model's forms on its fx`);
     assert.equal(switches(h, w), sw0 + 1, `${tag}: the return's deploy is no second switch`);
     close(h.b.time - t0, iv + 1, 0.1, `${tag}: after the 狼影 interval and its switch`);
     assert.equal(w.findBuff(WOLF_BORN), null, `${tag}: a return spent its switch in the 战术点形态`);
@@ -1041,6 +1045,7 @@ test('3_19 伺夜 狼群: a 撤退 also ends in the 战术点形态 (狼影 0); 
     h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
     assert.equal(u.alive, false);
     assert.equal(wolfTacticalPoint(w), null, `${tag}: the form ends with 伺夜`);
+    assert.deepEqual([w.form, ...formsOf(h, w)], [null, 'Recharge', null], `${tag}: its waiting model goes`);
     h.run(iv + 2);
     assert.equal(w.alive, false, `${tag}: no return without 伺夜`);
     // his redeploy: a fresh pack with the initial 狼影

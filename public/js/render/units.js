@@ -683,37 +683,53 @@ const BROOD = Object.freeze({
   fed: Object.freeze({ change: 'Attack_End', roles: BROOD_GROWN }),
 });
 /**
- * 樱桃三号 (token_10037_mitm_trshrb, her kit server/sim/content/kits/ops/op-mitm.js), the prefab's modes: Reborn its 战术点形态 — Idle →
- * Idle_2, entered on the skin's mix = Die, the model staying on its tile off the fight (`stands`) —, its trshrb_switch ReBorn
- * = Start until it is back (`quiet`: that clip is its return), Trash its 残骸 (Idle, Start → Waste; `_excludeAnimKeys` Die:
- * it just fades), Skill S2's (Idle → Skill_Loop, the skin's mixes Skill_Begin / Skill_End).
+ * 樱桃三号 (token_10037_mitm_trshrb, her kit server/sim/content/kits/ops/op-mitm.js), the prefab's modes: Trash its 残骸 (Idle,
+ * Start → Waste; `_excludeAnimKeys` Die: it just fades), Skill S2's (Idle → Skill_Loop, the skin's mixes Skill_Begin /
+ * Skill_End); its 战术点形态 (mode Reborn) is the manifest's (waitForms).
  */
 const OFF_ATTACK = Object.freeze({ attack: null, skill: null });
 const CAR = Object.freeze({
-  tac: Object.freeze({ change: 'Die', stands: true, roles: Object.freeze({ idle: 'Idle_2', deploy: 'Idle_2', die: 'Die', ...OFF_ATTACK }) }),
-  reborn: Object.freeze({ change: 'Start', stands: true, quiet: true, roles: Object.freeze({ idle: 'Idle_1', deploy: 'Idle_1', die: 'Die', ...OFF_ATTACK }) }),
   waste: Object.freeze({ change: null, roles: Object.freeze({ idle: 'Waste', deploy: 'Waste', die: null, stun: loop('Stun_3'), ...OFF_ATTACK }) }),
   skill: Object.freeze({ change: 'Skill_Begin', leave: 'Skill_End', roles: Object.freeze({ idle: 'Skill_Loop', deploy: 'Skill_Loop', die: 'Die', ...OFF_ATTACK }) }),
 });
 /**
- * 2026-12-08 (official client: the token prefab, docs/rules/render.md 「Spine 클립 커버리지」): 缪尔赛思's 流形
- * (token_10030_mlyss_wtrman, op-mlyss.js) fallen and waiting on its tile — mode 0 Recharge, its puddle (hooker Idle →
- * Idle_2), the model staying there off the fight (`stands`). It goes in through the skin's `_mixSettings` from the clip it
- * fell on (`mix`: Idle_1 / Attack → Die, the A_* set → A_Die, the B_* set → B_Die; none from a stun or B_Attack_2 — a
- * cut), and rises on its switch cast's clip (`_animKey` ReBorn = Start, A_Start, B_Start, `_preDelay` 1 s), which is its
- * return (`quiet`), resting meanwhile in the mode it comes back in.
+ * 2026-12-10 (official client: the token prefabs, docs/rules/render.md 「Spine 클립 커버리지」): the forms of a fallen summon that
+ * waits on its tile to stand again — a RallyPoint (缪尔赛思's 流形, 伺夜's 狼群, 樱桃三号) in its prefab's first mode —, from the
+ * manifest's `wait` (tools/assets/anim-keys.mjs tokenKeyRoles): the mode itself ('Recharge', 'Reborn'), its model staying
+ * there off the fight (`stands`) on that mode's Idle, entered on the skin's `_mixSettings` clip from the one it fell on
+ * (`mix`; none, e.g. from a stun: a cut), and 'rise_<mode>', the switch cast out of it (its clip through the cast's
+ * `_preDelay`, resting in the mode it comes back in), which is its return (`quiet`). The sim names them (`unit.form` and the
+ * fx's `form`). Null for a model without one.
+ * @param {{ idle?: unknown, wait?: Record<string, TokenWait> | null, tmodes?: Record<string, TokenMode> | null } | null | undefined} anims
+ * @returns {Readonly<Record<string, FormMode>> | null}
  */
-const WTRMAN_RISE = (/** @type {string} */ change, /** @type {string} */ idle) => Object.freeze({ change, stands: true, quiet: true, roles: Object.freeze({ idle, deploy: idle, ...OFF_ATTACK }) });
-const WTRMAN = Object.freeze({
-  Recharge: Object.freeze({
-    change: null, stands: true,
-    mix: Object.freeze({ Idle_1: 'Die', Attack: 'Die', A_Idle: 'A_Die', A_Combat: 'A_Die', A_Attack: 'A_Die', B_Idle: 'B_Die', B_Combat: 'B_Die', B_Attack: 'B_Die' }),
-    roles: Object.freeze({ idle: 'Idle_2', deploy: 'Idle_2', stun: loop('Idle_2'), ...OFF_ATTACK }),
-  }),
-  switch: WTRMAN_RISE('Start', 'Idle_1'),
-  switch_melee: WTRMAN_RISE('A_Start', 'A_Idle'),
-  switch_range: WTRMAN_RISE('B_Start', 'B_Idle'),
-});
+export function waitForms(anims) {
+  const w = anims?.wait;
+  if (!w) return null;
+  let forms = WAIT_FORMS.get(w);
+  if (!forms) {
+    /** @type {Record<string, FormMode>} */
+    const out = {};
+    for (const [mode, { idle, mix, rise }] of Object.entries(w)) {
+      out[mode] = Object.freeze({ change: null, stands: true, mix, roles: Object.freeze({ idle, deploy: idle, stun: loop(idle), ...OFF_ATTACK }) });
+      for (const [to, change] of Object.entries(rise)) {
+        const rest = /** @type {string} */ (anims.tmodes?.[to]?.roles.idle ?? anims.idle);
+        out[`rise_${to}`] = Object.freeze({ change, stands: true, quiet: true, roles: Object.freeze({ idle: rest, deploy: rest, ...OFF_ATTACK }) });
+      }
+    }
+    WAIT_FORMS.set(w, forms = Object.freeze(out));
+  }
+  return forms;
+}
+/** @type {WeakMap<object, Readonly<Record<string, FormMode>>>} */
+const WAIT_FORMS = new WeakMap();
+/**
+ * Whether the model `id` draws form `k`: a clip set of FORMS, a skin of SKIN_FORMS, or a waiting form of its manifest entry.
+ * @param {string} id @param {string} k @param {{ spineEntry?: (id: string, o: { back: boolean }) => { anims?: Parameters<typeof waitForms>[0] } | null } | null | undefined} assets
+ */
+export function hasForm(id, k, assets) {
+  return !!(FORMS[id]?.[k] || /** @type {Record<string, Record<string, unknown> | undefined>} */ (SKIN_FORMS)[id]?.[k] || waitForms(assets?.spineEntry?.(id, { back: false })?.anims)?.[k]);
+}
 /**
  * 全自动造型仪 (token_10018_robrta_mach, op-robrta.js): mode Default Idle → Default, mode Running its Idle while its DEF
  * buff stands on someone (robrta_mach_t[mode]). Graphic: Die → End, Born → Start.
@@ -757,7 +773,6 @@ export const FORMS = Object.freeze({
     }),
   }),
   token_10037_mitm_trshrb: CAR,
-  token_10030_mlyss_wtrman: WTRMAN,
   token_10018_robrta_mach: MACH,
   // 假想敌：淤困 attached to its blocker (server kitParasite → form 'parasitic', null when the block ends): the client prefab's
   // mode Parasitic — its Anim ability plays Parasitic once, `_replaceAnimPairs` Idle → Idle_2 while attached
@@ -1126,6 +1141,8 @@ function bar(P, parent, color, alpha = 1) {
  *   `face`: an enemy model's left / right (±1) as it enters the form — formFace)
  * @typedef {FormMode | { bySkill: readonly FormMode[], roles?: undefined }} FormSpec a FORMS mode, or one per picked skill
  * @typedef {{ change?: string | null, roles: SpineRoles }} TokenMode a manifest token mode (anims `tmodes[name]`)
+ * @typedef {{ idle: string, mix: Readonly<Record<string, string>>, rise: Readonly<Record<string, string>> }} TokenWait the
+ *   manifest mode a fallen summon waits in (anims `wait[name]`, waitForms)
  * @typedef {{ lift: number, high?: number, highSkill?: number }} LiftHeight
  * @typedef {{ begin?: string | null, loop?: string | null, end?: string | null }} ChanPart
  * @typedef {ChanPart & { down?: ChanPart | null, up?: ChanPart | null, ability?: string }} EnemySkillChan an enemy ability's three-part channel
@@ -1518,7 +1535,7 @@ export class UnitView {
 
   /** The mode the model draws now (FORMS, a token mode), or none. @returns {FormMode | null | undefined} */
   _formSpec() {
-    const f = this.form ? FORMS[this.info.spine || this.info.defId]?.[this.form] || this._tmodeSpec(this.form) : null;
+    const f = this.form ? FORMS[this.info.spine || this.info.defId]?.[this.form] || this._tmodeSpec(this.form) || this._waitSpec(this.form) : null;
     // a form drawn per picked skill (结城理's personas): the equipped skill's, else the first
     // (the cast: tsc without strictNullChecks does not narrow `f` by `bySkill`)
     return f?.bySkill ? f.bySkill[/** @type {number} */ (this.info.skillIndex) | 0] || f.bySkill[0] : /** @type {FormMode | null | undefined} */ (f);
@@ -1531,8 +1548,22 @@ export class UnitView {
    */
   knowsForm(k) {
     const id = this.info.spine || this.info.defId;
-    return k == null ? !!(FORMS[id] || SKIN_FORMS[id]) : !!(FORMS[id]?.[k] || SKIN_FORMS[id]?.[k]);
+    return k == null ? !!(FORMS[id] || SKIN_FORMS[id] || this._waitForms()) : !!(FORMS[id]?.[k] || SKIN_FORMS[id]?.[k] || this._waitSpec(k));
   }
+
+  /** The forms a fallen summon of this model waits in (waitForms), or null: the manifest's, read once it is there. */
+  _waitForms() {
+    if (this._waitSet === undefined) {
+      const anims = this.enemyModel ? {} : this._entryFor(false)?.anims;
+      if (!anims) return null;
+      /** @type {ReturnType<typeof waitForms>} */
+      this._waitSet = waitForms(anims);
+    }
+    return this._waitSet;
+  }
+
+  /** The waiting form `k` of this model (waitForms), or null. @param {string} k @returns {FormMode | null} */
+  _waitSpec(k) { return this._waitForms()?.[k] || null; }
 
   /**
    * The unit changed mode (the `form` of a sim fx — shared/protocol.js fxForm; `fx` = that fx's extra): the mode's clip
@@ -1547,7 +1578,7 @@ export class UnitView {
     const k = typeof kind === 'string' ? kind : null;
     if (k === this.form) return;
     const id = this.info.spine || this.info.defId;
-    if (k && !FORMS[id]?.[k] && !SKIN_FORMS[id]?.[k] && !this._tmodeSet?.[k]) return;
+    if (k && !FORMS[id]?.[k] && !SKIN_FORMS[id]?.[k] && !this._tmodeSet?.[k] && !this._waitSpec(k)) return;
     const prev = this._formSpec();
     this.form = k;
     this.info.form = k;

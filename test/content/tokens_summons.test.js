@@ -305,7 +305,7 @@ test('#5 流形: a fallen 流形 waits on its tile and stands again after 25 + 1
   assert.deepEqual(fx('manifoldDown').map((o) => [o.by, o.mode, o.t, o.form]), [[u.id, mode, respawn + 1, 'Recharge']]);
   assert.deepEqual(fx('manifoldUp').map((o) => [o.by, o.mode, !!o.born]), [[u.id, 'Default', true], [u.id, mode, false]], 'born once, then back');
   // its model's forms (render/units.js FORMS token_10030_mlyss_wtrman): the puddle, then the switch cast of its copy
-  assert.deepEqual(fx('manifoldUp').map((o) => o.form), [undefined, copy.ranged ? 'switch_range' : 'switch_melee']);
+  assert.deepEqual(fx('manifoldUp').map((o) => o.form), [undefined, copy.ranged ? 'rise_Range' : 'rise_Melee']);
   assert.equal(again.form, null, 'standing: no form');
   noErrors(h);
 });
@@ -318,7 +318,7 @@ test('#5 流形: another 流形 of hers standing ends a fallen one\'s wait for g
   h.step();
   const first = standing(h)[0], u = h.unit('chess_char_6_11_a');
   h.b.retreat(first, { reason: 'retreat' });
-  assert.equal(first.form, 'Recharge', 'its puddle (render/units.js FORMS)');
+  assert.equal(first.form, 'Recharge', 'its puddle (render/units.js waitForms)');
   assert.ok(h.b.spawnToken(u, MF, 9, 4), 'another one');
   assert.equal(first.removed, true);
   assert.equal(first.form, null);

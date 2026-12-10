@@ -879,6 +879,18 @@
           "begin": null,
           "loop": "Stun",
           "end": null
+        },
+        "wait": {
+          "Recharge": {
+            "idle": "Idle_2",
+            "mix": {
+              "Idle_1": "Die",
+              "Attack": "Die"
+            },
+            "rise": {
+              "Default": "Start"
+            }
+          }
         }
       },
       "animations": {
@@ -982,6 +994,28 @@
           "begin": null,
           "loop": "Stun",
           "end": null
+        },
+        "wait": {
+          "Recharge": {
+            "idle": "Idle_2",
+            "mix": {
+              "Idle_1": "Die",
+              "Attack": "Die",
+              "A_Idle": "A_Die",
+              "A_Combat": "A_Die",
+              "A_Attack": "A_Die",
+              "B_Idle": "B_Die",
+              "B_Combat": "B_Die",
+              "B_Attack": "B_Die"
+            },
+            "rise": {
+              "Default": "Start",
+              "Melee": "A_Start",
+              "Range": "B_Start",
+              "Range_S2": "B_Start",
+              "Melee_S3": "A_Start"
+            }
+          }
         },
         "tmodes": {
           "Melee": {
@@ -1294,6 +1328,19 @@
           "begin": null,
           "loop": "Stun_1",
           "end": null
+        },
+        "wait": {
+          "Reborn": {
+            "idle": "Idle_2",
+            "mix": {
+              "Idle_1": "Die",
+              "Attack": "Die",
+              "Skill_Loop": "Die"
+            },
+            "rise": {
+              "Default": "Start"
+            }
+          }
         },
         "tmodes": {
           "Trash": {

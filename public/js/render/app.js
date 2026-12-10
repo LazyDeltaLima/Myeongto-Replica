@@ -136,7 +136,7 @@ import { fxDir, fxForm } from '../../../shared/protocol.js';
 import { Camera, presetCamera, lerpCamera, flyRig, easeInOutCubic, easeOutQuart, pickTile, normRect, SIDE_BY, stageCameraConfig } from './projection.js';
 import { SnapshotBuffer, frameTime } from './interp.js';
 import { TileField } from './tiles.js';
-import { UnitView, ItemView, DeviceView, FORMS, SKIN_FORMS, syncView, refreshCountTexts } from './units.js';
+import { UnitView, ItemView, DeviceView, hasForm, syncView, refreshCountTexts } from './units.js';
 import { HOME_MARK } from './home-mark.js';
 import { createInfectionMarks, createInfectionTouches } from './infectionMark.js'; // local patch: the red 「!!!」 over units on 活性源石
 import { FxSystem, ensureDamageFonts } from './fx.js';
@@ -225,7 +225,6 @@ import { createRouteCursors, createBattleCursors } from './fxroute.js'; // the b
  * @typedef {[kind: 'die', id: unknown, reason: string | null | undefined, ...rest: unknown[]]} DieEv
  * @typedef {FxEv | UnitEv | DieEv} Ev a b.ev entry as handleEvent's switch reads it: the kinds of its cases (another kind falls to
  *   `default`), each case testing what it reads before using it
- * @typedef {Record<string, Record<string, unknown> | undefined>} FormTable units.js FORMS / SKIN_FORMS by model
  * @typedef {{ kind: string, defId: string, golden?: boolean, spine?: string | null, chip?: boolean, tier?: number, skin?: unknown,
  *   dir?: string, icon?: string | null, [key: string]: unknown }} PieceInfo
  * @typedef {{ piece: PrepPiece, area: 'hand' | 'temp' | 'board', uid: number, row?: number, col?: number, idx?: number,
@@ -2425,7 +2424,7 @@ export async function createFieldView(host, options = {}) {
         const late = form !== undefined ? LATE.get(e) || 0 : 0;
         if (form !== undefined) {
           const inf = infos.get(e[4].id);
-          if (inf && (form === null || /** @type {FormTable} */ (FORMS)[inf.spine || inf.defId]?.[form] || /** @type {FormTable} */ (SKIN_FORMS)[inf.spine || inf.defId]?.[form])) inf.form = form;
+          if (inf && (form === null || hasForm(inf.spine || inf.defId, form, assets))) inf.form = form;
           const x = late > 0 ? { ...e[4], late, ...(Number(e[4].dur) > 0 ? { dur: Math.max(0, Number(e[4].dur) - late) } : {}) } : e[4];
           views.get(e[4].id)?.setForm?.(form, x);
         }

@@ -1,4 +1,4 @@
-// test/render/stands-form.test.js — a summon's model that stays on its tile off the fight (render/units.js FORMS `stands`): 미틈's 체리 3호
+// test/render/stands-form.test.js — a summon's model that stays on its tile off the fight (render/units.js waitForms, `stands`): 미틈's 체리 3호
 // falls on Die into its 전술 포인트 pose Idle_2 instead of fading, plays ReBorn (Start) and is back with no deploy clip of its own
 // (`quiet`); 미틈 leaving ends the pose with the fade. Prefab token_10037_mitm_trshrb: Modes/Reborn, the skin's mix Idle_1 → Idle_2 = Die.
 
@@ -52,7 +52,7 @@ test('knocked out: Die into Idle_2, no fade, off the fight; ReBorn; back with no
   const v = await view(CAR);
   frames(v, 3);
   v.die();
-  v.setForm('tac', { id: 7, form: 'tac' });
+  v.setForm('Reborn', { id: 7, form: 'Reborn' });
   assert.equal(v.actor.current, 'Die', 'the mix');
   assert.equal(v.dying, 0, 'no fade');
   assert.equal(v.alive, false);
@@ -61,7 +61,7 @@ test('knocked out: Die into Idle_2, no fade, off the fight; ReBorn; back with no
   assert.equal(v.remove, false, 'it stays');
   assert.ok(v.alpha > 0.9, 'in full');
   assert.ok(v.shadow.alpha > 0.4, `its shadow stays with the pose (docs/rules/render.md 「끝난 유닛의 그림자」): ${v.shadow.alpha}`);
-  v.setForm('reborn', { id: 7, form: 'reborn' });
+  v.setForm('rise_Default', { id: 7, form: 'rise_Default' });
   assert.equal(v.actor.current, 'Start', 'ReBorn');
   frames(v, 30);
   v.onDeploy();
@@ -75,7 +75,7 @@ test('knocked out: Die into Idle_2, no fade, off the fight; ReBorn; back with no
 test('her leaving: the pose fades out', async () => {
   const v = await view(CAR);
   v.die();
-  v.setForm('tac', { id: 7, form: 'tac' });
+  v.setForm('Reborn', { id: 7, form: 'Reborn' });
   frames(v, 90);
   v.setForm(null, { id: 7, form: null });
   assert.ok(v.dying > 0, 'the fade');
