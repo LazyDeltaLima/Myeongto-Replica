@@ -503,13 +503,12 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     assert.deepEqual(a.played.map((p) => file(p.url)), ['b_char_stwctpbn.mp3', 'b_char_set.mp3'], `an elite's placement: its own bank, else b_char_set — ${why}`);
   });
 
-  test('a kept piece the client builds again drops in with its placement sound: an in-place promotion, a board → board move, a swap, a turn on its tile, a hand slot move, a return to the hand; on the board with its 部署 line (real match path)', async () => {
+  test('a kept piece the client builds again drops in with its placement sound: an in-place promotion, a board → board move, a swap, a turn on its tile, a hand slot move, a return to the hand (real match path)', async () => {
     const why = 'docs/rules/audio.md 「배치 효과음」 「합성 정예의 배치음」: the client\'s MainGameInPrepare._UpdateDummyOnTile makes a new dummy '
       + '(born animation + ON_UNIT_BORN) when a tile\'s piece has another chess id, or a board piece another direction; a dragged '
       + 'dummy goes back to its first tile (MarkReturned), so a moved piece\'s new tile is built again, on the hand tiles too — '
       + 'render/promote.js remadeOf picks them, render/app.js setPrep drops them in and calls prepDeployed (both where the view is '
-      + 'rebuilt and where it is kept); one built on a battle-field tile says 部署 (_OnCharacterPlaced → ON_PLACE_AT_BATTLE_FIELD → '
-      + 'AutoChessGameModeVoicePlugin._OnCharacterPlacedAtBattle; 「오퍼레이터 음성」)';
+      + 'rebuilt and where it is kept)';
     const { remadeOf } = await import('../public/js/render/promote.js');
     const { makeMatch, DATA, chessOfTier, legalTileFor } = await import('./match/harness.js');
     const entries = (pv) => ['hand', 'temp', 'board'].flatMap((area) => (pv[area] || []).filter(Boolean)
@@ -569,13 +568,68 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     assert.match(app, /else if \(remade\.has\(e\.uid\)\) \{ dropped = v\.onDeploy\?\.\(\); fx\.deploy\(v\); prepDeployed\(e, info\); \}/,
       `a kept view moved or turned on the board, moved in the hand or back from the board drops in on its tile and sounds (an item too) — ${why}`);
     assert.doesNotMatch(app, /prevBoard\.has\(e\.uid\) && v\.onDeploy\) dropped = v\.onDeploy\(\);/, `no silent board → bench branch left — ${why}`);
-    assert.match(app, /flushDeploys\(backFromBattle \? null : remade\);/, `the drop-ins carry which were built again (not the lineup after a battle) — ${why}`);
-    assert.match(app, /queued: !sounding\.has\(e\.uid\), remade: !!remade\?\.has\(e\.uid\) \}\);/, why);
-    const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');
-    assert.match(game, /if \(e\?\.area === 'board' && \(e\.remade \|\| \(at !== undefined && Date\.now\(\) - at <= PLACE_VOICE_MS\)\)\) voiceForPlace\(e\.unit, e\.uid\);/,
-      `a piece built again on the board says its 部署 line, a bench → board placement as before — ${why}`);
     assert.match(app, /!\(e\.area === 'board' && !prevBoard\.has\(e\.uid\)\) && !remade\.has\(e\.uid\)\) \{/,
       `a move the direction wheel held on its tile is not taken for a state before the server applied it — ${why}`);
+  });
+
+  test('every operator set on a board tile in the main prep stage says 部署 — a merge\'s elite, a hand piece taking a withdrawn one\'s tile; the state a prep opens with and the lineup after a battle none (real match path)', async () => {
+    const why = 'docs/rules/audio.md 「오퍼레이터 음성」 로컬 2: _OnCharacterPlaced emits ON_PLACE_AT_BATTLE_FIELD for every dummy on a '
+      + 'battle-field tile and _OnCharacterPlacedAtBattle wants PREPARE in its MAIN sub state; GameStartInPrepare sets the lineup '
+      + 'in BEGIN and ends only when its queue is empty';
+    const { promotionsOf } = await import('../public/js/render/promote.js');
+    const { makeMatch, DATA, chessOfTier, legalTileFor } = await import('./match/harness.js');
+    const { PHASE } = await import('../shared/constants.js');
+    const entries = (pv) => ['hand', 'temp', 'board'].flatMap((area) => (pv[area] || []).filter(Boolean).map((piece) => ({ uid: piece.uid, area, piece })));
+    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 23 });
+    // the order a browser gets them in: each m.private with the phase its m.public said until then
+    const seen = [];
+    let phase = null;
+    h.onSend.push((id, msg) => { if (msg.t === 'm.private') seen.push(['private', phase]); });
+    h.onBroadcast.push((msg) => { if (msg.t === 'm.public' && msg.phase !== phase) { phase = msg.phase; seen.push(['phase', phase]); } });
+    h.start();
+    try {
+      h.toPrep(1);
+      const at = seen.findIndex(([what, p]) => what === 'phase' && p === PHASE.PREP);
+      assert.ok(at > 0, 'the prep was announced');
+      assert.ok(seen.slice(0, at).some(([what]) => what === 'private') && !seen.slice(at).some(([what]) => what === 'private'),
+        `the state the prep opens with comes before its phase, not after it (it would count as the main stage's) — ${why}`);
+      const ps = h.ps('p_0');
+      for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+      ps.board.clear();
+      ps.hand.fill(null);
+      ps.recompute();
+      const [a, b] = chessOfTier(1, (r) => !r.isDiy && !!r.goldenId && r.position === 'MELEE').filter((id) => h.m.pool.left(id) >= 3);
+      assert.ok(b, 'two tier-1 melee operators with an elite form');
+      const pa = ps.acquireChess(a, { source: 'grant' });
+      const pb = ps.acquireChess(b, { source: 'grant' });
+      const t1 = legalTileFor(h.m, ps, a);
+      assert.deepEqual(h.m.handle('p_0', { t: 'g.move', uid: pa.uid, to: { area: 'board', row: t1[0], col: t1[1] }, dir: 'RIGHT' }), { ok: true });
+      let last = entries(ps.privateView());
+      // setPrep's branch for a piece new on the board: on it now, not in the state before
+      const step = () => {
+        const next = entries(ps.privateView());
+        const was = new Set(last.filter((e) => e.area === 'board').map((e) => e.uid));
+        const out = { fresh: next.filter((e) => e.area === 'board' && !was.has(e.uid)).map((e) => e.uid), promo: [...promotionsOf(last, next, (id) => DATA.chess[id]).keys()] };
+        last = next;
+        return out;
+      };
+      assert.deepEqual(h.m.handle('p_0', { t: 'g.move', uid: pa.uid, to: { area: 'hand', idx: ps.hand.indexOf(pb) } }), { ok: true });
+      assert.deepEqual(step(), { fresh: [pb.uid], promo: [] }, `a withdrawal onto a hand piece's slot: that piece stands on the board — ${why}`);
+      for (let i = 0; i < 2; i++) ps.acquireChess(b, { source: 'grant' });
+      const elite = [...ps.board.values()].find((p) => p.id === DATA.chess[b].goldenId);
+      assert.ok(elite, 'the merge put its elite on the deployed copy\'s tile');
+      assert.deepEqual(step(), { fresh: [elite.uid], promo: [elite.uid] }, `a merge's elite on the board — ${why}`);
+    } finally { h.m.dispose(); }
+    const app = readFileSync(path.join(ROOT, 'public', 'js', 'render', 'app.js'), 'utf8');
+    assert.match(app, /fx\.promote\(v, [^\n]*\n\s+prepDeployed\(e, info\);/, `the merge branch reports its drop-in — ${why}`);
+    assert.match(app, /if \(e\.area === 'board' && !prevBoard\.has\(e\.uid\) && v\.onDeploy\) \{ dropped = v\.onDeploy\(\); fx\.deploy\(v\); prepDeployed\(e, info\); \}/, `a kept view new on the board reports its drop-in — ${why}`);
+    assert.match(app, /flushDeploys\(backFromBattle\);/, `the lineup after a battle is not \`built\` — ${why}`);
+    assert.match(app, /queued: !sounding\.has\(e\.uid\), built: !restored \}\);/, why);
+    const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');
+    assert.match(game, /if \(e\?\.area === 'board' && e\.built && prepMainRef\.current\) voiceForPlace\(e\.unit, e\.uid\);/, why);
+    const main = game.indexOf('useEffect(() => { prepMainRef.current = phase === PHASE.PREP; }, [phase]);');
+    assert.ok(main > game.indexOf('view.setPrep(priv, { editable') && game.indexOf('view.setPrep(priv, { editable') > 0,
+      `the main stage is noted after setPrep's effect, so a state rendered together with the phase is not its — ${why}`);
   });
 
   test('several drop-ins in one prep state sound only the last of each item type (CHAR · TOKEN · EQUIP · MAGIC); the others keep EQUIP_BONUS and the 部署 line (real match path)', async () => {
@@ -633,9 +687,9 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     assert.equal(file(a.played[1].url), 'b_char_stwctpbn.mp3', `the last one sounds its own bank — ${why}`);
     const app = readFileSync(path.join(ROOT, 'public', 'js', 'render', 'app.js'), 'utf8');
     assert.match(app, /function prepDeployed\(e, info\) \{\n\s+deployBatch\.push\(\{ e, info \}\);\n\s+\}/, `prepDeployed collects — ${why}`);
-    assert.match(app, /const sounding = placementSoundsOf\([^\n]*dummyTypeOf\([^\n]*\n\s+for \(const \{ e, info \} of batch\) emit\('pieceDeploy', \{ uid: e\.uid, area: e\.area, unit: info, queued: !sounding\.has\(e\.uid\), remade: !!remade\?\.has\(e\.uid\) \}\);/,
+    assert.match(app, /const sounding = placementSoundsOf\([^\n]*dummyTypeOf\([^\n]*\n\s+for \(const \{ e, info \} of batch\) emit\('pieceDeploy', \{ uid: e\.uid, area: e\.area, unit: info, queued: !sounding\.has\(e\.uid\), built: !restored \}\);/,
       `flushDeploys emits every drop-in, the skipped ones queued — ${why}`);
-    const loopEnd = app.indexOf('    flushDeploys(backFromBattle ? null : remade);');
+    const loopEnd = app.indexOf('    flushDeploys(backFromBattle);');
     assert.ok(loopEnd > app.indexOf('const remade = remadeOf(before, list);\n    deployBatch = [];') && loopEnd < app.indexOf("if (String(k).startsWith('p:') && !seen.has("),
       `setPrep flushes after its loop over the pieces — ${why}`);
     const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');

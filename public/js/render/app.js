@@ -1132,8 +1132,8 @@ export async function createFieldView(host, options = {}) {
    * placement sound by item type (audio.js prepDeploy; docs/rules/audio.md 「배치 효과음」). Collected while setPrep walks
    * the state and emitted after it (flushDeploys): the client sounds only the last dummy of each item type it builds for
    * one state (render/promote.js placementSoundsOf); the others are emitted `queued` (no placement sound, the rest stays).
-   * A piece the client builds again on a battle-field tile (`remade`: a board move or swap, a turn, an in-place promotion)
-   * says its 部署 line too (screens/game.js; docs/rules/audio.md 「오퍼레이터 음성」).
+   * An operator dropped in on a battle-field tile says its 部署 line too, whatever put it there (`built`: screens/game.js;
+   * docs/rules/audio.md 「오퍼레이터 음성」) — but not the lineup restored when the own prep comes back on screen.
    * @param {PrepEntry} e @param {unknown} info
    */
   function prepDeployed(e, info) {
@@ -1141,12 +1141,12 @@ export async function createFieldView(host, options = {}) {
   }
   /** @type {Array<{ e: PrepEntry, info: unknown }>} this setPrep's drop-ins with a sound (prepDeployed) */
   let deployBatch = [];
-  /** @param {Set<number> | null} remade the kept pieces built again (render/promote.js remadeOf), null back from a battle */
-  function flushDeploys(remade) {
+  /** @param {boolean} restored the lineup is drawn again after a battle or a scouted board (setPrep backFromBattle) */
+  function flushDeploys(restored) {
     const batch = deployBatch;
     deployBatch = [];
     const sounding = placementSoundsOf(batch.map(({ e, info }) => ({ uid: e.uid, area: e.area, type: dummyTypeOf(/** @type {{ kind?: string }} */ (info)) })));
-    for (const { e, info } of batch) emit('pieceDeploy', { uid: e.uid, area: e.area, unit: info, queued: !sounding.has(e.uid), remade: !!remade?.has(e.uid) });
+    for (const { e, info } of batch) emit('pieceDeploy', { uid: e.uid, area: e.area, unit: info, queued: !sounding.has(e.uid), built: !restored });
   }
 
   /** @param {PrepPiece} piece @param {string} area @param {Map<number, PrepPiece> | null} [byUid] @returns {PieceInfo} */
@@ -1366,7 +1366,7 @@ export async function createFieldView(host, options = {}) {
       // the stored facing (a piece held by the direction step shows the wheel's preview instead)
       if (e.area === 'board' && info.dir && !held.has(e.uid) && typeof v.setDir === 'function') v.setDir(info.dir);
     }
-    flushDeploys(backFromBattle ? null : remade); // the placement sounds of this state: the last of each item type (prepDeployed)
+    flushDeploys(backFromBattle); // the placement sounds of this state: the last of each item type (prepDeployed)
     for (const k of [...views.keys()]) if (String(k).startsWith('p:') && !seen.has(Number(String(k).slice(2)))) dropView(k);
     // the 外勤医疗 reserve medic stands on the field in prep but is no board piece (upstream PR #451): its board-space
     // slot goes to the displayed half like the own pieces; the boss round's pair partner's board on its half of the boss

@@ -7,7 +7,8 @@
 //   * 选中干员 `select` (upstream keeps the prep silent; the owner wants it): when the player taps an own operator on the
 //     board / bench — again on a tap of the one already selected — and a battle unit. Not when a drag to place starts,
 //     and no 部署 `place` line when an operator is bought / rewarded (only its deploy SFX) — the owner's 卫戍协议 videos,
-//     2026-10-08. The 部署 line when the player places one from the bench on the board (voiceForPlace, 2-5 2026-10-08), and when a board piece is built again on its tile (a move, a swap, a turn, an in-place promotion). They go through the same gate as the battle lines (a 选中 line never cuts a skill line: priority).
+//     2026-10-08. The 部署 line whenever an operator is set on a board tile in the prep's main
+//     stage (voiceForPlace: a placement, a move, a swap, a turn, a promotion, a merge's elite, AI 托管's layout). They go through the same gate as the battle lines (a 选中 line never cuts a skill line: priority).
 //   * The official scheduling (voicePolicy.js, owner 2026-10-06; official client 2026-10-10): no global gap, priority /
 //     same-priority overlap / cooldown per official voice type (shared by every operator, from the line's end), a random
 //     作战中; at each battle start (after the opening drop-in) a random own piece's 部署. 行动出发 / 行动开始 never: 卫戍协议
@@ -186,9 +187,9 @@ export function voiceForPiece(piece, shown = null) {
 }
 
 /**
- * An operator whose dummy the official client builds on a battle-field tile in the prep (screens/game.js: a committed
- * bench → board placement, or a piece the board keeps that render/app.js builds again — a move or a swap on the board, a
- * turn on its tile, an in-place promotion — as it drops in, pieceDeploy): its 部署 line. The client's
+ * An operator whose dummy the official client builds on a battle-field tile in the prep's main stage (screens/game.js:
+ * every board drop-in of render/app.js, pieceDeploy `built` — a placement, a move or a swap, a turn on its tile, an
+ * in-place promotion, a merge's elite, a hand piece taking a withdrawn one's tile): its 部署 line. The client's
  * AutoChessDummyManager._OnCharacterPlaced emits ON_PLACE_AT_BATTLE_FIELD for every dummy it sets on a battle-field tile
  * outside the battle, and AutoChessGameModeVoicePlugin._OnCharacterPlacedAtBattle plays PLACE_CHAR for a character with
  * `playStartVocal` in the main prep state — a return to the bench (the hand's event) says nothing. Not a summon's (no

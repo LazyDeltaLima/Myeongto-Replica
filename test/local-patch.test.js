@@ -644,7 +644,7 @@ describe('operator voice: Korean / Japanese / off and the 休整期 lines on ups
     assert.match(game, /voiceForPiece\(tapped, [^\n]*ownShown\(tapped\.id\)/, 'the tap passes the record the own piece shows');
   });
 
-  test('client: 部署 line when the player places an operator from the bench on the board (2-5, owner 2026-10-08)', async () => {
+  test('client: 部署 line of every operator set on the board in the main prep stage (docs/rules/audio.md 「오퍼레이터 음성」)', async () => {
     const v = await mod('voice.js');
     const { audio } = await mod('audio.js');
     const calls = [];
@@ -659,12 +659,9 @@ describe('operator voice: Korean / Japanese / off and the 休整期 lines on ups
       assert.deepEqual(calls, [['char_2027_wang', 'place', 'prep:7']], 'the model shown speaks (a 自选 slot: its operator)');
     } finally { audio.voice = orig; }
     const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');
-    // a committed direction-wheel placement whose piece was not on the board (bench → board), said as it lands; and a piece
-    // the board keeps that render/app.js builds again (`remade`: a move or a swap on the board, a turn, an in-place
-    // promotion) — every dummy the client sets on a battle-field tile in the prep (docs/rules/audio.md 「오퍼레이터 음성」)
-    assert.match(game, /const from = live\.current\.placeCtx\?\.pieces\.get\(f\.uid\)\?\.area;\n\s+if \(f\.piece\.kind === 'chess' && from && from !== 'board'\) placedRef\.current\.set\(f\.uid, Date\.now\(\)\);/);
-    assert.match(game, /const at = e\?\.area === 'board' \? placedRef\.current\.get\(e\.uid\) : undefined;/);
-    assert.match(game, /if \(e\?\.area === 'board' && \(e\.remade \|\| \(at !== undefined && Date\.now\(\) - at <= PLACE_VOICE_MS\)\)\) voiceForPlace\(e\.unit, e\.uid\);/);
+    // every dummy the client sets on a battle-field tile in the main prep stage (test/local-patch-audio.test.js has the
+    // states that bring one); the prep's main stage starts after the state it opens with
+    assert.match(game, /if \(e\?\.area === 'board' && e\.built && prepMainRef\.current\) voiceForPlace\(e\.unit, e\.uid\);/);
     assert.equal((game.match(/voiceForPlace\(/g) || []).length, 1, 'no other path (a purchase, a return, the lineup after a battle) speaks');
   });
 

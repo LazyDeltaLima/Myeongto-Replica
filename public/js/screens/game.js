@@ -139,7 +139,7 @@ import { battleRunner } from '../battle/runner.js';
 import { isClientCombat, observeTarget, teammateProgress, ownProgress, cameraLayers, layerCamera, sidesOf, resumedWatch, followedScout } from '../battle/observe.js';
 import { screenStrip, playerBonds, playerLayer, detailBondOwner, toggleBond, popupView } from '../ui/watchBonds.js';
 import { data, localAsset, getMode } from '../data.js';
-import { voiceForPiece, voiceForPlace, voiceForUnit, holdResultVoice, voiceForRoutePreview } from '../voice.js'; // local patch: 选中 lines on a tap, 部署 on a bench → board placement, 结算 line kept, 行动开始 on a battle-start route preview cursor
+import { voiceForPiece, voiceForPlace, voiceForUnit, holdResultVoice, voiceForRoutePreview } from '../voice.js'; // local patch: 选中 lines on a tap, 部署 on a piece set on the board, 结算 line kept, 行动开始 on a battle-start route preview cursor
 import { hudArt, BondNav } from '../ui/hudArt.js'; // local patch: the official HUD look (css/hud-art.css)
 import { phaseArt, RoundStartBanner, BattleEndBanner, useRoundGold, roundsToBoss } from '../ui/phaseArt.js'; // local patch: css/phase-art.css
 import { battleArt, loadingArt, LoadingScreen, GameStartBanner, opensGame, BottomTips, bottomTipType, WaitingDialog, HelpBattleBanner, BossPrepare, bossOpening, SettleEnding, endingOf, ENDINGS, SelfDead, ReadyTipDialog, OnlyConfirmDialog, soloResumeDue, preloadBattleArt } from '../ui/battleArt.js'; // the official 卫戍协议 dialogs (css/battle-art.css)
@@ -156,9 +156,6 @@ import { MatchEnded, PausedOverlay } from './game/overlays.js';
 import { inspectRange, skillButton } from './game/range.js';
 import { t, tParts } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
-
-/** LOCAL-PATCH.md 「오퍼레이터 음성」 (2-5): a committed bench → board placement still says its 部署 line when its drop-in comes this late (ms). */
-const PLACE_VOICE_MS = 3000;
 
 /** Router for the in-match screens. */
 /**
@@ -1085,15 +1082,16 @@ function MatchScreen() {
   useEffect(() => (view ? view.on('eliteGained', () => audio.sfx('merge')) : undefined), [view]);
   // local patch (maintainer report 2026-10-07): an own operator dropped in on the prep board / bench — bought, a reward the
   // server gave, moved to the board or back to the bench — plays its deploy sound (render/app.js prepDeployed)
-  // docs/rules/audio.md 「오퍼레이터 음성」: an operator whose dummy the client builds on a battle-field tile says its 部署
-  // line as it lands — one the player placed from the bench (commitFacing → placedRef), and one the board keeps but the
-  // client builds again (`remade`: a move or a swap on the board, a turn on its tile, an in-place promotion)
-  const placedRef = useRef(new Map()); // uid → Date.now() of a committed bench → board placement
+  // docs/rules/audio.md 「오퍼레이터 음성」: every operator whose dummy the client builds on a battle-field tile in the prep's
+  // main stage says its 部署 line as it lands, whatever put it there (a placement, a move or a swap, a turn, an in-place
+  // promotion, a merge's elite, a hand piece that took a withdrawn one's tile, AI 托管's layout). Not the lineup set up before that stage: the state a prep opens
+  // with reaches setPrep while the phase is not PREP yet, or in the same render — this effect runs after setPrep's —
+  // and the lineup drawn again after a battle or a scouted board comes without `built` (render/app.js flushDeploys)
+  const prepMainRef = useRef(false);
+  useEffect(() => { prepMainRef.current = phase === PHASE.PREP; }, [phase]);
   useEffect(() => (view ? view.on('pieceDeploy', (e) => {
     audio.prepDeploy(e?.unit, e?.uid, !!e?.queued); // `queued`: not the last of its item type in this state (no placement sound)
-    const at = e?.area === 'board' ? placedRef.current.get(e.uid) : undefined;
-    if (at !== undefined) placedRef.current.delete(e.uid);
-    if (e?.area === 'board' && (e.remade || (at !== undefined && Date.now() - at <= PLACE_VOICE_MS))) voiceForPlace(e.unit, e.uid);
+    if (e?.area === 'board' && e.built && prepMainRef.current) voiceForPlace(e.unit, e.uid);
   }) : undefined), [view]);
   // 2026-10-10, docs/rules/audio.md 「오퍼레이터 음성」: an official route preview cursor of the battle's start appeared
   // (render/fxroute.js createBattleCursors) on a field of the player's own → 行动开始 by an operator of the own board
@@ -1598,15 +1596,10 @@ function MatchScreen() {
     setFacing(null);
     const intent = facingIntent(f.piece, { row: f.row, col: f.col }, dir);
     heldRef.current.set(f.uid, { row: f.row, col: f.col, t: Date.now() });
-    // 2-5: a bench → board placement says its 部署 line when it lands (pieceDeploy); a move on the board says it as a
-    // piece built again there (render/app.js `remade`)
-    const from = live.current.placeCtx?.pieces.get(f.uid)?.area;
-    if (f.piece.kind === 'chess' && from && from !== 'board') placedRef.current.set(f.uid, Date.now());
     const ok = intent.t === 'g.art'
       ? await actions.art(intent.fields.itemUid, intent.fields.row, intent.fields.col, intent.fields.dir)
       : await actions.move(intent.fields.uid, intent.fields.to, intent.fields.dir);
     if (!ok) {
-      placedRef.current.delete(f.uid); // 2-5
       if (f.piece.kind !== 'item') setPieceDir(view, f.uid, pieceDir(f.piece));
       releaseHold(f.uid);
       return;
