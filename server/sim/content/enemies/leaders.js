@@ -338,6 +338,8 @@ function kitLeaderMisc(key, ab, e) {
     }
     case 'enemy_1511_mdrock': {
       // 拥有屏障吸收法术伤害，屏障存在时大幅提升生命上限与攻击速度; 周期性刷新屏障
+      // Her `occupy` (释放技能直接夺取最近的非敌方“留声机”) is not built: its trigger takes only a unit tagged `tower`, the
+      // 留声机 trap, and this mode has none (docs/rules/sim.md 「머드락(적) 공격 스택」)
       const s = ab.sk.RefreshShield;
       // its client shield: enemy_mdrock_s_2[shield][refresh] creates the layers [shield_a] / [shield_b] / [shield_c], each
       // with the whole `dynamic` (CreateBuff copies the buff's blackboard) — 3 × 5500 = PRTS 「可吸收16500法术伤害的屏障」

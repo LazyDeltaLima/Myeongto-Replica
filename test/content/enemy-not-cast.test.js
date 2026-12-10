@@ -87,7 +87,6 @@ const OPEN = Object.freeze({
   'enemy_9014_acstma 2': 'AlwaysTrigger, init cooldown 0, cooldown 180000: its Default mode\'s entrance cast (4.433 s); bosses.js kitBlade has only the copy\'s Back_End form',
   'enemy_9015_acstmb 2': '(as enemy_9014_acstma)',
   'enemy_10027_vtsk appear': 'content/local-patch.js barrage: no Skill_1 cast (6.033 s)',
-  'enemy_1511_mdrock occupy': 'whether this mode casts it (its selector wants tower_t_4[mark]) is not read yet',
 });
 
 /** The clip of a skillCast record (a group: its first one-clip child), 'CHAN' for a channel. @param {any} r @returns {string | null} */

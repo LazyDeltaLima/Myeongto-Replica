@@ -50,6 +50,7 @@ export const NOT_CAST = Object.freeze({
   'enemy_10045_parrot throwenemy': '搬运模式 needs a level checkpoint (ThrowEnemy.checkpoint 0 = never; enemies/special.js kitParrot)',
   'enemy_10127_rkmbst_2 m1start': 'mode M1 comes when its stone breaks, which only the 矿工游击队 do — none in this mode (enemies/special.js)',
   'enemy_1512_mcmstr cuttree': 'its TileSelector (ONLY_CERTAIN_TILE_KEY) takes only a trap_015_tree / tile_wooden_wall tile — none in this mode, so its trigger never fires',
+  'enemy_1511_mdrock occupy': 'seizes a L-44“留声机”: its trigger takes only a unit tagged `tower` (trap_014_tower) — none in this mode, so it never fires',
   'enemy_9013_acstmk 3': 'not in its data skills (only the 隐秘核心 enemy_9013_acstmk_2 has skill 3): the shared prefab\'s',
   'enemy_9024_acsgnt switch2snowy': 'an ally here, the 谢拉格 bond giant (content/bonds/giant.js): its forms draw A_Change',
   'enemy_9024_acsgnt switch2giant': 'an ally here, the 谢拉格 bond giant (content/bonds/giant.js): its forms draw B_Change',

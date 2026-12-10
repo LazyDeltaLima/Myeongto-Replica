@@ -3064,6 +3064,12 @@ AUTO 스킬은 스킬 시작(`[trig]`) 경로뿐이었다. 瑕光 S1(`skchr_blem
 - **변경**: `leaders.js` 머드락(적)의 `ab:rockCharge` 층 값 = 블랙보드 값 그대로(÷6 없앰). 층을 얻는 때(공격 훅, 타격 뒤)는 그대로.
 - 테스트 `test/sim/leader-mdrock-charge.test.js`(실제 매치 경로: 막힌 머드락이 공격마다 1층, 6층에서 멈춤, ATK = 기본 × (1 + 0.6 × 층)), `enemies_bosses.test.js` 고침(2층 = +120%). golden: 움직인
   장면 없음(golden 판의 머드락(적)은 0층에서 한 번만 공격).
+- **둘째 스킬 `occupy`는 이 모드에서 시전하지 않는다**(2026-12-10, 공식 클라에서 확인; 데이터 `skills`에 쿨 35·처음 35로 있다). 「释放技能直接夺取最近的非敌方“留声机”」 —
+  프리팹 `Skills/Occupy`의 트리거(`SelectorTrigger`, `_minTargetNum` 1)의 선택기 `AdvancedSelectorWithTagAndBuffKey`는 `_filterTag` `tower`가 붙고
+  `tower_t_4[mark]`(이미 적이 차지함) 버프가 없는 유닛만 고르고, 시전하면 그 “留声机”의 SP를 비우고(블랙보드 `sp` −1 = 최대 SP의 −100%) 적 편 모드로 돌린다(버프
+  `tower_t_3[be_enemy_instant]`). 꼬리표는 적이면 적 데이터의 태그, 장치면 프리팹의 `_filterTag`이고 오퍼레이터는 늘 아니다(`CheckHasFilterTag`). 프리팹 중
+  `tower`를 가진 것은 본편 장치 `trap_014_tower`·`trap_778_giatow` 둘뿐(EN·CN)이고 이 모드의 레벨에도 적 태그에도 없어, 대상이 없는 트리거가 켜지지 않는다.
+  재발 방지: `test/content/enemy-not-cast.test.js`(`NOT_CAST`).
 
 ## 스와이어 디 엘리건트 위트 S1 동전 치유 = 그 공격 차례 (2026-10-22, 관리자 결정 2026-10-22 「공식대로 변경」)
 - 증상: 동전 치유가 평타 타격 때 얹혀 나가고 그 평타도 적을 침(그래서 치유 클립 `Skill_1`이 평타 스윙 도중 타격 프레임부터).

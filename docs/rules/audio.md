@@ -1123,7 +1123,7 @@
     폭탄새 `Boomb` START `e_atk_uav_nbomb`, 래트킹 `DriftSand`·`SandStorm` START·ON(`_cast` + 반복 없는 본음, 상한 없음), 머드락 `RefreshShield` START
     `e_skill_refreshshield`(0.5초 늦게)·`Occupy` START·HIT, 살카즈 후예 기술자 `charge_gunctrl` ON `e_atk_chargevibe`, 살카즈 부패의 전차 `PollutedRangedAtk`
     START `e_atk_cannonrot`, 래트킹 `Mark` HIT `Mark.1`(자식 1 `MaxHpAsc`, 아래). 지금 sim이 시전(`enemySkill`)을 내는 것은 폭탄새·래트킹 둘·머드락 `RefreshShield`이고,
-    머드락 `Occupy`(sim에 그 스킬이 없음)·기술자(이 모드에 부포가 없어 시전 안 함)·전차(스킬 사격을 일반 공격 소리로 냄)는 시전 사건이 없어 그대로다. 블레이드헬멧 견습
+    머드락 `Occupy`(이 모드에 “留声机”가 없어 시전 안 함, sim.md 「머드락(적) 공격 스택」)·기술자(이 모드에 부포가 없어 시전 안 함)·전차(스킬 사격을 일반 공격 소리로 냄)는 시전 사건이 없어 그대로다. 블레이드헬멧 견습
     기사단원·'좌완의 기사' 타이터스 토폴라의 `AtkDesWeaken`은 묶음이 아닌 능력 하나(`AnimatedActionToTargetAbility`, HIT 신호 재정의 없음)라 HIT 신호가 이름
     그대로 `AtkDesWeaken`이고 그 뱅크가 없어 공식도 무음이다 — `AtkDesWeaken.1`·`.2`(`e_imp_magic_m`)는 그 적들 것이 아니다(EN·CN 적 프리팹 어디에도 그 이름의
     묶음이 없음). '즈자이'(`enemy_1517_xi`): 방벽 `ShieldBurst`·`ShieldBurstReborn`만 적 id가 붙고, 십자 공격·
