@@ -84,8 +84,9 @@ describe('enemy buff / custom-trigger sounds (2026-11-03)', () => {
     assert.deepEqual(k2('revive', { id: 1, kind: 'reborn', form: 'form2' }), [], 'not at its end');
     assert.deepEqual(k2('revive', { id: 2, kind: 'reborn', form: 'form2' }), ['mcmstr:reborn']);
     assert.deepEqual(k2('revive', { id: 3, kind: 'fly', form: 'fly' }), ['dugago:reborn']);
-    assert.deepEqual(k2('revive', { id: 4, form: 'revived' }), ['duskls:revive']);
-    assert.deepEqual(k2('revive', { id: 5, form: 'revived' }), ['acpupp:revive']);
+    assert.deepEqual(k2('revive', { id: 4, kind: 'rise' }), ['duskls:revive']);
+    assert.deepEqual(k2('revive', { id: 4, form: 'revived' }), [], 'as its second 重生 begins, not as it stands');
+    assert.deepEqual(k2('revive', { id: 5, kind: 'rise' }), ['acpupp:revive']);
     assert.deepEqual(k2('revive', { id: 6, kind: 'reborn' }), []);
     assert.equal(enemyStatusOffSound('ab:takeoff', 'enemy_2004_balloon'), 'balloon:land');
     assert.equal(enemyStatusOffSound('ab:takeoff', 'enemy_1007_slime'), null);

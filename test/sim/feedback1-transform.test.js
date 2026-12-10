@@ -37,6 +37,8 @@ const STAGE = 'act2autochess_m01';
 const gd = new GameData(DATA, MODE);
 const tb = (key, k) => E[key].talents.bb[k];
 const TR = 'enemy_10081_mpplai';
+/** A 逐火's 1 s 重生 and its ember's own 1 s born clip (Skills/BornAnim), both guarded. */
+const EMBER_UP = HUSK_REBIRTH + E.enemy_1288_duskls.skillCast.bornanim.dur;
 const EMBERS = ['enemy_1288_duskls', 'enemy_1288_duskls_2', 'enemy_1292_duskld'];
 const approx = (a, b, eps = 1e-6, msg = '') => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg} ${a} ≈ ${b}`);
 
@@ -107,7 +109,8 @@ describe('#8 深池逐火: a knock-out is a walking 隐匿 ember that a blocker 
         if (ev[0] === 'fx' && ev[1] === 'ember') {
           const u = b.units.find((x) => x.id === ev[4].id);
           check(u && u.alive, 'a knock-out never removes the unit');
-          check(ev[4].form === 'husk', 'the ember fx carries the clip set of the model (form: husk)');
+          if (ev[4].form === 'husk') { check(ember.has(u.id) && Math.abs(b.time - ember.get(u.id).at - HUSK_REBIRTH) < 0.05, 'the ember begins as its 重生 ends'); continue; }
+          check(ev[4].form === 'fallen', 'the ember fx carries the clip set of the model (form: fallen, then husk)');
           ember.set(u.id, { u, at: b.time, x: u.x, y: u.y, attacks: u.stats.attacks });
         }
         if (ev[0] === 'die') {
@@ -124,17 +127,17 @@ describe('#8 深池逐火: a knock-out is a walking 隐匿 ember that a blocker 
         const u = m.u;
         if (!u.alive || u.mem.ab.list[0].state !== 'husk') continue;
         // (an ember made by a unit before it in the tick line ticks its 重生 down in that same step: one tick less)
-        if (b.time < m.at + HUSK_REBIRTH - b.dt - 1e-6) {
+        if (b.time < m.at + EMBER_UP - b.dt - 1e-6) {
           // (its blocker lets go at the next enemy update)
           check(u.s.flags.invulnerable && u.s.flags.unblockable && (b.time - m.at < 0.05 || !u.blockedBy), '重生: 无敌 + 无法阻挡');
           check(u.x === m.x && u.y === m.y, '重生: immobile');
-        } else if (b.time >= m.at + HUSK_REBIRTH - 1e-6) {
+        } else if (b.time >= m.at + EMBER_UP + 1e-6 && !u.s.flags.invulnerable) {   // (guarded again: its second 重生)
           // (the tick between is either: the 重生 ends one tick early or on time, by who knocked it out)
           check(u.s.flags.stealth && u.s.flags.disarm && !u.s.flags.unblockable, '余烬: 隐匿 + 缴械, blockable');
           walked = Math.max(walked, Math.hypot(u.x - m.x, u.y - m.y));
         }
         check(u.stats.attacks === m.attacks, 'an ember never attacks');
-        if (n % 30 === 0) check(b.fieldMeta().units.find((x) => x.id === u.id)?.form === 'husk', 'a view built now (fieldMeta) shows the ember');
+        if (n % 30 === 0) check(b.fieldMeta().units.find((x) => x.id === u.id)?.form === (b.time < m.at + HUSK_REBIRTH - 0.05 ? 'fallen' : 'husk') || Math.abs(b.time - m.at - HUSK_REBIRTH) < 0.06, 'a view built now (fieldMeta) shows the ember');
       }
     }
     const r = b.result();
@@ -169,16 +172,16 @@ describe('#8 深池逐火: a knock-out is a walking 隐匿 ember that a blocker 
       assert.equal(e.hp, hits);
       const x0 = e.x;
       assert.equal(h.b.dealDamage(h.unit('t_gun'), e, { amount: 1e6, type: 'true' }), 0, '重生 is invulnerable');
-      h.run(HUSK_REBIRTH - 0.05);
-      approx(e.x, x0, 1e-9, 'immobile during the 重生');
+      h.run(EMBER_UP - 0.05);
+      approx(e.x, x0, 1e-9, 'immobile during the 重生 and its born clip');
       h.run(0.1);
       assert.ok(e.s.flags.stealth && e.s.flags.disarm && e.profile.noAttack && !e.s.flags.unblockable);
       assert.equal(canTargetEnemy(gun, e, gun.profile), false, 'unblocked and 隐匿: no ranged operator can target it');
       h.run(3);
       assert.ok(Math.abs(e.x - x0) > 0.5, 'walks its route on');
       assert.equal(e.hp, hits);
-      h.run(delay - 3.15);
-      assert.ok(e.s.flags.stealth, `still an ember just before ${delay} s`);
+      h.run(delay + HUSK_REBIRTH - EMBER_UP + HUSK_REBIRTH - 3.15);
+      assert.ok(e.s.flags.stealth, `still an ember just before ${delay} + ${HUSK_REBIRTH} s`);
       h.run(0.2);
       assert.equal(e.s.maxHp, full, 'the warrior again');
       assert.equal(e.hp, full, 'with full HP');
@@ -188,12 +191,13 @@ describe('#8 深池逐火: a knock-out is a walking 隐匿 ember that a blocker 
       assert.ok(e.alive && e.s.maxHp === hits, 'every knock-out of the warrior starts it again');
 
       // blocked: the blocker lifts its 隐匿, so the gun hits it: `hits` instances end it for good
-      const h2 = arena({ units: [{ chessId: 't_gun', row: 10, col: 4 }, { chessId: 't_wall', row: 9, col: 7 }] });
+      // (two of them: it can be hit for 9 s, its interval less the born clip — one shot a second is too slow for 火灰's 10)
+      const h2 = arena({ units: [{ chessId: 't_gun', row: 10, col: 4 }, { chessId: 't_gun', row: 11, col: 4 }, { chessId: 't_wall', row: 9, col: 7 }] });
       h2.step();
       const f = put(h2, key, { mods: { speedMul: 1 } });
       assert.ok(h2.runUntil(() => !!f.blockedBy, 20), 'blocked');
       h2.b.kill(f, null);
-      h2.run(HUSK_REBIRTH + 0.1);
+      h2.run(EMBER_UP + 0.1);
       assert.ok(f.blockedBy, 'blocked again once the 重生 is over');
       assert.ok(canTargetEnemy(h2.unit('t_gun'), f, h2.unit('t_gun').profile), 'blocked: targetable in spite of its 隐匿');
       assert.ok(h2.runUntil(() => !f.alive, 3 * hits), `beaten by ${hits} gun shots`);
@@ -209,7 +213,7 @@ describe('#8 深池逐火: a knock-out is a walking 隐匿 ember that a blocker 
       const g = put(h3, key, { mods: { speedMul: 1 } });
       assert.ok(h3.runUntil(() => !!g.blockedBy, 20), 'blocked');
       h3.b.kill(g, null);
-      h3.run(HUSK_REBIRTH + 0.1);
+      h3.run(EMBER_UP + 0.1);
       assert.ok(g.blockedBy, 'an ember held by its blocker');
       const gx = g.x, gy = g.y;
       h3.b.kill(h3.unit('t_wall'), null);
@@ -225,7 +229,7 @@ describe('#8 深池逐火: a knock-out is a walking 隐匿 ember that a blocker 
     const e = put(h, 'enemy_1292_duskld', { mods: { speedMul: 0 } });
     const g = h.unit('t_gun');
     h.b.kill(e, g);
-    h.run(HUSK_REBIRTH + 0.05);
+    h.run(EMBER_UP + 0.05);
     const n = e.hp;
     for (const type of ['phys', 'arts', 'true', 'elemental']) h.b.dealDamage(g, e, { amount: 1e6, type, tags: ['aoe'] });
     h.b.dealDamage(g, e, { type: 'element', element: 'burn', amount: 300 });
@@ -241,7 +245,7 @@ describe('#8 深池逐火: a knock-out is a walking 隐匿 ember that a blocker 
     const near = put(h, 'enemy_1007_slime', { pos: [10, 6.3], ...still });   // 1.7 away
     const far = put(h, 'enemy_1007_slime', { pos: [11.9, 8], ...still });   // 1.9 away
     h.b.kill(e, h.unit('t_gun'));
-    assert.ok(e.alive && e.form === 'husk');
+    assert.ok(e.alive && e.form === 'fallen');
     h.run(HUSK_REBIRTH - 0.1);
     assert.equal(abOf(h.b, near).hitShield ?? 0, 0, 'no shield while it is still in its 重生');
     h.run(0.2);
@@ -484,7 +488,7 @@ describe('a view built mid-battle learns the form (UnitInfo `form` in fieldMeta)
     h.b.step();
     h.b.drainEvents();
     assert.equal(formOf(h, tr), 'translator_shushi', 'changing');
-    assert.equal(formOf(h, ember), 'husk');
+    assert.equal(formOf(h, ember), 'fallen');
     assert.equal(formOf(h, mace), 'reborn');
     assert.equal(formOf(h, stone), 'stone');
     h.b.kill(ember, null);   // still in its 1 s 重生: nothing changes
@@ -526,11 +530,11 @@ describe('a 重生 clears what operators put on the enemy (PRTS 特殊机制 §�
     h.b.addBuff(e, { key: 'test:opDebuff', duration: 30, mods: { defFlat: -50 }, source: gun });   // a skill's debuff
     assert.ok(e.s.flags.fear && e.s.flags.unblockable && !e.blockedBy, 'the fear releases it');
     h.b.kill(e, gun);
-    assert.ok(e.alive && e.form === 'husk', 'knocked out: its 重生');
+    assert.ok(e.alive && e.form === 'fallen', 'knocked out: its 重生');
     for (const k of ['fear', 'slow', 'test:opDebuff']) assert.equal(e.findBuff(k), null, `${k} cleared by the 重生`);
-    assert.ok(e.findBuff('ab:ember') && e.findBuff('ab:hitCount'), 'the ember\'s own buffs');
+    assert.ok(e.findBuff('ab:ember:reborn') && e.findBuff('ab:hitCount'), 'the ember\'s own buffs');
     assert.ok(h.eventsOf('status').some((ev) => ev[1] === e.id && ev[2] === 'fear' && ev[3] === 0), 'the fear icon goes');
-    h.run(HUSK_REBIRTH + 0.1);
+    h.run(EMBER_UP + 0.1);
     assert.ok(!e.s.flags.fear && !e.s.flags.unblockable && e.s.flags.stealth, 'a 隐匿 ember that can be blocked');
     assert.ok(h.runUntil(() => !e.alive, 8), 'blocked, it is beaten before it could stand up');
     assert.equal(e.removeReason, 'killed');
@@ -543,13 +547,13 @@ describe('a 重生 clears what operators put on the enemy (PRTS 特殊机制 §�
     const e = put(h, 'enemy_1288_duskls', { pos: [10, 8], mods: { speedMul: 0 } });
     const gun = h.unit('t_gun');
     h.b.dealDamage(gun, e, { amount: 1e7, type: 'true', tags: ['test'] });
-    assert.ok(e.alive && e.form === 'husk' && e.s.flags.invulnerable && e.s.flags.untargetable, 'knocked out: its 1 s 重生');
+    assert.ok(e.alive && e.form === 'fallen' && e.s.flags.invulnerable && e.s.flags.untargetable, 'knocked out: its 1 s 重生');
     // the same hit's rider, as the kits run it
     if (e.alive) assert.equal(h.b.applyStatus(e, 'fear', { duration: 4, source: gun }), false, 'the fear is refused');
     assert.equal(h.b.applyStatus(e, 'sluggish', { duration: 4, source: gun }), false, 'so is any other status from an operator');
     assert.equal(e.findBuff('fear'), null);
     assert.ok(!e.s.flags.fear, 'not feared');
-    h.run(HUSK_REBIRTH + 0.1);
+    h.run(EMBER_UP + 0.1);
     assert.ok(!e.s.flags.fear && !e.s.flags.unblockable && e.s.flags.stealth, 'after the 重生: a 隐匿 ember that can be blocked, not a feared one');
     assert.ok(h.b.applyStatus(e, 'fear', { duration: 4, source: gun }), 'a later fear lands again');
   });
@@ -584,7 +588,7 @@ describe('a blocked 隐匿 enemy is drawn solid (b.snap stealth bit: PRTS 作战
     const e = put(h, 'enemy_1288_duskls', { mods: { speedMul: 1 } });
     h.run(0.5);
     h.b.kill(e, null);
-    h.run(HUSK_REBIRTH + 0.1);
+    h.run(EMBER_UP + 0.1);
     assert.ok(e.s.flags.stealth && !e.blockedBy);
     assert.ok(flagsOf(e) & UF.STEALTH, 'unblocked: see-through');
     const tuple = () => h.b.snapshot().units.find((t) => t[0] === e.id);
@@ -596,7 +600,7 @@ describe('a blocked 隐匿 enemy is drawn solid (b.snap stealth bit: PRTS 作战
     assert.ok(flagsOf(e) & UF.BLOCKED);
     const g = put(h, 'enemy_1288_duskls', { pos: [11, 9], mods: { speedMul: 0 } });
     h.b.kill(g, null);
-    h.run(HUSK_REBIRTH + 0.1);
+    h.run(EMBER_UP + 0.1);
     assert.ok(flagsOf(g) & UF.STEALTH);
     h.b.addBuff(g, { key: 'test:reveal', duration: 5, flags: { reveal: true } });
     assert.equal(flagsOf(g) & UF.STEALTH, 0, 'revealed: drawn solid');

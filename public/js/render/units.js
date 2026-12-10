@@ -435,11 +435,12 @@ export function headTilesForUnit(o) {
  *   Attack clip);
  * - 转译基底·α (user report after 0.1.0, #5): its 2 s change clip A_Die_B / _C / _D, then 寻仇者 B_*, 幽灵 C_* (no attack
  *   clip: it never attacks) or 特战术师 D_* — its manifest roles are the original form's A_Idle / A_Move;
- * - 深池逐火战士 / 精锐战士 / 护卫 (#8): knocked out → 'Die' (the 1 s 重生), the 余烬 on Idle_2 / Move_2 and its death on
+ * - 深池逐火战士 / 精锐战士 / 护卫 (#8): knocked out → 'Die' (the 1 s 重生: form 'fallen'), the 余烬's 'Start' (1 s, form 'husk'),
+ *   then the 余烬 on Idle_2 / Move_2 and its death on
  *   Die_2 (also while 'Revive' plays: the ember can still be beaten); standing up again → 'Revive', then the warrior's
  *   manifest clips;
  * - 假想敌：再生: knocked out → A_Die, the 傀儡 on B_Idle / B_Move / B_Die; back → B_Revive, then the A_* manifest clips;
- *   (both: the stand-up clip (`end`) is timed from the 'ember' fx's `dur` to end as the husk stands up — the 'revive'
+ *   (both: the stand-up clip (`end`) is timed from the husk's 'ember' fx's `dur` to end as the husk stands up — the 'revive'
  *   fx then only lands in the manifest clips);
  * - the leaders' 重生 (sim reborn(): forms 'reborn' → 'form2'): 锏 Revive1, Revive2 held, Revive3, then B_*; 扎罗 A_revive_1 /
  *   _2 / _3, then B_* (its double-hit attack); “复仇者” Revive_Begin / _Loop / _End; 杰斯顿 C1_Die (its 4 s 重生), then
@@ -584,8 +585,11 @@ const clipSet = (idle, move, die, attack = null) => Object.freeze({
   attack: attack ? loop(attack, 'attackAny') : null,
   skill: attack ? Object.freeze({ begin: null, loop: attack, end: null, via: 'attack', index: 0, idle: null }) : null,
 });
+// (2026-12-10, official client: Enemy.States.RebornState plays the key Reborn = Die in the warrior's mode, fitted to its 1 s;
+// then the switch to mode Prop, whose Skills/BornAnim plays Start; at its end RebornState again, Reborn → Revive by Prop's hooker)
 const EMBER = Object.freeze({
-  husk: Object.freeze({ change: 'Die', end: 'Revive', next: 'revived', roles: clipSet('Idle_2', 'Move_2', 'Die_2') }),
+  fallen: Object.freeze({ change: 'Die', hold: true, roles: clipSet('Idle_2', 'Move_2', 'Die_2') }),
+  husk: Object.freeze({ change: 'Start', end: 'Revive', endLen: 1, next: 'revived', roles: clipSet('Idle_2', 'Move_2', 'Die_2') }),
   revived: Object.freeze({ change: null, roles: Object.freeze({}) }),
 });
 /** A 重生 held on `hold` (also while the sim reports the rebirth's stun) after `begin`, closing on `end` as the 重生 ends,
@@ -956,7 +960,8 @@ export const FORMS = Object.freeze({
   enemy_1288_duskls_2: EMBER,
   enemy_1292_duskld: EMBER,
   enemy_9010_acpupp: Object.freeze({
-    husk: Object.freeze({ change: 'A_Die', end: 'B_Revive', next: 'revived', roles: clipSet('B_Idle', 'B_Move', 'B_Die') }),
+    fallen: Object.freeze({ change: 'A_Die', hold: true, roles: clipSet('B_Idle', 'B_Move', 'B_Die') }),
+    husk: Object.freeze({ change: null, end: 'B_Revive', endLen: 1, next: 'revived', roles: clipSet('B_Idle', 'B_Move', 'B_Die') }),   // (its BornAnim has no clip)
     revived: Object.freeze({ change: null, roles: Object.freeze({}) }),
   }),
   enemy_1525_blkswb: rebirth('Revive1', 'Revive2', 'Revive3', clipSet('B_Idle', 'B_Move', 'B_Die', 'B_Attack')),
@@ -1107,11 +1112,12 @@ function bar(P, parent, color, alpha = 1) {
  *   a hand item's dragged copy (ItemView._makeCopy)
  * @typedef {{ src?: string | null, id?: unknown, fx?: unknown, n: number, max?: number, mid?: number }} StatusFrom
  *   a status's source (onStatus; fxstatus.js statusSource) and its layer count
- * @typedef {{ change?: string | readonly string[] | null, end?: string | null, next?: string | null,
+ * @typedef {{ change?: string | readonly string[] | null, end?: string | null, endLen?: number, next?: string | null,
  *   leave?: string | readonly string[] | null, hold?: boolean, stands?: boolean, quiet?: boolean, endsWithSkill?: boolean,
  *   endsOnDeath?: boolean, mix?: Readonly<Record<string, string>>, face?: number, roles: SpineRoles,
  *   bySkill?: undefined }} FormMode a FORMS mode of a model
- *   (`mix`: a `stands` form's change clip by the clip the unit fell on — the skin's `_mixSettings` into its idle;
+ *   (`endLen`: the seconds the closing clip is fitted to — a 重生's, RebornState's playback clip ÷ time;
+ *   `mix`: a `stands` form's change clip by the clip the unit fell on — the skin's `_mixSettings` into its idle;
  *   `face`: an enemy model's left / right (±1) as it enters the form — formFace)
  * @typedef {FormMode | { bySkill: readonly FormMode[], roles?: undefined }} FormSpec a FORMS mode, or one per picked skill
  * @typedef {{ change?: string | null, roles: SpineRoles }} TokenMode a manifest token mode (anims `tmodes[name]`)
@@ -1558,7 +1564,7 @@ export class UnitView {
       return rest.length ? rest : null;
     };
     const change = f ? unlate(f.change) : null;
-    if (f) this.actor.setForm(f.roles, change, f.end && dur > 0 ? { clip: f.end, in: dur, roles: next } : null, !!f.hold);
+    if (f) this.actor.setForm(f.roles, change, f.end && dur > 0 ? { clip: f.end, in: dur, roles: next, len: f.endLen } : null, !!f.hold);
     // (`cut`: the form ended by something that plays its own clip — 雪猎's reload cut by an attack: no `leave` clip)
     else if (prev) this.actor.setForm(null, prev.leave && !fx?.cut ? unlate(prev.leave) : null);
   }

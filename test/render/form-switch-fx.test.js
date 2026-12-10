@@ -56,6 +56,18 @@ test('a known form\'s switch: no stand-in puff (its clips draw it)', async () =>
   }
 });
 
+test('a husk\'s fx (逐火 ember, 再生: fallen → husk → its second 重生 → revived): no puff', async () => {
+  const L = await layer();
+  for (const defId of ['enemy_1288_duskls', 'enemy_1292_duskld', 'enemy_9010_acpupp']) {
+    const views = new Map([[1, view(defId)]]);
+    for (const [k, form, kind] of [['ember', 'fallen'], ['ember', 'husk'], ['revive', 'husk', 'rise'], ['revive', 'revived']]) {
+      const e = fxEvent(k, { x: 5, y: 5, id: 1, form, ...(kind ? { kind } : null) });
+      L.onEvent(e, views);
+      assert.equal(L.ownsFx(e), true, `${defId} ${k} ${form}`);
+    }
+  }
+});
+
 test('the walking 「不眠雪山」 giant\'s Giant / SnowyMountain switch: no puff either', async () => {
   const L = await layer();
   const v = view('enemy_9024_acsgnt', 'ally', { walks: true });

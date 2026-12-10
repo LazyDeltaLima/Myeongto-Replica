@@ -23,7 +23,8 @@ import { STATUS_KEYS } from '../../public/js/render/textures.js';
 const ENEMIES = JSON.parse(readFileSync(new URL('../../data/enemies.json', import.meta.url), 'utf8'));
 const ENEMIES_ACT3 = JSON.parse(readFileSync(new URL('../../data/seasons/act3autochess/enemies.json', import.meta.url), 'utf8'));
 
-const { HUSK_REBIRTH } = enemiesMod;
+/** The knock-out's 1 s 重生 and the ember's own 1 s born clip, both guarded. */
+const EMBER_UP = enemiesMod.HUSK_REBIRTH + 1;
 const clean = (h) => { assert.deepEqual(h.b.errors.map((e) => `${e.label}: ${e.message}`), []); checkInvariants(h.b); };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -341,11 +342,11 @@ describe('深池逐火: a fresh ember starts 隐匿 independently of the warrior
       assert.ok(a.blockedBy === wall && !b.blockedBy, 'block 1: the first warrior is blocked');
       h.b.kill(a, gun);
       const t0 = h.b.time;
-      assert.ok(a.alive && a.form === 'husk' && !a.blockedBy, 'the knock-out: 重生, its block ends at once');
+      assert.ok(a.alive && a.form === 'fallen' && !a.blockedBy, 'the knock-out: 重生, its block ends at once');
       assert.ok(!a.findBuff(stealthOffKey('ab:ember')), 'the old warrior\'s block cannot switch off the new 隐匿 source');
       h.step(3);
       assert.equal(b.blockedBy, wall, 'the blocker takes the next warrior');
-      h.run(HUSK_REBIRTH - 0.2);
+      h.run(EMBER_UP - 0.2);
       assert.ok(a.s.flags.invulnerable && !canTargetEnemy(gun, a, gun.profile), '重生: 无敌 + untargetable');
       h.run(0.4);
       assert.ok(!a.s.flags.untargetable && !a.blockedBy && a.s.flags.stealth, 'the ember walks, unblocked (the blocker is full)');
@@ -365,7 +366,7 @@ describe('深池逐火: a fresh ember starts 隐匿 independently of the warrior
     const a = put(h, 'enemy_1288_duskls', [9, 6]);
     h.b.kill(a, h.unit('t_gun'));
     assert.ok(!a.buffs.some((x) => x.key.startsWith('stealthOff')));
-    h.run(HUSK_REBIRTH + 0.1);
+    h.run(EMBER_UP + 0.1);
     assert.equal(hidden(h, a), true);
     clean(h);
   });
@@ -379,7 +380,7 @@ describe('深池逐火: a fresh ember starts 隐匿 independently of the warrior
       h.step(3);   // the blocker's next search (every 3 ticks)
       assert.equal(a.blockedBy, wall);
       h.b.kill(a, gun);
-      h.run(HUSK_REBIRTH + 0.1);
+      h.run(EMBER_UP + 0.1);
       assert.equal(a.blockedBy, wall, 'the free blocker takes the ember itself');
       assert.equal(hidden(h, a), false, 'blocking reveals the ember');
       stun(h, wall, STEALTH_RESTORE + 2);

@@ -253,8 +253,8 @@ export function enemyBuffSounds(fx, ex, unitOf) {
     case 'steal': return /^enemy_10084_hlegle/.test(def(ex.from)) ? [['hlegle:steal', null]] : [];
     case 'pulse': return ex.n > 0 && /^enemy_1234_dsubrl/.test(def(ex.id)) ? [['dsubrl:hit', null, ex.n]] : [];
     case 'link': return ex.kind === 'faithLink' && ex.n > 0 ? [['achunt:chain', null, ex.n]] : [];
-    case 'revive': { // the end of a 重生 (archetypes.js reborn / statue / husk)
-      const k = ex.kind === 'reborn' ? REBORN_SOUNDS[def(ex.id)] : ex.kind === 'fly' ? STATUE_SOUNDS[def(ex.id)] : ex.form === 'revived' ? REVIVE_SOUNDS[def(ex.id)] : null;
+    case 'revive': { // the end of a 重生 (archetypes.js reborn / statue), a husk's second one beginning ('rise': its listener buff's trigger)
+      const k = ex.kind === 'reborn' ? REBORN_SOUNDS[def(ex.id)] : ex.kind === 'fly' ? STATUE_SOUNDS[def(ex.id)] : ex.kind === 'rise' ? REVIVE_SOUNDS[def(ex.id)] : null;
       return k ? [[k, null]] : [];
     }
     case 'enemySkill':

@@ -645,21 +645,25 @@ function artsBarrier(amount, { key = 'ab:artsBarrier', whileUp = null, fxTag = n
 /**
  * "被击倒时暂时变为…，一段时间后重生" (talent Revive[Trigger]: 逐火 embers, 假想敌：再生's puppet). A knock-out of the first form is
  * no kill (credit, bounty and the kill count wait for the real death): HUSK_REBIRTH s of 重生 first — statuses cleared
- * (rebirthCleanse: a feared warrior is no unblockable ember), invulnerable, untargetable, unblockable, immobile, 失衡免疫
- * (PRTS 深池逐火战士 天赋 "被击倒后重生，持续1s，随后变为怨恨的余烬，1s内不移动且持有无敌+无法阻挡+失衡免疫"; PRTS 特殊机制 §重生) —
- * then the husk until `delay` s after that: `hits` HP of 特殊生命值机制 (every damage instance removes 1 — PRTS 特殊机制
+ * (rebirthCleanse: a feared warrior is no unblockable ember), invulnerable, untargetable, unblockable, immobile, 失衡免疫 —
+ * then the husk, which stands another `born` s (its mode's BornAnim cast, the embers' Start clip of 1 s; 再生's has no clip)
+ * as guarded as before (PRTS 深池逐火战士 天赋 "被击倒后重生，持续1s，随后变为怨恨的余烬，1s内不移动且持有无敌+无法阻挡+失衡免疫"; PRTS
+ * 特殊机制 §重生; the client's RebornState → Unit.DoReborn → SwitchMode → TriggerEnemySkill BornAnim, 2026-12-10) and lasts
+ * until `delay` s after its begin: `hits` HP of 特殊生命值机制 (every damage instance removes 1 — PRTS 特殊机制
  * §特殊生命值机制; engine flag hitCount), no attack (缴械), walking its route on — 隐匿 (`stealthy`: targetable only while
  * blocked and for 3 s after the husk's own block ends — targeting.js
  * enemyStealthed; drawn solid meanwhile) and / or unblockable (`unblock`: 再生's 傀儡 "不可被阻挡"). Killing the husk is
- * the real death; a husk still standing after `delay` s stands up in its first form with full HP, and every later
+ * the real death; a husk still standing after `delay` s goes through a second 重生 (the client's SwitchToRebornState: the
+ * same HUSK_REBIRTH s, as guarded, its statuses cleared) and stands up in its first form with full HP, and every later
  * knock-out starts it again ("一次又一次地站起").
  * `onHusk(b, e)` runs as the husk begins, after the 重生 ("进入此形态时": 再生's shields).
  * User report after 0.1.0 (#8): the v2.5 ember stood still, stealthed AND unblockable — nobody could ever target it.
- * fx (setForm): 'ember' {id, hits, dur, form: 'husk'} at the knock-out, 'revive' {id, form: 'revived'} when it stands
- * up (the renderer switches the model's clip set: render/units.js FORMS).
- * @param {{ hits: number | undefined, delay: number | undefined, stealthy?: boolean, unblock?: boolean, onHusk?: ((b: Battle, e: Unit) => unknown) | null, key?: string, mode?: string }} opts @returns {EnemyAbility}
+ * fx (setForm): 'ember' {id, dur, form: 'fallen'} at the knock-out, 'ember' {id, hits, dur, form: 'husk'} as the husk begins,
+ * 'revive' {id, kind: 'rise', form: 'husk'} as its second 重生 does (its sound), 'revive' {id, form: 'revived'} when it stands up (the
+ * renderer switches the model's clip set: render/units.js FORMS).
+ * @param {{ hits: number | undefined, delay: number | undefined, born?: number, stealthy?: boolean, unblock?: boolean, onHusk?: ((b: Battle, e: Unit) => unknown) | null, key?: string, mode?: string }} opts @returns {EnemyAbility}
  */
-function husk({ hits, delay, stealthy = true, unblock = false, onHusk = null, key = 'ab:ember', mode: toMode }) {
+function husk({ hits, delay, born = 0, stealthy = true, unblock = false, onHusk = null, key = 'ab:ember', mode: toMode }) {
   /** @param {Battle} b @param {Unit} e @param {EnemyAbility} a */
   const revive = (b, e, a) => {
     if (!e.alive || a.state !== 'husk') return;
@@ -671,19 +675,49 @@ function husk({ hits, delay, stealthy = true, unblock = false, onHusk = null, ke
     e.hp = e.s.maxHp;
     /** @type {AttackProfile} */ (e.profile).noAttack = a.noAtk;
     b.removeBuff(e, key);
-    b.removeBuff(e, `${key}:inv`);
+    b.removeBuff(e, `${key}:reborn`);
     if (e.route) e.route.pts = null;
     e.atkCd = 0;
     if (toMode !== undefined) mode(b, e, null);   // back to its first mode, its attack ready
     setForm(b, e, 'revived', 'revive');
   };
+  /** Guarded and standing: through a 重生 (no `t`: until begin / revive take it off) or for `t` s. @param {Battle} b @param {Unit} e @param {EnemyAbility} a @param {number} [t] */
+  const guard = (b, e, a, t) => {
+    a.rebornUntil = t ? b.time + t : Infinity;
+    const flags = { invulnerable: true, untargetable: true, unblockable: true, noMove: true, noDisplace: true };
+    b.addBuff(e, t ? { key: `${key}:inv`, visible: true, duration: t, flags } : { key: `${key}:reborn`, persist: true, flags });
+  };
+  /** The husk begins (the client's Unit.DoReborn). @param {Battle} b @param {Unit} e @param {EnemyAbility} a */
+  const begin = (b, e, a) => {
+    if (!e.alive || a.state !== 'husk') return;
+    rebirthCooldowns(e);
+    if (toMode !== undefined) mode(b, e, toMode);   // the husk's prefab mode; its blocked swing, if any, is an empty one — 逐火 embers' Prop `_combat`, data `attackAnim.modes.Prop.empty` —, and the husk is disarmed besides
+    b.addBuff(e, { key, visible: true, persist: true, flags: { disarm: true, ...(stealthy ? { stealth: true } : {}), ...(unblock ? { unblockable: true } : {}) } });
+    // its 无敌 is the status of the ember's own INVINCIBLE buff (the client's Prop-mode BornAnim enemy_duskls_invincible →
+    // enemy_duskls_revive_2; render/fxstatus.js draws a `…:inv` status by the enemy's `inv` effects, 2026-10-23)
+    if (born > 0) guard(b, e, a, born); else a.rebornUntil = b.time;
+    b.removeBuff(e, `${key}:reborn`);
+    setForm(b, e, 'husk', 'ember', { hits, dur: /** @type {number} */ (delay) + HUSK_REBIRTH });
+    if (onHusk) onHusk(b, e);
+    b.after(/** @type {number} */ (delay), () => rise(b, e, a), { owner: e });
+  };
+  /** Its second 重生 (the client's SwitchToRebornState, Enemy.DoFakeDeath again). @param {Battle} b @param {Unit} e @param {EnemyAbility} a */
+  const rise = (b, e, a) => {
+    if (!e.alive || a.state !== 'husk') return;
+    e.unbalanceUntil = -Infinity;
+    rebirthCleanse(b, e);
+    b._unblock(e);
+    guard(b, e, a);
+    if (e.route) e.route.pts = null;
+    b.fx('revive', { x: e.x, y: e.y, id: e.id, kind: 'rise', form: e.form });
+    b.after(HUSK_REBIRTH, () => revive(b, e, a), { owner: e });
+  };
   return {
     killed(c, b, e, a) {
-      // an HP loss (流失 bypasses 无敌) during the 1 s 重生 cannot cut it short
+      // an HP loss (流失 bypasses 无敌) during a 重生 (or the husk's born clip) cannot cut it short
       if (a.state === 'husk' && b.time < /** @type {number} */ (a.rebornUntil)) { e.hp = e.s.maxHp; return true; }
       if (a.state === 'husk' || !(/** @type {number} */ (hits) > 0) || !(/** @type {number} */ (delay) > 0)) return false;   // the husk's knock-out is the real death
       a.state = 'husk';
-      a.rebornUntil = b.time + HUSK_REBIRTH;
       e.unbalanceUntil = -Infinity;   // a 重生 is a forced state change: it ends a 失衡 (PRTS 失衡位移机制 「例如复活」)
       a.noAtk = /** @type {AttackProfile} */ (e.profile).noAttack;
       a.max = a.max ?? e.base.maxHp;
@@ -697,15 +731,10 @@ function husk({ hits, delay, stealthy = true, unblock = false, onHusk = null, ke
       e.lastAttackAt = -Infinity;                         // the snapshot shows no attack of the fallen warrior
       setHits(e, /** @type {number} */ (hits));
       hitCount(b, e, true);
-      b.addBuff(e, { key, visible: true, persist: true, flags: { disarm: true, ...(stealthy ? { stealth: true } : {}), ...(unblock ? { unblockable: true } : {}) } });
-      // its 无敌 is the status of the ember's own INVINCIBLE buff (the client's Prop-mode BornAnim enemy_duskls_invincible →
-      // enemy_duskls_revive_2; render/fxstatus.js draws a `…:inv` status by the enemy's `inv` effects, 2026-10-23)
-      b.addBuff(e, { key: `${key}:inv`, visible: true, duration: HUSK_REBIRTH, flags: { invulnerable: true, untargetable: true, unblockable: true, noMove: true, noDisplace: true } });
+      guard(b, e, a);
       if (e.route) e.route.pts = null;
-      setForm(b, e, 'husk', 'ember', { hits, dur: HUSK_REBIRTH + /** @type {number} */ (delay) });
-      // (`mode`: the husk's prefab mode, switched to as the 重生 ends — Unit.DoReborn → SwitchMode; its blocked swing, if any, is an empty one — 逐火 embers' Prop `_combat`, data `attackAnim.modes.Prop.empty` —, and the husk is disarmed besides)
-      b.after(HUSK_REBIRTH, () => { if (e.alive && a.state === 'husk') { rebirthCooldowns(e); if (toMode !== undefined) mode(b, e, toMode); if (onHusk) onHusk(b, e); } }, { owner: e });
-      b.after(HUSK_REBIRTH + /** @type {number} */ (delay), () => revive(b, e, a), { owner: e });
+      setForm(b, e, 'fallen', 'ember', { dur: HUSK_REBIRTH });
+      b.after(HUSK_REBIRTH, () => begin(b, e, a), { owner: e });
       return true;
     },
   };
@@ -905,13 +934,13 @@ const kitStun3 = (ab) => [nthAttackStatus(nthOf(ab.sk.stuncombat), 'stun', (ab.s
 /** @type {AbKit} */
 const kitSelfFear = (ab) => [selfFear(ab)];
 
-/** 深池逐火战士 / 精锐战士 / 护卫: knock-out ⇒ 1 s 重生 ⇒ a walking, 隐匿, disarmed 余烬 / 火灰 of prop_max_hp hits for `interval` s
+/** 深池逐火战士 / 精锐战士 / 护卫: knock-out ⇒ 1 s 重生 ⇒ 1 s of its born clip ⇒ a walking, 隐匿, disarmed 余烬 / 火灰 of prop_max_hp hits for `interval` s
  *  (PRTS 深池逐火战士 天赋: "基础最大生命值临时变为5…具有特殊生命值机制，不进行攻击，获得隐匿、缴械，10s后若未被击倒则变回战士形态并恢复所有
  *  生命"); blocking it lifts the 隐匿, so its blocker (and every operator in range) can beat it — also during the 3 s
  *  after the ember's own block ends (Battle._stealthSwitch). The warrior's former block ends before this new
  *  隐匿 source is added, so an unblocked fresh ember starts hidden (client prefab talent `Invisible`, see husk()).
  * @type {AbKit} */
-const kitEmber = (ab) => [husk({ hits: T(ab, 'Revive[Trigger].prop_max_hp'), delay: T(ab, 'Revive[Trigger].interval'), mode: 'Prop' })];
+const kitEmber = (ab) => [husk({ hits: T(ab, 'Revive[Trigger].prop_max_hp'), delay: T(ab, 'Revive[Trigger].interval'), born: ab.sk.BornAnim?.cast?.dur ?? 0, mode: 'Prop' })];
 
 /**
  * 萨卡兹枯朽战士 / 组长 · death: 【污染秽蚀】 (PRTS 天赋 "{{特殊机制|死亡爆炸}}（释放半径2.0，持续8s的【污染秽蚀】）"). Silenced at its

@@ -9,6 +9,8 @@ import { canTargetEnemy, enemyStealthed, stealthOffKey } from '../../server/sim/
 const WALL = chessRec({ id: 't_ember_wall', profession: 'TANK',
   stats: { atk: 0, maxHp: 1e7, blockCnt: 1 }, skill: null });
 const quiet = () => ({ trait: { noAttack: true } });
+/** The knock-out's 1 s 重生 and the ember's own 1 s born clip (Skills/BornAnim Start), both guarded. */
+const EMBER_UP = enemies.HUSK_REBIRTH + 1;
 const KEYS = ['enemy_1288_duskls', 'enemy_1288_duskls_2', 'enemy_1292_duskld'];
 function arena() {
   const h = makeBattle({ content: 'generic', extraContent: [enemies], seed: 7,
@@ -25,7 +27,7 @@ for (const key of KEYS) {
     const h = arena(), wall = h.unit('t_ember_wall');
     const e = put(h, key), next = put(h, 'enemy_1007_slime', 5.3);
     h.step(3); assert.equal(e.blockedBy, wall);   // the wall's next search (every 3 ticks)
-    h.b.kill(e, null); h.run(enemies.HUSK_REBIRTH + 0.1);
+    h.b.kill(e, null); h.run(EMBER_UP + 0.1);
     assert.equal(next.blockedBy, wall); assert.equal(enemyStealthed(e), true);
     // Reveal by a new block, then release the husk's own block and let it stand up.
     h.b.kill(next, null); h.step(3); assert.equal(e.blockedBy, wall);   // the wall's next search (every 3 ticks)
@@ -34,7 +36,7 @@ for (const key of KEYS) {
     assert.equal(enemyStealthed(e), false);
     assert.ok(h.runUntil(() => e.form === 'revived', 15));
     assert.equal(!!e.s.flags.stealth, false); assert.equal(e.hp, e.s.maxHp);
-    h.b.kill(e, null); h.run(enemies.HUSK_REBIRTH + 0.1);
+    h.b.kill(e, null); h.run(EMBER_UP + 0.1);
     assert.equal(e.form, 'husk'); assert.equal(e.blockedBy, null);
     assert.equal(enemyStealthed(e), true);
     assert.equal(e.findBuff(stealthOffKey('ab:ember')), null);
@@ -47,7 +49,7 @@ for (const key of KEYS) {
     h.step(3); assert.equal(e.blockedBy, wall);   // the wall's next search (every 3 ticks)
     h.b.kill(e, null);
     h.b.addBuff(e, { key: 'test:reveal', flags: { reveal: true } });
-    h.run(enemies.HUSK_REBIRTH + 0.1);
+    h.run(EMBER_UP + 0.1);
     assert.equal(next.blockedBy, wall); assert.equal(e.blockedBy, null);
     assert.equal(enemyStealthed(e), false);
     assert.equal(canTargetEnemy(null, e, { canHitFly: false }), true);

@@ -660,8 +660,12 @@ upstream v0.2.3과 그 뒤 미병합 PR 가운데, 우리에게도 같은 버그
   버프가 무적·저지 불가·失衡 면역을 주고, 그것이 끝나면 빈 자리가 있는 저지 오퍼레이터가 다시 막아 보이게 된다. 사용자 기억(「저지된 채 쓰러지면 아주
   잠깐 은신되었다가 다시 보였다」 = 은신으로 시작 → 같은 오퍼레이터가 다시 막음)과 맞는다. 0.1.1 제보(아무도 못 치는 余烬)는 돌아오지 않는다: 余烬은 걷고
   막을 수 있으며, 막히면 보이고 죽는다. 공식에서도 余烬을 잡는 방법은 빈 저지 자리·반은신(反隐)·많은 타격이다.
-  남은 차이 **[미확인]**: 공식은 「재생(RebornState) 시간 → 余烬 모드 + Start」 두 단계로 보이는데 우리는 1 s 하나(`HUSK_REBIRTH`)이고, 재생 중에도
-  은신 표시가 켜져 있다(공식은 그때 아직 전사 모드라 불투명). RebornData의 시간 값은 못 읽었다.
+  **재생은 두 단계이고 일어설 때도 한 번 더 있다**(2026-12-10, 공식 클라에서 확인 — `RebornTalent.AssignData`의 `rebornTime`은 블랙보드 `duration`, 없으면 1이고 이 적들의
+  데이터엔 없음): 쓰러지면 `RebornState` 1초(전사 모드 그대로, 무적·저지 불가) → `Unit.DoReborn`이 모드 `Prop`으로 바꾸고 그 모드의 `Revive[Trigger]` 버프가 `BornAnim` 스킬을
+  켬(`TriggerAbility` → `TriggerEnemySkill`; `Start` 클립 1초 동안 무적·저지 불가·부유 면역, 서 있음) → 남은 시간 걷는 불씨 → `Prop`이 붙은 지 `interval`(10초) 뒤 `SwitchToRebornState`로 다시
+  `RebornState` 1초(상태 청소, 저지 풀림, 무적) → 전사로 일어섬. 쓰러진 때부터 1 + 10 + 1 = 12초. 가상적: 재생(`enemy_9010_acpupp`)도 같은 구조지만 `BornAnim`에 클립 키가 없어
+  그 단계가 0초다(1 + 15 + 1). 시뮬 `archetypes.js husk`: fx `ember` form `fallen`(1초, 아직 은신 아님) → `ember` form `husk`(은신·무장 해제 버프와 `:inv` 무적 `born`초 — 데이터
+  `skillCast.bornanim.dur`) → `revive` `kind: 'rise'`(둘째 재생 시작) → `revive` form `revived`. 이전에는 재생 1초 하나에 불씨 은신이 처음부터 켜졌고 10초 뒤 바로 일어섰다(11초).
   golden: roster 001·003·025·034·048, bonds bond-maniShip-high, matches solo-ABYSS-1·coop4-FUNNY-6·solo-HARD-9-boosted. 테스트
   `test/sim/ember-initial-stealth.test.js`(PR), `test/sim/feedback2-surtr-stealth.test.js`(PR로 갱신), `test/match/ember-stealth-real.test.js`(실제 대전 경로).
 - **香槟炸弹: 무적(HP 손실 없음)·禁疗·아군 선택 제외** (upstream `5f98baec` + PR #476 by @Siornya, v0.2.4 `6bfc0827`이 받은 판; **관리자 결정 2026-10-11**

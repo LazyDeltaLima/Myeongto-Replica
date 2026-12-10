@@ -67,17 +67,19 @@ test('“碎铳之簧” 追逐模式 names achunt_dog_silence; 扎罗 holds `ab
   assert.equal(h.eventsOf('status').filter((x) => x[1] === wolf.id && x[2] === 'ab:aweAura' && x[3] === 1).length, 1);
 });
 
-test('the 逐火 ember\'s 1 s 重生 无敌 is a visible `…:inv` status (the render draws the enemy\'s INVINCIBLE buff effect)', () => {
+test('the 逐火 ember\'s 无敌 over its 1 s born clip is a visible `…:inv` status (the render draws the enemy\'s INVINCIBLE buff effect)', () => {
   const h = arena();
   h.step();
   const e = put(h, 'enemy_1288_duskls', [5, 8]);
   h.run(0.1);
   h.b.dealDamage(null, e, { amount: e.s.maxHp * 2, type: 'true' });
   h.run(0.1);
-  assert.ok(e.alive && e.form === 'husk');
+  assert.ok(e.alive && e.form === 'fallen' && !e.findBuff('ab:ember:inv'), 'the 重生 before it: the warrior\'s fall, no effect of the ember');
+  h.run(1);
+  assert.ok(e.form === 'husk');
   assert.ok(h.eventsOf('status').some((x) => x[1] === e.id && x[2] === 'ab:ember:inv' && x[3] === 1));
   h.run(1.2);
-  assert.ok(!e.findBuff('ab:ember:inv'), 'over after the 重生');
+  assert.ok(!e.findBuff('ab:ember:inv'), 'over after the born clip');
 });
 
 test('重弩突袭者 直击: a unit up to 0.5 above it is in line, one 0.4 below is not (client Y offsets −0.5…0.1)', () => {

@@ -45,10 +45,12 @@ for (const key of ['enemy_1288_duskls', 'enemy_1292_duskld']) {
     run(0.5);
     assert.equal(e.blockedBy, yak, 'the warrior is blocked');
     b.kill(e, yak);
-    assert.ok(e.alive && e.form === 'husk' && !e.blockedBy, 'the knock-out: 重生, its block ends at once');
+    assert.ok(e.alive && e.form === 'fallen' && !e.blockedBy, 'the knock-out: 重生, its block ends at once');
+    run(HUSK_REBIRTH + 0.1);
+    assert.equal(e.form, 'husk');
     assert.equal(enemyStealthed(e), true, 'the fresh ember is 隐匿 (no window from the warrior\'s old block)');
-    run(HUSK_REBIRTH + 0.3);
-    assert.equal(e.blockedBy, yak, 'after the 重生 the defender (a free slot) blocks the ember');
+    run(1 + 0.2);   // its born clip (Start, 1 s)
+    assert.equal(e.blockedBy, yak, 'after its born clip the defender (a free slot) blocks the ember');
     assert.equal(enemyStealthed(e), false, 'blocked: revealed');
     assert.ok(canTargetEnemy(yak, e, yak.profile), 'and targetable');
     const hits = e.hp;

@@ -1458,7 +1458,7 @@
   모드 버프가 없고 새 모드는 재생 끝에. 새로 그려지는 것: 해방 `common_V015_ liberation_01/02_start`·건장한 죄수 `enemy_vofsd_attack_01_buff`·중범죄수
   `enemy_vofsd_def_down_01`, 석상 굴절 `enemy_dushdo_2_buff_01`·석상 모드 `enemy_dugago _2_buff_01`, 불씨 `enemy_duskls/duskld_idle_2`, '거대하고 못생긴 것'
   기계 모드 넷(`mcmstr_buff_01/02/03_start`·`_02_start_02`), 표류체 `enemy_syufo_C1/C2_buff_01`, 동글이·액젓 추천자·양배추 씨앗·변종 맹글러비스트 α 등.
-  [차이: 불씨의 Prop은 공식에선 1초 重生 끝의 `DoReborn` → `SwitchMode`로 온다(공식 클라에서 확인) — 시뮬 form 'husk'가 쓰러질 때 바뀌어 우리는 그때부터]
+  불씨의 Prop은 1초 재생 끝의 `DoReborn` → `SwitchMode`로 온다(공식 클라에서 확인) — 시뮬도 그때 form 'husk'(그 전 1초는 'fallen', 2026-12-10)라 모드 버프가 그때 붙는다.
 - **래트킹 NoShield (2026-10-23)**: 마지막 층 `mousek_shield[c]`(템플릿 `mousek_shield_end`)가 끝나면 모드 NoShield로 바뀌고 그 모드의
   `mousek_t[effect]` → `mousek_buff_01_end`가 붙는다. 시뮬 `artsBarrier` `brokeForm`: 방벽이 다 깨질 때 form 'noShield'를 'shieldBreak' fx에 실음
   (새 이벤트 없음) → 위 모드 버프. (이 이펙트는 `pfx_enemy_*`가 아니라 래트킹 전용 묶음 `mousek`에 있다.)
@@ -1467,7 +1467,7 @@
   모두 0. `enemy_bindings.py`가 RebornTalent(와 `_effects`·`_modeIndex`가 같은 하위 클래스 `ManualTriggerRebornTalent` — 필드가 RebornTalent 그대로;
   MonoScript `-9067469794004961147` = `Torappu.Battle.ManualTriggerRebornTalent`, 클라 MonoScript 번들의 `m_ClassName`으로 2026-10-31 확인)의 것을 렌더 표 `reborn` [{ mode?, fx, clear, to }]로 쓰고 뽑는다. 렌더 `fxgame.js erebornFx`: 시뮬 form이 'reborn'이 되는
   순간(리더 reborn()) — 제셀톤 `enemy_jakill_reborn_01~03_start`; 또는 form의 닫는 클립(units.js FORMS `end`)이 시작될 때 — 불씨가 일어서는
-  `Revive`에 Prop 모드의 RebornToDefault `enemy_duskls_revive_3`·`_4`, 불꽃 가디언 `enemy_duskld_revive_1`·`_2`(시뮬은 그 클립이 끝날 때 일어섬).
+  `Revive`에 Prop 모드의 RebornToDefault `enemy_duskls_revive_3`·`_4`, 불꽃 가디언 `enemy_duskld_revive_1`·`_2`(시뮬은 그 클립 1초, 곧 둘째 재생이 끝날 때 일어섬).
 - **재생을 다루는 능력 (2026-10-31, 공식 클라에서 확인)**: RebornTalent `_useAbilityToHandle`이면 `_OnRebornAfterFakeDeath`가 `_abilityName`의 붙은 능력을 가짜 죽음 때
   `CastDirectly`로 시작하고(`_finishHandleAbilityAfterReborn`이면 재생 끝에 `InterruptIfNot`), 그 능력의 시전 이펙트·`BuffToOwner`가 그 능력의 사건(ON_CAST_START·ON_ATTACK_FINISH·ON_CAST_END)에
   돈다. 이 모드에 나오는 적 7종이 그렇다(EN 적 프리팹 스캔): 자로(늑대 군주) 「Reborning」, 주인공 진영 캐릭터 `enemy_10098_crhro`, 무덤지기 석상·성난 무덤지기 석상 `enemy_1172_dugago`·`_2`,
@@ -1486,7 +1486,7 @@
   (가짜 죽음 때 — 이것이 그려지면 시뮬 자폭의 대신 그림인 'telegraph'·'explode' `mechBomb` 고리·폭발은 안 그림), 데겐블레허 `enemy_blkswb_reborn_loop_01`·`_02`·`_weapon_01`·`_02`·`_start_01`,
   '어벤져' `enemy_reid_revive_01`·`_02`. 재생 중에 처음 보인 적(뷰가 늦게 만들어짐)은 그 뒤 사건만. 재생 끝에 시뮬 상태로 넘길 때 같은 이펙트를 새로 시작한다
   [추정·화면: 공식은 같은 버프라 이어짐 — 루프라 거의 안 보일 것]. [화면 미확인]
-- **불씨의 1초 무적 (2026-10-23)**: 시뮬 `husk`의 1초 무적 버프를 `ab:ember:inv`(보임)로 — 상태가 `…:inv`면 그 적의 INVINCIBLE 버프 이펙트(`inv`)를
+- **불씨의 1초 무적 (2026-10-23, 2026-12-10 재생 뒤 `BornAnim` 1초로 옮김 — `sim.md` 「재생은 두 단계이고」)**: 시뮬 `husk`의 `BornAnim` 무적 버프를 `ab:ember:inv`(보임)로 — 상태가 `…:inv`면 그 적의 INVINCIBLE 버프 이펙트(`inv`)를
   그리는 기존 길로 Prop BornAnim `enemy_duskls_invincible` → `enemy_duskls_revive_2`(불꽃 가디언은 이펙트 없음). 전투 golden은 status 수만 움직임.
 - **자로 【远古威慑】 오퍼레이터 쪽 (2026-10-23)**: `CommonAbilities/FearAura/Aura`가 범위 안 오퍼레이터에게 거는 `enemy_wlfmster_fear`의
   overrideEffectKey `enemy_wlfmster_B_buff_02_02` — 시뮬 `ab:ancientAwe`(보임) → `fxstatus.js KEY_FX`.

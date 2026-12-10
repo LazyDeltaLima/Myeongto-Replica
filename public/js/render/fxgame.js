@@ -470,7 +470,9 @@ const loadEnemyModes = () => (enemyModesPromise ||= getJson(ENEMY_MODES_URL));
  * the second form ('form2'), not the 重生 ('reborn') itself.
  */
 const PRISONER_MODES = Object.freeze({ warning: 'R', liberty: 'L' });
-const EMBER_MODES = Object.freeze({ husk: 'Prop' });
+const EMBER_MODES = Object.freeze({ husk: 'Prop' });   // ('fallen', its 重生 before, is still the warrior's mode: Unit.DoReborn switches at its end)
+/** The forms a husk goes through (server content/enemies/archetypes.js husk). */
+const HUSK_FORMS = new Set(['fallen', 'husk', 'revived']);
 const STATUE_MODES = Object.freeze({ stone: 'Stone', fly: 'Fly' });
 const HEADSHOT_MODES = Object.freeze({ HeadShot: 'HeadShot' });
 /** 2026-11-11: the sim's 'explode' kinds that are an enemy's official shot bursting where it touched (fxgame eshotBlast). */
@@ -10119,6 +10121,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
             formHeldEnd(e[4], views);   // 2026-11-12: 暴走食人花's digest
             if (formSwitchOnly(e[4], views)) ownFx.add(e);   // 2026-11-12: a known form's switch, no puff
           }
+          // 2026-12-10: a husk's (逐火 ember, 再生: server archetypes.js husk) own fx too — clips and its own effects draw it
+          if (e[1] !== 'phase' && e[4]?.id != null && HUSK_FORMS.has(/** @type {string} */ (e[4].form)) && formSwitchOnly(e[4], views)) ownFx.add(e);
           // 2026-12-07: 吉兆飞鳞's 'phase' { buff, on }; any fx { buff, ev } (喷气人's 'telegraph' takeoff, 'phase' landing)
           if ((e[1] === 'phase' || e[4]?.ev != null) && e[4]?.id != null && typeof e[4].buff === 'string' && ebuffSwitch(e[4], views)) ownFx.add(e);
           if (acBossFx(e, views)) { ownFx.add(e); return; }   // 2026-11-10: 假想敌：茧 / 鳍 (规程)

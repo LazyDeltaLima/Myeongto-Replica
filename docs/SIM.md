@@ -448,20 +448,20 @@ unblockable ember — nor one feared by the knocking-out hit itself (the 重生'
 `Battle.applyStatus`). 重生 / form changes: `reborn()` (first knock-out → second
 form; fx forms 'reborn' → 'form2'), `statue()` (守墓石像: melee only while blocked; first knock-out → 10 s unblockable,
 immobile statue → a flyer with ranged arts attacks that skip flyers; forms 'stone' → 'fly'), `husk()` (talent
-Revive[Trigger], every knock-out: 1 s 重生 — 无敌, 无法阻挡, immobile — then a hit-count husk that
-walks its route on: the 深池逐火 余烬 / 火灰 are 隐匿 and disarmed, so only a blocked or revealed one — or one within 3 s
+Revive[Trigger], every knock-out: 1 s 重生 — 无敌, 无法阻挡, immobile — then a hit-count husk (an ember stands
+guarded for its 1 s born clip first) that walks its route on: the 深池逐火 余烬 / 火灰 are 隐匿 and disarmed, so only a blocked or revealed one — or one within 3 s
 of its own block's end — can be targeted or struck by operators. The warrior's block ends before the husk gains its
 new 隐匿 source; an unblocked fresh husk starts hidden (client `Enemy.DoFakeDeath` → `ReleaseFromBlocker` before the
 ember mode's `Invisible` talent attaches; upstream PR #465, superseding §22.8's assumed order). This applies to
 radius area damage too (`Battle.foesInRadius`, PRTS 作战机制 §AOE伤害判定 — until 0.1.1 it reached an unblocked
 one); 假想敌：再生's 傀儡 is unblockable and, as it begins, shields the other enemies within 1.8; a husk
-still standing after `Revive[Trigger].interval` s stands up again with full HP),
+still standing after `Revive[Trigger].interval` s goes through a second 1 s 重生 and stands up again with full HP),
 转译基底·α (its original form cancels every damage instance, and an HP loss stops at 1 HP; the 4th physical / arts
 instance or a block starts a 2 s change). Each form change goes through `setForm(b, e, form, fxKind, params)`: the
 unit keeps it (`e.form`, published as UnitInfo `form`, so a view built mid-battle from `fieldMeta()` — a watched
 teammate's field, 联防 observers, a reconnect — starts in it: `render/app/info.js renderInfo` hands it to the view) and the
 fx announces it as its `form`: a 'phase' fx (crawl, translator_*, a prisoner's 'warning' — also its `kind`), 'ember'
-('husk'), 'revive' ('revived' / 'form2' / 'fly'), 'telegraph' ('reborn'), 'stone' ('stone') or 'liberate' (a prisoner's
+('fallen', then 'husk'), 'revive' ('revived' / 'form2' / 'fly'), 'telegraph' ('reborn'), 'stone' ('stone') or 'liberate' (a prisoner's
 'liberty'; `forced` 1 when another's liberation freed it — 重犯, 杰斯顿) — render/units.js FORMS. An operator has one
 form too: a 傀儡师's <替身> (`professions.js installDollkeeper`: `u.form` 'doll' from the switch to it — fx 'substitute'
 `{ form: 'doll', dur }` — until the switch back, fx 'swap' `{ form: null }`, or its knock-out, fx 'dollEnd' `{ form: null }`

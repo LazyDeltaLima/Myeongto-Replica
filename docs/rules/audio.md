@@ -1186,7 +1186,7 @@
     `enemy_wlfmster_reborn_start`) → fx `telegraph` `reborn`; '거대하고 못생긴 것' 다시 일어설 때(RebornTalent 버프 `mcmstr_t_state_1[reborn]`,
     `Unit.DoReborn`이 붙임) → fx `revive` `reborn`; 무덤지기 석상·성난 무덤지기 석상 날아오를 때(`Switch2Fly/Born2Fly` `dugago_reborn`) → fx `revive`
     `fly`; 더블린 불꽃 전사·정예 불꽃 전사·불꽃 가디언이 일어설 때(Prop 모드 `Revive[Trigger]`, 5초 한 번 ON_BUFF_TRIGGER), 가상적: 재생이 일어설 때
-    (`enemy_acpupp_revive_listener` 트리거의 PlayAudio `acpupp_revive_1`) → fx `revive` `revived`.
+    (`enemy_acpupp_revive_listener` 트리거의 PlayAudio `acpupp_revive_1`) → 둘째 재생이 시작될 때의 fx `revive` `rise`(2026-12-10, 트리거가 그 시작이다).
   - 제트맨 착지: `enemy_balloon_s[fly]`가 끝날 때 만드는 `balloon_s[land]`의 audioSignal → 상태 `ab:takeoff`가 꺼질 때(`enemyStatusOffSound`).
   - 확인: `test/audio-enemy-buff-sounds.test.js`(뱅크·키·AudioManager 재생, battleHarness 중범죄수 해방의 `forced`·덕로드 한 번·딩페이 `n`). 묶음 가는
     golden 그대로(새 fx 종류 없음). [화면 미확인]

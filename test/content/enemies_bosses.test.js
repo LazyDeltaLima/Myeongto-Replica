@@ -442,7 +442,7 @@ for (const key of ['enemy_1200_msfjin', 'enemy_1204_msfhu', 'enemy_1288_duskls']
     h.step();
     const e = put(h, key, [10, 7]);
     const g = h.unit('t_mage');
-    if (/duskls/.test(key)) { killed(h, e, g); assert.ok(e.alive, 'ember'); h.run(HUSK_REBIRTH + 0.05); }
+    if (/duskls/.test(key)) { killed(h, e, g); assert.ok(e.alive, 'ember'); h.run(HUSK_REBIRTH + E[key].skillCast.bornanim.dur + 0.05); }
     const hits = e.s.maxHp;
     assert.ok(hits > 1 && hits <= 30);
     let n = 0;
@@ -630,7 +630,7 @@ for (const key of ['enemy_1203_sfhu', 'enemy_1203_sfhu_2']) {
 }
 
 for (const key of ['enemy_1288_duskls', 'enemy_1288_duskls_2', 'enemy_1292_duskld']) {
-  test(`${nm(key)}: knocked out ⇒ ${HUSK_REBIRTH} s 重生, then a walking, disarmed, 隐匿 ember needing ${tb(key, 'Revive[Trigger].prop_max_hp')} hits; full HP again ${tb(key, 'Revive[Trigger].interval')} s later`, () => {
+  test(`${nm(key)}: knocked out ⇒ ${HUSK_REBIRTH} s 重生, its 1 s born clip, then a walking, disarmed, 隐匿 ember needing ${tb(key, 'Revive[Trigger].prop_max_hp')} hits; full HP again ${tb(key, 'Revive[Trigger].interval')} + ${HUSK_REBIRTH} s after the 重生`, () => {
     const h = arena({ units: [{ chessId: 't_gun', row: 12, col: 3 }] });
     h.step();
     const e = put(h, key, [10, 7]);
@@ -640,15 +640,20 @@ for (const key of ['enemy_1288_duskls', 'enemy_1288_duskls_2', 'enemy_1292_duskl
     assert.equal(e.s.maxHp, tb(key, 'Revive[Trigger].prop_max_hp'));
     assert.ok(e.s.flags.invulnerable && e.s.flags.unblockable && e.s.flags.noMove, '重生');
     h.run(HUSK_REBIRTH + 0.05);
+    const born = E[key].skillCast.bornanim.dur, iv = tb(key, 'Revive[Trigger].interval');
     assert.ok(e.s.flags.stealth && e.s.flags.disarm && e.profile.noAttack, '余烬: 隐匿, 缴械');
-    assert.ok(!e.s.flags.unblockable && !e.s.flags.noMove, 'blockable, walks');
-    h.run(tb(key, 'Revive[Trigger].interval'));
+    assert.ok(e.s.flags.invulnerable && e.s.flags.unblockable && e.s.flags.noMove, 'its born clip (Skills/BornAnim): guarded, standing');
+    h.run(born);
+    assert.ok(!e.s.flags.invulnerable && !e.s.flags.unblockable && !e.s.flags.noMove, 'blockable, walks');
+    h.run(iv - born);
+    assert.ok(e.s.maxHp < max && e.s.flags.invulnerable && e.s.flags.noMove, 'its second 重生');
+    h.run(HUSK_REBIRTH);
     assert.equal(e.s.maxHp, max);
     assert.equal(e.hp, max);
     assert.ok(!e.s.flags.stealth);
     // an ember hit N times dies for good
     killed(h, e, null);
-    h.run(HUSK_REBIRTH + 0.05);
+    h.run(HUSK_REBIRTH + born + 0.05);
     for (let i = 0; i < tb(key, 'Revive[Trigger].prop_max_hp'); i++) h.b.dealDamage(null, e, { amount: 1, type: 'arts' });
     assert.ok(!e.alive);
   });
@@ -669,7 +674,7 @@ test(`${nm('enemy_9010_acpupp')}: knocked out ⇒ an unblockable 15-hit 傀儡 t
   assert.equal(o.hp, hp, 'shield negates the hits');
   h.b.dealDamage(null, o, { amount: 100, type: 'phys' });
   assert.ok(o.hp < hp);
-  h.run(tb('enemy_9010_acpupp', 'Revive[Trigger].interval') + 0.1);
+  h.run(tb('enemy_9010_acpupp', 'Revive[Trigger].interval') + HUSK_REBIRTH + 0.1);
   assert.equal(e.hp, E.enemy_9010_acpupp.stats.maxHp);
   assert.ok(!e.s.flags.unblockable);
 });

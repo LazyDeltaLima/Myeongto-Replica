@@ -86,13 +86,8 @@ const OPEN = Object.freeze({
   'enemy_9015_acstmb 2': '(as enemy_9014_acstma)',
   'enemy_10027_vtsk appear': 'content/local-patch.js barrage: no Skill_1 cast (6.033 s)',
   'enemy_1511_mdrock occupy': 'whether this mode casts it (its selector wants tower_t_4[mark]) is not read yet',
-  // not classified yet: a client read decides
-  'enemy_1288_duskls bornanim': 'mode Prop\'s BornAnim plays Start (1 s) as the ember comes; FORMS EMBER changes on Die',
-  'enemy_1288_duskls_2 bornanim': '(as enemy_1288_duskls)',
-  'enemy_1292_duskld bornanim': '(as enemy_1288_duskls)',
-  'enemy_2085_skzjxd show': 'Skills/Show (Special 3.833 s), started by mode Shield_Back\'s ShowTrigger; the kit has no modes',
+  'enemy_2085_skzjxd show': 'Skills/Show (Special 3.833 s), every 30 s in mode Shield_Back (it faces the bigger crowd, walking the other way); the kit has no modes',
   'enemy_2085_skzjxd_2 show': '(as enemy_2085_skzjxd)',
-  'enemy_1512_mcmstr cuttree': 'TileTrigger on a preferred trap_015_tree / tile_wooden_wall tile (none in this mode): whether it takes another tile',
 });
 
 /** The clip of a skillCast record (a group: its first one-clip child), 'CHAN' for a channel. @param {any} r @returns {string | null} */

@@ -844,7 +844,7 @@ test('活性源石: one effect per unit — contact restarts its duration, it en
   checkInvariants(h2.b);
 });
 
-test('活性源石: a 重生 clears the lasting effect — a 深池逐火战士 that crossed the tile, knocked out off it, stands up from its ember after 1 + 10 s', REAL, () => {
+test('活性源石: a 重生 clears the lasting effect — a 深池逐火战士 that crossed the tile, knocked out off it, stands up from its ember after 1 + 10 + 1 s', REAL, () => {
   const key = 'enemy_1288_duskls';
   const delay = ds.getEnemy(key).talent['Revive[Trigger].interval'];
   // it crosses (11,6) going left, then waits on (11,4), off the tile
@@ -860,12 +860,12 @@ test('活性源石: a 重生 clears the lasting effect — a 深池逐火战士 
   h.b.dealDamage(null, e, { amount: e.hp + 1e6, type: 'true', canDodge: false });
   assert.ok(e.alive, 'knocked out into its ember');
   assert.equal(e.findBuff('terrain:infection'), null, 'the 重生 cleared it');
-  h.run(HUSK_REBIRTH + delay - 0.5);
+  h.run(HUSK_REBIRTH + delay + HUSK_REBIRTH - 0.5);
   assert.ok(e.alive && e.s.maxHp < max, 'still the ember');
   assert.equal(e.hp, e.s.maxHp, 'no tick took one of its hits');
   h.run(1);
   assert.ok(e.alive);
-  assert.equal(e.s.maxHp, max, `stood up ${HUSK_REBIRTH} + ${delay} s after the knock-out`);
+  assert.equal(e.s.maxHp, max, `stood up ${HUSK_REBIRTH} + ${delay} + ${HUSK_REBIRTH} s after the knock-out`);
   assert.equal(e.hp, max);
   assert.equal(e.findBuff('terrain:infection'), null);
   checkInvariants(h.b);

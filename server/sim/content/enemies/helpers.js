@@ -39,7 +39,8 @@ export const EROSION = 'erosion';
 /** Official erosion burst on operators (gamedata_const termDescriptionDict ba.dt.erosion; engine constants ELEMENT.erosion.ally). */
 export const EROSION_BURST = Object.freeze({ defDown: ELEMENT.erosion.ally.defDown, physDamage: ELEMENT.erosion.ally.damage });
 
-/** 重生 of a Revive[Trigger] knock-out before its husk (PRTS 深池逐火战士 and 假想敌：再生 天赋: "被击倒后重生，持续1s，随后变为
+/** 重生 of a Revive[Trigger] knock-out before its husk, and of the husk before it stands up again: the client's RebornTalent
+ *  time, its blackboard `duration`, 1 when the data gives none (checked 2026-12-10; PRTS 深池逐火战士 and 假想敌：再生 天赋: "被击倒后重生，持续1s，随后变为
  *  怨恨的余烬 / 再生状态，1s内不移动且持有无敌+无法阻挡+失衡免疫"; both models' knock-out clips last 1 s). */
 export const HUSK_REBIRTH = 1;
 

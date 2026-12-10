@@ -38,6 +38,9 @@ export const NOT_CAST = Object.freeze({
   'enemy_10081_mpplai changetod': 'form translator_shushi, change A_Die_D (enemies/leaders.js kitTranslator)',
   'enemy_1425_lrcmra triggeranim': 'activated: form Originium, change Skill (enemies/special.js kitChimera)',
   'enemy_1425_lrcmra_2 triggeranim': '(as enemy_1425_lrcmra)',
+  'enemy_1288_duskls bornanim': 'the ember begins: form husk, change Start, its 1 s guarded (enemies/archetypes.js husk `born`)',
+  'enemy_1288_duskls_2 bornanim': '(as enemy_1288_duskls)',
+  'enemy_1292_duskld bornanim': '(as enemy_1288_duskls)',
   'enemy_2025_syufo recoveranim': 'mode Normal\'s own skill, cast as it comes: form crawl, change Change (enemies/element.js kitSyufo)',
   // … not used in this mode
   'enemy_1373_ltnhor attacktwotarget_enthu': 'the 激昂 mode\'s: no 乐团 mode switch here (enemies/critic.js: no env_008 audio switcher in any level)',
@@ -46,6 +49,7 @@ export const NOT_CAST = Object.freeze({
   'enemy_1376_ltndru_2 aoeattack_enthu': '(as enemy_1376_ltndru)',
   'enemy_10045_parrot throwenemy': '搬运模式 needs a level checkpoint (ThrowEnemy.checkpoint 0 = never; enemies/special.js kitParrot)',
   'enemy_10127_rkmbst_2 m1start': 'mode M1 comes when its stone breaks, which only the 矿工游击队 do — none in this mode (enemies/special.js)',
+  'enemy_1512_mcmstr cuttree': 'its TileSelector (ONLY_CERTAIN_TILE_KEY) takes only a trap_015_tree / tile_wooden_wall tile — none in this mode, so its trigger never fires',
   'enemy_9013_acstmk 3': 'not in its data skills (only the 隐秘核心 enemy_9013_acstmk_2 has skill 3): the shared prefab\'s',
   'enemy_9024_acsgnt switch2snowy': 'an ally here, the 谢拉格 bond giant (content/bonds/giant.js): its forms draw A_Change',
   'enemy_9024_acsgnt switch2giant': 'an ally here, the 谢拉格 bond giant (content/bonds/giant.js): its forms draw B_Change',

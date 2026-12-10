@@ -367,22 +367,26 @@ describe('转译基底·α forms (user report after 0.1.0, #5)', () => {
 
 describe('逐火 embers and the 再生 puppet (user report after 0.1.0, #8)', () => {
   for (const id of ['enemy_1288_duskls', 'enemy_1288_duskls_2', 'enemy_1292_duskld']) {
-    test(`${id}: knocked out ⇒ 'Die' once, the ember on Idle_2 / Move_2 / Die_2; 'Revive' ends as it stands up, then the warrior's clips`, async () => {
+    test(`${id}: knocked out ⇒ 'Die' (form fallen), 'Start', the ember on Idle_2 / Move_2 / Die_2; 'Revive' ends as it stands up, then the warrior's clips`, async () => {
       const anims = assets.enemies[id].spine.animations;
-      for (const name of ['Die', 'Idle_2', 'Move_2', 'Die_2', 'Revive']) assert.ok(name in anims, name);
+      for (const name of ['Die', 'Start', 'Idle_2', 'Move_2', 'Die_2', 'Revive']) assert.ok(name in anims, name);
       const v = await enemy(id);
       v.sync(sample(0, ANIM.MOVE), 1);
       assert.equal(clip(v), 'Move');
-      const dur = 4;                                   // the 'ember' fx: 1 s 重生 + the husk (10 s officially)
-      v.setForm('husk', { dur });
+      const dur = 5;                                   // the husk's 'ember' fx: the husk (10 s officially) + its second 重生
+      v.setForm('fallen', { dur: 1 });
       assert.equal(clip(v), 'Die', 'the knock-out (its 1 s 重生)');
+      frames(v, 66);
+      assert.equal(clip(v), 'Die', 'its last frame stays until the ember begins');
+      v.setForm('husk', { dur });
+      assert.equal(clip(v), 'Start', 'the ember begins on its BornAnim');
       frames(v, 65);
       assert.equal(clip(v), 'Move_2', 'the ember walks');
       v.sync(sample(UF.STEALTH, ANIM.IDLE), 2);
       assert.equal(clip(v), 'Idle_2');
-      frames(v, Math.round((dur - anims.Revive - 65 / 60) * 60) + 3);
+      frames(v, Math.round((dur - 1 - 65 / 60) * 60) + 3);
       assert.equal(clip(v), 'Revive', 'the stand-up clip starts so that it ends with the husk');
-      frames(v, Math.round(anims.Revive * 60) - 6);
+      frames(v, 60 - 6);                               // fitted to the 重生's 1 s (火灰's Revive is 1.2 s long)
       v.setForm('revived');                            // the sim's 'revive' fx
       assert.equal(clip(v), 'Revive', 'plays out, not restarted');
       frames(v, 10);
@@ -400,13 +404,15 @@ describe('逐火 embers and the 再生 puppet (user report after 0.1.0, #8)', ()
 
   test('假想敌：再生: A_Die, the 傀儡 on B_Idle / B_Move / B_Die; B_Revive back to the A_* clips', async () => {
     const v = await enemy('enemy_9010_acpupp');
-    v.setForm('husk', { dur: 3 });
+    v.setForm('fallen', { dur: 1 });
     assert.equal(clip(v), 'A_Die');
-    frames(v, 65);
+    frames(v, 58);
+    v.setForm('husk', { dur: 3 });                     // its BornAnim has no clip: what is left of the fall, then the 傀儡
+    frames(v, 5);
     assert.equal(clip(v), 'B_Idle');
     v.sync(sample(0, ANIM.MOVE), 2);
     assert.equal(clip(v), 'B_Move');
-    frames(v, 60);
+    frames(v, 118);
     assert.equal(clip(v), 'B_Revive', 'its last second');
     frames(v, 57);
     v.setForm('revived');

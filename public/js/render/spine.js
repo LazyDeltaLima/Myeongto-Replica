@@ -375,6 +375,7 @@ export class SpineActor {
     this.endClip = null;          // setForm's closing clip, played as a change clip once the clock reaches endAt,
     this.endAt = 0;               // landing in endRoles (the next form's) when given
     this.endRoles = null;
+    this.endLen = 0;              // the game seconds it plays in
     this.skillIndex = null;       // the skill slot whose clip `skill` plays (setSkillIndex), null = the manifest's primary
     /** @type {string | null} */
     this.skillVariant = null;     // the latest cast's clip variant (setSkill: anims skill `variants`)
@@ -492,20 +493,22 @@ export class SpineActor {
    * clips), a 傀儡师's 替身: `roles` override the unit's own roles (null = back to them — the equipped skill's clip
    * included); `change` = a transition clip played once first (also while stunned: the pose it ends in is the one a stun
    * then holds). `end` = { clip, in, roles? } (game s): a closing clip played the same way so that it ends `in` s from
-   * now, landing in `roles` — a leader's 重生 ends on its last clip while the sim still holds it, and the next form
+   * now (`len`: fitted to that many game seconds instead of its own length), landing in `roles` — a leader's 重生 ends on its last clip while the sim still holds it, and the next form
    * starts on its own clips.
    * @param {SpineRoles | null} roles @param {string | readonly string[] | null} [change]
-   * @param {{ clip: string, in: number, roles?: SpineRoles | null } | null} [end] @param {boolean} [hold]
+   * @param {{ clip: string, in: number, roles?: SpineRoles | null, len?: number } | null} [end] @param {boolean} [hold]
    */
   setForm(roles, change = null, end = null, hold = false) {
     const anims = this._baseRoles();
     this.formRoles = roles || null;   // kept over a later skill slot (_applyRoles)
     this.roles = roles ? { ...anims, ...roles } : anims;
     this.endClip = null;
+    this.changeHold = false;   // (a clip still running for the form before ends in this one's)
     if (this.dead) return;
     if (end && this.has(end.clip) && end.in > 0) {
       this.endClip = end.clip;
-      this.endAt = this.clock + Math.max(0, end.in - this.dur(end.clip));
+      this.endLen = end.len || this.dur(end.clip);
+      this.endAt = this.clock + Math.max(0, end.in - this.endLen);
       this.endRoles = end.roles || null;
     }
     if (change && this._changeClips(change).length) this._change(change, hold);
@@ -585,19 +588,19 @@ export class SpineActor {
   /**
    * Play a form's transition clip once — or its clips one after another (an array: 风丸's 替身 comes on Die_2 then
    * Start_B); attacks and the resting state wait for them (mode 'change').
-   * @param {string | readonly string[]} clip @param {boolean} [hold]
+   * @param {string | readonly string[]} clip @param {boolean} [hold] @param {number} [speed] its rate (a closing clip's `len`)
    */
-  _change(clip, hold = false) {
+  _change(clip, hold = false, speed = 1) {
     const clips = this._changeClips(clip);
     if (!clips.length) return;
     if (this.mode !== 'change') this.stunWanted = this.mode === 'stun';
     this.frozen = false;
     this.mode = 'change';
     this.changeHold = !!hold;   // the last clip's last frame stays (mode 'held') until the form ends: 赤刃明霄陈 gone
-    this._play(clips[0], false, { mix: 0.08 });
+    this._play(clips[0], false, { mix: 0.08, timeScale: speed });
     this.changeNext = clips.slice(1);   // update plays each as the one before ends
-    this.changeNextAt = this.clock + this.dur(clips[0]);
-    this.changeUntil = this.clock + this.dur(clips);
+    this.changeNextAt = this.clock + this.dur(clips[0]) / speed;
+    this.changeUntil = this.clock + this.dur(clips) / speed;
   }
 
   /** The clips of a change (one name or an array) this skeleton has. @param {unknown} c @returns {string[]} */
@@ -1603,7 +1606,7 @@ export class SpineActor {
       const clip = this.endClip;
       this.endClip = null;
       if (this.endRoles) { this.formRoles = this.endRoles; this.roles = { ...this._baseRoles(), ...this.endRoles }; }
-      if (!this.dead) this._change(clip);
+      if (!this.dead) this._change(clip, false, this.dur(clip) / this.endLen);
     }
     if (this.windUntil != null && this.clock >= this.windUntil) {
       // a compressed wind-up reached its strike frame: back to the rhythm speed (attack() also does it)
