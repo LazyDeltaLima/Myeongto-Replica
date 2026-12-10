@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { attackMode, boundEffects } from '../../public/js/render/fxmap.js';
 import { wantedStatusFx } from '../../public/js/render/fxstatus.js';
+import { FX_KINDS } from '../../public/js/render/fx/kinds.js';
 import { fxEvent } from '../helpers/fxEvent.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -19,7 +20,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 // pointers tell them apart (char_modes.py modes_of `ptr_go`)
 const MELEE_SPLIT = { attack: { cast: ['token_10030_mlyss_wtrman_c2_attack_start_01'], hit: ['token_10030_mlyss_wtrman_c2c3_attack_hit_01'] },
   combat: { cast: ['token_10030_mlyss_wtrman_c2_combat_start_01'], hit: ['token_10030_mlyss_wtrman_c1c2c3_combat_hit_01'] } };
-const MLY = 'token_10030_mlyss_wtrman', TW = 'token_10026_bgsnow_subbow', CANNON = 'token_10009_weedy_cannon', WOLF = 'token_10028_vigil_wolf', SHADOW = 'token_10022_kazema_shadow';
+const MLY = 'token_10030_mlyss_wtrman', TW = 'token_10026_bgsnow_subbow', CANNON = 'token_10009_weedy_cannon', WOLF = 'token_10028_vigil_wolf', SHADOW = 'token_10022_kazema_shadow', BOMB = 'token_10031_swire2_gdtrap';
 const SLOTS = (up, side, down) => [up, side, down, side];
 // the rows as char_modes.py writes them (trimmed to the fields the layer reads)
 const ROWS = {
@@ -49,6 +50,11 @@ const ROWS = {
       combat: { cast: ['token_10030_mlyss_wtrman_c3_combat_start_01'], hit: ['token_10030_mlyss_wtrman_c1c2c3_combat_hit_01'] } }, null, MELEE_SPLIT],
     trail: [[], [], [], [], [], []] },
   [SHADOW]: { owner: 'char_4016_kazema', modes: ['Default'], cast: [['kazema_attack_01_start_b']], hit: [['kazema_attack_01_hit_b']], trail: [[]] },
+  // 琳琅诗怀雅's 香槟炸弹: its blast is its attack's cast effects (ON_CAST_START), a second one in M2 (the sim's 'tokenMode')
+  [BOMB]: { owner: 'char_1033_swire2', start: 'token_swire2_birth_01_start', modes: ['Default', 'M2'], skillMode: [1, 1, 1],
+    cast: [['token_swire2_attack_01_hit'], ['token_swire2_attack_01_hit', 'token_swire2_attack_01_hit_02']],
+    castOpt: [{ token_swire2_attack_01_hit: { s: 2, e: 3, o: 0 } }, { token_swire2_attack_01_hit: { s: 2, e: 3, o: 0 }, token_swire2_attack_01_hit_02: { s: 2, e: 3, o: 0 } }],
+    hit: [[], []], trail: [[], []] },
 };
 const files = {
   '/assets/local/fx/index.json': { bundles: {
@@ -63,6 +69,7 @@ const files = {
     mlyss: ['mlyss_attack_01_start'],
     mlyss_token: ['token_10030_mlyss_wtrman_c2_attack_start_01', 'token_10030_mlyss_wtrman_c2_combat_start_01', 'token_10030_mlyss_wtrman_c3_attack_start_01',
       'token_10030_mlyss_wtrman_c3_combat_start_01', 'token_10030_mlyss_wtrman_c2c3_attack_hit_01', 'token_10030_mlyss_wtrman_c1c2c3_combat_hit_01'],
+    swire2_token: ['token_swire2_attack_01_hit', 'token_swire2_attack_01_hit_02', 'token_swire2_birth_01_start', 'token_swire2_buff_01_start'],
     common: ['common_call_start_01'],
   } },
   '/assets/local/fx/modes.json': ROWS,
@@ -135,6 +142,18 @@ test('工程蓄水炮: its start and hit, its shell\'s trail bound; 风笛\'s �
   layer.update(1);
   attack(layer, views, 2, 9);
   assert.deepEqual(take().filter((x) => !x.startsWith('spawn:')), ['attackStart:kazema_attack_01_start_b', 'attackHit:kazema_attack_01_hit_b']);
+}));
+
+test('琳琅诗怀雅\'s 香槟炸弹: its swing shows its blast, both effects once it is in M2; no stand-in blast', () => withLayer(async ({ layer, tok, foe, take }) => {
+  const views = new Map([[1, tok(1, BOMB)], [9, foe(9, 1)]]);
+  layer.onEvent(['swing', 1, 0.2, 'none', 0, 9], views);
+  assert.deepEqual(take().filter((x) => x.startsWith('attack')), ['attackStart:token_swire2_attack_01_hit']);
+  layer.update(1);
+  layer.onEvent(fxEvent('tokenMode', { x: 0, y: 0, id: 1, src: 7, mode: 'M2' }), views);
+  take();
+  layer.onEvent(['swing', 1, 0.2, 'none', 0, 9], views);
+  assert.deepEqual(take().filter((x) => x.startsWith('attack')), ['attackStart:token_swire2_attack_01_hit', 'attackStart:token_swire2_attack_01_hit_02']);
+  assert.equal(FX_KINDS.champagneBomb.a, 'none');
 }));
 
 test('缪尔赛思\'s 流形: Default before its copy; the copy\'s Melee / Range, Range_S2 while her S2 runs', () => withLayer(async ({ layer, tok, foe, take }) => {

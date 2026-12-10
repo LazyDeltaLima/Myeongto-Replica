@@ -50,7 +50,6 @@ function left(bomb) {
 
 test('香槟炸弹 (her kit): a knock-out takes her bombs; the durability rule still holds until then', () => {
   const { h, bomb, sw } = herBomb();
-  assert.ok(bomb.s.flags.noHeal && bomb.s.flags.healFree);
   assert.equal(h.b.heal(sw, bomb, 500), 0);
   h.b.dealDamage(null, bomb, { amount: 1e6, type: 'true', tags: ['test'] });
   h.b.loseHp(bomb, 1e6, { tags: ['test'] });
@@ -158,7 +157,7 @@ test('香槟炸弹 (token kit): an already placed bomb leaves when she retreats,
   h.step();
   const sw = h.unit(1);
   const bomb = h.b.spawnToken(sw, TRAP, 9, 6);
-  assert.ok(bomb && bomb.s.flags.noHeal && bomb.s.flags.healFree);
+  assert.ok(bomb && bomb.s.flags.trapCategory);
   assert.equal(h.b.heal(sw, bomb, 500), 0);
   h.b.retreat(sw);
   left(bomb);

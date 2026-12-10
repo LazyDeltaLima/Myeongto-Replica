@@ -127,7 +127,7 @@ test('3_04 琳琅诗怀雅: coins → champagne bombs on range x-6 with no enemy
   const h = makeBattle({
     defs: { enemies: { enemy_w: enemyRec({ key: 'enemy_w', hp: 1e6, speed: 1, def: 0, atk: 0 }) } }, timeLimit: 60, hooks: ['damaged', 'deploy'], captureNoisy: true,
     units: [{ chessId: id, row: 9, col: 5 }], enemies: [{ key: 'enemy_w', route: 0, time: 8 }],
-    setup: (b) => b.on('damaged', (c) => { if (c.dmg?.tags?.includes('trap')) booms.push({ amount: c.amount, atk: c.source.s.atk, t: b.time }); }),
+    setup: (b) => b.on('damaged', (c) => { if (c.dmg?.tags?.includes('trap')) booms.push({ amount: c.amount, atk: c.source.ownerUnit.s.atk, t: b.time }); }),
   });
   const u = h.unit(id);
   const x6 = x6Keys(9, 5);
@@ -958,7 +958,7 @@ test('3_04 琳琅诗怀雅 精锐: MER-X drain; no enemy ⇒ coins fill every fr
     flat: ONE_TILE,
     defs: { enemies: { enemy_d: dummy('enemy_d'), enemy_w: enemyRec({ key: 'enemy_w', hp: 1e6, speed: 1, def: 0, atk: 0 }) } }, timeLimit: 60,
     units: [{ chessId: gid, row: 9, col: 5 }], enemies: [{ key: 'enemy_d', pos: [9, 5] }, { key: 'enemy_w', route: 0, time: 1 }],
-    setup: (b) => b.on('damaged', (c) => { if (c.dmg?.tags?.includes('trap')) booms.push({ target: c.target.defId, amount: c.amount, atk: c.source.s.atk, t: b.time }); }),
+    setup: (b) => b.on('damaged', (c) => { if (c.dmg?.tags?.includes('trap')) booms.push({ target: c.target.defId, amount: c.amount, atk: c.source.ownerUnit.s.atk, t: b.time }); }),
   });
   const switchT = ds.getToken(TRAP, gid).skill.bb.duration_switch;
   assert.ok(h.runUntil(() => trapsOf(h).length > 0, 5), 'bomb placed');
@@ -966,6 +966,7 @@ test('3_04 琳琅诗怀雅 精锐: MER-X drain; no enemy ⇒ coins fill every fr
   assert.deepEqual([bomb.tileR, bomb.tileC], [9, 6], 'the one free tile of x-6');
   assert.ok(h.runUntil(() => booms.length > 0, 30), 'the walker triggered it');
   assert.ok(booms[0].t - bomb.deployedAt >= switchT);
+  h.run(0.15);
   assert.equal(booms.length, 2, 'armed bomb: one extra hit');
   for (const b of booms) { assert.equal(b.target, 'enemy_w'); approx(b.amount, b.atk * bb.atk_scale); }
   assert.ok(h.enemy('enemy_w').findBuff('sluggish'));

@@ -1,9 +1,10 @@
 // Tile effects that the official client selects through a physics range (a selector on a box range: the enemy's 0.1
 // CircleCollider2D overlapping the tile), so an enemy 0.05 past the tile's edge is taken and one 0.15 past it is not
-// (maintainer decision 2026-10-17, checked against the client prefabs): 瑕光 S2 own-tile sleep, 琳琅诗怀雅's champagne bomb
-// (her tier kit and the plain token kit), 克莱门莎 S3 bombardment, 望's stones. The tile effects that the client runs on
-// the enemy's current tile — 烛煌's burning tiles, 圣聆初雪's snow, 乌尔比安 S3's anchor stop tile, the 突袭 "1-1" check —
-// keep the point (docs/rules/sim.md 「적 충돌 반경 0.1」).
+// (maintainer decision 2026-10-17, checked against the client prefabs): 瑕光 S2 own-tile sleep,
+// 克莱门莎 S3 bombardment. The tile effects that the client runs on the enemy's current tile — 烛煌's burning tiles, 圣聆初雪's
+// snow, 乌尔比安 S3's anchor stop tile, the 突袭 "1-1" check — keep the point, and so do 琳琅诗怀雅's champagne bomb and the stones
+// of 望 S1 / S2: their selector (`AdvancedSelectorBaseOnOwnerTile`) drops, after its box range, every enemy whose current tile is
+// not the trap's (docs/rules/sim.md 「적 충돌 반경 0.1」).
 // Run: node --test test/sim/collider-tile-effects.test.js
 
 import { test } from 'node:test';
@@ -42,7 +43,7 @@ test('瑕光 S2: an enemy whose collider overlaps her tile sleeps (0.05 past the
 const SWIRE = 'chess_char_3_04_a', TRAP = 'token_10031_swire2_gdtrap';
 const traps = (h) => h.b.allyUnits.filter((t) => t.alive && t.defId === TRAP);
 
-for (const [label, dx, fires] of [['0.05 past the edge sets it off', 0.55, true], ['0.15 past the edge does not', 0.65, false]]) {
+for (const [label, dx, fires] of [['0.05 inside the edge sets it off', 0.45, true], ['0.05 past the edge (its collider on the tile) does not', 0.55, false]]) {
   test(`琳琅诗怀雅 champagne bomb (her kit): an enemy ${label}`, () => {
     const h = makeBattle({ defs: { enemies: { enemy_n: dummy('enemy_n') } }, timeLimit: 60, units: [{ chessId: SWIRE, row: 9, col: 5 }] });
     h.step();
@@ -98,9 +99,9 @@ test('克莱门莎 S3 bombardment: the cross takes an enemy 0.05 past its edge, 
 });
 
 const WANG = 'char_2027_wang', STONE = 'token_10064_wang_stone1';
-// diagonally off the stone's corner (x 6.5, y 9.5): the enemy's root tile is 10,7, never a 跟子 tile (those are beside the stone)
-for (const [label, d, fires] of [['0.042 past its corner sets it off', 0.53, true], ['0.141 past its corner does not', 0.6, false]]) {
-  test(`望 stone: an enemy ${label} (its 跟子 keeps the root tile)`, () => {
+// diagonally at the stone's corner (x 6.5, y 9.5): past it the enemy's root tile is 10,7, never a 跟子 tile (those are beside the stone)
+for (const [label, d, fires] of [['just inside its corner sets it off', 0.45, true], ['0.042 past its corner (its collider on the tile) does not', 0.53, false]]) {
+  test(`望 stone: an enemy ${label}`, () => {
     const h = makeBattle({ seed: 5, captureNoisy: true, timeLimit: 120, autoFinish: false, defs: { enemies: { held: dummy('held') } },
       units: [{ diy: { slot: 6, charId: WANG, skillIndex: 0, uniEquipId: 'uniequip_002_wang' }, elite: true, row: 11, col: 3, uid: 1 },
         { kind: 'token', tokenId: STONE, ownerUid: 1, row: 9, col: 6, uid: 50 }] });

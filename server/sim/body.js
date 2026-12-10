@@ -172,6 +172,13 @@ export function bodyInRangeTile(u, r, c) {
   return colliderKeys(u).includes(r * COLS + c);
 }
 
+/** Is (r, c) the tile of the unit's position — the client's `Enemy.get_rootTile`, a huge enemy's too —, which a selector of
+ * class `AdvancedSelectorBaseOnOwnerTile` (香槟炸弹, the 棋子 of 望 S1 / S2) compares with its owner's after its range query?
+ * @param {BodyLike | null | undefined} u @param {number} r @param {number} c */
+export function atRootTile(u, r, c) {
+  return !!u && Math.round(u.y) === r && Math.round(u.x) === c;
+}
+
 /** Distance (tiles) from point (x, y) to the unit's body: its position, or its rectangle (0 inside).
  * @param {BodyLike} u @param {number} x @param {number} y */
 export function bodyDist(u, x, y) {

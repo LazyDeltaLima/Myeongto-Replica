@@ -49,7 +49,7 @@ test('a bomb (the token kit) under a standing 隐匿 enemy waits; revealed (反�
   assert.ok(bomb.alive && !e.blockedBy, 'a 隐匿 enemy on its tile does not set it off');
   assert.equal(trapHits(h, e).length, 0);
   h.b.addBuff(e, { key: 'test:reveal', persist: true, flags: { reveal: true } });
-  h.step(2);
+  h.run(0.3);
   assert.ok(!bomb.alive, 'revealed: it goes off');
   assert.ok(trapHits(h, e).length > 0);
   checkInvariants(h.b);

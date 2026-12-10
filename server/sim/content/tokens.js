@@ -32,11 +32,10 @@
 //                 operator; no attack before its copy; ranged copy splits every N attacks (clone lasts the talent
 //                 interval), melee copy steals ATK/DEF per hit (capped); killed ⇒ back uncopied after the talent interval
 //                 (never while 缪尔赛思 is down: her redeploy brings it back; split clones are never her 援军)
-//   香槟炸弹      untargetable trap: the first ground enemy touching its tile takes owner ATK × atk_scale phys (+1 hit
-//                 after duration_switch s on the field) and sluggish; the bomb is used up ('expired', never a knock-out;
-//                 its blast fx carries `consumed: true` so clients play the explosion, not a death sound); 禁疗, no HP
-//                 loss, never gone because of its HP (champagneHold), and no ally selector picks it (its data
-//                 category TRAP_OR_ITEM); it leaves with
+//   香槟炸弹      trap: swings at the first ground enemy whose position is on its tile — owner ATK × atk_scale phys (+1
+//                 hit after duration_switch s on the field) and sluggish; the bomb is used up ('expired', never a
+//                 knock-out; its blast fx carries `consumed: true` so clients play the explosion, not a death sound); no
+//                 enemy, terrain or ally effect reaches it (its data category TRAP_OR_ITEM); it leaves with
 //                 琳琅诗怀雅 when she leaves the field for any reason (installOwnerExit)
 //   从不混淆的方向 untargetable marker; when the owner's skill ends it vanishes and the owner returns to its tile
 //   黄金盟誓      attacks deal true damage (trait); lasts while the owner's skill runs; 维娜 S3 places one on every
@@ -85,7 +84,6 @@
 // Exports for other content: ownVariant (the owner's variant of a token record), spawnYanyou, spawnMapChar, findSummonTile, summonToken, tacticalPoint, wolfShadows,
 // startCountdown (a summon's life on its SP bar, data `lifeBar`, shared with the kits that time it),
 // holdInvincible (a marker summon's 无敌, shared with 乌尔比安's kit, kits/ops/op-ulpia.js),
-// champagneHold (香槟炸弹's durability and 装置 selection barrier, shared with 琳琅诗怀雅's kit, kits/ops/op-swire2.js),
 // wolfShadowInterval, installWolfTacticalPoint, wolfTacticalPoint, wolfSwitchBack, wolfGrowth (the 狼群's 战术点形态, its
 // switch out of Recharge and its 狼影 cycle, shared with the
 // 伺夜 kit's own pack, kits/ops/op-vigil.js), releaseSkillSummon, SKILL_SUMMON_START_DEPLOY, CAT_SHIELD_KEY,
@@ -94,7 +92,7 @@
 
 import { COLS, ROWS, STAGE_COLS, MOVE_SCALE, FORCED_EXIT } from '../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets, canTargetEnemy } from '../targeting.js';
-import { bodyInRange, bodyInRangeTile } from '../body.js';
+import { atRootTile, bodyInRange } from '../body.js';
 import { hasHp } from '../damage.js';
 import { genericKit } from './generic.js';
 import { bardRegen } from '../professions.js';
@@ -1300,59 +1298,70 @@ function manifold(bb, raw, def) {
  * 无敌且无法行动; its pages carry no 无视隐匿 / 无视可选性 note; the other contact traps — 多萝西's 共振装置, 望's 棋子 — select so
  * too). A community report upstream relayed (「香槟炸到没有破隐的隐匿敌人了」): until 0.2.1 it went off on any ground enemy.
  */
-export const CHAMPAGNE_TRIGGER = Object.freeze({ canHitFly: false, groundOnly: true });
+const CHAMPAGNE_TRIGGER = Object.freeze({ canHitFly: false, groundOnly: true });
+/** Seconds between the two strikes of a 香槟炸弹 in its mode M2 (its MultiMeleeAttack `_triggerDelta`, the clip unscaled). */
+const CHAMPAGNE_GAP = 0.1;
 
 /**
- * 香槟炸弹's durability and selection (upstream `5f98baec` + PR #476 by @Siornya, as v0.2.4 `6bfc0827` took it; maintainer
- * decision 2026-10-11, reversing the 2026-10-09 one that kept its HP loss): it holds 禁疗 (no heal reaches it, no healer
- * picks it), loses no HP (every damage to it is cancelled — the 活性源石 tick, an element hit too — and a 流失 is given back
- * before the knock-out check) and so never leaves because of its HP; it goes when its 见面礼 is spent. PRTS 香槟炸弹: 1000
- * HP, the 备注 "即使自身生命值未满，模型下方也不会显示生命值槽" (officially it can lose HP — this is upstream's deliberate
- * deviation), and entity type 装置 — not chosen by ordinary ally abilities: its entity category TRAP_OR_ITEM (data
- * `trapCategory`) keeps every ally selector off it (Battle.allySelectable — the kits, bonds and items that scan the allies
- * themselves read it too), so it holds no stand-in 孤立. Flags only: no status icon, no 无敌 badge (its HP bar is
- * hidden on the client, shared/trap-tokens.js NO_HP_TOKENS). The token kit below and 琳琅诗怀雅's own bomb both install it.
- * @param {Battle} battle @param {Unit} bomb
+ * 香槟炸弹 (琳琅诗怀雅 S2 “见面礼”; official client: the token prefab token_10031_swire2_gdtrap, its skill prefab
+ * sktok_swire2_gdtrap — docs/rules/sim.md 「香槟炸弹」). One kit for every bomb, her own throws included (kits/ops/op-swire2.js).
+ *
+ * Its attack is an ordinary one of its own: a trigger that finds a ground enemy whose current tile is the bomb's
+ * (`AdvancedSelectorBaseOnOwnerTile.OnPostFilter` drops the others: an enemy whose collider only reaches into the tile does
+ * not set it off), the most hated one, once its born state is over. The swing lasts its clip (`_timeMode` FROM_ANIMATION:
+ * never stretched to the attack interval) and strikes at the OnAttack frame, the enemy picked as it started — wherever it is
+ * by then; her ATK at each strike × atk_scale, the bomb's own damage (`SetAtkScaleAsHostBasedFixed`), 停顿 with the first.
+ * `duration_switch` s after its deployment it turns to its mode M2 for good (token_swire2_s → SwitchMode, `_restartFSM`): a second
+ * strike CHAMPAGNE_GAP s after the first; a swing the switch cuts spends nothing and starts anew. As the swing ends, struck
+ * or not (its target died), the bomb is used up (swire2_token[withdraw] on ON_CAST_END).
+ *
+ * Nothing on its prefab makes it invincible, 禁疗 or 不可选中. What keeps every enemy, terrain and ally effect off it is its
+ * entity category TRAP_OR_ITEM (data `trapCategory`: targeting.js outOfCategory, Battle.allySelectable), so in this mode its
+ * 1000 HP never move; its HP bar is hidden (shared/trap-tokens.js NO_HP_TOKENS). It leaves with her (installOwnerExit).
+ * @param {Rec} bb @param {Rec} _raw @param {Def | null} def @returns {TokenKit}
  */
-export function champagneHold(battle, bomb) {
-  // (its prefab's `_category` 2 TRAP_OR_ITEM comes with its data: tokens.json `trapCategory` — official client)
-  battle.addBuff(bomb, { key: 'token:champagneHold', flags: { noHeal: true, healFree: true }, persist: true, allowDead: true });
-  battle.on('hit', (ctx) => { if (ctx.target === bomb) ctx.dmg.cancel = true; }, { owner: bomb, priority: 1000 });
-  battle.on('elementHit', (ctx) => { if (ctx.target === bomb) ctx.dmg.cancel = true; }, { owner: bomb, priority: 1000 });
-  battle.on('damaged', (ctx) => { if (ctx.target === bomb && bomb.alive) bomb.hp = bomb.s.maxHp; }, { owner: bomb, priority: 1000 });
-}
-
-/**
- * 香槟炸弹 (琳琅诗怀雅 S2): untargetable trap consumed by the first ground enemy touching its tile (champagneHold); it leaves
- * with her (installOwnerExit).
- * @param {Rec} bb @returns {TokenKit}
- */
-function champagne(bb) {
+function champagne(bb, _raw, def) {
   const scale = num(bb['attack@atk_scale'] ?? bb.atk_scale, 0);
   const slug = num(bb['attack@sluggish'] ?? bb.sluggish, 0);
   const extraAfter = num(bb.duration_switch, Infinity);
+  const clip = def?.attackAnim, strikeAt = num(clip?.hit, num(clip?.dur, 0));
+  /** @param {Battle} battle @param {Unit} unit @param {Unit} hit @param {boolean} first */
+  const strike = (battle, unit, hit, first) => {
+    if (!hit.alive) return;
+    battle.dealDamage(unit, hit, { amount: ownerAtk(unit) * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['summon', 'trap'] });
+    if (first && hit.alive && slug > 0) battle.applyStatus(hit, 'sluggish', { duration: slug, source: unit });
+    // `consumed`: the bomb is used up by its own blast — clients play its impact sound, not a death sound
+    battle.fx('champagneBomb', { x: unit.x, y: unit.y, id: unit.id, target: hit.id, consumed: true });
+  };
   return {
-    skill: {
-      kind: 'passive',
-      onTick({ battle, unit }) {
-        if (!unit.alive) return;
-        let hit = null;
-        for (const e of battle.enemies) {
-          if (!canTargetEnemy(unit, e, CHAMPAGNE_TRIGGER)) continue;   // (no unrevealed 隐匿 enemy)
-          // touching its tile: the enemy's collider overlaps it (a huge enemy any tile of its body; body.js)
-          if (bodyInRangeTile(e, unit.tileR, unit.tileC) && (!hit || e.spawnSeq < hit.spawnSeq)) hit = e;
-        }
-        if (!hit) return;
-        const hits = battle.time - unit.deployedAt >= extraAfter - 1e-9 ? 2 : 1;
-        const amount = ownerAtk(unit) * scale;
-        for (let i = 0; i < hits && hit.alive; i++) battle.dealDamage(unit, hit, { amount, type: 'phys', isSkill: true, tags: ['summon', 'trap'] });
-        if (hit.alive && slug > 0) battle.applyStatus(hit, 'sluggish', { duration: slug, source: unit });
-        battle.fx('champagneBomb', { x: unit.x, y: unit.y, id: unit.id, target: hit.id, hits, consumed: true });
-        battle.retreat(unit, { reason: 'expired', permanent: true, dying: false });
-      },
-    },
+    // (no skill of its own here: its PassiveSkill is `_hidden` and plays no clip, so no 'skill' event goes to the view)
+    skill: null,
     trait: { noAttack: true },
-    install(battle, unit) { untargetable(battle, unit); champagneHold(battle, unit); },
+    install(battle, unit) {
+      battle.on('tick', () => {
+        if (!unit.alive || !unit.deployed) return;
+        const m = unit.mem;
+        if (!m.champagneM2 && battle.time - unit.deployedAt >= extraAfter - 1e-9) {
+          m.champagneM2 = true;
+          m.champagneSwing = null;
+          battle.fx('tokenMode', { x: unit.x, y: unit.y, id: unit.id, src: unit.ownerUnit?.id, mode: 'M2' });
+        }
+        if (m.champagneSwing || battle.time < (unit.bornUntil ?? -Infinity) - 1e-9) return;
+        const on = battle.enemiesOnTiles([unit.tileR * COLS + unit.tileC], unit, CHAMPAGNE_TRIGGER).filter((e) => atRootTile(e, unit.tileR, unit.tileC));
+        if (!on.length) return;
+        const hit = sortEnemyTargets(battle, unit, on, null)[0];
+        const swing = m.champagneSwing = {}, twice = !!m.champagneM2;
+        const live = () => unit.alive && m.champagneSwing === swing;
+        const end = () => battle.retreat(unit, { reason: 'expired', permanent: true, dying: false });
+        battle._ev(['swing', unit.id, strikeAt, 'none', 0, hit.id]);
+        battle.after(strikeAt, () => {
+          if (!live()) return;
+          strike(battle, unit, hit, true);
+          if (!twice) end();
+          else battle.after(CHAMPAGNE_GAP, () => { if (live()) { strike(battle, unit, hit, false); end(); } }, { owner: unit });
+        }, { owner: unit });
+      }, { owner: unit });
+    },
   };
 }
 

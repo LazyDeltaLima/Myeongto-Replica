@@ -5,8 +5,8 @@
 // from the prefab — ui/facing.js hasFacing.)
 
 // 琳琅诗怀雅's 香槟炸弹 shows no HP bar either — PRTS 香槟炸弹 备注 "即使自身生命值未满，模型下方也不会显示生命值槽" (upstream
-// dd23572b, maintainer decision 2026-10-09: the bar only — it still takes damage and healing, upstream's invulnerability
-// 5f98baec is not taken).
+// dd23572b, maintainer decision 2026-10-09; its prefab's `_alwaysHideHp`). Its HP never move in this mode: no effect selects
+// its entity category (server/sim/content/tokens.js champagne).
 
 // 予愿安洁莉娜's S3 marker “一会儿见！” has no body at all: its client prefab (pkgrps/btl_pfb_tokens_5.ab
 // token_10071_aglna2_agairp) holds an EmptyAnimator and no Spine, no shadow, and hides its HP / SP bars (`_alwaysHideHp` /

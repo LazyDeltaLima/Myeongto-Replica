@@ -365,18 +365,18 @@ test('香槟炸弹: the first ground enemy on its tile takes owner ATK × atk_sc
   const h = makeBattle({ defs: { chess: { test_owner: summoner() }, enemies: { enemy_walker: walker() } }, units: [{ chessId: 'test_owner', row: 12, col: 3 }], enemies: [{ key: 'enemy_walker', route: 0, time: 1 }], autoFinish: false, timeLimit: 60, hooks: ['death'] });
   h.step();
   const bomb = spawnOn(h, h.unit('test_owner'), TOKEN_IDS.champagne, 9, 6);
-  assert.equal(bomb.s.flags.untargetable, true);
+  assert.ok(bomb.s.flags.trapCategory && !bomb.s.flags.untargetable, 'kept out of reach by its category alone');
   const e = () => h.enemy('enemy_walker');
   assert.ok(h.runUntil(() => !bomb.alive, 30), 'consumed');
   assert.ok(h.b.time - bomb.deployedAt >= bb.duration_switch);
   approx(1e6 - e().hp, 2 * 1000 * bb['attack@atk_scale'], 1e-9, 'two hits');
   assert.ok(e().findBuff('sluggish'));
-  approx(e().findBuff('sluggish').timeLeft, bb['attack@sluggish'], 0.05);
+  approx(e().findBuff('sluggish').timeLeft, bb['attack@sluggish'] - 0.1, 0.07, '停顿 with the first of the two strikes');
   // fresh bomb under an enemy: one hit
   const h2 = makeBattle({ defs: { chess: { test_owner: summoner() }, enemies: { enemy_dummy: dummy() } }, units: [{ chessId: 'test_owner', row: 12, col: 3 }], enemies: [{ key: 'enemy_dummy', pos: [9, 6] }], autoFinish: false, timeLimit: 10 });
   h2.step();
   h2.b.spawnToken(h2.unit('test_owner'), TOKEN_IDS.champagne, 9, 6);
-  h2.step(2);
+  h2.run(0.3);
   approx(1e7 - h2.enemy('enemy_dummy').hp, 1000 * bb['attack@atk_scale'], 1e-9, 'one hit');
   checkInvariants(h.b);
 });
@@ -1033,7 +1033,7 @@ test('elite numbers: 沙之碑 230 %/1.5 s, 香槟炸弹 170 %, 纸偶 its ATK �
   }
   {
     const { h, o, e } = burstOf('chess_char_3_04_b', TOKEN_IDS.champagne, 10, 7, [10, 7]);
-    h.step(2);
+    h.run(0.3);
     approx(1e7 - e.hp, o.s.atk * 1.7, 1e-9, '香槟炸弹 elite (fresh bomb: 1 hit, DEF 0)');
   }
   {

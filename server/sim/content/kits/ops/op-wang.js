@@ -73,7 +73,7 @@
 //   has seen (namu: 3 linked, one leaves → the others keep 3).
 
 import { COLS, ROWS, TICK } from '../../../constants.js';
-import { bodyInRange, bodyInRangeTile } from '../../../body.js';
+import { atRootTile, bodyInRange } from '../../../body.js';
 import { enemyStealthed } from '../../../targeting.js';
 import { DEPLOY_REFUSED_TILES } from '../../../grid.js';
 import { talentBb } from '../shared/tier1.js';
@@ -582,10 +582,9 @@ function wangStone(bb, raw, def) {
         // (client sktok_wang_1/3 SkillTrigger `_minTargetNum 1`: a selector that finds ≥ 1 target [추정: polled])
         for (const e of battle.enemies) {
           if (!stoneSelectable(e)) continue;
-          // a 跟子 checks the enemy's root tile (client _checkTargetRootTile); a stone the enemy's collider on its tile
-          // (or S3's area) — body.js bodyInRangeTile / bodyInRange, maintainer decision 2026-10-17
-          const on = wide ? inArea(e, unit) : isFollower(unit) ? (Math.round(e.x) === unit.tileC && Math.round(e.y) === unit.tileR)
-            : bodyInRangeTile(e, unit.tileR, unit.tileC);
+          // a 跟子 checks the enemy's root tile (client _checkTargetRootTile), and so does a stone's trigger (sktok_wang_1 / _2
+          // SkillTrigger: AdvancedSelectorBaseOnOwnerTile) — but S3's, the enemy's collider on its area (body.js bodyInRange)
+          const on = wide ? inArea(e, unit) : atRootTile(e, unit.tileR, unit.tileC);
           if (!on) continue;
           trigger(battle, unit, owner, stones, e, wide, axes);
           // a trap is used up by its trigger (陷阱师 traps: "踩上去的第一个敌人会触发其效果"; the stone has an

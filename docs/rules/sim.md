@@ -668,17 +668,22 @@ upstream v0.2.3과 그 뒤 미병합 PR 가운데, 우리에게도 같은 버그
   `skillCast.bornanim.dur`) → `revive` `kind: 'rise'`(둘째 재생 시작) → `revive` form `revived`. 이전에는 재생 1초 하나에 불씨 은신이 처음부터 켜졌고 10초 뒤 바로 일어섰다(11초).
   golden: roster 001·003·025·034·048, bonds bond-maniShip-high, matches solo-ABYSS-1·coop4-FUNNY-6·solo-HARD-9-boosted. 테스트
   `test/sim/ember-initial-stealth.test.js`(PR), `test/sim/feedback2-surtr-stealth.test.js`(PR로 갱신), `test/match/ember-stealth-real.test.js`(실제 대전 경로).
-- **香槟炸弹: 무적(HP 손실 없음)·禁疗·아군 선택 제외** (upstream `5f98baec` + PR #476 by @Siornya, v0.2.4 `6bfc0827`이 받은 판; **관리자 결정 2026-10-11**
-  「무적도 넣고 적용」 — 2026-10-09 「공식대로 HP 손실·禁疗 있음」 결정을 뒤집음): `tokens.js champagneHold`를 토큰 키트와 琳琅诗怀雅 자신의 폭탄(`op-swire2.js`)
-  둘 다 건다. 禁疗(치료가 안 닿고 치료사가 안 고름), 모든 피해 취소(活性源石 틱·원소 피해 포함) + 流失는 쓰러짐 판정 전에 되돌림 → HP 때문에 사라지지 않고
-  「见面礼」을 쓸 때만 사라짐. 무적 깃발은 안 씀(배지가 뜨므로 — upstream 그대로). 그리고 내부 `isolated` 깃발로 아군 선택(`Battle.allySelectable`: 安洁莉娜 오라,
-  浊心斯卡蒂 鼓舞, 치료)에서 빠진다 — PRTS 香槟炸弹 「装置」. 일반 禁疗 소환물은 그대로 선택된다. PR #476 원본과 v0.2.4 판은 코드가 같고(깃발 한 개),
-  v0.2.4는 테스트를 더함 → v0.2.4 테스트를 가져옴. PR의 원래 스킨 모델 부분(`7ecc80d5`)은 범위 밖(우리는 로컬 클라 추출).
-  **공식과 다른 점**: PRTS는 HP 1000에 「即使自身生命值未满，模型下方也不会显示生命值槽」 — 공식은 HP를 잃을 수 있다(upstream의 일부러 다른 결정을 관리자가 받음).
-  装置 분류의 클라 근거는 반쯤: 卫戍协议 아군 대상 노드는 보통 `targetCategory "NONE,DEFAULT"`이고 엔진 `EntityCategory`는 DEFAULT 1 / TRAP_OR_ITEM 2이다.
-  폭탄 프리팹 `token_10031_swire2_gdtrap`의 루트 `Token` `_category`는 2 TRAP_OR_ITEM(공식 클라에서 확인 — 2026-12-07, 데이터 `trapCategory`, 아래 「치료 금지와 孤立」 고무 불릿).
-  sim-3 이식 「은신·수면 적 위에서 안 터짐」(`CHAMPAGNE_TRIGGER`)은 그대로다(`test/content/feedback7-champagne-stealth.test.js` 통과).
-  golden: bonds bond-yanShip-high(活性源石 위 폭탄에 치료사가 치료를 쓰던 판). 테스트 `test/content/feedback7-champagne-hold.test.js`(upstream v0.2.4 판 + 실제 대전 경로 1건).
+- **香槟炸弹(샴페인 폭탄, `token_10031_swire2_gdtrap`)은 공식 클라대로** (2026-12-11, 공식 클라에서 확인 — 토큰 프리팹과 스킬 프리팹 `sktok_swire2_gdtrap`).
+  upstream `5f98baec`(PR #476 by @Siornya)의 「무적·禁疗」(관리자 결정 2026-10-11)은 관리자 결정 2026-11-26으로 걷음: `champagneHold`(피해 취소·流失 되돌림·禁疗)와 `untargetable`을
+  없애고, 스와이어 디 엘리건트 위트의 폭탄과 소환물 키트 폭탄이 키트 하나(`tokens.js champagne`)를 쓴다.
+  - **피해**: 프리팹에 무적·禁疗·不可选中 버프가 없다(붙는 버프는 겉모습 `token_gdtrap_passive[eff]`와 모드 전환 `token_swire2_s`뿐). 대신 루트 `Token` `_category`가 2
+    TRAP_OR_ITEM이라(데이터 `trapCategory`, 아래 「치료 금지와 孤立」 고무 불릿) 적·투사체·칸·아군의 DEFAULT 선택기가 하나도 안 닿는다 → HP 1000은 이 모드에서 그대로다. 눈에 보이는
+    결과는 편차 때와 같고, PRTS 「即使自身生命值未满…」은 HP 바를 늘 숨긴다는 말(`_alwaysHideHp`)이다.
+  - **누가 터뜨리나**: 선택기가 `AdvancedSelectorBaseOnOwnerTile`이라 칸 상자에 충돌체가 닿은 적 가운데 **지금 칸(`Enemy.get_rootTile`)이 폭탄의 칸인 적만** 남긴다(`OnPostFilter`).
+    충돌체만 걸친 적은 못 터뜨린다(2026-10-17에는 이 거르기를 못 봐 충돌체로 두었음). 지상·선택할 수 있는 적(은신·수면 제외) 가운데 어그로가 가장 높은 적 하나(`_postFilter` HATRED_DES).
+  - **때**: 놓인 뒤 태어남 상태(1초)가 끝나야 공격을 시작하고, 공격은 클립 `Attack` 0.2초 그대로다(`_timeMode` FROM_ANIMATION — 공격 간격으로 안 늘림) → OnAttack 0.2초에 피해. 대상은 시작할 때
+    고른 적이고 그사이 칸을 떠나도 맞는다. 피해량은 때릴 때의 주인 공격력 × `atk_scale`, 피해의 출처는 폭탄(`SetAtkScaleAsHostBasedFixed`), 停顿은 첫 타격에.
+  - **3초 뒤**(`duration_switch`): 모드 `M2`(`MultiMeleeAttack`)로 바뀌어 0.1초 사이로 두 번 친다(`_onlyFeedActiveBuffToFirstOne`). 전환이 휘두르는 도중이면 그 공격은 값 없이 사라지고 새로
+    시작한다(`Ability.DoDetach`의 정리 + `_restartFSM`).
+  - **사라짐**: 시전이 끝날 때(ON_CAST_END — 끝난 이유와 상관없이) `swire2_token[withdraw]`가 거둔다. 대상이 먼저 죽어 아무도 못 쳐도 폭탄은 쓰인다.
+  - 화면: 시뮬이 'swing'(클립과 공식 시전 이펙트 `token_swire2_attack_01_hit`)과 'tokenMode' `M2`(둘째 이펙트)를 보내고, 그려 넣던 폭발(`champagneBomb`)은 뺐다. [화면 미확인]
+  - golden: roster-006·008, bonds bond-investShip-low·bond-kjeragShip-low·bond-siracusaShip-low·bond-victoriaShip-low·bond-yanShip-high(샴페인 폭탄이 나오는 판), 이펙트 이벤트 골든. 재발 방지: `test/content/feedback7-champagne-hold.test.js`,
+    `test/sim/collider-tile-effects.test.js`(칸 경계), `test/render/summon-attack-fx.test.js`(이펙트).
 - **香槟炸弹은 琳琅诗怀雅와 함께 떠난다** (upstream `23b1279d` — PR #872 by @zasx77771의 좁은 이식, upstream #871; 관리자 결정 2026-11-15 「받음」, 손 이식):
   스와이어 디 엘리건트 위트(琳琅诗怀雅, `char_1033_swire2`)가 쓰러지거나 철수하거나 영구 철수하거나 연합 방어 시작 때 강제 퇴장(`FORCED_EXIT`)하면, 필드에
   남은 그녀의 샴페인 폭탄(`token_10031_swire2_gdtrap`)이 모두 `expired`로 떠난다(`tokens.js installOwnerExit` — 폭탄마다 걸어 그녀의 키트 폭탄과
@@ -2897,9 +2902,11 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
     적의 지금 칸(`Enemy._UpdateCurrentTile` → `Map.GetTile`(위치) → `Tile.AddEnemy`/`RemoveEnemy` → `OnEntityEnter`/`Leave` → `ITileListener`,
     `Tile.GetEnemies`/`GetEntities`)이나 `LitePhysicsUtil._CheckContainsPosition`이면 점.
     - 충돌체(`bodyInRangeTile`·`bodyInRange`·`enemiesInKeys`): 瑕光 S2 「자신이 선 칸」 수면(`skchr_blemsh_2/Sleep`: 선택기 + `ConstBoxRange`),
-      琳琅诗怀雅 폭탄 칸 — 키트 폭탄과 소환물 키트 香槟 둘 다(`token_10031_swire2_gdtrap` 평타: 선택기 + `AutoLoadBoxRange`), 克莱门莎 S3 포격 5칸(CN 클라
-      `projectile_chr_clemnt_s3`: 선택기 + `x-5` 상자 범위 — 클래스 이름은 필드로 맞춤), 望의 棋子 발동(`sktok_wang_1/2/3` `SkillTrigger`: `ConstBoxRange`
-      `0-1`, S3 `x-1`)·폭발(`sktok_wang_2/3` 선택기 + `PhysicsRange`). 望의 跟子는 뿌리 칸 그대로(`WangStoneHitBehaviour._checkTargetRootTile`).
+      克莱门莎 S3 포격 5칸(CN 클라 `projectile_chr_clemnt_s3`: 선택기 + `x-5` 상자 범위 — 클래스 이름은 필드로 맞춤), 望 S3의 棋子 발동(`sktok_wang_3`
+      `SkillTrigger`: `x-1`)·폭발(`sktok_wang_2/3` 선택기 + `PhysicsRange`).
+    - 범위 선택기라도 점(2026-12-11, 공식 클라에서 확인): `AdvancedSelectorBaseOnOwnerTile`은 범위로 모은 뒤 `OnPostFilter`가 지금 칸(`get_rootTile`)이 주인의 칸과 다른 대상을
+      뺀다 — 스와이어 디 엘리건트 위트의 샴페인 폭탄, 왕 S1·S2의 바둑돌 발동(`sktok_wang_1/2` `SkillTrigger`). 왕의 跟子(`WangStoneHitBehaviour._checkTargetRootTile`)와 같이
+      `body.js atRootTile`. 10-17에는 이 거르기를 못 보고 충돌체로 두었다. EN 클라에서 이 클래스를 쓰는 다른 프리팹(도로시·로빈·프로스트의 덫)은 이 모드에 없다.
     - 점: 烛煌 S2 불붙은 칸(칸 리스너 `blaze2_s_2[on_tile]`/`[leave_tile]`), 圣聆初雪 눈 칸의 네 효과 모두 — 감속·들어설 때 피해·S2 초당 피해·떠날 때 寒冷과 눈
       지움(칸 리스너 `sbell2_t1[enemy_enter]`/`[enemy_leave]`), 乌尔比安 S3 닻 정지 칸(`TileSelector` 필터 `ULPIA_SKILL_3` → `Tile.GetEntities`; upstream도
       `enemiesOnTiles`), 突袭 맹약의 1-1 근접 판정(`CheckHasEnemyInRange` → `LitePhysicsUtil.CheckOverlapInBox` → `_CheckContainsPosition`).

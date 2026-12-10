@@ -2,14 +2,11 @@
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
 import { COLS, FATAL_PRIO } from '../../../constants.js';
-import { bodyInRangeTile } from '../../../body.js';
 import {
   num, defOf, talentBb, moduleTalentBb, selectedId, altSkills, alive, gridKeys, fx, textNum, freeTile,
   groundTile, enemiesOn,
 } from '../shared/tier3.js';
 import { powi } from '../../../detmath.js';
-import { CHAMPAGNE_TRIGGER, champagneHold } from '../../tokens.js';
-import { canTargetEnemy } from '../../../targeting.js';
 import { attackTiming } from '../../../ai.js';
 /** @import { KitFns, Tile } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -66,40 +63,12 @@ export default {
     const coinMax = num(bb.sp, 3);
     const coinCost = Math.abs(num(bb['attack@sp'], -1)) || 1;
     const modTal = moduleTalentBb(chess);
-    const scale = num(bb.atk_scale, 1);
-    const slug = num(bb.sluggish, 2);
     const tokenId = chess?.skill?.overrideTokenKey ?? (d.tokens || []).find((/** @type {unknown} */ t) => /gdtrap/.test(String(t))) ?? 'token_10031_swire2_gdtrap';
     const addCoins = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {number} */ n) => {
       const before = unit.mem.coins ?? 0;
       unit.mem.coins = Math.min(coinMax, before + n);
       if (unit.mem.coins > before) fx(battle, 'coin', unit, { n: unit.mem.coins });
     };
-    const bombKit = (/** @type {Unit} */ owner, /** @type {number} */ switchT) => ({
-      skill: null,
-      trait: { noAttack: true },
-      install(/** @type {Battle} */ battle, /** @type {Unit} */ bomb) {
-        champagneHold(battle, bomb);   // 禁疗, no HP loss, never gone because of its HP, no ally selector picks it (tokens.js)
-        battle.on('tick', () => {
-          if (!bomb.alive || !bomb.deployed) return;
-          for (const e of battle.enemies) {
-            // a ground enemy it may select — no 隐匿 one that is neither revealed nor blocked (tokens.js CHAMPAGNE_TRIGGER)
-            if (!canTargetEnemy(bomb, e, CHAMPAGNE_TRIGGER)) continue;
-            // its collider overlapping the bomb's tile (client token_10031_swire2_gdtrap: a selector on its AutoLoadBoxRange)
-            if (!bodyInRangeTile(e, bomb.tileR, bomb.tileC)) continue;
-            // first enemy touching it; after switchT s on the field the bomb deals its damage one extra time
-            const hits = battle.time - bomb.deployedAt >= switchT - 1e-9 ? 2 : 1;
-            for (let i = 0; i < hits && e.alive; i++) {
-              battle.dealDamage(owner, e, { amount: owner.s.atk * scale, type: 'phys', isSkill: true, canDodge: false, tags: ['skill', 'trap'] });
-            }
-            if (e.alive) battle.applyStatus(e, 'sluggish', { duration: slug, source: owner });
-            // `consumed`: the bomb is used up by its own blast — clients play its impact sound, not a death sound
-            fx(battle, 'explode', bomb, { src: owner.id, target: e.id, hits, consumed: true });
-            battle.retreat(bomb, { reason: 'expired', permanent: true, dying: false });
-            break;
-          }
-        }, { owner: bomb });
-      },
-    });
     const healRatio = textNum(d.skill?.description, /血量不足(\d+)%/, 70) / 100;
     /**
      * 仗义疏财 — official text 「消耗一枚金币，下一次攻击会为周围八格内血量不足70%的一名友方单位恢复相当于攻击力40%的生命」. The client
@@ -193,7 +162,6 @@ export default {
     const hasCoin = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => (unit.mem.coins ?? 0) >= coinCost && !(battle.time < (unit.mem.bombHold ?? -1));
     const throwDue = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => hasCoin(battle, unit) && bombTiles(battle, unit).length > 0;
     const installS2 = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
-      const switchT = num(battle.tokenDef(tokenId, unit)?.skill?.bb?.duration_switch, 3);
       const ground = { ...unit.profile, canHitFly: false };
       battle.on('tick', () => {
         if (!alive(unit) || !unit.canAct || unit.atkCd > 1e-9 || unit.s.flags.disarm || !hasCoin(battle, unit)) return;
@@ -206,7 +174,7 @@ export default {
           if (!e.isFlying && free.has(k)) { key = k; break; }
         }
         if (key == null) key = battle.rng.pick(keys);
-        const bomb = battle.spawnToken(unit, tokenId, (key / COLS) | 0, key % COLS, { untargetable: true, kit: bombKit(unit, switchT) });
+        const bomb = battle.spawnToken(unit, tokenId, (key / COLS) | 0, key % COLS);   // (its own kit: content/tokens.js champagne)
         if (!bomb) { unit.mem.bombHold = battle.time + unit.s.interval; return; }
         unit.mem.coins -= coinCost;
         fx(battle, 'summon', bomb, { src: unit.id, token: tokenId, coins: unit.mem.coins });

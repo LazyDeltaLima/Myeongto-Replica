@@ -147,7 +147,7 @@ test('琳琅诗怀雅: a 香槟炸弹 arms after its owner\'s module variant of 
     h.run(0.5);
     ops.forEach((u, k) => {
       assert.equal(bombs[k].alive, false, `${u.player.playerId} bomb went off`);
-      const hits = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.tags?.includes('trap'));
+      const hits = h.hooksOf('damaged').filter((c) => c.source === bombs[k] && c.dmg?.tags?.includes('trap'));
       assert.equal(hits.length, lo[k] === M3 ? 2 : 1, `${u.player.playerId} (${lo[k] === M3 ? 'module 003' : 'default'}) hits`);
     });
     done(h);
