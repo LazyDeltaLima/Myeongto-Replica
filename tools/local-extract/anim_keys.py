@@ -397,7 +397,9 @@ def tokens_of(games, templates):
     `spineLocal`), read from their token prefabs
     (pkgrps/btl_pfb_tokens_*.ab) as an operator's from its charpack and chararts: the prefab root's `_modes` with each
     mode's animator hooker pairs (pack_of) and `<id>/Graphic/DefaultSkin`'s key table (skin_of) — 缪尔赛思's 流形 rests in
-    Idle_1 (Default), A_Idle (Melee), B_Idle (Range). Summons without modes are left out (their roles stay the name rule's)."""
+    Idle_1 (Default), A_Idle (Melee), B_Idle (Range) — and the clip its 「Die」 plays per mode (`die`, attack_timing.py
+    token_die). Summons without modes are left out (their roles stay the name rule's)."""
+    from attack_timing import token_die
     from char_points import token_files
     assets = json.loads((ROOT / 'data/assets.json').read_text(encoding='utf-8')).get('tokens') or {}
     want = sorted(tid for tid, a in assets.items() if isinstance(a, dict) and (a.get('spine') or a.get('spineLocal')))
@@ -414,6 +416,9 @@ def tokens_of(games, templates):
             if not rec:
                 continue
             rec['skin'] = skin_of(None, sub, f'{tid}/Graphic/DefaultSkin') or {'keys': {}, 'mix': []}
+            die = token_die(sub, tid)
+            if die:
+                rec['die'] = die
             sw = token_switches(sub, tid, len(rec['modes']), templates)
             if sw:
                 rec['switches'] = sw

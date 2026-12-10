@@ -588,11 +588,12 @@ export function overlayKeyRoles(anims, kr, charId = '') {
  * three-part channel (its Skill mode: Skill_Begin / _Loop / _End, `down` its facing-down clips — render/spine.js castChannel),
  * `change` the clip of the ability
  * that switches into it from outside the modes (流形's copy: SwitchToMelee Change_A), `deploy` the clip of the one under
- * the first mode (its reborn / a split copy's birth: A_Start / B_Start), `die` the skin's mix clip from the mode's Idle into
- * the first mode's (a knock-out falls into the puddle: A_Idle → Idle_2 = A_Die), else its Die pair. Modes drawing the
+ * the first mode (its reborn / a split copy's birth: A_Start / B_Start), `die` the clip its Die key plays (the record's `die`:
+ * the mode's hooker, then the key table — 流形's Default mode Die → Stun), '' when the table or the skeleton has none (the
+ * client then plays nothing new: docs/rules/render.md 「소환물의 쓰러짐」). Modes drawing the
  * same as the Default mode and the first mode of a rally point (its puddle) are left out. `wait` is that first mode, which a
- * fallen rally point waits on its tile in (流形, 伺夜's 狼群, 樱桃三号): { [its name]: { idle, mix, rise } } — `idle` its Idle, `mix`
- * the skin's clip into it by the clip the unit fell on (one it lacks is a cut), `rise` the clip of the switch cast out of it
+ * fallen rally point waits on its tile in (流形, 伺夜's 狼群, 樱桃三号): { [its name]: { idle, die, mix, rise } } — `idle` its Idle,
+ * `die` its Die (its owner leaving kills it there), `mix` the skin's clip into it by the clip the unit fell on (one it lacks is a cut), `rise` the clip of the switch cast out of it
  * by the mode it comes back in (ReBorn = Start; render/units.js waitForms); null for any other summon. null without keys.
  * @param {KeyRecord} tok @param {Record<string, number>} durations
  */
@@ -607,7 +608,12 @@ export function tokenKeyRoles(tok, durations) {
     const name = skin[k] ?? k;
     return has(name) ? name : null;
   };
-  const mix = (from, to) => (tok?.skin?.mix || []).find((x) => x[0] === from && x[1] === to && has(x[2]))?.[2] ?? null;
+  /** @param {number} m */
+  const dieOf = (m) => {
+    const c = tok.die?.[modes[m].name];
+    if (typeof c !== 'string') throw new Error(`anim-keys: no Die clip of a summon's mode ${modes[m].name}: run tools/local-extract/anim_keys.py again`);
+    return has(c) ? c : '';
+  };
   const d = modes.findIndex((m) => m.name === 'Default');
   const base = d >= 0 ? d : 0;
   const rest = base > 0 ? J('Idle', 0) : null;
@@ -628,8 +634,7 @@ export function tokenKeyRoles(tok, durations) {
       r.channel = { ...own, ...(Object.keys(map).length ? { down: { by: ch.down.by, map } } : null) };
     }
     if (stun) r.stun = { begin: null, loop: stun, end: null };
-    const die = (rest && idle ? mix(idle, rest) : null) ?? J('Die', m);
-    if (die && die !== idle) r.die = die;   // (a Die hooked to the mode's rest — 鸿雪's 打字机 — is no fall)
+    r.die = dieOf(m);
     return r;
   };
   const baseRoles = rolesOf(base);
@@ -651,6 +656,6 @@ export function tokenKeyRoles(tok, durations) {
     if (!out.length) return null;
     const into = (tok?.skin?.mix || []).filter((x) => x[1] === rest && has(x[0]) && has(x[2]));
     const rise = Object.fromEntries(modes.flatMap((m, i) => { const s = out.find((x) => x.to.includes(i)); return s ? [[m.name, J(s.key, 0)]] : []; }));
-    return { [modes[0].name]: { idle: rest, mix: Object.fromEntries(into.map((x) => [x[0], x[2]])), rise } };
+    return { [modes[0].name]: { idle: rest, die: dieOf(0), mix: Object.fromEntries(into.map((x) => [x[0], x[2]])), rise } };
   }
 }

@@ -219,25 +219,60 @@ def dead_keys(tree, modes):
     root = next((d for gp, d, _ in tree if '/' not in gp and '_useSpecificDeadAnim' in d), None)
     if not (root or {}).get('_useSpecificDeadAnim'):
         return None
+    return die_keys(tree, modes)
+
+
+def die_keys(tree, modes):
+    """{mode name: the key its 「Die」 plays} of a prefab with or without the flag (dead_keys, token_die), '' in a mode whose hooker
+    excludes it (`_excludeAnimKeys`: the key becomes null and `UnitAnimator.GetAnimationTime` finds no clip — 樱桃三号's Trash)."""
     if not modes:
         return {'Default': 'Die'}
-    return {p.split('/')[-1]: mode_renamer(tree, p)({'anim': 'Die'})['anim'] for p in modes if p}
+    return {p.split('/')[-1]: '' if 'Die' in (mode_hooker(tree, p).get('_excludeAnimKeys') or [])
+            else mode_renamer(tree, p)({'anim': 'Die'})['anim'] for p in modes if p}
+
+
+def die_clips(table, keys):
+    """{mode name: clip} of die_keys / dead_keys `keys` through a key table (anim_table; '' = the table lacks the key: the
+    client plays no clip)."""
+    return {m: (k if table is None else table.get(k, '')) for m, k in keys.items()}
 
 
 def dead_clips(sub, root, modes):
     """{'die': {mode name: clip}, 'dieSpeed'?: {mode name: speed}} of a summon's or an enemy's prefab (dead_keys), its keys
-    turned into clips by the root unit's animator key table (anim_table; '' = the table lacks the key: no clip, the delay
-    stays 1 s) and the key table's speed when it is not 1 (anim_speeds: the clip's length is the clip ÷ it); {} without the
-    flag."""
+    turned into clips (die_clips; '': no clip, the delay stays 1 s) and the key table's speed when it is not 1 (anim_speeds:
+    the clip's length is the clip ÷ it); {} without the flag."""
     keys = dead_keys(sub, modes)
     if not keys:
         return {}
-    table, speeds = anim_table(sub, root), anim_speeds(sub, root) or {}
-    out = {'die': {m: (k if table is None else table.get(k, '')) for m, k in keys.items()}}
+    speeds = anim_speeds(sub, root) or {}
+    out = {'die': die_clips(anim_table(sub, root), keys)}
     sp = {m: speeds[k]['speed'] for m, k in keys.items() if k in speeds}
     if sp:
         out['dieSpeed'] = sp
     return out
+
+
+def token_die(sub, tid):
+    """{mode name: the clip a summon's 「Die」 plays in that mode, '' for none} — what its dead state shows
+    (`Character.States.DeadState`; docs/rules/render.md 「소환물의 쓰러짐」). Every summon of the mode sets `_showDeadTweenColor`,
+    so the view tweens them all: a prefab without it stops the run, and so does a key-table speed on the clip."""
+    unit = next((d for gp, d, _ in sub if gp == tid and '_useSpecificDeadAnim' in d), None)
+    if unit is None:
+        return None
+    if not unit.get('_showDeadTweenColor'):
+        raise SystemExit(f'{tid}: its prefab has no dead colour tween (_showDeadTweenColor 0): carry the flag to the view '
+                         '(render/units.js _deadLook) first')
+    keys = die_keys(sub, mode_paths(sub))
+    fast = sorted(set(anim_speeds(sub, tid) or {}) & set(keys.values()))
+    if fast and unit.get('_useSpecificDeadAnim'):
+        raise SystemExit(f'{tid}: its key table plays {fast} at its own speed: render/units.js _deadLook plays a flagged Die at 1')
+    table = anim_table(sub, tid)
+    if table is None:   # (触's trap_039_dstnta names no `_animator` on its root: its one key table is the animator's)
+        rows = [d['_animations'] for _, d, _ in sub if isinstance(d.get('_animations'), list)]
+        if len(rows) != 1:
+            raise SystemExit(f'{tid}: no key table for its Die clip ({len(rows)} tables in the prefab)')
+        table = {r['animKey']: r.get('animName') or '' for r in rows[0] if isinstance(r, dict) and r.get('animKey')}
+    return die_clips(table, keys)
 
 
 def all_token_ids():

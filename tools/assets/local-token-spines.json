@@ -26,7 +26,7 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "Idle",
         "move": null,
         "stun": null
       },
@@ -169,7 +169,7 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "Idle",
         "move": null,
         "stun": null
       },
@@ -388,7 +388,7 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "Idle",
         "move": null,
         "stun": null
       },
@@ -439,13 +439,14 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "End",
         "move": null,
         "stun": null,
         "tmodes": {
           "Running": {
             "roles": {
-              "idle": "Idle"
+              "idle": "Idle",
+              "die": "End"
             }
           }
         }
@@ -497,7 +498,7 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "End",
         "move": null,
         "stun": null
       },
@@ -649,7 +650,7 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "Idle",
         "move": null,
         "stun": null,
         "tmodes": {
@@ -661,7 +662,8 @@
                 "begin": null,
                 "loop": "Attack_Down",
                 "end": null
-              }
+              },
+              "die": "Idle_Down"
             }
           },
           "S3[D]": {
@@ -672,7 +674,8 @@
                 "begin": null,
                 "loop": "Attack_Down",
                 "end": null
-              }
+              },
+              "die": "Idle_Down"
             }
           }
         }
@@ -731,7 +734,7 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "End",
         "move": null,
         "stun": null
       },
@@ -777,7 +780,7 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "End",
         "move": null,
         "stun": null
       },
@@ -873,7 +876,7 @@
           "index": 0,
           "idle": null
         },
-        "die": "Die",
+        "die": "Stun",
         "move": null,
         "stun": {
           "begin": null,
@@ -883,6 +886,7 @@
         "wait": {
           "Recharge": {
             "idle": "Idle_2",
+            "die": "Idle_2",
             "mix": {
               "Idle_1": "Die",
               "Attack": "Die"
@@ -988,7 +992,7 @@
           "index": 0,
           "idle": null
         },
-        "die": "Die",
+        "die": "Stun",
         "move": null,
         "stun": {
           "begin": null,
@@ -998,6 +1002,7 @@
         "wait": {
           "Recharge": {
             "idle": "Idle_2",
+            "die": "Die",
             "mix": {
               "Idle_1": "Die",
               "Attack": "Die",
@@ -1035,7 +1040,7 @@
                 "loop": "A_Stun",
                 "end": null
               },
-              "die": "A_Die",
+              "die": "Die",
               "deploy": "A_Start"
             }
           },
@@ -1095,7 +1100,7 @@
                 "loop": "A_Stun",
                 "end": null
               },
-              "die": "A_Die",
+              "die": "Die",
               "deploy": "A_Start"
             }
           }
@@ -1332,6 +1337,7 @@
         "wait": {
           "Reborn": {
             "idle": "Idle_2",
+            "die": "Die",
             "mix": {
               "Idle_1": "Die",
               "Attack": "Die",
@@ -1351,7 +1357,7 @@
                 "loop": "Stun_3",
                 "end": null
               },
-              "die": "Die"
+              "die": ""
             }
           },
           "Skill": {
@@ -1685,7 +1691,7 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "",
         "move": null,
         "stun": null
       },
@@ -1771,7 +1777,7 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "",
         "move": null,
         "stun": null
       },
@@ -1812,7 +1818,7 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "",
         "move": null,
         "stun": null
       },
@@ -1853,7 +1859,7 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "",
         "move": null,
         "stun": null
       },
@@ -1893,7 +1899,7 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "Idle",
         "move": null,
         "stun": null
       },
@@ -1939,7 +1945,7 @@
           "index": 0,
           "idle": null
         },
-        "die": "Die",
+        "die": "",
         "move": null,
         "stun": null,
         "tmodes": {
@@ -2132,7 +2138,7 @@
           "index": 0,
           "idle": null
         },
-        "die": "Die",
+        "die": "Default",
         "move": null,
         "stun": null
       },

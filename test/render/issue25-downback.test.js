@@ -303,7 +303,7 @@ describe('the safety net: a skeleton without a Die clip (SpineActor.die)', () =>
 });
 
 describe('enemies and summons are unchanged', () => {
-  test('an enemy dies on its own model (no swap); an idle-only summon facing UP holds still and fades', async () => {
+  test('an enemy dies on its own model (no swap); an idle-only summon facing UP plays its Die key\'s clip and goes', async () => {
     const s = store();
     const e = new UnitView(fakeViewCtx(fake.P, { assets: s, cam }), { id: 7, side: 'enemy', kind: 'enemy', defId: 'enemy_1007_slime', spine: 'enemy_1007_slime', tier: 1, x: 8, y: 9, maxHp: 100, facing: -1 });
     await settle();
@@ -313,7 +313,7 @@ describe('enemies and summons are unchanged', () => {
     await settle();
     assert.equal(e.actor, ea);
     assert.equal(e.actor.current, 'Die');
-    const tok = 'token_10017_skadi2_dedant';   // 浊心斯卡蒂's 海嗣: Idle / Skill / Start, no Die clip, no Back model
+    const tok = 'token_10017_skadi2_dedant';   // 浊心斯卡蒂's 海嗣: Idle / Skill / Start, its key table's Die = Idle, no Back model
     const t = new UnitView(fakeViewCtx(fake.P, { assets: s, cam }), { id: 8, side: 'ally', kind: 'token', defId: tok, spine: tok, tier: 1, x: 4, y: 9, maxHp: 100, dir: 'UP' });
     await settle();
     assert.equal(t.entryBack, false);
@@ -321,8 +321,8 @@ describe('enemies and summons are unchanged', () => {
     t.onAttack(null, 1, 'none');
     t.die();
     assert.equal(ta.current, 'Idle');
-    assert.equal(ta.spine.state.tracks[0].timeScale, 0, 'held still while it fades');
-    frames(t, 90);
+    assert.ok(ta.spine.state.tracks[0].timeScale > 0 && ta.mode === 'die', 'the Idle clip fitted into its recycle delay (docs/rules/render.md 「소환물의 쓰러짐」)');
+    frames(t, 62);
     assert.equal(t.remove, true);
     assert.equal(s.acquired(), n0, 'no model loaded');
     assert.equal(t.actor, ta);

@@ -329,6 +329,7 @@ test('a summon\'s prefab modes: the Default mode rests on its pair, the others a
       { name: 'Melee_S3', pairs: { Attack: 'A_Attack', Combat: 'A_Combat', Idle: 'A_Idle', Stun: 'A_Stun' }, attackKey: 'Attack', combatKey: 'Combat' },
     ],
     skin: { keys: { ReBorn: 'Start' }, mix: [['Idle_1', 'Idle_2', 'Die'], ['A_Idle', 'Idle_2', 'A_Die']] },
+    die: { Recharge: 'Die', Default: 'Stun', Melee: 'Die', Melee_S3: '' },
     switches: [{ key: 'Change_A', to: [3, 2] }, { key: 'A_Start', to: [3, 2], from: 'Recharge' }, { key: 'ReBorn', to: [1], from: 'Recharge' }],
   };
   const r = tokenKeyRoles(tok, clips('Idle_1', 'Idle_2', 'Start', 'Attack', 'Die', 'Stun', 'A_Idle', 'A_Attack', 'A_Combat', 'A_Stun', 'A_Die', 'A_Start', 'Change_A'));
@@ -336,14 +337,17 @@ test('a summon\'s prefab modes: the Default mode rests on its pair, the others a
   assert.deepEqual(Object.keys(r.tmodes), ['Melee', 'Melee_S3'], 'not the puddle (Recharge), not the Default mode');
   assert.deepEqual(r.tmodes.Melee, {
     change: 'Change_A',
-    roles: { idle: 'A_Idle', attack: { begin: null, loop: 'A_Attack', end: null, combat: { loop: 'A_Combat' } }, stun: { begin: null, loop: 'A_Stun', end: null }, die: 'A_Die', deploy: 'A_Start' },
+    roles: { idle: 'A_Idle', attack: { begin: null, loop: 'A_Attack', end: null, combat: { loop: 'A_Combat' } }, stun: { begin: null, loop: 'A_Stun', end: null }, die: 'Die', deploy: 'A_Start' },
   });
+  // the Die key's clip per mode (anim_keys.py `die`), not the mix into the puddle; '' = none
+  assert.deepEqual([r.base.die, r.tmodes.Melee_S3.roles.die], ['Stun', '']);
+  assert.throws(() => tokenKeyRoles({ ...tok, die: undefined }, clips('Idle_1')), /anim_keys\.py again/, 'an old key cache stops');
   // the mode it waits in after a fall: its Idle, the skin's clips into it, the clips out of it by the mode it comes back in
-  assert.deepEqual(r.wait, { Recharge: { idle: 'Idle_2', mix: { Idle_1: 'Die', A_Idle: 'A_Die' }, rise: { Default: 'Start', Melee: 'A_Start', Melee_S3: 'A_Start' } } });
+  assert.deepEqual(r.wait, { Recharge: { idle: 'Idle_2', die: 'Die', mix: { Idle_1: 'Die', A_Idle: 'A_Die' }, rise: { Default: 'Start', Melee: 'A_Start', Melee_S3: 'A_Start' } } });
   // a first mode no ability switches out of is no waiting mode
   assert.equal(tokenKeyRoles({ ...tok, switches: [{ key: 'Change_A', to: [3, 2] }] }, clips('Idle_1', 'Idle_2', 'A_Idle', 'Change_A')).wait, null);
   // a summon whose modes all draw the same has none
-  assert.equal(tokenKeyRoles({ modes: [{ name: 'Default', pairs: {} }, { name: 'S1', pairs: {} }], skin: { keys: {}, mix: [] } }, clips('Idle')).tmodes, null);
+  assert.equal(tokenKeyRoles({ modes: [{ name: 'Default', pairs: {} }, { name: 'S1', pairs: {} }], skin: { keys: {}, mix: [] }, die: { Default: '', S1: '' } }, clips('Idle')).tmodes, null);
 });
 
 test('without the key table a summon\'s committed prefab modes are kept: each name is a clip of its model', () => {

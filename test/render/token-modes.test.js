@@ -63,7 +63,7 @@ test('deployed: Start, then Idle_1', async () => {
   assert.equal(v.actor.current, 'Idle_1');
 });
 
-test('its copy: Change_A, then the Melee set; knocked out on A_Die', async () => {
+test('its copy: Change_A, then the Melee set; dead on Die (that mode has no Die pair; A_Die is the mix into the puddle)', async () => {
   const v = await view();
   frames(v, 3);
   assert.equal(v.setTokenMode('Melee', { by: owner(2, false) }), true);
@@ -74,7 +74,7 @@ test('its copy: Change_A, then the Melee set; knocked out on A_Die', async () =>
   assert.equal(v.actor.roles.attack.combat.loop, 'A_Combat', 'the blocked enemy: its Combat');
   assert.equal(v.actor.roles.stun.loop, 'A_Stun');
   v.die();
-  assert.equal(v.actor.current, 'A_Die');
+  assert.equal(v.actor.current, 'Die');
 });
 
 test('a ranged copy attacks on B_Attack_2 while her S2 runs, B_Attack again after', async () => {
@@ -251,7 +251,12 @@ test('伺夜\'s 狼群 fallen: Die into Idle_2, kept on its tile; the switch\'s 
     v.setForm('Recharge', { id: 7, form: 'Recharge' });
     assert.equal(v.actor.current, 'Idle_2', 'no mix from its Stun');
     v.setForm(null, { id: 7, form: null });
-    assert.ok(v.dying > 0, '伺夜 left: the fade');
+    assert.ok(Math.abs(v.dying - 1) < 1e-9, '伺夜 left: it is killed where it waits, its dead state 1 s');
+    assert.deepEqual([v.actor.mode, v.actor.current], ['die', 'Idle_2'], 'Recharge\'s Die → Idle_2');
+    frames(v, 40);
+    assert.ok(v.actor.spine.tint < 0x101010, 'to black');
+    frames(v, 22);
+    assert.equal(v.remove, true, 'recycled');
   }
 });
 
@@ -303,7 +308,7 @@ test('fallen uncopied: Die into Idle_2, rises on Start (ReBorn); a stun or B_Att
   assert.equal(w.actor.current, 'Idle_2', 'no mix from B_Attack_2');
 });
 
-test('fallen for good (another 流形 of hers stands): the puddle fades', async () => {
+test('fallen for good (another 流形 of hers stands): the puddle\'s dead state', async () => {
   const v = await view();
   v.onDeploy();
   frames(v, 90);
@@ -311,5 +316,65 @@ test('fallen for good (another 流形 of hers stands): the puddle fades', async 
   v.setForm('Recharge', { id: 7, form: 'Recharge' });
   frames(v, 30);
   v.setForm(null, { id: 7, form: null });
-  assert.ok(v.dying > 0, 'the fade');
+  assert.ok(Math.abs(v.dying - 1) < 1e-9 && v.actor.current === 'Die', 'Recharge\'s Die, 1 s');
+});
+
+// 2026-12-10 (docs/rules/render.md 「소환물의 쓰러짐」): a summon that is no board piece dies as the client's
+// Character.States.DeadState shows it. Its Die clip came from the clip names and played whole, then faded 0.55 s.
+test('every summon model\'s Die is its key table\'s: a clip of the skeleton or none', () => {
+  let n = 0;
+  for (const [id, t] of Object.entries(assetsJson.tokens)) for (const e of [t.spine, t.spineLocal]) {
+    if (!e || id === 'token_10068_kalts2_mtship') continue;   // (its clips hide its one attachment: spine.mjs LOCAL_SPINE_ROLES)
+    n++;
+    assert.equal(typeof e.anims.die, 'string', `${id}: no Die from its prefab keys (tools/local-extract/anim_keys.py, docs/rules/render.md 「소환물의 쓰러짐」)`);
+    if (e.anims.die) assert.ok(e.anims.die in e.animations, `${id}: ${e.anims.die}`);
+  }
+  assert.ok(n >= 40, `${n} models`);
+  const die = (id) => (assetsJson.tokens[id].spineLocal || assetsJson.tokens[id].spine).anims.die;
+  assert.deepEqual(['token_10028_vigil_wolf', 'token_10019_nearl2_sword', 'token_10054_phatm2_encdool'].map(die), ['Stun', 'End', '']);
+});
+
+test('a summon\'s death: its Die fitted into 1 s under the dead colour tween; flagged, its clip at its own speed, unfaded; no clip, the playing one goes on', async () => {
+  const dead = async (id, { def = null, form = null, uid = null } = {}) => {
+    const e = assetsJson.tokens[id].spineLocal || assetsJson.tokens[id].spine;
+    const assets = { picture: () => null, image: async () => null, spineEntry: () => e,
+      spine: { acquire: async () => ({ animations: Object.entries(e.animations).map(([name, duration]) => ({ name, duration })) }), release() {} } };
+    const v = new UnitView(fakeViewCtx(fake.P, { assets, cam, lookupDef: () => def }), { id: 7, uid, side: 'ally', kind: 'token', defId: id, spine: id, tier: 1, x: 5, y: 5, maxHp: 1000, facing: 1 });
+    await tick(); await tick();
+    frames(v, 60);
+    if (form) assert.equal(v.setTokenMode(form), true);
+    v.die();
+    return v;
+  };
+  const box = await dead('token_10008_cqbw_box');
+  assert.ok(Math.abs(box.dying - 1) < 1e-9, `recycled after 1 s (${box.dying})`);
+  assert.ok(Math.abs(box.actor.spine.state.tracks[0].timeScale - 0.167) < 1e-6, 'the clip at clip ÷ 1 s');
+  frames(box, 39);
+  assert.ok(box.actor.spine.tint < 0x101010 && box.alpha > 0.99, `black, not yet faded (${box.actor.spine.tint.toString(16)}, ${box.alpha})`);
+  frames(box, 18);
+  assert.ok(box.alpha < 0.05 && !box.remove, `nearly transparent (${box.alpha})`);
+  frames(box, 4);
+  assert.equal(box.remove, true, 'recycled');
+
+  const doll = await dead('token_10054_phatm2_encdool');
+  const tr = doll.actor.spine.state.tracks[0];
+  assert.ok(tr.loop && tr.timeScale === 1 && Math.abs(doll.dying - 1) < 1e-9, 'no Die in its key table: the idle goes on');
+
+  // `_useSpecificDeadAnim`: data `recycle`, per prefab mode
+  const NECRAS = 'token_10043_necras_skeltn', recycle = JSON.parse(readFileSync(path.join(ROOT, 'data/backups.json'), 'utf8')).tokens[NECRAS].recycle;
+  for (const [form, clip, s] of [[null, 'Die_2', 0.333], ['Dragon', 'Die', 1]]) {
+    const v = await dead(NECRAS, { def: { recycle }, form });
+    assert.deepEqual([v.actor.current, v.actor.spine.state.tracks[0].timeScale], [clip, 1]);
+    assert.ok(Math.abs(v.dying - s) < 1e-9, `${form}: its clip's length (${v.dying})`);
+    frames(v, Math.floor(s * 60) - 3);
+    assert.ok(!v.remove && v.alpha > 0.99 && v.actor.spine.tint === 0xffffff, 'no colour tween');
+    frames(v, 6);
+    assert.equal(v.remove, true);
+  }
+  const ghost = await dead('token_10073_morphs_ghost', { def: { recycle: { Default: 0 } } });
+  frames(ghost, 2);
+  assert.equal(ghost.remove, true, 'a 0 s Die: gone at once');
+
+  // a board piece goes into a dead-like dummy, not into this state: as before
+  assert.equal((await dead('token_10008_cqbw_box', { uid: 12 })).deadLook, null);
 });

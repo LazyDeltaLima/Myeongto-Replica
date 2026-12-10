@@ -293,6 +293,7 @@ export async function localSpineMeta(root, found, animKeys = null) {
  * @param {any} anims @param {ReturnType<typeof tokenKeyRoles>} tk
  */
 function overlayTokenRoles(anims, tk) {
+  if (tk) anims.die = tk.base.die;   // (every summon's; '': no clip — docs/rules/render.md 「소환물의 쓰러짐」)
   if (tk?.wait) anims.wait = tk.wait;
   if (!tk?.tmodes) return;
   for (const [role, v] of Object.entries(tk.base)) if (v) anims[role] = v;
@@ -355,9 +356,9 @@ export function premultipliedPage({ rgba }) {
   return bled <= clear * PMA_BLEED_MAX && over <= soft * PMA_OVER_MAX;
 }
 
-/** Every clip name a role tree names (strings anywhere in it but its `via` / `pick` words and a facing clip's `by`). */
+/** Every clip name a role tree names (strings anywhere in it but its `via` / `pick` words and a facing clip's `by`; a '' role names none). */
 export function namesAll(o, out = []) {
-  if (typeof o === 'string') out.push(o);
+  if (typeof o === 'string') { if (o) out.push(o); }
   else if (Array.isArray(o)) for (const v of o) namesAll(v, out);
   else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (k !== 'via' && k !== 'pick' && k !== 'by') namesAll(v, out);
   return out;
@@ -502,10 +503,10 @@ export async function processModels(models, { root, dl, cachePath, download = tr
     if (!sk.animations.length) { problems.push(`${m.key}: skeleton has no animations`); continue; }
     const key = String(m.key);
     const op = key.startsWith('op:') ? key.split(':')[1] : null; // op:<char>:front|back
-    // a summon whose roles came from its prefab keys (`tmodes`, `wait`): kept the same way without the keys
+    // a summon, whose roles came from its prefab keys (`die`, `tmodes`, `wait`): kept the same way without the keys
     const tok = key.startsWith('token:') ? key.slice('token:'.length) : null;
     const prevTok = tok && !animKeys ? committed.tokens[tok]?.spine?.anims : null;
-    const prev = op && !animKeys ? committed.chars[op]?.spine?.[key.split(':')[2]]?.anims : prevTok?.tmodes || prevTok?.wait ? prevTok : null;
+    const prev = op && !animKeys ? committed.chars[op]?.spine?.[key.split(':')[2]]?.anims : prevTok;
     let anims;
     if (prev && namesAll(prev).every((n) => Object.hasOwn(sk.durations || {}, n))) {
       anims = structuredClone(prev);

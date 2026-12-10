@@ -31,7 +31,7 @@
 //                                         without this the actor fell through to its idle and played no skill clip at
 //                                         all (player report).
 //   deploy()                              'Start' once, then base
-//   die(inSkill?, fit?)                   die clip once (callers fade out afterwards; `fit`: an enemy's, fitted into its
+//   die(inSkill?, fit?)                   die clip once (callers fade out afterwards; `fit`: an enemy's / a summon's, fitted into its
 //                                         recycle delay, none = the playing clip goes on) — the running skill's own (anims
 //                                         skill.die) while its mode holds; a skeleton without one holds its idle clip's
 //                                         first frame (GitHub issue #25: the attack loop went on)
@@ -1500,7 +1500,7 @@ export class SpineActor {
   dieClip(inSkill = this.skillDying()) {
     const sd = inSkill ? this.roles.skill?.die : null;
     if (this.has(sd)) return sd;
-    if (this.roles.die === '') return null;   // an enemy whose key table lacks its Die key (anim-overrides.mjs putEnemyAttackKeys)
+    if (this.roles.die === '') return null;   // a key table without its Die key (anim-overrides.mjs putEnemyAttackKeys, anim-keys.mjs tokenKeyRoles)
     const d = this.roles.die || (this.has('Die') ? 'Die' : null);
     return d && this.has(d) ? d : null;
   }
@@ -1519,8 +1519,8 @@ export class SpineActor {
    * models, GitHub issue #25; a few idle-only summons and enemies) stops whatever looped — an attack, a skill or the idle —
    * and holds the first frame of its idle clip (frozen when it has none either) [ASSUMED look]: a dead unit never goes on attacking. A
    * knocked-out operator shows its fall with the Front model instead (render/units.js _wantsBack).
-   * `fit` > 0 (s): an enemy's death in the client's `Enemy.States.DeadState.OnEnter` without `_useSpecificDeadAnim`
-   * (render/units.js die, docs/rules/render.md 「적의 쓰러짐」) — the death clip plays at clip ÷ `fit` so it ends as the
+   * `fit` > 0 (s): an enemy's or a summon's death in the client's `DeadState.OnEnter` without `_useSpecificDeadAnim`
+   * (render/units.js _dieIn, docs/rules/render.md 「적의 쓰러짐」·「소환물의 쓰러짐」) — the death clip plays at clip ÷ `fit` so it ends as the
    * unit is recycled (`fit` s, returned), and a skeleton without one plays nothing new: the clip that was playing goes on
    * (`GetAnimationTime("Die")` finds no clip, so `PlayAnimation` is never asked).
    * @param {boolean} [inSkill] @param {number} [fit]
@@ -1528,8 +1528,9 @@ export class SpineActor {
   die(inSkill = this.skillDying(), fit = 0) {
     if (this.dead) return 0;
     const d = this.dieClip(inSkill);
-    // knocked out while it lies stunned on the same clip: the fall goes on, it does not stand up to fall again [ASSUMED]
-    const down = this.mode === 'stun' && this.stunHow === 'fall' && d && this.current === d;
+    // knocked out while it lies stunned on the same clip: the fall goes on, it does not stand up to fall again [ASSUMED];
+    // the dead state (`fit`) plays it from its start (`PlayAnimation` forceFromStart)
+    const down = !(fit > 0) && this.mode === 'stun' && this.stunHow === 'fall' && d && this.current === d;
     this.dead = true;
     this.frozen = false;
     this.mode = 'die';
