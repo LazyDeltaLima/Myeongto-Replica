@@ -138,6 +138,18 @@ export const KIT_HIT_BANKS = Object.freeze({
   // reborn) — the kit's 'manifoldDown' / 'manifoldUp'
   'mlyss:fakedeath': 'battle.ON_BUFF_START.mlyss_wtrman_t_1[fakedeath]',
   'mlyss:reborn': 'battle.ON_ABILITY_START.token_10030_mlyss_wtrman.T.1',
+  // 2026-12-10: 伺夜's 狼群 (token_10028_vigil_wolf) — its fall (vigil_wolf_t_1[listener] creates vigil_wolf_t_1[audio]) and one
+  // more wolf (each vigil_wolf_t_1_enhance[holder] created): content/tokens.js WOLF_FALL / WOLF_MORE
+  'vigil:fakedeath': 'battle.ON_BUFF_START.vigil_wolf_t_1[fakedeath]',
+  'vigil:enhance': 'battle.ON_BUFF_START.vigil_wolf_enhance',
+  // 2026-12-10: 死芒 — S2's shot leaving (skchr_necras_2's BuffToOwner necras_s_2[audio] on ON_SPELL_ON) and its ticks on each
+  // target (necras_s_2 PlayAudio), S1's strike around a summon (necras_t_3), a summon upgraded (necras_t_1[upgrade]), the
+  // special form upgraded by S3 (necras_upgrade_dragon) — op-necras.js
+  'necras:s2': 'battle.ON_BUFF_START.necras_skill_2_begin',
+  'necras:s2dot': 'battle.ON_CUSTOM_TRIGGER.necras_skill_dot',
+  'necras:explode': 'battle.ON_CUSTOM_TRIGGER.necras_explode',
+  'necras:upgrade': 'battle.ON_CUSTOM_TRIGGER.necras_upgrade',
+  'necras:dragonUp': 'battle.ON_CUSTOM_TRIGGER.dragon_upgrade',
   // 2026-10-22: 佩佩 S3 — every attack puts pepe_s_3_fx on its main target, whose ON_BUFF_START plays (PlayAudio, on the
   // target) pepe_s3_hit_03 at her pepe_s3_range[atk] stacks ≥ max_stack_cnt, _02 at ≥ 2, else _01 — with the matching
   // pepe_skill_03_hit_range_0N effect (the kit's 'stacks' fx `k`, op-pepe.js pepeHitKey)

@@ -330,7 +330,7 @@ function mlyss(bb, chess, def) {
           // `k` (2026-11-20): its fall, mlyss_wtrman_t_1[fakedeath] (its 'die' in the same batch stays silent: audio.js)
           // `form` (2026-12-08): its puddle, mode Recharge (render/units.js waitForms)
           t.form = 'Recharge';
-          battle.fx('manifoldDown', { x: t.x, y: t.y, id: t.id, by: unit.id, mode, t: wait + MANIFOLD_REBORN, form: 'Recharge', k: 'mlyss:fakedeath' });
+          battle.fx('manifoldDown', { x: t.x, y: t.y, id: t.id, by: unit.id, mode, t: wait + MANIFOLD_REBORN, form: 'Recharge', k: 'mlyss:fakedeath', fake: 1 });
           const back = () => {
             if (t.mem.mlyssDown !== seq || battle.finished || t.alive || t.removed) return;
             t.mem.mlyssReborn = true;

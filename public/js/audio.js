@@ -255,12 +255,6 @@ const TRWLPL = /^enemy_10003_trwlpl/;
 /** 2026-11-12: 赘生甲壳 (the ally-side TRAP a 微核沉积者 leaves): its own ON_UNIT_BORN / ON_UNIT_DEAD banks. */
 const DSSHELL = 'trap_156_dsshell';
 /**
- * 2026-11-20: 뮤엘시스's 流形 — a RallyPoint that falls without dying (mlyss_wtrman_t_1[listener], the kit's 'manifoldDown')
- * and comes back by RallyPoint.RecoverHpLikeReborn, which is no Unit.OnBorn: neither its ON_UNIT_DEAD nor its ON_UNIT_BORN
- * sounds for that fall and rise (the sim's 'die' and redeploy 'deploy'); a split copy really dies.
- */
-const MLYSS_WTRMAN = 'token_10030_mlyss_wtrman';
-/**
  * 2026-11-12, docs/rules/audio.md 「규정 새 적 소리 — 셋째」·diy.md 「선발 추가 …」 소리: the `sfx.kit` keys (with a delay in game
  * seconds, or null) a sim fx event of the 悬赏 enemies and 赘生甲壳's makers plays —
  * 遮天面包机's bomb dropped (`telegraph` nsbomb: enemy_nsbomb[passive] → TriggerAbility Bomb, ON of T.Passive) and landed
@@ -2416,9 +2410,9 @@ export class AudioManager {
           // 2026-11-12: 赘生甲壳 broken or eaten — its own ON_UNIT_DEAD bank, not a summon's (a death reason only: Entity.IfReasonIsDeath)
           if (u.defId === DSSHELL) { if (e[2] === 'killed') this._kitSound('dsshell:dead'); continue; }
           const consumed = this.consumed.delete(e[1]);
-          // 2026-11-20: a 流形 falling to come back (MLYSS_WTRMAN): its fall sounds through 'manifoldDown' (its `k`), its rise is
-          // no deployment
-          if (u.def === MLYSS_WTRMAN && ev.some((x) => Array.isArray(x) && x[0] === 'fx' && x[1] === 'manifoldDown' && x[4]?.id === e[1])) { u.mlyssDown = true; continue; }
+          // 2026-12-10: a RallyPoint summon falling to come back (流形, 狼群, 樱桃三号, 指挥中心): no death in the client, so no
+          // ON_UNIT_DEAD — the kit's event of that fall says so (`fake`) and carries the fall's own sound (`k`), if it has one
+          if (ev.some((x) => Array.isArray(x) && x[0] === 'fx' && x[4]?.fake && x[4].id === e[1])) continue;
           const m = this.getManifest();
           const url = deathSfxUrl(m, u, { consumed, dead: dieIsDeath(e) });
           if (!url) continue;
@@ -2441,8 +2435,6 @@ export class AudioManager {
           this.battle('leak', { volume: 0.85 });
         } else if (kind === 'deploy') {
           const u = this.units.get(e[1]);
-          const mlyssBack = !!u?.mlyssDown; // 2026-11-20: a fallen 流形 back on its tile (MLYSS_WTRMAN) — silent
-          if (u) u.mlyssDown = false;
           if (!u || u.side === 'enemy' || e[2] === 1) continue;   // (e[2] 1: a flight's landing, sim moveRedeploy inPlace — silent)
           // the opening deployment (OPENING_SLACK_MS): the sim brings it in one piece group per PREBUILT_INTERVAL, each
           // piece sounds with its own 'deploy'
@@ -2480,7 +2472,7 @@ export class AudioManager {
           // local patch (maintainer report 2026-10-07): 望's 跟子 is a projectile of hers (PRTS) — it lands with
           // ON_PROJECTILE_BORN (its summon fx `follower` carries 'wang:thrown', in the same tick), not as a stone's birth
           if (ev.some((x) => Array.isArray(x) && x[0] === 'fx' && x[1] === 'summon' && x[4]?.follower && x[4].id === e[1])) continue;
-          if (mlyssBack) continue;
+          if (e[5] === 1) continue;   // a RallyPoint summon back on its tile (RallyPoint.RecoverHpLikeReborn): no Unit.OnBorn, so no ON_UNIT_BORN
           this.playDeploySfx(u, e[1]);
           for (const [k, d] of soundSteps(e[4])) this._kitSound(k, d);   // what the kit names beside the deploy sound (`deployK`)
         } else if (kind === 'fx') {

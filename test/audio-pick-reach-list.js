@@ -60,6 +60,9 @@ export const OUT_OF_REACH = {
     'ON_ABILITY_ON.token_10043_necras_skeltn.attack.2': 'her special 悲叹的仆役 is made as the last dummies are killed, at the runs\' end: 怨火缠身 (15 SP) never starts — test/local-patch-talent-sounds.test.js sounds its channel',
     'ON_ABILITY_HIT.token_10043_necras_skeltn.attack.2': 'her special 悲叹的仆役 is made as the last dummies are killed, at the runs\' end: 怨火缠身 (15 SP) never starts — test/local-patch-talent-sounds.test.js sounds its channel',
   },
+  char_4228_closur: {
+    'ON_UNIT_DEAD.token_10066_closur_ourbase': 'her 指挥中心 dies only as she leaves the field, and no dummy hits her; a knock-out of its own is a fall (op-closur.js \'disappear\' `fake`), [fake_death] alone — test/audio-rally-summons.test.js',
+  },
   char_4152_morphs: {
     'ON_CUSTOM_TRIGGER.morphs_nightmare_wake_aoe': 'the wake of an S2 噩梦 (op-morphs.js wake \'aoe\' `k` morphs:wake): it needs 40 % of the sleeper\'s max HP within one 3.5 s sleep, which the sweep runs never deal',
   },

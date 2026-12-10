@@ -261,6 +261,13 @@ test('S1 噩愿: each 悲叹的仆役 made or upgraded strikes every enemy withi
     assert.equal(now.length, 3, `T${tier}: three again`);
     assert.ok(now.every((s) => !old.includes(s.id)), `T${tier}: all re-made`);
     assert.equal(now.filter((s) => s.findBuff('necras:upgrade')).length, 1, `T${tier}: the 4th credit upgrades one`);
+    // the sounds (docs/rules/audio.md 「재능·소환물 능력 소리」): each strike necras_explode once, its damage no impact, an upgrade its own
+    const fx = h.eventsOf('fx'), strikes = fx.filter((e) => e[1] === 'aoe' && e[4]?.skill === 'necras:s1'), ups = fx.filter((e) => e[1] === 'grow');
+    assert.equal(strikes.length, 3 + 1 + 4, `T${tier}: a strike per summon made or upgraded`);
+    assert.ok(strikes.every((e) => e[4].k === 'necras:explode'));
+    assert.deepEqual(ups.map((e) => e[4].k), ['necras:upgrade', 'necras:upgrade']);
+    const hits = h.eventsOf('dmg').filter((e) => e[1] === near.id && e[5] === u.id && Array.isArray(e[9]) && !e[9].length);
+    assert.equal(hits.length, by(near).length, `T${tier}: the strikes' damage without an impact`);
     done(h);
   }
   // none on the field ⇒ one
@@ -368,6 +375,7 @@ test('S3 冠死以冕: the next 悲叹的仆役 is the special form (+200 % HP /
     assert.ok(!n1.alive && !n2.alive, `T${tier}: both normal summons consumed`);
     void up1;
     assert.equal(d.mem.necrasUps, 3, `T${tier}: 2 (the upgraded one) + 1 upgrades`);
+    assert.deepEqual(h.eventsOf('fx').filter((e) => e[1] === 'grow' && e[4].id === d.id).map((e) => [e[4].n, e[4].k]), [1, 2, 3].map((n) => [n, 'necras:dragonUp']), `T${tier}: necras_upgrade_dragon's sound at each`);
     assert.deepEqual(d.findBuff('necras:dragonUp').mods, { hpPct: 0.8 * 3, atkPct: 0.8 * 3, defPct: 0.4 * 3, blockCnt: 1 }, `T${tier}: 3 upgrades — block +1`);
     // 攻击距离 +1 widens 怨火缠身's range only: the Default / Dragon mode ranges are not `_extendable` (PhysicsRange.UpdateExtend)
     assert.equal(d.mem.necrasExt, 1, `T${tier}: 攻击距离 +1 for 怨火缠身`);

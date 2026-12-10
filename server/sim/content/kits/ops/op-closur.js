@@ -221,7 +221,7 @@ export default {
             const seq = (t.mem.closurTacSeq ?? 0) + 1;
             t.mem.closurTacSeq = seq;
             t.mem.closurTac = { seq, until: battle.time + refresh };
-            battle.fx('disappear', { x: t.x, y: t.y, id: t.id, k: 'closur:fakedeath' }); // `k`: into its 战术点形态 (2026-11-07)
+            battle.fx('disappear', { x: t.x, y: t.y, id: t.id, k: 'closur:fakedeath', fake: 1 }); // `k`: into its 战术点形态 (2026-11-07), no death (`fake`)
             const back = () => {
               const tp = t.mem.closurTac;
               if (!tp || tp.seq !== seq || battle.finished || t.alive || t.removed) return;

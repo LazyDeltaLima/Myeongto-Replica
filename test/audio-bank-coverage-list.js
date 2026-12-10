@@ -12,7 +12,6 @@
 // after they joined; the 涤火杰西卡 / 鸿雪 and 棘刺 ones (2026-11-04) the same day; the 结城理 ones (2026-11-12) the day after.
 
 export const UNSOUNDED = {
-  // 澄闪·死芒 (2026-11-29, picks of both seasons): their kits' sound moments not wired yet (the audio line of the pick bundle)
   char_377_gdglow: {
     'ON_ABILITY_ON.char_377_gdglow.attack_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
     'ON_PROJECTILE_HIT.projectile_chr_gdglow_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
@@ -37,12 +36,6 @@ export const UNSOUNDED = {
     'ON_BUFF_START.enemy_ghking_ghost_burn[audio]': "none: not hers — the enemy 湮灭者's (enemy_7031_ghking) bank",
     'ON_CUSTOM_TRIGGER.ghost_begin': "none: not hers — 斩业星熊's (char_1044_hsgma2) S3 template hsgma2_s_3[before_dead]",
     'ON_CUSTOM_TRIGGER.ghost_begin_2': "none: not hers — 斩业星熊's (char_1044_hsgma2) S3 template hsgma2_s_3[before_dead]",
-  },
-  char_450_necras: {
-    'ON_BUFF_START.necras_skill_2_begin': "todo: 死芒's kit does not sound it yet",
-    'ON_CUSTOM_TRIGGER.necras_skill_dot': "todo: 死芒's kit does not sound it yet",
-    'ON_CUSTOM_TRIGGER.necras_explode': "todo: 死芒's kit does not sound it yet",
-    'ON_CUSTOM_TRIGGER.necras_upgrade': "todo: 死芒's kit does not sound it yet",
   },
   // 新约能天使 (2026-11-14, a 规程 pick of 盟约's chess kits; its 盟约 chess the same). 焰影苇草's S3 spread
   // (projectile_chr_reed2_aoe_effect REACH) was wired 2026-11-17: kit key reed2:s3boom on the kit's fx scorchBurst

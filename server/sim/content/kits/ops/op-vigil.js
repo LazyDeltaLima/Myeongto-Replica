@@ -2,7 +2,7 @@
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
 import { num, defOf, talentBb, selectedId, altSkills, alive, fx, textNum, tacticalPoint } from '../shared/tier3.js';
-import { installWolfTacticalPoint, wolfGrowth, wolfShadowInterval, wolfSwitchBack, wolfTacticalPoint, WOLF_BORN } from '../../tokens.js';
+import { installWolfTacticalPoint, wolfGrowth, wolfShadowInterval, wolfSwitchBack, wolfTacticalPoint, WOLF_BORN, WOLF_FALL, WOLF_MORE } from '../../tokens.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -58,7 +58,7 @@ export default {
           if (!w.alive || w.mem.wolves >= maxWolves) return false;
           w.mem.wolves++;
           apply();
-          fx(battle, 'summon', w, { src: vigil.id, wolves: w.mem.wolves });
+          fx(battle, 'summon', w, { src: vigil.id, wolves: w.mem.wolves, k: WOLF_MORE });
           return true;
         };
         // every deployment: the initial count — or one “狼影” back from the 战术点形态 (tokens.js wolfSwitchBack: "持续时间
@@ -85,7 +85,7 @@ export default {
           onEnter: () => {
             w.mem.wolves = 0;
             apply();
-            fx(battle, 'wolfShadowLost', w, { wolves: 0, form: w.form });
+            fx(battle, 'wolfShadowLost', w, { wolves: 0, form: w.form, k: WOLF_FALL, fake: 1 });
           },
         });
         const mod = tal.find((/** @type {{ bb?: Record<string, unknown> } | null} */ t) => t && t.bb && t.bb.damage_scale != null);
@@ -146,7 +146,7 @@ export default {
       const per = num(wb['vigil_wolf_t_1_enhance[trigger].block_cnt'], num(wb.block_cnt, 1));
       w.mem.shadows = n + 1;
       battle.addBuff(w, { key: 'wolf:shadows', persist: true, allowDead: true, refresh: 'replace', mods: { blockCnt: w.mem.shadows * per } });
-      fx(battle, 'summon', w, { src: vigil.id, wolves: w.mem.shadows });
+      fx(battle, 'summon', w, { src: vigil.id, wolves: w.mem.shadows, k: WOLF_MORE });
       return true;
     };
     const dpGain = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {number} */ n) => { if (n > 0) { battle.addDp(unit.ownerId, n); fx(battle, 'dp', unit, { n }); } };

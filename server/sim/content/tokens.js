@@ -777,15 +777,25 @@ const WOLF_RETURN_RETRY = 0.25;
 const WOLF_SWITCH = 1;
 /** The pack's Passive buff: each deployment's switch, off the fight until it ends. */
 export const WOLF_BORN = 'vigil_wolf_state_1';
+/**
+ * The pack's buff sounds (docs/rules/audio.md 「재능·소환물 능력 소리」), the `k` of both packs' events: one more wolf (each
+ * vigil_wolf_t_1_enhance[holder] created with its audioSignal) — by the growth cycle, 伺夜 S1 ②, and as a deployment's switch
+ * ends ([born]: the second of its first wolves; its [born_override] is kept through the 战术点形态, so a return has none) — and
+ * its fall (vigil_wolf_t_1[listener] creates vigil_wolf_t_1[audio]).
+ */
+export const WOLF_MORE = 'vigil:enhance';
+export const WOLF_FALL = 'vigil:fakedeath';
 
 /**
  * The start of the pack's switch cast (vigil_wolf_switch): its cast effect vigil_token_start plays then (token prefab Modes/
  * Recharge/Body/Talents/1 `_castEffects` ON_CAST_START, official client) — at each deployment and as a return begins (`back`),
  * WOLF_SWITCH before it stands (render/fxgame.js packEvent). A return carries the model form it rises in (`form`,
- * WOLF_FORMS): the cast's clip.
+ * WOLF_FORMS): the cast's clip. A deployment with more than one wolf carries the second one's sound, due as the switch ends
+ * (WOLF_MORE; `kcut`: not if the pack leaves before).
  * @param {Battle} battle @param {Unit} unit @param {boolean} back
  */
-const wolfSwitchFx = (battle, unit, back) => battle.fx('wolfSwitch', { x: unit.x, y: unit.y, id: unit.id, back, ...(back ? { form: unit.form } : null) });
+const wolfSwitchFx = (battle, unit, back) => battle.fx('wolfSwitch', { x: unit.x, y: unit.y, id: unit.id, back,
+  ...(back ? { form: unit.form } : unit.mem.shadows > 1 ? { k: [[WOLF_MORE, WOLF_SWITCH]], kcut: 1 } : null) });
 
 /**
  * The model forms of a fallen 狼群 (display only, `unit.form` and the fx's `form`; render/units.js waitForms): its prefab's
@@ -956,7 +966,7 @@ function wolfPack(bb, raw, def) {
         wolfGrowth(battle, unit, interval, (b) => {
           if ((unit.mem.shadows ?? 0) < maxShadows) {
             setShadows(b, unit, (unit.mem.shadows ?? 0) + 1);
-            b.fx('wolfShadow', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.shadows });
+            b.fx('wolfShadow', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.shadows, k: WOLF_MORE });
           }
         });
         const o = ownerOf(unit);
@@ -973,7 +983,7 @@ function wolfPack(bb, raw, def) {
       installWolfTacticalPoint(battle, unit, {
         onEnter: (b, u) => {
           setShadows(b, u, 0);
-          b.fx('wolfShadowLost', { x: u.x, y: u.y, id: u.id, n: 0, form: u.form });
+          b.fx('wolfShadowLost', { x: u.x, y: u.y, id: u.id, n: 0, form: u.form, k: WOLF_FALL, fake: 1 });
         },
       });
       // 狼群天性 ("伺夜和狼群对其的攻击无视其175防御力", 200 at full potential) and the owner's S3 bonus ("狼群与伺夜攻击被狼群阻挡的单位造成伤害

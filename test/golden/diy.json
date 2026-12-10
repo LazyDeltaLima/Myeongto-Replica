@@ -3394,8 +3394,8 @@
       ],
       "enemies": {"enemy_1019_jshoot_2":[57,4,53,24936,21473],"enemy_1299_ymkilr_2":[27,3,24,17107,76557],"enemy_1422_lrsldr_2":[39,7,32,1133,70101]},
       "hooks": [1,153,6712,296,296,481,481,1,38,149,10,10,0,11710,43,26,123,109,1,38,0,0,0],
-      "events": {"atk":304,"castHit":2,"deploy":27,"die":40,"dmg":481,"engage":13,"face":15,"fx":182,"leak":109,"skill":20,"spawn":141,"status":25,"swing":325,"voidHit":1},
-      "fx": {"aoe":6,"drone":99,"droneLock":51,"drones":4,"explode":7,"grow":1,"necrasLink":6,"sleep":3,"summon":3,"tokenMode":2},
+      "events": {"atk":304,"castHit":2,"deploy":27,"die":40,"dmg":481,"engage":13,"face":15,"fx":184,"leak":109,"skill":20,"spawn":141,"status":25,"swing":325,"voidHit":1},
+      "fx": {"aoe":6,"drone":99,"droneLock":51,"drones":4,"explode":7,"grow":1,"kitHit":2,"necrasLink":6,"sleep":3,"summon":3,"tokenMode":2},
       "snaps": "d6779037 5b2b7df3 0b425734 27a130fa 3d4e4cda a8bd5c8e f6eaf288 c7c8a968 64480116 14e38ca0 22bc34e7 3b4e3d06 af7a14ab 3cc48918 2ee0bccf 30e9bbbb a1aa46cc 647fbb3e 89cfea37 0cb0dd0c 2fed5798 a3dc6141 8fd91dfa"
     },
     "diy-079": {
@@ -3506,8 +3506,8 @@
       ],
       "enemies": {"enemy_1010_demon":[54,33,21,188254,844495],"enemy_1320_wdrrl_2":[18,1,17,3081,375384],"enemy_1422_lrsldr_2":[39,30,9,39398,523956]},
       "hooks": [1,208,6838,1517,1517,2430,2430,173,109,193,58,58,0,39572,21,160,111,47,1,109,0,0,0],
-      "events": {"atk":1645,"castHit":28,"deploy":97,"die":146,"dmg":2430,"engage":81,"face":94,"fx":486,"heal":67,"leak":47,"skill":117,"spawn":196,"status":30,"swing":1574,"voidHit":40},
-      "fx": {"aoe":149,"channel":12,"explode":1,"grow":173,"necrasLink":42,"sleep":21,"summon":73,"tokenMode":15},
+      "events": {"atk":1645,"castHit":28,"deploy":97,"die":146,"dmg":2430,"engage":81,"face":94,"fx":499,"heal":67,"leak":47,"skill":117,"spawn":196,"status":30,"swing":1574,"voidHit":40},
+      "fx": {"aoe":149,"channel":12,"explode":1,"grow":173,"kitHit":13,"necrasLink":42,"sleep":21,"summon":73,"tokenMode":15},
       "snaps": "0badc28a e3be7ca8 654b7ec5 28f6858d 4a07adfa eac74a7a b757f708 bf203d80 0d16bee4 cfd640f0 519d0302 b51747f6 1b0d39fa e72756ca df0a5864 986662ab 4f3e10ea e77d8c8a 18c9ca6f 6a226e24 7ee4f68d 6282fcb5 b77be7d2"
     },
     "diy-080": {

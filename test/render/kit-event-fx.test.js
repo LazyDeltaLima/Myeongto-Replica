@@ -418,10 +418,10 @@ test('the kits send what the rules read', () => {
   // their sound keys (`k`, docs/rules/audio.md 「키트가 사건에 싣는 소리 키」; the others: test/audio-cue-links.test.js in a battle)
   assert.match(src('op-philae.js'), /fx\(battle, 'aoe', unit, \{[^}]*skill: 'philae_2', n, k: 'philae:aoe', kn: 'philae:aoehit' \}\)/);
   assert.match(src('op-akkord.js'), /battle\.fx\('sonic', \{ x: a\.x, y: a\.y, radius: rad, id: unit\.id, k: 'akkord:s2' \}\)/);
-  assert.match(src('op-closur.js'), /battle\.fx\('disappear', \{ x: t\.x, y: t\.y, id: t\.id, k: 'closur:fakedeath' \}\)/);
+  assert.match(src('op-closur.js'), /battle\.fx\('disappear', \{ x: t\.x, y: t\.y, id: t\.id, k: 'closur:fakedeath', fake: 1 \}\)/);
   assert.match(src('op-closur.js'), /battle\.fx\('shield', \{ x: a\.x, y: a\.y, id: a\.id, src: unit\.id, k: 'closur:s1block' \}\)/);
   assert.equal([...src('op-mlyss.js').matchAll(/battle\.fx\('manifoldUp', \{[^}]*k: 'mlyss:reborn' \}\)/g)].length, 2, '流形 born / back');
-  assert.match(src('op-mlyss.js'), /battle\.fx\('manifoldDown', \{[^}]*k: 'mlyss:fakedeath' \}\)/);
+  assert.match(src('op-mlyss.js'), /battle\.fx\('manifoldDown', \{[^}]*k: 'mlyss:fakedeath', fake: 1 \}\)/);
   assert.match(src('op-mitm.js'), /battle\.fx\('aoe', \{[^}]*skill: 'mitm:s1', k: 'mitm:s1' \}\)/);
   assert.match(src('op-robrta.js'), /battle\.fx\('machRun', \{ x: m\.x, y: m\.y, id: m\.id, form, \.\.\.\(on \? \{ k: 'robrta:run' \} : null\) \}\)/);
   assert.match(src('op-lumen.js'), /battle\.fx\('healField', \{ x: target\.x, y: target\.y, id: unit\.id, tgt: target\.id, t: life \}\)/);

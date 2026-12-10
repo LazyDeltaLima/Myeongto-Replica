@@ -120,9 +120,9 @@ export default {
             car.mem.mitmTacSeq = seq;
             car.mem.mitmTac = seq;
             // trshrb_t_1[dead_listener]: mode Reborn (Idle → Idle_2, entered on the skin's mix = Die: render/units.js
-            // waitForms), its die effect
+            // waitForms), its die effect; `fake`: no death, so no ON_UNIT_DEAD — its PlayAudio trshrb_t_1[fakedeath] has no bank
             car.form = 'Reborn';
-            battle.fx('disappear', { x: car.x, y: car.y, id: car.id, src: owner.id, form: 'Reborn' });
+            battle.fx('disappear', { x: car.x, y: car.y, id: car.id, src: owner.id, form: 'Reborn', fake: 1 });
             battle.after(battle.dt, () => { if (car.mem.mitmTac === seq) spawnWaste(battle, owner, car); }, { owner: car });
             const back = () => {
               if (car.mem.mitmTac !== seq || battle.finished || car.alive || car.removed) return;

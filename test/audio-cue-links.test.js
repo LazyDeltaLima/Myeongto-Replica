@@ -190,6 +190,8 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
       [diy('char_1035_wisdel', 2), 'kitHit', 'wisdel:n'], [diy('char_1035_wisdel', 2), 'kitHit', 'wisdel:s3'], [diy('char_1035_wisdel', 1), 'kitHit', 'wisdel:s2'],
       [diy('char_1035_wisdel', 0), 'kitHit', 'wisdel:s1'], [diy('char_1035_wisdel', 0), 'kitHit', 'wisdel:shock'], [diy('char_1035_wisdel', 0), 'kitHit', 'wisdel:shock2'],
       [diy('char_4138_narant', 1), 'boomerangAhead', 'narant:comeback'], [diy('char_4138_narant', 2), 'aoe', 'narant:s3stop'],
+      // (2026-12-10) 死芒's S2 shot (its ticks below; S1's strike, the upgrades: test/content/op_necras.test.js)
+      [diy('char_450_necras', 1), 'kitHit', 'necras:s2'],
     ];
     // (引星棘刺 S3's area: test/audio-skill-projectiles.test.js's battle hears it; 本能的召唤 leaving needs a lured enemy:
     // test/render/kit-event-fx.test.js reads its kit)
@@ -221,7 +223,7 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
       // (荒芜拉普兰德's S1 drones: test/content/kits_alt_t6.test.js; 홈바운드·무스 above, 유키 마코토 in test/audio-makoto-sounds.test.js)
       [chess('chess_char_2_10_a'), 'dmg', 'rockr:funnelN', drone], [diy('char_377_gdglow', 0), 'dmg', 'gdglow:funnel', drone],
       [diy('char_4231_clemnt', 0), 'dmg', 'clemnt:t1'], [chess('chess_char_5_15_a'), 'dmg', 'thorn2:s2hit'],
-      [chess('chess_char_2_19_a'), 'dmg', 'tinman:s2'],
+      [chess('chess_char_2_19_a'), 'dmg', 'tinman:s2'], [diy('char_450_necras', 1), 'dmg', 'necras:s2dot'],
     ];
     const missed = [];
     for (const [unit, kind, key, all] of cases) {

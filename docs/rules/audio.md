@@ -528,7 +528,7 @@
   `glady:s3net`(`…_s3_3` HIT, 맞은 적마다)로 갈리고 모듈의 끌림 피해는 무음(전에는 셋 다 그물 소리), 데겐블레허 S3은 베기 `blkkgt:s3hit`(`skchr_blkkgt_3.1.1` HIT)·끌기 `blkkgt:s3pull`
   (`projectile_chr_blkkgt_s3` HIT)·마무리 `blkkgt:s3end`(`…_s3[end]` HIT)(전에는 전부 끌기 소리), 산탈라 S2 고드름의 REACH `sntlla:s2`는 떨어지는 순간이 아니라 쏘는 순간(투사체가 바로 칸에 닿고
   `_delayTime` 0.6초 뒤 멈춤). [들어 보지 않음] 재발 방지: `test/audio-skill-projectiles.test.js` 「a skill's hit landing after the skill has ended still sounds its HIT」, 너무 많이 나는 쪽은 `test/audio-impact-sweep.test.js`.
-- `audio.js`에 남은 def 표는 적·형태(모드)·뱅크가 없는 유닛의 것(`enemyBuffSounds` 등)과 `MLYSS_WTRMAN`(쓰러짐·복귀) — 오퍼레이터 소리를 charId로 고르는 표는 없음.
+- `audio.js`에 남은 def 표는 적·형태(모드)·뱅크가 없는 유닛의 것(`enemyBuffSounds` 등) — 오퍼레이터 소리를 charId로 고르는 표는 없음.
 - 재발 방지: 원인 제거 — 옮긴 사건은 키트가 키를 싣고 `audio.js kitKeys` 하나가 읽음(`test/local-patch-diy.test.js` 「望 S3 天下劫
   (ammo)」가 실제 바둑돌 사건의 `k`를, `test/audio-cue-links.test.js` 「the kits' events carry their sound keys in a battle」가 드론·
   폭격·베기 등의 `k`를 실제 전투에서 봄; 그 판이 못 만드는 菲莱·协律·歌蕾蒂娅·可露希尔·뮤엘시스·米特姆 S1·罗贝塔는
@@ -583,8 +583,24 @@
     전환 능력 셋(`mlyss_wtrman_switch` ReBorn·`_melee` A_Start·`_range` B_Start)의 START가 신호 T.1(p_skill_wtrlimereborn) — 배치 때 `mlyss_wtrman_born_trigger`가
     (분열 복제가 아니면) 시전하고, 쓰러진 뒤 `[trigger]`가 `interval` 뒤 시전한다(`EasyToStartAbility`: 시작 뒤에 `_preDelay` 1초) → 키트 fx `manifoldUp`(배치·복귀
     둘 다) → `mlyss:reborn`. 다시 설 때는 `RallyPoint.RecoverHpLikeReborn`(`Character.OnRallyPointLikeReborn`)이라 `Unit.OnBorn`이 없어 ON_UNIT_BORN
-    (p_skill_wtrlimeset)도 안 난다 — sim의 재배치 'deploy'는 소리 없음(`audio.js` `MLYSS_WTRMAN`). 확인: `test/content/tokens_summons.test.js` 「#5 流形 sounds …」
+    (p_skill_wtrlimeset)도 안 난다 — sim의 재배치 'deploy'는 소리 없음(아래 「쓰러져도 죽지 않는 소환물」). 확인: `test/content/tokens_summons.test.js` 「#5 流形 sounds …」
     (실제 키트 전투 → AudioManager, 횟수와 때; 고치기 전 코드에서 실패 확인). [화면 미확인]
+  - **쓰러져도 죽지 않는 소환물**(루트 `RallyPoint`, 2026-12-10, 공식 클라에서 확인 — 토큰 프리팹·버프 템플릿): 유동체만이 아니라 비질의 늑대 무리(`token_10028_vigil_wolf`)·
+    미틈의 체리 3호(`token_10037_mitm_trshrb`)·클로저의 지휘 센터(`token_10066_closur_ourbase`)도 같다 — 쓰러질 때 `ON_BEFORE_TRY_SET_HP_ZERO` 템플릿이 대기 모드로 바꿀 뿐이라
+    ON_UNIT_DEAD가 없고, 다시 설 때는 `RallyPointReborn`이라 ON_UNIT_BORN도 없다. 전에는 늑대 무리·체리 3호·지휘 센터가 쓰러질 때마다 소환물 죽음 소리(`b_char_tokendead`)를,
+    늑대 무리와 지휘 센터는 다시 설 때마다 배치음도 냈다. 구현: 그 쓰러짐의 키트 사건이 `fake: 1`을 싣고(같은 묶음의 'die'가 무음), `redeploy({ born: false })`의 'deploy'는
+    6번째 칸이 1이다(무음) — 유동체만 보던 `audio.js`의 표는 지움. 주인이 떠나 함께 죽을 때(`die_to_kill_token`)와 체리 3호의 잔해가 쓰러질 때는 진짜 죽음이라 죽음 소리가 난다.
+    - 늑대 무리의 자기 소리 둘(`tokens.js` `WOLF_FALL`·`WOLF_MORE`, 키트 무리와 판 기물이 같이 씀): 쓰러질 때 `vigil_wolf_t_1[audio]`의 audioSignal `vigil_wolf_t_1[fakedeath]`
+      (p_atk_vwwolff; 늑대가 하나 줄 때는 소리 없음), 늑대가 하나 늘 때마다 `vigil_wolf_t_1_enhance[holder]`의 audioSignal `vigil_wolf_enhance`(p_atk_vwwolfh) — 25초 성장, 비질 S1의
+      늑대 하나 더, 그리고 배치의 전환이 끝나는 때(1초 뒤, `[born]`이 둘째 늑대를 만듦). 다시 설 때는 `[born_override]`가 남아 있어(`_retainedBuffsWhenDead`) 하나로 서고 소리도 없다.
+      그 전환 중에 떠나면 둘째 늑대 소리는 안 난다(`kcut`). 배치음 p_atk_vwwolf는 배치 때만.
+    - 체리 3호의 쓰러짐은 PlayAudio `trshrb_t_1[fakedeath]`이지만 그런 뱅크가 없어 무음. 전환 시전 소리(`mitm:reborn`)는 전과 같다.
+    - 재발 방지: `test/audio-rally-summons.test.js`(세 소환물의 실제 전투 → AudioManager, 횟수와 때; 고치기 전 코드에서 실패 확인). [들어 보지 않음]
+  - **네크라스**(2026-12-10, 공식 클라에서 확인 — 스킬 프리팹·버프 템플릿, `op-necras.js`): S2 능력의 `BuffToOwner` `necras_s_2[audio]`가 ON_SPELL_ON(`_preDelay` 0.63초 뒤, 연결이 나가는 때)에
+    한 번 `necras_skill_2_begin`, 연결된 적마다 틱(`necras_s_2` ON_BUFF_TRIGGER)에 `necras_skill_dot`(피해의 `k`). S1 둘레 타격 `necras_t_3` `necras_explode`(소환물을 만들거나 강화할 때 한 번 —
+    피해 `necras_t_3[damage]`는 HIT이 없어 `k: []`), 재능 1 강화 `necras_t_1[upgrade]` `necras_upgrade`(회복만 하면 없음), S3의 특수 형태 강화 `necras_upgrade_dragon` `dragon_upgrade`
+    (강화 수와 무관하게 매번: 목록의 `IfElse`는 빈 갈래면 성공이라 끝까지 감). 뱅크가 없어 무음인 신호: `necras_skill_begin`(S1 시작)·`small_skeltm_born`/`_die`·`dragon_born`/`_die`.
+    재발 방지: `test/audio-cue-links.test.js`(S2), `test/content/op_necras.test.js` S1·S3(사건의 `k`). [들어 보지 않음]
 - 소리 파일: 새 키의 파일 대부분이 아직 없다 → 메인이 `node tools/fetch-assets.mjs --add-only`(매니페스트 `sfx.kit`·`tm` 재생성 + 새 파일만 받음).
 - 확인: `test/local-patch-talent-sounds.test.js`(공식 데이터 위 키·모드 표, 순간별 키, AudioManager 재생, 실제 매치 경로: 크루스 中的 휘두름·타격의 T.1·이그제큐터 'atk' T.1·
   노시스 kitHit 한 번·뮤엘시스 `copy.mode`). [브라우저 미확인]
@@ -1136,8 +1152,8 @@
     [화면 미확인]
 
 - 안 한 것: 실버애쉬 더 레인프로스트 `svash2_s_2[show]`(EN 클라에
-  그 신호를 내는 PlayAudio 없음)·`svash2_eagle_token[locate]`(독수리 토큰이 키트에 없음), 카넬리안·노시스·루멘 `[eff_cond]` 외의 단계 버프, 비질 가짜 죽음
-  (뮤엘시스 유동체는 2026-11-20 이음 — 위 「재능·소환물 능력 소리」)
+  그 신호를 내는 PlayAudio 없음)·`svash2_eagle_token[locate]`(독수리 토큰이 키트에 없음), 카넬리안·노시스·루멘 `[eff_cond]` 외의 단계 버프
+  (뮤엘시스 유동체는 2026-11-20, 비질 늑대 무리는 2026-12-10 이음 — 위 「재능·소환물 능력 소리」)
   (관리자 메모 「오퍼레이터 효과음」 조사의 H·I 묶음), 적 버프·커스텀 트리거(→ 아래 「적 버프·커스텀 트리거 소리」).
 - 확인: `test/local-patch-attack-signals.test.js` 「buff and custom-trigger sounds」(표·혼 S3·락락 S2·티티·프라마닉스 더 프레리타 눈 타일·실제 매치 경로 아스카론 S2).
   [브라우저 미확인 — 혼 S3 과부하 후 공격음이 바뀌는지 들어 볼 것]
