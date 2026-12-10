@@ -64,11 +64,10 @@
 //   hides or turns 无敌 + 无法选中 (重生) — every targetable enemy within 1.2 of the bomb takes atk_scale × the cached ATK physical,
 //   无来源 (credited to her), and is stunned `stun` s.
 
-import { num, traitBb, skillRec, up, statBuff, betterEnemyTiles } from '../shared/tier1.js';
+import { num, traitBb, skillRec, up, statBuff, betterEnemyTiles, summonTiles } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { hasHp, isHpLoss } from '../../../damage.js';
-import { COLS } from '../../../constants.js';
 /** @import { KitFns, KitChess, KitSpec, Bb, DmgRec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -127,20 +126,9 @@ function rangeFoes(battle, unit) {
   return pool;
 }
 
-/** Free deployable tiles of her current range (melee or ranged: 此面向敌 "部署位置=全部位"). @param {Battle} battle @param {Unit} unit */
-function mineTiles(battle, unit) {
-  const out = [];
-  for (const k of unit.rangeKeys ?? []) {
-    const r = Math.floor(k / COLS), c = k % COLS;
-    if (!battle.grid.inRect(r, c) || !battle.grid.canStand(r, c, { ranged: true }) || battle.isReservedTile(r, c, null, unit)) continue;
-    out.push([r, c]);
-  }
-  return out;
-}
-
 /** The tile 惊吓盒子 plants on (the official TileSelector order: tier1 betterEnemyTiles), or null when her range has none free. @param {Battle} battle @param {Unit} unit */
 function mineTile(battle, unit) {
-  return betterEnemyTiles(battle, unit, mineTiles(battle, unit), 1, GROUND)[0] ?? null;
+  return betterEnemyTiles(battle, unit, summonTiles(battle, unit, { ranged: true }), 1, GROUND)[0] ?? null;
 }
 
 /**
@@ -347,7 +335,7 @@ export default {
             Object.defineProperty(sk, 'activate', {
               configurable: true, writable: true, enumerable: false,
               /** @param {string} reason @param {{ free?: boolean }} [opts] */
-              value(reason, opts) { return mineTiles(battle, unit).length ? activate.call(this, reason, opts) : false; },
+              value(reason, opts) { return summonTiles(battle, unit, { ranged: true }).length ? activate.call(this, reason, opts) : false; },
             });
           }
         }

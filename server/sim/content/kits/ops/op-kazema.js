@@ -1,16 +1,21 @@
 // server/sim/content/kits/ops/op-kazema.js — 风丸 (char_4016_kazema) kit, tier 2.
 // Conventions of the tier-2 kits: ../shared/tier2.js; kit contract and rules: ../README.md.
 
-import { num, talentBb, traitBb, up, cheb, freeTileAround } from '../shared/tier1.js';
+import { absoluteRangeKeys } from '../../../targeting.js';
+import { num, talentBb, traitBb, up, cheb, betterEnemyTiles, summonTiles } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
+
+/** The range of skchr_kazema_2's summon selector (`_rangeId` x-4): her tile and the 8 around. */
+const AROUND = [[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1, -1], [-1, 0], [-1, 1]];
 
 /** @type {KitFns} */
 export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 2_11 风丸 纸艺·双影: lose hp_ratio of current HP, ATK +atk, summon the <替身> (overrideTokenKey) on a free melee tile
-  // around her for the skill's duration [ASSUMED lifetime]. 折纸生花: whenever a <替身> appears (the summon, and the
+  // around her for the skill's duration (kazema_s_2[token] on it, LIMITED `duration`), the tile by the prefab's TileSelector (range x-4,
+  // BETTER_ENEMY_WITH_COLLIDER, air units too: tier1 betterEnemyTiles). 折纸生花: whenever a <替身> appears (the summon, and the
   // dollkeeper substitution) ground enemies on its tile and the 8 around take damage_scale × its ATK arts at once (official
   // kazema_standin[damage]: an IMMEDIATELY buff whose ON_BUFF_FINISH AOEDamage, range x-4, selects WALK_ONLY targets —
   // never air units; until 2026-11-03 air units too).
@@ -45,7 +50,8 @@ export default {
             const loss = unit.hp * num(bb.hp_ratio);
             // (silent: kazema_s_2's DamageViaCurHpRatio creates no effect — docs/rules/fx.md 「효과 없는 주기적 유실」)
             if (loss > 0 && unit.hp - loss >= 1) battle.loseHp(unit, loss, { silent: true, source: unit });
-            const tile = freeTileAround(battle, unit, (r, c) => battle.grid.canStand(r, c));
+            const keys = absoluteRangeKeys(AROUND, unit.tileR, unit.tileC, unit.dir, 0);
+            const [tile] = betterEnemyTiles(battle, unit, summonTiles(battle, unit, { keys }), 1, { canHitFly: true }, keys);
             if (!tile) return;
             const doll = battle.spawnToken(unit, tokId, tile[0], tile[1], {});
             if (!doll) return;

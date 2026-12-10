@@ -23,8 +23,8 @@ export default {
   // Module (elite): 攻击范围扩大.
   // S2 泼墨淋漓 (duration): skill range, ATK +, ASPD +, hits every enemy in range (one hit each: no splash on top);
   // arts damage ×damage_scale on enemies below hp_ratio. S3 写意胜形 (duration): skill range, BAT +0.4 s, prefers
-  // unblocked enemies, splash 1.7, ATK +; every attack summons 小自在 on the target's tile (deployable ground) or moves /
-  // refreshes the one already out (deployLimit 1: "召唤/刷新一个"), 25 s (the 点睛 token duration).
+  // unblocked enemies, splash 1.7, ATK +; every attack summons 小自在 on the target's tile (deployable ground), or
+  // refreshes the one standing on that very tile, 25 s (the 点睛 token duration) ("召唤/刷新一个"; summon below).
   char_2015_dusk: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1);
     const sid = selectedId(chess, def);
@@ -40,15 +40,16 @@ export default {
       if (left > 1e-6) battle.after(left, () => expire(battle, tk), { owner: tk });
       else battle.retreat(tk, { reason: 'expired', permanent: true, dying: true });
     };
-    /** Summon 小自在 on (r, c), or move / refresh hers when one is out. @param {Battle} battle @param {Unit} unit @param {number} r @param {number} c */
+    /**
+     * Summon 小自在 on (r, c); hers already standing there is refreshed instead: full HP whatever its 禁疗 and its 25 s anew.
+     * The others stay — the spawn checks no deploy limit (client CommonAbility/SpawnToken: `_addBuffsIfOverlay` with
+     * dusk_token_overlay and token_dusk[withdraw], `_checkTokenMaxDeployCnt` off).
+     * @param {Battle} battle @param {Unit} unit @param {number} r @param {number} c
+     */
     const summon = (battle, unit, r, c) => {
-      const mine = battle.allyUnits.find((x) => x.kind === 'token' && x.ownerUnit === unit && x.defId === tokenId && x.alive && x.deployed);
+      const mine = battle.allyUnits.find((x) => x.kind === 'token' && x.ownerUnit === unit && x.defId === tokenId && x.alive && x.deployed && x.tileR === r && x.tileC === c);
       if (mine) {
-        if (mine.tileR !== r || mine.tileC !== c) {
-          const fromX = mine.x, fromY = mine.y;
-          if (!freeGround(battle, r, c, unit) || !battle.relocate(mine, r, c)) return null;
-          battle.fx('teleport', { x: mine.x, y: mine.y, id: mine.id, fromX, fromY });
-        }
+        battle.heal(unit, mine, mine.s.maxHp, { ignoreHealFree: true });
         mine.mem.duskUntil = battle.time + tokenDur;
         return mine;
       }

@@ -776,6 +776,7 @@ test('6_12 迷迭香 S3 “如你所愿”: two 战术装备 in range, base atta
     assert.ok(h.runUntil(() => u.skill.active, 5));
     const gears = h.b.allyUnits.filter((t) => t.defId === 'token_10012_rosmon_shield' && t.alive);
     assert.equal(gears.length, 2, 'two gears');
+    assert.ok(gears.some((g) => g.tileR === 10 && g.tileC === 6), 'one on the tile of the enemy in her range (tier1 betterEnemyTiles)');
     approx(u.s.interval, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd, 'base attack time ×0.5, not a flat −0.5 s');
     approx(skillBuff(u).mods.atkPct, bb.atk);
     const t0 = h.b.time;

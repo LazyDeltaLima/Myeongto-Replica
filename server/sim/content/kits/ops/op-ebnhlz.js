@@ -65,7 +65,7 @@
 //   only elite ones, and at its end at most times_2 stay elite, the rest normal (up to times). "可主动关闭" is a manual
 //   operation (no automatic stop).
 
-import { num, talentBb, moduleBb, traitBb, skillRec, batMod, up, toggleBuff, betterEnemyTiles } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, batMod, up, toggleBuff, betterEnemyTiles, summonTiles } from '../shared/tier1.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { hasHp } from '../../../damage.js';
 import { COLS } from '../../../constants.js';
@@ -119,12 +119,7 @@ function hasRemnantTile(battle, unit) {
 
 /** The tiles 荒芜回响 places its `need` 旧日残影 on: the free deployable tiles of his range in the official order (tier1 betterEnemyTiles). @param {Battle} battle @param {Unit} unit @param {number} need */
 function remnantTiles(battle, unit, need) {
-  const tiles = [];
-  for (const k of unit.rangeKeys || []) {
-    const r = Math.floor(k / COLS), c = k % COLS;
-    if (remnantTileOk(battle, r, c, unit)) tiles.push([r, c]);
-  }
-  return betterEnemyTiles(battle, unit, tiles, need, GROUND);
+  return betterEnemyTiles(battle, unit, summonTiles(battle, unit, { ranged: true }), need, GROUND);
 }
 
 /**

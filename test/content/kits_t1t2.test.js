@@ -990,6 +990,16 @@ test('2_10 洛洛: 自负此轭 ASPD; 过载 half-way ATK +atk and funnel cap ×
   done(h);
 });
 
+test('2_11 风丸 S2: the <替身> takes the free tile of the 8 around her that an enemy stands on, not the one in front (TileSelector BETTER_ENEMY_WITH_COLLIDER, range x-4)', () => {
+  const id = 'chess_char_2_11_a';
+  const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5 }], enemies: [{ key: 'e', pos: [10, 5] }] });
+  h.step();
+  assert.ok(h.unit(id).skill.activate('test', { free: true }));
+  const doll = h.b.allyUnits.find((x) => x.kind === 'token' && x.alive);
+  assert.deepEqual([doll.tileR, doll.tileC], [10, 5]);
+  done(h);
+});
+
 test('2_11 风丸: 纸艺·双影 −50 % HP, ATK +atk, summons the <替身> whose entrance deals damage_scale × its ATK; substitution too', () => {
   const id = 'chess_char_2_11_a', bb = bbOf(id), t = tal(id);
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5, carryState: READY }], enemies: [{ key: 'e', pos: [9, 6] }, { key: 'e', pos: [9, 9] }] });
@@ -1000,6 +1010,7 @@ test('2_11 风丸: 纸艺·双影 −50 % HP, ATK +atk, summons the <替身> who
   approx(u.s.atk, u.base.atk * (1 + bb.atk));
   const doll = h.b.allyUnits.find((x) => x.kind === 'token');
   assert.ok(doll && doll.alive && doll.defId === 'token_10022_kazema_shadow');
+  assert.deepEqual([doll.tileR, doll.tileC], [9, 6], 'on the tile an enemy stands on (tier1 betterEnemyTiles)');
   const [near, far] = h.enemies();
   const burst = h.hooksOf('damaged').filter((c) => c.source === doll && (c.dmg.tags || []).includes('talent'));
   assert.equal(burst.length, 1);

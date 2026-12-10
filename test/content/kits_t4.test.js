@@ -198,6 +198,7 @@ test('蜜蜡 S2: obelisk on a melee tile in range, 200 % ATK arts + 1 s stun on 
   const ob = h.b.allyUnits.find((x) => x.defId === 'token_10011_beewax_oblisk' && x.alive);
   assert.ok(ob, 'obelisk summoned');
   assert.ok(h.b.grid.canStand(ob.tileR, ob.tileC), 'melee tile');
+  assert.deepEqual([ob.tileR, ob.tileC], [9, 7], 'the tile an enemy stands on (tier1 betterEnemyTiles)');
   assert.ok(u.rangeKeys.includes(ob.tileR * COLS + ob.tileC), 'inside her range');
   const burst = dmgBy(h, u, (c) => c.dmg?.tags?.includes('burst'));
   assert.equal(burst.length, 1);

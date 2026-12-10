@@ -40,7 +40,7 @@
 //                 琳琅诗怀雅 when she leaves the field for any reason (installOwnerExit)
 //   从不混淆的方向 untargetable marker; when the owner's skill ends it vanishes and the owner returns to its tile
 //   黄金盟誓      attacks deal true damage (trait); lasts while the owner's skill runs; 维娜 S3 places one on every
-//                 free deployable tile around her (kits/ops/op-siege2.js) — no per-owner deploy limit (SKILL_SUMMON_UNCAPPED)
+//                 free deployable tile around her (kits/ops/op-siege2.js) — its spawn never checks the deploy limit
 //   防护单元      untargetable, invulnerable device placed by the player (a hand piece, user playtest #6): shield =
 //                 凯瑟琳 max HP × max_shield_ratio on the operator in its range (range 1-1: the tile it faces; effects do
 //                 not stack — `cathy:shield`, read by 凯瑟琳 S1 岁月锻打), in full whenever it takes a new operator,
@@ -50,8 +50,8 @@
 //   炎佑 (enemy_9012_acloon)  flying ally: flies after the highest-aggro enemy of the field and hovers over it, stays
 //                 put when there is none; 3-target arts + burn on every hit, 元素脆弱 aura, 祛恶之焰 channel (yanyouKit)
 //   预备干员-医疗 / Touch (band map characters)  generic kit / 恳切福音 kit
-// Common rules: deploy limit per owner for tokens running these kits (data `deployLimit`; the oldest is withdrawn —
-// except SKILL_SUMMON_UNCAPPED, whose data limit is the hand count the skill does not obey),
+// Common rules: the data `deployLimit` is the hand's count; nothing on the field is withdrawn for it, and a skill's spawn
+// looks at it only where its prefab says so (SPAWN_CHECKS_LIMIT: none is placed at the limit),
 // `summonKill` hook ({ token, owner, victim }) whenever a token kills, lifetimes never outlive a shorter
 // `opts.duration`; summon tiles skip `battle.isReservedTile` (home tiles of pieces not deployed yet).
 // Managed mode: when the summoner runs a hand-authored kit (content/kits), the owner-coupled parts of its summon
@@ -335,7 +335,6 @@ function burst(battle, unit, { grid, amount = 0, type = 'phys', stun = 0, hits =
 function enableRespawn(battle, unit, { delay, onExpire = false, unlessManaged = false, endsWithOwner = false }) {
   battle.on('death', (ctx) => {
     if (ctx.unit !== unit || battle.finished || unit.mem.isClone || (unlessManaged && managed(unit))) return;
-    if (unit.mem.replaced) { unit.mem.replaced = false; return; }
     const r = ctx.reason;
     if (!(r === 'killed' || (onExpire && r === 'expired'))) return;
     const d = num(typeof delay === 'function' ? delay(unit) : delay, -1);
@@ -543,11 +542,30 @@ export function findSummonTile(battle, owner, placement = 'melee', opts = {}) {
 }
 
 /**
+ * Summons whose spawn refuses at the owner's deploy limit: the official spawn ability's `_checkTokenMaxDeployCnt`
+ * (`SpawnTokenOnTileByIDAbility.DoSpawnOnTile` → `Deck.TokenCard.isMaxDeployed`; skchr_rosmon_3, 魂灵之影 of
+ * char_1035_wisdel's talent and S3 — op-wisdel.js). Every other skill summon has it off and stands beside the earlier ones:
+ * the free spawn itself checks the tile only. docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」.
+ * @type {ReadonlySet<string>}
+ */
+const SPAWN_CHECKS_LIMIT = new Set([TOKEN_IDS.rosmonGear]);
+/**
+ * Whether as many `tokenId` of `owner` stand as may be deployed (data `deployLimit` of the owner's variant).
+ * @param {Battle} battle @param {Unit} owner @param {string} tokenId
+ */
+export function atDeployLimit(battle, owner, tokenId) {
+  const raw = battle.data.rawToken?.(tokenId);
+  const lim = num(ownVariant(raw, owner)?.stats?.deployLimit ?? raw?.deployLimit, Infinity);
+  return battle.allyUnits.filter((t) => t.alive && t.kind === 'token' && t.defId === tokenId && t.ownerUnit === owner).length >= lim;
+}
+
+/**
  * Spawn `tokenId` for `owner` on a tile chosen by findSummonTile. Returns the token or null.
  * @param {Battle} battle @param {Unit} owner @param {string} tokenId @param {string} [placement]
  * @param {TileOpts & { tile?: [number, number] | null, spawn?: Rec }} [opts]
  */
 export function summonToken(battle, owner, tokenId, placement = 'melee', opts = {}) {
+  if (SPAWN_CHECKS_LIMIT.has(tokenId) && atDeployLimit(battle, owner, tokenId)) return null;
   const tile = opts.tile ?? findSummonTile(battle, owner, placement, opts);
   if (!tile) return null;
   return battle.spawnToken(owner, tokenId, tile[0], tile[1], opts.spawn ?? {});
@@ -768,7 +786,7 @@ export function wolfShadows(unit) { return unit && unit.defId === TOKEN_IDS.wolf
 /**
  * Removal reasons that put a 狼群 in its 战术点形态: the fatal hit on its last 狼影 (the engine's knock-out) and a 撤退 —
  * manual (`battle.retreat`'s default reason) or forced. No sim path retreats the pack that way today; 'expired' (its
- * owner leaving, the deploy limit) and 'raid' (an instant redeploy) never do.
+ * owner leaving) and 'raid' (an instant redeploy) never do.
  */
 const WOLF_TAC_EXITS = new Set(['killed', 'retreat', FORCED_EXIT]);
 /** Seconds between two return tries of a 狼群 whose tile is taken when its 战术点形态 ends (Battle.isReservedTile keeps it). */
@@ -1176,7 +1194,7 @@ function manifold(bb, raw, def) {
     const tile = findSummonTile(battle, unit, 'plus', { melee: false });
     if (!tile) return;
     const st = stateOf(battle);
-    st.spawningClone = true; // read by the clone's install (before its deploy: deploy limits / tactician link skip it)
+    st.spawningClone = true; // read by the clone's install (before its deploy: the tactician link skips it)
     let c = null;
     try { c = battle.spawnToken(unit.ownerUnit ?? unit.ownerId, TOKEN_IDS.manifold, tile[0], tile[1], { duration: splitLife }); } finally { st.spawningClone = false; }
     if (!c) return;
@@ -1953,7 +1971,7 @@ const RAW_KITS = {
   [TOKEN_IDS.reserveMedic]: reserveMedicKit,
   [TOKEN_IDS.touch]: touchKit,
 };
-/** tokenId → kit fn; kits built here carry `fromTokens: true` (deploy limits only police those). */
+/** tokenId → kit fn; kits built here carry `fromTokens: true` (an owner's kit then leaves the appear burst / damage type to them). */
 export const kits = Object.freeze(Object.fromEntries(Object.entries(RAW_KITS).map(([id, f]) => [id, (/** @type {Rec | null} */ bb, /** @type {Rec | null} */ raw, /** @type {Def | null} */ def) => {
   /** @type {Rec | null} */
   const k = f(bb ?? {}, raw ?? {}, def ?? null);
@@ -1963,14 +1981,14 @@ export const kits = Object.freeze(Object.fromEntries(Object.entries(RAW_KITS).ma
 export default kits;
 
 // ---------------------------------------------------------------------------------------------------------------
-// battle install: deploy limits, kill credit, last-deployed operator, tactician pairing, generic-kit fallbacks
+// battle install: kill credit, last-deployed operator, tactician pairing, generic-kit fallbacks
 
 /**
  * Skill summons spawned at skill start while the summoner's SELECTED skill runs the generic spec — a generic kit, or a
  * hand-authored kit without a spec for a non-default selected skill (content/index.js selectSkillSpec, `skillSource:
  * 'generic'`) — and the data says that skill makes the token (owner-loadout `sources` has 'skill'). Placement per
  * token; 迷迭香 S3 “如你所愿”: "立即在攻击范围内的近战位部署两个战术装备" (the token's deployLimit — 2, 20 with
- * module uniequip_003_rosmon — only caps how many stand; SKILL_SUMMON_PER_CAST). 医疗探机 / 诅咒娃娃 are hand pieces
+ * module uniequip_003_rosmon — only caps how many stand: SPAWN_CHECKS_LIMIT; SKILL_SUMMON_PER_CAST). 医疗探机 / 诅咒娃娃 are hand pieces
  * (data `placeable`): their entries only mark them as skill summons — releaseSkillSummon deploys the player's piece on
  * its own tile, and their 'ally' / 'enemy' placement would apply only to data without such a piece.
  * @type {Readonly<Record<string, string>>}
@@ -1991,11 +2009,6 @@ const SKILL_SUMMONS = Object.freeze({
  * @type {Readonly<Record<string, number>>}
  */
 const SKILL_SUMMON_PER_CAST = Object.freeze({ [TOKEN_IDS.rosmonGear]: 2, [TOKEN_IDS.goldenOath]: 8 });
-/**
- * Skill summons the per-owner deploy limit does not apply to: the data `deployLimit` (character_table phase maxDeployCount 1)
- * of 黄金盟誓 is a hand count, while 维娜 S3 summons one on every free deployable tile of her talent-1 area at once.
- */
-const SKILL_SUMMON_UNCAPPED = new Set([TOKEN_IDS.goldenOath]);
 /** Tactician talent tokens that replace the engine's generic 援军. @type {ReadonlySet<string>} */
 const TACTICIAN_TOKENS = new Set([TOKEN_IDS.wolfPack, TOKEN_IDS.manifold]);
 
@@ -2011,12 +2024,6 @@ function tokenSources(battle, tokenId, owner) {
   if (!own) return [];
   const d = battle.data.getToken?.(tokenId, owner.defId, owner.def?.loadout ?? null);
   return Array.isArray(d?.sources) ? d.sources : (own.sources ?? []);
-}
-
-/** @param {Unit} u */
-function deployLimitOf(u) {
-  const v = variantOf(u);
-  return num(v?.stats?.deployLimit ?? v?.deployLimit ?? u.def?.raw?.deployLimit ?? u.def?.raw?.stats?.deployLimit, Infinity);
 }
 
 /**
@@ -2093,22 +2100,6 @@ export function install(battle) {
     const u = ctx.unit;
     if (u && u.kind === 'op' && u.side === 'ally') st.lastOp.set(u.ownerId, u);
   }, { priority: -100 });
-
-  // deploy limit per owner (data deployLimit): a new summon withdraws the oldest one of the same kind
-  battle.on('deploy', (ctx) => {
-    const u = ctx.unit;
-    if (!u || u.kind !== 'token' || !u.ownerUnit || u.mem.isClone || !u.kit?.fromTokens || SKILL_SUMMON_UNCAPPED.has(u.defId)) return;
-    const lim = deployLimitOf(u);
-    if (!(lim >= 1) || !Number.isFinite(lim)) return;
-    const same = battle.allyUnits.filter((t) => t.alive && t.kind === 'token' && t.defId === u.defId && t.ownerUnit === u.ownerUnit && !t.mem.isClone && t.kit?.fromTokens);
-    if (same.length <= lim) return;
-    same.sort((a, b) => a.deploySeq - b.deploySeq);
-    for (const t of same.slice(0, same.length - lim)) {
-      if (t === u) continue;
-      t.mem.replaced = true; // withdrawn by the limit: no respawn (enableRespawn), or two pieces would take turns forever
-      battle.retreat(t, { reason: 'expired', permanent: true, dying: false });
-    }
-  }, { priority: -90 });
 
   // summon kills (夕 化境, …): owner kits listen to `summonKill`
   battle.on('kill', (ctx) => {

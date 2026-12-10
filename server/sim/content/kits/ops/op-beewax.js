@@ -1,27 +1,11 @@
 // server/sim/content/kits/ops/op-beewax.js — 蜜蜡 (char_344_beewax) kit, tier 4 (hidden).
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
-import { COLS } from '../../../constants.js';
+import { betterEnemyTiles, summonTiles } from '../shared/tier1.js';
 import {
-  num, tbb, grid, targetsInRange, targetsInGrid, toggleBuff, skillActive, withDefaults,
+  num, tbb, grid, targetsInGrid, toggleBuff, skillActive, withDefaults,
 } from '../shared/tier4.js';
-import { hypot } from '../../../detmath.js';
 /** @import { KitFns } from '../shared/tier1.js' */
-/** @import { Battle } from '../../../Battle.js' */
-
-/**
- * Free tile for a summon/device: in the rect, standable, not reserved (Battle.isReservedTile: empty, no knocked-out
- * operator lying there) and not the home tile of any ally (dead ones redeploy there).
- * @param {Battle} battle @param {number} r @param {number} c @param {{ ranged?: boolean, ground?: boolean }} [opts]
- */
-function freeTile(battle, r, c, { ranged = false, ground = false } = {}) {
-  if (!Number.isInteger(r) || !Number.isInteger(c) || !battle.grid.inRect(r, c)) return false;
-  if (battle.isReservedTile(r, c)) return false;
-  if (!battle.grid.canStand(r, c, { ranged })) return false;
-  if (ground && !battle.grid.groundPassable(r, c)) return false;
-  for (const u of battle.allyUnits) if (!u.removed && u.homeR === r && u.homeC === c && u.kind !== 'device') return false;
-  return true;
-}
 
 export default withDefaults({
   // ===== 蜜蜡 (phalanx, hidden) S2 守卫尖碑 — obelisk on a melee tile in range: 200 % arts burst + stun, blocks 3
@@ -37,16 +21,9 @@ export default withDefaults({
           kind: 'duration',
           onStart({ battle, unit }) {
             if (keepDef || keepRes) battle.addBuff(unit, { key: 'beewax:keep', mods: { defPct: keepDef, resFlat: keepRes } });
-            // melee deploy tile in range: nearest to the most advanced enemy (path tile first)
-            const foes = targetsInRange(battle, unit);
-            const ref = foes[0] || battle.aliveEnemies().filter((e) => !e.hidden).sort((a, b) => battle.remainingDistance(a) - battle.remainingDistance(b))[0] || unit;
-            let best = null, bd = Infinity;
-            for (const k of unit.rangeKeys || []) {
-              const r = (k / COLS) | 0, c = k % COLS;
-              if (!freeTile(battle, r, c)) continue;
-              const d = hypot(c - ref.x, r - ref.y) + (battle.grid.groundPassable(r, c) ? 0 : 5);
-              if (d < bd - 1e-9) { bd = d; best = [r, c]; }
-            }
+            // a free melee tile of her range by the prefab's TileSelector (BETTER_ENEMY_WITH_COLLIDER, ground enemies); the
+            // spawn never checks the deploy limit (`_checkTokenMaxDeployCnt` off): an earlier one stays
+            const [best] = betterEnemyTiles(battle, unit, summonTiles(battle, unit), 1, { canHitFly: false });
             if (!best) return;
             const tok = battle.tokenDef(tokenId, unit); // the owner's skill / module variant (DESIGN §16)
             const dur = num(tok?.talents?.[0]?.bb?.duration, num(def.skill?.duration, 20));

@@ -27,7 +27,6 @@
 
 import { COLS, TICK } from '../../../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
-import { offsetTile } from '../../../dir.js';
 import { bodyTileReach, bodyInRange } from '../../../body.js';
 import { isHpLoss } from '../../../damage.js';
 /** @import { Battle } from '../../../Battle.js' */
@@ -355,38 +354,41 @@ export function summonTileFree(battle, r, c, src = null) {
 }
 
 /**
- * First free tile around `unit` (Chebyshev ring 1, front first — offsets rotated by its direction) where `ok(r, c)` holds.
- * @param {Battle} battle @param {Unit} unit @param {(r: number, c: number) => unknown} ok
- * @returns {Tile | null}
+ * The tiles of `keys` (default: `unit`'s range) its skill may put a summon on: free (summonTileFree) and deployable — melee
+ * tiles, with `ranged` the ranged ones too.
+ * @param {Battle} battle @param {Unit} unit @param {{ ranged?: boolean, keys?: Iterable<number> }} [opts]
+ * @returns {Tile[]}
  */
-export function freeTileAround(battle, unit, ok) {
-  const order = [[0, 1], [1, 1], [-1, 1], [1, 0], [-1, 0], [0, -1], [1, -1], [-1, -1]];
-  for (const [dr, dc] of order) {
-    const [r, c] = offsetTile(unit.tileR, unit.tileC, dr, dc, unit.dir);
-    if (!summonTileFree(battle, r, c, unit)) continue;
-    if (ok(r, c)) return [r, c];
+export function summonTiles(battle, unit, { ranged = false, keys = unit.rangeKeys ?? [] } = {}) {
+  /** @type {Tile[]} */
+  const out = [];
+  for (const k of keys) {
+    const r = Math.floor(k / COLS), c = k % COLS;
+    if (summonTileFree(battle, r, c, unit) && battle.grid.canStand(r, c, { ranged })) out.push([r, c]);
   }
-  return null;
+  return out;
 }
 
 /**
  * The first `need` of `tiles` ([r, c], free tiles of `unit`'s range) in the order of the official TileSelector filter
- * BETTER_ENEMY_WITH_COLLIDER with `_alwaysRandomInTheEnd` (`TileSelector._DoFilter`; 黑键 S2, W S2 — PRTS 备注 "可选敌人中点所在
+ * BETTER_ENEMY_WITH_COLLIDER with `_alwaysRandomInTheEnd` (`TileSelector._DoFilter`; 黑键 S2, W S2, 迷迭香 S3, 蜜蜡 S2, 风丸 S2 — PRTS 备注 "可选敌人中点所在
  * 地块（按地块上所有可选敌人中最高仇恨值降序）>距离其它可选敌人最近地块>其它地块（随机排序）"): ① the tiles a selectable enemy
  * (`profile`) stands on, by the best of them in the hatred order (`_CheckHatredEnemyOnTile`); ② then, for each selectable
  * enemy of `unit`'s range in the hatred order (the selector's own targets: OnPostFilter HATRED_DES), the tile of `tiles`
  * nearest it — none when that one is already taken (`_GetNearestTile` looks at all of them, the first of equal distances);
  * ③ then the rest at random (battle.rng). The list is reordered by swaps, as the client's.
+ * `keys`: the selector's own range where it is not the unit's.
  * @template {ReadonlyArray<number>} T
  * @param {Battle} battle @param {Unit} unit @param {T[]} tiles @param {number} need @param {object} profile
+ * @param {number[]} [keys]
  * @returns {T[]}
  */
-export function betterEnemyTiles(battle, unit, tiles, need, profile) {
+export function betterEnemyTiles(battle, unit, tiles, need, profile, keys = unit.rangeKeys ?? []) {
   const list = tiles.slice();
   const n = Math.min(need, list.length);
   if (!(n > 0)) return [];
   const swap = (/** @type {number} */ a, /** @type {number} */ b) => { const t = list[a]; list[a] = list[b]; list[b] = t; };
-  const foes = /** @type {Unit[]} */ (sortEnemyTargets(battle, unit, battle.enemiesInKeys(unit.rangeKeys, unit, profile), null));
+  const foes = /** @type {Unit[]} */ (sortEnemyTargets(battle, unit, battle.enemiesInKeys(keys, unit, profile), null));
   /** @type {Map<number, number>} */
   const rank = new Map();
   foes.forEach((e, i) => { const k = posKey(e); if (!rank.has(k)) rank.set(k, i); });

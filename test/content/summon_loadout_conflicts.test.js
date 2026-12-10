@@ -180,24 +180,19 @@ test('蜜蜡: the 守卫尖碑 stands its owner\'s module variant of the token t
   }
 });
 
-test('凯瑟琳: device shield cap and deploy limit follow the owner\'s module variant of the device token', { skip }, () => {
+test('凯瑟琳: device shield cap follows the owner\'s module variant of the device token', { skip }, () => {
   const CATHY = 'chess_char_4_11_b', CATSLD = 'token_10041_cathy_catsld';
-  const tokens = patchedToken(CATSLD, CATHY, (v) => {
-    v.byModule.none.talents[0].bb.max_shield_ratio = 0.5;
-    v.byModule.none.stats = { ...v.byModule.none.stats, deployLimit: 1 };
-  });
+  const tokens = patchedToken(CATSLD, CATHY, (v) => { v.byModule.none.talents[0].bb.max_shield_ratio = 0.5; });
   const cap = (lo) => want(tokens, CATSLD, CATHY, lo).talents[0].bb.max_shield_ratio;
-  const limit = (lo) => (lo === NONE ? 1 : base.rawToken(CATSLD).variants[CATHY].stats.deployLimit);
-  assert.deepEqual([cap(DEF), cap(NONE), limit(DEF)], [0.22, 0.5, 2]);   // 0.22: the device talent at 凯瑟琳's full potential
+  assert.deepEqual([cap(DEF), cap(NONE)], [0.22, 0.5]);   // 0.22: the device talent at 凯瑟琳's full potential
   for (const lo of ORDERS(DEF, NONE)) {
-    // two placed devices each (hand pieces, user playtest #6), facing her and one more operator: the default limit (2)
-    // keeps both, the patched one (1) withdraws the first deployed
+    // two placed devices each (hand pieces, user playtest #6), facing her and one more operator
     const dev = (row, col) => ({ kind: 'token', tokenId: CATSLD, ownerUid: 1, row, col });
     const { h, ops } = duel({ chessId: CATHY, lo, tokens, extra: [{ chessId: 'chess_char_1_02_a', row: 11, col: 4 }, dev(10, 3), dev(11, 3)] });
     h.run(0.5);
     ops.forEach((u, i) => {
       const devs = summons(h, u, CATSLD).filter((d) => d.alive);
-      assert.equal(devs.length, limit(lo[i]), `${u.player.playerId} devices (deploy limit)`);
+      assert.equal(devs.length, 2, `${u.player.playerId} devices`);
       for (const d of devs) {
         const t = d.mem.target;
         assert.ok(t && t.kind === 'op' && t.ownerId === u.ownerId, `${u.player.playerId} device points at its operator`);

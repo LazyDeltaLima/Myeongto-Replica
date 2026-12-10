@@ -228,11 +228,14 @@ test('tokens.js variantOf: the deploy limit of a summon follows the owner\'s mod
     const v = T[GEAR].variants[ROSMON_B];
     const limit = (moduleId === 'none' ? v.byModule.none : v.byModule[moduleId] ?? v).stats.deployLimit;
     assert.ok(u.skill.activate('test', { free: true }));
+    const first = summonsOf(b, u, GEAR).filter((g) => g.alive);
+    assert.equal(first.length, 2);
     u.skill.end('test');
     b.step();
     assert.ok(u.skill.activate('test', { free: true }));
     const standing = summonsOf(b, u, GEAR).filter((g) => g.alive).length;
     assert.equal(standing, Math.min(4, limit), `${moduleId}: deployLimit ${limit}`);
+    assert.ok(first.every((g) => g.alive), `${moduleId}: at the limit none is placed, none standing is withdrawn (_checkTokenMaxDeployCnt)`);
   }
 });
 

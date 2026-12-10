@@ -251,11 +251,11 @@ describe('望 kit — maintainer decisions 2026-10-07 (op-wang.js)', () => {
     assert.deepEqual(firstFollower([11, 9]), { r: 11, c: 10 });
   });
 
-  test('module (uniequip_002_wang): deploy limit 8 — eight prep stones all stand, stock 铸子 cnt 7; without it 7 (full potential)', () => {
+  test('module (uniequip_002_wang): deploy limit 8 — eight prep stones all stand, stock 铸子 cnt 7; without it 7 of 7 (full potential; the hand gives no more)', () => {
     const eight = [3, 4, 5, 6, 7, 8, 9, 10].map((c, i) => stone(9, c, 50 + i));
     for (const [elite, cap] of [[true, 8], [false, 7]]) {
       const h = makeBattle({ seed: 5, captureNoisy: true, timeLimit: 30, autoFinish: false,
-        units: [{ ...op(0, 11, 3), elite, diy: { slot: 6, ...pick(0, elite) } }, ...eight], enemies: [] });
+        units: [{ ...op(0, 11, 3), elite, diy: { slot: 6, ...pick(0, elite) } }, ...eight.slice(0, cap)], enemies: [] });
       h.step(1);
       const s = h.unit(1).mem.wang;
       assert.equal(s.fieldCap, cap, `deploy limit (elite ${elite})`);

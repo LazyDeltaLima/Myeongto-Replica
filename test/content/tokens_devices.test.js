@@ -469,14 +469,14 @@ test('every token of data/tokens.json spawns with data defaults and runs without
   checkInvariants(h.b);
 });
 
-test('deploy limit: a new summon of the same owner withdraws the oldest (医疗探机 limit 1)', REAL, () => {
+// docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」 (the deploy limit line): the official limit only refuses a hand deployment
+test('deploy limit: a skill\'s summon past the limit withdraws nothing — both stand (医疗探机 limit 1)', REAL, () => {
   const h = makeBattle({ defs: { chess: { test_owner: summoner() } }, units: [{ chessId: 'test_owner', row: 12, col: 3 }], autoFinish: false, timeLimit: 30 });
   h.step();
   const o = h.unit('test_owner');
   const a = spawnOn(h, o, TOKEN_IDS.healDrone, 10, 4);
   const b = spawnOn(h, o, TOKEN_IDS.healDrone, 10, 6);
-  assert.equal(a.alive, false);
-  assert.equal(b.alive, true);
+  assert.deepEqual([a.alive, b.alive], [true, true]);
 });
 
 test('炎佑: spawnYanyou — flying ally, bond stats, 3 targets with burn + elemental fragility, 祛恶之焰 after its cooldown', REAL, () => {
@@ -1129,22 +1129,6 @@ test('流形 fixes: elite first-deploy +5 SP only once (not after respawn); modu
   h2.b.on('damaged', (c) => { if (c.target === m2 && c.source?.side === 'enemy') hits.push(c.amount); });
   assert.ok(h2.runUntil(() => hits.length > 0, 30), 'blocked enemy hits the copy');
   approx(hits[0], Math.max(1000 - m2.s.def, 50) * 0.85, 1e-9, 'module 梳妆流形 ×0.85');
-});
-
-test('deploy limit: a withdrawn board piece (limit 1) never respawns — no two pieces taking turns', REAL, () => {
-  const h = makeBattle({ kits: { chess_char_3_19_a: genericNoSkill }, units: [{ chessId: 'chess_char_3_19_a', row: 10, col: 3, uid: 1 }], autoFinish: false, timeLimit: 60, hooks: ['death'] });
-  h.step();
-  const vigil = h.unit('chess_char_3_19_a');
-  const a = vigil.trait.reinforcement;
-  assert.ok(a && a.alive);
-  const b = h.b.spawnToken(vigil, TOKEN_IDS.wolfPack, 12, 6);
-  assert.ok(b && b.alive);
-  assert.equal(a.alive, false, 'oldest withdrawn');
-  h.run(a.base.respawnTime + 5);
-  assert.equal(a.alive, false, 'no respawn of the replaced pack');
-  assert.equal(b.alive, true);
-  assert.equal(h.b.allyUnits.filter((u) => u.defId === TOKEN_IDS.wolfPack && u.alive).length, 1);
-  checkInvariants(h.b);
 });
 
 test('炎佑 details: plain spawnToken works (enemy-shaped record), burn gauge = ATK × 20 % per hit, burst 7000 元素伤害, flame skips stealthed enemies', REAL, () => {

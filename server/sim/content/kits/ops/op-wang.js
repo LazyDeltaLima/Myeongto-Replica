@@ -37,7 +37,7 @@
 //   stone brings 铸子's 跟子 — the battle-start deployment too (maintainer decision 2026-10-11: the client's automatic
 //   deployment spawns with `spawnManually: true`, the client's AutoChessBattleTrigger._AutoDeploy, and
 //   wang_stone1_t_1[trigger] ON_OWNER_BORN has no manual-only filter; 2026-10-07 – 2026-10-11 there was none at the battle
-//   start — docs/rules/diy.md 「되돌리기」). A 跟子 counts under no deploy limit, so it withdraws no placed stone.
+//   start — docs/rules/diy.md 「되돌리기」). A 跟子 counts under no deploy limit.
 // - 跟子 (铸子, E1+): PRTS "通过天赋'额外部署的棋子'实为望自身发射的弹道 由此其不具有单位相关的性质（例如占据空位等）" — not a unit: it never counts under the stone deploy limit
 //   (maxDeployCount) and occupies no tile; ≤ attack@max_spawn_cnt of them. Tile: one of the 4 neighbours in the client's
 //   WangTileSelector order (followerOrder, 2026-10-10): ground first, then an enemy on it, then undeployable, then
@@ -278,7 +278,7 @@ function wang(bb, chess, def) {
       // maintainer decision 2026-10-08: the stone waited for the 跟子 to go off)
       const occupant = stoneAt(stonesOf(battle, unit), t.homeR, t.homeC);
       if (occupant && !isFollower(occupant)) continue;
-      if (placed(battle, unit).length >= st(unit).fieldCap) break; // never over the deploy limit (it would withdraw a stone)
+      if (placed(battle, unit).length >= st(unit).fieldCap) break; // at the deploy limit nothing more is placed (Deck.TokenCard.readyToSpawn)
       if (st(unit).stock <= 0) break; // the stock is out: wait for S1 / S2 / S3 to charge it
       if (!battle.redeploy(t, { free: false })) continue;
       st(unit).stock--;
@@ -307,7 +307,7 @@ function wang(bb, chess, def) {
   const placeFollower = (battle, unit, r, c, from = 'build') => {
     const tdef = stoneDef(battle, unit);
     if (!tdef) return null;
-    const kit = wangStone(tdef.skill?.bb ?? {}, tdef.raw ?? tdef, tdef); // no fromTokens: outside the deploy limit
+    const kit = wangStone(tdef.skill?.bb ?? {}, tdef.raw ?? tdef, tdef); // no fromTokens: no placed stone, outside the deploy limit
     kit.follower = true;
     kit.followerFrom = from; // 'build': around a deployed stone (BuildStone) · 'instant': S3's start (InstantSpawn)
     const f = battle.spawnToken(unit, STONE_ID, r, c, { anySource: true, force: true, kit });
@@ -731,7 +731,7 @@ export function addWangSlow(battle, src, e, value, duration) {
   return b;
 }
 
-/** The kit of a placed 棋子 (a hand piece; not a 跟子): under the stone deploy limit (content/tokens.js, `fromTokens`). @param {{ skill?: { bb?: Bb } | null, raw?: unknown } | null | undefined} tdef */
+/** The kit of a placed 棋子 (a hand piece; not a 跟子), marked `fromTokens`; it alone counts under the stone deploy limit. @param {{ skill?: { bb?: Bb } | null, raw?: unknown } | null | undefined} tdef */
 function placedStoneKit(tdef) {
   const k = wangStone(tdef?.skill?.bb ?? {}, tdef?.raw ?? tdef ?? {}, tdef ?? null);
   k.fromTokens = true;

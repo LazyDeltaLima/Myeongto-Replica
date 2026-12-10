@@ -849,7 +849,7 @@ test('夕 S2 泼墨淋漓: skill range, ATK/ASPD +, one hit on every enemy in ra
   }
 });
 
-test('夕 S3 写意胜形: BAT +0.4 s, ATK +, splash 1.7; every attack summons / moves one 小自在 (refreshed 25 s)', () => {
+test('夕 S3 写意胜形: BAT +0.4 s, ATK +, splash 1.7; every attack summons 小自在 on the target\'s tile — the one standing there is refreshed (full HP, 25 s), the others stay', () => {
   for (const id of pair('12')) {
     const h = run({
       defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
@@ -865,15 +865,20 @@ test('夕 S3 写意胜形: BAT +0.4 s, ATK +, splash 1.7; every attack summons /
     approx(u.s.interval, iv0 * (u.base.bat + bb.base_attack_time) / u.base.bat, 'BAT +0.4 s');
     assert.ok(h.runUntil(() => dealt(h, u, (c) => c.dmg.isSkill && c.dmg.isSplash && c.target === e2).length > 0, 8), 'splash 1.7 reaches 1.4 tiles');
     const toks = () => h.b.allyUnits.filter((x) => x.kind === 'token' && x.alive && x.defId === 'token_10015_dusk_drgn');
-    assert.equal(toks().length, 1, 'one 小自在');
-    const tk = toks()[0];
-    approx(tk.mem.duskUntil - h.b.time, t1['attack@tokenduration'], 'refreshed at every attack', 0.2);
-    // the target leaves: the next attack lands on another tile → the same 小自在 moves there, refreshed
-    h.b.kill(e1, null); h.b.kill(e2, null);
+    h.b.kill(e2, null); // (the unblocked one, attacked first: it has a 小自在 of its own by now)
+    const tk = toks().find((x) => x.tileR === 10 && x.tileC === 5);
+    assert.ok(tk, 'one on the first target\'s tile');
+    tk.hp = 100;
+    const before = tk.mem.duskUntil;
+    assert.ok(h.runUntil(() => tk.mem.duskUntil > before, 8), 'an attack on its tile refreshes it');
+    approx(tk.mem.duskUntil - h.b.time, t1['attack@tokenduration'], '25 s anew', 0.2);
+    assert.equal(tk.hp, tk.s.maxHp, 'full HP, whatever its 禁疗 (dusk_token_overlay)');
+    // the target leaves: the next attack lands on another tile → a second 小自在 there, the first stays on its own time
+    // (the official spawn checks no deploy limit: docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」)
+    h.b.kill(e1, null);
     const e3 = h.spawn('enemy_dummy', { pos: [9, 6] });
-    assert.ok(h.runUntil(() => tk.tileR === 9 && tk.tileC === 6, 8), 'moved onto the new target');
-    assert.equal(toks().length, 1);
-    assert.ok(tk.alive && e3.alive);
+    assert.ok(h.runUntil(() => toks().some((x) => x.tileR === 9 && x.tileC === 6), 8), 'another one on the new target');
+    assert.ok(tk.alive && e3.alive && tk.tileR === 10 && tk.tileC === 5);
     mute(h, u);
     assert.ok(h.runUntil(() => !u.skill.active, 70));
     const until = tk.mem.duskUntil;

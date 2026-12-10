@@ -3,6 +3,7 @@
 
 import { sortEnemyTargets } from '../../../targeting.js';
 import { summonToken } from '../../tokens.js';
+import { betterEnemyTiles, summonTiles } from '../shared/tier1.js';
 import { num, tbb, opsOf, selectedSkill, batOf } from '../shared/tier6.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -35,14 +36,15 @@ function rosmon(bb, chess, def) {
       },
     },
     // S3 “如你所愿”: base attack time ×0.5 (akdata: 乘算负数), ATK +atk, 2 targets but blocked enemies only (install);
-    // two 战术装备 on melee tiles of her range (the token kit: appear stun, blocked enemies DEF −160, lifetime)
+    // up to two 战术装备 on melee tiles of her range, none past the deploy limit (summonToken), the tiles by the prefab's
+    // TileSelector (BETTER_ENEMY_WITH_COLLIDER, `_maxNum` 2, ground enemies: tier1 betterEnemyTiles; the token kit: appear stun, blocked enemies DEF −160, lifetime)
     skchr_rosmon_3: {
       kind: 'duration',
       mods: { batPct: batOf(bb.base_attack_time, def, true), atkPct: num(bb.atk) },
       targeting: { maxTargets: Math.max(1, Math.floor(num(bb['attack@max_target'], 2))) },
       onStart({ battle, unit }) {
         let n = 0;
-        for (let i = 0; i < 2; i++) if (summonToken(battle, unit, gearId, 'melee')) n++;
+        for (const [r, c] of betterEnemyTiles(battle, unit, summonTiles(battle, unit), 2, { canHitFly: false })) if (summonToken(battle, unit, gearId, 'melee', { tile: [r, c] })) n++;
         battle.fx('summon', { x: unit.x, y: unit.y, id: unit.id, n });
       },
     },

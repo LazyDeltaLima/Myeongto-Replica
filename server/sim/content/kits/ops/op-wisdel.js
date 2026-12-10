@@ -43,6 +43,7 @@
 import { COLS } from '../../../constants.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { attackTiming } from '../../../ai.js';
+import { atDeployLimit } from '../../tokens.js';
 import { talentBb } from '../shared/tier1.js';
 import { hypot } from '../../../detmath.js';
 /** @import { KitFns, KitFn, KitChess, KitDef, KitSpec } from '../shared/tier1.js' */
@@ -69,7 +70,7 @@ const GROUND = Object.freeze({ canHitFly: false });
 /** @param {Battle} battle @param {Unit} unit */
 const inRange = (battle, unit) => battle.enemiesInKeys(unit.rangeKeys || [], unit, ANY);
 
-const WIS_SPLASH = 0.9, WIS_S1_SPLASH = 1.1, WIS_S3_SPLASH = 2.5, WIS_WARD_MAX = 3;
+const WIS_SPLASH = 0.9, WIS_S1_SPLASH = 1.1, WIS_S3_SPLASH = 2.5;
 /** The hit behaviours of her shots: aftershocks when the shot stops, `_delayAfterReached` after it reaches (s). */
 const SHOCK_AT = 0.15;
 /** S1_Shock's two projectiles (projectile_chr_wisdel_s1_shock / _shock2): `_delayAfterReached` (s), and the HIT of each. */
@@ -101,7 +102,6 @@ function shadowTarget(battle, owner, t) {
 function wisdelWard(bb) {
   const slug = num(bb.sluggish, 1), spMin = num(bb.sp_min, 0), spMax = num(bb.sp_max, 3);
   return {
-    fromTokens: true, // under its deploy limit (content/tokens.js), as the token kits of tokens.js
     skill: {
       kind: 'instant',
       trigger: 'NEVER', // cast by the install below (her range, ground only — the data rule cannot see it)
@@ -208,8 +208,6 @@ function wisdel(bb, chess, def) {
   /** A profile `afterHit` running `blast` with the given parameters on the engine's hit. @param {Omit<BlastOpts, 'x' | 'y'>} opts @returns {NonNullable<Profile['afterHit']>} */
   const afterHitOf = (opts) => (battle, unit, target, info) => blast(battle, unit, target, { x: info.x, y: info.y, primary: true, ...opts });
 
-  /** @param {Battle} battle @param {Unit} unit */
-  const ownWards = (battle, unit) => battle.allies(unit.ownerId).filter((a) => a.kind === 'token' && a.defId === SHADOW && a.ownerUnit === unit && a.alive);
   /** A shadow coming in: 迷彩 for her while it lives, when she stands on its x-5 and may be selected by it (孤立). @param {Battle} battle @param {Unit} unit @param {Unit} w */
   const grantCamo = (battle, unit, w) => {
     if (!live(unit) || !battle.allySelectable(unit, w)) return;
@@ -221,7 +219,7 @@ function wisdel(bb, chess, def) {
    *  field's empty half do not (upstream #557, docs/rules/sim.md).
    * @param {Battle} battle @param {Unit} unit */
   const placeWard = (battle, unit, sp = 0) => {
-    if (ownWards(battle, unit).length >= WIS_WARD_MAX) return null;
+    if (atDeployLimit(battle, unit, SHADOW)) return null; // `_checkTokenMaxDeployCnt` of her talent's and S3's spawn
     const tiles = [...(unit.rangeKeys || [])].map((k) => [Math.floor(k / COLS), k % COLS])
       .filter(([r, c]) => battle.grid.inRect(r, c) && battle.onFieldBoard(r, c) && battle.grid.canStand(r, c, { ranged: true }) && !battle.isReservedTile?.(r, c, null, unit))
       .sort((a, b) => hypot(a[0] - unit.tileR, a[1] - unit.tileC) - hypot(b[0] - unit.tileR, b[1] - unit.tileC) || a[1] - b[1]);

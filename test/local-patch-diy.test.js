@@ -219,7 +219,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
     assert.ok(tagged(h, 'summon') > 0);
     const shades = h.b.allies(h.unit(1).ownerId).filter((a) => a.kind === 'token' && a.defId === SHADE);
     assert.ok(shades.length > 1 && shades.length <= 3, `shades ${shades.length}`);
-    for (const s of shades) assert.ok(s.kit && !s.kit.generic && s.kit.fromTokens, 'the shade runs its kit (under its deploy limit)');
+    for (const s of shades) assert.ok(s.kit && !s.kit.generic, 'the shade runs its kit');
   });
 
   test('upstream #557: 魂灵之影 only on a board of its field — never a boss field\'s 临时整备区 row, no summon when nothing fits (T2 and S3)', () => {
