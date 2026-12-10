@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, elementBurstSounds, knockOutSound, mncturHitSound, enemyBuffSounds, statusSoundKey } from '../public/js/audio.js';
+import { AudioManager, elementBurstSounds, knockOutSound, mncturHitSound, enemyBuffSounds } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 import { getData } from '../server/data.js';
@@ -83,7 +83,6 @@ describe('规程 enemy sounds (2026-11-12)', () => {
     assert.equal(mncturHitSound(end, of, [['dmg', 7, 500, 'phys', 0, 5, 0, null], ['fx', 'enemySkill', 0, 0, end]]), null, 'another\'s damage');
     assert.equal(mncturHitSound(end, of, [['fx', 'enemySkill', 0, 0, end]]), null, 'reached the spot, nobody met');
     assert.equal(mncturHitSound({ id: 3, ability: 'rush', n: 1 }, of, [['dmg', 7, 500, 'phys', 0, 3, 0, null]]), null);
-    assert.equal(statusSoundKey('ab:acrefmSlow'), 'acrefm:slow');
   });
 
   test('the audio manager: each once, and nothing for what must stay silent', { skip: NO_DATA }, () => {
@@ -118,7 +117,7 @@ describe('规程 enemy sounds (2026-11-12)', () => {
     assert.equal(count(p, 'e_imp_berxplvbrl.mp3'), 1, 'its collision');
     p = heard([end]);
     assert.equal(count(p, 'e_imp_berxplvbrl.mp3'), 0, 'reached the spot, nobody met');
-    p = heard([['status', 7, 'ab:acrefmSlow', 1, 5]]);
+    p = heard([['status', 7, 'ab:acrefmSlow', 1, 5, null, 'acrefm:slow']]);
     assert.deepEqual(p, ['e_imp_slwdnbf.mp3'], '镜眼\'s slow on its arts attacker');
   });
 

@@ -144,6 +144,7 @@ export default {
         [S1]: { kind: 'duration', mods: { atkPct: num(b1.atk), defPct: num(b1.def) } },
         [S2]: {
           kind: 'duration', mods: { defPct: num(b2.def), blockCnt: num(b2.block_cnt) }, attack: { noAttack: true },
+          endK: ({ reason }) => (reason === 'death' ? null : 'robrta:s2end'),   // its skill ability's ON_ABILITY_ATTACK_FINISH
           onEnd({ unit, reason }) { if (reason !== 'death') rechargeDevices(unit, Math.floor(num(b2['robrta_s_2[recharge].cnt'], 1))); },
         },
       },

@@ -48,7 +48,7 @@ export default {
             onEachHit({ battle, unit, target, kind }) {
               if (kind !== 'main' || !target || target.side !== 'enemy') return;
               if (unit.mem.ghostHeavy?.get(target)) {
-                if (target.alive) battle.dealDamage(unit, target, { amount: unit.s.atk * num(bb['attack@atk_scale_ex']), type: 'phys', isSkill: true, tags: ['skill', 'ghost2Weight'], moment: 'ghost2_s_3[attack]' });
+                if (target.alive) battle.dealDamage(unit, target, { amount: unit.s.atk * num(bb['attack@atk_scale_ex']), type: 'phys', isSkill: true, tags: ['skill', 'ghost2Weight'], moment: 'ghost2_s_3[attack]', k: [] });
               // (silent: ghost2_s_3[attack]'s other branch, DamageViaMaxHpRatio on her, creates no effect — docs/rules/fx.md
               // 「효과 없는 주기적 유실」)
               } else if (unit.alive) battle.loseHp(unit, unit.s.maxHp * num(bb['attack@hp_ratio']), { silent: true, source: unit });
@@ -76,7 +76,7 @@ export default {
           });
           whileOn(battle, unit, 1, () => {
             if (!unit.trait.doll || unit.trait.dollSwitching || !(scale > 0)) return;
-            for (const e of battle.unitsInGrid(unit, aroundGrid, { side: 'enemy' })) if (!e.isFlying) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', tags: ['talent', 'embrace'] });
+            for (const e of battle.unitsInGrid(unit, aroundGrid, { side: 'enemy' })) if (!e.isFlying) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', tags: ['talent', 'embrace'], k: [] });
           });
         } },
         { install(battle, unit) { // 阿戈尔的深邃

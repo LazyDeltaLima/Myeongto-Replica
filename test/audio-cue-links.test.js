@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { AudioManager, kitHitKey, kitKeys } from '../public/js/audio.js';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { field, cast } from './helpers/seasonPieces.js';
-import { readData, onBattleClock, sweepBattle } from './helpers/audio-sweep.js';
+import { readData, onBattleClock, sweepBattle, sweepCases } from './helpers/audio-sweep.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NO_DATA = !existsSync(path.join(ROOT, 'data', 'assets.json')) && 'no data/assets.json';
@@ -233,6 +233,66 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
     assert.deepEqual(missed, []);
   });
 
+  // 2026-12-10: … and the ones that used to be picked in audio.js by charId: a skill's own strike / swing / shot, its start and end, a
+  // deployment, a status. `never`: that event of the unit carries no key then (a hit of 락락's drone, a skill her fall ends)
+  test('the kits\' strikes, skills, deployments and statuses carry their sound keys in a battle', () => {
+    const all = sweepCases();
+    const AT = { swing: 10, atk: 8, dmg: 9, skill: 5, deploy: 4, status: 6, heal: 6 };
+    const cases = [
+      ['chess_char_5_08_a S3', 'atk', /^horn:3:normal:(melee|ranged)$/], ['chess_char_5_08_a S2', 'atk', /^horn:2:overload:(melee|ranged)$/],
+      ['char_4040_rockr S2', 'atk', 'rockr:atk'], ['char_4040_rockr S2', 'dmg', 'rockr:hit'], ['char_4040_rockr S2', 'atk', 'rockr:atko'],
+      ['char_4040_rockr S2', 'dmg', 'rockr:hito'], ['char_4040_rockr S2', 'skill', 'rockr:ovf'],
+      ['char_1035_wisdel S3', 'swing', 'wisdel:s3mark'], ['char_1035_wisdel S1', 'dmg', 'wisdel:s1'], ['char_4037_demetr S2', 'atk', 'demetr:s2atk'],
+      ['char_388_mint S2', 'skill', 'mint:s2end'], ['char_484_robrta S2', 'skill', 'robrta:s2end'],
+      ['char_1015_aglna2 S1', 'skill', 'aglna2:born'], ['char_1015_aglna2 S1', 'deploy', 'aglna2:born'], ['char_1015_aglna2 S2', 'status', 'aglna2:levitate'],
+      ['char_4046_ebnhlz S1', 'deploy', 'ebnhlz:born'], ['chess_char_5_06_a S2', 'dmg', 'etlchi:s2'], ['char_4054_malist S2', 'dmg', 'malist:s2'],
+      ['chess_char_5_14_a S3', 'skill', 'svash2:s3born'], ['chess_char_5_14_a S3', 'dmg', 'svash2:s3hit'], ['char_4211_snhunt S2', 'dmg', 'skill'],
+    ];
+    const missed = [];
+    for (const [name, kind, key] of cases) {
+      const c = all.find((x) => x.pair === name || x.label === name) ?? { label: name, skill: Number(name.slice(-1)) - 1, unit: { uid: 1, chessId: name.split(' ')[0], skillIndex: Number(name.slice(-1)) - 1, row: 10, col: 5 } };
+      const { h, u, castOnce } = sweepBattle(c, manifest);
+      if (name.startsWith('chess_char_5_08')) for (const pos of [[10, 8], [10, 9]]) h.spawn('e_d', { pos });   // 号角's range leaves out the tiles beside her
+      const names = (e) => [e[AT[kind]]].flat(2).some((k) => typeof k === 'string' && (key instanceof RegExp ? key.test(k) : k === key));
+      let seen = false;
+      for (let i = 0; i < 30 * 60 && !seen; i++) { castOnce(); h.step(); seen = h.events.splice(0).some((e) => e[0] === kind && names(e)); }
+      if (!seen) missed.push(`${name} ${kind} ${key}`);
+      if (seen && kind === 'skill' && /s2end$/.test(String(key))) {   // a skill her fall ends sounds none
+        u.skill.gainSp(999); u.skill.activate('test'); h.run(0.5);
+        assert.ok(u.skill.active, `${name} runs again`);
+        h.events.length = 0;
+        h.b.kill(u);
+        h.step();
+        assert.ok(!h.events.some((e) => e[0] === 'skill' && names(e)), `${name}: her fall`);
+      }
+    }
+    assert.deepEqual(missed, []);
+  });
+
+  // a buff's own damage has no HIT in the client: the kits' `[]` on it (its sound, if any, is the kit's fx), and a bond's or an item's
+  test('a kit\'s buff damage carries the empty `k`, and so does a bond\'s or an item\'s (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)', () => {
+    const all = sweepCases();
+    const silent = (e) => Array.isArray(e[9]) && !e[9].length;
+    const missed = [];
+    for (const name of ['char_1050_chen3 S2', 'char_4182_oblvns S1', 'char_1020_reed2 S3', 'char_4056_titi S3', 'char_4246_dminon S1', 'char_4065_judge S2']) {
+      const c = all.find((x) => x.pair === name || x.label === name);
+      if (!c) { missed.push(`${name}: no case`); continue; }
+      const { h, castOnce } = sweepBattle(c, manifest);
+      let seen = false;
+      for (let i = 0; i < 30 * 40 && !seen; i++) { castOnce(); h.step(); seen = h.events.splice(0).some((e) => e[0] === 'dmg' && silent(e)); }
+      if (!seen) missed.push(name);
+    }
+    assert.deepEqual(missed, []);
+    const { h, u } = sweepBattle({ label: 'proc', unit: { uid: 1, chessId: 'chess_char_5_08_a', row: 10, col: 5 } }, manifest);
+    const e = h.b.enemies[0];
+    h.events.length = 0;
+    h.b.dealDamage(u, e, { amount: 50, type: 'true', tags: ['bond:siracusa', 'addition'] });
+    h.b.dealDamage(u, e, { amount: 50, type: 'phys', tags: ['item', 'item:gunknight'] });
+    h.b.dealDamage(u, e, { amount: 50, type: 'phys', tags: ['skill'] });
+    h.step();
+    assert.deepEqual(h.events.filter((x) => x[0] === 'dmg').map(silent), [true, true, false]);
+  });
+
   // 圣聆初雪's snow events name the refresh only when a tile's effect is created anew (its band — none / _01 at 1 layer / _02 at
   // 2–4 / _03 at 5 — appears or changes), never for a kept or an emptied tile (op-sbell2.js flush)
   test('圣聆初雪\'s snow events: the refresh key exactly when a tile effect is created anew', () => {
@@ -254,17 +314,13 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
     assert.ok(made > 0 && kept > 0, `both kinds seen (${made} anew, ${kept} kept)`);
   });
 
-  test('로베르타 S2: its end clip\'s ATTACK_FINISH once, not when she falls', () => {
+  test('로베르타 S2: its end clip\'s ATTACK_FINISH once', () => {
     const { h, u } = field('chess_char_3_19_b', { skill: 1 });
     const { a, played } = managerFor(h, u, 1);
     const f = fileOf('robrta:s2end');
     a.handleBattleEvents([['skill', u.id, 1]]);
-    a.handleBattleEvents([['skill', u.id, 0]]);
+    a.handleBattleEvents([['skill', u.id, 0, null, null, 'robrta:s2end']]);
     assert.equal(played.filter((p) => p.f === f).length, 1);
-    played.length = 0;
-    a.handleBattleEvents([['skill', u.id, 1]]);
-    a.handleBattleEvents([['skill', u.id, 0], ['die', u.id, 'killed']]);
-    assert.equal(played.filter((p) => p.f === f).length, 0);
   });
 
   test('클로저: S2\'s range loop starts once, 0.6 s on, only with her 지휘 센터 up', () => {

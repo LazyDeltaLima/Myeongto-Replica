@@ -130,7 +130,7 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
             if (c.source !== unit || !c.dmg?.isAttack || c.dmg.isSplash || c.type === 'element') return;
             const e = c.target;
             if (e.side !== 'enemy' || !e.alive || !isStill(e)) return;
-            battle.dealDamage(unit, e, { amount: unit.s.atk * num(t0.extra_atk_scale) * t0Scale(unit), type: 'arts', tags: ['talent', 'titiStill'] });
+            battle.dealDamage(unit, e, { amount: unit.s.atk * num(t0.extra_atk_scale) * t0Scale(unit), type: 'arts', tags: ['talent', 'titiStill'], k: [] });
           }, { owner: unit });
           // (c) sleeping enemies take damage_atk_scale × ATK arts per second; each one's titi_t_1[enemy_sleeping] plays
           // titi_t_1 and creates titi_attack_hit_01 with its damage — one kitHit per tick, `n` the enemies (public/js/audio.js),
@@ -139,7 +139,7 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
             const amount = unit.s.atk * num(t0.damage_atk_scale) * t0Scale(unit);
             const ids = [];
             for (const e of battle.enemies) {
-              if (e.alive && !e.hidden && e.s.flags.sleep) { battle.dealDamage(unit, e, { amount, type: 'arts', tags: ['talent', 'titiDream'] }); ids.push(e.id); }
+              if (e.alive && !e.hidden && e.s.flags.sleep) { battle.dealDamage(unit, e, { amount, type: 'arts', tags: ['talent', 'titiDream'], k: [] }); ids.push(e.id); }
             }
             if (ids.length) battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'titi:t1', n: ids.length, ids });
           });
@@ -178,7 +178,7 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
             asleep.delete(e);
             if (!unit.skill?.active || !on(unit)) continue;
             const scale = minS + (maxS - minS) * Math.min(1, (battle.time - t0s) / Math.max(0.1, chainSleep));
-            battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'titiWake'] });
+            battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'titiWake'], k: [] });
             // `to`: the enemies it puts to sleep (the renderer's line from it — titi_s_3[effect_line]), filled just after
             /** @type {number[]} */
             const to = [];

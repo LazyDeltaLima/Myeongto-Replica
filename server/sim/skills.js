@@ -859,6 +859,7 @@ export class SkillRuntime {
    * A CastSkill with a skill ability adds `[strike, action]` (s, castTiming) as the 5th field (variant null without one):
    * when its ability's ON signal sounds and when it ends — the next ability of a sequence group starts then (public/js/audio.js
    * cast cues, docs/rules/audio.md 「스킬 시전 능력 소리」). A display field too.
+   * The sounds the cast itself starts (the spec's `startK`, damage.js SoundKeys) are the 6th (the two before it null without one).
    * @param {string} reason @param {number} [lead]
    */
   _evOn(reason, lead = 0) {
@@ -872,7 +873,18 @@ export class SkillRuntime {
       // (`lead`: the begin clip the skill ability waits for — its times count from this event)
       ev.push([Math.round((lead + t.strike) * 1000) / 1000, Math.round((lead + t.action) * 1000) / 1000]);
     }
+    const k = this._soundK('startK', reason);
+    if (k != null) { while (ev.length < 5) ev.push(null); ev.push(k); }
     this.battle._ev(ev);
+  }
+
+  /**
+   * The sounds the spec names for this cast's start (`startK`) or the skill's end (`endK`): the value, or what its function says.
+   * @param {'startK' | 'endK'} key @param {string} reason @returns {import('./damage.js').SoundKeys | null}
+   */
+  _soundK(key, reason) {
+    const v = this.spec[key];
+    return (typeof v === 'function' ? this._call(key, { reason }) : v) ?? null;
   }
 
   /**
@@ -1313,6 +1325,7 @@ export class SkillRuntime {
     const n = this.activations;
     this._castStage = null;
     this._endClipScale = 1;
+    const endK = this._soundK('endK', reason);   // (before onEnd, which clears what the kit kept of the run)
     this._call('onEnd', { reason });
     // onEnd started the next cast (耀骑士临光 S2 retreats on its duration end and 不屈 redeploys her inside that call; the
     // deploy-timed skill starts again, PR #109): that cast owns the mods and its events — a trailing skillEnd would make
@@ -1341,7 +1354,10 @@ export class SkillRuntime {
     if (b._hooks.skillEnd) b.emit('skillEnd', { unit: u, skill: this, reason });
     // (an instant cast with its effect still to come: the view's skill stays on until then — the impact of its hit is the skill's; _instantStrike)
     if (reason === 'instant' && this.spec.onStrike && this.cast?.mode === 'state' && this.cast.dur > 0) this._offPending = true;
-    else if (this.kind !== 'passive') b._ev(endScale < 1 ? ['skill', u.id, 0, endScale] : ['skill', u.id, 0]);
+    else if (this.kind !== 'passive') {
+      if (endK != null) b._ev(['skill', u.id, 0, endScale < 1 ? endScale : null, null, endK]);
+      else b._ev(endScale < 1 ? ['skill', u.id, 0, endScale] : ['skill', u.id, 0]);
+    }
   }
 
   /**

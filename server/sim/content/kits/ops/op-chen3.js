@@ -140,7 +140,7 @@ function chen3(bb, chess, def) {
         if (!e.alive || hitSet.has(e.id)) continue;
         hitSet.add(e.id);
         struck = true;
-        battle.dealDamage(unit, e, { amount: Math.max(minDmg, e.hp * ratio), type: 'arts', isSkill: true, tags: ['skill', 'chen3Qi'] });
+        battle.dealDamage(unit, e, { amount: Math.max(minDmg, e.hp * ratio), type: 'arts', isSkill: true, tags: ['skill', 'chen3Qi'], k: [] });
       }
       if (struck) battle.fx('kitHit', { x, y, id: unit.id, k: 'chen3:s3' }); // local patch: its hit sound (projectile_chr_chen3_s3, audio.js)
     }, { owner: unit });
@@ -187,7 +187,7 @@ function chen3(bb, chess, def) {
       if (!gone(target) && left > 0) {
         left--;
         battle.fx('swordStorm', { x: target.x, y: target.y, id: unit.id, r: 0.6, k: 'chen3:s2' });
-        battle.dealDamage(unit, target, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'chen3S2'] });
+        battle.dealDamage(unit, target, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'chen3S2'], k: [] });
         battle.after(S2_INTERVAL, step, { owner: unit });
         return;
       }
@@ -299,6 +299,8 @@ function chen3(bb, chess, def) {
         if (c.target === unit && unit.mem.chen3Slashing && (c.status === 'stun' || c.status === 'freeze')) c.cancel = true;
       }, { owner: unit });
     },
+    // her attacks once the slashes are over, the skill still running: the S2 mode has no impact bank, and the skill's HIT is the slashes'
+    trait: { hitK: (_b, u) => (u.skill?.active && u.skill.id === 'skchr_chen3_2' ? [] : null) },
     skills: {
       // 赤霄·奔夜: ATK +atk, two hits, the struck enemies lose their special abilities until the skill ends (silence)
       skchr_chen3_1: {

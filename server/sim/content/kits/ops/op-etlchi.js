@@ -76,7 +76,8 @@ export default {
                 const air = !!a.s.flags.liftoff;
                 for (const e of battle.foesInRadius(a.x, a.y, RING1)) {
                   if (e.isFlying && !air) continue;
-                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'bloodSickle'], moment: SICKLE_MOMENT });
+                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'bloodSickle'], moment: SICKLE_MOMENT,
+                    k: 'etlchi:s2' });   // etlchi_s_2[audio], the buff its AOEDamage gives each enemy
                 }
               }
             }

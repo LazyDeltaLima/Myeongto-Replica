@@ -647,7 +647,7 @@ function wangStone(bb, raw, def) {
       k: stoneSounds(wide ? 3 : sk === 'skchr_wang_2' ? 2 : 1, isFollower(unit)) });
     if (wide) {
       for (const v of blastFoes(battle, unit, DIAMOND2)) {
-        battle.dealDamage(src, v, { amount: atk * num(bb.atk_scale, 3.2) * mul, type: 'arts', resIgnoreFlat: resFlat, isSkill: true, canDodge: false, tags: ['summon', 'trap'] });
+        battle.dealDamage(src, v, { amount: atk * num(bb.atk_scale, 3.2) * mul, type: 'arts', resIgnoreFlat: resFlat, isSkill: true, canDodge: false, tags: ['summon', 'trap'], k: [] });
         // its effect moment, owned by 望 whoever deals it: wang_stone3_t[damage]'s `_extraActions` doroth_bomb_hit on each enemy
         // it damages (render/fx/kitofficial.js hit)
         battle.hitFx(v, 'wang_stone3_t[damage]', owner);
@@ -664,7 +664,7 @@ function wangStone(bb, raw, def) {
         for (const v of blastFoes(battle, unit, line)) hit.add(v);
       }
       for (const v of hit) {
-        battle.dealDamage(src, v, { amount: atk * num(bb.atk_scale, 4.8) * mul, type: 'arts', resIgnoreFlat: resFlat, isSkill: true, canDodge: false, tags: ['summon', 'trap'] });
+        battle.dealDamage(src, v, { amount: atk * num(bb.atk_scale, 4.8) * mul, type: 'arts', resIgnoreFlat: resFlat, isSkill: true, canDodge: false, tags: ['summon', 'trap'], k: [] });
         if (v.alive) addWangSlow(battle, owner, v, -Math.abs(num(bb.move_speed, -0.4)), num(bb.duration, 6));
       }
       return;

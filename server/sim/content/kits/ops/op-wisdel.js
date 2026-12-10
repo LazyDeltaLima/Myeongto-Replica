@@ -163,7 +163,7 @@ function wisdel(bb, chess, def) {
     battle.removeBuff?.(e, markKey(unit));
     battle.fx('explode', { x: e.x, y: e.y, r: bombR, by: unit.id, k: 'wisdel:bomb' });
     for (const v of battle.foesInRadius(e.x, e.y, bombR, true)) {
-      battle.dealDamage(unit, v, { amount: unit.s.atk * bombScale, type: 'phys', isSkill: true, tags: ['talent', 'wisdelBomb'] });
+      battle.dealDamage(unit, v, { amount: unit.s.atk * bombScale, type: 'phys', isSkill: true, tags: ['talent', 'wisdelBomb'], k: [] });
       if (v.alive) battle.applyStatus(v, 'stun', { duration: bombStun, source: unit });
     }
   };
@@ -182,7 +182,7 @@ function wisdel(bb, chess, def) {
     if (!primary) {
       for (const e of battle.foesInRadius(x, y, radius, true)) {
         if (e.isFlying && !air) continue;
-        battle.dealDamage(unit, e, { amount: unit.s.atk * scale * (e === main ? mainScale : 1), type: 'phys', isAttack: true, isSplash: e !== main, tags: ['wisdelShot'] });
+        battle.dealDamage(unit, e, { amount: unit.s.atk * scale * (e === main ? mainScale : 1), type: 'phys', isAttack: true, isSplash: e !== main, tags: ['wisdelShot'], k: [] });
         if (stun && e.alive) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
       }
     }
@@ -195,7 +195,7 @@ function wisdel(bb, chess, def) {
         if (shockKey && foes.length) battle.fx('kitHit', { x, y, id: unit.id, k: shockKey, n: foes.length }); // the aftershock's projectile HIT, on each
         for (const e of foes) {
           if (!e.alive) continue;
-          battle.dealDamage(unit, e, { amount: unit.s.atk * after * (e === main ? mainScale : 1), type: 'phys', isSplash: true, tags: ['aftershock'] });
+          battle.dealDamage(unit, e, { amount: unit.s.atk * after * (e === main ? mainScale : 1), type: 'phys', isSplash: true, tags: ['aftershock'], k: [] });
           if (stun && e.alive) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
           tryBomb(battle, unit, e, prob);
         }
@@ -266,6 +266,7 @@ function wisdel(bb, chess, def) {
         targeting: { canHitFly: true },
         attack: {
           atkScale: num(bb['attack@atk_scale_3'], 1.9), splashRadius: WIS_S3_SPLASH, groundOnly: false, canHitFly: true,
+          swingK: 'wisdel:s3mark',   // AimEff marks the target as the attack starts: wisdel_s_3_mark[target]'s audioSignal
           afterHit: afterHitOf({ radius: WIS_S3_SPLASH, prob: num(bb['attack@prob'], 1), air: true }),
         },
         onStart({ battle, unit }) {
@@ -278,6 +279,10 @@ function wisdel(bb, chess, def) {
         battle.on('hit', (c) => {
           if (c.source !== unit || !c.dmg?.isAttack || c.dmg.isSplash || c.dmg.tags?.includes('wisdelShot')) return;
           c.dmg.mul = num(c.dmg.mul, 1) * mainScale;
+        }, { owner: unit });
+        // S1's shot: S1_Common's projectile_chr_wisdel_s1 HIT, on each enemy of its blast (its aftershocks: `shockKey`)
+        if (sid === 'skchr_wisdel_1') battle.on('hit', (c) => {
+          if (c.source === unit && c.dmg.isAttack && c.dmg.isSkill) c.dmg.k = 'wisdel:s1';
         }, { owner: unit });
         battle.on('death', ({ unit: u }) => {
           if (u !== unit) return;

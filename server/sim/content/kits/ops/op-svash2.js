@@ -96,8 +96,13 @@ export default {
           kind: 'duration',
           // PRTS 备注 "可对空": the S3 attacks reach flying enemies (the guard's own attack does not)
           targeting: skillRange(chess, def, { canHitFly: true }),
+          // his own buff svash2_s_3[self_bird_onuse] casts BirdAura_Self as it starts (no `_preDelay`, no `_waitForAttackEvent`):
+          // the aura projectile_chr_svash2_s3's BORN
+          startK: 'svash2:s3born',
           attack: {
             atkScale: num(bb.bird_atk_scale, 1),
+            // each attack sends his bird (svash2_s_3[trigger_self] → BirdAttack): projectile_chr_svash2_s3_bird_self's HIT
+            hitK: 'svash2:s3hit',
             onEachHit({ battle, unit, target }) {
               if (!target || !target.alive || target.side !== 'enemy') return;
               const v = num(bb.damage_scale, 1) - 1;

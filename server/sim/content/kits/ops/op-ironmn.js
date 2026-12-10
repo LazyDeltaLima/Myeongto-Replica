@@ -305,6 +305,7 @@ export default {
       return {
         skill: {
           kind: 'instant',
+          startK: 'ironmn:pile3s',   // sktok_ironmn_pile3's ability START
           onStart({ battle, unit }) {
             // 技能开启时自身流失2.5%的生命 (PURE DamageViaMaxHpRatio, `_skipModifierEvent`: a 流失 its trait does not cancel)
             const atk = up(owner) ? owner.s.atk : 0;

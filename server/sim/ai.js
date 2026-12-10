@@ -38,7 +38,7 @@
 
 import { ATTACK_PAUSE, PALSY_STOP, MIN_ANIM_SCALE, ALLY_COLLIDER_RADIUS, MOVE_SCALE, PROJECTILE_SPEEDS, PROJECTILE_SPEED, BOOMERANG_RETURN_SPEED, COLS, CHAIN_RADIUS } from './constants.js';
 import { sortEnemyTargets, sortAllyTargets, canTargetEnemy, canTargetAlly, tileKeyOf } from './targeting.js';
-import { reduceElement } from './damage.js';
+import { reduceElement, soundsOf } from './damage.js';
 import { moveFeared, endFear } from './fear.js';
 import { legField, legX, legY, tileKey, steerStep, walkCursor, inWallTile, REACH_SQ } from './walk.js';
 import { hypot, powi } from './detmath.js';
@@ -316,7 +316,10 @@ function tickAlly(b, u, dt) {
     while (swingEv.length < 9) swingEv.push(pad[swingEv.length - 4]);
     swingEv.push(1);
   }
-  if (k != null) {   // (only with a signal: the 9 fields before are there)
+  if (!signal) k = soundsOf(prof.swingK, b, u, prof);   // the sounds an attack of its own starts beside its START cues
+  if (k != null) {
+    const pad = [base, null, combat, fa, null];
+    while (swingEv.length < 9) swingEv.push(pad[swingEv.length - 4]);
     if (swingEv.length < 10) swingEv.push(0);
     swingEv.push(k);
   }
@@ -902,7 +905,7 @@ export function performAttack(b, u, prof, targets, opts = null) {
   const vis = prof._fortressMelee ? 'none' : (prof.projectile || 'none');
   // the sounds of this strike, the 'atk' events' 9th field (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」): the ones of the
   // ability it is (`signal`: they stand in for the attack's cues, an empty list for none), else the profile's, beside the cues
-  const k = opts?.signal ? opts.k ?? null : prof.strikeK ?? null;
+  const k = opts?.signal ? opts.k ?? null : soundsOf(prof.strikeK, b, u, prof);
   const spell = /** @type {number} */ (opts?.spell) > 0 ? opts?.spell : null;
   // 秘术师: the stored energies leave with this attack, at its main target (professions.js installMystic)
   const energy = !isHeal && prof.releaseEnergy ? prof.releaseEnergy(b, /** @type {ProfiledUnit} */ (u)) : 0;
@@ -1059,18 +1062,20 @@ export function resolveHit(b, u, prof, target, info, x, y) {
     // first instance may give 受击回复 (砾's two 50 % hits, PRTS 砾 特性备注)
     const split = Number.isFinite(prof.hitDmgMul) && prof.hitDmgMul > 0 ? prof.hitDmgMul : null;
     let dealtMain = 0;
+    // the shot's sound on the unit it was aimed at, once (`[]`: none of its hits sounds — 丰川祥子's notes, whose HIT is the kit's fx)
+    const ownK = info.signal ? null : soundsOf(prof.hitK, b, u, prof), restK = ownK?.length === 0 ? ownK : null;
     if (attachedFunnel && info.index === 0) {
       const bodyHits = Math.max(1, prof.funnelBodyHits > 0 ? prof.funnelBodyHits : 1);
       for (let h = 0; h < bodyHits && target.alive; h++) {
         dealtMain += b.dealDamage(u, target, { amount: atk * scale * mulT, type: baseType,
-          isAttack: true, isSkill: info.isSkill, tags: prof.tags || [], attackId, strike: h });
+          isAttack: true, isSkill: info.isSkill, tags: prof.tags || [], attackId, strike: h, k: h === 0 ? ownK : restK });
       }
     }
     for (let h = 0; h < hits && target.alive; h++) {
       /** @type {DamageIn} */
       const d = { amount: atk * scale * mulT * (attachedFunnel ? funnelMul : 1), type: baseType, isAttack: !attachedFunnel, isSkill: info.isSkill,
         tags: attachedFunnel ? [...(prof.tags || []), 'addition', 'funnel'] : (prof.tags || []), attackId, strike: h, signal: info.signal,
-        k: attachedFunnel ? prof.funnelK : info.k };   // (the drone's own projectile's HIT; a kit's hit that names its sound)
+        k: attachedFunnel ? prof.funnelK : info.k ?? (h === 0 ? ownK : restK) };   // (the drone's own projectile's HIT; a kit's hit that names its sound)
       if (split != null) { d.mul = split; if (h > 0) d.noSp = true; }
       dealtMain += b.dealDamage(u, target, d);
     }
@@ -1208,7 +1213,9 @@ function doHeal(b, u, prof, t, skillOn = !!(u.skill && u.skill.active)) {
   // after the skill (莎草 巧思乍现's next heal: the barrier ×shield_scale_skill)
   // `cont`: the attack ability's heals are flagged continuous (`_isCont`, data attackAnim `cont`): no common heal sound
   const cont = !!attackRecordOf(u)?.cont;
-  const hopts = prof.isSkill || cont ? { ...(prof.isSkill ? { isSkill: true } : null), ...(cont ? { cont: true } : null) } : undefined;
+  // `k`: the sounds each of its heals makes on the unit (the profile's `healK`)
+  const healK = prof.healK ?? null;
+  const hopts = prof.isSkill || cont || healK != null ? { ...(prof.isSkill ? { isSkill: true } : null), ...(cont ? { cont: true } : null), ...(healK != null ? { k: healK } : null) } : undefined;
   if (h.mode === 'chain' && h.free) chainHealWalk(b, u, t, amount, h, hopts);
   else b.heal(u, t, amount, hopts);
   if (h.mode === 'chain' && !h.free) {

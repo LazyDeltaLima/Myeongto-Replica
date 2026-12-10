@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  AudioManager, kitHitKey, kitEachKey, kitEachCount, mlyssS3Range,
+  AudioManager, kitHitKey, kitEachKey, kitEachCount,
 } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
@@ -74,13 +74,6 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
     assert.equal(kitEachKey({ id: 1, skill: 'philae_2', n: 2, kn: 'philae:aoehit' }), 'philae:aoehit');
     assert.equal(kitEachKey({ id: 1, skill: 'philae_2', n: 0, kn: 'philae:aoehit' }), null, 'no enemy hit');
     assert.equal(kitEachKey({ id: 2, skill: 'svash2', n: 3 }), null, 'none named');
-    const tracked = new Map([[7, { tby: 6, tmode: 'Range' }], [8, { tby: 6, tmode: 'Melee' }]]);
-    assert.equal(mlyssS3Range({ def: 'char_249_mlyss', skillIndex: 2 }, 6, tracked), true);
-    assert.equal(mlyssS3Range({ def: 'char_249_mlyss', skillIndex: 1 }, 6, tracked), false, 'S2');
-    tracked.get(7).gone = true;
-    assert.equal(mlyssS3Range({ def: 'char_249_mlyss', skillIndex: 2 }, 6, tracked), false, 'its ranged copy is gone');
-    tracked.set(9, { tby: 6, tmode: 'Range', split: true });
-    assert.equal(mlyssS3Range({ def: 'char_249_mlyss', skillIndex: 2 }, 6, tracked), false, 'a split copy');
   });
 
   test('the audio manager plays them', { skip: NO_DATA }, () => {
@@ -102,7 +95,7 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
     assert.deepEqual(heard([['fx', 'motes', 0, 0, { id: 3, n: 3, cap: 3, sk: 0 }]]), [], 'none came back: the `n` that orbit her is no count of sounds');
     assert.ok(heard([['atk', 4, 20, 'ranged', null, null, null, null, [['lemuen:atkend', 0.76]]]]).some((f) => f.startsWith('p_atk_lmwlcrstrd') && f.includes('@')), 'later, its buff\'s end');
     a.handleBattleEvents([['fx', 'copy', 0, 0, { id: 7, src: 3, mode: 'Range', by: 6 }]]);
-    assert.ok(heard([['skill', 6, 1]]).includes('p_skill_wtrlimesplit.mp3'));
+    assert.ok(heard([['skill', 6, 1, null, null, 'mlyss:s3range']]).includes('p_skill_wtrlimesplit.mp3'));
   });
 
   // (2026-12-03) the kit counts the returns: since its last 'motes' of the same cap and look (a new deployment starts over —

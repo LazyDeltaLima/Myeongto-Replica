@@ -156,11 +156,26 @@ const fxField = (/** @type {unknown} */ key, /** @type {Unit | null} */ owner) =
  * @typedef {string | ReadonlyArray<string | readonly [string, number]>} SoundKeys
  */
 /**
+ * The sounds of a profile field (`swingK` / `strikeK` / `hitK` / `deployK`, professions.js): its value, or what its function says for
+ * the unit at that moment (a running skill's, its 过载).
+ * @template P
+ * @param {SoundKeys | ((battle: Battle, unit: Unit, prof: P) => SoundKeys | null) | null | undefined} k
+ * @param {Battle} b @param {Unit} u @param {P} prof @returns {SoundKeys | null}
+ */
+export const soundsOf = (k, b, u, prof) => (typeof k === 'function' ? k(b, u, prof) : k) ?? null;
+/** The `k` of a hit that has no sound at all. @type {SoundKeys} */
+const SILENT_HIT = Object.freeze(/** @type {string[]} */ ([]));
+/**
+ * A bond's or an item's own damage (tags `bond:…` / 'item', items/shared.js procTags): a buff's damage in the client, so neither its
+ * source's attack nor the skill that source runs has a HIT for it.
+ */
+const isProc = (/** @type {DamageIn | null} */ dmg) => Array.isArray(dmg?.tags) && dmg.tags.some((t) => t === 'item' || String(t).startsWith('bond:'));
+/**
  * Push the 'dmg' event's 9th field (fxField) and its 10th, the sounds its DamageInfo names (`k`) — only the ones there are.
  * @param {unknown[]} ev @param {DamageIn | null} dmg @param {Unit | null} source
  */
 function pushMoment(ev, dmg, source) {
-  const fx = fxField(dmg?.moment, source), k = dmg?.k ?? null;
+  const fx = fxField(dmg?.moment, source), k = dmg?.k ?? (source && isProc(dmg) ? SILENT_HIT : null);
   if (fx || k != null) ev.push(fx);
   if (k != null) ev.push(k);
 }
@@ -992,8 +1007,9 @@ export function heal(battle, source, target, amount, optsIn = {}) {
   if (actual >= 0.5 && !opts.silent) {
     const fx = fxField(opts.moment, source);
     const ev = ['heal', target.id, Math.round(actual), source ? source.id : null];
-    if (fx || opts.cont) ev.push(fx ?? null);
-    if (opts.cont) ev.push(1);
+    if (fx || opts.cont || opts.k != null) ev.push(fx ?? null);
+    if (opts.cont || opts.k != null) ev.push(opts.cont ? 1 : 0);
+    if (opts.k != null) ev.push(opts.k);   // the sounds this heal itself makes (SoundKeys)
     battle._ev(ev);
   }
   return actual;

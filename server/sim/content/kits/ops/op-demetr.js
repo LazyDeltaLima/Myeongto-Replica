@@ -293,7 +293,9 @@ export default {
           mods: { aspd: num(b2.attack_speed) },
           targeting: { ...(s2?.rangeGrid?.length ? { rangeGrid: s2.rangeGrid } : {}), maxTargets: Math.max(1, num(b2['attack@max_target'], 3)) },
           // a projectile (the shot of the S2 mode: projectile_chr_demetr_s2, TRACE 10): flies as a ranged one does
-          attack: { atkScale: num(b2['attack@atk_scale'], 1), attack: 'ranged', projectile: 'arrow', canHitFly: false, groundOnly: true },
+          attack: { atkScale: num(b2['attack@atk_scale'], 1), attack: 'ranged', projectile: 'arrow', canHitFly: false, groundOnly: true,
+            // the S2 mode's Attack BuffToOwner (`_runActionOnEvent` ON_SPELL_ON): demetr_s2[audio] at each shot (no attack bank of its own)
+            strikeK: 'demetr:s2atk' },
         },
         [S3]: {
           kind: 'duration',

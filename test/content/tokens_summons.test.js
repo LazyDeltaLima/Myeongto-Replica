@@ -160,7 +160,7 @@ test('deploy sound follows _useIdForAudioSignalMask bit 1: an own-id signal with
   // through the battle event and the prep drop-in
   const { a, played } = recordingAudio();
   a.setFieldUnits([{ id: 1, ...ag, spine: AG }, { id: 2, ...ob, spine: OB }]);
-  a.handleBattleEvents([['deploy', 1], ['deploy', 2]]);
+  a.handleBattleEvents([['deploy', 1, 0, null, 'aglna2:born'], ['deploy', 2]]);
   assert.deepEqual(played, [SFX.kit['aglna2:born']], 'her Born clip sound only (AudioWhenPlayAnimation), the obelisk silent');
   a.prepDeploy({ kind: 'op', defId: AG, spine: AG }, 7);
   a.prepDeploy({ kind: 'token', defId: OB, spine: OB }, 8);

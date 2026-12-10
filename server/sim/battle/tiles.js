@@ -9,6 +9,7 @@
 /** @typedef {NonNullable<ReturnType<typeof import('../simdata.js').normalizeRoute>>} RouteSpec */
 import { ROWS, COLS, DOWN_STATE } from '../constants.js';
 import { localOrder, localBefore } from '../dir.js';
+import { soundsOf } from '../damage.js';
 
 export class BattleTiles {
   /**
@@ -105,7 +106,8 @@ export class BattleTiles {
       sk.sp = 0;
       sk.charges = sk.spCost <= 0 ? sk.maxCharges : 0; // (a free skill is available once per deployment: skills.js reset)
     }
-    this._ev(clip ? ['deploy', unit.id, inPlace ? 1 : 0, clip] : inPlace ? ['deploy', unit.id, 1] : ['deploy', unit.id]);
+    const bornK = inPlace ? null : soundsOf(unit.profile?.deployK, this, unit, /** @type {NonNullable<Unit['profile']>} */ (unit.profile));
+    this._ev(bornK != null ? ['deploy', unit.id, 0, clip ?? null, bornK] : clip ? ['deploy', unit.id, inPlace ? 1 : 0, clip] : inPlace ? ['deploy', unit.id, 1] : ['deploy', unit.id]);
     if (this._hooks.deploy) this.emit('deploy', { unit, initial: false, move: true });
     return true;
   }

@@ -72,6 +72,9 @@ export default {
               if (battle.push(target, pullForce, { from: unit, inward: true }) > 0) fx(battle, 'pull', target, { src: unit.id });
             },
           },
+          // its skill ability's ON_ABILITY_ATTACK_FINISH as the end clip starts (docs/rules/audio.md 「스킬 시전 능력 소리」), not at the
+          // burst 0.6 s later
+          endK: ({ reason }) => (reason === 'death' ? null : 'mint:s2end'),
           onStart: guardOn,
           onEnd(ctx) {
             const { battle, unit, reason } = ctx;

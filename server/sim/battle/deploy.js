@@ -18,6 +18,7 @@
  */
 import { COLS } from '../constants.js';
 import { unitInfo } from '../snapshot.js';
+import { soundsOf } from '../damage.js';
 import { fin } from './util.js';
 import { roundHalfEven } from '../detmath.js';
 
@@ -154,7 +155,8 @@ export class BattleDeploy {
       sk.setSpTotal(Math.min(max, sk.spTotal + roundHalfEven(Math.max(0, Math.min(max, fin(keepSp.total, 0))))));
     }
     if (first) this._ev(['spawn', unitInfo(u)]);
-    this._ev(['deploy', u.id]);
+    const bornK = soundsOf(u.profile?.deployK, this, u, /** @type {NonNullable<Unit['profile']>} */ (u.profile));
+    this._ev(bornK != null ? ['deploy', u.id, 0, null, bornK] : ['deploy', u.id]);
     if (this._hooks.deploy) this.emit('deploy', { unit: u, initial });
     // 联防: "部署完成后，将对应单位的…技力修改至与上一阶段结束时相同" — the carried SP is set again once the deployment is
     // done, so a deploy-time SP gift (独行, 黄沙罗盘 …) does not come on top of it; later redeploys keep those gifts

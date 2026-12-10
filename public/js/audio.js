@@ -146,9 +146,6 @@ const SMDEER_DOOM_AFTER = 1.8;
 /** “帝国的甲胄”'s barrage: Skills/Appear/effect puts enemy_vtsk_skillRange on its target, whose 0.8 s inner buff ends into the
  *  range tile effect and its sound (2026-11-03, EN client prefab + buff templates). */
 const VTSK_RANGE_AFTER = 0.8;
-/** Skill abilities with `_fireAttackFinishEvent`: their ON_ABILITY_ATTACK_FINISH as the end clip starts (docs/rules/audio.md 「스킬 시전 능력 소리」). */
-/** @type {Readonly<Record<string, Readonly<Record<number, string>>>>} */
-const ATTACK_FINISH_SOUNDS = Object.freeze({ char_388_mint: Object.freeze({ 1: 'mint:s2end' }), char_484_robrta: Object.freeze({ 1: 'robrta:s2end' }) });
 /** @type {Readonly<Record<string, string>>} */
 const REBORN_SOUNDS = Object.freeze({ enemy_1512_mcmstr: 'mcmstr:reborn' });
 /** @type {Readonly<Record<string, string>>} */
@@ -284,10 +281,6 @@ export function seasonSounds(fx, ex) {
     default: return [];
   }
 }
-/** 2026-11-13: 结城理 (char_4217_makoto), the 自选 傀儡师 whose <替身> fights as the picked skill's persona. */
-const MAKOTO = 'char_4217_makoto';
-/** S1 俄耳甫斯's heal: its hit effect makoto_skill_01_heal_01's OnPlayAudioPlayer waits its `_delayToEmit` 0.5 s (CN client). */
-const MAKOTO_S1_HEAL_AT = 0.5;
 /** 2026-11-13: the sim fx that switch a 傀儡师's form (professions.js installDollkeeper; op-makoto.js toOrpheus 'persona'). */
 const DOLL_FORM_FX = new Set(['substitute', 'persona', 'swap', 'dollEnd']);
 /**
@@ -298,32 +291,6 @@ const DOLL_FORM_FX = new Set(['substitute', 'persona', 'swap', 'dollEnd']);
 /** @type {Readonly<Record<string, string>>} */
 const ENEMY_SHOT_SKILLS = Object.freeze({ uareapMissile: 'skyprojectile' });
 const ENEMY_SHOT_OF = Object.freeze(Object.fromEntries(Object.entries(ENEMY_SHOT_SKILLS).map(([k, v]) => [v, k])));
-/**
- * 2026-11-01: the `sfx.kit` key of a kit buff (sim 'status' key, `<base>:<source id>` for one per applier) whose client buff
- * carries an `audioSignal` — Entity.OnBuffStart / OnBuffShowEffect sound it on the holder as it starts. 冻河 (CN buff
- * templates): her S1 屏障 tocka_s1[shield], S2 attack speed tocka_s2[auto_skill], S3 ATK tocka_s3[bonus] (on the ally and
- * on her) — the SHOW_EFFECT banks too: Entity.OnBuffStart → AddBuffEffect sounds them at the buff's start.
- */
-/** @type {Readonly<Record<string, string>>} */
-const STATUS_SOUNDS = Object.freeze({
-  'tocka:shield': 'tocka:s1shield', 'tocka:auto': 'tocka:s2auto', 'tocka:bonus': 'tocka:s3bonus',
-  // 2026-11-12: 假想敌：镜眼's slow on an arts attacker (acrefm[atk-spd-down], EXTEND: a refresh is no new start — nor here, the
-  // sim's 'status' on comes only as it is first put on)
-  'ab:acrefmSlow': 'acrefm:slow',
-});
-/**
- * A catalogue status by its applier's model (the sim 'status' 5th field): 予愿安洁莉娜 S2's sweep — 浮空 / 缚地 on each enemy
- * it reaches (aglna2_s_2[enemy] CreateBuff audioSignal …[levitate] / …[ground_bound]) [하한: an enemy already 浮空 / 缚地 when
- * it is reached sends no new 'status', and stays silent].
- */
-/** @type {Readonly<Record<string, Readonly<Record<string, string>>>>} */
-const SOURCE_STATUS_SOUNDS = Object.freeze({ char_1015_aglna2: Object.freeze({ levitate: 'aglna2:levitate', groundbind: 'aglna2:groundbind' }) });
-/** @param {string} key @param {string | null} [sourceDef] */
-export function statusSoundKey(key, sourceDef = null) {
-  if (typeof key !== 'string') return null;
-  return STATUS_SOUNDS[key] ?? STATUS_SOUNDS[key.replace(/:\d+$/, '')] ?? SOURCE_STATUS_SOUNDS[/** @type {string} */ (sourceDef)]?.[key] ?? null;
-}
-
 /**
  * docs/rules/audio.md 「키트가 사건에 싣는 소리 키」 (maintainer decision 2026-12-02, one source per fact): the `sfx.kit` keys
  * (tools/assets/kit-sfx.mjs) a battle.fx event carries itself — its `k`, one key or a list of them in the order they sound
@@ -349,7 +316,8 @@ export function kitSteps(fx, ex) {
 }
 /**
  * The steps of a `k` value itself (server/sim/damage.js SoundKeys) — an fx event's `extra.k`, and the field of an event that is no
- * fx: the 'swing' 11th, the 'atk' 9th, the 'dmg' 10th (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」).
+ * fx: the 'swing' 11th, the 'atk' 9th, the 'dmg' 10th, the 'heal' 7th, the 'skill' 6th, the 'deploy' 5th, the 'status' 7th
+ * (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」).
  * @param {unknown} k @returns {Array<[string, number | null]>}
  */
 export function soundSteps(k) {
@@ -439,110 +407,18 @@ export function tokenModeName(su, owner) {
   if (owner?.skillOn && m === 'Melee' && owner.skillIndex === 2) return 'Melee_S3';
   return m;
 }
-/**
- * 2026-11-03, docs/rules/audio.md 「재능·소환물 능력 소리」: whether 뮤엘시스's S3 starting (tracked unit `su`, id `id`) sounds
- * mlyss_s_3[range_audio] — mlyss_s_3[buff] gives each of her 流形 mlyss_s_3[token_range_trigger], which creates that audio buff
- * on a ranged copy (mlyss_wtrman_range[mark]) that is no split one (mlyss_wtrman_summon[override]); the bank sounds once
- * at a time (maxSoundAllowed 1, no popOldest). `units` are the tracked units (`tby` her id, `tmode`, `split`, `gone`).
- * @param {SoundUnit | undefined} su @param {unknown} id @param {Map<unknown, SoundUnit>} units
- */
-export function mlyssS3Range(su, id, units) {
-  if (su?.def !== 'char_249_mlyss' || su.skillIndex !== 2) return false;
-  for (const t of units.values()) if (t.tby === id && t.tmode === 'Range' && !t.split && !t.gone) return true;
-  return false;
-}
-/**
- * 2026-10-10, docs/rules/audio.md 「버프·커스텀 트리거 소리」: the buff sound of tracked unit `su`'s attack moment `at` ('s' swing,
- * 'a' strike, 'd' its impact; `melee` = a melee strike) — an sfx.kit key (tools/assets/kit-sfx.mjs) or null. 혼 S2 / S3: every
- * strike sounds horn_s_<n>[overload|normal][melee|ranged].attack (buff template horn_s_<n>[signal_melee|signal_ranged], event
- * ON_ABILITY_SPELL_ON); 락락 S2: rockr_s2_common_attack_start / _hit (+ _overload) at the strike / impact. `su.over` = the
- * running skill's 过载 (sim fx 'overload').
- * @param {SoundUnit | undefined} su @param {string} at @param {boolean} melee
- */
-export function signalAttackKey(su, at, melee) {
-  if (!su || !su.skillOn) return null;
-  if (su.def === 'char_4039_horn' && at === 'a' && (su.skillIndex === 1 || su.skillIndex === 2)) {
-    return `horn:${su.skillIndex + 1}:${su.over ? 'overload' : 'normal'}:${melee ? 'melee' : 'ranged'}`;
-  }
-  // (2026-10-21, official client) the start at her strike: rockr_s_2[attack_start_audio] is the S2 Attack's
-  // BuffToOwnerDuringAbility (OnEvent) with _startEvent ON_SPELL_ON (4); the hit is its `_activeBuffs` on the target
-  if (su.def === 'char_4040_rockr' && su.skillIndex === 1 && (at === 'a' || at === 'd')) return `rockr:${at === 'a' ? 'atk' : 'hit'}${su.over ? 'o' : ''}`;
-  // 2026-11-02: 실버애쉬 더 레인프로스트 S3 — the S3 mode's attack sends his bird (svash2_s_3[trigger_self] → BirdAttack →
-  // svash2_s_3[bird_on_self]): projectile_chr_svash2_s3_bird_self's HIT at the impact (the aura's BORN: the skill's start)
-  if (su.def === 'char_1045_svash2' && su.skillIndex === 2 && at === 'd') return 'svash2:s3hit';
-  // 2026-10-29: 维什戴尔 S3 — the attack's AimEff (a child of its all-children group, no clip) marks the target as the attack
-  // starts (AimEff has no _waitForAttackEvent, MainAttack does): wisdel_s_3_mark[target]'s audioSignal WISDEL_S3_MARK
-  if (su.def === 'char_1035_wisdel' && su.skillIndex === 2 && at === 's') return 'wisdel:s3mark';
-  // 2026-11-03: 贝洛内 S2 — the S2 mode's Attack BuffToOwner (`_runActionOnEvent` ON_SPELL_ON) gives him demetr_s2[audio]
-  // (audioSignal demetr_s2_attack_spell_on_audio) at each shot; the mode has no attack bank of its own
-  if (su.def === 'char_4037_demetr' && su.skillIndex === 1 && at === 'a') return 'demetr:s2atk';
-  return null;
-}
-/**
- * 2026-10-29, docs/rules/audio.md 「스킬·재능 투사체 소리」: the sfx.kit key of impact `h` (0, 1 … of the swing) of tracked unit
- * `su`'s attack that a skill prefab shoots with another projectile — 至简 S2's second shot (skchr_malist_2
- * `_additionalProjectile` projectile_chr_malist_s2_2; the first, …_s1s2, has no bank) — or null. `skill`: the skill the swing
- * was cast under (a charge skill ends on its strike, before the shot lands).
- * @param {SoundUnit | undefined} su @param {number} h @param {number | null} [skill]
- */
-export function strikeImpactKey(su, h, skill = su?.skillOn ? su.skillIndex : null) {
-  if (su?.def === 'char_4054_malist' && skill === 1 && h === 1) return 'malist:s2';
-  // 2026-11-04: 维什戴尔 S1's shot — S1_Common's projectile_chr_wisdel_s1 HIT, on each target (its aftershocks: 'wisdel:bomb', the kit)
-  if (su?.def === 'char_1035_wisdel' && skill === 0) return 'wisdel:s1';
-  return null;
-}
 /** A 'dmg' later than this (real ms) after the attack aimed at the target is not that attack's impact. */
 const IMPACT_WINDOW_MS = 2500;
-/**
- * 2026-10-10, docs/rules/audio.md 「공격 소리 신호」: the operators whose kit damage already sounds through
- * sfx.kit (kitKeys / kitHitKey, tools/assets/kit-sfx.mjs) — their 'dmg' without an attack gets no skill impact cue too.
- */
-const KIT_SOUND_DEF = /^(char_\d+_(wang|chen3|wisdel|oblvns|whitw2|lemuen|ghost2)|token_\d+_(wang|wisdel|oblvns|whitw2|lemuen|ghost2)\w*)$/;
-/**
- * 2026-11-28, docs/rules/audio.md 「선발 소리 뱅크 커버리지」 「토가와 사키코 음표의 탄생」: the kits whose every damage lands from a
- * projectile the kit flies itself and whose HIT sounds through sfx.kit as it lands (kitKeys) — 丰川祥子's notes ('oblvnsNote' hit:
- * the attack's, the 持续攻击 ones, S1's, S3's organ notes). Their 'dmg' sounds no impact of its own: the client's
- * Projectile.OnHitTarget sounds one ON_PROJECTILE_HIT per projectile, not one per damage instance nor the attack's cue again.
- */
-const KIT_PROJECTILE_DEF = new Set(['char_4182_oblvns']);
 /**
  * 2026-10-10: a skill-damage impact (a 'dmg' carrying its attacker with no attack of its own, docs/SIM.md) of one
  * attacker at most this often (real ms) [추정·자료 없음: the client sounds a skill's own impacts through its projectiles / abilities,
  * not per damage tick]. A DoT tick credited to its applier never gets here (2026-10-11: the 'dmg' 7th field, skipped first).
  */
 const SKILL_HIT_GAP_MS = 120;
-/** The kits whose instant skill ends as it fires: what it fired lands a moment later, and its impact is still that skill's (雪猎 S2's arrows). */
-const LANDS_AFTER_SKILL = new Set(['char_4211_snhunt']), SKILL_LANDS_MS = 600;
+/** The `k` of a hit that lands after the skill that fired it has ended, and is still that skill's HIT (the kit says so: 雪猎 S2's arrows). */
+const SKILL_HIT = 'skill';
 /** The attack child of a 猎手 that loads a round (AbilitySelectableGroup `_abilityConfigs`). */
 const RELOAD_CHILD = 'Reload';
-/**
- * 2026-10-22: the sfx.kit key of a skill's own damage (_skillImpact) whose client sound is a buff's audio signal on each enemy
- * it hits, not an ability's HIT — 隐德来希 S2's blood sickles (etlchi_s_2's AOEDamage gives each enemy etlchi_s_2[audio]).
- * Keyed by model, then skill index; '' = no sound here, the kit's own event sounds it (圣聆初雪 S2: her snow ticks and the
- * talent's entry damage, kitHit 'sbell2:s2dot' / 'sbell2:enter' — buff damage, no ability HIT).
- */
-/** @type {Readonly<Record<string, Readonly<Record<number, string>>>>} */
-const SKILL_DAMAGE_KEYS = Object.freeze({ char_4010_etlchi: Object.freeze({ 1: 'etlchi:s2' }), char_1046_sbell2: Object.freeze({ 1: '' }),
-  // 2026-10-29: 克莱门莎 S3's shells — clemnt_s3[rocket_damage]'s buff damage (no ability HIT; their sound is 'clemnt:s3hit')
-  char_4231_clemnt: Object.freeze({ 2: '' }),
-  // 2026-11-04: 引星棘刺 S2's ticks sound thorn2_s2_damage's PlayAudio (the 'dmg' 9th field), 乌尔比安 S3's anchor its REACH (the kit's kitHit)
-  char_1039_thorn2: Object.freeze({ 1: '' }), char_4145_ulpia: Object.freeze({ 2: '' }),
-  // 2026-11-07: damage of a buff template is no ability's or projectile's HIT: 斥罪 S2's pulse (judge_s_2[aoe]; its own judge_s_2[audio]: fx 'aoe'), 焰影苇草 S3's ticks and
-  // splash (reed2_t_1[skill_3_dot] / [skill_3_aoe], no PlayAudio), 缇缇 S3's waking damage (titi_s_3[dmg_ticker]; its titi_s_3[awake]: fx 'wake') and T1 while it runs
-  char_4065_judge: Object.freeze({ 1: '' }), char_1020_reed2: Object.freeze({ 2: '' }), char_4056_titi: Object.freeze({ 2: '' }),
-  // 2026-11-08: 国度's kit damage is buff damage in every skill — 实质坍缩's tick (dminon_t_1[dmg]), S3's spread (dminon_s_3[spread]);
-  // their own banks (ON_CUSTOM_TRIGGER dminon_talent_hit / dminon_s3_expand) are not wired yet (test/audio-bank-coverage-list.js)
-  char_4246_dminon: Object.freeze({ 0: '', 1: '', 2: '' }),
-  // 2026-11-17: 水灯心 S2's cuts are brigid_s2[cut]'s buff damage (ON_BUFF_TRIGGER: AdvancedApplyDamage, then PlayAudio
-  // brigid_s2_cut_audio — the kit's 'brigid:cut'); no projectile or ability HIT, so no mode impact on top of it
-  char_4177_brigid: Object.freeze({ 1: '' }) });
-/**
- * The sfx.kit key of unit model `def`'s skill damage during skill `skillIndex` (SKILL_DAMAGE_KEYS: '' silent), or null.
- * @param {string} def @param {number} skillIndex
- */
-export function skillDamageKey(def, skillIndex) {
-  return SKILL_DAMAGE_KEYS[def]?.[skillIndex] ?? null;
-}
 /** 2026-10-10: the game speed assumed before a swing → strike pair measured it (render/app.js local feed: 2). */
 const DEFAULT_GAME_SPEED = 2;
 /** Official operator sound files of a skill mode: `…_d` / `…_h` / `…_s` (+ digits) — the normal attack's end in `_n`. */
@@ -1684,21 +1560,19 @@ export class AudioManager {
   /**
    * 2026-10-10, docs/rules/audio.md 「공격 소리 신호」: the impact of damage unit `au` deals with no attack of its own
    * (a kit's skill damage, an enemy skill's): its running skill's impact sound — the skill prefab's projectile HIT / REACH or
-   * its ability's HIT (`kd[skill]`), else its mode's impact; an enemy's from the skill it cast last (3 s). Not for the kits
-   * whose damage sounds through sfx.kit, nor more often than SKILL_HIT_GAP_MS.
-   * @param {SoundUnit} au @param {number} now
+   * its ability's HIT (`kd[skill]`), else its mode's impact; an enemy's from the skill it cast last (3 s). It stands in for a hit
+   * that names no sound of its own (the 'dmg' 10th field, `[]` for none — the kits'), at most once per SKILL_HIT_GAP_MS.
+   * @param {SoundUnit} au @param {number} now @param {boolean} [fired] what its skill, over by now, fired (SKILL_HIT)
    */
-  _skillImpact(au, now) {
-    if (KIT_SOUND_DEF.test(String(au.def)) || now - (au.kdAt ?? -Infinity) < SKILL_HIT_GAP_MS) return false;
+  _skillImpact(au, now, fired = false) {
+    if (now - (au.kdAt ?? -Infinity) < SKILL_HIT_GAP_MS) return false;
     const ue = this.getManifest()?.audio?.sfx?.units?.[au.def];
     let c = null;
     if (au.side === 'enemy' || au.walks) {
       // 2026-11-07: a cast with a telegraph (검은 뿔의 루울's 8 s charge) lands past those 3 s: its first damage is still that skill's
       if (au.eskill && (au.eskill.held || now - au.eskill.at <= 3000)) c = (ue?.sk?.[au.eskill.name] || []).find((/** @type {{ at?: string }} */ x) => x.at === 'd') ?? null;
       if (au.eskill) au.eskill.held = false;
-    } else if ((au.skillOn || (LANDS_AFTER_SKILL.has(au.def) && now - (au.skillOffAt ?? -Infinity) <= SKILL_LANDS_MS)) && Number.isInteger(au.skillIndex)) {
-      const sk = skillDamageKey(au.def, au.skillIndex);
-      if (sk != null) { au.kdAt = now; return this._kitSound(sk || null); }
+    } else if ((au.skillOn || fired) && Number.isInteger(au.skillIndex)) {
       const kd = ue?.kd?.[au.skillIndex];
       c = Array.isArray(kd) && kd.length ? kd[0] : null;
       if (!c) {
@@ -1715,11 +1589,11 @@ export class AudioManager {
    * 2026-11-04, docs/rules/audio.md 「스킬 타격음 전수」: a strike whose mode has no impact of its own, cast during skill `sw.mode`,
    * sounds the skill's (`kd`: its projectile's HIT / REACH or its ability's HIT — 斥罪 S1, 鸿雪 S2, 艾雅法拉 S2, 塑心 S1, 妮芙 S2,
    * whose skill can end before the shot lands, so the swing says which skill). Once per target: a strike's second damage
-   * instance is the same HIT. Not for the kits whose damage sounds through sfx.kit.
+   * instance is the same HIT. Not for a hit that names its own sounds (the 'dmg' 10th field).
    * @param {SoundUnit} au @param {Record<string, any>} sw its swing (_swingOf) @param {unknown} target @param {number} now (any: data read field by field)
    */
   _strikeSkillImpact(au, sw, target, now) {
-    if (!sw.set?.mode || !Number.isInteger(sw.mode) || KIT_SOUND_DEF.test(String(au.def)) || skillDamageKey(au.def, sw.mode) != null) return false;
+    if (!sw.set?.mode || !Number.isInteger(sw.mode)) return false;
     const c = this.getManifest()?.audio?.sfx?.units?.[au.def]?.kd?.[sw.mode]?.[0];
     if (!c || (au.kdTarget === target && au.kdTargetAt === now)) return false;
     au.kdTarget = target;
@@ -2310,13 +2184,9 @@ export class AudioManager {
           this._skillSeen?.add(e[1]);
           const su = this.units.get(e[1]);
           if (su) {
-            if (su.skillOn && !e[2]) su.skillOffAt = now;
             su.skillOn = !!e[2];
             su.sw = null; su.vm = null; // 2026-10-10: a new mode run — its groups start over (a conditional group's first attack)
             su.sub = null; // 2026-10-29: a mode it switched to on the way ends with the skill run (SKILL_SUB_MODES)
-            // 2026-10-10: its 过载 ends with the skill (락락: rockr_s_2[overload] ON_BUFF_FINISH → rockr_overload_finish)
-            if (su.over && su.def === 'char_4040_rockr') this._kitSound('rockr:ovf');
-            su.over = false;
             const ue = this.getManifest()?.audio?.sfx?.units?.[su.def];
             if (su.erec) this._enemyRecordSkill(e[1], su, ue, !!e[2], now);
             else if (su.walks) this._enemyRecordSkill(e[1], su, ue, !!e[2], now, typeof e[3] === 'string' ? e[3] : null);
@@ -2345,7 +2215,6 @@ export class AudioManager {
             // 2026-10-29, docs/rules/audio.md 「스킬 시전 능력 소리」: its skill ability's own START / ON / HIT (the sim's
             // [strike, end] in e[4], which counts the begin clip; its START waits the clip too — `lead`)
             if (e[2]) for (const { cue, after } of castCuesOf(ue, su.skillIndex, e[4], lead)) this._playCue(su.def, cue, true, after, cue.at === 's' ? held : null);
-            if (e[2] && mlyssS3Range(su, e[1], this.units)) this._kitSound('mlyss:s3range');
             // modes[i].deferStart: a fallback start sound — it plays only for a skill that ended without an attack (its
             // attacks sound the skill's own attack sound, as the official ability signals do)
             if (!e[2] && su.startHeld) this.unit(su.def, 'skill', e[1], su.skillIndex ?? undefined);
@@ -2355,9 +2224,8 @@ export class AudioManager {
             // a unit leaving the field in this batch never casts)
             const fin = !e[2] ? skillEndOf(ue, su.skillIndex) : null;
             if (fin && !(fin.mode && ev.some((x) => x[0] === 'die' && x[1] === e[1]))) this._play(fin.url, { volume: loopGain(fin), limited: true, bank: bankKey(fin.b, `${su.def}:end:${su.skillIndex}`), play: fin.pl });
-            // 2026-10-29, docs/rules/audio.md 「스킬 시전 능력 소리」: 薄绿 S2 — its skill ability's ON_ABILITY_ATTACK_FINISH as the
-            // end clip starts (the skill's three-part animation fires the attack-finish event then), not at the burst 0.6 s later
-            if (!e[2] && ATTACK_FINISH_SOUNDS[su.def]?.[su.skillIndex] && !ev.some((x) => x[0] === 'die' && x[1] === e[1])) this._kitSound(ATTACK_FINISH_SOUNDS[su.def][su.skillIndex]);
+            // the sounds the kit names for its start or its end (the 6th field, skills.js `startK` / `endK`)
+            for (const [k, d] of soundSteps(e[5])) this._kitSound(k, d);
           }
         }
         if (kind === 'swing') {
@@ -2369,7 +2237,7 @@ export class AudioManager {
           if (e[8] && e[10] != null) { su.sw = null; for (const [k, d] of soundSteps(e[10])) this._kitSound(k, d); continue; }
           su.sw = this._swingOf(su, e[3], now, e[2], e.length > 8 ? e[8] : null, e[9] === 1);
           if (su.sw) this._swingCues(su, su.sw, 's');
-          this._kitSound(signalAttackKey(su, 's', e[3] === 'none' || e[3] == null)); // 2026-10-10: its buff's swing sound
+          for (const [k, d] of soundSteps(e[10])) this._kitSound(k, d); // its own sounds beside the cues (维什戴尔 S3's mark)
           continue;
         }
         if (kind === 'atk') {
@@ -2421,8 +2289,7 @@ export class AudioManager {
             if (!(open && src.lastAtkAt === now && sw.n > 0)) {
               this._swingCues(src, sw, 'a', sw.n++, (c) => !c.h);
               this._spineStrike(src);
-              this._kitSound(signalAttackKey(src, 'a', e[3] === 'none' || e[3] == null)); // 2026-10-10: its buff's strike sound
-              for (const [k, d] of soundSteps(e[8])) this._kitSound(k, d); // its own sounds beside the cues (蕾缪安's attack-end buff)
+              for (const [k, d] of soundSteps(e[8])) this._kitSound(k, d); // its own sounds beside the cues (蕾缪安's attack-end buff, 号角 S2 / S3)
             }
             // 2026-12-02 (docs/rules/audio.md 「공격 소리 신호」 「원거리 능력의 HIT도 쏠 때다」): a ranged ability's HIT (cue `h`) sounds
             // as it shoots, at each cast target — every 'atk' of the strike (AbilityStandard.OnCastOnTarget); `f`: only on its
@@ -2444,7 +2311,10 @@ export class AudioManager {
         } else if (kind === 'dmg') {
           // the sounds this hit itself makes (the 10th field: its DamageInfo's `k`), beside the impact below — a buff's PlayAudio on
           // the target, a drone's own projectile's HIT, a talent ability's second hit
-          const ks = soundSteps(e[9]);
+          // (an empty list: a hit with no sound at all — a buff's damage, or one whose projectile's HIT the kit's fx sounds — which
+          // takes no attack's impact either)
+          const ks = e[9] === SKILL_HIT ? [] : soundSteps(e[9]);
+          if (e[9] != null && e[9] !== SKILL_HIT && !ks.length) continue;
           for (const [k, d] of ks) this._kitSound(k, d);
           if (!IMPACT_TYPES.has(e[3])) continue;
           // 2026-10-11 (user report: 아스카론's 死亡拘审 ticks sounded as her attack, docs/rules/audio.md 「지속 피해 틱」): a damage-over-time
@@ -2474,7 +2344,6 @@ export class AudioManager {
             if (own?.talent) continue; // 2026-10-11: a talent attack's impact (its ability has no HIT bank)
             // 2026-12-10: a later hit of that ability names its own HIT (`k`: 慕斯's 连击) — no impact of the attack or the skill either
             if (!own && ks.length && now - (au.lastTalentAt ?? -Infinity) <= IMPACT_WINDOW_MS && (au.lastTalentAt ?? 0) >= (au.lastAtkAt ?? 0)) continue;
-            if (KIT_PROJECTILE_DEF.has(String(au.def))) continue; // 2026-11-28: its projectile's HIT is the kit's (kitKeys), once per projectile
             // 2026-11-04 (docs/rules/audio.md 「스킬 타격음 전수」): a charge skill ends on its strike and takes the open swing with it, so
             // the strike's other hits take the swing of its first impact (至简 S2's second shot, 艾雅法拉 S2's splash)
             const heir = !own && !au.sw && Number.isInteger(au.impactSw?.mode) && now - (au.lastImpactAt ?? -Infinity) <= 100 ? au.impactSw : null;
@@ -2491,12 +2360,10 @@ export class AudioManager {
                 this._swingCues(au, sw, 'd', sw.h++, (c) => !c.r);
                 if (au.lastChainAt !== now) { au.lastChainAt = now; this._swingCues(au, sw, 'c'); }
               } else if (sw) {
-                this._kitSound(strikeImpactKey(au, sw.h, sw.mode));
-                if (!this._swingCues(au, sw, 'd', sw.h++) && !shotHit(sw)) this._strikeSkillImpact(au, sw, e[1], now);
+                if (!this._swingCues(au, sw, 'd', sw.h++) && !ks.length && !shotHit(sw)) this._strikeSkillImpact(au, sw, e[1], now);
               }
               else this.unit(au.def, 'hit', `h${e[1]}`, undefined, own.mode);
-              if (own) this._kitSound(signalAttackKey(au, 'd', false)); // 2026-10-10: its buff's impact sound (its own target)
-            } else this._skillImpact(au, now);
+            } else if (!ks.length) this._skillImpact(au, now, e[9] === SKILL_HIT);   // (a hit with a sound of its own has no stand-in)
             continue;
           }
           if (!by) continue;
@@ -2510,22 +2377,15 @@ export class AudioManager {
           if (e[5] !== 1) this.battle('heal', { volume: 0.35 });
           const hu = e[3] != null ? this.units.get(e[3]) : null;
           if (hu) this._healImpact(hu, e[1], e[3], now);
-          // 2026-11-13: 结城理 S1 俄耳甫斯's heal — its hit effect makoto_skill_01_heal_01 on the ally, whose OnPlayAudioPlayer waits 0.5 s
-          if (hu?.def === MAKOTO && hu.hform === 'doll' && hu.skillIndex === 0) this._kitSound('makoto:s1heal', MAKOTO_S1_HEAL_AT, (hu.kitHeld ||= []));
+          // the sounds the heal itself makes (the 7th field; 结城理 S1's hit effect 0.5 s later): one still due ends with the healer's next
+          // form switch or its death (kitHeld)
+          for (const [k, d] of soundSteps(e[6])) this._kitSound(k, d, hu && d ? (hu.kitHeld ||= []) : null);
         } else if (kind === 'skill' && e[2]) {
           const u = this.units.get(e[1]);
           if (u) {
             const ue = this.getManifest()?.audio?.sfx?.units?.[u.def]; // local patch
             if (modeEntry(ue, u.skillIndex)?.deferStart) u.startHeld = true; // local patch
             else if (!skillLoopOf(ue, u.skillIndex)?.start) this.unit(u.def, 'skill', e[1], u.skillIndex ?? undefined); // local patch: a start bank that loops plays as the loop
-            // 2026-11-01: 予愿安洁莉娜 S1 opens on Skill_1_Begin (AudioWhenPlayAnimation aglna2_born, CN client) [추정·CN: S1's
-            // take-off plays that clip at the cast — the S1 mode turns Born into it]
-            if (u.def === 'char_1015_aglna2' && u.skillIndex === 0) this._kitSound('aglna2:born');
-            // 2026-11-02: 凛御银灰 S3's own buff svash2_s_3[self_bird_onuse] casts BirdAura_Self as it starts — the aura
-            // projectile_chr_svash2_s3's BORN (no `_preDelay`, no `_waitForAttackEvent`: at once)
-            if (u.def === 'char_1045_svash2' && u.skillIndex === 2) this._kitSound('svash2:s3born');
-            // 2026-11-03: 铁钳号·原型机's skill — its sktok_ironmn_pile3 ability START (a summon: no unit entry of its own)
-            if (u.def === 'token_10027_ironmn_pile3') this._kitSound('ironmn:pile3s');
             // 作战中N: the equipped skill's own slot (0-based; 作战中4 is the fallback of a 4th slot)
             if (unitSoundClass(u) === 'char') {
               const n = Number.isInteger(u.skillIndex) ? Math.min(4, u.skillIndex + 1) : 1;
@@ -2549,7 +2409,6 @@ export class AudioManager {
           this._acidRainCut((r) => r.by === e[1]); // 2026-11-11: its rain ends with the 茧
           const u = this.units.get(e[1]);
           if (!u) continue;
-          u.gone = true; // 2026-11-03 (mlyssS3Range)
           if (u.side === 'enemy') this._enemyOut(e[1], now);
           this._kitSound(knockOutSound(u.def, typeof e[2] === 'string' ? e[2] : null)); // 2026-11-12: a 萨卡兹子裔's summon sound
           // 2026-11-12: 暴走食人花 killed while digesting (enemy_trwlpl_s ON_BEFORE_TRY_SET_HP_ZERO out of mode 0 → eat_failed)
@@ -2582,7 +2441,6 @@ export class AudioManager {
           this.battle('leak', { volume: 0.85 });
         } else if (kind === 'deploy') {
           const u = this.units.get(e[1]);
-          if (u) u.gone = false; // 2026-11-03: a new deployment (mlyssS3Range)
           const mlyssBack = !!u?.mlyssDown; // 2026-11-20: a fallen 流形 back on its tile (MLYSS_WTRMAN) — silent
           if (u) u.mlyssDown = false;
           if (!u || u.side === 'enemy' || e[2] === 1) continue;   // (e[2] 1: a flight's landing, sim moveRedeploy inPlace — silent)
@@ -2624,11 +2482,7 @@ export class AudioManager {
           if (ev.some((x) => Array.isArray(x) && x[0] === 'fx' && x[1] === 'summon' && x[4]?.follower && x[4].id === e[1])) continue;
           if (mlyssBack) continue;
           this.playDeploySfx(u, e[1]);
-          // 2026-11-01: 予愿安洁莉娜's Born clip (AudioWhenPlayAnimation aglna2_born, CN client) beside the deploy sound
-          if (u.def === 'char_1015_aglna2') this._kitSound('aglna2:born');
-          // 2026-11-04: 黑键's passive ebnhlz_c (CommonAbilities/Passive PassiveBuffAbility, audioSignal buff_ebnhlz[audio]) starts
-          // on him as he enters the field
-          if (u.def === 'char_4046_ebnhlz') this._kitSound('ebnhlz:born');
+          for (const [k, d] of soundSteps(e[4])) this._kitSound(k, d);   // what the kit names beside the deploy sound (`deployK`)
         } else if (kind === 'fx') {
           if (e[1] === 'bombard' && e[4]?.kind === 'emppnt') this._shellAt = now;   // 2026-10-22: its hits follow in this batch (dmg)
           // 2026-10-10, docs/rules/audio.md 「적 소리」: an enemy skill's cast (sim fx 'enemySkill' { id, ability }) —
@@ -2678,8 +2532,6 @@ export class AudioManager {
             const hs = hu ? this._swingOf(hu, 'bullet', now, 0, 'ShieldOnly') : null;
             if (hs) this._swingCues(hu, hs, 's');
           }
-          // 2026-10-10: a 过载 starts — the running skill's attacks sound its overloaded buff banks from now (signalAttackKey)
-          if (e[1] === 'overload' && e[4]?.id != null) { const ou = unitOf(e[4].id); if (ou) ou.over = true; }
           // 2026-10-29: the running skill switches its owner's mode on the way (维什戴尔's 过载, 乌尔比安 S3's anchor —
           // shared/skill-modes.js SKILL_SUB_MODES): its attacks sound that mode's signals until the skill ends (cueSetOf)
           if (e[4]?.id != null) {
@@ -2692,7 +2544,6 @@ export class AudioManager {
             const from = e[1] === 'split' ? unitOf(e[4].src) : null;
             const tmode = e[1] === 'copy' ? e[4].mode : from?.tmode;
             if (tu && (tmode === 'Melee' || tmode === 'Range')) { tu.tmode = tmode; tu.tby = e[1] === 'copy' ? e[4].by ?? null : from.tby; tu.sw = null; tu.vm = null; }
-            if (tu && e[1] === 'split') tu.split = true; // 2026-11-03: a split copy (mlyssS3Range)
           }
           // 2026-12-10: the mode a summon's kit names (tokenModeName)
           if (e[1] === 'tokenMode' && e[4]?.id != null) {
@@ -2769,8 +2620,8 @@ export class AudioManager {
           // 2026-11-01: a template effect whose buff also carries an audio signal (['tplfx', target, effectKey, source])
           this._kitSound(TPL_FX_SOUNDS[e[2]] ?? null);
         } else if (kind === 'status' && e[3]) {
-          // 2026-11-01: a kit buff whose client buff carries an audio signal, as it starts on its holder (statusSoundKey)
-          this._kitSound(statusSoundKey(e[2], e.length > 4 && e[4] != null ? this.units.get(e[4])?.def : null));
+          // a buff whose client buff carries an audio signal, as it starts on its holder (the 7th field: the buff's `k`)
+          for (const [k, d] of soundSteps(e[6])) this._kitSound(k, d);
         } else if (kind === 'status') {
           // 2026-11-03: an enemy's kit buff whose end sounds (enemyStatusOffSound)
           this._kitSound(enemyStatusOffSound(e[2], this.units.get(e[1])?.def));

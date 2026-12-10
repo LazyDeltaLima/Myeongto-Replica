@@ -43,6 +43,13 @@ export default {
     const ovRamp = Math.max(0.1, Math.min(total, num(bb['horn_s_3[overload_start].damage_duration'], total / 2)));
     const main = total - ovRamp;
     const blockedMul = num(tb.atk_scale);
+    // every strike of S2 / S3 sounds horn_s_<n>[overload|normal][melee|ranged].attack (horn_s_<n>[signal_melee|signal_ranged],
+    // ON_ABILITY_SPELL_ON — docs/rules/audio.md 「버프·커스텀 트리거 소리」)
+    const strikeK = (/** @type {Battle} */ _b, /** @type {Unit} */ unit, /** @type {import('../../../professions.js').Profile} */ prof) => {
+      const n = sid === 'skchr_horn_2' ? 2 : sid === 'skchr_horn_3' ? 3 : 0;
+      if (!n || !unit.skill?.active) return null;
+      return `horn:${n}:${(n === 2 ? unit.mem.hornS2Over : unit.mem.overload) ? 'overload' : 'normal'}:${prof._fortressMelee ? 'melee' : 'ranged'}`;
+    };
     return {
       skills: lazySkills({
         skchr_horn_1: () => ({
@@ -86,7 +93,7 @@ export default {
           onEnd({ battle, unit }) { unit.mem.overload = false; battle.removeBuff(unit, 'horn:overload'); },
         }),
       }),
-      trait: blockedMul > 1 ? { dmgMul: (b, u, t) => (t && t.blockedBy ? blockedMul : 1) } : undefined,
+      trait: { strikeK, ...(blockedMul > 1 ? { /** @param {Battle} b @param {Unit} u @param {Unit} t */ dmgMul: (b, u, t) => (t && t.blockedBy ? blockedMul : 1) } : null) },
       talents: [
         { install(battle, unit) { // 军事要塞
           const atk = num(t0.atk);

@@ -225,6 +225,8 @@ export default {
 
     return {
       trait: {
+        // his passive ebnhlz_c (CommonAbilities/Passive, audioSignal buff_ebnhlz[audio]) starts on him as he enters the field
+        deployK: 'ebnhlz:born',
         hitsFn: () => 1,   // the engine's main hit only: the stored energies are this kit's (land)
         /** @param {Battle} battle @param {Unit} unit @param {Unit | null} victim @param {{ kind?: unknown, attackId: number, isSkill?: unknown, [key: string]: unknown }} hc */
         onEachHit(battle, unit, victim, hc) { if (hc.kind === 'main' && victim && victim.side === 'enemy') land(battle, unit, victim, hc); },

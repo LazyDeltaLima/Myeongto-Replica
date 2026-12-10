@@ -266,18 +266,17 @@ describe('薄绿 S2: ON_ABILITY_ATTACK_FINISH as the skill ends', () => {
     assert.equal(kitHitKey('aoe', { id: 7, skill: 'mint_2', radius: 2 }, unitOf), null);
   });
 
-  test('the manager: her S2 \'skill\' off sounds it, not her S1, not when she falls in that batch', () => {
-    const run = (skillIndex, extra = []) => {
+  test('the manager: her S2 \'skill\' off sounds it, not her S1', () => {
+    const run = (skillIndex, k = []) => {
       const a = manager();
       a.setFieldUnits([{ id: 7, kind: 'op', side: 'ally', spine: 'char_388_mint', defId: 'chess_char_3_08_a', skillIndex }]);
       a.handleBattleEvents([['skill', 7, 1]]);
       a.played = [];
-      a.handleBattleEvents([['skill', 7, 0], ...extra]);
+      a.handleBattleEvents([['skill', 7, 0, null, null, ...k]]);
       return a.played.filter((p) => p.f === 'p_skill_magend.mp3').length;
     };
-    assert.equal(run(1), 1);
+    assert.equal(run(1, ['mint:s2end']), 1);
     assert.equal(run(0), 0);
-    assert.equal(run(1, [['die', 7]]), 0);
   });
 
   test('歌蕾蒂娅 S3: the Chant\'s spell (kit fx \'kitHit\', one frame after the cast) sounds its ON, skchr_glady_3.2', () => {

@@ -180,8 +180,9 @@ function glide(battle, unit, speed, lev, gb, chant = 0) {
       const along = dx * fc + dy * fr, side = Math.abs(dx * fr - dy * fc);
       if (side > GLIDE_HALF_WIDTH + 1e-9 || along < -GLIDE_HALF_THICK - 1e-9 || along > lead + GLIDE_HALF_THICK + 1e-9) continue;
       hit.add(e);
-      if (e.isFlying) battle.applyStatus(e, 'groundbind', { duration: gb, source: unit });
-      else battle.applyStatus(e, 'levitate', { duration: lev, source: unit });
+      // (`k`: aglna2_s_2[enemy]'s CreateBuff audioSignal …[ground_bound] / …[levitate]; one already held sends no new 'status')
+      if (e.isFlying) battle.applyStatus(e, 'groundbind', { duration: gb, source: unit, k: 'aglna2:groundbind' });
+      else battle.applyStatus(e, 'levitate', { duration: lev, source: unit, k: 'aglna2:levitate' });
     }
     return lead >= dist;
   };
@@ -379,11 +380,15 @@ export default {
     }
 
     return {
-      trait: { blockFly: false },   // the profession's permanent air block: only while airborne here
+      // `deployK`: her Born clip (AudioWhenPlayAnimation aglna2_born) beside the deploy sound
+      trait: { deployK: 'aglna2:born', blockFly: false },   // the profession's permanent air block: only while airborne here
       skills: {
         [S1]: {
           kind: 'duration', activateOnDeploy: true, spCost: 0, spType: 'none', trigger: 'NEVER',
           mods: { atkPct: num(b1.atk) }, flags: LIFTOFF,
+          // the take-off plays Skill_1_Begin, whose AudioWhenPlayAnimation is aglna2_born [추정·CN: at the cast — the S1 mode turns
+          // Born into it]
+          startK: 'aglna2:born',
           targeting: { rangeGrid: r1?.rangeGrid ?? null, maxTargets: Math.max(1, Math.floor(num(b1['attack@max_target'], 1))) },
           onStart({ battle, unit, reason }) {
             takeOff(battle, unit);

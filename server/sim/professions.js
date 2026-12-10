@@ -30,6 +30,11 @@
 //   funnelK the sound of its attached drone's own hit (its projectile's HIT bank, an `sfx.kit` key — damage.js SoundKeys; a
 //     skill whose mode has another drone names its own, null for none): the 'dmg' event's 10th field
 //   strikeK the sounds each of its strikes starts beside the attack's cues (蕾缪安's attack-end buff): the 'atk' event's 9th
+//   swingK  the ones its swing starts with (维什戴尔 S3's mark on the target): the 'swing' event's 11th
+//   hitK    the one its shot makes on the unit it was aimed at (洛洛 S2's buff there), beside the impact: the 'dmg' 10th
+//   healK   the ones its heal makes on each unit it heals (结城理 S1): the 'heal' event's 7th (a value only)
+//   deployK the ones it enters the field with beside its deploy sound (黑键's passive): the 'deploy' event's 5th
+//     (each a value or a function (battle, unit, prof) → value | null, asked at that moment — damage.js soundsOf)
 //   funnelBodyHits n (body hits kept beside that ramp. Omit it for one. 0: drone-only, ramp folded into the hits,
 //                     no body — 荒芜拉普兰德 S2. >0: that many body hits — 至简 S2. Not keyed off the skill flag)
 //   canAttack(battle, unit) → bool             afterAttack(battle, unit, targets)
@@ -68,6 +73,7 @@ import { COLS, CHAIN_RADIUS } from './constants.js';
  */
 
 /**
+ * @typedef {import('./damage.js').SoundKeys | null | ((battle: Battle, unit: Unit, prof: Profile) => import('./damage.js').SoundKeys | null)} ProfileSounds
  * An attack profile (the fields above; a kit's trait adds its own): the callbacks the profession tables give are typed,
  * the rest is read field by field.
  * @typedef {{
@@ -82,7 +88,8 @@ import { COLS, CHAIN_RADIUS } from './constants.js';
  *   releaseEnergy?(battle: Battle, unit: ProfiledUnit): number,
  *   hitsFn?(battle: Battle, unit: ProfiledUnit, info?: HitInfo): number,
  *   funnelK?: import('./damage.js').SoundKeys | null,
- *   strikeK?: import('./damage.js').SoundKeys | null,
+ *   strikeK?: ProfileSounds, swingK?: ProfileSounds, hitK?: ProfileSounds, deployK?: ProfileSounds,
+ *   healK?: import('./damage.js').SoundKeys | null,
  * }} Profile
  * A unit whose profile is resolved (battle/players.js _setupUnit): what the install helpers and the profile callbacks
  * get. An install helper that sets its own `trait` fields first takes the unit with them set (`LibratorUnit` …).

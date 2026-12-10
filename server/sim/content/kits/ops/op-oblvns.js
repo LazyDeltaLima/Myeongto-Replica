@@ -290,7 +290,7 @@ function sakiko(bb, chess, def) {
     const one = (target) => {
       const amount = unit.s.atk * num(bb['attack@atk_scale'], 1.8) * num(unit.s.atkScaleMul, 1);
       spawnNote(battle, unit, { mode: 's3m', target: target && noteTargetOk(target) ? target : null,
-        hit: (t) => battle.dealDamage(unit, t, { amount, type: 'arts', isAttack: true, tags: ['note'] }) });
+        hit: (t) => battle.dealDamage(unit, t, { amount, type: 'arts', isAttack: true, tags: ['note'], k: [] }) });
     };
     const cast = () => {
       if (!ok()) return;
@@ -305,6 +305,7 @@ function sakiko(bb, chess, def) {
   /** Live notes (the 颂乐音符 count). @param {Unit} unit */
   const noteCount = (unit) => /** @type {OblvnsNote[]} */ (unit.mem.noteList || []).reduce((a, n) => a + n.w, 0);
   return {
+    trait: { hitK: [] },   // every damage of hers lands from a note, whose HIT sounds once as it arrives (fx 'oblvnsNote', noteSound)
     skills: {
       // 新月的苏醒 (charges 2): 8 notes, arts, decreasing scales, fanned over the enemies of her range
       skchr_oblvns_1: {
@@ -335,7 +336,7 @@ function sakiko(bb, chess, def) {
             spawnNote(battle, unit, { mode: 's1', target: pool.length ? sortEnemyTargets(battle, unit, pool, null)[0] : null, deg: -fanAngle * (2 * ((2 * i + 1) / 16) - 1), fan: i + 1,
               hit: (t) => {
                 battle.fx('burst', { x: t.x, y: t.y, id: unit.id });
-                battle.dealDamage(unit, t, { amount, type: 'arts', isSkill: true, tags: ['skill', 'note'] });
+                battle.dealDamage(unit, t, { amount, type: 'arts', isSkill: true, tags: ['skill', 'note'], k: [] });
               } });
           }, { owner: unit }));
         },
@@ -428,7 +429,7 @@ function sakiko(bb, chess, def) {
           const blankHit = (amount) => (/** @type {Unit} */ t) => {
             const dm = prof.dmgMul;
             const cut = skillNoRangedCut && unit.skill?.active ? 1 : num(typeof dm === 'function' ? dm(battle, /** @type {ProfiledUnit} */ (unit), t) : dm, 1);
-            for (let h = 0; h < hits && t.alive; h++) battle.dealDamage(unit, t, { amount: amount * cut, type, isAttack: true, tags: ['note', 'blankNote'] });
+            for (let h = 0; h < hits && t.alive; h++) battle.dealDamage(unit, t, { amount: amount * cut, type, isAttack: true, tags: ['note', 'blankNote'], k: [] });
           };
           const blankMode = modeOf(unit, true);
           spawnNote(battle, unit, { mode: blankMode, w: hits, blank: true, hit: blankHit(atk) });

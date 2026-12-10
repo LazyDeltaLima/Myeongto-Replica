@@ -181,7 +181,7 @@ function boundary(battle, unit, atk, tiles, tb) {
   // its projectile's `_tileEffectKeyOnStop` on every tile of its `_targetRange` — the 国度 it cached (render/fx/kitofficial.js 'aoe')
   battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, skill: BOUNDARY_TAG, cells: cellsOf(tiles) });
   for (const e of foesNow(battle, unit, tiles, GROUND)) {
-    if (scale > 0) battle.dealDamage(unit, e, { amount: atk * scale, type: 'arts', tags: ['talent', BOUNDARY_TAG] });
+    if (scale > 0) battle.dealDamage(unit, e, { amount: atk * scale, type: 'arts', tags: ['talent', BOUNDARY_TAG], k: [] });
     if (stun > 0 && e.alive) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
   }
 }
@@ -234,7 +234,7 @@ function spread(battle, unit, src, cd, scale) {
   battle.fx('aoe', { x: src.x, y: src.y, radius: 1, id: unit.id, skill: SPREAD_TAG, cells: cellsOf(tiles) });
   if (!(scale > 0)) return;
   for (const e of foesNow(battle, unit, tiles, ANY)) {
-    battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', SPREAD_TAG] });
+    battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', SPREAD_TAG], k: [] });
   }
 }
 
@@ -348,7 +348,7 @@ export default {
               const amount = unit.s.atk * scale;
               for (const e of battle.enemiesOnTiles(fieldKeys(battle), unit, GROUND)) {
                 // dminon_t_1[dmg]: its AdvancedApplyDamage and CreateEffect dminon_talent_hit_01 on the enemy
-                battle.dealDamage(unit, e, { amount, type: 'arts', tags: ['talent', COLLAPSE], moment: 'dminon_t_1[dmg]' });
+                battle.dealDamage(unit, e, { amount, type: 'arts', tags: ['talent', COLLAPSE], moment: 'dminon_t_1[dmg]', k: [] });
               }
             }, { owner: unit });
           }, { owner: unit });

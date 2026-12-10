@@ -219,6 +219,7 @@ export function makeBuff(b) {
     // which of the applier's official buffs this is, when only one of them has an effect (qiubai S1's 束缚 's1'): sent
     // with the status for the client's effect (battle/status.js statusOnEvent, render/fxstatus.js SOURCE_FX); no rule
     fxTag: b.fxTag ?? null,
+    k: b.k ?? null,   // the sounds it starts with (damage.js SoundKeys): the 'status' event's 7th field
     data: b.data ?? {},
     seq: ++buffSeq,
   };

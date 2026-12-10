@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, statusSoundKey } from '../public/js/audio.js';
+import { AudioManager } from '../public/js/audio.js';
 import { enemySkillCues, loadCharAudio } from '../tools/assets/skill-mode-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 
@@ -113,7 +113,6 @@ test('“自在”: the manifest sounds CrossAttackMarkReborn\'s START (e_skill_
   assert.deepEqual((sk.crossattackmarkreborn ?? []).map((c) => `${c.at}:${file(c.u)}`), ['s:e_skill_burst.mp3'],
     'sfx.units.enemy_1517_xi.sk.crossattackmarkreborn — rebuild with tools/fetch-assets.mjs (--add-only when the file is missing)');
   assert.equal(sk.crossattackmark, undefined);
-  for (const k of ['ab:xiMark', 'ab:xiMark2[a]', 'ab:xiMark2[b]']) assert.equal(statusSoundKey(k, 'enemy_1517_xi'), null, k);
 });
 
 test('real match path: “自在”\'s second-form mark sounds e_skill_burst once, as it is cast; its first-form mark and the marks moving sound none of it', async () => {

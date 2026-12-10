@@ -110,7 +110,9 @@ export default {
       if (mode === 's1') return { ...base, attack: 'ranged', projectile: 'bolt', dmgType: 'arts', heal: null,
         atkScale: num(b1['attack@atk_scale'], 1), maxTargets: 1, canHitFly: false, groundOnly: true, noAttack: false };
       if (mode === 's1heal') return { ...base, attack: 'ranged', projectile: 'none', dmgType: 'heal',
-        heal: { mode: 'single', hpAtMost: HEAL_BELOW }, atkScale: num(b1['attack@heal_scale'], 1), maxTargets: 1, noAttack: false };
+        heal: { mode: 'single', hpAtMost: HEAL_BELOW }, atkScale: num(b1['attack@heal_scale'], 1), maxTargets: 1, noAttack: false,
+        // its hit effect makoto_skill_01_heal_01 on the ally: OnPlayAudioPlayer, `_delayToEmit` 0.5 s
+        healK: [['makoto:s1heal', 0.5]] };
       if (mode === 's2') return { ...base, attack: 'melee', projectile: 'none', dmgType: 'arts', heal: null,
         atkScale: num(b2['attack@atk_scale'], 1), maxTargets: Math.max(1, num(b2['attack@max_target'], 1)), canHitFly: false,
         groundOnly: true, noAttack: false };

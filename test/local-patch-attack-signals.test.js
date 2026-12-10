@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, signalAttackKey } from '../public/js/audio.js';
+import { AudioManager } from '../public/js/audio.js';
 import { pickVariant, cuesAt, cueFile, cueSetOf, cueAbility } from '../public/js/audioOfficial.js';
 import { signalBase, loadCharAudio, soundSet, enemyModeSets, spineCues } from '../tools/assets/skill-mode-sfx.mjs';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
@@ -170,7 +170,7 @@ describe('playing them (audio.js)', () => {
     assert.deepEqual(a.played, [], 'once the renderer reports them, no stand-in');
   });
 
-  test('the attacker of a \'dmg\' (docs/SIM.md): its normal impact, a splash, its skill\'s own damage (kit) — not a kit with sfx.kit', () => {
+  test('the attacker of a \'dmg\' (docs/SIM.md): its normal impact, a splash, its skill\'s own damage (kit) — not a hit the kit says is silent (`k` [])', () => {
     const a = manager();
     field(a, 'char_4039_horn', 0);
     a.handleBattleEvents([['swing', 1, 0.3, 'arrow'], ['atk', 1, 2, 'arrow']]);
@@ -189,7 +189,7 @@ describe('playing them (audio.js)', () => {
     field(b, 'char_1050_chen3', 2);
     b.handleBattleEvents([['skill', 1, 1]]);
     b.played.length = 0;
-    b.handleBattleEvents([['dmg', 2, 300, 'phys', 0, 1]]);
+    b.handleBattleEvents([['dmg', 2, 300, 'phys', 0, 1, 0, null, null, []]]);
     assert.deepEqual(b.played, [], '첸 더 던스트릭: her 剑气 sounds through sfx.kit (kitHit) — no second impact');
   });
 
@@ -344,22 +344,18 @@ describe('buff and custom-trigger sounds (EN client buff templates → sfx.kit)'
   });
 
   test('혼 S3: every strike its normal / overload × melee / ranged buff sound; the overload start', () => {
-    assert.equal(signalAttackKey({ def: 'char_4039_horn', skillOn: false, skillIndex: 2 }, 'a', true), null, 'no skill: none');
-    assert.equal(signalAttackKey({ def: 'char_4039_horn', skillOn: true, skillIndex: 0 }, 'a', true), null, 'S1: none');
     const a = manager();
     field(a, 'char_4039_horn', 2);
     a.handleBattleEvents([['skill', 1, 1]]);
     a.played.length = 0;
-    a.handleBattleEvents([['swing', 1, 0.3, 'arrow'], ['atk', 1, 2, 'arrow']]);
+    a.handleBattleEvents([['swing', 1, 0.3, 'arrow'], ['atk', 1, 2, 'arrow', null, null, null, null, 'horn:3:normal:ranged']]);
     assert.ok(a.played.some((p) => p.f === 'p_atk_blackcannon_s.mp3'), 'normal ranged');
     a.played.length = 0;
     a.handleBattleEvents([['fx', 'overload', 0, 0, { id: 1, k: 'horn:3:ovs' }]]);
     assert.deepEqual(a.played.map((p) => p.f), ['p_skill_blackcannonboost.mp3'], 'overload start');
     a.played.length = 0;
-    a.handleBattleEvents([['swing', 1, 0.3, 'none'], ['atk', 1, 2, 'none']]);
+    a.handleBattleEvents([['swing', 1, 0.3, 'none'], ['atk', 1, 2, 'none', null, null, null, null, 'horn:3:overload:melee']]);
     assert.ok(a.played.some((p) => p.f === 'p_imp_blackshieldoverload_s.mp3'), 'overloaded melee');
-    a.handleBattleEvents([['skill', 1, 0]]);
-    assert.equal(a.units.get(1).over, false, 'the overload ends with the skill');
   });
 
   test('락락 S2: overload start / finish, her attack\'s start and hit (normal → overloaded)', () => {
@@ -370,15 +366,15 @@ describe('buff and custom-trigger sounds (EN client buff templates → sfx.kit)'
     // (2026-10-21) the start sounds at her strike (BuffToOwnerDuringAbility ON_SPELL_ON), not at the swing
     a.handleBattleEvents([['swing', 1, 0.3, 'bolt']]);
     assert.ok(!a.played.some((p) => p.f === 'p_atk_elecwand_h.mp3'), 'not at the swing');
-    a.handleBattleEvents([['atk', 1, 2, 'bolt'], ['dmg', 2, 50, 'arts', 0, 1]]);
+    a.handleBattleEvents([['atk', 1, 2, 'bolt', null, null, null, null, 'rockr:atk'], ['dmg', 2, 50, 'arts', 0, 1, 0, 0, null, 'rockr:hit']]);
     for (const f of ['p_atk_elecwand_h.mp3', 'p_imp_elecwand_h.mp3']) assert.ok(a.played.some((p) => p.f === f), f);
     a.handleBattleEvents([['fx', 'overload', 0, 0, { id: 1, k: 'rockr:ovs' }]]);
     assert.ok(a.played.some((p) => p.f === 'p_skill_elecwandoverload.mp3'));
     a.played.length = 0; a.lastAttacker.clear();
-    a.handleBattleEvents([['swing', 1, 0.3, 'bolt'], ['atk', 1, 2, 'bolt'], ['dmg', 2, 50, 'arts', 0, 1]]);
+    a.handleBattleEvents([['swing', 1, 0.3, 'bolt'], ['atk', 1, 2, 'bolt', null, null, null, null, 'rockr:atko'], ['dmg', 2, 50, 'arts', 0, 1, 0, 0, null, 'rockr:hito']]);
     for (const f of ['p_atk_elecwand_s.mp3', 'p_imp_elecwand_s.mp3']) assert.ok(a.played.some((p) => p.f === f), f);
     a.played.length = 0;
-    a.handleBattleEvents([['skill', 1, 0]]);
+    a.handleBattleEvents([['skill', 1, 0, null, null, 'rockr:ovf']]);
     assert.ok(a.played.some((p) => p.f === 'p_skill_elecwanddizzy.mp3'), 'overload finish');
   });
 

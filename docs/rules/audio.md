@@ -461,7 +461,14 @@
   - `'dmg'` 10번째 = 그 피해 자신이 내는 소리 — DamageInfo의 `k`(버프가 대상에 내는 PlayAudio, 재능 능력의 둘째 타격). 풀어 놓지 않은 드론의 추가
     피해는 프로필의 `funnelK`(키트 `trait`; 다른 드론을 쓰는 스킬 모드는 `attack: { funnelK }`). 공격 착탄음은 그대로 따로 난다(드론·지속 피해 틱은 전처럼
     착탄음 없음; 재능 능력의 둘째 타격도 착탄음 없음).
-  - 다른 사건(`status`·`heal`·`skill`)에 실을 때도 같은 꼴: 그 사건의 정해진 맨 끝 칸 하나에 `SoundKeys`, 읽는 쪽은 `soundSteps`.
+    제 소리가 있는 피해는 스킬의 착탄음(`kd`, 그 피해를 대신하던 소리)을 내지 않는다. **빈 목록 `[]` = 소리 없는 피해**: 버프의 피해(공식에 HIT 신호 없음)나 키트의 효과
+    사건이 소리를 내는 투사체의 피해 — 공격 착탄음도 내지 않고 그 공격의 착탄으로 세지도 않는다. 맹약(`bond:…`)·아이템(`'item'`) 태그의 피해는 `damage.js`가 `[]`로 싣는다.
+    `'skill'` = 쏜 스킬이 이미 끝났지만 그 스킬의 HIT인 피해(스노우헌터 S2 화살).
+  - 프로필 칸(키트 `trait`, 스킬은 `attack`; 값이나 함수 `(battle, unit, prof)` — 그 순간에 물음, `damage.js soundsOf`): `swingK`(휘두름, `'swing'` 11번째 — `signal`이 없으면
+    시작 큐와 함께), `strikeK`(타격), `hitK`(쏜 대상에 닿을 때 한 번, `[]`면 그 공격의 모든 피해가 무음), `healK`(`'heal'` 7번째 — 늦게 나는 것은 치료한 유닛의 다음 형태 전환이나
+    죽음에 끊김), `deployK`(`'deploy'` 5번째, 배치음과 함께). 스킬 spec 칸(값이나 `(ctx)` 함수): `startK`(`'skill'` 켜짐 6번째)·`endK`(꺼짐 6번째, onEnd보다 먼저 물음 — `reason`
+    `'death'`이면 안 낼지는 키트가 정함). 버프의 `k`(`addBuff`·`applyStatus`)는 `'status'` 7번째. `attack`이 없는 스킬에 소리를 싣자고 `attack`을 새로 만들지 말 것(전투가 바뀜) — `trait`의
+    함수가 스킬을 보고 고른다(혼·락락).
   `kcut: 1`인 사건의 아직 안 난 소리는 그 사건 `id` 유닛의 다음 형태 전환(`substitute`·`persona`·`swap`·`dollEnd`)이나 죽음에 끊긴다
   (유닛의 `kitHeld`; 结城理 — 공식은 그 모드·이펙트가 사라지면 소리 부품도 사라짐).
 - 옮긴 것(키트가 `k`를 실음): 望 바둑돌 터짐(시작음 → S2·S3 착탄)·첫 연결·跟子 착지(`op-wang.js stoneSounds`), 引星棘刺 S2·S3,
@@ -505,10 +512,14 @@
   없어졌다. 드론 소리는 이제 쏜 때의 모드를 따른다(전에는 닿은 때 스킬이 켜져 있는지로 골라, 스킬 시작·끝에 걸친 드론이 다른 모드의 소리를 냈다).
   모피어스(2026-12-03, 처음부터 이 꼴): 칼튼 겹침 `grow`의 `morphs:upgrade`(새로 겹칠 때만), 악몽 시작 `kitHit` `morphs:nightmare`, 깸 `aoe`의
   `morphs:wake`, 재능 2 돌진 `kitHit` `morphs:rush`(BORN)·`morphs:rushHit`(HIT) — `op-morphs.js`, 근거는 diy.md 「선발 추가 모피어스」 이펙트·소리 잇기 줄.
-- 남은 것(아직 `audio.js`가 charId·스킬 순번으로 고름): 结城理 S1 치료음(`heal` 사건 — `MAKOTO_S1_HEAL_AT`),
-  그리고 효과 사건이 아닌 사건(`atk`·`dmg`·`status`·`skill`)에서 고르는 표 `ATTACK_FINISH_SOUNDS`·`SOURCE_STATUS_SOUNDS`·`KIT_SOUND_DEF`·
-  `KIT_PROJECTILE_DEF`, 공격·피해 사건의 `signalAttackKey`·`strikeImpactKey`·`SKILL_DAMAGE_KEYS`·`LANDS_AFTER_SKILL`, 스킬 시작·배치 순간의 줄
-  (`aglna2:born`·`svash2:s3born`·`ironmn:pile3s`·`mlyss:s3range`·`rockr:ovf`·`ebnhlz:born`) — 꼴은 위의 「정해진 맨 끝 칸」(나머지 줄의 일).
+  일곱째 묶음(2026-12-10, 스킬 끝·상태·표시·남은 공격 표): `ATTACK_FINISH_SOUNDS`(민트·로베르타 S2 `endK`)·`STATUS_SOUNDS`·`SOURCE_STATUS_SOUNDS`(토스카·가상적: 경안·안젤리나 더
+  멜로우 위시 S2의 버프 `k`)·`signalAttackKey`(혼 S2·S3·락락 S2·실버애쉬 더 레인프로스트 S3·위셔델 S3·벨로네 S2)·`strikeImpactKey`(미니멀리스트 S2 둘째 발·위셔델 S1)·`KIT_SOUND_DEF`·
+  `KIT_PROJECTILE_DEF`·`SKILL_DAMAGE_KEYS`(키트의 피해마다 `k` — `[]`, 엔텔레키아 S2는 `etlchi:s2`)·`LANDS_AFTER_SKILL`(`'skill'`)·`MAKOTO_S1_HEAL_AT`·`mlyssS3Range`와 스킬 시작·배치
+  순간의 charId 줄(안젤리나 더 멜로우 위시·실버애쉬 더 레인프로스트·스테인리스·뮤엘시스·락락·에벤홀츠)은 `audio.js`에서 없어졌다. 소리가 바뀐 곳(전·후 재생을 모든 선발·기물 × 스킬 20초로 비교):
+  공격과 같은 순간(0.1초 안)에 든 버프·드론·여진 피해가 공격의 스플래시로 세어져 공격 착탄음을 한 번 더 내던 것이 없어짐(티티·리드 더 플레임 섀도우 S3·위셔델·라플란드 더 데카덴차
+  S3·르무엔 S3·프라마닉스 더 프레리타 S3 등 — 버프 피해에는 HIT이 없음), 락락 S2의 착탄음이 드론 피해가 아니라 자기 탄이 닿을 때 남, 엔텔레키아 S2 피낫이 맞은 적마다 남(뱅크 상한까지 — 전에는
+  0.12초에 한 번). 맹약·아이템 피해가 소유자의 스킬 착탄음을 내던 것도 없어짐. [들어 보지 않음]
+- `audio.js`에 남은 def 표는 적·형태(모드)·뱅크가 없는 유닛의 것(`enemyBuffSounds` 등)과 `MLYSS_WTRMAN`(쓰러짐·복귀) — 오퍼레이터 소리를 charId로 고르는 표는 없음.
 - 재발 방지: 원인 제거 — 옮긴 사건은 키트가 키를 싣고 `audio.js kitKeys` 하나가 읽음(`test/local-patch-diy.test.js` 「望 S3 天下劫
   (ammo)」가 실제 바둑돌 사건의 `k`를, `test/audio-cue-links.test.js` 「the kits' events carry their sound keys in a battle」가 드론·
   폭격·베기 등의 `k`를 실제 전투에서 봄; 그 판이 못 만드는 菲莱·协律·歌蕾蒂娅·可露希尔·뮤엘시스·米特姆 S1·罗贝塔는
@@ -543,7 +554,7 @@
     재배치 베기는 아님)에 그 능력의 ON p_atk_snwlprdg_h(START는 스킬 시작음, HIT는 `kd`로 이미 남). S3(`skchr_svash2_3`)
     (2026-11-02 고침, 공식 클라 — 스킬·charpack 프리팹과 EN 버프 템플릿): S3 모드(`Modes/S3/Body/Attack`)의 공격이 그에게 `svash2_s_3[trigger_self]`를 걸고 →
     스킬 능력 `BirdAttack`(그의 새) → `svash2_s_3[bird_on_self]`가 `projectile_chr_svash2_s3_bird_self`를 적에게 쏜다(`bird_atk_scale` 물리 + `weak[limit]` —
-    키트의 S3 공격 그대로). 그 HIT p_imp_snwlprdg_s를 S3 공격의 착탄마다(`signalAttackKey` 'd' → kit `svash2:s3hit`, 자기 대상만 — 같은 줄의 다른 적은
+    키트의 S3 공격 그대로). 그 HIT p_imp_snwlprdg_s를 S3 공격의 착탄마다(키트 `hitK` → kit `svash2:s3hit`, 자기 대상만 — 같은 줄의 다른 적은
     소리 없음, 하한). 휘두름의 `attack.1` START는 전부터 남. `projectile_chr_svash2_s3`는 새의 오라(`BirdAura_Self` — 스킬 자기 버프
     `svash2_s_3[self_bird_onuse]`가 시작할 때 한 번 시전)라 그 BORN p_skill_snwfld_s는 S3 시작에 한 번(`audio.js` 'skill' 켜짐)
     시전은 스킬 시작 순간이다(공식 클라에서 확인, 2026-11-07: `BirdAura_Self`에 `_preDelay`도 `_waitForAttackEvent`도 없음). 2026-10-11부터 그 BORN을 타격마다 냈고 새 HIT는 없었다.
@@ -647,7 +658,7 @@
   전 오퍼레이터 × 스킬 재생 목록을 앞뒤로 비교해 바뀐 것은 이 다섯(님프는 슬롯 둘, 6건)뿐. [화면 미확인]
 - 이 시험으로 찾아 고친 것 (2026-11-04, 공식 뱅크 표·프리팹 필드, 공식 판과 들어 비교하지는 않음). [화면 미확인]
   - 판 시작에 켜지는 스킬: 첫 전장은 `field.units`로 유닛이 이미 등록된 채 'skill' → 'spawn' 순서로 와서, 'spawn'의 재등록이 `skillOn`을 지워 평타 소리가 났다. 같은 묶음에 켜짐이 있으면 유지한다(우타게 S2·텍사스 디 오메르토사 S2·안젤리나 더 멜로우 위시 S1).
-  - 스킬이 타격에 끝나면(`charges`) 열린 스윙이 지워져 같은 타격의 둘째 발·스플래시가 무음이었다 → 첫 착탄의 스윙(스킬 중 휘두른 것만)을 이어받는다: 미니멀리스트 S2 둘째 발 `strikeImpactKey`, 에이야퍄들라 S2·벨로네 S1·헬라그 S1·님프 S2의 다른 대상.
+  - 스킬이 타격에 끝나면(`charges`) 열린 스윙이 지워져 같은 타격의 둘째 발·스플래시가 무음이었다 → 첫 착탄의 스윙(스킬 중 휘두른 것만)을 이어받는다: 미니멀리스트 S2 둘째 발(그 피해의 `k`), 에이야퍄들라 S2·벨로네 S1·헬라그 S1·님프 S2의 다른 대상.
   - 슈 S3: 공격 묶음은 FirstSucceed(Attack → Heal) — 적을 치면 키트 'swing' 신호 `Attack`으로 자식 1(START·HIT `attack.2.1`), 적 없이 치유하면 자식 2.
   - 위셔델 S1: 사격 `wisdel:s1`(`projectile_chr_wisdel_s1` HIT, 대상마다), 여진은 라운드마다 kitHit `wisdel:bomb`(`projectile_chr_wisdel_s1_shock` HIT, 대상 수 `n`).
   - 쏜즈 더 로드스타 S2: 연금 유닛 착지 `thorn2:s2`(`projectile_chr_thorn2_s2` REACH, 첫 fx `zone`의 `reach`), 틱은 적마다 `thorn2:s2hit`(`thorn2_s2_damage` ON_BUFF_TRIGGER PlayAudio, 'dmg' 9번째 칸). 그 투사체의 STOP은 2026-12-08부터 영역이 끝날 때 → 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S1·S2.
@@ -778,7 +789,7 @@
     착탄은 음표 하나에 HIT 한 번이다(2026-11-28): 공식 `Projectile.OnHitTarget`이 투사체마다 `ON_PROJECTILE_HIT`을 한 번 내고, 그 뱅크는 음표 종류마다 키트 키
     `oblvns:<종류>`('oblvnsNote' hit의 `k`)가 낸다. 전에는 그녀의 피해('dmg')마다 휘두름의 'd' 큐도 났다 — 일반 공격 `projectile_chr_oblvns` HIT 두 번, S3 두 타의
     `p_imp_mjckyrdslnt` 세 번, S2는 한순간 시전 뒤라 Default 큐 `p_imp_mjckyrdnt`(틀린 파일)까지, S1·S3 오르간 음표는 그녀의 지난 공격 착탄을 가져가 `p_imp_mjckyrdnt`.
-    그녀의 피해는 전부 음표에서 오므로 `audio.js KIT_PROJECTILE_DEF`가 그녀의 'dmg'에서 착탄 소리를 내지 않는다(지속 공격 음표의 HIT `_t` 뱅크는 공격 음표와 같은 파일·상한).
+    그녀의 피해는 전부 음표에서 오므로 키트가 피해마다 `k` `[]`를 실어(`hitK: []`) 'dmg'에서 착탄 소리를 내지 않는다(지속 공격 음표의 HIT `_t` 뱅크는 공격 음표와 같은 파일·상한).
     재발 방지: 같은 시험 「each note that lands sounds its projectile's HIT once」(S1·S2·S3).
   - **치료 착탄 뱅크**(2026-11-17 찾음, 2026-11-28 이음): 치료 투사체가 아군에 닿을 때 우리는 공용 `ON_MODIFIER_HEAL`(`sfx.battle.heal`, `p_imp_heal_n`)만 내고, 그 투사체의
     자기 HIT·REACH 뱅크는 내지 않았다 — Mon3tr 일반·S1·S2 치료, 하루카 S1·S3(스킬 중 공격은 치료), 켈시 에스페란타 S2의 아군 사격, 나이팅게일 S2 아츠 실드의 능력 HIT(`b_char_addshield`).
@@ -826,7 +837,7 @@
   - 크루스 더 킨 글린트(오퍼레이터) S2: 40타 뒤 모드 `S2_Sub`(4연사, `projectile_chr_kroos2_s2_2` HIT `p_imp_krossbow_s`/`_h` 가중 무작위) —
     위 「공격 소리 신호」의 스킬 중 바뀌는 모드 표에 키트 fx `quadShot`으로 넣음.
   - 미니멀리스트(오퍼레이터) S2: 스킬 프리팹 `skchr_malist_2`의 다음 공격이 두 발 — 첫 발 `_projectileKey` `…_malist_s1s2`(뱅크 없음),
-    둘째 발 `_additionalProjectile` `…_malist_s2_2` HIT `p_imp_staffcannon_h` → 그 휘두름의 둘째 착탄(`strikeImpactKey`, 키 `malist:s2`).
+    둘째 발 `_additionalProjectile` `…_malist_s2_2` HIT `p_imp_staffcannon_h` → 그 공격의 둘째 피해의 `k` `malist:s2`.
   - 驭械术师의 풀어 놓지 않은 드론(쉐라·라플란드 더 데카덴차·락락·미니멀리스트 평타): 공식은 Default 모드 `Body/Funnel`(라플란드는 공격 아래
     `Funnel1~3`)이 따로 쏘는 투사체 — 그 HIT(`p_imp_funnel_d`·`p_imp_whtolfdrkslfnl_n`·`p_atk_elecwandfunnel_n`, 미니멀리스트 것은 뱅크 없음).
     sim은 드론 추가 피해를 공격 착탄과 같은 순간에 주므로(`ai.js resolveHit`, 태그 `funnel`) **'dmg' 7번째 칸 2**(`damage.js dotFlag`,
@@ -868,7 +879,7 @@
     (BORN `p_atk_wtfyswrsp` — fx `anchor`), 그것이 멈추면(ON_PROJECTILE_STOP → 그 버프 TRIGGER) 소용돌이 `…_s2_range`(BORN `p_imp_wtfyswrsp` — fx `tide`).
     S3는 침식 붕괴한 적에 `clemnt_s3[emit_projectile]`가 `projectile_chr_clemnt_s3`를 그 발밑에 쏘고 — REACH `p_atk_wtrbmcn`(fx `lock`), 그 프리팹의
     소리 동작 둘이 도착 뒤 0.5초에 낙하음 `clemnt_s3_projectile_tick_fall_audio`(`p_atk_wtrbmsl`), 1.0초에 착탄음 `…_tick_reach_audio`(`p_imp_wtrbmsl`),
-    그 뒤 1초마다(횟수 = 타격 수 `audio_trigger_cnt`, 타격도 1초 뒤부터 1초마다 — rules/diy.md). 피해는 버프 `clemnt_s3[rocket_damage]`(HIT 신호 없음)라 S3 키트 피해는 무음(`SKILL_DAMAGE_KEYS` '';
+    그 뒤 1초마다(횟수 = 타격 수 `audio_trigger_cnt`, 타격도 1초 뒤부터 1초마다 — rules/diy.md). 피해는 버프 `clemnt_s3[rocket_damage]`(HIT 신호 없음)라 S3 키트 피해는 무음(`k` `[]`;
     전에는 S3 모드 착탄음이 났다). 우리: 착탄음은 키트 폭발 fx `blast`마다, 낙하음은 각 폭발 0.5초 전(`lock`의 `dur` − 0.5 + k초, `n`번) — 포탄은 그녀가 쓰러지거나 퇴각하면
     멈추므로(`_stopWhenSourceInvalid`) 그녀의 'die'에 아직 안 난 낙하음을 취소(2026-10-29; 착탄음은 sim의 `blast`가 안 와서 저절로). 재능 1 굴림이
     이기면 `clemnt_t1[dice_damage]` ON_AFTER_OUTPUT_DAMAGE의 PlayAudio `clemnt_t1_power_attack_audio`(`p_imp_wtsdrvrtl`) — 'dmg' 9번째 칸 moment.
@@ -896,7 +907,7 @@
 - 공식: 버프가 붙을 때 `Entity.OnBuffStart`가 그 버프의 `audioSignal`(빈 값이면 없음)로 `ON_BUFF_START`를 낸다(`OnBuffTrigger`·
   `OnBuffShowEffect`/`AddBuffEffect`·`ON_BUFF_FINISH`도 같은 방식). `ON_CUSTOM_TRIGGER`는 버프 그래프의 `Action.Nodes.PlayAudio.Execute`와
   투사체 동작(`CoolDownAfterHitBehaviour.OnTick` 등)이 낸다. 그래서 「언제」는 버프 템플릿(EN 클라 `buff_template_holder.ab`, 연구 메모
-  「공식 버프 템플릿 추출」)의 이벤트가 정한다. 소리는 `sfx.kit` 키(`tools/assets/kit-sfx.mjs`), 재생은 `public/js/audio.js signalAttackKey`/키트 사건의 `k`(2026-12-03부터, 아래 「키트가 사건에 싣는 소리 키」).
+  「공식 버프 템플릿 추출」)의 이벤트가 정한다. 소리는 `sfx.kit` 키(`tools/assets/kit-sfx.mjs`), 재생은 키트 사건의 `k`(2026-12-03부터, 아래 「키트가 사건에 싣는 소리 키」).
   - 혼 S2·S3: `horn_s_<n>[signal_melee|signal_ranged]`의 `ON_ABILITY_SPELL_ON`(= 공격 판정 순간)마다 `[overload_mark]`가 있으면
     `horn_s_<n>[overload][melee|ranged].attack`, 없으면 `[normal]…`(audioSignal을 가진 즉시 버프) → 우리 'atk'(근접 = `none`)마다. 과부하 시작
     `horn_s_<n>[overload_start]`은 sim fx `overload`(S3 = 지속시간 절반, S2 = 이번 발동의 탄이 절반 남은 사격 뒤 — rules/ui.md 「과부하 스킬」); 과부하는 스킬 끝에 풀림.
@@ -925,7 +936,7 @@
       맞아도 남) → 키트 fx `sonic`(오퍼레이터마다) → `akkord:s2` `p_imp_mlysndvbm`. [미확인] 음파 피해가 그녀 공격·착탄 0.1초 안이면 「스플래시」로 잡혀
       평타 착탄음도 맞은 적마다 날 수 있다(공식은 버프 AOEDamage라 HIT 신호 없음 — 'dmg'에 태그가 없어 오디오에서 못 가름).
     - 엔텔레키아 S2: 피의 낫 `etlchi_s_2`의 ON_BUFF_TRIGGER AOEDamage가 맞힌 적마다 즉시 버프 `etlchi_s_2[audio]`(audioSignal) → 그녀의 공격 없는 스킬
-      피해(S2 중)를 `_skillImpact`가 `skillDamageKey` `etlchi:s2` `p_imp_vmprsckl_h`로(공격자마다 0.12초에 한 번 — 위 「공격 소리 신호」).
+      피해마다 `k` `etlchi:s2` `p_imp_vmprsckl_h`(맞은 적마다, 뱅크 상한까지).
     - 틴맨 S2 「大拉里」: 연금 유닛 안 적마다 `tinman_s_2[buff]`의 ON_BUFF_TRIGGER(초마다)가 PlayAudio `tinman_s_2[audio]` 뒤 피해 → 그녀 id가 실린 지속 피해
       틱('dmg' 7번째 = 1)의 `k` `tinman:s2` `p_imp_stmpnklchbm`(아래 「지속 피해 틱」의 예외). S1의 틱은 `tinman_s_1[dot]`(`tinman_s_1[creator]`가 audioSignal
       `tinman_s_1[audio]`로 검)의 ON_BUFF_TRIGGER 뱅크 — 파일·값이 S2 것과 같아 같은 키를 싣는다(2026-12-10 표에서 확인).
@@ -946,7 +957,7 @@
   - 프라마닉스 더 프레리타 눈 피해 (2026-10-22): 재능 진입 피해(`sbell2_t1[enemy_enter]`/`[enemy_character]` — 피해 뒤 그 적에 PlayAudio
     `sbell2_snow_tile_enter_damage_audio`, 뱅크 파일은 그녀 평타 착탄음 `p_imp_swlprdbl_n`)와 S2 눈 틱(`sbell2_t1[s2_dot]` — 초마다 적마다 PlayAudio
     `sbell2_skill2_dot_audio` `p_imp_swcvr_h`)이 **새 sim fx** `kitHit` { k `sbell2:enter` }(맞은 적마다)·{ k `sbell2:s2dot`, n 맞은 적 수 }(틱마다 하나)
-    → `kitHitKey`; n이면 적마다 한 번씩 뱅크 상한(2, popOldest)까지. S2 중 그녀의 공격 없는 피해는 `_skillImpact`가 따로 소리 내지 않는다(`skillDamageKey` ''
+    → `kitHitKey`; n이면 적마다 한 번씩 뱅크 상한(2, popOldest)까지. S2 중 그녀의 공격 없는 피해는 `_skillImpact`가 따로 소리 내지 않는다(그 피해의 `k` `[]`
     — 예전엔 S2 모드 착탄음이 났음). 확인: 같은 테스트 파일 「灵知 / 流明 … 圣聆初雪」(키·단계 순서·실제 매치 경로 노시스 `charges`·프라마닉스 진입).
     sim 결과는 그대로, golden은 fx 이벤트 수만 26개 시나리오 이동(`charges`·`kitHit`).
   - 소리 없음 (2026-10-25, 묶음 U): 有限加速器(장비) 템플릿 `act1vautochess_acarm037_buff`의 PlayAudio `trap_acgarm_buff_03`, 炎国短刀(장비)
@@ -1035,7 +1046,7 @@
   - 확인: `test/audio-diy-pick-sounds.test.js` 「선발 薇薇安娜」(빌더, battleHarness → AudioManager로 보통·蓄力 S1·첫·두 번째 S3). [화면 미확인]
 - 선발 벨로네·비이·지마 더 레이징 타이드·Mon3tr (2026-11-03, 같은 날 들어온 키트의 커버리지 `todo` 20개; 새 sfx 12키·파일 15개, 공식 클라에서 확인):
   - 벨로네(`char_4037_demetr`) S2 참모의 수단: S2 모드 `Attack`의 `BuffToOwner`(`_runActionOnEvent` ON_SPELL_ON, `_maxTarget` 1)가 사격마다 그에게
-    `demetr_s2[audio]`(audioSignal `demetr_s2_attack_spell_on_audio`)를 건다 → 'atk' 타격 순간 `demetr:s2atk`(`signalAttackKey`; 그 모드엔 공격 뱅크가 없다).
+    `demetr_s2[audio]`(audioSignal `demetr_s2_attack_spell_on_audio`)를 건다 → 'atk' 타격 순간 `demetr:s2atk`(키트 `strikeK`; 그 모드엔 공격 뱅크가 없다).
   - 벨로네 S3 청산: `demetr_s3[switch_mode]` ON_BUFF_START가 블랙보드의 모드(3 `S3_Resapwn`)로 바꾸고 FlyToTarget을 시전한다 — 그래서 S3 공격은 처음부터
     `attack.3.1`/`.2`(Skill_3_Loop_A·B, `_diffFromLastOneIfNotFirst`). 프리팹 모드 2 `S3`는 【복귀】 뒤 `demetr_s3[restore]`가 두는 모드(평타와 같은 `_n`)라
     이름 규칙이 고르던 그것은 S3의 소리가 아니었다 → `SKILL_SUB_MODES` `teleport`. 【이동】: 첫 이동 FlyToTarget(`_extraAbilities[0]`)은 뱅크가 없고, 그 뒤

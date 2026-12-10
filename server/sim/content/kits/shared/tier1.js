@@ -57,6 +57,7 @@ import { isHpLoss } from '../../../damage.js';
  * the kit's `install` the battle and the unit (battle/players.js `_setupUnit`), the trait is a profile (professions.js). The rest of a spec is read field by field. A kit file's default export is a `KitFns`:
  * a JSDoc `@type {KitFns}` on `export default` types every builder's `(bb, chess, def)` and what it returns.
  * @typedef {(ctx: SkillCtx) => unknown} SkillHook
+ * @typedef {import('../../../damage.js').SoundKeys | null | ((ctx: SkillCtx) => import('../../../damage.js').SoundKeys | null)} SkillSounds
  * @typedef {{ [key: string]: unknown, onHit?: SkillHook, onEachHit?: SkillHook, dmgMul?: number | Profile['dmgMul'],
  *   afterHit?: Profile['afterHit'], canAttack?: Profile['canAttack'], afterAttack?: Profile['afterAttack'],
  *   funnelMul?: Profile['funnelMul'] | null, hitsFn?: Profile['hitsFn'], pickEnemies?: (cands: Unit[]) => Unit[],
@@ -68,7 +69,8 @@ import { isHpLoss } from '../../../damage.js';
  *   hit: (target: Unit | null, x: number, y: number) => unknown }} BoomerangCtx
  * @typedef {{ [key: string]: unknown, attack?: KitAttack | null, onStart?: SkillHook, onEnd?: SkillHook, onTick?: SkillHook,
  *   onHit?: SkillHook, onAttack?: SkillHook, onStrike?: SkillHook, onCastEnd?: SkillHook, onCastCut?: SkillHook, onCastStart?: SkillHook,
- *   onBeginLost?: SkillHook, autoTrigger?: SkillHook, castCheck?: SkillHook, castVariant?: SkillHook }} KitSkill
+ *   onBeginLost?: SkillHook, autoTrigger?: SkillHook, castCheck?: SkillHook, castVariant?: SkillHook,
+ *   startK?: SkillSounds, endK?: SkillSounds }} KitSkill
  * @typedef {{ [key: string]: unknown, install?: (battle: Battle, unit: Unit) => void }} KitTalent
  * @typedef {{ [key: string]: unknown, skill?: KitSkill | null, skills?: Record<string, KitSkill>,
  *   talents?: Array<KitTalent | null | false | undefined>, trait?: Profile | null,

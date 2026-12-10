@@ -20,7 +20,7 @@
  *   fx?: string | number | null }} ValuedTail
  * applyStatus's options (see there).
  * @typedef {{ duration?: number | null, source?: Unit | null, value?: number, force?: boolean, refresh?: string,
- *   point?: unknown, resistApplied?: boolean, stackAs?: number, reenter?: boolean, fxTag?: string | number | null,
+ *   point?: unknown, resistApplied?: boolean, stackAs?: number, reenter?: boolean, fxTag?: string | number | null, k?: import('../damage.js').SoundKeys | null,
  *   ignoreSelect?: boolean }} StatusOpts
  */
 import { COLD_FREEZE_DURATION, LEVITATE_HALF_WEIGHT, RESIST_DEFAULT } from '../constants.js';
@@ -30,14 +30,15 @@ import { evadesGround, outOfCategory } from '../targeting.js';
 import { stampFear } from '../fear.js';
 
 /**
- * ['status', id, key, 1, sourceId?, { fx?, n? }?]: the applier, the buff's `fxTag` (sent as `fx`) and its 护盾 layers let the client draw
+ * ['status', id, key, 1, sourceId?, { fx?, n? }?, k?]: the applier, the buff's `fxTag` (sent as `fx`) and its 护盾 layers let the client draw
  * the official effect of the buff the status stands for (render/fxstatus.js — the client names effects per buff, not per
- * status). Display only: the golden digests count events by type.
+ * status); `k`: the sounds the buff starts with (its `k`, damage.js SoundKeys — the client buff's audioSignal). Display only: the golden digests count events by type.
  * @param {Unit} unit @param {string} key @param {Buff} buff
  */
 function statusOnEvent(unit, key, buff) {
   const src = buff.source && buff.source.id != null ? buff.source.id : null;
   const info = buff.fxTag != null || buff.shieldHits > 0 ? { ...(buff.fxTag != null ? { fx: buff.fxTag } : {}), ...(buff.shieldHits > 0 ? { n: buff.shieldHits } : {}) } : null;
+  if (buff.k != null) return ['status', unit.id, key, 1, src, info, buff.k];
   return info ? ['status', unit.id, key, 1, src, info] : src != null ? ['status', unit.id, key, 1, src] : ['status', unit.id, key, 1];
 }
 
@@ -303,7 +304,7 @@ export class BattleStatus {
       this._applyValuedStatus(target, key, /** @type {ValuedTpl} */ (tpl), duration, value ?? tpl.valued, source, opts.stackAs, opts.fxTag ?? null);
     } else {
       const mods = tpl.enemyOnlyMods && target.side !== 'enemy' ? null : typeof tpl.mods === 'function' ? tpl.mods(value) : (tpl.mods || null);
-      const b = this.addBuff(target, { key, duration, refresh: opts.refresh ?? 'extend', mods, flags: tpl.flags || null, status: key, visible: true, source, fxTag: opts.fxTag ?? null });
+      const b = this.addBuff(target, { key, duration, refresh: opts.refresh ?? 'extend', mods, flags: tpl.flags || null, status: key, visible: true, source, fxTag: opts.fxTag ?? null, k: opts.k ?? null });
       if (tpl.attract && b) this._setAttractPoint(target, b, opts.point ?? value, source);
       // 恐惧: the hit position and the source's position of every application (fear.js — the fan of reachable tiles)
       if (key === 'fear' && b && target.side === 'enemy') stampFear(this, target, b, source);

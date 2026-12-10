@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey, kitKeys, signalAttackKey, strikeImpactKey } from '../public/js/audio.js';
+import { AudioManager, kitHitKey, kitKeys } from '../public/js/audio.js';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 
@@ -76,10 +76,6 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     for (const [fx, ex] of [['drone', { id: 1, i: 0 }], ['drone', { id: 2, lock: 1 }], ['droneLock', { id: 9, src: 2 }], ['zone', { id: 3, thrown: 1 }], ['airstrike', { id: 4, tgt: 9 }]]) {
       assert.equal(kitHitKey(fx, ex, of), null, `${fx}: its event carries its \`k\``);
     }
-    assert.equal(signalAttackKey({ def: 'char_1035_wisdel', skillOn: true, skillIndex: 2 }, 's', false), 'wisdel:s3mark');
-    assert.equal(signalAttackKey({ def: 'char_1035_wisdel', skillOn: true, skillIndex: 1 }, 's', false), null);
-    assert.equal(strikeImpactKey({ def: 'char_4054_malist', skillOn: true, skillIndex: 1 }, 1), 'malist:s2');
-    assert.equal(strikeImpactKey({ def: 'char_4054_malist', skillOn: true, skillIndex: 1 }, 0), null);
   });
 
   test('AudioManager: 耶拉 S2 drone hit + its trigger 0.6 s later; an unreleased drone sounds its own projectile', () => {
@@ -102,7 +98,7 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     field(a, 'char_4054_malist', 1);
     a.handleBattleEvents([['skill', 1, 1], ['swing', 1, 2, 'arrow', 0.2], ['atk', 1, 2, 'arrow']]);
     a.played.length = 0;
-    a.handleBattleEvents([['dmg', 2, 10, 'arts', 0, 1, 0, 0], ['dmg', 2, 10, 'arts', 0, 1, 0, 1], ['dmg', 2, 3, 'arts', 0, 1, 2, 0]]);
+    a.handleBattleEvents([['dmg', 2, 10, 'arts', 0, 1, 0, 0], ['dmg', 2, 10, 'arts', 0, 1, 0, 1, null, 'malist:s2'], ['dmg', 2, 3, 'arts', 0, 1, 2, 0]]);
     assert.deepEqual(files(a), ['p_imp_staffcannon_h.mp3']);
   });
 
@@ -117,7 +113,7 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     assert.equal(files(h).filter((f) => f === 'p_imp_strbsvrmk_s.mp3').length, 2, 'once per newly linked enemy');
     const w = manager();
     field(w, 'char_1035_wisdel', 2);
-    w.handleBattleEvents([['skill', 1, 1], ['swing', 1, 2, 'arrow', 0.3]]);
+    w.handleBattleEvents([['skill', 1, 1], ['swing', 1, 2, 'arrow', 0, null, 0, 0, null, 0, 'wisdel:s3mark']]);
     assert.ok(files(w).includes('p_atk_dkmrcaygnam.mp3'), files(w).join());
   });
 
@@ -135,7 +131,7 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     b.handleBattleEvents([['fx', 'lock', 3, 0, { id: 2, src: 1, dur: 0.5, k: 'clemnt:s3reach' }]]);
     assert.deepEqual(b.played.map((p) => [p.f, p.delay]), [['p_atk_wtrbmcn.mp3', null], ['p_atk_wtrbmsl.mp3', 0], ['p_atk_wtrbmsl.mp3', 1], ['p_atk_wtrbmsl.mp3', 2]]);
     b.played.length = 0;
-    b.handleBattleEvents([['fx', 'blast', 3, 0, { id: 1, r: 1.5, k: 'clemnt:s3hit' }], ['dmg', 2, 50, 'phys', 0, 1, 0, null]]);
+    b.handleBattleEvents([['fx', 'blast', 3, 0, { id: 1, r: 1.5, k: 'clemnt:s3hit' }], ['dmg', 2, 50, 'phys', 0, 1, 0, null, null, []]]);
     assert.deepEqual(files(b), ['p_imp_wtrbmsl.mp3'], 'the shell\'s damage itself is buff damage: no impact sound');
     const t = manager();
     field(t, 'char_4231_clemnt', 0);
@@ -164,7 +160,7 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     const a = manager();
     a.setFieldUnits([{ id: 1, kind: 'op', side: 'ally', spine: 'char_4244_tocka', defId: 'chess_x', skillIndex: 0 },
       { id: 4, kind: 'op', side: 'ally', spine: 'char_1012_skadi2', defId: 'chess_y', skillIndex: 0 }]);
-    a.handleBattleEvents([['status', 4, 'tocka:shield:1', 1, 1], ['status', 4, 'tocka:auto:1', 1, 1], ['status', 4, 'tocka:bonus:1', 1, 1],
+    a.handleBattleEvents([['status', 4, 'tocka:shield:1', 1, 1, null, 'tocka:s1shield'], ['status', 4, 'tocka:auto:1', 1, 1, null, 'tocka:s2auto'], ['status', 4, 'tocka:bonus:1', 1, 1, null, 'tocka:s3bonus'],
       ['status', 4, 'tocka:shield:1', 0]]);
     assert.deepEqual(files(a), ['p_atk_rylntbwshld.mp3', 'p_atk_rylntbwbf_h.mp3', 'p_atk_rylntbwbf_s.mp3']);
     a.played.length = 0;

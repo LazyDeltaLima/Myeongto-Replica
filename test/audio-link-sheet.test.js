@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey, kitKeys, statusSoundKey } from '../public/js/audio.js';
+import { AudioManager, kitHitKey, kitKeys } from '../public/js/audio.js';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 import { skillStartSounds, skillStartIsFallback } from '../tools/assets/skill-sfx.mjs';
@@ -69,16 +69,12 @@ describe('선발 sound banks wired from the linking sheet', () => {
     for (const [fx, ex] of [['evadeReady', { id: 1 }], ['kalts2Takeoff', { id: 2 }], ['teleport', { id: 2 }], ['lure', { id: 9, src: 4 }],
       ['burst', { id: 5 }], ['dash', { id: 3 }], ['aglnaFlight', { id: 3, on: 1 }]]) assert.equal(kitHitKey(fx, ex, unitOf), null, fx);
     assert.deepEqual(kitKeys('teleport', { id: 2, k: ['kalts2:respawn', 'kalts2:s3reach'] }), ['kalts2:respawn', 'kalts2:s3reach'], 'in order');
-    assert.equal(statusSoundKey('levitate', 'char_1015_aglna2'), 'aglna2:levitate');
-    assert.equal(statusSoundKey('groundbind', 'char_1015_aglna2'), 'aglna2:groundbind');
-    assert.equal(statusSoundKey('levitate', 'char_1012_skadi2'), null);
-    assert.equal(statusSoundKey('levitate'), null);
   });
 
   test('AudioManager: 予愿安洁莉娜 — deploy and S1 sound Born / Skill_1_Begin, S2 the sweep then Skill_2_Begin at the 吟唱\'s end, each enemy lifted / held down; a landing is silent', () => {
     const a = manager();
     units(a, [[1, 'char_1015_aglna2', 'ally', 1], [2, 'enemy_1006_shield', 'enemy'], [3, 'enemy_1006_shield', 'enemy']]);
-    a.handleBattleEvents([['deploy', 1, 0]]);
+    a.handleBattleEvents([['deploy', 1, 0, null, 'aglna2:born']]);
     assert.ok(files(a).includes('b_char_arstrnstf.mp3'), files(a).join());
     a.played.length = 0;
     a.handleBattleEvents([['deploy', 1, 1]]);
@@ -87,11 +83,11 @@ describe('선발 sound banks wired from the linking sheet', () => {
     a.handleBattleEvents([['fx', 'dash', 3, 0, { id: 1, tx: 5, ty: 0, t: 0.6, chant: 2.5, k: ['aglna2:s2fly', ['aglna2:s2begin', 2.5]] }]]);
     assert.deepEqual(a.played.map((p) => [p.f, p.delay]), [['p_atk_arstrnstfrls.mp3', null], ['p_atk_arstrnstfbk.mp3', 2.5]]);
     a.played.length = 0;
-    a.handleBattleEvents([['status', 2, 'levitate', 1, 1], ['status', 3, 'groundbind', 1, 1], ['status', 2, 'levitate', 0]]);
+    a.handleBattleEvents([['status', 2, 'levitate', 1, 1, null, 'aglna2:levitate'], ['status', 3, 'groundbind', 1, 1, null, 'aglna2:groundbind'], ['status', 2, 'levitate', 0]]);
     assert.deepEqual(files(a), ['p_imp_arstrnstfrlsr.mp3', 'p_imp_arstrnstfrlsgd.mp3']);
     const b = manager();
     units(b, [[1, 'char_1015_aglna2', 'ally', 0]]);
-    b.handleBattleEvents([['skill', 1, 1]]);
+    b.handleBattleEvents([['skill', 1, 1, null, null, 'aglna2:born']]);
     assert.ok(files(b).includes('b_char_arstrnstf.mp3'), files(b).join());
   });
 

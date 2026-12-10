@@ -169,7 +169,7 @@ describe('buff / custom-trigger hit sounds wired 2026-10-22 (刺玫, 洛洛, 协
     field(a, [[1, 'char_4010_etlchi'], [9, 'enemy_1007_slime_2', 'enemy']]);
     assert.ok(!heard(a, [['dmg', 9, 100, 'phys', 0, 1, 0, null]]).includes('p_imp_vmprsckl_h.mp3'));
     a.handleBattleEvents([['skill', 1, 1]]);
-    assert.deepEqual(heard(a, [['dmg', 9, 100, 'phys', 0, 1, 0, null]]), ['p_imp_vmprsckl_h.mp3']);
+    assert.deepEqual(heard(a, [['dmg', 9, 100, 'phys', 0, 1, 0, null, null, 'etlchi:s2']]), ['p_imp_vmprsckl_h.mp3']);
   });
 
   test('锡人: her alchemy unit\'s ticks sound; another unit\'s damage-over-time tick stays silent', () => {
@@ -317,6 +317,6 @@ describe('灵知 / 流明 S2 charge stages and 圣聆初雪\'s snow damage (sim 
     assert.deepEqual(heard([fxEvent('kitHit', { x: 0, y: 0, id: 1, k: 'sbell2:enter' })]), ['p_imp_swlprdbl_n.mp3']);
     assert.deepEqual(heard([fxEvent('kitHit', { x: 0, y: 0, id: 1, k: 'sbell2:s2dot', n: 5 })]), ['p_imp_swcvr_h.mp3', 'p_imp_swcvr_h.mp3']);
     a.handleBattleEvents([['skill', 1, 1]]);
-    assert.deepEqual(heard([['dmg', 9, 100, 'arts', 0, 1, 0, null]]), []);
+    assert.deepEqual(heard([['dmg', 9, 100, 'arts', 0, 1, 0, null, null, []]]), []);
   });
 });

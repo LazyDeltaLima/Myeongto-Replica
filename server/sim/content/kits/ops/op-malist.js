@@ -34,6 +34,11 @@ export default {
       },
       install(battle, unit) {
         installFunnelPrune(battle, unit);
+        // S2's second shot is another projectile (skchr_malist_2 `_additionalProjectile` projectile_chr_malist_s2_2): its HIT; the
+        // first (…_s1s2) has no bank
+        battle.on('hit', (c) => {
+          if (c.source === unit && c.dmg.isAttack && c.dmg.isSkill && c.dmg.strike === 1) c.dmg.k = 'malist:s2';
+        }, { owner: unit });
         battle.on('damaged', (ctx) => {
           if (ctx.source !== unit || !unit.mem.malistWon || ctx.target !== unit.mem.malistWon) return;
           unit.mem.malistWon = null;

@@ -84,7 +84,7 @@ export default {
                 key: `${CUT}:${unit.id}`, source: unit, duration: dur + battle.dt, interval: iv, visible: true, data: {}, tags: ['skill'],
                 onTick: ({ battle: b, unit: e, buff }) => {
                   if (!up(unit) || !canTargetEnemy(unit, e, ANY)) { b.removeBuff(e, buff); return; }
-                  b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', 'brigid:cut'] });
+                  b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', 'brigid:cut'], k: [] });
                   // the buff's hit_cnt, 1 → 2 → 3 → 1: which of its three prefabs this cut plays (brigid_s2[cut] ON_BUFF_TRIGGER)
                   const n = ((buff.data.cuts ?? 0) % 3) + 1;
                   buff.data.cuts = n;

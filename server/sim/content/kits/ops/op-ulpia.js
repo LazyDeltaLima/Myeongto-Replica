@@ -203,7 +203,7 @@ export default {
               skill.castHit();
               battle.fx('kitHit', { x: sc, y: sr, id: unit.id, k: 'ulpia:s3reach' }); // its projectile's REACH, enemies or none
               for (const e of battle.foesInRadius(sc, sr, radius)) {
-                battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchor'] });
+                battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchor'], k: [] });
                 if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });
               }
               // the anchor stops: its extra actions (CheckCharSkillAffecting → RespawnCharacter) — on the deployment that threw

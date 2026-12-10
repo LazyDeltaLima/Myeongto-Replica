@@ -146,7 +146,7 @@ function whitw2(bb, chess, def) {
     // `lock`: a strike of a locked drone (the client's attached projectile …_funnel_s3_<n>_attach; the 1 s pulse of a
     // drone still roaming below is its cruise projectile) — `k` the attached projectile's HIT (2026-10-29)
     battle.fx('drone', { x: d.x, y: d.y, id: unit.id, lock: 1, k: 'whitw2:s3lock' });
-    battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * d.ramp, type: 'arts', tags: ['droneAttack'] });
+    battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * d.ramp, type: 'arts', tags: ['droneAttack'], k: [] });
   };
 
   /** @type {Record<string, KitSkill>} */

@@ -204,7 +204,7 @@ function s1Shield(battle, a, src, amount, time) {
   if (!(cap > 0)) return;
   const dec = cap / Math.max(1e-9, time);
   battle.addBuff(a, {
-    key, shield: cap, shieldType: SHIELD_TYPES, blockFx: true, interval: 1, tags: ['tocka'], visible: true, source: src,
+    key, shield: cap, shieldType: SHIELD_TYPES, blockFx: true, interval: 1, tags: ['tocka'], visible: true, source: src, k: 'tocka:s1shield',
     onTick: ({ battle: b, unit: t, buff }) => {
       buff.shield = Math.max(0, buff.shield - dec);
       t.markDirty();
@@ -225,7 +225,7 @@ function s2Fire(battle, src, x, fx, b2, t1) {
   battle.removeBuff(x, fx);
   battle.addBuff(x, {
     key: keyOf(AUTO, src), duration: num(b2.buff_duration), refresh: 'extend', mods: { aspd: num(b2.attack_speed) },
-    interval: POLL, tags: ['tocka'], visible: true, source: src,
+    interval: POLL, tags: ['tocka'], visible: true, source: src, k: 'tocka:s2auto',   // its client buff's audioSignal
     onTick: ({ unit: y }) => { if (y.skill && y.skill.manual && triggerable(y)) y.skill.activate('tocka'); },
   });
   talent1(battle, src, t1);
@@ -274,7 +274,7 @@ function s3Bonus(battle, src, a, b3) {
   const dec = num(b3.bonus_atk_dec_per_sec);
   battle.addBuff(a, {
     key: keyOf(BONUS, src), duration: num(b3.bonus_duration), mods: { atkPct: num(b3.bonus_init_atk) }, interval: 1, tags: ['tocka'],
-    visible: true, source: src,
+    visible: true, source: src, k: 'tocka:s3bonus',
     onTick: ({ unit: t, buff }) => {
       buff.mods = { atkPct: Math.max(0, (buff.mods?.atkPct ?? 0) - dec) };
       t.markDirty();

@@ -49,9 +49,12 @@ export default {
       if (unit.mem.rockFunnel) { /** @type {Profile} */ (unit.profile).funnel = unit.mem.rockFunnel; unit.mem.rockFunnel = null; }
       battle.removeBuff(unit, 'rockr:overload');
     };
+    const s2Sound = (/** @type {Unit} */ unit, /** @type {string} */ at) => (unit.mem.rockDrone && unit.skill?.active ? `rockr:${at}${unit.mem.rockOver ? 'o' : ''}` : null);
     return {
       // her attached drone's projectile HIT, in S1 too (no mode of its own); off in S2 (its onStart takes `funnelMul` away)
-      trait: { funnelK: 'rockr:funnelN' },
+      // S2's own attack: rockr_s_2[attack_start_audio] at her strike (the S2 Attack's BuffToOwnerDuringAbility, `_startEvent`
+      // ON_SPELL_ON) and its `_activeBuffs` on the target it hits, the _overload signals while she holds rockr_s_2[overload]
+      trait: { funnelK: 'rockr:funnelN', strikeK: (_b, u) => s2Sound(u, 'atk'), hitK: (_b, u) => s2Sound(u, 'hit') },
       skills: {
         skchr_rockr_2: {
           kind: 'duration', mods: { aspd: num(bb.attack_speed) },
@@ -110,6 +113,7 @@ export default {
               if (t) place(unit, d, t);
             }
           },
+          endK: ({ unit }) => (unit.mem.rockOver ? 'rockr:ovf' : null),   // rockr_s_2[overload] ON_BUFF_FINISH → rockr_overload_finish
           onEnd({ battle, unit, reason }) {
             const over = unit.mem.rockOver ? battle.time - unit.mem.rockOverAt : 0;
             const d = unit.mem.rockDrone;

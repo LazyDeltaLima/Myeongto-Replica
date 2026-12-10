@@ -154,7 +154,7 @@ export default {
               // `n`: the enemies hit — judge_s_2[aoe]'s AOEDamage gives each its `_buffs` judge_s_2[audio] (`kn`, its sound on each)
               battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1.5, id: unit.id, skill: 'judge:atonement', n: hit.length, targets: hit.map((e) => e.id), kn: 'judge:s2hit' });
               const amount = unit.s.atk * num(b2.atk_scale) * unit.s.atkScaleMul;
-              for (const e of hit) if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', 'judge:atonement'] });
+              for (const e of hit) if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', 'judge:atonement'], k: [] });
             }
           },
           onEnd({ battle, unit }) { if (/** @type {BuffRec | null} */ (unit.findBuff(PROTECT))?.source === unit) battle.removeBuff(unit, PROTECT); },

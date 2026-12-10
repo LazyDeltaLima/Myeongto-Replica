@@ -128,7 +128,7 @@ function lemuen(bb, chess, def) {
     for (const e of battle.foesInColliderRadius(x, y, d2)) {
       if (e.s.flags.untargetable) continue;
       const d = bodyDist(e, x, y);
-      battle.dealDamage(unit, e, { amount: atk * (d <= d1 + 1e-9 ? s1 : s2), type: 'phys', isSkill: true, isSplash: true, tags: ['skill', 'bombard'] });
+      battle.dealDamage(unit, e, { amount: atk * (d <= d1 + 1e-9 ? s1 : s2), type: 'phys', isSkill: true, isSplash: true, tags: ['skill', 'bombard'], k: [] });
     }
   };
   /** @param {Battle} battle @param {Unit} unit @param {LemuenLock[]} locks */
@@ -200,7 +200,7 @@ function lemuen(bb, chess, def) {
         if (A.t + 1e-9 < aimS.dur && !(unit.s.atk * scale > e.hp + e.s.def)) return;
         endAim(battle, unit);
         battle.fx('crit', { x: e.x, y: e.y, id: e.id, src: unit.id, k: ['lemuen:s2hit', 'lemuen:snipe'] }); // its Aim's projectile_chr_lemuen_s2 HIT, the Aim's ON
-        battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', canDodge: false, isSkill: true, tags: ['skill', 'snipe'] });
+        battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', canDodge: false, isSkill: true, tags: ['skill', 'snipe'], k: [] });
         if (skill.active && skill.ammoLeft <= 0) skill.end('ammo');
       },
       onEnd({ battle, unit }) { endAim(battle, unit); },

@@ -82,7 +82,7 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
     assert.ok(heard([['fx', 'mantraGate', 0, 0, { id: 3, k: 'mantra:t2' }]]).includes('p_skill_mtlscn.mp3'));
     assert.ok(heard([['fx', 'mantraArc', 0, 0, { id: 3, target: 20, k: 'mantra:s3' }]]).includes('p_imp_mtelrncpnth_s.mp3'));
     assert.ok(heard([['fx', 'kitHit', 0, 0, { id: 3, k: 'mantra:s1el' }]]).includes('p_imp_mtelrncpnth_d.mp3'));
-    assert.ok(heard([['skill', 4, 1]]).includes('p_atk_prototype_n.mp3'), '铁钳号·原型机\'s skill');
+    assert.ok(heard([['skill', 4, 1, null, null, 'ironmn:pile3s']]).includes('p_atk_prototype_n.mp3'), '铁钳号·原型机\'s skill');
     assert.ok(heard([['fx', 'aoe', 0, 0, { id: 4, skill: 'ironmn:crab', k: 'ironmn:pile3hit' }]]).includes('p_imp_prototype_n.mp3'));
   });
 
@@ -475,7 +475,7 @@ describe('선발 黍 / 老鲤 / 黑键: buff, custom-trigger and charge sounds (
   test('the audio manager: 黑键 entering the field sounds his passive buff beside the deploy sound', { skip: NO_DATA }, () => {
     const a = manager();
     a.setFieldUnits([{ id: 3, kind: 'op', side: 'ally', spine: EBNHLZ }, { id: 5, kind: 'op', side: 'ally', spine: 'char_102_texas' }]);
-    a.handleBattleEvents([['deploy', 3]]);
+    a.handleBattleEvents([['deploy', 3, 0, null, 'ebnhlz:born']]);
     assert.ok(a.played.includes('p_skill_darkholeborn.mp3'), `${a.played}`);
     a.played.length = 0;
     a.handleBattleEvents([['deploy', 5]]);

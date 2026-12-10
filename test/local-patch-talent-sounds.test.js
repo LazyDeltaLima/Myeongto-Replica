@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey, kitKeys, signalAttackKey, tokenModeName } from '../public/js/audio.js';
+import { AudioManager, kitHitKey, kitKeys, tokenModeName } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { loadCharAudio, soundSet, tokenModeSets } from '../tools/assets/skill-mode-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
@@ -84,13 +84,10 @@ describe('the keys of the moments (pure)', () => {
     assert.deepEqual(kitKeys('crit', { id: 2, by: 1 }), []);
     assert.equal(kitHitKey('crit', { id: 2, by: 1 }, unitOf), null);
   });
-  test('실버애쉬 더 레인프로스트: S2 slash (aoe svash2) → its ability ON; S3 impact → the bird projectile HIT', () => {
+  test('실버애쉬 더 레인프로스트: S2 slash (aoe svash2) → its ability ON', () => {
     // the slash's key rides on the kit's 'aoe' event (`k` svash2:s2 / svash2:range: op-svash2.js slash)
     assert.equal(kitHitKey('aoe', { id: 3, skill: 'svash2' }, unitOf), null);
     assert.equal(kitHitKey('aoe', { id: 3, skill: 'svash2Plan' }, unitOf), null);
-    assert.equal(signalAttackKey({ def: 'char_1045_svash2', skillOn: true, skillIndex: 2 }, 'd', false), 'svash2:s3hit');
-    for (const at of ['s', 'a']) assert.equal(signalAttackKey({ def: 'char_1045_svash2', skillOn: true, skillIndex: 2 }, at, false), null, at);
-    assert.equal(signalAttackKey({ def: 'char_1045_svash2', skillOn: false, skillIndex: 2 }, 'd', false), null);
   });
   test('流形 mode names and copy / pull sounds', () => {
     assert.equal(tokenModeName({ tmode: 'Range' }, { skillOn: true, skillIndex: 1 }), 'Range_S2');
@@ -134,10 +131,10 @@ describe('the audio manager', { skip: NO_DATA }, () => {
     a.handleBattleEvents([['fx', 'aoe', 0, 0, { id: 4, r: 2, skill: 'svash2', k: 'svash2:s2' }]]);
     assert.deepEqual(names(a), ['p_atk_snwlprdg_h.mp3']);
     a.played.length = 0;
-    a.handleBattleEvents([['skill', 4, 1]]);
+    a.handleBattleEvents([['skill', 4, 1, null, null, 'svash2:s3born']]);
     assert.equal(names(a).filter((f) => f === 'p_skill_snwfld_s.mp3').length, 1, 'the aura\'s BORN as S3 starts');
     a.played.length = 0;
-    a.handleBattleEvents([['swing', 4, 0.3, 'none'], ['atk', 4, 2, 'none'], ['dmg', 2, 50, 'phys', 0, 4]]);
+    a.handleBattleEvents([['swing', 4, 0.3, 'none'], ['atk', 4, 2, 'none'], ['dmg', 2, 50, 'phys', 0, 4, 0, 0, null, 'svash2:s3hit']]);
     assert.ok(!names(a).includes('p_skill_snwfld_s.mp3'), 'no aura BORN at a strike');
     assert.equal(names(a).filter((f) => f === 'p_imp_snwlprdg_s.mp3').length, 1, 'the bird\'s HIT at the impact');
   });

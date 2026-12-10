@@ -98,7 +98,7 @@ function reed2(bb, chess, def) {
           unit.mem.reedAcc -= 1;
           if (!(dot > 0)) return;
           for (const e of battle.enemies) if (e.alive && !e.hidden && e.findBuff('reed2:scorch')) {
-            battle.dealDamage(unit, e, { amount: unit.s.atk * dot, type: 'arts', isSkill: true, tags: ['skill', 'scorch'] });
+            battle.dealDamage(unit, e, { amount: unit.s.atk * dot, type: 'arts', isSkill: true, tags: ['skill', 'scorch'], k: [] });
           }
         },
       },
@@ -130,7 +130,7 @@ function reed2(bb, chess, def) {
             battle.fx('scorchBurst', { x, y, id: unit.id, r: aoeR, k: 'reed2:s3boom' });
             for (const e of battle.foesInRadius(x, y, aoeR, true)) { // splash around the victim: 中点判定
               if (!e.alive) continue;
-              battle.dealDamage(unit, e, { amount: unit.s.atk * aoe, type: 'arts', isSkill: true, isSplash: true, tags: ['skill', 'scorch'] });
+              battle.dealDamage(unit, e, { amount: unit.s.atk * aoe, type: 'arts', isSkill: true, isSplash: true, tags: ['skill', 'scorch'], k: [] });
               scorch(battle, unit, e);
             }
           }, { owner: unit });

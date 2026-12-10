@@ -178,6 +178,9 @@ function mlyss(bb, chess, def) {
       skchr_mlyss_3: {
         kind: 'duration',
         mods: { atkPct: num(bb.atk) },
+        // mlyss_s_3[range_audio]: mlyss_s_3[buff] gives each of her 流形 mlyss_s_3[token_range_trigger], which creates that audio
+        // buff on a ranged copy (mlyss_wtrman_range[mark]) that is no split one (mlyss_wtrman_summon[override]); one at a time
+        startK: ({ battle, unit }) => (battle.allyUnits.some((t) => isTok(t, tokId, unit) && live(t) && t.mem.mlyss?.ranged && !t.mem.mlyssClone) ? 'mlyss:s3range' : null),
         onStart({ battle, unit, skill }) {
           battle.addDp(unit.ownerId, num(bb.cost));
           battle.fx('dp', { x: unit.x, y: unit.y, id: unit.id, n: num(bb.cost) });

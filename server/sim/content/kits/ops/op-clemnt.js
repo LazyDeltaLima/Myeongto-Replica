@@ -179,9 +179,9 @@ export default {
           // the 0.1 collider (CN client projectile_chr_clemnt_s3: a selector on an "x-5" box range)
           if (!canTargetEnemy(unit, t, GROUND) || !bodyInRange(t, keys)) continue;
           battle.dealDamage(unit, t, { amount: atk * num(b3.s3_atk_scale), type: 'phys', canDodge: false,
-            isSkill: true, tags: ['skill', 'clemnt:bomb'] });
+            isSkill: true, tags: ['skill', 'clemnt:bomb'], k: [] });
           if (hasHp(t)) battle.dealDamage(unit, t, { amount: atk * num(b3.ep_damage_scale), type: 'elemental', element: 'erosion',
-            canDodge: false, isSkill: true, tags: ['skill', 'clemnt:bomb'] });
+            canDodge: false, isSkill: true, tags: ['skill', 'clemnt:bomb'], k: [] });
         }
       }, { owner: unit, holdsBattle: true }));
       skill.ammoLeft--;

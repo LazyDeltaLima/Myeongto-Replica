@@ -57,7 +57,7 @@ function kitMirrorEye(ab) {
       const s = c.source;
       if (/** @type {DamageRec} */ (c.dmg).type !== 'arts' || !s || !s.alive || !(dur > 0)) return;
       // (`source`: 镜眼 — the status's applier, whose binding draws the buff's enemy_acrefm_buff on the operator; display only)
-      b.addBuff(s, { key: 'ab:acrefmSlow', duration: dur, refresh: 'replace', visible: true, mods: { aspd }, source: c.target, fxTag: 'buff:acrefm[atk-spd-down]' });
+      b.addBuff(s, { key: 'ab:acrefmSlow', duration: dur, refresh: 'replace', visible: true, mods: { aspd }, source: c.target, fxTag: 'buff:acrefm[atk-spd-down]', k: 'acrefm:slow' });
     },
   }];
 }
