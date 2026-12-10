@@ -1056,6 +1056,9 @@ export function resolveHit(b, u, prof, target, info, x, y) {
     // A volley shares one talent roll and attackId; extra drones never duplicate the body.
     // [ASSUMED] Body instances precede additions at the existing projectile impact; a multi-hit volley keeps one ramp.
     const attachedFunnel = !!prof.funnelMul && prof.funnelBodyHits !== 0;
+    // a drone-only volley's drones: every target after the first (the body's own shot, 荒芜拉普兰德 S2) — each hit is its drone's
+    const drone = !!prof.funnelMul && !attachedFunnel && (info.index ?? 0) > 0;
+    const droneK = (/** @type {number} */ i) => (typeof prof.funnelK === 'function' ? prof.funnelK(i) : prof.funnelK);
     if (!attachedFunnel) mulT *= funnelMul;
     const hits = prof.hitsFn ? prof.hitsFn(b, /** @type {ProfiledUnit} */ (u), info) : Math.max(1, prof.hits || 1);
     // `hitDmgMul` (professions.js header): each instance's 伤害倍率 — the DamageInfo `mul`, after DEF / RES — and only the
@@ -1074,8 +1077,8 @@ export function resolveHit(b, u, prof, target, info, x, y) {
     for (let h = 0; h < hits && target.alive; h++) {
       /** @type {DamageIn} */
       const d = { amount: atk * scale * mulT * (attachedFunnel ? funnelMul : 1), type: baseType, isAttack: !attachedFunnel, isSkill: info.isSkill,
-        tags: attachedFunnel ? [...(prof.tags || []), 'addition', 'funnel'] : (prof.tags || []), attackId, strike: h, signal: info.signal,
-        k: attachedFunnel ? prof.funnelK : info.k ?? (h === 0 ? ownK : restK) };   // (the drone's own projectile's HIT; a kit's hit that names its sound)
+        tags: attachedFunnel ? [...(prof.tags || []), 'addition', 'funnel'] : drone ? [...(prof.tags || []), 'funnel'] : (prof.tags || []), attackId, strike: h, signal: info.signal,
+        k: attachedFunnel ? droneK(h) : drone ? droneK((info.index ?? 1) - 1) : info.k ?? (h === 0 ? ownK : restK) };   // (the drone's own projectile's HIT; a kit's hit that names its sound)
       if (split != null) { d.mul = split; if (h > 0) d.noSp = true; }
       dealtMain += b.dealDamage(u, target, d);
     }

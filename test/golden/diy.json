@@ -58,8 +58,8 @@
       ],
       "enemies": {"enemy_1267_nhpbr_2":[36,36,0,24142,472980],"enemy_1270_nhstlk_2":[27,27,0,5365,1031956],"enemy_9006_actoxi":[30,30,0,1633,1074954]},
       "hooks": [1,128,5834,442,442,5543,5543,0,110,118,212,211,29,35368,1203,15,93,0,1,110,0,0,0],
-      "events": {"atk":493,"deploy":32,"die":118,"dmg":5543,"engage":12,"face":31,"fx":669,"skill":423,"spawn":120,"status":1503,"swing":476},
-      "fx": {"bombardShell":98,"burst":167,"enemyShot":30,"explode":188,"kitHit":103,"summon":12,"wisdelOverload":5,"zone":66},
+      "events": {"atk":493,"deploy":32,"die":118,"dmg":5543,"engage":12,"face":31,"fx":1417,"skill":423,"spawn":120,"status":1503,"swing":476},
+      "fx": {"bombardShell":98,"burst":167,"enemyShot":30,"explode":188,"kitHit":851,"summon":12,"wisdelOverload":5,"zone":66},
       "snaps": "edfb9ec7 de215979 7bc25f0e 42924609 35d366c4 a1c3d553 b129d0b8 27ba65ab ae740cdc b7425a58 bd27d473 35512e79 9f5f0623 b04c9cd9 867edaae 7f50c9ad b5531215 3947149c 4e6c17c1 1571724b"
     },
     "diy-002": {
@@ -105,8 +105,8 @@
       ],
       "enemies": {"enemy_1006_shield_3":[21,15,5,26773,2462194],"enemy_1043_zomsbr":[66,66,0,0,607190],"enemy_1402_tgshd_2":[36,28,3,6959,1484970]},
       "hooks": [1,157,6900,701,701,13470,13452,6090,120,131,378,377,23,60301,4526,25,123,8,1,120,0,0,18],
-      "events": {"atk":858,"deploy":34,"die":123,"dmg":13452,"engage":12,"face":23,"fx":9071,"heal":11,"leak":8,"skill":755,"spawn":143,"status":3062,"swing":741,"voidHit":19},
-      "fx": {"bombardShell":138,"burst":312,"chen3Qi":816,"chen3Respawn":6,"chen3Vanish":6,"dodge":18,"evadeReady":103,"explode":380,"expose":6617,"kitHit":332,"summon":8,"swordStorm":329,"teleport":1,"wisdelOverload":5},
+      "events": {"atk":858,"deploy":34,"die":123,"dmg":13452,"engage":12,"face":23,"fx":9938,"heal":11,"leak":8,"skill":755,"spawn":143,"status":3062,"swing":741,"voidHit":19},
+      "fx": {"bombardShell":138,"burst":312,"chen3Qi":816,"chen3Respawn":6,"chen3Vanish":6,"dodge":18,"evadeReady":103,"explode":380,"expose":6617,"kitHit":1199,"summon":8,"swordStorm":329,"teleport":1,"wisdelOverload":5},
       "snaps": "2d107a8e 77eeddad 12244d18 818e9814 63338e87 cd987330 baf16e51 9b40ea84 adee7079 bcb48187 45ebca30 e6d6215e 3e77c72c 40978da8 d1d31fe6 68a13769 67d7a17e 3d910803 699be2c5 e6c71975 51c36849 3f49a43d 25e3b1d2"
     },
     "diy-003": {

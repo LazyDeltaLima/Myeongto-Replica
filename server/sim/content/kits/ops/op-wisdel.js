@@ -71,7 +71,9 @@ const inRange = (battle, unit) => battle.enemiesInKeys(unit.rangeKeys || [], uni
 
 const WIS_SPLASH = 0.9, WIS_S1_SPLASH = 1.1, WIS_S3_SPLASH = 2.5, WIS_WARD_MAX = 3;
 /** The hit behaviours of her shots: aftershocks when the shot stops, `_delayAfterReached` after it reaches (s). */
-const SHOCK_AT = 0.15, S1_SHOCKS_AT = Object.freeze([0.5, 0.65]);
+const SHOCK_AT = 0.15;
+/** S1_Shock's two projectiles (projectile_chr_wisdel_s1_shock / _shock2): `_delayAfterReached` (s), and the HIT of each. */
+const S1_SHOCKS = Object.freeze(/** @type {const} */ ([[0.5, 'wisdel:shock'], [0.65, 'wisdel:shock2']]));
 /** S2_Overload's MultiRangedAttack `_triggerDelta` and projectile_chr_wisdel_s2's `_delayToStart` (s). */
 const OL_GAP = 0.1, OL_DELAY = 0.1;
 /** Her summon 魂灵之影 (T2 死魂灵的余息, S3 爆裂黎明). */
@@ -142,8 +144,8 @@ function wisdelWard(bb) {
 
 /**
  * What one blast of hers takes (wisdel's `blast`; `afterHitOf` gives all but the position).
- * @typedef {{ x: number, y: number, scale?: number, radius?: number, at?: number[], after?: number, stun?: number,
- *   prob?: number, air?: boolean, primary?: boolean, shockKey?: string | null }} BlastOpts
+ * @typedef {{ x: number, y: number, at: ReadonlyArray<readonly [number, string]>, scale?: number, radius?: number, after?: number,
+ *   stun?: number, prob?: number, air?: boolean, primary?: boolean }} BlastOpts
  */
 /** @type {KitFn} */
 function wisdel(bb, chess, def) {
@@ -151,7 +153,8 @@ function wisdel(bb, chess, def) {
   const t0 = talentBb(chess, 0);
   const tb = chess?.trait?.bb || {};
   const append = num(tb['attack@append_atk_scale'], 0.5);
-  const shocks = num(tb['attack@enable_third_attack']) ? [SHOCK_AT, SHOCK_AT] : [SHOCK_AT];
+  /** The trait's aftershocks, [delay, sound]: the shot's own second (third) hit behaviour as it stops, so its own HIT `k`. @param {string} k @returns {Array<[number, string]>} */
+  const shocks = (k) => (num(tb['attack@enable_third_attack']) ? [[SHOCK_AT, k], [SHOCK_AT, k]] : [[SHOCK_AT, k]]);
   const mainScale = num(t0['attack@main_atk_scale'], 1.15);
   const markProb = num(t0['attack@prob'], 0.15), bombScale = num(t0['attack@bomb_atk_scale'], 1.5);
   const bombStun = num(t0['attack@stun'], 1), bombR = num(t0['attack@range_radius'], 1.1);
@@ -173,12 +176,12 @@ function wisdel(bb, chess, def) {
     battle.addBuff(e, { key: markKey(unit), duration: Infinity, source: unit, visible: true });
   };
   /**
-   * One blast at (x, y) (the main target `main`): splash + aftershocks of `after` × ATK, `at` s after it (× main_atk_scale
-   * on the main target). `stun` stuns every enemy the blast hits; `prob` = the 残影 explosion chance of the aftershocks;
+   * One blast at (x, y) (the main target `main`): splash + aftershocks of `after` × ATK, one per `at` [s after it, the HIT it
+   * sounds on each enemy] (× main_atk_scale on the main target). `stun` stuns every enemy the blast hits; `prob` = the 残影 explosion chance of the aftershocks;
    * `air` = air units are hit too (S3). `primary` = the engine already dealt the main hit and its splash.
    * @param {Battle} battle @param {Unit} unit @param {Unit} main @param {BlastOpts} opts
    */
-  const blast = (battle, unit, main, { x, y, scale = 1, radius = WIS_SPLASH, at = shocks, after = append, stun = 0, prob = markProb, air = false, primary = false, shockKey = null }) => {
+  const blast = (battle, unit, main, { x, y, scale = 1, radius = WIS_SPLASH, at, after = append, stun = 0, prob = markProb, air = false, primary = false }) => {
     if (!primary) {
       for (const e of battle.foesInRadius(x, y, radius, true)) {
         if (e.isFlying && !air) continue;
@@ -188,11 +191,11 @@ function wisdel(bb, chess, def) {
     }
     mark(battle, unit, main);
     const seq = unit.deploySeq;
-    for (const when of at) {
+    for (const [when, k] of at) {
       battle.after(when, () => {
         if (unit.deploySeq !== seq) return;
         const foes = battle.foesInRadius(x, y, radius, true).filter((e) => !e.isFlying || air);
-        if (shockKey && foes.length) battle.fx('kitHit', { x, y, id: unit.id, k: shockKey, n: foes.length }); // the aftershock's projectile HIT, on each
+        if (foes.length) battle.fx('kitHit', { x, y, id: unit.id, k, n: foes.length });
         for (const e of foes) {
           if (!e.alive) continue;
           battle.dealDamage(unit, e, { amount: unit.s.atk * after * (e === main ? mainScale : 1), type: 'phys', isSplash: true, tags: ['aftershock'], k: [] });
@@ -239,7 +242,8 @@ function wisdel(bb, chess, def) {
   const s1Stun = num(bb.stun_duration, 1);
   return {
     // the trait's aftershocks and the talents are this kit's own blast (it replaces the branch's afterHit)
-    trait: { splashRadius: WIS_SPLASH, afterHit: afterHitOf({}) },
+    // (a shot of S2's — its targeting makes it `isSkill` — is projectile_chr_wisdel_s2; S1 and S3 have their own afterHit)
+    trait: { splashRadius: WIS_SPLASH, afterHit: (battle, unit, target, info) => afterHitOf({ at: shocks(info.isSkill ? 'wisdel:s2' : 'wisdel:n') })(battle, unit, target, info) },
     skills: {
       // 定点清算 (AUTO, attack SP): the next attack — wider splash, 2 more aftershocks at append_atk_scale, every target stunned
       skchr_wisdel_1: {
@@ -249,7 +253,7 @@ function wisdel(bb, chess, def) {
           onEachHit({ battle, unit, target }) { // the main target and every splash victim (the aftershocks stun in blast)
             if (target?.alive && target.side === 'enemy') battle.applyStatus(target, 'stun', { duration: s1Stun, source: unit });
           },
-          afterHit: afterHitOf({ at: [...shocks, ...S1_SHOCKS_AT], after: num(bb.append_atk_scale, 0.9), radius: WIS_S1_SPLASH, stun: s1Stun, shockKey: 'wisdel:bomb' }),
+          afterHit: afterHitOf({ at: [...shocks('wisdel:s1'), ...S1_SHOCKS], after: num(bb.append_atk_scale, 0.9), radius: WIS_S1_SPLASH, stun: s1Stun }),
         },
       },
       // 饱和复仇: ATK +atk, base attack time −0.7 s, 3 targets; 过载 (second half): 4 shots at random targets
@@ -267,7 +271,7 @@ function wisdel(bb, chess, def) {
         attack: {
           atkScale: num(bb['attack@atk_scale_3'], 1.9), splashRadius: WIS_S3_SPLASH, groundOnly: false, canHitFly: true,
           swingK: 'wisdel:s3mark',   // AimEff marks the target as the attack starts: wisdel_s_3_mark[target]'s audioSignal
-          afterHit: afterHitOf({ radius: WIS_S3_SPLASH, prob: num(bb['attack@prob'], 1), air: true }),
+          afterHit: afterHitOf({ at: shocks('wisdel:s3'), radius: WIS_S3_SPLASH, prob: num(bb['attack@prob'], 1), air: true }),
         },
         onStart({ battle, unit }) {
           for (let i = 0; i < Math.max(1, num(bb.max_cnt, 2)); i++) placeWard(battle, unit, i === 0 ? num(bb.sp) : 0);
@@ -280,7 +284,7 @@ function wisdel(bb, chess, def) {
           if (c.source !== unit || !c.dmg?.isAttack || c.dmg.isSplash || c.dmg.tags?.includes('wisdelShot')) return;
           c.dmg.mul = num(c.dmg.mul, 1) * mainScale;
         }, { owner: unit });
-        // S1's shot: S1_Common's projectile_chr_wisdel_s1 HIT, on each enemy of its blast (its aftershocks: `shockKey`)
+        // S1's shot: S1_Common's projectile_chr_wisdel_s1 HIT, on each enemy of its blast (its aftershocks: `blast`'s `at`)
         if (sid === 'skchr_wisdel_1') battle.on('hit', (c) => {
           if (c.source === unit && c.dmg.isAttack && c.dmg.isSkill) c.dmg.k = 'wisdel:s1';
         }, { owner: unit });
@@ -340,8 +344,9 @@ function wisdel(bb, chess, def) {
           if (t) {
             const { x, y } = t;
             battle.after(OL_DELAY, () => {
-              battle.fx('bombardShell', { x, y, id: unit.id, r: WIS_SPLASH, t: 0, k: 'wisdel:s2' });
-              blast(battle, unit, t, { x, y, scale: num(bb['attack@atk_scale_ol'], 0.7) });
+              const hits = battle.foesInRadius(x, y, WIS_SPLASH, true).some((e) => !e.isFlying);   // (HIT: none on an emptied spot)
+              battle.fx('bombardShell', { x, y, id: unit.id, r: WIS_SPLASH, t: 0, ...(hits ? { k: 'wisdel:s2' } : null) });
+              blast(battle, unit, t, { x, y, at: shocks('wisdel:s2'), scale: num(bb['attack@atk_scale_ol'], 0.7) });
             });
           }
           if (left > 1) battle.after(gap, () => shot(left - 1), { owner: unit });

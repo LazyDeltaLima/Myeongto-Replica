@@ -193,8 +193,9 @@ export default {
       const len = hypot(dx, dy);
       if (len > 1e-9) { dx /= len; dy /= len; } else { const [fr, fc] = unit.fwd; dx = fc; dy = fr; }
       const ahead = DASH_SPEED * Math.max(0, num(b2['attack@move_ahead_time'], 0.5));
-      // (render/fxgame.js boomerangOn: her trail runs on to (tx, ty) at `speed`, then comes back)
-      battle.fx('boomerangAhead', { x: ctx.x, y: ctx.y, id: unit.id, tx: ctx.x + dx * ahead, ty: ctx.y + dy * ahead, speed: DASH_SPEED });
+      // (render/fxgame.js boomerangOn: her trail runs on to (tx, ty) at `speed`, then comes back); `k`: as it turns back
+      // (NarantS2Movement's own signal, whether she still stands or not)
+      battle.fx('boomerangAhead', { x: ctx.x, y: ctx.y, id: unit.id, tx: ctx.x + dx * ahead, ty: ctx.y + dy * ahead, speed: DASH_SPEED, k: [['narant:comeback', ahead / DASH_SPEED]] });
       battle.addProjectile({ from: { x: ctx.x, y: ctx.y }, to: { x: ctx.x + dx * ahead, y: ctx.y + dy * ahead }, speed: DASH_SPEED, visual: 'boomerang', source: unit, hitDead: true,
         onHit: (/** @type {{ x: number, y: number }} */ c) => {
           const back = /** @type {{ x: number, y: number, tx: number, ty: number } | null} */ (ctx.comeBack(c.x, c.y));
@@ -219,9 +220,10 @@ export default {
       const n = count(b3['attack@aoe.max_target'], 3), scale = num(b3.atk_scale_aoe, 1), slug = num(b3.sluggish);
       const foes = enemiesInGrid(battle, unit, AROUND, { n, canHitFly: true });
       // `targets`: the enemies it strikes (narant_s_3[AOE]'s AOEDamage `_hitEffectKey` on each; render/fx/kitofficial.js 'aoe')
-      battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1, id: unit.id, skill: 'narant:sunswallower', targets: foes.map((e) => e.id) });
+      // `k`: the caught boomerang itself (its projectile's STOP); the blast's damage has no bank (AOEDamage's narant_s3_AOE_hit)
+      battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1, id: unit.id, skill: 'narant:sunswallower', targets: foes.map((e) => e.id), k: 'narant:s3stop' });
       for (const e of foes) {
-        battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'narant:blast'] });
+        battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'narant:blast'], k: [] });
         if (e.alive && slug > 0) battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });
       }
     };

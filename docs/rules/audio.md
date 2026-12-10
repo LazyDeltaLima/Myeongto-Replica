@@ -669,7 +669,7 @@
   - 판 시작에 켜지는 스킬: 첫 전장은 `field.units`로 유닛이 이미 등록된 채 'skill' → 'spawn' 순서로 와서, 'spawn'의 재등록이 `skillOn`을 지워 평타 소리가 났다. 같은 묶음에 켜짐이 있으면 유지한다(우타게 S2·텍사스 디 오메르토사 S2·안젤리나 더 멜로우 위시 S1).
   - 스킬이 타격에 끝나면(`charges`) 열린 스윙이 지워져 같은 타격의 둘째 발·스플래시가 무음이었다 → 첫 착탄의 스윙(스킬 중 휘두른 것만)을 이어받는다: 미니멀리스트 S2 둘째 발(그 피해의 `k`), 에이야퍄들라 S2·벨로네 S1·헬라그 S1·님프 S2의 다른 대상.
   - 슈 S3: 공격 묶음은 FirstSucceed(Attack → Heal) — 적을 치면 키트 'swing' 신호 `Attack`으로 자식 1(START·HIT `attack.2.1`), 적 없이 치유하면 자식 2.
-  - 위셔델 S1: 사격 `wisdel:s1`(`projectile_chr_wisdel_s1` HIT, 대상마다), 여진은 라운드마다 kitHit `wisdel:bomb`(`projectile_chr_wisdel_s1_shock` HIT, 대상 수 `n`).
+  - 위셔델 S1: 사격 `wisdel:s1`(`projectile_chr_wisdel_s1` HIT, 대상마다), 여진은 라운드마다 kitHit(대상 수 `n`) — 키는 「스킬·재능 투사체 소리」 위셔델 여진 불릿.
   - 쏜즈 더 로드스타 S2: 연금 유닛 착지 `thorn2:s2`(`projectile_chr_thorn2_s2` REACH, 첫 fx `zone`의 `reach`), 틱은 적마다 `thorn2:s2hit`(`thorn2_s2_damage` ON_BUFF_TRIGGER PlayAudio, 'dmg' 9번째 칸). 그 투사체의 STOP은 2026-12-08부터 영역이 끝날 때 → 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S1·S2.
   - 울피아누스 S3: 닻 착지 kitHit `ulpia:s3reach`(`projectile_chr_ulpia_s3` REACH, 적이 없어도).
 - 목록 지금 10건(모두 `none`). 근거는 뱅크 이름 대조이고 프리팹까지 읽지는 않았다.
@@ -851,7 +851,9 @@
     `Funnel1~3`)이 따로 쏘는 투사체 — 그 HIT(`p_imp_funnel_d`·`p_imp_whtolfdrkslfnl_n`·`p_atk_elecwandfunnel_n`, 미니멀리스트 것은 뱅크 없음).
     sim은 드론 추가 피해를 공격 착탄과 같은 순간에 주므로(`ai.js resolveHit`, 태그 `funnel`) **'dmg' 7번째 칸 2**(`damage.js dotFlag`,
     `docs/SIM.md`)로 표시하고, 오디오는 그것을 공격 착탄 회차에서 빼고 키트의 `funnelK`('dmg' 10번째 칸)로 낸다(전에는 「스플래시」로 잡혀 평타 착탄음이 한 번 더 났다).
-    스킬 중에는 그 스킬이 도는 모드의 드론(2026-11-04, 공식 클라에서 확인): 쉐라·락락 S1은 전용 모드가 없어 Default 드론, 라플란드 더 데카덴차 S1은 `S1Funnel1~3` 중 `…_s1_1`만 뱅크(`p_imp_whtolfdrkslfnl_d`, 키 `whitw2:funnelS1`), 락락 S2(`S2Funnel`)는 HIT 뱅크가 없어 무음. 그녀의 S2(`…_s2_1~6`)는 `_overrideAudioSignal`이 `…_funnel_s2`라 HIT `p_imp_whtolfdrkslfnl_h`가 있다(2026-12-10 프리팹 — 「뱅크가 없다」고 적었던 것은 틀림; 아직 우리 것은 안 냄).
+    스킬 중에는 그 스킬이 도는 모드의 드론(2026-11-04, 공식 클라에서 확인): 쉐라·락락 S1은 전용 모드가 없어 Default 드론, 라플란드 더 데카덴차 S1은 `S1Funnel1~3` 중 `…_s1_1`만 뱅크(`p_imp_whtolfdrkslfnl_d`, 키 `whitw2:funnelS1`), 락락 S2(`S2Funnel`)는 HIT 뱅크가 없어 무음. S1에서 둘째·셋째 드론은 무음(2026-12-10, 전에는 드론마다 `…_s1_1`을 냈다 — `funnelK`가 드론 번호를 받는 함수). 그녀의 S2(`…_s2_1~6`)는 `_overrideAudioSignal`이 `…_funnel_s2`라
+    드론마다 HIT `p_imp_whtolfdrkslfnl_h`(`whitw2:s2`, 상한 1 — 2026-12-10, 전에는 드론도 본체 착탄음을 냈다): `funnelBodyHits` 0인 공격에서 첫 대상(본체의 탄) 뒤의 대상은 드론이므로 `ai.js resolveHit`이 태그
+    `funnel`('dmg' 7번째 칸 2)과 `funnelK`를 싣는다. 재발 방지: `test/content/kits_alt_t6.test.js` 「6_18 荒芜拉普兰德 S1 / S2」.
   - 쉐라(오퍼레이터) S2: 풀어 놓은 드론 `Funnel_0`(`…_kjera_funnel_s2_1`)만 뱅크가 있다(`Funnel_1`의 `…_s2_2`는 없음) → 키트 fx `drone`에
     드론 번호 `i`를 실어 `i` 0의 타격마다 HIT `p_imp_funnel_h`, 그리고 그 투사체의 `TriggerAudioSignalBehaviour`(OnHitTarget: `_preDelay` 0.6초
     ÷ 능력 재생 속도 뒤 `PlayBehaviourAudio`, 공식 클라에서 확인)로 0.6초 뒤 `p_imp_funnel_end_h` [추정·엔진: 능력 재생 속도를 1로 봄].
@@ -877,6 +879,15 @@
     더 살아 영역이 끝날 때 멈춘다 → 키트 fx `zone`의 `k`에 `['thorn2:s1stop' | 'thorn2:s2stop', 영역 시간]`(STOP `p_atk_trshldacyd_h`). S1 착지 REACH
     `p_imp_trshldacy_d`(`Projectile.DealProjectileReached`)는 아군 오라라 타격이 없어 안 났다 → 같은 fx의 `thorn2:s1`. [추정·엔진: 날아가는 시간(속도 10)은
     키트 영역처럼 0으로 봄 — 영역 시작도 같이 옮길 일] 재발 방지: `test/audio-skill-projectiles.test.js` 「引星棘刺 S1 / S2 unit stop」.
+  - 위셔델(선발) 여진(2026-12-10, 투사체·스킬 프리팹 + 공식 클라): 평타·S1·S2·S3의 탄(`projectile_chr_wisdel_default`·`_s1`·`_s2`·`_s3`)은 저마다 `ScaleableHitBehaviour` 셋을 가진다 — 닿을 때 본체,
+    0.15초 뒤 멈출 때 여진(`_onlyCheckHitWhenStop`), 모듈이 있으면 하나 더. 멈출 때의 타격도 `HitBehaviour.OnProjectileStop` → `DealHitTarget` → `Projectile.OnHitTarget`이라 맞은 적마다 **같은 탄의 HIT**을 한 번 더
+    낸다(공식 클라에서 확인) → 여진마다 kitHit `wisdel:n`·`s1`·`s2`(상한 1, 과부하 포격도)·`s3`(전에는 S1 말고 모두 무음, S1의 첫 여진은 다음 둘의 소리를 냈다). S1의 0.5초·0.65초 여진은 `S1_Shock`
+    (`DuoRangedAttack`)의 다른 투사체 둘 `…_s1_shock`·`…_s1_shock2`의 HIT(`wisdel:shock`·`shock2`, 같은 파일·상한은 따로). 재능 1 잔영 폭발은 `wisdel_t_1[projectile_shock]` PlayAudio `WISDEL_T_BOMB`(`wisdel:bomb`).
+    키트의 `at`이 여진마다 시각과 소리를 함께 가진다(`op-wisdel.js blast`). 재발 방지: `test/audio-cue-links.test.js` 「the kits' events carry their buff and trigger sound keys in a battle」.
+  - 나란투야(선발) 부메랑(2026-12-10, 투사체 프리팹 + 공식 클라): S2는 앞으로 0.5초 더 간 뒤 돌아서는 순간 `NarantS2Movement`가 `narant_projectile_comeback`(`p_atk_nghtmrdisrsnbk_h`)을 낸다 → fx `boomerangAhead`의 `k`
+    `[['narant:comeback', 그 시간]]`. S3는 돌아온 부메랑이 손에 닿아 멈출 때의 STOP `p_atk_slyrnghtmrdisrsn_s` — 셋 중 `projectile_chr_narant_s3` 하나만 뱅크가 있어 공격마다 한 번(`NarantS3Movement`: 되돌아와 닿으면
+    수명 0.01초가 남아 멈춤) → 회수 폭발 fx `aoe`의 `k` `narant:s3stop`. 그 폭발의 피해는 버프 `narant_s_3[AOE]`의 `AOEDamage`(신호 `narant_s3_AOE_hit`, 뱅크 없음)라 무음(`k` `[]`; 전에는 S3 착탄음이 났다).
+    재발 방지: 위와 같은 시험.
   - 위셔델(선발) S3: 공격 묶음(`_mainAbility`, 자식 모두)의 `AimEff`가 대상에 `wisdel_s_3_mark[target]`(audioSignal `WISDEL_S3_MARK`, `p_atk_dkmrcaygnam`)
     → 휘두름마다(`MainAttack`과 달리 `AimEff`에는 `_waitForAttackEvent`가 없어 시전 순간에 붙음, 공식 클라에서 확인). `WISDEL_S3_BOMB_EFF`는 그 신호를 내는 곳이 EN 클라 캐릭터·스킬·투사체
     프리팹과 버프 템플릿에 없다 — 안 냄.

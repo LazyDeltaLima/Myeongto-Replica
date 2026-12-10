@@ -25,7 +25,6 @@ const FALLBACK_MAX = 6;
 const REPEATED = Object.freeze({
   // 娜仁图亚 / 澄闪 (自选, 2026-11-29): each boomerang / drone hit is a projectile's HIT of its own
   'char_4138_narant S2': [8, "strikes: S2 恶魇's boomerang hit and its way back's hits"],
-  'char_4138_narant S3': [11, 'strikes: S3 吞日\'s three boomerangs per attack'],
   // (14 / 10 since 信标的愤怒's blast lands 0.32 s after the roll, apart from the drone hits: its damage takes the same fallback)
   'char_377_gdglow S1': [14, 'strikes: each skill drone hit (her funnels, one each attack interval) and blast landing, beside her own shot'],
   'char_377_gdglow S2': [10, 'strikes: each skill drone hit (her funnels) and blast landing, beside her own shot'],

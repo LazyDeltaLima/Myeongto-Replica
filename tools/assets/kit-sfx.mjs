@@ -31,9 +31,15 @@ export const KIT_HIT_BANKS = Object.freeze({
   // 赤刃明霄陈: S2 slashes, S3 剑气 (projectile_chr_chen3_s3)
   'chen3:s2': 'battle.ON_ABILITY_HIT.skchr_chen3_2',
   'chen3:s3': 'battle.ON_PROJECTILE_HIT.projectile_chr_chen3_s3',
-  // 维什戴尔: S2 aftershock shells, the 残影 bomb, the shade's (wisdel_wward) shot
+  // 维什戴尔: an aftershock is its shot's own HIT again (the projectile's ScaleableHitBehaviour `_onlyCheckHitWhenStop`) — her normal
+  // attack's, S2's (its overload shells too), S3's, S1's ('wisdel:s1' below); S1's two later ones are projectiles of their own
+  // (S1_Shock's DuoRangedAttack); the 残影 bomb (wisdel_t_1[projectile_shock] PlayAudio); the shade's (wisdel_wward) shot
+  'wisdel:n': 'battle.ON_PROJECTILE_HIT.projectile_chr_wisdel_default',
   'wisdel:s2': 'battle.ON_PROJECTILE_HIT.projectile_chr_wisdel_s2',
-  'wisdel:bomb': 'battle.ON_PROJECTILE_HIT.projectile_chr_wisdel_s1_shock',
+  'wisdel:s3': 'battle.ON_PROJECTILE_HIT.projectile_chr_wisdel_s3',
+  'wisdel:shock': 'battle.ON_PROJECTILE_HIT.projectile_chr_wisdel_s1_shock',
+  'wisdel:shock2': 'battle.ON_PROJECTILE_HIT.projectile_chr_wisdel_s1_shock2',
+  'wisdel:bomb': 'battle.ON_CUSTOM_TRIGGER.WISDEL_T_BOMB',
   'wisdel:token': 'battle.ON_PROJECTILE_HIT.projectile_chr_wisdel_token',
   // 丰川祥子: a note reaching its target, by note kind (render/fxgame.js names them alike)
   'oblvns:base': 'battle.ON_PROJECTILE_HIT.projectile_chr_oblvns',
@@ -51,8 +57,7 @@ export const KIT_HIT_BANKS = Object.freeze({
   'oblvns:pianoBorn': 'battle.ON_PROJECTILE_BORN.projectile_chr_oblvns_s2_t',
   'oblvns:organBorn': 'battle.ON_PROJECTILE_BORN.projectile_chr_oblvns_s2_slow_t',
   'oblvns:s3Born': 'battle.ON_PROJECTILE_BORN.projectile_chr_oblvns_s3_phy',
-  // 荒芜拉普兰德: a drone's strike (S3 wolves: funnel_s3; S1 / S2 drones: funnel_s1_1 / funnel_s2)
-  'whitw2:s1': 'battle.ON_PROJECTILE_HIT.projectile_chr_whitw2_funnel_s1_1',
+  // 荒芜拉普兰德: a drone's strike (S3 wolves: funnel_s3; S2 drones: funnel_s2; S1's: 'whitw2:funnelS1' below)
   'whitw2:s2': 'battle.ON_PROJECTILE_HIT.projectile_chr_whitw2_funnel_s2',
   'whitw2:s3': 'battle.ON_PROJECTILE_HIT.projectile_chr_whitw2_funnel_s3',
   // 蕾缪安 S3 (maintainer report 2026-10-07): the lock mark (its buff's show effect), the bombardment's start (S3_End mode
@@ -194,6 +199,10 @@ export const KIT_HIT_BANKS = Object.freeze({
   'gdglow:boom3': 'battle.ON_PROJECTILE_STOP.projectile_chr_gdglow_funnel_s3_boom',
   // 至简 S2: the second shot of the next attack (skchr_malist_2 `_additionalProjectile`; the first, …_s1s2, has no bank)
   'malist:s2': 'battle.ON_PROJECTILE_HIT.projectile_chr_malist_s2_2',
+  // 娜仁图亚: S2's boomerang turning back (NarantS2Movement, projectile_chr_narant_s2), S3's caught (projectile_chr_narant_s3
+  // STOP; the two beside it, …_s3_1 / _2, have no such bank)
+  'narant:comeback': 'battle.ON_CUSTOM_TRIGGER.narant_projectile_comeback',
+  'narant:s3stop': 'battle.ON_PROJECTILE_STOP.projectile_chr_narant_s3',
   // 荒芜拉普兰德 S3: the wolves released (cruise projectiles …_funnel_s3_<n>, `_overrideAudioSignal` …_funnel_s3: BORN), a
   // roaming wolf marking the enemy it found (its MovementController's buff, audioSignal whitw2_find_target_mark: SHOW_EFFECT),
   // a locked wolf's strike (…_funnel_s3_<n>_attach → …_funnel_s3_attach: HIT)

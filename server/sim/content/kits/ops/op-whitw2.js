@@ -159,7 +159,7 @@ function whitw2(bb, chess, def) {
     skchr_whitw2_1: {
       kind: 'toggle',
       mods: { atkPct: num(bb.atk) },
-      attack: { funnelK: 'whitw2:funnelS1' },   // the S1 mode's S1Funnel1 (S1Funnel2 / 3 have no HIT bank)
+      attack: { funnelK: (/** @type {number} */ drone) => (drone === 0 ? 'whitw2:funnelS1' : null) },   // the S1 mode's S1Funnel1 (S1Funnel2 / 3 have no HIT bank)
       targeting: { rangeGrid: WHOLE_FIELD, showOwnRange: true },
       onStart({ unit }) { unit.mem.lazyLock = null; },
     },
@@ -177,6 +177,7 @@ function whitw2(bb, chess, def) {
         hits: 1,
         // 0: no attached body — the body is the attack's own first target (above); the ramp stays inside the drone hits
         funnelBodyHits: 0,
+        funnelK: 'whitw2:s2',   // every drone's (projectile_chr_whitw2_funnel_s2_1–6: `_overrideAudioSignal` …_funnel_s2), the body its mode's impact
         funnelMul(battle, unit, target, info) {
           if (info?.index === 0) return 1;
           const f = unit.profile?.funnel || { init: 0.2, delta: 0.15, max: 1.1 };

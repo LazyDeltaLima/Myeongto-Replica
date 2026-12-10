@@ -185,6 +185,11 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
       [chess('chess_char_6_18_a'), 'drones', 'whitw2:s3born'], [chess('chess_char_3_20_a'), 'drone', 'kjera:s2end'],
       [diy('char_377_gdglow', 0), 'drone', 'gdglow:s1end'], [diy('char_4247_oxi', 2), 'oxiWave', 'oxi:s3fire', 'kn'],
       [diy('char_1015_aglna2', 1), 'dash', 'aglna2:s2begin'], [chess('chess_char_6_16_a'), 'link', 'halo2:s3link'], [chess('chess_char_5_02_a'), 'wake', 'titi:spread', 'kn'],
+      // (2026-12-10) 维什戴尔's aftershocks — her shot's own HIT again as it stops, S1's two later projectiles theirs —, 娜仁图亚's boomerang
+      // turning back (S2) and caught (S3)
+      [diy('char_1035_wisdel', 2), 'kitHit', 'wisdel:n'], [diy('char_1035_wisdel', 2), 'kitHit', 'wisdel:s3'], [diy('char_1035_wisdel', 1), 'kitHit', 'wisdel:s2'],
+      [diy('char_1035_wisdel', 0), 'kitHit', 'wisdel:s1'], [diy('char_1035_wisdel', 0), 'kitHit', 'wisdel:shock'], [diy('char_1035_wisdel', 0), 'kitHit', 'wisdel:shock2'],
+      [diy('char_4138_narant', 1), 'boomerangAhead', 'narant:comeback'], [diy('char_4138_narant', 2), 'aoe', 'narant:s3stop'],
     ];
     // (引星棘刺 S3's area: test/audio-skill-projectiles.test.js's battle hears it; 本能的召唤 leaving needs a lured enemy:
     // test/render/kit-event-fx.test.js reads its kit)
@@ -196,7 +201,7 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
     for (const [unit, kind, key, field = 'k'] of cases) {
       const { h, castOnce } = sweepBattle({ label: String(key), unit }, manifest);
       let seen = false;
-      for (let i = 0; i < 30 * 20 && !seen; i++) { castOnce(); h.step(); seen = h.eventsOf('fx').some((x) => x[1] === kind && has(x[4]?.[field], key)); }
+      for (let i = 0; i < 30 * 20 && !seen; i++) { if (key !== 'wisdel:n' || i > 30 * 5) castOnce(); h.step(); seen = h.eventsOf('fx').some((x) => x[1] === kind && has(x[4]?.[field], key)); }
       if (!seen) missed.push(`${unit.chessId ?? unit.diy.charId} ${kind} ${key}`);
     }
     assert.deepEqual(missed, []);

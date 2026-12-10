@@ -12,11 +12,7 @@
 // after they joined; the 涤火杰西卡 / 鸿雪 and 棘刺 ones (2026-11-04) the same day; the 结城理 ones (2026-11-12) the day after.
 
 export const UNSOUNDED = {
-  // 娜仁图亚·澄闪·死芒 (2026-11-29, picks of both seasons): their kits' sound moments not wired yet (the audio line of the pick bundle)
-  char_4138_narant: {
-    'ON_CUSTOM_TRIGGER.narant_projectile_comeback': "todo: 娜仁图亚's kit does not sound it yet",
-    'ON_PROJECTILE_STOP.projectile_chr_narant_s3': "todo: 娜仁图亚's kit does not sound it yet",
-  },
+  // 澄闪·死芒 (2026-11-29, picks of both seasons): their kits' sound moments not wired yet (the audio line of the pick bundle)
   char_377_gdglow: {
     'ON_ABILITY_ON.char_377_gdglow.attack_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",
     'ON_PROJECTILE_HIT.projectile_chr_gdglow_sanrio#1': "none: her 'sanrio#1' outfit's bank — this mode draws the default model",

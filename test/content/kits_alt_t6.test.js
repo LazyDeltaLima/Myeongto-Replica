@@ -1142,7 +1142,9 @@ test('6_18 荒芜拉普兰德 S1 慵怠者悲鸣: passive 浮游单元+1 (one bo
     const far = enemyOf(h, 'far');
     assert.ok(dealt(h, u, (c) => c.target === far && c.t > t0).length > 0, 'hits the still enemy far outside her range');
     assert.ok(dealt(h, u, (c) => isKey(c.target, 'w') && c.t > t0 + 1).length === 0 || enemyOf(h, 'w').blockedBy, 'not the walking one');
-    assert.ok(droneSounds(h).has('whitw2:funnelS1'), 'the S1 mode\'s drone sound');
+    const s1Drones = h.eventsOf('dmg').filter((e) => e[6] === 2 && e[1] === far.id);
+    const named = s1Drones.filter((e) => e[9] === 'whitw2:funnelS1').length;
+    assert.ok(named > 0 && s1Drones.length - named >= named, `the S1 mode's first drone sounds, the others have no bank (${named} of ${s1Drones.length})`);
     done(h);
   }
 });
@@ -1169,6 +1171,11 @@ test('6_18 荒芜拉普兰德 S2 逐猎狂飙: her own shot + 1 + attack@cnt dro
     const all = dealt(h, u, (c) => c.dmg.isAttack && c.dmg.isSkill && !body(c));
     assert.ok(all.some((c) => c.amount > first.amount * 1.01), 'ramps up');
     assert.ok(all.every((c) => c.amount <= u.s.atk * u.s.dmgDealtMul * f.max * 1.0001), 'capped');
+    // a drone's hit is its own projectile's (7th field 2) with its HIT, her shot's takes the mode's impact (docs/rules/audio.md 「스킬·재능 투사체 소리」)
+    const evs = h.eventsOf('dmg').filter((e) => e[5] === u.id && (e[9] === 'whitw2:s2' || e[6] !== 2));
+    const drones = evs.filter((e) => e[9] === 'whitw2:s2');
+    assert.ok(drones.length >= atks.length && drones.every((e) => e[6] === 2), `the drones' HIT (${drones.length})`);
+    assert.ok(evs.some((e) => e[6] !== 2 && e[9] == null), 'her own shot names none');
     done(h);
   }
 });
