@@ -157,7 +157,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   attachFoeMax?: Record<string, number | undefined>,
  *   skills?: (FxSkill | null)[], [key: string]: unknown }} ModeRow an operator's modes.json entry
  * @typedef {{ t: number, hitAt: number, end: number | null, speed: number, mode: number, fired: Set<string>,
- *   struckAt: number | null, skip: boolean, first: boolean, cut?: boolean, group?: { hit?: string[], start?: string[],
+ *   struckAt: number | null, skip: boolean, first: boolean, cut?: boolean, over?: boolean, held?: boolean, group?: { hit?: string[], start?: string[],
  *   cast?: string[], replace?: boolean, [key: string]: unknown } | null, sig?: string | null, inTgt?: View | null,
  *   inputLate?: string[] | null, ctLate?: string[] | null, spell?: number, part?: EPart, [key: string]: unknown }} FxCast an attack's cast
  *   (beginCast)
@@ -1381,6 +1381,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       // a one-shot on the caster (not a hit on a target) ends with its prefab's duration even if a system loops —
       // 望's S3 wang_skill_03_range_start (looping 'line1/2', the range cross) stayed on the board for good
       if (!buff && endAt != null && endAt <= clockS) continue;
+      // a loop cast effect whose cast finished while the file loaded (endCast, cutCast stop only the ones on screen)
+      if (tag === 'castLoop' && cast && (cast.over || cast.cut)) continue;
       const ground = at || view;
       // 2026-10-22: its face switch's copy for the owner's facing (faceCopy) plays instead, with the owner's faceVector
       const dur0 = def.duration || 3;
@@ -5735,6 +5737,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {View} v
    */
   function endCast(v) {
+    if (v._fxCast) v._fxCast.over = true;
     const id = ownerOf(v);
     for (const l of live) if (l.tag === 'castLoop' && l.owner === id && !l.inst.stopping) l.inst.stop();
     v._fxCast = null;
@@ -6115,6 +6118,22 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (quick.length) play(src, 'attackHit', 0, { at: tgt, names: quick, aim: src, speed: c?.speed || 1 });
   }
   /**
+   * 2026-12-10, official client: a summon's attack that is one ChannelingMeleeAttack cast (the sim's fx 'channel': 悲叹的仆役's
+   * 怨火缠身) — its ON_CAST_START cast effects as it starts, held until the cast finishes (castOpt `e` 3: over, cut by a stun, or
+   * detached with its mode); its strikes are spells of this one cast (strikeFx `held`), no casts of their own.
+   * @param {View | null | undefined} v @param {{ on?: unknown, dur?: unknown }} o
+   */
+  function castChannel(v, o) {
+    if (!v || !isOp(v) || !bundleOf(v)) return;
+    if (!Number(o.on)) { if (v._fxCast?.held) endCast(v); return; }
+    const mode = attackModeOf(v);
+    const c = beginCast(v, 0, mode);
+    c.held = true;
+    c.skip = false;   // (never throttled after its last attack: ATTACK_GAP_S)
+    c.end = clockS + (Number(o.dur) || 0);
+    playCast(v, c, boundFor(v, mode, 'cast', null).names.filter((n) => phaseOf(v, mode, n) === 'swing'));
+  }
+  /**
    * 麻痹 interrupted `v`'s cast (sim fx 'palsy' { id } — client `Enemy.CanDoAbilitySpellOn` → `FinishIfNot(PALSY)`):
    * `EffectOptions.OnCastFinish` with reason PALSY ends every effect that cast's options made, the one-shots
    * too (`_ClearAllEffects`), and the delayed ones never start.
@@ -6194,7 +6213,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   function strikeFx(src, mode, kind = null, tgt = null, sig = null, spell = 0) {
     if (spell > 0) { spellFx(src, src._fxCast, mode, kind, sig, spell); return; }
     let c = /** @type {FxCast} */ (src._fxCast);   // (none or another cast: !same, begun below)
-    const same = c && c.mode === mode && clockS <= c.hitAt + SWING_SLACK && (c.struckAt == null || clockS - c.struckAt < 0.03) && (c.sig ?? null) === sig;
+    const same = c && c.mode === mode && (c.held || (clockS <= c.hitAt + SWING_SLACK && (c.struckAt == null || clockS - c.struckAt < 0.03))) && (c.sig ?? null) === sig;
     const { names: own, split } = boundFor(src, mode, 'cast', kind);
     if (!same) {   // no 'swing' for this attack: its swing effects now (the moment they had before)
       c = beginCast(src, 0, mode);
@@ -10110,6 +10129,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           }
           if (e[1] === 'copy' && e[4]?.id != null) copyMode(views.get(e[4].id), e[4], views);   // 2026-11-07: 缪尔赛思's 流形
           if (e[1] === 'tokenMode' && e[4]?.id != null) copyMode(views.get(e[4].id), { mode: e[4].mode, by: e[4].src }, views);
+          if (e[1] === 'channel' && e[4]?.id != null) castChannel(views.get(e[4].id), e[4]);
           // 2026-11-14: its split copy is born in its origin's mode (mlyss_wtrman_range[mark] → mlyss_wtrman_switch_range)
           if (e[1] === 'split' && e[4]?.id != null && views.get(e[4].src)?._fxTmode) copyMode(views.get(e[4].id), { mode: /** @type {View} */ (views.get(e[4].src))._fxTmode, by: e[4].by }, views);
           // 2026-12-08: when it stands out of Recharge (its skill buff, summonFx)

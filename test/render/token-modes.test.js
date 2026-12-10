@@ -122,7 +122,70 @@ test('悲叹的仆役: the Default set is the normal form\'s; the special form i
   assert.equal(v.actor.current, 'Idle');
   assert.equal(v.actor.roles.attack.loop, 'Attack');
   v.setTokenMode('Skill', { quiet: true });
-  assert.deepEqual([v.form, v.actor.roles.skill.loop, v.actor.roles.die], ['Skill', 'Skill_Loop', 'Die']);
+  assert.deepEqual([v.form, v.actor.roles.channel.loop, v.actor.roles.die], ['Skill', 'Skill_Loop', 'Die']);
+});
+
+// 2026-12-10 (docs/rules/fx.md 「선발 네크라스의 소환물·S1·S2 이펙트」 채널의 모습): the Skill mode's attack is one three-part channel over
+// its ability's time, not the skill's own clips — it looped while the skill ran, stunned or not, and closed after the skill
+test('怨火缠身: the channel closes on its end clip inside its time; cut by a stun it is over — Idle for the rest of the skill', async () => {
+  const SK = 'token_10043_necras_skeltn';
+  const e = assetsJson.tokens[SK].spineLocal;
+  assert.equal(e.anims.skill, null, 'the channel\'s clips are no skill clips');
+  const { begin, loop, end, down } = e.anims.tmodes.Skill.roles.channel;
+  assert.deepEqual([begin, loop, end], ['Skill_Begin', 'Skill_Loop', 'Skill_End']);
+  for (const c of [begin, loop, end]) assert.ok(down.map[c] in e.animations, `${c} facing down`);
+  const cast = async () => {
+    const v = await view(SK, e);
+    v.setTokenMode('Dragon', { quiet: true });
+    frames(v, 90);
+    v.setSkill(true);
+    v.setTokenMode('Skill', { quiet: true });
+    frames(v, 4);
+    assert.equal(v.actor.current, 'Idle', 'nothing before the cast');
+    v.onChannel(true, 8);
+    assert.equal(v.actor.current, 'Skill_Begin');
+    return v;
+  };
+  const v = await cast();
+  frames(v, 60);
+  v.actor.attack(1);   // (a strike: no clip of its own)
+  assert.equal(v.actor.mode, 'chant');
+  frames(v, Math.round(6.6 * 60));   // 7.6 s in
+  assert.notEqual(v.actor.current, 'Skill_End');
+  frames(v, 6);   // 7.7 s in: its end from 8 − 0.333
+  assert.equal(v.actor.current, 'Skill_End');
+  v.onChannel(false);
+  v.setSkill(false);
+  v.setTokenMode('Dragon', { quiet: true });
+  frames(v, 1);
+  assert.equal(v.actor.current, 'Idle', 'the mode switch cuts what is left of it');
+
+  const s = await cast();
+  frames(s, 60);
+  s.onChannel(false);
+  s.actor.setBase('stun', true);
+  frames(s, 60);
+  assert.equal(s.actor.current, 'Stun');
+  s.actor.setBase('idle');
+  frames(s, 60);
+  assert.equal(s.actor.current, 'Idle', 'not cast again: it stands');
+  s.setSkill(false);
+  frames(s, 1);
+  assert.equal(s.actor.current, 'Idle', 'no end clip as the skill ends');
+});
+
+test('怨火缠身: a model that loads during the channel comes in on it', async () => {
+  const SK = 'token_10043_necras_skeltn';
+  const v = await view(SK, assetsJson.tokens[SK].spineLocal);
+  v.setTokenMode('Skill', { quiet: true });
+  v.onChannel(true, 8);
+  frames(v, 120);
+  v._loadSpine(true);
+  await tick(); await tick();
+  frames(v, 1);
+  assert.equal(v.actor.mode, 'chant');
+  frames(v, Math.round(5.8 * 60));
+  assert.equal(v.actor.current, 'Skill_End', 'its end at the time it has');
 });
 
 test('the local model of 流形 has the modes its web model has', () => {

@@ -1234,6 +1234,8 @@ export class UnitView {
     this.dieT = 0;                // seconds since die() (the Die clip's clock; a late Spine model catches up)
     /** @type {{ delay: number, tween: boolean } | null} */
     this.deadLook = null;         // an enemy's death in the client's DeadState (_deadLook), else null (the fade tail)
+    /** @type {{ dur: number, t: number } | null} */
+    this._chan = null;            // its channel running now (onChannel), `t` game s in
     this.remove = false;          // set when the death fade ended (owner removes the view)
     /** @type {DownState | null} */
     this.down = null;             // knocked out, waiting to redeploy: { until, total, state } (setDown) — no fade meanwhile
@@ -1494,6 +1496,7 @@ export class UnitView {
         if (this.enemyModel) this.actor.setWalkScale(this.walkScale);
         this.actor.setBase(this._baseFromAnim(), this._stunFalls());
         if (deployed != null) { this.actor.deploy(this._deployKey); if (deployed > 0) this.actor.update(deployed); }
+        else if (this._chan) this._playChannel(this._chan);
         else if (swung) {
           this.actor.combatHit = !!swung.combat;
           if (this.actor.swing(/** @type {number} */ (swung.windup), swung.alt, swung.first, swung.signal) && swung.elapsed > 0) this.actor.update(swung.elapsed);   // (a swing has its windup)
@@ -2104,6 +2107,24 @@ export class UnitView {
   }
 
   /**
+   * 2026-12-10: a summon's attack that is one channel (the sim's fx 'channel': 悲叹的仆役's 怨火缠身) starts (`on`, over `dur`
+   * game s, shown `late` s late) or is over or cut — no end clip then, its resting state: the client's
+   * ThreePartChannelingAnimation.OnCastFinish only clears its coroutine, and the cut one is not cast again within the skill.
+   * @param {boolean} on @param {number} [dur] @param {number} [late]
+   */
+  onChannel(on, dur = 0, late = 0) {
+    this._chan = on && this.alive && dur > late ? { dur, t: late } : null;
+    if (!this.alive || !this.actor) return;
+    if (this._chan) this._playChannel(this._chan); else this.actor.chantStop();
+  }
+
+  /** @param {{ dur: number, t: number }} c the running channel, from where it is (a model built meanwhile) */
+  _playChannel(c) {
+    const a = /** @type {SpineActor} */ (this.actor);
+    if (c.t < c.dur && a.castChannel(c.dur) && c.t > 0) a.update(c.t);
+  }
+
+  /**
    * 2026-11-12: an enemy ability cast now (the sim's fx 'enemySkill' { id, ability, dur?, hold?, len?, swing? }; `late` = game
    * s the fx is shown late; `o`: { dur: its channel's game s, hold: it lasts until its 'enemySkillEnd', len: the cast's game s,
    * swing: the cast is its own swing's, aim: { x, y } of its target }): its three-part channel — the data's
@@ -2567,6 +2588,7 @@ export class UnitView {
       }
     }
     const P = this.P;
+    if (this._chan) this._chan.t += dt * (this.ctx.animRate?.() || 1);
     // a turn (turnTo) runs in battle time; the change shows half way, and a unit down or dead turns no further
     let turnK = 1;
     if (this.turnS) {

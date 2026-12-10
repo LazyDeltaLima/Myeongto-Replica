@@ -68,7 +68,7 @@
  *   stun?: string | null, die?: string | null, deploy?: string | null, deploys?: Record<string, string>, speed?: number,
  *   speeds?: Record<string, number>, [key: string]: unknown }} SpineRole
  * @typedef {{ idle?: string | readonly string[] | null, deploy?: string | null, die?: string | null, attack?: SpineRole | null,
- *   skill?: SpineRole | null, move?: SpineRole | null, stun?: SpineRole | null, run?: SpineRole | null,
+ *   skill?: SpineRole | null, move?: SpineRole | null, stun?: SpineRole | null, run?: SpineRole | null, channel?: SpineRole | null,
  *   skills?: Record<string, SpineRole>, equip?: Record<string, SpineRoles>, [key: string]: unknown }} SpineRoles
  * @typedef {{ anims?: SpineRoles, animations?: Record<string, number>, hits?: Record<string, number[]>,
  *   bounds?: { height?: number } | null, [key: string]: unknown }} SpineEntry a manifest Spine entry
@@ -1412,6 +1412,19 @@ export class SpineActor {
     return true;
   }
 
+  /**
+   * The mode's attack cast as one three-part channel over `total` game s (the mode's `channel` role, tools/assets/anim-keys.mjs
+   * tokenKeyRoles: 悲叹的仆役's Skill mode; the sim's fx 'channel', UnitView.onChannel) — its begin, its loop, its end so that it
+   * closes `total` (the client's ThreePartChannelingAnimation.UpdatePlaybackSpeed), each facing-down clip when it was deployed so.
+   * A strike plays nothing of its own meanwhile (mode 'chant'); cut or over: chantStop. False when the mode has none.
+   * @param {number} total
+   */
+  castChannel(total) {
+    const ch = this.roles.channel;
+    if (!ch || this.mode === 'change' || this.mode === 'held') return false;
+    return this.chant({ begin: this._dn(ch, ch.begin), loop: this._dn(ch, ch.loop), end: /** @type {string | null | undefined} */ (this._dn(ch, /** @type {string | null | undefined} */ (ch.end))), total });
+  }
+
   /** The 吟唱's loop ends early (a held enemy channel's attack-finish event, UnitView.onEnemyAttackFinish): its end clip now, unless it already plays. */
   chantCut() {
     if (this.dead || this.mode !== 'chant') return false;
@@ -1426,8 +1439,8 @@ export class SpineActor {
 
   /**
    * The 吟唱 stops now without its end clip, or cuts the end clip that plays (an enemy channel's cast over,
-   * UnitView.onEnemySkillEnd: the client's ThreePartChannelingAnimation.OnCastFinish only clears its coroutine and the
-   * enemy's next state plays its own clip). True when it stopped one.
+   * UnitView.onEnemySkillEnd, a summon's: UnitView.onChannel — the client's ThreePartChannelingAnimation.OnCastFinish only
+   * clears its coroutine and the unit's next state plays its own clip). True when it stopped one.
    */
   chantStop() {
     if (this.dead || this.mode !== 'chant') return false;

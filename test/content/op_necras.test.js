@@ -403,7 +403,7 @@ test('怨火缠身: a stun cuts the channel (the skill runs on without it: its c
   /** @type {unknown[][]} */
   const log = [];
   const fx = h.b.fx.bind(h.b);
-  h.b.fx = (kind, o) => { if (kind === 'tokenMode') log.push([kind, o.mode, o.born]); if (kind === 'channel') log.push([kind, o.on]); return fx(kind, o); };
+  h.b.fx = (kind, o) => { if (kind === 'tokenMode') log.push([kind, o.mode, o.born]); if (kind === 'channel') log.push([kind, o.on, o.dur]); return fx(kind, o); };
   killAt(h, [10, 5]);
   h.run(0.2);
   const [d] = skels(u);
@@ -424,7 +424,7 @@ test('怨火缠身: a stun cuts the channel (the skill runs on without it: its c
   h.runUntil(() => !d.skill.active, 10);
   assert.equal(hits().filter((x) => x.t > stunAt + 1e-9).length, 0, 'no strike after the stun: the channel is not cast again');
   // fx 'tokenMode' / 'channel' (docs/SIM.md): born Dragon, Skill while the skill runs, the channel on at its cast and off at the cut
-  assert.deepEqual(log, [['tokenMode', 'Dragon', 1], ['tokenMode', 'Skill', undefined], ['channel', 1], ['channel', 0], ['tokenMode', 'Dragon', undefined]]);
+  assert.deepEqual(log, [['tokenMode', 'Dragon', 1], ['tokenMode', 'Skill', undefined], ['channel', 1, 8], ['channel', 0, undefined], ['tokenMode', 'Dragon', undefined]]);
   done(h);
 });
 

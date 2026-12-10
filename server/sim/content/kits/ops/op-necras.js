@@ -105,8 +105,11 @@ function endLink(battle, unit, l) {
  * @param {Battle} battle @param {Unit} owner @param {Unit} d @param {'Dragon' | 'Skill'} mode @param {boolean} [born]
  */
 const tokenMode = (battle, owner, d, mode, born = false) => battle.fx('tokenMode', { x: d.x, y: d.y, id: d.id, src: owner.id, mode, ...(born ? { born: 1 } : {}) });
-/** fx 'channel': the channel of 怨火缠身 starts (`on` 1) or ends, cut or over (0). @param {Battle} battle @param {Unit} d @param {0 | 1} on */
-const channelFx = (battle, d, on) => battle.fx('channel', { x: d.x, y: d.y, id: d.id, on });
+/**
+ * fx 'channel': the channel of 怨火缠身 starts (`on` 1, over `dur` s: its ability's time) or ends, cut or over (0).
+ * @param {Battle} battle @param {Unit} d @param {0 | 1} on @param {number} [dur]
+ */
+const channelFx = (battle, d, on, dur) => battle.fx('channel', { x: d.x, y: d.y, id: d.id, on, ...(on ? { dur } : {}) });
 
 const S1 = 'skchr_necras_1';
 const S2 = 'skchr_necras_2';
@@ -344,7 +347,7 @@ export default {
             ch.casting = true;
             ch.castAt = Math.max(b.time, castFrom);
             ch.next = ch.castAt + CHANNEL_HIT;
-            channelFx(b, me, 1);
+            channelFx(b, me, 1, dur);
           }
           while (ch.casting && b.time + 1e-9 >= ch.next) {
             const at = ch.next;

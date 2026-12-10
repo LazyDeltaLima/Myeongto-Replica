@@ -1459,13 +1459,7 @@
           "end": null
         },
         "attackDown": null,
-        "skill": {
-          "begin": "Skill_Begin",
-          "loop": "Skill_Loop",
-          "end": "Skill_End",
-          "index": 0,
-          "idle": null
-        },
+        "skill": null,
         "die": "Die_2",
         "move": null,
         "stun": {
@@ -1495,6 +1489,19 @@
             "roles": {
               "idle": "Idle",
               "deploy": "Start",
+              "channel": {
+                "begin": "Skill_Begin",
+                "loop": "Skill_Loop",
+                "end": "Skill_End",
+                "down": {
+                  "by": "deploy",
+                  "map": {
+                    "Skill_Begin": "Skill_Down_Begin",
+                    "Skill_Loop": "Skill_Down_Loop",
+                    "Skill_End": "Skill_Down_End"
+                  }
+                }
+              },
               "stun": {
                 "begin": null,
                 "loop": "Stun",

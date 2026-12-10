@@ -287,13 +287,15 @@ export async function localSpineMeta(root, found, animKeys = null) {
 }
 /**
  * A summon's roles with its prefab keys' (tokenKeyRoles) over them, when its prefab has modes of their own clips: its Default
- * mode's clip set and `tmodes`, the others' (render/units.js setTokenMode).
+ * mode's clip set and `tmodes`, the others' (render/units.js setTokenMode). The name guess's `skill` clips that are a mode's
+ * channel go: that mode's attack plays them when it is cast, not the skill as it starts and ends (悲叹的仆役's 怨火缠身).
  * @param {any} anims @param {ReturnType<typeof tokenKeyRoles>} tk
  */
 function overlayTokenRoles(anims, tk) {
   if (!tk?.tmodes) return;
   for (const [role, v] of Object.entries(tk.base)) if (v) anims[role] = v;
   anims.tmodes = tk.tmodes;
+  if (anims.skill && Object.values(tk.tmodes).some((m) => m.roles.channel?.loop === anims.skill.loop)) anims.skill = null;
 }
 
 /** The enemy models' name for localSpineMeta (one parse for every local model). */

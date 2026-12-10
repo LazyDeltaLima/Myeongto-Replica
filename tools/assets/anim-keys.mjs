@@ -583,8 +583,10 @@ export function overlayKeyRoles(anims, kr, charId = '') {
  * clip set (the summon's own roles; a role its keys name no clip for is absent), `base.idle` the Default
  * mode's Idle (the mode a rally-point summon is reborn into; 缪尔赛思's 流形 rests in Idle_1 there, the name guess took the
  * Melee mode's A_Idle — docs/rules/render.md 「Spine 클립 커버리지」), `tmodes` per other mode name the clip set that mode
- * draws as a units.js form: { change?, roles: { idle, deploy?, attack?, stun?, die? } } — `deploy` the mode's Born clip (悲叹的仆役:
- * Start_2, its special form's Start — the mode switch restarts the born state), `change` the clip of the ability
+ * draws as a units.js form: { change?, roles: { idle, deploy?, attack?, channel?, stun?, die? } } — `deploy` the mode's Born clip
+ * (悲叹的仆役: Start_2, its special form's Start — the mode switch restarts the born state), `channel` a mode's attack that is one
+ * three-part channel (its Skill mode: Skill_Begin / _Loop / _End, `down` its facing-down clips — render/spine.js castChannel),
+ * `change` the clip of the ability
  * that switches into it from outside the modes (流形's copy: SwitchToMelee Change_A), `deploy` the clip of the one under
  * the first mode (its reborn / a split copy's birth: A_Start / B_Start), `die` the skin's mix clip from the mode's Idle into
  * the first mode's (a knock-out falls into the puddle: A_Idle → Idle_2 = A_Die), else its Die pair. Modes drawing the
@@ -615,6 +617,13 @@ export function tokenKeyRoles(tok, durations) {
     const born = J('Born', m);
     const r = { idle, ...(born ? { deploy: born } : null) };
     if (loop) r.attack = { begin: null, loop, end: null, ...(combat && combat !== loop ? { combat: { loop: combat } } : null) };
+    const ch = loop ? null : Object.values(modes[m].abilities || {}).find((ab) => ab.chan)?.chan;
+    if (ch && J(ch.loop, m)) {
+      const part = (c) => ({ begin: J(c.begin, m), loop: J(c.loop, m), end: J(c.end, m) });
+      const own = part(ch), dn = ch.down ? part(ch.down) : null;
+      const map = dn ? Object.fromEntries(['begin', 'loop', 'end'].filter((k) => own[k] && dn[k]).map((k) => [own[k], dn[k]])) : {};
+      r.channel = { ...own, ...(Object.keys(map).length ? { down: { by: ch.down.by, map } } : null) };
+    }
     if (stun) r.stun = { begin: null, loop: stun, end: null };
     const die = (rest && idle ? mix(idle, rest) : null) ?? J('Die', m);
     if (die && die !== idle) r.die = die;   // (a Die hooked to the mode's rest — 鸿雪's 打字机 — is no fall)
