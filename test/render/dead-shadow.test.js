@@ -50,9 +50,9 @@ test('an operator knocked down keeps its shadow under the body; it comes back wh
   v.setDown([3, 30, 30, 0, 9, 4], 1);
   frames(v, 30);
   assert.ok(v.shadow.alpha > 0.1, `lying down: ${v.shadow.alpha}`);
-  v.setDown(null, 2);   // left for good: the body fades with its shadow
+  v.setDown(null, 2);   // left for good: the dead-like dummy is recycled at once, its shadow with it
   frames(v, 1);
-  assert.ok(v.shadow.alpha > 0, 'it fades with the body');
+  assert.deepEqual([v.remove, v.shadow.alpha], [true, 0], 'gone with the body');
   const w = view({ kind: 'chess', defId: 'char_x' });
   frames(w, 5);
   w.die();

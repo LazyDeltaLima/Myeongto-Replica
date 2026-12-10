@@ -209,7 +209,8 @@ describe('UnitView: a held pose is neither re-posed nor redrawn', () => {
     knockOut(v);
     step(3);
     finish(v.actor);
-    step(1);
+    v.dieT = 30;                                        // … and its colour (downTint)
+    step(2);
     const c0 = counts(), clock0 = v.actor.clock;
     step(30);
     assert.equal(counts().updates, c0.updates, 'no update while held');
@@ -222,6 +223,7 @@ describe('UnitView: a held pose is neither re-posed nor redrawn', () => {
     knockOut(v);
     step(3);
     finish(v.actor);
+    v.dieT = 30;                                        // … and its colour (downTint)
     step(2);
     const c0 = counts();
     step(10);

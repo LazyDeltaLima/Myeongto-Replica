@@ -164,7 +164,7 @@ describe('knocked-down operator (UnitView.setDown)', () => {
     assert.ok(w.dieT < 1, 'an ordinary death still plays the clip from its start');
   });
 
-  test('leaving the `down` list without a redeploy fades the view out; a normal death still fades', () => {
+  test('leaving the `down` list without a redeploy takes the view away; a normal death still fades', () => {
     const v = view();
     v.setDown([1, 30, 20, DOWN_STATE.COUNTING], 10);
     frames(v, 10);

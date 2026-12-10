@@ -375,6 +375,6 @@ test('a summon\'s death: its Die fitted into 1 s under the dead colour tween; fl
   frames(ghost, 2);
   assert.equal(ghost.remove, true, 'a 0 s Die: gone at once');
 
-  // a board piece goes into a dead-like dummy, not into this state: as before
-  assert.equal((await dead('token_10008_cqbw_box', { uid: 12 })).deadLook, null);
+  // a token piece of the board too: the dead-like dummy is for operators' cards alone
+  assert.deepEqual((await dead('token_10008_cqbw_box', { uid: 12 })).deadLook, { delay: 1, tween: true });
 });

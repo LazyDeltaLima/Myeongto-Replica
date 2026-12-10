@@ -450,6 +450,7 @@ test('复燃: a stealthed enemy knocked out on her range counts (天赋无视隐
 test('S3 consumes her first normal 悲叹的仆役 of the battle\'s unit list, whose order the recycles change (real match path: seats[].diy → Match board → buildBattleSpec → createBattleFromSpec); each unit leaves the list its recycle delay after it ended', async () => {
   const { makeMatch } = await import('../match/harness.js');
   const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { recycleDelay } = await import('../../server/sim/battle/deploy.js');
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [SLOT[6]]: { charId: NEC, skillIndex: 2, uniEquipId: null } } }];
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
   mh.toPrep(1);
@@ -498,8 +499,22 @@ test('S3 consumes her first normal 悲叹的仆役 of the battle\'s unit list, w
   assert.ok(b._allUnits.includes(c), '… at 0.3 s');
   run(0.1);
   assert.ok(!b._allUnits.includes(c) && !b._chars.includes(c), '… recycled by 0.4 s (recycle.Default 0.333)');
-  run(2);
-  assert.ok(!a.alive, 'the second strike consumed a');
+  run(0.9);   // c's successor: the next knock-out's summon, the second strike's alternative to a
+  assert.ok(a.alive && u.skill.active, 'between the strikes');
+  // a ended just before the second strike waits for its recycle: the client takes it like a living one (nothing looks
+  // whether it lives), upgrades once — its 复燃 upgrade went with its buffs — and consumes no living one
+  knock([9, 4]);
+  const late = skels(u).find((s) => ![d, a, c].includes(s) && s.alive);
+  assert.ok(late && b._allUnits.indexOf(a) < b._allUnits.indexOf(late), 'a stands before the new one in the list');
+  b.addBuff(a, { key: 'necras:upgrade', persist: true, mods: {}, tags: ['talent'] });
+  const ups = d.mem.necrasUps;
+  while (u.skill.active && b.time < tCast + 10) {
+    if (a.alive && b.time >= tCast + u.s.interval - 0.2) b.kill(a, null);
+    b.step();
+  }
+  run(0.2);
+  assert.ok(late.alive, 'the second strike consumed no living one (docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)');
+  assert.equal(d.mem.necrasUps, ups + 1, '… and upgraded the special form once');
   // the special form knocked out: its Dragon mode 「Die」 1 s
   assert.ok(!u.skill.active && d.alive && !d.skill.active);
   b.kill(d, null);
@@ -507,7 +522,8 @@ test('S3 consumes her first normal 悲叹的仆役 of the battle\'s unit list, w
   assert.ok(b._allUnits.includes(d), 'the special form stays 0.9 s');
   run(0.2);
   assert.ok(!b._allUnits.includes(d), '… and is recycled by 1.1 s (recycle.Dragon 1)');
-  // a board piece leaves at once (a dead-like dummy takes its tile)
+  // an operator piece leaves at once (a dead-like dummy takes its tile); a token piece waits as any summon (no `recycle`: 1 s)
+  assert.deepEqual([recycleDelay({ side: 'ally', kind: 'op', uid: 1 }, 'killed', false), recycleDelay({ side: 'ally', kind: 'token', uid: 1 }, 'killed', false)], [0, 1]);
   b.kill(u, null);
   assert.ok(!b._allUnits.includes(u) && !b._chars.includes(u), 'the chess operator recycled at once');
   void foe;

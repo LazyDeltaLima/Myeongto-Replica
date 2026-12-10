@@ -1562,27 +1562,26 @@ export class SpineActor {
   }
 
   /**
-   * A death clip that has played out and draws nothing on its last frame — 魔王 (char_4134_cetsyr)'s Die hides the body
-   * at 0.13 s and its dust is gone by 1 s, the only such Die of the 152 operator / summon models — gives way to the pose
-   * of a skeleton without one (_holdIdle), so a knocked-out unit still shows on its tile [추정·화면: the official 卫戍协议
-   * look of a downed model whose Die ends empty, no recording]. True when it swapped (render/units.js fades the body back in).
+   * A knocked-out operator's model: the dead-like dummy the client puts in its place (docs/rules/render.md 「끝난 유닛의
+   * 그림자」·「쓰러진 오퍼레이터의 몸」) — a new model in its own mode, not in the form or the skill it fell in. It plays the
+   * `Stun` clip when it has one, else `Die`, once from its start (a `Stun` after a Stun_Begin loops), and stays there; a
+   * model without either holds its idle (_holdIdle). Returns the seconds of the Stun / Die clip, 0 without one.
    */
-  holdBody() {
-    if (!this.dead || this.mode !== 'die' || this.frozen || !this._applied || this.spine.state.tracks.length > 1) return false;
-    const e = this.spine.state.tracks[0];
-    if (!e || e.loop || e.timeScale === 0 || e.mixingFrom || e.trackTime < e.animationEnd - e.animationStart) return false;
-    if (this._bodyChecked === e) return false;        // looked at once per played-out clip: its last frame stays
-    /** @type {SpTrackEntry | null | undefined} */
-    this._bodyChecked = e;
-    const slots = this.spine.skeleton.slots;
-    if (!slots.length) return false;
-    for (const s of slots) {
-      const att = typeof s.getAttachment === 'function' ? s.getAttachment() : s.attachment;
-      // region (0) or mesh (2): the attachments that draw
-      if (att && (att.type === 0 || att.type === 2) && s.color.a > 0.02) return false;
+  fall() {
+    if (this.dead) return 0;
+    this.dead = true;
+    this.frozen = false;
+    this.mode = 'die';
+    const r = this._baseRoles(), s = r.stun;
+    if (s && this.has(s.loop)) {
+      if (this.has(s.begin)) { this._play(s.begin, false, { mix: 0 }); this._queue(s.loop, true); }
+      else this._play(s.loop, false, { mix: 0 });
+      return this.dur(s.loop);
     }
+    const d = r.die || (this.has('Die') ? 'Die' : null);
+    if (d && this.has(d)) { this._play(d, false, { mix: 0 }); return this.dur(d); }
     this._holdIdle(0);
-    return true;
+    return 0;
   }
 
   /**

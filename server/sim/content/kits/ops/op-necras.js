@@ -72,7 +72,7 @@
 // of her tokens in the battle's list of all units (Character.FetchTokenOrHost walks UnitManager._allUnits — Battle
 // `_allUnits`: appended as each unit is born, taken out as it is recycled, the last one moving into the gap; battle/deploy.js
 // recycleDelay). The Withdraw node's `_switchToDeadState` (DEADLIKE_WITHDRAW) makes it a death: recycled its 「Die」 clip
-// later (data `recycle`, per prefab mode — prefabMode below) — docs/rules/diy.md. [ASSUMED: engine] a living one (s3Prey).
+// later (data `recycle`, per prefab mode — prefabMode below) — docs/rules/diy.md; one still waiting for that is taken like a living one (s3Prey).
 
 import { num, talentBb, traitBb, skillRec, moduleOn, up, batMod } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets, aggroCmp } from '../../../targeting.js';
@@ -149,14 +149,14 @@ const stateOf = (unit) => unit.mem.necras ?? (unit.mem.necras = { queue: [], ske
 const skelsUp = (unit) => stateOf(unit).skels.filter((s) => up(s));
 /**
  * S3's prey: her first normal 悲叹的仆役 in the battle's unit list (necras_s_3[after_attack] CreateBuffToToken
- * `_onlyToFirstTarget`: Character.FetchTokenOrHost walks UnitManager._allUnits from its start) — a living one [ASSUMED:
- * engine — the client does not look whether it lives, so a dead one still waiting to be recycled would be taken first;
- * whether `Entity.AddBuff` takes on an ended unit is not read].
+ * `_onlyToFirstTarget`: Character.FetchTokenOrHost walks UnitManager._allUnits from its start). Nothing looks whether it
+ * lives: one that ended and still waits to be recycled is taken too — the special form as well, whose mark
+ * (necras_t_4[dragon], the node's `_excludeBuffKey`) went with its buffs as it ended (`Entity.OnFinish` clears them).
  * @param {Battle} battle @param {Unit} unit
  */
 const s3Prey = (battle, unit) => {
   const mine = stateOf(unit).skels;
-  for (const s of battle._allUnits) if (up(s) && !s.mem.necrasDragon && mine.includes(s)) return s;
+  for (const s of battle._allUnits) if (!(up(s) && s.mem.necrasDragon) && mine.includes(s)) return s;
   return null;
 };
 /** Her own attack range (no extra keys): the live grid behind her rangeKeys. @param {Unit} unit */
@@ -470,7 +470,9 @@ export default {
               // 消耗一个悲叹的仆役使特殊仆役升级 (twice for an upgraded one)
               const prey = s3Prey(battle, unit);
               if (prey) {
-                const twice = !!prey.findBuff(UPGRADE_KEY);
+                // one that ended already (s3Prey) has no buff left — no second upgrade — and is not withdrawn again: the
+                // special form is upgraded and no living summon is consumed (necras_s_3 runs on an ended unit too)
+                const twice = up(prey) && !!prey.findBuff(UPGRADE_KEY);
                 // the Withdraw node's `_switchToDeadState` (DEADLIKE_WITHDRAW): it goes as a death (battle/deploy.js recycleDelay)
                 battle.retreat(prey, { reason: 'expired', permanent: true, dying: true });
                 upgradeDragon(battle, unit);

@@ -2,7 +2,7 @@
 // its <替身> is in the model form 'doll' (sim professions.js: fx 'substitute' { form: 'doll', dur } … 'swap' / 'dollEnd'
 // { form: null }, UnitInfo `form`), drawn with the skeleton's *_B clips (render/units.js FORMS): 归溟幽灵鲨 switches on
 // Die → Start_B, then Idle_B, and the 本体 comes back on Die_B → Start_2 (the form's `leave` clips — the client's charpack
-// CommonAbilities ghost2[switch2stand] / [switch2normal]); knocked out as the 替身 she collapses on Die_B_2 and stays so — facing UP too, on the Front model a knocked-out
+// CommonAbilities ghost2[switch2stand] / [switch2normal]); knocked out as the 替身 she lies as the 本体 (the dead-like dummy) — facing UP too, on the Front model a knocked-out
 // operator lies with (§22.1), and on any model built while she lies down. 0.1.1 drew the 本体 all along. Headless fake
 // PIXI (test/render/fakepixi.js) on the real manifest and asset helpers; the clip meanings are checked on the real skeleton
 // when the assets are fetched.
@@ -99,14 +99,14 @@ describe('归溟幽灵鲨\'s 替身 (FORMS doll)', () => {
     assert.equal(clip(v), 'Die', 'the 本体\'s death clip');
   });
 
-  test('knocked out as the 替身: Die_B_2, held through the form reset (\'dollEnd\'); the redeploy is the 本体', async () => {
+  test('knocked out as the 替身: the 本体\'s Die, held through the form reset (\'dollEnd\'); the redeploy is the 本体', async () => {
     const v = await op(GHOST);
     v.setForm('doll', { dur: 21 });
     secs(v, 2);
     v.die();
-    assert.equal(clip(v), 'Die_B_2', 'the 替身 collapses');
+    assert.equal(clip(v), 'Die', 'the dead-like dummy: a new model in the 本体\'s mode');
     v.setForm(null, { form: null });                 // fx 'dollEnd', after the 'die' event
-    assert.equal(clip(v), 'Die_B_2', 'no Start_2 on a knocked-out view');
+    assert.equal(clip(v), 'Die', 'no Start_2 on a knocked-out view');
     assert.equal(v.form, null);
     secs(v, 3);
     v.onDeploy();
@@ -150,7 +150,7 @@ describe('归溟幽灵鲨\'s 替身 (FORMS doll)', () => {
 
 // Knocked out as the 替身 with the sim's order in one frame: 'die', then fx 'dollEnd' { form: null } (the form back to the
 // 本体 for the redeploy), then the frame's update. Facing UP the view lies down on the Front model (§22.1: the Back
-// skeleton has no fall), loaded after the reset: it still lies as the 替身 (the form it died in, `_dieForm`), and so does
+// skeleton has no fall), loaded after the reset. She lies as the 本体 (the dead-like dummy, SpineActor.fall), and so does
 // any model built while she is down; the redeploy is the 本体 on the Back model.
 describe('knocked out as the 替身: facing UP, models built while down, the redeploy (§22.1 × §22.11)', () => {
   const DOWN = [1, 70, 70, 0, 9, 5];
@@ -166,7 +166,7 @@ describe('knocked out as the 替身: facing UP, models built while down, the red
   }
   const knockOut = (v) => { v.die(); v.setForm(null, { id: 1, form: null }); v.setDown(DOWN, 0); };
 
-  test('归溟幽灵鲨 facing UP: the Front model shows the 替身 collapsing (Die_B_2), with the reset in the same frame or the next', async () => {
+  test('归溟幽灵鲨 facing UP: the Front model shows the 本体\'s fall, with the reset in the same frame or the next', async () => {
     for (const late of [false, true]) {
       const v = await doll(GHOST, 'UP');
       assert.ok(v.entryBack, 'standing: the Back model');
@@ -177,18 +177,18 @@ describe('knocked out as the 替身: facing UP, models built while down, the red
       if (late) v.setForm(null, { id: 1, form: null });
       await settle(); secs(v, 0.5);
       assert.ok(!v.entryBack, 'down: the Front model (its Back skeleton has no fall)');
-      assert.equal(clip(v), 'Die_B_2', `the 替身 collapses (reset ${late ? 'a frame later' : 'in the same frame'})`);
+      assert.equal(clip(v), 'Die', `the 本体 (reset ${late ? 'a frame later' : 'in the same frame'})`);
       assert.equal(v.form, null, 'the form is the 本体\'s again');
     }
   });
 
-  test('a model built while she lies down keeps the 替身\'s pose (facing RIGHT: dropped and loaded again)', async () => {
+  test('a model built while she lies down keeps that pose (facing RIGHT: dropped and loaded again)', async () => {
     const v = await doll(GHOST, 'RIGHT');
     knockOut(v);
     frames(v, 1); await settle(); secs(v, 0.5);
-    assert.equal(clip(v), 'Die_B_2');
+    assert.equal(clip(v), 'Die');
     v._dropActor(); v.retryAssets(); await settle(); frames(v, 5);
-    assert.equal(clip(v), 'Die_B_2', 'rebuilt: still the 替身');
+    assert.equal(clip(v), 'Die', 'rebuilt');
   });
 
   test('the redeploy is the 本体: facing UP back on the Back model, its deploy clip, then its idle', async () => {
@@ -216,7 +216,7 @@ describe('knocked out as the 替身: facing UP, models built while down, the red
     }
   });
 
-  test('风丸 facing UP: her Back skeleton\'s Start_B and Attack_B; knocked out as the 替身, the Front model\'s Die_B', async () => {
+  test('风丸 facing UP: her Back skeleton\'s Start_B and Attack_B; knocked out as the 替身, the Front model\'s Die', async () => {
     const ctx = fakeViewCtx(fake.P, { assets: store(), cam });
     const v = new UnitView(ctx, { id: 1, side: 'ally', kind: 'op', defId: KAZEMA, spine: KAZEMA, tier: 2, x: 5, y: 9, maxHp: 1816, dir: 'UP', skillIndex: 0 });
     await settle();
@@ -230,10 +230,10 @@ describe('knocked out as the 替身: facing UP, models built while down, the red
     knockOut(v);
     frames(v, 1); await settle(); secs(v, 0.5);
     assert.ok(!v.entryBack);
-    assert.equal(clip(v), 'Die_B');
+    assert.equal(clip(v), 'Die');
   });
 
-  test('[ASSUMED] a view built from UnitInfo while she lies down (no form: the sim reset it) shows the 本体\'s fall', async () => {
+  test('a view built from UnitInfo while she lies down (no form: the sim reset it) shows the 本体\'s fall too', async () => {
     const ctx = fakeViewCtx(fake.P, { assets: store(), cam });
     const v = new UnitView(ctx, { id: 1, side: 'ally', kind: 'op', defId: GHOST, spine: GHOST, tier: 5, x: 5, y: 9, maxHp: 2657, dir: 'UP', skillIndex: 1 });
     await settle();
@@ -264,7 +264,7 @@ test('风丸\'s 替身: Die_2 → Start_B, Idle_B / Attack_B (it attacks), Die_B
   assert.equal(clip(v), 'Start');
   const w = await op(KAZEMA, { form: 'doll' });
   w.die();
-  assert.equal(clip(w), 'Die_B');
+  assert.equal(clip(w), 'Die', 'knocked out: the dead-like dummy, the 本体');
 });
 
 test('sim → view: the real 归溟幽灵鲨\'s lethal hit puts UnitInfo `form` doll (renderInfo keeps it) and its fx carry the forms the view switches on', async () => {

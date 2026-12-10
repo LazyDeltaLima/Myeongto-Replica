@@ -103,12 +103,12 @@ describe('结城理\'s personas (FORMS doll bySkill, orpheus)', () => {
         const w = await op({ skillIndex: i, form: 'doll' });
         assert.equal(clip(w), idle, 'a view built while he is the <替身>');
         w.die();
-        assert.equal(clip(w), die, 'knocked out as the persona');
+        assert.equal(clip(w), 'Stun', 'knocked out: the dead-like dummy, a new model in his own mode (SpineActor.fall)');
       }
     });
   }
 
-  test('S3: form orpheus inside the <替身> is 俄耳甫斯 — ChangeBegin → ChangeEnd → Doll_Skill_3_P2_Loop, no attack, its own SwitchOut back and Die; a view built in it starts there', async () => {
+  test('S3: form orpheus inside the <替身> is 俄耳甫斯 — ChangeBegin → ChangeEnd → Doll_Skill_3_P2_Loop, no attack, its own SwitchOut back; a view built in it starts there', async () => {
     const v = await op({ skillIndex: 2, form: 'doll' });
     assert.equal(clip(v), 'Doll_Skill_3_P1_Idle');
     v.setForm('orpheus', { id: 1, form: 'orpheus' });   // the kit's fx 'persona'
@@ -125,7 +125,7 @@ describe('结城理\'s personas (FORMS doll bySkill, orpheus)', () => {
     const w = await op({ skillIndex: 2, form: 'orpheus' });
     assert.equal(clip(w), 'Doll_Skill_3_P2_Loop', 'a view built while he is 俄耳甫斯 (UnitInfo form)');
     w.die();
-    assert.equal(clip(w), 'Doll_Skill_3_P2_Die');
+    assert.equal(clip(w), 'Stun');
   });
 });
 

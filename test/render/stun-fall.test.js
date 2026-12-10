@@ -113,14 +113,14 @@ describe('an operator stunned (snapshot UF.STUNNED)', () => {
     assert.equal(v.actor.current, 'Idle');
   });
 
-  test('knocked out while it lies stunned: the fall goes on, no second fall', async () => {
+  test('knocked out while it lies stunned: the dead-like dummy falls anew', async () => {
     const v = await op(CAPER, 'RIGHT');
     const a = v.actor;
     v.sync(STUNNED, 1);
     const e = a.spine.state.tracks[0];
     v.die();
     assert.equal(a.current, 'Die');
-    assert.equal(a.spine.state.tracks[0], e, 'the same track entry: not restarted');
+    assert.notEqual(a.spine.state.tracks[0], e, 'from the clip\'s start: a new model (SpineActor.fall)');
     assert.equal(a.mode, 'die');
   });
 });

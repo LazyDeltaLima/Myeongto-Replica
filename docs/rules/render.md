@@ -246,9 +246,19 @@
   전수, 2026-12-09). `Character`·`Enemy`의 `OnFinish`는 모두 `Unit.OnFinish`를 부른다. 방패의 퇴장은 `jesca2_jckshd_t[suicide]`의
   `Withdraw`(`_switchToDeadState`)라 죽음 상태로 `Die` 클립을 튼다.
 - 그래서 `units.js`는 살아 있지 않은 유닛의 그림자를 그 프레임부터 그리지 않는다(`shadowKept`). 예외 둘: 쓰러져 재배치를 기다리는 몸(`setDown`)과
-  `stands` 형태(체리 3호의 전술 포인트 자세)는 그림자를 그대로 둔다 — 앞의 것은 공식에서 죽은 듯한 더미 기물이라 그 그림자는 아직 클라와 대조하지
-  않았다 [추정·미조사].
+  `stands` 형태(체리 3호의 전술 포인트 자세)는 그림자를 그대로 둔다 — 앞의 것은 공식에서 새로 만든 더미라 제 그림자가
+  켜져 있다(아래 「쓰러진 오퍼레이터의 몸」).
 - 재발 방지: `test/render/dead-shadow.test.js`(끝난 방패·도달한 적·쓰러진 몸·재배치), `stands-form.test.js`(자세의 그림자).
+
+## 쓰러진 오퍼레이터의 몸 (2026-12-10, 공식 클라에서 확인)
+- 공식: 전투 중 오퍼레이터 기물이 끝나면 그 자리에서 회수되고 같은 카드로 새로 만든 더미가 선다(`AutoChessBattleUtil.DestroyEntityToDummy` →
+  `AutoChessDummyManager.CreateDeadLikeDummy`). 더미는 제 첫 모드라 쓰러질 때의 형태·스킬 모드의 `Die` 짝은 나오지 않는다. `_FadeDeadDummy`가
+  `Stun` 클립이 있으면 그것을, 없으면 `Die`를 1배로 틀고(`Stun_Begin`은 스킨 믹스 표의 클립), 그 클립 길이의 앞 절반은 그대로, 뒤 절반에 몸 색을
+  ×1 → ×0.5로 내린다. 알파와 그림자는 안 건드린다. 더미가 떠날 때(`FinishDummy` → `FinishWithNoReason`)는 흐려지지 않고 몸과 그림자가 곧바로 사라진다.
+- 그래서: `SpineActor.fall`, `units.js _actorDie`·`downTint`·`fallClipDur`. 전에는 `Die`(또는 형태·스킬의 짝)에 처음부터 회색 0.71·알파 0.92였고,
+  떠날 때 0.55초 흐려졌다. 시빌라이트 에테르나(`char_4134_cetsyr`)는 `Stun`으로 누워 빈 `Die`를 쓰지 않는다(`holdBody`는 지움).
+- [추정·엔진: 색이 내려가는 곡선 — DOTween 기본 OutQuad] [추정: `Stun_Begin`이 더미에서도 앞에 나오는지 — 더미의 앞 클립을 안 읽음] [화면 미확인]
+- 재발 방지: `test/render/dead-dummy.test.js`, `feedback2-doll.test.js`, `stun-fall.test.js`.
 
 ## 로컬 추출 Spine 페이지의 알파 — bleed 페이지 (2026-10-23, upstream PR #668의 증상)
 - 계기: upstream PR #668(「추출 페이지를 straight alpha로, atlas에 `pma` 안 씀」)이 반투명 가장자리가 칙칙하다고 보고. 우리 추출(`extract.py`)도
@@ -1046,7 +1056,7 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
   적의 기절과 빙결·수면은 그대로 지금 클립을 멈춘다.
 - 위를 보는 오퍼레이터는 쓰러진 오퍼레이터(「Front/Back」, `_wantsBack`)와 같이 기절 동안 앞모습 모델로 눕고 일어나면 뒷모습으로 돌아온다
   [추정: 뒷모습 모델에서 공식이 무엇을 트는지는 안 읽음 — 뒷모습 스켈레톤 대부분에 Die가 없다].
-- 기절해 누운 채 쓰러지면 Die를 처음부터 다시 틀지 않고 이어 간다, 누운 채 빙결·수면이 겹치면 누운 자세로 멈추고 풀리면 다시 넘어지지 않는다 [추정].
+- 기절해 누운 채 쓰러지면 처음부터 다시 눕는다(새 더미, 「쓰러진 오퍼레이터의 몸」). 누운 채 빙결·수면이 겹치면 누운 자세로 멈추고 풀리면 다시 넘어지지 않는다 [추정].
 - 자기 `Stun` 클립의 반복(2026-11-03, 관리자 제보 「버블이 기절하면 특정 모션을 반복한다」): `Unit.PlayAnimation`은 반복 여부를 인자로 받지 않고
   모델 프리팹 `SpineAnimator._animations`의 클립 항목 `loop`을 따른다. 공식 클라에서 확인한 값: `Stun_Begin`이 없는 `Stun`은 `loop` 0 — 버블·위셔델·
   쏜즈 더 로드스타·켈시 에스페란타·로즈몬티스(`Stun`·`Stun_Skill_3`), `Stun_Begin` 뒤의 `Stun`은 `loop` 1 — 스카디 더 커럽팅 하트·시빌라이트 에테르나.
@@ -1635,12 +1645,8 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 - **원인**: 쓰러져 재배치를 기다리는 오퍼레이터는 Die 클립의 마지막 프레임을 쥔다(위 「멈춘 자세」). 시빌라이트 에테르나(오퍼레이터, `char_4134_cetsyr`)의
   `Die`(1 s)는 0.13 s에 몸 슬롯을 모두 끄고 먼지(`C_Eff_*`)만 남겼다가 1 s에 그것도 끈다 — 마지막 프레임에 그리는 슬롯이 0개라 재배치 링만 남았다.
   `data/assets.json`의 오퍼레이터·소환물 모델 152개(앞·뒤)를 Die 끝 프레임에서 세어 보면 이런 것은 이 하나뿐.
-- **고침**: `SpineActor.holdBody`(render/spine.js) — 쓰러진 동안(`units.js` `down`) Die가 끝까지 재생됐고 그 끝에 그리는 영역·메시 슬롯(알파 > 0.02)이 하나도
-  없으면, Die 없는 골격처럼 Idle 첫 프레임을 timeScale 0으로 쥐고(`_holdIdle`) 몸을 0.25 s에 걸쳐 다시 보인다(`UnitView._holdIn`). Die 연출(먼지로 흩어짐)은
-  그대로 다 나오고, 쓰러진 회색·알파(`DOWN_LOOK`)도 같다. 재배치 없이 떠나는 죽음(`down` 없음)은 전처럼 Die 뒤 사라진다. 끝난 클립 하나는 한 번만 본다.
-  [추정·화면: 공식 卫戍协议에서 끝 프레임이 빈 Die의 쓰러진 모습 — 기록 없음]
-- 확인: `test/render/die-empty-hold.test.js`(가짜 골격 4건 + 실제 골격: Die 끝 0개·Idle 첫 프레임 > 20개). **디버그 아레나 확인 2026-10-31**(관리자):
-  쓰러진 시빌라이트 에테르나의 회색 몸이 보임. 재배치는 다른 오퍼레이터와 같은 길(`revive`)이다.
+- **지금**(2026-12-10): 공식 더미는 `Stun` 클립이 있으면 그것으로 눕는다(위 「쓰러진 오퍼레이터의 몸」). 이 오퍼레이터는 `Stun`이 있어 몸이 보인다. 2026-10-31의
+  임시 처리(`holdBody`: 빈 끝 프레임이면 Idle 첫 프레임을 쥠)는 지웠다. 확인: `test/render/dead-dummy.test.js`(실제 골격의 `Stun` 처음·끝에 몸이 있음).
 
 ## 규정 새 적 모델 (2026-11-10, 공식 클라에서 확인)
 
@@ -1776,10 +1782,10 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 
 ## 소환물의 쓰러짐 (2026-12-10, 공식 클라에서 확인)
 
-판 기물이 아닌 소환물(`Character`)이 죽으면 `Character.States.DeadState`가 적과 같은 꼴로 돈다(「적의 쓰러짐」): `Die` 클립을 찾으면 회수 지연 1초에 맞춘 속도로, 뿌리 유닛 `_useSpecificDeadAnim`이면 1배로 그 길이만큼; `_showDeadTweenColor`이고 앞의 플래그가 없으면 지연에 걸쳐 기다림·검게·투명. 이 모드 소환물 프리팹 45개는 모두 `_showDeadTweenColor`가 켜져 있고(추출 `attack_timing.py token_die`가 꺼진 것을 보면 멈춤), `_useSpecificDeadAnim`은 넷 — 에벤홀츠(`char_4046_ebnhlz`)의 `token_10024_ebnhlz_rcube`, 네크라스의 `token_10043_necras_skeltn`, 메커니스트의 `token_10069_mcnist_mcgraf`, 칼튼(`token_10073_morphs_ghost`).
+소환물(`Character`)이 죽으면 `Character.States.DeadState`가 적과 같은 꼴로 돈다(「적의 쓰러짐」): `Die` 클립을 찾으면 회수 지연 1초에 맞춘 속도로, 뿌리 유닛 `_useSpecificDeadAnim`이면 1배로 그 길이만큼; `_showDeadTweenColor`이고 앞의 플래그가 없으면 지연에 걸쳐 기다림·검게·투명. 이 모드 소환물 프리팹 45개는 모두 `_showDeadTweenColor`가 켜져 있고(추출 `attack_timing.py token_die`가 꺼진 것을 보면 멈춤), `_useSpecificDeadAnim`은 넷 — 에벤홀츠(`char_4046_ebnhlz`)의 `token_10024_ebnhlz_rcube`, 네크라스의 `token_10043_necras_skeltn`, 메커니스트의 `token_10069_mcnist_mcgraf`, 칼튼(`token_10073_morphs_ghost`).
 - 클립은 이름 짐작이 아니라 `Die` 키다: 그 순간 모드의 훅(`_replaceAnimPairs`, `_excludeAnimKeys`면 클립 없음) → 스킨 키 표. `anim_keys.py`가 모드마다 적고(`tokens[id].die`) `anim-keys.mjs tokenKeyRoles`가 역할 `die`(모드는 `tmodes[모드].roles.die`)로 싣는다; 표나 골격에 없으면 `''`(돌던 클립이 그대로 돎). 바뀐 것: 늑대 무리·뮤엘시스 유동체 Default `Die` → `Stun`, 유동체 Melee `A_Die` → `Die`(앞 것은 기다리는 몸으로 가는 믹스), 칼튼 `Die` → 0초 `Default`(곧바로 회수), 체리 3호 잔해·지휘 센터(`token_10066_closur_ourbase`) Default는 없음, '눈 부신 태양'(`token_10019_nearl2_sword`)·전자동 스타일러·`token_10027_ironmn_pile1`·`pile2`는 없던 데서 `End`, 쉬기 첫 자세로 멈추던 시본·바둑돌·`token_10009_weedy_cannon` 등은 `Idle`. 战术锚点(`token_10068_kalts2_mtship`)만 손 표(`spine.mjs LOCAL_SPINE_ROLES`) 그대로.
 - 쓰러져 칸에서 기다리던 소환물이 주인과 함께 떠나면(`die_to_kill_token` → `KillTokens` → `Entity.Suicide`, 다시 서기 없이 HP 0) 기다리던 모드의 `Die`로 같은 죽음 상태를 돈다(`anims.wait[모드].die`: 늑대 무리 `Idle_2`, 유동체·체리 3호 `Die`). 전에는 0.55초 흐려졌다.
-- 렌더: `render/units.js UnitView._deadLook`·`_dieIn`. 적 기록으로 만든 걷는 아군(`walks`)은 적의 것을 따른다. 판 기물(`uid`)은 공식에서 죽은 듯한 더미가 대신 서므로 여기 안 듦.
+- 렌더: `render/units.js UnitView._deadLook`·`_dieIn`. 적 기록으로 만든 걷는 아군(`walks`)은 적의 것을 따른다. 판 소환물 기물(`uid`)도 같다(2026-12-10, 공식 클라에서 확인: 죽은 듯한 더미는 오퍼레이터 카드만).
 - 아직 다른 것: 죽음이 아닌 퇴장(`Withdraw`의 `_switchToDeadState` 거짓 = `SILENT_WITHDRAW`)은 공식에서 `Die` 없이 그 자리에서 곧바로 사라지는데, 시뮬의 'die' 사건이 둘을 가르지 않아 렌더는 모든 퇴장을 죽음 상태로 그린다 [추정·미조사: 소환물·퇴장마다 어느 쪽인지 시뮬이 실어야 함].
 - 재발 방지: 원인 제거(키 표가 정함, 옛 키 캐시면 생성이 멈춤), `test/render/token-modes.test.js` 「every summon model's Die」·「a summon's death」, `test/render/anim-keys.test.js`. [화면 미확인]
 

@@ -26,16 +26,17 @@ const RECYCLE_DELAY = 1;
 
 /**
  * How long (s) after `u` ended it stays in the battle's unit lists (`_allUnits`, `_chars`): the official game mode's
- * `DestroyEntity` (docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」 네크라스). A 卫戍协议 board
- * piece (`uid`) is recycled at once — a dead-like dummy takes its tile (a token piece too [ASSUMED: not checked whether
- * a `runtimeToken2CardDict` card goes through `DestroyEntityToDummy`]) —, a device at once (`Entity.delayToRecycle` 0),
+ * `DestroyEntity` (docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」 네크라스). An operator piece of the
+ * 卫戍协议 board (`uid`) is recycled at once — a dead-like dummy takes its tile, which is never born and so in no list; a
+ * token piece is not one (`DestroyEntityToDummy` looks the card up in `runtimeCard2ChessDict`, the operators' cards) and
+ * goes as any other summon —, a device at once (`Entity.delayToRecycle` 0),
  * a leak (REACH_EXIT) after 1 s, an end that is no death (a withdrawal: no knock-out, not `dying`) at once; a death after
  * the unit's `delayToRecycle`: its 「Die」 clip when its prefab sets `_useSpecificDeadAnim` (data `recycle`: seconds, or
  * seconds per prefab mode — the mode its kit's `prefabMode(u)` names, else `Default`), else 1 s.
  * @param {Unit} u @param {string} reason @param {boolean} dying
  */
 export function recycleDelay(u, reason, dying) {
-  if (u.side === 'ally' && u.uid != null) return 0;
+  if (u.side === 'ally' && u.kind === 'op' && u.uid != null) return 0;
   if (u.kind === 'device') return 0;
   if (reason === 'leak') return RECYCLE_DELAY;
   if (reason !== 'killed' && !dying) return 0;
@@ -136,9 +137,9 @@ export class BattleDeploy {
     // the battle's unit lists, the client's `UnitManager`: every unit is appended as it is born (`Unit.OnBorn` →
     // `Register`) — `_allUnits`, and an ally `_chars` too (`characters`, the operations pass's order) — and taken out as
     // it is recycled (_unregister: recycleDelay after it ended), the last one moved into its hole (`UnorderedArray
-    // .Remove`). A unit deployed again before its last life was recycled leaves the lists now and is appended anew
-    // [ASSUMED: engine — the client's new character would stand at the end while the old one waits out its delay; one
-    // Unit here carries both lives]
+    // .Remove`). A unit deployed again before its last life was recycled leaves the lists now and is appended anew: the
+    // client's new character is appended while the old one waits out its delay, but one Unit here carries both lives. No
+    // match reaches it — an operator piece is recycled at once, a token comes back seconds after its delay (≤ 1 s)
     if (this._recycleAt.has(u)) this._unregister(u);
     if (!this._chars.includes(u)) { this._chars.push(u); this._allUnits.push(u); }
     // keepSp (突袭 "保留技力"): the official jump makes a new character, born with its initial SP (`Entity.Init`:

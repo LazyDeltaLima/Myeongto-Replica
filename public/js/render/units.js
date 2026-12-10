@@ -30,14 +30,14 @@
 //
 // Knocked-out operators (user playtest #4 item 9, b.snap `down`): `setDown([id, respawnAt, respawnTime, state, row,
 // col])` keeps a dead operator on the tile it lies on (row / col: where it fell, or its home — sim Battle._layBody,
-// player report F5 after 0.1.0) in its knocked-down pose — the Spine Die clip played once and held on its last
-// frame (the collapsed / kneeling pose with closed eyes; the Front model's for one facing UP unless its Back skeleton has its own Die clip, see above), slightly
-// greyed — with a redeploy ring above its head:
+// player report F5 after 0.1.0) in its knocked-down pose — the client's dead-like dummy (SpineActor.fall: its Stun clip,
+// else Die, held on its last frame; the Front model's for one facing UP unless its Back skeleton has such a clip, see
+// above), its colour at half (downTint) — with a redeploy ring above its head:
 // the client's countdown when its art is installed (hud-bars.js RespawnHud: the time left as a white ring draining
 // clockwise on the clock disc, cost_lack while DP is short, nothing once it only waits for its tile); without it a drawn
 // one — a dark disc, a mint arc filling as the respawn timer runs and the seconds left; once the timer is done and it still
 // waits, a full amber ring with "DP" (not enough DP) or a red ring with "!" (its tile is taken). `onDeploy` (the
-// redeploy) plays the deploy clip and restores the normal look; `setDown(null)` on a dead view lets it fade out.
+// redeploy) plays the deploy clip and restores the normal look; `setDown(null)` on a dead view takes it away.
 // An operator that enters a battle already knocked out (联防, user playtest #5 item 2: sim 'die' reason 'forcedExit')
 // goes down with `die(true)`: straight to the held end of the clip, no fall.
 // Enemy modes (the `form` of a sim fx — shared/protocol.js fxForm — → `setForm(form, fx)`): 掠海漂移体 dropping to 爬行模式
@@ -45,7 +45,7 @@
 // bomb (*_2) after the drop (feedback D4); 转译基底's forms, the 逐火 embers, 再生's puppet, the leaders' 重生 and 守墓石像
 // likewise (user report after 0.1.0) — FORMS; an operator's form is a 傀儡师's 替身 (GitHub issue #44). A view built later
 // (`info.form` = UnitInfo `form`, the sim's current form, through render/app.js renderInfo) starts in the mode; a dead
-// view keeps the form it died in (`_dieForm`) for a model built while it lies down.
+// summon's view keeps the form it died in (`_dieForm`) for a model built while it goes.
 // Element gauges (b.snap `elem` → sample `el` / `elFill` / `elUntil` / `elDur`), the official form (PRTS 元素: "模型
 // 下部会显示对应的元素图标，并以白条显示剩余的元素值"; enemies "小尺寸图标（不显示元素图标，仅根据元素种类改变背景色）"): a row
 // right under the unit's own HP / SP bars and inside their span — the element's disc at the left (operators with its
@@ -141,6 +141,25 @@ export function dieClipDur(entry) {
   const name = (/** @type {SpineEntry} */ (entry).anims && typeof /** @type {SpineEntry} */ (entry).anims.die === 'string' && /** @type {SpineEntry} */ (entry).anims.die) || 'Die';
   const d = Object.hasOwn(durs, name) ? Number(durs[name]) : NaN;
   return Number.isFinite(d) && d > 0 ? d : 0;
+}
+/**
+ * Seconds of the clip a knocked-out operator's model falls on (SpineActor.fall): its `Stun` clip, else its death clip; 0
+ * when the manifest entry has neither.
+ * @param {SpineEntry | null | undefined} entry
+ */
+export function fallClipDur(entry) {
+  const stun = entry?.anims?.stun?.loop, d = stun && entry?.animations ? Number(/** @type {Record<string, unknown>} */ (entry.animations)[stun]) : NaN;
+  return d > 0 ? d : dieClipDur(entry);
+}
+/**
+ * The tint of a knocked-out operator's body `e` s after its fall, on a clip of `clip` s: the client's dead-like dummy
+ * keeps its colour for the first half of the clip, then goes to half of it over the second (AutoChessBattleUtil
+ * ._FadeDeadDummy: the colour alone — neither its alpha nor its shadow) [ASSUMED: engine — DOTween's default ease, OutQuad].
+ * @param {number} e @param {number} clip
+ */
+export function downTint(e, clip) {
+  const half = clip / 2, v = Math.ceil(255 * (1 - 0.5 * (half > 0 ? outQuad(Math.max(0, Math.min(1, (e - half) / half))) : 1)));
+  return (v << 16) | (v << 8) | v;
 }
 /**
  * render/app.js syncBattle's step for one view and its interpolated sample `s` at render time `t`: a living view (or a
@@ -366,10 +385,10 @@ export const DIE_CLIP_MAX = 8;
 
 /** b.snap `down` entry states (server/sim/constants.js DOWN_STATE). */
 export const DOWN_STATE = Object.freeze({ COUNTING: 0, WAIT_DP: 1, WAIT_TILE: 2 });
-/** Knocked-down look: model tint and alpha; redeploy ring colours per state; ring size (tiles) and height. */
-/** @type {Readonly<{ tint: number, alpha: number, ring: Readonly<Record<number, number>>, size: number, height: number }>} */
+/** Knocked-down look: the model tint it ends on (downTint); redeploy ring colours per state; ring size (tiles) and height. */
+/** @type {Readonly<{ tint: number, ring: Readonly<Record<number, number>>, size: number, height: number }>} */
 export const DOWN_LOOK = Object.freeze({
-  tint: 0xb4b4b4, alpha: 0.92,
+  tint: 0x808080,
   ring: Object.freeze({ [DOWN_STATE.COUNTING]: 0x4ed8af, [DOWN_STATE.WAIT_DP]: 0xffc600, [DOWN_STATE.WAIT_TILE]: 0xff4b3e }),
   size: 0.42, height: 1.02,
 });
@@ -463,10 +482,8 @@ export function headTilesForUnit(o) {
  *   本体 comes back on Die_B → Start ([switch2normal]: Die_B → Born) — two clips in a row each way, as long as the sim's
  *   switch (professions.js DOLL_SWITCH, 2 s). Facing
  *   UP: 归溟幽灵鲨's Back skeleton has only Idle_B and Start_2, 风丸's Start_B, Idle_B and Attack_B — the clips a Back
- *   skeleton lacks are skipped; neither has the 替身's death clip, so a 替身 knocked out lies on the Front model like every
- *   knocked-out operator facing UP (_wantsBack). The sim resets the form right after the 'die' event; the form it died in
- *   (`_dieForm`) gives the model built for the knock-out — and one rebuilt while it is down — the 替身's death clip; it
- *   stands up as the 本体.
+ *   skeleton lacks are skipped. A 替身 knocked out lies as the 本体 (the dead-like dummy, SpineActor.fall) on the Front
+ *   model, like every knocked-out operator facing UP (_wantsBack); the sim resets the form right after the 'die' event.
  * - 烛煌 (char_1040_blaze2) 绝处重燃 (her kit: fx 'downed' → form 'downed', 'revive' → null): downed on Revive_Begin, lying on
  *   Revive_Idle (her charpack talent mode), up again on Revive_End (`leave`). Knocked out while downed she falls on Die and the
  *   form ends with the knock-out (`endsOnDeath`: the sim clears it without an fx).
@@ -1260,7 +1277,7 @@ export class UnitView {
     // a unit that is not alive keeps its shadow only while it lies down (setDown) or stands in a `stands` form; else the
     // shadow goes the moment it ends (update: the shadow)
     this.shadowKept = false;
-    this._holdIn = 1;             // fade-in of a downed body back from an empty death clip's end (SpineActor.holdBody)
+    this._fallT = 0;              // seconds of the clip a knocked-out operator fell on (_actorDie), its colour's clock (downTint)
     this.gameT = 0;               // battle game time of the frame (render clock), for the redeploy ring's countdown and the element bar's refill
     this.el = null; this.elFill = 0; this.elUntil = 0; this.elDur = 0;   // shown element gauge (sync)
     /** @type {{ root: PIXI.Container, disc: PIXI.Sprite, bg: PIXI.Sprite, fill: PIXI.Sprite } | null} */
@@ -1506,7 +1523,7 @@ export class UnitView {
       // replay current state (a dead model resumes its Die clip where it would be — a knocked-down one holds its end)
       if (!this.alive && this._formSpec()?.stands) this.actor.stand(/** @type {FormMode} */ (this._formSpec()).roles);
       else if (!this.alive) {
-        const d = this.actor.die(!!this._dieSkill, this.deadLook?.tween ? this.deadLook.delay : 0);
+        const d = this._actorDie();
         const at = Math.min(d, this.dieT * (this.ctx.animRate?.() || 1));
         if (at > 0) this.actor.update(at);
       } else {
@@ -2019,7 +2036,7 @@ export class UnitView {
     if (this.enemyModel || this._faceFront || (this.face ? this.faceUd : this.dir) !== 'UP' || !id || !a) return false;
     const sk = this._skinModel(); // a skin has a Back model of its own, or none (52 of the 312)
     if (sk ? !sk.back : (typeof a.hasBack !== 'function' || !a.hasBack(id))) return false;
-    return (this.alive && !this._stunFalls()) || dieClipDur(this._entryFor(true)) > 0;
+    return (this.alive && !this._stunFalls()) || fallClipDur(this._entryFor(true)) > 0;
   }
 
   /**
@@ -2454,10 +2471,9 @@ export class UnitView {
    * An operator facing UP whose Back model has no Die clip (GitHub issue #25) falls with its Front model: the swap is
    * made by this frame's update (`_modelDirty` → _syncModel, after every event and snapshot of the frame, so a death
    * and a redeploy in one frame — a 突袭 jump, a 不屈 revive, a backlog after a hidden tab — load nothing); meanwhile the
-   * Back model holds still (SpineActor.die), and the Front model's Die clip times the fade. The form it dies in
-   * (`_dieForm`: a 傀儡师's 替身, which the sim resets right after the 'die' event) gives that model — and any built while
-   * it lies down — its death clip, until it stands up again; so does the skill it dies in (`_dieSkill`: the Die pair of
-   * the skill's mode, SpineActor.dieClip — the sim ends the skill right before the 'die' event).
+   * Back model holds still (SpineActor.fall), and the Front model's clip times the fade. An operator falls as itself,
+   * whatever form (a 傀儡师's 替身) or skill it was in: the dead-like dummy is a new model in its own mode. A summon dies
+   * in its mode (`_dieForm`, `_dieSkill`: also for a model built while it goes).
    */
   die(instant = false) {
     if (!this.alive) return;
@@ -2476,11 +2492,24 @@ export class UnitView {
     this.dieT = 0;
     this.deadLook = instant ? null : this._deadLook();
     if (this.deadLook) { this._dieIn(this.deadLook); return; }
-    let d = this.actor ? this.actor.die(this._dieSkill) : 0;
+    let d = this.actor ? this._actorDie() : 0;
     if (this.actor && !d) d = this._fallDur();
+    this._fallT = d;
     this.dying = clamp(d / rate, 0.35, DIE_CLIP_MAX) + DIE_FADE_TAIL;
     this.dieDur = this.dying;
     if (instant) { this.dieT = 30; if (this.actor) this.actor.update(30); }
+  }
+
+  /**
+   * The model's death: an operator's is the dead-like dummy (SpineActor.fall), an enemy's or a summon's its dead state
+   * (_deadLook). Returns the seconds of the clip.
+   */
+  _actorDie() {
+    const a = /** @type {SpineActor} */ (this.actor);
+    if (this.enemyModel || this.info.kind === 'token') return a.die(!!this._dieSkill, this.deadLook?.tween ? this.deadLook.delay : 0);
+    const d = a.fall();
+    if (d > 0) this._fallT = d;
+    return d;
   }
 
   /** Into the client's DeadState (_deadLook): its Die clip, then gone after the recycle delay (game seconds), no fade tail. @param {DeadLook} look */
@@ -2494,8 +2523,8 @@ export class UnitView {
   /**
    * A death as the client's `Enemy.States.DeadState` / `Character.States.DeadState` shows it (2026-12-10, 공식 클라에서 확인 —
    * docs/rules/render.md 「적의 쓰러짐」·「소환물의 쓰러짐」): an enemy, a walking ally made of an enemy's record, or a summon
-   * that is no board piece; null for any other unit (the Die clip, then DIE_FADE_TAIL — an operator or a piece goes into a
-   * dead-like dummy instead). Its prefab's root unit with `_useSpecificDeadAnim` (data `recycle`: its Die clip's length; a
+   * (a token piece of the board too: the dead-like dummy is for operators' cards alone); null for any other unit (an
+   * operator: that dummy, _actorDie). Its prefab's root unit with `_useSpecificDeadAnim` (data `recycle`: its Die clip's length; a
    * summon's per prefab mode, as battle/deploy.js recycleDelay reads it) plays the clip at its own speed and is recycled
    * when it ends, with no colour tween (`tween` false). Every other one is recycled after the engine's delay
    * (DEVICE_RECYCLE_DELAY, 1 s): its Die clip is fitted into it — none: the clip that was playing goes on (SpineActor.die
@@ -2503,16 +2532,16 @@ export class UnitView {
    * @returns {DeadLook | null}
    */
   _deadLook() {
-    if (this.down || !(this.enemyModel || (this.info.kind === 'token' && this.info.uid == null))) return null;
+    if (this.down || !(this.enemyModel || this.info.kind === 'token')) return null;
     const def = this.ctx.lookupDef ? this.ctx.lookupDef(this.info) : null;
     const rec = /** @type {number | Record<string, number> | null | undefined} */ (def?.recycle);
     const r = Number(rec && typeof rec === 'object' ? rec[this.form ?? ''] ?? rec.Default : rec ?? NaN);
     return r >= 0 ? { delay: r, tween: false } : { delay: DEVICE_RECYCLE_DELAY, tween: true };
   }
 
-  /** Seconds of the fall of the model the unit wants now (its manifest entry's Die clip), 0 without one. */
+  /** Seconds of the fall of the model the unit wants now (its manifest entry's Stun / Die clip), 0 without one. */
   _fallDur() {
-    return dieClipDur(this._entryFor(this._wantsBack()));
+    return fallClipDur(this._entryFor(this._wantsBack()));
   }
 
   /** Standing again (a redeploy, a revive): an operator facing UP gets its Back model back (this frame's update). */
@@ -2538,7 +2567,7 @@ export class UnitView {
    * view made for a unit that is already down — a field joined mid-battle — starts on the held end of the clip). While
    * down the view never fades: the Die clip's last frame stays on the tile the entry names (the view moves there when
    * it stands elsewhere: a body that went back to its home, a view built from the unit's deploy info) under the
-   * redeploy ring. null on a view still down (it left for good) starts the fade; the redeploy itself comes through
+   * redeploy ring. null on a view still down (it left for good) takes it away at once; the redeploy itself comes through
    * onDeploy / revive.
    * @param {DownEntry | null | undefined} d @param {number} t @param {boolean} [instant]
    */
@@ -2547,7 +2576,8 @@ export class UnitView {
     if (!d) {
       if (!this.down) return;
       this.down = null;
-      if (!this.alive) { this.dying = DIE_FADE_TAIL; this.dieDur = DIE_FADE_TAIL; this.deadLook = null; }
+      // (`Entity.FinishWithNoReason`: the dummy is recycled at once, body and shadow)
+      if (!this.alive) { this.dying = 1e-3; this.dieDur = this.dying; this.deadLook = { delay: 0, tween: false }; }
       return;
     }
     if (this.alive) this.die(instant);
@@ -2557,8 +2587,7 @@ export class UnitView {
     }
     if (this.zTarget == null) this.z = this.zTarget = groundZ(this.ctx, this.x, this.y); // never synced: its tile top
     this.dying = 0; // no death fade while down
-    this.shadowKept = true;   // the body lying under its ring keeps its shadow (and fades with it when it leaves)
-    // [ASSUMED: not yet checked against the client — the official body lying down is a dead-like dummy piece]
+    this.shadowKept = true;   // the dead-like dummy is a new character with its own shadow, until it goes
     const dn = this.down || (this.down = { until: 0, total: 0, state: /** @type {number} */ (DOWN_STATE.COUNTING) });
     dn.until = Number(d[1]) || 0;
     dn.total = Math.max(0, Number(d[2]) || 0);
@@ -2684,15 +2713,11 @@ export class UnitView {
       if (this.actor && this.spineReady && this._bornWait >= BORN_LEAD_S && this.alive) { this._bornWait = -1; this.actor.deploy(this._deployKey); this._bornT = BORN_TINT_S; }
       else if (this._bornWait >= BORN_WAIT_MAX_S || !this.alive) this._bornWait = -1;
     }
-    // knocked out on a death clip that ends on nothing (SpineActor.holdBody): the body comes back in over 0.25 s
-    if (this.down && this.actor && this.spineReady && this.actor.holdBody()) this._holdIn = 0;
-    if (this._holdIn < 1) this._holdIn = Math.min(1, this._holdIn + dt * 4);
-    this.body.alpha = this._bornWait >= 0 ? 0 : this._holdIn;
+    this.body.alpha = this._bornWait >= 0 ? 0 : 1;
     let alpha = this.fadeIn;
     if (this.down) {
       // knocked down: the Die clip ends and holds its last frame (the actor keeps its clock), no fade
       this.dieT += dt;
-      alpha *= DOWN_LOOK.alpha;
     } else if (this.dying > 0) {
       this.dieT += dt;
       this.dying -= dt;
@@ -2768,7 +2793,8 @@ export class UnitView {
       this.modelSX = sc * flip; this.modelSY = sc * this.modelKY;
       const flashK = this.flash > 0 ? this.flash : 0;
       let tint = this.baseTint;
-      if (this.down || this._still) tint = DOWN_LOOK.tint;
+      if (this.down) tint = downTint(this.dieT * (this.ctx.animRate?.() || 1), this._fallT);
+      else if (this._still) tint = DOWN_LOOK.tint;
       else if (this.flags & UF.FROZEN && !this._fxStatusOn?.has('freeze')) tint = 0x9fd4ff; // local patch: not under the official ice block
       else if (this.flags & UF.COLD && !this._fxStatusOn?.has('cold')) tint = 0xcfe6ff;
       else if (lpInvis) tint = 0x808080; // local patch: common_invisible's ColorModifier (.5, .5, .5)
