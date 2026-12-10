@@ -21,6 +21,7 @@
 import { UF, ANIM } from '../../shared/constants.js';
 import { DIE_ANIM_TIME, ATTACK_ANIM_TIME, DEPLOY_ANIM_TIME } from './constants.js';
 import { enemyStealthed } from './targeting.js';
+import { ownStun } from './buffs.js';
 import { UF_CAMOU, UF_LIFTOFF } from '../../shared/local.js'; // local patch
 /** @import { Unit } from './units.js' */
 
@@ -95,7 +96,8 @@ export function flagsOf(u) {
   const f = u.s.flags;
   let bits = 0;
   if (u.side === 'enemy' ? !!u.blockedBy : u.blocking.length > 0) bits |= UF.BLOCKED;
-  if (f.stun && !f.freeze && !f.sleep) bits |= UF.STUNNED;
+  // (a stun beside a freeze shows too: the client's unit is in its StunState then, docs/rules/render.md 「아군 기절 모션」)
+  if (f.stun && !f.sleep && (!f.freeze || ownStun(u))) bits |= UF.STUNNED;
   if (f.freeze) bits |= UF.FROZEN;
   // 隐匿 or 迷彩 (buffs.js camou), shown the see-through way. An ally keeps it while blocking (targeting.js
   // canTargetAlly); an enemy's 隐匿 is off while it is blocked or revealed and until it hides again after a block (PRTS

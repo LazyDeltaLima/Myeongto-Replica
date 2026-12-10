@@ -29,7 +29,7 @@ const DIE = entry({}, {});
 const STUN = entry({ stun: { begin: null, loop: 'Stun', end: null } }, { Stun: 2 });
 const why = 'docs/rules/render.md 「쓰러진 오퍼레이터의 몸」';
 
-test('the fall: the Stun clip once, else Die; a Stun after a Stun_Begin loops; a form or a skill does not count', () => {
+test('the fall: the Stun clip once, else Die; no Stun_Begin first, but its Stun loops; a form or a skill does not count', () => {
   const at = (a) => a.spine.state.tracks[0];
   const actor = (e) => new SpineActor(data(e), e);
   const a = actor(STUN);
@@ -40,7 +40,7 @@ test('the fall: the Stun clip once, else Die; a Stun after a Stun_Begin loops; a
   assert.deepEqual([b.current, at(b).loop], ['Die', false]);
   const c = actor(entry({ stun: { begin: 'Stun_Begin', loop: 'Stun', end: null } }, { Stun_Begin: 0.3, Stun: 2 }));
   c.fall();
-  assert.equal(at(c).animation.name, 'Stun_Begin');
+  assert.deepEqual([at(c).animation.name, at(c).loop], ['Stun', true], `no Stun_Begin: the dummy stood on its Default clip (${why})`);
   const e = entry({ skill: { loop: 'Skill', die: 'Skill_Die' } }, { Skill: 1, Skill_Die: 1, Die_B: 1 });
   const d = actor(e);
   d.setSkill(true);

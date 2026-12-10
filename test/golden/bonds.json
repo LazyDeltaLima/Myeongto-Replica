@@ -1009,7 +1009,7 @@
       "hooks": [1,30,1775,170,170,237,232,62,19,22,9,9,0,3906,259,22,17,0,1,19,3,0,7],
       "events": {"atk":222,"blk":4,"castHit":2,"deploy":11,"die":22,"dmg":207,"engage":6,"face":9,"fx":56,"heal":40,"layer":3,"skill":21,"spawn":27,"status":60,"swing":176,"voidHit":30},
       "fx": {"aoe":2,"blink":3,"charges":6,"dodge":7,"flame":1,"frostNova":2,"garrison":3,"garrisonGrant":1,"kitHit":1,"liberate":4,"parry":4,"phase":5,"riposte":6,"rockslide":3,"shieldBreak":4,"stacks":4},
-      "snaps": "c5a91c8f ec23c81b aa46dd59 7323aece c4b0d865 231d639e"
+      "snaps": "c5a91c8f ec23c81b aa46dd59 7323aece b0eb3c3e 830711d9"
     },
     "bond-raidShip-high": {
       "about": "突袭 high: tier 1 layers 999; chess_char_4_17_b chess_char_4_18_b chess_char_2_09_b chess_char_4_19_b chess_char_1_18_b chess_char_4_14_b chess_char_4_20_b chess_char_4_21_b",
@@ -1470,7 +1470,7 @@
       "hooks": [1,32,1619,158,158,202,195,6,21,21,13,12,17,5841,468,13,21,0,1,21,0,0,0],
       "events": {"atk":158,"castHit":8,"deploy":8,"die":21,"dmg":191,"engage":6,"face":20,"fx":57,"skill":27,"spawn":32,"status":72,"swing":174,"voidHit":11},
       "fx": {"block":2,"charges":12,"explosion":3,"frostNova":5,"kitHit":1,"parry":4,"rockslide":1,"shieldBreak":9,"stacks":5,"swordRain":4,"swordStorm":2,"thorns":9},
-      "snaps": "eb6d4738 f5d7b8ea d5921f3a 5cff472e dc2a875f b6d8d667"
+      "snaps": "eb6d4738 f5d7b8ea 5baef595 f94335b1 6e85e33c bc20fb00"
     },
     "bond-suntShip-high": {
       "about": "绝技 high: tier 2 layers 999; chess_char_1_02_b chess_char_1_04_b chess_char_4_19_a chess_char_1_01_b chess_char_1_03_b chess_char_1_06_b chess_char_4_20_a chess_char_4_21_a",

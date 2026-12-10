@@ -1,7 +1,7 @@
 // test/render/stun-fall.test.js — a stunned operator's pose (docs/rules/render.md 「아군 기절 모션」): the client's
 // Character.States.StunState.OnEnter plays the model's "Stun" clip, else its "Die" clip, so an operator without a Stun
-// clip falls and lies until the stun ends (render/spine.js SpineActor._enterStun, render/units.js _stunFalls) — one facing
-// UP on its Front model, like a knocked-out one (_wantsBack). A freeze or a sleep and an enemy's stun freeze the clip.
+// clip falls and lies until the stun ends (render/spine.js SpineActor._enterStun, render/units.js _stunPose) — one facing
+// UP on its Front model, like a knocked-out one (_wantsBack) —, and the poses of the other control states.
 // Headless fake PIXI (test/render/fakepixi.js) with the real manifest entries (data/assets.json).
 
 import { test, describe, before, after } from 'node:test';
@@ -13,12 +13,15 @@ import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { spineEntry, hasBackSpine } from '../../public/js/assets.js';
 import { ANIM, UF } from '../../shared/constants.js';
+import { flagsOf } from '../../server/sim/snapshot.js';
+import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const M = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
 const CAPER = 'char_4100_caper';   // 跃跃: no Stun clip, no Die clip in its Back skeleton
 const ROSMON = 'char_391_rosmon';  // 迷迭香: a Stun clip of its own
 const BUBBLE = 'char_381_bubble';  // 泡泡: a Stun clip played once (prefab loop 0)
+const TITI = 'char_4056_titi';     // 缇缇: S2 sleeps on Skill_2_Idle
 const SKADI2 = 'char_1012_skadi2'; // 浊心斯卡蒂: Stun_Begin, then a looping Stun
 
 let fake, UnitView, SpineActor;
@@ -93,7 +96,7 @@ describe('an operator stunned (snapshot UF.STUNNED)', () => {
     const queued = [];
     const add = s.spine.state.addAnimation;
     s.spine.state.addAnimation = (i, name, loop) => { queued.push([name, !!loop]); return add(i, name, loop); };
-    s.setBase('stun', true);
+    s.setBase('stun', 'fall');
     assert.equal(s.current, 'Stun_Begin');
     assert.deepEqual(queued, [['Stun', true]], 'the Stun after its Begin loops (prefab loop 1)');
   });
@@ -125,38 +128,99 @@ describe('an operator stunned (snapshot UF.STUNNED)', () => {
   });
 });
 
-describe('what keeps the frozen clip', () => {
-  test('a freeze or a sleep (UF.FROZEN / UF.SLEEP: no UF.STUNNED) freezes the current clip', async () => {
-    for (const flag of [UF.FROZEN, UF.SLEEP]) {
-      const v = await op(CAPER, 'RIGHT');
-      v.sync(sample(ANIM.STUN, flag), 1);
-      assert.equal(v.actor.current, 'Idle', `flag ${flag}`);
-      assert.equal(v.actor.frozen, true, `flag ${flag}`);
+// docs/rules/render.md 「아군 기절 모션」: FreezeState stops the clip, DozeState plays Idle at 0.65, an enemy's LevitateState
+// plays Idle; a sleeping enemy is in its StunState.
+describe('the other control states', () => {
+  const at = (a) => a.spine.state.tracks[0];
+
+  test('a freeze stops the clip where it is, also on a model with a Stun clip', async () => {
+    for (const id of [CAPER, BUBBLE]) {
+      const v = await op(id, 'RIGHT');
+      v.sync(sample(ANIM.STUN, UF.FROZEN), 1);
+      assert.deepEqual([v.actor.current, v.actor.frozen], ['Idle', true], id);
       v.sync(sample(ANIM.IDLE), 2);
       assert.equal(v.actor.frozen, false);
     }
   });
 
-  test('a freeze over the fall keeps it down; the stun again does not replay the fall', () => {
-    const a = actor(front(CAPER));
-    a.setBase('stun', true);
-    const e = a.spine.state.tracks[0];
-    assert.equal(a.current, 'Die');
-    a.setBase('stun', false);                // frozen while down
-    assert.equal(a.frozen, true);
-    assert.equal(a.current, 'Die');
-    a.setBase('stun', true);                 // the freeze ends, the stun goes on
-    assert.equal(a.frozen, false);
-    assert.equal(a.spine.state.tracks[0], e, 'the same Die entry');
+  test('a sleeping ally stands on its Idle clip at 0.65, also out of a stun; awake the clip runs on at 1', async () => {
+    const v = await op(CAPER, 'RIGHT');
+    const e = at(v.actor);
+    v.sync(sample(ANIM.STUN, UF.SLEEP), 1);
+    assert.deepEqual([v.actor.current, v.actor.frozen, at(v.actor).timeScale], ['Idle', false, 0.65]);
+    assert.ok(at(v.actor) === e, 'the same clip: not set anew');
+    v.sync(sample(ANIM.IDLE), 2);
+    assert.ok(at(v.actor) === e && e.timeScale === 1);
+    v.sync(STUNNED, 3);
+    assert.equal(v.actor.current, 'Die');
+    v.sync(sample(ANIM.STUN, UF.SLEEP | UF.FROZEN), 4);
+    assert.deepEqual([v.actor.current, at(v.actor).timeScale], ['Idle', 0.65], 'the sleep takes over from a stun and a freeze');
   });
 
-  test('a stun without `fall` (an enemy: Enemy.States.StunState plays only a Stun clip) freezes the clip', () => {
+  test('缇缇 S2: she sleeps on Skill_2_Idle; the skill over, Skill_2_End leads out of it', () => {
+    const e = front(TITI), s = e.anims.skills[1];
+    const a = actor({ ...e, anims: { ...e.anims, skill: s } });
+    a.setSkill(true);
+    a.setBase('stun', 'doze');
+    assert.equal(a.current, 'Skill_2_Idle');
+    a.setSkill(false);
+    a.setBase('idle');
+    assert.equal(a.current, 'Skill_2_End');
+  });
+
+  test('a freeze that outlives the stun holds the fallen pose, on the Front model; a stun after it falls anew', async () => {
+    const v = await op(CAPER, 'UP');
+    v.sync(STUNNED, 1);
+    frames(v, 1);
+    await settle();
+    const e = at(v.actor);
+    v.sync(sample(ANIM.STUN, UF.FROZEN), 2);
+    frames(v, 1);
+    await settle();
+    assert.equal(v.actor.entry, front(CAPER), 'still the model it lies down with');
+    assert.deepEqual([v.actor.current, v.actor.frozen], ['Die', true]);
+    v.sync(STUNNED, 3);
+    assert.equal(v.actor.current, 'Die');
+    assert.ok(at(v.actor) !== e, 'the StunState entered again');
+    v.sync(sample(ANIM.STUN, UF.STUNNED | UF.FROZEN), 4);
+    assert.equal(v.actor.frozen, false, 'stunned and frozen: the stun shows');
+  });
+
+  test('a stun without a pose (an enemy: Enemy.States.StunState plays only a Stun clip) freezes the clip', () => {
     const a = actor(front(CAPER));
     a.setBase('stun');
-    assert.equal(a.current, 'Idle');
-    assert.equal(a.frozen, true);
+    assert.deepEqual([a.current, a.frozen], ['Idle', true]);
     a.setBase('idle');
-    assert.equal(a.frozen, false);
-    assert.equal(a.current, 'Idle');
+    assert.deepEqual([a.current, a.frozen], ['Idle', false]);
+  });
+
+  test('an enemy: its Stun clip stunned or asleep, stopped when frozen, Idle while levitated', async () => {
+    const id = Object.keys(M.enemies).find((k) => M.enemies[k].spine?.anims?.stun?.loop && !M.enemies[k].spine.anims.stun.begin && M.enemies[k].spine.anims.idle);
+    const { idle, stun } = M.enemies[id].spine.anims;
+    const enemy = async () => {
+      const v = new UnitView(fakeViewCtx(fake.P, { assets: store(), cam }), { id: 6, side: 'enemy', kind: 'enemy', defId: id, spine: id, x: 5, y: 10, maxHp: 1000 });
+      await settle();
+      frames(v, 5);
+      return v;
+    };
+    for (const [flags, clip, frozen] of [[UF.STUNNED, stun.loop, false], [UF.SLEEP, stun.loop, false], [UF.FROZEN, idle, true]]) {
+      const v = await enemy();
+      v.sync(sample(ANIM.STUN, flags), 1);
+      assert.deepEqual([v.actor.current, v.actor.frozen], [clip, frozen], `${id} flag ${flags}`);
+    }
+    const v = await enemy();
+    v.statuses.add('levitate');
+    v.sync(sample(ANIM.STUN, UF.STUNNED), 1);
+    assert.deepEqual([v.actor.current, v.actor.frozen], [idle, false], `${id} levitated`);
+  });
+
+  test('the snapshot shows a stun beside a freeze (the real battle)', () => {
+    const h = makeBattle({ defs: { enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e6, speed: 0 }) } }, enemies: [{ key: 'enemy_dummy', pos: [10, 8] }], content: 'none', autoFinish: false });
+    h.step();
+    const e = h.enemy('enemy_dummy');
+    h.b.applyStatus(e, 'freeze', { duration: 5 });
+    assert.equal(flagsOf(e) & (UF.STUNNED | UF.FROZEN), UF.FROZEN);
+    h.b.applyStatus(e, 'stun', { duration: 5 });
+    assert.equal(flagsOf(e) & (UF.STUNNED | UF.FROZEN), UF.STUNNED | UF.FROZEN);
   });
 });

@@ -156,6 +156,13 @@ export const STATUS = Object.freeze({
 });
 
 /**
+ * Whether a unit holds a stun of its own (the client's abnormal flag STUNNED): `s.flags.stun` also stands for a freeze, a
+ * sleep and a levitation (units.js), and a freeze's or a levitation's buff carries it.
+ * @param {Unit} u
+ */
+export const ownStun = (u) => /** @type {Buff[]} */ (u.buffs).some((b) => b.flags && b.flags.stun && !b.flags.freeze && !b.flags.levitate);
+
+/**
  * The statuses 抵抗 shortens: 晕眩 冻结 寒冷 恐惧 诱导 (maintainer decision 2026-10-11, docs/rules/sim.md 「저항 대상」). The
  * client decides it per buff, not per status (the client's `Buff._InitIsStatusResistable`): `statusResistable` NO / YES,
  * or AUTOMATIC (every buff of the pool's skill prefabs) = resisted when its abnormal flags hold STUNNED, FROZEN, DOZE or

@@ -11,6 +11,7 @@ import {
   unblockable, maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, nthAttackStatus, lowHpBuff, lowHpMode,
   freeAllPrisoners, reborn, frontGuard, unbalanced, unbalancedBleed, artsBarrier, skill, faced, blinkForward,
 } from './archetypes.js';
+import { ownStun } from '../../buffs.js';
 import { hypot, powi } from '../../detmath.js';
 import { enemyCastStand, interruptEnemyCast } from '../../ai.js';
 import { ENEMY_RECORD } from '../items/shared.js';
@@ -1207,7 +1208,7 @@ function kitElk(ab) {
   const P = { ch: null, fail: null };
   const failing = (/** @type {Unit} */ e) => e.mode === 'Fail' || e.mode === 'Fail_stun';
   // CheckAbnormalFlag STUNNED (a stun, not a freeze or 浮空: their own flags) or CheckAbnormalCombo SLEEPING
-  const stunned = (/** @type {Unit} */ e) => !!e.s.flags.sleep || /** @type {BuffRec[]} */ (e.buffs).some((x) => x.flags && x.flags.stun && !x.flags.freeze && !x.flags.levitate);
+  const stunned = (/** @type {Unit} */ e) => !!e.s.flags.sleep || ownStun(e);
   const back = (/** @type {Battle} */ b, /** @type {Unit} */ e) => {
     P.fail = null;
     b.removeBuff(e, 'ab:elkFail');

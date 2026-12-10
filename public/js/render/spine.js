@@ -35,9 +35,10 @@
 //                                         recycle delay, none = the playing clip goes on) — the running skill's own (anims
 //                                         skill.die) while its mode holds; a skeleton without one holds its idle clip's
 //                                         first frame (GitHub issue #25: the attack loop went on)
-//   stunned (setBase('stun', fall))       stun clip (the running skill's own, skill.stun); without one an operator's stun
-//                                         (`fall`) plays its Die clip and lies on its last frame, anything else (an
-//                                         enemy, a freeze, a sleep) freezes the current track at timeScale 0
+//   stunned (setBase('stun', pose))       stun clip (the running skill's own, skill.stun); without one an operator's stun
+//                                         ('fall') plays its Die clip and lies on its last frame and an enemy's freezes the
+//                                         current track at timeScale 0, as a freeze ('hold') does for both; a sleeping ally
+//                                         ('doze') and a levitated enemy ('idle') stand on the idle clip
 //   setForm(roles, change, end)           another clip set of the skeleton (an enemy's mode, a 傀儡师's 替身), after a change clip
 //                                         (no attack cuts the change clip short); `end` = { clip, in, roles? }: a
 //                                         closing clip timed to end `in` s from now (a 重生's last clip ends with the
@@ -74,6 +75,7 @@
  *   bounds?: { height?: number } | null, [key: string]: unknown }} SpineEntry a manifest Spine entry
  *
  * The pixi-spine objects read here (the script-tag runtime has no types), with the display members render/units.js uses.
+ * @typedef {'fall' | 'hold' | 'doze' | 'idle'} StunPose the control state of setBase('stun'): SpineActor._enterStun
  * @typedef {{ worldVerticesLength?: number, computeWorldVertices?: SpWorldVerts, region?: unknown, x?: number,
  *   y?: number, width?: number, height?: number, scaleX?: number, scaleY?: number, rotation?: number,
  *   triangles?: ArrayLike<number>, type?: number, endSlot?: SpSlotData | null, [key: string]: unknown }} SpAttachment
@@ -169,6 +171,8 @@ const FIRST_ATTACK_GAP = 0.35;
 
 /** Floor for the one-shot window of a skill clip with no Begin / own Idle (a very short clip still gets frames). */
 const SKILL_CLIP_MIN = 0.2;
+/** Rate of the idle clip of a sleeping ally (battle_misc_table `miscConfig.defaultDozeAnim` 'Idle', `defaultDozeAnimPlaybackSpeed`). */
+const DOZE_RATE = 0.65;
 
 /**
  * Attack clip timing (pure). `loopDur` / `hit` are clip seconds (strike frame at `hit`), `interval` and `lead` game
@@ -400,10 +404,11 @@ export class SpineActor {
     this.current = '';
     this.frozen = false;
     this.still = false;           // standStill: the idle clip's first frame for good (规程's battle bench)
-    this.stunFall = false;        // the stun is an operator's (setBase `fall`): no Stun clip → the Die clip (_enterStun)
+    /** @type {StunPose | null} */
+    this.stunPose = null;         // which control state mode 'stun' shows (setBase)
     this.walkScale = 1;           // the speed its walk is asked for (setWalkScale), × the move role's key-table speed
-    /** @type {'clip' | 'fall' | 'freeze' | null} */
-    this.stunHow = null;          // mode 'stun': 'clip' | 'fall' | 'freeze'
+    /** @type {'clip' | 'fall' | 'freeze' | 'doze' | 'idle' | null} */
+    this.stunHow = null;          // mode 'stun': what it plays (_enterStun)
     this.dead = false;
     this.interval = 1;
     /**
@@ -513,7 +518,7 @@ export class SpineActor {
     }
     if (change && this._changeClips(change).length) this._change(change, hold);
     else if (this.mode === 'base' || this.mode === 'held') { this.mode = 'base'; this._play(this._baseName(), true); }
-    else if (this.mode === 'stun' && this.has(this.roles.stun?.loop)) this._play(this.roles.stun.loop, this._stunLoops());
+    else if (this.mode === 'stun' && this.stunHow !== 'freeze' && this.has(this.roles.stun?.loop)) this._play(this.roles.stun.loop, this._stunLoops());
   }
 
   /**
@@ -575,7 +580,7 @@ export class SpineActor {
     } else if (this.mode === 'stun') {
       const d = this.stunHow === 'fall' ? this.dieClip(this.skillOn) : null;
       if (d) this._play(d, false, { mix: 0, start: this.dur(d) });   // still lying down
-      else this._play(this.has(this.roles.stun?.loop) ? this.roles.stun.loop : this._baseName(), true, { mix: 0 });
+      else this._play(this.stunHow === 'clip' && this.has(this.roles.stun?.loop) ? this.roles.stun.loop : this._baseName(), true, { mix: 0 });
     } else if (this.mode === 'base') {
       this._play(this._baseName(), true, { mix: 0 });
     } else {
@@ -703,14 +708,13 @@ export class SpineActor {
   }
 
   /**
-   * Resting state from the snapshot. `fall` (with 'stun'): an operator's stun, not a freeze / sleep — without a Stun clip
-   * it falls on its Die clip (_enterStun).
-   * @param {string} base @param {unknown} [fall]
+   * Resting state from the snapshot. `pose` (with 'stun'): the control state it is in (_enterStun).
+   * @param {string} base @param {StunPose | null} [pose]
    */
-  setBase(base, fall = false) {
+  setBase(base, pose = null) {
     if (this.dead || this.still) return;
     const b = base === 'move' || base === 'stun' ? base : 'idle';
-    this.stunFall = b === 'stun' && !!fall;
+    this.stunPose = b === 'stun' ? pose : null;
     // a mode change clip plays out first; the resting state it lands in is remembered
     if (this.mode === 'change') { this.stunWanted = b === 'stun'; if (b !== 'stun') this.base = b; return; }
     if (this.mode === 'held') { if (b !== 'stun') this.base = b; return; }   // a held change clip: the form's end decides
@@ -722,31 +726,41 @@ export class SpineActor {
   }
 
   /**
-   * The stun pose: the Stun clip (the running skill's own first); without one an operator's stun (setBase `fall`) plays
-   * its Die clip once and lies on its last frame until the stun ends — the client's Character.States.StunState.OnEnter
-   * plays "Stun" when the model has it, else "Die" (Enemy.States.StunState only "Stun") —, and anything else (an enemy, a
-   * freeze, a sleep) freezes the current clip.
+   * The pose of a control state (docs/rules/render.md 「아군 기절 모션」, the client's states):
+   *   'fall'  an operator's stun — StunState plays "Stun" when the model has it (the running skill's own first), else
+   *           "Die", once, and lies on its last frame until the stun ends;
+   *   null    an enemy's stun or sleep — its StunState plays only "Stun"; without one the clip stops where it is;
+   *   'hold'  a freeze, of either side — FreezeState stops the clip where it is (a fallen operator stays down), whatever
+   *           clips the model has; a stun after it starts the fall anew;
+   *   'doze'  a sleeping ally — DozeState plays "Idle" (its mode's) at DOZE_RATE, also over a stun or a freeze;
+   *   'idle'  a levitated enemy — LevitateState plays "Idle".
    */
   _enterStun() {
     // the running skill's own stun clip (anims skill `stun`: its mode's Stun pair, SKILL_STATE_CLIPS — 迷迭香 S3)
     const ss = this.skillOn ? this.roles.skill?.stun : null;
     const s = this.has(ss) ? { begin: null, loop: ss, end: null } : this.roles.stun;
-    const how = s && this.has(s.loop) ? 'clip' : this.stunFall && this.dieClip(this.skillOn) ? 'fall' : 'freeze';
+    const pose = this.stunPose;
+    const how = pose === 'hold' ? 'freeze' : pose === 'doze' || pose === 'idle' ? pose
+      : s && this.has(s.loop) ? 'clip' : pose === 'fall' && this.dieClip(this.skillOn) ? 'fall' : 'freeze';
     if (this.mode === 'stun' && how === this.stunHow) return;
-    const wasStun = this.mode === 'stun';
     this.mode = 'stun';
     this.stunHow = how;
     this.frozen = false;
-    if (how === 'clip') {
-      // (how is 'clip' only with a stun role)
-      if (this.has(/** @type {SpineRole} */ (s).begin)) { this._play(/** @type {SpineRole} */ (s).begin, false); this._queue(/** @type {SpineRole} */ (s).loop, true); }
+    if (how === 'doze' || how === 'idle') {
+      // the clip it already stands on runs on at the new rate (SkeletonAnimation.AnimationName: the same clip is not set anew)
+      const name = this._idleName(), timeScale = how === 'doze' ? DOZE_RATE : 1;
+      const e = this.spine.state.tracks[0];
+      if (e?.loop && this.current === name && e.animation?.name === name) e.timeScale = timeScale;
+      else this._play(name, true, { timeScale });
+    } else if (how === 'clip') {
+      // (how is 'clip' only with a stun role; the Stun_Begin is the skin's mix clip from a standing clip: not when it lay
+      // frozen on its Stun)
+      const lay = this.current === /** @type {SpineRole} */ (s).loop || this.current === /** @type {SpineRole} */ (s).begin;
+      if (!lay && this.has(/** @type {SpineRole} */ (s).begin)) { this._play(/** @type {SpineRole} */ (s).begin, false); this._queue(/** @type {SpineRole} */ (s).loop, true); }
       else this._play(/** @type {SpineRole} */ (s).loop, this._stunLoops());
     } else if (how === 'fall') {
-      // back from a freeze / sleep over the fall: it is still down (the frozen Die clip goes on)
-      const d = this.dieClip(this.skillOn);
-      if (!(wasStun && this.current === d)) this._play(d, false, { mix: 0.05 });
+      this._play(this.dieClip(this.skillOn), false, { mix: 0.05 });
     } else {
-      // a freeze / sleep over a stun holds the pose it is in (a fallen operator stays down)
       this.frozen = true;
     }
   }
@@ -757,16 +771,23 @@ export class SpineActor {
    * Stun_Skill_3); the Stun after a Stun_Begin is `loop` 1 (浊心斯卡蒂, 魔王). An enemy's stun clip loops as before.
    */
   _stunLoops() {
-    return !this.stunFall || this.has(this.roles.stun?.begin);
+    return this.stunPose !== 'fall' || this.has(this.roles.stun?.begin);
   }
 
   _leaveStun() {
     // a resting clip that is the looping stun clip itself goes on (a mode whose hooker excludes Idle / Move plays nothing
     // for them, so the client's Stun clip keeps running: 吉兆飞鳞's Stun, render/units.js FORMS)
-    const keep = this.stunHow === 'clip' && this._stunLoops() && this.current === this._baseName();
+    const how = this.stunHow, sk = this.roles.skill;
+    const keep = how === 'clip' && this._stunLoops() && this.current === this._baseName();
     this.frozen = false;
     this.mode = 'base';
     this.stunHow = null;
+    if (how === 'doze' || how === 'idle') {
+      // its skill ended while it slept on the skill's idle: the skin's end clip leads out of it (缇缇 S2's Skill_2_End)
+      if (!this.skillOn && sk && this.current === sk.idle && this.current !== this._baseName() && this._skillEnd(sk)) return;
+      const e = this.spine.state.tracks[0];
+      if (e && this.current === this._baseName()) { e.timeScale = this._walkSpeed(this.current, true); return; }
+    }
     if (!keep) this._play(this._baseName(), true);
   }
 
@@ -1564,7 +1585,8 @@ export class SpineActor {
   /**
    * A knocked-out operator's model: the dead-like dummy the client puts in its place (docs/rules/render.md 「끝난 유닛의
    * 그림자」·「쓰러진 오퍼레이터의 몸」) — a new model in its own mode, not in the form or the skill it fell in. It plays the
-   * `Stun` clip when it has one, else `Die`, once from its start (a `Stun` after a Stun_Begin loops), and stays there; a
+   * `Stun` clip when it has one, else `Die`, once from its start (the `Stun` of a model with a Stun_Begin loops), and stays
+   * there; no Stun_Begin: the skin's mix clip leads from the standing clips, and the new model was on its `Default` one. A
    * model without either holds its idle (_holdIdle). Returns the seconds of the Stun / Die clip, 0 without one.
    */
   fall() {
@@ -1574,8 +1596,7 @@ export class SpineActor {
     this.mode = 'die';
     const r = this._baseRoles(), s = r.stun;
     if (s && this.has(s.loop)) {
-      if (this.has(s.begin)) { this._play(s.begin, false, { mix: 0 }); this._queue(s.loop, true); }
-      else this._play(s.loop, false, { mix: 0 });
+      this._play(s.loop, this.has(s.begin), { mix: 0 });
       return this.dur(s.loop);
     }
     const d = r.die || (this.has('Die') ? 'Die' : null);

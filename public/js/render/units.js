@@ -1277,6 +1277,7 @@ export class UnitView {
     // a unit that is not alive keeps its shadow only while it lies down (setDown) or stands in a `stands` form; else the
     // shadow goes the moment it ends (update: the shadow)
     this.shadowKept = false;
+    this.lies = false;            // an operator down in a stun, or in a freeze over it (sync)
     this._fallT = 0;              // seconds of the clip a knocked-out operator fell on (_actorDie), its colour's clock (downTint)
     this.gameT = 0;               // battle game time of the frame (render clock), for the redeploy ring's countdown and the element bar's refill
     this.el = null; this.elFill = 0; this.elUntil = 0; this.elDur = 0;   // shown element gauge (sync)
@@ -1529,7 +1530,7 @@ export class UnitView {
       } else {
         if (this.flags & UF.SKILL) this.actor.setSkill(true);
         if (this.enemyModel) this.actor.setWalkScale(this.walkScale);
-        this.actor.setBase(this._baseFromAnim(), this._stunFalls());
+        this.actor.setBase(this._baseFromAnim(), this._stunPose());
         if (deployed != null) { this.actor.deploy(this._deployKey); if (deployed > 0) this.actor.update(deployed); }
         else if (this._chan) this._playChannel(this._chan);
         else if (swung) {
@@ -1819,11 +1820,18 @@ export class UnitView {
   }
 
   /**
-   * An operator's stun (UF.STUNNED: not a freeze or a sleep): without a Stun clip its model falls on the Die clip and lies
-   * there until the stun ends (SpineActor._enterStun; the client's Character.States.StunState.OnEnter, docs/rules/render.md
-   * 「아군 기절 모션」). An enemy's stun freezes its clip (Enemy.States.StunState plays only a Stun clip).
+   * Which control state the unit shows (SpineActor._enterStun; docs/rules/render.md 「아군 기절 모션」), in the order the
+   * client's states take over from each other: an ally's sleep, its stun, a freeze; an enemy's levitation, its stun or sleep
+   * (null: its Stun clip, else the clip stops), a freeze.
+   * @returns {'fall' | 'hold' | 'doze' | 'idle' | null}
    */
-  _stunFalls() { return !this.enemyModel && this.alive && !!(this.flags & UF.STUNNED); }
+  _stunPose() {
+    const f = this.flags;
+    if (this.enemyModel && this.statuses.has('levitate')) return 'idle';
+    if (!this.enemyModel && f & UF.SLEEP) return 'doze';
+    if (f & (UF.STUNNED | UF.SLEEP)) return this.enemyModel ? null : 'fall';
+    return f & UF.FROZEN ? 'hold' : null;
+  }
 
   /**
    * 深水区: tint the part of a sunk body under the water (DEEP_WATER — the client's Skeleton-AlphaSplit-Water pixel shader)
@@ -1919,9 +1927,12 @@ export class UnitView {
     else if (!this.enemyModel && (this.anim | 0) === ANIM.MOVE && (s.anim | 0) !== ANIM.MOVE) this.visFacing = this.face ? this.face.lr : this.facing;
     if ((prevFlags ^ this.flags) & UF.SKILL) this.setSkill(!!(this.flags & UF.SKILL));
     if (this.anim === ANIM.DIE && this.alive) this.die();
-    // an operator's stun lies down on its Front model's Die clip and stands up on its Back model again (_wantsBack)
-    if (!this.enemyModel && ((prevFlags ^ this.flags) & UF.STUNNED)) this._modelDirty = true;
-    if (this.actor && this.alive) this.actor.setBase(this._baseFromAnim(), this._stunFalls());
+    const pose = this._stunPose();
+    // an operator's stun lies down on its Front model's Die clip and stands up on its Back model again (_wantsBack) once
+    // no control state is left: a freeze that outlives the stun holds it down (IdleState turns it back to its direction)
+    const lies = pose === 'fall' || (this.lies && pose !== null);
+    if (lies !== this.lies) { this.lies = lies; this._modelDirty = true; }
+    if (this.actor && this.alive) this.actor.setBase(this._baseFromAnim(), pose);
   }
 
   /** @param {number} x @param {number} y @param {number} [z] */
@@ -2025,10 +2036,10 @@ export class UnitView {
 
   /**
    * Whether this unit should show its Back model: facing UP and a Back model exists — while it stands. A dead, knocked-out
-   * or stunned (_stunFalls) one keeps the Back model only when that skeleton has a fall of its own (4 of the 135 Back models); the
-   * others have no Die clip, so the Front model shows the fall and the held knocked-down pose (GitHub issue #25: the
-   * Back model went on with its attack loop under the redeploy ring) [ASSUMED: no source says which model the official
-   * client lies down with; a Back skeleton without a Die clip cannot show a fall].
+   * or stunned (`lies`) one keeps the Back model only when that skeleton has the fall clip (7 of the Back models); for the
+   * others the Front model shows the fall and the held knocked-down pose (GitHub issue #25: the Back model went on with its
+   * attack loop under the redeploy ring) — the client's CharacterAnimator.PlayAnimationInternal turns the unit to its other
+   * face for a clip the face shown lacks (docs/rules/render.md 「쓰러진 오퍼레이터의 몸」).
    */
   _wantsBack() {
     const a = this.ctx.assets;
@@ -2036,7 +2047,7 @@ export class UnitView {
     if (this.enemyModel || this._faceFront || (this.face ? this.faceUd : this.dir) !== 'UP' || !id || !a) return false;
     const sk = this._skinModel(); // a skin has a Back model of its own, or none (52 of the 312)
     if (sk ? !sk.back : (typeof a.hasBack !== 'function' || !a.hasBack(id))) return false;
-    return (this.alive && !this._stunFalls()) || fallClipDur(this._entryFor(true)) > 0;
+    return (this.alive && !this.lies) || fallClipDur(this._entryFor(true)) > 0;
   }
 
   /**

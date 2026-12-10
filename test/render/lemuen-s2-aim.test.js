@@ -74,7 +74,7 @@ test('蕾缪安 S2: a stun cuts the aim; its off afterwards is ignored', () => {
   const a = actor('char_4193_lemuen', 1);
   a.setSkill(true);
   a.holdSignal('aim', true);
-  a.setBase('stun', true);
+  a.setBase('stun', 'fall');
   assert.equal(a.mode, 'stun');
   a.log.length = 0;
   a.holdSignal('aim', false);

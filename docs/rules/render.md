@@ -253,11 +253,17 @@
 ## 쓰러진 오퍼레이터의 몸 (2026-12-10, 공식 클라에서 확인)
 - 공식: 전투 중 오퍼레이터 기물이 끝나면 그 자리에서 회수되고 같은 카드로 새로 만든 더미가 선다(`AutoChessBattleUtil.DestroyEntityToDummy` →
   `AutoChessDummyManager.CreateDeadLikeDummy`). 더미는 제 첫 모드라 쓰러질 때의 형태·스킬 모드의 `Die` 짝은 나오지 않는다. `_FadeDeadDummy`가
-  `Stun` 클립이 있으면 그것을, 없으면 `Die`를 1배로 틀고(`Stun_Begin`은 스킨 믹스 표의 클립), 그 클립 길이의 앞 절반은 그대로, 뒤 절반에 몸 색을
+  `Stun` 클립이 있으면 그것을, 없으면 `Die`를 1배로 틀고, 그 클립 길이의 앞 절반은 그대로, 뒤 절반에 몸 색을
   ×1 → ×0.5로 내린다. 알파와 그림자는 안 건드린다. 더미가 떠날 때(`FinishDummy` → `FinishWithNoReason`)는 흐려지지 않고 몸과 그림자가 곧바로 사라진다.
 - 그래서: `SpineActor.fall`, `units.js _actorDie`·`downTint`·`fallClipDur`. 전에는 `Die`(또는 형태·스킬의 짝)에 처음부터 회색 0.71·알파 0.92였고,
   떠날 때 0.55초 흐려졌다. 시빌라이트 에테르나(`char_4134_cetsyr`)는 `Stun`으로 누워 빈 `Die`를 쓰지 않는다(`holdBody`는 지움).
-- [추정·엔진: 색이 내려가는 곡선 — DOTween 기본 OutQuad] [추정·미조사: `Stun_Begin`이 더미에서도 앞에 나오는지 — 더미의 앞 클립을 안 읽음] [화면 미확인]
+- `Stun_Begin`은 앞에 나오지 않는다: 그것은 스킨 믹스 표(`_mixSettings`)가 `Idle`·스킬 클립에서 `Stun`으로 갈 때 끼우는 클립인데, 새 더미는 자세를 처음으로 돌린
+  `Default` 클립에서(`SpineAnimator.ResetSkeletonToDefaultPose`; 전투 중 놓인 더미는 `Born`·`Idle`을 틀지 않는다) 곧바로 `Stun`을 튼다. 스카디 더 커럽팅 하트·
+  시빌라이트 에테르나의 `Stun`은 그대로 반복(`loop` 1).
+- 어느 면으로 눕는지: `CharacterAnimator.PlayAnimationInternal`은 지금 면의 스켈레톤에 그 클립이 없으면 반대 면으로 돌려(`FaceToFront`·`FaceToBack`, 강제) 튼다. 클립은
+  키 표에 `Stun`이 있으면 `Stun`, 없으면 `Die`다. 위를 보는 오퍼레이터는 뒷모습에 그 클립이 있으면 뒷모습 그대로 — W(`char_113_cqbw`, `Stun`)와 `Die`가 있는 리·민트·
+  무에나·토가와 사키코·파인콘·예비 오퍼레이터 - 디펜더 —, 나머지는 모두 앞모습으로 눕는다(`units.js _wantsBack`; 스킨 272개도 같은 규칙으로 어긋남 없음).
+- [추정·엔진: 색이 내려가는 곡선 — DOTween 기본 OutQuad] [화면 미확인]
 - 재발 방지: `test/render/dead-dummy.test.js`, `feedback2-doll.test.js`, `stun-fall.test.js`.
 
 ## 로컬 추출 Spine 페이지의 알파 — bleed 페이지 (2026-10-23, upstream PR #668의 증상)
@@ -1051,12 +1057,20 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
 적(`Enemy.States.StunState.OnEnter`)은 `"Stun"`만 보고 `"Die"`로 대신 틀지 않는다. 빙결·수면은 다른 상태(`FreezeState`·`DozeState`)다.
 - 이전: 기절 클립이 없으면 지금 클립을 멈췄다(`frozen`). 오퍼레이터 모델 앞모습 145개 중 `Stun` 클립이 있는 것은 7개(浊心斯卡蒂·维什戴尔·引星棘刺·
   凯尔希·思衡托·泡泡·迷迭香·魔王)뿐이라 거의 모두가 멈춰 보였다.
-- 지금: 오퍼레이터의 기절(스냅숏 `UF.STUNNED` — 빙결·수면이 아님, `units.js _stunFalls`)은 `spine.js _enterStun`에서 `Stun` 클립(돌고 있는 스킬 모드의 것이 먼저),
+- 지금: 오퍼레이터의 기절(스냅숏 `UF.STUNNED` — 빙결·수면이 아님, `units.js _stunPose`)은 `spine.js _enterStun`에서 `Stun` 클립(돌고 있는 스킬 모드의 것이 먼저),
   없으면 `Die` 클립(스킬 모드의 Die 짝이 먼저, `dieClip`)을 한 번 틀고 마지막 프레임에 누워 있다가, 기절이 풀리면 바로 기본 클립으로 돌아간다.
-  적의 기절과 빙결·수면은 그대로 지금 클립을 멈춘다.
+  빙결·수면·적은 아래 「이상 상태가 겹칠 때」.
 - 위를 보는 오퍼레이터는 쓰러진 오퍼레이터(「Front/Back」, `_wantsBack`)와 같이 기절 동안 앞모습 모델로 눕고 일어나면 뒷모습으로 돌아온다
-  [추정: 뒷모습 모델에서 공식이 무엇을 트는지는 안 읽음 — 뒷모습 스켈레톤 대부분에 Die가 없다].
-- 기절해 누운 채 쓰러지면 처음부터 다시 눕는다(새 더미, 「쓰러진 오퍼레이터의 몸」). 누운 채 빙결·수면이 겹치면 누운 자세로 멈추고 풀리면 다시 넘어지지 않는다 [추정·미조사: 이상 상태끼리 겹칠 때의 상태 바꿈은 안 읽음].
+  (면을 고르는 규칙은 「쓰러진 오퍼레이터의 몸」과 같고, `IdleState.OnEnter`가 배치 방향으로 다시 돌린다 — 공식 클라에서 확인).
+- 기절해 누운 채 쓰러지면 처음부터 다시 눕는다(새 더미, 「쓰러진 오퍼레이터의 몸」).
+- 이상 상태가 겹칠 때(2026-12-10, 공식 클라에서 확인: `BasicState.ShouldSwitchToAbnormalState`·각 상태의 `CheckSwitchOut`): 아군은 小睡(`DOZE`) > 기절 > 빙결 차례로
+  한 상태만 보인다. `FreezeState`는 어느 모델이든 클립을 그 자리에서 멈춘다(`Stun` 클립이 있어도 안 틂). `DozeState`는 `Idle`(모드의 짝 — 티티 S2는 `Skill_2_Idle`)을
+  0.65배로 튼다(공개 표 `battle_misc_table` `defaultDozeAnim`·`defaultDozeAnimPlaybackSpeed`). 그래서 기절 중 빙결이 겹치면 그대로 누워 있고, 기절만 풀리면 누운 자세로
+  멈추며, 그 뒤 다시 기절하면 처음부터 다시 넘어진다(`Stun_Begin` 없이). 우리 엔진에서 아군의 수면은 티티(`char_4056_titi`)의 小睡뿐이다(S2 버프 `doze[inf]`).
+  적은 부유 > 기절 > 빙결: `LevitateState`는 `Idle`을 틀고, 수면(콤보 `SLEEPING`)은 기절로 센다(`STUNNED_NO_AMPLIFY_DAMAGE`) — `Stun` 클립이 있으면 그것, 없으면 멈춤.
+  - 그래서: `units.js _stunPose`·`lies`, `spine.js _enterStun`. 스냅숏의 `UF.STUNNED`는 빙결과 겹친 기절에도 선다(`buffs.js ownStun`). 전에는 잠든 아군이 멈춰 섰고,
+    `Stun` 클립이 있는 모델은 빙결·수면에도 그것을 틀었으며, 부유한 적은 클립이 멈췄다. [화면 미확인]
+  - 재발 방지: `test/render/stun-fall.test.js` 「the other control states」.
 - 자기 `Stun` 클립의 반복(2026-11-03, 관리자 제보 「버블이 기절하면 특정 모션을 반복한다」): `Unit.PlayAnimation`은 반복 여부를 인자로 받지 않고
   모델 프리팹 `SpineAnimator._animations`의 클립 항목 `loop`을 따른다. 공식 클라에서 확인한 값: `Stun_Begin`이 없는 `Stun`은 `loop` 0 — 버블·위셔델·
   쏜즈 더 로드스타·켈시 에스페란타·로즈몬티스(`Stun`·`Stun_Skill_3`), `Stun_Begin` 뒤의 `Stun`은 `loop` 1 — 스카디 더 커럽팅 하트·시빌라이트 에테르나.

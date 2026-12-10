@@ -439,7 +439,7 @@
         "wanted": 2,
         "whitw2Drones": 480
       },
-      "snaps": "7f43ac98 780c1693 78aa879b 6dd58448 77b74338 71027505 021a9796 3d0df4a7 cf274f7e e5f61b75 33882c83 e3192755 8fb675c9 030eb3df 776b51be d7ac8ddb 0f639d19 c55705bb e23bd24e a9655a66"
+      "snaps": "7f43ac98 780c1693 78aa879b 6dd58448 77b74338 71027505 021a9796 3d0df4a7 cf274f7e e5f61b75 33882c83 e3192755 8fb675c9 030eb3df 776b51be a0bd405f 4edceb15 f1f7bb5f 79a53662 302b4762"
     },
     "boss-boss_3-solo": {
       "about": "假想敌：管 solo pool 2000000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -908,7 +908,7 @@
         "weightless": 4,
         "zone": 178
       },
-      "snaps": "f83015ca be5ddd4a 790af0c1 8249444b ad568d92 c019b0c7 65120add 990ead78 14d3a8d8 9bee818e 346462fd 36bc9b60 4a91df96 c9f447f1 32400380 1bcb1ba8 99944f9d e2007837 827af9ad 8cb973fc"
+      "snaps": "8ea51e8b 35a9cb93 a4ac5728 03cdc132 2b1cf6d3 f4eb4cde df526964 a3f21d25 80871fb5 3a400403 5edffe84 606cda8d 4698ebeb 1c4a8ea0 a67965e5 c0bae95d 513982b0 176b4135 178dbbd3 04a0776e"
     },
     "boss-boss_6-solo": {
       "about": "阿利斯泰尔，帝国余晖 solo pool 3980000: chess_char_4_17_b chess_char_4_18_b chess_char_4_23_b chess_char_4_19_b chess_char_4_22_b chess_char_4_20_b chess_char_4_21_b chess_char_4_24_b chess_char_4_25_b chess_char_4_26_b",
@@ -1058,7 +1058,7 @@
         "wanted": 1,
         "whitw2Drones": 499
       },
-      "snaps": "3153627f 7b17684e 17a808c8 fb88222e 1bdfbdb4 5be53eda 4d7984e8 c2ce8431 c82a27b5 a504ea29 047067d2 7586f548 fe36420c 12d9885f bc28e474 5919487c cdd57109 ad3777aa"
+      "snaps": "3153627f 7b17684e 17a808c8 fb88222e 1bdfbdb4 8fc0328d 1be589d7 bbc2a72a 87c0e842 9f5b359a d0e34495 d82f3093 c55efb37 f1f37598 5b4114fb 8debd7a7 bd83898e ca165761"
     },
     "boss-boss_7-solo": {
       "about": "“萨米的意志” solo pool 2000000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -1209,7 +1209,7 @@
         "weightless": 4,
         "zone": 246
       },
-      "snaps": "0b52eae2 2d78c792 6cc6555b 15bd7a77 34db93c9 4eedf09e 7e1e3170 fa286c80 948e8c9a d0c039ae fa64cf99 68a7e5ff 0b441edd 5a7c4aca 40cfdecd 0985a1dc 2b6cdd5a 7feee8c3 14753ee9 615a13e4"
+      "snaps": "0b52eae2 2d78c792 6cc6555b 15bd7a77 34db93c9 4eedf09e 55ed3fd9 16f3d811 232b7bff 4d6ac087 4b5584ac db464ea6 2629d928 ca14a8f7 1cb3c52c 64e4164d 7ab3d4d7 107878fe 61ee62ec 14dad0a9"
     },
     "hidden-boss_8-solo": {
       "about": "假想敌：胄 solo pool 7200000: chess_char_4_17_b chess_char_4_18_b chess_char_4_23_b chess_char_4_19_b chess_char_4_22_b chess_char_4_20_b chess_char_4_21_b chess_char_4_24_b chess_char_4_25_b chess_char_4_26_b",

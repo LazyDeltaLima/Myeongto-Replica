@@ -163,7 +163,7 @@ test('怨火缠身: the channel closes on its end clip inside its time; cut by a
   const s = await cast();
   frames(s, 60);
   s.onChannel(false);
-  s.actor.setBase('stun', true);
+  s.actor.setBase('stun', 'fall');
   frames(s, 60);
   assert.equal(s.actor.current, 'Stun');
   s.actor.setBase('idle');
