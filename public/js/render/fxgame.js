@@ -225,7 +225,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ inst: FxInstance | null, tgt: View | null | undefined, x0: number, y0: number, z0?: number, tx: number, ty: number,
  *   tz?: number, k: number, dur: number, arc?: number, key?: string | null, src?: View, back?: number, rate?: number,
  *   phase?: number, ride?: View, d0?: number, gx?: number, gy?: number, still?: boolean, sink?: number,
- *   flown?: boolean, hx?: number, hy?: number, side?: SideCurve | null, sideD?: number, [key: string]: unknown }} ShotRec a flying trail (`trails`: trailShot, launchTrail, stepTrails)
+ *   flown?: boolean, lost?: boolean, lostHold?: number, hx?: number, hy?: number, side?: SideCurve | null, sideD?: number, [key: string]: unknown }} ShotRec a flying trail (`trails`: trailShot, launchTrail, stepTrails)
  * @typedef {{ t: number, run: () => void, esrc?: unknown, etgt?: unknown, rate?: number }} Delayed a delayed run on the
  *   battle clock (`castsDelayed`)
  * @typedef {{ src: View, names: string[], buff: boolean, t: number, done?: Set<unknown> }} Pend a hit waiting for its
@@ -3220,7 +3220,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   function launchTrail(rec, bundle, name) {
     trails.push(rec);
     lib.load(bundle, name).then((def) => {
-      if (!mod || !def || !trails.includes(rec)) { const i = trails.indexOf(rec); if (i >= 0) { trails.splice(i, 1); if (rec.back) boomerangCaught(rec.src); } return; }
+      if (!mod || !def || !trails.includes(rec)) { const i = trails.indexOf(rec); if (i >= 0) { trails.splice(i, 1); if (rec.back && !rec.lost) boomerangCaught(rec.src); } return; }
       const inst = new mod.fxp.FxInstance(def, { quality: q() });
       rec.inst = inst;
       effectRate(rec);   // slowed while its file loaded
@@ -3292,6 +3292,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     rec.flown = true;
     Object.assign(rec, { x0: x, y0: y, z0: z, k: 0, phase: 0, arc: 0, tgt: tgt ?? null, dur: Math.max(0.04, Math.hypot(dx, dy) / speed) });
     delete rec.flat;
+    delete rec.lostHold;
     if (tgt) Object.assign(rec, aimOf(tgt));
     else Object.assign(rec, { tx: x + dx, ty: y + dy, tz: z });
     return true;
@@ -3386,20 +3387,32 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const p = shotTo(s);
     Object.assign(rec, { x0: p.x, y0: p.y, z0: p.z, hx: s.x, hy: s.y });
   }
+  /** s (game time) a boomerang without its thrower waits where it turns for the sim's event that flies it on. */
+  const LOST_HOLD = 0.1;
   /** Fly the trails one frame (game time); a trail that arrived ends as its projectile's main effect (finishShot). @param {number} g */
   function stepTrails(g) {
     for (let i = trails.length - 1; i >= 0; i--) {
       const rec = trails[i];
+      // a boomerang whose thrower is gone flies on without her (docs/rules/sim.md 「던진 사람이 쓰러진 부메랑」), also once
+      // she is set again: to its target, then it stops where it turns, or where she last stood when already on its way back
+      if (rec.back && !rec.lost && !(rec.src && rec.src.alive !== false && !rec.src.remove)) { rec.lost = true; boomerangCaught(rec.src); }
       if (rec.phase === 1) {
+        if (rec.lostHold != null) {
+          rec.lostHold -= g;
+          if (rec.lostHold <= 0) { finishShot(rec.inst); trails.splice(i, 1); }
+          continue;
+        }
         // local patch: a boomerang on its way back, from the hit point to her hit point (backTo) at
-        // .25 of its speed, turned to her (`_rotateToTarget`); caught there — or gone with her — it is gone at once (its
-        // wheel is a 5 s particle: stopped, it hung where it ended)
-        const home = !!rec.src && rec.src.alive !== false && !rec.src.remove;
-        if (home) backTo(rec, /** @type {View} */ (rec.src));
+        // .25 of its speed, turned to her (`_rotateToTarget`); caught there it is gone at once (its wheel is a 5 s particle:
+        // stopped, it hung where it ended)
+        if (!rec.lost) backTo(rec, /** @type {View} */ (rec.src));
         rec.k = Math.max(0, rec.k - g / /** @type {number} */ (rec.back));
         placeTrail(rec);
         bodyTurn(rec.inst, /** @type {FxMods} */ (mod).THREE, flightDir(rec, Math.min(1, rec.k), -1), undefined, rec.key);
-        if (rec.k <= 0 || !home) { rec.inst?.stop(true); trails.splice(i, 1); boomerangCaught(rec.src); }
+        if (rec.k <= 0) {
+          if (rec.lost) finishShot(rec.inst); else { rec.inst?.stop(true); boomerangCaught(rec.src); }
+          trails.splice(i, 1);
+        }
         continue;
       }
       if (rec.ride) {
@@ -3416,6 +3429,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       placeTrail(rec);
       if (rec.k >= 1 && rec.back) { // local patch: turns back at the hit point
         // (2026-12-09) one that flew on (boomerangOn) comes back from where it is: its way back timed from there
+        // (without its thrower it stops here, unless the sim's 'bounce' / 'boomerangAhead' of this moment still takes it on)
+        if (rec.lost) { rec.phase = 1; rec.k = 1; rec.tgt = null; rec.lostHold = LOST_HOLD; continue; }
         delete rec.hx;   // (x0 is where it left her or flew on from: her hit point is taken anew)
         if (rec.flown && rec.src) { backTo(rec, rec.src); rec.back = Math.max(0.04, Math.hypot(rec.tx - rec.x0, rec.ty - rec.y0) / projSpeed('boomerangReturn')); }
         rec.phase = 1; rec.k = 1; rec.tgt = null; continue;
@@ -10552,7 +10567,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       for (const l of live) dropLive(l);
       live.length = 0;
       lastAtk.clear(); healAtk.clear(); aimed.clear(); chainLines.clear(); strikes.clear(); lastHit.clear(); lastAttackFx.clear(); movers.clear(); notes.clear(); gone.clear(); disappeared.clear(); bbSwitches.length = 0; wolves.clear(); packs.clear(); lemMarks.clear(); lemMarkFx.clear();
-      for (const r of trails) if (r.back) boomerangCaught(r.src); // local patch: back in hand for the next battle
+      for (const r of trails) if (r.back && !r.lost) boomerangCaught(r.src); // local patch: back in hand for the next battle
       trails.length = 0; pending.length = 0; // local patch
       castsDelayed.length = 0; zones.clear(); eborn.clear(); eskillSeen.clear(); elines.clear(); ebreath.clear(); eshotLand.clear(); eshotLast.clear(); emortars.length = 0; dshells.length = 0; dblasts.clear(); ezoneHits.clear();
       deployed.clear(); onField.clear(); moved.clear(); startedOnce.clear(); opDead.clear(); ebuffs.clear(); // 2026-10-11

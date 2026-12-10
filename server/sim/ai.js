@@ -981,27 +981,36 @@ export function performAttack(b, u, prof, targets, opts = null) {
  * PROJECTILE_SPEEDS.boomerang and the attack hits on arrival; a target that died / vanished meanwhile is not hit (the
  * boomerang still flies to its last position — a splash profile would burst there), then it flies back to the thrower's
  * current position at BOOMERANG_RETURN_SPEED, dealing nothing on the way back, and is caught (u.trait.boomerangsOut −1:
- * the thrower attacks again once every boomerang is back). A thrower knocked out / withdrawn meanwhile loses it — nothing
- * returns to a unit off the field or to a later deployment of it (the deploy hook hands it a fresh one).
+ * the thrower attacks again once every boomerang is back). One whose thrower was knocked out / withdrew meanwhile flies on
+ * (official client: the projectile's `_stopWhenSourceInvalid` is off, and the thrower is recycled at once, so its `source`
+ * is no longer valid): it strikes as it would, then stops where it would turn back (`Comeback` without a source), or, on
+ * its way back already, at the last place the thrower stood — never at a later deployment of it (the deploy hook hands that
+ * one a fresh boomerang). Nothing is caught there; the profile's `boomerangStop` { battle, unit, x, y } runs instead.
  * Content: a catch fires the hook `boomerangCaught` { unit, attackId, isSkill, x, y } (娜仁图亚 LPS-Y "每回收5次回旋投射物",
  * S3 "投射物全部回收时"); an attack profile with `boomerangOnward(ctx)` (a skill's attack override: 娜仁图亚 S1's bounces,
  * S2's dash) takes the flight over after the first hit — ctx { battle, unit, profile, target, x, y, attackId, isSkill,
- * home(), hit(target, x, y) (resolveHit with this attack's profile), comeBack(x, y) (sends it back from there, once;
- * returns the return projectile or null) } — and a content error there sends it back from the hit point.
+ * home() (the thrower still stands), hit(target, x, y) (resolveHit with this attack's profile), comeBack(x, y) (sends it
+ * back from there, once; returns the return projectile, or null when it stops there) } — also without its thrower; a
+ * content error there sends it back from the hit point.
  * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit} t @param {HitInfo} info
  */
 export function throwBoomerang(b, u, prof, t, info) {
   const seq = u.deploySeq;
   u.trait.boomerangsOut = (u.trait.boomerangsOut || 0) + 1;
   const home = () => u.alive && u.deployed && u.deploySeq === seq;
+  const stop = (/** @type {number} */ x, /** @type {number} */ y) => {
+    if (typeof prof.boomerangStop === 'function') b._safe(() => prof.boomerangStop({ battle: b, unit: u, x, y }), 'boomerang.stop', u);
+  };
   let sent = false;
   const comeBack = (/** @type {number} */ x, /** @type {number} */ y) => {
-    if (sent || !home()) return null;
+    if (sent) return null;
     sent = true;
-    // hitDead: flies on to the thrower's last position even while it is hidden, caught there when it is still home
+    if (!home()) { stop(x, y); return null; }
+    // hitDead: flies on to the thrower's last position (hidden, or off the field), caught there when it is still home
     return b.addProjectile({ from: { x, y }, target: u, speed: BOOMERANG_RETURN_SPEED, visual: 'boomerangReturn', source: u, hitDead: true,
       onHit: (/** @type {ShotHit} */ r) => {
-        if (!home() || !(/** @type {number} */ (u.trait.boomerangsOut) > 0)) return;
+        if (!home()) { stop(r.x, r.y); return; }
+        if (!(/** @type {number} */ (u.trait.boomerangsOut) > 0)) return;
         /** @type {{ boomerangsOut: number }} */ (u.trait).boomerangsOut--;
         if (b._hooks.boomerangCaught) b.emit('boomerangCaught', { unit: u, attackId: info.attackId ?? 0, isSkill: !!info.isSkill, x: r.x, y: r.y });
       } });
@@ -1010,7 +1019,6 @@ export function throwBoomerang(b, u, prof, t, info) {
     onHit: (/** @type {ShotHit} */ c) => {
       // (guarded on its own: a content error in the hit must not cost the thrower its boomerang for the battle)
       if (c.target || prof.splashRadius > 0) b._safe(() => resolveHit(b, u, prof, c.target, info, c.x, c.y), 'boomerang.hit', u);
-      if (!home()) return;
       if (typeof prof.boomerangOnward === 'function') {
         const ctx = { battle: b, unit: u, profile: prof, target: c.target, x: c.x, y: c.y, attackId: info.attackId ?? 0, isSkill: !!info.isSkill,
           home, comeBack, hit: (/** @type {Unit | null} */ tgt, /** @type {number} */ x, /** @type {number} */ y) => b._safe(() => resolveHit(b, u, prof, tgt, info, x, y), 'boomerang.hit', u) };

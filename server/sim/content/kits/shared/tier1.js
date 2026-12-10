@@ -60,9 +60,11 @@ import { isHpLoss } from '../../../damage.js';
  * @typedef {{ [key: string]: unknown, onHit?: SkillHook, onEachHit?: SkillHook, dmgMul?: number | Profile['dmgMul'],
  *   afterHit?: Profile['afterHit'], canAttack?: Profile['canAttack'], afterAttack?: Profile['afterAttack'],
  *   funnelMul?: Profile['funnelMul'] | null, hitsFn?: Profile['hitsFn'], pickEnemies?: (cands: Unit[]) => Unit[],
- *   boomerangOnward?: (ctx: BoomerangCtx) => void }} KitAttack
+ *   boomerangOnward?: (ctx: BoomerangCtx) => void,
+ *   boomerangStop?: (ctx: { battle: Battle, unit: Unit, x: number, y: number }) => void }} KitAttack
  * A boomerang's flight after its first hit, as an attack's `boomerangOnward` takes it over (ai.js throwBoomerang): `hit`
- * strikes with this attack's profile, `comeBack` sends it back from there (once; the return projectile or null).
+ * strikes with this attack's profile, `comeBack` sends it back from there (once; the return projectile, or null: it stops
+ * there, its thrower gone). `boomerangStop`: it ended uncaught, its thrower gone.
  * @typedef {{ battle: Battle, unit: Unit, profile: Profile, target: Unit | null, x: number, y: number,
  *   attackId: number, isSkill: boolean, home: () => boolean, comeBack: (x: number, y: number) => unknown,
  *   hit: (target: Unit | null, x: number, y: number) => unknown }} BoomerangCtx

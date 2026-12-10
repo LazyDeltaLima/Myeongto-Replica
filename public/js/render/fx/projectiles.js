@@ -474,8 +474,8 @@ export class FxProjectiles {
 
   /**
    * 回环射手 (sim ai.js throwBoomerang): out to the (moving) target at the boomerang speed, a hit flash, then back to the
-   * thrower's current position at the return speed (PRTS 跃跃: 15 out, 3.75 back); gone when caught — or at once when
-   * the thrower's view is gone (the sim drops a boomerang whose thrower left). Each leg bows sideways (left of its own
+   * thrower's current position at the return speed (PRTS 跃跃: 15 out, 3.75 back); gone when caught. Without its thrower
+   * (docs/rules/sim.md 「던진 사람이 쓰러진 부메랑」) it stops where it would turn, or where she last stood. Each leg bows sideways (left of its own
    * direction, so out and back form a loop); it spins, leaves afterimages and a shadow.
    * @param {Proj} pr @param {number} dt @param {Camera} cam @param {boolean} rich
    * @this {FxSystem}
@@ -485,25 +485,27 @@ export class FxProjectiles {
     pr.t += dt;
     if (pr.t > BOOM_MAX_T) return false;
     const step = projSpeed(pr.phase ? 'boomerangReturn' : pr.kind) * this._ts() * dt;
+    // her hand is free of it as she goes: set again, she holds a fresh one
+    const sv = pr.src;
+    if (pr.held && (!sv || sv.destroyed || sv.alive === false)) { boomerangCaught(pr.held); pr.held = null; }
     let gx, gy, gz;
     if (pr.phase === 0) {
       const tg = pr.tgt;
       if (tg && !tg.destroyed && tg.alive !== false) { pr.tx = tg.x; pr.ty = tg.y; pr.tz = bodyZ(cam, tg, SHOT_HEIGHT.aim); }
       gx = pr.tx; gy = pr.ty; gz = pr.tz;
     } else {
-      const sv = pr.src;
-      if (!sv || sv.destroyed || sv.alive === false) return false;
-      gx = sv.x; gy = sv.y; gz = bodyZ(cam, sv, SHOT_HEIGHT.launch);
+      if (pr.held && sv) { pr.tx = sv.x; pr.ty = sv.y; pr.tz = bodyZ(cam, sv, SHOT_HEIGHT.launch); }
+      gx = pr.tx; gy = pr.ty; gz = pr.tz;
     }
     const dx = gx - pr.bx, dy = gy - pr.by, dz = gz - pr.bz;
     const d = Math.hypot(dx, dy, dz);
     if (d <= step) {
       pr.bx = gx; pr.by = gy; pr.bz = gz;
-      if (pr.phase === 1) { this._catch(pr, cam); return false; }
+      if (pr.phase === 1) { if (pr.held) this._catch(pr, cam); return false; }
       this._impact(pr, cam);
-      // turn back: the next leg runs from here to the thrower (a thrower already gone gets nothing back)
-      const sv = pr.src;
-      if (!sv || sv.destroyed || sv.alive === false) return false;
+      // turn back: the next leg runs from here to the thrower (one already gone: it stops here)
+      if (!pr.held || !sv) return false;
+      pr.tx = sv.x; pr.ty = sv.y; pr.tz = bodyZ(cam, sv, SHOT_HEIGHT.launch);
       const bx = sv.x - gx, by = sv.y - gy;
       const bd = Math.hypot(bx, by);
       pr.phase = 1; pr.trav = 0; pr.d0 = Math.max(0.1, bd);

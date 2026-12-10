@@ -7996,6 +7996,7 @@
    "char_4138_narant spawn:born equipment_system_loopshooter_buff_x → self",
    "char_4138_narant spawn:born equipment_system_loopshooter_buff_y → self",
    "char_4138_narant spawn:common narant_buff_01 → self",
+   "enemy_1267_nhpbr_2 spawn:cast enemy_nhpbr_attack_start → self",
    "enemy_1270_nhstlk_2 spawn:cast enemy_nhstlk_attack_start → self"
   ],
   "diy-076": [

@@ -106,7 +106,7 @@ test('trait 回环射手 (engine): one boomerang out at 15 and back at 3.75 tile
   done(h);
 });
 
-test('S1 旋刃 (切换: on until she leaves; data DEFAULT): range −1 (the far column of y-7), 140 % / 160 % ATK, then up to 3 bounces (radius 1.7, an enemy this attack has not hit first, then the nearest; 6 tiles/s), then back; a lone enemy: no bounce', () => {
+test('S1 旋刃 (切换: on until she leaves; data DEFAULT): range −1 (the far column of y-7), 140 % / 160 % ATK, 3 strikes in all with its bounces (radius 1.7, an enemy this attack has not hit first, then the nearest; 6 tiles/s), then back; a lone enemy: no bounce', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S1);
     const { h, u } = field({ tier, elite, skill: 0 });
@@ -132,13 +132,13 @@ test('S1 旋刃 (切换: on until she leaves; data DEFAULT): range −1 (the far
     // the first attack thrown after that (one in flight then has already hit A before the others came)
     const id = after.find((x) => !before0.some((y) => y.dmg.attackId === x.dmg.attackId)).dmg.attackId;
     const chain = after.filter((x) => x.dmg.attackId === id);
-    assert.equal(chain.length, 4, `T${tier}: the hit + 3 bounces`);
+    assert.equal(chain.length, sk.bb['attack@times'], `T${tier}: 3 strikes, the first one of them`);
     assert.equal(chain[0].target, lone, `T${tier}: her target`);
     assert.equal(chain[1].target, b, `T${tier}: nearest not yet hit (B, 1 tile)`);
     assert.equal(chain[2].target, far, `T${tier}: from B the one not yet hit (12,5), before A`);
     approx(chain[1].t - chain[0].t, 1 / 6 + TICK, `T${tier}: bounce at 6 tiles/s`, 0.07);
     assert.ok(chain.every((x) => x.dmg.isAttack && x.dmg.isSkill && x.type === 'phys'), `T${tier}: hits of the attack`);
-    assert.ok(!chain.some((x) => x.target === c) || chain[3].target === c, `T${tier}: C (2.24 from B) only from A`);
+    assert.ok(!chain.some((x) => x.target === c), `T${tier}: C (2.24 from B) not from B`);
     // on until she leaves; redeployed: off, own range
     h.run(30);
     assert.ok(u.skill.active, `T${tier}: still on`);
@@ -397,4 +397,52 @@ test('engine: a profile `boomerangOnward` takes the flight over after the first 
   assert.ok(h.b.errors.some((e) => /boomerang\.onward/.test(e.label ?? e.where ?? JSON.stringify(e))), 'the error is logged');
   assert.equal(u.trait.boomerangsOut <= 1, true);
   checkInvariants(h.b);
+});
+
+// docs/rules/sim.md 「던진 사람이 쓰러진 부메랑」 (official client: the projectile's source is gone at once, `_stopWhenSourceInvalid` is off)
+test('knocked out with a boomerang out: it strikes, bounces and passes on as it would, then stops; nothing is caught, S3\'s STOP sounds where it ends', () => {
+  const boom = (h, visual) => h.b.projectiles.list.filter((p) => p.visual === visual && !p.done);
+  const start = (skill) => {
+    const f = field({ tier: 6, elite: true, skill });
+    const foes = (skill === 0 ? [[10, 5], [11, 5]] : [[10, 6], [11, 6]]).map((pos) => f.h.spawn('enemy_dummy', { pos }));
+    f.h.b.addBuff(foes[0], { key: 'test:taunt', mods: { taunt: 5 } });
+    f.u.skill.gainSp(999);
+    assert.ok(f.h.runUntil(() => f.u.skill.active, 6), 'cast');
+    assert.ok(f.h.runUntil(() => !boom(f.h, 'boomerang').length && !boom(f.h, 'boomerangReturn').length, 4), 'her earlier one is back');
+    return { ...f, foes };
+  };
+  const stops = (h) => h.events.filter((e) => e[0] === 'fx' && e[1] === 'kitHit' && e[4]?.k === 'narant:s3stop');
+  // each skill, knocked out on the way out
+  for (const skill of [0, 1, 2]) {
+    const { h, u, foes } = start(skill);
+    assert.ok(h.runUntil(() => boom(h, 'boomerang').length, 4), `S${skill + 1}: thrown`);
+    const n0 = atkHits(h, u).length, caught = h.hooksOf('boomerangCaught').length;
+    h.b.kill(u, null);
+    h.run(2);
+    const after = atkHits(h, u).slice(n0);
+    assert.equal(after.length, 3 - (skill === 1 ? 2 : 0), `S${skill + 1}: ${['3 strikes, A → B → A', 'the hit, no way back', '3 boomerangs'][skill]}`);
+    assert.equal(after[0].target, foes[0]);
+    if (skill === 0) assert.equal(after[1].target, foes[1]);
+    assert.equal(h.b.projectiles.list.length, 0, 'stopped where it would turn');
+    assert.equal(h.hooksOf('boomerangCaught').length, caught, 'not caught');
+    assert.equal(stops(h).length, skill === 2 ? 1 : 0, 'S3 alone has a STOP bank');
+    if (skill === 2) assert.ok(Math.hypot(stops(h)[0][2] - foes[0].x, stops(h)[0][3] - foes[0].y) < 1e-6, 'at the enemy');
+    done(h);
+  }
+  // … and on the way back: on to where she stood, S2's still striking what it passes
+  for (const skill of [1, 2]) {
+    const { h, u } = start(skill);
+    assert.ok(h.runUntil(() => boom(h, 'boomerangReturn').length, 6), `S${skill + 1}: on its way back`);
+    const p = boom(h, 'boomerangReturn')[0], x = u.x, y = u.y, n0 = atkHits(h, u).length;
+    const caught = h.hooksOf('boomerangCaught').length;
+    h.b.kill(u, null);
+    h.run(0.1);
+    assert.ok(!p.done, 'flies on');
+    h.run(3);
+    assert.ok(p.done && p.x === x && p.y === y, 'to her last place');
+    assert.equal(h.hooksOf('boomerangCaught').length, caught, 'not caught');
+    if (skill === 1) assert.ok(atkHits(h, u).length > n0, 'the way back strikes without her');
+    else assert.deepEqual(stops(h).map((e) => [e[2], e[3]]), [[x, y]], 'STOP there, no recall blast');
+    done(h);
+  }
 });

@@ -4815,3 +4815,13 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   9행 — `act1autochess_m02`, `act2autochess_m01`·`m03`·`m04`: 공식은 6칸 이상, 우리는 5칸 이하; ALC-Y의 5칸이면 `act1autochess_m01`·`m04`도, 연합 방어는 `m02`·`m07`의 11열). 이제 키트(`op-thorn2.js roadTiles`)가 지도 전체(행 0–18, 열 전부)를 같은 순서로 훑는다.
 - 시뮬 `'roadTiles'`의 `cells`는 이 차례 그대로다(가로줄 칸, 다음에 세로줄 칸은 `[x, y, 1]` — 둘 다에 든 칸은 두 번). 그리기는 `fx.md`의 引星棘刺 T2 줄.
 - 재발 방지: `test/content/kits_t5.test.js` 「引星棘刺 T2 视界: the tiles are every ≥ cnt straight walkable run of the whole stage map…」(옛 규칙으로 되돌리면 실패 확인).
+
+## 던진 사람이 쓰러진 부메랑 (2026-12-11)
+루프슈터(케이퍼 `char_4100_caper`·브리지드 `char_4177_brigid`·선발 나란투야 `char_4138_narant`)가 부메랑이 나가 있는 사이 쓰러지거나 물러날 때. 공식 클라에서 확인 — 전에는 부메랑이 그 자리에서 사라졌다.
+- 이 모드에서 쓰러진 기물은 그 순간 회수된다(`AutoChessBattleUtil.DestroyEntityToDummy` → `RecycleSelfImmediately`, `BObject.OnRecycle`이 `instanceUid`를 0으로). `ObjectPtr`는 그 번호를 대조하므로 투사체의 `source`와 그녀의 마운트 점이 바로 무효가 된다. 다시 배치해도 새 번호라 옛 부메랑과 이어지지 않는다.
+- 투사체 프리팹은 모두 `_stopWhenSourceInvalid`가 꺼져 있어(`BounceProjectile`은 늘 거짓) 계속 난다.
+  - 나가는 길: 그대로 대상에 닿아 피해를 준다. 나란투야·브리지드 S1의 튕김, 나란투야 S2의 앞으로 나아감, 브리지드 S2의 머묾도 그대로다(출처를 보지 않음). 그 뒤 돌아설 때 `Comeback`이 출처가 없으면 `Stop`을 불러 **그 자리에서 멈춘다**.
+  - 돌아오는 길: `BasicMovement.GetTraceTargetMapPosition`이 마운트 점이 무효이면 마지막 자리를 주므로 **그녀가 서 있던 자리까지 와서 멈춘다**. 나란투야 S2는 그동안 지나는 적을 계속 친다.
+- 멈춘 부메랑은 회수가 아니다: 나란투야 LPS-Y의 회수 수와 S3 회수 폭발은 없고(그녀의 버프라 주인이 없음), 투사체의 STOP 소리만 난다(`audio.md` 나란투야 불릿).
+- 우리 코드: `ai.js throwBoomerang`(`comeBack`·`boomerangStop`), 자취 `fxgame.js stepTrails`(`lost` — 돌아설 자리에서 0.1초 기다렸다 끝내는 것은 시뮬의 `bounce`·`boomerangAhead` 사건이 조금 늦게 와도 이어 날게 하는 우리 쪽 여유)와 대체 그림 `fx/projectiles.js _stepBoomerang`. [화면 미확인]
+- 재발 방지: `test/content/op_narant.test.js` 「knocked out with a boomerang out」, `test/local-patch-status-boomerang.test.js` 「a thrower gone …」.

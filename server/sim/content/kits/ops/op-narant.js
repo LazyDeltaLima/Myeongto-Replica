@@ -37,9 +37,8 @@
 // - S1 旋刃 (切换: a ToggleSkill that stays on until she leaves — this mode's auto play never casts a toggled-on toggle skill
 //   again, AutoChessBattleTrigger._CheckToggleSkill, docs/rules/diy.md 사키코 S2): her range loses its far
 //   column (攻击距离-1: ability_range_forward_extend −1; the engine's rangeExtend only grows), her boomerang hits for
-//   attack@atk_scale × ATK and then bounces up to attack@times times (PRTS 备注: radius BOUNCE_RADIUS from the boomerang,
-//   an enemy this attack has not hit first, then the nearest; BOUNCE_SPEED tiles/s), each bounce a hit of the same attack;
-//   then it flies back. The data's DEFAULT trigger (the running range is smaller).
+//   attack@atk_scale × ATK and bounces on, attack@times strikes in all with the first (../shared/bouncing.js: an enemy this
+//   attack has not hit first, then the nearest it is not on), each bounce a hit of the same attack; then it flies back. The data's DEFAULT trigger (the running range is smaller).
 // - S2 恶魇 (30 s, attack SP): each hit attack@atk_scale × ATK + 停顿 attack@sluggish s; the boomerang then flies on
 //   move_ahead_time s at DASH_SPEED tiles/s (PRTS 备注 "抵达目标所在位置后以1.0的速度再向前运动0.5s，随后返回") and on its way
 //   back hits every enemy within attack@projectile_range (备注 "投射物碰撞半径1.0") once for attack@atk_scale_comeback × ATK.
@@ -49,6 +48,7 @@
 //   most attack@aoe.max_target enemies within one tile (her order) and 停顿 `sluggish` s — a skill hit, not an attack.
 
 import { boundedCount, bbCap, textCount } from '../shared/bounds.js';
+import { bouncing } from '../shared/bouncing.js';
 import { num, talentBb, moduleBb, traitBb, skillRec, statBuff, toggleBuff, onHitBy, enemiesInGrid, cheb, up, giveSp } from '../shared/tier1.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { isHpLoss } from '../../../damage.js';
@@ -61,9 +61,6 @@ import { hypot } from '../../../detmath.js';
 const S1 = 'skchr_narant_1';
 const S2 = 'skchr_narant_2';
 const S3 = 'skchr_narant_3';
-/** PRTS 旋刃 备注: "弹射半径1.7…弹射期间投射物移动速度6.0". */
-const BOUNCE_RADIUS = 1.7;
-const BOUNCE_SPEED = 6;
 /** PRTS 恶魇 备注: "以1.0的速度再向前运动0.5s" (the time is the blackboard's move_ahead_time). */
 const DASH_SPEED = 1;
 /** S2's projectile: its EffectBehaviour `_effectsWhenHit` plays on each enemy its way back hits too (NarantS2HitBehaviour.DealHitTarget
@@ -157,34 +154,6 @@ export default {
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
     const cnt = Math.max(1, Math.floor(boundedCount(num(b3.cnt, 3), bbCap('cnt'), 3)));
 
-    /** S1: the boomerang bounces from (ctx.x, ctx.y) — at most attack@times jumps — then flies back. */
-    /** @param {BoomerangCtx} ctx */
-    const bounce = (ctx) => {
-      const { battle, unit } = ctx;
-      const hit = new Set(ctx.target ? [ctx.target] : []);
-      let on = ctx.target, x = ctx.x, y = ctx.y, left = count(b1['attack@times'], 3);
-      const next = () => {
-        if (left <= 0 || !ctx.home()) { ctx.comeBack(x, y); return; }
-        const cands = battle.foesInRadius(x, y, BOUNCE_RADIUS).filter((e) => e !== on && canTargetEnemy(unit, e, ctx.profile));
-        if (!cands.length) { ctx.comeBack(x, y); return; }
-        /** @param {Unit} e */
-        const d2 = (e) => (e.x - x) * (e.x - x) + (e.y - y) * (e.y - y);
-        cands.sort((a, b) => (hit.has(a) ? 1 : 0) - (hit.has(b) ? 1 : 0) || d2(a) - d2(b) || a.spawnSeq - b.spawnSeq);
-        const tgt = cands[0];
-        left--;
-        battle.addProjectile({ from: { x, y }, target: tgt, speed: BOUNCE_SPEED, visual: 'boomerang', source: unit, hitDead: true,
-          onHit: (/** @type {{ x: number, y: number, target: Unit | null }} */ c) => {
-            x = c.x; y = c.y;
-            on = c.target;
-            if (c.target) { hit.add(c.target); ctx.hit(c.target, c.x, c.y); }
-            next();
-          } });
-        // (render/fxgame.js boomerangOn: her trail flies on to `target` at `speed`)
-        battle.fx('bounce', { x, y, id: unit.id, target: tgt.id, speed: BOUNCE_SPEED });
-      };
-      next();
-    };
-
     /** S2: the boomerang dashes on, then hits every enemy it passes on its way back (once each). */
     /** @param {BoomerangCtx} ctx */
     const dash = (ctx) => {
@@ -208,7 +177,8 @@ export default {
               passed.add(e);
               battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, attackId: ctx.attackId, tags: ['skill', 'narant:comeback'], moment: S2_PROJECTILE });
             }
-            if (h && ((back.x === back.tx && back.y === back.ty) || !ctx.home())) battle.off(h);
+            // (it flies to where she last stood when she is gone, striking what it passes: docs/rules/sim.md 「던진 사람이 쓰러진 부메랑」)
+            if (h && back.x === back.tx && back.y === back.ty) battle.off(h);
           }, { owner: unit });
         } });
     };
@@ -233,13 +203,15 @@ export default {
         [S1]: {
           kind: 'toggle',
           targeting: { rangeGrid: shortenGrid(chess.rangeGrid ?? [[0, 1]], Math.max(0, -Math.round(num(b1.ability_range_forward_extend, -1)))) },
-          attack: { atkScale: num(b1['attack@atk_scale'], 1), boomerangOnward: bounce },
+          attack: { atkScale: num(b1['attack@atk_scale'], 1), boomerangOnward: bouncing(count(b1['attack@times'], 3)) },
         },
         [S2]: {
           kind: 'duration',
           attack: { atkScale: num(b2['attack@atk_scale'], 1), onHitStatus: { key: 'sluggish', duration: num(b2['attack@sluggish'], 1) }, boomerangOnward: dash },
         },
-        [S3]: { kind: 'duration', attack: { atkScale: num(b3['attack@atk_scale'], 1), hits: cnt } },
+        [S3]: { kind: 'duration', attack: { atkScale: num(b3['attack@atk_scale'], 1), hits: cnt,
+          // she is gone: no recall blast, but the boomerang's own STOP sounds where it ends (Projectile.OnProjectileStop)
+          boomerangStop: ({ battle, unit, x, y }) => battle.fx('kitHit', { x, y, id: unit.id, src: unit.id, k: 'narant:s3stop' }) } },
       },
       talents: [
         { install(battle, unit) { // “我见，我得”: each landing damage steals ATK / DEF (LPS-X stage 2+: twice within one tile)

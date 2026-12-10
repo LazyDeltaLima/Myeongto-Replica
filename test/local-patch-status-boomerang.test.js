@@ -135,7 +135,7 @@ describe('回环射手: the wheel in her hand while no boomerang of hers flies',
       assert.equal(fx.projs.length, 0);
     });
 
-    test('a thrower gone meanwhile gets nothing back — the count does not stick; other kinds never count', () => {
+    test('a thrower gone on its way out: it stops where it would turn, the count does not stick; other kinds never count', () => {
       const a = unit(1, 2, 3), e = unit(2, 5, 3, { isEnemy: true });
       const fx = makeFx([a, e]);
       fx.attack(a, e, 'boomerang');
@@ -143,8 +143,27 @@ describe('回环射手: the wheel in her hand while no boomerang of hers flies',
       a.alive = false;
       run(fx, 0.5);
       assert.equal(a._boomOut, 0);
+      assert.equal(fx.projs.length, 0);
       fx.attack(e, a, 'arrow');
       assert.equal(e._boomOut, undefined);
+    });
+
+    // docs/rules/sim.md 「던진 사람이 쓰러진 부메랑」
+    test('a thrower gone on its way back: it flies on to where she stood, also when she is set again elsewhere', () => {
+      const a = unit(1, 2, 3), e = unit(2, 5, 3, { isEnemy: true });
+      const fx = makeFx([a, e]);
+      fx.attack(a, e, 'boomerang');
+      run(fx, 0.5);
+      a.alive = false;
+      run(fx, 0.1);
+      assert.equal(a._boomOut, 0, 'her hand is free of it');
+      a.alive = true; a.x = 8;
+      run(fx, 0.2);
+      const pr = fx.projs[0];
+      assert.deepEqual([pr.tx, pr.ty], [2, 3], 'to the old place');
+      run(fx, 0.5);
+      assert.equal(fx.projs.length, 0);
+      assert.equal(a._boomOut, 0);
     });
 
     test('a cleared field releases its boomerangs (back in hand for the next battle)', () => {
@@ -161,15 +180,15 @@ describe('回环射手: the wheel in her hand while no boomerang of hers flies',
     const shot = s.slice(s.indexOf('function trailShot('), s.indexOf('function shotFrom('));
     assert.match(shot, /if \(e\[3\] === 'boomerang'\) \{\n\s+rec\.src = src; rec\.back = Math\.max\(0\.04, dist \/ projSpeed\('boomerangReturn'\)\); boomerangThrown\(src\);/);
     const step = s.slice(s.indexOf('function stepTrails('), s.indexOf("// ---- 荒芜拉普兰德 S3's wolves"));
-    assert.match(step, /if \(rec\.k >= 1 && rec\.back\) \{[^\n]*\n(?:[^\n]*\n){0,3}\s+rec\.phase = 1; rec\.k = 1; rec\.tgt = null; continue;\n\s+\}/, 'turns back at the hit point');
+    assert.match(step, /if \(rec\.k >= 1 && rec\.back\) \{[^\n]*\n(?:[^\n]*\n){0,5}\s+rec\.phase = 1; rec\.k = 1; rec\.tgt = null; continue;\n\s+\}/, 'turns back at the hit point');
     // (2026-12-09, official client: the `Comeback` of AdvancedMovement / ParacurveMovement / NarantS3Movement flies to the
     // thrower's hitMountPoint, docs/rules/fx.md 「선발 나란투야의 재능·S3 회수 폭발 이펙트」) every boomerang comes back to her
     // hit point, not to the Muzzle it left; one that flew on (娜仁图亚's bounce / run ahead: boomerangOn) from where it is
     const back = s.slice(s.indexOf('function backTo('), s.indexOf('function stepTrails('));
     assert.match(back, /const p = shotTo\(s\);\n\s+Object\.assign\(rec, \{ x0: p\.x, y0: p\.y, z0: p\.z,/, 'the way back ends at her hit point (shotTo), not her Muzzle');
-    assert.match(step, /if \(rec\.phase === 1\) \{\n(?:[^\n]*\n){0,5}\s+if \(home\) backTo\(rec, /, 'followed on every frame of the way back');
+    assert.match(step, /if \(rec\.phase === 1\) \{\n(?:[^\n]*\n){0,9}\s+if \(!rec\.lost\) backTo\(rec, /, 'followed on every frame of the way back');
     assert.match(step, /delete rec\.hx;[^\n]*\n\s+if \(rec\.flown && rec\.src\) \{ backTo\(rec, rec\.src\);/, 'one that flew on comes back from there to her hit point');
-    assert.match(step, /rec\.inst\?\.stop\(true\); trails\.splice\(i, 1\); boomerangCaught\(rec\.src\);/, 'caught: the wheel (a 5 s particle) goes at once');
-    assert.match(s, /for \(const r of trails\) if \(r\.back\) boomerangCaught\(r\.src\);/, 'clear() hands the boomerangs back');
+    assert.match(step, /if \(rec\.lost\) finishShot\(rec\.inst\); else \{ rec\.inst\?\.stop\(true\); boomerangCaught\(rec\.src\); \}/, 'caught: the wheel (a 5 s particle) goes at once');
+    assert.match(s, /for \(const r of trails\) if \(r\.back && !r\.lost\) boomerangCaught\(r\.src\);/, 'clear() hands the boomerangs back');
   });
 });

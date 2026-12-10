@@ -5,42 +5,24 @@
 // Sources: the record's tables; PRTS 水灯心 (备注 of T1); charpack char_4177_brigid (Others/Direction/Talents/1, Modes/S2/Body/Attack), skill prefabs skchr_brigid_1 / _2,
 // projectiles projectile_chr_brigid_s1 / _s2, buff_template_data brigid_t[evade_trigger], brigid_t[evade_core], brigid_s2[cut].
 // - T1 结绳老手 (brigid_t[evade_trigger]): each damage she deals counts (PRTS: every source of hers); at trigger_damage_count she has physical dodge prob, kept for this deployment.
-// - S1 所熟知的 (ReplacementSkill, attack SP): the next attack at atk_scale, its projectile (`_speedAfterFirstReach` 6) then bounces `times` times, each to the nearest enemy
-//   within 1.7 tiles (its selector's collider) it has not hit, again on the nearest when none is left (`_allowRepetitionIfNoTarget`, `_fixAllowRepetitionIfNoTarget`), each hit at atk_scale
-//   (`_atkScaleRatePerBounce` 1). It comes back from the last hit. [ASSUMED·화면: repeated hits on a lone enemy follow at once; whether `_keepAlreadyHitTime` 0.7 spaces them was not read]
+// - S1 所熟知的 (ReplacementSkill, attack SP): the next attack at atk_scale, its projectile bounces on, `times` strikes in all with the first
+//   (../shared/bouncing.js, the one 娜仁图亚 S1 has), each at atk_scale. It comes back from the last hit.
 // - S2 可驯服的 (mode S2): ATK +atk. The hit gives sluggish for attack@sluggish s and brigid_s2[cut]: every attack@interval s for attack@cut_duration s attack@cut_scale × her ATK of physical
 //   damage while the enemy is one she can select (VertifyTarget, else it ends); the projectile stays attack@projectile_delay_time s on it before coming back.
 // - LPS-X: on an enemy on the 8 tiles around her an attack has ATK × atk_scale (trait; as 跃跃's LPS-X).
 
 import { canTargetEnemy } from '../../../targeting.js';
-import { hypot } from '../../../detmath.js';
+import { bouncing } from '../shared/bouncing.js';
 import { num, talentBb, traitBb, skillRec, up, cheb, instantKind } from '../shared/tier1.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
-/** @import { Battle } from '../../../Battle.js' */
-/** @import { Unit } from '../../../units.js' */
-/** @import { ShotHit } from '../../../ai.js' */
 
 const S1 = 'skchr_brigid_1';
 const S2 = 'skchr_brigid_2';
 const CUT = 'brigid_s2[cut]';
 const DODGE = 'brigid_t[evade_core]';
 const ANY = Object.freeze({ canHitFly: true });
-/** projectile_chr_brigid_s1: its selector's collider, `_speedAfterFirstReach`. */
-export const BOUNCE_RADIUS = 1.7;
-export const BOUNCE_SPEED = 6;
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-
-/** The nearest enemy she can select within `r` of (x, y), `skip` left out; the oldest of equals. @param {Battle} battle @param {Unit} unit @param {number} x @param {number} y @param {number} r @param {Set<Unit> | null} skip */
-function nearest(battle, unit, x, y, r, skip) {
-  let best = null, bd = Infinity;
-  for (const e of battle.foesInRadius(x, y, r, true)) {
-    if (skip?.has(e) || !canTargetEnemy(unit, e, ANY)) continue;
-    const d = hypot(e.x - x, e.y - y);
-    if (d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && best && e.spawnSeq < best.spawnSeq)) { bd = d; best = e; }
-  }
-  return best;
-}
 
 /** @type {KitFns} */
 export default {
@@ -53,23 +35,7 @@ export default {
           kind: instantKind({ skill: { maxCharges: num(skillRec(chess, S1)?.maxChargeTime, 1) } }),
           attack: {
             atkScale: num(b1.atk_scale, 1),
-            boomerangOnward(ctx) {
-              const { battle, unit } = ctx;
-              const seen = new Set(ctx.target ? [ctx.target] : []);
-              let left = Math.floor(num(b1.times));
-              /** @param {number} x @param {number} y */
-              const go = (x, y) => {
-                if (left-- <= 0 || !ctx.home()) { ctx.comeBack(x, y); return; }
-                const next = nearest(battle, unit, x, y, BOUNCE_RADIUS, seen) ?? nearest(battle, unit, x, y, BOUNCE_RADIUS, null);
-                if (!next) { ctx.comeBack(x, y); return; }
-                seen.add(next);
-                battle.addProjectile({
-                  from: { x, y }, target: next, speed: BOUNCE_SPEED, visual: 'boomerang', source: unit, hitDead: true,
-                  onHit: (/** @type {ShotHit} */ c) => { if (c.target?.alive) ctx.hit(c.target, c.x, c.y); go(c.x, c.y); },
-                });
-              };
-              go(ctx.x, ctx.y);
-            },
+            boomerangOnward: bouncing(num(b1.times)),
           },
         },
         [S2]: {

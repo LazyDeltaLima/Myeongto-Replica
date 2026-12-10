@@ -256,7 +256,7 @@ describe('回环射手 boomerang', () => {
     FX.setSimProjectileSpeeds(null);
   });
 
-  test('it spins, and is gone at once when the thrower leaves the field', () => {
+  test('it spins; with the thrower gone it flies on to where they stood, or stops at the hit (docs/rules/sim.md 「던진 사람이 쓰러진 부메랑」)', () => {
     const thrower = unit(1, 2, 10), target = unit(2, 8, 10, { isEnemy: true });
     const { fx } = makeFx({ views: [thrower, target] });
     fx.attack(thrower, target, 'boomerang');
@@ -270,8 +270,10 @@ describe('回环射手 boomerang', () => {
     fx.update(DT);
     thrower.destroyed = true;
     fx.update(DT);
-    assert.equal(fx.projs.length, 0, 'dropped on the way back');
-    // a thrower already knocked out at the hit gets nothing back
+    assert.equal(fx.projs.length, 1, 'still on its way back');
+    run(fx, 3);
+    assert.equal(fx.projs.length, 0, 'ended there');
+    // a thrower already knocked out at the hit: no way back
     const t2 = unit(3, 2, 11);
     fx.attack(t2, target, 'boomerang');
     t2.alive = false;

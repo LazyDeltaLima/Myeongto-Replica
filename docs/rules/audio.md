@@ -916,7 +916,7 @@
     키트의 `at`이 여진마다 시각과 소리를 함께 가진다(`op-wisdel.js blast`). 재발 방지: `test/audio-cue-links.test.js` 「the kits' events carry their buff and trigger sound keys in a battle」.
   - 나란투야(선발) 부메랑(2026-12-10, 투사체 프리팹 + 공식 클라): S2는 앞으로 0.5초 더 간 뒤 돌아서는 순간 `NarantS2Movement`가 `narant_projectile_comeback`(`p_atk_nghtmrdisrsnbk_h`)을 낸다 → fx `boomerangAhead`의 `k`
     `[['narant:comeback', 그 시간]]`. S3는 돌아온 부메랑이 손에 닿아 멈출 때의 STOP `p_atk_slyrnghtmrdisrsn_s` — 셋 중 `projectile_chr_narant_s3` 하나만 뱅크가 있어 공격마다 한 번(`NarantS3Movement`: 되돌아와 닿으면
-    수명 0.01초가 남아 멈춤) → 회수 폭발 fx `aoe`의 `k` `narant:s3stop`. 그 폭발의 피해는 버프 `narant_s_3[AOE]`의 `AOEDamage`(신호 `narant_s3_AOE_hit`, 뱅크 없음)라 무음(`k` `[]`; 전에는 S3 착탄음이 났다).
+    수명 0.01초가 남아 멈춤) → 회수 폭발 fx `aoe`의 `k` `narant:s3stop`. 그녀가 쓰러진 뒤에는 회수 폭발 없이 부메랑이 멈추는 자리에서 이 STOP만 난다(`boomerangStop` → fx `kitHit`; 2026-12-11, `sim.md` 「던진 사람이 쓰러진 부메랑」). 그 폭발의 피해는 버프 `narant_s_3[AOE]`의 `AOEDamage`(신호 `narant_s3_AOE_hit`, 뱅크 없음)라 무음(`k` `[]`; 전에는 S3 착탄음이 났다).
     재발 방지: 위와 같은 시험.
   - 위셔델(선발) S3: 공격 묶음(`_mainAbility`, 자식 모두)의 `AimEff`가 대상에 `wisdel_s_3_mark[target]`(audioSignal `WISDEL_S3_MARK`, `p_atk_dkmrcaygnam`)
     → 휘두름마다(`MainAttack`과 달리 `AimEff`에는 `_waitForAttackEvent`가 없어 시전 순간에 붙음, 공식 클라에서 확인). `WISDEL_S3_BOMB_EFF`는 그 신호를 내는 곳이 EN 클라 캐릭터·스킬·투사체

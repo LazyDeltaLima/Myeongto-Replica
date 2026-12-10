@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
-import { BOUNCE_RADIUS, BOUNCE_SPEED } from '../../server/sim/content/kits/ops/op-brigid.js';
+import { BOUNCE_RADIUS, BOUNCE_SPEED } from '../../server/sim/content/kits/shared/bouncing.js';
 
 const A = 'chess_char_3_15_a', B = 'chess_char_3_15_b';
 const FORMS = [A, B];
@@ -45,7 +45,7 @@ test('T1: at the count\'s damage she has physical dodge prob; every damage of he
   }
 });
 
-test('S1: the next attack at atk_scale; it bounces `times` times to the nearest enemies not yet hit, each hit at atk_scale, then comes back', () => {
+test('S1: the next attack at atk_scale; `times` strikes in all, on to the nearest enemies not yet hit, each at atk_scale, then back', () => {
   for (const id of FORMS) {
     const b1 = bbOf(id, S1);
     const { h, u } = field(id, { skill: 0 });
@@ -55,9 +55,9 @@ test('S1: the next attack at atk_scale; it bounces `times` times to the nearest 
     const order = [];
     h.b.on('damaged', (c) => { if (c.dmg?.isSkill && c.source === u) order.push(c); });
     cast(u);
-    h.runUntil(() => order.length >= 1 + b1.times, 10);
+    h.runUntil(() => order.length >= b1.times, 10);
     h.run(1);
-    assert.equal(order.length, 1 + b1.times, `${id}: first + times`);
+    assert.equal(order.length, b1.times, `${id}: the first is one of them`);
     assert.equal(new Set(order.map((c) => c.target)).size, order.length, `${id}: all different`);
     for (const c of order) near(c.dmg.amount, u.s.atk * b1.atk_scale, `${id}: atk_scale`, 1e-3);
     assert.equal(hitsOn(h, far).length, 0, `${id}: out of the radius`);
@@ -81,15 +81,14 @@ test('S1: each bounce flies at the slower speed', () => {
   done(h);
 });
 
-test('S1: with no other enemy in reach it strikes the one it has again', () => {
-  const b1 = bbOf(B, S1);
+test('S1: an enemy alone in reach is struck once (BounceHitBehaviour never picks the one it is on)', () => {
   const { h, u } = field(B, { skill: 0 });
   const e = h.spawn('enemy_dummy', { pos: FRONT });
   const far = h.spawn('enemy_dummy', { pos: [10, 6 + Math.ceil(BOUNCE_RADIUS) + 2] });
   cast(u);
-  h.runUntil(() => hitsOn(h, e).filter((c) => c.dmg?.isSkill).length >= 1 + b1.times, 10);
+  h.runUntil(() => hitsOn(h, e).some((c) => c.dmg?.isSkill), 10);
   h.run(2);
-  assert.equal(hitsOn(h, e).filter((c) => c.dmg?.isSkill).length, 1 + b1.times);
+  assert.equal(hitsOn(h, e).filter((c) => c.dmg?.isSkill).length, 1);
   assert.equal(hitsOn(h, far).filter((c) => c.dmg?.isSkill).length, 0);
   done(h);
 });

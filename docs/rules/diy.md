@@ -1916,8 +1916,8 @@
 ### 브리지드 `char_4177_brigid` (T3, 루프슈터)
 - 특성은 분과 공통(`professions.js` `loopshooter`).
 - 재능 매듭 고수(`brigid_t[evade_trigger]`): 그녀가 준 피해를 모두 센다(PRTS 「모든 피해」). `trigger_damage_count`에 이르면 물리 회피 `prob`, 그 배치 동안 유지.
-- S1 익숙한 것 `skchr_brigid_1`(`ReplacementSkill`): 다음 공격이 `atk_scale`, 그 뒤 투사체가 `times`번 튕긴다(`BounceHitBehaviour.m_bounceTimes`, 첫 타격 + 그 수). 튕김 속도 6(`_speedAfterFirstReach`), 반경 1.7(선택기 콜라이더), 안 맞은 적 중 가장 가까운 적, 없으면 다시 가장 가까운 적(`_allowRepetitionIfNoTarget`·`_fixAllowRepetitionIfNoTarget`), 타격마다 `atk_scale`(`_atkScaleRatePerBounce` 1). 마지막 타격 자리에서 돌아온다.
-  [추정·화면: 혼자 있는 적에게 되풀이 타격이 바로 이어지는지. 프리팹 `_keepAlreadyHitTime` 0.7이 그 사이를 벌리는지 읽지 않았다]
+- S1 익숙한 것 `skchr_brigid_1`(`ReplacementSkill`): 다음 공격이 `atk_scale`, 그 뒤 투사체가 튕긴다. 첫 타격까지 모두 `times`번이고 나란투야 S1과 같은 코드다(`shared/bouncing.js`) → 아래 「튕기는 부메랑」. 타격마다 `atk_scale`. 마지막 타격 자리에서 돌아온다.
+- **튕기는 부메랑** (나란투야 S1·브리지드 S1, 2026-12-11 공식 클라에서 확인해 고침): 두 투사체는 같은 `BounceHitBehaviour`·`BouncedWithParacurveMovement` 값을 쓴다. ① `BounceHitBehaviour.Init`의 튕김 수는 블랙보드 `times` **− 1**이라 첫 타격까지 `times`번 맞힌다(나란투야 3, 브리지드 일반 2·정예 3; 전에는 첫 타격 + `times`로 하나 많았다). 같은 클래스를 쓰는 만트라 S2가 `times` 3에 문구 「다른 적 2명에게 튕김」인 것과 맞는다. ② 다음 대상은 1.7칸 안에서 이번에 안 맞은 가장 가까운 적, 없으면 지금 맞힌 적이 **아닌** 가장 가까운 적(`DoSelectTargetToHit`의 되풀이 갈래가 지금 대상을 거름) → 혼자 있는 적은 한 번만 맞는다(전에는 브리지드가 같은 적을 이어서 쳤다). ③ 되돌아와 다시 맞혀도 피해는 그대로다: `BounceProjectile.CheckTargetAlreadyHitAndUpdate`는 늘 거짓이라 프리팹 `_keepAlreadyHitTime` 0.7을 쓰지 않는다. 재발 방지: 원인 제거(두 키트가 `shared/bouncing.js bouncing` 하나를 씀), `test/content/op_narant.test.js` S1·`test/content/op_brigid.test.js` S1.
 - S2 조련 가능한 것 `skchr_brigid_2`: 공격력 +N%. 맞은 적에게 `attack@sluggish`초 정지와 `brigid_s2[cut]`: `attack@cut_duration`초 동안 `attack@interval`초마다 공격력의 `attack@cut_scale` 물리 대미지(첫 틱은 간격 뒤, 4회). 그녀를 선택할 수 없는 적이 되거나 그녀가 쓰러지면 끝(`VertifyTarget`). 투사체는 `attack@projectile_delay_time`초 머문 뒤 돌아오므로 다음 공격도 그만큼 늦다.
 - LPS-X 1단계: 주위 8칸의 적을 공격할 때 공격력 × `atk_scale`(특성 bb, `chess_char_1_09` 키트와 같은 규칙).
 
