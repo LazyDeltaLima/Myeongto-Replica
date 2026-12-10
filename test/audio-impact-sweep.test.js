@@ -23,11 +23,10 @@ const SECS = 12;
 const FALLBACK_MAX = 6;
 /** The cases above it, what their fallback impacts are, and their most. An entry that no longer applies fails. */
 const REPEATED = Object.freeze({
-  // 娜仁图亚 / 澄闪 (自选, 2026-11-29): each boomerang / drone hit is a projectile's HIT of its own
+  // 娜仁图亚 (自选, 2026-11-29): each boomerang hit is a projectile's HIT of its own
   'char_4138_narant S2': [8, "strikes: S2 恶魇's boomerang hit and its way back's hits"],
-  // (14 / 10 since 信标的愤怒's blast lands 0.32 s after the roll, apart from the drone hits: its damage takes the same fallback)
-  'char_377_gdglow S1': [14, 'strikes: each skill drone hit (her funnels, one each attack interval) and blast landing, beside her own shot'],
-  'char_377_gdglow S2': [10, 'strikes: each skill drone hit (her funnels) and blast landing, beside her own shot'],
+  // (澄闪 S1 / S2 were listed at 14 / 10: her skill drones' hits and 信标的愤怒's blasts took her own shot's impact on top of the sounds
+  // their kit events carry. The kit puts `k: []` on both: none now)
   'char_4009_irene S3': [10, 'strikes: the skill\'s run of slashes'],
   chess_char_3_20_b: [10, 'strikes: one each swing of 耶拉 S2'],
   // (chess_char_6_11_b, 缪尔赛思 S3, was listed at 12: her 流形 struck the same enemy between her shot and its landing. Her

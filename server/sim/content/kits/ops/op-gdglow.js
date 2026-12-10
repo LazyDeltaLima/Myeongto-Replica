@@ -163,7 +163,7 @@ export default {
       const si = unit.def?.skill?.index;
       const sk = Number.isInteger(si) ? `gdglow:s${/** @type {number} */ (si) + 1}` : null;
       battle.fx('drone', { x: t.x, y: t.y, id: unit.id, ...(sk ? { k: [sk, [`${sk}end`, 0.6]] } : null) });
-      battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * scale, type: 'arts', isSkill: true, tags: ['skill', 'drone', DRONE_TAG] });
+      battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * scale, type: 'arts', isSkill: true, tags: ['skill', 'drone', DRONE_TAG], k: [] });   // its HIT: the fx `drone`
       if (sluggish > 0 && t.alive) battle.applyStatus(t, 'sluggish', { duration: sluggish, source: unit });
     };
 
@@ -189,7 +189,7 @@ export default {
         const atk = unit.alive ? unit.s.atk : Math.max(0, unit.base.atk * (unit.cultMul?.atk ?? 1));
         for (const e of battle.foesInRadius(x, y, BLAST_RADIUS, true)) {
           if (!e.alive) continue;
-          battle.dealDamage(unit, e, { amount: atk * blastScale, type: 'arts', isSkill: true, tags: ['skill', BLAST_TAG] });
+          battle.dealDamage(unit, e, { amount: atk * blastScale, type: 'arts', isSkill: true, tags: ['skill', BLAST_TAG], k: [] });   // no HIT bank: its STOP, the fx `explode`
           if (sluggish > 0 && e.alive) battle.applyStatus(e, 'sluggish', { duration: sluggish, source: unit });
         }
       });

@@ -245,6 +245,7 @@ export default {
               // clemnt_t1[dice_damage] ON_AFTER_OUTPUT_DAMAGE: its effect on the target (render: the 'dmg' 9th field)
               // and its PlayAudio clemnt_t1_power_attack_audio
               dmg.moment ||= 'clemnt_t1[dice_damage]';
+              dmg.voidK = dmg.k;   // a cancelled hit has no ON_AFTER_OUTPUT_DAMAGE
               dmg.k = 'clemnt:t1';
             }
           }, { owner: unit });

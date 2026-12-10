@@ -54,6 +54,19 @@ test('voidHit: none for a hit that lands (its \'dmg\') nor a hit of no damage', 
   checkInvariants(h.b);
 });
 
+test('voidHit carries the sounds of its hit (docs/rules/audio.md 「공격 소리 신호」): its `k`, or the `voidK` of one that only a landed damage sounds', () => {
+  const { h, u, e } = arena();
+  h.b.addBuff(e, { key: 'test:evade', persist: true, mods: { dodgePhys: 1, dodgeArts: 1 } });
+  const said = (d) => { h.b.dealDamage(u, e, { amount: 500, type: 'arts', isAttack: true, ...d }); return evs(h, 'voidHit', e.id).at(-1).slice(8); };
+  assert.deepEqual(said({}), [], 'nothing of its own');
+  assert.deepEqual(said({ k: 'x:hit' }), [null, 'x:hit'], 'a HIT');
+  assert.deepEqual(said({ k: [] }), [null, []], 'a hit with no sound');
+  assert.deepEqual(said({ k: 'x:after', voidK: null }), [], 'a PlayAudio after the damage');
+  assert.deepEqual(said({ k: 'x:after', voidK: [] }), [null, []], 'the same, on a hit that has no HIT either');
+  assert.deepEqual(said({ moment: 'x[effect]' }), [], 'no effect moment');
+  checkInvariants(h.b);
+});
+
 test('voidHit on the real match path: an operator whose every hit is dodged still sends its hits (seats → BattleSpec → createBattleFromSpec)', { skip: !hasGeneratedData() }, async () => {
   const { makeMatch } = await import('../match/harness.js');
   const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');

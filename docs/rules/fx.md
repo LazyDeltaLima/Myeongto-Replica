@@ -230,7 +230,8 @@
     부르고, 투사체 `Projectile.OnHitTarget`도 결과를 안 보고 `EffectBehaviour.OnHitTarget`(살아 있는 대상)을 부른다. 시뮬레이션은 그런 피해마다 'dmg' 대신
     `['voidHit', 대상, 0, 종류, 0, 공격자, dot, strike]`(`damage.js voidHitEvent` — 'dmg'와 같은 칸)를 내고, `fxgame.js`는 그것을 'dmg'와 같은 갈래로 받는다:
     평타 타격(`lastAtk`), 인자 없는 `castHit`의 기다리는 순간(`pendingHit`: 치우바이·울피아누스·위·아이린·체르니), 적 능력 타격 모두. 피해가 0인 일격·`silent`는 내지 않음.
-    9번째 칸(키트 순간)은 싣지 않음 — 그 순간들이 버프 그래프의 것이라 취소된 피해에도 나는지는 안 읽음.
+    9번째 칸(키트 순간)은 싣지 않음 — 버프 그래프에서 피해 노드 뒤의 `CreateEffect`는 피해가 취소되면(회피·무적·보호막이 다 받음) 돌지 않는다(2026-12-11 공식 클라에서 확인:
+    `Entity.ApplyModifier`가 거짓 → 피해 노드가 실패 → 목록이 거기서 멈춤). 타격 소리는 `audio.md` 「공격 소리 신호」 「HP에 안 닿은 타격」.
     같은 순간 같은 대상의 타격을 한 번으로 줄이는 `HIT_GAP_S`(0.12초, 이 포크의 솎음)는 재능 자체 공격(`sig`, 圣约送葬人 'T.1')을 따로 센다 — 회피된 S2 공격의
     타격이 이제 나오면서 뒤따르는 T.1 사격의 `excu2_beidong_hit`가 솎여 사라졌다(이펙트 골든 roster-014); 공식은 두 능력의 타격을 다 튼다.
     재발 방지: `test/sim/void-hit-event.test.js`, `test/render/pick-moment-fx.test.js` 「voidHit」.

@@ -248,6 +248,10 @@ export function makeDamageInfo(d = {}) {
     // a kit's official effect moment for this hit: the 'dmg' event's 9th field (fxField)
     moment: typeof d.moment === 'string' && d.moment ? d.moment : null,
     k: d.k ?? null,   // the sounds this hit itself makes: the 'dmg' event's 10th field (SoundKeys)
+    // what it sounds instead when its damage is cancelled (the 'voidHit' event's): a PlayAudio after the damage node of its buff
+    // graph does not run then (null: nothing of its own, `[]`: no sound at all). Absent: the same as `k` — an ability's or a
+    // projectile's HIT, a buff the hit puts on, a PlayAudio before the damage node or behind an AlwaysNext
+    voidK: /** @type {SoundKeys | null | undefined} */ (d.voidK),
   };
 }
 
@@ -455,13 +459,20 @@ function voided(battle, hs, target, dmg, source, why) {
  * official client: `AbilityStandard.OnCastOnTarget` runs its behaviours (an UberEffectEmitter's `_hitEffects`) after the
  * damage action without looking at the result, and a projectile's `Projectile.OnHitTarget` its `EffectBehaviour.OnHitTarget`
  * (alive target only). The tuple carries the 'dmg' event's fields a hit is bound by, at the same places —
- * `['voidHit', tgt, 0, type, 0, attackerId, dot, strike]` — so the renderer plays the hit effects a 'dmg' would
- * (render/fxgame.js); no damage number. Not for a hit of no damage at all (`amount` 0) nor a silent one. Display only.
+ * `['voidHit', tgt, 0, type, 0, attackerId, dot, strike, null?, k?]` — so the renderer plays the hit effects a 'dmg' would
+ * (render/fxgame.js) and the hit sounds too (public/js/audio.js: the client sounds an ability's and a projectile's HIT whatever
+ * the damage comes to); no damage number. The 10th field is the 'dmg' one, the sounds of the hit itself, or its DamageInfo's
+ * `voidK` where the kit gives one (makeDamageInfo); the 9th, the effect moments, stays null: the client's buff graph stops at a
+ * damage node whose damage was cancelled (`Entity.ApplyModifier` false), before its CreateEffect. Not for a hit of no damage at all (`amount` 0) nor a silent one. Display only.
  * @param {Battle} battle @param {Unit} target @param {DamageIn} dmg @param {Unit | null} source
  */
 function voidHitEvent(battle, target, dmg, source) {
   if (dmg.silent || !(dmg.amount > 0) || dmg.type === 'element') return;
-  battle._ev(['voidHit', target.id, 0, dmg.type, 0, attackerId(source, dmg), dotFlag(dmg), dmg.strike]);
+  /** @type {unknown[]} */
+  const ev = ['voidHit', target.id, 0, dmg.type, 0, attackerId(source, dmg), dotFlag(dmg), dmg.strike];
+  const k = (dmg.voidK === undefined ? dmg.k : dmg.voidK) ?? (source ? unnamedSound(dmg, source) : null);
+  if (k != null) ev.push(null, k);
+  battle._ev(ev);
 }
 
 /**

@@ -406,6 +406,15 @@
     공격자가 없는 `'dmg'`(옛 sim)는 예전처럼 「2.5초 안에 그 대상을 겨눈 'atk'」.
     자기 자신에게 낸 유실(`Battle.loseHp`의 `source` = 본인: Mon3tr S3 `monstr_s_3[bleeding]` 0.1초 틱, 블레이즈 디 이그나이팅 스파크·스펙터 디 언체인드·카제마루·우타게 등이 치르는 체력)은 타격이 아니라 무음이다
     (2026-11-04 관리자 제보 「Mon3tr S3 타격음」: 그 틱이 스킬 자체 피해로 잡혀 모드 착탄음이 초당 약 10번 났다 — 12초에 공격 11회, 착탄음 126회. 그 버프 템플릿에는 소리 신호가 없음).
+  - **HP에 안 닿은 타격** (2026-12-11, 공식 클라에서 확인): 회피·무적·취소·限伤으로 취소되거나 보호막이 다 받은 피해도 타격음이 난다. `AbilityStandard.OnCastOnTarget`은 버프와 피해보다
+    먼저 HIT을 내고(거르는 것은 첫 주문만 소리 내는 능력의 둘째 주문부터뿐 — 빗나감은 안 봄), `Projectile.OnHitTarget`은 피해 결과를 보지 않고 `ON_PROJECTILE_HIT`을 낸다. 우리: 시뮬레이션의
+    `'voidHit'`(`damage.js voidHitEvent`, 'dmg'와 같은 칸, 10번째 칸 `k`까지)을 `audio.js`가 'dmg'와 같은 갈래로 받는다.
+    제 소리(`k`)는 그 소리가 무엇이냐로 갈린다. 능력·투사체의 HIT, 타격이 붙이는 버프의 시작음(락락 S2, 엔텔레키아 S2 — `AOEDamage`가 버프를 피해보다 먼저 붙임), 피해 노드 앞이나 `AlwaysNext` 뒤의
+    PlayAudio(틴맨·쏜즈 더 로드스타 S2·유키 마코토 S3)는 취소돼도 난다. 버프 그래프에서 피해 노드 바로 뒤의 PlayAudio(네크라스 S2·트라고디아 S2·홈바운드 S1·S2 틱)와 ON_AFTER_OUTPUT_DAMAGE(클레멘티아
+    재능 1)는 안 난다 — 취소된 피해는 `Entity.ApplyModifier`가 거짓이라 목록이 거기서 멈춘다. 이런 `k`를 싣는 키트는 피해에 `voidK`(취소됐을 때의 소리: `null` 제 소리 없음, `[]` 무음)를 같이 적는다.
+    재발 방지: `test/audio-void-hit.test.js`, `test/sim/void-hit-event.test.js`. [들어 보지 않음]
+  - **무출처 피해** (2026-12-11): 'dmg'의 공격자 칸이 null인 피해(원소 폭발·주기 피해·처형)는 능력의 HIT이 아니라서 착탄음이 없고, 다른 유닛의 공격이 곧 낼 착탄음도 가져가지 않는다(전에는 그
+    대상을 겨눈 공격의 착탄음을 피해가 먼저 내고 진짜 타격은 무음이었다 — 모피어스 S2·S3이 자기 피해를 옮길 때 착탄음의 3분의 1쯤을 잃음). 예외는 제국 아틸러리 타게티어 포탄뿐(떨어지는 순간의 피해가 포탄의 HIT). 재발 방지: 같은 파일.
   - 지연 ÷ 배속: `audio.setGameSpeed(x)`가 있으면 그 값, 없으면 휘두름 → 첫 타격의 실제 간격으로 잰 값, 그것도 없으면 전투 기본 배속 2(`SnapshotBuffer` 기본값).
   - 스파인 이벤트 (2026-10-10 저녁, 2026-10-22 고침): 공식은 `SpineAnimator._OnEvent`가 이벤트 **이름**이 오디오 이벤트
     (`AnimationConsts` `OnPlayAudio`·`OnPlayAudio_1~3`)일 때만 그 이벤트의 **문자열 값**(Spine `Event.String`)을 `_PlayBattleAudio`
@@ -942,7 +951,7 @@
     가림: 자기 새(`[bird_on_self]`)가 S3 공격마다 돈다 — 위 「재능·소환물 능력 소리」의 실버애쉬 줄.
 - 확인: `test/audio-skill-projectiles.test.js`(뱅크·매니페스트, 키, AudioManager 재생, 실제 매치 경로: 쉐라 드론 피해의 7번째 칸 2와 S2 드론 `i`; 클레멘티아 2026-10-29 같은 날 추가). [화면 미확인]
 
-- **골든글로우(선발) 드론** (2026-11-29): 스킬 드론 투사체의 `_overrideAudioSignal`이 스킬마다 `projectile_chr_gdglow_funnel_s1`·`_s2`·`_s3`라 잠근 타격마다 그 HIT(`gdglow:s1`…`s3`), `TriggerAudioSignalBehaviour` `_preDelay` 0.6초 뒤 BEHAVIOUR_TRIGGER(`…end`, 쉐라 S2와 같음). 재능 1 자폭은 자폭 투사체(`_overrideAudioSignal` `…_s12_boom`·`…_s3_boom`)가 `AttachToTarget _delayTime` 0.32초 뒤 멈출 때의 STOP(`gdglow:boom12`·`boom3`) — 굴린 뒤 11틱, 키트가 `explode` 사건에 `[키, op-gdglow.js BLAST_LAND]`로 실음(diy.md 같은 키트 줄). 평타의 특성 드론 추가 피해는 Default 모드 `Funnel` 투사체 HIT(`gdglow:funnel`, `FUNNEL_HIT_KEYS`); 스킬 중에는 `OverrideTrait`가 특성 드론을 꺼서 없음. 공식 클라에서 확인.
+- **골든글로우(선발) 드론** (2026-11-29): 스킬 드론 투사체의 `_overrideAudioSignal`이 스킬마다 `projectile_chr_gdglow_funnel_s1`·`_s2`·`_s3`라 잠근 타격마다 그 HIT(`gdglow:s1`…`s3`), `TriggerAudioSignalBehaviour` `_preDelay` 0.6초 뒤 BEHAVIOUR_TRIGGER(`…end`, 쉐라 S2와 같음). 재능 1 자폭은 자폭 투사체(`_overrideAudioSignal` `…_s12_boom`·`…_s3_boom`)가 `AttachToTarget _delayTime` 0.32초 뒤 멈출 때의 STOP(`gdglow:boom12`·`boom3`) — 굴린 뒤 11틱, 키트가 `explode` 사건에 `[키, op-gdglow.js BLAST_LAND]`로 실음(diy.md 같은 키트 줄). 드론 타격과 자폭의 피해 자체는 `k: []`(2026-12-11 — 소리는 위 두 사건이 이미 냄; 전에는 S1·S2에서 그녀 자신의 사격 착탄음 `p_imp_sparklight_d`·`_h`를 한 번 더 냈다. 재발 방지: `test/audio-impact-sweep.test.js`). 평타의 특성 드론 추가 피해는 Default 모드 `Funnel` 투사체 HIT(`gdglow:funnel`, 프로필 `funnelK`); 스킬 중에는 `OverrideTrait`가 특성 드론을 꺼서 없음. 공식 클라에서 확인.
 
 ## 버프·커스텀 트리거 소리 (2026-10-10 저녁, 공식 클라 + EN 클라 버프 템플릿)
 - 공식: 버프가 붙을 때 `Entity.OnBuffStart`가 그 버프의 `audioSignal`(빈 값이면 없음)로 `ON_BUFF_START`를 낸다(`OnBuffTrigger`·

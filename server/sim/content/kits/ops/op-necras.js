@@ -431,7 +431,7 @@ export default {
               const every = num(b2.interval, 0.5);
               battle.every(every, (b, sc) => {
                 if (!live()) { sc.cancel(); return; }
-                for (const l of links) if (!l.done && !broken(l)) b.dealDamage(unit, l.e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'necras:s2'], moment: 'necras_s_2', k: 'necras:s2dot' }); // `k`: necras_s_2 ON_BUFF_TRIGGER PlayAudio, on each target
+                for (const l of links) if (!l.done && !broken(l)) b.dealDamage(unit, l.e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'necras:s2'], moment: 'necras_s_2', k: 'necras:s2dot', voidK: [] }); // `k`: necras_s_2 ON_BUFF_TRIGGER PlayAudio, on each target
               }, { owner: unit });
             };
             const pre = Number(skill.cast?.pre);

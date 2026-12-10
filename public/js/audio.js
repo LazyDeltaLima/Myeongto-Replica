@@ -33,7 +33,8 @@
 //   (popOldest) or drops the new one, and every play draws its pitch in the sound's [minPitch, maxPitch] (manifest
 //   `sfx.bank`); no per-unit or per-URL gap. MAX_VOICES concurrent battle sounds at most (SfxLimiter).
 // - Impact sounds (user playtest #4 item 6): a 'dmg' plays the `hit` sound of the unit whose hostile attack ('atk' on a
-//   unit of the other side) aimed at the target — once, within IMPACT_WINDOW_MS, and only for phys / arts / true damage.
+//   unit of the other side) aimed at the target — once, within IMPACT_WINDOW_MS, and only for phys / arts / true damage. A 'voidHit' (a hit dodged,
+//   cancelled or all shielded) is the same; damage without a source (无来源) is no hit.
 //   A heal "attack" ('atk' of a healer on an ally, chain heals) never makes the healer the author of the next damage
 //   on that ally (纯烬艾雅法拉's heals made every later hit on a healed ally ring her impact sound), element gauge fills
 //   and DoTs play none, and a chain bounce ('chain' / 'chainHeal': its first id is the previous target) plays no attack
@@ -2302,7 +2303,10 @@ export class AudioManager {
           else if (tgt && tgt.side === src.side) this.lastHealer.set(e[2], { at: now, sw: null, id: e[1], mode });
           if (!this.unit(src.def, 'attack', e[1], undefined, mode) && src.side === 'enemy' && e[3] !== 'mortar') this.battle('enemyHit', { volume: 0.35 });
           this.unit(src.def, 'on', e[1], undefined, mode); // 2026-10-10: its ON bank too (START and ON both sound)
-        } else if (kind === 'dmg') {
+        // 2026-12-11 (docs/rules/audio.md 「공격 소리 신호」): a hit whose damage never reached the HP (dodged, 无敌, all shielded: sim
+        // damage.js voidHitEvent, the 'dmg' fields at the same places) sounds as one that did — AbilityStandard.OnCastOnTarget
+        // sounds the ability's HIT before its damage, Projectile.OnHitTarget the projectile's without looking at the result
+        } else if (kind === 'dmg' || kind === 'voidHit') {
           // the sounds this hit itself makes (the 10th field: its DamageInfo's `k`), beside the impact below — a buff's PlayAudio on
           // the target, a drone's own projectile's HIT, a talent ability's second hit
           // (an empty list: a hit with no sound at all — a buff's damage, or one whose projectile's HIT the kit's fx sounds — which
@@ -2325,6 +2329,9 @@ export class AudioManager {
           // 2026-10-22: a unit 帝国炮火先兆者's shell hit as it landed (the 'bombard' of this moment; its damage has no source)
           // (2026-12-02: its ability's HIT sounded as it fired — the attack's cue `h`, docs/rules/audio.md 「공격 소리 신호」)
           if (e.length > 5 && e[5] == null && this._shellAt === now) { this._kitSound('emppnt:shell'); continue; }
+          // 2026-12-11: 无来源 damage (an element burst, a periodic damage, an execute) is no ability's hit: no impact, nor does it
+          // take the one another unit's attack is about to make (an event without the field, an older sim's, falls through)
+          if (e.length > 5 && e[5] == null) continue;
           const by = this.lastAttacker.get(e[1]);
           // 2026-10-10, docs/rules/audio.md 「공격 소리 신호」: the attacker the sim names (6th field, docs/SIM.md) —
           // the impact of its normal attack aimed at this target, or a splash of it (the same moment as its strike / impact), else

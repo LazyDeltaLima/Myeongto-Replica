@@ -188,7 +188,7 @@ function callKit(t, owner, b2) {
               buff.data = { next: buff.data.next + iv };
               const gone = !owner.alive;
               fixedNeural(b, owner, tgt, a0 * ep, gone);
-              if (tgt.alive) b.dealDamage(owner, tgt, { amount: a0 * scale, type: 'arts', canDodge: false, isSkill: true, sourceless: gone, tags: ['skill', 'dot', 'phatm2:delirium'], moment: 'phatm2_s_2[damage]', k: 'phatm2:s2dmg' });
+              if (tgt.alive) b.dealDamage(owner, tgt, { amount: a0 * scale, type: 'arts', canDodge: false, isSkill: true, sourceless: gone, tags: ['skill', 'dot', 'phatm2:delirium'], moment: 'phatm2_s_2[damage]', k: 'phatm2:s2dmg', voidK: null });
             },
           });
         }
