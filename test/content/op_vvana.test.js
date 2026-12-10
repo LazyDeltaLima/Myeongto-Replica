@@ -162,6 +162,29 @@ test('S1 蓄力 mode stays until the next end of the skill: silenced with both c
   done(h);
 });
 
+test('S1 蓄力 mode comes only as the SP fills: a bar filled during a plain cast loses the mode at its end, and the next cast is a plain one that spends one charge; the next fill brings it back', () => {
+  const { h, u } = field({ tier: 6, elite: true, skill: 0 });
+  const e = h.spawn('enemy_dummy', { pos: [10, 6] });
+  assert.ok(h.runUntil(() => u.skill.activations === 1, 8), 'a plain cast on one charge');
+  u.skill.gainSp(999);
+  h.step();
+  assert.ok(u.skill.active || u.skill.pending, 'still the first cast');
+  assert.deepEqual([u.skill.charges, !!u.mem.vvanaCharged, u.liveRangeGrid], [2, true, RANGE_3_2], 'both charges during it: the mode');
+  // (the next cast's charge is checked as it goes out, before the bar refills)
+  const casts = [];
+  h.b.on('skillStart', (c) => { if (c.unit === u) casts.push([u.skill.castCharges, u.skill.charges, u.mem.vvanaCast]); }, { owner: u });
+  h.b.on('skillEnd', (c) => { if (c.unit === u) casts.push('end'); }, { owner: u });
+  assert.ok(h.runUntil(() => casts.length >= 1, 3));
+  h.step();
+  assert.deepEqual([casts[0], u.skill.charges, u.liveRangeGrid], ['end', 2, [[0, 0], [0, 1]]], 'its end takes the mode, the bar stays full');
+  assert.ok(h.runUntil(() => casts.length >= 2, 4));
+  assert.deepEqual(casts[1], [2, 1, 'plain'], 'cast out of the mode: one charge of the two spent, two hits');
+  e.hp = 0; h.b.kill(e);
+  h.run(6);
+  assert.deepEqual([u.skill.charges, !!u.mem.vvanaCharged, u.liveRangeGrid], [2, true, RANGE_3_2], 'filled anew: 蓄力 again');
+  done(h);
+});
+
 test('S2 烛燃影息 (MANUAL, DEFAULT): 28 / 30 s, ATK +20 / 30 %, DEF +80 / 110 %, block 2, every attack hits all she blocks; 20 % double hits at 130 / 140 % that steal 25 / 30 ASPD (capped), given back at the end', () => {
   for (const [tier, elite, mod] of [[5, false, null], [6, true, AFTD]]) {
     const sk = skillOf(tier, elite, S2);

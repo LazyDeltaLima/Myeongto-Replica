@@ -2330,7 +2330,14 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **옛 동작**: 엔진이 한 칸만 써서 충전 시전 뒤 한 칸이 남았다 — 카넬리안은 충전 스킬이 끝나는 틱에 그 칸으로 일반 시전을 곧바로 다시
   했고(제보 「S2가 SP를 2배까지 채우지 않았는데 발동」), 노시스 S2는 약 2.2초 뒤 한 번 더, 루멘 S2는 남은 SP로 다음 시전이 빨랐다.
   페넌스 키트만 손으로 비우고 있었다(그 코드는 데이터로 옮김).
-- 남은 것: 비비아나(char_4098_vvana) S1은 `ClearCharacterSp`가 모드 버프 `vvana_s_1[mode]` 쪽에 있어 `clears_sp`가 읽지 않는다 [추정·미조사: 그 버프가 시전마다 SP를 다 비우는지].
+- **비비아나(char_4098_vvana) S1 — 충전 시전만 비움 (2026-12-10, 공식 클라에서 확인)**: `ClearCharacterSp`는 모드 버프 `vvana_s_1[mode]`의
+  `ON_SKILL_START`에 있고(조건 없음), 그 버프는 스킬의 덤 능력(`_extraAbilities`)인 토글 `ToggleablePassiveBuffAbility` +
+  `SpRatioToggleChecker`(비율 1~1, `_unmanagedBuffsWhenToggleOn`)가 SP가 최대(충전 둘)가 되는 순간에만 건다. 그래서 충전 시전은 SP를 다
+  비우고, 버프가 없는 보통 시전은 `spCost` 한 칸만 쓰며 모으던 SP가 남는다 — 시전마다가 아니므로 `cast.spClear`가 아니라 키트
+  (`op-vvana.js` `s1Charged`)가 비운다. 토글은 SP가 줄어 꺼져도 버프를 걷지 않고(모드는 다음 스킬 끝 `ON_SKILL_FINISH`까지), 이미 켜진
+  토글은 버프를 다시 걸지 않는다: 시전 도중에 SP가 가득 차면 그 시전의 끝이 모드를 걷고, SP가 가득이어도 모드가 없어 다음 시전은
+  보통 시전(2타, 한 칸)이며, SP가 최대에서 내려갔다 다시 차야 모드가 돌아온다(이전: 다음 틱에 곧바로 다시 켜짐). 덤 능력은 배치 때 한 번
+  붙고 모드 전환에 떼이지 않는다. 테스트 `test/content/op_vvana.test.js` 「S1 蓄力 mode comes only as the SP fills…」.
 - 재발 방지: 원인 제거 — `skill_cast.py clears_sp`가 프리팹에서 읽음; 키트의 충전 판정은 `test/sim/charge-sp-clear.test.js`.
 
 ### 다른 시즌 기물의 키트 스킬 (2026-12-02, 관리자 제보)

@@ -422,7 +422,9 @@ def clears_sp(sid, comps3, templates):
     as the skill is cast: a ClearCharacterSp node at the top of their template's ON_BUFF_START / ON_SKILL_START (卡涅利安's
     `billro_talent_enhance_judge`, 灵知 / 流明 S2's `_enhance_judge`, 斥罪 S1's `judge_s_1_enhance_checker`: every cast spends
     all the SP, not one charge — server/sim/skills.js _spend); '?' when one sits inside a condition node, which this tool does
-    not read (tools/build-data.mjs stops on it); None otherwise."""
+    not read (tools/build-data.mjs stops on it); None otherwise. 薇薇安娜 S1's sits in `vvana_s_1[mode]`, which a toggle of the
+    skill's `_extraAbilities` puts only while both charges are stored: not every cast's, so not read here (her kit's 蓄力 mode,
+    server/sim/content/kits/ops/op-vvana.js)."""
     own = [d for gp, d, _pid in comps3 if gp == sid] + group_children(sid, comps3)[1]
     top = nested = False
     for d in own:

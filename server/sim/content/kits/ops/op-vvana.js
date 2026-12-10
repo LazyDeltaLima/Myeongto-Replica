@@ -38,10 +38,13 @@
 // - S1 光影迅捷剑 (AUTO, 2 charges, data DEFAULT — a "next attack" waits for her attack): the next attack at atk_scale × ATK,
 //   S1_HITS hits (S1_Attack2, `_additionalTimes` 1). 蓄力 (ba.charged "回复至上限2倍时进入蓄力状态…任何时候开启均消耗全部技力"; PRTS
 //   备注 "未满足蓄力所需技力时…仅消耗技能最低所需技力" / "“蓄力”模式将在下一次技能结束时结束" / "“蓄力”模式期间…攻击范围变为3-2";
-//   the skill's toggle at SP ratio 1 puts vvana_s_1[mode] — mode 1, range 3-2 — whose ON_SKILL_START clears the SP and
-//   ON_SKILL_FINISH ends it; S1_Attack, `_additionalTimes` 2 on 3-2, needs its mark): with both charges stored her own range is
-//   3-2 (the DEFAULT trigger's initial range and the card follow it) until the next end of the skill; a cast then hits
-//   S1_CHARGED_HITS times and spends every charge, a cast below that spends one charge.
+//   the skill's toggle (SpRatioToggleChecker, ratio 1 to 1), as it turns on, puts vvana_s_1[mode] — mode 1, range 3-2 — whose
+//   ON_SKILL_START clears the SP (ClearCharacterSp) and ON_SKILL_FINISH ends it; S1_Attack, `_additionalTimes` 2 on 3-2, needs
+//   its mark): with both charges stored her own range is 3-2 (the DEFAULT trigger's initial range and the card follow it) until
+//   the next end of the skill; a cast then hits S1_CHARGED_HITS times and spends every charge, a cast out of the mode spends
+//   one charge and keeps the SP toward the next. The buff comes only as the toggle turns on: a bar filled during a cast puts
+//   the mode, that cast's end takes it, and it is back only once the SP has left its maximum and filled again (docs/rules/sim.md
+//   「충전 스킬의 SP」).
 // - S2 烛燃影息 (MANUAL, data DEFAULT, 28 / 30 s; mode 2): ATK +atk, DEF +def, block +block_cnt, every attack hits all the
 //   enemies she blocks; each attack picks Attack_Once / Attack_Twice (attack@prob_once / attack@prob_twice: one roll per
 //   attack), the double hit at attack@atk_scale_twice × ATK carrying vvana_s_2[steal] (ON_BEFORE_TARGET_APPLY_MODIFIER of each
@@ -77,8 +80,9 @@ const RANGE_3_2 = Object.freeze([[0, 0], [0, 1], [0, 2], [0, 3]].map((p) => Obje
 const S1_HITS = 2, S1_CHARGED_HITS = 3, S2_TWICE_HITS = 2, S3_HITS = 2, S3_LATER_HITS = 3;
 /** AFT-Y: the 法术脆弱 renewal (as 史尔特尔's AFT-Y, kits/ops/op-surtr.js). */
 const FRAGILE_IV = 0.2, FRAGILE_DUR = 0.3;
-/** After activate's one charge: still ≥ max − 1 ⇒ every charge was stored (蓄力) — a charged cast spends them all. @param {Unit} unit @param {SkillRuntime} skill */
-const s1Charged = (unit, skill) => !!unit.mem.vvanaCharged || (skill.maxCharges > 1 && skill.charges >= skill.maxCharges - 1);
+/** A 蓄力 cast: she is in the mode, or the cast took the bar in the tick it filled (the client's toggle ticks before the skill).
+ *  @param {Unit} unit @param {SkillRuntime} skill */
+const s1Charged = (unit, skill) => !!unit.mem.vvanaCharged || (skill.maxCharges > 1 && skill.castCharges >= skill.maxCharges && !unit.mem.vvanaFull);
 const AFTD_TAG = 'vvanaAftD';
 const CANDLE_KEY = 'talent:vvana:candle';
 const SHIELD_KEY = 'talent:vvana:shield';
@@ -251,7 +255,8 @@ export default {
       ],
       install(battle, unit) {
         const own = unit.def?.rangeGrid;
-        // S1's 蓄力 mode: both charges stored ⇒ her range is 3-2 until the next end of the skill
+        // S1's 蓄力 mode: both charges stored ⇒ her range is 3-2 until the next end of the skill. `vvanaFull` = the toggle: the
+        // mode comes only as the bar fills
         if (unit.skill?.id === S1) {
           // the 蓄力 mode's model (vvana_s_1[mode]: render/units.js FORMS). Display only.
           const showCharged = (/** @type {string | null} */ form) => {
@@ -262,7 +267,10 @@ export default {
           const leave = () => { unit.mem.vvanaCharged = false; showCharged(null); setGrid(battle, unit, own); };
           battle.on('tick', () => {
             const sk = unit.skill;
-            if (!up(unit) || unit.mem.vvanaCharged || !sk || !(sk.maxCharges > 1) || sk.charges < sk.maxCharges) return;
+            if (!up(unit) || !sk || !(sk.maxCharges > 1)) return;
+            const was = !!unit.mem.vvanaFull;
+            unit.mem.vvanaFull = sk.charges >= sk.maxCharges;
+            if (was || !unit.mem.vvanaFull || unit.mem.vvanaCharged) return;
             unit.mem.vvanaCharged = true;
             showCharged('charged');
             setGrid(battle, unit, RANGE_3_2);
@@ -270,7 +278,7 @@ export default {
           battle.on('skillEnd', (c) => { if (c.unit === unit && c.skill.id === S1 && unit.mem.vvanaCharged) leave(); }, { owner: unit });
           // a 蓄力 cast is the skill ability's second child (skchr_vvana_1.2): the swing names it (sound only)
           battle.on('swing', (c) => { if (c.unit === unit && c.isSkill && unit.mem.vvanaCast === 'charged') c.signal = 'vvanaCharged'; }, { owner: unit });
-          battle.on('deploy', (c) => { if (c.unit === unit) leave(); }, { owner: unit });
+          battle.on('deploy', (c) => { if (c.unit === unit) { leave(); unit.mem.vvanaFull = false; } }, { owner: unit });
         }
         // S2: one Attack_Once / Attack_Twice pick per attack while it runs
         if (unit.skill?.id === S2) {
