@@ -29,7 +29,7 @@ The client plays a Spine clip by key only. Abilities, modes and skill prefabs na
             `_diffFromLastOneIfNotFirst`, AbilitySelectableGroup `_abilityConfigs[]._ability` / `_selectAbilitySequentially`) }
 
 Summons (`tokens`): the same `modes` and `skin` from their token prefabs (pkgrps/btl_pfb_tokens_*.ab), for the summons of
-data/assets.json whose prefab has modes.
+data/assets.json (a web or a local model) whose prefab has modes.
 
 Skins (`skins`): { <skin key>: { owner, keys, mix } } — the key table of each skin model public/assets/local/spine/skin/
 skins.json lists (skin_extract.py), from its own prefab in skinpack/<owner>.ab: a skin model plays the owner's ability keys
@@ -393,13 +393,14 @@ def token_switches(sub, tid, n, templates):
 
 
 def tokens_of(games, templates):
-    """{ token id: { modes, skin, cn? } } of the summons in data/assets.json with a Spine model, read from their token prefabs
+    """{ token id: { modes, skin, cn? } } of the summons in data/assets.json with a Spine model (the web one or the local client's,
+    `spineLocal`), read from their token prefabs
     (pkgrps/btl_pfb_tokens_*.ab) as an operator's from its charpack and chararts: the prefab root's `_modes` with each
     mode's animator hooker pairs (pack_of) and `<id>/Graphic/DefaultSkin`'s key table (skin_of) — 缪尔赛思's 流形 rests in
     Idle_1 (Default), A_Idle (Melee), B_Idle (Range). Summons without modes are left out (their roles stay the name rule's)."""
     from char_points import token_files
     assets = json.loads((ROOT / 'data/assets.json').read_text(encoding='utf-8')).get('tokens') or {}
-    want = sorted(tid for tid, a in assets.items() if isinstance(a, dict) and a.get('spine'))
+    want = sorted(tid for tid, a in assets.items() if isinstance(a, dict) and (a.get('spine') or a.get('spineLocal')))
     out, trees = {}, {}
     for game, cn in games:
         left = [tid for tid in want if tid not in out]

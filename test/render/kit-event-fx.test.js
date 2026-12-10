@@ -163,6 +163,7 @@ test('the rules name prefabs the client binds for that operator', () => {
       assert.equal(typeof rule, 'function');
       const o = { left: 0, t: 2, id: 1, of: 2, n: 2, cap: 3, name: 'extradition', cells: [[1, 1, 1], [2, 1, 3], [3, 1, 5], [4, 1, 0]], skill: 'swire2_3', targets: [2], token: 'token_10058_sbell2_icetgt', ids: [2], off: [3], picks: [2], src: 2, cd: 1.5 };
       if (n === 'whitw2Drones') o.t = [[2, 0], [3, 1]];
+      if (n === 'tokenMode') o.born = 1;
       if (n === 'tockaFx') Object.assign(o, { s: 2, shot: 1 });
       if (n === 'seaArea') Object.assign(o, { pts: [[4, 9], [7, 10], [4, 12]], delay: 0.5, duration: 19 });
       if (n === 'shield' && b === 'lmlee') o.kind = 'lmlee';
@@ -953,6 +954,10 @@ test('kitOfficialPlan (2026-11-03): 斥罪\'s barrier start / break, reflect and
   assert.deepEqual(vfx(2), []);
   assert.deepEqual(vfx(5), [['token_necras_skeltn2_buff_01', 'necrasVfx0'], ['token_necras_skeltn2_buff_01_02', 'necrasVfx1']]);
   assert.deepEqual(vfx(6), [['token_necras_skeltn2_buff_02', 'necrasVfx0'], ['token_necras_skeltn2_buff_02_02', 'necrasVfx1']]);
+  // (2026-12-10) the special form's Dragon mode, as it is born; a later switch of its modes plays nothing
+  assert.deepEqual(p('tokenMode', { id: 8, src: 1, mode: 'Dragon', born: 1 }, 'necras').map((x) => [x.n, x.on, x.life]),
+    [['token_necras_skeltn2_birth_01', 'id', 'once'], ['token_necras_skeltn1_birth_01', 'id', 'once'], ['token_necras_skeltn2_buff_00', 'id', 'unit']]);
+  assert.ok(!p('tokenMode', { id: 8, src: 1, mode: 'Skill' }, 'necras'));
   const linkHit = { n: 'necras_skill_02_hit_01', on: 'id', life: 'tag', tag: 'necrasLink:8', leave: true };
   assert.equal(p('sleep', { id: 8, src: 1 }, 'necras'), undefined);
   assert.ok(KIT_NO_STAND_IN.has('necras|sleep'));

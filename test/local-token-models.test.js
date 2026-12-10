@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { buildPlan } from '../tools/assets/plan.mjs';
 import { resolveTemplate, collectLeaves } from '../tools/assets/manifest.mjs';
 import {
-  findLocalTokenModels, localSpineMeta, loadLocalSpines, LOCAL_TOKEN_SPINES_FILE, localTokenSpineGroup, LOCAL_SPINE_ROLES, applyRoleFix,
+  findLocalTokenModels, loadAnimKeys, localSpineMeta, loadLocalSpines, LOCAL_TOKEN_SPINES_FILE, localTokenSpineGroup, LOCAL_SPINE_ROLES, applyRoleFix,
 } from '../tools/assets/spine.mjs';
 import { roleAnimationNames } from '../tools/assets/anim-roles.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
@@ -33,6 +33,8 @@ import { presetCamera } from '../public/js/render/projection.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS = path.join(ROOT, 'public/assets');
+/** The summons' prefab keys (client-only, absent on a machine without the client): their modes are part of the metadata. */
+const KEYS = loadAnimKeys(ROOT);
 const readJson = (rel) => JSON.parse(readFileSync(path.join(ROOT, rel), 'utf8'));
 const COMMITTED = readJson(LOCAL_TOKEN_SPINES_FILE).models;
 const MANIFEST = readJson('data/assets.json');
@@ -126,9 +128,9 @@ describe('the 自选 summon models from the local client are an optional overlay
     for (const id of SKIN_ONLY) assert.ok(IDS.includes(id), `${id}: its web model is only the skin ${MANIFEST.tokens[id].spineVariant} — add it to tools/local-extract/extract.py TOKEN_SPINES (docs/rules/sim.md 「일반 공격 타이밍」)`);
   });
 
-  test('the committed metadata is what the extracted models parse to', { skip: !IDS.every((id) => existsSync(path.join(ASSETS, 'local/spine/token', id))) && 'token models not extracted (tools/local-extract)' }, async () => {
+  test('the committed metadata is what the extracted models parse to', { skip: !(KEYS && IDS.every((id) => existsSync(path.join(ASSETS, 'local/spine/token', id)))) && 'token models not extracted (tools/local-extract)' }, async () => {
     const found = await findLocalTokenModels(ASSETS);
-    const { meta, problems } = await localSpineMeta(ASSETS, Object.fromEntries(IDS.map((id) => [id, found[id]])));
+    const { meta, problems } = await localSpineMeta(ASSETS, Object.fromEntries(IDS.map((id) => [id, found[id]])), KEYS);
     assert.deepEqual(problems, []);
     for (const id of IDS) assert.deepEqual(meta[id], COMMITTED[id], `${id}: re-run node tools/fetch-assets.mjs --local-spines`);
     // and the shared data/local-assets.json lists every file of each (the client draws the model only then)

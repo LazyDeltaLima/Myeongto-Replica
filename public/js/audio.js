@@ -56,7 +56,7 @@
 import { PHASE, PREBUILT_INTERVAL, UF } from '../../shared/constants.js';
 import { enemyRecordMode } from '../../shared/skill-modes.js'; // 2026-10-23: an ally from an enemy record (炎佑)
 import { mediaUrl } from './media.js';
-import { officialGain, groupGain, battleGain, modeEntry, BATTLE_GROUP, VOICE_GAIN, startSkillLoop, stopSkillLoop, stopSkillLoops, skillLoopOf, loopGain, stopUnitLoops, skillExtrasOf, castCuesOf, skillBeginOf, dollSwitchSfx, bankPlayOf, sitePlayOf, battleSitePlay, playPitch, skillEndOf, modeOn, roleGroup, cueSetOf, cueAbility, pickVariant, cuesAt, cueFile } from './audioOfficial.js'; // local patch: official mix + skill-mode sounds + skill loops / extras + bank play values
+import { officialGain, groupGain, battleGain, modeEntry, BATTLE_GROUP, VOICE_GAIN, startSkillLoop, stopSkillLoop, stopSkillLoops, holdsSkillLoop, skillLoopOf, loopGain, stopUnitLoops, skillExtrasOf, castCuesOf, skillBeginOf, dollSwitchSfx, bankPlayOf, sitePlayOf, battleSitePlay, playPitch, skillEndOf, modeOn, roleGroup, cueSetOf, cueAbility, pickVariant, cuesAt, cueFile } from './audioOfficial.js'; // local patch: official mix + skill-mode sounds + skill loops / extras + bank play values
 /**
  * @typedef {{ [key: string]: any }} SoundUnit a tracked battle unit (AudioManager._track: def, defId, kind, side, skillIndex …) (any: read field by field)
  *   and what the event handlers keep on it, read field by field
@@ -467,12 +467,13 @@ const TALENT_SWING_KEYS = Object.freeze({ char_1021_kroos2: Object.freeze({ 'T.1
  * 2026-10-11, docs/rules/audio.md 「재능·소환물 능력 소리」: the prefab mode a summon attacks in (`sfx.units[def].tm[name]`) — 뮤엘시스's
  * 流形 after its copy (sim fx 'copy' `mode` Melee / Range, its owner `by`): Melee_S3 while her S3 runs, Range_S2 while her S2 runs
  * (buff templates mlyss_wtrman_switch_melee / _range: SwitchMode 5 / 4 when the owner holds mlyss_s_3[buff] / mlyss_s_2[buff];
- * mlyss_s_3[token_buff_melee_finish] / mlyss_s_2[token_buff_range_finish] switch back as it ends). null = its Default.
+ * mlyss_s_3[token_buff_melee_finish] / mlyss_s_2[token_buff_range_finish] switch back as it ends). 2026-12-10: 死芒's 悲叹的仆役 in
+ * the mode its kit names (sim fx 'tokenMode': the special form's Dragon, Skill while 怨火缠身 runs). null = its Default.
  * @param {{ tmode?: string|null }} su the tracked summon @param {{ skillOn?: boolean, skillIndex?: number|null }|undefined} owner
  */
 export function tokenModeName(su, owner) {
   const m = su?.tmode;
-  if (m !== 'Melee' && m !== 'Range') return null;
+  if (!m) return null;
   if (owner?.skillOn && m === 'Range' && owner.skillIndex === 1) return 'Range_S2';
   if (owner?.skillOn && m === 'Melee' && owner.skillIndex === 2) return 'Melee_S3';
   return m;
@@ -1866,7 +1867,15 @@ export class AudioManager {
    */
   _swingCues(su, sw, at, sp, keep = null) {
     let any = false;
-    for (const c of cuesAt(sw.set, at, sw.ab, sw.k, sp)) if (!keep || keep(c)) any = this._playCue(su.def, c, sw.set.mode) || any;
+    for (const c of cuesAt(sw.set, at, sw.ab, sw.k, sp)) {
+      if (keep && !keep(c)) continue;
+      if (c.loop && sw.held) {   // a channel's looping bank: once, until its ON_ABILITY_END (ctrlStop 0.2 s) — fx 'channel' on 0
+        if (holdsSkillLoop(/** @type {{ _skillLoops?: Map<string, unknown> }} */ (/** @type {unknown} */ (this)), sw.held)) continue;
+        const f = cueFile(c, this.random);
+        if (f) startSkillLoop(this, sw.held, f.url, groupGain(c.g) * (f.vol > 0 ? f.vol : 1), { fade: 0.2, play: f.pl });
+        any = true;
+      } else any = this._playCue(su.def, c, sw.set.mode) || any;
+    }
     return any;
   }
 
@@ -2471,7 +2480,7 @@ export class AudioManager {
           // 2026-10-10, docs/rules/audio.md 「공격 소리 신호」: the strike of the open swing (else a swing of its own
           // now: a kit's attack without one) — its ON banks and its projectiles' BORN; the spell index for a multi-hit attack
           let sw = src.sw;
-          const open = sw && sw.mode === mode && now - sw.at <= (sw.windup / this.gameSpeed()) * 1000 + 600;
+          const open = sw && sw.mode === mode && (!!sw.held || now - sw.at <= (sw.windup / this.gameSpeed()) * 1000 + 600);
           if (open && sw.n === 0 && sw.windup >= 0.15 && now - sw.at > 20) {
             const est = (sw.windup * 1000) / (now - sw.at); // the game speed, measured (gameSpeed)
             if (est >= 0.25 && est <= 16) this._speedEst = Number.isFinite(this._speedEst) ? this._speedEst * 0.7 + est * 0.3 : est;
@@ -2756,6 +2765,21 @@ export class AudioManager {
             const tmode = e[1] === 'copy' ? e[4].mode : from?.tmode;
             if (tu && (tmode === 'Melee' || tmode === 'Range')) { tu.tmode = tmode; tu.tby = e[1] === 'copy' ? e[4].by ?? null : from.tby; tu.sw = null; tu.vm = null; }
             if (tu && e[1] === 'split') tu.split = true; // 2026-11-03: a split copy (mlyssS3Range)
+          }
+          // 2026-12-10: the mode a summon's kit names (tokenModeName)
+          if (e[1] === 'tokenMode' && e[4]?.id != null) {
+            const tu = unitOf(e[4].id);
+            if (tu) { tu.tmode = typeof e[4].mode === 'string' ? e[4].mode : null; tu.tby = e[4].src ?? null; tu.sw = null; tu.vm = null; }
+          }
+          // 2026-12-10, docs/rules/audio.md 「재능·소환물 능력 소리」: one cast whose spells strike until it ends (the Skill mode's
+          // ChannelingMeleeAttack): its START as it is cast, its strikes one swing's (`held`), its looping ON until its end
+          if (e[1] === 'channel' && e[4]?.id != null) {
+            const cu = unitOf(e[4].id);
+            stopSkillLoop(this, `${e[4].id}:ch`);
+            if (cu) {
+              cu.sw = e[4].on ? this._swingOf(cu, 'none', now) : null;
+              if (cu.sw) { cu.sw.held = `${e[4].id}:ch`; this._swingCues(cu, cu.sw, 's'); }
+            }
           }
           // 2026-11-13: a 傀儡师's form from now on (its attacks: the held mode's signals, _swingOf); what the last form still had
           // due ends with it (结城理's switch / heal sounds — the kit drops S3's heals on the way back), before this event's own

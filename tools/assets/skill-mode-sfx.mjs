@@ -843,6 +843,7 @@ export function bankCue(audio, name, at, soundLeaf, extra = {}) {
   // the first bank that shares the file (sfx.bank)
   const d0 = snd.find((x) => x.path === paths[0])?.delay;
   if (d0 > 0) c.dl = d0;
+  if (typeof audio.isLoop === 'function' && audio.isLoop(name)) c.loop = 1;   // a looping bank, held until its control bank stops it
   const or = bankOr(audio, name, soundLeaf);
   if (or) c.or = or;
   return Object.assign(c, extra);

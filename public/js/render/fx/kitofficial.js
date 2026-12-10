@@ -411,6 +411,12 @@ export const KIT_OFFICIAL = {
   // hits it as the shot reaches it (on 1) and again every `_keepAlreadyHitTime` 0.5 s while linked (the 'hit' ticks above), each
   // making its `_effectsWhenHit` necras_skill_02_hit_01 on it; as the link ends (on 0: broken, the skill's end) OnProjectileStop
   // finishes them all (`_clearHitEffectOnStop`: FinishMe(false)). Its sleep look is necras_s_2's buff_sleep (the status path's)
+  // (2026-12-10) 死芒's special 悲叹的仆役 (`id`, `src` her) taking its Dragon mode for the first time (`born`): necras_t_4 creates
+  // token_necras_skeltn2_birth_01 on it; its switch to the mode (necras_t_4[dragon], `_restartFSM`) restarts the born state,
+  // whose PlayBornAnimationAndEffect makes the prefab's `_startEffect` again; and the mode's Ability0 holds
+  // necras_dragon[one_shot_fx], whose core buff (INFINITY, UNIQUE) keeps token_necras_skeltn2_buff_00 on it from then on
+  tokenMode: { necras: cite(['necras_t_4', 'token_10043_necras_skeltn', 'necras_dragon[one_shot_fx][core]'], (o) => (o.born
+    ? { play: [necrasToken('token_necras_skeltn2_birth_01'), necrasToken('token_necras_skeltn1_birth_01'), { ...necrasToken('token_necras_skeltn2_buff_00'), life: 'unit' }] } : null)) },
   necrasLink: { necras: cite('projectile_chr_necras_s2', (o) => (Number(o.on) ? { play: [necrasHit(o)] } : { stop: [`necrasLink:${o.id}`], play: [] })) },
   // 伊内丝 T2 影哨: projectile_chr_ines_guard `_effectsWhenReached` label_start_01 + label_01 + range_01 where it lands;
   // they last while the sentry stands (a new one replaces it, S3's recall — her 'beam' — ends it)

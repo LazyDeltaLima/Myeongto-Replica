@@ -374,7 +374,10 @@
   소환물), 시즌마다의 그 둘(`char_audio.py data_tokens`). 전에는 data/tokens.json 것만이라 선발 소환물(네크라스의 「비탄의 하인」
   `token_10043_necras_skeltn`, 모피어스의 卡尔顿 `token_10073_morphs_ghost` 등 16종)과 규정 소환물 둘(`token_10018_robrta_mach`·`token_10037_mitm_trshrb`)에
   항목이 없거나 `--id`로 넣은 옛 항목이 남았다. 이 바뀜으로 매니페스트가 움직인 것은 「비탄의 하인」뿐 — 역할 소리(`attack`·`hit`)만이던 것이
-  기본 모드 큐와 `tm.Dragon`·`tm.Skill`(특수 형태·「몸에 두른 분노」 모드의 `attack.1`·`.2` 뱅크)을 얻었다(그 두 모드를 재생이 고르는 것은 아직 없음).
+  기본 모드 큐와 `tm.Dragon`·`tm.Skill`(특수 형태·「몸에 두른 분노」 모드의 `attack.1`·`.2` 뱅크)을 얻었다. 2026-12-10부터 재생이 그 모드를 고른다: 키트의 fx `tokenMode`가 소환물의
+  모드를 알리고(`tokenModeName`), 「몸에 두른 분노」의 채널(`ChannelingMeleeAttack`)은 fx `channel` `on` 1에 START 한 번, 첫 타부터 반복 뱅크 ON
+  (큐 `loop` — `bankCue`가 뱅크의 `loop`를 읽음)을 붙들고 타격마다 HIT, `on` 0(끊김·스킬 끝)에 0.2초로 거둔다(`ON_ABILITY_END` ctrlStop).
+  재발 방지: `test/local-patch-talent-sounds.test.js` 「悲叹的仆役」.
   재발 방지: 원인 제거 — 추출기가 게임 데이터의 소환물 목록을 모두 읽음(`char_audio.py data_tokens`).
   이 바뀜으로 처음 표에 들어간 적 항목 7개 가운데 여섯(우르수스 돌격자 대장 `enemy_1111_ucommd_2`, `enemy_1401_pogpro_2`, 변이된 거대 바위 거미
   `enemy_1133_harchn`·`_2`, 살카즈 후예 보급차 `enemy_1224_dsuply`·`_2`)이 공격 큐를 처음 얻었다(“모의 보물” `enemy_9038_achest`은 뱅크 없음).

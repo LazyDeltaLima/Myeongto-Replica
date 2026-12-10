@@ -398,8 +398,12 @@ test('怨火缠身 (the special form\'s skill): 15 SP over time, 8 s, its ATK ×
   done(h);
 });
 
-test('怨火缠身: a stun cuts the channel (the skill runs on); it is cast again from Skill_Begin once she can act and its cooldown (the attack interval from the cut cast) is over', () => {
+test('怨火缠身: a stun cuts the channel (the skill runs on without it: its cooldown is its own duration, from the cut cast)', () => {
   const { h, u } = field({ tier: 6, elite: true, skill: 2 });
+  /** @type {unknown[][]} */
+  const log = [];
+  const fx = h.b.fx.bind(h.b);
+  h.b.fx = (kind, o) => { if (kind === 'tokenMode') log.push([kind, o.mode, o.born]); if (kind === 'channel') log.push([kind, o.on]); return fx(kind, o); };
   killAt(h, [10, 5]);
   h.run(0.2);
   const [d] = skels(u);
@@ -408,8 +412,8 @@ test('怨火缠身: a stun cuts the channel (the skill runs on); it is cast agai
   const t0 = h.hooksOf('skillStart').filter((x) => x.unit === d).at(-1).t;
   const hits = () => h.hooksOf('damaged').filter((x) => x.source === d && x.target === e && x.t >= t0 - 1e-9);
   h.runUntil(() => hits().length >= 2, 3);
-  // stunned 0.5 s after its 2nd strike (t0 + 1.7): cut; the cooldown (its attack interval, from the cast at t0 + 2 ticks) is over
-  // well before it wakes, so the channel is cast again as the stun ends and strikes Skill_Begin + 2 frames later
+  // stunned 0.5 s after its 2nd strike (t0 + 1.7): cut; the cooldown of a ChannelingMeleeAttack is its `m_duration` (the skill's
+  // attack@duration) from the cast at t0 + 2 ticks, so it is not over before the skill ends
   h.run(0.5);
   const stunAt = h.b.time;
   h.b.applyStatus(d, 'stun', { duration: 2, source: null });
@@ -418,11 +422,9 @@ test('怨火缠身: a stun cuts the channel (the skill runs on); it is cast agai
   const during = hits().filter((x) => x.t > stunAt + 1e-9 && x.t < stunAt + 2 - 1e-9);
   assert.equal(during.length, 0, 'no strike while stunned (docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」)');
   h.runUntil(() => !d.skill.active, 10);
-  const after = hits().filter((x) => x.t > stunAt + 1e-9);
-  assert.ok(after.length >= 2, 'it strikes again after the stun');
-  approx(after[0].t - (stunAt + 2), (17 + 2) / 30, 'from Skill_Begin: 19 frames after it can act', 0.05);
-  for (let i = 1; i < after.length; i++) approx(after[i].t - after[i - 1].t, 1, `strike ${i + 1} after the stun: 1 s later`, 0.02);
-  assert.ok(after.at(-1).t <= t0 + 8 + 1e-6, 'none after the skill ends');
+  assert.equal(hits().filter((x) => x.t > stunAt + 1e-9).length, 0, 'no strike after the stun: the channel is not cast again');
+  // fx 'tokenMode' / 'channel' (docs/SIM.md): born Dragon, Skill while the skill runs, the channel on at its cast and off at the cut
+  assert.deepEqual(log, [['tokenMode', 'Dragon', 1], ['tokenMode', 'Skill', undefined], ['channel', 1], ['channel', 0], ['tokenMode', 'Dragon', undefined]]);
   done(h);
 });
 

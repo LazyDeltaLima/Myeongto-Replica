@@ -206,6 +206,9 @@ export function stopSkillLoop(mgr, key) {
   } catch { /* ignore */ }
 }
 
+/** Whether the loop `key` is held (startSkillLoop). @param {{ _skillLoops?: Map<string, unknown> }} mgr @param {string} key */
+export const holdsSkillLoop = (mgr, key) => !!mgr._skillLoops?.has(key);
+
 /**
  * local patch: stop every held sound of unit `id` — its loop (key `id`) and its held one-shots (keys `id:…`).
  * @param {any} mgr the AudioManager @param {string|number} id

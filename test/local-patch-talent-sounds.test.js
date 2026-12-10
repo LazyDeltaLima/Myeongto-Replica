@@ -201,6 +201,29 @@ describe('the audio manager', { skip: NO_DATA }, () => {
     a.handleBattleEvents([['fx', 'split', 0, 0, { id: 5, src: 4 }]]);
     assert.equal(a.units.get(5).tmode, 'Range');
   });
+
+  test('悲叹的仆役: the modes its kit names — Dragon; Skill: one channel, its START once, its looping ON held to its end, a HIT per strike', () => {
+    const SK = 'token_10043_necras_skeltn';
+    const a = manager();
+    a.setFieldUnits([{ id: 2, kind: 'enemy', side: 'enemy', spine: 'enemy_1006_shield' }, { id: 4, kind: 'token', side: 'ally', spine: SK, defId: SK }]);
+    const looped = [];
+    a._buffer = (url) => { looped.push(url.split('/').pop()); return Promise.resolve(null); };
+    const strike = () => { a.played.length = 0; a.lastAttacker.clear(); a.handleBattleEvents([['atk', 4, 2, 'none'], ['dmg', 2, 50, 'arts', 0, 4]]); return names(a); };
+    const fx = (k, o) => a.handleBattleEvents([['fx', k, 0, 0, { id: 4, ...o }]]);
+    assert.deepEqual(strike(), ['p_atk_prlfrsdr.mp3', 'p_imp_prlfrsdr.mp3'], 'Default');
+    fx('tokenMode', { src: 1, mode: 'Dragon', born: 1 });
+    assert.deepEqual(strike(), ['p_atk_prlfrsdrbg.mp3', 'p_imp_prlfrsdrbg.mp3'], 'Dragon (attack.1)');
+    fx('tokenMode', { src: 1, mode: 'Skill' });
+    a.played.length = 0;
+    fx('channel', { on: 1 });
+    assert.deepEqual(names(a), ['p_atk_prlfrsdrbg_n.mp3'], 'its START as it is cast');
+    a.units.get(4).sw.at -= 5000;   // (a later strike of the same cast is no swing of its own)
+    for (let i = 0; i < 3; i++) assert.deepEqual(strike(), ['p_imp_prlfrsdrbg_n.mp3'], `strike ${i + 1}: its HIT alone`);
+    assert.ok(a._skillLoops.has('4:ch'), 'the loop is held …');
+    assert.equal(looped.filter((f) => f === 'p_atk_prlfrsdrbglp.mp3').length, 1, '… started once');
+    fx('channel', { on: 0 });
+    assert.ok(!a._skillLoops.has('4:ch'), 'cut with the channel');
+  });
 });
 
 describe('real match path (Match → buildBattleSpec → createBattleFromSpec)', () => {

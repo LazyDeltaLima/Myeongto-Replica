@@ -147,10 +147,6 @@ const UNPLAYED = {
   'zumama_e_4|zumama_equipment_range_01': 'unconditional',
   'bgsnow_s3[eff_up]|token_bgsnow_subbow_skill_03_buff_01_up': 'directional',          // 鸿雪 the typewriter's S3 copy
   'bgsnow_s3[eff_down]|token_bgsnow_subbow_skill_03_buff_01_down': 'directional',
-  // 死芒's 悲叹的仆役 becoming the special form (its birth, its Dragon mode's own buff): the special form's Dragon mode is not
-  // drawn yet (bundle fx-D, 네크라스 소환물 특수 형태)
-  'necras_t_4|token_necras_skeltn2_birth_01': 'cond',
-  'necras_dragon[one_shot_fx][core]|token_necras_skeltn2_buff_00': 'unconditional',
 };
 
 const entries = () => [

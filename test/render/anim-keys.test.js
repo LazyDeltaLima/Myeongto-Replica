@@ -332,7 +332,7 @@ test('a summon\'s prefab modes: the Default mode rests on its pair, the others a
     switches: [{ key: 'Change_A', to: [3, 2] }, { key: 'A_Start', to: [3, 2], from: 'Recharge' }, { key: 'ReBorn', to: [1], from: 'Recharge' }],
   };
   const r = tokenKeyRoles(tok, clips('Idle_1', 'Idle_2', 'Start', 'Attack', 'Die', 'Stun', 'A_Idle', 'A_Attack', 'A_Combat', 'A_Stun', 'A_Die', 'A_Start', 'Change_A'));
-  assert.equal(r.idle, 'Idle_1');
+  assert.equal(r.base.idle, 'Idle_1');
   assert.deepEqual(Object.keys(r.tmodes), ['Melee', 'Melee_S3'], 'not the puddle (Recharge), not the Default mode');
   assert.deepEqual(r.tmodes.Melee, {
     change: 'Change_A',

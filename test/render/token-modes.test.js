@@ -16,7 +16,8 @@ import { UF } from '../../shared/constants.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ID = 'token_10030_mlyss_wtrman';
-const entry = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8')).tokens[ID].spine;
+const assetsJson = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
+const entry = assetsJson.tokens[ID].spine;
 
 let fake, UnitView, FORMS;
 before(async () => {
@@ -29,13 +30,13 @@ const tick = () => new Promise((r) => setImmediate(r));
 const cam = () => presetCamera('normal', { width: 1280, height: 720 });
 const frames = (v, n, dt = 1 / 60) => { for (let i = 0; i < n; i++) v.update(dt, cam(), i * dt); };
 
-async function view() {
-  const names = Object.keys(entry.animations);
+async function view(id = ID, e = entry) {
+  const names = Object.keys(e.animations);
   const assets = {
-    picture: () => null, image: async () => null, spineEntry: () => entry,
+    picture: () => null, image: async () => null, spineEntry: () => e,
     spine: { acquire: async () => ({ animations: names.map((name) => ({ name })) }), release() {} },
   };
-  const v = new UnitView(fakeViewCtx(fake.P, { assets, cam }), { id: 7, side: 'ally', kind: 'token', defId: ID, spine: ID, tier: 1, x: 5, y: 5, maxHp: 1000, facing: 1 });
+  const v = new UnitView(fakeViewCtx(fake.P, { assets, cam }), { id: 7, side: 'ally', kind: 'token', defId: id, spine: id, tier: 1, x: 5, y: 5, maxHp: 1000, facing: 1 });
   await tick(); await tick();
   assert.ok(v.actor, 'Spine model built');
   return v;
@@ -105,6 +106,29 @@ test('a split copy: born in its origin\'s mode on B_Start, no change clip', asyn
   assert.equal(v.actor.current, 'B_Start');
   frames(v, 90);
   assert.equal(v.actor.current, 'B_Idle');
+});
+
+// 2026-12-10 (docs/rules/render.md 「Spine 클립 커버리지」): modes of a local-client model, named by the kit ('tokenMode')
+test('悲叹的仆役: the Default set is the normal form\'s; the special form is born again in Dragon on Start; Skill keeps its set', async () => {
+  const SK = 'token_10043_necras_skeltn';
+  const e = assetsJson.tokens[SK].spineLocal;
+  assert.deepEqual([e.anims.idle, e.anims.deploy, e.anims.attack.loop, e.anims.die], ['Idle_2', 'Start_2', 'Attack_2', 'Die_2']);
+  const v = await view(SK, e);
+  v.onDeploy();
+  assert.equal(v.actor.current, 'Start_2');
+  v.setTokenMode('Dragon', { quiet: true });
+  assert.equal(v.actor.current, 'Start', 'the switch restarts the born state');
+  frames(v, 90);
+  assert.equal(v.actor.current, 'Idle');
+  assert.equal(v.actor.roles.attack.loop, 'Attack');
+  v.setTokenMode('Skill', { quiet: true });
+  assert.deepEqual([v.form, v.actor.roles.skill.loop, v.actor.roles.die], ['Skill', 'Skill_Loop', 'Die']);
+});
+
+test('the local model of 流形 has the modes its web model has', () => {
+  const t = assetsJson.tokens[ID];
+  assert.deepEqual(t.spineLocal.anims.tmodes, t.spine.anims.tmodes);
+  assert.equal(t.spineLocal.anims.idle, t.spine.anims.idle);
 });
 
 test('a model without token modes ignores them', async () => {

@@ -422,7 +422,7 @@
       ],
       "pma": true,
       "anims": {
-        "idle": "Idle",
+        "idle": "Default",
         "deploy": "Start",
         "attack": {
           "begin": null,
@@ -441,7 +441,14 @@
         },
         "die": null,
         "move": null,
-        "stun": null
+        "stun": null,
+        "tmodes": {
+          "Running": {
+            "roles": {
+              "idle": "Idle"
+            }
+          }
+        }
       },
       "animations": {
         "Default": 0,
@@ -644,7 +651,31 @@
         },
         "die": null,
         "move": null,
-        "stun": null
+        "stun": null,
+        "tmodes": {
+          "Default[D]": {
+            "roles": {
+              "idle": "Idle_Down",
+              "deploy": "Start_Down",
+              "attack": {
+                "begin": null,
+                "loop": "Attack_Down",
+                "end": null
+              }
+            }
+          },
+          "S3[D]": {
+            "roles": {
+              "idle": "Idle_Down",
+              "deploy": "Start_Down",
+              "attack": {
+                "begin": null,
+                "loop": "Attack_Down",
+                "end": null
+              }
+            }
+          }
+        }
       },
       "animations": {
         "Attack": 1.6,
@@ -929,7 +960,7 @@
       ],
       "pma": true,
       "anims": {
-        "idle": "A_Idle",
+        "idle": "Idle_1",
         "deploy": "Start",
         "attack": {
           "begin": null,
@@ -951,6 +982,89 @@
           "begin": null,
           "loop": "Stun",
           "end": null
+        },
+        "tmodes": {
+          "Melee": {
+            "change": "Change_A",
+            "roles": {
+              "idle": "A_Idle",
+              "attack": {
+                "begin": null,
+                "loop": "A_Attack",
+                "end": null,
+                "combat": {
+                  "loop": "A_Combat"
+                }
+              },
+              "stun": {
+                "begin": null,
+                "loop": "A_Stun",
+                "end": null
+              },
+              "die": "A_Die",
+              "deploy": "A_Start"
+            }
+          },
+          "Range": {
+            "change": "Change_B",
+            "roles": {
+              "idle": "B_Idle",
+              "attack": {
+                "begin": null,
+                "loop": "B_Attack",
+                "end": null,
+                "combat": {
+                  "loop": "B_Combat"
+                }
+              },
+              "stun": {
+                "begin": null,
+                "loop": "B_Stun",
+                "end": null
+              },
+              "die": "B_Die",
+              "deploy": "B_Start"
+            }
+          },
+          "Range_S2": {
+            "change": "Change_B",
+            "roles": {
+              "idle": "B_Idle",
+              "attack": {
+                "begin": null,
+                "loop": "B_Attack_2",
+                "end": null
+              },
+              "stun": {
+                "begin": null,
+                "loop": "B_Stun",
+                "end": null
+              },
+              "die": "B_Die",
+              "deploy": "B_Start"
+            }
+          },
+          "Melee_S3": {
+            "change": "Change_A",
+            "roles": {
+              "idle": "A_Idle",
+              "attack": {
+                "begin": null,
+                "loop": "A_Attack",
+                "end": null,
+                "combat": {
+                  "loop": "A_Combat"
+                }
+              },
+              "stun": {
+                "begin": null,
+                "loop": "A_Stun",
+                "end": null
+              },
+              "die": "A_Die",
+              "deploy": "A_Start"
+            }
+          }
         }
       },
       "animations": {
@@ -1180,6 +1294,30 @@
           "begin": null,
           "loop": "Stun_1",
           "end": null
+        },
+        "tmodes": {
+          "Trash": {
+            "roles": {
+              "idle": "Waste",
+              "stun": {
+                "begin": null,
+                "loop": "Stun_3",
+                "end": null
+              },
+              "die": "Die"
+            }
+          },
+          "Skill": {
+            "roles": {
+              "idle": "Skill_Loop",
+              "stun": {
+                "begin": null,
+                "loop": "Stun_1",
+                "end": null
+              },
+              "die": "Die"
+            }
+          }
         }
       },
       "animations": {
@@ -1334,6 +1472,37 @@
           "begin": null,
           "loop": "Stun_2",
           "end": null
+        },
+        "tmodes": {
+          "Dragon": {
+            "roles": {
+              "idle": "Idle",
+              "deploy": "Start",
+              "attack": {
+                "begin": null,
+                "loop": "Attack",
+                "end": null
+              },
+              "stun": {
+                "begin": null,
+                "loop": "Stun",
+                "end": null
+              },
+              "die": "Die"
+            }
+          },
+          "Skill": {
+            "roles": {
+              "idle": "Idle",
+              "deploy": "Start",
+              "stun": {
+                "begin": null,
+                "loop": "Stun",
+                "end": null
+              },
+              "die": "Die"
+            }
+          }
         }
       },
       "animations": {
@@ -1406,7 +1575,16 @@
         },
         "die": "Die",
         "move": null,
-        "stun": null
+        "stun": null,
+        "tmodes": {
+          "S3": {
+            "roles": {
+              "idle": "Skill_3",
+              "deploy": "Start",
+              "die": "Skill_3_Begin"
+            }
+          }
+        }
       },
       "animations": {
         "Attack": 1.333,
@@ -1709,7 +1887,37 @@
         },
         "die": "Die",
         "move": null,
-        "stun": null
+        "stun": null,
+        "tmodes": {
+          "Recharge": {
+            "roles": {
+              "idle": "Idle",
+              "deploy": "Start",
+              "die": "Die"
+            }
+          },
+          "S1": {
+            "roles": {
+              "idle": "Idle",
+              "deploy": "Start",
+              "die": "Die"
+            }
+          },
+          "S2": {
+            "roles": {
+              "idle": "Idle",
+              "deploy": "Start",
+              "die": "Die"
+            }
+          },
+          "S3": {
+            "roles": {
+              "idle": "Idle",
+              "deploy": "Start",
+              "die": "Die"
+            }
+          }
+        }
       },
       "animations": {
         "Default": 0,
@@ -1794,7 +2002,28 @@
         },
         "die": "Die",
         "move": null,
-        "stun": null
+        "stun": null,
+        "tmodes": {
+          "Rush_Begin": {
+            "roles": {
+              "idle": "Idle",
+              "deploy": "Start",
+              "die": "Skill_Begin"
+            }
+          },
+          "Rusn_End": {
+            "roles": {
+              "idle": "Idle",
+              "deploy": "Skill_End",
+              "attack": {
+                "begin": null,
+                "loop": "Attack",
+                "end": null
+              },
+              "die": "Die"
+            }
+          }
+        }
       },
       "animations": {
         "Attack": 1.5,
@@ -1896,7 +2125,15 @@
         },
         "die": "Die_01",
         "move": null,
-        "stun": null
+        "stun": null,
+        "tmodes": {
+          "GrowUp": {
+            "roles": {
+              "idle": "Idle_02",
+              "die": "Die_02"
+            }
+          }
+        }
       },
       "animations": {
         "Attack_Begin": 0.833,

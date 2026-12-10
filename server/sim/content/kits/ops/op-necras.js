@@ -59,8 +59,8 @@
 // - S3 冠死以冕 (MANUAL, data DEFAULT on its skill box, the 3-3): passive — when she has no special form, the next 悲叹的仆役 made becomes it
 //   (her hidden talent: +200 % max HP / ATK, +100 % DEF, +10 RES, +0.7 s attack interval, block +1), which holds 怨火缠身
 //   (AUTO, 15 SP over time, 8 s: its Skill mode's channel — a normal attack, its ATK × attack@atk_scale arts on every ground
-//   enemy of its 1-1, every second, the first 0.7 s after the cast — CHANNEL_FIRST; a stun / freeze / sleep cuts it and it is
-//   cast again from its start once it can act and its cooldown is over) and is upgraded only by this skill
+//   enemy of its 1-1, every second, the first 0.7 s after the cast — CHANNEL_FIRST; a stun / freeze / sleep cuts it for
+//   the rest of the skill: its cooldown is its own duration) and is upgraded only by this skill
 //   (≤ attack@max_stack_cnt): +attack@max_hp / atk / def (Σpct per upgrade), healed attack@hp_ratio of its max HP; the 3rd
 //   and 6th add block +attack@block_cnt and 攻击距离 +attack@ability_range_forward_extend — on 怨火缠身's range only (its
 //   Default / Dragon mode ranges are not `_extendable`).
@@ -85,7 +85,7 @@ import { COLS, TICK } from '../../../constants.js';
 /** @import { HitEv } from '../../support/index.js' */
 /** @typedef {{ queue: Array<number[] | null>, skels: Unit[], dragon: Unit | null, timer: Scheduled | null }} NecrasState */
 /** @typedef {{ e: Unit, seq: number, flying: boolean, done: boolean }} NecrasLink */
-/** @typedef {{ from: number, casting: boolean, castAt: number, next: number, prog: number }} NecrasChannel */
+/** @typedef {{ from: number, casting: boolean, castAt: number, next: number }} NecrasChannel */
 
 /**
  * S2's link `l` of `unit` ends (broken, its target knocked out, the skill's end): its sleep released and fx 'necrasLink' on 0 —
@@ -98,6 +98,15 @@ function endLink(battle, unit, l) {
   battle.fx('necrasLink', { x: l.e.x, y: l.e.y, id: l.e.id, src: unit.id, on: 0 });
   if (l.e.alive && l.e.findBuff('sleep')) battle.removeStatus(l.e, 'sleep');
 }
+
+/**
+ * fx 'tokenMode' (docs/SIM.md): the special form `d` of `owner` is in its prefab mode `mode` from now on (`born`: for the first
+ * time — necras_t_4's effects, render/fx/kitofficial.js). The view draws, and the audio sounds, that mode.
+ * @param {Battle} battle @param {Unit} owner @param {Unit} d @param {'Dragon' | 'Skill'} mode @param {boolean} [born]
+ */
+const tokenMode = (battle, owner, d, mode, born = false) => battle.fx('tokenMode', { x: d.x, y: d.y, id: d.id, src: owner.id, mode, ...(born ? { born: 1 } : {}) });
+/** fx 'channel': the channel of 怨火缠身 starts (`on` 1) or ends, cut or over (0). @param {Battle} battle @param {Unit} d @param {0 | 1} on */
+const channelFx = (battle, d, on) => battle.fx('channel', { x: d.x, y: d.y, id: d.id, on });
 
 const S1 = 'skchr_necras_1';
 const S2 = 'skchr_necras_2';
@@ -234,6 +243,7 @@ export default {
         s.hp = s.s.maxHp;
       }
       battle.fx('summon', { x: s.x, y: s.y, id: s.id, src: unit.id });
+      if (st.dragon === s) tokenMode(battle, unit, s, 'Dragon', true);   // necras_t_4[dragon]: SwitchMode 1
       s1Strike(battle, unit, s);
       return s;
     };
@@ -309,28 +319,32 @@ export default {
         // its strikes CHANNEL_HIT after its cast, then every second while its `duration` (attack@duration) less the time
         // since the cast is above 0 — the skill's end (the mode switched back, the ability detached) comes first. A stun,
         // freeze or sleep interrupts the channel (`Ability.InterruptIfNot`: the cooldown left as it is) and the skill runs
-        // on; the attack state casts it again from Skill_Begin once the unit can act and the ability is ready — its cooldown
-        // (`_timeMode` 0: the unit's attack interval, from the cast's start, `AbstractAnimatedAbility.OnAttackTimeChanged`
-        // keeping its progress) over. Official client: the token prefab's Skill mode, sktok_necras_skeltn_3.
+        // on without it: the cooldown of a ChannelingMeleeAttack is its own duration (its `get_cooldown`: `m_duration`, the
+        // attack@duration), counted from the cast's start, so it is not over before the skill ends. Official client: the
+        // token prefab's Skill mode, sktok_necras_skeltn_3.
         kind: 'duration',
         duration: dur,
         attack: { noAttack: true, atkScale: scale },
         onStart({ battle: b, unit: me }) {
-          me.mem.necrasCh = { from: b.time, casting: false, castAt: 0, next: Infinity, prog: 1 };
+          me.mem.necrasCh = { from: b.time, casting: false, castAt: -Infinity, next: Infinity };
+          tokenMode(b, owner, me, 'Skill');
         },
-        onTick({ battle: b, unit: me, skill, dt }) {
+        onTick({ battle: b, unit: me, skill }) {
           /** @type {NecrasChannel | null} */
           const ch = me.mem.necrasCh;
           if (!ch || !skill.active || !up(me)) return;
-          // the cooldown runs whatever the unit is doing (Ability.OnTick)
-          if (ch.prog < 1) ch.prog = Math.min(1, ch.prog + /** @type {number} */ (dt) / Math.max(me.s.interval, TICK));
-          if (!me.canAct) { ch.casting = false; ch.next = Infinity; return; }
+          if (!me.canAct) {
+            if (ch.casting) channelFx(b, me, 0);
+            ch.casting = false;
+            ch.next = Infinity;
+            return;
+          }
           const castFrom = ch.from + CHANNEL_FIRST - CHANNEL_HIT;
-          if (!ch.casting && ch.prog >= 1 - 1e-9 && b.time + 1e-9 >= castFrom) {
+          if (!ch.casting && b.time + 1e-9 >= Math.max(castFrom, ch.castAt + dur)) {
             ch.casting = true;
             ch.castAt = Math.max(b.time, castFrom);
             ch.next = ch.castAt + CHANNEL_HIT;
-            ch.prog = 0;
+            channelFx(b, me, 1);
           }
           while (ch.casting && b.time + 1e-9 >= ch.next) {
             const at = ch.next;
@@ -339,7 +353,11 @@ export default {
             if (!skill.active || !me.alive) return;
           }
         },
-        onEnd({ unit: me }) { me.mem.necrasCh = null; },
+        onEnd({ battle: b, unit: me }) {
+          if (me.mem.necrasCh?.casting) channelFx(b, me, 0);
+          me.mem.necrasCh = null;
+          if (me.alive) tokenMode(b, owner, me, 'Dragon');
+        },
       } : null;
       return {
         skill: dragonSkill,

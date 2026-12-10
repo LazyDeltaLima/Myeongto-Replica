@@ -579,10 +579,12 @@ export function overlayKeyRoles(anims, kr, charId = '') {
 
 /**
  * Roles from a summon's prefab keys (tools/local-extract/anim_keys.py `tokens[id]`: its modes' hooker pairs, attack / combat
- * keys, the abilities that switch its mode, its skin key table) for one skeleton: { idle, tmodes } — `idle` the Default
+ * keys, the abilities that switch its mode, its skin key table) for one skeleton: { base, tmodes } — `base` the Default mode's
+ * clip set (the summon's own roles; a role its keys name no clip for is absent), `base.idle` the Default
  * mode's Idle (the mode a rally-point summon is reborn into; 缪尔赛思's 流形 rests in Idle_1 there, the name guess took the
  * Melee mode's A_Idle — docs/rules/render.md 「Spine 클립 커버리지」), `tmodes` per other mode name the clip set that mode
- * draws as a units.js form: { change?, roles: { idle, deploy?, attack?, stun?, die? } } — `change` the clip of the ability
+ * draws as a units.js form: { change?, roles: { idle, deploy?, attack?, stun?, die? } } — `deploy` the mode's Born clip (悲叹的仆役:
+ * Start_2, its special form's Start — the mode switch restarts the born state), `change` the clip of the ability
  * that switches into it from outside the modes (流形's copy: SwitchToMelee Change_A), `deploy` the clip of the one under
  * the first mode (its reborn / a split copy's birth: A_Start / B_Start), `die` the skin's mix clip from the mode's Idle into
  * the first mode's (a knock-out falls into the puddle: A_Idle → Idle_2 = A_Die), else its Die pair. Modes drawing the
@@ -610,11 +612,12 @@ export function tokenKeyRoles(tok, durations) {
     const ak = modes[m].attackKey, ck = modes[m].combatKey;
     const loop = J(ak, m), combat = ck && ck !== ak ? J(ck, m) : null;
     const stun = J('Stun', m);
-    const r = { idle };
+    const born = J('Born', m);
+    const r = { idle, ...(born ? { deploy: born } : null) };
     if (loop) r.attack = { begin: null, loop, end: null, ...(combat && combat !== loop ? { combat: { loop: combat } } : null) };
     if (stun) r.stun = { begin: null, loop: stun, end: null };
     const die = (rest && idle ? mix(idle, rest) : null) ?? J('Die', m);
-    if (die) r.die = die;
+    if (die && die !== idle) r.die = die;   // (a Die hooked to the mode's rest — 鸿雪's 打字机 — is no fall)
     return r;
   };
   const baseRoles = rolesOf(base);
@@ -629,5 +632,5 @@ export function tokenKeyRoles(tok, durations) {
     const ch = sw(null);
     tmodes[modes[m].name] = { ...(ch && J(ch.key, base) ? { change: J(ch.key, base) } : null), roles };
   }
-  return { idle: baseRoles.idle, tmodes: Object.keys(tmodes).length ? tmodes : null };
+  return { base: baseRoles, tmodes: Object.keys(tmodes).length ? tmodes : null };
 }

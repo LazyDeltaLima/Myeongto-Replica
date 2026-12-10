@@ -71,7 +71,7 @@ import { loadIndexes } from './assets/cache.mjs';
 import { indexAudio, VOICE_DIRS } from './assets/audio.mjs';
 import { buildPlan } from './assets/plan.mjs';
 import {
-  processModels, findLocalEnemyModels, findLocalTokenModels, findLocalItemModels, localSpineMeta, loadLocalSpines, LOCAL_ENEMY_SPINES_FILE,
+  processModels, findLocalEnemyModels, findLocalTokenModels, findLocalItemModels, localSpineMeta, loadAnimKeys, loadLocalSpines, LOCAL_ENEMY_SPINES_FILE,
   LOCAL_TOKEN_SPINES_FILE, LOCAL_ITEM_SPINES_FILE, LOCAL_ENEMY_SPINE_DIR, LOCAL_TOKEN_SPINE_DIR, LOCAL_ITEM_SPINE_DIR,
   loadEnemyAttackClips, overlayEnemyAttackKeys,
 } from './assets/spine.mjs';
@@ -465,7 +465,13 @@ async function syncLocalSpines(opts, kind) {
     if (opts.localSpines) log(`[local-spines] no extracted ${k.what} model under public/assets/${k.dir} — ${k.file} kept`);
     return committed;
   }
-  const { meta, problems } = await localSpineMeta(ASSETS, found);
+  const animKeys = loadAnimKeys(ROOT);
+  // (without the keys a summon's modes would be lost from the committed metadata)
+  if (kind === 'token' && !animKeys) {
+    if (opts.localSpines) throw new Error('--local-spines: no .cache/anim-keys.json: run tools/local-extract/anim_keys.py first (the summons\' prefab modes)');
+    return committed;
+  }
+  const { meta, problems } = await localSpineMeta(ASSETS, found, animKeys);
   for (const p of problems) log(`[local-spines] ${p}`);
   if (opts.localSpines && !opts.dryRun) {
     const models = { ...committed, ...meta };

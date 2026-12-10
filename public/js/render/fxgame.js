@@ -5442,9 +5442,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const sk = o && o._fxSkillOn && o.alive !== false ? bind.modes.indexOf(`${m}_S${skillIdx(o) + 1}`) : -1;
     return sk > 0 ? sk : bind.modes.indexOf(/** @type {string} */ (m));
   }
-  /** @param {View | null | undefined} v @param {{ mode?: unknown, by?: unknown }} o @param {Views} views */
+  /**
+   * A summon's prefab mode from now on: 流形's after its copy, or the one its kit names ('tokenMode', 2026-12-10: 悲叹的仆役).
+   * @param {View | null | undefined} v @param {{ mode?: unknown, by?: unknown }} o @param {Views} views
+   */
   function copyMode(v, o, views) {
-    if (!v || (o.mode !== 'Melee' && o.mode !== 'Range')) return;
+    if (!v || typeof o.mode !== 'string') return;
     if (v._fxTmode !== o.mode) endCast(v);
     v._fxTmode = o.mode;
     v._fxTowner = views.get(o.by) ?? null;
@@ -10106,6 +10109,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
             if (palsyFx(e, views)) { ownFx.add(e); return; }
           }
           if (e[1] === 'copy' && e[4]?.id != null) copyMode(views.get(e[4].id), e[4], views);   // 2026-11-07: 缪尔赛思's 流形
+          if (e[1] === 'tokenMode' && e[4]?.id != null) copyMode(views.get(e[4].id), { mode: e[4].mode, by: e[4].src }, views);
           // 2026-11-14: its split copy is born in its origin's mode (mlyss_wtrman_range[mark] → mlyss_wtrman_switch_range)
           if (e[1] === 'split' && e[4]?.id != null && views.get(e[4].src)?._fxTmode) copyMode(views.get(e[4].id), { mode: /** @type {View} */ (views.get(e[4].src))._fxTmode, by: e[4].by }, views);
           // 2026-12-08: when it stands out of Recharge (its skill buff, summonFx)

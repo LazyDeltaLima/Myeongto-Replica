@@ -176,15 +176,8 @@ const clipOf = (loop, via) => (via ? { begin: null, loop, end: null, via } : { b
  * - 凯尔希·思衡托's 战术锚点 (token_10068_kalts2_mtship): its Start / Idle / Die clips hide its one attachment (the official
  *   battle shows the anchor through other means), so it would be an empty tile; it stays on the 0 s Default pose, the
  *   skeleton's own white anchor mark, and fades out as it goes [ASSUMED] (upstream's fix).
- * - 死芒's 悲叹的仆役 (token_10043_necras_skeltn): its prefab's Default mode (the normal form) swaps Born / Idle / Die / Stun for
- *   Start_2 / Idle_2 / Die_2 / Stun_2 (`_replaceAnimPairs`) and attacks with `_animKey` Attack_2; the unnumbered set is the
- *   special form's (mode Dragon), the Skill_* channel its 怨火缠身 (mode Skill). The view draws the normal form; the other two
- *   modes are not drawn as forms yet (anim_keys.py reads the modes of web token models only).
  */
 export const LOCAL_SPINE_ROLES = Object.freeze({
-  token_10043_necras_skeltn: {
-    idle: 'Idle_2', deploy: 'Start_2', attack: clipOf('Attack_2'), stun: clipOf('Stun_2'), die: 'Die_2',
-  },
   token_10068_kalts2_mtship: {
     idle: 'Default', deploy: 'Default', attack: clipOf('Default', 'idle'), skill: { ...clipOf('Default', 'attack'), index: 0, idle: null },
     die: null,
@@ -253,9 +246,10 @@ export function applyRoleFix(roles, fix, durations) {
  * Roles are resolved for skill index 0, like the web enemy and token models, then LOCAL_SPINE_ROLES applied.
  * @param {string} root absolute public/assets directory
  * @param {Record<string, { dir: string, skel: string, atlas: string, pngs: string[] }>} found
+ * @param {ReturnType<typeof loadAnimKeys>} [animKeys] the summons' prefab keys: their modes' clip sets, as a web model's (modelAnims)
  * @returns {Promise<{ meta: Record<string, LocalSpineMeta>, problems: string[] }>}
  */
-export async function localSpineMeta(root, found) {
+export async function localSpineMeta(root, found, animKeys = null) {
   const meta = {};
   const problems = [];
   const base = (rel) => rel.slice(rel.lastIndexOf('/') + 1);
@@ -276,7 +270,9 @@ export async function localSpineMeta(root, found) {
       const sk = parseSkel(await readFile(join(root, m.skel)), info.regions);
       if (!sk.animations.length) throw new Error('skeleton has no animations');
       if (sk.missingRegions?.length) problems.push(`${id}: ${sk.missingRegions.length} attachment(s) not in atlas (e.g. ${sk.missingRegions[0]})`);
-      const fixed = applyRoleFix(resolveRoles(sk.animations, { skillIndices: [0], durations: sk.durations }), LOCAL_SPINE_ROLES[id], sk.durations);
+      const guess = resolveRoles(sk.animations, { skillIndices: [0], durations: sk.durations });
+      if (animKeys?.tokens[id]) overlayTokenRoles(guess, tokenKeyRoles(animKeys.tokens[id], sk.durations));
+      const fixed = applyRoleFix(guess, LOCAL_SPINE_ROLES[id], sk.durations);
       if (fixed.missing.length) problems.push(`${id}: role fix not applied (clip missing) for ${fixed.missing.join(', ')}`);
       meta[id] = {
         skel: base(m.skel), atlas: base(m.atlas), textures: info.pages, pma: true,
@@ -289,6 +285,17 @@ export async function localSpineMeta(root, found) {
   }
   return { meta, problems };
 }
+/**
+ * A summon's roles with its prefab keys' (tokenKeyRoles) over them, when its prefab has modes of their own clips: its Default
+ * mode's clip set and `tmodes`, the others' (render/units.js setTokenMode).
+ * @param {any} anims @param {ReturnType<typeof tokenKeyRoles>} tk
+ */
+function overlayTokenRoles(anims, tk) {
+  if (!tk?.tmodes) return;
+  for (const [role, v] of Object.entries(tk.base)) if (v) anims[role] = v;
+  anims.tmodes = tk.tmodes;
+}
+
 /** The enemy models' name for localSpineMeta (one parse for every local model). */
 export const localEnemySpineMeta = localSpineMeta;
 
@@ -376,7 +383,7 @@ export function modelAnims(key, sk, { skillIndices, animKeys, timing, charModes,
   // a summon's modes (缪尔赛思's 流形: its Default mode rests in Idle_1, its copies draw the Melee / Range clip sets —
   // render/units.js tokenForm)
   const tk = tok && animKeys?.tokens[tok] ? tokenKeyRoles(withSkin(animKeys.tokens[tok]), sk.durations) : null;
-  if (tk?.tmodes) { if (tk.idle) anims.idle = tk.idle; anims.tmodes = tk.tmodes; }
+  overlayTokenRoles(anims, tk);
   applyAnimOverrides(key, anims, sk.animations); // local patch: skill clip fixes (tools/assets/anim-overrides.mjs); clips the skeleton lacks are dropped
   applyModeAttacks(key, anims, timing, charModes); // how each skill's mode attacks (stance / plain attack clip)
   return anims;

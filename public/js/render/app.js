@@ -2429,11 +2429,12 @@ export async function createFieldView(host, options = {}) {
         }
         // 2026-11-14: a summon's prefab mode (UnitView.setTokenMode) — 缪尔赛思's 流形 copying an operator ('copy' `mode`, `by`
         // her) and its split copies born in their origin's mode ('split' `src`); the info keeps it for a view built later
-        if ((e[1] === 'copy' || e[1] === 'split') && e[4]?.id != null) {
+        // 2026-12-10: 'tokenMode' { `mode`, `src` the owner }: a summon's kit names its mode (悲叹的仆役's Dragon / Skill), `born` as it is born
+        if ((e[1] === 'copy' || e[1] === 'split' || e[1] === 'tokenMode') && e[4]?.id != null) {
           const inf = infos.get(e[4].id), from = e[1] === 'split' ? infos.get(e[4].src)?.tmode : null;
-          const tm = e[1] === 'copy' ? (typeof e[4].mode === 'string' ? { mode: e[4].mode, by: e[4].by ?? null } : null) : from || null;
+          const tm = e[1] !== 'split' ? (typeof e[4].mode === 'string' ? { mode: e[4].mode, by: (e[1] === 'copy' ? e[4].by : e[4].src) ?? null } : null) : from || null;
           if (inf && tm) inf.tmode = tm;
-          if (tm) views.get(e[4].id)?.setTokenMode?.(tm.mode, { quiet: e[1] === 'split', by: tm.by != null ? /** @type {UnitView | null} */ (views.get(tm.by) ?? null) : null });
+          if (tm) views.get(e[4].id)?.setTokenMode?.(tm.mode, { quiet: e[1] !== 'copy', by: tm.by != null ? /** @type {UnitView | null} */ (views.get(tm.by) ?? null) : null });
         }
         if (fxGame.ownsFx(e)) break; // local patch: drawn with its official effect (render/fxgame.js)
         if (late > 0 && e[1] === 'shotSlow' && e[4]) fx.shotSlow(e[4]);   // late, it still changes the shots in the air

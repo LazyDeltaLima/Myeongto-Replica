@@ -1520,7 +1520,9 @@ Unknown subprofessions fall back to the profession default (test `professions.te
   reach; `aoe` of 菲莱 S2
   and of a 凛御银灰 S2 slash carries `n`, the enemies it hit, for their per-enemy sound; a “余音”'s 'phase' `echo_gold` /
   `echo_dark` carries `hit` 1 when its own hits switched it — its switch sound, docs/rules/audio.md 「적 버프·커스텀 트리거 소리」); `crit` `{ id, by? }`: a crit mark on target `id` — 寒芒克洛丝's 中的 adds `by` (her id; the
-  sound of her T.1 shot rides on its 'swing' / 'atk' `signal`, not on this mark); `copy` `{ id, src, mode, by }`: 缪尔赛思's 流形 `id` copies operator `src` — `mode` its
+  sound of her T.1 shot rides on its 'swing' / 'atk' `signal`, not on this mark); `tokenMode` `{ id, src, mode, born? }`: the prefab mode a summon's kit
+  puts it in from then on (死芒's special 悲叹的仆役 of `src`: Dragon, `born` as it is made, and Skill while 怨火缠身 runs), `channel`
+  `{ id, on }`: its one cast that strikes until `on` 0 (cut, or the skill's end); `copy` `{ id, src, mode, by }`: 缪尔赛思's 流形 `id` copies operator `src` — `mode` its
   prefab mode from then on (`'Melee'` / `'Range'`; the client's `_S3` / `_S2` variants while her S3 / S2 runs follow from `by`'s 'skill');
   `manifoldDown` `{ id, by, mode, t, form }`: that 流形 falls in `mode` (`'Default'` uncopied) and waits on its tile for `t` s (its
   Recharge mode: the unit stays, not removed; `form` `'Recharge'`, its puddle model); `manifoldUp` `{ id, by, mode, born?, form? }`: its
