@@ -703,7 +703,7 @@ test('海沟实验体: −180 / −300 per damage instance; (阿戈尔) hit take
   close(hp2 - e2.hp, 0, 'a sourceless hit took the lock');
 });
 
-test('蒸汽之心 (维多利亚): hammers equipped on the field are granted; the carrier\'s own hammer counts twice', () => {
+test('蒸汽之心 (维多利亚): the hammers of the player\'s other operators are granted; the carrier\'s own hammer counts twice', () => {
   const vict = { t_op: op('t_op', { bonds: ['victoriaShip'] }), t_a: op('t_a'), t_n: op('t_n') };
   // another operator's 加速维式重锤 ⇒ +30 on the carrier; own 加速 + 蒸汽 ⇒ +60
   let h = fight({ ops: vict, units: [{ chessId: 't_op', row: 10, col: 4, items: [A('6_05')] }, { chessId: 't_a', row: 11, col: 4, items: [A('3_10')] }] });
@@ -716,8 +716,7 @@ test('蒸汽之心 (维多利亚): hammers equipped on the field are granted; th
   h = fight({ ops: { t_op: op('t_op', { bonds: ['yanShip'] }), t_a: op('t_a') }, units: [{ chessId: 't_op', row: 10, col: 4, items: [A('6_05')] }, { chessId: 't_a', row: 11, col: 4, items: [A('3_10')] }] });
   h.run(1);
   assert.equal(h.unit('t_op').s.aspd, 135, 'not 维多利亚: stat only');
-  // 灼燃 ×2 (20 % of arts damage), 坚固 ×2 (16 s) — checked in the first 0.5 s of the battle (regression: the field
-  // cache filled before the initial deployment hid the field's hammers until its first 0.5 s refresh)
+  // 灼燃 ×2 (20 % of arts damage), 坚固 ×2 (16 s) — from the battle's first step
   h = fight({ ops: vict, units: [{ chessId: 't_op', row: 10, col: 3, items: [A('6_05'), A('4_09')] }], foes: [[10, 9]] });
   h.step(1);
   h.b.dealDamage(h.unit('t_op'), foe(h), { amount: 1000, type: 'arts', canDodge: false });
@@ -732,16 +731,88 @@ test('蒸汽之心 (维多利亚): hammers equipped on the field are granted; th
   h.run(0.7);
   hitTrue(h, foe(h), u, 1e6);
   assert.equal(u.alive, false);
-  // 战栗 ×2: 10 % → 20 % (ground carrier)
-  for (const [items, rngV, want] of [[[A('2_03')], 0.15, false], [[A('2_03'), A('6_05')], 0.15, true], [[A('2_03')], 0.05, true]]) {
+  // 战栗: the chance stays 10 %, the 2 s become 4 (ground carrier; client act1autochess_acarm045_buff ×two on disarmed_duration)
+  for (const [items, rngV, want] of [[[A('2_03')], 0.15, 0], [[A('2_03'), A('6_05')], 0.15, 0], [[A('2_03')], 0.05, 2], [[A('2_03'), A('6_05')], 0.05, 4]]) {
     h = fight({ ops: vict, units: [{ chessId: 't_op', row: 10, col: 4, items }], foes: [[10, 5]] });
     forceRng(h, rngV);
     h.runUntil(() => h.hooksOf('attack').length >= 1, 5);
     const tr = foe(h).findBuff('tremble');
-    assert.equal(!!tr, want, `tremble ${items} rng ${rngV}`);
-    if (tr) close(tr.timeLeft, 2, 'tremble 2 s', 0.05);
+    assert.equal(!!tr, want > 0, `tremble ${items} rng ${rngV}`);
+    if (tr) close(tr.timeLeft, want, `tremble ${want} s`, 0.05);
   }
   cover(A('6_05'), B('6_05'), A('2_03'), B('2_03'), A('3_09'), B('3_09'), A('3_10'), B('3_10'), A('4_09'), B('4_09'));
+});
+
+// Client buff templates act1autochess_acarm079_buff / acarm042…045_buff and the [uc]globalbuffs prefabs (docs/rules/sim.md
+// 「증기의 마음과 특수 해머」): a given hammer is a buff of its own beside the carrier's own hammers, judged by the chess in the battle.
+test('蒸汽之心: a given hammer stands beside the carrier\'s own one, is never doubled, counts once, and needs no giver on the field', () => {
+  const vict = { t_op: op('t_op', { bonds: ['victoriaShip'] }), t_a: op('t_a'), t_b: op('t_b') };
+  const aspd = (mine, others, ops = vict, setup = {}) => {
+    const h = fight({ ops, units: [{ chessId: 't_op', row: 10, col: 4, items: mine },
+      ...others.map((items, i) => ({ chessId: i ? 't_b' : 't_a', row: 11 + i, col: 4, items }))], ...setup });
+    h.run(1);
+    return h.unit('t_op').s.aspd;
+  };
+  assert.equal(aspd([A('6_05'), A('3_10')], [[A('3_10')]]), 100 + 35 + 60 + 30, 'own ×2 and the given one ×1');
+  assert.equal(aspd([A('6_05'), A('3_10')], [[A('4_09')]]), 100 + 35 + 60, 'another type given: own ×2 only');
+  assert.equal(aspd([A('6_05')], [[A('3_10')], [B('3_10')]]), 100 + 35 + 30, 'two givers of a type: one buff');
+  assert.equal(aspd([A('6_05'), B('6_05')], [[A('3_10')]]), 100 + 35 + 55 + 30, 'two 蒸汽之心: one override group');
+  assert.equal(aspd([A('3_10'), A('3_10')], []), 100 + 60, 'two own hammers without 蒸汽之心');
+  // 调和 is no 维多利亚 bond of its own (the template's filter has no _considerManiShip)
+  assert.equal(aspd([A('6_05'), A('3_10')], [[A('3_10')]], { ...vict, t_op: op('t_op', { bonds: ['maniShip'] }) },
+    { bonds: { victoriaShip: { count: 3, active: true, tier: 1, layers: 0 } } }), 100 + 35 + 30, '调和: no doubling, nothing given');
+  // the giver knocked out: its chess is still in the battle
+  const h = fight({ ops: vict, units: [{ chessId: 't_op', row: 10, col: 4, items: [A('6_05')] }, { chessId: 't_a', row: 11, col: 4, items: [A('3_10')] }], foes: [[10, 9]] });
+  h.run(1);
+  h.b.kill(h.unit('t_a'), null);
+  h.run(1);
+  assert.ok(!h.unit('t_a').alive);
+  assert.equal(h.unit('t_op').s.aspd, 100 + 35 + 30, 'given though its holder is down');
+});
+
+test('real match path (Match board → buildBattleSpec → createBattleFromSpec): 蒸汽之心 doubles its carrier\'s 加速 hammer and adds a teammate\'s', async () => {
+  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 5 }).start();
+  h.toPrep(3);
+  const m = h.m, ps = h.ps('p_0');
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  const [vict, mate] = ['victoriaShip', null].map((bond) => Object.values(m.gd.raw.chess)
+    .find((c) => c.visible && !c.isGolden && !c.isDiy && c.tier <= 2 && c.bonds.includes('victoriaShip') === !!bond));
+  const pieces = [[vict, [A('6_05'), A('3_10')]], [mate, [A('3_10')]]].map(([c, items]) => {
+    const p = give(m, ps, c.chessId, 'board', legalTileFor(m, ps, c.chessId));
+    p.items = items.map((id) => ps.newPiece('item', id));
+    return p;
+  });
+  const aspd = () => {
+    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: `n${m.nextUid()}`, fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
+    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    while (b.time < 1) b.step();
+    assert.deepEqual(b.errors, []);
+    return b.allyUnits.find((x) => x.kind === 'op' && x.defId === pieces[0].id).s.aspd;
+  };
+  const withMate = aspd();
+  pieces[1].items = [];
+  const alone = aspd();
+  pieces[0].items = [];
+  assert.equal(alone - aspd(), 35 + 60, 'own hammer ×2');
+  assert.equal(withMate - alone, 30, 'the teammate\'s beside it');
+});
+
+test('坚固维式重锤: two locks answer the same lethal hit — one window, the longer', () => {
+  const vict = { t_op: op('t_op', { bonds: ['victoriaShip'] }), t_a: op('t_a') };
+  for (const [items, others, secs] of [[[A('3_09'), A('3_09')], [], 8], [[A('3_09'), A('6_05')], [A('3_09')], 16], [[A('6_05')], [A('3_09')], 8]]) {
+    const h = fight({ ops: vict, units: [{ chessId: 't_op', row: 10, col: 3, items }, ...(others.length ? [{ chessId: 't_a', row: 12, col: 3, items: others }] : [])], foes: [[10, 9]] });
+    h.step(1);
+    const u = h.unit('t_op');
+    hitTrue(h, foe(h), u, 1e6);
+    h.run(secs - 0.3);
+    hitTrue(h, foe(h), u, 1e6);
+    assert.ok(u.alive, `${items}: held ${secs} s`);
+    h.run(0.6);
+    hitTrue(h, foe(h), u, 1e6);
+    assert.equal(u.alive, false, `${items}: over after ${secs} s`);
+  }
 });
 
 test('耶拉冈德之泪 (谢拉格): cold / frozen enemies in range take 30 % ATK arts per second (100 % with 谢拉格不融冰)', () => {

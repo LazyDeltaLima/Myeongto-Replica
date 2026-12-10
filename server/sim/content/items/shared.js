@@ -56,13 +56,10 @@ export const chance = (/** @type {Battle} */ battle, /** @type {number} */ p) =>
 /**
  * 附加伤害 — the client's attack type ADDITION: tag 'addition' (a module's / talent's rider, a drone's addition, 叙拉古 6's
  * true damage, 卡西米尔 [ex]'s), and an item's proc (this fork's rule: procs never re-trigger item procs).
+ * The item graphs leave no 持续伤害 out: their FilterDamageModifer names IS_CONTINUOUS (the field's first value), but the client
+ * reads `_sharedFlag` only with `_filterSharedMask`, which every one of them has off (공식 클라에서 확인).
  */
 export const isAddition = (/** @type {DmgLike | null | undefined} */ dmg) => !!(dmg && dmg.tags && (dmg.tags.indexOf('addition') >= 0 || isProc(dmg)));
-/**
- * 持续伤害 — the client's shared flag IS_CONTINUOUS that the 规程 item graphs filter out of ON_OUTPUT_DAMAGE
- * (FilterDamageModifer `_sharedFlag` IS_CONTINUOUS): damage over time, tag 'dot' / 'periodic'.
- */
-export const isContinuous = (/** @type {DmgLike | null | undefined} */ dmg) => !!(dmg && dmg.tags && (dmg.tags.indexOf('dot') >= 0 || dmg.tags.indexOf('periodic') >= 0));
 /** An ally built from an enemy record — PRTS's 敌人类我方单位 (炎佑 enemy_9012_acloon). */
 export const ENEMY_RECORD = /^enemy_/;
 
@@ -91,18 +88,12 @@ export function memberOf(battle, u, bondId) {
 }
 
 /**
- * The battle's item runtime: grants per unit, hammer states, the 蒸汽之心 field cache, lends.
+ * The battle's item runtime: grants per unit, hammer states, lends.
  * @param {Battle} battle @returns {ItemRuntime}
  */
 export function runtime(battle) {
   return battleStore(battle, 'items:rt', () => {
-    const rt = { grants: new Map(), hammers: new Map(), field: new Map(), lends: new Map() };
-    // the per-player "hammers on the field" cache (蒸汽之心) is dropped whenever an operator enters or leaves the field:
-    // a cache filled before the initial deployment must not hide the field's hammers for the first 0.5 s
-    const drop = (/** @type {DeployEv | DeathEv} */ c) => { if (c.unit && c.unit.kind === 'op') rt.field.clear(); };
-    battle.on('deploy', drop);
-    battle.on('death', drop);
-    return rt;
+    return { grants: new Map(), hammers: new Map(), lends: new Map() };
   });
 }
 /** @param {ItemRuntime} rt @param {Unit} u @returns {Map<string, Grant>} */

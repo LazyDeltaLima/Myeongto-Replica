@@ -4,11 +4,11 @@
 
 import { num, onField, unitBonds, alliesAround, passiveBuff, tplFx, contentInfo, directMods, battleStore, gainLayers, activeBondIds } from '../../support/index.js';
 import { isHpLoss, isNormalDamage } from '../../../damage.js';
-import { early, late, partnerOf, isProc, procTags, chance, isAddition, memberOf, carries, isContinuous as isContinuousDmg } from '../shared.js';
+import { early, late, partnerOf, isProc, procTags, chance, isAddition, memberOf, carries } from '../shared.js';
 
 /** chess_item_5_09_e, chess_item_6_01_e, chess_item_6_02_e, chess_item_6_03_e, chess_item_6_04_e, chess_item_6_06_e, chess_item_6_07_e, chess_item_6_11_e, act2autochess_equip_acarm121_ability (early) */
 export const BUFFS = {
-  // 多功能补剂 (规程, act3autochess_equip_acarm131_global_buff): each damage the carrier outputs (not 持续; ON_OUTPUT_DAMAGE
+  // 多功能补剂 (规程, act3autochess_equip_acarm131_global_buff): each damage the carrier outputs (ON_OUTPUT_DAMAGE
   //   `_filterModifierCancelled`) ⇒ 临时层数 +temp_stack_count_add for each active bond of its own (AutoChessAddBondStackCount
   //   `_useTargetBond` `_isTemp`), until temp_stack_count_max in the battle — one count per operator however many copies
   //   (a shared blackboard keyed by its chess). Item procs do not count (this fork's rule: procs never re-trigger items)
@@ -17,7 +17,7 @@ export const BUFFS = {
     if (!(add > 0 && max > 0)) return;
     const used = battleStore(battle, 'item:multiTonic', () => new Map());
     S.on('damaged', (c) => {
-      if (c.source !== u || c.type === 'element' || isProc(c.dmg) || isContinuousDmg(c.dmg) || !c.target || c.target.side !== 'enemy') return;
+      if (c.source !== u || c.type === 'element' || isProc(c.dmg) || !c.target || c.target.side !== 'enemy') return;
       const cur = used.get(u) ?? 0;
       if (cur >= max) return;
       const next = Math.min(max, cur + add);

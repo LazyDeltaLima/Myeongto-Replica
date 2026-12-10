@@ -106,6 +106,8 @@ test('多功能补剂: each damage the carrier deals ⇒ 临时层数 +1 / +2 to
     const before = h.b.tempLayerGainsOf('p1').ursusShip ?? 0; // its own first attack may have landed already
     hit(h, u, e, 100);
     assert.deepEqual(h.b.tempLayerGainsOf('p1'), { ursusShip: before + add }, `${q}: one hit, the active bond only`);
+    h.b.dealDamage(u, e, { amount: 100, type: 'true', canDodge: false, tags: ['dot'] });
+    assert.deepEqual(h.b.tempLayerGainsOf('p1'), { ursusShip: before + 2 * add }, `${q}: 持续 damage counts`);
     for (let i = 0; i < 40; i++) hit(h, u, e, 100);
     assert.deepEqual(h.b.tempLayerGainsOf('p1'), { ursusShip: max }, `${q}: capped`);
     done(h);
@@ -119,7 +121,7 @@ test('伊比利亚骨刺刀: each damage ⇒ 1 / 2 extra arts hits of 25 % ATK, 
     close(hit(h, u, e, 1000), 1000 + n * 125, q);
     const was = e.hp;
     h.b.dealDamage(u, e, { amount: 100, type: 'phys', tags: ['dot'] });
-    close(was - e.hp, 100, `${q}: a 持续 damage carries none`);
+    close(was - e.hp, 100 + n * 125, `${q}: a 持续 damage too (the graph's IS_CONTINUOUS is not filtered on)`);
     done(h);
   }
 });
@@ -193,12 +195,18 @@ test('驱逐者警棍 ×1.3 against a status-resistable state; 瓶装烈性反�
   close(hit(h, u, e, 1000), 1000, 'no state');
   h.b.applyStatus(e, 'stun', { duration: 5 });
   close(hit(h, u, e, 1000), 1300, 'stunned');
+  const was = e.hp;
+  h.b.dealDamage(u, e, { amount: 1000, type: 'true', canDodge: false, tags: ['dot'] });
+  close(was - e.hp, 1300, '持续 damage too');
   for (const [q, sc] of [['a', 1.3], ['b', 1.5]]) {
     const h2 = fight({ units: [{ chessId: 't_op', row: 10, col: 4, items: [I('5_10', q)] }], foes: [[10, 6]] });
     const u2 = h2.unit('t_op'), e2 = foes(h2)[0];
     close(hit(h2, u2, e2, 1000), 1000, `${q}: no burst`);
     h2.b.addBuff(e2, { key: 'burnBurst', duration: 10, flags: { burstLock: true } });
     close(hit(h2, u2, e2, 1000), 1000 * sc, `${q}: in the burst's recovery`);
+    const was2 = e2.hp;
+    h2.b.dealDamage(u2, e2, { amount: 1000, type: 'true', canDodge: false, tags: ['dot'] });
+    close(was2 - e2.hp, 1000 * sc, `${q}: 持续 damage too`);
   }
   const h3 = fight({ units: [{ chessId: 't_op', row: 10, col: 4, items: [I('4_13')] }], foes: [[10, 6]], enemy: { def: 300 } });
   const u3 = h3.unit('t_op'), e3 = foes(h3)[0];
@@ -260,6 +268,10 @@ test('电流维式重锤 (a hammer here): 5 % ⇒ 1 麻痹 stack; against a 麻�
   assert.equal(e.findBuff('palsy')?.stacks, 1, '1 stack');
   forceRng(h, 0.99);
   close(hit(h, u, e, 2000), 2000 - 700, 'DEF × 0.7 against 麻痹');
+  // 持续伤害 rolls too: the graph names IS_CONTINUOUS, but its _filterSharedMask is off
+  forceRng(h, 0);
+  h.b.dealDamage(u, e, { amount: 10, type: 'true', canDodge: false, tags: ['dot'] });
+  assert.equal(e.findBuff('palsy')?.stacks, 2, 'a second stack from 持续伤害');
   done(h);
 });
 
@@ -282,6 +294,9 @@ test('终极维式重锤: the specials of the hammers its player\'s other operat
   const own = fight({ ops, units: [{ chessId: 't_op', row: 10, col: 4, items: [I('6_11'), I('3_09')] }] });
   close(own.unit('t_op').s.atk, 500 * (1 + 0.2 * 2 + 0.25), 'own 加速 hammer: × (1 + 0.2 × 2 + its own 25 %)');
   assert.equal(own.unit('t_op').s.aspd, 130, 'its own 加速 special once');
+  // … beside the one a teammate's gives: two buffs of different keys (the client's prefabs and template)
+  const both = fight({ ops, units: [{ chessId: 't_op', row: 10, col: 4, items: [I('6_11'), I('3_09')] }, { chessId: 't_b', row: 11, col: 4, items: [I('3_09')] }] });
+  assert.equal(both.unit('t_op').s.aspd, 160, 'its own 加速 and the given one');
   done(h);
 });
 

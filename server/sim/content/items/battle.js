@@ -42,12 +42,14 @@
 // 骑士戒律's free in-skill undying runs early (20). Flat damage reduction 'hit' −10 (after the other damage modifiers).
 // Proc damage dealt by items carries the tag 'item' and never re-triggers item procs.
 //
-// 蒸汽之心 (Victoria carrier) — LIVE model: the hammer types (灼燃/坚固/加速/战栗维式重锤) carried by the owner's operators
-// that are on the field right now (cached ≤ 0.5 s, dropped whenever an operator deploys or leaves) are granted to the
-// carrier; a hammer the carrier carries itself counts twice ("效果变为2倍"). Implemented as one shared hammer runtime
-// per unit whose multiplier
-// m = own copies of that hammer + (1 if 蒸汽之心 applies and the type is on the field): burn ×m of arts damage,
-// undying duration ×m, ASPD ×m, tremble chance ×m. Granted hammers without an own copy use 蒸汽之心's blackboard.
+// Hammers (灼燃 / 坚固 / 加速 / 战栗 / 电流维式重锤) — one hammer runtime per unit, holding the hammer effect buffs on it as the
+// client has them (공식 클라에서 확인; docs/rules/sim.md 「증기의 마음과 특수 해머」):
+// * a hammer it carries or is lent: its global buff's per-unit buff (`disableOverride` — every copy runs). Its number is
+//   doubled when the unit itself carries the item `big_hammer` names (蒸汽之心) and is 维多利亚 by its own bonds;
+// * a hammer 蒸汽之心 / 终极维式重锤 gives its carrier when its buff starts: one buff per hammer type that any OTHER chess of
+//   the same player in this battle carries, on the field or not, at the giver's numbers and never doubled (its `big_hammer`
+//   is "none"). It stands in an override group of its own key, so a second giver adds nothing, and beside the carrier's
+//   own hammers of that type.
 
 import {
   num, itemRecord, dataFile, itemKeyOf, itemIdOfKey, buffsOf, isOp, onField, unitBonds, isGroundOp, passiveBuff, fxOn, tplFx,
@@ -56,7 +58,7 @@ import {
 import { hasHp } from '../../damage.js';
 import {
   PRIO_REVIVE, PRIO_UNDYING_HELD, PRIO_FREE_UNDYING, partnerOf, isProc, procTags, chance, memberOf, runtime, grantsOf, carries,
-  onDamageEnemies, weaknessRetype, isContinuous, late,
+  onDamageEnemies, weaknessRetype, late,
 } from './shared.js';
 import { BUFFS as DAMAGE } from './effects/damage.js';
 import { BUFFS as STATUS } from './effects/status.js';
@@ -75,16 +77,18 @@ import { BUFFS as BOND } from './effects/bond.js';
  * when it ends and who lent it (lendItemEffects).
  * @typedef {{ gid: string, id: string, key: string, lent: boolean, scope: Scope, timer: Scheduled | null,
  *   dispose: () => void, until?: number, lender?: Unit }} Grant
- * The per-unit hammer runtime (hammerState): own copies and params per hammer type, 蒸汽之心's and 终极维式重锤's share.
- * @typedef {{ own: Record<string, number>, params: Record<string, ItemParams | null>, steam: number,
- *   steamP: ItemParams | null, ult: Set<string> | null, ultP: ItemParams | null, refs: number, scope: Scope | null,
- *   aspdCur: number, lockAt: string | null }} HammerState
+ * One hammer effect buff on a unit (header): a hammer it carries or is lent (`own`) or one given by 蒸汽之心 / 终极维式重锤;
+ * `mul` its doubling, `spentAt` the deployment (deploymentOf) whose 坚固 lock it has spent, `lastAt` the deployment it ends
+ * with, once its giver is gone.
+ * @typedef {{ type: string, p: ItemParams, own: boolean, mul: number, spentAt: string | null, lastAt: string | null }} HammerBuff
+ * The per-unit hammer runtime (hammerState): every hammer buff, the enabled ones per type, the hooks they share.
+ * @typedef {{ all: HammerBuff[], on: Record<string, HammerBuff[]>, scope: Scope | null, aspdCur: number }} HammerState
  * A queued buff of an override group (joinOverrideGroup).
  * @typedef {{ b: { bbKey: string | null, p: ItemParams }, S: Scope, rec: ItemRec }} OverrideEntry
- * The battle's item runtime (items/shared.js runtime): grants per unit, hammer states, the 蒸汽之心 field cache per
- * player, the 坚固 hook, the override groups and the copy counter.
+ * The battle's item runtime (items/shared.js runtime): grants per unit, hammer states, the 坚固 hook, the
+ * override groups and the copy counter.
  * @typedef {{ grants: Map<Unit, Map<string, Grant>>, hammers: Map<Unit, HammerState>,
- *   field: Map<string | null, { t: number, set: Set<string> }>, lends: Map<unknown, unknown>, undyingHook?: unknown,
+ *   lends: Map<unknown, unknown>, undyingHook?: unknown,
  *   override?: Map<Unit, Map<string | null, OverrideEntry[]>>, copySeq?: number }} ItemRuntime
  * An item-keyed behaviour (BY_ITEM).
  * @typedef {(battle: Battle, u: Unit, rec: ItemRec, S: Scope, grant: Grant) => void} ItemKeyed
@@ -98,35 +102,45 @@ export {
 /** 蒸汽之心's buff (the hammer list; 终极维式重锤's too, in 规程). */
 const STEAM_BUFF = 'act1autochess_equip_acarm079_global_buff';
 /**
+ * The hammer types carried by the chess of `u`'s player in this battle, on the field or not (AutoChessCheckHasEquip
+ * `_checkAllSamePlayerIndex`: the client's chessInstMap, characters `isInBattle` of that player index; 공식 클라에서 확인).
+ * @param {Battle} battle @param {Unit} u @param {{ others?: boolean }} [opts] others: `u` itself left out (`_excludeTarget`)
+ */
+function teamHammers(battle, u, { others = false } = {}) {
+  /** @type {Set<string>} */
+  const types = new Set();
+  for (const a of playerOps(battle, u.ownerId)) {
+    if (others && a === u) continue;
+    for (const id of itemsOf(a)) { const h = hammerInfo(itemKeyOf(id, battle), battle); if (h) types.add(h.type); }
+  }
+  return types;
+}
+/**
+ * ON_BUFF_START of the per-unit buff act1autochess_acarm079_buff (蒸汽之心, 终极维式重锤): for each hammer of its list that another
+ * chess of the player carries, CreateBuff of that hammer's own buff on the carrier with this buff's blackboard `p`. The
+ * created buffs are not derived ones, so they stay when a lent giver's effect ends — until the unit leaves.
+ * @param {Battle} battle @param {Unit} u @param {ItemParams} p @param {Scope} S
+ */
+function giveHammers(battle, u, p, S) {
+  for (const type of teamHammers(battle, u, { others: true })) {
+    const h = addHammer(battle, u, type, p, false);
+    S.onDispose(() => {
+      if (onField(u)) h.lastAt = deploymentOf(u);
+      else removeHammer(battle, u, h);
+    });
+  }
+}
+/**
  * 终极维式重锤 (规程): its STEAM_BUFF is 蒸汽之心's key with the 规程 form of the per-unit buff act1autochess_acarm079_buff
- * (atk_per_hammer, hammer_1…5; 蒸汽之心 itself stays item-keyed — BY_ITEM). Client buff template (规程 tables),
- * ON_BUFF_START: for each hammer_N, AutoChessCheckHasEquip `_checkAllSamePlayerIndex` `_excludeTarget` — any other chess
- * of the carrier's player in this battle (the client's chessInstMap: characters `isInBattle` of that player index, the
- * carrier left out; 공식 클라에서 확인), on the field or not — ⇒ CreateBuff of that hammer's own per-unit buff on the
- * carrier with this buff's blackboard (the five specials at the hammers' numbers); then hammer_cnt = 1 + every hammer_N
- * any of the player's chess carries, the carrier included, and ATK MULTIPLIER atk_per_hammer × hammer_cnt (直接乘算).
- * No bond gate and no doubling (蒸汽之心's ×2 is the default season's). Judged when the buff starts.
+ * (atk_per_hammer, hammer_1…5; 蒸汽之心 itself stays item-keyed — BY_ITEM): giveHammers without a bond gate, then hammer_cnt
+ * = 1 + every hammer_N any of the player's chess carries, the carrier included, and ATK MULTIPLIER atk_per_hammer ×
+ * hammer_cnt (直接乘算). Judged when the buff starts.
  * @type {import('./shared.js').ItemFn}
  */
 function ultimateHammer(battle, u, p, S) {
   if (p.atk_per_hammer == null) return; // the default season's 蒸汽之心 (BY_ITEM)
-  const rt = runtime(battle);
-  /** @type {Set<string>} */
-  const others = new Set(), /** @type {Set<string>} */ all = new Set();
-  for (const a of playerOps(battle, u.ownerId)) {
-    for (const id of itemsOf(a)) {
-      const h = hammerInfo(itemKeyOf(id, battle), battle);
-      if (!h) continue;
-      all.add(h.type);
-      if (a !== u) others.add(h.type);
-    }
-  }
-  const hs = hammerAcquire(battle, rt, u);
-  hs.ult = others;
-  hs.ultP = p;
-  hammerRefresh(battle, rt, u, hs);
-  S.onDispose(() => { hs.ult = null; hs.ultP = null; hammerRelease(battle, rt, u, hs); });
-  const atk = num(p.atk_per_hammer) * (1 + all.size);
+  giveHammers(battle, u, p, S);
+  const atk = num(p.atk_per_hammer) * (1 + teamHammers(battle, u).size);
   if (atk) S.stat('ultimate', directMods({ atk }));
   // the template's CreateEffect map_act1autochess_reinforce_02 on the carrier (display only)
   S.on('deploy', (c) => { if (c.unit === u) tplFx(battle, u, 'map_act1autochess_reinforce_02', u); });
@@ -299,39 +313,23 @@ class Scope {
 }
 
 // =====================================================================================================================
-// hammer runtime (shared per unit: own hammers + 蒸汽之心)
+// hammer runtime (one per unit: its own hammers and the given ones — header)
 
-/** @param {Battle} battle @param {ItemRuntime} rt @param {string | null} pid */
-function fieldHammers(battle, rt, pid) {
-  let c = rt.field.get(pid);
-  if (!c) { c = { t: -Infinity, set: new Set() }; rt.field.set(pid, c); }
-  if (battle.time - c.t >= 0.5 - 1e-9) {
-    c.t = battle.time;
-    c.set.clear();
-    for (const a of battle.allyUnits) {
-      if (a.kind !== 'op' || a.ownerId !== pid || !onField(a)) continue;
-      for (const id of itemsOf(a)) { const h = hammerInfo(itemKeyOf(id, battle), battle); if (h) c.set.add(h.type); }
-    }
-  }
-  return c.set;
-}
-
-/** @param {Battle} battle @param {ItemRuntime} rt @param {Unit} u */
-function hammerState(battle, rt, u) {
+/** @param {ItemRuntime} rt @param {Unit} u */
+function hammerState(rt, u) {
   let hs = rt.hammers.get(u);
   if (!hs) {
-    // lockAt: the deployment (deploymentOf) whose 坚固 lock is spent — kept here, not in the grant's Scope, so a lend
-    // that ends and comes back never resets it, and a redeploy while no hammer is held still re-arms it
-    // ult / ultP: the hammer types 终极维式重锤 grants and its params (ultimateHammer)
-    hs = { own: { burn: 0, undying: 0, aspd: 0, tremble: 0, palsy: 0 }, params: {}, steam: 0, steamP: null, ult: null, ultP: null, refs: 0, scope: null, aspdCur: 0, lockAt: null };
+    hs = { all: [], on: { burn: [], undying: [], aspd: [], tremble: [], palsy: [] }, scope: null, aspdCur: 0 };
     rt.hammers.set(u, hs);
   }
   return hs;
 }
 
 // 坚固维式重锤's 不死 lock — once per DEPLOYMENT (the user's first-hand memory of the official mode, 2026-10-03: "每次部署
-// 一次"; the text only says 首次). The lock belongs to the deployment, not to the grant that gave it: a borrower (萨尔贡 ×
-// 娜仁图亚's 60 s lend) follows the same rule as an owner.
+// 一次"; the text only says 首次), and once per hammer buff: the buff ends itself when it opens the window (043's
+// FinishBuff) and every deployment starts the unit's buffs anew, a borrower's (萨尔贡 × 娜仁图亚's 60 s lend) too. Every lock
+// on the unit answers the same lethal hit, so two of them open one window — the longer one — not one after the other
+// (BuffContainer.OnBeforeTrySetHpZero runs every enabled buff; 공식 클라에서 확인).
 
 /**
  * The deployment `u` is in: every deploy bumps `deploySeq` — the redeploy after a knock-out, a 突袭 retreat + redeploy
@@ -345,9 +343,9 @@ export function deploymentOf(u) { return `${u.deploySeq}`; }
 
 /**
  * Does `u` hold 坚固维式重锤's 不死 right now — a window started in this deployment that has not run out? The window lives
- * on the unit (`mem.undyingUntil`, `mem.undyingAt`) and a battle-level hook holds it (hammerAcquire), so it outlives the
- * grant that started it — a lend running out mid-window leaves the 不死 for its 8 s [ASSUMED: the 异常效果 outlasts its
- * source] — and ends with the deployment. 信仰搅拌机 S2 steps aside while it holds (kits/ops/op-rmixer.js).
+ * on the unit (`mem.undyingUntil`, `mem.undyingAt`) and a battle-level hook holds it (hammerHooks), so it outlives the
+ * grant that started it — a lend running out mid-window leaves the 不死 for its 8 s (043 creates it as a buff of its own,
+ * not a derived one) — and ends with the deployment. 信仰搅拌机 S2 steps aside while it holds (kits/ops/op-rmixer.js).
  * A content 不死 window counts too: a buff with the flag `undying` (upstream's 自选 淬羽赫默 S3 无畏者协议 set one —
  * its own battle-level hook held it; no kit here does), so the savers that do not spend themselves while a 不死 holds ("_dontConsumeWhenUndeadable":
  * 左乐, 莱恩哈特, 信仰搅拌机) step aside for it as well.
@@ -359,111 +357,114 @@ export function holdsUndying(battle, u) {
   return !!(u.s && u.s.flags.undying);
 }
 /**
- * Effective multiplier of a hammer type on `u` and its params (null when the type does not apply).
- * @param {Battle} battle @param {ItemRuntime} rt @param {Unit} u @param {HammerState} hs @param {string} type
+ * Enabled hammer buffs, their doubling and the ASPD they give, after a hammer came or went and at each deployment.
+ * @param {Battle} battle @param {Unit} u @param {HammerState} hs
  */
-function hammerMul(battle, rt, u, hs, type) {
-  const own = hs.own[type];
-  const steam = hs.steam > 0 && memberOf(battle, u, 'victoriaShip') && fieldHammers(battle, rt, u.ownerId).has(type) ? 1 : 0;
-  // 终极维式重锤's grant is the hammer's own per-unit buff (act1autochess_acarm04x_buff, one override group): it adds
-  // nothing to a type the carrier already has
-  if (own + steam === 0 && hs.ult && hs.ult.has(type)) return 1;
-  return own + steam;
-}
-const hammerParams = (/** @type {HammerState} */ hs, /** @type {string} */ type) => hs.params[type] ?? hs.steamP ?? hs.ultP ?? null;
-
-/** @param {Battle} battle @param {ItemRuntime} rt @param {Unit} u @param {HammerState} hs */
-function hammerRefresh(battle, rt, u, hs) {
+function hammerRefresh(battle, u, hs) {
+  for (const type of Object.keys(hs.on)) {
+    const given = hs.all.find((h) => h.type === type && !h.own);
+    hs.on[type] = hs.all.filter((h) => h.type === type && (h.own || h === given));
+  }
+  const victoria = unitBonds(u, battle).includes('victoriaShip');
+  for (const h of hs.all) {
+    h.mul = h.own && victoria && typeof h.p.big_hammer === 'string' && carries(battle, u, itemKeyOf(h.p.big_hammer, battle)) ? 2 : 1;
+  }
   if (!hs.scope) return;
-  const p = hammerParams(hs, 'aspd');
-  const v = p ? num(p.attack_speed) * hammerMul(battle, rt, u, hs, 'aspd') : 0;
+  if (!hs.all.length) { hs.scope.dispose(); hs.scope = null; hs.aspdCur = 0; return; }
+  const v = hs.on.aspd.reduce((sum, h) => sum + num(h.p.attack_speed) * h.mul, 0);
   if (v === hs.aspdCur) return;
   hs.aspdCur = v;
-  const k = hs.scope.key('aspd');
   if (v) hs.scope.stat('aspd', { aspd: v });
-  else battle.removeBuff(u, k);
+  else battle.removeBuff(u, hs.scope.key('aspd'));
 }
 
-/** @param {Battle} battle @param {ItemRuntime} rt @param {Unit} u */
-function hammerAcquire(battle, rt, u) {
-  const hs = hammerState(battle, rt, u);
-  hs.refs++;
-  if (hs.scope) return hs;
+/** @param {Battle} battle @param {Unit} u @param {string} type @param {ItemParams} p @param {boolean} own @returns {HammerBuff} */
+function addHammer(battle, u, type, p, own) {
+  const hs = hammerState(runtime(battle), u);
+  /** @type {HammerBuff} */
+  const h = { type, p, own, mul: 1, spentAt: null, lastAt: null };
+  hs.all.push(h);
+  if (!hs.scope) hs.scope = hammerHooks(battle, u, hs);
+  hammerRefresh(battle, u, hs);
+  return h;
+}
+
+/** @param {Battle} battle @param {Unit} u @param {HammerBuff} h */
+function removeHammer(battle, u, h) {
+  const hs = hammerState(runtime(battle), u);
+  const i = hs.all.indexOf(h);
+  if (i < 0) return;
+  hs.all.splice(i, 1);
+  hammerRefresh(battle, u, hs);
+}
+
+/** The hooks every hammer buff of `u` runs through. @param {Battle} battle @param {Unit} u @param {HammerState} hs */
+function hammerHooks(battle, u, hs) {
+  const rt = runtime(battle);
   // every running 坚固 window of the battle (holdsUndying): one hook that no grant owns, ahead of every lock hook and of a
   // 傀儡师's switch to its 替身 (PRIO_UNDYING_HELD: a 本体 holding 不死 does not switch)
   if (!rt.undyingHook) {
     rt.undyingHook = battle.on('fatal', (/** @type {FatalEv} */ c) => { if (!c.prevented && holdsUndying(battle, c.unit)) c.prevented = true; }, { priority: PRIO_UNDYING_HELD });
   }
   const S = new Scope(battle, u, `item:hammer#${u.id}`);
-  hs.scope = S;
-  hs.aspdCur = 0;
-  S.every(0.5, () => hammerRefresh(battle, rt, u, hs), { immediate: true });
-  // 灼燃: arts damage also deals burn (元素损伤) = damage_scale × damage × m — not on a killing blow (the hook runs
+  // a new deployment: the buffs a gone giver left behind ended with the last one
+  S.on('deploy', (c) => {
+    if (c.unit !== u) return;
+    const at = deploymentOf(u);
+    hs.all = hs.all.filter((h) => h.lastAt == null || h.lastAt === at);
+    hammerRefresh(battle, u, hs);
+  });
+  // 灼燃: arts damage also deals burn (元素损伤) = damage_scale × damage, per buff — not on a killing blow (the hook runs
   // before the kill, at 0 HP: no burst on the corpse)
   S.on('damaged', (c) => {
     if (c.source !== u || c.type !== 'arts' || !(c.amount > 0) || isProc(c.dmg) || !c.target || c.target.side !== 'enemy' || !hasHp(c.target)) return;
-    const p = hammerParams(hs, 'burn');
-    if (!p) return;
-    const m = hammerMul(battle, rt, u, hs, 'burn');
-    if (m > 0) battle.dealDamage(u, c.target, { type: 'element', element: 'burn', amount: c.amount * num(p.damage_scale) * m, tags: procTags('hammer_burn') });
+    const scale = hs.on.burn.reduce((sum, h) => sum + num(h.p.damage_scale) * h.mul, 0);
+    if (scale > 0) battle.dealDamage(u, c.target, { type: 'element', element: 'burn', amount: c.amount * scale, tags: procTags('hammer_burn') });
   });
   // 战栗: 地面干员 carrier (melee position, any tile — support isGroundOp), every damage instance it deals (client graph
-  // act1autochess_equip_acarm045 ON_OUTPUT_DAMAGE IsDamage + CheckBuildableType MELEE → Dice) prob × m ⇒ 战栗
-  // disarmed_duration s
+  // act1autochess_equip_acarm045 ON_OUTPUT_DAMAGE IsDamage + CheckBuildableType MELEE → Dice), per buff: prob ⇒ 战栗
+  // disarmed_duration s — the doubling is the duration's (ON_BUFF_START), not the chance's
   onDamageEnemies(S, u, (t) => {
-    if (!isGroundOp(u)) return;
-    const p = hammerParams(hs, 'tremble');
-    if (!p) return;
-    const m = hammerMul(battle, rt, u, hs, 'tremble');
-    if (!(m > 0)) return;
-    if (chance(battle, Math.min(1, num(p.prob) * m))) battle.applyStatus(t, 'tremble', { duration: num(p.disarmed_duration, 2), source: u });
+    if (!hs.on.tremble.length || !isGroundOp(u)) return;
+    for (const h of hs.on.tremble) {
+      if (chance(battle, num(h.p.prob))) battle.applyStatus(t, 'tremble', { duration: num(h.p.disarmed_duration, 2) * h.mul, source: u });
+    }
   });
-  // 电流 (规程, act3autochess_equip_acarm140_global_buff): ON_OUTPUT_DAMAGE (no 持续 / cancelled damage) Dice palsy_prob ×
-  // m ⇒ 1 麻痹 stack (palsy[stack]); ON_CALCULATE_DAMAGE against a 麻痹 target DEF_PENETRATE / MAGIC_RESIST_PENETRATE
-  // +def_penetrate / +magic_resist_penetrate (无视 that share of DEF and RES) for that damage. The graph's
-  // christ_t_1[damage] exception is element damage here, which onDamageEnemies leaves out anyway
-  onDamageEnemies(S, u, (t, c) => {
-    if (isContinuous(c.dmg)) return;
-    const p = hammerParams(hs, 'palsy');
-    if (!p) return;
-    const m = hammerMul(battle, rt, u, hs, 'palsy');
-    if (m > 0 && chance(battle, Math.min(1, num(p.palsy_prob) * m))) battle.applyStatus(t, 'palsy', { value: 1, source: u });
+  // 电流 (规程, act3autochess_equip_acarm140_global_buff), per buff: ON_OUTPUT_DAMAGE (a cancelled damage left out; its
+  // FilterDamageModifer names IS_CONTINUOUS with `_filterSharedMask` off, so 持续伤害 counts) Dice palsy_prob ⇒ 1 麻痹 stack
+  // (palsy[stack]); ON_CALCULATE_DAMAGE against a 麻痹 target DEF_PENETRATE / MAGIC_RESIST_PENETRATE +def_penetrate /
+  // +magic_resist_penetrate (无视 that share of DEF and RES) for that damage. The graph's christ_t_1[damage] exception is
+  // element damage here, which onDamageEnemies leaves out anyway. Nothing in it doubles
+  onDamageEnemies(S, u, (t) => {
+    for (const h of hs.on.palsy) if (chance(battle, num(h.p.palsy_prob))) battle.applyStatus(t, 'palsy', { value: 1, source: u });
   });
   S.on('hit', (c) => {
-    if (c.source !== u || !c.target || c.target.side !== 'enemy' || c.dmg.type === 'element' || !c.target.findBuff('palsy')) return;
-    const p = hammerParams(hs, 'palsy');
-    if (!p || !(hammerMul(battle, rt, u, hs, 'palsy') > 0)) return;
-    c.dmg.defIgnorePct += num(p.def_penetrate);
-    c.dmg.resIgnorePct += num(p.magic_resist_penetrate);
+    if (!hs.on.palsy.length || c.source !== u || !c.target || c.target.side !== 'enemy' || c.dmg.type === 'element' || !c.target.findBuff('palsy')) return;
+    for (const h of hs.on.palsy) {
+      c.dmg.defIgnorePct += num(h.p.def_penetrate);
+      c.dmg.resIgnorePct += num(h.p.magic_resist_penetrate);
+    }
   });
-  // 坚固: the first lethal hit of each deployment (deploymentOf) ⇒ HP never below 1 for undeadable_duration × m s — the
+  // 坚固: the first lethal hit of each deployment (deploymentOf) ⇒ HP never below 1 for undeadable_duration s — the
   // window, held by the battle-level hook above. A new deployment re-arms the lock and leaves a window still running
   // behind (the retreat ends the unit's states). Any lethal HP loss sets it off, an ally's (the 阿戈尔 battle-start
   // devour, "造成5000点物理伤害") or the carrier's own (源石溶剂) included.
   S.on('fatal', (c) => {
     if (c.unit !== u || c.prevented) return;
     const at = deploymentOf(u);
-    if (hs.lockAt === at) return;
-    const p = hammerParams(hs, 'undying');
-    if (!p) return;
-    const m = hammerMul(battle, rt, u, hs, 'undying');
-    if (!(m > 0)) return;
-    hs.lockAt = at;
-    const dur = num(p.undeadable_duration, 8) * m;
+    let dur = 0;
+    for (const h of hs.on.undying) {
+      if (h.spentAt === at) continue;
+      h.spentAt = at;
+      dur = Math.max(dur, num(h.p.undeadable_duration, 8) * h.mul);
+    }
+    if (!(dur > 0)) return;
     u.mem.undyingUntil = battle.time + dur;             // the carrier holds 不死 (holdsUndying)
     u.mem.undyingAt = at;
     c.prevented = true;
     fxOn(battle, 'undying', u, 'item:hammer', 'chess_item_3_09_e', { duration: dur });
   }, PRIO_REVIVE);
-  return hs;
-}
-/** @param {Battle} battle @param {ItemRuntime} rt @param {Unit} u @param {HammerState} hs */
-function hammerRelease(battle, rt, u, hs) {
-  hs.refs = Math.max(0, hs.refs - 1);
-  if (hs.refs > 0 || !hs.scope) { hammerRefresh(battle, rt, u, hs); return; }
-  hs.scope.dispose();
-  hs.scope = null;
-  hs.aspdCur = 0;
+  return S;
 }
 
 // =====================================================================================================================
@@ -479,19 +480,14 @@ const BY_ITEM = {
     S.on('hit', (c) => { if (c.source === u) weaknessRetype(c.dmg, u, c.target); }, 5);
     if (passiveBuff(battle, u, 'item:dualArm', null, { visible: true })) S.track(u, 'item:dualArm');
   },
-  // 蒸汽之心 (维多利亚): hammer effects of the field (see header)
+  // 蒸汽之心: client buff template act1autochess_acarm079_buff ON_BUFF_START, at every deployment: AutoChessFilterCharacterBondIds
+  // victoriaShip (own bonds, no _considerManiShip — a 调和 operator does not count) → CreateEffect (display only), giveHammers
   chess_item_6_05_e(battle, u, rec, S) {
-    const rt = runtime(battle);
-    const hs = hammerAcquire(battle, rt, u);
-    hs.steam++;
-    if (!hs.steamP) hs.steamP = bp(rec, STEAM_BUFF);
-    hammerRefresh(battle, rt, u, hs);
-    S.onDispose(() => { hs.steam = Math.max(0, hs.steam - 1); hammerRelease(battle, rt, u, hs); });
-    // client buff template act1autochess_acarm079_buff ON_BUFF_START: AutoChessFilterCharacterBondIds victoriaShip (own
-    // bonds, no _considerManiShip) → CreateEffect, at every deployment of a 维多利亚 carrier (display only)
-    const show = () => { if (unitBonds(u, battle).includes('victoriaShip')) tplFx(battle, u, 'map_act1autochess_reinforce_02', u); };
-    S.on('deploy', (c) => { if (c.unit === u) show(); });
-    if (onField(u)) show();
+    if (!unitBonds(u, battle).includes('victoriaShip')) return;
+    const p = bp(rec, STEAM_BUFF);
+    if (p) giveHammers(battle, u, p, S);
+    S.on('deploy', (c) => { if (c.unit === u) tplFx(battle, u, 'map_act1autochess_reinforce_02', u); });
+    if (onField(u)) tplFx(battle, u, 'map_act1autochess_reinforce_02', u);
   },
   // 骑士戒律 (卡西米尔): skill start ⇒ 20 s aura: enemies in range ASPD ×attack_speed, move ×move_speed;
   //   + 卡西米尔竞技旗: during the (timed) skill ATK +atk, lethal damage does not retreat it — it falls when the skill ends
@@ -654,11 +650,8 @@ export function installItem(battle, u, itemId, { lent = null } = {}) {
       else applyItemBuff(battle, u, b, S, rec);
     }
     if (hammer) {
-      const hs = hammerAcquire(battle, rt, u);
-      hs.own[hammer.type]++;
-      if (!hs.params[hammer.type]) hs.params[hammer.type] = bp(rec, hammer.bbKey);
-      hammerRefresh(battle, rt, u, hs);
-      S.onDispose(() => { hs.own[hammer.type] = Math.max(0, hs.own[hammer.type] - 1); hammerRelease(battle, rt, u, hs); });
+      const h = addHammer(battle, u, hammer.type, /** @type {ItemParams} */ (bp(rec, hammer.bbKey)), true);
+      S.onDispose(() => removeHammer(battle, u, h));
     }
     for (const b of buffs) { const e = BY_BUFF[b.bbKey]; if (e && e.late) e.run(battle, u, b.p, S, rec); }
     if (byItem) byItem(battle, u, rec, S, grant);
