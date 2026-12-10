@@ -70,6 +70,7 @@
 import { num, talentBb, traitBb, skillRec, up, onHitBy, toggleBuff, once } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
 import { isElite } from '../shared/tier6.js';
+import { FATAL_PRIO } from '../../../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { resolveHit } from '../../../ai.js';
 /** @import { KitFns, KitChess, KitSpec } from '../shared/tier1.js' */
@@ -442,19 +443,19 @@ export default {
         }, { owner: unit });
         // S3: 受到致命伤害时不撤退但会结束技能 (demetr_s3[undeadable]); the return's short 不死
         battle.on('fatal', (c) => {
-          if (c.unit !== unit || c.prevented) return;
+          if (c.unit !== unit) return;   // (no 不死 check in the client's buff: a held one does not keep his skill)
           const st = unit.mem.demetrS3;
           if (st && s3On(unit)) {
             c.prevented = true;
             if (st.undead) return;
             st.undead = true;
-            battle.addBuff(unit, { key: UNDEAD_KEY, flags: { untargetable: true, noBlock: true, healFree: true }, tags: ['skill'], visible: true });
+            battle.addBuff(unit, { key: UNDEAD_KEY, flags: { undying: true, untargetable: true, noBlock: true, healFree: true }, tags: ['skill'], visible: true });
             battle.fx('undying', { x: unit.x, y: unit.y, id: unit.id });
             const act = st.act;
             battle.after(0, () => { if (unit.mem.demetrS3 === st && s3On(unit) && /** @type {SkillRuntime} */ (unit.skill).activations === act) /** @type {SkillRuntime} */ (unit.skill).end('fatal'); }, { owner: unit });
             return;
           }
-        }, { owner: unit, priority: -50 });
+        }, { owner: unit, priority: FATAL_PRIO.later });
       },
     };
   },

@@ -210,7 +210,7 @@ function installEgir(battle, pid, bb, members) {
   // knocked it out again, GitHub #33) [ASSUMED·엔진: the client deploys the card when its automatic deployment starts,
   // after the devour; the same marks resolve]. A knock-out in the devour is otherwise like any other: 被击倒 triggers fire
   // (克莱门莎, 幽灵鲨 …). Its own saver acts first: a kit or item saver that prevents the knock-out is a `fatal` hook
-  // (斯卡蒂's DRE-Y −50, kit savers 10 … −60, 坚固维式重锤 PRIO_REVIVE −100), so the unit is never knocked out and no slot is
+  // (斯卡蒂's DRE-Y, a kit's saver, 坚固维式重锤: constants.js FATAL_PRIO), so the unit is never knocked out and no slot is
   // used; a 复活 (M3茧甲 13, 埃芒加德 12 — items reviveNow, a knock-out and a free redeploy since 0.2.0) answers the
   // knock-out before this hook and marks it `revivedBy`: that knock-out takes no slot (the owner's decision of
   // 2026-10-05: an operator's own revive uses no slot; [ASSUMED] for 埃芒加德, a band, as for M3茧甲, the item revive the

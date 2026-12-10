@@ -40,16 +40,12 @@ export default {
         [S3]: {
           kind: 'duration',
           mods: { atkPct: num(b3.atk) },
+          flags: { undying: true },   // "技能持续期间内干员的生命值始终不会低于1": every HP loss, 流失 included
           onStart({ battle, unit }) {
             battle.removeBuff(unit, STACK_KEY);
             unit.mem.acguadTarget = null;
-            if (unit.mem.acguadUndying) battle.off(unit.mem.acguadUndying);
-            // "技能持续期间内干员的生命值始终不会低于1": every HP loss, 流失 included (a kit saver, as 幽灵鲨 S2)
-            unit.mem.acguadUndying = battle.on('fatal', (c) => { if (c.unit === unit && unit.skill?.active) c.prevented = true; }, { owner: unit, priority: 10 });
           },
           onEnd({ battle, unit }) {
-            if (unit.mem.acguadUndying) battle.off(unit.mem.acguadUndying);
-            unit.mem.acguadUndying = null;
             battle.removeBuff(unit, STACK_KEY);
             unit.mem.acguadTarget = null;
           },

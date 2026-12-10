@@ -1,6 +1,7 @@
 // server/sim/content/kits/ops/op-nearl2.js — 耀骑士临光 (char_1014_nearl2) kit, tier 6.
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
+import { FATAL_PRIO } from '../../../constants.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import {
@@ -113,7 +114,7 @@ function nearl2(bb, chess, def) {
           unit.hp = Math.max(1, unit.s.maxHp * standHp);
           battle.fx('undying', { x: unit.x, y: unit.y, id: unit.id });
           battle.emit('nearl2:knockdown', { unit });
-        }, { owner: unit, priority: -60 });
+        }, { owner: unit, priority: FATAL_PRIO.trait });
       }
     },
     trait: num(tb.atk_scale, 1) > 1 ? { dmgMul: (b, u, t) => (t.blockedBy ? num(tb.atk_scale, 1) : 1) } : null,

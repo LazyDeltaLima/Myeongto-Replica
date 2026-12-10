@@ -193,16 +193,9 @@ test('E: a lethal 流失 inside the switch (a second 阿戈尔 devour mark) — 
   checkInvariants(h.b);
 });
 
-test('a 本体 holding 不死 (a running 坚固维式重锤 window) does not switch: held at 1 HP (PRTS "受到足以致命的伤害且未持有不死的情况下")', { skip }, () => {
-  const { h, g, lethal } = setup({ items: ['chess_item_3_09_e_a'] });
-  lethal();
-  assert.ok(g.trait.doll && !holdsUndying(h.b, g), 'the first lethal hit: the switch, the hammer\'s lock unspent');
-  h.run(2 * DOLL_SWITCH + 13);   // the 8 s window outlasts the switch back (DOLL_SWITCH + 20 s as the 替身 + DOLL_SWITCH)
-  lethal();
-  assert.ok(g.alive && g.trait.doll && holdsUndying(h.b, g), 'the 替身\'s lethal hit sets off the lock: 8 s of 不死');
-  approx(g.hp, 1, 'held at 1 HP');
-  assert.ok(h.runUntil(() => !g.trait.doll && !g.trait.dollSwitching, 10), 'switched back');
-  assert.ok(holdsUndying(h.b, g), 'the window still runs');
+test('a 本体 holding 不死 (a buff with the flag `undying`) does not switch: held at 1 HP (PRTS "受到足以致命的伤害且未持有不死的情况下")', { skip }, () => {
+  const { h, g, lethal } = setup();
+  h.b.addBuff(g, { key: 'test:undying', duration: 8, flags: { undying: true } });
   lethal();
   assert.ok(g.alive && !g.trait.doll && g.form === null, 'no switch while it holds 不死');
   approx(g.hp, 1, 'held at 1 HP');

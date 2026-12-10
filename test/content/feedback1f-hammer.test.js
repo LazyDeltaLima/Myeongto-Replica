@@ -13,7 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec } from '../helpers/battleHarness.js';
-import { PRIO_REVIVE, PRIO_RESPAWN, holdsUndying, lendItemEffects, itemGrants } from '../../server/sim/content/items/battle.js';
+import { PRIO_RESPAWN, holdsUndying, lendItemEffects, itemGrants } from '../../server/sim/content/items/battle.js';
 import { PRIO_BAND_REVIVE } from '../../server/sim/content/bands/battle.js';
 
 const HAMMER = 'chess_item_3_09_e_a';
@@ -157,7 +157,7 @@ test('F1 坚固维式重锤 in front of an 阿戈尔: the battle-start devour sp
 
 test('F1 坚固维式重锤 + M3茧甲: the lock comes before the revive whatever the equip order (PRTS: a revive acts on 退场)', () => {
   // revive items: a `death` hook (after every 不死 — a fatal saver), before 埃芒加德's
-  assert.ok(Number.isFinite(PRIO_REVIVE) && PRIO_RESPAWN > PRIO_BAND_REVIVE, 'revive items before 埃芒加德');
+  assert.ok(PRIO_RESPAWN > PRIO_BAND_REVIVE, 'revive items before 埃芒加德');
   for (const items of [[M3, HAMMER], [HAMMER, M3]]) {
     const c = carrier(items);
     const log = fxLog(c.h, c.u);

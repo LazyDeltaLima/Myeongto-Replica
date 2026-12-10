@@ -78,7 +78,7 @@
 //   （地块已不合法/标志物已不存在）自身将被击倒").
 
 import { num, talentBb, traitBb, skillRec, batMod, installAura, up } from '../shared/tier1.js';
-import { COLS, TICK, AUTO_TRIGGER_INTERVAL } from '../../../constants.js';
+import { COLS, FATAL_PRIO, TICK, AUTO_TRIGGER_INTERVAL } from '../../../constants.js';
 import { chainHealNext } from '../../../ai.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -334,7 +334,7 @@ export default {
                 return;
               }
               battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY, back: 1, k: 'monstr:s3back' }); // RespawnEnd's sound
-              unit.mem.mUndeadUntil = battle.time + RETURN_UNDEAD;
+              battle.addBuff(unit, { key: 'skill:monstr:returnUndead', duration: RETURN_UNDEAD, flags: { undying: true } });
             }, { owner: unit });
           },
         },
@@ -424,21 +424,16 @@ export default {
           if (!skillOn(unit, S3) || !unit.mem.mHome || unit.mem.mFatal || !up(unit)) return;
           battle.loseHp(unit, num(b3.damage_per_second) * S3_BLEED_IV, { source: unit, silent: true, tags: [TAG_S3_BLEED] });   // (silent: as the 重构体's)
         }, { owner: unit });
-        // S3 不死; the 1 s 不死 after the return
+        // S3 不死 (no 不死 check in the client's buff: a held one does not keep her skill)
         battle.on('fatal', (c) => {
-          if (c.unit !== unit) return;
-          if (skillOn(unit, S3) && unit.mem.mHome) {
-            c.prevented = true;
-            if (!unit.mem.mFatal) {
-              unit.mem.mFatal = true;
-              battle.addBuff(unit, { key: S3_UNDEAD_KEY, flags: { untargetable: true, noBlock: true }, tags: ['skill'] });
-              battle.releaseBlocked(unit);
-              battle.fx('undying', { x: unit.x, y: unit.y, id: unit.id });
-            }
-            return;
-          }
-          if (battle.time < num(unit.mem.mUndeadUntil, -Infinity) - 1e-9) c.prevented = true;
-        }, { owner: unit, priority: 10 });
+          if (c.unit !== unit || !skillOn(unit, S3) || !unit.mem.mHome) return;
+          c.prevented = true;
+          if (unit.mem.mFatal) return;
+          unit.mem.mFatal = true;
+          battle.addBuff(unit, { key: S3_UNDEAD_KEY, flags: { undying: true, untargetable: true, noBlock: true }, tags: ['skill'] });
+          battle.releaseBlocked(unit);
+          battle.fx('undying', { x: unit.x, y: unit.y, id: unit.id });
+        }, { owner: unit, priority: FATAL_PRIO.later });
       },
     };
   },

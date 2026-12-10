@@ -60,7 +60,7 @@ import { toLocal, frontOf } from './dir.js';
 import { isHpLoss } from './damage.js';
 import { absoluteRangeKeys } from './targeting.js';
 import { bodyKeys, bodyInRange, bodyInRangeTile } from './body.js';
-import { COLS, CHAIN_RADIUS } from './constants.js';
+import { COLS, CHAIN_RADIUS, FATAL_PRIO } from './constants.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit, ProfessionState } from './units.js' */
 /** @import { Buff } from './battle/status.js' */
@@ -246,8 +246,8 @@ const installCharger = (battle, unit) => {
 /**
  * 傀儡师 (dollkeeper) trait "受到致命伤时不撤退，切换成<替身>作战（替身阻挡数为0），持续20秒后自身再次替换<替身>" with the
  * branch rules of PRTS 分支特性信息 傀儡师: a lethal hit on the <本体> (one it survives with 不死 does not count: "受到足以致命的
- * 伤害且未持有不死的情况下" — a skill's / talent's own 不死 runs earlier, a running 坚固维式重锤 window just before this hook,
- * items/battle.js PRIO_UNDYING_HELD −99) starts a switch animation, after which the operator fights as its <替身> for the
+ * 伤害且未持有不死的情况下") starts a switch animation — the trait is a talent buff, so it answers the hit before a
+ * 坚固维式重锤 the operator carries, which is spent by the same hit (constants.js FATAL_PRIO) —, after which the operator fights as its <替身> for the
  * trait's 20 s (bb duration) holding 阻回; then it switches back the same way. A switch animation clears the operator's
  * Buffs and its 技力 and resets its HP to the max of the form it switches to; during one the operator holds 不死, 无敌, 阻回,
  * 禁疗, 孤立, 强制缴械 and is immune to 眩晕 / 冻结 / 睡眠 (official client: `ghost2_switchbegin` / `kazema_switchbegin`
@@ -304,7 +304,7 @@ const installDollkeeper = (battle, unit) => {
     if (unit.deployed) battle.refreshRange(unit);
   };
   // a switch animation: "切换动画开始时会清除自身一切Buff" (header: the running skill and the statuses), then 2 s of 不死
-  // (the fatal hook below) 无敌 阻回 禁疗 孤立 强制缴械 and 眩晕 / 冻结 / 睡眠 immunity (beforeStatus below). "切换途中重设自身
+  // (a 流失 ignores 无敌) 无敌 阻回 禁疗 孤立 强制缴械 and 眩晕 / 冻结 / 睡眠 immunity (beforeStatus below). "切换途中重设自身
   // 生命至最大值": the HP is set to the max at the start (enter / leave) and again when the switch ends, so she always
   // leaves it at full HP — a lethal 流失 inside the switch (无敌 does not stop it, 不死 holds it at 1 HP: a later 阿戈尔
   // devour mark on her) used to leave her the 替身's 20 s at 1 HP (community report #2)
@@ -330,7 +330,7 @@ const installDollkeeper = (battle, unit) => {
       key: 'trait:dollSwitching', duration: DOLL_SWITCH, onExpire: ended, onRemove: done,
       // noHeal refuses another unit's heal; healFree is 禁疗 (damage.js: a self-heal is 0 too, regen excepted). The
       // window still ends at full HP — onExpire writes it, it does not heal.
-      flags: { invulnerable: true, noSp: true, noHeal: true, healFree: true, isolated: true, disarm: true },
+      flags: { undying: true, invulnerable: true, noSp: true, noHeal: true, healFree: true, isolated: true, disarm: true },
     });
   };
   const leave = () => {
@@ -370,10 +370,9 @@ const installDollkeeper = (battle, unit) => {
   };
   battle.on('fatal', (ctx) => {
     if (ctx.unit !== unit || ctx.prevented) return;
-    if (unit.trait.dollSwitching) { ctx.prevented = true; return; } // 不死 while switching (a 流失 ignores 无敌)
-    if (unit.trait.doll) return;                                   // the 替身 is knocked out
+    if (unit.trait.doll) return;   // the 替身 is knocked out
     ctx.prevented = enter();
-  }, { owner: unit, priority: -100 });
+  }, { owner: unit, priority: FATAL_PRIO.talent });
   battle.on('dollSwitch', (ctx) => { if (ctx.unit === unit && !ctx.done) ctx.done = enter(); }, { owner: unit });
   battle.on('beforeStatus', (ctx) => {
     if (ctx.target === unit && unit.trait.dollSwitching && DOLL_SWITCH_IMMUNE.has(ctx.status)) ctx.cancel = true;

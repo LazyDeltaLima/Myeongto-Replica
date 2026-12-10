@@ -34,7 +34,7 @@
 
 import { num, talentBb, traitBb, skillRec, batMod, up } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
-import { COLS } from '../../../constants.js';
+import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { hasHp } from '../../../damage.js';
 import { weaknessRetype } from '../../items/shared.js';
 /** @import { KitFns, KitChess, Grid } from '../shared/tier1.js' */
@@ -217,7 +217,7 @@ export default {
             ctx.prevented = true;
             toOrpheus(battle, unit, sub);
             setMode('s3_2');
-          }, { owner: unit, priority: -99.5 });   // after a held 不死 (items/battle.js −99), before the trait (−100)
+          }, { owner: unit, priority: FATAL_PRIO.talent });   // makoto_tr, the trait's own buff
         }
 
         // the per-tick persona work: S1's heal-or-attack choice, S2's kill aura, S3_2's heals

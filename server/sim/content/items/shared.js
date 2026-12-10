@@ -63,16 +63,11 @@ export const isAddition = (/** @type {DmgLike | null | undefined} */ dmg) => !!(
 /** An ally built from an enemy record — PRTS's 敌人类我方单位 (炎佑 enemy_9012_acloon). */
 export const ENEMY_RECORD = /^enemy_/;
 
-/** 'fatal' priorities (items/battle.js header). */
-export const PRIO_REVIVE = -100;
-/** A running 坚固 window (不死 held): before a 傀儡师's switch to its 替身 at −100 — see the items/battle.js header. */
-export const PRIO_UNDYING_HELD = PRIO_REVIVE + 1;
 /**
  * 'death' priority of the items' 复活 (M3茧甲): it acts on the knock-out, so after every `fatal` saver (不死 included) —
  * before 埃芒加德 (12), 阿戈尔 5's revive (11) and 不屈 (10). See the items/battle.js header and reviveNow.
  */
 export const PRIO_RESPAWN = 13;
-export const PRIO_FREE_UNDYING = 20;
 
 // =====================================================================================================================
 // membership / carrying

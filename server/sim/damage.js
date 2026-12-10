@@ -588,8 +588,10 @@ export function applyHpLoss(battle, source, target, amount, dmg) {
     target.hp -= amount;
     if (target.hp <= 0) {
       target.hp = 0;
-      if (battle._hooks.fatal) {
-        const fctx = { unit: target, source: hs, credit: source, dmg, amount, prevented: false };
+      // 不死 (flag `undying`) holds before any saver runs; the savers still see the hit (constants.js FATAL_PRIO)
+      const undying = !!target.s.flags.undying;
+      if (undying || battle._hooks.fatal) {
+        const fctx = { unit: target, source: hs, credit: source, dmg, amount, prevented: undying };
         battle.emit('fatal', fctx);
         if (fctx.prevented && target.alive) { if (target.hp < 1) target.hp = Math.min(1, target.s.maxHp); }
       }

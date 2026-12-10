@@ -2,6 +2,7 @@
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
 import { num, defOf, talentBb, traitBb, altSkills, statSkill, fx } from '../shared/tier3.js';
+import { FATAL_PRIO } from '../../../constants.js';
 import { hasPower } from '../shared/powers.js';
 /** @import { KitFns, KitSpec } from '../shared/tier1.js' */
 
@@ -54,7 +55,7 @@ export default {
           battle.addBuff(unit, { key: 'trait:skadi_tide', mods: { hpMul: Math.max(0.05, hpMul), aspd: num(tb.attack_speed) }, visible: true });
           unit.hp = Math.max(1, unit.s.maxHp * num(tb.hp_ratio, 1));
           fx(battle, 'revive', unit, { module: true });
-        }, { owner: unit, priority: -50 });
+        }, { owner: unit, priority: FATAL_PRIO.lowest });
       };
     }
     // DRE-X "攻击被阻挡的敌人时攻击力提升至115%" (blocked by anyone)

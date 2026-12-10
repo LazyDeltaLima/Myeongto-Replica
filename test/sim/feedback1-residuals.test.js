@@ -101,7 +101,7 @@ test('信仰搅拌机 S2 steps aside while she holds 不死 (坚固维式重锤\
   assert.equal(h.b.errorCount, 0);
 });
 
-test('信仰搅拌机 S2 guards again in a new deployment although the old 不死 window has not run out (holdsUndying is per deployment)', () => {
+test('a redeployed 信仰搅拌机 has her 坚固维式重锤 anew, ahead of S2\'s guard; the old 不死 window ended with its deployment', () => {
   const id = 'chess_char_4_01_a';
   const h = makeBattle({
     defs: { enemies: { e_hit: enemyRec({ key: 'e_hit', hp: 1e8, atk: 0, speed: 0 }) } },
@@ -122,7 +122,12 @@ test('信仰搅拌机 S2 guards again in a new deployment although the old 不�
   h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
   const ammo = u.skill.ammoLeft;
   lethal();
+  assert.ok(u.alive && holdsUndying(h.b, u), 'the new deployment\'s lock takes the first lethal hit');
+  assert.equal(u.skill.ammoLeft, ammo, 'no bullet spent');
+  h.run(8.2);
+  const left = u.skill.ammoLeft;                      // (her attacks spent some)
+  lethal();
   assert.ok(u.alive, 'S2 blocks it');
-  assert.equal(u.skill.ammoLeft, ammo - 30, 'she holds no 不死 in this deployment: S2 spends its bullets');
+  assert.equal(u.skill.ammoLeft, left - 30, 'the window over: S2 spends its bullets');
   assert.equal(h.b.errorCount, 0);
 });

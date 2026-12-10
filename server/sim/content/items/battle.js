@@ -26,11 +26,11 @@
 // core bond is active). Combo partners (bbStr.equip_chess_id / other_equip) are item keys without the _a/_b suffix:
 // either quality satisfies them; lent items count as carried. Both are evaluated live, at the moment of use.
 //
-// Hook priorities (non-default): 'fatal' — consumable death savers run LAST, so a skill's / talent's own undying (kits
-// use 10 … −60) never wastes a charge: 坚固维式重锤's lock (异常效果 不死, once per deployment — deploymentOf) at
-// PRIO_REVIVE −100 and its running windows, held by one battle-level hook, at PRIO_UNDYING_HELD −99 — before a 傀儡师's
-// switch to its 替身 (professions.js, −100: PRTS 分支特性信息 傀儡师 "受到足以致命的伤害且未持有不死的情况下"), while the
-// lock itself still comes after that switch (as in 0.1.1). The 复活 — M3茧甲 here, 埃芒加德's band (bands/battle.js) —
+// Hook priorities (non-default): 'fatal' — the client's order (constants.js FATAL_PRIO): 坚固维式重锤's lock (异常效果 不死,
+// once per deployment — deploymentOf) answers at the items' place, after the talents and before the modules' traits, the
+// skills and the savers other units give; one lent or given in mid-deployment in the order it came. Its buff does not ask
+// whether a 不死 already holds, so every lethal hit spends it, one that another saver stops too (공식 클라에서 확인;
+// docs/rules/sim.md 「치명타 한 번에 도는 불사의 차례」). The 复活 — M3茧甲 here, 埃芒加德's band (bands/battle.js) —
 // act on the knock-out itself: PRTS 卫戍协议：盟约 下半/PRTS盟约记录 备注 "“复活”的实现方式为：受益者因移动之外的原因退场时下
 // 次部署的再部署时间和费用归零" — the unit IS knocked out (its `death` hooks, every 被击倒时 effect, run) and its next
 // deployment, at once, free, where it lies, is a deployment like any other (部署时 effects, SP reset, a new lock): a
@@ -39,7 +39,7 @@
 // report F1 after 0.1.0: with the 茧甲 equipped first the revive ran first and the first lethal hit showed no lock). Until
 // 0.2.0 both revived in place (`fatal` savers at −101 / −110): no 被击倒时 / 部署时 effect fired (community report
 // 「像砾和瑕光这种死亡和部署的叠层效果，如果有艾芒加德的3次复活似乎是无法触发」).
-// 骑士戒律's free in-skill undying runs early (20). Flat damage reduction 'hit' −10 (after the other damage modifiers).
+// 骑士戒律's free in-skill undying is a 不死 held while the skill runs (flag `undying`). Flat damage reduction 'hit' −10 (after the other damage modifiers).
 // Proc damage dealt by items carries the tag 'item' and never re-triggers item procs.
 //
 // Hammers (灼燃 / 坚固 / 加速 / 战栗 / 电流维式重锤) — one hammer runtime per unit, holding the hammer effect buffs on it as the
@@ -55,9 +55,10 @@ import {
   num, itemRecord, dataFile, itemKeyOf, itemIdOfKey, buffsOf, isOp, onField, unitBonds, isGroundOp, passiveBuff, fxOn, tplFx,
   itemsOf, directMods, playerOps,
 } from '../support/index.js';
+import { FATAL_PRIO } from '../../constants.js';
 import { hasHp } from '../../damage.js';
 import {
-  PRIO_REVIVE, PRIO_UNDYING_HELD, PRIO_FREE_UNDYING, partnerOf, isProc, procTags, chance, memberOf, runtime, grantsOf, carries,
+  partnerOf, isProc, procTags, chance, memberOf, runtime, grantsOf, carries,
   onDamageEnemies, weaknessRetype, late,
 } from './shared.js';
 import { BUFFS as DAMAGE } from './effects/damage.js';
@@ -79,16 +80,17 @@ import { BUFFS as BOND } from './effects/bond.js';
  *   dispose: () => void, until?: number, lender?: Unit }} Grant
  * One hammer effect buff on a unit (header): a hammer it carries or is lent (`own`) or one given by 蒸汽之心 / 终极维式重锤;
  * `mul` its doubling, `spentAt` the deployment (deploymentOf) whose 坚固 lock it has spent, `lastAt` the deployment it ends
- * with, once its giver is gone.
- * @typedef {{ type: string, p: ItemParams, own: boolean, mul: number, spentAt: string | null, lastAt: string | null }} HammerBuff
+ * with, once its giver is gone; `lateHook` the own 'fatal' hook of a 坚固 buff gained in mid-deployment (hammerHooks).
+ * @typedef {{ type: string, p: ItemParams, own: boolean, mul: number, spentAt: string | null, lastAt: string | null,
+ *   lateHook: Hook | null }} HammerBuff
  * The per-unit hammer runtime (hammerState): every hammer buff, the enabled ones per type, the hooks they share.
  * @typedef {{ all: HammerBuff[], on: Record<string, HammerBuff[]>, scope: Scope | null, aspdCur: number }} HammerState
  * A queued buff of an override group (joinOverrideGroup).
  * @typedef {{ b: { bbKey: string | null, p: ItemParams }, S: Scope, rec: ItemRec }} OverrideEntry
- * The battle's item runtime (items/shared.js runtime): grants per unit, hammer states, the 坚固 hook, the
+ * The battle's item runtime (items/shared.js runtime): grants per unit, hammer states, the
  * override groups and the copy counter.
  * @typedef {{ grants: Map<Unit, Map<string, Grant>>, hammers: Map<Unit, HammerState>,
- *   lends: Map<unknown, unknown>, undyingHook?: unknown,
+ *   lends: Map<unknown, unknown>,
  *   override?: Map<Unit, Map<string | null, OverrideEntry[]>>, copySeq?: number }} ItemRuntime
  * An item-keyed behaviour (BY_ITEM).
  * @typedef {(battle: Battle, u: Unit, rec: ItemRec, S: Scope, grant: Grant) => void} ItemKeyed
@@ -96,7 +98,7 @@ import { BUFFS as BOND } from './effects/bond.js';
  */
 
 export {
-  PRIO_REVIVE, PRIO_UNDYING_HELD, PRIO_RESPAWN, memberOf, carries, reviveNow, weaknessRetype, addShieldLayer,
+  PRIO_RESPAWN, memberOf, carries, reviveNow, weaknessRetype, addShieldLayer,
 } from './shared.js';
 
 /** 蒸汽之心's buff (the hammer list; 终极维式重锤's too, in 规程). */
@@ -123,7 +125,7 @@ function teamHammers(battle, u, { others = false } = {}) {
  */
 function giveHammers(battle, u, p, S) {
   for (const type of teamHammers(battle, u, { others: true })) {
-    const h = addHammer(battle, u, type, p, false);
+    const h = addHammer(battle, u, type, p, false, S.late);
     S.onDispose(() => {
       if (onField(u)) h.lastAt = deploymentOf(u);
       else removeHammer(battle, u, h);
@@ -262,6 +264,8 @@ class Scope {
     /** @type {Array<() => void>} */
     this.fns = [];
     this.disposed = false;
+    /** a lent grant given to a unit on the field: its buffs come after everything the unit was deployed with */
+    this.late = false;
   }
   /** @param {string} part */
   key(part) { return `${this.tag}:${part}`; }
@@ -342,20 +346,12 @@ function hammerState(rt, u) {
 export function deploymentOf(u) { return `${u.deploySeq}`; }
 
 /**
- * Does `u` hold 坚固维式重锤's 不死 right now — a window started in this deployment that has not run out? The window lives
- * on the unit (`mem.undyingUntil`, `mem.undyingAt`) and a battle-level hook holds it (hammerHooks), so it outlives the
- * grant that started it — a lend running out mid-window leaves the 不死 for its 8 s (043 creates it as a buff of its own,
- * not a derived one) — and ends with the deployment. 信仰搅拌机 S2 steps aside while it holds (kits/ops/op-rmixer.js).
- * A content 不死 window counts too: a buff with the flag `undying` (upstream's 自选 淬羽赫默 S3 无畏者协议 set one —
- * its own battle-level hook held it; no kit here does), so the savers that do not spend themselves while a 不死 holds ("_dontConsumeWhenUndeadable":
- * 左乐, 莱恩哈特, 信仰搅拌机) step aside for it as well.
+ * Does `u` hold 不死 right now — a buff with the flag `undying` (the client's UNDEADABLE: damage.js applyHpLoss keeps its HP
+ * at 1 or more)? 坚固维式重锤's window is one: a buff of its own, not a derived one, so it outlives the grant that started it
+ * (a lend running out mid-window leaves the 不死 for its 8 s) and ends with the deployment.
  * @param {Battle} battle @param {Unit | null | undefined} u
  */
-export function holdsUndying(battle, u) {
-  if (!u) return false;
-  if (u.mem.undyingAt != null && battle.time < u.mem.undyingUntil && u.mem.undyingAt === deploymentOf(u)) return true;
-  return !!(u.s && u.s.flags.undying);
-}
+export function holdsUndying(battle, u) { return !!(u && u.s && u.s.flags.undying); }
 /**
  * Enabled hammer buffs, their doubling and the ASPD they give, after a hammer came or went and at each deployment.
  * @param {Battle} battle @param {Unit} u @param {HammerState} hs
@@ -378,12 +374,21 @@ function hammerRefresh(battle, u, hs) {
   else battle.removeBuff(u, hs.scope.key('aspd'));
 }
 
-/** @param {Battle} battle @param {Unit} u @param {string} type @param {ItemParams} p @param {boolean} own @returns {HammerBuff} */
-function addHammer(battle, u, type, p, own) {
+/**
+ * @param {Battle} battle @param {Unit} u @param {string} type @param {ItemParams} p @param {boolean} own
+ * @param {boolean} late gained in mid-deployment (a lent item), not with the unit's own items
+ * @returns {HammerBuff}
+ */
+function addHammer(battle, u, type, p, own, late) {
   const hs = hammerState(runtime(battle), u);
   /** @type {HammerBuff} */
-  const h = { type, p, own, mul: 1, spentAt: null, lastAt: null };
+  const h = { type, p, own, mul: 1, spentAt: null, lastAt: null, lateHook: null };
   hs.all.push(h);
+  if (late && type === 'undying') {
+    h.lateHook = battle.on('fatal', (/** @type {FatalEv} */ c) => {
+      if (c.unit === u && hs.on.undying.includes(h)) spendLocks(battle, u, c, [h]);
+    }, { owner: u, priority: FATAL_PRIO.later });
+  }
   if (!hs.scope) hs.scope = hammerHooks(battle, u, hs);
   hammerRefresh(battle, u, hs);
   return h;
@@ -395,23 +400,19 @@ function removeHammer(battle, u, h) {
   const i = hs.all.indexOf(h);
   if (i < 0) return;
   hs.all.splice(i, 1);
+  dropLateHook(battle, h);
   hammerRefresh(battle, u, hs);
 }
 
 /** The hooks every hammer buff of `u` runs through. @param {Battle} battle @param {Unit} u @param {HammerState} hs */
 function hammerHooks(battle, u, hs) {
-  const rt = runtime(battle);
-  // every running 坚固 window of the battle (holdsUndying): one hook that no grant owns, ahead of every lock hook and of a
-  // 傀儡师's switch to its 替身 (PRIO_UNDYING_HELD: a 本体 holding 不死 does not switch)
-  if (!rt.undyingHook) {
-    rt.undyingHook = battle.on('fatal', (/** @type {FatalEv} */ c) => { if (!c.prevented && holdsUndying(battle, c.unit)) c.prevented = true; }, { priority: PRIO_UNDYING_HELD });
-  }
   const S = new Scope(battle, u, `item:hammer#${u.id}`);
   // a new deployment: the buffs a gone giver left behind ended with the last one
   S.on('deploy', (c) => {
     if (c.unit !== u) return;
     const at = deploymentOf(u);
     hs.all = hs.all.filter((h) => h.lastAt == null || h.lastAt === at);
+    for (const h of hs.all) dropLateHook(battle, h);   // gained anew with the other items
     hammerRefresh(battle, u, hs);
   });
   // 灼燃: arts damage also deals burn (元素损伤) = damage_scale × damage, per buff — not on a killing blow (the hook runs
@@ -445,26 +446,35 @@ function hammerHooks(battle, u, hs) {
       c.dmg.resIgnorePct += num(h.p.magic_resist_penetrate);
     }
   });
-  // 坚固: the first lethal hit of each deployment (deploymentOf) ⇒ HP never below 1 for undeadable_duration s — the
-  // window, held by the battle-level hook above. A new deployment re-arms the lock and leaves a window still running
-  // behind (the retreat ends the unit's states). Any lethal HP loss sets it off, an ally's (the 阿戈尔 battle-start
-  // devour, "造成5000点物理伤害") or the carrier's own (源石溶剂) included.
+  // 坚固: the first lethal hit of each deployment (deploymentOf) ⇒ HP never below 1 for undeadable_duration s, whether or
+  // not a 不死 held already or another saver stops the hit (header). A new deployment re-arms the lock; the retreat ended
+  // the window. Any lethal HP loss sets it off, an ally's (the 阿戈尔 battle-start devour, "造成5000点物理伤害") or the
+  // carrier's own (源石溶剂) included.
   S.on('fatal', (c) => {
-    if (c.unit !== u || c.prevented) return;
-    const at = deploymentOf(u);
-    let dur = 0;
-    for (const h of hs.on.undying) {
-      if (h.spentAt === at) continue;
-      h.spentAt = at;
-      dur = Math.max(dur, num(h.p.undeadable_duration, 8) * h.mul);
-    }
-    if (!(dur > 0)) return;
-    u.mem.undyingUntil = battle.time + dur;             // the carrier holds 不死 (holdsUndying)
-    u.mem.undyingAt = at;
-    c.prevented = true;
-    fxOn(battle, 'undying', u, 'item:hammer', 'chess_item_3_09_e', { duration: dur });
-  }, PRIO_REVIVE);
+    if (c.unit === u) spendLocks(battle, u, c, hs.on.undying.filter((h) => !h.lateHook));
+  }, FATAL_PRIO.item);
   return S;
+}
+
+/** The lethal hit `c` spends the 坚固 locks `list` of `u`. @param {Battle} battle @param {Unit} u @param {FatalEv} c @param {HammerBuff[]} list */
+function spendLocks(battle, u, c, list) {
+  const at = deploymentOf(u);
+  let dur = 0;
+  for (const h of list) {
+    if (h.spentAt === at) continue;
+    h.spentAt = at;
+    dur = Math.max(dur, num(h.p.undeadable_duration, 8) * h.mul);
+  }
+  if (!(dur > 0)) return;
+  battle.addBuff(u, { key: 'item:hammer:undying', duration: dur, refresh: 'replace', flags: { undying: true } });
+  c.prevented = true;
+  fxOn(battle, 'undying', u, 'item:hammer', 'chess_item_3_09_e', { duration: dur });
+}
+
+/** @param {Battle} battle @param {HammerBuff} h */
+function dropLateHook(battle, h) {
+  if (h.lateHook) battle.off(h.lateHook);
+  h.lateHook = null;
 }
 
 // =====================================================================================================================
@@ -509,7 +519,7 @@ const BY_ITEM = {
       if (partner && carries(battle, u, partner) && c.skill && c.skill.isTimed) {
         combo = true;
         doomed = false;
-        S.buff(u, { key: comboKey, mods: directMods({ atk: num(p.atk) }) });
+        S.buff(u, { key: comboKey, mods: directMods({ atk: num(p.atk) }), flags: { undying: true } });
       }
     });
     S.on('skillEnd', (c) => {
@@ -522,10 +532,8 @@ const BY_ITEM = {
       }
     });
     S.on('fatal', (c) => {
-      if (c.unit !== u || c.prevented || !combo) return;
-      c.prevented = true;
-      doomed = true;
-    }, PRIO_FREE_UNDYING);
+      if (c.unit === u && combo) doomed = true;   // whichever 不死 holds her up ([ex] only notes the hit)
+    }, FATAL_PRIO.later);
     S.every(0.5, () => {
       if (battle.time >= until || !onField(u)) return;
       for (const e of battle.enemiesInKeys(u.rangeKeys, u, { canHitFly: true })) {
@@ -635,6 +643,7 @@ export function installItem(battle, u, itemId, { lent = null } = {}) {
   const copies = lent ? 0 : [...gm.values()].filter((g) => !g.lent && g.id === itemId).length;
   const tag = lent ? lent.tag : copies ? `#${(rt.copySeq = (rt.copySeq || 0) + 1)}` : '';
   const S = new Scope(battle, u, `item:${itemId}${tag}`);
+  S.late = !!lent && onField(u);
   const grant = /** @type {Grant} */ ({ gid, id: itemId, key, lent: !!lent, scope: S, timer: null, dispose: /** @type {() => void} */ (/** @type {unknown} */ (null)) });
   if (lent) grant.lender = lent.lender;
   grant.dispose = () => {
@@ -650,7 +659,7 @@ export function installItem(battle, u, itemId, { lent = null } = {}) {
       else applyItemBuff(battle, u, b, S, rec);
     }
     if (hammer) {
-      const h = addHammer(battle, u, hammer.type, /** @type {ItemParams} */ (bp(rec, hammer.bbKey)), true);
+      const h = addHammer(battle, u, hammer.type, /** @type {ItemParams} */ (bp(rec, hammer.bbKey)), true, S.late);
       S.onDispose(() => removeHammer(battle, u, h));
     }
     for (const b of buffs) { const e = BY_BUFF[b.bbKey]; if (e && e.late) e.run(battle, u, b.p, S, rec); }

@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-sbell2.js — 圣聆初雪 (char_1046_sbell2) kit, tier 6.
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
-import { COLS } from '../../../constants.js';
+import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { bodyInKeys } from '../../../body.js';
 import { num, tbb, moduleBb, live, keyOf, enemiesIn, isTok, instantKind, AROUND8, aura } from '../shared/tier6.js';
 import { hypot } from '../../../detmath.js';
@@ -185,7 +185,7 @@ function sbell2(bb, chess, def) {
         if (selfFreeze > 0) battle.applyStatus(unit, 'freeze', { duration: selfFreeze, source: unit, force: true });
         if (eFreeze > 0) for (const e of enemiesIn(battle, unit)) battle.applyStatus(e, 'freeze', { duration: eFreeze, source: unit });
         battle.fx('blessing', { x: unit.x, y: unit.y, id: unit.id });
-      }, { owner: unit, priority: -50 });
+      }, { owner: unit, priority: FATAL_PRIO.talent });
     } },
   ];
   if (num(mod.damage_scale) > 0) {

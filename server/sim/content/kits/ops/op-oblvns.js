@@ -41,7 +41,7 @@
 // without reaching it, so a lasting organ would stop hitting what stands near her [추정·미조사: the client's tracing
 // steering is not checked] (docs/rules/diy.md 「사키코 S2」).
 
-import { COLS } from '../../../constants.js';
+import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { dirVec } from '../../../dir.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
 import { attackTiming } from '../../../ai.js';
@@ -522,14 +522,14 @@ function sakiko(bb, chess, def) {
         }, { owner: unit });
         // Fever: a fatal hit does not knock her out while S3 runs in Fever; she leaves when the Fever ends
         battle.on('fatal', (c) => {
-          if (c.unit !== unit || !unit.skill?.active || unit.skill.id !== 'skchr_oblvns_3' || !inFever(battle, unit)) return;
+          if (c.unit !== unit || c.prevented || !unit.skill?.active || unit.skill.id !== 'skchr_oblvns_3' || !inFever(battle, unit)) return;
           c.prevented = true;
           if (!unit.mem.feverLeave) {
             unit.mem.feverLeave = true;
             const f = feverOf(battle, unit);
             battle.after(Math.max(0.05, f.until - battle.time), () => { unit.mem.feverLeave = false; if (live(unit)) battle.retreat(unit, { reason: 'retreat', dying: true }); }, { owner: unit });
           }
-        }, { owner: unit });
+        }, { owner: unit, priority: FATAL_PRIO.lowest });
       }
     },
   };

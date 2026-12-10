@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-swire2.js — 琳琅诗怀雅 (char_1033_swire2) kit, tier 3.
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
-import { COLS } from '../../../constants.js';
+import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { bodyInRangeTile } from '../../../body.js';
 import {
   num, defOf, talentBb, moduleTalentBb, selectedId, altSkills, alive, gridKeys, fx, textNum, freeTile,
@@ -277,7 +277,7 @@ export default {
             ctx.prevented = true;
             unit.hp = Math.max(1, unit.s.maxHp * num(t1.hp_ratio, 0.7));
             fx(battle, 'revive', unit, { cost });
-          }, { owner: unit });
+          }, { owner: unit, priority: FATAL_PRIO.talent });
         } },
       ],
     };

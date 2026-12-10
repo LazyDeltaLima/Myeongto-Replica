@@ -1,14 +1,13 @@
-// Community report of 2026-10-06 「维多利亚的锁血锤和烛煌的锁血只生效了一个」 (item 5): both work, one after the other. On
-// 烛煌's lethal hit her talent 绝处重燃 (kit `fatal` −50: 倒地, 6000 barrier, PRTS 备注 「次数不限」 outside 【重燃】) comes first;
-// 坚固维式重锤's once-per-deployment 不死 lock (PRIO_REVIVE −100: consumable savers run last, so a talent's own undying never
-// wastes the charge — items/battle.js header, DESIGN §21.21 / §22) waits for a lethal hit while she is 倒地, then holds her
-// at 1 HP for 8 s. No source gives that order (the official autochess hammer buff is not in the client's buff templates);
-// the owner kept it (the owner's decision of 2026-10-07: 绝处重燃 first, then the lock; DESIGN §25.21.1).
+// Community report of 2026-10-06 「维多利亚的锁血锤和烛煌的锁血只生效了一个」 (item 5). The official client answers one lethal hit
+// with every buff the unit holds (constants.js FATAL_PRIO, docs/rules/sim.md 「치명타 한 번에 도는 불사의 차례」): 烛煌's
+// blaze2_t_2 puts her 倒地 and 坚固维式重锤's buff opens its 8 s of 不死 on the same hit, neither asking about the other. The
+// hammer used to wait for a lethal hit while she was 倒地 (maintainer decision 2026-10-07, withdrawn 2026-12-10).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
+import { holdsUndying } from '../../server/sim/content/items/battle.js';
 
 const REAL = { skip: !hasGeneratedData() };
 
@@ -21,24 +20,26 @@ function run(items) {
     timeLimit: 120, seed: 3,
   });
   const u = h.unit('chess_char_5_03_b');
-  const out = { downedAt: null, lockAt: null, deathAt: null };
+  const out = { downedAt: null, heldAt: null, heldTo: null, deathAt: null };
   h.b.every(2, () => { const e = h.b.enemies.find((x) => x.alive); if (e && u.alive) h.b.dealDamage(e, u, { amount: 3000, type: 'true', canDodge: false }); });
   h.b.on('death', (c) => { if (c.unit === u && out.deathAt == null) out.deathAt = h.b.time; }, { priority: -1000 });
   h.step(); // the battle-start deployment
   while (!h.b.finished && h.b.time < 60 && u.alive) {
     h.step();
     if (out.downedAt == null && u.mem.downed) out.downedAt = h.b.time;
-    if (out.lockAt == null && u.mem.undyingUntil != null) out.lockAt = h.b.time;
+    if (holdsUndying(h.b, u)) { out.heldAt ??= h.b.time; out.heldTo = h.b.time; }
   }
   return out;
 }
 
-test('烛煌 + 坚固维式重锤: 绝处重燃 on the first lethal hit, the lock on the next one while 倒地, death 8 s later', REAL, () => {
+test('烛煌 + 坚固维式重锤: one lethal hit puts her 倒地 and opens the hammer\'s 8 s', REAL, () => {
   const w = run(['chess_item_3_09_e_a']);
   assert.ok(w.downedAt != null && w.downedAt < 2.1, `倒地 at the first lethal hit (2 s), got ${w.downedAt}`);
-  assert.ok(w.lockAt != null && w.lockAt > 7.9 && w.lockAt < 8.1, `the lock at the hit that breaks the barrier (8 s), got ${w.lockAt}`);
-  assert.ok(Math.abs(w.deathAt - 16) < 0.1, `8 s of 不死, then the next lethal hit (16 s), got ${w.deathAt}`);
+  assert.equal(w.heldAt, w.downedAt, 'the lock at the same hit');
+  assert.ok(Math.abs(w.heldTo - 10) < 0.1, `8 s of 不死, got ${w.heldTo}`);
+  assert.ok(w.deathAt > 9.9 && w.deathAt < 12.1, `the barrier broke at 8 s, she falls after the window, got ${w.deathAt}`);
   const bare = run([]);
-  assert.equal(bare.lockAt, null);
+  assert.ok(Math.abs(bare.heldAt - bare.downedAt) < 0.01 && Math.abs(bare.heldTo - bare.downedAt - 0.3) < 0.1,
+    `without the hammer: 绝处重燃's own 0.3 s (inv_duration), got ${bare.heldAt}–${bare.heldTo}`);
   assert.ok(Math.abs(bare.deathAt - 8) < 0.1, `without the hammer she falls at 8 s, got ${bare.deathAt}`);
 });

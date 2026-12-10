@@ -59,16 +59,15 @@
 //   2nd; "可主动关闭" is a manual stop the 技能策略 never makes, so it runs its full time): ATK +atk, T1 ×talent_scale, heals;
 //   once per cast the first operator of her range taking lethal damage (not its own — CheckEntitySuicide; not while it already
 //   holds 不死 — "_dontConsumeWhenUndeadable") keeps ≥ 1 HP and holds 不死 for grave_duration s (slent2_shallow_grave, buff
-//   flag `undying`; it outlasts her leaving). Order of the `fatal` step (items/battle.js): after the kits' own savers, a
-//   傀儡师's switch and 坚固维式重锤's lock (PRIO_REVIVE −100) — the 复活 (M3茧甲, 埃芒加德) act on the knock-out after the
-//   whole `fatal` step; the window it opens is held like the hammer's (PRIO_UNDYING_HELD −99).
+//   flag `undying`; it outlasts her leaving). Order of the `fatal` step (constants.js FATAL_PRIO): her buff's event priority
+//   is −1000, after the talents, the items (坚固维式重锤's lock) and the modules — the 复活 (M3茧甲, 埃芒加德) act on the
+//   knock-out after the whole `fatal` step.
 // Statuses: none applied to enemies. Damage: arts normal attacks only.
 
-import { num, up, traitBb, moduleBb, talentBb, skillRec, once, holdProtect } from '../shared/tier1.js';
+import { num, up, traitBb, moduleBb, talentBb, skillRec, holdProtect } from '../shared/tier1.js';
 import { releaseSkillSummon } from '../../tokens.js';
-import { holdsUndying, PRIO_UNDYING_HELD, PRIO_REVIVE } from '../../items/battle.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
-import { COLS } from '../../../constants.js';
+import { COLS, FATAL_PRIO } from '../../../constants.js';
 /** @import { KitFns, KitChess, KitSpec, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -88,8 +87,6 @@ const REGEN_IV = 1;
 export const MAXHP_KEY = 'slent2:maxhp';
 /** S3's 不死 (slent2_shallow_grave). */
 export const GRAVE_KEY = 'slent2:grave';
-/** S3's place in the `fatal` step: right after the items' 不死 lock (−100) — see the header. */
-const PRIO_GRAVE = PRIO_REVIVE - 0.5;
 /** 夜灯's area when its record carries no grid: its tile and the 8 around (x-4). */
 const X4 = Object.freeze([[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1, -1], [-1, 0], [-1, 1]]);
 /** 【莱茵生命】 (character_table groupId "rhine": every member, so a 自选 pick counts too). */
@@ -263,17 +260,13 @@ export default {
           const a = c.unit;
           if (c.prevented || !unit.mem.slent2Grave || !unit.skill?.active || !up(unit)) return;
           if (!a || a.side !== 'ally' || a.kind !== 'op' || !inKeys(unit.rangeKeySet, a)) return;
-          if (c.source === a || c.credit === a || holdsUndying(battle, a)) return;
+          if (c.source === a || c.credit === a) return;
           c.prevented = true;
           unit.mem.slent2Grave = false;
           battle.addBuff(a, { key: GRAVE_KEY, duration: graveDur, flags: { undying: true }, source: unit, visible: true, tags: ['skill'] });
           // `src`: her bundle's look (render/fx/kitofficial.js); `k`: the buff's audioSignal slent2_shallow_grave_audio
           battle.fx('undying', { x: a.x, y: a.y, id: a.id, src: unit.id, duration: graveDur, k: 'slent2:grave' });
-        }, { owner: unit, priority: PRIO_GRAVE });
-        // the 不死 window, held whoever opened it (one battle-wide hook, like 坚固维式重锤's running windows)
-        once(battle, 'slent2:grave', () => {
-          battle.on('fatal', (c) => { if (!c.prevented && c.unit && c.unit.findBuff(GRAVE_KEY)) c.prevented = true; }, { priority: PRIO_UNDYING_HELD });
-        });
+        }, { owner: unit, priority: FATAL_PRIO.low });
       },
     };
   },

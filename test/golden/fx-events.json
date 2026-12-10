@@ -10164,7 +10164,6 @@
    "- spawn:palsying common_061_numb_hit_01 → enemy",
    "- status buff_cold → enemy",
    "- status buff_defdown → ally",
-   "- status buff_sleep → ally",
    "- status buff_sluggish → enemy",
    "- status buff_stun → enemy",
    "- status common_061_numb_01 → enemy",

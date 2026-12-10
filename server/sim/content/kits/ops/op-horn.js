@@ -1,6 +1,7 @@
 // server/sim/content/kits/ops/op-horn.js — 号角 (char_4039_horn) kit, tier 5.
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
+import { FATAL_PRIO } from '../../../constants.js';
 import { bodyInRadius } from '../../../body.js';
 import {
   AURA_IV, AURA_DUR, num, talent, traitBb, batPct, mods, isOp, selectedId, lazySkills, instantKind, whileOn,
@@ -112,7 +113,7 @@ export default {
             unit.hp = Math.max(1, unit.hp);
             battle.heal(unit, unit, unit.s.maxHp * num(t1.hp_ratio, 1), { self: true });
             battle.fx('bloodBattle', { x: unit.x, y: unit.y, id: unit.id });
-          }, { owner: unit, priority: -40 });
+          }, { owner: unit, priority: FATAL_PRIO.talent });
         } },
       ],
       install(battle, unit) {

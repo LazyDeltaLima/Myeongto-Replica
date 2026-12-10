@@ -6,7 +6,7 @@
 // talent 0's numbers, read from the composed record).
 // Test: test/content/diy_act2_chess_picks.test.js.
 
-import { COLS } from '../../../constants.js';
+import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { aggroCmp } from '../../../targeting.js';
 import {
   AURA_IV, AURA_DUR, RING1, num, on, talent, mods, dist, hasPower, isOp, selectedId, lazySkills, whileOn,
@@ -206,19 +206,17 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
         battle.on('fatal', (c) => {
           const a = c.unit;
           if (c.prevented || a.side !== 'ally' || a === unit) return;
-          const guard = /** @type {BuffRec | null} */ (a.findBuff('titi:allySleep'));
-          if (guard) { if (guard.data.src === unit) c.prevented = true; return; }
           if (!isOp(a) || !unit.skill?.active || !on(unit) || !unit.rangeKeySet?.has(a.tileR * COLS + a.tileC)) return;
           c.prevented = true;
           const entered = !/** @type {BuffRec[]} */ (a.buffs).some((b) => (b.status ?? b.key) === 'sleep');
           battle.addBuff(a, {
-            key: 'titi:allySleep', flags: { sleep: true }, visible: true, status: 'sleep', data: { src: unit }, interval: 0.2,
+            key: 'titi:allySleep', flags: { sleep: true, undying: true }, visible: true, status: 'sleep', data: { src: unit }, interval: 0.2,
             onTick: ({ unit: x, buff }) => { if (x.hp >= x.s.maxHp - 1e-6) battle.removeBuff(x, buff); },
           });
           // other content (特质 "干员进入沉睡时") observes it like any sleep status
           if (battle.hasHook('statusApplied')) battle.emit('statusApplied', { source: unit, target: a, status: 'sleep', duration: Infinity, entered });
           battle.fx('sleepGuard', { x: a.x, y: a.y, id: a.id, src: unit.id });
-        }, { owner: unit, priority: 5 });
+        }, { owner: unit, priority: FATAL_PRIO.titi });
       },
     };
   },

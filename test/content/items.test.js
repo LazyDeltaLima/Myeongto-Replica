@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { makeMatch, give, giveItem, DATA, legalTileFor, checkInvariants as checkMatch } from '../match/harness.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
-import { lendItemEffects, itemGrants, PRIO_REVIVE } from '../../server/sim/content/items/battle.js';
+import { lendItemEffects, itemGrants } from '../../server/sim/content/items/battle.js';
 import { unitBonds } from '../../server/sim/content/support/index.js';
 import { DataSource, getDefaultSource } from '../../server/sim/simdata.js';
 import { ACT3 } from '../helpers/seasonPieces.js';
@@ -542,12 +542,11 @@ test('M3茧甲: knocked down ⇒ revives at once at full HP, 1 / 2 times per bat
     const h = fight({ units: [{ chessId: 't_op', row: 10, col: 4, items: [id] }], foes: [[10, 9]] });
     h.step(1);
     const u = h.unit('t_op');
-    // a skill-style undying (kits use priority ≥ −60) prevents the knock-down first: the revive is kept
-    let skillUndying = true;
-    h.b.on('fatal', (c) => { if (c.unit === u && skillUndying) c.prevented = true; }, { priority: 10 });
+    // a skill's 不死 prevents the knock-down: the revive is kept
+    h.b.addBuff(u, { key: 'test:undying', flags: { undying: true } });
     hitTrue(h, foe(h), u, 1e6);
     assert.ok(u.alive && u.hp < 2, 'kept alive by the skill, no revive');
-    skillUndying = false;
+    h.b.removeBuff(u, 'test:undying');
     for (let i = 0; i < n; i++) {
       hitTrue(h, foe(h), u, 1e6);
       assert.ok(u.alive, `revive ${i + 1}`);
@@ -557,7 +556,6 @@ test('M3茧甲: knocked down ⇒ revives at once at full HP, 1 / 2 times per bat
     assert.equal(u.alive, false, `${id}: no revive left`);
     cover(id);
   }
-  assert.ok(PRIO_REVIVE < -60, 'revive items run after every kit / talent death saver');
 });
 
 test('催泪瓦斯 / 谢拉格不融冰: attacks proc 麻痹 (3 % / 5 %) and 寒冷 1.5 s (12 % / 20 %)', () => {

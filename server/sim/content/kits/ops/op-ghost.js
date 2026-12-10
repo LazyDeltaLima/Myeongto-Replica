@@ -17,14 +17,8 @@ export default {
     return {
       skills: {
         skchr_ghost_2: {
-          kind: 'duration', mods: { atkPct: num(bb.atk) },
-          onStart({ battle, unit }) {
-            if (unit.mem.undying) battle.off(unit.mem.undying);
-            unit.mem.undying = battle.on('fatal', (c) => { if (c.unit === unit && unit.skill?.active) c.prevented = true; }, { owner: unit, priority: 10 });
-          },
+          kind: 'duration', mods: { atkPct: num(bb.atk) }, flags: { undying: true },
           onEnd({ battle, unit, reason }) {
-            if (unit.mem.undying) battle.off(unit.mem.undying);
-            unit.mem.undying = null;
             if (reason !== 'death' && unit.alive && num(bb.stun) > 0) battle.applyStatus(unit, 'stun', { duration: num(bb.stun), source: unit });
           },
         },

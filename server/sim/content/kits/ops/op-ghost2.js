@@ -58,6 +58,7 @@ export default {
         skchr_ghost2_2: () => ({
           kind: 'duration',
           mods: mods({ atkPct: num(bb.atk), aspd: num(bb.attack_speed) }),
+          flags: { undying: true },   // HP never below 1 while it runs
           // "技能结束后立刻切换为<替身>": nothing when the skill ended with her (death) or by her switch to the 替身, or she
           // already is one
           onEnd({ battle, unit, reason }) {
@@ -88,8 +89,6 @@ export default {
         } },
       ],
       install(battle, unit) {
-        // S2: HP never below 1 while it runs
-        if (!sid || sid === 'skchr_ghost2_2') battle.on('fatal', (c) => { if (c.unit === unit && unit.skill?.active) c.prevented = true; }, { owner: unit, priority: 10 });
         if (sid === 'skchr_ghost2_3') { // S3: 生命比例高于或等于自身 — judged when the attack starts
           battle.on('beforeAttack', (c) => {
             if (c.attacker !== unit || !unit.skill?.active) return;

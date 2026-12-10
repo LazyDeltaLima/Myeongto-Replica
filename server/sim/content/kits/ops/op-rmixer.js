@@ -1,8 +1,8 @@
 // server/sim/content/kits/ops/op-rmixer.js — 信仰搅拌机 (char_4194_rmixer) kit, tier 4.
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
+import { FATAL_PRIO } from '../../../constants.js';
 import { isHpLoss } from '../../../damage.js';
-import { holdsUndying } from '../../items/battle.js';
 import {
   AURA, num, tbb, grid, hasPower, enemiesOnRange, targetsInRange, whileDeployed, reveal, skillActive, isSel, alt,
   instantKind, withDefaults,
@@ -32,6 +32,26 @@ export default withDefaults({
     const counterRatio = num(bb.base_attack_time, 0.6); // 反击最小间隔 = 实际攻击间隔 × ratio (not a BAT change)
     const g = grid(def.skill?.rangeGrid);
     const S2 = isSel(def, 'skchr_rmixer_2'), S3 = isSel(def, 'skchr_rmixer_3');
+    // S2 "技能期间若受到致命伤害，立即消耗N发弹药抵挡这次伤害" (buff rmixer_sk2 of the running skill): the lethal hit is negated
+    // (HP back to its value before the hit) and N bullets go; with fewer left it still blocks, spends them all and the skill
+    // ends (PRTS 备注 "弹药量不足时仍可抵挡致命伤害，此时将消耗所有剩余弹药并退出技能状态"). "自身持有不死时此效果不会生效": no
+    // bullet goes while a 不死 holds, or when a 坚固维式重锤 he was deployed with opens one at the same hit (FATAL_PRIO)
+    const cost = Math.max(1, Math.floor(num(bb.ammo_cost, 30)));
+    /** @param {Battle} battle @param {Unit} unit */
+    const s2Guard = (battle, unit) => {
+      if (unit.mem.rmixerGuard) battle.off(unit.mem.rmixerGuard);
+      unit.mem.rmixerGuard = battle.on('fatal', (c) => {
+        const sk = unit.skill;
+        if (c.unit !== unit || c.prevented || !sk || !sk.active || sk.kind !== 'ammo' || !(sk.ammoLeft > 0)) return;
+        c.prevented = true;
+        const pre = unit.mem.rmixerPre;
+        unit.hp = pre && pre.dmg === c.dmg ? Math.max(1, Math.min(unit.s.maxHp, pre.hp)) : 1;
+        const spent = Math.min(cost, sk.ammoLeft);
+        sk.ammoLeft -= spent;
+        battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, n: spent });
+        if (sk.ammoLeft <= 0) sk.end('ammo');
+      }, { owner: unit, priority: FATAL_PRIO.later });
+    };
     return {
       skills: {
         ...alt(def, {
@@ -54,11 +74,18 @@ export default withDefaults({
               },
             },
           }),
-          // 八臂电锯侠: ATK/DEF up, 42/45 bullets; the fatal-hit guard is installed below
+          // 八臂电锯侠: ATK/DEF up, 42/45 bullets; its guard against a lethal hit is a buff of the running skill (s2Guard)
           skchr_rmixer_2: () => ({
             kind: 'ammo', ammo: num(bb['attack@trigger_time'], 42),
             mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
-            onStart({ battle, unit }) { battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id }); },
+            onStart({ battle, unit }) {
+              battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id });
+              s2Guard(battle, unit);
+            },
+            onEnd({ battle, unit }) {
+              if (unit.mem.rmixerGuard) battle.off(unit.mem.rmixerGuard);
+              unit.mem.rmixerGuard = null;
+            },
           }),
         }),
         skchr_rmixer_3: {
@@ -102,25 +129,7 @@ export default withDefaults({
       ],
       install(battle, unit) {
         if (S2) {
-          // S2 "技能期间若受到致命伤害，立即消耗N发弹药抵挡这次伤害": the lethal hit is negated (HP back to its value
-          // before the hit) and N bullets go; with fewer left it still blocks, spends them all and the skill ends (PRTS 备注
-          // "弹药量不足时仍可抵挡致命伤害，此时将消耗所有剩余弹药并退出技能状态"). "自身持有不死时此效果不会生效": a 不死
-          // that runs before it (骑士戒律, priority 20) has already prevented the hit; 坚固维式重锤's held window
-          // (items/battle.js holdsUndying: this deployment's, not run out) runs last, so the guard steps aside while it lasts
-          const cost = Math.max(1, Math.floor(num(bb.ammo_cost, 30)));
           battle.on('hit', (c) => { if (c.target === unit) unit.mem.rmixerPre = { dmg: c.dmg, hp: unit.hp }; }, { owner: unit, priority: -100 });
-          battle.on('fatal', (c) => {
-            const sk = unit.skill;
-            if (c.unit !== unit || c.prevented || !sk || !sk.active || sk.kind !== 'ammo' || !(sk.ammoLeft > 0)) return;
-            if (holdsUndying(battle, unit)) return;
-            c.prevented = true;
-            const pre = unit.mem.rmixerPre;
-            unit.hp = pre && pre.dmg === c.dmg ? Math.max(1, Math.min(unit.s.maxHp, pre.hp)) : 1;
-            const spent = Math.min(cost, sk.ammoLeft);
-            sk.ammoLeft -= spent;
-            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, n: spent });
-            if (sk.ammoLeft <= 0) sk.end('ammo');
-          }, { owner: unit });
         }
         // module SPT-Y (elite, 老朋友): 攻击距离+1 — S1 / S2 keep it, S3's 3-13 does not (noRangeExtend above)
         if (num(def.traitBb?.ability_range_forward_extend, 0) > 0) rangeUp(battle, unit, num(def.traitBb.ability_range_forward_extend, 1));

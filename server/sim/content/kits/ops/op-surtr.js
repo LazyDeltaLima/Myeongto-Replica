@@ -1,6 +1,7 @@
 // server/sim/content/kits/ops/op-surtr.js — 史尔特尔 (char_350_surtr) kit, tier 5.
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
+import { FATAL_PRIO } from '../../../constants.js';
 import { num, talent, traitBb, mods, selectedId, lazySkills, instantKind, whileOn, permBuff } from '../shared/tier5.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -62,9 +63,9 @@ export default {
       talents: [
         { install(battle, unit) { permBuff(battle, unit, 'surtr:magma', { resIgnoreFlat: num(t0.magic_resist_penetrate_fixed) }); } },
         { install(battle, unit) { // 余烬
-          // PRTS 天赋备注: "持有不死的情况下不会触发此天赋" (a 不死 that prevented the blow first: `c.prevented` — 坚固维式重锤's
-          // lock, PRIO_REVIVE −100, runs after this −60 on the same first lethal blow [ASSUMED order], so it never starts
-          // while 余烬 is unused). "触发本天赋后，获得禁疗与不死": 不死 = every later lethal blow is prevented (`mem.ember`);
+          // PRTS 天赋备注: "持有不死的情况下不会触发此天赋" (one already held: `c.prevented`). surtr_t_2 has the
+          // highest event priority, so it answers the blow before any other saver; 坚固维式重锤's lock is spent by the same
+          // blow (constants.js FATAL_PRIO). "触发本天赋后，获得禁疗与不死": 不死 = the buff surtr_t_2[undeadable], flag `undying`;
           // 禁疗 (异常效果 HEAL_FREE "无法成为治疗类能力的目标，且受到的治疗量变为0", an HP-regen attribute excepted) = flags
           // noHeal (no heal pick, no heal from others) + healFree (her own heals too; S3's start heal "无视禁疗"), shown as
           // the status 'healFree' until she leaves. "强制退出战场视为撤回干员": a retreat (Battle.retreat drops the buff) — she
@@ -74,15 +75,15 @@ export default {
           const wait = num(t1['surtr_t_2[withdraw].interval'], 8);
           battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.ember = false; }, { owner: unit });
           battle.on('fatal', (c) => {
-            if (c.unit !== unit || c.prevented) return;
+            if (c.unit !== unit || c.prevented || unit.mem.ember) return;
             c.prevented = true;
-            if (unit.mem.ember) return;
             unit.mem.ember = true;
             const dep = unit.deploySeq;
+            battle.addBuff(unit, { key: 'surtr:undying', flags: { undying: true } });
             battle.addBuff(unit, { key: 'surtr:ember', status: 'healFree', flags: { noHeal: true, healFree: true } });
             battle.fx('ember', { x: unit.x, y: unit.y, id: unit.id });
             battle.after(wait, () => { if (unit.alive && unit.deploySeq === dep) battle.retreat(unit, { reason: 'retreat', dying: true }); }, { owner: unit });
-          }, { owner: unit, priority: -60 });
+          }, { owner: unit, priority: FATAL_PRIO.higher });
         } },
       ],
       install(battle, unit) {

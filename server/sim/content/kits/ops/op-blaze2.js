@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-blaze2.js — 烛煌 (char_1040_blaze2) kit, tier 5.
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
-import { COLS } from '../../../constants.js';
+import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { bodyInKeys } from '../../../body.js';
 import {
   AURA_IV, AURA_DUR, num, on, talent, traitBb, skillGrid, batPct, mods, isOp, selectedId, lazySkills, instantKind,
@@ -13,6 +13,8 @@ import {
 
 /** 烛煌 绝处重燃 "使附近的敌人晕眩" radius (tiles). PRTS 备注: 1.7. */
 const NEARBY_RADIUS = 1.7;
+/** 烛煌 绝处重燃: 不死 and 无敌 as she goes down (s) — the talent prefab's own blackboard `inv_duration` (buff blaze2_t_2[undead]). */
+const DOWN_UNDEAD = 0.3;
 /** 烛煌 S3 "攻击变为群体攻击": splash radius around the target (tiles). PRTS 技能3 备注 "攻击溅射半径1.7". */
 const BLAZE_S3_SPLASH = 1.7;
 
@@ -142,7 +144,7 @@ export default {
           // downed is a model form (render/units.js FORMS: Revive_Begin, Revive_Idle, Revive_End); a knock-out ends it
           battle.on('death', (c) => { if (c.unit === unit && unit.form === 'downed') unit.form = null; }, { owner: unit });
           battle.on('fatal', (c) => {
-            if (c.unit !== unit || c.prevented || unit.mem.downed) return;
+            if (c.unit !== unit || unit.mem.downed) return;   // (no 不死 check in blaze2_t_2: she goes down under one too)
             c.prevented = true;
             unit.mem.downed = true;
             if (unit.skill?.active) unit.skill.end('downed');
@@ -164,9 +166,10 @@ export default {
                 battle.fx('revive', { x: u.x, y: u.y, id: u.id, r: NEARBY_RADIUS, form: null });
               },
             });
+            battle.addBuff(unit, { key: 'blaze2:undead', duration: DOWN_UNDEAD, flags: { undying: true, invulnerable: true } });
             unit.form = 'downed';
             battle.fx('downed', { x: unit.x, y: unit.y, id: unit.id, form: 'downed' });
-          }, { owner: unit, priority: -50 });
+          }, { owner: unit, priority: FATAL_PRIO.talent });
         } },
       ],
       install(battle, unit) {

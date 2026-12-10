@@ -39,6 +39,7 @@
 //   forward (ability_range_forward_extend), up to attack@max_target targets at once; back to 1-1 after.
 
 import { num, traitBb, skillRec, toggleBuff, up, onHitOn, holdProtect, PROTECT_TICK_HOLD } from '../shared/tier1.js';
+import { FATAL_PRIO } from '../../../constants.js';
 import { resolveHit } from '../../../ai.js';
 /** @import { KitFns, KitChess, SkillHook } from '../shared/tier1.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -129,7 +130,7 @@ export default {
             ctx.prevented = true;
             unit.hp = Math.max(1, unit.s.maxHp * rise);
             battle.fx('undying', { x: unit.x, y: unit.y, id: unit.id });
-          }, { owner: unit, priority: -50 });
+          }, { owner: unit, priority: FATAL_PRIO.trait });
         }
       },
     };
