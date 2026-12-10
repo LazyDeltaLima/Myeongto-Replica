@@ -1587,7 +1587,7 @@
         "enemy_9030_acpara": [1,1,0,1052,204678]
       },
       "hooks": [1,189,6900,914,914,6641,10963,18080,118,177,38,34,7,43003,774,94,156,51,1,286,5,164,0],
-      "events": {"atk":1102,"bounty":4,"castHit":2,"deploy":33,"die":126,"dmg":10070,"engage":12,"face":35,"fx":1683,"heal":473,"layer":5,"leak":51,"skill":72,"spawn":170,"status":881,"swing":1009,"tplfx":13,"voidHit":45},
+      "events": {"atk":1102,"bounty":4,"castHit":2,"deploy":33,"die":126,"dmg":10070,"engage":12,"face":35,"fx":1689,"heal":473,"layer":5,"leak":51,"skill":72,"spawn":170,"status":881,"swing":1009,"tplfx":13,"voidHit":45},
       "fx": {
         "aoe": 95,
         "blast": 168,
@@ -1605,7 +1605,7 @@
         "finale": 2,
         "garrison": 5,
         "heal": 27,
-        "kitHit": 56,
+        "kitHit": 62,
         "lock": 7,
         "manifoldDown": 3,
         "manifoldUp": 4,

@@ -90,7 +90,7 @@ export default withDefaults({
       const { timers, live } = release(battle, unit);
       const appear = (/** @type {Battle} */ b) => {
         for (const e of targetsInGrid(b, unit, g)) {
-          b.dealDamage(unit, e, { amount: unit.s.atk * num(bb['appear.atk_scale'], 1.15), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
+          b.dealDamage(unit, e, { amount: unit.s.atk * num(bb['appear.atk_scale'], 1.15), type: 'arts', isSkill: true, tags: ['skill', 'burst'], k: [] });   // (AppearSwordRain has no HIT bank: the bank is the sword rain's)
           if (e.alive) b.applyStatus(e, 'stun', { duration: num(bb['appear.stun'], 1.5), source: unit });
         }
       };

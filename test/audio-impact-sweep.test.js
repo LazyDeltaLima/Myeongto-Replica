@@ -30,16 +30,10 @@ const REPEATED = Object.freeze({
   'char_377_gdglow S1': [14, 'strikes: each skill drone hit (her funnels, one each attack interval) and blast landing, beside her own shot'],
   'char_377_gdglow S2': [10, 'strikes: each skill drone hit (her funnels) and blast landing, beside her own shot'],
   'char_4009_irene S3': [10, 'strikes: the skill\'s run of slashes'],
-  // (10: since its begin clip — skills.js _beginCast — the first slash comes as the skill starts, after the cast's 'skill' event)
-  chess_char_6_19_b: [10, 'strikes: 锏 S3\'s run of slashes'],
   chess_char_3_20_b: [10, 'strikes: one each swing of 耶拉 S2'],
   // (chess_char_6_11_b, 缪尔赛思 S3, was listed at 12: her 流形 struck the same enemy between her shot and its landing. Her
   // begin clip — skills.js _beginCast — puts her swings on the 流形's tick, so her shot stays the last attacker: 1 now.)
   chess_char_4_03_b: [10, 'strikes: one each swing of 耶拉 S2'],
-  chess_char_5_21_b: [23, 'strikes: 寒檀 S2\'s icicles, each an attack of hers landing (projectile_chr_sntlla_s2 REACH)'],
-  // (a 规程 pick, on 规程's data: test/helpers/seasonPicks.js seasonPickList. ON_ABILITY_START.char_1041_angel2.attack.5.Burst
-  // is no S3 bank: mode 5 is S1, its burst a hand stop this mode never makes — test/audio-bank-coverage-list.js)
-  'char_1041_angel2 S3': [8, 'strikes: one each 5-hit attack of 新约能天使 S3 (its first the 投递坐标 splash)'],
   // (a 规程 backup operator, on 规程's data. Each tick the orb's SelectorHitBehaviour sounds its `_playAudioWhenSelect` — the kit's
   // christ:s2tick, ON_PROJECTILE_BEHAVIOUR_TRIGGER — then hits every enemy it finds, and Projectile.OnHitTarget sounds each hit's
   // ON_PROJECTILE_HIT: two banks a tick in the official client too, the hits of one tick one sound here (SKILL_HIT_GAP_MS))

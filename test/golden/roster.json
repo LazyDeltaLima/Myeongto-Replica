@@ -1385,8 +1385,8 @@
         "enemy_9009_acfort": [1,1,0,2821,68797]
       },
       "hooks": [1,126,6020,893,893,2690,3072,641,108,113,27,23,36,22255,1473,103,108,0,1,108,2,2,0],
-      "events": {"atk":1267,"bounty":6,"castHit":11,"deploy":18,"die":113,"dmg":2861,"engage":10,"face":55,"fx":1189,"heal":522,"layer":2,"skill":50,"spawn":124,"status":467,"swing":926,"voidHit":3},
-      "fx": {"airstrike":14,"aoe":8,"beam":21,"blink":2,"bombard":9,"bombardShell":9,"burst":2,"displace":3,"drone":330,"droneLock":48,"drones":3,"enemySkill":1,"extraAttack":1,"finale":3,"garrison":2,"garrisonGrant":1,"kitHit":1,"link":11,"phase":35,"radiantSword":4,"slash":14,"steal":1,"summon":4,"sunBurst":1,"talent":3,"teleport":21,"whitw2Drones":637},
+      "events": {"atk":1267,"bounty":6,"castHit":11,"deploy":18,"die":113,"dmg":2861,"engage":10,"face":55,"fx":1192,"heal":522,"layer":2,"skill":50,"spawn":124,"status":467,"swing":926,"voidHit":3},
+      "fx": {"airstrike":14,"aoe":8,"beam":21,"blink":2,"bombard":9,"bombardShell":9,"burst":2,"displace":3,"drone":330,"droneLock":48,"drones":3,"enemySkill":1,"extraAttack":1,"finale":3,"garrison":2,"garrisonGrant":1,"kitHit":4,"link":11,"phase":35,"radiantSword":4,"slash":14,"steal":1,"summon":4,"sunBurst":1,"talent":3,"teleport":21,"whitw2Drones":637},
       "snaps": "0a220498 e6d6d11f 87f5a2d9 e30e5f1c 250a00b2 f0948de7 d5c58f7f 2ffb648e c493768f 6ad61d1e 176066da df724a1b b27a294f d56b2b5c 595a3448 2ccb0882 77b17e2b 46fc0e34 b5965bab d51964e1"
     },
     "roster-020": {

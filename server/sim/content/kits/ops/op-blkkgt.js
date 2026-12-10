@@ -30,10 +30,10 @@ function blkkgt(bb, chess, def) {
     sortEnemyTargets(battle, unit, c, null);
     return c.slice(0, maxT);
   };
-  /** @param {Battle} battle @param {Unit} unit @param {number} scale @param {readonly number[]} [keys] @param {Unit[]} [v] its targets */
-  const slash = (battle, unit, scale, keys, v = victims(battle, unit, keys)) => {
+  /** @param {Battle} battle @param {Unit} unit @param {number} scale @param {readonly number[]} [keys] @param {Unit[]} [v] its targets @param {string} [k] the HIT it sounds: MultiAttack's Damage ability, EndAttack's projectile */
+  const slash = (battle, unit, scale, keys, v = victims(battle, unit, keys), k = 'blkkgt:s3hit') => {
     if (v.length) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length });
-    for (const e of v) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'slash'] });
+    for (const e of v) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'slash'], k });
   };
   // "持续将敌人中等力度地拖拽至自身中心，之后…较大力地拖拽至自身": the official 力度 − 重量 pulls (PRTS 推与拉: the last one
   // aims at her own tile centre, the others at the usual 拉力起点 half a tile ahead; 急停 0.6708 around her)
@@ -42,7 +42,9 @@ function blkkgt(bb, chess, def) {
   /** @param {Battle} battle @param {Unit} unit @param {number} force @param {boolean} [last] @param {readonly number[]} [keys] */
   const pull = (battle, unit, force, last = false, keys = skillKeys(unit)) => {
     let held = false;
-    for (const e of enemiesIn(battle, unit, keys)) {
+    const foes = enemiesIn(battle, unit, keys);
+    if (!last && foes.length) battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'blkkgt:s3pull', n: foes.length });   // the Pull ability's projectile's HIT
+    for (const e of foes) {
       if (last) pullToward(battle, unit, e, force); else battle.pullToFront(e, unit, force);
       if (e.alive) held = true;
     }
@@ -116,7 +118,7 @@ function blkkgt(bb, chess, def) {
             const v = victims(battle, unit, keys);
             skill.castHit('end', v.map((e) => e.id));
             unit.mem.dgbFinale = true; // the finisher is part of the skill (talent at 100 %, module +10 %)
-            try { slash(battle, unit, num(bb.e_atk_scale_end, 1), keys, v); } finally { unit.mem.dgbFinale = false; }
+            try { slash(battle, unit, num(bb.e_atk_scale_end, 1), keys, v, 'blkkgt:s3end'); } finally { unit.mem.dgbFinale = false; }
             pull(battle, unit, num(bb.e_force), true, keys);
           };
           // EndAttack strikes on Skill_3_End's OnAttack (`_selectTargetTiming` 1); a stun meanwhile ends the Skill state and loses it

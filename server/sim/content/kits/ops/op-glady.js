@@ -41,7 +41,7 @@ export default withDefaults({
     const g = grid(def.skill?.rangeGrid);
     const dragDmg = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ moved) => { // module: dragged enemies take arts damage ∝ distance
       if (!(moved > 0) || !(num(tb.value, 0) > 0) || !e.alive) return;
-      battle.dealDamage(unit, e, { amount: num(tb.value) * moved / Math.max(1e-6, num(tb.dist, 1)), type: 'arts', isSkill: true, tags: ['drag'] });
+      battle.dealDamage(unit, e, { amount: num(tb.value) * moved / Math.max(1e-6, num(tb.dist, 1)), type: 'arts', isSkill: true, tags: ['drag'], k: [] });
     };
     // module HOK-Y: "向自身拖拽较远的敌人时力度提升一个等级"
     const farR = num(mb['skill@range_radius'], num(mb['attack@range_radius'], 0)), farF = num(mb['skill@delta_force'], num(mb['attack@delta_force'], 0));
@@ -75,7 +75,7 @@ export default withDefaults({
     const strike = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {{ x: number, y: number }} */ T) => {
       for (const e of battle.foesInRadius(T.x, T.y, R)) {
         if (!e.alive || e.s.flags.untargetable) continue;
-        battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'tornado'] });
+        battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'tornado'], k: 'glady:s3hit' });
         if (e.alive) dragDmg(battle, unit, e, battle.pull(e, force, { to: T, stop: 0.05 }));
       }
       battle.fx('tornadoPulse', { x: T.x, y: T.y, id: unit.id, r: R });
@@ -153,8 +153,9 @@ export default withDefaults({
             if (!canUseAttack(unit)) return;
             const N = T.net;
             const net = () => {
-              for (const e of battle.foesInRadius(N.x, N.y, NET_R)) netPull(battle, unit, e);   // the 捕网
-              battle.fx('pull', { x: N.x, y: N.y, id: unit.id });
+              const foes = battle.foesInRadius(N.x, N.y, NET_R);
+              for (const e of foes) netPull(battle, unit, e);   // the 捕网
+              battle.fx('pull', { x: N.x, y: N.y, id: unit.id, kn: 'glady:s3net', kc: foes.length });   // `kn`: its projectile's HIT on each
             };
             if (reason !== 'duration') { net(); return; }
             // the closing FinalAttack throws it on Skill_3_Begin's OnAttack (`closeTiming`); a stun meanwhile ends the Skill state and loses it

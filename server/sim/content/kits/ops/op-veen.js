@@ -146,7 +146,7 @@ export default {
           battle.fx('veenBounce', { x: cur.x, y: cur.y, id: unit.id, target: next.id, from: cur.id });
           hit.set(next, (hit.get(next) ?? 0) + 1);
           cur = next;
-          battle.dealDamage(unit, next, { amount: atk * num(b3['attack@bounce_atk_scale'], 1) * unit.s.atkScaleMul, type: 'arts', isAttack: true, attackId, tags: ['veen', 'veenBounce'] });
+          battle.dealDamage(unit, next, { amount: atk * num(b3['attack@bounce_atk_scale'], 1) * unit.s.atkScaleMul, type: 'arts', isAttack: true, attackId, tags: ['veen', 'veenBounce'], k: 'skill' });   // projectile_chr_veen_s3's HIT on each enemy it bounces to, S3 over or not
           warOn(battle, unit, next, 1);
           step(left - 1);
         });

@@ -74,7 +74,7 @@
         "enemy_9016_acstmr": [7,7,0,0,245]
       },
       "hooks": [1,66,6000,1258,1258,3147,3536,4131,28,36,95,90,70,53726,3000,7,28,0,1,28,0,23,0],
-      "events": {"atk":1525,"castHit":11,"deploy":32,"die":36,"dmg":3240,"engage":17,"face":73,"fx":1515,"heal":299,"skill":185,"spawn":62,"status":838,"swing":1278,"voidHit":19},
+      "events": {"atk":1525,"castHit":11,"deploy":32,"die":36,"dmg":3240,"engage":17,"face":73,"fx":1517,"heal":299,"skill":185,"spawn":62,"status":838,"swing":1278,"voidHit":19},
       "fx": {
         "airstrike": 1,
         "beam": 43,
@@ -94,6 +94,7 @@
         "firewall": 2,
         "firewallBlock": 1,
         "garrisonGrant": 1,
+        "kitHit": 2,
         "lightning": 124,
         "link": 12,
         "lock": 70,
@@ -385,7 +386,7 @@
         "enemy_9023_acdums": [9,8,0,38791,376]
       },
       "hooks": [1,66,6000,1573,1573,4192,4864,2587,30,39,62,56,354,46954,2199,3,22,0,1,31,0,14,124],
-      "events": {"atk":1850,"castHit":5,"deploy":40,"die":39,"dmg":4573,"engage":18,"face":120,"fx":1934,"heal":400,"hide":2,"skill":118,"spawn":56,"status":1092,"swing":1595,"tplfx":3,"voidHit":169},
+      "events": {"atk":1850,"castHit":5,"deploy":40,"die":39,"dmg":4573,"engage":18,"face":120,"fx":1937,"heal":400,"hide":2,"skill":118,"spawn":56,"status":1092,"swing":1595,"tplfx":3,"voidHit":169},
       "fx": {
         "airstrike": 128,
         "appear": 1,
@@ -412,7 +413,7 @@
         "finale": 1,
         "firewall": 1,
         "garrisonGrant": 1,
-        "kitHit": 25,
+        "kitHit": 28,
         "lightning": 52,
         "link": 9,
         "lionFall": 1,
@@ -715,7 +716,7 @@
         "enemy_2017_csphts": [7,5,0,768,252880]
       },
       "hooks": [1,46,2234,523,523,1340,1492,862,11,18,45,33,64,18609,1009,20,16,0,1,9,0,15,100],
-      "events": {"atk":668,"castHit":4,"deploy":30,"die":18,"dmg":1380,"engage":21,"face":47,"fx":744,"heal":191,"skill":78,"spawn":42,"status":572,"swing":537,"voidHit":143},
+      "events": {"atk":668,"castHit":4,"deploy":30,"die":18,"dmg":1380,"engage":21,"face":47,"fx":747,"heal":191,"skill":78,"spawn":42,"status":572,"swing":537,"voidHit":143},
       "fx": {
         "airstrike": 12,
         "blink": 11,
@@ -734,7 +735,7 @@
         "finale": 1,
         "firewall": 1,
         "garrisonGrant": 1,
-        "kitHit": 4,
+        "kitHit": 7,
         "lightning": 42,
         "link": 3,
         "lock": 25,
@@ -1352,7 +1353,7 @@
         "enemy_9020_actrpc": [1,0,0,24124,1015311]
       },
       "hooks": [1,64,6000,1443,1443,5832,7955,2761,38,48,74,72,242,36527,1779,4,13,0,1,46,0,26,0],
-      "events": {"atk":1907,"castHit":10,"deploy":45,"die":48,"dmg":5773,"engage":16,"face":66,"fx":2809,"heal":671,"skill":146,"spawn":44,"status":1128,"swing":1467,"tplfx":4,"voidHit":270},
+      "events": {"atk":1907,"castHit":10,"deploy":45,"die":48,"dmg":5773,"engage":16,"face":66,"fx":2812,"heal":671,"skill":146,"spawn":44,"status":1128,"swing":1467,"tplfx":4,"voidHit":270},
       "fx": {
         "airstrike": 72,
         "beam": 12,
@@ -1375,7 +1376,7 @@
         "firewall": 2,
         "firewallBlock": 2,
         "garrisonGrant": 1,
-        "kitHit": 11,
+        "kitHit": 14,
         "lightning": 172,
         "link": 1125,
         "lock": 72,

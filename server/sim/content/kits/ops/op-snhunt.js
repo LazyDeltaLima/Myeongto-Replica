@@ -37,8 +37,7 @@ export default {
               onHit: (/** @type {{ target: Unit | null }} */ { target }) => {
                 if (!target || !target.alive) return;
                 const sc = still(target) ? s2 : s1;
-                for (let i = 0; i < shots && target.alive; i++) battle.dealDamage(unit, target, { amount: unit.s.atk * sc, type: 'phys', isSkill: true, tags: ['skill', 'snhunt'],
-                  k: 'skill' });   // (the skill has ended as it fired: its projectile's HIT all the same)
+                for (let i = 0; i < shots && target.alive; i++) battle.dealDamage(unit, target, { amount: unit.s.atk * sc, type: 'phys', isSkill: true, tags: ['skill', 'snhunt'] });
               },
             });
             fx(battle, 'volley', unit, { target: t.id, skill: 'snhunt_2' });

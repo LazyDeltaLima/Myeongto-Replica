@@ -63,7 +63,7 @@ export default {
                 const hits = battle.foesInRadius(t.x, t.y, SKILL_SPLASH, true);
                 const mul = hits.length >= minCnt ? scale : 1;
                 for (const e of hits) {
-                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(b2.atk_scale, 1), mul, type: 'arts', isAttack: true, isSkill: true, tags: ['liesel:shot'] });
+                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(b2.atk_scale, 1), mul, type: 'arts', isAttack: true, isSkill: true, tags: ['liesel:shot'], k: [] });   // (no HIT bank: the 'aoe' below sounds its REACH)
                   if (!e.alive || !(dur > 0) || !(dps > 0)) continue;
                   const had = /** @type {BuffRec | null} */ (e.findBuff(dot));
                   if (had) had.data.atk = cached;

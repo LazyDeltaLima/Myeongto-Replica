@@ -416,7 +416,7 @@ const IMPACT_WINDOW_MS = 2500;
  * not per damage tick]. A DoT tick credited to its applier never gets here (2026-10-11: the 'dmg' 7th field, skipped first).
  */
 const SKILL_HIT_GAP_MS = 120;
-/** The `k` of a hit that lands after the skill that fired it has ended, and is still that skill's HIT (the kit says so: 雪猎 S2's arrows). */
+/** The `k` of a hit that lands after the skill that fired it has ended, and is still that skill's HIT (server/sim/damage.js unnamedSound; 维伊 S3's bounces). */
 const SKILL_HIT = 'skill';
 /** The attack child of a 猎手 that loads a round (AbilitySelectableGroup `_abilityConfigs`). */
 const RELOAD_CHILD = 'Reload';

@@ -463,7 +463,9 @@
     착탄음 없음; 재능 능력의 둘째 타격도 착탄음 없음).
     제 소리가 있는 피해는 스킬의 착탄음(`kd`, 그 피해를 대신하던 소리)을 내지 않는다. **빈 목록 `[]` = 소리 없는 피해**: 버프의 피해(공식에 HIT 신호 없음)나 키트의 효과
     사건이 소리를 내는 투사체의 피해 — 공격 착탄음도 내지 않고 그 공격의 착탄으로 세지도 않는다. 맹약(`bond:…`)·아이템(`'item'`) 태그의 피해는 `damage.js`가 `[]`로 싣는다.
-    `'skill'` = 쏜 스킬이 이미 끝났지만 그 스킬의 HIT인 피해(스노우헌터 S2 화살).
+    `'skill'` = 쏜 스킬이 이미 끝났지만 그 스킬의 HIT인 피해. 키트가 적지 않아도 `damage.js unnamedSound`가 싣는다(2026-12-10): 아군의 `isSkill` 피해가 제 소리(`k`)도
+    지속 피해도 아니고 그 유닛의 스킬이 꺼져 있을 때. 공식은 투사체가 맞는 순간 `Projectile.OnHitTarget`이 HIT을 내고 쏜 유닛의 스킬이 도는지는 보지 않는다(공식 클라에서 확인).
+    그래서 **HIT이 아닌 스킬 피해(버프 피해, REACH만 있는 투사체)는 키트가 `k: []`를 적어야 한다** — 안 적으면 스킬 중에도 끝난 뒤에도 스킬 착탄음이 난다.
   - 프로필 칸(키트 `trait`, 스킬은 `attack`; 값이나 함수 `(battle, unit, prof)` — 그 순간에 물음, `damage.js soundsOf`): `swingK`(휘두름, `'swing'` 11번째 — `signal`이 없으면
     시작 큐와 함께), `strikeK`(타격), `hitK`(쏜 대상에 닿을 때 한 번, `[]`면 그 공격의 모든 피해가 무음), `healK`(`'heal'` 7번째 — 늦게 나는 것은 치료한 유닛의 다음 형태 전환이나
     죽음에 끊김), `deployK`(`'deploy'` 5번째, 배치음과 함께). 스킬 spec 칸(값이나 `(ctx)` 함수): `startK`(`'skill'` 켜짐 6번째)·`endK`(꺼짐 6번째, onEnd보다 먼저 물음 — `reason`
@@ -519,6 +521,13 @@
   공격과 같은 순간(0.1초 안)에 든 버프·드론·여진 피해가 공격의 스플래시로 세어져 공격 착탄음을 한 번 더 내던 것이 없어짐(티티·리드 더 플레임 섀도우 S3·위셔델·라플란드 더 데카덴차
   S3·르무엔 S3·프라마닉스 더 프레리타 S3 등 — 버프 피해에는 HIT이 없음), 락락 S2의 착탄음이 드론 피해가 아니라 자기 탄이 닿을 때 남, 엔텔레키아 S2 피낫이 맞은 적마다 남(뱅크 상한까지 — 전에는
   0.12초에 한 번). 맹약·아이템 피해가 소유자의 스킬 착탄음을 내던 것도 없어짐. [들어 보지 않음]
+  여덟째 묶음(2026-12-10, 스킬이 끝난 뒤 닿는 피해 — 스킬·투사체 프리팹과 공식 뱅크로 하나씩 봄): 이제 남 — 패신저 S3 폭풍(`projectile_chr_pasngr_s3` HIT), 데겐블레허 S3 마무리,
+  비이 S3 튕김(`projectile_chr_veen_s3` HIT, 그 피해는 `isSkill`이 아니라 키트가 `'skill'`), 벨로네 S1·메커니스트 S1·나란투야 S2·켈시 에스페란타 S2의 끝에 걸친 타격. HIT 뱅크가 없어
+  `k: []` — 민트 S2 끝 폭발(`FinalAttack`), 텍사스 디 오메르토사 S3 등장(`AppearSwordRain`), 리프레사 S2·그레이 더 라이트닝베어러 S2(REACH·틱은 키트 사건이 냄), 엑시아 더 뉴 커버넌트
+  폭격과 로고스 재능 1(같은 순간의 사건이 이미 냄 — 전에는 스킬 중 스킬 착탄음이 겹쳐 났다). 같이 고친 것: 글래디아 S3은 소용돌이 타격 `glady:s3hit`(`…_glady_s3_2` HIT)·끝 그물
+  `glady:s3net`(`…_s3_3` HIT, 맞은 적마다)로 갈리고 모듈의 끌림 피해는 무음(전에는 셋 다 그물 소리), 데겐블레허 S3은 베기 `blkkgt:s3hit`(`skchr_blkkgt_3.1.1` HIT)·끌기 `blkkgt:s3pull`
+  (`projectile_chr_blkkgt_s3` HIT)·마무리 `blkkgt:s3end`(`…_s3[end]` HIT)(전에는 전부 끌기 소리), 산탈라 S2 고드름의 REACH `sntlla:s2`는 떨어지는 순간이 아니라 쏘는 순간(투사체가 바로 칸에 닿고
+  `_delayTime` 0.6초 뒤 멈춤). [들어 보지 않음] 재발 방지: `test/audio-skill-projectiles.test.js` 「a skill's hit landing after the skill has ended still sounds its HIT」, 너무 많이 나는 쪽은 `test/audio-impact-sweep.test.js`.
 - `audio.js`에 남은 def 표는 적·형태(모드)·뱅크가 없는 유닛의 것(`enemyBuffSounds` 등)과 `MLYSS_WTRMAN`(쓰러짐·복귀) — 오퍼레이터 소리를 charId로 고르는 표는 없음.
 - 재발 방지: 원인 제거 — 옮긴 사건은 키트가 키를 싣고 `audio.js kitKeys` 하나가 읽음(`test/local-patch-diy.test.js` 「望 S3 天下劫
   (ammo)」가 실제 바둑돌 사건의 `k`를, `test/audio-cue-links.test.js` 「the kits' events carry their sound keys in a battle」가 드론·
@@ -842,7 +851,7 @@
     `Funnel1~3`)이 따로 쏘는 투사체 — 그 HIT(`p_imp_funnel_d`·`p_imp_whtolfdrkslfnl_n`·`p_atk_elecwandfunnel_n`, 미니멀리스트 것은 뱅크 없음).
     sim은 드론 추가 피해를 공격 착탄과 같은 순간에 주므로(`ai.js resolveHit`, 태그 `funnel`) **'dmg' 7번째 칸 2**(`damage.js dotFlag`,
     `docs/SIM.md`)로 표시하고, 오디오는 그것을 공격 착탄 회차에서 빼고 키트의 `funnelK`('dmg' 10번째 칸)로 낸다(전에는 「스플래시」로 잡혀 평타 착탄음이 한 번 더 났다).
-    스킬 중에는 그 스킬이 도는 모드의 드론(2026-11-04, 공식 클라에서 확인): 쉐라·락락 S1은 전용 모드가 없어 Default 드론, 라플란드 더 데카덴차 S1은 `S1Funnel1~3` 중 `…_s1_1`만 뱅크(`p_imp_whtolfdrkslfnl_d`, 키 `whitw2:funnelS1`), 그녀의 S2(`…_s2_1~6`)와 락락 S2(`S2Funnel`)는 HIT 뱅크가 없어 무음.
+    스킬 중에는 그 스킬이 도는 모드의 드론(2026-11-04, 공식 클라에서 확인): 쉐라·락락 S1은 전용 모드가 없어 Default 드론, 라플란드 더 데카덴차 S1은 `S1Funnel1~3` 중 `…_s1_1`만 뱅크(`p_imp_whtolfdrkslfnl_d`, 키 `whitw2:funnelS1`), 락락 S2(`S2Funnel`)는 HIT 뱅크가 없어 무음. 그녀의 S2(`…_s2_1~6`)는 `_overrideAudioSignal`이 `…_funnel_s2`라 HIT `p_imp_whtolfdrkslfnl_h`가 있다(2026-12-10 프리팹 — 「뱅크가 없다」고 적었던 것은 틀림; 아직 우리 것은 안 냄).
   - 쉐라(오퍼레이터) S2: 풀어 놓은 드론 `Funnel_0`(`…_kjera_funnel_s2_1`)만 뱅크가 있다(`Funnel_1`의 `…_s2_2`는 없음) → 키트 fx `drone`에
     드론 번호 `i`를 실어 `i` 0의 타격마다 HIT `p_imp_funnel_h`, 그리고 그 투사체의 `TriggerAudioSignalBehaviour`(OnHitTarget: `_preDelay` 0.6초
     ÷ 능력 재생 속도 뒤 `PlayBehaviourAudio`, 공식 클라에서 확인)로 0.6초 뒤 `p_imp_funnel_end_h` [추정·엔진: 능력 재생 속도를 1로 봄].

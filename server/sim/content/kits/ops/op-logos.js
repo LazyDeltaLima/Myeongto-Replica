@@ -184,10 +184,10 @@ export default {
           onHit: (/** @type {ShotHit} */ { target }) => {
             if (!target || !target.alive) return;
             battle.fx('logosLexicon', { x: target.x, y: target.y, id: unit.id, target: target.id, k: 'logos:t1hit' }); // its HIT
-            battle.dealDamage(unit, target, { amount: atk * lex.scale, type: 'arts', tags: ['talent', 'logosLexicon'] });
+            battle.dealDamage(unit, target, { amount: atk * lex.scale, type: 'arts', tags: ['talent', 'logosLexicon'], k: [] });   // (its HIT: the fx above)
             if (target.alive && lex.sluggish > 0) battle.applyStatus(target, 'sluggish', { duration: lex.sluggish, source: unit });
             if (lex.elemScale > 0 && hasHp(target) && target.findBuff('apoptosisBurst')) {
-              battle.dealDamage(unit, target, { amount: atk * lex.elemScale, type: 'elemental', element: 'apoptosis', canDodge: false, tags: ['talent', 'logosLexicon'] });
+              battle.dealDamage(unit, target, { amount: atk * lex.elemScale, type: 'elemental', element: 'apoptosis', canDodge: false, tags: ['talent', 'logosLexicon'], k: [] });
             }
           },
         });

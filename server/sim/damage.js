@@ -170,12 +170,21 @@ const SILENT_HIT = Object.freeze(/** @type {string[]} */ ([]));
  * source's attack nor the skill that source runs has a HIT for it.
  */
 const isProc = (/** @type {DamageIn | null} */ dmg) => Array.isArray(dmg?.tags) && dmg.tags.some((t) => t === 'item' || String(t).startsWith('bond:'));
+/** The `k` of a skill's hit landing after that skill has ended (its shot still flying, its strike at the end clip): still that skill's HIT. */
+const SKILL_HIT = 'skill';
+/**
+ * What a hit that names no sound of its own says: nothing for a proc's; the skill's HIT for an operator's skill damage (`isSkill`, no
+ * 持续伤害) while that skill is not running — the client sounds a projectile's HIT as it hits, whatever its source does by then
+ * (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」). While it runs the client view knows by itself.
+ * @param {DamageIn | null} dmg @param {Unit} source @returns {SoundKeys | null}
+ */
+const unnamedSound = (dmg, source) => (isProc(dmg) ? SILENT_HIT : dmg?.isSkill && source.side === 'ally' && source.skill && !source.skill.active && !dotFlag(dmg) ? SKILL_HIT : null);
 /**
  * Push the 'dmg' event's 9th field (fxField) and its 10th, the sounds its DamageInfo names (`k`) — only the ones there are.
  * @param {unknown[]} ev @param {DamageIn | null} dmg @param {Unit | null} source
  */
 function pushMoment(ev, dmg, source) {
-  const fx = fxField(dmg?.moment, source), k = dmg?.k ?? (source && isProc(dmg) ? SILENT_HIT : null);
+  const fx = fxField(dmg?.moment, source), k = dmg?.k ?? (source ? unnamedSound(dmg, source) : null);
   if (fx || k != null) ev.push(fx);
   if (k != null) ev.push(k);
 }

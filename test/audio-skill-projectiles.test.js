@@ -638,3 +638,59 @@ describe('引星棘刺 S1 / S2 unit stop', () => {
     });
   }
 });
+
+// 2026-12-10 (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」): a skill's shot, or its strike at the end clip, lands when the skill is
+// over; the client sounds that projectile's / ability's HIT all the same. Ours went by "her skill is running" and was silent.
+describe('a skill\'s hit landing after the skill has ended still sounds its HIT', () => {
+  /** Case `label` for 45 s, its skill cast again 4 s after it ends (8 s after its last cast): the impacts heard while it runs (`on`) and after (`off`), and the events. */
+  const run = async (label) => {
+    const { sweepCases, sweepBattle, onBattleClock } = await import('./helpers/audio-sweep.js');
+    const c = sweepCases().find((x) => x.label === label);
+    assert.ok(c, `no case ${label}`);
+    const { h, u, a } = sweepBattle(c, manifest);
+    const heard = { on: [], off: [] }, events = [];
+    let now = heard.on, t = 0, offAt = -Infinity, castAt = -Infinity;
+    a._play = (url) => { if (/\/p_imp\//.test(url)) now.push(file(url)); };
+    onBattleClock((tick) => {
+      for (let i = 0, n = Math.round(45 / h.b.dt); i < n; i++) {
+        if (!u.skill.active && t - offAt > 4 && t - castAt > 8) { castAt = t; u.skill.gainSp?.(999); try { u.skill.activate?.('test'); } catch { /* refused */ } }
+        const was = u.skill.active;
+        h.step();
+        tick(t += h.b.dt);
+        a.ctx.currentTime = t;
+        if (was && !u.skill.active) offAt = t;
+        const ev = h.events.splice(0);
+        if (ev.some((e) => e[0] === 'skill' && e[1] === u.id && !e[2])) offAt = t;
+        now = u.skill.active || offAt === t ? heard.on : heard.off;
+        a.handleBattleEvents(ev);
+        events.push(...ev);
+      }
+    });
+    return { ...heard, events };
+  };
+  const n = (list, f) => list.filter((x) => x === `${f}.mp3`).length;
+  for (const [name, label, f, min] of [['异客 S3\'s storm', 'chess_char_6_05_b', 'p_imp_thunder_d', 15],
+    ['雪猎 S2\'s arrows', 'chess_char_3_11_b', 'p_imp_sncrbw_h', 2], ['维伊 S3\'s bounces', 'char_4226_veen S3', 'p_imp_ergblswd_s', 2]]) {
+    test(`${label}: ${name}`, async () => {
+      const r = await run(label);
+      assert.ok(n(r.off, f) >= min, `${f} after the skill: ${n(r.off, f)} (server/sim/damage.js unnamedSound)`);
+    });
+  }
+  test('锏 S3: slashes and drags while it runs, the finisher\'s own HIT after it', async () => {
+    const r = await run('chess_char_6_19_b');
+    assert.ok(n(r.on, 'p_imp_blkswrdphyc_s') > 0 && n(r.on, 'p_imp_blkswrdphycdrg_s') > 0, 'MultiAttack: Damage, Pull');
+    assert.ok(n(r.off, 'p_imp_blkswrdphycsl_s') > 0, 'EndAttack');
+    assert.equal(n(r.off, 'p_imp_blkswrdphycdrg_s') + n(r.off, 'p_imp_blkswrdphyc_s') + n(r.on, 'p_imp_blkswrdphycsl_s'), 0);
+  });
+  test('歌蕾蒂娅 S3: the tornado\'s HIT while it runs, the closing net\'s after it', async () => {
+    const r = await run('chess_char_4_12_b');
+    assert.ok(n(r.on, 'p_imp_seasword_s') > 0 && n(r.off, 'p_imp_seasword_h') > 0);
+    assert.equal(n(r.on, 'p_imp_seasword_h') + n(r.off, 'p_imp_seasword_s'), 0);
+  });
+  test('寒檀 S2: each icicle sounds once, its REACH as it is shot', async () => {
+    const r = await run('chess_char_5_21_b');
+    const shots = r.events.filter((e) => e[0] === 'fx' && e[1] === 'iceSpike').length;
+    assert.ok(shots > 10);
+    assert.equal(n([...r.on, ...r.off], 'p_imp_icnrgystaff_h'), shots);
+  });
+});

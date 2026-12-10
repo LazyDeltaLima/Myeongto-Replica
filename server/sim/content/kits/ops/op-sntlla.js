@@ -58,11 +58,11 @@ export default {
             const r = Math.floor(k / COLS), c = k % COLS;
             unit.lastAttackAt = battle.time;
             unit.stats.attacks++; // "攻击变为…召唤冰凌": every icicle is one of her attacks
-            battle.fx('iceSpike', { x: c, y: r, id: unit.id, r: ICICLE_RADIUS });
+            battle.fx('iceSpike', { x: c, y: r, id: unit.id, r: ICICLE_RADIUS, k: 'sntlla:s2' });   // `k`: its REACH — it is on its tile at once
             battle.after(fall, () => {
               const hit = [];
               for (const e of battle.foesInRadius(c, r, ICICLE_RADIUS)) {
-                battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, isSplash: true, tags: ['skill', 'iceSpike'] });
+                battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, isSplash: true, tags: ['skill', 'iceSpike'], k: [] });   // (no HIT bank)
                 if (e.alive && cold > 0) battle.applyStatus(e, 'cold', { duration: cold, source: unit });
                 if (e.alive) hit.push(e);
               }

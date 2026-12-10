@@ -113,6 +113,15 @@ export const KIT_HIT_BANKS = Object.freeze({
   'mint:s2end': 'battle.ON_ABILITY_ATTACK_FINISH.skchr_mint_2',
   // 2026-10-29: 歌蕾蒂娅 S3's Chant (the sequence's 2nd child) as it spells, one frame after the cast — kit fx 'kitHit'
   'glady:s3': 'battle.ON_ABILITY_ON.skchr_glady_3.2',
+  // (2026-12-10) her tornado's pulses (ChantAttack2's projectile) and the closing net (FinalAttack's)
+  'glady:s3hit': 'battle.ON_PROJECTILE_HIT.projectile_chr_glady_s3_2',
+  'glady:s3net': 'battle.ON_PROJECTILE_HIT.projectile_chr_glady_s3_3',
+  // 2026-12-10: 锏 S3's slashes (MultiAttack's Damage child), drags (its Pull child's projectile) and finisher (EndAttack's projectile)
+  'blkkgt:s3hit': 'battle.ON_ABILITY_HIT.skchr_blkkgt_3.1.1',
+  'blkkgt:s3pull': 'battle.ON_PROJECTILE_HIT.projectile_chr_blkkgt_s3',
+  'blkkgt:s3end': 'battle.ON_PROJECTILE_HIT.projectile_chr_blkkgt_s3[end]',
+  // 2026-12-10: 寒檀 S2's icicle reaching its tile as it is shot, 0.6 s before it bursts (AttachToTarget `_delayAfterReached`)
+  'sntlla:s2': 'battle.ON_PROJECTILE_REACH.projectile_chr_sntlla_s2',
   // 뮤엘시스's 流形 (token_10030_mlyss_wtrman): the copy turning melee / ranged (mlyss_wtrman_s_begin's audio buffs), S3's
   // pull pulse of a melee copy (mlyss_s_3[token_melee_holder] audio buff, ON_BUFF_TRIGGER every pulse)
   'mlyss:melee': 'battle.ON_BUFF_START.mlyss_wtrman_s_melee_audio',

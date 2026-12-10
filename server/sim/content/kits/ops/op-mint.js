@@ -86,7 +86,7 @@ export default {
               battle.after(MINT_BURST_DELAY, () => {
                 if (!unit.alive) return;
                 const keys = absoluteRangeKeys(burstGrid, unit.tileR, unit.tileC, unit.dir, 0);
-                for (const e of enemiesOn(battle, unit, keys)) battle.dealDamage(unit, e, { amount: unit.s.atk * endScale, type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
+                for (const e of enemiesOn(battle, unit, keys)) battle.dealDamage(unit, e, { amount: unit.s.atk * endScale, type: 'arts', isSkill: true, tags: ['skill', 'burst'], k: [] });   // (skchr_mint_2's FinalAttack has no HIT bank)
                 fx(battle, 'aoe', unit, { radius: 2, dmgType: 'arts', skill: 'mint_2' });
               }, { owner: unit });
             }

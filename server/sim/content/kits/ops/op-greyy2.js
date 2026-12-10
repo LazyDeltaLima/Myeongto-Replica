@@ -39,7 +39,7 @@ function beacon(battle, unit, x, y, b2) {
     b.fx('kitHit', { x, y, id: unit.id, k: 'greyy2:s2tick' });
     for (const e of b.foesInRadius(x, y, ORB_RADIUS, true)) {
       if (e.isFlying) continue;
-      b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'zone', 'greyy2:beacon'] });
+      b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'zone', 'greyy2:beacon'], k: [] });   // (no HIT bank: the two above)
       if (e.alive && prob > 0 && b.rng.chance(prob)) b.applyStatus(e, 'sluggish', { duration: slow, source: unit });
     }
     if (++n >= total) sc.cancel();
