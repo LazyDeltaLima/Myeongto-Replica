@@ -33,7 +33,7 @@ const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove
  * A swing whose strike is not reached yet (ai.js startSwing, the enemies' swing): the time to its strike, its targets
  * (null: the strike picks them), the strike's selection and, for an ally, the profile it was swung with.
  * @typedef {{ left: number, targets: Unit[] | null, sel: number, isSkill?: boolean, signal?: string | null,
- *   prof?: Profile | null, replace?: SkillRuntime }} Swing
+ *   k?: import('./damage.js').SoundKeys | null, prof?: Profile | null, replace?: SkillRuntime }} Swing
  * A leaders' shared HP pool (the match's SharedBossPool, server/match; the browser's LocalBossPool, spec.js): the HP
  * the sim reads and writes, and the rest of its record.
  * @typedef {{ hp: number, maxHp: number, [key: string]: any }} BossPool — any: the match's / the browser's pool class (SharedBossPool, CreditPool, LocalBossPool)

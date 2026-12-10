@@ -232,7 +232,8 @@ export default {
             for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, ANY)) {
               if (!e.alive || !hasHp(e) || !e.s?.flags?.fear || !(e.hp < thr)) continue;
               battle.dealDamage(unit, e, { amount: num(b2['attack@kill_damage'], 9999999), type: 'true', canDodge: false,
-                sourceless: true, isSkill: true, tags: ['skill', 'execute', 'makoto:s2'], moment: 'makoto_s2_fear_aura_inst_kill' });
+                sourceless: true, isSkill: true, tags: ['skill', 'execute', 'makoto:s2'], moment: 'makoto_s2_fear_aura_inst_kill',
+                k: 'makoto:execute' });   // makoto_skill_02_hit_01_finish's OnPlayAudioPlayer
               if (!up(unit)) return;
             }
           } else if (st.mode === 's3_2') {
@@ -277,8 +278,9 @@ export default {
             if (source !== unit || st.mode !== 's3_1' || !dmg?.isAttack) return;
             weaknessRetype(dmg, unit, target);
             // makoto_s3_1_attack_weak_effect on the target and makoto_s3_1_standin's ON_CALCULATE_DAMAGE CheckDamageType: the
-            // hit's effect moment names the type it was dealt as (render/fx/kitofficial.js hit)
+            // hit's effect moment names the type it was dealt as (render/fx/kitofficial.js hit), as does its PlayAudio
             dmg.moment = `makoto_s3_1_standin[${dmg.type}]`;
+            dmg.k = `makoto:s3${dmg.type}`;
           }, { owner: unit, priority: 10 });
           // S3 俄耳甫斯: `prob` physical and arts 闪避 for the operators of the range, himself included (makoto_s3_2_aura →
           // the evade template); refreshed every tick, gone when he leaves the mode or they leave the range

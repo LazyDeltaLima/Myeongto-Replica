@@ -57,7 +57,7 @@ import { shotEnds } from '../../shared/shotFlight.js';
  * targeting overrides), field by field — the profession table's keys, a skill's override keys, a kit's callbacks.
  * @typedef {Profile} AttackProfile
  * One hit of an attack (performAttack → resolveHit): its place in the attack and what the shot carries.
- * @typedef {{ isSkill?: boolean, index?: number, attackId?: number, energy?: number, signal?: string, spot?: boolean,
+ * @typedef {{ isSkill?: boolean, index?: number, attackId?: number, energy?: number, signal?: string, k?: import('./damage.js').SoundKeys, spot?: boolean,
  *   cachedAtk?: { atk?: number, atkScaleMul?: number } }} HitInfo
  * What a projectile's `onHit` is called with (projectiles.js).
  * @typedef {{ target: Unit | null, x: number, y: number, projectile?: { cachedAtk?: HitInfo['cachedAtk'] } }} ShotHit
@@ -282,14 +282,18 @@ function tickAlly(b, u, dt) {
   if (fa) swingEv.push(fa);
   // a talent ability the client casts instead of this attack (a mode talent with `_isModeTalent` and `_probKey`: 寒芒克洛丝's
   // 中的 arrow) is chosen as the swing starts: the hook 'swing' sets `signal` — the 9th field, carried by its 'atk' events
-  // and its hits' damage (`dmg.signal`)
+  // and its hits' damage (`dmg.signal`). The sounds of that ability come with it (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」):
+  // `k` as it starts (this event's 11th field), `strikeK` as it strikes (its 'atk' events' 9th)
+  /** @type {import('./damage.js').SoundKeys | null} */
+  let k = null, strikeK = null;
   let signal = null, strike = t.strike, action = t.action;
   if (b._hooks.swing) {
-    /** @type {{ unit: Unit, targets: Unit[], isSkill: boolean, signal: string | null, timing: { strike: number, action: number, cooldown: number } | null }} */
-    const c = { unit: u, targets, isSkill: !!prof.isSkill, signal: null, timing: null };
+    /** @type {{ unit: Unit, targets: Unit[], isSkill: boolean, signal: string | null, k: import('./damage.js').SoundKeys | null, strikeK: import('./damage.js').SoundKeys | null, timing: { strike: number, action: number, cooldown: number } | null }} */
+    const c = { unit: u, targets, isSkill: !!prof.isSkill, signal: null, k: null, strikeK: null, timing: null };
     b.emit('swing', c);
     if (typeof c.signal === 'string' && c.signal) {
       signal = c.signal;
+      ({ k, strikeK } = c);
       const pad = [base, null, combat, fa];
       while (swingEv.length < 8) swingEv.push(pad[swingEv.length - 4]);
       swingEv.push(signal);
@@ -312,13 +316,17 @@ function tickAlly(b, u, dt) {
     while (swingEv.length < 9) swingEv.push(pad[swingEv.length - 4]);
     swingEv.push(1);
   }
+  if (k != null) {   // (only with a signal: the 9 fields before are there)
+    if (swingEv.length < 10) swingEv.push(0);
+    swingEv.push(k);
+  }
   b._ev(swingEv);
   // a 'replace' cast the kit plays as an attack override: its prefab's ON_CAST_START owner effects come as this swing starts
   if (castSwing && sk.cast?.mode === 'replace') sk._call('onCastStart', { targets });
   noteAttackEnd(b, u);   // (the last cast's end, this tick)
   u.atkCast = true;
   u.castLeft = action;
-  u.swing = { left: strike, targets, sel: prof.strikeSel ?? t.sel, isSkill: !!prof.isSkill, signal, prof };
+  u.swing = { left: strike, targets, sel: prof.strikeSel ?? t.sel, isSkill: !!prof.isSkill, signal, k: strikeK, prof };
   if (!(strike > 1e-9)) allyStrike(b, u, prof);
 }
 
@@ -543,7 +551,7 @@ function allyStrike(b, u, prof, off = null) {
   }
   // (a detached mode's strike spends no bullet of a running ammo skill: the client counts them on its mode's own attack —
   // `CastSkillWithLimitTimes` `_fetchFromMainAttack` / `_modeIndex`, an `AbilityEventCounter`)
-  performAttack(b, u, prof, targets, off ? { noAmmo: true, signal: sw.signal } : sw.signal ? { signal: sw.signal } : null);
+  performAttack(b, u, prof, targets, off ? { noAmmo: true, signal: sw.signal, k: sw.k } : sw.signal ? { signal: sw.signal, k: sw.k } : null);
 }
 
 const TIMING = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 };
@@ -865,8 +873,8 @@ function shotEndsOf(u, t, shot) {
 }
 
 /**
- * Perform an attack/heal with profile `prof` against `targets`. opts: { noAmmo, signal } (Battle.forceAttack), spell (a kit's later spell).
- * @param {{ noAmmo?: boolean, signal?: string | null, spell?: number } | null} [opts]
+ * Perform an attack/heal with profile `prof` against `targets`. opts: { noAmmo, signal, k } (Battle.forceAttack), spell (a kit's later spell).
+ * @param {{ noAmmo?: boolean, signal?: string | null, k?: import('./damage.js').SoundKeys | null, spell?: number } | null} [opts]
  * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit[]} targets
  */
 export function performAttack(b, u, prof, targets, opts = null) {
@@ -892,6 +900,10 @@ export function performAttack(b, u, prof, targets, opts = null) {
   }
   const ranged = !prof._fortressMelee && prof.attack === 'ranged' && prof.projectile && prof.projectile !== 'none' && prof.projectile !== 'beam';
   const vis = prof._fortressMelee ? 'none' : (prof.projectile || 'none');
+  // the sounds of this strike, the 'atk' events' 9th field (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」): the ones of the
+  // ability it is (`signal`: they stand in for the attack's cues, an empty list for none), else the profile's, beside the cues
+  const k = opts?.signal ? opts.k ?? null : prof.strikeK ?? null;
+  const spell = /** @type {number} */ (opts?.spell) > 0 ? opts?.spell : null;
   // 秘术师: the stored energies leave with this attack, at its main target (professions.js installMystic)
   const energy = !isHeal && prof.releaseEnergy ? prof.releaseEnergy(b, /** @type {ProfiledUnit} */ (u)) : 0;
   for (let i = 0; i < targets.length; i++) {
@@ -901,8 +913,9 @@ export function performAttack(b, u, prof, targets, opts = null) {
     // (MultiRangedAttack `_additionalTimes`) sent as an attack of its own — in the 8th field, so the view plays that cast's
     // ON_SPELL_ON effects again instead of starting another cast (docs/rules/fx.md 「시전 이펙트 시점·붙는 대상」 ①)
     const ev = ['atk', u.id, t.id, vis];
-    if (opts?.signal || /** @type {number} */ (opts?.spell) > 0) ev.push(opts?.signal || null);
-    if (/** @type {number} */ (opts?.spell) > 0) ev.push(null, null, /** @type {{ spell: number }} */ (opts).spell);
+    if (opts?.signal || spell || k != null) ev.push(opts?.signal || null);
+    if (spell || k != null) ev.push(null, null, spell);
+    if (k != null) ev.push(k);
     b._ev(ev);
     // the official shot of this attack (opShot): its flight time, or none (the hit at the strike)
     const shot = ranged ? opShot(u, t) : undefined;
@@ -1056,7 +1069,8 @@ export function resolveHit(b, u, prof, target, info, x, y) {
     for (let h = 0; h < hits && target.alive; h++) {
       /** @type {DamageIn} */
       const d = { amount: atk * scale * mulT * (attachedFunnel ? funnelMul : 1), type: baseType, isAttack: !attachedFunnel, isSkill: info.isSkill,
-        tags: attachedFunnel ? [...(prof.tags || []), 'addition', 'funnel'] : (prof.tags || []), attackId, strike: h, signal: info.signal };
+        tags: attachedFunnel ? [...(prof.tags || []), 'addition', 'funnel'] : (prof.tags || []), attackId, strike: h, signal: info.signal,
+        k: attachedFunnel ? prof.funnelK : info.k };   // (the drone's own projectile's HIT; a kit's hit that names its sound)
       if (split != null) { d.mul = split; if (h > 0) d.noSp = true; }
       dealtMain += b.dealDamage(u, target, d);
     }

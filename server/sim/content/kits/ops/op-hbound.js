@@ -121,9 +121,9 @@ function leave(battle, z, e, st) {
   if (st.heavy) battle.removeBuff(e, st.heavy);
 }
 
-/** @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} amount @param {string} moment */
-function arts(battle, unit, e, amount, moment) {
-  battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, sourceless: true, showSource: true, ignoreSelect: true, tags: ['dot', 'zone'], moment });
+/** @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} amount @param {string} moment @param {string | null} k its PlayAudio */
+function arts(battle, unit, e, amount, moment, k) {
+  battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, sourceless: true, showSource: true, ignoreSelect: true, tags: ['dot', 'zone'], moment, k });
 }
 
 /** A landed unit's frame. @param {Battle} battle @param {Unit} unit @param {HbZone} z */
@@ -155,12 +155,12 @@ function stepZone(battle, unit, z) {
     }
     if (st.t >= st.next - EPS) {
       st.next += 1;
-      arts(battle, unit, e, z.atk * z.scale, z.moment);
+      arts(battle, unit, e, z.atk * z.scale, z.moment, z.sound === 's1' ? 'hbound:s1dot' : null);   // (hbound_s_2[buff] has no PlayAudio)
       if (!e.alive) continue;
     }
     if (st.heavyNext != null && st.t >= st.heavyNext - EPS) {
       st.heavyNext += 1;
-      arts(battle, unit, e, z.atk * z.heavyScale, HEAVY);
+      arts(battle, unit, e, z.atk * z.heavyScale, HEAVY, 'hbound:s2dot');
     }
   }
 }

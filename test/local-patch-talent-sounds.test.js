@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey, kitKeys, signalAttackKey, talentAttackKeys, talentSwingKeys, tokenModeName } from '../public/js/audio.js';
+import { AudioManager, kitHitKey, kitKeys, signalAttackKey, tokenModeName } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { loadCharAudio, soundSet, tokenModeSets } from '../tools/assets/skill-mode-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
@@ -79,11 +79,7 @@ describe('the keys of the moments (pure)', () => {
     [3, { def: 'char_1045_svash2', side: 'ally' }], [4, { def: TOKEN, side: 'ally' }], [5, { def: 'char_1_other', side: 'ally' }],
   ]);
   const unitOf = (id) => units.get(id);
-  test('크루스 더 킨 글린트 中的: T.1 START at its swing, ON at its strike; the crit mark is silent (in her skills too)', () => {
-    assert.deepEqual(talentSwingKeys('char_1021_kroos2', 'T.1'), ['kroos2:t1s']);
-    assert.deepEqual(talentAttackKeys('char_1021_kroos2', 'T.1'), ['kroos2:t1']);
-    assert.equal(talentSwingKeys('char_1021_kroos2', undefined), null);
-    assert.equal(talentSwingKeys('char_1032_excu2', 'T.1'), null, 'the 受选之人 shot has no swing of its own');
+  test('크루스 더 킨 글린트 中的: the crit mark is silent (in her skills too)', () => {
     // kroos2_t_1[critical] (her skill modes' roll) creates no buff with an audio signal
     assert.deepEqual(kitKeys('crit', { id: 2, by: 1 }), []);
     assert.equal(kitHitKey('crit', { id: 2, by: 1 }, unitOf), null);
@@ -96,9 +92,7 @@ describe('the keys of the moments (pure)', () => {
     for (const at of ['s', 'a']) assert.equal(signalAttackKey({ def: 'char_1045_svash2', skillOn: true, skillIndex: 2 }, at, false), null, at);
     assert.equal(signalAttackKey({ def: 'char_1045_svash2', skillOn: false, skillIndex: 2 }, 'd', false), null);
   });
-  test('이그제큐터 디 엑스 포에데레 T.1; 流形 mode names and copy / pull sounds', () => {
-    assert.deepEqual(talentAttackKeys('char_1032_excu2', 'T.1'), ['excu2:t1']);
-    assert.equal(talentAttackKeys('char_1032_excu2', undefined), null);
+  test('流形 mode names and copy / pull sounds', () => {
     assert.equal(tokenModeName({ tmode: 'Range' }, { skillOn: true, skillIndex: 1 }), 'Range_S2');
     assert.equal(tokenModeName({ tmode: 'Range' }, { skillOn: true, skillIndex: 2 }), 'Range');
     assert.equal(tokenModeName({ tmode: 'Melee' }, { skillOn: true, skillIndex: 2 }), 'Melee_S3');
@@ -112,7 +106,7 @@ describe('the audio manager', { skip: NO_DATA }, () => {
     const a = manager();
     a.setFieldUnits([{ id: 1, kind: 'op', side: 'ally', spine: 'char_1032_excu2', defId: 'x' },
       { id: 2, kind: 'enemy', side: 'enemy', spine: 'enemy_1006_shield' }, { id: 3, kind: 'enemy', side: 'enemy', spine: 'enemy_1006_shield' }]);
-    a.handleBattleEvents([['atk', 1, 2, 'none', 'T.1'], ['atk', 1, 3, 'none', 'T.1'], ['dmg', 2, 50, 'phys', 0, 1]]);
+    a.handleBattleEvents([['atk', 1, 2, 'none', 'T.1', null, null, null, 'excu2:t1'], ['atk', 1, 3, 'none', 'T.1', null, null, null, 'excu2:t1'], ['dmg', 2, 50, 'phys', 0, 1]]);
     assert.deepEqual(names(a), ['p_atk_shotgunxdouble.mp3']);
     a.played.length = 0;
     a.handleBattleEvents([['swing', 1, 0.3, 'none'], ['atk', 1, 2, 'none']]);
@@ -125,9 +119,9 @@ describe('the audio manager', { skip: NO_DATA }, () => {
       { id: 2, kind: 'enemy', side: 'enemy', spine: 'enemy_1006_shield' },
       { id: 3, kind: 'op', side: 'ally', spine: 'char_206_gnosis', defId: 'y' },
       { id: 4, kind: 'op', side: 'ally', spine: 'char_1045_svash2', defId: 'z', skillIndex: 2 }]);
-    a.handleBattleEvents([['swing', 1, 0.3, 'arrow', 0, null, 0, 0, 'T.1']]);
+    a.handleBattleEvents([['swing', 1, 0.3, 'arrow', 0, null, 0, 0, 'T.1', 0, 'kroos2:t1s']]);
     assert.deepEqual(names(a), ['p_atk_krossbow_d.mp3']);
-    a.handleBattleEvents([['atk', 1, 2, 'arrow', 'T.1']]);
+    a.handleBattleEvents([['atk', 1, 2, 'arrow', 'T.1', null, null, null, 'kroos2:t1']]);
     a.handleBattleEvents([['dmg', 2, 50, 'phys', 0, 1], ['fx', 'crit', 0, 0, { id: 2, by: 1 }]]);
     assert.deepEqual(names(a), ['p_atk_krossbow_d.mp3', 'p_imp_krossbow_d.mp3']);
     a.played.length = 0;
@@ -254,7 +248,9 @@ describe('real match path (Match → buildBattleSpec → createBattleFromSpec)',
     assert.equal(crit[4].by, id);
     const sw = ev.filter((x) => x[0] === 'swing' && x[1] === id);
     assert.ok(sw.some((x) => x[8] === 'T.1') && sw.some((x) => x.length < 9), 'both kinds of swing');
-    assert.ok(ev.some((x) => x[0] === 'atk' && x[1] === id && x[4] === 'T.1'));
+    assert.ok(sw.every((x) => (x[8] === 'T.1' ? x[10] === 'kroos2:t1s' : x[10] == null)), 'its START rides on the swing');
+    const atk = ev.filter((x) => x[0] === 'atk' && x[1] === id);
+    assert.ok(atk.some((x) => x[4] === 'T.1') && atk.every((x) => (x[4] === 'T.1' ? x[8] === 'kroos2:t1' : x[8] == null)), 'its ON on the atk');
   });
 
   test('이그제큐터 디 엑스 포에데레: the 受选之人 extra shot\'s atk events carry T.1, her normal ones none', async () => {
@@ -263,6 +259,7 @@ describe('real match path (Match → buildBattleSpec → createBattleFromSpec)',
     assert.ok(ev.some((x) => x[0] === 'fx' && x[1] === 'extraAttack'), 'an extra attack');
     const atk = ev.filter((x) => x[0] === 'atk');
     assert.ok(atk.some((x) => x[4] === 'T.1') && atk.some((x) => x.length === 4), 'both kinds');
+    assert.ok(atk.every((x) => x[4] !== 'T.1' || x[8] === 'excu2:t1'), 'its START rides on the atk');
   });
 
   test('노시스: kitHit gnosis:t2 once, 10 s after her deployment', async () => {

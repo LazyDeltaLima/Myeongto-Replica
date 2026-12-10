@@ -175,7 +175,7 @@ describe('buff / custom-trigger hit sounds wired 2026-10-22 (刺玫, 洛洛, 协
   test('锡人: her alchemy unit\'s ticks sound; another unit\'s damage-over-time tick stays silent', () => {
     const a = manager();
     field(a, [[1, 'char_4151_tinman'], [2, 'char_4010_etlchi'], [9, 'enemy_1007_slime_2', 'enemy']]);
-    assert.deepEqual(heard(a, [['dmg', 9, 50, 'arts', 0, 1, 1, null]]), ['p_imp_stmpnklchbm.mp3']);
+    assert.deepEqual(heard(a, [['dmg', 9, 50, 'arts', 0, 1, 1, null, null, 'tinman:s2']]), ['p_imp_stmpnklchbm.mp3']);
     assert.deepEqual(heard(a, [['dmg', 9, 50, 'arts', 0, 2, 1, null]]), []);
   });
 

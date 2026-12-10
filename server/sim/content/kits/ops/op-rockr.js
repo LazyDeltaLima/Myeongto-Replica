@@ -50,6 +50,8 @@ export default {
       battle.removeBuff(unit, 'rockr:overload');
     };
     return {
+      // her attached drone's projectile HIT, in S1 too (no mode of its own); off in S2 (its onStart takes `funnelMul` away)
+      trait: { funnelK: 'rockr:funnelN' },
       skills: {
         skchr_rockr_2: {
           kind: 'duration', mods: { aspd: num(bb.attack_speed) },

@@ -27,6 +27,9 @@
 //   afterHeal(battle, unit, target, {amount}) (a heal attack's heal has reached `target`, its own chain done — Mon3tr)
 //   funnelMul(battle, unit, target, info) → number (drone ramp, separate from the caster's attack multiplier; info: the
 //                     hit's { isSkill, index, attackId } as hitsFn — `index` = the target's place in the attack)
+//   funnelK the sound of its attached drone's own hit (its projectile's HIT bank, an `sfx.kit` key — damage.js SoundKeys; a
+//     skill whose mode has another drone names its own, null for none): the 'dmg' event's 10th field
+//   strikeK the sounds each of its strikes starts beside the attack's cues (蕾缪安's attack-end buff): the 'atk' event's 9th
 //   funnelBodyHits n (body hits kept beside that ramp. Omit it for one. 0: drone-only, ramp folded into the hits,
 //                     no body — 荒芜拉普兰德 S2. >0: that many body hits — 至简 S2. Not keyed off the skill flag)
 //   canAttack(battle, unit) → bool             afterAttack(battle, unit, targets)
@@ -78,6 +81,8 @@ import { COLS, CHAIN_RADIUS } from './constants.js';
  *   storeEnergy?(battle: Battle, unit: ProfiledUnit): boolean,
  *   releaseEnergy?(battle: Battle, unit: ProfiledUnit): number,
  *   hitsFn?(battle: Battle, unit: ProfiledUnit, info?: HitInfo): number,
+ *   funnelK?: import('./damage.js').SoundKeys | null,
+ *   strikeK?: import('./damage.js').SoundKeys | null,
  * }} Profile
  * A unit whose profile is resolved (battle/players.js _setupUnit): what the install helpers and the profile callbacks
  * get. An install helper that sets its own `trait` fields first takes the unit with them set (`LibratorUnit` …).

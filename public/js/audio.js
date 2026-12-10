@@ -146,18 +146,6 @@ const SMDEER_DOOM_AFTER = 1.8;
 /** “帝国的甲胄”'s barrage: Skills/Appear/effect puts enemy_vtsk_skillRange on its target, whose 0.8 s inner buff ends into the
  *  range tile effect and its sound (2026-11-03, EN client prefab + buff templates). */
 const VTSK_RANGE_AFTER = 0.8;
-/**
- * The 'dmg' 9th field's moments whose buff template plays a sound on the target: 克莱门莎 T1's won roll, 酒神 S2's 本能的召唤 ticks, 引星棘刺 S2's
- * ticks (thorn2_s2_projectile_hit); 2026-11-07: 旅骨's ticks (S1 hbound_s_1[dot], S2 only the heavy enemies' hbound_s_2[heavy_damage]).
- */
-/** @type {Readonly<Record<string, string>>} */
-const MOMENT_SOUNDS = Object.freeze({
-  'clemnt_t1[dice_damage]': 'clemnt:t1', 'phatm2_s_2[damage]': 'phatm2:s2dmg', thorn2_s2_damage: 'thorn2:s2hit',
-  'hbound_s_1[dot]': 'hbound:s1dot', 'hbound_s_2[heavy_damage]': 'hbound:s2dot',
-  // 2026-11-13: 结城理 S2's execute (makoto_skill_02_hit_01_finish's OnPlayAudioPlayer), S3 塔纳托斯's 弱点 hit by the type it was
-  // dealt as (makoto_s3_1_standin ON_CALCULATE_DAMAGE CheckDamageType → PlayAudio)
-  makoto_s2_fear_aura_inst_kill: 'makoto:execute', 'makoto_s3_1_standin[phys]': 'makoto:s3phys', 'makoto_s3_1_standin[arts]': 'makoto:s3arts',
-});
 /** Skill abilities with `_fireAttackFinishEvent`: their ON_ABILITY_ATTACK_FINISH as the end clip starts (docs/rules/audio.md 「스킬 시전 능력 소리」). */
 /** @type {Readonly<Record<string, Readonly<Record<number, string>>>>} */
 const ATTACK_FINISH_SOUNDS = Object.freeze({ char_388_mint: Object.freeze({ 1: 'mint:s2end' }), char_484_robrta: Object.freeze({ 1: 'robrta:s2end' }) });
@@ -357,7 +345,15 @@ export function kitKeys(fx, ex) {
  */
 export function kitSteps(fx, ex) {
   const k = ex && typeof ex === 'object' ? ex.k : null;
-  if (typeof k === 'string') return fx === 'kitHit' && k === 'cqbw:bombHit' && ex?.n === 0 ? [] : [[k, null]];
+  return fx === 'kitHit' && k === 'cqbw:bombHit' && ex?.n === 0 ? [] : soundSteps(k);
+}
+/**
+ * The steps of a `k` value itself (server/sim/damage.js SoundKeys) — an fx event's `extra.k`, and the field of an event that is no
+ * fx: the 'swing' 11th, the 'atk' 9th, the 'dmg' 10th (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」).
+ * @param {unknown} k @returns {Array<[string, number | null]>}
+ */
+export function soundSteps(k) {
+  if (typeof k === 'string') return [[k, null]];
   if (!Array.isArray(k)) return [];
   /** @type {Array<[string, number | null]>} */
   const out = [];
@@ -429,41 +425,6 @@ const shotHit = (sw) => { const l = sw?.set?.cues; return Array.isArray(l) && l.
  */
 const emppnt = (/** @type {SoundUnit | undefined} */ u) => typeof (u?.defId ?? u?.def) === 'string' && (/** @type {SoundUnit} */ (u).defId ?? /** @type {SoundUnit} */ (u).def).startsWith('enemy_1112_emppnt');
 /**
- * 2026-10-11, docs/rules/audio.md 「재능·소환물 능력 소리」: the sfx.kit keys of a talent's own attack — sim 'atk' 5th field `signal`
- * (Battle.forceAttack, docs/SIM.md) — of unit model `def`, played instead of its normal attack's cues, or null. 이그제큐터 디 엑스
- * 포에데레's 受选之人 extra shot: ON_ABILITY_START.char_1032_excu2.T.1 (the ability has no ON / HIT bank). 2026-10-30: 크루스 더 킨
- * 글린트's 中的 shot (outside her skills): ON_ABILITY_ON.char_1021_kroos2.T.1 at its strike (its START at the swing:
- * talentSwingKeys; its arrow projectile_chr_kroos2_2 has no HIT bank).
- * @param {string} def @param {string} signal
- */
-export function talentAttackKeys(def, signal) {
-  if (typeof signal !== 'string' || !signal) return null;
-  return TALENT_ATTACK_KEYS[def]?.[signal] ?? null;
-}
-/** @type {Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>} */
-const TALENT_ATTACK_KEYS = Object.freeze({
-  char_1032_excu2: Object.freeze({ 'T.1': Object.freeze(['excu2:t1']) }),
-  char_1021_kroos2: Object.freeze({ 'T.1': Object.freeze(['kroos2:t1']) }),
-  // 2026-11-07: 慕斯's 连击 — its ability's HIT at each of its two hits (no START / ON bank)
-  char_185_frncat: Object.freeze({ 'T.1': Object.freeze(['frncat:t1hit']) }),
-  // 2026-11-28, docs/rules/audio.md 「선발 소리 뱅크 커버리지」 「토가와 사키코 음표의 탄생」: 丰川祥子's 持续攻击 — the attack group's
-  // RangedAlways child (no enemy in range), which has no ability bank: none of the attack's cues (RangedMulti's ON); her
-  // note's birth sounds its projectile's BORN (the 'oblvnsNote' event's `k`, op-oblvns.js noteSound)
-  char_4182_oblvns: Object.freeze({ RangedAlways: Object.freeze([]) }),
-});
-/**
- * 2026-10-30, docs/rules/audio.md 「재능·소환물 능력 소리」: the sfx.kit keys a talent ability sounds as its swing starts — sim
- * 'swing' 9th field `signal` (the client casts it in place of the attack, chosen at the cast start: its START,
- * AbilityStandard.OnCastStart) — or null. 크루스 더 킨 글린트's 中的: ON_ABILITY_START.char_1021_kroos2.T.1.
- * @param {string} def @param {string} signal
- */
-export function talentSwingKeys(def, signal) {
-  if (typeof signal !== 'string' || !signal) return null;
-  return TALENT_SWING_KEYS[def]?.[signal] ?? null;
-}
-/** @type {Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>} */
-const TALENT_SWING_KEYS = Object.freeze({ char_1021_kroos2: Object.freeze({ 'T.1': Object.freeze(['kroos2:t1s']) }) });
-/**
  * 2026-10-11, docs/rules/audio.md 「재능·소환물 능력 소리」: the prefab mode a summon attacks in (`sfx.units[def].tm[name]`) — 뮤엘시스's
  * 流形 after its copy (sim fx 'copy' `mode` Melee / Range, its owner `by`): Melee_S3 while her S3 runs, Range_S2 while her S2 runs
  * (buff templates mlyss_wtrman_switch_melee / _range: SwitchMode 5 / 4 when the owner holds mlyss_s_3[buff] / mlyss_s_2[buff];
@@ -530,32 +491,6 @@ export function strikeImpactKey(su, h, skill = su?.skillOn ? su.skillIndex : nul
   if (su?.def === 'char_1035_wisdel' && skill === 0) return 'wisdel:s1';
   return null;
 }
-/**
- * 2026-10-29: the sfx.kit key of an unreleased drone's additional damage ('dmg' 7th field 2, server/sim/damage.js dotFlag) of a
- * 驭械术师 `su` — the Default mode's Funnel projectile HIT (至简's has no bank), or null. During a skill: the mode the skill runs
- * in (2026-11-04, official client): 耶拉 and 洛洛's S1 have no mode of their own, the Default's Funnel; 荒芜拉普兰德's S1 mode has
- * S1Funnel1–3, of which only _s1_1 has a bank; her S2 (_s2_1–6) and 洛洛's S2 (S2Funnel) have no HIT bank.
- * @param {SoundUnit} su
- */
-export function funnelHitKey(su) {
-  if (!su) return null;
-  return su.skillOn ? FUNNEL_SKILL_HIT_KEYS[su.def]?.[su.skillIndex] ?? null : FUNNEL_HIT_KEYS[su.def] ?? null;
-}
-/** @type {Readonly<Record<string, string>>} */
-const FUNNEL_HIT_KEYS = Object.freeze({ char_4013_kjera: 'kjera:funnel', char_1038_whitw2: 'whitw2:funnel', char_4040_rockr: 'rockr:funnelN', char_377_gdglow: 'gdglow:funnel' });
-/** @type {Readonly<Record<string, Readonly<Record<number, string>>>>} */
-const FUNNEL_SKILL_HIT_KEYS = Object.freeze({ char_4013_kjera: Object.freeze({ 0: 'kjera:funnel' }), char_1038_whitw2: Object.freeze({ 0: 'whitw2:funnelS1' }), char_4040_rockr: Object.freeze({ 0: 'rockr:funnelN' }) });
-/**
- * 2026-11-03: the sound tracked unit `su`'s strike starts that sounds later — 蕾缪安's attacks outside her S3 (charpack
- * Modes/Default/Body/Attack and Modes/S2/Body/M2Attack/Normal: BuffToOwner on ON_SPELL_END of lemuen_attack_end_audio, 0.76 s,
- * whose bank is its ON_BUFF_FINISH) — { key, after } (s) or null. Her S2 aim is no 'atk' (its own channel).
- * @param {SoundUnit | undefined} su
- */
-export function strikeAfterKey(su) {
-  if (su?.def === 'char_4193_lemuen' && (!su.skillOn || su.skillIndex === 1)) return LEMUEN_ATTACK_END;
-  return null;
-}
-const LEMUEN_ATTACK_END = Object.freeze({ key: 'lemuen:atkend', after: 0.76 });
 /** A 'dmg' later than this (real ms) after the attack aimed at the target is not that attack's impact. */
 const IMPACT_WINDOW_MS = 2500;
 /**
@@ -607,15 +542,6 @@ const SKILL_DAMAGE_KEYS = Object.freeze({ char_4010_etlchi: Object.freeze({ 1: '
  */
 export function skillDamageKey(def, skillIndex) {
   return SKILL_DAMAGE_KEYS[def]?.[skillIndex] ?? null;
-}
-/**
- * 2026-10-22, docs/rules/audio.md 「지속 피해 틱」: the sfx.kit key of a damage-over-time tick (the 'dmg' 7th field) of unit
- * model `def`, or null — the ticks whose buff plays a sound: 锡人's alchemy unit (tinman_s_2[buff] ON_BUFF_TRIGGER on each
- * enemy inside: PlayAudio tinman_s_2[audio], then the damage). Every other tick stays silent.
- * @param {string} def
- */
-export function dotTickKey(def) {
-  return def === 'char_4151_tinman' ? 'tinman:s2' : null;
 }
 /** 2026-10-10: the game speed assumed before a swing → strike pair measured it (render/app.js local feed: 2). */
 const DEFAULT_GAME_SPEED = 2;
@@ -2439,9 +2365,8 @@ export class AudioManager {
           // (AbilityStandard.OnCastStart), its group child chosen for the whole attack (sim ai.js 'swing')
           const su = this.units.get(e[1]);
           if (!su) continue;
-          // 2026-10-30: a talent ability cast in place of the attack (9th field) — its own START, none of the attack's cues
-          const tsk = e.length > 8 ? talentSwingKeys(su.def, e[8]) : null;
-          if (tsk) { su.sw = null; for (const k of tsk) this._kitSound(k); continue; }
+          // 2026-10-30: a talent ability cast in place of the attack (9th field) with sounds of its own (11th) — its START, none of the attack's cues
+          if (e[8] && e[10] != null) { su.sw = null; for (const [k, d] of soundSteps(e[10])) this._kitSound(k, d); continue; }
           su.sw = this._swingOf(su, e[3], now, e[2], e.length > 8 ? e[8] : null, e[9] === 1);
           if (su.sw) this._swingCues(su, su.sw, 's');
           this._kitSound(signalAttackKey(su, 's', e[3] === 'none' || e[3] == null)); // 2026-10-10: its buff's swing sound
@@ -2467,11 +2392,11 @@ export class AudioManager {
           // only a hostile attack authors the target's next impact (a heal — an ally aiming at an ally — never does)
           const tgt = this.units.get(e[2]);
           const mode = src.skillOn ? src.skillIndex : null; // local patch: the running skill's mode sounds (audioOfficial.js)
-          // 2026-10-11, docs/rules/audio.md 「재능·소환물 능력 소리」: a talent's own attack (sim 'atk' 5th field, docs/SIM.md) — its
-          // T.<n> banks once per moment instead of the normal attack's cues; its impact is no normal attack's (`talent`)
-          const tk = e.length > 4 ? talentAttackKeys(src.def, e[4]) : null;
-          if (tk) {
-            if (src.lastTalentAt !== now) for (const k of tk) this._kitSound(k);
+          // 2026-10-11, docs/rules/audio.md 「재능·소환물 능력 소리」: a talent's own attack (sim 'atk' 5th field, docs/SIM.md)
+          // with sounds of its own (9th; an empty list: none) — its T.<n> banks once per moment instead of the normal attack's
+          // cues; its impact is no normal attack's (`talent`)
+          if (e[4] && e[8] != null) {
+            if (src.lastTalentAt !== now) for (const [k, d] of soundSteps(e[8])) this._kitSound(k, d);
             src.lastTalentAt = now;
             if (tgt && tgt.side !== src.side) this.lastAttacker.set(e[2], { def: src.def, at: now, mode, id: e[1], talent: true });
             continue;
@@ -2497,8 +2422,7 @@ export class AudioManager {
               this._swingCues(src, sw, 'a', sw.n++, (c) => !c.h);
               this._spineStrike(src);
               this._kitSound(signalAttackKey(src, 'a', e[3] === 'none' || e[3] == null)); // 2026-10-10: its buff's strike sound
-              const later = strikeAfterKey(src); // 2026-11-03: a buff its strike starts that sounds as it ends
-              if (later) this._kitSound(later.key, later.after);
+              for (const [k, d] of soundSteps(e[8])) this._kitSound(k, d); // its own sounds beside the cues (蕾缪安's attack-end buff)
             }
             // 2026-12-02 (docs/rules/audio.md 「공격 소리 신호」 「원거리 능력의 HIT도 쏠 때다」): a ranged ability's HIT (cue `h`) sounds
             // as it shoots, at each cast target — every 'atk' of the strike (AbilityStandard.OnCastOnTarget); `f`: only on its
@@ -2518,17 +2442,19 @@ export class AudioManager {
           if (!this.unit(src.def, 'attack', e[1], undefined, mode) && src.side === 'enemy' && e[3] !== 'mortar') this.battle('enemyHit', { volume: 0.35 });
           this.unit(src.def, 'on', e[1], undefined, mode); // 2026-10-10: its ON bank too (START and ON both sound)
         } else if (kind === 'dmg') {
-          // the 9th field's moments whose buff plays a sound on the target (MOMENT_SOUNDS)
-          if (Array.isArray(e[8])) for (const m of e[8]) if (Array.isArray(m) && MOMENT_SOUNDS[m[0]]) this._kitSound(MOMENT_SOUNDS[m[0]]);
+          // the sounds this hit itself makes (the 10th field: its DamageInfo's `k`), beside the impact below — a buff's PlayAudio on
+          // the target, a drone's own projectile's HIT, a talent ability's second hit
+          const ks = soundSteps(e[9]);
+          for (const [k, d] of ks) this._kitSound(k, d);
           if (!IMPACT_TYPES.has(e[3])) continue;
           // 2026-10-11 (user report: 아스카론's 死亡拘审 ticks sounded as her attack, docs/rules/audio.md 「지속 피해 틱」): a damage-over-time
           // tick (the sim's 7th field, damage.js dotFlag) is a buff's damage in the client — no ability HIT, no sound — and
           // neither an attack's impact (it must not take the one lastAttacker keeps for the real hit) nor a skill impact
-          // 2026-10-22: … unless its buff plays a sound of its own (dotTickKey: 锡人's alchemy unit)
-          if (e[6] === 1) { if (e.length > 5 && e[5] != null) this._kitSound(dotTickKey(this.units.get(e[5])?.def)); continue; }
+          // 2026-10-22: … unless its buff plays a sound of its own (`k` above: 锡人's alchemy unit)
+          if (e[6] === 1) continue;
           // 2026-10-29 (docs/rules/audio.md 「스킬·재능 투사체 소리」): an unreleased drone's additional damage — its own Funnel
-          // projectile's HIT, not one of the attack's impacts
-          if (e[6] === 2) { if (e.length > 5 && e[5] != null) this._kitSound(funnelHitKey(this.units.get(e[5]))); continue; }
+          // projectile's HIT (`k` above), not one of the attack's impacts
+          if (e[6] === 2) continue;
           // 2026-11-04 (maintainer report: Mon3tr S3's impact sound over and over): an HP loss (the 7th field 3, Battle.loseHp) and
           // a unit's damage to itself are no hit — they must not sound one, nor take the impact of a real one (lastAttacker)
           if (e[6] === 3 || (e.length > 5 && e[5] != null && e[5] === e[1])) continue;
@@ -2546,6 +2472,8 @@ export class AudioManager {
             const own = by && by.id === aid && now - by.at <= IMPACT_WINDOW_MS ? by : null;
             if (own) this.lastAttacker.delete(e[1]);
             if (own?.talent) continue; // 2026-10-11: a talent attack's impact (its ability has no HIT bank)
+            // 2026-12-10: a later hit of that ability names its own HIT (`k`: 慕斯's 连击) — no impact of the attack or the skill either
+            if (!own && ks.length && now - (au.lastTalentAt ?? -Infinity) <= IMPACT_WINDOW_MS && (au.lastTalentAt ?? 0) >= (au.lastAtkAt ?? 0)) continue;
             if (KIT_PROJECTILE_DEF.has(String(au.def))) continue; // 2026-11-28: its projectile's HIT is the kit's (kitKeys), once per projectile
             // 2026-11-04 (docs/rules/audio.md 「스킬 타격음 전수」): a charge skill ends on its strike and takes the open swing with it, so
             // the strike's other hits take the swing of its first impact (至简 S2's second shot, 艾雅法拉 S2's splash)

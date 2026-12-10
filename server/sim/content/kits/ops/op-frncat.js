@@ -25,6 +25,8 @@ const DEBUFF = 'frncat_s_1[debuff]';
 // reason). NEXT_ATK itself holds the ATK only from the strike
 const NEXT_ATK_FX = 'skill:frncat:nextAtk';
 const TALENT_ATTACK = 'T.1';
+/** Its HIT bank, at each of its two hits (no START / ON bank): the first rides on the strike's 'atk', the second on its 'dmg'. */
+const TALENT_HIT = 'frncat:t1hit';
 /** Attack_2 (data/assets.json `animations`): its length and OnAttack frames. */
 export const DOUBLE = Object.freeze({ dur: 1.2, first: 0.367, second: 0.633 });
 /** @param {KitChess} chess @param {string} id */
@@ -59,6 +61,7 @@ export default {
           unit.mem.frncatDouble = prob > 0 && battle.rng.chance(prob);
           if (!unit.mem.frncatDouble) return;
           c.signal = TALENT_ATTACK;
+          c.strikeK = TALENT_HIT;
           c.timing = { strike: DOUBLE.first, action: DOUBLE.dur, cooldown: DOUBLE.dur };
         }, { owner: unit });
         battle.on('beforeAttack', (c) => {
@@ -71,7 +74,7 @@ export default {
           const t = c.targets[0], prof = c.profile, isSkill = c.isSkill, attackId = battle._attackSeq + 1;
           battle.after(DOUBLE.second - DOUBLE.first, () => {
             unit.mem.frncatSecond = false;
-            if (up(unit) && unit.canAct && t.alive && !t.hidden) resolveHit(battle, unit, prof, t, { isSkill, index: 0, attackId, signal: TALENT_ATTACK }, t.x, t.y);
+            if (up(unit) && unit.canAct && t.alive && !t.hidden) resolveHit(battle, unit, prof, t, { isSkill, index: 0, attackId, signal: TALENT_ATTACK, k: TALENT_HIT }, t.x, t.y);
             battle.removeBuff(unit, NEXT_ATK);
           }, { owner: unit });
         }, { owner: unit });

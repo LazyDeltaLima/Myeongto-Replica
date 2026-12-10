@@ -419,8 +419,8 @@ function sakiko(bb, chess, def) {
           // 2026-10-06: unit.profile is the base one, so S3 blank notes were 1 hit at 1.0 × ATK)
           const prof = battle.effectiveProfile(unit);
           // the attack clip, no target; 'RangedAlways' (the 'atk' 5th field) names the attack group's child the client casts
-          // here — it has no ability bank, so audio.js sounds none of the attack's cues, only the note's birth (fx `b`)
-          battle._ev(['atk', unit.id, null, prof.projectile || 'arrow', 'RangedAlways']);
+          // here — it has no ability bank: an empty `k` (the 9th field), only the note's birth sounds (fx `b`)
+          battle._ev(['atk', unit.id, null, prof.projectile || 'arrow', 'RangedAlways', null, null, null, []]);
           // the cached ATK × attack scale of this attack; S2 organ: arts (its profile copy); S3: phys
           const atk = unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1);
           const type = prof.dmgType === 'arts' ? 'arts' : 'phys', hits = Math.max(1, num(prof.hits, 1));

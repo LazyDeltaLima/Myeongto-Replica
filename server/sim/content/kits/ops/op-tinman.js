@@ -11,6 +11,11 @@ import { num, talentBb, moduleBb, enemiesInGrid, once, spTimeBonus, instantKind 
 /** tinman_autochess_delay_min / _max (EnsureBlackboardDefaultValue, `overrideIfExists`). */
 const DELAY_MIN = 0, DELAY_MAX = 1;
 const EPS = 1e-9;
+/**
+ * Each tick's sound on its enemy: S2's PlayAudio tinman_s_2[audio] (tinman_s_2[buff] ON_BUFF_TRIGGER, then the damage); S1's
+ * tinman_s_1[dot] holds the signal tinman_s_1[audio], whose ON_BUFF_TRIGGER bank is the same sound with the same values.
+ */
+const TICK_SOUND = 'tinman:s2';
 /** How often the effects that last while an enemy is inside (S1's 虚弱, 凋敝魂灵) are refreshed, each a little longer. */
 const HOLD = 0.25;
 
@@ -78,7 +83,7 @@ export function tinmanKit(bb, chess, def) {
           const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0];
           const atk = unit.s.atk;
           const regenKey = `tinman:zone:${unit.id}:${unit.mem.tinZoneSeq = (unit.mem.tinZoneSeq ?? 0) + 1}`;
-          const zap = { amount: atk * dmgScale, type: 'arts', isSkill: true, sourceless: true, showSource: true, tags: ['dot', 'zone'] };
+          const zap = { amount: atk * dmgScale, type: 'arts', isSkill: true, sourceless: true, showSource: true, tags: ['dot', 'zone'], k: TICK_SOUND };
           battle.fx('zone', { x, y, radius, dur, id: unit.id, skill: 'tinman' });
           const per = Math.max(1, Math.round(1 / battle.dt));
           alchemyUnit(battle, unit, {
@@ -148,7 +153,7 @@ export default {
                 if (wither > 1) b.addBuff(e, { key: 'tinman:wither', duration: HOLD + 0.05, data: { mul: wither }, source: unit });
               },
               tick(b, e) {
-                if (dmgScale > 0) b.dealDamage(unit, e, { amount: atk * dmgScale, type: 'arts', isSkill: true, sourceless: true, showSource: true, tags: ['dot', 'zone'] });
+                if (dmgScale > 0) b.dealDamage(unit, e, { amount: atk * dmgScale, type: 'arts', isSkill: true, sourceless: true, showSource: true, tags: ['dot', 'zone'], k: TICK_SOUND });
               },
             });
           },

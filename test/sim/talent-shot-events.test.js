@@ -26,7 +26,7 @@ test('寒芒克洛丝 中的 outside her skills: the swing chooses it — T.1 on
   const swings = h.eventsOf('swing').filter((e) => e[1] === u.id);
   const tal = swings.filter((e) => e[8] === 'T.1');
   assert.ok(tal.length >= 3 && tal.length < swings.length, `some swings are the talent's (${tal.length} / ${swings.length})`);
-  for (const e of tal) assert.equal(e.length, 9, 'the fields before the signal are filled');
+  for (const e of tal) assert.ok(e.length === 11 && e[10] === 'kroos2:t1s', 'the fields before the signal are filled; its sound after them');
   assert.ok(swings.every((e) => e.length < 9 || e[8] === 'T.1'));
   const atks = h.eventsOf('atk').filter((e) => e[1] === u.id);
   assert.equal(atks.filter((e) => e[4] === 'T.1').length, tal.length, 'each talent swing shoots one T.1 arrow');

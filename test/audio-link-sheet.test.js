@@ -107,7 +107,7 @@ describe('선발 sound banks wired from the linking sheet', () => {
     a.handleBattleEvents([['fx', 'aoe', 3, 0, { id: 4, radius: 2, skill: 'phatm2:call', n: 0, k: 'phatm2:boomstart', kn: 'phatm2:boomhit' }]]);
     assert.deepEqual(files(a), ['p_imp_dmgrctbm.mp3'], 'its 10 s end with nobody in range');
     a.played.length = 0;
-    a.handleBattleEvents([['dmg', 2, 50, 'arts', 0, 1, 1, 0, [['phatm2_s_2[damage]', 1]]]]);
+    a.handleBattleEvents([['dmg', 2, 50, 'arts', 0, 1, 1, 0, [['phatm2_s_2[damage]', 1]], 'phatm2:s2dmg']]);
     assert.deepEqual(files(a), ['p_imp_dmgrct_h.mp3']);
   });
 

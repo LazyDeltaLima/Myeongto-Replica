@@ -286,6 +286,7 @@ export default {
     });
 
     return {
+      trait: { funnelK: 'gdglow:funnel' },   // the attached drone's projectile HIT (off in her skills: droneSpec)
       skills: {
         [S1]: {
           kind: 'duration',

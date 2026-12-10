@@ -121,11 +121,19 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
     assert.ok(count(gr, 'greyy2:s2tick') >= 3, `${count(gr, 'greyy2:s2tick')} ticks`);
   });
 
-  test('무스: 연격\'s two hits sound its own HIT, not the normal attack\'s', () => {
-    const { h, u } = field('chess_char_1_05_b', { skill: 1 });
-    const { a, played } = managerFor(h, u, 1);
-    a.handleBattleEvents([['atk', u.id, 0, 'none', 'T.1']]);
-    assert.equal(played.filter((p) => p.f === fileOf('frncat:t1hit')).length, 1);
+  test('무스: 연격\'s two hits each sound its own HIT, and neither an impact of the attack or of S2', () => {
+    for (const skill of [0, 1]) {
+      const { h, u } = field('chess_char_1_05_b', { skill });
+      h.spawn('enemy_dummy', { pos: [10, 5] });
+      let doubles = 0, others = 0;
+      h.b.on('attack', (c) => { if (c.attacker !== u) return; if (u.mem.frncatSecond) doubles++; else others++; });
+      const played = run(h, u, skill, 40, castAt(1));
+      assert.ok(doubles >= 3 && others >= 3, `${doubles} doubles, ${others} others`);
+      const own = fileOf('frncat:t1hit'), n = played.filter((p) => p.f === own).length;
+      assert.ok(Math.abs(n - 2 * doubles) <= 1, `S${skill + 1}: ${n} sounds for ${doubles} doubles`);
+      const imp = played.filter((p) => /^p_imp/.test(p.f) && p.f !== own).length;
+      assert.ok(imp <= others, `S${skill + 1}: ${imp} other impacts for ${others} single hits`);
+    }
   });
 
   test('미틈\'s and 로베르타\'s device moments reach their keys', () => {
@@ -190,6 +198,37 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
       let seen = false;
       for (let i = 0; i < 30 * 20 && !seen; i++) { castOnce(); h.step(); seen = h.eventsOf('fx').some((x) => x[1] === kind && has(x[4]?.[field], key)); }
       if (!seen) missed.push(`${unit.chessId ?? unit.diy.charId} ${kind} ${key}`);
+    }
+    assert.deepEqual(missed, []);
+  });
+
+  // 2026-12-10, docs/rules/audio.md 「키트가 사건에 싣는 소리 키」: the events that are no fx carry theirs in a field of their own — the
+  // 'swing' 11th, the 'atk' 9th, the 'dmg' 10th; audio.js plays only what they name
+  test('the kits\' swings, attacks and hits carry their sound keys in a battle', () => {
+    const diy = (charId, skillIndex) => ({ uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId, skillIndex, uniEquipId: null }, row: 10, col: 5 });
+    const chess = (chessId) => ({ uid: 1, chessId, row: 10, col: 5 });
+    const AT = { swing: 10, atk: 8, dmg: 9 };
+    const drone = (e) => e[6] === 2;
+    const cases = [
+      [chess('chess_char_4_06_a'), 'swing', 'kroos2:t1s', (e) => e[8] === 'T.1'], [chess('chess_char_4_06_a'), 'atk', 'kroos2:t1', (e) => e[4] === 'T.1'],
+      [chess('chess_char_5_01_a'), 'atk', 'excu2:t1', (e) => e[4] === 'T.1'], [chess('chess_char_6_01_a'), 'atk', 'lemuen:atkend', (e) => e[3] !== 'none'],
+      [chess('chess_char_3_20_a'), 'dmg', 'kjera:funnel', drone], [chess('chess_char_6_18_a'), 'dmg', 'whitw2:funnel', drone],
+      // (荒芜拉普兰德's S1 drones: test/content/kits_alt_t6.test.js; 홈바운드·무스 above, 유키 마코토 in test/audio-makoto-sounds.test.js)
+      [chess('chess_char_2_10_a'), 'dmg', 'rockr:funnelN', drone], [diy('char_377_gdglow', 0), 'dmg', 'gdglow:funnel', drone],
+      [diy('char_4231_clemnt', 0), 'dmg', 'clemnt:t1'], [chess('chess_char_5_15_a'), 'dmg', 'thorn2:s2hit'],
+      [chess('chess_char_2_19_a'), 'dmg', 'tinman:s2'],
+    ];
+    const missed = [];
+    for (const [unit, kind, key, all] of cases) {
+      const { h, castOnce } = sweepBattle({ label: key, unit }, manifest);
+      const names = (e) => [e[AT[kind]]].flat(2).includes(key);
+      let seen = 0, not = 0;
+      for (let i = 0; i < 30 * 40 && !(seen && i > 30 * 20); i++) {
+        if (i > 30 * 10) castOnce();   // her normal attacks first: a released drone takes the attached one away
+        h.step();
+        for (const e of h.events.splice(0)) if (e[0] === kind) { if (names(e)) seen++; else if (all?.(e) && !key.startsWith('lemuen')) not++; }
+      }
+      if (!seen || not) missed.push(`${unit.chessId ?? unit.diy.charId} ${kind} ${key}: ${seen} carry it, ${not} do not`);
     }
     assert.deepEqual(missed, []);
   });

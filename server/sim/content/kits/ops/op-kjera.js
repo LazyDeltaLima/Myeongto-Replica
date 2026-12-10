@@ -137,7 +137,9 @@ export default {
     const rel = kjeraRelease(bb);
     return {
       // trait: the profession's single drone ramp (MultiFunnelNormalAttack → MultiFunnelTrait.SetNormalAtkScale: one last
-      // target and scale, `m_mainFunnelData`; checked against the official client)
+      // target and scale, `m_mainFunnelData`; checked against the official client); its Funnel's projectile HIT, in S1 too (no mode
+      // of its own)
+      trait: { funnelK: 'kjera:funnel' },
       skills: {
         skchr_kjera_2: rel.skill,
         ...altSkills(chess, d, bb, { 'skcom_atk_up[3]': statSkill }),

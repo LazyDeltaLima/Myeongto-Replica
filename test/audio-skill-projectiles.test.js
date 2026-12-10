@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey, kitKeys, signalAttackKey, strikeImpactKey, funnelHitKey } from '../public/js/audio.js';
+import { AudioManager, kitHitKey, kitKeys, signalAttackKey, strikeImpactKey } from '../public/js/audio.js';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 
@@ -80,12 +80,6 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     assert.equal(signalAttackKey({ def: 'char_1035_wisdel', skillOn: true, skillIndex: 1 }, 's', false), null);
     assert.equal(strikeImpactKey({ def: 'char_4054_malist', skillOn: true, skillIndex: 1 }, 1), 'malist:s2');
     assert.equal(strikeImpactKey({ def: 'char_4054_malist', skillOn: true, skillIndex: 1 }, 0), null);
-    assert.equal(funnelHitKey({ def: 'char_4013_kjera', skillOn: false }), 'kjera:funnel');
-    assert.equal(funnelHitKey({ def: 'char_4054_malist', skillOn: false }), null, '至简\'s drone has no bank');
-    assert.equal(funnelHitKey({ def: 'char_4013_kjera', skillOn: true, skillIndex: 0 }), 'kjera:funnel', 'S1 runs in the Default mode');
-    assert.equal(funnelHitKey({ def: 'char_1038_whitw2', skillOn: true, skillIndex: 0 }), 'whitw2:funnelS1', 'her S1 mode\'s S1Funnel1');
-    assert.equal(funnelHitKey({ def: 'char_1038_whitw2', skillOn: true, skillIndex: 1 }), null, 'her S2 mode\'s drones have no HIT bank');
-    assert.equal(funnelHitKey({ def: 'char_4040_rockr', skillOn: true, skillIndex: 1 }), null, 'S2Funnel has no HIT bank');
   });
 
   test('AudioManager: 耶拉 S2 drone hit + its trigger 0.6 s later; an unreleased drone sounds its own projectile', () => {
@@ -99,7 +93,7 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     field(b, 'char_4013_kjera', 1);
     b.handleBattleEvents([['skill', 1, 1], ['skill', 1, 0], ['swing', 1, 2, 'arrow', 0.2], ['atk', 1, 2, 'arrow']]);
     b.played.length = 0;
-    b.handleBattleEvents([['dmg', 2, 10, 'arts', 0, 1, 0, 0], ['dmg', 2, 4, 'arts', 0, 1, 2, 0]]);
+    b.handleBattleEvents([['dmg', 2, 10, 'arts', 0, 1, 0, 0], ['dmg', 2, 4, 'arts', 0, 1, 2, 0, null, 'kjera:funnel']]);
     assert.deepEqual(files(b), ['p_imp_funnel_n.mp3', 'p_imp_funnel_d.mp3'], 'the attack\'s impact, then the drone\'s — not a second impact');
   });
 
@@ -145,7 +139,7 @@ describe('skill and talent projectile sounds wired 2026-10-29', () => {
     assert.deepEqual(files(b), ['p_imp_wtrbmsl.mp3'], 'the shell\'s damage itself is buff damage: no impact sound');
     const t = manager();
     field(t, 'char_4231_clemnt', 0);
-    t.handleBattleEvents([['dmg', 2, 50, 'phys', 0, 1, 0, 0, [['clemnt_t1[dice_damage]', 1]]]]);
+    t.handleBattleEvents([['dmg', 2, 50, 'phys', 0, 1, 0, 0, [['clemnt_t1[dice_damage]', 1]], 'clemnt:t1']]);
     assert.ok(files(t).includes('p_imp_wtsdrvrtl.mp3'), files(t).join());
   });
 

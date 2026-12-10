@@ -1124,6 +1124,8 @@ test('6_18 荒芜拉普兰德 S1 慵怠者悲鸣: passive 浮游单元+1 (one bo
     const volley = dealt(idle, iu, (c) => c.dmg.attackId === dealt(idle, iu)[0].dmg.attackId);
     assert.equal(volley.filter((c) => c.dmg.isAttack).length, 1, 'one body hit');
     assert.equal(volley.filter((c) => c.dmg.tags.includes('funnel')).length, 2, 'drone +1');
+    const droneSounds = (/** @type {typeof idle} */ x) => new Set(x.eventsOf('dmg').filter((e) => e[6] === 2).map((e) => e[9]));
+    assert.deepEqual([...droneSounds(idle)], ['whitw2:funnel'], 'the Default mode\'s drone sound (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)');
     done(idle);
 
     const h = run({
@@ -1140,6 +1142,7 @@ test('6_18 荒芜拉普兰德 S1 慵怠者悲鸣: passive 浮游单元+1 (one bo
     const far = enemyOf(h, 'far');
     assert.ok(dealt(h, u, (c) => c.target === far && c.t > t0).length > 0, 'hits the still enemy far outside her range');
     assert.ok(dealt(h, u, (c) => isKey(c.target, 'w') && c.t > t0 + 1).length === 0 || enemyOf(h, 'w').blockedBy, 'not the walking one');
+    assert.ok(droneSounds(h).has('whitw2:funnelS1'), 'the S1 mode\'s drone sound');
     done(h);
   }
 });

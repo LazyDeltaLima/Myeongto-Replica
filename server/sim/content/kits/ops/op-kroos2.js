@@ -40,6 +40,9 @@ export default withDefaults({
         battle.on('swing', (c) => {
           if (c.unit !== unit || c.isSkill || !battle.rng.chance(num(t0.prob, 0.2))) return;
           c.signal = 'T.1';
+          // its ON_ABILITY_START as it is cast, its ON as it strikes (docs/rules/audio.md 「재능·소환물 능력 소리」); the arrow has no HIT bank
+          c.k = 'kroos2:t1s';
+          c.strikeK = 'kroos2:t1';
         }, { owner: unit });
         battle.on('hit', (c) => {
           if (c.source !== unit || !c.dmg.isAttack || c.target.side !== 'enemy') return;
@@ -55,7 +58,7 @@ export default withDefaults({
           if (!crits.has(c.dmg)) return;
           crits.delete(c.dmg);
           if (c.target.alive) battle.applyStatus(c.target, 'stun', { duration: num(t0.stun, 0.2), source: unit });
-          // `by`: the shooter (docs/SIM.md; the sound of a T.1 shot rides on its 'swing' / 'atk' signal, public/js/audio.js)
+          // `by`: the shooter (docs/SIM.md; the sounds of a T.1 shot ride on its 'swing' / 'atk', `k` above)
           battle.fx('crit', { x: c.target.x, y: c.target.y, id: c.target.id, by: unit.id });
         }, { owner: unit });
       } }],

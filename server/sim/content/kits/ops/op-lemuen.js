@@ -14,6 +14,12 @@ import { hypot } from '../../../detmath.js';
 // ------------------------------------------------------------------------------------------------------------------
 // 蕾缪安 chess_char_6_01 (神射手) — S3 礼炮·强制追思; 跨境追缉许可; 逃犯引渡手续
 
+/**
+ * The sound each attack outside her S1 / S3 starts (charpack Modes/Default/Body/Attack and Modes/S2/Body/M2Attack/Normal: BuffToOwner
+ * on ON_SPELL_END of lemuen_attack_end_audio, 0.76 s, whose bank is its ON_BUFF_FINISH). Her S2 aim is no attack (a channel).
+ * @type {import('../../../damage.js').SoundKeys}
+ */
+const ATTACK_END = Object.freeze([Object.freeze(/** @type {const} */ (['lemuen:atkend', 0.76]))]);
 /** S3 bombardment: one shell every 0.3 s after the skill ends, for at most 10 s (PRTS S3 note, not in the data). */
 const LEMUEN_SHELL_INTERVAL = 0.3;
 const LEMUEN_SHELL_WINDOW = 10;
@@ -164,7 +170,7 @@ function lemuen(bb, chess, def) {
     skchr_lemuen_1: {
       kind: 'ammo',
       ammo: Math.max(1, Math.floor(num(bb['attack@trigger_time'], 5))),
-      attack: { atkScale: num(bb['attack@atk_scale'], 1) },
+      attack: { atkScale: num(bb['attack@atk_scale'], 1), strikeK: null },
       targeting: { maxTargets: 2 },
     },
     skchr_lemuen_2: {
@@ -245,9 +251,13 @@ function lemuen(bb, chess, def) {
       },
     },
     // elite module DEA-Y `uniequip_002_lemuen`: "攻击的敌人未被击倒时自身额外获得1点技力"
-    trait: num(tb.sp) > 0 ? {
-      afterHit(battle, unit, target) { if (target && target.alive && unit.skill && !unit.skill.active) unit.skill.gainSp(num(tb.sp), 'trait'); },
-    } : null,
+    trait: {
+      strikeK: ATTACK_END,
+      ...(num(tb.sp) > 0 ? {
+        /** @param {Battle} battle @param {Unit} unit @param {Unit} target */
+        afterHit(battle, unit, target) { if (target && target.alive && unit.skill && !unit.skill.active) unit.skill.gainSp(num(tb.sp), 'trait'); },
+      } : null),
+    },
     // elite module DEA-X `uniequip_003_lemuen` (CN 2.8.01): "攻击越远的敌人造成的伤害越高（最高提升15%）" — its hidden talent's
     // lemuen_e_003[tr] runs DamageScaleBaseOnDistance on ON_OUTPUT_DAMAGE, so every damage she deals (attacks, the S2
     // snipe, the S3 shells) is × 1 + damage_scale × (distance − min_dist) / (max_dist − min_dist), clamped to [0, 1], the

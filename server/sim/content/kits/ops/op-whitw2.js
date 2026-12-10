@@ -159,6 +159,7 @@ function whitw2(bb, chess, def) {
     skchr_whitw2_1: {
       kind: 'toggle',
       mods: { atkPct: num(bb.atk) },
+      attack: { funnelK: 'whitw2:funnelS1' },   // the S1 mode's S1Funnel1 (S1Funnel2 / 3 have no HIT bank)
       targeting: { rangeGrid: WHOLE_FIELD, showOwnRange: true },
       onStart({ unit }) { unit.mem.lazyLock = null; },
     },
@@ -258,7 +259,8 @@ function whitw2(bb, chess, def) {
       },
     },
     // S1 "被动效果：浮游单元+1": one more drone hit with every normal attack
-    trait: sid === 'skchr_whitw2_1' ? { hits: 2 } : null,
+    // the Default mode's drones (projectile_chr_whitw2_funnel HIT)
+    trait: { funnelK: 'whitw2:funnel', ...(sid === 'skchr_whitw2_1' ? { hits: 2 } : null) },
     install(battle, unit) {
       if (sid === 'skchr_whitw2_1') {
         battle.on('beforeAttack', (ctx) => {

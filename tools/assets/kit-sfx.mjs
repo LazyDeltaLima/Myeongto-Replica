@@ -135,7 +135,7 @@ export const KIT_HIT_BANKS = Object.freeze({
   'emppnt:aim': 'battle.ON_ABILITY_END.enemy_1112_emppnt.attack',
   'emppnt:shell': 'battle.ON_PROJECTILE_HIT.projectile_enemy_emppnt',
   // 2026-10-22, docs/rules/audio.md 「버프·커스텀 트리거 소리」 (EN client buff templates; the kits' `k` /
-  // skillDamageKey / dotTickKey): 刺玫 S2's counter (vendla_s_2[extra_damage] on the attacker); 洛洛 S2's
+  // skillDamageKey): 刺玫 S2's counter (vendla_s_2[extra_damage] on the attacker); 洛洛 S2's
   // released drone hitting (rockr_s_2[funnel_hit_audio], _overload while overloaded); 协律 S2's sonic boom at an operator
   // (akkord_s_2[aoe_damage] PlayAudio); 隐德来希 S2's sickles on each enemy (etlchi_s_2[audio]); 锡人's alchemy unit on each
   // enemy every second (tinman_s_2[buff] PlayAudio); 蕾缪安 S3's lock on an enemy (lemuen_s_3 ON_ABILITY_CAST_ON_TARGET)

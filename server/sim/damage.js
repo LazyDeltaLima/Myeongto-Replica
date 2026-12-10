@@ -150,6 +150,22 @@ const dotFlag = (/** @type {DamageIn | null} */ dmg) => (!Array.isArray(dmg?.tag
 const fxField = (/** @type {unknown} */ key, /** @type {Unit | null} */ owner) => (typeof key === 'string' && key ? [[key, owner ? owner.id ?? null : null]] : null);
 
 /**
+ * The sounds a kit names on an attack or a hit (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」): one `sfx.kit` key, or a list of
+ * them in the order they sound, an entry `[key, s]` sounding `s` game seconds later — the value of an fx event's `extra.k`.
+ * Display only, as the moments above.
+ * @typedef {string | ReadonlyArray<string | readonly [string, number]>} SoundKeys
+ */
+/**
+ * Push the 'dmg' event's 9th field (fxField) and its 10th, the sounds its DamageInfo names (`k`) — only the ones there are.
+ * @param {unknown[]} ev @param {DamageIn | null} dmg @param {Unit | null} source
+ */
+function pushMoment(ev, dmg, source) {
+  const fx = fxField(dmg?.moment, source), k = dmg?.k ?? null;
+  if (fx || k != null) ev.push(fx);
+  if (k != null) ev.push(k);
+}
+
+/**
  * Add the effect moment `key` (owned by `owner`, `life` s when the sim knows it) to the 'dmg' event `target` took this tick
  * — for a target-side handler (`damaged`, an attack's `onEachHit`) that runs after the event was sent. Nothing without one.
  * @param {Battle} battle @param {Unit | null} target @param {unknown} key @param {Unit | null} owner @param {number} [life]
@@ -206,6 +222,7 @@ export function makeDamageInfo(d = {}) {
     traitAlly: d.traitAlly ?? null,
     // a kit's official effect moment for this hit: the 'dmg' event's 9th field (fxField)
     moment: typeof d.moment === 'string' && d.moment ? d.moment : null,
+    k: d.k ?? null,   // the sounds this hit itself makes: the 'dmg' event's 10th field (SoundKeys)
   };
 }
 
@@ -577,8 +594,7 @@ export function applyHpLoss(battle, source, target, amount, dmg) {
   if (dmg && !dmg.silent && amount >= 0.5) {
     const shown = dmg.type === 'element' ? dmg.element : dmg.type === 'elemental' ? (dmg.element || 'true') : dmg.type;
     const ev = ['dmg', target.id, Math.round(amount), shown, dmg.lpNum || 0, attackerId(source, dmg), dotFlag(dmg), dmg.strike]; // local patch: 5th = number flag (local-hud.js)
-    const fx = fxField(dmg.moment, source);
-    if (fx) ev.push(fx);
+    pushMoment(ev, dmg, source);
     battle._ev(ev);
     target._dmgEv = ev; // hitFx
   } else if (target._dmgEv) target._dmgEv = null;
@@ -750,8 +766,7 @@ export function applyElement(battle, source, target, dmg) {
   if (!(amt > 0) || !Number.isFinite(amt)) return 0;
   target.elem[el] = Math.min(max, target.elem[el] + amt);
   const ev = ['dmg', target.id, Math.round(amt), el, 0, attackerId(source, dmg), dotFlag(dmg), null];
-  const fx = fxField(dmg.moment, source);   // (2026-10-24) a kit's effect moment for this element hit (余's 灼燃损伤)
-  if (fx) ev.push(fx);
+  pushMoment(ev, dmg, source);   // (2026-10-24) a kit's effect moment for this element hit (余's 灼燃损伤)
   battle._ev(ev);
   if (source) /** @type {{ elem?: number }} */ (source.stats).elem = (/** @type {{ elem?: number }} */ (source.stats).elem ?? 0) + amt;
   if (battle._hooks.damaged) battle.emit('damaged', { source, target, amount: amt, type: 'element', dmg });

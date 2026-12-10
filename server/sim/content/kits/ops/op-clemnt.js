@@ -243,7 +243,9 @@ export default {
             if (battle.rng() < chance) {
               dmg.amount *= num(t0.t1_atk_scale, 1);
               // clemnt_t1[dice_damage] ON_AFTER_OUTPUT_DAMAGE: its effect on the target (render: the 'dmg' 9th field)
+              // and its PlayAudio clemnt_t1_power_attack_audio
               dmg.moment ||= 'clemnt_t1[dice_damage]';
+              dmg.k = 'clemnt:t1';
             }
           }, { owner: unit });
         } },

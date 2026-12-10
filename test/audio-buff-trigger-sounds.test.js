@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  AudioManager, kitHitKey, kitEachKey, kitEachCount, strikeAfterKey, mlyssS3Range,
+  AudioManager, kitHitKey, kitEachKey, kitEachCount, mlyssS3Range,
 } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
@@ -70,12 +70,10 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
     assert.equal(kitHitKey('mote', { id: 5, src: 1 }, (id) => (id === 1 ? hero : { def: 'char_y' })), null, 'a mote reaching a unit: the kit\'s `k`');
   });
 
-  test('the blasts\' enemies (the kit\'s `kn`), 蕾缪安, 缪尔赛思 (pure)', () => {
+  test('the blasts\' enemies (the kit\'s `kn`), 缪尔赛思 (pure)', () => {
     assert.equal(kitEachKey({ id: 1, skill: 'philae_2', n: 2, kn: 'philae:aoehit' }), 'philae:aoehit');
     assert.equal(kitEachKey({ id: 1, skill: 'philae_2', n: 0, kn: 'philae:aoehit' }), null, 'no enemy hit');
     assert.equal(kitEachKey({ id: 2, skill: 'svash2', n: 3 }), null, 'none named');
-    const lem = (skillOn, skillIndex) => strikeAfterKey({ def: 'char_4193_lemuen', skillOn, skillIndex })?.key ?? null;
-    assert.deepEqual([lem(false, 2), lem(true, 1), lem(true, 2)], ['lemuen:atkend', 'lemuen:atkend', null]);
     const tracked = new Map([[7, { tby: 6, tmode: 'Range' }], [8, { tby: 6, tmode: 'Melee' }]]);
     assert.equal(mlyssS3Range({ def: 'char_249_mlyss', skillIndex: 2 }, 6, tracked), true);
     assert.equal(mlyssS3Range({ def: 'char_249_mlyss', skillIndex: 1 }, 6, tracked), false, 'S2');
@@ -102,7 +100,7 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
     assert.deepEqual(heard([['fx', 'kitHit', 0, 0, { id: 2, k: 'titi:spread', n: 1 }]]), ['p_imp_sdycrtlslnk.mp3'], 'a sleeping enemy killed');
     assert.deepEqual(heard([['fx', 'motes', 0, 0, { id: 3, n: 3, cap: 3, sk: 0, kn: 'cetsyr:ready', kc: 2 }]]), ['p_atk_tpartclhelbrn.mp3', 'p_atk_tpartclhelbrn.mp3']);
     assert.deepEqual(heard([['fx', 'motes', 0, 0, { id: 3, n: 3, cap: 3, sk: 0 }]]), [], 'none came back: the `n` that orbit her is no count of sounds');
-    assert.ok(heard([['atk', 4, 20, 'ranged']]).some((f) => f.startsWith('p_atk_lmwlcrstrd') && f.includes('@')), 'later, its buff\'s end');
+    assert.ok(heard([['atk', 4, 20, 'ranged', null, null, null, null, [['lemuen:atkend', 0.76]]]]).some((f) => f.startsWith('p_atk_lmwlcrstrd') && f.includes('@')), 'later, its buff\'s end');
     a.handleBattleEvents([['fx', 'copy', 0, 0, { id: 7, src: 3, mode: 'Range', by: 6 }]]);
     assert.ok(heard([['skill', 6, 1]]).includes('p_skill_wtrlimesplit.mp3'));
   });
