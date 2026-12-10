@@ -311,6 +311,7 @@ test('enemy_abflag_inrange (初雪 / 银灰 28): entering 冻结 in range × pro
     h.b.applyStatus(near, 'freeze', { duration: 2 });
     assert.deepEqual(gains(h), { kjeragShip: per }, `${gid}: already frozen`);
     h.b.removeStatus(near, 'freeze');
+    h.run(0.1); // past the 0.05 s lock of one target's entries (effects/events.js INVALID)
     h.b.applyStatus(near, 'freeze', { duration: 1 });
     assert.deepEqual(gains(h), { kjeragShip: 2 * per }, `${gid}: frozen again`);
     cover(gid);
@@ -318,7 +319,7 @@ test('enemy_abflag_inrange (初雪 / 银灰 28): entering 冻结 in range × pro
   // probability (deterministic battle rng): ≈ 50 % of 40 entries × 2
   const h = battle({ units: [{ id: 'sa', g: ['garrison_28_b'], row: 10, col: 4 }], bonds: { kjeragShip: B(0) }, enemies: [{ key: 'e_dummy', pos: [10, 5] }], seed: 11 });
   const e = h.enemies()[0];
-  for (let i = 0; i < 40; i++) { h.b.removeStatus(e, 'freeze'); h.b.applyStatus(e, 'freeze', { duration: 1 }); }
+  for (let i = 0; i < 40; i++) { h.b.removeStatus(e, 'freeze'); h.run(0.1); h.b.applyStatus(e, 'freeze', { duration: 1 }); }
   const g = gains(h).kjeragShip;
   assert.ok(g > 10 && g < 70 && g % 2 === 0, `≈ 50 % of 40 × 2, got ${g}`);
   // cold → cold ⇒ freeze counts as an entry
@@ -373,7 +374,7 @@ test('allyenemy_sleepstun_inrange (缇缇 125): enemies or operators entering �
     h.b.applyStatus(near, 'stun', { duration: 5 });
     h.b.applyStatus(near, 'stun', { duration: 5 });
     expectAll(h, ['sargonShip', 'preciShip'], 2 * per, `${gid}: a stun refresh is not a new entry`);
-    for (let i = 0; i < 40; i++) { h.b.removeStatus(near, 'stun'); h.b.applyStatus(near, 'stun', { duration: 1 }); }
+    for (let i = 0; i < 40; i++) { h.b.removeStatus(near, 'stun'); h.run(0.1); h.b.applyStatus(near, 'stun', { duration: 1 }); }
     expectAll(h, ['sargonShip', 'preciShip'], capOf(gid), `${gid}: cap`);
     cover(gid);
   }

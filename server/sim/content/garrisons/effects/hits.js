@@ -5,7 +5,7 @@
 
 import * as S from '../../support/index.js';
 import { mitigate } from '../../../damage.js';
-import { EMPTY, inRangeOf } from '../shared.js';
+import { EMPTY, inRangeOf, auraTakes } from '../shared.js';
 import { bondSteps } from './triggered.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -96,12 +96,16 @@ export function installHitMods(battle, by) {
  *   act3autochess_gar_effect_firstdamgecold   角峰: the first damage to each enemy ("对每名敌人首次造成伤害时") gives it
  *                                             `cold` s of 寒冷 — a durable per-holder flag on the enemy (…[flag]
  *                                             independentCharacterSource, UNIQUE), so once per enemy per battle.
- *   act3autochess_gar_effect_attackslow_inrange  水月: the holder and the operators of range_id (x-5, the plus) — every
+ *   act3autochess_gar_effect_attackslow_inrange  水月: the holder and the allies of range_id (x-5, the plus; summons and
+ *                                             walking allies too, of any player: shared.js auraTakes) — every
  *                                             damage they deal slows the target: MOVE_SPEED FINAL_SCALER
  *                                             × (1 + numerator × floor(layers of bond_id / denominator)) for slow_duration s
- *                                             (one instance per holder, refreshed [ASSUMED·CN: the dynamic ability prefab
- *                                             that hands the buff to the range is CN-only]).
+ *                                             (`disableOverride`: one instance per damage, each on its own timer;
+ *                                             FINAL_SCALER, so they multiply).
  */
+/** No stack cap (`disableOverride`). */
+const MANY = 1e9;
+
 /** @type {Record<string, Installer>} */
 export const DAMAGE_INSTALLERS = {
   act3autochess_gar_effect_firstdamgecold(battle, list) {
@@ -117,16 +121,15 @@ export const DAMAGE_INSTALLERS = {
 
   act3autochess_gar_effect_attackslow_inrange(battle, list) {
     battle.on('damaged', (/** @type {DamagedEv} */ { source, target, type, amount }) => {
-
-      if (!source || !S.isOp(source) || !target || target.side !== 'enemy' || !target.alive || type === 'element' || !(amount > 0)) return;
+      if (!auraTakes(battle, source) || !target || target.side !== 'enemy' || !target.alive || type === 'element' || !(amount > 0)) return;
       for (const it of list) {
         const h = it.unit;
-        if (source.ownerId !== h.ownerId || !S.onField(h)) continue;
+        if (!S.onField(h)) continue;
         if (source !== h && !inRangeOf(h, source, it.bbStr.range_id, S.inRange)) continue;
         const k = bondSteps(battle, h.ownerId, [it.bbStr.bond_id].filter(Boolean), it.bb.denominator);
         if (!(k > 0)) continue;
         const mul = Math.max(0, 1 + S.num(it.bb.numerator, 0) * k);
-        battle.addBuff(target, { key: `gar:${it.gid}:${h.id}`, duration: S.num(it.bb.slow_duration, 0), refresh: 'replace', mods: { moveMul: mul }, visible: true });
+        battle.addBuff(target, { key: `gar:${it.gid}:${h.id}`, duration: S.num(it.bb.slow_duration, 0), refresh: 'independent', maxStacks: MANY, mods: { moveMul: mul }, visible: true });
       }
     });
   },

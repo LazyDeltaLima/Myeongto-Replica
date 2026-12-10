@@ -10,8 +10,8 @@ import { rotateOffset } from '../../dir.js';
  * One IN_BATTLE 特质 an operator carries (garrisons/battle.js install `add`): its unit, the garrison record `g` (id `gid`,
  * effect key `key`, `bb` / `bbStr`), the instance that granted it (ADD_BOND) or null, the per-battle cap and its key, the
  * key of its own buff, the event count `cnt` and the layer reader's steps `k` (−1 before the first read). The rest is
- * the state one family keeps on its instances, absent on the others: `allies` (_selfkillenemy), `locks` / `target` /
- * `seq` / `next` (_consume_ammo, set by its reset), `wholeUsed` (bond_actived_maxstack), `el` / `rate`
+ * the state one family keeps on its instances, absent on the others: `allies` (_selfkillenemy), `locks` (per unit: _consume_ammo,
+ * the status events) / `target` / `seq` / `next` (_consume_ammo, set by its reset), `wholeUsed` (bond_actived_maxstack), `el` / `rate`
  * (block_eprecoverspeed), `bonds` (the layer readers), `seen` (firstdamgecold), `payload` (the effect garrison of a
  * garrison_trigger_buff one), `calls` (the switch's called operators and their copies).
  * @typedef {{ unit: Unit, g: Record<string, any>, gid: string, key: string, bb: Record<string, any>,
@@ -61,6 +61,15 @@ export const RANGE_GRIDS = Object.freeze({
 
 /** The board tile a unit stands on: an operator's tile, an enemy's rounded position (support tileKey). @param {Unit} u */
 export const tileOf = (u) => (u.side === 'ally' ? [u.tileR, u.tileC] : [Math.round(u.y), Math.round(u.x)]);
+
+/**
+ * Does the aura of an event / damage 特质 of 规程 take `u` (its range aside)? Its validator asks for the ally side and category
+ * DEFAULT only — the advanced options are off, so its profession mask 639 and the 孤立 check never run (공식 클라에서 확인):
+ * operators, summons and walking allies of any player; no device, no category TRAP_OR_ITEM summon
+ * (docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」).
+ * @param {Battle} battle @param {Unit | null | undefined} u @returns {u is Unit}
+ */
+export const auraTakes = (battle, u) => !!u && u.side === 'ally' && u.kind !== 'device' && battle.allySelectable(u, null, { ignoreAllyTargetFree: true });
 
 /**
  * Whether `target` stands in range `rangeId` of `holder` (RANGE_GRIDS, rotated by the holder's facing). 'attack' = the

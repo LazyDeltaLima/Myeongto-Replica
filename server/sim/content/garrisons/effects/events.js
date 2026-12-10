@@ -4,7 +4,8 @@
 
 import * as S from '../../support/index.js';
 import { frontOf } from '../../../dir.js';
-import { ids, EMPTY, byUnit, inRangeOf } from '../shared.js';
+import { ids, EMPTY, byUnit, inRangeOf, auraTakes } from '../shared.js';
+import { isCharacter } from '../../../targeting.js';
 import { runTriggered, capOf } from './triggered.js';
 import { traitEventFx } from '../../../../../shared/traitFx.js';
 /** @import { Battle } from '../../../Battle.js' */
@@ -179,6 +180,18 @@ function ammoScope(it, u) {
  */
 export const countsSwaps = (/** @type {{ desc?: string } | null | undefined} */ g) => /替身|傀儡/.test((g && g.desc) || '');
 
+/**
+ * The status events' lock (client […inrange[invalid]], a 0.05 s derived buff on the target, one per 特质): a target that fired
+ * this 特质 does not fire it again within INVALID s (put to sleep and stunned at once = one entry).
+ */
+const INVALID = 0.05;
+const statusLocked = (/** @type {Battle} */ battle, /** @type {GarrisonInst} */ it, /** @type {Unit} */ target) => battle.time + 1e-9 < (it.locks?.get(target) ?? -Infinity);
+/** Fire `it` for `target` and lock the pair. @param {Battle} battle @param {GarrisonInst} it @param {Unit} target */
+function fireStatus(battle, it, target) {
+  (it.locks ??= new Map()).set(target, battle.time + INVALID);
+  fire(battle, it);
+}
+
 /** Installers by effect key: (battle, instances of the key). @type {Record<string, Installer>} */
 export const EVENTS = {
   act1autochess_gar_event_useskill(battle, list) {
@@ -278,7 +291,8 @@ export const EVENTS = {
       for (const it of list) {
         if (status !== abFlagStatus(it)) continue;
         if (!S.onField(it.unit) || !S.inRange(it.unit, target)) continue;
-        if (battle.rng() < S.num(it.bb.prob, 1)) fire(battle, it);
+        if (statusLocked(battle, it, target)) continue;
+        if (battle.rng() < S.num(it.bb.prob, 1)) fireStatus(battle, it, target);
       }
     });
   },
@@ -304,7 +318,7 @@ export const EVENTS = {
       if (!target || (status !== 'sleep' && status !== 'stun') || !entered) return;
       if (!(target.side === 'enemy' || (target.side === 'ally' && target.kind === 'op'))) return;
       // range: the attack range, or range_id (规程 x-4 "周围八格": the 3 × 3 square around the holder)
-      for (const it of list) if (S.onField(it.unit) && inRangeOf(it.unit, target, it.bbStr.range_id || 'attack', S.inRange)) fire(battle, it);
+      for (const it of list) if (S.onField(it.unit) && inRangeOf(it.unit, target, it.bbStr.range_id || 'attack', S.inRange) && !statusLocked(battle, it, target)) fireStatus(battle, it, target);
     });
   },
 
@@ -367,22 +381,23 @@ export const EVENTS = {
   },
 
   // 规程 浊心斯卡蒂 garrison_64 "攻击范围内每有一名我方干员部署…" (ON_OWNER_LOCATE on the allies of the holder's attack range):
-  // every deployment of an operator of the player onto a tile of the range while the holder is on the field — the
+  // every deployment of an operator or a summon (of any player) onto a tile of the range while the holder is on the field — the
   // battle-start placement (one piece after another, lifecycle _prebuiltStep: those placed after the holder), a redeploy,
   // a 突袭 landing, a 【移动】 (`deploy` with move) — her own included. Checked in the official client: the prefab is an
   // AuraAbility that puts the template's buff on the allied operators in range, and ON_OWNER_LOCATE is the end of the new
   // character's born state (BornState → Character.OnLocate), which a 【移动】's new character (Character.MoveLikeRespawnSelf
-  // → the deck's spawn path) goes through as a deployment does. The holder herself: the aura (a root dynamic ability,
+  // → the deck's spawn path) goes through as a deployment does. The aura's validator has its advanced options off, so its
+  // profession mask (639) is never read: a summon's deployment counts and a 孤立 operator's too (shared.js auraTakes); a
+  // walking ally carries the buff but never fires it (only a Character locates). The holder herself: the aura (a root dynamic ability,
   // `at_root`) is attached in her Born (Tile.LocateCharacter → Character.LocateOnTile → Unit.OnBorn), long before the end of
   // her born state; its `_selfOption` is the default (only EXCLUDE leaves the owner out) and her range holds her own
   // tile, so she carries the buff too, and her ON_OWNER_LOCATE triggers on BUFF_SOURCE — herself.
   act3autochess_gar_event_onstart_inrange(battle, list) {
     battle.on('deploy', (/** @type {DeployEv} */ { unit }) => {
-      if (!unit || !S.isOp(unit)) return;
-
+      if (!auraTakes(battle, unit) || !isCharacter(unit)) return;
       for (const it of list) {
         const h = it.unit;
-        if (unit.ownerId === h.ownerId && S.onField(h) && S.inRange(h, unit)) fire(battle, it);
+        if (S.onField(h) && S.inRange(h, unit)) fire(battle, it);
       }
     });
   },

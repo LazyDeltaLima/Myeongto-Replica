@@ -4,9 +4,13 @@
 // own bb / bbStr. Client: the event's dynamic ability runs AutoChessTriggerGarrisonAbility, which triggers the effect
 // garrison's buff (ON_BUFF_TRIGGER of the template named by the key).
 //
+// Each effect's buff sits on its own chess alone (the rune names its card); the template then selects the allies of the
+// range (rangeAllies below: summons and walking allies too, whoever their player is).
+//
 //   act3autochess_gar_effect_addsp_inrange       +sp SP (ModifySp) to the allies of the effect's range: use_global_range >
 //                                                use_attack_range > range_id (template order); bond_id keeps that bond's
-//                                                members (AutoChessFilterCharacterBondIds, 调和 counted: isMember).
+//                                                members (AutoChessFilterCharacterBondIds, 调和 counted: isMember —
+//                                                operators only).
 //   act3autochess_gar_effect_attrbybond_inrange  steps = floor(layers of bond_id / denominator); > 0 ⇒ every ally of the
 //                                                range gets ATK / DEF / HP × (MULTIPLIER: the 直接乘算 of support directMods)
 //                                                and ATTACK_SPEED / regen / RES + (ADDITION) × steps for attr_duration s.
@@ -17,14 +21,16 @@
 //                                                特质 of the operators in range (use_to_self / global / attack / range_id),
 //                                                filtered by the holder's own bonds (filter_bond_by_self) or filter_bond_ids,
 //                                                get + max_add (shared blackboard …_modify_add) and × (1 + max_factor)
-//                                                (…_modify_factor) for this battle (capOf).
+//                                                (…_modify_factor) for this battle (capOf). The holder is in its own range:
+//                                                the template leaves nobody out (`_excludeTarget` off), 薇薇安娜's too, whose
+//                                                text says 其他.
 //   act3autochess_gar_effect_switchcharinhand[trigger]  历阵锐枪芬: a 卡西米尔 of the 整备区 comes in on its tile
 //                                                (effects/switch.js triggerSwitch).
 //
-// [ASSUMED·CN: these keys' dynamic ability prefabs are CN-only — the steps count only ACTIVE bonds as the default season's
+// [ASSUMED·CN: the nodes that read the layers and the hand are CN-only — the steps count only ACTIVE bonds as the default season's
 // layer readers do (research 02 §5); the 整备区 is the operators waiting to redeploy (the hand pieces a battle gets are
 // switch candidates, with no timer), the attack-range part adds nobody (an operator on the field has no timer); the cap is floor(cap × (1 + Σ factor)) + Σ add
-// (the client's order of the two shared values is not in the EN client); "其他" (薇薇安娜) leaves the holder out.]
+// (the client's order of the two shared values is not in the EN client).]
 
 import * as S from '../../support/index.js';
 import { ids, inRangeOf } from '../shared.js';
@@ -41,7 +47,10 @@ import { triggerSwitch } from './switch.js';
 const opsOf = (/** @type {Battle} */ battle, /** @type {string | null} */ pid) => battle.allyUnits.filter((a) => S.isOp(a) && a.ownerId === pid);
 
 /**
- * The allies (operators of the holder's player on the field) of an effect garrison's range, by its template's order.
+ * The allies on the field of an effect garrison's range, by its template's order. As the official client selects them
+ * (CreateBuffInRange: ally side, category DEFAULT, advanced options with no profession mask): operators, summons and
+ * walking allies of any player, the holder included — not a 孤立 ally, a category TRAP_OR_ITEM summon or a device
+ * (docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」).
  * @param {Battle} battle @param {Unit} holder @param {Record<string, any>} bb @param {Record<string, any>} bs
  */
 function rangeAllies(battle, holder, bb, bs) {
@@ -49,8 +58,7 @@ function rangeAllies(battle, holder, bb, bs) {
   const out = [];
   const mode = S.num(bb.use_global_range, 0) > 0 ? 'global' : S.num(bb.use_attack_range, 0) > 0 ? 'attack' : bs.range_id || null;
   if (!mode) return out;
-  for (const a of opsOf(battle, holder.ownerId)) {
-    if (!S.onField(a)) continue;
+  for (const a of battle.alliesFor(null)) {
     if (mode === 'global' || inRangeOf(holder, a, mode, S.inRange)) out.push(a);
   }
   return out;
@@ -139,12 +147,10 @@ export const TRIGGERED = {
     if (S.num(bb.use_to_self, 0) > 0) list = [h];
     else list = rangeAllies(battle, h, bb, bs);
     const filter = S.num(bb.filter_bond_by_self, 0) > 0 ? S.unitBonds(h, battle) : ids(bs.filter_bond_ids);
-    const others = /其他/.test(pg.desc || '');
     const add = S.num(bb.max_add, 0);
     const factor = S.num(bb.max_factor, 0);
     if (!add && !factor) return;
     for (const a of list) {
-      if (others && a === h) continue;
       if (filter.length && !filter.some((b) => S.isMember(battle, a, b))) continue;
       addCapMod(battle, a, add, factor);
     }

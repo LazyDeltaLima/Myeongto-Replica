@@ -6,11 +6,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { ACT3 } from '../helpers/seasonPieces.js';
+import { ACT3, ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
 import { DataSource, getDefaultSource } from '../../server/sim/simdata.js';
 import { coverageOf } from '../../tools/season-coverage.mjs';
 import { AB_FLAG_STATUS } from '../../server/sim/content/garrisons/effects/events.js';
 import { DOLL_SWITCH } from '../../server/sim/professions.js';
+import { makeMatch, legalTileFor } from '../match/harness.js';
+import { spawnWalker } from '../../server/sim/content/bonds/walker.js';
 
 const close = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≠ ${b}`);
 const GB = (gid) => ACT3.garrisons[gid].bb;
@@ -124,12 +126,18 @@ function capped(extra, bonds = ['ursusShip', 'kjeragShip']) {
   return n;
 }
 
-test('薇薇安娜 garrison_152 → 156: the battle start raises the cap of every OTHER operator sharing her bonds by 7 / 14', () => {
+test('薇薇安娜 garrison_152 → 156: the battle start raises the cap of every operator sharing her bonds by 7 / 14, her own too', () => {
   assert.equal(capped({}), 32, 'alone');
   for (const [q, add] of [['a', 7], ['b', 14]]) {
     assert.equal(capped({ v: [12, 4, { g: [`garrison_152_${q}`, `garrison_156_${q}`], bonds: ['ursusShip', 'kazimierzShip'] }] }), 32 + add, q);
   }
   assert.equal(capped({ v: [12, 4, { g: ['garrison_152_a', 'garrison_156_a'], bonds: ['egirShip'] }] }), 32, 'no shared bond');
+  // the template's range leaves nobody out (`_excludeTarget` off), whatever the text's 其他 says: a capped 特质 she is
+  // granted herself goes up too (docs/rules/sim.md 「규정 특질 — 전투 쪽」)
+  const h = fight({ ops: { v: [10, 4, { g: ['garrison_190_b', 'garrison_152_a', 'garrison_156_a'], bonds: ['ursusShip'] }] }, foes: Array.from({ length: 60 }, () => [10, 7]), bonds: { ursusShip: B(0), swiftShip: B(0) } });
+  for (const e of foes(h)) killFoe(h, e);
+  assert.equal(gains(h).ursusShip, 39, 'the holder');
+  done(h);
 });
 
 test('Mon3tr garrison_153 → 157 (周围八格 ×1.3 / ×1.6) and 凛御银灰 226 → 227 / 228 (身前一格 谢拉格·灵巧 ×1.75 / ×2.5)', () => {
@@ -296,10 +304,12 @@ test('水月 garrison_59: per 20 / 10 阿戈尔 layers, damage from her and 周�
     const [e1, e2] = foes(h);
     h.b.dealDamage(o, e2, { amount: 10, type: 'phys', canDodge: false });
     assert.ok(!e2.buffs.some((b) => b.key.startsWith('gar:garrison_59')), `${q}: two tiles away`);
+    const slows = () => e1.buffs.filter((x) => x.key === `gar:garrison_59_${q}:${m.id}`);
     for (const src of [m, n]) {
+      const was = slows().length;
       h.b.dealDamage(src, e1, { amount: 10, type: 'phys', canDodge: false });
-      const b = e1.findBuff(`gar:garrison_59_${q}:${m.id}`);
-      assert.ok(b, q);
+      assert.equal(slows().length, was + 1, `${q}: each damage its own slow on its own timer (\`disableOverride\`)`);
+      const b = slows().at(-1);
       close(b.mods.moveMul, 1 - 0.01 * k, q);
       close(b.timeLeft, 3, q, 0.05);
     }
@@ -331,6 +341,18 @@ test('garrison_237 (bond_allinrange b-4): a stun in 周围八格 → the active 
   assert.deepEqual(gains(h), {}, 'outside 周围八格');
   h.b.applyStatus(near, 'stun', { duration: 1, source: null, force: true });
   assert.deepEqual(gains(h), { kjeragShip: 1 });
+  done(h);
+});
+
+test('garrison_49 / 237: sleep and stun on one target at once fire once (the client\'s 0.05 s [invalid] buff); a later entry fires again', () => {
+  const h = fight({ ops: { h: [10, 4, { g: ['garrison_49_a'], bonds: ['yanShip'] }] }, foes: [[11, 5]], bonds: { yanShip: B(0) } });
+  const [e] = foes(h), n = () => gains(h).yanShip ?? 0;
+  const put = (key) => h.b.applyStatus(e, key, { duration: 0.2, source: null, force: true });
+  put('sleep'); put('stun');
+  assert.equal(n(), 1, 'both at once');
+  h.run(1);
+  put('stun');
+  assert.equal(n(), 2, 'a later stun');
   done(h);
 });
 
@@ -373,7 +395,7 @@ test('妮芙 garrison_99 (check_ab_flag 33 = 恐惧): an enemy in range entering
     assert.deepEqual(gains(h), { swiftShip: n }, q);
     h.b.applyStatus(near, 'fear', { duration: 2 });
     assert.deepEqual(gains(h), { swiftShip: n }, `${q}: already afraid`);
-    for (let i = 0; i < 10; i++) { h.b.removeStatus(near, 'fear'); h.b.applyStatus(near, 'fear', { duration: 1 }); }
+    for (let i = 0; i < 10; i++) { h.b.removeStatus(near, 'fear'); h.run(0.1); h.b.applyStatus(near, 'fear', { duration: 1 }); }
     assert.deepEqual(gains(h), { swiftShip: cap }, `${q}: the per-battle cap`);
     done(h);
   }
@@ -404,4 +426,123 @@ test('every check_ab_flag of the data names a status the layer-event 特质 watc
   }
   assert.ok(seen.has(16) && seen.has(33), [...seen].join());
   for (const f of seen) assert.ok(AB_FLAG_STATUS[f], `check_ab_flag ${f} has no status`);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// who the ranges take (docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」, 주둔): the triggered effects select with no
+// profession mask, the auras of the events with their advanced options off — summons and walking allies, any player's
+
+const TOKEN_DEF = { name: 'tok', stats: { maxHp: 1000, atk: 100, def: 0, magicResistance: 0, blockCnt: 0, baseAttackTime: 1, attackSpeed: 100 }, rangeGrid: [[0, 0]], profession: 'TOKEN', skill: { spCost: 25 } };
+const token = (h, owner, r, c) => h.b.spawnToken(owner, 'test_token', r, c, { def: TOKEN_DEF });
+const isolate = (h, u) => h.b.addBuff(u, { key: 'test:isolated', flags: { isolated: true }, persist: true });
+function walkerAt(h, r, c) {
+  h.b.data.raw.enemies.enemy_walk = enemyRec({ key: 'enemy_walk', hp: 1e9, speed: 0, blockCnt: 0 });
+  const w = spawnWalker(h.b, 'p1', 'enemy_walk', r, c);
+  assert.ok(w?.walks, 'the walker');
+  return w;
+}
+const ASPD = 'gar:garrison_142_a';
+
+test('深巡 142: a summon and a walking ally of the range take the attribute buff, a 孤立 operator does not', () => {
+  const h = fight({ ops: { s: [10, 4, { g: ['garrison_60_a', 'garrison_142_a'] }], i: [11, 4, {}], o: [12, 6, {}] }, bonds: { egirShip: B(40) } });
+  const [s, i, o] = ['s', 'i', 'o'].map((id) => h.unit(id));
+  const t = token(h, o, 10, 5), w = walkerAt(h, 9, 4);
+  for (const u of [s, i]) h.b.removeBuff(u, ASPD);
+  isolate(h, i);
+  h.b.kill(s);
+  s.respawnAt = h.b.time;
+  h.run(1);
+  assert.ok(s.alive && s.findBuff(ASPD), 'she deploys again (the case ran)');
+  assert.equal(t.findBuff(ASPD)?.mods.aspd, 2, 'the summon');
+  assert.equal(w.findBuff(ASPD)?.mods.aspd, 2, 'the walking ally');
+  assert.equal(i.findBuff(ASPD), null, 'the 孤立 operator');
+  done(h);
+});
+
+test('莎草 233 gives the summon in front its SP; 归溟幽灵鲨 146 (a bond filter) never a summon', () => {
+  const h = fight({ ops: { p: [10, 4, { g: ['garrison_44_a', 'garrison_233_a'] }], g: [12, 4, { g: ['garrison_62_a', 'garrison_146_a'], bonds: ['egirShip'] }] }, bonds: { egirShip: B(0) } });
+  const [p, g] = ['p', 'g'].map((id) => h.unit(id));
+  const front = token(h, p, 10, 5), near = token(h, g, 12, 5);
+  const was = [sp(front), sp(near)];
+  h.b.emit('skillStart', { unit: p });
+  h.b.kill(g);
+  assert.deepEqual([sp(front) - was[0], sp(near) - was[1]], [2, 0]);
+  done(h);
+});
+
+test('浊心斯卡蒂 garrison_64: a summon deployed in her range counts, a walking ally does not', () => {
+  const h = fight({ ops: { s: [10, 4, { g: ['garrison_64_a'] }], o: [12, 4, {}] }, bonds: { egirShip: B(0) } });
+  const was = gains(h).egirShip;
+  token(h, h.unit('o'), 10, 6);
+  assert.equal(gains(h).egirShip - was, 2, 'the summon in range');
+  token(h, h.unit('o'), 12, 6);
+  walkerAt(h, 10, 5);
+  assert.equal(gains(h).egirShip - was, 2, 'a summon out of range, a walking ally in it');
+  done(h);
+});
+
+test('水月 garrison_59: the damage of a summon, a walking ally and a 孤立 operator beside her slows too', () => {
+  const h = fight({ ops: { m: [10, 4, { g: ['garrison_59_a'] }], i: [11, 4, {}], o: [12, 6, {}] }, foes: [[10, 12]], bonds: { egirShip: B(40) } });
+  const [m, i, o] = ['m', 'i', 'o'].map((id) => h.unit(id));
+  isolate(h, i);
+  const key = `gar:garrison_59_a:${m.id}`, e = foes(h)[0];
+  const n = () => e.buffs.filter((b) => b.key === key).length;
+  [token(h, o, 10, 5), walkerAt(h, 9, 4), i].forEach((src, k) => {
+    h.b.dealDamage(src, e, { amount: 10, type: 'phys', canDodge: false });
+    assert.equal(n(), k + 1, `${src.defId}`);
+  });
+  done(h);
+});
+
+test("a teammate's operators on a shared field are in the ranges of 深巡 142, 浊心斯卡蒂 64 and 水月 59", () => {
+  const g = ['garrison_60_a', 'garrison_142_a', 'garrison_64_a', 'garrison_59_a'];
+  const data = new DataSource({ ...ACT3, chess: { ...ACT3.chess, s: op('s', { g }), q: op('q') }, enemies: { ...ACT3.enemies, e_d: DUMMY } }, getDefaultSource());
+  const side = (playerId, seat, chessId, row, col, bonds) => ({ playerId, seat, side: 'L', colOffset: 0, units: [{ uid: 1, chessId, row, col }], bonds, bandId: null, playerEffects: [] });
+  const h = makeBattle({ data, timeLimit: 999, autoFinish: false, players: [side('p1', 0, 's', 10, 4, { egirShip: B(40) }), side('p2', 1, 'q', 10, 5, {})], enemies: [{ key: 'e_d', pos: [10, 12] }] });
+  h.run(2);
+  const [s, q] = ['p1', 'p2'].map((p) => h.b.allyUnits.find((u) => u.ownerId === p));
+  const was = gains(h).egirShip;
+  h.b.kill(q);
+  q.respawnAt = h.b.time;
+  h.run(1);
+  assert.ok(q.alive && q.deployed);
+  assert.equal(gains(h).egirShip - was, 2, 'the deployment');
+  h.b.kill(s);
+  s.respawnAt = h.b.time;
+  h.run(1);
+  assert.ok(q.findBuff(ASPD), 'the attribute buff');
+  const e = foes(h)[0];
+  h.b.dealDamage(q, e, { amount: 10, type: 'phys', canDodge: false });
+  assert.ok(e.findBuff(`gar:garrison_59_a:${s.id}`), 'the slow');
+  done(h);
+});
+
+test('莎草 (real match): each of her skill starts gives the summon on the tile in front 2 SP', () => {
+  const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
+  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data: ACT3_ON_BASE_FIELD, season: 'act3autochess' }).start();
+  h.toPrep(3, { band: 'band_amiya' });
+  const m = h.m, ps = h.ps('p_0'), ID = 'chess_char_2_04_a';
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  const piece = ps.acquireChess(ID, { source: 'buy' });
+  const [row, col] = legalTileFor(m, ps, ID, new Set());
+  assert.equal(m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row, col }, dir: 'RIGHT' }).ok, true);
+  let got = null;
+  const newBattle = m.newBattle.bind(m);
+  m.newBattle = (opts, o) => {
+    const b = newBattle(opts, o);
+    if (o?.preview) return b;
+    b.after(3, () => {
+      const u = b.allyUnits.find((x) => x.ownerId === 'p_0' && x.defId === ID && x.alive);
+      const t = u && b.spawnToken(u, 'test_token', u.tileR, u.tileC + 1, { def: TOKEN_DEF });
+      if (!t) return;
+      const was = t.skill.sp;
+      b.emit('skillStart', { unit: u });
+      got ??= t.skill.sp - was;
+    });
+    return b;
+  };
+  h.drive(() => m.round === 4 || h.ended != null);
+  assert.equal(got, 2);
+  m.dispose?.();
 });
