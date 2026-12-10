@@ -1543,15 +1543,18 @@ export class SpineActor {
    * `fit` > 0 (s): an enemy's or a summon's death in the client's `DeadState.OnEnter` without `_useSpecificDeadAnim`
    * (render/units.js _dieIn, docs/rules/render.md 「적의 쓰러짐」·「소환물의 쓰러짐」) — the death clip plays at clip ÷ `fit` so it ends as the
    * unit is recycled (`fit` s, returned), and a skeleton without one plays nothing new: the clip that was playing goes on
-   * (`GetAnimationTime("Die")` finds no clip, so `PlayAnimation` is never asked).
-   * @param {boolean} [inSkill] @param {number} [fit]
+   * (`GetAnimationTime("Die")` finds no clip, so `PlayAnimation` is never asked). `endIdle` (an enemy): one that dies in its
+   * attack is back on its idle clip, from the start — the attack state's exit interrupts the ability, whose `_endAnimKey`
+   * ("Idle" on every enemy without a Die key that attacks) plays before the dead state asks for its own.
+   * @param {boolean} [inSkill] @param {number} [fit] @param {boolean} [endIdle]
    */
-  die(inSkill = this.skillDying(), fit = 0) {
+  die(inSkill = this.skillDying(), fit = 0, endIdle = false) {
     if (this.dead) return 0;
     const d = this.dieClip(inSkill);
     // knocked out while it lies stunned on the same clip: the fall goes on, it does not stand up to fall again [ASSUMED];
     // the dead state (`fit`) plays it from its start (`PlayAnimation` forceFromStart)
     const down = !(fit > 0) && this.mode === 'stun' && this.stunHow === 'fall' && d && this.current === d;
+    const attacking = this.mode === 'attack';
     this.dead = true;
     this.frozen = false;
     this.mode = 'die';
@@ -1561,7 +1564,10 @@ export class SpineActor {
       this._play(d, false, { mix: 0.05, timeScale: fit > 0 && len > 0 ? len / fit : 1 });
       return fit > 0 ? fit : len;
     }
-    if (fit > 0) return fit;
+    if (fit > 0) {
+      if (endIdle && attacking && this.has(this.roles.idle)) this._play(this.roles.idle, true, { mix: 0.05 });
+      return fit;
+    }
     this._holdIdle(0.1);
     return 0;
   }

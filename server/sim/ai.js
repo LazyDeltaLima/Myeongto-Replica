@@ -1300,6 +1300,27 @@ export function planLeg(b, e, leg) {
   R.suffix = suf;
 }
 
+/** A step this vertical has no side (`MapUtil.CheckAlmostVertical`: |y| of its direction above 0.992). */
+export const ALMOST_VERTICAL = 0.992;
+
+/**
+ * The side (−1 / 1) an enemy's next steps go to, 0 when they are all vertical or it has no move left: the first step of
+ * its move leg, a vertical one passed over for the next turn (the client's `DirectionCursor.GetNextDirection`, then
+ * `Enemy._CalculateFaceDirection`: almost vertical → `GetNextTurn`). @param {Battle} b @param {Unit} e
+ */
+export function routeSide(b, e) {
+  const R = /** @type {RouteState} */ (e.route), leg = R.legs[R.legIdx];
+  if (!leg || leg.t !== 'move') return 0;
+  if (!R.pts || R.version !== b.grid.version) planLeg(b, e, leg);
+  let x = e.x, y = e.y;
+  for (const p of /** @type {Array<{ x: number, y: number }>} */ (R.pts)) {
+    const dx = p.x - x, dy = p.y - y, d = hypot(dx, dy);
+    if (d > 1e-5 && Math.abs(dy / d) <= ALMOST_VERTICAL) return dx < 0 ? -1 : 1;
+    x = p.x; y = p.y;
+  }
+  return 0;
+}
+
 /**
  * Estimated length of legs after index `idx` (cached per grid version).
  * @param {Battle} b @param {Unit} e @param {number} idx
@@ -1362,21 +1383,22 @@ export function updateEnemy(b, e, dt) {
   if (!e.alive) return;
   // hidden (teleporting) enemies only advance wait legs
   const stunned = e.s.flags.stun;
-  if (stunned || e.hidden || e.s.flags.fear) b._cutAttackStand(e);
+  const off = e.offField;   // (an enemy drawn again by a cast while it is hidden plays that cast out: spawns.js _showHidden)
+  if (stunned || off || e.s.flags.fear) b._cutAttackStand(e);
   // 失衡 (UNBALANCE, battle/displacement.js _unbalance): a state machine, not a status — 浮空 ends it (PRTS 术语释义 浮空
   // 「触发浮空时清除受到的推/拉力…无法陷入失衡」); while it lasts the enemy neither walks nor starts a normal attack
   if (e.s.flags.levitate && /** @type {number} */ (e.unbalanceUntil) > b.time) e.unbalanceUntil = -Infinity;
   const unbalanced = b.time < /** @type {number} */ (e.unbalanceUntil) - 1e-9;   // (the 1e-9: a float-summed end such as 35/30 s keeps its frame)
   // the cooldown runs from the swing start, through a stun / freeze / sleep too (the client's `Entity.OnTick` →
   // `Ability.OnTick`; docs/rules/sim.md 「일반 공격 타이밍」) — not while the enemy is off the field (a DISAPPEAR leg)
-  if (!e.hidden) {
+  if (!off) {
     if (e.atkCd > 0) e.atkCd = attackCountdown(e.atkCd, dt);
     if (e.atkCdAlt > 0) e.atkCdAlt = attackCountdown(e.atkCdAlt, dt);
     if (e.castLeft > 0) e.castLeft = attackCountdown(e.castLeft, dt);
   }
   // a stun / freeze / sleep / 浮空 / 失衡 — or leaving the field — takes the enemy out of its attack: a swing short of its
   // damage frame does not land, and its cooldown runs on from the cut swing's start (enemyAttack)
-  if (stunned || e.hidden || unbalanced) cutEnemySwing(b, e);
+  if (stunned || off || unbalanced) cutEnemySwing(b, e);
   // (a stun / freeze / sleep / 浮空 takes the enemy out of its 麻痹震颤 — `PalsyState.OnTick` switches to that state)
   if (stunned || e.s.flags.levitate) e.palsyUntil = -Infinity;
   // true: an enemy in a swing (it stands; a 「不停止移动」 one walks on)

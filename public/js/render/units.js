@@ -2517,7 +2517,7 @@ export class UnitView {
    */
   _actorDie() {
     const a = /** @type {SpineActor} */ (this.actor);
-    if (this.enemyModel || this.info.kind === 'token') return a.die(!!this._dieSkill, this.deadLook?.tween ? this.deadLook.delay : 0);
+    if (this.enemyModel || this.info.kind === 'token') return a.die(!!this._dieSkill, this.deadLook?.tween ? this.deadLook.delay : 0, this.enemyModel);
     const d = a.fall();
     if (d > 0) this._fallT = d;
     return d;
@@ -2525,7 +2525,7 @@ export class UnitView {
 
   /** Into the client's DeadState (_deadLook): its Die clip, then gone after the recycle delay (game seconds), no fade tail. @param {DeadLook} look */
   _dieIn(look) {
-    if (this.actor) this.actor.die(!!this._dieSkill, look.tween ? look.delay : 0);
+    if (this.actor) this.actor.die(!!this._dieSkill, look.tween ? look.delay : 0, this.enemyModel);
     // (a delay of 0 — 卡尔顿, whose Die key plays the 0 s Default pose: gone on the next frame)
     this.dying = Math.max(1e-3, look.delay / (this.ctx.animRate?.() || 1));
     this.dieDur = this.dying;
@@ -2705,8 +2705,8 @@ export class UnitView {
     // a flyer keeps its lift through the Die clip and drops only as it fades out: the client removes the fly offset in
     // CharacterAnimator.OnFinish, when the finish state ends; a knocked-down flyer lies on the ground. An airborne (起飞)
     // operator rises to the same height and comes down when it lands (maintainer decision 2026-10-11, docs/rules/render.md
-    // 「이륙 높이」); its shadow stays on its tile. A unit in its DeadState (_deadLook) stays up until it is recycled
-    // [추정·미조사: what lowers an enemy's flight in the client was not read — its SingleSpineAnimator.OnFinish does not]
+    // 「이륙 높이」); its shadow stays on its tile. A unit in its DeadState (_deadLook) stays up until it is recycled: the
+    // client's `Enemy.HeightController` holds the height its prefab gave it, and nothing of its death sets another
     const aloft = this.deadLook ? this.dying > 0 : this.dying > DIE_FADE_TAIL;
     const hoverTo = (this.flying || this.liftoff) && !this.glideS && (this.alive || (aloft && !this.down)) ? this._liftHeight() : 0;
     if (this.riseDur > 0 && hoverTo > this.hover) this.hover = Math.min(hoverTo, this.hover + hoverTo / this.riseDur * dt * (this.ctx.animRate?.() || 1));

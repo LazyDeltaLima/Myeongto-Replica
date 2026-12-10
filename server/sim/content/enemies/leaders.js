@@ -5,7 +5,7 @@ import { TICK, COLS, ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { aggroCmp, areaSelectable } from '../../targeting.js';
 import {
   nthOf, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, auraAllies, targetAndArea,
-  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, shoot, mode, atCastEvent, castStrikeAt, castLength, castView, canCast, stOf,
+  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, shoot, mode, atCastEvent, castStrikeAt, castLength, castView, stOf,
 } from './helpers.js';
 import {
   unblockable, maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, nthAttackStatus, lowHpBuff, lowHpMode,
@@ -13,7 +13,7 @@ import {
 } from './archetypes.js';
 import { ownStun } from '../../buffs.js';
 import { hypot, powi } from '../../detmath.js';
-import { enemyCastStand, interruptEnemyCast } from '../../ai.js';
+import { ALMOST_VERTICAL, enemyCastStand, interruptEnemyCast, routeSide } from '../../ai.js';
 import { ENEMY_RECORD } from '../items/shared.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
@@ -1270,8 +1270,6 @@ function kitElk(ab) {
 
 /** 圆仔's listener buffs (skzjxd_a[face_listener] / [back_listener] / [direction_listener]): their `triggerInterval`, s. */
 const YUANZAI_LISTEN = 0.3;
-/** `MapUtil.CheckAlmostVertical`: a unit move vector this upright says nothing of left or right. */
-const ALMOST_VERTICAL = 0.992;
 
 /**
  * 圆仔 · PRTS 天赋 "无法攻击/被阻挡；受到来源于正面的物理和法术伤害-80%；自身始终朝向我方干员数量最多的方向"; its 倒走 and 【炫耀】 "仅用于演出".
@@ -1317,6 +1315,8 @@ function kitYuanzai(ab) {
     // its last step (`Enemy.lastMoveDirVec`: the walk's, not a push's)
     const dx = e.x - S.px, dy = e.y - S.py, d = hypot(dx, dy);
     const walked = e.moving && !e.hidden && !S.hid && !unbalancedNow(b, e) && d > 1e-5;
+    // back on the field: turned to its route's way, forced (`Enemy.OnDisappearChanged`)
+    if (S.hid && !e.hidden) face(b, e, routeSide(b, e) || /** @type {number} */ (e.faceLr));
     S.px = e.x; S.py = e.y; S.hid = !!e.hidden;
     if (walked) {
       S.mx = dx / d; S.my = dy / d;
@@ -1337,7 +1337,10 @@ function kitYuanzai(ab) {
     tick(b, e) {
       if (b.time + 1e-9 < S.showAt) return;
       S.showAt += every;
-      if (!show?.cast || !canCast(e, false)) return;
+      if (!show?.cast || (e.s.flags.stun && !e.hidden)) return;
+      // off the field it comes back where it vanished to cast (`DisappearState.OnExit`); a stun then takes over at once
+      b._showHidden(e);
+      if (e.s.flags.stun) return;
       e.unbalanceUntil = -Infinity;
       e.palsyUntil = -Infinity;   // `_clearPalsyingBuffBeforeTrigger`
       const dur = castLength(e, show.cast, show.bb);

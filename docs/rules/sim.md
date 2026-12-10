@@ -3476,16 +3476,19 @@ hidden-boss_10-pair·unite-2·unite-3-wide, matches coop2-NORMAL-3·coop8-HARD-3
   안 돈다(`Entity.FaceTo`).
   그래서 얼굴이 먼저 돌고 0.3초 뒤 모드가 따라온다. 정면 피해 감소는 두 모드에 다 있고 이 얼굴을 쓴다.
 - `Shield_Back`에 있는 동안 `ShowTrigger.interval`(30초)마다 `Show`를 시전한다: `Special` 3.833초 동안 서 있고 효과는 없다. 모드가 바뀌면 시계가 처음부터이고, 하던 시전은
-  상태 기계가 다시 시작하며 끊긴다. 때가 됐을 때 기절·빙결·수면·부양이면 그 번은 건너뛴다. 떨림(마비)과 실각은 풀고 시전한다.
+  상태 기계가 다시 시작하며 끊긴다. 때가 됐을 때 기절·빙결·수면·부양이면 그 번은 건너뛴다(전장 밖이면 아래). 떨림(마비)과 실각은 풀고 시전한다.
 - 밀치면 민 쪽을 본다(`Enemy.KnockBack`) — 다음 ②까지. 시뮬 `unit.faceLr`(±1)가 얼굴이고, 화면은 UnitInfo `faceLr`와 이벤트 `['face', id, ±1]`로 받는다(`units.js ownFace`: 걸음·
   이동이 좌우를 안 돌림). 형태 `Shield_Back`: 걷기 클립 `Move_2`, 이펙트 `enemy_skzjxd_buff_01`(`FORMS`·`FORM_MODES`).
 - 근거: 프리팹 `enemy_2085_skzjxd`의 두 `UnitMode`(훅 `Move` → `Move_2`, `triggerInterval` 0.3), 버프 템플릿 `skzjxd_a[face_listener]`·`[back_listener]`·`[direction_listener]`·
   `skzjxd_t[show_trigger]`, `Nodes.CheckEnemyFaceAndMoveDir`·`FaceToLOrRViaMoreTargets`·`TriggerEnemySkill`, `Unit.SwitchMode`, `Enemy.States.AttackState.OnExit`·`StunState.CheckSwitchOut`,
   `Enemy._MoveByCursor`(`m_lastMoveDirVec`). PRTS 동글이 재능의 「倒走」·「炫耀」(연출뿐).
 - 이전: 매 틱 연속 x로 방향만 재고 모드·시전이 없었으며 화면은 걷는 쪽을 봤다.
-- [추정·엔진] 전장 밖(DISAPPEAR)에서 때가 된 `Show`는 건너뛴다. 공식은 그 상태를 나가며 제자리에 다시 나타나 시전하는데(`DisappearState.OnExit`), 시전 뒤 남은 길을 어떻게
-  잇는지(다시 사라지는지)는 엔진 내부라 확인하지 못했다.
-- 테스트 「圆仔: its two modes…」(`enemies_bosses.test.js`), 「圆仔: the view faces the side the sim names…」(`test/render/enemy-mode-forms.test.js`).
+- 전장 밖에서 때가 된 `Show`(2026-12-10, 공식 클라에서 확인): 동글이는 다인 보스전의 포털 경로(DISAPPEAR → WAIT 3초 → APPEAR)를 걸을 수 있다 — '덕로드' 전략(`band_ducklord`)의 교체와 '동글이 - 수배'(`enemyeffect_8`).
+  그때 `Show`는 사라진 자리(입구)에 몸을 다시 그리고 시전한다(`DisappearState.OnExit` → `_DoAppear`). 그래도 `isDisappeared`는 켜진 채라 선택·피해·저지를 안 받고, 경로의 기다림은 그대로 흘러
+  APPEAR가 시전 도중에 몸을 출구로 옮긴다(다시 나타나는 연출 없음, 시전은 안 끊김). 시전이 먼저 끝나도 다시 사라지지 않는다(`AttackState` → `MoveState`, 사라짐은 DISAPPEAR 체크포인트가 시작할 때만).
+  모드 전환의 상태 기계 재시작은 사라진 상태를 다시 시작할 뿐이라 안 보인다. 시뮬 `battle/spawns.js _showHidden`(`unit.shown`, `hidden`은 그대로; 스냅숏은 `offField`만 뺌).
+- 전장에 돌아올 때(APPEAR) 얼굴을 남은 길 쪽으로 돌린다(`Enemy.OnDisappearChanged`, 강제; 거의 세로면 다음 꺾임 — `ai.js routeSide`).
+- 테스트 「圆仔: its two modes…」·「圆仔: a Show due while it is off the field…」(`enemies_bosses.test.js`), 「圆仔: the view faces the side the sim names…」(`test/render/enemy-mode-forms.test.js`).
 
 
 ## upstream 0.3.2–0.3.4 대조 이식 — 엑시아 더 뉴 커버넌트의 「화력 무전」 (2026-10-29)

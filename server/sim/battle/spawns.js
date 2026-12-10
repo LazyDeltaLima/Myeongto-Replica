@@ -250,11 +250,27 @@ export class BattleSpawns {
    */
   _setHidden(e, on, { fx = true } = {}) {
     if (e.hidden === on) return;
+    const shown = e.shown;
+    e.shown = false;
     e.hidden = on;
     this._indexEnemy(e);
     if (on) this._unblock(e);
     this._ev(['hide', e.id, on ? 1 : 0]);
-    if (fx) this.fx(on ? 'disappear' : 'appear', { x: e.x, y: e.y, id: e.id });
+    if (fx && !shown) this.fx(on ? 'disappear' : 'appear', { x: e.x, y: e.y, id: e.id });
+  }
+
+  /**
+   * A skill cast forced on an enemy off the field (a DISAPPEAR leg) takes it out of the client's `DisappearState`, whose
+   * `OnExit` draws it again where it vanished; `isDisappeared` stays set, so it is still untargetable, invincible and
+   * unblockable, and its route's wait runs on until the APPEAR leg moves it (that one plays no appearing: it is drawn
+   * already). Nothing makes it vanish again before that. docs/rules/sim.md 「동글이의 두 모드」.
+   * @param {import('../units.js').Unit} e
+   * @this {Battle}
+   */
+  _showHidden(e) {
+    if (!e.offField) return;
+    e.shown = true;
+    this.fx('appear', { x: e.x, y: e.y, id: e.id });
   }
 
   /**

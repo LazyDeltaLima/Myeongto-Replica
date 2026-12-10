@@ -3100,6 +3100,36 @@ test(`${nm('enemy_2085_skzjxd')}: its two modes — it faces the side with more 
   assert.equal(e.faceLr, 1);
 });
 
+test(`${nm('enemy_2085_skzjxd')}: a Show due while it is off the field draws it again where it vanished — still untargetable, its wait runs on and APPEAR moves it in the middle of the cast (docs/rules/sim.md 「동글이의 두 모드」)`, () => {
+  const h = arena({ units: [{ chessId: 't_gun', row: 12, col: 3 }], kits: { t_gun: NOATK }, autoFinish: false, timeLimit: 120 });
+  h.step();
+  const e = put(h, 'enemy_2085_skzjxd', [10, 4], { move: true, route: { motion: 'WALK', start: [10, 4], end: [12, 4], checkpoints: [
+    { type: 'MOVE', pos: [10, 5] }, { type: 'WAIT', time: 1000 }, { type: 'DISAPPEAR' }, { type: 'WAIT', time: 3 }, { type: 'APPEAR', pos: [12, 10] }] } });
+  const fx = (kind) => h.events.filter((ev) => ev[0] === 'fx' && ev[1] === kind && ev[4]?.id === e.id);
+  const inSnap = () => h.b.snapshot().units.some((u) => u[0] === e.id);
+  assert.ok(h.runUntil(() => e.mode === 'Shield_Back', 20));
+  const due = h.b.time + tb('enemy_2085_skzjxd', 'ShowTrigger.interval');
+  h.runUntil(() => h.b.time >= due - 1, 40);
+  e.route.waitLeft = 0;
+  h.step(); h.step();
+  assert.ok(e.hidden && !inSnap(), 'off the field');
+  assert.ok(h.runUntil(() => fx('enemySkill').length, 2), 'the Show is cast off the field');
+  h.step();
+  assert.ok(e.hidden, 'still disappeared: untargetable, invincible');
+  assert.ok(inSnap(), 'but drawn again');
+  assert.equal(fx('appear').length, 1);
+  assert.deepEqual([Math.round(e.y), Math.round(e.x)], [10, 5], 'where it vanished');
+  assert.ok(h.runUntil(() => !e.hidden, 3), 'the wait runs on');
+  assert.deepEqual([e.y, e.x], [12, 10], 'moved by APPEAR');
+  assert.equal(fx('appear').length, 1, 'no second appearing');
+  assert.ok(e.castLeft > 0.5, 'in the middle of the cast');
+  h.step();
+  assert.equal(e.faceLr, -1, 'turned to its route\'s way');
+  assert.equal(e.x, 10, 'it stands for the rest of the cast');
+  assert.ok(h.runUntil(() => e.x < 9.9, 6), 'then walks on');
+  assert.equal(fx('enemySkillEnd').length, 0, 'the cast was not cut');
+});
+
 test(`${nm('enemy_10098_crhro')}: 重生 once after ${tb('enemy_10098_crhro', 'reborn.duration')} s at full HP`, () => {
   const h = arena();
   h.step();

@@ -134,8 +134,9 @@ export function animOf(u, t) {
  * else the move speed attribute's value ÷ its raw value (`_scaleMoveBySpeed`, `moveScale.bySpeed`: the move speed itself)
  * × `animSlowDown`, clamped into `_scaleMoveAnimationRange` when that is not (0, 0) (`moveScale.range`); `Enemy
  * .OnAttributeDirty` plays it again whenever an attribute changes while it walks. `animSlowDown` is the SLOW_DOWN attribute,
- * which the sim has none of: 1. The raw value is the unit's base speed (the stage's speed multiplier included). The
- * prefab's fields: data `moveScale` (tools/build-data.mjs moveScaleOf).
+ * which the sim has none of: 1. The raw value is the enemy record's speed, without the round's speed multiplier: in the
+ * client that one is a buff (the round effect's `env_gbuff_new` `enemy_move_speed_mul`, a MOVE_SPEED MULTIPLIER), so an
+ * enemy walks its clip faster under it too. The prefab's fields: data `moveScale` (tools/build-data.mjs moveScaleOf).
  * docs/rules/render.md 「적 키 표의 재생 배율」 걷기. @param {Unit} u
  */
 export function walkScale(u) {
@@ -143,7 +144,8 @@ export function walkScale(u) {
   const ms = /** @type {{ raw?: { moveScale?: { keep?: boolean, bySpeed?: boolean, range?: [number, number] } } }} */ (u.def || {}).raw?.moveScale;
   if (ms?.keep) return 1;
   const v = u.s.moveSpeed;
-  let k = ms?.bySpeed ? v : u.base.moveSpeed > 0 ? v / u.base.moveSpeed : 1;
+  const raw = /** @type {{ moveSpeed?: number } | null} */ (u.def)?.moveSpeed ?? u.base.moveSpeed;
+  let k = ms?.bySpeed ? v : raw > 0 ? v / raw : 1;
   if (ms?.range) k = Math.min(ms.range[1], Math.max(ms.range[0], k));
   return Number.isFinite(k) && k > 0 ? k : 0;
 }
@@ -179,7 +181,7 @@ export function unitTuple(u, t) {
 export function snapshotUnits(units, t) {
   const out = [];
   for (const u of units) {
-    if (u.hidden) continue;
+    if (u.offField) continue;
     if (u.alive && u.deployed) out.push(unitTuple(u, t));
     else if (!u.alive && t - u.deathAt < DIE_ANIM_TIME && u.deathAt > -Infinity) out.push(unitTuple(u, t));
   }

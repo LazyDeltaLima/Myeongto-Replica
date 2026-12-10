@@ -125,7 +125,7 @@ export class BattleEvents {
         const cutAt = Math.round(/** @type {number} */ (u.atkStandCutAt) * 1000) / 1000;
         if (cutAt <= snap.t && (listed || (listed = new Set(snap.units.map((x) => x[0])))).has(u.id)) (standCut || (standCut = [])).push([u.id, cutAt]);
       }
-      if (!u.alive || !u.deployed || u.hidden) continue;
+      if (!u.alive || !u.deployed || u.offField) continue;
       const until = Math.round(/** @type {number} */ (u.atkStandUntil) * 1000) / 1000;
       if (u.side === 'enemy' && !u.s.flags.fear && !u.s.flags.stun && Number.isFinite(until) && until > snap.t) {
         (stand || (stand = [])).push([u.id, until]);
@@ -168,7 +168,7 @@ export class BattleEvents {
     const tileBind = tileBindView(this);
     return {
       fieldId: this.fieldId, kind: this.kind, rect: { ...this.rect }, stageId: this.stageId,
-      units: this.units.filter((u) => (u.alive && u.deployed && !u.hidden) || this.isDown(u)).map(unitInfo),
+      units: this.units.filter((u) => (u.alive && u.deployed && !u.offField) || this.isDown(u)).map(unitInfo),
       ...(storm ? { storm } : {}),
       ...(sand ? { sand } : {}),
       ...(tileBind ? { tileBind } : {}),

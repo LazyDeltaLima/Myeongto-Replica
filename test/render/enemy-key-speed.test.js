@@ -149,6 +149,11 @@ test('a slowed enemy walks its clip slower: the snapshot\'s `walk` is its speed 
   let w = walkOf();
   assert.equal(w.has(bob.id), false, '大鲍勃 at its own speed: no entry (1)');
   assert.equal(w.get(crown.id), crowns.stats.moveSpeed, `弑君者 asks for its move speed ${crowns.stats.moveSpeed} — ${WALK_WHY}`);
+  // the round's speed multiplier is a buff in the client, not a part of the raw value
+  const fast = h.b.spawnEnemy('enemy_1001_bigbo', { routeIndex: 0, mods: { speedMul: 1.3 } });
+  h.step();
+  assert.ok(fast.moving);
+  assert.equal(walkOf().get(fast.id), 1.3, `a round that speeds the enemies up by 30 % asks for 1.3 — ${WALK_WHY}`);
   for (const u of [bob, crown, dk]) h.b.addBuff(u, { key: 'test:slow', duration: Infinity, mods: { moveMul: 0.6 } });
   h.step();
   const snap = h.b.snapshot();

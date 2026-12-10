@@ -950,6 +950,18 @@ describe('an enemy dies as the client DeadState shows it (PR #380 superseded for
     assert.ok(e && e.loop && e.timeScale === 1, 'the walk loop goes on');
     assert.ok(Math.abs(v.dying - 1) < 1e-9, `recycled after the engine's 1 s under the tween (${v.dying})`);
   });
+
+  test('… but one that dies in its attack is back on its idle clip: the cut attack plays its `_endAnimKey`', async () => {
+    const entry = { skel: '/s/n.skel', atlas: '/s/n.atlas', textures: ['/s/n.png'], anims: { idle: 'Idle', attack: { loop: 'Attack' } }, animations: { Idle: 1, Attack: 1.2 } };
+    const assets = { ...store({ spine: true }), spineEntry: () => entry, spine: { acquire: async () => ({ animations: [{ name: 'Idle', duration: 1 }, { name: 'Attack', duration: 1.2 }] }), release() {} } };
+    const v = new UnitView(fakeViewCtx(fake.P, { assets, cam }), { id: 26, side: 'enemy', kind: 'enemy', defId: 'enemy_10001_trslim', x: 5, y: 12, maxHp: 100 }, {});
+    await tick(); await tick();
+    assert.ok(v.actor.swing(0.5), 'it swings');
+    assert.equal(v.actor.current, 'Attack');
+    v.die();
+    assert.equal(v.actor.current, 'Idle');
+    assert.ok(v.actor.spine.state.tracks[0].loop, 'the idle loop, under the dead colour tween');
+  });
 });
 
 // PR #275 (@xcdoge): 猎狗pro ships Move_Loop 0.80 s next to Run_Loop 0.53 s and its moveSpeed is 1.9, so a fast enemy
