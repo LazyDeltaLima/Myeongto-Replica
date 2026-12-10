@@ -16,7 +16,7 @@ import { FORCED_EXIT } from '../../server/sim/constants.js';
 const TRAP = 'token_10031_swire2_gdtrap';
 const DRONE = 'token_10000_silent_healrb';
 const SW = 'chess_char_3_04_a';
-const WHY = 'her bomb must leave with her: tokens.js champagneLeavesWithOwner (official die_to_kill_token), docs/rules/sim.md 「香槟炸弹은 琳琅诗怀雅와 함께 떠난다」';
+const WHY = 'her bomb must leave with her: tokens.js installOwnerExit (official die_to_kill_token), docs/rules/sim.md 「香槟炸弹은 琳琅诗怀雅와 함께 떠난다」';
 
 function field(extra = {}) {
   const row9 = '##ERRrrRrrSrrrrrrrS##';

@@ -681,7 +681,7 @@ upstream v0.2.3과 그 뒤 미병합 PR 가운데, 우리에게도 같은 버그
   golden: bonds bond-yanShip-high(活性源石 위 폭탄에 치료사가 치료를 쓰던 판). 테스트 `test/content/feedback7-champagne-hold.test.js`(upstream v0.2.4 판 + 실제 대전 경로 1건).
 - **香槟炸弹은 琳琅诗怀雅와 함께 떠난다** (upstream `23b1279d` — PR #872 by @zasx77771의 좁은 이식, upstream #871; 관리자 결정 2026-11-15 「받음」, 손 이식):
   스와이어 디 엘리건트 위트(琳琅诗怀雅, `char_1033_swire2`)가 쓰러지거나 철수하거나 영구 철수하거나 연합 방어 시작 때 강제 퇴장(`FORCED_EXIT`)하면, 필드에
-  남은 그녀의 샴페인 폭탄(`token_10031_swire2_gdtrap`)이 모두 `expired`로 떠난다(`tokens.js champagneLeavesWithOwner` — 폭탄마다 걸어 그녀의 키트 폭탄과
+  남은 그녀의 샴페인 폭탄(`token_10031_swire2_gdtrap`)이 모두 `expired`로 떠난다(`tokens.js installOwnerExit` — 폭탄마다 걸어 그녀의 키트 폭탄과
   소환물 키트 폭탄 둘 다). 그녀가 떠난 같은 틱 뒤에 놓인 폭탄은 `death`를 못 받으므로 제 배치 때 바로 떠난다. 다른 플레이어의 폭탄은 그대로.
   근거(공식 클라에서 확인 — upstream은 근거 없는 추정으로 둠): S2 스킬 프리팹 `skchr_swire2_2`의 추가 능력(`ExtraAbility0`)이 그녀에게 버프 `swire2_skill_2[kill]`(템플릿
   `die_to_kill_token` — ON_OWNER_FINISH → KillTokens, 조건 없음)을 건다. 망·미틈·에벤홀츠·W와 같은 길이다. 스킬의 추가 능력은 배치 때 붙고 스킬이 끝나도
@@ -1217,12 +1217,21 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 
 쓰러짐이 아닌 퇴장도 공식은 둘로 가른다. 버프 노드 `Withdraw`·`WithdrawTokens`의 `_switchToDeadState`가 참이거나(`Character.Withdraw` → 끝난 이유 `DEADLIKE_WITHDRAW`) `InstantKill`·`KillTokens`·`Entity.Suicide`면(HP 0) 이유가 죽음(`Entity.IfReasonIsDeath`)이고, `_switchToDeadState`가 거짓이면 `SILENT_WITHDRAW`다. 죽음이면 `DeadState` 모습·사망 이펙트·`ON_UNIT_DEAD` 소리·회수 지연이 있고 버프의 `ON_OWNER_KILLED`가 돈다; 조용한 퇴장은 그 어느 것도 없이 곧바로 사라진다.
 - 시뮬: `Battle.retreat`의 `dying`이 그 값이고 부르는 곳마다 적는다(타입에서 필수 — 빠지면 `npm run typecheck`가 멈춤). 'die' 사건의 넷째 칸 `1`이 「쓰러짐은 아니지만 죽음」이며 `shared/protocol.js dieIsDeath` 하나로 화면(`units.js die`의 `quiet`, `app/info.js showsDeathFx`, `fxgame.js allyDeathFx`)과 소리(`audio.js deathSfxUrl`)가 읽는다. 이유(`reason`)는 그대로라 「쓰러졌을 때」 효과(맹약·전략)는 바뀌지 않는다.
-- 죽음(`dying: true`) — 소환물의 수명: `suicide_after_buff[switch_to_dead]`(W의 적 방향, 위디의 공학용 저수포, 사막의 오벨리스크, 로즈몬티스의 전술 장비, 시의 '작은 즈자이', 스카디의 시본, 지난날의 잔상, 저주인형, 전자동 스타일러는 `withdraw_target_as_dead_when_buff_finish`), `bgsnow_subbow_t_1[withdraw]`, `jesca2_jckshd_t[suicide]`, `mcgraf_t_suicide`, 뮤엘시스의 분열 복제 `mlyss_wtrman_summon[trigger]`. 주인 스킬의 끝: 니어 더 래디언트 나이트 S3, 비나 빅토리아 S3, 카제마루 S2, 사일런스 더 패러디그매틱 S2(`slent2_s_2`), 켈시 에스페란타 S3(`kalts2_s_3[token_ctrl]`), 트라고디아 S2. 주인의 퇴장: `die_to_kill_token`(과 `siege2_s_3[kill_token]`·`phatm2_s_2[die]`·`monstr_t_1[die_to_kil_token]`). 능력: 터진 적 방향·잔상(`suicide`), 본능의 부름의 폭발, 캐서린의 회수(`cathy_s_2[recycle]`), 네크라스 S3, 메커니스트 S3의 돌진, 켈시 에스페란타가 내려앉는 전술 앵커 `token_10068_kalts2_mtship`(`Kalts2S3CheckAbleToLand` → `Suicide`). 체리 3호의 S1·S2(`Withdraw`, 조용)는 기본 모드의 `RallyPoint.Withdraw`가 HP 0으로 바꾸므로 여기에 든다.
+- 죽음(`dying: true`) — 소환물의 수명: `suicide_after_buff[switch_to_dead]`(W의 적 방향, 위디의 공학용 저수포, 사막의 오벨리스크, 로즈몬티스의 전술 장비, 시의 '작은 즈자이', 스카디의 시본, 지난날의 잔상, 저주인형, 전자동 스타일러는 `withdraw_target_as_dead_when_buff_finish`), `bgsnow_subbow_t_1[withdraw]`, `jesca2_jckshd_t[suicide]`, `mcgraf_t_suicide`, 뮤엘시스의 분열 복제 `mlyss_wtrman_summon[trigger]`. 주인 스킬의 끝: 니어 더 래디언트 나이트 S3, 비나 빅토리아 S3, 카제마루 S2, 사일런스 더 패러디그매틱 S2(`slent2_s_2`), 켈시 에스페란타 S3(`kalts2_s_3[token_ctrl]`), 트라고디아 S2. 주인의 퇴장: `die_to_kill_token`(과 `siege2_s_3[kill_token]`·`phatm2_s_2[die]`·`monstr_t_1[die_to_kil_token]`) — 아래 「주인과 함께 떠나는 소환물」. 능력: 터진 적 방향·잔상(`suicide`), 본능의 부름의 폭발, 캐서린의 회수(`cathy_s_2[recycle]`), 네크라스 S3, 메커니스트 S3의 돌진, 켈시 에스페란타가 내려앉는 전술 앵커 `token_10068_kalts2_mtship`(`Kalts2S3CheckAbleToLand` → `Suicide`). 체리 3호의 S1·S2(`Withdraw`, 조용)는 기본 모드의 `RallyPoint.Withdraw`가 HP 0으로 바꾸므로 여기에 든다.
 - 조용함(`dying: false`) — 네크라스 S1과 주인 퇴장(`necras_t_1[withdraw]`), 칼튼의 주인 퇴장(`morphs_t_1[withdraw]`), 엑시아 더 뉴 커버넌트 S3의 배달 좌표, 터진 왕의 바둑돌·샴페인 폭탄, 메딕프로브의 수명(스킬 `skcom_withdraw`의 `suicide_after_buff`), 울피아누스·벨로네의 표식(`RespawnEnd`의 `WithdrawTokens`), Mon3tr S3가 자리를 옮길 때의 재구성체 철수, 켈시 에스페란타 S3가 거두는 오퍼레이터, 이네스 S3 첫 배치, 상인의 자동 철수, 습격 도약. 던진 바둑돌(跟子)은 투사체라 죽음이 없다.
 - 오퍼레이터: 수르트 잔불, 니어 더 래디언트 나이트 S2 끝(`nearl2_s_2[withdraw]`), 토가와 사키코 S3 Fever 끝(`oblvns_s_3[fever_undead]`), 벨로네 S3가 제자리로 못 돌아갈 때(`DemetrS3CastSkill` → `Suicide`)가 죽음이다. 터치의 둘째 재능(`acmedc_t_2`)은 `ON_OWNER_KILLED`라 이 넷에도 SP를 준다 — 전에는 수르트만 세고 나머지는 「스킬이 계획한 퇴장」이라 뺐다(추정이었음).
 - 안젤리나 더 멜로우 위시의 표식(`token_10071_aglna2_agairp`)은 템플릿·스킬 프리팹에 노드가 없지만 소리 표에 제 `ON_UNIT_DEAD` 뱅크(`a_bat_arngmkdpr`)가 있어 죽음으로 둔다.
-- [추정·미조사: 클라에서 안 읽음] 배치 제한을 넘은 소환물을 거두는 것(공식은 넘는 배치를 막음)은 조용함으로 둔다.
+- 배치 제한: 공식은 손패로 놓는 배치를 막을 뿐 판 위의 소환물을 거두지 않는다(`TokenCard.isMaxDeployed`면 `readyToSpawn`이 거짓, 공식 클라에서 확인). 판 조각은 처음부터 한도까지만 놓인다. [추정·미조사: 스킬이 부르는 배치가 이 제한을 보는지 안 읽음] 스킬이 부른 소환물이 한도를 넘으면 가장 오래된 것을 조용히 거둔다(`content/tokens.js install`).
 - 재발 방지: 원인 제거 — `dying`은 타입에서 필수; `test/sim/deathlike-exits.test.js`(사건·소리·화면·터치).
+
+## 주인과 함께 떠나는 소환물 (2026-12-10, 공식 클라에서 확인)
+
+공식은 주인이 떠날 때 소환물을 데려가는 공통 코드가 없고(`Character.OnFinish`·`BattleController.OnCharacterFinished`는 카드만 돌려놓음), 주인이 든 버프가 `ON_OWNER_FINISH`에 `KillTokens`(죽음)나 `WithdrawTokens`(`_switchToDeadState` 거짓이면 조용함)를 돌 때만 함께 떠난다. 쓰러짐이든 철수든 이유를 가리지 않고, 쓰러져 칸에서 기다리는 것과 분열 복제까지 주인의 소환물 전부다. 수명이 없는 버프의 `ON_BUFF_FINISH`(`angel2_s_3[card_eff]`)도 주인이 떠날 때만 끝나므로 같다.
+- 누가 다는지는 자료다: `tools/local-extract/token_exits.py`가 오퍼레이터·스킬 프리팹에서 읽어 `tools/assets/local-token-exits.json`으로, `tools/build-data.mjs tokenLeaves`가 `leavesWithOwner`(`'dead'`·`'silent'`, 없으면 남음)로 낸다. 줄이 없는 소환물이면 생성이 멈춘다. 조용함: 네크라스의 소환물, 칼튼, 엑시아 더 뉴 커버넌트의 배달 좌표(`token_10056_angel2_target`). 남는 것: 메딕프로브, 나이팅게일의 환영, 실버애쉬 더 레인프로스트의 독수리, 켈시 에스페란타의 전술 앵커, 사일런스 더 패러디그매틱의 드론·카제마루의 종이 인형(둘은 스킬 버프의 끝이 거두고, 주인이 떠나면 스킬도 끝난다), 울피아누스·벨로네·안젤리나 더 멜로우 위시의 표식(키트가 거둠).
+- 시뮬: `content/tokens.js installOwnerExit` 한 곳. 키트는 제가 들고 있던 것(재고·전술 포인트 형태·대기열)만 제 `death` 훅에서 비운다. 전에는 키트마다 따로 거두어, 빠진 사막의 오벨리스크·전술 장비·'작은 즈자이'·시본·스킬 밖의 '눈 부신 태양'·유동체·크롤러호 - 방호 유닛·프라마닉스 더 프레리타의 방어 포인트·공학용 저수포·타자기·위셔델의 잔상이 수명까지 남았다. 제시카 더 리버레이티드·메커니스트의 것은 `battle.kill`(이유 `killed`)이던 것이 다른 것과 같은 이유 `expired`의 죽음이 됐다.
+- 쓰러져 기다리던 유동체도 뮤엘시스가 떠나면 끝나고, 그녀의 재배치가 새 유동체를 부른다(전에는 그녀가 없어도 제 시간에 일어났다).
+- 재배치: 손패의 소환물 카드는 주인이 서 있을 때만 놓인다(`Deck.SpawnCharacterOrToken`이 `TokenCard.hostIsAlive`를 봄). `enableRespawn`은 주인이 설 때까지 기다린다. 시본과 방호 유닛은 주인과 떠난 뒤 주인이 다시 서면 제 재배치 시간 뒤 제 칸에 돌아온다. 수명이 다해 카드로 돌아간 것은 칸을 잡지 않는다(`Battle.isReservedTile`).
+- 재발 방지: 원인 제거 — 자료가 정하고 듣는 곳이 하나; `test/sim/owner-exit.test.js`(자료의 소환물 전부 × 쓰러짐·철수).
 
 ## 인형사 <대역>의 공격 범위 (2026-11-26, 공식 클라에서 확인)
 - 문제(관리자 제보): 카제마루(`char_4016_kazema`)가 치명상으로 <대역>(替身)이 되면 주변 8칸을 쳐야 하는데, 본체 범위(1-1, 자기 칸과 정면 1칸) 그대로라 배치 방향 정면만 쳤다. 처음 가져온 upstream 코드부터 범위를 바꾸는 곳이 없었다(회귀 아님). S2 「종이 공예 쌍영」이 소환하는 대역 토큰(`token_10022_kazema_shadow`)은 자기 범위(3×3)라 원래 맞았다.

@@ -383,7 +383,7 @@ test('#5 流形 sounds: its fall plays mlyss_wtrman_t_1[fakedeath] once and no d
   noErrors(h);
 });
 
-test('#5 流形: a fallen 流形 stands again by its own timer while she is down, and her redeploy brings no second one', REAL, () => {
+test('#5 流形: a fallen 流形 ends with her (die_to_kill_token: KillTokens takes it in its Recharge mode), and her redeploy brings one fresh', REAL, () => {
   const deploys = [];
   const h = makeBattle({
     defs: { chess: { test_guard: guard() }, enemies: { enemy_dummy: dummy() } }, timeLimit: 200, autoFinish: false, hooks: ['death'],
@@ -398,19 +398,15 @@ test('#5 流形: a fallen 流形 stands again by its own timer while she is down
   h.run(2);
   h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });  // then she is knocked out
   assert.equal(u.alive, false);
-  assert.ok(h.b.redeploy(u, { free: true }));                // her redeploy: the fallen 流形 is still her 援军
   h.step();
-  assert.equal(standing(h).length, 0, 'no second 流形 while the first one waits');
-  assert.ok(u.trait.reinforcement === m, `her 援军 is the fallen one (${u.trait.reinforcement?.id} / ${m.id})`);
+  assert.ok(m.removed && !m.mem.mlyssDown, 'the fallen one is gone for good');
+  h.run(30);
+  assert.equal(standing(h).length, 0, 'nothing stands again while she is down');
   const n = deploys.length;
-  h.run(20);
-  assert.equal(standing(h).length, 0, 'not back within 23 s');
-  h.run(5);
-  assert.ok(standing(h).length === 1 && standing(h)[0] === m, 'the same one back on its tile');
-  assert.deepEqual([m.tileR, m.tileC], [11, 5]);
+  if (!u.alive) assert.ok(h.b.redeploy(u, { free: true }));
   h.run(60);
-  assert.equal(deploys.length, n + 1, 'exactly one return');
-  assert.equal(h.hooksOf('death').filter((c) => c.unit.defId === MF && c.reason === 'expired').length, 0, 'never replaced by a second 流形');
+  assert.ok(standing(h).length === 1 && standing(h)[0] !== m, 'one fresh 流形 with her');
+  assert.equal(deploys.length, n + 1, 'exactly one');
   noErrors(h);
 });
 
@@ -450,7 +446,7 @@ const fastSniper = (o = {}) => chessRec({
   rangeGrid: [[0, 0], [0, 1], [0, 2], [0, 3], [1, 0], [1, 1], [1, 2], [-1, 0], [-1, 1], [-1, 2]], ...o,
 });
 
-test('#5 流形: a split clone alive when 缪尔赛思 redeploys is not taken for her 流形 — the fallen one stays her 援军 and comes back', REAL, () => {
+test('#5 流形: her split clones and her fallen 流形 leave with 缪尔赛思, and her redeploy brings one 流形', REAL, () => {
   const h = makeBattle({
     defs: { chess: { test_sniper: fastSniper() }, enemies: { enemy_dummy: dummy({ atk: 0 }) } }, timeLimit: 300, autoFinish: false,
     units: [{ chessId: 'chess_char_6_11_a', row: 12, col: 2, uid: 1 }, { chessId: 'test_sniper', row: 12, col: 6, uid: 2 }, { kind: 'token', tokenId: MF, row: 11, col: 5, uid: 3, ownerUid: 1 }],
@@ -465,15 +461,12 @@ test('#5 流形: a split clone alive when 缪尔赛思 redeploys is not taken fo
   h.b.dealDamage(null, m, { amount: 1e9, type: 'true' });
   h.step();
   assert.equal(standing(h).length, 0);
-  assert.equal(clones().length, 1, 'the clone outlives them (25 s)');
-  assert.ok(h.b.redeploy(m, { free: true }));
-  h.step(2);
-  assert.ok(m.trait.reinforcement === mf, `her 援军 is the fallen 流形, not the clone (${m.trait.reinforcement?.id} / ${mf.id})`);
-  assert.ok(h.runUntil(() => standing(h).length === 1, 30), 'it comes back');
-  assert.ok(standing(h)[0] === mf, 'the same 流形');
-  assert.deepEqual([mf.tileR, mf.tileC], [11, 5], 'on its tile');
-  h.run(60); // the clone expired long ago
-  assert.equal(standing(h).length, 1, 'still has her 流形');
+  h.step();
+  assert.equal(clones().length, 0, 'the clone leaves with her');
+  assert.ok(m.alive || h.b.redeploy(m, { free: true }));
+  h.run(60);
+  assert.equal(standing(h).length, 1, 'her 流形, once');
+  assert.ok(m.trait.reinforcement === standing(h)[0] && standing(h)[0] !== mf, 'a fresh one is her 援军');
   noErrors(h);
 });
 

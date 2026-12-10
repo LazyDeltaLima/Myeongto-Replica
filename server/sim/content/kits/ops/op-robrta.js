@@ -18,7 +18,7 @@
 // - S1 叙拉古式上妆: ATK +atk, DEF +def. S2 全自动造型仪: no attack, block +block_cnt, DEF +def; +robrta_s_2[recharge].cnt held as it ends.
 
 import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
-import { deviceState, deviceReturn, devicesLeaveWithOwner, rechargeDevices } from './op-ironmn.js';
+import { deviceState, deviceReturn, rechargeDevices } from './op-ironmn.js';
 import { COLS } from '../../../constants.js';
 /** @import { KitFns, KitChess, KitSpec } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -160,7 +160,6 @@ export default {
         }
         // charge_token[refresh]: the holding becomes cnt; then CRA-X's trigger_charge_token (the trait ability, attached after the born buffs) +cnt
         battle.on('deploy', (ctx) => { if (ctx.unit === unit) st.stock = Math.min(st.cap, charge + extra); }, { owner: unit });
-        devicesLeaveWithOwner(battle, unit);
       } }],
     };
   },

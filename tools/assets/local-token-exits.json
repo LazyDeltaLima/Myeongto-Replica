@@ -1,0 +1,441 @@
+{
+ "tokens": {
+  "token_10000_silent_healrb": {
+   "by": [],
+   "exit": null,
+   "owner": "char_108_silent"
+  },
+  "token_10003_cgbird_bird": {
+   "by": [],
+   "exit": null,
+   "owner": "char_179_cgbird"
+  },
+  "token_10006_vodfox_doll": {
+   "by": [
+    {
+     "at": "Others/CommonAbilities/KillTokens",
+     "prefab": "char_254_vodfox",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_254_vodfox"
+  },
+  "token_10008_cqbw_box": {
+   "by": [
+    {
+     "at": "Others/CommonAbilities/Passive",
+     "prefab": "char_113_cqbw",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_113_cqbw"
+  },
+  "token_10009_weedy_cannon": {
+   "by": [
+    {
+     "at": "Others/CommonAbilities/Passive",
+     "prefab": "char_400_weedy",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_400_weedy"
+  },
+  "token_10011_beewax_oblisk": {
+   "by": [
+    {
+     "at": "Others/CommonAbilities/Passive",
+     "prefab": "char_344_beewax",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_344_beewax"
+  },
+  "token_10012_rosmon_shield": {
+   "by": [
+    {
+     "at": "Others/CommonAbilities/Passive",
+     "prefab": "char_391_rosmon",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_391_rosmon"
+  },
+  "token_10015_dusk_drgn": {
+   "by": [
+    {
+     "at": "CommonAbility/Passive",
+     "prefab": "char_2015_dusk",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_2015_dusk"
+  },
+  "token_10017_skadi2_dedant": {
+   "by": [
+    {
+     "at": "PassiveAbilities/DieToKillToken",
+     "prefab": "char_1012_skadi2",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_1012_skadi2"
+  },
+  "token_10018_robrta_mach": {
+   "by": [
+    {
+     "at": "CommonAbilities/1",
+     "prefab": "char_484_robrta",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_484_robrta"
+  },
+  "token_10019_nearl2_sword": {
+   "by": [
+    {
+     "at": "CommonAbilities/DieToKillToken",
+     "prefab": "char_1014_nearl2",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_1014_nearl2"
+  },
+  "token_10022_kazema_shadow": {
+   "by": [],
+   "exit": null,
+   "owner": "char_4016_kazema"
+  },
+  "token_10024_ebnhlz_rcube": {
+   "by": [
+    {
+     "at": "CommonAbilities/Passive",
+     "prefab": "char_4046_ebnhlz",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_4046_ebnhlz"
+  },
+  "token_10026_bgsnow_subbow": {
+   "by": [
+    {
+     "at": "Others/Direction/CommonAbilities/Passive",
+     "prefab": "char_4055_bgsnow",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_4055_bgsnow"
+  },
+  "token_10027_ironmn_pile1": {
+   "by": [
+    {
+     "at": "Others/Direction/CommonAbilities/Ability0",
+     "prefab": "char_4072_ironmn",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_4072_ironmn"
+  },
+  "token_10027_ironmn_pile2": {
+   "by": [
+    {
+     "at": "Others/Direction/CommonAbilities/Ability0",
+     "prefab": "char_4072_ironmn",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_4072_ironmn"
+  },
+  "token_10027_ironmn_pile3": {
+   "by": [
+    {
+     "at": "Others/Direction/CommonAbilities/Ability0",
+     "prefab": "char_4072_ironmn",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_4072_ironmn"
+  },
+  "token_10028_vigil_wolf": {
+   "by": [
+    {
+     "at": "Others/Direction/CommonAbilities/Passive",
+     "prefab": "char_427_vigil",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_427_vigil"
+  },
+  "token_10029_slent2_protrb": {
+   "by": [],
+   "exit": null,
+   "owner": "char_1031_slent2"
+  },
+  "token_10030_mlyss_wtrman": {
+   "by": [
+    {
+     "at": "Others/Direction/CommonAbilities/Passive",
+     "prefab": "char_249_mlyss",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_249_mlyss"
+  },
+  "token_10031_swire2_gdtrap": {
+   "by": [
+    {
+     "at": "ExtraAbility0",
+     "prefab": "skchr_swire2_2",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_1033_swire2"
+  },
+  "token_10032_jesca2_jckshd": {
+   "by": [
+    {
+     "at": "Others/Direction/CommonAbilities/Passive",
+     "prefab": "char_1034_jesca2",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_1034_jesca2"
+  },
+  "token_10035_wisdel_wward": {
+   "by": [
+    {
+     "at": "Others/Direction/Talents/2",
+     "prefab": "char_1035_wisdel",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_1035_wisdel"
+  },
+  "token_10037_mitm_trshrb": {
+   "by": [
+    {
+     "at": "Others/Direction/CommonAbilities/Passive",
+     "prefab": "char_4147_mitm",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_4147_mitm"
+  },
+  "token_10039_ulpia_block": {
+   "by": [],
+   "exit": null,
+   "owner": "char_4145_ulpia"
+  },
+  "token_10040_siege2_vlion": {
+   "by": [
+    {
+     "at": "KillToken",
+     "prefab": "skchr_siege2_3",
+     "template": "siege2_s_3[kill_token]"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_1019_siege2"
+  },
+  "token_10041_cathy_catsld": {
+   "by": [
+    {
+     "at": "Others/Direction/CommonAbilities/Ability0",
+     "prefab": "char_4162_cathy",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_4162_cathy"
+  },
+  "token_10043_necras_skeltn": {
+   "by": [
+    {
+     "at": "Modes/Default/Body/Talents/1",
+     "prefab": "char_450_necras",
+     "template": "necras_t_1[withdraw]"
+    },
+    {
+     "at": "Modes/S3/Body/Talents/1",
+     "prefab": "char_450_necras",
+     "template": "necras_t_1[withdraw]"
+    }
+   ],
+   "exit": "silent",
+   "owner": "char_450_necras"
+  },
+  "token_10050_monstr_prosts": {
+   "by": [
+    {
+     "at": "Others/Direction/Talents/1",
+     "prefab": "char_4179_monstr",
+     "template": "monstr_t_1[die_to_kil_token]"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_4179_monstr"
+  },
+  "token_10054_phatm2_encdool": {
+   "by": [
+    {
+     "at": "Modes/S2/Body/GeneralAbilities/DieKill",
+     "prefab": "char_1042_phatm2",
+     "template": "phatm2_s_2[die]"
+    },
+    {
+     "at": "ExtraAbility0",
+     "prefab": "skchr_phatm2_3",
+     "template": "phatm2_s_3[die]"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_1042_phatm2"
+  },
+  "token_10055_phatm2_mndclv": {
+   "by": [
+    {
+     "at": "Modes/S2/Body/GeneralAbilities/DieKill",
+     "prefab": "char_1042_phatm2",
+     "template": "phatm2_s_2[die]"
+    },
+    {
+     "at": "ExtraAbility0",
+     "prefab": "skchr_phatm2_3",
+     "template": "phatm2_s_3[die]"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_1042_phatm2"
+  },
+  "token_10056_angel2_target": {
+   "by": [
+    {
+     "at": "Others/Direction/Talents/4",
+     "prefab": "char_1041_angel2",
+     "template": "angel2_s_3[card_eff]"
+    }
+   ],
+   "exit": "silent",
+   "owner": "char_1041_angel2"
+  },
+  "token_10057_svash2_eagle": {
+   "by": [],
+   "exit": null,
+   "owner": "char_1045_svash2"
+  },
+  "token_10057_svash2_eagle1": {
+   "by": [],
+   "exit": null,
+   "owner": "char_1045_svash2"
+  },
+  "token_10057_svash2_eagle2": {
+   "by": [],
+   "exit": null,
+   "owner": "char_1045_svash2"
+  },
+  "token_10057_svash2_eagle3": {
+   "by": [],
+   "exit": null,
+   "owner": "char_1045_svash2"
+  },
+  "token_10058_sbell2_icetgt": {
+   "by": [
+    {
+     "at": "Others/Direction/CommonAbilities/Token",
+     "prefab": "char_1046_sbell2",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_1046_sbell2"
+  },
+  "token_10064_wang_stone1": {
+   "by": [
+    {
+     "at": "Others/Direction/CommonAbilities/KillToken",
+     "prefab": "char_2027_wang",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_2027_wang"
+  },
+  "token_10065_demetr_dmtpos": {
+   "by": [],
+   "exit": null,
+   "owner": "char_4037_demetr"
+  },
+  "token_10066_closur_ourbase": {
+   "by": [
+    {
+     "at": "Others/Direction/CommonAbilities/Passive",
+     "prefab": "char_4228_closur",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_4228_closur"
+  },
+  "token_10068_kalts2_mtship": {
+   "by": [],
+   "exit": null,
+   "owner": "char_1052_kalts2"
+  },
+  "token_10069_mcnist_mcgraf": {
+   "by": [
+    {
+     "at": "Others/Direction/Talents/1",
+     "prefab": "char_4230_mcnist",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_4230_mcnist"
+  },
+  "token_10071_aglna2_agairp": {
+   "by": [],
+   "exit": null,
+   "owner": "char_1015_aglna2"
+  },
+  "token_10073_morphs_ghost": {
+   "by": [
+    {
+     "at": "Modes/S3/Body/Talents/1",
+     "prefab": "char_4152_morphs",
+     "template": "morphs_t_1[withdraw]"
+    },
+    {
+     "at": "Modes/S2/Body/Talents/1",
+     "prefab": "char_4152_morphs",
+     "template": "morphs_t_1[withdraw]"
+    },
+    {
+     "at": "Modes/Default/Body/Talents/1",
+     "prefab": "char_4152_morphs",
+     "template": "morphs_t_1[withdraw]"
+    }
+   ],
+   "exit": "silent",
+   "owner": "char_4152_morphs"
+  }
+ }
+}

@@ -282,7 +282,7 @@ test('hand-authored summoner kits: the board 狼群 deploys before 伺夜 (one p
   const sea = spawnOn(h2, h2.unit('chess_char_6_04_a'), TOKEN_IDS.seaborn, 10, 7);
   h2.run(3);
   assert.equal(g.hp, 1000, 'managed: no token-side trait');
-  assert.equal(sea.mem.expiresAt, undefined, 'managed: lifetime left to the owner kit');
+  assert.ok(sea.mem.expiresAt > 0, 'its life is the token kit\'s, managed or not');
   checkInvariants(h.b);
 });
 

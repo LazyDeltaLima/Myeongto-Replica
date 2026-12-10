@@ -6,7 +6,7 @@ import { COLS } from '../../../constants.js';
 import { bardRegen } from '../../../professions.js';
 import { hasPower } from '../shared/powers.js';
 import {
-  num, bv, tbb, tdesc, moduleBb, parseN, live, enemiesIn, isTok, onDefaultSkill, selectedSkill, aura,
+  num, bv, tbb, moduleBb, live, enemiesIn, isTok, onDefaultSkill, selectedSkill, aura,
 } from '../shared/tier6.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -169,28 +169,7 @@ function skadi2(bb, chess, def) {
       }
     },
     talents: [
-      { install(battle, unit) { // 远古血亲: the seaborn is an inert range extension with a limited life
-        battle.on('deploy', ({ unit: t }) => {
-          if (!isTok(t, tokId, unit)) return;
-          if (t.profile) t.profile.noAttack = true;
-          const dur = num(t.def?.talents?.[0]?.bb?.duration, parseN(tdesc(def, 0), /持续(\d+(?:\.\d+)?)秒/, 25));
-          const seq = t.deploySeq, r = t.tileR, c = t.tileC;
-          battle.after(dur, () => {
-            if (!t.alive || t.deploySeq !== seq) return;
-            battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
-            const wait = num(t.base.respawnTime, 30), cost = num(t.base.cost, 0);
-            let tries = 0;
-            const again = () => {
-              if (battle.finished || tries++ > 300) return;
-              const ps = battle.getPlayer(unit.ownerId);
-              if (!live(unit) || !ps || ps.dp + 1e-9 < cost || battle.unitAt(r, c)) { battle.after(1, again, { owner: unit }); return; }
-              battle.addDp(unit.ownerId, -cost);
-              if (!battle.spawnToken(unit, tokId, r, c)) { battle.addDp(unit.ownerId, cost); battle.after(1, again, { owner: unit }); }
-            };
-            battle.after(wait, again, { owner: unit });
-          }, { owner: t });
-        }, { owner: unit });
-      } },
+      {},   // 远古血亲: the seaborn's limited life, its return and its leaving with her are content/tokens.js' (seaborn, installOwnerExit)
       { install(battle, unit) { // 捕食习性 (module 新生代: ATK 9 / 20 %, DEF +8 %, +3 SP per op deployed in range) + module (≥2 other ops in range: ATK +8 %)
         const modAtk = t1['skadi2_e_003_t_2[atk][1].atk'] != null;
         const a1 = num(t1['skadi2_e_003_t_2[atk][1].atk'], bv(t1, 'skadi2_t_2[atk][1].atk', 0));

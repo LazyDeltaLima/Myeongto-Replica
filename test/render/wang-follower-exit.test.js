@@ -20,6 +20,6 @@ test('the sim marks a 跟子 birth (summon fx `follower`, `src` her — the thro
 
 test('every exit of a 跟子 is silent (Battle.retreat `dying` false): its view goes on the next frame, without death particles (shared/protocol.js dieIsDeath)', () => {
   const exits = KIT.split('\n').filter((l) => /battle\.retreat\((t|f|unit), \{ reason: 'expired'/.test(l)).map((l) => /dying: (.+?) \}/.exec(l)?.[1]);
-  assert.deepEqual(exits, ['!isFollower(t)', 'false', 'false'], 'with her, under a newcomer, used up');
+  assert.deepEqual(exits, ['false', 'false', 'false'], 'with her, under a newcomer, used up');
   assert.match(APP, /\.die\(e\[2\] === FORCED_EXIT, !dieIsDeath\(e\)\);/);
 });

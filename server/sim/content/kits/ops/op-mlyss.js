@@ -262,7 +262,7 @@ function mlyss(bb, chess, def) {
         /** @param {Unit | null | undefined} t @returns {t is Unit} */
         const mine = (t) => isTok(t, tokId, unit);
         // a fallen 流形 of hers waiting on its tile (below), but `t`: deployLimit 1 — another one standing ends its wait for good
-        const endDown = (/** @type {Unit} */ t) => {
+        const endDown = (/** @type {Unit | null} */ t) => {
           for (const d of battle.allyUnits) {
             if (d === t || !mine(d) || !d.mem.mlyssDown || d.alive || d.removed) continue;
             d.mem.mlyssDown = 0;
@@ -272,6 +272,9 @@ function mlyss(bb, chess, def) {
             battle.fx('manifoldGone', { x: d.x, y: d.y, id: d.id, form: null });
           }
         };
+        // her leaving takes it too, fallen or not: KillTokens finds it in its Recharge mode and ends it for good (its return
+        // skipped); the one standing and its split copies leave by content/tokens.js installOwnerExit
+        battle.on('death', (c) => { if (c.unit === unit) endDown(null); }, { owner: unit });
         battle.on('deploy', ({ unit: t }) => {
           if (!mine(t)) return;
           const clone = unit.mem.mlyssCloneOf;
@@ -312,7 +315,7 @@ function mlyss(bb, chess, def) {
         // mlyss_wtrman_switch_melee / _range (or mlyss_wtrman_switch uncopied): after its `_preDelay` its reborn buff
         // (RallyPointReborn, hp_ratio 1) brings it back in its copied mode. Split copies hold mlyss_wtrman_summon[override]
         // in the listener's place (same overrideKey, higher priority) and fall for good. So: the fallen 流形 stays on its tile
-        // (alive false, removed false: Battle.isReservedTile keeps the tile), whether she stands or not, and comes back there
+        // (alive false, removed false: Battle.isReservedTile keeps the tile) and, while she stands, comes back there
         // at full HP with its copy, its stolen ATK / DEF and its split count; expired / replaced ones do not return
         battle.on('death', ({ unit: t, reason }) => {
           if (!mine(t) || t.mem.mlyssClone || !TAC_EXITS.has(reason) || !t.mem.mlyssHome || battle.finished) return;

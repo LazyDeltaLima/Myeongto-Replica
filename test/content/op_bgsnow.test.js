@@ -300,7 +300,8 @@ test('“打字机”\'s S3 copy ends with her S3 (its time, or her leaving the 
     if (leave) h.b.kill(u, null);
     else u.skill.timeLeft = 0.5;
     assert.ok(h.runUntil(() => !u.skill.active, 2), 'her S3 ends');
-    assert.ok(!t.skill.active && t.alive, `${leave ? 'her leaving' : 'its time'}: the copy ends with it, the typewriter stays`);
+    assert.ok(!t.skill.active && t.alive === !leave, `${leave ? 'her leaving: the typewriter leaves with her' : 'its time: the copy ends with it, the typewriter stays'}`);
+    if (leave) { done(h); continue; }
     assert.deepEqual(t.liveRangeGrid, TOKREC.rangeGrid, 'its own range back');
     h.run(5);
     assert.ok(!t.skill.active && t.skill.activations === 1, 'not cast again (ability cooldown INFINITY)');
@@ -322,12 +323,6 @@ test('弱点速记: every damage of the typewriter cuts the target\'s DEF 20 % f
       const cuts = h.hooksOf('statusApplied').filter((c) => c.source === t && c.status === 'defDown');
       assert.ok(cuts.length >= 2, `${label(f)} ${tile}: cuts`);
       for (const c of cuts) assert.deepEqual([c.value, c.duration], [near ? c2 : c1, 5], `${label(f)} ${tile}: ${near ? 'near' : 'apart'}`);
-      if (near) {
-        h.b.kill(u, null);
-        h.run(3);
-        const after = h.hooksOf('statusApplied').filter((c) => c.source === t && c.status === 'defDown').slice(cuts.length);
-        assert.ok(after.length && after.every((c) => c.value === c1), `${label(f)}: 鸿雪 down ⇒ ${c1}`);
-      }
       done(h);
     }
   }

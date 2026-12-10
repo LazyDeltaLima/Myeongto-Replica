@@ -37,7 +37,7 @@
 //                 its blast fx carries `consumed: true` so clients play the explosion, not a death sound); 禁疗, no HP
 //                 loss, never gone because of its HP (champagneHold), and no ally selector picks it (its data
 //                 category TRAP_OR_ITEM); it leaves with
-//                 琳琅诗怀雅 when she leaves the field for any reason (champagneLeavesWithOwner, die_to_kill_token)
+//                 琳琅诗怀雅 when she leaves the field for any reason (installOwnerExit)
 //   从不混淆的方向 untargetable marker; when the owner's skill ends it vanishes and the owner returns to its tile
 //   黄金盟誓      attacks deal true damage (trait); lasts while the owner's skill runs; 维娜 S3 places one on every
 //                 free deployable tile around her (kits/ops/op-siege2.js) — no per-owner deploy limit (SKILL_SUMMON_UNCAPPED)
@@ -55,7 +55,7 @@
 // `summonKill` hook ({ token, owner, victim }) whenever a token kills, lifetimes never outlive a shorter
 // `opts.duration`; summon tiles skip `battle.isReservedTile` (home tiles of pieces not deployed yet).
 // Managed mode: when the summoner runs a hand-authored kit (content/kits), the owner-coupled parts of its summon
-// (海嗣 pulses/lifetime/respawn, 纸偶 burst, 流形 copy/steal/split/respawn/guard, 狼群 S3 bonus & DEF ignore) are
+// (海嗣 pulses, 纸偶 burst, 流形 copy/steal/split/respawn/guard, 狼群 S3 bonus & DEF ignore) are
 // left to that kit; kits that pass `opts.kit` to spawnToken replace these token kits entirely.
 // Tacticians (伺夜/缪尔赛思): the player's board 狼群/流形 piece deploys right before its owner so the owner's kit
 // sees its 援军 standing; with the engine's default reinforcement the talent token replaces the generic 援军. Without
@@ -85,8 +85,7 @@
 // Exports for other content: ownVariant (the owner's variant of a token record), spawnYanyou, spawnMapChar, findSummonTile, summonToken, tacticalPoint, wolfShadows,
 // startCountdown (a summon's life on its SP bar, data `lifeBar`, shared with the kits that time it),
 // holdInvincible (a marker summon's 无敌, shared with 乌尔比安's kit, kits/ops/op-ulpia.js),
-// champagneHold / champagneLeavesWithOwner (香槟炸弹's durability and 装置 selection barrier, and its leaving with her, shared
-// with 琳琅诗怀雅's kit, kits/ops/op-swire2.js),
+// champagneHold (香槟炸弹's durability and 装置 selection barrier, shared with 琳琅诗怀雅's kit, kits/ops/op-swire2.js),
 // wolfShadowInterval, installWolfTacticalPoint, wolfTacticalPoint, wolfSwitchBack, wolfGrowth (the 狼群's 战术点形态, its
 // switch out of Recharge and its 狼影 cycle, shared with the
 // 伺夜 kit's own pack, kits/ops/op-vigil.js), releaseSkillSummon, SKILL_SUMMON_START_DEPLOY, CAT_SHIELD_KEY,
@@ -327,13 +326,13 @@ function burst(battle, unit, { grid, amount = 0, type = 'phys', stun = 0, hits =
 
 /**
  * Redeploy a placeable token after it was killed (and optionally after it expired), like operators: `delay` s later,
- * on its own tile, paying its DP cost. Tokens are otherwise removed for good by the engine — the piece is kept
+ * on its own tile, paying its DP cost, while its operator stands. Tokens are otherwise removed for good by the engine — the piece is kept
  * (`removed = false`) so its hooks survive and `battle.redeploy` accepts it.
  * @param {Battle} battle
  * @param {Unit} unit
- * @param {{ delay: number | ((u: Unit) => number), onExpire?: boolean, unlessManaged?: boolean, requireOwner?: boolean | (() => boolean) }} opts
+ * @param {{ delay: number | ((u: Unit) => number), onExpire?: boolean, unlessManaged?: boolean, endsWithOwner?: boolean }} opts
  */
-function enableRespawn(battle, unit, { delay, onExpire = false, unlessManaged = false, requireOwner = false }) {
+function enableRespawn(battle, unit, { delay, onExpire = false, unlessManaged = false, endsWithOwner = false }) {
   battle.on('death', (ctx) => {
     if (ctx.unit !== unit || battle.finished || unit.mem.isClone || (unlessManaged && managed(unit))) return;
     if (unit.mem.replaced) { unit.mem.replaced = false; return; }
@@ -343,11 +342,12 @@ function enableRespawn(battle, unit, { delay, onExpire = false, unlessManaged = 
     if (!(d >= 0)) return;
     unit.removed = false;
     unit.mem.respawnAt = battle.time + d;
+    unit.mem.cardBack = r === 'expired';   // a card in the hand again: it holds no tile (Battle.isReservedTile)
     battle.every(0.25, (b, sched) => {
       if (unit.alive || unit.removed) { sched.cancel(); return; }
-      // a tactician's 援军 never comes back without its tactician (its redeploy brings the piece back, see
-      // ensureReinforcement)
-      if ((typeof requireOwner === 'function' ? requireOwner() : requireOwner) && !(unit.ownerUnit && unit.ownerUnit.alive)) { sched.cancel(); return; }
+      // never while its operator is off the field: the card is out of the hand until the operator stands again (the client's
+      // TokenCard `m_hostIsAlive`). `endsWithOwner`: a tactician's 援军, which her redeploy brings back (ensureReinforcement)
+      if (unit.ownerUnit && !unit.ownerUnit.alive) { if (endsWithOwner) sched.cancel(); return; }
       if (b.time + 1e-9 < unit.mem.respawnAt) return;
       if (b.redeploy(unit, { free: false })) sched.cancel();
     }, { owner: unit });
@@ -604,8 +604,6 @@ function curseDoll(bb, raw, def) {
     trait: { noAttack: true },
     install(battle, unit) {
       onDeploy(battle, unit, () => scheduleLifetime(battle, unit, life));
-      // PRTS 诅咒娃娃 备注: "巫恋退场时强制撤退场上的诅咒娃娃" (knocked out or withdrawn)
-      battle.on('death', (ctx) => { if (ctx.unit === unit.ownerUnit && unit.alive) battle.retreat(unit, { reason: 'expired', permanent: true, dying: true }); }, { owner: unit });
     },
   };
 }
@@ -676,8 +674,8 @@ function seaborn(bb, raw, def) {
     trait: { noAttack: true },
     install(battle, unit) {
       holdInvincible(battle, unit);   // skadi2_dedant[passive] (CommonAbilities): 无敌 + 禁疗 — the 禁疗 is the data's `abnormal`
-      onDeploy(battle, unit, () => { unit.mem.pulseAcc = 0; if (!managed(unit)) scheduleLifetime(battle, unit, life); });
-      enableRespawn(battle, unit, { delay: (u) => u.base.respawnTime, onExpire: true, unlessManaged: true });
+      onDeploy(battle, unit, () => { unit.mem.pulseAcc = 0; scheduleLifetime(battle, unit, life); });
+      enableRespawn(battle, unit, { delay: (u) => u.base.respawnTime, onExpire: true });
       battle.on('tick', ({ dt }) => {
         if (!unit.alive || !unit.deployed || !unit.canAct || managed(unit)) return;
         unit.mem.pulseAcc = (unit.mem.pulseAcc ?? 0) + dt;
@@ -998,14 +996,9 @@ function wolfPack(bb, raw, def) {
           battle.dealDamage(ctx.source, e, { amount: o.s.atk * s3Scale, type: 'arts', isSkill: true, canDodge: false, tags: ['vigil'] });
         }, { owner: unit });
       }
-      // the 援军 leaves with its tactician (a hand-authored 伺夜 kit does the same for its pack); a pack in its 战术点形态
-      // ends it then (installWolfTacticalPoint) and the tactician's redeploy brings it back fresh. No respawn timer of
-      // its own: the token's redeploy time (data 10 s) is not the 战术点形态's length (the 狼影 interval)
-      const tacticianOwner = () => ownerOf(unit)?.profile?.sub === 'tactician';
-      battle.on('death', (ctx) => {
-        if (ctx.unit !== unit.ownerUnit || !unit.alive || managed(unit) || !tacticianOwner()) return;
-        battle.retreat(unit, { reason: 'expired', permanent: true, dying: true });
-      }, { owner: unit });
+      // the 援军 leaves with its tactician (installOwnerExit); a pack in its 战术点形态 ends it then (installWolfTacticalPoint)
+      // and the tactician's redeploy brings it back fresh. No respawn timer of its own: the token's redeploy time (data
+      // 10 s) is not the 战术点形态's length (the 狼影 interval)
     },
   };
 }
@@ -1268,7 +1261,7 @@ function manifold(bb, raw, def) {
         battle.on('hit', (ctx) => { if (ctx.target === unit && ctx.source && ctx.source.blockedBy === unit) ctx.dmg.mul *= guardMul; }, { owner: unit });
       }
       // like the 缪尔赛思 kit: no respawn while its summoner is down (her redeploy brings it back, ensureReinforcement)
-      if (respawn > 0) enableRespawn(battle, unit, { delay: respawn, unlessManaged: true, requireOwner: () => !!unit.ownerUnit });
+      if (respawn > 0) enableRespawn(battle, unit, { delay: respawn, unlessManaged: true, endsWithOwner: true });
     },
   };
 }
@@ -1302,28 +1295,8 @@ export function champagneHold(battle, bomb) {
 }
 
 /**
- * 香槟炸弹 leaves with 琳琅诗怀雅 (upstream `23b1279d`, a narrow port of upstream PR #872 by @zasx77771, upstream #871).
- * Official: her S2 skill prefab `skchr_swire2_2` has an extra ability whose passive buff `swire2_skill_2[kill]` uses the
- * template `die_to_kill_token` — ON_OWNER_FINISH → KillTokens, no condition — the same as 望, 渡桥, 黑键 and W; a skill's
- * extra abilities attach when she is deployed and stay after the skill ends, and ON_OWNER_FINISH runs whatever the reason
- * (공식 클라에서 확인). Here: a knock-out, a retreat (a 联防 `forcedExit` too) and a permanent retreat all emit `death`
- * (battle/deploy.js `_remove`), and her live bombs then retreat with `expired`, the owner-exit the other kits use.
- * champagneHold is untouched. A bomb placed in the same tick after she has already left misses that `death` (emit
- * snapshots its listeners), so it withdraws on its own deploy. Installed per bomb, so both creation paths (her kit's
- * bomb and the token kit below) carry it; another player's bomb has another owner and stays.
- * @param {Battle} battle @param {Unit} bomb
- */
-export function champagneLeavesWithOwner(battle, bomb) {
-  const owner = bomb.ownerUnit;
-  if (!owner) return;
-  const leave = () => { if (bomb.alive) battle.retreat(bomb, { reason: 'expired', permanent: true, dying: true }); };
-  battle.on('death', (ctx) => { if (ctx.unit === owner) leave(); }, { owner: bomb });
-  if (!owner.alive) onDeploy(battle, bomb, leave);
-}
-
-/**
  * 香槟炸弹 (琳琅诗怀雅 S2): untargetable trap consumed by the first ground enemy touching its tile (champagneHold); it leaves
- * with her (champagneLeavesWithOwner).
+ * with her (installOwnerExit).
  * @param {Rec} bb @returns {TokenKit}
  */
 function champagne(bb) {
@@ -1351,7 +1324,7 @@ function champagne(bb) {
       },
     },
     trait: { noAttack: true },
-    install(battle, unit) { untargetable(battle, unit); champagneHold(battle, unit); champagneLeavesWithOwner(battle, unit); },
+    install(battle, unit) { untargetable(battle, unit); champagneHold(battle, unit); },
   };
 }
 
@@ -1446,6 +1419,8 @@ function catShield(bb, raw, def) {
         return a;
       };
       onDeploy(battle, unit, connect);
+      // it leaves with 凯瑟琳 (installOwnerExit) and comes back on its tile once she stands again
+      enableRespawn(battle, unit, { delay: (u) => u.base.respawnTime, onExpire: true });
       battle.every(every, () => {
         if (!unit.alive || !unit.deployed) return;
         const a = unit.mem.target;
@@ -2070,9 +2045,35 @@ function ensureReinforcement(battle, owner, tokenId) {
   return t;
 }
 
+/**
+ * The summons that leave with their operator, whatever ends it (a knock-out, a retreat, a 联防 `forcedExit`): data
+ * `leavesWithOwner`, the operator's own buffs on ON_OWNER_FINISH — `die_to_kill_token` → KillTokens, a death ('dead'), or
+ * WithdrawTokens without the dead state ('silent'). The one place this happens: a kit only undoes what it keeps about them
+ * (a stock, a 战术点形态) in its own `death` hook, which runs first (priority above OWNER_EXIT). A summon without the value
+ * stays until its own end (医疗探机, 幻影 …). One born after its operator left (a bomb placed in the same tick) leaves at once;
+ * the battle-start deployment is none of that — a tactician's 援军 stands there before its operator.
+ * docs/rules/sim.md 「주인과 함께 떠나는 소환물」.
+ * @param {Battle} battle
+ */
+function installOwnerExit(battle) {
+  /** @param {Unit} t */
+  const leave = (t) => battle.retreat(t, { reason: 'expired', permanent: true, dying: t.def.leavesWithOwner === 'dead' });
+  battle.on('death', (ctx) => {
+    if (ctx.unit.kind !== 'op') return;
+    for (const t of battle.allyUnits.slice()) if (t.alive && t.ownerUnit === ctx.unit && t.def.leavesWithOwner) leave(t);
+  }, { priority: OWNER_EXIT });
+  battle.on('deploy', (ctx) => {
+    const t = ctx.unit;
+    if (!ctx.initial && t.alive && t.ownerUnit && !t.ownerUnit.alive && t.def.leavesWithOwner) leave(t);
+  }, { priority: OWNER_EXIT });
+}
+const OWNER_EXIT = -5;
+
 /** @param {Battle} battle */
 export function install(battle) {
   const st = stateOf(battle);
+
+  installOwnerExit(battle);
 
   // the placed pieces of skill summons wait on their tiles for the skill (user playtest #6, see the header)
   dockSkillSummons(battle);

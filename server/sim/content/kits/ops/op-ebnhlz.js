@@ -129,7 +129,7 @@ function remnantTiles(battle, unit, need) {
 
 /**
  * 旧日残影's kit: no normal attack; 闪回 once (a selectable ground enemy within REMNANT_RADIUS ⇒ REMNANT_DELAY s later the
- * blast and the inward push, then it withdraws); its life; it leaves with 黑键 (owner kit's death hook).
+ * blast and the inward push, then it withdraws); its life; it leaves with 黑键 (content/tokens.js installOwnerExit).
  * @param {Unit} owner @returns {KitSpec}
  */
 function remnantKit(owner) {
@@ -337,11 +337,6 @@ export default {
             list.push(rec);
             v.q.set(tg.id, list);
           });
-        }, { owner: unit });
-        // 旧日残影 leave with him (PRTS 备注 "黑键离场时，自身自动撤退"; die_to_kill_token)
-        battle.on('death', (ctx) => {
-          if (ctx.unit !== unit) return;
-          for (const t of battle.allyUnits) if (t.alive && t.kind === 'token' && t.defId === REMNANT && t.ownerUnit === unit) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
         }, { owner: unit });
       },
     };

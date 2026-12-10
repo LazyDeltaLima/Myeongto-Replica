@@ -371,7 +371,7 @@ export default {
             }, { owner: unit });
           }
         } },
-        { install(battle, unit) { // 本能的召唤: her placed pieces run its kit; her leaving withdraws it and every 迷狂牢笼
+        { install(battle, unit) { // 本能的召唤: her placed pieces run its kit; her leaving empties its stock (the one on the field and every 迷狂牢笼 leave with her: content/tokens.js installOwnerExit)
           for (const t of callsOf(battle, unit)) {
             if (t.alive || t.deployed) continue;
             // (no offOwner for a piece set up before her: its hooks are content/tokens.js's dock hooks — the generic token
@@ -380,8 +380,7 @@ export default {
           }
           battle.on('death', (c) => {
             if (c.unit !== unit) return;
-            withdrawCalls(battle, unit);
-            for (const t of cagesOf(battle, unit)) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
+            if (unit.mem.summonStock) unit.mem.summonStock[CALL] = 0;
           }, { owner: unit });
         } },
       ],
@@ -424,7 +423,7 @@ export default {
   },
 };
 
-/** Her S2's end or her leaving: the 本能的召唤 in stock is gone and the one on the field leaves. @param {Battle} battle @param {Unit} unit */
+/** Her S2's end: the 本能的召唤 in stock is gone and the one on the field leaves. @param {Battle} battle @param {Unit} unit */
 function withdrawCalls(battle, unit) {
   const stock = unit.mem.summonStock;
   if (stock) stock[CALL] = 0;

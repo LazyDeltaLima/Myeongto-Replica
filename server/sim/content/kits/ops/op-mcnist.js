@@ -330,11 +330,7 @@ export default {
             if (t.kit) battle.offOwner(t);
             battle._setupUnit(t, grafKit(unit, { life, t2, b2, b3, aura }));
           }
-          // die_to_kill_token: it falls when she leaves; charge_token[born]: her (re)deployment readies a waiting one
-          battle.on('death', (c) => {
-            if (c.unit !== unit) return;
-            for (const t of grafsOf(battle, unit)) if (t.alive) battle.kill(t, null);
-          }, { owner: unit });
+          // (it falls when she leaves: content/tokens.js installOwnerExit) charge_token[born]: her (re)deployment readies a waiting one
           battle.on('deploy', (c) => {
             if (c.unit !== unit) return;
             for (const t of grafsOf(battle, unit)) if (!t.alive && !t.removed) t.mem.readyAt = battle.time;

@@ -58,7 +58,7 @@ for (const [label, dx, fires] of [['0.05 past the edge sets it off', 0.55, true]
   });
 
   test(`琳琅诗怀雅 champagne bomb (token kit): an enemy ${label}`, () => {
-    // she stands on the field (a bomb whose owner is not on it leaves at once: tokens.js champagneLeavesWithOwner)
+    // she stands on the field (a bomb whose owner is not on it leaves at once: tokens.js installOwnerExit)
     const h = makeBattle({ defs: { enemies: { enemy_n: dummy('enemy_n') } }, timeLimit: 60, units: [{ chessId: SWIRE, row: 10, col: 2 }] });
     h.step();
     assert.ok(h.unit(SWIRE).alive, 'her owner stands');

@@ -496,6 +496,7 @@ async function loadContext() {
     skillHud: await loadLocalJson('tools/assets/local-skill-hud.json', 'skill HUD rows (tools/local-extract/skill_hud.py): no skill `bulletMode` / `overload` …'),
     buildDirection: await loadLocalJson('tools/assets/local-build-direction.json', 'placement directions (tools/local-extract/build_direction.py): no summon / item `noDir` …'),
     tokenAbnormal: await loadLocalJson('tools/assets/local-token-abnormal.json', 'summon abnormal flags (tools/local-extract/token_abnormal.py): no summon `abnormal` …'),
+    tokenExits: await loadLocalJson('tools/assets/local-token-exits.json', 'how the summons leave with their operator (tools/local-extract/token_exits.py): no summon `leavesWithOwner` …'),
     charPoints: await loadLocalJson('tools/assets/local-char-points.json', 'operator model points (tools/local-extract/char_points.py): no `hitAt` …'),
     enemyBindings: await loadLocalJson('tools/assets/local-enemy-bindings.json', 'enemy model points (tools/local-extract/enemy_bindings.py): no enemy `hitAt` …'),
     enemyStealth: await loadLocalJson('tools/assets/local-enemy-stealth.json', 'enemy 隐匿 restore times (tools/local-extract/enemy_stealth.py): no enemy `stealth` …'),
@@ -1904,6 +1905,22 @@ function tokenCategory(ctx, tokenId) {
 }
 
 /**
+ * How a summon leaves when its operator leaves the field, from the operator's own buffs (tools/assets/local-token-exits.json,
+ * tools/local-extract/token_exits.py: `KillTokens` / `WithdrawTokens` on ON_OWNER_FINISH) → `{ leavesWithOwner: 'dead' |
+ * 'silent' }`, or nothing for a summon that stays until its own end (医疗探机, 幻影, 投递坐标 …). A summon without a row stops the
+ * build; without the table (no local extraction) nothing is emitted. docs/rules/sim.md 「주인과 함께 떠나는 소환물」.
+ */
+function tokenLeaves(ctx, tokenId) {
+  const table = ctx.tokenExits?.tokens;
+  if (!table) return {};
+  const row = table[tokenId];
+  if (!row) throw new Error(`tokenLeaves: ${tokenId} has no row in tools/assets/local-token-exits.json — run tools/local-extract/token_exits.py --id <its operator> (docs/rules/sim.md 「주인과 함께 떠나는 소환물」)`);
+  if (row.exit === null) return {};
+  if (row.exit === 'dead' || row.exit === 'silent') return { leavesWithOwner: row.exit };
+  throw new Error(`tokenLeaves: ${tokenId}: unknown exit ${row.exit}`);
+}
+
+/**
  * Summon deployment positions the client's token row gets wrong, from the PRTS summon pages: 望's 棋子 — PRTS 棋子
  * 部署位置 "全部位", 备注 "游戏内召唤物信息与实际不符（显示为仅部署在近战位）" (character_table: MELEE). The record's `position`
  * (the prep's placement class, board.js positionClass) takes this value.
@@ -1995,7 +2012,8 @@ function summonDisplayType(ctx, tokenId) {
  * on a ranged (高台) tile, the mode's "所有行动内远程干员可部署在近战位" being an operators' rule: 凯尔希·思衡托's 战术锚点
  * "仅可以部署在凯尔希·思衡托攻击范围外的远程位" (PRTS 战术锚点 特性; 0.2.0 WE2, O24). `ownerBeside` (present when true): an owner's
  * talent reads "…只能放置于…四周" — the piece may only stand on one of the four tiles next to its owner: 涤火杰西卡's 机动盾牌.
- * `abnormal` = tokenAbnormal (its prefab); `trapCategory` = tokenCategory (its prefab's root); `position` =
+ * `abnormal` = tokenAbnormal (its prefab); `trapCategory` = tokenCategory (its prefab's root); `leavesWithOwner` = tokenLeaves
+ * (its operator's buffs); `position` =
  * TOKEN_POSITION_CORRECTIONS (PRTS) or the token row's.
  */
 function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
@@ -2030,6 +2048,8 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     ...tokenCategory(ctx, tokenId),
     // its life on the SP bar (tokenLifeBar; server/sim/content/tokens.js startCountdown, snapshot.js unitTuple)
     ...tokenLifeBar(ctx, tokenId, char, variants),
+    // it leaves with its operator (tokenLeaves; server/sim/content/tokens.js installOwnerExit)
+    ...tokenLeaves(ctx, tokenId),
     // its prefab's attack clip and ability timing (tokenAttackAnim; server/sim/ai.js attackTiming)
     ...withAttackAnim(tokenAttackAnim(ctx, tokenId)),
     // how long after its death it leaves the battle's unit list, per prefab mode (recycleDelays; battle/deploy.js recycleDelay)

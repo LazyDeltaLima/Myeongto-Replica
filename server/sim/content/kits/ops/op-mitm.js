@@ -244,11 +244,10 @@ export default {
             if (ctx.unit === unit) { summon(); return; }
             if (isMine(unit, ctx.unit) && !isWaste(ctx.unit)) unit.trait.reinforcement = ctx.unit;
           }, { owner: unit });
-          // die_to_kill_token: her leaving takes her tokens with her, no 战术点形态
+          // her leaving takes her tokens with her (content/tokens.js installOwnerExit), no 战术点形态
           battle.on('death', (ctx) => {
             if (ctx.unit !== unit) return;
             for (const t of tokensOf(battle, unit)) {
-              if (t.alive) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
               // her leaving ends a 战术点形态 too: its model goes with it
               if (t.mem.mitmTac) { t.form = null; battle.fx('mitmGone', { x: t.x, y: t.y, id: t.id, form: null }); }
               t.mem.mitmTac = 0;

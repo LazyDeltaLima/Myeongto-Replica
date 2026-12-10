@@ -137,7 +137,7 @@ export function summonDeck(battle, owner, { tokenIds, charge, start = 0, trait =
     // a piece that left stays its tile's piece (`removed` false: Battle.redeploy accepts it, its hooks are kept)
     battle.on('death', (/** @type {DeathEv} */ ctx) => {
       if (ctx.unit !== t || battle.finished) return;
-      const kind = t.mem.deckLeave ?? (ctx.reason === 'killed' ? 'killed' : ctx.reason);
+      const kind = t.mem.deckLeave ?? (!owner.alive ? 'owner' : ctx.reason === 'killed' ? 'killed' : ctx.reason);
       t.mem.deckLeave = null;
       t.removed = false;
       t.mem.deckReadyAt = battle.time + Math.max(0, num(t.base.respawnTime));
@@ -150,10 +150,5 @@ export function summonDeck(battle, owner, { tokenIds, charge, start = 0, trait =
   // trigger_charge_token (SUM-Y) +trait
   const traitCnt = Math.max(0, Math.floor(num(trait, 0)));
   battle.on('deploy', (/** @type {DeployEv} */ ctx) => { if (ctx.unit === owner) { deck.gain(deck.charge); if (traitCnt) deck.gain(traitCnt); } }, { owner, priority: 100 });
-  // die_to_kill_token: "干员离场后，附属的召唤物随之消失"
-  battle.on('death', (/** @type {DeathEv} */ ctx) => {
-    if (ctx.unit !== owner) return;
-    for (const t of deck.standing()) deck.withdraw(t, 'owner');
-  }, { owner, priority: 50 });
   return deck;
 }

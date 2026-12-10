@@ -167,14 +167,13 @@ export function opsOn(battle, dev, keys, { ignoreSelect = false } = {}) {
  * A device piece's return (PRTS 卫戍协议/帮助 "若战场区初始部署有召唤物…退场，将在满足条件后立即原地再部署1个"): once it left the
  * field it comes back on its own tile after its redeploy time (data respawnTime), paying its cost (`costOf(dev)`, default its
  * data cost) and spending one of the owner's stock, while the owner stands. `onLeave(dev)` runs as it leaves (节约经费 —
- * not when it leaves with its owner: `dev.mem.withOwner`), `onBack(dev)` when it is back. Shared with 娜斯提 (op-nasti.js).
+ * not when it leaves with its owner, content/tokens.js installOwnerExit), `onBack(dev)` when it is back. Shared with 娜斯提 (op-nasti.js).
  * @param {Battle} battle @param {Unit} dev @param {Unit} owner @param {{ onLeave?: ((dev: Unit) => void)  |  null, costOf?: ((dev: Unit) => number)  |  null, onBack?: ((dev: Unit) => void)  |  null }} [opts]
  */
 export function deviceReturn(battle, dev, owner, { onLeave = null, costOf = null, onBack = null } = {}) {
   battle.on('death', (ctx) => {
     if (ctx.unit !== dev || battle.finished) return;
-    if (!dev.mem.withOwner && onLeave) onLeave(dev);
-    dev.mem.withOwner = false;
+    if (owner.alive && onLeave) onLeave(dev);
     dev.removed = false;   // the piece stays its tile's (content/tokens.js enableRespawn): back there later
     const at = battle.time + Math.max(0, num(dev.base.respawnTime));
     const seq = (dev.mem.returnSeq ?? 0) + 1;
@@ -197,18 +196,6 @@ export function deviceReturn(battle, dev, owner, { onLeave = null, costOf = null
     };
     battle.after(Math.max(0, at - battle.time), tryBack, { owner: dev });
   }, { owner: dev, priority: -10 });
-}
-
-/** The owner leaving withdraws its devices on the field (die_to_kill_token / KillTokens), but those `keep(dev)` spares. @param {Battle} battle @param {Unit} owner @param {((d: Unit) => boolean)  |  null} [keep] */
-export function devicesLeaveWithOwner(battle, owner, keep = null) {
-  battle.on('death', (ctx) => {
-    if (ctx.unit !== owner) return;
-    for (const d of devicesUp(owner)) {
-      if (keep && keep(d)) continue;
-      d.mem.withOwner = true;
-      battle.retreat(d, { reason: 'expired', dying: true });
-    }
-  }, { owner });
 }
 
 /** @type {KitFns} */
@@ -411,7 +398,6 @@ export default {
             st.devices.add(t);
           }
           battle.on('deploy', (ctx) => { if (ctx.unit === unit) rechargeDevices(unit, cnt); }, { owner: unit });
-          devicesLeaveWithOwner(battle, unit);
         } },
         { install(battle, unit) {
           // 节约经费 (the roll is the device lifecycle's, above); CRA-X stage 2+: SP +0.2/s while a device of his stands on

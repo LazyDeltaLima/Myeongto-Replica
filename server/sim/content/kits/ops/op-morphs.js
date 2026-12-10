@@ -351,12 +351,11 @@ export default {
             s.mem.morphsStacked = false;
             for (let i = 0; i < n; i++) lost(battle, unit, s, !!s.mem.morphsByHer);
           }, { owner: unit });
-          // her 卡尔顿 leave with her; her 穿透 stacks, DoTs and 噩梦 end
+          // (her 卡尔顿 leave with her: content/tokens.js installOwnerExit) her 穿透 stacks, DoTs and 噩梦 end
           battle.on('death', (/** @type {DeathEv} */ ctx) => {
             if (ctx.unit !== unit) return;
             const st = stateOf(unit);
             st.queue.length = 0;
-            for (const s of ghostsUp(unit)) battle.retreat(s, { reason: 'expired', permanent: true, dying: false });
             st.pen.clear();
             st.dots.clear();
             st.nightmares.clear();

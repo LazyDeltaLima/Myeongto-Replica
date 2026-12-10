@@ -56,10 +56,10 @@ function siege2(bb, chess, def) {
         // "立即在天赋一生效范围内可部署地面召唤“黄金盟誓”" (EN client "Summons Golden Vows on deployable tiles within
         // Talent 1's range"): one on EVERY free tile of the talent-1 area a melee piece could be deployed on — fences
         // (low, deployable, not walkable) included [ASSUMED: the EN wiki's "open low ground tiles"]; player report B3
-        onStart({ battle, unit, skill }) {
+        onStart({ battle, unit }) {
           const lions = [];
           for (const tile of freeTiles(battle, unit, tGrid, { ground: false })) {
-            const lion = battle.spawnToken(unit, tokId, tile[0], tile[1], { duration: skill.timeLeft });
+            const lion = battle.spawnToken(unit, tokId, tile[0], tile[1]);
             if (!lion) continue;
             lions.push(lion);
             if (!lion.kit?.fromTokens && lion.profile) lion.profile.dmgType = 'true'; // "攻击造成真实伤害" without a token kit
@@ -70,7 +70,12 @@ function siege2(bb, chess, def) {
         onEnd({ battle, unit }) {
           const lions = unit.mem.vlions || [];
           unit.mem.vlions = null;
-          for (const lion of lions) if (lion.alive) battle.retreat(lion, { reason: 'expired', permanent: true, dying: true });
+          // siege2_s_3[kill_token] (ON_SKILL_FINISH, and ON_OWNER_FINISH: her leaving ends the skill): siege2_s_3[die] first
+          // makes their Die key Die_2, then KillTokens — 'lionFall' `form` tells the model (render/units.js FORMS)
+          for (const lion of lions) if (lion.alive) {
+            battle.fx('lionFall', { x: lion.x, y: lion.y, id: lion.id, src: unit.id, form: 'KillToken' });
+            battle.retreat(lion, { reason: 'expired', permanent: true, dying: true });
+          }
           battle.setExtraRange(unit, null);
         },
       },

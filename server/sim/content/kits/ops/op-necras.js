@@ -498,12 +498,11 @@ export default {
             if (killAtk > 0 && killDur > 0) battle.addBuff(unit, { key: 'necras:killAtk', duration: killDur, mods: { atkPct: killAtk }, tags: ['talent'] });
             queue(battle, unit, 1, mine ? [Math.round(e.y), Math.round(e.x)] : null);
           }, { owner: unit });
-          // her summons leave with her (WithdrawTokens)
+          // her summons leave with her (content/tokens.js installOwnerExit), and those to come are gone
           battle.on('death', (/** @type {{ unit: Unit, reason?: string }} */ ctx) => {
             if (ctx.unit !== unit) return;
             const st = stateOf(unit);
             st.queue.length = 0;
-            for (const s of skelsUp(unit)) battle.retreat(s, { reason: 'expired', permanent: true, dying: false });
           }, { owner: unit });
           // S2: a linked target knocked out ⇒ additional_token_cnt summons
           battle.on('death', (/** @type {{ unit: Unit, reason?: string }} */ ctx) => {

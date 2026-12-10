@@ -350,11 +350,6 @@ export default {
               value(reason, opts) { return mineTiles(battle, unit).length ? activate.call(this, reason, opts) : false; },
             });
           }
-          // W撤退时撤退全部此面向敌
-          battle.on('death', (ctx) => {
-            if (ctx.unit !== unit) return;
-            for (const t of battle.allyUnits) if (t.alive && isMineOf(t, unit)) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
-          }, { owner: unit });
         }
       },
     };

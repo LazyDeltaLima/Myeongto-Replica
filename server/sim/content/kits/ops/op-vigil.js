@@ -226,12 +226,7 @@ export default {
         battle.on('deploy', (c) => { if (c.unit === unit) spawn(); }, { owner: unit });
         installPackMark(battle, unit);
         // "持有者离场后强制撤退场上的狼群（不触发上述效果）": a standing pack leaves with him ('expired': no 战术点形态); one in
-        // its 战术点形态 ends it there (tokens.js) and waits for his redeploy
-        battle.on('death', (c) => {
-          if (c.unit !== unit) return;
-          const w = wolfOf(unit);
-          if (w) battle.retreat(w, { reason: 'expired', permanent: true, dying: true });
-        }, { owner: unit });
+        // its 战术点形态 ends it there and waits for his redeploy (both content/tokens.js)
       } },
       skills: {
         skchr_vigil_3: {

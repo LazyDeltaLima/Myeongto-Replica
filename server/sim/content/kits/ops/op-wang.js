@@ -516,10 +516,10 @@ function wang(bb, chess, def) {
         battle.on('death', (ctx) => {
           if (ctx.unit !== unit) return;
           for (const t of stonesOf(battle, unit)) {
-            if (!isFollower(t)) t.mem.wangUsed = true;
-            battle.retreat(t, { reason: 'expired', permanent: true, dying: !isFollower(t) });   // (a 跟子 is a projectile in the client)
+            if (!isFollower(t)) t.mem.wangUsed = true;   // (it leaves as every summon does: content/tokens.js installOwnerExit)
+            else battle.retreat(t, { reason: 'expired', permanent: true, dying: false });   // (a 跟子 is a projectile in the client)
           }
-        }, { owner: unit, priority: -20 });
+        }, { owner: unit });
         // PRTS 铸子 备注 「跟子所在格进行部署（或进行类似部署的行为）时，该跟子会随之消失」: any ally deploying on the tile of a
         // 跟子 of hers — a placed stone coming back, a later piece of the battle-start deployment, an operator's redeploy or
         // move — removes it (maintainer decision 2026-10-09, upstream 5a045731 (b); the client's StoneTriggerMap.UpdateStoneMap

@@ -379,12 +379,11 @@ export default {
             if (ctx.unit === unit) { unit.mem.closurS1Uses = 0; summon(); return; }
             if (ctx.unit.kind === 'token' && ctx.unit.defId === tokenId && ctx.unit.ownerUnit === unit) unit.trait.reinforcement = ctx.unit;
           }, { owner: unit });
-          // "持有者离场后强制撤退场上所有的指挥中心" (no 战术点形态); one in its 战术点形态 ends it there and waits for her
+          // "持有者离场后强制撤退场上所有的指挥中心" (content/tokens.js installOwnerExit; no 战术点形态); one in its 战术点形态 ends it there and waits for her
           battle.on('death', (ctx) => {
             if (ctx.unit !== unit) return;
             for (const t of basesOf(battle, unit)) {
-              if (t.alive) battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
-              else if (t.mem.closurTac) t.mem.closurTac = null;
+              if (t.mem.closurTac) t.mem.closurTac = null;
             }
             unit.trait.reinforcement = null;
           }, { owner: unit });

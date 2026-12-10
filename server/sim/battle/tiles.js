@@ -127,6 +127,7 @@ export class BattleTiles {
    * or a band) holds its home no more; the one switched in holds the tile it came in on (its home from then) [추정·CN: the
    * 整备区 switch is CN-only; the EN in-battle switch node `AutoChessSwitchCharacter` rewrites each piece's board
    * position (`ChessInst.pos`) to its new tile].
+   * A summon whose time was up (`mem.cardBack`, content/tokens.js enableRespawn) is a card again and holds nothing.
    * `except(a)` (local patch): a waiting piece it returns true for reserves nothing (望's own used stones, kits/ops/op-wang.js).
    * @param {number} r @param {number} c @param {((a: Unit) => boolean) | null} [except] @param {Unit | null} [src]
    * @this {Battle}
@@ -139,7 +140,7 @@ export class BattleTiles {
     const card = src && src.kind === 'token' && src.ownerUnit ? src.ownerUnit : src;
     for (const a of this.allyUnits) {
       if (a.kind === 'op' && a.uid != null && !a.removed && a !== card && a.homeR === r && a.homeC === c && !(except && except(a))) return true;
-      if (a.alive || a.removed || (a.kind !== 'op' && a.kind !== 'token') || (except && except(a))) continue; // local patch: except
+      if (a.alive || a.removed || (a.kind !== 'op' && a.kind !== 'token') || (a.kind === 'token' && a.mem.cardBack) || (except && except(a))) continue; // local patch: except
       const [tr, tc] = this.restTile(a);
       if (tr === r && tc === c) return true;
     }

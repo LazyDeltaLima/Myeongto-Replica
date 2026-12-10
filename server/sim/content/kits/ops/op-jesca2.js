@@ -279,11 +279,7 @@ export default {
             if (t.kit) battle.offOwner(t); // a piece set up before her: drop its generic kit's hooks
             battle._setupUnit(t, kit());
           }
-          // die_to_kill_token: her shields fall when she leaves; charge_token[born]: her (re)deployment readies a waiting one
-          battle.on('death', (c) => {
-            if (c.unit !== unit) return;
-            for (const t of shieldsOf(battle, unit)) if (t.alive) battle.kill(t, null);
-          }, { owner: unit });
+          // (her shields fall when she leaves: content/tokens.js installOwnerExit) charge_token[born]: her (re)deployment readies a waiting one
           battle.on('deploy', (c) => {
             if (c.unit !== unit) return;
             for (const t of shieldsOf(battle, unit)) if (!t.alive && !t.removed) t.mem.readyAt = battle.time;

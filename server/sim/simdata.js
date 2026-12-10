@@ -620,6 +620,8 @@ export function normalizeToken(id, t0, ownerChessId = null, variantOverride = nu
     abnormal: Array.isArray(t0.abnormal) ? t0.abnormal.filter((/** @type {unknown} */ x) => typeof x === 'string') : [],
     // its life on the SP bar ('sp' / 'cast' slider; tokens.json `lifeBar`, tools/build-data.mjs tokenLifeBar): content/tokens.js startCountdown
     lifeBar: t0.lifeBar === 'sp' || t0.lifeBar === 'cast' ? t0.lifeBar : null,
+    // how it leaves with its operator ('dead' / 'silent'; tokens.json `leavesWithOwner`, tools/build-data.mjs tokenLeaves): content/tokens.js installOwnerExit
+    leavesWithOwner: t0.leavesWithOwner === 'dead' || t0.leavesWithOwner === 'silent' ? t0.leavesWithOwner : null,
     immune: immuneSet(t.immunities),
     trait: desc,
     traitBb: t.trait && typeof t.trait === 'object' ? { ...(t.trait.bb || {}) } : {},

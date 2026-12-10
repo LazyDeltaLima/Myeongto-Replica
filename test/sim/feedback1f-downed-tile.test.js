@@ -249,7 +249,7 @@ test('F5 rule 3: a body on the home of a summon that has expired goes back to it
       continue;
     }
     h.runUntil(() => !sum.alive, 120);
-    assert.ok(!sum.alive && sum.removed, `${how}: the ${name} is gone`);
+    assert.ok(!sum.alive, `${how}: the ${name} is gone`);
     assert.equal(b.isReservedTile(10, 5), false, 'its home is free for an automatic placement');
     b.retreat(yan, { reason: 'raid' });                 // the 突袭 landing (raidRedeploy: retreat + redeploy on a free tile)
     assert.ok(b.redeploy(yan, { free: true, tile: [10, 5], keepSp: true }), `${how}: 宴 lands on the ${name}'s home`);

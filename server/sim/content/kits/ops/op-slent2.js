@@ -243,14 +243,13 @@ export default {
             b.fx('shield', { x: a.x, y: a.y, id: a.id });
           }
         } },
-        { install(battle, unit) { // 夜灯: her placed pieces run the drone's kit; withdrawn when she leaves the field
+        { install(battle, unit) { // 夜灯: her placed pieces run the drone's kit (they leave as her S2 ends — her leaving ends it; no buff of hers takes them otherwise)
           for (const t of battle.allyUnits) {
             if (t.kind !== 'token' || t.defId !== LAMP || t.ownerUnit !== unit || t.alive || t.deployed) continue;
             // (no offOwner for a piece set up before her: its hooks are content/tokens.js's dock hooks — the generic token
             // kit registers none — and they must stay)
             battle._setupUnit(t, lampKit(t, unit, t1));
           }
-          battle.on('death', (c) => { if (c.unit === unit) withdrawLamps(battle, unit); }, { owner: unit });
         } },
       ],
       install(battle, unit) {
@@ -280,7 +279,7 @@ export default {
   },
 };
 
-/** 俯瞰视界's end or her leaving: her 夜灯 leave the field (into their redeploy time) and the drone in stock is gone. @param {Battle} battle @param {Unit} unit */
+/** 俯瞰视界's end (her leaving ends it too): her 夜灯 leave the field (into their redeploy time) and the drone in stock is gone. @param {Battle} battle @param {Unit} unit */
 function withdrawLamps(battle, unit) {
   const stock = unit.mem.summonStock;
   if (stock) stock[LAMP] = 0;

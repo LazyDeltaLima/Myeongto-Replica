@@ -791,6 +791,9 @@ export const FORMS = Object.freeze({
   }),
   token_10037_mitm_trshrb: CAR,
   token_10018_robrta_mach: MACH,
+  // 黄金盟誓 as 维娜·维多利亚's S3 ends or she leaves (op-siege2.js 'lionFall'): siege2_s_3[die] makes the Die key Die_2 before
+  // KillTokens; one an enemy knocks out keeps Die_1 (2026-12-10, 공식 클라에서 확인: docs/rules/render.md 「소환물의 쓰러짐」)
+  token_10040_siege2_vlion: Object.freeze({ KillToken: Object.freeze({ change: null, roles: Object.freeze({ die: 'Die_2' }) }) }),
   // 假想敌：淤困 attached to its blocker (server kitParasite → form 'parasitic', null when the block ends): the client prefab's
   // mode Parasitic — its Anim ability plays Parasitic once, `_replaceAnimPairs` Idle → Idle_2 while attached
   // 假想敌：铳 【最终之罚】 (server kitGun → form 'charge', null as it ends): the client prefab's mode S1, `_replaceAnimPairs`

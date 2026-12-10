@@ -349,7 +349,6 @@ export default {
           battle.on('death', (c) => {
             if (c.unit !== unit) return;
             battle.releaseTile(unit);
-            for (const t of prostsOf(battle, unit)) if (t.alive) battle.retreat(t, { reason: 'retreat', permanent: true, dying: true });
           }, { owner: unit });
           // monstr_t_1[born_charge] (ON_OWNER_BORN: no valid token ⇒ RechargeToken) — at her S3 【移动】s too: each is a new
           // character born on its tile (monstr_s_3[route] restarts her mode at that same born). On the way out its tile is hers,
