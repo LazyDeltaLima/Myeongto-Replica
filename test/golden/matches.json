@@ -503,7 +503,7 @@
           "title": {"id":"comment_2","name":"不朽盟约","picId":"comment_icon_2","text":"激活的盟约层数总和最高"},
           "trophies": 0,
           "reward": 340,
-          "stats": {"activatedLayers":171,"bossDamage":137191,"dmgDealt":3679579,"gold":149,"itemsEquipped":11,"kills":255,"leaks":30,"lpLost":28,"merges":3,"perfectRounds":6,"refreshes":23},
+          "stats": {"activatedLayers":171,"bossDamage":137191,"dmgDealt":3681902,"gold":149,"itemsEquipped":11,"kills":255,"leaks":30,"lpLost":28,"merges":3,"perfectRounds":6,"refreshes":23},
           "lineup": ["6_05_a@12,6","6_01_a@12,7[4_03_e_a]","1_10_b@11,6[4_06_e_a]","6_05_a@11,8","4_14_a@10,3","2_17_a@10,5","4_01_b@10,7[3_05_e_b+1_05_e_b]","5_01_a@10,8[3_03_e_a+3_08_e_a]"],
           "bonds": ["arcaneShip 0/2","kjeragShip 0/6","lateranoShip 1/92","preciShip 2/36","sargonShip 0/8","soloShip 1/0","steadShip 2/38","suntShip 1/0","swiftShip 1/5","visiShip 0/24","yanShip 0/1"]
         }

@@ -26,7 +26,7 @@
 //   粉碎攻坚手 text: spCost 2 = "攻击2次后，下一次攻击").
 // Shared mechanics: reborn() — "首次被击倒后重生 / 第二形态" (the first KO is hidden from kill credit and bounty; a
 //   rebirth of Reborn.duration s, untargetable and inert, then the new form); artsBarrier() — "吸收法术伤害的屏障"
-//   (absorbs arts after RES); frontGuard() — "来自正面的伤害降低" (facing = walking direction or the bigger crowd);
+//   (absorbs arts after RES); frontGuard() — "来自正面的伤害降低" (facing = walking direction, or the side `faceLr` a kit keeps);
 //   unbalanced() — 失衡 detection (displacement beyond the enemy's own speed; engine displace() has no hook);
 //   husk() — "被击倒时暂时变为…，一段时间后重生" (Revive[Trigger]: every knock-out of the first form ⇒ 1 s 重生 ⇒ a walking
 //   hit-count husk — 隐匿 逐火 embers, the unblockable 再生 puppet — until the real death or its revival); every 重生
@@ -114,7 +114,7 @@
 // Every name this file exported before the split is still exported from here.
 
 import { TICK } from '../constants.js';
-import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castStrikeAt, castClip } from './enemies/helpers.js';
+import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
 import { ELEMENT_KITS } from './enemies/element.js';
@@ -135,7 +135,7 @@ export {
   remainingRoute, stayRoute, spawnChildren, stepToward, setHits, hitCount, isHitCount, setForm, lpLoss, expose,
   expectedFinal, absorbArts,
   // a skill's cast length and the frame of its effect (kept beside atCastEvent, which the kits time their parts with)
-  castLength, castStrikeAt,
+  castLength, castStrikeAt, castView,
 } from './enemies/helpers.js';
 export { TRANSLATOR_CHANGE } from './enemies/leaders.js';
 export { BOMBD_RELEASE, BOMBD_POST_DELAY } from './enemies/fly.js';
@@ -479,27 +479,6 @@ function chanView(e, ch, bb) {
   if (ch.chan.wait) return { hold: 1 };
   const dur = castLength(e, ch, bb);
   return dur > 0 ? { dur: Math.round(dur * 1000) / 1000 } : null;
-}
-
-/**
- * When a skill's cast effects bound to its spell and to its end come (2026-11-27, docs/rules/fx.md 「적 범위 공격의 경고 칸」
- * 「시전 이펙트의 때」): `spell` = the frame the ability waits for before its spell (castStrikeAt — the client raises
- * ON_SPELL_ON there), `len` = how long a cast that is no channel lasts (castLength — ON_CAST_END; a channel's is its `dur`),
- * s from the cast's start, each when known and > 0 (a parallel group's, a sequence's after a projectile: none). The view
- * plays the effects of those two moments then (render/fxgame.js eskillFx), not as the cast starts. 2026-12-10: the one clip
- * of a cast that is no channel (castClip, render/units.js onEnemySkill) — `clipAt` s from the cast's start when it comes
- * later (a sequence's earlier children: 破城者 `SkyProjectile`'s two ticks), `clipLen` its own length when it is a child's.
- * @param {Unit} e @param {AbSkill} s @param {boolean} plain whether the cast is no three-part channel
- */
-export function castView(e, s, plain) {
-  if (!s.cast) return null;
-  const sp = castStrikeAt(e, s.cast, s.bb), ln = plain ? castLength(e, s.cast, s.bb) : 0;
-  const cl = plain ? castClip(e, s.cast, s.bb) : null;
-  const r3 = (/** @type {number} */ x) => Math.round(x * 1000) / 1000;
-  return {
-    ...(sp != null && sp > 1e-9 ? { spell: r3(sp) } : null), ...(ln > 1e-9 ? { len: r3(ln) } : null),
-    ...(cl && cl.at > 1e-9 ? { clipAt: r3(cl.at) } : null), ...(cl && !cl.own && cl.len > 1e-9 ? { clipLen: r3(cl.len) } : null),
-  };
 }
 
 /**

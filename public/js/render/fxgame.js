@@ -564,6 +564,8 @@ const FORM_MODES = Object.freeze({
   enemy_10163_mnctur_2: Object.freeze({ Run: 'Run' }),
   // 2026-11-12: “投石机” / “榴弹炮” after the first throw (critic.js kitSnowballer → form 'Normal'): the prefab mode Normal
   enemy_1388_wingnt: Object.freeze({ Normal: 'Normal' }), enemy_1388_wingnt_2: Object.freeze({ Normal: 'Normal' }),
+  // 圆仔 walking backwards (leaders.js kitYuanzai): its box effect is that mode's
+  enemy_2085_skzjxd: Object.freeze({ Shield_Back: 'Shield_Back' }), enemy_2085_skzjxd_2: Object.freeze({ Shield_Back: 'Shield_Back' }),
   enemy_10081_mpplai: Object.freeze({ translator_fuchou: 'ModeB', translator_youling: 'MoveC', translator_shushi: 'ModeD' }),
 });
 

@@ -85,7 +85,7 @@
 import { MOVE_SCALE, ROWS, COLS, ALLY_COLLIDER_RADIUS, TICK } from '../constants.js';
 import { GEO } from '../../../shared/constants.js';
 import { aggroCmp, areaSelectable } from '../targeting.js';
-import { attackWindup, enemyMode, enemySwingTurn } from '../ai.js';
+import { attackWindup, enemyCastStand, enemyMode, enemySwingTurn } from '../ai.js';
 import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies,
@@ -550,9 +550,7 @@ function ownAttackTurn(b, e, P, acc, { engineCast = false } = {}) {
   P[acc] = e.s.interval - (c.cast.atkCd ?? e.s.interval);
   const dur = c.cast.dur > 0 ? c.cast.dur : 0;
   if (engineCast) {
-    e.castLeft = dur;
-    e.castSwing = false;
-    if (dur > 0 && !(e.profile?.attackMoves ?? e.def.attackMoves)) e.atkStandUntil = Math.max(/** @type {number} */ (e.atkStandUntil), b.time + dur);
+    enemyCastStand(b, e, dur);
     P.castEnd = -Infinity;
   } else P.castEnd = b.time + dur;
   return true;

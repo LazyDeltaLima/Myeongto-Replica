@@ -129,7 +129,7 @@ export function enemyLr(dx, dy, lr) {
  * @typedef {{ x: number, y: number, face?: FaceState | null, dir?: unknown, isEnemy?: boolean, enemyModel?: unknown,
  *   _swingTurn?: boolean, _atkTurnAt?: number, faceDeploy?: (idle?: boolean) => void,
  *   turnTo?: (dx: number, dy: number, idle?: boolean) => void, turnToward?: (x: number, y: number) => void,
- *   enemyTurnToward?: (x: number, y: number) => void, enemyFaceFront?: () => void }} TurnView
+ *   enemyTurnToward?: (x: number, y: number) => void, enemyFaceFront?: () => void, enemyFaceTo?: (lr: number) => void }} TurnView
  */
 
 /**
@@ -145,7 +145,8 @@ export function enemyLr(dx, dy, lr) {
  * four-way body direction its last turn set — `Enemy.OnFaceChanged` → `SetBodyDirectionWithPolicy` —, whose left / right
  * is the model's already) or to its front ('F': `FaceToFront` faces its own left / right × 0.5 + DOWN, so the model keeps
  * its side and its body turns DOWN — enemyFaceFront); a kit's swing
- * that names no target (4 fields) turns it at its strike, as a kit's attack with no swing. A unit that
+ * that names no target (4 fields) turns it at its strike, as a kit's attack with no swing. ['face', unit, ±1]: an enemy its
+ * walk does not turn (圆仔: UnitInfo.faceLr) faces left / right now (enemyFaceTo). A unit that
  * walks on an enemy model but is ours (UnitView.onAttack) and a view without a facing are left alone.
  * @param {ReadonlyArray<unknown>} e @param {number} now @param {ReadonlyMap<unknown, TurnView>} views
  */
@@ -154,7 +155,8 @@ export function faceEvent(e, now, views) {
   if (k !== 'swing' && k !== 'face' && k !== 'atk') return;
   const v = views.get(e[1]);
   if (!v) return;
-  if (!v.face && v.isEnemy && v.enemyModel && v.enemyTurnToward) {   // (an enemy gets no 'face' event)
+  if (!v.face && v.isEnemy && v.enemyModel && v.enemyTurnToward) {
+    if (k === 'face') { if (e[2] === -1 || e[2] === 1) v.enemyFaceTo?.(e[2]); return; }
     // a kit's swing with no target named (no 6th field) leaves the turn to its strike
     if (k === 'swing') v._swingTurn = e.length > 5 || e[7] != null;
     const t = k === 'swing' ? (e[7] == null && e[5] != null ? views.get(e[5]) : null) : k === 'atk' ? strikeTurn(v, e, now, views) : null;

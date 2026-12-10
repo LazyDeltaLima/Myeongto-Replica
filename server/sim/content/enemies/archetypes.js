@@ -552,15 +552,6 @@ function frontGuard(cut, face) {
 /** Faces its walking direction (horizontal component; keeps the last one while standing). @param {Battle} b @param {Unit} e @param {EnemyAbility} a */
 const faceMove = (b, e, a) => { const dx = e.x - /** @type {number} */ (a.px); if (Math.abs(dx) > 1e-6) a.facing = dx > 0 ? 1 : -1; a.px = e.x; };
 
-/** "始终面向我方干员数量较多的方向": the side with more deployed operators (ties keep the current facing; PRTS 圆仔 "无视其可选性":
- *  隐匿 operators count).
- * @param {Battle} b @param {Unit} e @param {EnemyAbility} a */
-const faceCrowd = (b, e, a) => {
-  let l = 0, r = 0;
-  for (const u of b.allies()) { if (u.kind !== 'op') continue; if (u.x > e.x + 1e-6) r++; else if (u.x < e.x - 1e-6) l++; }
-  if (r !== l) a.facing = r > l ? 1 : -1;
-};
-
 /**
  * 失衡 (unbalanced movement): being pushed / pulled by operators. battle.displace() has no hook, so it is detected as
  * movement beyond the enemy's own route speed between two ticks (teleport legs excluded). `onMove(b, e, a, tiles)`.
@@ -965,7 +956,7 @@ const kitPolluted = (ab) => [{
 export {
   stealth, unblockable, runWhenHit, blockWeight, taunt, maxTargets, ep, onHitStatus, splashAttack, pathKeysAhead,
   noAirTargets, resist, immuneTo, nthAttackStatus, nthAttackPower, enemyAura, allyAura, lowHpBuff, lowHpMode, deathSpawn,
-  deathBoom, refraction, setFloat, float, selfFear, freeAllPrisoners, reborn, frontGuard, faceMove, faceCrowd,
+  deathBoom, refraction, setFloat, float, selfFear, freeAllPrisoners, reborn, frontGuard, faceMove,
   unbalanced, unbalancedBleed, artsBarrier, husk, statue, bleed, pollution, dmgZone, skill, faced, kitEp, kitStealth, kitTimes, kitRefraction,
   kitPrisoner, kitDeathSpawn, deadSpawnSpot, kitStun3, kitSelfFear, kitEmber, kitPolluted,
 };

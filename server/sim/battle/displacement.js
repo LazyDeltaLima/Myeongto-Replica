@@ -113,6 +113,8 @@ export class BattleDisplacement {
     const holdOf = (/** @type {number} */ moved) => (moved + 1e-6 >= dist ? hold : Math.max(UNBALANCE_MIN, wallHold(hold, moved, dist)));
     const moved = this.displace(e, { x: ux, y: uy }, dist, { dur: hold > 0 ? holdOf : 0, face: 'push' });
     if (hold > 0) this._unbalance(e, holdOf(moved));
+    // (the view turns it by the same rule, render/units.js displace: a push with no left / right part turns nothing)
+    if (e.faceLr && Math.abs(ux * moved) > 1e-3) e.faceLr = ux < 0 ? 1 : -1;
     return moved;
   }
 

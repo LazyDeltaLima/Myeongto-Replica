@@ -585,6 +585,8 @@ const clipSet = (idle, move, die, attack = null) => Object.freeze({
   attack: attack ? loop(attack, 'attackAny') : null,
   skill: attack ? Object.freeze({ begin: null, loop: attack, end: null, via: 'attack', index: 0, idle: null }) : null,
 });
+/** 圆仔 walking away from the side it faces: its mode's hooker renames Move to Move_2. */
+const YUANZAI = Object.freeze({ Shield_Back: Object.freeze({ change: null, roles: clipSet('Idle', 'Move_2', 'Die') }) });
 // (2026-12-10, official client: Enemy.States.RebornState plays the key Reborn = Die in the warrior's mode, fitted to its 1 s;
 // then the switch to mode Prop, whose Skills/BornAnim plays Start; at its end RebornState again, Reborn → Revive by Prop's hooker)
 const EMBER = Object.freeze({
@@ -897,6 +899,9 @@ export const FORMS = Object.freeze({
   // `Take off` / `Land` are played by nothing: enemy_balloon_s[trigger] / [fly] switch the mode and create effects only
   enemy_2004_balloon: Object.freeze({ Fly: Object.freeze({ change: null, roles: Object.freeze({ move: loop('Move_02'), die: 'Die_02' }) }) }),
   // 雪孩子 while 失衡 holds (leaders.js → form 'Unbalanced'): mode Unbalanced Die → Die_2
+  // 圆仔 walking away from the side it faces (leaders.js kitYuanzai → form 'Shield_Back'): that mode's hooker Move → Move_2
+  enemy_2085_skzjxd: YUANZAI,
+  enemy_2085_skzjxd_2: YUANZAI,
   enemy_10138_xdsnow: Object.freeze({ Unbalanced: Object.freeze({ change: null, roles: Object.freeze({ die: 'Die_2' }) }) }),
   // 吉兆飞鳞 grounded (special.js kitParrot → form 'Stun' until it floats again): mode Stun Die → Stun_Die; its hooker excludes
   // Idle / Move / Default (UnitAnimator.PlayAnimation plays nothing for them), so the clip running goes on — the Stun clip of
@@ -1207,6 +1212,10 @@ export class UnitView {
     this.hasDir = !this.enemyModel && typeof info.dir === 'string' && DIRS.includes(info.dir.toUpperCase());
     this.facing = this.dir === 'LEFT' ? -1 : 1;
     this.visFacing = this.enemyModel ? -1 : this.facing;
+    // an enemy its walk does not turn (UnitInfo.faceLr, then its 'face' events: enemyFaceTo): the side ±1 the sim says it
+    // faces; 0 = its walk turns it
+    this.ownFace = this.enemyModel && (info.faceLr === -1 || info.faceLr === 1) ? info.faceLr : 0;
+    if (this.ownFace) this.visFacing = this.ownFace;
     // an enemy's body direction (Entity.direction) as its walk last turned it: UP / DOWN / 'side' (onEnemySkill)
     this.moveWay = 'side';
     // an operator's / summon's facing while it fights (render/face-turn.js): the mirror `lr`, Back / Front `ud`, `dir4`;
@@ -1840,7 +1849,7 @@ export class UnitView {
     // its walk turns its body too (Enemy._MoveByCursor: FaceTo its next direction while the next checkpoint is over 0.25
     // tiles away → OnFaceChanged); the view knows only the walk's velocity
     if (this.enemyModel && s.vx * s.vx + s.vy * s.vy > 1e-4) this.moveWay = faceWay(s.vx, s.vy);
-    if (this.enemyModel && !this.slide?.face && Math.abs(s.vx) > 0.08) this.visFacing = s.vx < 0 ? -1 : 1;
+    if (this.enemyModel && !this.ownFace && !this.slide?.face && Math.abs(s.vx) > 0.08) this.visFacing = s.vx < 0 ? -1 : 1;
     // an operator on a kit's flight (snapshot anim MOVE: 予愿安洁莉娜 S3, whose flight `_faceToMoveDirection`) faces its
     // travel, and its own direction again once it stands
     else if (!this.enemyModel && (s.anim | 0) === ANIM.MOVE && Math.abs(s.vx) > 0.08) this.visFacing = s.vx < 0 ? -1 : 1;
@@ -1899,7 +1908,7 @@ export class UnitView {
     // hook pulls); none (a raw displacement) — it faces its travel. battle/displacement.js push / pull.
     const face = opts.face === 'push' || opts.face === 'keep' ? opts.face : null;
     if (this.enemyModel && face === 'push') { if (Math.abs(dx) > 1e-3) this.visFacing = dx < 0 ? 1 : -1; }
-    else if (this.enemyModel && !face) this.visFacing = dx < 0 ? -1 : 1;
+    else if (this.enemyModel && !face && !this.ownFace) this.visFacing = dx < 0 ? -1 : 1;
     const v0 = 2 * D / T;
     const at = Number.isFinite(opts.at) ? /** @type {number} */ (opts.at) : -Infinity;
     this.slide = {
@@ -2201,6 +2210,15 @@ export class UnitView {
     if (!(Number.isFinite(dx) && Number.isFinite(dy) && dx * dx + dy * dy > NEAR_SQ)) return;
     this.moveWay = faceWay(dx, dy);
     const lr = enemyLr(dx, dy, this.visFacing);
+    if (lr !== this.visFacing) { this.visFacing = lr; if (this.imp) this.imp.dirty = true; }
+  }
+
+  /**
+   * An enemy its walk does not turn faces the side `lr` (±1) now (the sim's event 'face': 圆仔, the side with more operators).
+   * @param {number} lr
+   */
+  enemyFaceTo(lr) {
+    this.ownFace = lr;
     if (lr !== this.visFacing) { this.visFacing = lr; if (this.imp) this.imp.dirty = true; }
   }
 
@@ -2528,7 +2546,7 @@ export class UnitView {
         // 9 % of a 0.18 s slide at 60 fps, then a jump onto the end)
         sl.done = Math.min(sl.D, sl.done + (v0 + sl.v) / 2 * step);
         sl.t += step;
-        if (this.enemyModel && !sl.face) this.visFacing = sl.ux < 0 ? -1 : 1;
+        if (this.enemyModel && !sl.face && !this.ownFace) this.visFacing = sl.ux < 0 ? -1 : 1;
         const k = 1 - sl.done / sl.D;                  // the share of the way still to go
         this.x = sl.lx + sl.ox * k; this.y = sl.ly + sl.oy * k;
         // the clock or the spent velocity lands it on the sampled position

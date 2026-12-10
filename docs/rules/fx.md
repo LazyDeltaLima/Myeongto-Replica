@@ -4906,7 +4906,7 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
   그 모드의 이펙트가 난다.
 - 같이 갈라진 적: '즈자이'(`enemy_1517_xi`) `CrossAttack`의 `enemy_xi_skill_01_start_02`는 모드 `Reborn`(2형태)만의 것이 되었다. 이펙트 golden roster-011·040에서
   첫 형태 줄이 빠졌다. 제셀톤 윌리엄스(`enemy_1516_jakill`) `Enhance`, 동글이(`enemy_2085_skzjxd`) `StateListener`도 갈라졌다. 앞의 둘은 `FORM_MODES`로 2형태가 이어져
-  있고, 동글이의 그 능력은 이름으로 불리지 않는다.
+  있고, 동글이의 그 능력은 이름으로 불리지 않는다(2026-12-10부터 동글이의 `Shield_Back`도 `FORM_MODES`로 이어져 `enemy_skzjxd_buff_01`을 띄운다).
 - 재발 방지: `test/render/blade-back-end-fx.test.js`(실제 키트의 형태 신호, `FORMS`, 모드별 이펙트, 추출본 대조). [화면 미확인: 아레나 2배속]
 
 ## W의 폭탄 C4 (2026-11-14, 공식 클라에서 확인)

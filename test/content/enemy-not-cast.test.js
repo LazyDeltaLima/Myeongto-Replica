@@ -58,6 +58,8 @@ const KIT_CAST = Object.freeze({
   'enemy_9027_acfnca launch': 'bosses.js kitArmor, as it takes off',
   'enemy_9027_acfnca falldownimpl': 'bosses.js kitArmor, as it lands',
   'enemy_10044_wintun blockedboom': 'enemies/special.js, its first blocked swing (the swing draws it: `swing` 1)',
+  'enemy_2085_skzjxd show': 'enemies/leaders.js kitYuanzai, by its mode Shield_Back\'s own trigger (skzjxd_t[show_trigger])',
+  'enemy_2085_skzjxd_2 show': '(as enemy_2085_skzjxd)',
   'enemy_2124_dyjsfg combataoe': 'bosses.js crushStart, by its own passive buff (enemy_dyjsfg_t[trigger_aoe])',
 });
 
@@ -86,8 +88,6 @@ const OPEN = Object.freeze({
   'enemy_9015_acstmb 2': '(as enemy_9014_acstma)',
   'enemy_10027_vtsk appear': 'content/local-patch.js barrage: no Skill_1 cast (6.033 s)',
   'enemy_1511_mdrock occupy': 'whether this mode casts it (its selector wants tower_t_4[mark]) is not read yet',
-  'enemy_2085_skzjxd show': 'Skills/Show (Special 3.833 s), every 30 s in mode Shield_Back (it faces the bigger crowd, walking the other way); the kit has no modes',
-  'enemy_2085_skzjxd_2 show': '(as enemy_2085_skzjxd)',
 });
 
 /** The clip of a skillCast record (a group: its first one-clip child), 'CHAN' for a channel. @param {any} r @returns {string | null} */

@@ -3052,6 +3052,54 @@ for (const key of ['enemy_2085_skzjxd', 'enemy_2085_skzjxd_2']) {
   });
 }
 
+test(`${nm('enemy_2085_skzjxd')}: its two modes — it faces the side with more operators, walks backwards away from it (Shield_Back) and shows off every ${tb('enemy_2085_skzjxd', 'ShowTrigger.interval')} s there`, () => {
+  // two operators on the left, one on the right: it faces left from the first listener (0.3 s) whatever way it walks
+  const h = arena({ units: [{ chessId: 't_gun', row: 12, col: 3 }, { chessId: 't_mage', row: 11, col: 3 }, { chessId: 't_blade', row: 12, col: 9 }], kits: { t_gun: NOATK, t_mage: NOATK, t_blade: NOATK } });
+  h.step();
+  let seen = h.events.length;
+  const e = put(h, 'enemy_2085_skzjxd', [10, 4], { mods: { speedMul: 0.3 }, route: { motion: 'WALK', start: [10, 4], end: [10, 10], checkpoints: [] } });
+  const evs = [];
+  const run = (s) => { for (let t = 0; t < s - 1e-9; t += h.b.dt) { h.step(); evs.push(...h.events.slice(seen).map((ev) => [h.b.time, ev])); seen = h.events.length; } };
+  const of = (kind) => evs.filter(([, ev]) => ev[0] === 'fx' && ev[1] === kind && ev[4]?.id === e.id);
+  run(0.2);
+  assert.equal(e.faceLr, 1, 'born facing its way');
+  run(0.15);
+  assert.equal(e.faceLr, -1, 'then the side with more operators, against its walk');
+  assert.equal(e.mode ?? null, null, 'the mode follows at the next check');
+  run(0.3);
+  assert.equal(e.mode, 'Shield_Back');
+  assert.equal(of('phase')[0][1][4].form, 'Shield_Back');
+  assert.deepEqual(evs.filter(([, ev]) => ev[0] === 'face').map(([, ev]) => ev[2]), [-1, 1, -1], 'the view hears each turn');
+  // Show: `interval` s after the mode began, standing for its clip
+  const every = tb('enemy_2085_skzjxd', 'ShowTrigger.interval');
+  const since = of('phase')[0][0];
+  while (!of('enemySkill').length && h.b.time < since + every + 2) run(h.b.dt);
+  approx(of('enemySkill')[0][0] - since, every, 0.05, 'the first Show');
+  approx(of('enemySkill')[0][1][4].len, E.enemy_2085_skzjxd.skillCast.show.dur, 1e-6);
+  const x = e.x;
+  run(1);
+  assert.ok(e.alive && e.castLeft > 0);
+  assert.equal(e.x, x, 'it stands for it');
+  // the two on the left are gone: it turns, and the mode switch's restart cuts the Show
+  for (const id of ['t_gun', 't_mage']) h.b.kill(h.unit(id), null);
+  run(0.7);
+  assert.equal(e.faceLr, 1);
+  assert.equal(e.mode ?? null, null, 'back in Shield: it walks the way it faces');
+  assert.equal(e.castLeft, 0);
+  assert.equal(of('enemySkillEnd').length, 1);
+  assert.equal(of('phase').at(-1)[1][4].form, null);
+  run(1);
+  assert.ok(e.x > x, 'and it walks on');
+  // a push turns it to the pusher (Enemy.KnockBack): against its walk, so the mode first, the crowd at the check after
+  h.b.push(e, e.s.massLevel - 1, { from: { x: e.x - 1, y: e.y } });
+  assert.ok(e.x < 8, `still left of the last operator (x ${e.x})`);
+  assert.equal(e.faceLr, -1);
+  run(0.35);
+  assert.equal(e.mode, 'Shield_Back');
+  run(0.35);
+  assert.equal(e.faceLr, 1);
+});
+
 test(`${nm('enemy_10098_crhro')}: 重生 once after ${tb('enemy_10098_crhro', 'reborn.duration')} s at full HP`, () => {
   const h = arena();
   h.step();

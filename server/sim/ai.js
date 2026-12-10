@@ -1811,10 +1811,18 @@ function enemySkillSlot(b, e) {
   if (!c.cast) return false;
   const dur = c.cast.dur > 0 ? c.cast.dur : 0;
   e.atkCd = c.cast.atkCd ?? e.s.interval;
+  enemyCastStand(b, e, dur);
+  return true;
+}
+
+/**
+ * Enemy `e` plays a skill cast for `dur` s from now: it stands (a 「不停止移动」 one walks on) and makes no normal attack.
+ * @param {Battle} b @param {Unit} e @param {number} dur
+ */
+export function enemyCastStand(b, e, dur) {
   e.castLeft = dur;
   e.castSwing = false;
   if (dur > 0 && !(e.profile?.attackMoves ?? e.def.attackMoves)) e.atkStandUntil = Math.max(/** @type {number} */ (e.atkStandUntil), b.time + dur);
-  return true;
 }
 
 /**

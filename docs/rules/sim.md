@@ -1987,8 +1987,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   `BornBugs`가 공격 차례로, 쿨이 끝나는 대로 시전된다. 그 `_timeMode` 0이라 `Skill` 0.833초 클립을 공격 시간 5초로 늘여 **5초 서서** 시전하고, 쿨 10초는 시전이 끝날 때
   다시 돈다(15초마다 한 번). 이전: 제 쿨 10초마다, 서지 않고 [가정이었음]. 동글이(`enemy_2085_skzjxd`)의 `_attack`은 `EmptyAbility`(PASSIVE)라 준비되는 일이 없어
   공격 차례가 없다. 변형의 베이스 α(`enemy_10081_mpplai`, 첫 모드에 `_attack` 없음)·'갑주를 꿰뚫는 탄환'(`enemy_9016_acstmr`, 전투 능력만)도 차례가 없다. 이 셋의
-  스킬은 재능 버프의 `TriggerEnemySkill`이 켠다(공식 클라에서 확인 — 버프 템플릿): 동글이 `Show`는 둘째 모드 `Shield_Back`의 `skzjxd_t[show_trigger]`(시뮬은 그 모드를
-  돌리지 않으므로 안 씀), 변형의 베이스 α `ChangeToB/C/D`는 `enemy_mpplai_passive_p0`(키트의 피해 횟수 계기), '갑주를 꿰뚫는 탄환' `Boom`은
+  스킬은 재능 버프의 `TriggerEnemySkill`이 켠다(공식 클라에서 확인 — 버프 템플릿): 동글이 `Show`는 둘째 모드 `Shield_Back`의 `skzjxd_t[show_trigger]`(아래 「동글이의 두 모드」), 변형의 베이스 α `ChangeToB/C/D`는 `enemy_mpplai_passive_p0`(키트의 피해 횟수 계기), '갑주를 꿰뚫는 탄환' `Boom`은
   `enemy_acstmr[check]`(멈춰 섰고 막히지 않았을 때 — 키트의 도착)로, 키트가 그 계기를 그대로 둔다. 데이터: `attack_timing.py empty_attack`이 첫 모드 `UnitMode._attack`이
   클립 없는 능력이면 그 MonoScript로 `emptyAttack`(`active`·`passive`, 모르는 클래스는 `?`)을 쓰고, `build-data.mjs enemyHasAttackSlot`이 `active`면
   `attackAbility`를 켠다 — 일반 공격 없는 적에게 `?`가 오면 빌드가 멈춘다. 재발 방지: 원인 제거 — `attack_timing.py empty_attack`이 읽음,
@@ -3450,11 +3449,30 @@ hidden-boss_10-pair·unite-2·unite-3-wide, matches coop2-NORMAL-3·coop8-HARD-3
 ### 불안해하는 디자이너·동글이의 정면은 격자 열로 가린다
 
 - 규칙: `archetypes.js frontGuard`(불안해하는 디자이너 `enemy_10097_crshd`, 동글이 `enemy_2085_skzjxd`·`_2`)는 공격자 칸의 열과 적이 선 칸의 열을 비교한다. 같은 열이면 정면이
-  아니어서 감쇠 없음. 전에는 연속 x로 봐서 같은 칸 안의 오프셋도 앞뒤가 갈렸다. 방향 규칙(디자이너는 이동으로만, 동글이는 오퍼레이터가 많은 쪽)은 그대로.
+  아니어서 감쇠 없음. 전에는 연속 x로 봐서 같은 칸 안의 오프셋도 앞뒤가 갈렸다. 방향 규칙은 디자이너는 이동으로만, 동글이는 아래 「동글이의 두 모드」.
 - 근거: 공식 템플릿 `enemy_crshd_t[shield]`·`skzjxd_t[shield]` ON_TAKE_DAMAGE `CheckIfSourceGridPosFaceTargetGridPos` — `_faceType` FRONT, `_targetColOffset` 0,
   `_faceIfSameCol` NONE(둘 다 같음). upstream 대조 중 우리 쪽에서 찾은 차이(관리자 결정 2026-10-29).
 - 알리스테어의 조끼 방향 감쇠(`kitLion hitIn`, 템플릿 `enemy_vtlionk_shld`도 같은 노드)도 2026-11-03부터 같은 열 비교 — 「阿利斯泰尔 防护背心 방향」 절.
 - 테스트 「心虚设计师: front by grid column…」.
+
+### 동글이의 두 모드: 오퍼레이터가 많은 쪽을 보고 뒤로 걷는다 (2026-12-10, 공식 클라에서 확인)
+
+- 규칙(`leaders.js kitYuanzai`, 동글이 `enemy_2085_skzjxd`·`_2`): 걷기가 얼굴을 돌리지 않는다. 등장 때는 제 길 쪽(왼쪽이 아니면 오른쪽)을 보고, 지금 모드가 붙은 때부터 0.3초마다
+  ① 얼굴이 마지막 걸음의 반대면 `Shield` → `Shield_Back`, 같으면 `Shield_Back` → `Shield`(거의 세로 걸음 — 위아래 성분 0.992 초과 — 이면 안 바꿈). 바꾸면 그 번은 끝이고
+  시계가 새로 돈다. ② 안 바꿨으면 배치된 오퍼레이터가 많은 쪽을 본다: 칸의 열로 세고(제 열은 어느 쪽도 아님), 위장·선택 불가도 세고, 소환물은 안 세고, 같으면 그대로. 기절·빙결·수면·부양·속박 중에는
+  안 돈다(`Entity.FaceTo`).
+  그래서 얼굴이 먼저 돌고 0.3초 뒤 모드가 따라온다. 정면 피해 감소는 두 모드에 다 있고 이 얼굴을 쓴다.
+- `Shield_Back`에 있는 동안 `ShowTrigger.interval`(30초)마다 `Show`를 시전한다: `Special` 3.833초 동안 서 있고 효과는 없다. 모드가 바뀌면 시계가 처음부터이고, 하던 시전은
+  상태 기계가 다시 시작하며 끊긴다. 때가 됐을 때 기절·빙결·수면·부양이면 그 번은 건너뛴다. 떨림(마비)과 실각은 풀고 시전한다.
+- 밀치면 민 쪽을 본다(`Enemy.KnockBack`) — 다음 ②까지. 시뮬 `unit.faceLr`(±1)가 얼굴이고, 화면은 UnitInfo `faceLr`와 이벤트 `['face', id, ±1]`로 받는다(`units.js ownFace`: 걸음·
+  이동이 좌우를 안 돌림). 형태 `Shield_Back`: 걷기 클립 `Move_2`, 이펙트 `enemy_skzjxd_buff_01`(`FORMS`·`FORM_MODES`).
+- 근거: 프리팹 `enemy_2085_skzjxd`의 두 `UnitMode`(훅 `Move` → `Move_2`, `triggerInterval` 0.3), 버프 템플릿 `skzjxd_a[face_listener]`·`[back_listener]`·`[direction_listener]`·
+  `skzjxd_t[show_trigger]`, `Nodes.CheckEnemyFaceAndMoveDir`·`FaceToLOrRViaMoreTargets`·`TriggerEnemySkill`, `Unit.SwitchMode`, `Enemy.States.AttackState.OnExit`·`StunState.CheckSwitchOut`,
+  `Enemy._MoveByCursor`(`m_lastMoveDirVec`). PRTS 동글이 재능의 「倒走」·「炫耀」(연출뿐).
+- 이전: 매 틱 연속 x로 방향만 재고 모드·시전이 없었으며 화면은 걷는 쪽을 봤다.
+- [추정·엔진] 전장 밖(DISAPPEAR)에서 때가 된 `Show`는 건너뛴다. 공식은 그 상태를 나가며 제자리에 다시 나타나 시전하는데(`DisappearState.OnExit`), 시전 뒤 남은 길을 어떻게
+  잇는지(다시 사라지는지)는 엔진 내부라 확인하지 못했다.
+- 테스트 「圆仔: its two modes…」(`enemies_bosses.test.js`), 「圆仔: the view faces the side the sim names…」(`test/render/enemy-mode-forms.test.js`).
 
 
 ## upstream 0.3.2–0.3.4 대조 이식 — 엑시아 더 뉴 커버넌트의 「화력 무전」 (2026-10-29)

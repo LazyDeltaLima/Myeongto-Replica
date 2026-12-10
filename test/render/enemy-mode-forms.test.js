@@ -13,6 +13,9 @@ import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import { UF } from '../../shared/constants.js';
+import { faceEvent } from '../../public/js/render/face-turn.js';
+import { renderInfo } from '../../public/js/render/app/info.js';
+import { unitInfo } from '../../server/sim/snapshot.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 
@@ -531,4 +534,46 @@ test('假想敌：械 隐秘核心 and its 冲击之械: WithArmor\'s B_* clips 
   assert.notEqual(vr.form, 'SpecialDie', `the other in its own mode (${vr.form})`);
   vl.die(); vr.die();
   assert.deepEqual([vl.actor.current, vr.actor.current], ['Die_2', 'Die'], 'Die_2 for that one, Die for the other');
+});
+
+const YUANZAI = 'enemy_2085_skzjxd';
+test('圆仔: the view faces the side the sim names, walking the other way on Move_2 (Shield_Back); Show plays Special and the mode\'s end cuts it', { skip: !haveModel(YUANZAI) && 'no model' }, async () => {
+  const h = arena([12, 2], { flat: true });   // one operator on the left, its route to the right
+  h.step();
+  let seen = h.events.length;
+  const e = h.spawn(YUANZAI, { pos: [10, 4], mods: { speedMul: 0.3 }, route: { motion: 'WALK', start: [10, 4], end: [10, 10], checkpoints: [] } });
+  const v = await view(YUANZAI, e.x, e.y);
+  v.ctx.lookupDef = () => E[YUANZAI];
+  const views = new Map([[e.id, v]]);
+  const run = (s, until = () => false) => {
+    for (let t = 0; t < s - 1e-9 && !until(); t += h.b.dt) {
+      const x0 = e.x;
+      h.step();
+      v.sync({ x: e.x, y: e.y, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: e.moving ? 1 : 0, vx: (e.x - x0) / h.b.dt, vy: 0 }, h.b.time);
+      for (const x of h.events.slice(seen)) {
+        faceEvent(x, h.b.time, views);
+        if (x[0] !== 'fx' || x[4]?.id !== e.id) continue;
+        if (x[1] === 'phase') v.setForm(x[4].form, x[4]);
+        else if (x[1] === 'enemySkill') v.onEnemySkill(x[4].ability, 0, x[4]);
+        else if (x[1] === 'enemySkillEnd') v.onEnemySkillEnd(x[4].ability);
+      }
+      seen = h.events.length;
+      frames(v, h.b.dt);
+    }
+  };
+  run(0.2);
+  assert.deepEqual([v.visFacing, v.actor.roles.move.loop], [1, 'Move'], 'born facing its way');
+  run(0.8);
+  assert.ok(e.moving && e.faceLr === -1);
+  assert.deepEqual([v.visFacing, v.form, v.actor.roles.move.loop], [-1, 'Shield_Back', 'Move_2'], 'its walk to the right does not turn it');
+  const late = new UnitView(fakeViewCtx(fake.P, { assets: store(YUANZAI), cam }), renderInfo(unitInfo(e)));
+  late.sync({ x: e.x, y: e.y, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: 1, vx: 0.2, vy: 0 }, h.b.time);
+  assert.deepEqual([late.visFacing, late.form], [-1, 'Shield_Back'], 'a view built mid-battle too');
+  run(35, () => e.castLeft > 0);
+  run(1);
+  assert.equal(v.actor.current, 'Special', 'Show');
+  e.x = 0.6;   // now every operator is on its right
+  run(1);
+  assert.deepEqual([e.faceLr, v.visFacing, v.form], [1, 1, null]);
+  assert.notEqual(v.actor.current, 'Special', 'the cast was cut with its mode');
 });

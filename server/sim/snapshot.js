@@ -49,6 +49,8 @@ export function unitInfo(u) {
     y: r2(u.y),
     facing: u.facing ?? 1,
     dir: u.dir ?? 'RIGHT',
+    // the side an enemy its walk does not turn faces now (units.js faceLr; the event 'face' as it turns)
+    faceLr: u.faceLr ?? undefined,
     maxHp: Math.max(1, Math.round(u.s.maxHp)),
     motion: u.motion === 'FLY' ? 'FLY' : undefined,
     boss: u.isBoss ? true : undefined,

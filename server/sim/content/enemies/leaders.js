@@ -5,14 +5,14 @@ import { TICK, COLS, ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { aggroCmp, areaSelectable } from '../../targeting.js';
 import {
   nthOf, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, auraAllies, targetAndArea,
-  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, shoot, mode, atCastEvent, castStrikeAt, stOf,
+  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, shoot, mode, atCastEvent, castStrikeAt, castLength, castView, canCast, stOf,
 } from './helpers.js';
 import {
   unblockable, maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, nthAttackStatus, lowHpBuff, lowHpMode,
-  freeAllPrisoners, reborn, frontGuard, faceCrowd, unbalanced, unbalancedBleed, artsBarrier, skill, faced, blinkForward,
+  freeAllPrisoners, reborn, frontGuard, unbalanced, unbalancedBleed, artsBarrier, skill, faced, blinkForward,
 } from './archetypes.js';
 import { hypot, powi } from '../../detmath.js';
-import { interruptEnemyCast } from '../../ai.js';
+import { enemyCastStand, interruptEnemyCast } from '../../ai.js';
 import { ENEMY_RECORD } from '../items/shared.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
@@ -1265,6 +1265,87 @@ function kitElk(ab) {
   }, k];
 }
 
+/** 圆仔's listener buffs (skzjxd_a[face_listener] / [back_listener] / [direction_listener]): their `triggerInterval`, s. */
+const YUANZAI_LISTEN = 0.3;
+/** `MapUtil.CheckAlmostVertical`: a unit move vector this upright says nothing of left or right. */
+const ALMOST_VERTICAL = 0.992;
+
+/**
+ * 圆仔 · PRTS 天赋 "无法攻击/被阻挡；受到来源于正面的物理和法术伤害-80%；自身始终朝向我方干员数量最多的方向"; its 倒走 and 【炫耀】 "仅用于演出".
+ * The client's prefab modes (공식 클라에서 확인 2026-12-10; docs/rules/sim.md 「동글이의 두 모드」): its walk does not turn it
+ * (DisableEnemySwitchFaceByMove); it is born facing its way, and every YUANZAI_LISTEN s from the moment its mode attached
+ * - the mode's own listener first: in Shield its face against its last step, in Shield_Back along it, switches to the other
+ *   mode with a state-machine restart (CheckEnemyFaceAndMoveDir; an almost vertical step decides nothing) — which cuts a
+ *   Show cast and starts the new mode's buffs afresh, so nothing else happens that time;
+ * - then it faces the side with more deployed operators (FaceToLOrRViaMoreTargets: by tile column, the 隐匿 ones too, an
+ *   operator in its own column on neither side; as many on both, or it is stunned, frozen, 浮空 or 束缚: as it is).
+ * While Shield_Back lasts ShowTrigger casts Skills/Show every `interval` s (TriggerEnemySkill, its trembling ended first): it
+ * stands for the Special clip, its 失衡 over (a forced switch to the attack state); a stunned one (`StunState.CheckSwitchOut`)
+ * lets that time pass, one off the field too [ASSUMED: engine internals — the client has it reappear to cast, how
+ * its route then goes on is not known].
+ * @type {AbKit}
+ */
+function kitYuanzai(ab) {
+  const show = ab.sk.Show, every = T(ab, 'ShowTrigger.interval') ?? 0;
+  const S = { px: 0, py: 0, hid: false, born: false, mx: 0, my: 0, next: 0, showAt: Infinity };
+  /** @type {EnemyAbility} */
+  const cast = { name: 'Show', casts: 0, cd: 0 };   // (no `fire`: only the trigger casts it)
+  const face = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {number} */ lr) => {
+    if (e.faceLr === lr) return;
+    e.faceLr = lr;
+    b._ev(['face', e.id, lr]);
+  };
+  const listen = (/** @type {Battle} */ b, /** @type {Unit} */ e) => {
+    const same = Math.abs(S.my) > ALMOST_VERTICAL ? 0 : Math.sign(S.mx) * /** @type {number} */ (e.faceLr);
+    const back = e.mode === 'Shield_Back';
+    if (same === (back ? 1 : -1)) {
+      mode(b, e, back ? null : 'Shield_Back');
+      setForm(b, e, back ? null : 'Shield_Back');
+      S.showAt = !back && every > 0 ? b.time + every : Infinity;
+      return;
+    }
+    if (e.s.flags.stun || e.s.flags.noMove) return;   // `Entity.FaceTo`, not forced: no turn while stunned, frozen, asleep, 浮空 or 束缚
+    let n = 0;
+    const col = Math.round(e.x);
+    for (const u of b.allies()) if (u.kind === 'op') n += Math.sign(Math.round(u.x) - col);
+    if (n) face(b, e, n > 0 ? 1 : -1);
+  };
+  return [unblockable(), frontGuard(T(ab, 'Weakness.damage_resistance') ?? 0, (b, e, a) => {
+    // its last step (`Enemy.lastMoveDirVec`: the walk's, not a push's)
+    const dx = e.x - S.px, dy = e.y - S.py, d = hypot(dx, dy);
+    const walked = e.moving && !e.hidden && !S.hid && !unbalancedNow(b, e) && d > 1e-5;
+    S.px = e.x; S.py = e.y; S.hid = !!e.hidden;
+    if (walked) {
+      S.mx = dx / d; S.my = dy / d;
+      // born facing its route's way (Enemy.OnBorn → InitFaceTo), before any listener (`Entity.faceSign`: right unless x < 0)
+      if (!S.born) face(b, e, S.mx < -1e-6 ? -1 : 1);
+      S.born = true;
+    }
+    if (b.time + 1e-9 >= S.next) {
+      S.next = b.time + YUANZAI_LISTEN;
+      listen(b, e);
+    }
+    a.facing = e.faceLr;
+  }), {
+    spawn(b, e) {
+      S.px = e.x; S.py = e.y; S.next = b.time + YUANZAI_LISTEN;
+      face(b, e, -1);
+    },
+    tick(b, e) {
+      if (b.time + 1e-9 < S.showAt) return;
+      S.showAt += every;
+      if (!show?.cast || !canCast(e, false)) return;
+      e.unbalanceUntil = -Infinity;
+      e.palsyUntil = -Infinity;   // `_clearPalsyingBuffBeforeTrigger`
+      const dur = castLength(e, show.cast, show.bb);
+      enemyCastStand(b, e, dur);
+      e.mem.ab.casting = { a: cast, cast: show.cast, until: b.time + dur, open: false };   // (cut: 'enemySkillEnd', enemies.js onSkillCut)
+      cast.casts = /** @type {number} */ (cast.casts) + 1;
+      b.fx('enemySkill', { x: e.x, y: e.y, id: e.id, ability: 'Show', n: cast.casts, ...castView(e, show, true) });
+    },
+  }];
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // this family's part of KITS (content/enemies.js spreads the parts in this order)
 
@@ -1295,10 +1376,8 @@ export const LEADER_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Ob
   enemy_1535_wlfmster: kitWolfLord,                                  // 扎罗 · −30 % damage, 溶血骇惧 ⇒ 远古威慑 rebirth ⇒ ranged double hits
   enemy_10081_mpplai: kitTranslator,                                 // 转译基底·α · damage cancelled; 4th phys / 4th arts hit or blocked ⇒ 2 s change ⇒ 寻仇者 / 特战术师 / 幽灵
   enemy_10144_xdelk_2: kitElk,                                       // 乌顶巨角卢鲁 · 角力对决 charge on its blocker; cut short ⇒ Fail / Fail_stun stand
-  // 圆仔 · PRTS 天赋 "无法攻击/被阻挡；受到来源于正面的物理和法术伤害-80%；自身始终朝向我方干员数量最多的方向" (no attack: applyWay
-  // NONE; its 倒走 / 【炫耀】 is "仅用于演出，无额外效果"): unblockable, faces the bigger crowd, front damage −80 %
-  enemy_2085_skzjxd: (ab) => [unblockable(), frontGuard(T(ab, 'Weakness.damage_resistance') ?? 0, faceCrowd)],
-  enemy_2085_skzjxd_2: (ab) => [unblockable(), frontGuard(T(ab, 'Weakness.damage_resistance') ?? 0, faceCrowd)], // (鸭爵 strategy) same
+  enemy_2085_skzjxd: kitYuanzai,                                     // 圆仔 · unblockable, no attack, front damage −80 %, faces the bigger crowd; walks backwards and shows off
+  enemy_2085_skzjxd_2: kitYuanzai,                                   // (鸭爵 strategy) same
   // 失衡 (pushed / pulled by operators)
   enemy_1328_cbjedi: unbalancedBleed,                                // 弧光锋卫 · bleeds while in its 失衡 state
   enemy_10112_ymgds: (ab) => [unbalanced((b, e) => {                 // 冒失的小弟 · stunned after being unbalanced

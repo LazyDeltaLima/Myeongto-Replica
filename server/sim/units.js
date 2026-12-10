@@ -80,6 +80,9 @@ export class Unit {
     // deploy direction (sim/dir.js; allies: from the board piece, default RIGHT); `facing` is its derived horizontal
     // sign (sprite flip only) — a legacy `init.facing` ±1 still maps to RIGHT / LEFT
     this.dir = normDir(init.dir ?? init.facing);
+    // an enemy its walk does not turn (the client's `Enemy.disableSwitchFaceByMove`: 圆仔, content/enemies/leaders.js): the side
+    // its model faces, −1 left / 1 right — sent as it changes (event 'face') and in UnitInfo; null = its walk turns it
+    this.faceLr = /** @type {number | null} */ (null);
     this.base = {
       maxHp: 1, atk: 0, def: 0, res: 0, aspd: 100, bat: 1, blockCnt: 0, moveSpeed: 0, spRecovery: 1,
       tauntLevel: 0, massLevel: 0, hpRecoveryPerSec: 0, cost: 0, respawnTime: 0, rangeRadius: 0,

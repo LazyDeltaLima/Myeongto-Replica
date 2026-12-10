@@ -685,6 +685,27 @@ export function castClip(e, cast, bb) {
 }
 
 /**
+ * When a skill's cast effects bound to its spell and to its end come (2026-11-27, docs/rules/fx.md 「적 범위 공격의 경고 칸」
+ * 「시전 이펙트의 때」): `spell` = the frame the ability waits for before its spell (castStrikeAt — the client raises
+ * ON_SPELL_ON there), `len` = how long a cast that is no channel lasts (castLength — ON_CAST_END; a channel's is its `dur`),
+ * s from the cast's start, each when known and > 0 (a parallel group's, a sequence's after a projectile: none). The view
+ * plays the effects of those two moments then (render/fxgame.js eskillFx), not as the cast starts. 2026-12-10: the one clip
+ * of a cast that is no channel (castClip, render/units.js onEnemySkill) — `clipAt` s from the cast's start when it comes
+ * later (a sequence's earlier children: 破城者 `SkyProjectile`'s two ticks), `clipLen` its own length when it is a child's.
+ * @param {Unit} e @param {AbSkill} s @param {boolean} plain whether the cast is no three-part channel
+ */
+export function castView(e, s, plain) {
+  if (!s.cast) return null;
+  const sp = castStrikeAt(e, s.cast, s.bb), ln = plain ? castLength(e, s.cast, s.bb) : 0;
+  const cl = plain ? castClip(e, s.cast, s.bb) : null;
+  const r3 = (/** @type {number} */ x) => Math.round(x * 1000) / 1000;
+  return {
+    ...(sp != null && sp > 1e-9 ? { spell: r3(sp) } : null), ...(ln > 1e-9 ? { len: r3(ln) } : null),
+    ...(cl && cl.at > 1e-9 ? { clipAt: r3(cl.at) } : null), ...(cl && !cl.own && cl.len > 1e-9 ? { clipLen: r3(cl.len) } : null),
+  };
+}
+
+/**
  * When the spell of a three-part channel's ability comes, s from the cast's start (castStrikeAt; 공식 클라에서 확인): the ability
  * plays no clip of its own — its ThreePartChannelingAnimation plays the begin clip, the loop for what is left of the
  * ability's time `len` and the end clip (`UpdatePlaybackSpeed`: begin and end squeezed into `len` when longer, the loop
