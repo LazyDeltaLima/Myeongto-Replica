@@ -186,16 +186,26 @@ function SeasonFilter({ value, current, offered, counts, onPick }) {
 }
 
 /**
- * A custom room's chip: how many settings differ from the official ones; pressed (or hovered with a mouse) it shows them
- * — CustomRulesInfo, as the briefing — and 查看全部设置 (the read-only settings dialog). The panel is drawn in the list's
- * frame, not inside the scrolling list (which would cut it), under the chip or over it when there is no room below.
- * @param {{ row: RoomRow, open: boolean, onOpen: (o: CustomOpen | null) => void, anchor: Anchor | null }} p
+ * A custom room's settings that differ from the official ones (customFound), drawn again as the names arrive: the lobby
+ * has not loaded the bonds / leaders / stages, and a room of another season reads its own season's.
+ * @param {RoomRow} row
  */
-function CustomChip({ row, open, onOpen, anchor }) {
-  const size = seatsOf(row.size);
+function useRowCustom(row) {
   const season = seasonOf(row.season);
-  useCustomNames(season); // the lobby has not loaded the bonds / leaders / stages; a room of another season reads its own
-  const found = customFound(row.custom, row.difficulty, size, season);
+  useCustomNames(season);
+  return customFound(row.custom, row.difficulty, seatsOf(row.size), season);
+}
+
+/** @param {RoomRow} row a custom room with its settings (it has the chip) */
+const hasCustom = (row) => row.ruleset?.preset === 'custom' && !!row.custom;
+
+/**
+ * A custom room's chip: how many settings differ from the official ones; pressed (or hovered with a mouse) it shows them
+ * in CustomPanel, which the list draws (PublicRooms).
+ * @param {{ row: RoomRow, open: boolean, onOpen: (o: CustomOpen | null) => void }} p
+ */
+function CustomChip({ row, open, onOpen }) {
+  const found = useRowCustom(row);
   const btn = useRef(/** @type {HTMLButtonElement | null} */ (null));
   return html`<span class="pubroom__cwrap">
     <button type="button" ref=${btn} class=${`pubroom__custom${open ? ' is-open' : ''}`} aria-expanded=${open ? 'true' : 'false'}
@@ -203,22 +213,25 @@ function CustomChip({ row, open, onOpen, anchor }) {
         onPointerEnter=${(/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse' && !open) onOpen({ code: row.code, el: btn.current, hover: true }); }}>
       <span class="rtag rtag--custom">${t('自定义')}</span>${t('设置 {n} 项不同', { n: found.n })}<span class="pubroom__caret" aria-hidden="true">▾</span>
     </button>
-    ${open && anchor ? html`<${CustomPanel} row=${row} found=${found} anchor=${anchor} />` : null}
   </span>`;
 }
 
 /**
- * The custom chip's panel (CustomChip), placed against the list's frame (`anchor`: { frame, chip } rects).
- * @param {{ row: RoomRow, found: ReturnType<typeof customFound>, anchor: Anchor }} p
+ * The custom chip's panel (CustomChip): the differing settings — CustomRulesInfo, as the briefing — and 查看全部设置 (the
+ * read-only settings dialog). Drawn in the list's frame beside the list, never in the room's row: the scrolling list
+ * would cut it, and a row that is a stacking context (a running room's opacity) would hold its z-index under the rows
+ * after it. Placed by `anchor` ({ frame, chip } rects), under the chip or over it when there is no room below.
+ * @param {{ row: RoomRow, anchor: Anchor }} p
  */
-function CustomPanel({ row, found, anchor }) {
+function CustomPanel({ row, anchor }) {
+  const found = useRowCustom(row);
   const { frame, chip } = anchor;
   const below = frame.bottom - chip.bottom;
   const up = below < 160 && chip.top - frame.top > below;
   const style = `left:${Math.max(0, chip.left - frame.left)}px; ${up ? `bottom:${frame.bottom - chip.top + 4}px` : `top:${chip.bottom - frame.top + 4}px`}`;
   return html`<div class=${`pubroom__panel${up ? ' is-up' : ''}`} style=${style} data-testid="pubroom-custom">
     <${CustomRulesInfo} lines=${found.items} class="crs--sm" />
-    <button type="button" class="pubroom__all" onClick=${() => openCustomRules({ rules: row.custom, readonly: true, roomMode: 'coop', difficulty: row.difficulty, size: seatsOf(row.size) })}>
+    <button type="button" class="pubroom__all tapx" onClick=${() => openCustomRules({ rules: row.custom, readonly: true, roomMode: 'coop', difficulty: row.difficulty, size: seatsOf(row.size) })}>
       <${Icon} name="book" />${t('查看全部设置')}
     </button>
   </div>`;
@@ -227,13 +240,12 @@ function CustomPanel({ row, found, anchor }) {
 /**
  * One room (header).
  * @param {{ row: RoomRow, fit: 'fit' | 'quick' | null, other: boolean, busy: string | null, onJoin: (row: RoomRow) => void,
- *   onSpectate: (row: RoomRow) => void, customOpen: boolean, onCustom: (o: CustomOpen | null) => void, anchor: Anchor | null }} p
+ *   onSpectate: (row: RoomRow) => void, customOpen: boolean, onCustom: (o: CustomOpen | null) => void }} p
  */
-function RoomRow({ row, fit, other, busy, onJoin, onSpectate, customOpen, onCustom, anchor }) {
+function RoomRow({ row, fit, other, busy, onJoin, onSpectate, customOpen, onCustom }) {
   const live = row.state === 'match';
   const size = seatsOf(row.size);
   const minutes = Math.max(0, Math.floor((serverNow() - (row.since ?? 0)) / 60000));
-  const custom = row.ruleset?.preset === 'custom' && row.custom;
   const free = openSeats(row) > 0;
   const specFull = (row.spectators ?? 0) >= (row.spectatorSeats ?? 0);
   return html`<li class=${`pubroom${fit === 'fit' ? ' is-fit' : ''}${live ? ' is-live' : ''}`} data-code=${row.code} style=${`--dc:${/** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[row.difficulty] || 'var(--amber)'}`}>
@@ -244,7 +256,7 @@ function RoomRow({ row, fit, other, busy, onJoin, onSpectate, customOpen, onCust
       <span class="pubroom__tags">
         ${fit === 'fit' ? html`<span class="pubroom__fit"><${Icon} name="signal" />${t('匹配对象')}</span>`
           : fit === 'quick' ? html`<span class="pubroom__fit is-quick">${t('快速匹配对象')}</span>` : null}
-        ${custom ? html`<${CustomChip} row=${row} open=${customOpen} onOpen=${onCustom} anchor=${anchor} />` : null}
+        ${hasCustom(row) ? html`<${CustomChip} row=${row} open=${customOpen} onOpen=${onCustom} />` : null}
       </span>
     </span>
     <${RoomSeats} seats=${row.seats} size=${size} />
@@ -288,7 +300,8 @@ export function PublicRooms({ season, pick, onPick, difficulty, ruleset, size, q
   /** @type {Record<string, number>} */
   const counts = { all: rows?.length ?? 0 };
   for (const r of rows || []) counts[seasonOf(r.season)] = (counts[seasonOf(r.season)] ?? 0) + 1;
-  // the custom panel's place: the chip's and the frame's rects (it is drawn in the frame, outside the scrolling list)
+  // the open custom panel: its room, while the list shows it with the chip, and its place (the chip's and the frame's rects)
+  const customRow = custom && [...view.current, ...view.others.flatMap((g) => g.rows)].find((x) => x.row.code === custom.code && hasCustom(x.row))?.row;
   const anchor = custom?.el && frame.current ? { frame: frame.current.getBoundingClientRect(), chip: custom.el.getBoundingClientRect() } : null;
 
   /**
@@ -314,7 +327,7 @@ export function PublicRooms({ season, pick, onPick, difficulty, ruleset, size, q
    * @param {boolean} other
    */
   const row = (x, other) => html`<${RoomRow} key=${x.row.code} row=${x.row} fit=${x.fit} other=${other} busy=${busy} onJoin=${join} onSpectate=${spectate}
-    customOpen=${custom?.code === x.row.code} onCustom=${setCustom} anchor=${custom?.code === x.row.code ? anchor : null} />`;
+    customOpen=${custom?.code === x.row.code} onCustom=${setCustom} />`;
   const empty = !view.current.length && !view.others.length;
 
   return html`<div class=${`pubrooms${rows ? '' : ' is-loading'}`} ref=${frame} data-testid="public-rooms"
@@ -333,7 +346,8 @@ export function PublicRooms({ season, pick, onPick, difficulty, ruleset, size, q
         : toggles}
       </span>
     </header>
-    <ol class="pubrooms__list" ref=${customRef} onScroll=${() => { if (custom) setCustom(null); }}>
+    <div class="pubrooms__body" ref=${customRef}>
+    <ol class="pubrooms__list" onScroll=${() => { if (custom) setCustom(null); }}>
       ${view.current.map((x) => row(x, false))}
       ${view.others.map((g) => [
         html`<li key=${`d-${g.season}`} class="pubrooms__div"><b class=${g.season !== DEFAULT_SEASON ? 'is-new' : ''}>${seasonName(g.season)}</b>
@@ -344,6 +358,8 @@ export function PublicRooms({ season, pick, onPick, difficulty, ruleset, size, q
         : html`<b>${t('目前没有公开联合')}</b><span>${t('点击「开始匹配」等待，或创建公开联合，匹配中的博士会进入空位')}</span>
           <${NewRoom} onCreate=${onCreate} big=${true} testid="pubrooms-new-empty" />`}</li>` : null}
     </ol>
+    ${customRow && anchor ? html`<${CustomPanel} key=${customRow.code} row=${customRow} anchor=${anchor} />` : null}
+    </div>
     <p class="pubrooms__foot"><${Icon} name="info" />${t('「开始匹配」会同时寻找匹配对象联合的空位与等待中的博士 · 列表中的联合可以直接加入')}</p>
   </div>`;
 }

@@ -1389,8 +1389,8 @@ button.ally-card:disabled .ally-card__bar { filter: grayscale(.5) brightness(.8)
    Over 选择模拟协议's left half, its picture and brief blurred under it. A row: the room's mode capsule (the waiting room's
    .rs-mode, room.css, in `--po` units of the event's 1280×720 canvas), host and tags, seats as squares as tall as the
    capsule, state, 参加 / 观战. One grid, the rows subgrids, so the capsule column is the widest capsule's. The custom
-   room's panel is placed against the frame (.pubrooms), outside the scrolling list (which would cut it): nothing between
-   them is positioned. */
+   room's panel is drawn beside the list and placed against the frame (.pubrooms): inside a row the scrolling list would
+   cut it, and a running room's opacity (a stacking context) would put it under the rows after it. */
 .proto-stage.has-rooms > .proto__pic, .proto-stage.has-rooms > .proto-brief { filter: blur(10px) brightness(.38) saturate(.7); pointer-events: none; }
 .proto-stage.has-rooms > .proto-brief { opacity: .5; }
 .pubrooms { --u: .0115rem; --po: .0085rem; position: absolute; inset: calc(var(--u) * 8) 0 calc(var(--u) * 10) 0; z-index: 3; display: flex; flex-direction: column;
@@ -1434,6 +1434,7 @@ button.ally-card:disabled .ally-card__bar { filter: grayscale(.5) brightness(.8)
 .pubrooms__fpanel { position: absolute; z-index: 60; right: 0; top: calc(100% + 6px); display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px;
   background: rgba(10, 14, 13, .97); border: 1px solid var(--line-2); box-shadow: 0 6px 20px rgba(0, 0, 0, .6); }
 .pubrooms__fpanel .pubrooms__tog { min-height: 36px; font-size: 14px; }
+.pubrooms__body { display: contents; } /* the list and the custom room's panel: a press outside both closes the panel */
 .pubrooms__list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; margin: 0; padding: calc(var(--u) * 8) 0 0; list-style: none;
   display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content max-content max-content; align-content: start; column-gap: calc(var(--u) * 14);
   row-gap: calc(var(--u) * 5); scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
