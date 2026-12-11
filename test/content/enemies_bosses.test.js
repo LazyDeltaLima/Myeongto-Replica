@@ -5112,7 +5112,7 @@ test('“萨米的意志”: 冰凌 hits a whole column; 自然涌动 stun + art
   h.runUntil(() => h.hooksOf('statusApplied').some((c) => c.status === 'stun'), e.s.interval + 0.5);
   const st = h.hooksOf('statusApplied').filter((c) => c.status === 'stun');
   assert.equal(st.length, 1);
-  approx(st[0].duration, skb('enemy_9033_acdeer', 'Lasso').bb.projectile_life_time);
+  assert.ok(st[0].duration === Infinity && st[0].target.s.flags.stun, 'held as long as the lasso, no time of its own');
   h.b.sharedBoss.hp = h.b.sharedBoss.maxHp * 0.4;
   h.run(0.5);
   approx(e.s.physTakenMul, 1 - tb('enemy_9033_acdeer', 'Madness.damage_resistance'));
@@ -5164,6 +5164,38 @@ test('“萨米的意志” 自然涌动: casts while its lasso holds (no 冰凌
   c.h.run(3 * c.h.TICK);
   assert.ok(!(c.e.castLeft > 0), 'a stun on the boss cuts the cast');
   assert.ok(!c.w.s.flags.stun && !c.w.findBuff('boss:surge'), 'the lasso\'s stun and damage come off with it');
+});
+
+// docs/rules/sim.md 「투사체가 닿고 멈추는 때」: the lasso (projectile_enemy_smdeer_s) reaches — and gives its buff — in its first
+// turn, the step after the spell, and stops in turn lifeTurns(10 s) = 301; its buff has no time of its own, so 抵抗 does not
+// shorten the stun, it brings the hits sooner (Buff._PreprocessDeltaTime). The fix undone (the buff at the spell, its life and
+// its 抵抗 as seconds) fails every count here.
+test('“萨米的意志” 自然涌动: stun and damage from the step after the spell to turn 301, ten hits; 抵抗 only hastens the hits', () => {
+  const s = skb('enemy_9033_acdeer', 'Lasso');
+  assert.equal(s.bb.projectile_life_time, 10);
+  const go = (resist) => {
+    const ov = { enemy_9033_acdeer: { skills: E.enemy_9033_acdeer.skills.map((k) => (k.prefabKey === 'Doom' ? { ...k, initCooldown: 500 } : k)) } };
+    const h = bossArena({ units: [{ chessId: 't_wall', row: 9, col: 6 }], setup(b) { b.enemyOverrides = ov; } });
+    h.step();
+    const e = put(h, 'enemy_9033_acdeer', [3, 10], { tag: 'boss' }), w = h.unit('t_wall');
+    if (resist) h.b.applyStatus(w, 'resist', { value: resist, source: w });
+    let spell = null;
+    const hits = [];
+    const fx = h.b.fx;
+    h.b.fx = function (type, p) { if (type === 'beam' && p.kind === 'naturalSurge') spell ??= h.b.tickCount; return fx.call(this, type, p); };
+    h.b.on('hit', (c) => { if (c.source === e && c.target === w && spell != null) hits.push(h.b.tickCount - spell); });
+    h.runUntil(() => spell != null, s.initCooldown + e.s.interval + 2);
+    const on = [];
+    // (a step just run is the one before tickCount)
+    for (let k = 0; k < 330; k++) { if (w.s.flags.stun) on.push(h.b.tickCount - 1 - spell); h.step(); }
+    return { on: [on[0], on.at(-1)], hits };
+  };
+  const plain = go(0);
+  assert.deepEqual(plain.on, [1, 300], 'held from turn 1 until it stops in turn 301');
+  assert.deepEqual(plain.hits, Array.from({ length: 10 }, (_, i) => 31 + 30 * i), 'a hit every 30 turns of the buff');
+  const half = go(0.5);
+  assert.deepEqual(half.on, [1, 300], '抵抗 does not shorten it');
+  assert.deepEqual(half.hits, Array.from({ length: 20 }, (_, i) => 16 + 15 * i), 'twice as many hits');
 });
 
 // official client (docs/rules/sim.md 「萨米的意志 冰凌」): SmdeerTileSelector puts the 冰凌 on the stage's top tile of the column,

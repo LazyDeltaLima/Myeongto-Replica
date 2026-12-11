@@ -721,8 +721,9 @@ HEAL_FREE "受到的治疗量变为0"; DESIGN §22.7), `stealthOff` = an enemy �
 (`stealthOff:<source buff key>`, below), `camou` = 迷彩 (below)). `taunt: true` as a flag counts
 as +1 taunt level (DESIGN §5.3).
 
-**Statuses** — `battle.applyStatus(target, key, { duration, source, value, force, refresh, point, stackAs })` (returns true if
-applied); a unit that is 无敌 and 无法选中 at once (flags `invulnerable` + `untargetable`: a 重生 in progress, a hovering or
+**Statuses** — `battle.applyStatus(target, key, { duration, source, value, force, refresh, point, stackAs, buff })` (returns true if
+applied; `buff` = the fields of the caller's own buff the status is part of — its `key`, its `interval` / `onTick`: one buff
+holds both, apart from the plain status of that name, as the client's stun of 【自然涌动】 carries its damage); a unit that is 无敌 and 无法选中 at once (flags `invulnerable` + `untargetable`: a 重生 in progress, a hovering or
 永久无敌 leader part) takes no status from the other side, `force` included (PRTS 无敌 "无法被不同阵营选中" — so the status
 a knocking-out hit carries, 妮芙 S2's fear say, does not land after the 重生's cleanse; since 0.1.1's QA); refused when
 `source` is a ground enemy and the target an airborne 起飞 ally (对地规避, unless `ignoreSelect`); honours

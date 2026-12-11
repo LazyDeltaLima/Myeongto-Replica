@@ -336,6 +336,37 @@ test('假想敌：械 隐秘核心: bouncing shot, 冲击之械 at once, launche
   assert.ok(boss.stats.attacks >= 1 && shots.includes(w) && shots.includes(w2), 'the shot bounced to the other operator');
 });
 
+// docs/rules/sim.md 「투사체가 닿고 멈추는 때」: projectile_enemy_acfnca first sets its box in its first turn, the step after it leaves,
+// and an operator has its buff only while the box meets it; the laser stops with either 冲击之械.
+test('冲击之械\'s laser: on from the step after it leaves, off as an operator is out of it and as one 冲击之械 falls', () => {
+  const go = () => {
+    const { h } = machineField(FNC2);
+    const w = h.unit('t_wall'), w2 = h.unit('t_wall2');
+    let left = null;
+    const fx = h.b.fx;
+    h.b.fx = function (type, p) { if (type === 'link' && p.kind === 'acfncaLaser') left ??= h.b.tickCount; return fx.call(this, type, p); };
+    h.runUntil(() => left != null, 60);
+    return { h, w, w2, at: left };
+  };
+  const buff = (u) => !!u.findBuff('boss:acfncaArea');
+  const { h, w, w2, at } = go();
+  assert.equal(h.b.tickCount - 1, at, 'the step it left in');
+  assert.ok(!buff(w) && !buff(w2), 'nothing in that step');
+  h.step();
+  assert.ok(buff(w) && buff(w2), 'its first turn');
+  const y = w.y;
+  w.y = y + 4;
+  h.step();
+  assert.ok(!buff(w) && buff(w2), 'out of the box: gone in that turn');
+  w.y = y;
+  h.step();
+  assert.ok(buff(w), 'and back');
+  const [L] = alive(h, ARMOR);
+  h.b.kill(L, null);
+  h.step();
+  assert.ok(!buff(w) && !buff(w2) && w.s.aspd === 100, 'one 冲击之械 down: the laser stops at once');
+});
+
 // 冲击之械's prefab boxes (docs/rules/sim.md 「규정 적·보스」 가상적: 기계): its root BoxCollider2D 1 × 2.95 is its hit area
 // (data `hitArea`, read by tools/local-extract/enemy_bindings.py); AuraCheck 2.95 × 0.9 down 0.5 counts the operators of its
 // row and the one below once their 0.25 collider meets it; FalldownImpl's selector 2.95 × 1 hits on its own row only; the

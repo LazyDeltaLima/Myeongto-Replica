@@ -2122,6 +2122,8 @@ function kitGolden() {
  * (CircleCollider2D 0.25, `_maxHitNum` 1) for ATK × `atk_scale_2` (absent → 1) physical — the ally standing there THEN.
  */
 const DEER_DIST = 1, DEER_SUB_LIFE = 1, DEER_SUB_RADIUS = 0.25;
+/** The buff a lasso of 【自然涌动】 holds on its target (kitDeer). */
+const SURGE = 'boss:surge';
 
 /** @param {AbState} ab @param {Unit} e @returns {AbList} */
 function kitDeer(ab, e) {
@@ -2152,6 +2154,14 @@ function kitDeer(ab, e) {
         if (best) b.dealDamage(e2, best, { amount: e2.s.atk * ATK2, type: 'phys', isAttack: true });
       });
     }
+  };
+  // a lasso's buff, enemy_smdeer_lasso_damage: one buff without a time of its own (`lifeTimeType` INFINITY) that stuns and
+  // hits every 1 s. 抵抗 makes a stun's buff run faster (Buff._PreprocessDeltaTime), so it does not shorten this stun but
+  // brings the hits sooner. A unit that takes no stun still takes the hits.
+  const hold = (/** @type {Battle} */ b, /** @type {Unit} */ e2, /** @type {Unit} */ t) => {
+    const buff = { key: SURGE, source: e2, visible: true, interval: Math.max(0.001, 1 - b.resistOf(t) + b.statusTimeAdd(t)),
+      onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e2, unit, { amount: e2.s.atk * (lasso?.bb.atk_scale ?? 0), type: 'arts', canDodge: false, ignoreSelect: true, tags: ['enemyAbility'] }) };
+    if (!b.applyStatus(t, 'stun', { source: e2, resistApplied: true, ignoreSelect: true, buff })) b.addBuff(t, buff);
   };
   const strike = (/** @type {Battle} */ b, /** @type {Unit} */ e2) => {
     P.swing = null;
@@ -2206,7 +2216,10 @@ function kitDeer(ab, e) {
       // the ability's spell, Skill_01_Begin's attack event 1 s in (`atStrike`, content/enemies.js castStrikeAt; until
       // 2026-11-20 as the cast began), none when the cast is cut before it. Their targets are taken as the cast begins (the
       // RangedAttack's `_selectTargetTiming` 0 — UpdateTargets in CastToTarget) and the spell goes to those still alive on
-      // the field (DoCastOnTargets: ValidAndAlive); until 2026-11-20 taken again at the spell.
+      // the field (DoCastOnTargets: ValidAndAlive); until 2026-11-20 taken again at the spell. A lasso gives its buff as it
+      // reaches, in its first turn (the step after the spell; `_alwaysHitTraceTargetInTheEnd`: Projectile.DealProjectileReached
+      // hits the unit it was put on), and stops in turn lifeTurns(projectile_life_time) (docs/rules/sim.md 「투사체가 닿고
+      // 멈추는 때」); until 2026-12-11 both were counted in seconds from the spell.
       name: lasso.name, cd: lasso.cd, icd: lasso.icd, cond: (b) => allTargets(b, e).length > 0,
       projAlive: () => P.lassos.size > 0,
       onCut: () => { for (const l of [...P.lassos]) l.end(); },
@@ -2220,22 +2233,20 @@ function kitDeer(ab, e) {
         for (const t of picks) {
           if (!t.alive || !t.deployed) continue;
           b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'naturalSurge', dur });
-          b.applyStatus(t, 'stun', { duration: dur, source: e2 });
-          const stun = /** @type {Buff[]} */ (t.buffs).find((u) => u.key === 'stun' && u.source === e2) ?? null;
-          const surge = b.addBuff(t, { key: 'boss:surge', duration: dur, interval: 1, visible: true,
-            onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e2, unit, { amount: e2.s.atk * (lasso.bb.atk_scale ?? 0), type: 'arts', canDodge: false, ignoreSelect: true, tags: ['enemyAbility'] }) });
-          const l = {};
-          l.end = () => {
+          let on = false;
+          /** @type {{ end: () => void }} */
+          const l = { end: () => {
             if (!P.lassos.delete(l)) return;
-            watch.cancel(); life.cancel();
-            if (b.time < l.until - 1e-9) {   // stopped early: the projectile's buffs come off with it
-              if (stun && t.buffs.includes(stun)) b.removeBuff(t, stun);
-              if (surge && t.buffs.includes(surge)) b.removeBuff(t, surge);
-            }
-          };
-          l.until = b.time + dur;
-          const life = b.after(dur, l.end);
-          const watch = b.every(TICK, () => { if (!t.alive || !t.deployed || !e2.alive) l.end(); });
+            b.projectiles.stop(rope);
+            for (const u of /** @type {Buff[]} */ (t.buffs).filter((x) => x.key === SURGE && x.source === e2)) b.removeBuff(t, u);
+          } };
+          // its life ends in turn lifeTurns(dur) (onHit); before that each turn asks for its source and its target
+          const rope = b.addProjectile({ from: t, target: t, hitDead: true, turns: lifeTurns(dur), visual: 'none', source: e2, fixed: true, noWipe: true,
+            onTurn: (p) => {
+              if (!e2.alive || !p.target) { l.end(); return true; }
+              if (!on) { on = true; hold(b, e2, t); }
+              return false;
+            }, onHit: l.end });
           P.lassos.add(l);
         }
       },
@@ -2504,8 +2515,8 @@ function kitArmor(ab, e) {
   const thr = T(ab, 'Init.damage_threshold') ?? Infinity, step = T(ab, 'Init.move_step') ?? 0, cap = T(ab, 'Init.max_offset_per_second') ?? 0;
   const slam = ab.sk.FalldownImpl, bound = ab.sk.Bound, launchSk = ab.sk.Launch;
   const F = () => e.mem.fnc || { side: 1, state: 'hover' };
-  /** @type {{ passed: Set<Unit>, triggerX: number | null, aheadCheck: number, fallCheck: number, sawAhead: boolean, acc: number, pending: number, laser: Unit | null }} the kit's state */
-  const P = { passed: new Set(), triggerX: null, aheadCheck: 0, fallCheck: 0, sawAhead: false, acc: 0, pending: 0, laser: null };
+  /** @type {{ passed: Set<Unit>, triggerX: number | null, aheadCheck: number, fallCheck: number, sawAhead: boolean, acc: number, pending: number }} the kit's state */
+  const P = { passed: new Set(), triggerX: null, aheadCheck: 0, fallCheck: 0, sawAhead: false, acc: 0, pending: 0 };
   const ops = (/** @type {Battle} */ b2) => b2.allies().filter((u) => u.alive && u.deployed && u.kind === 'op');
   const ahead = (/** @type {Battle} */ b2, /** @type {boolean} */ self) => { // HasCharacterInCertainDirection: an operator further along its way on the rows of its hit box (its own column with `_includeSelfPos`)
     const c = Math.round(e.x), s = F().side, R = hitRect(e);
@@ -2522,6 +2533,33 @@ function kitArmor(ab, e) {
     b2.fx('explode', { x: e2.x, y: e2.y, r: 0.6, kind: 'acfncaFall', id: e2.id });
     if (best && slam) hurt(b2, e2, best, e2.s.atk * (slam.bb.atk_scale ?? 1), 'phys', { tags: ['acfncaFall'] });
   };
+  // projectile_enemy_acfnca put on the other 冲击之械 `o`: no life of its own (`_lifeTimeType` INFINITY). Each of its turns — the
+  // first one, the step after it leaves, too — it sets its box between the two as they stand (LaserHitBehaviour:
+  // `_updateBoxColliderInterval` 0.03, under a tick); an operator has acfnca_area from the turn the box meets it to the one it
+  // is out again (`_fixDealHitTargetLeft`), and nobody once it stops: either of the two gone (`_stopWhenSourceInvalid`,
+  // `_stopIfTargetDead`). Until 2026-12-11 it held from the very step, 0.15 s on after leaving. [추정·엔진: an operator in the
+  // box that cannot be taken is asked again each turn; the client asks as the collider enters, and whether a resized box
+  // enters anew is the physics engine's]
+  const laser = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ o) => {
+    /** @type {Map<Unit, Buff>} */
+    const inside = new Map();
+    const line = () => b2.fx('link', { x: e2.x, y: e2.y, from: e2.id, to: o.id, kind: 'acfncaLaser', dur: 1 });
+    let n = 0;
+    line();
+    b2.addProjectile({ from: o, target: o, hitDead: true, turns: Number.MAX_SAFE_INTEGER, visual: 'none', source: e2, fixed: true, noWipe: true, onTurn: (p) => {
+      const on = e2.alive && !!p.target;
+      const meets = (/** @type {Unit} */ u) => on && u.alive && u.deployed && laserBoxDist(u.x, u.y, e2.x, e2.y, o.x, o.y, FNC_LASER_HALF) <= ALLY_COLLIDER_RADIUS + 1e-9;
+      for (const [u, buff] of inside) if (!meets(u) || !u.buffs.includes(buff)) { b2.removeBuff(u, buff); inside.delete(u); }
+      if (!on) return true;
+      for (const u of b2.allies()) {
+        if (inside.has(u) || !meets(u) || !areaSelectable(e2, u)) continue;
+        const buff = b2.addBuff(u, { key: 'boss:acfncaArea', visible: true, source: e2, mods: { aspd: bound?.bb.attack_speed ?? 0 } });
+        if (buff) inside.set(u, buff);
+      }
+      if (++n % 30 === 0) line();
+      return false;
+    } });
+  };
   const land = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { // FalldownImpl's cast end
     const f = F();
     f.state = 'down';
@@ -2532,7 +2570,7 @@ function kitArmor(ab, e) {
     setForm(b2, e2, null);
     // Bound: at the other 冲击之械 that has no laser yet (acfnca[casted-proj] on both ends)
     const other = b2.enemies.find((o) => isFncArmor(o) && o !== e2 && o.mem.fnc && o.mem.fnc.host === f.host && !o.mem.fnc.lasered);
-    if (other && !f.lasered) { f.lasered = true; other.mem.fnc.lasered = true; P.laser = other; }
+    if (other && !f.lasered) { f.lasered = true; other.mem.fnc.lasered = true; laser(b2, e2, other); }
   };
   // FalldownImpl (acfnca[falldown-trigger] / IsEnemyReached, the skill cast at once): it stands through Move_A_End (3 s, the
   // clip's time — `_timeMode` 1), strikes at its OnAttack (1.1 s, `_waitForAttackEvent`), and only as the cast ends
@@ -2607,14 +2645,6 @@ function kitArmor(ab, e) {
           P.pending -= d;
           e2.x -= f.side * Math.min(d, Math.max(0, (e2.x - f.host.x) * f.side));
         }
-        const o = P.laser;
-        if (!o) return;
-        if (!o.alive || !isFncArmor(o)) { P.laser = null; return; }   // `_stopIfTargetDead`
-        for (const u of b2.allies()) {
-          if (!u.alive || !u.deployed || !areaSelectable(e2, u) || laserBoxDist(u.x, u.y, e2.x, e2.y, o.x, o.y, FNC_LASER_HALF) > ALLY_COLLIDER_RADIUS + 1e-9) continue;
-          b2.addBuff(u, { key: 'boss:acfncaArea', duration: 0.15, refresh: 'replace', visible: true, mods: { aspd: bound ? bound.bb.attack_speed ?? 0 : 0 } });
-        }
-        if ((/** @type {number | undefined} */ (a.linkAt) ?? -Infinity) <= b2.time - 1 + 1e-9) { a.linkAt = b2.time; b2.fx('link', { x: e2.x, y: e2.y, from: e2.id, to: o.id, kind: 'acfncaLaser', dur: 1 }); }
       },
     },
   ];

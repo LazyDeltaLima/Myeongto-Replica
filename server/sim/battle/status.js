@@ -21,7 +21,7 @@
  * applyStatus's options (see there).
  * @typedef {{ duration?: number | null, source?: Unit | null, value?: number, force?: boolean, refresh?: string,
  *   point?: unknown, resistApplied?: boolean, stackAs?: number, reenter?: boolean, fxTag?: string | number | null, k?: import('../damage.js').SoundKeys | null,
- *   ignoreSelect?: boolean }} StatusOpts
+ *   ignoreSelect?: boolean, buff?: Partial<Buff> }} StatusOpts
  */
 import { COLD_FREEZE_DURATION, LEVITATE_HALF_WEIGHT, RESIST_DEFAULT } from '../constants.js';
 import { makeBuff, STATUS, RESIST_STATUSES } from '../buffs.js';
@@ -222,6 +222,8 @@ export class BattleStatus {
    * `statusApplied` reports the final duration and `entered` (the target did not carry the status before) — or, with
    * `reenter`, entered anyway: a pulse whose own short status the caller re-applies as a fresh one each time (缇缇 S2's
    * sleep ward, DESIGN §24.8); the buff itself is refreshed as usual.
+   * `buff`: the fields of the caller's own buff the status is part of (its `key`, its `interval` / `onTick`): it stands as that
+   * one buff, apart from the plain status of the same name ('boss:surge', 【自然涌动】's stun and damage).
    * A unit that is 无敌 and 无法选中 at once (a 重生 in progress, a hovering or 永久无敌 leader part) takes no status from
    * the other side, `force` included — PRTS 无敌 "无法被不同阵营选中": so a status carried by the very hit that knocked an
    * enemy out does not land after its 重生's cleanse (DESIGN §21.4). A ground enemy's status never lands on an airborne
@@ -304,7 +306,7 @@ export class BattleStatus {
       this._applyValuedStatus(target, key, /** @type {ValuedTpl} */ (tpl), duration, value ?? tpl.valued, source, opts.stackAs, opts.fxTag ?? null);
     } else {
       const mods = tpl.enemyOnlyMods && target.side !== 'enemy' ? null : typeof tpl.mods === 'function' ? tpl.mods(value) : (tpl.mods || null);
-      const b = this.addBuff(target, { key, duration, refresh: opts.refresh ?? 'extend', mods, flags: tpl.flags || null, status: key, visible: true, source, fxTag: opts.fxTag ?? null, k: opts.k ?? null });
+      const b = this.addBuff(target, { key, duration, refresh: opts.refresh ?? 'extend', mods, flags: tpl.flags || null, status: key, visible: true, source, fxTag: opts.fxTag ?? null, k: opts.k ?? null, ...opts.buff });
       if (tpl.attract && b) this._setAttractPoint(target, b, opts.point ?? value, source);
       // 恐惧: the hit position and the source's position of every application (fear.js — the fan of reachable tiles)
       if (key === 'fear' && b && target.side === 'enemy') stampFear(this, target, b, source);
