@@ -165,7 +165,7 @@ export default {
       // (render/fxgame.js boomerangOn: her trail runs on to (tx, ty) at `speed`, then comes back); `k`: as it turns back
       // (NarantS2Movement's own signal, whether she still stands or not)
       battle.fx('boomerangAhead', { x: ctx.x, y: ctx.y, id: unit.id, tx: ctx.x + dx * ahead, ty: ctx.y + dy * ahead, speed: DASH_SPEED, k: [['narant:comeback', ahead / DASH_SPEED]] });
-      battle.addProjectile({ from: { x: ctx.x, y: ctx.y }, to: { x: ctx.x + dx * ahead, y: ctx.y + dy * ahead }, speed: DASH_SPEED, visual: 'boomerang', source: unit, hitDead: true,
+      battle.addProjectile({ from: { x: ctx.x, y: ctx.y }, to: { x: ctx.x + dx * ahead, y: ctx.y + dy * ahead }, turns: Math.max(1, Math.round(ahead / DASH_SPEED / battle.dt)) /* a time, not a point to reach */, visual: 'boomerang', source: unit, hitDead: true,
         onHit: (/** @type {{ x: number, y: number }} */ c) => {
           const back = /** @type {{ x: number, y: number, tx: number, ty: number } | null} */ (ctx.comeBack(c.x, c.y));
           if (!back) return;

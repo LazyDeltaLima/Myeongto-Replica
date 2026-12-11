@@ -7,6 +7,8 @@
 
 import { sortEnemyTargets, aggroCmp, absoluteRangeKeys } from '../../../targeting.js';
 import { TOKEN_IDS } from '../../tokens.js';
+import { lifeTurns } from '../../../projectiles.js';
+import { TICK } from '../../../constants.js';
 import { num, bv, tbb, live, hasPower, ANY, isTok, selectedSkill, batOf, aura } from '../shared/tier6.js';
 import { withDefaultSkill } from '../shared/chessPick.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
@@ -37,7 +39,7 @@ function decayingShield(battle, u, key, total, dur) {
 const AIRSTRIKE_RADIUS = 1.8;
 // 火力电台's bombing: PRTS 新约能天使 天赋 备注 「轰炸半径1.3，单轮多次轰炸之间间隔0.1s」; the client's TalentBomb
 // (`_triggerDelta` 0.1) fires projectile_chr_angel2_t1 (CircleCollider2D radius 1.3, life 0.3 s, hits when it stops)
-const BOMB_RADIUS = 1.3, BOMB_GAP = 0.1, BOMB_DELAY = 0.3;
+const BOMB_RADIUS = 1.3, BOMB_GAP = 0.1, BOMB_DELAY = lifeTurns(0.3) * TICK;   // (the end of its 0.3 s life: projectiles.js)
 
 /** @type {KitFn} */
 function angel2(bb, chess, def) {

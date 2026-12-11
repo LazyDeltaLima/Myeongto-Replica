@@ -43,7 +43,7 @@ const leaf = (url) => String(url).split('/').pop().replace(/\.\w+$/, '');
 const urlsOf = (c) => (Array.isArray(c.or) ? c.or.map((x) => x.u) : [c.u]).filter((u) => typeof u === 'string');
 
 /** What case `c` sounds during its skill, on a clock that runs with the battle. */
-function listen(c, manifest, groups) {
+function listen(c, manifest, groups, after = AFTER_CAST) {
   const { h, u, a, castOnce, skillIndex } = sweepBattle(c, manifest, seeded());
   return onBattleClock((tick) => {
     const played = [];
@@ -56,7 +56,7 @@ function listen(c, manifest, groups) {
       a.ctx.currentTime = t;
       const ev = h.events.splice(0);
       if (castAt == null && u.skill?.activations) castAt = t;
-      inWindow = castAt != null && (!!u.skill?.active || t - castAt <= AFTER_CAST);
+      inWindow = castAt != null && (!!u.skill?.active || t - castAt <= after);
       // the unit's hit on another: not a damage-over-time tick, a drone's addition or an HP loss (the 'dmg' 7th field)
       if (inWindow) hits += ev.filter((e) => e[0] === 'dmg' && e[5] === u.id && e[1] !== u.id && !e[6]).length;
       a.handleBattleEvents(ev);
@@ -100,14 +100,14 @@ describe('a skill whose hits land sounds an impact, across every operator and sk
   });
 
   test('what the sweep found on 2026-11-04 sounds what its banks say, and the sound it replaced does not', () => {
-    const run = (label) => listen(sweepCases().find((x) => x.label === label), manifest, groups).impacts;
-    const only = (label, want) => assert.deepEqual([...new Set(run(label))].sort(), [...want].sort(), label);
+    const run = (label, after) => listen(sweepCases().find((x) => x.label === label), manifest, groups, after).impacts;
+    const only = (label, want, after) => assert.deepEqual([...new Set(run(label, after))].sort(), [...want].sort(), label);
     only('char_2025_shu S3', ['p_imp_drgndfmr_s']);          // the group's Attack child on an enemy, not the Heal child's silence
     only('chess_char_1_18_b', ['p_imp_darksword_n', 'p_imp_heal_n']); // a skill on from deployment keeps its mode
     only('char_1015_aglna2 S1', ['p_imp_arstrnstf_d']);
     only('chess_char_3_13_b', ['p_imp_staffcannon_h']);      // the second shot, though the charge skill ended on the strike
     only('char_1035_wisdel S1', ['p_imp_dkmrcaygn_d', 'p_imp_dkmrcaybm']); // the shot, then its aftershocks
-    only('chess_char_5_15_b', ['p_imp_trshldacy_h', 'p_imp_trshldacy_n']); // the unit landing, then its ticks
+    only('chess_char_5_15_b', ['p_imp_trshldacy_h', 'p_imp_trshldacy_n'], 2); // the unit landing (after its flight), then its ticks a second later
     assert.equal(run('chess_char_5_05_b').filter((f) => f === 'p_imp_wtrbatnchr_s').length, 1, '乌尔比安 S3: the anchor lands once');
   });
 

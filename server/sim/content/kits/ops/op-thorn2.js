@@ -9,7 +9,9 @@ import {
   AURA_IV, AURA_DUR, RING1, num, on, talent, talentRec, traitBb, skillGrid, maxCharges, mods, isOp, selectedId, lazySkills,
   instantKind, whileOn, permBuff,
 } from '../shared/tier5.js';
-import { hypot } from '../../../detmath.js';
+import { hypot, roundHalfEven } from '../../../detmath.js';
+import { stopSteps } from '../../../projectiles.js';
+import { shotEnds } from '../../../../../shared/shotFlight.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -215,7 +217,7 @@ function roadTiles(battle, cnt) {
 const ROAD_CACHE = new WeakMap();
 
 /**
- * GuardZone: an S1 alchemy unit's zone on an ally's tile; SeaZone: S3's area. `atk`: the ATK cached as it was thrown (see `unitAtk`).
+ * GuardZone: an S1 alchemy unit's zone on an ally's tile, from its reach; SeaZone: S3's area. `atk`: the ATK cached as it was thrown (see `unitAtk`).
  * @typedef {{ type: 'guard', r: number, c: number, x: number, y: number, t: number, acc: number, dur: number, atk: number,
  *   key: string, defKey?: string }} GuardZone
  * @typedef {{ type: 'sea', anchors: Unit[], area: SeaArea, t: number, acc: number, dur: number, atk: number,
@@ -227,7 +229,8 @@ export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 引星棘刺 — S2 解构涌潮 (instant / 2 charges elite): throws an alchemy unit at the target: for 12/15 s ground enemies
   // around it get healing ×0.5, take 120/140 % ATK arts per second, allies recover 12/15 % ATK per second; the unit drifts
-  // along the throw direction and its radius grows. T1 心相: ATK +10 %, +3 s when another op is in range.
+  // along the throw direction and its radius grows, both for `remaining_time` s. S1's and S2's unit flies first (`throwUnit`):
+  // its area works, and its `projectile_delay_time` runs, from its reach. T1 心相: ATK +10 %, +3 s when another op is in range.
   // T2 视界: allies ASPD +5, enemies −5 (doubled on straight roads ≥ 6 tiles). Module (elite): +0.1 SP/s with a unit out.
   // S1 度算浪波 (instant): an alchemy unit thrown at the ally in her range with the lowest HP ratio: for
   // projectile_delay_time s (+3 s 心相) allies on the landing tile and the 8 around it get DEF +def and recover
@@ -245,7 +248,12 @@ export default {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tm = talent(chess, -1);
     const sid = selectedId(chess, def);
     const baseDur = num(bb.projectile_delay_time, num(bb.remaining_time, 12));
-    const r0 = num(bb.projectile_range, 1.1), grow = num(bb.value), speed = num(bb.projectile_move_speed);
+    const r0 = num(bb.projectile_range, 1.1), speed = num(bb.projectile_move_speed);
+    // S2's circle grows by `value` × its first radius a second (공식 클라에서 확인: ScalableAuraHitBehaviour.Init — the radius
+    // `projectile_range` × `value`, added to the collider's by Range.UpdateExtend); that and the drift last
+    // `remaining_time` s from the reach (its and Thorn2S2AdvancedMovement's move timer), which 心相 does not lengthen
+    // (thorn2_t_1 writes `projectile_delay_time` alone)
+    const grow = r0 * num(bb.value), moveFor = num(bb.remaining_time, baseDur);
     const healMul = Math.max(0, num(bb.heal_scale, 1));
     // The ATK an alchemy unit works with is hers as it is thrown, kept for its whole life (projectile_chr_thorn2_s1 / _s2 /
     // _s3_polygon each carry `CacheAtkToBBBehaviour`, whose Init stores the owner's ATK as the projectile is made): a buff
@@ -260,6 +268,30 @@ export default {
     // AutoLoadBoxRange whose `_extendable` is off: her own range without any 攻击距离 extend (공식 클라에서 확인; battle.ownRangeKeys)
     /** @param {Battle} battle @param {Unit} unit */
     const extend = (battle, unit) => (battle.alliesInGrid(unit, { own: true, ignoreAllyTargetFree: true }).some((a) => a !== unit && isOp(a)) ? Math.min(num(t0.projectile_extend), num(t0.projectile_extend_max, Infinity)) : 0);
+    /**
+     * S1 / S2's alchemy unit thrown at `t` (a unit, or S2's tile): projectile_chr_thorn2_s1 / _s2, TRACE_TARGET_WITH_SPEED from
+     * her muzzle to `t`'s hit point (the record's own shot). As it reaches — `_onlyCheckHitWhenReachTarget`: nothing on the
+     * way — `onReach` makes its area there, which lives `dur` s more (공식 클라에서 확인: AdvancedMovement.DoCheckReached →
+     * projectiles.js stopSteps; the time is read from the throw's own blackboard copy, so `dur` is the one of the cast). The
+     * 'zone' fx goes at the throw (the view flies the unit: `flight` s) and again, under the same `key`, as it reaches, with
+     * its REACH and, as the area ends, its STOP (docs/rules/audio.md 「스킬·재능 투사체 소리」)
+     * @param {Battle} battle @param {Unit} unit @param {Unit | { x: number, y: number }} t @param {0 | 1} i its skill
+     * @param {{ key: string, r: number, dur: number, onReach: (x: number, y: number, dur: number) => { v?: number[] } | void }} o
+     */
+    const throwUnit = (battle, unit, t, i, { key, r, dur, onReach }) => {
+      const shot = def?.shot?.skills?.[i];
+      if (!shot || !(shot.speed > 0)) throw new Error(`char_1039_thorn2: no flying skill shot ${i} in its record (tools/build-data.mjs opShot)`);
+      const foe = 'side' in t ? t : null;
+      const ends = shotEnds(shot, unit, foe ? { x: t.x, y: t.y, dir: foe.side === 'enemy' ? null : foe.dir, hitAt: foe.def?.hitAt, mode: foe.mode ?? null } : { x: t.x, y: t.y });
+      const flight = hypot(t.x + ends.to[0] - unit.x - ends.from[0], t.y + ends.to[1] - unit.y - ends.from[1]) / shot.speed;
+      const life = stopSteps(dur) * battle.dt;
+      battle.fx('zone', { x: t.x, y: t.y, id: unit.id, r, duration: flight + life, flight, key });
+      battle.addProjectile({ from: unit, ...(foe ? { target: foe } : { to: { x: t.x, y: t.y } }), speed: shot.speed, ends, visual: 'none', source: unit, hitDead: true,
+        onHit: (/** @type {{ x: number, y: number }} */ c) => {
+          const more = onReach(c.x, c.y, life);
+          battle.fx('zone', { x: c.x, y: c.y, id: unit.id, r, duration: life, key, reach: 1, ...more, k: [`thorn2:s${i + 1}`, [`thorn2:s${i + 1}stop`, life]] });
+        } });
+    };
     // S3 ramp: value after `steps` intervals, clamped towards the max ("效果逐渐提升…15秒后达到最大")
     /** @param {unknown} base @param {unknown} per @param {unknown} max @param {number} steps */
     const ramp = (base, per, max, steps) => {
@@ -322,13 +354,10 @@ export default {
               && battle.allySelectable(a, unit, { ignoreAllyTargetFree: true })).sort((a, b) => a.hpRatio - b.hpRatio || b.deploySeq - a.deploySeq || a.id - b.id)[0];
             if (!t) return;
             const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;   // its regen buff ("效果均可叠加")
-            /** @type {GuardZone} */
-            const z = { type: 'guard', r: t.tileR, c: t.tileC, x: t.x, y: t.y, t: 0, acc: 0, dur: num(bb.projectile_delay_time, 6) + extend(battle, unit), atk: unitAtk(unit), key };
-            (unit.mem.zones ??= []).push(z);
-            // its sounds (2026-12-08, official client): the unit's REACH as it lands, and its STOP as the zone ends — its
-            // AdvancedMovement (TRACE_TARGET_WITH_SPEED, `_lifeTime` 100) reaching the ally makes it live the blackboard's
-            // `projectile_delay_time` (the skill's, with 心相's extension) more (`DoCheckReached` → `EnsureLifeTime`)
-            battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: RING1, duration: z.dur, k: ['thorn2:s1', ['thorn2:s1stop', z.dur]] });
+            const atk = unitAtk(unit);
+            throwUnit(battle, unit, t, 0, { key, r: RING1, dur: num(bb.projectile_delay_time, 6) + extend(battle, unit), onReach: (x, y, dur) => {
+              (unit.mem.zones ??= []).push(/** @type {GuardZone} */ ({ type: 'guard', r: roundHalfEven(y), c: roundHalfEven(x), x, y, t: 0, acc: 0, dur, atk, key }));
+            } });
           },
         }),
         skchr_thorn2_3: () => ({
@@ -433,18 +462,18 @@ export default {
               }
             }
             if (!t) return;
-            const extra = extend(battle, unit);
-            // it drifts away from her deployment tile ("移动方向始终为远离棘刺部署位置中心的方向")
-            const dx = t.x - unit.x, dy = t.y - unit.y, len = hypot(dx, dy) || 1;
             // `key`: the fx re-sent every second as the unit drifts and grows is this one zone — the client updates it in
             // place instead of stacking a new layer each second (render/fx/zones.js; community report of 2026-10-06)
             const key = `thorn2:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;
-            const z = { x: t.x, y: t.y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur: baseDur + extra, atk: unitAtk(unit), key };
-            (unit.mem.zones ??= []).push(z);
-            // its landing (projectile_chr_thorn2_s2 REACH) and its STOP as the zone ends (2026-12-08, official client): its
-            // Thorn2S2AdvancedMovement keeps AdvancedMovement's `DoCheckReached` — on reaching it lives the blackboard's
-            // `projectile_delay_time` (with 心相's extension) more, drifting (its own `DealReached` / `OnTick` only move it)
-            battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: r0, duration: z.dur, key, reach: 1, k: ['thorn2:s2', ['thorn2:s2stop', z.dur]] });
+            const atk = unitAtk(unit), x0 = unit.x, y0 = unit.y;
+            throwUnit(battle, unit, t, 1, { key, r: r0, dur: baseDur + extend(battle, unit), onReach: (x, y, dur) => {
+              // it drifts away from her deployment tile ("移动方向始终为远离棘刺部署位置中心的方向"): from where she stood at the throw to
+              // where it reached (Thorn2S2AdvancedMovement.DealReached)
+              const dx = x - x0, dy = y - y0, len = hypot(dx, dy) || 1;
+              const z = { x, y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur, atk, key };
+              (unit.mem.zones ??= []).push(z);
+              return { v: [z.vx, z.vy] };
+            } });
           },
         }),
       }),
@@ -548,9 +577,10 @@ export default {
             z.t += AURA_IV;
             z.acc += AURA_IV;
             if (z.type) { tickSpecial(battle, unit, z, seaHits); continue; }
-            z.x = Math.max(R.c0, Math.min(R.c1, z.x + z.vx * AURA_IV));
-            z.y = Math.max(R.r0, Math.min(R.r1, z.y + z.vy * AURA_IV));
-            const r = r0 + grow * z.t;
+            const step = Math.max(0, Math.min(AURA_IV, moveFor - (z.t - AURA_IV)));
+            z.x = Math.max(R.c0, Math.min(R.c1, z.x + z.vx * step));
+            z.y = Math.max(R.r0, Math.min(R.r1, z.y + z.vy * step));
+            const r = r0 + grow * Math.min(z.t, moveFor);
             const foes = battle.foesInRadius(z.x, z.y, r).filter((e) => !e.isFlying);
             for (const e of foes) battle.addBuff(e, { key: 'thorn2:rot', duration: AURA_DUR, mods: { healingTakenMul: healMul } });
             if (z.acc >= 1 - 1e-9) {

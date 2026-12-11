@@ -1138,9 +1138,9 @@ test('寒檀 S2: ice spikes on random range tiles every 0.5 s — 65 % ATK arts 
   assert.ok(spikes >= 9 && spikes <= 11, `≈ 2 spikes/s (${spikes})`);
   const ice = tagged(h, 'iceSpike');
   assert.ok(ice.length > 0);
-  // the impact lands 0.6 s after the icicle appears (client projectile_chr_sntlla_s2: `_delayTime` 0.6 after it reaches)
-  assert.equal(u.def.shot.skills[1].land, 0.6);
-  assert.ok(Math.abs(ice[0].t - (spikeT[0] + 0.6)) <= 1 / 30 + 1e-6, `impact ${ice[0].t - spikeT[0]} s after the icicle`);
+  // the impact: it reaches in the next step and stops `_delayTime` 0.6 s (18 frames) later, after that step's units (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)
+  assert.equal(u.def.shot.skills[1].turns, 19);
+  assert.ok(Math.abs(ice[0].t - (spikeT[0] + 19 / 30)) <= 1e-6, `impact ${ice[0].t - spikeT[0]} s after the icicle`);
   for (const c of ice) approx(c.amount, atk0 * bb['attack@atk_scale'], 1e-6);
   assert.ok(h.hooksOf('statusApplied').some((c) => c.status === 'cold' && c.t >= t && c.duration === bb['attack@cold']));
   assert.ok(!h.hooksOf('damaged').some((c) => c.source === u && c.dmg.isAttack && !(c.dmg.tags || []).includes('iceSpike') && c.t > t + 0.1), 'no normal attacks during S2');
@@ -1470,6 +1470,10 @@ test('引星棘刺 S2: with no enemy in range the unit is thrown at the farthest
   u.skill.gainSp(1000);
   assert.ok(u.skill.activate('test'));
   h.strike(u);
+  assert.equal(u.mem.zones, undefined, 'nothing works before it reaches (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)');
+  const t0 = h.b.time;
+  assert.ok(h.runUntil(() => u.mem.zones?.length, 1));
+  assert.ok(h.b.time - t0 > 0.12 && h.b.time - t0 < 0.25, `2 tiles at 10 tiles / s (${h.b.time - t0})`);
   const z = u.mem.zones[0];
   assert.ok(z, 'a unit was thrown');
   assert.deepEqual([z.y, z.x], [10, 5]);
@@ -1490,6 +1494,7 @@ test('引星棘刺 S2: a flyer in range is no target — the unit goes to the fa
   u.skill.gainSp(1000);
   assert.ok(u.skill.activate('test'));
   h.strike(u);
+  h.runUntil(() => u.mem.zones?.length, 1);
   const z = u.mem.zones[0];
   assert.ok(z, 'a unit was thrown');
   assert.deepEqual([z.y, z.x], [10, 5], 'to the tile, not at the flyer on 10,4');
@@ -1511,6 +1516,7 @@ test('引星棘刺 S2: a ground target fallen before the strike — another grou
     h.b.dealDamage(null, e0, { type: 'true', amount: 1e8 });
     assert.ok(!e0.alive);
     h.strike(u);
+    h.runUntil(() => u.mem.zones?.length, 1);
     const z = u.mem.zones[0];
     assert.ok(z, 'a unit was thrown');
     assert.deepEqual([z.y, z.x], second ? [e1.y, e1.x] : [10, 4], second ? 'at the ground enemy around the fallen one' : 'on the fallen target\'s tile');

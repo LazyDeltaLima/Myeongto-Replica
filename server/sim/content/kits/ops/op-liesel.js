@@ -15,6 +15,8 @@
 
 import { num, talentBb, skillRec, up, instantKind } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
+import { lifeTurns } from '../../../projectiles.js';
+import { TICK } from '../../../constants.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -25,8 +27,8 @@ const S1 = 'skchr_liesel_1';
 const S2 = 'skchr_liesel_2';
 /** PRTS 备注 of S1 and S2: 溅射半径1.7. */
 export const SKILL_SPLASH = 1.7;
-/** After the shot leaves, in order (PRTS 备注 of S2; the prefabs' `_delayToStart` + 0.1). */
-export const LANDS = Object.freeze([1.2, 1.6, 2.0]);
+/** After the shot leaves, in order (PRTS 备注 of S2): each hits as it stops, at the end of its `_lifeTime` (projectiles.js lifeTurns). */
+export const LANDS = Object.freeze([1.2, 1.6, 2.0].map((life) => lifeTurns(life) * TICK));
 const LOCK = 1.5;
 const DOT = 'liesel_s_2[dot]';
 /** @param {KitChess} chess @param {string} id */

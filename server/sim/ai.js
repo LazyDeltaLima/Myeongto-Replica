@@ -893,6 +893,7 @@ export function opShot(u, target = null) {
   if (shot.combat && target && target.blockedBy === u) return NO_FLIGHT;
   return shot;
 }
+/** @type {Readonly<{ key: null, move: string, speed: number, delay: number, turns?: number, wait?: number, trace?: boolean, from?: undefined }>} */
 const NO_FLIGHT = Object.freeze({ key: null, move: 'NONE', speed: 0, delay: 0 });
 
 /**
@@ -957,8 +958,8 @@ export function performAttack(b, u, prof, targets, opts = null) {
     if (isHeal) {
       // a heal shot heals as it reaches its ally (赫默's projectile_silent); one that died meanwhile is not healed
       const on = !!(u.skill && u.skill.active);
-      if (shot && shot.speed > 0) b.addProjectile({ from: u, target: t, speed: shot.speed, visual: prof.projectile, source: u, ends: shotEndsOf(u, t, shot), onHit: (/** @type {ShotHit} */ c) => { if (c.target) doHeal(b, u, prof, c.target, on); } });
-      else if (shot && shot.delay > 0) b.after(shot.delay, () => { if (t.alive && t.deployed) doHeal(b, u, prof, t, on); });
+      if (shot && shot.speed > 0) b.addProjectile({ from: u, target: t, speed: shot.speed, visual: prof.projectile, source: u, wait: shot.wait, ends: shotEndsOf(u, t, shot), onHit: (/** @type {ShotHit} */ c) => { if (c.target) doHeal(b, u, prof, c.target, on); } });
+      else if (shot?.turns) b.addProjectile({ from: t, target: t, turns: shot.turns, visual: 'none', source: u, onHit: (/** @type {ShotHit} */ c) => { if (c.target) doHeal(b, u, prof, c.target, on); } });
       else doHeal(b, u, prof, t);
       continue;
     }
@@ -967,31 +968,29 @@ export function performAttack(b, u, prof, targets, opts = null) {
     if (ranged && foe && prof.projectile === 'boomerang') {
       throwBoomerang(b, u, prof, t, info);
     } else if (ranged && foe && shot && !(shot.speed > 0)) {
-      // no flight (能天使's Default attack, 夕, an AttachToTarget shot): the hit at the strike, an AttachToTarget's
-      // `_delayToStart` after it — or its `land` (one that is not instant: 迷迭香 S2 at the end of its 1.2 s life,
-      // 寒檀 S2 0.6 s after it reaches; tools/local-extract/enemy_projectiles.py attach_land)
+      // no flight: the hit at the strike (no projectile, or one without a movement: 能天使's Default attack, 夕), or in the
+      // turn an AttachToTarget's comes (projectiles.js attachTurns: it reaches in its own first turn, the next step, or after
+      // its `_delayToStart`; 迷迭香 S2 hits at the end of its 1.2 s life)
       // A shot that lands later carries the attack as it was fired (the client's projectile holds its own hit behaviours):
       // the profile is copied now, so a skill ending meanwhile (迷迭香 S2's splash radius and aftershocks) does not change it.
-      const wait = shot.land ?? shot.delay;
-      if (wait > 0) {
+      if (shot.turns) {
         const fired = { ...prof };
         // A splash AttachToTarget (烛煌 S3, 维什戴尔 S2, 迷迭香 S2) is put on its target's spot once (`_keepUpdate` 0) and
         // does not stop when the target dies (`_stopIfTargetDead` 0): its collider (the splash radius) hits the enemies
         // around that spot as it stops / reaches (HitBehaviour), whether its target is still there or not; a `trace` one
         // hits its live target wherever it stands too (Projectile._DealHitTraceTarget: ValidAndAlive) — official client
         const x0 = t.x, y0 = t.y, spot = fired.splashRadius > 0;
-        b.after(wait, () => {
-          const live = t.alive && !t.hidden;
-          if (!spot) { if (live) resolveHit(b, u, fired, t, info, t.x, t.y); return; }
-          const main = live && (shot.trace || b.foesInRadius(x0, y0, fired.splashRadius, true).includes(t)) ? t : null;
+        b.addProjectile({ from: t, to: spot ? { x: x0, y: y0 } : null, target: spot ? null : t, turns: shot.turns, visual: 'none', source: u, onHit: (/** @type {ShotHit} */ c) => {
+          if (!spot) { if (c.target) resolveHit(b, u, fired, c.target, info, c.x, c.y); return; }
+          const main = t.alive && !t.hidden && (shot.trace || b.foesInRadius(x0, y0, fired.splashRadius, true).includes(t)) ? t : null;
           resolveHit(b, u, fired, main, { ...info, spot: true }, x0, y0);
-        });
+        } });
       }
       else resolveHit(b, u, prof, t, info, t.x, t.y);
     } else if (ranged && foe) {
       const speed = shot ? shot.speed : (/** @type {Readonly<Record<string, number>>} */ (PROJECTILE_SPEEDS)[prof.projectile] ?? PROJECTILE_SPEED);
       // projectiles land even if the shooter died meanwhile (damage is credited to it)
-      b.addProjectile({ from: u, target: t, speed, visual: prof.projectile, source: u, hitDead: prof.splashRadius > 0, ends: shotEndsOf(u, t, shot),
+      b.addProjectile({ from: u, target: t, speed, visual: prof.projectile, source: u, hitDead: prof.splashRadius > 0, wait: shot?.wait, ends: shotEndsOf(u, t, shot),
         onHit: (/** @type {ShotHit} */ c) => resolveHit(b, u, prof, c.target, c.projectile?.cachedAtk ? { ...info, cachedAtk: c.projectile.cachedAtk } : info, c.x, c.y) });
     } else if (prof._fortressMelee && prof.splashRadius > 0 && opShot(u, t) === NO_FLIGHT) {
       // a 要塞's blow at the enemy it blocks, where its mode's blocked attack fires no projectile (the official
@@ -1947,7 +1946,7 @@ export function enemyShot(e) {
  * current position at `_speed` (the client's ParacurveMovement.OnInit: flight time = horizontal distance / speed; the
  * height only draws the arc); a HARPOON line (HarpoonMovement) extends to it at `_speed`; FIXED_DIRECTION is flown at
  * its speed towards the target it was aimed at [추정: no enemy normal attack in the mode flies one but 萨米的意志's, which
- * its kit resolves]. 0 = it does not fly: ATTACH (AttachToTarget — on the target, after `_delayToStart`) and NONE.
+ * its kit resolves]. 0 = it does not fly: ATTACH (AttachToTarget — on the target, its hit in its `turns`-th turn) and NONE.
  * @param {{ move?: string, speed?: number } | null | undefined} shot
  */
 export function shotSpeed(shot) {
@@ -2058,6 +2057,9 @@ function enemyStrike(b, e, radius, reach, own) {
     if (rangedShot && hypot(t.x - e.x, t.y - e.y) > 0.75) {
       const shot = enemyShot(e);
       b.addProjectile({ from: e, target: t, speed: shotSpeed(shot), visual: 'enemy', source: e, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, onHit: (/** @type {ShotHit} */ c) => hit(c.target, true) });
+    } else if (enemyShot(e)?.turns && radius > 0) {
+      // an AttachToTarget: on its target as it leaves, its hit in the next step (projectiles.js attachTurns)
+      b.addProjectile({ from: t, target: t, turns: enemyShot(e)?.turns, visual: 'none', source: e, fixed: true, noWipe: true, onHit: (/** @type {ShotHit} */ c) => { if (c.target) b.dealDamage(e, c.target, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile: true }); } });
     } else hit(t);
   }
   if (b._hooks.attack) b.emit('attack', { attacker: e, targets, targetDeployments, isSkill: false });

@@ -907,8 +907,8 @@ test('迷迭香 S2 (client projectile_chr_rosmon_s2, AttachToTarget reached at t
     setup(b) { b.on('attack', (c) => { if (c.attacker.defId === 'chess_char_6_12_a') atkT.push({ t: b.time, s2: !!c.attacker.skill?.active }); }); },
   });
   const u = h.unit('chess_char_6_12_a');
-  const land = u.def.shot.skills[u.def.skill.index].land;
-  assert.equal(land, 1.2);
+  const turns = u.def.shot.skills[u.def.skill.index].turns, land = turns / 30;
+  assert.equal(turns, 37, '36 ticks of the client are just under its 1.2 s of life (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)');
   assert.ok(h.runUntil(() => u.skill.active, 10));
   // (the S2 mode's attack is ready at the cast, so its last attack lands 0.13 s before the skill ends: 0.3 s shorter puts
   // that one in flight as the skill ends)

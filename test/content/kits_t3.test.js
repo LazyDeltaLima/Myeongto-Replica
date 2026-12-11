@@ -829,8 +829,9 @@ test('3_17 流星 / 3_19 伺夜 with their 特质 弱点伤害: kit damage is re
   assert.ok(mine.length > 0);
   const A = v.s.atk * tb.atk_scale;
   assert.ok(A - (300 - t1.def_penetrate_fixed) > A * 0.6 && A - 300 < A * 0.6, 'the scenario discriminates');
-  assert.equal(mine[0].type, 'phys');
-  approx(mine[0].amount, A - (300 - t1.def_penetrate_fixed), 1e-6, 'phys with the pack DEF ignore');
+  // (the first shot may land before the pack blocks it)
+  assert.equal(mine.at(-1).type, 'phys');
+  approx(mine.at(-1).amount, A - (300 - t1.def_penetrate_fixed), 1e-6, 'phys with the pack DEF ignore');
   done(g);
 });
 

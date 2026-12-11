@@ -67,6 +67,7 @@
 import { num, traitBb, skillRec, up, statBuff, betterEnemyTiles, summonTiles } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
+import { attachStopTime } from '../../../projectiles.js';
 import { hasHp, isHpLoss } from '../../../damage.js';
 /** @import { KitFns, KitChess, KitSpec, Bb, DmgRec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -91,9 +92,9 @@ const MINE_RADIUS = 1.35;
 const MINE_DELAY = 1.5;
 /** 此面向敌's lifetime when its token record carries none (token talent `duration`: 120 s). */
 const MINE_LIFE = 120;
-/** PRTS S3 备注 "爆炸半径为1.2，延迟3s引爆". */
+/** PRTS S3 备注 "爆炸半径为1.2，延迟3s引爆": it stops 3 s after it reached its target, the step after it was fired (projectiles.js). */
 const BOMB_RADIUS = 1.2;
-const BOMB_DELAY = 3;
+const BOMB_DELAY = attachStopTime(3);
 /** 设伏 ART-Y: one ATK stack every second from the deployment (PRTS 备注 "部署后每秒获得一层"). */
 const RAMP_IV = 1;
 const AMBUSH_KEY = 'cqbw_t_1[evade]';   // (the client key: the status path holds its overrideEffectKey cqbw_buff_01_start)

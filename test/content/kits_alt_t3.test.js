@@ -1167,7 +1167,7 @@ test('3_19 伺夜 精锐 module TAC-Y: ×165 % on pack-blocked enemies; "援军�
   assert.equal(e.blockedBy, w);
   approx(w.s.taunt, w.base.tauntLevel ?? 0, 1e-9, 'the pack itself keeps its taunt level');
   assert.equal(e.s.taunt, 1, 'the enemy it blocks: taunt_level +1');
-  approx(atkHits(h, u, false)[0].amount, u.s.atk * tb.atk_scale, 1e-6, 'trait ×1.65');
+  approx(atkHits(h, u, false).at(-1).amount, u.s.atk * tb.atk_scale, 1e-6, 'trait ×1.65');   // (the first shot may land before the pack blocks it)
   const taken = h.hooksOf('damaged').find((c) => c.target === w && c.source === e);
   approx(taken.amount, 400 - w.s.def, 1e-6, 'no TAC-X damage cut');
   // released (the pack is withdrawn) ⇒ the mark goes away

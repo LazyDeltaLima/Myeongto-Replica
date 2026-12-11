@@ -18,9 +18,12 @@
 // `ends` { from: [dx, dy], to: [dx, dy] } (shared/shotFlight.js shotEnds): the shot leaves `from` that far off (its
 // muzzle on the board) and flies to that far off its target (the target's hit point) — the official flight between the
 // two mount points (docs/rules/sim.md 「투사체의 출발·도착 점」); it still lands on the target's own spot (onHit x, y).
+// A flying shot lands in the turn that brings it within REACH of there (docs/rules/sim.md 「투사체가 닿고 멈추는 때」).
+// `wait`: turns it only waits before it flies (`_delayToStart`: waitTurns). `turns`: a shot that does not fly (the client's
+// AttachToTarget, put on its target as it is made) lands in its `turns`-th turn (attachTurns), where its target stands then.
 
-import { PROJECTILE_SPEED } from './constants.js';
-import { hypot } from './detmath.js';
+import { PROJECTILE_SPEED, TICK } from './constants.js';
+import { hypot, roundHalfEven } from './detmath.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit } from './units.js' */
 /** @import { HitInfo } from './ai.js' */
@@ -31,11 +34,50 @@ import { hypot } from './detmath.js';
 /**
  * A shot's options (the header): the fields ProjectileSystem.add reads.
  * @typedef {{ from?: { x?: number, y?: number, id?: number } | null, to?: { x: number, y: number } | null, target?: Unit | null,
- *   dir?: { x: number, y: number } | null, ends?: { from?: readonly number[], to?: readonly number[] } | null, speed?: number,
+ *   dir?: { x: number, y: number } | null, wait?: number, turns?: number, ends?: { from?: readonly number[], to?: readonly number[] } | null, speed?: number,
  *   visual?: string, source?: Unit | { x: number, y: number, id?: number } | null, hitDead?: boolean, fixed?: boolean, noWipe?: boolean, data?: unknown, maxAge?: number,
  *   onHit?: ((c: ShotCtx) => unknown) | null, onExpire?: ((c: ShotCtx) => unknown) | null, onWipe?: ((c: ShotCtx) => unknown) | null,
  *   sweep?: ((p: Projectile) => Unit | null | undefined) | null, [key: string]: unknown }} ShotOpts
  */
+
+/** A flying projectile has reached its target point this near it (the client's BasicMovement / AdvancedMovement /
+ * ParacurveMovement.DoCheckReachedInternal: `CheckDistance` 0.1, asked after each turn's move). */
+export const REACH = 0.1;
+
+/** The client's battle tick (its fixed time step as 32.32 fixed point): just under 1/30, so 36 of them do not make 1.2 s. */
+const CLIENT_TICK = 143165440 / 4294967296;
+/**
+ * The turns a projectile only waits for its movement's `_delayToStart` (AttachToTarget / AdvancedMovement.CheckStartTick:
+ * each turn takes a tick off it while more than 1e-5 is left): it reaches or first flies in the turn after them.
+ * @param {number} delay
+ */
+export const waitTurns = (delay) => (delay > 1e-5 ? Math.ceil((delay - 1e-5) / CLIENT_TICK) : 0);
+/** The turn in which a projectile's LIMITED `_lifeTime` ends it (Projectile.OnTick: its time, a tick more each turn, ≥ the life). @param {number} life */
+export const lifeTurns = (life) => Math.max(1, Math.ceil(life / CLIENT_TICK));
+/**
+ * Steps from the one a projectile reaches in to the start of the first one after its stop, `_delayAfterReached` /
+ * `projectile_delay_time` `sec` later: the stop is a battle coroutine started as it reaches (AttachToTarget.OnTick,
+ * AdvancedMovement.DoCheckReached → AsyncUtil.WaitForFixedSeconds) of `sec` ÷ tick frames, rounded half to even, at least
+ * one; the coroutine pass of the reaching step counts the first. A timer set in the reaching turn, `stopSteps(sec)` × TICK
+ * later, runs right after it. @param {number} sec
+ */
+export const stopSteps = (sec) => Math.max(1, roundHalfEven(sec / CLIENT_TICK));
+/**
+ * Seconds (a `battle.after` time) from firing an AttachToTarget that reaches in its first turn — the next step — to its stop,
+ * `sec` after it reached (stopSteps). @param {number} sec
+ */
+export const attachStopTime = (sec) => (1 + stopSteps(sec)) * TICK;
+/**
+ * The turn an AttachToTarget shot's hit comes in (its data record: `delay` = `_delayToStart`, `land` = when the hit of one
+ * that hits at its stop / the end of its `life` comes — tools/local-extract/enemy_projectiles.py attach_land): the end of its
+ * life, the stop after its reach, or the reach itself — never the turn it is fired in.
+ * @param {{ delay?: unknown, land?: unknown, life?: unknown }} p
+ */
+export function attachTurns(p) {
+  const delay = Number(p.delay) || 0, land = Number(p.land) || 0, reach = waitTurns(delay) + 1;
+  if (!(land > 0) || land <= delay) return reach;
+  return land === Number(p.life) ? lifeTurns(land) : reach + stopSteps(land - delay);
+}
 
 let seq = 0;
 /** @param {unknown} v @param {number} d @returns {number} */
@@ -77,6 +119,8 @@ export class ProjectileSystem {
       ax: p.to ? 0 : fin(lead?.to?.[0], 0),
       ay: p.to ? 0 : fin(lead?.to?.[1], 0),
       speed: p.speed != null && p.speed > 0 ? p.speed : PROJECTILE_SPEED,
+      wait: fin(p.wait, 0),            // turns left to wait before it flies
+      turns: fin(p.turns, 0),          // > 0: it does not fly, and lands when they run out
       onHit: p.onHit ?? null,
       visual: p.visual ?? 'arrow',
       // (a shooter that is no unit — a spot with an id — is kept as it was given)
@@ -123,6 +167,7 @@ export class ProjectileSystem {
     if (p.done) return;
     const t = dt * p.moveScale;
     p.age += t;
+    if (p.wait > 0) { p.wait--; return; }
     if (p.dir) {
       p.x += p.dir.x * p.speed * t;
       p.y += p.dir.y * p.speed * t;
@@ -141,10 +186,14 @@ export class ProjectileSystem {
       else if (!p.hitDead) { p.done = true; return; } // fizzle
       else p.target = null;
     }
+    if (p.turns > 0) {
+      if (--p.turns === 0) { p.x = p.tx; p.y = p.ty; this._land(p); }
+      return;
+    }
     const dx = p.tx + p.ax - p.x, dy = p.ty + p.ay - p.y;
     const d = hypot(dx, dy);
     const step = p.speed * t;
-    if (d <= step || p.age >= p.maxAge) {
+    if (d - step <= REACH || p.age >= p.maxAge) {
       p.x = p.tx; p.y = p.ty;
       this._land(p);
     } else {

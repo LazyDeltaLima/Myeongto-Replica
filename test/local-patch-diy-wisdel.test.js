@@ -241,7 +241,7 @@ describe('维什戴尔 — when her shots land (the projectile prefabs)', () => 
     want.forEach((w, i) => close(offs[i], w, `aftershock ${i}`));
   });
 
-  test('S2 overload: 3 more shots `_triggerDelta` 0.1 × the swing\'s scale apart, each landing `_delayToStart` 0.1 s after it leaves', () => {
+  test('S2 overload: 3 more shots `_triggerDelta` 0.1 × the swing\'s scale apart, each landing the turn after its `_delayToStart` 0.1 s (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)', () => {
     const h = arena(1, { carryState: { sp: 999 } });
     const u = h.unit(1);
     const post = h.spawn('enemy_post', { pos: [10, 5] });
@@ -259,7 +259,7 @@ describe('维什戴尔 — when her shots land (the projectile prefabs)', () => 
     const round = hits.filter((t) => t <= 0.65);
     assert.equal(round.length, 4, `four shots land (${round.map((v) => v.toFixed(2))}, scale ${scale})`);
     assert.ok(scale > 0 && scale <= 1, `scale ${scale}`);
-    round.forEach((t, i) => assert.ok(Math.abs(t - (0.1 + i * 0.1 * scale)) <= 0.04, `shot ${i}: ${t.toFixed(3)} (scale ${scale}, want ${(0.1 + i * 0.1 * scale).toFixed(3)})`));
+    round.forEach((t, i) => assert.ok(Math.abs(t - (4 / 30 + i * 0.1 * scale)) <= 0.04, `shot ${i}: ${t.toFixed(3)} (scale ${scale}, want ${(4 / 30 + i * 0.1 * scale).toFixed(3)})`));
   });
 });
 

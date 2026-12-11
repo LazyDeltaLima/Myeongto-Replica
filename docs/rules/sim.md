@@ -2179,7 +2179,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `backups.json` `shot` { base, skills }(`attackAnim`과 같은 모드 색인, 형식은 `docs/DATA.md` §2). 공격 능력에 투사체가 없으면 키 없는 `{ move: 'NONE', speed: 0 }`,
   모드의 저지 공격(`Body/Combat`, 요새 `BlockedMeleeAttack`)에 투사체가 없으면 `combat: 1`. 144명 읽음(EN 클라에 없는 予愿安洁莉娜·克莱门莎 빼고).
 - **시뮬** (`server/sim/ai.js opShot`): 지금 공격하는 모드의 shot — 스킬이 켜져 있고 그 스킬에 모드가 있으면 그것, 아니면 Default(`attackClipOf`와 같은 선택).
-  `speed` > 0이면 그 속도로 추적(PARACURVE는 수평 거리 ÷ 속도 — 위 「비행 시간」; 거리는 2026-11-18부터 총구 → 명중점, 아래 「투사체의 출발·도착 점」), 0이면 타격 순간(AttachToTarget은 `_delayToStart` 뒤). 저지 중인 적은
+  `speed` > 0이면 그 속도로 추적(PARACURVE는 수평 거리 ÷ 속도 — 위 「비행 시간」; 거리는 2026-11-18부터 총구 → 명중점, 아래 「투사체의 출발·도착 점」), 0이면 타격 순간(AttachToTarget은 「투사체가 닿고 멈추는 때」의 차례). 저지 중인 적은
   `combat`이면 타격 순간. 데이터에 없는 유닛(토큰·장치·테스트 데이터)과 이동 behaviour를 못 읽은 투사체(`move` OTHER — 丰川祥子 음표 `projectile_chr_oblvns_*`,
   安洁莉娜 S2 `projectile_aglina_s2`: 루트에 이동 기본 클래스 필드 `_rotateToTarget`만 있음)는 예전 종류별 값. 'atk' kind(arrow·bolt …)는 그대로 — 렌더·소리 경로는 안 바뀐다.
 - **모드 없는 스킬**: 자기 모드가 없고 표 지속 시간도 없는 스킬(다음 공격·탄약 — 能天使 S1 `projectile_angel` 30, 号角 S1, 锡人 S1·S2 PARACURVE 3 …)은
@@ -2203,10 +2203,26 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   날지 않는 shot은 그리지 않는다. 모드는 렌더의 `_fxSkillOn`·`skillIndex`, 저지 대상은 그 휘두름의 `combat` 칸(주 대상을 자기가 저지 중, 시뮬 'swing' 일곱째)에 그 대상이 저지된 채 1.2칸 안일 때(2026-11-05): 시뮬은 대상별로 `blockedBy`를 보는데 렌더는 누가 막는지 몰라, 저지 중인 휘두름의 다른 대상을 옆 유닛이 1.2칸 안에서 막는 경우만 다르게 그린다. `FxSystem`에 `lookupDef`를
   넘김(`render/app.js`) — 2026-10-10부터 있던 절차 적 오브의 공식 속도(`enemyProjSpeed`)도 그동안 기록을 못 읽어 10으로 그려졌다. 화면 확인(2026-10-16, Windows
   Chrome 디버그 아레나, 샌드백 3칸): 隐现 절차 0.297 s·공식 꼬리 ≈ 0.29 s, 能天使 투사체 없음, 流星 0.50 s, 深靛 0.15 s, 오류 0. 실제 판 [화면 미확인].
-- 로즈몬티스 S2·산탈라 S2의 AttachToTarget(`_immediatelyReach` 0)은 2026-10-31부터 공식 시점에 닿는다 — 아래 「오퍼레이터 시점·차례 묶음 B」 투사체. 시뮬 틱(1/30 s) 때문에 비행은 한 틱 일찍 닿을 수 있다
-  (적 투사체와 같음).
+- 로즈몬티스 S2·산탈라 S2의 AttachToTarget(`_immediatelyReach` 0)은 2026-10-31부터 공식 시점에 닿는다 — 아래 「오퍼레이터 시점·차례 묶음 B」 투사체. 닿는 틱은 「투사체가 닿고 멈추는 때」.
 - 키트가 직접 쏘는 투사체(스킬 'strike' 등)는 키트 값 그대로. 티피(스카이레인저)는 2026-11-03부터 원거리 — 「오퍼레이터 공격 형태」.
 - 테스트 `test/sim/op-shot.test.js`(데이터·비행 시간·저지·렌더 짝·실제 판 경로의 치료 지연). 원거리 오퍼레이터 피해 시각이 바뀌어 golden이 움직인다.
+
+### 투사체가 닿고 멈추는 때 (2026-12-11)
+공식 클라에서 확인(`Projectile.OnTick`·`EnsureLifeTime`, `AttachToTarget.OnTick`, `AdvancedMovement`·`ParacurveMovement`·`BasicMovement`의 `OnTick`·`DoCheckReached`·
+`DoCheckReachedInternal`, `AsyncUtil.WaitForFixedSeconds`). 계산은 `server/sim/projectiles.js` 한 곳. 투사체는 쏜 다음 단계에 첫 차례를 돈다.
+- **닿음**(`REACH`): 날아가는 투사체는 차례마다 움직인 뒤 목표 점과 0.1 안이면 닿는다(전: 목표를 지나칠 때 — 많은 탄이 한 틱 늦었다). 공식은 높이까지 3차원으로
+  재지만(포물선은 판 위 2차원) 시뮬은 판 위 거리만 본다 [추정·엔진: 시뮬에 높이 없음].
+- **출발 지연** `_delayToStart`(`waitTurns`): 남은 시간이 1e-5보다 큰 동안 차례마다 한 틱씩 줄이기만 하고 그다음 차례에 닿거나 날기 시작한다(0.1초 → 넷째 차례).
+- **붙는 투사체** `AttachToTarget`(`attachTurns` → `shot.turns`): 날지 않고 첫 차례(다음 단계)에 닿는다 — 즉시(`_immediatelyReach`)인 것도 공격 순간이 아니다.
+- **수명 끝**(`lifeTurns`): 공식 틱은 1/30초보다 아주 조금 짧아 36틱이 1.2초에 못 미친다 → 로즈몬티스 S2는 37째 차례.
+- **닿은 뒤 멈춤** `_delayAfterReached`·`projectile_delay_time`(`stopSteps`): 닿은 단계에 시작한 전투 코루틴이 `초 ÷ 틱`(짝수 반올림, 최소 1) 프레임을 세고 유닛 차례 뒤에
+  멈춘다. 닿은 단계가 첫 프레임이라, 닿을 때 건 `stopSteps` 틱 타이머와 같다. `AttachToTarget`을 쏜 때부터는 한 틱 더(`attachStopTime`).
+- 이 때로 맞춘 것: 산탈라 S2(19틱), W(선발) S3 폭탄(91틱), 골든글로우 자폭(11틱), 로즈몬티스 일반 공격(1틱)·S2(37틱), 블레이즈 디 이그나이팅 스파크 S3(10틱), 위셔델 S2(4틱),
+  리프레사 S2(37·49·61틱), 메커니스트 S3 십자(25틱), 엑시아 더 뉴 커버넌트 폭격(10틱). 한 틱 차이가 없던 것: 위셔델·그레이 더 라이트닝베어러의 여진(0.15초 → 5틱)과 구체.
+- **쏜즈 더 로드스타 S1·S2**: 연금 유닛은 속도 10으로 날아가 닿은 뒤부터 작용하고(`_onlyCheckHitWhenReachTarget`), 그때부터 `projectile_delay_time`(+「심상」) 뒤 멈춘다(전: 타격
+  순간부터). S2의 이동 방향은 던질 때 그녀 자리 → 닿은 자리. 이동과 커짐은 닿은 뒤 `remaining_time`초만이고 「심상」은 이를 늘리지 않으며(`thorn2_t_1`은 `projectile_delay_time`만 씀),
+  커짐은 초당 처음 반경 × `value`다(`ScalableAuraHitBehaviour`; 전: 초당 `value` 칸을 끝까지).
+- 재발 방지: `test/sim/projectile-reach.test.js`.
 
 ### 투사체의 출발·도착 점 (2026-11-18)
 - **공식**: 투사체는 쏘는 쪽 모드 공격의 `_mountPointType` 점(`RangedAttack._GetMountPoint`, MUZZLE·특수점 — `shot.*.mount`)에서 나와 대상의 hit 마운트 점
@@ -4131,7 +4147,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
     프로필을 복사하고(`ai.js`), 기절은 스킬 동안 쏜 공격 id·여진 태그로 고른다(키트).
   - 산탈라 S2 `projectile_chr_sntlla_s2`: `_checkReached` 1·`_delayAfterReached`·`_delayTime` 0.6·명중은 멈출 때 → **고드름 표시 0.6 s 뒤 명중**(전: 근거 없이 고른 0.3 s;
     스킬 블랙보드에 `projectile_delay_time` 없음).
-  - 데이터: 추출기 `attach_land` → `shot.land`(`docs/DATA.md`), 시뮬은 날지 않는 샷의 대기에 `land`를 먼저 씀. 다른 오퍼레이터의 ATTACH 샷은 모두 즉시(해당 없음).
+  - 데이터: 추출기 `attach_land` → `shot.land`(`docs/DATA.md`), 시뮬은 그 값을 차례 수 `turns`로 읽음(2026-12-11, 위 「투사체가 닿고 멈추는 때」). 다른 오퍼레이터의 ATTACH 샷은 모두 즉시(해당 없음).
     적 투사체 기록에도 `land`가 붙지만 적 경로는 읽지 않는다. 테스트 `kits_t6.test.js` 「迷迭香 S2 (client projectile_chr_rosmon_s2 …)」, `kits_t5.test.js`
     「寒檀 S2: ice spikes …」.
 - **대상이 먼저 죽은 즉시 AttachToTarget 샷 — 블레이즈 디 이그나이팅 스파크(烛煌) S3·위셔델(维什戴尔) S2** (2026-10-31, 관리자 제보 「이격 블레이즈 S3가

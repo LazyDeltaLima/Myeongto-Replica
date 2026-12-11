@@ -85,5 +85,5 @@ test('the shots read: 烛煌 S3 hits its target in the end (trace), 维什戴尔
   };
   assert.deepEqual([shot(BLAZE, 2).key, shot(BLAZE, 2).trace], ['projectile_chr_blaze2_s3', true]);
   assert.deepEqual([shot(WISDEL, 1).key, shot(WISDEL, 1).trace], ['projectile_chr_wisdel_s2', undefined]);
-  assert.deepEqual([shot(ROSMON, 1).key, shot(ROSMON, 1).trace, shot(ROSMON, 1).land], ['projectile_chr_rosmon_s2', undefined, 1.2]);
+  assert.deepEqual([shot(ROSMON, 1).key, shot(ROSMON, 1).trace, shot(ROSMON, 1).turns], ['projectile_chr_rosmon_s2', undefined, 37]);
 });

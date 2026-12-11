@@ -3071,8 +3071,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {{ from: View, name: string, speed: number } | null} [via]
    * @param {{ name: string, dur: number } | null} [thrown] (2026-12-02) a timed skill's one thrown projectile (modes.json
    *   skills[i].throw — 截云 S2's disc) over the sim's flight time `dur`, in place of the skill's shot
+   * @param {number} [time] the sim's flight time (s) of the skill's own shot when its event carries it (引星棘刺's 'zone' `flight`)
    */
-  function skillShotOut(src, to, land = null, via = null, thrown = null) {
+  function skillShotOut(src, to, land = null, via = null, thrown = null, time = 0) {
     if (!isOp(src) || !bundleOf(src) || failed || !to) return -1;
     const b = /** @type {FxBundle} */ (bundleOf(src)), i = skillIdx(src);
     const { name: own, shot } = modelessTrail(bindOf(src), b.prefabs, i, true);
@@ -3093,7 +3094,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // the sim's flight: unit to unit (or point) — a kit's own projectile leaves the unit itself (an attack's shot flies muzzle →
     // hit point: trailShot, shotFlightOf)
     const ox = via ? from.x : src.x, oy = via ? from.y : src.y;
-    const dur = thrown ? Math.max(0.04, thrown.dur) : Math.max(0.04, Math.hypot(tx - ox, ty - oy) / (via ? via.speed : Number(s?.speed) > 0 ? Number(s.speed) : 10));
+    const dur = thrown || time > 0 ? Math.max(0.04, thrown ? thrown.dur : time) : Math.max(0.04, Math.hypot(tx - ox, ty - oy) / (via ? via.speed : Number(s?.speed) > 0 ? Number(s.speed) : 10));
     // (2026-12-09) on the lob of its record — a thrown one its skill's own (data/chess.json shot.throws[i]: 미스 크리스틴 S2's
     // spirit, PARACURVE `_raiseHeight` 0.6) — with its own `_noRaiseHeightThreshold` (lobOf, lobZ)
     const lob = lobOf(thrown ? /** @type {{ shot?: { throws?: Parameters<typeof lobOf>[0][] } } | null} */ (def)?.shot?.throws?.[i] : s);
@@ -6419,7 +6420,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const rec = k ? zones.get(k) : null;
     if (rec) {
       const dt = clockS - rec.st;
-      if (rec.onProj && dt > 1e-3) { rec.vx = (x - rec.sx) / dt; rec.vy = (y - rec.sy) / dt; rec.at.x = x; rec.at.y = y; }
+      // (2026-12-11) `v`: one thrown (`flight`) has reached, here, and drifts at `v` tiles / s from now on (引星棘刺 S2)
+      const v = Array.isArray(o.v) ? o.v : null;
+      if (rec.onProj && (v || dt > 1e-3)) { rec.vx = v ? Number(v[0]) || 0 : (x - rec.sx) / dt; rec.vy = v ? Number(v[1]) || 0 : (y - rec.sy) / dt; rec.at.x = x; rec.at.y = y; }
       rec.sx = x; rec.sy = y; rec.st = clockS; rec.until = until;
       for (const l of rec.list) {
         zoneEnd(l, until, !rec.aura.has(l));
@@ -6460,7 +6463,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // effects play as it lands (OnProjectileReached); one that an attack already carried (号角 S1: takeShot) does not fly again
     const s = src._fxShot;
     const fly = thrown ? skillShotOut(src, { x, y, z: 0 }, null, null, { name: thrown, dur: flight })
-      : !aim && s && (s.t == null || s.t === clockS) ? skillShotOut(src, foe ?? { x, y, z: 0 }) : -1;
+      : !aim && s && (s.t == null || s.t === clockS) ? skillShotOut(src, foe ?? { x, y, z: 0 }, null, null, null, flight) : -1;
     if (fly >= 0) { /** @type {{ t: number | null }} */ (s).t = clockS; castsDelayed.push({ t: clockS + fly, run: put }); } else put();
     return true;
   }

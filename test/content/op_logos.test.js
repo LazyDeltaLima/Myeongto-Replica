@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
+import { REACH } from '../../server/sim/projectiles.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -287,7 +288,7 @@ test('S3 延异视阈: a held shot lives at the same 5 % as it flies (the client
   assert.equal(hits.length, 0, 'neither ended while held, 12 s past the straight one\'s 4 s of life');
   h.b.applyStatus(u, 'disarm', { duration: 40, source: null });
   u.skill.end('test');   // disarmed: kept, at full speed again
-  const left = (homing.x - u.x) / homing.speed, life = straight.maxAge - straight.age, t0 = h.b.time;
+  const left = (homing.x - u.x - REACH) / homing.speed, life = straight.maxAge - straight.age, t0 = h.b.time;
   assert.ok(left > 3 && life > 3, `${left} s of flight and ${life} s of life left`);
   h.run(Math.min(left, life) - 0.5);
   assert.equal(hits.length, 0, 'still in the air well after 1 s');

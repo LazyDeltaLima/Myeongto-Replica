@@ -1117,6 +1117,7 @@ test('引星棘刺 S1 度算浪波: an alchemy unit on the lowest-HP ally: DEF +
     h.step();
     low.hp = low.s.maxHp * 0.3; near.hp = near.s.maxHp * 0.8; far.hp = far.s.maxHp * 0.8;
     cast(h, u);
+    assert.ok(h.runUntil(() => u.mem.zones?.length, 1), 'its unit reaches');
     const z = u.mem.zones.at(-1);
     assert.deepEqual([z.type, z.r, z.c], ['guard', 10, 5], 'on the lowest-HP ally');
     approx(z.dur, bb.projectile_delay_time + t0.projectile_extend, '+3 s: another op in her range');
@@ -1179,6 +1180,7 @@ test('引星棘刺 S1 度算浪波: at an HP-ratio tie the unit goes to the late
     assert.ok(last.deploySeq > first.deploySeq, 't_last is the later deployment');
     first.hp = first.s.maxHp * 0.5; last.hp = last.s.maxHp * 0.5;
     cast(h, u);
+    h.runUntil(() => u.mem.zones?.length, 1);
     const z = u.mem.zones.find((x) => x.type === 'guard');
     assert.deepEqual([z.r, z.c], [9, 5], 'the latest deployed of the two at 50 %');
     // the lowest ratio still comes first
@@ -1186,6 +1188,7 @@ test('引星棘刺 S1 度算浪波: at an HP-ratio tie the unit goes to the late
     const n0 = u.skill.activations;
     u.skill.gainSp(1000);
     assert.ok(h.runUntil(() => u.skill.activations > n0 && !u.skill.replacing, 15), 'cast again');
+    h.run(0.5);   // its unit reaches
     const z2 = u.mem.zones.filter((x) => x.type === 'guard').at(-1);
     assert.deepEqual([z2.r, z2.c], [11, 4], 'a lower ratio beats a later deployment');
     done(h);

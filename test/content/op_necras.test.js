@@ -365,6 +365,7 @@ test('S3 冠死以冕: the next 悲叹的仆役 is the special form (+200 % HP /
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `T${tier}: 3-3 while it runs`);
     const tCast = h.b.time;
     assert.ok(h.runUntil(() => !u.skill.active, 5), `T${tier}: ends after its 2 strikes`);
+    h.run(0.1);   // the second strike's projectile reaches in the step after it is fired
     // her S3 mode's attacks are normal attacks (Battle.forceAttack; PRTS 「进行技能描述的普通攻击」): not skill damage of the kit
     const strikes = h.hooksOf('damaged').filter((x) => x.source === u && x.target === foe && x.t >= tCast - 0.1 && x.t <= h.b.time);   // (runUntil stops a tick after the cast)
     assert.equal(strikes.length, 2, `T${tier}: 2 strikes`);

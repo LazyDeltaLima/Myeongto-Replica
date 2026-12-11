@@ -905,11 +905,11 @@
     `_audioSignal` `thorn2_polygon_appear`(`p_atk_trshldacyl_s`, 상한 2·popOldest)를 낸다(`OnProjectileReached`, 공식 클라에서 확인) → 키트 fx `seaArea`(칸이
     둘 이상일 때만 옴)의 `delay`(0.5초, 영역이 닿는 때) 뒤에 키 `thorn2:s3area`; 그녀 칸 하나뿐이면 무음(2026-11-28, 전에는 늘 무음).
     재발 방지: `test/audio-skill-projectiles.test.js` 「引星棘刺 S3 area sound」.
+  - 쏜즈 더 로드스타 S1·S2의 때(2026-12-11): 던질 때의 fx `zone`은 비행 시간 `flight`만 싣고 소리가 없다. 닿을 때 같은 `key`로 다시 내는 `zone`이 REACH와 멈춤(STOP, 그때부터 영역 시간 뒤)을 싣는다 → rules/sim.md 「투사체가 닿고 멈추는 때」.
   - 쏜즈 더 로드스타 S1·S2(2026-12-08, 공식 클라에서 확인): 연금 유닛(`projectile_chr_thorn2_s1`·`_s2`, 수명 100초)은 이동 `AdvancedMovement`·
     `Thorn2S2AdvancedMovement`(`DoCheckReached`는 물려받음) TRACE_TARGET_WITH_SPEED로 대상에 닿을 때 스킬 블랙보드 `projectile_delay_time`(「심상」 연장 포함)만큼
     더 살아 영역이 끝날 때 멈춘다 → 키트 fx `zone`의 `k`에 `['thorn2:s1stop' | 'thorn2:s2stop', 영역 시간]`(STOP `p_atk_trshldacyd_h`). S1 착지 REACH
-    `p_imp_trshldacy_d`(`Projectile.DealProjectileReached`)는 아군 오라라 타격이 없어 안 났다 → 같은 fx의 `thorn2:s1`. [추정·엔진: 날아가는 시간(속도 10)은
-    키트 영역처럼 0으로 봄 — 영역 시작도 같이 옮길 일] 재발 방지: `test/audio-skill-projectiles.test.js` 「引星棘刺 S1 / S2 unit stop」.
+    `p_imp_trshldacy_d`(`Projectile.DealProjectileReached`)는 아군 오라라 타격이 없어 안 났다 → 같은 fx의 `thorn2:s1`. 재발 방지: `test/audio-skill-projectiles.test.js` 「引星棘刺 S1 / S2 unit stop」.
   - 위셔델(선발) 여진(2026-12-10, 투사체·스킬 프리팹 + 공식 클라): 평타·S1·S2·S3의 탄(`projectile_chr_wisdel_default`·`_s1`·`_s2`·`_s3`)은 저마다 `ScaleableHitBehaviour` 셋을 가진다 — 닿을 때 본체,
     0.15초 뒤 멈출 때 여진(`_onlyCheckHitWhenStop`), 모듈이 있으면 하나 더. 멈출 때의 타격도 `HitBehaviour.OnProjectileStop` → `DealHitTarget` → `Projectile.OnHitTarget`이라 맞은 적마다 **같은 탄의 HIT**을 한 번 더
     낸다(공식 클라에서 확인) → 여진마다 kitHit `wisdel:n`·`s1`·`s2`(상한 1, 과부하 포격도)·`s3`(전에는 S1 말고 모두 무음, S1의 첫 여진은 다음 둘의 소리를 냈다). S1의 0.5초·0.65초 여진은 `S1_Shock`

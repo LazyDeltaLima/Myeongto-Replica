@@ -44,6 +44,7 @@ import { atPotential, isPotential, POTENTIAL_DEFAULT, cultivateMul } from '../..
 import { standInRecord } from '../../shared/standIn.js';
 import { diyRecordOf, diyTokenOwner } from '../../shared/diy.js';
 import { normHitArea } from './body.js';
+import { attachTurns, waitTurns } from './projectiles.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // generic helpers
@@ -443,22 +444,25 @@ function normOpAttackAnim(a) {
 /**
  * An official projectile of data/enemies.json (`proj`, `projModes[mode]`, `skills[i].proj`, `talentProj[name]` — tools/
  * build-data.mjs enemyProjectiles) → { key, move, speed, delay }, or null when malformed. `speed` in tiles per second
- * (0 = it does not fly), `delay` the AttachToTarget's `_delayToStart` (0 when none).
+ * (0 = it does not fly), `delay` its movement's `_delayToStart` (0 when none): `wait` the turns a flying one waits for it,
+ * `turns` (ATTACH) the turn after it is fired in which the hit of one that does not fly comes (projectiles.js attachTurns).
  * @param {Record<string, any> | null | undefined} p
+ * @returns {{ key: string, move: string, speed: number, delay: number, turns?: number, wait?: number } | null}
  */
 export function normShot(p) {
   if (!p || typeof p !== 'object' || typeof p.key !== 'string') return null;
   const speed = Number(p.speed), delay = Number(p.delay);
-  return { key: p.key, move: typeof p.move === 'string' ? p.move : 'NONE', speed: Number.isFinite(speed) && speed > 0 ? speed : 0, delay: Number.isFinite(delay) && delay > 0 ? delay : 0 };
+  const n = { key: p.key, move: typeof p.move === 'string' ? p.move : 'NONE', speed: Number.isFinite(speed) && speed > 0 ? speed : 0, delay: Number.isFinite(delay) && delay > 0 ? delay : 0 };
+  return n.move === 'ATTACH' ? { ...n, turns: attachTurns(p) } : n.delay > 0 ? { ...n, wait: waitTurns(n.delay) } : n;
 }
 
 /**
  * data/chess.json `shot` { base, skills, throws } (tools/build-data.mjs opShot) → { base, skills, throws } of normShot plus `combat`
  * (1: the mode's blocked attack has no projectile), or undefined when absent. A shot without a key (`{ move: 'NONE',
  * speed: 0 }`: the attack has no projectile) normalises to { key: null, move: 'NONE', speed: 0, delay: 0 }; a skill
- * entry null = the skill keeps the Default mode's; `move` OTHER = not read (ai.js opShot: the kind's speed). `land`: when
- * the hit of an AttachToTarget shot that is not instant lands, s after it is fired (迷迭香 S2 1.2, 寒檀 S2 0.6 —
- * tools/local-extract/enemy_projectiles.py attach_land); `trace`: an AttachToTarget that hits its own target in the end
+ * entry null = the skill keeps the Default mode's; `move` OTHER = not read (ai.js opShot: the kind's speed). `turns` /
+ * `wait`: normShot (迷迭香 S2's hit comes at the end of its 1.2 s life, 寒檀 S2's 0.6 s after it reached: the data's `land`);
+ * `trace`: an AttachToTarget that hits its own target in the end
  * wherever that one stands, while it lives (烛煌 S3; the others hit only the enemies in their collider — ai.js).
  * @param {Record<string, any> | null | undefined} s
  */
@@ -468,9 +472,8 @@ function normOpShot(s) {
     if (!p || typeof p !== 'object') return null;
     const n = normShot(typeof p.key === 'string' ? p : { ...p, key: '' });
     if (!n) return null;
-    const land = Number(p.land);
     const from = normMount(p.from);
-    return { ...n, key: n.key || null, ...(Number.isFinite(land) && land > 0 ? { land } : {}), ...(p.trace ? { trace: true } : {}), ...(p.combat ? { combat: true } : {}), ...(from ? { from } : {}) };
+    return { ...n, key: n.key || null, ...(p.trace ? { trace: true } : {}), ...(p.combat ? { combat: true } : {}), ...(from ? { from } : {}) };
   };
   return { base: one(s.base), skills: Array.isArray(s.skills) ? s.skills.map(one) : [], throws: Array.isArray(s.throws) ? s.throws.map(one) : [] };
 }

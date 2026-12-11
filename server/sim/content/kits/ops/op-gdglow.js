@@ -64,7 +64,7 @@ import { num, talentBb, skillRec, statBuff } from '../shared/tier1.js';
 /** @import { Unit } from '../../../units.js' */
 import { WHOLE_FIELD } from '../shared/tier6.js';
 import { canTargetEnemy } from '../../../targeting.js';
-import { roundHalfEven } from '../../../detmath.js';
+import { attachStopTime } from '../../../projectiles.js';
 import { TICK } from '../../../constants.js';
 import { funnelFirstTarget, canUseAttack, releasesOnOwn, restoreTime, restoreLeft, funnelHitScale, funnelStopRamp } from '../shared/funnel.js';
 
@@ -82,7 +82,7 @@ export const BLAST_DELAY = 0.32;
  * the first, so the stop lands in the coroutine pass (after the units) of the 10th step after the roll — here, a timer at
  * the start of the 11th.
  */
-export const BLAST_LAND = (roundHalfEven(BLAST_DELAY / TICK) + 1) * TICK;
+export const BLAST_LAND = attachStopTime(BLAST_DELAY);
 export const DRONE_TAG = 'gdglow:drone';
 export const BLAST_TAG = 'gdglow:blast';
 

@@ -60,7 +60,8 @@
 //   (atk_interval / interval), gone at 0 or when the skill ends.
 
 import { num, skillRec, batMod, up } from '../shared/tier1.js';
-import { COLS } from '../../../constants.js';
+import { COLS, TICK } from '../../../constants.js';
+import { lifeTurns } from '../../../projectiles.js';
 import { dirVec } from '../../../dir.js';
 import { hypot } from '../../../detmath.js';
 import { atPotential } from '../../../../../shared/potential.js';
@@ -81,7 +82,7 @@ const T2_KEY = 'mcnist:t2:barrier';
 const S2_KEY = 'mcnist:s2:barrier';
 /** S3 cross (range_table x-6: the plus of reach 2 around the landing tile) and its landing delay (PRTS 备注). */
 const X6 = Object.freeze([[2, 0], [1, 0], [0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [-1, 0], [-2, 0]]);
-const X6_DELAY = 0.8;
+const X6_DELAY = lifeTurns(0.8) * TICK;   // (the end of its 0.8 s life: projectiles.js)
 /** S3 charge (projectile_chr_mcnist_s3_token_*: `_delayToStart` 0.2, speed 20 tiles / s). */
 const CHARGE_DELAY = 0.2;
 const CHARGE_SPEED = 20;

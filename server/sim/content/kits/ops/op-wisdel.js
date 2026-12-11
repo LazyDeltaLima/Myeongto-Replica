@@ -40,7 +40,8 @@
 // 'bombardShell' { id } (the overload shots), 'burst' { id: the shade } (魂灵之影's strike), 'summon', 'wisdelOverload' { form }
 // (S2's overload begins: her model's overload clips).
 
-import { COLS } from '../../../constants.js';
+import { COLS, TICK } from '../../../constants.js';
+import { waitTurns } from '../../../projectiles.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { attackTiming } from '../../../ai.js';
 import { atDeployLimit } from '../../tokens.js';
@@ -75,8 +76,10 @@ const WIS_SPLASH = 0.9, WIS_S1_SPLASH = 1.1, WIS_S3_SPLASH = 2.5;
 const SHOCK_AT = 0.15;
 /** S1_Shock's two projectiles (projectile_chr_wisdel_s1_shock / _shock2): `_delayAfterReached` (s), and the HIT of each. */
 const S1_SHOCKS = Object.freeze(/** @type {const} */ ([[0.5, 'wisdel:shock'], [0.65, 'wisdel:shock2']]));
-/** S2_Overload's MultiRangedAttack `_triggerDelta` and projectile_chr_wisdel_s2's `_delayToStart` (s). */
-const OL_GAP = 0.1, OL_DELAY = 0.1;
+/** S2_Overload's MultiRangedAttack `_triggerDelta` (s). */
+const OL_GAP = 0.1;
+/** projectile_chr_wisdel_s2 reaches this long (s) after it leaves: the turn after its `_delayToStart` 0.1 s (projectiles.js waitTurns). */
+const OL_DELAY = (waitTurns(0.1) + 1) * TICK;
 /** Her summon 魂灵之影 (T2 死魂灵的余息, S3 爆裂黎明). */
 export const SHADOW = 'token_10035_wisdel_wward';
 /** Buff key of her 残影 on an enemy / of the 迷彩 shadow `w` gave her. @param {Unit} host */
