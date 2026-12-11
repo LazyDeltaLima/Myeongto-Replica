@@ -57,7 +57,7 @@ function spin() {
   const fx = [];
   const run = (n) => { for (let i = 0; i < n; i++) { h.step(); const on = !!e.findBuff('ab:spinFx'); if (on !== (fx.at(-1)?.[1] ?? false)) fx.push([h.b.time, on]); } };
   run(13 * 30);
-  h.b.displace(e, { x: 1, y: 0 }, 0.2, { force: 3 });
+  h.b.push(e, e.s.massLevel - 2, { from: { x: e.x - (1), y: e.y } });
   run(30);
   return { h, e, w: h.b.allyUnits[0], ev: h.events.slice(from), fx };
 }

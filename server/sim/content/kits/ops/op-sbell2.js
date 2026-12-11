@@ -214,7 +214,7 @@ function sbell2(bb, chess, def) {
           battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill'] });
           if (!e.alive) continue;
           if (num(bb.cold) > 0) battle.applyStatus(e, 'cold', { duration: num(bb.cold), source: unit });
-          if (!e.isFlying) battle.push(e, force, { from: unit, dir: { x: fc, y: fr }, fixed: true });
+          if (!e.isFlying) battle.push(e, force, { from: unit, dir: { x: fc, y: fr }, fixed: true, keepFace: true });
         }
         const n = Math.max(0, Math.floor(num(bb.trig_cnt, 5)));
         let laid = 0;

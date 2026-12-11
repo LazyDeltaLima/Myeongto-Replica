@@ -553,20 +553,30 @@ function frontGuard(cut, face) {
 const faceMove = (b, e, a) => { const dx = e.x - /** @type {number} */ (a.px); if (Math.abs(dx) > 1e-6) a.facing = dx > 0 ? 1 : -1; a.px = e.x; };
 
 /**
- * 失衡 (unbalanced movement): being pushed / pulled by operators. battle.displace() has no hook, so it is detected as
- * movement beyond the enemy's own route speed between two ticks (teleport legs excluded). `onMove(b, e, a, tiles)`.
- * @param {(b: Battle, e: Unit, a: EnemyAbility, tiles: number) => unknown} onMove @returns {EnemyAbility}
+ * `onEnd(b, e, a)` as a 失衡 of the enemy ends (the buff templates' ON_BEFORE_EXIT_UNBALANCED_STATE; seen in its next turn, before
+ * it acts again).
+ * @param {(b: Battle, e: Unit, a: EnemyAbility) => unknown} onEnd @returns {EnemyAbility}
  */
-function unbalanced(onMove) {
+function unbalanced(onEnd) {
   return {
-    tick(b, e, /** @type {EnemyAbility & { px?: number | null, py: number }} */ a, dt) {
-      const px = a.px, py = a.py, hid = a.hid;
-      a.px = e.x; a.py = e.y; a.hid = e.hidden;
-      if (px == null || hid || e.hidden) return;
-      const own = e.s.moveSpeed * MOVE_SCALE * dt * 1.5 + 1e-3;
-      const extra = hypot(e.x - px, e.y - py) - own;
-      a.lx = px; a.ly = py;                                          // where the move started (direction for onMove)
-      if (extra > 0.05) onMove(b, e, a, extra);
+    tick(b, e, /** @type {EnemyAbility & { on?: boolean }} */ a) {
+      const was = a.on;
+      a.on = unbalancedNow(b, e);
+      if (was && !a.on) onEnd(b, e, a);
+    },
+  };
+}
+
+/**
+ * `onWall(b, e)` once per 失衡 whose slide touches high ground (ON_COLLIDE_WITH_HIGHLAND: battle/displacement.js `e.wallHits`).
+ * @param {(b: Battle, e: Unit) => unknown} onWall @returns {EnemyAbility}
+ */
+function hitsWall(onWall) {
+  return {
+    tick(b, e, /** @type {EnemyAbility & { hits?: number }} */ a) {
+      const seen = a.hits ?? 0;
+      a.hits = e.wallHits;
+      if (e.wallHits > seen) onWall(b, e);
     },
   };
 }
@@ -957,6 +967,6 @@ export {
   stealth, unblockable, runWhenHit, blockWeight, taunt, maxTargets, ep, onHitStatus, splashAttack, pathKeysAhead,
   noAirTargets, resist, immuneTo, nthAttackStatus, nthAttackPower, enemyAura, allyAura, lowHpBuff, lowHpMode, deathSpawn,
   deathBoom, refraction, setFloat, float, selfFear, freeAllPrisoners, reborn, frontGuard, faceMove,
-  unbalanced, unbalancedBleed, artsBarrier, husk, statue, bleed, pollution, dmgZone, skill, faced, kitEp, kitStealth, kitTimes, kitRefraction,
+  unbalanced, hitsWall, unbalancedBleed, artsBarrier, husk, statue, bleed, pollution, dmgZone, skill, faced, kitEp, kitStealth, kitTimes, kitRefraction,
   kitPrisoner, kitDeathSpawn, deadSpawnSpot, kitStun3, kitSelfFear, kitEmber, kitPolluted,
 };

@@ -1,14 +1,15 @@
 // server/sim/content/kits/ops/op-forcer.js — 见行者 (char_4036_forcer) kit, tier 3 (hidden).
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
-import { PUSH_DIRECTIONAL_MIN_DIST } from '../../../constants.js';
+import { TICK } from '../../../constants.js';
 import { num, defOf, talentBb, traitBb, onTiles, gridKeys, fx, copyGrid } from '../shared/tier3.js';
-import { hypot } from '../../../detmath.js';
+import { skillRec } from '../shared/tier1.js';
 /** @import { KitFns, KitSpec } from '../shared/tier1.js' */
+/** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
-/** Two enemy bodies touch within this distance (tiles) — 见行者 collision stun. */
-const COLLIDE = 0.6;
+/** @param {Battle} battle @param {Unit} source @param {Unit} e @param {number} duration */
+const stun = (battle, source, e, duration) => { if (e.alive) battle.applyStatus(e, 'stun', { duration, source }); };
 
 /** @type {KitFns} */
 export default {
@@ -19,15 +20,28 @@ export default {
   char_4036_forcer: (bb, chess, def) => {
     const d = defOf(chess, def);
     const t0 = talentBb(d, 0);
+    const b1 = skillRec(chess, 'skchr_forcer_1')?.bb ?? {};
     const tb = traitBb(d);
     const skillGrid = copyGrid(d.skill?.rangeGrid);
     const force = num(bb.force, 1);
     const sDirect = num(bb['forcer_s_2[hit_directly].stun'], num(bb.stun, 1));
     const sWall = num(bb.stun, sDirect);
     const sBrush = num(bb['forcer_s_2[brush].stun'], sDirect);
+    const brushR = num(bb.projectile_range, 0.33);   // projectile_chr_forcer_s2's circle (1 tile × projectile_range)
     /** @type {KitSpec} */
     const kit = {
       skills: {
+        // S1 护身射击: the next attack pushes along her direction (knockback[dir]); high ground touched while it slides stuns
+        // (forcer_s_1[against_wall]), nothing else does
+        skchr_forcer_1: {
+          kind: 'instant',
+          attack: {
+            onHit({ battle, unit, target }) {
+              if (!target || !target.alive || target.side !== 'enemy') return;
+              battle.push(target, num(b1.force), { from: unit, dir: { x: unit.fwd[1], y: unit.fwd[0] }, onWall: () => stun(battle, unit, target, num(b1.stun)) });
+            },
+          },
+        },
         skchr_forcer_2: {
           kind: 'instant',
           onStart({ battle, unit, skill }) {   // (knock_back `_selectTargetTiming` 0)
@@ -36,24 +50,21 @@ export default {
           },
           onStrike({ battle, unit, skill }) {
             const victims = (skill.castPick ?? []).filter((/** @type {Unit} */ e) => e.alive);
-            const pushed = new Set(victims);
+            const stunned = new Set(victims);
             for (const e of victims) {
-              // "往身前方向…推开": a directional push whose angle is fixed — PRTS 备注 "不会因为角度过大而改变推动的方向或削减力度"
-              // (only the angle: a target nearer than 0.25 tile still turns radial at 受力等级 −2) — by the official
-              // 力度 − 重量 distance of a 特效 push (PRTS 推与拉 names 见行者's skills 特效类; Battle.push / pushDistance);
-              // stopped short of it ⇒ it hit a wall
-              const near = hypot(e.x - unit.x, e.y - unit.y) < PUSH_DIRECTIONAL_MIN_DIST;
-              const expect = battle.pushDistance(e, near ? force - 2 : force, { effect: true });
-              const moved = battle.push(e, force, { from: unit, dir: { x: unit.fwd[1], y: unit.fwd[0] }, fixedAngle: true, effect: true });
-              const wall = expect > 0 && moved + 0.05 < expect;
-              battle.applyStatus(e, 'stun', { duration: wall ? sWall : sDirect, source: unit });
-            }
-            for (const e of victims) {
-              for (const o of battle.enemiesInRadius(e.x, e.y, COLLIDE)) {
-                if (pushed.has(o)) continue;
-                pushed.add(o);
-                battle.applyStatus(o, 'stun', { duration: sBrush, source: unit });
-              }
+              // "往身前方向…推开": KnockBackWithCharacterDirection reads neither the angle nor the distance. The stun of
+              // forcer_s_2[hit_directly] at once; high ground touched while it slides gives the longer one (forcer_s_1[against_wall])
+              const moving = battle.push(e, force, { from: unit, dir: { x: unit.fwd[1], y: unit.fwd[0] }, fixed: true, onWall: () => stun(battle, unit, e, sWall) });
+              stun(battle, unit, e, sDirect);
+              // its aura travels with it while it slides: each ground enemy it brushes, once, not those she hit
+              if (moving) battle.every(TICK, (b, sched) => {
+                if (!e.alive || !e.pulled) { sched.cancel(); return; }
+                for (const o of b.foesInColliderRadius(e.x, e.y, brushR)) {
+                  if (o.isFlying || stunned.has(o)) continue;
+                  stunned.add(o);
+                  stun(b, unit, o, sBrush);
+                }
+              });
             }
             fx(battle, 'push', unit, { skill: 'forcer_2', n: victims.length });
           },

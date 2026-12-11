@@ -155,7 +155,7 @@ function remnantKit(owner) {
           for (const e of battle.foesInRadius(t.x, t.y, REMNANT_RADIUS, true)) {
             if (e.isFlying || !canTargetEnemy(t, e, GROUND)) continue;
             battle.dealDamage(t, e, { amount: atk * scale, type: 'arts', isSkill: true, tags: ['summon', 'ebnhlz:flashback'] });
-            if (e.alive && battle.push(e, force, { from: t, inward: true }) > 0) battle.fx('pull', { x: e.x, y: e.y, id: e.id, src: t.id });
+            if (e.alive && battle.push(e, force, { from: t, inward: true })) battle.fx('pull', { x: e.x, y: e.y, id: e.id, src: t.id });
           }
           battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
         }, { owner: t });

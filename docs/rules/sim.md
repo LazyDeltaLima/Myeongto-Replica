@@ -1310,7 +1310,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 - **失衡 — 벽에 막힌 밀기**: `Enemy.States.UnbalanceState`는 시간표가 아니라 물리 — `OnTick` → `_UpdateFriction`이 매 프레임 마찰로 속도를 줄이고
   속력 ≤ 0.1이면 끝. 벽(고지대·맵 끝)이 막으면 그 자리에서 멈춰 끝난다 → 우리 길이 = 막히기까지 걸린 시간(행의 位移时间 T 동안 균등 감속으로 멈추는 운동에서
   `T·(1 − √(1 − 간 거리/거리))`), 최소 0.1 s(PRTS 失衡硬直). 2026-10-31 공식 클라에서 확인: `_UpdateFriction`은 매 프레임 속력 −= 마찰 계수 × 중력 × 질량 × 0.5 × dt
-  (균등 감속), 끝은 속력 ≤ 0.1이면서 `OnEnter`가 둔 최소 시각(그때 시각 + 0.1 s)이 지났을 때 — 둘 다 시뮬과 같음. `displacement.js wallHold`. 이전 추정
+  (균등 감속), 끝은 속력 ≤ 0.1이면서 `OnEnter`가 둔 최소 시각(그때 시각 + 0.1 s)이 지났을 때 — 둘 다 시뮬과 같음. (2026-12-11부터 시간표 대신 그 물리를 그대로 — 「밀기도 시간에 걸친다」). 이전 추정
   「벽에 막혀도 그 행의 시간」 삭제. 테스트 `test/sim/unbalance.test.js`.
 - **적 생성기 예외** (`server/match/waves.js`, 지금 데이터에서는 안 일어남): 클라 `_GenerateRandomEnemyData` — 그 유형 후보가 없으면 그 라운드는 뽑기 없음(이전:
   SPECIAL로 다시 뽑기); `_DoReplaceActionDataClient` — 뽑기가 없거나 뽑힌 키에 적 데이터가 없으면(`LogError` 후 false) 자리표시 액션은 `isValid = false`
@@ -2275,8 +2275,23 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **失衡은 저지 불가다**(`UnbalanceState.abnormalFlagMask` = BLOCK_FREE): 밀리거나 당겨지는 동안 아무도 막지 못하고(전: 막을 수 있었다), 막고 있던 적을 당기면 풀린다(전: 안 당겨짐 — 추정이었음). 끝나면 쏜 유닛이 즉시 찾는다.
 - **정예 모듈의 끌기 피해**(클리프하트·글래디아)는 당기기가 끝날 때 움직인 거리로(`BuffContainer.OnEndPulling` [추정·미조사: 모듈 버프가 이 사건을 쓰는지 안 읽음 — bundles 줄]).
 - 벽에 닿으면 벽 쪽 속도만 없어지고 나머지로 미끄러진다 [추정·엔진: 충돌체]. 스킬이 닿으며 기절시켜 땅에 내린 근접 부유 적은 다음 틱부터 끌린다(클리프하트 S2 — 닿은 뒤 당기는 차례에서 나온 추론).
-- 남은 것: 미는 쪽(`Battle.push`)은 아직 한 번에 옮긴다. 화면은 적이 스냅샷을 따라 움직이고 얼굴은 그대로(`haul` fx). [화면 미확인]
+- 화면은 적이 스냅샷을 따라 움직이고 얼굴은 그대로(`haul` fx). [화면 미확인]
+- 걷는 속도는 당기기가 끝나도 그대로 이어진다: 걷기는 `Enemy._MoveByCursor`가 `MoveController`의 속도로 자리를 직접 옮기는 것이고 끌기·밀기는 `Rigidbody2D`의 속도라 서로 다르다(失衡이 끝날 때 `_ResetPhysicsStatus`가 뒤엣것만 0으로).
+- **시전이 당기는 것**(`PullCastTargets`: 미저리 S3, 뮤엘시스 S3 유동체의 `PullS3`): 작살과 같은 힘으로 앞 0.5칸 점까지 0.5초(`_pullDuration`; 힘 등급과 상관없음), 타격 두 단계 뒤부터, 끝나면 그 자리에 선다(`Battle.castPull`). 전: 1초, 유동체는 자기 중심으로. 유동체가 막은 적은 안 당긴다(`mlyss_wtrman_s_3[block]`을 뺌).
 - 재발 방지: `test/sim/playtest6-combat.test.js` 「#14 pulls …」(표와 대조), `test/sim/unbalance.test.js`, `test/content/kits_t1t2.test.js` 「2_03 崖心 …」(저지 시각).
+
+### 밀기도 시간에 걸친다 (2026-12-11)
+공식 클라에서 확인(`Enemy.KnockBack`, `BattleFormula.CalculatePushForce`, `Nodes.Knockback`·`KnockBackWithCharacterDirection`·`DragTowardSource`, `UnbalanceState`, `BattleController.OnTick`, 스킬·투사체 프리팹). 전: 표의 거리를 한 번에 옮기고 표의 시간만큼 失衡.
+- **속도**: 밀기는 속도를 한 번 준다 — gamedata_const `pushForces`(힘 등급 − 무게 −2~3에 100·200·400·450·530·580) × 0.5 × 0.02칸/초(`PUSH_SPEEDS`). 그 뒤 失衡의 마찰(초당 4.905)로 줄며 미끄러지고, 속력 ≤ 0.1이고 0.1초가 지나면 끝. 겹친 밀기는 속도가 더해진다.
+- **두 열의 까닭**: 한 단계는 유닛 차례(적의 마찰, 투사체의 타격) → 물리 → 전투 코루틴(능력의 타격) 차례다. 투사체가 미는 것은 그 단계에 마찰 전에 한 번 움직이고(PRTS 「弹道」 열 1.7칸, `push`의 `shot`), 능력의 타격이 미는 것은 다음 단계에 마찰부터(「特效」 열 1.562칸).
+  투사체인 것: 위디 S2·S3·물대포의 공격과 스킬. 나머지(와일드메인 S2, 마운틴 S3, 모스티마 S3, 리 S3, 프라마닉스 더 프레리타 S1, 민트 S2, 에벤홀츠의 '지난날의 잔영', 인포서 S1·S2, 위디 S1)는 능력이다. 전: 인포서만 特效 열.
+- **방향**: `Knockback`은 45° 밖이거나 0.25칸 이하면 등급 −2의 방사형, `KnockBackWithCharacterDirection`(인포서 S2, 프라마닉스 더 프레리타 S1)은 각도도 거리도 안 본다(전: 인포서 S2는 0.25칸 안에서 −2). 같은 점이면 움직이지 않고 失衡만.
+- **안쪽 밀기**(`DragTowardSource`: 민트 S2, 에벤홀츠의 '지난날의 잔영'): 같은 속도를 주인 쪽으로 — 주인 앞에서 멈추지 않고 지나칠 수 있다(전: 0.6708칸에서 멈춤). 민트 S2의 마지막 폭발도 끈다(`mint_s_2[pull]`, `force` 없음 = 소력; 전: 피해만).
+- **얼굴**: 미는 쪽을 본다. `DragTowardSource`와 프라마닉스 더 프레리타 S1(`_dontChangeFaceByDirection`)은 그대로.
+- **몸과 벽**: 적의 단단한 몸은 0.2 × 0.4칸(위치에서 좌우 0.1, 위 0.1, 아래 0.3)이라 벽에서 그만큼 앞에 선다(`BODY_REACH`, 당기기도; 전: 위치가 칸 경계에). 失衡 중 고지대에 닿으면 `ON_COLLIDE_WITH_HIGHLAND`(`push`의 `onWall`, `e.wallHits`) — 맵 끝은 아니다.
+- **인포서**: S1의 기절은 고지대에 부딪힐 때만(`forcer_s_1[against_wall]`; 전: 맞으면 늘). S2는 맞을 때 짧은 기절, 고지대에 닿으면 긴 기절, 밀리는 동안 적마다 따라다니는 원(`projectile_chr_forcer_s2`, 반경 1 × `projectile_range` 0.33)에 스친 지상 적에게 `[brush]` 기절 한 번(전: 멈춘 자리 0.6칸).
+- **失衡을 보는 적**: 경솔한 조직원·수둔 닌자·서리를 품은 파울비스트는 失衡이 **끝날 때**(`ON_BEFORE_EXIT_UNBALANCED_STATE`), 눈의 아이는 고지대에 닿을 때(전: 한 틱에 많이 움직이면).
+- 재발 방지: `test/sim/unbalance.test.js`(표의 거리·시간을 식이 그대로 내는지), `test/sim/playtest6-combat.test.js` 「#14 …」, `test/content/kits_t3.test.js` 「3_07 见行者 …」.
 
 ### 투사체의 출발·도착 점 (2026-11-18)
 - **공식**: 투사체는 쏘는 쪽 모드 공격의 `_mountPointType` 점(`RangedAttack._GetMountPoint`, MUZZLE·특수점 — `shot.*.mount`)에서 나와 대상의 hit 마운트 점

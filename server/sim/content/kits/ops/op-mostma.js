@@ -11,12 +11,12 @@ import {
 
 const TICK_EPS = 0.01;     // minimal status duration (s)
 /**
- * Knock-back of 力度 `force` away from `from` (a radial push, Battle.push: the official 力度 − 重量 distance — PRTS 推与拉;
- * user playtest #6 item 14). Returns the tiles moved.
+ * Knock-back of 力度 `force` away from `from` (a radial push, Battle.push: the official 力度 − 重量 speed — PRTS 推与拉;
+ * user playtest #6 item 14).
  * @param {Battle} battle @param {Unit} e @param {{ x: number, y: number }} from @param {unknown} force
  */
 function shove(battle, e, from, force) {
-  return e && e.alive ? battle.push(e, num(force, 0), { from }) : 0;
+  if (e && e.alive) battle.push(e, num(force, 0), { from });
 }
 
 export default withDefaults({

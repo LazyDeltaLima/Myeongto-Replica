@@ -287,16 +287,6 @@ function onElementHit(battle, unit, fn) {
 const elementDmg = (battle, src, tgt, el, amount, tags = ['skill'], moment = null) =>
   (amount > 0 && hasHp(tgt) ? battle.dealDamage(src, tgt, { type: 'element', element: el, amount, tags, moment }) : 0);
 
-/**
- * Pull `e` with 力度 `force` towards the centre of the ally `unit` (Battle.pull: over time, 急停 0.6708 around it). An enemy it
- * blocks itself stays where it is held — the 流形 S3 pulse then stuns it.
- * @param {Battle} battle @param {Unit} unit the puller
- * @param {Unit | null | undefined} e @param {unknown} force
- */
-function pullToward(battle, unit, e, force) {
-  if (e && e.alive && unit && e.blockedBy !== unit) battle.pull(e, num(force), { to: { x: unit.x, y: unit.y }, source: unit, center: unit });
-}
-
 /** Stat-aura pulse: short buffs refreshed every `period` s on `targets()`. @param {Battle} battle @param {Unit} unit @param {number} period @param {() => void} fn */
 function aura(battle, unit, period, fn) {
   battle.every(period, () => { if (live(unit)) fn(); }, { owner: unit });
@@ -305,5 +295,5 @@ function aura(battle, unit, period, fn) {
 export {
   num, bv, tbb, tdesc, moduleBb, parseN, live, isElite, hasPower, keyOf, opsOf, ANY, enemiesIn, isTok, onDefaultSkill,
   selectedSkill, batOf, instantKind, skillGridOf, ABNORMAL, hasAbnormal, cleanseAbnormal, AROUND8, N4, WHOLE_FIELD,
-  bstate, freeTiles, FOUR_WAYS, onElementHit, elementDmg, pullToward, aura,
+  bstate, freeTiles, FOUR_WAYS, onElementHit, elementDmg, aura,
 };

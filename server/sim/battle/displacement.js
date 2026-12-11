@@ -1,47 +1,19 @@
-// server/sim/battle/displacement.js — Battle methods: displacement of enemies: 受力等级 (force − weight), push (radial /
-// directional), pull (a force over time), the raw mover displace and who can be moved at all.
+// server/sim/battle/displacement.js — Battle methods: displacement of enemies: 受力等级 (force − weight), push (a speed
+// at once, radial / directional) and pull (a force over time), the raw mover displace and who can be moved at all.
 // Installed on Battle.prototype by server/sim/Battle.js (a method container: never instantiated; `this` is the battle).
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
 import {
-  COLS, TICK, PUSH_TILES, PUSH_TILES_EFFECT, PULL_FORCES, PULL_ORIGIN, PULL_REACH, PULL_STOP_RADIUS, PUSH_DIRECTIONAL_MIN_DIST,
-  PUSH_UNBALANCE, PULL_UNBALANCE, SLIDE_FRICTION, UNBALANCE_MIN,
+  COLS, TICK, PUSH_SPEEDS, PULL_FORCES, PULL_ORIGIN, PULL_REACH, PULL_STOP_RADIUS, PUSH_DIRECTIONAL_MIN_DIST,
+  PULL_UNBALANCE, SLIDE_FRICTION, UNBALANCE_MIN, BODY_REACH,
 } from '../constants.js';
 import { lifeTurns } from '../projectiles.js';
 import { fin } from './util.js';
 import { hypot } from '../detmath.js';
 
-/**
- * Official push distance (tiles) of a 受力等级 (constants.js PUSH_TILES: ≤ −3 → 0, ≥ 3 → the 3 value); `effect` = a 特效
- * push (PRTS 推与拉's 特效 column, PUSH_TILES_EFFECT: 见行者), else the 弹道 column.
- * @param {number} level @param {boolean} [effect] @returns {number}
- */
-export function pushTiles(level, effect = false) {
-  const l = Math.round(fin(level, -99));
-  if (l <= -3) return 0;
-  return /** @type {Readonly<Record<number, number>>} */ (effect ? PUSH_TILES_EFFECT : PUSH_TILES)[Math.min(3, l)];
-}
-
-/**
- * 失衡 (UNBALANCE) of a push of 受力等级 `level`, game seconds (constants.js PUSH_UNBALANCE: ≤ −3 → 0, ≥ 3 → the 3 value).
- * @param {number} level @returns {number}
- */
-export function pushUnbalance(level) {
-  const l = Math.round(fin(level, -99));
-  return l <= -3 ? 0 : /** @type {Readonly<Record<number, number>>} */ (PUSH_UNBALANCE)[Math.min(3, l)];
-}
-
-/**
- * Time a push slide that a wall stops after `moved` of its `dist` tiles takes, when the open slide of `dist` lasts `T`
- * under a uniform deceleration: s(t) = dist·(1 − (1 − t/T)²) ⇒ t = T·(1 − √(1 − moved/dist)).
- * @param {number} T @param {number} moved @param {number} dist
- */
-export function wallHold(T, moved, dist) {
-  if (!(T > 0) || !(dist > 0) || !(moved > 0)) return 0;
-  const f = Math.min(1, moved / dist);
-  return T * (1 - Math.sqrt(1 - f));
-}
+/** A cast's pull (the client's PullCastTargets `_pullDuration` 0.5 s): the steps its force acts, and the first one after the hit. */
+const CAST_PULL_TURNS = 15, CAST_PULL_FIRST = 3;
 
 /** A 捕网's second pull aims this far ahead of its owner, plus a random share of NET_RANDOM (prefabs `_secondPullSourceOffset`, `_maxRandomOffset`). */
 const NET_OFFSET = 0.5, NET_RANDOM = 0.3;
@@ -58,59 +30,66 @@ export class BattleDisplacement {
   }
 
   /**
-   * Push enemy `e` with 力度 `force` (PRTS 推与拉 §推力): the official distance of its 受力等级 (constants.js PUSH_TILES:
-   * a 中力 push moves a weight-1 enemy 1.7 tiles, a weight-2 one 0.44, weight 3 0.12, weight ≥ 4 not at all). Radial
-   * (the default: away from `from`, the pusher's centre — "沿着干员向自身中心点的射线方向"; the client's buff template
-   * knockback[relative]: 琳琅诗怀雅 S3, 山 S3, 莫斯提马 S3) or directional (`dir` = the pusher's direction {x, y}; template
-   * knockback[dir], Knockback {_useSourceDirection: true, _decreaseForceLevelWhenNotInDirection: 2}: 推击手, 野鬃 S2
-   * "往攻击方向"); a directional push on a target more than 45° off `dir` or nearer than 0.25 tile becomes radial with
-   * 受力等级 −2 ("特殊修正"). `fixed` waives both corrections (圣聆初雪 S1 "朝部署方向": KnockBackWithCharacterDirection,
-   * PRTS 备注 "不会因角度过大或距离过近而变化方向与力度"); `fixedAngle` only the angle one (PRTS 见行者 S2 备注 "不会因为角度过大
-   * 而改变推动的方向或削减力度" — the < 0.25 tile rule still applies). `inward` = a radial push towards `from` (薄绿 S2's "拖拽", PRTS 备注 "实际为
-   * 反方向（指向薄绿方向）的推开"), never nearer than PULL_STOP_RADIUS to its centre [ASSUMED: "至面前"]. `effect` = a 特效
-   * push (PRTS 推与拉: one frame less of travel than a 弹道 push — constants.js PUSH_TILES_EFFECT / PUSH_EFFECT_SKILLS).
-   * The pushed enemy turns to face the pusher — against its travel — and slides so (the displace fx `face: 'push'`):
-   * the client's `Enemy.KnockBack(direction, force, changeFaceByDirection)` calls `FaceTo(-direction)`, and
-   * the push nodes pass true (`Nodes.Knockback`, `KnockBackWithDirection`; `KnockBackWithCharacterDirection`
-   * passes `!_dontChangeFaceByDirection`, false by default). [ASSUMED] 薄绿's inward push uses the same node (PRTS calls it
-   * a push), so it faces away from her. Returns the tiles moved.
+   * Push enemy `e` with 力度 `force` (PRTS 推与拉 §推力; the client's `Enemy.KnockBack`, docs/rules/sim.md 「밀기도 시간에
+   * 걸친다」): the speed of its 受力等级 (constants.js PUSH_SPEEDS) at once, which the friction of 失衡 then takes away while it slides
+   * (_tickPulls: 中力 moves a weight-1 enemy 1.56 tiles, a weight-2 one 0.37, weight ≥ 4 not at all). Radial (the default: away from
+   * `from`; the client's template knockback[relative]) or directional (`dir` = the pusher's direction {x, y}; knockback[dir]: 推击手);
+   * a directional push on a target more than 45° off `dir` or nearer than 0.25 tile becomes radial with 受力等级 −2. `fixed` waives
+   * that (KnockBackWithCharacterDirection reads neither: 圣聆初雪 S1, 见行者 S2). `inward` = a push towards `from` (DragTowardSource:
+   * 薄绿 S2, 黑键's 旧日残影); it may slide past the point. A target exactly on `from` gets the state and no speed.
+   * `shot`: a projectile's hit gives the push (in the units' turns: the body moves this very step, before any friction — PRTS's
+   * 弹道 column); every other one comes from an ability's strike, a battle coroutine the client runs after the step's physics: the
+   * body moves from the next step, the friction first (the 特效 column).
+   * The enemy turns to face the pusher (`FaceTo(-direction)`), unless `inward` or `keepFace` (a node that passes false).
+   * `onWall` runs once when the sliding body touches high ground (ON_COLLIDE_WITH_HIGHLAND), not after 失衡 is over.
+   * Returns whether the push gave a force.
    * @param {Unit} e @param {number} force
-   * @param {{ from?: { x: number, y: number, fwd?: readonly number[] } | null, dir?: { x: number, y: number } | null,
-   *   fixed?: boolean, fixedAngle?: boolean, inward?: boolean, effect?: boolean }} [opts] `from`: the pusher (a unit) or a point
+   * @param {{ from?: { x: number, y: number } | null, dir?: { x: number, y: number } | null, fixed?: boolean, inward?: boolean,
+   *   shot?: boolean, keepFace?: boolean, onWall?: (() => void) | null }} [opts] `from`: the pusher (a unit) or a point
    * @this {Battle}
    */
-  push(e, force, { from = null, dir = null, fixed = false, fixedAngle = false, inward = false, effect = false } = {}) {
-    if (!this._displaceable(e)) { this._staticForce(e, force); return 0; }
+  push(e, force, { from = null, dir = null, fixed = false, inward = false, shot = false, keepFace = inward, onWall = null } = {}) {
+    if (!this._displaceable(e)) { this._staticForce(e, force); return false; }
     let level = this.forceLevel(e, force);
-    const fx0 = fin(from?.x, e.x), fy0 = fin(from?.y, e.y);
-    const vx = e.x - fx0, vy = e.y - fy0, d = hypot(vx, vy);
-    let ux = 0, uy = 0;
+    const vx = e.x - fin(from?.x, e.x), vy = e.y - fin(from?.y, e.y), d = hypot(vx, vy);
+    let ux = d > 1e-5 ? vx / d : 0, uy = d > 1e-5 ? vy / d : 0;
     const dirX = dir ? fin(dir.x, 0) : 0, dirY = dir ? fin(dir.y, 0) : 0;
     const dl = hypot(dirX, dirY);
     if (dl > 0) {
-      ux = dirX / dl; uy = dirY / dl;
-      if (from && !fixed && (d < PUSH_DIRECTIONAL_MIN_DIST || (!fixedAngle && vx * ux + vy * uy < d * Math.SQRT1_2))) {
-        level -= 2;
-        if (d > 1e-6) { ux = vx / d; uy = vy / d; }
-      }
-    } else if (d > 1e-6) { ux = vx / d; uy = vy / d; }
-    else if (!inward && from && Array.isArray(from.fwd)) { ux = from.fwd[1]; uy = from.fwd[0]; }
-    else return 0;
-    let dist = pushTiles(level, effect);
-    if (inward && !(dl > 0)) { ux = -ux; uy = -uy; dist = Math.min(dist, Math.max(0, d - PULL_STOP_RADIUS)); }
-    // 失衡 for the row's 位移时间 (also when the 特效 column shortens the slide). A wall that stops the slide ends it there:
-    // the client's UnbalanceState is physics, not a timer (`Enemy.States.UnbalanceState.OnTick` →
-    // `_UpdateFriction`: every frame speed −= frictionFactor × GRAVITY × mass × 0.5 × dt, a uniform deceleration, and the
-    // state ends once its speed is ≤ 0.1 and the floor `OnEnter` sets — play time + 0.1 s — has passed), so a blocked body
-    // leaves 失衡 when it hits the wall — the time to slide `moved` of `dist` under the uniform deceleration that would stop
-    // it after the row's time, never below the 0.1 s floor (also a slide blocked at the first step)
-    const hold = pushUnbalance(level);
-    const holdOf = (/** @type {number} */ moved) => (moved + 1e-6 >= dist ? hold : Math.max(UNBALANCE_MIN, wallHold(hold, moved, dist)));
-    const moved = this.displace(e, { x: ux, y: uy }, dist, { dur: hold > 0 ? holdOf : 0, face: 'push' });
-    if (hold > 0) this._unbalance(e, holdOf(moved));
-    // (the view turns it by the same rule, render/units.js displace: a push with no left / right part turns nothing)
-    if (e.faceLr && Math.abs(ux * moved) > 1e-3) e.faceLr = ux < 0 ? 1 : -1;
-    return moved;
+      if (from && !fixed && (d <= PUSH_DIRECTIONAL_MIN_DIST || vx * dirX + vy * dirY < d * dl * Math.SQRT1_2)) level -= 2;
+      else { ux = dirX / dl; uy = dirY / dl; }
+    } else if (inward) { ux = -ux; uy = -uy; }
+    const speed = level <= -3 ? 0 : /** @type {Readonly<Record<number, number>>} */ (PUSH_SPEEDS)[Math.min(3, level)];
+    if (!(speed > 0)) return false;
+    const b = this._bodyOf(e);
+    b.kicks.push({ vx: ux * speed, vy: uy * speed, shot, at: this.tickCount });
+    if (onWall) b.walls.push(onWall);
+    const lr = keepFace || Math.abs(ux) <= 1e-3 ? 0 : ux < 0 ? 1 : -1;
+    this._enterSlide(e, b, (Math.ceil(speed / (SLIDE_FRICTION * TICK)) + 1) * TICK, lr);
+    b.floor = this.time + UNBALANCE_MIN;
+    if (lr && e.faceLr) e.faceLr = lr;
+    return true;
+  }
+
+  /** The moving body of enemy `e` (a push's or a pull's), made when it has none. @param {Unit} e @this {Battle} */
+  _bodyOf(e) {
+    if (!this._pulled.includes(e)) this._pulled.push(e);
+    return (e.pulled ??= { vx: 0, vy: 0, on: false, floor: 0, until: -Infinity, list: [], kicks: [], walls: [], walled: false });
+  }
+
+  /**
+   * Put the body in 失衡 until _tickPulls ends it. The haul fx tells the view it does not walk for `dur` s (`lr`: the side it turns to).
+   * @param {Unit} e @param {NonNullable<Unit['pulled']>} b @param {number} dur @param {number} [lr]
+   * @this {Battle}
+   */
+  _enterSlide(e, b, dur, lr = 0) {
+    if (!b.on) {
+      b.on = true;
+      b.until = /** @type {number} */ (e.unbalanceUntil);
+      this._unblock(e);
+      this._unbalance(e, Infinity);
+    }
+    this.fx('haul', { x: e.x, y: e.y, id: e.id, dur, ...(lr ? { lr } : {}) });
   }
 
   /**
@@ -128,19 +107,18 @@ export class BattleDisplacement {
    * @param {Unit} e
    * @param {number} force
    * @param {{ to: { x: number, y: number }, source?: Unit | null, center?: { x: number, y: number } | null, reach?: number,
-   *   time?: number, turns?: number, first?: number, stopThere?: boolean, onEnd?: ((moved: number) => void) | null,
+   *   time?: number, turns?: number, first?: number, stopThere?: boolean, still?: boolean, onEnd?: ((moved: number) => void) | null,
    *   then?: { to: { x: number, y: number }, time: number, stopThere?: boolean } | null }} opts
    * @this {Battle}
    */
-  pull(e, force, { to, source = null, center = null, reach = PULL_REACH, time = PULL_UNBALANCE, turns = 0, first = 1, stopThere = false, onEnd = null, then = null }) {
+  pull(e, force, { to, source = null, center = null, reach = PULL_REACH, time = PULL_UNBALANCE, turns = 0, first = 1, stopThere = false, onEnd = null, then = null, still = false }) {
     if (!e || !e.alive || e.side !== 'enemy' || !to) return;
     const level = this.forceLevel(e, force);
     const f = level <= -3 ? 0 : /** @type {Readonly<Record<number, number>>} */ (PULL_FORCES)[Math.min(3, level)];
     const part = (/** @type {{ x: number, y: number }} */ at, /** @type {number} */ t, /** @type {boolean} */ stops) => ({ x: fin(at.x, e.x), y: fin(at.y, e.y), turns: lifeTurns(level <= -2 ? t / 2 : t), stops });
-    const body = e.pulled ??= { vx: 0, vy: 0, on: false, floor: 0, until: -Infinity, list: [] };
-    if (!this._pulled.includes(e)) this._pulled.push(e);
+    const body = this._bodyOf(e);
     body.list.push({
-      f, source, seq: source ? source.deploySeq : 0, center, reach, onEnd, moved: 0, held: false, stilled: false,
+      f, source, seq: source ? source.deploySeq : 0, center, reach, onEnd, still, moved: 0, held: false, stilled: false,
       part: part(to, time, stopThere), next: then ? part(then.to, then.time, !!then.stopThere) : null,
       start: this.tickCount + first, end: 0, r0: 0,
     });
@@ -151,8 +129,8 @@ export class BattleDisplacement {
   }
 
   /**
-   * One step of every pulled enemy, after the units' turns (the client's coroutines, then its physics step): pulls that are
-   * over stop, friction takes its share of the speed, the pulls push, the body moves. The 失衡 state ends when no pull is
+   * One step of every pushed or pulled enemy, after the units' turns (the client's coroutines, then its physics step): pulls that are
+   * over stop, friction takes its share of the speed, the pulls and the pushes act, the body moves. The 失衡 state ends when no pull is
    * left, the speed is ≤ 0.1 and UNBALANCE_MIN has passed (`Enemy.States.UnbalanceState.OnTick`).
    * @this {Battle}
    */
@@ -181,6 +159,8 @@ export class BattleDisplacement {
           p.r0 = hypot(e.x - p.part.x, e.y - p.part.y);
         } else if (now >= p.end || !(p.f > 0) || (p.source && (!p.source.alive || p.source.deploySeq !== p.seq)) || (now >= p.start && !holds)) over.push(p);
       }
+      // an ability's push of an earlier step: the friction comes before its first move
+      b.kicks = b.kicks.filter((k) => { if (k.shot || k.at >= now) return true; b.vx += k.vx; b.vy += k.vy; return false; });
       if (b.on) {
         const v = hypot(b.vx, b.vy), k = v > 0 ? Math.max(0, v - SLIDE_FRICTION * TICK) / v : 0;
         b.vx *= k; b.vy *= k;
@@ -197,22 +177,20 @@ export class BattleDisplacement {
         }
         if (!p.held) {
           p.held = true;
-          if (!b.on) {
-            b.on = true;
-            b.until = /** @type {number} */ (e.unbalanceUntil);
-            this._unblock(e);
-            this._unbalance(e, Infinity);
-            this.fx('haul', { x: e.x, y: e.y, id: e.id, dur: (p.end - now + (p.next ? p.next.turns : 0)) * TICK });   // the view keeps its facing that long
-          }
+          if (!b.on) this._enterSlide(e, b, (p.end - now + (p.next ? p.next.turns : 0)) * TICK);   // the view keeps its facing that long
           b.floor = this.time + UNBALANCE_MIN;
         }
         if (there || !(r > 0)) continue;
         const share = p.r0 > r ? r / p.r0 : 1, g = p.f * share * share * share * share;
         ax += dx / r * g; ay += dy / r * g;
       }
-      if (over.length) b.list = b.list.filter((p) => !over.includes(p));
+      if (b.on && !holds) { b.vx = b.vy = 0; b.kicks = []; b.floor = 0; }   // 失衡免疫 ends the state at once
+      if (over.length) {
+        if (b.list.length === 1 && b.list[0].still && b.list[0].held) b.vx = b.vy = 0;
+        b.list = b.list.filter((p) => !over.includes(p));
+      }
       const speed = hypot(b.vx, b.vy);
-      if (!b.list.length && (!b.on || (speed <= 0.1 && this.time + 1e-9 >= b.floor))) {
+      if (!b.list.length && !b.kicks.length && (!b.on || (speed <= 0.1 && this.time + 1e-9 >= b.floor))) {
         e.pulled = null;
         if (b.on) {
           e.unbalanceUntil = Math.max(this.time, b.until);
@@ -223,6 +201,7 @@ export class BattleDisplacement {
       }
       if (b.on && movable) {
         b.vx += ax * TICK; b.vy += ay * TICK;
+        b.kicks = b.kicks.filter((k) => { if (!k.shot) return true; b.vx += k.vx; b.vy += k.vy; return false; });
         const moved = this._slideBody(e, b);
         if (moved > 0) for (const p of b.list) p.moved += moved;
       }
@@ -232,36 +211,44 @@ export class BattleDisplacement {
   }
 
   /**
-   * Move a pulled enemy by one step of its speed over the tiles it may stand on. A wall takes the part of the speed that
-   * runs into it and leaves the rest [추정·엔진: the client's colliders; the body's own radius is not counted].
-   * @param {Unit} e @param {{ vx: number, vy: number }} b
+   * Move a sliding enemy by one step of its speed. A wall stops its solid body (BODY_REACH; not a flyer's: only the field's edge
+   * does) on that axis and leaves the rest of the speed [추정·엔진: corners, and the friction of the touch]. High ground it touches
+   * answers the pushes' `onWall` once each and counts in `e.wallHits` once per 失衡 (`_CheckCollideWithHighLand`).
+   * @param {Unit} e @param {NonNullable<Unit['pulled']>} b
    * @this {Battle}
    */
   _slideBody(e, b) {
-    const free = (/** @type {number} */ x, /** @type {number} */ y) => {
-      const r = Math.round(y), c = Math.round(x);
-      return e.motion === 'FLY' ? this.grid.inRect(r, c) : this.grid.groundPassable(r, c);
+    const fly = e.motion === 'FLY', grid = this.grid;
+    const free = (/** @type {number} */ r, /** @type {number} */ c) => (fly ? grid.inRect(r, c) : grid.groundPassable(r, c));
+    const x0 = e.x, y0 = e.y;
+    let high = false;
+    const r0 = Math.round(y0), c0 = Math.round(x0);
+    // the far side of the body may not enter a closed tile beside the one it stands on; a body already nearer stays where it is
+    const axis = (/** @type {number} */ p, /** @type {number} */ v, /** @type {number} */ c, /** @type {number} */ reach, /** @type {(t: number) => boolean} */ open, /** @type {(t: number) => boolean} */ isHigh) => {
+      const s = Math.sign(v), to = p + v * TICK, t = c + s, edge = c + s * (0.5 - (fly ? 0 : reach));
+      if (!s || (to - edge) * s <= 0 || open(t)) return to;
+      if (isHigh(t)) high = true;
+      return (p - edge) * s >= 0 ? p : edge - s * 1e-6;
     };
-    const x0 = e.x, y0 = e.y, x = x0 + b.vx * TICK, y = y0 + b.vy * TICK;
-    if (free(x, y)) { e.x = x; e.y = y; }
-    else if (free(x, y0)) { e.x = x; b.vy = 0; }
-    else if (free(x0, y)) { e.y = y; b.vx = 0; }
-    else b.vx = b.vy = 0;
+    const tileHigh = (/** @type {number} */ r, /** @type {number} */ c) => !fly && grid.inRect(r, c) && !grid.isLow(r, c);
+    const x = axis(x0, b.vx, c0, BODY_REACH.side, (c) => free(r0, c), (c) => tileHigh(r0, c));
+    if (x !== x0 + b.vx * TICK) b.vx = 0;
+    const c1 = Math.round(x);
+    const y = axis(y0, b.vy, r0, b.vy < 0 ? BODY_REACH.down : BODY_REACH.up, (r) => free(r, c1), (r) => tileHigh(r, c1));
+    if (y !== y0 + b.vy * TICK) b.vy = 0;
+    e.x = x; e.y = y;
+    if (high) {
+      if (!b.walled) { b.walled = true; e.wallHits++; }
+      const list = b.walls;
+      b.walls = [];
+      for (const fn of list) fn();
+    }
     const moved = hypot(e.x - x0, e.y - y0);
     if (moved > 0) {
       this._indexEnemy(e);
       if (e.route) e.route.pts = null;
     }
     return moved;
-  }
-
-  /**
-   * Official distance (tiles) a push of 力度 `force` would move `e` on open ground (0 when it cannot be displaced).
-   * @param {Unit} e @param {number} force @param {{ effect?: boolean }} [opts]
-   * @this {Battle}
-   */
-  pushDistance(e, force, { effect = false } = {}) {
-    return this._displaceable(e) ? pushTiles(this.forceLevel(e, force), effect) : 0;
   }
 
   /**
@@ -277,6 +264,20 @@ export class BattleDisplacement {
     this.pull(e, force, {
       ...opts, to: { x: unit.x + f[1] * origin, y: unit.y + f[0] * origin }, source: unit, center: unit,
       onEnd: (moved) => { onEnd?.(moved); if (e.alive) this.searchBlockeeImmediate(unit); },
+    });
+  }
+
+  /**
+   * Pull `e` to the front of ally `unit` as its cast strikes (the client's PullCastTargets: Misery S3, the 流形's PullS3): the force
+   * of a harpoon for 0.5 s whatever the 受力等级, from two steps after the strike; a body nothing else pulls stands still as it ends.
+   * @param {Unit} e @param {Unit} unit @param {number} force
+   * @this {Battle}
+   */
+  castPull(e, unit, force) {
+    const f = Array.isArray(unit.fwd) ? unit.fwd : [0, 1];
+    this.pull(e, force, {
+      to: { x: unit.x + f[1] * PULL_ORIGIN, y: unit.y + f[0] * PULL_ORIGIN }, source: unit, center: unit,
+      first: CAST_PULL_FIRST, turns: CAST_PULL_FIRST + CAST_PULL_TURNS, still: true,
     });
   }
 
@@ -344,8 +345,8 @@ export class BattleDisplacement {
   }
 
   /**
-   * Move an enemy `distance` tiles along `dir` = {x, y} (normalised internally) over passable tiles — the raw mover of
-   * push() / pull(), which apply the official 力度 − 重量 rules (content uses those; the old `force` option is gone).
+   * Move an enemy `distance` tiles along `dir` = {x, y} (normalised internally) over passable tiles — a raw move at once
+   * for tests and tools; content uses push() / pull(), which apply the official 力度 − 重量 rules over time.
    * 失衡免疫 (flag `noDisplace`: 近地悬浮, 浮空 — PRTS 异常效果 "不会被位移影响"), 静态刚体 (data `staticBody`) and leaders
    * ⇒ no movement (_displaceable). The tiles it may cross follow its movement (`motion`): a hovering enemy walks the
    * ground, so it stays on ground-passable tiles. `face` (render only): 'push' — the view faces against its travel,

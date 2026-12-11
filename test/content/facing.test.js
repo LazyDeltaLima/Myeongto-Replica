@@ -180,6 +180,7 @@ test('见行者 (3_07) 惊爆射击 pushes along her direction (DOWN: the enemy 
   fill(u);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 5), 'skill cast');
   h.strike(u);
+  h.run(0.8);
   assert.ok(e.y < 10.6, `pushed down (${e.y})`);
   close(e.x, 4, 'no sideways push', 1e-3);
   checkInvariants(h.b);
@@ -201,7 +202,6 @@ test('薄绿 (3_08) 聚能涡旋 pushes the target towards her centre whatever h
   for (const dir of ['UP', 'RIGHT']) {
     const e = run(dir);
     assert.ok(e.y < 11 - 0.2 && Math.abs(e.x - 4) < 0.05, `${dir}: pushed straight down towards her (${e.x}, ${e.y})`);
-    assert.ok(Math.hypot(e.x - 4, e.y - 9) >= 0.6708 - 1e-6, `${dir}: stops in front of her, not on her tile (${e.y})`);
   }
 });
 

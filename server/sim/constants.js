@@ -179,8 +179,10 @@ export const PALSY_STOP = 0.5;
 /**
  * Push / pull (位移; user playtest #6 item 14). The 受力等级 is the source's 力度 minus the target's current 重量等级
  * (massLevel, 失重 counts) — PRTS 游戏数据基础 §重量公式 (力度: 微小力 −1, 小力 0, 中力 1, 较大力 2, 大力 3, 大力+1 4, 特大力
- * 5) and PRTS 推与拉. PUSH_TILES = the official push distance per 受力等级 (游戏数据基础 "推力-位移近似对应表": ≤ −3 → 0,
- * −2 → 0.12, −1 → 0.44, 0 → 1.7, 1 → 2.14, 2 → 2.96, ≥ 3 → 3.53 tiles). A pull is a force over its time, not a distance:
+ * 5) and PRTS 推与拉. PUSH_SPEEDS = the speed (tiles/s) a push gives at once by 受力等级 (gamedata_const `pushForces` from
+ * `pushForceZeroIndex`, ≤ −3 → 0; `Enemy.KnockBack`: an impulse of force × MOVE_MULTIPLIER 0.5 × 0.02, every enemy's body has mass
+ * 1). The body then slides against the friction: PRTS's distances (1.7 tiles at 0, 1.562 for a 特效 push) come out of it. A pull
+ * is a force over its time, not a distance:
  * PULL_FORCES = the speed (tiles/s) it adds a second by 受力等级 (gamedata_const `pullForces` from `pullForceZeroIndex`; ≤ −3 → 0;
  * every enemy's body has mass 1), against SLIDE_FRICTION (UnbalanceState._UpdateFriction: frictionFactor 1 × gravity 9.81 ×
  * 0.5, tiles/s²) — which gives PRTS's "拉力-位移近似对应表": ≥ 0 all the way (必定拉至身前), −1 about 35 % of the distance, −2
@@ -190,15 +192,8 @@ export const PALSY_STOP = 0.5;
  * A directional push (推击手, 野鬃 S2 — the client buff template knockback[dir] —, 朝部署方向) on a target more than 45°
  * off the direction or nearer than PUSH_DIRECTIONAL_MIN_DIST becomes radial with 受力等级 −2 (推与拉 "特殊修正";
  * knockback[dir] _decreaseForceLevelWhenNotInDirection 2).
- * PRTS 推与拉 gives two columns of 理想移动距离: 弹道 (a push carried by a projectile — "温蒂的23技能、阿消的12技能"; equal
- * to the 游戏数据基础 table above) and 特效 (an effect push, one frame less of travel — "食铁兽的12技能、见行者的12技能"):
- * PUSH_TILES_EFFECT, used by the skills in PUSH_EFFECT_SKILLS (见行者 S1 护身射击 / S2 惊爆射击, the only 特效 pushers of
- * the pool PRTS names). [ASSUMED: every other push of the pool (野鬃, 山, 莫斯提马, 琳琅诗怀雅, 圣聆初雪, 薄绿) uses the 弹道
- * column — PRTS does not classify them; the two columns differ by 7–12 %.]
  */
-export const PUSH_TILES = Object.freeze({ '-2': 0.12, '-1': 0.44, 0: 1.7, 1: 2.14, 2: 2.96, 3: 3.53 });
-export const PUSH_TILES_EFFECT = Object.freeze({ '-2': 0.085, '-1': 0.374, 0: 1.562, 1: 1.987, 2: 2.773, 3: 3.331 });
-export const PUSH_EFFECT_SKILLS = Object.freeze(new Set(['skchr_forcer_1', 'skchr_forcer_2']));
+export const PUSH_SPEEDS = Object.freeze({ '-2': 1, '-1': 2, 0: 4, 1: 4.5, 2: 5.3, 3: 5.8 });
 export const PULL_FORCES = Object.freeze({ '-2': 2, '-1': 10, 0: 40, 1: 42, 2: 44, 3: 46 });
 export const SLIDE_FRICTION = 0.5 * 9.81;
 export const PULL_REACH = 0.05;
@@ -209,8 +204,7 @@ export const PUSH_DIRECTIONAL_MIN_DIST = 0.25;
  * 失衡 (UNBALANCE) — the state machine a force > 0 puts an enemy in (PRTS 失衡位移机制 「当一名敌方单位受到一个任意来源的力，
  * 并且受力大小 > 0 时，该敌方单位将进入失衡（UNBALANCE）状态机」; 异常效果图鉴/失衡免疫 「失衡期间无法自主移动、发动攻击、使用技能」 —
  * not an abnormal status: 异常效果 「失衡…不属于异常效果，它是一种状态机」, so it is no stun). Its length in game seconds:
- * PUSH_UNBALANCE = a push by 受力等级 — PRTS 游戏数据基础 推力-位移近似对应表 「位移时间」 (whole frames at 30 fps: 6, 12, 24,
- * 27, 32, 35; the 0.1 s floor is inside them); PULL_UNBALANCE = a pull's force window — 推与拉 §拉力
+ * a push holds it until its slide has stopped (PRTS 「位移时间」: 6, 12, 24, 27, 32, 35 frames by 受力等级); PULL_UNBALANCE = a pull's force window — 推与拉 §拉力
  * 「作用时间默认为 1 s；若本次受力等级 < −1，作用时间改为 0.5 s」, the state lasting to its end after the 急停 too (「目标将仍保持
  * 失衡状态至拉力作用时间结束为止」); UNBALANCE_MIN = the 失衡硬直 floor (「立刻拥有 0.1 s 的“失衡硬直”。此期间无法解除失衡状态机
  * ——哪怕已经没有被移动或者受力」; the client's `Enemy.States.UnbalanceState.OnEnter` sets that floor, play time + 0.1 s) — what a
@@ -218,9 +212,10 @@ export const PUSH_DIRECTIONAL_MIN_DIST = 0.25;
  * one stays for the pull's window, its force lasting that long).
  * PR #392 by @xcdoge brought the state; its 0.6387·√tiles was derived from the page's μ = 0.5 单位假设, not printed.
  */
-export const PUSH_UNBALANCE = Object.freeze({ '-2': 0.2, '-1': 0.4, 0: 0.8, 1: 0.9, 2: 32 / 30, 3: 35 / 30 });
 export const PULL_UNBALANCE = 1;
 export const UNBALANCE_MIN = 0.1;
+/** An enemy's solid body (prefab non-trigger CapsuleCollider2D 0.2 × 0.4, offset y −0.1): how far it reaches from its position. */
+export const BODY_REACH = Object.freeze({ side: 0.1, up: 0.1, down: 0.3 });
 
 /**
  * Fallback freeze when a second 寒冷 lands and neither the remaining cold nor the incoming one has a duration

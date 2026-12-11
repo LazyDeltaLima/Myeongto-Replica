@@ -2247,7 +2247,7 @@ test(`${nm('enemy_10116_ymgtop')}: spinning phase deals ATK×${tb('enemy_10116_y
   assert.ok(w.stats.taken >= 2 * e.s.atk * tb('enemy_10116_ymgtop', 'RotateDamage.attack@atk_scale') - 1e-6);
   // pushed towards the wall (to x 6.8): still in reach, not in contact (0.8 > block radius 0.71: the wall would
   // block it)
-  h.b.displace(e, { x: -1, y: 0 }, 0.2, { force: 3 });
+  h.b.push(e, e.s.massLevel - 2, { from: { x: e.x + 1, y: e.y } });
   h.step();
   const t0 = w.stats.taken;
   h.run(3);
@@ -2270,7 +2270,7 @@ test(`${nm('enemy_10116_ymgtop')}: the next spin comes a full cooldown after the
     let n = 0;
     while (h.b.time - t0 < 200 && times.length < 2) {
       h.step();
-      if (at() > n) { n = at(); times.push(h.b.time - t0); if (cut && times.length === 1) { h.run(5); h.b.displace(e, { x: 0, y: 0.3 }, 0.2, { force: 3 }); } }
+      if (at() > n) { n = at(); times.push(h.b.time - t0); if (cut && times.length === 1) { h.run(5); h.b.push(e, e.s.massLevel - 2, { from: { x: e.x, y: e.y - 1 } }); } }
     }
     return times;
   };
@@ -3155,9 +3155,11 @@ test('失衡: 弧光锋卫 bleeds every 0.066 s while unbalanced; 冒失的小�
   // unbalanced: this push, 2 frames after the spawn, is over by the first one — no bleed (test/sim/unbalance.test.js has the
   // phases; until 2026-11-14 12 hits, until 0.2.2 one hit per tile moved, an assumption)
   h.b.push(j, j.s.massLevel, { from: { x: j.x - 1, y: j.y } });
-  h.b.displace(g, { x: 1, y: 0 }, 1, { force: 3 });
-  h.b.displace(p, { x: 1, y: 0 }, 1, { force: 3 });
-  h.step();
+  h.b.push(g, g.s.massLevel, { from: { x: g.x - 1, y: g.y } });
+  h.b.push(p, p.s.massLevel, { from: { x: p.x - 1, y: p.y } });
+  h.step(2);
+  assert.equal(statuses(h, g.id, 'stun').length, 0, 'not before its 失衡 is over');
+  h.run(0.8);
   assert.equal(statuses(h, g.id, 'stun').length, 1);
   approx(statuses(h, g.id, 'stun')[0].duration, tb('enemy_10112_ymgds', 'StunAfterUnbalance.stun'));
   assert.ok(p.s.flags.unblockable);
@@ -3173,9 +3175,9 @@ test('失衡: 弧光锋卫 bleeds every 0.066 s while unbalanced; 冒失的小�
   const sn2 = put(h, 'enemy_10138_xdsnow', [11, 6]);
   h.step(2);
   const s0 = sn.hp, s20 = sn2.hp;
-  h.b.displace(sn, { x: -1, y: 0 }, 1, { force: 3 });                // (10,3) → wall at (10,2)
-  h.b.displace(sn2, { x: 1, y: 0 }, 0.5, { force: 3 });              // open road: no collision
-  h.step();
+  h.b.push(sn, sn.s.massLevel, { from: { x: sn.x + 1, y: sn.y } });                // (10,3) → wall at (10,2)
+  h.b.push(sn2, sn2.s.massLevel - 1, { from: { x: sn2.x - 1, y: sn2.y } });              // open road: no collision
+  h.run(0.6);
   approx(s0 - sn.hp, tb('enemy_10138_xdsnow', 'hitWall.value'));
   assert.equal(sn2.hp, s20);
   // walking alone never counts as 失衡

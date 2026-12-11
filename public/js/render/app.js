@@ -2367,10 +2367,11 @@ export async function createFieldView(host, options = {}) {
           const v = d && d.id != null ? views.get(d.id) : null;
           if (v && v.slideTo) v.slideTo(Number(e[2]), Number(e[3]), { ...(Number(/** @type {FxExtra} */ (d).dur) > 0 ? { dur: Number(/** @type {FxExtra} */ (d).dur) } : {}), face: /** @type {FxExtra} */ (d).face });
         }
-        // a pull moves it over time (battle/displacement.js _tickPulls): it follows the snapshots, its facing kept
+        // a push or a pull moves it over time (battle/displacement.js _tickPulls): it follows the snapshots, its facing kept (a push
+        // turns it to the pusher first: `lr`)
         if (e[1] === 'haul' && e[4] && typeof e[4] === 'object') {
           const v = views.get(e[4].id);
-          if (v && 'hauled' in v) v.hauled = Number(e[4].dur) || 0;
+          if (v && 'hauled' in v) { v.hauled = Number(e[4].dur) || 0; if (Number(e[4].lr) && v.enemyModel && !v.ownFace) v.visFacing = Number(e[4].lr) < 0 ? -1 : 1; }
         }
         // an attack behaviour that strikes nothing (fx `signal`, over `t` game s when given: 秘术师 'mysticStore', 凯尔希·思衡托's
         // S3 take-off; `attackTurn`: over the attack interval, the fx's `t` being something else — 涤火杰西卡's shell flight), a strike just made (`strike`: 焰尾's 前锋剑术) or a channel held while `on` (蕾缪安 S2's aim, `on` 1 / 0)

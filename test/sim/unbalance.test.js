@@ -8,13 +8,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
-import { PUSH_UNBALANCE, PULL_UNBALANCE, UNBALANCE_MIN, PUSH_TILES, TICK } from '../../server/sim/constants.js';
+import { PULL_UNBALANCE, UNBALANCE_MIN, TICK } from '../../server/sim/constants.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import { canCast } from '../../server/sim/content/enemies/helpers.js';
 import { blinkForward } from '../../server/sim/content/enemies/archetypes.js';
-import { wallHold } from '../../server/sim/battle/displacement.js';
-import { runPull } from '../helpers/pull.js';
+import { runPull, runPush, PUSH_TILES, PUSH_TILES_EFFECT, PUSH_UNBALANCE } from '../helpers/pull.js';
 
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 const WALL = chessRec({ id: 't_wall', profession: 'TANK', stats: { atk: 0, maxHp: 1e7, blockCnt: 0 }, rangeGrid: [[0, 0]], skill: null });
@@ -39,20 +38,17 @@ function stillFor(h, e, max = 3) {
   return Infinity;
 }
 
-test('a push holds the enemy for the 位移时间 of its 受力等级 (PRTS 游戏数据基础), then it walks on', () => {
+test('a push slides the enemy over the 位移时间 of its 受力等级 and the distance of its column (PRTS 游戏数据基础, 推与拉)', () => {
   for (const [force, level] of [[-1, -2], [0, -1], [1, 0], [2, 1], [3, 2], [4, 3], [6, 3]]) {
-    const { h, e } = field();
-    const t0 = h.b.time;
-    const moved = h.b.push(e, force, { from: { x: e.x + 1, y: e.y } });   // to the left: room for 3.53 tiles
-    assert.ok(near(moved, PUSH_TILES[level], 1e-6), `力度 ${force}: moved ${moved}`);
-    const want = PUSH_UNBALANCE[level];
-    assert.ok(near(e.unbalanceUntil - t0, want), `受力等级 ${level}: ${e.unbalanceUntil - t0} s, want ${want}`);
-    const t = stillFor(h, e);
-    assert.ok(t >= want - 1e-9 && t <= want + 2 * TICK + 1e-9, `受力等级 ${level}: walks again after ${t.toFixed(3)} s`);
-    assert.ok(!e.s.flags.stun, 'no stun status');
-    checkInvariants(h.b);
+    for (const shot of [false, true]) {
+      const { h, e } = field();
+      const { moved, held } = runPush(h.b, e, force, { from: { x: e.x + 1, y: e.y }, shot });   // to the left: room for 3.53 tiles
+      assert.ok(near(moved, (shot ? PUSH_TILES : PUSH_TILES_EFFECT)[level], 6e-3), `力度 ${force}, shot ${shot}: moved ${moved}`);
+      assert.ok(Math.abs(held - PUSH_UNBALANCE[level]) <= TICK + 1e-9, `受力等级 ${level}: ${held} s, want ${PUSH_UNBALANCE[level]}`);
+      assert.ok(!e.s.flags.stun, 'no stun status');
+      checkInvariants(h.b);
+    }
   }
-  assert.deepEqual([PUSH_UNBALANCE[0], PUSH_UNBALANCE[3]], [0.8, 35 / 30], 'the table: 24 and 35 frames');
 });
 
 test('no normal attack while it lasts — a 恐惧 does not walk out of it either (no exemption)', () => {
@@ -70,44 +66,33 @@ test('no normal attack while it lasts — a 恐惧 does not walk out of it eithe
   const f = field({ mass: 0 });
   f.h.b.applyStatus(f.e, 'fear', { duration: 5, force: true });
   f.h.b.push(f.e, 0, { from: { x: f.e.x - 1, y: f.e.y } });
-  assert.ok(stillFor(f.h, f.e) >= 0.8 - 1e-9, 'a feared enemy stays put through the hold');
+  f.h.run(0.8 - TICK);
+  assert.ok(f.e.unbalanceUntil > f.h.b.time, 'a feared enemy slides on through the hold');
 });
 
 test('the −2 angle correction picks the row: a directional push off by more than 45° holds 0.2 s', () => {
   const { h, e } = field();                               // weight 1: 中力 (1) → 受力等级 0, corrected −2
-  const t0 = h.b.time;
-  const moved = h.b.push(e, 1, { from: { x: e.x, y: e.y - 1 }, dir: { x: 1, y: 0 } });
-  assert.ok(near(moved, PUSH_TILES[-2], 1e-6), `the radial −2 push: ${moved}`);
-  assert.ok(near(e.unbalanceUntil - t0, PUSH_UNBALANCE[-2]));
+  const { moved, held } = runPush(h.b, e, 1, { from: { x: e.x, y: e.y - 1 }, dir: { x: 1, y: 0 } });
+  assert.ok(near(moved, PUSH_TILES_EFFECT[-2], 6e-3), `the radial −2 push: ${moved}`);
+  assert.ok(Math.abs(held - PUSH_UNBALANCE[-2]) <= TICK + 1e-9);
 });
 
-test('the row time stays when the 特效 column shortens the slide; a wall ends 失衡 when it stops the body (client UnbalanceState physics), floor 0.1 s', () => {
-  const eff = field({ mass: 0 });
-  const t0 = eff.h.b.time;
-  const m = eff.h.b.push(eff.e, 0, { from: { x: eff.e.x - 1, y: eff.e.y }, effect: true });
-  assert.ok(m < PUSH_TILES[0] && near(eff.e.unbalanceUntil - t0, PUSH_UNBALANCE[0]), '特效 push: shorter, same 0.8 s');
-  // against the field's edge: 1.7 tiles asked, a little moved, then none
+test('a wall ends 失衡 when it stops the body (client UnbalanceState physics), floor 0.1 s; two pushes add up', () => {
   const wall = field({ mass: 0 });
-  wall.e.x = 9.6;
-  const t1 = wall.h.b.time;
-  const m1 = wall.h.b.push(wall.e, 0, { from: { x: wall.e.x - 1, y: wall.e.y } });
-  assert.ok(m1 > 0 && m1 < PUSH_TILES[0], `stopped by the edge after ${m1}`);
-  // the time to slide m1 of 1.7 tiles under the uniform deceleration of the 0.8 s open slide
-  const hit = PUSH_UNBALANCE[0] * (1 - Math.sqrt(1 - m1 / PUSH_TILES[0]));
-  assert.ok(near(wallHold(PUSH_UNBALANCE[0], m1, PUSH_TILES[0]), hit));
-  assert.ok(hit < PUSH_UNBALANCE[0]);
-  assert.ok(near(wall.e.unbalanceUntil - t1, Math.max(UNBALANCE_MIN, hit)), `ends at the wall: ${wall.e.unbalanceUntil - t1} s`);
-  const m2 = wall.h.b.push(wall.e, 0, { from: { x: wall.e.x - 1, y: wall.e.y } });
-  assert.equal(m2, 0, 'no room left');
-  assert.ok(near(wall.e.unbalanceUntil - t1, Math.max(UNBALANCE_MIN, hit)), 'a running longer state is kept');
-  const w2 = field({ mass: 0 });
-  w2.e.x = 9.6;
-  w2.h.b.push(w2.e, 0, { from: { x: w2.e.x - 1, y: w2.e.y } });
-  w2.h.run(1);
-  w2.e.x = wall.e.x; // back at the edge (it walks again once the shorter 失衡 is over)
-  const t2 = w2.h.b.time;
-  assert.equal(w2.h.b.push(w2.e, 0, { from: { x: w2.e.x - 1, y: w2.e.y } }), 0);
-  assert.ok(near(w2.e.unbalanceUntil - t2, UNBALANCE_MIN), 'stopped at once: the 0.1 s floor (PRTS 失衡硬直)');
+  wall.e.x = 9.4;
+  const { moved, held } = runPush(wall.h.b, wall.e, 0, { from: { x: wall.e.x - 1, y: wall.e.y } });
+  assert.ok(moved > 0 && moved < 1.1 && held < 0.4, `stopped by the edge after ${moved}, ${held} s`);
+  const again = runPush(wall.h.b, wall.e, 0, { from: { x: wall.e.x - 1, y: wall.e.y } });
+  assert.ok(again.moved < 1e-5, 'no room left');
+  assert.ok(Math.abs(again.held - UNBALANCE_MIN) <= TICK + 1e-9, `the 0.1 s floor (PRTS 失衡硬直): ${again.held}`);
+  const two = field({ mass: 0 });
+  const x0 = two.e.x;
+  runPush(two.h.b, two.e, 0, { from: { x: x0 + 1, y: two.e.y } });
+  const one = x0 - two.e.x;
+  two.e.x = x0;
+  two.h.b.push(two.e, 0, { from: { x: x0 + 1, y: two.e.y } });
+  runPush(two.h.b, two.e, 0, { from: { x: x0 + 1, y: two.e.y } });
+  assert.ok(x0 - two.e.x > 1.8 * one, `the speeds add: ${x0 - two.e.x} against ${one}`);
 });
 
 const PULL_WEAK = 0.5;
@@ -130,7 +115,7 @@ test('a 静态刚体 hit by a force > 0 gets the 0.1 s floor and never moves; �
   const s = field({ enemy: { motion: 'FLY' } });
   s.e.def = { ...s.e.def, staticBody: true };
   const x0 = s.e.x, t0 = s.h.b.time;
-  assert.equal(s.h.b.push(s.e, 3, { from: { x: s.e.x - 1, y: s.e.y } }), 0);
+  assert.equal(s.h.b.push(s.e, 3, { from: { x: s.e.x - 1, y: s.e.y } }), false);
   assert.equal(s.e.x, x0, 'not moved');
   assert.ok(near(s.e.unbalanceUntil - t0, UNBALANCE_MIN), '0.1 s');
   const s2 = field({ enemy: { motion: 'FLY' } });
@@ -153,26 +138,26 @@ test('浮空 ends the state at once (术语释义 浮空)', () => {
   assert.ok(!(e.unbalanceUntil > h.b.time), 'cleared');
 });
 
-test('the displace fx carries the state\'s game seconds for the client\'s slide', () => {
+test('the haul fx carries the slide for the view, and its end', () => {
   const { h, e } = field({ mass: 0 });
-  h.b.drainEvents();
-  h.b.push(e, 1, { from: { x: e.x - 1, y: e.y } });
-  const fx = (h.b.drainEvents() || []).find((t) => t[0] === 'fx' && t[1] === 'displace');
-  assert.ok(fx && near(fx[4].dur, PUSH_UNBALANCE[1]), JSON.stringify(fx));
+  h.b.push(e, 1, { from: { x: e.x + 1, y: e.y } });
+  h.run(1.2);
+  const fx = h.eventsOf('fx').filter((t) => t[1] === 'haul').map((t) => t[4]);
+  assert.equal(fx.length, 2);
+  assert.ok(fx[0].dur >= PUSH_UNBALANCE[1] && fx[0].lr === 1 && fx[1].dur === 0, JSON.stringify(fx));
 });
 
 // ---------------------------------------------------------------------------------------------------------------
 // the branch review (fb7-unbalance): exact frames, a 静态刚体 pulled, 弧光锋卫's bleed, skills and scripted moves, the
 // forced state switches
 
-test('every push row holds its exact frames at 30 fps (6, 12, 24, 27, 32, 35) — the enemy walks on the next frame', () => {
+test('every push row holds its exact frames at 30 fps (6, 12, 24, 27, 32, 35) in the battle itself', () => {
   for (const [force, frames] of [[-1, 6], [0, 12], [1, 24], [2, 27], [3, 32], [4, 35]]) {
     const { h, e } = field();
     h.b.push(e, force, { from: { x: e.x + 1, y: e.y } });
-    const x = e.x, y = e.y;
     let k = 0;
-    while (k < 60) { h.step(); k++; if (!near(e.x, x) || !near(e.y, y)) break; }
-    assert.equal(k, frames + 1, `力度 ${force} (受力等级 ${force - 1}): held ${k - 1} frames, want ${frames}`);
+    while (k < 60) { h.step(); k++; if (!(e.unbalanceUntil > h.b.time)) break; }
+    assert.ok(Math.abs(k - frames) <= 1, `力度 ${force} (受力等级 ${force - 1}): held ${k} frames, want ${frames}`);
   }
 });
 

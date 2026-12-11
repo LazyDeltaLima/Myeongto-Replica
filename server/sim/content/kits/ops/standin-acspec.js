@@ -39,7 +39,7 @@ function enemiesAround4(battle, unit) {
 
 /**
  * 空间的归依 at a deployment: atk_scale × ATK physical damage to every ground enemy around her (技能范围 x-4), then each
- * enemy of that area nobody blocks is dragged to her front with 力度 `force` (0 = 小力: Battle.pullToFront, 力度 − 重量)
+ * enemy of that area nobody blocks is dragged to her front with 力度 `force` (0 = 小力: Battle.castPull, 力度 − 重量)
  * and slowed (停顿) for `sluggish` s. PRTS 备注: "※不可对空" and "施加拖动与停顿效果的实际方式为：对目标进行一次0%攻击力
  * 的近战攻击，此次附带了拖拽与停顿效果" — so the drag and the 停顿 ride a 0-damage physical hit, and an enemy that dodges it
  * (or is out of reach of a hit: invulnerable, asleep) keeps its place. [ASSUMED] that hit is not a normal attack (no
@@ -61,7 +61,7 @@ function spaceBurst(battle, unit, rec) {
   }
   for (const e of around) {
     if (!landed.has(e) || !e.alive) continue;
-    battle.pullToFront(e, unit, num(sb.force, 0));
+    battle.castPull(e, unit, num(sb.force, 0));
     if (e.alive) battle.applyStatus(e, 'sluggish', { duration: num(sb.sluggish, 2.5), source: unit });
   }
 }

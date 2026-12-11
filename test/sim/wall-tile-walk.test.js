@@ -83,7 +83,7 @@ test('the report: 歌蕾蒂娅 S3 right of the goal on 战场#05 (both seasons) 
   const cases = [['enemy_1195_sfyin', 4, 1], ['enemy_1195_sfyin', 5, 0], ['enemy_1203_sfhu', 4, 1],
     // (2026-12-11, pulls over time: those two no longer graze it; this one still steps over the far edge of the wall (9,6))
     ['enemy_1403_gunsho_2', 4, 0]];
-  let walkedOut = 0;
+  let pulledOnes = 0;
   for (const s of SEASONS) {
     for (const [key, col, route] of cases) {
       const enemies = [];
@@ -97,14 +97,14 @@ test('the report: 歌蕾蒂娅 S3 right of the goal on 战场#05 (both seasons) 
         h.step();
         for (const e of h.b.enemies) {
           if (!e.alive || e.motion === 'FLY') continue;
+          if (e.pulled) pulledOnes++;
           const t = tileOf(g, e);
           if (t.pass === 'ALL') continue;
-          walkedOut++;
           // a body may graze a wall's edge (the walk's bounce, a push's leftover speed — official too), never more
           assert.ok(depth(e) < 0.12, `${s.stage} 歌蕾蒂娅 (9,${col}) ${key} route ${route}: ${e.defId} ${depth(e).toFixed(2)} inside ${t.key} at (${e.y.toFixed(2)}, ${e.x.toFixed(2)}), t ${h.b.time.toFixed(2)} (${RULES})`);
         }
       }
     }
   }
-  assert.ok(walkedOut > 0, 'the case still grazes a wall (the guard watches the place the report was)');
+  assert.ok(pulledOnes > 0, 'her nets pull them');   // (2026-12-11: a sliding body stops at the wall, so none grazes it any more)
 });

@@ -13,7 +13,7 @@ import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks, diyRecord } from '../../shared/diy.js';
 import { meleeOnHighGround } from '../../shared/highGround.js';
 import { positionClass, placeClass } from '../../server/match/board.js';
-import { PUSH_TILES } from '../../server/sim/constants.js';
+import { PUSH_TILES, PUSH_TILES_EFFECT, runPull } from '../helpers/pull.js';
 import { CANNON, RUPTURE_KEY, NITRO_SPLASH, WATER_SPLASH, rupture } from '../../server/sim/content/kits/ops/op-weedy.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
@@ -112,7 +112,7 @@ test('S1 炮管敲击 (AUTO, data DEFAULT): her next attack — 120 % / 135 % AT
       assert.equal(hit.type, 'phys');
       const st = h.hooksOf('statusApplied').find((c) => c.source === u && c.status === 'stun' && c.target === e);
       approx(st.duration, sk.bb.stun, `T${tier}: stun`);
-      if (key === 'enemy_dummy') approx(e.x - 6, PUSH_TILES[1], `T${tier}: pushed along +x`, 0.06);
+      if (key === 'enemy_dummy') { runPull(h.b, e, () => {}); approx(e.x - 6, PUSH_TILES_EFFECT[1], `T${tier}: pushed along +x`, 0.06); }
       else assert.equal(e.x, 6, `T${tier}: weight 9 ⇒ not moved`);
       assert.equal(e.y, 10, `T${tier}: straight ahead`);
       done(h);
@@ -146,6 +146,7 @@ test('S2 水炮模式 (AUTO, SP_FULL): ATK +140 % / +170 %, interval ×3.2, rang
     assert.ok(!one.some((c) => c.target === far));
     assert.ok(!from(h, u).some((c) => c.target === fly), `T${tier}: the flyer within ${WATER_SPLASH} is not hit (WALK_ONLY)`);
     for (const c of one) approx(c.amount, u.s.atk, `T${tier}: full damage`);
+    runPull(h.b, main, () => {});
     approx(main.x - 7, PUSH_TILES[0], `T${tier}: 小力 push (weight 0: 1.7 tiles)`, 0.06);
     h.run(60);
     assert.ok(u.skill.active, `T${tier}: stays on`);
@@ -176,6 +177,7 @@ test('S3 液氮大炮 (MANUAL, DEFAULT on its 4-1 box): 290 % / 320 % ATK arts o
     assert.deepEqual(shot.map((c) => c.target.id).sort((a, b) => a - b), [t.id, fly.id].sort((a, b) => a - b), `T${tier}: within ${NITRO_SPLASH}`);
     for (const c of shot) { assert.equal(c.type, 'arts'); approx(c.amount, u.s.atk * sk.bb.atk_scale, `T${tier}: arts`); }
     assert.ok(!shot.some((c) => c.target === out));
+    runPull(h.b, t, () => {});
     const x0 = 7, moved = t.x - x0;
     approx(moved, PUSH_TILES[Math.min(3, sk.bb.force)], `T${tier}: pushed`, 0.06);
     h.run(sk.bb.duration + 0.2);
@@ -258,6 +260,7 @@ test('T1 工程蓄水炮: each attack pushes a ground target on the 3 tiles ahea
     assert.ok(h.runUntil(() => from(h, c).some((x) => x.target === g), 3), `${label(f)}: attacks`);
     h.run(0.2);
     approx(from(h, c).find((x) => x.target === g).amount, c.s.atk, `${label(f)}: its own ATK`);
+    runPull(h.b, g, () => {});
     approx(g.x - 6, PUSH_TILES[1], `${label(f)}: 小力 + 1`, 0.06);
     h.b.kill(g, null);
     const fl = h.spawn('enemy_fly', { pos: [11, 6] });
@@ -318,6 +321,7 @@ test('S3 with the cannon beside her: it fires its own 液氮炮 too (its nearest
     const shot = from(h, u, 'weedy:nitro');
     assert.ok(shot.some((x) => x.target === a), 'hers');
     assert.equal(from(h, c, 'weedy:nitro').some((x) => x.target === b && Math.abs(x.amount - u.s.atk * cbb.atk_scale) < 1e-6), fires, `the cannon at ${tile}`);
+    runPull(h.b, b, () => {});
     if (fires) approx(b.x - 7, PUSH_TILES[Math.min(3, cbb.force + 1)], 'its force +1', 0.06);
     done(h);
   }
@@ -350,8 +354,9 @@ test('PUS-X trait: redeployed on a 高台 she gets half her cost back (not at th
     // (the strike lands at the attack clip's OnAttack frame; the pushes play out after it)
     assert.ok(h.runUntil(() => from(h, u).filter((c) => c.dmg.isSkill).length >= 2, 3), 'the strike on both');
     h.run(1);
+    for (const w of [w1, w2]) runPull(h.b, w, () => {});
     const moved = [w1.x - xs[0], w2.x - xs[1]];
-    for (const m of moved) approx(m, PUSH_TILES[mod === Y ? 2 : 1], `${mod ?? 'none'}: every blocked enemy pushed`, 0.08);
+    for (const m of moved) approx(m, PUSH_TILES_EFFECT[mod === Y ? 2 : 1], `${mod ?? 'none'}: every blocked enemy pushed`, 0.08);
     done(h);
   }
 });

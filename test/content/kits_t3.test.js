@@ -249,6 +249,7 @@ test('3_07 见行者: 惊爆射击 pushes enemies forward + stun (wall / collisi
   fill(u);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
   h.strike(u);
+  h.run(1);
   assert.ok(a.x > 5.9, `pushed forward (${a.x})`);
   const stun = (x) => h.hooksOf('statusApplied').find((s) => s.target === x && s.status === 'stun');
   approx(stun(a).duration, bb['forcer_s_2[hit_directly].stun']);
@@ -257,14 +258,15 @@ test('3_07 见行者: 惊爆射击 pushes enemies forward + stun (wall / collisi
 
   const w = makeBattle({
     defs: { enemies: { enemy_a: dummy('enemy_a', { mass: 1 }) } }, timeLimit: 30, hooks: ['statusApplied'],
-    units: [{ chessId: id, row: 12, col: 9 }], enemies: [{ key: 'enemy_a', pos: [12, 10] }],
+    units: [{ chessId: id, row: 10, col: 5, dir: 'LEFT' }], enemies: [{ key: 'enemy_a', pos: [10, 4] }],
   });
   const v = w.unit(id);
   w.step();
   fill(v);
   assert.ok(w.runUntil(() => v.skill.activations === 1, 5));
   w.strike(v);
-  approx(w.hooksOf('statusApplied').find((s) => s.status === 'stun').duration, bb.stun, 1e-6, 'slammed into the edge');
+  w.run(0.9);
+  assert.deepEqual(w.hooksOf('statusApplied').filter((s) => s.status === 'stun').map((s) => s.duration), [bb['forcer_s_2[hit_directly].stun'], bb.stun], 'the stun of the hit, then the longer one as it touches the high ground (10,2)');
   done(w);
 
   const k = makeBattle({
@@ -1029,6 +1031,7 @@ test('3_07 见行者: 惊爆射击 fires on an enemy inside the skill range only
   fill(u);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 2), 'skill range (3 tiles ahead) triggers it');
   h.strike(u);
+  h.run(0.8);
   assert.ok(e.x > 6.9, `pushed (${e.x})`);
   approx(h.hooksOf('statusApplied').find((s) => s.target === e && s.status === 'stun').duration, bb['forcer_s_2[hit_directly].stun']);
   done(h);
@@ -1310,7 +1313,7 @@ test('every tier-3 variant (normal + 精锐) fights and casts in a real battle w
     else assert.ok(u.skill.activations >= 1, `${id} cast (${u.skill.activations})`);
     // (见行者 S2 惊爆射击 is a Skill-state cast — data `cast.mode` 'state', docs/rules/sim.md 「즉발 스킬의 시전」: it takes
     // the attack it was cast before and pushes every enemy out of her range, so in this field she never hits)
-    if (id !== 'chess_char_3_07_a') assert.ok(u.stats.dmg > 0 || u.skill.spec.attack?.noAttack, `${id} dealt damage`);
+    if (!id.startsWith('chess_char_3_07')) assert.ok(u.stats.dmg > 0 || u.skill.spec.attack?.noAttack, `${id} dealt damage`);
     done(h);
   }
 });

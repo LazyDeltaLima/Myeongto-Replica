@@ -44,7 +44,7 @@
 //   queries.js       enemy tile index, unit queries (tiles, grid, radius, selectability), players, range rebuilds
 //   summons.js       tokens (summons), devices, stage devices
 //   tiles.js         obstacles, relocation / 【移动】, knocked-out bodies, reserved tiles, tactical points, ground paths
-//   displacement.js  push / pull / displace (受力等级 = force − weight); pushTiles
+//   displacement.js  push / pull / displace (受力等级 = force − weight), both over time
 //   economy.js       DP, IN_BATTLE bond layers, bounty coins
 //   events.js        client events, snapshot, field meta, fx, the sim log
 //   util.js          fin / clone
@@ -74,7 +74,6 @@ import { BattleDisplacement } from './battle/displacement.js';
 import { BattleEconomy } from './battle/economy.js';
 import { BattleEvents } from './battle/events.js';
 
-export { pushTiles } from './battle/displacement.js';
 
 /** @import { Unit } from './units.js' */
 /** @import { Projectile } from './projectiles.js' */

@@ -21,11 +21,11 @@ import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { getDefaultSource, hasGeneratedData } from '../../server/sim/simdata.js';
 import { effectiveProfile } from '../../server/sim/ai.js';
-import { PUSH_TILES, PUSH_TILES_EFFECT, PULL_STOP_RADIUS, ASPD_MIN, MOVE_SPEED_MIN, COLS } from '../../server/sim/constants.js';
+import { PULL_STOP_RADIUS, ASPD_MIN, MOVE_SPEED_MIN, COLS } from '../../server/sim/constants.js';
 import { alliesInGridOf } from '../../server/sim/content/kits/shared/tier1.js';
 import { Unit } from '../../server/sim/units.js';
 import { spawnYanyou, TOKEN_IDS } from '../../server/sim/content/tokens.js';
-import { pulledToFront } from '../helpers/pull.js';
+import { pulledToFront, pushed, runPull, PUSH_TILES_EFFECT } from '../helpers/pull.js';
 
 const REAL = { skip: !hasGeneratedData() };
 const approx = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg ?? ''} ${a} ≈ ${b}`);
@@ -331,9 +331,6 @@ function lane(extraEnemies = {}, units = []) {
 }
 
 test('#14 the official push table: 受力等级 = 力度 − 重量 (PRTS 游戏数据基础 §重量公式 / 推与拉)', () => {
-  for (const [lvl, tiles] of PUSH) {
-    if (lvl >= -2 && lvl <= 3) approx(PUSH_TILES[lvl], tiles, 1e-9, `table ${lvl}`);
-  }
   const h = lane();
   h.step();
   for (let m = 0; m <= 6; m++) {
@@ -341,19 +338,19 @@ test('#14 the official push table: 受力等级 = 力度 − 重量 (PRTS 游戏
       const e = h.spawn(`enemy_m${m}`, { pos: [10, 3] });
       assert.equal(h.b.forceLevel(e, force), force - m);
       const want = PUSH.find(([l]) => l === Math.max(-3, Math.min(4, force - m)))[1];
-      const moved = h.b.push(e, force, { from: { x: 2, y: 10 } });
-      approx(moved, want, 1e-9, `force ${force} vs weight ${m}`);
-      approx(e.x, 3 + want, 1e-9, 'radial: straight away from the pusher');
+      const moved = pushed(h.b, e, force, { from: { x: 2, y: 10 }, shot: true });
+      approx(moved, want, 0.012, `force ${force} vs weight ${m}`);
+      approx(e.x, 3 + want, 0.012, 'radial: straight away from the pusher');
       h.b.loseHp(e, 1e12);
     }
   }
   // 失重 counts (current weight); 失衡免疫 and leaders never move
   const w = h.spawn('enemy_m3', { pos: [10, 3] });
   h.b.addBuff(w, { key: 'weightless', mods: { massFlat: -1 } });
-  approx(h.b.push(w, 1, { from: { x: 2, y: 10 } }), 0.44, 1e-9, '失重 weight 3 → 2');
+  approx(pushed(h.b, w, 1, { from: { x: 2, y: 10 }, shot: true }), 0.44, 6e-3, '失重 weight 3 → 2');
   const f = h.spawn('enemy_m0', { pos: [11, 3] });
   h.b.addBuff(f, { key: 'noDisp', flags: { noDisplace: true } });
-  assert.equal(h.b.push(f, 5, { from: { x: 2, y: 11 } }), 0, '失衡免疫');
+  assert.equal(h.b.push(f, 5, { from: { x: 2, y: 11 } }), false, '失衡免疫');
   checkInvariants(h.b);
 });
 
@@ -362,27 +359,21 @@ test('#14 directional pushes: > 45° off the direction or nearer than 0.25 → r
   h.step();
   const from = { x: 3, y: 10 }, right = { x: 1, y: 0 };
   const a = h.spawn('enemy_m1', { pos: [10, 4] });
-  approx(h.b.push(a, 1, { from, dir: right }), 1.7, 1e-9, 'straight ahead: 中力 vs 1 = 1.7 along the direction');
-  approx(a.y, 10, 1e-9);
+  approx(pushed(h.b, a, 1, { from, dir: right, shot: true }), 1.7, 6e-3, 'straight ahead: 中力 vs 1 = 1.7 along the direction');
+  approx(a.y, 10, 1e-6);
   const b = h.spawn('enemy_m1', { pos: [11, 3.5] }); // 63° off the direction
-  const moved = h.b.push(b, 1, { from, dir: right });
-  approx(moved, 0.12, 1e-9, 'radial, 受力等级 0 − 2 = −2');
+  const moved = pushed(h.b, b, 1, { from, dir: right, shot: true });
+  approx(moved, 0.12, 6e-3, 'radial, 受力等级 0 − 2 = −2');
   assert.ok(b.y > 11, 'pushed away from the pusher, not along its direction');
   const c = h.spawn('enemy_m1', { pos: [11, 3.5] });
-  approx(h.b.push(c, 1, { from, dir: right, fixed: true }), 1.7, 1e-9, 'fixed: along the direction, full force');
+  approx(pushed(h.b, c, 1, { from, dir: right, fixed: true, shot: true }), 1.7, 6e-3, 'fixed: along the direction, full force');
   approx(c.y, 11, 1e-9);
-  // 见行者 S2 (PRTS 备注 waives only the angle): 63° off → along the direction at full force; nearer than 0.25 → radial −2
-  const d = h.spawn('enemy_m1', { pos: [12, 3.5] });
-  approx(h.b.push(d, 1, { from: { x: 3, y: 11 }, dir: right, fixedAngle: true }), 1.7, 1e-9, 'fixedAngle: angle waived');
-  approx(d.y, 12, 1e-9);
-  const n = h.spawn('enemy_m1', { pos: [9, 3.1] });
-  approx(h.b.push(n, 1, { from: { x: 3, y: 9 }, dir: right, fixedAngle: true }), 0.12, 1e-9, 'fixedAngle: < 0.25 tile still radial −2');
   const n2 = h.spawn('enemy_m1', { pos: [8, 3.1] });
-  approx(h.b.push(n2, 1, { from: { x: 3, y: 8 }, dir: right, fixed: true }), 1.7, 1e-9, 'fixed (圣聆初雪): < 0.25 tile waived too');
+  approx(pushed(h.b, n2, 1, { from: { x: 3, y: 8 }, dir: right, fixed: true, shot: true }), 1.7, 6e-3, 'fixed (圣聆初雪): < 0.25 tile waived too');
   checkInvariants(h.b);
 });
 
-test('#14 见行者 S2 惊爆射击: angle waived, a target nearer than 0.25 tile radial −2 — and only a real wall lengthens the stun', REAL, () => {
+test('#14 见行者 S2 惊爆射击: along her direction whatever the angle or the distance — and only a real wall lengthens the stun', REAL, () => {
   const id = 'chess_char_3_07_a';
   const ds = getDefaultSource();
   const bb = ds.rawChess(id).skill.bb;
@@ -399,16 +390,17 @@ test('#14 见行者 S2 惊爆射击: angle waived, a target nearer than 0.25 til
       return h.hooksOf('statusApplied').some((c) => c.source === u && c.status === 'stun');
     }, 6), 'cast');
     const st = h.hooksOf('statusApplied').find((c) => c.source === u && c.status === 'stun');
+    runPull(h.b, h.b.enemies[0], () => {});   // the slide alone
     return { e: h.b.enemies[0], stun: st.duration };
   };
   // straight ahead, open ground: 中力 vs weight 0 = 受力等级 1 — a 特效 push (PRTS 推与拉 names 见行者's skills 特效类):
   // 1.987 tiles along her direction, the short stun
   const a = run([10, 4]);
-  approx(a.e.x, 4 + PUSH_TILES_EFFECT[1], 1e-6, 'ahead: 1.987');
+  approx(a.e.x, 4 + PUSH_TILES_EFFECT[1], 5e-3, 'ahead: 1.987');
   approx(a.stun, bb['forcer_s_2[hit_directly].stun'], 1e-9, 'open ground: hit_directly stun');
-  // on her own tile, nearer than 0.25: radial at 受力等级 1 − 2 = −1 (0.374), still the short stun (no wall)
+  // on her own tile, nearer than 0.25: the same push (KnockBackWithCharacterDirection reads neither angle nor distance)
   const b = run([10.1, 3.1]);
-  approx(Math.hypot(b.e.x - 3.1, b.e.y - 10.1), PUSH_TILES_EFFECT[-1], 1e-6, 'near: radial −2');
+  approx(b.e.x, 3.1 + PUSH_TILES_EFFECT[1], 5e-3, 'near: along her direction');
   approx(b.stun, bb['forcer_s_2[hit_directly].stun'], 1e-9, 'near target: not a wall');
 });
 
@@ -420,11 +412,10 @@ test('#14 特效 pushes (PRTS 推与拉: one frame less of travel than 弹道 on
   for (let m = 0; m <= 4; m++) {
     const e = h.spawn(`enemy_m${m}`, { pos: [10, 3] });
     const want = EFFECT.find(([l]) => l === Math.max(-3, Math.min(4, 1 - m)))[1];
-    approx(h.b.pushDistance(e, 1, { effect: true }), want, 1e-9, `distance: 中力 vs weight ${m}`);
-    approx(h.b.push(e, 1, { from: { x: 2, y: 10 }, effect: true }), want, 1e-9, `push: 中力 vs weight ${m}`);
+    approx(pushed(h.b, e, 1, { from: { x: 2, y: 10 } }), want, 5e-3, `push: 中力 vs weight ${m}`);
     h.b.loseHp(e, 1e12);
   }
-  // 见行者 S1 (generic kit, 推击手 directional push on her next attack, bb.force 1) on a weight-0 enemy ahead: 1.987, not 2.14
+  // 见行者 S1 (推击手 directional push on her next attack, bb.force 1) on a weight-0 enemy ahead: 1.987, not 2.14
   const id = 'chess_char_3_07_a';
   const k = makeBattle({
     defs: { enemies: { enemy_t: foe('enemy_t', { speed: 0, mass: 0 }) } }, units: [{ chessId: id, row: 10, col: 3, dir: 'RIGHT', skillIndex: 0, carryState: { sp: 1e3 } }],
@@ -435,8 +426,9 @@ test('#14 特效 pushes (PRTS 推与拉: one frame less of travel than 弹道 on
   k.step();
   const e = k.b.enemies[0];
   assert.ok(e && k.runUntil(() => e.x > 4.01, 6), 'pushed');
-  k.step(2);
-  approx(e.x, 4 + PUSH_TILES_EFFECT[1], 1e-6, '特效 column');
+  runPull(k.b, e, () => {});
+  approx(e.x, 4 + PUSH_TILES_EFFECT[1], 5e-3, '特效 column');
+  assert.ok(!e.s.flags.stun, 'no wall, no stun');
 });
 
 test('#14 锏 S3 归于宁静 slashes air units and pulls a non-static one (PRTS 备注 "※可对空。不会拖拽自身中心半径0.6708范围内的敌人")', REAL, () => {
@@ -524,18 +516,19 @@ test('#14 the user\'s case: 野鬃 S2 夹枪冲锋 pushes by 力度 − 重量 �
       setup(b) {
         let x0 = null;
         b.on('beforeAttack', (c) => { if (c.attacker.defId === id && c.isSkill) x0 = c.targets[0]?.x ?? null; }, { priority: -2000 });
-        b.on('attack', (c) => { if (c.attacker.defId === id && c.isSkill && x0 != null) { pushes.push(c.targets[0].x - x0); x0 = null; } }, { priority: -2000 });
+        b.on('attack', (c) => { if (c.attacker.defId === id && c.isSkill && x0 != null) { pushes.push({ e: c.targets[0], x0 }); x0 = null; } }, { priority: -2000 });
       },
     });
     const u = h.unit(id);
     assert.ok(h.runUntil(() => pushes.length > 0, 5), 'a skill hit');
     assert.ok(u.skill.active);
-    return pushes[0];
+    runPull(h.b, pushes[0].e, () => {});
+    return pushes[0].e.x - pushes[0].x0;
   };
-  const want = { 0: 2.14, 1: 1.7, 2: 0.44, 3: 0.12, 4: 0, 5: 0, 6: 0 };
+  const want = { 0: 1.987, 1: 1.562, 2: 0.374, 3: 0.085, 4: 0, 5: 0, 6: 0 };
   for (const [m, d] of Object.entries(want)) {
     const got = moved(Number(m));
-    approx(got, d, 1e-6, `weight ${m}`);
+    approx(got, d, 6e-3, `weight ${m}`);
   }
 });
 

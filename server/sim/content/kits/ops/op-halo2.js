@@ -4,7 +4,7 @@
 import { canTargetEnemy } from '../../../targeting.js';
 import { bodyDist, bodyInRange } from '../../../body.js';
 import {
-  num, bv, tbb, moduleBb, live, ANY, enemiesIn, onDefaultSkill, selectedSkill, batOf, pullToward, aura,
+  num, bv, tbb, moduleBb, live, ANY, enemiesIn, onDefaultSkill, selectedSkill, batOf, aura,
 } from '../shared/tier6.js';
 /** @import { KitFns, KitFn, KitSkill, Bb } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */

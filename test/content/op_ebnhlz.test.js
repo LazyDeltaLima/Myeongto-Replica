@@ -425,6 +425,7 @@ test('旧日残影: a selectable ground enemy within 1.35 activates it; 0.93 s l
     const side = h.spawn('enemy_dummy', { pos: [11, 7] });
     const d0 = Math.hypot(side.x - r.x, side.y - r.y);
     assert.ok(h.runUntil(() => !r.alive, 3));
+    h.run(0.5);
     assert.ok(Math.hypot(side.x - r.x, side.y - r.y) < d0 - 0.1, 'pulled in (a push towards it)');
     void e;
     done(h);

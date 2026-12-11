@@ -3,7 +3,7 @@
 
 import {
   num, bv, tbb, tdesc, moduleBb, parseN, live, isTok, onDefaultSkill, selectedSkill, AROUND8, N4, FOUR_WAYS, freeTiles, bstate,
-  pullToward, enemiesIn,
+  enemiesIn,
 } from '../shared/tier6.js';
 import { holdProtect } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';
@@ -220,7 +220,7 @@ function mlyss(bb, chess, def) {
             if (!unit.skill?.active) return;
             for (const t of battle.allyUnits) {
               if (!isTok(t, tokId, unit) || !live(t) || !t.mem.mlyss || t.mem.mlyss.ranged) continue;
-              for (const e of battle.unitsInGrid(t, AROUND8, { side: 'enemy' })) pullToward(battle, t, e, num(t.def?.skill?.bb?.force));
+              for (const e of battle.unitsInGrid(t, AROUND8, { side: 'enemy' })) if (e.alive && e.blockedBy !== t) battle.castPull(e, t, num(t.def?.skill?.bb?.force));   // (PullS3 leaves out mlyss_wtrman_s_3[block]'s)
               for (const e of t.blocking) if (e.alive) battle.applyStatus(e, 'stun', { duration: pulseIv + 0.1, source: unit });
               battle.fx('pulse', { x: t.x, y: t.y, id: t.id, by: unit.id, k: 'mlyss:pull' }); // mlyss_s_3[melee_audio], ON_BUFF_TRIGGER
             }

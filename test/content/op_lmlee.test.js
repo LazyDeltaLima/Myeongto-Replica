@@ -360,7 +360,7 @@ test('S3: the push leaves with the shot (ON_SPELL_ON): the other enemy has moved
   h.b.on('damaged', (c) => {
     if (moved != null || c.source !== u || !c.dmg?.isAttack) return;
     const other = c.target === a ? b : a;
-    moved = other.pushing || other.displaced || Math.hypot(other.x - (other === a ? 6 : 5), other.y - (other === a ? 10 : 11)) > 1e-6 || !!other.push;
+    moved = !!other.pulled || Math.hypot(other.x - (other === a ? 6 : 5), other.y - (other === a ? 10 : 11)) > 1e-6;
   });
   assert.ok(h.runUntil(() => moved != null, 5), 'a hit');
   assert.ok(moved, 'the push came first');
@@ -386,6 +386,7 @@ test('S3 贵客盈门 (AUTO, SP_FULL): range x-4, ATK / DEF +31 % / +37 %, taunt
     assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), 3), `T${tier}: attacks`);
     const main = h.hooksOf('attack').find((c) => c.attacker === u).targets[0];
     const other = main === a ? b : a;
+    h.run(0.5);
     assert.ok(Math.hypot(main.x - (main === a ? 6 : 5), main.y - (main === a ? 10 : 11)) < 1e-6, `T${tier}: the target is not pushed`);
     assert.ok(Math.hypot(other.x - (other === a ? 6 : 5), other.y - (other === a ? 10 : 11)) > 1, `T${tier}: the other one is pushed`);
     done(h);

@@ -1,6 +1,7 @@
 // Engine change requests of the content review (docs/SIM.md): permanent rangeExtend in the initial range, forceAttack
 // noAmmo, the massFlat mod, the attract (诱导) and resist (抵抗) statuses, extra range keys, content trigger ranges,
 // skill onEnd order, redeploy { tile, keepSp }, path-first tactical points, statusApplied `entered`, layerGain `tile`.
+import { pushed } from '../helpers/pull.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants, flatRoutes } from '../helpers/battleHarness.js';
@@ -109,14 +110,13 @@ test('massFlat: current massLevel (weight) for displacement and 浮空 halving; 
   assert.equal(e.s.massLevel, 4);
   // official 力度 − 重量 (PRTS 游戏数据基础 §重量公式): a 中力 push (1) on weight 4 = 受力等级 −3 ⇒ nothing
   const d1 = h.b.push(e, 1, { from: { x: 4, y: 10 } });
-  assert.equal(d1, 0, 'weight 4 vs 中力: not moved');
+  assert.equal(d1, false, 'weight 4 vs 中力: not moved');
   h.b.addBuff(e, { key: 'weightless', mods: { massFlat: -1 }, duration: 10 });
   assert.equal(e.s.massLevel, 3);
   assert.equal(e.weight, 3);
   assert.equal(e.base.massLevel, 4, 'base untouched');
   e.x = 5; e.y = 10;
-  const d2 = h.b.push(e, 1, { from: { x: 4, y: 10 } });
-  approx(d2, 0.12, 1e-6, '失重 weight 3 vs 中力: 受力等级 −2 ⇒ 0.12 tiles');
+  approx(pushed(h.b, e, 1, { from: { x: 4, y: 10 } }), 0.085, 5e-3, '失重 weight 3 vs 中力: 受力等级 −2 ⇒ 0.085 tiles');
   h.b.applyStatus(e, 'levitate', { duration: 4 });
   approx(e.findBuff('levitate').timeLeft, 4, 1e-9, 'weight 3: full 浮空');
   h.b.removeStatus(e, 'levitate');

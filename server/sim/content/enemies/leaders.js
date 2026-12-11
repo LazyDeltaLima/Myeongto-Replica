@@ -12,7 +12,7 @@ import { lifeTurns } from '../../projectiles.js';
 /** @import { Projectile } from '../../projectiles.js' */
 import {
   unblockable, maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, nthAttackStatus, lowHpBuff, lowHpMode,
-  freeAllPrisoners, reborn, frontGuard, unbalanced, unbalancedBleed, artsBarrier, skill, faced, blinkForward,
+  freeAllPrisoners, reborn, frontGuard, unbalanced, hitsWall, unbalancedBleed, artsBarrier, skill, faced, blinkForward,
 } from './archetypes.js';
 import { ownStun } from '../../buffs.js';
 import { hypot, powi } from '../../detmath.js';
@@ -1397,11 +1397,7 @@ export const LEADER_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Ob
     // its attack attaches ready
     // (the way back restarts nothing); the view's death clip follows (render/units.js FORMS 'Unbalanced': Die_2)
     tick(b, e) { const on = unbalancedNow(b, e); if (mode(b, e, on ? 'Unbalanced' : null, on)) setForm(b, e, on ? 'Unbalanced' : null); },
-  }, unbalanced((b, e, a) => {             // 雪孩子 · pushed / pulled into high ground ⇒ hitWall.value damage
-    const dx = e.x - /** @type {number} */ (a.lx), dy = e.y - /** @type {number} */ (a.ly), d = hypot(dx, dy);   // (unbalanced: where the move started)
-    if (!(d > 0)) return;
-    const r = Math.round(e.y + (dy / d) * 0.6), c = Math.round(e.x + (dx / d) * 0.6);
-    if (b.grid.isLow(r, c) && b.grid.groundPassable(r, c)) return;   // stopped by nothing: no collision
+  }, hitsWall((b, e) => {             // 雪孩子 · pushed / pulled into high ground ⇒ hitWall.value damage
     b.fx('explode', { x: e.x, y: e.y, r: 0.4, kind: 'wallHit', id: e.id });
     hurt(b, null, e, T(ab, 'hitWall.value') ?? 0, 'true', { tags: ['wallHit'] });
   })],

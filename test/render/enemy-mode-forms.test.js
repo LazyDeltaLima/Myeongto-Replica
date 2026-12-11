@@ -126,7 +126,7 @@ test('水遁忍者: its spin opens on Skill_Begin, stands and walks in Skill_Loo
   frames(v, assets.enemies[YMGTOP].spine.animations.Skill_Begin);
   assert.equal(v.actor.current, 'Skill_Loop', 'then the hooker\'s Skill_Loop');
   // 失衡 stops it (the kit's unbalanced: pushed, as in content/enemies_bosses.test.js)
-  h.b.displace(e, { x: 1, y: 0 }, 0.2, { force: 3 });
+  h.b.push(e, e.s.massLevel - 2, { from: { x: e.x - (1), y: e.y } });
   const r2 = play(h, e, v, 1);
   assert.deepEqual(r2.forms, [[null, 'Skill_End']], 'the spin ends: back to its first mode on EndAnim\'s Skill_End');
   frames(v, assets.enemies[YMGTOP].spine.animations.Skill_End + 0.1);
@@ -160,12 +160,12 @@ modelTest('拥霜羽兽 unbalanced once: Skills/switch\'s Die_3 (the egg), then 
   const e = h.spawn(ID, { pos: [9, 5], routeIndex: 0, mods: { speedMul: 0 } });
   const v = await view(ID, e.x, e.y);
   play(h, e, v, 0.1);
-  h.b.displace(e, { x: 1, y: 0 }, 0.5, { force: 3 });
+  h.b.push(e, e.s.massLevel - 2, { from: { x: e.x - (1), y: e.y } });
   const r = play(h, e, v, 1);
   assert.deepEqual(r.forms, [['Speed', 'Die_3']], 'one switch, on Die_3');
   frames(v, clipLen(ID, 'Die_3') + 0.05);
   assert.deepEqual([v.actor.roles.idle, v.actor.roles.move.loop, v.actor.roles.die], ['Idle_2', 'Move_2', 'Die_2']);
-  h.b.displace(e, { x: -1, y: 0 }, 0.2, { force: 3 });
+  h.b.push(e, e.s.massLevel - 2, { from: { x: e.x - (-1), y: e.y } });
   assert.deepEqual(play(h, e, v, 1).forms, [], 'a second 失衡 switches nothing');
 });
 

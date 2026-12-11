@@ -38,16 +38,12 @@
 //   "攻击速度+9") — used for 补位 stand-ins without a kit of their own (content/index.js); a pool chess always has a kit.
 // force→onHit displacement with the official 力度 − 重量 rules (Battle.push / pullToFront): a pull "至面前" when the text says
 //   拖拽 or for hookmasters, else a push — along the unit's direction when the text says 往攻击方向 (the 推击手 wording, PRTS
-//   推与拉 方向力) / 朝部署方向 / 向前 / 身前方向 or for 推击手 (directional), otherwise away from the unit (radial); a skill of
-//   constants.js PUSH_EFFECT_SKILLS (见行者 S1) pushes by PRTS 推与拉's 特效 column. These keywords are only a fallback:
-//   the hand-written kits follow the client's buff templates (knockback[dir] = directional, knockback[relative] = radial),
-//   and the text can mislead (琳琅诗怀雅 S3's "向前推开" is knockback[relative]; that S3 never closes in this mode, so it never
-//   pushes — kits/ops/op-swire2.js). No pool skill pushes
-//   through this path with 向前 / 往攻击方向; the only generic push is 见行者 S1, a 推击手.
+//   推与拉 方向力) / 朝部署方向 / 向前 / 身前方向 or for 推击手 (directional), otherwise away from the unit (radial). These
+//   keywords are only a fallback: the hand-written kits follow the client's buff templates (knockback[dir] = directional,
+//   knockback[relative] = radial), and the text can mislead. No pool skill pushes through this path today.
 
 import { normalizeSkill } from '../simdata.js';
 import { sortEnemyTargets } from '../targeting.js';
-import { PUSH_EFFECT_SKILLS } from '../constants.js';
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
 /** @import { SkillCtx } from '../skills.js' */
@@ -261,7 +257,6 @@ export function genericSkillSpec(sk, bb = sk?.bb ?? {}, def = null) {
   const force = forceRaw ?? 0; // 力度 (微小力 −1 … 特大力 5)
   const pull = /拖拽/.test(desc) || (!/推开|击退/.test(desc) && def && def.subProf === 'hookmaster');
   const directional = !pull && (/攻击方向|朝部署方向|向前|身前方向/.test(desc) || (def && def.subProf === 'pusher'));
-  const effectPush = PUSH_EFFECT_SKILLS.has(sk.id);
   const hitElement = element && !counterText;
 
   const healAlly = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
@@ -286,7 +281,7 @@ export function genericSkillSpec(sk, bb = sk?.bb ?? {}, def = null) {
       if (hasForce && ctx.target.alive && ctx.target.side === 'enemy') {
         const u = ctx.unit;
         if (pull) ctx.battle.pullToFront(ctx.target, u, force);
-        else ctx.battle.push(ctx.target, force, { from: u, dir: directional && u.fwd ? { x: u.fwd[1], y: u.fwd[0] } : null, effect: effectPush });
+        else ctx.battle.push(ctx.target, force, { from: u, dir: directional && u.fwd ? { x: u.fwd[1], y: u.fwd[0] } : null, shot: u.profile?.projectile != null && u.profile.projectile !== 'none' });
       }
     }
     : null;

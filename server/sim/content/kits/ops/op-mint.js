@@ -66,10 +66,10 @@ export default {
             onHit({ battle, unit, target }) {
               if (!target || !target.alive || target.side !== 'enemy') return;
               // PRTS 备注: "此技能的“拖拽”机制实际为反方向（指向薄绿方向）的推开" — a radial push towards her by the
-              // official 力度 − 重量 push distance (小力 vs weight 1: 0.44 tiles), never past her (Battle.push inward). Her
+              // official 力度 − 重量 push (Battle.push inward). Her
               // attack reaches air units (阵法术师 "攻击时可对空"), but the drones of the mode are 静态刚体 (PRTS 特殊机制): hit,
               // never dragged (player report after 0.1.0, "飞机可以被薄绿的技能拉走")
-              if (battle.push(target, pullForce, { from: unit, inward: true }) > 0) fx(battle, 'pull', target, { src: unit.id });
+              if (battle.push(target, pullForce, { from: unit, inward: true })) fx(battle, 'pull', target, { src: unit.id });
             },
           },
           // its skill ability's ON_ABILITY_ATTACK_FINISH as the end clip starts (docs/rules/audio.md 「스킬 시전 능력 소리」), not at the
@@ -86,7 +86,11 @@ export default {
               battle.after(MINT_BURST_DELAY, () => {
                 if (!unit.alive) return;
                 const keys = absoluteRangeKeys(burstGrid, unit.tileR, unit.tileC, unit.dir, 0);
-                for (const e of enemiesOn(battle, unit, keys)) battle.dealDamage(unit, e, { amount: unit.s.atk * endScale, type: 'arts', isSkill: true, tags: ['skill', 'burst'], k: [] });   // (skchr_mint_2's FinalAttack has no HIT bank)
+                for (const e of enemiesOn(battle, unit, keys)) {
+                  battle.dealDamage(unit, e, { amount: unit.s.atk * endScale, type: 'arts', isSkill: true, tags: ['skill', 'burst'], k: [] });   // (skchr_mint_2's FinalAttack has no HIT bank)
+                  // (FinalAttack carries mint_s_2[pull] too, without the attack's force: 小力)
+                  if (e.alive && battle.push(e, num(bb.force, 0), { from: unit, inward: true })) fx(battle, 'pull', e, { src: unit.id });
+                }
                 fx(battle, 'aoe', unit, { radius: 2, dmgType: 'arts', skill: 'mint_2' });
               }, { owner: unit });
             }

@@ -15,7 +15,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { getDefaultSource, hasGeneratedData } from '../../server/sim/simdata.js';
-import { PUSH_TILES, PUSH_DIRECTIONAL_MIN_DIST } from '../../server/sim/constants.js';
+import { PUSH_DIRECTIONAL_MIN_DIST, PUSH_SPEEDS, TICK } from '../../server/sim/constants.js';
+import { PUSH_TILES_EFFECT } from '../helpers/pull.js';
 import { rotateOffset, toLocal } from '../../server/sim/dir.js';
 import { Battle } from '../../server/sim/Battle.js';
 import { getData } from '../../server/data.js';
@@ -27,8 +28,8 @@ const REAL = { skip: !hasGeneratedData() };
 const approx = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg ?? ''} ${a} ≈ ${b}`);
 const WILDMN = 'chess_char_1_19_a';
 const foe = (key, o = {}) => enemyRec({ key, hp: 1e8, speed: 0, atk: 0, ...o });
-const FULL = PUSH_TILES[0]; // 中力 (1) vs weight 1 = 受力等级 0
-const WEAK = PUSH_TILES[-2]; // the same push turned radial by the 特殊修正 (受力等级 −2)
+const FULL = PUSH_TILES_EFFECT[0]; // 中力 (1) vs weight 1 = 受力等级 0
+const WEAK = PUSH_TILES_EFFECT[-2]; // the same push turned radial by the 特殊修正 (受力等级 −2)
 
 // her tile per facing on the flat stage: room ahead for a full push and behind for a short one
 const HOME = { RIGHT: [10, 4], LEFT: [10, 7], UP: [10, 5], DOWN: [11, 5] };
@@ -53,7 +54,7 @@ function wildmnHit(dir, off, { side = 'L', kind = 'normal', mass = 1, unblockabl
       // (an enemy she blocks is held at least 0.5 from her centre — Battle._checkBlock — so a nearer one is an unblocked one)
       if (unblockable) b.on('enemySpawn', (c) => { b.addBuff(c.enemy, { key: 'test:free', duration: 1e3, flags: { unblockable: true } }); });
       b.on('beforeAttack', (c) => { if (c.attacker.defId === WILDMN && c.isSkill && c.targets[0]) before = [c.targets[0].y, c.targets[0].x]; }, { priority: -2000 });
-      b.on('attack', (c) => { if (c.attacker.defId === WILDMN && c.isSkill && before && !moved) moved = [c.targets[0].y - before[0], c.targets[0].x - before[1]]; }, { priority: -2000 });
+      b.on('attack', (c) => { if (c.attacker.defId === WILDMN && c.isSkill && before && !moved) moved = c.targets[0]; }, { priority: -2000 });
     },
   });
   const u = h.unit(WILDMN);
@@ -62,7 +63,8 @@ function wildmnHit(dir, off, { side = 'L', kind = 'normal', mass = 1, unblockabl
   // operation checks since 2026-10-11 — cast it by hand when it has not come by itself)
   if (!h.runUntil(() => u.skill.active, 0.5)) u.skill.activate('test');
   assert.ok(h.runUntil(() => moved != null, 6), `${side} ${dir} ${off}: a skill hit`);
-  const [lf, ll] = toLocal(moved[0], moved[1], fieldDir); // [left (+row in the RIGHT frame), forward]
+  while (moved.pulled) h.b._tickPulls(), h.b.tickCount++, h.b.time += TICK;   // the slide alone
+  const [lf, ll] = toLocal(moved.y - before[0], moved.x - before[1], fieldDir); // [left (+row in the RIGHT frame), forward]
   return { fwd: ll, side: lf, len: Math.hypot(lf, ll) };
 }
 
@@ -72,7 +74,7 @@ test('D2 野鬃 S2 pushes along her direction ("往攻击方向", the 推击手 
   assert.equal(ds.rawChess(WILDMN).skill.bb['attack@force'], 1, 'data: 中等力度 = 1');
   for (const dir of ['RIGHT', 'UP', 'LEFT', 'DOWN']) {
     const m = wildmnHit(dir, [0, 0.7]);
-    approx(m.fwd, FULL, 1e-6, `${dir}: forward`);
+    approx(m.fwd, dir === 'DOWN' ? 1.5 : FULL, 5e-3, `${dir}: forward`);   // (DOWN: the lane's lower wall stops the body)
     approx(m.side, 0, 1e-9, `${dir}: no sideways`);
   }
 });
@@ -81,7 +83,7 @@ test('D2 野鬃 S2: a target within 45° of her direction goes straight along it
   for (const dir of ['RIGHT', 'UP', 'LEFT', 'DOWN']) {
     for (const lat of [0.3, -0.3]) {
       const m = wildmnHit(dir, [lat, 0.6]); // 26.6° off, inside her block radius and her range (tile ahead)
-      approx(m.fwd, FULL, 1e-6, `${dir} ${lat}: along her direction`);
+      approx(m.fwd, FULL, 5e-3, `${dir} ${lat}: along her direction`);
       approx(m.side, 0, 1e-9, `${dir} ${lat}: no sideways (radial would be ${(FULL * lat / Math.hypot(lat, 0.6)).toFixed(2)})`);
     }
   }
@@ -91,30 +93,30 @@ test('D2 野鬃 S2: a target behind her, beside her (> 45° off) or on her centr
   for (const dir of ['RIGHT', 'UP', 'LEFT', 'DOWN']) {
     // behind her centre (blocked by her, as after the hand-over): the user's case — it used to fly 1.7 tiles backwards
     const back = wildmnHit(dir, [0, -0.45]);
-    approx(back.len, WEAK, 1e-6, `${dir} behind: the −2 distance`);
+    approx(back.len, WEAK, 5e-3, `${dir} behind: the −2 distance`);
     assert.ok(back.fwd < 0 && Math.abs(back.side) < 1e-9, `${dir} behind: radial (away from her)`);
     // beside her, 63° off: radial, −2
     const beside = wildmnHit(dir, [0.6, 0.3]);
-    approx(beside.len, WEAK, 1e-6, `${dir} beside: the −2 distance`);
-    approx(beside.side / beside.len, 0.6 / Math.hypot(0.6, 0.3), 1e-6, `${dir} beside: radial`);
+    approx(beside.len, WEAK, 5e-3, `${dir} beside: the −2 distance`);
+    approx(beside.side / beside.len, 0.6 / Math.hypot(0.6, 0.3), 1e-3, `${dir} beside: radial`);
     // nearer than 0.25 tile (not blocked: a blocked enemy is held 0.5 away): radial, −2
     const near = wildmnHit(dir, [0.1, 0.1], { unblockable: true });
     assert.ok(Math.hypot(0.1, 0.1) < PUSH_DIRECTIONAL_MIN_DIST);
-    approx(near.len, WEAK, 1e-6, `${dir} near: the −2 distance`);
-    approx(near.side, near.fwd, 1e-6, `${dir} near: radial`);
+    approx(near.len, WEAK, 5e-3, `${dir} near: the −2 distance`);
+    approx(near.side, near.fwd, 1e-3, `${dir} near: radial`);
   }
 });
 
 test('D2 野鬃 S2 on the mirrored right half of the Final Assault field: the same pushes in its own direction', REAL, () => {
   for (const dir of ['RIGHT', 'LEFT']) {
     const ahead = wildmnHit(dir, [0, 0.7], { side: 'R', kind: 'boss' });
-    approx(ahead.fwd, FULL, 1e-6, `R ${dir}: forward`);
+    approx(ahead.fwd, FULL, 5e-3, `R ${dir}: forward`);
     approx(ahead.side, 0, 1e-9, `R ${dir}: no sideways`);
     const diag = wildmnHit(dir, [0.3, 0.6], { side: 'R', kind: 'boss' });
-    approx(diag.fwd, FULL, 1e-6, `R ${dir} diagonal: along its direction`);
+    approx(diag.fwd, FULL, 5e-3, `R ${dir} diagonal: along its direction`);
     approx(diag.side, 0, 1e-9, `R ${dir} diagonal: no sideways`);
     const back = wildmnHit(dir, [0, -0.45], { side: 'R', kind: 'boss' });
-    approx(back.len, WEAK, 1e-6, `R ${dir} behind: the −2 distance`);
+    approx(back.len, WEAK, 5e-3, `R ${dir} behind: the −2 distance`);
     assert.ok(back.fwd < 0, `R ${dir} behind: away from her`);
   }
 });
@@ -142,10 +144,11 @@ function realRun(chessId, r, c, dir, round = 5) {
   const orig = b.push.bind(b);
   b.push = (e, force, o = {}) => {
     if (o.from !== u) return orig(e, force, o);
-    const x0 = e.x, y0 = e.y, behind = (x0 - u.x) * u.fwd[1] + (y0 - u.y) * u.fwd[0] < 0;
-    const moved = orig(e, force, o);
-    if (moved > 1e-6) pushes.push({ dx: e.x - x0, dy: e.y - y0, moved, behind, massLevel: e.s.massLevel });
-    return moved;
+    const behind = (e.x - u.x) * u.fwd[1] + (e.y - u.y) * u.fwd[0] < 0;
+    const gave = orig(e, force, o);
+    const k = gave && e.pulled.kicks.at(-1);
+    if (k) pushes.push({ dx: k.vx, dy: k.vy, moved: Math.hypot(k.vx, k.vy), behind, massLevel: e.s.massLevel });
+    return gave;
   };
   for (let n = 0; !b.finished && n < 30 * 120; n++) b.step();
   return { u, pushes };
@@ -163,7 +166,7 @@ test('D2 real battle (act2 m01, R5 official wave): no push of 野鬃 throws an e
         if (p.behind) behind++;
         // either straight along her direction, or the −2 radial push (受力等级 = 1 − weight − 2)
         if (along < p.moved * (1 - 1e-6)) {
-          assert.ok(p.moved <= PUSH_TILES[-1] + 1e-6, `(${r},${c}) ${chessId}: off-direction push of ${p.moved.toFixed(2)} tiles (weight ${p.massLevel})`);
+          assert.ok(p.moved <= PUSH_SPEEDS[-1] + 1e-6, `(${r},${c}) ${chessId}: off-direction push of ${p.moved.toFixed(2)} tiles/s (weight ${p.massLevel})`);
         }
       }
     }

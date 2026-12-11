@@ -172,7 +172,7 @@ export function liquidNitrogen(battle, { shooter, src, atk, sbb, grid, force, pi
       battle.dealDamage(src, e, { amount, type: 'arts', isSkill: true, tags: ['skill', TAG_NITRO], moment: e === target ? 'projectile_weedy_s3' : undefined });
       if (!e.alive) continue;
       rupture(battle, src, e, rup);   // before the push: the push's displacement counts
-      battle.push(e, force, { from: shooter.alive ? shooter : from, dir });
+      battle.push(e, force, { from: shooter.alive ? shooter : from, dir, shot: true });
     }
   };
   // the shot homes on its target at NITRO_SPEED and lands where the target is (or was, if it fell: `_alwaysHitTraceTargetInTheEnd`),
@@ -219,7 +219,7 @@ function cannonKit(t, owner) {
         if (!target || !target.alive || target.side !== 'enemy' || target.isFlying) return;
         const ahead = new Set(absoluteRangeKeys(AHEAD, unit.tileR, unit.tileC, unit.dir, 0));
         if (!bodyInRange(target, ahead)) return;
-        battle.push(target, forceUp, { from: unit, dir: along(unit) });
+        battle.push(target, forceUp, { from: unit, dir: along(unit), shot: true });
       },
     },
     install(battle, unit) {
@@ -303,7 +303,7 @@ export default {
               const list = unit.mem.weedyWet ?? [];
               unit.mem.weedyWet = [];
               const f = num(b2.base_force_level) + bonus(unit);
-              for (const e of list) if (e.alive) battle.push(e, f, { from: unit, dir: along(unit) });
+              for (const e of list) if (e.alive) battle.push(e, f, { from: unit, dir: along(unit), shot: true });
             },
           },
         },
