@@ -56,7 +56,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from attack_timing import link_fields  # noqa: E402
+from attack_timing import link_fields, put_traces  # noqa: E402
 from char_modes import buff_templates, char_skill_prefabs, load_tree, skill_bundle  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of, skin_keys  # noqa: E402
 from char_audio import ABILITY_FIELD, Classes, hit_kind  # noqa: E402
@@ -589,6 +589,11 @@ def skill_entry(sid, comps3, templates, klass=None):
                 ab.update({k: v for k, v in link_fields(next(x for x in root if ability(x) is not None), root).items() if k == 'link'})
             elif d.get('_oneshotAnim'):
                 ab['three'] = {'begin': d.get('_beginAnim') or '', 'oneshot': d['_oneshotAnim']}
+        if ab.get('link', {}).get('bare'):
+            del ab['link']   # (a channel its kit times: skchr_bdhkgt_2, skchr_christ_2)
+    elif ab is not None:
+        # an ability with a clip that waits for its projectiles, then only for what is left of its time (断崖 S1, W S1 …)
+        ab.update(link_fields(next(x for x in root if ability(x) is not None), root))
     e['ability'] = ab
     e.update(group_subs(sid, comps3))
     hits = skill_hits(sid, comps3, klass) if klass is not None else {}
@@ -657,6 +662,7 @@ def main():
             resolve_clips(e, table.get(owner.get(sid), {}))
             out[sid] = e
     put_lives(out, clients(args.client))
+    put_traces([e['ability']['link'] for e in out.values() if (e.get('ability') or {}).get('link')], clients(args.client))
     prev = earlier(args.out).get('skills') or {}
     old = kept_all(prev, comps) if args.id else kept(prev, comps, want)
     out.update(old)

@@ -23,11 +23,11 @@
       "killed": 20,
       "total": 16,
       "unspawned": 0,
-      "bossHpLeft": 20700,
+      "bossHpLeft": 22453,
       "rngDraws": 587,
       "errors": {"count":0,"kinds":[]},
       "players": {
-        "p1": {"killed":20,"total":16,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":2625524,"bossDmg":2155570,"heal":16987,"deaths":0,"layerGains":{}},
+        "p1": {"killed":20,"total":16,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":2623771,"bossDmg":2153817,"heal":16987,"deaths":0,"layerGains":{}},
         "p2": {"killed":0,"total":0,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":1660030,"bossDmg":1423731,"heal":40617,"deaths":0,"layerGains":{}}
       },
       "units": [
@@ -37,10 +37,10 @@
         ["p1",4,"op","chess_char_6_01_b",2,"uniequip_002_lemuen",1617,1,7,7,1303000,2061,0,62,8],
         ["p1",5,"op","chess_char_6_02_b",2,"uniequip_002_sbell2",2126.3,1,9,0,0,0,0,0,1],
         ["p1",6,"op","chess_char_6_04_b",2,"uniequip_002_skadi2",1757.8,1,19,2,87438,10939,1820,0,4],
-        ["p1",7,"op","chess_char_6_05_b",2,"uniequip_002_pasngr",1586.2,1,24,7,716058,0,0,92,10],
+        ["p1",7,"op","chess_char_6_05_b",2,"uniequip_002_pasngr",1586.2,1,24,6,714304,0,0,92,10],
         ["p1",8,"op","chess_char_6_08_b",2,"uniequip_002_reed2",1277.43,1,11,0,6,2325,2,5,2],
         ["p1",9,"op","chess_char_6_09_b",0,"uniequip_002_cello",1454.2,1,26,1,281950,1580,607,41,41],
-        ["p1",10,"op","chess_char_6_11_b",2,"uniequip_002_mlyss",2082.3,1,21,0,153416,1811,0,213,5],
+        ["p1",10,"op","chess_char_6_11_b",2,"uniequip_002_mlyss",2082.3,1,21,1,153417,1811,0,213,5],
         ["p1",11,"token","token_10017_skadi2_dedant",null,null,100,0,752,0,0,0,0,0,null],
         ["p1",12,"token","token_10030_mlyss_wtrman",null,null,2304,1,22,1,83656,1867,1742,159,2],
         ["p2",13,"op","chess_char_6_15_b",2,"uniequip_002_qiubai",2534.4,1,36,4,694140,3642,0,189,3],
@@ -68,11 +68,11 @@
         "enemy_1005_yokai": [4,4,0,0,13759],
         "enemy_1006_shield_2": [14,14,0,4915,601974],
         "enemy_1061_zomshd": [2,2,0,0,90276],
-        "enemy_9013_acstmk": [1,0,0,29803,3579300],
+        "enemy_9013_acstmk": [1,0,0,29803,3577547],
         "enemy_9016_acstmr": [7,6,0,0,244]
       },
-      "hooks": [1,64,6000,1282,1282,3227,3624,3738,26,34,96,91,70,54248,2992,5,28,0,1,26,0,23,0],
-      "events": {"atk":1547,"castHit":11,"deploy":30,"die":34,"dmg":3322,"engage":15,"face":85,"fx":1558,"heal":286,"skill":187,"spawn":60,"status":798,"swing":1309,"voidHit":21},
+      "hooks": [1,64,6000,1282,1282,3226,3623,3738,26,34,96,92,70,55040,2991,5,28,0,1,26,0,23,0],
+      "events": {"atk":1546,"castHit":11,"deploy":30,"die":34,"dmg":3321,"engage":15,"face":85,"fx":1558,"heal":286,"skill":188,"spawn":60,"status":799,"swing":1309,"voidHit":21},
       "fx": {
         "airstrike": 3,
         "beam": 43,
@@ -112,7 +112,7 @@
         "wanted": 10,
         "whitw2Drones": 645
       },
-      "snaps": "3e8f81d9 f6e233e7 289b8ef2 101f02d5 641a8c02 ef3b1371 6badd313 bc50278c fa1b9611 e111d60b 1bd3d19c b83bbd7c 7e94568f 5b8d4228 edfd1087 5f899616 56100ecc 10d022bf aca1e81f 27b63874"
+      "snaps": "3e8f81d9 f6e233e7 289b8ef2 20736b2a a2b99aa5 58f97d5e c434c7b8 4838e55b 9efb59b6 40f83e6c 67773e83 0ec28a8b bbde3860 b5fdd894 3bfc7611 ec2b7de5 db3b97b0 25da54b3 57c74a12 94ff9611"
     },
     "boss-boss_1-solo": {
       "about": "假想敌：胄 solo pool 1800000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",

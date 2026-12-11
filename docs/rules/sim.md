@@ -2310,6 +2310,9 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   捕网의 자리에 적이 없어도 하나는 그 자리에 나가고(`_emitToInputPosWhenTargetIsInvalid`, `RangedAttack.DoCastOnTargets`) 아무도 안 잡은 채 수명(데이터 `cast.close.life` 1.3초)과 빈 둘째 단계 한 틱을 산다 — 시전도 그만큼 이어진다. 못 움직이는 적(힘 등급 − 무게 ≤ −3)만 잡은 捕网은 바로 멈춘다.
 - 글래디아 S2의 타격은 `Skill_2_Begin`의 0.433초다(전: 루프 클립 길이 1.333초 — 채널 능력의 클립을 못 읽음). 글래디아 S1의 타격 시각은 아직 일반 공격 클립의 것이다(대체 시전의 휘두름 시각).
 - **정예 모듈의 끌기 피해는 회피된다**: `DamageByDistance`의 피해는 `_attackType` BUFF인 마법 피해로 `ignoreMissFlag`가 없다(두 모듈 같음; 전: 안 됨).
+- **채널 없는 기다림**(공식 클라에서 확인: `RangedAttack.OnWaitForPostDelay`·`OnCastEnd`, `Projectile.OnProjectileStop`): `_waitForProjectileInvalid`만 켜지고 제 클립이 있는 능력 — 에어스카르페 S1, 그노시스 S1, 메테오라이트의 공격·S1·S2, W S1, 패신저의 공격·S1·S2, 위디 S3, 아스트젠의 공격·S2, 레이즈의 공격·S2, 르무엔의 공격·S1·S2, 산크타 믹사파라토 S2(데이터 `link.bare`).
+  시전은 제 동작(클립 × 배율)과 쏜 투사체의 비행 중 늦게 끝나는 쪽까지다(전: 동작만; 공격 속도가 빠르거나 대상이 멀면 투사체가 날아가는 중에 다시 쳤다). 쿨은 시작부터 돈다. 날아가는 중에 시전이 끊기면(기절·빙결·무장 해제·쓰러짐) 투사체가 그 자리에서 멈춘다 — `_alwaysHitTraceTargetInTheEnd`(`link.trace`)면 노린 적만 그 순간 맞고(폭발·사슬 없음), 꺼진 패신저·레이즈의 것은 사라진다. 침묵은 안 멈춘다. 르무엔 S1·S2(`_notClearProjectileWhenCastEnd`, `link.keep`)는 끊겨도 계속 난다.
+  실버애쉬 더 레인프로스트 S3의 기다림은 자기에게 붙은 새 오라(`BirdAura_Self`)의 능력 것이라 그의 공격을 막지 않는다 — 바꿀 것 없음.
 - 구현: `server/sim/linkcast.js`(엔진이 쏜 투사체는 `ai.js performAttack`이, 키트의 투사체·당기기는 키트가 `linkShot`으로 건넨다). 화면의 스킬 끄기 사건은 투사체가 끝날 때 나가 루프 뒤에 끝 클립이 돈다. [화면 미확인]
 - 재발 방지: `test/sim/link-cast.test.js`; 클립·`link`는 원인 제거 — 추출기가 프리팹에서 읽음.
 

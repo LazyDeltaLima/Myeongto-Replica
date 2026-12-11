@@ -217,9 +217,10 @@ export function normSkillCast(c) {
 
 /**
  * A clip record's `link` { end, post } (tools/build-data.mjs linkOf: its cast lasts until its projectiles are gone, linkcast.js), or null.
- * @param {{ end?: unknown, post?: unknown } | null | undefined} c
+ * @param {{ end?: unknown, post?: unknown, bare?: unknown, trace?: unknown, keep?: unknown } | null | undefined} c
  */
 function normLink(c) {
+  if (c?.bare) return { bare: true, end: 0, post: 0, trace: c.trace === 1, keep: c.keep === 1 };
   const end = Number(c?.end), post = Number(c?.post);
   return end > 0 && post >= 0 ? { end, post } : null;
 }

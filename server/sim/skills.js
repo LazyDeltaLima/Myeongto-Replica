@@ -72,7 +72,7 @@
 
 import { absoluteRangeKeys, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_SORTS, elemTaken, professionTakes } from './targeting.js';
 import { castFace, noteAttackEnd } from './ai.js';
-import { openClosingCast, openLinkCast } from './linkcast.js';
+import { openBareCast, openClosingCast, openLinkCast } from './linkcast.js';
 import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit } from './units.js' */
@@ -1128,7 +1128,8 @@ export class SkillRuntime {
     const t = this.castTiming();
     if (c.mode === 'state') {
       this._enterSkillState(t);
-      if (c.link) openLinkCast(b, u, c.link, /** @type {number} */ (c.dur), true);
+      if (c.link?.bare) openBareCast(b, u, c.link, t.action, c.resetCd ? 0 : t.cooldown);
+      else if (c.link) openLinkCast(b, u, c.link, /** @type {number} */ (c.dur), true);
       this.nextCastAt = c.link ? Infinity : b.time + (c.resetCd ? t.action : Math.max(t.action, t.cooldown));
     } else this.nextCastAt = b.time + t.cooldown;
   }
@@ -1194,7 +1195,7 @@ export class SkillRuntime {
         this.active = true;
         this._call('onStrike');
         this.active = false;
-        if (!u.linkCast) this._sendOff();   // (else its end clip comes once they are gone: linkEnd)
+        if (!u.linkCast || u.linkCast.link.bare) this._sendOff();   // (else its end clip comes once they are gone: linkEnd)
         return;
       }
       this._call('onStrike');

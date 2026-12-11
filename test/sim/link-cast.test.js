@@ -186,3 +186,58 @@ test('仇白 S2 cut before its strike (its group lets the clip\'s ability run on
     assert.equal(h.hooksOf('attack').length > n, stun < 1, 'with the attack');
   }
 });
+
+// ---- a `bare` link: no channel, the action and the flight, whichever ends later (W S1, 灵知 S1, the 链术师's bolts …)
+
+/** The units of a field with W (规程 4_17) S1 ready, her cast under way with the grenade in the air. */
+function grenade(dist = 4) {
+  const h = makeBattle({
+    seed: 7, autoFinish: false, timeLimit: 400, hooks: ['damaged', 'statusApplied', 'attack'], captureNoisy: true, season: 'act3autochess',
+    defs: { enemies: { e: enemyRec({ key: 'e', hp: 1e7, speed: 0 }) } },
+    units: [{ chessId: 'chess_char_4_17_a', row: 10, col: 4, carryState: { sp: 999 }, skillIndex: 0 }],
+    enemies: [[10, 4 + dist], [10, 4 + dist]].map((pos) => ({ key: 'e', pos })),
+  });
+  const u = h.unit('chess_char_4_17_a');
+  assert.ok(h.runUntil(() => u.linkCast?.shots.length, 8), `W S1 waits for her grenade (${RULE})`);
+  return { h, u };
+}
+
+test('W S1: the Skill state lasts until the grenade lands, past its action', () => {
+  const { h, u } = grenade();
+  const c = u.linkCast, [shot] = c.shots;
+  shot.moveScale = 0.1;   // (a flight longer than her action)
+  assert.ok(h.runUntil(() => h.battle.time > c.at + c.dur + 0.2, 4));
+  assert.ok(!shot.done && u.linkCast === c && u.skillStateUntil === Infinity, `she holds while it flies (${RULE})`);
+  shot.moveScale = 1;
+  assert.ok(h.runUntil(() => shot.done, 4));
+  h.run(2 * TICK);
+  assert.ok(!u.linkCast && u.skillStateUntil <= h.battle.time + 1e-9, 'and lets go as it lands');
+});
+
+test('W S1: a stun in its flight cuts the cast, and the grenade hits its target alone at once', () => {
+  const { h, u } = grenade();
+  const [shot] = u.linkCast.shots;
+  assert.ok(!shot.done);
+  const hits = () => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg.tags?.includes('cqbw:grenade')).length;
+  h.battle.applyStatus(u, 'stun', { duration: 1 });
+  h.run(2 * TICK);
+  assert.ok(shot.done && !u.linkCast, `cut (${RULE})`);
+  assert.equal(hits(), 1, 'the target, not the one beside it (Projectile._DealHitTraceTarget)');
+});
+
+test("异客: a bolt whose cast a stun cuts is gone (no `_alwaysHitTraceTargetInTheEnd`); 链术师 swings wait for theirs", () => {
+  const h = makeBattle({
+    seed: 7, autoFinish: false, timeLimit: 400, hooks: ['damaged'], captureNoisy: true,
+    defs: { enemies: { e: enemyRec({ key: 'e', hp: 1e7, speed: 0 }) } },
+    units: [{ chessId: 'chess_char_6_05_a', row: 10, col: 4, skillIndex: 0 }], enemies: [{ key: 'e', pos: [10, 6] }],
+  });
+  const u = h.unit('chess_char_6_05_a');
+  assert.ok(h.runUntil(() => u.linkCast?.shots.length, 8), 'the swing waits for its bolt');
+  const [shot] = u.linkCast.shots, n = h.hooksOf('damaged').length;
+  assert.ok(!shot.done);
+  h.battle.applyStatus(u, 'stun', { duration: 0.5 });
+  h.run(10 * TICK);
+  assert.ok(shot.done);
+  assert.equal(h.hooksOf('damaged').length, n, `nothing lands (${RULE})`);
+  assert.ok(h.runUntil(() => h.hooksOf('damaged').length > n, 8), 'and it attacks again');
+});

@@ -157,6 +157,16 @@ def reach_ground(ds):
     return out
 
 
+def hits_in_the_end(C):
+    """{key: whether its `_alwaysHitTraceTargetInTheEnd` is set} of every projectile prefab (attack_timing.py put_traces)."""
+    out = {}
+    for f in bundles(C, 'battle/prefabs/[[]uc[]]projectiles.ab').values():
+        for gp, d, _ in load_tree(f)[0]:
+            if '/' not in gp and '_lifeTimeType' in d:
+                out[gp] = bool(d.get('_alwaysHitTraceTargetInTheEnd'))
+    return out
+
+
 def projectiles(C):
     """{key: record} of every projectile prefab (PersistentData first)."""
     roots = {}

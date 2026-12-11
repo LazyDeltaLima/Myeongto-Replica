@@ -16,6 +16,7 @@
 
 import { num, talentBb, traitBb, skillRec, up, statBuff } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
+import { linkShot } from '../../../linkcast.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -70,18 +71,21 @@ export default {
             const scale = num(b2.atk_scale, 1), def = num(b2.def), dur = num(b2.duration);
             // its look: projectile_meteo_s2's trail to the enemy and its hit there (render/fx/kitofficial.js 'kitHit' meteo:shell)
             battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, target: e.id, k: 'meteo:shell' });
-            battle.addProjectile({
-              from: unit, target: e, speed: S2_SPEED, visual: 'bomb', source: unit, hitDead: true,
-              onHit: (/** @type {ShotHit} */ c) => {
-                for (const v of battle.foesInRadius(c.x, c.y, S2_RADIUS, true)) {
-                  battle.dealDamage(unit, v, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', SHELL_TAG] });
-                  if (v.alive && def && dur > 0) {
-                    battle.addBuff(v, { key: `${DEBUFF}:${unit.id}`, source: unit, duration: dur, refresh: 'replace', mods: { defFlat: def }, visible: true, tags: ['skill'] });
-                  }
+            const land = (/** @type {Unit[]} */ foes) => {
+              for (const v of foes) {
+                battle.dealDamage(unit, v, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', SHELL_TAG] });
+                if (v.alive && def && dur > 0) {
+                  battle.addBuff(v, { key: `${DEBUFF}:${unit.id}`, source: unit, duration: dur, refresh: 'replace', mods: { defFlat: def }, visible: true, tags: ['skill'] });
                 }
-                if (lucky) release(battle, unit);
-              },
-            });
+              }
+              if (lucky) release(battle, unit);
+            };
+            // (her cast lasts until it lands; cut before, it hits the target alone at once: linkcast.js)
+            linkShot(unit, battle.addProjectile({
+              from: unit, target: e, speed: S2_SPEED, visual: 'bomb', source: unit, hitDead: true,
+              onHit: (/** @type {ShotHit} */ c) => land(battle.foesInRadius(c.x, c.y, S2_RADIUS, true)),
+              onCut: () => land([e]),
+            }));
           },
         },
       },

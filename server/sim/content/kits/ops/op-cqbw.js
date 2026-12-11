@@ -68,6 +68,7 @@ import { num, traitBb, skillRec, up, statBuff, betterEnemyTiles, summonTiles } f
 import { sortEnemyTargets } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { attachStopTime } from '../../../projectiles.js';
+import { linkShot } from '../../../linkcast.js';
 import { hasHp, isHpLoss } from '../../../damage.js';
 /** @import { KitFns, KitChess, KitSpec, Bb, DmgRec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -224,15 +225,16 @@ export default {
             if (!e?.alive) return;
             const atk = unit.s.atk, scale = num(b1.atk_scale, 1), stun = num(b1.stun);
             battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: e.id, k: 'cqbw:grenade' });
-            battle.addProjectile({
+            const hit = (/** @type {Unit} */ v) => {
+              battle.dealDamage(unit, v, { amount: atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', GRENADE_TAG] });
+              if (stun > 0 && hasHp(v)) battle.applyStatus(v, 'stun', { duration: stun, source: unit });
+            };
+            // (her cast lasts until it lands; cut before, it hits the target alone at once: linkcast.js)
+            linkShot(unit, battle.addProjectile({
               from: unit, target: e, speed: GRENADE_SPEED, visual: 'bomb', source: unit, hitDead: true,
-              onHit: (/** @type {ShotHit} */ c) => {
-                for (const v of battle.foesInRadius(c.x, c.y, GRENADE_RADIUS, true)) {
-                  battle.dealDamage(unit, v, { amount: atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', GRENADE_TAG] });
-                  if (stun > 0 && hasHp(v)) battle.applyStatus(v, 'stun', { duration: stun, source: unit });
-                }
-              },
-            });
+              onHit: (/** @type {ShotHit} */ c) => { for (const v of battle.foesInRadius(c.x, c.y, GRENADE_RADIUS, true)) hit(v); },
+              onCut: () => hit(e),
+            }));
           },
         },
         [S2]: {

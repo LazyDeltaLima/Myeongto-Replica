@@ -142,12 +142,36 @@ def link_fields(d, ds):
     Its loop lasts until the attack-finish event (`_waitForAttachFinishEvent`), which the ability sends once none of its
     projectiles is valid (`_waitForProjectileInvalid`, `_fireAttackFinishWhenProjectileInvalid`); the ability then waits for the
     end clip, `post` s at most or what is left of its time (`_waitForAnimEndWhenProjectileInvalid`; RangedAttack.
-    OnWaitForPostDelay, docs/rules/sim.md 「투사체를 기다리는 시전」). {} for any other ability."""
+    OnWaitForPostDelay, docs/rules/sim.md 「투사체를 기다리는 시전」).
+    One that waits for them and then only for what is left of its time (no `_waitForAnimEndWhenProjectileInvalid`): `link`
+    { bare: 1, proj: its projectile (put_traces turns it into `trace`), keep: 1 = a cast cut short leaves them
+    (`_notClearProjectileWhenCastEnd`) } — for the caller to drop when the ability has no clip of its own. {} for any other ability."""
+    if d.get('_waitForProjectileInvalid') and d.get('_projectileKey') and not d.get('_waitForAnimEndWhenProjectileInvalid'):
+        return {'link': {'bare': 1, 'proj': d['_projectileKey'], **({'keep': 1} if d.get('_notClearProjectileWhenCastEnd') else {})}}
     ch = chan_fields(ds)
     if d.get('_animKey') or not ch or not ch.get('wait') or not all(d.get(f) for f in (
             '_waitForProjectileInvalid', '_fireAttackFinishWhenProjectileInvalid', '_waitForAnimEndWhenProjectileInvalid')):
         return {}
     return {'chan': {k: ch.get(k) or '' for k in ('begin', 'loop', 'end')}, 'link': {'post': num(d.get('_minPostDelayWhenProjectileInvalid') or 0)}}
+
+
+def put_traces(links, clients_):
+    """Turn the `proj` of the bare `links` (link_fields) into `trace` 1 when that projectile hits the target it was aimed at wherever
+    it is stopped (`_alwaysHitTraceTargetInTheEnd`: RangedAttack.OnCastEnd → Projectile.Interrupt → _DealHitTraceTarget). Stops
+    on a projectile no client has."""
+    left = [x for x in links if x.get('proj')]
+    if not left:
+        return
+    import enemy_projectiles as ep
+    for client in clients_:
+        has = ep.hits_in_the_end(Path(client))
+        for x in left:
+            if x.get('proj') in has:
+                if has[x.pop('proj')]:
+                    x['trace'] = 1
+        left = [x for x in left if 'proj' in x]
+    if left:
+        sys.exit('no projectile prefab for ' + ', '.join(sorted({x['proj'] for x in left})))
 
 
 def under(tree, base, links=False):
@@ -180,6 +204,8 @@ def under(tree, base, links=False):
             # the group's first clip stands for all (as the view's anim-keys.mjs reads it)
             a['turn'] = turn[1]
         t = three.get(rel)
+        if a.get('link', {}).get('bare') and not a.get('anim') and t is None:
+            del a['link']   # (an ability of no clip: a drone's shot, timed by its own rule)
         if t is None or a.get('anim'):
             continue
         # its `_oneshotAnim` is the attack clip; its own `_maxAnimScale` bounds the scale (ThreePartOneshotAnimation.
@@ -906,6 +932,8 @@ def main():
     part = args.id or args.season_new
     old_ops = kept_all(prev.get('ops') or {}, read) if part else kept(prev.get('ops') or {}, read, cids)
     old_enemies = kept_all(prev.get('enemies') or {}, enemies) if part else kept(prev.get('enemies') or {}, enemies, wanted)
+    abs_ = [x for row in [*ops.values(), *tokens.values()] for ab in row.get('attack') or [] for x in (ab, (ab or {}).get('ranged'), (ab or {}).get('combat')) if x]
+    put_traces([x['link'] for x in abs_ if x.get('link')], clients(args.client))
     old_tokens = kept_all(prev.get('tokens') or {}, tokens) if part else kept(prev.get('tokens') or {}, tokens, token_ids)
     ops.update(old_ops)
     # `clip`: the clip the key plays when it is not the key itself (the skin's key table; docs/rules/sim.md 「일반 공격 타이밍」).

@@ -62,6 +62,7 @@ import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { hypot } from '../../../detmath.js';
+import { linkShot } from '../../../linkcast.js';
 import { TICK } from '../../../constants.js';
 /** @import { KitFns, KitChess, KitSpec, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -163,10 +164,10 @@ export function liquidNitrogen(battle, { shooter, src, atk, sbb, grid, force, pi
   const rup = { duration: num(sbb.duration), perTile: num(sbb.value) * num(sbb.dist, 1), interval: num(sbb.interval, 0.066) };
   const dir = along(shooter);
   const from = { x: shooter.x, y: shooter.y, fwd: shooter.fwd };   // the push is the shooter's as it fired (knockback[dir])
-  /** @param {number} x @param {number} y */
-  const land = (x, y) => {
+  /** @param {number} x @param {number} y @param {Unit | null} [only] the one it hits (a cut one: its target) */
+  const land = (x, y, only = null) => {
     battle.fx('frostNova', { x, y, r: NITRO_SPLASH, id: shooter.id, src: shooter.id, target: target.id, dmgType: 'arts', skill: 'weedy_3' });
-    for (const e of battle.foesInRadius(x, y, NITRO_SPLASH, true)) {
+    for (const e of only ? [only] : battle.foesInRadius(x, y, NITRO_SPLASH, true)) {
       if (!e.alive) continue;
       // the shot's hit effects on the target it traced (render/fx/kitofficial.js hit.weedy)
       battle.dealDamage(src, e, { amount, type: 'arts', isSkill: true, tags: ['skill', TAG_NITRO], moment: e === target ? 'projectile_weedy_s3' : undefined });
@@ -176,15 +177,23 @@ export function liquidNitrogen(battle, { shooter, src, atk, sbb, grid, force, pi
     }
   };
   // the shot homes on its target at NITRO_SPEED and lands where the target is (or was, if it fell: `_alwaysHitTraceTargetInTheEnd`),
-  // also after its shooter left; flown here rather than as a Battle projectile, whose landing would mark the damage as a
+  // also after its shooter left — all but 温蒂's own, which her cast waits for (linkcast.js: cut before, it hits its target alone
+  // at once); flown here rather than as a Battle projectile, whose landing would mark the damage as a
   // projectile's for the view
   const seq = target.deploySeq;
   const shot = { x: shooter.x, y: shooter.y, tx: target.x, ty: target.y };
+  const flying = { done: false, stop() {
+    flying.done = true;
+    if (target.alive && !target.hidden && target.deploySeq === seq) land(target.x, target.y, target);
+  } };
+  if (shooter.kind !== 'token') linkShot(shooter, flying);
   battle.every(TICK, (b, sched) => {
+    if (flying.done) { sched.cancel(); return; }
     if (target.alive && !target.hidden && target.deploySeq === seq) { shot.tx = target.x; shot.ty = target.y; }
     const dx = shot.tx - shot.x, dy = shot.ty - shot.y, d = hypot(dx, dy), step = NITRO_SPEED * TICK;
     if (d > step + 1e-9) { shot.x += (dx / d) * step; shot.y += (dy / d) * step; return; }
     sched.cancel();
+    flying.done = true;
     land(shot.tx, shot.ty);
   });
   return true;

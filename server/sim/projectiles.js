@@ -7,6 +7,7 @@
 // asks `sweep(projectile)` after each step for a unit it touches: the first one ends it there (`onHit` with that target);
 // none within `maxAge` s and it ends unseen (`onExpire(ctx)` if given).
 // `onWipe(ctx)`: what a shot wiped in the air does instead of landing (wipe(): 逻各斯 S3's end on an `eliminatable` shot).
+// `onCut(ctx)`: what one does when the cast that waits for it is cut short (cut(): linkcast.js).
 // A projectile is a battle object of its own (the client's Projectile is a BObject): it takes a `seq` from the units'
 // counter (Battle._deploySeq) when fired and flies in the units' tick line (battle/lifecycle.js _tickUnits, step()),
 // first in the step after the one it was fired in — fired in a unit's turn, by a timer before the line or by the
@@ -38,7 +39,7 @@ import { hypot, roundHalfEven } from './detmath.js';
  * @typedef {{ from?: { x?: number, y?: number, id?: number } | null, to?: { x: number, y: number } | null, target?: Unit | null,
  *   dir?: { x: number, y: number } | null, wait?: number, turns?: number, ends?: { from?: readonly number[], to?: readonly number[] } | null, speed?: number,
  *   visual?: string, source?: Unit | { x: number, y: number, id?: number } | null, hitDead?: boolean, fixed?: boolean, noWipe?: boolean, data?: unknown, maxAge?: number,
- *   onHit?: ((c: ShotCtx) => unknown) | null, onExpire?: ((c: ShotCtx) => unknown) | null, onWipe?: ((c: ShotCtx) => unknown) | null,
+ *   onHit?: ((c: ShotCtx) => unknown) | null, onExpire?: ((c: ShotCtx) => unknown) | null, onWipe?: ((c: ShotCtx) => unknown) | null, onCut?: ((c: ShotCtx) => unknown) | null,
  *   onTurn?: ((p: Projectile) => unknown) | null, sweep?: ((p: Projectile) => Unit | null | undefined) | null, [key: string]: unknown }} ShotOpts
  */
 
@@ -191,6 +192,8 @@ export class ProjectileSystem {
       onExpire: p.onExpire ?? null,
       // runs when it is wiped in the air (wipe): the client's ON_PROJECTILE_ELIMINATE actions
       onWipe: typeof p.onWipe === 'function' ? p.onWipe : null,
+      // runs when the cast that waits for it is cut (cut)
+      onCut: typeof p.onCut === 'function' ? p.onCut : null,
       age: 0,
       maxAge: p.maxAge != null && p.maxAge > 0 ? p.maxAge : 10,
       moveScale: 1,
@@ -283,6 +286,22 @@ export class ProjectileSystem {
     p.done = true;
     const wiped = p.onWipe;
     if (wiped) this.battle._safe(() => wiped({ battle: this.battle, projectile: p, target: null, x: p.x, y: p.y }), 'projectile.onWipe', p.source);
+  }
+
+  /**
+   * Stop projectile `p` in the air as the cast that waits for it is cut (linkcast.js; the client's Projectile.Interrupt): `onCut` runs
+   * when its target still stands — the hit of one with `_alwaysHitTraceTargetInTheEnd`, on that target only — else as wipe().
+   * @param {Projectile} p
+   */
+  cut(p) {
+    const hit = p.onCut, t = p.target;
+    if (p.done || !hit) { this.wipe(p); return; }
+    p.done = true;
+    if (!t || !t.alive || t.hidden || t.deploySeq !== p.tseq) return;
+    this.battle._safe(() => {
+      this.landing++;
+      try { hit({ battle: this.battle, projectile: p, target: t, x: t.x, y: t.y }); } finally { this.landing--; }
+    }, 'projectile.onCut', p.source);
   }
 
   /** Stop projectile `p` in the air with nothing run (the client's Projectile.Interrupt on one that neither reaches nor

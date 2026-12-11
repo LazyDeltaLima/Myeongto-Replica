@@ -3485,7 +3485,7 @@ function opAttackAnim(ctx, charId, skillCount) {
   checkOpKeySpeeds(ctx, charId, t);
   const clipOf = (ab, fallback) => {
     // a channel that waits for its projectiles (歌蕾蒂娅's S2 mode): the begin clip to its OnAttack frame; `dur` the begin + end clips, which scale together
-    if (ab?.link) {
+    if (ab?.link && ab.chan) {
       const { begin, end } = ab.chan, h = sp.hits?.[begin]?.[0];
       if (!(sp.animations[begin] > 0) || !(sp.animations[end] > 0) || !Number.isFinite(h)) throw new Error(`${charId}: the clips ${begin} / ${end} of its attack channel (or the begin's OnAttack frame) are not in the skeleton`);
       return { clip: begin, dur: r3(sp.animations[begin] + sp.animations[end]), hit: h, ...linkOf(ab, sp.animations[end]), ...abilityTiming(ab), ...abilityFace(ab), ...(ab.det === 1 ? { det: 1 } : {}) };
@@ -3503,7 +3503,7 @@ function opAttackAnim(ctx, charId, skillCount) {
         const dur = len / speed;
         const hit = at == null ? null : Math.min(dur, at / (speed * speed));
         // (`det` 1: a mode switch that detaches this ability cuts its swing — `_interruptAbilityOnDetach`, ai.js updateAlly)
-        return { clip: n, dur, ...(hit != null ? { hit } : {}), ...(speed !== 1 ? { speed } : {}), ...abilityTiming(ab), ...firstBegin(ab), ...abilityFace(ab), ...(ab?.det === 1 ? { det: 1 } : {}) };
+        return { clip: n, dur, ...(hit != null ? { hit } : {}), ...(speed !== 1 ? { speed } : {}), ...linkOf(ab), ...abilityTiming(ab), ...firstBegin(ab), ...abilityFace(ab), ...(ab?.det === 1 ? { det: 1 } : {}) };
       }
     }
     return null;
@@ -3889,11 +3889,14 @@ function skillTrig(ctx, s, t) {
  * A channel ability that lasts until its projectiles are gone (attack_timing.py link_fields: 崖心 S1 / S2, 歌蕾蒂娅 S1 and her S2
  * mode's attack, 乌尔比安 S1) → its clip record's `link` { end, post }: the end clip's length and the ability's
  * `_minPostDelayWhenProjectileInvalid`, s (server/sim/linkcast.js, docs/rules/sim.md 「투사체를 기다리는 시전」). Stops on one whose
- * time is not the attack interval: the engine would time it wrongly.
+ * time is not the attack interval (3: 死芒 S2, her kit times its links): the engine would time it wrongly.
+ * An ability that plays its clip once and waits for its projectiles, then only for what is left of its time (W S1, 星源's attacks …):
+ * `link` { bare: 1, trace: a projectile cut short hits its target, keep: a cut cast leaves them }.
  */
 function linkOf(a, end) {
   if (!a?.link) return {};
-  if (a.time !== 0) throw new Error(`a channel that waits for its projectiles with _timeMode ${a.time} (${a.chan.begin}): only 0, the attack interval, is modelled — docs/rules/sim.md 「투사체를 기다리는 시전」`);
+  if (a.link.bare) return { link: a.link };
+  if (a.time !== 0 && a.time !== 3) throw new Error(`a channel that waits for its projectiles with _timeMode ${a.time} (${a.chan.begin}): only 0, the attack interval, is modelled — docs/rules/sim.md 「투사체를 기다리는 시전」`);
   return { link: { end, post: a.link.post } };
 }
 
@@ -3981,6 +3984,7 @@ function skillCast(ctx, charId, s) {
   if (a.three && len(a.three.oneshot) > 0 && frame(a.three.oneshot) != null) {
     Object.assign(out, { clip: a.three.oneshot, dur: len(a.three.begin) + len(a.three.oneshot), hit: len(a.three.begin) + frame(a.three.oneshot), hold: 1 });
   }
+  if (a.link?.bare && out.dur > 0) Object.assign(out, linkOf(a));
   return Object.assign(out, abilityTiming({ max: a.max, pre: a.pre, wait: a.wait }), abilityFace(a));
 }
 

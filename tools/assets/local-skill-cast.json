@@ -412,6 +412,10 @@
     "cd": 0,
     "cdKey": "duration",
     "face": 1,
+    "link": {
+     "bare": 1,
+     "trace": 1
+    },
     "max": -1,
     "pre": 0,
     "time": 0,
@@ -1175,6 +1179,10 @@
     "cd": 0,
     "cdKey": "duration",
     "face": 1,
+    "link": {
+     "bare": 1,
+     "trace": 1
+    },
     "max": 1,
     "pre": 0,
     "time": 0,
@@ -1845,6 +1853,10 @@
     "cd": 0,
     "cdKey": "duration",
     "face": 1,
+    "link": {
+     "bare": 1,
+     "trace": 1
+    },
     "max": 1,
     "pre": 0,
     "time": 0,
@@ -3059,6 +3071,10 @@
     "cd": 0,
     "cdKey": "duration",
     "face": 1,
+    "link": {
+     "bare": 1,
+     "trace": 1
+    },
     "max": 1,
     "pre": 0,
     "time": 0,
@@ -3075,6 +3091,10 @@
     "cd": 0,
     "cdKey": "duration",
     "face": 1,
+    "link": {
+     "bare": 1,
+     "trace": 1
+    },
     "max": 1,
     "pre": 0,
     "time": 0,
@@ -3425,6 +3445,9 @@
      "loop": "Skill_2_Loop"
     },
     "face": 1,
+    "link": {
+     "post": 0.333
+    },
     "max": 1,
     "pre": 0.63,
     "time": 3,
@@ -3644,6 +3667,9 @@
     "cd": 0,
     "cdKey": "duration",
     "face": 1,
+    "link": {
+     "bare": 1
+    },
     "max": 1,
     "pre": 0,
     "time": 0,
@@ -5413,6 +5439,10 @@
     "cd": 0,
     "cdKey": "duration",
     "face": 1,
+    "link": {
+     "bare": 1,
+     "trace": 1
+    },
     "max": 1,
     "pre": 0,
     "time": 1,

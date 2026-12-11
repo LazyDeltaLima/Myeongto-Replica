@@ -13,18 +13,24 @@
 // only a stun stops its projectiles, as above; a throw still to come then waits for the OnAttack of her next attack (hearStrike), at
 // most the cast's attack time, as the cut clip sends none.
 
+// A `bare` link { trace, keep } (tools/build-data.mjs linkOf) is the same wait without the channel (no `_waitForAnimEndWhenProjectileInvalid`): the
+// ability plays its clip once, and its cast lasts until that action is over and its projectiles are gone, whichever comes
+// later (断崖 S1, 灵知 S1, 陨星, W S1, 异客, 温蒂 S3, 星源, 惊蛰 …). Cut before that, they stop in the air — `trace`: hitting the enemy
+// they were aimed at, and no other, at once (ProjectileSystem.cut) —, unless `keep` (`_notClearProjectileWhenCastEnd`). A silence stops none.
+
 import { ownStun } from './buffs.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit } from './units.js' */
 /** @import { Projectile } from './projectiles.js' */
 /**
- * A projectile such a cast waits for: in flight (a Projectile), or the pull it does (Battle.pull's record).
- * @typedef {Projectile | import('./units.js').Pull} Linked
+ * A projectile such a cast waits for: in flight (a Projectile, or one its kit flies itself: `stop` cuts it), or the pull it does (Battle.pull's record).
+ * @typedef {Projectile | import('./units.js').Pull | { done: boolean, stop: () => void }} Linked
+ * @typedef {{ end: number, post: number, bare?: boolean, trace?: boolean, keep?: boolean }} Link
  * A closing channel's own: `fire` throws its projectiles at `strikeAt` (null once it has); `loose`: the Skill state it held is over.
  * @typedef {{ strikeAt: number, fire: (() => void) | null, loose: boolean }} ClosingCast
  * The cast under way: its `link`, its start, its attack interval then, the clips' length together, what it
  * waits for; `skill`: it holds the Skill state (a CastSkill's), else it is an attack's swing.
- * @typedef {{ link: { end: number, post: number }, at: number, iv: number, dur: number, skill: boolean, shots: Linked[], close: ClosingCast | null }} LinkCast
+ * @typedef {{ link: Link, at: number, iv: number, dur: number, skill: boolean, shots: Linked[], close: ClosingCast | null }} LinkCast
  */
 
 /** Whether `u`'s attack interval `iv` shortens clips `dur` s long together (`UpdatePlaybackSpeed`: never longer). @param {number} iv @param {number} dur */
@@ -33,13 +39,34 @@ const scaleOf = (iv, dur) => (iv > 0 ? Math.min(1, iv / dur) : 1);
 /**
  * `u` starts a cast that waits for its projectiles: until they are gone it holds (its swing's `castLeft` / its Skill state).
  * `dur`: its begin and end clips together, s.
- * @param {Battle} b @param {Unit} u @param {{ end: number, post: number }} link @param {number} dur @param {boolean} skill @param {ClosingCast | null} [close]
+ * @param {Battle} b @param {Unit} u @param {Link} link @param {number} dur @param {boolean} skill @param {ClosingCast | null} [close]
  */
 export function openLinkCast(b, u, link, dur, skill, close = null) {
-  if (u.linkCast) stopLinked(b, u.linkCast);
+  dropLinkCast(b, u);
   u.linkCast = { link, at: b.time, iv: u.s.interval, dur, skill, shots: [], close };
   if (skill) u.skillStateUntil = u.skillAnimUntil = Infinity;
   else u.castLeft = Infinity;
+}
+
+/**
+ * `u` starts a cast with a `bare` link: it lasts its `action` s and until its projectiles are gone. `cooldown`: a Skill state's, s —
+ * castable again no sooner (null: an attack's swing, whose cooldown is the attack's).
+ * @param {Battle} b @param {Unit} u @param {Link} link @param {number} action @param {number | null} [cooldown]
+ */
+export function openBareCast(b, u, link, action, cooldown = null) {
+  dropLinkCast(b, u);
+  u.linkCast = { link, at: b.time, iv: cooldown ?? 0, dur: action, skill: cooldown != null, shots: [], close: null };
+  if (cooldown != null) u.skillStateUntil = Infinity;
+  else u.castLeft = Infinity;
+}
+
+/** A cast starts while one still waits: that one is cut — a bare one of a detached mode's attack plays on by itself instead (its
+ * shots land as they would; only its end is noted at its action's). @param {Battle} b @param {Unit} u */
+function dropLinkCast(b, u) {
+  const c = u.linkCast;
+  if (!c) return;
+  if (c.link.bare && !c.skill && u.atkOffLeft === Infinity) u.atkOffLeft = Math.max(1e-6, c.at + c.dur - b.time);
+  else if (!c.link.keep) stopLinked(b, c);
 }
 
 /**
@@ -80,7 +107,8 @@ export function linkShot(u, shot) {
 function stopLinked(b, c) {
   for (const s of c.shots) {
     if (s.done) continue;
-    if ('isProjectile' in s) b.projectiles.wipe(s);
+    if ('isProjectile' in s) b.projectiles.cut(s);
+    else if ('stop' in s) s.stop();
     else b.stopPull(s);
   }
 }
@@ -93,6 +121,7 @@ function stopLinked(b, c) {
 export function tickLinkCast(b, u) {
   const c = u.linkCast;
   if (!c) return;
+  if (c.link.bare) { tickBareCast(b, u, c); return; }
   const off = !c.skill && u.atkOffLeft === Infinity;   // (a mode switch detached the attack, which plays on: ai.js tickAlly)
   const here = u.alive && u.deployed, close = c.close;
   const holds = here && !close?.loose && (c.skill ? u.skillStateUntil === Infinity : off || u.castLeft === Infinity);
@@ -135,5 +164,28 @@ export function tickLinkCast(b, u) {
   else {
     u.castLeft = rest;
     u.atkSpellExit = b.time + rest;
+  }
+}
+
+/** tickLinkCast of a cast with a `bare` link. @param {Battle} b @param {Unit} u @param {LinkCast} c */
+function tickBareCast(b, u, c) {
+  const off = !c.skill && u.atkOffLeft === Infinity;
+  const holds = u.alive && u.deployed && (c.skill ? u.skillStateUntil === Infinity : off || u.castLeft === Infinity);
+  if (holds) {
+    if (c.skill ? u.skill?._castStage : off ? u.swingOff : u.swing) return;   // before its strike
+    if (c.shots.some((s) => !s.done)) return;
+  } else if (!c.link.keep) stopLinked(b, c);
+  u.linkCast = null;
+  const rest = holds ? Math.max(0, c.at + c.dur - b.time) : 0;
+  if (c.skill) {
+    if (holds) u.skillStateUntil = b.time + rest;
+    u.skill?.linkEnd(Math.max(b.time + rest, c.at + c.iv), 1);
+  } else if (!holds) return;
+  else if (off) {
+    u.atkOffLeft = rest;
+    if (!(rest > 0)) u.attackEndAt = b.time;
+  } else {
+    u.castLeft = rest;
+    u.atkSpellExit = Math.max(u.atkSpellExit ?? 0, b.time + rest);
   }
 }
