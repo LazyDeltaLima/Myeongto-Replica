@@ -2225,20 +2225,30 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   순간부터). S2의 이동 방향은 던질 때 그녀 자리 → 닿은 자리. 이동과 커짐은 닿은 뒤 `remaining_time`초만이고 「심상」은 이를 늘리지 않으며(`thorn2_t_1`은 `projectile_delay_time`만 씀),
   커짐은 초당 처음 반경 × `value`다(`ScalableAuraHitBehaviour`; 전: 초당 `value` 칸을 끝까지).
 - **타이머로 치는 투사체**(`pulseTurns`): `SelectorHitBehaviour`의 `_interval`은 닿은 차례부터 차례마다 한 틱씩 줄고 0 이하면 친 뒤 주기 전체로 다시 시작한다(`PeriodicTimer.Update` — 나머지를
-  넘기지 않음) → 0.5초는 16틱, 1초는 31틱, 0.5333초는 16틱. `_waitFirstPeriod`면 첫 주기(`_firstPeriod`가 있으면 그것)를 닿은 차례부터 기다린다. 수명이 끝나는 차례에는 치기 전에 멈추고(`Projectile.OnTick`),
+  넘기지 않음) → 0.5초는 16틱, 1초는 31틱, 0.5333초는 16틱. 그 행동에 `_ignoreSmallEps`가 켜져 있으면 0.0001초 이하가 남았을 때 치므로(`pulseTurns`·`attachPulses`의 `eps`) 0.5초는 15틱, 1초는 30틱이다 —
+  CN 투사체 전수에서 켜진 것은 패신저 S3, 쏜즈 더 로드스타 S3의 영역, '가상적: 지느러미'의 전류 둘(한 번만 침), `projectile_char_ghost2_e_arrowrain`·`projectile_enemy_mcnist_multi`·`projectile_trap_bonore`(뒤 셋은 우리 키트와 적이 쓰지 않음)뿐이다. `_waitFirstPeriod`면 첫 주기(`_firstPeriod`가 있으면 그것)를 닿은 차례부터 기다린다. 수명이 끝나는 차례에는 치기 전에 멈추고(`Projectile.OnTick`),
   출처가 죽어 멈추는 것은 `_stopWhenSourceInvalid`일 때뿐이다.
 - **적 능력의 붙는 투사체**(2026-12-11; 전: 쏜 순간 또는 초 타이머): `projectiles.js attachShot`(한 번 치는 것)·`attachPulses`(타이머). 닿는 순간 대상이 살아 있으면 그 자리로 옮겨 놓고 친다
   (`BasicMovement.DealReached`). `_alwaysHitTraceTargetInTheEnd`인 것은 닿을 때 안 맞은 대상을 수명 끝에 친다(래트킹 [모래의 노래]·포트브레이커 미사일). 쏜 뒤 치는 차례: 래트킹 [모래의 노래]·'즈자이' [경천위지]·
   살카즈 왕정군 정예 캐스터 [죽음의 눈] 끝 폭발 1, 래트킹 [모래 지옥] 1·32·63…(15번), 알리스테어, 제국의 여광 [왕권 호령] 4(수명 0.12초 끝, `_onlyCheckHitWhenStop` — 떨어지는 장비도 그때), 가상적: 지느러미 뇌우 5
   (`_firstPeriod` 0.15), 고정밀 런디니움 방위군 자주포 16·32·…(맞힌 것 10번까지, 수명 6초 — 빈 차례는 안 셈), 포트브레이커 미사일 19, '제국의 갑옷' 포격 40·56·…(8번), 제국 아틸러리 타게티어 91, W 폭탄 97(수명 3.2초 끝).
 - **오퍼레이터 키트가 직접 두는 붙는 투사체**(2026-12-11; 전: 쏜 순간 또는 초 타이머): 적 능력과 같은 `projectiles.js attachShot`·`attachPulses` 하나로 둔다. 프리팹이 정한 차례: 아이린 S3 폭격·
-  제시카 더 리버레이티드 S3 폭발·Mon3tr S3 연쇄 치료·트라고디아 '본능의 소환' 퇴장 폭발 1(다음 단계), 패신저 S3 폭풍 16·32·…·128(0.5초 주기, 첫 주기를 기다림 — 여덟 번; 중심 칸은 닿을 때 정하고 그녀가 떠나면 멈춤,
+  제시카 더 리버레이티드 S3 폭발·Mon3tr S3 연쇄 치료·트라고디아 '본능의 소환' 퇴장 폭발 1(다음 단계), 패신저 S3 폭풍 15·30·…·120(0.5초 주기, `_ignoreSmallEps`, 첫 주기를 기다림 — 여덟 번; 중심 칸은 닿을 때 정하고 그녀가 떠나면 멈춤,
   수명 `projectile_delay_time` + 0.3초), 클레멘티아 S3 포탄 31·62·93, 글래디아 S3 소용돌이는 46틱마다(1.5초), 트라고디아 '본능의 소환'의 유인은 4틱마다(0.1초), 테리토리야 두 번째 재능은 쓰러지면 22(0.7초)·
   다른 퇴장이면 4(0.1초, 전: 바로 — 수명 끝에 멈추며 침).
+- **붙어서 안에 있는 동안 작용하는 것**(2026-12-11, 공식 클라에서 확인):
+  - 루멘 S1 沐雨: 비(`projectile_chr_lumen_s1`)는 치료가 닿은 다음 단계에 대상에게 붙어 대상을 따라다니고, 대상 칸과 둘레 8칸(`x-4`)의 아군이 들어온 때부터 1초마다 치료받으며 나가면 바로
+    끝난다(`AuraHitBehaviour`; 전: 닿은 순간 둘레에 있던 아군만 끝까지). 수명 `projectile_life_time` 끝에 멈추고, 루멘이 쓰러지면 바로 멈춘다(`_stopWhenSourceInvalid`).
+  - 쏜즈 더 로드스타 S3의 영역: 타격 뒤 16째 차례에 닿아 그 차례부터 30틱마다 친다(1초, `_ignoreSmallEps`). 타격마다 공격력·방어력·마법 저항 감소를 `interval`초 동안 걸고(영역을 나가도 그만큼 남음; 전: 안에
+    있는 동안과 그 뒤 최대 0.5초) 피해를 준다. 수치는 두 타격 사이에 한 단계씩 오른다. 여러 영역의 감소는 가장 센 것 하나, 피해는 영역마다.
+  - 왕 跟子(`WangStoneHitBehaviour`): 무장한 첫 차례에 한 번, 그 뒤 4틱마다(0.1초) 자기 범위의 적을 찾는다(전: 매 틱). 놓인 돌은 투사체가 아니라 매 틱 그대로.
+  - 실버애쉬 더 레인프로스트 S3: 범위에 붙는 투사체(`projectile_chr_svash2_s3`)는 공격이 아니라 은신 무효다 — 적이 들어온 때와 그 뒤 0.5초마다 1초짜리 은신 면역을 건다(나가거나 스킬이 끝나도 남음). 공격은
+    아래 「凛御银灰 S3 变革已至의 새」.
 - **르무엔 S3 폭격**(2026-12-11, 공식 클라에서 확인 — `lemuen_s3_end`의 `EmitProjectileFromManagedProjectiles`, `projectile_chr_lemuen_s3`·`_attack`): 스킬이 끝나는 순간 조준 표식마다 투사체가 하나씩 생기고
   `hit_interval`이 첫째 0.1초, 다음마다 0.3초씩 늘어 그때 포탄을 낸다(수명 10초 안 = 최대 33발). 포탄은 움직이지 않고 수명 0.25초 끝에 친다(전: 첫 포탄이 스킬 끝에 나가 0.3초 뒤에 침, 자료가 없던 추정값). 표식의 투사체에는
   `_stopWhenSourceInvalid`가 없어, 스킬이 끝난 뒤 그녀가 쓰러지거나 퇴각해도 남은 포탄이 모두 떨어진다(전: 버림).
-- 재발 방지: `test/sim/projectile-reach.test.js`, `test/content/kits_t6.test.js`(패신저·르무엔), `test/sim/official-event-fields.test.js` 「the AttachToTarget projectiles of enemy abilities …」.
+- 재발 방지: `test/sim/projectile-reach.test.js`, `test/content/kits_t6.test.js`(패신저·르무엔), `test/content/kits_alt_t5.test.js`(쏜즈 더 로드스타 S3·실버애쉬 더 레인프로스트 S3),
+  `test/content/kits_alt_t6.test.js`(루멘 S1), `test/local-patch-diy-wang.test.js` 「an armed 跟子 looks …」, `test/sim/official-event-fields.test.js` 「the AttachToTarget projectiles of enemy abilities …」.
 
 ### 투사체의 출발·도착 점 (2026-11-18)
 - **공식**: 투사체는 쏘는 쪽 모드 공격의 `_mountPointType` 점(`RangedAttack._GetMountPoint`, MUZZLE·특수점 — `shot.*.mount`)에서 나와 대상의 hit 마운트 점
@@ -3207,10 +3217,15 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   없고, 지우는 대상은 이 수정과 같다. **[ASSUMED]** 우리는 그 자리에서 지우고 끝 처리를 한다(클라는 다음 확인 때). 그 차이가 판에 보이는지는 확인 안 함.
 - 테스트 `test/sim/remove-buff.test.js`, `test/content/sargon-remove-buff.test.js`(upstream 그대로). golden 변화 없음.
 
-### 凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至는 공중 적도 친다 (upstream PR #749 일부)
+### 凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至의 새 (2026-12-11; 공중 적은 upstream PR #749 일부)
 
-- 규칙: S3 동안 공격이 공중 적을 고르고, 같은 줄 추가 대상도 공중 적을 넣는다(`kits/ops/op-svash2.js` 스킬 `targeting.canHitFly`,
-  `beforeAttack`의 줄 대상 프로필). 전에는 발동만 됐다 — 스킬 범위 발동은 이미 공중 적을 센다(`skills.js` `TRIGGER_PROFILE`) — 공중 적만 있으면 켜진 채
+- **새**(공식 클라에서 확인 — `Svash2EmitProjectileFixedDirection`, `projectile_chr_svash2_s3_bird_self`; PRTS 备注 「一道碰撞半径0.8，持续0.3s，移动速度10.0的弹道」): S3 동안 공격마다 자기 자리에서 새 하나가
+  스킬 범위의 첫 적(위협도 순, 저지 우선 없음) 쪽으로 곧게 날아 속도 10으로 3칸을 가며, 반경 0.8에 스친 적을 지나는 때 한 번씩 친다(`ai.js throwPassShot`, 공격 프로필 `passShot`). 겨눈 적이 그의 자리에 겹쳐
+  있으면 정면으로. 전에는 공격 순간 대상과 같은 줄(배치 방향)의 범위 안 적을 모두 한꺼번에 쳤다 — 대각선 방향과 3칸 밖이 달랐다.
+- 【협동 공격】(스킬 중 처음 배치된 오퍼레이터도 새를 보냄)은 아직 없다.
+
+- 규칙: S3 동안 공격이 공중 적을 고르고, 새가 스친 공중 적도 맞는다(`kits/ops/op-svash2.js` 스킬 `targeting.canHitFly`,
+  `beforeAttack`의 대상 고르기). 전에는 발동만 됐다 — 스킬 범위 발동은 이미 공중 적을 센다(`skills.js` `TRIGGER_PROFILE`) — 공중 적만 있으면 켜진 채
   아무도 못 쳤다.
 - 근거: PRTS 凛御银灰 S3 备注 「可对空」. upstream PR #749의 트리거 범위 부분은 우리 「스킬 범위 발동」(위)과 겹쳐 안 받음.
 - 테스트 `test/content/kits_alt_t5.test.js` 「凛御银灰 S3 变革已至 hits flying enemies」(공중 적 둘만: 켜지고 둘 다 맞음). golden: roster-043.

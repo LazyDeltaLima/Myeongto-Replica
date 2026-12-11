@@ -291,6 +291,23 @@ describe('望 kit — maintainer decisions 2026-10-07 (op-wang.js)', () => {
     assert.deepEqual(groups[0]?.fol[0], { r: 10, c: 5 }, 'up holds a down body, right a stone → down');
   });
 
+  test('an armed 跟子 looks for an enemy every 4 frames, not every one (WangStoneHitBehaviour `_interval` 0.1 s; docs/rules/sim.md 「투사체가 닿고 멈추는 때」)', () => {
+    const late = [];
+    for (let after = 0; after < 8; after++) {
+      const h = makeBattle({ seed: 5, captureNoisy: true, timeLimit: 60, autoFinish: false, units: [op(0, 11, 3), stone(9, 6, 50)] });
+      const f = () => h.allies().find((u) => u.kind === 'token' && u.alive && u.mem.wangFollower);
+      assert.ok(h.runUntil(() => f()?.mem.looks === 1, 5), 'armed: its first look');
+      if (after) h.step(after);
+      const s = f(), { tileR: r, tileC: c } = s;
+      holdEnemy(h, r, c);
+      const t = h.b.tickCount;
+      for (let i = 0; i < 10 && s.alive; i++) h.step();
+      assert.ok(!s.alive, 'it goes off');
+      late.push(h.b.tickCount - t);
+    }
+    assert.deepEqual(late.map((n) => n - Math.min(...late)), [3, 2, 1, 0, 3, 2, 1, 0], 'one look in 4 frames');
+  });
+
   test('a deployment on a 跟子\'s tile removes it — a stone\'s return, an operator\'s move (PRTS 铸子 备注; maintainer decision 2026-10-09)', () => {
     // 「跟子所在格进行部署（或进行类似部署的行为）时，该跟子会随之消失」: until 2026-10-09 the stone waited for the 跟子 to go off
     const h = makeBattle({ seed: 5, captureNoisy: true, timeLimit: 60, autoFinish: false,

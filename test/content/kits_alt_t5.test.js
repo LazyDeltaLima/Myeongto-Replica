@@ -1065,7 +1065,7 @@ test('凛御银灰 S3 变革已至: skill range, line attacks bird_atk_scale × 
     assert.ok(h.runUntil(() => dealt(h, u, (c) => c.dmg.isAttack && c.target === e2).length > 0, 5));
     const hit = dealt(h, u, (c) => c.dmg.isAttack);
     const aid = hit.find((c) => c.target === e2).dmg.attackId;
-    assert.deepEqual(new Set(hit.filter((c) => c.dmg.attackId === aid).map((c) => c.target)), new Set([e1, e2]), 'the line only');
+    assert.deepEqual(new Set(hit.filter((c) => c.dmg.attackId === aid).map((c) => c.target)), new Set([e1, e2]), 'the bird\'s way only (0.8 to each side)');
     for (const c of hit.filter((c) => c.dmg.attackId === aid)) approx(c.amount, u.s.atk * bb.bird_atk_scale);
     assert.ok(!hit.some((c) => c.target === e3 && c.dmg.attackId === aid));
     const f = e2.buffs.find((b) => (b.status ?? b.key) === 'fragile');
@@ -1096,7 +1096,10 @@ test('凛御银灰 S3 变革已至 hits flying enemies (PRTS 备注 "可对空")
     assert.ok(h.runUntil(() => dealt(h, u, (c) => c.dmg.isAttack).length > 0, 5), `${id}: S3 attacks a flyer`);
     const hit = dealt(h, u, (c) => c.dmg.isAttack);
     const aid = hit[0].dmg.attackId;
-    assert.deepEqual(new Set(hit.filter((c) => c.dmg.attackId === aid).map((c) => c.target)), new Set([f1, f2]), `${id}: both flyers on the line`);
+    h.run(0.4);   // the bird's flight
+    const all = dealt(h, u, (c) => c.dmg.isAttack && c.dmg.attackId === aid);
+    assert.deepEqual(all.map((c) => c.target), [f1, f2], `${id}: both flyers, each once, as the bird passes`);
+    assert.ok(all[1].t > all[0].t + 0.1, `${id}: the farther one later`);
     done(h);
   }
 });
@@ -1278,6 +1281,8 @@ test('引星棘刺 S3 “我的海疆”: passive skill range; one area over the
     approx(eIn.s.def, 100 * (1 + bb.max_def), 'max DEF cut');
     approx(er.s.res, 50 * (1 + bb.max_magic_resistance), 'max RES cut');
     approx(tagged(h, u, 'mySea', eIn).at(-1).amount, u.s.atk * bb.max_atk_scale, 'max scale');
+    const turns = tagged(h, u, 'mySea', eIn).map((c) => Math.round(c.t * 30));
+    assert.deepEqual([...new Set(turns.slice(1).map((t, i) => t - turns[i]))], [30], '30 steps apart (`_ignoreSmallEps`)');
     assert.equal(tagged(h, u, 'mySea', eIn).length, bb.max_stack_cnt + 1, 'one burn per interval');
     // projectile_delay_time (+ 心相's extension: t_a… stand in her range) from the reach, 0.5 s after the strike
     const dur = seas[0].dur;

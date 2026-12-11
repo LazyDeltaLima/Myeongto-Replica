@@ -1,9 +1,7 @@
 // server/sim/content/kits/ops/op-svash2.js — 凛御银灰 (char_1045_svash2) kit, tier 5.
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
-import { COLS } from '../../../constants.js';
-import { bodyKeys } from '../../../body.js';
-import { toLocal } from '../../../dir.js';
+import { trigFirst } from '../../../targeting.js';
 import {
   AURA_IV, AURA_DUR, num, on, talent, talentRec, skillGrid, mods, hasPower, isOp, selectedId, lazySkills, instantKind,
   skillRange, whileOn, enemiesInGrid,
@@ -16,7 +14,18 @@ import {
 const isKjerag = (u) => hasPower(u, 'kjerag');
 /** S2's redeploy slash clock (official svash2_s_2[build_set] blackboard defaults, svash2_s_2[build] trigger interval). */
 const REDEPLOY_SLASH = Object.freeze({ first: 1.0, next: 0.4, interval: 0.1 });
-/** S3's line targets: his profile + flying enemies (PRTS 备注 "可对空"). */
+/**
+ * S3's bird, every attack's projectile (projectile_chr_svash2_s3_bird_self: `_speed` 10, `_lifeTime` 0.3 LIMITED, a circle of 0.8;
+ * PRTS 备注 「一道碰撞半径0.8，持续0.3s，移动速度10.0的弹道」): ai.js throwPassShot.
+ */
+const BIRD = Object.freeze({ speed: 10, life: 0.3, radius: 0.8 });
+/**
+ * S3's aura (BirdAura_Self → projectile_chr_svash2_s3, put on him for the skill's time; docs/rules/sim.md 「투사체가 닿고 멈추는
+ * 때」): it hits each enemy in his range as that one comes in and again every `_keepAlreadyHitTime` s, each hit giving
+ * svash2_s_3[inv_imu] (immune to 隐匿) for its `invi_duration` s — kept after it leaves and after the skill ends.
+ */
+const REVEAL_EVERY = 0.5, REVEAL_FOR = 1;
+/** What S3's bird may be sent at: his profile + flying enemies (PRTS 备注 "可对空"). */
 const S3_PROFILE = (/** @type {Unit} */ u) => ({ ...u.profile, canHitFly: true });
 
 /** @type {KitFns} */
@@ -31,8 +40,8 @@ export default {
   // The eye follows the selected skill (its overrideTokenKey: S1 eagle1 cost 16, S2 eagle2 14, S3 eagle3 19).
   // S1 周旋的谋略 (instant): +cost DP at once; the waiting op nearest to the eye gets −[deck].cost redeploy cost (same pick
   // as S2) and a barrier of [deck].shield × his max HP when it redeploys.
-  // S3 变革已至 (duration 48 s): skill range; enemies in it lose 隐匿; every attack hits every enemy of the range on the
-  // target's line (his facing) for bird_atk_scale × ATK phys + 脆弱 (damage_scale − 1, weak[limit] s: the client buff
+  // S3 变革已至 (duration 48 s): skill range; enemies in it lose 隐匿; every attack sends a bird 3 tiles towards its target that
+  // hits every enemy it passes (BIRD) for bird_atk_scale × ATK phys + 脆弱 (damage_scale − 1, weak[limit] s: the client buff
   // weak[limit], whose buff-table row reads its length from the blackboard key weak[limit]);
   // +[start_cost] DP at once, then +[cost].cost DP every [cost].interval s; the first activation of the battle swaps the
   // base costs of the most (guard/caster/sniper first) and least expensive waiting ops. "风雪之眼变为可部署" is not
@@ -101,6 +110,7 @@ export default {
           startK: 'svash2:s3born',
           attack: {
             atkScale: num(bb.bird_atk_scale, 1),
+            passShot: BIRD,
             // each attack sends his bird (svash2_s_3[trigger_self] → BirdAttack): projectile_chr_svash2_s3_bird_self's HIT
             hitK: 'svash2:s3hit',
             onEachHit({ battle, unit, target }) {
@@ -113,7 +123,7 @@ export default {
           onStart({ battle, unit }) {
             battle.addDp(unit.ownerId, num(bb['svash2_s_3[start_cost].cost']));
             unit.mem.svashDpAcc = 0;
-            unit.mem.svashReveal = AURA_IV;
+            unit.mem.svashReveal = new Map();   // the time each enemy may be hit again from
             if (!unit.mem.svashSwapped) { // 首次开启时交换…基础部署费用
               unit.mem.svashSwapped = true;
               const { waiting } = waitingArea(battle, unit);
@@ -133,10 +143,11 @@ export default {
             const iv = Math.max(0.1, num(bb['svash2_s_3[cost].interval'], 2));
             unit.mem.svashDpAcc += dt;
             while (unit.mem.svashDpAcc >= iv - 1e-9) { unit.mem.svashDpAcc -= iv; battle.addDp(unit.ownerId, num(bb['svash2_s_3[cost].cost'], 1)); }
-            unit.mem.svashReveal += dt;
-            if (unit.mem.svashReveal < AURA_IV - 1e-9) return;
-            unit.mem.svashReveal = 0;
-            for (const e of enemiesInGrid(battle, unit, grid, 0, { ignoreStealth: true })) battle.applyStatus(e, 'reveal', { duration: AURA_DUR, source: unit });
+            for (const e of enemiesInGrid(battle, unit, grid, 0, { ignoreStealth: true })) {
+              if (battle.time < (unit.mem.svashReveal.get(e) ?? 0) - 1e-9) continue;
+              unit.mem.svashReveal.set(e, battle.time + REVEAL_EVERY);
+              battle.applyStatus(e, 'reveal', { duration: REVEAL_FOR, source: unit });
+            }
           },
         }),
         skchr_svash2_2: () => ({
@@ -186,16 +197,11 @@ export default {
         const tok = battle.tokenDef(eyeId, unit); // the owner's skill variant (DESIGN §16)
         unit.mem.eyeCost = num(tok?.stats?.cost, 14);
         if (selectedId(chess, def) === 'skchr_svash2_3') {
-          // S3: every attack hits the enemies of the skill range on the target's line (his facing frame): the line of
-          // the target's position; another enemy is on it when its body is (a huge one: any tile — body.js), flying ones too
+          // S3: one bird an attack, towards the first enemy of the skill range by hatred alone — the client picks it anew as it
+          // emits (Svash2EmitProjectileFixedDirection `_filterType` HATRED_DES: no blocked enemy first), flying ones too
           battle.on('beforeAttack', (c) => {
             if (c.attacker !== unit || !unit.skill?.active || !c.targets.length) return;
-            const main = c.targets[0];
-            const lat = (/** @type {number} */ r, /** @type {number} */ cc) => toLocal(r - unit.tileR, cc - unit.tileC, unit.dir)[0];
-            const l0 = lat(Math.round(main.y), Math.round(main.x));
-            const onLine = (/** @type {Unit} */ e) => bodyKeys(e).some((k) => lat(Math.floor(k / COLS), k % COLS) === l0);
-            const line = battle.enemiesInKeys(unit.rangeKeys, unit, S3_PROFILE(unit)).filter((e) => e !== main && onLine(e));
-            if (line.length) c.targets = [main, ...line];
+            c.targets = [trigFirst(battle, unit, battle.enemiesInKeys(unit.rangeKeys, unit, S3_PROFILE(unit)), 4) ?? c.targets[0]];
           }, { owner: unit, priority: 10 });
         }
         // waiting-area effects resolve when the op (re)deploys

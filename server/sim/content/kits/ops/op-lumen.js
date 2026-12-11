@@ -2,10 +2,11 @@
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
 import { COLS } from '../../../constants.js';
+import { attachShot, lifeTurns } from '../../../projectiles.js';
 import {
   num, bv, tbb, live, onDefaultSkill, selectedSkill, instantKind, ABNORMAL, hasAbnormal, cleanseAbnormal, aura,
 } from '../shared/tier6.js';
-import { chargeStageKey } from '../shared/tier1.js';
+import { chargeStageKey, landedArea } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -25,8 +26,11 @@ function lumen(bb, chess, def) {
   const cleanse = (battle, t) => { cleanseAbnormal(battle, t); };
   /** @type {Record<string, KitSkill>} */
   const skills = {
-    // S1 沐雨: the next heal also gives its target and the allies around it (8 tiles) aura.heal_scale × ATK healing
-    // per second for aura.projectile_life_time s
+    // S1 沐雨: the next heal also puts projectile_chr_lumen_s1 on its target (AttachToTarget: it reaches in the next step and
+    // goes with that one): for its life aura.projectile_life_time, until she falls (`_stopWhenSourceInvalid`), the allies on
+    // the target's tile and the 8 around it (`x-4`) hold lumen_s_1[heal] — aura.heal_scale × ATK each aura.interval s from
+    // when each came in, gone as it leaves (AuraHitBehaviour: shared/tier1.js landedArea, docs/rules/sim.md 「투사체가 닿고
+    // 멈추는 때」). Until 2026-12-11 those around it at the throw kept it for the whole time, and nobody else got it
     skchr_lumen_1: {
       kind: 'instant',
       heal: true,
@@ -36,13 +40,25 @@ function lumen(bb, chess, def) {
         const sc = bv(bb, 'heal_scale'), life = bv(bb, 'projectile_life_time', 4), iv = Math.max(0.2, bv(bb, 'interval', 1));
         if (!(sc > 0) || !(life > 0)) return;
         battle.fx('healField', { x: target.x, y: target.y, id: unit.id, tgt: target.id, t: life });
-        for (const a of battle.alliesInRadius(target.x, target.y, 1.5, target.ownerId)) {
-          if (a.kind === 'device' || a.s.flags.noHeal || a.profile?.noHeal || !battle.allySelectable(a, unit)) continue; // a heal: never on 禁疗 / 孤立 / category TRAP_OR_ITEM
-          battle.addBuff(a, {
-            key: `lumen:rain:${unit.id}`, duration: life, interval: iv, refresh: 'replace', visible: true, source: unit,
-            onTick: ({ unit: x }) => { if (x.hp < x.s.maxHp) battle.heal(unit, x, unit.s.atk * sc, { hot: true }); },
+        const seq = target.deploySeq;
+        attachShot(battle, unit, target, null, (x0, y0) => {
+          const at = { x: x0, y: y0 };
+          landedArea(battle, {
+            turns: lifeTurns(life) - 1, source: unit,
+            look() {
+              if (target.alive && !target.hidden && target.deploySeq === seq) { at.x = target.x; at.y = target.y; }
+              // a heal: never on 禁疗 / 孤立 / category TRAP_OR_ITEM
+              return battle.alliesInRadius(at.x, at.y, 2.5).filter((a) => Math.abs(a.x - at.x) < 1.5 && Math.abs(a.y - at.y) < 1.5
+                && !a.s.flags.noHeal && !a.profile?.noHeal && battle.allySelectable(a, unit));
+            },
+            enter: (a) => battle.addBuff(a, {
+              key: `lumen:rain:${unit.id}`, interval: iv, refresh: 'independent', maxStacks: 99, visible: true, source: unit,
+              onTick: ({ unit: x }) => { if (x.hp < x.s.maxHp) battle.heal(unit, x, unit.s.atk * sc, { hot: true }); },
+            }),
+            stay() {},
+            leave(a, buff) { if (buff) battle.removeBuff(a, buff); },
           });
-        }
+        });
       },
     },
     // S2 沛霖 (2 charges): heal up to max_target allies of her range for heal_scale × ATK; cast with full charges ⇒

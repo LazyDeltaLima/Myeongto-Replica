@@ -36,12 +36,13 @@
 // moveFeared; a self-inflicted fear flutters inside its own tile); an `attract` (诱导) status walks it to the status
 // point instead (moveAttracted); both re-plan the route when released (恐惧 outranks 诱导).
 
-import { ATTACK_PAUSE, PALSY_STOP, MIN_ANIM_SCALE, ALLY_COLLIDER_RADIUS, MOVE_SCALE, PROJECTILE_SPEEDS, PROJECTILE_SPEED, BOOMERANG_RETURN_SPEED, COLS, CHAIN_RADIUS } from './constants.js';
+import { ATTACK_PAUSE, PALSY_STOP, MIN_ANIM_SCALE, ALLY_COLLIDER_RADIUS, MOVE_SCALE, PROJECTILE_SPEEDS, PROJECTILE_SPEED, BOOMERANG_RETURN_SPEED, COLS, CHAIN_RADIUS, TICK } from './constants.js';
 import { sortEnemyTargets, sortAllyTargets, canTargetEnemy, canTargetAlly, tileKeyOf } from './targeting.js';
 import { reduceElement, soundsOf } from './damage.js';
 import { moveFeared, endFear } from './fear.js';
 import { legField, legX, legY, tileKey, steerStep, walkCursor, inWallTile, REACH_SQ } from './walk.js';
 import { hypot, powi } from './detmath.js';
+import { lifeTurns } from './projectiles.js';
 import { bodyInRange } from './body.js';
 import { shotEnds } from '../../shared/shotFlight.js';
 /** @import { Battle } from './Battle.js' */
@@ -965,7 +966,9 @@ export function performAttack(b, u, prof, targets, opts = null) {
     }
     const info = { isSkill, index: i, attackId, energy: i === 0 ? energy : 0, ...(opts?.signal ? { signal: opts.signal } : {}) };
     const foe = t.side === 'enemy' || b.isAllyTarget(t);
-    if (ranged && foe && prof.projectile === 'boomerang') {
+    if (foe && prof.passShot) {
+      throwPassShot(b, u, prof, t, info);
+    } else if (ranged && foe && prof.projectile === 'boomerang') {
       throwBoomerang(b, u, prof, t, info);
     } else if (ranged && foe && shot && !(shot.speed > 0)) {
       // no flight: the hit at the strike (no projectile, or one without a movement: 能天使's Default attack, 夕), or in the
@@ -1005,6 +1008,26 @@ export function performAttack(b, u, prof, targets, opts = null) {
   if (u.skill) u.skill.onAttackPerformed(targets, isSkill, !!(opts && opts.noAmmo));
   const afterAttack = prof.afterAttack;
   if (afterAttack) b._safe(() => afterAttack(b, /** @type {ProfiledUnit} */ (u), targets), 'profile.afterAttack', u);
+}
+
+/**
+ * An attack that sends a projectile straight through (profile `passShot` { speed, life, radius }): from `u` towards `t`'s centre
+ * as it strikes, straight ahead of `u` when that is where it stands, `speed` tiles / s for `life` s (`_lifeTimeType` LIMITED: it
+ * stops in its life's last turn before it hits). Each turn it hits (resolveHit, this attack's profile) every enemy it touches
+ * within `radius` that it has not hit yet (MultiHitBehaviour, `_keepAlreadyHitTime` −1) — docs/rules/sim.md 「투사체가 닿고
+ * 멈추는 때」: 凛御银灰 S3's bird.
+ * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit} t @param {HitInfo} info
+ */
+function throwPassShot(b, u, prof, t, info) {
+  const { speed, life, radius } = /** @type {{ speed: number, life: number, radius: number }} */ (prof.passShot);
+  const dx = t.x - u.x, dy = t.y - u.y, len = hypot(dx, dy);
+  const dir = len > 1e-5 ? { x: dx / len, y: dy / len } : { x: u.fwd[1], y: u.fwd[0] };
+  const fired = { ...prof }, hit = new Set();
+  b.addProjectile({ from: u, dir, speed, maxAge: (lifeTurns(life) - 1.5) * TICK, visual: 'none', source: u, fixed: true,
+    sweep: (p) => {
+      for (const e of b.foesInRadius(p.x, p.y, radius)) if (!hit.has(e)) { hit.add(e); if (e.alive) resolveHit(b, u, fired, e, info, e.x, e.y); }
+      return null;
+    } });
 }
 
 /**

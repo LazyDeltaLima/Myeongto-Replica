@@ -99,10 +99,10 @@ function pasngr(bb, chess, def) {
           let zoneKeys = [];
           // projectile_chr_pasngr_s3 (docs/rules/sim.md 「투사체가 닿고 멈추는 때」): it reaches the target in the next step, its
           // ChainLightningHitBehaviour waits its first period (`_waitFirstPeriod`) and starts each over from the whole `interval`
-          // (16 turns for 0.5 s: 8 strikes), and it stops STORM_EXTRA later than its time, or as she leaves the field
+          // (`_ignoreSmallEps`: 15 turns for 0.5 s, 8 strikes), and it stops STORM_EXTRA later than its time, or as she leaves the field
           // (`_stopWhenSourceInvalid`)
           attachPulses(battle, unit, at, null, {
-            every: iv, wait: true, source: true, turns: 1 + stopSteps(dur + STORM_EXTRA),
+            every: iv, wait: true, eps: true, source: true, turns: 1 + stopSteps(dur + STORM_EXTRA),
             onReach() {
               // 判定中心所在格: the tile of the target's centre as it reaches (the rounding of body.js posKey); fixed from then on
               if (tgt.alive) { at.x = tgt.x; at.y = tgt.y; }

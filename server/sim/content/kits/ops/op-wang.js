@@ -73,6 +73,7 @@
 //   has seen (namu: 3 linked, one leaves → the others keep 3).
 
 import { COLS, ROWS, TICK } from '../../../constants.js';
+import { lifeTurns } from '../../../projectiles.js';
 import { atRootTile, bodyInRange } from '../../../body.js';
 import { enemyStealthed } from '../../../targeting.js';
 import { DEPLOY_REFUSED_TILES } from '../../../grid.js';
@@ -140,6 +141,12 @@ const WANG_S3_EXTRA = 3; // "第一天赋额外至多部署3枚棋子"
  * at once. Queued 跟子 are built one per `_stoneBuildDelay` 4 frames (WangStoneTriggerManager.OnTick buildStoneRequests).
  */
 const STONE_ARM_FRAMES = 30, STONE_BUILD_FRAMES = 4;
+/**
+ * An armed 跟子 looks for an enemy in its first turn and then every `_interval` 0.1 s, 4 turns (projectile_chr_wang_stone1 / 2 / 3's
+ * WangStoneHitBehaviour: its timer runs only once triggered, `checkHitWhenTick` — projectiles.js lifeTurns), until it goes off
+ * (`_limitedHitTimes` 1 counts the looks that found one). Until 2026-12-11 every frame.
+ */
+const FOLLOWER_LOOK_FRAMES = lifeTurns(0.1);
 /**
  * A 跟子 is thrown, not set down (docs/rules/diy.md 「跟子 던지기 지연」, maintainer decision 2026-10-10 「클라 타이밍」): the
  * talent's BuildStone (`skchr_wang_3/SpawnTokenS3/BuildStone`, `…InSkill/BuildStone`, the talent's own) and S3's
@@ -576,8 +583,9 @@ function wangStone(bb, raw, def) {
           unit.mem.line = Math.max(unit.mem.line ?? 0, lineCount(stones, unit));
         }
         if (!unit.mem.active || battle.time < unit.mem.armAt) return;
+        if (isFollower(unit) && (unit.mem.looks = (unit.mem.looks ?? 0) + 1) % FOLLOWER_LOOK_FRAMES !== 1) return;
         const wide = wangSkill(owner) === 'skchr_wang_3'; // S3 equipped: x-1 trigger / damage area
-        // presence, checked every tick (maintainer decision 2026-10-07, W2): an activated stone goes off whenever a selectable
+        // presence, checked every tick, a 跟子's every 4 (maintainer decision 2026-10-07, W2): an activated stone goes off whenever a selectable
         // enemy IS on its trigger area — one already standing there when it activates too, not only one entering it
         // (client sktok_wang_1/3 SkillTrigger `_minTargetNum 1`: a selector that finds ≥ 1 target [추정: polled])
         for (const e of battle.enemies) {

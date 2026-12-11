@@ -60,9 +60,14 @@ export const lifeTurns = (life) => Math.max(1, Math.ceil(life / CLIENT_TICK));
  * The turns of a hit behaviour's periodic timer of `every` s (SelectorHitBehaviour.OnTick → PeriodicTimer.Update: a tick
  * off each turn, the one the projectile reaches in too; it fires at 0 and starts over from the whole period). `first`: the
  * turn of its first hit on a projectile that reaches in turn `reach`, after the first period (`_waitFirstPeriod`: `wait` s)
- * or at once; `gap`: the turns between hits. @param {number} reach @param {number} every @param {number} [wait]
+ * or at once; `gap`: the turns between hits. `eps`: the behaviour's own `_ignoreSmallEps` — it fires with 1e-4 s or less
+ * left (PeriodicTimer.Update(dt, ignoreSmallEps): MathUtil.LE), so 1 s is 30 turns, not 31.
+ * @param {number} reach @param {number} every @param {number} [wait] @param {boolean} [eps]
  */
-export const pulseTurns = (reach, every, wait = 0) => ({ first: reach + (wait > 0 ? lifeTurns(wait) - 1 : 0), gap: lifeTurns(every) });
+export const pulseTurns = (reach, every, wait = 0, eps = false) => {
+  const turns = (/** @type {number} */ s) => lifeTurns(eps ? s - 1e-4 : s);
+  return { first: reach + (wait > 0 ? turns(wait) - 1 : 0), gap: turns(every) };
+};
 /**
  * Steps from the one a projectile reaches in to the start of the first one after its stop, `_delayAfterReached` /
  * `projectile_delay_time` `sec` later: the stop is a battle coroutine started as it reaches (AttachToTarget.OnTick,
@@ -111,15 +116,15 @@ export function attachShot(b, e, at, shot, onHit, { turns = attachTurns(shot ?? 
 
 /**
  * Put an AttachToTarget projectile of `e` (`shot`: its record) on the point `at`, where it hits on its own timer (a SelectorHitBehaviour
- * with an `_interval`; projectiles.js pulseTurns): `pulse()` every `every` s from its reach — the first after one period with
+ * with an `_interval`; projectiles.js pulseTurns, `eps` its `_ignoreSmallEps`): `pulse()` every `every` s from its reach — the first after one period with
  * `wait` (`_waitFirstPeriod`) — until its life `shot.life` ends or `pulse` returns true (`_stopAfterMaxHit`: its last hit).
  * `turns`: the turn it stops in, when not its life's end (one that stops after its reach: the reach's turn + stopSteps). `onReach()`
  * runs in the turn it reaches, before a hit of that turn. `source`: it stops as `e` falls too (`_stopWhenSourceInvalid`). Returns the projectile.
  * @param {Battle} b @param {Unit} e @param {{ x: number, y: number }} at @param {AttachRec | null | undefined} shot
- * @param {{ every: number, wait?: boolean, source?: boolean, turns?: number, onReach?: () => void }} o @param {() => unknown} pulse
+ * @param {{ every: number, wait?: boolean, eps?: boolean, source?: boolean, turns?: number, onReach?: () => void }} o @param {() => unknown} pulse
  */
-export function attachPulses(b, e, at, shot, { every, wait = false, source = false, turns = lifeTurns(shot?.life ?? 0), onReach }, pulse) {
-  const reach = waitTurns(shot?.delay ?? 0) + 1, { first, gap } = pulseTurns(reach, every, wait ? every : 0);
+export function attachPulses(b, e, at, shot, { every, wait = false, eps = false, source = false, turns = lifeTurns(shot?.life ?? 0), onReach }, pulse) {
+  const reach = waitTurns(shot?.delay ?? 0) + 1, { first, gap } = pulseTurns(reach, every, wait ? every : 0, eps);
   let n = 0;
   return b.addProjectile({ from: at, to: { x: at.x, y: at.y }, turns, visual: 'none', source: e, fixed: true, noWipe: true,
     onTurn: () => {

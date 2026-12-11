@@ -459,9 +459,9 @@ test('异客: S3 storm strikes 8 times over 4 s at the highest-HP enemy; 机理�
   h.run(bb.duration + 0.5);
   const first = h.dmg.filter((d) => d.src === u.id && d.tags.includes('storm') && d.t >= t0);
   const strikes = h.eventsOf('fx').filter((e) => e[1] === 'lightning');
-  // its timer starts over from the whole 0.5 s: 16 steps apart (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)
+  // its timer starts over from the whole 0.5 s, done with 1e-4 s left (`_ignoreSmallEps`): 15 steps apart (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)
   const ticks = [...new Set(first.map((d) => Math.round(d.t * 30)))];
-  assert.deepEqual(ticks.slice(1).map((t, i) => t - ticks[i]), Array(7).fill(16), 'eight strikes, 16 steps apart');
+  assert.deepEqual(ticks.slice(1).map((t, i) => t - ticks[i]), Array(7).fill(15), 'eight strikes, 15 steps apart');
   assert.ok(strikes.length >= Math.round(bb.duration / bb.interval), `8 strikes (${strikes.length} bolts)`);
   // each hop names its place in the strike and the unit it leaves (the renderer's chain graphic)
   strikes.forEach((e, k) => {

@@ -9,10 +9,12 @@ import {
   instantKind, whileOn, permBuff,
 } from '../shared/tier5.js';
 import { alchemyOut, farthestForward, throwShot, toggleBuff } from '../shared/tier1.js';
+import { attachPulses, stopSteps, waitTurns } from '../../../projectiles.js';
 import { hypot, roundHalfEven } from '../../../detmath.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
+/** @import { BuffRec } from '../../bonds/shared.js' */
 
 // ---------------------------------------------------------------------------------------------------------------
 // S3 “我的海疆”'s area (official client: skchr_thorn2_3 `PolygonProjectileToTile` → projectile_chr_thorn2_s3_polygon,
@@ -29,7 +31,7 @@ import { hypot, roundHalfEven } from '../../../detmath.js';
 // pooled projectile comes out depends on what that client used it for earlier in the match — docs/rules/sim.md 「스킬 프리팹의
 // 대상 트리거」, 쏜즈 더 로드스타 S3의 영역].
 const SEA_LINE_HALF = 0.325 / 2, SEA_OFFSET = 0.325;
-/** `_delayToStart` of its `AttachToTarget`: the area reaches (and starts hitting) this long after the strike. */
+/** `_delayToStart` of its `AttachToTarget`: the area reaches (and starts hitting) in the turn after its wait (projectiles.js waitTurns: the 16th). */
 const SEA_DELAY = 0.5;
 /**
  * The unit thrown at each operator (projectile_chr_thorn2_s3: `_lifeTime` 0.5 LIMITED): it reaches its tile this long after
@@ -122,10 +124,10 @@ function seaTouchesRect(area, R) {
  * enemies blocked by an ally standing in it — operators and summons, no devices (`SelectorHitBehaviourWithAllyBlockedEnemy`:
  * its `_allySelector`, `_professionMask` 767 = all but TRAP, `_ignoreAllyTargetFree`, finds the allies in the same area and
  * hits each one's `blockedEnemies`; PRTS 备注 「处于判定区域中的我方单位…阻挡敌人时，被阻挡的敌人视为处于判定区域内」).
- * @param {Battle} battle @param {{ area: SeaArea }} z
+ * @param {Battle} battle @param {SeaArea} A
  */
-function seaTargets(battle, z) {
-  const A = z.area, pts = A.point ? [A.point] : A.poly;
+function seaTargets(battle, A) {
+  const pts = A.point ? [A.point] : A.poly;
   let cx = 0, cy = 0;
   for (const p of pts) { cx += p[0]; cy += p[1]; }
   cx /= pts.length; cy /= pts.length;
@@ -191,12 +193,14 @@ function roadTiles(battle, cnt) {
 const ROAD_CACHE = new WeakMap();
 
 /**
- * GuardZone: an S1 alchemy unit's zone on an ally's tile, from its reach; SeaZone: S3's area. `atk`: the ATK cached as it was thrown (see `unitAtk`).
+ * GuardZone: an S1 alchemy unit's zone on an ally's tile, from its reach. `atk`: the ATK cached as it was thrown (see `unitAtk`).
  * @typedef {{ type: 'guard', r: number, c: number, x: number, y: number, t: number, acc: number, dur: number, atk: number,
  *   key: string, defKey?: string }} GuardZone
- * @typedef {{ type: 'sea', anchors: Unit[], area: SeaArea, t: number, acc: number, dur: number, atk: number,
- *   burn?: { foes: Unit[], scale: number } | null }} SeaZone
+ * SeaZone: S3's area while it is out; it works on its own (attachPulses, in the cast).
+ * @typedef {{ type: 'sea', anchors: Unit[], area: SeaArea, dur: number }} SeaZone
  */
+
+/** The S3 debuffs an enemy has: one thorn2_s3_enemy_buff per hit, its values' step and end. @typedef {{ steps: number, until: number }} SeaHit */
 
 /** @type {KitFns} */
 export default {
@@ -214,9 +218,9 @@ export default {
   // 禁疗 units recover too (community report: 炼金单元无法给不屈者等禁疗的干员提供生命恢复; it was a heal up to 0.2.1).
   // S3 “我的海疆”: passive — her range is the skill range; active
   // (instant) — alchemy units on the max_target_token operators in her range with the lowest block count, and one area over
-  // their tiles (seaArea, above): from SEA_DELAY s after the strike, for projectile_delay_time s, the enemies in it and those
-  // blocked by an ally in it get ATK/DEF/RES −, one strongest instance over her casts (不叠加), and take atk_scale × ATK arts
-  // per second once per area (two casts' areas add up), everything ramping +per_interval each `interval` s up to
+  // their tiles (seaArea, above): from SEA_DELAY s after the strike, for projectile_delay_time s, it hits every `interval` s the
+  // enemies in it and those blocked by an ally in it: atk_scale × ATK arts (two casts' areas add up) and, for `interval` s from
+  // the hit, ATK/DEF/RES −, the strongest instance over her casts (不叠加); everything ramps +per_interval a hit up to
   // max_stack_cnt steps.
   char_1039_thorn2: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tm = talent(chess, -1);
@@ -266,38 +270,45 @@ export default {
       return num(max) < num(base) ? Math.max(num(max), v) : Math.min(num(max, v), v);
     };
     /**
-     * One tick (AURA_IV) of an S1 guard zone / S3 sea zone.
-     * @param {Battle} battle @param {Unit} unit @param {GuardZone | SeaZone} z @param {Map<Unit, number>} seaHits
+     * thorn2_s3_enemy_buff on `e` for `dur` s with the values of step `steps`: each hit gives one of its own (`disableOverride`),
+     * the strongest counts (its child thorn2_s3_enemy_hit by `atk_abs`).
+     * @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} steps @param {number} dur
      */
-    const tickSpecial = (battle, unit, z, seaHits) => {
-      if (z.type === 'guard') {
-        const inZone = (/** @type {Unit} */ a) => Math.abs(a.tileR - z.r) <= 1 && Math.abs(a.tileC - z.c) <= 1;
-        const allies = battle.alliesFor(unit).filter(inZone);
-        // one DEF buff per alchemy unit, so two units on one ally add up (+60 +60; PRTS 度算浪波 备注 「效果均可叠加」,
-        // GitHub #388 — one shared key let the last unit's buff replace the other's)
-        z.defKey ??= `thorn2:bastion:${unit.id}:${unit.mem.bastionSeq = (unit.mem.bastionSeq ?? 0) + 1}`;
-        for (const a of allies) battle.addBuff(a, { key: z.defKey, duration: AURA_DUR, mods: mods({ defFlat: num(bb.def) }) });
-        if (z.acc >= 1 - 1e-9) {
-          z.acc -= 1;
-          const regen = z.atk * num(bb.hp_recovery_per_sec_ratio);   // 生命回复速度 (see the header)
-          if (regen > 0) for (const a of allies) battle.addBuff(a, { key: z.key, duration: 1 + 2 * battle.dt, source: unit, mods: { hpRegen: regen } });
-        }
-        return;
-      }
-      // sea: the area stays over the tiles it was cast on (PRTS 备注 「生成的炼金单元/区域独立于干员存在」); z.t counts from
-      // its reach (SEA_DELAY after the strike: nothing before — its colliders are made in `OnProjectileReached`). The first
-      // burn lands as it reaches, then one per `interval` (so the 15th step — the max — is reached 15 s after it reaches,
-      // for the debuff and the damage alike: `ProjectileBBIncreaseByTimeBehaviour` / `CacheAtkToBBBehaviour`
-      // `_onlyIncreaseReached`)
-      if (z.t < AURA_IV - 1e-9) return;
-      const iv = Math.max(0.1, num(bb.interval, 1));
-      const steps = Math.min(Math.max(0, num(bb.max_stack_cnt, 15)), Math.floor((z.t - AURA_IV + 1e-9) / iv));
-      const foes = seaTargets(battle, z);
-      for (const e of foes) seaHits.set(e, Math.max(seaHits.get(e) ?? -1, steps));
-      if (z.acc >= iv - 1e-9) {
-        z.acc -= iv;
-        const scale = ramp(bb.atk_scale, bb.atk_scale_per_interval, bb.max_atk_scale, steps);
-        z.burn = { foes, scale }; // dealt after the debuffs of this tick are on
+    const seaDebuff = (battle, unit, e, steps, dur) => {
+      const refresh = (/** @type {Unit} */ u, /** @type {BuffRec} */ b) => {
+        b.data.list = b.data.list.filter((/** @type {SeaHit} */ h) => h.until > battle.time + 1e-9);
+        if (!b.data.list.length) { battle.removeBuff(u, b); return; }
+        const top = Math.max(...b.data.list.map((/** @type {SeaHit} */ h) => h.steps));
+        if (b.data.top === top) return;
+        b.data.top = top;
+        b.mods = mods({
+          atkPct: ramp(bb.atk, bb.atk_per_interval, bb.max_atk, top),
+          defPct: ramp(bb.def, bb.def_per_interval, bb.max_def, top),
+          resMul: 1 + ramp(bb.magic_resistance, bb.magic_resistance_per_interval, bb.max_magic_resistance, top),
+        });
+        u.markDirty();
+      };
+      const b = /** @type {BuffRec | null} */ (e.findBuff('thorn2:sea')
+        ?? battle.addBuff(e, { key: 'thorn2:sea', visible: true, source: unit, data: { list: [], top: -1 }, onTick: ({ unit: u, buff }) => refresh(u, buff) }));
+      if (!b) return;
+      b.data.list.push({ steps, until: battle.time + dur + battle.dt / 2 });   // (to the hit that renews it)
+      refresh(e, b);
+    };
+    /**
+     * One tick (AURA_IV) of an S1 guard zone.
+     * @param {Battle} battle @param {Unit} unit @param {GuardZone} z
+     */
+    const tickGuard = (battle, unit, z) => {
+      const inZone = (/** @type {Unit} */ a) => Math.abs(a.tileR - z.r) <= 1 && Math.abs(a.tileC - z.c) <= 1;
+      const allies = battle.alliesFor(unit).filter(inZone);
+      // one DEF buff per alchemy unit, so two units on one ally add up (+60 +60; PRTS 度算浪波 备注 「效果均可叠加」,
+      // GitHub #388 — one shared key let the last unit's buff replace the other's)
+      z.defKey ??= `thorn2:bastion:${unit.id}:${unit.mem.bastionSeq = (unit.mem.bastionSeq ?? 0) + 1}`;
+      for (const a of allies) battle.addBuff(a, { key: z.defKey, duration: AURA_DUR, mods: mods({ defFlat: num(bb.def) }) });
+      if (z.acc >= 1 - 1e-9) {
+        z.acc -= 1;
+        const regen = z.atk * num(bb.hp_recovery_per_sec_ratio);   // 生命回复速度 (see the header)
+        if (regen > 0) for (const a of allies) battle.addBuff(a, { key: z.key, duration: 1 + 2 * battle.dt, source: unit, mods: { hpRegen: regen } });
       }
     };
     return {
@@ -359,9 +370,24 @@ export default {
             if (extra && !pts.some(([x, y]) => x === extra.x && y === extra.y)) pts.push([extra.x, extra.y]);
             const area = /** @type {SeaArea} */ (seaArea(pts));   // ops is not empty
             // `atk`: hers at the strike, as the polygon projectile is made (its `CacheAtkToBBBehaviour`), not as it reaches
+            const atk = unitAtk(unit), iv = Math.max(0.1, num(bb.interval, 1)), maxSteps = Math.max(0, num(bb.max_stack_cnt, 15));
+            // The area (projectile_chr_thorn2_s3_polygon) stays over the tiles it was cast on, with or without its operators and
+            // her (PRTS 备注 「生成的炼金单元/区域独立于干员存在」): it reaches after SEA_DELAY and hits in that turn and then every
+            // `interval` (PolygonSelectorHitBehaviour, `_ignoreSmallEps`: 1 s = 30 turns) until it stops. Its values
+            // (`ProjectileBBIncreaseByTimeBehaviour`, `CacheAtkToBBBehaviour`) go up a step between two hits, so the 15th step — the
+            // max — comes 15 s after the reach (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)
+            const reach = waitTurns(SEA_DELAY) + 1, stop = reach + stopSteps(dur);
+            let hits = 0;
+            attachPulses(battle, unit, { x: pts[0][0], y: pts[0][1] }, { delay: SEA_DELAY }, { every: iv, eps: true, turns: stop }, () => {
+              const steps = Math.min(maxSteps, hits++), foes = seaTargets(battle, area);
+              for (const e of foes) if (e.alive) seaDebuff(battle, unit, e, steps, iv);
+              const amount = atk * ramp(bb.atk_scale, bb.atk_scale_per_interval, bb.max_atk_scale, steps);
+              for (const e of foes) if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', 'mySea'], moment: 'thorn2_s3_enemy_buff' });
+            });
             /** @type {SeaZone} */
-            const sea = { type: 'sea', anchors: ops, area, t: -SEA_DELAY, acc: Math.max(0.1, num(bb.interval, 1)) - AURA_IV - SEA_DELAY, dur, atk: unitAtk(unit) };
-            (unit.mem.zones ??= []).push(sea);
+            const sea = { type: 'sea', anchors: ops, area, dur };
+            (unit.mem.zones ??= []).push(sea);   // her units are out until they stop (alchemyOut)
+            battle.after(stop * battle.dt, () => { unit.mem.zones = unit.mem.zones.filter((/** @type {object} */ z) => z !== sea); });
             for (const a of ops) {
               // `thrown`: the unit thrown at that operator (skill prefab Token → projectile_chr_thorn2_s3); `duration` the area's
               // time (the stand-in ring), `life` its reach effects' — until it stops (`_clearReachedEffectWhenStop`). Its STOP (`Projectile.StopMe` →
@@ -540,11 +566,11 @@ export default {
           const zones = unit.mem.zones;
           if (!zones || !zones.length) return;
           const R = battle.rect;
-          const seaHits = new Map();
           for (const z of zones) {
+            if (z.type === 'sea') continue;
             z.t += AURA_IV;
             z.acc += AURA_IV;
-            if (z.type) { tickSpecial(battle, unit, z, seaHits); continue; }
+            if (z.type) { tickGuard(battle, unit, z); continue; }
             const step = Math.max(0, Math.min(AURA_IV, moveFor - (z.t - AURA_IV)));
             z.x = Math.max(R.c0, Math.min(R.c1, z.x + z.vx * step));
             z.y = Math.max(R.r0, Math.min(R.r1, z.y + z.vy * step));
@@ -563,20 +589,7 @@ export default {
               battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r, duration: Math.max(0, z.dur - z.t), key: z.key });
             }
           }
-          for (const [e, steps] of seaHits) { // S3 debuff: 不叠加 — the strongest zone wins
-            if (!e.alive) continue;
-            battle.addBuff(e, { key: 'thorn2:sea', duration: AURA_DUR, visible: true, mods: mods({
-              atkPct: ramp(bb.atk, bb.atk_per_interval, bb.max_atk, steps),
-              defPct: ramp(bb.def, bb.def_per_interval, bb.max_def, steps),
-              resMul: 1 + ramp(bb.magic_resistance, bb.magic_resistance_per_interval, bb.max_magic_resistance, steps),
-            }) });
-          }
-          for (const z of zones) {
-            if (!z.burn) continue;
-            for (const e of z.burn.foes) if (e.alive) battle.dealDamage(unit, e, { amount: z.atk * z.burn.scale, type: 'arts', isSkill: true, tags: ['skill', 'mySea'], moment: 'thorn2_s3_enemy_buff' });
-            z.burn = null;
-          }
-          unit.mem.zones = zones.filter((/** @type {{ t: number, dur: number }} */ z) => z.t < z.dur - 1e-9);
+          unit.mem.zones = zones.filter((/** @type {{ type?: string, t: number, dur: number }} */ z) => z.type === 'sea' || z.t < z.dur - 1e-9);
         }, { owner: unit });
       },
     };

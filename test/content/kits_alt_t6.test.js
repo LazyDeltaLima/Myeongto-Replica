@@ -906,11 +906,21 @@ test('6_14 流明 S1 沐雨: the next heal gives its target and the allies aroun
     assert.ok(h.runUntil(() => !!a1.findBuff(key), 3), 'the rain on the target');
     assert.ok(a1.findBuff(key) && a2.findBuff(key), 'target and its neighbour');
     assert.ok(!far.findBuff(key), 'not a distant ally');
-    approx(a1.findBuff(key).duration, bb['aura.projectile_life_time']);
-    h.run(1.1);
+    const t0 = h.b.time;
+    far.x = a1.x + 1; far.y = a1.y;   // one that comes in later gets it from then on
+    h.step(2);
+    assert.ok(far.findBuff(key), 'in as it enters');
+    a2.x = a1.x + 2; a2.y = a1.y;
+    h.step(2);
+    assert.ok(!a2.findBuff(key), 'gone as it leaves');
+    a2.x = a1.x; a2.y = a1.y + 1;
+    h.run(1.2);
     const hot = heals(h, u, (c) => c.target === a2 && c.opts?.hot);
     assert.ok(hot.length >= 1);
     approx(hot[0].amount, u.s.atk * bb['aura.heal_scale'], 'per second');
+    h.run(Math.max(0, t0 + bb['aura.projectile_life_time'] + 0.2 - h.b.time));
+    assert.equal(heals(h, u, (c) => c.target === a1 && c.opts?.hot && c.t >= t0).length, Math.round(bb['aura.projectile_life_time']), 'one a second, the last as it stops');
+    assert.ok(!a1.findBuff(key), 'gone with the projectile');
     done(h);
   }
 });

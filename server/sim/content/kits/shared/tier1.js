@@ -66,10 +66,12 @@ import { shotEnds } from '../../../../../shared/shotFlight.js';
  *   afterHit?: Profile['afterHit'], canAttack?: Profile['canAttack'], afterAttack?: Profile['afterAttack'],
  *   funnelMul?: Profile['funnelMul'] | null, hitsFn?: Profile['hitsFn'], pickEnemies?: (cands: Unit[]) => Unit[],
  *   boomerangOnward?: (ctx: BoomerangCtx) => void,
+ *   passShot?: { speed: number, life: number, radius: number },
  *   boomerangStop?: (ctx: { battle: Battle, unit: Unit, x: number, y: number }) => void }} KitAttack
  * A boomerang's flight after its first hit, as an attack's `boomerangOnward` takes it over (ai.js throwBoomerang): `hit`
  * strikes with this attack's profile, `comeBack` sends it back from there (once; the return projectile, or null: it stops
  * there, its thrower gone). `boomerangStop`: it ended uncaught, its thrower gone.
+ * `passShot`: the attack sends a projectile straight through every enemy on its way (ai.js throwPassShot).
  * @typedef {{ battle: Battle, unit: Unit, profile: Profile, target: Unit | null, x: number, y: number,
  *   attackId: number, isSkill: boolean, home: () => boolean, comeBack: (x: number, y: number) => unknown,
  *   hit: (target: Unit | null, x: number, y: number) => unknown }} BoomerangCtx
@@ -392,17 +394,20 @@ export function throwShot(battle, unit, shot, t, { dur, key, zone, onReach }) {
  * step after the reach on (the colliders' events come after the step: [ASSUMED] engine internals). So each step `look` is
  * asked who is inside; `enter(u, f)` makes a newcomer's state, `stay(u, state, f)` runs for everyone inside (the step it
  * entered in too), `leave(u, state)` once it is out or down (`f`: steps since the reach), `stop(f)` as the projectile stops.
+ * `turns`: it ends at the end of its life instead, that many turns after the reach (projectiles.js lifeTurns − the reach's);
+ * `source`: it stops as that one falls too (`_stopWhenSourceInvalid`).
  * @template S
- * @param {Battle} battle @param {{ dur: number, look: () => Unit[], enter: (u: Unit, f: number) => S,
+ * @param {Battle} battle @param {{ dur?: number, turns?: number, source?: Unit, look: () => Unit[], enter: (u: Unit, f: number) => S,
  *   stay: (u: Unit, state: S, f: number) => void, leave: (u: Unit, state: S) => void, stop?: (f: number) => void }} o
  */
-export function landedArea(battle, { dur, look, enter, stay, leave, stop }) {
-  const end = stopSteps(dur);
+export function landedArea(battle, { dur = 0, turns, source, look, enter, stay, leave, stop }) {
+  // (a life ends in the projectile's own turn, after the units': the step after it is the first without it)
+  const end = turns !== undefined ? turns + 1 : stopSteps(dur);
   /** @type {Map<Unit, S>} */
   const inside = new Map();
   let f = 0;
   battle.every(battle.dt, (/** @type {Battle} */ _b, /** @type {Scheduled} */ sc) => {
-    const over = ++f >= end;
+    const over = ++f >= end || (!!source && !source.alive);
     const now = new Set(over ? [] : look());
     for (const [u, st] of [...inside]) if (!u.alive || !now.has(u)) { inside.delete(u); leave(u, st); }
     if (over) { sc.cancel(); if (stop) stop(f); return; }
