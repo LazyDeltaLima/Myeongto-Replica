@@ -1515,10 +1515,9 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   `data/tokens.json`·`backups.json` `tokens`의 `attackAnim`에 넣는다. 전에는 '염의 가호'(적 기록을 쓰는 2026-10-23 제보 건)만 있어, 나머지는 휘두름 시작에 타격했고 렌더는 그 틈에 맞춰 클립을 빨리 돌렸다.
   소환물 35개 중 공격 능력이 있는 것 21개, 없는 것 14개(기록 없음, 키트가 공격하지 않음). 예: '작은 즈자이'(`Attack` 1초/0.433, 상한 없음, 간격 1.9초면 타격 0.823초), 황금의 맹세(`Attack` 1.267초/0.5, 상한 1).
   클립을 틀지 않는 능력(`noClip`: 저주인형 등 `_animKey`가 비었거나 골격에 없는 것)은 `UpdatePlaybackSpeed`가 `m_attackTime`을 쿨다운 그대로 두므로 휘두름 길이가 공격 간격이고, `_waitForAttackEvent` 1이면 오지 않는 이벤트를 `GetDuration` = `m_attackTime`까지 기다려 **간격 끝에 타격**한다(0이면 `_preDelay`, 배율 없음).
-  오퍼레이터의 클립 없는 공격도 같다(2026-12-12, `attackAnim…noClip`): 스킬 모드의 공격이 `_animKey ""`이고 스킬의 자세 클립이 계속 도는 경우 — 시 S2·인디고 S1·S2·프라마닉스 S1·S2·오올헤약 S2·로고스 S2 등은
-  휘두름 시작 뒤 `_preDelay` 초에, 에이야퍄들라·노시스 S3 등(자세 클립에 `OnAttack`이 없음)은 간격 끝에 친다. 전에는 자세 클립을 공격 클립인 듯 간격에 맞춰 늘리거나 줄여 쟀다(그레인버즈 S2 4초 클립이면 0.2초가
-  0.2 × 간격 ÷ 4). 자세 클립에 `OnAttack`이 있는 `_waitForAttackEvent` 1(안젤리나 S2·S3 등)은 아직 그 클립으로 잰다 [추정·미조사: 자세 클립의 사건이 능력을 깨우는지 아직 클라에서 안 읽음].
-  시험: `test/sim/attack-timing.test.js` 「plays no clip」.
+  오퍼레이터의 클립 없는 공격(스킬 모드의 공격이 `_animKey ""`이고 스킬의 자세 클립이 계속 도는 경우)도 공식은 같지만, 우리는 그레인버즈 S2·산크타 믹사파라토 S3(`tools/build-data.mjs CLIPLESS_ATTACK_OPS`, `attackAnim…noClip`)만 그렇게 잰다: 휘두름 시작 뒤 `_preDelay` 초에 타격.
+  나머지(시 S2·인디고 S1·S2·프라마닉스 S1·S2·오올헤약 S2·에이야퍄들라 S3·노시스 S3 등)는 자세 클립을 공격 클립인 듯 간격에 맞춰 늘리거나 줄여 잰다 — 알고 있는 공식과의 차이이고, 전체에 넣을지는 관리자 결정 대기(로고스 S2는 키트가 고정, diy.md 「선발 추가 페넌스·로고스·비비아나」).
+  시험: `test/sim/attack-timing.test.js` 「has a name of its own」.
   유동체는 제 모드의 공격을 쓴다(2026-12-12, 아래 「한 모드의 공격·저지 능력」 소환물; 모든 모드의 클립이 0.8초, 타격 0.3으로 같아 시간은 같음). 전에는 `Default`가 0.833초로 0.033초 길었는데, 모드 차이가 아니라 웹 소재의 스킨 모델(`ambienceSynesthesia_6`) 값이었다.
   **소환물 시간은 공식 기본 모델에서만 잰다** (관리자 결정 2026-11-16 「기본 모델 추출」): 웹 소재에 스킨 변형만 있는 소환물(`data/assets.json tokens[id].spineVariant`)은 `tokenAttackAnim`이 그 스킨 골격으로 공격·출생 시간을 쟀다. 이제 공식 클라의 기본 모델(`spineLocal`, `extract.py TOKEN_SPINES`)만 읽고, 웹 모델은 스킨 변형이 아닐 때만 읽는다. 스킨 변형만 있고 기본 모델이 없으면 생성기가 멈춘다. 그때는 그 소환물을 `TOKEN_SPINES`에 넣어 뽑는다. 숫자가 바뀐 것은 유동체 `Attack` 0.833 → 0.8초뿐이다(나머지 11개는 재는 키가 같음, 공식 클라 기본·스킨 골격 대조). 오퍼레이터 스킨은 시뮬레이션을 바꾸지 않는다. 재발 방지: 원인 제거 — `tokenAttackAnim`이 기본 모델을 읽고 스킨 변형에서 멈춤, `test/sim/token-attack-timing.test.js`. `Range_S2`만 `_selectTargetTiming` 1이라 뮤엘시스 S2 중 원거리 복제는 타격 순간 대상을 고른다(그 모드의 기록 `sel`).
   뮤엘시스 S3 시작, 원거리 복제 유동체(2026-11-07, 공식 클라에서 확인, `mlyss_s_3[token_range_trigger]`·유동체 스킬 `sktok_mlyss_wtrman_3`): 분열 복제가 아닌 원거리 유동체마다 `SpawnTokenS3`을 `x-5` 다섯 칸(자기 칸과 상하좌우, `_maxNum` 5)에 쓴다. 빈 칸에는 분열 복제가 나고, 유동체나 복제가 이미 있는 칸은 체력을 채우고 복제의 시간을 처음부터 다시 잰다(`_buffsToExistToken` `mlyss_wtrman_[summon_refresh]`). `EmitProjectileS3` 4발은 `_atkScale`이 없어 피해가 없다. 쓰러진 유동체는 건드리지 않는다. 전에는 살아 있는 모두를 회복하고 쓰러진 유동체를 바로 되살렸다. 시험 `kits_alt_t6.test.js` 「缪尔赛思 S3, ranged」.

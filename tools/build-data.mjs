@@ -3469,13 +3469,20 @@ function attackModeIndex(charId, modes, i, skillMode) {
 }
 
 /**
+ * The operators whose clip-less skill attack (`_animKey` empty) is timed as the client's `UpdatePlaybackSpeed` does: the attack interval,
+ * nothing scaled, the strike `_preDelay` s in (小满 S2, 信仰搅拌机 S3). The others' is still scaled as if the stance clip were its own:
+ * a known difference from the client, its adoption for every operator waits for the maintainer's decision (docs/rules/sim.md 「일반 공격 타이밍」).
+ */
+const CLIPLESS_ATTACK_OPS = new Set(['char_4122_grabds', 'char_4194_rmixer']);
+
+/**
  * An operator's attack clips → chess.json / backups.json `attackAnim` { base, skills, signals? }: per attack mode (`base` = its
  * Default mode, `skills[i]` = the mode skill i switches to — shared/skill-modes.js skillModeIndex over the prefab's
  * `_modes`, null when the skill keeps the Default one) the clip its attack ability plays (`_animKey`, renamed by the
  * mode's `_replaceAnimPairs`; tools/assets/local-attack-timing.json), its length and first OnAttack frame from the Front
  * skeleton (data/assets.json `animations` / `hits`; a key the skeleton lacks under that name, also as `<key>_Loop`, falls
  * back to the clip the renderer plays for that mode — `anims.attack` / `anims.skills[i]`), the ability's timing
- * (abilityTiming), `noClip` for an ability that plays none (ai.js attackTiming), a ThreePart attack's first-attack begin (`begin` / `esc`, server/sim/ai.js attackTiming), its facing
+ * (abilityTiming), `noClip` for the abilities of CLIPLESS_ATTACK_OPS, which play none (ai.js attackTiming), a ThreePart attack's first-attack begin (`begin` / `esc`, server/sim/ai.js attackTiming), its facing
  * (abilityFace) and, for a skill's mode, the switches that do not restart the state machine (`stay`). null when the client timing or the model is unknown (the sim then strikes as the swing starts).
  */
 function opAttackAnim(ctx, charId, skillCount) {
@@ -3503,12 +3510,9 @@ function opAttackAnim(ctx, charId, skillCount) {
         const dur = len / speed;
         const hit = at == null ? null : Math.min(dur, at / (speed * speed));
         // (`det` 1: a mode switch that detaches this ability interrupts its cast instead of clearing it in silence — `_interruptAbilityOnDetach`, ai.js updateAlly)
-        // an ability that plays no clip (`_animKey` empty: `clip` is the stance its skill holds, whose pose the shot leaves from — opMounts):
-        // its time is the attack interval and nothing is scaled (`UpdatePlaybackSpeed` finds no clip: `m_attackTime` the cooldown, scale 1),
-        // so it strikes `_preDelay` s in, or at the end of the interval when it waits for an OnAttack event the stance lacks. One whose
-        // stance has the event keeps that clip's timing [ASSUMED, not yet checked against the client: whether the stance's own track wakes the ability —
-        // docs/rules/sim.md 「일반 공격 타이밍」]
-        const noClip = ab?.anim === '' && (ab.wait === 0 || hit == null);
+        // an ability that plays no clip (`_animKey` empty: `clip` is the stance its skill holds, whose pose the shot leaves from — opMounts)
+        // is timed by that stance clip, except CLIPLESS_ATTACK_OPS' (docs/rules/sim.md 「일반 공격 타이밍」)
+        const noClip = CLIPLESS_ATTACK_OPS.has(charId) && ab?.anim === '' && (ab.wait === 0 || hit == null);
         return { clip: n, dur, ...(hit != null ? { hit } : {}), ...(noClip ? { noClip: 1 } : {}), ...(speed !== 1 ? { speed } : {}), ...linkOf(ab), ...abilityTiming(ab), ...firstBegin(ab), ...abilityFace(ab), ...(ab?.det === 1 ? { det: 1 } : {}) };
       }
     }

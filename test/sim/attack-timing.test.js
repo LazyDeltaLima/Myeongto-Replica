@@ -14,7 +14,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import { getDefaultSource, normAttackAnim } from '../../server/sim/simdata.js';
-import { skillModeIndex } from '../../shared/skill-modes.js';
 import { attackTiming, laterSpell } from '../../server/sim/ai.js';
 import { TICK } from '../../server/sim/constants.js';
 
@@ -321,8 +320,8 @@ test('a mode switch during a swing cuts it, whether or not its ability interrupt
   }
 });
 
-// The cause these guard: the attack ability of a mode is the one its UnitMode points at, not one found by name (attack_timing.py
-// modes_entry), and one that plays no clip is not timed by its skill's stance clip (build-data.mjs opAttackAnim `noClip`).
+// The cause this guards: the attack ability of a mode is the one its UnitMode points at, not one found by name (attack_timing.py
+// modes_entry); 小满 S2's plays no clip and is not timed by its skill's stance clip (build-data.mjs CLIPLESS_ATTACK_OPS).
 test('a skill mode whose attack is a group (琳琅诗怀雅 S1 / S2) or has a name of its own (小满 S2 `Body/S2`) has its record: 小满\'s switch cuts the swing in progress', () => {
   const chess = readJson('data/chess.json');
   for (const i of [0, 1]) assert.equal(chess.chess_char_3_04_a.attackAnim.skills[i]?.clip, 'Attack', `琳琅诗怀雅 S${i + 1}: Body/Trigger's Attack`);
@@ -332,25 +331,6 @@ test('a skill mode whose attack is a group (琳琅诗怀雅 S1 / S2) or has a na
     const t = attackTiming({ side: 'ally', def: { attackAnim: r, skill: { index: 1 } }, skill: { active: true }, s: { interval } });
     assert.ok(Math.abs(t.strike - Math.min(0.2, interval)) < 1e-9 && Math.abs(t.action - interval) < 1e-9, `小满 S2, ${interval} s: \`_preDelay\` 0.2 s, never scaled (${t.strike}, ${t.action})`);
   }
-});
-
-test('an operator\'s attack ability that plays no clip strikes `_preDelay` s in, or at the end of the interval when its stance has no OnAttack event (docs/rules/sim.md 「일반 공격 타이밍」)', () => {
-  const timing = readJson('tools/assets/local-attack-timing.json').ops, modesOf = readJson('tools/assets/local-char-modes.json');
-  const seen = [];
-  for (const f of ['data/chess.json', 'data/seasons/act3autochess/chess.json']) {
-    for (const c of Object.values(readJson(f))) {
-      const row = timing[c.charId];
-      for (const [i, s] of (row && c.attackAnim?.skills || []).entries()) {
-        const m = skillModeIndex(row.modes, i, modesOf[c.charId]?.skillMode ?? null), ab = m > 0 ? row.attack[m] : null;
-        if (!s || !ab || ab.anim !== '' || ab.chan) continue;
-        const t = attackTiming({ side: 'ally', def: { attackAnim: opRec(c.attackAnim), skill: { index: i } }, skill: { active: true }, s: { interval: 1.5 } });
-        if (ab.wait === 0) assert.ok(Math.abs(t.strike - Math.min(1.5, ab.pre)) < 1e-9, `${c.charId} S${i + 1}: ${t.strike} for _preDelay ${ab.pre}`);
-        else if (s.hit == null) assert.ok(Math.abs(t.strike - 1.5) < 1e-9, `${c.charId} S${i + 1}: ${t.strike}, no event to wait for`);
-        seen.push(`${c.charId} ${i + 1}`);
-      }
-    }
-  }
-  for (const k of ['char_2015_dusk 2', 'char_469_indigo 1', 'char_180_amgoat 3']) assert.ok(seen.includes(k), `${k} was looked at`);
 });
 
 // The cause this guards: whether the new mode's first swing opens on its begin clip is the switch's (`_restartFSM`), not the
