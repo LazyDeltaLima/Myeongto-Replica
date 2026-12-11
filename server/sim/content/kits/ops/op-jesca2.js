@@ -67,6 +67,7 @@ import { num, talentBb, traitBb, moduleOn, skillRec, batMod, up, giveSp, install
 import { offsetTile, dirFromDelta, dirVec } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
 import { hypot } from '../../../detmath.js';
+import { attachShot } from '../../../projectiles.js';
 import { startCountdown, extendCountdown } from '../../tokens.js';
 /** @import { KitFns, KitChess, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -235,12 +236,15 @@ function flyShells(battle, unit, dt) {
 /** @param {Battle} battle @param {Unit} unit @param {Jesca2Shell} s */
 function explode(battle, unit, s) {
   battle.fx('bombard', { x: s.x, y: s.y, id: unit.id, r: s.radius, k: 'jesca2:s3bomb' }); // the shell's STOP
-  for (const e of battle.foesInRadius(s.x, s.y, s.radius)) {
-    if (!e.alive) continue;
-    // the projectile's buffs first (the stun), then its damage — a dodged one keeps the stun
-    battle.applyStatus(e, 'stun', { duration: s.stun, source: unit });
-    if (e.alive) battle.dealDamage(unit, e, { amount: s.atk * s.scale, type: 'phys', isSkill: true, tags: ['skill', TAG_BOMB] });
-  }
+  // projectile_chr_jesca2_s3_explosion, put there as the shell stops, reaches and hits in the next step (projectiles.js)
+  attachShot(battle, unit, { x: s.x, y: s.y }, null, (x, y) => {
+    for (const e of battle.foesInRadius(x, y, s.radius)) {
+      if (!e.alive) continue;
+      // the projectile's buffs first (the stun), then its damage — a dodged one keeps the stun
+      battle.applyStatus(e, 'stun', { duration: s.stun, source: unit });
+      if (e.alive) battle.dealDamage(unit, e, { amount: s.atk * s.scale, type: 'phys', isSkill: true, tags: ['skill', TAG_BOMB] });
+    }
+  });
 }
 
 /** @type {KitFns} */

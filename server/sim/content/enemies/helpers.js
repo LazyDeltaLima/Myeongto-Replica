@@ -8,8 +8,9 @@ import { canTargetAlly, sortAllyTargets, areaSelectable, auraSelectable } from '
 import { mitigate } from '../../damage.js';
 import { hypot } from '../../detmath.js';
 import { normShot } from '../../simdata.js';
-import { attachTurns, lifeTurns, pulseTurns, waitTurns } from '../../projectiles.js';
+import { attachTurns } from '../../projectiles.js';
 import { enemyMode } from '../../ai.js';
+export { attachShot, attachPulses } from '../../projectiles.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
 /** @import { AbState, AbSkill, AbList, AbHook, AbHookName, AbCastRec, DamageRec } from '../enemies.js' */
@@ -501,40 +502,6 @@ export function shoot(b, from, t, shot, onHit, opts = {}) {
   if (!(v > 0) || !(d > 1e-9)) { onHit(t); return 0; }
   b.addProjectile({ from, target: t, speed: v, visual: opts.visual ?? 'enemy', source: src, hitDead: !!opts.hitDead, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, onHit: (c) => onHit(/** @type {Unit} */ (c.target), c) });
   return flight;
-}
-
-/**
- * Put an enemy ability's AttachToTarget projectile `shot` on `at`: a unit (it reaches where that one stands then, or fell —
- * BasicMovement.DealReached) or a point. It is the projectile's own: neither a cut cast nor `e`'s fall stops it. `onHit(x, y)`
- * runs as it hits, in its `turns`-th turn — by default its reach (docs/rules/sim.md 「투사체가 닿고 멈추는 때」: attachTurns, the step
- * after it leaves at the soonest), for one that hits only as it stops the end of its life (lifeTurns) — and returns the units
- * it hit. `onTrace(unit)`: the hit of one with `_alwaysHitTraceTargetInTheEnd` as its life ends (`shot.life`) on the unit it was put
- * on, when that one lives and `onHit` did not take it. Returns the projectile.
- * @param {Battle} b @param {Unit} e @param {Unit | { x: number, y: number }} at @param {EnemyShot | null | undefined} shot
- * @param {(x: number, y: number) => Unit[] | void} onHit @param {{ turns?: number, onTrace?: (u: Unit) => void }} [opts]
- */
-export function attachShot(b, e, at, shot, onHit, { turns = attachTurns(shot ?? {}), onTrace } = {}) {
-  const unit = 'alive' in at ? at : null;
-  const put = { visual: 'none', source: e, fixed: true, noWipe: true };
-  return b.addProjectile({ ...put, from: at, ...(unit ? { target: unit, hitDead: true } : { to: { x: at.x, y: at.y } }), turns, onHit: (c) => {
-    const hit = onHit(c.x, c.y) || [], left = lifeTurns(shot?.life ?? 0) - turns;
-    if (onTrace && c.target && left > 0 && !hit.includes(c.target)) b.addProjectile({ ...put, from: c.target, target: c.target, turns: left, onHit: (end) => { if (end.target) onTrace(end.target); } });
-  } });
-}
-
-/**
- * Put an enemy ability's AttachToTarget projectile `shot` on the point `at`, where it hits on its own timer (a SelectorHitBehaviour
- * with an `_interval`; projectiles.js pulseTurns): `pulse()` every `every` s from its reach — the first after one period with
- * `wait` (`_waitFirstPeriod`) — until its life `shot.life` ends or `pulse` returns true (`_stopAfterMaxHit`: its last hit).
- * `source`: it stops as `e` falls too (`_stopWhenSourceInvalid`). Returns the projectile.
- * @param {Battle} b @param {Unit} e @param {{ x: number, y: number }} at @param {EnemyShot | null | undefined} shot
- * @param {{ every: number, wait?: boolean, source?: boolean }} o @param {() => unknown} pulse
- */
-export function attachPulses(b, e, at, shot, { every, wait = false, source = false }, pulse) {
-  const { first, gap } = pulseTurns(waitTurns(shot?.delay ?? 0) + 1, every, wait ? every : 0);
-  let n = 0;
-  return b.addProjectile({ from: at, to: { x: at.x, y: at.y }, turns: lifeTurns(shot?.life ?? 0), visual: 'none', source: e, fixed: true, noWipe: true,
-    onTurn: () => (source && !e.alive) || (++n >= first && (n - first) % gap === 0 && pulse() === true) });
 }
 
 /**

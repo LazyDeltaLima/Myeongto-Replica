@@ -6,6 +6,8 @@ import { rotateOffset } from '../../../dir.js';
 import { bodyDist, bodyKeys, bodyInRange } from '../../../body.js';
 import { num, tbb, live, isElite, hasPower, ANY, bstate } from '../shared/tier6.js';
 import { hypot } from '../../../detmath.js';
+import { TICK } from '../../../constants.js';
+import { attachShot, lifeTurns } from '../../../projectiles.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -20,14 +22,14 @@ import { hypot } from '../../../detmath.js';
  * @type {import('../../../damage.js').SoundKeys}
  */
 const ATTACK_END = Object.freeze([Object.freeze(/** @type {const} */ (['lemuen:atkend', 0.76]))]);
-/** S3 bombardment: one shell every 0.3 s after the skill ends, for at most 10 s (PRTS S3 note, not in the data). */
+/** S3 bombardment (official client, docs/rules/sim.md 「투사체가 닿고 멈추는 때」): as the skill ends lemuen_s3_end turns each lock's
+ * mark into a projectile_chr_lemuen_s3 whose `hit_interval` is LEMUEN_SHELL_FIRST for the first one and LEMUEN_SHELL_INTERVAL
+ * more for each next; it fires its shell after that interval, within its LEMUEN_SHELL_WINDOW s life (PRTS "最多产生33次轰炸"). */
+const LEMUEN_SHELL_FIRST = 0.1;
 const LEMUEN_SHELL_INTERVAL = 0.3;
 const LEMUEN_SHELL_WINDOW = 10;
-/**
- * Shell flight time [ASSUMED]: the first bombardment lands one interval after the skill ends, so every shell of the
- * PRTS count (≤ 33 in the 10 s window) lands inside it; the renderer draws the shell over this time (fx bombardShell).
- */
-const LEMUEN_SHELL_FLIGHT = 0.3;
+/** The shell projectile_chr_lemuen_s3_attack does not move: it hits at the end of its `_lifeTime` (`_alwaysReachInTheEnd`). */
+const LEMUEN_SHELL_LIFE = 0.25;
 const LEMUEN = 'char_4193_lemuen';
 
 /** @param {Battle} battle */
@@ -110,9 +112,9 @@ function lemuen(bb, chess, def) {
     return best;
   };
   // S3 bombardment (PRTS 蕾缪安 S3 note — the timing is not in the blackboard): after the skill ends ONE shell every
-  // LEMUEN_SHELL_INTERVAL s, in lock order, on a random point of the square of side 2 × emit_offset (PRTS "边长0.4",
+  // LEMUEN_SHELL_INTERVAL s (the first after LEMUEN_SHELL_FIRST), in lock order, on a random point of the square of side 2 × emit_offset (PRTS "边长0.4",
   // emit_offset 0.2) around its lock mark — the locked enemy while it is on the field ("持续追踪锁定目标"), else the spot
-  // it left ("锁定标记会留在原地") — landing LEMUEN_SHELL_FLIGHT s later; each shell hits every enemy within dist_2 once
+  // it left ("锁定标记会留在原地") — landing LEMUEN_SHELL_LIFE s later; each shell hits every enemy within dist_2 once
   // (limited_hit_time 1): proj_atk_scale_1 × ATK within dist_1 of its point, proj_atk_scale_2 × ATK beyond, all with the
   // ATK cached when the skill ended ("缓存攻击力"); at most LEMUEN_SHELL_WINDOW s of shells ("最多产生33次轰炸").
   const spread = Math.max(0, num(bb['attack@emit_offset'], 0.2));
@@ -134,21 +136,25 @@ function lemuen(bb, chess, def) {
   /** @param {Battle} battle @param {Unit} unit @param {LemuenLock[]} locks */
   const bombard = (battle, unit, locks) => {
     const atk = unit.s.atk;
-    const seq = unit.deploySeq;
-    const n = Math.min(locks.length, Math.floor(LEMUEN_SHELL_WINDOW / LEMUEN_SHELL_INTERVAL + 1e-9));
+    const turns = lifeTurns(LEMUEN_SHELL_LIFE);
     /** @param {number} i */
     const fire = (i) => {
-      // knocked out / withdrawn after the skill ended: the shells not fired yet are dropped (those in the air land)
-      if (!(unit.alive && unit.deployed && unit.deploySeq === seq)) return;
       const L = markOf(locks[i]);
       // the random offset is drawn in her facing frame (the square turns onto itself): a turned board plays alike
       const [oy, ox] = rotateOffset(battle.rng.range(-spread, spread), battle.rng.range(-spread, spread), unit.dir);
       const x = L.x + ox, y = L.y + oy;
-      battle.fx('bombardShell', { x, y, id: unit.id, r: d2, t: LEMUEN_SHELL_FLIGHT, i, ...(i === 0 ? { k: 'lemuen:s3end' } : {}) }); // the bombardment's start
-      battle.after(LEMUEN_SHELL_FLIGHT, () => blast(battle, unit, atk, x, y), { owner: unit });
-      if (i + 1 < n) battle.after(LEMUEN_SHELL_INTERVAL, () => fire(i + 1), { owner: unit });
+      battle.fx('bombardShell', { x, y, id: unit.id, r: d2, t: turns * TICK, i });
+      attachShot(battle, unit, { x, y }, null, () => { blast(battle, unit, atk, x, y); }, { turns });
     };
-    if (n > 0) fire(0);
+    if (!locks.length) return;
+    battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'lemuen:s3end' });   // the bombardment's start
+    // the marks' projectiles are their own: her leaving the field now stops none of them (`_stopWhenSourceInvalid` 0)
+    const stop = lifeTurns(LEMUEN_SHELL_WINDOW);
+    for (let i = 0; i < locks.length; i++) {
+      const at = lifeTurns(LEMUEN_SHELL_FIRST + i * LEMUEN_SHELL_INTERVAL);
+      if (at >= stop) break;
+      battle.after(at * TICK, () => fire(i));
+    }
   };
   // S2 归乡邀约: aimed snipe at a wanted enemy — ATK scale ramps main → fin by ex every interval (at most trig_cnt
   // steps, aim_duration s), fired early once ATK × scale > the target's HP + DEF; ignores dodge; one bullet per aim

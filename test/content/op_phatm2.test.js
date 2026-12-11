@@ -249,6 +249,8 @@ test('S2 + 本能的召唤: the placed piece deploys at the battle start (untarg
     assert.ok(h.runUntil(() => !call.alive, 11), 'leaves after 10 s');
     approx(h.hooksOf('death').find((c) => c.unit === call).t, 10, '10 s', 0.05);
     h.b.removeBuff(inside, 'test:noattract');
+    assert.ok(!h.hooksOf('statusApplied').some((c) => c.status === 'sluggish' && c.target === inside), 'not yet');
+    h.step();   // projectile_chr_phatm2_s2[boom] (AttachToTarget) reaches in the next step
     const slow = h.hooksOf('statusApplied').find((c) => c.status === 'sluggish' && c.target === inside);
     assert.ok(slow);
     approx(slow.duration, sk.bb.sluggish, '停顿 6 s');

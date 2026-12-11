@@ -80,6 +80,7 @@
 import { num, talentBb, traitBb, skillRec, batMod, installAura, up } from '../shared/tier1.js';
 import { COLS, FATAL_PRIO, TICK, AUTO_TRIGGER_INTERVAL } from '../../../constants.js';
 import { chainHealNext } from '../../../ai.js';
+import { attachShot } from '../../../projectiles.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -393,7 +394,10 @@ export default {
               landing.set(t.id, list);
             }
           } else if (skillOn(unit, S3) && unit.mem.mHome && !unit.mem.mFatal) {
-            chainFrom(battle, unit, unit, unit.s.atk * num(b3['attack@heal_scale'], 0.5) * unit.s.atkScaleMul, { ...chain, selfFree: true });
+            // projectile_chr_monstr_s3 on her: an AttachToTarget, so its chain starts in the next step (projectiles.js)
+            attachShot(battle, unit, unit, null, () => {
+              if (unit.alive) chainFrom(battle, unit, unit, unit.s.atk * num(b3['attack@heal_scale'], 0.5) * unit.s.atkScaleMul, { ...chain, selfFree: true });
+            });
           }
         }, { owner: unit });
         battle.on('death', (c) => { if (c.unit) landing.delete(c.unit.id); }, { owner: unit });

@@ -31,7 +31,7 @@
 // - T2 此身为界 (bb atk_scale / stun): PRTS 修正 "自身离场时" and 备注 "因任何原因离场均可触发此天赋，但如果是因“被击倒”而离场，
 //   则会延迟0.7秒产生伤害" / "依靠弹道存储触发天赋时的攻击力（缓存攻击力）与场上的“国度”状态，因此处于三技能期间离场时此天赋
 //   可享受攻击力加成与“国度”扩大增益": every removal of his (the `death` hook: a knock-out — 0.7 s later —, a 撤退 or forced
-//   exit — at once [ASSUMED·CN: no flight time] —, the 突袭 jump, which is a retreat and a redeploy [ASSUMED·CN: a 离场]; the end of
+//   exit — 0.1 s later (LEAVE_DELAY) —, the 突袭 jump, which is a retreat and a redeploy [ASSUMED·CN: a 离场]; the end of
 //   a battle is none [ASSUMED·CN]) deals atk_scale × the ATK he had as he left, as arts damage, and stuns `stun` s every
 //   ground enemy standing, when it lands, on the 国度 as it was — his field then (S2 / S3 range, spread tiles) and the other
 //   国度's —; the damage first, the stun on those it leaves alive [ASSUMED·CN]. "随后所有“国度”消失": his own field is gone at
@@ -68,6 +68,7 @@ import { absoluteRangeKeys, canTargetEnemy } from '../../../targeting.js';
 import { bodyInKeys } from '../../../body.js';
 import { TICK, COLS } from '../../../constants.js';
 import { roundHalfEven } from '../../../detmath.js';
+import { attachShot, lifeTurns } from '../../../projectiles.js';
 /** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -77,8 +78,10 @@ import { roundHalfEven } from '../../../detmath.js';
 const S1 = 'skchr_dminon_1';
 const S2 = 'skchr_dminon_2';
 const S3 = 'skchr_dminon_3';
-/** 此身为界 "如果是因“被击倒”而离场，则会延迟0.7秒产生伤害" (PRTS 备注; no blackboard key). */
-export const KO_DELAY = 0.7;
+/** 此身为界's projectile hits as it stops (AttachToTarget, HitBehaviour `_onlyCheckHitWhenStop`), at the end of its `_lifeTime`:
+ * projectile_chr_dminon_dead 0.7 s after a knock-out (PRTS 备注 "如果是因“被击倒”而离场，则会延迟0.7秒产生伤害"),
+ * projectile_chr_dminon_withdraw 0.1 s after any other removal (lifeTurns: 22 / 4 steps). */
+export const KO_DELAY = 0.7, LEAVE_DELAY = 0.1;
 /** 实质坍缩's damage period: "自身每隔1秒…造成法术普通伤害" (PRTS 备注; the text's 每秒). */
 export const COLLAPSE_IV = 1;
 /** S3's buff on the allies on the 国度: "每隔0.15秒…施加…（光环效果）" (PRTS 备注). */
@@ -363,8 +366,8 @@ export default {
             const tiles = new Set(fresh && c.keys ? c.keys : (unit.rangeKeys ?? []));
             for (const { unit: o } of domsOf(battle)) if (o !== unit && up(o) && o.rangeKeys) for (const k of o.rangeKeys) tiles.add(k);
             const keys = [...tiles];
-            if (ctx.reason === 'killed') battle.after(KO_DELAY, () => boundary(battle, unit, atk, keys, t1), { owner: unit });
-            else boundary(battle, unit, atk, keys, t1);
+            attachShot(battle, unit, { x: unit.x, y: unit.y }, null, () => { boundary(battle, unit, atk, keys, t1); },
+              { turns: lifeTurns(ctx.reason === 'killed' ? KO_DELAY : LEAVE_DELAY) });
           }, { owner: unit, priority: DEATH_PRIORITY });
         } },
       ],

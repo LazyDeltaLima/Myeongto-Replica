@@ -1367,24 +1367,26 @@ export function install(battle) {
 
 **8. Timed follow-ups — 蕾缪安 `chess_char_6_01` S3 礼炮·强制追思** (user playtest #3; bb `attack@emit_offset 0.2`,
 `dist_1` / `dist_2`, `proj_atk_scale_1` / `_2`; PRTS S3 note: after the skill ends one bombardment every 0.3 s in lock
-order on a random point of the 0.4-side square around each lock mark, ATK cached at the end, ≤ 33 in 10 s). Content that
-unfolds over time chains `battle.after` callbacks owned by the unit (they run even if it dies later — check what the
-official text says and bail out yourself); random numbers come from `battle.rng`, drawn in the unit's facing frame
+order on a random point of the 0.4-side square around each lock mark, ATK cached at the end, ≤ 33 in 10 s; the official
+projectiles give the times: the first mark fires after 0.1 s, each shell hits at the end of its 0.25 s). Content that
+unfolds over time sets `battle.after` callbacks (they run even if the unit dies later — check whether the official
+projectile has `_stopWhenSourceInvalid`) and puts its projectiles through `projectiles.js attachShot`; random numbers come from `battle.rng`, drawn in the unit's facing frame
 (`dir.js rotateOffset`) so a turned board plays alike:
 ```js
 const bombard = (battle, unit, locks) => {
-  const atk = unit.s.atk, seq = unit.deploySeq;                        // ATK cached at the skill's end
-  const n = Math.min(locks.length, Math.floor(10 / 0.3 + 1e-9));        // ≤ 33 shells
+  const atk = unit.s.atk, turns = lifeTurns(0.25);                     // ATK cached at the skill's end; a shell's life
   const fire = (i) => {
-    if (!(unit.alive && unit.deployed && unit.deploySeq === seq)) return;  // knocked out: no further shell
     const L = markOf(locks[i]);                                         // follows the enemy / stays where it left
     const [oy, ox] = rotateOffset(battle.rng.range(-spread, spread), battle.rng.range(-spread, spread), unit.dir);
     const x = L.x + ox, y = L.y + oy;
-    battle.fx('bombardShell', { x, y, id: unit.id, r: d2, t: 0.3, i });  // the renderer drops a shell there
-    battle.after(0.3, => blast(battle, unit, atk, x, y), { owner: unit });   // lands 0.3 s later [ASSUMED]
-    if (i + 1 < n) battle.after(0.3, => fire(i + 1), { owner: unit });
+    battle.fx('bombardShell', { x, y, id: unit.id, r: d2, t: turns * TICK, i });  // the renderer drops a shell there
+    attachShot(battle, unit, { x, y }, null, => { blast(battle, unit, atk, x, y); }, { turns });   // hits as its life ends
   };
-  if (n > 0) fire(0);
+  for (let i = 0; i < locks.length; i++) {
+    const at = lifeTurns(0.1 + i * 0.3);                                // each mark's own `hit_interval`
+    if (at >= lifeTurns(10)) break;                                     // ≤ 33 shells
+    battle.after(at * TICK, => fire(i));
+  }
 };
 ```
 (`blast` emits fx `'bombard'` at (x, y) and deals `proj_atk_scale_1` / `_2` × the cached ATK to every enemy within

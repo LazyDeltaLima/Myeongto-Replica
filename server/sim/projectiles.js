@@ -88,6 +88,47 @@ export function attachTurns(p) {
   return land === Number(p.life) ? lifeTurns(land) : reach + stopSteps(land - delay);
 }
 
+/** What attachShot / attachPulses read of a projectile's record (simdata.js normShot). @typedef {{ delay?: number, land?: number, life?: number, [key: string]: unknown }} AttachRec */
+
+/**
+ * Put an AttachToTarget projectile of `e` (an enemy's ability, an operator's kit; `shot`: its record, null: one that reaches at once) on `at`: a unit (it reaches where that one stands then, or fell —
+ * BasicMovement.DealReached) or a point. It is the projectile's own: neither a cut cast nor `e`'s fall stops it (`_stopWhenSourceInvalid` 0). `onHit(x, y)`
+ * runs as it hits, in its `turns`-th turn — by default its reach (docs/rules/sim.md 「투사체가 닿고 멈추는 때」: attachTurns, the step
+ * after it leaves at the soonest), for one that hits only as it stops the end of its life (lifeTurns) — and returns the units
+ * it hit. `onTrace(unit)`: the hit of one with `_alwaysHitTraceTargetInTheEnd` as its life ends (`shot.life`) on the unit it was put
+ * on, when that one lives and `onHit` did not take it. Returns the projectile.
+ * @param {Battle} b @param {Unit} e @param {Unit | { x: number, y: number }} at @param {AttachRec | null | undefined} shot
+ * @param {(x: number, y: number) => Unit[] | void} onHit @param {{ turns?: number, onTrace?: (u: Unit) => void }} [opts]
+ */
+export function attachShot(b, e, at, shot, onHit, { turns = attachTurns(shot ?? {}), onTrace } = {}) {
+  const unit = 'alive' in at ? at : null;
+  const put = { visual: 'none', source: e, fixed: true, noWipe: true };
+  return b.addProjectile({ ...put, from: at, ...(unit ? { target: unit, hitDead: true } : { to: { x: at.x, y: at.y } }), turns, onHit: (c) => {
+    const hit = onHit(c.x, c.y) || [], left = lifeTurns(shot?.life ?? 0) - turns;
+    if (onTrace && c.target && left > 0 && !hit.includes(c.target)) b.addProjectile({ ...put, from: c.target, target: c.target, turns: left, onHit: (end) => { if (end.target) onTrace(end.target); } });
+  } });
+}
+
+/**
+ * Put an AttachToTarget projectile of `e` (`shot`: its record) on the point `at`, where it hits on its own timer (a SelectorHitBehaviour
+ * with an `_interval`; projectiles.js pulseTurns): `pulse()` every `every` s from its reach — the first after one period with
+ * `wait` (`_waitFirstPeriod`) — until its life `shot.life` ends or `pulse` returns true (`_stopAfterMaxHit`: its last hit).
+ * `turns`: the turn it stops in, when not its life's end (one that stops after its reach: the reach's turn + stopSteps). `onReach()`
+ * runs in the turn it reaches, before a hit of that turn. `source`: it stops as `e` falls too (`_stopWhenSourceInvalid`). Returns the projectile.
+ * @param {Battle} b @param {Unit} e @param {{ x: number, y: number }} at @param {AttachRec | null | undefined} shot
+ * @param {{ every: number, wait?: boolean, source?: boolean, turns?: number, onReach?: () => void }} o @param {() => unknown} pulse
+ */
+export function attachPulses(b, e, at, shot, { every, wait = false, source = false, turns = lifeTurns(shot?.life ?? 0), onReach }, pulse) {
+  const reach = waitTurns(shot?.delay ?? 0) + 1, { first, gap } = pulseTurns(reach, every, wait ? every : 0);
+  let n = 0;
+  return b.addProjectile({ from: at, to: { x: at.x, y: at.y }, turns, visual: 'none', source: e, fixed: true, noWipe: true,
+    onTurn: () => {
+      if (source && !e.alive) return true;
+      if (++n === reach && onReach) onReach();
+      return n >= first && (n - first) % gap === 0 && pulse() === true;
+    } });
+}
+
 let seq = 0;
 /** @param {unknown} v @param {number} d @returns {number} */
 const fin = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);

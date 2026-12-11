@@ -270,7 +270,7 @@ test('S3 判决 (MANUAL, DEFAULT on its x-1 box): every ground enemy of x-1 take
     assert.ok(!bomb.some((x) => x.target === c), `${lb}: nothing farther than 1.1`);
     for (const x of bomb) approx(x.amount, u.s.atk * sk.bb.multi_atk_scale * mul, `${lb}: ${sk.bb.multi_atk_scale * 100} %`);
     const at = [...new Set(bomb.map((x) => Math.round((x.t - t0) * 30)))];
-    assert.deepEqual(at, [9, 18, 27, 36, 45, 54, 63, 72, 81, 90], `${lb}: every 0.3 s (ticks)`);
+    assert.deepEqual(at, [10, 19, 28, 37, 46, 55, 64, 73, 82, 91], `${lb}: every 0.3 s, each a step after its shot (ticks)`);
     assert.ok(!h.hooksOf('attack').some((x) => x.attacker === u && x.t > t0 && x.t < t0 + 3.5), `${lb}: no normal attack meanwhile`);
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `${lb}: her range stays 1-1`);
     done(h);

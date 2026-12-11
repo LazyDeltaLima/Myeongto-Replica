@@ -12,7 +12,8 @@ import { num, talentBb, skillRec, up } from '../shared/tier1.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { bodyInRange, hitRect } from '../../../body.js';
 import { dirVec } from '../../../dir.js';
-import { COLS } from '../../../constants.js';
+import { COLS, TICK } from '../../../constants.js';
+import { pulseTurns } from '../../../projectiles.js';
 import { hasHp } from '../../../damage.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -27,8 +28,10 @@ const SPEED = 2, DISTANCE = 3, CATCH_HALF = 0.55, VORTEX_RADIUS = 1.5;
 const SPLASH_RADIUS = 1.1; // PRTS 2026-10-10: collision test (foesInColliderRadius); four secondary targets take 100% ATK.
 // S3's shell (CN client clemnt_s3[emit_projectile] → projectile_chr_clemnt_s3): it reaches at once (`_immediatelyReach`), and
 // its SelectorHitBehaviour's timer waits its first period (`_waitFirstPeriod`, `_interval` 1, `_firstPeriod` unset) — hits 1 s
-// after it is fired, then every 1 s, `audio_trigger_cnt` (3) times (`_limitedHitTimesBbKey`). Until 2026-10-29 0.5 s [ASSUMED].
-const SHELL_FIRST = 1, SHELL_GAP = 1;
+// after it reached (the step after it is fired), then every 1 s, `audio_trigger_cnt` (3) times (`_limitedHitTimesBbKey`): in
+// its turns 31, 62 and 93 (projectiles.js pulseTurns). Until 2026-10-29 0.5 s [ASSUMED].
+const SHELL_PULSE = pulseTurns(1, 1, 1);
+const SHELL_FIRST = SHELL_PULSE.first * TICK, SHELL_GAP = SHELL_PULSE.gap * TICK;
 // The shell stops when its source is no longer valid (projectile_chr_clemnt_s3 `_stopWhenSourceInvalid`): her knock-out or
 // withdrawal ends the hits still due (and `_clearReachedEffectWhenStop` clears its reach effect, the render's 'die').
 /** @param {Unit} unit */

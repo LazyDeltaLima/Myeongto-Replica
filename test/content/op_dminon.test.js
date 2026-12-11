@@ -211,7 +211,7 @@ test('T2 此身为界: knocked out — 0.7 s later 600 % (潜能 5+; 500 % below
   }
 });
 
-test('T2 此身为界: a retreat triggers it at once; a 复活 inside the `death` hook does not change what it cached; with S3 running, the cached ATK has the skill bonus and the expanded field (y-10, the spread tiles) counts', () => {
+test('T2 此身为界: a retreat triggers it 4 steps later (its projectile\'s 0.1 s life); a 复活 inside the `death` hook does not change what it cached; with S3 running, the cached ATK has the skill bonus and the expanded field (y-10, the spread tiles) counts', () => {
   {
     const { h, u } = field({ tier: 5 });
     noSkill(h, u);
@@ -220,8 +220,11 @@ test('T2 此身为界: a retreat triggers it at once; a 复活 inside the `death
     h.run(0.3);
     const atk = u.s.atk;
     h.b.retreat(u);
+    h.step(3);
+    assert.equal(tagged(h, u, BOUNDARY_TAG).length, 0, 'not before its projectile stops');
+    h.step();
     const hits = tagged(h, u, BOUNDARY_TAG);
-    assert.equal(hits.length, 1, 'at once');
+    assert.equal(hits.length, 1, 'as it stops');
     approx(hits[0].amount, atk * 6, '600 %');
     assert.ok(a.s.flags.stun, 'stunned');
     done(h);
@@ -446,7 +449,7 @@ test('the 国度\'s look: a \'field\' event whenever his range tiles change — 
   assert.ok(tagged(h, u, COLLAPSE).length > 0 && tagged(h, u, COLLAPSE).every((c) => c.dmg.moment === 'dminon_t_1[dmg]'), '实质坍缩\'s effect moment');
   const at = cellSet(u.rangeKeys);
   h.b.retreat(u);
-  h.step();
+  h.step(5);
   const b = aoes(BOUNDARY_TAG).at(-1);
   assert.ok(b && [...asSet(b.cells)].every((k) => at.has(k)) && asSet(b.cells).size === at.size, '此身为界 lands on the 国度 it cached');
   done(h);

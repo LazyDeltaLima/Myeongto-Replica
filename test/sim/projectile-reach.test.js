@@ -1,7 +1,7 @@
 // When an official projectile reaches and stops (docs/rules/sim.md 「투사체가 닿고 멈추는 때」).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { REACH, waitTurns, lifeTurns, stopSteps, attachStopTime, attachTurns } from '../../server/sim/projectiles.js';
+import { REACH, waitTurns, lifeTurns, stopSteps, attachStopTime, attachTurns, attachShot, attachPulses } from '../../server/sim/projectiles.js';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 
 test('the turns of a projectile\'s times: the client\'s tick is just under 1/30 s', () => {
@@ -30,6 +30,18 @@ test('a flying shot lands in the turn that brings it within 0.1 of its point; `w
   assert.equal(steps({}), 8);
   assert.equal(steps({ wait: 2 }), 10);
   assert.equal(steps({ turns: 4 }), 4);
+});
+
+test('attachShot / attachPulses: one hit in its turn; a timer over whole periods from the reach, until the stop', () => {
+  const h = makeBattle({ defs: { enemies: { e_d: enemyRec({ key: 'e_d', hp: 1e9, speed: 0 }) } }, units: [{ chessId: 'chess_char_1_18_b', row: 10, col: 3 }], enemies: [], autoFinish: false, timeLimit: 60 });
+  h.step();
+  const u = h.unit('chess_char_1_18_b'), n0 = h.b.tickCount, log = /** @type {Record<string, number[]>} */ ({ reach: [], leave: [], storm: [] });
+  const note = (/** @type {string} */ k) => { log[k].push(h.b.tickCount - n0 + 1); };
+  attachShot(h.b, u, { x: 4, y: 10 }, null, () => note('reach'));
+  attachShot(h.b, u, { x: 4, y: 10 }, null, () => note('leave'), { turns: lifeTurns(0.1) });   // projectile_chr_dminon_withdraw: the end of 0.1 s
+  attachPulses(h.b, u, { x: 4, y: 10 }, null, { every: 0.5, wait: true, turns: 1 + stopSteps(4.3) }, () => note('storm'));   // 异客 S3
+  h.run(6);
+  assert.deepEqual(log, { reach: [1], leave: [4], storm: [16, 32, 48, 64, 80, 96, 112, 128] });
 });
 
 test('引星棘刺 S2: the unit drifts and grows for `remaining_time` s from its reach; 心相 only keeps it longer', () => {

@@ -6,6 +6,7 @@ import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/batt
 import { COLS } from '../../server/sim/constants.js';
 import { applyModuleRange } from '../../server/sim/content/kits/shared/tier4.js';
 import { absoluteRangeKeys } from '../../server/sim/targeting.js';
+import { lifeTurns } from '../../server/sim/projectiles.js';
 
 const dummy = (o = {}) => enemyRec({ key: 'enemy_dummy', hp: 1e7, speed: 0, ...o });
 const DEFS = {
@@ -120,7 +121,8 @@ test('蕾缪安: S3 locks 5 (+1 talent) targets every 0.5 s, then the shells lan
   assert.ok(new Set(shells.map((s) => `${s.x},${s.y}`)).size > 1, 'the aim points are spread (seeded rng)');
   const bombs = h.dmg.filter((d) => d.src === u.id && d.tags.includes('bombard'));
   assert.equal(bombs.length, n, 'one hit per shell on the single enemy (limited_hit_time 1)');
-  bombs.forEach((b, i) => assert.ok(Math.abs(b.t - end - SHELL_IV * (i + 1)) <= 2 / 30 + 1e-9, `shell ${i} lands at +${(b.t - end).toFixed(3)} s`));
+  // each mark's projectile fires 0.1 + 0.3 × i s (`hit_interval`) after the skill ends, its shell hits at the end of its 0.25 s (`end`: the step after the one it ended in)
+  bombs.forEach((b, i) => assert.equal(Math.round((b.t - end) * 30), lifeTurns(0.1 + SHELL_IV * i) + lifeTurns(0.25) - 1, `shell ${i} (ticks after the skill's end)`));
   assert.equal(lemFx(h, 'bombard').length, n, 'an explosion fx per shell');
   for (const b of bombs) assert.ok(near(b.amount, atk * bb['attack@proj_atk_scale_1'], 1e-3), 'centre damage 360 % (the ATK when the skill ended)');
   assert.equal(h.dmg.filter((d) => d.src === u.id && d.attack && d.t > start && d.t < end - 0.1).length, 0, 'no normal attacks while locking');
@@ -141,6 +143,7 @@ test('蕾缪安: S3 lock marks follow a walking target and stay where it died; t
   assert.deepEqual(locks.slice(0, 2).map((l) => l.id).sort(), [walker.id, dummyE.id].sort(), 'unlocked targets first, then a new round');
   // the walker's shells aim at where it is when each is fired (it keeps walking), not where it was locked
   const firstLock = locks.find((l) => l.id === walker.id);
+  assert.ok(h.runUntil(() => lemFx(h, 'bombardShell').length > 0, 1));
   const at0 = { x: walker.x, y: walker.y };
   assert.ok(Math.abs(at0.x - firstLock.x) > 0.6, `the walker moved on since its lock (${firstLock.x} → ${at0.x})`);
   const order = locks.map((l) => l.id);
@@ -164,7 +167,7 @@ test('蕾缪安: S3 lock marks follow a walking target and stay where it died; t
   checkInvariants(h.b);
 });
 
-test('蕾缪安: knocked out after S3 ended, the shell in the air still lands and the rest are dropped', () => {
+test('蕾缪安: knocked out after S3 ended, every mark still fires its shell (projectile_chr_lemuen_s3 has no `_stopWhenSourceInvalid`)', () => {
   const h = battle({
     units: [{ chessId: 'chess_char_6_01_a', row: 10, col: 3, carryState: { sp: 99 } }],
     enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
@@ -172,12 +175,13 @@ test('蕾缪安: knocked out after S3 ended, the shell in the air still lands an
   const u = h.unit('chess_char_6_01_a');
   assert.ok(h.runUntil(() => u.skill.active, 10));
   assert.ok(h.runUntil(() => !u.skill.active, 10));
-  assert.equal(lemFx(h, 'bombardShell').length, 1, 'the first shell is fired as the skill ends');
+  const marks = lemFx(h, 'lock').length;
+  assert.equal(lemFx(h, 'bombardShell').length, 0, 'the first shell comes 0.1 s after the skill ends');
   h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
   assert.equal(u.alive, false);
   h.run(3);
-  assert.equal(lemFx(h, 'bombardShell').length, 1, 'no shell after she left the field');
-  assert.equal(h.dmg.filter((d) => d.src === u.id && d.tags.includes('bombard')).length, 1, 'the fired shell landed');
+  assert.equal(lemFx(h, 'bombardShell').length, marks);
+  assert.equal(h.dmg.filter((d) => d.src === u.id && d.tags.includes('bombard')).length, marks, 'each landed');
   // knocked out while locking: no bombardment at all
   const h2 = battle({ units: [{ chessId: 'chess_char_6_01_a', row: 10, col: 3, carryState: { sp: 99 } }], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }] });
   const u2 = h2.unit('chess_char_6_01_a');
@@ -455,6 +459,9 @@ test('异客: S3 storm strikes 8 times over 4 s at the highest-HP enemy; 机理�
   h.run(bb.duration + 0.5);
   const first = h.dmg.filter((d) => d.src === u.id && d.tags.includes('storm') && d.t >= t0);
   const strikes = h.eventsOf('fx').filter((e) => e[1] === 'lightning');
+  // its timer starts over from the whole 0.5 s: 16 steps apart (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)
+  const ticks = [...new Set(first.map((d) => Math.round(d.t * 30)))];
+  assert.deepEqual(ticks.slice(1).map((t, i) => t - ticks[i]), Array(7).fill(16), 'eight strikes, 16 steps apart');
   assert.ok(strikes.length >= Math.round(bb.duration / bb.interval), `8 strikes (${strikes.length} bolts)`);
   // each hop names its place in the strike and the unit it leaves (the renderer's chain graphic)
   strikes.forEach((e, k) => {

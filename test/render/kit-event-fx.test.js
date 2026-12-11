@@ -447,7 +447,7 @@ test('the kits send what the rules read', () => {
     ['op-swire2.js', /k: 'swire2:heal'/], ['op-swire2.js', /k: 'swire2:healhit'/], ['op-swire2.js', /k: 'swire2:throw'/], ['op-vendla.js', /k: 'vendla:s2'/],
     ['op-lemuen.js', /signal: 'aim', on: 1, k: 'lemuen:aim'/], ['op-lemuen.js', /k: \['lemuen:s2hit', 'lemuen:snipe'\]/], ['op-rockr.js', /k: 'rockr:ovs'/],
     ['op-titi.js', /k: 'titi:awake'/], ['op-philae.js', /kn: 'philae:aoehit'/], ['op-svash2.js', /kn: 'svash2:s2redhit'/],
-    ['op-phatm2.js', /k: tok\.mem\.callBoom \? \['phatm2:boom', 'phatm2:boomstart'\] : 'phatm2:boomstart', kn: 'phatm2:boomhit' \}\)/],
+    ['op-phatm2.js', /k: boom \? \['phatm2:boom', 'phatm2:boomstart'\] : 'phatm2:boomstart', kn: 'phatm2:boomhit' \}\)/],
   ]) assert.match(src(f), re, f);
   assert.match(src('op-halo2.js'), /battle\.fx\('link', \{ x: ctx\.targets\[0\]\.x, y: ctx\.targets\[0\]\.y, id: unit\.id, ids, \.\.\.\(k\.length \? \{ k \} : null\) \}\)/);
   assert.match(src('op-halo2.js'), /if \(unit\.def\?\.skill\?\.index === 2\) for \(const id of ids\) if \(!heard\.includes\(id\)\) \{ heard\.push\(id\); k\.push\('halo2:s3link'\); \}/);

@@ -67,8 +67,9 @@ import { releaseSkillSummon } from '../../tokens.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { hasHp, burstLocked } from '../../../damage.js';
-import { MIN_DAMAGE_RATIO, BLOCK_RADIUS_SQ } from '../../../constants.js';
+import { MIN_DAMAGE_RATIO, BLOCK_RADIUS_SQ, TICK } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
+import { attachShot, pulseTurns } from '../../../projectiles.js';
 /** @import { KitFns, KitChess, KitSpec, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -85,6 +86,8 @@ export const UNMOVE = 'phatm2:unmove';
 export const DREAM = 'phatm2:dream';
 /** The client's trigger period of her field / range effects. */
 const IV = 0.1;
+/** The call's 诱导 period. */
+const LURE_GAP = pulseTurns(1, 0.1).gap * TICK;
 const HOLD = IV + 0.05;
 /** 本能的召唤 / 迷狂牢笼 numbers the token records may lack (PRTS 本能的召唤: 10 s, 0.4; the S3 cooldown 30 s). */
 const CALL_LIFE = 10, CALL_ARRIVE = 0.4, CAGE_AFTER = 30;
@@ -140,8 +143,9 @@ function callKit(t, owner, b2) {
         const seq = tok.deploySeq;
         battle.after(life, () => { if (tok.alive && tok.deploySeq === seq) battle.retreat(tok, { reason: 'expired', permanent: true, dying: true }); }, { owner: tok });
       }, { owner: tok });
-      // 诱导 the enemies entering its x-1 (every 0.1 s, at most `cap` in all)
-      battle.every(IV, () => {
+      // 诱导 the enemies entering its x-1 (projectile_token_phatm2_encdool's SelectorHitBehaviour `_interval` 0.1, 4 steps:
+      // projectiles.js pulseTurns; at most `cap` in all)
+      battle.every(LURE_GAP, () => {
         if (!up(tok) || lured.length >= cap) return;
         const keys = keysAt(grid, tok);
         const cands = battle.enemiesInKeys([...keys], tok, ANY).filter((e) => !lured.includes(e) && !e.s.flags.attract
@@ -175,23 +179,27 @@ function callKit(t, owner, b2) {
         // `boom`: a lured enemy reached it (its Boom ability, not the 10 s end); `n`: the enemies the damage over time starts on.
         // Sounds (token_phatm2_encdool_kill ON_BUFF_FINISH, public/js/audio.js kitKeys / kitEachKey): its Boom first on the
         // BUFF_TRIGGER path, the boom_start, then phatm2_s_2[damage]'s boom_hit on each enemy (`kn`, at most the bank's limit)
-        const hit = battle.enemiesInKeys([...keys], tok, ANY);
-        battle.fx('aoe', { x: tok.x, y: tok.y, radius: 2, id: tok.id, skill: 'phatm2:call', n: hit.length, ...(tok.mem.callBoom ? { boom: 1 } : null),
-          k: tok.mem.callBoom ? ['phatm2:boom', 'phatm2:boomstart'] : 'phatm2:boomstart', kn: 'phatm2:boomhit' });
+        // All of it is projectile_chr_phatm2_s2[boom]'s, an AttachToTarget: it reaches and hits in the next step (projectiles.js).
+        const boom = !!tok.mem.callBoom, at = { x: tok.x, y: tok.y };
         tok.mem.callBoom = false;
-        for (const e of hit) {
-          if (slow > 0) battle.applyStatus(e, 'sluggish', { duration: slow, source: owner });
-          battle.addBuff(e, {
-            key: `phatm2:delirium#${owner.id}`, duration: dur, source: owner, tags: ['skill'], data: { next: battle.time + IV },
-            onTick: ({ battle: b, unit: tgt, buff }) => {
-              if (b.time + 1e-9 < buff.data.next) return;
-              buff.data = { next: buff.data.next + iv };
-              const gone = !owner.alive;
-              fixedNeural(b, owner, tgt, a0 * ep, gone);
-              if (tgt.alive) b.dealDamage(owner, tgt, { amount: a0 * scale, type: 'arts', canDodge: false, isSkill: true, sourceless: gone, tags: ['skill', 'dot', 'phatm2:delirium'], moment: 'phatm2_s_2[damage]', k: 'phatm2:s2dmg', voidK: null });
-            },
-          });
-        }
+        attachShot(battle, tok, at, null, () => {
+          const hit = battle.enemiesInKeys([...keys], tok, ANY);
+          battle.fx('aoe', { x: at.x, y: at.y, radius: 2, id: tok.id, skill: 'phatm2:call', n: hit.length, ...(boom ? { boom: 1 } : null),
+            k: boom ? ['phatm2:boom', 'phatm2:boomstart'] : 'phatm2:boomstart', kn: 'phatm2:boomhit' });
+          for (const e of hit) {
+            if (slow > 0) battle.applyStatus(e, 'sluggish', { duration: slow, source: owner });
+            battle.addBuff(e, {
+              key: `phatm2:delirium#${owner.id}`, duration: dur, source: owner, tags: ['skill'], data: { next: battle.time + IV },
+              onTick: ({ battle: b, unit: tgt, buff }) => {
+                if (b.time + 1e-9 < buff.data.next) return;
+                buff.data = { next: buff.data.next + iv };
+                const gone = !owner.alive;
+                fixedNeural(b, owner, tgt, a0 * ep, gone);
+                if (tgt.alive) b.dealDamage(owner, tgt, { amount: a0 * scale, type: 'arts', canDodge: false, isSkill: true, sourceless: gone, tags: ['skill', 'dot', 'phatm2:delirium'], moment: 'phatm2_s_2[damage]', k: 'phatm2:s2dmg', voidK: null });
+              },
+            });
+          }
+        });
       }, { owner: tok, priority: 10 });
       // "退场时返还1个可部署的本能的召唤": while her S2 runs it comes back after its own redeploy time (the dock's, −10, first)
       battle.on('death', (c) => {

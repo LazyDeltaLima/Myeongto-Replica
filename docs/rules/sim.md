@@ -2227,11 +2227,18 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **타이머로 치는 투사체**(`pulseTurns`): `SelectorHitBehaviour`의 `_interval`은 닿은 차례부터 차례마다 한 틱씩 줄고 0 이하면 친 뒤 주기 전체로 다시 시작한다(`PeriodicTimer.Update` — 나머지를
   넘기지 않음) → 0.5초는 16틱, 1초는 31틱, 0.5333초는 16틱. `_waitFirstPeriod`면 첫 주기(`_firstPeriod`가 있으면 그것)를 닿은 차례부터 기다린다. 수명이 끝나는 차례에는 치기 전에 멈추고(`Projectile.OnTick`),
   출처가 죽어 멈추는 것은 `_stopWhenSourceInvalid`일 때뿐이다.
-- **적 능력의 붙는 투사체**(2026-12-11; 전: 쏜 순간 또는 초 타이머): `content/enemies/helpers.js attachShot`(한 번 치는 것)·`attachPulses`(타이머). 닿는 순간 대상이 살아 있으면 그 자리로 옮겨 놓고 친다
+- **적 능력의 붙는 투사체**(2026-12-11; 전: 쏜 순간 또는 초 타이머): `projectiles.js attachShot`(한 번 치는 것)·`attachPulses`(타이머). 닿는 순간 대상이 살아 있으면 그 자리로 옮겨 놓고 친다
   (`BasicMovement.DealReached`). `_alwaysHitTraceTargetInTheEnd`인 것은 닿을 때 안 맞은 대상을 수명 끝에 친다(래트킹 [모래의 노래]·포트브레이커 미사일). 쏜 뒤 치는 차례: 래트킹 [모래의 노래]·'즈자이' [경천위지]·
   살카즈 왕정군 정예 캐스터 [죽음의 눈] 끝 폭발 1, 래트킹 [모래 지옥] 1·32·63…(15번), 알리스테어, 제국의 여광 [왕권 호령] 4(수명 0.12초 끝, `_onlyCheckHitWhenStop` — 떨어지는 장비도 그때), 가상적: 지느러미 뇌우 5
   (`_firstPeriod` 0.15), 고정밀 런디니움 방위군 자주포 16·32·…(맞힌 것 10번까지, 수명 6초 — 빈 차례는 안 셈), 포트브레이커 미사일 19, '제국의 갑옷' 포격 40·56·…(8번), 제국 아틸러리 타게티어 91, W 폭탄 97(수명 3.2초 끝).
-- 재발 방지: `test/sim/projectile-reach.test.js`, `test/sim/official-event-fields.test.js` 「the AttachToTarget projectiles of enemy abilities …」.
+- **오퍼레이터 키트가 직접 두는 붙는 투사체**(2026-12-11; 전: 쏜 순간 또는 초 타이머): 적 능력과 같은 `projectiles.js attachShot`·`attachPulses` 하나로 둔다. 프리팹이 정한 차례: 아이린 S3 폭격·
+  제시카 더 리버레이티드 S3 폭발·Mon3tr S3 연쇄 치료·트라고디아 '본능의 소환' 퇴장 폭발 1(다음 단계), 패신저 S3 폭풍 16·32·…·128(0.5초 주기, 첫 주기를 기다림 — 여덟 번; 중심 칸은 닿을 때 정하고 그녀가 떠나면 멈춤,
+  수명 `projectile_delay_time` + 0.3초), 클레멘티아 S3 포탄 31·62·93, 글래디아 S3 소용돌이는 46틱마다(1.5초), 트라고디아 '본능의 소환'의 유인은 4틱마다(0.1초), 테리토리야 두 번째 재능은 쓰러지면 22(0.7초)·
+  다른 퇴장이면 4(0.1초, 전: 바로 — 수명 끝에 멈추며 침).
+- **르무엔 S3 폭격**(2026-12-11, 공식 클라에서 확인 — `lemuen_s3_end`의 `EmitProjectileFromManagedProjectiles`, `projectile_chr_lemuen_s3`·`_attack`): 스킬이 끝나는 순간 조준 표식마다 투사체가 하나씩 생기고
+  `hit_interval`이 첫째 0.1초, 다음마다 0.3초씩 늘어 그때 포탄을 낸다(수명 10초 안 = 최대 33발). 포탄은 움직이지 않고 수명 0.25초 끝에 친다(전: 첫 포탄이 스킬 끝에 나가 0.3초 뒤에 침, 자료가 없던 추정값). 표식의 투사체에는
+  `_stopWhenSourceInvalid`가 없어, 스킬이 끝난 뒤 그녀가 쓰러지거나 퇴각해도 남은 포탄이 모두 떨어진다(전: 버림).
+- 재발 방지: `test/sim/projectile-reach.test.js`, `test/content/kits_t6.test.js`(패신저·르무엔), `test/sim/official-event-fields.test.js` 「the AttachToTarget projectiles of enemy abilities …」.
 
 ### 투사체의 출발·도착 점 (2026-11-18)
 - **공식**: 투사체는 쏘는 쪽 모드 공격의 `_mountPointType` 점(`RangedAttack._GetMountPoint`, MUZZLE·특수점 — `shot.*.mount`)에서 나와 대상의 hit 마운트 점

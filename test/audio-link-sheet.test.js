@@ -146,6 +146,7 @@ describe('酒神\'s kit: 本能的召唤 leaving tells the sounds what happened'
     const a = h.spawn('enemy_dummy', { pos: [11, 7] }), b = h.spawn('enemy_dummy', { pos: [9, 6] });
     for (const e of [a, b]) h.b.addBuff(e, { key: 'test:noattract', flags: { attract: true } });
     assert.ok(h.runUntil(() => !call.alive, 11));
+    h.step();   // (its projectile reaches in the next step)
     const [ev] = leaves(h);
     assert.equal(ev[4].n, 2);
     assert.equal(ev[4].boom, undefined);
@@ -155,6 +156,7 @@ describe('酒神\'s kit: 本能的召唤 leaving tells the sounds what happened'
     const { h, call } = field();
     for (let i = 0; i < 2; i++) h.spawn('enemy_walk', { routeIndex: 0 });
     assert.ok(h.runUntil(() => !call.alive, 12));
+    h.step();
     const [ev] = leaves(h);
     assert.equal(ev[4].boom, 1);
     assert.ok(ev[4].n >= 1, `n ${ev[4].n}`);

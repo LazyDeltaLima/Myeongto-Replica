@@ -9,6 +9,7 @@ import {
 import { hasPower } from '../shared/powers.js';
 import { canUseAttack } from '../shared/funnel.js';
 import { hypot } from '../../../detmath.js';
+import { pulseTurns } from '../../../projectiles.js';
 import { TICK, PULL_STOP_RADIUS } from '../../../constants.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -37,7 +38,8 @@ export default withDefaults({
     // 捕网 on Skill_3_Begin's OnAttack, the action, the scale of its clips — come from the prefab and the skeleton (data
     // `cast.close`, server/sim/skills.js closeTiming)
     const force = num(bb.force, num(bb['attack@force'], 0));
-    const iv = Math.max(0.1, num(bb.interval, 1.5));
+    // the steps between the tornado's hits: its timer starts over from the whole interval (projectiles.js pulseTurns: 1.5 s → 46)
+    const gap = pulseTurns(1, Math.max(0.1, num(bb.interval, 1.5))).gap;
     const g = grid(def.skill?.rangeGrid);
     const dragDmg = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ moved) => { // module: dragged enemies take arts damage ∝ distance
       if (!(moved > 0) || !(num(tb.value, 0) > 0) || !e.alive) return;
@@ -127,7 +129,7 @@ export default withDefaults({
             }, { owner: unit });
             battle.after(TORNADO_DELAY, () => {
               if (unit.deploySeq !== seq || !unit.alive || !skill.active || unit.skill !== skill) return;
-              const T = t.alive ? { x: t.x, y: t.y, acc: 0, net: at } : { ...at, acc: 0, net: at };
+              const T = { ...(t.alive ? { x: t.x, y: t.y } : at), next: battle.tickCount + gap, net: at };
               unit.mem.tornado = T;
               const left = Math.max(0, skill.timeLeft);
               if (t.alive) battle.applyStatus(t, 'bind', { duration: left, source: unit });
@@ -136,13 +138,12 @@ export default withDefaults({
               strike(battle, unit, T);
             }, { owner: unit });
           },
-          onTick({ battle, unit, dt }) {
+          onTick({ battle, unit }) {
             const T = unit.mem.tornado;
             if (!T) return;
             for (const e of battle.foesInRadius(T.x, T.y, R)) pulse(battle, e, `glady:slow:${unit.id}`, { moveMul: Math.max(0, 1 + num(bb.move_speed, -0.5)) });
-            T.acc += dt;
-            if (T.acc + 1e-9 < iv) return;
-            T.acc -= iv;
+            if (battle.tickCount < T.next) return;
+            T.next += gap;
             strike(battle, unit, T);
           },
           onEnd({ battle, unit, skill, reason }) {

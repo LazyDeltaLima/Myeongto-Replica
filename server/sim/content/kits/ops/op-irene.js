@@ -39,6 +39,7 @@
 
 import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, giveSp, onHitBy } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
+import { attachShot } from '../../../projectiles.js';
 /** @import { KitFns, KitChess, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -94,9 +95,9 @@ export default {
     const times3 = Math.max(0, Math.floor(num(b3.multi_times, 10)));
     /**
      * One S3 bombardment (MultiRangedAttack spell, `_selectTargetTiming` 1): a target drawn at random (`_postFilter` 14 RANDOM)
-     * among the enemy-side targets of the skill range, ground and air, the 铁钳号 included; its projectile reaches at once
-     * (`projectile_chr_irene_s_3` AttachToTarget `_immediatelyReach`) and hits every target within 1.1 of it. No target: the
-     * shot is spent on nobody.
+     * among the enemy-side targets of the skill range, ground and air, the 铁钳号 included; its projectile
+     * (`projectile_chr_irene_s_3` AttachToTarget `_immediatelyReach`, HitBehaviour `_onlyCheckHitWhenReachTarget`) reaches in the
+     * next step (projectiles.js) and hits every target within 1.1 of that one there. No target: the shot is spent on nobody.
      * @param {Battle} battle @param {Unit} unit
      */
     const bombard = (battle, unit) => {
@@ -105,10 +106,12 @@ export default {
       const cands = battle.enemiesInKeys(keysOf(unit, grid3), unit, AIR);   // 白铁's 铁钳号 among them (queries.js _pushAllyTargets)
       if (!cands.length) return;
       const c = battle.rng.pick(cands);
-      battle.fx('aoe', { x: c.x, y: c.y, radius: S3_SPLASH, id: unit.id, skill: 'irene:judgment' });
-      for (const e of battle.foesInRadius(c.x, c.y, S3_SPLASH, true)) {
-        battle.dealDamage(unit, e, { amount: unit.s.atk * num(b3.multi_atk_scale, 1), type: 'phys', isSkill: true, isSplash: e !== c, tags: ['skill'] });
-      }
+      attachShot(battle, unit, c, null, (x, y) => {
+        battle.fx('aoe', { x, y, radius: S3_SPLASH, id: unit.id, skill: 'irene:judgment' });
+        for (const e of battle.foesInRadius(x, y, S3_SPLASH, true)) {
+          battle.dealDamage(unit, e, { amount: unit.s.atk * num(b3.multi_atk_scale, 1), type: 'phys', isSkill: true, isSplash: e !== c, tags: ['skill'] });
+        }
+      });
     };
 
     return {
