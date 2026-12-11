@@ -3675,7 +3675,9 @@ function tokenAttackAnim(ctx, tokenId) {
  * timed skill i's prefab throws by an ability of its own, absent when no skill has one). A shot = `{ key, mount, move, speed, … }` (the
  * projectile prefab, the model point, its movement as data/enemies.json `proj`), or `{ move: 'NONE', speed: 0 }` without
  * a key when the attack has no projectile (its hit lands at the strike); `combat: 1` = the mode attacks the enemies it
- * blocks with a blocked ability that has none (拉普兰德's `Body/Combat`). server/sim/ai.js opShot times the hit by it,
+ * blocks with a blocked ability that has none (拉普兰德's `Body/Combat`); `melee` = the projectile its blocked ability fires
+ * instead (号角 S2's `BlockedRangedAttack`). A skill's own flying shot carries `clip` / `at`, the clip and clip time its
+ * ability lets it go at (throwClip). server/sim/ai.js opShot times the hit by it,
  * render/fx/speeds.js opProjSpeed draws it over the same time. null when the operator was not read.
  */
 function opShot(ctx, charId, charSkills) {
@@ -3691,7 +3693,8 @@ function opShot(ctx, charId, charSkills) {
     const out = a && typeof a.key === 'string'
       ? { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(src.projectiles?.[a.key] || { move: 'NONE', speed: 0 }) }
       : { move: 'NONE', speed: 0 };
-    return t.combat?.[m] ? { ...out, combat: 1 } : out;
+    const near = t.melee?.[m];
+    return { ...out, ...(t.combat?.[m] ? { combat: 1 } : {}), ...(near ? { melee: { key: near.key, ...(near.mount ? { mount: near.mount } : {}), ...(src.projectiles?.[near.key] || { move: 'NONE', speed: 0 }) } } : {}) };
   };
   // a skill's own shot (`skills[prefabId]`: its prefab's ability fires it) for a skill with no mode and no table duration —
   // its next attack / its bullets (维什戴尔 S1, 号角 S1); a timed skill's projectile is an ability of its own (`throws`)
@@ -3700,41 +3703,41 @@ function opShot(ctx, charId, charSkills) {
     const a = src.skills?.[lv?.prefabId ?? sk?.skillId];
     const d = Number(lv?.duration);
     if (!a || typeof a.key !== 'string' || !(timed ? d > 0 : d <= 0)) return null;
-    return { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(src.projectiles?.[a.key] || { move: 'NONE', speed: 0 }) };
+    const shot = { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(src.projectiles?.[a.key] || { move: 'NONE', speed: 0 }), ...(a.combat ? { combat: 1 } : {}) };
+    // `clip` / `at`: the clip and clip time it leaves at (throwClip; opMounts turns them into its `from`)
+    return fliesFromPoint(shot) ? { ...shot, ...throwClip(ctx, charId, sk) } : shot;
   };
   const base = rec(0);
   const skillMode = ctx.charModes?.[charId]?.skillMode ?? null;
   const skills = [];
   for (let i = 0; i < charSkills.length; i++) {
     const m = attackModeIndex(charId, t.modes, i, skillMode);
-    const own = m > 0 ? null : ownShot(charSkills[i], false);
-    // thrown by a channel of its own clips (ThreePartChannelingAnimation: 崖心 S2, 乌尔比安 S1): the muzzle at that clip's strike
-    const chan = own && fliesFromPoint(own) && ctx.skillCast?.skills?.[ctx.skillTable?.[charSkills[i].skillId]?.levels?.at?.(-1)?.prefabId ?? charSkills[i].skillId]?.ability?.chan;
-    skills.push(m > 0 ? rec(m) : chan ? { ...own, ...throwClip(ctx, charId, charSkills[i]) } : own);
+    skills.push(m > 0 ? rec(m) : ownShot(charSkills[i], false));
   }
   // (2026-12-09) a timed skill's own projectile, by skill index (null for the others): the one its prefab's ability throws
   // — the kit flies it at its `speed` (미스 크리스틴 S2's spirit, 截云 S2's disc) and the view on its arc (fxgame.js skillShotOut)
-  // `clip` / `at`: the clip and clip time it leaves at (throwClip; opMounts turns them into its `from`)
-  const throws = charSkills.map((sk) => {
-    const s = ownShot(sk, true);
-    return s && fliesFromPoint(s) ? { ...s, ...throwClip(ctx, charId, sk) } : s;
-  });
+  const throws = charSkills.map((sk) => ownShot(sk, true));
   const thrown = throws.some(Boolean) ? { throws } : {};
   return base || skills.some(Boolean) || throws.some(Boolean) ? { base, skills, ...thrown } : null;
 }
 
 /**
- * The clip a timed skill's own ability plays and the clip time its projectile leaves at (skill_cast.py's row: its
- * `_animKey`, or the begin clip of its ThreePartChannelingAnimation; `_preDelay`, or with `_waitForAttackEvent` the clip's
- * OnAttack frame) → { clip, at }, the pose opMounts needs. Throws on one it cannot time.
+ * The clip a skill's own ability plays and the clip time its projectile leaves at (skill_cast.py's row: its `_animKey` — in
+ * the skin's key table —, the begin clip of its ThreePartChannelingAnimation or the oneshot clip of its ThreePartAnimation
+ * (雪猎 S2); `_preDelay`, or with `_waitForAttackEvent` the clip's OnAttack frame) → { clip, at }, the pose opMounts needs.
+ * Where the prefab shoots with another ability than that row's, the clip is the shooting one's (op_projectiles.py `anim`:
+ * 号角 S1 Skill_1_B; the row is her blocked melee blow's Skill_1_A). Throws on one it cannot time.
  */
 function throwClip(ctx, charId, sk) {
   const prefab = ctx.skillTable?.[sk?.skillId]?.levels?.at?.(-1)?.prefabId ?? sk?.skillId;
   const row = ctx.skillCast?.skills?.[prefab];
   if (!row) return null;   // (no local table: no `from` either)
   const ab = row.ability;
-  const clip = ab?.anim || ab?.chan?.begin;
-  const at = ab?.wait === 0 ? ab.pre : ctx.manifest?.chars?.[charId]?.spine?.front?.hits?.[clip]?.[0];
+  const sp = ctx.manifest?.chars?.[charId]?.spine?.front;
+  const shoots = ctx.opProjectiles?.skills?.[prefab]?.anim;
+  const keys = shoots && shoots !== ab?.anim ? [shoots, `${shoots}_Loop`] : [ab?.clip, ab?.anim, ab?.anim && `${ab.anim}_Loop`, ab?.chan?.begin, ab?.three?.oneshot];
+  const clip = keys.find((n) => n && sp?.animations?.[n] > 0);
+  const at = ab?.wait === 0 ? ab.pre : sp?.hits?.[clip]?.[0];
   if (!clip || !Number.isFinite(at)) throw new Error(`${charId} ${sk.skillId}: no clip and time for the projectile it throws (${JSON.stringify(ab)?.slice(0, 200)}) — tools/assets/local-skill-cast.json, docs/rules/sim.md 「투사체의 출발·도착 점」`);
   return { clip, at: Math.round(at * 1000) / 1000 };
 }

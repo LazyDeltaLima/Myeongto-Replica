@@ -10,6 +10,7 @@
 // frame and for a quarter of the operators behind the model or at its feet (能天使's F_Muzzle is (−144, 76) in Idle and
 // (118, 163) at her attack's OnAttack frame).
 //
+// A skill's own shot (`shot.skills[i]` / `shot.throws[i]` with `clip` / `at`, build-data throwClip) leaves in its ability's clip.
 // So this script poses each shooter's default model (the battle Spine Front / Back that tools/fetch-assets.mjs downloads from
 // the public fexli/ArknightsResource repository, docs/ASSETS.md — not the local client) in every attack clip that fires a flying shot, at the clip time the
 // strike lands (server/sim/ai.js attackTiming: the OnAttack frame `hit`, else the end of the clip; `_preDelay` when the ability
@@ -80,7 +81,7 @@ export function shotPoses(spine, shot, attackAnim, where = spine) {
   for (const [s, anim, label] of recs) {
     if (!fliesFromPoint(s)) continue;
     const point = mountKey(s.mount);
-    const at = s.clip ? { clip: s.clip, t: s.at } : shotClipAt(anim);   // (a channel of its own clips: build-data throwClip)
+    const at = s.clip ? { clip: s.clip, t: s.at } : shotClipAt(anim);   // (a skill's own shot: build-data throwClip)
     out.push({ spine, point, clip: at?.clip ?? null, t: at?.t ?? null, key: at ? poseKey(at.clip, at.t) : null, where: `${where} ${label} (${s.mount})` });
   }
   // a timed skill's own throw carries the clip and time it leaves at (build-data throwClip)

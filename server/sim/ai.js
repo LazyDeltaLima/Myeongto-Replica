@@ -42,7 +42,7 @@ import { reduceElement, soundsOf } from './damage.js';
 import { moveFeared, endFear } from './fear.js';
 import { legField, legX, legY, tileKey, steerStep, walkCursor, inWallTile, REACH_SQ } from './walk.js';
 import { hypot, powi } from './detmath.js';
-import { lifeTurns } from './projectiles.js';
+import { attachShot, lifeTurns } from './projectiles.js';
 import { hearStrike, openBareCast, openLinkCast, linkShot, tickLinkCast } from './linkcast.js';
 import { bodyInRange } from './body.js';
 import { shotEnds } from '../../shared/shotFlight.js';
@@ -822,14 +822,12 @@ export function acquireTargets(b, u, prof) {
     if (prof.maxTargets > n) n = Math.floor(prof.maxTargets);   // skill targeting override (e.g. heal 2 targets)
     return cands.slice(0, n + Math.max(0, Math.floor(u.s.maxTargets)));
   }
-  // fortress: melee while blocking, ranged splash otherwise
+  // fortress (official client: `Body/Attack`'s abilities in order, the first whose trigger holds a target): the blow at an
+  // enemy it blocks, the ranged splash in its range, else the blow at an enemy on its own tile (range 0-1, below)
   if (prof.fortress) {
-    if (u.blocking.length) {
-      const t = u.blocking.filter((e) => canTargetEnemy(u, e, { canHitFly: false }));
-      prof._fortressMelee = true;
-      return t.slice(0, 1);
-    }
-    prof._fortressMelee = false;
+    const held = u.blocking.find((e) => canTargetEnemy(u, e, { canHitFly: false }));
+    prof._fortressMelee = !!held;
+    if (held) return [held];
   }
   const cands = b.enemiesInKeys(u.rangeKeys, u, prof);
   // "可以选择且优先选择阻挡单位" (PRTS 选择器): the enemies a unit blocks are always selectable by it — the block radius
@@ -859,7 +857,15 @@ export function acquireTargets(b, u, prof) {
     const n = targetCount(u, prof);
     return n >= all.length ? all : all.slice(0, n);
   }
-  if (!cands.length) return cands;
+  if (!cands.length) {
+    if (!prof.fortress) return cands;
+    // one it does not block stands on its tile, which its range leaves out (its block is refused or it blocks nobody)
+    const near = b.enemiesInKeys([tileKeyOf(u)], u, prof);
+    if (!near.length) return near;
+    sortEnemyTargets(b, u, near, prof.priority);
+    prof._fortressMelee = true;
+    return near.slice(0, 1);
+  }
   if (prof.allInRange) return cands;
   const n = targetCount(u, prof);
   sortEnemyTargets(b, u, cands, prof.priority);
@@ -893,14 +899,21 @@ function targetCount(u, prof) {
  * @param {Unit} u @param {Unit | null} [target]
  */
 export function opShot(u, target = null) {
-  const s = u.def?.shot;
-  if (!s) return undefined;
-  const i = u.def.skill?.index;
-  const own = u.skill && u.skill.active && !u.skill.spec?.baseClip && Number.isInteger(i) ? s.skills[i] : null;
-  const shot = own || s.base;
+  const shot = modeShot(u);
   if (!shot || shot.move === 'OTHER') return undefined;   // a movement the extract does not read (丰川祥子's notes)
   if (shot.combat && target && target.blockedBy === u) return NO_FLIGHT;
   return shot;
+}
+/**
+ * The shot record of the attack mode `u` is in (opShot), undefined = not read. A 要塞's blow (profile `_fortressMelee`: at the
+ * enemy it blocks or one on its own tile) reads its `combat` (the blow fires no projectile) and `melee` (it fires this one).
+ * @param {Unit} u
+ */
+function modeShot(u) {
+  const s = u.def?.shot;
+  if (!s) return undefined;
+  const i = u.def.skill?.index;
+  return (u.skill && u.skill.active && !u.skill.spec?.baseClip && Number.isInteger(i) ? s.skills[i] : null) || s.base;
 }
 /** @type {Readonly<{ key: null, move: string, speed: number, delay: number, turns?: number, wait?: number, trace?: boolean, from?: undefined }>} */
 const NO_FLIGHT = Object.freeze({ key: null, move: 'NONE', speed: 0, delay: 0 });
@@ -1004,11 +1017,16 @@ export function performAttack(b, u, prof, targets, opts = null) {
       linkShot(u, b.addProjectile({ from: u, target: t, speed, visual: prof.projectile, source: u, hitDead: prof.splashRadius > 0, wait: shot?.wait, ends: shotEndsOf(u, t, shot),
         onCut: u.linkCast?.link.trace ? (/** @type {ShotHit} */ c) => resolveHit(b, u, { ...prof, splashRadius: 0, chain: null }, c.target, info, c.x, c.y) : null,
         onHit: (/** @type {ShotHit} */ c) => resolveHit(b, u, prof, c.target, c.projectile?.cachedAtk ? { ...info, cachedAtk: c.projectile.cachedAtk } : info, c.x, c.y) }));
-    } else if (prof._fortressMelee && prof.splashRadius > 0 && opShot(u, t) === NO_FLIGHT) {
-      // a 要塞's blow at the enemy it blocks, where its mode's blocked attack fires no projectile (the official
-      // MeleeAttack / BlockedMeleeAttack of 号角's Default and S3, 灰毫's Default: shot `combat`): a plain melee hit, no
-      // explosion (until 2026-11-03 it burst at radius 1.0 too). 号角 S2's BlockedRangedAttack shoots one and keeps it.
+    } else if (prof._fortressMelee && modeShot(u)?.combat) {
+      // a 要塞's blow where its mode's blocked attack fires no projectile (the official MeleeAttack / BlockedMeleeAttack of
+      // 号角's Default, S1 and S3, 灰毫's Default: shot `combat`): a plain melee hit, no explosion
       resolveHit(b, u, { ...prof, splashRadius: 0 }, t, info, t.x, t.y);
+    } else if (prof._fortressMelee && modeShot(u)?.melee) {
+      // 号角 S2's BlockedRangedAttack / SelfRangedAttack put a projectile on the enemy (AttachToTarget that keeps to it, life 0):
+      // it bursts as it stops, in its first turn — the next step —, where the enemy stands then, or fell. The profile is the
+      // attack's own (a skill ending with this bullet does not change it).
+      const fired = { ...prof };
+      attachShot(b, u, t, modeShot(u)?.melee, (x, y) => resolveHit(b, u, fired, t.alive && !t.hidden ? t : null, { ...info, spot: true }, x, y));
     } else {
       resolveHit(b, u, prof, t, info, t.x, t.y);
     }

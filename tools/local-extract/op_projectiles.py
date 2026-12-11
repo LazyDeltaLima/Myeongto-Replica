@@ -18,10 +18,13 @@ tools/build-data.mjs folds into data/chess.json / data/backups.json (`shot`):
 
 `attack[i]` = the projectile of mode i's ranged (unblocked) attack, null when that attack has none, absent (no entry in
 the list: None) when the mode has no attack ability read; `combat[i]` 1 = the mode has a blocked attack (`Body/Combat`,
-a fortress' `Body/Attack/BlockedMeleeAttack`) without a projectile. `modes` is the prefab's `_modes` order, as
-tools/local-extract/attack_timing.py writes it. `skills` = { skill prefabId: { key, mount } }: the projectile a skill's
+a fortress' `Body/Attack/BlockedMeleeAttack`) without a projectile; `melee` = { mode i: { key, mount } } where a fortress'
+blocked attack fires one of its own (号角 S2's `BlockedRangedAttack`). `modes` is the prefab's `_modes` order, as
+tools/local-extract/attack_timing.py writes it. `skills` = { skill prefabId: { key, mount, anim, combat } }: the projectile a skill's
 own ability fires (battle/prefabs/[uc]skills.ab, the shallowest that names one) — the attack of a skill with no mode
-of its own and no table duration fires it (能天使 S1's projectile_angel).
+of its own and no table duration fires it (能天使 S1's projectile_angel); `anim` = that ability's `_animKey` (absent when
+it plays none), `combat` 1 = the prefab strikes a blocked enemy with an ability of its own that has no projectile
+(号角 S1's `BlockedMeleeAttack`, clip Skill_1_A beside the shot's Skill_1_B).
 
 Usage (from the repo root; --client = an Arknights_Data folder, repeatable: the first client that has an operator's pack,
 a skill or a projectile prefab decides it — by default the EN client, then the CN one for what the EN one lacks
@@ -56,6 +59,8 @@ OTHER_CHILD = re.compile(r'^Body/Attack/[^/]+$')
 MELEE_NAME = re.compile(r'Melee|Blocked|Combat|Self', re.I)
 # a blocked attack: CombatState's ability, or a fortress' blocked melee
 BLOCKED = re.compile(r'^(Body/Combat|Combat|Body/Attack/BlockedMelee[^/]*)$')
+# a fortress' blocked attack that fires a projectile of its own (号角 S2 BlockedRangedAttack)
+BLOCKED_SHOT = re.compile(r'^Body/Attack/Blocked[^/]*$')
 
 
 def abilities(tree, base):
@@ -101,38 +106,47 @@ def op_entry(path):
     modes = mode_paths(tree)
     if not modes:
         return None
-    attack, combat = [], []
-    for p in modes:
+    attack, combat, melee = [], [], {}
+
+    def rec(p, key):
+        d = next((d for gp, d, _ in tree if gp.startswith(p + '/') and d.get('_projectileKey') == key), {})
+        mount = ep.enum(ep.MOUNTS, d.get('_mountPointType')) if isinstance(d.get('_mountPointType'), int) else None
+        return {'key': key, **({'mount': mount} if mount else {})}
+    for i, p in enumerate(modes):
         ab = abilities(tree, p) if p else {}
         found, key = ranged(ab)
-        mount = None
-        if key:
-            d = next((d for gp, d, _ in tree if gp.startswith(p + '/') and d.get('_projectileKey') == key), {})
-            mount = ep.enum(ep.MOUNTS, d.get('_mountPointType')) if isinstance(d.get('_mountPointType'), int) else None
-        attack.append(({'key': key, **({'mount': mount} if mount else {})} if key else None) if found else 'none')
+        attack.append((rec(p, key) if key else None) if found else 'none')
         combat.append(1 if any(BLOCKED.match(r) and not k for r, (_, k) in ab.items()) else 0)
-    return {'modes': [p.split('/')[-1] if p else '?' for p in modes], 'attack': attack, 'combat': combat}
+        near = sorted({k for r, (_, k) in ab.items() if BLOCKED_SHOT.match(r) and k and k != key})
+        if len(near) > 1:
+            raise SystemExit(f'{path} {p}: blocked attacks with several projectiles {near}')
+        if near:
+            melee[str(i)] = rec(p, near[0])
+    return {'modes': [p.split('/')[-1] if p else '?' for p in modes], 'attack': attack, 'combat': combat, **({'melee': melee} if melee else {})}
 
 
 def skill_shots(C, wanted):
-    """({skill prefabId: {key, mount}}, {skill prefabId read}) of a client's skill bundle: a skill's own shot
+    """({skill prefabId: {key, mount, anim, combat}}, {skill prefabId read}) of a client's skill bundle: a skill's own shot
     (battle/prefabs/[uc]skills.ab `<prefabId>/…` `_projectileKey`, the shallowest ability that names one, End… abilities
     aside) — what the attack of a skill without a mode of its own fires (能天使 S1's projectile_angel, 号角 S1's
     projectile_chr_horn_s1); tools/build-data.mjs opShot takes it for a skill without table duration."""
-    found, read = {}, set()
+    found, read, bare = {}, set(), set()
     for gp, d, _ in skills_tree(C):
         sid, _, rest = gp.partition('/')
         if sid not in wanted:
             continue
         read.add(sid)
         key = d.get('_projectileKey')
+        if '_animKey' in d and not key and re.match(r'Blocked[^/]*$', rest):
+            bare.add(sid)   # it strikes a blocked enemy without a projectile
         if not isinstance(key, str) or not key or any(END_ABILITY.match(x) for x in rest.split('/') if x):
             continue
         rank = (gp.count('/'), gp)
         if sid not in found or rank < found[sid][0]:
             mount = ep.enum(ep.MOUNTS, d.get('_mountPointType')) if isinstance(d.get('_mountPointType'), int) else None
-            found[sid] = (rank, {'key': key, **({'mount': mount} if mount else {})})
-    return {sid: v[1] for sid, v in found.items()}, read
+            anim = d.get('_animKey')
+            found[sid] = (rank, {'key': key, **({'mount': mount} if mount else {}), **({'anim': anim} if isinstance(anim, str) and anim else {})})
+    return {sid: {**v[1], **({'combat': 1} if sid in bare else {})} for sid, v in found.items()}, read
 
 
 def client_projectiles(C, keys):
@@ -184,7 +198,7 @@ def main():
         if not any(e['combat']):
             del e['combat']
     prev = earlier(args.out)
-    shot_keys = lambda o, s: {a['key'] for e in o.values() for a in e['attack'] if isinstance(a, dict)} | {v['key'] for v in s.values()}
+    shot_keys = lambda o, s: {a['key'] for e in o.values() for a in [*e['attack'], *(e.get('melee') or {}).values()] if isinstance(a, dict)} | {v['key'] for v in s.values()}
     fresh = shot_keys(ops, skills)  # the projectiles of the rows read this run
     if args.id:
         old_ops, old_skills = kept_all(prev.get('ops') or {}, read), kept_all(prev.get('skills') or {}, skills_read)

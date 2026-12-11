@@ -44,7 +44,7 @@ test('S1: lands at speed 10 at its target, slows, ticks after its 0–1 s draw a
     assert.ok(z, `${id}: thrown`);
     assert.deepEqual([z.x, z.y], [e.x, e.y], `${id}: at the target`);
     const path = shotPath(u, ACT3.chess[id].shot.skills[0], { x: e.x, y: e.y });
-    assert.ok(path.flight < 2 / 10, `${id}: from her muzzle`);
+    assert.ok(Math.abs(path.flight - 2 / 10) > 0.01, `${id}: from her muzzle, behind her as Skill_1 throws`);
     const turns = Math.ceil((path.flight * 10 - 0.1) / (10 / 30) - 1e-9);   // (within 0.1 of the spot: projectiles.js REACH)
     const atk = u.s.atk;
     h.step(turns - 1);

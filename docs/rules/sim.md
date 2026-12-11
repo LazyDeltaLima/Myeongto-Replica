@@ -1754,14 +1754,13 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     TRACE 10), `Body/Combat`이 없어 막은 적에게도 쏜다. 시뮬은 특수 직군 기본값(근접, 투사체 없음)으로 쳐 「오퍼레이터 투사체」의 `shot`이 안 들어갔다 →
     키트 trait `attack: 'ranged', projectile: 'arrow'`(생성 데이터 `attackKind`는 그대로 melee — 배치 위치 MELEE). 피해는 투사체가 닿을 때, 'swing'·'atk'의
     kind가 'arrow'(소리는 착탄 신호가 도착 때). 테스트 `test/sim/op-shot.test.js`.
-  - **혼(号角) S2 폭풍의 호령 중 저지한 적** (확인만, 코드 그대로): S2 모드에는 근접 능력이 없고 저지 중엔 `BlockedRangedAttack`(`Blocked Selector` 1명,
-    클립 `Skill_2_A_Loop`, 신호 버프 `horn_s_2[signal_melee]`)이 `projectile_chr_horn_s2_melee`를 쏜다 — 이 투사체는 ATTACH·즉시(비행 없음)라 타격 순간
-    맞고 폭발한다. 시뮬은 포트리스 규칙(저지 중 그 적 한 명, 'none' kind, 타격 순간, 폭발 포함)으로 이미 같다(렌더 A 클립·소리 근접 신호도). 저지 안 할 때는
-    `RangedAttack`(`projectile_chr_horn_s2`, PARACURVE 5, 클립 `Skill_2_B_Loop`). 테스트 `attack-forms.test.js`(고정).
-  - **포트리스(要塞)의 저지 중 근접 타격엔 폭발 없음** (2026-11-03): 혼 기본·S3 모드와 애쉬락(灰毫) 기본 모드의 저지 공격은 `MeleeAttack`·`BlockedMeleeAttack` —
-    투사체·폭발 없는 근접 능력(생성 데이터 `shot.combat` 1, 위 「오퍼레이터 투사체」). 그래서 막은 적 한 명만 맞고 옆 적은 안 맞는다 → `ai.js performAttack`이
-    그 타격만 폭발 반경 0으로 친다. 혼 S2(`combat` 0, 위 줄)는 투사체라 폭발 그대로; 혼 S1의 「원거리면 폭발 범위 확대」는 원래 막지 않을 때만(`hornFlare`).
-    전에는 저지 중 근접 타격에도 반경 1.0 폭발이 붙었다. 테스트 `attack-forms.test.js` 「号角 (要塞) Default…」·「灰毫 (要塞) Default…」.
+  - **포트리스(要塞)의 공격 셋** (공식 클라에서 확인; 2026-11-03, 2026-12-11 고침): `Body/Attack`의 트리거를 차례로 보아 대상이 있는 첫 능력을 쓴다 — ① 저지한 적 하나(`Blocked…`),
+    ② 사거리 안의 지상 적(`RangedAttack`), ③ 자기 칸(범위 `0-1`)의 저지하지 않는 지상 적 하나(`MeleeAttack`·`SelfRangedAttack`; 전: 저지 못 하는 적이 자기 칸에 서 있어도 안 침). 애쉬락 S2는 원거리 하나뿐.
+    - **투사체 없는 근접 능력은 폭발 없음**: 혼 기본·S3 모드, 애쉬락 기본 모드(`shot.combat` 1)와 혼 S1 조명탄(`skchr_horn_1`의 `BlockedMeleeAttack`·`MeleeAttack` — 2026-12-11, 전: 저지한 적에게 쏜 S1이
+      반경 1.0으로 터짐)은 대상 하나만 맞는다(`ai.js performAttack`이 그 타격만 폭발 반경 0).
+    - **혼 S2 폭풍의 호령**: 저지한 적·자기 칸의 적에게는 `projectile_chr_horn_s2_melee`(`shot.skills[1].melee`, 클립 `Skill_2_A_Loop`, 신호 버프 `horn_s_2[signal_melee]`)를 대상에 붙인다. 수명 0이라 다음 단계 첫 차례에
+      멈추며 터지고(`_onlyCheckHitWhenStop`, 반경 1.0), 그사이 대상이 쓰러져도 그 자리에서 터진다(`_keepUpdate`; 2026-12-11, 전: 타격 순간). 멀리 쏘는 것은 `projectile_chr_horn_s2`(PARACURVE 5, 클립 `Skill_2_B_Loop`).
+    - 자료는 `tools/local-extract/op_projectiles.py`(`melee`·스킬의 `combat`·`anim`) → `opShot`. 테스트 `attack-forms.test.js` 「号角 S2 …」·「号角 S1 …」·「要塞: an enemy on her own tile …」·「(要塞) Default …」.
   - **위(余) S3 화염벽의 적 투사체 차단선은 그의 칸 앞 모서리**: `skchr_yu_3/Aura/EnemyAura` 범위는 줄 전체(`_isHorizontalInfinite`)·앞으로 `_horizonOffsetFront` 0.5칸·
     두께 `_horizonSize` 0.3, 들어온 적 투사체를 지운다(`_eliminateOnEnter`, `yu_skill3_annex_01`). 시뮬은 그의 칸 가운데 줄로 판정해, 그 줄 위에 선 그 자신을
     노린 원거리 공격은 막지 못했다 → 적 공격 판정만 앞 모서리(`yuWall.front`); 차단 이펙트 'firewallBlock'도 그 줄에. 아군 마법 피해에 붙는 화상(`AllyAura`,
@@ -2226,7 +2225,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **닿음**(`REACH`): 날아가는 투사체는 차례마다 움직인 뒤 목표 점과 0.1 안이면 닿는다(전: 목표를 지나칠 때 — 많은 탄이 한 틱 늦었다). 공식은 높이까지 3차원으로
   재지만(포물선은 판 위 2차원) 시뮬은 판 위 거리만 본다 [추정·엔진: 시뮬에 높이 없음].
 - **출발 지연** `_delayToStart`(`waitTurns`): 남은 시간이 1e-5보다 큰 동안 차례마다 한 틱씩 줄이기만 하고 그다음 차례에 닿거나 날기 시작한다(0.1초 → 넷째 차례).
-- **붙는 투사체** `AttachToTarget`(`attachTurns` → `shot.turns`): 날지 않고 첫 차례(다음 단계)에 닿는다 — 즉시(`_immediatelyReach`)인 것도 공격 순간이 아니다.
+- **붙는 투사체** `AttachToTarget`(`attachTurns` → `shot.turns`): 날지 않고 첫 차례(다음 단계)에 닿는다 — 즉시(`_immediatelyReach`)인 것도 공격 순간이 아니다. 혼 S2의 근접 탄도 같다(위 「포트리스(要塞)의 공격 셋」).
 - **수명 끝**(`lifeTurns`): 공식 틱은 1/30초보다 아주 조금 짧아 36틱이 1.2초에 못 미친다 → 로즈몬티스 S2는 37째 차례.
 - **닿은 뒤 멈춤** `_delayAfterReached`·`projectile_delay_time`(`stopSteps`): 닿은 단계에 시작한 전투 코루틴이 `초 ÷ 틱`(짝수 반올림, 최소 1) 프레임을 세고 유닛 차례 뒤에
   멈춘다. 닿은 단계가 첫 프레임이라, 닿을 때 건 `stopSteps` 틱 타이머와 같다. `AttachToTarget`을 쏜 때부터는 한 틱 더(`attachStopTime`).
@@ -2359,6 +2358,9 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   (`local-char-points.json` `at`)는 저장할 때의 자세라 쓸 수 없다 — 총구 138개 중 37개가 모델 뒤나 발밑(엑시아 F_Muzzle은 저장 (−144, 76), 평타 타격 때 (118, 163)).
   그래서 `tools/assets/mount-poses.mjs`가 기본 모델의 전투 Spine(Front·Back)을 그 클립·시각으로 세워 본 자리를 `tools/assets/op-mount-poses.json`에 쓰고,
   `tools/build-data.mjs opMounts`가 `from`으로 옮긴다. 순서는 build-data → mount-poses → build-data(각 시즌). 렌더도 쏘는 순간 같은 본을 따르므로 꼬리 출발점과 같다.
+- **스킬의 제 투사체는 제 능력의 클립에서**(2026-12-11; 전: 채널 클립 스킬 넷 말고는 일반 공격 클립의 자세): 다음 공격을 바꾸거나 따로 시전하는 스킬의 `shot.skills[i]`(혼 S1, 아스트젠 더
+  라이트체이서 S2 `Skill_2` 0.633초 …, 45명)는 그 투사체를 쏘는 능력의 클립과 타격 시각 `clip`·`at`(`throwClip` — `shot.throws`와 같은 함수)의 자세로 `from`을 잡는다. 시전 기록의 능력과 쏘는 능력이 다르면
+  (혼 S1: 저지 공격 `Skill_1_A`, 포탄 `Skill_1_B`) 쏘는 쪽의 `_animKey`(`op_projectiles.py` `anim`). 클립이나 시각을 못 찾으면 build-data가 멈춘다.
 - **공개 기준과 맞춘 법**(클라 전용 추출 표를 새로 공개하지 않는다는 관리자 결정과): 자세는 클라가 아니라 공개 소재 저장소(fexli/ArknightsResource, `docs/ASSETS.md`)에서 받는 전투 Spine에서 계산하고,
   어느 본이 총구인지·모드의 mount는 이미 공개된 `local-char-points.json`·`local-op-projectiles.json`에서 읽는다 — 새 클라 전용 표는 없다
   (이 기준을 관리자 결정 2026-11-18로 확정: 공개 소재 저장소에서 계산한 표는 클라 전용 표로 치지 않는다). 예비 오퍼레이터 17명의 점이

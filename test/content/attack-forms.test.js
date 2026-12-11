@@ -34,7 +34,7 @@ test('塞雷娅 S3 钙质化: no attack on the enemy she blocks while it runs, t
   checkInvariants(h.b); assert.deepEqual(h.b.errors, []);
 });
 
-test('号角 S2 暴风号令: the enemy she blocks takes the S2 shell at the strike (BlockedRangedAttack fires the instant ATTACH projectile_chr_horn_s2_melee), its blast on the one beside it', () => {
+test('号角 S2 暴风号令: the enemy she blocks takes the S2 shell in the step after the strike (BlockedRangedAttack puts projectile_chr_horn_s2_melee on it, which bursts as it stops), its blast on the one beside it', () => {
   const h = makeBattle({ autoFinish: false, captureNoisy: true, hooks: ['damaged'],
     defs: { enemies: { dummy: enemyRec({ key: 'dummy', hp: 1e8, atk: 0, speed: 0 }) } },
     units: [{ uid: 1, chessId: 'chess_char_5_08_b', skillIndex: 1, row: 10, col: 4 }] });
@@ -45,12 +45,20 @@ test('号角 S2 暴风号令: the enemy she blocks takes the S2 shell at the str
   u.skill.gainSp(999);
   assert.ok(h.runUntil(() => u.skill.active, 3));
   const t0 = h.b.time;
-  let flying = 0;
-  assert.ok(h.runUntil(() => {
-    flying += h.b.projectiles.list.filter((p) => p.source === u).length;
-    return h.hooksOf('damaged').some((x) => x.source === u && x.target === c && x.t > t0);
-  }, 4), 'the blast reaches the other enemy');
-  assert.equal(flying, 0, 'no shell in flight: the blocked one is hit at the strike');
+  let fired = 0;
+  const fresh = () => h.hooksOf('damaged').filter((x) => x.source === u && x.t > t0);
+  assert.ok(h.runUntil(() => { if (!fired && h.b.projectiles.list.some((p) => p.source === u)) fired = h.b.time; return fired > 0; }, 4), 'the strike puts the shell on it');
+  assert.equal(fresh().length, 0, 'nothing is hit at the strike (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)');
+  h.step();
+  assert.deepEqual(new Set(fresh().map((x) => x.target)), new Set([a, c]), 'the next step: the blocked one and, by the blast, the one beside it');
+  assert.equal(h.b.projectiles.list.filter((p) => p.source === u).length, 0);
+  // the one it holds falls between the strike and the burst: the shell still bursts where it stood
+  fired = 0;
+  assert.ok(h.runUntil(() => { if (h.b.projectiles.list.some((p) => p.source === u)) fired = h.b.time; return fired > 0; }, 4));
+  const n = fresh().filter((x) => x.target === c).length;
+  h.b.kill(a, u);
+  h.step();
+  assert.equal(fresh().filter((x) => x.target === c).length, n + 1, 'it bursts though its target fell');
   const swings = h.eventsOf('atk').filter((e) => e[1] === u.id && e[2] === a.id);
   assert.ok(swings.length && swings.every((e) => e[3] === 'none'), 'its attack event is the melee kind (the A clip, horn_s_2[signal_melee])');
   checkInvariants(h.b); assert.deepEqual(h.b.errors, []);
@@ -72,6 +80,45 @@ for (const [name, chessId] of [['号角', 'chess_char_5_08_b'], ['灰毫', 'ches
     checkInvariants(h.b); assert.deepEqual(h.b.errors, []);
   });
 }
+
+test('号角 S1 照明榴弹: at the enemy she blocks it is a plain melee hit too (BlockedMeleeAttack) — no blast, no flare', () => {
+  const h = makeBattle({ autoFinish: false, captureNoisy: true, hooks: ['damaged'],
+    defs: { enemies: { dummy: enemyRec({ key: 'dummy', hp: 1e8, atk: 0, speed: 0 }) } },
+    units: [{ uid: 1, chessId: 'chess_char_5_08_b', skillIndex: 0, row: 10, col: 4 }] });
+  h.step();
+  const u = h.unit(1);
+  const a = h.spawn('dummy', { pos: [10, 4] }), c = h.spawn('dummy', { pos: [10, 4.9] });
+  assert.ok(h.runUntil(() => a.blockedBy === u, 1));
+  u.skill.gainSp(999);
+  const on = (t) => h.hooksOf('damaged').filter((x) => x.source === u && x.target === t);
+  assert.ok(h.runUntil(() => u.skill.active, 5), 'S1 is the next attack');
+  const n = on(a).length;
+  assert.ok(h.runUntil(() => !u.skill.active, 3) && on(a).length === n + 1, 'S1 strikes the blocked one');
+  h.run(2);
+  assert.equal(on(c).length, 0, 'no blast on the other enemy (op_projectiles.py `combat` of skchr_horn_1)');
+  assert.equal((u.mem.flares ?? []).length, 0);
+  assert.deepEqual(h.b.errors, []);
+});
+
+test('要塞: an enemy on her own tile she does not block takes the melee blow when nothing stands in her range (MeleeAttack, range 0-1)', () => {
+  const h = makeBattle({ autoFinish: false, captureNoisy: true, hooks: ['damaged'],
+    defs: { enemies: { dummy: enemyRec({ key: 'dummy', hp: 1e8, atk: 0, speed: 0 }) } },
+    units: [{ uid: 1, chessId: 'chess_char_5_08_b', skillIndex: null, row: 10, col: 4 }] });
+  h.step();
+  const u = h.unit(1);
+  const a = h.spawn('dummy', { pos: [10, 4] });
+  a.blockWeight = 99;   // her block count does not hold it
+  const on = (t) => h.hooksOf('damaged').filter((x) => x.source === u && x.target === t).length;
+  const kinds = () => h.eventsOf('atk').filter((e) => e[1] === u.id).map((e) => e[3]);
+  assert.ok(h.runUntil(() => on(a) >= 2, 8), 'she strikes it');
+  assert.ok(a.blockedBy !== u && kinds().every((k) => k === 'none'), 'unblocked, by the melee blow');
+  const far = h.spawn('dummy', { pos: [10, 7.2] });
+  h.run(1.5);   // (a swing begun before it came)
+  const n = on(a);
+  h.run(6);
+  assert.ok(on(far) >= 2 && on(a) === n, 'one in her range comes first: the ranged shell');
+  assert.deepEqual(h.b.errors, []);
+});
 
 test('拉普兰德: the blocked attack (Combat) strikes the blocked enemy alone in the Default mode; in S2 狼魂 it and one more in range (the S2 attack selector, 2), never a third', () => {
   const h = makeBattle({ autoFinish: false, captureNoisy: true, hooks: ['damaged'],
