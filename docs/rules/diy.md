@@ -552,8 +552,13 @@
   이름 규칙 「○○ 더 △△」을 따름), 소환물 전술 앵커 · 「이따 봐!」, 직군 守望者 = 파수꾼, 용어 缚地 = 지면 속박 · 对空庇护 = 대공 가호(KR 표에
   없는 용어. 나머지 용어는 KR `gamedata_const` 그대로: 이륙·정지·실드·공중 부양·무중력·이동·침식 손상·[바다 괴물]).
 - 데이터: CN 표 그대로(`tools/build-data.mjs`, 克莱门莎는 2026-10-11 온라인 갱신 `c01e2531`부터 표에 있음). 셋 다 모듈 없음. 맹약: 凯尔希·思衡托 협방,
-  克莱门莎 에기르, 予愿安洁莉娜 시라쿠사. 소환물: 战术锚点(S3, 손패 1개, 「攻击范围外的远程位」만 — 서버·클라이언트 배치 규칙은 upstream 그대로 남아 있었음),
-  “一会儿见！”(S3가 처음 배치 칸에 두는 표식, 손패 아님).
+  克莱门莎 에기르, 予愿安洁莉娜 시라쿠사. 소환물: 战术锚点(S3, 손패 아님 — 아래), “一会儿见！”(S3가 처음 배치 칸에 두는 표식, 손패 아님).
+- **전술 앵커(`token_10068_kalts2_mtship`)는 손패로 오지 않는다**(2026-12-11, 관리자 결정 2026-11-26으로 옛 편차를 걷음): 공식 위수 협의 표에서 이 소환물을 적은 곳은 규정 시즌
+  `autoChessData.shopStateTokenDict` 하나이고 값은 `HIDDEN`(전투에만 있고 손패로 주지 않는 소환물 — 엑시아 더 뉴 커버넌트의 배달 좌표와 같음). 맹약 표는 그녀보다 오래돼 항목이 없다 → 다른 시즌 표의 값을 읽는다
+  (`tools/build-data.mjs summonDisplayType`, 모피어스의 칼튼과 같은 길). 전에는 맹약에서만 손패 1개(「攻击范围外的远程位」)였고 규정 생성물은 이미 손패가 아니었다.
+  - 그래서 대전에서 S3는 스탯·공격 간격·치료 대상 +1만 남는다: 「立刻获得战术锚点」로 얻은 앵커는 놓인 자리가 없어 나오지 않고, 그녀는 제자리에 있다. 운반 비행(아래 「S3 운반 이륙」)·앵커 배치 칸
+    규칙(`ownerRangeOutside`·`rangedTilesOnly`)·그 이펙트와 소리는 코드에 남아 있지만 지금 두 시즌에서는 쓰이지 않는다(앵커를 손패로 주는 표가 오면 그대로 쓰임).
+  - 재발 방지: 원인 제거 — 어느 시즌 표든 적은 소환물이 `UNLISTED_HAND_SUMMONS`에 있으면 `tools/build-data.mjs`가 멈춘다. 실제 대전 경로는 `test/match/feedback5-we2-placement.test.js`(세 스킬 모두 손패 0개).
 - 키트: upstream `master`(0.2.4-dev `6bfc0827`)의 `op-kalts2.js`·`op-clemnt.js`·`op-aglna2.js`와 그 테스트를 가져왔다(앞의 둘은 하드 포크 때
   `1fc07616`에서 지운 것). 엔진 쪽(缚地, 起飞 범위 피해 제외, 战术锚点 배치 칸)은 우리에게 이미 있었다. 우리 규칙에 맞춘 것:
   - 자동 발동은 `sim.md` 「스킬 범위 발동」(관리자 결정 2026-10-11 확정) 그대로: 데이터 `DEFAULT` + 스킬 rangeId 상자 안의 **선택 가능한 적**.
@@ -593,14 +598,14 @@
 - 키트 사건 이펙트는 2026-10-11 연결(`fx.md` 「선발 추가 3명 — CN 클라이언트」). 그때 CN 추출기 버그(이펙트 컴포넌트 구조 차이)를 고쳐 클레멘티아 S3 범위가
   제자리에 놓였다. 안젤리나 더 멜로우 위시 S3 원(`aglna2_skill_03_range_01`)이 한 칸 아래에 보이던 것은 이륙(起飞) 오퍼레이터를 공중 높이로 그리지 않아서였다
   → 이륙한 오퍼레이터를 비행 높이로 그린다(관리자 결정 2026-10-11, `render.md` 「이륙 높이」). 결과 화면 이름(upstream #469 — 클라이언트 전투 결과에서 선발이 「甄选干员」으로 나옴, `server/match/fields.js`)은 기존 선발에도 있는 별개 버그라 따로 — 2026-10-11 upstream 0.2.4 이식에서 고침(`sim.md` 「upstream 0.2.4 이식」).
-- 켈시 에스페란타 S3 운반 이륙(2026-10-14, `7e508db6`): 운반 시작 뒤 `op-kalts2.js TAKEOFF_PRE` 0.667 s(CN 클라 이륙 클립 `Skill_3_Restart_Begin` 1 s의
+- 켈시 에스페란타 S3 운반 이륙(2026-10-14, `7e508db6`; 2026-12-11부터 대전에는 안 나옴 — 위 「전술 앵커는 손패로 오지 않는다」): 운반 시작 뒤 `op-kalts2.js TAKEOFF_PRE` 0.667 s(CN 클라 이륙 클립 `Skill_3_Restart_Begin` 1 s의
   OnAttack — 비행 투사체가 나가는 순간) 동안 제자리에서 이륙 클립, 그 뒤 숨고 비행(그 전엔 즉시 숨음) → `render.md` 「Spine 클립 커버리지」 G.
   그동안 공격 없음은 공식과 같다(2026-11-17, 공식 클라 프리팹에서 확인): `StartTransporting` 능력(charpack `Others/Direction/Talents/-1`) 옆의 `BuffDuringCastingFixed`가
   시전 동안(`_timeMode` 1 = 클립 1초, `TAKEOFF_CLIP`) `kalts2_s_3[disarm]`(FORCE_DISARMED·INVINCIBLE)을 건다 — 휘두름이 끊기고, 떠나기 전 0.667초에도 피해를 받지 않는다(전에는 무적이 없었다).
   착지 뒤에는 스킬을 되살리는 `kalts2_s_3[restore]`가 `RespawnBorn`(클립 `Skill_3_Restart_End` 1초, `OnAttack` 없음 → 대기 상한까지)을 틀고, 그 `BuffDuringCastingFixed`
   `kalts2_s_3[respawn_anim]`(FORCE_DISARMED)이 1초 동안 공격을 막는다(`LAND_CLIP`; 전에는 착지하자마자 쳤다). 같은 꼴 훑기는 `sim.md` 「즉발 스킬의 시전」 벨로네 줄 아래.
 - 테스트: `test/content/op_{kalts2,clemnt,aglna2}.test.js`(체크리스트의 은신 적 범위 피해 3개 포함), `test/content/heal-triggers-023.test.js`(S2 발동),
-  `test/match/feedback5-we2-placement.test.js`(#26 战术锚点), `test/content/feedback5-we2-summon-hand.test.js`(#24 표식), golden `diy-009`…`diy-011`(새 시나리오, 다른 가족 변화 없음).
+  `test/match/feedback5-we2-placement.test.js`(战术锚点 손패 없음, 손패로 준 자료에서 #26 배치 칸), `test/content/feedback5-we2-summon-hand.test.js`(#24 표식), golden `diy-009`…`diy-011`(새 시나리오, 다른 가족 변화 없음).
 
 ## 선발 추가 酒神 (2026-10-26, 관리자 결정)
 - 관리자 결정 2026-10-26: 선발에 酒神(`char_1042_phatm2`, 6성 서포터 巫役)을 넣는다(`LOCAL_DIY_PICKS` 끝). 새 시즌에 오퍼레이터가 늘 때 지금 절차로

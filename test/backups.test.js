@@ -285,9 +285,10 @@ test('DIY: the 47 owned 6★ picks (shared/local-diy.js) — a form at every slo
   assert.deepEqual([stone.placeable, stone.variants['char_2027_wang@2/60/7/3'].sources], [true, ['talent', 'skill', 'display']]);
   const shade = backups.tokens.token_10035_wisdel_wward;
   assert.deepEqual([shade.placeable, shade.variants['char_1035_wisdel@2/60/7/3'].sources], [false, ['talent', 'display']]);
-  // 凯尔希·思衡托's 战术锚点 a hand piece (S3's overrideTokenKey, displayed); 予愿安洁莉娜's “一会儿见！” S3's own marker, never a hand piece
+  // 凯尔希·思衡托's 战术锚点 (S3's overrideTokenKey, displayed): HIDDEN in the shop state that lists it, so no hand piece; 予愿安洁莉娜's
+  // “一会儿见！” S3's own marker, never a hand piece
   const anchor = backups.tokens.token_10068_kalts2_mtship;
-  assert.deepEqual([anchor.placeable, anchor.rangedTilesOnly, anchor.ownerRangeOutside, anchor.variants['char_1052_kalts2@2/60/7/3'].sources], [true, true, true, ['display']]);
+  assert.deepEqual([anchor.displayType, anchor.placeable, anchor.rangedTilesOnly, anchor.ownerRangeOutside, anchor.variants['char_1052_kalts2@2/60/7/3'].sources], ['HIDDEN', false, true, true, ['display']]);
   assert.equal(backups.tokens.token_10071_aglna2_agairp.placeable, false);
 });
 

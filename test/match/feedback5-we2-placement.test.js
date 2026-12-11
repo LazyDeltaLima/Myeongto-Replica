@@ -2,7 +2,7 @@
 // #22 望's 棋子 go on any tile class (PRTS 棋子 部署位置 "全部位", 备注 "游戏内召唤物信息与实际不符（显示为仅部署在近战位）").
 // #26 凯尔希·思衡托's 战术锚点 only on a ranged tile outside her attack range (PRTS 战术锚点 特性 "仅可以部署在凯尔希·思衡托攻击范围外的
 // 远程位") — server (PlayerState._legal / summonExcluded, board.js 'high'), the client mirror (gameLogic canPlace) and the
-// re-orientation lift. (Mon3tr's 重构体 inside her range went with upstream's picks this server does not offer.)
+// re-orientation lift; the mode deals none (HIDDEN in the shop state), so the rule runs on the record as a hand piece. (Mon3tr's 重构体 inside her range went with upstream's picks this server does not offer.)
 // Run: node --test test/match/feedback5-we2-placement.test.js
 
 import { test } from 'node:test';
@@ -19,9 +19,9 @@ const WANG = 'char_2027_wang';
 const STONE = 'token_10064_wang_stone1';
 
 /** A solo match whose human slots `picks`, in its first prep on `stage` (战场#01: 3 高台 tiles) with an empty board and hand. */
-function prep(picks, seed = 2101, stage = 'act2autochess_m01') {
+function prep(picks, seed = 2101, stage = 'act2autochess_m01', data = DATA) {
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: picks }];
-  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed }).start();
+  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed, data }).start();
   h.toPrep(1);
   h.setStage(stage);
   const ps = h.ps('p_0');
@@ -102,12 +102,30 @@ function freeTiles(ps, piece) {
   return out;
 }
 
-test('#26 凯尔希·思衡托\'s 战术锚点 (S3): only on a ranged tile outside her attack range; re-oriented so that her range covers it, it goes back to the hand', () => {
+test('凯尔希·思衡托\'s 战术锚点 is no hand piece: the shop state that lists it has it HIDDEN (docs/rules/diy.md 「선발 추가 3명」) — with no skill of hers does one join the hand, the next round start included', () => {
+  assert.deepEqual([DATA.backups.tokens[ANCHOR].displayType, DATA.backups.tokens[ANCHOR].placeable], ['HIDDEN', false]);
+  for (const skillIndex of [0, 1, 2]) {
+    const { m, ps } = prep({ [T5A]: { charId: KALTS2, skillIndex } }, 2102, 'act1autochess_m03');
+    const kal = placeDiy(m, ps, T5A, [12, 5]);
+    assert.deepEqual(ps.gd.chess(kal.id).tokens, [ANCHOR], 'the record names it');
+    const tokens = () => [...ps.hand, ...ps.temp, ...ps.board.values()].filter((p) => p && p.kind === 'token');
+    assert.deepEqual(tokens(), [], `S${skillIndex + 1}: placed`);
+    ps.grantTokensFor(kal);   // as every round start does (player/round.js)
+    assert.deepEqual(tokens(), [], `S${skillIndex + 1}: a round start`);
+    checkInvariants(m);
+    m.dispose();
+  }
+});
+
+/** The game data with her anchor as a hand piece (a table that shows it, DEFAULT): the placement rule of its text. */
+const HAND_ANCHOR = { ...DATA, backups: { ...DATA.backups, tokens: { ...DATA.backups.tokens, [ANCHOR]: { ...DATA.backups.tokens[ANCHOR], displayType: 'DEFAULT', placeable: true } } } };
+
+test('#26 凯尔希·思衡托\'s 战术锚点 as a hand piece: only on a ranged tile outside her attack range; re-oriented so that her range covers it, it goes back to the hand', () => {
   const rec = DATA.backups.tokens[ANCHOR];
   assert.deepEqual([rec.position, rec.ownerRangeOutside, rec.rangedTilesOnly, rec.ownerRange], ['RANGED', true, true, false]);
   // act1 m03: 高台 at (10, 3), (10, 4), (11, 7), (11, 8); she stands on the ground at (12, 5), facing RIGHT — her y-6 takes
   // (11, 7) in and leaves the other three out
-  const { h, m, ps } = prep({ [T5A]: { charId: KALTS2, skillIndex: 2 } }, 2102, 'act1autochess_m03');
+  const { h, m, ps } = prep({ [T5A]: { charId: KALTS2, skillIndex: 2 } }, 2102, 'act1autochess_m03', HAND_ANCHOR);
   const map = ps.deployMap();
   const highs = [...map].filter(([, v]) => v === 'ranged').map(([k]) => parseKey(k));
   assert.ok(highs.length >= 2, 'the stage has 高台 tiles');

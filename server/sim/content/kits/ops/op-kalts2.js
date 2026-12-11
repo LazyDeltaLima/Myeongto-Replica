@@ -81,6 +81,9 @@
 //   攻击范围外的远程位": the data's `ownerRangeOutside` / `rangedTilesOnly`, enforced by the match, 0.2.0 WE2): 无敌 and never targeted ("不会受到攻击"), no attack, blocks nothing; its range (hers) is only shown.
 //   A placed piece is docked by content/tokens.js (a skill's summon: deployed for free at the battle start, then only when
 //   her S3 gives one and its 70 s redeploy time has passed, on its own tile).
+//   The mode deals no such piece: its shop state lists the anchor HIDDEN (data `placeable` false, docs/rules/diy.md 「선발 추가
+//   3명」), so in a match S3 gives an anchor nobody places and she stays on her tile — the transport above waits for a season
+//   whose table shows it.
 
 import { num, talentBb, skillRec, batMod, up, tellDir } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';

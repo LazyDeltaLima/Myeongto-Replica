@@ -51,6 +51,8 @@ const NO_MOVE = 'the dummies never move';
 /** The runs field her and her summons only. */
 const ALONE = 'the runs field no other operator';
 const DUMMY_HP = 'the dummies keep 1e9 HP';
+/** 凯尔希·思衡托 S3's transport: the shop state lists her 战术锚点 HIDDEN (docs/rules/diy.md 「선발 추가 3명」). */
+const NO_ANCHOR = 'S3 flies to a placed 战术锚点, and the mode deals none (data `placeable` false) — test/content/op_kalts2.test.js runs the flight';
 /** Her model's clip events (render/spine.js → AudioManager.spineEvent); the runs draw no model. */
 const SPINE = 'a Spine event of her model, and the runs draw none; the stand-in for a model without events (audio.js _spineStrike) takes only Attack_<n> / Skill_<k>_<n> values';
 
@@ -70,6 +72,10 @@ export const OUT_OF_REACH = {
     'ON_CUSTOM_TRIGGER.mcnist_s_2_shield': 'the break of an S2 屏障 (op-mcnist.js shieldBreak `k` mcnist:s2shield), and no dummy deals damage',
   },
   char_1052_kalts2: {
+    'ON_UNIT_BORN.token_10068_kalts2_mtship': NO_ANCHOR,
+    'ON_ABILITY_START.char_1052_kalts2.T.-1': NO_ANCHOR,
+    'ON_PROJECTILE_REACH.projectile_chr_kalts2_s3_2': NO_ANCHOR,
+    'ON_BUFF_START.kalts2_respawn_range': NO_ANCHOR,
     // S2's HealAlly child (op-kalts2.js s2CanAttack): with no enemy to select in her y-11
     'ON_ABILITY_ON.char_1052_kalts2.attack.4.2': 'S2 shoots an ally only with no enemy in her range, and the dummies stand until her 10 S2 shots are spent',
     'ON_PROJECTILE_REACH.projectile_chr_kalts2_s2_heal': 'S2\'s shot at an ally (its heal\'s impact, audio.js _healImpact), and only with no enemy in her range while S2 runs',

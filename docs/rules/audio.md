@@ -736,7 +736,8 @@
     `evadeReady`. 기절·침묵 뒤 다시 켜지는 일은 공식에도 없다: 이 버프는 `isSilenceable`·`isStunnable`·`isFreezable`·`isLevitatable`이 모두 거짓이라 `Buff._UpdateIsEnabledIfNotFinished`가 끄지 않음(공식 클라에서 확인).
   - 위셔델의 혼령의 그림자: 스킬 `sktok_wisdel_wward`(RangedAttack)의 ON = 쏠 때 → fx `burst`에 착탄음과 함께(sim은 쏘기와 맞히기가 한 순간).
   - 켈시 에스페란타 S3: 수송 시작(`Talents/-1` StartTransporting START → fx `kalts2Takeoff`), 비행 `projectile_chr_kalts2_s3_2` REACH와 착지 재배치
-    (`CommonAbility/RespawnBorn` BuffDuringCastingFixed audioSignal `kalts2_respawn_range`) → 둘 다 fx `teleport`.
+    (`CommonAbility/RespawnBorn` BuffDuringCastingFixed audioSignal `kalts2_respawn_range`) → 둘 다 fx `teleport`. 2026-12-11부터 앵커가 손패로 오지 않아 이 셋과 앵커 BORN은
+    대전에 안 나온다(`diy.md` 「선발 추가 3명」, 도달 시험 `OUT_OF_REACH`).
   - 안젤리나 더 멜로우 위시(CN 클라): 모델의 `AudioWhenPlayAnimation`이 클립 Born·Skill_1_Begin → `aglna2_born`, Skill_2_Begin → `aglna2_s_2[Begin]`,
     Skill_3_Restart_Begin → `aglna2_restart`(`ON_PLAY_ANIMATION`, 이 뱅크 셋뿐) — 배치(비행 착지는 안 냄)·S1 시작·S2 활공의 吟唱 끝(`ChantWithProjectileBeforeSkill`
     `_afterEndAnim` Skill_2_Begin → fx `dash`의 `chant`초 뒤)·S3 귀환 비행 시작(`RestoreAbility` 클립, fx `aglnaFlight` `signal: 'comeback'`)에 sim 순간으로

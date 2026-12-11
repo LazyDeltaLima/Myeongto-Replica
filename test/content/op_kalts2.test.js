@@ -2,7 +2,9 @@
 // server/sim/content/kits/ops/op-kalts2.js) and her summon 战术锚点 (token_10068_kalts2_mtship), fielded the production way (a
 // DIY slot + its `diy` pick; the anchor as a token piece of hers) in every form: tiers 5 / 6, normal (E2 Lv1, skill rank 4)
 // and elite (E2 Lv60, rank 7) — she has no module. Every number is read back from data/backups.json (the form of that slot
-// status, the token's variant); the fidelity checklist of kits/README.md item by item.
+// status, the token's variant); the fidelity checklist of kits/README.md item by item. The mode deals no anchor (HIDDEN in
+// the shop state, data `placeable` false: she stays — the S3 case without one, and test/match/feedback5-we2-placement.test.js);
+// the cases with an anchor pin the kit's path for a hand piece, on the record as a hand piece (HAND_ANCHOR).
 // Run: node --test test/content/op_kalts2.test.js
 
 import { test } from 'node:test';
@@ -21,6 +23,8 @@ const KALTS2 = 'char_1052_kalts2';
 const ANCHOR = 'token_10068_kalts2_mtship';
 const FORMS = BACKUPS.units[KALTS2].forms;
 const TOKEN = BACKUPS.tokens[ANCHOR];
+/** The anchor as a table that shows it (DEFAULT) would have it: a hand piece, docked as a skill's summon. */
+const HAND_ANCHOR = { ...TOKEN, displayType: 'DEFAULT', placeable: true };
 const SLOT = { 5: 'chess_char_5_diy1_a', 6: 'chess_char_6_diy1_a' };
 const S1 = 'skchr_kalts2_1', S2 = 'skchr_kalts2_2', S3 = 'skchr_kalts2_3';
 const statusKey = (tier, elite) => (elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0');
@@ -46,7 +50,7 @@ function field({ tier = 5, elite = false, skill = 0, anchor = null, others = [],
   if (anchor) units.push({ uid: 2, kind: 'token', tokenId: ANCHOR, ownerUid: 1, row: anchor.row, col: anchor.col, dir: anchor.dir ?? 'RIGHT' });
   const log = [];   // heal / damaged in the order they happen
   const h = makeBattle({
-    defs: { enemies: ENEMIES }, timeLimit: 900, autoFinish: false, seed,
+    defs: { enemies: ENEMIES, tokens: { [ANCHOR]: HAND_ANCHOR } }, timeLimit: 900, autoFinish: false, seed,
     flags: { dpInit: dp, dpPerSec: 0, dpMax: 999 },
     hooks: ['damaged', 'heal', 'skillStart', 'skillEnd', 'statusApplied', 'death', 'deploy', 'blocked'], captureNoisy: true,
     units: [...units, ...others],
@@ -91,7 +95,7 @@ test('凯尔希·思衡托 in every 自选 form: her operator kit (all three ski
   }
   // the numbers of the forms (zh_CN): E2 Lv1 1393 / 433 / 220, E2 Lv60 1543 / 501 / 257; the anchor 2235 HP, 3 DP, 70 s
   assert.deepEqual([FORMS['2/1/4/0'].stats.maxHp, FORMS['2/1/4/0'].stats.atk, FORMS['2/60/7/1'].stats.maxHp, FORMS['2/60/7/3'].stats.atk], [1393, 433, 1543, 501]);
-  assert.deepEqual([variantOf(5, false).stats.maxHp, variantOf(6, true).stats.cost, TOKEN.placeable], [2235, 3, true]);
+  assert.deepEqual([variantOf(5, false).stats.maxHp, variantOf(6, true).stats.cost, TOKEN.placeable], [2235, 3, false]);
 });
 
 test('a 自选 pick: 凯尔希·思衡托 is offered at tiers 5 and 6 (she has a kit) and a roster with her passes validateDiyPicks', () => {

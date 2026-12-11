@@ -1162,7 +1162,7 @@ export function summonTiles(trec, owner, ownerRec, stageId, units) {
  * unblocked flyer in her range). 自选 pieces at their elite tier-6 form, laid out as diyScenarios does with the directions
  * given, against the round's real wave twice over (+ `flyers`: flying kinds, one every 4 s from 12 s); `at` pins a piece's tile;
  * a `anchor` piece adds her 战术锚点 on the nearest ranged tile outside her attack range ("仅可以部署在凯尔希·思衡托攻击
- * 范围外的远程位"). Only tools/fx-golden.mjs runs them: a change here moves no battle digest.
+ * 范围外的远程位"; the mode deals none, the summon being HIDDEN: the scenario pins her kit's and effects' path for one). Only tools/fx-golden.mjs runs them: a change here moves no battle digest.
  * `fxpath-summon-<code>` (2026-11-04): every 自选 pick with a hand-placed summon, generated from the data so a new pick joins by
  * itself, with its pieces placed by their rules (summonTiles) — the diy family places none, so a kit's turn to its piece, its
  * mark, its auras and what they fire ran in no golden battle (涤火杰西卡's shell).
@@ -1186,7 +1186,7 @@ export function fxPathScenarios() {
   ];
   for (const charId of LOCAL_DIY_PICKS) {
     const summons = Object.values(data.backups.tokens).filter((t) => t.placeable && (t.owners || []).some((o) => o.split('@')[0] === charId)).map((t) => t.tokenId);
-    if (!summons.length || charId === 'char_1052_kalts2') continue;   // fxpath-kalts2-s3 above is hers
+    if (!summons.length) continue;
     const skillIndex = data.backups.units[charId].forms[Object.keys(data.backups.units[charId].forms)[0]].skills.length - 1;
     FXP.push({ id: `fxpath-summon-${charId.replace(/^char_\d+_/, '')}`, stageId: 'act1autochess_m01', modeId: 'mode_multi_normal', summons, pieces: [
       { chessId: 'chess_char_6_diy1_b', pick: { charId, skillIndex } },

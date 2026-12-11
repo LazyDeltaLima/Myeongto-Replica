@@ -1933,7 +1933,9 @@ const TOKEN_POSITION_CORRECTIONS = Object.freeze({
  * Summons no 卫戍协议 table's shop state (autoChessData.shopStateTokenDict) lists that a player places by hand: no entry is
  * read as the default display (`displayType` null, a hand piece when an owner makes and shows it). Every other summon a
  * season's table does not list takes the entry of another season's table (summonDisplayType), and one no table lists
- * stops the build: a new summon is placed here, with its reason, or the table that lists it is cached.
+ * stops the build: a new summon is placed here, with its reason, or the table that lists it is cached. A summon some
+ * season's table does list is no entry of this list: the build stops on one (凯尔希·思衡托's 战术锚点 stood here as a 盟约
+ * hand piece while 规程's table listed it HIDDEN, until 2026-12-11).
  */
 const UNLISTED_HAND_SUMMONS = Object.freeze({
   token_10041_cathy_catsld: '凯瑟琳 爬行号·防护单元: talent device placed by hand (DESIGN §20, playtest #6)',
@@ -1942,8 +1944,6 @@ const UNLISTED_HAND_SUMMONS = Object.freeze({
   token_10064_wang_stone1: '望 棋子: the hand stones (docs/rules/diy.md)',
   token_10066_closur_ourbase: '可露希尔 指挥中心: placed by hand (docs/rules/diy.md 선발 추가 W·오올헤약·클로저)',
   token_10069_mcnist_mcgraf: '机械师 结构性原理: placed by hand (docs/rules/diy.md)',
-  // 规程's table lists it HIDDEN; 盟约 keeps the hand anchor of 0.2.0 WE2 (O24, #26 placement) until that is settled
-  token_10068_kalts2_mtship: '凯尔希·思衡托 战术锚点: a hand piece in 盟约 (0.2.0 WE2, O24)',
 });
 
 /**
@@ -1967,14 +1967,17 @@ async function loadOtherShopStates() {
 /**
  * A summon's shop-state display (summonRecord `displayType`): the season's own entry; for a summon its table does not
  * list (a 自选 pick's summon newer than the table — 莫菲丝's 卡尔顿 is HIDDEN in 规程's table and missing from 盟约's), the
- * entry of another season's table; null for UNLISTED_HAND_SUMMONS. A summon no table lists stops the build (never a
- * default display: that made 卡尔顿 a hand piece).
+ * entry of another season's table; null for UNLISTED_HAND_SUMMONS (no table may list one). A summon no table lists stops
+ * the build (never a default display: that made 卡尔顿 a hand piece).
  */
 function summonDisplayType(ctx, tokenId) {
   const own = ctx.ac.shopStateTokenDict?.[tokenId];
   if (own) return own.tokenDisplayType || null;
-  if (Object.hasOwn(UNLISTED_HAND_SUMMONS, tokenId)) return null;
   const others = Object.entries(ctx.otherShopStates || {}).filter(([, dict]) => dict[tokenId]);
+  if (Object.hasOwn(UNLISTED_HAND_SUMMONS, tokenId)) {
+    if (others.length) throw new Error(`summon ${tokenId}: ${others.map(([id, d]) => `${id} lists it ${d[tokenId].tokenDisplayType}`).join(', ')} — take it out of UNLISTED_HAND_SUMMONS (docs/rules/diy.md 「선발 추가 3명」)`);
+    return null;
+  }
   const values = [...new Set(others.map(([, dict]) => dict[tokenId].tokenDisplayType || null))];
   if (values.length > 1) throw new Error(`summon ${tokenId}: the other seasons' shop states disagree (${others.map(([id, d]) => `${id} ${d[tokenId].tokenDisplayType}`).join(', ')}) — say which one ${SEASON} follows`);
   if (values.length === 1) return values[0];
@@ -2010,7 +2013,7 @@ function summonDisplayType(ctx, tokenId) {
  * tactical point could go anywhere). `ownerRangeOutside` (present when true): the token text "部署在…攻击范围外" — the
  * piece may only stand OUTSIDE its owner's attack range; `rangedTilesOnly` (present when true): "仅可以部署在…远程位" — only
  * on a ranged (高台) tile, the mode's "所有行动内远程干员可部署在近战位" being an operators' rule: 凯尔希·思衡托's 战术锚点
- * "仅可以部署在凯尔希·思衡托攻击范围外的远程位" (PRTS 战术锚点 特性; 0.2.0 WE2, O24). `ownerBeside` (present when true): an owner's
+ * "仅可以部署在凯尔希·思衡托攻击范围外的远程位" (PRTS 战术锚点 特性; 0.2.0 WE2, O24 — HIDDEN, so no hand piece is dealt). `ownerBeside` (present when true): an owner's
  * talent reads "…只能放置于…四周" — the piece may only stand on one of the four tiles next to its owner: 涤火杰西卡's 机动盾牌.
  * `abnormal` = tokenAbnormal (its prefab); `trapCategory` = tokenCategory (its prefab's root); `leavesWithOwner` = tokenLeaves
  * (its operator's buffs); `position` =
