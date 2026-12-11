@@ -3,7 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
 import { GameData } from '../../server/match/gamedata.js';
+import { getData } from '../../server/data.js';
 import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier } from './harness.js';
+
+const ACT3 = getData({ log: { info() {}, warn() {}, error() {} }, season: 'act3autochess' });
 
 /** Fill every free hand slot with distinct plain equipment (nothing merges), so a piece put into temp stays there. */
 function fillHand(ps) {
@@ -13,11 +16,18 @@ function fillHand(ps) {
   ps.recompute();
 }
 
-test('income = min(3 + r, 12) in every mode; funds are lost at prep end (band_cannot keeps them)', () => {
+test('income = min(3 + r, 11) in every mode; funds are lost at prep end (band_cannot keeps them)', () => {
   for (const modeId of ['mode_single_funny', 'mode_multi_normal', 'mode_multi_abyss']) {
     const gd = new GameData(DATA, modeId);
-    for (let r = 1; r <= 15; r++) assert.equal(gd.income(r), Math.min(3 + r, 12), `${modeId} R${r}`);
+    for (let r = 1; r <= 15; r++) assert.equal(gd.income(r), Math.min(3 + r, 11), `${modeId} R${r}`);
   }
+  for (const modeId of ['mode_single_1', 'mode_single_20', 'mode_multi_funny', 'mode_multi_abyss']) {
+    const gd = new GameData(ACT3, modeId);
+    assert.ok(ACT3.config.modes[modeId], modeId);
+    for (let r = 1; r <= 15; r++) assert.equal(gd.income(r), Math.min(3 + r, 11), `规程 ${modeId} R${r}`);
+  }
+  const fast = new GameData(ACT3, 'mode_single_funny');
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => fast.income(r)), [6, 7, 8, 9, 10, 11, 11, 11, 11], '规程 极速模拟: docs/rules/sim.md 「라운드 기본 자금」');
   const h = makeMatch({ mode: 'solo', seed: 2 }).start();
   h.toPrep(1);
   const ps = h.ps('p_0');

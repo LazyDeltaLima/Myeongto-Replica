@@ -48,7 +48,7 @@ Boss rounds: the battle continues past the timer. Merged team LP drains **1/s af
 
 | Item | Value | Tag |
 |---|---|---|
-| Income per round | **4, 5, 6, 7, 8, 9, 10, 11, 12, 12…** = `min(3+r, 12)`. The same in every mode (no FUNNY bonus). Paid at round start. | R1–R3 VERIFIED; +1/round and cap 12 ASSUMED (alt cap 10) |
+| Income per round | **4, 5, 6, 7, 8, 9, 10, 11, 11…** = `min(3+r, 11)`. The same in every mode (no FUNNY bonus). Paid at round start. | VERIFIED: R1–R3, and the cap of 11 at R13–R15 (2026-12-11, docs/rules/sim.md 「라운드 기본 자금」) |
 | Leftover funds | Lost at prep end, except band 坎诺特 (carry over; +1 if ≥5 left) | VERIFIED |
 | Buy operator | T1 **2** · T2 **3** · T3 **3** · T4 **3** · T5 **4** · T6 **4** | DATA |
 | Buy item | 1–5 by item (`purchasePrice` of the `_a` entry). Golden items are never sold in the shop. | DATA |

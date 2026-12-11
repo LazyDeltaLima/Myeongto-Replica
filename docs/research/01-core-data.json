@@ -9520,10 +9520,8 @@
    "R2": 5,
    "R3": 6,
    "verified": "R1-R3 by official intro long image + TW/CN screenshots",
-   "CAP": 12,
-   "capAssumed": true,
-   "capAlternative": 10,
-   "capRationale": "predecessor 卫戍协议(2024): +1/round, 上限12",
+   "CAP": 11,
+   "capVerified": "official recordings, 2026-12-11 (docs/rules/sim.md 「라운드 기본 자금」); until then 12, from the predecessor 卫戍协议 (2024). The builder's value is ROUND_INCOME in tools/build-data.mjs",
    "funnyBonus": 0,
    "funnyBonusNote": "official intro shows 4 funds at R1 in 标准; no bonus",
    "grantedBeforeSpecialPhase": true

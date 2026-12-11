@@ -52,8 +52,6 @@ const numOr = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const posIntOr = (v, d) => (Number.isInteger(v) && /** @type {number} */ (v) > 0 ? /** @type {number} */ (v) : d);
 
 export const DEFAULTS = Object.freeze({
-  income: [0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12, 12, 12, 12, 12, 12],
-  incomeCap: 12,
   chessPrice: /** @type {Readonly<Record<number, number>>} */ ({ 1: 2, 2: 3, 3: 3, 4: 3, 5: 4, 6: 4 }),
   sellPrice: 1,
   refreshPrice: 1,
@@ -401,14 +399,14 @@ export class GameData {
 
   // ---- economy --------------------------------------------------------------------------------------
 
-  /** @param {number} r */
+  /**
+   * The base funds of round `r`: the mode's own curve (规程 极速模拟), else the season's. Funds from bonds, traits,
+   * strategies and bounties come on top and are not capped by it.
+   * @param {number} r
+   */
   income(r) {
-    const round = this.srcRound(r);
-    const arr = Array.isArray(this.economy.income) ? this.economy.income : DEFAULTS.income;
-    const cap = numOr(this.economy.incomeCap, DEFAULTS.incomeCap);
-    const v = arr[round];
-    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return v;
-    return Math.max(0, Math.min(cap, 3 + round));
+    const curve = this.mode.income ?? this.economy.income;
+    return Array.isArray(curve) ? Math.max(0, numOr(curve[Math.min(this.srcRound(r), curve.length - 1)], 0)) : 0;
   }
 
   /** @param {string} id */

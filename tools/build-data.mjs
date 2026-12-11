@@ -5502,6 +5502,20 @@ const DEFAULT_ENEMY_MULTIPLIERS = {
 };
 
 /**
+ * The base funds paid at each round start: min(base + round, cap). No official table has them (the server pays them);
+ * they are read on official play, where the round-start banner 「获得 +X」 shows them. R1–R3 4 / 5 / 6: official intro and
+ * screenshots. Cap 11: 盟约 下半 R13–R15 (maintainer 2026-12-11, an official recording) and 规程 R8–R15 (recordings,
+ * upstream 3189aff4c). docs/rules/sim.md 「라운드 기본 자금」
+ */
+const ROUND_INCOME = { base: 3, cap: 11 };
+/** Modes of a season with their own curve: 规程 极速模拟 pays 6, 7, 8, 9, 10, then 11 (one recording, upstream 3189aff4c). */
+const SEASON_MODE_INCOME = {
+  act3autochess: { mode_single_funny: { base: 5, cap: 11 } },
+};
+/** index = round (0 unused), up to the Hidden Core's R15 */
+const incomeCurve = ({ base, cap }) => Array.from({ length: 16 }, (_, r) => (r === 0 ? 0 : Math.min(base + r, cap)));
+
+/**
  * Per-season changes of the round table (research 01 A3, by modeType × modeDifficulty).
  * 规程 single, provisional (maintainer decision 2026-11-14), from the enemy HP bars of one official CN match at grade 13
  * (绝境): R1 ≈ 0.79, R7 ≈ 1.20, R12 ≈ 1.39–1.52 and R13 ≈ 1.21 of the base HP (each from a known hit on an enemy not
@@ -5793,7 +5807,6 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
   const addendum = ctx.research.core?._criticAddendum || {};
   const multipliers = seasonEnemyMultipliers(addendum.enemyStatMultipliers || DEFAULT_ENEMY_MULTIPLIERS, SEASON);
   if (!addendum.enemyStatMultipliers) warn('config: using built-in enemy multiplier table (research 01 _criticAddendum missing)');
-  const incomeCap = addendum.incomePerRound?.CAP ?? 12;
   const DIFF_KEYS = { FUNNY: 'bloodPoint', NORMAL: 'bloodPointNormal', HARD: 'bloodPointHard', ABYSS: 'bloodPointAbyss' };
 
   const modes = {};
@@ -5869,6 +5882,11 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
     };
   }
 
+  for (const [modeId, curve] of Object.entries(SEASON_MODE_INCOME[SEASON] ?? {})) {
+    if (!modes[modeId]) throw new Error(`config: SEASON_MODE_INCOME names ${modeId}, which ${SEASON} does not have`);
+    modes[modeId].income = incomeCurve(curve); // this mode's own curve, read before economy.income
+  }
+
   const priceTable = act.shopCharChessInfoData || {};
   const chessPrice = {}, chessSell = {}, chessStatus = {};
   for (const [tier, rows] of Object.entries(priceTable)) {
@@ -5897,8 +5915,7 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
     seasonName: SEASON === DEFAULT_SEASON ? '卫戍协议：盟约' : ctx.seasonTitle ?? SEASON,
     modes,
     economy: {
-      income: Array.from({ length: 16 }, (_, r) => (r === 0 ? 0 : Math.min(3 + r, incomeCap))),
-      incomeFormula: `min(3 + round, ${incomeCap})`, incomeCap, incomeCapAlternative: 10, incomeAssumedAfterRound: 3,
+      income: incomeCurve(ROUND_INCOME),
       leftoverFundsLost: true, leftoverFundsKeptByBands: ac.constData?.noMoneyTipsBand || ['band_cannot'],
       chessPrice, chessSell, chessStatus,
       refreshPrice: act.constData.shopRefreshPrice,

@@ -10,7 +10,7 @@
 //                 progress when it is first seen at a prep end. No temp piece may outlive its due prep.
 //   prep end      leftover funds lost (carry bands excepted), temp resolved (only pieces due at a later prep stay),
 //                 reward offers expired
-//   round start   income = config income(r) (= min(3 + r, 12), r = the custom plan's source round) + pending funds, upgrade price −1 (floor 0) from R2,
+//   round start   income = gd.income(r) (the config's curve, r = the custom plan's source round) + pending funds, upgrade price −1 (floor 0) from R2,
 //                 temp not wiped (nothing overdue), offers earned after the last prep kept, frozen slots kept in
 //                 place (same id; chess slots keep their index, the item slot(s) follow the chess slots, so a
 //                 level-up moves them right), everything else rerolled with tier ≤ shop level from the unbanned pool,
@@ -164,7 +164,6 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
         const id = ps.playerId;
         const inc = incomeEv.get(ps);
         const want = gd.income(r);
-        if (want !== Math.min(3 + gd.srcRound(r), 12) && !gd.economy.income) fail(`income(${r}) ${want}`);
         if (!inc) fail(`${id}: no onIncome dispatch`);
         else {
           if (inc.initial.income !== want || inc.initial.pending !== p0) fail(`${id}: onIncome started with ${inc.initial.income}+${inc.initial.pending}, expected ${want}+${p0}`);
