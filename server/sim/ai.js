@@ -1862,6 +1862,7 @@ function enemyAttack(b, e, dt) {
   if (b.time < /** @type {number} */ (e.palsyUntil) - 1e-9) return false;     // 麻痹震颤 (PALSY_STOP): no new attack
   const targets = enemyTargets(e, attackTargets(b, e, radius, reach, own));
   if (!targets.length) return false;                  // ready, nobody in reach: no swing
+  if (!enemyBeforeAttack(b, e)) return false;         // its mode switched just before: no attack from the old one
   const t = attackTiming(e, TIMING);
   e.atkCd = e.s.interval;
   e.castLeft = t.action;
@@ -1886,6 +1887,21 @@ function enemyAttack(b, e, dt) {
 }
 
 /**
+ * The client's `Enemy.OnBeforeAttack` (ON_BEFORE_ATTACK), as enemy `e` picked what it casts — a normal attack, or (`skill`)
+ * a skill in its attack slot — and before the cast starts: the `enemyBeforeAttack` hook { enemy, skill }. A handler may
+ * switch the prefab mode (enemyMode): the normal attack picked was the old mode's, detached now, so its cast fails
+ * (`AbilityStandard.CastToTarget` asks `get_isReady` — attached) and the enemy picks again next tick, the new mode's attack
+ * ready. Returns whether the attack picked may still start.
+ * @param {Battle} b @param {Unit} e @param {boolean} [skill]
+ */
+function enemyBeforeAttack(b, e, skill = false) {
+  if (!b._hooks.enemyBeforeAttack) return true;
+  const mode = e.mode;
+  b.emit('enemyBeforeAttack', { enemy: e, skill });
+  return e.alive && e.mode === mode;
+}
+
+/**
  * The 'swing' 8th field of enemy `e`'s attack (enemyAttack, a kit's own swing): where its attack ability turns it as the
  * swing starts when not to its target (`DealWithFaceDirection`; the record's `face`, enemies.json attackAnim / its mode's) —
  * 'N' nowhere (0), 'D' its direction (2), 'F' its front (3) —, null for its target (1, 4).
@@ -1901,32 +1917,28 @@ export function enemySwingTurn(e) {
  * abilities run `SwitchMode` (docs/rules/sim.md 「일반 공격 타이밍」 「적의 모드 전환」): the old mode's abilities are
  * detached and the new mode's attached, each ready (`Ability.DoAttach` → `Ability.Reset`), so the new mode's next attack
  * waits for no cooldown; its attack ability, clip and timing are the new mode's (enemies.json `attackAnim.modes`,
- * attackRecordOf). An enemy's attack / combat state waits for the ability it last cast, attached or not
- * (`Enemy.States.CombatState.OnTick`: `m_combatAbilityCasted.isCasting`; the attack state likewise) and interrupts that one
- * as it exits (`OnExit` → `InterruptIfNot`). So the swing running — before or after its strike — is cut when the switch
- * restarts the state machine (`restartFsm`: the SwitchMode node's `_restartFSM`, most of them) or its ability is cut on
- * detach (`det`: `_interruptAbilityOnDetach`); otherwise it plays out, and the next swing (the new mode's) follows as it
- * ends. A skill cast running is cut by a restart too (공식 클라에서 확인 2026-11-14): `AttackWrapper.Cast` hands back the
- * ability it cast — the skill's when a skill was picked — and the attack state keeps it as `attackAbilityCasted`, which
- * `OnExit` interrupts (the combat state likewise), so the cast finishes INTERRUPTED (interruptEnemyCast: its stand ends,
- * its cooldown restarts). Without a restart the skill's own detach decides (`_interruptAbilityOnDetach` of the skill's
- * ability, its mode unknown to the data): the kit cuts it (节日爵士乐手). Returns whether the mode changed.
+ * attackRecordOf). The swing running — before or after its strike — is gone, whatever the switch (공식 클라에서 확인
+ * 2026-12-12): `Ability.DoDetach` always ends in `CleanupForNextCast`, which stops the ability's coroutines and clears its
+ * casting flag, and the enemy's attack / combat state waits only while the ability it last cast `isCasting`. Until then a
+ * switch without a state-machine restart let the swing play out. `restartFsm` (the SwitchMode node's `_restartFSM`)
+ * decides about a skill cast running (공식 클라에서 확인 2026-11-14): `AttackWrapper.Cast` hands back the ability it cast —
+ * the skill's when a skill was picked — and the attack state keeps it as `attackAbilityCasted`, which `OnExit` interrupts
+ * (the combat state likewise), so the cast finishes INTERRUPTED (interruptEnemyCast: its stand ends, its cooldown
+ * restarts). Without a restart only a skill of the old mode is detached (`Enemy.OnSwitchMode` → `EnemySkill.Detach`; a root
+ * skill plays on): the data does not name a skill's mode, the kit cuts it (节日爵士乐手). Returns whether the mode changed.
  * @param {Battle} b @param {Unit} e @param {string | null} [mode] @param {boolean} [restartFsm]
  */
 export function enemyMode(b, e, mode = null, restartFsm = true) {
   const m = mode == null || mode === e.def?.attackAnim?.mode0 ? null : mode;
   if ((e.mode ?? null) === m) return false;
-  const old = attackClipOf(e);
   e.mode = m;
   e.atkCd = 0;
   e.atkCdAlt = 0;
   e.atkCombat = false;
   if (restartFsm && e.castLeft > 0 && !e.castSwing) interruptEnemyCast(b, e);
-  if (restartFsm || old?.det) {
-    if (e.swing) cutSwing(e);
-    if (e.castSwing) { e.castLeft = 0; b._cutAttackStand(e); }
-    e.castSwing = false;
-  }
+  if (e.swing) cutSwing(e);
+  if (e.castSwing) { e.castLeft = 0; b._cutAttackStand(e); e.atkStandUntil = -Infinity; }
+  e.castSwing = false;
   return true;
 }
 
@@ -1958,6 +1970,7 @@ function enemySkillSlot(b, e) {
   b.emit('enemySkillSlot', c);
   if (!c.cast) return false;
   const dur = c.cast.dur > 0 ? c.cast.dur : 0;
+  enemyBeforeAttack(b, e, true);   // (a mode switched there has its attack's cooldown restarted by this cast too)
   e.atkCd = c.cast.atkCd ?? e.s.interval;
   enemyCastStand(b, e, dur);
   return true;

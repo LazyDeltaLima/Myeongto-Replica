@@ -330,9 +330,9 @@ function inAttackState(b, e) {
  * initial `initSp`, never refilled in this mode — the HUD shows it as bullets, `_showSpAsBulletMode`), two prefab modes,
  * Default and HeadShot, and the talent ShotBuff's buffs that move between them:
  * - enemy_spmode_check (every one), ON_BEFORE_ATTACK: with SP ≥ 1 in the first mode it switches to HeadShot, with less in
- *   HeadShot back to the first — no state restart, so the attack it comes before is still the old mode's and the next
- *   follows it at once (docs/rules/sim.md 「적의 모드 전환」: Enemy.CombatWrapper._DoCast). Run here as that attack is made
- *   (the 'attack' hook), on the SP it began with: the same switch, the same attack in the old mode.
+ *   HeadShot back to the first — the attack about to start was the old mode's, detached now: the new mode's starts the
+ *   next tick (docs/rules/sim.md 「적의 모드 전환」; the `castStart` hook). So it shoots HeadShot from its first attack on
+ *   while it has ammo, one each.
  * - enemy_melee_and_ranged_spmode_check (`idle`: 破阵者, 传令兵), every 0.1 s while unblocked and not in its attack state
  *   (inAttackState): SP ≥ 1 in the first mode → HeadShot, less in HeadShot → the first — so an unblocked one with ammo
  *   shoots at once, and one out of ammo with nobody in reach walks on in its first mode.
@@ -364,7 +364,6 @@ function pathfinder(ab, e, { meleeDefault = false, idle = false, hit, pick = nul
     iv: idle ? 0.1 : undefined,
     spawn(b, e2, a) {
       a.sp = init;
-      a.head = false;
       if (meleeDefault) /** @type {AttackProfile} */ (e2.profile).melee = true;
       /** @type {AttackProfile} */ (e2.profile).shot = 'none';
     },
@@ -373,30 +372,23 @@ function pathfinder(ab, e, { meleeDefault = false, idle = false, hit, pick = nul
       if (a.sp >= 1 && e2.mode !== HEAD) set(b, e2, true);
       else if (a.sp < 1 && e2.mode === HEAD) set(b, e2, false);
     },
-    // the attack about to be made is HeadShot's (its mode as it began: the switches below come after its strike)
-    before(c, b, e2, a) {
-      a.head = e2.mode === HEAD;
-      /** @type {AttackProfile} */ (e2.profile).deferHit = a.head;
-      if (a.head && pick && c.targets.length) {
+    // enemy_spmode_check, ON_BEFORE_ATTACK: the mode the SP calls for, whose attack swings in place of the one about to start
+    castStart(c, b, e2, a) { set(b, e2, /** @type {EnemyAbility & { sp: number }} */ (a).sp >= 1); },
+    before(c, b, e2) {
+      if (e2.mode === HEAD && pick && c.targets.length) {
         const t = pick(b, e2, c.targets);
         if (t) c.targets = [t];
       }
     },
     attack(c, b, e2, a0) {
       const a = /** @type {EnemyAbility & { sp: number }} */ (a0);
-      const was = a.head, sp = a.sp;
-      a.head = false;
-      if (was) {
-        const t = c.targets[0];
-        if (t) {
-          const x = t.x, y = t.y;
-          shoot(b, e2, t, shot, (u) => hit(b, e2, u, x, y), { hitDead: true });
-        }
-        a.sp = Math.max(0, a.sp - cost);
+      if (e2.mode !== HEAD) return;
+      const t = c.targets[0];
+      if (t) {
+        const x = t.x, y = t.y;
+        shoot(b, e2, t, shot, (u) => hit(b, e2, u, x, y), { hitDead: true });
       }
-      // enemy_spmode_check, on the SP this attack began with
-      if (sp >= 1 && !was) set(b, e2, true);
-      else if (sp < 1 && was) set(b, e2, false);
+      a.sp = Math.max(0, a.sp - cost);
     },
   }];
 }

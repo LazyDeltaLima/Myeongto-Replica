@@ -1727,7 +1727,7 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
   - **서리를 품은 파울비스트**(`enemy_10141_xdpeng_2`): 처음 失衡되면 `Speed` — 전환 `Skills/switch`의 `Skill` = `Die_3`(알이 깨짐), 그 뒤 `Idle_2`·`Move_2`·`Die_2`(공격 없음).
   - **블러드보일 정예 기사단원**(`enemy_1103_wdkght_2`): 쓰러진 적 10명을 채운 뒤 다음 공격부터 `Rage` — 그 모드 `Combat`의 `_animKey` `Skill`.
   - **잠수부**(`enemy_1158_divman`): 깊은 물에서 `Swim` — `Attack02`·`Idle02`·`Move02`(사망은 그대로), 나오면 첫 모드.
-  - **머드락**(`enemy_1511_mdrock`): 충전 5·6중첩에서 `Tier 4`·`Tier 5` — 그 모드 `Combat`의 `Attack_2`(`Tier 1`–`3`은 `Attack_1` 그대로). 전환은 공격 직전(ON_BEFORE_ATTACK)이라 그 휘두름은 옛 `Attack_1`로 끝나고 다음 휘두름부터 `Attack_2`.
+  - **머드락**(`enemy_1511_mdrock`): 충전 5·6중첩에서 `Tier 4`·`Tier 5` — 그 모드 `Combat`의 `Attack_2`(`Tier 1`–`3`은 `Attack_1` 그대로). 전환은 공격 직전(ON_BEFORE_ATTACK)이고 그 공격을 새 모드의 것으로 바꾸므로(sim.md 「적의 모드 전환」) 여섯째 휘두름부터 `Attack_2`.
   - **제트맨**(`enemy_2004_balloon`): 이륙한 동안 `Fly` — `Move`→`Move_02`, `Die`→`Die_02`(대기는 그대로). 모델의 `Take off`·`Land`는 트는 곳이 없다(`enemy_balloon_s[trigger]`·`[fly]`는 모드 전환과 이펙트만).
   - **눈의 아이**(`enemy_10138_xdsnow`): 失衡 동안 `Unbalanced` — `Die`→`Die_2`.
   - **간이 사육 원석충**(`enemy_10001_trslim`): 체력 절반 아래에서 영구히 `Run` — 전환 스킬 `Skills/StartRun`의 `Skill_Begin`(이 스킬 클립은 형태의 전환 클립으로 틂), 그 뒤 `Idle_B`·`Move_B`·`Die_B`·`Attack_B`.

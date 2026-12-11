@@ -1,8 +1,8 @@
 // test/sim/enemy-mode.test.js — an enemy's mode switch (the client's `Unit.SwitchMode`; docs/rules/sim.md 「일반 공격 타이밍」
 // 「적의 모드 전환」, server/sim/ai.js enemyMode): the new mode's attack ability attaches ready (no cooldown waited) with its
-// own clip and timing (data/enemies.json `attackAnim.modes`); a switch that restarts the state machine, or detaches an
-// ability that cuts on detach (`det`), cuts the swing running; otherwise the enemy waits for that swing (the state waits
-// for the ability it last cast) and swings the new mode's attack as it ends. A mode with no attack ability attacks not.
+// own clip and timing (data/enemies.json `attackAnim.modes`); the swing running is gone with any switch, whether or not it
+// restarts the state machine (`Ability.DoDetach` ends in `CleanupForNextCast`), and one at ON_BEFORE_ATTACK replaces the
+// attack about to start. A mode with no attack ability attacks not.
 // Run: node --test test/sim/enemy-mode.test.js
 
 import { test } from 'node:test';
@@ -20,12 +20,12 @@ const BAT = 3;
 const near = (a, b, msg, ticks = 2) => assert.ok(Math.abs(a - b) <= ticks * TICK + 1e-9, `${msg}: ${a.toFixed(3)} vs ${b.toFixed(3)}`);
 
 /** A wall and one melee enemy on its tile (blocked at once): its first mode swings a 1 s clip (strike 0.4), M2 a 2 s one
- *  (strike 1.2), Bare has no attack ability. `det`: the first mode's attack cuts its swing on detach. */
-function field({ det = false } = {}) {
+ *  (strike 1.2), Bare has no attack ability. */
+function field() {
   const rec = {
     ...enemyRec({ key: 'enemy_md', hp: 1e9, atk: 100, bat: BAT, speed: 0 }),
-    attackAnim: { clip: 'Attack', dur: 1, hit: 0.4, ...(det ? { det: 1 } : null), mode0: 'Default',
-      modes: { M2: { clip: 'B_Attack', dur: 2, hit: 1.2, det: 1 }, Bare: null } },
+    attackAnim: { clip: 'Attack', dur: 1, hit: 0.4, mode0: 'Default',
+      modes: { M2: { clip: 'B_Attack', dur: 2, hit: 1.2 }, Bare: null } },
   };
   const h = makeBattle({
     defs: { chess: { t_wall: chessRec({ id: 't_wall', stats: { maxHp: 1e9, atk: 0, def: 0 }, skill: null }) }, enemies: { enemy_md: rec } },
@@ -65,27 +65,34 @@ test('a switch that restarts the state machine cuts the swing running: no strike
   done(h);
 });
 
-test('no restart, no `det`: the swing plays out, the enemy waits for its recovery, then the new mode at once', () => {
-  const { h, e } = field();
-  h.runUntil(() => !!e.swing, 5);
-  const s0 = h.b.time - TICK;
-  h.run(0.2);
-  enemyMode(h.b, e, 'M2', false);
-  assert.ok(e.swing, 'the swing goes on');
-  assert.ok(h.runUntil(() => strikes(h, e).length >= 2, 6), 'two strikes');
-  const [a, b2] = strikes(h, e);
-  near(a, s0 + 0.4, 'the old swing strikes on time');
-  // its 1 s clip ends at s0 + 1: the M2 swing starts then (not at s0 + 3, the old cooldown), its strike 1.2 s later
-  near(b2, s0 + 1 + 1.2, 'the new mode follows the old swing\'s end', 3);
-  done(h);
+test('no restart: the swing is gone all the same, before its strike or in its recovery, and the new mode swings at once', () => {
+  for (const wait of [0.2, 0.7]) {                 // before the 0.4 s strike · after it, inside the 1 s clip
+    const { h, e } = field();
+    h.runUntil(() => !!e.swing, 5);
+    h.run(wait);
+    const n = strikes(h, e).length, t0 = h.b.time;
+    assert.equal(n, wait < 0.4 ? 0 : 1);
+    enemyMode(h.b, e, 'M2', false);
+    assert.equal(e.swing, null, 'gone');
+    assert.ok(h.runUntil(() => strikes(h, e).length > n, 6));
+    near(strikes(h, e)[n], t0 + 1.2, `switched ${wait} s in: the next strike is M2's, its swing started at once`);
+    done(h);
+  }
 });
 
-test('no restart but the old ability cuts on detach (`det`): the swing is cut', () => {
-  const { h, e } = field({ det: true });
-  h.runUntil(() => !!e.swing, 5);
-  h.run(0.2);
-  enemyMode(h.b, e, 'M2', false);
-  assert.equal(e.swing, null);
+test('a switch just before an attack starts (ON_BEFORE_ATTACK): no attack of the old mode, the new mode\'s the next tick', () => {
+  const { h, e } = field();
+  const t0 = h.b.time;                             // (its first swing started in the first step)
+  const asked = [];
+  h.b.on('enemyBeforeAttack', (c) => {
+    asked.push([h.b.time, e.mode ?? null, c.skill]);
+    if (asked.length === 1) enemyMode(h.b, e, 'M2', false);
+  });
+  assert.ok(h.runUntil(() => strikes(h, e).length >= 2, 10));
+  assert.deepEqual(asked.map((x) => x.slice(1)), [[null, false], ['M2', false]], 'asked again for the new mode\'s attack');
+  near(asked[0][0], t0 + BAT, 'the switch comes as the next attack was due');
+  near(asked[1][0], asked[0][0] + TICK, 'the new mode picks its attack the next tick', 1);
+  near(strikes(h, e)[1], asked[1][0] + 1.2, 'the second strike is M2\'s');
   done(h);
 });
 
@@ -128,7 +135,7 @@ function arena(o = {}) {
 }
 const put = (h, key, pos) => h.spawn(key, { pos, routeIndex: 0, mods: { speedMul: 0 } });
 
-test('普通囚犯: R before its warning attack, L before its freeing one — each attack after a switch follows the last at once', () => {
+test('普通囚犯: its third attack is mode R\'s (the warning), the fourth L\'s (freed) — each in place of the attack due, no attack gained', () => {
   const h = arena();
   h.step();
   const e = put(h, 'enemy_1116_liprr', [9, 5]);
@@ -137,11 +144,9 @@ test('普通囚犯: R before its warning attack, L before its freeing one — ea
   const times = E.enemy_1116_liprr.talents.bb['confinement.times'];
   assert.ok(h.runUntil(() => modes.length >= times + 1, 120));
   assert.deepEqual(modes.slice(0, times + 1).map((x) => x[1]), [...Array(times - 2).fill(null), 'R', 'L', 'L']);
-  // the swing after a switch waits for the switching swing's end only: the clip (1.067 s) inside the (confined) interval
+  // a switch takes the place of the attack due (ON_BEFORE_ATTACK): the new mode's swing starts one tick later, no sooner
   const gap = (i) => modes[i][0] - modes[i - 1][0];
-  const clip = E.enemy_1116_liprr.attackAnim.dur;
-  assert.ok(gap(times - 1) < clip + 0.2, `the attack after R follows at once: ${gap(times - 1).toFixed(3)} s`);
-  assert.ok(gap(1) > clip + 0.5, `confined attacks wait the interval: ${gap(1).toFixed(3)} s`);
+  for (const i of [times - 2, times - 1]) near(gap(i), gap(1) + TICK, `the attack after switch ${i} waits the (confined) interval and a tick`, 1);
   done(h);
 });
 
@@ -236,7 +241,7 @@ test('沉沙: the last blade switches to Default without a restart — the next 
   const at = [];
   h.b.on('attack', (c) => { if (c.attacker === e) at.push([h.b.time, e.mode ?? null]); }, { priority: -100 });
   assert.ok(h.runUntil(() => at.length >= cnt + 2, 60));
-  assert.deepEqual(at.slice(0, cnt + 2).map((x) => x[1]), [...Array(cnt - 1).fill(null), 'Default', 'Default', 'Default']);
+  assert.deepEqual(at.slice(0, cnt + 2).map((x) => x[1]), [...Array(cnt).fill(null), 'Default', 'Default']);
   const clip = E.enemy_1207_sfji.attackAnim.dur, gap = (i) => at[i][0] - at[i - 1][0];
   assert.ok(gap(cnt) < clip + 0.2, `the swing after the last blade follows its end: ${gap(cnt).toFixed(3)} s`);
   assert.ok(gap(1) > clip + 0.5, `the others wait the interval: ${gap(1).toFixed(3)} s`);

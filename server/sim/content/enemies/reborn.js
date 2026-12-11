@@ -530,7 +530,7 @@ function kitDivider(ab) {
  * 沸血骑士团精锐: a GlobalAuraAbility on its own side (TargetValidator `targetSide` 1, every motion) — each of those enemies
  * knocked out (enemy_wdkght_t, ON_OWNER_KILLED) gives it a stack of ATK × (1 + `enhance.atk`) (MULTIPLIER) and ASPD
  * + `enhance.attack_speed` (ADDITION), at most `enhance.max_stack_cnt`; full, its next attack switches it to the mode Rage
- * (enemy_wdkght_t[switch_mode] ON_BEFORE_ATTACK, no FSM restart: the same attack, its Skill clip). The stacks are the client
+ * (enemy_wdkght_t[switch_mode] ON_BEFORE_ATTACK, no FSM restart: Rage's Combat swings in its place, the Skill clip). The stacks are the client
  * buff wdkght_t[enhance] (`fxTag`: its overrideEffectKey enemy_wdkght_skill_01_buff on it, render/fxstatus.js). The knock-out
  * that brings the stacks to the cap also puts on wdkght_t[effect] for good (enemy_wdkght_t: FilterByBuffStackCount EQUALS
  * `max_stack_cnt`, then CreateBuff — its overrideEffectKey enemy_wdkght_skill_01_start_03: the buff's `fxTag`).
@@ -548,7 +548,7 @@ function kitBloodKnight(ab) {
       if (A.n >= cap) b.addBuff(e, { key: 'ab:wdkghtFull', persist: true, visible: true, fxTag: 'buff:wdkght_t[effect]' });
     },
     // mode Rage's Combat swings Skill: the view's attack clip follows (render/units.js FORMS 'Rage')
-    before(_c, b, e, a) { if (/** @type {number} */ (a.n) >= cap && !a.rage) { a.rage = true; mode(b, e, 'Rage', false); setForm(b, e, 'Rage'); } },
+    castStart(_c, b, e, a) { if (/** @type {number} */ (a.n) >= cap && !a.rage) { a.rage = true; mode(b, e, 'Rage', false); setForm(b, e, 'Rage'); } },
   }];
 }
 

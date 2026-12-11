@@ -423,7 +423,7 @@ export function normAttackAnim(a) {
     // a ThreePart attack's first-attack begin clip (s) and its ability's `_escapeTime` (ai.js attackTiming / endSpell)
     begin: Number.isFinite(begin) && begin > 0 ? begin : 0,
     esc: Number.isFinite(esc) && esc > 0 ? esc : 0,
-    // a mode switch detaching the ability interrupts its cast (`_interruptAbilityOnDetach`; ai.js updateAlly, enemyMode)
+    // a mode switch detaching the ability interrupts its cast (`_interruptAbilityOnDetach`; ai.js updateAlly)
     det: a.det === 1,
     // a heal ability with `_isCont`: its heals are flagged continuous (ai.js doHeal → the 'heal' event's `cont`)
     ...(a.cont === 1 ? { cont: true } : null),

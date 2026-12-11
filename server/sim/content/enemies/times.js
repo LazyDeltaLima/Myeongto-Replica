@@ -46,11 +46,10 @@ function kitBlades(ab) {
     // the last blade spent (enemy_dead_spawn[sfji]: `cnt` falls at each hit, ON_ABILITY_FINISH with cnt ≤ 0 ends
     // enemy_sfji_atkup and runs SwitchMode 1, no restart — 공식 클라에서 확인 2026-11-20): the prefab's second mode Default
     // (无断刃模式, the same attack) attaches its attack ready, so the next swing follows as this one ends (ai.js enemyMode)
-    attack(c, b, e, a) {
-      if (/** @type {BladesAb} */ (a).used >= cnt) return;
-      if (++(/** @type {BladesAb} */ (a)).used < cnt) return;
+    attack(c, b, e, a) { if (/** @type {BladesAb} */ (a).used < cnt) /** @type {BladesAb} */ (a).used++; },
+    tick(b, e, a) {
+      if (!(cnt > 0) || /** @type {BladesAb} */ (a).used < cnt || e.castLeft > 0 || !mode(b, e, 'Default', false)) return;
       b.removeBuff(e, 'ab:blade');
-      mode(b, e, 'Default', false);
     },
     death(c, b, e, a) { if (c.reason === 'killed' && key) spawnChildren(b, e, key, Math.max(1, cnt + add * /** @type {BladesAb} */ (a).used), { spot: deadSpawnSpot(ab) }); },
   }];

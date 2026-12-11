@@ -1173,8 +1173,8 @@ describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/cont
   });
 
   test('寻路者传令兵 (规程): its HeadShot picks and the 3 × 3 shell of 寻路者破阵者 never take the flyer beside the ground wall', () => {
-    for (const key of ['enemy_1219_mtrbty', 'enemy_1216_cansld']) {
-      const { w, fly } = field([enemiesMod, bossesMod, simPatch], key, 40, 'act3autochess', 2); // (1 / 2 rounds of ammo: HeadShot once or twice)
+    for (const [key, ammo] of [['enemy_1219_mtrbty', 1], ['enemy_1216_cansld', 2]]) {
+      const { w, fly } = field([enemiesMod, bossesMod, simPatch], key, 40, 'act3autochess', ammo); // (a HeadShot for each round of ammo)
       assert.equal(fly.stats.taken ?? 0, 0, `${key}: the flyer is never hit`);
       assert.ok(w.stats.taken > 0, `${key}: the ground wall is`);
     }

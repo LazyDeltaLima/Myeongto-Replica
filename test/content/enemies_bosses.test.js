@@ -535,7 +535,7 @@ for (const key of ['enemy_1207_sfji', 'enemy_1207_sfji_2']) {
   // clip's damage frame, ai.js attackWindup — since 2026-10-10 once the swing of the 4th attack has played out: the client's
   // attack ability is ready only when its cooldown is over AND its cast has ended); GitHub #107: until 0.2.0 each attack
   // stacked another layer
-  test(`${nm(key)}: one ATK layer while it holds a blade, gone with the 4th attack (whose swing is followed at once by the next swing); unspent blades become 矛头 on death (at least 1)`, () => {
+  test(`${nm(key)}: one ATK layer while it holds a blade, gone as the 4th attack ends (whose swing is followed at once by the next swing); unspent blades become 矛头 on death (at least 1)`, () => {
     const per = tb(key, 'Atkup.atk') ?? tb(key, 'AtkUp.atk'), cnt = tb(key, 'DeadSpawn.cnt');
     const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
     h.step();
@@ -545,12 +545,13 @@ for (const key of ['enemy_1207_sfji', 'enemy_1207_sfji_2']) {
     h.runUntil(() => e.stats.attacks >= 2, 20);
     approx(e.s.atk, base * (1 + per), 1e-6, 'two blades spent: still one layer (never stacked)');
     h.runUntil(() => e.stats.attacks >= cnt, 20);
-    approx(e.s.atk, base, 1e-6, 'the last blade spent: 无断刃模式, no bonus');
     const tLast = h.b.time;
+    approx(e.s.atk, base * (1 + per), 1e-6, 'the last blade spent: the layer stays to the end of that swing');
     const wind = attackWindup(e), rest = attackStand(e).rest;
     assert.ok(wind > 0 && h.runUntil(() => e.stats.attacks >= cnt + 1, rest + wind + 0.2), 'the mode switch clears the attack interval: the next swing at once');
     assert.ok(Math.abs(h.b.time - tLast - rest - wind) <= 3 * h.TICK, `${h.b.time - tLast} s after the 4th attack: the rest of its swing (${rest} s) and the next wind-up (${wind} s)`);
     assert.ok(h.b.time - tLast < e.s.interval - 0.5);
+    approx(e.s.atk, base, 1e-6, '无断刃模式, no bonus (ON_ABILITY_FINISH of the last blade\'s attack)');
     const child = E[key].talents.bbStr['DeadSpawn.enemy_key'];
     killed(h, e, null);
     h.run(DEAD_SPAWN_WAIT);

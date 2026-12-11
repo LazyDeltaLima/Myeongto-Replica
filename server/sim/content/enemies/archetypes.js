@@ -384,14 +384,19 @@ const selfFear = (ab) => ({
   },
 });
 
+/** Prisoners' mode R: enemy_liberty[warning]'s trigger interval, s — the liberty listener comes on this long after the switch. */
+const WARNING_LISTEN = 0.05;
+
 /**
  * Prisoners (孤岛风云: 禁锢 → 解放). The official battle prefabs (local client battle/enm_pfb_*.ab) have three modes and the
  * buff templates (buff_template_data enemy_confinement, enemy_confinement[atk_cnt], enemy_liberty_listener[warning]) move
- * between them: the 禁锢终端 starts with `confinement.times` charges; before each attack (ON_BEFORE_ATTACK — here the
- * `before` hook: an attack 麻痹 interrupts never gets there, PRTS 拳师囚犯 "在持有麻痹的情况下，攻击不计数") one is spent, and
+ * between them: the 禁锢终端 starts with `confinement.times` charges; before each attack (ON_BEFORE_ATTACK — the `castStart` hook:
+ * not while it holds 麻痹, CheckAbnormalFlag — PRTS 拳师囚犯 "在持有麻痹的情况下，攻击不计数") one is spent, and
  * the one that leaves a single charge switches it to mode R, the warning — still confined, its collar light blinking
- * orange; before the next attack it switches to mode L, 【解放】, so the times-th attack already hits freed (PRTS
- * "进行第4次攻击前，切换至解放状态"; until 0.2.0 it was freed after that attack's damage). The model follows the mode
+ * orange. That switch detaches the attack about to start, so the next tick R's own attack starts instead; R's talent puts
+ * on the liberty listener only WARNING_LISTEN s later, so the ON_BEFORE_ATTACK after that one switches to mode L, 【解放】,
+ * and L's attack starts the tick after: the times-th attack already hits freed (PRTS "进行第4次攻击前，切换至解放状态";
+ * until 0.2.0 it was freed after that attack's damage). The model follows the mode
  * (setForm: UnitInfo `form`, render/units.js FORMS): the manifest's clips are the grey confined set, 'warning' the orange
  * set, 'liberty' the red one — the 'liberate' fx carries it (a community report of 2026-10-06: they came out of the gate
  * drawn freed and never changed).
@@ -411,8 +416,8 @@ function prisoner(ab, { freeAll = false } = {}) {
       atkPct: t('liberty.atk'), defIgnorePct: t('liberty.def_penetrate'), resFlat: t('liberty.magic_resistance'), hpRegen: t('liberty.hp_recovery_per_sec') } });
     setForm(b, e, 'liberty', 'liberate', forced ? { forced: 1 } : null);
     // the prefab's mode L (talent Liberty; R and the first mode hold Confinement): enemy_liberty_listener[warning]'s
-    // ON_BEFORE_ATTACK SwitchMode without a state restart — the attack it comes before plays out, the next follows it
-    // at once; a forced liberation (enemy_liberty_force) restarts the state machine
+    // ON_BEFORE_ATTACK SwitchMode without a state restart — L's attack starts in place of the one it came before (ai.js
+    // enemyBeforeAttack); a forced liberation (enemy_liberty_force) restarts the state machine
     mode(b, e, 'L', forced);
     if (freeAll && !stOf(b).freedAll) {
       // "第一次解放时同时解放全场敌人"
@@ -423,14 +428,17 @@ function prisoner(ab, { freeAll = false } = {}) {
   return {
     liberate,
     spawn(b, e, a) {
-      a.n = 0; a.free = false;
+      a.n = 0; a.free = false; a.warned = null;
       b.addBuff(e, { key: 'ab:confined', persist: true, visible: true, mods: { aspd: t('confinement.attack_speed'), defFlat: t('confinement.def') } });
     },
-    before(c, b, e, a0) {
-      const a = /** @type {EnemyAbility & { n: number }} */ (a0);
+    castStart(c, b, e, a0) {
+      const a = /** @type {EnemyAbility & { n: number, warned: number | null }} */ (a0);
       if (a.free) return;
-      if (++a.n >= times) liberate(b, e, a);
-      else if (a.n === times - 1) { setForm(b, e, 'warning'); mode(b, e, 'R', false); }   // (enemy_confinement[atk_cnt], no restart)
+      if (a.warned != null && b.time - a.warned >= WARNING_LISTEN) { liberate(b, e, a); return; }
+      if (e.hasBuff('palsy') || ++a.n !== times - 1) return;
+      a.warned = b.time;
+      setForm(b, e, 'warning');
+      mode(b, e, 'R', false);   // (enemy_confinement[atk_cnt], no restart)
     },
   };
 }

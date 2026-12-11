@@ -15,7 +15,8 @@
 //   handler) · hitOut(c,…) ('hit' from e, early) ·
 //   (`c.source` is null for 无来源 damage — element bursts; target-side reactions that must still fire, e.g. damage
 //   sharing, read `c.source || c.credit`, `credit` naming the unit that filled the gauge) ·
-//   before(c,…) (beforeAttack of e) · attack(c,…) · blocked(c,…) · killed(c,…) (return true = revived; the kill is then
+//   castStart(c,…) (enemyBeforeAttack of e: the client's ON_BEFORE_ATTACK, as a swing — or, `c.skill`, a skill in the
+//   attack slot — is about to start) · before(c,…) (beforeAttack of e, at the strike) · attack(c,…) · blocked(c,…) · killed(c,…) (return true = revived; the kill is then
 //   hidden from later 'kill' handlers) · death(c,…) · status(c,…) (statusApplied on e) · burst(c,…) (elementBurst on e)
 //   · tick(b,e,a,dt) every `iv` s (every tick when iv is 0) · skill: `cd`/`left`(=icd)/`cond`/`fire` (cooldown runs
 //   continuously; fires when ready, the enemy can act and `cond` holds — a skill of the enemy's table on an armed enemy
@@ -150,8 +151,9 @@ export { HOVER_KEYS, blinkForward } from './enemies/archetypes.js';
 /** @import { Tpl } from './bosses.js' */
 /**
  * The runtime model of the header, as the kits (enemies/*.js, bosses.js) build and read it. A hook gets the engine's
- * payload of its event (support/index.js HitEv, DamagedEv …; the two below are ai.js's and battle/blocking.js's).
+ * payload of its event (support/index.js HitEv, DamagedEv …; the three below are ai.js's and battle/blocking.js's).
  * @typedef {{ attacker: Unit, targets: Unit[], isSkill: boolean, profile: AttackProfile | null, signal?: string | null }} BeforeAttackEv
+ * @typedef {{ enemy: Unit, skill: boolean }} EnemyBeforeAttackEv
  * @typedef {{ blocker: Unit, enemy: Unit }} BlockedEv
  * `killed`: a handler that revives the enemy returns true and the dispatcher stops the event (`stopPropagation`).
  * @typedef {KillEv & { stopPropagation?: boolean }} KilledEv
@@ -195,11 +197,11 @@ export { HOVER_KEYS, blinkForward } from './enemies/archetypes.js';
  *   projAlive?(b: Battle, e: Unit, a: EnemyAbility): unknown,
  *   onCut?(b: Battle, e: Unit, a: EnemyAbility): unknown,
  *   dealt?: AbHook<DamagedEv>, taken?: AbHook<DamagedEv>, gauge?: AbHook<DamagedEv>, healed?: AbHook<HealEv>,
- *   hitIn?: AbHook<HitEv>, hitOut?: AbHook<HitEv>, before?: AbHook<BeforeAttackEv>, attack?: AbHook<AttackEv>,
+ *   hitIn?: AbHook<HitEv>, hitOut?: AbHook<HitEv>, castStart?: AbHook<EnemyBeforeAttackEv>, before?: AbHook<BeforeAttackEv>, attack?: AbHook<AttackEv>,
  *   blocked?: AbHook<BlockedEv>, killed?: AbHook<KilledEv>, death?: AbHook<DeathEv>, otherDeath?: AbHook<DeathEv>,
  *   status?: AbHook<StatusEv>, burst?: AbHook<BurstEv>, _acc?: number, casts?: number }} EnemyAbility
  * The hooks an ability may have (dispatch's `name`).
- * @typedef {'dealt' | 'taken' | 'gauge' | 'healed' | 'hitIn' | 'hitOut' | 'before' | 'attack' | 'blocked' | 'killed'
+ * @typedef {'dealt' | 'taken' | 'gauge' | 'healed' | 'hitIn' | 'hitOut' | 'castStart' | 'before' | 'attack' | 'blocked' | 'killed'
  *   | 'death' | 'otherDeath' | 'status' | 'burst'} AbHookName
  */
 /**
@@ -255,6 +257,7 @@ export function ensureInstalled(b) {
   b.on('elementBurst', (c) => onBurst(b, c), { priority: 50 });
   b.on('tick', (c) => onTick(b, c.dt), { priority: 50 });
   b.on('enemySkillSlot', (c) => onSkillSlot(b, c), { priority: 50 });
+  b.on('enemyBeforeAttack', (c) => { if (c.enemy.mem.ab) dispatch(b, c.enemy, 'castStart', c); }, { priority: 50 });
   b.on('enemySkillCut', (c) => onSkillCut(b, c), { priority: 50 });
   b.on('battleEnd', ({ result }) => { if (st.lpLoss > 0 && result) result.lpLoss = (result.lpLoss ?? 0) + st.lpLoss; });
   return st;

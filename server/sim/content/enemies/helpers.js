@@ -756,8 +756,8 @@ export function atCastEvent(b, e, s, fn, at = null) {
 
 /**
  * Enemy `e` switches to its prefab's mode `name` (null / the first mode's name = the first): the client's `SwitchMode` —
- * its new mode's attack abilities attach ready; the swing running is cut unless `fsm` is false (the node's `_restartFSM`
- * off) and its ability plays on when detached (ai.js enemyMode; docs/rules/sim.md 「일반 공격 타이밍」 「적의 모드 전환」). A kit
+ * its new mode's attack abilities attach ready and the swing running is gone; a skill cast running is cut unless `fsm` is
+ * false (the node's `_restartFSM` off) (ai.js enemyMode; docs/rules/sim.md 「일반 공격 타이밍」 「적의 모드 전환」). A kit
  * calls it where the client's buff or ability switches the mode.
  * @param {Battle} b @param {Unit} e @param {string | null} [name] @param {boolean} [fsm]
  */

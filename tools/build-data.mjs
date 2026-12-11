@@ -3118,7 +3118,7 @@ function enemyAttackAnim(manifest, spineId, timing = null, own = false, row = nu
   const speed = clip === named ? enemyKeySpeed(row, timing?.anim) : 1;
   const dur = speed === 1 ? len : r3(len / speed);
   const hit = at == null ? null : speed === 1 ? at : Math.min(dur, r3(at / (speed * speed)));
-  // (`det` 1: a mode switch that detaches this ability cuts its swing — `_interruptAbilityOnDetach`, ai.js enemyMode)
+  // (`det` 1: `_interruptAbilityOnDetach` — ai.js updateAlly; an enemy's swing is gone with any mode switch, enemyMode)
   return {
     clip, dur, ...(hit != null ? { hit } : {}), ...(speed !== 1 ? { speed } : {}), ...abilityTiming(timing), ...(timing?.det === 1 ? { det: 1 } : {}),
     // (`face`: where the ability turns the enemy as its swing starts when not its target — abilityFace; server/sim/ai.js

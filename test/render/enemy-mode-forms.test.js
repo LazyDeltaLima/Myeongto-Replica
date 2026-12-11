@@ -199,7 +199,7 @@ modelTest('潜水员 in deep water: mode Swim\'s Idle02 / Move02 / Attack02, its
   assert.deepEqual(r2.forms, [[null, 'Idle01']], 'out of it: Idle01 again');
 });
 
-modelTest('泥岩: Attack_1 until 5 charge stacks, mode Tier 4 / 5\'s Attack_2 from the next swing', 'enemy_1511_mdrock', async () => {
+modelTest('泥岩: Attack_1 until 5 charge stacks, mode Tier 4 / 5\'s Attack_2 from the 6th swing on', 'enemy_1511_mdrock', async () => {
   const ID = 'enemy_1511_mdrock';
   const h = arena([9, 5]);
   h.step();
@@ -209,8 +209,8 @@ modelTest('泥岩: Attack_1 until 5 charge stacks, mode Tier 4 / 5\'s Attack_2 f
   for (let i = 0; i < 80 && e.stats.attacks < 8; i++) { const x = play(h, e, v, 1); r.swings.push(...x.swings); r.forms.push(...x.forms); }
   const atk = r.swings.filter((c) => /^Attack_/.test(c));
   assert.deepEqual(r.forms.map((f) => f[0]), ['Tier 4', 'Tier 5'], 'Tier 4 at 5 stacks, Tier 5 at 6');
-  // ON_BEFORE_ATTACK switches the mode while the old mode's Combat swings on: the 6th swing is still Attack_1
-  assert.deepEqual(atk.slice(0, 8), ['Attack_1', 'Attack_1', 'Attack_1', 'Attack_1', 'Attack_1', 'Attack_1', 'Attack_2', 'Attack_2'], `${atk}`);
+  // ON_BEFORE_ATTACK switches the mode and the new mode's Combat swings in place of the old one's: the 6th swing is Attack_2
+  assert.deepEqual(atk.slice(0, 8), ['Attack_1', 'Attack_1', 'Attack_1', 'Attack_1', 'Attack_1', 'Attack_2', 'Attack_2', 'Attack_2'], `${atk}`);
 });
 
 modelTest('喷气人 taking off: mode Fly\'s Move_02 / Die_02 for its flight, its first clips after it', 'enemy_2004_balloon', async () => {

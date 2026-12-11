@@ -1741,19 +1741,18 @@ test('无畏掷弹兵: its first damage unblocked throws 4 bombs (ATK × 2 withi
 const MTRSNP = 'enemy_1213_mtrsnp', CANSLD = 'enemy_1216_cansld', MTRBTY = 'enemy_1219_mtrbty';
 const walls = (cells) => cells.map(([row, col], i) => ({ chessId: 't_wall', row, col, uid: i + 1 }));
 
-test('寻路者狙击手: ammo 1 — its first attack plain, the mode HeadShot right after it, two HeadShots (ATK × 2) on the one bullet, then plain again', () => {
+test('寻路者狙击手: ammo 1 — its first attack is the HeadShot (ATK × 2: ON_BEFORE_ATTACK switches the mode, whose attack takes its place), then plain', () => {
   assert.deepEqual([E3[MTRSNP].sp.initSp, E3[MTRSNP].talents.bb['shotbuff.attack@headshot_atk_scale'], E3[MTRSNP].talents.bb['shotbuff.attack@headshot_sp']], [1, 2, -1]);
   const { h, hits } = waveField([MTRSNP], walls([[10, 4]]));
   const e = put(h, MTRSNP, [10, 6], { tag: null });
   const atk = E3[MTRSNP].stats.atk;
-  h.runUntil(() => hits.length >= 5, 30);
-  assert.deepEqual(hits.slice(0, 5).map((x) => x.n / atk), [1, 2, 2, 1, 1], 'plain, HeadShot × 2 (the second on the SP the attack began with), plain');
-  assert.ok(hits[1].at - hits[0].at < E3[MTRSNP].stats.bat - 0.5, `the HeadShot follows the switch at once (${(hits[1].at - hits[0].at).toFixed(2)} s)`);
-  assert.ok(Math.abs(hits[2].at - hits[1].at - E3[MTRSNP].stats.bat) < 0.1, 'the second on its cooldown');
+  h.runUntil(() => hits.length >= 3, 30);
+  assert.deepEqual(hits.slice(0, 3).map((x) => x.n / atk), [2, 1, 1], 'one HeadShot for the one bullet, then plain');
+  assert.ok(Math.abs(hits[2].at - hits[1].at - E3[MTRSNP].stats.bat) < 0.1, 'on its cooldown');
   assert.ok(e.mode !== 'HeadShot' && e.mem.ab.list[0].sp === 0, 'out of ammo, its first mode');
 });
 
-test('寻路者破阵者: ammo 2 — unblocked it switches to HeadShot at once and lobs 3 shells (3 × 3 box, ATK × 1), then fights only its blocker', () => {
+test('寻路者破阵者: ammo 2 — unblocked it switches to HeadShot at once and lobs 2 shells (3 × 3 box, ATK × 1), then fights only its blocker', () => {
   assert.deepEqual([E3[CANSLD].sp.initSp, E3[CANSLD].stats.rangeRadius, E3[CANSLD].projModes.HeadShot.move], [2, 2.5, 'PARACURVE']);
   // the target 2.4 tiles away; one wall 1 tile beyond it (in the box, out of reach), one 2 tiles beyond (out of the box)
   const { h, hits } = waveField([CANSLD], walls([[10, 4], [10, 3], [10, 2]]));
@@ -1763,7 +1762,7 @@ test('寻路者破阵者: ammo 2 — unblocked it switches to HeadShot at once a
   const atk = E3[CANSLD].stats.atk;
   runFor(h, 30);
   const on = (uid) => hits.filter((x) => x.t === h.unit(uid));
-  assert.deepEqual([on(1).length, on(2).length, on(3).length], [3, 3, 0], 'three shells: the target and the wall in its box');
+  assert.deepEqual([on(1).length, on(2).length, on(3).length], [2, 2, 0], 'two shells: the target and the wall in its box');
   assert.ok(hits.every((x) => Math.abs(x.n - atk) < 1e-6), 'physical ATK × 1');
   assert.ok(e.mode !== 'HeadShot' && e.profile.melee, 'out of ammo: the melee mode');
   const n = hits.length;
@@ -1771,12 +1770,14 @@ test('寻路者破阵者: ammo 2 — unblocked it switches to HeadShot at once a
   assert.equal(hits.length, n, 'unblocked, its melee mode reaches nobody');
 });
 
-test('寻路者传令兵: HeadShot arts ATK × 1.5 and 15 s 缴械 + 沉默, the next on a unit without it; out of ammo, arts melee on its blocker', () => {
+test('寻路者传令兵: HeadShot arts ATK × 1.5 and 15 s 缴械 + 沉默, another\'s on a unit without it; out of ammo, arts melee on its blocker', () => {
   assert.deepEqual([E3[MTRBTY].talents.bb['shotbuff.attack@headshot_atk_scale'], E3[MTRBTY].talents.bb['shotbuff.attack@headshot_disarmed_duration']], [1.5, 15]);
   const atk = E3[MTRBTY].stats.atk;
   {
     const { h, hits } = waveField([MTRBTY], walls([[10, 4], [11, 5]]));
     put(h, MTRBTY, [10, 6], { tag: null });
+    h.runUntil(() => hits.length >= 1, 20);
+    put(h, MTRBTY, [10, 6], { tag: null });        // (one bullet each: another's shot)
     h.runUntil(() => hits.length >= 2, 20);
     const [a, b] = hits;
     assert.ok(a.t !== b.t, 'the second shot on the unit without 缴械');
@@ -1790,9 +1791,9 @@ test('寻路者传令兵: HeadShot arts ATK × 1.5 and 15 s 缴械 + 沉默, the
   // walking into its blocker: the shots first (in reach as it comes), then arts melee ATK × 1
   const { h, hits } = waveField([MTRBTY], walls([[10, 5]]));
   const e = put(h, MTRBTY, [10, 7], { move: true, tag: null });
-  h.runUntil(() => hits.length >= 4, 40);
+  h.runUntil(() => hits.length >= 3, 40);
   assert.ok(e.blockedBy === h.unit(1));
-  assert.deepEqual(hits.slice(0, 4).map((x) => x.n / atk), [1.5, 1.5, 1, 1]);
+  assert.deepEqual(hits.slice(0, 3).map((x) => x.n / atk), [1.5, 1, 1]);
 });
 
 const LTNHOR = 'enemy_1373_ltnhor', LTNCLR = 'enemy_1375_ltnclr', LTNDRU = 'enemy_1376_ltndru';

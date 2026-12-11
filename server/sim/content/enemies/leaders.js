@@ -353,13 +353,15 @@ function kitLeaderMisc(key, ab, e) {
         // 攻击时攻击力永久提升，最多六层: the blackboard ATK is per stack — the client buff enemy_mdrock_s_1[charge] (STACK,
         // maxStackCnt 6) is one buff whose ATK MULTIPLIER is the blackboard value × its stack count, so 6 stacks = 6 × atk
         // (PRTS 「攻击力+60%…最多叠加6层」; docs/rules/sim.md 「머드락(적) 공격 스택」, maintainer decision 2026-10-21)
-        attack(c, b, e2) {
-          // enemy_mdrock_s_1[persistent] ON_BEFORE_ATTACK: with 1 / 2 / 3 / 5 / 6 stacks before this attack's it switches
-          // to the mode Tier 1 / 2 / 3 / 4 / 5 (no fsm restart) — the Combat swinging plays on (`det` 0), the new mode's is
-          // ready at once; Tier 4 and 5 swing Attack_2
+        castStart(c, b, e2) {
+          // enemy_mdrock_s_1[persistent] ON_BEFORE_ATTACK: with 1 / 2 / 3 / 5 / 6 stacks before an attack (or a skill cast in
+          // its slot) it switches to the mode Tier 1 / 2 / 3 / 4 / 5 (no fsm restart) — that mode's Combat swings in place of
+          // the one about to start, the next tick (ai.js enemyBeforeAttack); Tier 4 and 5 swing Attack_2
           const tier = MDROCK_TIERS[/** @type {BuffRec | null} */ (e2.findBuff('ab:rockCharge'))?.stacks ?? 0];
-          // the view's attack clip follows from Tier 4 (render/units.js FORMS: Attack_2; the swing running keeps its clip)
+          // the view's attack clip follows from Tier 4 (render/units.js FORMS: Attack_2)
           if (tier && mode(b, e2, tier, false) && (tier === 'Tier 4' || tier === 'Tier 5')) setForm(b, e2, tier);
+        },
+        attack(c, b, e2) {
           b.addBuff(e2, { key: 'ab:rockCharge', refresh: 'stack', stacks: 1, maxStacks: 6, persist: true, mods: { atkPct: T(ab, 'charge.attack@enemy_mdrock_s_1[charge].atk') ?? 0 } });
         },
       }, skill(s, (b, e2) => /** @type {NonNullable<EnemyAbility['refresh']>} */ (bar.refresh)(b, e2, bar), { atStrike: true })];   // (artsBarrier's own)
