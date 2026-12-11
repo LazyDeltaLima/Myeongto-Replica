@@ -197,6 +197,7 @@ const SILENT_PHASES = new Set(['bombed', 'warning', 'larva', 'grown', 'feed', 'f
 export function fxSpec(kind, extra = {}) {
   const k = typeof kind === 'string' ? kind : '';
   if (k === 'phase' && typeof extra?.kind === 'string' && SILENT_PHASES.has(extra.kind)) return { a: 'none', c: 0xffffff };
+  if (k === 'haul') return { a: 'none', c: 0xffffff };   // (its pull's own fx shows it)
   if (k === 'teleport' && extra && extra.kind === 'parasite') return { a: 'none', c: 0xffffff };
   // 圣聆初雪's snow map changes that lay no talent layer (S1's line, an enemy clearing a tile): the tiles' own effects
   // only (render/fx/kitofficial.js), no stand-in zone on her

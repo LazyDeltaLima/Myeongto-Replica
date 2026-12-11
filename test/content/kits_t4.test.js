@@ -447,7 +447,7 @@ test('歌蕾蒂娅 S3: binds the farthest target, tornado pulses 85 % ATK arts e
   approx(far.findBuff(`glady:slow:${u.id}`).mods.moveMul, 1 + bb.move_speed, 1e-9);
   const x0 = far.x;
   h.runUntil(() => !u.skill.active, 20);
-  h.run(0.4);   // the closing FinalAttack's 捕网 (its OnAttack, 0.367 s)
+  h.run(1.8);   // the closing FinalAttack's 捕网 (its OnAttack, 0.367 s; 0.3 s to the net's place, then 1 s to her)
   const pulses = dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado') && c.target === far);
   assert.equal(pulses.length, Math.floor((D(id).skill.duration - 0.1) / bb.interval + 1e-9) + 1, 'one pulse as it forms, then every 1.5 s');
   approx(pulses[0].amount, u.s.atk * bb.atk_scale, 1e-6);
@@ -542,7 +542,7 @@ test('歌蕾蒂娅 S3: the closing 捕网 lands where the target stood at the ca
   h.step();
   const x0 = e.x;
   u.skill.end('test');
-  h.run(0.6);
+  h.run(1.4);
   assert.ok(e.x < x0 - 0.3, 'the net around the cast place pulls it');
   checkInvariants(h.b);
 });
@@ -561,9 +561,9 @@ test('歌蕾蒂娅 S3: the closing 捕网 pulls to 0.5 + random 0–0.3 tiles in
     const range = h.b.rng.range;
     h.b.rng.range = (a, b) => a + draw * (b - a) / 0.3;
     u.skill.end('test');
-    h.run(0.6);
+    h.run(1.5);
     h.b.rng.range = range;
-    approx(Math.hypot(far.x - u.x, far.y - u.y), want, 0.051, `draw ${draw}: stops ${want} from her (docs/rules/sim.md 「글래디아 S3 시작 순서」)`);
+    approx(Math.hypot(far.x - u.x, far.y - u.y), want - 0.1, 0.151, `draw ${draw}: stops ${want} from her (docs/rules/sim.md 「글래디아 S3 시작 순서」)`);
     checkInvariants(h.b);
   }
 });
@@ -1373,11 +1373,11 @@ test('elite (精锐) kits read the Lv7 blackboard: skill magnitudes differ from 
       h.step();
       const x0 = side.x, y0 = side.y;
       u.skill.activate('test', { free: true });
-      h.run(0.6);   // the first pulse only: as the tornado forms, 3 frames after the cast
+      h.run(0.8);   // the first pulse only: as the tornado forms, 3 frames after the cast; its pull lasts 0.5 s
       return Math.hypot(side.x - x0, side.y - y0);
     };
-    approx(pulled('chess_char_4_12_b'), Math.SQRT2 - 0.05, 0.02);
-    approx(pulled('chess_char_4_12_a'), 0.35 * Math.SQRT2, 0.02);
+    approx(pulled('chess_char_4_12_b'), Math.SQRT2 - 0.05, 0.12);
+    approx(pulled('chess_char_4_12_a'), 0.35 * Math.SQRT2, 0.06);
   }
 });
 

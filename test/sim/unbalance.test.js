@@ -8,12 +8,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
-import { PUSH_UNBALANCE, PULL_UNBALANCE, PULL_UNBALANCE_WEAK, UNBALANCE_MIN, PUSH_TILES, TICK } from '../../server/sim/constants.js';
+import { PUSH_UNBALANCE, PULL_UNBALANCE, UNBALANCE_MIN, PUSH_TILES, TICK } from '../../server/sim/constants.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import { canCast } from '../../server/sim/content/enemies/helpers.js';
 import { blinkForward } from '../../server/sim/content/enemies/archetypes.js';
 import { wallHold } from '../../server/sim/battle/displacement.js';
+import { runPull } from '../helpers/pull.js';
 
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 const WALL = chessRec({ id: 't_wall', profession: 'TANK', stats: { atk: 0, maxHp: 1e7, blockCnt: 0 }, rangeGrid: [[0, 0]], skill: null });
@@ -109,20 +110,20 @@ test('the row time stays when the 特效 column shortens the slide; a wall ends 
   assert.ok(near(w2.e.unbalanceUntil - t2, UNBALANCE_MIN), 'stopped at once: the 0.1 s floor (PRTS 失衡硬直)');
 });
 
+const PULL_WEAK = 0.5;
+
 test('a pull holds for its force window (推与拉): 1 s, 0.5 s below 受力等级 −1, to the end after the 急停; ≤ −3 nothing', () => {
-  for (const [force, mass, want] of [[1, 1, PULL_UNBALANCE], [0, 1, PULL_UNBALANCE], [-1, 1, PULL_UNBALANCE_WEAK], [-2, 1, 0]]) {
+  for (const [force, mass, want] of [[1, 1, PULL_UNBALANCE], [0, 1, 7 / 6], [-1, 1, PULL_WEAK], [-2, 1, 0]]) {   // (受力等级 −1 leaves it sliding 5 more steps)
     const { h, e } = field({ mass });
-    const t0 = h.b.time;
-    h.b.pull(e, force, { to: { x: 3, y: 10 } });
-    const got = Number.isFinite(e.unbalanceUntil) ? e.unbalanceUntil - t0 : 0;
+    const got = runPull(h.b, e, (onEnd) => h.b.pull(e, force, { to: { x: 3, y: 10 }, onEnd })).held;
     assert.ok(near(got, want), `力度 ${force} − 重量 ${mass}: ${got} s, want ${want}`);
   }
   // already inside the 急停 circle: no movement, the state for the whole window
   const { h, e } = field();
-  const t0 = h.b.time;
-  assert.equal(h.b.pull(e, 1, { to: { x: e.x - 0.3, y: e.y }, center: { x: e.x - 0.3, y: e.y } }), 0);
-  assert.ok(near(e.unbalanceUntil - t0, PULL_UNBALANCE), '急停 at once: still 1 s');
-  assert.ok(stillFor(h, e) >= PULL_UNBALANCE - 1e-9);
+  const at = { x: e.x - 0.3, y: e.y };
+  const { moved, held } = runPull(h.b, e, (onEnd) => h.b.pull(e, 1, { to: at, center: at, onEnd }));
+  assert.equal(moved, 0);
+  assert.ok(near(held, PULL_UNBALANCE), '急停 at once: still 1 s');
 });
 
 test('a 静态刚体 hit by a force > 0 gets the 0.1 s floor and never moves; 失衡免疫 never enters it', () => {
@@ -176,14 +177,15 @@ test('every push row holds its exact frames at 30 fps (6, 12, 24, 27, 32, 35) �
 });
 
 test('a 静态刚体 pulled is held for the pull\'s force window (1 s; 0.5 s below 受力等级 −1), a pushed one 0.1 s — never moved', () => {
-  for (const [kind, force, want] of [['pull', 1, PULL_UNBALANCE], ['pull', -1, PULL_UNBALANCE_WEAK], ['push', 3, UNBALANCE_MIN]]) {
+  for (const [kind, force, want] of [['pull', 1, PULL_UNBALANCE], ['pull', -1, PULL_WEAK], ['push', 3, UNBALANCE_MIN]]) {
     const s = field({ enemy: { motion: 'FLY' } });
     s.e.def = { ...s.e.def, staticBody: true };
     const x0 = s.e.x, t0 = s.h.b.time;
-    if (kind === 'pull') s.h.b.pull(s.e, force, { to: { x: 3, y: 10 } });
-    else s.h.b.push(s.e, force, { from: { x: s.e.x - 1, y: s.e.y } });
+    let held;
+    if (kind === 'pull') held = runPull(s.h.b, s.e, (onEnd) => s.h.b.pull(s.e, force, { to: { x: 3, y: 10 }, onEnd })).held;
+    else { s.h.b.push(s.e, force, { from: { x: s.e.x - 1, y: s.e.y } }); held = s.e.unbalanceUntil - t0; }
     assert.equal(s.e.x, x0, `${kind}: not moved`);
-    assert.ok(near(s.e.unbalanceUntil - t0, want), `${kind} 力度 ${force}: ${s.e.unbalanceUntil - t0} s, want ${want}`);
+    assert.ok(near(held, want), `${kind} 力度 ${force}: ${held} s, want ${want}`);
   }
 });
 
@@ -226,6 +228,7 @@ test('no skill, blink or scripted move while it lasts (失衡免疫 「失衡期
   // the skill gate and the blink
   const { h, e } = field();
   h.b.pull(e, 1, { to: { x: e.x - 0.3, y: e.y }, center: { x: e.x - 0.3, y: e.y } });    // 1 s, no movement
+  h.step(2);   // (the pull holds it from the step after the projectile reached it)
   assert.equal(canCast(e, false, h.b), false, 'canCast');
   const x0 = e.x;
   assert.equal(blinkForward(h.b, e, 1.5), null, 'blinkForward');
@@ -234,9 +237,9 @@ test('no skill, blink or scripted move while it lasts (失衡免疫 「失衡期
   assert.equal(canCast(e, false, h.b), true, 'after the state');
   // 枯朽之种 (a 静态刚体 flyer): the pull holds it before it enters the 2-tile launch range.
   const s = real('enemy_1269_nhfly', { units: [{ chessId: 't_wall', row: 10, col: 6 }], pos: [10, 8.2], move: true });
-  const t0 = s.h.b.time;
   s.h.b.pull(s.e, 3, { to: { x: 3, y: 10 } });
-  assert.ok(near(s.e.unbalanceUntil - t0, PULL_UNBALANCE));
+  s.h.step(2);
+  assert.ok(s.e.unbalanceUntil > s.h.b.time);
   const sx = s.e.x, sy = s.e.y;
   s.h.run(0.9);
   assert.ok(s.e.alive && near(s.e.x, sx) && near(s.e.y, sy), 'still where it was, not launched');

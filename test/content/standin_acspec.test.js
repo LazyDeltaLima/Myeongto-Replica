@@ -213,11 +213,13 @@ test('Misery S3 空间的归依 (山 / 锏): nothing at the battle start; knocke
     for (const c of burst) { approx(c.amount, atk * bb.atk_scale, `${id}: ${bb.atk_scale * 100} % ATK`); assert.equal(c.type, 'phys'); assert.ok(c.dmg.isSkill); }
     // the drag and the 停顿 ride a 0-damage hit on the ones nobody blocks
     assert.deepEqual(new Set(tagged(h, u, 'acspec:pull').map((c) => c.target)), new Set([diag, above]));
+    const slow = [diag, above].map((e) => e.findBuff('sluggish')?.timeLeft);
+    h.run(1);   // the drag lasts 1 s
     for (const e of [diag, above]) {
-      approx(Math.hypot(e.x - u.x, e.y - u.y), PULL_STOP_RADIUS, `${id}: dragged to her front (weight 0, 小力)`, 1e-3);
+      approx(Math.hypot(e.x - u.x, e.y - u.y), PULL_STOP_RADIUS - 0.1, `${id}: dragged to her front (weight 0, 小力)`, 0.1);
       assert.ok(Math.hypot(e.x - start.get(e)[0], e.y - start.get(e)[1]) > 0.2, `${id}: it moved`);
-      const s = e.findBuff('sluggish');
-      assert.ok(s && s.timeLeft > bb.sluggish - 0.1 && s.timeLeft <= bb.sluggish + 1e-9, `${id}: 停顿 ${bb.sluggish} s`);
+      const left = slow[e === diag ? 0 : 1];
+      assert.ok(left > bb.sluggish - 0.1 && left <= bb.sluggish + 1e-9, `${id}: 停顿 ${bb.sluggish} s`);
     }
     for (const e of [held, far, fly]) {
       assert.deepEqual([e.x, e.y], start.get(e), `${id}: ${e.defId} stays`);

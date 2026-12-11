@@ -30,17 +30,16 @@ export default {
             unit.mem.slchanFoes = null;
             for (const e of foes) {
               const sx = e.x, sy = e.y;
-              const moved = battle.pullToFront(e, unit, force);
+              // her harpoon (projectile_slchan_s2, a HarpoonProjectile); the module's damage by the distance as it lets go
+              battle.pullToFront(e, unit, force, { onEnd: (moved) => {
+                if (moved > 0 && num(tb.value) > 0 && e.alive) {
+                  battle.dealDamage(unit, e, { amount: num(tb.value) * moved / Math.max(0.01, num(tb.dist, 1)), type: 'arts', isSkill: true, canDodge: false, tags: ['drag'] });
+                }
+              } });
               battle.fx('pull', { x: e.x, y: e.y, id: e.id, fromX: sx, fromY: sy, src: unit.id });   // src: her harpoon's trail (render)
-              if (moved > 0 && num(tb.value) > 0) {
-                battle.dealDamage(unit, e, { amount: num(tb.value) * moved / Math.max(0.01, num(tb.dist, 1)), type: 'arts', isSkill: true, canDodge: false, tags: ['drag'] });
-              }
-              if (!e.alive) continue;
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'true', isSkill: true, tags: ['skill'] });
               if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });
             }
-            // her harpoon (projectile_slchan_s2, a HarpoonProjectile) stopping on a living target: she searches at once
-            if (foes.some((/** @type {Unit} */ e) => e.alive)) battle.searchBlockeeImmediate(unit);
           },
         },
       },

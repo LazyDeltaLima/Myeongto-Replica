@@ -1,8 +1,10 @@
 // server/sim/content/kits/ops/op-blkkgt.js — 锏 (char_4116_blkkgt) kit, tier 6.
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
+import { PULL_ORIGIN } from '../../../constants.js';
+import { attachShot } from '../../../projectiles.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
-import { num, tbb, parseN, live, ANY, enemiesIn, instantKind, pullToward } from '../shared/tier6.js';
+import { num, tbb, parseN, live, ANY, enemiesIn, instantKind } from '../shared/tier6.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -37,18 +39,13 @@ function blkkgt(bb, chess, def) {
   };
   // "持续将敌人中等力度地拖拽至自身中心，之后…较大力地拖拽至自身": the official 力度 − 重量 pulls (PRTS 推与拉: the last one
   // aims at her own tile centre, the others at the usual 拉力起点 half a tile ahead; 急停 0.6708 around her)
-  // each pull rides a projectile (HarpoonProjectile projectile_chr_blkkgt_s3 / _s3[end]): one stopping on a living target
-  // makes her search for enemies to block at once
+  // each pull rides a HarpoonProjectile attached to its target (projectile_chr_blkkgt_s3 / _s3[end]: it reaches the step
+  // after it leaves) that lets go as the enemy is there (`_stopAfterPulledBack`) — one already within 0.6708 is not pulled at all
   /** @param {Battle} battle @param {Unit} unit @param {number} force @param {boolean} [last] @param {readonly number[]} [keys] */
   const pull = (battle, unit, force, last = false, keys = skillKeys(unit)) => {
-    let held = false;
     const foes = enemiesIn(battle, unit, keys);
     if (!last && foes.length) battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'blkkgt:s3pull', n: foes.length });   // the Pull ability's projectile's HIT
-    for (const e of foes) {
-      if (last) pullToward(battle, unit, e, force); else battle.pullToFront(e, unit, force);
-      if (e.alive) held = true;
-    }
-    if (held) battle.searchBlockeeImmediate(unit);
+    for (const e of foes) attachShot(battle, unit, e, null, () => { if (e.alive && unit.alive) battle.pullToFront(e, unit, force, { origin: last ? 0 : PULL_ORIGIN, stopThere: true }); });
   };
   /** @type {Record<string, KitSkill>} */
   const skills = {

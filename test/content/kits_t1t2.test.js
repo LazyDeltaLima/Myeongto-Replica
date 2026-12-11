@@ -800,16 +800,18 @@ test('2_03 崖心 (hidden): 束缚链 drags max_target enemies to the front tile
   h.step();
   assert.ok(h.runUntil(() => u.skill.activations > 0, 2), 'cast');
   assert.ok(h.enemies().every((e) => e.x >= 6), 'the harpoon leaves at the OnAttack frame of her clip');
-  assert.ok(h.runUntil(() => h.enemies().some((e) => e.x < 6), u.skill.castTiming().strike + 0.2), 'pulled at the strike');
+  assert.ok(h.runUntil(() => h.enemies().some((e) => e.x < 6), u.skill.castTiming().strike + 0.8), 'pulled from the strike');
+  assert.equal(u.blocking.length, 0, 'nobody blocks an enemy in 失衡 (BLOCK_FREE)');
+  h.run(1);   // the pull lasts 1 s from the strike
   const pulled = h.enemies().filter((e) => e.x < 6);
   assert.equal(pulled.length, bb.max_target);
   // her harpoon stopping on a living target makes her search at once (Character.SearchBlockeeImmediate): the pulled
-  // enemies, 0.6708 from her (inside 0.7071), are blocked in the same tick, as many as she blocks
+  // enemies, at most 0.6708 from her (inside 0.7071), are blocked as it lets go, as many as she blocks
   assert.equal(u.blocking.length, Math.min(pulled.length, u.s.blockCnt), 'blocks the pulled enemies at once');
   assert.ok(u.blocking.every((e) => pulled.includes(e)));
   for (const e of pulled) {
     // 中力 vs weight 1 (受力等级 0): "必定拉至身前" — to the 急停 radius 0.6708 around her centre (PRTS 推与拉)
-    approx(Math.hypot(e.x - 4, e.y - 10), 0.6708, `at her front (${e.x},${e.y})`, 1e-6);
+    assert.ok(Math.hypot(e.x - 4, e.y - 10) <= 0.7072, `at her front (${e.x},${e.y})`);
     const tr = dealt(h, u, (c) => c.target === e && c.type === 'true');
     assert.equal(tr.length, 1);
     approx(tr[0].amount, u.base.atk * (1 + t.atk) * bb.atk_scale, 'dealt before she blocks (雪境猎手 still on)');

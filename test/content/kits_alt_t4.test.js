@@ -559,9 +559,11 @@ test('歌蕾蒂娅 S1 缺水的大洋裂断: charges; next attack atk_scale (×1
     const sk = dmgBy(h, u, (c) => c.dmg.isAttack && c.dmg.isSkill);
     assert.equal(sk.length, 1);
     approx(sk[0].amount, u.s.atk * bb.atk_scale * t1.atk_scale, 1e-6, `${id} hit`);
+    h.run(0.6);
     assert.ok(e.x < x0 - 0.5, `${id}: pulled towards her (${x0} → ${e.x})`);
     // 中力 vs weight 1 (受力等级 0): "必定拉至身前" — to the 急停 radius 0.6708 around her centre (PRTS 推与拉), never past it
-    approx(e.x, u.x + 0.6708, 1e-6, `${id}: stops at her front`);
+    h.run(1);   // the harpoon's pull lasts 1 s
+    approx(e.x, u.x + 0.6708 - 0.12, 0.12 + 1e-6, `${id}: stops at her front`);   // (the pull's last step ends inside the circle, less than one step deep)
   }
 });
 
@@ -1242,6 +1244,7 @@ test('百炼嘉维尔 S2 链锯强袭: wider range, ATK/DEF up, unblocked enemie
     h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
     approx(u.s.atk, u.base.atk * (1 + bb.atk + D(id, 1).talents[0].bb.atk), 1e-6, 'ATK (+ 战地巨斧)');
     assert.ok(h.runUntil(() => dmgBy(h, u).length > 0, 5), `${id}: reaches 2 tiles ahead`);
+    h.run(1);
     assert.ok(e.x < 6 - 0.4, `pulled (${e.x})`);
   }
 });

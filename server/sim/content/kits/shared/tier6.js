@@ -109,7 +109,7 @@
 // `elementHit` hook (`onElementHit`: × dmg.mul before the gauge fill).
 
 import { absoluteRangeKeys } from '../../../targeting.js';
-import { COLS, ROWS, PULL_STOP_RADIUS } from '../../../constants.js';
+import { COLS, ROWS } from '../../../constants.js';
 import { hasHp } from '../../../damage.js';
 import { hasPower } from './powers.js';
 /** @import { Battle } from '../../../Battle.js' */
@@ -288,16 +288,13 @@ const elementDmg = (battle, src, tgt, el, amount, tags = ['skill'], moment = nul
   (amount > 0 && hasHp(tgt) ? battle.dealDamage(src, tgt, { type: 'element', element: el, amount, tags, moment }) : 0);
 
 /**
- * Pull `e` with 力度 `force` towards the point / unit `unit` ("向自己中心…拖拽", "拉向目标所在位置"), stopping `stop` tiles
- * from it — Battle.pull: the official 力度 − 重量 pull (PRTS 推与拉; user playtest #6 item 14). The default stop is the
- * 急停 radius 0.6708 around a pulling unit. A pulling ally is also the pull's `center`, so an enemy it blocks itself
- * stays where it is held (as in Battle.pullToFront) — e.g. the 流形 S3 pulse then still stuns it.
- * @param {Battle} battle @param {{ x: number, y: number, side?: string } | null | undefined} unit the puller, or a point
- * @param {Unit | null | undefined} e @param {unknown} force @param {number} [stop]
+ * Pull `e` with 力度 `force` towards the centre of the ally `unit` (Battle.pull: over time, 急停 0.6708 around it). An enemy it
+ * blocks itself stays where it is held — the 流形 S3 pulse then stuns it.
+ * @param {Battle} battle @param {Unit} unit the puller
+ * @param {Unit | null | undefined} e @param {unknown} force
  */
-function pullToward(battle, unit, e, force, stop = PULL_STOP_RADIUS) {
-  if (!e || !e.alive || !unit) return 0;
-  return battle.pull(e, num(force), { to: { x: unit.x, y: unit.y }, center: unit.side === 'ally' ? unit : null, stop });
+function pullToward(battle, unit, e, force) {
+  if (e && e.alive && unit && e.blockedBy !== unit) battle.pull(e, num(force), { to: { x: unit.x, y: unit.y }, source: unit, center: unit });
 }
 
 /** Stat-aura pulse: short buffs refreshed every `period` s on `targets()`. @param {Battle} battle @param {Unit} unit @param {number} period @param {() => void} fn */

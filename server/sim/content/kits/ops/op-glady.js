@@ -4,13 +4,13 @@
 import { bodyDist } from '../../../body.js';
 import {
   AURA, num, tbb, moduleBb, grid, batFlat, enemyHasTag, targetsInRange, whileDeployed, pulse, alt, instantKind,
-  pullToFront, withDefaults,
+  withDefaults,
 } from '../shared/tier4.js';
 import { hasPower } from '../shared/powers.js';
 import { canUseAttack } from '../shared/funnel.js';
 import { hypot } from '../../../detmath.js';
-import { pulseTurns } from '../../../projectiles.js';
-import { TICK, PULL_STOP_RADIUS } from '../../../constants.js';
+import { attachShot, pulseTurns } from '../../../projectiles.js';
+import { TICK } from '../../../constants.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -51,34 +51,27 @@ export default withDefaults({
     // her pulls toward herself ride projectiles (HarpoonProjectile projectile_chr_glady_s1 / _s2, the S3 捕网
     // NetCatcherProjectile projectile_chr_glady_s3_3 — netPull below): one stopping on a living target makes her search at once
     const pullSelf = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ f) => {
-      if (!e || !e.alive) return;
-      dragDmg(battle, unit, e, pullToFront(battle, unit, e, selfForce(unit, e, f)));
-      if (e.alive) battle.searchBlockeeImmediate(unit);
+      if (e?.alive) battle.pullToFront(e, unit, selfForce(unit, e, f), { onEnd: (moved) => dragDmg(battle, unit, e, moved) });
     };
     // the closing 捕网 (NetCatcherProjectile projectile_chr_glady_s3_3, one per enemy within NET_R of the net's place — its
     // selector has no `_limitTargetNum`, so `_maxNum` 3 does not cap it: AdvancedSelector.SetData takes 128; docs/rules/sim.md
-    // 「글래디아 S3 시작 순서」): its second pull aims `_secondPullSourceOffset` 0.5 + a random 0–`_maxRandomOffset` 0.3 tiles in
-    // front of her (OnInit, a battle-random draw per projectile) and stops 0.05 short of that point or inside her block range
-    // (`_DoPull`: CheckDistance 0.05, CheckTargetWithinBlockRange) — not at the fixed 0.5 of her harpoons
-    const NET_OFFSET = 0.5, NET_RANDOM = 0.3, NET_ARRIVE = 0.05;
-    const netPull = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e) => {
-      if (!e || !e.alive) return;
-      const f = Array.isArray(unit.fwd) ? unit.fwd : [0, 1];
-      const off = NET_OFFSET + battle.rng.range(0, NET_RANDOM);
-      const tx = unit.x + f[1] * off, ty = unit.y + f[0] * off;
-      const dx = e.x - tx, dy = e.y - ty, d = hypot(dx, dy);
-      const to = d > NET_ARRIVE ? { x: tx + dx / d * NET_ARRIVE, y: ty + dy / d * NET_ARRIVE } : { x: e.x, y: e.y };
-      dragDmg(battle, unit, e, battle.pull(e, selfForce(unit, e, force), { to, center: unit, stop: PULL_STOP_RADIUS }));
-      if (e.alive) battle.searchBlockeeImmediate(unit);
+    // 「글래디아 S3 시작 순서」): attached to the enemy (it reaches it the step after), it pulls it to the net's place for
+    // `_firstPartTime` 0.3 s, then to her front for `_secondPartTime` 1 s (Battle.netToFront)
+    const netPull = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {{ x: number, y: number }} */ at) => {
+      const f = selfForce(unit, e, force);
+      attachShot(battle, unit, e, null, () => {
+        if (e.alive && unit.alive) battle.netToFront(e, unit, f, { at, firstTime: 0.3, time: 1, onEnd: (moved) => dragDmg(battle, unit, e, moved) });
+      });
     };
     // one hit of the S3 tornado (projectile_chr_glady_s3_2 VortexMultiHitBehaviour, every `interval`): 85 % ATK arts to each enemy
-    // in it and "小力地拖拽至中心" — a pull to the marked point (PRTS 推与拉: its 6 tornado pulls stop 0.05 from it); its
+    // in it and "小力地拖拽至中心" — a pull to the marked point; its
     // `_castEffect` with each hit
     const strike = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {{ x: number, y: number }} */ T) => {
       for (const e of battle.foesInRadius(T.x, T.y, R)) {
         if (!e.alive || e.s.flags.untargetable) continue;
         battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'tornado'], k: 'glady:s3hit' });
-        if (e.alive) dragDmg(battle, unit, e, battle.pull(e, force, { to: T, stop: 0.05 }));
+        // (`_DoPull`: its first push in the step of the hit, 15 of them in `_pullDuration` 0.5 s)
+        if (e.alive) battle.pull(e, force, { to: T, source: unit, turns: 15, first: 0, onEnd: (moved) => dragDmg(battle, unit, e, moved) });
       }
       battle.fx('tornadoPulse', { x: T.x, y: T.y, id: unit.id, r: R });
     };
@@ -155,7 +148,7 @@ export default withDefaults({
             const N = T.net;
             const net = () => {
               const foes = battle.foesInRadius(N.x, N.y, NET_R);
-              for (const e of foes) netPull(battle, unit, e);   // the 捕网
+              for (const e of foes) netPull(battle, unit, e, N);   // the 捕网
               battle.fx('pull', { x: N.x, y: N.y, id: unit.id, kn: 'glady:s3net', kc: foes.length });   // `kn`: its projectile's HIT on each
             };
             if (reason !== 'duration') { net(); return; }

@@ -1162,7 +1162,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   - 당기는 투사체가 살아 있는 대상에 붙은 채 멈출 때(`HarpoonProjectile`·`NetCatcherProjectile`·`PullHitTargetBehaviour` `.OnProjectileStop`) **쏜 유닛**이 찾는다.
     이 모드에서 그 투사체(프리팹 컴포넌트로 확인)를 쓰는 당기기: 클리프하트 S2(`projectile_slchan_s2`), 글래디아 S1·S2·S3 마지막 捕网(`projectile_chr_glady_s1`·
     `_s2`·`_s3_3`), 가비알 디 인빈서블 S2(`projectile_chr_gvial2_s2`, S2 공격 버프), 울피아누스 S1 닻(`projectile_chr_ulpia_s1`), 데겐블레허 S3(`projectile_chr_blkkgt_s3`·
-    `[end]`) — 각 키트가 당긴 뒤 부름. 우리 당기기는 순간이라 「멈출 때」 = 당긴 직후.
+    `[end]`) — 당기기가 끝나는 때(1초 안팎 뒤) 엔진이 부른다(`Battle.pullToFront`·`netToFront`; 전: 당긴 직후).
   - 노드 `CharSearchBlockeeImmediate`: 무에나(해방자) `mlynar_s_cast`의 `ON_BUFF_START` — 스킬을 켜면 그 자리에서 막는다(`professions.js installLibrator`).
     다른 쓰는 곳(`takila_s_cast`·`leizi2_s_cast`)은 이 모드에 없고, 트라고디아 牢笼 둘은 아래.
 - **트라고디아 S3 「광란의 감옥」(迷狂牢笼, `token_10055_phatm2_mndclv`)** = 클라 `PropLikeStaticBlockToken`(핫픽스 `Phatm2TokenHitRangeProvider`가 그 안의 클래스):
@@ -1674,11 +1674,9 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   첫 단계 `_firstPartTime` 0.3초 동안 적을 捕网 자리로, 둘째 단계 `_secondPartTime` 1초 동안 그녀 앞 `_secondPullSourceOffset` 0.5 + 전투 난수
   0~`_maxRandomOffset` 0.3칸(`OnInit`, 투사체마다 한 번) 자리로 당기고(`_DoPull`: 힘 = `CalculatePullForce(_pullForceLevel(블랙보드 attack@force) + 주인
   baseForceLevel, 무게)`, 힘 등급 − 무게 ≤ −2면 그 단계 시간 절반), 그 자리 0.05 안에 들거나 그녀의 저지 범위 안에 들면(`CheckTargetWithinBlockRange`) 멈춘다
-  (`_stopAfterSecondPulledBack`). sim: 끝 자리를 그녀 앞 0.5 + 난수 0~0.3칸에서 0.05 모자란 곳으로, 저지 범위(0.6708)에서도 멈춤(`op-glady.js` `netPull`) —
-  전에는 S1·S2 작살과 같은 0.5칸(`pullToFront`)이라 늘 0.6708에 섰다. 끝 버프 `_extraBuffsInTheEnd`는 `loadFromDB`라 버프 표 행 `sluggish`(停顿, 이동 속도
+  (`_stopAfterSecondPulledBack`). sim: `Battle.netToFront`, 울피아누스 S1 닻도 같음(첫 단계 0초, 둘째 1.3초) — 「끌어당김은 시간에 걸친다」(2026-12-11; 전: 한 번에 옮김). 끝 버프 `_extraBuffsInTheEnd`는 `loadFromDB`라 버프 표 행 `sluggish`(停顿, 이동 속도
   −80 %, 기절 플래그 없음 — `BuffData.EnsureBuffData`가 행으로 바꿈)이고 그 길이 키가 스킬 블랙보드에 없어 `Buff.FetchDuration`이 `lifeTime` 0을 준다 —
-  0초라 sim에 넣지 않음. 두 단계에 걸친 시간(0.3 + 최대 1초)은 엔진의 당기기가 한 번에 옮기고 `pullUnbalance` 동안 失衡으로 두는 모양이라 그대로(모든 당기기에
-  같은 엔진 모양, 따로 고칠 일). 재발 방지: `test/content/kits_t4.test.js` 「歌蕾蒂娅 S3: the closing 捕网 pulls to 0.5 + random 0–0.3 tiles …」.
+  0초라 sim에 넣지 않음. 재발 방지: `test/content/kits_t4.test.js` 「歌蕾蒂娅 S3: the closing 捕网 pulls to 0.5 + random 0–0.3 tiles …」.
   **공격할 수 없으면 끝의 捕网·쉬는 시간이 없다**: 두 번째 호출은 `_checkCanUseAbilityFlag`라 주인
   `canUseAtkOrCbt`가 거짓이면(기절·빙결·부양·마비·수면, 缴械 — `Entity.get_canUseAtkOrCbt`) 시전 없이 끝 콜백 — sim: 스킬 시간 끝에 `canUseAttack`
   (`shared/funnel.js`)이 거짓이면 `endHolds`가 쉬지 않고 捕网도 없다. 전에는 缴械 때도 던지고 2.667초 쉬었다. 테스트 `kits_t4.test.js` 「歌蕾蒂娅 S3」(시전 3프레임,
@@ -2264,6 +2262,21 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   활공은 발밑(`GROUND`)에서 나가고 닿는 점이 없어 그대로다 [추정·CN: 활공의 이동 갈래(`_moveType` 8, 프리팹의 속도 곡선 `FuncCurveMovementData` `_speed` 4.8)는 CN에만 있어 어느 속도를 쓰는지 못 읽음 — `_speed` 6의 고른 속도로 둠].
 - 재발 방지: `test/sim/projectile-reach.test.js`, `test/content/kits_thrown_speed.test.js`(던지는 투사체의 출발점), `test/content/op_christ.test.js`·`op_hbound.test.js`, `test/content/kits_t6.test.js`(패신저·르무엔), `test/content/kits_alt_t5.test.js`(쏜즈 더 로드스타 S3·실버애쉬 더 레인프로스트 S3),
   `test/content/kits_alt_t6.test.js`(루멘 S1), `test/local-patch-diy-wang.test.js` 「an armed 跟子 looks …」, `test/sim/official-event-fields.test.js` 「the AttachToTarget projectiles of enemy abilities …」, `test/content/enemies_bosses.test.js` 「… 自然涌动: stun and damage from the step after the spell …」, `test/seasons-act3-enemies.test.js` 「冲击之械's laser …」·「魂灵残迹: with a soul …」.
+
+### 끌어당김은 시간에 걸친다 (2026-12-11)
+공식 클라에서 확인(`HarpoonProjectile`·`NetCatcherProjectile`·`VortexMultiHitBehaviour`의 `_DoPull`/`DoLink`, `Enemy.BeginPull`·`StillPull`·`TryEarlyStopPull`·`EndPull`,
+`Enemy.States.UnbalanceState`, `BattleFormula.CalculatePullForce`, `BattleUtil.CalculatePullAttenuationFactor`·`CheckTargetWithinBlockRange`, 적 프리팹 `Rigidbody2D`, 물리 설정). 전: 한 번에 옮기고 1초 동안 失衡.
+- **힘**: 당기기는 적의 몸(모두 질량 1)에 매 틱 주는 힘이다 — gamedata_const `pullForces`에서 힘 등급(주인의 것 포함) − 무게 ≥ 0이면 40~46, −1이면 10, −2면 2, ≤ −3이면 0(투사체가 바로 멈춤) — × (남은 거리 ÷ 처음 거리)⁴.
+  失衡 동안의 마찰은 초당 4.905칸/초(마찰 계수 1 × 중력 9.81 × 0.5). 이 식이 PRTS 「拉力-位移近似对应表」(≥ 0 끝까지, −1 약 35 %, −2 0.03칸)와 「推力-位移」 표(1.7·0.12칸)를 그대로 낸다.
+- **때**: 투사체가 닿은 다음 틱부터 30틱(`_linkDuration` 1초), 힘 등급 − 무게 ≤ −2면 15틱. 회오리(글래디아 S3)는 타격한 틱부터 15틱(`_pullDuration` 0.5초). 捕网은 첫 단계(글래디아 S3 0.3초 — 捕网 자리로, 울피아누스 S1 0초) 뒤 둘째 단계
+  (1초·1.3초 — 주인 앞 0.5 + 난수 0~0.3칸). 데겐블레허 S3·글래디아 S3 끝은 대상에 붙는 투사체라 타격 다음 틱에 닿는다.
+- **멈춤**: 목표 0.05 안이나 주인의 저지 범위(0.6708) 안에 들면 그 자리에 서고 힘이 꺼진다(미끄러져 들어온 만큼은 안쪽에 선다). `_stopAfterPulledBack`이면 투사체도 끝난다(데겐블레허 S3, 성원 S2, 두 捕网의 둘째 단계) — 이미 안에 있으면 失衡도 없다.
+  나머지(클리프하트 S2, 글래디아 S1·S2, 가비알 디 인빈서블 S2)는 시간이 다할 때까지 失衡으로 잡아 둔다. 성원 S2는 대상 자리 0.25칸 안까지(`_pullSourceOffset` 0.2 + 0.05; 전: 0.3 추정). 쏜 오퍼레이터가 쓰러지면 멈춘다.
+- **失衡은 저지 불가다**(`UnbalanceState.abnormalFlagMask` = BLOCK_FREE): 밀리거나 당겨지는 동안 아무도 막지 못하고(전: 막을 수 있었다), 막고 있던 적을 당기면 풀린다(전: 안 당겨짐 — 추정이었음). 끝나면 쏜 유닛이 즉시 찾는다.
+- **정예 모듈의 끌기 피해**(클리프하트·글래디아)는 당기기가 끝날 때 움직인 거리로(`BuffContainer.OnEndPulling` [추정·미조사: 모듈 버프가 이 사건을 쓰는지 안 읽음 — bundles 줄]).
+- 벽에 닿으면 벽 쪽 속도만 없어지고 나머지로 미끄러진다 [추정·엔진: 충돌체]. 스킬이 닿으며 기절시켜 땅에 내린 근접 부유 적은 다음 틱부터 끌린다(클리프하트 S2 — 닿은 뒤 당기는 차례에서 나온 추론).
+- 남은 것: 미는 쪽(`Battle.push`)은 아직 한 번에 옮긴다. 화면은 적이 스냅샷을 따라 움직이고 얼굴은 그대로(`haul` fx). [화면 미확인]
+- 재발 방지: `test/sim/playtest6-combat.test.js` 「#14 pulls …」(표와 대조), `test/sim/unbalance.test.js`, `test/content/kits_t1t2.test.js` 「2_03 崖心 …」(저지 시각).
 
 ### 투사체의 출발·도착 점 (2026-11-18)
 - **공식**: 투사체는 쏘는 쪽 모드 공격의 `_mountPointType` 점(`RangedAttack._GetMountPoint`, MUZZLE·특수점 — `shot.*.mount`)에서 나와 대상의 hit 마운트 점

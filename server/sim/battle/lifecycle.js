@@ -147,6 +147,7 @@ export class BattleLifecycle {
         for (const ps of this.players) ps.dp = Math.min(this.flags.dpMax, ps.dp + this.flags.dpPerSec * dt);
       });
       this._phase('units', () => this._tickUnits(dt));
+      if (this._pulled.length) this._phase('pulls', () => this._tickPulls());   // battle/displacement.js
       this._compactEnemies();
       // the automatic skill operations, one pass every AUTO_TRIGGER_INTERVAL s after the units' own ticks (skills.js
       // autoTrigger; a cast there acts from the next tick, as a tick-rule cast did)

@@ -37,6 +37,7 @@ import { createRng } from '../../server/sim/rng.js';
 import { DATA, makeMatch } from '../match/harness.js';
 import { COLS } from '../../server/sim/constants.js';
 import { compileRoute, patrolNext } from '../../server/sim/ai.js';
+import { pulled } from '../helpers/pull.js';
 
 test('item 6: the three briefing types fill 7–9 of the 13 normal waves (险境 / 绝境 / 终极), at most 3 each; the rest are SPECIAL', () => {
   for (const modeId of ['mode_multi_normal', 'mode_single_hard', 'mode_multi_abyss']) {
@@ -275,8 +276,8 @@ test('item 39: 锏\'s S3 never moves a leader (every leader of the season), nor 
   h.step();
   const xi = h.enemy('enemy_1517_xi');
   assert.equal(xi.s.massLevel, 10);
-  assert.equal(h.b.pull(xi, 2, { to: { x: 6, y: 10 } }), 0);
-  assert.equal(h.b.pull(xi, 5, { to: { x: 6, y: 10 } }), 0, 'not even 特大力');
+  assert.equal(pulled(h.b, xi, 2, { to: { x: 6, y: 10 } }), 0);
+  assert.equal(pulled(h.b, xi, 5, { to: { x: 6, y: 10 } }), 0, 'not even 特大力');
 });
 
 test('item 47: 昆图斯 occupies 5 × 3 tiles (PRTS 4.95 × 2.95, up 1.0); an operator reaching only its leftmost column hits it', () => {

@@ -25,6 +25,7 @@ import { PUSH_TILES, PUSH_TILES_EFFECT, PULL_STOP_RADIUS, ASPD_MIN, MOVE_SPEED_M
 import { alliesInGridOf } from '../../server/sim/content/kits/shared/tier1.js';
 import { Unit } from '../../server/sim/units.js';
 import { spawnYanyou, TOKEN_IDS } from '../../server/sim/content/tokens.js';
+import { pulledToFront } from '../helpers/pull.js';
 
 const REAL = { skip: !hasGeneratedData() };
 const approx = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg ?? ''} ${a} ≈ ${b}`);
@@ -456,27 +457,28 @@ test('#14 锏 S3 归于宁静 slashes air units and pulls a non-static one (PRTS
   const slashes = h.hooksOf('damaged').filter((c) => c.source === u && c.target === fly && c.dmg?.isSkill).length;
   assert.ok(slashes >= 10, `the flyer is slashed (${slashes} skill hits)`);
   // 中力 pull vs weight 0 (受力等级 1): all the way, to the 急停 radius around her centre
-  approx(Math.hypot(fly.x - u.x, fly.y - u.y), PULL_STOP_RADIUS, 1e-6, 'pulled in to 0.6708 from her centre');
+  approx(Math.hypot(fly.x - u.x, fly.y - u.y), PULL_STOP_RADIUS - 0.1, 0.1 + 1e-6, 'pulled in to 0.6708 from her centre');
   approx(near.x, 4.5, 1e-9, 'an enemy inside the 0.6708 radius is not pulled');
 });
 
-test('#14 pulls: 受力等级 ≥ 0 all the way to the 急停 radius, −1 → 35 % of the way, −2 → 0.03, ≤ −3 → nothing; the puller\'s own blocked enemy stays', () => {
+test('#14 pulls: 受力等级 ≥ 0 all the way to the 急停 radius, −1 → 35 % of the way, −2 → 0.03, ≤ −3 → nothing; the puller\'s own blocked enemy is let go', () => {
   const guard = chessRec({ id: 'test_puller_a', stats: { atk: 0, blockCnt: 0, maxHp: 1e6 }, skill: null });
   const h = makeBattle({ defs: { chess: { test_puller_a: guard }, enemies: Object.fromEntries([0, 1, 2, 3, 4].map((m) => [`enemy_m${m}`, foe(`enemy_m${m}`, { speed: 0, mass: m })])) },
     units: [{ chessId: 'test_puller_a', row: 10, col: 3 }], content: 'none', autoFinish: false, timeLimit: 60 });
   h.step();
   const u = h.unit('test_puller_a');
   const start = 7;
-  const expect = { 0: start - 3 - PULL_STOP_RADIUS, 1: start - 3 - PULL_STOP_RADIUS, 2: 0.35 * (start - 3.5), 3: 0.03, 4: 0 };
+  const expect = { 0: start - 3 - PULL_STOP_RADIUS, 1: start - 3 - PULL_STOP_RADIUS, 2: 0.36 * (start - 3.5), 3: 0.033, 4: 0 };
   for (const m of [0, 1, 2, 3, 4]) {
     const e = h.spawn(`enemy_m${m}`, { pos: [10, start] });
-    approx(h.b.pullToFront(e, u, 1), expect[m], 1e-6, `中力 vs weight ${m}`);
+    approx(pulledToFront(h.b, e, u, 1), expect[m], [0.2, 0.2, 0.05, 0.002, 0][m], `中力 vs weight ${m}`);
     h.b.loseHp(e, 1e12);
   }
-  const g = h.spawn('enemy_m0', { pos: [10, 3.7] });
+  // one it blocks itself is let go for the pull's time (BeginPull → UnbalanceState.OnEnter → ReleaseFromBlocker), not moved
+  const g = h.spawn('enemy_m0', { pos: [10, 3.6] });
   g.blockedBy = u; u.blocking.push(g);
-  assert.equal(h.b.pullToFront(g, u, 3), 0, 'already held in front of it');
-  assert.equal(g.blockedBy, u);
+  assert.equal(pulledToFront(h.b, g, u, 3), 0, 'already in front of it');
+  assert.equal(g.blockedBy, null);
 });
 
 test('#14 流形 S3 pulse: the enemy a melee copy blocks is not pulled (so not released) and is stunned at every pulse', REAL, () => {

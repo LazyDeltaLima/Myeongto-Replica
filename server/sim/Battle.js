@@ -200,6 +200,7 @@ export class Battle {
     this._frameName = new Array(MAX_HOOK_DEPTH).fill(null);   // open hook/callback frames (diagnostics, _chain)
     this._frameOwner = new Array(MAX_HOOK_DEPTH).fill(null);
     this._frameCtx = new Array(MAX_HOOK_DEPTH).fill(null);
+    this._pulled = /** @type {Unit[]} */ ([]);      // the enemies being pulled (battle/displacement.js _tickPulls)
     this._toRelease = /** @type {Unit[]} */ ([]);   // permanently removed units whose hooks / periodic timers are dropped at step end
     this._sched = /** @type {Scheduled[]} */ ([]);
     this._evq = /** @type {unknown[][]} */ ([]);

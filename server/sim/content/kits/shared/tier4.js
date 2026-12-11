@@ -159,12 +159,11 @@ function lonely(battle, unit, diag = false) {
  */
 const applyModuleRange = (battle, unit, def) => { const g = grid(moduleRangeGrid(def?.raw)); if (g) { unit.rangeGrid = g; battle.refreshRange(unit); } };
 /**
- * Pull `e` "至面前" of the unit with 力度 `force` (Battle.pullToFront: the official 拉力起点 half a tile ahead, 急停 0.6708
- * around it, 力度 − 重量 — weight ≤ force all the way, one heavier a third of the way, …); returns the distance moved.
+ * Pull `e` "至面前" of the unit with 力度 `force` (Battle.pullToFront, over time).
  * @param {Battle} battle @param {Unit} unit @param {Unit | null | undefined} e @param {unknown} force
  */
 function pullToFront(battle, unit, e, force) {
-  return e && e.alive ? battle.pullToFront(e, unit, num(force, 0)) : 0;
+  if (e && e.alive) battle.pullToFront(e, unit, num(force, 0));
 }
 
 /** Physician module trait (录武官, 华法琳 elites): heals on allies below hp_ratio are ×heal_scale. */

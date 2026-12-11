@@ -151,13 +151,10 @@ export default {
             const force = num(bb.force, 1);
             battle.fx('anchor', { x: main.x, y: main.y, id: unit.id, fromX: unit.x, fromY: unit.y, r: RING1 });
             for (const e of near) {
-              // "中等力度地拖拽至面前": the 捕网's pull uses the 拖拽 rules (PRTS 推与拉 §捕网 "力的大小：同拖拽") —
-              // Battle.pullToFront, the official 力度 − 重量 pull
-              battle.pullToFront(e, unit, force);
+              // "中等力度地拖拽至面前": projectile_chr_ulpia_s1 is a NetCatcherProjectile with no `_firstPartTime` and a `_secondPartTime` of 1.3 s
+              battle.netToFront(e, unit, force, { at: main, firstTime: 0, time: 1.3 });
               if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchorPull'] });
             }
-            // the anchor (projectile_chr_ulpia_s1, a NetCatcherProjectile) stopping on its living target: he searches at once
-            if (main.alive) battle.searchBlockeeImmediate(unit);
           },
         }),
         skchr_ulpia_2: () => ({

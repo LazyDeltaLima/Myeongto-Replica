@@ -1,13 +1,14 @@
 // server/sim/battle/displacement.js — Battle methods: displacement of enemies: 受力等级 (force − weight), push (radial /
-// directional), pull, the raw mover displace and who can be moved at all.
+// directional), pull (a force over time), the raw mover displace and who can be moved at all.
 // Installed on Battle.prototype by server/sim/Battle.js (a method container: never instantiated; `this` is the battle).
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
 import {
-  COLS, PUSH_TILES, PUSH_TILES_EFFECT, PULL_WEAK_SHARE, PULL_CRAWL, PULL_ORIGIN, PULL_STOP_RADIUS, PUSH_DIRECTIONAL_MIN_DIST,
-  PUSH_UNBALANCE, PULL_UNBALANCE, PULL_UNBALANCE_WEAK, UNBALANCE_MIN,
+  COLS, TICK, PUSH_TILES, PUSH_TILES_EFFECT, PULL_FORCES, PULL_ORIGIN, PULL_REACH, PULL_STOP_RADIUS, PUSH_DIRECTIONAL_MIN_DIST,
+  PUSH_UNBALANCE, PULL_UNBALANCE, SLIDE_FRICTION, UNBALANCE_MIN,
 } from '../constants.js';
+import { lifeTurns } from '../projectiles.js';
 import { fin } from './util.js';
 import { hypot } from '../detmath.js';
 
@@ -42,14 +43,8 @@ export function wallHold(T, moved, dist) {
   return T * (1 - Math.sqrt(1 - f));
 }
 
-/**
- * 失衡 of a pull of 受力等级 `level`: its force window (PULL_UNBALANCE, 0.5 s below −1), none at ≤ −3 (force 0).
- * @param {number} level
- */
-export function pullUnbalance(level) {
-  const l = Math.round(fin(level, -99));
-  return l <= -3 ? 0 : l < -1 ? PULL_UNBALANCE_WEAK : PULL_UNBALANCE;
-}
+/** A 捕网's second pull aims this far ahead of its owner, plus a random share of NET_RANDOM (prefabs `_secondPullSourceOffset`, `_maxRandomOffset`). */
+const NET_OFFSET = 0.5, NET_RANDOM = 0.3;
 
 export class BattleDisplacement {
   /**
@@ -85,7 +80,7 @@ export class BattleDisplacement {
    * @this {Battle}
    */
   push(e, force, { from = null, dir = null, fixed = false, fixedAngle = false, inward = false, effect = false } = {}) {
-    if (!this._displaceable(e)) { this._staticForce(e, force, false); return 0; }
+    if (!this._displaceable(e)) { this._staticForce(e, force); return 0; }
     let level = this.forceLevel(e, force);
     const fx0 = fin(from?.x, e.x), fy0 = fin(from?.y, e.y);
     const vx = e.x - fx0, vy = e.y - fy0, d = hypot(vx, vy);
@@ -119,42 +114,144 @@ export class BattleDisplacement {
   }
 
   /**
-   * Pull enemy `e` with 力度 `force` towards the point `to` (PRTS 推与拉 §拉力 / §捕网): 受力等级 ≥ 0 — all the way, until it
-   * is within `stop` tiles of `center` (急停; `center` defaults to `to`, `stop` to PULL_STOP_RADIUS) or reaches `to`;
-   * −1 — PULL_WEAK_SHARE of its starting distance to `to`; −2 — PULL_CRAWL tiles; ≤ −3 — nothing. `pullToFront` aims at
-   * the official 拉力起点 in front of an operator. The pulled enemy keeps its facing through the slide (displace fx
-   * `face: 'keep'`): the client's `Nodes.DragTowardSource.Execute` passes changeFaceByDirection false, and the
-   * hook pull (`Enemy.BeginPull` / `StillPull` / `EndPull`) never turns it. Returns the tiles moved.
+   * Pull enemy `e` with 力度 `force` (official client: HarpoonProjectile / NetCatcherProjectile / VortexMultiHitBehaviour
+   * `_DoPull`; docs/rules/sim.md 「끌어당김은 시간에 걸친다」). The pull is a force on the enemy's body for `time` s, not a
+   * jump: every step it adds pullForce(受力等级) × (distance left ÷ distance at the start)⁴ towards `to`, against the friction
+   * every 失衡 enemy has, and the enemy moves by its speed (_tickPulls). Within `reach` of `to`, or inside the block range of
+   * `center` (急停, PULL_STOP_RADIUS), the force is off and the enemy stands still once; `stopThere` ends the pull there.
+   * A 受力等级 ≤ −2 halves the time (not `turns`, the whirlpool's own count). The enemy keeps its facing (`Enemy.BeginPull` / `StillPull` / `EndPull` never turn it).
+   *
+   * The call is the step the projectile reaches the enemy in: the first force acts `first` steps later and the pull ends
+   * on the lifeTurns(time)-th turn after it. `then` is a second pull that follows the first (the 捕网's two parts).
+   * `onEnd(moved)` runs once as the projectile stops — also when nothing moved (no force, 失衡免疫, a leader) — with the
+   * tiles travelled; not when the battle let the enemy go. A pull whose `source` is gone stops.
    * @param {Unit} e
    * @param {number} force
-   * @param {{ to?: { x: number, y: number }, center?: { x: number, y: number, side?: string } | null, stop?: number }} [opts]
+   * @param {{ to: { x: number, y: number }, source?: Unit | null, center?: { x: number, y: number } | null, reach?: number,
+   *   time?: number, turns?: number, first?: number, stopThere?: boolean, onEnd?: ((moved: number) => void) | null,
+   *   then?: { to: { x: number, y: number }, time: number, stopThere?: boolean } | null }} opts
    * @this {Battle}
    */
-  pull(e, force, { to, center = null, stop = PULL_STOP_RADIUS } = {}) {
-    if (!to) return 0;
-    // an enemy the puller itself blocks already stands in front of it (at contact) [ASSUMED: no pull, no unblocking]
-    if (e && center && center.side === 'ally' && e.blockedBy === center) return 0;
-    if (!this._displaceable(e)) { this._staticForce(e, force, true); return 0; }
+  pull(e, force, { to, source = null, center = null, reach = PULL_REACH, time = PULL_UNBALANCE, turns = 0, first = 1, stopThere = false, onEnd = null, then = null }) {
+    if (!e || !e.alive || e.side !== 'enemy' || !to) return;
     const level = this.forceLevel(e, force);
-    // 失衡 for the force window, whatever the travel: the 急停 zeroes the movement, the state lasts to the window's end
-    const hold = pullUnbalance(level);
-    if (!(hold > 0)) return 0;
-    const tx = fin(to.x, e.x), ty = fin(to.y, e.y);
-    const dx = tx - e.x, dy = ty - e.y, d0 = hypot(dx, dy);
-    if (!(d0 > 1e-6)) { this._unbalance(e, hold); return 0; }
-    const ux = dx / d0, uy = dy / d0;
-    // travel until inside the stop circle around `center` (smaller root of |e + t·u − c| = stop), else up to `to`
-    let full = d0;
-    const cx = fin(center?.x, tx), cy = fin(center?.y, ty), r = Math.max(0, fin(stop, 0));
-    const wx = e.x - cx, wy = e.y - cy, wu = wx * ux + wy * uy, w2 = wx * wx + wy * wy;
-    if (w2 <= r * r) full = 0;
-    else {
-      const disc = wu * wu - w2 + r * r;
-      if (disc >= 0) { const t = -wu - Math.sqrt(disc); if (t >= 0) full = Math.min(full, t); }
+    const f = level <= -3 ? 0 : /** @type {Readonly<Record<number, number>>} */ (PULL_FORCES)[Math.min(3, level)];
+    const part = (/** @type {{ x: number, y: number }} */ at, /** @type {number} */ t, /** @type {boolean} */ stops) => ({ x: fin(at.x, e.x), y: fin(at.y, e.y), turns: lifeTurns(level <= -2 ? t / 2 : t), stops });
+    const body = e.pulled ??= { vx: 0, vy: 0, on: false, floor: 0, until: -Infinity, list: [] };
+    if (!this._pulled.includes(e)) this._pulled.push(e);
+    body.list.push({
+      f, source, seq: source ? source.deploySeq : 0, center, reach, onEnd, moved: 0, held: false, stilled: false,
+      part: part(to, time, stopThere), next: then ? part(then.to, then.time, !!then.stopThere) : null,
+      start: this.tickCount + first, end: 0, r0: 0,
+    });
+    const src = body.list[body.list.length - 1];
+    if (turns > 0) src.part.turns = turns;
+    src.end = this.tickCount + src.part.turns;
+    src.r0 = hypot(e.x - src.part.x, e.y - src.part.y);
+  }
+
+  /**
+   * One step of every pulled enemy, after the units' turns (the client's coroutines, then its physics step): pulls that are
+   * over stop, friction takes its share of the speed, the pulls push, the body moves. The 失衡 state ends when no pull is
+   * left, the speed is ≤ 0.1 and UNBALANCE_MIN has passed (`Enemy.States.UnbalanceState.OnTick`).
+   * @this {Battle}
+   */
+  _tickPulls() {
+    if (!this._pulled.length) return;
+    const list = this._pulled;
+    this._pulled = [];
+    for (const e of list) {
+      const b = /** @type {NonNullable<Unit['pulled']>} */ (e.pulled);
+      const forced = b.on && !(/** @type {number} */ (e.unbalanceUntil) > this.time);   // 浮空, a 重生: a forced state switch
+      if (!e.alive || e.hidden || forced) {
+        const left = b.list;
+        e.pulled = null;
+        if (e.alive) for (const p of left) p.onEnd?.(p.moved);
+        continue;
+      }
+      const movable = this._displaceable(e), holds = movable || !!(!e.isBoss && !e.s.flags.noDisplace && e.def?.staticBody);
+      const now = this.tickCount;
+      /** @type {typeof b.list} */
+      const over = [];
+      for (const p of b.list) {
+        if (now >= p.end && p.next && p.f > 0) {
+          // the 捕网's first part ends: the body stands still and the second pull acts from this very step
+          if (p.held && b.list.length === 1) b.vx = b.vy = 0;
+          p.part = p.next; p.next = null; p.start = now; p.end = now + p.part.turns; p.stilled = false;
+          p.r0 = hypot(e.x - p.part.x, e.y - p.part.y);
+        } else if (now >= p.end || !(p.f > 0) || (p.source && (!p.source.alive || p.source.deploySeq !== p.seq)) || (now >= p.start && !holds)) over.push(p);
+      }
+      if (b.on) {
+        const v = hypot(b.vx, b.vy), k = v > 0 ? Math.max(0, v - SLIDE_FRICTION * TICK) / v : 0;
+        b.vx *= k; b.vy *= k;
+      }
+      let ax = 0, ay = 0;
+      for (const p of b.list) {
+        if (now < p.start || over.includes(p)) continue;
+        const dx = p.part.x - e.x, dy = p.part.y - e.y, r = hypot(dx, dy);
+        const c = p.center;
+        const there = r <= p.reach || !!(c && hypot(e.x - c.x, e.y - c.y) <= PULL_STOP_RADIUS);
+        if (there) {
+          if (!p.stilled && p.held && b.list.length === 1) { b.vx = b.vy = 0; p.stilled = true; }
+          if (p.part.stops) { over.push(p); continue; }
+        }
+        if (!p.held) {
+          p.held = true;
+          if (!b.on) {
+            b.on = true;
+            b.until = /** @type {number} */ (e.unbalanceUntil);
+            this._unblock(e);
+            this._unbalance(e, Infinity);
+            this.fx('haul', { x: e.x, y: e.y, id: e.id, dur: (p.end - now + (p.next ? p.next.turns : 0)) * TICK });   // the view keeps its facing that long
+          }
+          b.floor = this.time + UNBALANCE_MIN;
+        }
+        if (there || !(r > 0)) continue;
+        const share = p.r0 > r ? r / p.r0 : 1, g = p.f * share * share * share * share;
+        ax += dx / r * g; ay += dy / r * g;
+      }
+      if (over.length) b.list = b.list.filter((p) => !over.includes(p));
+      const speed = hypot(b.vx, b.vy);
+      if (!b.list.length && (!b.on || (speed <= 0.1 && this.time + 1e-9 >= b.floor))) {
+        e.pulled = null;
+        if (b.on) {
+          e.unbalanceUntil = Math.max(this.time, b.until);
+          this.fx('haul', { x: e.x, y: e.y, id: e.id, dur: 0 });
+        }
+        for (const p of over) p.onEnd?.(p.moved);
+        continue;
+      }
+      if (b.on && movable) {
+        b.vx += ax * TICK; b.vy += ay * TICK;
+        const moved = this._slideBody(e, b);
+        if (moved > 0) for (const p of b.list) p.moved += moved;
+      }
+      this._pulled.push(e);
+      for (const p of over) p.onEnd?.(p.moved);
     }
-    const dist = level >= 0 ? full : level === -1 ? Math.min(full, PULL_WEAK_SHARE * d0) : Math.min(full, PULL_CRAWL);
-    const moved = dist > 1e-6 ? this.displace(e, { x: ux, y: uy }, dist, { dur: hold, face: 'keep' }) : 0;
-    this._unbalance(e, hold);
+  }
+
+  /**
+   * Move a pulled enemy by one step of its speed over the tiles it may stand on. A wall takes the part of the speed that
+   * runs into it and leaves the rest [추정·엔진: the client's colliders; the body's own radius is not counted].
+   * @param {Unit} e @param {{ vx: number, vy: number }} b
+   * @this {Battle}
+   */
+  _slideBody(e, b) {
+    const free = (/** @type {number} */ x, /** @type {number} */ y) => {
+      const r = Math.round(y), c = Math.round(x);
+      return e.motion === 'FLY' ? this.grid.inRect(r, c) : this.grid.groundPassable(r, c);
+    };
+    const x0 = e.x, y0 = e.y, x = x0 + b.vx * TICK, y = y0 + b.vy * TICK;
+    if (free(x, y)) { e.x = x; e.y = y; }
+    else if (free(x, y0)) { e.x = x; b.vy = 0; }
+    else if (free(x0, y)) { e.y = y; b.vx = 0; }
+    else b.vx = b.vy = 0;
+    const moved = hypot(e.x - x0, e.y - y0);
+    if (moved > 0) {
+      this._indexEnemy(e);
+      if (e.route) e.route.pts = null;
+    }
     return moved;
   }
 
@@ -168,14 +265,35 @@ export class BattleDisplacement {
   }
 
   /**
-   * Pull `e` "至面前" of ally `unit` (拉力起点 PULL_ORIGIN tiles ahead along its direction, 急停 around its centre).
+   * Pull `e` "至面前" of ally `unit` with a harpoon (拉力起点 PULL_ORIGIN tiles ahead along its direction, 急停 around its
+   * centre); as the harpoon stops, `unit` searches for enemies to block at once (HarpoonProjectile.OnProjectileStop).
    * @param {Unit} e @param {Unit | null | undefined} unit @param {number} force
+   * @param {{ origin?: number, time?: number, first?: number, stopThere?: boolean, onEnd?: ((moved: number) => void) | null }} [opts] `origin`: tiles ahead of it
    * @this {Battle}
    */
-  pullToFront(e, unit, force) {
-    if (!unit) return 0;
+  pullToFront(e, unit, force, { origin = PULL_ORIGIN, onEnd = null, ...opts } = {}) {
+    if (!unit) return;
     const f = Array.isArray(unit.fwd) ? unit.fwd : [0, 1];
-    return this.pull(e, force, { to: { x: unit.x + f[1] * PULL_ORIGIN, y: unit.y + f[0] * PULL_ORIGIN }, center: unit, stop: PULL_STOP_RADIUS });
+    this.pull(e, force, {
+      ...opts, to: { x: unit.x + f[1] * origin, y: unit.y + f[0] * origin }, source: unit, center: unit,
+      onEnd: (moved) => { onEnd?.(moved); if (e.alive) this.searchBlockeeImmediate(unit); },
+    });
+  }
+
+  /**
+   * Pull `e` to the front of ally `unit` with a 捕网 (NetCatcherProjectile): a first pull of `firstTime` s to `at`, where the
+   * net landed, then one of `time` s to a point NET_OFFSET + a random 0–NET_RANDOM tiles ahead of `unit` (`OnInit`: a
+   * battle-random draw per projectile), where it ends. `unit` searches for enemies to block as it stops.
+   * @param {Unit} e @param {Unit} unit @param {number} force
+   * @param {{ at: { x: number, y: number }, firstTime: number, time: number, onEnd?: (moved: number) => void }} net
+   * @this {Battle}
+   */
+  netToFront(e, unit, force, { at, firstTime, time, onEnd }) {
+    const f = Array.isArray(unit.fwd) ? unit.fwd : [0, 1], off = NET_OFFSET + this.rng.range(0, NET_RANDOM);
+    this.pull(e, force, {
+      to: at, time: firstTime, then: { to: { x: unit.x + f[1] * off, y: unit.y + f[0] * off }, time, stopThere: true }, source: unit, center: unit,
+      onEnd: (moved) => { onEnd?.(moved); if (e.alive) this.searchBlockeeImmediate(unit); },
+    });
   }
 
   /**
@@ -193,18 +311,16 @@ export class BattleDisplacement {
   }
 
   /**
-   * A push (`pull` false) / pull of 力度 `force` on a 静态刚体 (data `staticBody`; not 失衡免疫 `noDisplace` — PRTS 特殊机制
+   * A push of 力度 `force` on a 静态刚体 (data `staticBody`; not 失衡免疫 `noDisplace` — PRTS 特殊机制
    * 静态刚体: unlike 失衡免疫 it "可以进入失衡状态并启用物理，但物理层面上无法产生任何速度或移动", leaving it 「在失去施力后立刻」 with
-   * 「0.1 秒保底持续时间」): no movement, the state as long as the force acts — a push's is instant (推与拉 「作用时间：瞬间」) so
-   * the UNBALANCE_MIN floor, a pull's is its window (pullUnbalance: 1 s, 0.5 s below −1); a force > 0 (受力等级 ≥ −2) only.
-   * Leaders (the boss pool) stay out.
-   * @param {Unit} e @param {number} force @param {boolean} [pull]
+   * 「0.1 秒保底持续时间」): no movement, the state for the UNBALANCE_MIN floor — a push is instant (推与拉 「作用时间：瞬间」);
+   * a force > 0 (受力等级 ≥ −2) only. Leaders (the boss pool) stay out. (A pull holds it for the pull's time: _tickPulls.)
+   * @param {Unit} e @param {number} force
    * @this {Battle}
    */
-  _staticForce(e, force, pull = false) {
+  _staticForce(e, force) {
     if (!(e && e.alive && e.side === 'enemy' && !e.isBoss && !e.s.flags.noDisplace && e.def && e.def.staticBody)) return;
-    const level = this.forceLevel(e, force);
-    if (level >= -2) this._unbalance(e, pull ? Math.max(UNBALANCE_MIN, pullUnbalance(level)) : UNBALANCE_MIN);
+    if (this.forceLevel(e, force) >= -2) this._unbalance(e, UNBALANCE_MIN);
   }
 
   /**

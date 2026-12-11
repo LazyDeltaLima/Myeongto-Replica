@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { pulledToFront } from '../helpers/pull.js';
 
 const bond = (layers = 0) => ({ count: 3, active: true, tier: 1, layers });
 const dummy = enemyRec({ key: 'dummy', hp: 1e9, atk: 0, speed: 0, mass: 0 });
@@ -86,6 +87,6 @@ for (const id of ['chess_char_4_23_a', 'chess_char_5_18_a']) {
     assert.ok(h.hooksOf('damaged').some((c) => c.source === u && c.target === e), 'S2 actually hits the leader');
     near(e.x, 5); near(e.y, 3);
     // An excessive force isolates the leader exclusion from its ordinary high weight.
-    near(h.b.pullToFront(e, u, 99), 0); near(e.x, 5); near(e.y, 3); finish(h);
+    near(pulledToFront(h.b, e, u, 99), 0); near(e.x, 5); near(e.y, 3); finish(h);
   });
 }

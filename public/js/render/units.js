@@ -1225,6 +1225,7 @@ export class UnitView {
     this.tier = clamp(Number(info.tier) || 1, 1, 6);
     this.x = Number(info.x) || 0; this.y = Number(info.y) || 0; this.z = 0;
     this.zTarget = null;          // battle: standing height the feet ease towards (tile top under the unit; 0 for enemies, −sink on deep water)
+    this.hauled = 0;              // battle s it is still being pulled (the 'haul' fx): its facing stays (client Enemy.StillPull)
     /** @type {Slide | null} */
     this.slide = null;            // a push / pull slide (slideTo): held, then easing into the sim's position (update)
     /** @type {Glide | null} */
@@ -1923,7 +1924,7 @@ export class UnitView {
     // its walk turns its body too (Enemy._MoveByCursor: FaceTo its next direction while the next checkpoint is over 0.25
     // tiles away → OnFaceChanged); the view knows only the walk's velocity
     if (this.enemyModel && s.vx * s.vx + s.vy * s.vy > 1e-4) this.moveWay = faceWay(s.vx, s.vy);
-    if (this.enemyModel && !this.ownFace && !this.slide?.face && Math.abs(s.vx) > 0.08) this.visFacing = s.vx < 0 ? -1 : 1;
+    if (this.enemyModel && !this.ownFace && !this.slide?.face && !(this.hauled > 0) && Math.abs(s.vx) > 0.08) this.visFacing = s.vx < 0 ? -1 : 1;
     // an operator on a kit's flight (snapshot anim MOVE: 予愿安洁莉娜 S3, whose flight `_faceToMoveDirection`) faces its
     // travel, and its own direction again once it stands
     else if (!this.enemyModel && (s.anim | 0) === ANIM.MOVE && Math.abs(s.vx) > 0.08) this.visFacing = s.vx < 0 ? -1 : 1;
@@ -2641,6 +2642,7 @@ export class UnitView {
     if (this.destroyed) return;
     if (this._placeV !== placesVersion) this._applyPlace();
     if (this._tmode && this.alive) this._tmodeSwitch(this._tmodeKind(), false);   // its owner's skill began / ended
+    if (this.hauled > 0) this.hauled -= dt * (this.ctx.animRate?.() || 1);
     // a displacement's slide (slideTo): held where it stood until the snapshot with the destination is shown, then
     // eased into the sampled position (sync keeps `lx, ly` current) under a constant deceleration
     if (this.slide) {

@@ -95,6 +95,7 @@ export class BattleBlocking {
    * Never blocked: an enemy holding 不可阻挡 (PRTS 异常效果 BLOCK_FREE 「无法阻挡/被阻挡，自动解除阻挡」) — the flag itself
    * (恐惧 / 诱导 carry it), 浮空, and 沉睡 (SLEEPING = 无法行动+无敌+不可阻挡: a sleeper takes no block slot, DESIGN §24.9);
    * once it wakes it is blocked again only by a blocker with room.
+   * Nor one in 失衡 (the client's UnbalanceState carries BLOCK_FREE): it is blocked again once the push / pull is over.
    * Out of turn: searchBlockeeImmediate. The 迷狂牢笼 (PropLikeStaticBlockToken) does not search this way: its kit
    * (op-phatm2.js cageBlock) — every other device searches like an operator (Trap → Token → Character).
    * @param {Unit} u @param {boolean} [all]
@@ -120,6 +121,7 @@ export class BattleBlocking {
       if (e.blockedBy || e.hidden || !e.alive) return;
       const f = e.s.flags;
       if (f.unblockable || f.levitate || f.fear || f.sleep) return;
+      if (this.time < /** @type {number} */ (e.unbalanceUntil) - 1e-9) return;   // 失衡 is BLOCK_FREE (UnbalanceState.abnormalFlagMask)
       const w = e.blockWeight ?? 1;
       if (!this._blockerFor(u, e, w)) return;
       const d2 = (e.x - px) * (e.x - px) + (e.y - py) * (e.y - py);
@@ -166,7 +168,7 @@ export class BattleBlocking {
    * Character.SearchBlockeeImmediate: `u` searches now, out of turn (`_SearchBlockee(true)`: the ticker is not waited
    * for; one that is due starts again). The client calls it for the shooter as a pulling projectile stops on a living
    * target (HarpoonProjectile / NetCatcherProjectile / PullHitTargetBehaviour .OnProjectileStop — the pulls of 崖心 S2,
-   * 歌蕾蒂娅, 百炼嘉维尔 S2, 乌尔比安 S1, 锏 S3 in this mode: their kits call this after the pull) and from the
+   * 歌蕾蒂娅, 百炼嘉维尔 S2, 乌尔比安 S1, 锏 S3, 溯光星源 S2 in this mode: battle/displacement.js pullToFront / netToFront) and from the
    * CharSearchBlockeeImmediate node (玛恩纳's mlynar_s_cast at his skill's start: professions.js installLibrator).
    * @param {Unit | null | undefined} u
    * @this {Battle}

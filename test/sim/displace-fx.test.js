@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
+import { pulled } from '../helpers/pull.js';
 
 const walker = (o = {}) => enemyRec({ key: 'enemy_walker', hp: 1e6, speed: 1, ...o });
 
@@ -31,7 +32,7 @@ test('a displacement puts a `displace` fx into the event stream the client recei
   assert.equal(disp[4].y, undefined, 'e[4] carries no y either');
 });
 
-test('a push marks its displace fx face: push (radial or directional), a pull face: keep, a raw move nothing', () => {
+test('a push marks its displace fx face: push (radial or directional), a pull its haul fx, a raw move nothing', () => {
   // the client: the push nodes call Enemy.KnockBack with changeFaceByDirection (FaceTo(-direction)); DragTowardSource
   // passes false (battle/displacement.js push / pull)
   for (const directional of [false, true]) {
@@ -45,10 +46,11 @@ test('a push marks its displace fx face: push (radial or directional), a pull fa
     h.b.drainEvents();
     const from = { x: 5, y: 10 };
     const fx = () => h.b.drainEvents().find((ev) => ev[0] === 'fx' && ev[1] === 'displace');
+    const haul = () => h.b.drainEvents().filter((ev) => ev[0] === 'fx' && ev[1] === 'haul').map((ev) => ev[4].dur);
     assert.ok(h.b.push(e, 0, directional ? { from, dir: { x: 1, y: 0 } } : { from }) > 0);
     assert.equal(fx()?.[4]?.face, 'push');
-    assert.ok(h.b.pull(e, 0, { to: { x: 5, y: 10 } }) > 0);
-    assert.equal(fx()?.[4]?.face, 'keep');
+    assert.ok(pulled(h.b, e, 0, { to: { x: 5, y: 10 } }) > 0);
+    assert.deepEqual(haul().map((d) => d > 0), [true, false], 'the view keeps its facing from the first pull to the last');
     assert.ok(h.b.displace(e, { x: -1, y: 0 }, 0.2) > 0);
     assert.equal(fx()?.[4]?.face, undefined);
   }

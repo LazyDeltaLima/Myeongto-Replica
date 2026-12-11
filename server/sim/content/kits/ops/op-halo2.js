@@ -67,7 +67,8 @@ function halo2(bb, chess, def) {
             .slice(0, k);
           for (const e of near) {
             battle.fx('link', { x: e.x, y: e.y, id: unit.id, ids: [target.id, e.id] });
-            pullToward(battle, { x: target.x, y: target.y }, e, num(bb.force), 0.3);
+            // projectile_chr_halo2_s2_link (HarpoonProjectile, `_pullToPosInBB`): it ends `_pullSourceOffset` 0.2 + 0.05 short of the target's place
+            battle.pull(e, num(bb.force), { to: { x: target.x, y: target.y }, source: unit, center: unit, reach: 0.25, stopThere: true, onEnd: () => { if (e.alive) battle.searchBlockeeImmediate(unit); } });
             if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale_link, num(bb.atk_scale, 1)), type: 'arts', isSkill: true, tags: ['skill', 'link'] });
           }
         },

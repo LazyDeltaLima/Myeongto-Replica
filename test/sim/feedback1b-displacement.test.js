@@ -22,6 +22,7 @@ import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/batt
 import { hasGeneratedData, getDefaultSource, spawnsFromTemplate } from '../../server/sim/simdata.js';
 import { PUSH_TILES, PULL_STOP_RADIUS } from '../../server/sim/constants.js';
 import { aggregateMods } from '../../server/sim/buffs.js';
+import { pulled, pulledToFront } from '../helpers/pull.js';
 
 const REAL = { skip: !hasGeneratedData() };
 const approx = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg ?? ''} ${a} ≈ ${b}`);
@@ -145,8 +146,8 @@ test('B5: 静态刚体 is the body, not the movement — a dynamic flyer is drag
   for (const f of [0, 1, 3, 5]) {
     assert.equal(h.b.pushDistance(e, f), 0, `pushDistance 力度 ${f}`);
     assert.equal(h.b.push(e, f, { from: { x: 3, y: 10 } }), 0, `push 力度 ${f}`);
-    assert.equal(h.b.pull(e, f, { to: { x: 0, y: 0 }, stop: 0 }), 0, `pull 力度 ${f}`);
-    assert.equal(h.b.pullToFront(e, h.unit(MINT), f), 0, `pullToFront 力度 ${f}`);
+    assert.equal(pulled(h.b, e, f, { to: { x: 0, y: 0 } }), 0, `pull 力度 ${f}`);
+    assert.equal(pulledToFront(h.b, e, h.unit(MINT), f), 0, `pullToFront 力度 ${f}`);
   }
   approx(Math.hypot(e.x - 5, e.y - 10), 0, 1e-9, 'in place');
 });
@@ -247,7 +248,9 @@ test('B5 audit: every displacement source × ground / static air / dynamic air /
   const wrong = [];
   for (const [name, id, si, ground, air, airHit = air] of SOURCES) {
     for (const [cls, key, route] of TARGETS) {
-      const want = cls === 'ground' ? ground : cls === 'dynamic air' ? air : false;
+      // 崖心 S2's harpoon stuns as it reaches the enemy and pulls from the next step: a 近地悬浮 enemy the stun set down is dragged
+      const lands = cls === 'hover' && name.startsWith('崖心 S2');
+      const want = cls === 'ground' || lands ? ground : cls === 'dynamic air' ? air : false;
       const { moved, reached } = probe(id, si, key, route);
       if (moved !== want) wrong.push(`${name} × ${cls}: ${moved ? 'moved' : 'stayed'}, official ${want ? 'moved' : 'stayed'}`);
       if (cls === 'static air' && reached !== airHit) wrong.push(`${name} × ${cls}: ${reached ? 'hit' : 'not hit'}, official ${airHit ? 'hit' : 'not hit'}`);
@@ -277,9 +280,9 @@ test('B5 audit: 缪尔赛思 S3 — a melee 流形 copy\'s pulse reaches air uni
     const e = h.spawn(key, { routeIndex: route, pos: [10, 7], mods: STILL });
     assert.ok(u.skill.activate('test', { free: true }), 'S3 on');
     h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
-    h.step(2);
+    h.run(0.8);
     // 小力 − weight 0 = 0: all the way to the 急停 radius around the copy's centre (from √2 tiles)
-    if (pulled) approx(Math.hypot(e.x - t.x, e.y - t.y), PULL_STOP_RADIUS, 1e-6, `${key}: pulled to the copy`);
+    if (pulled) approx(Math.hypot(e.x - t.x, e.y - t.y), PULL_STOP_RADIUS - 0.1, 0.1, `${key}: pulled to the copy`);
     else approx(Math.hypot(e.x - 7, e.y - 10), 0, 1e-9, `${key}: a 静态刚体 stays`);
   }
 });
@@ -298,8 +301,8 @@ test('B5 audit: 溯光星源 S2 links (凝滞师, "可对空") pull a ground ene
     h.run(6);
     const [main, linked] = h.b.enemies;
     approx(Math.hypot(main.x - 5, main.y - 11), 0, 1e-9, 'the main target stays');
-    // 小力 − weight 0 = 0: all the way, stopping 0.3 from the target (the kit's [ASSUMED] stop)
-    if (pulled) approx(Math.hypot(linked.x - 5, linked.y - 11), 0.3, 1e-6, `${key}: linked and pulled to the target`);
+    // 小力 − weight 0 = 0: all the way, stopping within 0.25 of the target (_pullSourceOffset 0.2 + 0.05)
+    if (pulled) approx(Math.hypot(linked.x - 5, linked.y - 11), 0.13, 0.12, `${key}: linked and pulled to the target`);
     else approx(Math.hypot(linked.x - 6, linked.y - 10), 0, 1e-9, `${key}: a 静态刚体 stays`);
   }
 });
@@ -323,7 +326,7 @@ test('B5: 刺胄之弹 / 斩胄之剑 / 破胄之锤 are 静态刚体 + 失衡�
     let moved = 0;
     while (s.alive && h.b.time < 110) {
       if (tug) {
-        moved += h.b.pull(s, 5, { to: { x: 0, y: 0 }, stop: 0 }) + h.b.push(s, 5, { from: h.unit('t_hi') }) + h.b.pullToFront(s, h.unit('t_hi'), 5);
+        moved += pulled(h.b, s, 5, { to: { x: 0, y: 0 } }) + h.b.push(s, 5, { from: h.unit('t_hi') }) + pulledToFront(h.b, s, h.unit('t_hi'), 5);
       }
       h.step();
     }
@@ -342,7 +345,7 @@ test('B5: 刺胄之弹 / 斩胄之剑 / 破胄之锤 are 静态刚体 + 失衡�
     assert.ok(e.s.flags.noDisplace && e.def.staticBody, key);
     e.motion = 'WALK'; // 【瘫痪】: a ground unit — still a 静态刚体 ("与单位的行动方式无关")
     h.b.removeBuff(e, 'boss:anchor');
-    assert.equal(h.b.pull(e, 5, { to: { x: 2, y: 10 }, stop: 0 }), 0, `${key}: 瘫痪`);
+    assert.equal(pulled(h.b, e, 5, { to: { x: 2, y: 10 } }), 0, `${key}: 瘫痪`);
   }
 });
 
@@ -368,7 +371,7 @@ test('喷气人 飞行模式 = 近地悬浮 + 不可阻挡 + 失衡免疫 (PRTS 
   // "切换为飞行模式后，1.5秒内移动速度最终降低90%"
   approx(speed(), fly * 0.1, 1e-9, 'braking after the take-off');
   // 较大力 (2) − weight 3 = −1 would move a ground 喷气人 35 % of the way
-  assert.equal(h.b.pull(e, 2, { to: { x: 9, y: 9 }, stop: 0 }), 0, 'not pulled');
+  assert.equal(pulled(h.b, e, 2, { to: { x: 9, y: 9 } }), 0, 'not pulled');
   assert.equal(h.b.push(e, 3, { from: { x: 3, y: 9 } }), 0, 'not pushed');
   h.run(1.6);
   approx(speed(), fly, 1e-9, '移动速度+50%');
@@ -406,14 +409,14 @@ test('守墓石像 (PRTS 天赋): the statue (无法被阻挡，自缚，失衡�
     h.b.addBuff(e, { key: 'test:weightless', duration: 60, mods: { massFlat: -1 } });
     assert.equal(e.s.massLevel, 3);
     const at = { x: e.x, y: e.y };
-    assert.equal(h.b.pull(e, 2, { to: { x: 2, y: 10 }, stop: 0 }), 0, `${key}: statue not pulled`);
+    assert.equal(pulled(h.b, e, 2, { to: { x: 2, y: 10 } }), 0, `${key}: statue not pulled`);
     assert.equal(h.b.push(e, 3, { from: { x: 4, y: 10 } }), 0, `${key}: statue not pushed`);
     h.run(dur + 0.5);
     assert.ok(e.alive && e.motion === 'FLY' && e.isFlying && !e.findBuff('ab:stone'), `${key}: reborn as a flyer`);
     assert.ok(e.s.flags.noDisplace && !e.def.staticBody, `${key}: 失衡免疫 (not a 静态刚体)`);
-    assert.equal(h.b.pull(e, 2, { to: { x: 2, y: 10 }, stop: 0 }), 0, `${key}: flyer not pulled`);
+    assert.equal(pulled(h.b, e, 2, { to: { x: 2, y: 10 } }), 0, `${key}: flyer not pulled`);
     assert.equal(h.b.push(e, 3, { from: { x: 4, y: 10 } }), 0, `${key}: flyer not pushed`);
-    assert.equal(h.b.pullToFront(e, h.unit('t_wall'), 5), 0, `${key}: flyer not hooked`);
+    assert.equal(pulledToFront(h.b, e, h.unit('t_wall'), 5), 0, `${key}: flyer not hooked`);
     approx(Math.hypot(e.x - at.x, e.y - at.y), 0, 1e-9, `${key}: in place`);
     checkInvariants(h.b);
   }

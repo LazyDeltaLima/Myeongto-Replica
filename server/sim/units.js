@@ -32,6 +32,10 @@ const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove
 /**
  * A swing whose strike is not reached yet (ai.js startSwing, the enemies' swing): the time to its strike, its targets
  * (null: the strike picks them), the strike's selection and, for an ally, the profile it was swung with.
+ * @typedef {{ x: number, y: number, turns: number, stops: boolean }} PullPart the point a pull aims at, its steps, whether it ends there
+ * @typedef {{ f: number, source: Unit | null, seq: number, center: { x: number, y: number } | null, reach: number, onEnd: ((moved: number) => void) | null,
+ *   moved: number, held: boolean, stilled: boolean, part: PullPart, next: PullPart | null, start: number, end: number, r0: number }} Pull
+ * @typedef {{ vx: number, vy: number, on: boolean, floor: number, until: number, list: Pull[] }} PulledBody an enemy's body while pulls hold it
  * @typedef {{ left: number, targets: Unit[] | null, sel: number, isSkill?: boolean, signal?: string | null,
  *   k?: import('./damage.js').SoundKeys | null, prof?: Profile | null, replace?: SkillRuntime, turn?: AttackTurn }} Swing
  * An ability a unit casts as its attack's turn (a profile's `attackTurn`, ai.js startTurn): the timing record of its clip
@@ -88,6 +92,8 @@ export class Unit {
     // an enemy its walk does not turn (the client's `Enemy.disableSwitchFaceByMove`: 圆仔, content/enemies/leaders.js): the side
     // its model faces, −1 left / 1 right — sent as it changes (event 'face') and in UnitInfo; null = its walk turns it
     this.faceLr = /** @type {number | null} */ (null);
+    // the pulls on an enemy's body and its speed, tiles/s (battle/displacement.js pull)
+    this.pulled = /** @type {PulledBody | null} */ (null);
     this.base = {
       maxHp: 1, atk: 0, def: 0, res: 0, aspd: 100, bat: 1, blockCnt: 0, moveSpeed: 0, spRecovery: 1,
       tauntLevel: 0, massLevel: 0, hpRecoveryPerSec: 0, cost: 0, respawnTime: 0, rangeRadius: 0,

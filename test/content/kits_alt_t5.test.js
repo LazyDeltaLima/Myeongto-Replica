@@ -394,6 +394,7 @@ test('乌尔比安 S1 必须促成的接触: the anchor drags up to 2 enemies ar
     assert.equal(pulled.length, bb.max_target, 'max_target enemies');
     assert.deepEqual(new Set(pulled.map((c) => c.target)), new Set([far, side]), 'the unblocked target and the one around it');
     for (const c of pulled) approx(c.amount, u.s.atk * bb.atk_scale, 'atk_scale');
+    h.run(1.3);   // the net's pull
     assert.ok(far.x < 6 - 0.5 && side.x < 6 - 0.5, `dragged towards him (${far.x}, ${side.x})`);
     assert.equal(away.x, 9);
     assert.equal(front.x, 4);
