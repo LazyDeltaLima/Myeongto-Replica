@@ -3469,7 +3469,7 @@ function attackModeIndex(charId, modes, i, skillMode) {
 }
 
 /**
- * An operator's attack clips → chess.json / backups.json `attackAnim` { base, skills }: per attack mode (`base` = its
+ * An operator's attack clips → chess.json / backups.json `attackAnim` { base, skills, signals? }: per attack mode (`base` = its
  * Default mode, `skills[i]` = the mode skill i switches to — shared/skill-modes.js skillModeIndex over the prefab's
  * `_modes`, null when the skill keeps the Default one) the clip its attack ability plays (`_animKey`, renamed by the
  * mode's `_replaceAnimPairs`; tools/assets/local-attack-timing.json), its length and first OnAttack frame from the Front
@@ -3532,7 +3532,11 @@ function opAttackAnim(ctx, charId, skillCount) {
     const sub = subAb ? withRanged(subAb, clipOf(subAb, null)) : null;
     skills.push(rec && sub ? { ...rec, sub } : rec);
   }
-  return base || skills.some(Boolean) ? { base, skills } : null;
+  // the clips of the other abilities of its attack group (the attack role's `signals`), with the attack ability's timing:
+  // a group's children carry the same (checked on 琳琅诗怀雅's HealAlly / SpawnToken, whose turns read them: ai.js startTurn)
+  const signals = t.attack?.[0] ? Object.entries(sp.anims?.attack?.signals ?? {}).filter(([, n]) => typeof n === 'string')
+    .map(([k, n]) => [k, clipOf({ ...t.attack[0], clip: n, anim: n, begin: null }, null)]).filter(([, r]) => r) : [];
+  return base || skills.some(Boolean) ? { base, skills, ...(signals.length ? { signals: Object.fromEntries(signals) } : {}) } : null;
 }
 
 const withAttackAnim = (attackAnim) => (attackAnim ? { attackAnim } : null);

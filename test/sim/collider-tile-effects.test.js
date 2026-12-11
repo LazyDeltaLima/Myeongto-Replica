@@ -46,7 +46,7 @@ const traps = (h) => h.b.allyUnits.filter((t) => t.alive && t.defId === TRAP);
 for (const [label, dx, fires] of [['0.05 inside the edge sets it off', 0.45, true], ['0.05 past the edge (its collider on the tile) does not', 0.55, false]]) {
   test(`琳琅诗怀雅 champagne bomb (her kit): an enemy ${label}`, () => {
     const h = makeBattle({ defs: { enemies: { enemy_n: dummy('enemy_n') } }, timeLimit: 60, units: [{ chessId: SWIRE, row: 9, col: 5 }] });
-    h.step();
+    h.run(0.4);   // (her throw: Skill_2's OnAttack frame)
     const bomb = traps(h)[0];
     assert.ok(bomb, 'the deployment coin became a bomb');
     // beside the bomb along its row, towards the middle of the field (the harness field is columns 0–10)

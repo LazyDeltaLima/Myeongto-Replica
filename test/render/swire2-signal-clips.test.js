@@ -2,7 +2,7 @@
 // 「스킬 중 공격 클립」): the modes' Body/Trigger groups pick HealAlly `_animKey "Skill_1"` / SpawnToken `_animKey "Skill_2"`
 // over Attack; both skills are passive, so the render never turns the skill on and her attacks keep the attack role. The kit
 // signals each behaviour (fx 'swire2Heal' { signal: 'healAlly', t } — the heal is the whole attack turn —, 'swire2Throw'
-// { signal: 'spawnToken' }) and the
+// { signal: 'spawnToken', t }) and the
 // manifest's attack role names the clips (tools/assets/anim-overrides.mjs SIGNAL_CLIPS). Real sim events, replayed in their
 // order into a SpineActor on the headless fake PIXI (test/render/fakepixi.js), as render/app.js hands them out.
 

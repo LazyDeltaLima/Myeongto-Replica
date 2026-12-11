@@ -428,14 +428,16 @@ export function normAttackAnim(a) {
 }
 
 /**
- * data/chess.json `attackAnim` { base, skills } → { base, skills } of normAttackAnim (a skill without a mode of its own: null), or null.
+ * data/chess.json `attackAnim` { base, skills, signals? } → the same of normAttackAnim (a skill without a mode of its own: null), or null.
  * @param {Record<string, any> | null | undefined} a
  */
 function normOpAttackAnim(a) {
   if (!a || typeof a !== 'object') return null;
   const base = normAttackAnim(a.base);
   const skills = Array.isArray(a.skills) ? a.skills.map((/** @type {Record<string, any> | null} */ s) => normAttackAnim(s)) : [];
-  return base || skills.some(Boolean) ? { base, skills } : null;
+  // the clips of the abilities that take the attack's turn (Profile.attackTurn), by signal
+  const signals = a.signals ? Object.fromEntries(Object.entries(a.signals).map(([k, v]) => [k, normAttackAnim(v)])) : null;
+  return base || skills.some(Boolean) ? { base, skills, ...(signals ? { signals } : null) } : null;
 }
 
 /**

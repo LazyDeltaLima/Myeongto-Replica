@@ -131,8 +131,8 @@ test('3_04 琳琅诗怀雅: coins → champagne bombs on range x-6 with no enemy
   });
   const u = h.unit(id);
   const x6 = x6Keys(9, 5);
-  h.step();
-  // the 开启技能 coin (大买家) is thrown at once — her attack's turn, nobody on the field (client charpack: the S2 attack is
+  h.run(0.4);
+  // the 开启技能 coin (大买家) is thrown in her first attack turn (the bomb on Skill_2's OnAttack frame), nobody on the field (client charpack: the S2 attack is
   // [SpawnToken if a free x-6 tile and a coin, else Attack]; PRTS 备注 "否则随机放置香槟至可部署的地块")
   assert.equal(trapsOf(h).length, t0.sp, 'the deployment coin became a bomb with no enemy around');
   assert.equal(u.mem.coins, 0);
@@ -998,7 +998,7 @@ test('3_04 琳琅诗怀雅 S2 见面礼: an enemy on a free tile of x-6 gets the
       units: [{ chessId: id, row: 9, col: 5 }], enemies,
     });
     const u = h.unit(id);
-    h.step();
+    h.run(0.4);
     for (const t of trapsOf(h)) h.b.retreat(t, { reason: 'expired', permanent: true }); // the deployment coin's bomb
     h.step(2);
     u.mem.coins = 1;

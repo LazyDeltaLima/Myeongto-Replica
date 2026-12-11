@@ -629,7 +629,7 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     공격은 평타 `Attack`(클라 모드도 공격 `Attack`). 자세가 깨지는 것은 위 둘뿐.
   - 스와이어 디 엘리건트 위트 S1·S2의 치유·샴페인 폭탄 클립(관리자 요청 2026-10-22): 모드의 `Body/Trigger` 묶음이 Attack 대신 `HealAlly`
     `_animKey "Skill_1"`(동전 치유) / `SpawnToken` `_animKey "Skill_2"`(폭탄 던지기)를 고름 → 키트가 fx 'swire2Heal' `{ signal: 'healAlly', t }`
-    / 'swire2Throw' `{ signal: 'spawnToken' }`을 보내고 평타 역할 `signals`(`SIGNAL_CLIPS`)가 그 클립을 틂.
+    / 'swire2Throw' `{ signal: 'spawnToken', t }`을 보내고 평타 역할 `signals`(`SIGNAL_CLIPS`)가 그 클립을 틂.
     치유는 그 공격 차례 전체(관리자 결정 2026-10-22 「공식대로 변경」, 클라 근거·시뮬은 rules/sim.md 「스와이어 디 엘리건트 위트 S1 동전 치유 = 그 공격
     차례」) — fx 'swire2Heal' `{ signal: 'healAlly', t }`로 `Skill_1`을 처음부터 한 번. `signalSwing`은 타격이 지난 스윙의 꼬리를 끊고 들어감(새 스윙처럼; 그 전엔 거절해 평타 직후 던진
     폭탄이 클립 없이 지나감). 테스트 `test/render/swire2-signal-clips.test.js`. [실제 판 이상 없음 2026-10-28]

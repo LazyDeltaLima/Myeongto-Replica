@@ -681,6 +681,14 @@ upstream v0.2.3과 그 뒤 미병합 PR 가운데, 우리에게도 같은 버그
   - **3초 뒤**(`duration_switch`): 모드 `M2`(`MultiMeleeAttack`)로 바뀌어 0.1초 사이로 두 번 친다(`_onlyFeedActiveBuffToFirstOne`). 전환이 휘두르는 도중이면 그 공격은 값 없이 사라지고 새로
     시작한다(`Ability.DoDetach`의 정리 + `_restartFSM`).
   - **사라짐**: 시전이 끝날 때(ON_CAST_END — 끝난 이유와 상관없이) `swire2_token[withdraw]`가 거둔다. 대상이 먼저 죽어 아무도 못 쳐도 폭탄은 쓰인다.
+  - **던지기 = 공격 차례 하나** (2026-12-11, 공식 클라에서 확인 — S2 모드 프리팹, `AbilitySelectableGroup`·`AbilityStandard`·`CastOnTileAbility`·`TileSelector`): 묶음의
+    쿨다운은 공격 간격이고 시전 시작에 돈다(`ResetCooldown(true)`); `_clearInternalCooldownWhenFinish`는 끝날 때 **자식** 능력의 쿨다운만 비운다. 던지기는 `Skill_2`(1초)를 공격
+    간격에 맞춰 휘두르고 OnAttack(0.333 × 배율)에 폭탄이 놓인다 — 평타(0.2)보다 늦어 PRTS 「短暂延长攻击抬手间隔」. 다음 행동은 시작에서 공격 간격 뒤. 시작 조건은 동전과 빈 칸 하나.
+    칸은 그때 고르고(`_selectTargetTiming` 1), 빈 칸이 없어졌으면 `TARGET_DEAD`로 끝나 쿨다운을 돌려받고 동전도 남는다. 동전은 던질 때 든다. 타격 전에 기절·빙결·무장 해제면 동전은
+    남고 간격은 간다. 칸은 `_filterType` 7 `BETTER_ENEMY_WITH_COLLIDER`(`kits/shared/tier1.js betterEnemyTiles`, diy.md 「에벤홀츠 S2 잔상 칸 순서」): 지상 적이 선 빈 칸 →
+    x-6 안 지상 적(오퍼레이터 칸에 겹쳐 선 적 등)에게 가장 가까운 빈 칸 → 무작위. 구현 `op-swire2.js bombTurn` + `ai.js startTurn`(S1 치유와 같은 길, 「스와이어 디 엘리건트 위트 S1
+    동전 치유」). 전에는 쿨다운이 차면 그 틱에 놓고 바로 공격했고, 둘째 순서(가장 가까운 칸)가 없었다. [화면 미확인]
+    golden: roster-006·008·027, bonds 다섯(아래와 같은 판), matches coop8-HARD-3·coop2-NORMAL-70-diy, 이펙트 이벤트 골든. 재발 방지: `test/content/swire2-heal-turn.test.js`.
   - 화면: 시뮬이 'swing'(클립과 공식 시전 이펙트 `token_swire2_attack_01_hit`)과 'tokenMode' `M2`(둘째 이펙트)를 보내고, 그려 넣던 폭발(`champagneBomb`)은 뺐다. [화면 미확인]
   - golden: roster-006·008, bonds bond-investShip-low·bond-kjeragShip-low·bond-siracusaShip-low·bond-victoriaShip-low·bond-yanShip-high(샴페인 폭탄이 나오는 판), 이펙트 이벤트 골든. 재발 방지: `test/content/feedback7-champagne-hold.test.js`,
     `test/sim/collider-tile-effects.test.js`(칸 경계), `test/render/summon-attack-fx.test.js`(이펙트).
@@ -3106,16 +3114,19 @@ AUTO 스킬은 스킬 시작(`[trig]`) 경로뿐이었다. 瑕光 S1(`skchr_blem
   `_DoCastInternal`이 공격 차례를 시작할 때 `_abilityConfigs`를 [0]부터 `AbilityConfigs.TryCastToTarget`해 처음 성공한 하나만
   시전. [0] `HealAlly`(트리거 `_checkType` 1 = 둘 다: 버프 `swire2_can_use_gold` + 선택기 x-4 아군 HP ≤ 0.7 한 명, `_animKey "Skill_1"`,
   `_waitForAttackEvent` 1 = OnAttack 때 치유, `_faceToTarget`), [1] `Attack`. → 동전과 다친 아군이 있으면 그 차례 전체가 치유이고 적은 안 맞는다.
-- 구현(`kits/ops/op-swire2.js installS1`): 치유가 시전 중이거나 줄 수 있으면 `canAttack`이 공격을 막고, 공격이 준비되면(`atkCd` 0) 'tick'
-  훅이 시전 — 공격 간격을 쓰고(`atkCd`), 시전 대상 쪽으로 'face', fx 'swire2Heal' `{ signal: 'healAlly', t }`(렌더 `Skill_1` 한 번, rules/render.md
-  「스킬 중 공격 클립」), 그녀의 평타 타격 시각(`ai.js attackTiming` — `Skill_1`과 `Attack`은 길이 1 s·OnAttack 0.2 s가 같음)에 동전을 쓰고 치유
-  (시전 대상, 그때 대상이 아니면 다시 고름). 시전 중 기절·빙결·무장 해제면 취소, 동전 유지 [ASSUMED: 능력 중단 때 `_runActionOnEvent` 동작을 안 탐].
+- 구현(`kits/ops/op-swire2.js healTurn`, 엔진 `ai.js startTurn`): 키트 특성의 `attackTurn(battle, unit)`이 공격이 준비된 때마다 불려, 낼 능력이 있으면 그 차례를
+  가져간다 — 평타 스윙과 같은 스윙(`u.swing.turn`)이라 공격 간격을 쓰고, 클립은 공격 간격에 맞춰 늘거나 줄며(`attackTiming`의 `clip`), 타격 전에 기절·빙결·무장 해제·퇴장이면
+  끊긴다(동전 유지, 간격은 그대로 감). 배치 직후의 태어남 상태에서는 시작하지 않는다. 시전 때 시전 대상 쪽으로 'face', fx 'swire2Heal'
+  `{ signal: 'healAlly', t }`(렌더 `Skill_1` 한 번, rules/render.md 「스킬 중 공격 클립」). 클립 길이·타격은 데이터 `attackAnim.signals`(매니페스트의 평타 역할
+  `signals` 클립을 `build-data.mjs opAttackAnim`이 잼; `Skill_1` 1초/0.2).
+  **대상은 시작할 때의 아군 그대로**(2026-12-11, 공식 클라에서 확인 — `Heal` `_selectTargetTiming` 0): 그사이 HP가 70 %를 넘어도 치유하고, 쓰러졌으면 다시 고르지
+  않고 헛친다. 동전은 어느 쪽이든 타격 때 든다(`ActionToOwner` `_runActionOnEvent` 4 = ON_SPELL_ON은 대상을 살피기 전). 전에는 그때 대상이 아니면 다시 골랐다.
   적이 없을 때도 치유 — 공식과 같다(2026-12-08, 공식 클라에서 확인 — EN charpack + 코드): S1 모드의 공격 트리거 `UnitMode._attackTrigger`가
   적 선택기가 아니라 `AlwaysTrigger`(`Search` 늘 참, 대상 없음)다. 캐릭터의 공격 트리거는 지금 모드의 것(`Unit.get_attackTrigger`)이고, IDLE
   상태는 공격 능력(묶음)이 `isReady`이면 그 트리거로 `_SearchAttackTarget`해 ATTACK으로 가며, `AttackState.OnEnter` → `_StartAttack`이 대상 없이
   묶음 `CastToTarget` → `_DoCastInternal`이 [0] `HealAlly`를 먼저 시도한다(그 트리거가 동전 + 다친 아군을 찾고, 대상도 그 트리거의 것). 그래서
   적이 없어도 공격 차례는 공격 간격마다 시작되고 동전과 다친 아군이 있으면 치유한다; 치유도 적도 없으면 아무것도 시전하지 않고 IDLE로 돌아간다.
-  S2 모드도 같은 `AlwaysTrigger`라 적이 없어도 샴페인 폭탄을 던진다(`op-swire2.js installS2` 그대로). 2026-10-04 관리자 결정(community #5)으로
+  S2 모드도 같은 `AlwaysTrigger`라 적이 없어도 샴페인 폭탄을 던진다(「upstream 0.2.3 이식」 香槟炸弹 「던지기」). 2026-10-04 관리자 결정(community #5)으로
   둔 「적 없을 때의 치유」는 편차가 아니었다 — 관리자 결정 2026-11-26에 따른 클라 확인으로 근거만 공식으로 바뀌고 동작은 그대로(golden 불변).
   예전의 「치유는 공격 주기마다 한 번」 타이머는 공격 간격 자체로 바뀜.
 - 테스트 `test/content/swire2-heal-turn.test.js`(치유 차례에 스윙·타격 없음, 치유는 시전 뒤 타격 시각, 적 없을 때 치유, 기절 취소, 다친 아군 없으면 공격),

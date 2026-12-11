@@ -237,6 +237,10 @@ function tickAlly(b, u, dt) {
   if (u.atkCd > 0 || u.castLeft > 0) return;
   // a 'replace' cast (skills.js): this attack goes out as the skill, with or without a target of the attack's own
   if (sk && sk.replacing) { startReplacement(b, u, sk); return; }
+  // an attack group with abilities of its own before the attack (the client's `AbilitySelectableGroup`, its mode's attack
+  // trigger an `AlwaysTrigger`): the first that can cast takes the turn, with or without an enemy
+  const turn = prof.attackTurn ? prof.attackTurn(b, /** @type {ProfiledUnit} */ (u)) : null;
+  if (turn) { startTurn(b, u, turn); return; }
   // (a 秘术师's `canAttack` is its own target rule: false = no valid target — 深靛's bound enemies, 维伊's marked ones)
   if (prof.canAttack && !prof.canAttack(b, /** @type {ProfiledUnit} */ (u))) { endSpell(b, u); faceIdle(b, u); if (prof.storeEnergy) { u.trait.hadTarget = false; storeEnergy(b, u, prof); } return; }
   // (a heal of the ally rule — 塞雷娅 S1 急救, trigger.allies — cast by its tick (skills.js) makes this attack its heal: the
@@ -358,6 +362,28 @@ function startReplacement(b, u, sk) {
   // onStart / onStrike). A swing cut before its strike keeps them (docs/rules/sim.md 「즉발 스킬의 시전」)
   sk._call('onCastStart');
   if (!(t.strike > 1e-9)) allyStrike(b, u, effectiveProfile(u));
+}
+
+/**
+ * A turn of the attack another ability of the unit's attack group takes (a profile's `attackTurn`; the client's
+ * `AbilitySelectableGroup._DoCastInternal`: the first config that can cast): a swing like an attack's — the group's own
+ * cooldown, which is the attack interval, restarts as it is cast (`ResetCooldown(true)`; the children are ready again as it
+ * ends, `_clearInternalCooldownWhenFinish`), and the ability's clip is scaled to that interval as the attack's is. Its strike
+ * is `turn.strike` (allyStrike); a stun, 缴械 or leaving the field cuts it before that as it cuts an attack.
+ * @param {Battle} b @param {Unit} u @param {import('./units.js').AttackTurn} turn
+ */
+function startTurn(b, u, turn) {
+  const { strike, action } = attackTiming(u, TIMING, false, false, turn.clip ?? null);
+  u.atkMode = attackModeOf(u);
+  u.atkSpell = u.atkSpell || (u.atkCombat ? 2 : 1);
+  u.atkSpellExit = b.time + action;
+  u.atkCd = Math.max(u.atkCd, u.s.interval);
+  noteAttackEnd(b, u);
+  u.atkCast = true;
+  u.castLeft = action;
+  u.swing = { left: strike, targets: null, sel: 0, turn };
+  turn.start?.({ strike, action });
+  if (!(strike > 1e-9)) allyStrike(b, u, effectiveProfile(u));
 }
 
 /**
@@ -541,6 +567,11 @@ function allyStrike(b, u, prof, off = null) {
   const sw = /** @type {Swing} */ (off ?? u.swing);   // (called on a swing at its strike)
   if (!off) u.swing = null;
   if (sw.replace) { sw.replace.fireReplacement(); return; }
+  if (sw.turn) {
+    // (no target at the strike: the child ends TARGET_DEAD, and so does its group, whose cooldown comes back — `_OnSubAbilityFinished`)
+    if (sw.turn.strike() === false && !off) { u.atkCd = 0; u.castLeft = 0; }
+    return;
+  }
   // a next-attack skill cast during a normal swing (塞雷娅 S1's ally-rule heal, 矩's 良弓难张) replaces the NEXT attack
   // (`Character.RegisterReplacement`): this swing strikes as the normal attack it started as, the cast keeps waiting
   if (!sw.isSkill && prof.isSkill && u.skill?.pending && !u.skill.isTimed) prof = /** @type {AttackProfile} */ (sw.prof ?? u.profile);
@@ -690,11 +721,12 @@ function attackModeOf(u) {
  * @param {AttackTiming} [out] the record it writes into and returns (a caller's scratch object)
  * @param {boolean} [first]
  * @param {boolean} [ranged]
+ * @param {import('./simdata.js').AttackAnim | null} [clip] another ability's timing record in place of the attack's (startTurn)
  * @returns {AttackTiming} game seconds into `out`; `sel` = `_selectTargetTiming`; `scale` (always written) = the swing's
  *   `m_animScale`, which also scales a MultiRangedAttack's `_triggerDelta`
  */
-export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false) {
-  let a = attackClipOf(u);
+export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false, clip = null) {
+  let a = clip ?? attackClipOf(u);
   if (ranged && a?.ranged) a = a.ranged;
   out.begun = false;
   out.scale = 1;

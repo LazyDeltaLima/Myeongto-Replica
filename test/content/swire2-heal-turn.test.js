@@ -3,7 +3,8 @@
 // which casts the first config that can cast as a turn starts (`_DoCastInternal`) — HealAlly (coin buff +
 // an ally ≤ 70 % HP of x-4, `_animKey "Skill_1"`, the heal on its OnAttack event) before Attack. No enemy is hit by that
 // turn; with no enemy at all she still heals (the S1 mode's attack trigger is an AlwaysTrigger, so the turn starts without
-// an enemy — checked against the official client). kits/ops/op-swire2.js installS1.
+// an enemy — checked against the official client). S2 “见面礼”'s SpawnToken takes the turn the same way. kits/ops/op-swire2.js
+// healTurn / bombTurn, ai.js startTurn.
 // Run: node --test test/content/swire2-heal-turn.test.js
 
 import { test } from 'node:test';
@@ -100,4 +101,99 @@ test('no injured ally: the coins stay and she attacks', () => {
   assert.equal(fxOf(h, 'swire2Heal', u).length, 0);
   assert.equal(u.mem.coins, 2);
   assert.ok(h.hooksOf('damaged').some((x) => x.source === u && x.target === foe && x.amount > 0));
+});
+
+test('the ally of the cast is healed above 70 % by the strike too; gone by then, the coin is spent on nobody', () => {
+  for (const dies of [false, true]) {
+    const { h, u, ally } = field({ coins: 1, enemy: false });
+    while (!fxOf(h, 'swire2Heal', u).length) h.step();
+    if (dies) h.b.dealDamage(null, ally, { type: 'true', amount: 1e7 });
+    else ally.hp = ally.s.maxHp * 0.8;
+    h.run(0.4);
+    assert.equal(h.hooksOf('heal').filter((x) => x.source === u && x.target === ally).length, dies ? 0 : 1);
+    assert.equal(u.mem.coins, 0);
+  }
+});
+
+// ---- S2 “见面礼” ----------------------------------------------------------------------------------------------------
+const TRAP = 'token_10031_swire2_gdtrap';
+const traps = (h) => h.b.allyUnits.filter((t) => t.alive && t.defId === TRAP);
+/** 琳琅诗怀雅 (S2) on (9, 5) past her deployment coin's throw, with no bomb on the field, `coins` in hand and her attack ready. */
+function throwField({ coins = 1, enemy = false } = {}) {
+  const h = makeBattle({
+    defs: { enemies: { enemy_d: enemyRec({ key: 'enemy_d', hp: 1e7, speed: 0 }) } },
+    units: [{ chessId: ID, row: 9, col: 5 }], timeLimit: 60, autoFinish: false, captureNoisy: true, flags: { dpPerSec: 0, dpInit: 30, dpMax: 99 },
+  });
+  const u = h.unit(ID);
+  h.run(0.4);
+  for (const t of traps(h)) h.b.retreat(t, { reason: 'expired', permanent: true });
+  h.run(0.7);   // (her first trait payment, a coin, comes at 3 s)
+  const foe = enemy ? h.spawn('enemy_d', { pos: [9, 6] }) : null;
+  const before = fxOf(h, 'swire2Throw', u).length;
+  u.mem.coins = coins;
+  /** Steps until her next throw starts. */
+  const toThrow = () => { for (let i = 0; i < 90 && fxOf(h, 'swire2Throw', u).length === before; i++) h.step(); assert.equal(fxOf(h, 'swire2Throw', u).length, before + 1); };
+  return { h, u, foe, toThrow };
+}
+
+test('S2: the bomb stands on Skill_2\'s OnAttack frame, scaled to the attack interval; the turn costs one interval', () => {
+  const { h, u, toThrow } = throwField({ enemy: true });
+  const clip = u.def.attackAnim.signals.spawnToken;
+  assert.deepEqual([clip.dur, clip.hit], [1, 0.333]);
+  toThrow();
+  const from = h.b.time, iv = u.s.interval;
+  assert.equal(traps(h).length, 0, 'not yet');
+  assert.equal(u.mem.coins, 1);
+  assert.ok(h.runUntil(() => traps(h).length > 0, 2));
+  assert.ok(Math.abs(h.b.time - from - clip.hit * iv / clip.dur) <= h.TICK + 1e-9, `${h.b.time - from}`);
+  assert.equal(u.mem.coins, 0);
+  const swings = () => h.eventsOf('swing').filter((e) => e[1] === u.id).length, n = swings();
+  assert.ok(h.runUntil(() => swings() > n, 3), 'then she attacks');
+  assert.ok(Math.abs(h.b.time - from - iv) <= h.TICK + 1e-9, `the next swing ${h.b.time - from} s after the throw began`);
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('S2: the tile is taken at the strike; one nearest an enemy on an occupied tile; none left gives the turn back, coin kept', () => {
+  const late = throwField();
+  late.toThrow();
+  late.h.spawn('enemy_d', { pos: [9, 7] });   // after the throw began
+  assert.ok(late.h.runUntil(() => traps(late.h).length > 0, 2));
+  assert.deepEqual([traps(late.h)[0].tileR, traps(late.h)[0].tileC], [9, 7]);
+
+  const own = throwField();
+  own.h.spawn('enemy_d', { pos: [9, 5.2] });   // on her own tile, its right side: (9, 6) is the nearest free one
+  assert.ok(own.h.runUntil(() => traps(own.h).length > 0, 3));
+  assert.deepEqual([traps(own.h)[0].tileR, traps(own.h)[0].tileC], [9, 6]);
+
+  const full = throwField();
+  full.toThrow();
+  const reserved = full.h.b.isReservedTile;
+  full.h.b.isReservedTile = () => true;
+  full.h.run(0.5);
+  assert.equal(traps(full.h).length, 0);
+  assert.equal(full.u.mem.coins, 1, 'the coin is kept');
+  assert.ok(full.u.atkCd <= 1e-9 && !(full.u.castLeft > 0), 'ready again');
+  full.h.b.isReservedTile = reserved;
+  full.h.step();
+  assert.equal(fxOf(full.h, 'swire2Throw', full.u).at(-1)[4].k, 'swire2:throw');
+  assert.ok(full.u.swing?.turn, 'she throws again at once');
+});
+
+test('S2: a stun before the strike cancels the throw: coin kept, the interval spent', () => {
+  const { h, u, toThrow } = throwField();
+  toThrow();
+  h.b.applyStatus(u, 'stun', { duration: 0.1, source: null });
+  h.run(0.5);
+  assert.equal(traps(h).length, 0);
+  assert.equal(u.mem.coins, 1);
+  assert.ok(u.atkCd > 0);
+});
+
+test('no turn in the born state of a deployment (the client\'s BornState)', () => {
+  const h = makeBattle({ units: [{ chessId: ID, row: 9, col: 5 }], timeLimit: 20, autoFinish: false, flags: { bornTime: 1 } });
+  const u = h.unit(ID);
+  h.run(0.9);
+  assert.equal(fxOf(h, 'swire2Throw', u).length, 0);
+  h.run(0.2);
+  assert.equal(fxOf(h, 'swire2Throw', u).length, 1);
 });
