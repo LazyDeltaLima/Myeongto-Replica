@@ -2,55 +2,75 @@
 // hidden tier-1 chess_char_1_16 and 规程's chess (one kit per operator, keyed by charId).
 // Conventions of the tier-2 kits: ../shared/tier2.js; kit contract and rules: ../README.md.
 
-import { num, talentBb, moduleBb, enemiesInGrid, once, spTimeBonus, instantKind } from '../shared/tier1.js';
+import {
+  num, talentBb, moduleBb, enemiesInGrid, once, spTimeBonus, instantKind, alchemyOut, farthestForward, throwShot, landedArea, holdStatus,
+} from '../shared/tier1.js';
 /** @import { KitFns, KitFn } from '../shared/tier1.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
+/** 凋敝魂灵's buff (tinman_t_2), one per alchemy unit the enemy stands in. */
+const WITHER = 'tinman:wither';
 /** tinman_autochess_delay_min / _max (EnsureBlackboardDefaultValue, `overrideIfExists`). */
 const DELAY_MIN = 0, DELAY_MAX = 1;
 const EPS = 1e-9;
+/** `disableOverride`: one instance per unit, none replaced. */
+const MANY = 99;
 /**
  * Each tick's sound on its enemy: S2's PlayAudio tinman_s_2[audio] (tinman_s_2[buff] ON_BUFF_TRIGGER, then the damage); S1's
  * tinman_s_1[dot] holds the signal tinman_s_1[audio], whose ON_BUFF_TRIGGER bank is the same sound with the same values.
  */
 const TICK_SOUND = 'tinman:s2';
-/** How often the effects that last while an enemy is inside (S1's 虚弱, 凋敝魂灵) are refreshed, each a little longer. */
-const HOLD = 0.25;
 
 /**
- * One thrown alchemy unit at (x, y) acting for `dur` s: each frame it sees which ground enemies are inside (the
- * projectile's HitBehaviour, `_detachBuffsWhenTargetLeave`), and an enemy that enters gets its own buff — tinman_s_1[creator]
- * → [dot], tinman_s_2[buff] → [damage][autochess] — whose 1 s timer runs from that enemy's entry: in this mode
+ * One alchemy unit thrown at the point `at` (projectile_chr_tinman_s1 / _s2: PARACURVE 3 from her muzzle, following nobody —
+ * `_projectileDestination` INPUT_VEC3_WITH_TILE_HEIGHT), acting for `dur` s from its reach (docs/rules/sim.md 「틴맨 연금 장판」).
+ * While an enemy is inside (ground only, `_targetOptions`) it holds its own buff — tinman_s_1[creator] → [dot],
+ * tinman_s_2[buff] → [damage][autochess] — whose 1 s timer runs from that enemy's entry: in this mode
  * `AssignRandomValueToBB` sets its `first_trigger_interval` to the battle random's Range(tinman_autochess_delay_min, _max)
  * (0 and 1 written over any value) as it starts, and the derived buff takes that blackboard (`Buff.Reset`). An enemy that
- * leaves loses it; coming back draws again. [ASSUMED] the look each frame — engine internals: that HitBehaviour finds them by
- * its collider and has no interval field; how often it looks was not read. `hold(b, e)` keeps what lasts while inside, every HOLD s from the entry;
- * `tick(b, e)` is the 1 s damage; `onFrame(b, f)` runs once per frame after them (f = frames since the throw).
+ * leaves loses it; coming back draws again. 凋敝魂灵 (tinman_t_2, `wither` > 1) and what `hold` / `allies` keep last exactly
+ * while the unit stands inside (공식 클라에서 확인: AuraHitBehaviour, `_detachBuffsWhenTargetLeave`).
  * @param {Battle} battle @param {Unit} unit
- * @param {{ x: number, y: number, radius: number, dur: number, hold?: (b: Battle, e: Unit) => void,
- *   tick: (b: Battle, e: Unit) => void, onFrame?: (b: Battle, f: number) => void }} o
+ * @param {{ at: { x: number, y: number }, skill: 0 | 1, area: string, radius: number, dur: number, dmg: number, wither: number,
+ *   hold?: (e: Unit) => void, regen?: number }} o `skill`: its index; `area`: the zone fx's name; `dmg`: each tick; `regen`: the allies' HP per second
  */
-function alchemyUnit(battle, unit, { x, y, radius, dur, hold, tick, onFrame }) {
-  const dt = battle.dt, frames = Math.max(1, Math.round(dur / dt));
-  /** @type {Map<Unit, { next: number, hold: number }>} */
-  const inside = new Map();
-  let f = 0;
-  unit.mem.tinZones = (unit.mem.tinZones ?? 0) + 1;
-  battle.every(dt, (/** @type {Battle} */ b, sc) => {
-    const t = f * dt;
-    const now = b.foesInRadius(x, y, radius).filter((e) => !e.isFlying);
-    for (const e of [...inside.keys()]) if (!e.alive || !now.includes(e)) inside.delete(e);
-    for (const e of now) {
-      let st = inside.get(e);
-      if (!st) inside.set(e, st = { next: t + DELAY_MIN + (DELAY_MAX - DELAY_MIN) * b.rng(), hold: t });
-      if (hold && t >= st.hold - EPS) { st.hold += HOLD; hold(b, e); }
-      if (t >= st.next - EPS) { st.next += 1; tick(b, e); }
-    }
-    if (onFrame) onFrame(b, f);
-    if (++f >= frames) { sc.cancel(); unit.mem.tinZones = Math.max(0, (unit.mem.tinZones ?? 1) - 1); }
-  }, { immediate: true });
+function alchemyUnit(battle, unit, { at, skill, area, radius, dur, dmg, wither, hold, regen = 0 }) {
+  const n = unit.mem.tinZoneSeq = (unit.mem.tinZoneSeq ?? 0) + 1;
+  unit.mem.tinZones = (unit.mem.tinZones ?? 0) + 1;   // (from the throw: alchemyOut)
+  throwShot(battle, unit, unit.def?.shot?.skills?.[skill], at, { dur, key: `tinman:${n}`, zone: { radius, skill: area }, onReach(x, y) {
+    landedArea(battle, {
+      dur,
+      look: () => battle.foesInRadius(x, y, radius).filter((e) => !e.isFlying),
+      enter: (e, f) => ({
+        next: f * battle.dt + DELAY_MIN + (DELAY_MAX - DELAY_MIN) * battle.rng(),
+        wither: wither > 1 ? battle.addBuff(e, { key: WITHER, refresh: 'independent', maxStacks: MANY, data: { mul: wither }, source: unit }) : null,
+      }),
+      stay(e, st, f) {
+        if (hold) hold(e);
+        if (f * battle.dt < st.next - EPS) return;
+        st.next += 1;
+        if (dmg > 0) battle.dealDamage(unit, e, { amount: dmg, type: 'arts', isSkill: true, sourceless: true, showSource: true, tags: ['dot', 'zone'], k: TICK_SOUND });
+      },
+      leave(e, st) { if (st.wither) battle.removeBuff(e, st.wither); },
+      stop() { unit.mem.tinZones = Math.max(0, (unit.mem.tinZones ?? 1) - 1); },
+    });
+    if (!(regen > 0)) return;
+    // allies: tinman_s_2[buff] gives one inside tinman_s_2[buff][ally], whose overrideEffectKey tinman_skill_02_heal_01 the
+    // client draws ('tinman:zoneAlly', no mods: render/fxstatus.js KEY_FX)
+    const regenKey = `tinman:zone:${unit.id}:${n}`;
+    landedArea(battle, {
+      dur,
+      look: () => battle.alliesInRadius(x, y, radius, null).filter((a) => battle.allySelectable(a, unit)),
+      enter: (a) => [
+        battle.addBuff(a, { key: regenKey, source: unit, mods: { hpRegen: regen } }),
+        battle.addBuff(a, { key: 'tinman:zoneAlly', refresh: 'independent', maxStacks: MANY, visible: true }),
+      ],
+      stay() {},
+      leave(a, buffs) { for (const b of buffs) if (b) battle.removeBuff(a, b); },
+    });
+  } });
 }
 
 /**
@@ -58,10 +78,11 @@ function alchemyUnit(battle, unit, { x, y, radius, dur, hold, tick, onFrame }) {
  * target — for projectile_delay_time s, ground enemies within projectile_range tiles take atk_scale × ATK arts per second,
  * allies there recover hp_recovery_per_sec_ratio × ATK per second. Elite: 凋敝魂灵 (skill@damage_scale: damage-over-
  * time taken by ground enemies inside a unit ×1.2) and the module's +sp_recovery_per_sec SP while a unit exists. Each
- * enemy inside takes the damage on its own 1 s timer from its entry, the first a random 0–1 s after it (alchemyUnit).
+ * enemy inside takes the damage on its own 1 s timer from its entry, the first a random 0–1 s after it (alchemyUnit). The unit
+ * flies there first and acts from its reach.
  * PRTS 锡人 技能2 备注: the unit caches her ATK at the cast, several can exist and their effects add up, and "生命恢复的
  * 提供方式为增加目标的“生命回复速度”属性，不受治疗加成和禁疗影响" — an hpRegen buff per unit on the allies inside it
- * (no heal: 无法被友方治疗 / 禁疗 units get it too), set at each pulse until the next. The unit's damage is 无来源 and
+ * (no heal: 无法被友方治疗 / 禁疗 units get it too), on while the ally stands in it. The unit's damage is 无来源 and
  * dodgeable: the official tinman_s_1 / tinman_s_2 deal it with NoSourceDamage MAGICAL, which cancels nothing on dodge
  * (`_ignoreCancelReasonMask` NONE) — her damage-dealt multipliers do not scale it, the kill and the stats stay hers.
  * @type {KitFn}
@@ -73,35 +94,23 @@ export function tinmanKit(bb, chess, def) {
   const healRatio = num(bb.hp_recovery_per_sec_ratio);
   const wither = num(talentBb(chess, 1)['skill@damage_scale'], 1);
   const spBonus = num(moduleBb(chess).sp_recovery_per_sec);
-  const witherKey = 'tinman:wither';
   return {
     skills: {
       skchr_tinman_2: {
         kind: instantKind(def),
-        onStrike({ battle, unit }) {   // (HitEnemy `_selectTargetTiming` 1)
-          const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
-          const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0];
+        // its ability group: HitEnemy while a ground enemy is in her own range as the cast starts, else HitTile — the tile
+        // farthest straight ahead, taken then (flying enemies are no target). HitEnemy picks again as it strikes
+        // (`_selectTargetTiming` 1); with none left the unit goes where the first one was (`_emitToInputPosWhenTargetIsInvalid`)
+        onStart({ battle, unit, skill }) {
+          const e = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true, own: true })[0];
+          skill.castPick = e ? { enemy: e } : { tile: farthestForward(battle, unit, battle.ownRangeKeys(unit)) };
+        },
+        onStrike({ battle, unit, skill }) {
+          const { enemy, tile } = /** @type {{ enemy?: Unit, tile?: { x: number, y: number } | null }} */ (skill.castPick ?? {});
+          const at = enemy ? enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true, own: true })[0] ?? enemy : tile;
+          if (!at) return;
           const atk = unit.s.atk;
-          const regenKey = `tinman:zone:${unit.id}:${unit.mem.tinZoneSeq = (unit.mem.tinZoneSeq ?? 0) + 1}`;
-          const zap = { amount: atk * dmgScale, type: 'arts', isSkill: true, sourceless: true, showSource: true, tags: ['dot', 'zone'], k: TICK_SOUND };
-          battle.fx('zone', { x, y, radius, dur, id: unit.id, skill: 'tinman' });
-          const per = Math.max(1, Math.round(1 / battle.dt));
-          alchemyUnit(battle, unit, {
-            x, y, radius, dur,
-            hold: wither > 1 ? (b, e) => { b.addBuff(e, { key: witherKey, duration: HOLD + 0.05, data: { mul: wither }, source: unit }); } : undefined,
-            tick: (b, e) => { b.dealDamage(unit, e, { ...zap }); },
-            onFrame(b, f) {
-              // allies: refreshed every second from the throw, the buff bridging to the next one (two frames over).
-              // 'tinman:zoneAlly' (no mods, one for every zone): tinman_s_2[buff] gives an ally in it tinman_s_2[buff][ally], whose
-              // overrideEffectKey tinman_skill_02_heal_01 the client draws (render/fxstatus.js KEY_FX)
-              if (!(healRatio > 0) || f % per !== 0) return;
-              for (const a of b.alliesInRadius(x, y, radius, null)) {
-                if (!b.allySelectable(a, unit)) continue;
-                b.addBuff(a, { key: regenKey, duration: 1 + 2 * b.dt, source: unit, mods: { hpRegen: atk * healRatio } });
-                b.addBuff(a, { key: 'tinman:zoneAlly', duration: 1 + 2 * b.dt, refresh: 'extend', visible: true });
-              }
-            },
-          });
+          alchemyUnit(battle, unit, { at: { x: at.x, y: at.y }, skill: 1, area: 'tinman', radius, dur, dmg: atk * dmgScale, wither, regen: atk * healRatio });
         },
       },
     },
@@ -109,15 +118,15 @@ export function tinmanKit(bb, chess, def) {
       if (wither > 1) {
         // "持续伤害" = damage over time only: 'dot'-tagged ticks and the per-second ticks of an apoptosis
         // burst — never instantaneous bursts (burn/neural bursts, skill/summon bursts are also tagged 'burst')
-        once(battle, witherKey, () => battle.on('hit', (ctx) => {
+        once(battle, WITHER, () => battle.on('hit', (ctx) => {
           if (!ctx.target || ctx.target.side !== 'enemy') return;
           const tags = ctx.dmg.tags || [];
           if (!(tags.includes('dot') || tags.includes('apoptosis'))) return;
-          const w = /** @type {BuffRec | null} */ (ctx.target.findBuff(witherKey));
+          const w = /** @type {BuffRec | null} */ (ctx.target.findBuff(WITHER));
           if (w) ctx.dmg.amount *= w.data?.mul ?? 1;
         }));
       }
-      spTimeBonus(battle, unit, spBonus, () => (unit.mem.tinZones ?? 0) > 0);
+      spTimeBonus(battle, unit, spBonus, () => alchemyOut(battle));
     } }],
   };
 }
@@ -141,21 +150,13 @@ export default {
         ...(k.skills || {}),
         skchr_tinman_1: {
           kind: instantKind(def),
+          // (a 'replace' cast: this is its strike, where the ability picks its target — `_selectTargetTiming` 1)
           onStart({ battle, unit }) {
-            const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
-            const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0];
-            const atk = unit.s.atk;
-            battle.fx('zone', { x, y, radius, dur, id: unit.id, skill: 'tinman1' });
-            alchemyUnit(battle, unit, {
-              x, y, radius, dur,
-              hold(b, e) {
-                if (weak > 0) b.applyStatus(e, 'weaken', { duration: HOLD + 0.05, value: weak, source: unit });
-                if (wither > 1) b.addBuff(e, { key: 'tinman:wither', duration: HOLD + 0.05, data: { mul: wither }, source: unit });
-              },
-              tick(b, e) {
-                if (dmgScale > 0) b.dealDamage(unit, e, { amount: atk * dmgScale, type: 'arts', isSkill: true, sourceless: true, showSource: true, tags: ['dot', 'zone'], k: TICK_SOUND });
-              },
-            });
+            const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true, own: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
+            const at = tgt ? { x: tgt.x, y: tgt.y } : { x: unit.x + unit.fwd[1], y: unit.y + unit.fwd[0] };
+            // 虚弱: tinman_s_1[dot] gives attr_down[atk][inf], which ends with it
+            alchemyUnit(battle, unit, { at, skill: 0, area: 'tinman1', radius, dur, dmg: unit.s.atk * dmgScale, wither,
+              hold: weak > 0 ? (e) => holdStatus(battle, e, 'weaken', unit, weak) : undefined });
           },
         },
       },

@@ -4,14 +4,12 @@
 import { ROWS, COLS, ALLY_COLLIDER_RADIUS } from '../../../constants.js';
 import { hitRect, colliderRadius } from '../../../body.js';
 import { sortEnemyTargets, professionTakes, PROF_OPERATORS_TOKENS, absoluteRangeKeys } from '../../../targeting.js';
-import { toLocal } from '../../../dir.js';
 import {
   AURA_IV, AURA_DUR, RING1, num, on, talent, talentRec, traitBb, skillGrid, maxCharges, mods, isOp, selectedId, lazySkills,
   instantKind, whileOn, permBuff,
 } from '../shared/tier5.js';
+import { alchemyOut, farthestForward, throwShot, toggleBuff } from '../shared/tier1.js';
 import { hypot, roundHalfEven } from '../../../detmath.js';
-import { stopSteps } from '../../../projectiles.js';
-import { shotEnds } from '../../../../../shared/shotFlight.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -147,30 +145,6 @@ function seaTargets(battle, z) {
 }
 
 /**
- * The tile of range `keys` closest to straight ahead of her, the farthest first — the farthest tile straight ahead whenever
- * the range has one (PRTS 解构涌潮 备注: no enemy in range → thrown there). S2's Mark `TileSelector` is `_filterType` 29
- * DIST_DES_FRONT_FIRST (공식 클라에서 확인: `TileSelector._DoFilter` sorts the tiles of its range stably by the angle between
- * her facing and the tile, then the farther first, and keeps `_maxNum` 1; its `_options` let every tile through). Her own
- * tile is left out [ASSUMED: the angle of a zero vector is not read; her ranges always reach ahead of her].
- * Users: S2's tile (her own range, battle.ownRangeKeys) and the ALC-Y special unit's (`AssignFarthestForwardTileInAnchorRangeToBB`).
- * @param {Battle} battle @param {Unit} unit @param {Iterable<number>} keys @returns {{ x: number, y: number } | null}
- */
-function farthestForward(battle, unit, keys) {
-  let best = null;
-  for (const k of keys) {
-    const r = Math.floor(k / COLS), c = k % COLS;
-    if (!battle.grid.inRect(r, c)) continue;
-    const [lat, d] = toLocal(r - unit.tileR, c - unit.tileC, unit.dir);
-    const len = hypot(lat, d);
-    if (len === 0) continue;
-    // a smaller angle = a larger cosine d / len (MathUtil.LT / GT: 1e-5 apart); a tie goes to the farther, then the first
-    const cos = d / len;
-    if (!best || cos > best.cos + 1e-5 || (cos > best.cos - 1e-5 && len > best.len + 1e-5)) best = { cos, len, x: c, y: r };
-  }
-  return best ? { x: best.x, y: best.y } : null;
-}
-
-/**
  * 视界's tiles (2026-12-09, 공식 클라에서 확인: `Thorn2CardTalent.CreateHoldDataModifier` → `Thorn2CardModifier.PreproccesssTileInfo`,
  * once as her card is made; its `OnTick` does nothing): every row of the stage map left to right, then every column
  * bottom to top (`_CheckTileValidRow` / `_CheckTileValidCol`), each maximal straight run of tiles a ground unit may walk
@@ -279,18 +253,11 @@ export default {
      * @param {{ key: string, r: number, dur: number, onReach: (x: number, y: number, dur: number) => { v?: number[] } | void }} o
      */
     const throwUnit = (battle, unit, t, i, { key, r, dur, onReach }) => {
-      const shot = def?.shot?.skills?.[i];
-      if (!shot || !(shot.speed > 0)) throw new Error(`char_1039_thorn2: no flying skill shot ${i} in its record (tools/build-data.mjs opShot)`);
-      const foe = 'side' in t ? t : null;
-      const ends = shotEnds(shot, unit, foe ? { x: t.x, y: t.y, dir: foe.side === 'enemy' ? null : foe.dir, hitAt: foe.def?.hitAt, mode: foe.mode ?? null } : { x: t.x, y: t.y });
-      const flight = hypot(t.x + ends.to[0] - unit.x - ends.from[0], t.y + ends.to[1] - unit.y - ends.from[1]) / shot.speed;
-      const life = stopSteps(dur) * battle.dt;
-      battle.fx('zone', { x: t.x, y: t.y, id: unit.id, r, duration: flight + life, flight, key });
-      battle.addProjectile({ from: unit, ...(foe ? { target: foe } : { to: { x: t.x, y: t.y } }), speed: shot.speed, ends, visual: 'none', source: unit, hitDead: true,
-        onHit: (/** @type {{ x: number, y: number }} */ c) => {
-          const more = onReach(c.x, c.y, life);
-          battle.fx('zone', { x: c.x, y: c.y, id: unit.id, r, duration: life, key, reach: 1, ...more, k: [`thorn2:s${i + 1}`, [`thorn2:s${i + 1}stop`, life]] });
-        } });
+      unit.mem.thrown = (unit.mem.thrown ?? 0) + 1;
+      throwShot(battle, unit, def?.shot?.skills?.[i], t, { dur, key, zone: { r }, onReach: (x, y, life) => {
+        unit.mem.thrown = Math.max(0, (unit.mem.thrown ?? 1) - 1);
+        return { ...onReach(x, y, life), k: [`thorn2:s${i + 1}`, [`thorn2:s${i + 1}stop`, life]] };
+      } });
     };
     // S3 ramp: value after `steps` intervals, clamped towards the max ("效果逐渐提升…15秒后达到最大")
     /** @param {unknown} base @param {unknown} per @param {unknown} max @param {number} steps */
@@ -567,6 +534,7 @@ export default {
           const g = skillGrid(chess, def);
           if (g) { unit.rangeGrid = g; battle.refreshRange(unit); }
         }
+        if (sp > 0) toggleBuff(battle, unit, 'thorn2:module', () => on(unit) && alchemyOut(battle), { spRecoveryFlat: sp });
         // alchemy units keep working after she falls (they are already thrown)
         battle.every(AURA_IV, () => {
           const zones = unit.mem.zones;
@@ -609,7 +577,6 @@ export default {
             z.burn = null;
           }
           unit.mem.zones = zones.filter((/** @type {{ t: number, dur: number }} */ z) => z.t < z.dur - 1e-9);
-          if (sp > 0 && on(unit) && unit.mem.zones.length) battle.addBuff(unit, { key: 'thorn2:module', duration: AURA_DUR, mods: { spRecoveryFlat: sp } });
         }, { owner: unit });
       },
     };

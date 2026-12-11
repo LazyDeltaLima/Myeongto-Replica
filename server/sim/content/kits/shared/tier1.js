@@ -29,6 +29,10 @@ import { COLS, TICK } from '../../../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { bodyTileReach, bodyInRange } from '../../../body.js';
 import { isHpLoss } from '../../../damage.js';
+import { toLocal } from '../../../dir.js';
+import { hypot } from '../../../detmath.js';
+import { stopSteps } from '../../../projectiles.js';
+import { shotEnds } from '../../../../../shared/shotFlight.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { ChessRecord, TalentRecord } from '../../../../../shared/loadoutRecord.js' */
@@ -37,6 +41,7 @@ import { isHpLoss } from '../../../damage.js';
 /** @import { Scheduled } from '../../../battle/hooks.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { SkillCtx } from '../../../skills.js' */
+/** @import { Buff } from '../../../battle/status.js' */
 /** @import { Profile } from '../../../professions.js' */
 /**
  * The kit helpers' shared types: the raw (loadout-resolved) chess record a kit takes, maybe absent; a blackboard read by
@@ -203,13 +208,14 @@ export function holdProtect(battle, target, value, duration, source = null) {
 }
 
 /**
- * Targetable enemies inside `grid` (relative to the unit; null ⇒ current range), best targets first.
+ * Targetable enemies inside `grid` (relative to the unit; null ⇒ current range), best targets first. `own`: her own range
+ * without any 攻击距离 extend instead (a selector whose AutoLoadBoxRange has `_extendable` off: battle.ownRangeKeys).
  * @param {Battle} battle @param {Unit} unit @param {Grid | null | undefined} grid
- * @param {{ n?: number, priority?: string | null, canHitFly?: boolean, groundOnly?: boolean }} [opts]
+ * @param {{ n?: number, priority?: string | null, canHitFly?: boolean, groundOnly?: boolean, own?: boolean }} [opts]
  * @returns {Unit[]}
  */
-export function enemiesInGrid(battle, unit, grid, { n = 0, priority = null, canHitFly = true, groundOnly = false } = {}) {
-  const keys = grid ? absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0) : unit.rangeKeys;
+export function enemiesInGrid(battle, unit, grid, { n = 0, priority = null, canHitFly = true, groundOnly = false, own = false } = {}) {
+  const keys = own ? [...battle.ownRangeKeys(unit)] : grid ? absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0) : unit.rangeKeys;
   const list = battle.enemiesInKeys(keys, unit, { canHitFly, groundOnly });
   sortEnemyTargets(battle, unit, list, priority ?? unit.profile?.priority ?? null);
   return n > 0 && list.length > n ? list.slice(0, n) : list;
@@ -321,7 +327,108 @@ export function chargeStageKey(unit, who, n) {
 }
 
 /**
- * Lingering area (spores, alchemy units): `onPulse(battle)` runs immediately and then every `interval` s,
+ * The tile of range `keys` closest to straight ahead of `unit`, the farthest first — the farthest tile straight ahead whenever
+ * the range has one (PRTS 解构涌潮 备注: no enemy in range → thrown there). S2's Mark `TileSelector` is `_filterType` 29
+ * DIST_DES_FRONT_FIRST (공식 클라에서 확인: `TileSelector._DoFilter` sorts the tiles of its range stably by the angle between
+ * her facing and the tile, then the farther first, and keeps `_maxNum` 1; its `_options` let every tile through). Her own
+ * tile is left out [ASSUMED: the angle of a zero vector is not read; her ranges always reach ahead of her].
+ * Users: 引星棘刺 S2's tile (her own range, battle.ownRangeKeys) and her ALC-Y special unit's (`AssignFarthestForwardTileInAnchorRangeToBB`),
+ * 锡人 S2's and 旅骨's `HitTile`.
+ * @param {Battle} battle @param {Unit} unit @param {Iterable<number>} keys @returns {{ x: number, y: number } | null}
+ */
+export function farthestForward(battle, unit, keys) {
+  let best = null;
+  for (const k of keys) {
+    const r = Math.floor(k / COLS), c = k % COLS;
+    if (!battle.grid.inRect(r, c)) continue;
+    const [lat, d] = toLocal(r - unit.tileR, c - unit.tileC, unit.dir);
+    const len = hypot(lat, d);
+    if (len === 0) continue;
+    // a smaller angle = a larger cosine d / len (MathUtil.LT / GT: 1e-5 apart); a tie goes to the farther, then the first
+    const cos = d / len;
+    if (!best || cos > best.cos + 1e-5 || (cos > best.cos - 1e-5 && len > best.len + 1e-5)) best = { cos, len, x: c, y: r };
+  }
+  return best ? { x: best.x, y: best.y } : null;
+}
+
+/**
+ * Whether an alchemy unit of anyone is out, in flight too (the 炼金师 module trait "场上存在炼金单元时": a projectile of
+ * `_projectileType` ALCHEMY_UNIT; PRTS "任何来源的任何炼金单元弹道"): 引星棘刺's units in the air (`mem.thrown`) and her areas and
+ * 旅骨's units (`mem.zones`), 锡人's units (`mem.tinZones`). @param {Battle} battle
+ */
+export const alchemyOut = (battle) => battle.allyUnits.some((a) => a.mem && ((a.mem.zones?.length ?? 0) > 0 || (a.mem.tinZones ?? 0) > 0 || (a.mem.thrown ?? 0) > 0));
+
+/**
+ * A skill's projectile thrown at `t` (a unit, followed until it reaches, or where it fell; or a point), which makes an area
+ * where it lands: it flies `shot` (the operator's own record, data `shot.skills[i]`: TRACE_TARGET_WITH_SPEED or PARACURVE)
+ * from the muzzle, does nothing on the way (`_onlyCheckHitWhenReachTarget` / `_hitAfterReached`) and stops `dur` s after its
+ * reach (`_delayAfterReached` with `projectile_delay_time`: projectiles.js stopSteps; docs/rules/sim.md 「투사체가 닿고 멈추는
+ * 때」). `onReach(x, y, life)` makes the area (`life`: the seconds to its stop). The 'zone' fx (`zone`: its own fields) goes
+ * at the throw — the view flies the projectile, `flight` s — and again under the same `key` as it reaches, with what
+ * `onReach` returns (its sounds `k`, its drift `v`).
+ * @param {Battle} battle @param {Unit} unit @param {{ speed?: number, from?: unknown } | null | undefined} shot
+ * @param {Unit | { x: number, y: number }} t
+ * @param {{ dur: number, key: string, zone: Record<string, unknown>, onReach: (x: number, y: number, life: number) => Record<string, unknown> | void }} o
+ */
+export function throwShot(battle, unit, shot, t, { dur, key, zone, onReach }) {
+  const speed = Number(shot?.speed);
+  if (!(speed > 0)) throw new Error(`${unit.def?.charId ?? unit.id}: no flying skill shot in its record (tools/build-data.mjs opShot)`);
+  const foe = 'side' in t ? t : null, x0 = t.x, y0 = t.y;
+  const ends = shotEnds(shot, unit, foe ? { x: x0, y: y0, dir: foe.side === 'enemy' ? null : foe.dir, hitAt: foe.def?.hitAt, mode: foe.mode ?? null } : { x: x0, y: y0 });
+  const flight = hypot(x0 + ends.to[0] - unit.x - ends.from[0], y0 + ends.to[1] - unit.y - ends.from[1]) / speed;
+  const life = stopSteps(dur) * battle.dt;
+  battle.fx('zone', { ...zone, x: x0, y: y0, id: unit.id, duration: flight + life, flight, key });
+  battle.addProjectile({ from: unit, ...(foe ? { target: foe } : { to: { x: x0, y: y0 } }), speed, ends, visual: 'none', source: unit, hitDead: true,
+    onHit: (/** @type {{ x: number, y: number }} */ c) => {
+      const more = onReach(c.x, c.y, life);
+      battle.fx('zone', { ...zone, x: c.x, y: c.y, id: unit.id, duration: life, key, reach: 1, ...more });
+    } });
+}
+
+/**
+ * The area of a projectile that has reached (call it there): who stands in it, until the projectile stops `dur` s later.
+ * The client's AuraHitBehaviour / MultiHitBehaviour take a unit in as its collider enters and let it go as it leaves
+ * (physics trigger events, `_detachBuffsWhenTargetLeave`; the stop lets all go, `_detachAllBuffsWhenStopped`), from the
+ * step after the reach on (the colliders' events come after the step: [ASSUMED] engine internals). So each step `look` is
+ * asked who is inside; `enter(u, f)` makes a newcomer's state, `stay(u, state, f)` runs for everyone inside (the step it
+ * entered in too), `leave(u, state)` once it is out or down (`f`: steps since the reach), `stop(f)` as the projectile stops.
+ * @template S
+ * @param {Battle} battle @param {{ dur: number, look: () => Unit[], enter: (u: Unit, f: number) => S,
+ *   stay: (u: Unit, state: S, f: number) => void, leave: (u: Unit, state: S) => void, stop?: (f: number) => void }} o
+ */
+export function landedArea(battle, { dur, look, enter, stay, leave, stop }) {
+  const end = stopSteps(dur);
+  /** @type {Map<Unit, S>} */
+  const inside = new Map();
+  let f = 0;
+  battle.every(battle.dt, (/** @type {Battle} */ _b, /** @type {Scheduled} */ sc) => {
+    const over = ++f >= end;
+    const now = new Set(over ? [] : look());
+    for (const [u, st] of [...inside]) if (!u.alive || !now.has(u)) { inside.delete(u); leave(u, st); }
+    if (over) { sc.cancel(); if (stop) stop(f); return; }
+    for (const u of now) {
+      let st = inside.get(u);
+      if (st === undefined) inside.set(u, st = enter(u, f));
+      stay(u, /** @type {S} */ (st), f);
+    }
+  });
+}
+
+/** How long a held status outlasts its last hold: the unit's own turn of that step, gone in its next one. */
+const HELD = 1.5 * TICK;
+/**
+ * Keep status `key` on `u` while it stands in an area — call it every step (landedArea `stay`): it ends as the area lets `u`
+ * go (the client detaches its endless buff), while one from elsewhere keeps its own time. No 抵抗: that only shortens a time.
+ * @param {Battle} battle @param {Unit} u @param {string} key @param {Unit} source @param {number} [value]
+ */
+export function holdStatus(battle, u, key, source, value) {
+  const held = /** @type {Buff[]} */ (u.buffs).find((b) => b.status === key && (value === undefined || b.data?.value === value));
+  if (held) held.timeLeft = Math.max(held.timeLeft, HELD);
+  else battle.applyStatus(u, key, { duration: HELD, value, source, resistApplied: true });
+}
+
+/**
+ * Lingering area: `onPulse(battle)` runs immediately and then every `interval` s,
  * `round(duration / interval)` times in total. Not owned by the caster: it keeps working after the caster falls.
  * `flight` (s): a projectile thrown to the spot first (a timed skill's ProjectileToTileAbility, modes.json skills[i].throw):
  * the 'zone' fx goes at the throw and carries it (render/fxgame.js zoneFx flies the throw and plays the reach effects as it

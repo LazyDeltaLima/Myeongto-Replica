@@ -23,9 +23,7 @@
 //   per enemy, the highest multiplier of several 旅骨 (PRTS). Rolled once per attack as every hit rate here (standin-acsupo.js, PRTS 命中率).
 // - ALC-X: +sp_recovery_per_sec while any alchemy unit is out (PRTS "任何来源的任何炼金单元弹道"), in flight too.
 
-import { num, talentBb, moduleBb, skillRec, up, toggleBuff, enemiesInGrid, instantKind } from '../shared/tier1.js';
-import { COLS } from '../../../constants.js';
-import { toLocal } from '../../../dir.js';
+import { num, talentBb, moduleBb, skillRec, up, toggleBuff, enemiesInGrid, instantKind, alchemyOut, farthestForward } from '../shared/tier1.js';
 import { hypot } from '../../../detmath.js';
 /** @import { KitFns, KitChess, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -64,9 +62,6 @@ const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
  *   heavySlow: number, heavyScale: number, hitAt: number, cut: number, heavyCut: number }} HbZone
  */
 
-/** Whether an alchemy unit of anyone is out: this kit's and 引星棘刺's `mem.zones`, 锡人's `mem.tinZones`. @param {Battle} battle */
-const alchemyOut = (battle) => battle.allyUnits.some((a) => a.mem && ((a.mem.zones?.length ?? 0) > 0 || (a.mem.tinZones ?? 0) > 0));
-
 /** One 'hit' handler per battle: an attack of an enemy holding the buff misses by one roll. No owner: the unit acts after she leaves. @param {Battle} battle */
 function installHitRate(battle) {
   if (STATE.has(battle)) return;
@@ -95,14 +90,8 @@ function installHitRate(battle) {
 function landing(battle, unit) {
   const t = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0];
   if (t) return { x: t.x, y: t.y, tile: false };
-  let best = null;
-  for (const k of unit.rangeKeys || []) {
-    const r = Math.floor(k / COLS), c = k % COLS;
-    if (!battle.grid.inRect(r, c)) continue;
-    const [lat, d] = toLocal(r - unit.tileR, c - unit.tileC, unit.dir);
-    if (lat === 0 && d > 0 && (!best || d > best.d)) best = { d, x: c, y: r, tile: true };
-  }
-  return best;
+  const at = farthestForward(battle, unit, unit.rangeKeys || []);
+  return at && { ...at, tile: true };
 }
 
 /** @param {Battle} battle @param {Unit} unit @param {HbZone} z @param {Unit} e */

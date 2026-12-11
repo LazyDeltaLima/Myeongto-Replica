@@ -2219,6 +2219,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   멈춘다. 닿은 단계가 첫 프레임이라, 닿을 때 건 `stopSteps` 틱 타이머와 같다. `AttachToTarget`을 쏜 때부터는 한 틱 더(`attachStopTime`).
 - 이 때로 맞춘 것: 산탈라 S2(19틱), W(선발) S3 폭탄(91틱), 골든글로우 자폭(11틱), 로즈몬티스 일반 공격(1틱)·S2(37틱), 블레이즈 디 이그나이팅 스파크 S3(10틱), 위셔델 S2(4틱),
   리프레사 S2(37·49·61틱), 메커니스트 S3 십자(25틱), 엑시아 더 뉴 커버넌트 폭격(10틱). 한 틱 차이가 없던 것: 위셔델·그레이 더 라이트닝베어러의 여진(0.15초 → 5틱)과 구체.
+- 키트가 스킬로 던지는 투사체의 비행·닿음·영역은 `shared/tier1.js throwShot`·`landedArea` 하나다(쏜즈 더 로드스타·틴맨·포덴코). PARACURVE(`ParacurveMovement`)도 닿음 0.1과
+  닿은 뒤 멈춤이 같다(`_UpdateAfterReach`).
 - **쏜즈 더 로드스타 S1·S2**: 연금 유닛은 속도 10으로 날아가 닿은 뒤부터 작용하고(`_onlyCheckHitWhenReachTarget`), 그때부터 `projectile_delay_time`(+「심상」) 뒤 멈춘다(전: 타격
   순간부터). S2의 이동 방향은 던질 때 그녀 자리 → 닿은 자리. 이동과 커짐은 닿은 뒤 `remaining_time`초만이고 「심상」은 이를 늘리지 않으며(`thorn2_t_1`은 `projectile_delay_time`만 씀),
   커짐은 초당 처음 반경 × `value`다(`ScalableAuraHitBehaviour`; 전: 초당 `value` 칸을 끝까지).
@@ -3251,15 +3253,33 @@ upstream master `c9d804f4`·dev `06a92237` → master `f07b8965`·dev `71b2363f`
 
 ### 틴맨 연금 장판은 적마다 타이머, 이 모드의 첫 틱은 0~1초 무작위 (2026-12-03, 2.8.01 버프 템플릿)
 
-- 규칙: 틴맨(오퍼레이터 `char_4151_tinman`, 맹약 숨은 기물 `chess_char_1_16`·규정 기물 포함) S1·S2의 연금 유닛은 프레임마다 안에 든 지상 적을 보고,
+- 규칙: 틴맨(오퍼레이터 `char_4151_tinman`, 맹약 숨은 기물 `chess_char_1_16`·규정 기물 포함) S1·S2의 연금 유닛은 던진 자리로 날아가 닿은 뒤부터 프레임마다 안에 든 지상 적을 보고,
   들어온 적마다 자기 1초 타이머로 피해를 준다. 이 모드에서 첫 틱은 그 적이 들어온 뒤 전투 난수로 새로 뽑은 0~1초다. 나가면 끝나고, 다시 들어오면 다시 뽑는다.
-  S1 약화·재능 「쇠락의 영혼」은 들어온 순간 붙고 안에 있는 동안 0.25초마다 이어 붙인다. 아군 S2 재생은 그대로 던진 순간부터 1초마다(`kits/ops/op-tinman.js` `alchemyUnit`).
+  S1 약화·재능 「쇠락의 영혼」과 아군의 S2 재생은 들어온 순간 붙고 나가는 순간(또는 유닛이 멈출 때) 떨어진다(`kits/ops/op-tinman.js` `alchemyUnit`).
+- 비행(2026-12-11): 총구에서 속도 3(PARACURVE)으로 날고 대상을 따라가지 않는다. 닿을 때까지 아무 일도 없고, 닿은 때부터 `projectile_delay_time` 뒤 멈춘다(위 「투사체가 닿고
+  멈추는 때」). 전에는 던진 순간부터 작용했고, 재생은 1초마다 다시 붙여 최대 1초 늦고 남았으며, 약화·「쇠락의 영혼」은 나간 뒤 최대 0.3초 남았다.
+- 던지는 자리(2026-12-11): S2는 시전을 시작할 때 자기 범위(공격 거리 증가 제외)에 지상 적이 있으면 타격 순간 다시 고른 지상 적의 자리(없어졌으면 처음 적의 자리), 없으면 정면
+  가장 먼 칸(`HitTile`, 쏜즈 더 로드스타 S2·홈바운드와 같은 고르기 — `shared/tier1.js farthestForward`). 공중 적은 대상이 아니다(전: 공중 적이나 바로 앞 칸으로 던짐).
   전에는 장판 전체가 던진 순간부터 1초마다 안의 적을 한꺼번에 쳤고 첫 틱이 바로였다. 유닛의 끝(ALC-X SP 보너스가 세는 것)도 이제 지속 시간 끝이다. 전에는 S2가 1초, S1이 0.25초 일찍 끝났다.
 - 근거: 템플릿 `tinman_s_1[creator]`(시작 때 이 모드면 `EnsureBlackboardDefaultValue` `tinman_autochess_delay_min` 0·`_max` 1, `overrideIfExists` → `AssignRandomValueToBB`
   `first_trigger_interval`, 그다음 파생 `tinman_s_1[dot]` 1초 주기), `tinman_s_2[buff]`(`FilterGameMode` AUTOCHESS면 자기 트리거는 비고, 적이면 같은 두 노드 뒤 파생
   `tinman_s_2[damage][autochess]` 1초 주기). 노드·파생 버프의 블랙보드·`Buff.Reset`은 diy.md 「홈바운드」 이 모드의 첫 틱과 같다(공식 클라에서 확인). 적마다 붙고 떼는 것은
-  투사체 프리팹 `projectile_chr_tinman_s1`·`_s2`의 `_detachBuffsWhenTargetLeave`·`_detachAllBuffsWhenStopped`(공식 클라에서 확인). 들고 남을 보는 주기는 프레임마다 [추정·엔진: 그 HitBehaviour는 충돌체로 찾고 주기 필드가 없으며, 판정 주기 코드는 읽지 않음].
+  투사체 프리팹 `projectile_chr_tinman_s1`·`_s2`의 `_detachBuffsWhenTargetLeave`·`_detachAllBuffsWhenStopped`(공식 클라에서 확인). 들고 나는 것은 `AuraHitBehaviour`의
+  충돌체 이벤트라 바로 처리된다(`OnTriggerEnter2D`·`OnTriggerExit2D` → `TargetEnterExitHandler`; 10틱마다 다시 보는 것은 들어올 때 검사에 걸린 대상뿐). 닿은 다음 단계부터 보는 것은 [추정·엔진: 충돌체를 켠 뒤의 물리 이벤트 순서].
 - 재발 방지: `test/content/kits_alt_t2.test.js` 「2_19 锡人 S1 / S2 in this mode」(적 넷이 저마다 다른 첫 틱, 그 뒤 1초 간격).
+  「the unit flies to its spot first」(비행, 나가는 순간 떨어짐)·「with no ground enemy the unit goes to the farthest tile」.
+- ALC-X의 「연금 유닛이 전장에 있으면」은 세 연금술사(틴맨·쏜즈 더 로드스타·홈바운드)가 같은 `alchemyOut`으로 누구의 유닛이든, 날아가는 중도 센다(공식 투사체의 `_projectileType` ALCHEMY_UNIT).
+
+### 포덴코 S2 포자는 병이 닿은 뒤부터, 적마다 자기 1초 (2026-12-11)
+
+- 규칙: 포덴코(오퍼레이터 `char_258_podego`) S2 「포자 확산」은 시전 시작에 고른 적에게 병을 속도 10(PARACURVE)으로 던지고(따라감, 그사이 쓰러지면 그 자리), 닿은 뒤부터 `projectile_delay_time`초
+  동안 반경 0.9의 포자가 된다. 적은 들어온 순간 맞고 안에 있는 동안 자기 마지막 타격 1초 뒤마다 다시 맞는다. 정지·침묵은 타격이 붙이고 나가는 순간 떨어진다. 1초 안에 나갔다 들어오면
+  다음 타격까지 아무것도 안 붙는다. 포자가 끝날 때 처음 노린 적은 어디 있든(마지막 타격이 1초 넘었으면) 한 번 더 맞는다. 전에는 던진 순간부터 장판 전체가 1초마다 치고
+  정지·침묵이 1.05초씩 남았다(`kits/ops/op-podego.js`).
+- 근거(공식 클라에서 확인): `projectile_chr_podego_s2`의 `MultiHitBehaviour`(`_hitAfterReached`, `OnTriggerStay2D` → `DealHitTarget`), `_keepAlreadyHitTime` 1(`Projectile.CheckTargetAlreadyHit`·
+  `UpdateAlreadyHit`: 전투 시각 기준 — 공식 틱 30개는 1초에 조금 못 미쳐 31틱 [추정·서버: 원격 설정 `enableUndeterDirtyFix`가 켜져 있으면 실수 시각이라 30~31틱]), `_detachBuffsWhenTargetLeave`,
+  `_alwaysHitTraceTargetInTheEnd`(`OnProjectileStop` → `_DealHitTraceTarget`), 충돌체 반경 0.9·중심 (−0.03, 0.02), 스킬 프리팹의 `podego_silence`·`sluggish`(시간 없음).
+- 재발 방지: `test/content/kits_t1t2.test.js` 「1_13 波登可」.
 
 ### 치우바이의 「빈틈 포착」은 맞힌 0.1초 뒤에 본다 (upstream `aa74f76a`)
 

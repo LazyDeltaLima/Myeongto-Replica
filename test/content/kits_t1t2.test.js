@@ -489,6 +489,41 @@ test('1_13 波登可: 孢子扩散 cloud — projectile_delay_time pulses of atk
   assert.equal(inside, 1, 'only the enemy the vial landed on');
   done(h);
 
+  // the vial flies first (projectile_chr_podego_s2 PARACURVE 10, MultiHitBehaviour `_hitAfterReached`); then each enemy has its
+  // own second (`_keepAlreadyHitTime` 1) from its first hit, and 停顿 / silence exactly while inside (docs/rules/sim.md 「포덴코 S2 포자」)
+  const g = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 10, col: 4, carryState: READY }], enemies: [{ key: 'e', pos: [10, 6] }, { key: 'e', pos: [10, 12] }] });
+  g.step();
+  const v = g.unit(id), [p, q] = g.enemies();
+  const clouds = () => g.eventsOf('fx').filter((e) => e[1] === 'zone');
+  const hits = (x) => dealt(g, v, (c) => c.target === x && (c.dmg.tags || []).includes('zone')).length;
+  const held = (x) => !!x.s.flags.silence && x.buffs.some((b) => b.status === 'sluggish');
+  assert.ok(g.runUntil(() => clouds().length === 1, 3), 'thrown');
+  assert.ok(clouds()[0][4].flight > 0.1, 'in flight');
+  assert.ok(g.runUntil(() => clouds().length === 2, 1), 'it lands');
+  assert.equal(hits(p), 0, 'nothing before it lands');
+  g.step();
+  assert.deepEqual([hits(p), held(p)], [1, true], 'the first hit in the next step');
+  g.run(0.5);
+  q.x = p.x;
+  g.step();
+  assert.ok(hits(q) === 1 && held(q) && hits(p) === 1, 'one that comes in is hit at once, the other on its own second');
+  q.x = 12;
+  g.step(); g.step();
+  assert.ok(!held(q) && held(p), 'what it holds ends as it leaves');
+  q.x = p.x;
+  g.step(); g.step();
+  assert.ok(hits(q) === 1 && !held(q), 'back within the second: no hit, nothing held yet');
+  g.run(1);
+  assert.ok(hits(q) === 2 && held(q));
+  // its target out of the cloud at the end is hit once more there (`_alwaysHitTraceTargetInTheEnd`); the other is not
+  p.x = 12; q.x = 12;
+  g.run(1.2);
+  const n = [hits(p), hits(q)];
+  g.run(4);
+  assert.deepEqual([hits(p), hits(q)], [n[0] + 1, n[1]]);
+  assert.ok(!held(p), 'nothing stays on it');
+  done(g);
+
   // elite module: +sp_recovery_per_sec SP/s while an enemy is in range
   const idb = 'chess_char_1_13_b', mb = hid(idb);
   const sp = (withEnemy) => {

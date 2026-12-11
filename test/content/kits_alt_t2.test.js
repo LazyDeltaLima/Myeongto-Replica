@@ -8,6 +8,7 @@ import { makeBattle, enemyRec, chessRec, checkInvariants, pastSwitch } from '../
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { KITS, skillSpecSource } from '../../server/sim/content/index.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
+import { COLS } from '../../server/sim/constants.js';
 
 const ds = getDefaultSource();
 const raw = (id) => ds.rawChess(id);
@@ -541,7 +542,10 @@ test('2_19 锡人 S1 “老科利”: alchemy unit — 8 s of weaken −atk and 
     assert.ok(h.runUntil(() => started(h, u).length === 1, 3), 'the cast went out as her next attack');
     const atk0 = u.s.atk;
     const [g, f, g2, far] = h.enemies();
-    h.run(0.5);
+    const landed = () => h.eventsOf('fx').find((e) => e[1] === 'zone' && e[4]?.reach);
+    assert.equal(g.s.atk, 100, 'nothing while it flies');
+    assert.ok(h.runUntil(() => !!landed(), 2), 'it lands');
+    h.step(); h.step();
     approx(g.s.atk, 100 * (1 + bb.atk), 'weakened');
     approx(g2.s.atk, 100 * (1 + bb.atk), 'neighbour inside the unit radius');
     approx(f.s.atk, 100, 'flyers unaffected');
@@ -566,7 +570,10 @@ test('2_19 锡人 S1 / S2 in this mode: each enemy inside has its own 1 s timer,
     assert.ok(h.runUntil(() => zones() === 1, 3), `${u.skill.id}: thrown`);
     const es = h.enemies();
     assert.equal(es.length, 4);
-    const t0 = h.b.time - h.b.dt;   // (the frame of the throw has run)
+    // (docs/rules/sim.md 「투사체가 닿고 멈추는 때」) PARACURVE 3 from the muzzle: nothing before it lands
+    assert.ok(h.runUntil(() => zones() === 2, 2), `${u.skill.id}: landed`);
+    assert.equal(credited(h, u, tagged('zone')).length, 0, `${u.skill.id}: no tick in flight`);
+    const t0 = h.b.time - h.b.dt;   // (the frame of the landing has run)
     const ticks = es.map(() => /** @type {number[]} */ ([]));
     const seen = new Set();
     while (h.b.time - t0 < 2.5) {
@@ -578,11 +585,52 @@ test('2_19 锡人 S1 / S2 in this mode: each enemy inside has its own 1 s timer,
       }
     }
     const first = ticks.map((t) => t[0]);
-    assert.ok(first.every((t) => t >= -1e-6 && t <= 1 + h.b.dt + 1e-6), `${u.skill.id}: first ticks within 0–1 s: ${first}`);
+    assert.ok(first.every((t) => t >= -1e-6 && t <= 1 + 2 * h.b.dt + 1e-6), `${u.skill.id}: first ticks within 0–1 s: ${first}`);
     assert.ok(new Set(first.map((t) => Math.round(t / h.b.dt))).size > 1, `${u.skill.id}: each its own draw, not one pulse for the zone: ${first}`);
     for (const t of ticks) approx(t[1] - t[0], 1, `${u.skill.id}: then every 1 s`, 1e-3);
     done(h);
   }
+});
+
+test('2_19 锡人 S1 / S2: the unit flies to its spot first; 虚弱, 凋敝魂灵 and the regeneration are on exactly while inside (docs/rules/sim.md 「틴맨 연금 장판」)', () => {
+  // projectile_chr_tinman_s1 / _s2: ParacurveMovement `_speed` 3, AuraHitBehaviour `_onlyCheckHitWhenReachTarget`, `_detachBuffsWhenTargetLeave`
+  const id = 'chess_char_2_19_b';
+  for (const s1 of [true, false]) {
+    const h = run({
+      defs: { chess: { t_a: plain('t_a') }, enemies: { g: dummy('g', { atk: 100 }) } },
+      units: [s1 ? U(id, 10, 4, { carryState: READY }) : { chessId: id, row: 10, col: 4, carryState: READY }, { chessId: 't_a', row: 11, col: 6 }],
+      enemies: [{ key: 'g', pos: [10, 6] }],
+    });
+    h.step();
+    const u = h.unit(id), a = h.unit('t_a'), e = h.enemies()[0], name = u.skill.id;
+    const zones = () => h.eventsOf('fx').filter((f) => f[1] === 'zone');
+    const on = () => [!!e.findBuff('tinman:wither'), e.s.atk < 100, !!a.findBuff('tinman:zoneAlly')];
+    assert.ok(h.runUntil(() => zones().length === 1, 3), `${name}: thrown`);
+    const t0 = h.b.time, fly = zones()[0][4].flight;
+    assert.ok(fly > 0.4 && fly < 0.75, `${name}: ~2 tiles less the muzzle at speed 3 (${fly})`);
+    assert.ok(h.runUntil(() => zones().length === 2, 2), `${name}: landed`);
+    approx(h.b.time - t0, fly - 0.1 / 3, `${name}: it reaches within 0.1 of its spot`, 0.04);
+    assert.deepEqual(on(), [false, false, false], `${name}: nothing before it lands`);
+    h.step();
+    assert.deepEqual(on(), [true, s1, !s1], `${name}: on in the next step`);
+    for (let i = 0; i < 40; i++) { h.step(); assert.deepEqual(on(), [true, s1, !s1], `${name}: without a gap`); }
+    e.x = 12; a.x = 9;
+    h.step(); h.step();
+    assert.deepEqual(on(), [false, false, false], `${name}: gone as they leave`);
+    done(h);
+  }
+});
+
+test('2_19 锡人 S2: with no ground enemy the unit goes to the farthest tile straight ahead, a flyer is no target (HitTile, `_filterType` 29)', () => {
+  const id = 'chess_char_2_19_a';
+  const h = run({ defs: { enemies: { f: dummy('f', { motion: 'FLY' }) } }, units: [{ chessId: id, row: 10, col: 4, carryState: READY }], enemies: [{ key: 'f', pos: [11, 5] }] });
+  const u = h.unit(id);
+  assert.ok(h.runUntil(() => h.eventsOf('fx').some((e) => e[1] === 'zone'), 3), 'thrown');
+  const z = h.eventsOf('fx').find((e) => e[1] === 'zone');
+  const ahead = [...h.b.ownRangeKeys(u)].filter((k) => Math.floor(k / COLS) === 10).map((k) => k % COLS);
+  assert.deepEqual([z[2], z[3]], [Math.max(...ahead), 10]);
+  assert.ok(Math.max(...ahead) > 5, 'not the next tile');
+  done(h);
 });
 
 // =================================================================================================================
