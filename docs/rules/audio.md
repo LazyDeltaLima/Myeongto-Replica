@@ -882,9 +882,9 @@
     `Funnel1~3`)이 따로 쏘는 투사체 — 그 HIT(`p_imp_funnel_d`·`p_imp_whtolfdrkslfnl_n`·`p_atk_elecwandfunnel_n`, 미니멀리스트 것은 뱅크 없음).
     sim은 드론 추가 피해를 공격 착탄과 같은 순간에 주므로(`ai.js resolveHit`, 태그 `funnel`) **'dmg' 7번째 칸 2**(`damage.js dotFlag`,
     `docs/SIM.md`)로 표시하고, 오디오는 그것을 공격 착탄 회차에서 빼고 키트의 `funnelK`('dmg' 10번째 칸)로 낸다(전에는 「스플래시」로 잡혀 평타 착탄음이 한 번 더 났다).
-    스킬 중에는 그 스킬이 도는 모드의 드론(2026-11-04, 공식 클라에서 확인): 쉐라·락락 S1은 전용 모드가 없어 Default 드론, 라플란드 더 데카덴차 S1은 `S1Funnel1~3` 중 `…_s1_1`만 뱅크(`p_imp_whtolfdrkslfnl_d`, 키 `whitw2:funnelS1`), 락락 S2(`S2Funnel`)는 HIT 뱅크가 없어 무음. S1에서 둘째·셋째 드론은 무음(2026-12-10, 전에는 드론마다 `…_s1_1`을 냈다 — `funnelK`가 드론 번호를 받는 함수). 그녀의 S2(`…_s2_1~6`)는 `_overrideAudioSignal`이 `…_funnel_s2`라
-    드론마다 HIT `p_imp_whtolfdrkslfnl_h`(`whitw2:s2`, 상한 1 — 2026-12-10, 전에는 드론도 본체 착탄음을 냈다): `funnelBodyHits` 0인 공격에서 첫 대상(본체의 탄) 뒤의 대상은 드론이므로 `ai.js resolveHit`이 태그
-    `funnel`('dmg' 7번째 칸 2)과 `funnelK`를 싣는다. 재발 방지: `test/content/kits_alt_t6.test.js` 「6_18 荒芜拉普兰德 S1 / S2」.
+    스킬 중에는 그 스킬이 도는 모드의 드론(2026-11-04, 공식 클라에서 확인): 쉐라·락락 S1은 전용 모드가 없어 Default 드론, 라플란드 더 데카덴차 S1은 `S1Funnel1~3` 중 `…_s1_1`만 뱅크(`p_imp_whtolfdrkslfnl_d`, 키 `whitw2:funnelS1`), 락락 S2(`S2Funnel`)는 HIT 뱅크가 없어 무음. S1에서 둘째·셋째 드론은 무음(2026-12-10, 전에는 드론마다 `…_s1_1`을 냈다 — 키트 fx `drone`의 `k`를 드론 번호 0만 실음). 그녀의 S2(`…_s2_1~6`)는 `_overrideAudioSignal`이 `…_funnel_s2`라
+    드론마다 HIT `p_imp_whtolfdrkslfnl_h`(`whitw2:s2`, 상한 1 — 2026-12-10, 전에는 드론도 본체 착탄음을 냈다): 드론의 타격마다 키트 fx `drone`이 `k`로 싣고
+    그 피해는 착탄음을 내지 않는다(골든글로우와 같은 꼴, 2026-12-12). 재발 방지: `test/content/kits_alt_t6.test.js` 「6_18 荒芜拉普兰德 S1 / S2」.
   - 쉐라(오퍼레이터) S2: 풀어 놓은 드론 `Funnel_0`(`…_kjera_funnel_s2_1`)만 뱅크가 있다(`Funnel_1`의 `…_s2_2`는 없음) → 키트 fx `drone`에
     드론 번호 `i`를 실어 `i` 0의 타격마다 HIT `p_imp_funnel_h`, 그리고 그 투사체의 `TriggerAudioSignalBehaviour`(OnHitTarget: `_preDelay` 0.6초
     ÷ 능력 재생 속도 뒤 `PlayBehaviourAudio`, 공식 클라에서 확인)로 0.6초 뒤 `p_imp_funnel_end_h` [추정·엔진: 능력 재생 속도를 1로 봄].

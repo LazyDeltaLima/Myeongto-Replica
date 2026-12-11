@@ -33,7 +33,9 @@ const files = {
         overSeq: [['rockr_token_skill_02_hit_L_overload_01'], ['rockr_token_skill_02_hit_R_overload_02']] }]] },
     char_1038_whitw2: { modes: ['Default', 'S1', 'S2', 'S3'], skillMode: [null, 2, 3], funnels: [[1, 2, 3].map((i) => (
       { idle: [`whitw2_token_0${i}`], hide: [`whitw2_token_end_0${i}`], show: [`whitw2_token_end_0${i}`], off: 1, proj: `projectile_chr_whitw2_funnel_${i}`, wait: 1, trail: [], hit: [`whitw2_token_hit_0${i}`],
-        attach: 1, delay: 0.5 }))] },
+        attach: 1, delay: 0.5 })), [1, 2, 3].map((i) => (
+      { idle: [`whitw2_token_0${i}`], hide: [`whitw2_token_end_0${i}`], show: [`whitw2_token_end_0${i}`], off: 1, proj: `projectile_chr_whitw2_funnel_s1_${i}`, wait: 1, trail: [], hit: [`whitw2_token_hit_0${i}`],
+        attach: 1, lock: 1 }))] },
   },
 };
 const settle = () => new Promise((r) => setTimeout(r, 5));
@@ -95,6 +97,37 @@ test('drones: idle by mode, a shot per attack (trail, then its hit), the S2 dron
     assert.deepEqual(got().filter((n) => n.startsWith('whitw2')), ['whitw2_token_end_01', 'whitw2_token_end_02']);
     layer.onEvent(fxEvent('talent', { x: 0, y: 0, id: 2, name: 'alpha', stage: 3 }), views);
     assert.deepEqual(got().filter((n) => /^whitw2_token_0\d$/.test(n)), ['whitw2_token_01', 'whitw2_token_02', 'whitw2_token_03']);
+  } finally { globalThis.fetch = fetch0; }
+});
+
+test('荒芜拉普兰德 S1: one drone per hit of her kit, none by her attack, and one let go of a walking target comes back', async () => {
+  const fetch0 = globalThis.fetch;
+  globalThis.fetch = async (url) => (files[url] ? { ok: true, json: async () => files[url] } : { ok: false, json: async () => null });
+  try {
+    const plays = [];
+    const layer = createFxLayer({ host: null, above: null, quality: () => 'high', trace: (p) => plays.push(p) });
+    await settle();
+    const wl = { id: 2, x: 0, y: 0, alive: true, info: { id: 2, side: 'ally', kind: 'op', defId: 'char_1038_whitw2', skillIndex: 0 } };
+    const foe = { id: 9, x: 3, y: 0, alive: true, info: { id: 9, side: 'enemy', defId: 'enemy_1001_bigbo' } };
+    const views = new Map([[2, wl], [9, foe]]);
+    const got = () => plays.splice(0).filter((p) => p.kind === 'spawn').map((p) => p.names[0]).filter((n) => /^whitw2_token_(end|hit)/.test(n)).sort();
+    layer.onEvent(['deploy', 2], views);
+    layer.update(0.02, null, null);
+    wl._fxSkillOn = true;
+    layer.onEvent(['skill', 2, 1], views);
+    layer.update(0.02, null, null);
+    got();
+    layer.onEvent(['atk', 2, 9, 'bolt'], views);
+    assert.deepEqual(got(), [], 'her attack is her own shot');
+    const hit = () => layer.onEvent(fxEvent('drone', { x: foe.x, y: foe.y, id: 2 }), views);
+    hit();
+    hit();
+    assert.deepEqual(got(), ['whitw2_token_end_01', 'whitw2_token_end_02', 'whitw2_token_hit_01', 'whitw2_token_hit_02'], 'each drone hides and hits');
+    layer.update(0.5, null, null);
+    hit();
+    assert.deepEqual(got(), ['whitw2_token_hit_01'], 'a held lock only hits');
+    layer.onEvent(fxEvent('droneBack', { x: foe.x, y: foe.y, id: 2, tid: 9 }), views);
+    assert.deepEqual(got(), ['whitw2_token_end_01'], 'one comes back');
   } finally { globalThis.fetch = fetch0; }
 });
 

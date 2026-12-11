@@ -4841,7 +4841,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   /** @param {View} v */
   const funnelMode = (v) => { const m = v._fxSkillOn ? modeNow(v) : 0; return Number.isInteger(m) && m >= 0 ? m : 0; };
   /**
-   * Whether `list` are 荒芜拉普兰德's normal-attack drones (her Default / S1 modes: idle ones; S2's lock their targets one each).
+   * Whether `list` are 荒芜拉普兰德's drones shown idle (her Default / S1 modes; S2's have no idle look).
    * @param {View} v
    * @param {Funnel[]} list
    */
@@ -4909,22 +4909,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   // (2026-11-29, maintainer report: 澄闪 S3's drones drew nothing but stand-ins) 澄闪's skill drones too (kits/ops op-gdglow.js):
   // each S1Funnel / S2Funnel / S3Funnel locks a target of its own, and under S3 she does not attack at all
-  const LOCK_BY_FX = new Set(['kjera', 'rockr', 'gdglow']);
+  // (2026-12-11) 荒芜拉普兰德's S1 / S2 drones too (op-whitw2.js freeDrones); her S3's are the wolves (wolvesOn), no lock drones
+  const LOCK_BY_FX = new Set(['kjera', 'rockr', 'gdglow', 'whitw2']);
   /** @param {View | null | undefined} v */
   const lockByFx = (v) => LOCK_BY_FX.has(fxBundleOf(v?.info?.spine || v?.info?.defId));
-  /**
-   * 2026-10-23: 荒芜拉普兰德 S2 (client `M2FunnelRemoteAttack`: her own shot, then the drones on their own selectors) — the
-   * sim lists an attack's body target first, then one per drone lock (kits op-whitw2): the first 'atk' of the
-   * moment draws her shot only, the others their lock drone only. 'body' | 'drone' | null (every other attack: both).
-   */
-  const BODY_FIRST = new Map([['whitw2', 'S2']]);
-  /** @param {View} v @param {number} mode */
-  function atkPart(v, mode) {
-    const m = BODY_FIRST.get(fxBundleOf(v?.info?.spine || v?.info?.defId));
-    if (!m || bindOf(v)?.modes?.[mode] !== m) return null;
-    const at = v._fxAtkAt?.t === clockS ? v._fxAtkAt : (v._fxAtkAt = { t: clockS, n: 0 });
-    return at.n++ === 0 ? 'body' : 'drone';
-  }
   /**
    * An attack of `src` on `tgt` in `mode`: its drones' hide / shot / hit / show. `only`: 'lock' — the lock drones (a kit's
    * 'drone' event), 'free' — the others (her attack, when lockByFx).
@@ -4940,10 +4928,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const shots = list.map((x, j) => /** @type {[Funnel, number]} */ ([x, j])).filter(([x]) => x.proj && (!only || (only === 'lock') === !!x.lock));
     if (!b || !shots.length) return;
     const k = Math.min(shots.length, funnelCount(src, list));
-    // the attacks of one moment take the next drones (耶拉 S2's two locks, 荒芜拉普兰德 S2's); her normal attack strikes with
+    // the hits of one moment take the next drones (耶拉 S2's two locks, 荒芜拉普兰德 S1 / S2's); her normal attack strikes with
     // every active drone at once (the sim's `hits`)
     const at = src._fxDroneAt?.t === clockS ? src._fxDroneAt : (src._fxDroneAt = { t: clockS, i: 0, used: new Set() });
-    const count = wolfPair(src, list) ? k : 1;
+    const count = only !== 'lock' && wolfPair(src, list) ? k : 1;
     const rec = src._fxDrone?.n === n ? src._fxDrone : null;
     /** @param {string} nm */
     const has = (nm) => b.prefabs.includes(nm);
@@ -4990,7 +4978,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   function lockDroneFx(e, views) {
     const src = views.get(/** @type {FxRec} */ (e[4]).id);
-    if (!src || !lockByFx(src) || !src._fxSkillOn || !bundleOf(src)) return false;
+    if (!src || !lockByFx(src) || !src._fxSkillOn || !bundleOf(src) || !funnelsOf(src, modeNow(src)).some((f) => f.lock)) return false;
     const x = Number(e[2]), y = Number(e[3]);
     let tgt = null, best = 0.6;
     for (const v of views.values()) {
@@ -5002,6 +4990,19 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     ownFx.add(e);
     droneShot(src, tgt, modeNow(src), 'lock');
     return true;
+  }
+  /**
+   * A drone let go of a target that still stands ('fx' 'droneBack', `tid` the target: 荒芜拉普兰德 S1's once it walks — the
+   * client stops its projectile): one drone locked on it comes back.
+   * @param {Ev} e
+   * @param {Views} views
+   */
+  function droneBackFx(e, views) {
+    const o = /** @type {FxRec} */ (e[4]), src = views.get(o.id), rec = src?._fxDrone;
+    ownFx.add(e);
+    if (!src || !rec) return;
+    const tgt = views.get(/** @type {number} */ (o.tid)), tid = tgt && ownerOf(tgt);
+    for (const [j, lk] of rec.locks) if (lk.tid === tid) { const x = funnelsOf(src, rec.n)[j]; if (x) droneBack(src, rec, x, j); return; }
   }
   /**
    * 2026-11-29: 澄闪 T1 信标的愤怒's blast ('fx' 'explode' `skill` 'gdglow:blast' at the drone's target, right after its hit) —
@@ -10106,8 +10107,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (tgt && tgt.info?.side !== 'enemy') healAtk.set(tgt.id ?? tgt.info?.id, { src, t: clockS, mode, kind: e[3], shot, sig }); // healHit
           if (tgt) aimed.set(`${src.id ?? src.info?.id}:${tgt.id ?? tgt.info?.id}`, { t: clockS, mode }); // the chain it may start (chainHop)
           if (aimed.size > 256) for (const [k, x] of aimed) if (clockS - x.t > 2.5) aimed.delete(k);
-          const part = atkPart(src, mode);
-          if (!noteAtks.has(e) && part !== 'drone') trailShot(e, src, tgt, mode, shot); // local patch: its projectile's official trail
+          if (!noteAtks.has(e)) trailShot(e, src, tgt, mode, shot); // local patch: its projectile's official trail
           if (src._fxSkillOn) foeFx(src, tgt, mode); // 2026-10-10: a mode buff held by the enemy
           // local patch: the mode's own cast effects (a skill's on each of its attacks) — since 2026-10-10 on the attack's own
           // clock: those of ON_CAST_START already started at its 'swing', the strike's (ON_SPELL_ON) now (strikeFx); the
@@ -10119,7 +10119,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           reachFx(src, /** @type {View} */ (tgt), /** @type {string} */ (e[3]), tgt && lastAtk.get(tgt.id ?? tgt.info?.id));   // 2026-11-01: a shell's ground reach effects where it lands
           svashBird(src, tgt);   // 2026-10-21: 凛御银灰 S3's eagle
           chargeRelease(src);    // 2026-10-21: a 秘术师's stored energies leave with it
-          if (part !== 'body') droneShot(src, tgt, mode, lockByFx(src) ? 'free' : null);   // 2026-10-16: its drones (2026-10-21: the locks by 'drone')
+          droneShot(src, tgt, mode, lockByFx(src) ? 'free' : null);   // 2026-10-16: its drones (2026-10-21: the locks by 'drone')
           if (tgt) shotStartFx(src, tgt, mode, shot);
           return;
         }
@@ -10355,6 +10355,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if ((e[1] === 'substitute' || e[1] === 'swap' || e[1] === 'dollEnd' || e[1] === 'persona') && e[4]) dollFx(e, views); // local patch: the 替身's own effects (2026-11-12: 结城理's persona change)
           if (standInOff(e, views)) ownFx.add(e); // local patch: no old procedural stand-in for an operator with official effects
           if (e[1] === 'drone' && e[4] && lockDroneFx(e, views)) return;   // 2026-10-21: 耶拉 / 洛洛 S2's locked drones
+          if (e[1] === 'droneBack' && e[4]) { droneBackFx(e, views); return; }
           if (e[1] === 'explode' && e[4]?.skill === 'gdglow:blast' && droneBlastFx(e, views)) return;   // 2026-11-29: 澄闪 T1's blast
           // 2026-11-29: a lock drone's lock draws nothing of its own — its hide and first hit are the 'drone' that follows (澄闪)
           if (e[1] === 'droneLock' && e[4] && lockByFx(views.get(/** @type {FxRec} */ (e[4]).src)) && bundleOf(views.get(/** @type {FxRec} */ (e[4]).src))) { ownFx.add(e); return; }

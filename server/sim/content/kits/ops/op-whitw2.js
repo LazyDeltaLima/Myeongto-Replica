@@ -1,11 +1,13 @@
 // server/sim/content/kits/ops/op-whitw2.js — 荒芜拉普兰德 (char_1038_whitw2) kit, tier 6.
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
-import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
+import { canTargetEnemy, staysStill } from '../../../targeting.js';
 import { rotateOffset } from '../../../dir.js';
 import { bodyDist } from '../../../body.js';
-import { num, tbb, hasPower, ANY, selectedSkill, skillGridOf, WHOLE_FIELD, bstate, aura } from '../shared/tier6.js';
+import { num, tbb, hasPower, ANY, selectedSkill, skillGridOf, bstate, aura } from '../shared/tier6.js';
 import { hypot, sin, cos, atan2 } from '../../../detmath.js';
+import { TICK } from '../../../constants.js';
+import { restoreTime, restoreLeft, droneOut, droneWaits, dronePeriod, droneTurn, funnelHitScale, funnelStopRamp } from '../shared/funnel.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -41,14 +43,20 @@ const WHITW2_ORBIT = Object.freeze({ r: 0.9, v: 1 });
  */
 const wolvesBorn = (n) => Array.from({ length: Math.max(1, n) }, () => 'whitw2:s3born');
 
+/**
+ * A drone S1 / S2 releases (one funnel ability): `lock` its target while out with its hit timer (shared/funnel.js
+ * DroneTimer), `rest` its restoring time left after a stop; S2's: `cast` the target its ability took and is yet to fire at,
+ * `due` the time it fires at the latest, which is also when its ability is over at the earliest.
+ * @typedef {{ i: number, lock: Unit | null, at: number, cd: number, period: number, rest: number, cast: Unit | null, due: number }} FreeDrone
+ */
+export const FREE_TAG = 'whitw2:drone';
+
 /** @type {KitFn} */
 function whitw2(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1);
   const sid = selectedSkill(chess, def);
   const spreadTime = Math.max(0, num(bb['attack@times'], 1.3)), R = num(bb['attack@range_radius'], 0.9);
   const dmgScale = num(bb['attack@magic_atk_scale'], 1), fear = num(bb['attack@fear']), slow = num(bb['attack@move_speed']);
-  // "非移动敌人": blocked, or not walking (stunned, bound, asleep, waiting, speed 0 …)
-  const still = (/** @type {Unit} */ e) => !!e.blockedBy || e.moving === false || !(e.s.moveSpeed > 0) || !!(e.s.flags.stun || e.s.flags.freeze || e.s.flags.bind || e.s.flags.sleep || e.s.flags.noMove);
   const skillGridW = skillGridOf(def);
 
   // ---- S3 drones (virtual: positions in unit.mem.drones, fx events for the client) --------------------------------
@@ -149,51 +157,116 @@ function whitw2(bb, chess, def) {
     battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * d.ramp, type: 'arts', tags: ['droneAttack'], k: [] });
   };
 
+  const selectable = (/** @type {Unit} */ unit, /** @type {Unit | null | undefined} */ e) => !!e && e.alive && !e.hidden && canTargetEnemy(unit, e, ANY);
+  /**
+   * The drones S1 / S2 release — the modes' attacks are MultiFunnelRemoteAttack with `_alwaysUseFunnelSelector` (checked
+   * against the official client): her attack fires her own shot only and releases none; every tick, whatever she can do
+   * (OnTick), a drone neither out nor restoring goes out on a target of its own selector — random, each drone on its own, so
+   * several may take the same enemy. Its projectile sits on that enemy (AttachToTarget, reached at its first turn) and hits
+   * on its own timer, ramping on its own record (shared/funnel.js), until the enemy falls, is no longer selectable or —
+   * `keep` — no longer fits; then the drone restores its timer's time left. `count`: the drones now (头狼 stage 3 adds one
+   * while the skill runs: UpdateActiveCntIfAdded).
+   * `swing` (S2): its funnel abilities take her attack time (`_timeMode` 0; S1's are SPECIFIED with none), so the cast waits
+   * for her next attack event — her swing's OnAttack frame, which the waiting drones hear too — and at most that long
+   * (EasyToStartAbility.WaitForNextEvent), then fires at the target it took if that still stands; it is over her attack
+   * time after it began at the earliest, whenever its projectile ended (RangedAttack.OnWaitForPostDelay).
+   * @param {{ count: (unit: Unit) => number, pool: (battle: Battle, unit: Unit) => Unit[], keep?: (battle: Battle, e: Unit) => boolean,
+   *   swing?: boolean, onHit?: (battle: Battle, unit: Unit, t: Unit) => void, k: (i: number) => string | null }} o
+   * @returns {Pick<KitSkill, 'attack' | 'onStart' | 'onTick' | 'onEnd'>}
+   */
+  const freeDrones = (o) => {
+    const fits = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit | null} */ e) => selectable(unit, e) && (!o.keep || o.keep(battle, /** @type {Unit} */ (e)));
+    const stop = (/** @type {Unit} */ unit, /** @type {FreeDrone} */ d, /** @type {number} */ rest) => {
+      d.lock = null;
+      d.rest = restoreTime(rest);
+      funnelStopRamp(unit, d.i);
+    };
+    const fire = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {FreeDrone} */ d) => {
+      const t = d.cast;
+      d.cast = null;
+      if (t?.alive) droneOut(battle, d, t, dronePeriod(unit), true);
+    };
+    const hit = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {FreeDrone} */ d, /** @type {Unit} */ t) => {
+      const scale = funnelHitScale(unit, d.i, t), k = o.k(d.i);
+      battle.fx('drone', { x: t.x, y: t.y, id: unit.id, i: d.i, ...(k ? { k } : null) });
+      battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * scale, type: 'arts', isSkill: true, tags: ['skill', 'drone', FREE_TAG], k: [] });   // its HIT: the fx `drone`
+      if (t.alive) o.onHit?.(battle, unit, t);
+    };
+    return {
+      attack: { funnelMul: null, hits: 1 },   // her own shot: ATK × 1.0 arts on one enemy by her attack's own selector, no attached drone
+      onStart({ unit }) { unit.mem.freeDrones = []; },
+      onTick({ battle, unit, dt }) {
+        /** @type {FreeDrone[] | null} */
+        const D = unit.mem.freeDrones;
+        if (!D) return;
+        for (const n = o.count(unit); D.length < n;) D.push({ i: D.length, lock: null, at: 0, cd: 0, period: 0, rest: 0, cast: null, due: 0 });
+        // her attack event this step: the same frame's coroutine pass ends the drones' wait with hers, their projectiles start with her shot
+        const event = battle.time <= unit.attackEventAt + 1e-9;
+        // the drones out: each its own projectile, ticking whatever she does (her stun / 缴械 / silence stop none)
+        for (const d of D) {
+          if (unit.mem.freeDrones !== D || !unit.alive) return;
+          d.rest = restoreLeft(d.rest, dt);
+          if (d.cast && (event || battle.time + 1e-9 >= d.due)) fire(battle, unit, d);
+          const t = d.lock;
+          if (!t || droneWaits(battle, d)) continue;
+          if (!fits(battle, unit, t)) {
+            stop(unit, d, d.cd - TICK);
+            if (t.alive) battle.fx('droneBack', { x: t.x, y: t.y, id: unit.id, tid: t.id });   // (a fallen one's the client sees by itself)
+          } else if (droneTurn(d, dronePeriod(unit))) hit(battle, unit, d, t);
+        }
+        if (unit.mem.freeDrones !== D || !unit.alive) return;
+        const idle = D.filter((d) => !d.lock && !d.cast && !(d.rest > 0) && !(battle.time + 1e-9 < d.due));
+        if (!idle.length) return;
+        const c = o.pool(battle, unit).filter((e) => fits(battle, unit, e));
+        if (!c.length) return;
+        for (const d of idle) {
+          const t = battle.rng.pick(c);
+          if (!o.swing) { droneOut(battle, d, t, dronePeriod(unit), true); continue; }
+          d.cast = t;
+          d.due = battle.time + unit.s.interval;
+        }
+      },
+      onEnd({ unit }) {
+        for (const d of unit.mem.freeDrones || []) if (d.lock) stop(unit, d, -1);
+        unit.mem.freeDrones = null;
+      },
+    };
+  };
+  const alphaDrone = (/** @type {Unit} */ unit) => ((unit.mem.wolfStage || 0) >= 3 ? 1 : 0);
+
   /** @type {Record<string, KitSkill>} */
   const skills = {
-    // S1 慵怠者悲鸣: passive 浮游单元+1 (trait: one more hit per attack); toggled on: ATK +atk and the drones lock a random
-    // non-moving enemy anywhere on the field (re-locking when it moves or falls; install), else her range. The toggle
-    // retargets her attack; the text does not say she stops attacking, so the body and both unreleased additions stay.
-    // The whole-field grid only selects those targets — no rangeId, no 攻击范围 in the text — so the card keeps her 3-1
-    // (showOwnRange)
+    // S1 慵怠者悲鸣: passive 浮游单元+1 (trait: one more hit per attack; `whitw2_s1[passive]` adds it to this mode too); toggled on:
+    // ATK +atk, her own shot in her own range, and the drones each on a random enemy standing still anywhere on the field
+    // (`STAY_STILL_RANDOM`, the field-wide range) until it moves (Whitw2S1HitBehaviour) or falls; none standing still: home
     skchr_whitw2_1: {
       kind: 'toggle',
       mods: { atkPct: num(bb.atk) },
-      attack: { funnelK: (/** @type {number} */ drone) => (drone === 0 ? 'whitw2:funnelS1' : null) },   // the S1 mode's S1Funnel1 (S1Funnel2 / 3 have no HIT bank)
-      targeting: { rangeGrid: WHOLE_FIELD, showOwnRange: true },
-      onStart({ unit }) { unit.mem.lazyLock = null; },
+      ...freeDrones({
+        count: (unit) => 2 + alphaDrone(unit),
+        pool: (battle) => battle.enemies, keep: staysStill,
+        k: (i) => (i === 0 ? 'whitw2:funnelS1' : null),   // the S1 mode's S1Funnel1 (S1Funnel2 / 3 have no HIT bank)
+      }),
     },
-    // S2 逐猎狂飙: 浮游单元+attack@cnt, skill range, ATK +atk: every drone locks a random enemy of the range until it falls
-    // (install); each drone hit ramps on its own target (trait init → max) and fears it attack@fear s with attack@prob.
-    // Her own shot goes on beside them: the client's S2 mode attack (`M2FunnelRemoteAttack`) fires her projectile
-    // (projectile_chr_whitw2_s2, ATK × 1.0 arts, one enemy by her own selector — the same sort as her normal attack) and
-    // then releases the drones, which pick with their own selectors (`_alwaysUseFunnelSelector`). The attack's first
-    // target is that body shot (install): × 1 (no ramp, no fear roll), the others the drone locks (bug report 2026-10-23)
+    // S2 逐猎狂飙: 浮游单元+attack@cnt, skill range, ATK +atk: each drone on a random enemy of the range until it falls (also out of
+    // the range), its hits fearing it attack@fear s with attack@prob (`whitw2_s[fear]`); her own shot goes on beside them
     skchr_whitw2_2: {
       kind: 'duration',
       mods: { atkPct: num(bb.atk) },
       ...(skillGridW ? { targeting: { rangeGrid: skillGridW } } : {}),
-      attack: {
-        hits: 1,
-        // 0: no attached body — the body is the attack's own first target (above); the ramp stays inside the drone hits
-        funnelBodyHits: 0,
-        funnelK: 'whitw2:s2',   // every drone's (projectile_chr_whitw2_funnel_s2_1–6: `_overrideAudioSignal` …_funnel_s2), the body its mode's impact
-        funnelMul(battle, unit, target, info) {
-          if (info?.index === 0) return 1;
-          const f = unit.profile?.funnel || { init: 0.2, delta: 0.15, max: 1.1 };
-          const m = unit.mem.hunt;
-          if (!m) return f.init;
-          const v = m.ramp.has(target.id) ? Math.min(f.max, m.ramp.get(target.id) + f.delta) : f.init;
-          m.ramp.set(target.id, v);
-          return v;
+      ...freeDrones({
+        count: (unit) => 1 + Math.floor(num(bb['attack@cnt'])) + alphaDrone(unit), swing: true,
+        pool: (battle, unit) => {
+          // the skill range, plus the enemies she blocks (always her targets, Battle.blockedTargets — DESIGN §20.3)
+          const c = battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile);
+          for (const e of battle.blockedTargets(unit, unit.profile)) if (!c.includes(e)) c.push(e);
+          return c;
         },
-        onEachHit({ battle, unit, target, kind, index }) {
-          if (kind !== 'main' || index === 0 || !target || !target.alive || !(num(bb['attack@fear']) > 0)) return;
-          if (battle.rng() < num(bb['attack@prob'])) battle.applyStatus(target, 'fear', { duration: num(bb['attack@fear']), source: unit });
+        onHit: (battle, unit, t) => {
+          if (num(bb['attack@fear']) > 0 && battle.rng() < num(bb['attack@prob'])) battle.applyStatus(t, 'fear', { duration: num(bb['attack@fear']), source: unit });
         },
-      },
-      onStart({ unit }) { unit.mem.hunt = { locks: [], ramp: new Map() }; },
-      onEnd({ unit }) { unit.mem.hunt = null; },
+        k: () => 'whitw2:s2',   // every drone's (projectile_chr_whitw2_funnel_s2_1–6: `_overrideAudioSignal` …_funnel_s2)
+      }),
     },
   };
   return {
@@ -262,44 +335,6 @@ function whitw2(bb, chess, def) {
     // S1 "被动效果：浮游单元+1": one more drone hit with every normal attack
     // the Default mode's drones (projectile_chr_whitw2_funnel HIT)
     trait: { funnelK: 'whitw2:funnel', funnelOnce: true, ...(sid === 'skchr_whitw2_1' ? { hits: 2 } : null) },
-    install(battle, unit) {
-      if (sid === 'skchr_whitw2_1') {
-        battle.on('beforeAttack', (ctx) => {
-          if (ctx.attacker !== unit || !unit.skill?.active) return;
-          const ok = (/** @type {Unit | null | undefined} */ e) => e && e.alive && !e.hidden && canTargetEnemy(unit, e, ANY);
-          let L = unit.mem.lazyLock;
-          if (!ok(L) || !still(L)) {
-            const c = battle.enemies.filter((e) => ok(e) && still(e));
-            L = unit.mem.lazyLock = c.length ? battle.rng.pick(c) : null;
-          }
-          if (L) { ctx.targets = [L]; return; }
-          // nothing stands still: her own (initial) range
-          const own = battle.enemiesInKeys(unit.baseRangeKeys || [], unit, ctx.profile);
-          sortEnemyTargets(battle, unit, own, ctx.profile?.priority ?? null);
-          ctx.targets = own.slice(0, 1);
-        }, { owner: unit });
-      }
-      if (sid === 'skchr_whitw2_2') {
-        battle.on('beforeAttack', (ctx) => {
-          const m = unit.mem.hunt;
-          if (ctx.attacker !== unit || !unit.skill?.active || !m) return;
-          // the skill range, plus the enemies she blocks (always her targets, Battle.blockedTargets — DESIGN §20.3)
-          const c = battle.enemiesInKeys(unit.rangeKeys, unit, ctx.profile);
-          for (const e of battle.blockedTargets(unit, ctx.profile)) if (!c.includes(e)) c.push(e);
-          if (!c.length) { ctx.targets = []; return; }
-          // her own shot: the engine's normal pick of this attack, else the first of the range by her priority
-          let body = ctx.targets.find((/** @type {Unit} */ e) => c.includes(e));
-          if (!body) { const s = c.slice(); sortEnemyTargets(battle, unit, s, ctx.profile?.priority ?? null); body = s[0]; }
-          const n = 1 + Math.floor(num(bb['attack@cnt'])) + ((unit.mem.wolfStage || 0) >= 3 ? 1 : 0);
-          m.locks = m.locks.filter((/** @type {Unit} */ e) => e.alive && c.includes(e)).slice(0, n);
-          while (m.locks.length < n) {
-            const free = c.filter((e) => !m.locks.includes(e));
-            m.locks.push(battle.rng.pick(free.length ? free : c));
-          }
-          ctx.targets = [body, ...m.locks];
-        }, { owner: unit });
-      }
-    },
     talents: [
       { install(battle, unit) { // 头狼
         const iv = Math.max(1, num(t0.interval, 20)), cap = num(t0.scale, 1), sil = num(t0['attack@silence_duration']);
@@ -320,9 +355,11 @@ function whitw2(bb, chess, def) {
           if (st >= 3 && unit.profile) unit.profile.hits = baseHits + 1;
           battle.fx('talent', { x: unit.x, y: unit.y, id: unit.id, name: 'alpha', stage: st });
         });
-        // stage 2: 造成伤害时使目标特殊能力失效2秒 (= silence)
+        // stage 2: 造成伤害时使目标特殊能力失效2秒 (= silence) — the drones' damage only: `whitw2_t[try_silenced]` is put on by the
+        // funnel abilities of every mode, not by her own attack
+        const DRONE_TAGS = ['funnel', 'drone', 'droneAttack'];
         if (sil > 0) battle.on('damaged', (ctx) => {
-          if (ctx.source !== unit || (unit.mem.wolfStage || 0) < 2 || !ctx.target.alive || ctx.target.side !== 'enemy' || ctx.type === 'element') return;
+          if (ctx.source !== unit || (unit.mem.wolfStage || 0) < 2 || !ctx.target.alive || ctx.target.side !== 'enemy' || ctx.type === 'element' || !ctx.dmg?.tags?.some((/** @type {string} */ t) => DRONE_TAGS.includes(t))) return;
           battle.applyStatus(ctx.target, 'silence', { duration: sil, source: unit });
         }, { owner: unit });
       } },

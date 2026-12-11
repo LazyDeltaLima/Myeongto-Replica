@@ -1152,12 +1152,12 @@ test('6_18 荒芜拉普兰德 S1 慵怠者悲鸣: passive 浮游单元+1 (one bo
     approx(skillBuff(u).mods.atkPct, bb.atk);
     const t0 = h.b.time;
     h.run(4);
-    const far = enemyOf(h, 'far');
-    assert.ok(dealt(h, u, (c) => c.target === far && c.t > t0).length > 0, 'hits the still enemy far outside her range');
-    assert.ok(dealt(h, u, (c) => isKey(c.target, 'w') && c.t > t0 + 1).length === 0 || enemyOf(h, 'w').blockedBy, 'not the walking one');
-    const s1Drones = h.eventsOf('dmg').filter((e) => e[6] === 2 && e[1] === far.id);
-    const named = s1Drones.filter((e) => e[9] === 'whitw2:funnelS1').length;
-    assert.ok(named > 0 && s1Drones.length - named >= named, `the S1 mode's first drone sounds, the others have no bank (${named} of ${s1Drones.length})`);
+    const far = enemyOf(h, 'far'), drones = dealt(h, u, (c) => c.dmg.tags.includes('whitw2:drone') && c.t > t0);
+    assert.ok(drones.some((c) => c.target === far), 'hits the still enemy far outside her range');
+    assert.ok(drones.every((c) => !isKey(c.target, 'w')) || enemyOf(h, 'w').blockedBy, 'not the walking one');
+    assert.ok(dealt(h, u, (c) => c.dmg.isAttack && c.t > t0).every((c) => isKey(c.target, 'w')), 'her own shot keeps to her range');
+    const fx = h.eventsOf('fx').filter((e) => e[1] === 'drone' && e[4].id === u.id);
+    assert.ok(fx.some((e) => e[4].i === 1) && fx.every((e) => e[4].k === (e[4].i === 0 ? 'whitw2:funnelS1' : undefined)), 'the S1 mode\'s first drone sounds, the others have no bank');
     done(h);
   }
 });
@@ -1174,21 +1174,17 @@ test('6_18 荒芜拉普兰德 S2 逐猎狂飙: her own shot + 1 + attack@cnt dro
     h.run(4);
     const atks = h.hooksOf('attack').filter((c) => c.attacker === u && c.isSkill && c.t >= t0 - 1e-9);
     assert.ok(atks.length >= 2);
-    // her own shot first (the client's S2 attack: her projectile, then the drones), then the 4 drone locks
-    for (const a of atks) assert.equal(a.targets.length, 1 + 1 + bb['attack@cnt'], 'her shot + 4 drones');
+    for (const a of atks) assert.equal(a.targets.length, 1, 'her attack is her own shot');
     const f = u.profile.funnel, unit = u.s.atk * u.s.dmgDealtMul;
-    const body = (c) => Math.abs(c.amount - unit) < 1e-6;
-    assert.ok(dealt(h, u, (c) => c.dmg.isAttack && c.dmg.isSkill && body(c)).length >= atks.length - 1, 'one ATK × 1.0 body hit per attack');
-    const first = dealt(h, u, (c) => c.dmg.isAttack && c.dmg.isSkill && !body(c))[0];
-    approx(first.amount / unit, f.init, 'a fresh lock starts at the initial scale', 1e-3);
-    const all = dealt(h, u, (c) => c.dmg.isAttack && c.dmg.isSkill && !body(c));
-    assert.ok(all.some((c) => c.amount > first.amount * 1.01), 'ramps up');
-    assert.ok(all.every((c) => c.amount <= u.s.atk * u.s.dmgDealtMul * f.max * 1.0001), 'capped');
-    // a drone's hit is its own projectile's (7th field 2) with its HIT, her shot's takes the mode's impact (docs/rules/audio.md 「스킬·재능 투사체 소리」)
-    const evs = h.eventsOf('dmg').filter((e) => e[5] === u.id && (e[9] === 'whitw2:s2' || e[6] !== 2));
-    const drones = evs.filter((e) => e[9] === 'whitw2:s2');
-    assert.ok(drones.length >= atks.length && drones.every((e) => e[6] === 2), `the drones' HIT (${drones.length})`);
-    assert.ok(evs.some((e) => e[6] !== 2 && e[9] == null), 'her own shot names none');
+    const bodies = dealt(h, u, (c) => c.dmg.isAttack && c.dmg.isSkill);
+    assert.ok(bodies.length >= atks.length - 1 && bodies.every((c) => Math.abs(c.amount - unit) < 1e-6), 'one ATK × 1.0 body hit per attack');
+    const all = dealt(h, u, (c) => c.dmg.tags.includes('whitw2:drone')), n = 1 + bb['attack@cnt'];
+    assert.ok(all.every((c) => !c.dmg.isAttack && c.dmg.isSkill && c.amount <= unit * f.max * 1.0001), 'skill damage, capped');
+    assert.equal(all.filter((c) => c.t === all[0].t).length, n, 'every drone out at once');
+    const last = all.filter((c) => c.t === all.at(-1).t);
+    assert.ok(last.every((c) => c.amount > unit * f.init * 1.01), 'each ramps');
+    const fx = h.eventsOf('fx').filter((e) => e[1] === 'drone' && e[4].id === u.id);
+    assert.ok(fx.length === all.length && fx.every((e) => e[4].k === 'whitw2:s2'), `the drones' HIT (${fx.length} of ${all.length})`);
     done(h);
   }
 });

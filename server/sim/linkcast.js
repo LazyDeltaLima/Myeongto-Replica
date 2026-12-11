@@ -95,10 +95,11 @@ export function openClosingCast(b, u, c, fire) {
 /**
  * An attack of `u` strikes: its clip's OnAttack is the one a skill ability cut before its strike still waits for, when its sequence
  * group let it run on (`EasyToStartAbility.WaitForNextEvent` takes the next of its owner, whichever clip sends it): a closing cast's
- * throw, the stage of a `castCarriesOn` cast (skills.js _tickCast).
+ * throw, the stage of a `castCarriesOn` cast (skills.js _tickCast), a drone's own cast (`attackEventAt`: op-whitw2.js S2).
  * @param {Battle} b @param {Unit} u
  */
 export function hearStrike(b, u) {
+  u.attackEventAt = b.time;
   const close = u.linkCast?.close;
   if (close?.loose && close.fire) close.strikeAt = b.time;
   const sk = u.skill, stage = sk?._castStage;

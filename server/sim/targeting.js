@@ -87,6 +87,17 @@ export function enemyStealthed(e) {
 }
 
 /**
+ * The client's `Enemy.IsStayStill`: the enemy is not in its move state (blocked, held by a status, attacking) or waits in it
+ * — and is not unbalanced (失衡). Its blinking and being born are `hidden` here (the callers' own check).
+ * @param {{ time: number }} battle @param {Unit} e
+ */
+export function staysStill(battle, e) {
+  if (battle.time < /** @type {number} */ (e.unbalanceUntil) - 1e-9) return false;
+  const f = e.s.flags;
+  return !!e.blockedBy || !e.moving || !(e.s.moveSpeed > 0) || !!(f.stun || f.freeze || f.bind || f.sleep || f.noMove);
+}
+
+/**
  * Can `attacker` (ally) target enemy `e` at all (ignoring range)? A profile's own exclusion `skipEnemy(e)` (a kit trait:
  * 嵯峨 劝善 "嵯峨不攻击重伤单位") keeps such an enemy out of the unit's normal targets, the enemies it blocks
  * (blockedTargets) and the target condition of its skill triggers (they pass `unit.profile`).

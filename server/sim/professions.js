@@ -26,18 +26,16 @@
 //   dmgMul(battle, unit, target) → number      afterHit(battle, unit, target, {dealt,x,y})
 //   afterHeal(battle, unit, target, {amount}) (a heal attack's heal has reached `target`, its own chain done — Mon3tr)
 //   funnelMul(battle, unit, target, info) → number (drone ramp, separate from the caster's attack multiplier, read as each
-//                     attached drone is cast — ai.js droneShots; a drone-only volley reads it as its hit lands. info: the
+//                     attached drone is cast — ai.js droneShots. info: the
 //                     hit's { isSkill, index, attackId } as hitsFn — `index` = the target's place in the attack)
 //   funnelK the sound of its attached drone's own hit (its projectile's HIT bank, an `sfx.kit` key — damage.js SoundKeys; a
-//     skill whose mode has another drone names its own, null for none; or a function of which drone, from 0 — a mode whose
-//     other drones have no bank, 荒芜拉普兰德 S1): the 'dmg' event's 10th field
+//     skill whose mode has another drone names its own, null for none): the 'dmg' event's 10th field
 //   strikeK the sounds each of its strikes starts beside the attack's cues (蕾缪安's attack-end buff): the 'atk' event's 9th
 //   swingK  the ones its swing starts with (维什戴尔 S3's mark on the target): the 'swing' event's 11th
 //   hitK    the one its shot makes on the unit it was aimed at (洛洛 S2's buff there), beside the impact: the 'dmg' 10th
 //   healK   the ones its heal makes on each unit it heals (结城理 S1): the 'heal' event's 7th (a value only)
 //   deployK the ones it enters the field with beside its deploy sound (黑键's passive): the 'deploy' event's 5th
 //     (each a value or a function (battle, unit, prof) → value | null, asked at that moment — damage.js soundsOf)
-//   funnelBodyHits 0 (drone-only: the ramp folded into the hits, no body — 荒芜拉普兰德 S2. Not keyed off the skill flag)
 //   strike0 n (a later spell's shot sent as an attack of its own: its hits are numbered from n — the 'dmg' event's strike —,
 //                     so the view gives them that spell's hit effects: 至简 S2)
 //   funnelOnce true (the drones of one attack share one step of the ramp: 荒芜拉普兰德's MultiFunnelTrait
@@ -95,7 +93,7 @@ import { COLS, CHAIN_RADIUS, FATAL_PRIO } from './constants.js';
  *   storeEnergy?(battle: Battle, unit: ProfiledUnit): boolean,
  *   releaseEnergy?(battle: Battle, unit: ProfiledUnit): number,
  *   hitsFn?(battle: Battle, unit: ProfiledUnit, info?: HitInfo): number,
- *   funnelK?: import('./damage.js').SoundKeys | ((drone: number) => import('./damage.js').SoundKeys | null) | null,
+ *   funnelK?: import('./damage.js').SoundKeys | null,
  *   strikeK?: ProfileSounds, swingK?: ProfileSounds, hitK?: ProfileSounds, deployK?: ProfileSounds,
  *   healK?: import('./damage.js').SoundKeys | null,
  * }} Profile

@@ -175,6 +175,7 @@ export class Unit {
     this.stats = { dmg: 0, byType: [0, 0, 0, 0], kills: 0, heal: 0, taken: 0, attacks: 0, boss: 0, assist: /** @type {Record<string, number> | null} */ (null) };
     this.hidden = false;        // enemies inside a DISAPPEAR segment
     this.shown = false;         // … that a forced skill cast drew again where it vanished (battle/spawns.js _showHidden)
+    this.attackEventAt = -1;    // battle time of its last attack event (a swing's OnAttack frame: linkcast.js hearStrike)
     this.moving = false;        // enemies: walked this tick (drawn on the move clip; ai.js updateEnemy)
     this.form = /** @type {string | null} */ (null);           // the model's current form (content/enemies/helpers.js setForm, a 傀儡师's 替身 'doll' → snapshot.js unitInfo)
     this.anim = 0;

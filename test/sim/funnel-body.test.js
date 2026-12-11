@@ -7,8 +7,9 @@ import { CLIENT_TICK } from '../../server/sim/projectiles.js';
 import { hitCount } from '../../server/sim/content/enemies/helpers.js';
 import { bodyInKeys } from '../../server/sim/body.js';
 import { DRONE_TAG } from '../../server/sim/content/kits/ops/op-kjera.js';
+import { FREE_TAG } from '../../server/sim/content/kits/ops/op-whitw2.js';
 
-const near = (a, b, label) => assert.ok(Math.abs(a - b) < 1e-6, `${label}: ${a} vs ${b}`);
+const near = (a, b, label, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${label}: ${a} vs ${b}`);
 const ordinary = ['2_10', '3_13', '3_20', '4_03', '6_18'].flatMap((id) => ['a', 'b'].map((f) => ({ chessId: `chess_char_${id}_${f}` })));
 
 function field(unit, enemy = {}, opts = {}) {
@@ -152,45 +153,50 @@ test('Minimalist charged S2: two shots, each with its own drone, and the ramp st
   }
 });
 
-test('Whitw2 S1 on: the toggle keeps one body hit and both unreleased additions', () => {
+test('Whitw2 S1 on: her own shot alone, two drones on their own timers until their enemy walks (client M1FunnelRemoteAttack, Whitw2S1HitBehaviour)', () => {
   for (const id of ['chess_char_6_18_a', 'chess_char_6_18_b']) {
-    const { h, u } = field({ chessId: id, skillIndex: 0 });
+    const { h, u, e } = field({ chessId: id, skillIndex: 0 }, { speed: 1 });
+    e.pauseUntil = Infinity;   // (it stays where it is; `walks` is what the drones see)
+    let walks = false;
+    Object.defineProperty(e, 'moving', { get: () => walks, set() {}, configurable: true });
     assert.ok(u.skill.activate('test', { free: true }));
-    const t0 = h.b.time;
-    h.run(2);
-    const vs = volleys(h, u).filter((v) => v[0].t + 1e-9 >= t0);
-    assert.ok(vs.length >= 1, `${id}: attacks while S1 is on`);
-    for (const v of vs) {
-      const body = v.filter((c) => c.dmg.isAttack && !(c.dmg.tags || []).includes('addition'));
-      const drone = v.filter((c) => (c.dmg.tags || []).includes('funnel'));
-      assert.equal(body.length, 1, `${id}: the 100% body is not dropped`);
-      assert.equal(drone.length, 2, `${id}: both unreleased drones`);
-      near(body[0].amount, u.s.atk * u.s.atkScaleMul, `${id} body`);
-      for (const c of drone) {
-        assert.ok(!c.dmg.isAttack);
-        const r = c.amount / body[0].amount;
-        assert.ok(r + 1e-6 >= u.profile.funnel.init && r <= u.profile.funnel.max + 1e-6, `${id} ramp ${r}`);
-      }
-    }
+    const hits = () => mine(h, u).filter((c) => c.dmg.tags.includes(FREE_TAG));
+    assert.ok(h.runUntil(() => hits().length > 0, 3));
+    const t1 = hits()[0].t, iv = u.s.interval;
+    // her stun stops her attack and not the drones
+    h.b.applyStatus(u, 'stun', { duration: 2 * iv });
+    h.run(2 * iv + 0.1);
+    const t = [...new Set(hits().map((c) => c.t))];
+    assert.equal(t.length, 3, `${id}: ${t}`);
+    for (let i = 0; i < 3; i++) near(t[i], t1 + i * iv, `${id}: one hit per attack interval`, 1.5 / 30);
+    assert.equal(hits().length, 6, `${id}: both drones each time ${hits().map((c) => `${c.t.toFixed(2)}:${c.target.id}`)}`);
+    assert.equal(mine(h, u).filter((c) => c.t > t1 + 0.4 && c.dmg.isAttack).length, 0, `${id}: no shot of hers meanwhile`);
+    assert.ok(mine(h, u).filter((c) => c.t > t1 + 1e-9).every((c) => !c.dmg.tags.includes('addition')), `${id}: no attached drone`);
+    // it walks: let go at once, no drone out while nothing stands still
+    const n = hits().length;
+    walks = true;
+    h.run(2 * iv);
+    assert.equal(hits().length, n, `${id}: a walking enemy is let go`);
+    assert.equal(h.eventsOf('fx').filter((x) => x[1] === 'droneBack').length, 2);
     done(h);
   }
 });
 
-test('Whitw2 S2: one full-ATK body shot per attack beside the ramped drones (client M2FunnelRemoteAttack)', () => {
+test('Whitw2 S2: one full-ATK body shot per attack, the drones out at her attack event and then on their own timers (client M2FunnelRemoteAttack)', () => {
   for (const id of ['chess_char_6_18_a', 'chess_char_6_18_b']) {
     const { h, u } = field({ chessId: id, skillIndex: 1 });
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.active, 8));
-    const t0 = h.b.time;
+    const t0 = h.b.time, n = 1 + u.def.skill.bb['attack@cnt'];
     h.run(3);
-    const full = u.s.atk * u.s.atkScaleMul, n = 1 + u.def.skill.bb['attack@cnt'];
-    const active = mine(h, u).filter((c) => c.t + 1e-9 >= t0 - h.b.dt && c.dmg.isSkill);
-    assert.ok(active.length > 0, `${id}: skill hits`);
-    assert.ok(active.every((c) => c.dmg.isAttack && !(c.dmg.tags || []).includes('addition')), `${id}: no attached addition`);
-    // (whole volleys only: the last one may still be in flight)
-    const whole = volleys(h, u).filter((v) => v.every((c) => active.includes(c)) && v.length === 1 + n);
-    assert.ok(whole.length >= 1, `${id}: a whole volley`);
-    for (const v of whole) assert.equal(v.filter((c) => Math.abs(c.amount - full) < 1e-4).length, 1, `${id}: one 100% body per attack`);
+    const strike = h.hooksOf('attack').find((c) => c.attacker === u && c.t >= t0 - 1e-9);
+    const hits = mine(h, u).filter((c) => c.dmg.tags.includes(FREE_TAG)), bodies = mine(h, u).filter((c) => c.dmg.isAttack && c.dmg.isSkill);
+    near(hits[0].t, strike.t + 1 / 30, `${id}: the first hit comes a step after her attack event`);
+    assert.equal(hits.filter((c) => c.t === hits[0].t).length, n, `${id}: every drone`);
+    const t = [...new Set(hits.map((c) => c.t))];
+    assert.ok(t.length >= 2);
+    near(t[1] - t[0], u.s.interval, `${id}: then every attack interval`, 1.5 / 30);
+    assert.ok(bodies.length >= 1 && bodies.every((c) => Math.abs(c.amount - u.s.atk * u.s.atkScaleMul) < 1e-4 && !c.dmg.tags.includes('addition')), `${id}: 100% bodies`);
     done(h);
   }
 });

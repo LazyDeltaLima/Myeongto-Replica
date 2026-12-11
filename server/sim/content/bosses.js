@@ -84,7 +84,7 @@
 
 import { MOVE_SCALE, ROWS, COLS, ALLY_COLLIDER_RADIUS, TICK } from '../constants.js';
 import { GEO } from '../../../shared/constants.js';
-import { aggroCmp, areaSelectable } from '../targeting.js';
+import { aggroCmp, areaSelectable, staysStill } from '../targeting.js';
 import { attackWindup, enemyCastStand, enemyMode, enemySwingTurn } from '../ai.js';
 import { normalizeRoute } from '../simdata.js';
 import {
@@ -3078,7 +3078,6 @@ function kitJu(ab) {
   const crushHit = crush && crush.cast && /** @type {number} */ (crush.cast.hit) > 0 ? /** @type {number} */ (crush.cast.hit) : 0;   // the clip's OnAttack frame, s
   /** @type {{ guardAcc: number, guard: number | null, trampleAcc: number, wasBlocked: boolean, over: boolean, volLeft: number, cast: { at: number, tgt: Unit | null } | null }} the kit's state */
   const P = { guardAcc: 0, guard: null, trampleAcc: 0, wasBlocked: false, over: false, volLeft: 0, cast: null };
-  const still = (/** @type {Unit} */ e2) => !!e2.blockedBy || !e2.moving || !!e2.s.flags.stun;
   const setGuard = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {number} */ dr) => {
     if (P.guard === dr) return;
     P.guard = dr;
@@ -3112,7 +3111,7 @@ function kitJu(ab) {
         if (resist > 0) b2.applyStatus(e2, 'resist', { source: e2, value: Math.min(1, resist) });
       },
       tick(b2, e2, a, dt) {
-        if ((P.guardAcc += dt) >= JU_GUARD_CHECK - 1e-9) { P.guardAcc = 0; setGuard(b2, e2, still(e2) && !unbalancedNow(b2, e2) ? low : high); }
+        if ((P.guardAcc += dt) >= JU_GUARD_CHECK - 1e-9) { P.guardAcc = 0; setGuard(b2, e2, staysStill(b2, e2) ? low : high); }
         if (P.cast) {
           if (!canCast(e2, false, b2) || e2.s.flags.fear) P.cast = null;     // the cast is cut (ai.js cutEnemySwing)
           else if (b2.time >= P.cast.at - 1e-9) crushNow(b2, e2);

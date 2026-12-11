@@ -3,7 +3,8 @@
 // Those modes' attack is MultiFunnelRemoteAttack (卡达: FunnelRemoteAttack, one drone) — checked against the official
 // client: a drone that is not out goes out with one of her attacks, on its target (DoCastOnTargets); while she cannot
 // use her attack (`Entity.canUseAtkOrCbt` false) and that attack's cooldown is ready, a drone neither out nor restoring
-// goes out at once on its own selector (OnTick: `_alwaysUseFunnelSelector` off in every such prefab → `CastDirectly`).
+// goes out at once on its own selector (OnTick: `_alwaysUseFunnelSelector` off in every such prefab → `CastDirectly`;
+// on in 荒芜拉普兰德's S1 / S2, whose drones always go out that way: op-whitw2.js).
 // A multi-drone mode's drone that loses its target stays restoring its hit timer's time left (MultiFunnelTrait
 // .DelayToRestore), which only the release by her attack ignores (`IsFunnelActive(…, true)`); 卡达's single drone has
 // none (FunnelRemoteAttack: `m_hasFireFunnel` clears as it returns). A multi-drone mode's drones ramp each on its own

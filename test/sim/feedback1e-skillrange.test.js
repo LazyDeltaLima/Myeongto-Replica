@@ -394,7 +394,7 @@ test('S3 counter of 信仰搅拌机 with SPT-Y reaches 3-13 only: an enemy on th
   done(h);
 });
 
-test('荒芜拉普兰德 S1 慵怠者悲鸣 (no rangeId, no 攻击范围 text): the drones lock a still enemy anywhere, the card keeps her 3-1', () => {
+test('荒芜拉普兰德 S1 慵怠者悲鸣 (no rangeId, no 攻击范围 text): she and her card keep her 3-1 (the drones pick field-wide themselves)', () => {
   for (const id of ['chess_char_6_18_a', 'chess_char_6_18_b']) {
     const h = makeBattle({ units: [{ chessId: id, row: 10, col: 5, dir: 'RIGHT', skillIndex: 0 }], autoFinish: false, timeLimit: 30 });
     const u = h.unit(id);
@@ -402,7 +402,7 @@ test('荒芜拉普兰德 S1 慵怠者悲鸣 (no rangeId, no 攻击范围 text): 
     assert.ok(u.skill.activate('test', { free: true }));
     h.step();
     assert.ok(u.skill.active);
-    assert.ok(u.rangeKeys.length > 100, 'the sim selects targets field-wide');
+    assert.equal(u.rangeKeys.length, C[id].rangeGrid.length, 'her own shot keeps her range');
     const rel = (g) => new Set(g.map(([r, c]) => `${r},${c}`));
     assert.ok(sameSet(rel(unitStatsEntry(u, u._s).range), rel(C[id].rangeGrid)), `${id}: the card shows 3-1`);
     done(h);

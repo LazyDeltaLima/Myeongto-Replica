@@ -1030,7 +1030,7 @@ export function performAttack(b, u, prof, targets, opts = null) {
     } else {
       resolveHit(b, u, prof, t, info, t.x, t.y);
     }
-    if (foe && prof.funnelMul && prof.funnelBodyHits !== 0) droneShots(b, u, prof, t, info);
+    if (foe && prof.funnelMul) droneShots(b, u, prof, t, info);
   }
   if (b._hooks.attack) b.emit('attack', { attacker: u, targets, isSkill, spell: opts?.spell ?? 0 });
   if (u.skill) u.skill.onAttackPerformed(targets, isSkill, !!(opts && opts.noAmmo));
@@ -1143,7 +1143,7 @@ function droneHit(b, u, prof, target, info, i, ramp) {
   const m = typeof prof.dmgMul === 'function' ? prof.dmgMul(b, /** @type {ProfiledUnit} */ (u), target) : prof.dmgMul;
   const mul = (prof.atkScale ?? 1) * u.s.atkScaleMul * (prof.skillDmgMul ?? 1) * (Number.isFinite(m) ? /** @type {number} */ (m) : 1);
   b.dealDamage(u, target, { amount: u.s.atk * mul * ramp, type: prof.dmgType, isAttack: false, isSkill: info.isSkill, tags: [...(prof.tags || []), 'addition', 'funnel'],
-    attackId: info.attackId ?? 0, strike: i, signal: info.signal, k: typeof prof.funnelK === 'function' ? prof.funnelK(i) : prof.funnelK });
+    attackId: info.attackId ?? 0, strike: i, signal: info.signal, k: prof.funnelK });
 }
 
 /**
@@ -1176,12 +1176,8 @@ export function resolveHit(b, u, prof, target, info, x, y) {
     let mulT = skillMul;
     if (prof.dmgMul) { const m = typeof prof.dmgMul === 'function' ? prof.dmgMul(b, /** @type {ProfiledUnit} */ (u), target) : prof.dmgMul; if (Number.isFinite(m)) mulT *= /** @type {number} */ (m); }
     // Unreleased drones' hits are their own shots (droneShots): here the body, one hit at the attack's first target whatever
-    // the number of drones. `funnelBodyHits === 0` is the drone-only opt-out (the ramp stays inside the hits, no body).
-    const attachedFunnel = !!prof.funnelMul && prof.funnelBodyHits !== 0;
-    // a drone-only volley's drones: every target after the first (the body's own shot, 荒芜拉普兰德 S2) — each hit is its drone's
-    const drone = !!prof.funnelMul && !attachedFunnel && (info.index ?? 0) > 0;
-    if (prof.funnelMul && !attachedFunnel) mulT *= prof.funnelMul(b, /** @type {ProfiledUnit} */ (u), target, info);
-    const hits = attachedFunnel ? (info.index === 0 ? 1 : 0) : prof.hitsFn ? prof.hitsFn(b, /** @type {ProfiledUnit} */ (u), info) : Math.max(1, prof.hits || 1);
+    // the number of drones.
+    const hits = prof.funnelMul ? (info.index === 0 ? 1 : 0) : prof.hitsFn ? prof.hitsFn(b, /** @type {ProfiledUnit} */ (u), info) : Math.max(1, prof.hits || 1);
     // `hitDmgMul` (professions.js header): each instance's 伤害倍率 — the DamageInfo `mul`, after DEF / RES — and only the
     // first instance may give 受击回复 (砾's two 50 % hits, PRTS 砾 特性备注)
     const split = Number.isFinite(prof.hitDmgMul) && prof.hitDmgMul > 0 ? prof.hitDmgMul : null;
@@ -1191,8 +1187,8 @@ export function resolveHit(b, u, prof, target, info, x, y) {
     for (let h = 0; h < hits && target.alive; h++) {
       /** @type {DamageIn} */
       const d = { amount: atk * scale * mulT, type: baseType, isAttack: true, isSkill: info.isSkill,
-        tags: drone ? [...(prof.tags || []), 'funnel'] : (prof.tags || []), attackId, strike: h + (prof.strike0 ?? 0), signal: info.signal,
-        k: drone ? (typeof prof.funnelK === 'function' ? prof.funnelK((info.index ?? 1) - 1) : prof.funnelK) : info.k ?? (h === 0 ? ownK : restK) };   // (the drone's own projectile's HIT; a kit's hit that names its sound)
+        tags: prof.tags || [], attackId, strike: h + (prof.strike0 ?? 0), signal: info.signal,
+        k: info.k ?? (h === 0 ? ownK : restK) };   // (a kit's hit that names its sound)
       if (split != null) { d.mul = split; if (h > 0) d.noSp = true; }
       dealtMain += b.dealDamage(u, target, d);
     }

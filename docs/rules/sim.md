@@ -3082,7 +3082,7 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
   「锁敌后直至敌人被击杀或技能结束」.
 - 동작(upstream 그대로, 손 이식):
   - `ai.js resolveHit`: 프로필 `funnelMul`(부유 램프, `professions.js funnel`)이 있으면 본체 1.0배 `isAttack` 한 방 + 부유 유닛 추가 피해(`addition`·`funnel` 태그,
-    `isAttack` 아님, 같은 `attackId`). 부유 유닛이 늘어도(`hits`) 본체는 하나, `funnelBodyHits` 0이면 부유만(荒芜拉普兰德 S2 — 본체는 그 공격의 첫 대상으로 따로, 아래 「荒芜拉普兰德 S2·S3 중에도 본체 평타」).
+    `isAttack` 아님, 같은 `attackId`). 부유 유닛이 늘어도(`hits`) 본체는 하나.
   - **붙은 부유 유닛은 제 탄으로 친다** — 공식 클라에서 확인(2026-12-11; 전: 본체와 같은 착탄 순간, 램프도 그때). 공격 능력이 대상에게 시전되면(`ON_ABILITY_CAST_ON_TARGET`) 특성 버프(`cammou_tr`·`kjera_tr`·
     `malist_tr` …)의 `TriggerAbility`가 `Funnel` 능력을 시전하고(荒芜拉普兰德는 `MultiFunnelsNormalAttack`이 `_funnelActions`를), 그 능력은 클립도 쿨도 없어(`_timeMode` 2) 한 프레임만 기다린 뒤 제 투사체를 쏜다 →
     본체 탄보다 **한 단계 뒤**에 부유 유닛 자리(`_mountPointType` 5·6·8)에서 속도 10으로 나가 제 시각에 맞는다(가까우면 본체보다 먼저). 荒芜拉普兰德 기본 모드 것은 붙는 투사체(`AttachToTarget`)라 타격 두 단계 뒤.
@@ -3090,6 +3090,16 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
     건드리지 않는다. 부유 유닛마다 한 칸씩이고, 荒芜拉普兰德만 한 공격에 한 칸(`_normalAttackMultiFunnelsButSingleAbility` → 프로필 `funnelOnce`). `ai.js droneShots`·`droneHit`, 데이터 `shot.*.drone`(`op_projectiles.py drones`).
   - 至简: 램프는 대상별 맵이 아니라 특성의 하나다(위와 같은 함수; 키트의 `funnelMap`을 뺐다). 재능 [홀연히 깨닫다]는 피해마다 따로 굴린다(`malist_t_1` `ON_CALCULATE_DAMAGE`; 전: 한 공격에 한 번). S2는 한 시전의 두 발(`_additionalTimes` 1, `Skill_2`의
     둘째 OnAttack 0.2초 뒤)이고 발마다 `Funnel_s2`가 제 탄을 쏘며 램프가 한 칸씩 오른다(전: 네 피해가 한 순간, 한 칸).
+  - 荒芜拉普兰德(라플란드 더 데카덴차) S1·S2의 풀린 부유 유닛 — 공식 클라에서 확인(2026-12-12; 전: 그녀의 공격마다 같이 쳤고, S2는 본체 탄이 닿을 때): 두 모드의 공격은 `MultiFunnelRemoteAttack`에 **`_alwaysUseFunnelSelector` 1** —
+    공격은 본체 탄만 쏘고 유닛을 풀지 않으며, 유닛은 **매 틱**(그녀의 공격 쿨·기절·缴械와 상관없이, `OnTick`) 나가 있지도 복귀 대기 중이지도 않으면 제 선택기로 스스로 나간다. 그 뒤는 위 풀린 유닛과 같다(제 투사체 차례·공격 간격,
+    제 램프 기록, 본체 사거리를 벗어나도 유지, 대상을 잃으면 남은 시간만큼 복귀 대기). 선택기는 유닛마다 따로 무작위라 여럿이 한 적을 고르기도 한다(전: 서로 다른 적을 먼저 골랐다). 피해는 스킬 피해(`whitw2:drone`, `isAttack` 아님; 골든글로우·쉐라와 같은 갈래). `op-whitw2.js freeDrones`.
+    - S1: 선택기는 전장 전체의 **멈춰 있는 적** 가운데 무작위(`STAY_STILL_RANDOM`)이고, 없으면 나가지 않는다(전: 사거리 안 적을 침). 대상이 움직이기 시작하면 놓는다(`Whitw2S1HitBehaviour._CheckProjectileInValid` → `Enemy.IsStayStill`:
+      이동 상태가 아니거나 그 안에서 대기 중이고, 순간이동·불균형·등장 중이 아님 — `targeting.js staysStill`, 쥐서우 【명력】도 같은 함수). 본체는 자기 사거리(3-1)에서 친다(전: 공격이 전장 전체를 골랐다). 수는 1 + 패시브 1(`whitw2_s1[passive]`이 이 모드에도 더함) + 头狼 3단계 1.
+    - S2: 유닛 능력의 시간 방식이 공격 시간(`_timeMode` 0; S1은 지정값 0)이라 시전이 **그녀의 다음 공격 이벤트**(휘두름의 OnAttack 프레임 — 헛스윙도)까지, 길어도 공격 간격만큼 기다렸다가 처음 고른 대상이 살아 있으면 그때 투사체를 만든다
+      → 첫 타격은 공격 이벤트 한 단계 뒤. 시전은 빨라도 시작 + 공격 간격에 끝나 그 전에는 다시 나가지 않는다(`EasyToStartAbility.WaitForNextEvent`, `RangedAttack.OnWaitForPostDelay`). 공격 이벤트는 `linkcast.js hearStrike`가 적는 `Unit.attackEventAt`.
+    - 头狼 2단계의 특수 능력 무효는 **부유 유닛의 피해에만** 붙는다(`whitw2_t[try_silenced]`는 모든 모드의 `Funnel` 능력의 버프이고 본체 공격에는 없음; 전: 본체 탄에도).
+    - 기본 모드 유닛 투사체(`_funnel_1`~`_3`)는 공격 대상의 자리에 닿는 순간 반경 0.0001의 충돌체로 적 하나(`_maxHitNum` 1)를 찾는다(`HitBehaviour.OnProjectileReached`) — 보통 그 대상이다. 그 점에 여러 적이 겹쳤을 때 누구인지는 물리 엔진의 순서 [추정·엔진]: 공격 대상으로 둔다.
+    - 재발 방지: `test/sim/funnel-body.test.js` 「Whitw2 S1 on」·「Whitw2 S2」, `test/content/kits_alt_t6.test.js` 「6_18 荒芜拉普兰德 S1 / S2」.
   - 데이터에 쏘는 자리가 없는 시험용 유닛은 본체 자리에서 예전 종류별 속도로 난다. 시험 `test/sim/funnel-body.test.js`(락락의 부유 유닛 탄이 먼저 닿아 보호막을 벗김, 至简 S2 두 발, 쉐라 S2 첫 타격 두 단계 뒤),
     `test/sim/funnel-redeploy.test.js` 「a drone's shot carries the scale it was cast with」, `test/content/rockrock-s2-lock.test.js`(타격 간격).
   - `installFunnel`: 일반 배치(재배치·부활 포함)마다 대상·램프·대상별 맵 초기화, 자유 이동(`deploy`의 `move: true`)은 유지.
@@ -3524,12 +3534,8 @@ hidden-boss_10-pair·unite-2·unite-3-wide, matches coop2-NORMAL-3·coop8-HARD-3
   선택기(`_maxNum` 1, `_postFilter` 4 — 기본·S1·S3 공격과 같은 정렬), 부유 유닛은 자기 선택기(`_alwaysUseFunnelSelector` 1, 각 `S2Funnel*/Selector`
   `_postFilter` 14). 본체 탄 프리팹의 타격 설정(타격 1회·추적 대상에 반드시 맞음·명중 `whitw2_hit_01`)은 기본·S1·S3 본체 탄과 같고 꼬리만 다르다.
   **[ASSUMED]** 실제 판 피해 숫자로는 안 봄.
-  - 변경: S2 공격의 대상 = [본체 대상(엔진의 평소 선택, 없으면 스킬 범위에서 그녀의 우선순위 첫 적), 잠금 1 + `attack@cnt`(+头狼 3단계)개]. 첫 대상은
-    1.0배(램프·공포 굴림 없음), 나머지는 예전 그대로(대상별 램프, `attack@prob` 공포, `isAttack`·`isSkill`). 엔진: 프로필 `funnelMul`이 4번째 인자로 그 타격의
-    `info`(`index` 포함), `onEachHit` 컨텍스트에 `index`(`ai.js resolveHit`, 이전 키트는 안 읽음). 렌더 `fxgame.js atkPart`: 그녀의 S2 모드에서 한 순간의 첫 'atk'은
-    본체 꼬리만, 나머지는 잠금 드론만(전에는 'atk'마다 본체 꼬리 + 드론).
-  - 테스트 `test/sim/funnel-body.test.js`(S2: 한 일제 사격에 100% 본체 하나, 부착 추가 피해 없음), `test/content/kits_alt_t6.test.js`(대상 = 본체 + 4, 본체
-    ATK×1.0, 잠금은 init부터). golden: roster-047(그녀가 S2).
+  - 변경: S2 동안 본체 1.0배 법술 `isAttack` 한 방만, 부유 유닛은 따로 — 지금 규칙은 위 「驭械术师 평타」의 荒芜拉普兰德 S1·S2 불릿(2026-12-12에 공격에서 떼어 냄).
+  - 테스트 `test/sim/funnel-body.test.js` 「Whitw2 S2」, `test/content/kits_alt_t6.test.js` 「6_18 荒芜拉普兰德 S2」. golden: roster-047(그녀가 S2).
 
 ## 「다음 공격」 스킬은 그 휘두름이 끝나면 꺼짐 (2026-10-25, 제보·관리자 결정 2026-10-25 「공식 클라 확인 후 수정」)
 
