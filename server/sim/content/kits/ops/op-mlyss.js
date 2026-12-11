@@ -2,7 +2,7 @@
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
 import {
-  num, bv, tbb, tdesc, moduleBb, parseN, live, isTok, onDefaultSkill, selectedSkill, AROUND8, N4, bstate, bestTile,
+  num, bv, tbb, tdesc, moduleBb, parseN, live, isTok, onDefaultSkill, selectedSkill, AROUND8, N4, FOUR_WAYS, freeTiles, bstate,
   pullToward, enemiesIn,
 } from '../shared/tier6.js';
 import { holdProtect } from '../shared/tier1.js';
@@ -77,6 +77,16 @@ function copyInto(battle, t, src, scale, ranged) {
 function cloneTime(battle, t, dur) {
   t.mem.mlyssCloneTimer?.cancel?.();
   t.mem.mlyssCloneTimer = battle.after(dur, () => { if (t.alive) battle.retreat(t, { reason: 'expired', permanent: true, dying: true }); }, { owner: t });
+}
+
+/**
+ * mlyss_wtrman_[summon_refresh] on the 流形 or copy `there`, from the casting 流形 `t`: full HP, a copy's time from the start, its refill effect.
+ * @param {Battle} battle @param {Unit} unit @param {Unit} there @param {Unit} t @param {number} dur
+ */
+function refill(battle, unit, there, t, dur) {
+  there.hp = there.s.maxHp;
+  if (there.mem.mlyssClone) cloneTime(battle, there, dur);
+  battle.fx('refresh', { x: there.x, y: there.y, id: there.id, src: t.id, by: unit.id });
 }
 
 /**
@@ -201,12 +211,8 @@ function mlyss(bb, chess, def) {
               for (const [dr, dc] of N4) {
                 const r = t.tileR + dr, c = t.tileC + dc;
                 const there = battle.allyUnits.find((x) => isTok(x, tokId, unit) && live(x) && x.tileR === r && x.tileC === c);
-                if (there) {
-                  there.hp = there.s.maxHp;
-                  if (there.mem.mlyssClone) cloneTime(battle, there, dur);
-                  // its refill effect; `src` the casting 流形 (its own tile is one of the five: its cast effect too)
-                  battle.fx('refresh', { x: there.x, y: there.y, id: there.id, src: t.id, by: unit.id });
-                } else if (battle.grid.inRect(r, c) && !battle.isReservedTile(r, c, null, unit) && battle.grid.canStand(r, c, { ranged: true })) splitCopy(battle, unit, tokId, t, r, c, dur, true);
+                if (there) refill(battle, unit, there, t, dur); // (its own tile is one of the five: its cast effect too)
+                else if (battle.grid.inRect(r, c) && !battle.isReservedTile(r, c, null, unit) && battle.grid.canStand(r, c, { ranged: true })) splitCopy(battle, unit, tokId, t, r, c, dur, true);
               }
             }
           }
@@ -377,11 +383,13 @@ function mlyss(bb, chess, def) {
           } else if (!t.mem.mlyssClone) { // ranged copy: split every N attacks (the clone lasts `interval` s)
             const every = Math.max(1, Math.floor(bv(tal, 'max_stack_cnt', 10)));
             if (++m.attacks % every !== 0) return;
-            const tiles = N4.slice(1).map(([dr, dc]) => [t.tileR + dr, t.tileC + dc])
-              .filter(([r, c]) => battle.grid.inRect(r, c) && !battle.isReservedTile(r, c, null, unit) && battle.grid.canStand(r, c, { ranged: true }));
-            const tile = bestTile(battle, tiles);
-            if (!tile) return;
-            splitCopy(battle, unit, tokId, t, tile[0], tile[1], num(tal.interval, 25));
+            // its tile (TileSelector MLYSS_WTRMAN_SUMMON on the cross x-5): the first free one in front, behind, left, right of
+            // the 流形; with none, the oldest 流形 or copy standing on them is refilled instead (`_addBuffsIfOverlay`)
+            const dur = num(tal.interval, 25), tile = freeTiles(battle, t, FOUR_WAYS, { ranged: true, ground: false })[0];
+            if (tile) { splitCopy(battle, unit, tokId, t, tile[0], tile[1], dur); return; }
+            const there = battle.allyUnits.filter((x) => isTok(x, tokId, unit) && live(x) && Math.abs(x.tileR - t.tileR) + Math.abs(x.tileC - t.tileC) === 1)
+              .sort((a, b) => a.id - b.id)[0];
+            if (there) refill(battle, unit, there, t, dur);
           }
         }, { owner: unit });
         battle.on('damaged', (ctx) => { // S3, ranged copies: attacks bind

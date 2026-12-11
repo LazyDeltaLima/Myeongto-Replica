@@ -55,7 +55,8 @@ function siege2(bb, chess, def) {
         attack: { dmgType: 'true' },
         // "立即在天赋一生效范围内可部署地面召唤“黄金盟誓”" (EN client "Summons Golden Vows on deployable tiles within
         // Talent 1's range"): one on EVERY free tile of the talent-1 area a melee piece could be deployed on — fences
-        // (low, deployable, not walkable) included [ASSUMED: the EN wiki's "open low ground tiles"]; player report B3
+        // (low, deployable, not walkable) included: the official TileSelector (NO_CHARACTER_AND_NEAREST) takes every lowland
+        // deployable tile without a character, its `_maxNum` 1 switched off (`_limitTargetNum`); player report B3
         onStart({ battle, unit }) {
           const lions = [];
           for (const tile of freeTiles(battle, unit, tGrid, { ground: false })) {

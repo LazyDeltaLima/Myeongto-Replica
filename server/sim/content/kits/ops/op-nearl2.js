@@ -1,12 +1,12 @@
 // server/sim/content/kits/ops/op-nearl2.js — 耀骑士临光 (char_1014_nearl2) kit, tier 6.
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
-import { FATAL_PRIO } from '../../../constants.js';
-import { absoluteRangeKeys } from '../../../targeting.js';
-import { bodyInRange } from '../../../body.js';
+import { COLS, FATAL_PRIO } from '../../../constants.js';
+import { sortEnemyTargets } from '../../../targeting.js';
 import {
-  num, tbb, live, hasPower, onDefaultSkill, selectedSkill, N4, bstate, freeTiles, bestTile,
+  num, tbb, live, hasPower, onDefaultSkill, selectedSkill, N4, bstate, freeTiles, FOUR_WAYS,
 } from '../shared/tier6.js';
+import { posKey } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -23,22 +23,28 @@ function ensureDeployTracker(battle) {
 // ------------------------------------------------------------------------------------------------------------------
 // 耀骑士临光 chess_char_6_17 (无畏者) — S3 耀阳颔首; 不畏苦暗; 破晓; module 耀阳锋刃
 
+/**
+ * The tile S3 puts “耀阳” on (TileSelector NEARL2_SKILL_3, docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」): of the free deployable
+ * tiles next to her — fences included: the selector asks for a melee tile any motion passes — the one with a ground enemy on
+ * it, the best of them in her hatred order (a flyer on such a tile counts for that order too); with none, the tile in front,
+ * behind, left, right, the first that is free.
+ * @param {Battle} battle @param {Unit} unit
+ */
+function swordTile(battle, unit) {
+  const tiles = freeTiles(battle, unit, FOUR_WAYS, { ground: false });
+  const foes = /** @type {Unit[]} */ (sortEnemyTargets(battle, unit, battle.enemiesInKeys(tiles.map(([r, c]) => r * COLS + c), unit, { canHitFly: true }), null));
+  const on = (/** @type {number[]} */ [r, c]) => foes.filter((e) => posKey(e) === r * COLS + c);
+  const held = tiles.filter((t) => on(t).some((e) => !e.isFlying));
+  for (const e of foes) { const t = held.find((x) => on(x).includes(e)); if (t) return t; }
+  return tiles[0] ?? null;
+}
+
 /** @type {KitFn} */
 function nearl2(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {};
   const t0Grid = def?.talents?.[0]?.rangeGrid?.length ? def.talents[0].rangeGrid : N4;
   const skillGrid = def?.skill?.rangeGrid?.length ? def.skill.rangeGrid : null;
   const tokId = (chess?.tokens || []).find((t) => /nearl2_sword/.test(String(t))) || 'token_10019_nearl2_sword';
-  /** @param {Battle} battle @param {Unit} unit @param {number} r @param {number} c @param {number} scale @param {number} stun */
-  const sunBurst = (battle, unit, r, c, scale, stun) => {
-    const keys = new Set(absoluteRangeKeys(N4, r, c, 1, 0));
-    battle.fx('sunBurst', { x: c, y: r, id: unit.id });
-    for (const e of battle.enemies) {
-      if (!e.alive || e.hidden || !bodyInRange(e, keys)) continue;
-      battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'true', isSkill: true, tags: ['skill'] });
-      if (stun > 0 && e.alive) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
-    }
-  };
   const isDef = onDefaultSkill(chess), sid = selectedSkill(chess, def);
   /** @type {{ map: Map<string | null, Unit> | null }} */
   const lastOps = { map: null };
@@ -86,14 +92,11 @@ function nearl2(bb, chess, def) {
         mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
         ...(skillGrid ? { targeting: { rangeGrid: skillGrid } } : {}),
         onStart({ battle, unit, skill }) {
-          const tile = bestTile(battle, freeTiles(battle, unit, N4));
+          // the appear burst is the token's own skill (content/tokens.js radiantSword): no free tile, no “耀阳” and no burst
+          const tile = swordTile(battle, unit);
           const sword = tile ? battle.spawnToken(unit, tokId, tile[0], tile[1], { duration: skill.timeLeft }) : null;
           unit.mem.sun = sword;
           if (sword) battle.fx('summon', { x: sword.x, y: sword.y, id: sword.id, src: unit.id });
-          // the token kit (content/tokens.js) performs the appear burst; without it (or without a free tile) do it here
-          if (!sword || !sword.kit?.fromTokens) {
-            sunBurst(battle, unit, sword ? sword.tileR : unit.tileR, sword ? sword.tileC : unit.tileC, num(bb.value), num(bb.value2));
-          }
         },
         onEnd({ battle, unit }) {
           const s = unit.mem.sun;
@@ -127,12 +130,12 @@ function nearl2(bb, chess, def) {
           if (b && (b === unit || b === unit.mem.sun)) ctx.dmg.type = 'true';
         }, { owner: unit });
       } },
-      { install(battle, unit) { // 不畏苦暗 — the 4 tiles around her, air units too [ASSUMED: no 对空 note on PRTS, like “耀阳”]
+      { install(battle, unit) { // 不畏苦暗 — the 4 tiles around her, ground enemies only (its selector's `_targetMotion` WALK)
         const last = ensureDeployTracker(battle);
         const sc = num(t0.atk_scale), stun = num(t0.stun);
         /** @param {number} times */
         const dawn = (times) => {
-          const foes = battle.unitsInGrid(unit, t0Grid, { side: 'enemy' });
+          const foes = battle.unitsInGrid(unit, t0Grid, { side: 'enemy' }).filter((e) => !e.isFlying);
           if (foes.length) battle.fx('sunBurst', { x: unit.x, y: unit.y, id: unit.id });
           for (const e of foes) {
             for (let i = 0; i < times && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * sc, type: 'true', tags: ['talent'] });

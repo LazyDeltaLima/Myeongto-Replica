@@ -6,7 +6,7 @@
 // Test: test/content/diy_act2_chess_picks.test.js.
 
 import { sortEnemyTargets, aggroCmp, absoluteRangeKeys } from '../../../targeting.js';
-import { summonToken, TOKEN_IDS } from '../../tokens.js';
+import { TOKEN_IDS } from '../../tokens.js';
 import { num, bv, tbb, live, hasPower, ANY, isTok, selectedSkill, batOf, aura } from '../shared/tier6.js';
 import { withDefaultSkill } from '../shared/chessPick.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
@@ -49,13 +49,6 @@ function angel2(bb, chess, def) {
   const perAttack = 5; // S3 "每次攻击消耗5发" (the 5 连击)
   /** @param {Battle} battle @param {Unit} unit */
   const coord = (battle, unit) => battle.allyUnits.find((t) => isTok(t, coordId, unit) && t.alive) ?? null;
-  /** @param {Battle} battle @param {Unit} unit */
-  const placeCoord = (battle, unit) => {
-    unit.mem.angelCoord = false;
-    if (coord(battle, unit)) return;
-    const t = summonToken(battle, unit, coordId, 'melee');
-    if (t) battle.fx('anchor', { x: t.x, y: t.y, id: t.id, src: unit.id });
-  };
   /** @type {Record<string, KitSkill>} */
   const skills = {
     // S1 天空大扫除: 8 bullets at attack@atk_scale × ATK, flyers first; stopped by hand ⇒ the remaining bullets are fired
@@ -79,16 +72,19 @@ function angel2(bb, chess, def) {
         }
       },
     },
-    // S3 使命必达！: ATK +atk; attacks are 5 hits of attack@atk_scale × ATK spending 5 of the 50 bullets; at the start,
-    // with a 投递坐标 (placed after each deployment, install): attack@cannon_atk_scale × ATK physical splash there and the
-    // knocked-out ground operator with the longest remaining redeploy time lands on it with attack@sp SP
+    // S3 使命必达！: ATK +atk; attacks are 5 hits of attack@atk_scale × ATK spending 5 of the 50 bullets. At the
+    // start, with a 投递坐标 standing: attack@cannon_atk_scale × ATK physical splash there and the knocked-out ground operator with
+    // the longest remaining redeploy time lands on that very tile (Angel2DeployCharacterOnTileBySelector: the TileSelector
+    // ANGEL2_S3 over the range 0-1 of the struck tile) with attack@sp SP. The coordinate is a card
+    // its player places (no ability or buff puts one down), and the mode deals it to no hand — HIDDEN in both seasons' shop
+    // state, PRTS 「携带技能【使命必达！】的新约能天使，不会提供所属召唤物」 — so in a match the strike and the landing never come
+    // (docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」, 배달 좌표)
     skchr_angel2_3: {
       kind: 'ammo',
       ammo: Math.max(1, Math.floor(num(bb['attack@trigger_time'], 50))),
       mods: { atkPct: num(bb.atk) },
       attack: { atkScale: num(bb['attack@atk_scale'], 1), hits: perAttack },
       onStart({ battle, unit }) {
-        if (unit.mem.angelCoord) placeCoord(battle, unit);
         const c = coord(battle, unit);
         if (!c) return;
         const r = c.tileR, col = c.tileC;
@@ -150,14 +146,6 @@ function angel2(bb, chess, def) {
       if (sid === 'skchr_angel2_1') { // bullets loaded at the start (after every skillStart ammo bonus: 逃犯引渡手续 …)
         battle.on('skillStart', ({ unit: u, skill }) => { if (u === unit) unit.mem.angelLeft = skill.ammoLeft; }, { owner: unit, priority: -500 });
       }
-      if (sid !== 'skchr_angel2_3') return;
-      // "部署后获得投递坐标": one coordinate per deployment, placed (the player's choice in the original) on a ground tile
-      // of her range on the enemy path next to the first enemy that enters her range (at the latest when S3 starts)
-      battle.on('deploy', ({ unit: u }) => { if (u === unit) unit.mem.angelCoord = !coord(battle, unit); }, { owner: unit });
-      battle.on('tick', () => {
-        if (!unit.mem.angelCoord || !live(unit) || !battle.enemiesInKeys(unit.rangeKeys, unit, ANY).length) return;
-        placeCoord(battle, unit);
-      }, { owner: unit });
     },
     talents: [
       { install(battle, unit) { // 火力电台

@@ -304,16 +304,16 @@ function enemiesOnKeys(battle, keys) {
 }
 
 /**
- * Appear burst: damage (optional) + status (optional) on the enemies of `grid` around the token. Returns victims. Air
- * units (Unit.isFlying) are hit too **[ASSUMED]**: PRTS has no 对空 note on any of them — 沙之碑 (蜜蜡 S2), 迷迭香的战术装备
- * ("对自身攻击范围内的敌人造成晕眩"), “耀阳”, 纸偶 (风丸 折纸生花) — so a stun here also drops a hovering 掠海漂移体.
+ * Appear burst: damage (optional) + status (optional) on the enemies of `grid` around the token. Returns victims. Ground
+ * enemies only: the official selectors of all four — 沙之碑 (蜜蜡 S2), 迷迭香的战术装备, “耀阳” (`sktok_*` `_targetMotion` WALK) and
+ * 纸偶 (kazema_standin[damage] WALK_ONLY).
  * @param {Battle} battle @param {Unit} unit
  * @param {{ grid?: ReadonlyArray<ReadonlyArray<number>> | null, amount?: number, type?: string, stun?: number, hits?: number,
  *   source?: Unit | null, fx?: string }} opts
  */
 function burst(battle, unit, { grid, amount = 0, type = 'phys', stun = 0, hits = 1, source = unit, fx = 'summonBurst' }) {
   const keys = absoluteRangeKeys(grid || GRID_3X3, unit.tileR, unit.tileC, unit.dir, 0);
-  const victims = enemiesOnKeys(battle, keys);
+  const victims = enemiesOnKeys(battle, keys).filter((e) => !e.isFlying);
   for (const e of victims) {
     for (let i = 0; i < hits && e.alive && amount > 0; i++) battle.dealDamage(source, e, { amount, type, isSkill: true, canDodge: false, tags: ['summon', 'burst'] });
     if (stun > 0 && e.alive) battle.applyStatus(e, 'stun', { duration: stun, source });

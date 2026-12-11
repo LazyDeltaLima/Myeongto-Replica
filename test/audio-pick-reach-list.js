@@ -53,6 +53,8 @@ const ALONE = 'the runs field no other operator';
 const DUMMY_HP = 'the dummies keep 1e9 HP';
 /** 凯尔希·思衡托 S3's transport: the shop state lists her 战术锚点 HIDDEN (docs/rules/diy.md 「선발 추가 3명」). */
 const NO_ANCHOR = 'S3 flies to a placed 战术锚点, and the mode deals none (data `placeable` false) — test/content/op_kalts2.test.js runs the flight';
+/** 新约能天使 S3's strike at a 投递坐标: HIDDEN in both seasons' shop state too (docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」). */
+const NO_COORDINATE = 'S3 strikes a placed 投递坐标, and the mode deals none (data `placeable` false) — test/content/kits_alt_t6.test.js runs the strike';
 /** Her model's clip events (render/spine.js → AudioManager.spineEvent); the runs draw no model. */
 const SPINE = 'a Spine event of her model, and the runs draw none; the stand-in for a model without events (audio.js _spineStrike) takes only Attack_<n> / Skill_<k>_<n> values';
 
@@ -70,6 +72,12 @@ export const OUT_OF_REACH = {
   },
   char_4230_mcnist: {
     'ON_CUSTOM_TRIGGER.mcnist_s_2_shield': 'the break of an S2 屏障 (op-mcnist.js shieldBreak `k` mcnist:s2shield), and no dummy deals damage',
+  },
+  char_1041_angel2: {
+    'ON_ABILITY_START.char_1041_angel2.attack.3.1': NO_COORDINATE,
+    'ON_PROJECTILE_REACH.projectile_chr_angel2_s3_start': NO_COORDINATE,
+    'ON_UNIT_BORN.token_10056_angel2_target': NO_COORDINATE,
+    'ON_UNIT_DEAD.token_10056_angel2_target': NO_COORDINATE,
   },
   char_1052_kalts2: {
     'ON_UNIT_BORN.token_10068_kalts2_mtship': NO_ANCHOR,

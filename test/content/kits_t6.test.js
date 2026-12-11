@@ -1192,6 +1192,35 @@ test('耀骑士临光: S3 summons 耀阳 (90 % true + stun 3 s around it), true 
   assert.equal(u.s.defIgnorePct, u.def.talents[1].bb.def_penetrate, '破晓');
 });
 
+test('耀骑士临光 S3: 耀阳 stands where a ground enemy is, else in front, behind, left, right; no free tile, no burst (TileSelector NEARL2_SKILL_3)', () => {
+  const SWORD = 'token_10019_nearl2_sword', ID = 'chess_char_6_17_a';
+  const cast = (enemies, taken = [], dir = 'RIGHT') => {
+    const h = battle({ units: [{ chessId: ID, row: 10, col: 5, dir, carryState: { sp: 0 } }], enemies });
+    h.step();
+    const u = h.unit(ID);
+    u.skill.noSkill = false;
+    for (const [r, c] of taken) assert.ok(h.b.spawnToken(u, SWORD, r, c), `(${r},${c}) taken`);
+    const had = new Set(h.b.allyUnits), n = h.dmg.length;
+    assert.ok(u.skill.activate('test', { free: true }));
+    h.runUntil(() => u.skill.active, 3);
+    const sword = h.b.allyUnits.find((x) => x.defId === SWORD && !had.has(x));
+    return { at: sword && [sword.tileR, sword.tileC], h, u, burst: h.dmg.slice(n).filter((d) => d.type === 'true' && d.skill && !d.attack) };
+  };
+  const beside = [[10, 6], [10, 4], [11, 5], [9, 5]];   // facing right: front, behind, left, right
+  const b0 = cast([{ key: 'enemy_dummy2', pos: [12, 4] }]).h.b;
+  const order = beside.filter(([r, c]) => b0.grid.canStand(r, c));
+  assert.ok(order.length >= 2, `the scenario: ${order.length} deployable tiles beside her`);
+  // an enemy two tiles off plays no part (it used to draw the sword to the tile nearest to it)
+  assert.deepEqual(cast([{ key: 'enemy_dummy2', pos: [12, 4] }]).at, order[0], 'in front');
+  for (let i = 1; i < order.length; i++) assert.deepEqual(cast([{ key: 'enemy_dummy2', pos: [12, 4] }], order.slice(0, i)).at, order[i], `the next of them, ${i} taken`);
+  const held = cast([{ key: 'enemy_dummy2', pos: order[1] }]);
+  assert.deepEqual(held.at, order[1], 'the tile a ground enemy is on comes first');
+  assert.ok(held.burst.length > 0, 'and the burst hits it');
+  const none = cast([{ key: 'enemy_dummy2', pos: [10, 5.4] }], order);
+  assert.equal(none.at, undefined, 'no free tile, no 耀阳');
+  assert.equal(none.burst.length, 0, 'the burst is the token\'s: none');
+});
+
 test('荒芜拉普兰德: S3 drones chase enemies anywhere, fear on catch, 100 % ATK arts per second around them', () => {
   // (one enemy, far outside her range: every drone picks the enemy nearest to itself — PRTS S3 备注 ② — so a second,
   // nearer enemy would draw all of them; the full flight is in test/sim/feedback2-whitw2-yu.test.js)

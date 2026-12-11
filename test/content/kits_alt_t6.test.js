@@ -9,6 +9,7 @@ import { getDefaultSource } from '../../server/sim/simdata.js';
 import { KITS, skillSpecSource } from '../../server/sim/content/index.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
 import { COLS } from '../../server/sim/constants.js';
+import { absoluteRangeKeys } from '../../server/sim/targeting.js';
 
 const ds = getDefaultSource();
 const raw = (id) => ds.rawChess(id);
@@ -829,7 +830,7 @@ test('6_13 新约能天使 S1 天空大扫除: 8 bullets at attack@atk_scale × 
   }
 });
 
-test('6_13 新约能天使 S3 使命必达！: 5 hits per attack spending 5 bullets; 投递坐标 after deploy: bombardment + a knocked-out ground operator delivered with 6 SP', () => {
+test('6_13 新约能天使 S3 使命必达！: 5 hits per attack spending 5 bullets; none places a 投递坐标 (the mode deals no card); with one standing, bombardment + a knocked-out ground operator delivered onto it with 6 SP', () => {
   for (const id of both('chess_char_6_13')) {
     const sid = 'skchr_angel2_3', bb = bbOf(id, sid);
     const h = run({
@@ -839,9 +840,9 @@ test('6_13 新约能天使 S3 使命必达！: 5 hits per attack spending 5 bull
     const u = h.unit(id), vg = h.unit('vg');
     usesSkill(u, sid);
     h.step(2);
-    const coord = h.b.allyUnits.find((t) => t.defId === 'token_10056_angel2_target' && t.alive);
-    assert.ok(coord, '投递坐标 placed after deployment (next to the enemy entering her range)');
-    assert.ok(Math.hypot(coord.x - 6, coord.y - 10) <= 1 + 1e-9, 'on the enemy side');
+    assert.ok(!h.b.allyUnits.some((t) => t.defId === 'token_10056_angel2_target'), 'no 投递坐标 by itself, an enemy in her range (docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」)');
+    const coord = h.b.spawnToken(u, 'token_10056_angel2_target', 10, 5);
+    assert.ok(coord, 'a 投递坐标 put down by the test');
     const at = [coord.tileR, coord.tileC];
     h.b.dealDamage(null, vg, { amount: 1e9, type: 'true' });
     assert.ok(!vg.alive);
@@ -873,7 +874,7 @@ test('6_13 新约能天使 S3: the 投递坐标 bombardment hits every enemy wit
   });
   const u = h.unit(id), vg = h.unit('vg');
   h.step(2);
-  const coord = h.b.allyUnits.find((t) => t.defId === 'token_10056_angel2_target' && t.alive);
+  const coord = h.b.spawnToken(u, 'token_10056_angel2_target', 10, 5);
   assert.ok(coord);
   const near = h.b.spawnEnemy('e', { pos: [coord.y, coord.x + 1.7], mods: { speedMul: 0 } });
   const far = h.b.spawnEnemy('e', { pos: [coord.y, coord.x + 1.9], mods: { speedMul: 0 } });
@@ -1753,9 +1754,39 @@ test('缪尔赛思 S3, ranged 流形: a split copy on each free tile of its cros
   assert.ok(toks().length > before, 'more of them now');
   const dur = t.def.talents.find((x) => x?.bb?.steal_atk != null)?.bb.interval ?? 25;
   for (const c of clones) approx(c.mem.mlyssCloneTimer.due - t0, dur, 'a copy lasts its talent time');
-  u.skill.noSkill = true;   // (a later S3 would start their time over)
+  u.skill.noSkill = true;   // (a later S3 would start their time over …
+  for (const x of toks()) if (x.mem.mlyss) x.mem.mlyss.attacks = NaN;   // … and so would a next split, every tile around it being taken)
   h.run(dur + 1);
   assert.ok(!toks().some((x) => clones.includes(x)), 'the copies are gone when their time is up');
+  done(h);
+});
+
+test('缪尔赛思, ranged 流形: the split goes to the free tile in front, behind, left, right of it; with none, the oldest copy is refilled', () => {
+  const h = mlyssBattle('chess_char_6_11_a', 'skchr_mlyss_3', { copyId: 'chess_char_1_01_a', enemyAt: 0, unit: { carryState: IDLE } });
+  const toks = () => h.b.allyUnits.filter((x) => x.defId === 'token_10030_mlyss_wtrman' && x.alive);
+  assert.ok(h.runUntil(() => toks().some((t) => t.mem.mlyss?.ranged), 30), 'a ranged copy');
+  const t = toks().find((x) => x.mem.mlyss?.ranged && !x.mem.mlyssClone);
+  const talent = t.def.talents.find((x) => x?.bb?.steal_atk != null).bb, every = talent.max_stack_cnt ?? 10, dur = talent.interval ?? 25;
+  const split = () => { t.mem.mlyss.attacks = every - 1; h.b.emit('attack', { attacker: t, targets: [] }); };
+  const free = absoluteRangeKeys([[0, 1], [0, -1], [1, 0], [-1, 0]], t.tileR, t.tileC, t.dir, 0).map((k) => [Math.floor(k / COLS), k % COLS])
+    .filter(([r, c]) => h.b.grid.inRect(r, c) && h.b.grid.canStand(r, c, { ranged: true }) && !h.b.isReservedTile(r, c, null, t));
+  assert.ok(free.length >= 2, `the scenario: ${free.length} free tiles beside it`);
+  const copies = [];
+  for (const at of free) {
+    const had = new Set(toks());
+    split();
+    const c = toks().find((x) => !had.has(x));
+    assert.deepEqual([c.tileR, c.tileC], at, 'front, behind, left, right');
+    copies.push(c);
+  }
+  const n = toks().length;
+  h.run(1);
+  const oldest = toks().filter((x) => Math.abs(x.tileR - t.tileR) + Math.abs(x.tileC - t.tileC) === 1).sort((a, b) => a.id - b.id)[0];
+  oldest.hp = 1;
+  split();
+  assert.equal(toks().length, n, 'no tile left: no new copy');
+  assert.equal(oldest.hp, oldest.s.maxHp, 'the oldest is back to full HP');
+  if (oldest.mem.mlyssClone) approx(oldest.mem.mlyssCloneTimer.due - h.b.time, dur, 'its time from the start');
   done(h);
 });
 

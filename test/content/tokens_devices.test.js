@@ -198,6 +198,17 @@ test('“耀阳”: true burst = owner ATK × atk_scale + stun on the plus grid;
   checkInvariants(h.b);
 });
 
+test('appear bursts take ground enemies only (the official selectors: WALK)', REAL, () => {
+  const h = makeBattle({ defs: { chess: { test_owner: summoner() }, enemies: { enemy_dummy: dummy(), enemy_fly: dummy({ key: 'enemy_fly', motion: 'FLY' }) } }, units: [{ chessId: 'test_owner', row: 12, col: 3 }], enemies: [{ key: 'enemy_dummy', pos: [10, 7] }, { key: 'enemy_fly', pos: [10, 7] }], autoFinish: false, timeLimit: 30 });
+  h.step();
+  const [walker, flyer] = [h.enemies().find((e) => !e.isFlying), h.enemies().find((e) => e.isFlying)];
+  assert.ok(walker && flyer, 'a walker and a flyer on one tile');
+  h.b.spawnToken(h.unit('test_owner'), TOKEN_IDS.radiantSword, 10, 6);
+  assert.ok(walker.s.flags.stun, 'the walker is stunned');
+  assert.ok(!flyer.s.flags.stun && flyer.hp === flyer.s.maxHp, 'the flyer is not touched');
+  checkInvariants(h.b);
+});
+
 test('纸偶: appear burst = its ATK × damage_scale arts on the 8 surrounding tiles; does not block', REAL, () => {
   const h = makeBattle({ defs: { chess: { test_owner: summoner() }, enemies: { enemy_dummy: dummy() } }, units: [{ chessId: 'test_owner', row: 12, col: 3 }], enemies: [{ key: 'enemy_dummy', pos: [11, 7] }, { key: 'enemy_dummy', pos: [10, 9] }], autoFinish: false, timeLimit: 30 });
   h.step();

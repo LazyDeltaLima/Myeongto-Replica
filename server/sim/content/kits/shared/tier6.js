@@ -91,9 +91,8 @@
 //       流形 variant's taunt_level (+1) on the enemies it blocks.
 //  6_05 S2 / 6_12 S3 base_attack_time scales the base attack time (akdata "乘算负数"); see batOf.
 //  6_12 S1 the extra arts hit lands on the main + splash victims (not the aftershocks).
-//  6_13 S1 "主动关闭" = skill.stop(); S3 the 投递坐标 (the player's pick) goes next to the first enemy entering her range
-//       (at the latest when S3 starts); delivered = the knocked-out non-ranged operator of hers with the latest
-//       respawnAt; the bombardment radius is AIRSTRIKE_RADIUS.
+//  6_13 S1 "主动关闭" = skill.stop(); S3 without a 投递坐标 (the mode deals none) is her attack only; with one: delivered = the
+//       knocked-out non-ranged operator of hers with the latest respawnAt; the bombardment radius is AIRSTRIKE_RADIUS.
 //  6_14 S1 the HoT covers the allies within 1.5 tiles of the healed target; S2 "蓄力" = cast with every charge full.
 //  6_15 S1 the bind-end explosion radius is 1.2 tiles [ASSUMED].
 //  6_16 S1 bounces are full hits within attack@projectile_range, never on the same enemy twice in a row.
@@ -112,7 +111,6 @@
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS, ROWS, PULL_STOP_RADIUS } from '../../../constants.js';
 import { hasHp } from '../../../damage.js';
-import { hypot } from '../../../detmath.js';
 import { hasPower } from './powers.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -262,23 +260,10 @@ function freeTiles(battle, unit, grid, { ranged = false, ground = true } = {}) {
 }
 
 /**
- * Tile closest to any living enemy (first tile when there is no enemy).
- * @template {ReadonlyArray<number>} T
- * @param {Battle} battle @param {T[]} tiles
- * @returns {T | null}
+ * The four neighbours in the order the official tile choices try them (TileSelector NEARL2_SKILL_3, MLYSS_WTRMAN_SUMMON): the
+ * tile in front, behind, left, right — offsets of the facing-RIGHT frame, turned to the unit's facing by absoluteRangeKeys.
  */
-function bestTile(battle, tiles) {
-  if (!tiles.length) return null;
-  const en = /** @type {Unit[]} */ (battle.enemies.filter((/** @type {Unit} */ e) => e.alive && !e.hidden));
-  if (!en.length) return tiles[0];
-  let best = tiles[0], bd = Infinity;
-  for (const t of tiles) {
-    let d = Infinity;
-    for (const e of en) d = Math.min(d, hypot(e.x - t[1], e.y - t[0]));
-    if (d < bd - 1e-9) { bd = d; best = t; }
-  }
-  return best;
-}
+const FOUR_WAYS = Object.freeze([[0, 1], [0, -1], [1, 0], [-1, 0]]);
 
 /**
  * Element (损伤) amplification: element gauge fills skip the `hit` hook but fire `elementHit` { source, target, dmg }
@@ -323,5 +308,5 @@ function aura(battle, unit, period, fn) {
 export {
   num, bv, tbb, tdesc, moduleBb, parseN, live, isElite, hasPower, keyOf, opsOf, ANY, enemiesIn, isTok, onDefaultSkill,
   selectedSkill, batOf, instantKind, skillGridOf, ABNORMAL, hasAbnormal, cleanseAbnormal, AROUND8, N4, WHOLE_FIELD,
-  bstate, freeTiles, bestTile, onElementHit, elementDmg, pullToward, aura,
+  bstate, freeTiles, FOUR_WAYS, onElementHit, elementDmg, pullToward, aura,
 };
