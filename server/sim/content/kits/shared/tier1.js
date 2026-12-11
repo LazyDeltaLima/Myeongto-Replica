@@ -96,14 +96,14 @@ import { shotEnds } from '../../../../../shared/shotFlight.js';
 export const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : d));
 
 /**
- * The `_speed` of a projectile its skill's prefab ability throws, read from the piece's record (`shot.throws[i]`,
- * tools/build-data.mjs opShot) by the projectile's key; a missing record stops the build (no default speed).
+ * The record of a projectile its skill's prefab ability throws — its `speed` and muzzle `from` — in the piece's
+ * `shot.throws[i]` (tools/build-data.mjs opShot) by the projectile's key; a missing record stops the build (no default speed).
  * @param {KitDef} def @param {string} charId @param {string} key
  */
-export function thrownSpeed(def, charId, key) {
-  const speed = Number(def?.shot?.throws?.find((x) => x?.key === key)?.speed);
-  if (!(speed > 0)) throw new Error(`${charId}: no flying ${key} in its record's shot.throws (tools/build-data.mjs opShot)`);
-  return speed;
+export function thrownShot(def, charId, key) {
+  const shot = def?.shot?.throws?.find((x) => x?.key === key);
+  if (!shot || !(Number(shot.speed) > 0)) throw new Error(`${charId}: no flying ${key} in its record's shot.throws (tools/build-data.mjs opShot)`);
+  return shot;
 }
 
 /** Named talent `i` (data index ≥ 0, in order) of a raw chess record. @param {KitChess} chess @param {number} i */
@@ -361,30 +361,50 @@ export function farthestForward(battle, unit, keys) {
 export const alchemyOut = (battle) => battle.allyUnits.some((a) => a.mem && ((a.mem.zones?.length ?? 0) > 0 || (a.mem.tinZones ?? 0) > 0 || (a.mem.thrown ?? 0) > 0));
 
 /**
+ * How a kit's projectile `shot` (a record of `shot.skills` / `shot.throws`) flies from `unit` to `t` (a unit or a point):
+ * its two ends (shotEnds: the muzzle, a unit's hit point) and the seconds between them at its `speed`.
+ * @param {Unit} unit @param {{ speed?: number, from?: unknown } | null | undefined} shot @param {Unit | { x: number, y: number }} t
+ */
+export function shotPath(unit, shot, t) {
+  const speed = Number(shot?.speed);
+  if (!(speed > 0)) throw new Error(`${unit.def?.charId ?? unit.id}: no flying skill shot in its record (tools/build-data.mjs opShot)`);
+  const ends = shotEnds(shot, unit, 'side' in t ? { x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, hitAt: t.def?.hitAt, mode: t.mode ?? null } : { x: t.x, y: t.y });
+  return { speed, ends, flight: hypot(t.x + ends.to[0] - unit.x - ends.from[0], t.y + ends.to[1] - unit.y - ends.from[1]) / speed };
+}
+
+/**
  * A skill's projectile thrown at `t` (a unit, followed until it reaches, or where it fell; or a point), which makes an area
- * where it lands: it flies `shot` (the operator's own record, data `shot.skills[i]`: TRACE_TARGET_WITH_SPEED or PARACURVE)
+ * where it lands: it flies `shot` (the operator's own record, data `shot.skills[i]` / `shot.throws[i]`: TRACE_TARGET_WITH_SPEED or PARACURVE)
  * from the muzzle, does nothing on the way (`_onlyCheckHitWhenReachTarget` / `_hitAfterReached`) and stops `dur` s after its
  * reach (`_delayAfterReached` with `projectile_delay_time`: projectiles.js stopSteps; docs/rules/sim.md 「투사체가 닿고 멈추는
  * 때」). `onReach(x, y, life)` makes the area (`life`: the seconds to its stop). The 'zone' fx (`zone`: its own fields) goes
  * at the throw — the view flies the projectile, `flight` s — and again under the same `key` as it reaches, with what
- * `onReach` returns (its sounds `k`, its drift `v`).
+ * `onReach` returns (its sounds `k`, its drift `v`). Returns the projectile in flight.
  * @param {Battle} battle @param {Unit} unit @param {{ speed?: number, from?: unknown } | null | undefined} shot
  * @param {Unit | { x: number, y: number }} t
  * @param {{ dur: number, key: string, zone: Record<string, unknown>, onReach: (x: number, y: number, life: number) => Record<string, unknown> | void }} o
  */
 export function throwShot(battle, unit, shot, t, { dur, key, zone, onReach }) {
-  const speed = Number(shot?.speed);
-  if (!(speed > 0)) throw new Error(`${unit.def?.charId ?? unit.id}: no flying skill shot in its record (tools/build-data.mjs opShot)`);
   const foe = 'side' in t ? t : null, x0 = t.x, y0 = t.y;
-  const ends = shotEnds(shot, unit, foe ? { x: x0, y: y0, dir: foe.side === 'enemy' ? null : foe.dir, hitAt: foe.def?.hitAt, mode: foe.mode ?? null } : { x: x0, y: y0 });
-  const flight = hypot(x0 + ends.to[0] - unit.x - ends.from[0], y0 + ends.to[1] - unit.y - ends.from[1]) / speed;
+  const { speed, ends, flight } = shotPath(unit, shot, t);
   const life = stopSteps(dur) * battle.dt;
   battle.fx('zone', { ...zone, x: x0, y: y0, id: unit.id, duration: flight + life, flight, key });
-  battle.addProjectile({ from: unit, ...(foe ? { target: foe } : { to: { x: x0, y: y0 } }), speed, ends, visual: 'none', source: unit, hitDead: true,
+  return battle.addProjectile({ from: unit, ...(foe ? { target: foe } : { to: { x: x0, y: y0 } }), speed, ends, visual: 'none', source: unit, hitDead: true,
     onHit: (/** @type {{ x: number, y: number }} */ c) => {
       const more = onReach(c.x, c.y, life);
       battle.fx('zone', { ...zone, x: c.x, y: c.y, id: unit.id, duration: life, key, reach: 1, ...more });
     } });
+}
+
+/**
+ * A cast that waits for its projectile (`_waitForProjectileInvalid`: 截云 S2, Miss.Christine S2) has ended — with it, or
+ * before it (her fall, a 【移动】): the projectile goes with the cast, flying or lying there (ProjectileToTileAbility.OnCastEnd
+ * interrupts each one left), and what the view holds of it (`key`, its 'zone') ends.
+ * @param {Battle} battle @param {Unit} unit @param {ReturnType<Battle['addProjectile']>} shot @param {string} key
+ */
+export function stopThrown(battle, unit, shot, key) {
+  battle.projectiles.stop(shot);
+  battle.fx('zone', { x: shot.x, y: shot.y, id: unit.id, duration: battle.dt, key, reach: 1 });
 }
 
 /**
@@ -430,31 +450,6 @@ export function holdStatus(battle, u, key, source, value) {
   const held = /** @type {Buff[]} */ (u.buffs).find((b) => b.status === key && (value === undefined || b.data?.value === value));
   if (held) held.timeLeft = Math.max(held.timeLeft, HELD);
   else battle.applyStatus(u, key, { duration: HELD, value, source, resistApplied: true });
-}
-
-/**
- * Lingering area: `onPulse(battle)` runs immediately and then every `interval` s,
- * `round(duration / interval)` times in total. Not owned by the caster: it keeps working after the caster falls.
- * `flight` (s): a projectile thrown to the spot first (a timed skill's ProjectileToTileAbility, modes.json skills[i].throw):
- * the 'zone' fx goes at the throw and carries it (render/fxgame.js zoneFx flies the throw and plays the reach effects as it
- * lands), and the pulses start as it reaches, after `onReach`.
- * @param {Battle} battle
- * @param {Unit} caster
- * @param {{ x: number, y: number, radius: number, duration: number, interval?: number, skill?: string, k?: string, flight?: number,
- *   onReach?: (battle: Battle) => void, onPulse: (battle: Battle) => void, onEnd?: (battle: Battle) => void }} opts
- */
-export function makeZone(battle, caster, { x, y, radius, duration, interval = 1, skill, k, flight = 0, onReach, onPulse, onEnd }) {
-  const total = Math.max(1, Math.round(duration / interval));
-  const fly = flight > 0 ? flight : 0;
-  let n = 0;
-  // `k`: its sound (audio.js kitKeys)
-  battle.fx('zone', { x, y, radius, dur: fly + duration, ...(fly ? { flight: fly } : {}), id: caster.id, skill, ...(k ? { k } : {}) });
-  const pulses = (/** @type {Battle} */ b) => b.every(interval, (/** @type {Battle} */ b2, /** @type {Scheduled} */ sc) => {
-    onPulse(b2);
-    if (++n >= total) { sc.cancel(); if (onEnd) onEnd(b2); }
-  }, { immediate: true });
-  if (!fly) { if (onReach) onReach(battle); pulses(battle); return; }
-  battle.after(fly, (/** @type {Battle} */ b) => { if (onReach) onReach(b); pulses(b); });
 }
 
 /**

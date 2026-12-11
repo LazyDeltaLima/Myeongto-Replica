@@ -7,15 +7,19 @@
 // - T1 诱人美馔 (AuraAbility over her range, christ_t_1[damage] per Christine): an enemy in her range going PALSYING takes atk_scale × her ATK of element damage. PRTS: "触发麻痹时"
 //   is an attack interrupted by 麻痹, not gaining it: the engine hook palsyTrigger.
 // - S1 自由用餐礼仪: ATK +atk, attack@max_target targets; a hit adds attack@ep_damage_ratio of its damage as 神经损伤 (ActiveEP, element SANITY).
-// - S2 狂饮之宴 (ProjectileToTileAbility, `_preDelay` 0.267, no attack in mode S2): a spirit flies to her target's tile (PARACURVE, 8 tiles/s; `_fixOnProjectileReached`) and from its
-//   arrival (SelectorHitBehaviour: `_hitPasserby` off, nothing on the way) every `interval` s hits all around it within projectile_range (PRTS 1.5): atk_scale × ATK arts, plus
-//   atk_scale_ep × ATK element damage on one in its 神经 burst (christ_s_2, IsTargetInEPBreakRecovery SANITY). It stays projectile_delay_time s, whether she stands or not (`_stopWhenSourceInvalid` off).
+// - S2 狂饮之宴 (ProjectileToTileAbility, `_preDelay` 0.267, no attack in mode S2): a spirit leaves her muzzle for the tile her target stood on as the cast started
+//   (PARACURVE, 8 tiles/s; `_fixOnProjectileReached`) and from the turn it reaches (SelectorHitBehaviour: `_hitPasserby` off, nothing on the way; no `_waitFirstPeriod`) hits all
+//   around it within projectile_range (PRTS 1.5) each `interval` — 31 turns, no `_ignoreSmallEps`: atk_scale × ATK arts, plus atk_scale_ep × ATK element damage on one in its 神经
+//   burst (christ_s_2, IsTargetInEPBreakRecovery SANITY). It stays projectile_delay_time s. The skill is the cast, which waits for it (`_waitForProjectileInvalid`,
+//   `_fireAttackFinishWhenProjectileInvalid`, `_earlySkillFinishAtAttackFinished`, as 截云 S2): it ends as the spirit goes, and as the cast ends before that (her
+//   fall, a 【移动】) the spirit goes (ProjectileToTileAbility.OnCastEnd).
 // - PRI-X: × damage_scale on all she deals to an enemy in an element burst (trait).
 
 import { hasHp } from '../../../damage.js';
 import { sortEnemyTargets } from '../../../targeting.js';
-import { hypot } from '../../../detmath.js';
-import { num, talentBb, traitBb, skillRec, up, makeZone, thrownSpeed } from '../shared/tier1.js';
+import { stopSteps, lifeTurns } from '../../../projectiles.js';
+import { TICK } from '../../../constants.js';
+import { num, talentBb, traitBb, skillRec, up, throwShot, shotPath, stopThrown, thrownShot } from '../shared/tier1.js';
 import { inRange, burstDamageUp } from '../shared/tier5.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Profile } from '../../../professions.js' */
@@ -23,9 +27,7 @@ import { inRange, burstDamageUp } from '../shared/tier5.js';
 const S1 = 'skchr_christ_1';
 const S2 = 'skchr_christ_2';
 const BURST = 'neuralBurst';
-/** skchr_christ_2 ProjectileToTileAbility `_preDelay`. */
-export const S2_PRE_DELAY = 0.2667;
-/** S2's spirit: its record in the chess's shot.throws (tools/build-data.mjs opShot) holds its `_speed`. */
+/** S2's spirit: its record in the chess's shot.throws (tools/build-data.mjs opShot) holds its `_speed` and the muzzle it leaves. */
 const SPIRIT = 'projectile_chr_christ_s2';
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
@@ -34,7 +36,8 @@ const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 export default {
   char_4198_christ: (bb, chess, def) => {
     const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
-    const spiritSpeed = thrownSpeed(def, 'char_4198_christ', SPIRIT);
+    const spiritShot = thrownShot(def, 'char_4198_christ', SPIRIT);
+    const preDelay = num(skillRec(chess, S2)?.cast?.pre);   // (its ability's `_preDelay`)
     const ratio = num(b1['attack@ep_damage_ratio']), talent = num(t0.atk_scale);
     return {
       skills: {
@@ -42,30 +45,53 @@ export default {
         [S2]: {
           kind: 'duration', attack: { noAttack: true },
           onStart({ battle, unit, skill }) {
-            const seq = skill.activations;
-            battle.after(S2_PRE_DELAY, () => {
-              if (!up(unit) || !skill.active || skill.activations !== seq) return;
+            const seq = skill.activations, stay = num(b2.projectile_delay_time);
+            const live = () => up(unit) && skill.active && skill.activations === seq;
+            // the tile of her target as the cast starts (`_selectTargetTiming` 0; its trigger needs one — a cast from elsewhere
+            // without one looks again as the spirit leaves)
+            const spot = () => {
               const t = sortEnemyTargets(battle, unit, battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile), /** @type {Profile} */ (unit.profile).priority)[0];
-              if (!t) return;
-              const x = Math.round(t.x), y = Math.round(t.y);
-              const r = num(b2.projectile_range), scale = num(b2.atk_scale), ep = num(b2.atk_scale_ep);
-              // thrown now (the view flies skills[1].throw, christ_skill_02_trail_01, over `flight`), working from its reach on,
-              // whether she stands or not (`_stopWhenSourceInvalid` off: the flight too)
-              makeZone(battle, unit, {
-                x, y, radius: r, duration: num(b2.projectile_delay_time), interval: num(b2.interval, 1), skill: 'christ',
-                flight: hypot(x - unit.x, y - unit.y) / spiritSpeed,
-                onReach(b) { b.fx('kitHit', { x, y, id: unit.id, k: 'christ:s2reach' }); }, // the orb's REACH as it lands
-                onPulse(b) {
-                  // SelectorHitBehaviour `_playAudioWhenSelect`: each tick before it looks for targets, enemies or none
-                  b.fx('kitHit', { x, y, id: unit.id, k: 'christ:s2tick' });
-                  for (const e of b.foesInRadius(x, y, r, true)) {
-                    // the hit's `_activeBuffs` come before its damage (Projectile.ActionController.OnHitTarget)
-                    if (ep > 0 && e.findBuff(BURST)) b.dealDamage(unit, e, { amount: unit.s.atk * ep, type: 'elemental', element: 'neural', canDodge: false, tags: ['element', 'christ'] });
-                    if (e.alive) b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, tags: ['skill', 'christ:spirit'] });
-                  }
-                },
-              });
+              return t ? { x: Math.round(t.x), y: Math.round(t.y) } : null;
+            };
+            const aim = spot();
+            let x = 0, y = 0;
+            const r = num(b2.projectile_range), scale = num(b2.atk_scale), ep = num(b2.atk_scale_ep);
+            const pulse = () => {
+              // SelectorHitBehaviour `_playAudioWhenSelect`: each tick before it looks for targets, enemies or none
+              battle.fx('kitHit', { x, y, id: unit.id, k: 'christ:s2tick' });
+              for (const e of battle.foesInRadius(x, y, r, true)) {
+                // the hit's `_activeBuffs` come before its damage (Projectile.ActionController.OnHitTarget)
+                if (ep > 0 && e.findBuff(BURST)) battle.dealDamage(unit, e, { amount: unit.s.atk * ep, type: 'elemental', element: 'neural', canDodge: false, tags: ['element', 'christ'] });
+                if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, tags: ['skill', 'christ:spirit'] });
+              }
+            };
+            // the skill lasts until the spirit is gone (it ends it below), a tick's rounding of each wait to spare
+            const wait = stopSteps(preDelay) * TICK;
+            battle.after(wait, () => {
+              const at = live() ? aim ?? spot() : null;
+              if (!at) return;
+              ({ x, y } = at);
+              skill.timeLeft = shotPath(unit, spiritShot, at).flight + stay + 1;
+              const key = `christ${seq}`;
+              // thrown now (the view flies skills[1].throw, christ_skill_02_trail_01), hitting in the turn it reaches, then at its timer
+              const shot = throwShot(battle, unit, spiritShot, at, { dur: stay, key, zone: { radius: r, skill: 'christ' }, onReach() {
+                battle.fx('kitHit', { x, y, id: unit.id, k: 'christ:s2reach' }); // the orb's REACH as it lands
+                const end = stopSteps(stay), gap = lifeTurns(num(b2.interval, 1));
+                pulse();
+                let f = 0;
+                battle.every(TICK, (_b, sc) => {
+                  if (!live()) { sc.cancel(); return; }
+                  if (++f >= end) { sc.cancel(); skill.end('spirit'); return; }
+                  if (f % gap === 0) pulse();
+                });
+              } });
+              unit.mem.spirit = { shot, key };
             }, { owner: unit });
+          },
+          onEnd({ battle, unit }) {
+            const s = unit.mem.spirit;
+            unit.mem.spirit = null;
+            if (s) stopThrown(battle, unit, s.shot, s.key);
           },
         },
       },

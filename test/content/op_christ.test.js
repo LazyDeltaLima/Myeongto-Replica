@@ -3,11 +3,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
-import { S2_PRE_DELAY } from '../../server/sim/content/kits/ops/op-christ.js';
+import { shotPath } from '../../server/sim/content/kits/shared/tier1.js';
+import { REACH, lifeTurns } from '../../server/sim/projectiles.js';
 
 const A = 'chess_char_2_09_a', B = 'chess_char_2_09_b';
 // the spirit's `_speed`, which the kit reads from the record (tools/build-data.mjs opShot `throws`)
-const SPIRIT_SPEED = ACT3.chess[B].shot.throws[1].speed;
+const SPIRIT = ACT3.chess[B].shot.throws[1], SPIRIT_SPEED = SPIRIT.speed;
+const S2_PRE_DELAY = ACT3.chess[B].skills[1].cast.pre;
+/** The spirit's flight from her muzzle to the tile (7, 10), s; the turns until it is within 0.1 of it. */
+const flightOf = (u) => shotPath(u, SPIRIT, { x: 7, y: 10 }).flight;
+const turnsOf = (u) => Math.ceil((flightOf(u) * SPIRIT_SPEED - REACH) / (SPIRIT_SPEED / 30) - 1e-9);
 const FORMS = [A, B];
 const S1 = 'skchr_christ_1', S2 = 'skchr_christ_2';
 const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
@@ -97,7 +102,7 @@ test('S2: no attack; the spirit lands on the target\'s tile after the pre-delay 
     cast(u);
     const t0 = h.b.time;
     h.runUntil(() => when.length >= 1, 5);
-    const fly = Math.hypot(7 - u.x, 10 - u.y) / SPIRIT_SPEED;
+    const fly = flightOf(u);
     near(when[0] - t0, S2_PRE_DELAY + fly, `${id}: nothing before it lands`, 0.12);
     h.runUntil(() => !u.skill.active, 25);
     assert.equal(dmgOn(h, e).filter((c) => c.dmg?.isAttack && !c.dmg.tags?.includes('christ:spirit')).length, 0, `${id}: she does not attack while it runs`);
@@ -105,7 +110,7 @@ test('S2: no attack; the spirit lands on the target\'s tile after the pre-delay 
     h.b.addBuff(u, { key: 'test:quiet', flags: { disarm: true } });
     h.run(2);
     assert.equal(when.length, b2.projectile_delay_time / b2.interval, `${id}: one a second for its stay`);
-    near(when[1] - when[0], b2.interval, `${id}: interval`, 0.05);
+    near(when[1] - when[0], lifeTurns(b2.interval) / 30, `${id}: each interval is ${lifeTurns(b2.interval)} turns (PeriodicTimer, no _ignoreSmallEps)`);
     near(spirit(h, e)[0].dmg.amount, u.s.atk * b2.atk_scale, `${id}: atk_scale`, 1e-3);
     assert.equal(spirit(h, e)[0].type ?? spirit(h, e)[0].dmg.type, 'arts');
     assert.equal(spirit(h, inside).length, when.length, `${id}: all around it`);
@@ -135,7 +140,7 @@ test('S2: the spirit stays on the tile when its target is gone; on an enemy in i
   done(h);
 });
 
-test('S2: it stays when she falls, hitting at her ATK', () => {
+test('S2: the spirit goes as she falls: her cast waits for it, and ends with her (ProjectileToTileAbility.OnCastEnd)', () => {
   const { h, u } = field(B, { skill: 1 });
   const e = h.spawn('enemy_dummy', { pos: [10, 7] });
   cast(u);
@@ -144,7 +149,7 @@ test('S2: it stays when she falls, hitting at her ATK', () => {
   assert.ok(!u.alive);
   const n = spirit(h, e).length;
   h.run(3.2);
-  assert.ok(spirit(h, e).length >= n + 3, `kept hitting: ${spirit(h, e).length - n}`);
+  assert.equal(spirit(h, e).length, n);
   done(h);
 });
 
@@ -161,20 +166,21 @@ test('S2: the spirit is told as it is thrown (\'zone\' with its `flight`, no sou
   cast(u);
   const t0 = h.b.time;
   h.runUntil(() => spirit(h, e).length >= 1, 5);
-  const fly = Math.hypot(7 - u.x, 10 - u.y) / SPIRIT_SPEED;
+  const fly = flightOf(u);
   const [zone, reach, tick] = seen;
+  assert.ok(fly < Math.hypot(7 - u.x, 10 - u.y) / SPIRIT_SPEED, 'from her muzzle, not her feet');
   assert.equal(zone.kind, 'zone', 'the throw comes first (render/fxgame.js zoneFx flies skills[1].throw, christ_skill_02_trail_01)');
   near(zone.t - t0, S2_PRE_DELAY, 'thrown after the pre-delay', 0.05);
   near(zone.o.flight, fly, 'its flight', 1e-6);
-  near(zone.o.dur, fly + b2.projectile_delay_time, 'the reach effect (christ_skill_02_range) lasts its stay after the flight', 1e-6);
+  near(zone.o.duration, fly + b2.projectile_delay_time, 'the reach effect (christ_skill_02_range) lasts its stay after the flight', 1e-6);
   assert.equal(zone.o.k, undefined, 'no sound at the throw: ON_PROJECTILE_REACH is the landing\'s');
   assert.deepEqual([reach.kind, reach.o.k, reach.hits], ['kitHit', 'christ:s2reach', 0], 'its REACH as it lands, before any hit');
-  near(reach.t - zone.t, fly, 'the reach: after the flight', 0.05);
+  near(reach.t - zone.t, turnsOf(u) / 30, 'the reach: the turn it is within 0.1 of the tile (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)');
   assert.equal(tick.o.k, 'christ:s2tick');
   done(h);
 });
 
-test('S2: a spirit in flight still lands when she falls (`_stopWhenSourceInvalid` off)', () => {
+test('S2: a spirit in flight goes with her too (its cast interrupted: ProjectileToTileAbility.OnCastEnd)', () => {
   const { h, u } = field(B, { skill: 1 });
   const e = h.spawn('enemy_dummy', { pos: [10, 7] });
   let thrown = false;
@@ -185,7 +191,7 @@ test('S2: a spirit in flight still lands when she falls (`_stopWhenSourceInvalid
   h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
   assert.ok(!u.alive && spirit(h, e).length === 0, 'she fell with the spirit in the air');
   h.run(3);
-  assert.ok(spirit(h, e).length >= 2, `it landed and hits: ${spirit(h, e).length}`);
+  assert.equal(spirit(h, e).length, 0, 'it never lands');
   done(h);
 });
 

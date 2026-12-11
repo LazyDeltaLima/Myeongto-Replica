@@ -488,7 +488,7 @@
   `kcut: 1`인 사건의 아직 안 난 소리는 그 사건 `id` 유닛의 다음 형태 전환(`substitute`·`persona`·`swap`·`dollEnd`)이나 죽음에 끊긴다
   (유닛의 `kitHeld`; 结城理 — 공식은 그 모드·이펙트가 사라지면 소리 부품도 사라짐).
 - 옮긴 것(키트가 `k`를 실음): 望 바둑돌 터짐(시작음 → S2·S3 착탄)·첫 연결·跟子 착지(`op-wang.js stoneSounds`), 引星棘刺 S2·S3,
-  塔露拉 장판·簇火, 克里斯汀 S2 착지(`kits/shared/tier1.js makeZone`의 `k`), 赤刃明霄陈 S2·T2, 维什戴尔 S2·폭탄·魂灵之影(ON → HIT),
+  塔露拉 장판·簇火, 克里斯汀 S2 착지(키트의 `kitHit`), 赤刃明霄陈 S2·T2, 维什戴尔 S2·폭탄·魂灵之影(ON → HIT),
   涤火杰西卡 S3, 蕾缪安 S2 저격·S3 표식·첫 포탄·착탄, 克莱门莎 S2·S3, 焰影苇草 S3, 冻河 S2·S3, 澄闪 T1 폭발, 凯尔希·思衡托 S3,
   本能的召唤 유인, 予愿安洁莉娜 S2·S3 — 예전 `audio.js kitHitKey`·`kitStartKey`의 charId 갈래(`kitStartKey`는 없어짐).
   둘째 묶음(2026-12-03): 丰川祥子 음표 착탄·탄생(`op-oblvns.js noteSound`), 드론 — 락락(과부하면 `rockr:funnelo`)·耶拉(Funnel_0만)·

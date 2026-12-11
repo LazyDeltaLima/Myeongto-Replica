@@ -111,7 +111,7 @@ test('미스 크리스틴 S2: the spirit flies its trail over the sim\'s flight 
   const views = new Map([[1, op], [2, { id: 2, x: 7, y: 10, z: 0, alive: true, info: { id: 2, side: 'enemy', defId: 'enemy_x' } }]]);
   layer.onEvent(['skill', 1, 1], views);
   take();
-  // the kit's order (ops/op-christ.js, shared/tier1.js makeZone `flight`): 'zone' at the throw, its REACH sound as it lands
+  // the kit's order (ops/op-christ.js, shared/tier1.js throwShot): 'zone' at the throw, its REACH sound as it lands
   layer.onEvent(fxEvent('zone', { x: 7, y: 10, radius: 1.5, dur: 10.375, flight: 0.375, id: 1, skill: 'christ' }), views);
   const thrown = take();
   assert.deepEqual([count(thrown, 'christ_skill_02_trail_01'), count(thrown, 'christ_skill_02_range')], [1, 0],

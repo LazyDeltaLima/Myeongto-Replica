@@ -3,6 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { shotPath } from '../../server/sim/content/kits/shared/tier1.js';
 import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
 
 const A = 'chess_char_3_05_a', B = 'chess_char_3_05_b';
@@ -42,9 +43,14 @@ test('S1: lands at speed 10 at its target, slows, ticks after its 0–1 s draw a
     const z = zonesOf(u)[0];
     assert.ok(z, `${id}: thrown`);
     assert.deepEqual([z.x, z.y], [e.x, e.y], `${id}: at the target`);
-    near(z.land - h.b.time, 2 / 10, `${id}: flight`, 0.05);
+    const path = shotPath(u, ACT3.chess[id].shot.skills[0], { x: e.x, y: e.y });
+    assert.ok(path.flight < 2 / 10, `${id}: from her muzzle`);
+    const turns = Math.ceil((path.flight * 10 - 0.1) / (10 / 30) - 1e-9);   // (within 0.1 of the spot: projectiles.js REACH)
     const atk = u.s.atk;
-    assert.ok(!e.findBuff(SLOW), `${id}: nothing while it flies`);
+    h.step(turns - 1);
+    assert.ok(!z.reached && !e.findBuff(SLOW), `${id}: nothing while it flies`);
+    h.step();
+    assert.ok(z.reached, `${id}: reached in turn ${turns}`);
     h.runUntil(() => !!e.findBuff(SLOW), 2);
     near(e.findBuff(SLOW).mods.moveMul, 1 + b.move_speed, `${id}: slow`);
     u.base.atk *= 10;
@@ -238,4 +244,23 @@ test('ALC-X: SP + while a unit is out, in flight too, also a 쏜즈 더 로드�
 test('the real match path: bought, placed and fought', async () => {
   const u = await realMatch(A, 'char_4232_hbound');
   assert.ok(u.skill);
+});
+
+test('who comes in later is taken in the step it enters, and let go in the step it leaves (AuraHitBehaviour: collider events, not its 10-frame look)', () => {
+  const { h, u } = field(B, { skill: 0 });
+  quiet(u);
+  const e = h.spawn('enemy_dummy', { pos: [10, 6] }), late = h.spawn('enemy_dummy', { pos: [13, 9] });
+  cast(u);
+  h.strike(u);
+  h.runUntil(() => !!e.findBuff(SLOW), 2);
+  for (let i = 0; i < 4; i++) {
+    h.step(3);   // (never in step with a 10-frame look)
+    late.x = 6; late.y = 10;
+    h.step();
+    assert.ok(late.findBuff(SLOW), `in: ${i}`);
+    late.x = 9; late.y = 13;
+    h.step();
+    assert.ok(!late.findBuff(SLOW), `out: ${i}`);
+  }
+  done(h);
 });

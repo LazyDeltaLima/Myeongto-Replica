@@ -62,7 +62,7 @@
 //   data does not mark it placeable (tools/build-data.mjs summonRecord, 0.2.0 WE2 — until then the prep handed a piece out
 //   with S3 and this kit used it as the marker) and the skill summons it each time.
 
-import { num, talentBb, skillRec, batMod, up, installAura, toggleBuff, thrownSpeed } from '../shared/tier1.js';
+import { num, talentBb, skillRec, batMod, up, installAura, toggleBuff, thrownShot } from '../shared/tier1.js';
 import { absoluteRangeKeys, canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { hasHp } from '../../../damage.js';
@@ -206,7 +206,7 @@ function glide(battle, unit, speed, lev, gb, chant = 0) {
 /** @type {KitFns} */
 export default {
   char_1015_aglna2: (bb, chess, def) => {
-    const glideSpeed = thrownSpeed(def, 'char_1015_aglna2', GLIDE);
+    const glideSpeed = Number(thrownShot(def, 'char_1015_aglna2', GLIDE).speed);
     const t0 = talentBb(chess, 0);   // atk_scale_lo / atk_scale_hi / mass_level
     const t1 = talentBb(chess, 1);   // atk / hp_recovery_per_sec_by_max_hp_ratio
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);

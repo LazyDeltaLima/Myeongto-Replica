@@ -16,6 +16,8 @@ import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/batt
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { ANIM } from '../../shared/constants.js';
 import { TOKEN_IDS } from '../../server/sim/content/tokens.js';
+import { shotPath } from '../../server/sim/content/kits/shared/tier1.js';
+import { REACH } from '../../server/sim/projectiles.js';
 import { BORN_TIME } from '../../server/sim/constants.js';
 import { RESPAWN_END as ULPIA_RESPAWN_END } from '../../server/sim/content/kits/ops/op-ulpia.js';
 
@@ -193,9 +195,14 @@ test('乌尔比安 S3 while he blocks: the 【移动】 still happens, where he 
   assert.ok(h.runUntil(() => u.skill.active, 2));
   const castT = u.skill.lastStart;
   assert.ok(h.strike(u));
-  assert.equal(deploysOf(h, u).length, 2, 'the anchor thrown on his own tile stops at once: the 【移动】 at the OnAttack frame');
+  assert.equal(deploysOf(h, u).length, 1, 'the anchor, thrown on his own tile, flies there from its muzzle first (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)');
+  const path = shotPath(u, u.def.shot.throws[2], { x: u.x, y: u.y });
+  const turns = Math.ceil((path.flight * path.speed - REACH) / (path.speed / 30) - 1e-9);
+  assert.ok(turns >= 1, 'its muzzle is off his tile\'s middle');
+  h.step(turns);
+  assert.equal(deploysOf(h, u).length, 2, 'it stops as it reaches: the 【移动】 in that turn');
   const landT = u.deployedAt;
-  close(landT - castT, u.skill.castTiming().strike, 2 / 30 + 1e-9, 'deployedAt = the OnAttack frame');
+  close(landT - castT, u.skill.castTiming().strike + turns / 30, 2 / 30 + 1e-9, 'deployedAt = the OnAttack frame + its flight');
   h.castDone(u);
   assert.deepEqual([u.tileR, u.tileC], [9, 3], 'he stays on his tile');
   const mv = deploysOf(h, u);

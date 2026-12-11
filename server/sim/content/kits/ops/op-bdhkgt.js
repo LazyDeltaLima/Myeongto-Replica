@@ -23,10 +23,10 @@
 //   (ProjectileToTileAbility.OnCastEnd with `_waitForProjectileInvalid`).
 // - ART-Y (elite, trait bb def_penetrate_fixed): her damage ignores that much DEF.
 
-import { hypot } from '../../../detmath.js';
+import { stopSteps, lifeTurns } from '../../../projectiles.js';
 import { frontOf } from '../../../dir.js';
-import { COLS } from '../../../constants.js';
-import { num, talentBb, traitBb, skillRec, up, statBuff, thrownSpeed } from '../shared/tier1.js';
+import { COLS, TICK } from '../../../constants.js';
+import { num, talentBb, traitBb, skillRec, up, statBuff, throwShot, shotPath, stopThrown, thrownShot } from '../shared/tier1.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -36,13 +36,11 @@ const S2 = 'skchr_bdhkgt_2';
 const T1 = 'bdhkgt_t_1';
 const SLOW = 'bdhkgt_s_2';
 /** The disc's projectile: each hit is its `_effectsWhenHit` moment (render/fx/kitofficial.js `hit`). */
-const DISC = 'projectile_chr_bdhkgt_s2';   // (its record in the chess's shot.throws — tools/build-data.mjs opShot — holds its AdvancedMovement `_speed`)
-/** skchr_bdhkgt_2 ProjectileToTileAbility `_preDelay`. */
-export const S2_PRE_DELAY = 0.3667;
+const DISC = 'projectile_chr_bdhkgt_s2';   // (its record in the chess's shot.throws — tools/build-data.mjs opShot — holds its AdvancedMovement `_speed` and the muzzle it leaves)
 /** skchr_bdhkgt_2 TileSelector `_fixedDistance`. */
 export const DISC_TILES = 3;
-/** projectile_chr_bdhkgt_s2 `_keepAlreadyHitTime`: the same enemy again after this. */
-const REHIT = 1;
+/** projectile_chr_bdhkgt_s2 `_keepAlreadyHitTime` 1 s: the same enemy again this many turns later. */
+const REHIT_TURNS = lifeTurns(1);
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
@@ -64,7 +62,8 @@ export function discTile(battle, unit) {
 export default {
   char_4078_bdhkgt: (_bb, chess, def) => {
     const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
-    const discSpeed = thrownSpeed(def, 'char_4078_bdhkgt', DISC);
+    const discShot = thrownShot(def, 'char_4078_bdhkgt', DISC);
+    const preDelay = num(skillRec(chess, S2)?.cast?.pre);   // (its ability's `_preDelay`)
     return {
       skills: {
         [S1]: { kind: 'duration', mods: { atkPct: num(b1.atk), aspd: num(b1.attack_speed) } },
@@ -76,33 +75,35 @@ export default {
             const [y, x] = discTile(battle, unit);
             const stay = num(b2.projectile_delay_time), radius = num(b2.projectile_range), scale = num(b2.atk_scale);
             const slowMul = Math.max(0, 1 + num(b2.move_speed)), slowFor = num(b2.slow_down_duration);
-            const fly = hypot(x - unit.x, y - unit.y) / discSpeed;
             // the skill lasts until the disc is gone (it ends it below); a tick's rounding of each wait to spare
-            skill.timeLeft = S2_PRE_DELAY + fly + stay + 1;
-            battle.after(S2_PRE_DELAY, () => {
+            const wait = stopSteps(preDelay) * TICK;
+            skill.timeLeft = wait + shotPath(unit, discShot, { x, y }).flight + stay + 1;
+            battle.after(wait, () => {
               if (!live()) return;
+              const key = `disc${seq}`;
+              let f = 0, end = Infinity;
               // the view flies skills[1].throw (the disc's trail) to the tile over `flight` and plays its reach effect as it lands (fxgame.js zoneFx)
-              battle.fx('zone', { x, y, radius, dur: fly + stay, flight: fly, id: unit.id, skill: 'bdhkgt' });
+              const shot = throwShot(battle, unit, discShot, { x, y }, { dur: stay, key, zone: { radius, skill: 'bdhkgt' }, onReach() { end = f + stopSteps(stay); } });
+              unit.mem.disc = { shot, key };
               // the disc's circle hits from the throw (HitBehaviour.Init sizes it from projectile_range; no _hitAfterReached), moving with it
-              const x0 = unit.x, y0 = unit.y, thrown = battle.time, until = thrown + fly + stay;
-              /** @type {Map<Unit, number>} */
-              const last = new Map();
-              battle.every(0, (/** @type {Battle} */ b, /** @type {{ cancel(): void }} */ sc) => {
-                if (!live() || b.time >= until - 1e-9) {
-                  sc.cancel();
-                  if (live()) skill.end('disc');
-                  return;
-                }
-                const k = fly > 0 ? Math.min(1, (b.time - thrown) / fly) : 1;
-                for (const e of b.foesInColliderRadius(x0 + (x - x0) * k, y0 + (y - y0) * k, radius)) {
-                  const t = last.get(e);
-                  if (t !== undefined && b.time - t < REHIT - 1e-9) continue;
-                  last.set(e, b.time);
+              /** @type {Map<Unit, number>} the turn each enemy may be hit again from */
+              const next = new Map();
+              battle.every(TICK, (/** @type {Battle} */ b, /** @type {{ cancel(): void }} */ sc) => {
+                if (!live()) { sc.cancel(); return; }
+                if (++f >= end) { sc.cancel(); skill.end('disc'); return; }
+                for (const e of b.foesInColliderRadius(shot.x, shot.y, radius)) {
+                  if (f < (next.get(e) ?? 0)) continue;
+                  next.set(e, f + REHIT_TURNS);
                   b.addBuff(e, { key: SLOW, source: unit, duration: slowFor, refresh: 'replace', mods: { moveMul: slowMul }, status: 'slow', visible: true, tags: ['skill'] });
                   if (e.alive) b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', 'bdhkgt:disc'], moment: DISC });
                 }
-              }, { owner: unit, immediate: true });
+              });
             }, { owner: unit });
+          },
+          onEnd({ battle, unit }) {
+            const s = unit.mem.disc;
+            unit.mem.disc = null;
+            if (s) stopThrown(battle, unit, s.shot, s.key);
           },
         },
       },

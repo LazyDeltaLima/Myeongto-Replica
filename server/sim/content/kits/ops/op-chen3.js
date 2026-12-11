@@ -45,7 +45,7 @@ import { DIRS, dirVec, normDir } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { weaknessRetype } from '../../items/battle.js';
-import { talentBb, thrownSpeed } from '../shared/tier1.js';
+import { talentBb, thrownShot } from '../shared/tier1.js';
 import { hypot } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
 /** @import { KitFns, KitFn, KitSkill, KitDef } from '../shared/tier1.js' */
@@ -114,7 +114,7 @@ export function chen3QiAdvance(grid, st, dist) {
 
 /** @type {KitFn} */
 function chen3(bb, chess, def) {
-  const qiSpeed = thrownSpeed(def, 'char_1050_chen3', QI);
+  const qiSpeed = Number(thrownShot(def, 'char_1050_chen3', QI).speed);
   const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
   const moduleAspd = num(chess?.trait?.bb?.attack_speed, 0);
 

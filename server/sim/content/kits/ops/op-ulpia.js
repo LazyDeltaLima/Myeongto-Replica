@@ -9,14 +9,14 @@ import {
   RING1, num, on, inRange, talent, traitBb, skillGrid, mods, dist, isAbyssal, isOp, selectedId, lazySkills, instantKind,
   permBuff, enemiesInGrid,
 } from '../shared/tier5.js';
-import { thrownSpeed } from '../shared/tier1.js';
+import { thrownShot, shotPath } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { Hook } from '../../../battle/hooks.js' */
 
-/** S3's anchor (TRACE_TARGET_WITH_SPEED): its record in the chess's shot.throws (tools/build-data.mjs opShot) holds its `_speed`, tiles per second. */
+/** S3's anchor (TRACE_TARGET_WITH_SPEED): its record in the chess's shot.throws (tools/build-data.mjs opShot) holds its `_speed` and the muzzle it leaves. */
 const ANCHOR = 'projectile_chr_ulpia_s3';
 /**
  * The born states of S3's two respawns, seconds: his prefab plays Born at speed 1 (`_useRealBornTimeFromAnim`), so each
@@ -125,7 +125,7 @@ export default {
     const trig = def?.skill?.trigger?.grid ?? chess?.skill?.trigger?.customRangeGrid ?? [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6]];
     const reach = Math.max(1, ...trig.filter((/** @type {number[]} */ p) => p[0] === 0).map((/** @type {number[]} */ p) => p[1]));
     const radius = num(bb.projectile_range, 1.5);
-    const anchorSpeed = thrownSpeed(def, 'char_4145_ulpia', ANCHOR);
+    const anchor = thrownShot(def, 'char_4145_ulpia', ANCHOR);
     return {
       skills: lazySkills({
         skchr_ulpia_1: () => ({
@@ -169,7 +169,7 @@ export default {
           castHolds: true,   // skchr_ulpia_3 is BuffAbility (`duration` from the cast) → AOEAttack (Skill_3_Begin): no attack before the clip ends (the 【移动】's born state, from inside the clip, holds longer)
           mods: mods({ hpPct: num(bb.max_hp), atkPct: num(bb.atk) }),
           // AOEAttack picks the anchor's tile as the cast starts (`_selectTargetTiming` 0), throws it on the clip's OnAttack and hits where it lands
-          // (projectile_chr_ulpia_s3, anchorSpeed tiles/s [ASSUMED·엔진: from his tile, not its mount point]); he moves as the anchor stops
+          // (projectile_chr_ulpia_s3, from its muzzle, on his own tile too; docs/rules/sim.md 「투사체가 닿고 멈추는 때」); he moves as the anchor stops
           // (its ability's `_extraActionEvent` 3 = Projectile.Event.ON_PROJECTILE_STOP, right after it reaches), not as the clip ends
           onStart({ battle, unit }) {
             // PRTS 备注 ② — the anchor's target: his own tile while he blocks an enemy (e.g. just after a 突袭 landing),
@@ -193,8 +193,10 @@ export default {
             const stop = unit.mem.anchorStop;
             const [sr, sc] = frontOf(unit.tileR, unit.tileC, unit.dir, stop);
             const seq = unit.deploySeq;
+            const { speed, ends } = shotPath(unit, anchor, { x: sc, y: sr });
             battle.fx('anchor', { x: sc, y: sr, id: unit.id, fromX: unit.x, fromY: unit.y, r: radius });
             const land = () => {
+              if (!unit.alive || unit.deploySeq !== seq) return;   // it stopped as he fell (`_stopWhenSourceInvalid`)
               skill.castHit();
               battle.fx('kitHit', { x: sc, y: sr, id: unit.id, k: 'ulpia:s3reach' }); // its projectile's REACH, enemies or none
               for (const e of battle.foesInRadius(sc, sr, radius)) {
@@ -206,8 +208,7 @@ export default {
               // actions, as its hit above]
               if (unit.alive && unit.deployed && unit.deploySeq === seq && unit.skill?.active) move(battle, unit, sr, sc, stop, tokenId);
             };
-            if (stop > 0) battle.after(stop / anchorSpeed, land, { owner: unit });
-            else land();
+            battle.addProjectile({ from: unit, to: { x: sc, y: sr }, speed, ends, visual: 'none', source: unit, onHit: land });
           },
           onEnd({ battle, unit, skill }) {
             const h = unit.mem.anchorHome;

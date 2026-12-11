@@ -39,7 +39,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pathToFileURL } from 'node:url'; // local patch (script guard)
 import { isDeepStrictEqual } from 'node:util';
-import { MOUNT_POSES_FILE, shotPoses } from './assets/mount-poses.mjs';
+import { MOUNT_POSES_FILE, fliesFromPoint, shotPoses } from './assets/mount-poses.mjs';
 import { Grid, DEPLOY_REFUSED_TILES, HAND_TILES } from '../server/sim/grid.js';
 import { TRIG_SORTS } from '../server/sim/targeting.js';
 import { ENEMY_COLLIDER_RADIUS } from '../server/sim/constants.js';
@@ -3705,9 +3705,29 @@ function opShot(ctx, charId, charSkills) {
   }
   // (2026-12-09) a timed skill's own projectile, by skill index (null for the others): the one its prefab's ability throws
   // — the kit flies it at its `speed` (미스 크리스틴 S2's spirit, 截云 S2's disc) and the view on its arc (fxgame.js skillShotOut)
-  const throws = charSkills.map((sk) => ownShot(sk, true));
+  // `clip` / `at`: the clip and clip time it leaves at (throwClip; opMounts turns them into its `from`)
+  const throws = charSkills.map((sk) => {
+    const s = ownShot(sk, true);
+    return s && fliesFromPoint(s) ? { ...s, ...throwClip(ctx, charId, sk) } : s;
+  });
   const thrown = throws.some(Boolean) ? { throws } : {};
   return base || skills.some(Boolean) || throws.some(Boolean) ? { base, skills, ...thrown } : null;
+}
+
+/**
+ * The clip a timed skill's own ability plays and the clip time its projectile leaves at (skill_cast.py's row: its
+ * `_animKey`, or the begin clip of its ThreePartChannelingAnimation; `_preDelay`, or with `_waitForAttackEvent` the clip's
+ * OnAttack frame) → { clip, at }, the pose opMounts needs. Throws on one it cannot time.
+ */
+function throwClip(ctx, charId, sk) {
+  const prefab = ctx.skillTable?.[sk?.skillId]?.levels?.at?.(-1)?.prefabId ?? sk?.skillId;
+  const row = ctx.skillCast?.skills?.[prefab];
+  if (!row) return null;   // (no local table: no `from` either)
+  const ab = row.ability;
+  const clip = ab?.anim || ab?.chan?.begin;
+  const at = ab?.wait === 0 ? ab.pre : ctx.manifest?.chars?.[charId]?.spine?.front?.hits?.[clip]?.[0];
+  if (!clip || !Number.isFinite(at)) throw new Error(`${charId} ${sk.skillId}: no clip and time for the projectile it throws (${JSON.stringify(ab)?.slice(0, 200)}) — tools/assets/local-skill-cast.json, docs/rules/sim.md 「투사체의 출발·도착 점」`);
+  return { clip, at: Math.round(at * 1000) / 1000 };
 }
 
 /**
@@ -3722,7 +3742,7 @@ const mountTiles = (p, sc = null) => {
 /**
  * Where each flying shot of opShot's `shot` leaves the shooter's default model (skins do not change the battle) → the shot's
  * `from` { F: [du, dv], B?: [du, dv] }: the mount point (`mount`) at the strike of the mode's attack clip, in tiles on the
- * model from its root — du along the Front model's facing (mirrored when it faces left), dv up the model; B the Back model
+ * model from its root (a timed skill's own throw at its own clip and time, throwClip) — du along the Front model's facing (mirrored when it faces left), dv up the model; B the Back model
  * (absent: the Front one's). `GROUND` leaves the feet ([0, 0]). Poses: tools/assets/op-mount-poses.json
  * (tools/assets/mount-poses.mjs — the bone the point follows, posed in that clip; the prefab's saved spot is the pose it was
  * saved in, not the shot's). The official flight time is the board distance from it to the target's hit point (opHitAt) over
@@ -3733,7 +3753,7 @@ const mountTiles = (p, sc = null) => {
 function opMounts(ctx, spine, shot, attackAnim) {
   const poses = ctx.mountPoses;
   if (!shot || !poses) return shot;
-  const recs = [shot.base, ...(shot.skills || [])];
+  const recs = [shot.base, ...(shot.skills || []), ...(shot.throws || [])];
   const need = shotPoses(spine, shot, attackAnim);
   let k = 0;
   for (const s of recs) {

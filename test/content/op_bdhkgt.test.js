@@ -9,13 +9,13 @@ import { ACT3, ACT3_ON_BASE_FIELD, field, done, cast, pieceRec } from '../helper
 import { enemyRec } from '../helpers/battleHarness.js';
 import { legalTileFor, makeMatch } from '../match/harness.js';
 import { checkLoadout } from '../../shared/protocol.js';
-import { S2_PRE_DELAY } from '../../server/sim/content/kits/ops/op-bdhkgt.js';
 
 const CHAR = 'char_4078_bdhkgt';
 const A = 'chess_char_2_24_a', B = 'chess_char_2_24_b';
 const FORMS = [A, B];
 // the disc's AdvancedMovement `_speed` 11, which the kit reads from the record (tools/build-data.mjs opShot `throws`)
 const DISC_SPEED = ACT3.chess[A].shot.throws[1].speed;
+const S2_PRE_DELAY = ACT3.chess[A].skills[1].cast.pre;
 const S1 = 'skchr_bdhkgt_1', S2 = 'skchr_bdhkgt_2';
 const near = (a, b, m, e = 1e-6) => assert.ok(Math.abs(a - b) < e * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const bbOf = (id, sk) => pieceRec(id, sk === S1 ? 0 : 1).skills.find((s) => s.skillId === sk).bb;
@@ -76,7 +76,7 @@ test('S2: the disc flies 3 tiles ahead hitting every enemy around it on its way 
     near(slow.mods.moveMul, 1 + b.move_speed, `${id}: move speed`);
     const swings = h.hooksOf('damaged').filter((c) => c.source === u && !c.dmg?.tags?.includes('bdhkgt:disc')).length;
     h.run(4.7);
-    assert.equal(discHits(h, on).length, 6, `${id}: again every 1 s (_keepAlreadyHitTime)`);
+    assert.equal(discHits(h, on).length, 5, `${id}: again 31 turns after the last (_keepAlreadyHitTime 1 s)`);   // (0.3 + 4.7 s: turns 0, 31, 62, 93, 124)
     assert.equal(discHits(h, out).length, 0, `${id}: not the one outside`);
     assert.equal(h.hooksOf('damaged').filter((c) => c.source === u && !c.dmg?.tags?.includes('bdhkgt:disc')).length, swings, `${id}: no attack meanwhile`);
     assert.ok(u.skill.active, `${id}: still on`);
