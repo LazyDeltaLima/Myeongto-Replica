@@ -63,6 +63,17 @@ test('an operator\'s swing plays its clip once from the start at the official sp
   assert.ok(Math.abs(track(a).timeScale - 0.5) < 1e-6);
 });
 
+test('a swing that strikes off its clip\'s OnAttack frame (the sim\'s 12th field, its clip scale) plays at 1 / scale, not fitted to the strike — 伊芙利特 S2 炎爆 (docs/rules/sim.md 「즉발 스킬의 시전」)', () => {
+  const a = actor(assets.chars[CAPER].spine.front);
+  // `_waitForAttackEvent` off: the strike at the ability's `_preDelay` 1.25 s, the clip at its own speed (scale 1)
+  assert.ok(a.swing(1.25, null, false, null, 1));
+  assert.equal(track(a).timeScale, 1, 'its own speed (fitting the 0.533 s frame to 1.25 s played it at 0.43×)');
+  assert.equal(a.swingElapsed()?.scale, 1, 'a model swapped mid-swing carries the scale over');
+  const b = actor(assets.chars[CAPER].spine.front);
+  assert.ok(b.swing(0.4, null, false, null, 0.8));
+  assert.ok(Math.abs(track(b).timeScale - 1.25) < 1e-9, 'scale 0.8: 1.25×');
+});
+
 test('a swing without a strike frame strikes as the clip ends; no wind-up (0) or no clip: nothing started (the \'atk\' path shows it)', () => {
   const entry = assets.chars[CAPER].spine.front;
   const a = actor({ ...entry, hits: {} });

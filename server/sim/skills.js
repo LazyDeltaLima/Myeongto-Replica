@@ -1086,12 +1086,15 @@ export class SkillRuntime {
    * clip (`DoAttach` writes `Entity.GetAnimationTime(_animKey)` into `_cooldown`; [ASSUMED] the attack interval when the
    * skeleton has no such clip), 2 / 3 `cd` — is its cooldown; its clip plays scaled to `t` within [MIN_ANIM_SCALE,
    * `max`] as an attack's (ai.js attackTiming): `action` = scale × clip (no clip known: `t`), `strike` = its OnAttack
-   * frame × scale (`wait` off: `pre` × scale; no OnAttack frame: the action's end). No skill ability: all 0.
-   * @returns {{ action: number, strike: number, cooldown: number }}
+   * frame × scale (`wait` off: `pre` × scale; no OnAttack frame: the action's end). No skill ability: all 0. `scale`: the
+   * clip's (`m_animScale`, the clip plays at 1 / scale; 1 without a clip).
+   * @param {{ action: number, strike: number, cooldown: number, scale?: number }} [out]
+   * @returns {{ action: number, strike: number, cooldown: number, scale?: number }}
    */
-  castTiming(out = { action: 0, strike: 0, cooldown: 0 }) {
+  castTiming(out = { action: 0, strike: 0, cooldown: 0, scale: 1 }) {
     const c = this.cast;
     const iv = this.unit.s?.interval > 0 ? this.unit.s.interval : 0;
+    out.scale = 1;
     if (!c || c.time == null) { out.action = 0; out.strike = 0; out.cooldown = 0; return out; }
     const t = c.time === 1 ? (c.dur ?? iv) : c.time === 2 || c.time === 3 ? c.cd : iv;
     let action = t, strike;
@@ -1101,6 +1104,7 @@ export class SkillRuntime {
       if (scale > c.max) scale = c.max;
       action = c.hold ? t : scale * c.dur;
       strike = c.wait ? (c.hit != null ? c.hit * scale : action) : Math.min(action, c.pre * scale);
+      out.scale = scale;
     } else strike = c.wait ? action : Math.min(action, c.pre);
     out.action = action;
     out.strike = strike;

@@ -838,10 +838,13 @@ export class SpineActor {
    * (attack). `first`: the sim opened this swing with its first-attack begin (the 'swing' event's 8th field). `signal`: the
    * child ability the sim casts in its place (the 9th field); a clip the role names for it is the whole swing (折桠 S2's
    * FirstAttack `Skill_2_Begin`, 慕斯's double attack `Attack_2`). Returns false when nothing was started (stunned, dying, a
-   * change clip, no attack clip, no wind-up — the 'atk' path then shows the strike as before).
-   * @param {number} windup @param {string | null} [alt] @param {unknown} [first] @param {unknown} [signal]
+   * change clip, no attack clip, no wind-up — the 'atk' path then shows the strike as before). `scale`: the sim's clip
+   * scale of a swing whose strike is not its clip's OnAttack frame (the 'swing' event's 12th field — an ability with
+   * `_waitForAttackEvent` off strikes at its `_preDelay`: 伊芙利特 S2's 炎爆 plays `Attack` at its own speed and strikes
+   * 1.25 s in); the clip then plays at 1 / scale, not fitted to the wind-up.
+   * @param {number} windup @param {string | null} [alt] @param {unknown} [first] @param {unknown} [signal] @param {unknown} [scale]
    */
-  swing(windup, alt = null, first = false, signal = null) {
+  swing(windup, alt = null, first = false, signal = null, scale = null) {
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || this.mode === 'held' || this.mode === 'chant' || this.mode === 'aim' || !(windup > 0)) return false;
     if (this._endPlaying()) return false; // local patch
     const clip = this._attackClip();
@@ -854,19 +857,21 @@ export class SpineActor {
     const hits = this.entry.hits && this.entry.hits[name];
     // the strike frame; a clip with no OnAttack event strikes as the swing ends (the sim's attackTiming)
     const hit = Array.isArray(hits) && hits.length && Number.isFinite(hits[0]) ? clampN(hits[0], 0, loopDur) : loopDur;
-    if (!(hit > 0)) return false;
+    const rate = typeof scale === 'number' && scale > 0 ? scale : null;
+    if (!(hit > 0) && !rate) return false;
     // the first swing of a spell of attacks opens on the role's begin clip (the client's ThreePartOneshotAnimation
     // `_onlyPlayBeginAnimWhenFirstAttack`, the sim's `first`): begin and attack clip share the wind-up, as the client
     // scales them together and the sim strikes after both (server/sim/ai.js attackTiming)
     const begin = own ? null : this._firstBegin(clip, !!first);
     const lead = begin ? this.dur(begin) : 0;
-    const ts = swingSpeed(hit + lead, windup);
+    const ts = rate ? clampN(1 / rate, 0.1, 10) : swingSpeed(hit + lead, windup);
     this.mode = 'attack';
     this.attackUntil = this.clock + (lead + loopDur) / ts + SWING_HOLD;
     this.swingUntil = this.attackUntil;
     this.swingAt = this.clock;
     this.swingWindup = windup;
     this.swingFirst = !!first;
+    this.swingScale = rate;
     /** @type {string | null} */
     this.swingSignal = own ? /** @type {string} */ (signal) : null;
     this.windUntil = null;
@@ -898,7 +903,7 @@ export class SpineActor {
    */
   swingElapsed() {
     return this._swinging() && this.swingAt != null
-      ? { windup: this.swingWindup, elapsed: Math.max(0, this.clock - this.swingAt), alt: this.alt?.name ?? null, combat: this.combatHit, first: this.swingFirst, signal: this.swingSignal ?? null } : null;
+      ? { windup: this.swingWindup, elapsed: Math.max(0, this.clock - this.swingAt), alt: this.alt?.name ?? null, combat: this.combatHit, first: this.swingFirst, signal: this.swingSignal ?? null, scale: this.swingScale ?? null } : null;
   }
 
   /** A swing's clip is playing (swing): the 'atk' events of its strike, and any other attack meanwhile, leave it alone. */

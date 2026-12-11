@@ -265,6 +265,11 @@ function tickAlly(b, u, dt) {
   const mode = attackModeOf(u);   // (a skill cast at this check switched it: the cooldown is this mode's)
   const first = u.atkSpell !== state || (mode !== u.atkMode && u.atkMode !== undefined && restartsFsm(u, u.atkMode, mode));
   const t = attackTiming(u, TIMING, first, prof._fortressMelee === false);
+  // an attack a 'replace' cast took over that the kit plays as an attack override (spec.attack): `Character.get_attack` is
+  // the registered replacement, the skill ability, so the swing is that ability's (replacementTiming) — not the attack's
+  // clip, and no begin clip of the attack's ThreePart component; the cooldown stays the attack interval below
+  const repl = replacementTiming(u, prof, sk);
+  if (repl) { t.strike = repl.strike; t.action = repl.action; t.begun = false; t.scale = /** @type {number} */ (repl.scale); }
   u.atkSpell = state;
   u.atkMode = mode;
   u.atkSpellExit = b.time + t.action + (attackClipOf(u)?.esc ?? 0);
@@ -278,6 +283,10 @@ function tickAlly(b, u, dt) {
   if (face != null) { swingEv.push(base, face); u.faced = true; u.faceTgt = targets[0] ?? null; } else if (base || combat || fa) swingEv.push(base);
   if (combat || fa) { if (swingEv.length < 6) swingEv.push(null); swingEv.push(combat); }
   if (fa) swingEv.push(fa);
+  // the 12th field: the clip scale (the clip plays at 1 / scale) of a swing whose strike is not its clip's OnAttack frame
+  // (`_waitForAttackEvent` off: the ability's `_preDelay` — 伊芙利特 S2's 炎爆, `Attack` at its own speed, its strike at
+  // 1.25 s), which the view cannot fit to the strike (render/spine.js swing); the fields before it are padded
+  let offFrame = offFrameScale(repl ? /** @type {SkillRuntime} */ (sk).cast : attackClipOf(u), prof._fortressMelee === false, t.scale);
   // a talent ability the client casts instead of this attack (a mode talent with `_isModeTalent` and `_probKey`: 寒芒克洛丝's
   // 中的 arrow) is chosen as the swing starts: the hook 'swing' sets `signal` — the 9th field, carried by its 'atk' events
   // and its hits' damage (`dmg.signal`). The sounds of that ability come with it (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」):
@@ -300,6 +309,7 @@ function tickAlly(b, u, dt) {
     if (c.timing) {
       strike = c.timing.strike; action = c.timing.action;
       swingEv[2] = roundMs(strike);
+      offFrame = null;
       u.atkCd = c.timing.cooldown;
       u.atkSpellExit = b.time + action + (attackClipOf(u)?.esc ?? 0);
     }
@@ -315,12 +325,13 @@ function tickAlly(b, u, dt) {
     swingEv.push(1);
   }
   if (!signal) k = soundsOf(prof.swingK, b, u, prof);   // the sounds an attack of its own starts beside its START cues
-  if (k != null) {
+  if (k != null || offFrame != null) {
     const pad = [base, null, combat, fa, null];
     while (swingEv.length < 9) swingEv.push(pad[swingEv.length - 4]);
     if (swingEv.length < 10) swingEv.push(0);
     swingEv.push(k);
   }
+  if (offFrame != null) swingEv.push(roundMs(offFrame));
   b._ev(swingEv);
   // a 'replace' cast the kit plays as an attack override: its prefab's ON_CAST_START owner effects come as this swing starts
   if (castSwing && sk.cast?.mode === 'replace') sk._call('onCastStart', { targets });
@@ -361,6 +372,40 @@ function startReplacement(b, u, sk) {
   // onStart / onStrike). A swing cut before its strike keeps them (docs/rules/sim.md 「즉발 스킬의 시전」)
   sk._call('onCastStart');
   if (!(t.strike > 1e-9)) allyStrike(b, u, effectiveProfile(u));
+}
+
+const REPL_T = { action: 0, strike: 0, cooldown: 0, scale: 1 };
+
+/**
+ * The timing of the attack an instant / charge 'replace' cast took over when its kit plays it as an attack override
+ * (`spec.attack`, the profile's `isSkill`; the swing that the cast waits for — `pending`): the client's `Character.get_attack`
+ * returns the registered replacement (`ReplacementSkill.ApplyModification` → `Character.RegisterReplacement`), so the attack
+ * state casts the skill ability, timed by its own `_timeMode` / clip / `_maxAnimScale` / `_waitForAttackEvent` / `_preDelay`
+ * (`AbstractAnimatedAbility.UpdatePlaybackSpeed`, `DoAttach`: SkillRuntime.castTiming — 伊芙利特 S2's 炎爆 `_timeMode` 1 plays
+ * `Attack` 1.3 s at its own speed and strikes at `_preDelay` 1.25 s; 狡狐 S1's `Skill_1` 0.567 s frame). The cooldown is the
+ * attack interval all the same (`ApplyModification` matched the skill ability's timer to the attack's — `UpdateCooldownToMatch`).
+ * Null for any other swing, and for a skill whose cast enters an attack mode of its own (the data's `attackAnim.skills[i]`:
+ * 斥罪 S1's 蓄力, 薇薇安娜 S1, 锏 S1), which keeps that mode's record [ASSUMED: the mode's `_replaceAnimPairs` may rename the
+ * skill ability's clip key — not read].
+ * @param {Unit} u @param {AttackProfile} prof @param {SkillRuntime | null | undefined} sk
+ */
+function replacementTiming(u, prof, sk) {
+  if (!prof.isSkill || !sk || !sk.active || sk.isTimed || !sk.pending || sk.cast?.mode !== 'replace' || sk.cast.time == null) return null;
+  const a = u.def?.attackAnim;
+  if (a && 'base' in a && attackRecordOf(u) !== a.base) return null;
+  return sk.castTiming(REPL_T);
+}
+
+/**
+ * The clip scale of a swing timed by record `rec` (an attack record, or a skill ability's `cast`) when its strike is not
+ * the clip's OnAttack frame (`wait` off: `_preDelay`), else null — the 'swing' event's 12th field. A record that plays no
+ * clip (`noClip`) has none.
+ * @param {Record<string, any> | null | undefined} rec any: a data record @param {boolean} ranged @param {number} scale
+ */
+function offFrameScale(rec, ranged, scale) {
+  const r = ranged && rec?.ranged ? rec.ranged : rec;
+  if (!r || r.noClip || !(r.dur > 0) || !(r.wait === 0 || r.wait === false)) return null;
+  return scale > 0 ? scale : null;
 }
 
 /**

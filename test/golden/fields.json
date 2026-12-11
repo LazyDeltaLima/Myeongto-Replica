@@ -1482,13 +1482,13 @@
         ["p1",10,"op","chess_char_4_02_b",2,"uniequip_002_mostma",1864.5,1,782,1,51144,3791,62,21,1],
         ["p2",11,"op","chess_char_4_11_b",1,"uniequip_002_cathy",0,0,661,0,6,7945,528,6,1],
         ["p2",12,"op","chess_char_4_04_b",1,"uniequip_002_ines",2363.9,1,32,3,232939,0,0,261,7],
-        ["p2",13,"op","chess_char_4_07_b",1,"uniequip_002_bpipe",0,0,746,0,6132,9203,1863,11,7],
+        ["p2",13,"op","chess_char_4_07_b",1,"uniequip_002_bpipe",0,0,746,0,5709,9203,1863,11,7],
         ["p2",14,"op","chess_char_4_16_b",2,"uniequip_002_texas2",1780.9,1,523,0,96683,8821,1482,189,8],
         ["p2",15,"op","chess_char_4_09_b",1,"uniequip_002_mizuki",0,0,573,0,122496,6519,408,35,3],
         ["p2",16,"op","chess_char_4_06_b",1,"uniequip_002_kroos2",0,0,596,0,64550,3601,167,85,1],
         ["p2",17,"op","chess_char_4_10_b",1,"uniequip_002_aroma",0,0,552,0,17117,3929,268,17,2],
         ["p2",18,"op","chess_char_4_12_b",2,"uniequip_002_glady",2455.2,1,568,0,37382,3908,1453,55,4],
-        ["p2",19,"op","chess_char_4_13_b",1,"uniequip_002_gnosis",1001.5,1,4,1,14803,9207,8021,73,14],
+        ["p2",19,"op","chess_char_4_13_b",1,"uniequip_002_gnosis",1001.5,1,4,1,15226,9207,8021,73,14],
         ["p2",20,"op","chess_char_4_14_b",1,"uniequip_002_lionhd",0,0,592,1,37842,3789,212,26,6],
         ["p2",21,"token","token_10041_cathy_catsld",null,null,100,0,662,0,0,0,0,0,null],
         ["p2",22,"token","token_10041_cathy_catsld",null,null,100,0,24,0,0,0,0,0,null],
@@ -1555,7 +1555,7 @@
         "weightless": 2,
         "zone": 147
       },
-      "snaps": "4bdc83a1 0f8b9f0f a7f40baa 68bd3a55 e026a9d2 28bd7314 705ad73e a3df1dd1 78e9f3f5 b17e5abb 52df40fd 777d3f50 dae1c6b4 5a679618 11c3ec5d f9d5a478 496b417a 79693519 5d274997 23433915"
+      "snaps": "4bdc83a1 0f8b9f0f a7f40baa bb49df99 ae351ca5 812c95fb 74a81001 51afc7fe 9e82c2f2 b4ed8c94 3b834d66 f15d7c27 261950b3 f20002f7 e45f8516 2a19baaf 62b9566d cf5c7aee 8a3fb3a4 809df63a"
     },
     "hidden-boss_10-solo": {
       "about": "假想敌：管 solo pool 7600000: chess_char_4_17_b chess_char_4_18_b chess_char_4_23_b chess_char_4_19_b chess_char_4_22_b chess_char_4_20_b chess_char_4_21_b chess_char_4_24_b chess_char_4_25_b chess_char_4_26_b",
