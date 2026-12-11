@@ -458,7 +458,7 @@ export function dragDamage(battle, unit, e, tb) {
     const d = drags.get(e), moved = d ? e.slid - d.from : 0;
     if (!d || !(moved > 0) || !e.alive) return;
     d.from = e.slid;
-    battle.dealDamage(unit, e, { amount: value * moved, type: 'arts', isSkill: true, canDodge: false, tags: ['drag'], k: [] });
+    battle.dealDamage(unit, e, { amount: value * moved, type: 'arts', isSkill: true, tags: ['drag'], k: [] });   // (dodged as any arts damage: the node's modifier has no `ignoreMissFlag`)
   };
   const end = () => { drags.get(e)?.timer.cancel(); drags.delete(e); };
   return {

@@ -103,7 +103,8 @@ export class BattleDisplacement {
    * The call is the step the projectile reaches the enemy in: the first force acts `first` steps later and the pull ends
    * on the lifeTurns(time)-th turn after it. `then` is a second pull that follows the first (the 捕网's two parts).
    * `onStart()` runs as the pull takes hold of the enemy (`Enemy.BeginPull`: not on one no pull moves). `onEnd(moved)` runs once as the projectile stops — also when nothing moved (no force, 失衡免疫, a leader) — with the
-   * tiles travelled; not when the battle let the enemy go. A pull whose `source` is gone stops.
+   * tiles travelled; not when the battle let the enemy go. A pull whose `source` is gone stops. Returns the pull's record, whose
+   * `done` turns true as it ends either way (linkcast.js waits for it), or undefined for no living enemy.
    * @param {Unit} e
    * @param {number} force
    * @param {{ to: { x: number, y: number }, source?: Unit | null, center?: { x: number, y: number } | null, reach?: number,
@@ -120,12 +121,19 @@ export class BattleDisplacement {
     body.list.push({
       f, source, seq: source ? source.deploySeq : 0, center, reach, onStart, onEnd, still, moved: 0, held: false, stilled: false,
       part: part(to, time, stopThere), next: then ? part(then.to, then.time, !!then.stopThere) : null,
-      start: this.tickCount + first, end: 0, r0: 0,
+      start: this.tickCount + first, end: 0, r0: 0, done: false,
     });
     const src = body.list[body.list.length - 1];
     if (turns > 0) src.part.turns = turns;
     src.end = this.tickCount + src.part.turns;
     src.r0 = hypot(e.x - src.part.x, e.y - src.part.y);
+    return src;
+  }
+
+  /** End pull `p` (pull's record) in this step, as if its time were out: its projectile was interrupted. @param {NonNullable<Unit['pulled']>['list'][number]} p @this {Battle} */
+  stopPull(p) {
+    p.next = null;
+    p.end = this.tickCount;
   }
 
   /**
@@ -143,6 +151,7 @@ export class BattleDisplacement {
       const forced = b.on && !(/** @type {number} */ (e.unbalanceUntil) > this.time);   // 浮空, a 重生: a forced state switch
       if (!e.alive || e.hidden || forced) {
         const left = b.list;
+        for (const p of left) p.done = true;
         e.pulled = null;
         if (e.alive) for (const p of left) p.onEnd?.(p.moved);
         continue;
@@ -187,6 +196,7 @@ export class BattleDisplacement {
       }
       if (b.on && !holds) { b.vx = b.vy = 0; b.kicks = []; b.floor = 0; }   // 失衡免疫 ends the state at once
       if (over.length) {
+        for (const p of over) p.done = true;
         if (b.list.length === 1 && b.list[0].still && b.list[0].held) b.vx = b.vy = 0;
         b.list = b.list.filter((p) => !over.includes(p));
       }
@@ -263,7 +273,7 @@ export class BattleDisplacement {
   pullToFront(e, unit, force, { origin = PULL_ORIGIN, onEnd = null, ...opts } = {}) {
     if (!unit) return;
     const f = Array.isArray(unit.fwd) ? unit.fwd : [0, 1];
-    this.pull(e, force, {
+    return this.pull(e, force, {
       ...opts, to: { x: unit.x + f[1] * origin, y: unit.y + f[0] * origin }, source: unit, center: unit,
       onEnd: (moved) => { onEnd?.(moved); if (e.alive) this.searchBlockeeImmediate(unit); },
     });
@@ -293,7 +303,7 @@ export class BattleDisplacement {
    */
   netToFront(e, unit, force, { at, firstTime, time, onStart, onEnd }) {
     const f = Array.isArray(unit.fwd) ? unit.fwd : [0, 1], off = NET_OFFSET + this.rng.range(0, NET_RANDOM);
-    this.pull(e, force, {
+    return this.pull(e, force, {
       to: at, time: firstTime, then: { to: { x: unit.x + f[1] * off, y: unit.y + f[0] * off }, time, stopThere: true }, source: unit, center: unit, onStart,
       onEnd: (moved) => { onEnd?.(moved); if (e.alive) this.searchBlockeeImmediate(unit); },
     });

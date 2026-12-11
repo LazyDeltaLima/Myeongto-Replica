@@ -34,7 +34,7 @@ const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove
  * (null: the strike picks them), the strike's selection and, for an ally, the profile it was swung with.
  * @typedef {{ x: number, y: number, turns: number, stops: boolean }} PullPart the point a pull aims at, its steps, whether it ends there
  * @typedef {{ f: number, source: Unit | null, seq: number, center: { x: number, y: number } | null, reach: number, onStart: (() => void) | null, onEnd: ((moved: number) => void) | null,
- *   moved: number, held: boolean, stilled: boolean, still: boolean, part: PullPart, next: PullPart | null, start: number, end: number, r0: number }} Pull
+ *   moved: number, held: boolean, stilled: boolean, still: boolean, part: PullPart, next: PullPart | null, start: number, end: number, r0: number, done: boolean }} Pull
  * @typedef {{ vx: number, vy: number, on: boolean, floor: number, until: number, list: Pull[],
  *   kicks: Array<{ vx: number, vy: number, shot: boolean, at: number }>, walls: Array<() => void>, walled: boolean }} PulledBody an enemy's body while pushes and pulls move it
  * @typedef {{ left: number, targets: Unit[] | null, sel: number, isSkill?: boolean, signal?: string | null,
@@ -140,6 +140,7 @@ export class Unit {
     this.swing = /** @type {Swing | null} */ (null);          // a normal attack swung, its strike not reached yet (ai.js startSwing)
     this.swingOff = /** @type {Swing | null} */ (null);       // ai.js: a swing of a mode's attack a mode switch detached, playing on to its strike
     this.castLeft = 0;          // the rest of the swing after its strike (ai.js: the next swing waits for it)
+    this.linkCast = /** @type {import('./linkcast.js').LinkCast | null} */ (null);   // linkcast.js: the cast under way lasts until its projectiles are gone
     this.castSwing = false;     // ai.js: an enemy's `castLeft` is its normal swing's (not a skill cast's)
     this.mode = /** @type {string | null} */ (null);           // ai.js enemyMode: an enemy's prefab mode after its first (its attack ability), null = the first
     this.atkSpell = 0;          // ai.js: the attack (1) / combat (2) state its swings run in, 0 none — the next is a first attack

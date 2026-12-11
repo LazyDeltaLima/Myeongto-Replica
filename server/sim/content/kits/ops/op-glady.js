@@ -12,6 +12,7 @@ import { canUseAttack } from '../shared/funnel.js';
 import { hypot } from '../../../detmath.js';
 import { attachShot, pulseTurns } from '../../../projectiles.js';
 import { TICK } from '../../../constants.js';
+import { linkShot } from '../../../linkcast.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -48,7 +49,7 @@ export default withDefaults({
     // her pulls toward herself ride projectiles (HarpoonProjectile projectile_chr_glady_s1 / _s2, the S3 捕网
     // NetCatcherProjectile projectile_chr_glady_s3_3 — netPull below): one stopping on a living target makes her search at once
     const pullSelf = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ f) => {
-      if (e?.alive) battle.pullToFront(e, unit, selfForce(unit, e, f), dragDamage(battle, unit, e, tb));
+      if (e?.alive) linkShot(unit, battle.pullToFront(e, unit, selfForce(unit, e, f), dragDamage(battle, unit, e, tb)));   // (her cast lasts until it lets go)
     };
     // the closing 捕网 (NetCatcherProjectile projectile_chr_glady_s3_3, one per enemy within NET_R of the net's place — its
     // selector has no `_limitTargetNum`, so `_maxNum` 3 does not cap it: AdvancedSelector.SetData takes 128; docs/rules/sim.md

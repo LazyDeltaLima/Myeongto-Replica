@@ -198,6 +198,8 @@ export function normSkillCast(c) {
     wait: c.wait !== 0 && c.wait !== false,
     // a ThreePart component plays the clip: the action lasts the ability's time (skills.js castTiming)
     hold: c.hold === 1,
+    // the cast lasts until its projectiles are gone (linkcast.js)
+    link: normLink(c.link),
     // where the skill ability turns its unit as it is cast (ai.js castFace): as attackAnim `face`, absent = 1 its target
     face: Number.isInteger(c.face) && c.face >= 0 && c.face <= 4 ? c.face : 1,
     // the skill ability is cast at the unit's own place (a CastSkill with no `_trigger`): `face` 1 turns nothing (ai.js castFace)
@@ -211,6 +213,15 @@ export function normSkillCast(c) {
     // the projectile life its loop waits for and the minimum wait after it
     close: normClose(c.close),
   };
+}
+
+/**
+ * A clip record's `link` { end, post } (tools/build-data.mjs linkOf: its cast lasts until its projectiles are gone, linkcast.js), or null.
+ * @param {{ end?: unknown, post?: unknown } | null | undefined} c
+ */
+function normLink(c) {
+  const end = Number(c?.end), post = Number(c?.post);
+  return end > 0 && post >= 0 ? { end, post } : null;
 }
 
 /** data skill `cast.close` (tools/build-data.mjs closingChannel) → { begin, hit, end, life, post }, or null. @param {unknown} c */
@@ -421,6 +432,8 @@ export function normAttackAnim(a) {
     ...(a.combat ? { combat: normAttackAnim(a.combat) } : null),
     // the mode a running skill switches to on the way (ai.js attackClipOf `atkSub`)
     ...(a.sub ? { sub: normAttackAnim(a.sub) } : null),
+    // the swing lasts until its projectiles are gone (linkcast.js)
+    ...(a.link ? { link: normLink(a.link) } : null),
     // a summon's ability that plays no clip (ai.js attackTiming)
     ...(a.noClip ? { noClip: true } : null),
     // an enemy prefab's later modes {mode name: record, null = no attack ability} (ai.js enemyMode)

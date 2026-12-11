@@ -3484,6 +3484,12 @@ function opAttackAnim(ctx, charId, skillCount) {
   if (!t || !sp?.animations) return null;
   checkOpKeySpeeds(ctx, charId, t);
   const clipOf = (ab, fallback) => {
+    // a channel that waits for its projectiles (歌蕾蒂娅's S2 mode): the begin clip to its OnAttack frame; `dur` the begin + end clips, which scale together
+    if (ab?.link) {
+      const { begin, end } = ab.chan, h = sp.hits?.[begin]?.[0];
+      if (!(sp.animations[begin] > 0) || !(sp.animations[end] > 0) || !Number.isFinite(h)) throw new Error(`${charId}: the clips ${begin} / ${end} of its attack channel (or the begin's OnAttack frame) are not in the skeleton`);
+      return { clip: begin, dur: r3(sp.animations[begin] + sp.animations[end]), hit: h, ...linkOf(ab, sp.animations[end]), ...abilityTiming(ab), ...abilityFace(ab), ...(ab.det === 1 ? { det: 1 } : {}) };
+    }
     // `clip`: the skin's key table; the rest for a key the table does not name (the client plays no other clip then)
     for (const n of [ab?.clip, ab?.anim, ab?.anim ? `${ab.anim}_Loop` : null, fallback]) {
       const len = n ? sp.animations[n] : null;
@@ -3880,6 +3886,18 @@ function skillTrig(ctx, s, t) {
 }
 
 /**
+ * A channel ability that lasts until its projectiles are gone (attack_timing.py link_fields: 崖心 S1 / S2, 歌蕾蒂娅 S1 and her S2
+ * mode's attack, 乌尔比安 S1) → its clip record's `link` { end, post }: the end clip's length and the ability's
+ * `_minPostDelayWhenProjectileInvalid`, s (server/sim/linkcast.js, docs/rules/sim.md 「투사체를 기다리는 시전」). Stops on one whose
+ * time is not the attack interval: the engine would time it wrongly.
+ */
+function linkOf(a, end) {
+  if (!a?.link) return {};
+  if (a.time !== 0) throw new Error(`a channel that waits for its projectiles with _timeMode ${a.time} (${a.chan.begin}): only 0, the attack interval, is modelled — docs/rules/sim.md 「투사체를 기다리는 시전」`);
+  return { link: { end, post: a.link.post } };
+}
+
+/**
  * The closing channel of a skill whose sequence group ends on an ability that plays a ThreePartChannelingAnimation
  * (skill_cast.py chan_sub; 歌蕾蒂娅 S3's `FinalAttack`) → the skill record's `cast.close` (server/sim/skills.js closeTiming,
  * docs/rules/sim.md 「즉발 스킬의 시전」 글래디아 S3 끝 `FinalAttack`): `begin` / `end` the begin and end clip lengths and
@@ -3958,7 +3976,7 @@ function skillCast(ctx, charId, s) {
     // OnAttack frame ÷ its speed (ThreePartChannelingAnimation.UpdatePlaybackSpeed / DoPlayAnimation; 클리프하트 S1·S2)
     const sb = opClipSpeed(timing, a.chan.begin), se = opClipSpeed(timing, a.chan.end);
     const dur = len(a.chan.begin) + len(a.chan.end), hit = frame(a.chan.begin);
-    Object.assign(out, { clip: a.chan.begin, ...(sb === 1 && se === 1 ? { dur, hit } : { dur: r3(len(a.chan.begin) / sb + len(a.chan.end) / se), hit: r3(hit / sb) }), hold: 1 });
+    Object.assign(out, { clip: a.chan.begin, ...(sb === 1 && se === 1 ? { dur, hit } : { dur: r3(len(a.chan.begin) / sb + len(a.chan.end) / se), hit: r3(hit / sb) }), hold: 1, ...linkOf(a, r3(len(a.chan.end) / se)) });
     return Object.assign(out, abilityTiming({ max: 1, pre: a.pre, wait: a.wait }), abilityFace(a));
   }
   if (a.three && len(a.three.oneshot) > 0 && frame(a.three.oneshot) != null) {

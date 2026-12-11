@@ -2,6 +2,7 @@
 // Conventions of the tier-2 kits: ../shared/tier2.js; kit contract and rules: ../README.md.
 
 import { num, talentBb, traitBb, enemiesInGrid, toggleBuff, shotPath, dragDamage } from '../shared/tier1.js';
+import { linkShot } from '../../../linkcast.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -32,18 +33,16 @@ export default {
             unit.mem.slchanFoes = null;
             const shot = def?.shot?.skills?.[1], seq = unit.deploySeq;
             for (const e of foes) {
+              const stun = () => { if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit }); };
               const { speed, ends, flight } = shotPath(unit, shot, e);
               battle.fx('pull', { x: e.x, y: e.y, id: e.id, fromX: e.x, fromY: e.y, src: unit.id, flight });   // src: her harpoon's trail (render), `flight` s long
-              battle.addProjectile({ from: unit, target: e, speed, ends, visual: 'none', source: unit, fixed: true, onHit: () => {
-                if (!unit.alive || unit.deploySeq !== seq) return;   // it stopped as she fell (`stopWhenSourceInvalid`)
+              linkShot(unit, battle.addProjectile({ from: unit, target: e, speed, ends, visual: 'none', source: unit, fixed: true, onWipe: stun, onHit: () => {
+                if (!unit.alive || unit.deploySeq !== seq) return;
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'true', isSkill: true, tags: ['skill'] });
                 if (!e.alive) return;
                 const drag = dragDamage(battle, unit, e, tb);
-                battle.pullToFront(e, unit, force, { onStart: drag.onStart, onEnd: () => {
-                  drag.onEnd?.();
-                  if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });
-                } });
-              } });
+                linkShot(unit, battle.pullToFront(e, unit, force, { onStart: drag.onStart, onEnd: () => { drag.onEnd?.(); stun(); } }));
+              } }));
             }
           },
         },

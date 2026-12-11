@@ -136,8 +136,22 @@ def mode_paths(tree):
     return [by_pid.get(r.get('m_PathID')) or '' for r in root['_modes']]
 
 
-def under(tree, base):
-    """{path relative to `base`: ability fields} of the animated abilities below GameObject `base`."""
+def link_fields(d, ds):
+    """`chan` and `link` of an ability `d` that plays a ThreePartChannelingAnimation among the MonoBehaviours `ds` of its
+    GameObject and waits for its projectiles: the clips {begin, loop, end} and { post: `_minPostDelayWhenProjectileInvalid` }.
+    Its loop lasts until the attack-finish event (`_waitForAttachFinishEvent`), which the ability sends once none of its
+    projectiles is valid (`_waitForProjectileInvalid`, `_fireAttackFinishWhenProjectileInvalid`); the ability then waits for the
+    end clip, `post` s at most or what is left of its time (`_waitForAnimEndWhenProjectileInvalid`; RangedAttack.
+    OnWaitForPostDelay, docs/rules/sim.md 「투사체를 기다리는 시전」). {} for any other ability."""
+    ch = chan_fields(ds)
+    if d.get('_animKey') or not ch or not ch.get('wait') or not all(d.get(f) for f in (
+            '_waitForProjectileInvalid', '_fireAttackFinishWhenProjectileInvalid', '_waitForAnimEndWhenProjectileInvalid')):
+        return {}
+    return {'chan': {k: ch.get(k) or '' for k in ('begin', 'loop', 'end')}, 'link': {'post': num(d.get('_minPostDelayWhenProjectileInvalid') or 0)}}
+
+
+def under(tree, base, links=False):
+    """{path relative to `base`: ability fields} of the animated abilities below GameObject `base` (`links`: with link_fields)."""
     out, three, turns = {}, {}, {}
     for gp, d, _ in tree:
         if not gp.startswith(base + '/'):
@@ -146,6 +160,8 @@ def under(tree, base):
         a = ability(d)
         if a is not None:
             a['_esc'] = d.get('_escapeTime')
+            if links:
+                a.update(link_fields(d, [x for g, x, _ in tree if g == gp]))
             out.setdefault(rel, a)
         # a ThreePartOneshotAnimation / CycleThreePartAnimation beside it plays the clips and sets their speed
         if isinstance(d.get('_oneshotAnim'), str) and d['_oneshotAnim']:
@@ -293,7 +309,7 @@ def modes_entry(tree):
         return None
     attack = []
     for p in modes:
-        cands = under(tree, p) if p else {}
+        cands = under(tree, p, links=True) if p else {}
         a = pick(cands) if p else None
         # a 要塞's group: `pick` takes its melee child, a ranged swing plays `Body/Attack/RangedAttack`'s clip
         ranged = cands.get('Body/Attack/RangedAttack')

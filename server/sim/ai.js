@@ -43,6 +43,7 @@ import { moveFeared, endFear } from './fear.js';
 import { legField, legX, legY, tileKey, steerStep, walkCursor, inWallTile, REACH_SQ } from './walk.js';
 import { hypot, powi } from './detmath.js';
 import { lifeTurns } from './projectiles.js';
+import { openLinkCast, linkShot, tickLinkCast } from './linkcast.js';
 import { bodyInRange } from './body.js';
 import { shotEnds } from '../../shared/shotFlight.js';
 /** @import { Battle } from './Battle.js' */
@@ -141,6 +142,7 @@ export function attackCountdown(cd, dt) {
 export function updateAlly(b, u, dt) {
   noteAttackEnd(b, u);   // (a cut from outside since the last tick: a kit, a retreat …)
   tickAlly(b, u, dt);
+  if (u.linkCast) tickLinkCast(b, u);
   noteAttackEnd(b, u);
 }
 
@@ -334,6 +336,9 @@ function tickAlly(b, u, dt) {
   noteAttackEnd(b, u);   // (the last cast's end, this tick)
   u.atkCast = true;
   u.castLeft = action;
+  // (a harpoon's attack lasts until the harpoons are gone: the mode's own, or the skill ability's of a 'replace' cast)
+  const link = castSwing && sk.cast?.mode === 'replace' ? (sk.cast.link ? sk.cast : null) : attackClipOf(u);
+  if (link?.link) openLinkCast(b, u, link.link, /** @type {number} */ (link.dur), false);
   u.swing = { left: strike, targets, sel: prof.strikeSel ?? t.sel, isSkill: !!prof.isSkill, signal, k: strikeK, prof };
   if (!(strike > 1e-9)) allyStrike(b, u, prof);
 }
@@ -993,8 +998,8 @@ export function performAttack(b, u, prof, targets, opts = null) {
     } else if (ranged && foe) {
       const speed = shot ? shot.speed : (/** @type {Readonly<Record<string, number>>} */ (PROJECTILE_SPEEDS)[prof.projectile] ?? PROJECTILE_SPEED);
       // projectiles land even if the shooter died meanwhile (damage is credited to it)
-      b.addProjectile({ from: u, target: t, speed, visual: prof.projectile, source: u, hitDead: prof.splashRadius > 0, wait: shot?.wait, ends: shotEndsOf(u, t, shot),
-        onHit: (/** @type {ShotHit} */ c) => resolveHit(b, u, prof, c.target, c.projectile?.cachedAtk ? { ...info, cachedAtk: c.projectile.cachedAtk } : info, c.x, c.y) });
+      linkShot(u, b.addProjectile({ from: u, target: t, speed, visual: prof.projectile, source: u, hitDead: prof.splashRadius > 0, wait: shot?.wait, ends: shotEndsOf(u, t, shot),
+        onHit: (/** @type {ShotHit} */ c) => resolveHit(b, u, prof, c.target, c.projectile?.cachedAtk ? { ...info, cachedAtk: c.projectile.cachedAtk } : info, c.x, c.y) }));
     } else if (prof._fortressMelee && prof.splashRadius > 0 && opShot(u, t) === NO_FLIGHT) {
       // a 要塞's blow at the enemy it blocks, where its mode's blocked attack fires no projectile (the official
       // MeleeAttack / BlockedMeleeAttack of 号角's Default and S3, 灰毫's Default: shot `combat`): a plain melee hit, no

@@ -21,6 +21,7 @@ import { unitInfo } from '../snapshot.js';
 import { soundsOf } from '../damage.js';
 import { fin } from './util.js';
 import { roundHalfEven } from '../detmath.js';
+import { tickLinkCast } from '../linkcast.js';
 
 /** A unit's `delayToRecycle` without a specific 「Die」 clip: the `Character` / `Enemy` constructors' 1 s. */
 const RECYCLE_DELAY = 1;
@@ -208,6 +209,7 @@ export class BattleDeploy {
     unit.alive = false;
     unit.removeReason = reason;
     unit.deployed = false;
+    if (unit.linkCast) tickLinkCast(this, unit);   // (what its cast waits for stops with it)
     unit.deathAt = this.time;
     // while the removal bookkeeping runs, a skill onEnd handler must not redeploy the unit (it would come back
     // alive but without its tile in _occ, its buffs wiped and a respawn timer pending) — redeploy from `death` instead

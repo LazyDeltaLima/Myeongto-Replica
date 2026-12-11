@@ -2,6 +2,7 @@
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
 import { COLS } from '../../../constants.js';
+import { linkShot } from '../../../linkcast.js';
 import { frontOf } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
 import { holdInvincible } from '../../tokens.js';
@@ -154,12 +155,12 @@ export default {
             for (const e of net.foes) {
               if (!e.alive) continue;
               const eseq = e.deploySeq;
-              battle.addProjectile({ from: unit, to: at, speed, ends, visual: 'none', source: unit, fixed: true, onHit: () => {
+              linkShot(unit, battle.addProjectile({ from: unit, to: at, speed, ends, visual: 'none', source: unit, fixed: true, onHit: () => {
                 if (!unit.alive || unit.deploySeq !== seq || !e.alive || e.deploySeq !== eseq) return;   // (`stopWhenSourceInvalid`)
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchorPull'] });
                 // "中等力度地拖拽至面前": no `_firstPartTime` and a `_secondPartTime` of 1.3 s
-                if (e.alive) battle.netToFront(e, unit, force, { at, firstTime: 0, time: 1.3 });
-              } });
+                if (e.alive) linkShot(unit, battle.netToFront(e, unit, force, { at, firstTime: 0, time: 1.3 }));
+              } }));
             }
           },
         }),

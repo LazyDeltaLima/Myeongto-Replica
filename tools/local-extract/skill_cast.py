@@ -56,6 +56,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from attack_timing import link_fields  # noqa: E402
 from char_modes import buff_templates, char_skill_prefabs, load_tree, skill_bundle  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of, skin_keys  # noqa: E402
 from char_audio import ABILITY_FIELD, Classes, hit_kind  # noqa: E402
@@ -584,6 +585,8 @@ def skill_entry(sid, comps3, templates, klass=None):
             ch = d.get('_default')
             if isinstance(ch, dict) and ch.get('beginAnim'):
                 ab['chan'] = {'begin': ch['beginAnim'], 'loop': ch.get('loopAnim') or '', 'end': ch.get('endAnim') or ''}
+                # (`link`: the cast lasts until its projectiles are gone — 崖心 S1 / S2, 歌蕾蒂娅 S1, 乌尔比安 S1)
+                ab.update({k: v for k, v in link_fields(next(x for x in root if ability(x) is not None), root).items() if k == 'link'})
             elif d.get('_oneshotAnim'):
                 ab['three'] = {'begin': d.get('_beginAnim') or '', 'oneshot': d['_oneshotAnim']}
     e['ability'] = ab

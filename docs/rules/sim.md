@@ -2285,6 +2285,16 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **시전이 당기는 것**(`PullCastTargets`: 미저리 S3, 뮤엘시스 S3 유동체의 `PullS3`): 작살과 같은 힘으로 앞 0.5칸 점까지 0.5초(`_pullDuration`; 힘 등급과 상관없음), 타격 두 단계 뒤부터, 끝나면 그 자리에 선다(`Battle.castPull`). 전: 1초, 유동체는 자기 중심으로. 유동체가 막은 적은 안 당긴다(`mlyss_wtrman_s_3[block]`을 뺌).
 - 재발 방지: `test/sim/playtest6-combat.test.js` 「#14 pulls …」(표와 대조), `test/sim/unbalance.test.js`, `test/content/kits_t1t2.test.js` 「2_03 崖心 …」(저지·기절 시각, 나뉘는 끌기 피해), `test/content/kits_alt_t5.test.js` 「乌尔比安 S1 …」; 총구 자세는 원인 제거 — 생성기가 채널 클립(`throwClip`)을 읽음.
 
+### 투사체를 기다리는 시전 (2026-12-11)
+공식 클라에서 확인(`RangedAttack.OnWaitForPostDelay`·`OnCastEnd`, `ThreePartChannelingAnimation.DoPlayAnimation`·`UpdatePlaybackSpeed`, `LinkProjectile.OnTick`, 스킬·오퍼레이터 프리팹). 전: 시전은 공격 간격만큼이라 작살이 아직 당기는데 다시 공격했다.
+- **대상**: 클리프하트 S1·S2, 글래디아 S1과 S2 모드의 공격, 울피아누스 S1 — `_waitForProjectileInvalid`·`_fireAttackFinishWhenProjectileInvalid`·`_waitForAnimEndWhenProjectileInvalid`가 모두 켜지고 채널의 루프가 공격 끝 사건을 기다리는 능력. 추출(`attack_timing.py link_fields`)이 `link { post }`로 적고 `build-data linkOf`가 끝 클립 길이를 붙인다(`_timeMode`가 0이 아니면 멈춤).
+- **길이**: 시작 클립의 `OnAttack`에 쏘고, 쏜 투사체가 모두 끝날 때(비행 + 당기기)까지 루프, 그 뒤 끝 클립 — 단 max(공격 간격 − 시전 시작부터 지난 시간, `_minPostDelayWhenProjectileInvalid` 1초)를 넘지 않는다. 쏜 것이 없으면 바로 끝 클립. 쿨(공격 간격)은 시전 시작부터 돈다. 시작·끝 클립은 공격 간격이 둘의 합보다 짧을 때만 그 비율로 빨라진다.
+- **끊김**: 시전이 먼저 끊기면(기절·무장 해제·쓰러짐·【이동】) 투사체도 그 자리에서 멈추고, 침묵이면 투사체만 멈추고 시전은 끝 클립으로 간다. 클리프하트 S2의 작살은 날아가는 중에 멈춰도 노린 적을 기절시킨다(`_extraBuffsInTheEnd`, 피해는 없음). 글래디아 S2가 끝나도 그때의 공격은 끊기지 않고 끝까지 간다(`_interruptAbilityOnDetach` 0).
+- 글래디아 S2의 타격은 `Skill_2_Begin`의 0.433초다(전: 루프 클립 길이 1.333초 — 채널 능력의 클립을 못 읽음). 글래디아 S1의 타격 시각은 아직 일반 공격 클립의 것이다(대체 시전의 휘두름 시각).
+- **정예 모듈의 끌기 피해는 회피된다**: `DamageByDistance`의 피해는 `_attackType` BUFF인 마법 피해로 `ignoreMissFlag`가 없다(두 모듈 같음; 전: 안 됨).
+- 구현: `server/sim/linkcast.js`(엔진이 쏜 투사체는 `ai.js performAttack`이, 키트의 투사체·당기기는 키트가 `linkShot`으로 건넨다). 화면의 스킬 끄기 사건은 투사체가 끝날 때 나가 루프 뒤에 끝 클립이 돈다. [화면 미확인]
+- 재발 방지: `test/sim/link-cast.test.js`; 클립·`link`는 원인 제거 — 추출기가 프리팹에서 읽음.
+
 ### 밀기도 시간에 걸친다 (2026-12-11)
 공식 클라에서 확인(`Enemy.KnockBack`, `BattleFormula.CalculatePushForce`, `Nodes.Knockback`·`KnockBackWithCharacterDirection`·`DragTowardSource`, `UnbalanceState`, `BattleController.OnTick`, 스킬·투사체 프리팹). 전: 표의 거리를 한 번에 옮기고 표의 시간만큼 失衡.
 - **속도**: 밀기는 속도를 한 번 준다 — gamedata_const `pushForces`(힘 등급 − 무게 −2~3에 100·200·400·450·530·580) × 0.5 × 0.02칸/초(`PUSH_SPEEDS`). 그 뒤 失衡의 마찰(초당 4.905)로 줄며 미끄러지고, 속력 ≤ 0.1이고 0.1초가 지나면 끝. 겹친 밀기는 속도가 더해진다.

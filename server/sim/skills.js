@@ -72,6 +72,7 @@
 
 import { absoluteRangeKeys, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_SORTS, elemTaken, professionTakes } from './targeting.js';
 import { castFace, noteAttackEnd } from './ai.js';
+import { openLinkCast } from './linkcast.js';
 import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit } from './units.js' */
@@ -1170,7 +1171,8 @@ export class SkillRuntime {
     const t = this.castTiming();
     if (c.mode === 'state') {
       this._enterSkillState(t);
-      this.nextCastAt = b.time + (c.resetCd ? t.action : Math.max(t.action, t.cooldown));
+      if (c.link) openLinkCast(b, u, c.link, /** @type {number} */ (c.dur), true);
+      this.nextCastAt = c.link ? Infinity : b.time + (c.resetCd ? t.action : Math.max(t.action, t.cooldown));
     } else this.nextCastAt = b.time + t.cooldown;
   }
 
@@ -1183,6 +1185,19 @@ export class SkillRuntime {
     noteAttackEnd(b, u);   // (the cut attack's ON_AFTER_ATTACK, now)
     u.skillStateUntil = b.time + t.action;
     if (t.action > SKILL_ANIM_WINDOW) u.skillAnimUntil = b.time + t.action;
+  }
+
+  /**
+   * The projectiles its cast waited for are gone, or it was cut (linkcast.js): castable again from `ready`, and the view plays the
+   * end clip, fitted to `scale`.
+   * @param {number} ready @param {number} scale
+   */
+  linkEnd(ready, scale) {
+    this.nextCastAt = ready;
+    if (!this._offPending) return;
+    this._offPending = false;
+    const k = Math.round(scale * 1e4) / 1e4;
+    this.battle._ev(k < 1 ? ['skill', this.unit.id, 0, k] : ['skill', this.unit.id, 0]);
   }
 
   /**
@@ -1222,7 +1237,7 @@ export class SkillRuntime {
         this.active = true;
         this._call('onStrike');
         this.active = false;
-        this._sendOff();
+        if (!u.linkCast) this._sendOff();   // (else its end clip comes once they are gone: linkEnd)
         return;
       }
       this._call('onStrike');
