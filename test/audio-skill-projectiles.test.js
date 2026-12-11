@@ -659,6 +659,58 @@ describe('a thrown unit\'s landing and stop (throwShot)', () => {
   }
 });
 
+// 2026-12-12 (docs/rules/audio.md 「스킬·재능 투사체 소리」 울피아누스 S1): each of 乌尔比安 S1's anchors (NetCatcherProjectile
+// projectile_chr_ulpia_s1) sounds its ON_PROJECTILE_STOP once, however it ends: Projectile.StopMe → OnProjectileStop.
+describe('乌尔比安 S1 anchor stop', () => {
+  const STOP = 'p_imp_wtrbatnchrbf.mp3';
+
+  test('the key', { skip }, () => {
+    const audio = indexAudio(JSON.parse(readFileSync(OFFICIAL, 'utf8')));
+    assert.equal(file(audio.bank(KIT_HIT_BANKS['ulpia:s1stop'])?.[0]), STOP);
+    assert.equal(file(manifest.audio.sfx.kit['ulpia:s1stop']), STOP);
+    assert.equal(manifest.audio.sfx.kitLimit['ulpia:s1stop'].max, 2);
+  });
+
+  const pulling = (e) => !!e.pulled?.list.length;
+  /** @type {Array<{ name: string, upset?: 'flight' | 'pull', act?: (h: any, u: any, e: any) => void }>} */
+  const CASES = [
+    { name: 'the pull of each lets go' },
+    { name: 'one enemy falls in the flight', upset: 'flight', act: (h, u, e) => h.b.kill(e, null) },
+    { name: 'one enemy falls on the pull', upset: 'pull', act: (h, u, e) => h.b.kill(e, null) },
+    { name: 'a stun cuts the cast in the flight', upset: 'flight', act: (h, u) => h.b.applyStatus(u, 'stun', { duration: 1 }) },
+    { name: 'a stun cuts the cast on the pull', upset: 'pull', act: (h, u) => h.b.applyStatus(u, 'stun', { duration: 1 }) },
+    { name: 'he falls on the pull', upset: 'pull', act: (h, u) => h.b.kill(u, null) },
+  ];
+  for (const { name, upset, act } of CASES) {
+    test(`${name}: once for each anchor, none before`, async () => {
+      const { makeBattle, enemyRec } = await import('./helpers/battleHarness.js');
+      const h = makeBattle({ defs: { enemies: { e_d: enemyRec({ key: 'e_d', hp: 1e9, speed: 0, mass: 1, def: 0, res: 0 }) } }, timeLimit: 900, autoFinish: false, seed: 5,
+        captureNoisy: true, units: [{ uid: 1, chessId: 'chess_char_5_05_a', skillIndex: 0, row: 10, col: 4, carryState: { sp: 999 } }] });
+      h.step();
+      const u = h.unit(1);
+      assert.equal(u.skill.id, 'skchr_ulpia_1');
+      h.spawn('e_d', { pos: [10, 5] });
+      const caught = [h.spawn('e_d', { pos: [10, 7] }), h.spawn('e_d', { pos: [10, 7.2] })];
+      const a = manager();
+      a.setFieldUnits(h.b.units.map((x) => (x.side === 'enemy'
+        ? { id: x.id, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' }
+        : { id: x.id, kind: 'op', side: 'ally', spine: x.def.charId, ...(x === u ? { skillIndex: 0 } : null) })));
+      const step = () => { h.step(); a.handleBattleEvents(h.events.splice(0)); };
+      const heard = () => a.played.filter((p) => p.f === STOP);
+      const until = (ok, s) => { for (let i = Math.round(s / h.b.dt); i > 0 && !ok(); i--) step(); assert.ok(ok(), name); };
+      until(() => u.linkCast?.shots.length === 2, 8);
+      const cast = u.linkCast;
+      if (upset !== 'flight') until(() => caught.every(pulling), 2);
+      assert.deepEqual(heard(), [], 'no stop yet');
+      act?.(h, u, caught[0]);
+      until(() => u.linkCast !== cast, 4);
+      for (let i = 0; i < 3; i++) step();
+      assert.deepEqual(heard(), Array(2).fill({ f: STOP, bank: 'kit:ulpia:s1stop', delay: null }),
+        'ON_PROJECTILE_STOP once for each anchor (docs/rules/audio.md 「스킬·재능 투사체 소리」 울피아누스 S1; Battle.netToFront onStop)');
+    });
+  }
+});
+
 // 2026-12-10 (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」): a skill's shot, or its strike at the end clip, lands when the skill is
 // over; the client sounds that projectile's / ability's HIT all the same. Ours went by "her skill is running" and was silent.
 describe('a skill\'s hit landing after the skill has ended still sounds its HIT', () => {

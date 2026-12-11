@@ -2857,8 +2857,8 @@
         "enemy_2034_sythef_2": [1,1,0,85,10156]
       },
       "hooks": [1,103,5392,723,723,2087,2535,5610,87,88,74,71,0,31192,78,102,87,1,1,113,21,5,0],
-      "events": {"atk":724,"bounty":4,"castHit":19,"deploy":13,"die":87,"dmg":2490,"engage":9,"face":60,"fx":453,"heal":307,"layer":21,"leak":1,"skill":145,"spawn":102,"status":240,"swing":796,"tplfx":62},
-      "fx": {"anchor":2,"aoe":5,"bloodBattle":1,"burst":5,"camouflage":2,"enemySkill":5,"explode":3,"frostNova":12,"garrison":22,"garrisonGrant":1,"haul":91,"healField":3,"kitHit":148,"parry":1,"snow":142,"spGift":4,"summon":6},
+      "events": {"atk":724,"bounty":4,"castHit":19,"deploy":13,"die":87,"dmg":2490,"engage":9,"face":60,"fx":457,"heal":307,"layer":21,"leak":1,"skill":145,"spawn":102,"status":240,"swing":796,"tplfx":62},
+      "fx": {"anchor":2,"aoe":5,"bloodBattle":1,"burst":5,"camouflage":2,"enemySkill":5,"explode":3,"frostNova":12,"garrison":22,"garrisonGrant":1,"haul":91,"healField":3,"kitHit":152,"parry":1,"snow":142,"spGift":4,"summon":6},
       "snaps": "52cd4b5f e0d4baee 81afe39e b9978fd0 4f37ea7b 12df8b01 67d0833e 2897709f c171bb85 404eaf58 e6cb1106 fea015c1 79ac350f a863c525 8b098a85 8167b167 5c9b827b 63231246"
     },
     "roster-042": {
@@ -2955,26 +2955,26 @@
           "leaks": 43,
           "leaksUncounted": 1,
           "coins": 4,
-          "dmg": 2979606,
+          "dmg": 2979080,
           "bossDmg": 0,
-          "heal": 145017,
+          "heal": 144947,
           "deaths": 20,
           "layerGains": {"swiftShip":4}
         }
       },
       "units": [
-        ["p1",1,"op","chess_char_5_05_b",0,"uniequip_003_shu",4065.6,1,654,0,17088,31724,26736,61,18],
-        ["p1",2,"op","chess_char_5_24_a",0,null,0,0,639,0,7728,10132,1079,18,3],
-        ["p1",3,"op","chess_char_5_06_b",0,"uniequip_003_pepe",3559.25,1,692,1,203186,12157,2461,34,8],
-        ["p1",4,"op","chess_char_5_08_b",0,"none",0,0,636,0,27707,14276,4041,39,5],
-        ["p1",5,"op","chess_char_5_10_b",0,"uniequip_003_ulpia",1954.18,1,638,3,427874,115200,81693,35,31],
-        ["p1",6,"op","chess_char_5_11_b",0,"uniequip_003_vvana",3337.2,1,644,2,88077,9685,0,33,13],
-        ["p1",7,"op","chess_char_5_13_b",0,"none",0,0,573,1,46986,10886,784,53,13],
+        ["p1",1,"op","chess_char_5_05_b",0,"uniequip_003_shu",4065.6,1,655,0,17088,31724,26736,61,18],
+        ["p1",2,"op","chess_char_5_24_a",0,null,0,0,640,0,7728,10132,1079,18,3],
+        ["p1",3,"op","chess_char_5_06_b",0,"uniequip_003_pepe",3559.25,1,694,1,203186,12157,2461,34,8],
+        ["p1",4,"op","chess_char_5_08_b",0,"none",0,0,637,0,27707,14276,4041,39,5],
+        ["p1",5,"op","chess_char_5_10_b",0,"uniequip_003_ulpia",1862.44,1,639,2,427701,115200,81623,35,31],
+        ["p1",6,"op","chess_char_5_11_b",0,"uniequip_003_vvana",3337.2,1,645,2,88077,9685,0,33,13],
+        ["p1",7,"op","chess_char_5_13_b",0,"none",0,0,574,1,46986,10886,784,53,13],
         ["p1",8,"op","chess_char_5_25_a",0,null,0,0,8,1,74649,1697,0,73,5],
         ["p1",9,"op","chess_char_5_26_a",0,null,0,0,11,0,41131,4327,18012,114,2],
-        ["p1",10,"op","chess_char_5_07_b",0,"none",3912.39,1,685,20,1973885,34040,6073,0,46],
-        ["p1",11,"op","chess_char_5_09_b",0,"uniequip_003_glady",2762.14,1,663,0,2623,3260,268,1,1],
-        ["p1",12,"op","chess_char_5_12_b",0,"uniequip_003_lisa",1555.45,1,645,1,68672,7216,3870,81,4],
+        ["p1",10,"op","chess_char_5_07_b",0,"none",3912.39,1,687,20,1973885,34040,6073,0,46],
+        ["p1",11,"op","chess_char_5_09_b",0,"uniequip_003_glady",2688.22,1,664,0,2623,3260,268,1,1],
+        ["p1",12,"op","chess_char_5_12_b",0,"uniequip_003_lisa",1555.45,1,646,2,68319,7216,3870,81,4],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null],
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null]
@@ -2989,14 +2989,14 @@
         "enemy_1407_hummbd": [1,1,0,89,35264],
         "enemy_1433_dsbasi_2": [20,7,13,31496,530450],
         "enemy_1436_dsdivi_2": [27,14,13,100544,1076370],
-        "enemy_1437_dsfull_2": [18,5,12,70235,1068347],
+        "enemy_1437_dsfull_2": [18,5,12,70235,1067821],
         "enemy_1525_blkswb": [1,0,1,3240,12150],
         "enemy_9036_acweb": [1,1,0,0,156728]
       },
-      "hooks": [1,104,6900,1214,1214,2420,2414,11449,50,92,149,149,0,24542,1064,47,74,42,1,73,4,0,35],
-      "events": {"atk":1291,"bounty":2,"castHit":85,"deploy":27,"die":50,"dmg":2359,"engage":11,"face":42,"fx":935,"heal":938,"layer":4,"leak":42,"skill":297,"spawn":89,"status":1291,"swing":1271,"tplfx":152,"voidHit":65},
-      "fx": {"anchor":31,"aoe":5,"blessing":1,"dodge":35,"dp":3,"enemySkill":14,"explode":2,"expose":1,"frostNova":44,"garrison":140,"garrisonGrant":1,"haul":353,"healField":2,"kitHit":130,"palsy":10,"parry":35,"riposte":2,"snow":90,"sp":3,"stacks":10,"summon":14,"tockaFx":6,"vvanaCharge":3},
-      "snaps": "e95a7777 1542573d 40d833a9 5b12cad7 6d9332b1 58566f41 d2bd693e 0fb65762 a08632ab aefa331e 86b31fbf 43e794f4 ab639be9 77199069 26fc0840 344f9b91 f166ccea d7b903e2 2cbf090e a047ea66 661de9be d007dd95 736e31ca"
+      "hooks": [1,104,6900,1214,1214,2419,2413,11449,50,92,149,149,0,24509,1061,47,74,42,1,73,4,0,35],
+      "events": {"atk":1291,"bounty":2,"castHit":85,"deploy":27,"die":50,"dmg":2358,"engage":11,"face":42,"fx":994,"heal":938,"layer":4,"leak":42,"skill":297,"spawn":89,"status":1289,"swing":1271,"tplfx":152,"voidHit":65},
+      "fx": {"anchor":31,"aoe":5,"blessing":1,"dodge":35,"dp":3,"enemySkill":14,"explode":2,"expose":1,"frostNova":44,"garrison":140,"garrisonGrant":1,"haul":353,"healField":2,"kitHit":189,"palsy":10,"parry":35,"riposte":2,"snow":90,"sp":3,"stacks":10,"summon":14,"tockaFx":6,"vvanaCharge":3},
+      "snaps": "e95a7777 1542573d 40d833a9 5b12cad7 6d9332b1 58566f41 d2bd693e 0fb65762 a08632ab aefa331e 86b31fbf 43e794f4 ab639be9 77199069 26fc0840 344f9b91 f166ccea d7b903e2 2cbf090e a047ea66 661de9be c80168c7 61e8922c"
     },
     "roster-044": {
       "about": "pass 1 band 6: chess_char_5_17_b chess_char_5_16_b chess_char_5_24_b chess_char_5_14_b chess_char_5_19_b chess_char_5_15_b chess_char_5_18_b chess_char_5_20_b chess_char_5_21_b chess_char_5_23_b chess_char_5_25_b chess_char_5_26_b token_10050_monstr_prosts token_10026_bgsnow_subbow",

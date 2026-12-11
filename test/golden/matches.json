@@ -1396,7 +1396,7 @@
           "title": {"id":"comment_3","name":"坚若磐石","picId":"comment_icon_3","text":"目标生命值损失最少"},
           "trophies": 5,
           "reward": 425,
-          "stats": {"activatedLayers":245,"bossDamage":980530,"dmgDealt":5071402,"gold":136,"itemsEquipped":16,"kills":403,"leaks":7,"lpLost":0,"merges":6,"perfectRounds":10,"refreshes":11},
+          "stats": {"activatedLayers":245,"bossDamage":980530,"dmgDealt":5071398,"gold":136,"itemsEquipped":16,"kills":403,"leaks":7,"lpLost":0,"merges":6,"perfectRounds":10,"refreshes":11},
           "lineup": ["1_17_b@11,7","5_12_b@11,8[4_07_e_a]","4_09_a@10,5[1_05_e_a+3_11_e_b]","3_05_a@9,4[4_04_e_b+4_06_e_a]","6_03_a@9,5[4_10_e_a]","3_09_b@9,7[3_03_e_b+3_11_e_a]","4_14_a@9,8","4_17_a@9,9"],
           "bonds": ["arcaneShip 2/79","egirShip 1/69","kazimierzShip 0/2","kjeragShip 0/2","preciShip 1/55","raidShip 0/7","sargonShip 0/8","soloShip 1/0","steadShip 1/30","suntShip 1/0","swiftShip 0/2","visiShip 0/5","yanShip 1/12"]
         },

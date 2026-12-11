@@ -34,7 +34,7 @@ const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove
  * (null: the strike picks them), the strike's selection and, for an ally, the profile it was swung with.
  * @typedef {{ x: number, y: number, turns: number, stops: boolean }} PullPart the point a pull aims at, its steps, whether it ends there
  * @typedef {{ f: number, source: Unit | null, seq: number, center: { x: number, y: number } | null, reach: number, onStart: (() => void) | null, onEnd: ((moved: number) => void) | null,
- *   moved: number, held: boolean, stilled: boolean, still: boolean, part: PullPart, next: PullPart | null, start: number, end: number, r0: number, done: boolean }} Pull
+ *   onLost: ((over: boolean) => void) | null, moved: number, held: boolean, stilled: boolean, still: boolean, part: PullPart, next: PullPart | null, start: number, end: number, r0: number, done: boolean }} Pull
  * @typedef {{ vx: number, vy: number, on: boolean, floor: number, until: number, list: Pull[],
  *   kicks: Array<{ vx: number, vy: number, shot: boolean, at: number }>, walls: Array<() => void>, walled: boolean }} PulledBody an enemy's body while pushes and pulls move it
  * @typedef {{ left: number, targets: Unit[] | null, sel: number, isSkill?: boolean, signal?: string | null,

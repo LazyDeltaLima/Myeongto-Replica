@@ -245,6 +245,8 @@ export const KIT_HIT_BANKS = Object.freeze({
   'tinman:s2stop': 'battle.ON_PROJECTILE_STOP.projectile_chr_tinman_s2',
   'podego:s2reach': 'battle.ON_PROJECTILE_REACH.projectile_chr_podego_s2',
   'wisdel:s1': 'battle.ON_PROJECTILE_HIT.projectile_chr_wisdel_s1',
+  // 2026-12-12: 乌尔比安 S1's anchor stopping, each one, however it ends (NetCatcherProjectile; server/sim Battle.netToFront `onStop`)
+  'ulpia:s1stop': 'battle.ON_PROJECTILE_STOP.projectile_chr_ulpia_s1',
   'ulpia:s3reach': 'battle.ON_PROJECTILE_REACH.projectile_chr_ulpia_s3',
   // 维什戴尔 S3: each attack's AimEff marks its target (wisdel_s_3_mark[target], audioSignal WISDEL_S3_MARK)
   'wisdel:s3mark': 'battle.ON_BUFF_START.WISDEL_S3_MARK',

@@ -52,10 +52,10 @@ export default withDefaults({
     // selector has no `_limitTargetNum`, so `_maxNum` 3 does not cap it: AdvancedSelector.SetData takes 128; docs/rules/sim.md
     // 「글래디아 S3 시작 순서」): attached to the enemy (it reaches it the step after), it pulls it to the net's place for
     // `_firstPartTime` 0.3 s, then to her front for `_secondPartTime` 1 s (Battle.netToFront)
-    const netPull = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {{ x: number, y: number }} */ at) => {
+    const netPull = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {{ x: number, y: number }} */ at, /** @type {Unit[]} */ foes) => {
       const f = selfForce(unit, e, force);
       linkShot(unit, attachShot(battle, unit, e, null, () => {
-        if (e.alive && unit.alive) linkShot(unit, battle.netToFront(e, unit, f, { at, firstTime: 0.3, time: 1, ...dragDamage(battle, unit, e, tb) }));
+        if (e.alive && unit.alive) linkShot(unit, battle.netToFront(e, unit, f, { at, firstTime: 0.3, time: 1, foes, ...dragDamage(battle, unit, e, tb) }));
       }));
     };
     // one hit of the S3 tornado (projectile_chr_glady_s3_2 VortexMultiHitBehaviour, every `interval`): 85 % ATK arts to each enemy
@@ -137,7 +137,7 @@ export default withDefaults({
             const net = () => {
               if (!N) return;
               const foes = battle.foesInRadius(N.x, N.y, NET_R);
-              for (const e of foes) netPull(battle, unit, e, N);   // the 捕网
+              for (const e of foes) netPull(battle, unit, e, N, foes);   // the 捕网
               // none there: one is put at the place all the same (`_emitToInputPosWhenTargetIsInvalid`), holds nobody and lives its
               // `_lifeTime` out, and the step its empty second part takes (NetCatcherProjectile.ExtraCheckToFinish)
               const life = skill.cast?.close?.life ?? 0;

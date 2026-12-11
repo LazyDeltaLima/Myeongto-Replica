@@ -9,6 +9,7 @@ import {
   PULL_UNBALANCE, SLIDE_FRICTION, UNBALANCE_MIN, BODY_REACH,
 } from '../constants.js';
 import { lifeTurns } from '../projectiles.js';
+import { linkShot } from '../linkcast.js';
 import { fin } from './util.js';
 import { hypot } from '../detmath.js';
 
@@ -103,23 +104,23 @@ export class BattleDisplacement {
    * The call is the step the projectile reaches the enemy in: the first force acts `first` steps later and the pull ends
    * on the lifeTurns(time)-th turn after it. `then` is a second pull that follows the first (the 捕网's two parts).
    * `onStart()` runs as the pull takes hold of the enemy (`Enemy.BeginPull`: not on one no pull moves). `onEnd(moved)` runs once as the projectile stops — also when nothing moved (no force, 失衡免疫, a leader) — with the
-   * tiles travelled; not when the battle let the enemy go. A pull whose `source` is gone stops. Returns the pull's record, whose
+   * tiles travelled; not when the enemy fell: `onLost(over)` then, `over` when the pull ends in that step all the same. A pull whose `source` is gone stops. Returns the pull's record, whose
    * `done` turns true as it ends either way (linkcast.js waits for it), or undefined for no living enemy.
    * @param {Unit} e
    * @param {number} force
    * @param {{ to: { x: number, y: number }, source?: Unit | null, center?: { x: number, y: number } | null, reach?: number,
    *   time?: number, turns?: number, first?: number, stopThere?: boolean, still?: boolean, onStart?: (() => void) | null, onEnd?: ((moved: number) => void) | null,
-   *   then?: { to: { x: number, y: number }, time: number, stopThere?: boolean } | null }} opts
+   *   onLost?: ((over: boolean) => void) | null, then?: { to: { x: number, y: number }, time: number, stopThere?: boolean } | null }} opts
    * @this {Battle}
    */
-  pull(e, force, { to, source = null, center = null, reach = PULL_REACH, time = PULL_UNBALANCE, turns = 0, first = 1, stopThere = false, onStart = null, onEnd = null, then = null, still = false }) {
+  pull(e, force, { to, source = null, center = null, reach = PULL_REACH, time = PULL_UNBALANCE, turns = 0, first = 1, stopThere = false, onStart = null, onEnd = null, onLost = null, then = null, still = false }) {
     if (!e || !e.alive || e.side !== 'enemy' || !to) return;
     const level = this.forceLevel(e, force);
     const f = level <= -3 ? 0 : /** @type {Readonly<Record<number, number>>} */ (PULL_FORCES)[Math.min(3, level)];
     const part = (/** @type {{ x: number, y: number }} */ at, /** @type {number} */ t, /** @type {boolean} */ stops) => ({ x: fin(at.x, e.x), y: fin(at.y, e.y), turns: lifeTurns(level <= -2 ? t / 2 : t), stops });
     const body = this._bodyOf(e);
     body.list.push({
-      f, source, seq: source ? source.deploySeq : 0, center, reach, onStart, onEnd, still, moved: 0, held: false, stilled: false,
+      f, source, seq: source ? source.deploySeq : 0, center, reach, onStart, onEnd, onLost, still, moved: 0, held: false, stilled: false,
       part: part(to, time, stopThere), next: then ? part(then.to, then.time, !!then.stopThere) : null,
       start: this.tickCount + first, end: 0, r0: 0, done: false,
     });
@@ -153,7 +154,10 @@ export class BattleDisplacement {
         const left = b.list;
         for (const p of left) p.done = true;
         e.pulled = null;
-        if (e.alive) for (const p of left) p.onEnd?.(p.moved);
+        for (const p of left) {
+          if (e.alive) p.onEnd?.(p.moved);
+          else p.onLost?.(!(p.f > 0) || (this.tickCount >= p.end && !p.next));
+        }
         continue;
       }
       const movable = this._displaceable(e), holds = movable || !!(!e.isBoss && !e.s.flags.noDisplace && e.def?.staticBody);
@@ -297,15 +301,29 @@ export class BattleDisplacement {
    * Pull `e` to the front of ally `unit` with a 捕网 (NetCatcherProjectile): a first pull of `firstTime` s to `at`, where the
    * net landed, then one of `time` s to a point NET_OFFSET + a random 0–NET_RANDOM tiles ahead of `unit` (`OnInit`: a
    * battle-random draw per projectile), where it ends. `unit` searches for enemies to block as it stops.
+   * `foes`: what its cast caught. When `e` falls — to the net's hit (call it all the same) or on the pull — while another of them lives,
+   * the net stays for another `time` s, and the cast that waits for it with it (`_DoPull`'s end: `GetEffectFollowTarget`, then
+   * `EnsureLifeTime(_secondPartTime)`); else it stops. `onStop()` runs once as the net is gone, however it ended.
    * @param {Unit} e @param {Unit} unit @param {number} force
-   * @param {{ at: { x: number, y: number }, firstTime: number, time: number, onStart?: () => void, onEnd?: (moved: number) => void }} net
+   * @param {{ at: { x: number, y: number }, firstTime: number, time: number, foes: Unit[], onStart?: () => void, onEnd?: (moved: number) => void, onStop?: () => void }} net
    * @this {Battle}
    */
-  netToFront(e, unit, force, { at, firstTime, time, onStart, onEnd }) {
+  netToFront(e, unit, force, { at, firstTime, time, foes, onStart, onEnd, onStop }) {
+    // the net by itself for `turns` steps, then `next` (a cut cast stops it)
+    const stay = (/** @type {number} */ turns, /** @type {(() => void) | undefined} */ next) => linkShot(unit, this.addProjectile({
+      from: at, to: at, turns, visual: 'none', source: unit, fixed: true, noWipe: true, onHit: next, onWipe: onStop }));
+    const lost = (/** @type {boolean} */ over) => {
+      if (over || !foes.some((x) => x.alive)) onStop?.();
+      else stay(lifeTurns(time), onStop);
+    };
+    if (!e.alive) {
+      stay(1, () => lost(this.forceLevel(e, force) <= -3));   // (its pull begins the step after the hit)
+      return;
+    }
     const f = Array.isArray(unit.fwd) ? unit.fwd : [0, 1], off = NET_OFFSET + this.rng.range(0, NET_RANDOM);
     return this.pull(e, force, {
-      to: at, time: firstTime, then: { to: { x: unit.x + f[1] * off, y: unit.y + f[0] * off }, time, stopThere: true }, source: unit, center: unit, onStart,
-      onEnd: (moved) => { onEnd?.(moved); if (e.alive) this.searchBlockeeImmediate(unit); },
+      to: at, time: firstTime, then: { to: { x: unit.x + f[1] * off, y: unit.y + f[0] * off }, time, stopThere: true }, source: unit, center: unit, onStart, onLost: lost,
+      onEnd: (moved) => { onEnd?.(moved); if (e.alive) this.searchBlockeeImmediate(unit); onStop?.(); },
     });
   }
 

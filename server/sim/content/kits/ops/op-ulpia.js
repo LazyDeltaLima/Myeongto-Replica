@@ -152,14 +152,17 @@ export default {
             // projectile_chr_ulpia_s1 (NetCatcherProjectile): its NetCatcherMovement flies to where the target stood as the cast began, not to its own enemy
             const { speed, ends, flight } = shotPath(unit, def?.shot?.skills?.[0], at);
             battle.fx('anchor', { x: at.x, y: at.y, id: unit.id, fromX: unit.x, fromY: unit.y, r: NET_REACH, flight });
+            // each anchor's ON_PROJECTILE_STOP, however it ends (docs/rules/audio.md 「스킬·재능 투사체 소리」)
+            const gone = () => battle.fx('kitHit', { x: at.x, y: at.y, id: unit.id, k: 'ulpia:s1stop' });
             for (const e of net.foes) {
               if (!e.alive) continue;
               const eseq = e.deploySeq;
-              linkShot(unit, battle.addProjectile({ from: unit, to: at, speed, ends, visual: 'none', source: unit, fixed: true, onHit: () => {
-                if (!unit.alive || unit.deploySeq !== seq || !e.alive || e.deploySeq !== eseq) return;   // (`stopWhenSourceInvalid`)
+              linkShot(unit, battle.addProjectile({ from: unit, to: at, speed, ends, visual: 'none', source: unit, fixed: true, onWipe: gone, onHit: () => {
+                // (`stopWhenSourceInvalid`; one whose enemy fell in its flight stops as it reaches: NetCatcherMovement, nothing hit)
+                if (!unit.alive || unit.deploySeq !== seq || !e.alive || e.deploySeq !== eseq) { gone(); return; }
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchorPull'] });
                 // "中等力度地拖拽至面前": no `_firstPartTime` and a `_secondPartTime` of 1.3 s
-                if (e.alive) linkShot(unit, battle.netToFront(e, unit, force, { at, firstTime: 0, time: 1.3 }));
+                linkShot(unit, battle.netToFront(e, unit, force, { at, firstTime: 0, time: 1.3, foes: net.foes, onStop: gone }));
               } }));
             }
           },

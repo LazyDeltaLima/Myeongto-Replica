@@ -916,6 +916,9 @@
     프리팹에 `_overrideAudioSignal`은 없다. 재발 방지: 같은 시험. [화면 미확인]
   - 쏜즈 더 로드스타 S3 영역의 REACH(2026-12-12): `ON_PROJECTILE_REACH.projectile_chr_thorn2_s3_polygon` `p_imp_trshldacy_s`는 `thorn2_polygon_appear`와 따로, 칸이 하나여도 시전마다 한 번
     난다(`Projectile.DealProjectileReached`). 스킬 착탄음은 `kd`의 첫 큐(HIT)만 내서 안 났다 → 첫 유닛의 `zone` `k`에 `['thorn2:s3reach', 0.5]`. 재발 방지: 같은 파일 「引星棘刺 S3 area sound」. [화면 미확인]
+  - 울피아누스 S1 닻의 멈춤음(2026-12-12, 공식 클라에서 확인): `ON_PROJECTILE_STOP.projectile_chr_ulpia_s1` `p_imp_wtrbatnchrbf`(상한 2)가 안 났다 → 닻마다 멈출 때 kitHit `ulpia:s1stop`(`op-ulpia.js`,
+    `Battle.netToFront`의 `onStop`). `Projectile.StopMe` → `OnProjectileStop`이 어떻게 끝났든 한 번 낸다: 끌기가 끝남(목표·저지 범위에 닿음, 못 끄는 적, 시간), 나는 사이 노린 적이 쓰러져 닿아도 아무도 못 맞힘
+    (`NetCatcherMovement.OnTick` — 닿는 그때), 시전이 끊김·침묵, 그가 쓰러짐. 잡은 적이 쓰러진 닻은 때가 다르다(`sim.md` 「투사체를 기다리는 시전」). 재발 방지: 같은 파일 「乌尔比安 S1 anchor stop」. [화면 미확인]
   - 위셔델(선발) 여진(2026-12-10, 투사체·스킬 프리팹 + 공식 클라): 평타·S1·S2·S3의 탄(`projectile_chr_wisdel_default`·`_s1`·`_s2`·`_s3`)은 저마다 `ScaleableHitBehaviour` 셋을 가진다 — 닿을 때 본체,
     0.15초 뒤 멈출 때 여진(`_onlyCheckHitWhenStop`), 모듈이 있으면 하나 더. 멈출 때의 타격도 `HitBehaviour.OnProjectileStop` → `DealHitTarget` → `Projectile.OnHitTarget`이라 맞은 적마다 **같은 탄의 HIT**을 한 번 더
     낸다(공식 클라에서 확인) → 여진마다 kitHit `wisdel:n`·`s1`·`s2`(상한 1, 과부하 포격도)·`s3`(전에는 S1 말고 모두 무음, S1의 첫 여진은 다음 둘의 소리를 냈다). S1의 0.5초·0.65초 여진은 `S1_Shock`

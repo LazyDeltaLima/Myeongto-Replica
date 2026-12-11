@@ -80,6 +80,21 @@ test('乌尔比安 S1: the anchor holds him for its flight and its pull, then th
   near(u.skillStateUntil - gone, u.skill.cast.link.end, 'the end clip');
 });
 
+test('乌尔比安 S1: the anchor of an enemy that falls stays 1.3 s more while another it caught lives; with none left it is gone', () => {
+  // `when`: the anchor's hit fells it, or it falls on the pull
+  for (const when of ['hit', 'pull']) for (const other of [true, false]) {
+    const { h, u } = field('chess_char_5_05_a', 0, [[10, 5], [10, 7], ...(other ? [[10, 7.2]] : [])]);
+    assert.ok(h.runUntil(() => u.linkCast?.shots.length > 0, 8));
+    const target = h.enemies()[1], cast = u.linkCast;
+    if (when === 'hit') target.hp = 1;
+    assert.ok(h.runUntil(() => (when === 'hit' ? !target.alive : target.pulled?.list.length), 2));
+    if (when === 'pull') { h.run(0.2); assert.ok(target.pulled?.list.length); h.battle.kill(target, u); }
+    const t0 = h.battle.time;
+    assert.ok(h.runUntil(() => u.linkCast !== cast, 4));
+    near(h.battle.time - t0, other ? 1.3 + 2 * TICK : 0, `${when}, ${other ? 'another lives' : 'none left'}`);
+  }
+});
+
 test('歌蕾蒂娅 S1 and S2: the next attack waits for the harpoon of the last', () => {
   for (const index of [0, 1]) {
     const { h, u } = field('chess_char_4_12_a', index, [[10, 6]]);
@@ -126,6 +141,19 @@ test('歌蕾蒂娅 S3: a 捕网 that cannot move what it caught is gone at once,
     near(u.skillStateUntil - t0, heavy ? 0.633 + 1.167 : gone + 1, 'the end clip');
     assert.deepEqual(ends(), [1]);
   }
+});
+
+test('歌蕾蒂娅 S3: an enemy fallen on the 捕网 keeps its net for 1 s more while another it caught lives', () => {
+  const { h, u } = field('chess_char_4_12_a', 2, [[10, 6], [10, 6.2]]);
+  assert.ok(h.runUntil(() => u.mem.tornado, 9));
+  assert.ok(h.runUntil(() => !u.skill.active, 20));
+  assert.ok(h.runUntil(() => caught(u), 2));
+  h.run(1.1);
+  assert.ok(caught(u), 'the second pull');
+  h.battle.kill(h.enemies()[0], u);
+  const t0 = h.battle.time;
+  assert.ok(h.runUntil(() => !u.linkCast, 4));
+  near(h.battle.time - t0, 1, `_secondPartTime again (${RULE})`);
 });
 
 test('歌蕾蒂娅 S3: a stun stops the 捕网, a freeze does not; either ends the Skill state, and its sequence group lets the cast run on', () => {
