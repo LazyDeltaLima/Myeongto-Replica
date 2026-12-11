@@ -72,6 +72,7 @@ export default {
                 leave() {},
                 stop(f) { if (tgt?.alive && !tgt.hidden && f >= (next.get(tgt) ?? 0)) hit(tgt); },
               });
+              return { k: 'podego:s2reach' };   // (its REACH; it has no STOP bank)
             } });
           },
         },

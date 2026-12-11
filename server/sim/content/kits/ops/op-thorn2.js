@@ -400,7 +400,9 @@ export default {
               // `projectile_delay_time` 心相 raises at the cast as for the area. Hits do not stop it (no `_stopAfterFirstHit` /
               // `_stopAfterMaxHit`), nor her leaving (no `_stopWhenSourceInvalid`). [추정·엔진: a unit within 1.5 of her muzzle
               // point (3D) reaches a tick earlier (0.75: two), its STOP as early — where her muzzle is at the throw is not read]
-              battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: SEA_DELAY + dur, life: SEA_TOKEN_LIFE + dur, thrown: 1, k: [['thorn2:s3', SEA_TOKEN_LIFE + dur]] });
+              battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: SEA_DELAY + dur, life: SEA_TOKEN_LIFE + dur, thrown: 1,
+                // (with the first, the area's own REACH: projectile_chr_thorn2_s3_polygon, over one tile or more)
+                k: [['thorn2:s3', SEA_TOKEN_LIFE + dur], ...(a === ops[0] ? [['thorn2:s3reach', SEA_DELAY]] : [])] });
             }
             // the area's line (projectile_chr_thorn2_s3_polygon's Thorn2S3Renderer `_mainEffect` thorn2_skill_03_line, laid as
             // it reaches): through `pts` (the hull; closed from three, `m_isLoop`), for the area's time; one tile draws none

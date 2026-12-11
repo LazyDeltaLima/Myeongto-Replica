@@ -810,7 +810,7 @@ test('引星棘刺 S3 (2026-11-19): the area\'s line (Thorn2S3Renderer thorn2_sk
   // zoneFx: a zone's `life` (the thrown projectile's own time) ends its reach effects; 引星棘刺's unit reaches its tile at
   // SEA_TOKEN_LIFE and lives projectile_delay_time more (`dur`), stopping as the area ends (docs/rules/fx.md 「투사체가 멈출 때 끝나는 효과」)
   assert.match(GAME, /const life = Number\(o\.life\) > 0 \? Number\(o\.life\) : dur;\s*const until = clockS \+ \(life > 0 \? life : 3\);/);
-  assert.match(readFileSync(path.join(KITS, 'ops/op-thorn2.js'), 'utf8'), /battle\.fx\('zone', \{ x: a\.x, y: a\.y, id: unit\.id, r: RING1, duration: SEA_DELAY \+ dur, life: SEA_TOKEN_LIFE \+ dur, thrown: 1, k: \[\['thorn2:s3', SEA_TOKEN_LIFE \+ dur\]\] \}\);/);
+  assert.match(readFileSync(path.join(KITS, 'ops/op-thorn2.js'), 'utf8'), /battle\.fx\('zone', \{ x: a\.x, y: a\.y, id: unit\.id, r: RING1, duration: SEA_DELAY \+ dur, life: SEA_TOKEN_LIFE \+ dur, thrown: 1,/);
 });
 
 test('歌蕾蒂娅 S3: glady_s3[effect]\'s glady_skill_03_buff on the target the kit binds (`tgt`), for the skill', { skip: !LOCAL_ROWS && 'the key\'s row is a client-only row' }, () => {

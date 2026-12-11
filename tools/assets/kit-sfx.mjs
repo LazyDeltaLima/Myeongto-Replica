@@ -226,6 +226,8 @@ export const KIT_HIT_BANKS = Object.freeze({
   // 2026-11-28: its area reaching over two tiles or more (projectile_chr_thorn2_s3_polygon's PolygonSelectorHitBehaviour
   // `_audioSignal`, as the polygon reaches; public/js/audio.js 'seaArea')
   'thorn2:s3area': 'battle.ON_CUSTOM_TRIGGER.thorn2_polygon_appear',
+  // 2026-12-12: the same area's own REACH, whatever it lies over (its hits sound the skill's first hit cue, the polygon's HIT)
+  'thorn2:s3reach': 'battle.ON_PROJECTILE_REACH.projectile_chr_thorn2_s3_polygon',
   // 2026-11-04: 引星棘刺 S2's unit landing and each tick on an enemy (thorn2_s2_damage PlayAudio); 维什戴尔 S1's shot; 乌尔比安 S3's
   // anchor landing, enemies or none (the skill's AOEAttack projectile)
   'thorn2:s2': 'battle.ON_PROJECTILE_REACH.projectile_chr_thorn2_s2',
@@ -235,6 +237,13 @@ export const KIT_HIT_BANKS = Object.freeze({
   'thorn2:s1': 'battle.ON_PROJECTILE_REACH.projectile_chr_thorn2_s1',
   'thorn2:s1stop': 'battle.ON_PROJECTILE_STOP.projectile_chr_thorn2_s1',
   'thorn2:s2stop': 'battle.ON_PROJECTILE_STOP.projectile_chr_thorn2_s2',
+  // 2026-12-12: 锡人 S1 / S2's unit landing and stopping as its zone ends (op-tinman.js alchemyUnit), 波登可 S2's vial landing —
+  // their damage says its own sound or none, so the skill's hit cues (skill-mode-sfx.mjs skillHitCues, the same REACH banks) never play
+  'tinman:s1reach': 'battle.ON_PROJECTILE_REACH.projectile_chr_tinman_s1',
+  'tinman:s1stop': 'battle.ON_PROJECTILE_STOP.projectile_chr_tinman_s1',
+  'tinman:s2reach': 'battle.ON_PROJECTILE_REACH.projectile_chr_tinman_s2',
+  'tinman:s2stop': 'battle.ON_PROJECTILE_STOP.projectile_chr_tinman_s2',
+  'podego:s2reach': 'battle.ON_PROJECTILE_REACH.projectile_chr_podego_s2',
   'wisdel:s1': 'battle.ON_PROJECTILE_HIT.projectile_chr_wisdel_s1',
   'ulpia:s3reach': 'battle.ON_PROJECTILE_REACH.projectile_chr_ulpia_s3',
   // 维什戴尔 S3: each attack's AimEff marks its target (wisdel_s_3_mark[target], audioSignal WISDEL_S3_MARK)

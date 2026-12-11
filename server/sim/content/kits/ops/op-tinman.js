@@ -39,7 +39,9 @@ const TICK_SOUND = 'tinman:s2';
 function alchemyUnit(battle, unit, { at, skill, area, radius, dur, dmg, wither, hold, regen = 0 }) {
   const n = unit.mem.tinZoneSeq = (unit.mem.tinZoneSeq ?? 0) + 1;
   unit.mem.tinZones = (unit.mem.tinZones ?? 0) + 1;   // (from the throw: alchemyOut)
-  throwShot(battle, unit, unit.def?.shot?.skills?.[skill], at, { dur, key: `tinman:${n}`, zone: { radius, skill: area }, onReach(x, y) {
+  throwShot(battle, unit, unit.def?.shot?.skills?.[skill], at, { dur, key: `tinman:${n}`, zone: { radius, skill: area }, onReach(x, y, life) {
+    // its REACH, and its STOP as it ends (docs/rules/audio.md 「스킬·재능 투사체 소리」)
+    const sounds = { k: [`tinman:s${skill + 1}reach`, [`tinman:s${skill + 1}stop`, life]] };
     landedArea(battle, {
       dur,
       look: () => battle.foesInRadius(x, y, radius).filter((e) => !e.isFlying),
@@ -56,7 +58,7 @@ function alchemyUnit(battle, unit, { at, skill, area, radius, dur, dmg, wither, 
       leave(e, st) { if (st.wither) battle.removeBuff(e, st.wither); },
       stop() { unit.mem.tinZones = Math.max(0, (unit.mem.tinZones ?? 1) - 1); },
     });
-    if (!(regen > 0)) return;
+    if (!(regen > 0)) return sounds;
     // allies: tinman_s_2[buff] gives one inside tinman_s_2[buff][ally], whose overrideEffectKey tinman_skill_02_heal_01 the
     // client draws ('tinman:zoneAlly', no mods: render/fxstatus.js KEY_FX)
     const regenKey = `tinman:zone:${unit.id}:${n}`;
@@ -70,6 +72,7 @@ function alchemyUnit(battle, unit, { at, skill, area, radius, dur, dmg, wither, 
       stay() {},
       leave(a, buffs) { for (const b of buffs) if (b) battle.removeBuff(a, b); },
     });
+    return sounds;
   } });
 }
 
