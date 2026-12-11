@@ -1517,7 +1517,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   클립을 틀지 않는 능력(`noClip`: 저주인형 등 `_animKey`가 비었거나 골격에 없는 것)은 `UpdatePlaybackSpeed`가 `m_attackTime`을 쿨다운 그대로 두므로 휘두름 길이가 공격 간격이고, `_waitForAttackEvent` 1이면 오지 않는 이벤트를 `GetDuration` = `m_attackTime`까지 기다려 **간격 끝에 타격**한다(0이면 `_preDelay`, 배율 없음).
   오퍼레이터의 클립 없는 공격도 같다(2026-12-12, `attackAnim…noClip`): 스킬 모드의 공격이 `_animKey ""`이고 스킬의 자세 클립이 계속 도는 경우 — 시 S2·인디고 S1·S2·프라마닉스 S1·S2·오올헤약 S2·로고스 S2 등은
   휘두름 시작 뒤 `_preDelay` 초에, 에이야퍄들라·노시스 S3 등(자세 클립에 `OnAttack`이 없음)은 간격 끝에 친다. 전에는 자세 클립을 공격 클립인 듯 간격에 맞춰 늘리거나 줄여 쟀다(그레인버즈 S2 4초 클립이면 0.2초가
-  0.2 × 간격 ÷ 4). 자세 클립에 `OnAttack`이 있는 `_waitForAttackEvent` 1(안젤리나 S2·S3 등)은 아직 그 클립으로 잰다 [추정: 자세 클립의 사건이 능력을 깨우는지 아직 클라에서 안 읽음].
+  0.2 × 간격 ÷ 4). 자세 클립에 `OnAttack`이 있는 `_waitForAttackEvent` 1(안젤리나 S2·S3 등)은 아직 그 클립으로 잰다 [추정·미조사: 자세 클립의 사건이 능력을 깨우는지 아직 클라에서 안 읽음].
   시험: `test/sim/attack-timing.test.js` 「plays no clip」.
   유동체는 제 모드의 공격을 쓴다(2026-12-12, 아래 「한 모드의 공격·저지 능력」 소환물; 모든 모드의 클립이 0.8초, 타격 0.3으로 같아 시간은 같음). 전에는 `Default`가 0.833초로 0.033초 길었는데, 모드 차이가 아니라 웹 소재의 스킨 모델(`ambienceSynesthesia_6`) 값이었다.
   **소환물 시간은 공식 기본 모델에서만 잰다** (관리자 결정 2026-11-16 「기본 모델 추출」): 웹 소재에 스킨 변형만 있는 소환물(`data/assets.json tokens[id].spineVariant`)은 `tokenAttackAnim`이 그 스킨 골격으로 공격·출생 시간을 쟀다. 이제 공식 클라의 기본 모델(`spineLocal`, `extract.py TOKEN_SPINES`)만 읽고, 웹 모델은 스킨 변형이 아닐 때만 읽는다. 스킨 변형만 있고 기본 모델이 없으면 생성기가 멈춘다. 그때는 그 소환물을 `TOKEN_SPINES`에 넣어 뽑는다. 숫자가 바뀐 것은 유동체 `Attack` 0.833 → 0.8초뿐이다(나머지 11개는 재는 키가 같음, 공식 클라 기본·스킨 골격 대조). 오퍼레이터 스킨은 시뮬레이션을 바꾸지 않는다. 재발 방지: 원인 제거 — `tokenAttackAnim`이 기본 모델을 읽고 스킨 변형에서 멈춤, `test/sim/token-attack-timing.test.js`. `Range_S2`만 `_selectTargetTiming` 1이라 뮤엘시스 S2 중 원거리 복제는 타격 순간 대상을 고른다(그 모드의 기록 `sel`).
