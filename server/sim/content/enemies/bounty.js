@@ -5,7 +5,8 @@
 // are not in the EN client); the buff templates are the CN table's. The two others of the cards sit with their kin:
 // 搏命养家者 and 赏金猎人“骑士” in special.js.
 
-import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
+import { ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
+import { attachTurns } from '../../projectiles.js';
 import { canTargetAlly } from '../../targeting.js';
 import { interruptEnemyCast } from '../../ai.js';
 import { T, hurt, areaAllies, byPriority, remainingRoute, spawnChildren, auraBuff, atCastEvent, castStrikeAt, canCast, mode, setForm, attachShot } from './helpers.js';
@@ -161,6 +162,7 @@ function kitUareap(ab) {
   const s = ab.sk.SkyProjectile, scale = (s && s.bb.atk_scale) ?? 0;
   const inRange = (/** @type {Battle} */ b, /** @type {Unit} */ e) => b.alliesInRadius(e.x, e.y, (e.base.rangeRadius || 0) + ALLY_COLLIDER_RADIUS, null).filter((u) => !u.isFlying && canTargetAlly(e, u, true));
   const land = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {Unit} */ t, /** @type {number} */ atk) => {
+    b.after(attachTurns(s.proj ?? {}) * TICK, () => {}, { holdsBattle: true });   // the battle waits for a missile on its way
     attachShot(b, e, t, s.proj, (x, y) => {
       b.fx('explode', { x, y, r: UAREAP_MISSILE_RADIUS, kind: 'uareap', id: e.id, ability: 'SkyProjectile' });
       const hit = areaAllies(b, e, x, y, UAREAP_MISSILE_RADIUS).filter((u) => !u.isFlying);
