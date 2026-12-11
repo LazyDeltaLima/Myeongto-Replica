@@ -80,7 +80,9 @@ test('sweep: every ground enemy that spawns others as it is killed against a wal
 });
 
 test('the report: 歌蕾蒂娅 S3 right of the goal on 战场#05 (both seasons) — no 频次 enemy crosses the wall to her side', REAL, () => {
-  const cases = [['enemy_1195_sfyin', 4, 1], ['enemy_1195_sfyin', 5, 0], ['enemy_1203_sfhu', 4, 1]];
+  const cases = [['enemy_1195_sfyin', 4, 1], ['enemy_1195_sfyin', 5, 0], ['enemy_1203_sfhu', 4, 1],
+    // (2026-12-11, pulls over time: those two no longer graze it; this one still steps over the far edge of the wall (9,6))
+    ['enemy_1403_gunsho_2', 4, 0]];
   let walkedOut = 0;
   for (const s of SEASONS) {
     for (const [key, col, route] of cases) {

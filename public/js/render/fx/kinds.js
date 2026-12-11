@@ -34,6 +34,7 @@ export const FX_KINDS = Object.freeze({
   shield: { a: 'shield', c: 0xdfe8ff }, catShield: { a: 'shield', c: 0xffe0a8 }, saltWard: { a: 'shield', c: 0xbfeeff }, shell: { a: 'shield', c: 0xc8b890 },
   vest: { a: 'shield', c: 0xdfe8ff }, sleepGuard: { a: 'shield', c: 0xa8b6ff }, truesilver: { a: 'shield', c: 0xfff3b8 }, shieldBreak: { a: 'shatter', c: 0xdfe8ff },
   turnDir: { a: 'none', c: 0xdfe8ff }, // a kit's mid-battle turn: state for the view, nothing drawn (shared/protocol.js fxDir)
+  haul: { a: 'none', c: 0xffffff }, // a pull's time on an enemy: the view keeps its facing (app.js), the pull's own fx shows it
   parry: { a: 'none', c: 0xdfe8ff }, // a 护盾 layer's block: the official common_buff_parry_01 only (render/fxgame.js parryFx)
   evadeReady: { a: 'none', c: 0xdfe8ff }, // a held dodge again (赤刃明霄陈 T2): its official effects only (render/fx/kitofficial.js)
   // (2026-10-21) marks only the official effects draw: 凯尔希·思衡托 S3's 待投放 head marks, 克莱门莎 S2's full carriage
@@ -197,7 +198,6 @@ const SILENT_PHASES = new Set(['bombed', 'warning', 'larva', 'grown', 'feed', 'f
 export function fxSpec(kind, extra = {}) {
   const k = typeof kind === 'string' ? kind : '';
   if (k === 'phase' && typeof extra?.kind === 'string' && SILENT_PHASES.has(extra.kind)) return { a: 'none', c: 0xffffff };
-  if (k === 'haul') return { a: 'none', c: 0xffffff };   // (its pull's own fx shows it)
   if (k === 'teleport' && extra && extra.kind === 'parasite') return { a: 'none', c: 0xffffff };
   // 圣聆初雪's snow map changes that lay no talent layer (S1's line, an enemy clearing a tile): the tiles' own effects
   // only (render/fx/kitofficial.js), no stand-in zone on her
