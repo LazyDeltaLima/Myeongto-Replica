@@ -29,7 +29,9 @@ The client plays a Spine clip by key only. Abilities, modes and skill prefabs na
             `_diffFromLastOneIfNotFirst`, AbilitySelectableGroup `_abilityConfigs[]._ability` / `_selectAbilitySequentially`) }
 
 Summons (`tokens`): the same `modes` and `skin` from their token prefabs (pkgrps/btl_pfb_tokens_*.ab), for the summons of
-data/assets.json (a web or a local model) whose prefab has modes.
+data/assets.json (a web or a local model) whose prefab has modes; `skills` (by the owner's skill index) only of those whose
+skill abilities have facing-down clips; `downMode`: per mode, the mode it is in when deployed facing down
+(char_modes.token_down_modes).
 
 Skins (`skins`): { <skin key>: { owner, keys, mix } } — the key table of each skin model public/assets/local/spine/skin/
 skins.json lists (skin_extract.py), from its own prefab in skinpack/<owner>.ab: a skin model plays the owner's ability keys
@@ -392,22 +394,25 @@ def token_switches(sub, tid, n, templates):
     return out
 
 
-def tokens_of(games, templates):
+def tokens_of(games, templates, trees_of):
     """{ token id: { modes, skin, cn? } } of the summons in data/assets.json with a Spine model (the web one or the local client's,
     `spineLocal`), read from their token prefabs
     (pkgrps/btl_pfb_tokens_*.ab) as an operator's from its charpack and chararts: the prefab root's `_modes` with each
     mode's animator hooker pairs (pack_of) and `<id>/Graphic/DefaultSkin`'s key table (skin_of) — 缪尔赛思's 流形 rests in
     Idle_1 (Default), A_Idle (Melee), B_Idle (Range) — and the clip its 「Die」 plays per mode (`die`, attack_timing.py
-    token_die). Summons without modes are left out (their roles stay the name rule's)."""
+    token_die). Summons without modes are left out (their roles stay the name rule's). `trees_of`: { client: its skills_tree }."""
     from attack_timing import token_die
+    from char_modes import buff_templates, token_down_modes, token_records, token_skill_ids
     from char_points import token_files
     assets = json.loads((ROOT / 'data/assets.json').read_text(encoding='utf-8')).get('tokens') or {}
     want = sorted(tid for tid, a in assets.items() if isinstance(a, dict) and (a.get('spine') or a.get('spineLocal')))
+    _assets, toks, backups, _owners = token_records()
     out, trees = {}, {}
     for game, cn in games:
         left = [tid for tid in want if tid not in out]
         if not left:
             break
+        client_templates = buff_templates(game)   # (the client's own node names, as down_switches reads them)
         for tid, f in sorted(token_files(game, left).items()):
             if f not in trees:
                 trees[f] = load_tree(str(f))[0]
@@ -422,6 +427,14 @@ def tokens_of(games, templates):
             sw = token_switches(sub, tid, len(rec['modes']), templates)
             if sw:
                 rec['switches'] = sw
+            pids = token_skill_ids(toks.get(tid) or backups.get(tid))
+            comps = {p: [x for x in trees_of[game] if x[0].split('/')[0] == p] for p in pids if p}
+            skills = [skill_of(p, comps[p]) if p else {'id': None, 'abilities': {}} for p in pids]
+            if any(a.get('dby') for e in skills for a in e['abilities'].values()):
+                rec['skills'] = skills
+            down = token_down_modes(sub + [x for c in comps.values() for x in c], client_templates, len(rec['modes']))
+            if down:
+                rec['downMode'] = down
             if cn:
                 rec['cn'] = True
             out[tid] = rec
@@ -474,11 +487,12 @@ def main():
     for f in reversed(TEMPLATE_DATA):   # en_US last: it wins
         if f.exists():
             templates.update(json.loads(f.read_text(encoding='utf-8')))
+    trees_of = {game: skills_tree(game) for game, _cn in games}
     for game, cn in games:
         want = {p: cid for cid, ps in prefabs.items() if cid in ops and bool(ops[cid].get('cn')) == cn for p in ps if p}
         if not want:
             continue
-        tree = skills_tree(game)
+        tree = trees_of[game]
         switch = skill_switch_modes(tree)
         comps = {}
         for gp, d, pid in tree:
@@ -497,7 +511,7 @@ def main():
                 out.append(e)
             ops[cid]['skills'] = out
     put_fin_lives(ops, games)
-    toks = tokens_of(games, templates)
+    toks = tokens_of(games, templates, trees_of)
     from client_path import client_data_cn
     skins = skin_tables({'en': a.client, 'cn': a.cn or client_data_cn()})   # (a CN skin model is read from the CN client)
     doc = {'$comment': 'Clip keys of the operators (abilities, modes, skill prefabs, the skin key table) and of the summons '

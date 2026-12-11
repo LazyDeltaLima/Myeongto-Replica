@@ -152,7 +152,7 @@ export function subProfIconUrl(m, sub) {
 
 /**
  * Spine manifest entry for a unit asset id (operator charId, token id, enemy id). `opts.back` asks for the Back
- * model (operators only; falls back to Front). Enemy aliases are resolved transparently. Returns the Spine
+ * model, `opts.down` for the Down one (a three-faced summon's); a side the model lacks falls back to Front. Enemy aliases are resolved transparently. Returns the Spine
  * object of docs/ASSETS.md or null.
  * `opts.local` (the data/local-assets.json manifest): an enemy or token whose official model only the local client has
  * (`spineLocal`, e.g. 灼热源石虫 — user feedback after 0.1.0, D3 — and most 自选 summons) gets that model when the
@@ -160,7 +160,8 @@ export function subProfIconUrl(m, sub) {
  * web model, mostly none — its view then keeps the avatar diamond), for a load failure (DESIGN §13: local art is
  * optional, everything works without it). An operator keeps its web model but takes the client's page textures when
  * `opts.local` lists them (localPagesEntry; a missing local page loads the web one).
- * @param {unknown} m @param {unknown} id @param {{ back?: boolean, local?: unknown }} [opts]
+ * A summon's Back / Down model is the local client's only, beside its Front one.
+ * @param {unknown} m @param {unknown} id @param {{ back?: boolean, down?: boolean, local?: unknown }} [opts]
  */
 export function spineEntry(m, id, opts) {
   const s = str(id);
@@ -174,7 +175,8 @@ export function spineEntry(m, id, opts) {
   const tk = get(get(m, 'tokens'), s);
   if (tk) {
     const web = validSpine(tk.spine) ? tk.spine : null;
-    return (opts && opts.local && localSpineEntry(tk.spineLocal, opts.local, web)) || web;
+    return (opts && (opts.back || opts.down) && tokenFaceEntry(tk, opts.back ? 'back' : 'down', opts.local))
+      || (opts && opts.local && localSpineEntry(tk.spineLocal, opts.local, web)) || web;
   }
   const en = get(get(m, 'enemies'), s);
   if (en) {
@@ -195,14 +197,15 @@ const localSpines = new WeakMap(); // spineLocal record → { local, web, entry 
 /**
  * A manifest `spineLocal` (`{ group, skel, atlas, textures[], pma, anims, … }`, file names in the data/local-assets.json
  * group) as a Spine entry with URLs, when `local` lists every file — skeleton and atlas side by side (pixi-spine finds
- * the atlas by the skeleton's name); else null. `fallback` = `web`.
- * @param {unknown} sl @param {unknown} local data/local-assets.json @param {unknown} web
+ * the atlas by the skeleton's name); else null. `fallback` = `web`. `group`: the group of a record that names none (a
+ * face's, tokenFaceEntry).
+ * @param {unknown} sl @param {unknown} local data/local-assets.json @param {unknown} web @param {string | null} [group]
  */
-export function localSpineEntry(sl, local, web) {
+export function localSpineEntry(sl, local, web, group = null) {
   if (!isObj(sl) || !isObj(local)) return null;
   const c = localSpines.get(sl);
   if (c && c.local === local && c.web === web) return c.entry;
-  const g = str(sl.group);
+  const g = group || str(sl.group);
   const url = (/** @type {unknown} */ name) => (g ? localAssetUrl(local, g, name) : null);
   const skel = url(sl.skel), atlas = url(sl.atlas);
   const textures = Array.isArray(sl.textures) ? sl.textures.map(url) : [];
@@ -226,11 +229,27 @@ export function itemSpineEntry(m, item, local) {
   return id && local ? localSpineEntry(get(get(m, 'itemSpines'), id), local, null) : null;
 }
 
-/** Whether an operator/token/enemy has a Back model. @param {unknown} m @param {unknown} id */
-export function hasBackSpine(m, id) {
-  const ch = get(get(m, 'chars'), str(id) || '') || get(get(m, 'chars'), baseCharId(id) || '');
-  return !!(ch && isObj(ch.spine) && validSpine(ch.spine.back));
+/**
+ * The Back / Down model of a manifest token (`spineLocal.back` / `.down`, its files in the group `<group>/<face>`) as a
+ * Spine entry, or null: it has none, or `local` does not list its files and the Front model's. `fallback` = the Front model.
+ * @param {Record<string, unknown> | null | undefined} tk @param {'back' | 'down'} face @param {unknown} local
+ */
+function tokenFaceEntry(tk, face, local) {
+  const sl = tk?.spineLocal;
+  if (!isObj(sl) || !isObj(sl[face]) || !local) return null;
+  const front = localSpineEntry(sl, local, validSpine(tk?.spine) ? tk.spine : null);
+  return front && localSpineEntry(sl[face], local, front, `${str(sl.group)}/${face}`);
 }
+
+/** Whether an operator / summon has a Back model (a summon's: in `local`, data/local-assets.json). @param {unknown} m @param {unknown} id @param {unknown} [local] */
+export function hasBackSpine(m, id, local) {
+  const ch = get(get(m, 'chars'), str(id) || '') || get(get(m, 'chars'), baseCharId(id) || '');
+  if (ch) return !!(isObj(ch.spine) && validSpine(ch.spine.back));
+  return !!tokenFaceEntry(get(get(m, 'tokens'), str(id) || ''), 'back', local);
+}
+
+/** Whether a summon has a third, Down model (the client's ThreeFaceAnimator). @param {unknown} m @param {unknown} id @param {unknown} local */
+export const hasDownSpine = (m, id, local) => !!tokenFaceEntry(get(get(m, 'tokens'), str(id) || ''), 'down', local);
 
 /** @param {unknown} sp @returns {sp is Record<string, any>} */
 export function validSpine(sp) {
@@ -1074,9 +1093,10 @@ export function createAssets(options) {
     subProfIcon: (/** @type {unknown} */ s) => subProfIconUrl(m(), s),
     ui: (/** @type {unknown} */ name) => uiUrl(m(), name),
     picture: (/** @type {unknown} */ id) => unitPictureUrl(m(), id),
-    spineEntry: (/** @type {unknown} */ id, /** @type {{ back?: boolean }} */ o) => spineEntry(m(), id, localManifest ? { ...o, local: localManifest } : o),
+    spineEntry: (/** @type {unknown} */ id, /** @type {{ back?: boolean, down?: boolean }} */ o) => spineEntry(m(), id, localManifest ? { ...o, local: localManifest } : o),
     itemSpine: (/** @type {unknown} */ item) => itemSpineEntry(m(), item, localManifest),
-    hasBack: (/** @type {unknown} */ id) => hasBackSpine(m(), id),
+    hasBack: (/** @type {unknown} */ id) => hasBackSpine(m(), id, localManifest),
+    hasDown: (/** @type {unknown} */ id) => hasDownSpine(m(), id, localManifest),
     audio: {
       bgm: (/** @type {unknown} */ kind) => bgmEntry(m(), kind),
       sfx: (/** @type {unknown} */ group, /** @type {unknown} */ key) => sfxUrl(m(), group, key),

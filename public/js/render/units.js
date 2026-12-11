@@ -19,7 +19,7 @@
 // the standard size — tools/build-data.mjs MODEL_SCALES; `enemyModelScale`). Operators and summons face their deploy direction `dir`
 // (research 09 §1.2, DESIGN §3: UP|RIGHT|DOWN|LEFT, chosen with the direction wheel; UnitInfo / piece `dir`, else
 // the legacy `facing` ±1): the Back model for UP (when one exists, research 07 §5.5), the Front model for RIGHT and
-// DOWN, mirrored for LEFT; the orange ground wedge "›" of prep board pieces points along `dir` (rotated on the ground
+// DOWN (a three-faced summon's Down model: _wantsDown), mirrored for LEFT; the orange ground wedge "›" of prep board pieces points along `dir` (rotated on the ground
 // plane). `setDir(dir)` re-orients a live view (swapping Front ⇄ Back without a fallback flash). In battle an attack turns
 // an operator to its target and it faces `dir` again with no target left (`face`, turnTo — render/face-turn.js,
 // docs/rules/render.md 「공격 방향」): mirrored toward a target behind it, the Back model for one above it, each change played
@@ -1105,13 +1105,13 @@ function bar(P, parent, color, alpha = 1) {
  *   [key: string]: unknown }} UnitDef a unit's data record (app.js lookupDef: data/enemies.json, the chess / token tables)
  * @typedef {SpineEntry & { fallback?: unknown, local?: unknown }} ViewEntry a manifest Spine entry as a view loads it:
  *   `fallback` the optional local-client model's entry, `local` from it
- * @typedef {{ key?: string, front: ViewEntry, back?: ViewEntry | null }} SkinModel a skin's model (render/skin-gate.js
+ * @typedef {{ key?: string, front: ViewEntry, back?: ViewEntry | null, down?: ViewEntry | null }} SkinModel a skin's model (render/skin-gate.js
  *   model): its key and the entries of its two sides
  * @typedef {{ picture: (key: unknown) => string | null | undefined,
  *   image: (url: string) => Promise<HTMLImageElement | null>,
  *   imageNow: (url: string) => HTMLImageElement | null,
- *   spineEntry: (id: string, o: { back: boolean }) => ViewEntry | null | undefined,
- *   hasBack: (id: string) => boolean,
+ *   spineEntry: (id: string, o: { back: boolean, down?: boolean }) => ViewEntry | null | undefined,
+ *   hasBack: (id: string) => boolean, hasDown?: (id: string) => boolean,
  *   spine: { acquire(entry: ViewEntry, o?: { retry: boolean }): Promise<SpData>, release(entry: ViewEntry): void,
  *     restart?: (entry: ViewEntry) => void },
  *   itemSpine: (trapId: string) => ItemEntry | null | undefined,
@@ -1262,6 +1262,7 @@ export class UnitView {
     // edge-on, half way through — `turnS` { t, shown } the turn under way)
     this.face = this.enemyModel ? null : faceOf(/** @type {string} */ (this.dir));   // (an ally's `dir` is set)
     this.faceUd = this.face?.ud;
+    this.faceThird = !!this.face?.third;   // the Down face of a three-faced model, shown as `faceUd` is
     /** @type {{ t: number, shown: boolean } | null} */
     this.turnS = null;
     this.hp = Number(info.maxHp) || 1; this.maxHp = Number(info.maxHp) || 1; this.ghostHp = this.hp;
@@ -1418,12 +1419,12 @@ export class UnitView {
    */
   get skinKey() { return this._skinModel()?.key ?? null; }
 
-  /** The Spine entry of a side of the model this view draws (its skin's, else the manifest's). @param {boolean} back @returns {ViewEntry | null | undefined} */
-  _entryFor(back) {
+  /** The Spine entry of a side of the model this view draws (its skin's, else the manifest's). @param {boolean} back @param {boolean} [down] @returns {ViewEntry | null | undefined} */
+  _entryFor(back, down = false) {
     const sk = this._skinModel();
-    if (sk) return back && sk.back ? sk.back : sk.front;
+    if (sk) return back && sk.back ? sk.back : down && sk.down ? sk.down : sk.front;
     const a = this.ctx.assets, id = this.info.spine || this.info.defId;
-    return a && typeof a.spineEntry === 'function' && id ? a.spineEntry(id, { back }) : null;
+    return a && typeof a.spineEntry === 'function' && id ? a.spineEntry(id, down ? { back, down } : { back }) : null;
   }
 
   /** @param {boolean} [retry] load again even after a remembered failure (assets.js acquire `{ retry }`) */
@@ -1433,10 +1434,12 @@ export class UnitView {
     const id = this.info.spine || this.info.defId;
     // Front/Back rule (research 07 §5.5 / 09 §1.2): Front facing right/down (mirrored for left), Back facing up — while
     // standing (a knocked-out operator lies with the model that has a fall: _wantsBack).
-    const back = this._wantsBack();
-    const entry = id ? this._entryFor(back) : null;
+    this._syncDownMode();
+    const back = this._wantsBack(), down = !back && this._wantsDown();
+    const entry = id ? this._entryFor(back, down) : null;
     if (!entry || this.ctx.settings?.quality === 'low' && this.isEnemy && !this.isBoss && this.ctx.crowded?.()) return;
     this.entryBack = back;
+    this.entryDown = down;
     this._acquireSpine(entry, id, retry);
   }
 
@@ -2055,12 +2058,39 @@ export class UnitView {
   }
 
   /**
+   * Whether the unit shows a third, Down model (the client's ThreeFaceAnimator: 铁钳号·原型机): deployed facing down, or
+   * turned since and not facing up (render/face-turn.js `third`; docs/rules/render.md 「소환물의 뒷모습·아랫모습」).
+   */
+  _wantsDown() {
+    const a = this.ctx.assets, id = this.info.spine || this.info.defId;
+    if (this.enemyModel || this._faceFront || !this.faceThird || !id || !a) return false;
+    const sk = this._skinModel();
+    return sk ? !!sk.down : typeof a.hasDown === 'function' && a.hasDown(id);
+  }
+
+  /**
+   * The mode a summon's buff puts it in when it is deployed facing down (manifest anims `downMode`: 打字机's Default[D],
+   * Idle_Down …; on the prep board too — the ability carries `_attachPassiveBuffsOnDummy`), or its Default mode again when
+   * a new placement faces another way. docs/rules/render.md 「소환물의 뒷모습·아랫모습」.
+   */
+  _syncDownMode() {
+    const to = !this.isToken ? null : /** @type {Record<string, string> | undefined} */ (this._entryFor(false)?.anims?.downMode);
+    if (!to) return;
+    if (this.dir === 'DOWN') { if (to.Default) this.setTokenMode(to.Default, { quiet: true }); return; }
+    if (!this.form || !Object.values(to).includes(this.form)) return;
+    this._tmode = '';
+    this.setForm(null);
+  }
+
+  /**
    * Load the model the unit wants when it is not the one shown or loading (Front ⇄ Back: its direction, or it went down /
    * stood up again). A swap replaces the model in place (_acquireSpine: no diamond in between; a fall or a deploy clip
    * goes on where it is). Nothing before the first model was asked for (no manifest entry yet).
    */
   _syncModel() {
-    if (this.entry && this._wantsBack() !== !!this.entryBack) this._loadSpine();
+    if (!this.entry) return;
+    const back = this._wantsBack();
+    if (back !== !!this.entryBack || (!back && this._wantsDown()) !== !!this.entryDown) this._loadSpine();
   }
 
   /**
@@ -2078,9 +2108,11 @@ export class UnitView {
     this.facing = d === 'LEFT' ? -1 : 1;
     this.face = faceOf(d);
     this.faceUd = this.face.ud;
+    this.faceThird = !!this.face.third;
     this.turnS = null;
     this.visFacing = this.face.lr;
     if (this.imp) this.imp.dirty = true;
+    if (this.entry) this._syncDownMode();
     this._syncModel();
   }
 
@@ -2116,7 +2148,8 @@ export class UnitView {
   _showFace() {
     if ((this.anim | 0) !== ANIM.MOVE) this.visFacing = /** @type {FaceState} */ (this.face).lr;   // a kit's flight faces its travel until it lands
     if (this.imp) this.imp.dirty = true;
-    if (this.faceUd !== /** @type {FaceState} */ (this.face).ud) { this.faceUd = /** @type {FaceState} */ (this.face).ud; this._syncModel(); }
+    const f = /** @type {FaceState} */ (this.face);
+    if (this.faceUd !== f.ud || this.faceThird !== !!f.third) { this.faceUd = f.ud; this.faceThird = !!f.third; this._syncModel(); }
   }
 
   /**
@@ -2131,13 +2164,14 @@ export class UnitView {
   /** Stand in the deploy direction outright (a (re)deployment: Character.OnBorn → FaceTo(direction)). */
   _resetFace() {
     if (!this.face) return;
-    const was = this.faceUd;
+    const was = this.faceUd, third = this.faceThird;
     this.face = faceOf(/** @type {string} */ (this.dir));
     this.faceUd = this.face.ud;
+    this.faceThird = !!this.face.third;
     this.turnS = null;
     this.visFacing = this.face.lr;
     if (this.imp) this.imp.dirty = true;
-    if (was !== this.face.ud) this._syncModel();
+    if (was !== this.face.ud || third !== this.faceThird) this._syncModel();
   }
 
   /** @param {ViewEntry} entry */
@@ -2559,7 +2593,8 @@ export class UnitView {
 
   /** Seconds of the fall of the model the unit wants now (its manifest entry's Stun / Die clip), 0 without one. */
   _fallDur() {
-    return fallClipDur(this._entryFor(this._wantsBack()));
+    const back = this._wantsBack();
+    return fallClipDur(this._entryFor(back, !back && this._wantsDown()));
   }
 
   /** Standing again (a redeploy, a revive): an operator facing UP gets its Back model back (this frame's update). */

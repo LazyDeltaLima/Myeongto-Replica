@@ -1833,7 +1833,7 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
   (`skinpack/char_1037_amiya3.ab`, 두 클라 같음). 전에는 `charId`로만 골라 주술 메딕 아미야(규정 시즌)의 스킨이 목록에도 `missing`에도 없이 빠졌다.
   공식 표에서 `tmplId`가 `charId`와 다른 기록은 이 아미야 둘의 5개뿐이다.
 - 어디서: `skinpack/<주인 ID>.ab`의 `dyn/battle/prefabs/skins/character/<주인 ID>/<프리팹 ID 소문자>.prefab`. EN 클라(핫 업데이트 묶음 먼저) → 없으면 CN
-  클라. 오퍼레이터는 Front·Back 렌더러(방향 없는 모델은 `Spine` 하나 = 앞), 소환물은 기본 소환물 모델처럼 Front(또는 하나뿐인) 렌더러. 페이지는 적·소환물 모델처럼
+  클라. 오퍼레이터는 Front·Back 렌더러(방향 없는 모델은 `Spine` 하나 = 앞), 소환물은 기본 소환물 모델처럼 Front(또는 하나뿐인) 렌더러와 그 다른 면(「소환물의 뒷모습·아랫모습」). 페이지는 적·소환물 모델처럼
   premultiplied로 합친다.
 - 파일 이름: 공식 ID에 `#`이 있다(`char_202_demkni_boc#1`). URL에서 `#`은 조각(fragment)의 시작이라 그 경로로는 파일을 받을 수 없고, 리소스 목록도 그런
   경로를 거부한다(`public/js/resources.js` `PATH_RE`, 그대로 둠). 그래서 추출기의 이름 함수 하나(`file_name`)가 모든 폴더·파일 이름을 만든다: `#` → `-`.
@@ -2021,6 +2021,17 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 - 대미지 숫자 글꼴(캔버스에 그리는 `BitmapFont`)을 어떻게 할지는 ②가 담긴 다음 보고를 보고 정한다.
 - 재발 방지: `test/render/buffer-white.test.js`(실제 PIXI 번들로 `ensurePixi` 뒤 `Texture.WHITE`가 버퍼·PMA·16×16·불투명, `Graphics` 기본값),
   `test/render/initialization.browser.test.js`(실제 렌더러의 업로드 자가 진단 255/255), 보고 줄은 `test/diag.test.js`·`test/diag-page.test.js`.
+
+## 소환물의 뒷모습·아랫모습 (2026-12-11, 공식 클라에서 확인)
+
+- **무엇**: 소환물도 보는 방향의 모델로 그린다. 전에는 추출과 화면이 앞 모델(프리팹 `FaceSwitcher`의 `Front` 렌더러)만 다뤄, 파죰카의 '타자기'(`token_10026_bgsnow_subbow`)를 위로 놓아도 앞모습이었고 아래로 놓아도 평소 클립이었다(관리자 제보).
+- **공식**: 방향이 있는 소환물의 프리팹은 오퍼레이터와 같은 `CharacterAnimator`에 `_front`·`_back`, 세 면이면 `ThreeFaceAnimator`에 `_down`까지 둔다.
+  - 위를 보면 `_back`. 뒤 모델이 있는 소환물 9종: '타자기', 위디의 공학용 저수포, 카제마루의 종이 인형, 글룸핀서호 - 프로토타입(`token_10027_ironmn_pile3`), 제시카 더 리버레이티드의 기동 방패, 크롤러호 - 방호 유닛, 네크라스의 「비탄의 하인」, 클로저의 지휘 센터, 메커니스트의 구조성 원리. 방향 없이 놓는 것도 공격이 위로 돌면 뒤 모델이다(「공격 방향」).
+  - 세 면(글룸핀서호 - 프로토타입뿐): 배치 때는 `FaceSwitcher.StartSwitch`(즉시)가 네 방향을 그대로 넘겨 위 = 뒤, 아래 = `_down`, 좌우 = 앞. 그 뒤에 돌면(`_DoSwitchFaceInternal`) 위·아래 절반(`m_currentUOrD`)만 넘기므로 위가 아니면 모두 `_down`이다(`ThreeFaceAnimator._SetFourDirection`).
+  - '타자기'에는 아랫면 모델이 없고, 아래로 배치되면 버프 `bgsnow_subbow_direction`이 모드를 `Default[D]`로 바꿔 `Start_Down`·`Idle_Down`·`Attack_Down`을 튼다(S3 동안은 `S3[D]`, 같은 클립). 그 능력이 `_attachPassiveBuffsOnDummy`라 정비 때도 같다. 이펙트 쪽은 fx.md 「소환물의 공격 이펙트」 아래 방향 모드.
+  - 공학용 저수포는 공격 능력과 스킬 `sktok_weedy_token`의 `_downAnimKey`(`Attack_Down_Loop`·`Skill_Down`, `_faceToTarget`)로 아래를 볼 때 다른 클립을 튼다.
+- **구현**: `extract.py SPINE_FACES`가 프리팹의 `Back`·`Down` 렌더러를 `spine/token/<id>/back|down/`에 뽑고, 매니페스트 `spineLocal.back`·`.down`에 그 메타데이터가 온다(소환물 목록을 손으로 적지 않는다). 스킨 소환물은 `skin_extract.py` → `fetch-skin-models.mjs`가 같은 면을 싣는다. 아래 클립은 `anim_keys.py`가 읽어(`downMode`, `skills`) `anims.downMode`·역할의 `down`이 된다. 화면은 `units.js _wantsBack`·`_wantsDown`·`_syncDownMode`, 세 면 규칙은 `face-turn.js`의 `third`. 면 파일이 없는 추출물(옛 추출)에서는 앞 모델 그대로다. 총구 같은 모델 점은 이미 뒤쪽 값(`points.json` `B`)이 있어 뒤 모델이 서면 그것을 쓴다; 아랫면은 앞의 점을 쓴다.
+- 재발 방지: 원인 제거 — 면은 프리팹의 렌더러에서, 아래 모드·클립은 버프 템플릿과 능력 키에서 읽는다. 화면이 고르는 길은 `test/render/token-faces.test.js`(면이 있는 모든 소환물 × 네 방향).
 
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 

@@ -72,14 +72,14 @@ export function skinSideEntry(side, fallback = null) {
 }
 
 /**
- * Every file of a model record (both sides): what must be cached before it is drawn.
+ * Every file of a model record (every side): what must be cached before it is drawn.
  * @param {Record<string, unknown> | null | undefined} rec
  * @returns {unknown[]}
  */
 export function skinFiles(rec) {
   /** @type {unknown[]} */
   const out = [];
-  for (const s of [rec?.front, rec?.back]) {
+  for (const s of [rec?.front, rec?.back, rec?.down]) {
     if (!isObj(s)) continue;
     out.push(s.skel, s.atlas, ...(Array.isArray(s.pages) ? s.pages : []));
   }
@@ -152,12 +152,12 @@ export function createSkinGate(deps) {
         const files = isObj(rec) ? skinFiles(rec) : [];
         let ok;
         try { ok = !!files.length && deps.cached(files); } catch { ok = false; }
-        m = ok && skinSideEntry(rec.front) && (rec.back == null || skinSideEntry(rec.back)) ? rec : null;
+        m = ok && skinSideEntry(rec.front) && (rec.back == null || skinSideEntry(rec.back)) && (rec.down == null || skinSideEntry(rec.down)) ? rec : null;
         s.memo.set(key, m);
       }
       if (!m) return null;
       const fb = (/** @type {boolean} */ back) => { try { return base ? base(back) : null; } catch { return null; } };
-      return { key, front: skinSideEntry(m.front, fb(false)), back: m.back ? skinSideEntry(m.back, fb(true)) : null };
+      return { key, front: skinSideEntry(m.front, fb(false)), back: m.back ? skinSideEntry(m.back, fb(true)) : null, down: m.down ? skinSideEntry(m.down, fb(false)) : null };
     },
   };
 }

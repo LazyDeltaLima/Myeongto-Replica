@@ -70,15 +70,18 @@ export function parseDir(dx, dy, addon = 0) {
  * The facing of a unit standing in its deploy direction `dir` (Character.OnBorn → FaceTo(direction)): `lr` ±1 (the
  * mirror; UP / DOWN keep the default right), `ud` 'UP' | 'DOWN' (Back model for UP), `dir4` its 4-way face direction
  * (`Entity.faceDirection` = ParseDirection(faceTo, 0): effects that turn with their owner read it), `to` the face
- * vector itself (`Entity.m_faceTo`, normalised: a FollowDirection effect reads its x, 2026-10-22).
- * @typedef {{ lr: number, ud: string, dir4: string, to: { x: number, y: number } }} FaceState
+ * vector itself (`Entity.m_faceTo`, normalised: a FollowDirection effect reads its x, 2026-10-22). `third`: a three-faced
+ * model (the client's ThreeFaceAnimator `_down`: 铁钳号·原型机) shows its Down face — deployed, its callback gets the 4-way
+ * direction itself (FaceSwitcher.StartSwitch, immediately: Back for UP, Down for DOWN, Front for the sides); a later turn
+ * hands it the up / down half only (_DoSwitchFaceInternal: `m_currentUOrD`), so it shows Down for whatever is not UP.
+ * @typedef {{ lr: number, ud: string, dir4: string, to: { x: number, y: number }, third?: boolean }} FaceState
  * @param {string} dir
  * @returns {FaceState}
  */
 export function faceOf(dir) {
   const d = DIRS.includes(dir) ? dir : 'RIGHT';
   const [x, y] = dirVector(d);
-  return { lr: dir === 'LEFT' ? -1 : 1, ud: dir === 'UP' ? 'UP' : 'DOWN', dir4: d, to: { x, y } };
+  return { lr: dir === 'LEFT' ? -1 : 1, ud: dir === 'UP' ? 'UP' : 'DOWN', dir4: d, to: { x, y }, third: dir === 'DOWN' };
 }
 
 /**
@@ -101,6 +104,7 @@ export function turnFace(f, dx, dy, idle = false) {
   else if (ud === 'UP' && (idle || four === 'DOWN')) ud = 'DOWN';
   const changed = ud !== f.ud ? 2 : lr !== f.lr || plain !== f.dir4 ? 1 : 0;
   const len = Math.hypot(dx, dy);
+  if (ud !== f.ud || lr !== f.lr) f.third = ud === 'DOWN';   // (StartSwitch calls back only when one of the two changed)
   f.lr = lr; f.ud = ud; f.dir4 = plain; f.to = { x: dx / len, y: dy / len };
   return changed;
 }

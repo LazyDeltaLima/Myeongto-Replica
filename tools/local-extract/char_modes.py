@@ -1811,6 +1811,34 @@ def down_switches(o, acc):
     return acc
 
 
+def token_skill_ids(rec):
+    """The skill prefab ids of a summon by its owner's skill index (None where it has none), from its record's variants."""
+    by_idx = {}
+    for v in ((rec or {}).get('variants') or {}).values() if isinstance(rec, dict) else []:
+        sk = v.get('skill') or {}
+        if isinstance(sk.get('index'), int) and (sk.get('prefabId') or sk.get('skillId')):
+            by_idx.setdefault(sk['index'], sk.get('prefabId') or sk.get('skillId'))
+        for k, b in (v.get('bySkill') or {}).items():
+            sk = b.get('skill') or {}
+            if sk.get('prefabId') or sk.get('skillId'):
+                by_idx.setdefault(int(k), sk.get('prefabId') or sk.get('skillId'))
+    return [by_idx.get(i) for i in range(max(by_idx) + 1)] if by_idx else []
+
+
+def token_down_modes(comps, templates, n):
+    """Per mode of a summon (`n` of them), the mode it is in when deployed facing down (down_switches of the buffs its prefab
+    and its skill prefabs — `comps` — give it); None when no buff switches by the direction."""
+    keys = set()
+    for _gp, d, _ in comps:
+        for b in d.get('_buffs') or [] if isinstance(d.get('_buffs'), list) else []:
+            if isinstance(b, dict) and isinstance(b.get('templateKey'), str):
+                keys.add(b['templateKey'])
+    down = {}
+    for k in sorted(keys):
+        down_switches(templates.get(k) or {}, down)
+    return [down.get(i, i) if i not in down.values() else i for i in range(n)] if down else None
+
+
 def token_modes(client, projectiles, stree, templates, sk_fx, switch, attack_modes):
     """2026-11-07 (docs/rules/fx.md 「소환물의 공격 이펙트」): a summon's attack bindings, read from its token prefab
     (pkgrps/btl_pfb_tokens_*.ab) as an operator's from its charpack (modes_of), and its skill prefabs' effects (sktok_*,
@@ -1830,16 +1858,7 @@ def token_modes(client, projectiles, stree, templates, sk_fx, switch, attack_mod
             continue
         n = len(m['modes'])
         rec = toks.get(tid) or backups.get(tid)
-        by_idx = {}   # owner skill index → the summon's skill prefab
-        for v in ((rec or {}).get('variants') or {}).values() if isinstance(rec, dict) else []:
-            sk = v.get('skill') or {}
-            if isinstance(sk.get('index'), int) and (sk.get('prefabId') or sk.get('skillId')):
-                by_idx.setdefault(sk['index'], sk.get('prefabId') or sk.get('skillId'))
-            for k, b in (v.get('bySkill') or {}).items():
-                sk = b.get('skill') or {}
-                if sk.get('prefabId') or sk.get('skillId'):
-                    by_idx.setdefault(int(k), sk.get('prefabId') or sk.get('skillId'))
-        pids = [by_idx.get(i) for i in range(max(by_idx) + 1)] if by_idx else []
+        pids = token_skill_ids(rec)
         sm = skill_modes_of(m['modes'], [p or '' for p in pids], switch, attack_modes) or [None] * len(pids)
         # (a summon's mode its skill prefab switches to, whatever its name: 琳琅诗怀雅's 金币陷阱 sktok_swire2_gdtrap → 1 M2)
         sm = [x if x is not None else (switch.get(p) if p and isinstance(switch.get(p), int) and 0 < switch[p] < n else None) for x, p in zip(sm, pids)]
@@ -1866,16 +1885,9 @@ def token_modes(client, projectiles, stree, templates, sk_fx, switch, attack_mod
         # token_swire2_buff_01_start); the others' held effects are token_auras'
         own = {x for x in m.get('skillMode') or [] if isinstance(x, int)}
         m['attach'] = [lst if i in own else [] for i, lst in enumerate(m.get('attach') or [])]
-        keys = set()
-        for gp, d, _ in sub + [x for x in stree if x[0].split('/')[0] in pids]:
-            for b in d.get('_buffs') or [] if isinstance(d.get('_buffs'), list) else []:
-                if isinstance(b, dict) and isinstance(b.get('templateKey'), str):
-                    keys.add(b['templateKey'])
-        down = {}
-        for k in sorted(keys):
-            down_switches(templates.get(k) or {}, down)
+        down = token_down_modes(sub + [x for x in stree if x[0].split('/')[0] in pids], templates, n)
         if down:
-            m['downMode'] = [down.get(i, i) if i not in down.values() else i for i in range(n)]
+            m['downMode'] = down
         # (only a summon that attacks with effects of its own: the skill effects of the others are their auras — token_auras — or
         # a kit's events, 斯卡蒂的海嗣 · 诅咒娃娃 · 望's 棋子 …)
         if any(m['cast']) or any(m['hit']) or any(m['trail']):

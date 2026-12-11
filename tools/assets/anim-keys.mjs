@@ -132,35 +132,7 @@ export function keyRoles(op, durations) {
     // render/spine.js _firstBegin — 澄闪 Attack_Start, 耀骑士临光 / 远牙 Attack_Begin)
     else if (!a0.begin && out.attack.begin) out.attack.attackBegin = out.attack.begin;
   }
-  // the facing-down clips of abilities ([abilities, mode] pairs): AbstractAnimatedAbility `_downAnimKey` / `_downEndAnimKey`
-  // (GetAnimKey / OnCastEnd: down, then up, then the plain key), a ThreePart attack's or channel's `_down` bundle
-  // (`_overrideDownAnimation`: ThreePartOneshotAnimation / ThreePartChannelingAnimation._GetAnimBundle) —
-  // as { by, map: { clip: its facing-down clip } }, with the skin's mix clips from / to Idle of each pair. The renderer swaps
-  // a clip for its entry as the ability casts when the unit faces down (`by` 'face': `_faceToTarget`) or was deployed facing
-  // down ('deploy'; 'deploy+face' either — render/spine.js _dn)
-  const downOf = (...sources) => {
-    const map = {};
-    let by = null;
-    const put = (from, to, b) => { if (from && to && from !== to && from !== idle && !map[from]) { map[from] = to; by ??= b; } };
-    for (const [abs, m] of sources) {
-      for (const ab of Object.values(abs || {})) {
-        for (const [part, loop] of [['three', 'oneshot'], ['chan', 'loop']]) {
-          const td = ab?.[part]?.down;
-          if (!td) continue;
-          for (const f of ['begin', loop, 'end']) put(J(ab[part][f], m), J(td[f], m), td.by);
-          const L = J(ab[part][loop], m), D = J(td[loop], m);
-          if (L && D) { put(mix(idle, L), mix(idle, D), td.by); put(mix(L, idle), mix(D, idle), td.by); }
-        }
-        if (!ab?.dby) continue;
-        const L = ab.key ? J(ab.key, m) : null;
-        const D = J(ab.down, m);
-        put(L, D, ab.dby);
-        put(J(ab.end, m), J(ab.downEnd, m), ab.dby);
-        if (L && D) { put(mix(idle, L), mix(idle, D), ab.dby); put(mix(L, idle), mix(D, idle), ab.dby); }
-      }
-    }
-    return Object.keys(map).length ? { by, map } : null;
-  };
+  const downOf = (...sources) => downClips(sources, J, mix, idle);
   out.attackDown = downOf([modes[0]?.abilities, 0]);
   const names = modes.map((m) => m.name);
   // per skill: its mode, whether that mode is the one it holds from the deployment, the ability whose clip is its loop
@@ -578,6 +550,40 @@ export function overlayKeyRoles(anims, kr, charId = '') {
 }
 
 /**
+ * The facing-down clips of abilities ([abilities, mode] pairs): AbstractAnimatedAbility `_downAnimKey` / `_downEndAnimKey`
+ * (GetAnimKey / OnCastEnd: down, then up, then the plain key), a ThreePart attack's or channel's `_down` bundle
+ * (`_overrideDownAnimation`: ThreePartOneshotAnimation / ThreePartChannelingAnimation._GetAnimBundle) —
+ * as { by, map: { clip: its facing-down clip } }, with the skin's mix clips from / to Idle of each pair. The renderer swaps
+ * a clip for its entry as the ability casts when the unit faces down (`by` 'face': `_faceToTarget`) or was deployed facing
+ * down ('deploy'; 'deploy+face' either — render/spine.js _dn)
+ * @param {[any, number][]} sources @param {(key: any, m: number) => string | null} J clip of a key in a mode
+ * @param {(from: string | null, to: string | null) => string | null} mix the skin's mix clip between two clips @param {string | null} idle
+ */
+function downClips(sources, J, mix, idle) {
+  const map = {};
+  let by = null;
+  const put = (from, to, b) => { if (from && to && from !== to && from !== idle && !map[from]) { map[from] = to; by ??= b; } };
+  for (const [abs, m] of sources) {
+    for (const ab of Object.values(abs || {})) {
+      for (const [part, loop] of [['three', 'oneshot'], ['chan', 'loop']]) {
+        const td = ab?.[part]?.down;
+        if (!td) continue;
+        for (const f of ['begin', loop, 'end']) put(J(ab[part][f], m), J(td[f], m), td.by);
+        const L = J(ab[part][loop], m), D = J(td[loop], m);
+        if (L && D) { put(mix(idle, L), mix(idle, D), td.by); put(mix(L, idle), mix(D, idle), td.by); }
+      }
+      if (!ab?.dby) continue;
+      const L = ab.key ? J(ab.key, m) : null;
+      const D = J(ab.down, m);
+      put(L, D, ab.dby);
+      put(J(ab.end, m), J(ab.downEnd, m), ab.dby);
+      if (L && D) { put(mix(idle, L), mix(idle, D), ab.dby); put(mix(L, idle), mix(D, idle), ab.dby); }
+    }
+  }
+  return Object.keys(map).length ? { by, map } : null;
+}
+
+/**
  * Roles from a summon's prefab keys (tools/local-extract/anim_keys.py `tokens[id]`: its modes' hooker pairs, attack / combat
  * keys, the abilities that switch its mode, its skin key table) for one skeleton: { base, tmodes, wait } — `base` the Default mode's
  * clip set (the summon's own roles; a role its keys name no clip for is absent), `base.idle` the Default
@@ -594,7 +600,10 @@ export function overlayKeyRoles(anims, kr, charId = '') {
  * same as the Default mode and the first mode of a rally point (its puddle) are left out. `wait` is that first mode, which a
  * fallen rally point waits on its tile in (流形, 伺夜's 狼群, 樱桃三号): { [its name]: { idle, die, mix, rise } } — `idle` its Idle,
  * `die` its Die (its owner leaving kills it there), `mix` the skin's clip into it by the clip the unit fell on (one it lacks is a cut), `rise` the clip of the switch cast out of it
- * by the mode it comes back in (ReBorn = Start; render/units.js waitForms); null for any other summon. null without keys.
+ * by the mode it comes back in (ReBorn = Start; render/units.js waitForms); null for any other summon. `downMode`: the mode (of
+ * `tmodes`) each mode is in when the summon was deployed facing down, by mode name (打字机: Default → Default[D]); null for a
+ * summon no buff switches by its direction. `skillDown`: the facing-down clips of its skill abilities (工程蓄水炮's Skill →
+ * Skill_Down), as an attack's `down` (downClips). null without keys.
  * @param {KeyRecord} tok @param {Record<string, number>} durations
  */
 export function tokenKeyRoles(tok, durations) {
@@ -614,6 +623,7 @@ export function tokenKeyRoles(tok, durations) {
     if (typeof c !== 'string') throw new Error(`anim-keys: no Die clip of a summon's mode ${modes[m].name}: run tools/local-extract/anim_keys.py again`);
     return has(c) ? c : '';
   };
+  const mix = (from, to) => (tok?.skin?.mix || []).find((x) => x[0] === from && x[1] === to && has(x[2]))?.[2] ?? null;
   const d = modes.findIndex((m) => m.name === 'Default');
   const base = d >= 0 ? d : 0;
   const rest = base > 0 ? J('Idle', 0) : null;
@@ -626,6 +636,8 @@ export function tokenKeyRoles(tok, durations) {
     const born = J('Born', m);
     const r = { idle, ...(born ? { deploy: born } : null) };
     if (loop) r.attack = { begin: null, loop, end: null, ...(combat && combat !== loop ? { combat: { loop: combat } } : null) };
+    const down = loop ? downClips([[modes[m].abilities, m]], J, mix, idle) : null;
+    if (down) r.attack.down = down;
     const ch = loop ? null : Object.values(modes[m].abilities || {}).find((ab) => ab.chan)?.chan;
     if (ch && J(ch.loop, m)) {
       const part = (c) => ({ begin: J(c.begin, m), loop: J(c.loop, m), end: J(c.end, m) });
@@ -649,7 +661,12 @@ export function tokenKeyRoles(tok, durations) {
     const ch = sw(null);
     tmodes[modes[m].name] = { ...(ch && J(ch.key, base) ? { change: J(ch.key, base) } : null), roles };
   }
-  return { base: baseRoles, tmodes: Object.keys(tmodes).length ? tmodes : null, wait: rest && rest !== baseRoles.idle ? waitOf() : null };
+  const downMode = Object.fromEntries((tok.downMode || []).flatMap((to, m) => (to !== m && tmodes[modes[to]?.name] ? [[modes[m].name, modes[to].name]] : [])));
+  return {
+    base: baseRoles, tmodes: Object.keys(tmodes).length ? tmodes : null, wait: rest && rest !== baseRoles.idle ? waitOf() : null,
+    downMode: Object.keys(downMode).length ? downMode : null,
+    skillDown: downClips((tok.skills || []).map((s) => [s?.abilities, base]), J, mix, baseRoles.idle),
+  };
   /** The rally point's first mode (above), or null when no ability switches out of it. */
   function waitOf() {
     const out = switches.filter((s) => s.from === modes[0].name && J(s.key, 0));

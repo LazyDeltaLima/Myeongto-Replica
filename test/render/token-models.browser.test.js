@@ -55,7 +55,7 @@ describe('the local-client summon models on the prep board (headless Chrome)', {
     assert.ok(await page.evaluate(async () => { const { assets } = await import('/js/assets.js'); return !!(await assets.local()); }), 'data/local-assets.json');
     for (let b = 0; b * 10 < IDS.length; b++) {
       const group = IDS.slice(b * 10, b * 10 + 10);
-      for (const dir of ['RIGHT', 'LEFT']) {
+      for (const dir of ['RIGHT', 'LEFT', 'UP', 'DOWN']) {
         await page.evaluate((group, dir) => {
           let uid = 900;
           const cols = [1, 3, 5, 7, 9];
@@ -91,9 +91,11 @@ describe('the local-client summon models on the prep board (headless Chrome)', {
           const g = got[id];
           assert.ok(g, `${id}: a prep view`);
           assert.ok(g.ready && g.local, `${id} (${dir}): the official model (${JSON.stringify(g)})`);
-          assert.equal(g.skel, `/assets/local/spine/token/${id}/${MODELS[id].skel}`, id);
-          assert.equal(g.anim, MODELS[id].anims.idle, `${id}: its idle clip`);
-          assert.equal(g.sx, dir === 'LEFT' ? -1 : 1, `${id}: Front facing right, mirrored facing left`);
+          const face = dir === 'UP' && MODELS[id].back ? 'back/' : dir === 'DOWN' && MODELS[id].down ? 'down/' : '';
+          assert.equal(g.skel, `/assets/local/spine/token/${id}/${face}${MODELS[id].skel}`, `${id} (${dir})`);
+          const m = face ? MODELS[id][face.slice(0, -1)] : MODELS[id], down = dir === 'DOWN' && m.anims.downMode?.Default;
+          assert.equal(g.anim, down ? m.anims.tmodes[down].roles.idle : m.anims.idle, `${id} (${dir}): its idle clip`);
+          assert.equal(g.sx, dir === 'LEFT' ? -1 : 1, `${id} (${dir}): mirrored facing left only`);
           assert.ok(g.drawn > 0.02, `${id} (${dir}): draws over its tile (${g.drawn.toFixed(4)})`);
           if (g.drawn < least.drawn) least = { id, dir, drawn: g.drawn };
         }

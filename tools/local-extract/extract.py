@@ -176,7 +176,8 @@ ENEMY_SPINE_SUB = 'spine/enemy'
 # battle prefab draws a Spine model and that has no web model (audited 2026-10-06 against both local installs). Read from
 # the battle token packs (dyn/battle/prefabs/[uc]tokens/<id>.prefab): the SkeletonDataAsset of the prefab's Spine
 # renderer — of a directional token (FaceSwitcher with Front / Back / Down renderers, each its own skeleton under the
-# same name) the Front one, the model the fetched tokens use too (plan.mjs: Spine/ or Front/) — with its skeleton,
+# same name) the Front one, the model the fetched tokens use too (plan.mjs: Spine/ or Front/), and its other faces into
+# spine/token/<id>/back/ and /down/ (SPINE_FACES; docs/rules/render.md 「소환물의 뒷모습·아랫모습」) — with its skeleton,
 # atlas and page textures as in ENEMY_SPINES. The Windows build carries every one (pkgrps/btl_pfb_tokens_0/4/5.ab; the
 # iOS build lacks btl_pfb_tokens_0, and its pages are ASTC rather than BC7). Output: spine/token/<id>/ (manifest group
 # spine/token/<id>); the client draws the model when the group lists every file of data/assets.json
@@ -401,6 +402,22 @@ def pick_spine_node(nodes):
         if hit:
             return hit
     return live[0] if live else None
+
+
+# The other faces of a directional token's model, each its own renderer: the Back one (`CharacterAnimator._back`) and, of a
+# `ThreeFaceAnimator`, the Down one (`_down`) — written beside the Front model as `<sub>/<face>/`.
+SPINE_FACES = {'back': 'Back', 'down': 'Down'}
+
+
+def pick_spine_faces(nodes):
+    """{ face of SPINE_FACES: its renderer among prefab_spine_nodes } of a directional token (active renderers first); {}
+    for a model of one face."""
+    out = {}
+    for face, name in SPINE_FACES.items():
+        hit = next((n for n in nodes if n[0] == name and n[1]), None) or next((n for n in nodes if n[0] == name), None)
+        if hit:
+            out[face] = hit
+    return out
 
 
 def _num(v, nd=6):
@@ -926,13 +943,19 @@ def export_token_spines(ab_root, out_root, manifest, log, ids=None, sub_root=TOK
                         log(f'  warn {tid}: its prefab has no Spine renderer in this bundle')
                         continue
                     k = write_spine(objects, sda.read_typetree(), sub, tid, out_root, manifest, log)
+                    for face, nd in pick_spine_faces(nodes).items() if k else ():
+                        fs = objects.get(nd[2]['m_PathID']) if not nd[2].get('m_FileID') else None
+                        kf = write_spine(objects, fs.read_typetree(), f'{sub}/{face}', tid, out_root, manifest, log) if fs else 0
+                        if not kf:
+                            log(f'  warn {tid}: its {nd[0]} model is not readable in this bundle')
+                        k += kf
                 except Exception as e:
                     log(f'  warn {tid}: {e}')
                     continue
                 if k:
                     wanted.discard(tid)
                     n += k
-                    log(f'{root.name}/{f.relative_to(root).as_posix()}: {tid} ({node[0]}) -> {sub} ({k} files)')
+                    log(f'{f.parent.parent.name}/{f.parent.name}/{f.name}: {tid} ({node[0]}) -> {sub} ({k} files)')
     for tid in sorted(wanted):
         log(f'skip (not found) {what} Spine {tid}')
     return n

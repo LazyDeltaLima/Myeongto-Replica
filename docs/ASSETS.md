@@ -229,6 +229,8 @@ All paths are URL paths relative to the site root, for example `/assets/char/ava
   tokens:  { [tokenId]: { owner: charId|null, avatar?, spine?: Spine, spineVariant?: string,
                           spineLocal?: { group, skel, atlas, textures, …Spine } } },
                           // spineLocal: as for enemies — "Token models from the local client" below
+                          //   + back?, down?: the summon's other faces, each { skel, atlas, textures, …Spine } in the group
+                          //   <group>/back, <group>/down (docs/rules/render.md 「소환물의 뒷모습·아랫모습」)
   bonds:   { [bondId]: url },       // white glyphs; tint in CSS/canvas
   items:   { [trapId]: url },
   itemSpines: { [trapId]: { group, skel, atlas, textures, …Spine } },

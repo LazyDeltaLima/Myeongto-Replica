@@ -115,28 +115,41 @@ export const localTokenSpineGroup = (id) => `spine/token/${id}`;
 /** Where tools/local-extract/extract.py writes the equipment Spine models (item_spine_ids), under public/assets. */
 export const LOCAL_ITEM_SPINE_DIR = 'local/spine/item/';
 
+/** The other faces of a directional model, each in its own folder below the Front model's (extract.py SPINE_FACES). */
+export const SPINE_FACES = /** @type {const} */ (['back', 'down']);
+
+/** @typedef {{ dir: string, skel: string, atlas: string, pngs: string[] }} LocalModelFiles paths relative to the root */
+
 /**
  * Spine models extracted from the local client under `base` (a LOCAL_*_SPINE_DIR): every `<base><id>/` whose id matches
- * `idRe` holding a skeleton, the atlas of the same stem and at least one page PNG.
+ * `idRe` holding a skeleton, the atlas of the same stem and at least one page PNG, with its other faces (SPINE_FACES).
  * @param {string} root absolute public/assets directory
  * @param {string} base model folder under root, with a trailing slash
  * @param {RegExp} idRe the ids to take
- * @returns {Promise<Record<string, { dir: string, skel: string, atlas: string, pngs: string[] }>>} paths relative to root
+ * @returns {Promise<Record<string, LocalModelFiles & { back?: LocalModelFiles, down?: LocalModelFiles }>>}
  */
 async function findLocalModels(root, base, idRe) {
   const out = {};
   let ids = [];
   try { ids = (await readdir(join(root, base), { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name); } catch { return out; }
-  for (const id of ids.sort()) {
-    if (!idRe.test(id)) continue;
-    const dir = `${base}${id}/`;
+  const modelIn = async (/** @type {string} */ dir) => {
     let files = [];
-    try { files = (await readdir(join(root, dir))).sort(); } catch { continue; }
+    try { files = (await readdir(join(root, dir))).sort(); } catch { return null; }
     const skel = files.find((f) => f.endsWith('.skel'));
     const stem = skel ? skel.slice(0, -'.skel'.length) : null;
     const pngs = files.filter((f) => f.endsWith('.png'));
-    if (!stem || !files.includes(`${stem}.atlas`) || !pngs.length) continue;
-    out[id] = { dir, skel: dir + skel, atlas: `${dir}${stem}.atlas`, pngs: pngs.map((f) => dir + f) };
+    if (!stem || !files.includes(`${stem}.atlas`) || !pngs.length) return null;
+    return { dir, skel: dir + skel, atlas: `${dir}${stem}.atlas`, pngs: pngs.map((f) => dir + f) };
+  };
+  for (const id of ids.sort()) {
+    if (!idRe.test(id)) continue;
+    const model = await modelIn(`${base}${id}/`);
+    if (!model) continue;
+    out[id] = model;
+    for (const face of SPINE_FACES) {
+      const m = await modelIn(`${base}${id}/${face}/`);
+      if (m) out[id][face] = m;
+    }
   }
   return out;
 }
@@ -162,8 +175,9 @@ export const findLocalItemModels = (root) => findLocalModels(root, LOCAL_ITEM_SP
 
 /**
  * @typedef {{ skel: string, atlas: string, textures: string[], pma: boolean, anims: any, animations: Record<string, number>,
- *   events: string[], hits: Record<string, number[]>, bounds: any }} LocalSpineMeta file names relative to the model's
- *   data/local-assets.json group (localEnemySpineGroup / localTokenSpineGroup), the rest as a manifest SpineEntry
+ *   events: string[], hits: Record<string, number[]>, bounds: any, back?: any, down?: any }} LocalSpineMeta file names relative to the model's
+ *   data/local-assets.json group (localEnemySpineGroup / localTokenSpineGroup), the rest as a manifest SpineEntry; a
+ *   directional token's other faces the same way under `back` / `down`, their files in the group `<group>/<face>`
  */
 
 const clipOf = (loop, via) => (via ? { begin: null, loop, end: null, via } : { begin: null, loop, end: null });
@@ -245,7 +259,7 @@ export function applyRoleFix(roles, fix, durations) {
  * read only: the atlas is sized / pma-normalized in memory (extract.py already writes it so), nothing on disk changes.
  * Roles are resolved for skill index 0, like the web enemy and token models, then LOCAL_SPINE_ROLES applied.
  * @param {string} root absolute public/assets directory
- * @param {Record<string, { dir: string, skel: string, atlas: string, pngs: string[] }>} found
+ * @param {Record<string, LocalModelFiles & { back?: LocalModelFiles, down?: LocalModelFiles }>} found
  * @param {ReturnType<typeof loadAnimKeys>} [animKeys] the summons' prefab keys: their modes' clip sets, as a web model's (modelAnims)
  * @returns {Promise<{ meta: Record<string, LocalSpineMeta>, problems: string[] }>}
  */
@@ -253,32 +267,36 @@ export async function localSpineMeta(root, found, animKeys = null) {
   const meta = {};
   const problems = [];
   const base = (rel) => rel.slice(rel.lastIndexOf('/') + 1);
+  const metaOf = async (/** @type {string} */ id, /** @type {string} */ what, /** @type {LocalModelFiles} */ m) => {
+    const text = await readFile(join(root, m.atlas), 'utf8');
+    const sizes = new Map();
+    for (const page of atlasInfo(text).pages) {
+      const sz = pngSize(await readFile(join(root, m.dir + page)));
+      if (!sz) throw new Error(`invalid page ${page}`);
+      sizes.set(page, sz);
+    }
+    const norm = normalizeAtlas(text, { pageSize: (p) => sizes.get(p) || null, pma: true });
+    if (norm.missingSize.length) throw new Error(`cannot size pages ${norm.missingSize.join(',')}`);
+    const info = atlasInfo(norm.text);
+    if (!info.pages.length) throw new Error('atlas without pages');
+    const sk = parseSkel(await readFile(join(root, m.skel)), info.regions);
+    if (!sk.animations.length) throw new Error('skeleton has no animations');
+    if (sk.missingRegions?.length) problems.push(`${what}: ${sk.missingRegions.length} attachment(s) not in atlas (e.g. ${sk.missingRegions[0]})`);
+    const guess = resolveRoles(sk.animations, { skillIndices: [0], durations: sk.durations });
+    if (animKeys?.tokens[id]) overlayTokenRoles(guess, tokenKeyRoles(animKeys.tokens[id], sk.durations));
+    const fixed = applyRoleFix(guess, LOCAL_SPINE_ROLES[id], sk.durations);
+    if (fixed.missing.length) problems.push(`${what}: role fix not applied (clip missing) for ${fixed.missing.join(', ')}`);
+    return {
+      skel: base(m.skel), atlas: base(m.atlas), textures: info.pages, pma: true,
+      anims: fixed.roles,
+      animations: sk.durations, events: sk.events, hits: sk.hits, bounds: sk.bounds,
+    };
+  };
   for (const id of Object.keys(found || {}).sort()) {
-    const m = found[id];
     try {
-      const text = await readFile(join(root, m.atlas), 'utf8');
-      const sizes = new Map();
-      for (const page of atlasInfo(text).pages) {
-        const sz = pngSize(await readFile(join(root, m.dir + page)));
-        if (!sz) throw new Error(`invalid page ${page}`);
-        sizes.set(page, sz);
-      }
-      const norm = normalizeAtlas(text, { pageSize: (p) => sizes.get(p) || null, pma: true });
-      if (norm.missingSize.length) throw new Error(`cannot size pages ${norm.missingSize.join(',')}`);
-      const info = atlasInfo(norm.text);
-      if (!info.pages.length) throw new Error('atlas without pages');
-      const sk = parseSkel(await readFile(join(root, m.skel)), info.regions);
-      if (!sk.animations.length) throw new Error('skeleton has no animations');
-      if (sk.missingRegions?.length) problems.push(`${id}: ${sk.missingRegions.length} attachment(s) not in atlas (e.g. ${sk.missingRegions[0]})`);
-      const guess = resolveRoles(sk.animations, { skillIndices: [0], durations: sk.durations });
-      if (animKeys?.tokens[id]) overlayTokenRoles(guess, tokenKeyRoles(animKeys.tokens[id], sk.durations));
-      const fixed = applyRoleFix(guess, LOCAL_SPINE_ROLES[id], sk.durations);
-      if (fixed.missing.length) problems.push(`${id}: role fix not applied (clip missing) for ${fixed.missing.join(', ')}`);
-      meta[id] = {
-        skel: base(m.skel), atlas: base(m.atlas), textures: info.pages, pma: true,
-        anims: fixed.roles,
-        animations: sk.durations, events: sk.events, hits: sk.hits, bounds: sk.bounds,
-      };
+      const entry = await metaOf(id, id, found[id]);
+      for (const face of SPINE_FACES) if (found[id][face]) entry[face] = await metaOf(id, `${id} ${face}`, found[id][face]);
+      meta[id] = entry;
     } catch (e) {
       problems.push(`${id}: ${e.message}`);
     }
@@ -289,13 +307,17 @@ export async function localSpineMeta(root, found, animKeys = null) {
  * A summon's roles with its prefab keys' (tokenKeyRoles) over them, when its prefab has modes of their own clips: its Default
  * mode's clip set and `tmodes`, the others' (render/units.js setTokenMode). The name guess's `skill` clips that are a mode's
  * channel go: that mode's attack plays them when it is cast, not the skill as it starts and ends (悲叹的仆役's 怨火缠身). `wait`:
- * the mode a fallen rally point waits in (render/units.js waitForms).
+ * the mode a fallen rally point waits in (render/units.js waitForms). `downMode` and the `down` clips of its attack and skill:
+ * what it plays when it faces down (docs/rules/render.md 「소환물의 뒷모습·아랫모습」).
  * @param {any} anims @param {ReturnType<typeof tokenKeyRoles>} tk
  */
 function overlayTokenRoles(anims, tk) {
   if (tk) anims.die = tk.base.die;   // (every summon's; '': no clip — docs/rules/render.md 「소환물의 쓰러짐」)
   if (tk?.wait) anims.wait = tk.wait;
+  if (tk?.skillDown && anims.skill) anims.skill.down = tk.skillDown;
+  if (tk?.base.attack?.down && anims.attack) anims.attack.down = tk.base.attack.down;
   if (!tk?.tmodes) return;
+  if (tk.downMode) anims.downMode = tk.downMode;
   for (const [role, v] of Object.entries(tk.base)) if (v) anims[role] = v;
   anims.tmodes = tk.tmodes;
   if (anims.skill && Object.values(tk.tmodes).some((m) => m.roles.channel?.loop === anims.skill.loop)) anims.skill = null;

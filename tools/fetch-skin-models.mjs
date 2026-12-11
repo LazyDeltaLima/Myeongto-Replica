@@ -5,7 +5,7 @@
 //
 //   { version, repo, ref,                                  the repository commit every URL names (pinned: a file the
 //                                                          repository replaces later never fails the hash check)
-//     skins: { <skin key>: { dir, alias?, front: <side>, back? } },
+//     skins: { <skin key>: { dir, alias?, front: <side>, back?, down? } },
 //     files: [{ p, s, h, u }],                             entries tools/build-browser-resources.mjs adds to the list
 //     missing: { <skin key>: why } }                       skins the repository lacks: drawn with the default model
 //
@@ -20,12 +20,12 @@
 //     animations / events / hits / bounds   its own skeleton's (tools/assets/skel.mjs parseSkel)
 //
 // The skins are those of skins.json (tools/local-extract/skin_extract.py, the official skin table). A skin's folder in
-// the repository is `spine/<owner>/<prefab id, # → _>/` (case-insensitive), with `Front/` + `Back/`, or `Spine/` for a
+// the repository is `spine/<owner>/<prefab id, # → _>/` (case-insensitive), with `Front/` + `Back/` (+ `Down/`), or `Spine/` for a
 // model with one side. A skin the repository files under another name (4 on 2026-11-16, e.g. the three 鹰 summons of
 // 银灰's sale#20 skin share one `…_eagle_sale_20` folder) is found by the same letters (digits, `_` and `#` left out)
 // and the same skeleton sizes as the extracted model, in the owner's folder but never its default model; anything else
 // is missing, and two such folders stop the run (an unknown case). The list paths keep the repository's file names under
-// /assets/spine/skin/<owner>/<folder>/<front|back>/, so an atlas finds its page next to it; nothing is on disk there.
+// /assets/spine/skin/<owner>/<folder>/<front|back|down>/, so an atlas finds its page next to it; nothing is on disk there.
 //
 // Every file is downloaded once into .cache/skin-models/ and checked against the repository tree (git blob id), so a
 // later run downloads only what changed. GitHub API: three anonymous calls, none when --ref names a cached tree.
@@ -76,10 +76,10 @@ export function matchSkins(skins, blobs, skelSizes) {
   const byLower = new Map([...dirs.keys()].map((d) => [d.toLowerCase(), d]));
   const found = {}, missing = {};
   for (const [key, s] of Object.entries(skins)) {
-    const two = !!s.back;
+    const faces = [['Back', s.back], ['Down', s.down]].flatMap(([f, has]) => (has ? [f] : []));
     const sidesOf = (d) => {
       const files = dirs.get(d), name = d.split('/')[1];
-      const sides = two ? ['Front', 'Back'] : files.has(`Spine/${name}.skel`) ? ['Spine'] : ['Front'];
+      const sides = faces.length ? ['Front', ...faces] : files.has(`Spine/${name}.skel`) ? ['Spine'] : ['Front'];
       return sides.every((x) => ['skel', 'atlas', 'png'].every((e) => files.has(`${x}/${name}.${e}`))) ? sides : null;
     };
     const exact = byLower.get(`${s.owner}/${s.prefab.replace(/#/g, '_')}`.toLowerCase());
@@ -110,7 +110,7 @@ export const skillIndicesOf = (anims) => {
 
 /**
  * What drawing one side of a skin model needs: `{ pma, anims, animations, events, hits, bounds }`.
- * @param {string} key the skin key (skins.json) @param {any} s its skins.json record @param {'front'|'back'} side
+ * @param {string} key the skin key (skins.json) @param {any} s its skins.json record @param {'front'|'back'|'down'} side
  * @param {{ skel: Uint8Array, atlas: string, pages: Uint8Array[] }} files the repository's files of the side
  * @param {{ animKeys: any, timing: any, charModes: any, chars: Record<string, any>, problems?: string[] }} ctx
  *   animKeys: spine.mjs loadAnimKeys; chars: data/assets.json `chars` (the default models' skill indices)
@@ -136,10 +136,13 @@ export function sideFields(key, s, side, files, { animKeys, timing, charModes, c
   return { pma: kinds[0], anims, animations: sk.durations, events: sk.events, hits: sk.hits, bounds: sk.bounds };
 }
 
+/** The list folder of a repository side (`Spine`, a one-sided model, is its front). @type {Record<string, 'front'|'back'|'down'>} */
+const FACE_OF = { Front: 'front', Spine: 'front', Back: 'back', Down: 'down' };
+
 /** The list path of a repository file 'owner/folder/Side/name.ext'. */
 export const listPath = (repoPath) => {
   const [owner, folder, side, file] = repoPath.split('/');
-  return `${LIST_PREFIX}${owner}/${folder}/${side === 'Back' ? 'back' : 'front'}/${file}`;
+  return `${LIST_PREFIX}${owner}/${folder}/${FACE_OF[side] || 'front'}/${file}`;
 };
 
 async function getJson(url) {
@@ -201,7 +204,7 @@ async function main() {
   if (!existsSync(index)) throw new Error(`no ${SKIN_DIR}/skins.json: run tools/local-extract/skin_extract.py first`);
   const skins = JSON.parse(await readFile(index, 'utf8')).skins;
   const { ref, blobs } = await loadTree(opt('--ref', 'main'), offline);
-  const skelSizes = (key, s) => [s.front, s.back].filter(Boolean).map((side) => {
+  const skelSizes = (key, s) => [s.front, s.back, s.down].filter(Boolean).map((side) => {
     const abs = join(ROOT, 'public', side.skel);
     if (!existsSync(abs)) throw new Error(`${key}: ${side.skel} is not extracted (needed to tell its folder in ${REPO})`);
     return readFileSync(abs).length;
@@ -254,7 +257,7 @@ async function main() {
     for (const side of m.sides) {
       const atlas = jobs.find((j) => j.key === key && j.side === side && j.path.endsWith('.atlas'));
       const skel = atlas.path.replace(/\.atlas$/, '.skel');
-      const face = side === 'Back' ? 'back' : 'front';
+      const face = FACE_OF[side];
       const fields = sideFields(key, skins[key], face, { skel: bufs.get(skel), atlas: bufs.get(atlas.path).toString('utf8'), pages: atlas.pages.map((p) => bufs.get(p)) }, ctx);
       entry[face] = { skel: listPath(skel), atlas: listPath(atlas.path), pages: atlas.pages.map(listPath), ...fields };
     }
@@ -270,7 +273,7 @@ async function main() {
   await writeFile(target + '.tmp', JSON.stringify(out));
   await rename(target + '.tmp', target);
   const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
-  const sides = Object.values(out.skins).flatMap((e) => [e.front, e.back].filter(Boolean));
+  const sides = Object.values(out.skins).flatMap((e) => [e.front, e.back, e.down].filter(Boolean));
   console.log(`[skin-models] ${REPO}@${ref.slice(0, 12)}: ${Object.keys(out.skins).length} skins (${Object.values(found).filter((m) => m.alias).length} under another folder name), ${out.files.length} files, ${mb(out.files.reduce((n, f) => n + f.s, 0))}; missing ${Object.keys(missing).length}: ${Object.keys(missing).join(', ') || '-'}; sides premultiplied ${sides.filter((x) => x.pma).length} / straight ${sides.filter((x) => !x.pma).length}`);
 }
 

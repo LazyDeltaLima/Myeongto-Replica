@@ -14,7 +14,8 @@ are the form's.
 Where: `skinpack/<ownerId>.ab`, prefab `dyn/battle/prefabs/skins/character/<ownerId>/<prefab id in lower case>.prefab`,
 read from the EN client first (its hot-update bundles, then the install), then the CN client for what the EN one lacks
 (client_path.clients). An operator's prefab has Front and Back renderers (one `Spine` renderer: the front only); a
-summon's is drawn by its Front / only renderer (extract.pick_spine_node), as the default summon models are.
+summon's is drawn by its Front / only renderer (extract.pick_spine_node) and its other faces, `back` and `down`
+(extract.pick_spine_faces), as the default summon models are.
 
 Pictures (the skin picker's tiles and its preview, as the default operator's web-mirror avatar / portrait and the
 chararts art): the record's own `avatarId` (1:1, 180 px), `portraitId` (1:2, 180×360) and `illustId` (the 立绘). The
@@ -32,7 +33,7 @@ file_name(), the one place that names the output: `#` → `-` (no official skin,
 names never meet), anything else outside [A-Za-z0-9_.] stops the run. The atlas text is rewritten to the renamed pages.
 
 Output (under --out, public/assets/local by default):
-  spine/skin/<owner>/<prefab>/<front|back>/<prefab>.skel | .atlas | <page>.png      (pages premultiplied, as the
+  spine/skin/<owner>/<prefab>/<front|back|down>/<prefab>.skel | .atlas | <page>.png      (pages premultiplied, as the
                                                                                   enemy / token models: write_spine)
   spine/skin/<owner>/<prefab>/avatar/<avatarId>.png      180×180, as the client has it
   spine/skin/<owner>/<prefab>/portrait/<portraitId>.png  180×360
@@ -274,7 +275,7 @@ def extract_owner(owner, rows, games, out_root, log):
                             'back': next((n for n in nodes if n[0] == 'Back' and n[1]), None)
                             or next((n for n in nodes if n[0] == 'Back'), None)}
                 else:
-                    pick = {'front': extract.pick_spine_node(nodes)}
+                    pick = {'front': extract.pick_spine_node(nodes), **extract.pick_spine_faces(nodes)}
                 sub = f'{SKIN_SUB}/{file_name(owner)}/{file_name(row["prefab"])}'
                 entry = {'owner': owner, 'prefab': row['prefab'], 'client': gname}
                 for side, node in pick.items():
