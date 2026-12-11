@@ -800,9 +800,10 @@ test('2_03 崖心 (hidden): 束缚链 drags max_target enemies to the front tile
   h.step();
   assert.ok(h.runUntil(() => u.skill.activations > 0, 2), 'cast');
   assert.ok(h.enemies().every((e) => e.x >= 6), 'the harpoon leaves at the OnAttack frame of her clip');
-  assert.ok(h.runUntil(() => h.enemies().some((e) => e.x < 6), u.skill.castTiming().strike + 0.8), 'pulled from the strike');
+  assert.ok(h.runUntil(() => h.enemies().some((e) => e.x < 6), u.skill.castTiming().strike + 0.8), 'pulled once the harpoon is there');
+  assert.equal(statuses(h, 'stun').length, 0, 'the stun comes as the harpoon stops (`_extraBuffsInTheEnd`)');
   assert.equal(u.blocking.length, 0, 'nobody blocks an enemy in 失衡 (BLOCK_FREE)');
-  h.run(1);   // the pull lasts 1 s from the strike
+  h.run(1);   // the pull lasts 1 s from the reach
   const pulled = h.enemies().filter((e) => e.x < 6);
   assert.equal(pulled.length, bb.max_target);
   // her harpoon stopping on a living target makes her search at once (Character.SearchBlockeeImmediate): the pulled
@@ -829,10 +830,14 @@ test('2_03 崖心 (hidden): 束缚链 drags max_target enemies to the front tile
   const idb = 'chess_char_2_03_b', tb = tbOf(idb);
   const h3 = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: idb, row: 10, col: 4, carryState: READY }], enemies: [{ key: 'e', pos: [10, 7] }] });
   h3.step();
-  assert.ok(h3.runUntil(() => dealt(h3, h3.unit(idb), tagged('drag')).length > 0, 3), 'at the strike');
-  const drag = dealt(h3, h3.unit(idb), tagged('drag'));
-  assert.equal(drag.length, 1);
-  approx(drag[0].amount, tb.value * (3 - 0.6708) / tb.dist, 'value per dist tiles', 0.06);
+  // slchan_e_rupture: every 0.066 s while it is dragged (DamageByDistance), not once at the end
+  const drag = () => dealt(h3, h3.unit(idb), tagged('drag')), sum = () => drag().reduce((n, c) => n + c.amount, 0);
+  const e3 = h3.enemies()[0];
+  assert.ok(h3.runUntil(() => drag().length > 0, 3), 'dragged');
+  assert.ok(e3.x > 5 && e3.pulled, `the first one comes early in the drag (${e3.x})`);
+  h3.run(1.3);
+  assert.ok(drag().length >= 5, `many small hits (${drag().length})`);
+  approx(sum(), tb.value * (7 - e3.x), 'value per tile it was dragged', 0.01);
   done(h3);
 });
 

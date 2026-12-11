@@ -439,6 +439,42 @@ export function landedArea(battle, { dur = 0, turns, source, look, enter, stay, 
   });
 }
 
+/** The steps between two hits of a drag's damage: its buff's `triggerInterval` 0.066 s. */
+const DRAG_GAP = 2;
+/**
+ * The damage of a 钩索师's elite module (HOK-X / HOK-Y trait: `value` arts per tile) to an enemy her pull drags — the official
+ * buffs slchan_e_trait / glady_e_trait: as the pull takes hold of the enemy (ON_MAKE_ENEMY_UNBALANCED) it gets one rupture buff
+ * of hers, which every 0.066 s deals the distance it moved since the last hit × `value`, whatever moved it (DamageByDistance),
+ * ends itself once the enemy is out of 失衡, and deals the rest as the pull ends (ON_END_PULLING; docs/rules/sim.md 「끌어당김은
+ * 시간에 걸친다」). Give what it returns to the pull (Battle.pull `onStart` / `onEnd`).
+ * @param {Battle} battle @param {Unit} unit @param {Unit} e @param {Bb} tb her trait blackboard (no `value`: no module)
+ */
+export function dragDamage(battle, unit, e, tb) {
+  const value = num(tb.value);
+  if (!(value > 0)) return {};
+  /** @type {Map<Unit, { from: number, timer: Scheduled }>} */
+  const drags = (unit.mem.drags ??= new Map());
+  const hit = () => {
+    const d = drags.get(e), moved = d ? e.slid - d.from : 0;
+    if (!d || !(moved > 0) || !e.alive) return;
+    d.from = e.slid;
+    battle.dealDamage(unit, e, { amount: value * moved, type: 'arts', isSkill: true, canDodge: false, tags: ['drag'], k: [] });
+  };
+  const end = () => { drags.get(e)?.timer.cancel(); drags.delete(e); };
+  return {
+    onStart() {
+      if (drags.has(e)) return;   // (UNIQUE)
+      let n = 0;
+      const timer = battle.every(battle.dt, () => {
+        if (!e.alive || !(/** @type {number} */ (e.unbalanceUntil) > battle.time)) end();
+        else if (++n % DRAG_GAP === 0) hit();
+      }, { owner: unit });
+      drags.set(e, { from: e.slid, timer });
+    },
+    onEnd() { hit(); end(); },
+  };
+}
+
 /** How long a held status outlasts its last hold: the unit's own turn of that step, gone in its next one. */
 const HELD = 1.5 * TICK;
 /**

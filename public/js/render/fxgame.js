@@ -3179,7 +3179,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         n++;
         continue;
       }
-      const dur = skillShotOut(/** @type {View} */ (src), tgt, land);
+      const dur = skillShotOut(/** @type {View} */ (src), tgt, land, null, null, Number(o.flight) || 0);   // (`flight`: the sim's own, 崖心 S2)
       if (dur < 0) continue;
       shotLand.set(tgt, clockS + dur);
       n++;

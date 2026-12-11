@@ -6,8 +6,8 @@ import { frontOf } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
 import { holdInvincible } from '../../tokens.js';
 import {
-  RING1, num, on, inRange, talent, traitBb, skillGrid, mods, dist, isAbyssal, isOp, selectedId, lazySkills, instantKind,
-  permBuff, enemiesInGrid,
+  num, on, talent, traitBb, mods, dist, isAbyssal, isOp, selectedId, lazySkills, instantKind,
+  permBuff,
 } from '../shared/tier5.js';
 import { thrownShot, shotPath } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
@@ -18,6 +18,8 @@ import { thrownShot, shotPath } from '../shared/tier1.js';
 
 /** S3's anchor (TRACE_TARGET_WITH_SPEED): its record in the chess's shot.throws (tools/build-data.mjs opShot) holds its `_speed` and the muzzle it leaves. */
 const ANCHOR = 'projectile_chr_ulpia_s3';
+/** S1's selector circle around the skill's target (skchr_ulpia_1 `Selector` CircleCollider2D), tiles. */
+const NET_REACH = 0.8;
 /**
  * The born states of S3's two respawns, seconds: his prefab plays Born at speed 1 (`_useRealBornTimeFromAnim`), so each
  * lasts the clip the mode it lands in plays for Born — the 【移动】's mode 3 S3_Respawn_A: Skill_3_ReStart_A / _B
@@ -112,10 +114,10 @@ export default {
   // (Battle.restTile; community report of 2026-10-06, item 28).
   // T1 本性的坚守: heal 100 (160 below 50 %) on every hit taken. T2 血脉的哺养: per kill +120 max HP / +30 ATK (×9),
   // other Abyssal Hunters +50 %. Modules (elite): CRU-X healing received ×1.2; CRU-Y damage to a blocked enemy ×1.1.
-  // S1 必须促成的接触 (instant): the anchor lands on the best enemy of the skill range (beyond his own range, unblocked
-  // first) and drags up to max_target enemies around it (RING1) in front of him (中等力度), atk_scale × ATK phys each;
-  // a 捕网 — ground enemies only ([ASSUMED] like 雪雉's "不对空" net). S3's anchor blast has no such note: it hits air
-  // units too [ASSUMED].
+  // S1 必须促成的接触 (instant): the anchor flies to the skill's target (an enemy he blocks, else the farthest of the skill range)
+  // and, as it reaches, hits up to max_target enemies around it (NET_REACH) for atk_scale × ATK phys each and drags them in front
+  // of him (中等力度); ground enemies only (the selectors' `_targetMotion` WALK). S3's anchor blast has no such note: it hits
+  // air units too [ASSUMED].
   // S2 必须维系的界限 (toggle, 持续时间无限): T1 ×talent_scale, block +1, max HP +, ATK +.
   char_4145_ulpia: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tb = traitBb(chess);
@@ -130,30 +132,34 @@ export default {
       skills: lazySkills({
         skchr_ulpia_1: () => ({
           kind: instantKind(chess, def),
-          // the target as the cast starts (`_selectTargetTiming` 0), the anchor at the OnAttack frame of the clip its
-          // ThreePartChannelingAnimation plays (Skill_1_Begin)
-          onStart({ battle, unit }) {
-            // "向前方扔出船锚": the anchor goes beyond his own reach first (pulling what he already hits is moot), then
-            // unblocked ground enemies, then the usual target order
-            const list = enemiesInGrid(battle, unit, skillGrid(chess, def) ?? unit.rangeGrid);
-            const reach = (/** @type {Unit} */ e) => inRange(unit, e);
-            // the anchor is a 捕网 (PRTS 备注 "实际效果为捕网而非拖拽"); 雪雉's 捕网 is "不对空" (PRTS 雪雉 备注) — [ASSUMED] the same
-            // for this one: it never lands on or catches air units (FLY, 近地悬浮, 浮空)
-            unit.mem.ulpiaMain = list.find((e) => !reach(e) && !e.blockedBy && !e.isFlying) ?? list.find((e) => !e.blockedBy && !e.isFlying) ?? list.find((e) => !e.isFlying) ?? null;
+          // the skill casts its ability at its trigger's target (skills.js trigTarget: an enemy he blocks, else the farthest ground
+          // enemy of the skill range), and the ability picks who it catches as it starts (`_selectTargetTiming` 0): that one, then
+          // the farthest from him within NET_REACH of it. The anchors leave at the OnAttack frame of Skill_1_Begin, one for each
+          onStart({ battle, unit, skill }) {
+            unit.mem.ulpiaNet = null;
+            const main = skill.cast?.trig ? skill.trigTarget(skill.cast.trig) : null;
+            if (!main) return;
+            const near = battle.foesInRadius(main.x, main.y, NET_REACH).filter((e) => e !== main && !e.isFlying && !e.s.flags.untargetable && !e.s.flags.sleep)
+              .sort((a, b) => dist(b, unit) - dist(a, unit) || a.spawnSeq - b.spawnSeq);
+            unit.mem.ulpiaNet = { main, at: { x: main.x, y: main.y }, foes: [main, ...near].slice(0, Math.max(1, num(bb.max_target, 2))) };
           },
           onStrike({ battle, unit }) {
-            const main = unit.mem.ulpiaMain;
-            unit.mem.ulpiaMain = null;
-            if (!main?.alive) return;
-            const near = battle.foesInRadius(main.x, main.y, RING1).filter((e) => !e.isFlying && !e.s.flags.untargetable && !e.s.flags.sleep)
-              .sort((a, b) => (a === main ? -1 : b === main ? 1 : 0) || dist(a, main) - dist(b, main) || a.spawnSeq - b.spawnSeq)
-              .slice(0, Math.max(1, num(bb.max_target, 2)));
-            const force = num(bb.force, 1);
-            battle.fx('anchor', { x: main.x, y: main.y, id: unit.id, fromX: unit.x, fromY: unit.y, r: RING1 });
-            for (const e of near) {
-              // "中等力度地拖拽至面前": projectile_chr_ulpia_s1 is a NetCatcherProjectile with no `_firstPartTime` and a `_secondPartTime` of 1.3 s
-              battle.netToFront(e, unit, force, { at: main, firstTime: 0, time: 1.3 });
-              if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchorPull'] });
+            const net = unit.mem.ulpiaNet;
+            unit.mem.ulpiaNet = null;
+            if (!net?.main.alive) return;
+            const { at } = net, force = num(bb.force, 1), seq = unit.deploySeq;
+            // projectile_chr_ulpia_s1 (NetCatcherProjectile): its NetCatcherMovement flies to where the target stood as the cast began, not to its own enemy
+            const { speed, ends, flight } = shotPath(unit, def?.shot?.skills?.[0], at);
+            battle.fx('anchor', { x: at.x, y: at.y, id: unit.id, fromX: unit.x, fromY: unit.y, r: NET_REACH, flight });
+            for (const e of net.foes) {
+              if (!e.alive) continue;
+              const eseq = e.deploySeq;
+              battle.addProjectile({ from: unit, to: at, speed, ends, visual: 'none', source: unit, fixed: true, onHit: () => {
+                if (!unit.alive || unit.deploySeq !== seq || !e.alive || e.deploySeq !== eseq) return;   // (`stopWhenSourceInvalid`)
+                battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchorPull'] });
+                // "中等力度地拖拽至面前": no `_firstPartTime` and a `_secondPartTime` of 1.3 s
+                if (e.alive) battle.netToFront(e, unit, force, { at, firstTime: 0, time: 1.3 });
+              } });
             }
           },
         }),

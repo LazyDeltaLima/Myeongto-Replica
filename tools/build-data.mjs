@@ -3701,7 +3701,10 @@ function opShot(ctx, charId, charSkills) {
   const skills = [];
   for (let i = 0; i < charSkills.length; i++) {
     const m = attackModeIndex(charId, t.modes, i, skillMode);
-    skills.push(m > 0 ? rec(m) : ownShot(charSkills[i], false));
+    const own = m > 0 ? null : ownShot(charSkills[i], false);
+    // thrown by a channel of its own clips (ThreePartChannelingAnimation: 崖心 S2, 乌尔比安 S1): the muzzle at that clip's strike
+    const chan = own && fliesFromPoint(own) && ctx.skillCast?.skills?.[ctx.skillTable?.[charSkills[i].skillId]?.levels?.at?.(-1)?.prefabId ?? charSkills[i].skillId]?.ability?.chan;
+    skills.push(m > 0 ? rec(m) : chan ? { ...own, ...throwClip(ctx, charId, charSkills[i]) } : own);
   }
   // (2026-12-09) a timed skill's own projectile, by skill index (null for the others): the one its prefab's ability throws
   // — the kit flies it at its `speed` (미스 크리스틴 S2's spirit, 截云 S2's disc) and the view on its arc (fxgame.js skillShotOut)

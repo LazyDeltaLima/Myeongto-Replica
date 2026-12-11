@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-halo2.js — 溯光星源 (char_1047_halo2) kit, tier 6.
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
-import { canTargetEnemy } from '../../../targeting.js';
+import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { bodyDist, bodyInRange } from '../../../body.js';
 import {
   num, bv, tbb, moduleBb, live, ANY, enemiesIn, onDefaultSkill, selectedSkill, batOf, aura,
@@ -13,6 +13,9 @@ import {
 
 // ------------------------------------------------------------------------------------------------------------------
 // 溯光星源 chess_char_6_16 (凝滞师) — S3 并流连锁; 数据建模; 能源解析
+
+/** S2's link projectile projectile_chr_halo2_s2_link (HarpoonMovement `_speed`). */
+const LINK_SPEED = 1000;
 
 /** @type {KitFn} */
 function halo2(bb, chess, def) {
@@ -62,14 +65,19 @@ function halo2(bb, chess, def) {
         onHit({ battle, unit, target }) {
           if (!target) return;
           const R = num(bb.ability_range_radius, 2), k = Math.max(0, Math.floor(num(bb.max_target, 2)));
-          const near = battle.foesInRadius(target.x, target.y, R).filter((e) => e !== target && canTargetEnemy(unit, e, ANY))
-            .sort((a, b) => bodyDist(a, target.x, target.y) - bodyDist(b, target.x, target.y) || a.spawnSeq - b.spawnSeq)
-            .slice(0, k);
-          for (const e of near) {
+          // as her shot reaches (EmitProjectileUseAbilitySelector, its target left out): the selector's `_postFilter` HATRED_DES
+          const near = battle.foesInRadius(target.x, target.y, R).filter((e) => e !== target && canTargetEnemy(unit, e, ANY));
+          sortEnemyTargets(battle, unit, near, null);
+          const at = { x: target.x, y: target.y }, seq = unit.deploySeq;
+          for (const e of near.slice(0, k)) {
             battle.fx('link', { x: e.x, y: e.y, id: unit.id, ids: [target.id, e.id] });
             // projectile_chr_halo2_s2_link (HarpoonProjectile, `_pullToPosInBB`): it ends `_pullSourceOffset` 0.2 + 0.05 short of the target's place
-            battle.pull(e, num(bb.force), { to: { x: target.x, y: target.y }, source: unit, center: unit, reach: 0.25, stopThere: true, onEnd: () => { if (e.alive) battle.searchBlockeeImmediate(unit); } });
-            if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale_link, num(bb.atk_scale, 1)), type: 'arts', isSkill: true, tags: ['skill', 'link'] });
+            // — at 1000 tiles / s from the shot's place it reaches its enemy in the next step, hits it, then pulls it
+            battle.addProjectile({ from: at, target: e, speed: LINK_SPEED, visual: 'none', source: unit, fixed: true, onHit: () => {
+              if (!unit.alive || unit.deploySeq !== seq) return;
+              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale_link, num(bb.atk_scale, 1)), type: 'arts', isSkill: true, tags: ['skill', 'link'] });
+              if (e.alive) battle.pull(e, num(bb.force), { to: at, source: unit, center: unit, reach: 0.25, stopThere: true, onEnd: () => { if (e.alive) battle.searchBlockeeImmediate(unit); } });
+            } });
           }
         },
       },

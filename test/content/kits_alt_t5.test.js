@@ -376,12 +376,12 @@ test('烛煌 / 妮芙 module PRI-Y: SP +0.2/s while an enemy in range is in an e
 // =================================================================================================================
 // 乌尔比安
 
-test('乌尔比安 S1 必须促成的接触: the anchor drags up to 2 enemies around the target in front of him, atk_scale × ATK phys each', () => {
+test('乌尔比安 S1 必须促成的接触: the anchor flies to the farthest enemy, then hits and drags up to 2 around it, atk_scale × ATK phys each', () => {
   for (const id of pair('05')) {
     const h = run({
       defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
       units: [entry(id, 'skchr_ulpia_1', { row: 10, col: 3 })],
-      enemies: [{ key: 'enemy_dummy', pos: [10, 4] }, { key: 'enemy_dummy', pos: [10, 6] }, { key: 'enemy_dummy', pos: [11, 6] }, { key: 'enemy_dummy', pos: [9, 9] }],
+      enemies: [{ key: 'enemy_dummy', pos: [10, 4] }, { key: 'enemy_dummy', pos: [10, 6] }, { key: 'enemy_dummy', pos: [10, 5.3] }, { key: 'enemy_dummy', pos: [9, 9] }],
     });
     const u = sel(h, id, 'skchr_ulpia_1');
     const bb = bbOf(u);
@@ -389,13 +389,15 @@ test('乌尔比安 S1 必须促成的接触: the anchor drags up to 2 enemies ar
     h.step();
     cast(h, u);
     assert.equal(tagged(h, u, 'anchorPull').length, 0, 'the anchor leaves at the OnAttack frame of Skill_1_Begin');
-    h.run(u.skill.castTiming().strike + 0.1);
+    h.run(u.skill.castTiming().strike + 0.05);
+    assert.equal(tagged(h, u, 'anchorPull').length, 0, 'the anchor is in the air (10 tiles / s)');
+    h.run(0.3);
     const pulled = tagged(h, u, 'anchorPull');
     assert.equal(pulled.length, bb.max_target, 'max_target enemies');
-    assert.deepEqual(new Set(pulled.map((c) => c.target)), new Set([far, side]), 'the unblocked target and the one around it');
+    assert.deepEqual(new Set(pulled.map((c) => c.target)), new Set([far, side]), 'the farthest enemy and the one within 0.8 tiles of it (the one before him stands 2 away)');
     for (const c of pulled) approx(c.amount, u.s.atk * bb.atk_scale, 'atk_scale');
     h.run(1.3);   // the net's pull
-    assert.ok(far.x < 6 - 0.5 && side.x < 6 - 0.5, `dragged towards him (${far.x}, ${side.x})`);
+    assert.ok(far.x < 6 - 0.5 && side.x < 5.3 - 0.3, `dragged towards him (${far.x}, ${side.x})`);
     assert.equal(away.x, 9);
     assert.equal(front.x, 4);
     done(h);

@@ -33,7 +33,7 @@ const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove
  * A swing whose strike is not reached yet (ai.js startSwing, the enemies' swing): the time to its strike, its targets
  * (null: the strike picks them), the strike's selection and, for an ally, the profile it was swung with.
  * @typedef {{ x: number, y: number, turns: number, stops: boolean }} PullPart the point a pull aims at, its steps, whether it ends there
- * @typedef {{ f: number, source: Unit | null, seq: number, center: { x: number, y: number } | null, reach: number, onEnd: ((moved: number) => void) | null,
+ * @typedef {{ f: number, source: Unit | null, seq: number, center: { x: number, y: number } | null, reach: number, onStart: (() => void) | null, onEnd: ((moved: number) => void) | null,
  *   moved: number, held: boolean, stilled: boolean, still: boolean, part: PullPart, next: PullPart | null, start: number, end: number, r0: number }} Pull
  * @typedef {{ vx: number, vy: number, on: boolean, floor: number, until: number, list: Pull[],
  *   kicks: Array<{ vx: number, vy: number, shot: boolean, at: number }>, walls: Array<() => void>, walled: boolean }} PulledBody an enemy's body while pushes and pulls move it
@@ -95,6 +95,7 @@ export class Unit {
     this.faceLr = /** @type {number | null} */ (null);
     // the pulls on an enemy's body and its speed, tiles/s (battle/displacement.js pull)
     this.pulled = /** @type {PulledBody | null} */ (null);
+    this.slid = 0;       // tiles it has been pushed and pulled so far (battle/displacement.js _slideBody)
     this.wallHits = 0;   // how many of its 失衡 slides touched high ground (battle/displacement.js _slideBody)
     this.base = {
       maxHp: 1, atk: 0, def: 0, res: 0, aspd: 100, bat: 1, blockCnt: 0, moveSpeed: 0, spRecovery: 1,

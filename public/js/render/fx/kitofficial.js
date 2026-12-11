@@ -1113,6 +1113,10 @@ export const KIT_OFFICIAL = {
     oxi: cite('char_4247_oxi/Others/Direction/CommonAbilities/oxi_fire_field_lease', (o) => ({ play: [{ n: 'oxi_buff_01', on: 'point',
       life: Math.max(0.1, Number(o.dur) || 4), slot: `oxiTile:${o.tile}` }] })),
   },
+  // 乌尔比安 S1's anchor (its NetCatcherRenderer: `_effectsWhenReached` where the net comes down, the sim's hits with it)
+  anchor: { ulpia: cite('projectile_chr_ulpia_s1', (o, c) => (c.skill === 0 ? { play: [
+    { n: 'ulpia_skill_01_trail_01', fly: 10 }, { ...once('ulpia_skill_01_range_02'), after: 'fly' },
+  ] } : null)) },
   pull: {
     glady: cite('projectile_chr_glady_s3_3', () => ({ play: [
       { n: 'glady_skill_03_line', harpoon: { out: 0.3, back: 1, moving: 'glady_skill_03_range_04' } },

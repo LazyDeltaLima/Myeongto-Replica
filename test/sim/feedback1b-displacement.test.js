@@ -248,9 +248,7 @@ test('B5 audit: every displacement source × ground / static air / dynamic air /
   const wrong = [];
   for (const [name, id, si, ground, air, airHit = air] of SOURCES) {
     for (const [cls, key, route] of TARGETS) {
-      // 崖心 S2's harpoon stuns as it reaches the enemy and pulls from the next step: a 近地悬浮 enemy the stun set down is dragged
-      const lands = cls === 'hover' && name.startsWith('崖心 S2');
-      const want = cls === 'ground' || lands ? ground : cls === 'dynamic air' ? air : false;
+      const want = cls === 'ground' ? ground : cls === 'dynamic air' ? air : false;
       const { moved, reached } = probe(id, si, key, route);
       if (moved !== want) wrong.push(`${name} × ${cls}: ${moved ? 'moved' : 'stayed'}, official ${want ? 'moved' : 'stayed'}`);
       if (cls === 'static air' && reached !== airHit) wrong.push(`${name} × ${cls}: ${reached ? 'hit' : 'not hit'}, official ${airHit ? 'hit' : 'not hit'}`);

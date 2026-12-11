@@ -6,6 +6,7 @@ import {
   AURA, num, tbb, moduleBb, grid, batFlat, enemyHasTag, targetsInRange, whileDeployed, pulse, alt, instantKind,
   withDefaults,
 } from '../shared/tier4.js';
+import { dragDamage } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';
 import { canUseAttack } from '../shared/funnel.js';
 import { hypot } from '../../../detmath.js';
@@ -41,17 +42,13 @@ export default withDefaults({
     // the steps between the tornado's hits: its timer starts over from the whole interval (projectiles.js pulseTurns: 1.5 s → 46)
     const gap = pulseTurns(1, Math.max(0.1, num(bb.interval, 1.5))).gap;
     const g = grid(def.skill?.rangeGrid);
-    const dragDmg = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ moved) => { // module: dragged enemies take arts damage ∝ distance
-      if (!(moved > 0) || !(num(tb.value, 0) > 0) || !e.alive) return;
-      battle.dealDamage(unit, e, { amount: num(tb.value) * moved / Math.max(1e-6, num(tb.dist, 1)), type: 'arts', isSkill: true, tags: ['drag'], k: [] });
-    };
     // module HOK-Y: "向自身拖拽较远的敌人时力度提升一个等级"
     const farR = num(mb['skill@range_radius'], num(mb['attack@range_radius'], 0)), farF = num(mb['skill@delta_force'], num(mb['attack@delta_force'], 0));
     const selfForce = (/** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ f) => (farR > 0 && farF > 0 && hypot(e.x - unit.x, e.y - unit.y) > farR + 1e-9 ? f + farF : f);
     // her pulls toward herself ride projectiles (HarpoonProjectile projectile_chr_glady_s1 / _s2, the S3 捕网
     // NetCatcherProjectile projectile_chr_glady_s3_3 — netPull below): one stopping on a living target makes her search at once
     const pullSelf = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ f) => {
-      if (e?.alive) battle.pullToFront(e, unit, selfForce(unit, e, f), { onEnd: (moved) => dragDmg(battle, unit, e, moved) });
+      if (e?.alive) battle.pullToFront(e, unit, selfForce(unit, e, f), dragDamage(battle, unit, e, tb));
     };
     // the closing 捕网 (NetCatcherProjectile projectile_chr_glady_s3_3, one per enemy within NET_R of the net's place — its
     // selector has no `_limitTargetNum`, so `_maxNum` 3 does not cap it: AdvancedSelector.SetData takes 128; docs/rules/sim.md
@@ -60,7 +57,7 @@ export default withDefaults({
     const netPull = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {{ x: number, y: number }} */ at) => {
       const f = selfForce(unit, e, force);
       attachShot(battle, unit, e, null, () => {
-        if (e.alive && unit.alive) battle.netToFront(e, unit, f, { at, firstTime: 0.3, time: 1, onEnd: (moved) => dragDmg(battle, unit, e, moved) });
+        if (e.alive && unit.alive) battle.netToFront(e, unit, f, { at, firstTime: 0.3, time: 1, ...dragDamage(battle, unit, e, tb) });
       });
     };
     // one hit of the S3 tornado (projectile_chr_glady_s3_2 VortexMultiHitBehaviour, every `interval`): 85 % ATK arts to each enemy
@@ -71,7 +68,7 @@ export default withDefaults({
         if (!e.alive || e.s.flags.untargetable) continue;
         battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'tornado'], k: 'glady:s3hit' });
         // (`_DoPull`: its first push in the step of the hit, 15 of them in `_pullDuration` 0.5 s)
-        if (e.alive) battle.pull(e, force, { to: T, source: unit, turns: 15, first: 0, onEnd: (moved) => dragDmg(battle, unit, e, moved) });
+        if (e.alive) battle.pull(e, force, { to: T, source: unit, turns: 15, first: 0, ...dragDamage(battle, unit, e, tb) });
       }
       battle.fx('tornadoPulse', { x: T.x, y: T.y, id: unit.id, r: R });
     };

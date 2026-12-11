@@ -102,23 +102,23 @@ export class BattleDisplacement {
    *
    * The call is the step the projectile reaches the enemy in: the first force acts `first` steps later and the pull ends
    * on the lifeTurns(time)-th turn after it. `then` is a second pull that follows the first (the 捕网's two parts).
-   * `onEnd(moved)` runs once as the projectile stops — also when nothing moved (no force, 失衡免疫, a leader) — with the
+   * `onStart()` runs as the pull takes hold of the enemy (`Enemy.BeginPull`: not on one no pull moves). `onEnd(moved)` runs once as the projectile stops — also when nothing moved (no force, 失衡免疫, a leader) — with the
    * tiles travelled; not when the battle let the enemy go. A pull whose `source` is gone stops.
    * @param {Unit} e
    * @param {number} force
    * @param {{ to: { x: number, y: number }, source?: Unit | null, center?: { x: number, y: number } | null, reach?: number,
-   *   time?: number, turns?: number, first?: number, stopThere?: boolean, still?: boolean, onEnd?: ((moved: number) => void) | null,
+   *   time?: number, turns?: number, first?: number, stopThere?: boolean, still?: boolean, onStart?: (() => void) | null, onEnd?: ((moved: number) => void) | null,
    *   then?: { to: { x: number, y: number }, time: number, stopThere?: boolean } | null }} opts
    * @this {Battle}
    */
-  pull(e, force, { to, source = null, center = null, reach = PULL_REACH, time = PULL_UNBALANCE, turns = 0, first = 1, stopThere = false, onEnd = null, then = null, still = false }) {
+  pull(e, force, { to, source = null, center = null, reach = PULL_REACH, time = PULL_UNBALANCE, turns = 0, first = 1, stopThere = false, onStart = null, onEnd = null, then = null, still = false }) {
     if (!e || !e.alive || e.side !== 'enemy' || !to) return;
     const level = this.forceLevel(e, force);
     const f = level <= -3 ? 0 : /** @type {Readonly<Record<number, number>>} */ (PULL_FORCES)[Math.min(3, level)];
     const part = (/** @type {{ x: number, y: number }} */ at, /** @type {number} */ t, /** @type {boolean} */ stops) => ({ x: fin(at.x, e.x), y: fin(at.y, e.y), turns: lifeTurns(level <= -2 ? t / 2 : t), stops });
     const body = this._bodyOf(e);
     body.list.push({
-      f, source, seq: source ? source.deploySeq : 0, center, reach, onEnd, still, moved: 0, held: false, stilled: false,
+      f, source, seq: source ? source.deploySeq : 0, center, reach, onStart, onEnd, still, moved: 0, held: false, stilled: false,
       part: part(to, time, stopThere), next: then ? part(then.to, then.time, !!then.stopThere) : null,
       start: this.tickCount + first, end: 0, r0: 0,
     });
@@ -179,6 +179,7 @@ export class BattleDisplacement {
           p.held = true;
           if (!b.on) this._enterSlide(e, b, (p.end - now + (p.next ? p.next.turns : 0)) * TICK);   // the view keeps its facing that long
           b.floor = this.time + UNBALANCE_MIN;
+          p.onStart?.();
         }
         if (there || !(r > 0)) continue;
         const share = p.r0 > r ? r / p.r0 : 1, g = p.f * share * share * share * share;
@@ -245,6 +246,7 @@ export class BattleDisplacement {
     }
     const moved = hypot(e.x - x0, e.y - y0);
     if (moved > 0) {
+      e.slid += moved;
       this._indexEnemy(e);
       if (e.route) e.route.pts = null;
     }
@@ -255,7 +257,7 @@ export class BattleDisplacement {
    * Pull `e` "至面前" of ally `unit` with a harpoon (拉力起点 PULL_ORIGIN tiles ahead along its direction, 急停 around its
    * centre); as the harpoon stops, `unit` searches for enemies to block at once (HarpoonProjectile.OnProjectileStop).
    * @param {Unit} e @param {Unit | null | undefined} unit @param {number} force
-   * @param {{ origin?: number, time?: number, first?: number, stopThere?: boolean, onEnd?: ((moved: number) => void) | null }} [opts] `origin`: tiles ahead of it
+   * @param {{ origin?: number, time?: number, first?: number, stopThere?: boolean, onStart?: (() => void) | null, onEnd?: ((moved: number) => void) | null }} [opts] `origin`: tiles ahead of it
    * @this {Battle}
    */
   pullToFront(e, unit, force, { origin = PULL_ORIGIN, onEnd = null, ...opts } = {}) {
@@ -286,13 +288,13 @@ export class BattleDisplacement {
    * net landed, then one of `time` s to a point NET_OFFSET + a random 0–NET_RANDOM tiles ahead of `unit` (`OnInit`: a
    * battle-random draw per projectile), where it ends. `unit` searches for enemies to block as it stops.
    * @param {Unit} e @param {Unit} unit @param {number} force
-   * @param {{ at: { x: number, y: number }, firstTime: number, time: number, onEnd?: (moved: number) => void }} net
+   * @param {{ at: { x: number, y: number }, firstTime: number, time: number, onStart?: () => void, onEnd?: (moved: number) => void }} net
    * @this {Battle}
    */
-  netToFront(e, unit, force, { at, firstTime, time, onEnd }) {
+  netToFront(e, unit, force, { at, firstTime, time, onStart, onEnd }) {
     const f = Array.isArray(unit.fwd) ? unit.fwd : [0, 1], off = NET_OFFSET + this.rng.range(0, NET_RANDOM);
     this.pull(e, force, {
-      to: at, time: firstTime, then: { to: { x: unit.x + f[1] * off, y: unit.y + f[0] * off }, time, stopThere: true }, source: unit, center: unit,
+      to: at, time: firstTime, then: { to: { x: unit.x + f[1] * off, y: unit.y + f[0] * off }, time, stopThere: true }, source: unit, center: unit, onStart,
       onEnd: (moved) => { onEnd?.(moved); if (e.alive) this.searchBlockeeImmediate(unit); },
     });
   }

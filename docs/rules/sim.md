@@ -2273,12 +2273,17 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **멈춤**: 목표 0.05 안이나 주인의 저지 범위(0.6708) 안에 들면 그 자리에 서고 힘이 꺼진다(미끄러져 들어온 만큼은 안쪽에 선다). `_stopAfterPulledBack`이면 투사체도 끝난다(데겐블레허 S3, 성원 S2, 두 捕网의 둘째 단계) — 이미 안에 있으면 失衡도 없다.
   나머지(클리프하트 S2, 글래디아 S1·S2, 가비알 디 인빈서블 S2)는 시간이 다할 때까지 失衡으로 잡아 둔다. 성원 S2는 대상 자리 0.25칸 안까지(`_pullSourceOffset` 0.2 + 0.05; 전: 0.3 추정). 쏜 오퍼레이터가 쓰러지면 멈춘다.
 - **失衡은 저지 불가다**(`UnbalanceState.abnormalFlagMask` = BLOCK_FREE): 밀리거나 당겨지는 동안 아무도 막지 못하고(전: 막을 수 있었다), 막고 있던 적을 당기면 풀린다(전: 안 당겨짐 — 추정이었음). 끝나면 쏜 유닛이 즉시 찾는다.
-- **정예 모듈의 끌기 피해**(클리프하트·글래디아)는 당기기가 끝날 때 움직인 거리로(`BuffContainer.OnEndPulling` [추정·미조사: 모듈 버프가 이 사건을 쓰는지 안 읽음 — bundles 줄]).
-- 벽에 닿으면 벽 쪽 속도만 없어지고 나머지로 미끄러진다 [추정·엔진: 충돌체]. 스킬이 닿으며 기절시켜 땅에 내린 근접 부유 적은 다음 틱부터 끌린다(클리프하트 S2 — 닿은 뒤 당기는 차례에서 나온 추론).
+- **정예 모듈의 끌기 피해**(클리프하트·글래디아, 2026-12-11 공식 클라에서 확인)는 끌리는 동안 나뉘어 난다: 당기기가 적을 잡으면(`ON_MAKE_ENEMY_UNBALANCED`) `slchan_e_rupture`·`glady_e_rupture`가 붙어
+  0.066초(2틱)마다 그사이 움직인 거리 × `value`의 마법 피해(`DamageByDistance`, 무엇이 움직였든), 失衡이 풀려 있으면 스스로 끝나고, 당기기가 끝날 때(`ON_END_PULLING`) 나머지를 준다(`shared/tier1.js dragDamage`; 전: 끝에 한 번). 합은 같다.
+- **날아가는 작살·닻**(2026-12-11, 공식 클라에서 확인): 클리프하트 S2·울피아누스 S1은 초속 10칸으로 총구에서 날아가 닿을 때 피해, 다음 틱부터 당긴다(전: 쏜 순간). 쏜 오퍼레이터가 쓰러지면 없어진다.
+  - 클리프하트 S2의 **기절은 작살이 멈출 때**(`_extraBuffsInTheEnd`; 전: 피해와 함께) — 그래서 근접 부유 적은 끌리지 않고(失衡면역이라 바로 멈춤) 기절만 한다. 대상은 먼 순서(`DIST_TO_SOURCE_DES`).
+  - 울피아누스 S1은 스킬의 대상(막고 있는 적, 없으면 스킬 범위의 가장 먼 지상 적)이 **시전 시작 때 서 있던 자리**로 날고(`NetCatcherMovement` → `firstPullBackDestination`), 잡는 적도 시전 시작 때 정한다: 그 적과 둘레 반경 0.8(선택자 원; 전: 1.5) 안의 먼 순서로 `max_target`.
+  - 성원 S2의 연결은 다음 단계에 닿는다(속도 1000). 연결 대상은 위협도 순(`HATRED_DES`; 전: 가까운 순).
+- 벽에 닿으면 벽 쪽 속도만 없어지고 나머지로 미끄러진다 [추정·엔진: 충돌체].
 - 화면은 적이 스냅샷을 따라 움직이고 얼굴은 그대로(`haul` fx). [화면 미확인]
 - 걷는 속도는 당기기가 끝나도 그대로 이어진다: 걷기는 `Enemy._MoveByCursor`가 `MoveController`의 속도로 자리를 직접 옮기는 것이고 끌기·밀기는 `Rigidbody2D`의 속도라 서로 다르다(失衡이 끝날 때 `_ResetPhysicsStatus`가 뒤엣것만 0으로).
 - **시전이 당기는 것**(`PullCastTargets`: 미저리 S3, 뮤엘시스 S3 유동체의 `PullS3`): 작살과 같은 힘으로 앞 0.5칸 점까지 0.5초(`_pullDuration`; 힘 등급과 상관없음), 타격 두 단계 뒤부터, 끝나면 그 자리에 선다(`Battle.castPull`). 전: 1초, 유동체는 자기 중심으로. 유동체가 막은 적은 안 당긴다(`mlyss_wtrman_s_3[block]`을 뺌).
-- 재발 방지: `test/sim/playtest6-combat.test.js` 「#14 pulls …」(표와 대조), `test/sim/unbalance.test.js`, `test/content/kits_t1t2.test.js` 「2_03 崖心 …」(저지 시각).
+- 재발 방지: `test/sim/playtest6-combat.test.js` 「#14 pulls …」(표와 대조), `test/sim/unbalance.test.js`, `test/content/kits_t1t2.test.js` 「2_03 崖心 …」(저지·기절 시각, 나뉘는 끌기 피해), `test/content/kits_alt_t5.test.js` 「乌尔比安 S1 …」; 총구 자세는 원인 제거 — 생성기가 채널 클립(`throwClip`)을 읽음.
 
 ### 밀기도 시간에 걸친다 (2026-12-11)
 공식 클라에서 확인(`Enemy.KnockBack`, `BattleFormula.CalculatePushForce`, `Nodes.Knockback`·`KnockBackWithCharacterDirection`·`DragTowardSource`, `UnbalanceState`, `BattleController.OnTick`, 스킬·투사체 프리팹). 전: 표의 거리를 한 번에 옮기고 표의 시간만큼 失衡.

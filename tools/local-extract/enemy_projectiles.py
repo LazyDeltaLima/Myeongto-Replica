@@ -16,6 +16,8 @@ classes, namespace Torappu.Battle.Projectiles):
                      distance / speed; the height only shapes the arc); `_delayTime` with `_delayAfterReached` (stay: it
                      lies where it landed that long — the blackboard `projectile_delay_time` overrides it)
   HarpoonMovement    `_extendLenth` → move HARPOON (a line that extends at `_speed` (+ `_acceleration`) to its target)
+  NetCatcherMovement only `_speed`, `_acceleration` of its own → move NET (it flies to where its net comes down — the spot of the
+                     ability's input target as the cast began, not its own target: `firstPullBackDestination`)
   AttachToTarget     `_immediatelyReach` → move ATTACH (no flight: on the target after `_delayToStart` s); one that is not
                      instant gets `land` = when its hit lands (attach_land): the client's AttachToTarget.OnTick checks the
                      reach only with `_checkReached` (on the target from OnInit: reached at once), and `_delayAfterReached`
@@ -86,6 +88,15 @@ def bundles(C, pattern):
     return bundle_files(C, pattern)
 
 
+# BasicMovement's serialized fields: NetCatcherMovement adds only `_speed` and `_acceleration` to them
+BASIC_MOVEMENT = {'_rotateToTarget', '_forceReachedWhenTimeup', '_useSourceDirection', '_useTargetDirection', '_useStartToTarget',
+                  '_awayFromSourceAsDirection', '_flyToTargetLocationOnly', '_useSourceDirectionRandomArcAngleStart',
+                  '_useSourceToTargetRandomArcAngleStart', '_useSourceDirectionArcAngleWithRatio', '_useSourceToTargetArcAngleWithRatio',
+                  '_sourceDirectionArcAngleRatio', '_flyToPredefinedLocation', '_predefinedLocation', '_freezeRotationZ', '_freezeRotationXY',
+                  '_exactMatchCameraForward', '_resetToTargetPosWhenReached', '_resetToTracetargetMapPosV3', '_handleWithIBuildableTarget',
+                  '_forceResetToTargetPosWhenReached', '_fixOnProjectileReached', '_onlyReachedInTime'}
+
+
 def movement(d):
     """(move, fields) of a movement MonoBehaviour, or None when `d` is none."""
     if '_moveType' in d:
@@ -110,6 +121,11 @@ def movement(d):
         return out
     if '_extendLenth' in d and '_speed' in d:
         out = {'move': 'HARPOON', 'speed': num(d['_speed'])}
+        if d.get('_acceleration'):
+            out['accel'] = num(d['_acceleration'])
+        return out
+    if {k for k in d if not k.startswith('m_')} - BASIC_MOVEMENT == {'_speed', '_acceleration'}:
+        out = {'move': 'NET', 'speed': num(d['_speed'])}
         if d.get('_acceleration'):
             out['accel'] = num(d['_acceleration'])
         return out

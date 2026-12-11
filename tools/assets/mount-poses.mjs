@@ -80,7 +80,7 @@ export function shotPoses(spine, shot, attackAnim, where = spine) {
   for (const [s, anim, label] of recs) {
     if (!fliesFromPoint(s)) continue;
     const point = mountKey(s.mount);
-    const at = shotClipAt(anim);
+    const at = s.clip ? { clip: s.clip, t: s.at } : shotClipAt(anim);   // (a channel of its own clips: build-data throwClip)
     out.push({ spine, point, clip: at?.clip ?? null, t: at?.t ?? null, key: at ? poseKey(at.clip, at.t) : null, where: `${where} ${label} (${s.mount})` });
   }
   // a timed skill's own throw carries the clip and time it leaves at (build-data throwClip)
