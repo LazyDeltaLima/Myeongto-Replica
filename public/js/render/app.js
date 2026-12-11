@@ -2326,8 +2326,8 @@ export async function createFieldView(host, options = {}) {
         skillEvent(v, e);
         break;
       }
-      // the closing channel's end clip at a later scale (sim skills.js _closeEndClip: the attack time changed during it)
-      case 'endScale': { const v = views.get(e[1]); if (v) /** @type {UnitView} */ (v).setEndScale?.(Number(e[2]) || 1); break; }
+      // the closing channel's end clip, as its projectiles are gone (sim linkcast.js; 0: the cast was cut)
+      case 'endScale': { const v = views.get(e[1]); if (v) /** @type {UnitView} */ (v).setEndScale?.(Number(e[2]) || 0, Number(e[3]) || 0); break; }
       case 'die': {
         const v = views.get(e[1]);
         const used = consumedIds.delete(e[1]);

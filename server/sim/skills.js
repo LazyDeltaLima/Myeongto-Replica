@@ -60,7 +60,7 @@
 //   the engine does not hold the cast for the next attack), castHolds (bool: a timed skill's 'state' cast holds the unit's
 //   attacks through its skill clip's action), durationAfterCast (bool: its `duration` starts as that action ends), endHolds (bool: that clip comes
 //   last in its sequence group, so its action holds the attacks from the end of the skill's `duration`; a number: those seconds;
-//   a function(ctx) → { action, scale? }: those seconds, its closing clips played at 1/scale — 歌蕾蒂娅 S3's FinalAttack), onStart(ctx), onEnd(ctx), onHit(ctx), onAttack(ctx), onTick(ctx),
+//   a closing channel: skill.closeCast), onStart(ctx), onEnd(ctx), onHit(ctx), onAttack(ctx), onTick(ctx),
 //   onStrike(ctx) / onCastEnd(ctx) (a `castHolds` skill: its skill clip's OnAttack frame and that clip's end; a stun before them loses them, calling onCastCut(ctx) instead; no client cast known: at once;
 //   an instant / charge skill's onStrike: the same frame of its 'state' cast, onStart then being what comes as the cast starts, as picking targets for `_selectTargetTiming` 0: skill.castPick),
 //   castCarriesOn (bool: its sequence group does not interrupt the clip's ability, `_alsoInterruptCurrentSubAbility` 0: a stun loses no stage, the OnAttack frame is then the clip's end),
@@ -72,7 +72,7 @@
 
 import { absoluteRangeKeys, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_SORTS, elemTaken, professionTakes } from './targeting.js';
 import { castFace, noteAttackEnd } from './ai.js';
-import { openLinkCast } from './linkcast.js';
+import { openClosingCast, openLinkCast } from './linkcast.js';
 import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit } from './units.js' */
@@ -326,6 +326,8 @@ export class SkillRuntime {
     this._offPending = false;
     /** the end clip's scale a kit's onEnd set (endClipScale), read as the 'skill' off event goes out */
     this._endClipScale = 1;
+    /** @type {(() => void) | null} the closing channel a kit's onEnd cast (closeCast): what throws its projectiles */
+    this._closeFire = null;
     /** @type {any} a kit's own pick of targets as the cast starts (`_selectTargetTiming` 0), in the kit's own shape */ // any: each kit reads its own shape back (Unit, Unit[], tiles — op-blaze2 / op-chnut …)
     this.castPick = null;
     if (this.unit) this.unit.skillStateUntil = 0;
@@ -1102,51 +1104,6 @@ export class SkillRuntime {
   }
 
   /**
-   * The channel the skill's sequence group closes on, cast now (data `cast.close`; 歌蕾蒂娅 S3's FinalAttack, docs/rules/sim.md
-   * 「즉발 스킬의 시전」): its ThreePartChannelingAnimation fits the begin + end clips into the unit's attack time as the cast
-   * starts (`_timeMode` 0, `UpdatePlaybackSpeed`): `scale` k = min(1, attack time ÷ (begin + end)), those two clips at 1/k; its
-   * projectile goes on the begin clip's OnAttack (`strike` = hit × k) and lives `life` (`gone`); then the ability waits for the
-   * anim-end event (the end clip played out) or `cap` = max(attack time − time so far, `post`), whichever comes first (`action`).
-   * An attack-time change meanwhile re-fits the scale (`OnAttackTimeChanged`), which only the end clip, played from `gone`, picks
-   * up — `_closeEndClip`. null without one.
-   * @returns {{ action: number, strike: number, scale: number, gone: number, cap: number } | null}
-   */
-  closeTiming() {
-    const c = this.cast?.close;
-    if (!c) return null;
-    const scale = this._closeScale(c);
-    const at = this.unit.s?.interval > 0 ? this.unit.s.interval : c.begin + c.end;
-    const strike = c.hit * scale, gone = strike + c.life, cap = Math.max(at - gone, c.post);
-    return { action: gone + Math.min(c.end * scale, cap), strike, scale, gone, cap };
-  }
-
-  /** The closing channel's clip scale k = min(1, attack time ÷ (begin + end)) now (`ThreePartChannelingAnimation.UpdatePlaybackSpeed`). @param {{ begin: number, end: number }} c */
-  _closeScale(c) {
-    const at = this.unit.s?.interval > 0 ? this.unit.s.interval : c.begin + c.end;
-    return Math.min(1, at / (c.begin + c.end));
-  }
-
-  /**
-   * The closing channel's end clip, as its 捕网 is gone (`t` = closeTiming at the cast, the Skill state set then to `until`):
-   * the clip plays at the scale of that moment — an attack-time change during the cast re-fits it (`AbstractAnimatedAbility.
-   * OnAttackTimeChanged`, `_timeMode` 0 → `DoUpdatePlaybackSpeed` → `UpdatePlaybackSpeed`), but the begin clip and its OnAttack
-   * already play at the cast's (`DoPlayAnimation` waits each clip for the length its play call gave), and the cap keeps the
-   * cast's attack time (`m_cachedDuration`). The Skill state moves to the new end, and the 'endScale' event tells the view.
-   * @param {{ action: number, scale: number, gone: number, cap: number }} t @param {number} until
-   */
-  _closeEndClip(t, until) {
-    const u = this.unit;
-    const c = this.cast?.close;
-    if (!c || !u.alive || u.skillStateUntil !== until) return;   // (a stun ended the Skill state, or a new cast owns it)
-    const k = Math.round(this._closeScale(c) * 1e4) / 1e4;
-    if (Math.abs(k - Math.round(t.scale * 1e4) / 1e4) < 1e-9) return;
-    const left = Math.min(c.end * k, t.cap);
-    u.skillStateUntil = this.battle.time + left;
-    if (u.skillAnimUntil === until) u.skillAnimUntil = u.skillStateUntil;
-    this.battle._ev(['endScale', u.id, k]);
-  }
-
-  /**
    * After an instant / charge cast with no attack of its own (a throw, a heal, a buff, DP …): when may it be cast again,
    * and does the unit stop attacking meanwhile (docs/rules/sim.md 「즉발 스킬의 시전」, maintainer decision 2026-10-11:
    * the client's classes). The skill ability must be ready again (`CastSkill.IsAvailable` → `Ability.isReady`: its
@@ -1340,6 +1297,7 @@ export class SkillRuntime {
     const n = this.activations;
     this._castStage = null;
     this._endClipScale = 1;
+    this._closeFire = null;
     const endK = this._soundK('endK', reason);   // (before onEnd, which clears what the kit kept of the run)
     this._call('onEnd', { reason });
     // onEnd started the next cast (耀骑士临光 S2 retreats on its duration end and 不屈 redeploys her inside that call; the
@@ -1348,23 +1306,19 @@ export class SkillRuntime {
     if (this.active || this.activations !== n) return;
     this._removeMods();
     // the rest of a sequence group after the skill's time: the unit stays in the Skill state of its CastSkill (锏 S3's EndAttack,
-    // 歌蕾蒂娅 S3's closing FinalAttack)
-    // (a kit's function gives that action and the `scale` its closing clips play at — the 'skill' off event's 4th field;
-    // so does a closing ability the kit casts in onEnd itself: endClipScale)
+    // 歌蕾蒂娅 S3's closing FinalAttack: closeCast)
+    // (the scale its closing clips play at is the 'skill' off event's 4th field: the channel's, or a closing ability's the kit
+    // casts in onEnd itself — endClipScale)
     const hold = this.spec.endHolds;
     const own = this._endClipScale;
     let endScale = own > 0 && own < 1 ? Math.round(own * 1e4) / 1e4 : 1;
-    if (hold && reason === 'duration' && u.alive && this.cast?.mode === 'state' && this.cast.dur > 0) {
-      const t = typeof hold === 'function' ? this._call('endHolds') : typeof hold === 'number' ? { action: hold } : this.castTiming();
-      if (t?.scale > 0 && t.scale < 1) endScale = Math.round(t.scale * 1e4) / 1e4;
-      if (t?.action > 0) {
-        this._enterSkillState(t);
-        // (a closing channel: its end clip takes the scale of the moment its projectile is gone — _closeEndClip)
-        if (t.gone > 0 && t.gone < t.action) {
-          const until = /** @type {number} */ (u.skillStateUntil), seq = u.deploySeq;
-          b.after(t.gone, () => { if (u.deploySeq === seq) this._closeEndClip(t, until); }, { owner: u });
-        }
-      }
+    const fire = this._closeFire, close = this.cast?.close;
+    if (fire && close && u.alive) {
+      this._enterSkillState({ action: close.begin + close.end });
+      endScale = Math.round(openClosingCast(b, u, close, fire) * 1e4) / 1e4;
+    } else if (hold && reason === 'duration' && u.alive && this.cast?.mode === 'state' && this.cast.dur > 0) {
+      const t = typeof hold === 'number' ? { action: hold } : this.castTiming();
+      if (t.action > 0) this._enterSkillState(t);
     }
     if (b._hooks.skillEnd) b.emit('skillEnd', { unit: u, skill: this, reason });
     // (an instant cast with its effect still to come: the view's skill stays on until then — the impact of its hit is the skill's; _instantStrike)
@@ -1383,6 +1337,14 @@ export class SkillRuntime {
    * @param {number} k
    */
   endClipScale(k) { this._endClipScale = k; }
+
+  /**
+   * From onEnd: the skill's sequence group goes on to the channel it closes on (data `cast.close`; 歌蕾蒂娅 S3's FinalAttack,
+   * docs/rules/sim.md 「글래디아 S3 끝 FinalAttack」). `fire` throws its projectiles on its begin clip's OnAttack frame, each handed
+   * to linkShot; the unit stays in the Skill state until they are gone and the end clip has played (linkcast.js).
+   * @param {() => void} fire
+   */
+  closeCast(fire) { this._closeFire = fire; }
 
   /** The attack override to use for the next attack, or null. */
   attackOverride() {

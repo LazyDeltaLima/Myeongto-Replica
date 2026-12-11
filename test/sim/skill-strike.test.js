@@ -306,7 +306,7 @@ test('焰影苇草 S2 stunned before the OnAttack: the fireballs still go, as th
 
 test('仇白 S2 stunned before the OnAttack: the sword still strikes at the clip\'s end, and its mode comes', REAL, () => {
   const { h, u, t0, t } = cast('chess_char_6_15_a', 1, { pos: [9, 6] });
-  stun(h, u, 0.05);
+  stun(h, u, 1.5);   // (past the clip: the OnAttack of an attack of hers before its end would bring it — link-cast.test.js)
   at(until(h, () => skillDmg(h, u).length > 0, t0), t.action, 'the strike');
   assert.equal(u.mem.qbMode, true, 'switch_mode');
   checkInvariants(h.b);

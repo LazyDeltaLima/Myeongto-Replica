@@ -10,7 +10,7 @@ import { dragDamage } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';
 import { canUseAttack } from '../shared/funnel.js';
 import { hypot } from '../../../detmath.js';
-import { attachShot, pulseTurns } from '../../../projectiles.js';
+import { attachShot, lifeTurns, pulseTurns } from '../../../projectiles.js';
 import { TICK } from '../../../constants.js';
 import { linkShot } from '../../../linkcast.js';
 /** @import { KitFns } from '../shared/tier1.js' */
@@ -36,9 +36,6 @@ export default withDefaults({
     // one frame before its spell casts ChantAttack1 / 2 directly, each waits one more before its spell sends its projectile,
     // and a projectile made in a frame first ticks in the next — there AttachToTarget (`_immediatelyReach`) reaches at once
     const TORNADO_DELAY = 3 * TICK;
-    // The closing FinalAttack (docs/rules/sim.md 「글래디아 S3 끝 FinalAttack」, official client): its channel's times — the
-    // 捕网 on Skill_3_Begin's OnAttack, the action, the scale of its clips — come from the prefab and the skeleton (data
-    // `cast.close`, server/sim/skills.js closeTiming)
     const force = num(bb.force, num(bb['attack@force'], 0));
     // the steps between the tornado's hits: its timer starts over from the whole interval (projectiles.js pulseTurns: 1.5 s → 46)
     const gap = pulseTurns(1, Math.max(0.1, num(bb.interval, 1.5))).gap;
@@ -57,9 +54,9 @@ export default withDefaults({
     // `_firstPartTime` 0.3 s, then to her front for `_secondPartTime` 1 s (Battle.netToFront)
     const netPull = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {{ x: number, y: number }} */ at) => {
       const f = selfForce(unit, e, force);
-      attachShot(battle, unit, e, null, () => {
-        if (e.alive && unit.alive) battle.netToFront(e, unit, f, { at, firstTime: 0.3, time: 1, ...dragDamage(battle, unit, e, tb) });
-      });
+      linkShot(unit, attachShot(battle, unit, e, null, () => {
+        if (e.alive && unit.alive) linkShot(unit, battle.netToFront(e, unit, f, { at, firstTime: 0.3, time: 1, ...dragDamage(battle, unit, e, tb) }));
+      }));
     };
     // one hit of the S3 tornado (projectile_chr_glady_s3_2 VortexMultiHitBehaviour, every `interval`): 85 % ATK arts to each enemy
     // in it and "小力地拖拽至中心" — a pull to the marked point; its
@@ -94,12 +91,6 @@ export default withDefaults({
           // no normal attack while it runs: she holds the S3 mode's Skill_3_Chant (charpack skchr_glady_3 `_switchToState` 1,
           // the unit's Skill state; maintainer decision 2026-10-14)
           attack: { noAttack: true },
-          // The closing FinalAttack keeps her in the Skill state for its action (`closeTiming`: 2.667 s at her own attack time
-          // 1.8 s, shorter when her attack speed is up); `scale` makes the view play its begin / end clips as fast
-          // — none when she cannot use her attack as it is cast (`_checkCanUseAbilityFlag`: canUseAtkOrCbt false — stunned, frozen,
-          // asleep, 缴械 … — finishes it at once, no 捕网)
-          endHolds: (/** @type {{ unit: Unit, skill: { closeTiming(): { action: number, scale: number } | null } }} */ { unit, skill }) => (
-            canUseAttack(unit) ? skill.closeTiming() : { action: 0 }),
           // 2026-10-29, official client (docs/rules/sim.md 「글래디아 S3 시작 순서」): the skill ability is a sequence group —
           // FinalAttack, then Chant (the tornado: ChantAttack1 / 2), the S3 mode, FinalAttack again (the 捕网 at the end). FinalAttack
           // is a RangedAttackWithDoubleConfirm: its first call only keeps the target's place and finishes (no cast, no clip), the
@@ -138,23 +129,24 @@ export default withDefaults({
             strike(battle, unit, T);
           },
           onEnd({ battle, unit, skill, reason }) {
-            const T = unit.mem.tornado;
+            const N = unit.mem.tornado?.net;
             unit.mem.tornado = null;
-            if (!T || reason === 'death' || !unit.alive) return;
-            // `_checkCanUseAbilityFlag`: she cannot use her attack as the closing FinalAttack is cast → it ends with no 捕网
-            if (!canUseAttack(unit)) return;
-            const N = T.net;
+            // `_checkCanUseAbilityFlag`: the closing FinalAttack finishes at once, with no 捕网, when she cannot use her attack as it
+            // is cast (canUseAtkOrCbt false — stunned, frozen, asleep, 缴械 …)
+            if (reason === 'death' || !unit.alive || !canUseAttack(unit)) return;
             const net = () => {
+              if (!N) return;
               const foes = battle.foesInRadius(N.x, N.y, NET_R);
               for (const e of foes) netPull(battle, unit, e, N);   // the 捕网
+              // none there: one is put at the place all the same (`_emitToInputPosWhenTargetIsInvalid`), holds nobody and lives its
+              // `_lifeTime` out, and the step its empty second part takes (NetCatcherProjectile.ExtraCheckToFinish)
+              const life = skill.cast?.close?.life ?? 0;
+              if (!foes.length && life > 0) linkShot(unit, attachShot(battle, unit, N, null, () => {}, { turns: lifeTurns(life) + 1 }));
               battle.fx('pull', { x: N.x, y: N.y, id: unit.id, kn: 'glady:s3net', kc: foes.length });   // `kn`: its projectile's HIT on each
             };
-            if (reason !== 'duration') { net(); return; }
-            // the closing FinalAttack throws it on Skill_3_Begin's OnAttack (`closeTiming`); a stun meanwhile ends the Skill state and loses it
-            const seq = unit.deploySeq;
-            battle.after(skill.closeTiming()?.strike ?? 0, () => {
-              if (unit.alive && unit.deploySeq === seq && unit.canAct && /** @type {number} */ (unit.skillStateUntil) > battle.time + 1e-9) net();
-            }, { owner: unit });
+            // it throws the 捕网 on Skill_3_Begin's OnAttack and keeps her in the Skill state until they let go (linkcast.js)
+            if (reason === 'duration') skill.closeCast(net);
+            else net();
           },
         },
       },

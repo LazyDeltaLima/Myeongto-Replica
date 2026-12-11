@@ -415,10 +415,12 @@ for (const { name, chessId, skillIndex, hold, after, pos = [9, 6] } of TIMED_HOL
 
 // The closing FinalAttack's channel fits Skill_3_Begin + Skill_3_End (0.633 + 1.167 s) into her attack time (`_timeMode` 0,
 // ThreePartChannelingAnimation.UpdatePlaybackSpeed): k = min(1, attack time ÷ 1.8); the 捕网 on the begin clip's OnAttack (0.367 k),
-// its life 1.3 s, then the end clip (1.167 k) or max(attack time − time so far, 1 s), whichever first — on the real match path
-// (docs/rules/sim.md 「글래디아 S3 끝 FinalAttack」)
-for (const [aspd, k, action] of [[0, 1, 2.667], [80, 1 / 1.8, 0.367 / 1.8 + 1.3 + 1.167 / 1.8], [-50, 1, 0.367 + 1.3 + 1.167]]) {
-  test(`歌蕾蒂娅 S3: the closing FinalAttack at attack speed ${aspd >= 0 ? '+' : ''}${aspd} holds ${action.toFixed(3)} s, its clips at ${k.toFixed(3)}`, async () => {
+// until it is gone (linkcast.js), then the end clip (1.167 k, after the begin clip) or max(attack
+// time − time so far, 1 s), whichever first — on the real match path (docs/rules/sim.md 「글래디아 S3 끝 FinalAttack」)
+/** The Skill state from the end of the skill: the 捕网 gone at `gone`, the cast's attack time `T0` and scale `k0`, the end clip's `k1`. */
+const closingHold = (gone, T0, k0, k1) => gone + Math.min(Math.max(0, 0.633 * k0 - gone) + 1.167 * k1, Math.max(T0 - gone, 1));
+for (const [aspd, k] of [[0, 1], [80, 1 / 1.8], [-50, 1]]) {
+  test(`歌蕾蒂娅 S3: the closing FinalAttack at attack speed ${aspd >= 0 ? '+' : ''}${aspd}: its clips at ${k.toFixed(3)}, the end clip as the 捕网 is gone`, async () => {
     const { makeMatch, give } = await import('../match/harness.js');
     const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
@@ -449,21 +451,27 @@ for (const [aspd, k, action] of [[0, 1, 2.667], [80, 1 / 1.8, 0.367 / 1.8 + 1.3 
     close(u.s.interval, 1.8 * 100 / (100 + aspd), 1e-6, 'her attack time');
     let t1 = b.time;
     while (u.skill.active) { t1 = b.time; b.step(); }   // (the tick that ends it runs at t1)
-    close(/** @type {number} */ (u.skillStateUntil) - t1, action, 1e-6, 'the Skill state of FinalAttack');
+    assert.equal(u.skillStateUntil, Infinity, 'the Skill state of FinalAttack, until its 捕网 is gone');
     const off = evs.filter((e) => e[0] === 'skill' && e[1] === u.id && e[2] === 0).at(-1);
     assert.ok(off, "the 'skill' off event");
     if (k < 1) close(/** @type {number} */ (off[3]), k, 1e-4, "the off event's clip scale");
     else assert.equal(off.length, 3, 'no scale at 1');
     evs.length = 0;
-    const until = t1 + action + 1;
-    let swing = null, net = null;
-    while (b.time < until) {
+    let swing = null, net = null, gone = null, action = Infinity;
+    while (b.time < t1 + Math.min(action, 5) + 1) {
       b.step();
       for (const e of evs.splice(0)) {
+        if (e[0] === 'endScale' && e[1] === u.id) {
+          gone = b.time - b.dt - t1;
+          action = /** @type {number} */ (u.skillStateUntil) - t1;
+          close(/** @type {number} */ (e[2]), k, 1e-4, "the end clip's scale");
+        }
         if (e[0] === 'swing' && e[1] === u.id && swing == null) swing = b.time - t1;
         if (e[0] === 'fx' && e[1] === 'pull' && net == null) net = b.time - t1;
       }
     }
+    assert.ok(net != null && gone != null && gone >= net - b.dt, `the end clip after the throw: ${gone}`);
+    close(action, closingHold(gone, 1.8 * 100 / (100 + aspd), k, k), 1e-3, 'the Skill state to the end clip');
     assert.ok(swing == null || swing >= action - 2 * b.dt, `no attack before the hold ends: ${swing}`);
     // (seen after the tick that throws it: the first tick at or past the OnAttack frame)
     assert.ok(net != null && net - b.dt >= 0.367 * k - 1e-6 && net - b.dt < 0.367 * k + b.dt + 1e-6, `the 捕网 on the begin clip's OnAttack: ${net}`);
@@ -474,11 +482,10 @@ for (const [aspd, k, action] of [[0, 1, 2.667], [80, 1 / 1.8, 0.367 / 1.8 + 1.3 
 // An attack-speed change during that channel re-fits its scale (AbstractAnimatedAbility.OnAttackTimeChanged, `_timeMode` 0), which
 // only the end clip picks up — it plays from the moment the 捕网 is gone; the begin clip and its OnAttack (the 捕网) keep the cast's
 // scale (DoPlayAnimation waits each clip for the length its play call gave) and the cap keeps the cast's attack time
-// (m_cachedDuration) — skills.js _closeEndClip, the 'endScale' event (docs/rules/sim.md 「글래디아 S3 끝 FinalAttack」)
+// (m_cachedDuration) — linkcast.js, the 'endScale' event (docs/rules/sim.md 「글래디아 S3 끝 FinalAttack」)
 for (const [from, to] of [[0, 80], [80, 0]]) {
   const T0 = 1.8 * 100 / (100 + from), k0 = Math.min(1, T0 / 1.8), k1 = Math.min(1, 1.8 * 100 / (100 + to) / 1.8);
-  const gone = 0.367 * k0 + 1.3, action = gone + Math.min(1.167 * k1, Math.max(T0 - gone, 1));
-  test(`歌蕾蒂娅 S3: attack speed ${from} → ${to} during the closing FinalAttack: the end clip at ${k1.toFixed(3)}, ${action.toFixed(3)} s in all`, async () => {
+  test(`歌蕾蒂娅 S3: attack speed ${from} → ${to} during the closing FinalAttack: the end clip at ${k1.toFixed(3)}`, async () => {
     const { makeMatch, give } = await import('../match/harness.js');
     const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
@@ -508,26 +515,24 @@ for (const [from, to] of [[0, 80], [80, 0]]) {
     assert.ok(u.skill.active, 'her S3 runs');
     let t1 = b.time;
     while (u.skill.active) { t1 = b.time; b.step(); }
-    const first = /** @type {number} */ (u.skillStateUntil);
-    close(first - t1, 0.367 * k0 + 1.3 + Math.min(1.167 * k0, Math.max(T0 - gone, 1)), 1e-6, 'the Skill state as the cast starts');
     // the attack speed changes in the channel's begin clip
     b.step();
     if (from) b.removeBuff(u, 'test:aspd');
     if (to) b.addBuff(u, { key: 'test:aspd', duration: Infinity, mods: { aspd: to } });
     evs.length = 0;
     let net = null, scaled = null;
-    while (b.time < t1 + action + 1) {
+    while (b.time < t1 + 4) {
       b.step();
       for (const e of evs.splice(0)) {
         if (e[0] === 'fx' && e[1] === 'pull' && net == null) net = b.time - t1;
-        if (e[0] === 'endScale' && e[1] === u.id) { assert.equal(scaled, null, 'one endScale event'); scaled = { t: b.time - t1, k: e[2] }; }
+        if (e[0] === 'endScale' && e[1] === u.id) { assert.equal(scaled, null, 'one endScale event'); scaled = { t: b.time - b.dt - t1, k: e[2], until: /** @type {number} */ (u.skillStateUntil) - t1 }; }
       }
-      if (scaled && b.time - t1 < action - 1e-6) close(/** @type {number} */ (u.skillStateUntil) - t1, action, b.dt + 1e-6, 'the Skill state to the re-fit end clip');
     }
     assert.ok(net != null && net - b.dt >= 0.367 * k0 - 1e-6 && net - b.dt < 0.367 * k0 + b.dt + 1e-6, `the 捕网 at the cast's scale: ${net}`);
     assert.ok(scaled, "the 'endScale' event");
     close(/** @type {number} */ (scaled.k), Math.round(k1 * 1e4) / 1e4, 1e-9, 'its scale');
-    close(scaled.t - b.dt, gone, b.dt + 1e-6, 'as the 捕网 is gone (seen after the tick that runs it)');
+    assert.ok(scaled.t >= net - b.dt, 'as the 捕网 is gone');
+    close(scaled.until, closingHold(scaled.t, T0, k0, k1), 1e-3, 'the Skill state to the re-fit end clip');
     assert.equal(b.errors.length, 0, JSON.stringify(b.errors[0]));
   });
 }
@@ -587,17 +592,21 @@ test('刺玫 S2 through the real match path: no attack through her clip, its tim
   assert.equal(b.errors.length, 0, JSON.stringify(b.errors[0]));
 });
 
-test('歌蕾蒂娅 S3: no attack through the closing FinalAttack, 2.667 s from the end of the skill', () => {
+test('歌蕾蒂娅 S3: no attack through the closing FinalAttack: its 捕网, then 1 s of its end clip', () => {
   const dummy = enemyRec({ key: 'e_d', hp: 1e9, atk: 0, speed: 0, mass: 0, def: 0, res: 0 });
   const h = makeBattle({ defs: { enemies: { e_d: dummy } }, timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 }, captureNoisy: true,
     units: [{ uid: 1, chessId: 'chess_char_4_12_a', skillIndex: 2, row: 9, col: 5 }] });
   h.step();
   const u = h.unit(1);
   h.spawn('e_d', { pos: [9, 6] });
+  h.step();
   assert.ok(u.skill.activate('test', { free: true }));
   assert.ok(h.runUntil(() => !u.skill.active, 12), 'the skill ends');
   const t1 = h.b.time;
-  close(u.skillStateUntil, t1 + 2.667, 2 * h.b.dt, 'the Skill state of FinalAttack');
+  assert.ok(h.runUntil(() => Number.isFinite(u.skillStateUntil), 4), 'the 捕网 is gone');
+  assert.ok(h.b.time - t1 > 0.8, `its first pull 0.3 s, then one to her front: ${h.b.time - t1}`);
+  const hold = /** @type {number} */ (u.skillStateUntil) - t1;
+  close(hold, h.b.time - t1 + 1, 2 * h.b.dt, 'the Skill state of FinalAttack: 1 s of the end clip');
   h.events.splice(0);
   const swings = [];
   for (let i = 0; i < Math.round(6 / h.b.dt); i++) {
@@ -605,6 +614,6 @@ test('歌蕾蒂娅 S3: no attack through the closing FinalAttack, 2.667 s from t
     for (const e of h.events.splice(0)) if (e[0] === 'swing' && e[1] === u.id) swings.push(h.b.time - t1);
   }
   assert.ok(swings.length, 'an attack after it');
-  assert.ok(swings[0] >= 2.667 - 2 * h.b.dt, `first swing ${swings[0]}`);
+  assert.ok(swings[0] >= hold - 2 * h.b.dt, `first swing ${swings[0]}`);
   checkInvariants(h.b);
 });

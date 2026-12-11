@@ -6,17 +6,25 @@
 // frame, loops while one of its projectiles flies or pulls, then plays its end clip: it ends with that clip, or after max(what
 // is left of its attack interval, `post`) when that comes first. Its cooldown runs from its start all the while. A cast cut
 // before its projectiles are gone (a stun, 缴械, a 【移动】, a detached mode) stops them, and so does a silence, which leaves the
-// cast itself to end as above (RangedAttack.OnCastEnd, LinkProjectile.OnTick `_isSilenceable`).
+// cast itself to end as above (RangedAttack.OnCastEnd, LinkProjectile.OnTick `_isSilenceable`: its source silenced or stunned).
+// `close`: the channel a skill's sequence group closes on (歌蕾蒂娅 S3's FinalAttack, its 捕网; skills.js closeCast), cast as the
+// skill ends. Its begin clip and loop play from the 'skill' off event, its end clip from the 'endScale' event. The group does not
+// interrupt it (`_alsoInterruptCurrentSubAbility` 0): when a stun, a freeze, a sleep … ends the Skill state, it goes on by itself —
+// only a stun stops its projectiles, as above; a throw still to come then waits for the OnAttack of her next attack (hearStrike), at
+// most the cast's attack time, as the cut clip sends none.
 
+import { ownStun } from './buffs.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit } from './units.js' */
 /** @import { Projectile } from './projectiles.js' */
 /**
  * A projectile such a cast waits for: in flight (a Projectile), or the pull it does (Battle.pull's record).
  * @typedef {Projectile | import('./units.js').Pull} Linked
- * The cast under way: its `link`, its start, its attack interval and clip scale then, the clips' length together, what it
+ * A closing channel's own: `fire` throws its projectiles at `strikeAt` (null once it has); `loose`: the Skill state it held is over.
+ * @typedef {{ strikeAt: number, fire: (() => void) | null, loose: boolean }} ClosingCast
+ * The cast under way: its `link`, its start, its attack interval then, the clips' length together, what it
  * waits for; `skill`: it holds the Skill state (a CastSkill's), else it is an attack's swing.
- * @typedef {{ link: { end: number, post: number }, at: number, iv: number, dur: number, skill: boolean, shots: Linked[] }} LinkCast
+ * @typedef {{ link: { end: number, post: number }, at: number, iv: number, dur: number, skill: boolean, shots: Linked[], close: ClosingCast | null }} LinkCast
  */
 
 /** Whether `u`'s attack interval `iv` shortens clips `dur` s long together (`UpdatePlaybackSpeed`: never longer). @param {number} iv @param {number} dur */
@@ -25,13 +33,37 @@ const scaleOf = (iv, dur) => (iv > 0 ? Math.min(1, iv / dur) : 1);
 /**
  * `u` starts a cast that waits for its projectiles: until they are gone it holds (its swing's `castLeft` / its Skill state).
  * `dur`: its begin and end clips together, s.
- * @param {Battle} b @param {Unit} u @param {{ end: number, post: number }} link @param {number} dur @param {boolean} skill
+ * @param {Battle} b @param {Unit} u @param {{ end: number, post: number }} link @param {number} dur @param {boolean} skill @param {ClosingCast | null} [close]
  */
-export function openLinkCast(b, u, link, dur, skill) {
+export function openLinkCast(b, u, link, dur, skill, close = null) {
   if (u.linkCast) stopLinked(b, u.linkCast);
-  u.linkCast = { link, at: b.time, iv: u.s.interval, dur, skill, shots: [] };
+  u.linkCast = { link, at: b.time, iv: u.s.interval, dur, skill, shots: [], close };
   if (skill) u.skillStateUntil = u.skillAnimUntil = Infinity;
   else u.castLeft = Infinity;
+}
+
+/**
+ * `u` casts the channel its skill closes on (`c`: data `cast.close`): `fire` throws its projectiles on the begin clip's OnAttack.
+ * Returns the scale its begin and end clips play at, fitted into the attack interval as it is cast.
+ * @param {Battle} b @param {Unit} u @param {{ begin: number, hit: number, end: number, post: number }} c @param {() => void} fire
+ */
+export function openClosingCast(b, u, c, fire) {
+  const dur = c.begin + c.end, k = scaleOf(u.s.interval, dur);
+  openLinkCast(b, u, c, dur, true, { strikeAt: b.time + c.hit * k, fire, loose: false });
+  return k;
+}
+
+/**
+ * An attack of `u` strikes: its clip's OnAttack is the one a skill ability cut before its strike still waits for, when its sequence
+ * group let it run on (`EasyToStartAbility.WaitForNextEvent` takes the next of its owner, whichever clip sends it): a closing cast's
+ * throw, the stage of a `castCarriesOn` cast (skills.js _tickCast).
+ * @param {Battle} b @param {Unit} u
+ */
+export function hearStrike(b, u) {
+  const close = u.linkCast?.close;
+  if (close?.loose && close.fire) close.strikeAt = b.time;
+  const sk = u.skill, stage = sk?._castStage;
+  if (stage?.cut && stage.strikeAt != null && sk?.cast?.wait) stage.strikeAt = b.time;
 }
 
 /**
@@ -62,20 +94,41 @@ export function tickLinkCast(b, u) {
   const c = u.linkCast;
   if (!c) return;
   const off = !c.skill && u.atkOffLeft === Infinity;   // (a mode switch detached the attack, which plays on: ai.js tickAlly)
-  const holds = u.alive && u.deployed && (c.skill ? u.skillStateUntil === Infinity : off || u.castLeft === Infinity);
-  if (!holds || u.s.flags.silence) stopLinked(b, c);
-  if (!holds) {
+  const here = u.alive && u.deployed, close = c.close;
+  const holds = here && !close?.loose && (c.skill ? u.skillStateUntil === Infinity : off || u.castLeft === Infinity);
+  if (close && here && !holds && !close.loose) {
+    close.loose = true;
+    if (close.fire) close.strikeAt = c.at + c.iv;
+    if (u.skillAnimUntil === Infinity) u.skillAnimUntil = b.time;
+    b._ev(['endScale', u.id, 0]);
+  }
+  const runs = holds || (here && !!close);
+  if (!runs || u.s.flags.silence || (u.s.flags.stun && ownStun(u))) stopLinked(b, c);
+  if (!runs) {
     u.linkCast = null;
     if (u.skillAnimUntil === Infinity) u.skillAnimUntil = b.time;
-    if (c.skill) u.skill?.linkEnd(c.at + c.iv, 1);
+    if (c.skill && !close) u.skill?.linkEnd(c.at + c.iv, 1);
     return;
   }
-  if (c.skill ? u.skill?._castStage : off ? u.swingOff : u.swing) return;   // before its strike
+  if (close?.fire) {
+    if (b.time + 1e-9 < close.strikeAt) return;
+    const { fire } = close;
+    close.fire = null;
+    b._safe(fire, 'skill.closeCast', u);
+    return;
+  }
+  if (close ? false : c.skill ? u.skill?._castStage : off ? u.swingOff : u.swing) return;   // before its strike
   if (c.shots.some((s) => !s.done)) return;
   u.linkCast = null;
-  const k = scaleOf(u.s.interval, c.dur);
-  const rest = Math.min(c.link.end * k, Math.max(c.iv - (b.time - c.at), c.link.post));
-  if (c.skill) {
+  if (close?.loose) return;
+  const k = scaleOf(u.s.interval, c.dur), gone = b.time - c.at;
+  // (gone before the begin clip has played out — it caught nothing, a silence: the end clip follows that one)
+  const begin = Math.max(0, (c.dur - c.link.end) * scaleOf(c.iv, c.dur) - gone);
+  const rest = Math.min(begin + c.link.end * k, Math.max(c.iv - gone, c.link.post));
+  if (close) {
+    u.skillStateUntil = u.skillAnimUntil = b.time + rest;
+    b._ev(['endScale', u.id, Math.round(k * 1e4) / 1e4, Math.round(rest * 1e3) / 1e3]);
+  } else if (c.skill) {
     u.skillStateUntil = u.skillAnimUntil = b.time + rest;
     u.skill?.linkEnd(Math.max(b.time + rest, c.at + c.iv), k);
   } else if (off) u.atkOffLeft = rest;

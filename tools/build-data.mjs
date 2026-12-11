@@ -3899,11 +3899,10 @@ function linkOf(a, end) {
 
 /**
  * The closing channel of a skill whose sequence group ends on an ability that plays a ThreePartChannelingAnimation
- * (skill_cast.py chan_sub; 歌蕾蒂娅 S3's `FinalAttack`) → the skill record's `cast.close` (server/sim/skills.js closeTiming,
+ * (skill_cast.py chan_sub; 歌蕾蒂娅 S3's `FinalAttack`) → the skill record's `cast.close` (server/sim/skills.js closeCast,
  * docs/rules/sim.md 「즉발 스킬의 시전」 글래디아 S3 끝 `FinalAttack`): `begin` / `end` the begin and end clip lengths and
- * `hit` the begin clip's OnAttack frame (Front skeleton, data/assets.json), `life` the projectile whose end sends the
- * attack-finish event its loop waits for, `post` the ability's `_minPostDelayWhenProjectileInvalid`. null when the last child
- * is no such channel. Stops on one the engine would time wrongly: another `_timeMode` than 0 (the attack time), a loop that
+ * `hit` the begin clip's OnAttack frame (Front skeleton, data/assets.json), `life` the life of the projectile its loop
+ * waits for (one that caught nothing lives it out), `post` the ability's `_minPostDelayWhenProjectileInvalid`. null when the last child is no such channel. Stops on one the engine would time wrongly: another `_timeMode` than 0 (the attack time), a loop that
  * waits with no projectile life, or clips the skeleton lacks.
  */
 function closingChannel(s, c, sp) {

@@ -209,8 +209,8 @@ export function normSkillCast(c) {
     // an AbilitySelectableGroup root's config triggers, in order: the first that holds a target is the one its skill
     // ability is cast at (skills.js aimTarget → ai.js castFace)
     aimBy: Array.isArray(c.aimBy) && c.aimBy.length ? c.aimBy.map(normSkillTrig).filter(Boolean) : null,
-    // the channel its sequence group closes on (skills.js closeTiming): begin / end clip lengths, the begin's OnAttack frame,
-    // the projectile life its loop waits for and the minimum wait after it
+    // the channel its sequence group closes on (skills.js closeCast): begin / end clip lengths, the begin's OnAttack frame,
+    // the life of a projectile that caught nothing and the minimum wait after they are gone
     close: normClose(c.close),
   };
 }

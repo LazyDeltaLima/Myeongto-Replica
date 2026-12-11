@@ -1,7 +1,6 @@
-// test/render/close-channel-scale.test.js — a closing channel's end clip at the sim's later scale (the 'endScale' event, sim
-// skills.js _closeEndClip: 歌蕾蒂娅 S3's FinalAttack when her attack time changes during it; docs/rules/sim.md
-// 「글래디아 S3 끝 `FinalAttack`」, render.md 「스킬 끝 채널의 루프」): the begin clip and the loop keep the off event's scale,
-// the end clip — pending or already playing — takes the new one.
+// test/render/close-channel-scale.test.js — a closing channel's loop and end clip by the sim's 'endScale' event (sim linkcast.js:
+// 歌蕾蒂娅 S3's FinalAttack, as its 捕网 is gone; docs/rules/sim.md 「글래디아 S3 끝 `FinalAttack`」, render.md 「스킬 끝 채널의
+// 루프」): the begin clip keeps the off event's scale, the loop plays until the event, the end clip takes the event's scale.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,38 +27,76 @@ const actorOf = () => {
   return a;
 };
 
-test('a pending end clip takes the later scale: its length and speed, the row\'s end with it', () => {
+test('the loop plays until the event, then the end clip at its scale', () => {
   const a = actorOf();
   a.endScale = 1;
   a.endTailScale = 0;
   assert.equal(a._skillEnd(a.roles.skill), true);
   const t0 = a.clock;
-  close(a.skillEndUntil - t0, HIT + PROJ + E, 'the row at scale 1');
+  a.clock = t0 + B + 0.01;
+  a.update(0);
+  assert.equal(a.current, 'S_Mid', 'the loop');
+  a.clock = t0 + HIT + PROJ + 0.1;
+  a.update(0);
+  assert.equal(a.current, 'S_Mid', 'past the projectile\'s life: the sim says when');
   a.setEndScale(0.5);
-  close(a.skillEndUntil - t0, HIT + PROJ + E * 0.5, 'the end clip at 0.5');
-  const tail = a.endNext.at(-1);
-  assert.equal(tail.n, 'S_End');
-  close(tail.ts, 2, 'played twice as fast');
-  close(a.endNext[0].d, HIT + PROJ - B, 'the loop keeps the cast\'s scale');
+  close(a.skillEndUntil - a.clock, E * 0.5, 'the end clip at 0.5');
+  a.update(0);
+  assert.equal(a.current, 'S_End');
+  close(a.spine.state.tracks[0].timeScale, 2, 'played twice as fast');
 });
 
-test('an end clip already playing keeps its progress at the later speed', () => {
+test('the end of the Skill state cuts the end clip (`rest`)', () => {
   const a = actorOf();
-  a.endScale = 0.5;
+  a.endScale = 1;
+  a.endTailScale = 0;
+  assert.equal(a._skillEnd(a.roles.skill), true);
+  a.clock += B + 0.01;
+  a.update(0);
+  a.setEndScale(1, 1);
+  a.update(0);
+  assert.equal(a.current, 'S_End');
+  a.clock += 1.01;
+  a.update(0);
+  assert.equal(a.current, 'Idle');
+});
+
+test('an event inside the begin clip (a net that holds nobody): the end clip follows it with no loop', () => {
+  const a = actorOf();
+  a.endScale = 1;
   a.endTailScale = 0;
   assert.equal(a._skillEnd(a.roles.skill), true);
   const t0 = a.clock;
-  const until = t0 + HIT * 0.5 + PROJ + E * 0.5;
-  close(a.skillEndUntil, until, 'the row at 0.5');
-  // the end clip starts, a quarter of it played (in game s at 0.5)
-  a.clock = until - E * 0.5;
-  a.update(0);
-  while (a.endNext.length) { a.clock = a.endNextAt; a.update(0); }
-  assert.equal(a.current, 'S_End');
-  a.clock = until - E * 0.5 * 0.75;
+  a.clock = t0 + HIT + 0.05;
   a.setEndScale(1);
-  close(a.skillEndUntil - a.clock, E * 0.75, 'three quarters of the clip left at speed 1');
-  close(a.spine.state.tracks[0].timeScale, 1, 'the track at speed 1');
+  a.update(0);
+  assert.equal(a.current, 'S_Begin', 'the begin clip plays out');
+  close(a.skillEndUntil - t0, B + E, 'the begin and the end clip');
+  a.clock = t0 + B + 0.01;
+  a.update(0);
+  assert.equal(a.current, 'S_End');
+});
+
+test('a cut cast (0) leaves the row; a lost event ends the loop by itself, and a late one keeps the end clip\'s progress', () => {
+  const a = actorOf();
+  a.endScale = 1;
+  a.endTailScale = 0;
+  assert.equal(a._skillEnd(a.roles.skill), true);
+  a.setEndScale(0);
+  assert.equal(a.mode, 'base');
+  const f = actorOf();
+  f.endScale = 0.5;
+  f.endTailScale = 0;
+  assert.equal(f._skillEnd(f.roles.skill), true);
+  const t0 = f.clock, start = f.skillEndUntil - E * 0.5;
+  assert.ok(start - t0 > HIT * 0.5 + PROJ && start - t0 < HIT * 0.5 + PROJ + 1, `the loop's bound: ${start - t0}`);
+  f.clock = start;
+  while (f.endNext.length) { f.clock = f.endNextAt; f.update(0); }
+  assert.equal(f.current, 'S_End');
+  f.clock = start + E * 0.5 * 0.25;
+  f.setEndScale(1);
+  close(f.skillEndUntil - f.clock, E * 0.75, 'three quarters of the clip left at speed 1');
+  close(f.spine.state.tracks[0].timeScale, 1, 'the track at speed 1');
 });
 
 test('an off event resets the later scale, and an end clip planned after the event takes it', () => {

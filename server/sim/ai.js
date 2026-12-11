@@ -43,7 +43,7 @@ import { moveFeared, endFear } from './fear.js';
 import { legField, legX, legY, tileKey, steerStep, walkCursor, inWallTile, REACH_SQ } from './walk.js';
 import { hypot, powi } from './detmath.js';
 import { lifeTurns } from './projectiles.js';
-import { openLinkCast, linkShot, tickLinkCast } from './linkcast.js';
+import { hearStrike, openLinkCast, linkShot, tickLinkCast } from './linkcast.js';
 import { bodyInRange } from './body.js';
 import { shotEnds } from '../../shared/shotFlight.js';
 /** @import { Battle } from './Battle.js' */
@@ -572,6 +572,7 @@ const strikable = (t) => !!t && t.alive && !t.hidden && (t.side !== 'ally' || t.
 function allyStrike(b, u, prof, off = null) {
   const sw = /** @type {Swing} */ (off ?? u.swing);   // (called on a swing at its strike)
   if (!off) u.swing = null;
+  hearStrike(b, u);
   if (sw.replace) { sw.replace.fireReplacement(); return; }
   if (sw.turn) {
     // (no target at the strike: the child ends TARGET_DEAD, and so does its group, whose cooldown comes back — `_OnSubAbilityFinished`)

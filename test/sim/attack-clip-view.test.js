@@ -346,17 +346,20 @@ test('歌蕾蒂娅 S3: the closing clips play through the sim\'s hold and the fi
   run(g, 1);
   assert.equal(g.current, 'Skill_3_Loop');
   assert.equal(g.swing(0.5), false, 'no attack clip inside the row');
-  // the loop waits for the 捕网 thrown on Skill_3_Begin's OnAttack (0.367 s) to end 1.3 s later — 1.033 s of it, not the
-  // clip's 1.333 s (anims skill `endProj`, docs/rules/render.md 「스킬 끝 채널의 루프」)
+  // the loop waits for the 捕网 thrown on Skill_3_Begin's OnAttack (0.367 s) to be gone, which the sim says (anims skill
+  // `endProj`: its life, docs/rules/render.md 「스킬 끝 채널의 루프」)
   assert.equal(chars.char_474_glady.spine.front.anims.skills['2'].endProj, 1.3);
   run(g, 0.7);
-  assert.equal(g.current, 'Skill_3_End', 'the End clip from 1.667 s');
+  assert.equal(g.current, 'Skill_3_Loop');
+  g.setEndScale(1);
+  run(g, 0.034);
+  assert.equal(g.current, 'Skill_3_End', 'the End clip as the 捕网 is gone');
   run(g, 0.967);
-  assert.ok(g.swing(0.5), 'the attack after the hold (2.667 s) shows');
+  assert.ok(g.swing(0.5), 'the attack after the hold (1 s of it) shows');
   assert.equal(g.current, 'Attack');
 
-  // her attack speed up (the sim's 'skill' off carries the channel's scale k, server/sim/skills.js endHolds): Skill_3_Begin
-  // and Skill_3_End at 1/k, the loop at 1 until 0.367 k + 1.3 s
+  // her attack speed up (the sim's 'skill' off carries the channel's scale k, server/sim/skills.js closeCast): Skill_3_Begin
+  // and Skill_3_End at 1/k, the loop at 1
   const f = actor('char_474_glady', 2);
   f.setSkill(true);
   run(f, 3);
@@ -366,7 +369,9 @@ test('歌蕾蒂娅 S3: the closing clips play through the sim\'s hold and the fi
   run(f, 0.35);
   assert.equal(f.current, 'Skill_3_Loop', 'the loop from 0.317 s');
   run(f, 1.2);
-  assert.equal(f.current, 'Skill_3_End', 'the End clip from 1.483 s');
+  f.setEndScale(0.5);
+  run(f, 0.034);
+  assert.equal(f.current, 'Skill_3_End');
   close(/** @type {any} */ (f).spine.state.tracks[0].timeScale, 2, 1e-9, 'the end clip at 1/k');
 
   const k = actor('char_4116_blkkgt', 2);

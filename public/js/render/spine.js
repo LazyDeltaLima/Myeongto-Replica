@@ -171,6 +171,8 @@ const FIRST_ATTACK_GAP = 0.35;
 
 /** Floor for the one-shot window of a skill clip with no Begin / own Idle (a very short clip still gets frames). */
 const SKILL_CLIP_MIN = 0.2;
+/** How long past its projectile's life (anims skill `endProj`) a closing channel's loop waits for the sim's 'endScale' event, s. */
+const END_LOOP_SLACK = 0.5;
 /** Rate of the idle clip of a sleeping ally (battle_misc_table `miscConfig.defaultDozeAnim` 'Idle', `defaultDozeAnimPlaybackSpeed`). */
 const DOZE_RATE = 0.65;
 
@@ -1324,9 +1326,9 @@ export class SpineActor {
    * Close the skill on its End clip — or its clips one after another (an array: 歌蕾蒂娅 S3's closing FinalAttack
    * Skill_3_Begin → _Loop → _End) — in mode skillEnd; false when it has none. A row whose channel waits for its projectile
    * (anims skill `endProj`, tools/assets/anim-keys.mjs; docs/rules/render.md 「스킬 끝 채널의 루프」) loops its middle clip
-   * from the begin clip's end until `endProj` s after the begin clip's OnAttack frame — not for the loop clip's length; its
-   * begin and end clips play at 1/`endScale` (the sim's scale, setSkill: the channel's UpdatePlaybackSpeed), the loop at 1 —
-   * the end clip at the sim's later scale when the unit's attack time changed meanwhile (setEndScale). Any other end clip
+   * from the begin clip's end until the sim says its projectiles are gone (setEndScale) — at most `endProj` + END_LOOP_SLACK s
+   * after the begin clip's OnAttack frame, for an event that never came; its begin and end clips play at 1/`endScale` (the
+   * sim's scale, setSkill: the channel's UpdatePlaybackSpeed), the loop at 1 — the end clip at that event's. Any other end clip
    * plays at 1/`endScale` too (a closing ability with `_timeMode` 0: 乌尔比安 / 贝洛内 S3's RespawnEnd). An end clip its
    * ability emits on its spell (anims skill `endAt`: Mon3tr S3's RespawnEnd, 0.05 s after the skill's off) starts that late —
    * the clip on the track plays on till then. Every clip also plays at its key-table speed (_keySpeed: 崖心's Skill_End at 2).
@@ -1349,7 +1351,7 @@ export class SpineActor {
       durs[2] *= k2;
       ts[0] = vs[0] / k;
       ts[2] = vs[2] / k2;
-      durs[1] = Math.max(0, hit + /** @type {number} */ (sk.endProj) - durs[0]);
+      durs[1] = /** @type {number} */ (this.endTailScale) > 0 ? 0 : Math.max(0, hit + /** @type {number} */ (sk.endProj) + END_LOOP_SLACK - durs[0]);   // (the event came first: no loop)
       loops[1] = true;
     } else if (k < 1) {
       // an end clip its closing ability fits into the unit's attack time (`_timeMode` 0: 乌尔比安 / 贝洛内 S3's RespawnEnd —
@@ -1370,21 +1372,26 @@ export class SpineActor {
   }
 
   /**
-   * The closing channel's end clip re-fit: the sim's 'endScale' event (server/sim/skills.js `_closeEndClip` — the unit's attack
-   * time changed during the channel, and its end clip, played once the projectile is gone, takes the scale of that moment). A
-   * pending end clip gets the new length and speed; one already on the track keeps its progress at the new speed.
-   * @param {number} k
+   * The sim's 'endScale' event (server/sim/linkcast.js): what the closing channel threw is gone, so its loop ends and its end clip
+   * plays at 1/`k`, the scale of this moment — after the begin clip, when that one still plays. An end clip already on the track
+   * (the loop ran out first) keeps its progress at the new speed. `rest`: the s left of the Skill state, whose end cuts it (`Character.States.IdleState.OnEnter`
+   * plays Idle at once). `k` 0: the cast was cut, the row with it.
+   * @param {number} k @param {number} [rest]
    */
-  setEndScale(k) {
-    if (!(k > 0 && k <= 1) || this.dead) return;
+  setEndScale(k, rest = 0) {
+    if (!(k >= 0 && k <= 1) || this.dead) return;
     this.endTailScale = k;
     const tail = /** @type {{ n: string, d: number, loop: boolean, ts: number, v: number } | null | undefined} */ (this.endTail);
     if (this.mode !== 'skillEnd' || !tail || this.clock >= /** @type {number} */ (this.skillEndUntil)) return;
-    if (this.endNext?.includes(tail)) {
-      const d = this.dur(tail.n) / tail.v * k;
-      /** @type {number} */ (this.skillEndUntil) += d - tail.d;
-      tail.d = d;
+    if (!k) {
+      this.mode = 'base';
+      this._play(this._baseName(), true);
+    } else if (this.endNext?.includes(tail)) {
+      tail.d = this.dur(tail.n) / tail.v * k;
       tail.ts = tail.v / k;
+      if (this.endNext.length === 1) this.endNextAt = this.clock;   // (the loop plays)
+      this.endNext.splice(0, this.endNext.length - 1);   // (the tail comes next)
+      this.skillEndUntil = /** @type {number} */ (this.endNextAt) + tail.d;
     } else if (this.current === tail.n) {
       // (the time left in clip seconds is (until − clock) × the old speed)
       this.skillEndUntil = this.clock + (/** @type {number} */ (this.skillEndUntil) - this.clock) * tail.ts * k / tail.v;
@@ -1392,6 +1399,7 @@ export class SpineActor {
       const e = this.spine.state.tracks[0];
       if (e) e.timeScale = tail.ts;
     }
+    if (rest > 0) this.skillEndUntil = Math.min(/** @type {number} */ (this.skillEndUntil), this.clock + rest);
   }
 
   /**
