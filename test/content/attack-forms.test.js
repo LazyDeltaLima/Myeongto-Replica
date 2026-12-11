@@ -120,6 +120,24 @@ test('要塞: an enemy on her own tile she does not block takes the melee blow w
   assert.deepEqual(h.b.errors, []);
 });
 
+test('要塞: an unblocked enemy on her own tile alone casts her skill too (her attack trigger is the OR of the three attacks: docs/rules/sim.md 「포트리스(要塞)의 공격 셋」)', () => {
+  // 号角 S1 (AUTO, with her attack) / S2 / S3 and 灰毫's two skills (MANUAL, TAKE_DAMAGE: the automatic pass asks the trigger)
+  for (const [chessId, skillIndex] of [['chess_char_5_08_b', 0], ['chess_char_5_08_b', 1], ['chess_char_5_08_b', 2], ['chess_char_2_18_b', 0], ['chess_char_2_18_b', 1]]) {
+    const h = makeBattle({ autoFinish: false, defs: { enemies: { dummy: enemyRec({ key: 'dummy', hp: 1e8, atk: 0, speed: 0 }) } },
+      units: [{ uid: 1, chessId, skillIndex, row: 10, col: 4 }] });
+    h.step();
+    const u = h.unit(1), what = `${chessId} skill ${skillIndex}`;
+    u.skill.gainSp(999);
+    h.run(3);
+    assert.ok(!u.skill.active && u.skill.activations === 0, `${what}: no enemy, no cast`);
+    const a = h.spawn('dummy', { pos: [10, 4] });
+    a.blockWeight = 99;   // her block count does not hold it
+    assert.ok(h.runUntil(() => u.skill.activations > 0, 5), `${what}: cast at it`);
+    assert.ok(a.blockedBy !== u, `${what}: unblocked`);
+    assert.deepEqual(h.b.errors, []);
+  }
+});
+
 test('拉普兰德: the blocked attack (Combat) strikes the blocked enemy alone in the Default mode; in S2 狼魂 it and one more in range (the S2 attack selector, 2), never a third', () => {
   const h = makeBattle({ autoFinish: false, captureNoisy: true, hooks: ['damaged'],
     defs: { enemies: { dummy: enemyRec({ key: 'dummy', hp: 1e8, atk: 0, speed: 0 }) } },

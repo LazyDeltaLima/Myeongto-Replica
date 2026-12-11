@@ -1760,6 +1760,9 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
       반경 1.0으로 터짐)은 대상 하나만 맞는다(`ai.js performAttack`이 그 타격만 폭발 반경 0).
     - **혼 S2 폭풍의 호령**: 저지한 적·자기 칸의 적에게는 `projectile_chr_horn_s2_melee`(`shot.skills[1].melee`, 클립 `Skill_2_A_Loop`, 신호 버프 `horn_s_2[signal_melee]`)를 대상에 붙인다. 수명 0이라 다음 단계 첫 차례에
       멈추며 터지고(`_onlyCheckHitWhenStop`, 반경 1.0), 그사이 대상이 쓰러져도 그 자리에서 터진다(`_keepUpdate`; 2026-12-11, 전: 타격 순간). 멀리 쏘는 것은 `projectile_chr_horn_s2`(PARACURVE 5, 클립 `Skill_2_B_Loop`).
+    - **자동 시전도 세 공격을 다 본다** (2026-12-12, 공식 클라에서 확인): 모드의 공격 트리거(`UnitMode._attackTrigger`)가 세 능력의 트리거를 묶은 `GroupTrigger`(`_checkType` 0 = 하나라도 찾으면 참)이고,
+      혼 S2·S3과 애쉬락 두 스킬의 TAKE_DAMAGE 갈래(`_TrySearchTarget`)는 그것을 묻는다. 혼 S1도 같은 셋을 제 능력으로 갖는다. 그래서 자기 칸의 저지하지 않는 지상 적만 있어도 시전한다(전: 안 함).
+      `ai.js ownTileFoes`를 공격과 `skills.js _defaultCondition`이 같이 쓴다. 테스트 `attack-forms.test.js` 「要塞: an unblocked enemy …」.
     - 자료는 `tools/local-extract/op_projectiles.py`(`melee`·스킬의 `combat`·`anim`) → `opShot`. 테스트 `attack-forms.test.js` 「号角 S2 …」·「号角 S1 …」·「要塞: an enemy on her own tile …」·「(要塞) Default …」.
   - **위(余) S3 화염벽의 적 투사체 차단선은 그의 칸 앞 모서리**: `skchr_yu_3/Aura/EnemyAura` 범위는 줄 전체(`_isHorizontalInfinite`)·앞으로 `_horizonOffsetFront` 0.5칸·
     두께 `_horizonSize` 0.3, 들어온 적 투사체를 지운다(`_eliminateOnEnter`, `yu_skill3_annex_01`). 시뮬은 그의 칸 가운데 줄로 판정해, 그 줄 위에 선 그 자신을

@@ -804,6 +804,16 @@ export function enforceBlockCapacity(b, u) {
 }
 
 /**
+ * The enemies on a 要塞's own tile, which its range leaves out: the last of its attack's three targets (one it does not
+ * block: its block is refused or it blocks nobody). Its attack trigger holds one too, so skills.js _defaultCondition asks
+ * here. Empty for any other branch.
+ * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @returns {Unit[]}
+ */
+export function ownTileFoes(b, u, prof) {
+  return prof.fortress ? b.enemiesInKeys([tileKeyOf(u)], u, prof) : [];
+}
+
+/**
  * Collect targets for an ally with profile `prof`.
  * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @returns {Unit[]}
  */
@@ -858,9 +868,7 @@ export function acquireTargets(b, u, prof) {
     return n >= all.length ? all : all.slice(0, n);
   }
   if (!cands.length) {
-    if (!prof.fortress) return cands;
-    // one it does not block stands on its tile, which its range leaves out (its block is refused or it blocks nobody)
-    const near = b.enemiesInKeys([tileKeyOf(u)], u, prof);
+    const near = ownTileFoes(b, u, prof);
     if (!near.length) return near;
     sortEnemyTargets(b, u, near, prof.priority);
     prof._fortressMelee = true;

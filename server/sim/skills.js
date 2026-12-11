@@ -71,7 +71,7 @@
 //   still applied (`active` is already false); they are removed right after it (unless onEnd re-activated the skill).
 
 import { absoluteRangeKeys, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_SORTS, elemTaken, professionTakes } from './targeting.js';
-import { castFace, noteAttackEnd } from './ai.js';
+import { castFace, noteAttackEnd, ownTileFoes } from './ai.js';
 import { openBareCast, openClosingCast, openLinkCast } from './linkcast.js';
 import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
 /** @import { Battle } from './Battle.js' */
@@ -828,6 +828,9 @@ export class SkillRuntime {
     // the enemies a unit blocks are always its targets (Battle.blockedTargets), in range or not — PRTS 卫戍协议/帮助
     // "敌人被近战干员自身阻挡" satisfies the target condition of the basic strategy (a ranged blocker too: user playtest #6)
     if (!this.healSkill && u.blocking.length && b.blockedTargets(u, u.profile).length > 0) return true;
+    // a 要塞's attack trigger is the OR of its three attacks' (official client: `Body/Attack`'s GroupTrigger, AT_LEAST_ONE;
+    // docs/rules/sim.md 「포트리스(要塞)의 공격 셋」): an unblocked enemy on its own tile counts too
+    if (!range && !this.healSkill && u.profile && ownTileFoes(b, u, u.profile).length > 0) return true;
     return !this.healSkill && this.triggerRanges.length > 0 && this._extraTriggerSatisfied();
   }
 
