@@ -1104,6 +1104,73 @@ test('凛御银灰 S3 变革已至 hits flying enemies (PRTS 备注 "可对空")
   }
 });
 
+test('凛御银灰 S3 变革已至 协同攻击: an operator deployed during the skill sends his bird at his attack interval with his ATK, and breaks 隐匿 around it', () => {
+  for (const id of pair('14')) {
+    const h = run({
+      defs: {
+        chess: Object.fromEntries(['t_a', 't_b'].map((k) => [k, ally(k, { stats: { cost: 20, respawnTime: 999, atk: 1 } })])),
+        enemies: { enemy_dummy: dummy('enemy_dummy') },
+      },
+      units: [entry(id, 'skchr_svash2_3', { row: 10, col: 3 }), { chessId: 't_a', row: 12, col: 3 }, { chessId: 't_b', row: 12, col: 2 }],
+      enemies: [{ key: 'enemy_dummy', pos: [12, 4] }, { key: 'enemy_dummy', pos: [12, 5] }], flags: { dpPerSec: 0 },
+    });
+    const u = sel(h, id, 'skchr_svash2_3');
+    const bb = bbOf(u);
+    const [a, b] = ['t_a', 't_b'].map((k) => h.unit(k));
+    const [e1, e2] = h.b.enemies;
+    const down = (x) => h.b.dealDamage(null, x, { amount: 1e9, type: 'true' });
+    const birds = (t0) => dealt(h, u, (x) => x.dmg.isAttack && x.t > t0 + 1e-9);
+    const up = (x) => { h.b.redeploy(x); assert.ok(x.alive && x.deployed, `${id}: ${x.defId} stands again`); };
+    const start = () => { assert.ok(u.skill.activate('test', { free: true }) && h.runUntil(() => u.skill.active && !u.skill._begin, 5), `${id}: S3 on`); };
+    h.step();
+    for (const x of [a, b]) down(x);
+    // the swap still to come (two wait for it here): only the first one deployed
+    start();
+    assert.ok(u.mem.svashSwapped, 'swapped');
+    h.run(0.5);
+    assert.equal(birds(0).length, 0, 'no enemy in his own range');
+    up(a);
+    const t0 = h.b.time;
+    h.b.applyStatus(e2, 'stealth', { duration: 30 });
+    h.run(0.3);
+    assert.ok(e2.findBuff('reveal') || e2.buffs.some((x) => x.status === 'reveal'), `${id}: the aura around the operator`);
+    h.run(3.2);
+    const first = birds(t0);
+    assert.ok(first.length >= 4, `${id}: birds (${first.length} hits)`);
+    assert.deepEqual(new Set(first.map((x) => x.target)), new Set([e1, e2]), 'every enemy on its way');
+    for (const x of first) approx(x.amount, u.s.atk * bb.bird_atk_scale * (x.target.buffs.some((f) => (f.status ?? f.key) === 'fragile') && x !== first.find((y) => y.target === x.target) ? bb.damage_scale : 1));
+    const on1 = first.filter((x) => x.target === e1).map((x) => x.t);
+    assert.ok(on1[0] - t0 > 1.0 && on1[0] - t0 < 1.3, `${id}: the first one 1 s after it stands (${on1[0] - t0})`);
+    assert.ok(Math.abs(on1[1] - on1[0] - u.s.interval) < 0.08, `${id}: then his attack interval (${on1[1] - on1[0]} vs ${u.s.interval})`);
+    down(a);
+    const t1 = h.b.time;
+    up(b);
+    h.run(4);
+    assert.equal(birds(t1 + 0.35).length, 0, `${id}: the first one only`);
+    // the swap used: the next one deployed whenever nobody has it
+    down(b);
+    u.skill.end('test');
+    h.run(1);
+    start();
+    up(b);
+    h.run(2);
+    const t2 = h.b.time;
+    assert.ok(birds(t2 - 1).length > 0, `${id}: second activation`);
+    down(b);
+    h.run(1);
+    const t3 = h.b.time;
+    up(a);
+    h.run(2);
+    assert.ok(birds(t3).length > 0, `${id}: nobody had it: the next one`);
+    u.skill.end('test');
+    h.run(0.5);
+    const t4 = h.b.time;
+    h.run(3);
+    assert.equal(birds(t4).length, 0, `${id}: gone with the skill`);
+    done(h);
+  }
+});
+
 // =================================================================================================================
 // 引星棘刺
 

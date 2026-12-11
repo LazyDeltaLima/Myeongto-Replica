@@ -1015,15 +1015,16 @@ export function performAttack(b, u, prof, targets, opts = null) {
  * as it strikes, straight ahead of `u` when that is where it stands, `speed` tiles / s for `life` s (`_lifeTimeType` LIMITED: it
  * stops in its life's last turn before it hits). Each turn it hits (resolveHit, this attack's profile) every enemy it touches
  * within `radius` that it has not hit yet (MultiHitBehaviour, `_keepAlreadyHitTime` −1) — docs/rules/sim.md 「투사체가 닿고
- * 멈추는 때」: 凛御银灰 S3's bird.
- * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit} t @param {HitInfo} info
+ * 멈추는 때」: 凛御银灰 S3's bird. `at`: the unit it leaves from when that is not `u` (his bird on another operator); the hits
+ * are `u`'s either way.
+ * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit} t @param {HitInfo} info @param {Unit} [at]
  */
-function throwPassShot(b, u, prof, t, info) {
+export function throwPassShot(b, u, prof, t, info, at = u) {
   const { speed, life, radius } = /** @type {{ speed: number, life: number, radius: number }} */ (prof.passShot);
-  const dx = t.x - u.x, dy = t.y - u.y, len = hypot(dx, dy);
-  const dir = len > 1e-5 ? { x: dx / len, y: dy / len } : { x: u.fwd[1], y: u.fwd[0] };
+  const dx = t.x - at.x, dy = t.y - at.y, len = hypot(dx, dy);
+  const dir = len > 1e-5 ? { x: dx / len, y: dy / len } : { x: at.fwd[1], y: at.fwd[0] };
   const fired = { ...prof }, hit = new Set();
-  b.addProjectile({ from: u, dir, speed, maxAge: (lifeTurns(life) - 1.5) * TICK, visual: 'none', source: u, fixed: true,
+  b.addProjectile({ from: at, dir, speed, maxAge: (lifeTurns(life) - 1.5) * TICK, visual: 'none', source: u, fixed: true,
     sweep: (p) => {
       for (const e of b.foesInRadius(p.x, p.y, radius)) if (!hit.has(e)) { hit.add(e); if (e.alive) resolveHit(b, u, fired, e, info, e.x, e.y); }
       return null;

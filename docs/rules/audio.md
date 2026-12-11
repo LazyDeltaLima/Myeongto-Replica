@@ -581,8 +581,8 @@
     소리 없음, 하한). 휘두름의 `attack.1` START는 전부터 남. `projectile_chr_svash2_s3`는 새의 오라(`BirdAura_Self` — 스킬 자기 버프
     `svash2_s_3[self_bird_onuse]`가 시작할 때 한 번 시전)라 그 BORN p_skill_snwfld_s는 S3 시작에 한 번(`audio.js` 'skill' 켜짐)
     시전은 스킬 시작 순간이다(공식 클라에서 확인, 2026-11-07: `BirdAura_Self`에 `_preDelay`도 `_waitForAttackEvent`도 없음). 2026-10-11부터 그 BORN을 타격마다 냈고 새 HIT는 없었다.
-    아군 새(`BirdAttack_Ally`·`[bird_on_target]`, 카드 UID로 다음에 배치한 아군에게 옮겨 감 — `[1f_delay_create]`·`[summon_bird]`)는 키트에 없어
-    소리도 없다(키트 머리 주석 「风雪之眼变为可部署」 안 만듦과 같은 범위). 조사 보고의 「S3 베기 = aoe」는 틀림 — `aoe` svash2는 S2 베기다.
+    아군 새(`BirdAttack_Ally`·`[bird_on_target]`, 카드 UID로 다음에 배치한 아군에게 옮겨 감 — `[1f_delay_create]`·`[summon_bird]`)는 2026-12-11부터 키트에
+    있고(sim.md 「凛御银灰 S3 变革已至의 새」) 맞는 소리는 같은 `hitK`로 나지만, 붙는 소리 `svash2_s_3[bird_attach]`와 그 오라의 BORN은 아직 없다. 조사 보고의 「S3 베기 = aoe」는 틀림 — `aoe` svash2는 S2 베기다.
   - 뮤엘시스의 유동체(流形, `token_10030_mlyss_wtrman`, 모드 Recharge·Default·Melee·Range·Range_S2·Melee_S3): 버프 템플릿 `mlyss_wtrman_switch_melee`/`_range`가
     복제할 때 주인이 `mlyss_s_3[buff]`/`mlyss_s_2[buff]`를 가지고 있으면 모드 5/4(Melee_S3/Range_S2), 아니면 2/3(Melee/Range)으로 `SwitchMode`; 스킬이 끝나면
     `mlyss_s_3[token_buff_melee_finish]`/`mlyss_s_2[token_buff_range_finish]`가 2/3으로 되돌림. sim fx `copy`에 **`mode`('Melee'|'Range')·`by`(그녀 id)**

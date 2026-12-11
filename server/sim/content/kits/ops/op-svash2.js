@@ -1,7 +1,8 @@
 // server/sim/content/kits/ops/op-svash2.js — 凛御银灰 (char_1045_svash2) kit, tier 5.
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
-import { trigFirst } from '../../../targeting.js';
+import { effectiveProfile, throwPassShot } from '../../../ai.js';
+import { absoluteRangeKeys, trigFirst } from '../../../targeting.js';
 import {
   AURA_IV, AURA_DUR, num, on, talent, talentRec, skillGrid, mods, hasPower, isOp, selectedId, lazySkills, instantKind,
   skillRange, whileOn, enemiesInGrid,
@@ -25,6 +26,20 @@ const BIRD = Object.freeze({ speed: 10, life: 0.3, radius: 0.8 });
  * svash2_s_3[inv_imu] (immune to 隐匿) for its `invi_duration` s — kept after it leaves and after the skill ends.
  */
 const REVEAL_EVERY = 0.5, REVEAL_FOR = 1;
+/**
+ * S3's 【协同攻击】, his bird on an operator deployed meanwhile (docs/rules/sim.md 「凛御银灰 S3 变革已至의 새」). The buff
+ * svash2_s_3 looks every `look` s whether one was deployed (svash2_s_3[global] told it) and gives that one the bird a turn
+ * later; the bird's own buff svash2_s_3[summon_bird] counts `step` s up every `step` s and sends a bird once the count reaches
+ * `first` s, then his attack interval (CheckCanTriggerLikeAttack), as soon as an enemy is in the range.
+ */
+const JOINT = Object.freeze({ look: 0.1, step: 0.034, first: 1.0 });
+/** A client PrecisePeriodicTimer's turn: due within this much (`MathUtil.LE`), the rest carried over. */
+const TIMER_EPS = 1e-4;
+/**
+ * @typedef {{ once: boolean, taken: boolean, look: number, came: Unit | null, next: Unit | null, on: Unit | null, seq: number,
+ *   left: number, count: number, need: number, seen: Map<Unit, number> }} JointBird `once`: only the first one deployed may
+ *   have it; `taken`: nobody else may now; `came`: deployed since the last look; `next`: gets it this turn; `on`: has it
+ */
 /** What S3's bird may be sent at: his profile + flying enemies (PRTS 备注 "可对空"). */
 const S3_PROFILE = (/** @type {Unit} */ u) => ({ ...u.profile, canHitFly: true });
 
@@ -42,7 +57,8 @@ export default {
   // as S2) and a barrier of [deck].shield × his max HP when it redeploys.
   // S3 变革已至 (duration 48 s): skill range; enemies in it lose 隐匿; every attack sends a bird 3 tiles towards its target that
   // hits every enemy it passes (BIRD) for bird_atk_scale × ATK phys + 脆弱 (damage_scale − 1, weak[limit] s: the client buff
-  // weak[limit], whose buff-table row reads its length from the blackboard key weak[limit]);
+  // weak[limit], whose buff-table row reads its length from the blackboard key weak[limit]); an operator deployed meanwhile gets
+  // 【协同攻击】: his bird flies from it too, at his attack interval and with his ATK, and the aura is around it (JOINT);
   // +[start_cost] DP at once, then +[cost].cost DP every [cost].interval s; the first activation of the battle swaps the
   // base costs of the most (guard/caster/sniper first) and least expensive waiting ops. "风雪之眼变为可部署" is not
   // modelled (nobody deploys by hand in the auto battle).
@@ -87,6 +103,47 @@ export default {
       battle.fx('aoe', { x: caster.x + caster.fwd[1] * 1.5, y: caster.y + caster.fwd[0] * 1.5, id: caster.id, r: 2, skill: 'svash2', n: hit.length,
         ...(caster.def?.charId === 'char_1045_svash2' ? { k: 'svash2:s2' } : { k: 'svash2:range', kn: 'svash2:s2redhit' }) });
     };
+    /**
+     * The aura around `at` (himself, or the operator his bird is on). @param {Battle} battle @param {Unit} unit @param {Unit} at
+     * @param {Map<Unit, number>} seen the time each enemy may be hit again from
+     */
+    const reveal = (battle, unit, at, seen) => {
+      for (const e of enemiesInGrid(battle, at, grid, 0, { ignoreStealth: true })) {
+        if (battle.time < (seen.get(e) ?? 0) - 1e-9) continue;
+        seen.set(e, battle.time + REVEAL_EVERY);
+        battle.applyStatus(e, 'reveal', { duration: REVEAL_FOR, source: unit });
+      }
+    };
+    /** One turn of 【协同攻击】. @param {Battle} battle @param {Unit} unit @param {JointBird} st @param {number} dt */
+    const jointTurn = (battle, unit, st, dt) => {
+      if (st.on && !(st.on.alive && st.on.deployed && st.on.deploySeq === st.seq)) { st.on = null; st.taken = st.once; }
+      const got = st.next;
+      st.next = null;
+      if (got?.alive && got.deployed) {
+        st.on = got; st.seq = got.deploySeq;
+        st.left = JOINT.step; st.count = 0; st.need = JOINT.first; st.seen = new Map();
+      }
+      st.look -= dt;
+      if (st.look <= TIMER_EPS) {
+        st.look += JOINT.look;
+        if (st.came && !st.taken) { st.next = st.came; st.taken = true; }
+        st.came = null;
+      }
+      const at = st.on;
+      if (!at) return;
+      reveal(battle, unit, at, st.seen);
+      st.left -= dt;
+      if (st.left > TIMER_EPS) return;
+      st.left += JOINT.step;
+      st.count += JOINT.step;
+      if (st.count < st.need - 1e-9) return;
+      // the enemies are looked for from where `at` stands and faces, as his own attack picks them
+      const keys = absoluteRangeKeys(grid, at.tileR, at.tileC, at.dir, 0);
+      const t = trigFirst(battle, at, battle.enemiesInKeys(keys, unit, S3_PROFILE(unit)), 4);
+      if (!t) return;
+      st.count = 0; st.need = unit.s.interval;
+      throwPassShot(battle, unit, effectiveProfile(unit), t, { isSkill: true, index: 0, attackId: ++battle._attackSeq, energy: 0 }, at);
+    };
     return {
       skills: lazySkills({
         // (自动触发: an AUTO skill takes no 技能策略 — an AUTO DP skill fires as soon as it is ready, like 伺夜 S1)
@@ -123,14 +180,18 @@ export default {
           onStart({ battle, unit }) {
             battle.addDp(unit.ownerId, num(bb['svash2_s_3[start_cost].cost']));
             unit.mem.svashDpAcc = 0;
-            unit.mem.svashReveal = new Map();   // the time each enemy may be hit again from
+            unit.mem.svashReveal = new Map();
+            // PRTS 备注: while the swap is still to come, only the first operator deployed during the skill has 【协同攻击】;
+            // once it was used, the next one deployed whenever nobody has it
+            unit.mem.svashJoint = /** @type {JointBird} */ ({ once: !unit.mem.svashSwapped, taken: false, look: JOINT.look, came: null, next: null, on: null,
+              seq: 0, left: 0, count: 0, need: 0, seen: new Map() });
             if (!unit.mem.svashSwapped) { // 首次开启时交换…基础部署费用
-              unit.mem.svashSwapped = true;
               const { waiting } = waitingArea(battle, unit);
               const baseCost = (/** @type {Unit} */ a) => a.mem.svashCostBase ?? a.base.cost;
               const byCost = waiting.slice().sort((a, b) => baseCost(b) - baseCost(a) || a.id - b.id);
               const hi = byCost.find((a) => PREF.includes(a.def?.profession)) ?? byCost[0];
               const lo = byCost.filter((a) => a !== hi).pop();
+              if (hi && lo) unit.mem.svashSwapped = true;   // (too few waiting: not used up — Svash2LRCardPositionSwap fails)
               if (hi && lo && baseCost(hi) !== baseCost(lo)) {
                 const ch = baseCost(hi), cl = baseCost(lo);
                 for (const [a, v] of [[hi, cl], [lo, ch]]) {
@@ -143,12 +204,10 @@ export default {
             const iv = Math.max(0.1, num(bb['svash2_s_3[cost].interval'], 2));
             unit.mem.svashDpAcc += dt;
             while (unit.mem.svashDpAcc >= iv - 1e-9) { unit.mem.svashDpAcc -= iv; battle.addDp(unit.ownerId, num(bb['svash2_s_3[cost].cost'], 1)); }
-            for (const e of enemiesInGrid(battle, unit, grid, 0, { ignoreStealth: true })) {
-              if (battle.time < (unit.mem.svashReveal.get(e) ?? 0) - 1e-9) continue;
-              unit.mem.svashReveal.set(e, battle.time + REVEAL_EVERY);
-              battle.applyStatus(e, 'reveal', { duration: REVEAL_FOR, source: unit });
-            }
+            reveal(battle, unit, unit, unit.mem.svashReveal);
+            jointTurn(battle, unit, unit.mem.svashJoint, dt);
           },
+          onEnd({ unit }) { unit.mem.svashJoint = null; },
         }),
         skchr_svash2_2: () => ({
           kind: 'charges', // DEFAULT (data): cast right before an attack on an enemy in his initial (melee) range
@@ -203,6 +262,11 @@ export default {
             if (c.attacker !== unit || !unit.skill?.active || !c.targets.length) return;
             c.targets = [trigFirst(battle, unit, battle.enemiesInKeys(unit.rangeKeys, unit, S3_PROFILE(unit)), 4) ?? c.targets[0]];
           }, { owner: unit, priority: 10 });
+          // svash2_s_3[global] ON_OWNER_POST_BORN: any operator of our side (no summon) that stands up during the skill
+          battle.on('deploy', (c) => {
+            const st = unit.mem.svashJoint;
+            if (st && unit.skill?.active && c.unit !== unit && isOp(c.unit)) st.came = c.unit;
+          }, { owner: unit });
         }
         // waiting-area effects resolve when the op (re)deploys
         battle.on('deploy', (c) => {
