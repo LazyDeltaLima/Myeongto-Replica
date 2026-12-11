@@ -11,8 +11,10 @@ import { T, hurt, areaAllies, lineShot, crossTargets, shoot, atCastEvent, castLe
 import { unbalancedBleed, skill } from './archetypes.js';
 import { hypot, sin, cos } from '../../detmath.js';
 import { hitFx } from '../../damage.js';
+import { lifeTurns } from '../../projectiles.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
+/** @import { Projectile } from '../../projectiles.js' */
 /** @import { AttackProfile } from '../../ai.js' */
 /** @import { AbState, AbSkill, AbList, AbFn, AbKit, EnemyAbility, EnemyKit, DamageRec } from '../enemies.js' */
 /** @import { BuffTick, EnemyShot } from './helpers.js' */
@@ -20,7 +22,7 @@ import { hitFx } from '../../damage.js';
  * A soul holder's state (soulHolder: `souls`, `setSouls`), plus the kit's own fields.
  * @typedef {{ [key: string]: unknown, souls: number, setSouls: (b: Battle, e: Unit, n: number) => void }} SoulState
  * A fireball orbiting a 魂灵法骸 (kitSoulMage).
- * @typedef {{ n: number, ang: number }} Orb
+ * @typedef {{ n: number, ang: number, shot: Projectile | null }} Orb
  */
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -846,9 +848,10 @@ function soulHolder(P, tpl) {
  * enemy_lrmzrd[lock_skill] stops further casts. A fireball strikes the first operator-side unit its collider meets (ground
  * and air, 迷彩 ignored, through walls; `_maxHitNum` 1, `_stopAfterMaxHit`): arts ATK × the skill's `atk_scale`, and its
  * active buff enemy_lrmzrd[unlock_skill] on the struck unit takes one off its caster's count and the lock off. Fireballs
- * last until they strike (`_lifeTimeType` 2) and vanish with their caster (`_stopWhenSourceInvalid`; OnDetached interrupts
- * them). fx 'orbit' { id, n, key, r, ang (degrees, map frame), speed (degrees / s) } as one starts, 'orbitEnd' { id, n,
- * tgt } as it strikes or vanishes.
+ * turn in their projectile's turns, the first one the step after the spell (docs/rules/sim.md 「투사체가 닿고 멈추는 때」; until
+ * 2026-12-11 from the step of the spell), last until they strike (`_lifeTimeType` 2) and vanish with their caster
+ * (`_stopWhenSourceInvalid`; OnDetached interrupts them). fx 'orbit' { id, n, key, r, ang (degrees, map frame), speed
+ * (degrees / s) } as one starts, 'orbitEnd' { id, n, tgt } as it strikes or vanishes.
  * @type {AbKit}
  */
 function kitSoulMage(ab) {
@@ -860,35 +863,37 @@ function kitSoulMage(ab) {
   const holder = soulHolder(P, 'enemy_lrmzrd');
   const end = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {Orb} */ ball, /** @type {Unit | null} */ tgt) => {
     P.balls = P.balls.filter((x) => x !== ball);
+    if (ball.shot) b.projectiles.stop(ball.shot);
     b.fx('orbitEnd', { x: e.x, y: e.y, id: e.id, n: ball.n, tgt: tgt ? tgt.id : null });
   };
+  // one turn of a fireball: it moves on round its caster and strikes what it meets
+  const turn = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {Orb} */ ball) => {
+    if (!e.alive) { end(b, e, ball, null); return; }   // (it left the field, its life points taken)
+    ball.ang += LRMZRD_TURN * TICK;
+    const rad = (ball.ang * Math.PI) / 180;
+    const x = e.x + LRMZRD_ORBIT * cos(rad), y = e.y + LRMZRD_ORBIT * sin(rad), reach = LRMZRD_BALL + ALLY_COLLIDER_RADIUS;
+    let hit = null, hd = Infinity;
+    for (const u of b.allies()) {
+      if (!u.alive || !u.deployed || !areaSelectable(e, u)) continue;
+      const d = hypot(u.x - x, u.y - y);
+      if (d <= reach + 1e-9 && (d < hd || (d === hd && u.id < /** @type {Unit} */ (hit).id))) { hit = u; hd = d; }   // (d === hd: one found)
+    }
+    if (!hit) return;
+    end(b, e, ball, hit);
+    b.dealDamage(e, hit, { amount: e.s.atk * scale, type: 'arts', isSkill: true, isProjectile: true, tags: ['enemyAbility'] });
+    P.stack = Math.max(0, P.stack - 1);   // enemy_lrmzrd[unlock_skill]
+    P.lock = false;
+  };
   return [holder, {
-    tick(b, e, a, dt) {
+    tick(b, e) {
       if (P.px != null && Math.abs(e.x - P.px) > 1e-6) P.facing = e.x > P.px ? 1 : -1;
       P.px = e.x;
-      const reach = LRMZRD_BALL + ALLY_COLLIDER_RADIUS;
-      for (const ball of P.balls.slice()) {
-        ball.ang += LRMZRD_TURN * dt;
-        const rad = (ball.ang * Math.PI) / 180;
-        const x = e.x + LRMZRD_ORBIT * cos(rad), y = e.y + LRMZRD_ORBIT * sin(rad);
-        let hit = null, hd = Infinity;
-        for (const u of b.allies()) {
-          if (!u.alive || !u.deployed || !areaSelectable(e, u)) continue;
-          const d = hypot(u.x - x, u.y - y);
-          if (d <= reach + 1e-9 && (d < hd || (d === hd && u.id < /** @type {Unit} */ (hit).id))) { hit = u; hd = d; }   // (d === hd: one found)
-        }
-        if (!hit) continue;
-        end(b, e, ball, hit);
-        b.dealDamage(e, hit, { amount: e.s.atk * scale, type: 'arts', isSkill: true, isProjectile: true, tags: ['enemyAbility'] });
-        P.stack = Math.max(0, P.stack - 1);   // enemy_lrmzrd[unlock_skill]
-        P.lock = false;
-        if (!e.alive) break;
-      }
     },
     death(c, b, e) { for (const ball of P.balls.slice()) end(b, e, ball, null); },
   }, s ? skill(s, (b, e) => atCastEvent(b, e, s, () => {
-    const ball = { n: ++P.n, ang: P.facing > 0 ? 0 : 180 };
+    const ball = /** @type {Orb} */ ({ n: ++P.n, ang: P.facing > 0 ? 0 : 180, shot: null });
     P.balls.push(ball);
+    ball.shot = b.addProjectile({ from: e, to: { x: e.x, y: e.y }, turns: Number.MAX_SAFE_INTEGER, visual: 'none', source: e, fixed: true, noWipe: true, onTurn: () => turn(b, e, ball) });
     b.fx('orbit', { x: e.x, y: e.y, id: e.id, n: ball.n, key, r: LRMZRD_ORBIT, ang: ball.ang, speed: LRMZRD_TURN });
     P.setSouls(b, e, P.souls - 1);
     P.stack += 1;
@@ -908,11 +913,13 @@ function kitSoulMage(ab) {
  * `_decCntIfStack` — and one laser leaves (DoCastOnTargets): along the map axis toward its target (x if |dx| ≥ |dy|, right
  * on a tie of positions) from its position to the edge of the map (x 0 / width − 1, y 0 / height − 1). The laser strikes
  * every operator-side unit whose collider meets it (`_laserWidth` LRWZRD_WIDTH; ground and air, 迷彩 ignored, through
- * walls) for arts ATK × the skill's `atk_scale`, a unit again LRWZRD_REHIT s after its last hit, and ends with the cast
- * (OnCastEnd interrupts it, a cut cast too) or after LRWZRD_LIFE s. fx 'laser' { id, x, y, to: [x, y], key, w, tgt } as it
+ * walls) for arts ATK × the skill's `atk_scale`, and ends with the cast (OnCastEnd interrupts it, a cut cast too) or with
+ * its own life, LRWZRD_LIFE s. It works in its projectile's turns (docs/rules/sim.md 「투사체가 닿고 멈추는 때」): at speed 1000
+ * HarpoonMovement reaches in the first one, the step after the spell, and LaserHitBehaviour.OnProjectileReached sets the box
+ * there; a unit is hit again lifeTurns(LRWZRD_REHIT) turns after its last hit (Projectile.CheckTargetAlreadyHit). Until
+ * 2026-12-11 it struck from the step of the spell, every 30 steps. fx 'laser' { id, x, y, to: [x, y], key, w, tgt } as it
  * leaves, 'laserEnd' { id } as it ends.
- * @typedef {EnemyAbility & { boost: { v: number, cap: number, next: number, until: number } | null,
- *   laser: { x: number, y: number, to: number[], dir: number[], last: Map<number, number> } | null,
+ * @typedef {EnemyAbility & { boost: { v: number, cap: number, next: number } | null, laser: Projectile | null,
  *   aim: { at: { x: number, y: number }, id: number } | null }} LaserAb
  * @type {AbKit}
  */
@@ -927,9 +934,16 @@ function kitSoulWizard(ab) {
     const r = Math.round(e.y), c = Math.round(e.x);
     return byPriority(e, b.allies().filter((u) => canTargetAlly(e, u, true) && (u.tileR === r || u.tileC === c)))[0] ?? null;
   };
-  const stop = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {EnemyAbility} */ a) => {
-    if (a.laser) b.fx('laserEnd', { x: e.x, y: e.y, id: e.id });
+  // its cast still plays (a normal swing may start in the very turn the cast ends)
+  const casting = (/** @type {Unit} */ e) => e.alive && e.castLeft > 0 && !e.castSwing;
+  const dark = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {LaserAb} */ a) => {
+    if (!a.laser) return;
+    b.projectiles.stop(a.laser);
     a.laser = null;
+    b.fx('laserEnd', { x: e.x, y: e.y, id: e.id });
+  };
+  const stop = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {EnemyAbility} */ a) => {
+    dark(b, e, /** @type {LaserAb} */ (a));
     a.boost = null;
     b.removeBuff(e, BOOST);
   };
@@ -939,8 +953,7 @@ function kitSoulWizard(ab) {
       const t = pick(b, e);
       if (!t) return;
       const at = { x: t.x, y: t.y };
-      a.boost = { v: 0, cap: ladder * P.souls, next: b.time + LRWZRD_BOOST_EVERY, until: b.time + LRWZRD_LIFE };
-      a.laser = null;
+      a.boost = { v: 0, cap: ladder * P.souls, next: b.time + LRWZRD_BOOST_EVERY };
       a.aim = { at, id: t.id };
       // the unit its Laser turns to as the cast starts (`_faceToTarget`: the channel's set and left / right — castSkill
       // `face`; its laser leaves at the spell, no cast-start effects)
@@ -954,31 +967,35 @@ function kitSoulWizard(ab) {
       const dx = aim.at.x - e.x, dy = aim.at.y - e.y;
       const dir = Math.abs(dy) <= Math.abs(dx) ? [dx < 0 ? -1 : 1, 0] : [0, dy < 0 ? -1 : 1];
       const to = dir[0] > 0 ? [b.grid.cols - 1, e.y] : dir[0] < 0 ? [0, e.y] : dir[1] > 0 ? [e.x, b.grid.rows - 1] : [e.x, 0];
-      a.laser = { x: e.x, y: e.y, to, dir, last: new Map() };
-      b.fx('laser', { x: e.x, y: e.y, id: e.id, to, key, w: LRWZRD_WIDTH, tgt: aim.id });
+      const x = e.x, y = e.y, len = Math.abs((to[0] - x) * dir[0] + (to[1] - y) * dir[1]), half = LRWZRD_WIDTH / 2 + ALLY_COLLIDER_RADIUS;
+      const gap = lifeTurns(LRWZRD_REHIT);
+      /** @type {Map<number, number>} the turn each unit was last hit in */
+      const last = new Map();
+      let turn = 0;
+      a.laser = b.addProjectile({ from: { x, y }, to: { x: to[0], y: to[1] }, turns: lifeTurns(LRWZRD_LIFE), visual: 'none', source: e, fixed: true, noWipe: true,
+        onTurn: () => {
+          turn++;
+          if (!casting(e)) return;   // (the cast ended in its turn of this step: `tick` puts the laser out)
+          for (const u of b.allies()) {
+            if (!u.alive || !u.deployed || !areaSelectable(e, u)) continue;
+            const along = (u.x - x) * dir[0] + (u.y - y) * dir[1];
+            const perp = Math.abs((u.x - x) * dir[1] - (u.y - y) * dir[0]);
+            if (perp > half + 1e-9 || along < -ALLY_COLLIDER_RADIUS - 1e-9 || along > len + ALLY_COLLIDER_RADIUS + 1e-9) continue;
+            if (turn < (last.get(u.id) ?? -Infinity) + gap) continue;
+            last.set(u.id, turn);
+            hurt(b, e, u, e.s.atk * scale, 'arts');
+            if (!e.alive) return;
+          }
+        }, onHit: () => dark(b, e, /** @type {LaserAb} */ (a)) });
+      b.fx('laser', { x, y, id: e.id, to, key, w: LRWZRD_WIDTH, tgt: aim.id });
     } }),
     tick(b, e, /** @type {LaserAb} */ a) {
       if (!a.boost) return;
-      if (!(e.castLeft > 0) || b.time >= a.boost.until - 1e-9) { stop(b, e, a); return; }
+      if (!casting(e)) { stop(b, e, a); return; }
       if (b.time >= a.boost.next - 1e-9) {   // enemy_lrwzrd[atk_boost] ON_BUFF_TRIGGER
         a.boost.next += LRWZRD_BOOST_EVERY;
         a.boost.v = Math.min(a.boost.v + step, a.boost.cap);
         b.addBuff(e, { key: BOOST, persist: true, refresh: 'replace', mods: { atkPct: a.boost.v } });
-      }
-      const L = a.laser;
-      if (!L) return;
-      const len = Math.abs((L.to[0] - L.x) * L.dir[0] + (L.to[1] - L.y) * L.dir[1]);
-      const half = LRWZRD_WIDTH / 2 + ALLY_COLLIDER_RADIUS;
-      for (const u of b.allies()) {
-        if (!u.alive || !u.deployed || !areaSelectable(e, u)) continue;
-        const along = (u.x - L.x) * L.dir[0] + (u.y - L.y) * L.dir[1];
-        const perp = Math.abs((u.x - L.x) * L.dir[1] - (u.y - L.y) * L.dir[0]);
-        if (perp > half + 1e-9 || along < -ALLY_COLLIDER_RADIUS - 1e-9 || along > len + ALLY_COLLIDER_RADIUS + 1e-9) continue;
-        const last = L.last.get(u.id);
-        if (last != null && b.time < last + LRWZRD_REHIT - 1e-9) continue;
-        L.last.set(u.id, b.time);
-        hurt(b, e, u, e.s.atk * scale, 'arts');
-        if (!e.alive) return;
       }
     },
     onCut(b, e, a) { stop(b, e, a); },

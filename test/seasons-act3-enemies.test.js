@@ -2118,9 +2118,21 @@ test('魂灵法骸: a soul → one arts fireball (ATK × atk_scale) circling it 
     h.b.kill(e, null);
     assert.equal(done.length, n + 1, 'gone with the mage');
   }
+  {
+    // docs/rules/sim.md 「투사체가 닿고 멈추는 때」: a unit where the fireball is born is struck in the projectile's first turn
+    const { h, hits } = waveField([LRMZRD, LRSOUL], walls([[10, 5]]));
+    const orbit = fxOf(h, 'orbit');
+    put(h, LRMZRD, [10, 6], { tag: null });
+    put(h, LRSOUL, [10, 6], { tag: null });
+    const ball = () => hits.find((x) => Math.abs(x.n - E3[LRMZRD].stats.atk * E3[LRMZRD].skills[0].bb.atk_scale) < 1e-6 && orbit.length && x.at >= orbit[0].at);
+    h.runUntil(ball, 10);
+    assert.equal(Math.round((ball().at - orbit[0].at) * 30), 1, 'the step after it leaves');
+  }
 });
 
-test('魂灵残迹: with a soul and a unit in its row / column (any distance), an 8 s arts laser to the map edge — every 1 s on each unit in it, ATK climbing by atk_step to atk_ladder × souls; all souls spent', () => {
+// docs/rules/sim.md 「투사체가 닿고 멈추는 때」: projectile_enemy_lrwzrd_* reaches in its first turn, the step after it leaves, and
+// hits the same unit again in turn lifeTurns(1 s) = 31 after the last hit.
+test('魂灵残迹: with a soul and a unit in its row / column (any distance), an 8 s arts laser to the map edge — from the step after it leaves, every 31 steps on each unit in it, ATK climbing by atk_step to atk_ladder × souls; all souls spent', () => {
   for (const key of [LRWZRD, `${LRWZRD}_2`]) {
     const bb = E3[key].skills[0].bb, atk = E3[key].stats.atk;
     // its row: a wall 5 tiles left and one 2 tiles right (both out of its 1.7 range), the left one the higher 仇恨值: the
@@ -2141,12 +2153,13 @@ test('魂灵残迹: with a soul and a unit in its row / column (any distance), a
     assert.equal(laser[0].to[0], 0, 'to the map\'s left edge');
     runFor(h, 9);
     const on = hits.filter((x) => x.t === w);
-    assert.equal(on.length, 8, `${key}: 0.2 … 7.2 s`);
+    assert.equal(on.length, 8, `${key}: 0.23 … 7.47 s`);
     assert.ok(hits.every((x) => x.t === w), 'nobody behind it, nobody off its row');
     const boost = (k) => 1 + Math.min(k * bb.atk_step, bb.atk_ladder * 1);
     assert.deepEqual(on.map((x) => (x.n / atk / bb.atk_scale).toFixed(4)), [0, 1, 2, 3, 4, 5, 6, 7].map((k) => boost(k).toFixed(4)));
-    assert.ok(on.every((x, i) => i === 0 || Math.abs(x.at - on[i - 1].at - 1) < 0.05), 'one hit a second');
-    assert.ok(Math.abs(on[0].at - laser[0].at) < 0.04, 'the first as it leaves');
+    const steps = (s) => Math.round(s * 30);
+    assert.equal(steps(on[0].at - laser[0].at), 1, 'the first in its first turn, the step after it leaves');
+    assert.deepEqual(on.slice(1).map((x, i) => steps(x.at - on[i].at)), Array(7).fill(31), 'again 31 turns after the last hit');
     assert.equal([...types].join(), 'arts');
   }
   // three souls: the cap is atk_ladder × 3; up its column when the unit stands there; a stun cuts the laser
