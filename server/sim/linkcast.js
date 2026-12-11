@@ -72,13 +72,11 @@ export function openBareCast(b, u, link, action, cooldown = null) {
   else u.castLeft = Infinity;
 }
 
-/** A cast starts while one still waits: that one is cut — a bare one of a detached mode's attack plays on by itself instead (its
- * shots land as they would; only its end is noted at its action's). @param {Battle} b @param {Unit} u */
+/** A cast starts while one still waits: that one is cut. @param {Battle} b @param {Unit} u */
 function dropLinkCast(b, u) {
   const c = u.linkCast;
   if (!c) return;
-  if (c.link.bare && !c.skill && u.atkOffLeft === Infinity) u.atkOffLeft = Math.max(1e-6, c.at + c.dur - b.time);
-  else if (!c.link.keep) stopLinked(b, c);
+  if (!c.link.keep) stopLinked(b, c);
 }
 
 /**
@@ -135,9 +133,8 @@ export function tickLinkCast(b, u) {
   const c = u.linkCast;
   if (!c) return;
   if (c.link.bare) { tickBareCast(b, u, c); return; }
-  const off = !c.skill && u.atkOffLeft === Infinity;   // (a mode switch detached the attack, which plays on: ai.js tickAlly)
   const here = u.alive && u.deployed, close = c.close;
-  const holds = here && !close?.loose && (c.skill ? u.skillStateUntil === Infinity : off || u.castLeft === Infinity);
+  const holds = here && !close?.loose && (c.skill ? u.skillStateUntil === Infinity : u.castLeft === Infinity);
   if (close && here && !holds && !close.loose) {
     close.loose = true;
     if (close.fire) close.strikeAt = c.at + c.iv;
@@ -159,7 +156,7 @@ export function tickLinkCast(b, u) {
     b._safe(fire, 'skill.closeCast', u);
     return;
   }
-  if (close ? false : c.skill ? u.skill?._castStage : off ? u.swingOff : u.swing) return;   // before its strike
+  if (close ? false : c.skill ? u.skill?._castStage : u.swing) return;   // before its strike
   if (c.shots.some((s) => !s.done)) return;
   u.linkCast = null;
   if (close?.loose) return;
@@ -171,8 +168,7 @@ export function tickLinkCast(b, u) {
   } else if (c.skill) {
     u.skillStateUntil = u.skillAnimUntil = b.time + rest;
     u.skill?.linkEnd(Math.max(b.time + rest, c.at + c.iv), k);
-  } else if (off) u.atkOffLeft = rest;
-  else {
+  } else {
     u.castLeft = rest;
     u.atkSpellExit = b.time + rest;
   }
@@ -180,10 +176,9 @@ export function tickLinkCast(b, u) {
 
 /** tickLinkCast of a cast with a `bare` link. @param {Battle} b @param {Unit} u @param {LinkCast} c */
 function tickBareCast(b, u, c) {
-  const off = !c.skill && u.atkOffLeft === Infinity;
-  const holds = u.alive && u.deployed && (c.skill ? u.skillStateUntil === Infinity : off || u.castLeft === Infinity);
+  const holds = u.alive && u.deployed && (c.skill ? u.skillStateUntil === Infinity : u.castLeft === Infinity);
   if (holds) {
-    if (c.skill ? u.skill?._castStage : off ? u.swingOff : u.swing) return;   // before its strike
+    if (c.skill ? u.skill?._castStage : u.swing) return;   // before its strike
     if (c.shots.some((s) => !s.done)) return;
   } else if (!c.link.keep) stopLinked(b, c);
   u.linkCast = null;
@@ -192,10 +187,7 @@ function tickBareCast(b, u, c) {
     if (holds) u.skillStateUntil = b.time + rest;
     u.skill?.linkEnd(Math.max(b.time + rest, c.at + c.iv), 1);
   } else if (!holds) return;
-  else if (off) {
-    u.atkOffLeft = rest;
-    if (!(rest > 0)) u.attackEndAt = b.time;
-  } else {
+  else {
     u.castLeft = rest;
     u.atkSpellExit = Math.max(u.atkSpellExit ?? 0, b.time + rest);
   }

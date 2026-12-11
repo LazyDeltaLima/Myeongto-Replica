@@ -109,13 +109,11 @@ export class BattleDeploy {
     u.atkSub = false;
     u.atkMode = undefined;   // (its attack mode is taken as it is on its first tick)
     u.swing = null;     // a new deployment swings anew (ai.js updateAlly)
-    u.swingOff = null;
     u.castLeft = 0;
     u.faceTgt = null;   // and faces its deploy direction (the view does the same on 'deploy')
     u.faced = false;
     u.lastAttackAt = -Infinity;
     u.atkCast = false;  // (a new character: no attack ability of the old one ends on it)
-    u.atkOffLeft = 0;
     u.attackEndAt = -Infinity;
     for (const k in u.elem) /** @type {Record<string, number>} */ (u.elem)[k] = 0;
     u.ground = !fly && this.grid.isLow(R0, C0) && !this._elevated?.has(k); // a flyer is an air unit, on no ground at all

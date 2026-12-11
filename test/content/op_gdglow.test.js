@@ -125,10 +125,7 @@ test('S1 火花四溅 (DEFAULT: on her attack with an enemy in range): 25 s, ATK
     approx(hits[1].amount, u.s.atk * f0.init, `${label(f)}: the second drone too`);
     approx(hits[2].amount, u.s.atk * (f0.init + f0.delta), `${label(f)}: +delta`);
     approx(hits[2].t - hits[0].t, u.s.interval, `${label(f)}: one hit per attack interval each`, 0.05);
-    // (the Default swing the DEFAULT trigger cast from still lands with its addition: the S1 buff's switch_mode_restart_fsm
-    // does not cut an operator's running swing here yet — a bundle line of its own)
-    const swing0 = mine(h, u).find((c) => c.dmg.isAttack && c.t > t0)?.dmg.attackId;
-    assert.equal(mine(h, u).filter((c) => c.dmg.tags?.includes('funnel') && c.t > t0 && c.dmg.attackId !== swing0).length, 0, `${label(f)}: no trait drone addition (OverrideTrait)`);
+    assert.equal(mine(h, u).filter((c) => c.dmg.tags?.includes('funnel') && c.t > t0).length, 0, `${label(f)}: no trait drone addition (OverrideTrait)`);
     // locked: the enemy walks out of her range — still hit
     a.x = 12; a.y = 12;
     const n1 = droneHits(h, u, a).length;
@@ -264,11 +261,9 @@ test('信标的愤怒 replaces the drone\'s hit; each drone keeps its ramp acros
     u.trait.funnelScale = fn.init + 2 * fn.delta;
     u.mem.gdStacks = [-1e9, -1e9, -1e9]; // no blast until the test asks for one
     u.skill.gainSp(999);
-    // (the Default swing the cast came from lands its addition before the drones go out with her first S3 cast: s)
-    let s = u.trait.funnelScale;
-    assert.ok(h.runUntil(() => { if (!droneHits(h, u, e).length) s = u.trait.funnelScale; return droneHits(h, u, e).length >= 3; }, 3), 'three drones on it');
+    const s = u.trait.funnelScale;
+    assert.ok(h.runUntil(() => droneHits(h, u, e).length >= 3, 3), 'three drones on it');
     const first = droneHits(h, u, e).slice(0, 3).map((c) => c.amount / u.s.atk);
-    assert.ok(s >= fn.init + 2 * fn.delta - 1e-9, `the trait's ramp then (${s})`);
     approx(first[0], Math.min(fn.max, s + fn.delta), 'drone 1 goes on from the trait\'s ramp');
     approx(first[1], fn.init, 'drone 2 from init');
     approx(first[2], fn.init, 'drone 3 from init');
@@ -296,13 +291,9 @@ test('信标的愤怒 replaces the drone\'s hit; each drone keeps its ramp acros
     u.mem.gdStacks = [-1e9, -1e9, -1e9];
     const n2 = droneHits(h, u, e).length;
     u.skill.gainSp(999);
-    let s2 = u.trait.funnelScale;
-    assert.ok(h.runUntil(() => { if (droneHits(h, u, e).length <= n2) s2 = u.trait.funnelScale; return droneHits(h, u, e).length >= n2 + 3; }, 3), 'drones again');
+    assert.ok(h.runUntil(() => droneHits(h, u, e).length >= n2 + 3, 3), 'drones again');
     const again = droneHits(h, u, e).slice(n2, n2 + 3).map((c) => c.amount / u.s.atk);
-    // (the trait's ramp is the new deployment's: at most the one Default swing the cast came from — s2)
-    assert.ok(!(s2 > fn.init + 1e-9), `the trait cleared at a deployment (${s2})`);
-    approx(again[0], s2 == null ? fn.init : Math.min(fn.max, s2 + fn.delta), 'drone 1 from the new trait ramp');
-    assert.ok(again.slice(1).every((x) => Math.abs(x - fn.init) < 1e-6), `every drone record cleared at a deployment: from init (${again})`);
+    assert.ok(again.every((x) => Math.abs(x - fn.init) < 1e-6), `the trait's ramp and every drone record cleared at a deployment: from init (${again})`);
     done(h);
   }
 });

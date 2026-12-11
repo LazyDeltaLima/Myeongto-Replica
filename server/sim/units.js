@@ -138,7 +138,6 @@ export class Unit {
     this.atkCdAlt = 0;          //   and this the other one's, which counts down too
     this.atkSub = false;        // ai.js attackRecordOf: its kit says the running skill has switched to the mode it goes on to
     this.swing = /** @type {Swing | null} */ (null);          // a normal attack swung, its strike not reached yet (ai.js startSwing)
-    this.swingOff = /** @type {Swing | null} */ (null);       // ai.js: a swing of a mode's attack a mode switch detached, playing on to its strike
     this.castLeft = 0;          // the rest of the swing after its strike (ai.js: the next swing waits for it)
     this.linkCast = /** @type {import('./linkcast.js').LinkCast | null} */ (null);   // linkcast.js: the cast under way lasts until its projectiles are gone
     this.castSwing = false;     // ai.js: an enemy's `castLeft` is its normal swing's (not a skill cast's)
@@ -149,7 +148,6 @@ export class Unit {
     this.faced = false;         // a swing turned it from its deploy direction; 'face' turns it back (ai.js faceIdle)
     this.lastAttackAt = -Infinity;
     this.atkCast = false;       // ai.js: the attack ability its attack / combat state started is casting (swing + recovery)
-    this.atkOffLeft = 0;        // ai.js: the rest of such a cast a mode switch detached, playing on beside the new mode's
     this.attackEndAt = -Infinity;   // ai.js noteAttackEnd: when that cast last ended, cut or not (ON_AFTER_ATTACK)
     this.lastHitAt = -Infinity;
     this._dmgEv = /** @type {unknown[] | null} */ (null);         // its last 'dmg' event (damage.js hitFx)

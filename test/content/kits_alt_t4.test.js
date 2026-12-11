@@ -977,7 +977,7 @@ test('泥岩 S1 防御力强化·γ型 (TAKE_DAMAGE) and S3 秽壤的血脉 (闭
     h.run(b3.sleep - 2.5);
     assert.equal(u.hp >= hp0 - 1e-6, true, `${id}: no damage while dormant`);
     assert.equal(u.blocking.length, 0, `${id}: blocks nobody while dormant`);
-    assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t > t0 + 1.5).length, 0, 'cannot act');   // (a swing its mode switch detached plays on: 1.5 s covers it, ai.js updateAlly `swingOff`)
+    assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t > t0 + 0.1).length, 0, 'cannot act');
     const near = [0, 1, 2].map(() => h.spawn('enemy_dummy', { pos: [9, 5] }));   // on her tile before she wakes
     h.step();
     assert.equal(u.blocking.length, 0, `${id}: not blocked before she wakes`);

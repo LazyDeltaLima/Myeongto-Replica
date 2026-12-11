@@ -473,7 +473,7 @@ const installHunter = (battle, unit) => {
   t.ammo = max;
   t.reloading = false;
   t.reloadCd = 0;
-  const free = () => unit.canAct && !unit.s.flags.disarm && !unit.swing && !unit.swingOff && !(unit.atkCd > 0) && !(unit.castLeft > 0)
+  const free = () => unit.canAct && !unit.s.flags.disarm && !unit.swing && !(unit.atkCd > 0) && !(unit.castLeft > 0)
     && !(/** @type {number} */ (unit.skillStateUntil) > battle.time + 1e-9) && !unit.skill?._castStage && battle.time >= (unit.bornUntil ?? -Infinity) - 1e-9;
   battle.on('tick', (ctx) => {
     if (!unit.alive || !unit.deployed) return;

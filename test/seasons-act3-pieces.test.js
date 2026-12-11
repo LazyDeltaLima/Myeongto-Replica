@@ -64,6 +64,9 @@ test('规程: an operator without a kit is listed with the work that writes it; 
   assert.deepEqual([...none].sort(), Object.keys(NO_KIT).sort());
 });
 
+// 罗比菈塔 S2 stops her attacks for its whole time (the swing it was cast in is cut with the mode switch) and only guards
+const STOPS = new Set(['char_484_robrta']);
+
 test('规程: every piece with a kit, both forms, casts its season skill and hits (or heals), with no handler error', () => {
   const sum = (list) => list.reduce((a, d) => a + (d.amount ?? 0), 0);
   let fought = 0;
@@ -84,6 +87,7 @@ test('规程: every piece with a kit, both forms, casts its season skill and hit
     // a PASSIVE skill is never cast, it only has to hit
     const passive = u.skill?.kind === 'passive';
     assert.ok(passive || casts > 0, `${label}: the skill starts (${JSON.stringify({ casts, dealt, healed })})`);
+    if (STOPS.has(rec.charId)) { assert.equal(dealt, 0, `${label}: no attack while it runs`); fought++; continue; }
     assert.ok(dealt > 0 || healed > 0 || shield, `${label}: it hits, heals or shields (${JSON.stringify({ casts, dealt, healed })})`);
     fought++;
   }

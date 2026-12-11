@@ -299,7 +299,9 @@ test('a skill that switches the attack mode: its mode\'s attack is ready at once
   done(h);
 });
 
-test('a mode switch during a swing: the old swing\'s recovery is not waited for; it strikes beside the new swing, or is cut when its ability interrupts on detach (_interruptAbilityOnDetach)', () => {
+// The cause this guards: the old ability was once let play on when its prefab does not interrupt on detach. `Ability.DoDetach`
+// clears it all the same (`CleanupForNextCast`); only the ON_AFTER_ATTACK of its finish callback tells the two apart.
+test('a mode switch during a swing cuts it, whether or not its ability interrupts on detach (docs/rules/sim.md 「일반 공격 타이밍」 「모드가 바뀌면」); only an interrupted one is an attack that ended', () => {
   for (const baseDet of [false, true]) {
     const { h, u } = modeField({ baseDet });
     h.step();   // a Default swing from the first tick: its strike at HIT, the swing 1 s long
@@ -307,15 +309,12 @@ test('a mode switch during a swing: the old swing\'s recovery is not waited for;
     h.run(0.2);
     assert.ok(u.swing, 'mid wind-up');
     assert.ok(u.skill.activate('manual', { free: true }));
-    h.run(HIT + 0.3);
+    h.step();
+    assert.equal(Number.isFinite(u.attackEndAt), baseDet, `ON_AFTER_ATTACK at the switch: ${u.attackEndAt}`);
+    h.run(HIT + 0.3 - TICK);
     const s = strikes(h, u);
-    if (baseDet) {
-      assert.equal(s.length, 1, 'the cut Default swing never struck; the skill mode swung');
-      assert.ok(s[0] < t0 + HIT - 1e-9, 'the strike is the skill mode\'s (0.1 s in), before the Default one\'s frame');
-    } else {
-      assert.equal(s.length, 2, `both strike: ${s.map((x) => x.toFixed(3))}`);
-      assert.ok(s.some((x) => Math.abs(x - (t0 + HIT)) <= TICK + 1e-9), 'the Default swing at its own frame');
-    }
+    assert.equal(s.length, 1, 'the cut Default swing never struck; the skill mode swung');
+    assert.ok(s[0] < t0 + HIT - 1e-9, 'the strike is the skill mode\'s (0.1 s in), before the Default one\'s frame');
     done(h);
   }
 });
@@ -429,20 +428,6 @@ test('a mode the running skill switches to on the way (atkSub): its attack is re
   h.run(0.1 + 2 * TICK);
   assert.equal(strikes(h, u).length, n + 1, 'the sub mode strikes on its own frame, the old wind-up cut');
   near(strikes(h, u).at(-1), t0 + 0.1, 'its frame', 2);
-  done(h);
-});
-
-test('a detached swing plays on through a stun: the state\'s exit interrupts only the attached ability', () => {
-  const { h, u } = modeField();
-  h.run(0.1);
-  assert.ok(u.swing, 'a Default swing');
-  assert.ok(u.skill.activate('manual', { free: true }));
-  h.step();
-  assert.ok(u.swingOff, 'it plays on, detached');
-  h.b.applyStatus(u, 'stun', { duration: 2, source: null });
-  h.run(HIT);
-  assert.ok(strikes(h, u).length >= 1, 'it struck under the stun');
-  assert.equal(u.swingOff, null);
   done(h);
 });
 

@@ -3502,7 +3502,7 @@ function opAttackAnim(ctx, charId, skillCount) {
         const speed = n === (ab?.clip ?? ab?.anim) ? enemyKeySpeed(t, ab?.anim) : 1;
         const dur = len / speed;
         const hit = at == null ? null : Math.min(dur, at / (speed * speed));
-        // (`det` 1: a mode switch that detaches this ability cuts its swing — `_interruptAbilityOnDetach`, ai.js updateAlly)
+        // (`det` 1: a mode switch that detaches this ability interrupts its cast instead of clearing it in silence — `_interruptAbilityOnDetach`, ai.js updateAlly)
         return { clip: n, dur, ...(hit != null ? { hit } : {}), ...(speed !== 1 ? { speed } : {}), ...linkOf(ab), ...abilityTiming(ab), ...firstBegin(ab), ...abilityFace(ab), ...(ab?.det === 1 ? { det: 1 } : {}) };
       }
     }

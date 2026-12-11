@@ -3,7 +3,7 @@
 // asserts its signature effect with numbers taken from the chess blackboards (data/chess.json).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants, pastSwitch } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { ELEMENT_GAUGE_MAX, PROJECTILE_SPEEDS, BOOMERANG_RETURN_SPEED } from '../../server/sim/constants.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../server/sim/targeting.js';
@@ -134,10 +134,10 @@ test('1_03 惊蛰: chain jumps lose no damage during 初雷 (ATK +atk); 通流�
   assert.equal(hops[1][1], hops[0][2], 'the next one leaves the unit the last one struck');
   // skill: every jump at full damage, ATK +80 %
   const h2 = mk(READY);
-  const u2 = h2.unit(id), { skip } = pastSwitch(h2, u2);
-  h2.runUntil(() => dealt(h2, u2, (c) => !skip(c)).length >= 3, 10);
+  const u2 = h2.unit(id);
+  h2.runUntil(() => dealt(h2, u2).length >= 3, 10);
   approx(u2.s.atk, u2.base.atk * (1 + bb.atk));
-  for (const c of dealt(h2, u2, (c) => !skip(c)).slice(0, 3)) approx(c.amount, u2.s.atk * t.atk_scale, 'no falloff');
+  for (const c of dealt(h2, u2).slice(0, 3)) approx(c.amount, u2.s.atk * t.atk_scale, 'no falloff');
   done(h1); done(h2);
 });
 
@@ -540,12 +540,12 @@ test('1_14 格雷伊: 静电场 停顿 on the attacked target, ×talent_scale du
   h1.run(1);
   approx(statuses(h1, 'sluggish', (c) => c.source === h1.unit(id))[0].duration, t.sluggish);
   const h2 = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 10, col: 4, carryState: READY }], enemies: [{ key: 'e', pos: [10, 6] }] });
-  const u = h2.unit(id), { carried } = pastSwitch(h2, u);
+  const u = h2.unit(id);
+  h2.step(); h2.step();
   h2.run(1);
   assert.ok(u.skill.active);
   approx(u.s.aspd - u.base.aspd, bb.attack_speed);
-  // (the carried Default attack's 停顿 is the Default one's)
-  approx(statuses(h2, 'sluggish', (c) => c.source === u)[carried ? 1 : 0].duration, t.sluggish * bb.talent_scale);
+  approx(statuses(h2, 'sluggish', (c) => c.source === u)[0].duration, t.sluggish * bb.talent_scale);
   done(h1); done(h2);
 });
 
@@ -751,12 +751,13 @@ test('1_20 雷蛇: 反击电弧 arts on up to 3 enemies, self-stun `stun` s afte
 test('2_01 送葬人: 最终旅程 double hits and shorter interval; 终结改装 ignores def_penetrate_fixed DEF', () => {
   const id = 'chess_char_2_01_a', bb = bbOf(id), t = tal(id), tb = tbOf(id);
   const h = run({ defs: { enemies: { e: dummy('e', { def: 100 }) } }, units: [{ chessId: id, row: 10, col: 4, carryState: READY }], enemies: [{ key: 'e', pos: [10, 5] }] });
-  const u = h.unit(id), { carried, skip } = pastSwitch(h, u);
+  const u = h.unit(id);
+  h.step(); h.step();
   h.run(3 - 2 * h.TICK);
   assert.ok(u.skill.active);
   approx(u.s.interval, (u.base.bat + bb.base_attack_time) * 100 / u.s.aspd, 'base attack time −0.5 s (flat seconds)');
-  const atks = h.hooksOf('attack').filter((c) => c.attacker === u && c.t < 2.5).length - (carried ? 1 : 0);
-  const hits = dealt(h, u, (c) => c.t < 2.5 && !skip(c));
+  const atks = h.hooksOf('attack').filter((c) => c.attacker === u && c.t < 2.5).length;
+  const hits = dealt(h, u, (c) => c.t < 2.5);
   assert.equal(hits.length, 2 * atks);
   for (const c of hits) approx(c.amount, u.s.atk * tb.atk_scale - Math.max(0, 100 - t.def_penetrate_fixed), 'front column ×1.5, DEF ignored');
   done(h);
@@ -968,7 +969,7 @@ test('2_08 泡泡: “挨打” no attacks, DEF +def, taunt, counter atk_scale �
   approx(u.s.def, u.base.def * (1 + bb.def));
   assert.equal(u.s.taunt, bb.taunt_level);
   const t0 = h.hooksOf('skillStart').find((c) => c.unit === u).t;
-  assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t > t0 + 1.5).length, 0, 'stops attacking');   // (a swing its mode switch detached plays on: 1.5 s covers it, ai.js updateAlly `swingOff`)
+  assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t > t0 + 0.1).length, 0, 'stops attacking');
   const counters = dealt(h, u, tagged('counter'));
   assert.ok(counters.length >= 3);
   for (const c of counters) approx(c.amount, u.s.def * bb.atk_scale);
@@ -1420,9 +1421,9 @@ test('1_03 惊蛰 elite: module chain (attack@max_target targets, −10 % per ju
   h1.runUntil(() => dealt(h1, u1).length >= tb['attack@max_target'], 10);
   const a1 = dealt(h1, u1).slice(0, tb['attack@max_target']).map((c) => c.amount);
   a1.forEach((a, k) => approx(a, u1.s.atk * t.atk_scale * tb['attack@chain.atk_scale'] ** k, `jump ${k}`));
-  const h2 = mk(READY), u2 = h2.unit(id), { skip } = pastSwitch(h2, u2);
-  h2.runUntil(() => dealt(h2, u2, (c) => !skip(c)).length >= tb['attack@max_target'], 10);
-  for (const c of dealt(h2, u2, (c) => !skip(c)).slice(0, tb['attack@max_target'])) approx(c.amount, u2.s.atk * t.atk_scale, 'no falloff');
+  const h2 = mk(READY), u2 = h2.unit(id);
+  h2.runUntil(() => dealt(h2, u2).length >= tb['attack@max_target'], 10);
+  for (const c of dealt(h2, u2).slice(0, tb['attack@max_target'])) approx(c.amount, u2.s.atk * t.atk_scale, 'no falloff');
   done(h1); done(h2);
 });
 

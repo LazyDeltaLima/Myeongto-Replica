@@ -169,42 +169,31 @@ function tickAlly(b, u, dt) {
     // attaches the new one's, its own cooldown ready (`Unit.SwitchMode` → `UnitMode.OnInactivate` / `OnActivate` →
     // `Ability.Attach` → `Ability.Reset`: `PeriodicTimer.Reset(cooldown, false)`) and not casting: the attack state asks
     // only it (`AttackState.OnTick` → `Character.get_attack` → `Ability.get_isReady`), so neither the old cooldown nor the
-    // old swing's recovery is waited for. The old swing is cut when its ability says so (`det`: `Ability.DoDetach` →
-    // `_interruptAbilityOnDetach`), else the detached ability plays it on beside the new mode's swings (`swingOff`: its
-    // strike with its own targets and profile)
+    // old swing's recovery is waited for. The old swing is gone, its strike with it, whether or not the switch restarts the
+    // state machine: `Ability.DoDetach` always clears the ability for its next cast (`CleanupForNextCast`: its coroutines
+    // stopped, its cast targets dropped). Only an ability that interrupts on detach (`det`: `_interruptAbilityOnDetach` →
+    // `InterruptIfNot`) ends its cast before that, with its finish callback — the unit's ON_AFTER_ATTACK (noteAttackEnd),
+    // the projectiles it waits for (linkcast.js); any other is cleared in silence, its projectiles flying on
     const mode = attackModeOf(u);
     if (mode !== u.atkMode) {
       if (u.atkMode !== undefined) {
         const old = u.atkCombat && u.atkMode?.combat ? u.atkMode.combat : u.atkMode;
-        // (the detached cast that plays on ends — its ON_AFTER_ATTACK — when its time is out: `atkOffLeft`)
-        if (u.atkCast && !old?.det && u.castLeft > 0) { u.atkOffLeft = Math.max(u.atkOffLeft, u.castLeft); u.atkCast = false; }
+        if (!old?.det) {
+          u.atkCast = false;
+          if (u.linkCast && !u.linkCast.skill) u.linkCast = null;
+        }
+        cutAllySwing(u);
         u.atkCd = 0;
         u.atkCdAlt = 0;
         u.atkCombat = false;
-        u.castLeft = 0;
-        if (u.swing && old?.det) cutAllySwing(u);
-        else if (u.swing) { u.swingOff = u.swing; u.swing = null; }
       }
       u.atkMode = mode;
     }
     if (u.atkCd > 0) u.atkCd = attackCountdown(u.atkCd, dt);
     if (u.atkCdAlt > 0) u.atkCdAlt = attackCountdown(u.atkCdAlt, dt);
     if (u.castLeft > 0) u.castLeft = attackCountdown(u.castLeft, dt);
-    if (u.atkOffLeft > 0) {
-      u.atkOffLeft = attackCountdown(u.atkOffLeft, dt);
-      if (!(u.atkOffLeft > 0)) u.attackEndAt = b.time;
-    }
   }
   if (u.blocking.length) enforceBlockCapacity(b, u);
-  // a detached mode's attack plays on through whatever stops the unit: the state's exit interrupts only the attached
-  // ability (`AttackState.OnExit`, `Ability.DoDetach`). [추정·엔진: under a stun its clip is gone, so whether the OnAttack
-  // event still comes or it waits out the swing (`WaitForNextEvent`) is the animator's; here it lands on time]
-  if (u.swingOff && u.alive && u.deployed && !u.hidden) {
-    const off = u.swingOff;
-    off.left = attackCountdown(off.left, dt);
-    if (!(off.left > 0)) { u.swingOff = null; allyStrike(b, u, /** @type {AttackProfile} */ (off.prof), off); }
-    if (!u.alive) return;
-  }
   // (a stun / freeze / sleep also ends a Skill state — the client's `SkillState.OnTick`: no `canUseAbility` → IDLE)
   if (!u.canAct || !u.profile) { cutAllySwing(u); u.skillStateUntil = 0; u.atkSpell = 0; return; }
   // a rangeExtend change (buff added / expired) rebuilds the range — also for units that never attack (auras)
@@ -515,7 +504,6 @@ export function interruptEnemyCast(b, e) {
 
 /**
  * An operator's / summon's swing is cut (cutSwing): a cast "next attack" it carried is spent with it (dropNextAttack).
- * The swing of a detached mode's attack still playing out (`swingOff`) goes on (updateAlly).
  * @param {Unit} u
  */
 function cutAllySwing(u) {
@@ -567,18 +555,16 @@ const strikable = (t) => !!t && t.alive && !t.hidden && (t.side !== 'ally' || t.
  * `ValidAndAlive` (`AbilityStandard.DoCastOnTargets`). Only a profile that now heals instead of hurting, or the other way
  * round (a kit's, no client ability), cannot use them and takes its own.
  * A cast "next attack" whose swing ends either way without its attack is spent (dropNextAttack).
- * `off`: the swing of a detached mode's attack (updateAlly `swingOff`) — `prof` is the profile it started with, a refund
- * for no target is its ability's, not the attached one's, and it spends no ammo.
- * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Swing | null} [off]
+ * @param {Battle} b @param {Unit} u @param {AttackProfile} prof
  */
-function allyStrike(b, u, prof, off = null) {
-  const sw = /** @type {Swing} */ (off ?? u.swing);   // (called on a swing at its strike)
-  if (!off) u.swing = null;
+function allyStrike(b, u, prof) {
+  const sw = /** @type {Swing} */ (u.swing);   // (called on a swing at its strike)
+  u.swing = null;
   hearStrike(b, u);
   if (sw.replace) { sw.replace.fireReplacement(); return; }
   if (sw.turn) {
     // (no target at the strike: the child ends TARGET_DEAD, and so does its group, whose cooldown comes back — `_OnSubAbilityFinished`)
-    if (sw.turn.strike() === false && !off) { u.atkCd = 0; u.castLeft = 0; }
+    if (sw.turn.strike() === false) { u.atkCd = 0; u.castLeft = 0; }
     return;
   }
   // a next-attack skill cast during a normal swing (塞雷娅 S1's ally-rule heal, 矩's 良弓难张) replaces the NEXT attack
@@ -587,14 +573,12 @@ function allyStrike(b, u, prof, off = null) {
   let targets = /** @type {Unit[]} */ (sw.targets);   // (a normal swing's: only a 'replace' swing, gone above, has none)
   if (sw.sel === 1 || sw.sel === 3 || (sw.sel === 2 && !strikable(targets[0])) || (targets[0] && !prof.alliesToo && (targets[0].side === 'ally') !== !!prof.heal)) {
     targets = acquireTargets(b, u, prof);
-    if (!targets.length) { if (!off) { u.atkCd = 0; u.castLeft = 0; } dropNextAttack(u, sw, true); return; }
+    if (!targets.length) { u.atkCd = 0; u.castLeft = 0; dropNextAttack(u, sw, true); return; }
   } else {
     targets = targets.filter(strikable);
     if (!targets.length) { dropNextAttack(u, sw, false); return; }
   }
-  // (a detached mode's strike spends no bullet of a running ammo skill: the client counts them on its mode's own attack —
-  // `CastSkillWithLimitTimes` `_fetchFromMainAttack` / `_modeIndex`, an `AbilityEventCounter`)
-  performAttack(b, u, prof, targets, off ? { noAmmo: true, signal: sw.signal, k: sw.k } : sw.signal ? { signal: sw.signal, k: sw.k } : null);
+  performAttack(b, u, prof, targets, sw.signal ? { signal: sw.signal, k: sw.k } : null);
 }
 
 const TIMING = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 };

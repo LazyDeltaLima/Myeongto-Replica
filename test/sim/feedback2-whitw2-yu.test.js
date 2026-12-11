@@ -95,18 +95,14 @@ test('荒芜拉普兰德 S3 ③: a drone on its target attacks every attack inte
     const log = watchDrones(h, u);
     assert.ok(h.runUntil(() => u.skill.active, 5));
     const t0 = h.b.time;
-    // (a Default swing the switch to the S3 mode caught plays on to its strike, drone addition included: ai.js `swingOff`)
-    h.step();
-    const carried = !!u.swingOff;
-    h.run(6 - TICK);
+    h.run(6);
     h.b.applyStatus(u, 'disarm', { duration: 3, source: null });
     assert.ok(u.s.flags.disarm, 'disarmed');
     const td = h.b.time;
     h.run(8);
     assert.ok(u.skill.active);
     const f = u.profile.funnel, e = h.enemies()[0];
-    const offId = carried ? h.hooksOf('damaged').find((c) => c.source === u && c.t >= t0 && c.dmg?.attackId != null)?.dmg.attackId : undefined;
-    const sinceS3 = (c) => c.source === u && c.t >= t0 && c.dmg?.attackId !== offId;
+    const sinceS3 = (c) => c.source === u && c.t >= t0;
     // her own attack goes on (the client's S3 mode `Body/Attack`): one ATK × 1.0 arts body hit per attack, no drone
     // additions; 缴械 stops it
     const own = h.hooksOf('damaged').filter((c) => sinceS3(c) && c.dmg?.isAttack);
@@ -158,7 +154,6 @@ test('荒芜拉普兰德 S3: every drone picks the enemy nearest to itself; a de
     assert.ok(h.runUntil(() => u.skill.active, 5));
     // her own attack disarmed for the rest (it would fell the weak one before the drones lock it): the drones alone
     h.b.applyStatus(u, 'disarm', { duration: 999, source: null });
-    u.swing = u.swingOff = null;   // (and the swing her mode switch leaves playing on, which disarm does not cut)
     const D = u.mem.drones;
     const weak = h.enemies().find((x) => /weak/.test(x.defId)), far = h.enemies().find((x) => !/weak/.test(x.defId));
     h.step(Math.round(u.def.skill.bb['attack@times'] / TICK));
