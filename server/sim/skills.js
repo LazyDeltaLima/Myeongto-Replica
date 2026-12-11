@@ -1145,6 +1145,7 @@ export class SkillRuntime {
     const u = this.unit;
     u.swing = null;
     u.castLeft = 0;
+    u.castCuts++;
     noteAttackEnd(b, u);   // (the cut attack's ON_AFTER_ATTACK, now)
     u.skillStateUntil = b.time + t.action;
     if (t.action > SKILL_ANIM_WINDOW) u.skillAnimUntil = b.time + t.action;

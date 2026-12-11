@@ -10,7 +10,7 @@
 // - S2 执守阵线 (PASSIVE, ON_DEPLOY: from each deployment, for its duration, then it is over until the next one): ATK +atk, DEF +def, block +block_cnt, attacks every enemy she blocks (mode S2's selector).
 
 import { num, skillRec, instantKind } from '../shared/tier1.js';
-import { resolveHit } from '../../../ai.js';
+import { laterSpell, resolveHit } from '../../../ai.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -35,12 +35,12 @@ export default {
       if (!target) return;
       killed(battle, unit, target);
       const prof = { ...battle.effectiveProfile(unit), skillOnHit: null };
-      const attackId = battle._attackSeq, seq = unit.deploySeq;
-      battle.after(S1_DELTA, (b) => {
-        if (!target.alive || !unit.alive || !unit.deployed || unit.deploySeq !== seq || !unit.canAct) return;
+      const attackId = battle._attackSeq;
+      laterSpell(battle, unit, S1_DELTA, (b) => {
+        if (!target.alive) return;
         resolveHit(b, unit, prof, target, { isSkill: true, index: 0, attackId }, target.x, target.y);
         killed(b, unit, target);
-      }, { owner: unit });
+      });
     };
     return {
       skills: {

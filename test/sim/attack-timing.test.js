@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
-import { attackTiming } from '../../server/sim/ai.js';
+import { attackTiming, laterSpell } from '../../server/sim/ai.js';
 import { TICK } from '../../server/sim/constants.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -265,10 +265,10 @@ test('a new attack interval re-times the running cooldown keeping its progress (
 });
 
 /** A test operator whose skill (index 1, 3 s) switches it to an attack mode of its own: S clip 0.5 s, strike at 0.1. */
-function modeField({ det = false, baseDet = false } = {}) {
+function modeField({ det = false, baseDet = false, begin = 0, stay = 0 } = {}) {
   const op = { ...chessRec({ id: 't_op', stats: { atk: 100, bat: BAT }, skill: { duration: 3 }, rangeGrid: [[0, 0], [0, 1], [0, 2]] }),
-    attackAnim: { base: { clip: 'Attack', dur: 1, hit: HIT, max: 1, ...(baseDet ? { det: 1 } : {}) },
-      skills: [null, { clip: 'Skill_1', dur: 0.5, hit: 0.1, max: 1, ...(det ? { det: 1 } : {}) }] } };
+    attackAnim: { base: { clip: 'Attack', dur: 1, hit: HIT, max: 1, ...(baseDet ? { det: 1 } : {}), ...(begin ? { begin, esc: 0.5 } : {}) },
+      skills: [null, { clip: 'Skill_1', dur: 0.5, hit: 0.1, max: 1, ...(det ? { det: 1 } : {}), ...(begin ? { begin, esc: 0.5 } : {}), ...(stay ? { stay } : {}) }] } };
   const h = makeBattle({
     defs: { chess: { t_op: op }, enemies: { e: enemyRec({ key: 'e', hp: 1e9, speed: 0 }) } },
     units: [{ chessId: 't_op', row: 10, col: 4 }], enemies: [{ key: 'e', pos: [10, 5] }],
@@ -315,6 +315,59 @@ test('a mode switch during a swing cuts it, whether or not its ability interrupt
     const s = strikes(h, u);
     assert.equal(s.length, 1, 'the cut Default swing never struck; the skill mode swung');
     assert.ok(s[0] < t0 + HIT - 1e-9, 'the strike is the skill mode\'s (0.1 s in), before the Default one\'s frame');
+    done(h);
+  }
+});
+
+// The cause this guards: whether the new mode's first swing opens on its begin clip is the switch's (`_restartFSM`), not the
+// attack state's alone — `Unit.OnSwitchMode` restarts the state machine, `AttackState.OnEnter` casts a first attack.
+test('a mode switch that restarts the state machine makes the next swing a first attack; one that does not keeps the spell (docs/rules/sim.md 「일반 공격 타이밍」 「모드가 바뀌면」)', () => {
+  for (const stay of [0, 1, 2, 3]) {
+    const { h, u } = modeField({ begin: 0.2, stay });
+    h.run(1.2);
+    assert.equal(swingsOf(h, u).length, 1);
+    const n = () => swingsOf(h, u).length;
+    assert.ok(u.skill.activate('manual', { free: true }));
+    h.run(3 * TICK);
+    assert.equal(n(), 2, 'the skill mode swings at once');
+    assert.equal(swingsOf(h, u)[1][7], stay & 1 ? undefined : 1, `stay ${stay}: the skill mode's first swing`);
+    h.runUntil(() => !u.skill.active, 4);
+    const k = n();
+    h.run(3 * TICK);
+    assert.equal(n(), k + 1, 'the Default attack right after the skill');
+    assert.equal(swingsOf(h, u)[k][7], stay & 2 ? undefined : 1, `stay ${stay}: the Default attack's first swing`);
+    done(h);
+  }
+  // the data (buff templates switch_mode / switch_mode_restart_fsm, ToggleSkill `_restartFSM`): 斯卡蒂 S2 and 送葬人 S2 go on
+  // without a restart, 银灰 S2 is a toggle that restarts nothing, 蕾缪安 S2 restarts both ways
+  const chess = readJson('data/chess.json');
+  for (const [id, i, want] of [['chess_char_3_05_a', 1, 3], ['chess_char_2_01_a', 1, 3], ['chess_char_4_22_a', 1, 3], ['chess_char_6_01_a', 1, undefined]]) {
+    const a = chess[id].attackAnim;
+    assert.ok(a.skills[i], `${id} has a record for skill ${i + 1}`);
+    assert.equal(a.skills[i].stay, want, `${id} S${i + 1} (tools/local-extract/char_modes.py skill_no_restarts)`);
+  }
+});
+
+// The cause this guards: a kit's second shot scheduled on its own outlives the attack it belongs to. One ability coroutine
+// casts every spell of an attack (`_triggerDelta`), so whatever ends the cast takes the rest (`CleanupForNextCast`).
+test('laterSpell: the later spell of an attack goes out unless its cast was cut — a stun over before it, 缴械, the skill of its mode ending (docs/rules/sim.md 「일반 공격 타이밍」 「모드가 바뀌면」)', () => {
+  const cases = {
+    plain: [() => {}, 1],
+    stun: [(h, u) => h.b.applyStatus(u, 'stun', { duration: TICK }), 0],
+    disarm: [(h, u) => h.b.applyStatus(u, 'disarm', { duration: 2 * TICK }), 0],
+    skillEnd: [(h, u) => u.skill.end('test'), 0],
+  };
+  for (const [name, [cut, want]] of Object.entries(cases)) {
+    const { h, u } = modeField();
+    h.step();
+    assert.ok(u.skill.activate('manual', { free: true }));
+    h.runUntil(() => strikes(h, u).length > 0, 2);
+    let n = 0;
+    laterSpell(h.b, u, 0.2, () => { n++; });
+    cut(h, u);
+    h.run(0.3);
+    assert.ok(!u.s.flags.stun && !u.s.flags.disarm, `${name}: over by then`);
+    assert.equal(n, want, name);
     done(h);
   }
 });

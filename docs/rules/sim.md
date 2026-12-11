@@ -1540,8 +1540,20 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   둔 채 놓음). 휘두름을 시작할 때 그 모드를 적는다(공격 확인에서 시전한 스킬이 모드를 바꾼 경우). 데이터: `tools/local-extract/attack_timing.py` `det`(`_interruptAbilityOnDetach`) →
   `attackAnim.*.det`(1일 때만) — 풀 오퍼레이터의 Default 공격 163개 중 69개·다른 모드 공격 278개 중 134개가 1(EN·CN 클라). 예: 에벤홀츠 S1은 시전 순간 돌던 Default 쿨다운(최대 3 s)과 3 s 클립을
   기다리지 않고 S1 공격을 바로 휘두르고, 골든글로우 S1은 시전을 부른 그 휘두름의 사격(특성 드론 추가 피해까지)이 나가지 않는다. 스킬이 끝나면 Default 공격도 바로. 스킬이 켜진 채 도는 모드의
-  휘두름도 스킬이 끝나는 때에 같은 식으로 사라진다. 아직 공식과 다른 것: 공격 능력의 기록이 없는 모드(스와이어 디 엘리건트 위트 S1·S2, 그레인버즈 S2)와 다시 시작한 공격 상태의 첫 공격(begin 클립).
+  휘두름도 스킬이 끝나는 때에 같은 식으로 사라진다. 아직 공식과 다른 것: 공격 능력의 기록이 없는 모드(스와이어 디 엘리건트 위트 S1·S2, 그레인버즈 S2).
   확인: `test/sim/attack-timing.test.js` 「a skill that switches the attack mode」·「a new attack interval re-times」. 재발 방지: `test/sim/attack-timing.test.js` 「a mode switch during a swing cuts it」.
+  - **상태 기계를 다시 시작하는 전환 뒤의 첫 휘두름은 첫 공격이다** (2026-12-12, 공식 클라에서 확인): 전환 노드의 `_restartFSM`이 1이면 `Unit.OnSwitchMode`가 상태 기계를 같은 상태로 Stop·Start 한다 →
+    `AttackState.OnEnter`가 대상을 다시 찾고 `_StartAttack(true)`, `CombatState.OnEnter`는 `_NextCombatOrExit(true)`(새 모드에 저지 능력이 없으면 IDLE) → ThreePart 공격이면 begin 클립부터, 첫 공격에만 나는
+    이펙트도 같이. 0이면 공격 상태가 이어져 첫 공격이 아니다(쉬던 중이었다면 어느 쪽이든 첫 공격). 어느 쪽인지는 스킬마다 다르다 — 흔한 버프 템플릿은 `switch_mode_restart_fsm`(시작·끝 모두 1)과 `switch_mode`
+    (모두 0)이고, 제 템플릿은 시작만 0인 것도 있다(머드락 S3, 켈시 에스페란타 S3 등). 토글 스킬은 `ToggleSkill`의 `_restartFSM`(실버애쉬 S2·마운틴 S2 등 모두 0). 데이터: `tools/local-extract/char_modes.py`
+    `noRestart`(재시작 없이 들어가는 모드들, 0 = Default로 돌아갈 때) → `attackAnim.skills[i].stay`(1 시작·2 끝, 없으면 재시작) → `ai.js restartsFsm`. 시작 때 begin이 붙는 것: 켈시 에스페란타 S1, 르무엔 S2
+    (헬라그 S3·스카디 S2·S3·이그제큐터 S2는 재시작하지 않아 쉬다가 휘두를 때만). 끝나고 Default의 begin이 붙는 것: 엑시아 더 뉴 커버넌트, 실버애쉬 더 레인프로스트 S3, 켈시 에스페란타, 르무엔 등; 리스캄·백파이프·스카디는 안 붙음.
+    재발 방지: `test/sim/attack-timing.test.js` 「a mode switch that restarts the state machine…」.
+  - **한 공격의 둘째 발부터는 그 공격과 함께 사라진다** (2026-12-12, 공식 클라에서 확인): `MultiRangedAttack`·`MultiMeleeAttack`의 발들은 능력 코루틴 하나가 `_triggerDelta` 간격으로 낸다 → 시전이 끊기면(기절 등, 缴械, 스킬
+    상태로 들어감, 모드 전환 — 그 모드의 스킬이 끝날 때도, 퇴각) 남은 발은 안 나간다. 이미 떠난 투사체는 그대로. 키트가 둘째 발을 예약할 때는 `battle.after`가 아니라 `ai.js laterSpell`을 쓴다(공격이 끊긴 횟수 `castCuts`와 공격 모드가
+    그대로일 때만 냄): 팽 더 파이어 샤픈드 S1·올가 S1·팔라스 S1·헬라그 S1·S2·벨로네 S1·케이퍼 S2·오올헤약 S2·위셔델 S2 과부하·토가와 사키코. 전에는 쏘는 순간 움직일 수 있는지만 봐서, 짧은 기절이 그 사이 끝났거나
+    공격할 수 없게(缴械) 됐거나 스킬이 끝난 뒤에도 나갔다. 노시스 S1·미니멀리스트 S2는 `linkShot`의 `stop`으로 같은 일을 한다. 토가와 사키코 S1(스킬 상태)은 그 상태가 일찍 끝났는지를 본다.
+    재발 방지: `test/sim/attack-timing.test.js` 「laterSpell…」.
 - **끊긴 휘두름은 쿨다운을 돌려주지 않는다**: 기절·빙결·수면·浮空·失衡, 숨음(적), 恐惧, 缴械·战栗(막힘)(오퍼레이터만 — 적은 아래 「적 스킬 = 일반 공격 차례」 끊긴 시전), 퇴각 — `Ability.InterruptIfNot` =
   `FinishIfNot(INTERRUPTED, false)`, 쿨다운 그대로 → 끊긴 휘두름 시작부터 간격 한 번 뒤 다음 휘두름. 이전: 적은 기절이 풀리면 곧바로 새 휘두름.
 - **쿨다운은 기절 중에도 흐른다(확정)**: `Entity.OnTick`은 `get_alive`(상태기계 동작 중 + HP > 0)일 때 능력마다(첫 캐스트 프레임만 빼고) 그 능력의

@@ -40,7 +40,7 @@
 
 import { num, traitBb, skillRec, toggleBuff, up, onHitOn, holdProtect, PROTECT_TICK_HOLD } from '../shared/tier1.js';
 import { FATAL_PRIO } from '../../../constants.js';
-import { resolveHit } from '../../../ai.js';
+import { laterSpell, resolveHit } from '../../../ai.js';
 /** @import { KitFns, KitChess, SkillHook } from '../shared/tier1.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
@@ -57,11 +57,11 @@ const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 const secondStrike = (delay) => ({ battle, unit, target }) => {
   if (!target) return;
   const prof = { ...battle.effectiveProfile(unit), skillOnHit: null };
-  const attackId = battle._attackSeq, seq = unit.deploySeq;
-  battle.after(delay, (b) => {
-    if (!target.alive || !unit.alive || !unit.deployed || unit.deploySeq !== seq || !unit.canAct) return;
+  const attackId = battle._attackSeq;
+  laterSpell(battle, unit, delay, (b) => {
+    if (!target.alive) return;
     resolveHit(b, unit, prof, target, { isSkill: true, index: 0, attackId }, target.x, target.y);
-  }, { owner: unit });
+  });
 };
 /** The blackboard of the talent with data index `i` ({} when absent; module parts with a new index included). @param {KitChess} chess @param {number} i */
 const talentAt = (chess, i) => (chess?.talents ?? []).find((t) => t && t.index === i)?.bb ?? {};

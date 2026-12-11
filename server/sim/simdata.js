@@ -425,6 +425,8 @@ export function normAttackAnim(a) {
     esc: Number.isFinite(esc) && esc > 0 ? esc : 0,
     // a mode switch detaching the ability interrupts its cast (`_interruptAbilityOnDetach`; ai.js updateAlly)
     det: a.det === 1,
+    // the switches of a skill's mode that do not restart the state machine: 1 into it, 2 back to Default (ai.js restartsFsm)
+    ...(a.stay > 0 ? { stay: a.stay } : null),
     // a heal ability with `_isCont`: its heals are flagged continuous (ai.js doHeal → the 'heal' event's `cont`)
     ...(a.cont === 1 ? { cont: true } : null),
     // a 要塞's ranged swing, when its clip times differently from the melee one (ai.js attackTiming)

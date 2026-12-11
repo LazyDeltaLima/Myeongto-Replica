@@ -378,8 +378,8 @@
         "enemy_9021_acduml": [1,0,0,42897,3917047],
         "enemy_9023_acdums": [9,7,0,42591,372]
       },
-      "hooks": [1,67,6000,1615,1615,4218,4968,3861,27,40,70,67,365,50777,2188,3,22,0,1,28,0,16,129],
-      "events": {"atk":1890,"castHit":4,"deploy":41,"die":40,"dmg":4688,"engage":19,"face":121,"fx":1990,"heal":471,"hide":2,"skill":137,"spawn":56,"status":1043,"swing":1639,"tplfx":3,"voidHit":168},
+      "hooks": [1,67,6000,1615,1615,4218,4968,3861,27,40,70,67,365,50777,2189,3,22,0,1,28,0,16,129],
+      "events": {"atk":1890,"castHit":4,"deploy":41,"die":40,"dmg":4688,"engage":19,"face":121,"fx":1990,"heal":471,"hide":2,"skill":137,"spawn":56,"status":1045,"swing":1639,"tplfx":3,"voidHit":168},
       "fx": {
         "airstrike": 120,
         "appear": 1,
@@ -433,7 +433,7 @@
         "wanted": 1,
         "whitw2Drones": 480
       },
-      "snaps": "9cf0c96c 82168ac4 f3e35362 209deb51 08785853 e4d05416 36e28f75 36bfa24c 4eed6b72 0da9d022 02cf27ee 4dac86a0 b1de62e9 94deea4b 240fc708 bd9c77b0 4b76688a 905bf9f4 236e3262 d1640cde"
+      "snaps": "9cf0c96c fc702009 3092f88b f2b5db50 62e49cde 9ebae0e3 95fdfcdc 62644159 0ed44087 d36b002b 004988ef cf3bd38d 8776aaf3 0b60ac41 81ca0a8e aea78f5e bbee8100 2c0fc0e2 09391814 845d7d1e"
     },
     "boss-boss_3-solo": {
       "about": "假想敌：管 solo pool 2000000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -1043,7 +1043,7 @@
         "wanted": 1,
         "whitw2Drones": 484
       },
-      "snaps": "1d81aaa8 b66b975a ac7e23f7 feab0d97 91379070 d6448b74 c2621c3b 7b67f44f acaad154 3602fc37 728e76e5 b2757f73 9743badd caccdb99 d0775604 25e18924 8e4580a6 f9c8740b"
+      "snaps": "1d81aaa8 b66b975a 85c495ad e636cc05 5ed2c49e bce8fa2d 642d1d6a b1290c9e de8b05fa 1afd0a45 35b58667 c9823097 54caed91 bc723595 102c69b8 bd785e11 477b9feb 8ee4fd92"
     },
     "boss-boss_7-solo": {
       "about": "“萨米的意志” solo pool 2000000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",

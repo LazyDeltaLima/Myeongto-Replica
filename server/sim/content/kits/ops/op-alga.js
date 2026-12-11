@@ -18,7 +18,7 @@
 //   debuff_duration s: 停顿 (sluggish) and alga_2[taunt] (taunt level +attack@taunt_level — 更容易受到友方攻击), which leaves every other
 //   enemy she gave it (FinishBuffsOfEveryEnemyById with the source).
 
-import { resolveHit } from '../../../ai.js';
+import { laterSpell, resolveHit } from '../../../ai.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { num, talentBb, talentGrid, skillRec, up, installAura, instantKind } from '../shared/tier1.js';
@@ -61,11 +61,11 @@ export default {
     const secondStrike = ({ battle, unit, target }) => {
       if (!target) return;
       const prof = { ...battle.effectiveProfile(unit), skillOnHit: null };
-      const attackId = battle._attackSeq, seq = unit.deploySeq;
-      battle.after(S1_DELTA, (b) => {
-        if (!target.alive || !unit.alive || !unit.deployed || unit.deploySeq !== seq || !unit.canAct) return;
+      const attackId = battle._attackSeq;
+      laterSpell(battle, unit, S1_DELTA, (b) => {
+        if (!target.alive) return;
         resolveHit(b, unit, prof, target, { isSkill: true, index: 0, attackId }, target.x, target.y);
-      }, { owner: unit });
+      });
     };
     return {
       trait: { priority: 'eliteAtk' },

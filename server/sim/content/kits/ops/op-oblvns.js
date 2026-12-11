@@ -44,7 +44,7 @@
 import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { dirVec } from '../../../dir.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
-import { attackTiming } from '../../../ai.js';
+import { attackTiming, laterSpell } from '../../../ai.js';
 import { talentBb, alliesInGridOf, installAura } from '../shared/tier1.js';
 import { hypot, atan2, sin, cos } from '../../../detmath.js';
 /** @import { KitFns, KitFn, KitSkill, KitChess, KitDef } from '../shared/tier1.js' */
@@ -317,7 +317,8 @@ function sakiko(bb, chess, def) {
         },
         onStrike({ battle, unit }) {   // (RangedAlways / RangedMulti `_selectTargetTiming` 1)
           const scales = [bb.atk_scale, bb.atk_scale_2, bb.atk_scale_3, bb.atk_scale_4, bb.atk_scale_5, bb.atk_scale_6, bb.atk_scale_7, bb.atk_scale_8].map((v) => num(v));
-          const seq = unit.deploySeq, fanAngle = num(bb.angle, 15), gap = num(unit.mem.s1Gap, S1_GAP.multi * castScale(unit));
+          // (the cast's Skill state ended before its action ran out — a stun, a freeze —: the notes still to come end with it)
+          const seq = unit.deploySeq, until = unit.skillStateUntil ?? 0, fanAngle = num(bb.angle, 15), gap = num(unit.mem.s1Gap, S1_GAP.multi * castScale(unit));
           // local patch 2026-10-06: 8 notes (client projectile_chr_oblvns_s1_1…8), one spell each S1_GAP apart: each spell
           // picks again (`_selectTargetTiming` 1 BEFORE_SPELL_START) the one enemy her attack would (selector HATRED_DES,
           // `_maxNum` 1 — until 2026-12-06 the notes went round the enemies of her range), the
@@ -330,7 +331,7 @@ function sakiko(bb, chess, def) {
           // 2026-10-11: the official sign; until then the mirror image). [ASSUMED: battle world x = column, y = row (screen
           // up), height −z — the premise of that sign, not checked on screen.] Here + = counter-clockwise (spawnNote).
           scales.forEach((s, i) => battle.after(gap * i, () => {
-            if (unit.deploySeq !== seq || !live(unit)) return;
+            if (unit.deploySeq !== seq || !live(unit) || !unit.canAct || (unit.skillStateUntil ?? 0) < until) return;
             const pool = inRange(battle, unit);
             const amount = unit.s.atk * s;
             spawnNote(battle, unit, { mode: 's1', target: pool.length ? sortEnemyTargets(battle, unit, pool, null)[0] : null, deg: -fanAngle * (2 * ((2 * i + 1) / 16) - 1), fan: i + 1,
@@ -384,26 +385,24 @@ function sakiko(bb, chess, def) {
           P.list = P.list.filter((p) => !mine.includes(p));
           const mode = modeOf(unit), w = Math.max(1, num(battle.effectiveProfile(unit)?.hits, 1));
           const cachedAtk = { atk: unit.s.atk, atkScaleMul: unit.s.atkScaleMul };
-          const twice = feverTwice(battle, unit), s3 = s3On(unit), seq = unit.deploySeq;
+          const twice = feverTwice(battle, unit), s3 = s3On(unit);
           for (const p of mine) {
             /** @type {Projectile & { cachedAtk?: unknown }} */ (p).cachedAtk = cachedAtk;
             spawnNote(battle, unit, { mode, target: p.target, w, hit: (t, n) => p.onHit?.({ battle, projectile: p, target: t, x: n.x, y: n.y }) });
             // S3: the RangedMulti's spell 2 (S3_GAP.piano × the swing's scale) — its own note, at the same target, the ATK cached as it leaves
-            if (s3) battle.after(S3_GAP.piano * attackTiming(unit).scale, () => {
-              if (unit.deploySeq !== seq || !live(unit) || !unit.canAct || !s3On(unit)) return;
+            if (s3) laterSpell(battle, unit, S3_GAP.piano * attackTiming(unit).scale, () => {
               const again = { cachedAtk: { atk: unit.s.atk, atkScaleMul: unit.s.atkScaleMul } };
               spawnNote(battle, unit, { mode, target: p.target && noteTargetOk(p.target) ? p.target : null,
                 hit: (t, n) => p.onHit?.({ battle, projectile: again, target: t, x: n.x, y: n.y }) });
-            }, { owner: unit });
+            });
             // S2 in Fever: the spell 2 of the same attack (FEVER_GAP) — its own note, with the ATK cached as it leaves
-            if (twice) battle.after(FEVER_GAP * attackTiming(unit).scale, () => {
-              if (unit.deploySeq !== seq || !live(unit) || !unit.canAct) return;
+            if (twice) laterSpell(battle, unit, FEVER_GAP * attackTiming(unit).scale, () => {
               const pool = inRange(battle, unit);
               let target = p.target && noteTargetOk(p.target) && pool.includes(p.target) ? p.target : null;
               if (!target && pool.length) target = sortEnemyTargets(battle, unit, pool, null)[0] ?? null;
               const again = { cachedAtk: { atk: unit.s.atk, atkScaleMul: unit.s.atkScaleMul } };
               spawnNote(battle, unit, { mode, target, hit: (t, n) => p.onHit?.({ battle, projectile: again, target: t, x: n.x, y: n.y }) });
-            }, { owner: unit });
+            });
           }
         }, { owner: unit });
         // 持续攻击 (local patch): the step's attack loop (ai.js updateAlly, before 'tick') found no target — attack anyway.
@@ -436,11 +435,9 @@ function sakiko(bb, chess, def) {
           // S2 in Fever / S3: RangedAlways' spell 2 (FEVER_GAP / S3_GAP.blank — no clip, so unscaled)
           const s3 = s3On(unit), gap2 = feverTwice(battle, unit) ? FEVER_GAP : s3 ? S3_GAP.blank : 0;
           if (gap2 > 0) {
-            const seq = unit.deploySeq;
-            battle.after(gap2, () => {
-              if (unit.deploySeq !== seq || !live(unit) || !unit.canAct || (s3 && !s3On(unit))) return;
+            laterSpell(battle, unit, gap2, () => {
               spawnNote(battle, unit, { mode: blankMode, w: hits, blank: true, hit: blankHit(unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1)) });
-            }, { owner: unit });
+            });
           }
           if (s3) s3Organ(battle, unit, S3_GAP.organAfterBlank);   // S3: + 2 organ notes (_s3_mag) as its buff ends
           const sk = unit.skill;   // attack-type SP, as for any attack that is not a skill attack (skills.js onAttackPerformed)

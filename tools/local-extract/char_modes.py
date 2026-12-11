@@ -6,7 +6,8 @@ where n is the mode's index in the character prefab's `_modes` list (charpack/ch
 modes in prefab order, e.g. 维什戴尔 [Default, S2, S2_Overload, S3] → S3's attacks sound `attack.3`). Which skill a mode
 belongs to is in its name (`S<n>` + optional suffix), unless the skill's own prefab says otherwise: `skillMode`
 [mode | null per skill] from the switch_mode buff in battle/prefabs/[uc]skills.ab (莫斯提马 [Default, S2]: S3 → 1); `skillEnd` [mode | null
-per skill] = the mode the skill's buff switches to as it ends (config/buff_template_holder.ab, 蒂比 S2 → S2_Landing). audio_data.json does not carry this order, so the asset plan
+per skill] = the mode the skill's buff switches to as it ends (config/buff_template_holder.ab, 蒂比 S2 → S2_Landing). `noRestart` [[mode, …]
+per skill] = the modes its buffs switch to without restarting the operator's state machine (skill_no_restarts). audio_data.json does not carry this order, so the asset plan
 (tools/assets/plan.mjs) reads it from tools/assets/local-char-modes.json, which this script writes — with the projectile
 keys each mode's attack fires (`_projectileKey` under Modes/<name>/: a ranged mode's impact sound is its projectile's bank
 `battle.ON_PROJECTILE_HIT.<key>`):
@@ -332,6 +333,63 @@ def skill_switches(cid, prefabs, stree, templates):
         for k in seen:
             _switch_modes(templates[k], acc)
         out.append(sorted(acc))
+    return out if any(out) else None
+
+
+def _mode_switches(o, acc):
+    """Add (mode, restart, from the blackboard) of every SwitchMode node under `o`: mode 0 = back to Default (`_restoreDefault`, a fixed
+    `_modeIndex` 0); from the blackboard: the one its buff names there, `_modeIndex` without one."""
+    if isinstance(o, dict):
+        if str(o.get('$type', '')).endswith('+SwitchMode'):
+            back = bool(o.get('_restoreDefault'))
+            acc.add((0 if back else o.get('_modeIndex'), bool(o.get('_restartFSM')), not back and bool(o.get('_loadModeFromBlackboard'))))
+        for v in o.values():
+            _mode_switches(v, acc)
+    elif isinstance(o, list):
+        for v in o:
+            _mode_switches(v, acc)
+
+
+def _buff_modes(o, acc):
+    """Add to `acc` {template key: {blackboard `mode`, …}} of the buffs a skill prefab's typetree `o` names."""
+    if isinstance(o, dict):
+        tk = o.get('templateKey')
+        if isinstance(tk, str):
+            for b in o.get('blackboard') or []:
+                if isinstance(b, dict) and b.get('key') == 'mode':
+                    acc.setdefault(tk, set()).add(int(b['value']))
+        for v in o.values():
+            _buff_modes(v, acc)
+    elif isinstance(o, list):
+        for v in o:
+            _buff_modes(v, acc)
+
+
+def skill_no_restarts(cid, prefabs, stree, templates, attack=None):
+    """[[mode index, …] per skill], None when every list is empty — the modes a skill's buffs switch the operator to WITHOUT restarting
+    her state machine (SwitchMode `_restartFSM` 0; 0 = the switch back to Default as the skill ends): her attack state goes on, so the
+    new mode's first swing is no first attack (its ThreePart begin clip is not played). A toggle skill switches by itself
+    (ToggleSkill `_switchToMode`, its own `_restartFSM`: 실버애쉬 S2, 마운틴 S2). The common templates are switch_mode (neither
+    switch restarts) and switch_mode_restart_fsm (both do). A mode some buff of the skill also switches to with a restart is not
+    listed (锡人 S1: his passive buff's restart comes first, the other switch finds him in that mode already). A mode number the
+    prefab does not give is the one the skill's attacks read (`attack`: skill_attack_modes), else the node's own (巫恋 S1's switch_mode: 1)."""
+    out = []
+    for pid, seen in zip(prefabs, skill_templates(cid, prefabs, stree, templates)):
+        named = {}
+        for d in skill_switches._by.get(pid, []) if pid else []:
+            _buff_modes(d, named)
+        stay, again = set(), set()
+        for d in skill_switches._by.get(pid, []) if pid else []:
+            if isinstance(d.get('_switchToMode'), int) and not d.get('_useAbilityHandleToggle'):
+                to = {d['_switchToMode'], 0} | ({d['_downMode']} if d.get('_switchToModeDown') else set())
+                (again if d.get('_restartFSM') else stay).update(n for n in to if n >= 0)
+        for k in seen:
+            acc = set()
+            _mode_switches(templates[k], acc)
+            for n, restart, read in acc:
+                own = (named.get(k) or [(attack or {}).get(pid) or n]) if read else [n]
+                (again if restart else stay).update(own)
+        out.append(sorted(stay - again))
     return out if any(out) else None
 
 
@@ -1941,6 +1999,9 @@ def main():
                   for x, p in zip(skill_switches(cid, pids, stree, templates) or [[] for _ in pids], pids)]
             if any(sw):
                 m['switchTo'] = [[n for n in x if n < len(m['modes'])] for x in sw]
+            nr = skill_no_restarts(cid, pids, stree, templates, attack_modes)
+            if nr:
+                m['noRestart'] = [[n for n in x if n < len(m['modes'])] for x in nr]
             # (2026-11-10) the mode a skill's template picks when the operator was deployed facing down (down_switches: 机械师
             # mcnist_s_2_mode 2 S2 / 3 S2_Down, 褐果 chnut_s_2[switch_mode]) — fxgame.js downOf, as a summon's
             down = {}

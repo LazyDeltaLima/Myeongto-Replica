@@ -2,7 +2,7 @@
 // Conventions of the tier-1 kits: ../shared/tier1.js; kit contract and rules: ../README.md.
 
 import { num, talentBb, traitBb, cheb, onHitBy, skillBbOf } from '../shared/tier1.js';
-import { throwBoomerang } from '../../../ai.js';
+import { laterSpell, throwBoomerang } from '../../../ai.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -21,16 +21,14 @@ function extraBoomerangs(extra) {
   return (battle, unit, targets) => {
     const prof = battle.effectiveProfile(unit);
     const attackId = battle._attackSeq;   // the attack just performed (performAttack numbers it)
-    const seq = unit.deploySeq;
     for (let n = 1; n <= extra; n++) {
-      battle.after(S2_TRIGGER_DELTA * n, (b) => {
-        if (!unit.alive || !unit.deployed || unit.deploySeq !== seq || !unit.canAct) return;
+      laterSpell(battle, unit, S2_TRIGGER_DELTA * n, (b) => {
         targets.forEach((t, index) => {
           if (!t || !t.alive || !(t.side === 'enemy' || b.isAllyTarget(t))) return;
           b.fx('caperBoomerang2', { x: unit.x, y: unit.y, id: unit.id, tgt: t.id, n });
           throwBoomerang(b, unit, prof, t, { isSkill: true, index, attackId, energy: 0 });
         });
-      }, { owner: unit });
+      });
     }
   };
 }

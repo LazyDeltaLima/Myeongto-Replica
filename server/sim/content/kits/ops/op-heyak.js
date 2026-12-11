@@ -49,7 +49,7 @@ import { num, talentBb, traitBb, skillRec, statBuff, batMod, giveSp, onHitBy, up
 import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { dirVec, rotateOffset } from '../../../dir.js';
 import { hitRect } from '../../../body.js';
-import { performAttack } from '../../../ai.js';
+import { laterSpell, performAttack } from '../../../ai.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -252,19 +252,18 @@ export default {
             if (burst || ctx.attacker !== unit || !unit.skill?.active || !ctx.targets.length) return;
             const first = pick(ctx.profile);
             if (first) ctx.targets = [first];
-            const seq = unit.deploySeq, prof = ctx.profile;
+            const prof = ctx.profile;
             /** @param {number} left */
             const shot = (left) => {
-              if (!up(unit) || unit.deploySeq !== seq || !unit.canAct) return;
               const e = pick(prof);
               if (e) {
                 burst = true;
                 performAttack(battle, unit, prof, [e], { noAmmo: true, spell: shots - left });   // the cast's spell 1 … 8
                 burst = false;
               }
-              if (left > 1) battle.after(SHOT_GAP, () => shot(left - 1), { owner: unit });
+              if (left > 1) laterSpell(battle, unit, SHOT_GAP, () => shot(left - 1));
             };
-            if (shots > 1) battle.after(SHOT_GAP, () => shot(shots - 1), { owner: unit }); // loop-cap: textCount burst
+            if (shots > 1) laterSpell(battle, unit, SHOT_GAP, () => shot(shots - 1)); // loop-cap: textCount burst
           }, { owner: unit });
           onHitBy(battle, unit, (ctx) => {
             const d = ctx.dmg;

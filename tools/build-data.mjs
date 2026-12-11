@@ -3475,8 +3475,8 @@ function attackModeIndex(charId, modes, i, skillMode) {
  * mode's `_replaceAnimPairs`; tools/assets/local-attack-timing.json), its length and first OnAttack frame from the Front
  * skeleton (data/assets.json `animations` / `hits`; a key the skeleton lacks under that name, also as `<key>_Loop`, falls
  * back to the clip the renderer plays for that mode — `anims.attack` / `anims.skills[i]`), the ability's timing
- * (abilityTiming), a ThreePart attack's first-attack begin (`begin` / `esc`, server/sim/ai.js attackTiming) and facing
- * (abilityFace). null when the client timing or the model is unknown (the sim then strikes as the swing starts).
+ * (abilityTiming), a ThreePart attack's first-attack begin (`begin` / `esc`, server/sim/ai.js attackTiming), its facing
+ * (abilityFace) and, for a skill's mode, the switches that do not restart the state machine (`stay`). null when the client timing or the model is unknown (the sim then strikes as the swing starts).
  */
 function opAttackAnim(ctx, charId, skillCount) {
   const t = ctx.attackTiming?.ops?.[charId];
@@ -3525,7 +3525,7 @@ function opAttackAnim(ctx, charId, skillCount) {
     return { ...clip, ...(r && (r.dur !== clip.dur || r.hit !== clip.hit || r.clip !== clip.clip) ? { ranged: r } : null), ...(c ? { combat: c } : null) };
   };
   const base = t.attack?.[0] ? withRanged(t.attack[0], clipOf(t.attack[0], sp.anims?.attack?.loop)) : null;
-  const skillMode = ctx.charModes?.[charId]?.skillMode ?? null;
+  const { skillMode = null, noRestart = null } = ctx.charModes?.[charId] ?? {};
   const skills = [];
   for (let i = 0; i < skillCount; i++) {
     const m = attackModeIndex(charId, t.modes, i, skillMode);
@@ -3536,7 +3536,11 @@ function opAttackAnim(ctx, charId, skillCount) {
     const subName = rec && m > 0 ? Object.entries(SKILL_SUB_MODES[charId] ?? {}).find(([k, n]) => k !== 'teleport' && k !== 'anchor' && isOwnSubMode(t.modes, m, n))?.[1] : null;
     const subAb = subName ? t.attack?.[t.modes.indexOf(subName)] : null;
     const sub = subAb ? withRanged(subAb, clipOf(subAb, null)) : null;
-    skills.push(rec && sub ? { ...rec, sub } : rec);
+    // the mode switches of the skill that do not restart the state machine: 1 the one into its mode, 2 the one back to Default
+    // (char_modes.py skill_no_restarts; none listed: both restart it — ai.js restartsFsm)
+    const still = noRestart?.[i] ?? [];
+    const stay = (still.includes(m) ? 1 : 0) | (still.includes(0) ? 2 : 0);
+    skills.push(rec ? { ...rec, ...(sub ? { sub } : {}), ...(stay ? { stay } : {}) } : rec);
   }
   // the clips of the other abilities of its attack group (the attack role's `signals`), with the attack ability's timing:
   // a group's children carry the same (checked on 琳琅诗怀雅's HealAlly / SpawnToken, whose turns read them: ai.js startTurn)

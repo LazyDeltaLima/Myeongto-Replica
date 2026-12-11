@@ -186,6 +186,7 @@ function tickAlly(b, u, dt) {
         u.atkCd = 0;
         u.atkCdAlt = 0;
         u.atkCombat = false;
+        if (restartsFsm(u, u.atkMode, mode)) u.atkSpell = 0;
       }
       u.atkMode = mode;
     }
@@ -261,10 +262,11 @@ function tickAlly(b, u, dt) {
   // `_combat` ability has a COMBAT state (`Character._FetchCombatTarget` finds no target without `hasCombat`): any other
   // unit attacks the enemies it blocks in its ATTACK state, so a blocked target starts no new spell
   const state = u.atkCombat ? 2 : 1;
-  const first = u.atkSpell !== state;
+  const mode = attackModeOf(u);   // (a skill cast at this check switched it: the cooldown is this mode's)
+  const first = u.atkSpell !== state || (mode !== u.atkMode && u.atkMode !== undefined && restartsFsm(u, u.atkMode, mode));
   const t = attackTiming(u, TIMING, first, prof._fortressMelee === false);
   u.atkSpell = state;
-  u.atkMode = attackModeOf(u);   // (a skill cast at this check switched it: the cooldown is this mode's)
+  u.atkMode = mode;
   u.atkSpellExit = b.time + t.action + (attackClipOf(u)?.esc ?? 0);
   u.atkCd = Math.max(u.atkCd, u.s.interval);
   const swingEv = ['swing', u.id, roundMs(t.strike), prof._fortressMelee ? 'none' : (prof.projectile || 'none')];
@@ -468,6 +470,23 @@ function faceIdle(b, u) {
 function cutSwing(u) {
   u.swing = null;
   u.castLeft = 0;
+  u.castCuts++;
+}
+
+/**
+ * A later spell of operator `u`'s attack under way — a MultiRangedAttack's / MultiMeleeAttack's shot or blow after the first,
+ * its `_triggerDelta` (`delay` s) after the one before —: they are one ability coroutine, so whatever ends the cast takes the
+ * spells still to come with it (`Ability.CleanupForNextCast` → `StopAllBattleCoroutines`): a stun or another state that
+ * cuts the attack, 缴械, a skill's Skill state, a mode switch (the skill of that mode ending included), leaving the field.
+ * docs/rules/sim.md 「일반 공격 타이밍」 「모드가 바뀌면」.
+ * @param {Battle} b @param {Unit} u @param {number} delay @param {(b: Battle) => void} fn
+ */
+export function laterSpell(b, u, delay, fn) {
+  const cuts = u.castCuts, seq = u.deploySeq, mode = attackModeOf(u);
+  return b.after(delay, () => {
+    if (!u.alive || !u.deployed || u.hidden || u.deploySeq !== seq || u.castCuts !== cuts || !u.canAct || u.s.flags.disarm || attackModeOf(u) !== mode) return;
+    fn(b);
+  }, { owner: u });
 }
 
 /**
@@ -689,6 +708,25 @@ function attackModeOf(u) {
   const sk = u.skill, a = u.def?.attackAnim;
   if (sk && sk.active && !sk.isTimed && a && 'base' in a) return a.base;
   return attackRecordOf(u);
+}
+
+/**
+ * Whether a switch of `u`'s attack mode from record `from` to `to` restarts its state machine (the SwitchMode node's
+ * `_restartFSM`; `Unit.OnSwitchMode` stops and starts the state it is in): its attack / combat state is entered anew, the
+ * target searched again and the next swing a first attack (`AttackState.OnEnter` → `_StartAttack(true)`,
+ * `CombatState.OnEnter` → `_NextCombatOrExit(true)`). Without it the state goes on and the next swing is none. The data
+ * names the switches that do not (`attackAnim.skills[i].stay`: 1 into the skill's mode, 2 back to Default; tools/
+ * local-extract/char_modes.py skill_no_restarts); a mode the running skill goes on to (`sub`) always does.
+ * @param {Unit} u
+ * @param {Record<string, any> | null | undefined} from any: an attack record of the data
+ * @param {Record<string, any> | null | undefined} to any: the same
+ */
+function restartsFsm(u, from, to) {
+  const a = u.def?.attackAnim;
+  if (!a || !('base' in a)) return false;   // (an enemy's or a summon's modes: enemyMode has its own)
+  if (to !== a.base) return !((to?.stay ?? 0) & 1);
+  const left = a.skills.find((/** @type {typeof from} */ r) => !!r && (r === from || r.sub === from));
+  return !((left?.stay ?? 0) & 2);
 }
 
 /** @typedef {{ strike: number, action: number, sel: number, begun: boolean, scale: number }} AttackTiming */

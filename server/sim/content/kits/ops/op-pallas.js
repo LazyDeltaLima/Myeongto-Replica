@@ -48,7 +48,7 @@
 import { num, talentBb, skillRec, up, alliesInGridOf } from '../shared/tier1.js';
 import { frontOf } from '../../../dir.js';
 import { hasPower } from '../shared/powers.js';
-import { resolveHit } from '../../../ai.js';
+import { laterSpell, resolveHit } from '../../../ai.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -146,11 +146,11 @@ export default {
     const secondStrike = ({ battle, unit, target }) => {
       if (!target) return;
       const prof = { ...battle.effectiveProfile(unit), skillOnHit: null };
-      const attackId = battle._attackSeq, seq = unit.deploySeq;
-      battle.after(S1_TRIGGER_DELTA, (b) => {
-        if (!target.alive || !unit.alive || !unit.deployed || unit.deploySeq !== seq || !unit.canAct) return;
+      const attackId = battle._attackSeq;
+      laterSpell(battle, unit, S1_TRIGGER_DELTA, (b) => {
+        if (!target.alive) return;
         resolveHit(b, unit, prof, target, { isSkill: true, index: 0, attackId }, target.x, target.y);
-      }, { owner: unit });
+      });
     };
     return {
       skills: {

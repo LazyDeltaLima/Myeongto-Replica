@@ -43,7 +43,7 @@
 import { COLS, TICK } from '../../../constants.js';
 import { waitTurns } from '../../../projectiles.js';
 import { sortEnemyTargets } from '../../../targeting.js';
-import { attackTiming } from '../../../ai.js';
+import { attackTiming, laterSpell } from '../../../ai.js';
 import { atDeployLimit } from '../../tokens.js';
 import { talentBb } from '../shared/tier1.js';
 import { hypot } from '../../../detmath.js';
@@ -336,10 +336,9 @@ function wisdel(bb, chess, def) {
         const pool = inRange(battle, unit).filter((e) => !e.isFlying);
         if (!pool.length) return;
         ctx.targets = [battle.rng.pick(pool)];
-        const gap = OL_GAP * attackTiming(unit).scale, seq = unit.deploySeq;
+        const gap = OL_GAP * attackTiming(unit).scale;
         /** @param {number} left */
         const shot = (left) => {
-          if (!live(unit) || unit.deploySeq !== seq || !unit.canAct) return;
           const p2 = inRange(battle, unit).filter((e) => !e.isFlying);
           const t = p2.length ? battle.rng.pick(p2) : null;
           if (t) {
@@ -350,9 +349,9 @@ function wisdel(bb, chess, def) {
               blast(battle, unit, t, { x, y, at: shocks('wisdel:s2'), scale: num(bb['attack@atk_scale_ol'], 0.7) });
             });
           }
-          if (left > 1) battle.after(gap, () => shot(left - 1), { owner: unit });
+          if (left > 1) laterSpell(battle, unit, gap, () => shot(left - 1));
         };
-        battle.after(gap, () => shot(3), { owner: unit });
+        laterSpell(battle, unit, gap, () => shot(3));
       }, { owner: unit, priority: 5 });
     },
     // the shades she owns are kept between her S3 casts; s3 flag for readers

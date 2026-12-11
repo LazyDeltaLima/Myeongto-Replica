@@ -72,7 +72,7 @@ import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
 import { isElite } from '../shared/tier6.js';
 import { FATAL_PRIO } from '../../../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
-import { resolveHit } from '../../../ai.js';
+import { laterSpell, resolveHit } from '../../../ai.js';
 /** @import { KitFns, KitChess, KitSpec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -138,11 +138,11 @@ const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 function secondStrike({ battle, unit, target }) {
   if (!target) return;
   const prof = { ...battle.effectiveProfile(unit), skillOnHit: null };
-  const attackId = battle._attackSeq, seq = unit.deploySeq;
-  battle.after(SECOND_STRIKE, (b) => {
-    if (!target.alive || !unit.alive || !unit.deployed || unit.deploySeq !== seq || !unit.canAct) return;
+  const attackId = battle._attackSeq;
+  laterSpell(battle, unit, SECOND_STRIKE, (b) => {
+    if (!target.alive) return;
     resolveHit(b, unit, prof, target, { isSkill: true, index: 0, attackId }, target.x, target.y);
-  }, { owner: unit });
+  });
 }
 /** @param {Unit | null | undefined} u */
 const s2On = (u) => !!(u && u.skill && u.skill.active && u.skill.id === S2);
