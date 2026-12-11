@@ -332,7 +332,7 @@ function tickAlly(b, u, dt) {
   // (a bolt or a shell that plain attacks wait for: no channel, the action and the flight, whichever ends later)
   if (link?.link?.bare) { if (!signal) openBareCast(b, u, link.link, action); }
   else if (link?.link) openLinkCast(b, u, link.link, /** @type {number} */ (link.dur), false);
-  u.swing = { left: strike, targets, sel: prof.strikeSel ?? t.sel, isSkill: !!prof.isSkill, signal, k: strikeK, prof };
+  u.swing = { left: strike, targets, sel: t.sel, isSkill: !!prof.isSkill, signal, k: strikeK, prof };
   if (!(strike > 1e-9)) allyStrike(b, u, prof);
 }
 
@@ -716,14 +716,15 @@ function attackModeOf(u) {
  * target searched again and the next swing a first attack (`AttackState.OnEnter` → `_StartAttack(true)`,
  * `CombatState.OnEnter` → `_NextCombatOrExit(true)`). Without it the state goes on and the next swing is none. The data
  * names the switches that do not (`attackAnim.skills[i].stay`: 1 into the skill's mode, 2 back to Default; tools/
- * local-extract/char_modes.py skill_no_restarts); a mode the running skill goes on to (`sub`) always does.
+ * local-extract/char_modes.py skill_no_restarts); a mode the running skill goes on to (`sub`) always does, and so does a
+ * summon's (allyMode: every SwitchMode node on 缪尔赛思's 流形).
  * @param {Unit} u
  * @param {Record<string, any> | null | undefined} from any: an attack record of the data
  * @param {Record<string, any> | null | undefined} to any: the same
  */
 function restartsFsm(u, from, to) {
   const a = u.def?.attackAnim;
-  if (!a || !('base' in a)) return false;   // (an enemy's or a summon's modes: enemyMode has its own)
+  if (!a || !('base' in a)) return true;   // (a summon's, allyMode; an enemy's: enemyMode)
   if (to !== a.base) return !((to?.stay ?? 0) & 1);
   const left = a.skills.find((/** @type {typeof from} */ r) => !!r && (r === from || r.sub === from));
   return !((left?.stay ?? 0) & 2);
@@ -1978,6 +1979,16 @@ export function enemyMode(b, e, mode = null, restartFsm = true) {
   if (e.castSwing) { e.castLeft = 0; b._cutAttackStand(e); e.atkStandUntil = -Infinity; }
   e.castSwing = false;
   return true;
+}
+
+/**
+ * Summon `u` is in its prefab's mode `mode` from now on (null = its Default): its attack record is that mode's (tokens.json
+ * `attackAnim.modes`, attackRecordOf) — its kit calls it where the client's buffs run `SwitchMode`. The switch itself (the
+ * swing cut, the new mode's attack ready) is updateAlly's, as an operator's.
+ * @param {Unit} u @param {string | null} [mode]
+ */
+export function allyMode(u, mode = null) {
+  u.mode = mode === u.def?.attackAnim?.mode0 ? null : mode;
 }
 
 /**

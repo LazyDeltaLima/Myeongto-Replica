@@ -92,6 +92,7 @@
 
 import { COLS, ROWS, STAGE_COLS, MOVE_SCALE, FORCED_EXIT } from '../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets, canTargetEnemy } from '../targeting.js';
+import { allyMode } from '../ai.js';
 import { atRootTile, bodyInRange } from '../body.js';
 import { hasHp } from '../damage.js';
 import { genericKit } from './generic.js';
@@ -1144,6 +1145,7 @@ function applyManifoldCopy(battle, unit, target, scale) {
   }
   battle.removeBuff(unit, 'mlyss:steal');
   unit.mem.copy = { id: target.id, defId: target.defId, ranged, scale };
+  allyMode(unit, ranged ? 'Range' : 'Melee');
   unit.mem.stolenAtk = 0;
   unit.mem.stolenDef = 0;
   unit.mem.atkCount = 0;
@@ -1159,6 +1161,7 @@ function cloneManifold(battle, clone, origin) {
   clone.markDirty();
   clone.hp = clone.s.maxHp;
   clone.mem.copy = origin.mem.copy ? { ...origin.mem.copy } : null;
+  clone.mode = origin.mode;
 }
 
 /**
@@ -1274,6 +1277,7 @@ function manifold(bb, raw, def) {
         }
         unit.mem.copy = null;
         unit.mem.mlyss = null;
+        allyMode(unit);
         const o = ownerOf(unit);
         if (o && o.profile?.sub === 'tactician') o.trait.reinforcement = unit;
         // a hand-authored 缪尔赛思 kit grants the first-deployment SP itself (it tracks her first 流形 across respawns)

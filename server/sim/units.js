@@ -142,7 +142,7 @@ export class Unit {
     this.castLeft = 0;          // the rest of the swing after its strike (ai.js: the next swing waits for it)
     this.linkCast = /** @type {import('./linkcast.js').LinkCast | null} */ (null);   // linkcast.js: the cast under way lasts until its projectiles are gone
     this.castSwing = false;     // ai.js: an enemy's `castLeft` is its normal swing's (not a skill cast's)
-    this.mode = /** @type {string | null} */ (null);           // ai.js enemyMode: an enemy's prefab mode after its first (its attack ability), null = the first
+    this.mode = /** @type {string | null} */ (null);           // ai.js enemyMode / allyMode: an enemy's or a summon's prefab mode after its first (its attack ability), null = the first (a summon's Default)
     this.atkSpell = 0;          // ai.js: the attack (1) / combat (2) state its swings run in, 0 none — the next is a first attack
     this.atkSpellExit = 0;      // ai.js endSpell: when a check with no target ends that state (last swing's end + _escapeTime)
     this.faceTgt = /** @type {Unit | null} */ (null);        // the main target its latest swing turned it to (ai.js holdFaceTarget)

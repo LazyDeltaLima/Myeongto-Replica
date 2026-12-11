@@ -3475,7 +3475,7 @@ function attackModeIndex(charId, modes, i, skillMode) {
  * mode's `_replaceAnimPairs`; tools/assets/local-attack-timing.json), its length and first OnAttack frame from the Front
  * skeleton (data/assets.json `animations` / `hits`; a key the skeleton lacks under that name, also as `<key>_Loop`, falls
  * back to the clip the renderer plays for that mode — `anims.attack` / `anims.skills[i]`), the ability's timing
- * (abilityTiming), a ThreePart attack's first-attack begin (`begin` / `esc`, server/sim/ai.js attackTiming), its facing
+ * (abilityTiming), `noClip` for an ability that plays none (ai.js attackTiming), a ThreePart attack's first-attack begin (`begin` / `esc`, server/sim/ai.js attackTiming), its facing
  * (abilityFace) and, for a skill's mode, the switches that do not restart the state machine (`stay`). null when the client timing or the model is unknown (the sim then strikes as the swing starts).
  */
 function opAttackAnim(ctx, charId, skillCount) {
@@ -3503,7 +3503,13 @@ function opAttackAnim(ctx, charId, skillCount) {
         const dur = len / speed;
         const hit = at == null ? null : Math.min(dur, at / (speed * speed));
         // (`det` 1: a mode switch that detaches this ability interrupts its cast instead of clearing it in silence — `_interruptAbilityOnDetach`, ai.js updateAlly)
-        return { clip: n, dur, ...(hit != null ? { hit } : {}), ...(speed !== 1 ? { speed } : {}), ...linkOf(ab), ...abilityTiming(ab), ...firstBegin(ab), ...abilityFace(ab), ...(ab?.det === 1 ? { det: 1 } : {}) };
+        // an ability that plays no clip (`_animKey` empty: `clip` is the stance its skill holds, whose pose the shot leaves from — opMounts):
+        // its time is the attack interval and nothing is scaled (`UpdatePlaybackSpeed` finds no clip: `m_attackTime` the cooldown, scale 1),
+        // so it strikes `_preDelay` s in, or at the end of the interval when it waits for an OnAttack event the stance lacks. One whose
+        // stance has the event keeps that clip's timing [ASSUMED, not yet checked against the client: whether the stance's own track wakes the ability —
+        // docs/rules/sim.md 「일반 공격 타이밍」]
+        const noClip = ab?.anim === '' && (ab.wait === 0 || hit == null);
+        return { clip: n, dur, ...(hit != null ? { hit } : {}), ...(noClip ? { noClip: 1 } : {}), ...(speed !== 1 ? { speed } : {}), ...linkOf(ab), ...abilityTiming(ab), ...firstBegin(ab), ...abilityFace(ab), ...(ab?.det === 1 ? { det: 1 } : {}) };
       }
     }
     return null;
@@ -3644,7 +3650,10 @@ const tokenSpine = (ctx, tokenId) => ctx.manifest?.tokens?.[tokenId]?.spineLocal
  * default one — never a skin variant, `spineVariant`: a skin times nothing, docs/rules/sim.md 「일반 공격 타이밍」; such a
  * summon without its local model stops the build: add it to tools/local-extract/extract.py TOKEN_SPINES). An ability that plays no clip of the
  * skeleton waits for no frame: its strike comes when the wait for it runs out, the ability's time — `noClip: 1`, server/sim/ai.js
- * attackTiming. null when its prefab has no attack ability (it never attacks in the client) or was not read.
+ * attackTiming. `modes` { mode name: record | null } = the attacks of the prefab's other modes that differ from Default's, each with
+ * its `_combat` ability's record (`combat`) when it has one, as an enemy's (enemyModeAnims) — used once its kit says which mode
+ * it is in (server/sim/ai.js allyMode: 缪尔赛思's 流形). null when its prefab has no attack ability (it never attacks in the client) or
+ * was not read.
  */
 function tokenAttackAnim(ctx, tokenId) {
   const t = ctx.attackTiming?.tokens?.[tokenId];
@@ -3657,17 +3666,24 @@ function tokenAttackAnim(ctx, tokenId) {
       + 'tools/local-extract/extract.py TOKEN_SPINES, extract it and run node tools/fetch-assets.mjs --local-spines --offline');
   }
   const sp = tokenSpine(ctx, tokenId);
-  const dur = ab.anim ? sp?.animations?.[ab.anim] : null;
   // `born`: its prefab's `_useRealBornTimeFromAnim` — the born state lasts the Born clip (the skeleton's Start), not 1 s; a model with no
   // Born clip has no born state: `PlayBornAnimationAndEffect` calls its `noBornAnimationFallBack`, the state's `_OnLocate`, at once (server/sim/constants.js BORN_TIME)
   const startClip = sp?.animations?.Start;
   const born = t.realBorn && typeof startClip === 'number' && startClip > 0 ? { born: startClip }
     : sp?.animations && Object.keys(sp.animations).length && startClip == null ? { born: 0 } : {};
-  const timing = { ...abilityTiming(ab), ...abilityFace(ab), ...(ab.det === 1 ? { det: 1 } : {}), ...born };
-  if (!(typeof dur === 'number' && dur > 0)) return { noClip: 1, ...timing };
-  const h = sp.hits?.[ab.anim];
-  const hit = Array.isArray(h) && Number.isFinite(h[0]) ? Math.min(dur, Math.max(0, h[0])) : null;
-  return { clip: ab.anim, dur, ...(hit != null ? { hit } : {}), ...timing };
+  const record = (a, extra = {}) => {
+    const dur = a.anim ? sp?.animations?.[a.anim] : null;
+    const timing = { ...abilityTiming(a), ...abilityFace(a), ...(a.det === 1 ? { det: 1 } : {}), ...extra };
+    const combat = a.combat ? { combat: record(a.combat) } : {};
+    if (!(typeof dur === 'number' && dur > 0)) return { noClip: 1, ...timing, ...combat };
+    const h = sp.hits?.[a.anim];
+    const hit = Array.isArray(h) && Number.isFinite(h[0]) ? Math.min(dur, Math.max(0, h[0])) : null;
+    return { clip: a.anim, dur, ...(hit != null ? { hit } : {}), ...timing, ...combat };
+  };
+  const plain = JSON.stringify(record(ab));
+  const modes = Object.fromEntries(t.modes.map((name, i) => [name, t.attack[i] ? record(t.attack[i]) : null])
+    .filter(([name, r]) => name !== 'Default' && JSON.stringify(r) !== plain));
+  return { ...record(ab, born), ...(Object.values(modes).some(Boolean) ? { mode0: 'Default', modes } : {}) };
 }
 
 /**

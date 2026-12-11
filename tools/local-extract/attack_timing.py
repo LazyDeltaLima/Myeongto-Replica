@@ -72,11 +72,7 @@ FIELDS = {
     # 1: a mode switch that detaches the ability cuts its swing (`Ability.DoDetach`); 0: the swing plays out
     '_interruptAbilityOnDetach': 'det',
 }
-# the ability that makes a mode's normal attack, by its path under the mode (first match wins); then the first child of
-# Body/Attack, Body/Combat (alternatives such as 维什戴尔 Attack_A/B/C: the first by name stands for all)
-DIRECT = ('Body/Attack', 'Body/Combat', 'Attack', 'Combat', 'Body/Heal')
-NESTED = ('Body/Attack/', 'Body/Combat/', 'Attack/')
-# abilities that are no normal attack (talents, skill-triggered and general abilities)
+# abilities that are no normal attack (talents, skill-triggered and general abilities; op_projectiles.py)
 NOT_ATTACK = re.compile(r'(^|/)(GeneralAbilities|Talents|Trigger|Skills|CommonAbilities)(/|$)')
 # the facing flags in the order DealWithFaceDirection tests them → `face` 1..4 (0: none set)
 FACE_FLAGS = ('_faceToTarget', '_faceToDefault', '_faceToFront', '_faceToFirstCastTarget')
@@ -108,23 +104,22 @@ def ability(d):
     return out
 
 
-def pick(cands):
-    """The normal-attack ability among {relative path: fields} of one mode, or None. A direct ability without a clip of
-    its own (维什戴尔 S3 `Body/Attack`, a selector over MainAttack / AimEff) gives way to its descendants — the shallowest
-    first, those named Attack / Combat first (年 `Body/Attack/children/Attack_1`); then any other ability of the mode
-    named Attack (白铁 `Body/M0FunnelsNormalAttack`) outside its talents / triggers / general abilities."""
-    direct = next((cands[rel] for rel in DIRECT if rel in cands), None)
-    if direct is not None and direct.get('anim'):
-        return direct
-    for pre in NESTED:
-        sub = [r for r in cands if r.startswith(pre) and cands[r].get('anim')]
-        # (`FirstAttack`: only while its buff holds, branch_s_2[first] — the mode's other attacks are the child beside it)
-        sub.sort(key=lambda r: (r.count('/'), r.rsplit('/', 1)[-1] == 'FirstAttack', not re.search(r'attack|combat', r.rsplit('/', 1)[-1], re.I), r))
-        if sub:
-            return cands[sub[0]]
-    other = sorted((r for r in cands if cands[r].get('anim') and re.search(r'attack|combat', r, re.I) and not NOT_ATTACK.search(r)),
-                   key=lambda r: (r.count('/'), r))
-    return cands[other[0]] if other else direct
+def pick(cands, ptr):
+    """The record of the ability a mode's pointer `ptr` (mode_pointers) names among `cands` (under()), or None for one that
+    is no animated ability and holds none (EmptyAbility, EmptyActiveAbility, an aura heal). A pointed ability without a clip
+    of its own (维什戴尔 S3 `Body/Attack`, a selector over MainAttack / AimEff; 琳琅诗怀雅 S1 `Body/Trigger`, HealAlly before
+    Attack) gives way to the abilities below it: the shallowest first, those named Attack / Combat first (年
+    `Body/Attack/children/Attack_1`; alternatives such as 维什戴尔 Attack_A/B/C: the first by name stands for all)."""
+    if not ptr:
+        return None
+    rel, pid, _ = ptr
+    a = cands.by_pid.get(pid)
+    if a is not None and a.get('anim'):
+        return a
+    sub = [r for r in cands if r.startswith(rel + '/') and cands[r].get('anim')]
+    # (`FirstAttack`: only while its buff holds, branch_s_2[first] — the mode's other attacks are the child beside it)
+    sub.sort(key=lambda r: (r.count('/'), r.rsplit('/', 1)[-1] == 'FirstAttack', not re.search(r'attack|combat', r.rsplit('/', 1)[-1], re.I), r))
+    return cands[sub[0]] if sub else a
 
 
 def mode_paths(tree):
@@ -174,10 +169,18 @@ def put_traces(links, clients_):
         sys.exit('no projectile prefab for ' + ', '.join(sorted({x['proj'] for x in left})))
 
 
+class Abilities(dict):
+    """under(): {path relative to the mode: fields of the first animated ability on that GameObject}; `by_pid` = {PathID: fields}
+    of every one (缪尔赛思's 流形 holds its Melee mode's `_attack` and `_combat` on two GameObjects of one name)."""
+    def __init__(self):
+        super().__init__()
+        self.by_pid = {}
+
+
 def under(tree, base, links=False):
-    """{path relative to `base`: ability fields} of the animated abilities below GameObject `base` (`links`: with link_fields)."""
-    out, three, turns = {}, {}, {}
-    for gp, d, _ in tree:
+    """Abilities of the animated abilities below GameObject `base` (`links`: with link_fields)."""
+    out, three, turns, recs = Abilities(), {}, {}, []
+    for gp, d, pid in tree:
         if not gp.startswith(base + '/'):
             continue
         rel = gp[len(base) + 1:]
@@ -187,6 +190,8 @@ def under(tree, base, links=False):
             if links:
                 a.update(link_fields(d, [x for g, x, _ in tree if g == gp]))
             out.setdefault(rel, a)
+            out.by_pid[pid] = a
+            recs.append((rel, a))
         # a ThreePartOneshotAnimation / CycleThreePartAnimation beside it plays the clips and sets their speed
         if isinstance(d.get('_oneshotAnim'), str) and d['_oneshotAnim']:
             three.setdefault(rel, d)
@@ -197,7 +202,7 @@ def under(tree, base, links=False):
             first = next((g.get('anim') for g in rg if isinstance(g, dict) and isinstance(g.get('anim'), str) and g['anim']), None)
             if first:
                 turns.setdefault(rel, (d['_sourceAnimKey'], first))
-    for rel, a in out.items():
+    for rel, a in recs:
         esc = a.pop('_esc', None)
         turn = turns.get(rel)
         if turn and a.get('anim') == turn[0]:
@@ -329,30 +334,35 @@ def all_token_ids():
 
 
 def modes_entry(tree):
-    """{ modes, attack } of a prefab's GameObjects: the attack ability of each of its `_modes`, or None without modes."""
+    """{ modes, attack } of a prefab's GameObjects: the attack ability of each of its `_modes`, or None without modes. The
+    abilities are the ones the mode's UnitMode points at (mode_pointers), never found by name: `_attack` the record, and a
+    separate `_combat` its `combat` (its own cooldown and clip, used while the unit blocks: Character._FetchCombatTarget;
+    docs/rules/sim.md 「일반 공격 타이밍」 「한 모드의 공격·저지 능력」). None for a mode without `_attack` or one whose `_attack` is
+    no animated ability (pick). A mode that never attacks by itself (its `_attackTrigger` a NeverTrigger: a buff casts the
+    ability — 杰克 S2's StrikeBack, 信仰搅拌机 S3's S3Attack) has its record all the same: the mode is switched to, and its kit
+    says when it strikes."""
     modes = mode_paths(tree)
     if not modes:
         return None
     attack = []
     for p in modes:
-        cands = under(tree, p, links=True) if p else {}
-        a = pick(cands) if p else None
+        ptrs = mode_pointers(tree, p) if p else None
+        if ptrs is None:
+            raise SystemExit(f'{p or modes}: a mode without a UnitMode, or whose `_attack` / `_combat` lead out of it: read which ability attacks')
+        cands = under(tree, p, links=True)
+        a = pick(cands, ptrs['attack'])
+        c = pick(cands, ptrs['combat']) if ptrs['combat'] and ptrs['combat'][1] != (ptrs['attack'] or (None, None))[1] else None
+        c = c if c and c.get('anim') else None
+        if c and not a:
+            raise SystemExit(f'{p}: a `_combat` ability beside no `_attack`: read how it attacks before timing it')
         # a 要塞's group: `pick` takes its melee child, a ranged swing plays `Body/Attack/RangedAttack`'s clip
         ranged = cands.get('Body/Attack/RangedAttack')
         if a and ranged and ranged.get('anim') and ranged.get('anim') != a.get('anim'):
             a = {**a, 'ranged': ranged}
         # the mode's `_replaceAnimPairs` (维什戴尔 S2: Attack → Skill_2_Loop) rename the clip it plays
         renamed = mode_renamer(tree, p)
-        a = renamed(a)
-        # a mode with both a `_attack` and a `_combat` ability (`Body/Attack…` and `Body/Combat…`): the second holds its own
-        # cooldown and clip, used while the unit blocks (Character._FetchCombatTarget; docs/rules/sim.md 「일반 공격 타이밍」).
-        # (`pick` takes a direct Body/Combat over the children of an Attack group with no clip of its own: 丰川祥子 `RangedMulti`)
-        side = lambda name: {r: v for r, v in cands.items() if r == f'Body/{name}' or r.startswith(f'Body/{name}/')}
-        attack_ab, combat_ab = pick(side('Attack')) if side('Attack') else None, pick(side('Combat')) if side('Combat') else None
-        if attack_ab and attack_ab.get('anim') and combat_ab and combat_ab.get('anim'):
-            a = {**renamed(attack_ab), 'combat': renamed(combat_ab)}
-        attack.append(a)
-    return {'modes': [p.split('/')[-1] if p else '?' for p in modes], 'attack': attack}
+        attack.append({**renamed(a), 'combat': renamed(c)} if a and c else renamed(a))
+    return {'modes': [p.split('/')[-1] for p in modes], 'attack': attack}
 
 
 def mode_hooker(tree, p):
@@ -411,8 +421,7 @@ def mode_pointers(sub, base):
     blocked attack (`UnitMode._InitAbilities`; `Unit.get_attack` / `get_combat` read those fields, `Unit.hasAttack` /
     `hasCombat` whether they are set) —, or None when the mode has no UnitMode or a pointer leads out of `base` (to another
     file or GameObject: not read, the names stand). The pointer may be at a group without a clip of its own (its first
-    child stands for it, as for the names: enemy_mode_abilities). under() keeps the first animated ability of a
-    GameObject: a pointer at another one stops the run (no enemy has one now)."""
+    child stands for it, as for the names: enemy_mode_abilities, pick)."""
     by_pid = {pid: (gp, d) for gp, d, pid in sub}
     um = next((d for gp, d, _ in sub if gp == base and (isinstance(d.get('_attack'), dict) or isinstance(d.get('_combat'), dict))), None)
     if um is None:
@@ -427,10 +436,6 @@ def mode_pointers(sub, base):
         gp, d = by_pid.get(pid, (None, None)) if not ref.get('m_FileID') else (None, None)
         if not gp or not gp.startswith(base + '/'):
             return None
-        if ability(d) is not None:
-            first = next(p for g, dd, p in sub if g == gp and ability(dd) is not None)
-            if first != pid:
-                raise SystemExit(f'{base}: its `_{key}` is not the first animated ability on {gp} — under() reads only that one')
         out[key] = (gp[len(base) + 1:], pid, ((d or {}).get('m_Script') or {}).get('m_PathID') == EMPTY_ANIMATED)
     return out
 
@@ -454,7 +459,7 @@ def enemy_mode_abilities(cands, renamed=lambda ab: ab, chans=None, ptrs=None):
     found_rel = lambda names: next((n for n in names if n in cands), None) or next(
         (r for r in sorted(cands) if any(r.startswith(n + '/') and '/' not in r[len(n) + 1:] for n in names)), None)
     # (a pointer at a group: its first child, as the names find one)
-    at = lambda rel: cands[rel] if rel in cands else cands.get(found_rel((rel,)) or '')
+    at = lambda p: cands.by_pid.get(p[1]) or cands.get(found_rel((p[0],)) or '')
     rel_of = {key: found_rel(names) for key, names in (('combat', ('Body/Combat', 'Combat')), ('attack', ('Body/Attack', 'Attack')))}
     by_name = {key: cands[rel] if rel else None for key, rel in rel_of.items()}
     for key in ('combat', 'attack'):
@@ -468,7 +473,7 @@ def enemy_mode_abilities(cands, renamed=lambda ab: ab, chans=None, ptrs=None):
         att, com = ptrs.get('attack'), ptrs.get('combat')
 
         def by_ptr(key, p):
-            a = at(p[0]) if p else None
+            a = at(p) if p else None
             if a is None:
                 return None
             ch = (chans or {}).get(key)

@@ -50,6 +50,17 @@ test('data: a summon with an attack ability in its prefab carries it, the clip b
   assert.ok(clips >= 8 && none >= 8, `${clips} with a clip, ${none} with no attack ability`);
 });
 
+test('data: a summon\'s later modes carry the abilities their UnitMode points at (缪尔赛思\'s 流形: `_attack` and `_combat` on two GameObjects of one name)', () => {
+  const { modes, mode0, ...dflt } = all.token_10030_mlyss_wtrman.attackAnim;
+  assert.equal(mode0, 'Default');
+  assert.equal(dflt.combat, undefined, 'Default: one ability');
+  assert.equal(modes.Recharge, null);
+  const clips = Object.fromEntries(Object.entries(modes).filter(([, r]) => r).map(([m, r]) => [m, [r.clip, r.combat?.clip ?? null]]));
+  assert.deepEqual(clips, { Melee: ['A_Attack', 'A_Combat'], Range: ['B_Attack', 'B_Combat'], Range_S2: ['B_Attack_2', null], Melee_S3: ['A_Attack', 'A_Combat'] },
+    'tools/local-extract/attack_timing.py modes_entry (docs/rules/sim.md 「일반 공격 타이밍」 「한 모드의 공격·저지 능력」)');
+  assert.equal(modes.Range_S2.sel, 1, '`_selectTargetTiming` 1');
+});
+
 test('the swing scales as an operator\'s: no bound (“小自在”), bound 1 (黄金盟誓), a deploy-direction facing (“打字机”)', () => {
   const dusk = timed('token_10015_dusk_drgn', 1.9);
   near(dusk.action, 1.9, '“小自在” _maxAnimScale -1: the 1 s clip stretched to its interval');

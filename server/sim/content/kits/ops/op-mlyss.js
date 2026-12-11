@@ -6,6 +6,7 @@ import {
   enemiesIn,
 } from '../shared/tier6.js';
 import { holdProtect } from '../shared/tier1.js';
+import { allyMode } from '../../../ai.js';
 import { hasPower } from '../shared/powers.js';
 import { FORCED_EXIT } from '../../../constants.js';
 /** @import { KitFns, KitFn, KitSkill, KitChess, Bb } from '../shared/tier1.js' */
@@ -37,6 +38,19 @@ const TAC_EXITS = new Set(['killed', 'retreat', FORCED_EXIT]);
 
 // ------------------------------------------------------------------------------------------------------------------
 // 缪尔赛思 chess_char_6_11 (战术家) — S3 浅层非熵适应; 净水即生命 (流形); 开源节流; module 梳妆流形
+
+/**
+ * The prefab mode of her 流形 or split copy `t` (its attack abilities: ai.js allyMode): Default until it copies, then Melee or
+ * Range — Melee_S3 while she holds mlyss_s_3[buff], Range_S2 while she holds mlyss_s_2[buff] (the switch and reborn buffs'
+ * CheckHostContainsBuff; her skill switches the ones standing as it starts and back as it ends). `running` = her running skill.
+ * Melee, Melee_S3 and Range hold a `_combat` of their own beside `_attack` (a blocked enemy, its own cooldown), Range_S2 does not
+ * and takes its target at the strike (`_selectTargetTiming` 1).
+ * @param {Unit} t @param {string | null} running
+ */
+function manifoldMode(t, running) {
+  const m = t.mem.mlyss;
+  allyMode(t, !m ? null : m.ranged ? (running === 'skchr_mlyss_2' ? 'Range_S2' : 'Range') : running === 'skchr_mlyss_3' ? 'Melee_S3' : 'Melee');
+}
 
 /**
  * 流形 copy (token talent "复制目标90%的生命值、攻击力、防御力、法抗，以及阻挡数、攻击间隔、攻击范围、初始伤害类型（不攻击、
@@ -136,6 +150,7 @@ function mlyss(bb, chess, def) {
   /** @param {Battle} battle @param {Unit} unit @param {Unit} t @param {Unit} src */
   const copyFrom = (battle, unit, t, src) => {
     copyInto(battle, t, src, num(tokTal(t, 'scale').scale, 1), isRanged(src));
+    manifoldMode(t, running(unit));
     // `mode`: the 流形's prefab mode from now on (Melee / Range — the client's mlyss_wtrman_switch_melee / _range; the S3 / S2
     // variants follow her running skill, public/js/audio.js), `by` her id (docs/SIM.md); `k` the switch's sound (mlyss_wtrman_s_begin's audio buffs mlyss_wtrman_s_melee_audio / _range_audio)
     battle.fx('copy', { x: t.x, y: t.y, id: t.id, src: src.id, mode: isRanged(src) ? 'Range' : 'Melee', by: unit.id, k: isRanged(src) ? 'mlyss:range' : 'mlyss:melee' });
@@ -143,6 +158,10 @@ function mlyss(bb, chess, def) {
   };
   /** @param {Battle} battle @param {Unit} unit */
   const mineLive = (battle, unit) => battle.allyUnits.filter((x) => isTok(x, tokId, unit) && live(x));
+  /** Her running skill as manifoldMode reads it. @param {Unit} unit */
+  const running = (unit) => (unit.skill?.active ? sid : null);
+  /** Her skill started or ended: the modes of her 流形 on the field. @param {Battle} battle @param {Unit} unit */
+  const switchManifolds = (battle, unit) => { for (const t of mineLive(battle, unit)) manifoldMode(t, running(unit)); };
 
   /** @type {Record<string, KitSkill>} */
   const skills = {
@@ -178,7 +197,9 @@ function mlyss(bb, chess, def) {
         battle.addDp(unit.ownerId, num(bb.cost));
         battle.fx('dp', { x: unit.x, y: unit.y, id: unit.id, n: num(bb.cost) });
         for (const t of mineLive(battle, unit)) buffManifold(battle, t, skill.timeLeft);
+        switchManifolds(battle, unit);
       },
+      onEnd({ battle, unit }) { switchManifolds(battle, unit); },
     },
   };
 
@@ -195,6 +216,7 @@ function mlyss(bb, chess, def) {
           battle.addDp(unit.ownerId, num(bb.cost));
           battle.fx('dp', { x: unit.x, y: unit.y, id: unit.id, n: num(bb.cost) });
           const S = unit.mem;
+          switchManifolds(battle, unit);
           let ranged = false;
           for (const t of battle.allyUnits.filter((x) => isTok(x, tokId, unit) && live(x))) {
             buffManifold(battle, t, skill.timeLeft);
@@ -226,7 +248,11 @@ function mlyss(bb, chess, def) {
             }
           }, { owner: unit, immediate: true });
         },
-        onEnd({ unit }) { if (unit.mem.mlyssPulse) unit.mem.mlyssPulse.cancel(); unit.mem.mlyssPulse = null; },
+        onEnd({ battle, unit }) {
+          if (unit.mem.mlyssPulse) unit.mem.mlyssPulse.cancel();
+          unit.mem.mlyssPulse = null;
+          switchManifolds(battle, unit);
+        },
       },
     },
     install(battle, unit) {
@@ -240,8 +266,6 @@ function mlyss(bb, chess, def) {
             if (t.mem.mlyssHits == null) t.mem.mlyssHits = Math.max(1, Math.floor(num(t.profile.hits, 1)));
             const ranged = !!(m && m.ranged);
             t.profile.hits = on && ranged && live(t) ? t.mem.mlyssHits * 2 : t.mem.mlyssHits; // 二连击
-            // its Range_S2 mode's attack looks for its target at the strike (`_selectTargetTiming` 1; the summons' attack record is the Default mode's)
-            t.profile.strikeSel = on && ranged ? 1 : null;
             if (on && m && !ranged && live(t)) {
               battle.addBuff(t, { key: 'mlyss:eco', duration: 0.4, refresh: 'replace', visible: true, mods: { hpRegenRatio: regen } });
               // "获得15%的庇护": the shared 庇护 (holdProtect — 同名效果取最高 with every other source)
@@ -289,10 +313,12 @@ function mlyss(bb, chess, def) {
             t.mem.mlyssClone = true;
             t.mem.isClone = true; // content/tokens.js skips clones too (her redeploy must bring a real 流形, not adopt a clone)
             copyInto(battle, t, clone, 1, true);
+            manifoldMode(t, running(unit));
             // its born trigger holds it (mlyss_wtrman_summon[override]) for one trigger interval, then the switch_range cast
             battle.addBuff(t, { key: MANIFOLD_BORN, duration: SPLIT_BORN_WAIT + MANIFOLD_REBORN, flags: MANIFOLD_BORN_FLAGS });
             return;
           }
+          manifoldMode(t, running(unit)); // (back from its fall: its copy's mode, by her skill now)
           endDown(t); // another 流形 of hers stands (a tactical re-summon): the fallen one does not come back
           if (t.mem.mlyssReborn) { // back from its fall (below): its copy, home and first-deployment SP stay as they were
             if (unit.skill?.active && unit.skill.isTimed) buffManifold(battle, t, unit.skill.timeLeft);

@@ -682,7 +682,7 @@ function mlyssBattle(id, sid, extra = {}) {
   const h = run({
     defs: { chess: { guard: plain('guard', { profession: 'WARRIOR', stats: { maxHp: 3000, atk: 800, def: 100 } }), ...(extra.chess || {}) }, enemies: { e: dummy('e') } },
     units: [U(id, sid, 10, 3, extra.unit ?? { carryState: READY }), { chessId: extra.copyId ?? 'guard', row: 11, col: 5 }, { kind: 'token', tokenId: 'token_10030_mlyss_wtrman', row: 10, col: 5, ownerUid: 1 }],
-    enemies: [{ key: 'e', pos: [10, 6], time: extra.enemyAt ?? 9 }],
+    enemies: [{ key: 'e', pos: extra.enemyPos ?? [10, 6], time: extra.enemyAt ?? 9 }],
     flags: { dpInit: 0, dpPerSec: 0 },
     setup(b) { const add = b.addDp.bind(b); b.addDp = (pid, n) => { log.push({ t: b.time, n }); return add(pid, n); }; },
   });
@@ -1766,6 +1766,36 @@ test('缪尔赛思 S3, ranged 流形: a split copy on each free tile of its cros
   h.run(dur + 1);
   assert.ok(!toks().some((x) => clones.includes(x)), 'the copies are gone when their time is up');
   done(h);
+});
+
+test('缪尔赛思: her 流形 is in the prefab mode its copy and her skill say; a switch cuts its swing, and a blocked enemy is its `_combat` ability\'s (docs/rules/sim.md 「일반 공격 타이밍」)', () => {
+  const token = (h) => h.b.allyUnits.find((x) => x.defId === 'token_10030_mlyss_wtrman' && !x.mem.mlyssClone);
+  for (const [sid, copyId, modes] of [['skchr_mlyss_3', 'guard', ['Melee', 'Melee_S3']], ['skchr_mlyss_2', 'chess_char_1_01_a', ['Range', 'Range_S2']], ['skchr_mlyss_1', 'guard', ['Melee', 'Melee']]]) {
+    const h = mlyssBattle('chess_char_6_11_a', sid, { copyId, enemyAt: 0, enemyPos: copyId === 'guard' ? [10, 5] : [10, 6], unit: { carryState: IDLE } });
+    const t = token(h), u = h.unit('chess_char_6_11_a');
+    assert.equal(t.mode, null, 'Default before its copy');
+    assert.ok(h.runUntil(() => t.mem.mlyss, 30));
+    assert.equal(t.mode, modes[0], sid);
+    const swings = () => h.eventsOf('swing').filter((e) => e[1] === t.id);
+    assert.ok(h.runUntil(() => t.swing && !u.skill.active, 20), `${sid}: a swing`);
+    if (modes[0] === 'Melee') {
+      assert.ok(t.blocking.length && t.atkCombat, 'it blocks the enemy: its COMBAT state');
+      assert.equal(swings().at(-1)[6], 1, 'the swing names the blocked ability (A_Combat)');
+    }
+    let n = swings().length, cd = t.atkCd;
+    assert.ok(u.skill.activate('manual', { free: true }));
+    for (let k = 0; k < 90 && !u.skill.active; k++) { n = swings().length; cd = t.atkCd; h.step(); }   // (its cast's begin clip first)
+    assert.equal(t.mode, modes[1], `${sid} on`);
+    assert.ok(cd > 4 / 30, `${sid}: the old mode's attack was not ready (${cd})`);
+    h.step();
+    if (modes[0] !== modes[1]) {
+      assert.equal(swings().length, n + 1, `${sid}: the new mode's attack is ready at once`);
+      if (modes[1] === 'Range_S2') assert.equal(t.swing.sel, 1, 'Range_S2 takes its target at the strike');
+    } else assert.equal(swings().length, n, 'S1 switches no mode of it');
+    u.skill.stop();
+    assert.equal(t.mode, modes[0], `${sid} off`);
+    done(h);
+  }
 });
 
 test('缪尔赛思, ranged 流形: the split goes to the free tile in front, behind, left, right of it; with none, the oldest copy is refilled', () => {
