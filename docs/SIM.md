@@ -103,15 +103,16 @@ pass ticks from the next step, a projectile from the step after the one it was f
 each enemy after its own tick and as another unit pushes, pulls, teleports or hides it.
 
 **Knocked-out operators** (PRTS 卫戍协议/帮助 §作战阶段 单位部署; player report F5 after 0.1.0): "干员退场后…原地留下一个
-“倒地干员”…满足再部署条件时，移除场上的该倒地干员并自动部署至该位置" — an operator knocked out (`isDown`) lies on the tile it
-fell on (`unit.body`, `Battle._layBody`; b.snap `down` carries it) and its redeploy — the timed one (`_checkRedeploys`:
-timer done, tile free, DP ≥ cost), 不屈's, 阿戈尔's — comes back there (`restTile`); "若干员被击倒的位置为其他干员或召唤物的
-初始位置，则在被击倒后，尝试返回其自身的初始位置": one that fell on another board piece's home (a 突袭 member after its jump,
-乌尔比安 off his anchor; the piece on the field or not — a summon leaves its home free only once it has expired or been
-killed) lies on its own home instead when that is free (else it stays [ASSUMED: one attempt]); x / y / tileR / tileC keep
-where it fell for the `kill` / `death` handlers. One deliberate deviation, the owner's decision of 2026-10-07 (community
-report 28): 乌尔比安 knocked out while his S3 has moved him lies on his deployment tile (his home) wherever he fell, when it
-is free (`Unit.downAtHome`, set by his kit for that 【移动】, cleared by the return and by every deployment; DESIGN §25.17.3). "倒地干员所在地块视为可部署，但所有我方单位在此处的部署
+“倒地干员”…满足再部署条件时，移除场上的该倒地干员并自动部署至该位置" — an operator knocked out (`isDown`) lies on its home
+(`unit.homeR` / `homeC`, its piece's board position; `restTile`, b.snap `down` carries it), wherever it fell, and its redeploy
+— the timed one (`_checkRedeploys`: timer done, tile free, DP ≥ cost), 不屈's, 阿戈尔's — comes back there. Checked against the
+official client (`AutoChessBattleUtil.DestroyEntityToDummy` lays the body on `ChessInst.pos`, `AutoChessBattleTrigger._AutoDeploy`
+deploys on its tile). A 突袭 landing moves that position first (`Battle.moveBoardPos`, the client's
+`ChessMapInfo.ReqChangePositionInBattle`) — the body lies where the member landed, and the tile it left is free — unless the
+landing tile is another piece's position already: "若干员被击倒的位置为其他干员或召唤物的初始位置，则在被击倒后，尝试返回其自身的初始
+位置" (only a summon piece's can be landed on: a summon gone from its home still holds that position). A 【移动】
+(`moveRedeploy`, `relocate`) moves no position, so an operator knocked out away from home lies at home; x / y / tileR /
+tileC keep where it fell for the `kill` / `death` handlers. "倒地干员所在地块视为可部署，但所有我方单位在此处的部署
 行为将被阻止": `downOn(r, c)` — `_deploy` (redeploys, the 突袭 landing, summons), `spawnDevice` and `relocate` refuse that
 tile and `isReservedTile` reports it, so every automatic picker skips it. The rule covers every 退场 (GitHub #60): an
 operator forced out by its own effects (`retreat` reason `'retreat'`: 史尔特尔's 余烬, 耀骑士临光 S2,

@@ -6,9 +6,10 @@
 //    自动部署至该位置。"
 //   "倒地干员所在地块视为可部署，但所有我方单位在此处的部署行为将被阻止。"
 //   "若干员被击倒的位置为其他干员或召唤物的初始位置，则在被击倒后，尝试返回其自身的初始位置。"
-// So a knocked-out operator lies where it fell (on its own home tile when it fell on another board piece's home and its
-// own is free), comes back on that tile, and no ally deployment (a 突袭 landing, a redeploy, a summon, a device, a
-// move) takes it meanwhile.
+// So a knocked-out operator lies on its piece's board position (Battle.restTile; official client:
+// AutoChessBattleUtil.DestroyEntityToDummy → ChessInst.pos), comes back on that tile, and no ally deployment (a 突袭
+// landing, a redeploy, a summon, a device, a move) takes it meanwhile. A 突袭 landing takes the position along ("原地"),
+// unless the landing tile is another piece's position already ("尝试返回其自身的初始位置"): Battle.moveBoardPos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
@@ -16,6 +17,7 @@ import { makeMatch } from '../match/harness.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 import { inRange } from '../../server/sim/content/support/index.js';
 import { COLS } from '../../server/sim/constants.js';
+import { raidRedeploy } from '../../server/sim/content/bonds/addon/battle.js';
 
 const RAID = { raidShip: { count: 2, active: true, tier: 1, layers: 0 } };
 const raider = (id) => chessRec({ id, bonds: ['raidShip'], profession: 'WARRIOR', skill: null });
@@ -24,8 +26,8 @@ const tileOf = (u) => [u.tileR, u.tileC];
 const kill = (b, u) => b.dealDamage(null, u, { amount: 1e9, type: 'true' });
 /** The b.snap `down` entry of `u` ([id, respawnAt, respawnTime, state, row, col]) or null. */
 const downEntry = (b, u) => (b.snapshot().down || []).find((d) => d[0] === u.id) ?? null;
-/** Where the client draws the knocked-out `u`: the tile its `down` entry names (a 4-element entry: where it fell). */
-const bodyOf = (b, u) => { const d = downEntry(b, u); return d && d.length >= 6 ? d.slice(4) : tileOf(u); };
+/** Where the client draws the knocked-out `u`: the tile its `down` entry names. */
+const bodyOf = (b, u) => downEntry(b, u).slice(4);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // the player scenario on the real product path
@@ -74,16 +76,16 @@ test('F5 real match: no 突袭 landing, redeploy or summon ever takes the tile o
       downs++;
       const body = bodyOf(b, u);
       lay.set(u, body);
-      // it lies where it fell — on its own home when it fell on another board piece's home and its own is free
-      const other = b.allyUnits.find((a) => a !== u && a.uid != null && !a.removed && a.homeR === u.tileR && a.homeC === u.tileC);
-      const homeFree = !b.allyUnits.some((a) => a !== u && ((a.alive && a.tileR === u.homeR && a.tileC === u.homeC) || (!a.alive && !a.removed && b.restTile(a).join() === `${u.homeR},${u.homeC}`)));
-      if (other && (u.tileR !== u.homeR || u.tileC !== u.homeC) && homeFree && body.join() !== `${u.homeR},${u.homeC}`) bad.push(`${tag} t=${b.time.toFixed(1)}: ${u.name} lies on ${other.name}'s home ${body} (its own ${u.homeR},${u.homeC} is free)`);
-      else if (!other && body.join() !== tileOf(u).join()) bad.push(`${tag} t=${b.time.toFixed(1)}: ${u.name} fell on ${tileOf(u)} but lies on ${body}`);
+      // it lies where it fell (a 突袭 landing moved its board position), and on no other piece's home: these boards hold
+      // no summon piece, and no operator lands on another's home
+      const other = b.allyUnits.find((a) => a !== u && a.uid != null && !a.removed && a.homeR === body[0] && a.homeC === body[1]);
+      if (other) bad.push(`${tag} t=${b.time.toFixed(1)}: ${u.name} lies on ${other.name}'s home ${body}`);
+      if (body.join() !== tileOf(u).join()) bad.push(`${tag} t=${b.time.toFixed(1)}: ${u.name} fell on ${tileOf(u)} but lies on ${body}`);
     });
     b.on('deploy', (c) => {
       const u = c.unit;
       if (c.initial || u.side !== 'ally') return;
-      if (u.kind === 'op' && (u.tileR !== u.homeR || u.tileC !== u.homeC) && !lay.has(u)) jumps++;
+      if (u.kind === 'op' && (u.tileR !== u.prepR || u.tileC !== u.prepC) && !lay.has(u)) jumps++;
       for (const [d, t] of lay) {
         if (d === u || d.alive) continue;
         if (t[0] === u.tileR && t[1] === u.tileC) bad.push(`${tag} t=${b.time.toFixed(1)}: ${u.name} deployed on ${t} where ${d.name} lies knocked out`);
@@ -123,17 +125,15 @@ test('F5 突袭: a member never lands on a knocked-out member\'s body; the falle
   assert.ok(h.b.isDown(A), 'A knocked out');
   assert.deepEqual(downEntry(h.b, A).slice(4), L, 'A lies where it fell: b.snap down carries that tile');
   assert.equal(h.b.isReservedTile(L[0], L[1]), true, 'its tile is reserved for it');
-  // its home stays refused to the other cards (official _CheckBuildableInBattle: another card's board position, wherever
-  // that piece is now — docs/rules/sim.md 「울피아누스 S3의 【이동】은 반드시 일어난다」 다른 말의 처음 칸), not to its own
-  assert.equal(h.b.isReservedTile(12, 3), true, 'its home is held from the other cards');
-  assert.equal(h.b.isReservedTile(12, 3, null, A), false, '... but not from its own');
+  // the landing moved its board position: the tile it was placed on is free for the other cards
+  assert.deepEqual([A.homeR, A.homeC], L, 'its home is the landing tile');
+  assert.equal(h.b.isReservedTile(12, 3), false, 'the tile it was placed on is free');
   assert.ok(h.runUntil(() => B.tileR !== 10 || B.tileC !== 3, 20), 'B jumped');
   assert.notDeepEqual(tileOf(B), L, 'B did not land on A\'s body');
   assert.ok(inRange(B, h.enemy('enemy_f5_dummy')), 'B still lands next to the enemy, with it in range');
   // "满足再部署条件时，移除场上的该倒地干员并自动部署至该位置"
   assert.ok(h.runUntil(() => A.alive, 30), 'A redeployed after its timer');
   assert.deepEqual(tileOf(A), L, 'on the tile it lay on');
-  assert.deepEqual([A.homeR, A.homeC], [12, 3], 'its home (the board tile) is unchanged');
   checkInvariants(h.b);
 });
 
@@ -142,9 +142,8 @@ test('F5 engine: every ally placement refuses the tile a knocked-out operator li
   const h = makeBattle({ defs, units: [{ chessId: 'd_a', row: 12, col: 3 }, { chessId: 'd_b', row: 10, col: 3 }, { chessId: 'd_c', row: 11, col: 5 }] });
   h.step();
   const b = h.b, A = h.unit('d_a'), B = h.unit('d_b'), C = h.unit('d_c');
-  // A moved away like a 突袭 jump, then knocked out there
-  b.retreat(A, { reason: 'raid' });
-  assert.ok(b.redeploy(A, { free: true, tile: [9, 8] }));
+  // A lands elsewhere by a 突袭 jump, then is knocked out there
+  assert.equal(raidRedeploy(b, A, 9, 8), 'raid');
   kill(b, A);
   assert.ok(b.isDown(A));
   assert.deepEqual(tileOf(A), [9, 8]);
@@ -166,48 +165,36 @@ test('F5 engine: every ally placement refuses the tile a knocked-out operator li
   checkInvariants(b);
 });
 
-test('F5 "若干员被击倒的位置为其他干员或召唤物的初始位置…尝试返回其自身的初始位置": a body on another piece\'s home goes back to its own', () => {
+test('突袭 landing: the board position goes along (the old tile free, the landing tile held and lain on) — a 【移动】 leaves it behind', () => {
   const defs = { chess: { h_a: plain('h_a'), h_b: plain('h_b') } };
-  const setup = () => {
-    const h = makeBattle({ defs, units: [{ chessId: 'h_a', row: 12, col: 3 }, { chessId: 'h_b', row: 10, col: 3 }] });
-    h.step();
-    const b = h.b, A = h.unit('h_a'), B = h.unit('h_b');
-    b.retreat(A, { reason: 'raid' });
-    assert.ok(b.redeploy(A, { free: true, tile: [11, 6] }), 'A away from its home');
-    b.retreat(B, { reason: 'raid' });
-    assert.ok(b.redeploy(B, { free: true, tile: [12, 3] }), 'B on A\'s home (free: A is away)');
-    return { h, b, A, B };
-  };
-  {
-    const { h, b, A, B } = setup();
-    let fellAt = null;
-    b.on('death', (c) => { if (c.unit === B) fellAt = [B.tileR, B.tileC]; });
-    kill(b, B);
-    assert.ok(b.isDown(B));
-    assert.deepEqual(fellAt, [12, 3], 'the death handlers (被击倒时 effects) still see where it fell');
-    assert.deepEqual(downEntry(b, B).slice(4), [10, 3], 'B lies on its own home, not on A\'s (b.snap down)');
-    assert.deepEqual(b.restTile(B), [10, 3]);
-    assert.equal(b.isReservedTile(12, 3, null, A), false, 'A\'s home stays free for A');
-    assert.equal(b.isReservedTile(12, 3), true, '... and held from the other cards (docs/rules/sim.md 다른 말의 처음 칸)');
-    assert.equal(b.isReservedTile(10, 3), true);
-    // A knocked out too: it lies where it is and comes back there
-    kill(b, A);
-    assert.deepEqual(downEntry(b, A).slice(4), [11, 6], 'A fell on no other piece\'s home: it stays');
-    assert.ok(h.runUntil(() => A.alive && B.alive, 40), 'both redeploy');
-    assert.deepEqual(tileOf(B), [10, 3]);
-    assert.deepEqual(tileOf(A), [11, 6]);
-    checkInvariants(b);
-  }
-  {
-    // its own home taken (A moved onto it): the body stays where it fell [ASSUMED: one attempt, at the knock-out]
-    const { b, A, B } = setup();
-    b.retreat(A, { reason: 'raid' });
-    assert.ok(b.redeploy(A, { free: true, tile: [10, 3] }), 'A on B\'s home');
-    kill(b, B);
-    assert.deepEqual(downEntry(b, B).slice(4), [12, 3], 'B stays on the tile it fell on');
-    assert.equal(b.isReservedTile(12, 3), true);
-    checkInvariants(b);
-  }
+  const h = makeBattle({ defs, units: [{ chessId: 'h_a', row: 12, col: 3 }, { chessId: 'h_b', row: 10, col: 3 }], autoFinish: false, timeLimit: 300 });
+  h.step();
+  const b = h.b, A = h.unit('h_a'), B = h.unit('h_b');
+  assert.equal(raidRedeploy(b, A, 11, 6), 'raid');
+  assert.deepEqual([A.homeR, A.homeC], [11, 6]);
+  assert.equal(b.isReservedTile(12, 3, null, B), false, 'A\'s old tile takes another card');
+  // B lands on it: its position now, B's own old tile free
+  assert.equal(raidRedeploy(b, B, 12, 3), 'raid');
+  assert.deepEqual([B.homeR, B.homeC], [12, 3]);
+  // B 【移动】s on: its position stays, held from the others, and that is where it lies and comes back
+  assert.ok(b.moveRedeploy(B, 9, 8));
+  assert.deepEqual([B.homeR, B.homeC], [12, 3], 'a 【移动】 moves no position');
+  assert.equal(b.isReservedTile(12, 3, null, A), true);
+  let fellAt = null;
+  b.on('death', (c) => { if (c.unit === B) fellAt = tileOf(B); });
+  kill(b, B);
+  assert.deepEqual(fellAt, [9, 8], 'the death handlers (被击倒时 effects) still see where it fell');
+  assert.deepEqual(downEntry(b, B).slice(4), [12, 3], 'B lies on its board position (b.snap down)');
+  assert.equal(b.isReservedTile(9, 8, null, A), false, 'the tile it fell on is free');
+  kill(b, A);
+  assert.deepEqual(downEntry(b, A).slice(4), [11, 6], 'A lies on the tile it landed on');
+  assert.ok(h.runUntil(() => A.alive && B.alive, 120), 'both redeploy');
+  assert.deepEqual([tileOf(A), tileOf(B)], [[11, 6], [12, 3]]);
+  // a landing after a 【移动】: the member stands on no piece's position, so none moves
+  assert.ok(b.moveRedeploy(B, 9, 8));
+  assert.equal(raidRedeploy(b, B, 9, 5), 'raid');
+  assert.deepEqual([B.homeR, B.homeC], [12, 3]);
+  checkInvariants(b);
 });
 
 // Rule 3 for a SUMMON's initial position (QA after the integration): a summon leaves its home free only once it has
@@ -251,8 +238,7 @@ test('F5 rule 3: a body on the home of a summon that has expired goes back to it
     h.runUntil(() => !sum.alive, 120);
     assert.ok(!sum.alive, `${how}: the ${name} is gone`);
     assert.equal(b.isReservedTile(10, 5), false, 'its home is free for an automatic placement');
-    b.retreat(yan, { reason: 'raid' });                 // the 突袭 landing (raidRedeploy: retreat + redeploy on a free tile)
-    assert.ok(b.redeploy(yan, { free: true, tile: [10, 5], keepSp: true }), `${how}: 宴 lands on the ${name}'s home`);
+    assert.equal(raidRedeploy(b, yan, 10, 5), 'raid', `${how}: 宴 lands on the ${name}'s home`);
     kill(b, yan);
     assert.deepEqual(b.restTile(yan), [12, 3], `${how}: 宴 lies on her own home, not on the ${name}'s`);
     assert.deepEqual(bodyOf(b, yan), [12, 3], 'the client draws her there');
@@ -275,14 +261,14 @@ test('F5 safeguard: the `down` state reports WAIT_TILE whenever _checkRedeploys 
   const b = h.b, A = h.unit('s_a'), B = h.unit('s_b');
   kill(b, A);
   kill(b, B);
-  // unreachable through the engine (no ally deploys on a body tile; _layBody checks isReservedTile): force two bodies
-  // onto one tile to check that the client's state and the redeploy check agree
-  B.body = [9, 5];
+  // unreachable through the engine (one piece per board position): force two bodies onto one tile to check that the
+  // client's state and the redeploy check agree
+  B.homeR = 9;
   h.run(3);
   assert.ok(!A.alive && !B.alive, 'neither redeploys onto a tile another body lies on');
   assert.equal(downEntry(b, A)[3], DOWN_STATE.WAIT_TILE, 'A: its tile is taken (not COUNTING with the DP there)');
   assert.equal(downEntry(b, B)[3], DOWN_STATE.WAIT_TILE);
-  B.body = [10, 5];
+  B.homeR = 10;
   assert.ok(h.runUntil(() => A.alive && B.alive, 5), 'both redeploy once the tiles are their own');
   assert.deepEqual(tileOf(A), [9, 5]);
   assert.deepEqual(tileOf(B), [10, 5]);

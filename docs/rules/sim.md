@@ -378,7 +378,7 @@
   (`Tile.OnEntityWillBuild`; 공식에서 대기 중인 오퍼레이터를 켜진 유동체 위로 끌어다 놓는 것과 같은 길). 복사도 시전으로 세므로 복사는 시전보다 블록
   (10패스 = 2 s) 뒤에 온다(전에는 스킬이 켜지는 순간 복사). 복사 대상 = `_GetMlyssCopiedTargetInstId`: 정비 말(`battleChessInsts`의 캐릭터 — 필드에
   있든 쓰러졌든, 뮤엘시스 자신도, 공용 필드면 모든 플레이어의 말 — 클라는 플레이어를 거르지 않는다) 중 정비 칸(`ChessInst.pos`, 엔진 `homeR`/`homeC`)이
-  `_GetMlyssTokenToGridPosPriority` 최소인 것, 같으면 `battleChessInsts`의 앞(아래 순서):
+  `_GetMlyssTokenToGridPosPriority` 최소인 것, 같으면 `battleChessInsts`의 앞(아래 순서 — 전투 준비에 한 번 정렬하므로 기습 착지로 판 위치가 바뀌어도 처음 칸 `prepR`/`prepC` 순):
   우선순위 = |x| + |y|, x = 유동체 행 − 대상 행이 0 이하면 그 값, 아니면 대상 행 + 맵 높이; y = (열도 같은 식, 맵 너비) × 맵 높이 — 유동체의 위·오른쪽
   칸이 먼저, 아래·왼쪽은 가장자리부터 센다. 고른 대상은 유동체 칸마다 전투 내내 고정(`mlyssCopiedChessUid2CopiedChessInstId`: 그 칸에 다시 선 유동체도
   같은 대상). 전에는 필드에 서 있는 가장 가까운 아군(뮤엘시스 제외)이었고 없으면 기다렸다. 클라는 시전 뒤 다음 패스의 자동 배치를 건너뛰지만
@@ -1260,7 +1260,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 - **灵巧 오라 = 배치 때 한 번 판정**: 그래프 `act1autochess_bond_eff_skillful` ON_BUFF_START의 `AutoChessFilterCharacterBondIds(_checkTargetInRangeId "x-4")`(
   `LitePhysicsUtil.FindTilesInBox`로 받는 쪽 칸 둘레 3×3, 칸마다 `AutoChessBattleUtil.GetChessInstByPos`의 말 → 맹약) — 멤버 말이 없으면 버프 끝, 있으면 `x-5`(십자, 자기 칸
   포함)로 `in_normal_range`. ON_BUFF_TRIGGER(층 변화)는 층 ≥ 40이면 공속, 아니면 `in_normal_range`일 때만. 그래서 받는 쪽이 **배치될 때** 판정하고 필드에 있는 동안
-  유지 — 멤버가 물러나거나 쓰러지거나 옮겨도 이미 받은 쪽은 그대로, 값은 지금 층. 멤버 말 위치 = 서 있는 칸, 아니면 기다리는 칸(쓰러졌으면 몸 칸, 아니면 집 칸) —
+  유지 — 멤버가 물러나거나 쓰러지거나 옮겨도 이미 받은 쪽은 그대로, 값은 지금 층. 멤버 말 위치 = 그 말의 판 위치(집 칸 — 【이동】으로 떠나 있어도 그대로, 기습 착지는 옮김: 아래 「기습 착지는 판 위치를 옮긴다」, 2026-12-11; 전에는 서 있는 칸) —
   작전 시작 차례 배치에서 먼저 나온 오퍼도 아직 안 나온 멤버의 말을 봄. 이전: 0.25초마다 다시 계산(쓰러진 멤버만 몸 칸에서 계속, 물러난 멤버는 끔).
   재배치·기습 착지·받는 쪽의 【移动】(`moveRedeploy`)은 새 배치라 새 칸에서 다시 판정한다(아래 「【移动】과 전역 버프」; 2026-11-25부터 — 이전에는 【移动】이면 판정을 유지했다).
   `relocate`(이벤트 없이 칸만 바꿈)는 판정 유지. 물러난(쓰러짐 아닌) 멤버의 말도 집 칸에 있는 것으로 셈: 전투 중 캐릭터가 끝나면(쓰러짐·철수, 이유 10·11 = 다시 태어남·【移动】 빼고)
@@ -3675,12 +3675,12 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
     [추정·CN: 그 클래스의 코드는 CN 클라에만 있고, 그녀의 S3 모드들은 `_excludeAnimKeys`에 `Born`이 있음].
   - golden(2026-11-19): `diy` diy-002·003(첸 더 던스트릭)·032·033(벨로네)·summon-monstr, `act3-roster` 017·019(울피아누스)·018(Mon3tr)·054·056(벨로네·Mon3tr), `act3-bonds` bond-maniShip-high·bond-ursusShip-high(Mon3tr),
     `matches` coop2-NORMAL-14-standins(울피아누스), `fields` hidden-boss_9-solo(울피아누스) — 모두 그 오퍼레이터가 있는 판.
-- **다른 말의 처음 칸**(2026-11-19 고침): 닻 칸과 두 번째 칸은 **다른 카드 오퍼레이터의 처음 놓인 칸**이면 — 그 오퍼레이터가 지금 거기 없어도(기습 착지·【이동】으로 떠남, 다른 칸에 쓰러짐) — 고르지 않는다.
+- **다른 말의 처음 칸**(2026-11-19 고침): 닻 칸과 두 번째 칸은 **다른 카드 오퍼레이터의 처음 놓인 칸**이면 — 그 오퍼레이터가 지금 거기 없어도(【이동】으로 떠남) — 고르지 않는다.
   자기 처음 칸은 (그가 떠나 있으면) 고를 수 있다. 공식 클라에서 확인(2026-11-19): 이 모드의 전투 중 배치 검사는 모두(`BuildCondition._CheckBuildable` → `AutoChessGameMode.CheckBuildable`,
   전투 상태면 `_CheckBuildableInBattle`) 전장 칸이 `battleChessInsts`의 CHAR 말(`ChessInst.chessType` 0 — 소환물 말 TOKEN 3은 아님)의 판 위치(`ChessInst.pos`)이고 그 말의 카드
   (`runtimeChess2CardDict`)가 배치하는 쪽의 카드(`sourceData` — 소환물이면 주인의 카드)와 다르면 거절한 뒤에야 `CanBuildOrOverlap`(칸의 점유)을 본다. 그래서 엔진도 한 곳에서 한다:
   `Battle.isReservedTile`의 넷째 인자 `src`(배치하는 유닛, 소환이면 주인)로 — 울피아누스 S3 닻 칸, 기습 착지 칸, 【이동】 칸(첸 더 던스트릭·벨로네, 메커니스트의 토큰 돌진), 소환·장치 칸
-  (`tokens.js tileFree`, `tier1 summonTileFree`, `tier3` 전술점, `tier6 freeTiles`, 시·뮤엘시스·에벤홀츠·W·프라마닉스 더 프레리타·위셔델), 전술점(`findTacticalPoint`), 쓰러진 오퍼레이터의 처음 칸 돌아가기(`_layBody`, 자기 카드).
+  (`tokens.js tileFree`, `tier1 summonTileFree`, `tier3` 전술점, `tier6 freeTiles`, 시·뮤엘시스·에벤홀츠·W·프라마닉스 더 프레리타·위셔델), 전술점(`findTacticalPoint`).
   `src`가 없으면(스테이지 장치, 플레이어 몫의 맵 캐릭터) 모든 판 오퍼레이터의 처음 칸을 거절한다. 전에는 그 오퍼레이터가 살아서 다른 칸에 있으면(또는 다른 칸에 쓰러졌으면) 그 칸을 내줬다.
   아주 떠난 말(`removed`: 카시미어·에기르 맹약, 교대 특질, 밴드 교대로 나감)의 처음 칸은 잡지 않고, 들어온 말은 들어온 칸(그 뒤 그의 처음 칸)을 잡는다
   [추정·CN: 정비 구역 교대(`AutoChessMarkSwitchWithHand` → `_RecalculateChessPosition`)는 CN 클라에만 있어 못 읽음. EN의 전투 중 교대 노드 `AutoChessSwitchCharacter`는
@@ -3689,6 +3689,21 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
   모든 아군의 처음 칸을 따로 거절한다(자기 카드도 — 그대로 둠). golden: `roster` 047, `bonds` bond-raidShip-high, `matches` coop2-NORMAL-3·coop2-HARD-4·coop3-ABYSS-5·coop4-ABYSS-7·coop8-HARD-3·coop2-NORMAL-19-coverage-diy,
   `standins` 01·05·06, `act3-roster` 009·011·014·023·033·035·038·054, `act3-matches` coop2-HARD-4 — 들여다본 것(roster 047·bond-raidShip-high·standin 01·05·act3 009·033·054·coop2-NORMAL-3·coop8-HARD-3)은
   모두 기습 착지 칸이나 비나 빅토리아·시의 소환 칸이 다른 말의 처음 칸을 비켜 간 것. 테스트 `test/content/kits_t5.test.js` 「乌尔比安 S3: never lands on another card's board home…」(옛 코드에서 실패 확인).
+- **기습 착지는 판 위치를 옮긴다 — 【이동】은 옮기지 않는다**(2026-12-11 고침, 공식 클라에서 확인): 쓰러지거나 철수한 오퍼레이터가 눕고 돌아오는 칸은 쓰러진 칸이 아니라
+  그 말의 판 위치(`ChessInst.pos`, 엔진의 집 칸 `homeR`·`homeC`)다. `AutoChessBattleUtil.DestroyEntityToDummy`가 쓰러진 모양의 더미를 `ChessInst.pos` 칸에 세우고,
+  `AutoChessBattleTrigger._AutoDeploy`가 그 더미의 칸(없으면 `pos`)에 다시 배치한다. 불굴·에기르 부활·고치 갑옷도 같은 길이다(카드에 재배치 시간 0·비용 0을 얹을 뿐).
+  - 판 위치를 전투 중에 옮기는 것은 기습 착지뿐: `AutoChessRebuildCharacterOnTile`이 `MoveLikeRespawnSelf` 앞에 `ChessMapInfo.ReqChangePositionInBattle(지금 칸, 착지 칸)`을 부른다.
+    착지 칸이 이미 어느 말의 판 위치면(소환물 말의 처음 칸 — 소환물이 떠났어도; 다른 오퍼레이터의 칸은 착지부터 거절) 그대로이고, 지금 칸이 판 위치가 아니면(【이동】으로 떠나 있음)
+    아무 말도 안 옮긴다. 전투의 말 목록 `battleChessInsts`는 전투 준비 때(`_LoadBattleChessInsts`) 표 `chessInstMap`의 같은 `ChessInst` 객체를 담은 것이라 배치 검사
+    `_CheckBuildableInBattle`도 옮긴 칸을 본다. 그래서 착지한 멤버의 **떠난 칸은 다른 말이 쓸 수 있고, 착지한 칸은 그가 떠나도 그의 것**이다. 엔진 `Battle.moveBoardPos`(`raidRedeploy`가 부름)·`restTile`.
+  - 【이동】(`RespawnCharacter`)은 `sharedData.originPos`만 적고 판 위치를 안 건드린다 → 울피아누스뿐 아니라 첸 더 던스트릭·벨로네·Mon3tr·켈시 에스페란타도 옮긴 채 쓰러지면 처음 칸에
+    눕고 거기서 돌아온다. 엑시아 더 뉴 커버넌트 S3이 좌표 칸에 다시 세운 오퍼레이터도 같다(그 칸은 그의 판 위치가 아님). 안젤리나 더 멜로우 위시도 같게 둔다 [추정·CN: 옮기는 클래스가 CN 클라에만 있음].
+  - PRTS 帮助의 「原地留下」와 「若干员被击倒的位置为其他干员或召唤物的初始位置，则…尝试返回其自身的初始位置」는 이 규칙의 결과다(기습 멤버는 착지 칸 = 판 위치, 소환물의 처음 칸에 착지하면 판 위치가 안 바뀜).
+  - 전에는 쓰러진 칸에 눕고 울피아누스만 처음 칸으로 보냈으며(`downAtHome`, 관리자 결정 2026-10-07의 편차 — 관리자 결정 2026-11-26으로 걷음), 기습 착지도 집 칸을 처음 칸에 두어
+    떠난 칸을 계속 막았다. 판 위치를 보는 기민 오라(위)와 뮤엘시스 유동체의 복사 대상도 옮긴 칸을 본다.
+  - 테스트 `test/sim/move-revive-home.test.js`, `test/sim/feedback1f-downed-tile.test.js` 「突袭 landing: the board position goes along…」. golden: 기습 착지나 처음 칸 밖에서 쓰러진 오퍼레이터가 있는 판만, 그 뒤부터 움직임(고치기 전 코드와 틱마다 견줌) — `roster` 047(엑시아 더 뉴 커버넌트 S3이 세운 니어 더 래디언트 나이트),
+    `bonds` bond-raidShip-high, `fields` boss-boss_1·7-pair(유동체가 착지로 칸이 바뀐 말 대신 다른 말을 복사)·boss_2-pair, `matches` coop2-NORMAL-3·coop2-HARD-4·coop3-ABYSS-5·coop8-HARD-3, `standins` 01·05·06, `diy` 002(첸 더 던스트릭),
+    `act3-roster` 011·035·049.
 - 테스트 `test/sim/feedback3-ulpia-move.test.js` 「while he blocks: the 【移动】 still happens, where he stands…」·「no legal tile where the anchor fell nor one back from it…」, `test/content/kits_t5.test.js`
   「乌尔比安 S3 while he blocks…」·「lands one tile back from an occupied anchor tile, toward him…」(옛 코드에서 실패 확인). 이동 때: `test/sim/feedback3-ulpia-move.test.js` 「the unit the 【移动】 makes is born…」·
   「stunned after the throw, he still moves…」, `test/sim/skill-strike.test.js` 「乌尔比安 S3: the throw on the clip's OnAttack … the 【移动】 as it stops」(옛 코드에서 실패 확인). 다시 태어남: `test/sim/move-born.test.js`(【반환】·Mon3tr·벨로네·첸 더 던스트릭·켈시 에스페란타, 클립 상수 — 옛 코드에서 실패 확인).

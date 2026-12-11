@@ -92,11 +92,6 @@ function move(battle, unit, sr, sc, stop, tokenId) {
   // no exit) that keeps the running skill and the second talent's stacks — "【移动】后仅继承下列效果：技能进度、第二天赋叠加层数";
   // his other buffs end with the old character (MOVE_KEEP). The marker is deployed after the move (备注 ③)
   if (!battle.moveRedeploy(unit, dest[0], dest[1], { clip: 'anchor', ...born }) || !unit.alive || !unit.skill?.active) return;
-  // knocked out while moved, he lies and redeploys on his deployment tile (Battle._layBody) — the owner's decision
-  // of 2026-10-07 (community report 28 「乌尔比安3技能期间死亡…应回到初始部署位复活」), a deliberate deviation from
-  // PRTS's "where it fell" (帮助 「原地留下一个“倒地干员”」), for this 【移动】 only; the return or his next
-  // deployment clears it
-  unit.downAtHome = true;
   // the marker holds 无敌 (ulpia_block_passive, abnormal flags 5 + 15 — its 孤立 is the data's `abnormal`)
   const marker = battle.spawnToken(unit, tokenId, home[0], home[1], { untargetable: true, kit: { skill: null, trait: { noAttack: true }, install: holdInvincible } });
   unit.mem.anchorHome = { r: home[0], c: home[1], marker };
@@ -113,8 +108,8 @@ export default {
   // and returns at skill end, at the end of the RespawnEnd cast (RESPAWN_END) — both 【移动】, i.e. free redeploys (Battle.moveRedeploy; the return empties his SP). With no
   // such tile — the anchor's tile, then the one back from it toward him — or the anchor on his own tile, the 【移动】 still
   // happens, where he stands, with no marker, and so does the return.
-  // Knocked out while moved, he lies and redeploys on his deployment tile (Unit.downAtHome — the owner's decision of
-  // 2026-10-07, a deliberate deviation from PRTS's "where it fell", DESIGN §25.17.3).
+  // Knocked out while moved, he lies and redeploys on his deployment tile, as every operator a 【移动】 took away
+  // (Battle.restTile; community report of 2026-10-06, item 28).
   // T1 本性的坚守: heal 100 (160 below 50 %) on every hit taken. T2 血脉的哺养: per kill +120 max HP / +30 ATK (×9),
   // other Abyssal Hunters +50 %. Modules (elite): CRU-X healing received ×1.2; CRU-Y damage to a blocked enemy ×1.1.
   // S1 必须促成的接触 (instant): the anchor lands on the best enemy of the skill range (beyond his own range, unblocked
@@ -217,8 +212,6 @@ export default {
           onEnd({ battle, unit, skill }) {
             const h = unit.mem.anchorHome;
             unit.mem.anchorHome = null;
-            // the skill over with him standing: no longer moved by it (knocked out, the flag stays for Battle._layBody)
-            if (unit.alive) unit.downAtHome = false;
             if (!h) return;
             const withdraw = () => { if (h.marker && h.marker.alive) battle.retreat(h.marker, { reason: 'expired', permanent: true, dying: false }); };
             if (!unit.alive || !unit.deployed) { withdraw(); return; }

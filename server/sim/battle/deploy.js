@@ -95,9 +95,7 @@ export class BattleDeploy {
     u.deployed = true;
     u.removed = false;
     u.hidden = false;
-    u.body = null;
     u.countdown = null; // a life bar starts anew in the deploy hook of the summon's content (content/tokens.js startCountdown)
-    u.downAtHome = false; // a new deployment: a later knock-out lies where it falls again (Battle._layBody)
     u.x = C0; u.y = R0; u.tileR = R0; u.tileC = C0;
     u.blocking = [];
     u.blockSearchTick = 0;   // a new deployment searches for enemies to block on its first tick (Battle._searchBlockees)
@@ -239,7 +237,6 @@ export class BattleDeploy {
         if (reason === 'killed') { const pp = this._pp(unit.ownerId); if (pp) pp.deaths++; }
         const mul = unit.persist.redeployMul * unit.s.redeployMul;
         unit.respawnAt = this.time + Math.max(0, unit.base.respawnTime * mul);
-        if (this.isDown(unit)) this._layBody(unit); // before `die` / `death`: the body's tile is final for them
       } else {
         unit.removed = true;
       }
@@ -330,8 +327,7 @@ export class BattleDeploy {
   }
 
   /**
-   * Immediately redeploy a dead (or retreated) ally on its rest tile (restTile: where an operator that left the field
-   * lies, else its home tile). opts:
+   * Immediately redeploy a dead (or retreated) ally on its rest tile (restTile: its home). opts:
    *   free=true   no DP cost (false: pays `base.cost`, refused when the player lacks the DP)
    *   tile=[r,c]  land on this in-rect tile instead (the home stays the board tile); refused (false) when the tile is
    *               outside the rect, a living unit stands there or another knocked-out operator lies there — no fallback
@@ -349,14 +345,12 @@ export class BattleDeploy {
     if (tile != null) {
       if (!Array.isArray(tile) || !Number.isInteger(tile[0]) || !Number.isInteger(tile[1]) || !this.grid.inRect(tile[0], tile[1])) return false;
       at = [tile[0], tile[1]];
-    } else {
-      const rest = this.restTile(unit);
-      if (rest[0] !== unit.homeR || rest[1] !== unit.homeC) at = rest;
     }
-    const k = at ? at[0] * COLS + at[1] : unit.homeR * COLS + unit.homeC;
+    const [r, c] = at ?? this.restTile(unit);
+    const k = r * COLS + c;
     const occ = this._occ[k];
     if (occ && occ.alive && occ !== unit) return false;
-    if (at && this.downOn(at[0], at[1], unit)) return false;
+    if (this.downOn(r, c, unit)) return false;
     const ps = this.getPlayer(unit.ownerId);
     const cost = unit.base.cost;
     let paid = 0;
@@ -391,7 +385,7 @@ export class BattleDeploy {
       if (occ && occ.alive && occ !== u) continue;
       if (this.downOn(r, c, u)) continue;
       ps.dp = Math.max(0, ps.dp - cost);
-      this._deploy(u, { initial: false, tile: r === u.homeR && c === u.homeC ? null : [r, c] });
+      this._deploy(u, { initial: false });
     }
   }
 

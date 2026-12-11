@@ -655,14 +655,14 @@ test('阿戈尔 5: in the fight the 3 slots go to the first 3 knock-outs, wherev
   assert.ok(!us[4].alive, 'a second knock-out finds no slot either');
   assert.equal(h.eventsOf('fx').filter((x) => x[1] === 'revive').length, 3, 'three revives');
   checkInvariants(h.b);
-  // a member moved off its board tile (突袭 / relocation) revives where it was knocked out; later redeploys go home
+  // a member moved off its board tile by a 【移动】 revives on it (Battle.restTile)
   const hm = makeBattle({ defs: defsOf(list), units, bonds: { egirShip: bondOn(5, 0, null, [3, 5]) }, hooks: [] });
   hm.step(1);
   const m = hm.unit('g3_a');
   const home = [m.homeR, m.homeC];
   assert.ok(hm.b.relocate(m, 12, 8));
   hm.b.dealDamage(null, m, { amount: 1e9, type: 'true' });
-  assert.ok(m.alive && m.tileR === 12 && m.tileC === 8, 'revived on the tile it fell on');
+  assert.ok(m.alive && m.tileR === home[0] && m.tileC === home[1], 'revived on its board tile');
   assert.deepEqual([m.homeR, m.homeC], home, 'home unchanged');
   checkInvariants(hm.b);
   // a member revived once is revived again while slots last (the client puts the bond buff back at each deployment and

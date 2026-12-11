@@ -1,7 +1,5 @@
 // Player report F5 after the 0.1.0 release, client side: b.snap `down` entries carry the tile a knocked-out operator
-// lies on ([id, respawnAt, respawnTime, state, row, col] — where it fell, or its own home when it fell on another board
-// piece's home: PRTS 卫戍协议/帮助 "若干员被击倒的位置为其他干员或召唤物的初始位置，则在被击倒后，尝试返回其自身的初始
-// 位置"; sim Battle._layBody). render/interp.js keeps them and render/units.js draws the knocked-down view on that tile
+// lies on ([id, respawnAt, respawnTime, state, row, col] — its home, wherever it fell: sim Battle.restTile). render/interp.js keeps them and render/units.js draws the knocked-down view on that tile
 // (headless fake PIXI, test/render/fakepixi.js); older 4-element entries keep the view where it is.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

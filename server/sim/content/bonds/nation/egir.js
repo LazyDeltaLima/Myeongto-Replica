@@ -223,9 +223,8 @@ function installEgir(battle, pid, bb, members) {
   // member counts like any other. Each battle (normal, 联防, boss) counts its own, per player: the counter is per side
   // (`free_respawn_cnt_a/b`, the owner's `player_side`) and a battle holds at most one player per side
   // (AutoChessDataCenter: 联防's second player and each boss pair's second are the right map, SIDE_B). PRTS: the knocked-out unit's next deployment has 0 redeploy time and 0 cost, i.e. it IS knocked
-  // out (被击倒 triggers fire) and redeploys where it lies (the engine's rest tile, Battle._layBody: the tile it was
-  // knocked out on — a raid-relocated member comes back where it fell —, or its own home when it fell on another board
-  // piece's home; PRTS 卫戍协议/帮助 §作战阶段 单位部署) with full HP, SP reset and `deploy` effects (卡西米尔 / 叙拉古).
+  // out (被击倒 triggers fire) and redeploys where it lies (the engine's rest tile, Battle.restTile: its board
+  // position, the last landing tile of a 突袭 member; PRTS 卫戍协议/帮助 §作战阶段 单位部署) with full HP, SP reset and `deploy` effects (卡西米尔 / 叙拉古).
   // Death priority 11: before 不屈 (10), whose redeploy "also consumes a 复活 charge" — the slot is always the one used.
   // Until 0.1.3 the slots were fixed at battle start for the first 3 members by position (§23.20).
   const max = reached(battle, pid, 'egirShip', bb.power_bond_char_cnt) ? Math.max(0, Math.floor(num(bb.max_free_respawn_cnt, 0))) : 0;

@@ -44,8 +44,8 @@
 //                      stand on (never the 深水区, never a fallen operator's tile). While its skill runs a member has
 //                      ATK / max HP +(base + per·L). Details and sources: the 突袭 section below (client buff graph
 //                      act1autochess_bond_eff_raid). A real redeployment (full HP, `deploy` fires — 部署时 traits) with
-//                      its SP / charges kept; knocked out after a jump it lies where it fell and comes back there (the
-//                      engine's rest tile, Battle._layBody); L ≥ power_bond_stack_cnt: every operator ASPD +power_attack_speed
+//                      its SP / charges kept; the landing tile is its board position from then on: it lies and comes back
+//                      there (Battle.moveBoardPos, restTile); L ≥ power_bond_stack_cnt: every operator ASPD +power_attack_speed
 //   不屈 indomShip     ground operator knocked out → p = min(1, base + per·L) immediate free redeploy where it lies
 //                      (the engine's rest tile), rolled as a pseudo-random distribution (dicePRD: the N-th roll since the
 //                      last hit succeeds with N × C(p), one count per battle); tier 2: every operator on the field +sp SP
@@ -310,12 +310,12 @@ function suntSpCost(u, bb) {
 // (AutoChessBattleUtil.DestroyEntityToDummy) recycles the character and leaves a dead-like dummy on its ChessInst.pos,
 // the ChessInst staying in chessMapInfo.chessInstMap — a knock-out and a withdrawal alike. Receivers are operators only:
 // the global buff prefab's _options professionMask 639 (no TOKEN 128, no TRAP 256).
-/** Board tile of a member's piece: where it stands, else where it waits (its body tile when down, else its home). @param {Battle} battle @param {Unit} m */
-function auraPieceTile(battle, m) {
-  if (!m || m.removed) return null;
-  if (m.alive && m.deployed) return [m.tileR, m.tileC];
-  return battle.restTile(m);
-}
+/**
+ * Board tile of a member's piece (`AutoChessBattleUtil.GetChessInstByPos`): its board position, standing there or not — a
+ * 【移动】 leaves it behind, a 突袭 landing takes it along (Battle.moveBoardPos).
+ * @param {Battle} battle @param {Unit} m
+ */
+const auraPieceTile = (battle, m) => (!m || m.removed ? null : battle.restTile(m));
 
 /** Judge the receiver `u` on its deployment (u.mem[AURA_JUDGE] = { near, cross }) and apply the buff. @param {Battle} battle @param {AddonState} st @param {Unit} u */
 function judgeAura(battle, st, u) {
@@ -554,16 +554,19 @@ function raidAutoTrig(battle, st, u) {
 
 /**
  * "保留技力立即再部署": retreat the unit and redeploy it for free on (r, c) with its SP kept (engine redeploy `tile` +
- * `keepSp`: added to the initial SP before the `deploy` handlers run; the board tile stays its home). Should the landing fail
- * (raidTile skips taken, reserved and body tiles, so only content refusing it), the unit goes straight back to its home
- * tile (never stranded off the field).
+ * `keepSp`: added to the initial SP before the `deploy` handlers run). The landing tile becomes its board position first
+ * (Battle.moveBoardPos, as the client's landing node does before `MoveLikeRespawnSelf`): knocked out later it lies and
+ * comes back there, and its old tile is free for the others. Should the landing fail (raidTile skips taken, reserved and
+ * body tiles, so only content refusing it), the unit goes straight back to its old home tile (never stranded off the field).
  * Returns 'raid' | 'home' | false.
  * @param {Battle} battle @param {Unit} u @param {number} r @param {number} c
  */
-function raidRedeploy(battle, u, r, c) {
+export function raidRedeploy(battle, u, r, c) {
   battle.retreat(u, { reason: 'raid', dying: false });
   if (u.alive) return false;
+  const moved = battle.moveBoardPos(u.tileR, u.tileC, r, c), r0 = u.tileR, c0 = u.tileC;
   if (battle.redeploy(u, { free: true, tile: [r, c], keepSp: true })) return 'raid';
+  if (moved) { moved.homeR = r0; moved.homeC = c0; }
   return battle.redeploy(u, { free: true, keepSp: true }) ? 'home' : false;
 }
 

@@ -1,14 +1,13 @@
-// test/sim/feedback5-ulpia-revive-home.test.js — community report of 2026-10-06 (item 28) 「乌尔比安3技能期间死亡会留在3技能位移后
-// 的位置复活，应回到初始部署位复活」 and the owner's decision of 2026-10-07: 乌尔比安 knocked out while his S3 必须开辟的通路 has
-// moved him onto the anchor tile lies — and comes back — on his deployment tile. A deliberate deviation from the PRTS rule
-// every other operator keeps (PRTS 卫戍协议/帮助 「原地留下一个“倒地干员”…满足再部署条件时…自动部署至该位置」: where it fell,
-// Battle._layBody, DESIGN §21.24), narrowly for that 【移动】 (Unit.downAtHome, set by kits/ops/op-ulpia.js).
-// Run: node --test test/sim/feedback5-ulpia-revive-home.test.js
+// test/sim/move-revive-home.test.js — an operator knocked out away from its board tile after a 【移动】 lies, and comes back,
+// on that board tile: the official client's 【移动】 (RespawnCharacter) leaves the piece's ChessInst.pos, where
+// AutoChessBattleUtil.DestroyEntityToDummy lays the 倒地干员 (Battle.restTile, docs/rules/sim.md 「기습 착지는 판 위치를
+// 옮긴다」). First reported for 乌尔比安 (community report of 2026-10-06, item 28 「乌尔比安3技能期间死亡会留在3技能位移后的位置复活，
+// 应回到初始部署位复活」). A 突袭 landing does move it.
+// Run: node --test test/sim/move-revive-home.test.js
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
-import { RESPAWN_END as ULPIA_RESPAWN_END } from '../../server/sim/content/kits/ops/op-ulpia.js';
 
 const ULPIA = 'chess_char_5_05_a';
 const DUMMY = { enemy_anchor_dummy: enemyRec({ key: 'enemy_anchor_dummy', hp: 1e9, speed: 0, mass: 0, atk: 0 }) };
@@ -37,7 +36,7 @@ function movedByS3({ items } = {}) {
   return { h, u, home, landed };
 }
 
-test('knocked out during S3, 乌尔比安 lies on his deployment tile and redeploys there, not on the anchor tile (until 0.2.0: where he fell)', () => {
+test('knocked out during S3, 乌尔比安 lies on his deployment tile and redeploys there, not on the anchor tile', () => {
   const { h, u, home, landed } = movedByS3();
   kill(h.b, u);
   assert.ok(h.b.isDown(u), 'knocked out');
@@ -48,7 +47,6 @@ test('knocked out during S3, 乌尔比安 lies on his deployment tile and redepl
   assert.equal(h.b.allyUnits.filter((a) => a.kind === 'token' && a.alive).length, 0, 'the 从不混淆的方向 marker is gone with the skill');
   assert.ok(h.runUntil(() => u.alive, 120), 'he redeploys');
   assert.deepEqual([u.tileR, u.tileC], home, 'on his deployment tile');
-  assert.equal(u.downAtHome, false, 'a new deployment: the next knock-out follows the rule again');
   checkInvariants(h.b);
   assert.deepEqual(h.b.errors.map((e) => `${e.label} ${e.message}`), []);
 });
@@ -61,14 +59,7 @@ test('revived by M3茧甲 during S3 (CB1: a knock-out and an immediate free rede
   checkInvariants(h.b);
 });
 
-test('narrow: after S3 has ended (and taken him back) and for any other moved operator, a knock-out keeps the PRTS rule — where it fell', () => {
-  // S3 over: the 【返回】 brings him home, the flag is gone
-  const { h, u, home } = movedByS3();
-  assert.ok(h.runUntil(() => !u.skill.active, 40), 'S3 ends');
-  h.run(ULPIA_RESPAWN_END + 0.05);   // (the 【返回】: the end of the RespawnEnd cast after it)
-  assert.deepEqual([u.tileR, u.tileC], home, 'back home (【返回】)');
-  assert.equal(u.downAtHome, false);
-  // a 突袭 member that jumped next to an enemy and fell there lies there (feedback1f-downed-tile.test.js has the full rule)
+test('a 突袭 member that jumped next to an enemy and fell there lies there: the landing moved its board position', () => {
   const rec = chessRec({ id: 'r_mover', bonds: ['raidShip'], profession: 'WARRIOR', skill: null });
   const g = makeBattle({
     stageId: 'flat', seed: 5, autoFinish: false, timeLimit: 120, bonds: { raidShip: { count: 1, active: true, tier: 1, layers: 0 } },
@@ -80,5 +71,6 @@ test('narrow: after S3 has ended (and taken him back) and for any other moved op
   const fell = [m.tileR, m.tileC];
   kill(g.b, m);
   assert.deepEqual(g.b.restTile(m), fell, 'it lies where it fell');
+  assert.equal(g.b.isReservedTile(12, 3), false, 'the tile it was placed on is free');
   checkInvariants(g.b);
 });

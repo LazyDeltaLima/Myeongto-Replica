@@ -59,7 +59,7 @@ test('史尔特尔 after 余烬 lies down on her tile (b.snap down, field meta) 
 test('史尔特尔 with 突袭: forced out after her jump she lies on the landing tile and comes back there, not on her board tile', () => {
   const h = field([{ chessId: SURTR, row: 10, col: 3, dir: 'RIGHT' }], RAID);
   const u = h.unit(SURTR);
-  assert.ok(h.runUntil(() => u.tileR !== u.homeR || u.tileC !== u.homeC, 30), 'jumped');
+  assert.ok(h.runUntil(() => u.tileR !== 10 || u.tileC !== 3, 30), 'jumped');
   const at = [u.tileR, u.tileC];
   ember(h, u);
   assert.deepEqual(downOf(h, u)?.slice(4), at, 'down where she stood');
@@ -69,7 +69,7 @@ test('史尔特尔 with 突袭: forced out after her jump she lies on the landin
   assert.ok(h.runUntil(() => u.alive, 75));
   assert.equal(h.hooksOf('deploy').filter((c) => c.unit === u).length, n + 1);
   assert.deepEqual([u.tileR, u.tileC], at, 'redeployed on that tile (it used to be her board tile)');
-  assert.deepEqual([u.homeR, u.homeC], [10, 3], 'her home is unchanged');
+  assert.deepEqual([u.homeR, u.homeC], at, 'her home since the landing');
 });
 
 test('耀骑士临光 S2: withdrawn at the skill end, she lies down on her tile with the ×1.25 redeploy ring and comes back there', () => {

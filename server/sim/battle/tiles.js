@@ -1,6 +1,6 @@
 // server/sim/battle/tiles.js — Battle methods: field tiles: obstacles, relocation and 【移动】, knocked-out operators'
-// bodies (isDown, downOn, restTile, _layBody) and the tiles no automatic placement may take, tactical points and the
-// enemies' ground paths.
+// bodies (isDown, downOn, restTile), the pieces' board positions (moveBoardPos) and the tiles no automatic placement may
+// take, tactical points and the enemies' ground paths.
 // Installed on Battle.prototype by server/sim/Battle.js (a method container: never instantiated; `this` is the battle).
 
 /** @import { Battle } from '../Battle.js' */
@@ -117,8 +117,8 @@ export class BattleTiles {
    * unit stands on it, a unit on the field holds it (holdTile), or it is the rest tile (restTile) of an ally piece that has not deployed yet or waits to
    * redeploy — the tile a knocked-out operator lies on ("倒地干员所在地块…所有我方单位在此处的部署行为将被阻止", PRTS
    * 卫戍协议/帮助 §作战阶段 单位部署), else its home tile (a token parked there would keep that unit off the field).
-   * And the home tile of another card's board operator, wherever that operator is now (moved by a 突袭 or a 【移动】, lying
-   * elsewhere): checked against the official client — every buildable check of a battle in this mode
+   * And the home tile of another card's board operator, wherever that operator is now (a 【移动】 took it
+   * away; a 突袭 landing takes the home along, moveBoardPos): checked against the official client — every buildable check of a battle in this mode
    * (`BuildCondition._CheckBuildable` → `AutoChessGameMode.CheckBuildable` → `_CheckBuildableInBattle`) refuses a field
    * tile that is the board position (`ChessInst.pos`) of a `battleChessInsts` CHAR piece of another card than the one
    * placing (`sourceData`: a summon counts as its host's card) — not of a summon piece (TOKEN). `src`: the unit placing,
@@ -166,7 +166,7 @@ export class BattleTiles {
   /**
    * The knocked-out operator (isDown) lying on (r, c), other than `except`, or null. Official (PRTS 卫戍协议/帮助 §作战阶段
    * 单位部署): "干员退场后…原地留下一个“倒地干员”…满足再部署条件时，移除场上的该倒地干员并自动部署至该位置" and "倒地干员所在
-   * 地块视为可部署，但所有我方单位在此处的部署行为将被阻止" — its tile (`body`, _layBody) takes no other ally: `_deploy`
+   * 地块视为可部署，但所有我方单位在此处的部署行为将被阻止" — its tile (restTile) takes no other ally: `_deploy`
    * (initial deploys, redeploys, the 突袭 landing, summons), `spawnDevice` and `relocate` refuse it.
    * @param {number} r @param {number} c @param {Unit | null} [except] @returns {Unit | null}
    * @this {Battle}
@@ -174,44 +174,42 @@ export class BattleTiles {
   downOn(r, c, except = null) {
     for (const a of this.allyUnits) {
       if (a === except || !this.isDown(a)) continue;
-      const [br, bc] = a.body ?? [a.tileR, a.tileC];
-      if (br === r && bc === c) return a;
+      if (a.homeR === r && a.homeC === c) return a;
     }
     return null;
   }
 
   /**
-   * The tile a withdrawn ally comes back on (redeploy, _checkRedeploys): a down operator's body tile (isDown) — where it
-   * fell, or its home (_layBody) — else its home tile.
+   * The tile an ally that left the field lies and comes back on (redeploy, _checkRedeploys): its home, its piece's board
+   * position — wherever it fell. Checked against the official client: `AutoChessBattleUtil.DestroyEntityToDummy` puts the
+   * 倒地干员 on the piece's `ChessInst.pos` and `AutoChessBattleTrigger._AutoDeploy` deploys on that dummy's tile. Only a
+   * 突袭 landing moves the position (moveBoardPos); a 【移动】 does not, so an operator knocked out away from home after one
+   * lies at home. x / y / tileR / tileC keep where it fell, so the `kill` / `death` handlers (被击倒时 effects) act there.
    * @param {Unit} u @returns {number[]}
    * @this {Battle}
    */
   restTile(u) {
-    return this.isDown(u) ? (u.body ? [u.body[0], u.body[1]] : [u.tileR, u.tileC]) : [u.homeR, u.homeC];
+    return [u.homeR, u.homeC];
   }
 
   /**
-   * Where a knocked-out operator lies (it redeploys there): the tile it fell on, except — "若干员被击倒的位置为其他干员或
-   * 召唤物的初始位置，则在被击倒后，尝试返回其自身的初始位置" (PRTS 卫戍协议/帮助) — a tile that is another board piece's
-   * home (a piece with a board uid: the 初始位置 is the prep placement — whether that piece is on the field, waiting or
-   * gone: a summon only leaves its home free once it has expired or been killed, so a removed one must count too), where
-   * it goes back to its own home tile when that is in the rect and free (isReservedTile: no living unit, no other body,
-   * no other waiting piece's tile). It stays where it fell when its home is taken [ASSUMED: one attempt, at the
-   * knock-out]. Only an operator moved off its board tile — a 突袭 jump, 乌尔比安's anchor — can fall elsewhere. One
-   * deliberate deviation, the owner's decision of 2026-10-07 (community report 28): a unit whose content holds
-   * `downAtHome` — 乌尔比安 moved by his S3 (kits/ops/op-ulpia.js) — goes back to its home tile, its
-   * deployment tile, wherever it fell (that home taken: where it fell, as above). Sets `u.body` (b.snap `down` carries
-   * it); x / y / tileR / tileC keep where it fell, so the `kill` / `death` handlers (被击倒时 effects) still act there.
-   * @param {Unit} u
+   * The board position of the piece on (r0, c0) becomes (r1, c1): its home from then on — where it lies and comes back
+   * (restTile), what isReservedTile holds for it. The official client's `ChessMapInfo.ReqChangePositionInBattle`, whose
+   * only caller is the 突袭 landing (`AutoChessRebuildCharacterOnTile`, with the tile the member stands on and the landing
+   * tile): nothing happens when the new tile is a piece's board position already (another card's operator, a summon piece
+   * gone from it, the member's own) or no piece has the old one (the member stood elsewhere, a 【移动】 away from it). A
+   * 【移动】 (`RespawnCharacter`) never calls it. A piece switched out (`removed`) has no position any more (isReservedTile);
+   * a summon piece keeps its own for the whole battle.
+   * @param {number} r0 @param {number} c0 @param {number} r1 @param {number} c1 @returns {Unit | null} the piece moved
    * @this {Battle}
    */
-  _layBody(u) {
-    const r = u.tileR, c = u.tileC, hr = u.homeR, hc = u.homeC;
-    u.body = [r, c];
-    if (r === hr && c === hc) return;
-    if (!u.downAtHome && !this.allyUnits.some((a) => a !== u && a.uid != null && (a.kind === 'op' || a.kind === 'token') && a.homeR === r && a.homeC === c)) return;
-    if (!this.grid.inRect(hr, hc) || this.isReservedTile(hr, hc, null, u)) return;
-    u.body = [hr, hc];
+  moveBoardPos(r0, c0, r1, c1) {
+    const pieceAt = (/** @type {number} */ r, /** @type {number} */ c) => this.allyUnits.find((a) => a.uid != null
+      && (a.kind === 'token' || (a.kind === 'op' && !a.removed)) && a.homeR === r && a.homeC === c) ?? null;
+    if (pieceAt(r1, c1)) return null;
+    const u = pieceAt(r0, c0);
+    if (u) { u.homeR = r1; u.homeC = c1; }
+    return u;
   }
 
   /**
@@ -281,7 +279,7 @@ export class BattleTiles {
 
   /**
    * An operator lying on the field, waiting to redeploy on that tile (DESIGN §5.5: after its respawn time, when the tile
-   * is free and DP ≥ cost; _layBody, downOn). PRTS 卫戍协议/帮助 §作战阶段 单位部署: "干员退场后，将返回隐藏的待部署区，并原地
+   * is free and DP ≥ cost; restTile, downOn). PRTS 卫戍协议/帮助 §作战阶段 单位部署: "干员退场后，将返回隐藏的待部署区，并原地
    * 留下一个“倒地干员”以供查看信息，满足再部署条件时，移除场上的该倒地干员并自动部署至该位置。" — every 退场 (GitHub #60, the owner's
    * decision of 2026-10-04): knocked out ('killed'), entering the battle knocked out (FORCED_EXIT, 联防) and forced out
    * by its own effects ('retreat': 史尔特尔's 余烬, 耀骑士临光 S2, 骑士戒律 + 竞技旗, 伊内丝 S3; 'merchant': a 商人 that cannot

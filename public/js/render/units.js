@@ -29,7 +29,7 @@
 // attack loop under the redeploy ring) — and stands up again with the Back model (`_wantsBack`, `_syncModel`).
 //
 // Knocked-out operators (user playtest #4 item 9, b.snap `down`): `setDown([id, respawnAt, respawnTime, state, row,
-// col])` keeps a dead operator on the tile it lies on (row / col: where it fell, or its home — sim Battle._layBody,
+// col])` keeps a dead operator on the tile it lies on (row / col: its home, wherever it fell — sim Battle.restTile,
 // player report F5 after 0.1.0) in its knocked-down pose — the client's dead-like dummy (SpineActor.fall: its Stun clip,
 // else Die, held on its last frame; the Front model's for one facing UP unless its Back skeleton has such a clip, see
 // above), its colour at half (downTint) — with a redeploy ring above its head:

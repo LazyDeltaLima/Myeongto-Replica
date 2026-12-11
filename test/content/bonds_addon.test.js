@@ -188,6 +188,12 @@ test('灵巧: judged on deployment (cross, 3×3 at ≥40 layers, live value), ke
   assert.equal(a('k_n'), 100, '【移动】 onto a tile with no member piece around: the aura ends');
   assert.ok(h.b.moveRedeploy(h.unit('k_f'), 11, 4));
   assert.equal(a('k_f'), 150, '【移动】 next to the withdrawn member\'s piece (10, 4): judged again, it gets the aura');
+  // a member's piece keeps its board position through a 【移动】 (GetChessInstByPos reads ChessInst.pos: Battle.restTile)
+  const m = h.unit('k_1'), [mr, mc] = [m.homeR, m.homeC];
+  assert.ok(h.b.redeploy(m, { free: true }));
+  assert.ok(h.b.moveRedeploy(m, 9, 8));
+  assert.ok(h.b.moveRedeploy(h.unit('k_f'), mr + 1, mc));
+  assert.equal(a('k_f'), 150, 'next to the tile the member left: its piece is there');
   checkInvariants(h.b);
 });
 
@@ -483,14 +489,15 @@ test('突袭: the jump is a redeployment — deploy fires (部署时 effects), f
   u.skill.gainSp(999, 'test');
   assert.ok(u.skill.active || u.skill.activate('test'), 'skill cast again');
   // knocked out later: it lies on its landing tile and comes back there ("原地留下一个“倒地干员”…满足再部署条件时…
-  // 自动部署至该位置", PRTS 卫戍协议/帮助 — player report F5 after 0.1.0), without the raid bonus; its home stays the
-  // board tile
+  // 自动部署至该位置", PRTS 卫戍协议/帮助 — player report F5 after 0.1.0), without the raid bonus; its home is the
+  // landing tile from the jump on (docs/rules/sim.md 「기습 착지는 판 위치를 옮긴다」)
   const landed = [u.tileR, u.tileC];
   h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
   assert.deepEqual([u.tileR, u.tileC], landed, 'lies where it fell');
   h.b.redeploy(u);
   assert.deepEqual([u.tileR, u.tileC], landed, 'redeployed where it lay');
-  assert.deepEqual([u.homeR, u.homeC], [12, 3], 'home tile unchanged');
+  assert.deepEqual([u.homeR, u.homeC], landed, 'the landing tile is its home');
+  assert.ok(!h.b.isReservedTile(12, 3), 'the board tile it left is free for the others');
   close(u.s.maxHp, 2000, 'bonus gone after leaving the field');
   checkInvariants(h.b);
 });

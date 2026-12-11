@@ -369,7 +369,7 @@ test('skill end: onEnd runs with the skill mods and range still applied, then th
 // ---------------------------------------------------------------------------------------------------------------
 // 9) redeploy { free, tile, keepSp }
 
-test('redeploy: { tile } lands on another tile (home unchanged; knocked out there, it comes back there); { keepSp } adds the SP to the initial SP before deploy fires', () => {
+test('redeploy: { tile } lands on another tile (home unchanged; knocked out there, it comes back home); { keepSp } adds the SP to the initial SP before deploy fires', () => {
   let atDeploy = null;
   const h = makeBattle({
     defs: { chess: { t_gd: guard({ skill: { spCost: 10, initSp: 2 } }), t_x: guard({ id: 't_x' }) } },
@@ -391,9 +391,8 @@ test('redeploy: { tile } lands on another tile (home unchanged; knocked out ther
   assert.equal(h.b.unitAt(12, 8), u);
   approx(atDeploy, 2 + Math.round(sp), 1e-9, 'SP kept on top of the initial SP (rounded), before the deploy hook');
   approx(u.hp, u.s.maxHp);
-  // plain redeploy: initSp; knocked out there later → the auto-redeploy comes back on that tile (PRTS 卫戍协议/帮助
-  // "…原地留下一个“倒地干员”…满足再部署条件时…自动部署至该位置"; player report F5 after 0.1.0); a retreat too (every 退场:
-  // GitHub #60)
+  // plain redeploy: initSp; knocked out there later → the auto-redeploy comes back on its home, where it lies (Battle.restTile:
+  // only a 突袭 landing moves it, Battle.moveBoardPos); a retreat too (every 退场: GitHub #60)
   h.b.retreat(u);
   h.b.redeploy(u, { tile: [12, 8] });
   approx(u.skill.sp, 2, 1e-9, 'without keepSp: initial SP');
@@ -401,11 +400,11 @@ test('redeploy: { tile } lands on another tile (home unchanged; knocked out ther
   p.dp = 50;
   h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
   assert.ok(h.runUntil(() => u.alive, u.base.respawnTime + 1));
-  assert.deepEqual([u.tileR, u.tileC], [12, 8], 'auto-redeploy on the tile it lay on');
+  assert.deepEqual([u.tileR, u.tileC], [10, 4], 'auto-redeploy on its home');
   h.b.retreat(u);
-  assert.deepEqual(h.b.snapshot().down?.map((d) => d.slice(4)), [[12, 8]], 'a retreated operator lies where it stood');
+  assert.deepEqual(h.b.snapshot().down?.map((d) => d.slice(4)), [[10, 4]], 'a retreated operator lies on its home');
   assert.equal(h.b.redeploy(u), true);
-  assert.deepEqual([u.tileR, u.tileC], [12, 8], 'and comes back there, not on its home tile (GitHub #60)');
+  assert.deepEqual([u.tileR, u.tileC], [10, 4], 'and comes back there');
   // paid redeploy on a tile
   h.b.retreat(u);
   const dp = p.dp;

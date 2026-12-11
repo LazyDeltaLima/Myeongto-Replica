@@ -240,7 +240,7 @@ export class BattlePlayers {
     const key = Number.isInteger(inp.slot) ? `${ps.playerId}:${inp.slot}` : null;
     const had = key != null && this._reserveBySlot ? this._reserveBySlot.get(key) : null;
     if (had) return had;
-    // off every field tile until fielded (a home of (-1, -1) is no other piece's 初始位置: _layBody)
+    // off every field tile until fielded (a home of (-1, -1) is no tile's: downOn, moveBoardPos)
     const u = this._createAllyFromInput(ps, { ...inp, row: -1, col: -1, abs: true, dir: null });
     if (!u) return null;
     u.reserve = true;
@@ -263,7 +263,7 @@ export class BattlePlayers {
     if (!u || !u.reserve || u.deploySeq > 0 || u.alive || !Array.isArray(tile)) return false;
     const [r, c] = tile;
     if (!this.grid.inRect(r, c)) return false;
-    u.homeR = u.tileR = r; u.homeC = u.tileC = c; u.x = c; u.y = r;
+    u.homeR = u.prepR = u.tileR = r; u.homeC = u.prepC = u.tileC = c; u.x = c; u.y = r;
     if (dir != null) u.dir = normDir(dir);
     u.removed = false;
     if (this._deploy(u)) return true;

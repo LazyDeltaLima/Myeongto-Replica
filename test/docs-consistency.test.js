@@ -755,7 +755,7 @@ test('batch 6 after 0.1.0 (DESIGN §21.21–§21.25): the hammer per deployment,
   assert.match(SIM, /blocks no\nground enemy \(PRTS 围墙 \/ 围栏 地形机制/);
   // F5: bodies keep their tile (§5.5 = §18.3 = SIM = Battle)
   const { Battle } = await import('../server/sim/Battle.js');
-  for (const f of ['downOn', 'restTile', '_layBody', 'isReservedTile']) assert.equal(typeof Battle.prototype[f], 'function', f);
+  for (const f of ['downOn', 'restTile', 'moveBoardPos', 'isReservedTile']) assert.equal(typeof Battle.prototype[f], 'function', f);
   assert.match(sec(5), /if the tile it lies on is free and DP ≥ cost ⇒ redeploy there/);
   assert.match(sec(18), /a safeguard since §21\.24/);
   assert.ok(!/2 timer done but the home tile is taken/.test(DESIGN), '§18.3: no home-tile wording');
@@ -803,11 +803,9 @@ test('batch 6 QA residuals (DESIGN §21.21–§21.25): the lock per deployment f
   assert.match(sub(20), /an area skill cast because allies are near counts only those it can hurt/);
   assert.ok(!/燃烧区域和减益都落不到她身上/.test(PLAYING), 'PLAYING: no blanket 减益 claim');
   assert.match(PLAYING, /地面敌人的光环和全场效果[^\n]*照常生效/);
-  // F5: rule 3 counts every board piece's home, removed or not
-  const battleSrc = battleText();
-  assert.match(battleSrc, /a\.uid != null && \(a\.kind === 'op' \|\| a\.kind === 'token'\) && a\.homeR === r && a\.homeC === c/);
+  // F5: rule 3 counts every board piece's home, a summon gone from it too
   assert.match(sub(24), /Every board piece's home counts now, on the field or not/);
-  assert.match(SIM, /the piece on the field or not — a summon leaves its home free only once it has expired or been\nkilled/);
+  assert.match(SIM, /a summon gone from its home still holds that position/);
   // PR #2: the pairs are taken before the first item runs (code = header = META = §6.4 = §21.25)
   assert.match(doc('server/match/effectsMeta.js'), /const pairs = \[\];/);
   assert.match(doc('server/match/effectsMeta.js'), /every \[holder, item\] pair, taken before the first item runs/);

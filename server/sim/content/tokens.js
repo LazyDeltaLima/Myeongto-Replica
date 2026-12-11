@@ -1040,19 +1040,20 @@ function wolfPack(bb, raw, def) {
  * left / right boundary column first, then — and otherwise — the lower column first, then the higher row (the top) first:
  * our deployment order (battle/lifecycle.js). The boundary column (`AutoChessMapAreaManager.mapLRBoundaryCol`, the
  * level's `player_map_lr_boundary_col`: 10 on every act2autochess map) is the mirror axis of our boss field
- * (battle/players.js: column c ↔ STAGE_COLS − 1 − c). < 0: `a` comes first.
+ * (battle/players.js: column c ↔ STAGE_COLS − 1 − c). < 0: `a` comes first. Sorted once, before the battle: a position a
+ * 突袭 landing moves later (Battle.moveBoardPos) changes no order, so it reads prepR / prepC.
  */
 const LR_BOUNDARY_COL = 10;
 /** @param {Unit} a @param {Unit} b @param {boolean} boss */
 function chessInstOrder(a, b, boss) {
-  if (a.homeC !== b.homeC) {
+  if (a.prepC !== b.prepC) {
     if (boss) {
-      const da = Math.abs(a.homeC - LR_BOUNDARY_COL), db = Math.abs(b.homeC - LR_BOUNDARY_COL);
+      const da = Math.abs(a.prepC - LR_BOUNDARY_COL), db = Math.abs(b.prepC - LR_BOUNDARY_COL);
       if (da !== db) return db - da;
     }
-    return a.homeC - b.homeC;
+    return a.prepC - b.prepC;
   }
-  return b.homeR - a.homeR;
+  return b.prepR - a.prepR;
 }
 
 /** @param {number} tr @param {number} tc @param {number} r @param {number} c @param {number} rows @param {number} cols */

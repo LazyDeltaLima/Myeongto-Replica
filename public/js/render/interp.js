@@ -28,7 +28,7 @@
 //     normalised tuple (EL…EL_DUR) and handed out by sample() as `el`, `elFill`, `elUntil`, `elDur` (from the older
 //     snapshot, like flags);
 //   * `down` [[id, respawnAt, respawnTime, state, row?, col?]] — knocked-out operators waiting to redeploy (they are no
-//     longer in `units`) and the tile they lie on (where they fell, or their home — sim Battle._layBody; kept only when
+//     longer in `units`) and the tile they lie on (their home — sim Battle.restTile; kept only when
 //     both are integers): downAt(time) returns the list of the snapshot at `time`;
 //   * `stand` [[id, until]] — the game time an enemy's attack recovery ends (sim atkStandUntil, PR #381): the position
 //     holds until then and interpolates the rest of the interval; nothing is inferred from the attack animation, and a

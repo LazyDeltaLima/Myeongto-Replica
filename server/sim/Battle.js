@@ -15,9 +15,9 @@
 // each unit, forces out the operators that enter already knocked out (`carryState.down`, 联防: constants.js
 // FORCED_EXIT — down on their tile, redeploy timer running) and then fires `battleStart`.
 // An operator that left the field — knocked out, or forced out by its own effects (史尔特尔's 余烬 …, GitHub #60) — lies
-// on its `body` tile — where it fell, or its own home when it fell on another board piece's home — and redeploys there;
-// no ally deploys or moves onto that tile meanwhile (PRTS 卫戍协议/帮助 §作战阶段 单位部署; `isDown`, `_layBody`, `downOn`,
-// `restTile`, `isReservedTile`; docs/SIM.md §1).
+// on its home tile — its piece's board position, which a 突袭 landing moves (`moveBoardPos`) and a 【移动】 does not —,
+// wherever it fell, and redeploys there; no ally deploys or moves onto that tile meanwhile (PRTS 卫戍协议/帮助 §作战阶段
+// 单位部署; `isDown`, `downOn`, `restTile`, `isReservedTile`; docs/SIM.md §1).
 // Tick order: scheduled callbacks → spawns → DP → units (block slides, then every enemy, ally and projectile in one
 //   line by deploySeq: an enemy attacks / moves, then its buffs; an ally attacks, then its buffs, block search and skill
 //   tick; a projectile flies and hits) → auto-trigger pass → redeploys → boss sync → `tick` hook → release hooks of

@@ -351,7 +351,7 @@ test('规程 卡西米尔 6: a ground member knocked out leaves and the rightmos
   assert.deepEqual(b.errors, []);
 });
 
-test('规程 卡西米尔 6: the member switched out holds its board home no more; the one fielded holds the tile it came in on', () => {
+test('规程 卡西米尔 6: the member switched out off its tile gives its board home to the one fielded', () => {
   // [추정·CN] docs/rules/sim.md 「울피아누스 S3의 【이동】은 반드시 일어난다」 다른 말의 처음 칸: the switch's position
   // bookkeeping is CN-only; the EN in-battle switch node rewrites each piece's board position to its new tile
   const h = switchFight([['h7_a', 7, ['kazimierzShip']]]);
@@ -364,11 +364,10 @@ test('规程 卡西米尔 6: the member switched out holds its board home no mor
   b.kill(k1);
   const h7 = b.allyUnits.find((u) => u.reserve);
   assert.ok(k1.removed && h7.alive, 'switched');
-  assert.deepEqual([h7.homeR, h7.homeC], [hr - 1, hc], 'h7 came in on the tile k1 lay on');
-  assert.ok(!b.isReservedTile(hr, hc, null, k2), 'k1\'s home is free once k1 left for good');
+  assert.deepEqual([h7.homeR, h7.homeC], [hr, hc], 'h7 came in on the tile k1 lay on: its board position, wherever it fell');
   assert.ok(b.relocate(h7, hr - 1, hc + 1), 'h7 stands off the tile it came in on');
-  assert.ok(b.isReservedTile(hr - 1, hc, null, k2), 'that tile is h7\'s home now: refused to another card');
-  assert.ok(!b.isReservedTile(hr - 1, hc, null, h7), '... not to its own');
+  assert.ok(b.isReservedTile(hr, hc, null, k2), 'that tile is h7\'s home now: refused to another card');
+  assert.ok(!b.isReservedTile(hr, hc, null, h7), '... not to its own');
   assert.deepEqual(b.errors, []);
 });
 

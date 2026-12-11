@@ -74,9 +74,10 @@ export class Unit {
     this.tileC = init.tileC ?? Math.round(this.x);
     this.homeR = this.tileR;
     this.homeC = this.tileC;
-    // knocked-out operators (Battle.isDown): [r, c] of the tile the body lies on and the unit comes back on — where it
-    // fell, or its home (Battle._layBody); x / y / tileR / tileC keep where it fell
-    this.body = /** @type {number[] | null} */ (null);
+    // where the piece stood as the battle took the board over (its order among the pieces: content/tokens.js
+    // chessInstOrder); home moves on with a 突袭 landing (Battle.moveBoardPos)
+    this.prepR = this.tileR;
+    this.prepC = this.tileC;
     // deploy direction (sim/dir.js; allies: from the board piece, default RIGHT); `facing` is its derived horizontal
     // sign (sprite flip only) — a legacy `init.facing` ±1 still maps to RIGHT / LEFT
     this.dir = normDir(init.dir ?? init.facing);
@@ -152,10 +153,6 @@ export class Unit {
     // a summon's life on its SP bar ({ from, until } battle times; content/tokens.js startCountdown — data `lifeBar` only —,
     // cleared by every deployment): snapshot.js unitTuple sends the time left as sp / spMax
     this.countdown = /** @type {{ from: number, until: number } | null} */ (null);
-    // knocked out, the unit lies — and redeploys — on its home tile instead of where it fell (Battle._layBody) while content
-    // holds this: 乌尔比安 moved by his S3 (the owner's decision of 2026-10-07, a deviation from PRTS's "where it fell");
-    // every deployment clears it (battle/deploy.js _deploy)
-    this.downAtHome = false;
     /** @type {ProfessionState} */
     this.trait = {};            // profession runtime state
     // boss: damage to a shared leader pool (damage.js); assist: 联防 knock-outs of other players' enemies, by the leaker
