@@ -825,57 +825,92 @@ describe('emote wheel sets (public/js/ui/emotes.js)', () => {
 // ---- co-op leader HP (server/local-patch.js) -----------------------------------------------------------------------
 
 
-// ---- “帝国的甲胄” (server/sim/content/local-patch.js) ----------------------------------------------------------------
+// ---- “帝国的甲胄” (server/sim/content/enemies/special.js vtskAppear / vtskTriple) -------------------------------------
 
-describe('“帝国的甲胄” barrage and charged triple (server/sim/content/local-patch.js)', () => {
-  const VTSK = simPatch.VTSK;
+describe('“帝国的甲胄” barrage and charged triple (docs/rules/sim.md 「“帝国的甲胄”」)', () => {
+  const VTSK = 'enemy_10027_vtsk', STEP = 16 / 30;
   const WALL = (id, hp) => chessRec({ id, profession: 'TANK', stats: { atk: 0, maxHp: hp, def: 0, res: 0, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });
   const NOATK = () => ({ trait: { noAttack: true } });
-  const arena = (units, extra) => makeBattle({
-    content: 'generic', extraContent: extra, seed: 7, autoFinish: false, timeLimit: 600, captureNoisy: true, hooks: ['damaged'],
+  const arena = (units, extra = []) => makeBattle({
+    content: 'generic', extraContent: [enemiesMod, simPatch, ...extra], seed: 7, autoFinish: false, timeLimit: 600, captureNoisy: true, hooks: ['damaged'],
     defs: { chess: { t_wall: WALL('t_wall', 2e7), t_wall2: WALL('t_wall2', 1e7) } }, kits: { t_wall: NOATK, t_wall2: NOATK }, units,
   });
   const put = (h, pos) => h.spawn(VTSK, { pos, routeIndex: 0, mods: { speedMul: 0 } });
   const skillHits = (h, e) => h.hooksOf('damaged').filter((c) => c.source === e && !c.dmg.isAttack);
-  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.05, `${a} ≈ ${b}`);
+  const near = (a, b, why = '') => assert.ok(Math.abs(a - b) < 0.05, `${why} ${a} ≈ ${b}`);
+  /** Record every event of the battle with its time. */
+  const record = (h) => { const rec = [], ev = h.b._ev.bind(h.b); h.b._ev = (x) => { rec.push([h.b.time, x]); return ev(x); }; return rec; };
 
-  test('upstream still lands all 8 barrage hits at once (drop the barrage patch when this fails); its triple now waits for a block', () => {
-    const h = arena([{ chessId: 't_wall', row: 10, col: 7 }], [enemiesMod]);
+  test('barrage: cast in place of its first attack; 0.8 s + 0.5333 s later the first hit, then every 0.5333 s, 8 at most, the highest-HP ally in the 3×3', () => {
+    const h = arena([{ chessId: 't_wall', row: 10, col: 3 }, { chessId: 't_wall2', row: 11, col: 4 }]);
     h.step();
-    const e = put(h, [10, 8]);
-    h.run(0.6);
-    assert.equal(skillHits(h, e).length, 8);
-    h.run(40);
-    // since 2026-10-22 the content kit's MultiCombat keeps to its COMBAT family too (content/enemies.js onSkillSlot)
-    assert.equal(skillHits(h, e).length, 8, 'no extra hits on unblocked ranged attacks');
-  });
-
-  test('barrage: first hit 1.33 s after it appears, then every 0.53 s, at most 8 hits, the highest-HP ally in the 3×3', () => {
-    const h = arena([{ chessId: 't_wall', row: 10, col: 3 }, { chessId: 't_wall2', row: 11, col: 4 }], [enemiesMod, simPatch]);
-    h.step();
+    const rec = record(h);
     const e = put(h, [10, 8]);
     const t0 = h.b.time;
     h.run(1.2);
     assert.equal(skillHits(h, e).length, 0, 'nothing before 1.33 s');
+    assert.ok(e.castLeft > 0, 'it casts Skill_1');
     h.run(5);
     const hits = skillHits(h, e);
     assert.equal(hits.length, 8);
-    hits.forEach((c, k) => near(c.t - t0, simPatch.BARRAGE_DELAY + k * simPatch.BARRAGE_STEP));
+    hits.forEach((c, k) => near(c.t - t0, 0.8 + (k + 1) * STEP));
     assert.ok(hits.every((c) => c.target === h.unit('t_wall')), 'the highest-HP ally inside the zone');
     hits.forEach((c) => near(c.amount, e.s.atk));
+    const casts = rec.filter(([, x]) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4].id === e.id && x[4].ability === 'Appear');
+    assert.equal(casts.length, 1, 'one Appear cast');
+    assert.equal(casts[0][1][4].face, h.unit('t_wall').id, 'turned to its target');
+    // Skill_1 (6.033 s, event 1.033 s) plays over the 5 s attack interval; its eight empty shots
+    const shots = rec.filter(([, x]) => x[0] === 'atk' && x[1] === e.id && x[3] === 'vtskShot').map(([t]) => t - t0);
+    assert.equal(shots.length, 8);
+    shots.forEach((t, k) => near(t, 1.033 * 5 / 6.033 + k * STEP, `shot ${k}`));
+    h.run(40);
+    assert.equal(rec.filter(([, x]) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4].ability === 'Appear').length, 1, 'once (`_maxTriggerTime` 1)');
   });
 
-  test('barrage: an ally that leaves the 3×3 is not hit; the zone stays where it was locked', () => {
-    const h = arena([{ chessId: 't_wall', row: 10, col: 3 }, { chessId: 't_wall2', row: 12, col: 12 }], [enemiesMod, simPatch]);
+  test('barrage: the zone stays where its target stood as it left (AttachToTarget without `_keepUpdate` / `_followTarget`)', () => {
+    const h = arena([{ chessId: 't_wall', row: 10, col: 3 }, { chessId: 't_wall2', row: 12, col: 12 }]);
     h.step();
     const e = put(h, [10, 8]);
+    h.run(0.1);
     h.b.kill(h.unit('t_wall'), null);
     h.run(7);
     assert.equal(skillHits(h, e).length, 0);
   });
 
-  test('charged triple: never while unblocked; blocked, one attack lands as three 100 % hits', () => {
-    const h = arena([{ chessId: 't_wall', row: 10, col: 7 }], [enemiesMod, simPatch]);
+  test('barrage: the projectile is its own — a stun cuts the cast and the empty shots, neither it nor the death of the enemy stops the hits', () => {
+    const h = arena([{ chessId: 't_wall', row: 10, col: 3 }]);
+    h.step();
+    const rec = record(h);
+    const e = put(h, [10, 8]), other = h.spawn(VTSK, { pos: [12, 12], routeIndex: 0, mods: { speedMul: 0 } });
+    h.run(2);
+    const before = skillHits(h, e).length;
+    h.b.applyStatus(e, 'stun', 1);
+    h.run(0.2);
+    assert.ok(!(e.castLeft > 0), 'the cast is cut');
+    const atk = e.base.atk;
+    h.b.kill(e, null);
+    h.run(5);
+    assert.ok(other.alive);
+    const hits = skillHits(h, e);
+    assert.equal(hits.length, 8, `all eight hits (${before} before)`);
+    near(hits[7].amount, atk);
+    assert.ok(rec.filter(([, x]) => x[0] === 'atk' && x[1] === e.id && x[3] === 'vtskShot').length < 8, 'the empty shots end with the cast');
+  });
+
+  test('barrage: with no ally to pick it is cast on itself', () => {
+    const h = arena([{ chessId: 't_wall', row: 10, col: 3 }]);
+    h.step();
+    h.b.kill(h.unit('t_wall'), null);
+    const rec = record(h);
+    const e = put(h, [10, 8]);
+    h.run(0.5);
+    const tele = rec.find(([, x]) => x[0] === 'fx' && x[1] === 'telegraph' && x[4].kind === 'barrage');
+    assert.ok(tele && Math.abs(tele[1][2] - e.x) < 1e-6 && Math.abs(tele[1][3] - e.y) < 1e-6, 'the zone at its own place');
+    assert.ok(e.castLeft > 0);
+  });
+
+  test('charged triple: never while unblocked; blocked, the cast itself lands three 100 % hits 0.1 s apart at its clip\'s event', () => {
+    const h = arena([{ chessId: 't_wall', row: 10, col: 7 }]);
     h.step();
     const e = put(h, [10, 8]);
     h.run(40);
@@ -883,17 +918,35 @@ describe('“帝国的甲胄” barrage and charged triple (server/sim/content/l
     assert.equal(skillHits(h, e).length, 8, 'only the barrage');
     assert.ok(h.hooksOf('damaged').some((c) => c.source === e && c.dmg.isAttack), 'it did attack (ranged)');
 
-    const hb = arena([{ chessId: 't_wall', row: 10, col: 7 }], [enemiesMod, simPatch]);
+    const hb = arena([{ chessId: 't_wall', row: 10, col: 7 }]);
     hb.step();
+    const rec = record(hb);
     const eb = put(hb, [10, 7]);
-    hb.run(0.2);
+    hb.run(45);
     assert.equal(eb.blockedBy, hb.unit('t_wall'));
-    hb.run(simPatch.BARRAGE_LIFE + 1);
-    const before = skillHits(hb, eb).length;
-    hb.run(20);
-    const extra = skillHits(hb, eb).slice(before);
-    assert.ok(extra.length >= 2 && extra.length % 2 === 0, `extra hits come in pairs: ${extra.length}`);
-    extra.forEach((c) => near(c.amount, eb.s.atk));
+    const casts = rec.filter(([, x]) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4].ability === 'MultiCombat').map(([t]) => t).filter((t) => t < hb.b.time - 4);
+    assert.ok(casts.length >= 2, `casts ${casts.length}`);
+    const hits = hb.hooksOf('damaged').filter((c) => c.source === eb);
+    for (const t of casts) {
+      const got = hits.filter((c) => c.t > t + 1e-6 && c.t < t + 4.9);
+      assert.equal(got.length, 3, `the cast at ${t}: three hits and no other (${got.map((c) => (c.t - t).toFixed(2))})`);
+      got.forEach((c, i) => { near(c.t - t, 3.033 + i * 0.1); near(c.amount, eb.s.atk); assert.ok(!c.dmg.isAttack && c.target === hb.unit('t_wall')); });
+    }
+  });
+
+  test('charged triple: a stun before its event gives no hit; a blocker gone leaves no hit on another', () => {
+    for (const how of ['stun', 'gone']) {
+      const h = arena([{ chessId: 't_wall', row: 10, col: 7 }, { chessId: 't_wall2', row: 10, col: 6 }]);
+      h.step();
+      const rec = record(h);
+      const e = put(h, [10, 7]);
+      assert.ok(h.runUntil(() => rec.some(([, x]) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4].ability === 'MultiCombat'), 40), 'cast');
+      const n0 = skillHits(h, e).length;
+      h.run(1);
+      if (how === 'stun') h.b.applyStatus(e, 'stun', 0.5); else h.b.kill(e.blockedBy, null);
+      h.run(2.4);
+      assert.equal(skillHits(h, e).length, n0, how);
+    }
   });
 });
 

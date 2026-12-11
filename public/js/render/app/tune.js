@@ -28,11 +28,11 @@ const CHAIN_KINDS = new Set(['chain', 'chainHeal']);
 
 /**
  * 'atk' kinds that are the shot of the enemy's running ability, not its plain attack — 破城者's SkyProjectile missiles
- * (sim bounty.js kitUareap, a MultiRangedAttack): no plain-attack effects (fxgame.js), and no turn at the shot — the cast
+ * and “帝国的甲胄”'s Appear shots (sim bounty.js kitUareap, special.js vtskAppear: MultiRangedAttack): no plain-attack effects (fxgame.js), and no turn at the shot — the cast
  * turned the enemy as it started (`_faceToTarget` reads the input target once, docs/rules/sim.md 「투사체 채널 스킬은 채널 동안
  * 시전이다」 일반 공격도 휘두름 시작에 돈다; face-turn.js strikeTurn).
  */
-export const ABILITY_SHOT_ATKS = new Set(['uareapMissile']);
+export const ABILITY_SHOT_ATKS = new Set(['uareapMissile', 'vtskShot']);
 
 const DROP_PENDING_MS = 1300;
 

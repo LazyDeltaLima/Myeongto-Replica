@@ -2150,7 +2150,7 @@ test(`${nm('enemy_10027_vtsk')}: entrance barrage (${skb('enemy_10027_vtsk', 'Ap
   const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 7 }, { chessId: 't_gun', row: 12, col: 3 }], captureNoisy: true, hooks: ['damaged'], chess: { t_wall: WALL('t_wall', { stats: { maxHp: 2e7 } }) } });
   h.step();
   const e = put(h, 'enemy_10027_vtsk', [10, 8]);
-  h.run(0.6);
+  h.run(5.2);   // (one hit every 0.5333 s from 1.333 s: test/local-patch.test.js)
   const barrage = h.hooksOf('damaged').filter((c) => c.source === e && !c.dmg.isAttack);
   assert.equal(barrage.length, skb('enemy_10027_vtsk', 'Appear').bb.times);
   assert.ok(barrage.every((c) => c.target === h.unit('t_wall')), 'the highest-HP unit');
@@ -2164,16 +2164,16 @@ test(`${nm('enemy_10027_vtsk')}: entrance barrage (${skb('enemy_10027_vtsk', 'Ap
   h.run(mc.initCooldown + 6);
   assert.ok(!e.blockedBy);
   assert.equal(h.hooksOf('damaged').filter((c) => c.source === e && !c.dmg.isAttack).length, skb('enemy_10027_vtsk', 'Appear').bb.times, 'no triple attack unblocked');
-  // blocked: the charged attack lands on its blocker as extra hits
+  // blocked: the charged attack's cast lands on its blocker
   const h2 = arena({ units: [{ chessId: 't_wall', row: 10, col: 7 }], captureNoisy: true, hooks: ['damaged'], chess: { t_wall: WALL('t_wall', { stats: { maxHp: 2e7 } }) } });
   h2.step();
   const e2 = put(h2, 'enemy_10027_vtsk', [10, 7]);
-  h2.run(0.6);
+  h2.run(5.2);
   const n0 = h2.hooksOf('damaged').filter((c) => c.source === e2 && !c.dmg.isAttack).length;
   h2.run(mc.initCooldown + 8);
   assert.equal(e2.blockedBy, h2.unit('t_wall'));
   const extra = h2.hooksOf('damaged').filter((c) => c.source === e2 && !c.dmg.isAttack).slice(n0);
-  assert.ok(extra.length >= (mc.bb.times ?? 1) - 1 && extra.every((c) => c.target === h2.unit('t_wall')), `the triple attack's extra hits on the blocker (${extra.length})`);
+  assert.ok(extra.length === mc.bb.times && extra.every((c) => c.target === h2.unit('t_wall')), `the triple attack's hits on the blocker (${extra.length})`);
 });
 
 test(`${nm('enemy_10044_wintun')}: fast with its barrel; first hit ×${skb('enemy_10044_wintun', 'BlockedBoom').bb.blockee_atk_scale} and a buff zone for enemies`, () => {

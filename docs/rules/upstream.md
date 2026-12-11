@@ -276,7 +276,7 @@ upstream 팩에만 있고 `public/i18n/en.json`에 없는 키(우리 코드가 �
 
 ## upstream에서 이식할 때 비교할 우리 패치
 upstream이 같은 곳을 고치면 비교해서 정리한다.
-- 제국의 갑주 폭격·3연타 → `server/sim/content/local-patch.js`의 `patchVtsk`(`sim.md` 「“帝国的甲胄”」).
+- 제국의 갑주 폭격·3연타 → `server/sim/content/enemies/special.js`의 `vtskAppear`·`vtskTriple`(`sim.md` 「“帝国的甲胄”」).
 - 频次 적 × 隐德来希 → `server/sim/content/kits/ops/op-etlchi.js`의 `// local patch` 2곳(테스트: 「频次 enemies lose exactly 1 HP per damage instance」).
 - 얼린 상점의 특수 갱신 칸 → `server/match/effectsMeta.js setShopSlot`의 `prev` 2줄(#584 이식 뒤 佩佩·杜遥夜는 수동 갱신이 동결을 먼저 풀어 이 경로를 안 탐).
 - 채팅·관전석 등은 원본에 같은 기능이 생기면 비교해서 정리.

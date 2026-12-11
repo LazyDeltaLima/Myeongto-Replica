@@ -1,13 +1,13 @@
 // server/sim/content/enemies/special.js — SPECIAL 特异 kits (prisoners, 穿刺手, 暴虐兵长, 镜卫, chimeras, 圣杯, the act-2 specials
 // …) and their part of KITS (split from content/enemies.js).
 
-import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
+import { ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
 import { canTargetAlly, areaSelectable, trigFirst } from '../../targeting.js';
 import { colliderInCircle } from '../../body.js';
 import { periodicDamage, hitFx } from '../../damage.js';
 import {
   nthOf, stOf, T, elem, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
-  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, mode, setForm, atCastEvent, castLength,
+  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, mode, setForm, atCastEvent, castLength, castClip, castStrikeAt,
 } from './helpers.js';
 import {
   unblockable, runWhenHit, taunt, maxTargets, ep, nthAttackPower, lowHpBuff, deathBoom, setFloat, float,
@@ -28,6 +28,9 @@ import { enemyShot, shotSpeed } from '../../ai.js';
 /** 孽罪奇美拉 污染模式 aura (PRTS 天赋 "自身半径1.2范围内的所有单位…每0.5秒受到50真实持续伤害（同类效果取最高）"): radius,
  *  damage period (s). */
 const CHIMERA_AURA_RADIUS = 1.2, CHIMERA_AURA_EVERY = 0.5;
+/** “帝国的甲胄” (prefab enemy_10027_vtsk, projectile_enemy_vtsk_s): the 0.5333 s of the barrage projectile's `_interval` and of the
+ *  empty shots' `_triggerDelta`, the shots (1 + `_additionalTimes` 7); MultiCombat's `_triggerDelta`. */
+const VTSK_SHOT_EVERY = 16 * TICK, VTSK_SHOTS = 8, VTSK_TRIPLE_EVERY = 0.1;
 
 /** 萨卡兹枯朽前锋 / 辟路前锋 / “灵幛”: the period of their mode checks (공식 클라에서 확인 2026-11-20 — each mode's talent buff
  *  enemy_lrsldr / enemy_lrnazg[switchMode][toOrig] / [toDefault], `triggerInterval` 0.5, the first one a period after its
@@ -480,6 +483,70 @@ const kitIceSlime = (/** @type {AbState} */ ab, /** @type {Unit} */ e) => [death
 /** @type {AbKit} */
 const kitFrozenAtk = (ab) => [{ hitOut(c) { if (c.dmg.isAttack && c.target.s.flags.freeze) c.dmg.amount *= T(ab, 'atkup.atk_scale') ?? 1; } }];
 
+/**
+ * “帝国的甲胄” 回忆里的誓死 (`Skills/Appear`; docs/rules/sim.md 「“帝国的甲胄”」, 공식 클라에서 확인): cast once (`_maxTriggerTime` 1), in
+ * place of its first attack whether blocked or not, on the ally of the highest HP (trigger: GlobalRange), on itself when
+ * there is none (the GroupTrigger's SelfSelector). Its AbilityParallelGroup casts three abilities together:
+ * - `projectile`: projectile_enemy_vtsk_s, AttachToTarget set where its target stands as it leaves and never moved (neither
+ *   `_keepUpdate` nor `_followTarget`), working `_delayToStart` later; then each `_interval` (the first one waited out) one
+ *   hit on the ally of the highest HP in the 3×3 (`x-4`), `times` hits at most, until its life ends. It is the
+ *   projectile's own: neither a cut cast nor the enemy's death stops it (no `_stopWhenSourceInvalid`);
+ * - `effect`: the marker buff (the view's, from the 'telegraph');
+ * - `attack`: the Skill_1 clip, an empty shot at its attack event and one each `_triggerDelta` after ('atk' vtskShot: the
+ *   shot's cast effect and sound) while it casts.
+ * @param {AbSkill | undefined} s @returns {EnemyAbility | null}
+ */
+function vtskAppear(s) {
+  if (!s) return null;
+  const times = s.bb.times ?? 0, life = s.proj?.life ?? 0, delay = s.proj?.delay ?? 0;   // (the record's projectile_enemy_vtsk_s: 5.85, 0.8)
+  return skill(s, (b, e) => {
+    const lock = allTargets(b, e).sort((p, q) => q.hp - p.hp)[0] ?? e;
+    const r = lock.tileR, c = lock.tileC;
+    b.fx('telegraph', { x: lock.x, y: lock.y, r: 1, tiles: 'box', dur: life, kind: 'barrage', id: e.id });
+    let hits = 0;
+    for (let at = delay + VTSK_SHOT_EVERY; at <= life + 1e-9; at += VTSK_SHOT_EVERY) {
+      b.after(at - 1e-9, () => {
+        if (hits >= times) return;
+        const t = areaAlliesInTiles(b, e, r, c, 'box', 1).sort((p, q) => q.hp - p.hp)[0];
+        if (!t) return;
+        hits++;
+        b.fx('explode', { x: t.x, y: t.y, r: 0.5, kind: 'barrage', caster: e.id });
+        hurt(b, e, t, e.alive ? e.s.atk : e.base.atk, 'phys');   // (its buffs gone with it: Entity.OnFinish clears them)
+      });
+    }
+    const clip = castClip(e, s.cast, s.bb);
+    if (clip) {
+      e.skillAnimUntil = b.time + clip.len;   // Skill_1 plays once over the whole cast, not castSkill's 0.5 s
+      const first = castStrikeAt(e, clip.rec, s.bb) ?? 0;
+      for (let i = 0; i < VTSK_SHOTS; i++) atCastEvent(b, e, s, () => b._ev(['atk', e.id, lock.id, 'vtskShot']), first + i * VTSK_SHOT_EVERY);
+    }
+    return { faceTo: lock };
+  }, { cond: (b, e, a) => !a.casts });
+}
+
+/**
+ * “帝国的甲胄” 回忆里的怒守 (`Skills/MultiCombat`, 공식 클라에서 확인): a MultiMeleeAttack of the COMBAT family, cast in place of a
+ * blocked attack on its blocker (Enemy.CombatWrapper) — `times` hits of 100 % ATK on that unit from the Skill_2 clip's attack
+ * event, `_triggerDelta` apart; its input target is never picked again (no `_refreshInputTargetOnCheckSpell`), so a blocker
+ * gone leaves the rest unstruck, and a cut cast ends them.
+ * @param {AbSkill | undefined} s @returns {EnemyAbility | null}
+ */
+function vtskTriple(s) {
+  if (!s) return null;
+  /** @type {Unit | null} */
+  let on = null;
+  return skill(s, (b, e) => { on = e.blockedBy; return { faceTo: on }; }, {
+    cond: (b, e) => !!e.blockedBy,
+    atStrike: (b, e) => {
+      const t = on;
+      const strike = () => { if (t && t.alive && t.deployed) hurt(b, e, t, e.s.atk, 'phys'); };
+      strike();
+      const k = e.mem.ab.casting;
+      for (let i = 1; i < (s.bb.times ?? 1); i++) b.after(i * VTSK_TRIPLE_EVERY - 1e-9, () => { if (e.alive && e.mem.ab.casting === k && e.castLeft > 0) strike(); }, { owner: e });
+    },
+  });
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // this family's part of KITS (content/enemies.js spreads the parts in this order)
 
@@ -689,38 +756,10 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
       b.addBuff(e, { key: 'ab:run', duration: s.block_free_time ?? 0, mods: { moveMul: 1 + (s.move_speed ?? 0) }, flags: { unblockable: true }, visible: true });
     });
   }, { sil: true, cond: (b, e) => e.hpRatio < 0.5 })],
-  enemy_10027_vtsk: (ab) => {                                        // “帝国的甲胄” · entrance barrage on the highest-HP unit; ranged ×0.8; 3-hit charge attack
-    const ap = ab.sk.Appear, mc = ab.sk.MultiCombat;
-    return [{
-      spawn(b, e) {
-        const n = ap ? ap.bb.times ?? 0 : 0;
-        b.after(0.5, () => {
-          if (!e.alive || !n) return;
-          const lock = allTargets(b, e).sort((p, q) => q.hp - p.hp)[0];
-          if (!lock) return;
-          b.fx('telegraph', { x: lock.x, y: lock.y, r: 1, kind: 'barrage', id: e.id });
-          for (let i = 0; i < n; i++) {
-            // "对碰撞范围内的1名当前生命值最高的我方单位" — an area selection: never an airborne 起飞 ally nor an unblocking
-            // 隐匿 one (PRTS “帝国的甲胄”; areaAlliesInTiles)
-            const t = areaAlliesInTiles(b, e, lock.tileR, lock.tileC, 'box', 1).sort((p, q) => q.hp - p.hp)[0];
-            if (t) hurt(b, e, t, e.s.atk, 'phys');
-          }
-        }, { owner: e });
-      },
-      hitOut(c, b, e) { if (c.dmg.isAttack && c.target !== e.blockedBy) c.dmg.amount *= T(ab, 'range.attack@atk_scale_range') ?? 1; },
-    }, mc ? {
-      // MultiCombat's `_familyMask` is COMBAT only: cast while blocked, on the blocker (content/enemies.js onSkillSlot;
-      // until 2026-10-22 its ranged attacks took it too). A battle replaces it with content/local-patch.js chargedTriple.
-      // (it turns to that blocker as the cast starts: `_faceToTarget`, castSkill `face`)
-      name: mc.name, cd: mc.cd, icd: mc.icd, fire(b, e) { e.mem.ab.multi = mc.bb.times ?? 1; return { faceTo: e.blockedBy }; },
-      dealt(c, b, e) {
-        const m = e.mem.ab.multi;
-        if (!(m > 1)) return;
-        e.mem.ab.multi = 0;
-        for (let i = 1; i < m; i++) hurt(b, e, c.target, e.s.atk, 'phys');
-      },
-    } : null];
-  },
+  enemy_10027_vtsk: (ab) => [                                        // “帝国的甲胄” · entrance barrage around the highest-HP unit; ranged ×0.8; 3-hit charge attack
+    { hitOut(c, b, e) { if (c.dmg.isAttack && c.target !== e.blockedBy) c.dmg.amount *= T(ab, 'range.attack@atk_scale_range') ?? 1; } },
+    vtskAppear(ab.sk.Appear), vtskTriple(ab.sk.MultiCombat),
+  ],
   enemy_10044_wintun: (ab) => {                                      // 咸鳞汁推荐者 · fast with the barrel; first attack (SILENCE): big hit + buff zone for enemies
     const s = ab.sk.BlockedBoom ? ab.sk.BlockedBoom.bb : {};
     const bc = ab.sk.BlockedBoom?.cast;

@@ -282,10 +282,10 @@ const DOLL_FORM_FX = new Set(['substitute', 'persona', 'swap', 'dollEnd']);
 /**
  * 2026-11-12: an enemy skill whose ON sounds once per shot, not as it is cast — the 'atk' kind each shot sends (sim) → the
  * skill (sfx.units[def].sk key). 破城者's SkyProjectile: a sequence whose MultiRangedAttack (child 2, ON SkyProjectile.2)
- * fires each missile; its START (child 1) as it is cast.
+ * fires each missile; its START (child 1) as it is cast. “帝国的甲胄”'s Appear: the empty shots of its `attack` child.
  */
 /** @type {Readonly<Record<string, string>>} */
-const ENEMY_SHOT_SKILLS = Object.freeze({ uareapMissile: 'skyprojectile' });
+const ENEMY_SHOT_SKILLS = Object.freeze({ uareapMissile: 'skyprojectile', vtskShot: 'appear' });
 const ENEMY_SHOT_OF = Object.freeze(Object.fromEntries(Object.entries(ENEMY_SHOT_SKILLS).map(([k, v]) => [v, k])));
 /**
  * docs/rules/audio.md 「키트가 사건에 싣는 소리 키」 (maintainer decision 2026-12-02, one source per fact): the `sfx.kit` keys

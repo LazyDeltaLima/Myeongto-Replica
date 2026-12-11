@@ -525,6 +525,20 @@ const DFAT_STUN = Object.freeze({ StunAttack: 'dfatStun' });
 /** @type {Readonly<Record<string, Readonly<Record<string, string>> | undefined>>} */
 const SPELL_BLASTS = Object.freeze({ enemy_1362_dfat: DFAT_STUN, enemy_1362_dfat_2: DFAT_STUN });
 /**
+ * 2026-12-11 (docs/rules/fx.md 「적 범위 공격의 경고 칸」 주문·시전 끝): 'atk' kinds (ABILITY_SHOT_ATKS) that are each one spell of a
+ * MultiRangedAttack — defId → { ability: kind }: the cast effects of ON_SPELL_ON play at every one of them (the client raises it per
+ * spell), not at the 'enemySkill'. “帝国的甲胄”'s Appear: its eight empty shots, enemy_vtsk_skill_01_trail_01 each.
+ */
+/** @type {Readonly<Record<string, Readonly<Record<string, string>> | undefined>>} */
+const SPELL_SHOTS = Object.freeze({ enemy_10027_vtsk: Object.freeze({ Appear: 'vtskShot' }) });
+/**
+ * 2026-12-11: TILE_WARN_SKILLS kinds whose area is a projectile of its own (a child of the ability's group) that strikes
+ * again and again → that child's key in enemy-modes.json: each 'explode' of the kind plays the projectile's `_effectsWhenHit`
+ * on the unit it hits (dblastHit), the enemy dead or not. “帝国的甲胄”'s projectile_enemy_vtsk_s: enemy_vtsk_skill_01_hit_01.
+ */
+/** @type {Readonly<Record<string, string | undefined>>} */
+const TILE_AREA_SHOTS = Object.freeze({ barrage: 'appear/projectile' });
+/**
  * 2026-11-12 (docs/rules/fx.md 「규정 재생 무리」): an enemy kit's moment (the sim's fx 'kitHit' { id, k }) whose client buff
  * creates an effect once on that enemy — k → the buff key in the enemy's binding `buffFx` (ekitHitFx): 元核孽生者 / 异形孽生者
  * breaking a 赘生甲壳 (element.js kitNucleus 'dslntf:break': dslntf_s_1[block]'s CreateEffect enemy_dslntf_buff_02, BUFF_SOURCE
@@ -7157,6 +7171,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   const dshells = [];   // { x, y, id, pr, src, marks: [live entries], done }
   /** @type {Map<unknown, { t: number, rec: Pick<DShell, 'src' | 'pr'> }>} */
   const dblasts = new Map();   // thrower id → { t: the battle clock of its blast, rec }
+  /** @type {Map<unknown, { src: View, pr: { hit: string[] } }>} */
+  const tileShots = new Map();   // enemy id → its running area projectile (TILE_AREA_SHOTS), kept past the enemy's death
   /** @param {Ev} e @param {Views} views */
   function dshellFx(e, views) {
     const o = /** @type {FxRec} */ (e[4]), src = o.id != null ? views.get(o.id) : null;
@@ -7268,6 +7284,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const o = /** @type {FxRec} */ (e[4]), src = views.get(o.id);
     const part = etilePart(src, o.kind);
     if (!src || !part) return false;   // nothing of it extracted: the stand-in stays
+    const area = eskillPart(src, TILE_AREA_SHOTS[/** @type {string} */ (o.kind)])?.proj;
+    if (area && (area.hit || []).some(efx)) {
+      tileShots.set(o.id, { src, pr: { hit: area.hit || [] } });
+      if (tileShots.size > 64) tileShots.delete(tileShots.keys().next().value);
+    }
     const pr = part.proj || {};
     const tileFx = (part.tileFx || []).filter((t) => efx(t.fx));
     const x = Number(e[2]), y = Number(e[3]);
@@ -7284,6 +7305,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       on = v;
       break;
     }
+    // (cast on itself: '제국의 갑옷' Appear with no ally to pick)
+    if (!on && part.hitBuff?.length && Math.abs(src.x - x) < 0.5 && Math.abs(src.y - y) < 0.5) on = src;
     if (Array.isArray(part.hitBuff) && part.hitBuff.length && on) eholdBuff(src, part, on);
     const start = (pr.targetStart || []).slice(0, MAX_HIT_FX);
     if (start.length) {
@@ -8772,8 +8795,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       for (const n of loops) { const e = evAt(part.opt?.[n]?.e) ?? holdFor; byEnd.set(e, [...(byEnd.get(e) || []), n]); }
       for (const [e, ns] of byEnd) eplay(v, ns, { buff: true, tag: 'eskill', until: t0 + e });
     };
-    // (2026-11-12) the strike's own cast effects wait for the strike when the sim signals it (SPELL_BLASTS)
-    const atBlast = !hold && !!SPELL_BLASTS[v.info?.defId]?.[key];
+    // (2026-11-12) the strike's own cast effects wait for the strike when the sim signals it (SPELL_BLASTS, SPELL_SHOTS)
+    const atBlast = !hold && (!!SPELL_BLASTS[v.info?.defId]?.[key] || !!SPELL_SHOTS[v.info?.defId]?.[key]);
     const names0 = atBlast ? (part.cast || []).filter((n) => part.opt?.[n]?.s !== CAST_EVENT.SPELL_ON) : (part.cast || []);
     /** @type {Map<number, string[]>} */
     const later = new Map();
@@ -8851,7 +8874,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     return true;
   }
   /**
-   * A 'dmg' on `tid` by enemy `by` (the sim's attacker field) within 3 s of its ability: that ability's hit effects.
+   * A 'dmg' on `tid` by enemy `by` (the sim's attacker field) within 3 s of its ability, or while its cast still runs (`castEnd`:
+   * '제국의 갑옷' MultiCombat strikes 3.033 s into its 4.967 s): that ability's hit effects.
    * @param {Views} views
    * @param {unknown} tid
    * @param {unknown} by
@@ -8861,7 +8885,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const s = /** @type {ESkillRec} */ (v && v._fxESkill);   // (none: no `tgt`)
     // (2026-11-26) and 3 s from a later fx of a held cast (`late`: its 'explode' — 腐败骑士's hammer), as before that fx moved
     // nothing else
-    const tgt = s && ((s.hold ? clockS <= (s.until ?? Infinity) : clockS - s.t <= 3) || clockS - (s.late ?? -99) <= 3) && eOn(v) ? views.get(tid) : null;
+    const tgt = s && ((s.hold ? clockS <= (s.until ?? Infinity) : clockS - s.t <= 3 || (!s.cut && clockS <= (s.castEnd ?? -Infinity))) || clockS - (s.late ?? -99) <= 3) && eOn(v) ? views.get(tid) : null;
     if (!tgt) return false;
     const key = `${by}:${tid}`;
     if (clockS - (lastHit.get(key) ?? -9) < HIT_GAP_S) return true;
@@ -8876,6 +8900,14 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (/** @type {Set<unknown>} */ (s.held).has(`${tid}:${n}`)) continue;   // (held: a held skill's)
       /** @type {Set<unknown>} */ (s.held).add(`${tid}:${n}`);
       eplay(v, [n], { at: tgt, owner: ownerOf(v), on: tid, buff: true, tag: 'eskill', until: s.until ?? clockS + ESKILL_HOLD_CAP });
+    }
+    // (2026-12-11) a cast that is no channel: such an effect on its first hit of the unit only ('제국의 갑옷' MultiCombat's three)
+    if (!s.hold && hopt && clockS <= (s.castEnd ?? -Infinity)) {
+      for (const n of s.part.hit || []) {
+        if (!(hopt[n]?.once && hopt[n]?.e === CAST_EVENT.CAST_END)) continue;
+        const k = `${tid}:${n}`, held = s.held ??= new Set();
+        if (held.has(k)) once.push(n); else held.add(k);
+      }
     }
     ehitFx(v, once.length ? { ...s.part, hit: /** @type {string[]} */ (s.part.hit).filter((n) => !once.includes(n)) } : s.part, tgt, eshotHitDone(by, tid));
     return true;
@@ -9455,9 +9487,17 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const o = /** @type {FxRec} */ (e[4]), v = /** @type {View} */ (views.get(o.id));   // (eOn tests it)
     const part = eOn(v) ? eskillPart(v, o.ability) : null;
     if (!part) return false;
-    const names = (part.cast || []).filter((n) => part.opt?.[n]?.s === CAST_EVENT.SPELL_ON && efx(n));
-    eplay(v, edirs(v, part, names), { tag: 'cast' });
-    return names.length > 0 || (part.hit || []).some(efx);
+    return espellOn(v, o.ability) || (part.hit || []).some(efx);
+  }
+  /**
+   * The ON_SPELL_ON cast effects of `v`'s ability `key` now (a spell the sim signals: SPELL_BLASTS, SPELL_SHOTS); whether it has any.
+   * @param {View} v @param {unknown} key
+   */
+  function espellOn(v, key) {
+    const part = eskillPart(v, key);
+    const names = part ? (part.cast || []).filter((n) => part.opt?.[n]?.s === CAST_EVENT.SPELL_ON && efx(n)) : [];
+    if (part) eplay(v, edirs(v, part, names), { tag: 'cast' });
+    return names.length > 0;
   }
   /** @param {Ev} e @param {Views} views */
   function eblinkFx(e, views) {
@@ -10023,7 +10063,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
             // the ability's strike (inPlaceOfAttack); a cast that is the swing (`swing`) leaves its damage to that damage's moments
             // (a swing cast cut before its strike — a stun — leaves the next attack to itself: 3 s)
             if (src._fxESkill?.inPlace && !(src._fxESkill.swing && clockS - src._fxESkill.t > 3)) { src._fxESkill.inPlace = false; if (src._fxESkill.swing) src._fxESkill.t = -99; return; }
-            if (ABILITY_SHOT_ATKS.has(/** @type {string} */ (e[3]))) return;   // 2026-11-12: its ability's shot (破城者's missiles), drawn at its burst
+            if (ABILITY_SHOT_ATKS.has(/** @type {string} */ (e[3]))) {   // 2026-11-12: its ability's shot (破城者's missiles), drawn at its burst
+              for (const [sk, k] of Object.entries(SPELL_SHOTS[src.info?.defId] || {})) if (k === e[3]) espellOn(src, sk);
+              return;
+            }
             const tgt = views.get(e[2]);
             const p = estrikeFx(src, e[3], tgt || null);
             if (tgt && p?.part) {
@@ -10187,7 +10230,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           // `ability`; 부패한 기사's hammer comes inside its cast with it, the ability path below): the ability's own effects show
           // it (its hits' range effects, the buff on its target), no stand-in blast or tile flash when the enemy binds it
           if (e[1] === 'explode' && e[4]?.caster != null && e[4].ability == null && TILE_WARN_SKILLS[/** @type {string} */ (e[4].kind)]) {
-            if (etilePart(views.get(e[4].caster), e[4].kind)) ownFx.add(e);
+            const shot = TILE_AREA_SHOTS[/** @type {string} */ (e[4].kind)] ? tileShots.get(e[4].caster) : null;
+            if (shot) dblasts.set(e[4].caster, { t: clockS, rec: shot });   // its damage of this tick: the projectile's hit effects
+            if (shot || etilePart(views.get(e[4].caster), e[4].kind)) ownFx.add(e);
             return;
           }
           // 2026-11-11: 冰原卫法者's projectile appearing where it fell, then its strike; the bombs and shells of 规程's CRITIC
@@ -10569,7 +10614,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       lastAtk.clear(); healAtk.clear(); aimed.clear(); chainLines.clear(); strikes.clear(); lastHit.clear(); lastAttackFx.clear(); movers.clear(); notes.clear(); gone.clear(); disappeared.clear(); bbSwitches.length = 0; wolves.clear(); packs.clear(); lemMarks.clear(); lemMarkFx.clear();
       for (const r of trails) if (r.back && !r.lost) boomerangCaught(r.src); // local patch: back in hand for the next battle
       trails.length = 0; pending.length = 0; // local patch
-      castsDelayed.length = 0; zones.clear(); eborn.clear(); eskillSeen.clear(); elines.clear(); ebreath.clear(); eshotLand.clear(); eshotLast.clear(); emortars.length = 0; dshells.length = 0; dblasts.clear(); ezoneHits.clear();
+      castsDelayed.length = 0; zones.clear(); eborn.clear(); eskillSeen.clear(); elines.clear(); ebreath.clear(); eshotLand.clear(); eshotLast.clear(); emortars.length = 0; dshells.length = 0; dblasts.clear(); tileShots.clear(); ezoneHits.clear();
       deployed.clear(); onField.clear(); moved.clear(); startedOnce.clear(); opDead.clear(); ebuffs.clear(); // 2026-10-11
       linkAxes.clear(); linkRuns.clear(); // 2026-10-22
       brokeOwn.clear(); // 2026-10-23

@@ -1285,7 +1285,8 @@
 - 묶음 다 (2026-11-03, 버프 템플릿 + EN 클라 적 프리팹; 새 sfx 6키):
   - '제국의 갑옷' 등장 사격: `Skills/Appear/effect`가 대상에게 붙이는 `enemy_vtsk_skillRange`(템플릿 `…_start`, 표시 이펙트 `…marker_01`, 5.8초)의
     ON_BUFF_START가 0.8초짜리 `enemy_vtsk_skillRange`를 만들고, 그것이 끝날 때 범위 칸 이펙트와 PlayAudio `enemy_vtsk_skillRange` → fx `telegraph`
-    `barrage`(그 자리 표시)에서 0.8초 뒤(`vtsk:range`).
+    `barrage`(그 자리 표시)에서 0.8초 뒤(`vtsk:range`). 시전음(START 둘)은 'enemySkill' `Appear`에, 발사음(ON)은 빈 탄마다('atk' `vtskShot`, `ENEMY_SHOT_SKILLS`,
+    2026-12-11 — 전에는 시전이 없어 무음).
   - 가상적: 골극: 모드 0 `Horror`(은신)·1 `Cute`(드러남)에 모드마다 패시브(`GeneralAbilities/Ability0`) `enemy_acbunn[horror]`/`[cute]` — audioSignal
     이 그 이름, 블랙보드 `interval` 0.3초마다 ON_BUFF_TRIGGER가 INVISIBLE 플래그를 보고 다른 모드로 `SwitchMode`(+ `enemy_acbunn_switch`). 모드가
     붙을 때 그 패시브가 시작해 ON_BUFF_START 소리(모드 능력은 그 모드 동안만 붙음 — 등장 때 첫 모드도, fx.md 「기본 모드 attach」). sim은 은신 여부를

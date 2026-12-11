@@ -136,6 +136,20 @@ describe('规程 sounds, third part (2026-11-12)', () => {
     assert.deepEqual(a.played, ['e_imp_mortar_n.mp3'], 'the missile\'s impact');
   });
 
+  test('“帝国的甲胄”\'s Appear: its STARTs as it is cast, the ON once per empty shot, the barrage hits its own impact', { skip: NO_DATA }, () => {
+    const a = manager();
+    a.setFieldUnits([{ id: 1, kind: 'enemy', side: 'enemy', spine: 'enemy_10027_vtsk' }, { id: 2, kind: 'char', side: 'ally', spine: 'char_102_texas' }]);
+    a.handleBattleEvents([fxEvent('enemySkill', { x: 0, y: 0, id: 1, ability: 'Appear', n: 1 })]);
+    assert.deepEqual(a.played, ['e_atk_martyrselect.mp3', 'e_atk_chargeboost.mp3'], 'the cast: STARTs only');
+    a.played.length = 0;
+    a.handleBattleEvents([['atk', 1, 2, 'vtskShot']]);
+    a.handleBattleEvents([['atk', 1, 2, 'vtskShot']]);
+    assert.deepEqual(a.played, ['e_atk_cannonrot.mp3', 'e_atk_cannonrot.mp3'], 'one ON per shot');
+    a.played.length = 0;
+    a.handleBattleEvents([['dmg', 2, 300, 'phys', 0, 1, 0, null]]);
+    assert.ok(a.played.length === 1 && /^e_imp_stmkgt_h[12]\.mp3$/.test(a.played[0]), `the barrage's impact (${a.played})`);
+  });
+
   test('a skill ability\'s START after its begin clip; a cast lost in the clip never sounds it', { skip: NO_DATA }, () => {
     const begin = loadSkillBegin(ROOT);
     assert.equal(begin.skchr_surtr_3, 0.6, 'data/ cast.begin, in whole ticks');

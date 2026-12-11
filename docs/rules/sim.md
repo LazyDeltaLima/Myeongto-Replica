@@ -52,10 +52,23 @@
 
 ### “帝国的甲胄” (제국의 갑주, `enemy_10027_vtsk`)
 - 출처: PRTS 「“帝国的甲胄”」.
-- 등장 폭격(回忆里的誓死): 등장 때 전장에서 체력이 가장 높은 아군 위치에 3×3 구역(5.85초). 1.33초 뒤부터 0.53초마다 구역 안의 체력이 가장
-  높은 아군 1명에게 공격력 100% 물리 피해, 최대 8번. 원본은 0.5초 뒤 같은 틱에 8발을 모두 넣었다.
-- 3연타(回忆里的怒守): 막혔을 때만 발동, 근접 3타 각 100%. 원본은 15초 쿨다운마다 원거리 공격에도 붙었다.
-- PRTS에 없는 부분 [추정]: 제국의 갑주가 죽으면 남은 폭격도 멈춘다.
+- 등장 폭격(回忆里的誓死, 스킬 `Appear`, 2026-12-11, 공식 클라에서 확인 — 적·투사체 프리팹, `AttachToTarget.OnInit`·`OnTick`,
+  `SelectorHitBehaviour.DoOnTimerUpdated`, `Projectile.OnTick`): 막혔든 아니든 첫 공격 차례에 일반 공격 대신 한 번 시전한다(`_maxTriggerTime` 1, 우선순위 1).
+  대상은 전장에서 체력이 가장 높은 아군, 고를 아군이 없으면 자신(`GroupTrigger`의 둘째 `SelfSelector`). 병렬 묶음이 셋을 함께 낸다.
+  - 판정 투사체 `projectile_enemy_vtsk_s`: 나갈 때 대상이 선 자리에 놓이고 **따라가지 않는다**(`AttachToTarget`에 `_keepUpdate`·`_followTarget` 없음).
+    0.8초(`_delayToStart`) 뒤부터 0.5333초(`_interval`, 첫 주기도 기다림)마다 3×3(`x-4`) 안의 체력이 가장 높은 아군 1명에게 공격력 100% 물리, `times` 8번까지 —
+    첫 타 1.333초, 여덟째 5.067초. 맞힐 이가 없던 주기는 수명 5.85초 안의 다음 주기가 메운다.
+  - 투사체는 시전자와 따로 산다(`_stopWhenSourceInvalid` 없음): 시전이 기절 등으로 끊겨도, 적이 쓰러져도 남은 폭격은 이어진다(쓰러진 뒤는 버프 없는
+    공격력). 2026-12-11까지는 적이 죽으면 멈췄다 [가정이었음].
+  - 시전 동작 `Skill_1`(6.033초 클립을 공격 간격 5초에 맞춤)로 그동안 서 있고, 클립의 공격 순간부터 0.5333초마다 빈 탄 8발(피해 없음, 시뮬 'atk' `vtskShot` —
+    발마다 포구 이펙트·발사음). 시전이 끊기면 빈 탄도 끝난다. 일반 공격 쿨은 시전 시작에 다시 돈다.
+  - 적 자체의 등장 대기(프리팹 `_delayToBorn` 1.333초)는 넣지 않았다: 모든 적에 걸리는 엔진 규칙이라 따로 정한다. 넣으면 폭격 전체가 그만큼 늦어진다.
+- 3연타(回忆里的怒守, 스킬 `MultiCombat`, 2026-12-11, 공식 클라에서 확인 — `MultiMeleeAttack.CheckAnotherSpell`·`MeleeAttack.UpdateTargets`): 막혔을 때
+  쿨타임 15초(처음 10초)마다 일반 공격 대신 시전하고, **그 시전이** 클립 `Skill_2`(4.967초)의 공격 순간 3.033초에 막은 유닛을 0.1초 간격으로 `times` 3번 각 공격력
+  100% 친다. 대상은 시전 시작에 막던 유닛이고 다시 고르지 않는다(`_refreshInputTargetOnCheckSpell` 없음) — 그 유닛이 없어지면 헛치고, 시전이 끊기면 남은 타격이 없다.
+  2026-12-11까지는 시전이 피해 없이 지나가고 다음 일반 공격에 2타가 더 붙었다.
+- 코드: 키트 하나 `server/sim/content/enemies/special.js vtskAppear`·`vtskTriple`(전에는 `content/local-patch.js`가 원본 키트를 대신하는 두 벌). 재발 방지:
+  `test/local-patch.test.js` 「“帝国的甲胄” barrage and charged triple」.
 
 ### 假想敌：胄 드론 연동과 限伤
 > 0.2.0: upstream이 드론 몫을 限伤 밖으로 처리해 `exemptDroneLink`를 뺐다. 아래는 기록.
@@ -2039,8 +2052,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   `CombatWrapper._PickAbility`(COMBAT 가족)만, 안 막힌 적은 `AttackWrapper.SearchTarget`(ATTACK 가족)만 스킬을 고른다(`EnemySkill.CheckFamilyMask`, `_familyMask`
   비트 1 ATTACK·2 COMBAT). 우리: `content/enemies.js onSkillSlot`이 `skillCast.family`를 `e.blockedBy`로 거른다. 이미 시작한 시전은 막혀도 계속된다
   (`AttackState.OnTick`에 막힘 검사 없음). 가족 1·2인 스킬 16개 중 동작이 바뀐 것은 重弩突袭者 直击 하나(가족 1: 이전엔 막은 유닛에도 쏴
-  기절시켰다). “帝国的甲胄” MultiCombat(가족 2)은 키트도 이제 막혔을 때만 쓰지만, 전투에서는 전부터 `content/local-patch.js` chargedTriple(막혔을 때만)이
-  대신하므로 그대로; 나머지(“复仇者” 冲锋·弑君者/锏/卢西恩 闪烁·喷气人 升空·乌顶巨角卢鲁 角力对决)는
+  기절시켰다). “帝国的甲胄” MultiCombat(가족 2)도 막혔을 때만 쓴다(`content/enemies/special.js vtskTriple`); 나머지(“复仇者” 冲锋·弑君者/锏/卢西恩 闪烁·喷气人 升空·乌顶巨角卢鲁 角力对决)는
   키트 `cond`가 이미 같은 조건이었고, 出场 애니(bornanim·recoveranim)는 키트 스킬이 아니다. 기절 스킬을 가진 다른 적(迷路的巨像·纠缠藤蔓·粉碎攻坚手 등)은
   가족 3이라 막혀도 쓴다(그대로). 테스트 `test/content/enemy-skill-attack-slot.test.js` 「the block picks the skill family」·「real match path: a 重弩突袭者」,
   `enemies_bosses.test.js` “帝国的甲胄”.

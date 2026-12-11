@@ -3607,7 +3607,8 @@
   이름이 없어(`overrideEffectKey` 없음, 템플릿 `effectKey` 빔) 표식 이펙트를 건드리지 않는다. 그래서 렌더의 표식 길이는 추출된 `hitBuffLife` 5.8 그대로.
   [화면 미확인]
 - 시뮬 신호(2026-11-26): 이 공격들의 'explode'는 시전한 적을 `caster`로 싣는다 — 부패한 기사 `chargeAttack`은 원래부터 시전 안에서 나와
-  `caster`·`ability`가 붙고, 쇠퇴한 기사 `blastArrow`(화살이 닿은 뒤 `b.after`)와 '제국의 갑옷' `barrage`(등장 처리기)는 키트가 `caster`를 직접 싣는다.
+  `caster`·`ability`가 붙고, 쇠퇴한 기사 `blastArrow`(화살이 닿은 뒤 `b.after`)와 '제국의 갑옷' `barrage`(시전과 따로 사는 투사체)는 키트가 `caster`를 직접 싣는다.
+  `barrage`의 폭발마다 그 투사체 `projectile_enemy_vtsk_s`의 맞은 이펙트 `enemy_vtsk_skill_01_hit_01`을 맞은 유닛에 튼다(2026-12-11, `TILE_AREA_SHOTS`; 적이 쓰러진 뒤에도).
   `id`가 아닌 까닭: 대체 그림(`fx/simfx.js _where`)은 `id`의 유닛이 사건 자리에서 0.75칸 안이면 그 유닛 위에 그린다 — 부패한 기사는 막는 이의 칸에서
   0.5~0.7칸, 쇠퇴한 기사도 0.7칸에 서는 일이 있어(골든 전투에서 잼) 대체 폭발 칸이 적 쪽 칸으로 옮겨 간다. 시전 대상: 시전 시작의 'enemySkill'이
   키트의 fire가 돌려준 유닛을 `tgt`(여럿이면 `tgts`, 주 대상 먼저)로 싣는다 — 채널 스킬만이 아니라 모두(`content/enemies.js castSkill`). 공식이 시전
@@ -3658,7 +3659,9 @@
   그때 튼다 — 채널 아닌 시전도 이제 원래 끝(`len`)이 아니라 끊긴 때. 채널 아닌 시전의 뒤 fx(지느러미의 'explode')도
   그 시전의 `len` 안이면 새 시전이 아니다(시전 이펙트를 다시 안 틂). 때를 모르면(병렬 묶음, 키트가 직접 낸 'enemySkill') 예전처럼 시전 시작.
   다른 길: 살카즈 후예 처벌자·징벌자 `StunAttack`(`SPELL_BLASTS`, 타격 'explode'에), 재생 능력(`erebornAbility`), 일반 공격(`playCast` 단계).
-  '제국의 갑옷' 등장 `Appear`는 시뮬이 시전으로 내지 않아(`content/local-patch.js` 등장 폭격, 'enemySkill' 없음) 그 시전 이펙트가 아직 없다. [화면 미확인]
+  '제국의 갑옷' 등장 `Appear`(2026-12-11): ON_SPELL_ON은 주문마다 오므로 빈 탄 8발의 시뮬 'atk' `vtskShot`마다 포구 이펙트
+  `enemy_vtsk_skill_01_trail_01`을 튼다(`SPELL_SHOTS`). 채널 아닌 시전의 타격은 3초가 넘어도 시전이 도는 동안 그 스킬의 맞은 이펙트고(`eskillHit` `castEnd` — 같은 적
+  `MultiCombat`은 3.033초에 침), 시전 끝까지인 `_onlyOnce` 맞은 이펙트는 유닛마다 첫 타에만 나온다. [화면 미확인]
 - 재발 방지: `test/render/eskill-spell-fx.test.js`(실제 키트의 '즈자이' `ShieldBurst`·루시안 `blink`을 렌더에 넣어 주문·시전 끝 이펙트가 그때 한 번인지, 채널 아닌 시전이 끊기면 주문 이펙트가 없는지·뒤 fx에 다시 안 트는지, 실제 키트의 가상적: 지느러미 `Discharge`가 공포·키트로 주문 전에 끊기면 시뮬이 'enemySkillEnd'를 내고 렌더가 주문 이펙트를 안 트는지; `test/render/eskill-clip.test.js` 한 클립 스킬이 그 사건에 멈추는지; `ON_SPELL_ON`·`ON_CAST_END` 시전 이펙트를 가진 적 능력을 모두 훑어 데이터 `skillCast`로 그 때를 셀 수 있는지, 다른 길은 까닭과 함께 목록), `test/render/eskill-attack-finish.test.js`(실제 키트의 부패한 기사 시전을 렌더에 넣어 다섯 이펙트가 제 때 한 번씩인지, 타격의 맞은
   이펙트가 나오는지; `ON_ATTACK_FINISH` 시전 이펙트를 가진 적 능력을 모두 훑어 렌더가 셀 채널이 있는지, 다른 길이 세는 것은 까닭과 함께 목록),
   `test/content/enemy-cast-target.test.js`(바인딩의 `castTargetEffects`를 가진 능력을 모두 훑어 시전 시작 사건이 대상을 싣는지,

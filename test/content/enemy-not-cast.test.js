@@ -86,7 +86,6 @@ const OPEN = Object.freeze({
   'enemy_9013_acstmk_2 3': 'AlwaysTrigger, init cooldown 0, cooldown 180000: a Revive cast (4.433 s) as it comes; bosses.js kitHelm has none',
   'enemy_9014_acstma 2': 'AlwaysTrigger, init cooldown 0, cooldown 180000: its Default mode\'s entrance cast (4.433 s); bosses.js kitBlade has only the copy\'s Back_End form',
   'enemy_9015_acstmb 2': '(as enemy_9014_acstma)',
-  'enemy_10027_vtsk appear': 'content/local-patch.js barrage: no Skill_1 cast (6.033 s)',
 });
 
 /** The clip of a skillCast record (a group: its first one-clip child), 'CHAN' for a channel. @param {any} r @returns {string | null} */

@@ -46,8 +46,8 @@ const fxIs = (e, kind, k) => e[0] === 'fx' && e[1] === kind && (k == null || e[4
 
 /** @type {Record<string, Record<string, { cast?: string[], hit?: string[], castTgt?: string[], buff?: string[], opt?: object }>>} */
 const PARTS = {};
-const XI = 'enemy_1517_xi', LU = 'enemy_2016_csphtm', EEL = 'enemy_9037_aceel', S = 'eel_spell', C = 'eel_start';
-if (HAVE) { const m = modes(); PARTS[XI] = { shieldburst: m[XI]?.skills?.shieldburst }; PARTS[LU] = { blink: m[LU]?.skills?.blink }; }
+const XI = 'enemy_1517_xi', LU = 'enemy_2016_csphtm', EEL = 'enemy_9037_aceel', VT = 'enemy_10027_vtsk', S = 'eel_spell', C = 'eel_start';
+if (HAVE) { const m = modes(); PARTS[XI] = { shieldburst: m[XI]?.skills?.shieldburst }; PARTS[LU] = { blink: m[LU]?.skills?.blink }; PARTS[VT] = m[VT]?.skills || {}; }
 // 假想敌：鳍's 离子环波 shape (no extracted binding needed)
 PARTS[EEL] = { discharge: { cast: [C, S], opt: { [C]: { s: 2, e: 3, o: 1 }, [S]: { s: SPELL_ON, e: 3, o: 1 } } } };
 /**
@@ -56,7 +56,8 @@ PARTS[EEL] = { discharge: { cast: [C, S], opt: { [C]: { s: 2, e: 3, o: 1 }, [S]:
  * in frames, and returns every prefab it started with its time from `t0`.
  */
 async function layerOn(unitDef = (info) => D.enemies[/** @type {{ defId: string }} */ (info).defId] || null) {
-  const names = [...new Set(Object.values(PARTS).flatMap((sk) => Object.values(sk)).flatMap((part) => [...(part.cast || []), ...(part.hit || []), ...(part.castTgt || []), ...(part.buff || [])]))];
+  const names = [...new Set(Object.values(PARTS).flatMap((sk) => Object.values(sk)).flatMap((part) => [...(part.cast || []), ...(part.hit || []), ...(part.castTgt || []), ...(part.buff || []),
+    ...(part.hitBuff || []), ...(part.proj?.hit || [])]))];
   const m = { $fx: Object.fromEntries(names.map((n) => [n, ['b', n]])),
     ...Object.fromEntries(Object.entries(PARTS).map(([id, skills]) => [id, { modes: [{ name: 'Mode', anim: ['Attack'] }], skills }])) };
   const files = { '/assets/local/fx/index.json': { bundles: { b: names } }, '/assets/local/fx/enemy-modes.json': m };
@@ -185,11 +186,32 @@ test('假想敌：鳍 (real kit): Discharge cut before its spell by fear or by i
   }
 });
 
+test('“帝国的甲胄” (real kit): Appear\'s enemy_vtsk_skill_01_trail_01 (ON_SPELL_ON) at each of its eight empty shots, each barrage hit the projectile\'s enemy_vtsk_skill_01_hit_01; MultiCombat\'s start effects once', { skip: !HAVE && 'no extracted effects' }, async () => {
+  const TRAIL = 'enemy_vtsk_skill_01_trail_01', HIT = 'enemy_vtsk_skill_01_hit_01';
+  assert.equal(PARTS[VT].appear?.opt?.[TRAIL]?.s, SPELL_ON, 'enemy-modes.json binds the trail to Appear\'s ON_SPELL_ON');
+  const { h, e, rec } = field(VT);
+  h.runUntil(() => rec.some(([, x]) => fxIs(x, 'enemySkill', 'MultiCombat')), 60);
+  h.run(5);
+  const t0 = rec.find(([, x]) => fxIs(x, 'enemySkill', 'Appear'))[0], t1 = rec.find(([, x]) => fxIs(x, 'enemySkill', 'MultiCombat'))[0] - t0;
+  const wall = h.allies()[0];
+  const { play } = await layerOn();
+  const spawns = play(rec, t0, t0 + t1 + 4.9, new Map([[e.id, viewOf(e)], [wall.id, viewOf(wall)]]));
+  const at = (n, lo, hi) => spawns.filter((p) => p.names.includes(n) && p.t >= lo && p.t < hi).map((p) => p.t);
+  const trail = at(TRAIL, 0, 5), hit = at(HIT, 0, 5.5), step = 16 / 30;
+  assert.equal(trail.length, 8, `the trail per shot (${trail.map((t) => t.toFixed(2))})`);
+  trail.forEach((t, k) => assert.ok(Math.abs(t - (1.033 * 5 / 6.033 + k * step)) < 0.06, `shot ${k} at ${t.toFixed(3)}`));
+  assert.equal(hit.length, 8, `the hit effect per barrage hit (${hit.map((t) => t.toFixed(2))})`);
+  hit.forEach((t, k) => assert.ok(Math.abs(t - (0.8 + (k + 1) * step)) < 0.06, `hit ${k} at ${t.toFixed(3)}`));
+  assert.equal(at('enemy_vtsk_skill_01_marker_01', 0, 5).length, 1, 'one marker');
+  for (const n of PARTS[VT].multicombat.cast) assert.equal(at(n, t1 - 0.05, t1 + 4.9).length, 1, n);
+  assert.equal(at('enemy_vtsk_skill_02_hit_01', t1, t1 + 4.9).length, 1, 'its hit effect on the first hit only (`_onlyOnce`)');
+});
+
 // Every enemy ability whose cast effects start at ON_SPELL_ON / ON_CAST_END: the sim's 'enemySkill' can time that moment
 // (castView reads castStrikeAt / castLength of its data `skillCast` record — a time > 0). Listed: the ones another path
 // times or that the sim casts some other way.
 const ELSEWHERE = {
-  'enemy_10027_vtsk:appear': '“帝国的甲胄”\'s 出场: the sim casts no Appear (content/local-patch.js barrage, no \'enemySkill\'): its cast effects never play',
+  'enemy_10027_vtsk:appear': '“帝国的甲胄”\'s 出场: a parallel group\'s MultiRangedAttack, each of its eight spells sent as an \'atk\' vtskShot (fxgame.js SPELL_SHOTS)',
   'enemy_10027_vtsk:attack': '“帝国的甲胄”\'s attack ability: a normal attack\'s cast effects at its own phases (fxgame.js playCast, castPhase)',
   'enemy_10123_uareap:mainmultirangedattack': '破城者\'s SkyProjectile child: the skill\'s own record times it (skyprojectile)',
   'enemy_10098_crhro:reborn': 'a 重生 ability: fxgame.js erebornAbility plays its effects at the 重生\'s start and end',
