@@ -326,6 +326,8 @@ export class SkillRuntime {
     this._offPending = false;
     /** the end clip's scale a kit's onEnd set (endClipScale), read as the 'skill' off event goes out */
     this._endClipScale = 1;
+    /** the s its ability's end clip still plays as the skill ends (endClip) */
+    this._endClipRest = 0;
     /** @type {(() => void) | null} the closing channel a kit's onEnd cast (closeCast): what throws its projectiles */
     this._closeFire = null;
     /** @type {any} a kit's own pick of targets as the cast starts (`_selectTargetTiming` 0), in the kit's own shape */ // any: each kit reads its own shape back (Unit, Unit[], tiles — op-blaze2 / op-chnut …)
@@ -1298,6 +1300,7 @@ export class SkillRuntime {
     const n = this.activations;
     this._castStage = null;
     this._endClipScale = 1;
+    this._endClipRest = 0;
     this._closeFire = null;
     const endK = this._soundK('endK', reason);   // (before onEnd, which clears what the kit kept of the run)
     this._call('onEnd', { reason });
@@ -1313,10 +1316,12 @@ export class SkillRuntime {
     const hold = this.spec.endHolds;
     const own = this._endClipScale;
     let endScale = own > 0 && own < 1 ? Math.round(own * 1e4) / 1e4 : 1;
-    const fire = this._closeFire, close = this.cast?.close;
+    const fire = this._closeFire, close = this.cast?.close, clipRest = this._endClipRest;
     if (fire && close && u.alive) {
       this._enterSkillState({ action: close.begin + close.end });
       endScale = Math.round(openClosingCast(b, u, close, fire) * 1e4) / 1e4;
+    } else if (clipRest > 0 && u.alive) {
+      this._enterSkillState({ action: clipRest });
     } else if (hold && reason === 'duration' && u.alive && this.cast?.mode === 'state' && this.cast.dur > 0) {
       const t = typeof hold === 'number' ? { action: hold } : this.castTiming();
       if (t.action > 0) this._enterSkillState(t);
@@ -1327,6 +1332,7 @@ export class SkillRuntime {
     else if (this.kind !== 'passive') {
       if (endK != null) b._ev(['skill', u.id, 0, endScale < 1 ? endScale : null, null, endK]);
       else b._ev(endScale < 1 ? ['skill', u.id, 0, endScale] : ['skill', u.id, 0]);
+      if (clipRest > 0) b._ev(['endScale', u.id, 1, Math.round(clipRest * 1e3) / 1e3]);
     }
   }
 
@@ -1338,6 +1344,13 @@ export class SkillRuntime {
    * @param {number} k
    */
   endClipScale(k) { this._endClipScale = k; }
+
+  /**
+   * From onEnd: the skill is over but its ability's end clip still plays, for `rest` s more: the unit stays in the Skill state so long, and
+   * the view cuts the clip there (the 'endScale' event — 死芒 S2, whose links are gone: linkcast.js linkRest).
+   * @param {number} rest
+   */
+  endClip(rest) { this._endClipRest = rest; }
 
   /**
    * From onEnd: the skill's sequence group goes on to the channel it closes on (data `cast.close`; 歌蕾蒂娅 S3's FinalAttack,

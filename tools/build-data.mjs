@@ -3960,7 +3960,9 @@ function skillCast(ctx, charId, s) {
   if (!a || typeof a !== 'object') return out;
   out.time = Number.isInteger(a.time) ? a.time : 0;
   if (out.time === 2 && a.cd > 0) out.cd = a.cd;
-  if (out.time === 3 && Number(s.bb?.[a.cdKey]) > 0) out.cd = Number(s.bb[a.cdKey]);
+  // (the skill's own duration is on its blackboard too, over a key of that name: SkillData.InitIfNot — 死芒 S2, Miss.Christine S2, 截云 S2)
+  const cd = out.time === 3 ? Number(a.cdKey === 'duration' && s.duration >= 0 ? s.duration : s.bb?.[a.cdKey]) : 0;
+  if (cd > 0) out.cd = cd;
   for (const n of a.anim ? [a.clip, a.anim, `${a.anim}_Loop`] : []) {
     const dur = n ? sp?.animations?.[n] : null;
     if (!(typeof dur === 'number' && dur > 0)) continue;

@@ -13,6 +13,9 @@
 // only a stun stops its projectiles, as above; a throw still to come then waits for the OnAttack of her next attack (hearStrike), at
 // most the cast's attack time, as the cut clip sends none.
 
+// 死芒 S2 (a timed skill whose links are its projectiles) waits in her kit, which ends the skill as the last one is gone and hands what is
+// left of the cast (linkRest) to skills.js endClip.
+
 // A `bare` link { trace, keep } (tools/build-data.mjs linkOf) is the same wait without the channel (no `_waitForAnimEndWhenProjectileInvalid`): the
 // ability plays its clip once, and its cast lasts until that action is over and its projectiles are gone, whichever comes
 // later (断崖 S1, 灵知 S1, 陨星, W S1, 异客, 温蒂 S3, 星源, 惊蛰 …). Cut before that, they stop in the air — `trace`: hitting the enemy
@@ -35,6 +38,15 @@ import { ownStun } from './buffs.js';
 
 /** Whether `u`'s attack interval `iv` shortens clips `dur` s long together (`UpdatePlaybackSpeed`: never longer). @param {number} iv @param {number} dur */
 const scaleOf = (iv, dur) => (iv > 0 ? Math.min(1, iv / dur) : 1);
+
+/**
+ * How long a cast goes on once its projectiles are gone, `gone` s after its start: its end clip at scale `k` — after the begin clip, when
+ * that one has not played out yet (it caught nothing, a silence) —, or max(what is left of its time `iv`, `post`) when that comes first.
+ * `dur`: its begin and end clips together.
+ * @param {{ end: number, post: number }} link @param {number} dur @param {number} iv @param {number} k @param {number} gone
+ */
+export const linkRest = (link, dur, iv, k, gone) => Math.min(
+  Math.max(0, (dur - link.end) * scaleOf(iv, dur) - gone) + link.end * k, Math.max(iv - gone, link.post));
 
 /**
  * `u` starts a cast that waits for its projectiles: until they are gone it holds (its swing's `castLeft` / its Skill state).
@@ -150,10 +162,8 @@ export function tickLinkCast(b, u) {
   if (c.shots.some((s) => !s.done)) return;
   u.linkCast = null;
   if (close?.loose) return;
-  const k = scaleOf(u.s.interval, c.dur), gone = b.time - c.at;
-  // (gone before the begin clip has played out — it caught nothing, a silence: the end clip follows that one)
-  const begin = Math.max(0, (c.dur - c.link.end) * scaleOf(c.iv, c.dur) - gone);
-  const rest = Math.min(begin + c.link.end * k, Math.max(c.iv - gone, c.link.post));
+  const k = scaleOf(u.s.interval, c.dur);
+  const rest = linkRest(c.link, c.dur, c.iv, k, b.time - c.at);
   if (close) {
     u.skillStateUntil = u.skillAnimUntil = b.time + rest;
     b._ev(['endScale', u.id, Math.round(k * 1e4) / 1e4, Math.round(rest * 1e3) / 1e3]);

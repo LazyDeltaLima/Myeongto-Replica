@@ -63,12 +63,13 @@ test('altGroup: the clip the model swings, else by the group\'s pick; a COMBAT g
 
 const pick = (id, keys) => Object.fromEntries(keys.filter((k) => k in MODES[id]).map((k) => [k, MODES[id][k]]));
 const BIND = (id) => pick(id, ['modes', 'skillMode', 'cast', 'castOpt', 'hit', 'hitGroups', 'tgtStart', 'trail', 'skills', 'altFx', 'combatSplit']);
-const OPS = ['char_126_shotst', 'char_173_slchan', 'char_4151_tinman', 'char_391_rosmon', 'char_4082_qiubai', 'char_332_archet'];
+const OPS = ['char_126_shotst', 'char_173_slchan', 'char_4151_tinman', 'char_391_rosmon', 'char_4082_qiubai', 'char_332_archet', 'char_206_gnosis'];
 const files = {
   '/assets/local/fx/index.json': { bundles: {
     shotst: ['shotst_skill_02_trail', 'shotst_skill_01_hit'],
     slchan: ['slchan_skill_01_trail', 'slchan_skill_02_line', 'slchan_skill_02_hit', 'slchan_skill_01_buff'],
     tinman: ['tinman_skill_02_trail_02', 'tinman_skill_02_range_01', 'tinman_skill_02_start_01'],
+    gnosis: ['gnosis_attack_trail', 'gnosis_skill_01_trail', 'gnosis_attack_hit', 'gnosis_skill_01_hit'],
     archet: ['archet_skill_02_trail_01', 'archet_skill_02_trail_02', 'archet_skill_02_hit'],
     rosmon: ['rosmon_attack_A_start', 'rosmon_attack_B_start', 'rosmon_attack_A_start_02', 'rosmon_attack_A_hit_01', 'rosmon_attack_B_hit_01', 'rosmon_attack_A_hit_02'],
     qiubai: ['qiubai_attack_start_01', 'qiubai_attack_hit_01', 'qiubai_attack_combat_A_start_01', 'qiubai_attack_combat_A_hit_01', 'qiubai_attack_combat_B_start_01', 'qiubai_attack_combat_B_hit_01'],
@@ -175,4 +176,22 @@ test('迷迭香 / 仇白: the child of the swung clip casts; 仇白\'s sword onl
   assert.match(arrow, /qiubai_attack_start_01/);
   assert.match(arrow, /qiubai_attack_hit_01@9/);
   assert.doesNotMatch(arrow, /combat/, 'no sword at range');
+}));
+
+test('灵知 S1: the second shot of the same cast (the \'atk\' 8th field 1) comes as the skill is off, and is still the skill\'s', () => withLayer(async ({ layer, op, foe, take }) => {
+  const views = new Map([[1, op(1, 'char_206_gnosis')], [9, foe(9, 2)]]);
+  const hit = () => { layer.onEvent(['dmg', 9, 100, 'arts', 0, 1], views); return take().map((s) => /gnosis_\w+_hit/.exec(s)?.[0]).filter(Boolean); };
+  layer.onEvent(['skill', 1, 1], views);
+  layer.onEvent(['atk', 1, 9, 'magic'], views);
+  layer.onEvent(['skill', 1, 0], views);
+  take();
+  assert.deepEqual(hit(), ['gnosis_skill_01_hit'], 'the first');
+  layer.update(0.2);
+  layer.onEvent(['atk', 1, 9, 'magic', null, null, null, 1], views);
+  layer.update(0.1);
+  assert.deepEqual(hit(), ['gnosis_skill_01_hit'], 'the second: the same attack');
+  layer.update(2);
+  layer.onEvent(['atk', 1, 9, 'magic'], views);
+  layer.update(0.1);
+  assert.deepEqual(hit(), ['gnosis_attack_hit'], 'the next attack is the Default mode\'s');
 }));

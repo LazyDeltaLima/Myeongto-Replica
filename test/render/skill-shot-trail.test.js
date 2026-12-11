@@ -118,7 +118,7 @@ test('char_modes.py: the shot\'s hits are its own projectile\'s; a shot\'s stop 
 });
 
 test('fxgame: a mode-less skill\'s attack takes its shot once; its trail and hits follow', () => {
-  assert.match(SRC, /const shot = now === -1 && takeShot\(src\);/);
+  assert.match(SRC, /const shot = first \? first\.shot : now === -1 && takeShot\(src\);/);
   assert.match(SRC, /const mode = shot \? now : attackModeOf\(src, now\);/);
   assert.match(SRC, /lastAtk\.set\(tgt\.id \?\? tgt\.info\?\.id, \{ src, t: clockS, mode, kind: e\[3\], shot, combat: !!src\._fxCombat, sig \}\);/);
   assert.match(SRC, /if \(spec && mode === -1\) \(\{ name, mode \} = modelessTrail\(bindOf\(src\), bundleOf\(src\)\?\.prefabs, skillIdx\(src\), shot\)\);/);

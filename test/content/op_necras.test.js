@@ -330,6 +330,44 @@ test('S2 折朽: 12 s; up to 2 enemies of her range sleep while linked and take 
   done(h);
 });
 
+test('S2 折朽 ends when its links are gone: 12 s each from the shot, then Skill_2_End — 0.333 s after a full one, 1 s after a link broken early; a silence ends them so, a stun without it', () => {
+  const RULE = 'docs/rules/sim.md 「투사체를 기다리는 시전」';
+  const near = (a, b, msg) => assert.ok(Math.abs(a - b) <= 3 / 30, `${msg}: ${a} ≈ ${b} (${RULE})`);
+  const cast = () => {
+    const { h, u } = field({ tier: 6, elite: true, skill: 1 });
+    const links = logLinks(h), e = h.spawn('enemy_dummy', { pos: [10, 5] }), cuts = [];
+    const ev = h.b._ev.bind(h.b);
+    h.b._ev = (x) => { if (x[0] === 'endScale' && x[1] === u.id) cuts.push(x[3]); return ev(x); };
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.active, 3));
+    const from = h.b.time;
+    assert.ok(h.runUntil(() => links.length, 2));
+    return { h, u, e, links, cuts, from, linked: h.b.time };
+  };
+  const a = cast();
+  near(a.linked - a.from, 0.63 + 1 / 30, 'linked as the shot reaches');
+  assert.ok(a.h.runUntil(() => !a.u.skill.active, 15));
+  near(a.h.b.time - a.linked, 12, 'the whole hit_duration');
+  assert.equal(a.h.hooksOf('damaged').filter((x) => x.target === a.e && x.dmg.tags?.includes('necras:s2')).length, 24, '24 ticks');
+  near(a.u.skillStateUntil - a.h.b.time, 0.333, '`_minPostDelayWhenProjectileInvalid`');
+  assert.deepEqual(a.cuts, [0.333], 'the view cuts the end clip there');
+  const n = a.h.hooksOf('damaged').length, end = a.u.skillStateUntil;
+  a.h.run(0.3);
+  assert.equal(a.h.hooksOf('damaged').length, n, 'no attack meanwhile');
+  assert.ok(a.h.runUntil(() => a.h.hooksOf('damaged').length > n, 4) && a.h.b.time > end, 'then she attacks');
+  for (const [cut, rest] of [['kill', 1], ['silence', 1], ['stun', 0]]) {
+    const c = cast();
+    c.h.run(2);
+    if (cut === 'kill') c.h.b.kill(c.e, null);
+    else if (cut === 'stun') c.h.b.applyStatus(c.u, 'stun', { duration: 1 });
+    else c.h.b.addBuff(c.u, { key: 'test:silence', duration: 1, flags: { silence: true } });
+    c.h.step(2);
+    assert.ok(!c.u.skill.active, cut);
+    near(Math.max(0, c.u.skillStateUntil - c.h.b.time), rest, `${cut}: the end clip`);
+    done(c.h);
+  }
+});
+
 test('S3 冠死以冕: the next 悲叹的仆役 is the special form (+200 % HP / ATK, +100 % DEF, +10 RES, +0.7 s, block +1; 怨火缠身 15 SP / 8 s, 120 % ATK / s on its 1-1); the cast (DEFAULT on its 3-3 box, 3-3 meanwhile): 2 strikes at her attack interval on every enemy of the 3-3 (550 % / 650 %), each consuming a normal summon to upgrade it (twice for an upgraded one; +80 / 80 / 40 %, heal 20 %, 3rd: block +1, 攻击距离 +1)', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S3);

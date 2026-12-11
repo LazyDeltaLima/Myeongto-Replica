@@ -1227,7 +1227,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 - 바뀐 것: 전에는 단계로 — 버프(전원) → 적(전원) → 칸 색인 → 저지 탐색 → 아군(전원, 스킬 틱 → 공격) → 자동 발동 → 투사체(전부). 보이는 차이: 배치 차례(보드 위치, 「작전 시작 차례 배치」)가 틱 차례라서
   보드를 돌리면 같은 틱의 경쟁 차례가 바뀐다(에이야퍄들라 더 크비트 아스카 `char_1016_agoat2`의 치료가 도우미들 틱과 겨룸 — `facing-invariance` 예외); 아군의 첫 휘두름은 첫 저지
   탐색보다 먼저; 앞 차례 저지자가 막은 적은 그 틱 자기 차례에 바로 공격(상자를 막힌 그 틱에 부숨); 다른 유닛 차례에 생긴 버프는 그 틱에 한 번 줄어듦. golden 이동은 커밋 메시지.
-- 테스트 `test/sim/tick-order.test.js`(한 줄 차례, 그 틱에 생긴 유닛, 칸 색인·밀린 적, 스킬 지속시간 → 저지 탐색, 투사체), 고친 시험 `battle`·`pathing`(상자: `blocked` 이벤트로 봄)·`attack-timing`(둘째 휘두름)·`feedback1-transform`(重生 한 틱)·`facing-invariance`·`robustness`(강제 종료 시각), 투사체가 한 틱 늦게 떨어져 세는 창을 늘린 시험(`attack-forms` 라플란드 S2, `kits_alt_t4` 산크타 믹사파라토, `kits_t4` 그노시스 坚冰(오라 0.1초 주기), `standin_acsupo` 三形, `standin_sharp2` 샤프 S1).
+- 테스트 `test/sim/tick-order.test.js`(한 줄 차례, 그 틱에 생긴 유닛, 칸 색인·밀린 적, 스킬 지속시간 → 저지 탐색, 투사체), 고친 시험 `battle`·`pathing`(상자: `blocked` 이벤트로 봄)·`attack-timing`(둘째 휘두름)·`feedback1-transform`(重生 한 틱)·`facing-invariance`·`robustness`(강제 종료 시각), 투사체가 한 틱 늦게 떨어져 세는 창을 늘린 시험(`attack-forms` 라플란드 S2, `kits_alt_t4` 산크타 믹사파라토, `kits_t4` 노시스 坚冰(오라 0.1초 주기), `standin_acsupo` 三形, `standin_sharp2` 샤프 S1).
 
 ## 적이 걷는 법 (2026-11-04, 공식 클라에서 확인, 관리자 결정 2026-11-04)
 제보: 전장#04 활성 오리지늄(`act1autochess_m04`), 아래쪽 침입 포인트 (9,10), (9,8)·(10,8)에 오퍼레이터, (9,9)는 비었음. 위쪽이 쓰러지면 아래쪽이 살카즈 대검사(`enemy_1010_demon`)를 막지 못하고 통과시켰다.
@@ -2310,11 +2310,16 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   捕网의 자리에 적이 없어도 하나는 그 자리에 나가고(`_emitToInputPosWhenTargetIsInvalid`, `RangedAttack.DoCastOnTargets`) 아무도 안 잡은 채 수명(데이터 `cast.close.life` 1.3초)과 빈 둘째 단계 한 틱을 산다 — 시전도 그만큼 이어진다. 못 움직이는 적(힘 등급 − 무게 ≤ −3)만 잡은 捕网은 바로 멈춘다.
 - 글래디아 S2의 타격은 `Skill_2_Begin`의 0.433초다(전: 루프 클립 길이 1.333초 — 채널 능력의 클립을 못 읽음). 글래디아 S1의 타격 시각은 아직 일반 공격 클립의 것이다(대체 시전의 휘두름 시각).
 - **정예 모듈의 끌기 피해는 회피된다**: `DamageByDistance`의 피해는 `_attackType` BUFF인 마법 피해로 `ignoreMissFlag`가 없다(두 모듈 같음; 전: 안 됨).
-- **채널 없는 기다림**(공식 클라에서 확인: `RangedAttack.OnWaitForPostDelay`·`OnCastEnd`, `Projectile.OnProjectileStop`): `_waitForProjectileInvalid`만 켜지고 제 클립이 있는 능력 — 에어스카르페 S1, 그노시스 S1, 메테오라이트의 공격·S1·S2, W S1, 패신저의 공격·S1·S2, 위디 S3, 아스트젠의 공격·S2, 레이즈의 공격·S2, 르무엔의 공격·S1·S2, 산크타 믹사파라토 S2(데이터 `link.bare`).
+- **채널 없는 기다림**(공식 클라에서 확인: `RangedAttack.OnWaitForPostDelay`·`OnCastEnd`, `Projectile.OnProjectileStop`): `_waitForProjectileInvalid`만 켜지고 제 클립이 있는 능력 — 에어스카르페 S1, 노시스 S1, 메테오라이트의 공격·S1·S2, W S1, 패신저의 공격·S1·S2, 위디 S3, 아스트젠의 공격·S2, 레이즈의 공격·S2, 르무엔의 공격·S1·S2, 산크타 믹사파라토 S2(데이터 `link.bare`).
   시전은 제 동작(클립 × 배율)과 쏜 투사체의 비행 중 늦게 끝나는 쪽까지다(전: 동작만; 공격 속도가 빠르거나 대상이 멀면 투사체가 날아가는 중에 다시 쳤다). 쿨은 시작부터 돈다. 날아가는 중에 시전이 끊기면(기절·빙결·무장 해제·쓰러짐) 투사체가 그 자리에서 멈춘다 — `_alwaysHitTraceTargetInTheEnd`(`link.trace`)면 노린 적만 그 순간 맞고(폭발·사슬 없음), 꺼진 패신저·레이즈의 것은 사라진다. 침묵은 안 멈춘다. 르무엔 S1·S2(`_notClearProjectileWhenCastEnd`, `link.keep`)는 끊겨도 계속 난다.
   실버애쉬 더 레인프로스트 S3의 기다림은 자기에게 붙은 새 오라(`BirdAura_Self`)의 능력 것이라 그의 공격을 막지 않는다 — 바꿀 것 없음.
+- **네크라스 S2의 끝**(공식 클라에서 확인: `LinkProjectile.OnInit`, `LassoProjectile.DoLink`, `SkillData.InitIfNot`, `BasicSkill._OnReceiveAttackFinishEvent`, 스킬·투사체 프리팹): 연결은 닿은 뒤 `hit_duration` 12초씩 가고(피해 24번), 모두 끝나면 스킬이 끝난다(`_earlySkillFinishAtAttackFinished`).
+  그 뒤 끝 클립 `Skill_2_End` 1초 동안 Skill 상태로 쉬되 max(능력 시간 12초 − 시전부터 지난 시간, 0.333초)를 넘지 않는다 — 다 채우면 0.333초, 일찍 끊기면 1초. 능력 시간은 스킬의 지속시간이다(스킬 표의 지속시간을 블랙보드 `duration`에 적음 — 데이터 `cast.cd`).
+  침묵은 연결만 끊어 끝 클립으로 가고(연결이 나가기 전의 침묵은 시전을 안 끊음), 기절·빙결·수면은 바로 끝낸다. 전: 시전부터 12초에 끊어 연결이 11.37초(22번)였고 끝 클립 동안 쉬지 않았으며 침묵도 바로 끝냈다. 구현: 키트 `op-necras.js`, `linkcast.js linkRest`, `skill.endClip`(화면은 `endScale`의 남은 시간에 끝 클립을 끊음).
+- **노시스 S1의 둘째 탄**(공식 클라에서 확인: `MultiRangedAttack.CheckAnotherSpell`·`OnWaitForTriggerDelta`, 스킬 프리팹): 첫 탄 0.2초 × 동작 배율 뒤 같은 적에게 한 발 더(그 적이 쓰러졌으면 안 나감, `_selectTargetTiming` 0). 시전은 두 탄이 모두 끝날 때까지이고, 그 사이 끊기면 둘째는 안 나간다.
+  그래서 둘째 탄은 첫 탄이 건 한랭의 재능 배율을 받는다. 전: 탄 하나가 두 번 침. 둘째는 같은 공격의 주문이라(`performAttack` `spell`) 공격 끝(`ON_AFTER_ATTACK`)에 한 번 거는 것 — 전술 장비 '총기사의 위엄'의 추가 탄, 전략 멀베리의 보호막 — 은 다시 안 센다. 화면·소리도 스킬이 꺼진 뒤에 온 둘째 탄을 첫 탄의 모드로 낸다.
 - 구현: `server/sim/linkcast.js`(엔진이 쏜 투사체는 `ai.js performAttack`이, 키트의 투사체·당기기는 키트가 `linkShot`으로 건넨다). 화면의 스킬 끄기 사건은 투사체가 끝날 때 나가 루프 뒤에 끝 클립이 돈다. [화면 미확인]
-- 재발 방지: `test/sim/link-cast.test.js`; 클립·`link`는 원인 제거 — 추출기가 프리팹에서 읽음.
+- 재발 방지: `test/sim/link-cast.test.js`, `test/content/op_necras.test.js` 「S2 折朽 ends …」, `test/render/skill-shot-alt-fx.test.js` 「灵知 S1 …」, `test/render/close-channel-scale.test.js`; 클립·`link`·능력 시간은 원인 제거 — 추출기가 프리팹에서 읽음.
 
 ### 밀기도 시간에 걸친다 (2026-12-11)
 공식 클라에서 확인(`Enemy.KnockBack`, `BattleFormula.CalculatePushForce`, `Nodes.Knockback`·`KnockBackWithCharacterDirection`·`DragTowardSource`, `UnbalanceState`, `BattleController.OnTick`, 스킬·투사체 프리팹). 전: 표의 거리를 한 번에 옮기고 표의 시간만큼 失衡.

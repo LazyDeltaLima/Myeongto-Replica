@@ -2254,7 +2254,8 @@ export class AudioManager {
           }
           // only a hostile attack authors the target's next impact (a heal — an ally aiming at an ally — never does)
           const tgt = this.units.get(e[2]);
-          const mode = src.skillOn ? src.skillIndex : null; // local patch: the running skill's mode sounds (audioOfficial.js)
+          // local patch: the running skill's mode sounds (audioOfficial.js); a later spell ('atk' 8th field) is its swing's, also once the skill is off
+          const mode = Number(e[7]) > 0 && src.sw ? src.sw.mode : src.skillOn ? src.skillIndex : null;
           // 2026-10-11, docs/rules/audio.md 「재능·소환물 능력 소리」: a talent's own attack (sim 'atk' 5th field, docs/SIM.md)
           // with sounds of its own (9th; an empty list: none) — its T.<n> banks once per moment instead of the normal attack's
           // cues; its impact is no normal attack's (`talent`)

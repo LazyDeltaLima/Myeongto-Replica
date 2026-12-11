@@ -631,8 +631,10 @@ test('灵知 S1 高速思考: next attack hits twice for atk_scale arts', () => 
     h.run(0.5);
     const sk = dmgBy(h, u, (c) => c.dmg.isAttack && c.dmg.isSkill);
     assert.equal(sk.length, 2, `${id}: two hits`);
-    assert.equal(sk[0].dmg.attackId, sk[1].dmg.attackId);
-    for (const c of sk) { assert.equal(c.type, 'arts'); approx(c.amount, u.s.atk * bb.atk_scale, 1e-6); }
+    assert.notEqual(sk[0].dmg.attackId, sk[1].dmg.attackId, 'two shots (MultiRangedAttack), test/sim/link-cast.test.js');
+    for (const c of sk) assert.equal(c.type, 'arts');
+    approx(sk[0].amount, u.s.atk * bb.atk_scale, 1e-6);
+    approx(sk[1].amount, u.s.atk * bb.atk_scale * D(id, 0).talents[0].bb.damage_scale_cold, 1e-6, 'on the enemy the first one chilled (坚冰)');
   }
 });
 

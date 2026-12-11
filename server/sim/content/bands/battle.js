@@ -192,7 +192,7 @@ const BY_KEY = {
     });
     battle.on('attack', (/** @type {AttackEv} */ c) => {
       const u = c.attacker;
-      if (!chosen.has(u) || !u.alive) return;
+      if (!chosen.has(u) || c.spell || !u.alive) return;   // ([core] ON_AFTER_ATTACK: once an attack)
       if (!(pr >= 1 || battle.rng() < pr)) return;
       if (addShieldLayer(battle, u, key, 1)) fxOn(battle, 'shield', u, keyOf(bandId), bandId);
     });
@@ -483,7 +483,7 @@ const MARK_BY_KEY = {
       battle.after(0.1, () => { if (u.deploySeq === seq) judge(); }, { owner: u });
     });
     battle.on('attack', (/** @type {AttackEv} */ c) => {
-      if (c.attacker !== u || !core || !u.alive) return;
+      if (c.attacker !== u || c.spell || !core || !u.alive) return;
       if (!(pr >= 1 || battle.rng() < pr)) return;
       if (addShieldLayer(battle, u, `${key}:shield`, 1)) fxOn(battle, 'shield', u, key, ps.bandId);
     });

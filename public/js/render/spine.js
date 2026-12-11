@@ -1382,8 +1382,10 @@ export class SpineActor {
     if (!(k >= 0 && k <= 1) || this.dead) return;
     this.endTailScale = k;
     const tail = /** @type {{ n: string, d: number, loop: boolean, ts: number, v: number } | null | undefined} */ (this.endTail);
-    if (this.mode !== 'skillEnd' || !tail || this.clock >= /** @type {number} */ (this.skillEndUntil)) return;
-    if (!k) {
+    if (this.mode !== 'skillEnd' || this.clock >= /** @type {number} */ (this.skillEndUntil)) return;
+    if (!tail) {
+      // (an end clip of its own, not a closing channel's: only cut — 死芒 S2's Skill_2_End, skills.js endClip)
+    } else if (!k) {
       this.mode = 'base';
       this._play(this._baseName(), true);
     } else if (this.endNext?.includes(tail)) {

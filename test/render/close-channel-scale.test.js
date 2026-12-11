@@ -61,6 +61,18 @@ test('the end of the Skill state cuts the end clip (`rest`)', () => {
   assert.equal(a.current, 'Idle');
 });
 
+test('an end clip of its own (no closing channel: 死芒 S2\'s Skill_2_End) is cut at `rest` too', () => {
+  const a = actorOf();
+  assert.equal(a._skillEnd({ end: 'S_End' }), true);
+  a.setEndScale(1, 0.333);
+  a.clock += 0.3;
+  a.update(0);
+  assert.equal(a.current, 'S_End');
+  a.clock += 0.05;
+  a.update(0);
+  assert.equal(a.current, 'Idle');
+});
+
 test('an event inside the begin clip (a net that holds nobody): the end clip follows it with no loop', () => {
   const a = actorOf();
   a.endScale = 1;

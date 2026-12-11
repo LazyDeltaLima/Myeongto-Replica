@@ -51,11 +51,12 @@
 //   range_radius (中点判定, air units too) for her ATK × atk_scale arts (source: her); active — at the OnAttack frame of her
 //   Skill_1 clip (the skill ability waits for it) every 悲叹的仆役 of hers is withdrawn and queues 1 summon (2 for an upgraded
 //   one); none ⇒ 1.
-// - S2 折朽 (MANUAL, DEFAULT): 12 s; up to max_target enemies of her range (picked as the cast starts; the link shot leaves
-//   `_preDelay` 0.63 s later — a stun before it ends the skill) are linked: 沉睡 while linked and every interval s her
-//   ATK × atk_scale arts on each (through the sleep: necras_s_2[damage_sleep]); she makes no attack meanwhile. A link breaks when
-//   its target is knocked out, airborne (浮空 / a flyer's ascent) or gone (hidden, removed); the skill ends when none is left,
-//   or when she is stunned, frozen or silenced. A linked target knocked out queues additional_token_cnt summons (no tile).
+// - S2 折朽 (MANUAL, DEFAULT): up to max_target enemies of her range (picked as the cast starts; the link shot leaves
+//   `_preDelay` 0.63 s later — a stun before it ends the skill) are linked for hit_duration 12 s each: 沉睡 while linked and every
+//   interval s her ATK × atk_scale arts on each (through the sleep: necras_s_2[damage_sleep]); she makes no attack meanwhile. A link
+//   breaks when its target is knocked out, airborne (浮空 / a flyer's ascent) or gone (hidden, removed), or she is silenced; the skill
+//   lasts until none is left, then her Skill_2_End plays (docs/rules/sim.md 「투사체를 기다리는 시전」) — a stun, a freeze, a sleep cuts
+//   it without. A linked target knocked out queues additional_token_cnt summons (no tile).
 // - S3 冠死以冕 (MANUAL, data DEFAULT on its skill box, the 3-3): passive — when she has no special form, the next 悲叹的仆役 made becomes it
 //   (her hidden talent: +200 % max HP / ATK, +100 % DEF, +10 RES, +0.7 s attack interval, block +1), which holds 怨火缠身
 //   (AUTO, 15 SP over time, 8 s: its Skill mode's channel — a normal attack, its ATK × attack@atk_scale arts on every ground
@@ -74,7 +75,9 @@
 // recycleDelay). The Withdraw node's `_switchToDeadState` (DEADLIKE_WITHDRAW) makes it a death: recycled its 「Die」 clip
 // later (data `recycle`, per prefab mode — prefabMode below) — docs/rules/diy.md; one still waiting for that is taken like a living one (s3Prey).
 
-import { num, talentBb, traitBb, skillRec, moduleOn, up, batMod } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, moduleOn, up, batMod, shotPath, thrownShot } from '../shared/tier1.js';
+import { linkRest } from '../../../linkcast.js';
+import { REACH, lifeTurns } from '../../../projectiles.js';
 import { absoluteRangeKeys, sortEnemyTargets, aggroCmp } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { COLS, TICK } from '../../../constants.js';
@@ -84,7 +87,7 @@ import { COLS, TICK } from '../../../constants.js';
 /** @import { Scheduled } from '../../../battle/hooks.js' */
 /** @import { HitEv } from '../../support/index.js' */
 /** @typedef {{ queue: Array<number[] | null>, skels: Unit[], dragon: Unit | null, timer: Scheduled | null }} NecrasState */
-/** @typedef {{ e: Unit, seq: number, flying: boolean, done: boolean }} NecrasLink */
+/** @typedef {{ e: Unit, seq: number, flying: boolean, on: boolean, until: number, done: boolean }} NecrasLink */
 /** @typedef {{ from: number, casting: boolean, castAt: number, next: number }} NecrasChannel */
 
 /**
@@ -95,6 +98,7 @@ import { COLS, TICK } from '../../../constants.js';
 function endLink(battle, unit, l) {
   if (l.done) return;
   l.done = true;
+  if (!l.on) return;
   battle.fx('necrasLink', { x: l.e.x, y: l.e.y, id: l.e.id, src: unit.id, on: 0 });
   if (l.e.alive && l.e.findBuff('sleep')) battle.removeStatus(l.e, 'sleep');
 }
@@ -114,6 +118,8 @@ const channelFx = (battle, d, on, dur) => battle.fx('channel', { x: d.x, y: d.y,
 const S1 = 'skchr_necras_1';
 const S2 = 'skchr_necras_2';
 const S3 = 'skchr_necras_3';
+/** S2's link: its record in her shot.throws (tools/build-data.mjs opShot). */
+const LINK = 'projectile_chr_necras_s2';
 export const SKELETON = 'token_10043_necras_skeltn';
 /** The summon queue: one summon / upgrade every 0.1 s (necras_t_1[spawn_token] interval). */
 const QUEUE_EVERY = 0.1;
@@ -164,7 +170,7 @@ const ownRange = (unit) => new Set(absoluteRangeKeys(unit.liveRangeGrid ?? unit.
 
 /** @type {KitFns} */
 export default {
-  char_450_necras: (bb, chess) => {
+  char_450_necras: (bb, chess, def) => {
     const base0 = talentBb({ talents: chess?.talentsBase ?? chess?.talents }, 0);   // 复燃 without the module part
     const mod = activeModule(chess);
     const modT0 = (mod?.talentChanges ?? []).filter((t) => t && t.talentIndex === 0).reduce((o, t) => Object.assign(o, t.bb ?? {}), {});
@@ -176,7 +182,8 @@ export default {
     const lowHp = num(t1.hp_ratio), lowMul = num(t1.damage_scale, 1);
     const traitScale = num(traitBb(chess).atk_scale, 1);
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
-    const s3 = skillRec(chess, S3);
+    const s3 = skillRec(chess, S3), cast2 = skillRec(chess, S2)?.cast;
+    const linkShot = thrownShot(def, 'char_450_necras', LINK);
 
     /** Free low melee tiles of her range, those with an enemy first (NecrasTokenSelector). */
     /** @param {Battle} battle @param {Unit} unit @returns {number[][]} */
@@ -406,51 +413,59 @@ export default {
             const max = Math.max(1, Math.floor(num(b2.max_target, 2)));
             const list = battle.enemiesInKeys([...ownRange(unit)], unit, unit.profile);
             sortEnemyTargets(battle, unit, list, unit.profile?.priority ?? null);
-            const picked = list.slice(0, max).map((e) => ({ e, seq: e.deploySeq, flying: e.isFlying, done: false }));
+            /** @type {NecrasLink[]} */
+            const picked = list.slice(0, max).map((e) => ({ e, seq: e.deploySeq, flying: e.isFlying, on: false, until: Infinity, done: false }));
             const seq = skill.activations;
             const live = () => skill.active && skill.activations === seq && skill.id === S2;
             /** @param {NecrasLink} l */
             const broken = (l) => !l.e.alive || l.e.hidden || l.e.removed || l.e.deploySeq !== l.seq || (!l.flying && l.e.isFlying);
+            const life = num(b2.hit_duration), scale = num(b2.atk_scale), every = num(b2.interval, 0.5);
             unit.mem.necrasLinks = null;
+            unit.mem.necrasCast = battle.time;
+            // the shot reaches its target: linked for `life` s (LassoProjectile.DoLink: EnsureLifeTime a turn after it, the life's turns then)
+            /** @param {NecrasLink} l */
+            const attach = (l) => {
+              if (!live() || l.done || broken(l)) return;
+              l.on = true;
+              l.until = battle.time + (1 + lifeTurns(life)) * TICK - 1e-6;
+              // (sleep or not): fx 'necrasLink' on 1, on 0 as its link ends (render/fx/kitofficial.js — the projectile's
+              // `_effectsWhenHit`, made again on each re-hit, are finished then: `_clearHitEffectOnStop`)
+              battle.fx('necrasLink', { x: l.e.x, y: l.e.y, id: l.e.id, src: unit.id, on: 1 });
+              if (battle.applyStatus(l.e, 'sleep', { duration: life + 1, source: unit })) battle.fx('sleep', { x: l.e.x, y: l.e.y, id: l.e.id, src: unit.id });
+              battle.every(every, (b, sc) => {
+                if (!live() || l.done) { sc.cancel(); return; }
+                if (!broken(l)) b.dealDamage(unit, l.e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'necras:s2'], moment: 'necras_s_2', k: 'necras:s2dot', voidK: [] }); // `k`: necras_s_2 ON_BUFF_TRIGGER PlayAudio, on each target
+              }, { owner: unit });
+            };
             // skchr_necras_2: its RangedAttack fires the link projectile after `_preDelay` (0.63 s, `cast.pre`) — the targets are
-            // picked as the cast starts, the links (and their sleep and ticks) begin with the shot
-            const link = () => {
+            // picked as the cast starts, the links (and their sleep and ticks) begin as the shots reach them
+            const fire = () => {
               if (!live()) return;
               // the ability's BuffToOwner necras_s_2[audio] on ON_SPELL_ON: once a cast, as the shot leaves
               battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'necras:s2' });
-              const links = picked.filter((l) => !broken(l));
-              unit.mem.necrasLinks = links;
-              const dur = skill.timeLeft;
-              for (const l of links) {
-                // the shot reaching it (sleep or not): fx 'necrasLink' on 1, on 0 as its link ends (render/fx/kitofficial.js — the
-                // projectile's `_effectsWhenHit`, made again on each re-hit, are finished then: `_clearHitEffectOnStop`)
-                battle.fx('necrasLink', { x: l.e.x, y: l.e.y, id: l.e.id, src: unit.id, on: 1 });
-                if (battle.applyStatus(l.e, 'sleep', { duration: dur, source: unit })) battle.fx('sleep', { x: l.e.x, y: l.e.y, id: l.e.id, src: unit.id });
-              }
-              const scale = num(b2.atk_scale);
-              const every = num(b2.interval, 0.5);
-              battle.every(every, (b, sc) => {
-                if (!live()) { sc.cancel(); return; }
-                for (const l of links) if (!l.done && !broken(l)) b.dealDamage(unit, l.e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'necras:s2'], moment: 'necras_s_2', k: 'necras:s2dot', voidK: [] }); // `k`: necras_s_2 ON_BUFF_TRIGGER PlayAudio, on each target
-              }, { owner: unit });
+              skill.timeLeft = life + 1;   // the skill lasts until its links are gone (it ends below)
+              const links = unit.mem.necrasLinks = picked.filter((l) => !broken(l));
+              for (const l of links) battle.after(Math.max(1, Math.ceil((shotPath(unit, linkShot, l.e).flight - REACH / linkShot.speed) / TICK)) * TICK, () => attach(l), { owner: unit });
             };
-            const pre = Number(skill.cast?.pre);
-            if (pre > 0) battle.after(pre, link, { owner: unit }); else link();
-            // the links: a broken one releases its target; none left (or her 晕眩 / 冰冻 / 沉默, the shot's wait too) ends the skill
-            battle.every(0.05, (b, sc) => {
+            const pre = num(cast2?.pre);
+            if (pre > 0) battle.after(pre, fire, { owner: unit }); else fire();
+            // a link ends with its target, its time, or her silence (LinkProjectile.OnTick `_isSilenceable`); the skill as none is left
+            // (`_earlySkillFinishAtAttackFinished`), or cut by what ends the Skill state (a stun, a freeze, a sleep …)
+            battle.every(TICK, (b, sc) => {
               if (!live()) { sc.cancel(); return; }
+              if (!unit.canAct) { skill.end('interrupted'); return; }
               /** @type {NecrasLink[] | null} */
               const links = unit.mem.necrasLinks;
-              for (const l of links ?? []) {
-                if (!l.done && broken(l)) endLink(b, unit, l);
-              }
-              const f = unit.s.flags;
-              if ((links && links.every((l) => l.done)) || f.stun || f.freeze || f.silence) skill.end('links');
+              if (!links) return;
+              for (const l of links) if (!l.done && (broken(l) || b.time >= l.until || unit.s.flags.silence)) endLink(b, unit, l);
+              if (links.every((l) => l.done)) skill.end('links');
             }, { owner: unit });
           },
-          onEnd({ battle, unit }) {
+          onEnd({ battle, unit, skill, reason }) {
             for (const l of unit.mem.necrasLinks ?? []) endLink(battle, unit, l);
             unit.mem.necrasLinks = null;
+            // then Skill_2_End, in the Skill state: 1 s, at most what is left of the ability's 12 s or 0.333 s
+            if (reason === 'links' && cast2?.link) skill.endClip(linkRest(cast2.link, cast2.dur, cast2.cd, 1, battle.time - unit.mem.necrasCast));
           },
         },
         [S3]: {

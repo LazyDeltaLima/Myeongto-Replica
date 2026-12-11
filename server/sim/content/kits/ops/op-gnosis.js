@@ -7,16 +7,23 @@ import {
   alt, instantKind, withDefaults,
 } from '../shared/tier4.js';
 import { chargeStageKey } from '../shared/tier1.js';
+import { effectiveProfile, performAttack } from '../../../ai.js';
+import { linkShot } from '../../../linkcast.js';
+import { stopSteps } from '../../../projectiles.js';
+import { TICK } from '../../../constants.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
+
+/** S1's second shot comes this long after the first, s, × the swing's scale (skchr_gnosis_1 `_triggerDelta`, `_additionalTimes` 1). */
+const SECOND_SHOT = 0.2;
 
 /** Enemy leaders / elites (精英或领袖敌人). */
 const isEliteEnemy = (/** @type {Unit} */ e) => !!e && (e.isBoss || e.def?.rank === 'ELITE' || e.def?.rank === 'BOSS');
 
 export default withDefaults({
   // ===== 灵知 (underminer) S2 零度爆发 — charges: 130 % arts + cold to all in range, charged ⇒ 2nd cold; 坚冰 / 殊途同归
-  //       S1 高速思考 (next attack: 2 × 135 %/150 % arts); S3 失温症 (ASPD up, 2 targets — unfrozen first; frozen enemies
+  //       S1 高速思考 (next attack: 2 shots of 135 %/150 % arts, 0.2 s apart); S3 失温症 (ASPD up, 2 targets — unfrozen first; frozen enemies
   //       in range stay frozen until the skill ends, then take 300 %/400 % arts and thaw); module UMD-Y (一号项目模型):
   //       +0.25 SP/s while an elite / leader enemy is in range
   char_206_gnosis: (bb, chess, def) => {
@@ -27,7 +34,22 @@ export default withDefaults({
     return {
       skills: {
         ...alt(def, {
-          skchr_gnosis_1: () => ({ kind: instantKind(def), attack: { atkScale: num(bb.atk_scale, 1.35), hits: 2 } }),
+          skchr_gnosis_1: () => ({
+            kind: instantKind(def), attack: { atkScale: num(bb.atk_scale, 1.35) },
+            // the second spell of the same attack (MultiRangedAttack): at the enemy of the first while it lives (`_selectTargetTiming` 0); the
+            // cast waits for it as for its shots, and one cut before it (a stun, 缴械 …) loses it
+            onAttack({ battle, unit, targets, skill }) {
+              const prof = effectiveProfile(unit), scale = skill.cast?.dur > 0 ? skill.castTiming().action / skill.cast.dur : 1;
+              const next = { done: false, stop() { next.done = true; } };
+              linkShot(unit, next);
+              battle.after(stopSteps(SECOND_SHOT * scale) * TICK, () => {
+                if (next.done) return;
+                const foes = unit.alive ? targets.filter((/** @type {Unit} */ t) => t.alive && !t.hidden) : [];
+                if (foes.length) performAttack(battle, unit, prof, foes, { spell: 1 });
+                next.done = true;
+              }, { owner: unit });
+            },
+          }),
           skchr_gnosis_3: () => ({
             kind: 'duration',
             mods: { aspd: num(bb.attack_speed) },

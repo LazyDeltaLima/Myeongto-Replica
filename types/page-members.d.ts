@@ -83,6 +83,7 @@ declare module '../public/js/render/units.js' {
     _fxFoe?: FoeRec | null;
     /** a mode-less skill's own shot, not taken yet (takeShot) */
     _fxShot?: { t: number | null } | null;
+    _fxSpell0?: { now: number | null, shot: boolean } | null;
     /** where its skill shot's reach effects stand (shotAimOf) */
     _fxShotAim?: { tgt: View, t: number } | null;
     /** the targets its marks sit on (pendingHit) */

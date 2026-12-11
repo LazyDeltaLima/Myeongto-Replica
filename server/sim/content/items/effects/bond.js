@@ -77,7 +77,7 @@ export const BUFFS = {
   act1autochess_equip_acarm076_global_buff: late(function chess_item_6_02_e(battle, u, p, S, rec) {
     const partner = partnerOf(p, battle);
     S.on('attack', (c) => {
-      if (c.attacker !== u || !c.targets.some((t) => t && t.side === 'enemy') || !memberOf(battle, u, 'lateranoShip')) return;
+      if (c.attacker !== u || c.spell || !c.targets.some((t) => t && t.side === 'enemy') || !memberOf(battle, u, 'lateranoShip')) return;   // (ON_AFTER_ATTACK: once an attack)
       if (!chance(battle, num(p.prob))) return;
       const cands = battle.enemiesInKeys(u.rangeKeys, u, u.profile);
       const t = battle.rng.pick(cands);

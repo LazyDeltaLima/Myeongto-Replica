@@ -241,3 +241,31 @@ test("异客: a bolt whose cast a stun cuts is gone (no `_alwaysHitTraceTargetIn
   assert.equal(h.hooksOf('damaged').length, n, `nothing lands (${RULE})`);
   assert.ok(h.runUntil(() => h.hooksOf('damaged').length > n, 8), 'and it attacks again');
 });
+
+test('灵知 S1: a second shot 0.2 s after the first at the same enemy, the cast waits for both, and a stun between them loses it', () => {
+  const start = () => {
+    const f = field('chess_char_4_13_a', 0, [[10, 6], [10, 5]]);
+    const seen = [];
+    const hits = () => f.h.hooksOf('damaged').filter((c) => c.source === f.u && c.dmg.isSkill);
+    assert.ok(f.h.runUntil(() => f.h.hooksOf('attack').some((c) => c.attacker === f.u && c.isSkill), 8), 'her S1 strikes');
+    seen.push(f.h.battle.time);
+    return { ...f, seen, hits, spells: () => f.h.hooksOf('attack').filter((c) => c.attacker === f.u && c.isSkill).map((c) => c.spell) };
+  };
+  const { h, u, seen, hits, spells } = start();
+  const cast = u.linkCast;
+  assert.deepEqual(spells(), [0]);
+  assert.ok(h.runUntil(() => spells().length === 2, 2), `the second shot (${RULE})`);
+  near(h.battle.time - seen[0], 0.2, '`_triggerDelta`');
+  assert.deepEqual(spells(), [0, 1]);
+  assert.equal(u.linkCast, cast, 'the same cast, still waiting');
+  const last = cast.shots.at(-1);
+  assert.ok(h.runUntil(() => last.done, 2));
+  assert.equal(hits().length, 2);
+  assert.equal(hits()[0].target, hits()[1].target, 'at the same enemy');
+  const f = start();
+  f.h.run(2 * TICK);
+  f.h.battle.applyStatus(f.u, 'stun', { duration: 1 });
+  f.h.run(0.8);
+  assert.deepEqual(f.spells(), [0], 'no second shot');
+  assert.ok(!f.u.linkCast);
+});

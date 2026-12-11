@@ -10084,8 +10084,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           const tgt = views.get(e[2]);
           // 丰川祥子: her note (the 'oblvnsNote' born event of this attack) replaces render/fx.js's arrow
           if (tgt && fxBundleOf(src.info.spine || src.info.defId) === 'oblvns' && notesOn(src)) noteAtks.add(e);
-          const now = modeNow(src); // local patch: the mode this attack belongs to (its bound cast / hit effects)
-          const shot = now === -1 && takeShot(src); // 2026-10-16: a mode-less skill's own shot
+          // a later spell of the cast that struck last is the same attack, also once the skill it spent is off (灵知 S1's second shot)
+          const spell = Number.isInteger(e[7]) ? /** @type {number} */ (e[7]) : 0, first = spell > 0 ? src._fxSpell0 : null;
+          const now = first ? first.now : modeNow(src); // local patch: the mode this attack belongs to (its bound cast / hit effects)
+          const shot = first ? first.shot : now === -1 && takeShot(src); // 2026-10-16: a mode-less skill's own shot
+          if (!spell) src._fxSpell0 = { now, shot };
           const mode = shot ? now : attackModeOf(src, now); // 2026-11-16: otherwise the Default mode's attack
           if (shot && tgt) src._fxShotAim = { tgt, t: clockS }; // 2026-11-16: where its reach effects stand (zoneFx shotAimOf)
           const sig = typeof e[4] === 'string' && e[4] ? e[4] : null; // 2026-10-21: a talent's own attack ('T.1': modePart)
@@ -10109,7 +10112,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           // local patch: the mode's own cast effects (a skill's on each of its attacks) — since 2026-10-10 on the attack's own
           // clock: those of ON_CAST_START already started at its 'swing', the strike's (ON_SPELL_ON) now (strikeFx); the
           // throttle (ATTACK_GAP_S) skips them (beginCast)
-          strikeFx(src, mode, /** @type {string} */ (e[3]), tgt, sig, Number.isInteger(e[7]) ? /** @type {number} */ (e[7]) : 0);
+          strikeFx(src, mode, /** @type {string} */ (e[3]), tgt, sig, spell);
           const rec = tgt ? lastAtk.get(tgt.id ?? tgt.info?.id) : null;
           if (rec) rec.cast = src._fxCast;   // the cast whose later strikes are its later spells (spellFx)
           shotHitFx(src, mode, /** @type {string} */ (e[3]), tgt);   // 2026-10-31: the hits that start at the shot
