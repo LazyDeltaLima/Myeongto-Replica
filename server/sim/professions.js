@@ -25,7 +25,8 @@
 //                   kit's skill attack: “暴躁铁皮” S1)
 //   dmgMul(battle, unit, target) → number      afterHit(battle, unit, target, {dealt,x,y})
 //   afterHeal(battle, unit, target, {amount}) (a heal attack's heal has reached `target`, its own chain done — Mon3tr)
-//   funnelMul(battle, unit, target, info) → number (drone ramp, separate from the caster's attack multiplier; info: the
+//   funnelMul(battle, unit, target, info) → number (drone ramp, separate from the caster's attack multiplier, read as each
+//                     attached drone is cast — ai.js droneShots; a drone-only volley reads it as its hit lands. info: the
 //                     hit's { isSkill, index, attackId } as hitsFn — `index` = the target's place in the attack)
 //   funnelK the sound of its attached drone's own hit (its projectile's HIT bank, an `sfx.kit` key — damage.js SoundKeys; a
 //     skill whose mode has another drone names its own, null for none; or a function of which drone, from 0 — a mode whose
@@ -36,8 +37,11 @@
 //   healK   the ones its heal makes on each unit it heals (结城理 S1): the 'heal' event's 7th (a value only)
 //   deployK the ones it enters the field with beside its deploy sound (黑键's passive): the 'deploy' event's 5th
 //     (each a value or a function (battle, unit, prof) → value | null, asked at that moment — damage.js soundsOf)
-//   funnelBodyHits n (body hits kept beside that ramp. Omit it for one. 0: drone-only, ramp folded into the hits,
-//                     no body — 荒芜拉普兰德 S2. >0: that many body hits — 至简 S2. Not keyed off the skill flag)
+//   funnelBodyHits 0 (drone-only: the ramp folded into the hits, no body — 荒芜拉普兰德 S2. Not keyed off the skill flag)
+//   strike0 n (a later spell's shot sent as an attack of its own: its hits are numbered from n — the 'dmg' event's strike —,
+//                     so the view gives them that spell's hit effects: 至简 S2)
+//   funnelOnce true (the drones of one attack share one step of the ramp: 荒芜拉普兰德's MultiFunnelTrait
+//                     `_normalAttackMultiFunnelsButSingleAbility`)
 //   canAttack(battle, unit) → bool             afterAttack(battle, unit, targets)
 //   attackTurn(battle, unit) → AttackTurn | null (the ability the unit's attack group casts this turn instead of its attack,
 //                             with or without an enemy: ai.js startTurn — 琳琅诗怀雅 S1's heal, S2's bomb)
@@ -540,15 +544,13 @@ const installTactician = (battle, unit) => {
 /** @param {Battle} battle @param {ProfiledUnit} unit */
 const installFunnel = (battle, unit) => {
   // PRTS 分支特性信息 驭械术师: changing the target, or redeploying, resets the drone ramp at once, even against the
-  // same living enemy. The per-target map (耶拉 / 至简) resets with it. A 【移动】 (moveRedeploy) resets it too: the ramp is
+  // same living enemy. A 【移动】 (moveRedeploy) resets it too: the ramp is
   // the trait ability's own state (CammouTrait: last target, stack count, set from the ability's blackboard when its data
   // is set), not the card's shared blackboard, and the new character a 【移动】 spawns sets its data anew (checked against
-  // the official client; docs/rules/sim.md 「【移动】과 전역 버프」). An in-flight drone still applies the ramp it computes
-  // on impact, so a shot launched before the reset can step the new ramp.
+  // the official client; docs/rules/sim.md 「【移动】과 전역 버프」). A drone's shot carries the scale it was cast with (ai.js droneShots).
   const reset = () => {
     unit.trait.funnelTarget = null;
     unit.trait.funnelScale = unit.profile.funnel?.init ?? 0.2;
-    unit.trait.funnelMap?.clear();
   };
   reset();
   battle.on('deploy', (ctx) => { if (ctx.unit === unit) reset(); }, { owner: unit });

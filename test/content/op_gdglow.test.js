@@ -383,7 +383,7 @@ test('the skill drones go out with her attacks (MultiFunnelRemoteAttack): S3\'s 
     assert.ok(h.runUntil(() => droneHits(h, u, b).length > 0, 4), 'the drones on b');
     const shot = h.hooksOf('attack').find((c) => c.attacker === u && c.t >= tk - 1e-9);
     assert.ok(shot && droneHits(h, u, b)[0].t > shot.t - 1e-9, 'not before her next shot after a fell');
-    assert.ok(droneHits(h, u, b)[0].t - shot.t < 0.05, 'with that shot');
+    assert.ok(Math.abs(droneHits(h, u, b)[0].t - shot.t - 2 / 30) < 1e-6, 'with that shot: the funnel ability casts a step later, its projectile hits in its first turn (shared/funnel.js droneOut)');
     // stunned: a free drone goes out on its own selector, her attack cooldown being ready
     const c = h.spawn('enemy_dummy', { pos: [10, 6] });
     h.b.applyStatus(u, 'stun', { duration: 6, source: u, force: true });

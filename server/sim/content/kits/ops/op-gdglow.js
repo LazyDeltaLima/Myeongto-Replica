@@ -66,7 +66,7 @@ import { WHOLE_FIELD } from '../shared/tier6.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { attachStopTime } from '../../../projectiles.js';
 import { TICK } from '../../../constants.js';
-import { funnelFirstTarget, canUseAttack, releasesOnOwn, restoreTime, restoreLeft, funnelHitScale, funnelStopRamp } from '../shared/funnel.js';
+import { funnelFirstTarget, canUseAttack, releasesOnOwn, restoreTime, restoreLeft, droneOut, droneWaits, dronePeriod, droneTurn, funnelHitScale, funnelStopRamp } from '../shared/funnel.js';
 
 const S1 = 'skchr_gdglow_1';
 const S2 = 'skchr_gdglow_2';
@@ -89,7 +89,7 @@ export const BLAST_TAG = 'gdglow:blast';
 /**
  * A skill drone (one funnel ability): `lock` its target while out, `cd` / `period` its hit timer, `rest` its restoring time
  * left after a stop.
- * @typedef {{ i: number, lock: Unit | null, cd: number, period: number, rest: number }} Drone
+ * @typedef {{ i: number, lock: Unit | null, at: number, cd: number, period: number, rest: number }} Drone
  */
 
 /** @param {KitChess} chess @param {string} id @returns {Bb} */
@@ -126,14 +126,11 @@ export default {
 
     /**
      * Drone `d` goes out on `t` (its funnel ability's RangedAttack throws its projectile, whose AttachToTarget sets it on
-     * the target: it ticks from the next step, reached at once, its first hit then — `_waitFirstPeriod` 0), hitting every
-     * attack interval of hers less one frame (MultiFunnelHitBehaviour.Init).
-     * @param {Battle} battle @param {Unit} unit @param {Drone} d @param {Unit} t
+     * the target), hitting on its own timer (shared/funnel.js droneOut, droneTurn); `own`: released on its own selector.
+     * @param {Battle} battle @param {Unit} unit @param {Drone} d @param {Unit} t @param {boolean} [own]
      */
-    const place = (battle, unit, d, t) => {
-      d.lock = t;
-      d.cd = 0;
-      d.period = unit.s.interval - TICK;
+    const place = (battle, unit, d, t, own = false) => {
+      droneOut(battle, d, t, dronePeriod(unit), own);
       d.rest = 0;
       battle.fx('droneLock', { x: t.x, y: t.y, id: t.id, src: unit.id });
     };
@@ -224,7 +221,7 @@ export default {
      */
     const droneSpec = (n, sluggish, body = false) => ({
       onStart({ battle, unit }) {
-        unit.mem.gdDrones = Array.from({ length: n }, (_, i) => ({ i, lock: null, cd: 0, period: 0, rest: 0 }));
+        unit.mem.gdDrones = Array.from({ length: n }, (_, i) => ({ i, lock: null, at: 0, cd: 0, period: 0, rest: 0 }));
         unit.mem.gdCast = body ? null : { cd: 0, swing: null };
         if (body && unit.profile && typeof unit.profile.funnelMul === 'function') {
           unit.mem.gdFunnelMul = unit.profile.funnelMul;
@@ -243,14 +240,9 @@ export default {
           if (unit.mem.gdDrones !== D || !unit.alive) return;
           d.rest = restoreLeft(d.rest, dt);
           if (!d.lock) continue;
+          if (droneWaits(battle, d)) continue;
           if (!ok(unit, d.lock)) { stopDrone(unit, d, d.cd - TICK); continue; }
-          // a changed attack interval re-times its hits keeping their progress (MultiFunnelHitBehaviour.OnAttackTimeChanged)
-          const p = unit.s.interval - TICK;
-          if (p !== d.period) { d.cd = d.period > 0 ? d.cd * (p / d.period) : 0; d.period = p; }
-          d.cd = Math.max(0, d.cd - dt);
-          if (d.cd > 1e-9) continue;
-          d.cd = p;
-          droneHit(battle, unit, d, d.lock, sluggish);
+          if (droneTurn(d, dronePeriod(unit))) droneHit(battle, unit, d, d.lock, sluggish);
         }
         if (unit.mem.gdDrones !== D || !unit.alive) return;
         const canAttack = canUseAttack(unit);
@@ -273,7 +265,7 @@ export default {
         for (const d of D) {
           if (d.lock || d.rest > 0) continue;
           const t = funnelFirstTarget(battle, unit);
-          if (t) place(battle, unit, d, t);
+          if (t) place(battle, unit, d, t, true);
         }
       },
       onEnd({ unit }) {

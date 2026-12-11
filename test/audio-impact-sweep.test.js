@@ -28,10 +28,8 @@ const REPEATED = Object.freeze({
   // (澄闪 S1 / S2 were listed at 14 / 10: her skill drones' hits and 信标的愤怒's blasts took her own shot's impact on top of the sounds
   // their kit events carry. The kit puts `k: []` on both: none now)
   'char_4009_irene S3': [10, 'strikes: the skill\'s run of slashes'],
-  chess_char_3_20_b: [10, 'strikes: one each swing of 耶拉 S2'],
   // (chess_char_6_11_b, 缪尔赛思 S3, was listed at 12: her 流形 struck the same enemy between her shot and its landing. Her
   // begin clip — skills.js _beginCast — puts her swings on the 流形's tick, so her shot stays the last attacker: 1 now.)
-  chess_char_4_03_b: [10, 'strikes: one each swing of 耶拉 S2'],
   // (a 规程 backup operator, on 规程's data. Each tick the orb's SelectorHitBehaviour sounds its `_playAudioWhenSelect` — the kit's
   // christ:s2tick, ON_PROJECTILE_BEHAVIOUR_TRIGGER — then hits every enemy it finds, and Projectile.OnHitTarget sounds each hit's
   // ON_PROJECTILE_HIT: two banks a tick in the official client too, the hits of one tick one sound here (SKILL_HIT_GAP_MS))

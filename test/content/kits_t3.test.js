@@ -538,7 +538,9 @@ test('3_13 至简: 神工意匠 charges: ATK% arts ×2 per cast; 忽有所悟 cr
   const skillAtks = h.hooksOf('attack').filter((c) => c.attacker === u && c.isSkill).length;
   const sk = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isSkill && c.dmg.isAttack).map((c) => c.amount / u.s.atk);
   assert.ok(skillAtks >= 2);
-  assert.equal(sk.length, skillAtks * 2, 'two hits per cast');
+  assert.equal(sk.length, skillAtks, 'one body hit per shot');
+  const second = h.hooksOf('attack').filter((c) => c.attacker === u && c.isSkill && c.spell === 1).length;
+  assert.equal(second * 2, skillAtks, 'two shots per cast');
   for (const v of sk) assert.ok([bb.atk_scale, bb.atk_scale * t0.atk_scale].some((x) => Math.abs(v - x) < 1e-6), `skill hit ${v}`);
   done(h);
 });

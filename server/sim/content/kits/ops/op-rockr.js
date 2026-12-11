@@ -4,7 +4,7 @@
 import { canTargetEnemy } from '../../../targeting.js';
 import { TICK } from '../../../constants.js';
 import { num, talentBb, up } from '../shared/tier1.js';
-import { funnelFirstTarget, releasesOnOwn, restoreTime, restoreLeft } from '../shared/funnel.js';
+import { funnelFirstTarget, releasesOnOwn, restoreTime, restoreLeft, droneOut, droneWaits, dronePeriod, droneTurn } from '../shared/funnel.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -24,9 +24,9 @@ export default {
   // enemy, inside her range or not, until the enemy dies or turns invalid (`_targetOptions`), she dies or the skill ends,
   // and the next release waits for her next attack — or, while she cannot attack (stun and the like, 缴械) and her attack
   // cooldown is ready, it goes out at once on its own selector unless it is still restoring the hit timer's time left
-  // after its stop (MultiFunnelRemoteAttack.OnTick, MultiFunnelTrait.DelayToRestore; shared/funnel.js). It hits on its own timer: at once as it is placed (`_waitFirstPeriod`
-  // 0), then every attack interval of hers less one frame (Init: `Entity.attackTime` − deltaPlayTime), re-timed keeping
-  // its progress when that interval changes (OnAttackTimeChanged → ResetButKeepProgress), each hit with the trait's ramp
+  // after its stop (MultiFunnelRemoteAttack.OnTick, MultiFunnelTrait.DelayToRestore; shared/funnel.js). It hits on its own timer (shared/funnel.js
+  // droneOut, droneTurn): as it reaches (`_waitFirstPeriod` 0), then every attack interval of hers, re-timed keeping its
+  // progress when that interval changes, each hit with the trait's ramp
   // (MultiFunnelTrait.SetFunnelAtkScale: a new target starts over). Its `_maxHitNum` 1 is unused (`_hitNumType` 2, no limit).
   // 过载 (term ba.overdrive "技能进行到一半时触发额外效果"): the second half of the duration — ATK +atk and the funnel cap
   // ×scale; when the skill ends she is stunned as long as the overload lasted. 立于磐石: ATK +atk per `interval` s on the
@@ -35,13 +35,11 @@ export default {
   char_4040_rockr: (bb, chess) => {
     const t = talentBb(chess, 0);
     /**
-     * The drone goes out on `e`: placed on it, its first hit in the next step, then every attack interval of hers less
-     * one frame. @param {Unit} unit @param {{ lock: Unit | null, cd: number, period: number, rest: number }} d @param {Unit} e
+     * The drone goes out on `e` (shared/funnel.js droneOut).
+     * @param {Battle} battle @param {Unit} unit @param {{ lock: Unit | null, at: number, cd: number, period: number, rest: number }} d @param {Unit} e @param {boolean} [own]
      */
-    const place = (unit, d, e) => {
-      d.lock = e;
-      d.cd = 0;
-      d.period = unit.s.interval - TICK;
+    const place = (battle, unit, d, e, own = false) => {
+      droneOut(battle, d, e, dronePeriod(unit), own);
       d.rest = 0;
       unit.mem.rockLock = e;
     };
@@ -66,14 +64,14 @@ export default {
             const key = typeof /** @type {Profile} */ (unit.profile).funnelMul === 'function' ? 'funnelMul' : 'dmgMul';
             const mul = /** @type {Profile} */ (unit.profile)[key];
             unit.profile = { ...unit.profile, [key]: null };
-            unit.mem.rockDrone = { lock: null, cd: 0, period: 0, rest: 0, key, mul,
+            unit.mem.rockDrone = { lock: null, at: 0, cd: 0, period: 0, rest: 0, key, mul,
               target: unit.trait.funnelTarget, scale: unit.trait.funnelScale };
             unit.mem.rockLock = null;
           },
-          onAttack({ unit, targets }) {
+          onAttack({ battle, unit, targets }) {
             const d = unit.mem.rockDrone, t = targets?.[0];
             if (!d || d.lock || !t?.alive || !canTargetEnemy(unit, t, unit.profile)) return;
-            place(unit, d, t); // a restoring drone too (IsFunnelActive `ignoreRestoring`)
+            place(battle, unit, d, t); // a restoring drone too (IsFunnelActive `ignoreRestoring`)
           },
           onTick({ battle, unit, dt }) {
             if (!unit.mem.rockOver && battle.time + 1e-9 >= unit.mem.rockOverAt) {
@@ -87,14 +85,11 @@ export default {
             if (!d || !unit.alive || !/** @type {SkillRuntime} */ (unit.skill).active) return;
             // her statuses (stun and the like) do not pause the released drone: its projectile ticks on its own
             d.rest = restoreLeft(d.rest, dt);
-            if (d.lock && !canTargetEnemy(unit, d.lock, unit.profile)) { d.lock = null; d.rest = restoreTime(d.cd - TICK); }
+            const waits = !!d.lock && droneWaits(battle, d);
+            if (!waits && d.lock && !canTargetEnemy(unit, d.lock, unit.profile)) { d.lock = null; d.rest = restoreTime(d.cd - TICK); }
             unit.mem.rockLock = d.lock;
-            if (d.lock) {
-              const p = unit.s.interval - TICK;
-              if (p !== d.period) { d.cd = d.period > 0 ? d.cd * (p / d.period) : 0; d.period = p; }
-              d.cd = Math.max(0, d.cd - dt);
-              if (d.cd <= 1e-9) {
-                d.cd = p;
+            if (d.lock && !waits) {
+              if (droneTurn(d, dronePeriod(unit))) {
                 // Official S2 releases one drone (1 + attack@cnt = 1 at both ranks). The ramp lives on the drone, so a
                 // pre-skill projectile that lands later cannot change it.
                 const f = /** @type {Profile} */ (unit.profile).funnel;
@@ -110,7 +105,7 @@ export default {
             // its own release, after the hit (a drone placed now first hits in the next step, as one her attack places)
             if (unit.mem.rockDrone === d && unit.alive && !d.lock && !(d.rest > 0) && releasesOnOwn(unit)) {
               const t = funnelFirstTarget(battle, unit);
-              if (t) place(unit, d, t);
+              if (t) place(battle, unit, d, t, true);
             }
           },
           endK: ({ unit }) => (unit.mem.rockOver ? 'rockr:ovf' : null),   // rockr_s_2[overload] ON_BUFF_FINISH → rockr_overload_finish

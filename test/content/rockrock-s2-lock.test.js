@@ -2,6 +2,7 @@
 // No live enemy movement/HP edits. These cases are distinct from the normal Match/browser route.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { CLIENT_TICK } from '../../server/sim/projectiles.js';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { bodyInKeys } from '../../server/sim/body.js';
 import { DRONE_TAG } from '../../server/sim/content/kits/ops/op-rockr.js';
@@ -39,7 +40,7 @@ const hits = (h, u, target, after) => h.hooksOf('damaged').filter(c => c.source 
 const drone = c => c.dmg.tags?.includes(DRONE_TAG);
 const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-7, `${actual} vs ${expected}`);
 // the released drone's period: her attack interval less one frame (MultiFunnelHitBehaviour.Init), counted in 30 Hz ticks
-const droneGap = (interval) => (Math.ceil(interval * 30 - 1e-9) - 1) / 30;
+const droneGap = (interval) => Math.ceil(interval / CLIENT_TICK - 1) / 30;   // (PeriodicTimer on the client's frame: shared/funnel.js droneTurn)
 const done = h => { checkInvariants(h.b); assert.deepEqual(h.b.errors, []); };
 
 for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {

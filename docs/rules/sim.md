@@ -3082,9 +3082,17 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
   「锁敌后直至敌人被击杀或技能结束」.
 - 동작(upstream 그대로, 손 이식):
   - `ai.js resolveHit`: 프로필 `funnelMul`(부유 램프, `professions.js funnel`)이 있으면 본체 1.0배 `isAttack` 한 방 + 부유 유닛 추가 피해(`addition`·`funnel` 태그,
-    `isAttack` 아님, 같은 `attackId`). `dmgMul`(至简 재능 등)은 둘 다에. 부유 유닛이 늘어도(`hits`) 본체는 하나, `funnelBodyHits` > 0이면 그만큼(至简 S2 두 방),
-    0이면 부유만(荒芜拉普兰德 S2 — 본체는 그 공격의 첫 대상으로 따로, 아래 「荒芜拉普兰德 S2·S3 중에도 본체 평타」). **[ASSUMED]** 본체가 먼저, 같은 착탄 순간(부유 유닛의 따로 나는 탄·시간은 모델링 안 함), 한 일제 사격에 램프 한 칸.
-  - `installFunnel`: 일반 배치(재배치·부활 포함)마다 대상·램프·대상별 맵 초기화, 자유 이동(`deploy`의 `move: true`)은 유지. 날아가는 탄은 착탄 때 램프를 계산.
+    `isAttack` 아님, 같은 `attackId`). 부유 유닛이 늘어도(`hits`) 본체는 하나, `funnelBodyHits` 0이면 부유만(荒芜拉普兰德 S2 — 본체는 그 공격의 첫 대상으로 따로, 아래 「荒芜拉普兰德 S2·S3 중에도 본체 평타」).
+  - **붙은 부유 유닛은 제 탄으로 친다** — 공식 클라에서 확인(2026-12-11; 전: 본체와 같은 착탄 순간, 램프도 그때). 공격 능력이 대상에게 시전되면(`ON_ABILITY_CAST_ON_TARGET`) 특성 버프(`cammou_tr`·`kjera_tr`·
+    `malist_tr` …)의 `TriggerAbility`가 `Funnel` 능력을 시전하고(荒芜拉普兰德는 `MultiFunnelsNormalAttack`이 `_funnelActions`를), 그 능력은 클립도 쿨도 없어(`_timeMode` 2) 한 프레임만 기다린 뒤 제 투사체를 쏜다 →
+    본체 탄보다 **한 단계 뒤**에 부유 유닛 자리(`_mountPointType` 5·6·8)에서 속도 10으로 나가 제 시각에 맞는다(가까우면 본체보다 먼저). 荒芜拉普兰德 기본 모드 것은 붙는 투사체(`AttachToTarget`)라 타격 두 단계 뒤.
+    램프는 **시전 때** 한 칸 오르고 그 배율을 탄이 싣고 간다(`FunnelNormalAttack`·`MultiFunnelNormalAttack`의 `OnCastOnTarget` → `CammouTrait.SetFunnelAtkScale`·`MultiFunnelTrait.SetNormalAtkScale`) — 날아가는 동안 재배치해도 새 램프를
+    건드리지 않는다. 부유 유닛마다 한 칸씩이고, 荒芜拉普兰德만 한 공격에 한 칸(`_normalAttackMultiFunnelsButSingleAbility` → 프로필 `funnelOnce`). `ai.js droneShots`·`droneHit`, 데이터 `shot.*.drone`(`op_projectiles.py drones`).
+  - 至简: 램프는 대상별 맵이 아니라 특성의 하나다(위와 같은 함수; 키트의 `funnelMap`을 뺐다). 재능 [홀연히 깨닫다]는 피해마다 따로 굴린다(`malist_t_1` `ON_CALCULATE_DAMAGE`; 전: 한 공격에 한 번). S2는 한 시전의 두 발(`_additionalTimes` 1, `Skill_2`의
+    둘째 OnAttack 0.2초 뒤)이고 발마다 `Funnel_s2`가 제 탄을 쏘며 램프가 한 칸씩 오른다(전: 네 피해가 한 순간, 한 칸).
+  - 데이터에 쏘는 자리가 없는 시험용 유닛은 본체 자리에서 예전 종류별 속도로 난다. 시험 `test/sim/funnel-body.test.js`(락락의 부유 유닛 탄이 먼저 닿아 보호막을 벗김, 至简 S2 두 발, 쉐라 S2 첫 타격 두 단계 뒤),
+    `test/sim/funnel-redeploy.test.js` 「a drone's shot carries the scale it was cast with」, `test/content/rockrock-s2-lock.test.js`(타격 간격).
+  - `installFunnel`: 일반 배치(재배치·부활 포함)마다 대상·램프·대상별 맵 초기화, 자유 이동(`deploy`의 `move: true`)은 유지.
   - 耶拉(두 형태) S2: 본체 평타는 사거리 안에서 그대로, 그동안 부유 추가 피해는 끔, `1 + attack@cnt`개의 풀린 부유 유닛이 스킬 피해(`kjera:drone`). 램프는
     공식 클라에서 확인(2026-12-04): 그녀의 평타 부유 유닛은 특성의 램프 **하나**(마지막 대상·배율 `m_mainFunnelData`)를 시전 때 올린다(`MultiFunnelNormalAttack.OnCastOnTarget`
     → `MultiFunnelTrait.SetNormalAtkScale`, 쉐라 프리팹에 `_normalAttackMultiFunnelsButSingleAbility` 없음) — 직업 기본 램프와 같은 꼴이라 키트의 대상별 맵(`funnelMap`)을 뺐다.
@@ -3098,8 +3106,10 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
     `projectile_chr_rockr_funnel_s2`·`projectile_chr_kjera_funnel_s2_1`·`_2`의 `MultiFunnelHitBehaviour`; 클릭 S2와 같은 꼴, rules/diy.md 「클릭」): 그녀의 공격이
     나갈 때(`DoCastOnTargets`) 나가 있지 않은 유닛이 모두 그 공격의 대상에게 풀린다(耶拉의 둘은 처음에 같은 적에게). 그 적이 죽거나 대상 조건(`_targetOptions`)에서
     벗어나거나 그녀가 쓰러지거나 스킬이 끝날 때까지 본체 사거리 밖이어도 그 적에 붙어 있고, 그 뒤에는 그녀의 다음 공격을 기다린다(전에는 스킬 시작에 바로, 대상을 잃으면
-    곧바로 사거리 안 첫 적에게 다시 붙었고, 耶拉의 둘은 서로 다른 적을 골랐다). 타격은 유닛 자신의 타이머로: 붙자마자 한 번(`_waitFirstPeriod` 0), 그 뒤 그녀의
-    공격 간격보다 한 프레임 짧게(`Init`: `Entity.attackTime` − 한 프레임), 간격이 바뀌면 진행 비율 유지(`OnAttackTimeChanged` → `ResetButKeepProgress`; 전에는
+    곧바로 사거리 안 첫 적에게 다시 붙었고, 耶拉의 둘은 서로 다른 적을 골랐다). 타격은 능력의 타격 순간이 아니라 유닛 자신의 투사체 차례다(2026-12-11 공식 클라에서 확인, `kits/shared/funnel.js` `droneOut`·`droneTurn`):
+    그녀의 공격으로 풀리면 그 타격 **두 단계 뒤**에 첫 타격(유닛 능력이 한 프레임 뒤 투사체를 만들고, `AttachToTarget`은 첫 차례에 닿으며 `_waitFirstPeriod` 0이라 그 차례에 침; 전: 같은 단계), 스스로 나가면 다음 단계. 그 뒤
+    공식 틱(1/30초보다 조금 짧음)으로 주기를 센다 — 다중 유닛(쉐라·락락·골든글로우)은 주기가 `Entity.attackTime` − 한 프레임이고 나머지를 넘기지 않아 간격이 프레임에 맞으면 꼭 그녀의 공격 간격(1.3초 → 39단계; 전: 38), 클릭은 주기가
+    `attackTime`이라 한 단계 길다(`FunnelHitbehaviour.Init`; 전: 간격 그대로). 간격이 바뀌면 진행 비율 유지(`OnAttackTimeChanged` → `ResetButKeepProgress`; 전에는
     그녀의 간격 그대로, 타격 때 정한 대기). 洛洛 투사체의 `_maxHitNum` 1은 쓰이지 않는다(`_hitNumType` 2 = 제한 없음). 그녀의 기절 등은 이미 붙은 유닛을 멈추지
     않는다(투사체가 따로 틱). 그녀가 공격할 수 없을 때(`canUseAtkOrCbt` 거짓: 기절류·缴械) 그 공격의 쿨이 준비되면 나가 있지도 복귀 대기 중이지도 않은 유닛이 자기
     선택기의 첫 대상에게 곧바로 나간다(2026-12-04 공식 클라에서 확인, `MultiFunnelRemoteAttack.OnTick` → `CastDirectly`, 두 프리팹에 `_alwaysUseFunnelSelector` 없음).

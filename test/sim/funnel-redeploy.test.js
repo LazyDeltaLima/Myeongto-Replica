@@ -41,31 +41,13 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
   });
 }
 
-for (const id of ['chess_char_3_13_a', 'chess_char_3_13_b']) {
-  test(`${id}: per-target funnel map restarts on redeployment`, () => {
-    const h = make(id), u = h.unit(id);
-    ramp(h, u);
-    const e = h.enemies()[0];
-    assert.ok(u.trait.funnelMap.get(e.id).s > u.profile.funnel.init);
-    h.b.retreat(u);
-    assert.equal(h.b.redeploy(u), true);
-    assert.equal(u.trait.funnelMap.size, 0);
-    const before = hits(h, u).length;
-    assert.equal(h.runUntil(() => hits(h, u).length > before, 5), true);
-    assert.ok(hits(h, u).length > before);
-    near(u.trait.funnelMap.get(e.id).s, u.profile.funnel.init);
-    checkInvariants(h.b);
-  });
-}
-
-// 耶拉's normal attack keeps the trait's single ramp (MultiFunnelNormalAttack → MultiFunnelTrait.SetNormalAtkScale, one
+// 耶拉's and 至简's normal attacks keep the trait's single ramp (MultiFunnelNormalAttack → MultiFunnelTrait.SetNormalAtkScale, one
 // last target; docs/rules/sim.md 「驭械术师 평타」)
-for (const id of ['chess_char_3_20_a', 'chess_char_3_20_b', 'chess_char_4_03_a', 'chess_char_4_03_b']) {
+for (const id of ['chess_char_3_13_a', 'chess_char_3_13_b', 'chess_char_3_20_a', 'chess_char_3_20_b', 'chess_char_4_03_a', 'chess_char_4_03_b']) {
   test(`${id}: the single trait ramp restarts on redeployment`, () => {
     const h = make(id), u = h.unit(id);
     ramp(h, u);
     const e = h.enemies()[0];
-    assert.equal(u.trait.funnelMap, undefined, 'no per-target map');
     assert.equal(u.trait.funnelTarget, e.id);
     assert.ok(u.trait.funnelScale > u.profile.funnel.init);
     h.b.retreat(u);
@@ -84,10 +66,9 @@ test('continuous attacks ramp and cap; changing the living target resets normall
   near(u.trait.funnelScale, u.profile.funnel.max);
   const replacement = h.spawn('dummy', { pos: [10, 5] });
   const before = hits(h, u).length;
-  assert.equal(h.runUntil(() => hits(h, u).length > before, 5), true);
+  assert.equal(h.runUntil(() => steps(h, u).some((c) => c.target === replacement), 5), true);
   assert.ok(hits(h, u).length > before);
-  assert.equal(hits(h, u).at(-1).target, replacement);
-  near(u.trait.funnelScale, u.profile.funnel.init);
+  near(steps(h, u).find((c) => c.target === replacement).amount, u.s.atk * u.s.atkScaleMul * u.profile.funnel.init);
 });
 
 test('another unit deployment keeps this ramp; a 【移动】 restarts it like a redeployment; unrelated trait state survives redeployment', () => {
@@ -115,69 +96,23 @@ test('another unit deployment keeps this ramp; a 【移动】 restarts it like a
   near(u.trait.funnelScale, u.profile.funnel.init);
 });
 
-test('an old in-flight drone can advance the reset ramp before the first fresh drone lands', (t) => {
-  for (const drainOld of [false, true]) {
-    const h = make(), u = h.unit('chess_char_2_10_a');
-    ramp(h, u);
-    const e = h.enemies()[0], launches = new Map(), impacts = [], events = [];
-    const state = () => ({ at: h.b.time, currentSeq: u.deploySeq, scale: u.trait.funnelScale, hp: e.hp });
-    h.b.on('attack', (c) => {
-      if (c.attacker !== u) return;
-      const shot = { kind: 'launch', attackId: h.b._attackSeq, ...state() };
-      launches.set(shot.attackId, shot);
-      events.push(shot);
-    });
-    h.b.on('deploy', (c) => {
-      if (c.unit === u) events.push({ kind: 'deploy', target: u.trait.funnelTarget, ...state() });
-    }, { priority: -1000 });
-    h.b.on('damaged', (c) => {
-      if (c.source !== u || c.target !== e || !(c.dmg?.attackId > 0)) return;
-      const launch = launches.get(c.dmg.attackId);
-      const hit = { kind: 'impact', attackId: c.dmg.attackId, launchAt: launch?.at,
-        launchSeq: launch?.currentSeq, ...state(), amount: c.amount, hpBefore: e.hp + c.amount,
-        addition: !!c.dmg.tags?.includes('funnel'), isAttack: !!c.dmg.isAttack };
-      impacts.push(hit);
-      events.push(hit);
-    });
-    const volleysLanded = () => new Set(impacts.map((i) => i.attackId)).size;
-    assert.equal(h.runUntil(() => launches.size === 1, 3), true);
-    const oldShot = [...launches.values()][0];
-    assert.equal(impacts.length, 0);
-    assert.ok(h.b.projectiles.list.some((p) => p.source === u && p.target === e));
-    if (drainOld) assert.equal(h.runUntil(() => volleysLanded() >= 1, 1), true);
-    h.b.retreat(u);
-    assert.equal(h.b.redeploy(u), true);
-    const seq = u.deploySeq;
-    assert.equal(h.runUntil(() => impacts.some((i) => i.launchSeq === seq), 2), true);
-    t.diagnostic(JSON.stringify({ drainOld, events }));
-    const deployment = events.find((i) => i.kind === 'deploy');
-    assert.equal(deployment.target, null);
-    near(deployment.scale, u.profile.funnel.init);
-    const of = (id) => impacts.filter((i) => i.attackId === id);
-    const oldParts = of(oldShot.attackId);
-    const fresh = impacts.find((i) => i.launchSeq === seq);
-    const freshParts = of(fresh.attackId);
-    assert.equal(oldParts[0].launchSeq, oldShot.currentSeq);
-    assert.notEqual(oldParts[0].launchSeq, fresh.launchSeq);
-    assert.ok(oldParts.at(-1).at <= fresh.at);
-    assert.equal(oldParts[0].currentSeq, drainOld ? oldShot.currentSeq : seq);
-    near(oldParts[0].scale, drainOld ? u.profile.funnel.max : u.profile.funnel.init);
-    near(fresh.scale, u.profile.funnel.init + (drainOld ? 0 : u.profile.funnel.delta));
-    for (const parts of [oldParts, freshParts]) {
-      assert.equal(parts.filter((p) => p.isAttack).length, 1);
-      assert.equal(parts.filter((p) => p.addition).length, 1);
-      const body = parts.find((p) => p.isAttack);
-      const add = parts.find((p) => p.addition);
-      near(body.amount, u.s.atk * u.s.atkScaleMul);
-      near(add.amount, body.amount * body.scale);
-    }
-    const oldSum = oldParts.reduce((s, p) => s + p.amount, 0);
-    const freshSum = freshParts.reduce((s, p) => s + p.amount, 0);
-    near(oldShot.hp - oldParts.at(-1).hp, oldSum);
-    near(oldParts.at(-1).hp, freshParts[0].hpBefore);
-    near(freshParts[0].hpBefore - freshParts.at(-1).hp, freshSum);
-    assert.ok(freshParts.at(-1).hp > 0);
-    checkInvariants(h.b);
-    assert.deepEqual(h.b.errors, []);
-  }
+test("a drone's shot carries the scale it was cast with: one in flight over a redeployment neither steps nor reads the new ramp", () => {
+  const h = make(), u = h.unit('chess_char_2_10_a');
+  ramp(h, u);
+  near(u.trait.funnelScale, u.profile.funnel.max);
+  let shots = 0;
+  h.b.on('attack', (c) => { if (c.attacker === u) shots++; });
+  assert.equal(h.runUntil(() => shots === 1, 3), true);
+  const n = steps(h, u).length;
+  h.b.retreat(u);
+  assert.equal(h.b.redeploy(u), true);
+  near(u.trait.funnelScale, u.profile.funnel.init);
+  assert.equal(h.runUntil(() => steps(h, u).length > n, 2), true);
+  assert.equal(shots, 1, 'the old shot lands before the next attack');
+  near(steps(h, u).at(-1).amount, u.s.atk * u.s.atkScaleMul * u.profile.funnel.max);
+  assert.equal(u.trait.funnelTarget, null, 'and leaves the new ramp alone');
+  assert.equal(h.runUntil(() => steps(h, u).length > n + 1, 3), true);
+  near(steps(h, u).at(-1).amount, u.s.atk * u.s.atkScaleMul * u.profile.funnel.init);
+  checkInvariants(h.b);
+  assert.deepEqual(h.b.errors, []);
 });

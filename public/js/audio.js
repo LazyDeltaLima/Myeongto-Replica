@@ -2255,7 +2255,10 @@ export class AudioManager {
           // only a hostile attack authors the target's next impact (a heal — an ally aiming at an ally — never does)
           const tgt = this.units.get(e[2]);
           // local patch: the running skill's mode sounds (audioOfficial.js); a later spell ('atk' 8th field) is its swing's, also once the skill is off
-          const mode = Number(e[7]) > 0 && src.sw ? src.sw.mode : src.skillOn ? src.skillIndex : null;
+          // (a later spell of a cast is that cast's, also when a charge skill ended on its strike and took the swing: 至简 S2)
+          const mode = Number(e[7]) > 0 && (src.sw || src.lastAtkMode !== undefined) ? (src.sw ? src.sw.mode : src.lastAtkMode) : src.skillOn ? src.skillIndex : null;
+          src.lastAtkMode = mode;
+          src.lastSpell = Number(e[7]) > 0;
           // 2026-10-11, docs/rules/audio.md 「재능·소환물 능력 소리」: a talent's own attack (sim 'atk' 5th field, docs/SIM.md)
           // with sounds of its own (9th; an empty list: none) — its T.<n> banks once per moment instead of the normal attack's
           // cues; its impact is no normal attack's (`talent`)
@@ -2343,6 +2346,8 @@ export class AudioManager {
             if (!au) continue;
             const own = by && by.id === aid && now - by.at <= IMPACT_WINDOW_MS ? by : null;
             if (own) this.lastAttacker.delete(e[1]);
+            // a cast's later spell whose shot names its own HIT (`_additionalProjectile`: 至简 S2's second): no impact of the attack beside it
+            if (own && au.lastSpell && ks.length) continue;
             if (own?.talent) continue; // 2026-10-11: a talent attack's impact (its ability has no HIT bank)
             // 2026-12-10: a later hit of that ability names its own HIT (`k`: 慕斯's 连击) — no impact of the attack or the skill either
             if (!own && ks.length && now - (au.lastTalentAt ?? -Infinity) <= IMPACT_WINDOW_MS && (au.lastTalentAt ?? 0) >= (au.lastAtkAt ?? 0)) continue;

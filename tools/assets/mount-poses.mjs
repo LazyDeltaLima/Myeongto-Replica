@@ -70,6 +70,13 @@ export function shotClipAt(anim) {
 export const poseKey = (clip, t) => `${clip}@${t}`;
 
 /**
+ * The attached drones' shot records of `shot` (a mode's `drone`) as [record, the record of the mode it is in, its skill index
+ * or -1] — they leave as the mode's strike does. Both this table and build-data opMounts walk them in this order.
+ */
+export const droneRecs = (shot) => [shot.base, ...(Array.isArray(shot.skills) ? shot.skills : [])]
+  .flatMap((s, i) => (Array.isArray(s?.drone) ? s.drone.map((d) => [d, s, i - 1]) : []));
+
+/**
  * Every (spine id, pose key, point key) a unit's flying shots need: [{ spine, key, point, clip, t, where }].
  * `shot` / `attackAnim` as data/chess.json has them; a skill entry null keeps the Default mode's.
  */
@@ -88,6 +95,11 @@ export function shotPoses(spine, shot, attackAnim, where = spine) {
   for (const [i, s] of (Array.isArray(shot.throws) ? shot.throws : []).entries()) {
     if (!fliesFromPoint(s)) continue;
     out.push({ spine, point: mountKey(s.mount), clip: s.clip ?? null, t: s.at ?? null, key: s.clip ? poseKey(s.clip, s.at) : null, where: `${where} throw ${i} (${s.mount})` });
+  }
+  for (const [d, s, i] of droneRecs(shot)) {
+    if (!fliesFromPoint(d)) continue;
+    const at = s.clip ? { clip: s.clip, t: s.at } : shotClipAt(attackAnim?.skills?.[i] ?? attackAnim?.base);
+    out.push({ spine, point: mountKey(d.mount), clip: at?.clip ?? null, t: at?.t ?? null, key: at ? poseKey(at.clip, at.t) : null, where: `${where} drone (${d.mount})` });
   }
   return out;
 }

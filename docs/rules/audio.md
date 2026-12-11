@@ -877,7 +877,7 @@
   - 크루스 더 킨 글린트(오퍼레이터) S2: 40타 뒤 모드 `S2_Sub`(4연사, `projectile_chr_kroos2_s2_2` HIT `p_imp_krossbow_s`/`_h` 가중 무작위) —
     위 「공격 소리 신호」의 스킬 중 바뀌는 모드 표에 키트 fx `quadShot`으로 넣음.
   - 미니멀리스트(오퍼레이터) S2: 스킬 프리팹 `skchr_malist_2`의 다음 공격이 두 발 — 첫 발 `_projectileKey` `…_malist_s1s2`(뱅크 없음),
-    둘째 발 `_additionalProjectile` `…_malist_s2_2` HIT `p_imp_staffcannon_h` → 그 공격의 둘째 피해의 `k` `malist:s2`.
+    둘째 발 `_additionalProjectile` `…_malist_s2_2` HIT `p_imp_staffcannon_h` → 둘째 발(제 공격, `spell` 1) 프로필의 `hitK` `malist:s2`, 첫 발은 `hitK` `[]`(뱅크 없음).
   - 驭械术师의 풀어 놓지 않은 드론(쉐라·라플란드 더 데카덴차·락락·미니멀리스트 평타): 공식은 Default 모드 `Body/Funnel`(라플란드는 공격 아래
     `Funnel1~3`)이 따로 쏘는 투사체 — 그 HIT(`p_imp_funnel_d`·`p_imp_whtolfdrkslfnl_n`·`p_atk_elecwandfunnel_n`, 미니멀리스트 것은 뱅크 없음).
     sim은 드론 추가 피해를 공격 착탄과 같은 순간에 주므로(`ai.js resolveHit`, 태그 `funnel`) **'dmg' 7번째 칸 2**(`damage.js dotFlag`,

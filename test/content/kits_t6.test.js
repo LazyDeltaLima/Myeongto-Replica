@@ -1558,7 +1558,8 @@ test('荒芜拉普兰德: 叙拉古的荣幸 +5 initial SP on every deployment; 
   const plain = (d) => d.src === u.id && d.attack && !d.skill && d.tgt === e.id && d.t > ts;
   assert.ok(h.runUntil(() => h.dmg.some(plain), 60));
   const last = h.dmg.filter(plain).at(-1);
-  const same = h.dmg.filter((d) => d.src === u.id && d.t === last.t);
+  // (the drones' own projectiles reach the target two steps after the strike, before her shot lands)
+  const same = h.dmg.filter((d) => d.src === u.id && d.t <= last.t && d.t > last.t - 0.6);
   assert.equal(same.filter((d) => d.attack).length, 1, 'one body hit per attack');
   assert.equal(same.filter((d) => d.tags.includes('funnel')).length, 2, 'two drone additions per attack');
 });

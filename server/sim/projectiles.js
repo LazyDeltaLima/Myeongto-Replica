@@ -48,7 +48,7 @@ import { hypot, roundHalfEven } from './detmath.js';
 export const REACH = 0.1;
 
 /** The client's battle tick (its fixed time step as 32.32 fixed point): just under 1/30, so 36 of them do not make 1.2 s. */
-const CLIENT_TICK = 143165440 / 4294967296;
+export const CLIENT_TICK = 143165440 / 4294967296;
 /**
  * The turns a projectile only waits for its movement's `_delayToStart` (AttachToTarget / AdvancedMovement.CheckStartTick:
  * each turn takes a tick off it while more than 1e-5 is left): it reaches or first flies in the turn after them.

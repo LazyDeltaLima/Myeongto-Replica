@@ -472,7 +472,8 @@ export function normShot(p) {
 
 /**
  * data/chess.json `shot` { base, skills, throws } (tools/build-data.mjs opShot) → { base, skills, throws } of normShot plus `combat`
- * (1: the mode's blocked attack has no projectile) and `melee` (the one it fires instead: 号角 S2), or undefined when absent. A shot without a key (`{ move: 'NONE',
+ * (1: the mode's blocked attack has no projectile), `melee` (the one it fires instead: 号角 S2) and `drone` (a 驭械术师's
+ * attached drones' own projectiles, ai.js droneShots), or undefined when absent. A shot without a key (`{ move: 'NONE',
  * speed: 0 }`: the attack has no projectile) normalises to { key: null, move: 'NONE', speed: 0, delay: 0 }; a skill
  * entry null = the skill keeps the Default mode's; `move` OTHER = not read (ai.js opShot: the kind's speed). `turns` /
  * `wait`: normShot (迷迭香 S2's hit comes at the end of its 1.2 s life, 寒檀 S2's 0.6 s after it reached: the data's `land`);
@@ -487,7 +488,7 @@ function normOpShot(s) {
     const n = normShot(typeof p.key === 'string' ? p : { ...p, key: '' });
     if (!n) return null;
     const from = normMount(p.from);
-    return { ...n, key: n.key || null, ...(p.trace ? { trace: true } : {}), ...(p.combat ? { combat: true } : {}), ...(p.melee ? { melee: normShot(p.melee) } : {}), ...(from ? { from } : {}) };
+    return { ...n, key: n.key || null, ...(p.trace ? { trace: true } : {}), ...(p.combat ? { combat: true } : {}), ...(p.melee ? { melee: normShot(p.melee) } : {}), ...(Array.isArray(p.drone) ? { drone: p.drone.map((/** @type {{ key?: string, from?: Record<string, unknown> }} */ d) => { const f = normMount(d.from); return { ...normShot(d), ...(f ? { from: f } : {}) }; }) } : {}), ...(from ? { from } : {}) };
   };
   return { base: one(s.base), skills: Array.isArray(s.skills) ? s.skills.map(one) : [], throws: Array.isArray(s.throws) ? s.throws.map(one) : [] };
 }

@@ -12,6 +12,7 @@
 import { sortEnemyTargets } from '../../../targeting.js';
 import { roundHalfEven } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
+import { CLIENT_TICK } from '../../../projectiles.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -38,6 +39,46 @@ export const canUseAttack = (unit) => unit.canAct && !unit.s.flags.disarm;
  * @param {Unit} unit @param {boolean} [ready]
  */
 export const releasesOnOwn = (unit, ready = unit.atkCd <= 1e-9) => !canUseAttack(unit) && ready;
+
+/**
+ * A released drone's hit timer: its target while out (`lock`), the battle time of its projectile's first turn
+ * (`at`), the time left to its next hit (`cd`) of `period`.
+ * @typedef {{ lock: Unit | null, at: number, cd: number, period: number }} DroneTimer
+ *
+ * The drone goes out on `t`. Its projectile ticks from the step after it was made; it is made in the step she places it in
+ * (`own`: CastDirectly from OnTick) or, released by her attack, one step later — the funnel ability's cast that her attack
+ * starts waits one frame (EasyToStartAbility.OnWaitForPreDelay: `_timeMode` 2 with no cooldown, no clip → the shortest wait,
+ * one frame; a battle coroutine started in the frame's pass first moves in the next one). AttachToTarget reaches in the
+ * projectile's first turn, and the first hit comes with it (`_waitFirstPeriod` 0). docs/rules/sim.md 「驭械术师 평타」
+ * @param {Battle} battle @param {DroneTimer} d @param {Unit} t @param {number} period @param {boolean} own
+ */
+export function droneOut(battle, d, t, period, own) {
+  d.lock = t;
+  d.at = battle.time + (own ? 1 : 2) * TICK;
+  d.cd = 0;
+  d.period = period;
+}
+
+/** Her drone's projectile has had no turn yet (droneOut). @param {Battle} battle @param {DroneTimer} d */
+export const droneWaits = (battle, d) => battle.time + 1e-9 < d.at;
+
+/** The hit timer's period of a multi-drone mode's drone (MultiFunnelHitBehaviour.Init: her attack time less one frame). @param {Unit} unit */
+export const dronePeriod = (unit) => unit.s.interval - CLIENT_TICK;
+
+/**
+ * One turn of a drone that is out; true = it hits. `period`: now — a changed one keeps the timer's progress
+ * (OnAttackTimeChanged → PeriodicTimer.ResetButKeepProgress). The timer loses the client's frame a turn, fires at 0 or
+ * less and starts the whole period again (PeriodicTimer.Update / Next: nothing carried over, projectiles.js pulseTurns), so
+ * a multi-drone mode's hits come every attack interval of hers and 卡达's (period = the interval) up to one step later.
+ * @param {DroneTimer} d @param {number} period
+ */
+export function droneTurn(d, period) {
+  if (period !== d.period) { d.cd = d.period > 0 ? d.cd * (period / d.period) : 0; d.period = period; }
+  d.cd -= CLIENT_TICK;
+  if (d.cd > 0) return false;
+  d.cd = period;
+  return true;
+}
 
 /**
  * A drone of a multi-drone mode stops with `rest` = its hit timer's time left less one frame

@@ -19,7 +19,8 @@ tools/build-data.mjs folds into data/chess.json / data/backups.json (`shot`):
 `attack[i]` = the projectile of mode i's ranged (unblocked) attack, null when that attack has none, absent (no entry in
 the list: None) when the mode has no attack ability read; `combat[i]` 1 = the mode has a blocked attack (`Body/Combat`,
 a fortress' `Body/Attack/BlockedMeleeAttack`) without a projectile; `melee` = { mode i: { key, mount } } where a fortress'
-blocked attack fires one of its own (号角 S2's `BlockedRangedAttack`). `modes` is the prefab's `_modes` order, as
+blocked attack fires one of its own (号角 S2's `BlockedRangedAttack`); `drone` = { mode i: [{ key, mount }] } of a 驭械术师's attached drones (drones()), also on
+a skill's entry (至简 S2 `Funnel_s2`). `modes` is the prefab's `_modes` order, as
 tools/local-extract/attack_timing.py writes it. `skills` = { skill prefabId: { key, mount, anim, combat } }: the projectile a skill's
 own ability fires (battle/prefabs/[uc]skills.ab, the shallowest that names one) — the attack of a skill with no mode
 of its own and no table duration fires it (能天使 S1's projectile_angel); `anim` = that ability's `_animKey` (absent when
@@ -61,6 +62,9 @@ MELEE_NAME = re.compile(r'Melee|Blocked|Combat|Self', re.I)
 BLOCKED = re.compile(r'^(Body/Combat|Combat|Body/Attack/BlockedMelee[^/]*)$')
 # a fortress' blocked attack that fires a projectile of its own (号角 S2 BlockedRangedAttack)
 BLOCKED_SHOT = re.compile(r'^Body/Attack/Blocked[^/]*$')
+# a 驭械术师's attached drone: its own ability beside the attack (`[Funnel]`, which the trait's buff triggers, TriggerAbility) or
+# one of a MultiFunnelsNormalAttack's `_funnelActions` (荒芜拉普兰德's Default)
+DRONE = re.compile(r'(^|/)(Funnel\d*|Funnel_s\d+)$')
 
 
 def abilities(tree, base):
@@ -77,6 +81,26 @@ def abilities(tree, base):
         prev = out.get(rel)
         out[rel] = (True, (prev[1] if prev and prev[1] else key))
     return out
+
+
+def drones(tree, base, default):
+    """[projectile rec] of the mode's attached drones in order. A released drone's ability (cast once, its projectile stays on
+    the target: `_waitForProjectileInvalid` in a skill mode — 卡达 S2, 耶拉 S2) is none: its kit runs it."""
+    out, seen = [], set()
+    for gp, d, _ in tree:
+        key = d.get('_projectileKey')
+        if not gp.startswith(base + '/') or gp in seen or not isinstance(key, str) or not key or not DRONE.search(gp[len(base):]):
+            continue
+        if not default and d.get('_waitForProjectileInvalid'):
+            continue
+        seen.add(gp)
+        out.append((gp, shot_rec(key, d)))
+    return [r for _, r in sorted(out, key=lambda x: x[0])]
+
+
+def shot_rec(key, d):
+    mount = ep.enum(ep.MOUNTS, d.get('_mountPointType')) if isinstance(d.get('_mountPointType'), int) else None
+    return {'key': key, **({'mount': mount} if mount else {})}
 
 
 def ranged(ab):
@@ -106,12 +130,11 @@ def op_entry(path):
     modes = mode_paths(tree)
     if not modes:
         return None
-    attack, combat, melee = [], [], {}
+    attack, combat, melee, drone = [], [], {}, {}
 
     def rec(p, key):
         d = next((d for gp, d, _ in tree if gp.startswith(p + '/') and d.get('_projectileKey') == key), {})
-        mount = ep.enum(ep.MOUNTS, d.get('_mountPointType')) if isinstance(d.get('_mountPointType'), int) else None
-        return {'key': key, **({'mount': mount} if mount else {})}
+        return shot_rec(key, d)
     for i, p in enumerate(modes):
         ab = abilities(tree, p) if p else {}
         found, key = ranged(ab)
@@ -122,7 +145,10 @@ def op_entry(path):
             raise SystemExit(f'{path} {p}: blocked attacks with several projectiles {near}')
         if near:
             melee[str(i)] = rec(p, near[0])
-    return {'modes': [p.split('/')[-1] if p else '?' for p in modes], 'attack': attack, 'combat': combat, **({'melee': melee} if melee else {})}
+        ds = drones(tree, p, i == 0) if p else []
+        if ds:
+            drone[str(i)] = ds
+    return {'modes': [p.split('/')[-1] if p else '?' for p in modes], 'attack': attack, 'combat': combat, **({'melee': melee} if melee else {}), **({'drone': drone} if drone else {})}
 
 
 def skill_shots(C, wanted):
@@ -130,7 +156,7 @@ def skill_shots(C, wanted):
     (battle/prefabs/[uc]skills.ab `<prefabId>/…` `_projectileKey`, the shallowest ability that names one, End… abilities
     aside) — what the attack of a skill without a mode of its own fires (能天使 S1's projectile_angel, 号角 S1's
     projectile_chr_horn_s1); tools/build-data.mjs opShot takes it for a skill without table duration."""
-    found, read, bare = {}, set(), set()
+    found, read, bare, drone = {}, set(), set(), {}
     for gp, d, _ in skills_tree(C):
         sid, _, rest = gp.partition('/')
         if sid not in wanted:
@@ -141,12 +167,15 @@ def skill_shots(C, wanted):
             bare.add(sid)   # it strikes a blocked enemy without a projectile
         if not isinstance(key, str) or not key or any(END_ABILITY.match(x) for x in rest.split('/') if x):
             continue
+        if DRONE.search('/' + rest):
+            drone.setdefault(sid, []).append(shot_rec(key, d))
+            continue
         rank = (gp.count('/'), gp)
         if sid not in found or rank < found[sid][0]:
             mount = ep.enum(ep.MOUNTS, d.get('_mountPointType')) if isinstance(d.get('_mountPointType'), int) else None
             anim = d.get('_animKey')
             found[sid] = (rank, {'key': key, **({'mount': mount} if mount else {}), **({'anim': anim} if isinstance(anim, str) and anim else {})})
-    return {sid: {**v[1], **({'combat': 1} if sid in bare else {})} for sid, v in found.items()}, read
+    return {sid: {**v[1], **({'combat': 1} if sid in bare else {}), **({'drone': drone[sid]} if sid in drone else {})} for sid, v in found.items()}, read
 
 
 def client_projectiles(C, keys):
@@ -198,7 +227,8 @@ def main():
         if not any(e['combat']):
             del e['combat']
     prev = earlier(args.out)
-    shot_keys = lambda o, s: {a['key'] for e in o.values() for a in [*e['attack'], *(e.get('melee') or {}).values()] if isinstance(a, dict)} | {v['key'] for v in s.values()}
+    shot_keys = lambda o, s: ({a['key'] for e in o.values() for a in [*e['attack'], *(e.get('melee') or {}).values(), *(x for l in (e.get('drone') or {}).values() for x in l)] if isinstance(a, dict)}
+                              | {a['key'] for v in s.values() for a in [v, *(v.get('drone') or [])]})
     fresh = shot_keys(ops, skills)  # the projectiles of the rows read this run
     if args.id:
         old_ops, old_skills = kept_all(prev.get('ops') or {}, read), kept_all(prev.get('skills') or {}, skills_read)

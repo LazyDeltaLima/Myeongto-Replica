@@ -41,9 +41,6 @@ import { tacticalPoint as sharedTacticalPoint } from '../../tokens.js';
 /**
  * A skill's normalised record (skillData).
  * @typedef {ReturnType<typeof skillData>} SkillData
- * A funnel's ramp per target id (funnelMap), kept on the unit's profession state `unit.trait`.
- * @typedef {{ s: number, t: number }} FunnelRamp
- * @typedef {{ funnelMap?: Map<number, FunnelRamp> }} FunnelTrait
  */
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -234,31 +231,8 @@ function giveSp(u, n, reason = 'talent') {
   return sk.gainSp(n, reason);
 }
 
-/**
- * Funnel ramp tracked per target (至简). Two drone hits on the same enemy in the same tick (her S2's two hits) share one
- * step (same scale).
- * @param {Battle} battle @param {Unit} unit @param {Unit} target
- */
-function funnelMap(battle, unit, target) {
-  const f = /** @type {{ funnel?: { init: number, delta: number, max: number } }} */ (unit.profile).funnel || { init: 0.2, delta: 0.15, max: 1.1 };
-  const m = /** @type {FunnelTrait} */ (unit.trait).funnelMap || (/** @type {FunnelTrait} */ (unit.trait).funnelMap = new Map());
-  const prev = m.get(target.id);
-  if (prev && prev.t === battle.time) return prev.s;
-  const s = prev == null ? f.init : Math.min(f.max, prev.s + f.delta);
-  m.set(target.id, { s, t: battle.time });
-  return s;
-}
-/** Drones return when their lock is dropped: forget ramps of enemies no longer attacked. @param {Battle} battle @param {Unit} unit */
-function installFunnelPrune(battle, unit) {
-  battle.on('beforeAttack', (/** @type {{ attacker: Unit, targets: Unit[] }} */ ctx) => {
-    if (ctx.attacker !== unit || !/** @type {FunnelTrait} */ (unit.trait).funnelMap) return;
-    const ids = new Set(ctx.targets.map((t) => t.id));
-    for (const k of [.../** @type {Map<number, FunnelRamp>} */ (/** @type {FunnelTrait} */ (unit.trait).funnelMap).keys()]) if (!ids.has(k)) /** @type {Map<number, FunnelRamp>} */ (/** @type {FunnelTrait} */ (unit.trait).funnelMap).delete(k);
-  }, { owner: unit, priority: -100 });
-}
-
 export {
   num, defOf, talentBb, traitBb, moduleTalentBb, selectedId, altSkills, instantKindOf, statSkill, groundAspd, alive,
   onTiles, gridKeys, fx, copyGrid, NINE, textNum, freeTile, groundTile, tacticalPoint, enemiesOn, aura, whileTrue,
-  isLeader, giveSp, funnelMap, installFunnelPrune,
+  isLeader, giveSp,
 };

@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { CLIENT_TICK } from '../../server/sim/projectiles.js';
 import { hitCount } from '../../server/sim/content/enemies/helpers.js';
 import { bodyInKeys } from '../../server/sim/body.js';
 import { DRONE_TAG } from '../../server/sim/content/kits/ops/op-kjera.js';
@@ -38,12 +39,14 @@ test('all normal/elite funnel casters: a body hit plus a separate ramped additio
     assert.ok(vs.length >= 2, `${u.defId}: two attacks`);
     for (const [i, v] of vs.slice(0, 2).entries()) {
       assert.equal(v.length, 2, `${u.defId}: body and drone, attack ${i + 1}`);
-      const [body, drone] = v;
+      const body = v.find((c) => c.dmg.isAttack), drone = v.find((c) => !c.dmg.isAttack);
       assert.ok(body.dmg.isAttack && !body.dmg.tags.includes('addition'));
       assert.ok(!drone.dmg.isAttack && drone.dmg.tags.includes('addition') && drone.dmg.tags.includes('funnel'));
       const crit = u.def.charId === 'char_4054_malist' ? u.def.talents[0].bb.atk_scale : 1;
       assert.ok([u.s.atk, u.s.atk * crit].some((n) => Math.abs(body.amount - n) < 1e-6));
-      near(drone.amount / body.amount, u.profile.funnel.init + i * u.profile.funnel.delta, 'independent drone ramp');
+      // 至简's talent rolls for each damage of its own
+      const roll = crit > 1 && drone.amount / u.s.atk > (u.profile.funnel.init + i * u.profile.funnel.delta) + 1e-6 ? crit : 1;
+      near(drone.amount / u.s.atk / roll, u.profile.funnel.init + i * u.profile.funnel.delta, 'independent drone ramp');
     }
     near(1e8 - e.hp, mine(h, u).reduce((sum, c) => sum + c.amount, 0), 'actual HP agrees with all damage events');
     done(h);
@@ -58,7 +61,7 @@ test('Lolo ATK 283: each component passes through RES, hit-count HP and a one-hi
     if (mode === 'barrier') h.b.addBuff(e, { key: 'test:barrier', shieldHits: 1 });
     h.run(0.8);
     const loss = (mode === 'times' ? 100 : 1e8) - e.hp;
-    near(loss, { plain: 339.6, res: 169.8, times: 2, barrier: 56.6 }[mode], mode);
+    near(loss, { plain: 339.6, res: 169.8, times: 2, barrier: 283 }[mode]   /* 洛洛's drone stands nearer: its shot lands first and takes the barrier */, mode);
     assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u).length, 1, 'one attack action');
     done(h);
   }
@@ -128,20 +131,22 @@ test('Whitw2 S1 passive and head-wolf stage 3: only the drone count grows', () =
   }
 });
 
-test('Minimalist charged S2: two body hits and two drone additions share one talent roll and one attack action', () => {
+test('Minimalist charged S2: two shots, each with its own drone, and the ramp steps with each', () => {
   for (const id of ['chess_char_3_13_a', 'chess_char_3_13_b']) {
     const { h, u } = field({ chessId: id });
     u.skill.gainSp(999);
     h.run(2);
-    const vs = volleys(h, u).filter((v) => v[0].dmg.isSkill);
-    assert.ok(vs.length > 0);
-    for (const v of vs) {
-      assert.equal(v.length, 4);
+    // (her own first shots: her ramp starts with them; the last one may still be in flight)
+    const vs = volleys(h, u).filter((v) => v[0].dmg.isSkill && v.length === 2);
+    assert.ok(vs.length >= 2);
+    const crit = u.def.talents[0].bb.atk_scale, k = u.def.skill.bb.atk_scale, f = u.profile.funnel, plain = (c, one) => (Math.abs(c.amount - one * crit) < 1e-6 ? c.amount / crit : c.amount);
+    for (const [i, v] of vs.entries()) {
+      assert.equal(v.length, 2);
       const body = v.filter((c) => c.dmg.isAttack), drone = v.filter((c) => c.dmg.tags.includes('funnel'));
-      assert.equal(body.length, 2); assert.equal(drone.length, 2);
-      near(body[0].amount, body[1].amount, 'same talent roll on both body hits');
-      near(drone[0].amount, drone[1].amount, 'same ramp and talent roll on both drone hits');
-      assert.ok(drone[0].amount / body[0].amount <= u.profile.funnel.max + 1e-6);
+      assert.equal(body.length, 1); assert.equal(drone.length, 1);
+      const ramp = Math.min(f.max, f.init + i * f.delta);
+      near(plain(body[0], u.s.atk * k), u.s.atk * k, 'a body hit');
+      near(plain(drone[0], u.s.atk * k * ramp), u.s.atk * k * ramp, 'a drone hit, one step up from the shot before');
     }
     done(h);
   }
@@ -235,7 +240,7 @@ test('one attached volley: attack-SP, attack equipment and afterHit fire once wh
   const callbacks = [];
   // Read-only callback observer on the controlled profile; no damage or attack is added by it.
   u.profile.afterHit = (b, source, target, ctx) => callbacks.push({ source, target, dealt: ctx.dealt });
-  h.run(0.7);
+  h.run(0.8);
   const hits = mine(h, u);
   assert.equal(hits.length, 2);
   assert.equal(hits[0].dmg.attackId, hits[1].dmg.attackId);
@@ -245,7 +250,7 @@ test('one attached volley: attack-SP, attack equipment and afterHit fire once wh
   near(u.skill.spTotal, 1, 'one attack-SP gain');
   assert.equal(u.s.aspd, u.base.aspd + 1, 'one accelerator stack');
   assert.equal(callbacks.length, 1);
-  near(callbacks[0].dealt, 120, 'afterHit receives the combined actual HP damage');
+  near(callbacks[0].dealt, 100, "afterHit receives the body shot's damage: the drone's is another projectile");
   near(10000 - e.hp, 120, 'body and addition HP damage');
   done(h);
 });
@@ -278,9 +283,10 @@ test('lethal body or addition: one death and no remaining instances redirected t
     h.run(0.8);
     assert.equal(e.alive, false);
     const hits = mine(h, u);
-    assert.equal(hits.length, hp === 200 ? 1 : 2);
+    assert.equal(hits.length, 2);   // the drone's shot lands first, the body's kills
+    assert.equal(hits[0].dmg.isAttack, false);
     assert.ok(hits.every((c) => c.target === e));
-    near(hits.reduce((sum, c) => sum + c.amount, 0), hp === 200 ? 283 : 339.6, 'mitigated amounts before HP clamping');
+    near(hits.reduce((sum, c) => sum + c.amount, 0), 339.6, 'mitigated amounts before HP clamping');
     near(u.stats.dmg, hp, 'damage statistics count only HP actually removed');
     near(other.hp, hp, 'no transfer to a spare target');
     assert.equal(h.hooksOf('death').filter((c) => c.unit === e).length, 1);
@@ -299,22 +305,23 @@ test('a target killed during projectile flight receives neither the body nor dro
   done(h);
 });
 
-test('Minimalist S2: one charge and one talent roll for all four arts instances', () => {
+test('Minimalist S2: one charge, two shots 0.2 s apart and a talent roll for each of the four arts instances', () => {
   for (const id of ['chess_char_3_13_a', 'chess_char_3_13_b']) {
     const { h, u } = field({ chessId: id });
     const original = h.b.rng.chance;
     let talentRolls = 0;
     h.b.rng.chance = (p) => { talentRolls++; return original(p); };
     u.skill.gainSp(999);
-    h.run(0.8);
+    h.run(1.2);
     const hits = mine(h, u);
     assert.equal(hits.length, 4);
     assert.ok(hits.every((c) => c.type === 'arts' && c.dmg.isSkill));
-    assert.equal(new Set(hits.map((c) => c.dmg.attackId)).size, 1);
+    assert.equal(new Set(hits.map((c) => c.dmg.attackId)).size, 2);
     assert.equal(u.skill.activations, 1);
     assert.equal(u.skill.charges, u.skill.maxCharges - 1);
-    assert.equal(talentRolls, 1);
-    assert.equal(h.hooksOf('attack').length, 1);
+    assert.equal(talentRolls, 4);
+    const shots = h.hooksOf('attack');
+    assert.deepEqual(shots.map((c) => c.spell), [0, 1]);
     done(h);
   }
 });
@@ -368,7 +375,7 @@ test('real product path (BattleSpec, act2 m01, a real wave): every ordinary 洛�
   assert.ok(volleysSeen.some((l) => l.length === 2), 'pairs');
 });
 
-test('耶拉 S2: both drones go out with one of her attacks, on its target, and hit at once, then every interval less a frame; after the enemy dies they wait for her next attack', () => {
+test('耶拉 S2: both drones go out with one of her attacks, on its target, and first hit two steps after it, then every interval; after the enemy dies they wait for her next attack', () => {
   for (const id of ['chess_char_3_20_a', 'chess_char_3_20_b', 'chess_char_4_03_a']) {
     const h = makeBattle({
       seed: 3, autoFinish: false, timeLimit: 60, captureNoisy: true, hooks: ['damaged', 'attack'],
@@ -388,9 +395,9 @@ test('耶拉 S2: both drones go out with one of her attacks, on its target, and 
     assert.ok(h.runUntil(() => drones.length >= 2, 5), `${id}: drone hits`);
     assert.ok(attacks.length >= 1 && attacks[0].t <= drones[0].t + 1e-9, `${id}: not before her first attack`);
     assert.ok(drones.slice(0, 2).every((d) => d.target === a && d.t === drones[0].t), `${id}: both on that attack's target together`);
-    assert.ok(drones[0].t - attacks[0].t < 0.1, `${id}: at once`);
+    near(drones[0].t - attacks[0].t, 2 / 30, `${id}: the funnel ability's own cast a step later, the projectile's first turn the next`);
     assert.ok(h.runUntil(() => drones.length >= 4, 5));
-    near(drones[2].t - drones[0].t, (Math.ceil(u.s.interval * 30 - 1e-9) - 1) / 30, `${id}: interval less one frame`);
+    near(drones[2].t - drones[0].t, Math.ceil(u.s.interval / CLIENT_TICK - 1) / 30, `${id}: her interval`);
     h.b.kill(a, null);
     const tk = h.b.time;
     assert.ok(h.runUntil(() => drones.filter((d) => d.target === b).length >= 2, 5), `${id}: on to the next`);

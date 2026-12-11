@@ -1030,6 +1030,7 @@ export function performAttack(b, u, prof, targets, opts = null) {
     } else {
       resolveHit(b, u, prof, t, info, t.x, t.y);
     }
+    if (foe && prof.funnelMul && prof.funnelBodyHits !== 0) droneShots(b, u, prof, t, info);
   }
   if (b._hooks.attack) b.emit('attack', { attacker: u, targets, isSkill, spell: opts?.spell ?? 0 });
   if (u.skill) u.skill.onAttackPerformed(targets, isSkill, !!(opts && opts.noAmmo));
@@ -1111,6 +1112,41 @@ export function throwBoomerang(b, u, prof, t, info) {
 }
 
 /**
+ * The attached drones of a 驭械术师's attack (`prof.hits` of them), each with a projectile of its own — official client: the
+ * attack's cast on its target triggers the `Funnel` ability (the trait's buff, ON_ABILITY_CAST_ON_TARGET → TriggerAbility;
+ * 荒芜拉普兰德's MultiFunnelsNormalAttack casts its `_funnelActions`), whose own cast comes one frame later, so its projectile
+ * leaves a step after the attack's (the shot's `wait` / `turns` + 1) from the drone's own point and lands on its own. The ramp
+ * steps as each drone is cast (FunnelNormalAttack / MultiFunnelNormalAttack.OnCastOnTarget: the scale goes into the shot's
+ * damage), once for all of them where `funnelOnce` (MultiFunnelTrait `_normalAttackMultiFunnelsButSingleAbility`).
+ * docs/rules/sim.md 「驭械术师 평타」
+ * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit} t @param {HitInfo} info
+ */
+function droneShots(b, u, prof, t, info) {
+  const own = modeShot(u)?.drone ?? u.def?.shot?.base?.drone;
+  const n = prof.hitsFn ? prof.hitsFn(b, /** @type {ProfiledUnit} */ (u), info) : Math.max(1, prof.hits || 1);
+  let scale = 1;
+  for (let i = 0; i < n; i++) {
+    if (i === 0 || !prof.funnelOnce) scale = prof.funnelMul?.(b, /** @type {ProfiledUnit} */ (u), t, info) ?? 1;
+    const k = scale, shot = own?.[Math.min(i, own.length - 1)];
+    const onHit = (/** @type {ShotHit} */ c) => { if (c.target) droneHit(b, u, prof, c.target, info, i, k); };
+    if (shot && !(shot.speed > 0)) b.addProjectile({ from: t, target: t, turns: (shot.turns ?? 1) + 1, visual: 'none', source: u, onHit });
+    else b.addProjectile({ from: u, target: t, speed: shot?.speed ?? PROJECTILE_SPEEDS.drone, visual: 'none', source: u, wait: (shot?.wait ?? 0) + 1, ends: shotEndsOf(u, t, shot), onHit });
+  }
+}
+
+/**
+ * The hit of attached drone `i`: additional damage (PRTS 分支特性信息 驭械术师 「额外伤害」) of the same attack, no attack of its
+ * own; `ramp` its scale as it was cast. A talent that rolls on each damage (`dmgMul`: 至简's) rolls for it too.
+ * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit} target @param {HitInfo} info @param {number} i @param {number} ramp
+ */
+function droneHit(b, u, prof, target, info, i, ramp) {
+  const m = typeof prof.dmgMul === 'function' ? prof.dmgMul(b, /** @type {ProfiledUnit} */ (u), target) : prof.dmgMul;
+  const mul = (prof.atkScale ?? 1) * u.s.atkScaleMul * (prof.skillDmgMul ?? 1) * (Number.isFinite(m) ? /** @type {number} */ (m) : 1);
+  b.dealDamage(u, target, { amount: u.s.atk * mul * ramp, type: prof.dmgType, isAttack: false, isSkill: info.isSkill, tags: [...(prof.tags || []), 'addition', 'funnel'],
+    attackId: info.attackId ?? 0, strike: i, signal: info.signal, k: typeof prof.funnelK === 'function' ? prof.funnelK(i) : prof.funnelK });
+}
+
+/**
  * Apply one attack hit (called on impact for projectiles). `target` may be null (splash on a dead target's spot).
  * `info.cachedAtk` { atk, atkScaleMul } — the attacker's ATK and 攻击倍率 multiplier when it fired, used instead of the
  * values at impact (client RangedAttack `_useCachedAtkOnly`); content sets it on the projectile (`projectile.cachedAtk`).
@@ -1139,36 +1175,24 @@ export function resolveHit(b, u, prof, target, info, x, y) {
   if (target && target.alive) {
     let mulT = skillMul;
     if (prof.dmgMul) { const m = typeof prof.dmgMul === 'function' ? prof.dmgMul(b, /** @type {ProfiledUnit} */ (u), target) : prof.dmgMul; if (Number.isFinite(m)) mulT *= /** @type {number} */ (m); }
-    const funnelMul = prof.funnelMul ? prof.funnelMul(b, /** @type {ProfiledUnit} */ (u), target, info) : 1;
-    // Unreleased drones are additional damage on the caster's attack (PRTS 分支特性信息 驭械术师 「额外伤害」), including a
-    // skill that only buffs or retargets that attack — `info.isSkill` is set for every attack or targeting override, so it
-    // does not decide this. `funnelBodyHits === 0` is the drone-only opt-out (the ramp stays inside the hits, no body).
-    // A volley shares one talent roll and attackId; extra drones never duplicate the body.
-    // [ASSUMED] Body instances precede additions at the existing projectile impact; a multi-hit volley keeps one ramp.
+    // Unreleased drones' hits are their own shots (droneShots): here the body, one hit at the attack's first target whatever
+    // the number of drones. `funnelBodyHits === 0` is the drone-only opt-out (the ramp stays inside the hits, no body).
     const attachedFunnel = !!prof.funnelMul && prof.funnelBodyHits !== 0;
     // a drone-only volley's drones: every target after the first (the body's own shot, 荒芜拉普兰德 S2) — each hit is its drone's
     const drone = !!prof.funnelMul && !attachedFunnel && (info.index ?? 0) > 0;
-    const droneK = (/** @type {number} */ i) => (typeof prof.funnelK === 'function' ? prof.funnelK(i) : prof.funnelK);
-    if (!attachedFunnel) mulT *= funnelMul;
-    const hits = prof.hitsFn ? prof.hitsFn(b, /** @type {ProfiledUnit} */ (u), info) : Math.max(1, prof.hits || 1);
+    if (prof.funnelMul && !attachedFunnel) mulT *= prof.funnelMul(b, /** @type {ProfiledUnit} */ (u), target, info);
+    const hits = attachedFunnel ? (info.index === 0 ? 1 : 0) : prof.hitsFn ? prof.hitsFn(b, /** @type {ProfiledUnit} */ (u), info) : Math.max(1, prof.hits || 1);
     // `hitDmgMul` (professions.js header): each instance's 伤害倍率 — the DamageInfo `mul`, after DEF / RES — and only the
     // first instance may give 受击回复 (砾's two 50 % hits, PRTS 砾 特性备注)
     const split = Number.isFinite(prof.hitDmgMul) && prof.hitDmgMul > 0 ? prof.hitDmgMul : null;
     let dealtMain = 0;
     // the shot's sound on the unit it was aimed at, once (`[]`: none of its hits sounds — 丰川祥子's notes, whose HIT is the kit's fx)
     const ownK = info.signal ? null : soundsOf(prof.hitK, b, u, prof), restK = ownK?.length === 0 ? ownK : null;
-    if (attachedFunnel && info.index === 0) {
-      const bodyHits = Math.max(1, prof.funnelBodyHits > 0 ? prof.funnelBodyHits : 1);
-      for (let h = 0; h < bodyHits && target.alive; h++) {
-        dealtMain += b.dealDamage(u, target, { amount: atk * scale * mulT, type: baseType,
-          isAttack: true, isSkill: info.isSkill, tags: prof.tags || [], attackId, strike: h, k: h === 0 ? ownK : restK });
-      }
-    }
     for (let h = 0; h < hits && target.alive; h++) {
       /** @type {DamageIn} */
-      const d = { amount: atk * scale * mulT * (attachedFunnel ? funnelMul : 1), type: baseType, isAttack: !attachedFunnel, isSkill: info.isSkill,
-        tags: attachedFunnel ? [...(prof.tags || []), 'addition', 'funnel'] : drone ? [...(prof.tags || []), 'funnel'] : (prof.tags || []), attackId, strike: h, signal: info.signal,
-        k: attachedFunnel ? droneK(h) : drone ? droneK((info.index ?? 1) - 1) : info.k ?? (h === 0 ? ownK : restK) };   // (the drone's own projectile's HIT; a kit's hit that names its sound)
+      const d = { amount: atk * scale * mulT, type: baseType, isAttack: true, isSkill: info.isSkill,
+        tags: drone ? [...(prof.tags || []), 'funnel'] : (prof.tags || []), attackId, strike: h + (prof.strike0 ?? 0), signal: info.signal,
+        k: drone ? (typeof prof.funnelK === 'function' ? prof.funnelK((info.index ?? 1) - 1) : prof.funnelK) : info.k ?? (h === 0 ? ownK : restK) };   // (the drone's own projectile's HIT; a kit's hit that names its sound)
       if (split != null) { d.mul = split; if (h > 0) d.noSp = true; }
       dealtMain += b.dealDamage(u, target, d);
     }
