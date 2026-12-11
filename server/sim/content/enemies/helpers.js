@@ -8,6 +8,7 @@ import { canTargetAlly, sortAllyTargets, areaSelectable, auraSelectable } from '
 import { mitigate } from '../../damage.js';
 import { hypot } from '../../detmath.js';
 import { normShot } from '../../simdata.js';
+import { attachTurns, lifeTurns, pulseTurns, waitTurns } from '../../projectiles.js';
 import { enemyMode } from '../../ai.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
@@ -27,7 +28,7 @@ import { enemyMode } from '../../ai.js';
  * A buff's `onTick` / `onExpire` argument (battle/status.js).
  * @typedef {{ battle: Battle, unit: Unit, buff: Buff }} BuffTick
  * An enemy's projectile record (simdata.js normShot of data/enemies.json `proj` / `skills[].proj`, plus a skill's `life`).
- * @typedef {{ [key: string]: unknown, key: string, move: string, speed: number, delay: number, life?: number }} EnemyShot
+ * @typedef {{ [key: string]: unknown, key: string, move: string, speed: number, delay: number, life?: number, turns?: number }} EnemyShot
  */
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -473,7 +474,8 @@ export const isHitCount = (e) => !!e.findBuff(HIT_COUNT_KEY);
  * `from` (a unit, or a point with the shooter as `opts.source`) at unit `t`; `onHit(target)` runs as it arrives —
  * `target` null when it fizzled on a dead target with `opts.hitDead`. Timing as the engine's normal attacks (ai.js
  * shotSpeed, docs/rules/sim.md 「적 투사체」): TRACE_TARGET_WITH_SPEED / PARACURVE / HARPOON home at `speed` (a FIXED_DIRECTION
- * one that should fly straight goes through lineShot); ATTACH / NONE / no shot land now. An fx 'enemyShot' { id (shooter), from (the unit it leaves, when not the
+ * one that should fly straight goes through lineShot); an ATTACH one is on `t` at once and hits in its own turn, the next step at
+ * the soonest (attachShot: one that works where it was put); NONE / no shot land now. An fx 'enemyShot' { id (shooter), from (the unit it leaves, when not the
  * shooter), tgt, key, move, speed, t (flight s) } lets the client draw the official projectile (docs/SIM.md events);
  * `opts.zone` marks it `zone: 1` — it lands as an area whose fx 'zone' draws the projectile's reach effects (假想敌：蚀裂's
  * 毒雾). `onHit` also gets the projectile's arrival point ({ x, y }; none when it lands at once). Returns the flight time
@@ -491,9 +493,48 @@ export function shoot(b, from, t, shot, onHit, opts = {}) {
     b.fx('enemyShot', { x: from.x, y: from.y, id: src ? src.id : null, ...(from.id != null && from !== src ? { from: from.id } : {}),
       tgt: t.id, key: shot.key, move: shot.move, speed: v, t: Math.round(flight * 1000) / 1000, ...(opts.zone ? { zone: 1 } : {}) });
   }
+  if (shot?.move === 'ATTACH') {
+    const turns = attachTurns(shot);
+    b.addProjectile({ from: t, target: t, turns, visual: 'none', source: src, hitDead: !!opts.hitDead, fixed: true, noWipe: true, onHit: (c) => onHit(/** @type {Unit} */ (c.target), c) });
+    return turns * TICK;
+  }
   if (!(v > 0) || !(d > 1e-9)) { onHit(t); return 0; }
   b.addProjectile({ from, target: t, speed: v, visual: opts.visual ?? 'enemy', source: src, hitDead: !!opts.hitDead, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, onHit: (c) => onHit(/** @type {Unit} */ (c.target), c) });
   return flight;
+}
+
+/**
+ * Put an enemy ability's AttachToTarget projectile `shot` on `at`: a unit (it reaches where that one stands then, or fell —
+ * BasicMovement.DealReached) or a point. It is the projectile's own: neither a cut cast nor `e`'s fall stops it. `onHit(x, y)`
+ * runs as it hits, in its `turns`-th turn — by default its reach (docs/rules/sim.md 「투사체가 닿고 멈추는 때」: attachTurns, the step
+ * after it leaves at the soonest), for one that hits only as it stops the end of its life (lifeTurns) — and returns the units
+ * it hit. `onTrace(unit)`: the hit of one with `_alwaysHitTraceTargetInTheEnd` as its life ends (`shot.life`) on the unit it was put
+ * on, when that one lives and `onHit` did not take it. Returns the projectile.
+ * @param {Battle} b @param {Unit} e @param {Unit | { x: number, y: number }} at @param {EnemyShot | null | undefined} shot
+ * @param {(x: number, y: number) => Unit[] | void} onHit @param {{ turns?: number, onTrace?: (u: Unit) => void }} [opts]
+ */
+export function attachShot(b, e, at, shot, onHit, { turns = attachTurns(shot ?? {}), onTrace } = {}) {
+  const unit = 'alive' in at ? at : null;
+  const put = { visual: 'none', source: e, fixed: true, noWipe: true };
+  return b.addProjectile({ ...put, from: at, ...(unit ? { target: unit, hitDead: true } : { to: { x: at.x, y: at.y } }), turns, onHit: (c) => {
+    const hit = onHit(c.x, c.y) || [], left = lifeTurns(shot?.life ?? 0) - turns;
+    if (onTrace && c.target && left > 0 && !hit.includes(c.target)) b.addProjectile({ ...put, from: c.target, target: c.target, turns: left, onHit: (end) => { if (end.target) onTrace(end.target); } });
+  } });
+}
+
+/**
+ * Put an enemy ability's AttachToTarget projectile `shot` on the point `at`, where it hits on its own timer (a SelectorHitBehaviour
+ * with an `_interval`; projectiles.js pulseTurns): `pulse()` every `every` s from its reach — the first after one period with
+ * `wait` (`_waitFirstPeriod`) — until its life `shot.life` ends or `pulse` returns true (`_stopAfterMaxHit`: its last hit).
+ * `source`: it stops as `e` falls too (`_stopWhenSourceInvalid`). Returns the projectile.
+ * @param {Battle} b @param {Unit} e @param {{ x: number, y: number }} at @param {EnemyShot | null | undefined} shot
+ * @param {{ every: number, wait?: boolean, source?: boolean }} o @param {() => unknown} pulse
+ */
+export function attachPulses(b, e, at, shot, { every, wait = false, source = false }, pulse) {
+  const { first, gap } = pulseTurns(waitTurns(shot?.delay ?? 0) + 1, every, wait ? every : 0);
+  let n = 0;
+  return b.addProjectile({ from: at, to: { x: at.x, y: at.y }, turns: lifeTurns(shot?.life ?? 0), visual: 'none', source: e, fixed: true, noWipe: true,
+    onTurn: () => (source && !e.alive) || (++n >= first && (n - first) % gap === 0 && pulse() === true) });
 }
 
 /**

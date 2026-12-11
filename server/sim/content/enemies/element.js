@@ -7,6 +7,7 @@ import { hypot } from '../../detmath.js';
 import {
   stOf, T, elem, hurt, targetsNear, areaAllies, areaAlliesInTiles, targetAndArea, byPriority, setForm, onTerrain, canCast, mode,
   castStrikeAt, remainingRoute, spawnChildren,
+  attachShot,
 } from './helpers.js';
 import { shotSpeed } from '../../ai.js';
 import { taunt, ep, deathBoom, setFloat, float, skill, kitEp, kitStun3 } from './archetypes.js';
@@ -145,8 +146,8 @@ function kitDeathEye(ab, e) {
       if (broken()) { stop(true); return; }
       // the link (LassoProjectile.DoLink): it hits on every fixed tick, its target again once `_keepAlreadyHitTime` 1 s
       // has passed — the first as it links, then each second, `hit_duration` hits; the link's life over, LineAttack ends
-      // and ChargeAttack (`_timeMode` 2, `_cooldown` 0) bursts at once (its projectile_enemy_dwlock_charge reached on the
-      // target as it is put on)
+      // and ChargeAttack (`_timeMode` 2, `_cooldown` 0) bursts at once (its projectile_enemy_dwlock_charge, put on the
+      // target, reaches in the next step)
       linked = true;
       b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'deathEye', dur });
       hit();
@@ -158,7 +159,8 @@ function kitDeathEye(ab, e) {
           stop(false);
           b.fx('explode', { x: t.x, y: t.y, r: 1, kind: 'apoptosis' });
           // "对目标及其周围4格的我方单位": the locked target (a 隐匿 it gained mid-channel does not save it) + an area around it
-          for (const u of targetAndArea(t, areaAllies(b, e2, t.x, t.y, 1))) elem(b, e2, u, 'apoptosis', e2.s.atk * (s.bb.ep_damage_ratio ?? 0));
+          // — as its projectile reaches, the step after it is put on the target (until 2026-12-11 at once)
+          attachShot(b, e2, t, null, (x, y) => { for (const u of targetAndArea(t, areaAllies(b, e2, x, y, 1))) if (u.alive) elem(b, e2, u, 'apoptosis', e2.s.atk * (s.bb.ep_damage_ratio ?? 0)); });
           return;
         }
         hit();

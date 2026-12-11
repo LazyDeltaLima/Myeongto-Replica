@@ -1950,9 +1950,9 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     **래트킹·'즈자이'의 투사체**(2026-11-21, 공식 클라에서 확인 — `[uc]projectiles`의 투사체 프리팹·`BoxCollider2D`, 적 프리팹의 능력 `_activeBuffs`, 버프 템플릿;
     이전: [모래의 노래] 십자 1칸, [모래 지옥] 주문 때 반지름 1 안 유닛에게만 15초 디버프·초당 피해 [가정이었음]): 래트킹 [모래의 노래]【唱沙】·[모래 지옥]【沙狱】(`projectile_mousek_s1`·`_s2`)과 '즈자이'
     [경천위지](`projectile_enemy_xi_s`)은 모두 `AttachToTarget`이라 쏠 때 대상(없으면 입력 점) 위에 놓이고 다음 틱에 닿는다(자료 `proj` ATTACH·`land` 0, '즈자이'는
-    `_immediatelyReach`) — 날아가는 시간이 없어 주문 프레임이 곧 타격이다. 맞는 범위는 투사체의 충돌체다(지상·공중 `targetMotion` 3, `_ignoreCamouflage`, 무시할 수 없는 선택 아님 —
+    `_immediatelyReach`) — 날아가는 시간이 없어 주문 다음 단계가 타격이다(2026-12-11, 전: 주문 프레임 — 「투사체가 닿고 멈추는 때」). 맞는 범위는 투사체의 충돌체다(지상·공중 `targetMotion` 3, `_ignoreCamouflage`, 무시할 수 없는 선택 아님 —
     범위 선택): [모래의 노래] `Range` 1×7·7×1 십자(가운데에서 3칸, 물리 `damage` — `mouse_s_1` `instant_damage_physical[splash]`), [경천위지] `TileSelector` 1×5·5×1(2칸 —
-    이전 값 그대로). [모래 지옥] 투사체는 놓인 자리에 머물러(`_followTarget` 없음) 수명 `_lifeTime` 15초 동안, 닿은 때부터 1초마다(`SelectorHitBehaviour` `_interval` 1,
+    이전 값 그대로). [모래 지옥] 투사체는 놓인 자리에 머물러(`_followTarget` 없음) 수명 `_lifeTime` 15초 동안, 닿은 때부터 1초(31틱)마다(`SelectorHitBehaviour` `_interval` 1,
     `_waitFirstPeriod` 꺼짐 — 15번) 3×3 상자 안 아군 전부(선택자 `_limitTargetNum` 꺼짐 — `_maxNum` 1은 안 쓰임; `_keepAlreadyHitTime` 1은 주기와 같아 막지 않음:
     `Projectile.CheckTargetAlreadyHit`는 기록한 시각이 지금보다 뒤일 때만 참)에게 능력의 활성 버프 둘을 건다 — `mousek_s_2[damage]`(`instant_damage_magic[buff]`, 아츠
     `damage` 한 번)와 `mousek_s_2[debuff]`(공격력 `atk`, `duration` 15초, `overrideType` 2 UNIQUE라 지니는 동안은 새로 걸리지도 갱신되지도 않음). 그래서 뒤에 들어온 유닛도
@@ -2094,7 +2094,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 - **콘텐츠 스킬 투사체**: 重弩突袭者 直击 12 → 5(`projectile_enemy_msnip`, FIXED_DIRECTION — 아래 「FIXED_DIRECTION 투사체」),
   迷路的巨像 StunAttack 8 → 10, 假想敌：蚀裂 사망 독구름 8 → 5(PARACURVE), 萨卡兹枯朽战车 秽蚀轰击 구역은 공격 순간 → 포탄 착지(공격 때 대상 위치,
   `projectile_enemy_nhtank_polluted` 4 타일/초; 착지 뒤 머무는 시간 `_delayTime` 20은 블랙보드 `projectile_delay_time`이 덮음 — 공식 클라 `ParacurveMovement.OnInit`이
-  그 키를 읽음). 帝国炮火先兆者의 3초는 `projectile_enemy_emppnt` = AttachToTarget `_delayToStart` 3으로 확인(콘텐츠 그대로).
+  그 키를 읽음). 帝国炮火先兆者의 3초는 `projectile_enemy_emppnt` = AttachToTarget `_delayToStart` 3으로 확인(닿는 틱은 「투사체가 닿고 멈추는 때」).
 - **FIXED_DIRECTION 투사체** (관리자 결정 2026-10-10, EN 공식 클라): 적이 쓰는 것은 둘 — 重弩突袭者 直击 `projectile_enemy_msnip`, 萨米的意志 冰凌
   `projectile_enemy_smdeer`(아래). 둘 다 `FarthestPointMovement`(AdvancedMovement 하위). `AdvancedMovement.OnInit`의 moveType 분기에서
   FIXED_DIRECTION은 도착점을 두지 않아(`m_hasTarget` 0) `DoCheckReachedInternal`로 「도착」하지 않는다 — 대상 추적 없음. 방향은
@@ -2224,7 +2224,14 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **쏜즈 더 로드스타 S1·S2**: 연금 유닛은 속도 10으로 날아가 닿은 뒤부터 작용하고(`_onlyCheckHitWhenReachTarget`), 그때부터 `projectile_delay_time`(+「심상」) 뒤 멈춘다(전: 타격
   순간부터). S2의 이동 방향은 던질 때 그녀 자리 → 닿은 자리. 이동과 커짐은 닿은 뒤 `remaining_time`초만이고 「심상」은 이를 늘리지 않으며(`thorn2_t_1`은 `projectile_delay_time`만 씀),
   커짐은 초당 처음 반경 × `value`다(`ScalableAuraHitBehaviour`; 전: 초당 `value` 칸을 끝까지).
-- 재발 방지: `test/sim/projectile-reach.test.js`.
+- **타이머로 치는 투사체**(`pulseTurns`): `SelectorHitBehaviour`의 `_interval`은 닿은 차례부터 차례마다 한 틱씩 줄고 0 이하면 친 뒤 주기 전체로 다시 시작한다(`PeriodicTimer.Update` — 나머지를
+  넘기지 않음) → 0.5초는 16틱, 1초는 31틱, 0.5333초는 16틱. `_waitFirstPeriod`면 첫 주기(`_firstPeriod`가 있으면 그것)를 닿은 차례부터 기다린다. 수명이 끝나는 차례에는 치기 전에 멈추고(`Projectile.OnTick`),
+  출처가 죽어 멈추는 것은 `_stopWhenSourceInvalid`일 때뿐이다.
+- **적 능력의 붙는 투사체**(2026-12-11; 전: 쏜 순간 또는 초 타이머): `content/enemies/helpers.js attachShot`(한 번 치는 것)·`attachPulses`(타이머). 닿는 순간 대상이 살아 있으면 그 자리로 옮겨 놓고 친다
+  (`BasicMovement.DealReached`). `_alwaysHitTraceTargetInTheEnd`인 것은 닿을 때 안 맞은 대상을 수명 끝에 친다(래트킹 [모래의 노래]·포트브레이커 미사일). 쏜 뒤 치는 차례: 래트킹 [모래의 노래]·'즈자이' [경천위지]·
+  살카즈 왕정군 정예 캐스터 [죽음의 눈] 끝 폭발 1, 래트킹 [모래 지옥] 1·32·63…(15번), 알리스테어, 제국의 여광 [왕권 호령] 4(수명 0.12초 끝, `_onlyCheckHitWhenStop` — 떨어지는 장비도 그때), 가상적: 지느러미 뇌우 5
+  (`_firstPeriod` 0.15), 고정밀 런디니움 방위군 자주포 16·32·…(맞힌 것 10번까지, 수명 6초 — 빈 차례는 안 셈), 포트브레이커 미사일 19, '제국의 갑옷' 포격 40·56·…(8번), 제국 아틸러리 타게티어 91, W 폭탄 97(수명 3.2초 끝).
+- 재발 방지: `test/sim/projectile-reach.test.js`, `test/sim/official-event-fields.test.js` 「the AttachToTarget projectiles of enemy abilities …」.
 
 ### 투사체의 출발·도착 점 (2026-11-18)
 - **공식**: 투사체는 쏘는 쪽 모드 공격의 `_mountPointType` 점(`RangedAttack._GetMountPoint`, MUZZLE·특수점 — `shot.*.mount`)에서 나와 대상의 hit 마운트 점

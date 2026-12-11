@@ -6,7 +6,10 @@ import { aggroCmp, areaSelectable } from '../../targeting.js';
 import {
   nthOf, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, auraAllies, targetAndArea,
   byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, shoot, mode, atCastEvent, castStrikeAt, castLength, castView, stOf,
+  attachShot, attachPulses,
 } from './helpers.js';
+import { lifeTurns } from '../../projectiles.js';
+/** @import { Projectile } from '../../projectiles.js' */
 import {
   unblockable, maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, nthAttackStatus, lowHpBuff, lowHpMode,
   freeAllPrisoners, reborn, frontGuard, unbalanced, unbalancedBleed, artsBarrier, skill, faced, blinkForward,
@@ -21,7 +24,6 @@ import { ENEMY_RECORD } from '../items/shared.js';
 /** @import { AbState, AbSkill, AbList, AbFn, AbKit, EnemyAbility, EnemyKit, DamageRec } from '../enemies.js' */
 /** @import { BuffTick } from './helpers.js' */
 /** @import { DamagedEv } from '../support/index.js' */
-/** @import { Scheduled } from '../../battle/hooks.js' */
 /** @import { BuffRec } from '../bonds/shared.js' */
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -198,12 +200,12 @@ function kitLeaderMisc(key, ab, e) {
       // cast begins (the RangedAttack's `_selectTargetTiming` 0: AbilityStandard.CastToTarget → UpdateTargets) and the spell
       // goes to those still alive on the field (DoCastOnTargets: ValidAndAlive); until 2026-11-20 taken again at the spell.
       const s = ab.sk.C4;
-      const life = s?.proj?.life ?? 0, fuse = life > 0 ? life : 0;
+      const turns = lifeTurns(s?.proj?.life ?? 0), fuse = turns * TICK;   // (it stops, and hits, in the turn its life ends)
       const r = s?.bb.range_radius ?? e.base.rangeRadius;
       const T1 = (/** @type {Unit} */ e2) => e2.mode === 'T1';
       const picks = (/** @type {Battle} */ b, /** @type {Unit} */ e2) => T1(e2) ? byPriority(e2, targetsNear(b, e2, r)).slice(0, C4_LOW_TARGETS)
         : byPriority(e2, targetsNear(b, e2, r).filter((u) => !u.isFlying)).slice(0, 1);
-      /** A charge on its target: its blast and the scheduled call. @typedef {{ blow: () => void, h: Scheduled }} C4Charge */
+      /** A charge on its target: its blast and the scheduled call. @typedef {{ blow: () => void, p: Projectile }} C4Charge */
       /** @type {Set<C4Charge>} */
       const live = new Set();
       // (the first of them is the unit its Skill turns to as the cast starts — `_faceToTarget`, the input target)
@@ -215,13 +217,13 @@ function kitLeaderMisc(key, ab, e) {
           const ch = /** @type {C4Charge} */ ({});
           ch.blow = () => {
             if (!live.delete(ch)) return;
-            ch.h.cancel();
+            b.projectiles.stop(ch.p);
             // (2026-11-14) where the charge stopped, its caster and target: the view's `_effectsWhenReached` there (fxgame.js estuckFx)
             b.fx('explode', { x: t.x, y: t.y, r: 0, kind: 'c4', ability: 'C4', caster: e2.id, tgt: t.id });
             if (t.alive && t.deployed) hurt(b, e2, t, e2.s.atk * (s.bb.atk_scale ?? 1), 'phys');
           };
           b.fx('telegraph', { x: t.x, y: t.y, r: 0, dur: fuse, kind: 'c4', tgt: t.id });
-          ch.h = b.after(fuse, ch.blow);
+          ch.p = attachShot(b, e2, t, s.proj, () => ch.blow(), { turns });
           live.add(ch);
         }
       } });
@@ -283,8 +285,8 @@ function kitLeaderMisc(key, ab, e) {
         // Both RangedAttacks take their unit as the cast begins (`_selectTargetSource` 3 — round the input point, the unit their
         // trigger took — at `_selectTargetTiming` 0) and shoot at the spell: at that unit while it is alive on the field, else at
         // the point (`_emitToInputPosWhenTargetIsInvalid`). Until 2026-11-20 the unit was taken again at the spell. Both
-        // projectiles are an AttachToTarget put on that unit (or point) as they leave and reached the next tick (data
-        // skills[].proj ATTACH, `land` 0): the spell frame is when they hit — no flight to wait for.
+        // projectiles are an AttachToTarget put on that unit (or point) as they leave and reached the next step (data
+        // skills[].proj ATTACH, `land` 0: helpers.js attachShot; until 2026-12-11 they hit at the spell).
         // 【唱沙】 the highest-max-HP unit on the field and everything in its cross: physical `damage` (the ability's active buff
         // mouse_s_1, instant_damage_physical[splash]) — projectile_mousek_s1's HitBehaviour as it arrives
         // (`_onlyCheckHitWhenReachTarget`, `_ignoreCamouflage`, no 无视无法选择: an area selection) over its two boxes
@@ -299,7 +301,8 @@ function kitLeaderMisc(key, ab, e) {
           const on = at0.t.alive && at0.t.deployed;
           const at = on ? { x: at0.t.x, y: at0.t.y, r: at0.t.tileR, c: at0.t.tileC } : at0;
           b.fx('telegraph', { x: at.c, y: at.r, r: DRIFT_REACH, kind: 'driftSand', tiles: 'plus', id: e2.id });
-          for (const u of alliesInBoxes(b, e2, at.x, at.y, DRIFT_BOXES)) hurt(b, e2, u, ds.bb.damage ?? 0, 'phys');
+          const strike = (/** @type {Unit} */ u) => { hurt(b, e2, u, ds.bb.damage ?? 0, 'phys'); };
+          attachShot(b, e2, on ? at0.t : at, ds.proj, (x, y) => { const l = alliesInBoxes(b, e2, x, y, DRIFT_BOXES); l.forEach(strike); return l; }, { onTrace: strike });
         } }),
         // 【沙狱】 the lowest-max-HP unit and those around it: projectile_mousek_s2 stays where it was put (no `_followTarget`)
         // for its `_lifeTime` (data proj.life, 15 s) and, from its arrival, every SANDSTORM_EVERY s hits every ally in its
@@ -331,8 +334,7 @@ function kitLeaderMisc(key, ab, e) {
               if (u.alive && !u.findBuff('ab:sandStorm')) b.addBuff(u, { key: 'ab:sandStorm', duration: dur, visible: true, mods: { atkPct: ss.bb.atk ?? 0 } });
             }
           };
-          hit();
-          for (let i = 1; i * SANDSTORM_EVERY < life - 1e-9; i++) b.after(i * SANDSTORM_EVERY, hit);
+          attachPulses(b, e2, { x, y }, ss.proj, { every: SANDSTORM_EVERY }, hit);
         } }),
       ];
     }
@@ -846,13 +848,13 @@ function kitXi(ab) {
   const m1 = uniqueBuff('ab:xiMark', 'buff:enemy_xi_mark[a]', nearest);
   const m2a = uniqueBuff('ab:xiMark2[a]', 'buff:enemy_xi_mark[a]', farthest), m2b = uniqueBuff('ab:xiMark2[b]', 'buff:enemy_xi_mark[b]', nearest);
   const marks = [m1, m2a, m2b];
-  // the bolt (projectile_enemy_xi_s, AttachToTarget `_immediatelyReach`: it hits as it leaves) strikes its HitBehaviour's range —
+  // the bolt (projectile_enemy_xi_s, AttachToTarget: it reaches the step after it leaves — helpers.js attachShot) strikes its HitBehaviour's range —
   // the TileSelector's two boxes about it ("伤害无视迷彩" `_ignoreCamouflage`, no 无视无法选择: an area selection)
   const crossAt = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {{ t: Unit, x: number, y: number, r: number, c: number }} */ p) => {
     const on = p.t.alive && p.t.deployed;
     const at = on ? { x: p.t.x, y: p.t.y, r: p.t.tileR, c: p.t.tileC } : p;
     b.fx('telegraph', { x: at.c, y: at.r, r: XI_CROSS_REACH, kind: 'xiCross', tiles: 'plus', id: e.id });
-    for (const u of alliesInBoxes(b, e, at.x, at.y, XI_CROSS_BOXES)) hurt(b, e, u, e.s.atk * ((cross && cross.bb.atk_scale) ?? 1), 'arts');
+    attachShot(b, e, on ? p.t : at, cross && cross.proj, (x, y) => { for (const u of alliesInBoxes(b, e, x, y, XI_CROSS_BOXES)) hurt(b, e, u, e.s.atk * ((cross && cross.bb.atk_scale) ?? 1), 'arts'); });
   };
   /** @param {AbSkill} s @returns {AbFn} */
   const burst = (s) => (b, e) => {

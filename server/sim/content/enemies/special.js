@@ -8,7 +8,9 @@ import { periodicDamage, hitFx } from '../../damage.js';
 import {
   nthOf, stOf, T, elem, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
   stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, mode, setForm, atCastEvent, castLength, castClip, castStrikeAt,
+  attachPulses,
 } from './helpers.js';
+import { lifeTurns } from '../../projectiles.js';
 import {
   unblockable, runWhenHit, taunt, maxTargets, ep, nthAttackPower, lowHpBuff, deathBoom, setFloat, float,
   reborn, frontGuard, faceMove, unbalanced, skill, kitEp, kitPrisoner, kitStun3,
@@ -28,9 +30,9 @@ import { enemyShot, shotSpeed } from '../../ai.js';
 /** 孽罪奇美拉 污染模式 aura (PRTS 天赋 "自身半径1.2范围内的所有单位…每0.5秒受到50真实持续伤害（同类效果取最高）"): radius,
  *  damage period (s). */
 const CHIMERA_AURA_RADIUS = 1.2, CHIMERA_AURA_EVERY = 0.5;
-/** “帝国的甲胄” (prefab enemy_10027_vtsk, projectile_enemy_vtsk_s): the 0.5333 s of the barrage projectile's `_interval` and of the
- *  empty shots' `_triggerDelta`, the shots (1 + `_additionalTimes` 7); MultiCombat's `_triggerDelta`. */
-const VTSK_SHOT_EVERY = 16 * TICK, VTSK_SHOTS = 8, VTSK_TRIPLE_EVERY = 0.1;
+/** “帝国的甲胄” (prefab enemy_10027_vtsk, projectile_enemy_vtsk_s): the barrage projectile's `_interval`; the empty shots'
+ *  `_triggerDelta` (0.5333 s, in steps), the shots (1 + `_additionalTimes` 7); MultiCombat's `_triggerDelta`. */
+const VTSK_BARRAGE_EVERY = 0.5333, VTSK_SHOT_EVERY = 16 * TICK, VTSK_SHOTS = 8, VTSK_TRIPLE_EVERY = 0.1;
 
 /** 萨卡兹枯朽前锋 / 辟路前锋 / “灵幛”: the period of their mode checks (공식 클라에서 확인 2026-11-20 — each mode's talent buff
  *  enemy_lrsldr / enemy_lrnazg[switchMode][toOrig] / [toDefault], `triggerInterval` 0.5, the first one a period after its
@@ -498,22 +500,20 @@ const kitFrozenAtk = (ab) => [{ hitOut(c) { if (c.dmg.isAttack && c.target.s.fla
  */
 function vtskAppear(s) {
   if (!s) return null;
-  const times = s.bb.times ?? 0, life = s.proj?.life ?? 0, delay = s.proj?.delay ?? 0;   // (the record's projectile_enemy_vtsk_s: 5.85, 0.8)
+  const times = s.bb.times ?? 0, life = s.proj?.life ?? 0;   // (the record's projectile_enemy_vtsk_s: 5.85, 0.8)
   return skill(s, (b, e) => {
     const lock = allTargets(b, e).sort((p, q) => q.hp - p.hp)[0] ?? e;
     const r = lock.tileR, c = lock.tileC;
     b.fx('telegraph', { x: lock.x, y: lock.y, r: 1, tiles: 'box', dur: life, kind: 'barrage', id: e.id });
     let hits = 0;
-    for (let at = delay + VTSK_SHOT_EVERY; at <= life + 1e-9; at += VTSK_SHOT_EVERY) {
-      b.after(at - 1e-9, () => {
-        if (hits >= times) return;
-        const t = areaAlliesInTiles(b, e, r, c, 'box', 1).sort((p, q) => q.hp - p.hp)[0];
-        if (!t) return;
-        hits++;
-        b.fx('explode', { x: t.x, y: t.y, r: 0.5, kind: 'barrage', caster: e.id });
-        hurt(b, e, t, e.alive ? e.s.atk : e.base.atk, 'phys');   // (its buffs gone with it: Entity.OnFinish clears them)
-      });
-    }
+    attachPulses(b, e, { x: lock.x, y: lock.y }, s.proj, { every: VTSK_BARRAGE_EVERY, wait: true }, () => {
+      const t = areaAlliesInTiles(b, e, r, c, 'box', 1).sort((p, q) => q.hp - p.hp)[0];
+      if (!t) return;
+      hits++;
+      b.fx('explode', { x: t.x, y: t.y, r: 0.5, kind: 'barrage', caster: e.id });
+      hurt(b, e, t, e.alive ? e.s.atk : e.base.atk, 'phys');   // (its buffs gone with it: Entity.OnFinish clears them)
+      return hits >= times;   // `_stopAfterMaxHit`
+    });
     const clip = castClip(e, s.cast, s.bb);
     if (clip) {
       e.skillAnimUntil = b.time + clip.len;   // Skill_1 plays once over the whole cast, not castSkill's 0.5 s
@@ -683,9 +683,9 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
         if (!c) return;
         const { r: r0, c: c0 } = c;
         // the zone shows as the projectile reaches (`_effectsWhenReached`) until it stops after its last hit
-        b.fx('telegraph', { x: c0, y: r0, r: 1.5, dur: CANNON_SHOTS * CANNON_EVERY, kind: 'cannon' });
-        for (let i = 1; i <= CANNON_SHOTS; i++) b.after(i * CANNON_EVERY, () => {
-          if (!e.alive) return;   // `_stopWhenSourceInvalid`
+        b.fx('telegraph', { x: c0, y: r0, r: 1.5, dur: CANNON_SHOTS * lifeTurns(CANNON_EVERY) * TICK, kind: 'cannon' });
+        let hits = 0;   // (a round that finds nobody is no hit: its life, 6 s, allows one round more)
+        attachPulses(b, e, { x: c0, y: r0 }, sk.proj, { every: CANNON_EVERY, wait: true, source: true }, () => {
           // each shot picks inside the 9-tile zone (ConstBoxRange x-4, 格子判定): an area selection — a 迷彩 ally may be shot,
           // an unblocking 隐匿 one not (areaSelectable; it used to skip 迷彩 like a normal attack)
           const t = b.allies().filter((u) => areaSelectable(e, u) && Math.abs(Math.round(u.y) - r0) <= 1 && Math.abs(Math.round(u.x) - c0) <= 1)
@@ -694,7 +694,8 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
           b.fx('explode', { x: t.x, y: t.y, r: 0.5, kind: 'cannon' });
           // the hit itself deals nothing (the attack's `_atkScale` 0 merged with atk_scale); its buff deals the arts damage
           b.after(CANNON_DAMAGE_DELAY, () => hurt(b, e, t, e.s.atk * (sk.bb.atk_scale ?? 0), 'arts'), { owner: e });
-        }, { owner: e });
+          return ++hits >= CANNON_SHOTS;   // `_stopAfterMaxHit`
+        });
       },
     });
     if (a) a.onCut = release;

@@ -5,7 +5,9 @@ import { TICK, PROJECTILE_SPEEDS, ALLY_COLLIDER_RADIUS } from '../../constants.j
 import {
   num, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, fieldAllies, byPriority, spawnChildren,
   setForm, expose, shoot, mode, remainingRoute,
+  attachShot,
 } from './helpers.js';
+import { enemyShot } from '../../ai.js';
 import { enemyAura, allyAura, selfFear, skill, kitSelfFear, ep } from './archetypes.js';
 import { aggroCmp } from '../../targeting.js';
 import { hypot } from '../../detmath.js';
@@ -41,7 +43,7 @@ export const BOMBD_POST_DELAY = 0.667;
  *  (SHELL_REACH), the impact tile and the 8 around it (a diagonal tile centre is √2 ≈ 1.414 away; two tiles, 2, stay
  *  out) — the 3×3 a player saw in the official game (GitHub #364; until 0.2.2 the bare 1.2: the cross only).
  *  [ASSUMED] for this shell (its text names the 碰撞); other content zones keep their point radius (constants.js). */
-const SHELL_FLIGHT = 3, SHELL_RADIUS = 1.2, SHELL_REACH = SHELL_RADIUS + ALLY_COLLIDER_RADIUS;
+const SHELL_RADIUS = 1.2, SHELL_REACH = SHELL_RADIUS + ALLY_COLLIDER_RADIUS;
 
 /** 假想敌：黑云 抓取: the blackboard radius counts ×2.5 (PRTS "2.5倍可变半径": range_radius 1.5 → 3.75), at most 3 prey,
  *  "短暂延迟后" the 延迟吞噬 lands (at the ability's spell: kitBlackCloud); its SP (= 全弹发射 hits) caps at the data's spData.maxSp. */
@@ -243,8 +245,8 @@ function kitBombd(ab) {
 }
 
 /**
- * 帝国炮火先兆者 / 中枢先兆者 (PRTS): every normal attack fires a shell at the target's position that lands SHELL_FLIGHT s
- * later and deals 100 % of the ATK at launch as physical damage without a source to every ally whose collider touches the
+ * 帝国炮火先兆者 / 中枢先兆者 (PRTS): every normal attack fires a shell at the target's position that lands 3 s later
+ * (its projectile's `_delayToStart`: data `proj`) and deals 100 % of the ATK at launch as physical damage without a source to every ally whose collider touches the
  * SHELL_RADIUS circle (SHELL_REACH)
  * (it may miss the target that moved away; "碰撞无视迷彩"). The landing is the shell's area selection (areaAllies of the
  * enemy that fired it: no unblocking 隐匿 ally; the damage stays 无来源). The attack itself is the engine's (cooldown,
@@ -258,12 +260,15 @@ function kitShell() {
       const atk = e.s.atk * (/** @type {AttackProfile} */ (e.profile).atkScale ?? 1);
       for (const t of c.targets) {
         const x = t.x, y = t.y;
-        // (the telegraph and the blast are drawn at the reach: every ally whose centre lies in the circle is hit)
-        b.fx('bombardShell', { x, y, id: e.id, r: SHELL_REACH, t: SHELL_FLIGHT });
-        b.after(SHELL_FLIGHT, () => {
+        // projectile_enemy_emppnt: an AttachToTarget whose hit comes as it reaches, in the turn after its `_delayToStart`
+        // (until 2026-12-11 3 s after the attack). The telegraph and the blast are drawn at the reach: every ally whose
+        // centre lies in the circle is hit
+        const shot = enemyShot(e), turns = shot?.turns ?? 1;
+        b.fx('bombardShell', { x, y, id: e.id, r: SHELL_REACH, t: Math.round(turns * TICK * 1000) / 1000 });
+        attachShot(b, e, { x, y }, shot, () => {
           b.fx('bombard', { x, y, r: SHELL_REACH, kind: 'emppnt' });
           for (const u of areaAllies(b, e, x, y, SHELL_REACH)) hurt(b, null, u, atk, 'phys', { isSkill: false, tags: ['shell'] });
-        });
+        }, { turns });
       }
     },
   }];

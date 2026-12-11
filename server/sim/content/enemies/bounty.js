@@ -8,7 +8,7 @@
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { canTargetAlly } from '../../targeting.js';
 import { interruptEnemyCast } from '../../ai.js';
-import { T, hurt, areaAllies, byPriority, remainingRoute, spawnChildren, auraBuff, atCastEvent, castStrikeAt, canCast, mode, setForm } from './helpers.js';
+import { T, hurt, areaAllies, byPriority, remainingRoute, spawnChildren, auraBuff, atCastEvent, castStrikeAt, canCast, mode, setForm, attachShot } from './helpers.js';
 import { skill } from './archetypes.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
@@ -33,7 +33,7 @@ const NSBOMB_FALL = 0.5;
  *  (uareap_s[assign_addition_cnt]: blackboard `times` 3; 6 with enemy_uacomd_extra_power, which no 规程 enemy gives). */
 const UAREAP_SHOT_EVERY = 0.2, UAREAP_SHOTS = 3;
 /** 破城者's missile: projectile_enemy_uareap_skill — AttachToTarget `_delayToStart` 0.6 s, then its CircleRange 1.1. */
-const UAREAP_MISSILE_DELAY = 0.6, UAREAP_MISSILE_RADIUS = 1.1;
+const UAREAP_MISSILE_RADIUS = 1.1;
 /** 暴走食人花's bite reach (its Attack's ParallelGroupSelector: CircleRange 1.0 — no range in its data to scale it). */
 const TRWLPL_BITE_RADIUS = 1;
 /** What 暴走食人花 shrugs off while it bites (BuffToOwnerDuringAbility enemy_trwlpl_eat: abnormalImmunes STUNNED, LEVITATE,
@@ -148,7 +148,7 @@ function kitMpbarr(ab) {
  *   uareap_s[assign_addition_cnt] (blackboard `times` UAREAP_SHOTS) and the F_Skill clip, a MultiRangedAttack whose shots
  *   — the first at the clip's event, the next UAREAP_SHOT_EVERY apart — each take a ground ally in range not hit yet this
  *   cast (AdvancedSelectorWithExCludeWhenSucceeded: the ones a shot succeeded on are filtered out, cleared at the cast's
- *   start). Each missile lands UAREAP_MISSILE_DELAY s later on its target (AttachToTarget) and hits every ground ally
+ *   start). Each missile (projectile_enemy_uareap_skill, AttachToTarget, `_delayToStart` 0.6 s) reaches its target in the turn after that delay and hits every ground ally
  *   within UAREAP_MISSILE_RADIUS for ATK × `atk_scale` (0.7) physical, camouflage ignored. With fewer allies in range
  *   than shots, the later shots find nobody and fire nothing, the volley playing on (공식 클라에서 확인: with
  *   `_allowNoTarget` AbilityStandard.UpdateTargets succeeds on no target, so the shot's spell runs and counts, and
@@ -161,12 +161,12 @@ function kitUareap(ab) {
   const s = ab.sk.SkyProjectile, scale = (s && s.bb.atk_scale) ?? 0;
   const inRange = (/** @type {Battle} */ b, /** @type {Unit} */ e) => b.alliesInRadius(e.x, e.y, (e.base.rangeRadius || 0) + ALLY_COLLIDER_RADIUS, null).filter((u) => !u.isFlying && canTargetAlly(e, u, true));
   const land = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {Unit} */ t, /** @type {number} */ atk) => {
-    let x = t.x, y = t.y;
-    b.after(UAREAP_MISSILE_DELAY, () => {
-      if (t.alive && t.deployed) { x = t.x; y = t.y; }
+    attachShot(b, e, t, s.proj, (x, y) => {
       b.fx('explode', { x, y, r: UAREAP_MISSILE_RADIUS, kind: 'uareap', id: e.id, ability: 'SkyProjectile' });
-      if (atk > 0) for (const u of areaAllies(b, e, x, y, UAREAP_MISSILE_RADIUS)) if (!u.isFlying) hurt(b, e, u, atk, 'phys', { tags: ['splash', 'uareap'] });
-    }, { holdsBattle: true });
+      const hit = areaAllies(b, e, x, y, UAREAP_MISSILE_RADIUS).filter((u) => !u.isFlying);
+      for (const u of hit) hurt(b, e, u, atk, 'phys', { tags: ['splash', 'uareap'] });
+      return hit;
+    }, { onTrace: (u) => hurt(b, e, u, atk, 'phys', { tags: ['uareap'] }) });
   };
   return [skill(s, (b, e) => {
     // the F_Skill clip plays once over the whole sequence (the buff's two ticks + the clip): the cast's end, not castSkill's 0.5 s

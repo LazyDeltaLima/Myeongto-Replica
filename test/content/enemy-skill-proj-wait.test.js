@@ -100,6 +100,7 @@ test('萨卡兹王庭军精锐术师 死亡之眼: casts the 8 s channel standin
   const line = E.enemy_1275_dwlock_2.skillCast.deatheye.subs[0], v = E.enemy_1275_dwlock_2.skills[0].proj.speed;
   const want = line.pre + 2 / v + s.bb.hit_duration;
   assert.ok(Math.abs(tEnd - t0 - want) <= 3 * TICK, `the cast ends with the channel (${(tEnd - t0).toFixed(3)} s, want ${want})`);
+  h.step();   // (the burst's projectile reaches the step after it is put on the target)
   assert.ok(h.unit('t_wall2').elem.apoptosis > 0 || h.unit('t_wall2').findBuff('apoptosisBurst'), 'the burst lands despite the silence');
   stepUntil(h, () => casts.length >= 2, s.cooldown + 10);
   assert.ok(casts[1] >= tEnd + s.cooldown - 1e-6, `next cast ${(casts[1] - tEnd).toFixed(2)} s after the channel's end (cooldown ${s.cooldown})`);

@@ -774,7 +774,7 @@ test('假想敌：鳍 隐秘核心 雷暴: every 10 s a thunderbolt on the opera
   h.runUntil(() => hits.some((x) => x.tags.includes('aceelThunder')), 12);
   const th = hits.filter((x) => x.tags.includes('aceelThunder'));
   assert.equal(th.length, 1);
-  assert.ok(Math.abs(th[0].at - 10) < 0.1, `at ${th[0].at}`);
+  assert.ok(Math.abs(th[0].at - 10 - 5 / 30) < 0.1, `at ${th[0].at}: its projectile strikes in its 5th turn (\`_firstPeriod\` 0.15)`);
   const t = th[0].t;
   assert.deepEqual([t.tileR, t.tileC], [10, 1], 'three units in its 3×3');
   assert.ok(Math.abs(th[0].n - E3[EEL2].stats.atk * bb['Weather.atk_scale']) < 1e-6, 'arts, RES 0');

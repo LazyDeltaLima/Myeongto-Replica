@@ -17,6 +17,7 @@ import { getData } from '../../server/data.js';
 import { TICK } from '../../server/sim/constants.js';
 
 const E = JSON.parse(fs.readFileSync(new URL('../../data/enemies.json', import.meta.url), 'utf8'));
+const E3 = JSON.parse(fs.readFileSync(new URL('../../data/seasons/act3autochess/enemies.json', import.meta.url), 'utf8'));
 const X = JSON.parse(fs.readFileSync(new URL('../../tools/assets/local-enemy-projectiles.json', import.meta.url), 'utf8'));
 
 const WALL = (id) => chessRec({ id, profession: 'TANK', stats: { atk: 0, maxHp: 1e7, def: 0, res: 0, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });
@@ -167,9 +168,45 @@ test("content skill shots (enemies/helpers.js shoot): land distance / the offici
   assert.deepEqual([fx[4].id, fx[4].tgt, fx[4].key, fx[4].move, fx[4].speed, fx[4].t], [e.id, w.id, 'projectile_test', 'PARACURVE', 5, 0.8]);
   h.run(1);
   assert.ok(at != null && Math.abs(at - t0 - 0.8) <= 2 * TICK, `landed after ${at - t0}`);
-  let now = null;
-  shoot(h.b, e, w, { key: 'p', move: 'ATTACH', speed: 0, delay: 0 }, () => { now = h.b.time; });
-  assert.equal(now, h.b.time, 'ATTACH: no flight');
+  let hit = 0;
+  shoot(h.b, e, w, { key: 'p', move: 'ATTACH', speed: 0, delay: 0 }, () => { hit++; });
+  assert.equal(hit, 0, 'ATTACH: no flight, but it reaches in its own first turn');
+  h.step();
+  assert.equal(hit, 1);
+});
+
+test('the AttachToTarget projectiles of enemy abilities hit in the turns the official client hits in (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)', () => {
+  // [enemy, the event as it leaves, the event (or null: damage) of its hits, the turns of the first ones, hits in all]
+  const fx = (/** @type {string} */ k, /** @type {string} */ kind) => (/** @type {any[]} */ ev) => ev[0] === 'fx' && ev[1] === k && (!kind || ev[4].kind === kind);
+  const rows = [
+    ['enemy_1112_emppnt', fx('bombardShell', ''), fx('bombard', ''), [91]],                                                          // `_delayToStart` 3
+    ['enemy_10123_uareap', (/** @type {any[]} */ ev) => ev[0] === 'atk' && ev[3] === 'uareapMissile', fx('explode', 'uareap'), [19]],  // 0.6
+    ['enemy_1504_cqbw', fx('telegraph', 'c4'), fx('explode', 'c4'), [97]],                                                           // the end of its `_lifeTime` 3.2
+    ['enemy_10027_vtsk', fx('telegraph', 'barrage'), fx('explode', 'barrage'), [40, 56, 72], 8],                                     // 0.8, then each 0.5333
+    ['enemy_1273_stmgun_2', fx('telegraph', 'cannon'), fx('explode', 'cannon'), [16, 32, 48], 10],                                   // each 0.5
+    ['enemy_1509_mousek', fx('telegraph', 'driftSand'), null, [1]],
+    ['enemy_1509_mousek', fx('zone', 'sandStorm'), null, [1, 32, 63], 15],                                                           // each 1, for 15 s
+    ['enemy_1517_xi', fx('telegraph', 'xiCross'), null, [1]],
+  ];
+  for (const [key, leaves, lands, turns, all] of /** @type {any[][]} */ (rows)) {
+    const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], defs: { chess: { t_wall: WALL('t_wall') }, enemies: { [key]: normalizeEnemy(key, E[key] ?? E3[key]) } } });
+    h.step();
+    const w = h.unit('t_wall'), e = put(h, key, [9, 6]);
+    if (!lands) e.profile.noAttack = true;
+    let left = null;
+    const at = [];
+    for (let i = 0; i < 30 * 90 && (left == null || h.b.tickCount - left < 480); i++) {
+      const n = h.events.length, hp = w.stats.taken, tick = h.b.tickCount;
+      h.step();
+      const now = h.events.slice(n);
+      if (left != null && (lands ? now.some(lands) : w.stats.taken > hp)) at.push(tick - left);
+      if (left == null && now.some(leaves)) left = tick;
+    }
+    const what = `${key}: ${at}`;
+    assert.deepEqual(at.slice(0, turns.length), turns, what);
+    if (all && key !== 'enemy_1509_mousek') assert.equal(at.filter((t) => t < 180).length, all, what);
+    if (key === 'enemy_1509_mousek' && all) assert.equal(at.filter((t) => (t - 1) % 31 === 0).length, all, what);
+  }
 });
 
 test('converted enemy skills carry their official projectile in data (FireWeapon, TripleAttack, ChainBuff, ironsandstorm, 1)', () => {

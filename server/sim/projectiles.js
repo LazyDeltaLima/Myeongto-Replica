@@ -20,7 +20,9 @@
 // two mount points (docs/rules/sim.md 「투사체의 출발·도착 점」); it still lands on the target's own spot (onHit x, y).
 // A flying shot lands in the turn that brings it within REACH of there (docs/rules/sim.md 「투사체가 닿고 멈추는 때」).
 // `wait`: turns it only waits before it flies (`_delayToStart`: waitTurns). `turns`: a shot that does not fly (the client's
-// AttachToTarget, put on its target as it is made) lands in its `turns`-th turn (attachTurns), where its target stands then.
+// AttachToTarget, put on its target as it is made) lands in its `turns`-th turn (attachTurns), where its target stands then;
+// `onTurn(p)` runs in each of its turns before that one (what works while it lives: pulseTurns), and ends it there,
+// nothing landing, when it returns true.
 
 import { PROJECTILE_SPEED, TICK } from './constants.js';
 import { hypot, roundHalfEven } from './detmath.js';
@@ -37,7 +39,7 @@ import { hypot, roundHalfEven } from './detmath.js';
  *   dir?: { x: number, y: number } | null, wait?: number, turns?: number, ends?: { from?: readonly number[], to?: readonly number[] } | null, speed?: number,
  *   visual?: string, source?: Unit | { x: number, y: number, id?: number } | null, hitDead?: boolean, fixed?: boolean, noWipe?: boolean, data?: unknown, maxAge?: number,
  *   onHit?: ((c: ShotCtx) => unknown) | null, onExpire?: ((c: ShotCtx) => unknown) | null, onWipe?: ((c: ShotCtx) => unknown) | null,
- *   sweep?: ((p: Projectile) => Unit | null | undefined) | null, [key: string]: unknown }} ShotOpts
+ *   onTurn?: ((p: Projectile) => unknown) | null, sweep?: ((p: Projectile) => Unit | null | undefined) | null, [key: string]: unknown }} ShotOpts
  */
 
 /** A flying projectile has reached its target point this near it (the client's BasicMovement / AdvancedMovement /
@@ -54,6 +56,13 @@ const CLIENT_TICK = 143165440 / 4294967296;
 export const waitTurns = (delay) => (delay > 1e-5 ? Math.ceil((delay - 1e-5) / CLIENT_TICK) : 0);
 /** The turn in which a projectile's LIMITED `_lifeTime` ends it (Projectile.OnTick: its time, a tick more each turn, ≥ the life). @param {number} life */
 export const lifeTurns = (life) => Math.max(1, Math.ceil(life / CLIENT_TICK));
+/**
+ * The turns of a hit behaviour's periodic timer of `every` s (SelectorHitBehaviour.OnTick → PeriodicTimer.Update: a tick
+ * off each turn, the one the projectile reaches in too; it fires at 0 and starts over from the whole period). `first`: the
+ * turn of its first hit on a projectile that reaches in turn `reach`, after the first period (`_waitFirstPeriod`: `wait` s)
+ * or at once; `gap`: the turns between hits. @param {number} reach @param {number} every @param {number} [wait]
+ */
+export const pulseTurns = (reach, every, wait = 0) => ({ first: reach + (wait > 0 ? lifeTurns(wait) - 1 : 0), gap: lifeTurns(every) });
 /**
  * Steps from the one a projectile reaches in to the start of the first one after its stop, `_delayAfterReached` /
  * `projectile_delay_time` `sec` later: the stop is a battle coroutine started as it reaches (AttachToTarget.OnTick,
@@ -122,6 +131,7 @@ export class ProjectileSystem {
       wait: fin(p.wait, 0),            // turns left to wait before it flies
       turns: fin(p.turns, 0),          // > 0: it does not fly, and lands when they run out
       onHit: p.onHit ?? null,
+      onTurn: p.onTurn ?? null,
       visual: p.visual ?? 'arrow',
       // (a shooter that is no unit — a spot with an id — is kept as it was given)
       source: /** @type {Unit | null} */ (p.source ?? (p.from && p.from.id != null ? p.from : null)),
@@ -187,7 +197,10 @@ export class ProjectileSystem {
       else p.target = null;
     }
     if (p.turns > 0) {
-      if (--p.turns === 0) { p.x = p.tx; p.y = p.ty; this._land(p); }
+      p.x = p.tx; p.y = p.ty;
+      if (--p.turns === 0) { this._land(p); return; }
+      const turn = p.onTurn;
+      if (turn && this.battle._safe(() => { this.landing++; try { return turn(p); } finally { this.landing--; } }, 'projectile.onTurn', p.source) === true) p.done = true;
       return;
     }
     const dx = p.tx + p.ax - p.x, dy = p.ty + p.ay - p.y;

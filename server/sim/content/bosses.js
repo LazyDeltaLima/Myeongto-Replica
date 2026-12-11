@@ -89,10 +89,11 @@ import { attackWindup, enemyCastStand, enemyMode, enemySwingTurn } from '../ai.j
 import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies,
-  remainingRoute, stayRoute, stepToward, setHits, hitCount, setForm, lpLoss, blinkForward, canCast, unbalancedNow, absorbArts, shoot,
+  remainingRoute, stayRoute, stepToward, setHits, hitCount, setForm, lpLoss, blinkForward, canCast, unbalancedNow, absorbArts, shoot, attachShot,
   castStrikeAt, castLength, castView,
 } from './enemies.js';
 import { hypot, powi } from '../detmath.js';
+import { lifeTurns, pulseTurns } from '../projectiles.js';
 import { hitRect, bodyInRadius } from '../body.js';
 import { effectRecord } from './support/index.js';
 import { isNormalDamage } from '../damage.js';
@@ -1882,28 +1883,33 @@ function kitLion(ab, e, b) {
     // projectile_enemy_vtlionk_s1's HitBehaviour strikes the plus's ground units only (`targetMotion` 1); the unit it was
     // aimed at (the skill's selector: any motion) is struck in any case (`_alwaysHitTraceTargetInTheEnd`) — so a flying
     // ally is hit only as the target (until 2026-11-20 one in the plus was hit too)
-    for (const u of areaAlliesInTiles(b2, e2, r0, c0, 'plus', 1)) if (!u.isFlying || u === t) hurt(b2, e2, u, e2.s.atk * ((sk && sk.bb.atk_scale) || 0), 'phys');
-    // the drop tile (projectile_enemy_vtlionk_s1 selector, ACT37SIDE_EQUIP): any tile of the plus but one where a piece
-    // lies (`act37side_equip`) or whose operator holds one (`enemy_vtmstr_equip_char[mark]`) — an operator's tile too,
-    // and it picks the piece up (kitEquip). The selector checks no height and no buildable type, only the tile's advanced
-    // mask DEFAULT (TileSelector.Options.Verify): every tile of this mode but 深水区 (tile_deepsea DEEP_SEA) — a tile no
-    // operator can stand on too (tile_forbidden, tile_fence_bound: maintainer decision 2026-10-15, as the client), where
-    // the piece lies for good, nobody to pick it up, still a 莫非王土 target (until 2026-10-15 those tiles were left out;
-    // the mode's maps have no hole or wall)
-    const taken = equipment(b2);
-    const g = b2.grid;
-    const free = tiles.filter(([r, c]) => {
-      if (!g.inRect(r, c) || g.deepWater[g.key(r, c)]) return false;
-      if (taken.some((q) => Math.round(q.y) === r && Math.round(q.x) === c)) return false;
-      const u = b2.unitAt(r, c);
-      return !(u && holdsEquip(u));
-    });
-    const spot = b2.rng.pick(free);
-    if (spot) {
-      const key = b2.rng.pick(EQUIP_KEYS);
-      const q = b2.spawnEnemy(key, { pos: spot, route: { motion: 'FLY', start: spot, end: spot, steps: [{ t: 'wait', s: 99999 }] }, tag: 'part', countInTotal: false, ownerPlayerId: e2.ownerId });
-      if (q) b2.fx('equip', { x: spot[1], y: spot[0], id: q.id, key });
-    }
+    // All of it comes as the projectile stops (`_onlyCheckHitWhenStop`, no `_checkReached`), in the turn its `_lifeTime` 0.12 s ends
+    // (docs/rules/sim.md 「투사체가 닿고 멈추는 때」; until 2026-12-11 as it left)
+    attachShot(b2, e2, t, sk && sk.proj, () => {
+      hurt(b2, e2, t, e2.s.atk * ((sk && sk.bb.atk_scale) || 0), 'phys');
+      for (const u of areaAlliesInTiles(b2, e2, r0, c0, 'plus', 1)) if (!u.isFlying && u !== t) hurt(b2, e2, u, e2.s.atk * ((sk && sk.bb.atk_scale) || 0), 'phys');
+      // the drop tile (projectile_enemy_vtlionk_s1 selector, ACT37SIDE_EQUIP): any tile of the plus but one where a piece
+      // lies (`act37side_equip`) or whose operator holds one (`enemy_vtmstr_equip_char[mark]`) — an operator's tile too,
+      // and it picks the piece up (kitEquip). The selector checks no height and no buildable type, only the tile's advanced
+      // mask DEFAULT (TileSelector.Options.Verify): every tile of this mode but 深水区 (tile_deepsea DEEP_SEA) — a tile no
+      // operator can stand on too (tile_forbidden, tile_fence_bound: maintainer decision 2026-10-15, as the client), where
+      // the piece lies for good, nobody to pick it up, still a 莫非王土 target (until 2026-10-15 those tiles were left out;
+      // the mode's maps have no hole or wall)
+      const taken = equipment(b2);
+      const g = b2.grid;
+      const free = tiles.filter(([r, c]) => {
+        if (!g.inRect(r, c) || g.deepWater[g.key(r, c)]) return false;
+        if (taken.some((q) => Math.round(q.y) === r && Math.round(q.x) === c)) return false;
+        const u = b2.unitAt(r, c);
+        return !(u && holdsEquip(u));
+      });
+      const spot = b2.rng.pick(free);
+      if (spot) {
+        const key = b2.rng.pick(EQUIP_KEYS);
+        const q = b2.spawnEnemy(key, { pos: spot, route: { motion: 'FLY', start: spot, end: spot, steps: [{ t: 'wait', s: 99999 }] }, tag: 'part', countInTotal: false, ownerPlayerId: e2.ownerId });
+        if (q) b2.fx('equip', { x: spot[1], y: spot[0], id: q.id, key });
+      }
+    }, { turns: lifeTurns(sk?.proj?.life ?? 0) });
     return true;
   };
   const animate = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { // 【莫非王土】 one piece (2 at ≤50 %); false when no branch can cast
@@ -2838,6 +2844,8 @@ function kitWeb(ab) {
 const EEL_SHIELD_CHECK = 0.1;
 /** aceel[thurder-trigger] (Talents/Weather/PassiveTrigger): `triggerInterval` 10 s, the first after 10 s (`waitFirstTriggerInterval`). */
 const EEL_THUNDER_EVERY = 10;
+/** projectile_enemy_aceel_thurder's SelectorHitBehaviour `_firstPeriod` (`_waitFirstPeriod`), s from its reach. */
+const EEL_THUNDER_FALL = 0.15;
 
 /**
  * 假想敌：鳍 (MELEE: it hits its blocker only; arts, `Passive.attack@ep_damage_ratio` of ATK as 神经损伤 on every attack).
@@ -2972,9 +2980,12 @@ function kitEel(ab, e) {
         }
         if (!best.length) return;
         const t = best.length > 1 ? best[Math.floor(b2.rng() * best.length)] : best[0];
-        b2.fx('explode', { x: t.x, y: t.y, r: 0.5, kind: 'aceelThunder', id: e2.id });
-        hurt(b2, e2, t, e2.s.atk * wAtk, 'arts', { canDodge: true, tags: ['aceelThunder'] });
-        if (t.alive) elem(b2, e2, t, 'neural', e2.s.atk * wEp);
+        // its projectile (an AttachToTarget) strikes EEL_THUNDER_FALL s after it reached (until 2026-12-11 at once)
+        attachShot(b2, e2, t, null, (x, y) => {
+          b2.fx('explode', { x, y, r: 0.5, kind: 'aceelThunder', id: e2.id });
+          hurt(b2, e2, t, e2.s.atk * wAtk, 'arts', { canDodge: true, tags: ['aceelThunder'] });
+          if (t.alive) elem(b2, e2, t, 'neural', e2.s.atk * wEp);
+        }, { turns: pulseTurns(1, EEL_THUNDER_EVERY, EEL_THUNDER_FALL).first });
       },
     },
   ];
