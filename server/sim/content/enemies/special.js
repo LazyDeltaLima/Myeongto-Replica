@@ -16,7 +16,7 @@ import {
   reborn, frontGuard, faceMove, unbalanced, skill, kitEp, kitPrisoner, kitStun3,
 } from './archetypes.js';
 import { hypot, roundHalfEven } from '../../detmath.js';
-import { enemyShot, shotSpeed } from '../../ai.js';
+import { enemyShot, shotSpeed, enemyCastStand } from '../../ai.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
 /** @import { AttackProfile } from '../../ai.js' */
@@ -849,6 +849,47 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
     reborn({ dur: T(ab, 'reborn.duration') ?? 0, invincible: T(ab, 'reborn.invincible') ?? 0 })],
   enemy_10099_crvln: kitEp('neural', 'inside.attack@ep_damage_ratio'), // 反派阵营角色 · neural on hit
   enemy_10116_ymgtop: (ab) => {                                     // 水遁忍者 · spinning phase (SILENCE): phys AoE every s; 失衡 stops it
+    // 2026-12-12 (공식 클라에서 확인 — buff templates ymgtop_m0_s[switch_mode], ymgtop_m1_t[end_rotate], ymgtop_a[switch_mode];
+    // the prefab's Modes/M1 Talents/EndRotate, Talents/RotateDamage, Talents/ProtectionTime and Skills/BeginAnim, Default's
+    // Skills/EndAnim; Nodes.TriggerEnemySkill → Enemy.TriggerEnemySkill): the cast's buff switches to M1 at once (restarting
+    // the state machine) and casts BeginAnim — the enemy stands for its Skill_Begin; M1 attaches end_rotate, a buff of
+    // `rotate_duration` s whose end (ON_BUFF_FINISH, at the end of the enemy's buff tick) switches back to the first mode and
+    // casts EndAnim (`_interruptCurAbility`, silence ignored): it stands for its Skill_End. A 失衡 ending does the same
+    // (ON_BEFORE_EXIT_UNBALANCED_STATE, the cast's name from the blackboard: EndAnim). Each switch is skipped while the mode
+    // attached less than `protection_duration` s ago (ymgtop_t[protection], a passive of both modes). The damage is
+    // M1's rotate_trigger, `interval` s from the switch (`waitFirstTriggerInterval`). Until 2026-12-12 the kit switched in its
+    // next tick, never stood for either clip, and its damage kept the second it had counted since it was born
+    const prot = T(ab, 'ProtectionTime.protection_duration') ?? 0;
+    const begin = ab.sk.BeginAnim, end = ab.sk.EndAnim;
+    const S = { protUntil: 0 };
+    /** The enemy switches to `m` (M1 / null) and protects that mode for `prot` s. @param {Battle} b @param {Unit} e @param {string | null} m */
+    const switchTo = (b, e, m) => {
+      mode(b, e, m);
+      setForm(b, e, m);
+      /** @type {AttackProfile} */ (e.profile).noAttack = m === 'M1';
+      S.protUntil = b.time + prot;
+    };
+    /**
+     * The forced cast of `s` (BeginAnim / EndAnim — TriggerEnemySkill, `_interruptCurAbility`; Enemy.TriggerEnemySkill: a
+     * stunned enemy's state lets no cast out): it stands for the clip. Named no ability — the view plays the clip from the form
+     * (render/units.js FORMS 'M1' change / leave).
+     * @param {Battle} b @param {Unit} e @param {AbSkill | undefined} s
+     */
+    const castAnim = (b, e, s) => {
+      if (!s?.cast || e.s.flags.stun) return;
+      const dur = castLength(e, s.cast, s.bb);
+      enemyCastStand(b, e, dur);
+      e.mem.ab.casting = dur > 0 ? { a: { cd: 0, left: 0 }, cast: s.cast, until: b.time + dur, open: false } : null;
+    };
+    /** The spin ends (end_rotate's end, a 失衡's): back to the first mode, standing for EndAnim. @param {Battle} b @param {Unit} e */
+    const stop = (b, e) => {
+      if (e.mode !== 'M1' || !e.alive || b.time < S.protUntil - 1e-9) return;
+      b.removeBuff(e, 'ab:endRotate');
+      switchTo(b, e, null);
+      b.fx('enemySkillEnd', { x: e.x, y: e.y, id: e.id, ability: 'SwitchModeTrigger' });   // (its loop's ctrlStop)
+      if (e.findBuff('ab:spinFx')) b.removeBuff(e, 'ab:spinFx');
+      castAnim(b, e, end);   // EndAnim (the view plays its Skill_End from the form)
+    };
     /** @type {EnemyAbility} */
     const spin = {
       sil: true, cd: ab.sk.SwitchModeTrigger ? ab.sk.SwitchModeTrigger.cd : 60, icd: ab.sk.SwitchModeTrigger ? ab.sk.SwitchModeTrigger.icd : 10,
@@ -861,17 +902,21 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
       // (2026-11-26) the cast names its ability (fx 'enemySkill' SwitchModeTrigger: its START bank e_atk_spngtptrnd, a loop the
       // spin's end stops — ymgtop_m1_a[end_loop_audio]'s ymgtop_rotate_finish is its ctrlStop, 공식 클라에서 확인)
       fire(b, e, a) {
-        a.until = b.time + (T(ab, 'EndRotate.rotate_duration') ?? 0);
         a.from = b.time;
         b.fx('enemySkill', { x: e.x, y: e.y, id: e.id, ability: 'SwitchModeTrigger', n: 1 });
         b.fx('telegraph', { x: e.x, y: e.y, r: 1, kind: 'spin', id: e.id });
+        if (b.time < S.protUntil - 1e-9) return;   // switch_mode's CheckContainsBuff ymgtop_t[protection]
+        switchTo(b, e, 'M1');
+        a._acc = 0;   // rotate_trigger: its first damage `interval` s after the switch
+        b.addBuff(e, { key: 'ab:endRotate', duration: T(ab, 'EndRotate.rotate_duration') ?? 0, onExpire: ({ battle, unit }) => stop(battle, unit) });
+        castAnim(b, e, begin);   // BeginAnim (the view plays its Skill_Begin from the form)
       },
       iv: T(ab, 'RotateDamage.interval') ?? 1,
       // "每秒对半径1.0范围内的所有我方单位造成…（无视迷彩，不可对空），自身受阻止攻击类异常效果影响期间无法造成此伤害": an area
       // selection, skipped while 晕眩 / 冻结 / 浮空 (flag stun), 沉睡 or 缴械 hold it (PRTS 异常效果 §阻止攻击; until 0.1.3 it spun on);
       // 不可对空: never a flying ally (the 炎佑 dragon — until 0.2.1 it was hit)
-      tick(b, e, a) {
-        if (!(/** @type {number} */ (a.until) > b.time) || e.s.flags.stun || e.s.flags.sleep || e.s.flags.disarm) return;
+      tick(b, e) {
+        if (e.mode !== 'M1' || e.s.flags.stun || e.s.flags.sleep || e.s.flags.disarm) return;
         let n = 0;
         // (2026-11-26, 공식 클라에서 확인) each unit hit takes ymgtop_m1_t[rotate_attack], whose CreateEffect puts
         // enemy_ymgtop_attack_hit_01 on it — the moment of that damage (render: the binding's buffFx of that key)
@@ -881,19 +926,14 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
       },
     };
     // 漩涡形态 "不进行普通攻击" (PRTS 天赋): no blocked attack while it spins (until 0.1.3 its blocker took both)
-    // (the mode M1 while it spins — ymgtop_m0_s[switch_mode] SwitchMode 1, back to the first at ymgtop_m1_t[end_rotate] or
-    // as 失衡 ends it: its Default attack attaches ready again)
+    // (the mode M1 while it spins, back to the first at end_rotate's end or as 失衡 ends it: its Default attack attaches
+    // ready again — switchTo / stop above)
     // the view's clips follow the mode (render/units.js FORMS 'M1'): BeginAnim's Skill_Begin into the hooker's Skill_Loop
     // (Idle / Move / Default), Skill_End (Default's EndAnim) as it comes back
     /** @type {EnemyAbility} */
     const noAtk = {
       tick(b, e) {
-        const on = /** @type {number} */ (spin.until) > b.time;
-        /** @type {AttackProfile} */ (e.profile).noAttack = on;
-        if (mode(b, e, on ? 'M1' : null)) {
-          setForm(b, e, on ? 'M1' : null);
-          if (!on) b.fx('enemySkillEnd', { x: e.x, y: e.y, id: e.id, ability: 'SwitchModeTrigger' });   // (its loop's ctrlStop)
-        }
+        const on = e.mode === 'M1';
         // 2026-11-26 (공식 클라에서 확인 — M1's Talents/RotateEffect ymgtop_m1_t[rotate_effect]: every 0.1 s `timer_count` +0.1,
         // from `timer_threshold` 0.5 in M1 — CheckCanUseAtkOrCbt — it holds ymgtop_m1_t[rotate_effect_core], whose
         // overrideEffectKey enemy_ymgtop_skill_01_buff_01 is the spin's effect; it finishes that buff while the enemy cannot
@@ -903,7 +943,11 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
         else if (!fx && e.findBuff('ab:spinFx')) b.removeBuff(e, 'ab:spinFx');
       },
     };
-    return [spin, noAtk, unbalanced((b, e) => { if (/** @type {number} */ (spin.until) > b.time) { spin.until = 0; b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'spinStop' }); } })];
+    return [spin, noAtk, unbalanced((b, e) => {
+      if (e.mode !== 'M1' || b.time < S.protUntil - 1e-9) return;
+      b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'spinStop' });
+      stop(b, e);
+    })];
   },
   enemy_10118_ymgprc: (ab) => {                                      // 澪 · double hits; 寒晖: every 4th attack (spCost 3) is a ×1.5 double hit
     const scale = (ab.sk.PowerAttack && ab.sk.PowerAttack.bb.atk_scale) || 1;

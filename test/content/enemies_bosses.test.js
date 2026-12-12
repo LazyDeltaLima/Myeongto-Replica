@@ -960,8 +960,29 @@ test(`${nm('enemy_9007_acelem')}: the host retreating ends the attachment on the
   h.run(1.5);
   assert.ok(host.findBuff('ab:parasite') && e.s.flags.selfBound, 'attached');
   h.b.retreat(host, { reason: 'test' });
-  h.step();
   assert.ok(!e.s.flags.selfBound && e.form === null, 'Entity.OnFinish clears the host\'s buffs: to_parasitic finishes at once');
+  checkInvariants(h.b);
+});
+
+// official client (enemy_acelem[to_parasitic] ON_BUFF_FINISH → TriggerAbility Reborn, `_castDirectly` off: the ability's own
+// CastToTarget, no state of the enemy's; its ON_CAST_END acelem_reborn restarts the state machine — docs/rules/sim.md
+// 「버프 끝 표시와 다음 버프 검사」 적 키트): it does not stand for the clip Start, but a Combat cast begun during it is cut as it
+// ends and begins again. Until 2026-12-12 a block right after the end attached it again 1.2 s later.
+test(`${nm('enemy_9007_acelem')}: after an attachment ends, a cast on a new block during Reborn's Start is cut as Reborn ends and begins again`, () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+  h.step();
+  const e = put(h, 'enemy_9007_acelem', [9, 5]);
+  const host = h.unit('t_wall');
+  h.run(1.5);
+  assert.ok(host.findBuff('ab:parasite'), 'attached');
+  h.b.addBuff(host, { key: 't:noBlock', flags: { noBlock: true } });
+  h.b._unblock(e);
+  h.runUntil(() => e.form === null, 2);
+  const t0 = h.b.time;
+  h.b.removeBuff(host, 't:noBlock');   // blocked again at once
+  h.runUntil(() => host.findBuff('ab:parasite'), 5);
+  const t = h.b.time - t0;
+  assert.ok(Math.abs(t - 2.2) < 0.15, `attached again ${t} s after the end: Reborn's 1 s, then the whole 1.2 s cast`);
   checkInvariants(h.b);
 });
 
@@ -2310,6 +2331,47 @@ test(`${nm('enemy_10116_ymgtop')}: 漩涡形态 — no normal attack on its bloc
   const t0 = w.stats.taken;
   h.run(2.5);
   assert.equal(w.stats.taken, t0, 'stunned: no spin damage');
+});
+
+/** |a − b| ≤ eps (absolute). */
+const within = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} vs ${b}`);
+// official client (buff templates ymgtop_m0_s[switch_mode] / ymgtop_m1_t[end_rotate], Modes/M1 Talents/EndRotate, Skills/BeginAnim,
+// Default's Skills/EndAnim — docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」 적 키트): the cast switches to M1 at once and the
+// enemy stands for BeginAnim's Skill_Begin; end_rotate ends `rotate_duration` s later and it stands for EndAnim's Skill_End.
+// Until 2026-12-12 it walked on through both and its spin damage kept the second it had counted since it was born.
+test(`${nm('enemy_10116_ymgtop')}: it stands for Skill_Begin as the spin starts and for Skill_End as end_rotate ends it`, () => {
+  const key = 'enemy_10116_ymgtop', begin = E[key].skillCast.beginanim.dur, end = E[key].skillCast.endanim.dur;
+  const dur = tb(key, 'EndRotate.rotate_duration');
+  const h = arena({ units: [] });
+  h.step();
+  const e = put(h, key, [10, 7], { mods: { speedMul: 0.02 } });
+  e.hp = e.s.maxHp = 1e9;
+  h.runUntil(() => e.mode === 'M1', 30);
+  const t1 = h.b.time, x1 = e.x;
+  h.runUntil(() => Math.abs(e.x - x1) > 1e-12, 5);
+  within(h.b.time - t1, begin, 0.07, 'it walks on once Skill_Begin is over');
+  h.runUntil(() => e.mode !== 'M1', dur + 5);
+  within(h.b.time - t1, dur, 0.07, 'end_rotate ends at the end of its buff tick');
+  const t2 = h.b.time, x2 = e.x;
+  h.runUntil(() => Math.abs(e.x - x2) > 1e-12, 5);
+  within(h.b.time - t2, end, 0.07, 'it stands for Skill_End');
+  checkInvariants(h.b);
+});
+
+test(`${nm('enemy_10116_ymgtop')}: the first spin damage comes ${tb('enemy_10116_ymgtop', 'RotateDamage.interval')} s after the switch to M1`, () => {
+  const key = 'enemy_10116_ymgtop', iv = tb(key, 'RotateDamage.interval');
+  for (const late of [0.3, 0.6]) {
+    const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 6 }] });
+    h.step();
+    const e = put(h, key, [10, 7]);
+    // a stun holds the cast `late` s past its cooldown: the switch comes that far into the enemy's own second
+    h.run(skb(key, 'SwitchModeTrigger').initCooldown - 0.2);
+    h.b.applyStatus(e, 'stun', { duration: 0.2 + late, force: true });
+    h.runUntil(() => e.mode === 'M1', 30);
+    const t1 = h.b.time, w = h.unit('t_wall');
+    h.runUntil(() => w.stats.taken > 0, 5);
+    within(h.b.time - t1, iv, 0.07, `the first damage (the switch ${late} s late)`);
+  }
 });
 
 test(`${nm('enemy_10118_ymgprc')}: double hits; after ${skb('enemy_10118_ymgprc', 'PowerAttack').spCost} attacks the next double hit is ×${skb('enemy_10118_ymgprc', 'PowerAttack').bb.atk_scale}`, () => {

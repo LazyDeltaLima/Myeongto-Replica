@@ -5,7 +5,7 @@ import { periodicDamage } from '../../damage.js';
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { hypot } from '../../detmath.js';
 import {
-  stOf, T, elem, hurt, targetsNear, areaAllies, areaAlliesInTiles, targetAndArea, byPriority, setForm, onTerrain, canCast, mode,
+  stOf, T, elem, hurt, targetsNear, areaAllies, areaAlliesInTiles, targetAndArea, byPriority, setForm, onTerrain, canCast, mode, watchDeaths,
   castStrikeAt, remainingRoute, spawnChildren,
   attachShot,
 } from './helpers.js';
@@ -36,6 +36,8 @@ const PARASITE_SPREAD = 1000;
 const CHECK_BLOCK_INTERVAL = 0.2;
 /** 假想敌：淤困: its Combat cast — the length of its clip Parasitic (enemy_9007_acelem.skel), which has no OnAttack event. */
 const PARASITIC_CLIP = 1.2;
+/** 假想敌：淤困: its Reborn cast after an attachment ends — the length of its clip Start (`_timeMode` FROM_ANIMATION). */
+const REBORN_CLIP = 1;
 
 // ---------------------------------------------------------------------------------------------------------------
 // kits
@@ -216,7 +218,14 @@ function ensureParasiteHook(b) {
  * (`CombatState.OnEnter`); while it runs the state waits (`OnTick` returns while the ability casts), so losing the block does
  * not cut it — it lands on the operator it started on, who must still be on the field; a stun switches the state and
  * `OnExit` interrupts it (so does a freeze, a levitation or the palsy halt).
- * @typedef {EnemyAbility & { host: Unit | null, checkBlock: boolean, castOn: Unit | null, castEnd: number }} ParasiteAb
+ * When the attachment ends (to_parasitic's ON_BUFF_FINISH: SwitchMode 0, then `TriggerAbility` Reborn with `_castDirectly`
+ * off — 2026-12-12, 공식 클라에서 확인: `Nodes.TriggerAbility.Execute` calls the ability's own `CastToTarget`, not the enemy's
+ * state machine as `TriggerEnemySkill` does, and `Enemy.States.MoveState.OnTick` asks for no casting ability), it walks on
+ * at once while its Default mode's Reborn plays the clip Start (REBORN_CLIP); as that cast ends (`BuffToOwner` ON_CAST_END
+ * acelem_reborn: SwitchMode 1, then 0, both restarting the state machine) a Combat cast begun meanwhile is cut, and a
+ * blocked one begins again. Its host leaving the field ends the attachment on the spot (`Entity.OnFinish` →
+ * `BuffContainer.Clear`: our host's buffs go without their ends, so its removal is watched — `otherDeath`).
+ * @typedef {EnemyAbility & { host: Unit | null, checkBlock: boolean, castOn: Unit | null, castEnd: number, rebornEnd: number }} ParasiteAb
  * @type {AbKit}
  */
 function kitParasite(ab) {
@@ -278,13 +287,18 @@ function kitParasite(ab) {
     // back to the prefab's mode Default (to_parasitic's ON_BUFF_FINISH SwitchMode 0); a silent 'phase' (render/fx/kinds.js)
     e.form = null;
     b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'detached', form: null });
+    a.rebornEnd = b.time + REBORN_CLIP;
   };
   return [taunt(-1), {
+    spawn(b, e, /** @type {ParasiteAb} */ a) { a.rebornEnd = -Infinity; watchDeaths(b, e); },
+    otherDeath(c, b, e, a) { const p = /** @type {ParasiteAb} */ (a); if (p.host && c.unit === p.host) detach(b, e, p); },
     tick(b, e, /** @type {ParasiteAb} */ a) {
       // the host leaving the field ends to_parasitic (INFINITY, on the host) at once: Entity.OnFinish → BuffContainer.Clear
       // finishes each of its buffs, and the finish switches this enemy back
       if (a.host && !(a.host.alive && a.host.deployed)) detach(b, e, a);
       if (a.host) return;
+      // Reborn's end restarts its state machine: a Combat cast begun during the clip is cut (CombatState.OnExit)
+      if (b.time >= a.rebornEnd - 1e-9 && a.rebornEnd > -Infinity) { a.rebornEnd = -Infinity; if (a.castOn) { a.castOn = null; setForm(b, e, null); } }
       if (a.castOn) {
         const t = a.castOn;
         // (stun covers freeze and levitate — their statuses set it —; the palsy halt is the other state that interrupts)

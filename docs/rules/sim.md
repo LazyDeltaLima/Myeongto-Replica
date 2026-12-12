@@ -3460,6 +3460,16 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   적 키트(2026-12-12 — 이 모드 적 프리팹에서 닿는 템플릿 가운데 끝 표시되는 버프에 ON_BUFF_FINISH가 있는 것): 가상적: 정체(`enemy_9007_acelem`)의
   기생 — 숙주의 `enemy_acelem[to_parasitic]`은 제 트리거(0.03초)가 출처가 죽었으면, 파생 `[check_block]`(붙은 때부터 0.2초)이 숙주가 더 막지 않으면
   끝 표시하므로 기생의 끝(모드 Default로)은 숙주의 그 버프 틱 끝이다 — 우리 숙주 버프 'ab:parasiteCheck'(전에는 정체의 키트 틱·죽음 그 자리에서).
+  그 끝의 `TriggerAbility` Reborn은 `_castDirectly`가 꺼져 능력 자신의 `CastToTarget`을 부른다(2026-12-12, 공식 클라에서 확인 — `Nodes.TriggerAbility.Execute`;
+  `TriggerEnemySkill`처럼 적의 상태 기계를 거치지 않고, `Enemy.States.MoveState.OnTick`은 시전 중인 능력을 묻지 않음): 정체는 `Start`(1초) 동안 서지 않고 걷는다.
+  그 시전 끝(`BuffToOwner` ON_CAST_END `acelem_reborn` — 모드 1 → 0, 둘 다 상태 기계 재시작)에 그사이 막혀 시작한 기생 시전(Combat)이 끊기고 다시 시작한다
+  (`element.js kitParasite` `rebornEnd`; 전에는 끝난 바로 뒤 막히면 1.2초 뒤 다시 붙음). 숙주가 필드를 떠나면(`Entity.OnFinish` → `BuffContainer.Clear`) 그 자리에서 끝난다 —
+  우리 엔진은 떠나는 아군의 버프를 끝 사건 없이 버리므로 키트가 그 퇴장을 지켜봄(`otherDeath`; 전에는 정체의 다음 키트 틱).
+  수둔 닌자(`enemy_10116_ymgtop`)의 회전 — 시전 버프 `ymgtop_m0_s[switch_mode]`가 그 자리에서 M1로 바꾸고(상태 기계 재시작) `BeginAnim`을 시전해(`TriggerEnemySkill`
+  `_interruptCurAbility`) `Skill_Begin` 동안 서고, M1의 패시브 `ymgtop_m1_t[end_rotate]`(`rotate_duration` 60초)의 끝(그의 버프 틱 끝)이 첫 모드로 되돌리고 `EndAnim`을
+  시전해 `Skill_End` 동안 선다; 失衡이 끝날 때(`ymgtop_a[switch_mode]` ON_BEFORE_EXIT_UNBALANCED_STATE)도 같다. 모드가 붙은 지 `protection_duration`(1초) 안이면
+  (`ymgtop_t[protection]`, 두 모드의 패시브) 전환하지 않는다. 회전 피해(`rotate_trigger`)는 전환부터 `interval`(1초)마다(`special.js` 'ab:endRotate'; 전에는 키트 틱에서
+  전환하고 두 클립 동안 걸었으며, 피해는 태어난 때부터 센 초에 맞춰 났다). 두 시전은 능력 이름 사건을 내지 않는다(화면은 모드 전환으로 두 클립을 틂).
   축제 재즈 연주가(`enemy_10034_cnvsax`) 狂欢式演奏 — 채널 버프 `enemy_cnvsax[cd]`는 침묵으로 꺼질 때(ON_BUFF_DISABLE) 끝 표시되고 그 끝이 시전을 끊으므로
   침묵 뒤 그의 버프 틱 끝에 채널이 끝난다(전에는 다음 0.5초 타격 때). 자로, '늑대 군주'(`enemy_1535_wlfmster`) 溶血骇惧 — `enemy_wlfmster_damage_record`가
   HP 변화마다(ON_APPLIED_MODIFIER) 기록보다 `hp_ratio_offset` 넘게 줄었으면 끝나고, 그 끝이 모든 오퍼레이터에 `enemy_wlfmster_remove_cage`를 주어 우리 굴레
@@ -3481,8 +3491,7 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
 - 남은 차이(공식 동작은 앎): ① (풀림 2026-12-12 — 위 「버프 목록의 차례」; 재발 방지: `test/sim/remove-buff.test.js` 「event priority …」.)
   ② 엔진에 사건이 없는 버프 그릇 사건(배치·자리 이동 `OnOwnerBorn`·`OnOwnerLocate` — 새로 서는 유닛이나 버프를 다 지우는 이동이라 기다리는 끝이 없음, 부활
   `OnOwnerReborn`·소환물 모드 전환 `allyMode` 등 키트가 하는 사건)은 검사하지 않는다 — 끝은 늦어도 그 유닛의 다음 버프 틱. ③ `removeBuff`를 쓰는 키트 가운데
-  공식 끝이 `FinishBuffsById`·`FinishBuff`인데 끝 사건(소리·이펙트·다른 버프)을 그 자리에서 내는 것 — 위 키트와 방패 말고는 아직 옮기지 않았다(남은 일, bundles 줄:
-  수둔 닌자 `ymgtop_m1_t[end_rotate]`). 슈(`char_2025_shu`) S3의 `[enemy][leave]` → `[enter]` 끝(수 −1)은 칸 사건 셈으로 옮김(diy.md 「선발 추가 슈·리·유넥티스·에벤홀츠」 「땅 위 적」 셈). 블레이즈 디 이그나이팅 스파크 재능 되살아남의 기절은 끝 사건이 아니다 —
+  공식 끝이 `FinishBuffsById`·`FinishBuff`인데 끝 사건(소리·이펙트·다른 버프)을 그 자리에서 내는 것 — 적 템플릿 대조(2026-12-12)에서 찾은 것은 위 키트로 모두 옮겼다. 슈(`char_2025_shu`) S3의 `[enemy][leave]` → `[enter]` 끝(수 −1)은 칸 사건 셈으로 옮김(diy.md 「선발 추가 슈·리·유넥티스·에벤홀츠」 「땅 위 적」 셈). 블레이즈 디 이그나이팅 스파크 재능 되살아남의 기절은 끝 사건이 아니다 —
   `blaze2_t_2[reborn_state][trigger]`(HP 가득)가 능력 `blaze2[to_default_state]`를 바로 시전하고 그 블랙보드를 `CauseStun`에 넘김; 끝 사건은
   `blaze2_switchbegin[inv]`의 `OnRallyPointLikeReborn`(전역·덱 버프를 다시 붙임)뿐이고, 우리는 쓰러질 때 버프를 지우지 않아 다시 붙일 것이 없다(쓰러질 때의
   `ClearAllBuffs`는 bundles 줄).
@@ -3495,7 +3504,9 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   `test/content/op_morphs.test.js` 「S2 闹钟静悄悄 …」, `test/sim/remove-buff.test.js` 「a broken shield …」, `test/content/kits_alt_t4.test.js` 「泥岩 沃土予身 …」,
   `test/sim/feedback3-stunsp.test.js` 「洛洛 S2: the overload is off with the skill …」, `test/content/kits_alt_t6.test.js` 「6_17 耀骑士临光 S2 …」(스킬 동안 쓰러짐),
   `test/content/kits_t4.test.js` 「寒芒克洛丝: S2 counts a dodged shot …」, `test/content/enemies_bosses.test.js` 「…假想敌：淤困: harder to target …」·
-  「…扎罗，“狼之主” …」, `test/content/enemy-skill-proj-wait.test.js` 「节日爵士乐手: a silence ends the channel …」.
+  「…扎罗，“狼之主” …」, `test/content/enemy-skill-proj-wait.test.js` 「节日爵士乐手: a silence ends the channel …」,
+  `test/content/enemies_bosses.test.js` 「…水遁忍者: it stands for Skill_Begin …」·「…水遁忍者: the first spin damage comes …」·「…假想敌：淤困: after an attachment ends …」·
+  「…假想敌：淤困: the host retreating ends the attachment on the spot …」.
 
 ### 凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至의 새 (2026-12-11; 공중 적은 upstream PR #749 일부)
 

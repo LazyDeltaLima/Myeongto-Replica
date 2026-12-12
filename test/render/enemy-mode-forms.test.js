@@ -125,7 +125,9 @@ test('水遁忍者: its spin opens on Skill_Begin, stands and walks in Skill_Loo
   assert.equal(v.actor.roles.move.loop, 'Skill_Loop', 'it walks spinning');
   frames(v, assets.enemies[YMGTOP].spine.animations.Skill_Begin);
   assert.equal(v.actor.current, 'Skill_Loop', 'then the hooker\'s Skill_Loop');
-  // 失衡 stops it (the kit's unbalanced: pushed, as in content/enemies_bosses.test.js)
+  // 失衡 stops it (the kit's unbalanced: pushed, as in content/enemies_bosses.test.js) — once M1 is past its
+  // ymgtop_t[protection] second (a 失衡 ending inside it leaves the spin on)
+  play(h, e, v, 1);
   h.b.push(e, e.s.massLevel - 2, { from: { x: e.x - (1), y: e.y } });
   const r2 = play(h, e, v, 1);
   assert.deepEqual(r2.forms, [[null, 'Skill_End']], 'the spin ends: back to its first mode on EndAnim\'s Skill_End');

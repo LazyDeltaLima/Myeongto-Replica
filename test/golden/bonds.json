@@ -246,7 +246,7 @@
       "hooks": [1,30,2331,159,159,302,329,182,21,23,14,13,0,3410,226,18,19,0,1,21,5,3,0],
       "events": {"atk":179,"castHit":6,"deploy":11,"die":23,"dmg":325,"engage":5,"face":5,"fx":53,"layer":5,"skill":27,"spawn":27,"status":122,"swing":171,"tplfx":4},
       "fx": {"beam":2,"blink":2,"burst":3,"charges":13,"devour":4,"dilemma":2,"frostNova":6,"garrison":5,"kitHit":1,"phase":3,"swordRain":6,"swordStorm":4,"teleport":2},
-      "snaps": "f67bf49d d7892d0f db18d326 c96d5bbc 202b75a7 6113eb8f 0c580737 29dbd0d8"
+      "snaps": "f67bf49d d7892d0f db18d326 02fd71db f580f092 cca80fb4 fac18070 19630f17"
     },
     "bond-emptyShip-low": {
       "about": "协防干员 low: tier 1 layers 1; chess_char_4_01_a chess_char_4_04_a chess_char_2_14_a chess_char_3_10_a chess_char_3_20_a chess_char_3_21_a chess_char_4_02_a chess_char_4_06_a",
