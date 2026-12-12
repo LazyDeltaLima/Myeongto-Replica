@@ -15,6 +15,7 @@ import { attackWindup, attackStand, interruptEnemyCast, enemySwingTurn } from '.
 import { canTargetEnemy } from '../../server/sim/targeting.js';
 import { MOVE_SCALE } from '../../server/sim/constants.js';
 import { leftTheTables } from '../helpers/act3LeftTables.js';
+import { silenceMismatches } from '../helpers/enemySilence.js';
 
 const E = JSON.parse(fs.readFileSync(new URL('../../data/enemies.json', import.meta.url), 'utf8'));
 const W = JSON.parse(fs.readFileSync(new URL('../../data/waves.json', import.meta.url), 'utf8'));
@@ -93,17 +94,24 @@ test('stats-only enemies attach no ability and fight with their data stats', () 
 // SILENCE-flagged blast too (community report of 2026-10-06, item 10; DESIGN §25.18.2)
 const SILENCE_BY_TEMPLATE = new Set(['enemy_1267_nhpbr', 'enemy_1267_nhpbr_2']);
 
-test('沉默: exactly the abilities whose handbook line is SILENCE-flagged can be silenced (every authored enemy), plus the ones whose client template checks it', () => {
+// maintainer decision 2026-12-13: a skill's 沉默 follows its prefab's `_ignoreSilence` (EnemySkill.CheckAvailable), not the
+// handbook line (until then 无胄盟清扫小队's PowerAttack, 假想敌：丛生's Critical … cast while silenced)
+test('沉默: a prefab skill is silenceable unless its EnemySkill has _ignoreSilence; a talent exactly when its handbook line is SILENCE-flagged (every authored enemy), plus the ones whose client template checks it', () => {
   const h = arena();
   h.step();
+  let skills = 0;
   for (const key of [...Object.keys(KITS), ...Object.keys(BOSS_KITS)].filter((k) => E[k])) {   // (规程's own: its season test)
     const e = put(h, key, [10, 7]);
-    const data = E[key].abilities.some((a) => a.format === 'SILENCE') || SILENCE_BY_TEMPLATE.has(key);
-    const kit = !!(e.mem.ab && e.mem.ab.list.some((a) => a && (a.sil || a.silAware)));
-    assert.equal(kit, data, `${nm(key)}: ${E[key].abilities.map((a) => `[${a.format}]${a.text}`).join(' / ')}`);
+    const bad = silenceMismatches(e, E[key], SILENCE_BY_TEMPLATE.has(key));
+    assert.ok(!bad.length, `${nm(key)} — docs/rules/sim.md 「적 스킬 = 일반 공격 차례」 침묵: ${bad.join('; ')} (${E[key].abilities.map((a) => `[${a.format}]${a.text}`).join(' / ')})`);
+    skills += e.mem.ab ? e.mem.ab.list.filter((a) => a && a.name != null && e.mem.ab.sk[a.name]?.cast).length : 0;
     h.b.kill(e, null);
     if (e.alive) { for (const a of e.mem.ab.list) a.state = 'form2'; h.b.kill(e, null); }
   }
+  assert.ok(skills > 50, `prefab skills seen: ${skills}`);
+  // 无胄盟清扫小队's PowerAttack (no _ignoreSilence) holds while silenced: its prefab says so, its handbook line is NORMAL
+  const sw = put(h, 'enemy_1183_mlasrt', [10, 7]);
+  assert.ok(!E.enemy_1183_mlasrt.abilities.some((a) => a.format === 'SILENCE') && sw.mem.ab.list.some((a) => a && a.name === 'PowerAttack' && a.sil));
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1678,7 +1686,9 @@ test(`${nm('enemy_1183_mlasrt')}: PowerAttack — after 3 attacks a Skill cast w
   assert.equal(e.stats.attacks, sk.spCost);
 });
 
-test(`${nm('enemy_10118_ymgprc')}: 寒晖 PowerAttack — after 3 attacks a Skill cast hitting its blocker twice × atk_scale; plain attacks hit twice × 1`, () => {
+// the second hit at the clip's second OnAttack (`_additionalTimes` 1, `_waitAttackEventForAllAttacks`: skillCast `hits`) — until
+// 2026-12-13 both at the first
+test(`${nm('enemy_10118_ymgprc')}: 寒晖 PowerAttack — after 3 attacks a Skill cast hitting its blocker twice × atk_scale, at the clip's two OnAttack frames; plain attacks hit twice × 1`, () => {
   const key = 'enemy_10118_ymgprc', sk = skb(key, 'PowerAttack');
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], hooks: ['damaged'], captureNoisy: true });
   h.step();
@@ -1688,8 +1698,12 @@ test(`${nm('enemy_10118_ymgprc')}: 寒晖 PowerAttack — after 3 attacks a Skil
   assert.deepEqual(mine().map((c) => Math.round(c.amount)), Array(2 * sk.spCost).fill(Math.round(e.s.atk)));
   h.runUntil(() => fxOf(h, e, 'enemySkill').length > 0, 20);
   const t0 = h.b.time, n0 = mine().length;
-  h.runUntil(() => mine().length >= n0 + 2, 5);
+  h.runUntil(() => mine().length >= n0 + 1, 5);
   within(h.b.time - t0, strikeOf(e, 'PowerAttack'), 0.07, 'at the Skill clip\'s OnAttack');
+  const t1 = h.b.time, c = e.mem.ab.sk.PowerAttack.cast;
+  assert.ok(c.allEv && c.hits.length === 2 && c.hits[1] > c.hits[0], 'data: the clip\'s two OnAttack frames');
+  h.runUntil(() => mine().length >= n0 + 2, 5);
+  within(h.b.time - t1, (c.hits[1] - c.hits[0]) * castLen(e, 'PowerAttack') / c.dur, 0.07, 'the second hit at the clip\'s second OnAttack');
   assert.deepEqual(mine().slice(n0).map((c) => Math.round(c.amount)), [1, 1].map(() => Math.round(e.s.atk * sk.bb.atk_scale)));
 });
 
@@ -3368,8 +3382,8 @@ test(`${nm('enemy_1512_mcmstr')}: melee ×${tb('enemy_1512_mcmstr', 'combat.atta
   assert.equal(h.result().perPlayer.p1.coins, 4);
 });
 
-/** 杰斯顿's ArmorPiercing `_triggerDelta` (the prefab's MultiMeleeAttack), s. */
-const PIERCE_DELTA_S = 0.2;
+/** 杰斯顿's ArmorPiercing `_triggerDelta` (the prefab's MultiMeleeAttack, data skillCast `delta`), s. */
+const PIERCE_DELTA_S = E.enemy_1516_jakill.skillCast.armorpiercing.delta;
 // archetypes.js spSkill with the enemy's one SP (공식 클라에서 확인 — Modes/Default/Skills/IronSandStorm, Modes/R/Skills/ArmorPiercing):
 // until 2026-12-13 the (sp+1)-th normal attack stunned / hit twice with the Attack clip and timing
 test(`${nm('enemy_1516_jakill')}: 狱警 — RES +${tb('enemy_1516_jakill', 'enhance.magic_resistance')}, ranged arts; after 3 attacks an IronSandStorm cast whose shots stun and hit ${skb('enemy_1516_jakill', 'ironsandstorm').bb.max_target} units; KO frees every prisoner and empties the SP`, () => {

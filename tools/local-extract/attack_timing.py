@@ -681,8 +681,11 @@ def base_roles(sub, root, base):
 
 
 # EnemySkill MonoBehaviour field → output key (its family mask, whether the main attack's cooldown restarts as its cast
-# ends and with what `waitFirstPeriod`)
-SKILL_FIELDS = {'_familyMask': 'family', '_resetMainAbilityCdWhenCastEnd': 'resetMain', '_resetCdWaitFirstPeriod': 'waitFirst'}
+# ends and with what `waitFirstPeriod`, whether a silence or a stun leaves it castable — `_ignoreSilence`, which
+# `EnemySkill.CheckAvailable` reads before `isSilencedOrStunned` —, and whether its ability is of the ATTACK family —
+# `_castLikeAttack`, `EnemySkill.AssignData` → `get_familyGroup`: ATTACK, else SKILL; a palsy cuts an ATTACK one's spell)
+SKILL_FIELDS = {'_familyMask': 'family', '_resetMainAbilityCdWhenCastEnd': 'resetMain', '_resetCdWaitFirstPeriod': 'waitFirst',
+                '_ignoreSilence': 'ignoreSil', '_castLikeAttack': 'likeAttack'}
 
 
 def group_kind(d):
@@ -763,6 +766,15 @@ def cast_fields(d, by_pid, depth=0, by_go=None):
     # — 1 its target, 0 not at all: 萨卡兹子裔工匠's charge_gunctrl, “自在”'s ShieldBurst); the view turns a channel by it
     if a and 'face' in a:
         rec['face'] = a['face']
+    # a MultiMeleeAttack / MultiRangedAttack: its spells after the first (`_additionalTimes` → `times`), `_triggerDelta` apart
+    # (`delta`, × the cast's scale — MultiRangedAttack.OnWaitForTriggerDelta), or each at the clip's next OnAttack event
+    # instead (`_waitAttackEventForAllAttacks` → `allEv` 1)
+    if a and isinstance(d.get('_additionalTimes'), (int, float)) and d['_additionalTimes'] > 0:
+        rec['times'] = num(d['_additionalTimes'])
+        if isinstance(d.get('_triggerDelta'), (int, float)) and d['_triggerDelta'] > 0:
+            rec['delta'] = num(d['_triggerDelta'])
+        if d.get('_waitAttackEventForAllAttacks'):
+            rec['allEv'] = 1
     if '_timeMode' in d:
         rec['time'] = num(d['_timeMode'])
         if rec['time'] == 2:

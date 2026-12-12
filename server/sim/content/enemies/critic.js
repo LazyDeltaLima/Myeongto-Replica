@@ -191,7 +191,7 @@ function kitLinePusher(ab) {
         setMark(b, e, false);
         b.removeBuff(e, BUFF);
       });
-    }, { sil: true, cond: (b, e) => P.mark && !!e.blockedBy }),
+    }, { cond: (b, e) => P.mark && !!e.blockedBy }),
     onCut(b, e) { b.removeBuff(e, BUFF); },
   } : null];
 }
@@ -215,7 +215,7 @@ function kitRapidCrossbow(ab) {
     for (let i = 0; i < n; i++) {
       atCastEvent(b, e, s, () => crossShot(b, e, t, aim, s.proj, (u) => hurt(b, e, u, e.s.atk * (s.bb.atk_scale ?? 1), 'phys'), undefined, muzzleAt(e, aim, GUNSHO_MUZZLE)), hit + i * step);
     }
-  }, { sil: true, cond: (b, e) => crossTargets(b, e).length > 0 })];
+  }, { cond: (b, e) => crossTargets(b, e).length > 0 })];
 }
 
 /**
@@ -252,7 +252,7 @@ function kitMatteoGuard(ab) {
       const times = [first, first + (BDGUAD_SECOND_BOMB - hit) * k].slice(0, n);
       times.forEach((at, i) => atCastEvent(b, e, s, () => crossShot(b, e, t, aim, s.proj, (u, spot) => bombBlast(b, e, spot ?? u, r, scale), BOMB_TOUCH,
         muzzleAt(e, aim, BDGUAD_MUZZLES[i] ?? BDGUAD_MUZZLES[0])), at));
-    }, { sil: true, cond: (b, e) => crossTargets(b, e).length > 0 }));
+    }, { cond: (b, e) => crossTargets(b, e).length > 0 }));
   }
   return out;
 }
@@ -537,7 +537,7 @@ function kitBandHorn(ab) {
       }
     });
     return { faceTo: ts[0] ?? null };   // it turns to the first (`_faceToTarget`: its trigger's — the blocker, else HATRED_DES)
-  }, { sil: true, cond: (b, e) => sp.ready() && pick(b, e).length > 0 })];
+  }, { cond: (b, e) => sp.ready() && pick(b, e).length > 0 })];
 }
 
 /**
@@ -593,7 +593,7 @@ function kitBandDrummer(ab) {
       const t = (P.aoe = {});
       b.after(LTNDRU_AOE_DELAY, () => { if (P.aoe === t && e.alive) blast(b, e); }, { owner: e });
     });
-  }, { sil: true, cond: () => sp.ready() })];
+  }, { cond: () => sp.ready() })];
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -94,7 +94,7 @@ function kitBlackCloud(ab, e) {
       b.addBuff(e2, { key: 'ab:grabbing', duration: dur, flags: { bind: true, noMove: true } });   // 技能持续4秒，期间持有束缚
       b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: list[0].id, kind: 'devour' });
       return { faceTo: list[0] };   // its KillOthers turns to the nearest prey (`_faceToTarget`; castSkill `face`)
-    }, { sil: true, cond: (b, e2) => prey(b, e2).length > 0, atStrike: (b, e2, a) => {
+    }, { cond: (b, e2) => prey(b, e2).length > 0, atStrike: (b, e2, a) => {
       const list = /** @type {Unit[] | null} */ (a.prey) || [];
       a.prey = null;
       for (const o of list) {
@@ -120,7 +120,7 @@ function kitBlackCloud(ab, e) {
         b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'fireWeapon' });
         shoot(b, e2, t, f.proj, (tt) => { if (tt && tt.alive) hurt(b, e2, tt, e2.s.atk * num(f.bb.atk_scale, 1), 'phys'); });
       }
-    }, { sil: true, atStrike: true, cond: (b, e2) => (e2.mem.ab.ammo ?? 0) >= Math.max(1, num(f.sp, 1)) && allTargets(b, e2).length > 0 }),
+    }, { atStrike: true, cond: (b, e2) => (e2.mem.ab.ammo ?? 0) >= Math.max(1, num(f.sp, 1)) && allTargets(b, e2).length > 0 }),
   ];
 }
 
@@ -155,7 +155,7 @@ function kitRoar(ab) {
   const s = ab.sk.Roar;
   // its units are taken as the cast begins (the ability's `_selectTargetTiming` 0 — UpdateTargets in CastToTarget) and get
   // the buff at the spell if still alive on the field (DoCastOnTargets: ValidAndAlive); until 2026-11-20 taken at the spell
-  return [selfFear(ab), skill(s, (b, e, a) => { a.picks = fieldAllies(b, e).filter((u) => !u.isFlying); }, { sil: true, atStrike: (b, e, a) => {
+  return [selfFear(ab), skill(s, (b, e, a) => { a.picks = fieldAllies(b, e).filter((u) => !u.isFlying); }, { atStrike: (b, e, a) => {
     const picks = /** @type {Unit[] | null} */ (a.picks) || [];
     a.picks = null;
     b.fx('telegraph', { x: e.x, y: e.y, r: 99, kind: 'roar', id: e.id });

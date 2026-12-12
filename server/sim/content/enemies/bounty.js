@@ -138,7 +138,7 @@ function kitMpbarr(ab) {
   const s = ab.sk.Spawn, key = s && s.bs.enemy_key;
   return [skill(s, (b, e) => atCastEvent(b, e, s, () => {
     if (key) spawnChildren(b, e, key, 1, { route: remainingRoute(e), pos: [e.y, e.x] });
-  }), { sil: true })];
+  }))];
 }
 
 /**

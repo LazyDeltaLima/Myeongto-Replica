@@ -114,6 +114,11 @@ export function attach(b, e, list) {
   const ab = abOf(b, e);
   for (const a of list) {
     if (!a) continue;
+    // a skill of the prefab (`ab.sk[name].cast` read): a silence (`sil`) holds it unless its EnemySkill has `_ignoreSilence`
+    // (`EnemySkill.CheckAvailable` skips `isSilencedOrStunned` then; skillCast `ignoreSil`) — the prefab decides, not the
+    // handbook line (docs/rules/sim.md 「적 스킬 = 일반 공격 차례」 침묵)
+    const sk = a.name != null ? ab.sk[a.name] : null;
+    if (sk && sk.cast) a.sil = !sk.cast.ignoreSil;
     if (a.cd != null) a.left = num(a.left, num(a.icd, 0));
     ab.list.push(a);
     if (a.spawn) safe(b, e, () => /** @type {NonNullable<typeof a.spawn>} */ (a.spawn)(b, e, a, ab));

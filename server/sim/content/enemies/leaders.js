@@ -65,8 +65,6 @@ const POMPEII_BLAST_RADIUS = 1.4;
  *  0.1.3) and its self-destruct ("首次被击倒后进行持续10s的重生…：重生开始的2.17s后进行自爆，对半径3.0范围内所有我方单位造成攻击力
  *  150%的物理伤害和16s晕眩"; until 0.1.3: radius 2.5 at once [ASSUMED]). */
 const MCM_RANGE = 2.5, MCM_BOMB_DELAY = 2.17;
-/** 杰斯顿's ArmorPiercing: the prefab's MultiMeleeAttack `_triggerDelta`, s between its two hits (× the clip's scale) — not in skillCast. */
-const PIERCE_DELTA = 0.2;
 
 /** “复仇者” 【冲锋】 (PRTS 技能 "仅自身未被阻挡且存在符合条件的可选目标时可触发：选择3.0半径内位于自身下个检查点前的后续路径上(包含
  *  自身当前所在地块)的距离自身最近的我方单位…"): the search radius. The blackboard's range_radius is 1.5; PRTS's figure is the
@@ -179,7 +177,7 @@ function kitLeaderMisc(key, ab, e) {
     }
     case 'enemy_1502_crowns': {
       const s = ab.sk.blink;
-      return [skill(s, (b, e2) => blinkForward(b, e2, s.bb.dist ?? 1.5), { sil: true, atStrike: true, cond: (b, e2) => !!e2.blockedBy })];
+      return [skill(s, (b, e2) => blinkForward(b, e2, s.bb.dist ?? 1.5), { atStrike: true, cond: (b, e2) => !!e2.blockedBy })];
     }
     case 'enemy_1504_cqbw': {
       // 2026-11-14 (공식 클라에서 확인): `Skills/C4` is a RangedAttack with `_waitForProjectileInvalid` whose projectile
@@ -627,7 +625,7 @@ function kitLeaderMisc(key, ab, e) {
         .sort((p, q) => hypot(p.x - x, p.y - y) - hypot(q.x - x, q.y - y) || p.spawnSeq - q.spawnSeq)[0];
       // the first enemy is taken as the cast begins (the RangedAttack's `_selectTargetTiming` 0 — UpdateTargets in CastToTarget;
       // until 2026-11-20 at the spell); the chain leaves for it at the spell if it is still alive (DoCastOnTargets: ValidAndAlive)
-      const chainBuff = skill(cb, (b, e2, a) => { a.first = near(b, e2, e2.x, e2.y, e2.base.rangeRadius || 3.5, new Set()) || null; }, { sil: true, atStrike: (b, e2, a) => {
+      const chainBuff = skill(cb, (b, e2, a) => { a.first = near(b, e2, e2.x, e2.y, e2.base.rangeRadius || 3.5, new Set()) || null; }, { atStrike: (b, e2, a) => {
         const first = /** @type {Unit | null} */ (a.first);
         a.first = null;
         const bb = cb.bb, jump = bb.projectile_range ?? jr, max = bb['chain.max_target'] ?? 3;
@@ -796,8 +794,9 @@ function kitWarden(ab) {
     hit();
     const k = e.mem.ab && e.mem.ab.casting, c = pierce && pierce.cast;
     const clip = (c && c.dur) || 0, scale = c && clip > 0 ? castLength(e, c, /** @type {AbSkill} */ (pierce).bb) / clip : 1;
-    for (let i = 1; i < ((pierce && pierce.bb.times) ?? 1); i++) {
-      b.after(i * PIERCE_DELTA * scale - 1e-9, () => { if (e.alive && k && e.mem.ab.casting === k) hit(); }, { owner: e });
+    // its MultiMeleeAttack: `_additionalTimes` more hits, `_triggerDelta` apart × the clip's scale (skillCast `times` / `delta`)
+    for (let i = 1; i <= ((c && c.times) ?? 0); i++) {
+      b.after(i * ((c && c.delta) ?? 0) * scale - 1e-9, () => { if (e.alive && k && e.mem.ab.casting === k) hit(); }, { owner: e });
     }
   }, { pool, on: () => P.killer, whileCasting: { key: 'ab:jakill_s_2', mods: { defIgnorePct: (pierce && pierce.bb.def_penetrate) || 0 } } });
   return [...ironSkill, ...pierceSkill, {

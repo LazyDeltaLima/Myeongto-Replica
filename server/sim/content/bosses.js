@@ -2992,7 +2992,7 @@ function kitEel(ab, e) {
     },
     dis && {
       // the handbook's SILENCE line; the prefab's Discharge skill, alone of the three, has no `_ignoreSilence`
-      name: dis.name, cd: dis.cd, icd: dis.icd, sil: true,
+      name: dis.name, cd: dis.cd, icd: dis.icd,
       cond: (b2, e2) => areaAllies(b2, e2, e2.x, e2.y, (dis.bb.range_radius ?? 0) + ALLY_COLLIDER_RADIUS).some((u) => !u.isFlying),
       // 【离子环波】 its units are taken as the cast begins (the MeleeAttack's `_selectTargetTiming` 0 — UpdateTargets in
       // CastToTarget) and hit at the spell if still alive on the field (DoCastOnTargets: ValidAndAlive); until 2026-11-20

@@ -603,6 +603,41 @@ export function interruptEnemyCast(b, e) {
 }
 
 /**
+ * 麻痹 (ba.palsy) at the spell of enemy `e`'s ATTACK-family ability — its normal attack's strike, or the spell of a skill
+ * whose EnemySkill has `_castLikeAttack` (skillCast `likeAttack`: `EnemySkill.AssignData` → `get_familyGroup` ATTACK, else
+ * SKILL; content/enemies.js castSkill): each stack interrupts one such spell (the client's `Enemy.CanDoAbilitySpellOn` →
+ * `FinishIfNot(PALSY)` for an ATTACK / COMBAT family ability without `ignorePalsyInterrupt`: a normal attack's cooldown runs
+ * on from the swing start, a skill's cast ends — interruptEnemyCast, its cooldown restarting as any cut cast's). The
+ * `palsyTrigger` hook { enemy, buff, keep } fires as it does (PRTS 真言 备注: "触发麻痹时" = the attack interrupted by 麻痹,
+ * not a stack gained): a handler may set `keep` — the stack is not consumed (真言 噤声限域 "触发麻痹时有N%概率不消耗麻痹层数")
+ * — or deal damage (the enemy may die there). True when the spell is interrupted (or the enemy died there).
+ * @param {Battle} b @param {Unit} e @returns {boolean}
+ */
+export function palsyInterrupt(b, e) {
+  const palsy = /** @type {Buff | null} */ (e.buffs.length ? e.findBuff('palsy') : null);
+  if (!palsy) return false;
+  let keep = false;
+  if (b._hooks.palsyTrigger) {
+    keep = !!b.emit('palsyTrigger', { enemy: e, buff: palsy, keep: false }).keep;
+    if (!e.alive) return true;
+  }
+  if (!keep) {
+    if (--palsy.stacks <= 0) b.removeBuff(e, palsy);
+    else { e.markDirty(); b.fx('stacks', { x: e.x, y: e.y, id: e.id, buff: 'palsy', n: palsy.stacks }); }   // the screen's 麻痹 effect
+  }
+  interruptEnemyCast(b, e);   // (a skill's cast; nothing for a normal swing)
+  e.castLeft = 0;
+  // 麻痹震颤 (the client's `Enemy.OnTriggerPalsy` → `Enemy.States.PalsyState`; maintainer decision 2026-10-11): every
+  // enemy so interrupted — blocked or not, melee or ranged, a 「不停止移动」 one too — stands PALSY_STOP s and starts no
+  // attack (until 2026-10-11 only an unblocked ranged enemy stood, ATTACK_PAUSE); `atkStandUntil` holds the walking
+  e.palsyUntil = b.time + PALSY_STOP;
+  e.atkStandUntil = b.time + PALSY_STOP;
+  b.fx('palsy', { x: e.x, y: e.y, id: e.id });
+  b._buffCheck(e);   // OnTriggerPalsy
+  return true;
+}
+
+/**
  * An operator's / summon's swing is cut (cutSwing): a cast "next attack" it carried is spent with it (dropNextAttack).
  * @param {Unit} u
  */
@@ -2236,31 +2271,7 @@ function enemyStrike(b, e, radius, reach, own) {
     if (!e.alive || e.s.flags.stun) { cutSwing(e); return; }
   }
   if (e._finishedBuffs) { b._buffCheck(e); if (!e.alive) return; }   // OnBeforeAbilitySpellOn (battle/status.js _buffCheck)
-  // 麻痹 (ba.palsy): each stack interrupts one normal attack at its strike (the client's `Enemy.CanDoAbilitySpellOn` →
-  // `FinishIfNot(PALSY)`: the cooldown runs on from the swing start). The `palsyTrigger` hook { enemy, buff, keep } fires
-  // as it does (PRTS 真言 备注: "触发麻痹时" = the attack interrupted by 麻痹, not a stack gained): a handler may set `keep` —
-  // the stack is not consumed (真言 噤声限域 "触发麻痹时有N%概率不消耗麻痹层数") — or deal damage (the enemy may die there)
-  const palsy = /** @type {Buff | null} */ (e.buffs.length ? e.findBuff('palsy') : null);
-  if (palsy) {
-    let keep = false;
-    if (b._hooks.palsyTrigger) {
-      keep = !!b.emit('palsyTrigger', { enemy: e, buff: palsy, keep: false }).keep;
-      if (!e.alive) return;
-    }
-    if (!keep) {
-      if (--palsy.stacks <= 0) b.removeBuff(e, palsy);
-      else { e.markDirty(); b.fx('stacks', { x: e.x, y: e.y, id: e.id, buff: 'palsy', n: palsy.stacks }); }   // the screen's 麻痹 effect
-    }
-    e.castLeft = 0;
-    // 麻痹震颤 (the client's `Enemy.OnTriggerPalsy` → `Enemy.States.PalsyState`; maintainer decision 2026-10-11): every
-    // enemy so interrupted — blocked or not, melee or ranged, a 「不停止移动」 one too — stands PALSY_STOP s and starts no
-    // attack (until 2026-10-11 only an unblocked ranged enemy stood, ATTACK_PAUSE); `atkStandUntil` holds the walking
-    e.palsyUntil = b.time + PALSY_STOP;
-    e.atkStandUntil = b.time + PALSY_STOP;
-    b.fx('palsy', { x: e.x, y: e.y, id: e.id });
-    b._buffCheck(e);   // OnTriggerPalsy
-    return;
-  }
+  if (palsyInterrupt(b, e)) return;
   if (b._hooks.beforeAttack) {
     const ctx = { attacker: e, targets, isSkill: false, profile: e.profile };
     b.emit('beforeAttack', ctx);

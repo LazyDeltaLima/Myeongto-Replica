@@ -13,6 +13,7 @@ import * as bossesMod from '../server/sim/content/bosses.js';
 import { TICK, COLS } from '../server/sim/constants.js';
 import { bodyKeys, bodyOnTile, bodyInRange, colliderKeys } from '../server/sim/body.js';
 import { ENEMIES_LEFT_THE_TABLES, leftTheTables } from './helpers/act3LeftTables.js';
+import { silenceMismatches } from './helpers/enemySilence.js';
 
 const quiet = { warn() {}, error() {}, info() {} };
 const ACT3 = getData({ log: quiet, season: 'act3autochess' });
@@ -136,7 +137,7 @@ test('规程 new enemies: the client\'s shots and skill casts (EN, the CN client
   // the clip lengths and OnAttack frames come from the models in data/assets.json — the web `spine` or, for the 17 only the
   // local client has, `spineLocal` (tools/build-data.mjs enemySpine): 假想敌：茧's Net plays Skill_1 (2.1 s), 矩兽's CombatAoe
   // strikes at its Attack clip's OnAttack frame
-  assert.deepEqual(E3.enemy_9035_acspider.skillCast.net, { family: 3, clip: 'Skill_1', dur: 2.1, hit: 1.033, max: 1, time: 1 });
+  assert.deepEqual(E3.enemy_9035_acspider.skillCast.net, { family: 3, clip: 'Skill_1', dur: 2.1, hit: 1.033, max: 1, time: 1, ignoreSil: 1 });
   assert.deepEqual(E3.enemy_2124_dyjsfg.skillCast.combataoe, { family: 2, clip: 'Attack', dur: 1.5, hit: 0.6, max: 1, time: 1 });
   assert.equal(E3.enemy_9035_acspider.attackAnim.dur, 1.9);
   const fresh = Object.keys(E3).filter((k) => !E0[k]);
@@ -168,7 +169,7 @@ test('规程 enemies the 2026-12-02 tables left keep their kits, and none is bac
   }
 });
 
-test('规程 enemies with a kit: their silenceable abilities are exactly their SILENCE lines', () => {
+test('规程 enemies with a kit: a prefab skill is silenceable unless _ignoreSilence, a talent exactly with a SILENCE line', () => {
   const { KITS } = enemiesMod, { BOSS_KITS } = bossesMod;
   const own = [...Object.keys(KITS), ...Object.keys(BOSS_KITS)].filter((k) => !E0[k] && !leftTheTables(k));
   assert.ok(own.length > 0);
@@ -177,9 +178,8 @@ test('规程 enemies with a kit: their silenceable abilities are exactly their S
   for (const key of own) {
     assert.ok(E3[key], `${key}: a 规程 enemy`);
     const e = put(h, key, [10, 7]);
-    const data = E3[key].abilities.some((a) => a.format === 'SILENCE');
-    const kit = !!(e.mem.ab && e.mem.ab.list.some((a) => a && (a.sil || a.silAware)));
-    assert.equal(kit, data, key);
+    const bad = silenceMismatches(e, E3[key]);
+    assert.ok(!bad.length, `${key} — docs/rules/sim.md 「적 스킬 = 일반 공격 차례」 침묵: ${bad.join('; ')}`);
   }
 });
 
@@ -1007,6 +1007,27 @@ test('假想敌：丛生: its first damage on each unit × 2 (accrit[critical-hi
   h.runUntil(() => h.b.time >= at + 5.2, 10);
   assert.ok(!w.s.flags.noHeal && !w.s.flags.healFree, 'HEAL_FREE for 5 s');
   assert.ok(e.alive);
+});
+
+// its EnemySkill has `_castLikeAttack` (skillCast `likeAttack`): an ATTACK family ability, so 麻痹 interrupts its spell as a
+// normal attack's (Enemy.CanDoAbilitySpellOn; docs/rules/sim.md 「규정 적·보스」 가상적: 총생) — until 2026-12-13 it struck through
+test('假想敌：丛生: 麻痹 interrupts the Critical cast at its strike — no hit, one stack spent, the cast ends and the enemy stands', () => {
+  const key = 'enemy_9040_accrit';
+  assert.equal(E3[key].skillCast.critical.likeAttack, 1);
+  const { h, hits } = waveField([key], [{ chessId: 't_wall', row: 9, col: 6 }]);
+  let cast = 0;
+  const fx0 = h.b.fx.bind(h.b);
+  h.b.fx = (kind, p) => { if (kind === 'enemySkill' && String(p?.ability).toLowerCase() === 'critical') cast++; return fx0(kind, p); };
+  const e = put(h, key, [9, 9], { move: true, tag: null });
+  h.runUntil(() => cast >= 1, 30);
+  assert.ok(e.castLeft > 0, 'casting Critical');
+  h.b.applyStatus(e, 'palsy', { duration: 60, value: 2, source: h.unit('t_wall') });
+  assert.equal(e.findBuff('palsy')?.stacks, 2);
+  const until = h.b.time + E3[key].skillCast.critical.hit * Math.max(0.1, e.s.interval / E3[key].skillCast.critical.dur) + 0.1;
+  h.runUntil(() => h.b.time >= until, 5);
+  assert.equal(hits.length, 0, 'no Critical hit');
+  assert.equal(e.findBuff('palsy')?.stacks, 1, 'one 麻痹 stack spent');
+  assert.ok(!(e.castLeft > 0) && e.palsyUntil > h.b.time, 'the cast is over; 麻痹震颤');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

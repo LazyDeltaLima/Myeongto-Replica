@@ -20,10 +20,11 @@
 //   hidden from later 'kill' handlers) · death(c,…) · status(c,…) (statusApplied on e) · burst(c,…) (elementBurst on e)
 //   · tick(b,e,a,dt) every `iv` s (every tick when iv is 0) · skill: `cd`/`left`(=icd)/`cond`/`fire` (cooldown runs
 //   continuously; fires when ready, the enemy can act and `cond` holds — a skill of the enemy's table on an armed enemy
-//   only at an attack slot, in place of the normal attack: onSkillSlot). `sil: true` = the ability's handbook line
-//   is flagged SILENCE (沉默 disables it: exactly the data's `format: "SILENCE"` lines — and 萨卡兹枯朽战士 / 组长's
-//   死亡爆炸, a NORMAL line whose client template checks 沉默: archetypes.js kitPolluted); stun / freeze / sleep block
-//   skills. Enemy SP skills ("数次攻击后…"): SP +1 per attack, the (spCost+1)-th attack is the skill attack (official
+//   only at an attack slot, in place of the normal attack: onSkillSlot). `sil: true` = 沉默 disables the ability: for a
+//   skill of the prefab, unless its EnemySkill has `_ignoreSilence` (set by enemies/helpers.js attach from skillCast
+//   `ignoreSil` — the kit gives none); for another ability (a talent), the kit's own when its handbook line is flagged
+//   SILENCE (and 萨卡兹枯朽战士 / 组长's 死亡爆炸, a NORMAL line whose client template checks 沉默: archetypes.js
+//   kitPolluted); stun / freeze / sleep block skills. Enemy SP skills ("数次攻击后…"): SP +1 per attack, the (spCost+1)-th attack is the skill attack (official
 //   粉碎攻坚手 text: spCost 2 = "攻击2次后，下一次攻击").
 // Shared mechanics: reborn() — "首次被击倒后重生 / 第二形态" (the first KO is hidden from kill credit and bounty; a
 //   rebirth of Reborn.duration s, untargetable and inert, then the new form); artsBarrier() — "吸收法术伤害的屏障"
@@ -128,7 +129,7 @@ import { SPECIAL_KITS } from './enemies/special.js';
 import { BOUNTY_KITS } from './enemies/bounty.js';
 import { LEADER_KITS } from './enemies/leaders.js';
 import { hypot } from '../detmath.js';
-import { enemyHasAttack, interruptEnemyCast } from '../ai.js';
+import { enemyHasAttack, interruptEnemyCast, palsyInterrupt } from '../ai.js';
 
 export {
   EROSION, EROSION_BURST, HUSK_REBIRTH, nthOf, abOf, attach, T, silenced, canCast, unbalancedNow, elem, hurt, shoot, attachShot, alliesInTiles,
@@ -172,7 +173,8 @@ export { HOVER_KEYS, blinkForward } from './enemies/archetypes.js';
  * @typedef {{ [key: string]: unknown, family?: number, kind?: string, subs?: AbCastRec[], one?: boolean, main?: number,
  *   miss?: boolean, dur?: number, time?: number, cd?: number, cdKey?: string, max?: number, wait?: number, pre?: number,
  *   hit?: number, proj?: boolean, projFin?: boolean, chan?: ChanRec | null, chanBegin?: CastClip | null, chanLoop?: CastClip | null,
- *   chanEnd?: CastClip | null, resetMain?: boolean, waitFirst?: boolean }} AbCastRec
+ *   chanEnd?: CastClip | null, resetMain?: boolean, waitFirst?: boolean, ignoreSil?: boolean, likeAttack?: boolean,
+ *   times?: number, delta?: number, allEv?: boolean, hits?: number[] }} AbCastRec
  * @typedef {{ dur: number, hit?: number }} CastClip
  * A three-part channel (ThreePartChannelingAnimation: its loop clip, `wait` = `_waitForAttachFinishEvent`).
  * @typedef {{ [key: string]: unknown, loop?: unknown, wait?: boolean | number }} ChanRec
@@ -427,15 +429,19 @@ function castSkill(b, e, a, k = null) {
   const part = typeof a.atStrike === 'function' ? a.atStrike : null;
   // (castStrikeAt's null — a parallel group, a sequence after a projectile — compares as no frame, like 0)
   const at = a.atStrike && (k || part) && s ? /** @type {number} */ (castStrikeAt(e, s.cast, s.bb)) : 0;
-  const t = at > 1e-9 && !part ? null : run(/** @type {AbFn} */ (a.fire));
+  // the spell of an attack-slot cast whose EnemySkill has `_castLikeAttack` (an ATTACK family ability): 麻痹 interrupts it as
+  // it would a normal attack's strike (ai.js palsyInterrupt) — 假想敌：丛生's Critical
+  const likeAttack = !!(k && a.atStrike && s && s.cast && s.cast.likeAttack);
+  const spell = (/** @type {AbFn} */ fn) => (likeAttack && palsyInterrupt(b, e) ? null : run(fn));
+  const t = at > 1e-9 && !part ? null : part || !a.atStrike ? run(/** @type {AbFn} */ (a.fire)) : spell(/** @type {AbFn} */ (a.fire));
   if (p) castTargets(p, e, t);
   if (p && a.faceTo && p.face == null && p.tgt == null) castTargets(p, e, { faceTo: run(/** @type {AbFn} */ (a.faceTo)) });
   if (at > 1e-9) {
     b.after(at - 1e-9, () => {
       if (!e.alive || (k && (e.mem.ab.casting !== k || !(e.castLeft > 0) || e.castSwing))) return;
-      run(part ?? /** @type {AbFn} */ (a.fire));
+      spell(part ?? /** @type {AbFn} */ (a.fire));
     }, { owner: e });
-  } else if (part) run(part);
+  } else if (part) spell(part);
 }
 
 /**

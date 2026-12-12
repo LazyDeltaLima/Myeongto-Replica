@@ -3259,7 +3259,7 @@ function withSkillProjectiles(skills, P) {
 /**
  * How an enemy's skills are cast (tools/assets/local-attack-timing.json `enemies[…].skills`, tools/local-extract/
  * attack_timing.py) → enemies.json `skillCast` {skill name in lower case: { family, dur?, clip?, modeClips?, max?, time?, cd?,
- * cdKey?, chan?, resetMain?, waitFirst? }}.
+ * cdKey?, chan?, times?, delta?, allEv?, hits?, resetMain?, waitFirst?, ignoreSil?, likeAttack? }}.
  * The client casts an enemy skill in place of a normal attack — at an attack slot, the skills first (the client's
  * `Enemy.AttackWrapper.SearchTarget` / `Cast`; `family` = its `_familyMask`, every skill of the mode has ATTACK and / or
  * COMBAT) — and restarts its cooldown as the cast ends (`EnemySkill._OnCastFinish`): `dur` = the clip of its animated
@@ -3267,7 +3267,8 @@ function withSkillProjectiles(skills, P) {
  * its `_timeMode` (the attack time it plays to — `AbstractAnimatedAbility.get_cooldown`: 0 the enemy's, 1 the clip, 2
  * `cd` = `_cooldown`, 3 the skill blackboard's `cdKey`; absent when the skill has no animated ability);
  * `resetMain` (+ `waitFirst`) = `_resetMainAbilityCdWhenCastEnd`, the main attack's cooldown restarted as the cast ends
- * (`ResetCooldown(_resetCdWaitFirstPeriod)`). Keyed by the skill's GameObject name, matched to the table's prefabKey case
+ * (`ResetCooldown(_resetCdWaitFirstPeriod)`); `ignoreSil` = `_ignoreSilence`, `likeAttack` = `_castLikeAttack`; `times` /
+ * `delta` / `allEv` = a Multi*Attack's `_additionalTimes` / `_triggerDelta` / `_waitAttackEventForAllAttacks`. Keyed by the skill's GameObject name, matched to the table's prefabKey case
  * aside (as the projectiles); a template's `overrides.skills` use the same keys. Server/sim/content/enemies.js.
  */
 function enemySkillCast(ctx, manifest, spineId, key) {
@@ -3312,6 +3313,11 @@ function enemySkillCast(ctx, manifest, spineId, key) {
       ...(dur > 0 && s.wait === 0 ? { wait: 0, ...(s.pre > 0 ? { pre: s.pre } : {}) } : {}),
       ...(Number.isFinite(s.time) ? { time: s.time } : {}),
       ...(s.time === 2 ? { cd: s.cd || 0 } : s.time === 3 ? { cdKey: s.cdKey || 'duration' } : {}),
+      // a MultiMeleeAttack / MultiRangedAttack: `times` spells after the first, `delta` s apart (× the cast's scale), or each
+      // at the clip's next OnAttack event (`allEv`, `_waitAttackEventForAllAttacks`)
+      // — with `allEv` the clip's OnAttack frames (`hits`, the first is `hit`) time them
+      ...(s.times > 0 ? { times: s.times, ...(s.delta > 0 ? { delta: s.delta } : {}), ...(s.allEv ? { allEv: 1 } : {}) } : {}),
+      ...(s.times > 0 && s.allEv && hit != null && Array.isArray(h) && h.length > 1 ? { hits: h.filter(Number.isFinite).map((x) => Math.min(dur, Math.max(0, x))) } : {}),
       // it waits for its projectile (`_waitForProjectileInvalid`) and, `projFin`, sends the attack-finish event as that is
       // gone (`_fireAttackFinishWhenProjectileInvalid` — what a held channel's loop waits for: content/enemies.js projCastOver)
       ...(s.proj ? { proj: 1, ...(s.projFin ? { projFin: 1 } : {}) } : {}),
@@ -3343,6 +3349,10 @@ function enemySkillCast(ctx, manifest, spineId, key) {
       family: s.family,
       ...castOf(name, s),
       ...(s.resetMain ? { resetMain: 1, waitFirst: s.waitFirst ? 1 : 0 } : {}),
+      // `_ignoreSilence`: a silence (or a stun) does not hold it (EnemySkill.CheckAvailable); `_castLikeAttack`: its ability
+      // is of the ATTACK family, so a palsy cuts its spell (EnemySkill.AssignData → Enemy.CanDoAbilitySpellOn)
+      ...(s.ignoreSil ? { ignoreSil: 1 } : {}),
+      ...(s.likeAttack ? { likeAttack: 1 } : {}),
     };
   }
   return Object.keys(out).length ? out : null;

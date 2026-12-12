@@ -838,6 +838,8 @@ function dmgZone(b, src, x, y, r, life, iv, amount, type = 'arts', kind = 'zone'
  * 일반 공격 차례」 효과가 나는 때) — not at all when the cast is cut before it. A function `atStrike(b, e, a)` is that spell and
  * `fire` the cast's start (what it holds while it casts, the target it takes then). Returns the ability (a plain object
  * the kit may give more hooks — `onCut`, `projAlive`, `pause` …, content/enemies.js header), or null without a skill.
+ * `sil` only for an ability that is no prefab skill read (no `s`, or `s.cast` null): a prefab skill's comes from its
+ * `_ignoreSilence` (enemies/helpers.js attach).
  * @param {AbSkill | null | undefined} s
  * @param {AbFn | null | undefined | false} fire
  * @param {{ cond?: AbFn | null, sil?: boolean, cd?: number | null, icd?: number | null, id?: string | null,
@@ -871,8 +873,8 @@ const SP_SKILL_HIT = 'spSkillHit';
  * event (archetypes skill `atStrike`: not at all when the cast is cut before it) on those still alive — its hits tagged
  * SP_SKILL_HIT. `ready`: the prefab's ReadyEnemySkillEffect — fx 'enemySkillReady' { ability, on: 1 } as the SP fills, on 0
  * as the cast finishes or is cut (`OnCastFinish` / `OnDetach`; a `_stopBeforeCast` one the view clears at the cast's start,
- * enemy-modes.json `readyEarly`). `sil`: its handbook line is SILENCE-flagged — a silence holds the cast (header of
- * content/enemies.js `sil`; the prefab's `_ignoreSilence` is not read here). Until
+ * enemy-modes.json `readyEarly`). A silence holds the cast unless the prefab's EnemySkill has `_ignoreSilence` (skillCast
+ * `ignoreSil`, enemies/helpers.js attach). Until
  * 2026-12-13 most of these kits made the (cost+1)-th normal attack stronger — the attack's clip and timing, no ready mark.
  * @param {AbSkill | null | undefined} s
  * @param {(b: Battle, e: Unit) => Unit[]} pick
@@ -883,11 +885,11 @@ const SP_SKILL_HIT = 'spSkillHit';
  * mode's skills and detaches the others: a detached skill is not cast and its cooldown stands, `pause`). `whileCasting`:
  * the ability's BuffDuringCasting buff (a buff record without its duration) on the caster from the cast's start to its
  * end, taken off when the cast is cut.
- * @param {{ ready?: boolean, sil?: boolean, pool?: SpPool | null, on?: ((b: Battle, e: Unit) => boolean) | null,
+ * @param {{ ready?: boolean, pool?: SpPool | null, on?: ((b: Battle, e: Unit) => boolean) | null,
  *   whileCasting?: { key: string, [k: string]: unknown } | null }} [opts]
  * @returns {AbList}
  */
-const spSkill = (s, pick, strike, { ready = false, sil = false, pool = null, on = null, whileCasting = null } = {}) => {
+const spSkill = (s, pick, strike, { ready = false, pool = null, on = null, whileCasting = null } = {}) => {
   const cost = s && s.sp > 0 ? s.sp : 0;
   if (!s || !cost) return [];
   const S = pool || spPool();
@@ -908,7 +910,7 @@ const spSkill = (s, pick, strike, { ready = false, sil = false, pool = null, on 
     P.hit = pick(b, e);
     // the unit its ability turns to as the cast starts (`_faceToTarget`): the first it takes
     return P.hit[0] ? { faceTo: P.hit[0] } : null;
-  }, { sil, cond: (b, e) => attached(b, e) && S.sp >= cost && pick(b, e).length > 0, atStrike: (b, e) => strike(b, e, P.hit.filter((u) => u.alive)) }));
+  }, { cond: (b, e) => attached(b, e) && S.sp >= cost && pick(b, e).length > 0, atStrike: (b, e) => strike(b, e, P.hit.filter((u) => u.alive)) }));
   return [{
     spawn(b, e) { if (S.gain === me) S.sp = Math.min(cost, Number(e.def?.raw?.sp?.initSp) || 0); fill(b, e); },
     attack(_c, b, e) { if (S.gain === me && S.sp < cost) S.sp++; fill(b, e); },
@@ -949,9 +951,9 @@ const blockerOnly = (_b, e) => (e.blockedBy && e.blockedBy.alive ? [e.blockedBy]
 /**
  * A MeleeAttack SP skill that stuns what it hits (`_activeBuffs` stun, the skill's `stun` s): its blocker, ATK × `atk_scale`
  * (粉碎攻坚手 / 码头水手 `stuncombat`, 纠缠藤蔓 `StunAttack`).
- * @param {AbSkill | null | undefined} s @param {{ ready?: boolean, sil?: boolean }} [opts] @returns {AbList}
+ * @param {AbSkill | null | undefined} s @param {{ ready?: boolean }} [opts] @returns {AbList}
  */
-const stunSkill = (s, { ready = false, sil = false } = {}) => spSkill(s, blockerOnly, (b, e, units) => {
+const stunSkill = (s, { ready = false } = {}) => spSkill(s, blockerOnly, (b, e, units) => {
   const dur = (s && s.bb.stun) || 0;
   for (const u of units) {
     // (one the hit knocks out and redeploys at once — 不屈, M3茧甲 — is another deployment: no stun, docs/rules/sim.md
@@ -960,7 +962,7 @@ const stunSkill = (s, { ready = false, sil = false } = {}) => spSkill(s, blocker
     spSkillHit(b, e, u, (s && s.bb.atk_scale) ?? 1);
     if (u.alive && u.deploySeq === seq && dur > 0) b.applyStatus(u, 'stun', { duration: dur, source: e });
   }
-}, { ready, sil });
+}, { ready });
 
 /** Blink past the blocker along the path (弑君者 / 卢西恩). Returns the start position. @param {Battle} b @param {Unit} e @param {number} dist @returns {{ x: number, y: number } | null} */
 export function blinkForward(b, e, dist) {
@@ -1024,7 +1026,7 @@ const deadSpawnSpot = (ab) => ({ map: true, bound: T(ab, 'DeadSpawn.offset_bound
 const kitDeathSpawn = (extra = []) => (ab) => [deathSpawn(ab.tS['DeadSpawn.enemy_key'], T(ab, 'DeadSpawn.cnt') ?? 0, { spot: deadSpawnSpot(ab) }), ...extra];
 
 /** 粉碎攻坚手 / 码头水手 · `stuncombat` (spSkill: its clip is its attack's; the prefab's ReadyEnemySkillEffect). @type {AbKit} */
-const kitStun3 = (ab) => stunSkill(ab.sk.stuncombat, { ready: true, sil: true });
+const kitStun3 = (ab) => stunSkill(ab.sk.stuncombat, { ready: true });
 
 /** @type {AbKit} */
 const kitSelfFear = (ab) => [selfFear(ab)];

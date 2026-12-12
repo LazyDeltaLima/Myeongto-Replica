@@ -642,14 +642,23 @@ function kitSweeper(ab) {
 /**
  * 澪 (enemy_10118_ymgprc): its Combat is a MultiMeleeAttack of two hits (`_additionalTimes` 1); 寒晖 PowerAttack (spSkill,
  * spCost 3 — 공식 클라에서 확인: Skills/PowerAttack, the same MultiMeleeAttack playing `Skill` 2.567 s, its OnAttack at 0.7 s)
- * hits its blocker twice, ATK × `atk_scale` each. [추정·클라: the second hit lands with the first, as its attack's — the
- * clip's second OnAttack frame (`_waitAttackEventForAllAttacks`) is not in the data]
+ * hits its blocker twice, ATK × `atk_scale` each: the first at the clip's first OnAttack, the second at its next one
+ * (`_additionalTimes` 1 with `_waitAttackEventForAllAttacks`: skillCast `hits`, 1.2 s × the cast's scale), not when the
+ * cast is cut before it. (Until 2026-12-13 both landed at the first frame — the data had only the first.)
  * @type {AbKit}
  */
 function kitMio(ab) {
   const s = ab.sk.PowerAttack, scale = (s && s.bb.atk_scale) ?? 1;
   return [{ dealt(c, b, e) { if (!c.dmg?.tags?.includes(SP_SKILL_HIT)) hurt(b, e, c.target, e.s.atk, 'phys', { isSkill: false }); } },
-    ...spSkill(s, blockerOnly, (b, e, units) => { for (const u of units) for (let i = 0; i < 2 && u.alive; i++) spSkillHit(b, e, u, scale); })];
+    ...spSkill(s, blockerOnly, (b, e, units) => {
+      const hit = () => { for (const u of units) if (u.alive) spSkillHit(b, e, u, scale); };
+      hit();
+      const c = s && s.cast, k = e.mem.ab && e.mem.ab.casting, hits = (c && Array.isArray(c.hits)) ? c.hits : [];
+      const clip = (c && c.dur) || 0, sc = c && clip > 0 ? castLength(e, c, /** @type {AbSkill} */ (s).bb) / clip : 1;
+      for (let i = 1; i <= ((c && c.times) ?? 0) && i < hits.length; i++) {
+        b.after((hits[i] - hits[0]) * sc - 1e-9, () => { if (e.alive && k && e.mem.ab.casting === k) hit(); }, { owner: e });
+      }
+    })];
 }
 
 export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Object.freeze({
@@ -805,7 +814,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
       mode(b, e, 'Run');
       b.addBuff(e, { key: 'ab:run', duration: s.block_free_time ?? 0, mods: { moveMul: 1 + (s.move_speed ?? 0) }, flags: { unblockable: true }, visible: true });
     });
-  }, { sil: true, cond: (b, e) => e.hpRatio < 0.5 })],
+  }, { cond: (b, e) => e.hpRatio < 0.5 })],
   enemy_10027_vtsk: (ab) => [                                        // “帝国的甲胄” · entrance barrage around the highest-HP unit; ranged ×0.8; 3-hit charge attack
     { hitOut(c, b, e) { if (c.dmg.isAttack && c.target !== e.blockedBy) c.dmg.amount *= T(ab, 'range.attack@atk_scale_range') ?? 1; } },
     vtskAppear(ab.sk.Appear), vtskTriple(ab.sk.MultiCombat),
@@ -948,7 +957,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
       // not (blocked: `CombatWrapper`), it restarts the main attack's cooldown, and 缴械 / 恐惧 hold it. Until 2026-12-13 it
       // came the tick its own cooldown ended, between two swings too
       name: ab.sk.SwitchModeTrigger ? 'SwitchModeTrigger' : null,
-      sil: true, cd: ab.sk.SwitchModeTrigger ? ab.sk.SwitchModeTrigger.cd : 60, icd: ab.sk.SwitchModeTrigger ? ab.sk.SwitchModeTrigger.icd : 10,
+      cd: ab.sk.SwitchModeTrigger ? ab.sk.SwitchModeTrigger.cd : 60, icd: ab.sk.SwitchModeTrigger ? ab.sk.SwitchModeTrigger.icd : 10,
       // 2026-11-14 (공식 클라에서 확인 — the prefab's Modes/Default/Body/Skills/SwitchModeTrigger, an EnemySkill of the Default
       // mode; Enemy.OnSwitchMode, EnemySkill.Detach / Attach): the cast is cut as the mode switches (`_interruptAbilityOnDetach`)
       // and its cooldown restarts in full then; the skill is detached for the whole spin, its cooldown standing still, so it

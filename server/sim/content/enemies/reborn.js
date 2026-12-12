@@ -222,7 +222,7 @@ function kitPunisher(ab) {
     b.fx('explode', { x: e.x, y: e.y, r: DFAT_STUN_RADIUS, kind: 'dfatStun', id: e.id, ability: 'StunAttack' });
     for (const u of hit) hurt(b, e, u, e.s.atk, 'phys');   // one knocked out by an earlier hit is not alive
     if (dur > 0) for (const u of hit) if (u.alive) b.applyStatus(u, 'stun', { duration: dur, source: e });
-  }, { ready: true, sil: true })];
+  }, { ready: true })];
 }
 
 /**
@@ -327,7 +327,7 @@ function kitHugeSpider(ab) {
   const s = ab.sk.SummonToken, key = s && s.bs.enemy_key, n = (s && s.bb.cnt) ?? 1;
   return [splitOnDeath(ab), skill(s, (b, e) => atCastEvent(b, e, s, () => {
     if (key) spawnChildren(b, e, key, n, { route: remainingRoute(e), pos: [e.y, e.x], spot: { bound: (s && s.bb.offset_bound) ?? 0 } });
-  }), { sil: true })];
+  }))];
 }
 
 /**
@@ -419,7 +419,7 @@ function kitShellEater(ab) {
   const reach = DSPRED_RANGE * (s0.bb.range_radius ?? 0), atk = s1.bb.atk ?? 0, len = s1.cast && /** @type {number} */ (s1.cast.dur) > 0 ? /** @type {number} */ (s1.cast.dur) : 0;   // `_timeMode` 1: the clip as it is
   return [{
     // its handbook line is SILENCE-flagged: silenced, no cast (EnemySkill.CheckAvailable)
-    sil: true, name: s0.name, cd: s0.cd, icd: s0.icd,
+    name: s0.name, cd: s0.cd, icd: s0.icd,
     cond: (b, e, a) => !a.ate && !!shellNear(b, e.x, e.y, reach),
     fire(b, e, a) {
       const sh = shellNear(b, e.x, e.y, reach);
@@ -555,7 +555,7 @@ function kitLfKnight(ab) {
       b.addBuff(u, { key: WEAKEN, duration: dur, visible: true, mods: { atkMul: 1 + cut }, source: e, fxTag: 'buff:lfkght_s[weaken]' });
     });
     return { faceTo: u };   // it turns to that unit (`_faceToTarget`: its trigger's — the same selector; castSkill `face`)
-  }, { sil: true, cond: (b, e) => !!pick(b, e) }), reborn({ dur: T(ab, 'reborn.duration') ?? 0 })];
+  }, { cond: (b, e) => !!pick(b, e) }), reborn({ dur: T(ab, 'reborn.duration') ?? 0 })];
 }
 
 // ---------------------------------------------------------------------------------------------------------------

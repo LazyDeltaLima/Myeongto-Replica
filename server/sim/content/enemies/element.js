@@ -171,7 +171,7 @@ function kitDeathEye(ab, e) {
     }, { owner: e2 });
     e2.mem.deathEye = ch;
     return t;   // the cast's target (content/enemies.js castSkill: the view's link line)
-  }, { sil: true, cond: (b, e2) => targetsNear(b, e2, r).length > 0 });
+  }, { cond: (b, e2) => targetsNear(b, e2, r).length > 0 });
   if (eye) {
     // the skill is a sequence (공식 클라에서 확인): LineAttack — a RangedAttack with `_waitForProjectileInvalid`, the channel's
     // line projectile, no wait for an end clip — then ChargeAttack (`_timeMode` 2, `_cooldown` 0: no time). The cast lasts
