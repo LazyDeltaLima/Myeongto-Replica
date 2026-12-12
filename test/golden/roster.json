@@ -2805,7 +2805,7 @@
       "hooks": [1,88,5611,763,763,2416,2497,1218,72,75,19,15,6,30658,572,74,64,1,1,76,8,5,7],
       "events": {"atk":854,"bounty":3,"castHit":3,"deploy":21,"die":74,"dmg":2476,"engage":18,"face":36,"fx":284,"heal":1127,"layer":8,"leak":1,"skill":34,"spawn":86,"status":666,"swing":826,"tplfx":1,"voidHit":21},
       "fx": {"aoe":6,"burnTiles":14,"burst":5,"crit":32,"dodge":7,"enemyShot":12,"enemySkill":2,"enemySkillEnd":2,"garrison":8,"haul":99,"kitHit":1,"meltdown":5,"overload":1,"phase":3,"revive":1,"roadTiles":1,"seaArea":3,"sp":1,"stacks":12,"substitute":4,"summon":7,"swap":4,"telegraph":2,"zone":52},
-      "snaps": "d1b3d52d 85b86f9e bb21c9e4 fa179fa7 3a3a9b74 1ffb5eab 50a7c02a f2592c3e 716a3cef 955daafb 0bead437 d06b8185 0015124e d9b45db9 3ca246f7 82bd96bb 5674cb8e e978cd00 c4a6a7fe"
+      "snaps": "d1b3d52d 85b86f9e bb21c9e4 fa179fa7 3a3a9b74 1ffb5eab 50a7c02a f2592c3e 716a3cef 416519eb 778f7e1b e036e3cf ffe15bf4 c4ae340f 592659cb 473a385c 3f40a4f1 c8e4f10f 5439e629"
     },
     "roster-044": {
       "about": "pass 2 band 6: chess_char_5_19_a chess_char_5_11_b chess_char_5_19_b chess_char_5_13_b chess_char_5_14_b chess_char_5_17_b chess_char_5_20_a chess_char_5_22_a chess_char_5_12_b chess_char_5_15_b chess_char_5_20_b chess_char_5_22_b",

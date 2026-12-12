@@ -74,3 +74,49 @@ test('removeBuff: a callback can replace a pending match without removing the ne
   assert.deepEqual(h.b.errors, []);
   checkInvariants(h.b);
 });
+
+// docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」: the client's Buff.MarkFinish (FinishBuffsById / FinishBuff) turns a buff
+// off at once and runs its ON_BUFF_FINISH at the unit's next BuffContainer._CheckFinishedBuffs.
+test('finishBuff: off at once, its finish (status end, onRemove) at the unit\'s next buff check — tick end, new buff, damage, leaving', () => {
+  const h = make(); h.step();
+  const u = h.unit('remove_a');
+  const ends = [];
+  const mark = (key) => h.b.addBuff(u, { key, visible: true, mods: { aspd: 10 }, flags: { disarm: true }, onRemove: () => ends.push([key, h.b.time]) });
+  const aspd0 = u.s.aspd;
+  mark('test:a');
+  assert.equal(h.b.finishBuff(u, 'test:a'), 1);
+  assert.equal(u.findBuff('test:a'), null, 'off the list at once');
+  assert.equal(u.s.aspd, aspd0, 'its mods leave with the mark (MarkFinish → OnDisable)');
+  assert.ok(!u.flags.disarm, 'its flags too');
+  assert.deepEqual(ends, [], 'its finish waits');
+  assert.ok(!h.eventsOf('status').some((e) => e[2] === 'test:a' && e[3] === 0), 'no status end yet');
+  h.step();
+  assert.deepEqual(ends.map((e) => e[0]), ['test:a'], 'ended at the end of its buff tick');
+  assert.ok(h.eventsOf('status').some((e) => e[2] === 'test:a' && e[3] === 0), 'status end at the finish');
+  // a new buff checks first (NewBuff)
+  mark('test:b'); h.b.finishBuff(u, 'test:b');
+  h.b.addBuff(u, { key: 'test:c', onRemove: () => ends.push(['test:c']) });
+  assert.deepEqual(ends.map((e) => e[0]), ['test:a', 'test:b'], 'a new buff ends the marked one first');
+  // a damage instance on it checks after (OnTakeDamage)
+  mark('test:d'); h.b.finishBuff(u, 'test:d');
+  h.b.dealDamage(u, u, { amount: 1, type: 'true' });
+  assert.deepEqual(ends.map((e) => e[0]), ['test:a', 'test:b', 'test:d'], 'a damage instance ends it');
+  // the latest marked ends first (the client walks its list backwards)
+  mark('test:e'); mark('test:f'); h.b.finishBuff(u, 'test:e'); h.b.finishBuff(u, 'test:f');
+  h.b.retreat(u, { dying: false });
+  assert.deepEqual(ends.slice(-2).map((e) => e[0]), ['test:f', 'test:e'], 'its leaving ends both, the latest first');
+  assert.equal(h.b.finishBuff(u, 'test:none'), 0);
+  assert.deepEqual(h.b.errors, []);
+  checkInvariants(h.b);
+});
+
+test('a buff that runs out ends at the end of its unit\'s buff tick, after the other buffs ticked (Buff.OnTick → DecStackCntOrMarkFinish)', () => {
+  const h = make(); h.step();
+  const u = h.unit('remove_a');
+  const order = [];
+  h.b.addBuff(u, { key: 'test:short', duration: h.b.dt / 2, onExpire: () => order.push('expire') });
+  h.b.addBuff(u, { key: 'test:later', onTick: () => order.push('tick') });
+  h.step();
+  assert.deepEqual(order, ['tick', 'expire']);
+  assert.deepEqual(h.b.errors, []);
+});

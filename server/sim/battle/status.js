@@ -50,6 +50,8 @@ export class BattleStatus {
    */
   addBuff(unit, b) {
     if (!unit || (!unit.alive && !b.allowDead)) return null;
+    // the client's BuffContainer.NewBuff checks the finished buffs first: a buff marked finished ends before the new one
+    if (unit._finishedBuffs) this._checkFinishedBuffs(unit);
     const buff = makeBuff(b);
     const list = /** @type {Buff[]} */ (unit.buffs);
     let idx = -1;
@@ -117,6 +119,70 @@ export class BattleStatus {
   }
 
   /**
+   * Mark the matching buffs finished — the official client's `Buff.MarkFinish`, all that `Nodes.FinishBuffsById`,
+   * `Nodes.FinishBuff` and `BuffContainer.RemoveBuffs` do. A marked buff is off at once: out of `unit.buffs`, so its mods,
+   * flags and findBuff go with it (the client's MarkFinish turns the buff off — `Buff._UpdateIsEnabledIfNotFinished` →
+   * `OnDisable` takes its attribute modifiers away; a finished buff ticks and counts nothing more). Its finish — the status
+   * end and `onRemove`, the client's ON_BUFF_FINISH — waits for the unit's next buff check (_checkFinishedBuffs). On a unit
+   * already off the field it ends at once (nothing would check it). Returns how many it marked. `removeBuff` stays the
+   * immediate end (the client's `Clear` at the owner's finish, and every caller not yet moved here: docs/rules/sim.md
+   * 「버프 끝 표시와 다음 버프 검사」).
+   * @param {Unit | null | undefined} unit @param {string | object} keyOrBuff a key, or the buff itself
+   * @this {Battle}
+   */
+  finishBuff(unit, keyOrBuff) {
+    if (!unit) return 0;
+    const list = /** @type {Buff[]} */ (unit.buffs);
+    let n = 0;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const b = list[i];
+      if (b === keyOrBuff || b.key === keyOrBuff) { this._markFinished(unit, i, false); n++; }
+    }
+    if (n && !unit.alive) this._checkFinishedBuffs(unit);
+    return n;
+  }
+
+  /**
+   * Take buff `i` off `unit` now and queue its finish for the next buff check (finishBuff; `expired`: it ran out in its
+   * tick, its finish is `onExpire`).
+   * @param {Unit} unit @param {number} i @param {boolean} expired
+   * @this {Battle}
+   */
+  _markFinished(unit, i, expired) {
+    const b = /** @type {Buff} */ (unit.buffs[i]);
+    unit.buffs.splice(i, 1);
+    unit.markDirty();
+    (unit._finishedBuffs ??= []).push({ buff: b, expired });
+  }
+
+  /**
+   * The unit's buff check — the client's `BuffContainer._CheckFinishedBuffs`: every buff marked finished ends now, the
+   * latest first (the client walks its list backwards; here by creation order), with its status end and its `onRemove`
+   * (`onExpire` for one that ran out). Called at the end of the unit's buff tick (`BuffContainer.Tick`), before a new buff
+   * on it (`NewBuff`), after a damage instance on it (`OnTakeDamage`: damage.js) and when it leaves the field
+   * (`OnOwnerFinish`: battle/deploy.js _remove). The client checks at some 30 more buff-container events (its attacks,
+   * skills, abilities, placement …), not here: a finish waits at most for the unit's next buff tick. Finishes marked by
+   * these callbacks wait for the next check.
+   * @param {Unit} unit
+   * @this {Battle}
+   */
+  _checkFinishedBuffs(unit) {
+    const due = unit._finishedBuffs;
+    if (!due) return;
+    unit._finishedBuffs = null;
+    if (due.length > 1) due.sort((x, y) => y.buff.seq - x.buff.seq);
+    for (let i = 0; i < due.length; i++) {
+      const { buff: b, expired } = due[i];
+      if (b.visible || b.status) {   // (the status ends with its last instance: one still waiting here counts)
+        const key = b.status ?? b.key, same = (/** @type {Buff} */ x) => (x.status ?? x.key) === key;
+        if (!/** @type {Buff[]} */ (unit.buffs).some(same) && !due.some((d, j) => j > i && same(d.buff))) this._ev(['status', unit.id, key, 0]);
+      }
+      if (expired) { if (b.onExpire) this._safe(() => /** @type {NonNullable<Buff['onExpire']>} */ (b.onExpire)({ battle: this, unit, buff: b }), 'buff.onExpire', unit); }
+      else if (b.onRemove) this._safe(() => /** @type {NonNullable<Buff['onRemove']>} */ (b.onRemove)({ battle: this, unit, buff: b }), 'buff.onRemove', unit);
+    }
+  }
+
+  /**
    * @param {Unit} unit @param {number} i @param {boolean} [callRemove]
    * @this {Battle}
    */
@@ -134,8 +200,9 @@ export class BattleStatus {
 
   /**
    * Unit `u`'s buffs for one tick (BuffContainer.Tick in the unit's own tick, after its state machine: battle/lifecycle.js
-   * _tickUnits), then its natural HP regeneration (Entity._UpdateHpRecovery). A buff added by an onTick handler starts
-   * ticking next tick.
+   * _tickUnits) — a buff that runs out is marked finished and ends with the others at the tick's end
+   * (`_CheckFinishedBuffs`) —, then its natural HP regeneration (Entity._UpdateHpRecovery). A buff added by an onTick
+   * handler starts ticking next tick.
    * @param {Unit} u @param {number} dt
    * @this {Battle}
    */
@@ -157,6 +224,7 @@ export class BattleStatus {
         this._buffTickDepth = depth - 1;
       }
     }
+    if (u._finishedBuffs) this._checkFinishedBuffs(u);
     // natural HP regeneration
     if (u.alive && u.deployed && !u.bossPool) {
       const regen = u.s.hpRegen;
@@ -192,11 +260,9 @@ export class BattleStatus {
       if (b.timeLeft !== Infinity) {
         b.timeLeft -= dt;
         if (b.timeLeft <= 1e-9) {
+          // Buff.OnTick → DecStackCntOrMarkFinish: marked finished, it ends at the tick's end (_tickUnitBuffs)
           const i = u.buffs.indexOf(b);
-          if (i >= 0) {
-            this._removeBuffAt(u, i, false);
-            if (b.onExpire) this._safe(() => /** @type {NonNullable<Buff['onExpire']>} */ (b.onExpire)({ battle: this, unit: u, buff: b }), 'buff.onExpire', u);
-          }
+          if (i >= 0) this._markFinished(u, i, true);
         }
       }
     }

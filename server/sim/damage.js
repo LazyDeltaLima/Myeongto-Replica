@@ -450,6 +450,7 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
 function voided(battle, hs, target, dmg, source, why) {
   voidHitEvent(battle, target, dmg, source);
   if (battle._hooks.voidHit) battle.emit('voidHit', { source: hs, target, dmg, credit: source, why });
+  if (target._finishedBuffs) battle._checkFinishedBuffs(target);   // BuffContainer.OnTakeDamage ends with its buff check
   return 0;
 }
 
@@ -637,6 +638,8 @@ export function applyHpLoss(battle, source, target, amount, dmg) {
     target._dmgEv = ev; // hitFx
   } else if (target._dmgEv) target._dmgEv = null;
   if (battle._hooks.damaged) battle.emit('damaged', { source: hs, target, amount, type: dmg ? dmg.type : 'true', dmg, credit: source });
+  // BuffContainer.OnTakeDamage: the buffs' ON_TAKE_DAMAGE, then its buff check (battle/status.js _checkFinishedBuffs)
+  if (target._finishedBuffs) battle._checkFinishedBuffs(target);
   if (target.side === 'ally' && target.skill && dmg && !dmg.noSp && dmg.type !== 'element') battle._skills.onDamaged(target);
   const dead = target.bossPool ? target.bossPool.hp <= 0 : target.hp <= 0;
   if (dead && target.alive) battle.kill(target, source);

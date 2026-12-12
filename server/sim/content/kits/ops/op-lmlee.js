@@ -34,10 +34,11 @@
 //   and `ResetBuffAbilityAtkScaleWithBuffCnt` reads `Entity.GetBuffStackCount`). The mark is a buff on the target that
 //   ticks with it: its 5 s run out in the target's buff tick, and every 0.1 s of it (ON_BUFF_TRIGGER, triggerInterval 0.1,
 //   waitFirstTriggerInterval) `FilterByBuffStackCount` (stacks ≥ max_stack_cnt) → `FinishBuff` ends it — at the cap it
-//   bursts at that check, not on the hit (endMark). It also bursts when he casts again and when either of them
+//   bursts at that check, not on the hit. It also bursts when he casts again and when either of them
 //   leaves the field for any reason — PRTS 备注 has his leaving without blocking it end it without effect, but the
-//   official client's path (below) asks nothing about the block. His leaving or recast only marks it finished (endMark):
-//   it ends at the target's next buff check. Every burst lands a step after the mark ends (its
+//   official client's path (below) asks nothing about the block. The cap, his leaving and his recast only mark it
+//   finished (endMark, the engine's battle.finishBuff): it ends at the target's next buff check. Every burst lands a step
+//   after the mark ends (its
 //   projectile, burstMark). Counted: every damage instance of an ally (credit included) that reaches it, but 元素损伤 and
 //   流失 — the ones it cancels too (a shield's block, a dodge, 无敌): lmlee_s_2[paper] counts ON_TAKE_DAMAGE with no
 //   FilterDamageModifer node, and the official client runs a cancelled damage's ON_TAKE_DAMAGE graphs all the same
@@ -82,17 +83,17 @@ const markKey = (unit) => `lmlee:mark:${unit.id}`;
 /** @typedef {{ target: Unit, n: number, alive: boolean, ending: boolean, buff: Buff | null }} LmleeMark S2's mark on its
  * target (`buff`: the mark's buff there; `ending`: marked finished, endMark) */
 
-/** S2's mark `m` marked finished — his leaving or his recast: lmlee_s_2[end] (or the recast's lmlee_s_2_finish_paper,
- * the same template) ends and puts lmlee_s_2[remove] on every enemy, whose `FinishBuffsById` only marks the mark
- * (`BuffContainer.RemoveBuffs` → `Buff.MarkFinish`). Its finish — the burst — waits for the target's next buff check
- * (`_CheckFinishedBuffs`): the end of its own buff tick (`BuffContainer.Tick`), later in this step if it has not ticked
- * yet, else in the next; or before that a damage instance on it (`BuffContainer.OnTakeDamage`; the kit's `count`) or a
- * new mark on it (`NewBuff` checks first: the recast on the same enemy).
- * @param {LmleeMark} m */
-function endMark(m) {
+/** S2's mark `m` marked finished — the cap (its 0.1 s check's `FinishBuff`), his leaving or his recast (lmlee_s_2[end],
+ * or the recast's lmlee_s_2_finish_paper of the same template, ends and puts lmlee_s_2[remove] on every enemy, whose
+ * `FinishBuffsById` marks the mark): battle.finishBuff. Its finish — the burst, the buff's onRemove — comes at the
+ * target's next buff check (battle/status.js _checkFinishedBuffs): the end of its own buff tick, later in this step if it
+ * has not ticked yet, else in the next; or before that a damage instance on it or a new mark on it (the recast on the
+ * same enemy); a marked mark counts no more hits (`BuffContainer.OnTakeDamage` skips finished buffs).
+ * @param {Battle} battle @param {LmleeMark} m */
+function endMark(battle, m) {
   if (!m.alive || m.ending) return;
   m.ending = true;
-  if (m.buff) m.buff.timeLeft = 0;   // its expiry in the target's next buff tick (battle/status.js _tickBuffList)
+  if (m.buff) battle.finishBuff(m.target, m.buff);
 }
 
 /** S2's burst of mark `m`: the mark ends now and its finish emits projectile_chr_lmlee_s2 at the target (lmlee_s_2[paper]
@@ -143,19 +144,16 @@ export default {
             const t = acquireTargets(battle, unit, effectiveProfile(unit)).find((e) => e && e.side === 'enemy' && e.alive);
             if (!t) return;
             const prev = unit.mem.lmleeMark;
-            if (prev && prev.alive) {   // ③ cast again before the mark ends: marked finished; on the same enemy the new
-              endMark(prev);            // mark's NewBuff finishes it first
-              if (prev.target === t) burstMark(battle, unit, prev, b2);
-              else unit.mem.lmleeEnding = prev;
-            }
+            // ③ cast again before the mark ends: marked finished; on the same enemy the new mark's NewBuff ends it first
+            if (prev && prev.alive) endMark(battle, prev);
             /** @type {LmleeMark} */
             const m = { target: t, n: 0, alive: true, ending: false, buff: null };
             unit.mem.lmleeMark = m;
             m.buff = battle.addBuff(t, {
               key: markKey(unit), duration: num(b2.paper_duration, 5), mods: tauntLv ? { taunt: tauntLv } : null, source: unit, tags: ['skill'],
               // the cap check every 0.1 s of the mark (ON_BUFF_TRIGGER: FilterByBuffStackCount GE max_stack_cnt → FinishBuff)
-              interval: 0.1, onTick: () => { if (m.n >= maxN) burstMark(battle, unit, m, b2); },
-              // its 5 s out, or taken off by anything else: its finish
+              interval: 0.1, onTick: () => { if (m.n >= maxN) endMark(battle, m); },
+              // its 5 s out, or its finish after it was marked finished: the burst
               onExpire: () => burstMark(battle, unit, m, b2), onRemove: () => burstMark(battle, unit, m, b2),
             });
             battle.fx('mark', { x: t.x, y: t.y, id: t.id, src: unit.id, skill: 'lmlee_2' });
@@ -247,12 +245,9 @@ export default {
           // (a hit the target cancelled — 无敌, a dodge, a block — counts too: `voidHit`, damage.js `voided`)
           /** @param {DamagedEv | HitEv} ctx */
           const count = (ctx) => {
-            const old = unit.mem.lmleeEnding;   // the mark a recast on another enemy left marked finished
-            if (old && old.alive && ctx.target === old.target) burstMark(battle, unit, old, b2);
             const m = unit.mem.lmleeMark;
-            if (!m || !m.alive || ctx.target !== m.target) return;
-            // a mark marked finished (endMark) ends at the damage's buff check, uncounted (finished buffs are skipped)
-            if (m.ending) { burstMark(battle, unit, m, b2); return; }
+            // a mark marked finished (endMark) counts no more: it ends at the damage's buff check (the engine's)
+            if (!m || !m.alive || m.ending || ctx.target !== m.target) return;
             const who = ctx.source ?? ctx.credit;
             const d = ctx.dmg;
             if (!who || who.side !== 'ally' || !d || d.type === 'element' || isHpLoss(d) || d.tags?.includes(BURST_TAG)) return;
@@ -264,14 +259,13 @@ export default {
           // buffs, the mark among them; his finish clears his — the passive lmlee_s_2[end] finishes and its ON_BUFF_FINISH
           // puts lmlee_s_2[remove] on every enemy, which finishes the mark (`Entity.OnFinish` → `BuffContainer.Clear`, the
           // same for a knock-out and every withdrawal; nothing on that path asks whether he blocks the marked enemy). The
-          // target's own finish ends the mark at once (`Clear` → `_FinishBuff`); his only marks it finished (endMark).
+          // target's own finish ends the mark at once (`Clear` → `_FinishBuff`; a mark already marked finished ends with the
+          // target's other finished buffs, battle/deploy.js _remove); his only marks it finished (endMark).
           battle.on('death', (ctx) => {
-            const old = unit.mem.lmleeEnding;
-            if (old && old.alive && ctx.unit === old.target) burstMark(battle, unit, old, b2);
             const m = unit.mem.lmleeMark;
             if (!m || !m.alive) return;
             if (ctx.unit === m.target) burstMark(battle, unit, m, b2);
-            else if (ctx.unit === unit) endMark(m);
+            else if (ctx.unit === unit) endMark(battle, m);
           }, { owner: unit, priority: 5 });
         }
         if (sid === S3) {

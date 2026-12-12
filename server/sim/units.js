@@ -104,6 +104,9 @@ export class Unit {
     };
     /** @type {object[]} */
     this.buffs = [];
+    // buffs marked finished, their finish waiting for the unit's next buff check (battle/status.js finishBuff)
+    /** @type {{ buff: ReturnType<typeof import("./buffs.js").makeBuff>, expired: boolean }[] | null} */
+    this._finishedBuffs = null;
     this._dirty = true;
     this._s = null;
     this.hp = this.base.maxHp;

@@ -3397,9 +3397,30 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
 - 규칙: 맞는 버프를 먼저 모아(뒤에서부터) 지금 목록에서 하나씩 찾아 지운다. 지우는 중 `onRemove`가 같은 유닛의 다른 버프를 지우면 그 버프는 건너뛰고, 콜백이
   더한 같은 키 버프는 다음 호출 몫(`server/sim/battle/status.js`). 전에는 목록 인덱스를 그대로 돌아 그런 콜백 뒤에 어긋났다(upstream: 萨尔贡 ATK 합산 버프의
   TypeError). 바닐라 호출자는 그 경로에 안 닿는다 — 방어 수정.
-- 근거: 공식 클라 `BuffContainer.RemoveBuffs(key)`는 맞는 버프에 끝 표시만 하고 지우는 것은 다음 끝난 버프 확인이다(관리자 노트) — 그래서 클라에는 이 버그가
-  없고, 지우는 대상은 이 수정과 같다. **[ASSUMED]** 우리는 그 자리에서 지우고 끝 처리를 한다(클라는 다음 확인 때). 그 차이가 판에 보이는지는 확인 안 함.
+- 근거: 공식 클라 `BuffContainer.RemoveBuffs(key)`는 맞는 버프에 끝 표시만 하고 지우는 것은 다음 끝난 버프 확인이다 — 그래서 클라에는 이 버그가
+  없고, 지우는 대상은 이 수정과 같다. `removeBuff`는 그 자리에서 끝(`onRemove`)까지 한다: 주인이 떠날 때의 `Clear`처럼 공식도 바로 끝내는 자리와, 아직
+  끝 표시로 옮기지 않은 호출자의 몫이다 — 공식 길은 아래 「버프 끝 표시와 다음 버프 검사」.
 - 테스트 `test/sim/remove-buff.test.js`, `test/content/sargon-remove-buff.test.js`(upstream 그대로). golden 변화 없음.
+
+### 버프 끝 표시와 다음 버프 검사 (2026-12-12, 공식 클라에서 확인)
+
+- 공식: `Nodes.FinishBuffsById`·`Nodes.FinishBuff`·`BuffContainer.RemoveBuffs`는 `Buff.MarkFinish`만 한다. 끝 표시된 버프는 바로 꺼진다 — `MarkFinish`가
+  `_UpdateIsEnabledIfNotFinished`로 `OnDisable`을 불러 속성 수정자를 뺀다(`Attributes.RemoveModifier`), `ContainsBuff`는 켜진 것만 보고, 끝난 버프는 틱도
+  피격 그래프도 돌지 않는다. 끝 사건(ON_BUFF_FINISH)과 목록에서 빠지는 것은 그 유닛의 다음 `BuffContainer._CheckFinishedBuffs`(목록을 뒤에서부터)다. 시간이 다
+  된 버프도 같다: `Buff.OnTick`이 `DecStackCntOrMarkFinish`로 끝 표시만 하고, 끝은 `BuffContainer.Tick` 끝의 검사 — 그 유닛의 다른 버프가 다 돈 뒤다.
+- 우리: `battle.finishBuff(unit, key|buff)`가 끝 표시 — 버프를 바로 목록에서 빼(수정자·깃발·`findBuff`가 같이 빠짐) 기다리는 줄에 두고, 끝(상태 끝 사건·`onRemove`)은
+  `_checkFinishedBuffs`에서. 시간이 다 된 버프도 그 줄로 가 `onExpire`가 그 유닛의 버프 틱 끝에 돈다(전에는 틱 도중 그 자리에서 — 같은 틱의 뒤 버프보다 먼저).
+  검사 자리: 그 유닛의 버프 틱 끝(`Tick`), 새 버프 앞(`addBuff` = `NewBuff`), 피해 뒤(`damage.js` 'damaged'·'voidHit' 뒤 = `OnTakeDamage`; 원소 피해는 그 길이
+  아님), 필드를 떠날 때(`deploy.js _remove` = `OnOwnerFinish`). 떠난 유닛에 끝 표시하면 바로 끝난다. 끝 표시 쓰는 키트: 리(선발) S2 표식(diy.md 「선발 추가
+  슈·리·유넥티스·에벤홀츠」).
+- 남은 차이(공식 동작은 앎): ① `_CheckFinishedBuffs`를 부르는 나머지 버프 그릇 사건 30여(`OnAfterAttack`·`OnBeingCalculateDamage`·`OnAbility*`·`OnSkill*`·
+  `OnOwnerLocate` 등)는 검사하지 않는다 — 끝은 늦어도 그 유닛의 다음 버프 틱. ② 끝 순서는 목록 자리 대신 만든 차례(`seq`)의 역순 — `replace` 갱신은 새 버프를
+  옛 자리에 두므로 다를 수 있다. ③ `removeBuff`를 쓰는 키트 가운데 공식 끝이 `FinishBuffsById`·`FinishBuff`인데 끝 사건(소리·이펙트·다른 버프)을 그 자리에서
+  내는 것은 아직 옮기지 않았다(남은 일).
+- golden(2026-12-12): roster-043(인형사 전환 끝의 HP 채움이 같은 틱의 다른 버프 피해 뒤로), hidden-boss_8-pair·coop2-ABYSS-10-boosted(보스 `downed` 끝 앞에
+  같은 틱의 지속 피해 한 번) — 모두 시간이 다 된 버프의 끝이 버프 틱 끝으로 간 것.
+- 재발 방지: `test/sim/remove-buff.test.js` 「finishBuff: off at once …」·「a buff that runs out ends at the end of its unit's buff tick …」, `test/content/op_lmlee.test.js`
+  「S2 驱凶辟邪 bursts early」.
 
 ### 凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至의 새 (2026-12-11; 공중 적은 upstream PR #749 일부)
 

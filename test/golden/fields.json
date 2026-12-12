@@ -1106,7 +1106,7 @@
       "killed": 18,
       "total": 14,
       "unspawned": 0,
-      "bossHpLeft": 12339275,
+      "bossHpLeft": 12339235,
       "rngDraws": 1039,
       "errors": {"count":0,"kinds":[]},
       "players": {
@@ -1141,13 +1141,13 @@
         "enemy_10027_vtsk": [6,6,0,80305,1203674],
         "enemy_1005_yokai": [4,4,0,0,10699],
         "enemy_1229_darmy_2": [8,8,0,2244,294231],
-        "enemy_9013_acstmk_2": [1,0,0,41818,2060725],
-        "enemy_9014_acstma": [4,3,0,7480,37516],
+        "enemy_9013_acstmk_2": [1,0,0,41818,2060765],
+        "enemy_9014_acstma": [4,3,0,7480,37556],
         "enemy_9015_acstmb": [3,2,0,14007,41280],
         "enemy_9016_acstmr": [6,6,0,0,47]
       },
-      "hooks": [1,76,6000,1100,1103,3085,3291,9020,50,54,111,107,7,38297,1075,8,32,0,1,40,0,5,18],
-      "events": {"atk":1306,"castHit":47,"deploy":44,"die":54,"dmg":3078,"endScale":3,"engage":16,"face":109,"fx":901,"heal":26,"hide":4,"skill":218,"spawn":54,"status":803,"swing":1166,"tplfx":13,"voidHit":20},
+      "hooks": [1,76,6000,1100,1103,3086,3293,9020,50,54,111,107,7,38297,1075,8,32,0,1,40,0,5,18],
+      "events": {"atk":1306,"castHit":47,"deploy":44,"die":54,"dmg":3079,"endScale":3,"engage":16,"face":109,"fx":901,"heal":26,"hide":4,"skill":218,"spawn":54,"status":803,"swing":1166,"tplfx":13,"voidHit":20},
       "fx": {
         "aoe": 39,
         "appear": 2,
@@ -1196,7 +1196,7 @@
         "weightless": 3,
         "zone": 179
       },
-      "snaps": "83ea8963 6553e2b0 93e44e05 05b3e976 2fc73e1c e5981826 a088868d 8189597f 94bc36df 4f7e4ed3 2c35d596 80861026 c64591f4 feb2403b c62b494f d0433809 7a3476db c8080ee9 7822e2aa 7ce212a6"
+      "snaps": "83ea8963 6553e2b0 93e44e05 05b3e976 2fc73e1c e5981826 a088868d 8189597f 94bc36df 4f7e4ed3 2c35d596 80861026 c64591f4 feb2403b c62b494f d0433809 e01687a2 b6c20bbe bfbed053 2219cb4d"
     },
     "hidden-boss_8-solo": {
       "about": "假想敌：胄 solo pool 7200000: chess_char_4_17_b chess_char_4_18_b chess_char_4_23_b chess_char_4_19_b chess_char_4_22_b chess_char_4_20_b chess_char_4_21_b chess_char_4_24_b chess_char_4_25_b chess_char_4_26_b",

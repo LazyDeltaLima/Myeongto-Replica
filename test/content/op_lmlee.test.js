@@ -318,12 +318,13 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
       assert.ok(t.blockedBy !== u, 'he does not block the marked enemy');
       if (how === 'killed') h.b.dealDamage(t, u, { amount: 1e8, type: 'true' });
       else h.b.retreat(u);
-      // his leaving only marks it finished (lmlee_s_2[remove] FinishBuffsById → Buff.MarkFinish): it ends at the
-      // enemy's next buff check — here its tick in the next step, as he left after the enemies ticked
-      assert.ok(t.findBuff(`lmlee:mark:${u.id}`) && u.mem.lmleeMark.ending, `${how}: marked finished`);
+      // his leaving only marks it finished (lmlee_s_2[remove] FinishBuffsById → Buff.MarkFinish, battle.finishBuff): off
+      // at once, it ends at the enemy's next buff check — here its tick in the next step, as he left after the enemies ticked
+      const m = u.mem.lmleeMark;
+      assert.ok(!t.findBuff(`lmlee:mark:${u.id}`) && m.ending && m.alive, `${how}: marked finished, not ended yet`);
       const tagged = () => from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst'));
       h.step();
-      assert.equal(t.findBuff(`lmlee:mark:${u.id}`), null, `${how}: ended in the enemy's tick`);
+      assert.ok(!m.alive, `${how}: ended in the enemy's tick`);
       assert.equal(tagged().length, 0, `${how}: its projectile flies from the step after`);
       h.step();
       const burst = tagged();
@@ -341,9 +342,9 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
     const m = u.mem.lmleeMark, n = m.n;
     h.b.retreat(u);
-    assert.ok(t.findBuff(`lmlee:mark:${u.id}`) && m.ending);
+    assert.ok(m.ending && m.alive, 'marked finished, not ended yet');
     h.b.dealDamage(by, t, { amount: 1, type: 'true' });
-    assert.equal(t.findBuff(`lmlee:mark:${u.id}`), null, 'ended by the damage');
+    assert.ok(!m.alive, 'ended by the damage');
     assert.equal(m.n, n, 'not counted');
     h.step();
     assert.equal(from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst')).length, 1, 'bursts in the next step');

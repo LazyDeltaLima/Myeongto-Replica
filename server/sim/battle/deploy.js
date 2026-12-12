@@ -217,6 +217,8 @@ export class BattleDeploy {
       unit.skill.active = false;
     }
     unit._removing = false;
+    // its buffs marked finished end with it (Entity.OnFinish → BuffContainer.OnOwnerFinish), whatever happens to the rest
+    if (unit._finishedBuffs) this._checkFinishedBuffs(unit);
     // out of the battle's unit lists at once, or at the first step past its delay (recycleDelay, _recycleDue)
     const rd = recycleDelay(unit, reason, dying);
     if (rd > 0) this._recycleAt.set(unit, this.time + rd);
