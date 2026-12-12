@@ -3,11 +3,11 @@
 // unbalanced, artsBarrier, husk, statue, bleed, pollution, dmgZone, skill(), blinkForward … and the archetype kits
 // reused by several keys (kitEp, kitTimes …).
 
-import { MOVE_SCALE, COLS } from '../../constants.js';
+import { MOVE_SCALE, COLS, ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import {
   HUSK_REBIRTH, BOOM_RADIUS, POLLUTION_INTERVAL, stOf, safe, num, T, elem, hurt,
   areaAllies, areaAlliesInTiles, zone, spawnChildren, stepToward, setHits, hitCount, setForm, absorbArts, auraBuff,
-  unbalancedNow, mode,
+  unbalancedNow, mode, allTargets, byPriority,
 } from './helpers.js';
 import { hypot } from '../../detmath.js';
 import { planLeg } from '../../ai.js';
@@ -877,30 +877,60 @@ const SP_SKILL_HIT = 'spSkillHit';
  * @param {AbSkill | null | undefined} s
  * @param {(b: Battle, e: Unit) => Unit[]} pick
  * @param {(b: Battle, e: Unit, units: Unit[]) => unknown} strike
- * @param {{ ready?: boolean, sil?: boolean }} [opts]
+ * `pool` (spPool): the enemy's one SP when it has several SP skills (the client's SP is the entity's, `Entity.m_sp`, and
+ * each `EnemySkill` spends its cost from it) — the first spSkill made with the pool counts the attacks, a cast takes its
+ * cost off it (`TryReduceSp`). `on(b, e)`: the skill's prefab mode is the current one (`Enemy.OnSwitchMode` attaches a
+ * mode's skills and detaches the others: a detached skill is not cast and its cooldown stands, `pause`). `whileCasting`:
+ * the ability's BuffDuringCasting buff (a buff record without its duration) on the caster from the cast's start to its
+ * end, taken off when the cast is cut.
+ * @param {{ ready?: boolean, sil?: boolean, pool?: SpPool | null, on?: ((b: Battle, e: Unit) => boolean) | null,
+ *   whileCasting?: { key: string, [k: string]: unknown } | null }} [opts]
  * @returns {AbList}
  */
-const spSkill = (s, pick, strike, { ready = false, sil = false } = {}) => {
+const spSkill = (s, pick, strike, { ready = false, sil = false, pool = null, on = null, whileCasting = null } = {}) => {
   const cost = s && s.sp > 0 ? s.sp : 0;
   if (!s || !cost) return [];
-  /** @type {{ sp: number, lit: number, n: number, hit: Unit[] }} */
-  const P = { sp: 0, lit: 0, n: 0, hit: [] };
-  const mark = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {number} */ on) => { if (ready) b.fx('enemySkillReady', { x: e.x, y: e.y, id: e.id, ability: s.name, on }); };
-  const fill = (/** @type {Battle} */ b, /** @type {Unit} */ e) => { if (P.sp >= cost && !P.lit) { P.lit = ++P.n; mark(b, e, 1); } };
+  const S = pool || spPool();
+  /** @type {{ lit: number, n: number, hit: Unit[] }} */
+  const P = { lit: 0, n: 0, hit: [] };
+  const me = {};
+  if (!S.gain) S.gain = me;   // (the pool's attacks are counted once)
+  const attached = (/** @type {Battle} */ b, /** @type {Unit} */ e) => !on || on(b, e);
+  const mark = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {number} */ lit) => { if (ready) b.fx('enemySkillReady', { x: e.x, y: e.y, id: e.id, ability: s.name, on: lit }); };
+  const fill = (/** @type {Battle} */ b, /** @type {Unit} */ e) => { if (S.sp >= cost && !P.lit && attached(b, e)) { P.lit = ++P.n; mark(b, e, 1); } };
   const off = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {number} */ n) => { if (n && P.lit === n) { P.lit = 0; mark(b, e, 0); } };   // once per fill
   const cast = /** @type {EnemyAbility} */ (skill(s, (b, e) => {
-    P.sp = 0;
+    S.sp = Math.max(0, S.sp - cost);
     const k = e.mem.ab && e.mem.ab.casting, n = P.lit;
     if (k) e.skillAnimUntil = k.until;
     if (k && k.until > b.time) b.after(k.until - b.time, () => off(b, e, n), { owner: e }); else off(b, e, n);
+    if (whileCasting && k && k.until > b.time) b.addBuff(e, { ...whileCasting, duration: k.until - b.time });
     P.hit = pick(b, e);
     // the unit its ability turns to as the cast starts (`_faceToTarget`): the first it takes
     return P.hit[0] ? { faceTo: P.hit[0] } : null;
-  }, { sil, cond: (b, e) => P.sp >= cost && pick(b, e).length > 0, atStrike: (b, e) => strike(b, e, P.hit.filter((u) => u.alive)) }));
+  }, { sil, cond: (b, e) => attached(b, e) && S.sp >= cost && pick(b, e).length > 0, atStrike: (b, e) => strike(b, e, P.hit.filter((u) => u.alive)) }));
   return [{
-    spawn(b, e) { P.sp = Math.min(cost, Number(e.def?.raw?.sp?.initSp) || 0); fill(b, e); },
-    attack(_c, b, e) { if (P.sp < cost) { P.sp++; fill(b, e); } },
-  }, { ...cast, onCut(b, e) { off(b, e, P.lit); } }];
+    spawn(b, e) { if (S.gain === me) S.sp = Math.min(cost, Number(e.def?.raw?.sp?.initSp) || 0); fill(b, e); },
+    attack(_c, b, e) { if (S.gain === me && S.sp < cost) S.sp++; fill(b, e); },
+  }, {
+    ...cast, ...(on ? { pause: (/** @type {Battle} */ b, /** @type {Unit} */ e) => !on(b, e) } : null),
+    onCut(b, e) { off(b, e, P.lit); if (whileCasting) b.removeBuff(e, whileCasting.key); },
+  }];
+};
+
+/** @typedef {{ sp: number, gain: object | null }} SpPool One enemy's SP shared by its SP skills (spSkill `pool`): `gain` = the skill that counts the attacks. */
+/** A new SpPool. @returns {SpPool} */
+const spPool = () => ({ sp: 0, gain: null });
+
+/**
+ * The units an attack-slot skill's own trigger takes from the enemy's place (a SelectorTrigger with its CircleRange: the
+ * enemy's attack reach — its range radius and the ally collider), as its attack takes them (`profile.canTarget`, the
+ * attack's order), the first `n`.
+ * @param {Battle} b @param {Unit} e @param {number} n @returns {Unit[]}
+ */
+const reachTargets = (b, e, n) => {
+  const own = e.profile && typeof e.profile.canTarget === 'function' ? e.profile.canTarget : null;
+  return byPriority(e, allTargets(b, e).filter((a) => hypot(a.x - e.x, a.y - e.y) <= (e.base.rangeRadius || 0) + ALLY_COLLIDER_RADIUS + 1e-9 && (!own || own(a)))).slice(0, n);
 };
 
 /**
@@ -1029,7 +1059,7 @@ const kitPolluted = (ab) => [{
 // used by the other enemy modules (content/enemies.js and content/enemies/*.js)
 export {
   stealth, unblockable, runWhenHit, blockWeight, taunt, maxTargets, ep, onHitStatus, splashAttack, pathKeysAhead,
-  noAirTargets, resist, immuneTo, spSkill, spSkillHit, stunSkill, blockerOnly, SP_SKILL_HIT, enemyAura, allyAura, lowHpBuff, lowHpMode, deathSpawn,
+  noAirTargets, resist, immuneTo, spSkill, spPool, spSkillHit, stunSkill, blockerOnly, reachTargets, SP_SKILL_HIT, enemyAura, allyAura, lowHpBuff, lowHpMode, deathSpawn,
   deathBoom, refraction, setFloat, float, selfFear, freeAllPrisoners, reborn, frontGuard, faceMove,
   unbalanced, hitsWall, unbalancedBleed, artsBarrier, husk, statue, bleed, pollution, dmgZone, skill, faced, kitEp, kitStealth, kitTimes, kitRefraction,
   kitPrisoner, kitDeathSpawn, deadSpawnSpot, kitStun3, kitSelfFear, kitEmber, kitPolluted,

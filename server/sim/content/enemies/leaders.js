@@ -4,7 +4,7 @@
 import { TICK, COLS, ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { aggroCmp, areaSelectable } from '../../targeting.js';
 import {
-  nthOf, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, auraAllies, targetAndArea,
+  T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, auraAllies, targetAndArea,
   byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, shoot, mode, atCastEvent, castStrikeAt, castLength, castView, stOf,
   attachShot, attachPulses,
 } from './helpers.js';
@@ -13,6 +13,7 @@ import { lifeTurns } from '../../projectiles.js';
 import {
   unblockable, maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, stunSkill, lowHpBuff, lowHpMode,
   freeAllPrisoners, reborn, frontGuard, unbalanced, hitsWall, unbalancedBleed, artsBarrier, skill, faced, blinkForward,
+  spSkill, spPool, spSkillHit, blockerOnly, reachTargets,
 } from './archetypes.js';
 import { ownStun } from '../../buffs.js';
 import { hypot, powi } from '../../detmath.js';
@@ -64,6 +65,8 @@ const POMPEII_BLAST_RADIUS = 1.4;
  *  0.1.3) and its self-destruct ("首次被击倒后进行持续10s的重生…：重生开始的2.17s后进行自爆，对半径3.0范围内所有我方单位造成攻击力
  *  150%的物理伤害和16s晕眩"; until 0.1.3: radius 2.5 at once [ASSUMED]). */
 const MCM_RANGE = 2.5, MCM_BOMB_DELAY = 2.17;
+/** 杰斯顿's ArmorPiercing: the prefab's MultiMeleeAttack `_triggerDelta`, s between its two hits (× the clip's scale) — not in skillCast. */
+const PIERCE_DELTA = 0.2;
 
 /** “复仇者” 【冲锋】 (PRTS 技能 "仅自身未被阻挡且存在符合条件的可选目标时可触发：选择3.0半径内位于自身下个检查点前的后续路径上(包含
  *  自身当前所在地块)的距离自身最近的我方单位…"): the search radius. The blackboard's range_radius is 1.5; PRTS's figure is the
@@ -757,44 +760,61 @@ function kitUglyThing(ab) {
   ];
 }
 
-/** 杰斯顿·威廉姆斯 · 狱警: RES +enhance, ranged arts, every (sp+1)th attack stuns max_target units; KO ⇒ (reborn.duration s)
- *  杀手: frees every prisoner, DEF/ATK/ASPD/speed up, melee physical, every (sp+1)th attack hits `times` × ignoring def_penetrate.
+/** 杰斯顿·威廉姆斯 · 狱警: RES +enhance, ranged arts, IronSandStorm; KO ⇒ (reborn.duration s) 杀手: frees every prisoner,
+ *  DEF/ATK/ASPD/speed up, melee physical, ArmorPiercing. Both skills are archetypes.js spSkill casts at the attack slot
+ *  (공식 클라에서 확인 — the prefab's Modes/Default/Skills/IronSandStorm and Modes/R/Skills/ArmorPiercing, EnemySkills
+ *  of their mode, spCost 3 from the enemy's one SP):
+ *  - IronSandStorm, a RangedAttack (`C1_Skill`): its own selector from the enemy's place (FROM_OWNER), up to the skill's
+ *    `max_target` (`_limitTargetNum` with `_maxTargetKey`), the trigger's first included; at the clip's OnAttack a
+ *    projectile_enemy_jakill_s1 to each, which on arrival stuns (`_activeBuffs` stun, the skill's `stun` s — the projectile
+ *    attaches the ability's buffs before its damage, `Projectile.ActionController.OnHitTarget`) and deals ATK × 1 arts.
+ *    (Its selector leaves out units tagged `prison` — none on this mode's side.)
+ *  - ArmorPiercing, a MultiMeleeAttack (`C2_Skill`) with no selector: its input target alone, the blocker (mode R has only
+ *    a Combat); two hits (`_additionalTimes` 1, the skill's `times`), the second `_triggerDelta` × the clip's scale later
+ *    (`<OnWaitForTriggerDelta>`, `_waitAttackEventForAllAttacks` off), ATK × 1 physical, while its BuffDuringCasting
+ *    jakill_s_2 (DEF_PENETRATE, the skill's `def_penetrate`) ignores that share of DEF.
+ *  The rebirth's buff jakill_reborn ModifySp's the SP by maxSp × the talent's `reborn.sp` (−1: empty) as mode R starts.
+ *  Until 2026-12-13 the (sp+1)-th normal attack stunned (the Attack clip) or hit twice ignoring DEF, the SP counted per form.
  * @type {AbKit} */
 function kitWarden(ab) {
   const en = (/** @type {string} */ k) => T(ab, `enhance.${k}`) ?? 0;
   const iron = ab.sk.ironsandstorm, pierce = ab.sk.armorpiercing;
-  const P = { killer: false, n: 0, power: false };
-  const pen = () => (pierce && pierce.bb.def_penetrate) || 0;
-  return [{
+  const P = { killer: false };
+  const pool = spPool();
+  const ironSkill = spSkill(iron, (b, e) => reachTargets(b, e, (iron && iron.bb.max_target) ?? 1), (b, e, units) => {
+    for (const u of units) {
+      shoot(b, e, u, iron?.proj ?? null, (t) => {
+        if (!t || !t.alive || !e.alive) return;
+        const dur = (iron && iron.bb.stun) || 0;
+        if (dur > 0) b.applyStatus(t, 'stun', { duration: dur, source: e });
+        if (t.alive) spSkillHit(b, e, t, (iron && iron.bb.atk_scale) ?? 1, true);
+      });
+    }
+  }, { pool, on: () => !P.killer });
+  const pierceSkill = spSkill(pierce, blockerOnly, (b, e, units) => {
+    const hit = () => { for (const u of units) if (u.alive) spSkillHit(b, e, u, (pierce && pierce.bb.atk_scale) ?? 1); };
+    hit();
+    const k = e.mem.ab && e.mem.ab.casting, c = pierce && pierce.cast;
+    const clip = (c && c.dur) || 0, scale = c && clip > 0 ? castLength(e, c, /** @type {AbSkill} */ (pierce).bb) / clip : 1;
+    for (let i = 1; i < ((pierce && pierce.bb.times) ?? 1); i++) {
+      b.after(i * PIERCE_DELTA * scale - 1e-9, () => { if (e.alive && k && e.mem.ab.casting === k) hit(); }, { owner: e });
+    }
+  }, { pool, on: () => P.killer, whileCasting: { key: 'ab:jakill_s_2', mods: { defIgnorePct: (pierce && pierce.bb.def_penetrate) || 0 } } });
+  return [...ironSkill, ...pierceSkill, {
     spawn(b, e, a, ab2) {
       ab2.atkType = 'arts';                                    // 攻击造成远程法术伤害
       /** @type {AttackProfile} */ (e.profile).melee = false;
       // 法术抗性大幅提升 — the client's Modes/Default/Talents/Enhance jakill_enhance (enemy_jakill_buff_01_start)
       b.addBuff(e, { key: 'ab:warden', persist: true, visible: true, mods: { resFlat: en('magic_resistance') }, fxTag: 'buff:jakill_enhance#0' });
     },
-    before(c, b) { const s = P.killer ? pierce : iron; P.power = !!s && (P.n + 1) % nthOf(s) === 0; },
-    hitOut(c) { if (P.killer && P.power && c.dmg.isAttack) c.dmg.defIgnorePct = Math.min(1, (c.dmg.defIgnorePct || 0) + pen()); },
-    dealt(c, b, e) {
-      if (!P.killer || !P.power || !pierce) return;
-      for (let i = 1; i < (pierce.bb.times ?? 1) && c.target.alive; i++) b.dealDamage(e, c.target, { amount: e.s.atk, type: 'phys', defIgnorePct: pen(), canDodge: true, isSkill: true, tags: ['enemyAbility', 'armorPiercing'] });
-    },
-    attack(c, b, e) {
-      P.n++;
-      if (!P.power || P.killer || !iron) return;
-      // 能使多名单位晕眩: the skill attack stuns up to max_target units in its range (its target first)
-      const l = byPriority(e, targetsNear(b, e, e.base.rangeRadius || 2));
-      for (const t of c.targets) if (!l.includes(t)) l.unshift(t);
-      // each stun rides the skill's official projectile (skills ironsandstorm.proj — projectile_enemy_jakill_s1, TRACE 10
-      // tiles/s; enemies/helpers.js shoot), landing as it arrives (until 2026-10-10 at the attack)
-      for (const u of l.slice(0, iron.bb.max_target ?? 1)) {
-        if (u.alive) shoot(b, e, u, iron.proj, (t) => { if (t && t.alive) b.applyStatus(t, 'stun', { duration: iron.bb.stun ?? 0, source: e }); });
-      }
-    },
   }, reborn({
     dur: T(ab, 'reborn.duration') ?? 0, mode: 'R',   // (the 杀手's mode: its melee Combat C2_Attack)
     onKo(b) { freeAllPrisoners(b); },                         // 进入杀手形态时解放全场敌人
     onReborn(b, e) {
-      P.killer = true; P.n = 0;
+      P.killer = true;
+      // jakill_reborn ON_BUFF_START ModifySp (`_modifyByRatio`, `_spString` sp): + RoundToInt(maxSp × reborn.sp)
+      const maxSp = Number(e.def?.raw?.sp?.maxSp) || 0;
+      pool.sp = Math.max(0, Math.min(maxSp, pool.sp + Math.round(maxSp * (T(ab, 'reborn.sp') ?? 0))));
       e.mem.ab.atkType = null;                                 // 攻击造成近战物理伤害
       /** @type {AttackProfile} */ (e.profile).melee = true;
       b.removeBuff(e, 'ab:warden');

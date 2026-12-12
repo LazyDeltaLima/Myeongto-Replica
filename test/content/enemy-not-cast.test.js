@@ -70,8 +70,6 @@ const KIT_CAST = Object.freeze({
  */
 const OPEN = Object.freeze({
   // an attack-slot skill the kit plays as a plain attack, though the skill has its own clip and timing
-  'enemy_1516_jakill ironsandstorm': 'kit kitWarden every (sp+1)th attack: C1_Attack 1.5 / 0.933 s, the skill C1_Skill 2.067 / 1.467 s',
-  'enemy_1516_jakill armorpiercing': 'kit kitWarden every (sp+1)th attack: C2_Attack 1 / 0.567 s, the skill C2_Skill 1.133 / 0.367 s',
   'enemy_9040_accrit critical': 'kit kitCritic: always Attack_A, the skill Attack_B on an unmarked target it blocks',
   'enemy_9026_acltm sk1': 'an ally here (bonds/nation/lethania.js bigSkill): a second hit 0.234 s after a plain attack, the skill Skill 1.167 / 0.533 s',
   // a cast the kit does as an effect alone (no cast, no clip, no cast time)

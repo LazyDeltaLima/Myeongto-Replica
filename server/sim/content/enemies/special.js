@@ -12,7 +12,7 @@ import {
 } from './helpers.js';
 import { lifeTurns } from '../../projectiles.js';
 import {
-  unblockable, runWhenHit, taunt, maxTargets, ep, spSkill, spSkillHit, blockerOnly, SP_SKILL_HIT, lowHpBuff, deathBoom, setFloat, float,
+  unblockable, runWhenHit, taunt, maxTargets, ep, spSkill, spSkillHit, blockerOnly, reachTargets, SP_SKILL_HIT, lowHpBuff, deathBoom, setFloat, float,
   reborn, frontGuard, faceMove, unbalanced, skill, kitEp, kitPrisoner, kitStun3,
 } from './archetypes.js';
 import { hypot, roundHalfEven } from '../../detmath.js';
@@ -613,12 +613,9 @@ function kitCritic(ab) {
  */
 function kitSweeper(ab) {
   const s = ab.sk.PowerAttack;
-  // its attack's target (no selector of its own): the engine's ranged reach (radius + the ally collider), its attack's
-  // target rule (`profile.canTarget` — 「普通攻击与技能不会攻击飞行单位」, the attack's `attackMotion`), in the attack's order
-  const pick = (/** @type {Battle} */ b, /** @type {Unit} */ e) => {
-    const own = e.profile && typeof e.profile.canTarget === 'function' ? e.profile.canTarget : null;
-    return byPriority(e, allTargets(b, e).filter((a) => hypot(a.x - e.x, a.y - e.y) <= (e.base.rangeRadius || 0) + ALLY_COLLIDER_RADIUS + 1e-9 && (!own || own(a)))).slice(0, 1);
-  };
+  // its attack's target (no selector of its own): the engine's ranged reach, its attack's target rule (`profile.canTarget`
+  // — 「普通攻击与技能不会攻击飞行单位」, the attack's `attackMotion`), in the attack's order
+  const pick = (/** @type {Battle} */ b, /** @type {Unit} */ e) => reachTargets(b, e, 1);
   return [ep('erosion', T(ab, 'EpDamage.attack@ep_damage_ratio') ?? 0), ...spSkill(s, pick, (b, e, units) => {
     for (const u of units) {
       shoot(b, e, u, s?.proj ?? null, (t) => {

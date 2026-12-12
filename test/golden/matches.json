@@ -473,23 +473,23 @@
         },
         {
           "round": 9,
-          "ai_0": [1,25,12,2,0,4,8,"e78b2ba5",65,"arcaneShip 0/2, kjeragShip 0/8, lateranoShip 1/27, preciShip 0/14, sargonShip 0/8, soloShip 1/0, steadShip 2/20, suntShip 1/0, swiftShip 1/5, visiShip 1/13, yanShip 0/1",29,32,3,78]
+          "ai_0": [1,21,12,2,0,4,8,"e78b2ba5",55,"arcaneShip 0/2, kjeragShip 0/8, lateranoShip 1/20, preciShip 0/14, sargonShip 0/8, soloShip 1/0, steadShip 2/20, suntShip 1/0, swiftShip 1/5, visiShip 1/10, yanShip 0/1",25,32,7,78]
         },
         {
           "round": 10,
-          "ai_0": [1,23,13,2,2,5,8,"a941612e",112,"arcaneShip 0/2, kjeragShip 0/8, lateranoShip 1/48, preciShip 0/14, sargonShip 0/8, soloShip 1/0, steadShip 2/24, suntShip 1/0, swiftShip 1/10, visiShip 1/30, yanShip 0/1",28,30,2,89]
+          "ai_0": [1,19,13,2,0,5,8,"a941612e",102,"arcaneShip 0/2, kjeragShip 0/8, lateranoShip 1/41, preciShip 0/14, sargonShip 0/8, soloShip 1/0, steadShip 2/24, suntShip 1/0, swiftShip 1/10, visiShip 1/27, yanShip 0/1",28,30,2,89]
         },
         {
           "round": 11,
-          "ai_0": [1,14,15,2,0,5,8,"13515349",169,"arcaneShip 0/2, kjeragShip 0/8, lateranoShip 1/72, preciShip 1/22, sargonShip 0/8, soloShip 1/0, steadShip 2/28, suntShip 1/0, swiftShip 0/10, visiShip 1/47, yanShip 0/1",15,24,9,106]
+          "ai_0": [1,12,15,2,0,5,8,"13515349",159,"arcaneShip 0/2, kjeragShip 0/8, lateranoShip 1/65, preciShip 1/22, sargonShip 0/8, soloShip 1/0, steadShip 2/28, suntShip 1/0, swiftShip 0/10, visiShip 1/44, yanShip 0/1",17,24,7,106]
         },
         {
           "round": 12,
-          "ai_0": [1,8,15,0,1,6,8,"ba8777bf",213,"arcaneShip 0/2, kjeragShip 0/8, lateranoShip 1/82, preciShip 1/30, sargonShip 0/8, soloShip 1/0, steadShip 2/32, suntShip 1/0, swiftShip 1/15, visiShip 1/54, yanShip 0/1",39,45,6,121]
+          "ai_0": [1,5,13,0,1,6,8,"22d9768d",193,"arcaneShip 0/2, kjeragShip 0/8, lateranoShip 1/68, preciShip 1/30, sargonShip 0/8, soloShip 1/0, steadShip 2/32, suntShip 1/0, swiftShip 1/15, visiShip 1/48, yanShip 0/1",38,45,7,119]
         },
         {
           "round": 13,
-          "ai_0": [0,0,12,0,0,6,0,"811c9dc5",0,"arcaneShip 0/2, kjeragShip 0/8, lateranoShip 0/88, preciShip 0/41, sargonShip 0/8, steadShip 0/36, swiftShip 0/20, visiShip 0/54, yanShip 0/1",15,29,14,131]
+          "ai_0": [0,0,12,0,0,6,0,"811c9dc5",0,"arcaneShip 0/2, kjeragShip 0/8, lateranoShip 0/74, preciShip 0/41, sargonShip 0/8, steadShip 0/36, swiftShip 0/20, visiShip 0/48, yanShip 0/1",14,29,15,131]
         }
       ],
       "players": {
@@ -503,9 +503,9 @@
           "title": {"id":"comment_4","name":"精英云集","picId":"comment_icon_4","text":"晋升精锐次数最多"},
           "trophies": 0,
           "reward": 298,
-          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":3340457,"gold":131,"itemsEquipped":9,"kills":248,"leaks":35,"lpLost":31,"merges":3,"perfectRounds":7,"refreshes":22},
+          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":3141761,"gold":131,"itemsEquipped":9,"kills":244,"leaks":39,"lpLost":34,"merges":3,"perfectRounds":7,"refreshes":22},
           "lineup": [],
-          "bonds": ["arcaneShip 0/2","kjeragShip 0/8","lateranoShip 0/88","preciShip 0/41","sargonShip 0/8","steadShip 0/36","swiftShip 0/20","visiShip 0/54","yanShip 0/1"]
+          "bonds": ["arcaneShip 0/2","kjeragShip 0/8","lateranoShip 0/74","preciShip 0/41","sargonShip 0/8","steadShip 0/36","swiftShip 0/20","visiShip 0/48","yanShip 0/1"]
         }
       }
     },

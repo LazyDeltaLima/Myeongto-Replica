@@ -2155,13 +2155,23 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   선원·갑판장 `enemy_1160_hvyslr`·`_2` `stuncombat`(클립은 공격과 같은 `Attack`, 준비 표시), 집착의 넝쿨 `enemy_2052_smgia` `StunAttack`(`Skill` 1.833초), 아머레스
   유니온 숙청소대 `enemy_1183_mlasrt` `PowerAttack`(`Skill` 2초 중 1.5초에 제 투사체 `projectile_enemy_mlasrt_s`, 공격력 ×1.5 + 스킬 블랙보드의 침식, 준비 표시
   `_stopBeforeCast`), 미오 `enemy_10118_ymgprc` 【寒晖】 `PowerAttack`(`Skill` 2.567초 중 0.7초에 ×1.5 두 번 [추정·클라: 둘째 타격의 프레임은 자료에 없어 첫째와
-  함께 — 일반 공격의 두 번째와 같은 어림]), 살카즈 후예 처벌자 `StunAttack`(이미 시전하던 것을 같은 도구로). 침묵이 막는지는 전처럼 도감 줄의 SILENCE 표시를
+  함께 — 일반 공격의 두 번째와 같은 어림]), 살카즈 후예 처벌자 `StunAttack`(이미 시전하던 것을 같은 도구로), 제셀톤 윌리엄스 `enemy_1516_jakill`의 두 모드 스킬
+  (아래). 침묵이 막는지는 전처럼 도감 줄의 SILENCE 표시를
   따른다(`sil` — 프리팹의 `_ignoreSilence`는 안 읽음). 이전에는 (SP+1)번째 일반 공격을 세게(`nthAttackPower`·`nthAttackStatus`) 쳐 공격 클립·시각이었고 준비 표시가
   없었다. 수둔 닌자(`enemy_10116_ymgtop`)의 `SwitchModeTrigger`(Default 모드 `EnemySkill`, `AlwaysTrigger`)도 공격 칸에서 시전한다 — `SearchTarget`은 주 공격이
   `isReady`일 때만 스킬을 보고, 주 트리거의 결과는 제 트리거가 있는 스킬의 `CheckTrigger`에선 안 쓰이므로 대상이 없어도 쿨과 주 공격 쿨이 끝나는 공격 칸에 나가고
   주 공격 쿨을 다시 돌린다(缴械·恐惧는 막음). 이전: 제 쿨이 끝난 틱에 바로(휘두름 사이에도). `BeginAnim`의 강제 시전은 공격 칸이 `a.next`로 받아 그 클립 동안 선다.
   시험 `test/content/enemies_bosses.test.js` 「…its stuncombat is cast at the next attack slot…」·「PowerAttack — …」 둘·「…its spin is cast at an attack slot…」
   (옛 키트로 다섯 다 실패를 봄), `test/content/enemy-not-cast.test.js`.
+  제셀톤 윌리엄스(2026-12-13, 공식 클라에서 확인 — 프리팹 `Modes/Default/Skills/IronSandStorm`·`Modes/R/Skills/ArmorPiercing`, 버프 템플릿 `jakill_reborn`):
+  SP는 적 하나에 하나(`Entity.m_sp`)라 두 스킬이 같은 SP를 쓰고(`spSkill` `pool`), 스킬은 제 모드에서만 붙어 있다(`on` — `Enemy.OnSwitchMode`).
+  재생 버프 `jakill_reborn`의 `ModifySp`(`_modifyByRatio`, 키 `sp`)가 최대 SP × 재능 `reborn.sp`(−1)를 더해 杀手는 빈 SP로 시작한다
+  (`RebornTalent.AssignData`는 `sp`를 안 읽음; `Unit.DoReborn`·`Enemy.DoReborn`은 SP를 안 건드림). 狱警 `IronSandStorm`(`RangedAttack`,
+  `C1_Skill` 2.067초 중 1.467초): 제 선택자로 자기 자리에서 스킬의 `max_target`(2)까지 골라 `projectile_enemy_jakill_s1`을 하나씩 쏘고, 닿으면
+  기절(`_activeBuffs` — 투사체는 능력의 버프를 피해보다 먼저 붙임)과 공격력 ×1 마법 피해. 杀手 `ArmorPiercing`(`MultiMeleeAttack`, `C2_Skill`,
+  선택자 없음 → 입력 대상 = 저지자만): 두 번(`_additionalTimes` 1) 공격력 ×1 물리, 둘째는 `_triggerDelta` 0.2초 × 클립 배율 뒤, 시전 동안
+  `BuffDuringCasting` `jakill_s_2`(`DEF_PENETRATE` = 스킬의 `def_penetrate`)로 방어력 60 % 무시. 이전: (SP+1)번째 일반 공격이 그 공격의 클립으로 기절만
+  주거나(둘째 대상은 피해 없음) 두 번 쳤고, 형태마다 공격 수를 따로 셈. 시험 `enemies_bosses.test.js` 「杰斯顿…: 狱警 —…」·「…: 杀手 —…」(옛 키트로 둘 다 실패를 봄).
 - **옛 동작**: 스킬은 쿨이 차면 바로, 일반 공격과 따로(즉시) 나갔다. 테스트 `test/content/enemy-skill-attack-slot.test.js`, 고친 것:
   `hidden-gun-pursuit.test.js`(【末日布道】 = 준비 뒤 다음 공격 차례), `boss-patterns-real.test.js`(铳 휘두름 간격은 스킬이 끼지 않은 쌍),
   `feedback5-cb4-pins.test.js` item 52(공격 + 스킬 시전 = 공격 차례 수), `enemies_bosses.test.js`의 발동 시각.
@@ -2240,7 +2250,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   - 凋零骑士 TripleAttack(`projectile_enemy_dekght_s` 10): 화살이 닿은 대상의 칸에 표시, `interval` 뒤 십자 폭발. [추정] 지연은 착지부터 셈(`dekght_2[aoe]` 버프가
     맞은 대상에 붙는다고 봄).
   - 陷落雪祀 ChainBuff(`projectile_enemy_smsha_s` 15): 적마다 닿을 때 버프, 다음 도약은 거기서 그때 고름. [추정] 도약도 같은 투사체·속도.
-  - 杰斯顿·威廉姆斯 IronSandStorm(`projectile_enemy_jakill_s1` 10): 대상마다 한 발, 닿을 때 기절(본 공격 피해는 엔진의 일반 공격 투사체 10).
+  - 杰斯顿·威廉姆斯 IronSandStorm(`projectile_enemy_jakill_s1` 10): 대상마다 한 발, 닿을 때 기절과 공격력 ×1 마법 피해(2026-12-13부터 스킬 시전 — 「적 스킬 = 일반 공격 차례」 공격으로 차는 SP 스킬).
   - “碎铳之簧” `1`: 元素护盾 탄(`projectile_enemy_actrpb` 15, 튕김은 `_speedAfterFirstReach` 6)은 닿을 때 피해·침식, 튕김은 맞은 대상에서 출발;
     频次护盾 十连击(`projectile_enemy_actrpc` 10)은 0.1 s 간격 열 발(아래 「“碎铳之簧”…」).
   - 假想敌：管 `1`(`projectile_enemy_acduml` 10): 0.25 s 간격 세 발이 余音에 닿을 때 폭발·余音 피격. 假想敌：弦 `1`(`projectile_enemy_acdumm` 10): 金 余音에

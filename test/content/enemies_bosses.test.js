@@ -3368,42 +3368,73 @@ test(`${nm('enemy_1512_mcmstr')}: melee ×${tb('enemy_1512_mcmstr', 'combat.atta
   assert.equal(h.result().perPlayer.p1.coins, 4);
 });
 
-test(`${nm('enemy_1516_jakill')}: 狱警 — RES +${tb('enemy_1516_jakill', 'enhance.magic_resistance')}, ranged arts, every 4th attack stuns 2 units; KO frees every prisoner ⇒ 杀手 — melee phys, DEF +${tb('enemy_1516_jakill', 'enhance.def')}, every 4th attack twice ignoring ${skb('enemy_1516_jakill', 'armorpiercing').bb.def_penetrate * 100} % DEF`, () => {
+/** 杰斯顿's ArmorPiercing `_triggerDelta` (the prefab's MultiMeleeAttack), s. */
+const PIERCE_DELTA_S = 0.2;
+// archetypes.js spSkill with the enemy's one SP (공식 클라에서 확인 — Modes/Default/Skills/IronSandStorm, Modes/R/Skills/ArmorPiercing):
+// until 2026-12-13 the (sp+1)-th normal attack stunned / hit twice with the Attack clip and timing
+test(`${nm('enemy_1516_jakill')}: 狱警 — RES +${tb('enemy_1516_jakill', 'enhance.magic_resistance')}, ranged arts; after 3 attacks an IronSandStorm cast whose shots stun and hit ${skb('enemy_1516_jakill', 'ironsandstorm').bb.max_target} units; KO frees every prisoner and empties the SP`, () => {
+  const key = 'enemy_1516_jakill', iron = skb(key, 'ironsandstorm');
   const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 6 }, { chessId: 't_wall2', row: 10, col: 5 }, { chessId: 't_wall3', row: 9, col: 5 }],
     chess: { t_wall3: WALL('t_wall3', { def: 500 }) }, captureNoisy: true, hooks: ['damaged', 'statusApplied'] });
   h.step();
-  const e = put(h, 'enemy_1516_jakill', [10, 7]);
+  const e = put(h, key, [10, 7]);
   const pr = put(h, 'enemy_1116_liprr', [12, 8]);
-  assert.equal(e.s.res, E.enemy_1516_jakill.stats.res + tb('enemy_1516_jakill', 'enhance.magic_resistance'));
-  const iron = skb('enemy_1516_jakill', 'ironsandstorm');
-  h.runUntil(() => e.stats.attacks >= iron.spCost + 1, 60);
-  h.run(0.5);   // the stuns ride the skill's projectile (projectile_enemy_jakill_s1, 10 tiles/s)
-  const hit = h.hooksOf('damaged').find((c) => c.source === e && c.dmg.isAttack);
-  assert.equal(hit.dmg.type, 'arts');
-  const stunned = new Set(h.hooksOf('statusApplied').filter((c) => c.status === 'stun' && c.source === e).map((c) => c.target.id));
-  assert.equal(stunned.size, iron.bb.max_target);
+  assert.equal(e.s.res, E[key].stats.res + tb(key, 'enhance.magic_resistance'));
+  const sk = () => h.hooksOf('damaged').filter((c) => c.source === e && c.dmg?.tags?.includes('spSkillHit'));
+  h.runUntil(() => e.stats.attacks >= iron.spCost, 60);
+  assert.ok(h.hooksOf('damaged').filter((c) => c.source === e).every((c) => c.dmg.type === 'arts'), 'ranged arts');
+  h.runUntil(() => fxOf(h, e, 'enemySkill').length > 0, 20);
+  const t0 = h.b.time;
+  assert.equal(fxOf(h, e, 'enemySkill')[0].ability.toLowerCase(), 'ironsandstorm');
+  h.runUntil(() => fxOf(h, e, 'enemyShot').some((x) => x.key === iron.proj.key), 5);
+  within(h.b.time - t0, strikeOf(e, 'ironsandstorm'), 0.07, 'its shots leave at the C1_Skill clip\'s OnAttack');
+  h.runUntil(() => sk().length >= iron.bb.max_target, 3);
+  assert.equal(new Set(sk().map((c) => c.target.id)).size, iron.bb.max_target, 'max_target units, each hit');
+  assert.ok(sk().every((c) => c.dmg.type === 'arts' && Math.abs(c.dmg.amount - e.s.atk) < 1e-6), 'ATK × 1 arts');
+  const stunned = h.hooksOf('statusApplied').filter((c) => c.status === 'stun' && c.source === e);
+  assert.deepEqual(new Set(stunned.map((c) => c.target.id)), new Set(sk().map((c) => c.target.id)), 'the units its shots hit are stunned');
+  approx(stunned[0].duration, iron.bb.stun);
+  assert.equal(e.stats.attacks, iron.spCost, 'the cast is no normal attack');
+  h.runUntil(() => e.stats.attacks >= iron.spCost + 2, 30);   // 2 SP towards the next cast
   killed(h, e, null);
   assert.ok(pr.mem.ab.list[0].free, 'prisoners freed');
-  h.run(tb('enemy_1516_jakill', 'reborn.duration') + 0.1);
-  assert.equal(e.s.def, E.enemy_1516_jakill.stats.def + tb('enemy_1516_jakill', 'enhance.def'));
-  assert.equal(e.s.atk, E.enemy_1516_jakill.stats.atk + tb('enemy_1516_jakill', 'enhance.atk'));
+  h.run(tb(key, 'reborn.duration') + 0.1);
+  assert.equal(e.s.def, E[key].stats.def + tb(key, 'enhance.def'));
+  assert.equal(e.s.atk, E[key].stats.atk + tb(key, 'enhance.atk'));
   assert.equal(e.profile.melee, true);
-  // killer form: melee against its blocker
-  const h2 = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], chess: { t_wall: WALL('t_wall', { def: 500 }) }, captureNoisy: true, hooks: ['damaged'] });
-  h2.step();
-  const k = put(h2, 'enemy_1516_jakill', [9, 5]);
-  killed(h2, k, null);
-  h2.run(tb('enemy_1516_jakill', 'reborn.duration') + 0.1);
-  const t0 = h2.b.time;
-  const pierce = skb('enemy_1516_jakill', 'armorpiercing');
-  h2.runUntil(() => k.stats.attacks >= pierce.spCost + 1, 60);
-  const d = h2.hooksOf('damaged').filter((c) => c.source === k && c.t > t0);
-  assert.ok(d.every((c) => c.dmg.type === 'phys'));
+  assert.deepEqual(h.b.errors.map((x) => x.error?.message), []);
+});
+
+test(`${nm('enemy_1516_jakill')}: 杀手 — melee phys, ArmorPiercing after 3 attacks from an empty SP: two hits ${PIERCE_DELTA_S} s × the clip's scale apart ignoring ${skb('enemy_1516_jakill', 'armorpiercing').bb.def_penetrate * 100} % DEF while it casts`, () => {
+  const key = 'enemy_1516_jakill', pierce = skb(key, 'armorpiercing');
+  const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], chess: { t_wall: WALL('t_wall', { def: 500 }) }, captureNoisy: true, hooks: ['damaged'] });
+  h.step();
+  const k = put(h, key, [9, 5]);
+  h.runUntil(() => k.stats.attacks >= 2, 30);   // 2 SP in the 狱警 form: the rebirth empties it
+  killed(h, k, null);
+  h.run(tb(key, 'reborn.duration') + 0.1);
+  const a0 = k.stats.attacks, r0 = h.b.time;
+  const mine = () => h.hooksOf('damaged').filter((c) => c.source === k && c.t > r0);
+  h.runUntil(() => k.stats.attacks >= a0 + pierce.spCost, 30);
+  assert.equal(fxOf(h, k, 'enemySkill').filter((x) => x.ability.toLowerCase() === 'armorpiercing').length, 0, 'no cast before 3 attacks of the 杀手');
   const atk = k.s.atk, pen = pierce.bb.def_penetrate;
-  approx(d[0].amount, atk - 500);
-  const last = d.slice(-2).map((c) => c.amount);
-  approx(last[0], atk - 500 * (1 - pen));
-  approx(last[1], atk - 500 * (1 - pen));
+  h.runUntil(() => fxOf(h, k, 'enemySkill').some((x) => x.ability.toLowerCase() === 'armorpiercing'), 20);
+  const t0 = h.b.time;
+  const sk = () => h.hooksOf('damaged').filter((c) => c.source === k && c.dmg?.tags?.includes('spSkillHit'));
+  h.runUntil(() => sk().length >= 1, 5);
+  within(h.b.time - t0, strikeOf(k, 'armorpiercing'), 0.07, 'the first hit at the C2_Skill clip\'s OnAttack');
+  const t1 = h.b.time;
+  h.runUntil(() => sk().length >= 2, 5);
+  const c = k.mem.ab.sk.armorpiercing.cast;
+  within(h.b.time - t1, PIERCE_DELTA_S * castLen(k, 'armorpiercing') / c.dur, 0.07, 'the second hit _triggerDelta × the clip scale later');
+  assert.ok(sk().every((d) => d.dmg.type === 'phys'));
+  approx(sk()[0].amount, atk - 500 * (1 - pen));
+  approx(sk()[1].amount, atk - 500 * (1 - pen));
+  h.runUntil(() => !(k.castLeft > 0), 5);
+  assert.ok(!k.findBuff('ab:jakill_s_2'), 'DEF_PENETRATE only while it casts');
+  const plain = mine().filter((d) => !d.dmg?.tags?.includes('spSkillHit'));
+  approx(plain[0].amount, atk - 500, 1e-6, 'its normal attack does not ignore DEF');
+  assert.deepEqual(h.b.errors.map((x) => x.error?.message), []);
 });
 
 test(`${nm('enemy_1517_xi')}: 纬地经天 cross on the nearest unit; 破桎而出 barrier unbroken ⇒ ATK×${skb('enemy_1517_xi', 'ShieldBurst').bb.atk_scale} arts around; KO ⇒ form 2 (invincible ${tb('enemy_1517_xi', 'reborn.invincible')} s, double hits, crosses on nearest + farthest)`, () => {
