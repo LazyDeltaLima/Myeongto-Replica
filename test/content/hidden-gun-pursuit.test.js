@@ -39,8 +39,8 @@ function arena({ solo = false, manual = false, cooldown = null } = {}) {
     setup(b) {
       b.enemyOverrides = tpl.overrides; b.opts.waveTemplate = tpl; b.opts.bossMirror = !manual;
       // every spring holds `achunt_mark_by_boss` from its spawn: 【末日布道】's trigger asks for a marked spring (bosses.js
-      // kitGun), and here the timing of the call is under test, not 【未尽的告解】's pick — on this pair field the two guns,
-      // nearer their exits, pick each other and no spring is marked; in the manual arenas a gun picks 0.03 s after it spawns
+      // kitGun), and here the timing of the call is under test, not 【未尽的告解】's pick — in the manual arenas a gun marks
+      // only the units already there 0.03 s after it spawns, and a spring put later would hold no mark
       b.on('enemySpawn', (c) => { if (/_actrp[abc]$/.test(c.enemy.defId)) c.enemy.mem.achuntMarkByBoss = true; });
     },
   });

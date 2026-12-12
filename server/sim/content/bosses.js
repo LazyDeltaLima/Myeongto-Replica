@@ -1008,22 +1008,25 @@ function kitGun(ab, e, b) {
   ];
   if (hidden) {
     // 【未尽的告解】 (official client, the shared 铳 prefab): `achunt_passive` triggers ONCE, CONFESSION_PICK after the gun
-    // appears — its BossSelector (own side, buff `achunt_mark`: another 铳 or a “碎铳之簧”, HATRED_DES, max 1, itself
-    // excluded) picks one unit and gives it `achunt_mark_by_boss`, whose start gives the gun `achunt_summonee` as a buff
-    // DERIVED from that mark (Buff.AddDerivedBuffSafe; the parent's OnFinish → ClearDerivedBuffsIfNot finishes it). So the
-    // reduction (`achunt_take_damage`, Talents/4: phys and arts × `4.damage_scale` while the gun holds `achunt_summonee`) ends
-    // for good when the picked unit leaves the field; nothing on the field then → never; no second pick. Until 2026-10-17 it
-    // held while ANY other gun or spring lived (PRTS wording). Refresh on hit as well so a hit right after the picked unit
-    // dies sees it gone, not a stale polling result. Its ON_OWNER_KILLED (kill_achunt_mark_boss: InstantKill of the
-    // selector's pick) is left out: a gun only dies when the shared pool runs out, which ends every boss field.
-    /** @type {Unit | null} */
-    let partner = null;
+    // appears — its node CreateBuffUseAbilitySelector gives `achunt_mark_by_boss` to EVERY unit its BossSelector takes (own
+    // side, buff `achunt_mark`: the other 铳 and the “碎铳之簧”, itself excluded; no `_limitTargetNum`, so
+    // AdvancedSelector.SetData sets the cap to 128 — the `_maxNum` 1 is unused), and each mark's start gives the gun an
+    // `achunt_summonee` DERIVED from it (Buff.AddDerivedBuffSafe; the parent's OnFinish → ClearDerivedBuffsIfNot finishes
+    // it; one override group by key, the first unfinished one enabled). So the reduction (`achunt_take_damage`, Talents/4:
+    // phys and arts × `4.damage_scale` while the gun holds an enabled `achunt_summonee` — CheckContainsBuff) lasts while ANY
+    // unit marked then is on the field; nothing on the field then → never; no second pick, so a unit that comes later does
+    // not count. (Until 2026-10-17 it held while any other gun or spring lived — PRTS wording; until 2026-12-12 only one
+    // unit, nearest its exit, was marked.) Refresh on hit as well so a hit right after the last marked unit dies sees it
+    // gone, not a stale polling result. Its ON_OWNER_KILLED (kill_achunt_mark_boss: InstantKill of the selector's
+    // units) is left out: a gun only dies when the shared pool runs out, which ends every boss field.
+    /** @type {Unit[]} the units marked at the pick */
+    let marks = [];
     const confession = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
-      if (partner && partner.alive) {
+      if (marks.some((u) => u.alive)) {
         const m = T(ab, '4.damage_scale') ?? 1;
         b2.addBuff(e2, { key: 'boss:confession', duration: 0.35, refresh: 'replace', mods: { physTakenMul: m, artsTakenMul: m } });
       } else {
-        partner = null;
+        marks = [];
         b2.removeBuff(e2, 'boss:confession');
       }
     };
@@ -1031,9 +1034,9 @@ function kitGun(ab, e, b) {
       spawn(b2, e2) {
         b2.after(CONFESSION_PICK, () => {
           if (!e2.alive) return;
-          partner = hatredFirst(b2, (o) => o !== e2 && (isGun(o) || isSpring(o)));
-          e2.mem.confessionPartner = partner ? partner.id : null;
-          if (partner) partner.mem.achuntMarkByBoss = true;   // the mark (INFINITY) — 【末日布道】's trigger looks for it
+          marks = b2.enemies.filter((o) => o !== e2 && o.alive && (isGun(o) || isSpring(o)));
+          e2.mem.confessionMarks = marks.map((u) => u.id);
+          for (const u of marks) u.mem.achuntMarkByBoss = true;   // the mark (INFINITY) — 【末日布道】's selector looks for it
           confession(b2, e2);
         }, { owner: e2 });
       },
@@ -1054,7 +1057,7 @@ function kitGun(ab, e, b) {
     // 【末日布道】's trigger (Skills/2 SelectorTrigger `_minTargetNum` 1 over its AdvancedSelectorWithEnemyOptions: GlobalRange,
     // its own side, HATRED_DES, max 1): every enemy whose data key is not `_enemyKey` enemy_9017_achunt (`_filterEnemyKeyMode`
     // Exclude; the key is the prefabKey, enemy_9017_achunt for 隐秘核心 too — so no 铳, itself included) and that holds
-    // `achunt_mark_by_boss` (`_filterBuff`): the “碎铳之簧” a 隐秘核心 铳's 【未尽的告解】 picked, while it lives (공식 클라에서 확인:
+    // `achunt_mark_by_boss` (`_filterBuff`): the “碎铳之簧” a 隐秘核心 铳's 【未尽的告解】 marked, while one lives (공식 클라에서 확인:
     // AdvancedSelectorWithEnemyOptions.OnPostFilter, GlobalRange takes every unit the options accept). Until 2026-12-10 any
     // living spring let it cast
     const marked = (/** @type {Battle} */ b2) => hatredFirst(b2, (o) => !isGun(o) && !!o.mem.achuntMarkByBoss);
@@ -1062,11 +1065,14 @@ function kitGun(ab, e, b) {
       name: s2.name, cd: s2.cd, icd: s2.icd, cond: (/** @type {Battle} */ b2) => !!marked(b2),
       fire(b2, e2) { // 【末日布道】 springs chase 铳 for the whole 5 s gain, invulnerable, trampling operators (kitSpring)
         // PRTS “碎铳之簧” 追逐模式 "不进行普通攻击": `disarm` for the dash (until 0.1.3 it kept shooting while it ran).
-        // Each gun casts on its own data timer, and a cast takes every spring — on a pair field the later of the two
-        // calls retargets them all to its gun (handbook 「持续召唤场上所有“碎铳之簧”向自身移动」; no stagger, no lock while
-        // a chase runs: PR #347's pair coordination is not taken, the data has neither)
+        // Who chases (공식 클라에서 확인): Skills/2 is an AnimatedActionToTargetAbility whose `_activeBuffs` (achunt_dog_move)
+        // go on each of its cast targets (AbilityStandard.OnSpellStart → DoCastOnTargets → OnCastOnTarget) = its selector's
+        // units at the cast's start — every marked spring alive (no `_limitTargetNum`: up to 128), so a spring that came
+        // after the pick does not chase (until 2026-12-12 every spring on the field did). Each gun casts on its own data
+        // timer, and a cast takes every marked spring — on a pair field the later of the two calls retargets them to its
+        // gun (no stagger, no lock while a chase runs: PR #347's pair coordination is not taken, the data has neither)
         for (const sp of b2.enemies) {
-          if (!sp.alive || !isSpring(sp) || !sp.mem.ab) continue;
+          if (!sp.alive || !isSpring(sp) || !sp.mem.achuntMarkByBoss || !sp.mem.ab) continue;
           sp.mem.ab.dash = { mul: 1 + (s2.bb.move_speed ?? 0), gun: e2, hit: new Set() };
           // the client's MoveToHunter mode: its Ability0 buff achunt_dog_silence (IMMEDIATELY — the render flashes its effect once)
           enemyMode(b2, sp, 'MoveToHunter');   // (no attack ability; achunt_dog_move SwitchMode 1, 0 as it ends)

@@ -1758,7 +1758,7 @@
           "title": {"id":"comment_3","name":"坚若磐石","picId":"comment_icon_3","text":"目标生命值损失最少"},
           "trophies": 8,
           "reward": 425,
-          "stats": {"activatedLayers":2274,"bossDamage":5164577,"dmgDealt":15856702,"gold":147,"itemsEquipped":19,"kills":298,"leaks":0,"lpLost":0,"merges":4,"perfectRounds":13,"refreshes":17},
+          "stats": {"activatedLayers":2274,"bossDamage":4575633,"dmgDealt":14918519,"gold":147,"itemsEquipped":19,"kills":298,"leaks":0,"lpLost":0,"merges":4,"perfectRounds":13,"refreshes":17},
           "lineup": ["4_10_a@11,5[4_08_e_b+3_06_e_a]","3_11_b@11,8[3_01_e_a+5_09_e_a]","6_19_a@10,4[4_02_e_a]","4_18_a@10,8","4_21_a@9,6","6_16_a@9,7","1_17_b@9,8[3_11_e_b+2_04_e_a]","5_14_a@9,9[4_03_e_a+1_01_e_b]"],
           "bonds": ["arcaneShip 2/348","deputShip 0/304","egirShip 0/300","emptyShip 0/302","indomShip 0/302","investShip 0/300","kazimierzShip 0/310","kjeragShip 1/347","lateranoShip 0/300","maniShip 0/300","miraShip 0/300","preciShip 1/347","raidShip 0/300","sargonShip 0/300","siracusaShip 0/318","skillfulShip 1/314","soloShip 1/302","steadShip 0/326","suntShip 1/300","swiftShip 1/316","victoriaShip 0/300","visiShip 0/300","yanShip 0/300"]
         },
@@ -1772,7 +1772,7 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 8,
           "reward": 425,
-          "stats": {"activatedLayers":2657,"bossDamage":8735103,"dmgDealt":21614369,"gold":184,"itemsEquipped":32,"kills":252,"leaks":22,"lpLost":0,"merges":6,"perfectRounds":11,"refreshes":40},
+          "stats": {"activatedLayers":2657,"bossDamage":9324047,"dmgDealt":22644624,"gold":184,"itemsEquipped":32,"kills":252,"leaks":22,"lpLost":0,"merges":6,"perfectRounds":11,"refreshes":40},
           "lineup": ["2_04_b@11,5[3_08_e_b+4_03_e_a]","6_15_a@11,8[3_05_e_b+1_01_e_b]","3_03_b@10,7[4_02_e_b+2_04_e_a]","2_13_b@10,8","6_16_a@9,6","4_14_a@9,7[1_05_e_a+5_09_e_a]","6_12_b@9,8[5_02_e_a+3_03_e_a]","5_07_a@9,9[4_04_e_b+3_11_e_b]"],
           "bonds": ["arcaneShip 1/312","deputShip 0/300","egirShip 0/300","emptyShip 0/300","indomShip 0/300","investShip 0/300","kazimierzShip 0/304","kjeragShip 0/330","lateranoShip 0/300","maniShip 0/300","miraShip 0/303","preciShip 1/367","raidShip 1/300","sargonShip 0/300","siracusaShip 0/300","skillfulShip 1/343","soloShip 0/303","steadShip 0/300","suntShip 1/300","swiftShip 1/384","victoriaShip 0/300","visiShip 1/300","yanShip 1/351"]
         }

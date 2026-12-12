@@ -2774,24 +2774,33 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `enemies_bosses.test.js` 「假想敌：铳: unblockable…」(3타 뒤 240, 휘두름 간격 = 위 식), 실제 판 경로 `boss-patterns-real.test.js` 「real boss_2 field…」.
 
 ### 假想敌：铳 【未尽的告解】 감쇠 대상 (`kitGun`, 2026-10-17)
-- **규칙**: 히든 총은 나타난 뒤 **0.03 s에 한 번만** 동료 하나를 고르고, 감쇠(물리·법술 × `4.damage_scale` 0.2)는 **그 하나가 필드에 있는 동안만** 걸린다.
-  고른 동료가 쓰러지면 다른 리드·총이 남아 있어도 영구히 풀리고, 다시 고르지 않는다. 0.03 s에 아무도 없으면 감쇠는 끝내 없다.
+- **규칙**: 히든 총은 나타난 뒤 **0.03 s에 한 번만** 그때 필드에 있는 동료(다른 총·“碎铳之簧”) **모두**에게 표식을 주고, 감쇠(물리·법술 ×
+  `4.damage_scale` 0.2)는 **표식을 받은 것이 하나라도 필드에 있는 동안** 걸린다. 모두 떠나면 그 뒤에 온 리드·총이 있어도 영구히 풀리고, 다시 고르지 않는다.
+  0.03 s에 아무도 없으면 감쇠는 끝내 없다.
 - 근거(EN 클라 2026-10-14 판): 공유 총 프리팹 `CommonAbilities/Ability0`의 `achunt_passive`(`triggerCnt` 1·`triggerInterval` 0.03) ON_BUFF_TRIGGER가
-  총의 `BossSelector`(자기 진영, 버프 `achunt_mark` = 다른 총·“碎铳之簧” 셋, `_postFilter` HATRED_DES, 최대 1, 자신 제외)로 하나를 골라
-  `achunt_mark_by_boss`를 주고, 그 버프의 ON_BUFF_START가 총에게 `achunt_summonee`를 **파생 버프**로 붙인다. `Buff.AddDerivedBuffSafe`가
-  부모에 등록하고, 부모의 `OnFinish` → `ClearDerivedBuffsIfNot`이 파생 버프를 끝낸다. 감쇠 템플릿 `achunt_take_damage`(`Talents/4`)는
-  총이 `achunt_summonee`를 가졌을 때만 `FilterDamageModifer`(PHYSICAL_AND_MAGICAL) → `ModifierScaleUp damage_scale`. HATRED_DES = 도발 × k − 출구까지
-  남은 거리 → 도발이 같으면 출구에 가장 가까운 것(리드 피해 전달의 총 고르기와 같은 `hatredFirst`).
-- 리드는 0 s, 총은 0.1 s(단독 판·2인 판 거울 총)·10 s(2인 판 첫 총)에 나오므로 보통 리드 하나(2인 판의 나중 총은 먼저 나온 총일 수도)가 골린다.
-- **【末日布道】의 트리거** (2026-12-10): 스킬 `2`는 고른 동료가 “碎铳之簧”이고 살아 있을 때만 시전된다. `Skills/2/Selector`는 `GlobalRange`(유닛 관리자의
+  `CreateBuffUseAbilitySelector`가 총의 `BossSelector`(자기 진영, 버프 `achunt_mark` = 다른 총·“碎铳之簧” 셋, `_postFilter` HATRED_DES, 자신 제외)가
+  고른 **모두**에게 `achunt_mark_by_boss`를 준다 — 선택기에 `_limitTargetNum`이 없어 `AdvancedSelector.SetData`가 최대 수를 128로 두고(`_maxNum` 1은
+  안 쓰임; “碎铳之簧”의 `BossSelector`는 `_limitTargetNum` 1이라 하나), 노드는 대상 목록을 끝까지 돌며 하나씩 붙인다(2026-12-12 공식 클라에서 확인 —
+  CN·EN 프리팹 같음). 각 표식의 ON_BUFF_START가 총에게 `achunt_summonee`를 **파생 버프**로 붙인다. `Buff.AddDerivedBuffSafe`가 부모에 등록하고,
+  부모의 `OnFinish` → `ClearDerivedBuffsIfNot`이 파생 버프를 끝낸다. 같은 키의 `achunt_summonee`들은 덮어쓰기 묶음(DEFAULT) 하나에 쌓이고 끝나지 않은
+  첫째만 켜진다. 감쇠 템플릿 `achunt_take_damage`(`Talents/4`)는 총이 켜진 `achunt_summonee`를 가졌을 때만(`CheckContainsBuff`)
+  `FilterDamageModifer`(PHYSICAL_AND_MAGICAL) → `ModifierScaleUp damage_scale`. 옛 동작(2026-12-12까지): 출구에 가장 가까운 하나만 표식, 그것이 떠나면
+  다른 리드가 남아도 감쇠 끝.
+- 리드는 0 s, 총은 0.1 s(단독 판·2인 판 거울 총)·10 s(2인 판 첫 총)에 나오므로 보통 리드 셋 모두(2인 판의 나중 총은 먼저 나온 총도)가 표식을 받는다.
+- **【末日布道】의 트리거** (2026-12-10): 스킬 `2`는 표식을 받은 “碎铳之簧”이 하나라도 살아 있을 때만 시전된다. `Skills/2/Selector`는 `GlobalRange`(유닛 관리자의
   모든 유닛 중 대상 옵션을 지나는 것 — 주인도 빼지 않음) + `AdvancedSelectorWithEnemyOptions`(자기 진영, HATRED_DES, 최대 1)이고, 그 `OnPostFilter`가 데이터 키
   `EnemyData.key` ≠ `_enemyKey` enemy_9017_achunt(`_filterEnemyKeyMode` Exclude — 키는 prefabKey라 히든 총도 enemy_9017_achunt: 총은 자신 포함 모두 빠짐)이고
   `achunt_mark_by_boss`를 지닌(`_filterBuff`, `_buffKeyExcluded` 꺼짐 → `ContainsBuff`) 적만 남긴다; `SelectorTrigger` `_minTargetNum` 1(공식 클라에서 확인).
-  `achunt_mark_by_boss`는 위 0.03 s 고르기가 준 것(INFINITY). 그래서 고른 리드가 쓰러지면 다른 리드가 있어도 다시 안 부르고, 2인 판에서 두 총이 서로를
-  고르면(출구까지 남은 거리가 리드보다 짧을 때 — 우리 시험 마당과 golden 2인 판) 【末日布道】은 나오지 않는다. 시전 시작에 도는 쪽(`_faceToTarget`)도 그 리드.
+  `achunt_mark_by_boss`는 위 0.03 s 고르기가 준 것(INFINITY). 그래서 표식을 받은 리드가 모두 쓰러지면 그 뒤에 온 리드가 있어도 다시 안 부른다. 시전 시작에
+  도는 쪽(`_faceToTarget`)은 그중 HATRED_DES 첫째.
+  **추격을 받는 리드** (2026-12-12, 공식 클라에서 확인): `Skills/2`는 `AnimatedActionToTargetAbility`이고, 그 `_activeBuffs` `achunt_dog_move`는
+  `AbilityStandard.OnSpellStart` → `DoCastOnTargets`(슬롯 44 `AbstractAnimatedAbility.GetActiveBuffs` = `_activeBuffs`) → 시전 대상마다
+  `OnCastOnTarget`으로 붙는다. 시전 대상은 시전 시작의 선택기 결과(`_selectTargetSource` 1 주인 자리, `_limitTargetNum` 없음 → 128) = 살아 있는 표식
+  리드 모두. 그래서 고르기 뒤에 온 리드는 쫓지 않는다(`kitGun` `fire`). 옛 동작(2026-12-12까지): 필드의 모든 리드가 쫓음(도감 문구 「场上所有“碎铳之簧”」,
+  upstream PR #347). 2인 판 golden에서 전에는 두 총이 서로를 골라 【末日布道】이 없었다.
   이전(2026-12-10까지): 리드가 하나라도 살아 있으면 시전, 도는 쪽은 키가 기본 총이 아닌 첫째(히든 총 자신 포함). 테스트 「假想敌：铳 (隐秘核心) 末日布道 is cast
-  only while…」, `enemy-cast-target.test.js` 「假想敌：铳 【末日布道】 turns to a “碎铳之簧”…」; `hidden-gun-pursuit.test.js`는 부르는 때를 보므로 리드에 표식을 손으로 붙임.
-- 빼 둔 것: `achunt_passive` ON_OWNER_KILLED(`kill_achunt_mark_boss` = 선택기가 고른 하나 즉사). 총은 공유 풀이 0일 때만 쓰러지고 그때 모든 보스 필드가
+  only while…」(나중에 온 리드는 쫓지 않음까지), `enemy-cast-target.test.js` 「假想敌：铳 【末日布道】 turns to a “碎铳之簧”…」; `hidden-gun-pursuit.test.js`는 부르는 때를 보므로 리드에 표식을 손으로 붙임.
+- 빼 둔 것: `achunt_passive` ON_OWNER_KILLED(`kill_achunt_mark_boss` = 선택기가 고른 것 즉사). 총은 공유 풀이 0일 때만 쓰러지고 그때 모든 보스 필드가
   끝나므로 결과가 같다.
 - **옛 동작**(upstream 이식 `708caf7d`, PRTS 문구 기준): 다른 총이나 리드 중 하나라도 살아 있으면 감쇠, 등장 첫 타부터. 테스트 `enemies_bosses.test.js`
   「隐秘核心 铳 未尽的告解…」 2건.
@@ -4157,7 +4166,7 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
     대상 쪽으로 세트도 안 고른다. 대상은 fx `enemySkill`의 `face`(없으면 `tgt`)라, 대상을 안 돌려주던 키트가 `{ faceTo }`를 돌려준다: 응집된/분산된 영혼의 잔해 `Laser`(줄의 대상), 부패한 기사
     `ChargeAttack`(막은 자), 가상적: 흑운 `KillOthers`(가장 가까운 먹이), '사미의 의지' `Lasso`(첫 대상), 자로, '늑대 군주' `FearCage`(2026-12-10 — 공식 입력 대상은 트리거 선택자
     `FearCage/Selector`(전장 전체·모든 이동 방식·HATRED_DES)의 첫째: 우리를 씌우는 것은 그대로 주문 때(`atStrike`)이고, 능력의 `faceTo` 훅(`enemies/archetypes.js faced`)이 시전 시작에 그 오퍼레이터만 알린다 — `content/enemies.js castSkill`이 `face`로 실음, 다른 효과 없음),
-    가상적: 총(隐秘核心 `enemy_9017_achunt_2`) `2`(트리거의 첫째 — 아래 「假想敌：铳 【未尽的告解】 감쇠 대상」 【末日布道】의 트리거: 그 총이 고른 “碎铳之簧”). 폭주 식인꽃 `Eat`은 대상이
+    가상적: 총(隐秘核心 `enemy_9017_achunt_2`) `2`(트리거의 첫째 — 아래 「假想敌：铳 【未尽的告解】 감쇠 대상」 【末日布道】의 트리거: 표식을 지닌 “碎铳之簧” 중 HATRED_DES 첫째). 폭주 식인꽃 `Eat`은 대상이
     없다: `enemy_trwlpl_eat`의 `TriggerEnemySkill`이 버프 주인(자신)을 대상으로 시전하고 선택자가 `SelfSelector`라 자기 자리를 본다. 재발 방지: `test/render/eskill-clip.test.js` 좌우 시험(좌우를 안 돌리면 실패),
     `test/seasons-act3-enemies.test.js` 영혼의 잔해 `face` 시험(키트가 대상을 안 돌려주면 실패), `test/content/enemy-cast-target.test.js` `FACES`(늑대 군주·총 — 키트를 되돌리면 실패).
   - **일반 공격도 휘두름 시작에 돈다**(2026-12-10, 공식 클라에서 확인 — 같은 `AbstractAnimatedAbility.OnCastStart` → `DealWithFaceDirection`): 전에는 렌더

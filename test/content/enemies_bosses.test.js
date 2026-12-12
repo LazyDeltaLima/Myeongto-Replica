@@ -4079,9 +4079,10 @@ test('假想敌：铳 (h07_02 override) never uses 最终之罚 in the regular b
   assert.ok(!h.eventsOf('fx').some((f) => f[1] === 'charge'));
 });
 
-// official achunt_passive: ONE pick (BossSelector, HATRED_DES) 0.03 s after the gun appears; achunt_summonee is derived
-// from the mark on that unit, so the reduction ends for good when it leaves — the other companions do not keep it
-test('隐秘核心 铳 未尽的告解: the reduction comes 0.03 s after it appears, bound to the one companion picked then (nearest its exit)', () => {
+// official achunt_passive: ONE pick 0.03 s after the gun appears, marking EVERY unit its BossSelector takes (no
+// `_limitTargetNum` → AdvancedSelector.SetData caps at 128; CreateBuffUseAbilitySelector gives the mark to each);
+// achunt_summonee is derived from each mark, so the reduction lasts while any unit marked then is on the field
+test('隐秘核心 铳 未尽的告解: the reduction comes 0.03 s after it appears, bound to every companion marked then', () => {
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 7 }] });
   h.step();
   const springs = [put(h, 'enemy_9018_actrpa', [3, 6], { tag: 'part' }), put(h, 'enemy_9020_actrpc', [3, 4], { tag: 'part' })];
@@ -4091,34 +4092,33 @@ test('隐秘核心 铳 未尽的告解: the reduction comes 0.03 s after it appe
   const full = 1000 * (1 - g.s.res / 100);
   approx(h.b.dealDamage(null, g, { amount: 1000, type: 'arts' }), full, 1e-6, 'nothing picked yet');
   h.run(0.05);
-  const partner = h.b.enemies.find((e) => e.id === g.mem.confessionPartner);
-  assert.ok(partner && springs.includes(partner), 'a spring was picked');
-  const near = springs.slice().sort((p, q) => h.b.remainingDistance(p) - h.b.remainingDistance(q) || p.spawnSeq - q.spawnSeq)[0];
-  assert.ok(partner === near, 'HATRED_DES: the one nearest its exit');
+  assert.deepEqual(g.mem.confessionMarks.slice().sort(), springs.map((s) => s.id).sort(), 'both springs marked');
+  assert.ok(springs.every((s) => s.mem.achuntMarkByBoss));
   approx(h.b.dealDamage(null, g, { amount: 1000, type: 'arts' }), full * scale);
   approx(h.b.dealDamage(null, g, { amount: 1000, type: 'true' }), 1000, 1e-6, 'true damage is not reduced');
   // Leaving the field without killing the shared boss pool isolates the companion condition.
-  partner.alive = false; partner.deployed = false;
-  const rest = springs.find((s) => s !== partner);
-  assert.ok(rest.alive);
-  approx(h.b.dealDamage(null, g, { amount: 1000, type: 'arts' }), full, 1e-6, 'the other spring does not keep it');
-  put(h, 'enemy_9019_actrpb', [3, 8], { tag: 'part' });
+  springs[0].alive = false; springs[0].deployed = false;
+  approx(h.b.dealDamage(null, g, { amount: 1000, type: 'arts' }), full * scale, 1e-6, 'the other marked spring keeps it');
+  const late = put(h, 'enemy_9019_actrpb', [3, 8], { tag: 'part' });
+  springs[1].alive = false; springs[1].deployed = false;
+  assert.ok(late.alive && !late.mem.achuntMarkByBoss, 'a spring that came after the pick holds no mark');
+  approx(h.b.dealDamage(null, g, { amount: 1000, type: 'arts' }), full, 1e-6, 'the last marked unit gone: no reduction');
   h.run(1);
   approx(h.b.dealDamage(null, g, { amount: 1000, type: 'arts' }), full, 1e-6, 'no second pick');
   checkInvariants(h.b); assert.deepEqual(h.b.errors, []);
 });
 
-test('隐秘核心 铳 未尽的告解: alone at 0.03 s it never gets the reduction; a second gun can be the pick', () => {
+test('隐秘核心 铳 未尽的告解: alone at 0.03 s it never gets the reduction; a second gun marks the first', () => {
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 7 }] });
   h.step();
   const g = put(h, 'enemy_9017_achunt_2', [3, 10], { tag: 'boss' });
   const full = 1000 * (1 - g.s.res / 100);
   h.run(0.05);
-  assert.equal(g.mem.confessionPartner, null);
+  assert.deepEqual(g.mem.confessionMarks, []);
   const g2 = put(h, 'enemy_9017_achunt_2', [3, 4], { tag: 'boss' });
   h.run(0.05);
-  approx(h.b.dealDamage(null, g, { amount: 1000, type: 'arts' }), full, 1e-6, 'the first gun picked nobody');
-  assert.equal(g2.mem.confessionPartner, g.id, 'the later gun picked the first');
+  approx(h.b.dealDamage(null, g, { amount: 1000, type: 'arts' }), full, 1e-6, 'the first gun marked nobody');
+  assert.deepEqual(g2.mem.confessionMarks, [g.id], 'the later gun marked the first');
   approx(h.b.dealDamage(null, g2, { amount: 1000, type: 'arts' }), full * tb('enemy_9017_achunt_2', '4.damage_scale'));
   checkInvariants(h.b); assert.deepEqual(h.b.errors, []);
 });
@@ -4144,20 +4144,26 @@ test('假想敌：铳 (隐秘核心): damage ×0.2 while springs live; 盲信之
 });
 
 // official Skills/2/Selector (AdvancedSelectorWithEnemyOptions over a GlobalRange, SelectorTrigger `_minTargetNum` 1): its own
-// side, data key not enemy_9017_achunt (the prefabKey — no 铳), holding `achunt_mark_by_boss` (【未尽的告解】's pick)
-test('假想敌：铳 (隐秘核心) 末日布道 is cast only while the “碎铳之簧” its 未尽的告解 marked lives — another spring does not do', () => {
+// side, data key not enemy_9017_achunt (the prefabKey — no 铳), holding `achunt_mark_by_boss` (【未尽的告解】's marks); its
+// `_activeBuffs` achunt_dog_move go on each cast target (AbilityStandard.OnCastOnTarget), the selector uncapped
+test('假想敌：铳 (隐秘核心) 末日布道 is cast only while a “碎铳之簧” its 未尽的告解 marked lives, and only marked springs chase', () => {
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 7 }], setup(b) { b.enemyOverrides = W.act1autochess_h08_02.overrides; } });
   h.step();
   const g = put(h, 'enemy_9017_achunt_2', [3, 10], { tag: 'boss' });
   const marked = put(h, 'enemy_9020_actrpc', [3, 4], { tag: 'part' });
   h.run(0.5);
-  assert.equal(g.mem.confessionPartner, marked.id, 'the only spring is the pick');
+  assert.deepEqual(g.mem.confessionMarks, [marked.id], 'the only spring is marked');
   const other = put(h, 'enemy_9019_actrpb', [5, 4], { tag: 'part' });
-  h.b.kill(marked, null);
   const s2 = W.act1autochess_h08_02.overrides.enemy_9017_achunt_2.skills.find((s) => s.prefabKey === '2');
-  h.run(s2.initCooldown + 10);
+  const casts = () => h.eventsOf('fx').filter((f) => f[1] === 'enemySkill' && f[4].id === g.id && f[4].ability === '2').length;
+  h.run(s2.initCooldown - h.b.time + 0.2);
+  assert.equal(casts(), 1, 'cast while the marked spring lives');
+  assert.ok(marked.mem.ab.dash && marked.findBuff('boss:dash'), 'the marked spring chases');
+  assert.ok(!other.mem.ab.dash && !other.findBuff('boss:dash'), 'a spring that came after the pick is no cast target');
+  h.b.kill(marked, null);
+  h.run(s2.cooldown + 10);
   assert.ok(other.alive && !other.mem.ab.dash, 'no cast: the living spring holds no mark');
-  assert.equal(h.eventsOf('fx').filter((f) => f[1] === 'enemySkill' && f[4].id === g.id && f[4].ability === '2').length, 0);
+  assert.equal(casts(), 1);
 });
 
 /** Record every damage instance `src` deals, element ones included (a spy on b.dealDamage): { t, to, type, amount, atk, tags }. */
