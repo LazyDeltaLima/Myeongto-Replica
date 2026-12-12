@@ -11,7 +11,7 @@
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { T, elem, hurt, areaAllies, allTargets, remainingRoute, spawnChildren, auraBuff, watchDeaths, silenced, mode, setForm, atCastEvent } from './helpers.js';
 import { interruptEnemyCast } from '../../ai.js';
-import { ep, reborn, skill } from './archetypes.js';
+import { ep, reborn, skill, spSkill } from './archetypes.js';
 import { hypot, powi } from '../../detmath.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
@@ -205,44 +205,24 @@ function kitThrower(ab) {
  * ATTACK and COMBAT families) and, at the clip's attack event, its blocker and every unit within DFAT_STUN_REACH its
  * selection takes (EnemyBlockerOrAdvancedSelector: the blocker first, then the range; no `_limitTargetNum`, so all — taken
  * as the cast starts; `_targetMotion` 1, so never a flying ally — until 2026-11-20 the 炎佑 dragon was taken too) take
- * physical ATK × 1 and `stun` s of 晕眩. The cast reports its clip: fx 'enemySkill' (ability
- * StunAttack) and `skillAnimUntil` to the cast's end; its readiness as fx 'enemySkillReady': on 1 as the SP fills, on 0 as
- * the cast finishes or is cut (ReadyEnemySkillEffect clears its effect in OnCastFinish — `_stopBeforeCast` 0 — and
- * OnDetach, as the official client does).
- * SP comes on silenced attacks too (Entity.SpController._RecoverMp stops only for SP_RECOVER_STOPPED, not SILENCED — as the
- * 乐团's counters).
+ * physical ATK × 1 and `stun` s of 晕眩. The SP, the cast and its ready mark are archetypes.js spSkill's (the cast reports
+ * its clip: fx 'enemySkill' StunAttack, `skillAnimUntil` to the cast's end; ReadyEnemySkillEffect `_stopBeforeCast` 0: the
+ * mark goes as the cast finishes or is cut).
  * @type {AbKit}
  */
 function kitPunisher(ab) {
-  const s = ab.sk.StunAttack, cost = s && s.sp > 0 ? s.sp : 0, dur = (s && s.bb.stun) || 0;
-  /** @type {{ sp: number, lit: number, n?: number }} */
-  const P = { sp: 0, lit: 0 };
+  const s = ab.sk.StunAttack, dur = (s && s.bb.stun) || 0;
   const pick = (/** @type {Battle} */ b, /** @type {Unit} */ e) => {
     const out = e.blockedBy && e.blockedBy.alive ? [e.blockedBy] : [];
     for (const u of areaAllies(b, e, e.x, e.y, DFAT_STUN_REACH)) if (!u.isFlying && !out.includes(u)) out.push(u);
     return out;
   };
-  // the prefab's ReadyEnemySkillEffect (enemy_dfat_skill_hint): fx 'enemySkillReady' on 1 as the SP fills, on 0 as the cast ends
-  const ready = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {number} */ on) => b.fx('enemySkillReady', { x: e.x, y: e.y, id: e.id, ability: 'StunAttack', on });
-  const off = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {number} */ n) => { if (n && P.lit === n) { P.lit = 0; ready(b, e, 0); } };   // once per fill
-  return [...kitReborn('Attack')(ab), { attack(_c, b, e) {
-    if (!(cost > 0) || P.sp >= cost) return;
-    P.sp++;
-    if (P.sp >= cost) { P.lit = (P.n = (P.n ?? 0) + 1); ready(b, e, 1); }
-  } }, { ...skill(s, (b, e) => {
-    P.sp = 0;
-    const k = e.mem.ab && e.mem.ab.casting, n = P.lit;
-    if (k) e.skillAnimUntil = k.until;
-    if (k && k.until > b.time) b.after(k.until - b.time, () => off(b, e, n), { owner: e }); else off(b, e, n);
-    const hit = pick(b, e);
-    atCastEvent(b, e, s, () => {
-      b.fx('explode', { x: e.x, y: e.y, r: DFAT_STUN_RADIUS, kind: 'dfatStun', id: e.id, ability: 'StunAttack' });
-      for (const u of hit) hurt(b, e, u, e.s.atk, 'phys');   // one gone meanwhile (knocked out, withdrawn) is not alive
-      if (dur > 0) for (const u of hit) if (u.alive) b.applyStatus(u, 'stun', { duration: dur, source: e });
-    });
-    // the unit its Skill turns to as the cast starts (`_faceToTarget`): the first it strikes, its blocker before the rest
-    return hit[0] ? { faceTo: hit[0] } : null;
-  }, { sil: true, cond: (b, e) => cost > 0 && P.sp >= cost && pick(b, e).length > 0 }), onCut(b, e) { off(b, e, P.lit); } }];
+  // the prefab's ReadyEnemySkillEffect (enemy_dfat_skill_hint): archetypes.js spSkill `ready`
+  return [...kitReborn('Attack')(ab), ...spSkill(s, pick, (b, e, hit) => {
+    b.fx('explode', { x: e.x, y: e.y, r: DFAT_STUN_RADIUS, kind: 'dfatStun', id: e.id, ability: 'StunAttack' });
+    for (const u of hit) hurt(b, e, u, e.s.atk, 'phys');   // one knocked out by an earlier hit is not alive
+    if (dur > 0) for (const u of hit) if (u.alive) b.applyStatus(u, 'stun', { duration: dur, source: e });
+  }, { ready: true, sil: true })];
 }
 
 /**

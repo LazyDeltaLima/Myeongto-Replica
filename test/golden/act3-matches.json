@@ -70,7 +70,7 @@
           "title": {"id":"comment_1","name":"百花齐放","picId":"comment_icon_1_0","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 0,
           "reward": 0,
-          "stats": {"activatedLayers":189,"bossDamage":846720,"dmgDealt":3200362,"gold":128,"itemsEquipped":11,"kills":284,"leaks":9,"lpLost":9,"merges":4,"perfectRounds":12,"refreshes":16},
+          "stats": {"activatedLayers":189,"bossDamage":846720,"dmgDealt":3200162,"gold":128,"itemsEquipped":11,"kills":284,"leaks":9,"lpLost":9,"merges":4,"perfectRounds":12,"refreshes":16},
           "lineup": ["1_15_b@12,7","6_11_a@11,7","6_18_a@11,8","2_24_a@10,6[3_13_e_a+3_05_e_a]","4_18_a@10,7","6_17_a@10,8[4_14_e_a]","3_26_a@9,8[2_01_e_a+4_10_e_a]","1_14_b@9,9[1_02_e_b+4_13_e_a]"],
           "bonds": ["arcaneShip 1/16","docShip 1/17","indomShip 0/1","kjeragShip 0/16","miraShip 0/15","preciShip 2/48","skillfulShip 0/12","steadShip 1/47","suntShip 1/0","swiftShip 1/24","yanShip 1/37"]
         }
@@ -219,7 +219,7 @@
           "title": {"id":"comment_4","name":"救火队长","picId":"comment_icon_2_0","text":"晋升精锐次数最多"},
           "trophies": 2,
           "reward": 0,
-          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":2524972,"gold":94,"itemsEquipped":12,"kills":133,"leaks":52,"lpLost":43,"merges":4,"perfectRounds":5,"refreshes":7},
+          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":2521147,"gold":94,"itemsEquipped":12,"kills":133,"leaks":52,"lpLost":43,"merges":4,"perfectRounds":5,"refreshes":7},
           "lineup": [],
           "bonds": ["arcaneShip 0/23","deputShip 0/15","lethaniaShip 0/22","miraShip 0/19","siracusaShip 0/64","skillfulShip 0/18","soloShip 0/12","suntShip 0/10"]
         },

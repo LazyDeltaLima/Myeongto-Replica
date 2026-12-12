@@ -11,7 +11,7 @@ import {
 import { lifeTurns } from '../../projectiles.js';
 /** @import { Projectile } from '../../projectiles.js' */
 import {
-  unblockable, maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, nthAttackStatus, lowHpBuff, lowHpMode,
+  unblockable, maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, stunSkill, lowHpBuff, lowHpMode,
   freeAllPrisoners, reborn, frontGuard, unbalanced, hitsWall, unbalancedBleed, artsBarrier, skill, faced, blinkForward,
 } from './archetypes.js';
 import { ownStun } from '../../buffs.js';
@@ -676,9 +676,11 @@ function kitLeaderMisc(key, ab, e) {
       chainBuff];
     }
     case 'enemy_2052_smgia': {
-      // 数次攻击后晕眩; 受到来自自然环境的伤害时 (terrain damage), 自身在短时间内获得高额脆弱 (damage taken ×damage_scale)
+      // 数次攻击后晕眩 — StunAttack (archetypes.js stunSkill, spCost 2; 공식 클라에서 확인: Skills/StunAttack, a MeleeAttack playing
+      // `Skill` 1.833 s — until 2026-12-13 every 3rd attack stunned with the Attack clip); 受到来自自然环境的伤害时 (terrain
+      // damage), 自身在短时间内获得高额脆弱 (damage taken ×damage_scale)
       const lim = T(ab, 'Weak.weak[limit]') ?? 0, scale = T(ab, 'Weak.damage_scale') ?? 1;
-      return [nthAttackStatus(nthOf(ab.sk.StunAttack), 'stun', (ab.sk.StunAttack && ab.sk.StunAttack.bb.stun) || 0, false), {
+      return [...stunSkill(ab.sk.StunAttack), {
         taken(c, b, e2) {
           if (!(lim > 0) || !(c.amount > 0) || !(/** @type {DamageRec} */ (c.dmg).tags && /** @type {string[]} */ (/** @type {DamageRec} */ (c.dmg).tags).includes('terrain'))) return;
           b.addBuff(e2, { key: 'ab:natureWeak', duration: lim, refresh: 'replace', visible: true, mods: { dmgTakenMul: scale } });

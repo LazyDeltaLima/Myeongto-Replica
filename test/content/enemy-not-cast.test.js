@@ -70,9 +70,6 @@ const KIT_CAST = Object.freeze({
  */
 const OPEN = Object.freeze({
   // an attack-slot skill the kit plays as a plain attack, though the skill has its own clip and timing
-  'enemy_1183_mlasrt powerattack': 'kit nthAttackPower: Attack 1.5 / 1.167 s, the skill Skill 2 / 1.5 s; its ready mark too',
-  'enemy_2052_smgia stunattack': 'kit nthAttackStatus (enemies/leaders.js): Attack, the skill Skill',
-  'enemy_10118_ymgprc powerattack': 'kit nthAttackPower: Attack 2.567 / 0.833 s, the skill Skill 2.567 / 0.7 s',
   'enemy_1516_jakill ironsandstorm': 'kit kitWarden every (sp+1)th attack: C1_Attack 1.5 / 0.933 s, the skill C1_Skill 2.067 / 1.467 s',
   'enemy_1516_jakill armorpiercing': 'kit kitWarden every (sp+1)th attack: C2_Attack 1 / 0.567 s, the skill C2_Skill 1.133 / 0.367 s',
   'enemy_9040_accrit critical': 'kit kitCritic: always Attack_A, the skill Attack_B on an unmarked target it blocks',
@@ -88,12 +85,12 @@ const OPEN = Object.freeze({
   'enemy_9015_acstmb 2': '(as enemy_9014_acstma)',
 });
 
-/** The clip of a skillCast record (a group: its first one-clip child), 'CHAN' for a channel. @param {any} r @returns {string | null} */
+/** The clip of a skillCast record (a group: its first one-clip child), 'CHAN' for a channel. @param {{ chan?: unknown, clip?: string, subs?: unknown[] } | null | undefined} r @returns {string | null} */
 const clipOf = (r) => {
   if (!r) return null;
   if (r.chan) return 'CHAN';
   if (r.clip) return r.clip;
-  for (const s of r.subs || []) { const c = clipOf(s); if (c) return c; }
+  for (const s of r.subs || []) { const c = clipOf(/** @type {{ chan?: unknown, clip?: string, subs?: unknown[] }} */ (s)); if (c) return c; }
   return null;
 };
 

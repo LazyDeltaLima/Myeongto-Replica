@@ -18,12 +18,14 @@ for (const key of ['enemy_1045_hammer', 'enemy_1045_hammer_2', 'enemy_1160_hvysl
     h.step(); const u = h.unit('wall'); const e = h.spawn(key, { pos: [10, 5], mods: { speedMul: 0 } });
     assert.ok(h.runUntil(() => e.stats.attacks >= nth - 1, 40));
     const seq = u.deploySeq; u.hp = 1;
-    assert.ok(h.runUntil(() => e.stats.attacks >= nth, 20));
+    // (the stunning strike is the skill cast of the next attack slot, no normal attack: archetypes.js stunSkill)
+    assert.ok(h.runUntil(() => u.deploySeq > seq, 20));
+    h.step();
     assert.ok(u.alive && u.deploySeq > seq, 'the lethal stunning strike immediately redeployed the operator');
     assert.ok(!u.s.flags.stun, 'the old attack cannot put stun on that new deployment');
     // The next stunning strike that does not kill must still stun normally.
-    assert.ok(h.runUntil(() => e.stats.attacks >= nth * 2, 40));
-    assert.ok(u.s.flags.stun); finish(h);
+    assert.ok(h.runUntil(() => u.s.flags.stun, 40));
+    assert.equal(e.stats.attacks, 2 * (nth - 1), 'after the SP refilled'); finish(h);
   });
 }
 

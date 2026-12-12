@@ -25,7 +25,9 @@ const EXCEPT = {
   enemy_10077_mpbarr: { Spawn: ACE }, enemy_10123_uareap: { SkyProjectile: ACE },
   enemy_1104_lfkght: { AtkDesWeaken: ACE }, enemy_1104_lfkght_3: { AtkDesWeaken: ACE },
   enemy_1133_harchn: { SummonToken: ACE }, enemy_1133_harchn_2: { SummonToken: ACE },
-  enemy_1362_dfat: { StunAttack: ACE }, enemy_1362_dfat_2: { StunAttack: ACE },
+  // a buff cast whose spell switches the mode (restarting the state machine) and forces BeginAnim, which the attack slot
+  // takes as its cast (content/enemies.js onSkillSlot `a.next`): run as the cast starts, one tick early
+  enemy_10116_ymgtop: { SwitchModeTrigger: 'its spell switches the mode and hands its forced BeginAnim cast to the attack slot (a.next) as the cast starts — one tick before ActiveBuffAbility\'s spell' },
   enemy_1373_ltnhor: { attackTwoTarget: ACE }, enemy_1373_ltnhor_2: { attackTwoTarget: ACE },
   enemy_1376_ltndru: { aoeAttack: ACE }, enemy_1376_ltndru_2: { aoeAttack: ACE },
   enemy_1403_gunsho: { CrossAttack: ACE }, enemy_1403_gunsho_2: { CrossAttack: ACE },

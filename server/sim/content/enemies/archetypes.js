@@ -5,7 +5,7 @@
 
 import { MOVE_SCALE, COLS } from '../../constants.js';
 import {
-  HUSK_REBIRTH, BOOM_RADIUS, POLLUTION_INTERVAL, nthOf, stOf, safe, num, T, elem, hurt,
+  HUSK_REBIRTH, BOOM_RADIUS, POLLUTION_INTERVAL, stOf, safe, num, T, elem, hurt,
   areaAllies, areaAlliesInTiles, zone, spawnChildren, stepToward, setHits, hitCount, setForm, absorbArts, auraBuff,
   unbalancedNow, mode,
 } from './helpers.js';
@@ -89,8 +89,12 @@ const taunt = (n) => ({ spawn(b, e) { if (n) b.addBuff(e, { key: 'ab:taunt', mod
 /** @param {number} n @returns {EnemyAbility} */
 const maxTargets = (n) => ({ spawn(b, e) { if (n > 1) /** @type {AttackProfile} */ (e.profile).maxTargets = n; } });
 
-/** Element damage on every attack hit: ATK × ratio. @param {string} el @param {number} ratio @param {boolean} [sil] @returns {EnemyAbility} */
-const ep = (el, ratio, sil = false) => ({ sil, dealt(c, b, e) { if (ratio > 0) elem(b, e, c.target, el, e.s.atk * ratio); } });
+/**
+ * Element damage on every attack hit: ATK × ratio — the talent's `<name>.attack@ep_damage_ratio`, its Attack ability's: a hit
+ * of an SP skill's cast (spSkill, tag SP_SKILL_HIT) carries its skill's own ratio instead.
+ * @param {string} el @param {number} ratio @param {boolean} [sil] @returns {EnemyAbility}
+ */
+const ep = (el, ratio, sil = false) => ({ sil, dealt(c, b, e) { if (ratio > 0 && !c.dmg?.tags?.includes(SP_SKILL_HIT)) elem(b, e, c.target, el, e.s.atk * ratio); } });
 
 /** Status on every attack hit (`dur` undefined: none). @param {string} key @param {number | undefined} dur @param {number} [value] @returns {EnemyAbility} */
 const onHitStatus = (key, dur, value) => ({ dealt(c, b, e) { if (/** @type {number} */ (dur) > 0) b.applyStatus(c.target, key, { duration: dur, source: e, value }); } });
@@ -164,30 +168,6 @@ const resist = (immune = []) => ({
 
 /** @param {...string} keys @returns {EnemyAbility} */
 const immuneTo = (...keys) => ({ spawn(b, e, a, ab) { ab.immune = new Set([...(ab.immune || []), ...keys]); } });
-
-/** Every Nth attack: status on the targets ("攻击2次后，下一次攻击会晕眩目标"). @param {number} n @param {string} key @param {number} dur @param {boolean} [sil] @returns {EnemyAbility} */
-const nthAttackStatus = (n, key, dur, sil = true) => ({
-  sil,
-  spawn(b, e, a) { a.n = 0; },
-  attack(c, b, e, a0) {
-    const a = /** @type {EnemyAbility & { n: number }} */ (a0);
-    a.n++;
-    if (a.n % n) return;
-    for (const t of c.targets) {
-      if (!t.alive || !(dur > 0) || (c.targetDeployments && c.targetDeployments.get(t) !== t.deploySeq)) continue;
-      b.applyStatus(t, key, { duration: dur, source: e });
-    }
-  },
-});
-
-/** Every Nth attack deals ×scale (+ optional element). @param {number} n @param {number} scale @param {string | null} [el] @param {number} [ratio] @returns {EnemyAbility} */
-const nthAttackPower = (n, scale, el = null, ratio = 0) => ({
-  spawn(b, e, a) { a.n = 0; a.power = false; },
-  before(c, b, e, a) { a.power = (/** @type {number} */ (a.n) + 1) % n === 0; },
-  hitOut(c, b, e, a) { if (a.power && c.dmg.isAttack) c.dmg.amount *= scale; },
-  dealt(c, b, e, a) { if (a.power && el && ratio > 0) elem(b, e, c.target, el, e.s.atk * ratio); },
-  attack(c, b, e, a) { /** @type {number} */ (a.n)++; },
-});
 
 /** Aura on other enemies within r: timed buff refreshed every iv s. @param {number} r @param {string} key @param {Record<string, number>} mods @param {boolean} [sil] @param {number} [iv] @returns {EnemyAbility} */
 const enemyAura = (r, key, mods, sil = true, iv = 0.5) => ({
@@ -876,6 +856,82 @@ const skill = (s, fire, { cond = null, sil = false, cd = null, icd = null, id = 
  */
 const faced = (faceTo, a) => (a ? Object.assign(a, { faceTo }) : null);
 
+/** The tag on the hits of an SP skill's cast (spSkill): the kits' every-attack hooks (ep, a second hit) leave them alone. */
+const SP_SKILL_HIT = 'spSkillHit';
+
+/**
+ * An enemy skill whose SP fills by its attacks (enemy_database spData INCREASE_WHEN_ATTACK; PRTS 「攻击N次后，下一次攻击…」 —
+ * 粉碎攻坚手 `stuncombat`, 萨卡兹子裔责罚者 `StunAttack`, 无胄盟清扫小队 / 澪 `PowerAttack` …), as the official client casts it
+ * (공식 클라에서 확인): every normal attack gives 1 SP (`Entity.SpController.OnOutputAttackOrHeal` → `_RecoverMp`, which stops
+ * only for SP_RECOVER_STOPPED — a silence does not), up to its cost; with the SP full the prefab's `Skills/<name>` (a
+ * MeleeAttack / RangedAttack / MultiMeleeAttack + EnemySkill) is cast at the next attack slot in place of the normal attack
+ * (content/enemies.js onSkillSlot: `EnemySkill.CheckAvailable` asks the SP; its own clip, length and strike — skillCast),
+ * spending the SP as it starts (`CastToTarget`). Its trigger is its main attack's (none of these EnemySkills has its own):
+ * `pick(b, e)` = the units it takes as the cast starts, none = no cast; `strike(b, e, units)` = its spell at the clip's attack
+ * event (archetypes skill `atStrike`: not at all when the cast is cut before it) on those still alive — its hits tagged
+ * SP_SKILL_HIT. `ready`: the prefab's ReadyEnemySkillEffect — fx 'enemySkillReady' { ability, on: 1 } as the SP fills, on 0
+ * as the cast finishes or is cut (`OnCastFinish` / `OnDetach`; a `_stopBeforeCast` one the view clears at the cast's start,
+ * enemy-modes.json `readyEarly`). `sil`: its handbook line is SILENCE-flagged — a silence holds the cast (header of
+ * content/enemies.js `sil`; the prefab's `_ignoreSilence` is not read here). Until
+ * 2026-12-13 most of these kits made the (cost+1)-th normal attack stronger — the attack's clip and timing, no ready mark.
+ * @param {AbSkill | null | undefined} s
+ * @param {(b: Battle, e: Unit) => Unit[]} pick
+ * @param {(b: Battle, e: Unit, units: Unit[]) => unknown} strike
+ * @param {{ ready?: boolean, sil?: boolean }} [opts]
+ * @returns {AbList}
+ */
+const spSkill = (s, pick, strike, { ready = false, sil = false } = {}) => {
+  const cost = s && s.sp > 0 ? s.sp : 0;
+  if (!s || !cost) return [];
+  /** @type {{ sp: number, lit: number, n: number, hit: Unit[] }} */
+  const P = { sp: 0, lit: 0, n: 0, hit: [] };
+  const mark = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {number} */ on) => { if (ready) b.fx('enemySkillReady', { x: e.x, y: e.y, id: e.id, ability: s.name, on }); };
+  const fill = (/** @type {Battle} */ b, /** @type {Unit} */ e) => { if (P.sp >= cost && !P.lit) { P.lit = ++P.n; mark(b, e, 1); } };
+  const off = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {number} */ n) => { if (n && P.lit === n) { P.lit = 0; mark(b, e, 0); } };   // once per fill
+  const cast = /** @type {EnemyAbility} */ (skill(s, (b, e) => {
+    P.sp = 0;
+    const k = e.mem.ab && e.mem.ab.casting, n = P.lit;
+    if (k) e.skillAnimUntil = k.until;
+    if (k && k.until > b.time) b.after(k.until - b.time, () => off(b, e, n), { owner: e }); else off(b, e, n);
+    P.hit = pick(b, e);
+    // the unit its ability turns to as the cast starts (`_faceToTarget`): the first it takes
+    return P.hit[0] ? { faceTo: P.hit[0] } : null;
+  }, { sil, cond: (b, e) => P.sp >= cost && pick(b, e).length > 0, atStrike: (b, e) => strike(b, e, P.hit.filter((u) => u.alive)) }));
+  return [{
+    spawn(b, e) { P.sp = Math.min(cost, Number(e.def?.raw?.sp?.initSp) || 0); fill(b, e); },
+    attack(_c, b, e) { if (P.sp < cost) { P.sp++; fill(b, e); } },
+  }, { ...cast, onCut(b, e) { off(b, e, P.lit); } }];
+};
+
+/**
+ * One hit of an SP skill's cast (spSkill): ATK × `scale` of the enemy's damage type, an attack (`_attackType` 1, as its
+ * normal attack's) — its projectile's when `isProjectile`.
+ * @param {Battle} b @param {Unit} e @param {Unit} u @param {number} scale @param {boolean} [isProjectile]
+ */
+const spSkillHit = (b, e, u, scale, isProjectile = false) => {
+  const t = (e.profile && e.profile.dmgType) || e.def.dmgType;
+  return b.dealDamage(e, u, { amount: e.s.atk * scale, type: t === 'heal' ? 'arts' : t, isAttack: true, isProjectile, tags: [SP_SKILL_HIT] });
+};
+
+/** The unit blocking enemy `e`, the only one its MeleeAttack takes (spSkill's `pick`). @param {Battle} _b @param {Unit} e @returns {Unit[]} */
+const blockerOnly = (_b, e) => (e.blockedBy && e.blockedBy.alive ? [e.blockedBy] : []);
+
+/**
+ * A MeleeAttack SP skill that stuns what it hits (`_activeBuffs` stun, the skill's `stun` s): its blocker, ATK × `atk_scale`
+ * (粉碎攻坚手 / 码头水手 `stuncombat`, 纠缠藤蔓 `StunAttack`).
+ * @param {AbSkill | null | undefined} s @param {{ ready?: boolean, sil?: boolean }} [opts] @returns {AbList}
+ */
+const stunSkill = (s, { ready = false, sil = false } = {}) => spSkill(s, blockerOnly, (b, e, units) => {
+  const dur = (s && s.bb.stun) || 0;
+  for (const u of units) {
+    // (one the hit knocks out and redeploys at once — 不屈, M3茧甲 — is another deployment: no stun, docs/rules/sim.md
+    // upstream 0.2.3 「N번째 공격마다 기절」)
+    const seq = u.deploySeq;
+    spSkillHit(b, e, u, (s && s.bb.atk_scale) ?? 1);
+    if (u.alive && u.deploySeq === seq && dur > 0) b.applyStatus(u, 'stun', { duration: dur, source: e });
+  }
+}, { ready, sil });
+
 /** Blink past the blocker along the path (弑君者 / 卢西恩). Returns the start position. @param {Battle} b @param {Unit} e @param {number} dist @returns {{ x: number, y: number } | null} */
 export function blinkForward(b, e, dist) {
   if (unbalancedNow(b, e)) return null;                              // 失衡: 「无法…使用技能」 — no blink meanwhile
@@ -937,8 +993,8 @@ const deadSpawnSpot = (ab) => ({ map: true, bound: T(ab, 'DeadSpawn.offset_bound
 /** @param {AbList} [extra] @returns {AbKit} */
 const kitDeathSpawn = (extra = []) => (ab) => [deathSpawn(ab.tS['DeadSpawn.enemy_key'], T(ab, 'DeadSpawn.cnt') ?? 0, { spot: deadSpawnSpot(ab) }), ...extra];
 
-/** @type {AbKit} */
-const kitStun3 = (ab) => [nthAttackStatus(nthOf(ab.sk.stuncombat), 'stun', (ab.sk.stuncombat && ab.sk.stuncombat.bb.stun) || 0, true)];
+/** 粉碎攻坚手 / 码头水手 · `stuncombat` (spSkill: its clip is its attack's; the prefab's ReadyEnemySkillEffect). @type {AbKit} */
+const kitStun3 = (ab) => stunSkill(ab.sk.stuncombat, { ready: true, sil: true });
 
 /** @type {AbKit} */
 const kitSelfFear = (ab) => [selfFear(ab)];
@@ -973,7 +1029,7 @@ const kitPolluted = (ab) => [{
 // used by the other enemy modules (content/enemies.js and content/enemies/*.js)
 export {
   stealth, unblockable, runWhenHit, blockWeight, taunt, maxTargets, ep, onHitStatus, splashAttack, pathKeysAhead,
-  noAirTargets, resist, immuneTo, nthAttackStatus, nthAttackPower, enemyAura, allyAura, lowHpBuff, lowHpMode, deathSpawn,
+  noAirTargets, resist, immuneTo, spSkill, spSkillHit, stunSkill, blockerOnly, SP_SKILL_HIT, enemyAura, allyAura, lowHpBuff, lowHpMode, deathSpawn,
   deathBoom, refraction, setFloat, float, selfFear, freeAllPrisoners, reborn, frontGuard, faceMove,
   unbalanced, hitsWall, unbalancedBleed, artsBarrier, husk, statue, bleed, pollution, dmgZone, skill, faced, kitEp, kitStealth, kitTimes, kitRefraction,
   kitPrisoner, kitDeathSpawn, deadSpawnSpot, kitStun3, kitSelfFear, kitEmber, kitPolluted,

@@ -619,7 +619,8 @@ upstream v0.2.3과 그 뒤 미병합 PR 가운데, 우리에게도 같은 버그
 켜진 맹약 조건)과 플레이어 결정 대기(전략 차례 50 s 등)는 뺐다.
 - **`708caf7d` 중 전투 4건 + 문구** (PRTS 근거, upstream 설계 기록 28.25):
   - 「N번째 공격마다 기절」 적(粉碎攻坚手·码头水手, `archetypes.js nthAttackStatus`)이 그 타격으로 쓰러져 곧바로 다시 배치된 오퍼레이터(不屈·M3茧甲)에는 기절을 걸지 않는다 —
-    `ai.js enemyAttack`이 `attack` 훅에 `targetDeployments`(타격 순간의 `deploySeq`)를 넘김.
+    `ai.js enemyAttack`이 `attack` 훅에 `targetDeployments`(타격 순간의 `deploySeq`)를 넘김. 2026-12-13부터 그 기절은 SP 스킬의 시전이라(아래 「적 스킬 = 일반 공격 차례」
+    SP 스킬) `archetypes.js stunSkill`이 타격 앞뒤의 `deploySeq`를 견준다.
   - 음유시인 지속 회복(`professions.js installBard`, 浊心斯卡蒂 키트의 특성 전환)은 기절 중에도 계속된다(오라). 클라 근거: 회복은 프리팹 능력
     `AuraAbility`가 붙이는 버프이고, `Entity.OnTick`·`AuraAbility.OnTick`에 기절 검사가 없다(관리자 노트, 그 밖의 호출 2개는 이름 미확인).
   - 黄沙罗盘(+萨尔贡浓茶)의 SP는 阻回(`noSp`)와 지속 스킬 중 잠금을 무시한다 — `skills.js gainSp(…, { ignoreLock })`. 클라: 템플릿
@@ -2147,6 +2148,20 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   쿨이 한 주기 전체가 된다. 키트는 그 스킬에 `pause(b, e)`를 둔다(`content/enemies.js onTick`). 수둔 닌자(`enemy_10116_ymgtop`)의 `SwitchModeTrigger`(Default
   모드, 쿨 60·처음 10): 회전(M1, `rotate_duration` 60초)이 끝나거나 失衡으로 끊긴 뒤 60초 더 기다려 다시 돈다(이전: 쿨이 회전 중에도 흘러 회전이 끝나자마자 다시 돎).
   시험 같은 파일 「the next spin comes a full cooldown after…」.
+- **공격으로 차는 SP 스킬** (2026-12-13, 공식 클라에서 확인 — 프리팹 `Skills/<이름>`의 `MeleeAttack`·`RangedAttack`·`MultiMeleeAttack` + `EnemySkill`, 표 `sp`
+  INCREASE_WHEN_ATTACK): 일반 공격마다 SP +1(`SpController.OnOutputAttackOrHeal`, 침묵 중에도), SP가 차면 다음 공격 칸에서 그 스킬을 **제 클립·길이·타격으로** 시전하고
+  시작에 SP를 쓴다(`CheckAvailable`이 SP를 봄). 공용 `content/enemies/archetypes.js spSkill`(타격은 `spSkillHit`: 일반 공격과 같은 공격 피해, 태그 `spSkillHit` — 매 공격 원소
+  `ep`·둘째 타격 훅은 건너뜀), 준비 표시 `ReadyEnemySkillEffect`가 있으면 fx `enemySkillReady`(차면 1, 시전 끝·끊김에 0). 분쇄돌격병·리더 `enemy_1045_hammer`·`_2`와
+  선원·갑판장 `enemy_1160_hvyslr`·`_2` `stuncombat`(클립은 공격과 같은 `Attack`, 준비 표시), 집착의 넝쿨 `enemy_2052_smgia` `StunAttack`(`Skill` 1.833초), 아머레스
+  유니온 숙청소대 `enemy_1183_mlasrt` `PowerAttack`(`Skill` 2초 중 1.5초에 제 투사체 `projectile_enemy_mlasrt_s`, 공격력 ×1.5 + 스킬 블랙보드의 침식, 준비 표시
+  `_stopBeforeCast`), 미오 `enemy_10118_ymgprc` 【寒晖】 `PowerAttack`(`Skill` 2.567초 중 0.7초에 ×1.5 두 번 [추정·클라: 둘째 타격의 프레임은 자료에 없어 첫째와
+  함께 — 일반 공격의 두 번째와 같은 어림]), 살카즈 후예 처벌자 `StunAttack`(이미 시전하던 것을 같은 도구로). 침묵이 막는지는 전처럼 도감 줄의 SILENCE 표시를
+  따른다(`sil` — 프리팹의 `_ignoreSilence`는 안 읽음). 이전에는 (SP+1)번째 일반 공격을 세게(`nthAttackPower`·`nthAttackStatus`) 쳐 공격 클립·시각이었고 준비 표시가
+  없었다. 수둔 닌자(`enemy_10116_ymgtop`)의 `SwitchModeTrigger`(Default 모드 `EnemySkill`, `AlwaysTrigger`)도 공격 칸에서 시전한다 — `SearchTarget`은 주 공격이
+  `isReady`일 때만 스킬을 보고, 주 트리거의 결과는 제 트리거가 있는 스킬의 `CheckTrigger`에선 안 쓰이므로 대상이 없어도 쿨과 주 공격 쿨이 끝나는 공격 칸에 나가고
+  주 공격 쿨을 다시 돌린다(缴械·恐惧는 막음). 이전: 제 쿨이 끝난 틱에 바로(휘두름 사이에도). `BeginAnim`의 강제 시전은 공격 칸이 `a.next`로 받아 그 클립 동안 선다.
+  시험 `test/content/enemies_bosses.test.js` 「…its stuncombat is cast at the next attack slot…」·「PowerAttack — …」 둘·「…its spin is cast at an attack slot…」
+  (옛 키트로 다섯 다 실패를 봄), `test/content/enemy-not-cast.test.js`.
 - **옛 동작**: 스킬은 쿨이 차면 바로, 일반 공격과 따로(즉시) 나갔다. 테스트 `test/content/enemy-skill-attack-slot.test.js`, 고친 것:
   `hidden-gun-pursuit.test.js`(【末日布道】 = 준비 뒤 다음 공격 차례), `boss-patterns-real.test.js`(铳 휘두름 간격은 스킬이 끼지 않은 쌍),
   `feedback5-cb4-pins.test.js` item 52(공격 + 스킬 시전 = 공격 차례 수), `enemies_bosses.test.js`의 발동 시각.

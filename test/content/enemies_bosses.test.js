@@ -1628,17 +1628,70 @@ test(`${nm('enemy_1269_nhfly')} through the real match path (Match board → bui
 // ---------------------------------------------------------------------------------------------------------------
 // SPECIAL and others
 
+/** The fx `kind` enemy `e` sent so far (a harness with `captureNoisy`; drained here: runUntil drains only as it stops). */
+const fxOf = (h, e, kind) => {
+  for (const x of h.b.drainEvents()) h.events.push(x);
+  return h.events.filter((x) => x[0] === 'fx' && x[1] === kind && x[4]?.id === e.id).map((x) => x[4]);
+};
+const castLen = (e, name) => { const k = e.mem.ab.sk[name]; return enemiesMod.castLength(e, k.cast, k.bb); };
+
+// archetypes.js spSkill (공식 클라에서 확인 — the prefab's Skills/StunCombat, an EnemySkill cast at the attack slot once the SP its
+// attacks give is full; its ReadyEnemySkillEffect hammer_skill_01_buff while it is): until 2026-12-13 the 3rd normal attack stunned
 for (const key of ['enemy_1045_hammer', 'enemy_1045_hammer_2']) {
-  test(`${nm(key)}: after 2 attacks the next one stuns (${skb(key, 'stuncombat').bb.stun} s)`, () => {
-    const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], hooks: ['statusApplied'] });
+  test(`${nm(key)}: after 2 attacks its stuncombat is cast at the next attack slot — ready mark, stun (${skb(key, 'stuncombat').bb.stun} s) at its strike`, () => {
+    const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], hooks: ['statusApplied'], captureNoisy: true });
     h.step();
     const e = put(h, key, [9, 5]);
+    const wall = h.unit('t_wall').id;
     h.runUntil(() => e.stats.attacks >= 2, 20);
-    assert.equal(statuses(h, h.unit('t_wall').id, 'stun').length, 0);
-    h.runUntil(() => e.stats.attacks >= 3, 20);
-    assert.equal(statuses(h, h.unit('t_wall').id, 'stun').length, 1);
+    assert.deepEqual(fxOf(h, e, 'enemySkillReady').map((x) => x.on), [1], 'the mark comes as the SP fills');
+    h.runUntil(() => fxOf(h, e, 'enemySkill').length > 0, 20);
+    const t0 = h.b.time;
+    assert.equal(fxOf(h, e, 'enemySkill')[0].ability.toLowerCase(), 'stuncombat');
+    assert.equal(statuses(h, wall, 'stun').length, 0);
+    h.runUntil(() => statuses(h, wall, 'stun').length > 0, 5);
+    within(h.b.time - t0, strikeOf(e, 'stuncombat'), 0.07, 'the stun comes at the clip\'s attack event');
+    approx(statuses(h, wall, 'stun')[0].duration, skb(key, 'stuncombat').bb.stun);
+    h.runUntil(() => fxOf(h, e, 'enemySkillReady').length > 1, 5);
+    assert.equal(fxOf(h, e, 'enemySkillReady')[1].on, 0);
+    within(h.b.time - t0, castLen(e, 'stuncombat'), 0.07, 'the mark goes as the cast finishes');
+    assert.equal(e.stats.attacks, 2, 'the cast is no normal attack');
   });
 }
+
+test(`${nm('enemy_1183_mlasrt')}: PowerAttack — after 3 attacks a Skill cast whose own shot hits ×${skb('enemy_1183_mlasrt', 'PowerAttack').bb.atk_scale} at its OnAttack; its ready mark`, () => {
+  const key = 'enemy_1183_mlasrt', sk = skb(key, 'PowerAttack');
+  const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], hooks: ['damaged'], captureNoisy: true });
+  h.step();
+  const e = put(h, key, [9, 5]);
+  const hits = () => h.hooksOf('damaged').filter((c) => c.source === e && c.dmg?.tags?.includes('spSkillHit'));
+  h.runUntil(() => e.stats.attacks >= sk.spCost, 30);
+  assert.deepEqual(fxOf(h, e, 'enemySkillReady').map((x) => x.on), [1]);
+  assert.equal(hits().length, 0);
+  h.runUntil(() => fxOf(h, e, 'enemySkill').length > 0, 20);
+  const t0 = h.b.time;
+  assert.equal(fxOf(h, e, 'enemySkill')[0].ability, 'PowerAttack');
+  h.runUntil(() => hits().length > 0, 5);
+  within(h.b.time - t0, strikeOf(e, 'PowerAttack'), 0.07, 'its shot leaves at the Skill clip\'s OnAttack (1.5 s), not the Attack clip\'s');
+  approx(hits()[0].amount, e.s.atk * sk.bb.atk_scale, 1e-6, 'ATK × atk_scale on a 0-DEF wall');
+  assert.ok(fxOf(h, e, 'enemyShot').some((x) => x.key === sk.proj.key), 'its own projectile');
+  assert.equal(e.stats.attacks, sk.spCost);
+});
+
+test(`${nm('enemy_10118_ymgprc')}: 寒晖 PowerAttack — after 3 attacks a Skill cast hitting its blocker twice × atk_scale; plain attacks hit twice × 1`, () => {
+  const key = 'enemy_10118_ymgprc', sk = skb(key, 'PowerAttack');
+  const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], hooks: ['damaged'], captureNoisy: true });
+  h.step();
+  const e = put(h, key, [9, 5]);
+  const mine = () => h.hooksOf('damaged').filter((c) => c.source === e && c.dmg?.type === 'phys');
+  h.runUntil(() => e.stats.attacks >= sk.spCost, 40);
+  assert.deepEqual(mine().map((c) => Math.round(c.amount)), Array(2 * sk.spCost).fill(Math.round(e.s.atk)));
+  h.runUntil(() => fxOf(h, e, 'enemySkill').length > 0, 20);
+  const t0 = h.b.time, n0 = mine().length;
+  h.runUntil(() => mine().length >= n0 + 2, 5);
+  within(h.b.time - t0, strikeOf(e, 'PowerAttack'), 0.07, 'at the Skill clip\'s OnAttack');
+  assert.deepEqual(mine().slice(n0).map((c) => Math.round(c.amount)), [1, 1].map(() => Math.round(e.s.atk * sk.bb.atk_scale)));
+});
 
 for (const key of ['enemy_1116_liprr', 'enemy_1116_liprr_2', 'enemy_1118_lidbox_2', 'enemy_1119_vofsd', 'enemy_1121_lifbos', 'enemy_1121_lifbos_2']) {
   test(`${nm(key)}: confined (ASPD ${tb(key, 'confinement.attack_speed')}) until ${tb(key, 'confinement.times')} attacks, then freed (ATK +${tb(key, 'liberty.atk') * 100} %)`, () => {
@@ -2356,6 +2409,23 @@ test(`${nm('enemy_10116_ymgtop')}: it stands for Skill_Begin as the spin starts 
   h.runUntil(() => Math.abs(e.x - x2) > 1e-12, 5);
   within(h.b.time - t2, end, 0.07, 'it stands for Skill_End');
   checkInvariants(h.b);
+});
+
+// 2026-12-13 (공식 클라에서 확인 — Default's Skills/SwitchModeTrigger: EnemySkill + AlwaysTrigger, cast by
+// Enemy.AttackWrapper.SearchTarget only with the main attack ready): until then it spun the tick its own cooldown ended
+test(`${nm('enemy_10116_ymgtop')}: its spin is cast at an attack slot — once its main attack is ready again, not between two swings`, () => {
+  const key = 'enemy_10116_ymgtop', icd = skb(key, 'SwitchModeTrigger').initCooldown;
+  const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 7 }], captureNoisy: true });
+  h.step();
+  const e = put(h, key, [10, 7]);
+  e.hp = e.s.maxHp = 1e9;
+  let swing = null, last = -Infinity;
+  h.runUntil(() => { if (e.swing && e.swing !== swing) { swing = e.swing; last = h.b.time; } return e.mode === 'M1'; }, icd + 10);
+  const t = h.b.time;
+  assert.ok(t >= icd - 1e-9, `${t} ≥ ${icd}`);
+  assert.ok(t >= last + e.s.interval - 0.07, `the spin at ${t}: the last swing began at ${last}, interval ${e.s.interval}`);
+  assert.ok(t < icd + e.s.interval + 0.07, 'at the first attack slot after its cooldown');
+  assert.equal(fxOf(h, e, 'enemySkill').filter((x) => x.ability === 'SwitchModeTrigger').length, 1);
 });
 
 test(`${nm('enemy_10116_ymgtop')}: the first spin damage comes ${tb('enemy_10116_ymgtop', 'RotateDamage.interval')} s after the switch to M1`, () => {

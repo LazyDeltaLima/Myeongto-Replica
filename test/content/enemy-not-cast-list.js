@@ -17,10 +17,6 @@ export const NOT_CAST = Object.freeze({
   'enemy_9012_acloon skill': '炎佑 runs its mode 2 only (shared/skill-modes.js ENEMY_RECORD_MODES); on our side it is a bond summon whose 祛恶之焰 is content/tokens.js yanyouKit (模式乙 Skill_2)',
   // One-clip skills (2026-12-10 sweep, test/content/enemy-not-cast.test.js) whose kit plays them as its attack: the skill's
   // clip, length and hit are its attack's (data `skillCast` = `attackAnim`), so the swing draws the cast
-  'enemy_1045_hammer stuncombat': 'every (spCost+1)th attack stuns (enemies/archetypes.js kitStun3): its clip Attack 1.9 / 0.933 s is the attack\'s',
-  'enemy_1045_hammer_2 stuncombat': '(as enemy_1045_hammer)',
-  'enemy_1160_hvyslr stuncombat': 'every (spCost+1)th attack stuns (enemies/element.js, kitStun3): its clip Attack 1.4 / 0.667 s is the attack\'s',
-  'enemy_1160_hvyslr_2 stuncombat': '(as enemy_1160_hvyslr)',
   'enemy_1272_nhtank pollutedrangedatk': 'its SP-2 attack (enemies/dot.js kitTank): the group\'s clip Attack 1 / 0.5 s is the attack\'s',
   'enemy_1272_nhtank_2 pollutedrangedatk': '(as enemy_1272_nhtank)',
   'enemy_1299_ymkilr invisiblecombat': 'the marked attack (enemies/invisible.js kitShadowKiller): its clip Attack 1.4 / 0.5 s is the attack\'s',

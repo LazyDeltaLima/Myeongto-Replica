@@ -6,13 +6,13 @@ import { canTargetAlly, areaSelectable, trigFirst } from '../../targeting.js';
 import { colliderInCircle } from '../../body.js';
 import { periodicDamage, hitFx } from '../../damage.js';
 import {
-  nthOf, stOf, T, elem, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
+  stOf, T, elem, hurt, shoot, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
   stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, mode, setForm, atCastEvent, castLength, castClip, castStrikeAt,
   attachPulses,
 } from './helpers.js';
 import { lifeTurns } from '../../projectiles.js';
 import {
-  unblockable, runWhenHit, taunt, maxTargets, ep, nthAttackPower, lowHpBuff, deathBoom, setFloat, float,
+  unblockable, runWhenHit, taunt, maxTargets, ep, spSkill, spSkillHit, blockerOnly, SP_SKILL_HIT, lowHpBuff, deathBoom, setFloat, float,
   reborn, frontGuard, faceMove, unbalanced, skill, kitEp, kitPrisoner, kitStun3,
 } from './archetypes.js';
 import { hypot, roundHalfEven } from '../../detmath.js';
@@ -603,6 +603,47 @@ function kitCritic(ab) {
   }];
 }
 
+/**
+ * 无胄盟清扫小队 (enemy_1183_mlasrt): 侵蚀损伤 on its attacks (`EpDamage.attack@ep_damage_ratio` × ATK); PowerAttack (spSkill,
+ * spCost 3 — 공식 클라에서 확인: the prefab's Skills/PowerAttack, a RangedAttack playing `Skill` 2 s, its OnAttack at 1.5 s):
+ * projectile_enemy_mlasrt_s (the skill's `proj`) at its attack's target, physical ATK × `atk_scale` + `ep_damage_ratio` × ATK
+ * 侵蚀 (`_elementDamageType` 2 with the skill's own blackboard); its ReadyEnemySkillEffect enemy_mlasrt_buff_01 shows while the
+ * SP is full (`_stopBeforeCast`: gone as the cast starts).
+ * @type {AbKit}
+ */
+function kitSweeper(ab) {
+  const s = ab.sk.PowerAttack;
+  // its attack's target (no selector of its own): the engine's ranged reach (radius + the ally collider), its attack's
+  // target rule (`profile.canTarget` — 「普通攻击与技能不会攻击飞行单位」, the attack's `attackMotion`), in the attack's order
+  const pick = (/** @type {Battle} */ b, /** @type {Unit} */ e) => {
+    const own = e.profile && typeof e.profile.canTarget === 'function' ? e.profile.canTarget : null;
+    return byPriority(e, allTargets(b, e).filter((a) => hypot(a.x - e.x, a.y - e.y) <= (e.base.rangeRadius || 0) + ALLY_COLLIDER_RADIUS + 1e-9 && (!own || own(a)))).slice(0, 1);
+  };
+  return [ep('erosion', T(ab, 'EpDamage.attack@ep_damage_ratio') ?? 0), ...spSkill(s, pick, (b, e, units) => {
+    for (const u of units) {
+      shoot(b, e, u, s?.proj ?? null, (t) => {
+        if (!t || !t.alive || !e.alive) return;
+        spSkillHit(b, e, t, s?.bb.atk_scale ?? 1, true);
+        const r = s?.bb.ep_damage_ratio ?? 0;
+        if (t.alive && r > 0) elem(b, e, t, 'erosion', e.s.atk * r);
+      });
+    }
+  }, { ready: true })];
+}
+
+/**
+ * 澪 (enemy_10118_ymgprc): its Combat is a MultiMeleeAttack of two hits (`_additionalTimes` 1); 寒晖 PowerAttack (spSkill,
+ * spCost 3 — 공식 클라에서 확인: Skills/PowerAttack, the same MultiMeleeAttack playing `Skill` 2.567 s, its OnAttack at 0.7 s)
+ * hits its blocker twice, ATK × `atk_scale` each. [추정·클라: the second hit lands with the first, as its attack's — the
+ * clip's second OnAttack frame (`_waitAttackEventForAllAttacks`) is not in the data]
+ * @type {AbKit}
+ */
+function kitMio(ab) {
+  const s = ab.sk.PowerAttack, scale = (s && s.bb.atk_scale) ?? 1;
+  return [{ dealt(c, b, e) { if (!c.dmg?.tags?.includes(SP_SKILL_HIT)) hurt(b, e, c.target, e.s.atk, 'phys', { isSkill: false }); } },
+    ...spSkill(s, blockerOnly, (b, e, units) => { for (const u of units) for (let i = 0; i < 2 && u.alive; i++) spSkillHit(b, e, u, scale); })];
+}
+
 export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Object.freeze({
   // --- SPECIAL 特异 / others
   enemy_1045_hammer: kitStun3,                                       // 粉碎攻坚手 · every 3rd attack stuns
@@ -646,7 +687,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
   enemy_1064_snsbr: kitFrozenAtk,                                    // 雪怪小队 (规程) · ×1.5 vs frozen (EN prefab: template e2c_frozen_atkscale)
   enemy_1026_aghost: () => [unblockable()],                          // 幽灵组长 · unblockable
   enemy_1062_rager_2: (ab) => [{ iv: 1, tick(b, e) { const v = T(ab, 'periodic_damage.damage') ?? 0; if (v > 0) b.dealDamage(null, e, periodicDamage(v)); } }], // 狂暴宿主组长 · "自身每秒受到500无来源真实伤害" (damage, not 流失)
-  enemy_1183_mlasrt: (ab) => [ep('erosion', T(ab, 'EpDamage.attack@ep_damage_ratio') ?? 0), nthAttackPower(nthOf(ab.sk.PowerAttack), (ab.sk.PowerAttack && ab.sk.PowerAttack.bb.atk_scale) || 1)], // 无胄盟清扫小队 · erosion; every 4th attack ×1.5
+  enemy_1183_mlasrt: kitSweeper,                                     // 无胄盟清扫小队 · erosion; PowerAttack (spCost 3): a ×1.5 shot
   enemy_1273_stmgun_2: (ab) => {                                     // 高准度伦蒂尼姆城防自行炮 · locks the highest max-HP unit in range, bombards the highest HP% on its 9 tiles
     // the allies in its range (the engine's ranged reach: radius + the ally collider)
     const inRange = (/** @type {Battle} */ b, /** @type {Unit} */ e) => allTargets(b, e).filter((a) => hypot(a.x - e.x, a.y - e.y) <= (e.base.rangeRadius || 0) + ALLY_COLLIDER_RADIUS + 1e-9);
@@ -892,6 +933,13 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
     };
     /** @type {EnemyAbility} */
     const spin = {
+      // 2026-12-13 (공식 클라에서 확인 — Default's Skills/SwitchModeTrigger: an EnemySkill, `_familyMask` 3, `_trigger`
+      // AlwaysTrigger): cast at the attack slot (content/enemies.js onSkillSlot) — `Enemy.AttackWrapper.SearchTarget` asks
+      // the main attack `isReady` first, then hands its trigger's result to `EnemySkill.CheckTrigger`, which a skill with a
+      // trigger of its own ignores: it comes as soon as its cooldown and the main attack's are over, a target in reach or
+      // not (blocked: `CombatWrapper`), it restarts the main attack's cooldown, and 缴械 / 恐惧 hold it. Until 2026-12-13 it
+      // came the tick its own cooldown ended, between two swings too
+      name: ab.sk.SwitchModeTrigger ? 'SwitchModeTrigger' : null,
       sil: true, cd: ab.sk.SwitchModeTrigger ? ab.sk.SwitchModeTrigger.cd : 60, icd: ab.sk.SwitchModeTrigger ? ab.sk.SwitchModeTrigger.icd : 10,
       // 2026-11-14 (공식 클라에서 확인 — the prefab's Modes/Default/Body/Skills/SwitchModeTrigger, an EnemySkill of the Default
       // mode; Enemy.OnSwitchMode, EnemySkill.Detach / Attach): the cast is cut as the mode switches (`_interruptAbilityOnDetach`)
@@ -899,17 +947,20 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
       // spins again `cd` s after it comes back (from a 失衡 too). Until 2026-11-14 the cooldown ran on through the spin —
       // `cd` 60 = `rotate_duration` 60: it spun again the moment it stopped
       pause: (b, e) => e.mode === 'M1',
-      // (2026-11-26) the cast names its ability (fx 'enemySkill' SwitchModeTrigger: its START bank e_atk_spngtptrnd, a loop the
-      // spin's end stops — ymgtop_m1_a[end_loop_audio]'s ymgtop_rotate_finish is its ctrlStop, 공식 클라에서 확인)
+      // (2026-11-26) the cast names its ability (castSkill's fx 'enemySkill' SwitchModeTrigger: its START bank e_atk_spngtptrnd,
+      // a loop the spin's end stops — ymgtop_m1_a[end_loop_audio]'s ymgtop_rotate_finish is its ctrlStop, 공식 클라에서 확인)
       fire(b, e, a) {
         a.from = b.time;
-        b.fx('enemySkill', { x: e.x, y: e.y, id: e.id, ability: 'SwitchModeTrigger', n: 1 });
         b.fx('telegraph', { x: e.x, y: e.y, r: 1, kind: 'spin', id: e.id });
         if (b.time < S.protUntil - 1e-9) return;   // switch_mode's CheckContainsBuff ymgtop_t[protection]
         switchTo(b, e, 'M1');
         a._acc = 0;   // rotate_trigger: its first damage `interval` s after the switch
         b.addBuff(e, { key: 'ab:endRotate', duration: T(ab, 'EndRotate.rotate_duration') ?? 0, onExpire: ({ battle, unit }) => stop(battle, unit) });
-        castAnim(b, e, begin);   // BeginAnim (the view plays its Skill_Begin from the form)
+        // BeginAnim (the view plays its Skill_Begin from the form): its forced cast replaces this one, so the attack slot
+        // plays it — onSkillSlot's `a.next`
+        const dur = begin?.cast ? castLength(e, begin.cast, begin.bb) : 0;
+        if (e.mem.ab.casting?.a === a) a.next = { dur, a: { cd: 0, left: 0 }, cast: begin?.cast };
+        else castAnim(b, e, begin);
       },
       iv: T(ab, 'RotateDamage.interval') ?? 1,
       // "每秒对半径1.0范围内的所有我方单位造成…（无视迷彩，不可对空），自身受阻止攻击类异常效果影响期间无法造成此伤害": an area
@@ -949,11 +1000,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
       stop(b, e);
     })];
   },
-  enemy_10118_ymgprc: (ab) => {                                      // 澪 · double hits; 寒晖: every 4th attack (spCost 3) is a ×1.5 double hit
-    const scale = (ab.sk.PowerAttack && ab.sk.PowerAttack.bb.atk_scale) || 1;
-    const pw = nthAttackPower(nthOf(ab.sk.PowerAttack), scale);
-    return [pw, { dealt(c, b, e) { hurt(b, e, c.target, e.s.atk * (pw.power ? scale : 1), 'phys', { isSkill: false }); } }];
-  },
+  enemy_10118_ymgprc: kitMio,                                        // 澪 · double hits; 寒晖 PowerAttack (spCost 3): a ×1.5 double hit
   // 异质裂兽·α · M0 shield: physical / arts damage taken ×(1 − damage_resistance), ASPD +attack_speed. Its stone
   // (rkmbst_m0_t[shield], init_shield_hp_ratio of its max HP) blocks only the physical damage of a unit holding
   // enemy_mcreep_self_mark (the 矿工游击队) and breaks into mode M1 there; every other source takes the DamageScale
