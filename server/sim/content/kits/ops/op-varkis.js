@@ -21,6 +21,7 @@
 import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';
 import { resolveHit } from '../../../ai.js';
+import { BUFF_PRIO } from '../../../constants.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillCtx } from '../../../skills.js' */
@@ -93,7 +94,7 @@ export default {
             const over = c.amount - (unit.s.maxHp - unit.hp);
             if (!(over > 0)) return;
             const max = unit.s.maxHp * cap, cur = /** @type {BuffRec | null} */ (unit.findBuff(SHIELD));
-            if (cur) { cur.shield = Math.min(max, cur.shield + over); unit.markDirty(); } else battle.addBuff(unit, { key: SHIELD, shield: Math.min(max, over), shieldLast: true, blockFx: true, visible: true, tags: ['skill'] });
+            if (cur) { cur.shield = Math.min(max, cur.shield + over); unit.markDirty(); } else battle.addBuff(unit, { key: SHIELD, shield: Math.min(max, over), prio: BUFF_PRIO.LOW, blockFx: true, visible: true, tags: ['skill'] });
           }, { owner: unit, priority: -1000 });
           battle.every(1, () => {
             const cur = up(unit) && !on2(unit) ? /** @type {BuffRec | null} */ (unit.findBuff(SHIELD)) : null;

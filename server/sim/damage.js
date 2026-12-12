@@ -385,9 +385,10 @@ export function leaderHitLimit(battle, target, amount) {
  * Absorb damage with shields on `target`. Returns the remaining amount. `type` = the damage type: a shield buff with a
  * `shieldType` absorbs only that type (夜莺 S2 "屏障能吸收…法术伤害") — or, a list of types, only those (机械师's 屏障:
  * BlockDamage PHYSICAL_AND_MAGICAL, buff_template_data mcnist_t_2 / mcnist_s_2_shield: ['phys', 'arts']); one without
- * absorbs every type (PRTS 术语释义 屏障 "若无特殊说明，屏障可吸收全种类伤害"). Older shields first (buff order:
- * "优先消耗先生成的屏障"); a `shieldLast` one after all the others — the client runs buffs by priority, then by the order
- * they were gained (`Buff.CompareTo`), and such a barrier's priority is below theirs (斥罪's judge_t_1, −1000).
+ * absorbs every type (PRTS 术语释义 屏障 "若无特殊说明，屏障可吸收全种类伤害"). In the buff list's order: the higher event
+ * priority first (`prio`: 休谟斯's 再回收 humus_t_1 +2000 before the others, 斥罪's judge_t_1 −1000 after them), equal ones
+ * the older first ("优先消耗先生成的屏障") — the client runs a unit's ON_TAKE_DAMAGE graphs down its buff list
+ * (`SortedDoubleBufferedBuffList.Add`; battle/status.js addBuff).
  * A shield spent here (no hits and no amount left) is broken: a plain one (no mods, no flags) is marked finished —
  * the official shield graph's `FinishBuff` after its BlockDamage —, so its status end and `onRemove` (the client's
  * ON_BUFF_FINISH) wait for the target's next buff check: the one after this hit's ON_TAKE_DAMAGE (applyHpLoss), or
@@ -421,10 +422,8 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
       break;
     }
   }
-  const passes = /** @type {Buff[]} */ (target.buffs).some((b) => b.shieldLast && b.shield > 0) ? 2 : 1;
-  for (let pass = 0; pass < passes; pass++) for (let i = 0; i < target.buffs.length && rest > 0; i++) {
+  for (let i = 0; i < target.buffs.length && rest > 0; i++) {
     const b = /** @type {Buff} */ (target.buffs[i]);
-    if (passes === 2 && !!b.shieldLast !== (pass === 1)) continue;   // the late barriers in the second pass
     if (b.shield > 0 && absorbs(b)) {
       const take = Math.min(b.shield, rest);
       if (info) info.key = b.key; // local patch

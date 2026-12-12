@@ -184,3 +184,32 @@ test('a buff that runs out ends at the end of its unit\'s buff tick, after the o
   assert.deepEqual(order, ['tick', 'expire']);
   assert.deepEqual(h.b.errors, []);
 });
+
+test('event priority: the buff list keeps higher prio first, equal ones in the order gained — its ticks, its shields, its buff check backwards (SortedDoubleBufferedBuffList.Add)', () => {
+  const h = make(); h.step();
+  const u = h.unit('remove_a');
+  const ticks = [], ends = [];
+  const add = (key, prio, extra = {}) => h.b.addBuff(u, { key, prio, interval: 0.001, onTick: () => { ticks.push(key); }, onRemove: () => { ends.push(key); }, ...extra });
+  add('test:d1', 0);
+  add('test:low', -1000, { onRemove: () => { ends.push('test:low'); h.b.finishBuff(u, 'test:high'); h.b.finishBuff(u, 'test:d1'); } });
+  add('test:high', 2000);
+  add('test:d2', 0);
+  const why = 'docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」 — the buff list follows the template onEventPriority (buffs.js prio, battle/status.js addBuff)';
+  assert.deepEqual(u.buffs.map((b) => b.key), ['test:high', 'test:d1', 'test:d2', 'test:low'], why);
+  h.step();
+  assert.deepEqual([...new Set(ticks)], ['test:high', 'test:d1', 'test:d2', 'test:low'], `ticks in list order: ${why}`);
+  // finishing low and d2: the backward walk meets low first; low's finish marks high and d1, both still ahead of the walk
+  h.b.finishBuff(u, 'test:d2'); h.b.finishBuff(u, 'test:low');
+  h.b._buffCheck(u);
+  assert.deepEqual(ends, ['test:low', 'test:d2', 'test:d1', 'test:high'], `the check walks the list backwards: ${why}`);
+  // shields: the higher priority one is spent first, a lower one after the plain one
+  h.b.addBuff(u, { key: 'test:shPlain', shield: 100 });
+  h.b.addBuff(u, { key: 'test:shLow', shield: 100, prio: -1000 });
+  h.b.addBuff(u, { key: 'test:shHigh', shield: 100, prio: 2000 });
+  h.b.dealDamage(null, u, { amount: 150, type: 'true', sourceless: true, tags: ['test'] });
+  assert.equal(u.findBuff('test:shHigh'), null, `the higher priority shield broke first: ${why}`);
+  assert.equal(u.findBuff('test:shPlain').shield, 50, 'then the plain one');
+  assert.equal(u.findBuff('test:shLow').shield, 100, 'the lower one untouched');
+  assert.deepEqual(h.b.errors, []);
+  checkInvariants(h.b);
+});

@@ -92,7 +92,11 @@ export class BattleStatus {
         this._removeBuffAt(unit, list.indexOf(oldest), true);
       }
     }
-    list.push(buff);
+    // the client's SortedDoubleBufferedBuffList.Add: after the last buff of its event priority or higher (higher first,
+    // equal ones in the order gained)
+    let at = list.length;
+    while (at > 0 && list[at - 1].prio < buff.prio) at--;
+    if (at === list.length) list.push(buff); else list.splice(at, 0, buff);
     unit.markDirty();
     if (buff.visible || buff.status) {
       const key = buff.status ?? buff.key;
@@ -156,15 +160,15 @@ export class BattleStatus {
   }
 
   /**
-   * The unit's buff check — the client's `BuffContainer._CheckFinishedBuffs`: every buff marked finished ends now, the
-   * latest first (the client walks its list backwards — `SortedDoubleBufferedBuffList.Add` puts a buff after those of
-   * its `onEventPriority` or higher, so among equal priorities the list is creation order; here by creation order, `seq`),
+   * The unit's buff check — the client's `BuffContainer._CheckFinishedBuffs`: every buff marked finished ends now in its
+   * list's order walked backwards (`SortedDoubleBufferedBuffList.Add` puts a buff after those of its `onEventPriority` or
+   * higher: here the lower `prio` first, equal ones the latest first, by `seq` — a marked buff has left `unit.buffs`),
    * with its status end and its `onRemove` (`onExpire` for one that ran out). Called at the end of the unit's buff tick
    * (`BuffContainer.Tick`), before a new buff on it (`NewBuff`), when it leaves the field (`OnOwnerFinish`:
    * battle/deploy.js _remove) and after every engine event of the unit's buff container (_buffCheck). A finish marked by
-   * these callbacks on an older buff — one the backward walk has not reached yet — ends in this same check (the client's
-   * loop reads `isFinished` as it walks: a `FinishBuffsById` in an ON_BUFF_FINISH graph ends an older buff at once);
-   * one on a newer buff, already passed, waits for the next check.
+   * these callbacks on a buff ahead in the list — one the backward walk has not reached yet — ends in this same check (the
+   * client's loop reads `isFinished` as it walks: a `FinishBuffsById` in an ON_BUFF_FINISH graph ends an older buff at
+   * once); one on a buff behind, already passed, waits for the next check.
    * @param {Unit} unit
    * @this {Battle}
    */
@@ -172,7 +176,10 @@ export class BattleStatus {
     const due = unit._finishedBuffs;
     if (!due) return;
     unit._finishedBuffs = null;
-    const bySeq = (/** @type {{ buff: Buff }} */ x, /** @type {{ buff: Buff }} */ y) => y.buff.seq - x.buff.seq;
+    // the list's order walked backwards: the lower event priority first, equal ones the latest first
+    const bySeq = (/** @type {{ buff: Buff }} */ x, /** @type {{ buff: Buff }} */ y) => (x.buff.prio - y.buff.prio) || (y.buff.seq - x.buff.seq);
+    // `d` stood ahead of `b` in the list (a place the backward walk has not reached yet)
+    const ahead = (/** @type {{ buff: Buff }} */ d, /** @type {Buff} */ b) => d.buff.prio > b.prio || (d.buff.prio === b.prio && d.buff.seq < b.seq);
     if (due.length > 1) due.sort(bySeq);
     for (let i = 0; i < due.length; i++) {
       const { buff: b, expired } = due[i];
@@ -184,11 +191,11 @@ export class BattleStatus {
       else if (b.onRemove) this._safe(() => /** @type {NonNullable<Buff['onRemove']>} */ (b.onRemove)({ battle: this, unit, buff: b }), 'buff.onRemove', unit);
       // marked by that finish: the older ones still ahead of the walk join it, the newer wait
       const more = /** @type {typeof due | null} */ (unit._finishedBuffs);
-      if (more && more.some((d) => d.buff.seq < b.seq)) {
-        const rest = more.filter((d) => d.buff.seq >= b.seq);
+      if (more && more.some((d) => ahead(d, b))) {
+        const rest = more.filter((d) => !ahead(d, b));
         unit._finishedBuffs = rest.length ? rest : null;
-        const ahead = due.splice(i + 1).concat(more.filter((d) => d.buff.seq < b.seq)).sort(bySeq);
-        for (const d of ahead) due.push(d);
+        const next = due.splice(i + 1).concat(more.filter((d) => ahead(d, b))).sort(bySeq);
+        for (const d of next) due.push(d);
       }
     }
   }

@@ -3420,9 +3420,16 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   원소 폭발의 시작과 끝(`OnEPBreakStart`·`Finish`)·치유(받는 쪽 `OnAppliedModifier`, 주는 쪽 `OnAfterOutputHeal`)·처치(처치한 쪽 `OnTargetKilled`)·상태 이상
   (`applyStatus` = `OnOwnerAbnormalFlagDirty`)·저지 대상이 바뀔 때(막는 쪽 `OnOwnerBlockeeChanged`). 떠난 유닛에 끝 표시하면 바로 끝난다. 끝 표시 쓰는 키트:
   리(선발) S2 표식(diy.md 「선발 추가 슈·리·유넥티스·에벤홀츠」).
-- 끝 순서: 검사는 목록을 뒤에서부터 돈다. 공식 목록(`SortedDoubleBufferedBuffList.Add`)은 새 버프를 `onEventPriority`가 같거나 높은 버프 뒤에 끼우므로
-  우선순위가 같으면 만든 차례 — 우리 `seq` 역순과 같다. 검사는 도는 자리에서 `isFinished`를 읽으므로, 끝 사건(ON_BUFF_FINISH)의 `FinishBuffsById`가 더
-  오래된 버프(아직 닿지 않은 자리)에 끝 표시하면 그 버프는 같은 검사에서 끝나고, 더 새 버프(이미 지난 자리)는 다음 검사에서 끝난다(2026-12-12 — `_checkFinishedBuffs`가 같은 차례).
+- 버프 목록의 차례(2026-12-12, 공식 클라에서 확인 — `SortedDoubleBufferedBuffList.Add`, 열거 `BuffData.OnEventPriority` HIGHER 2000 · HIGH 1000 · DEFAULT 0 ·
+  LOW −1000 · LOWER −2000 · LOWEST −3000 · TITI_DOZE −4000): 새 버프는 사건 우선순위(템플릿 `onEventPriority`, 버프 설정이 덮어쓰면 그 값)가 같거나 높은
+  버프 바로 뒤에 들어간다 — 높은 것이 앞, 같으면 얻은 차례. 우리 버프의 `prio`(`constants.js BUFF_PRIO`, `addBuff`가 그 자리에 끼움): 버프 틱, 보호막이
+  깎이는 차례(`damage.js absorbShields` — 휴머스 재능 再回收 보호막 `humus_t_1` +2000이 다른 보호막보다 먼저, 페넌스 재능 `judge_t_1`·산크타 믹사파라토
+  재능 `rmixer_t2`·사일런스 더 패러디그매틱 모듈 BLS-Y 보호막 `slent2_e_003_t2[shield]` −1000과 바르카리스 S2 보호막(PRTS 备注 −1000, 템플릿은 0)이 뒤에,
+  로베르타 기계의 횟수 보호막 `robrta_mach_t` +1000), 끝 검사가 그 목록을 따른다(전에는 붙은 차례와 「나중에 깎는」 보호막 깃발 `shieldLast` 하나).
+  버프 템플릿 9325개 가운데 0이 아닌 것은 80개, BuffDB(`loadFromDB`) 108행은 모두 0. 이 모드 키트가 그 템플릿을 버프가 아닌 훅(`hit`·`fatal` 등)으로
+  흉내 내는 것은 훅의 `priority`가 차례다(치명타는 아래 「치명타 한 번에 도는 불사의 차례」 `FATAL_PRIO`가 같은 열거를 읽음).
+- 끝 순서: 검사는 목록을 뒤에서부터 돈다 — 우선순위가 낮은 것부터, 같으면 나중에 얻은 것부터(우리 `prio` 오름차순, 같으면 `seq` 역순). 검사는 도는 자리에서 `isFinished`를 읽으므로, 끝 사건(ON_BUFF_FINISH)의 `FinishBuffsById`가 더
+  오래된 버프(아직 닿지 않은 자리 — 우선순위가 더 높은 것도)에 끝 표시하면 그 버프는 같은 검사에서 끝나고, 더 새 버프(이미 지난 자리)는 다음 검사에서 끝난다(2026-12-12 — `_checkFinishedBuffs`가 같은 차례).
 - 끝 표시로 옮긴 키트(2026-12-12): 루멘(`char_4042_lumen`) 재능 응급 처치 — 치유·이펙트 뒤
   `lumen_t_2[enable]`(우리 'lumen:ready')에 끝 표시, 쿨다운(`[cooldown]`)은 그 끝(그녀의 다음 버프 검사)에서 시작(전에는 치유 앞에서 바로); 모피어스(`char_4152_morphs`)
   S2 악몽 — 깨어날 때 잠이 끝나고 깨는 이펙트가 나며, 폭발 피해는 적에게 붙는 `morphs_s_2[wake_burst]`(0.01초)의 끝 → 같은 검사에서
@@ -3465,7 +3472,7 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   (`[shield_a]` ON_BUFF_START `FinishBuffsById`; 배치 때 타이머는 재능 능력의 `_buffs` `[recharge]`·`[init]`), 가득 찬 채 한 층이 깨지면 다음 층은 그때부터
   `interval`(9초) 뒤(전에는 배치 때부터 9초마다 — 깨진 뒤 남은 몫만큼 일찍). `FinishBuff`가 없는 방패(`humus_t_1`·`judge_t_1`·`varkis_s2[shield_core]`·`rmixer_t2`)는
   공식에서 0으로 남는데 우리는 끝낸다 — 키트가 다음 충전을 새 버프로 하고 깨짐 시각만 읽어(산크타 믹사파라토 `char_4194_rmixer`의 `onRemove`는 같은 시각) 게임 동작은 같다(층 차례는 ①).
-- 남은 차이(공식 동작은 앎): ① 버프 템플릿의 `onEventPriority`를 우리 버프 목록이 갖지 않는다 — 우선순위가 다른 버프끼리의 틱·끝 순서(bundles 줄).
+- 남은 차이(공식 동작은 앎): ① (풀림 2026-12-12 — 위 「버프 목록의 차례」; 재발 방지: `test/sim/remove-buff.test.js` 「event priority …」.)
   ② 엔진에 사건이 없는 버프 그릇 사건(배치·자리 이동 `OnOwnerBorn`·`OnOwnerLocate` — 새로 서는 유닛이나 버프를 다 지우는 이동이라 기다리는 끝이 없음, 부활
   `OnOwnerReborn`·소환물 모드 전환 `allyMode` 등 키트가 하는 사건)은 검사하지 않는다 — 끝은 늦어도 그 유닛의 다음 버프 틱. ③ `removeBuff`를 쓰는 키트 가운데
   공식 끝이 `FinishBuffsById`·`FinishBuff`인데 끝 사건(소리·이펙트·다른 버프)을 그 자리에서 내는 것 — 위 키트와 방패 말고는 아직 옮기지 않았다(남은 일, bundles 줄:

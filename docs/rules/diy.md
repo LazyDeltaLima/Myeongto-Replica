@@ -905,7 +905,7 @@
     rangeId를 보고(공식 클라에서 확인), 둘째 시전부터의 3-2는 모드 4의 범위라 상자를 바꾸지 않는다 → upstream의 「첫 시전 뒤 3-2에서 `ACTIVE_RANGE`」(그쪽 관리자
     규칙)를 지움.
   - 페넌스 재능 1 보호막은 **다른 보호막을 다 쓴 뒤에** 깎인다: PRTS 「生效优先级为-1000」, 공식 클라는 버프를 우선순위 내림차순·같으면 얻은 순으로 돌린다
-    (`Buff.CompareTo`, 공식 클라에서 확인). 엔진에 버프 `shieldLast`(`buffs.js`, `damage.js absorbShields`의 둘째 차례)를 더함 — 다른 보호막은 그대로 먼저 얻은 순.
+    (`Buff.CompareTo`, 공식 클라에서 확인). 엔진 버프 목록이 사건 우선순위(`prio` −1000)대로 줄 서 다른 보호막 뒤에 깎임(2026-12-12부터 — 전에는 깃발 `shieldLast`; sim.md 「버프 끝 표시와 다음 버프 검사」 버프 목록의 차례).
     upstream은 엔진 순서(먼저 얻은 순)로 두고 추정 표시.
   - 페넌스 재능 2 가시의 고리의 반사 피해는 **적의 회피에 걸린다**: 공식 `InverseDamage`가 만드는 조정값은 `ignoreMissFlag`·`ignoreCancelReasonMask`가 0(공식
     클라에서 확인 — 레이드 「碎铳之簧」 반격과 같은 결론, `sim.md`). upstream은 「호시구마 반격처럼 회피 불가」 추정.
@@ -1864,7 +1864,7 @@
 - 재능 영세불망(`varkis_t1[minos_atk_up]`): 그가 서 있는 동안 미노스 오퍼레이터(그 자신 포함, 소환물 제외)의 모든 피해가, 대상의 HP 비율이 자기 이하일 때 공격력 × `talent_atk_scale`(방어 앞, 피해마다 그 순간 비율, PRTS 비고). 여럿이면 곱하지 않고 먼저 배치한 바르카리스의 값 하나이고, 값이 더 높아도 나중 것은 꺼져 있다가 먼저 것이 떠나면 켜진다: 같은 키 버프는 덮어쓰기 그룹 DEFAULT의 큐에서 끝나지 않은 첫 버프만 켜지고(`Buff.OverrideGroup._DoUpdateInternal`), 이 버프는 `priority` −1에 `priorityBBKeys`와 속성 수정이 없어 우선순위가 같으므로 `instanceUid`가 작은 것, 곧 먼저 붙은 버프가 앞선다(`Buff._CalculatePriority`·`Buff.CompareTo`, 공식 클라에서 확인). 어느 오라가 먼저 붙는지도 공식 클라에서 확인(2026-11-12, `GlobalAuraAbility`): 재능은 `Character.OnInit`에서 붙어 `DoAttach`가 이미 선 유닛 모두에게 버프를 주고, 그 뒤 `ON_UNIT_BORN`(`Unit.OnBorn`이 유닛을 등록한 다음 냄)을 들어 새로 선 유닛에게 곧바로 준다. 듣는 쪽은 더한 차례로 불리므로(`EventPool`의 콜백 모음 `HashSet`, 지운 칸이 없을 때) 먼저 배치한 바르카리스의 버프가 모든 대상에 먼저 붙는다 — 이미 선 기물, 둘이 다 선 뒤 배치한 기물, 나중 바르카리스 자신(자기 오라는 붙을 때 아직 등록되지 않은 자신을 못 본다). 키트 그대로. 공식은 전투 중 떠난 유닛이 비운 콜백 칸을 나중 것이 다시 쓰면 그 뒤 선 유닛에게는 차례가 뒤집힐 수 있는데, 이 모드는 기물이 전투 시작에 다 서므로 따르지 않는다.
 - S1 급류 `skchr_varkis_1`: 다음 공격이 저지한 대상마다 `atk_scale`로 세 번. 공식 클라에서 확인: `_additionalTimes` 2, `_waitAttackEventForAllAttacks`라 간격은 클립 `Skill`의 공격 프레임(0.467·0.5·0.533).
 - S2 동포의 의지 `skchr_varkis_2`(`_switchToState` 1, `_beginAnim` `Skill_2_Begin` 0.333초): 시전이 휘두름을 끊고 시작 클립 동안 공격하지 않으며 스킬과 지속 시간은 그 뒤부터(엔진, `sim.md` 「스킬 시작 클립」). 공격 배율 `attack@s2_atk_scale`, 공격마다 한 번 자신 최대 HP의 `attack@hp_ratio` 치료(ON_SPELL_ON, PRTS 「반드시 치료」).
-- 보호막: S2 중 자신에게 들어온 치료의 넘친 양(생명 복원 제외)이 보호막으로(`varkis_s2[shield]` `HEAL_CAN_GENERAL_SHIELD`, `ON_ES_OVER_ZERO`), 상한 최대 HP × `max_hp_ratio`. 다른 보호막 뒤에 소모(우선순위 −1000, PRTS 비고, `shieldLast`). 스킬이 끝나도 남고 스킬 밖에서 1초마다 `dynamic_dec_per_sec`씩 준다.
+- 보호막: S2 중 자신에게 들어온 치료의 넘친 양(생명 복원 제외)이 보호막으로(`varkis_s2[shield]` `HEAL_CAN_GENERAL_SHIELD`, `ON_ES_OVER_ZERO`), 상한 최대 HP × `max_hp_ratio`. 다른 보호막 뒤에 소모(우선순위 −1000, PRTS 비고, 버프 `prio`). 스킬이 끝나도 남고 스킬 밖에서 1초마다 `dynamic_dec_per_sec`씩 준다.
 
 ## 새 시즌 그레이스롯·아스트젠·그레이 더 라이트닝베어러·키치세이 (2026-11-07, 관리자 결정 2026-11-05)
 규정(`act3autochess`)의 기물(선발 아님). 형태 둘, 스킬 둘, 재능, 첫 모듈을 기록의 표·클라 프리팹·버프 템플릿·PRTS로 구현했다. 맹약 효과(정밀·기민·조력)는 표 뒤. 키트 `ops/op-swllow.js`·`op-halo.js`·`op-greyy2.js`·`op-kichi.js`, 시험 `test/content/op_*.test.js`(두 형태·두 스킬, 실제 대전 경로).

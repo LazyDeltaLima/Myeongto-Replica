@@ -14,12 +14,12 @@
 //   先后部署于其作用格的多个单位」). The count is the one the talent's text names (Talents/1+ at E2: 2). Operators and summons (professionMask, PRTS), no other device.
 //   Two machines facing one unit give a shield each and the older one is spent first: both of the token's buffs (robrta_mach_t, robrta_mach_t[def]) are `disableOverride` 0 /
 //   `overrideType` 0, the client's DEFAULT override group, which queues every same-key buff and enables only the first one not finished (Buff.OverrideGroup._DoUpdateInternal) —
-//   as damage.js absorbShields spends the older hit-count barrier first; the DEF one is one machine's at a time (below).
+//   as damage.js absorbShields spends the older hit-count barrier first (robrta_mach_t's event priority HIGH puts them before the other barriers); the DEF one is one machine's at a time (below).
 // - S1 叙拉古式上妆: ATK +atk, DEF +def. S2 全自动造型仪: no attack, block +block_cnt, DEF +def; +robrta_s_2[recharge].cnt held as it ends.
 
 import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
 import { deviceState, deviceReturn, rechargeDevices } from './op-ironmn.js';
-import { COLS } from '../../../constants.js';
+import { COLS, BUFF_PRIO } from '../../../constants.js';
 /** @import { KitFns, KitChess, KitSpec } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -127,7 +127,7 @@ export default {
               counts();
             } else {
               m.mem.machTarget = a;
-              if (m.mem.machLeft > 0) battle.addBuff(a, { key: skey, shieldHits: m.mem.machLeft, source: m, visible: true, tags: ['talent', 'device'] });
+              if (m.mem.machLeft > 0) battle.addBuff(a, { key: skey, shieldHits: m.mem.machLeft, prio: BUFF_PRIO.HIGH, source: m, visible: true, tags: ['talent', 'device'] });
             }
             // 防御加成不叠加: one machine's at a time; the next one takes over when it goes
             const d = /** @type {BuffRec | null} */ (a.findBuff(DEF_KEY));

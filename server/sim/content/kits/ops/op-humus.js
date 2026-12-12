@@ -2,6 +2,7 @@
 // Conventions of the tier-2 kits: ../shared/tier2.js; kit contract and rules: ../README.md.
 
 import { num, talentBb } from '../shared/tier1.js';
+import { BUFF_PRIO } from '../../../constants.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { SkillCtx } from '../../../skills.js' */
@@ -12,7 +13,8 @@ export default {
   // 2_09 休谟斯 高效处理: block +block_cnt; above peak_1.hp_ratio HP ATK +peak_1.atk (精力充沛), above peak_2.hp_ratio
   // +peak_2.atk. 再回收: healing beyond max HP becomes a barrier, at most max_hp_ratio × max HP.
   // S1 固废切割 (alt, attack SP): the next attack hits at atk_scale × ATK (every enemy it reaches) and heals her `value`
-  // HP once (a self heal: her trait bars only healing by others; overflow feeds 再回收).
+  // HP once (a self heal: her trait bars only healing by others; overflow feeds 再回收). The barrier is humus_t_1, event
+  // priority HIGHER: spent before every other barrier on her (damage.js absorbShields).
   char_491_humus: (bb, chess) => {
     const t = talentBb(chess, 0);
     /** @type {{ id: string, atk: number, hp: number }[]} */
@@ -62,7 +64,7 @@ export default {
           const cur = /** @type {BuffRec | null} */ (unit.findBuff('humus:recycle'));
           const have = cur ? cur.shield : 0;
           const val = Math.min(unit.s.maxHp * ratio, have + over);
-          if (val > have + 1e-6) battle.addBuff(unit, { key: 'humus:recycle', shield: val, source: unit, visible: true, tags: ['talent'] });
+          if (val > have + 1e-6) battle.addBuff(unit, { key: 'humus:recycle', shield: val, prio: BUFF_PRIO.HIGHER, source: unit, visible: true, tags: ['talent'] });
         }, { owner: unit, priority: -50 });
       } }],
     };

@@ -178,7 +178,7 @@ test('The 屏障 takes damage first among HP; other barriers go first; it decays
   h.b.heal(u, u, 1000, { self: true });
   const s = u.findBuff(SHIELD);
   near(s.shield, 1000, 'gained', 1e-3);
-  assert.ok(s.shieldLast, 'spent last');
+  assert.equal(s.prio, -1000, 'spent last: event priority LOW');
   h.b.dealDamage(null, u, { amount: 300, type: 'true', sourceless: true, tags: ['test'] });
   near(s.shield, 700, 'took the damage', 1e-2);
   near(u.hp, u.s.maxHp, 'no HP lost');

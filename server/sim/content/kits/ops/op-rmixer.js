@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-rmixer.js — 信仰搅拌机 (char_4194_rmixer) kit, tier 4.
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
-import { FATAL_PRIO } from '../../../constants.js';
+import { FATAL_PRIO, BUFF_PRIO } from '../../../constants.js';
 import { isHpLoss } from '../../../damage.js';
 import {
   AURA, num, tbb, grid, hasPower, enemiesOnRange, targetsInRange, whileDeployed, reveal, skillActive, isSel, alt,
@@ -121,7 +121,8 @@ export default withDefaults({
           battle.on('deploy', (c) => { if (c.unit === unit) { unit.mem.lastActiveAtk = -Infinity; unit.mem.shieldLostAt = -Infinity; } }, { owner: unit });
           whileDeployed(battle, unit, 0.1, () => {
             if (unit.findBuff('rmixer:shield') || battle.time - since() < num(t1.interval, 8) - 1e-9) return;
-            battle.addBuff(unit, { key: 'rmixer:shield', shield: unit.s.maxHp * num(t1.shield, 0.15), visible: true,
+            // rmixer_t2, event priority LOW: spent after her other barriers (damage.js absorbShields)
+            battle.addBuff(unit, { key: 'rmixer:shield', shield: unit.s.maxHp * num(t1.shield, 0.15), prio: BUFF_PRIO.LOW, visible: true,
               onRemove: () => { unit.mem.shieldLostAt = battle.time; } });
             battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
           });

@@ -67,7 +67,7 @@
 import { num, up, traitBb, moduleBb, talentBb, skillRec, holdProtect } from '../shared/tier1.js';
 import { releaseSkillSummon } from '../../tokens.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
-import { COLS, FATAL_PRIO } from '../../../constants.js';
+import { COLS, FATAL_PRIO, BUFF_PRIO } from '../../../constants.js';
 /** @import { KitFns, KitChess, KitSpec, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -229,6 +229,7 @@ export default {
               if (a.hp - c.amount < a.s.maxHp * barrierBelow - 1e-9) giveBarrier(battle, unit, a, c);
             }, { owner: unit, priority: 100 });
           }
+          // (slent2_e_003_t2[shield], event priority LOW: spent after the operator's other barriers — damage.js absorbShields)
           /** BLS-Y barrier on operator `a` (once per deployment of hers); `c` = the hpDamage ctx it takes, if any. @param {Battle} b @param {Unit} u @param {Unit} a @param {{ amount: number } | null} c */
           function giveBarrier(b, u, a, c) {
             const marks = u.mem.slent2Marks ?? (u.mem.slent2Marks = new Set());
@@ -236,7 +237,7 @@ export default {
             marks.add(a.id);
             let cap = u.s.maxHp * barrierScale * (isRhine(a) ? 2 : 1);
             if (c) { const took = Math.min(cap, c.amount); c.amount -= took; cap -= took; }
-            if (cap > 1e-6) b.addBuff(a, { key: `slent2:barrier#${u.id}`, shield: cap, source: u, visible: true, tags: ['talent'] });
+            if (cap > 1e-6) b.addBuff(a, { key: `slent2:barrier#${u.id}`, shield: cap, prio: BUFF_PRIO.LOW, source: u, visible: true, tags: ['talent'] });
             b.fx('shield', { x: a.x, y: a.y, id: a.id });
           }
         } },

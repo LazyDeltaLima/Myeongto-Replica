@@ -22,8 +22,8 @@
 //   out +kill_hp_ratio × max HP; S3 +hp_ratio × max HP — each gain × the shield scale (1, + S2's shield_scale while S2
 //   runs: judge_s_2[shield_scale]) and only while the barrier is below the cap max_hp_ratio × the CURRENT max HP, then
 //   capped there (a max-HP change leaves the barrier as it is). The buff ends when its absorb runs out (the client keeps
-//   an empty buff; nothing else depends on it here). Among several barriers it is spent last (`shieldLast`: PRTS
-//   "生效优先级为-1000" — the client runs buffs by priority, then by the order gained, `Buff.CompareTo`); damage reductions
+//   an empty buff; nothing else depends on it here). Among several barriers it is spent last (`prio` LOW: the template's
+//   onEventPriority, PRTS "生效优先级为-1000" — the client runs buffs by priority, then by the order gained, `Buff.CompareTo`); damage reductions
 //   (庇护, UNY-X) act before it as the client's LOW_PRIORITY. UNY-X stage 3: 75 % / 12 % (module talent change; full potential). higher_effect_hp_ratio only sizes the
 //   barrier's effect (judge_t_1[effect]) — no gameplay: every change of the barrier triggers it, and its graph keeps a
 //   stack count 0 / 1 / 2 (none / a barrier below higher_effect_hp_ratio × max HP / one at or above it) — 0 left with a
@@ -53,6 +53,7 @@
 
 import { num, traitBb, talentBb, skillRec, toggleBuff, batMod, up, enemiesInGrid, holdProtect, PROTECT } from '../shared/tier1.js';
 import { isHpLoss } from '../../../damage.js';
+import { BUFF_PRIO } from '../../../constants.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -100,7 +101,7 @@ export default {
       const have = cur ? cur.shield : 0;
       if (!(cap > have + 1e-9)) return 0;
       const next = Math.min(cap, have + amount);
-      if (cur) { cur.shield = next; unit.markDirty(); } else battle.addBuff(unit, { key: BARRIER, shield: next, shieldLast: true, blockFx: true, visible: true, tags: ['talent'] });
+      if (cur) { cur.shield = next; unit.markDirty(); } else battle.addBuff(unit, { key: BARRIER, shield: next, prio: BUFF_PRIO.LOW, blockFx: true, visible: true, tags: ['talent'] });
       battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
       barrierFx(battle, unit);
       return next - have;

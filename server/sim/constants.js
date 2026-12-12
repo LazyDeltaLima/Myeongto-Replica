@@ -20,6 +20,13 @@ export const COLS = GEO.WIDE_COLS;
 /** tilesPerSecond = moveSpeed × MOVE_SCALE (DESIGN §3). */
 export const MOVE_SCALE = 0.5;
 /**
+ * A buff template's event priority — the client's enum `BuffData.OnEventPriority` (공식 클라에서 확인), the template's
+ * `onEventPriority` in buff_template_data unless the buff's config overrides it (`BuffConfig.GetOnEventPriority`). A buff
+ * descriptor's `prio` (buffs.js makeBuff) takes one: the unit's buff list keeps the higher ones first, equal ones in the
+ * order gained (battle/status.js addBuff; docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」).
+ */
+export const BUFF_PRIO = Object.freeze({ HIGHER: 2000, HIGH: 1000, DEFAULT: 0, LOW: -1000, LOWER: -2000, LOWEST: -3000, TITI_DOZE: -4000 });
+/**
  * 'fatal' hook priorities — the client's order of one lethal hit (공식 클라에서 확인; docs/rules/sim.md 「치명타 한 번에 도는
  * 불사의 차례」): `Entity.SetHpInternal` runs every enabled buff of the unit (ON_BEFORE_TRY_SET_HP_ZERO) by its template's event
  * priority, equal ones in the order the unit gained them, and only then asks whether it holds 不死. At a deployment it
@@ -28,7 +35,7 @@ export const MOVE_SCALE = 0.5;
  * A saver that only acts while no 不死 holds (`_dontConsumeWhenUndeadable`) skips when `prevented` is set; one without that
  * check acts on every lethal hit it is there for, prevented or not.
  */
-export const FATAL_PRIO = Object.freeze({ higher: 2000, talent: 3, item: 2, trait: 1, later: 0, low: -1000, lowest: -3000, titi: -4000 });
+export const FATAL_PRIO = Object.freeze({ higher: BUFF_PRIO.HIGHER, talent: 3, item: 2, trait: 1, later: 0, low: BUFF_PRIO.LOW, lowest: BUFF_PRIO.LOWEST, titi: BUFF_PRIO.TITI_DOZE });
 /**
  * An unblocked ranged enemy stands for each attack's clip (ai.js attackStand, GitHub #58); one whose model has no attack
  * clip known (no `attackAnim` in data/enemies.json) stands this long after each attack instead, as do all after an
