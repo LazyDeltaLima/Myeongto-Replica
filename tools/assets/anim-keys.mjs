@@ -29,7 +29,7 @@ const END = /(^|\/)(\w*End\w*|FinalAttack)$/;
 const RESTORE = /(^|\/)Restore\w*$/;
 
 // the fields of a skill's roles that its facing-down mode replaces (keyRoles `downMode`)
-const DOWN_MODE_FIELDS = ['begin', 'loop', 'end', 'idle', 'firstAttackBegin', 'attackBegin', 'attackEnd', 'stance', 'down'];
+const DOWN_MODE_FIELDS = ['begin', 'loop', 'end', 'idle', 'firstAttackBegin', 'attackBegin', 'chanBegin', 'attackEnd', 'stance', 'down'];
 
 // (2026-11-10, official client: UberAnimationEffectEmitter.OnCastStart plays its `_replaceGroup` pick's `anim` on the owner when its
 // `_sourceAnimKey` is the clip being cast — 赫德雷 S2's Attack becomes Skill_2_Loop_A / _B; elsewhere the key is the first of them)
@@ -239,7 +239,8 @@ export function keyRoles(op, durations) {
         // its clip is the mode's attack, no clip of the cast: nothing plays until that attack (spine.js setSkill)
         c.modeAttack = true;
         // an attack channel of the mode beside the skill's own begin (歌蕾蒂娅 S2): its begin / end frame each spell of attacks
-        if (ma.chan && c.begin && ma.begin) { c.attackBegin = ma.begin; if (ma.end) c.attackEnd = ma.end; }
+        // (`chanBegin`: the sim does not time it — render/spine.js _firstBegin also opens a rested swing on it)
+        if (ma.chan && c.begin && ma.begin) { c.attackBegin = ma.begin; c.chanBegin = true; if (ma.end) c.attackEnd = ma.end; }
         // a ThreePart attack's begin opens its first attack only (送葬人 S2), else the skill
         if (ma.begin && ma.first) c.firstAttackBegin = ma.begin;
         else if (ma.begin && !c.begin) c.begin = ma.begin;
@@ -453,6 +454,28 @@ function keyTables(op, out, meta, { J, pairs, abClip }) {
 }
 
 /**
+ * The skin's mix clips into the clips an attack strikes in (chararts SpineAnimator `_mixSettings`, .cache/anim-keys.json
+ * `skin.mix` rows [from, to, mix clip]) as { to: { from: mix clip } } — rows whose three clips the skeleton has and whose
+ * target has an OnAttack frame (`hits`: the sim times a mix only into such a clip, server/sim/ai.js attackTiming `from`) —, or
+ * null when none. The renderer plays one when the sim's 'swing' names the clip it comes from (render/spine.js swing: a mode
+ * switch mid-attack, 阿柯尔特 S2 Attack → Skill_2_Begin → Skill_2_Loop; docs/rules/render.md 「Spine 클립 커버리지」 I).
+ * @param {unknown} rows @param {Record<string, number> | undefined} durations @param {Record<string, unknown> | undefined} hits
+ * @returns {Record<string, Record<string, string>> | null}
+ */
+export function mixTable(rows, durations, hits) {
+  const has = (n) => typeof n === 'string' && Object.hasOwn(durations || {}, n);
+  /** @type {Record<string, Record<string, string>>} */
+  const out = {};
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!Array.isArray(r) || r[0] === r[1] || !has(r[0]) || !has(r[1]) || !has(r[2])) continue;
+    const h = hits?.[r[1]];
+    if (!Array.isArray(h) || !h.length) continue;
+    (out[r[1]] ??= {})[r[0]] ??= r[2];
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/**
  * The key-table speeds (keyRoles `clipSpeed`) of the clips skill role `c` opens and closes with — its begin, its end (one
  * clip or a row) and their facing-down forms — as { clip: speed }, or null when none has one.
  * @param {Record<string, unknown>} c @param {Record<string, number> | undefined} clipSpeed
@@ -520,7 +543,7 @@ export function overlayKeyRoles(anims, kr, charId = '') {
       if (k.down) c.down = { by: c.down?.by ?? k.down.by, map: { ...k.down.map, ...c.down?.map } };
     } else {
       c = { begin: k.begin, loop: k.loop, end: k.end, idle: k.idle, index: Number(i) };
-      for (const f of ['firstAttackBegin', 'attackBegin', 'attackEnd', 'down', 'signals', 'modeAttack', 'endProj', 'endAt']) if (k[f]) c[f] = k[f];
+      for (const f of ['firstAttackBegin', 'attackBegin', 'chanBegin', 'attackEnd', 'down', 'signals', 'modeAttack', 'endProj', 'endAt']) if (k[f]) c[f] = k[f];
       // the mode attacks with no clip (anim-overrides.mjs applyModeAttacks reads the same from the attack timing file, which
       // has nothing where the mode's attack is not `Body/Attack`: 信仰搅拌机 Sk3, 小满 S2, 薄绿 S2)
       if (k.stance) c.stance = true;

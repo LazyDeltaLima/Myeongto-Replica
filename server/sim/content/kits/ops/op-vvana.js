@@ -276,8 +276,13 @@ export default {
             setGrid(battle, unit, RANGE_3_2);
           }, { owner: unit });
           battle.on('skillEnd', (c) => { if (c.unit === unit && c.skill.id === S1 && unit.mem.vvanaCharged) leave(); }, { owner: unit });
-          // a 蓄力 cast is the skill ability's second child (skchr_vvana_1.2): the swing names it (sound only)
-          battle.on('swing', (c) => { if (c.unit === unit && c.isSkill && unit.mem.vvanaCast === 'charged') c.signal = 'vvanaCharged'; }, { owner: unit });
+          // a 蓄力 cast is the skill ability's second child (skchr_vvana_1.2): the swing names it (sound only). Its cast record's
+          // clip is the 蓄力 one (`Skill_1_Attack`): a plain cast leaves the clip to the view's role (the attack clip), as the
+          // record does not name that child's
+          battle.on('swing', (c) => {
+            if (c.unit !== unit || !c.isSkill) return;
+            if (unit.mem.vvanaCast === 'charged') c.signal = 'vvanaCharged'; else c.clip = null;
+          }, { owner: unit });
           battle.on('deploy', (c) => { if (c.unit === unit) { leave(); unit.mem.vvanaFull = false; } }, { owner: unit });
         }
         // S2: one Attack_Once / Attack_Twice pick per attack while it runs

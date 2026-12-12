@@ -20,7 +20,7 @@ import { atlasInfo, normalizeAtlas } from './atlas.mjs';
 import { parseSkel } from './skel.mjs';
 import { resolveRoles } from './anim-roles.mjs';
 import { applyAnimOverrides, applyModeAttacks, putEnemyAttackKeys } from './anim-overrides.mjs'; // local patch
-import { keyRoles, overlayKeyRoles, tokenKeyRoles } from './anim-keys.mjs';
+import { keyRoles, mixTable, overlayKeyRoles, tokenKeyRoles } from './anim-keys.mjs';
 import { loadCharModes } from './skill-mode-sfx.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -393,7 +393,7 @@ export function namesAll(o, out = []) {
  * (tools/fetch-skin-models.mjs): a skin passes its own key table (`skin`, .cache/anim-keys.json `skins[key]`), which
  * replaces the owner's default one — 15 skins key their clips otherwise (docs/rules/render.md 「스킨 렌더 게이트」).
  * @param {string} key the model key: `op:<charId>:front|back`, `token:<id>`, `enemy:<id>` (a skin: its owner's)
- * @param {{ animations: string[], durations: Record<string, number> }} sk parseSkel output
+ * @param {{ animations: string[], durations: Record<string, number>, hits?: Record<string, number[]> }} sk parseSkel output
  * @param {{ skillIndices?: number[], animKeys: ReturnType<typeof loadAnimKeys>, timing: any, charModes: any,
  *   skin?: { keys?: Record<string, string>, mix?: any[], speed?: Record<string, number> } | null, problems?: string[] }} o
  */
@@ -413,6 +413,9 @@ export function modelAnims(key, sk, { skillIndices, animKeys, timing, charModes,
   overlayTokenRoles(anims, tk);
   applyAnimOverrides(key, anims, sk.animations); // local patch: skill clip fixes (tools/assets/anim-overrides.mjs); clips the skeleton lacks are dropped
   applyModeAttacks(key, anims, timing, charModes); // how each skill's mode attacks (stance / plain attack clip)
+  // the skin's mix clips into its attack clips, which a swing the sim opens on one plays first (render/spine.js swing `from`)
+  const mix = op && animKeys?.ops[op] ? mixTable(withSkin(animKeys.ops[op]).skin?.mix, sk.durations, sk.hits) : null;
+  if (mix) anims.mix = mix;
   return anims;
 }
 

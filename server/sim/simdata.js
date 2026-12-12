@@ -179,7 +179,8 @@ export function normSkillCast(c) {
   const n = (/** @type {unknown} */ v) => (Number.isFinite(Number(v)) ? Number(v) : null);
   const dur = n(c.dur), hit = n(c.hit), max = n(c.max), cd = n(c.cd), pre = n(c.pre), begin = n(c.begin);
   const time = Number.isInteger(c.time) ? /** @type {number} */ (c.time) : null;
-  const full = /** @type {{ dur?: unknown, hit?: unknown } | null | undefined} */ (c.full), fullDur = n(full?.dur), fullHit = n(full?.hit);
+  const full = /** @type {{ dur?: unknown, hit?: unknown, clip?: unknown } | null | undefined} */ (c.full), fullDur = n(full?.dur), fullHit = n(full?.hit);
+  const name = (/** @type {unknown} */ v) => (typeof v === 'string' && v ? v : null);
   return {
     mode: c.mode,
     // a 'state' cast's begin clip (s): the skill starts once it has played (skills.js beginTime)
@@ -195,7 +196,9 @@ export function normSkillCast(c) {
     dur: /** @type {number} */ (dur) > 0 ? dur : null,
     hit: /** @type {number} */ (dur) > 0 && hit != null ? Math.min(/** @type {number} */ (dur), Math.max(0, hit)) : null,
     // the clip a 'replace' cast's ability plays when the cast spent a full bar (its full-SP mode renames its key: skills.js castClip)
-    full: c.mode === 'replace' && fullDur != null && fullDur > 0 ? { dur: fullDur, hit: fullHit != null ? Math.min(fullDur, Math.max(0, fullHit)) : null } : null,
+    full: c.mode === 'replace' && fullDur != null && fullDur > 0 ? { dur: fullDur, hit: fullHit != null ? Math.min(fullDur, Math.max(0, fullHit)) : null, clip: name(full?.clip) } : null,
+    // its clip's name (the skin's clip the ability's key plays), which the view plays for a 'replace' cast's swing (ai.js updateAlly)
+    clip: name(c.clip),
     max: max == null ? 1 : max < 0 ? Infinity : Math.max(0.1, max),
     pre: /** @type {number} */ (pre) > 0 ? pre : 0,
     wait: c.wait !== 0 && c.wait !== false,

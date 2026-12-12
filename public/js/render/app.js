@@ -2291,8 +2291,9 @@ export async function createFieldView(host, options = {}) {
         if (w > 0) {
           const seen = swingStrikes.get(e[1]);   // (the look-ahead's note carries the event's own time)
           if (!(seen != null && Math.abs(seen - now - w) < 0.2)) swingStrikes.set(e[1], now + w);
-          // (`e[11]`: the clip scale of a swing that strikes off its clip's OnAttack frame — spine.js swing)
-          views.get(e[1])?.onSwing?.(w, e[3], e[4] === 1, e[6] === 1, e[7] === 1, e[8], e[11]);
+          // (`e[11]`: the clip scale of a swing that strikes off its clip's OnAttack frame; `e[12]` / `e[13]`: the clip the sim
+          // timed it on and the clip whose skin mix it opens on — spine.js swing)
+          views.get(e[1])?.onSwing?.(w, e[3], e[4] === 1, e[6] === 1, e[7] === 1, e[8], e[11], e[12], e[13]);
         }
         break;
       }

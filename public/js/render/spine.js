@@ -64,13 +64,15 @@
  *   signals?: Record<string, string | SpineRole>, swap?: Record<string, string>,
  *   down?: { by?: string, map?: Record<string, string>, deployClips?: string[] }, strike?: unknown, stance?: unknown,
  *   plainAttack?: unknown, via?: string, modeAttack?: unknown, firstAttackBegin?: string | null, firstBegin?: unknown,
- *   attackBegin?: string | null, attackEnd?: string | null, variants?: Record<string, SpineRole>,
+ *   attackBegin?: string | null, chanBegin?: unknown, attackEnd?: string | null, variants?: Record<string, SpineRole>,
  *   downMode?: SpineRole & { by?: string }, beginDown?: string | null, endDown?: string | null, endProj?: number, endAt?: number,
  *   stun?: string | null, die?: string | null, deploy?: string | null, deploys?: Record<string, string>, speed?: number,
  *   speeds?: Record<string, number>, [key: string]: unknown }} SpineRole
  * @typedef {{ idle?: string | readonly string[] | null, deploy?: string | null, die?: string | null, attack?: SpineRole | null,
  *   skill?: SpineRole | null, move?: SpineRole | null, stun?: SpineRole | null, run?: SpineRole | null, channel?: SpineRole | null,
- *   skills?: Record<string, SpineRole>, equip?: Record<string, SpineRoles>, [key: string]: unknown }} SpineRoles
+ *   skills?: Record<string, SpineRole>, equip?: Record<string, SpineRoles>, mix?: Record<string, Record<string, string>>,
+ *   [key: string]: unknown }} SpineRoles `mix`: the skin's mix clips into the attack clips (tools/assets/anim-keys.mjs mixTable:
+ *   { to: { from: mix clip } }) — render/spine.js swing plays one when the sim names its `from`
  * @typedef {{ anims?: SpineRoles, animations?: Record<string, number>, hits?: Record<string, number[]>,
  *   bounds?: { height?: number } | null, [key: string]: unknown }} SpineEntry a manifest Spine entry
  *
@@ -841,18 +843,25 @@ export class SpineActor {
    * change clip, no attack clip, no wind-up — the 'atk' path then shows the strike as before). `scale`: the sim's clip
    * scale of a swing whose strike is not its clip's OnAttack frame (the 'swing' event's 12th field — an ability with
    * `_waitForAttackEvent` off strikes at its `_preDelay`: 伊芙利特 S2's 炎爆 plays `Attack` at its own speed and strikes
-   * 1.25 s in); the clip then plays at 1 / scale, not fitted to the wind-up.
+   * 1.25 s in); the clip then plays at 1 / scale, not fitted to the wind-up. `named`: the clip the sim timed the swing on
+   * (the 13th field — a 'replace' cast's skill ability, 斥罪 S1's plain cast Attack, 锏 S1 Skill_1), played in place of the
+   * role's when the skeleton has it. `from`: the clip whose skin mix clip the sim opened the swing on (the 14th field — a mode
+   * switch mid-attack, 阿柯尔特 S2 Attack → Skill_2_Begin → Skill_2_Loop): that mix clip (anims `mix`) leads the swing as a
+   * begin does.
    * @param {number} windup @param {string | null} [alt] @param {unknown} [first] @param {unknown} [signal] @param {unknown} [scale]
+   * @param {unknown} [named] @param {unknown} [from]
    */
-  swing(windup, alt = null, first = false, signal = null, scale = null) {
+  swing(windup, alt = null, first = false, signal = null, scale = null, named = null, from = null) {
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || this.mode === 'held' || this.mode === 'chant' || this.mode === 'aim' || !(windup > 0)) return false;
     if (this._endPlaying()) return false; // local patch
     const clip = this._attackClip();
     if (!clip) return false;
     const sig = typeof signal === 'string' && signal ? clip.signals?.[signal] : null;
     const own = typeof sig === 'string' && this.has(sig) ? this._dn(clip, sig) : null;
-    if (!own) this._nextAlt(clip, alt);
-    const name = own ?? this._loopOf(clip);
+    const sim = !own && typeof named === 'string' && named ? this._dn(clip, named) : null;
+    const take = sim && this.has(sim) ? sim : null;
+    if (!own && !take) this._nextAlt(clip, alt);
+    const name = own ?? take ?? this._loopOf(clip);
     const loopDur = this.dur(name);
     const hits = this.entry.hits && this.entry.hits[name];
     // the strike frame; a clip with no OnAttack event strikes as the swing ends (the sim's attackTiming)
@@ -862,7 +871,7 @@ export class SpineActor {
     // the first swing of a spell of attacks opens on the role's begin clip (the client's ThreePartOneshotAnimation
     // `_onlyPlayBeginAnimWhenFirstAttack`, the sim's `first`): begin and attack clip share the wind-up, as the client
     // scales them together and the sim strikes after both (server/sim/ai.js attackTiming)
-    const begin = own ? null : this._firstBegin(clip, !!first);
+    const begin = own || take ? null : this._mixBegin(clip, name, from) ?? this._firstBegin(clip, !!first);
     const lead = begin ? this.dur(begin) : 0;
     const ts = rate ? clampN(1 / rate, 0.1, 10) : swingSpeed(hit + lead, windup);
     this.mode = 'attack';
@@ -874,6 +883,10 @@ export class SpineActor {
     this.swingScale = rate;
     /** @type {string | null} */
     this.swingSignal = own ? /** @type {string} */ (signal) : null;
+    /** @type {string | null} */
+    this.swingNamed = take ? /** @type {string} */ (named) : null;
+    /** @type {string | null} */
+    this.swingFrom = typeof from === 'string' && from ? from : null;
     this.windUntil = null;
     this.wound = false;
     if (begin) { this._play(begin, false, { timeScale: ts, mix: 0.06 }); this._queue(name, false, ts); }
@@ -883,17 +896,31 @@ export class SpineActor {
 
   /**
    * The begin clip of a swing of role `clip` (null: none) — not on a blocked enemy's own clip (`combat`). A first attack
-   * the sim flagged (`first`) opens on a skill clip's `firstAttackBegin`, the attack role's `begin` when `firstBegin` marks
-   * it the client's first-attack-only begin (tools/assets/anim-overrides.mjs FIRST_ATTACK_BEGIN), or `attackBegin`; a skill
-   * clip's `attackBegin` (歌蕾蒂娅 S2's attack channel, which the sim does not time) also opens a swing that follows no
-   * attack for FIRST_ATTACK_GAP [ASSUMED: the client's attack state].
+   * the sim flagged (`first`: it opened on a begin — a ThreePart's, or the skin's mix clip from the mode's Idle) opens on a
+   * skill clip's `firstAttackBegin`, the attack role's `begin` when `firstBegin` marks it the client's first-attack-only begin
+   * (tools/assets/anim-overrides.mjs FIRST_ATTACK_BEGIN), or `attackBegin` (the skin's mix clip from rest: 澄闪 Attack_Start,
+   * only on that notice). An attack channel's `attackBegin` (`chanBegin`: 歌蕾蒂娅 S2's, which the sim does not time) also
+   * opens a swing that follows no attack for FIRST_ATTACK_GAP [ASSUMED: the client's attack state].
    * @param {SpineRole} clip @param {boolean} first
    */
   _firstBegin(clip, first) {
     if (this._swingClip(clip) !== clip) return null;
-    const fresh = this.mode !== 'attack' && !(this.lastAttackEnd != null && this.clock - this.lastAttackEnd <= FIRST_ATTACK_GAP);
+    const fresh = !!clip.chanBegin && this.mode !== 'attack' && !(this.lastAttackEnd != null && this.clock - this.lastAttackEnd <= FIRST_ATTACK_GAP);
     const b = first ? clip.firstAttackBegin || (clip.firstBegin ? clip.begin : null) || clip.attackBegin : fresh ? clip.attackBegin : null;
     return this.has(b) ? this._dn(clip, b) : null;
+  }
+
+  /**
+   * The skin's mix clip a swing of role `clip` playing clip `name` opens on when the sim names the clip on the track it comes
+   * from (`from`, the 'swing' event's 14th field: SpineAnimator.TryApplyCustomMixAnimSettings plays the row's clip, then the
+   * attack clip — anims `mix`, the facing-down clip's own row first), else null.
+   * @param {SpineRole} clip @param {string} name @param {unknown} from
+   */
+  _mixBegin(clip, name, from) {
+    if (typeof from !== 'string' || !from) return null;
+    const m = this.roles.mix;
+    const b = m?.[name]?.[from] ?? (typeof clip.loop === 'string' ? m?.[clip.loop]?.[from] : null);
+    return this.has(b) ? b : null;
   }
 
   /**
@@ -903,7 +930,7 @@ export class SpineActor {
    */
   swingElapsed() {
     return this._swinging() && this.swingAt != null
-      ? { windup: this.swingWindup, elapsed: Math.max(0, this.clock - this.swingAt), alt: this.alt?.name ?? null, combat: this.combatHit, first: this.swingFirst, signal: this.swingSignal ?? null, scale: this.swingScale ?? null } : null;
+      ? { windup: this.swingWindup, elapsed: Math.max(0, this.clock - this.swingAt), alt: this.alt?.name ?? null, combat: this.combatHit, first: this.swingFirst, signal: this.swingSignal ?? null, scale: this.swingScale ?? null, clip: this.swingNamed ?? null, from: this.swingFrom ?? null } : null;
   }
 
   /** A swing's clip is playing (swing): the 'atk' events of its strike, and any other attack meanwhile, leave it alone. */

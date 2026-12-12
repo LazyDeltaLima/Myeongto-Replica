@@ -1542,7 +1542,7 @@ export class UnitView {
         else if (this._chan) this._playChannel(this._chan);
         else if (swung) {
           this.actor.combatHit = !!swung.combat;
-          if (this.actor.swing(/** @type {number} */ (swung.windup), swung.alt, swung.first, swung.signal, swung.scale) && swung.elapsed > 0) this.actor.update(swung.elapsed);   // (a swing has its windup)
+          if (this.actor.swing(/** @type {number} */ (swung.windup), swung.alt, swung.first, swung.signal, swung.scale, swung.clip, swung.from) && swung.elapsed > 0) this.actor.update(swung.elapsed);   // (a swing has its windup)
         }
         // a stealth-driven form (STEALTH_FORMS): the pose of the clip set in force now, even under a frozen stun
         if (STEALTH_FORMS[id]) this.actor.syncFormPose();
@@ -2398,15 +2398,17 @@ export class UnitView {
    * although a skill is on (赤刃明霄陈 S3 before its mode switch, kits/ops/op-chen3.js s3Spec); `combat` = its 7th: the main
    * target is an enemy this unit blocks (the role's `combat` clip, render/spine.js _swingClip); `signal` = its 9th: the child
    * ability cast in its place (render/spine.js swing); `scale` = its 12th: the clip scale of a swing that strikes off its
-   * clip's OnAttack frame (render/spine.js swing).
+   * clip's OnAttack frame (render/spine.js swing); `clip` / `from` = its 13th / 14th: the clip the sim timed the swing on (a
+   * 'replace' cast's skill ability) and the clip whose skin mix clip it opens on (a mode switch).
    * @param {number} windup @param {unknown} kind @param {unknown} [base] @param {unknown} [combat] @param {unknown} [first] @param {unknown} [signal] @param {unknown} [scale]
+   * @param {unknown} [clip] @param {unknown} [from]
    */
-  onSwing(windup, kind, base = false, combat = false, first = false, signal = null, scale = null) {
+  onSwing(windup, kind, base = false, combat = false, first = false, signal = null, scale = null, clip = null, from = null) {
     if (!this.alive || !this.actor || !this.spineReady) return false;
     this._atkKind(kind);
     this.actor.baseClip = !!base;
     this.actor.combatHit = !!combat;
-    const ok = this.actor.swing(windup, null, first, signal, scale);
+    const ok = this.actor.swing(windup, null, first, signal, scale, clip, from);
     if (ok && this.imp) this.imp.dirty = true;
     return ok;
   }

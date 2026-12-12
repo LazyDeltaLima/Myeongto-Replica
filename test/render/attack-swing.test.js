@@ -74,6 +74,50 @@ test('a swing that strikes off its clip\'s OnAttack frame (the sim\'s 12th field
   assert.ok(Math.abs(track(b).timeScale - 1.25) < 1e-9, 'scale 0.8: 1.25×');
 });
 
+test('a \'replace\' cast\'s swing plays the clip the sim timed (the 13th field), not the skill role\'s — 斥罪 S1 plain Attack / 蓄力 Skill_1_Attack, 锏 S1 Skill_1 (docs/rules/render.md 「Spine 클립 커버리지」)', () => {
+  const judge = actor(assets.chars.char_4065_judge.spine.front);
+  judge.setSkillIndex(0);
+  judge.setSkill(true);
+  run(judge, 2);
+  assert.ok(judge.swing(0.567, null, false, null, null, 'Attack'));
+  assert.equal(judge.current, 'Attack', 'a plain cast: the Default mode\'s Attack (her S1 role is the mode\'s Skill_1_Attack)');
+  assert.equal(judge.swingElapsed()?.clip, 'Attack', 'a model swapped mid-swing carries the clip over');
+  run(judge, 2);
+  assert.ok(judge.swing(0.3, null, false, null, null, 'Skill_1_Attack'));
+  assert.equal(judge.current, 'Skill_1_Attack');
+  const blk = actor(assets.chars.char_4116_blkkgt.spine.front);
+  blk.setSkillIndex(0);
+  blk.setSkill(true);
+  run(blk, 2);
+  assert.ok(blk.swing(0.467, null, false, null, null, 'Skill_1'));
+  assert.equal(blk.current, 'Skill_1', '锏 S1: Skill_1 (her S1 role attacks with the plain Attack)');
+  const none = actor(assets.chars[CAPER].spine.front);
+  assert.ok(none.swing(0.5, null, false, null, null, 'No_Such_Clip'));
+  assert.equal(none.current, 'Attack', 'a clip the skeleton lacks (a skin keying it otherwise): the role\'s');
+});
+
+test('every clip a \'replace\' cast names (data skill `cast.clip` / `cast.full.clip`) is a clip of its model — sweep', () => {
+  const files = ['data/chess.json', 'data/backups.json', 'data/seasons/act3autochess/chess.json', 'data/seasons/act3autochess/backups.json'];
+  const missing = new Set();
+  let seen = 0;
+  for (const f of files) {
+    const d = JSON.parse(readFileSync(path.join(ROOT, f), 'utf8'));
+    const walk = (/** @type {any} */ o, /** @type {string | null} */ id) => {
+      if (!o || typeof o !== 'object') return;
+      const own = typeof o.charId === 'string' ? o.charId : id;
+      if (typeof o.skillId === 'string' && o.cast?.mode === 'replace' && o.cast.clip) {
+        const anims = assets.chars[own ?? '']?.spine?.front?.animations;
+        for (const n of [o.cast.clip, o.cast.full?.clip].filter(Boolean)) { seen++; if (!anims || !Object.hasOwn(anims, n)) missing.add(`${own} ${o.skillId} ${n}`); }
+        return;
+      }
+      for (const [k, v] of Object.entries(o)) walk(v, /^char_\d+_\w+$/.test(k) ? k : own);
+    };
+    walk(d, null);
+  }
+  assert.ok(seen > 50, `the sweep ran (${seen} clips)`);
+  assert.deepEqual([...missing], [], 'a replace cast whose clip the model lacks: the view falls back to its role (server/sim/ai.js updateAlly `swClip`, render/spine.js swing)');
+});
+
 test('a swing without a strike frame strikes as the clip ends; no wind-up (0) or no clip: nothing started (the \'atk\' path shows it)', () => {
   const entry = assets.chars[CAPER].spine.front;
   const a = actor({ ...entry, hits: {} });

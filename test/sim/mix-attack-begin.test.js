@@ -92,6 +92,8 @@ test('a mode switch mid-swing: the new mode\'s first swing opens on the skin\'s 
   const want = Math.min(scale * rec.dur, (rec.mixFrom.Attack + rec.hit) * scale);
   assert.ok(a && Math.abs(a[2] - want) < 0.0015,
     `the first S2 swing strikes after the mix clip ${rec.mixFrom.Attack} s (${want} s, swung ${a?.[2]} s) — SpineAnimator.TryApplyCustomMixAnimSettings; server/sim/ai.js attackTiming \`from\`, docs/rules/sim.md 「일반 공격 타이밍」 스킨 믹스 클립`);
+  assert.equal(a[13], 'Attack', 'the swing names the clip its mix comes from (the 14th field): the view plays that mix clip first (render/spine.js swing `from`, docs/rules/render.md 「Spine 클립 커버리지」 I)');
   const b = next();
   assert.ok(b && Math.abs(b[2] - Math.min(scale * rec.dur, rec.hit * scale)) < 0.0015, `the next S2 swing follows its own clip (${b?.[2]} s)`);
+  assert.equal(b[13], undefined, 'no mix on the next S2 swing: no 14th field');
 });

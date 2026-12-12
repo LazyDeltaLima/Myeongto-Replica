@@ -277,7 +277,7 @@ function tickAlly(b, u, dt) {
   // the registered replacement, the skill ability, so the swing is that ability's (replacementTiming) — not the attack's
   // clip, and no begin clip of the attack's ThreePart component; the cooldown stays the attack interval below
   const repl = replacementTiming(u, prof, sk);
-  if (repl) { t.strike = repl.strike; t.action = repl.action; t.begun = false; t.scale = /** @type {number} */ (repl.scale); }
+  if (repl) { t.strike = repl.strike; t.action = repl.action; t.begun = false; t.scale = /** @type {number} */ (repl.scale); t.from = null; }
   u.atkSpell = state;
   u.atkIdleAt = null;
   u.atkMode = mode;
@@ -308,10 +308,18 @@ function tickAlly(b, u, dt) {
   /** @type {import('./damage.js').SoundKeys | null} */
   let k = null, strikeK = null;
   let signal = null, strike = t.strike, action = t.action;
+  // the clips the sim timed this swing on that the view cannot pick from its roles — the 13th / 14th fields, as clip names
+  // (render/spine.js swing): `clip` the skill ability's of a 'replace' cast's swing (the cast record's clip, `cast.full`'s when
+  // the cast spent a full bar: SkillRuntime.castClip — 斥罪 S1 plays Attack or Skill_1_Attack, 锏 S1 Skill_1, not the role's
+  // mode clip), `from` the clip on the track whose skin mix clip it opens on (attackTiming `from`: a mode switch)
+  let swClip = repl ? /** @type {SkillRuntime} */ (sk).castClip?.clip ?? /** @type {SkillRuntime} */ (sk).cast?.clip ?? null : null;
+  let swFrom = t.from ?? null;
   if (b._hooks.swing) {
-    /** @type {{ unit: Unit, targets: Unit[], isSkill: boolean, signal: string | null, k: import('./damage.js').SoundKeys | null, strikeK: import('./damage.js').SoundKeys | null, timing: { strike: number, action: number, cooldown: number } | null }} */
-    const c = { unit: u, targets, isSkill: !!prof.isSkill, signal: null, k: null, strikeK: null, timing: null };
+    // (`clip`: a kit whose cast record names another ability's clip sets it null — the view's role draws the swing)
+    /** @type {{ unit: Unit, targets: Unit[], isSkill: boolean, signal: string | null, k: import('./damage.js').SoundKeys | null, strikeK: import('./damage.js').SoundKeys | null, timing: { strike: number, action: number, cooldown: number } | null, clip: string | null }} */
+    const c = { unit: u, targets, isSkill: !!prof.isSkill, signal: null, k: null, strikeK: null, timing: null, clip: swClip };
     b.emit('swing', c);
+    swClip = c.clip ?? null;
     if (typeof c.signal === 'string' && c.signal) {
       signal = c.signal;
       ({ k, strikeK } = c);
@@ -322,6 +330,7 @@ function tickAlly(b, u, dt) {
     // that ability's own clip when it is not scaled to the attack interval (`_timeMode` FROM_ANIMATION): { strike, action, cooldown }, s
     if (c.timing) {
       u.atkClip = null; u.atkEnd = null;
+      swClip = null; swFrom = null;
       strike = c.timing.strike; action = c.timing.action;
       swingEv[2] = roundMs(strike);
       offFrame = null;
@@ -347,6 +356,12 @@ function tickAlly(b, u, dt) {
     swingEv.push(k);
   }
   if (offFrame != null) swingEv.push(roundMs(offFrame));
+  if (swClip || swFrom) {
+    const pad = [base, null, combat, fa, null, 0, null, null];
+    while (swingEv.length < 12) swingEv.push(pad[swingEv.length - 4]);
+    swingEv.push(swClip);
+    if (swFrom) swingEv.push(swFrom);
+  }
   b._ev(swingEv);
   // a 'replace' cast the kit plays as an attack override: its prefab's ON_CAST_START owner effects come as this swing starts
   if (castSwing && sk.cast?.mode === 'replace') sk._call('onCastStart', { targets });
@@ -665,7 +680,7 @@ function allyStrike(b, u, prof) {
   performAttack(b, u, prof, targets, sw.signal ? { signal: sw.signal, k: sw.k } : null);
 }
 
-const TIMING = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 };
+const TIMING = { strike: 0, action: 0, sel: 0, begun: false, scale: 1, from: /** @type {string | null} */ (null) };
 
 /**
  * The clip timing record of `u`'s next swing: an enemy's one clip, an operator's Default mode or its active skill's —
@@ -795,7 +810,7 @@ function restartsFsm(u, from, to) {
   return !((left?.stay ?? 0) & 2);
 }
 
-/** @typedef {{ strike: number, action: number, sel: number, begun: boolean, scale: number }} AttackTiming */
+/** @typedef {{ strike: number, action: number, sel: number, begun: boolean, scale: number, from?: string | null }} AttackTiming */
 
 /**
  * The timing of a unit's next normal attack (the client's `AbstractAnimatedAbility.UpdatePlaybackSpeed`, docs/rules/
@@ -829,13 +844,15 @@ function restartsFsm(u, from, to) {
  *   swing whose clip the skin mixes into from it (`mixFrom` — another mode's attack or end clip a mode switch left playing)
  *   strikes (mix + OnAttack) × scale in, at most the swing, as from rest; `begun` stays false (no begin of its own)
  * @returns {AttackTiming} game seconds into `out`; `sel` = `_selectTargetTiming`; `scale` (always written) = the swing's
- *   `m_animScale`, which also scales a MultiRangedAttack's `_triggerDelta`
+ *   `m_animScale`, which also scales a MultiRangedAttack's `_triggerDelta`; `from` (always written) = `from` when the swing
+ *   opens on the skin's mix clip from it, else null (the 'swing' event's 14th field: the view plays that mix clip)
  */
 export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false, clip = null, rest = false, from = null) {
   let a = clip ?? attackClipOf(u);
   if (ranged && a?.ranged) a = a.ranged;
   out.begun = false;
   out.scale = 1;
+  out.from = null;
   if (!a) { out.strike = 0; out.action = 0; out.sel = 0; return out; }
   if (a.noClip) {
     const iv = u.s.interval > 0 ? u.s.interval : 0;
@@ -864,6 +881,7 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
     out.begun = true;
   } else if (from && !(a.begin > 0) && /** @type {number} */ (a.mixFrom?.[from]) > 0 && a.wait !== false && a.wait !== 0 && Number.isFinite(a.hit)) {
     out.strike = Math.min(out.action, (/** @type {number} */ (a.mixFrom?.[from]) + Math.min(/** @type {number} */ (a.hit), a.dur)) * scale);
+    out.from = from;
   }
   return out;
 }

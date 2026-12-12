@@ -1119,7 +1119,7 @@ export class SkillRuntime {
    * the ability's key (`UnitAnimator.GetAnimationTime` / the play by key ask the current mode's `_replaceAnimPairs` first;
    * the mode buff lasts until the skill ends): 斥罪 S1 蓄力 `Attack` → `Skill_1_Attack`. null otherwise (docs/rules/sim.md
    * 「즉발 스킬의 시전」 공격 덮어쓰기의 휘두름 시각).
-   * @returns {{ dur: number, hit: number | null } | null}
+   * @returns {{ dur: number, hit: number | null, clip: string | null } | null}
    */
   get castClip() {
     const f = this.cast?.full;

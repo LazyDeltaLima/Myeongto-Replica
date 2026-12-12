@@ -76,13 +76,17 @@ test('斥罪 S1: the 蓄力 swing plays Attack renamed by her S1_Charge mode (Sk
   const full = castSwing(judge);
   assert.ok(full?.swing, 'her 蓄力 swing');
   assert.equal(full.swing.e[2], 0.3, 'a cast from a full bar swings in S1_Charge, whose hooker renames Attack → Skill_1_Attack (skills.js castClip, data cast.full)');
+  // the view plays the clip the sim timed (the 13th field), not the skill role's mode clip (docs/rules/render.md 「Spine 클립 커버리지」)
+  assert.equal(full.swing.e[12], 'Skill_1_Attack', 'the 蓄力 swing names its clip');
   const plain = castSwing(judge, false);
   assert.ok(plain?.swing, 'her plain swing');
   assert.equal(plain.swing.e[2], 0.567, 'a cast from one charge swings in the Default mode: the ability\'s own Attack');
+  assert.equal(plain.swing.e[12], 'Attack', 'the plain swing names Attack (the view\'s S1 role is the mode\'s Skill_1_Attack)');
   const blk = castSwing({ chessId: 'chess_char_6_19_a', skillIndex: 0 });
   assert.ok(blk?.swing, '锏 S1 swing');
   assert.ok(Math.abs(blk.swing.e[2] - blk.want.strike) < 0.0015 && Math.abs(blk.want.strike - 0.467 * blk.swing.iv / 1.333) < 0.002,
     `锏 S1: Skill_1's frame scaled to the interval (${blk.swing.e[2]} s, interval ${blk.swing.iv} s)`);
+  assert.equal(blk.swing.e[12], 'Skill_1', '锏 S1 names Skill_1 (her S1 role attacks with the plain Attack)');
 });
 
 test('伊芙利特 S2 炎爆: the attack plays Attack at its own speed and strikes at the ability\'s _preDelay 1.25 s (`_timeMode` 1, `_waitForAttackEvent` 0)', () => {
