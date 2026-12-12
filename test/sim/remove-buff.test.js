@@ -128,6 +128,27 @@ test('finishBuff from a finish: an older buff ends in the same check, a newer on
   checkInvariants(h.b);
 });
 
+test('a broken shield: its onBreak at once, its finish (status end, onRemove) at the next check after the hit\'s ON_TAKE_DAMAGE (BlockDamage → FinishBuff → ON_BUFF_FINISH)', () => {
+  const h = make(); h.step();
+  const u = h.unit('remove_a');
+  const order = [];
+  h.b.on('hpDamage', (c) => { if (c.target === u) order.push('hpDamage'); });
+  h.b.on('damaged', (c) => { if (c.target === u) order.push(`damaged ${u.findBuff('test:shield') ? 'with' : 'without'} it`); });
+  for (const [what, shield] of [['amount', { shield: 5 }], ['hits', { shieldHits: 1 }]]) {
+    order.length = 0;
+    h.b.addBuff(u, { key: 'test:shield', visible: true, ...shield, onBreak: () => order.push('break'), onRemove: () => order.push('finish') });
+    h.b.drainEvents();
+    h.b.dealDamage(null, u, { amount: 10, type: 'true' });
+    const want = what === 'amount' ? ['break', 'hpDamage', 'damaged without it', 'finish'] : ['break', 'damaged without it', 'finish'];
+    assert.deepEqual(order, want, `${what}: the cause — damage.js absorbShields ends a broken shield at once (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」)`);
+    const evs = h.b.drainEvents();
+    const end = evs.findIndex((e) => e[0] === 'status' && e[2] === 'test:shield' && e[3] === 0);
+    assert.ok(end > evs.findIndex((e) => e[0] === 'dmg' || e[0] === 'voidHit'), `${what}: the status ends after the hit`);
+  }
+  assert.deepEqual(h.b.errors, []);
+  checkInvariants(h.b);
+});
+
 test('finishBuff: every event of the unit\'s buff container ends a marked buff — the heal and damage it deals, a status on it, its kill (BuffContainer.On… → _CheckFinishedBuffs)', () => {
   const h = makeBattle({
     defs: { chess: { remove_a: chessRec({ id: 'remove_a', skill: null }), remove_b: chessRec({ id: 'remove_b', skill: null }) } },

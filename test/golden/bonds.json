@@ -318,7 +318,7 @@
       "hooks": [1,23,3767,317,317,572,563,7972,13,13,14,13,0,7381,8,23,13,0,1,16,0,0,0],
       "events": {"atk":382,"deploy":8,"die":13,"dmg":553,"engage":5,"face":22,"fx":116,"heal":16,"skill":29,"spawn":23,"status":30,"swing":323,"voidHit":19},
       "fx": {"block":9,"garrisonGrant":1,"healField":1,"parry":10,"rockslide":5,"shieldBreak":10,"slash":40,"stacks":10,"thorns":28,"truesilver":2},
-      "snaps": "000b41e7 15052ff4 3f441fec fbae0bfd 65e1d599 63f60b28 692f8ad1 bfca20c5 756df466 ee806341 14f4f6bd e4715674 9c27bb4c"
+      "snaps": "000b41e7 15052ff4 3f441fec fbae0bfd 65e1d599 63f60b28 5453b518 0045390b 040c5bae 2d86c6ed ac964dff 457395b2 c0d75a52"
     },
     "bond-indomShip-low": {
       "about": "不屈 low: tier 1 layers 1; chess_char_1_20_a chess_char_4_11_a chess_char_2_12_a chess_char_4_09_a chess_char_4_10_a chess_char_4_12_a chess_char_4_13_a chess_char_4_14_a token_10041_cathy_catsld token_10041_cathy_catsld",
@@ -966,14 +966,14 @@
       "round": 5,
       "seed": 806507299,
       "waveId": "act1autochess_05",
-      "time": 62,
-      "ticks": 1860,
+      "time": 65.17,
+      "ticks": 1955,
       "reason": "cleared",
       "killed": 17,
       "total": 17,
       "unspawned": 0,
       "bossHpLeft": null,
-      "rngDraws": 20,
+      "rngDraws": 25,
       "errors": {"count":0,"kinds":[]},
       "players": {
         "p1": {
@@ -985,28 +985,28 @@
           "coins": 0,
           "dmg": 126144,
           "bossDmg": 0,
-          "heal": 3311,
+          "heal": 2201,
           "deaths": 3,
           "layerGains": {"preciShip":4,"raidShip":2}
         }
       },
       "units": [
-        ["p1",1,"op","chess_char_4_17_a",1,null,3133.9,1,3,0,0,0,0,0,0],
-        ["p1",2,"op","chess_char_4_18_a",1,null,0,0,5,1,16062,6560,1514,9,3],
+        ["p1",1,"op","chess_char_4_17_a",1,null,1836.32,1,3,0,175,1298,0,6,0],
+        ["p1",2,"op","chess_char_4_18_a",1,null,0,0,5,1,14444,5450,404,7,3],
         ["p1",3,"op","chess_char_2_09_a",1,null,0,0,17,5,53141,1987,217,23,2],
         ["p1",4,"op","chess_char_4_19_a",2,null,0,0,9,2,5617,1716,0,17,1],
         ["p1",5,"op","chess_char_1_18_a",1,null,2783,1,13,5,24530,2905,1580,33,2],
-        ["p1",6,"op","chess_char_4_13_a",1,null,1745.7,1,4,3,4204,0,0,8,2],
+        ["p1",6,"op","chess_char_4_13_a",1,null,1745.7,1,4,3,5647,0,0,9,3],
         ["p1",7,"op","chess_char_4_14_a",1,null,1403.6,1,6,0,0,0,0,0,0],
         ["p1",8,"op","chess_char_4_20_a",2,null,1338.7,1,8,1,22590,0,0,16,0],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null]
       ],
-      "enemies": {"enemy_1116_liprr":[11,11,0,149,69696],"enemy_1116_liprr_2":[4,4,0,131,34560],"enemy_1118_lidbox_2":[2,2,0,10105,21888]},
-      "hooks": [1,30,1860,175,175,238,232,63,20,23,9,9,0,3959,270,21,17,0,1,20,3,0,8],
-      "events": {"atk":228,"blk":6,"castHit":2,"deploy":11,"die":23,"dmg":206,"engage":6,"face":9,"fx":55,"heal":39,"layer":3,"skill":21,"spawn":27,"status":51,"swing":182,"voidHit":32},
-      "fx": {"aoe":2,"blink":3,"charges":6,"dodge":8,"flame":1,"frostNova":2,"garrison":3,"garrisonGrant":1,"kitHit":1,"liberate":3,"parry":4,"phase":5,"riposte":5,"rockslide":3,"shieldBreak":4,"stacks":4},
-      "snaps": "b75ccb7b ae52759f 4cc275b1 c403e495 61f8c81e 7d0060b7 7fb5f73a"
+      "enemies": {"enemy_1116_liprr":[11,11,0,149,69696],"enemy_1116_liprr_2":[4,4,0,131,34560],"enemy_1118_lidbox_2":[2,2,0,10292,21888]},
+      "hooks": [1,30,1955,181,181,248,240,62,20,23,10,10,0,4052,288,23,17,0,1,20,3,0,8],
+      "events": {"atk":234,"blk":5,"castHit":3,"deploy":11,"die":23,"dmg":215,"engage":7,"face":9,"fx":60,"heal":38,"layer":3,"skill":23,"spawn":27,"status":53,"swing":189,"voidHit":33},
+      "fx": {"aoe":2,"blink":3,"block":2,"charges":8,"dodge":8,"flame":1,"frostNova":3,"garrison":3,"garrisonGrant":1,"kitHit":1,"liberate":3,"parry":3,"phase":5,"riposte":5,"rockslide":3,"shieldBreak":3,"stacks":3,"thorns":3},
+      "snaps": "b75ccb7b ae52759f 4cc275b1 c403e495 61f8c81e 2ff0f95d d9e051f6"
     },
     "bond-raidShip-high": {
       "about": "突袭 high: tier 1 layers 999; chess_char_4_17_b chess_char_4_18_b chess_char_2_09_b chess_char_4_19_b chess_char_1_18_b chess_char_4_14_b chess_char_4_20_b chess_char_4_21_b",
@@ -1465,9 +1465,9 @@
       ],
       "enemies": {"enemy_1249_lysdb_2":[5,5,0,349,34560],"enemy_1251_lysyta":[15,15,0,270,47520],"enemy_1328_cbjedi":[1,1,0,0,11520]},
       "hooks": [1,32,1619,156,156,200,193,6,21,21,13,12,17,5841,467,13,21,0,1,21,0,0,0],
-      "events": {"atk":156,"castHit":8,"deploy":8,"die":21,"dmg":189,"engage":6,"face":20,"fx":57,"skill":27,"spawn":32,"status":71,"swing":174,"voidHit":11},
+      "events": {"atk":156,"castHit":8,"deploy":8,"die":21,"dmg":189,"engage":6,"face":20,"fx":57,"skill":27,"spawn":32,"status":73,"swing":174,"voidHit":11},
       "fx": {"block":2,"charges":12,"explosion":3,"frostNova":5,"kitHit":1,"parry":4,"rockslide":1,"shieldBreak":9,"stacks":5,"swordRain":4,"swordStorm":2,"thorns":9},
-      "snaps": "06089eff 9980f3d9 75a8980a 10fdca1e 25d8f056 9100f956"
+      "snaps": "06089eff 9980f3d9 75a8980a 501e5ff6 131ec56f b7d889b7"
     },
     "bond-suntShip-high": {
       "about": "绝技 high: tier 2 layers 999; chess_char_1_02_b chess_char_1_04_b chess_char_4_19_a chess_char_1_01_b chess_char_1_03_b chess_char_1_06_b chess_char_4_20_a chess_char_4_21_a",

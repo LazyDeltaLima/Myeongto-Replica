@@ -584,11 +584,11 @@
       "rngDraws": 211,
       "errors": {"count":0,"kinds":[]},
       "players": {
-        "p1": {"killed":43,"total":69,"perfect":false,"leaks":50,"leaksUncounted":0,"coins":4,"dmg":462114,"bossDmg":0,"heal":5990,"deaths":22,"layerGains":{"preciShip":8}}
+        "p1": {"killed":43,"total":69,"perfect":false,"leaks":50,"leaksUncounted":0,"coins":4,"dmg":462114,"bossDmg":0,"heal":6008,"deaths":22,"layerGains":{"preciShip":8}}
       },
       "units": [
         ["p1",1,"op","chess_char_4_17_a",1,null,0,0,5,0,14196,3134,0,12,0],
-        ["p1",2,"op","chess_char_4_18_a",1,null,0,0,6,0,10040,5652,2498,9,9],
+        ["p1",2,"op","chess_char_4_18_a",1,null,0,0,6,0,10040,5670,2516,9,9],
         ["p1",3,"op","chess_char_4_11_a",1,null,2358.4,1,249,0,0,3302,0,0,1],
         ["p1",4,"op","chess_char_4_19_a",2,null,0,0,204,0,13517,3432,0,45,1],
         ["p1",5,"op","chess_char_4_07_a",1,null,0,0,183,0,7166,3824,0,11,1],
@@ -609,7 +609,7 @@
         "enemy_10034_cnvsax": [1,1,0,0,42998],
         "enemy_1005_yokai": [24,14,10,0,57620],
         "enemy_1005_yokai_2": [27,7,15,3546,70499],
-        "enemy_1005_yokai_3": [6,0,5,19367,120717],
+        "enemy_1005_yokai_3": [6,0,5,19385,120717],
         "enemy_10083_hlbird": [1,1,0,0,6450],
         "enemy_10144_xdelk_2": [1,0,1,2972,62337],
         "enemy_1050_lslime": [1,0,1,14175,54578],
@@ -660,7 +660,7 @@
         "tornadoPulse": 6,
         "undying": 6
       },
-      "snaps": "3faf600f 40935b10 e4b389d2 ca81695d 3219a33c a3a7d674 b5ce8ebe f9fff120 82761aa2 3880b5f2 765987f8 cf31b6a5 aa568370 32716721 b2229194 d52a1110 8d5d4b98"
+      "snaps": "3faf600f 40935b10 e4b389d2 ca81695d 3219a33c 65ece17a 23d3bc6e 03898370 bda28192 29e76b42 5a789668 2ca009b5 89a8b020 9d1affd1 d92fa0c4 94fbc860 979a6fe8"
     },
     "roster-011": {
       "about": "pass 0 band 5: chess_char_4_23_a chess_char_4_01_b chess_char_4_22_a chess_char_4_04_b chess_char_4_07_b chess_char_4_09_b chess_char_4_21_a chess_char_4_24_a chess_char_4_25_a chess_char_4_26_a chess_char_4_02_b chess_char_4_06_b",
@@ -1886,11 +1886,11 @@
       "rngDraws": 139,
       "errors": {"count":0,"kinds":[]},
       "players": {
-        "p1": {"killed":82,"total":85,"perfect":false,"leaks":3,"leaksUncounted":0,"coins":6,"dmg":345498,"bossDmg":0,"heal":6685,"deaths":6,"layerGains":{"preciShip":4}}
+        "p1": {"killed":82,"total":85,"perfect":false,"leaks":3,"leaksUncounted":0,"coins":6,"dmg":345498,"bossDmg":0,"heal":6881,"deaths":6,"layerGains":{"preciShip":4}}
       },
       "units": [
         ["p1",1,"op","chess_char_4_17_a",0,null,1253.56,1,3,4,28780,2907,0,72,2],
-        ["p1",2,"op","chess_char_4_18_a",0,null,2687.74,1,5,1,2571,9982,5566,60,2],
+        ["p1",2,"op","chess_char_4_18_a",0,null,2883.59,1,5,1,2571,9982,5762,60,2],
         ["p1",3,"op","chess_char_4_11_a",0,null,0,0,222,0,1559,6067,0,17,0],
         ["p1",4,"op","chess_char_4_19_a",0,null,1716,1,197,0,227,2566,0,11,5],
         ["p1",5,"op","chess_char_4_07_a",0,null,1911.8,1,210,5,5252,3112,0,23,1],
@@ -1919,9 +1919,9 @@
         "enemy_2002_bearmi_2": [1,1,0,861,8800]
       },
       "hooks": [1,107,5100,532,532,1155,1789,1196,88,94,49,50,0,23959,860,33,85,2,1,88,1,4,1],
-      "events": {"atk":570,"bounty":3,"deploy":20,"die":92,"dmg":1775,"engage":10,"face":44,"fx":119,"heal":599,"layer":1,"leak":2,"skill":101,"spawn":101,"status":228,"swing":554,"voidHit":48},
+      "events": {"atk":570,"bounty":3,"deploy":20,"die":92,"dmg":1775,"engage":10,"face":44,"fx":119,"heal":600,"layer":1,"leak":2,"skill":101,"spawn":101,"status":230,"swing":554,"voidHit":48},
       "fx": {"block":28,"burst":4,"dodge":1,"dp":5,"explode":1,"expose":1,"garrison":1,"garrisonGrant":1,"kitHit":7,"parry":14,"phase":7,"riposte":1,"shieldBreak":14,"stacks":14,"swordRain":4,"talent":4,"zone":12},
-      "snaps": "d0dc078a 3a6ede14 a234bb56 c7d1d8e8 a5e71419 778c1a68 eb5a3ca1 1b7aa55e a5f8a50b ad6cf283 7d319458 e32a2008 502b05b0 a7489030 b64aef36 c8fb3284 0d73194f"
+      "snaps": "d0dc078a 3a6ede14 a234bb56 c7d1d8e8 a5e71419 778c1a68 eb5a3ca1 4451aa0d e1ae4c22 50b01701 76ccc160 6b19178e 70166614 602b7c29 6017ba04 1114c37a f4b3ae07"
     },
     "roster-030": {
       "about": "pass 1 band 5: chess_char_4_23_a chess_char_4_01_b chess_char_4_22_a chess_char_4_04_b chess_char_4_07_b chess_char_4_09_b chess_char_4_21_a chess_char_4_24_a chess_char_4_25_a chess_char_4_26_a chess_char_4_02_b chess_char_4_06_b",
@@ -1994,11 +1994,11 @@
       "rngDraws": 78,
       "errors": {"count":0,"kinds":[]},
       "players": {
-        "p1": {"killed":67,"total":76,"perfect":false,"leaks":9,"leaksUncounted":0,"coins":6,"dmg":842058,"bossDmg":0,"heal":45715,"deaths":5,"layerGains":{"preciShip":8}}
+        "p1": {"killed":67,"total":76,"perfect":false,"leaks":9,"leaksUncounted":0,"coins":6,"dmg":861503,"bossDmg":0,"heal":47212,"deaths":5,"layerGains":{"preciShip":8}}
       },
       "units": [
         ["p1",1,"op","chess_char_4_17_b",0,"uniequip_003_hsguma",128.63,1,3,0,14495,3873,0,66,2],
-        ["p1",2,"op","chess_char_4_18_b",0,"uniequip_003_mudrok",6283.2,1,341,2,62830,9048,2765,37,2],
+        ["p1",2,"op","chess_char_4_18_b",0,"uniequip_003_mudrok",6168.66,1,355,2,75496,10659,4261,44,3],
         ["p1",3,"op","chess_char_4_11_b",0,"none",2798.4,1,297,2,11559,6585,0,37,0],
         ["p1",4,"op","chess_char_4_19_b",0,"uniequip_003_flamtl",2137.3,1,271,6,86995,3606,0,90,10],
         ["p1",5,"op","chess_char_4_22_b",0,"none",2616.9,1,12,16,139084,16540,0,119,31],
@@ -2006,7 +2006,7 @@
         ["p1",7,"op","chess_char_4_10_b",0,"none",1665.4,1,8,0,0,0,0,0,0],
         ["p1",8,"op","chess_char_4_12_b",0,"uniequip_003_glady",4901.82,1,9,5,58170,0,0,30,23],
         ["p1",9,"op","chess_char_4_13_b",0,"uniequip_003_gnosis",2171.4,1,13,10,103567,0,0,149,51],
-        ["p1",10,"op","chess_char_4_14_b",0,"none",0,0,232,1,44690,3401,0,20,3],
+        ["p1",10,"op","chess_char_4_14_b",0,"none",0,0,232,1,51469,3401,0,20,3],
         ["p1",11,"op","chess_char_4_20_b",0,"uniequip_003_fartth",1648.9,1,6,12,195325,0,0,83,4],
         ["p1",12,"op","chess_char_4_21_b",0,"none",1676.4,1,10,0,0,0,42950,62,4],
         ["p1",13,"token","token_10041_cathy_catsld",null,null,100,1,298,0,0,0,0,0,null],
@@ -2016,20 +2016,20 @@
       ],
       "enemies": {
         "enemy_1006_shield_2": [1,1,0,1342,16589],
-        "enemy_1010_demon": [21,19,2,34694,240391],
+        "enemy_1010_demon": [21,19,2,34810,242465],
         "enemy_1019_jshoot_2": [1,1,0,103,4479],
         "enemy_1148_dssbr": [1,1,0,16,4645],
         "enemy_1198_msfshu": [1,1,0,0,5],
         "enemy_1269_nhfly": [1,1,0,502,0],
-        "enemy_1320_wdrrl_2": [6,3,3,10878,151345],
-        "enemy_1387_winshd": [1,0,1,437,8319],
+        "enemy_1320_wdrrl_2": [6,3,3,11107,151345],
+        "enemy_1387_winshd": [1,0,1,548,11447],
         "enemy_1422_lrsldr_2": [42,40,2,1200,374513],
-        "enemy_1539_reid": [1,0,1,15037,41773]
+        "enemy_1539_reid": [1,0,1,16191,56017]
       },
-      "hooks": [1,98,5316,1110,1110,1074,1063,135,72,83,132,130,0,16235,2124,61,76,9,1,79,1,0,4],
-      "events": {"atk":1172,"bounty":3,"deploy":20,"die":74,"dmg":1051,"engage":10,"face":25,"fx":113,"heal":124,"layer":1,"leak":9,"skill":265,"spawn":92,"status":308,"swing":1103,"tplfx":2,"voidHit":24},
-      "fx": {"block":8,"charge":4,"dodge":4,"dp":10,"enemySkill":4,"explode":3,"garrison":1,"garrisonGrant":1,"haul":24,"kitHit":1,"parry":12,"phase":8,"revive":1,"riposte":4,"shieldBreak":12,"stacks":12,"swordRain":2,"telegraph":1,"undying":1},
-      "snaps": "97c81a28 a07cb4ad aa96c94b cf70551a 64670133 10edb658 7cb3b822 477df5f2 6c849f01 cf5b3060 04134e4d 06cdb03b 2c6c6485 2f2f5718 4000cc84 f94ce737 41258158 58948db3"
+      "hooks": [1,98,5316,1127,1127,1097,1086,134,72,83,133,131,0,16383,2124,61,76,9,1,78,1,0,4],
+      "events": {"atk":1189,"bounty":3,"deploy":20,"die":74,"dmg":1075,"engage":10,"face":24,"fx":110,"heal":126,"layer":1,"leak":9,"skill":267,"spawn":92,"status":312,"swing":1121,"tplfx":2,"voidHit":23},
+      "fx": {"block":8,"charge":4,"dodge":4,"dp":10,"enemySkill":4,"explode":3,"garrison":1,"garrisonGrant":1,"haul":24,"kitHit":1,"parry":11,"phase":8,"revive":1,"riposte":4,"shieldBreak":11,"stacks":11,"swordRain":2,"telegraph":1,"undying":1},
+      "snaps": "97c81a28 a07cb4ad aa96c94b cf70551a 64670133 eb56797f f79a0a29 9cbcd0a9 7b8c2028 053a17f4 513990f8 d4dcdd56 64e81f84 7c1d4fc6 2b6f25d5 9fe22875 38bed49a 67dc1681"
     },
     "roster-032": {
       "about": "pass 1 band 5: chess_char_4_23_b chess_char_5_08_a chess_char_5_01_a chess_char_5_05_a chess_char_5_06_a chess_char_5_07_a chess_char_4_24_b chess_char_4_25_b chess_char_4_26_b chess_char_5_02_a chess_char_5_03_a chess_char_5_10_a",

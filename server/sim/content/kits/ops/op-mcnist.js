@@ -119,8 +119,9 @@ function grantBarrier(battle, mcn, holder, key, ratio) {
   const buff = battle.addBuff(holder, {
     key, shield: holder.s.maxHp * ratio, shieldType: BARRIER_TYPES, visible: true, source: mcn, tags: ['barrier'],
     data: { mcnist: mcn },
-    // spent by a hit (damage.js absorbShields removes it at 0): S2's break effect waits for the hit to resolve (`damaged`)
-    onRemove: ({ buff: b }) => { if (key === S2_KEY && !(b.shield > 1e-9)) holder.mem.mcnistBroken = true; },
+    // spent by a hit: mcnist_s_2_shield's ON_TAKE_DAMAGE goes on from its BlockDamage at once (damage.js absorbShields
+    // `onBreak`; its finish waits for the holder's next buff check); S2's break effect waits for the hit to resolve (`damaged`)
+    onBreak: () => { if (key === S2_KEY) holder.mem.mcnistBroken = true; },
   });
   battle.fx('shield', { x: holder.x, y: holder.y, id: holder.id });
   return buff;
@@ -317,8 +318,8 @@ export default {
           const raw = atPotential(variants[unit.def?.tokenOwner] ?? null, unit.def?.loadout?.potential);
           // its life: the token talent's own skill@duration — the SO-A stage-3 change to −1 (无限) is 集成战略-only; a season's
           // elite variant carries only the changed one (fromModule), so the normal piece's variant (baseId) gives it then
-          /** @param {{ talents?: Array<Record<string, any>  |  null> }  |  null  |  undefined} v */
-          const lifeOf = (v) => (v?.talents ?? []).find((x) => x && !x.fromModule && x.bb && x.bb['skill@duration'] != null)?.bb['skill@duration'];
+          /** @param {{ talents?: Array<{ fromModule?: boolean, bb?: Record<string, number> }  |  null> }  |  null  |  undefined} v */
+          const lifeOf = (v) => (v?.talents ?? []).find((x) => x && !x.fromModule && x.bb && x.bb['skill@duration'] != null)?.bb?.['skill@duration'];
           const baseLife = lifeOf(raw) ?? lifeOf(variants[unit.def?.raw?.baseId]);
           for (const t of battle.allyUnits) {
             if (!isGrafOf(t, unit) || t.alive || t.deployed) continue;

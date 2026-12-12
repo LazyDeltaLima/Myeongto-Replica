@@ -183,7 +183,7 @@ function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
 let buffSeq = 0;
 
-/** Normalise a buff descriptor (does not attach it). @param {Record<string, any>} b */
+/** Normalise a buff descriptor (does not attach it). @param {Record<string, any>} b — any: the Buff type is inferred from this function; a typed descriptor fails some 45 loose callers in 25 files, its own change */
 export function makeBuff(b) {
   const duration = b.duration == null ? Infinity : Number(b.duration);
   return {
@@ -201,6 +201,9 @@ export function makeBuff(b) {
     _acc: 0,
     onExpire: /** @type {((c: BuffEndCtx) => unknown) | null} */ (b.onExpire ?? null),
     onRemove: /** @type {((c: BuffEndCtx) => unknown) | null} */ (b.onRemove ?? null),
+    // a shield's break — its last hit or amount spent (damage.js absorbShields): the nodes after the break in the official
+    // shield graph's ON_TAKE_DAMAGE, at once; its finish (`onRemove`) waits for the next buff check
+    onBreak: /** @type {((c: BuffEndCtx) => unknown) | null} */ (b.onBreak ?? null),
     tags: b.tags ?? [],
     shield: b.shield ?? (b.mods && b.mods.shield) ?? 0,
     shieldHits: b.shieldHits ?? 0,
@@ -229,7 +232,7 @@ export function makeBuff(b) {
  * Compute aggregated modifiers of a buff list. Returns `{ add: {k: sum}, mul: {k: product}, flags: {k: bool}, shield,
  * permRangeExtend }` — permRangeExtend = the rangeExtend of persistent never-expiring buffs (talents, modules: part of
  * the initial range, Battle._refreshRange).
- * @param {ReadonlyArray<Record<string, any>>} buffs
+ * @param {ReadonlyArray<Record<string, any>>} buffs any: the buff records as makeBuff infers them (see there)
  */
 export function aggregateMods(buffs) {
   const add = Object.create(null);

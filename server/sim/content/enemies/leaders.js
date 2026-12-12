@@ -873,8 +873,11 @@ function kitXi(ab) {
     // The layers last the cast (BuffDuringCasting, cleared as it finishes); the burst is the ability's spell (blast, below).
     for (const l of XI_LAYERS) b.addBuff(e, { key: `ab:xiShield[${l}]`, duration: dur, shield: s.bb.dynamic ?? 0, shieldType: ['phys', 'arts'],
       visible: true, fxTag: `buff:enemy_xi_s2[shield][${l}]`, blockFx: true,
-      // (removed before it expires — the last layer broken, or the barrier cleared by its knock-out: the cast ends)
-      onRemove: l !== 'c' ? null : (/** @type {BuffTick} */ { battle }) => interruptEnemyCast(battle, e) });
+      // the last layer broken: shield_last's ON_TAKE_DAMAGE goes on from its FinishBuff to InterruptEnemyAbility at once
+      // (damage.js absorbShields `onBreak`; the layer itself ends at its next buff check); cleared unbroken by its
+      // knock-out (removeBuff): the cast ends too
+      onBreak: l !== 'c' ? null : (/** @type {BuffTick} */ { battle }) => interruptEnemyCast(battle, e),
+      onRemove: l !== 'c' ? null : (/** @type {BuffTick} */ { battle, buff }) => { if (buff.shield > 0) interruptEnemyCast(battle, e); } });
   };
   // the burst: the MeleeAttack's spell at Skill_02_End's attack event — the channel's last 0.667 s clip, its frame 0.367 s, so
   // 0.3 s before the barrier's `duration` ends (`atStrike`, content/enemies.js castStrikeAt; until 2026-11-20 as the last

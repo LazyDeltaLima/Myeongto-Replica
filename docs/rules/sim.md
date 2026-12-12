@@ -3428,18 +3428,27 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   S2 악몽 — 깨어날 때 잠이 끝나고 깨는 이펙트가 나며, 폭발 피해는 적에게 붙는 `morphs_s_2[wake_burst]`(0.01초)의 끝 → 같은 검사에서
   `[nightmare_listener]`의 끝(그 적의 다음 버프 틱 끝, 전에는 깨는 피해 그 자리에서); 그 사이 적이 떠나면 떠날 때 터진다(`Entity.OnFinish` → `Clear`).
   [화면 미확인] 깨는 소리는 이펙트와 같이 깰 때 난다(공식 소리는 폭발 때 — 한 틱 차이).
+- 방패가 깨질 때(2026-12-12, 공식 클라에서 확인 — 버프 템플릿의 ON_TAKE_DAMAGE `BlockDamage` → `FinishBuff`): 다 쓴 방패(남은 횟수·양이 0, 수정자·깃발 없음)는
+  `damage.js absorbShields`가 끝 표시만 한다 — 상태 끝과 `onRemove`(ON_BUFF_FINISH)는 그 피해의 받은 피해 훅(`damaged` = `OnTakeDamage`) 뒤 검사에서
+  (HP가 0이 되면 그 앞의 `fatal` 검사), 전에는 흡수하는 그 자리에서. 같은 그래프에서 깨진 뒤 바로 도는 노드는 버프의 `onBreak`(흡수가 끝난 뒤 그 자리):
+  '즈자이'(적 리더, 버프 `enemy_xi_s2[shield_last]`)의 마지막 층 `InterruptEnemyAbility`, 메커니스트(`char_4230_mcnist`) S2 방패의 깨짐 처리 깃발(`mcnist_s_2_shield` —
+  같은 피해의 `damaged`가 읽음). 끝 사건이 있는 것: 아르케토(`char_332_archet`) 재능 방패 `archet_t_2`의 SP(`ModifySp`)·이펙트는 그녀의 그 검사에서;
+  머드락(`char_311_mudrok`) 재능 층 — 맨 위 층 `mudrok_t_1[shield_a]`의 끝이 층 타이머 `[recharge]`를 새로 만들고(`CreateBuff`) 그 층이 생길 때 타이머를 끝내므로
+  (`[shield_a]` ON_BUFF_START `FinishBuffsById`; 배치 때 타이머는 재능 능력의 `_buffs` `[recharge]`·`[init]`), 가득 찬 채 한 층이 깨지면 다음 층은 그때부터
+  `interval`(9초) 뒤(전에는 배치 때부터 9초마다 — 깨진 뒤 남은 몫만큼 일찍). `FinishBuff`가 없는 방패(`humus_t_1`·`judge_t_1`·`varkis_s2[shield_core]`·`rmixer_t2`)는
+  공식에서 0으로 남는데 우리는 끝낸다 — 키트가 다음 충전을 새 버프로 하고 깨짐 시각만 읽어(산크타 믹사파라토 `char_4194_rmixer`의 `onRemove`는 같은 시각) 게임 동작은 같다(층 차례는 ①).
 - 남은 차이(공식 동작은 앎): ① 버프 템플릿의 `onEventPriority`를 우리 버프 목록이 갖지 않는다 — 우선순위가 다른 버프끼리의 틱·끝 순서(bundles 줄).
   ② 엔진에 사건이 없는 버프 그릇 사건(배치·자리 이동 `OnOwnerBorn`·`OnOwnerLocate` — 새로 서는 유닛이나 버프를 다 지우는 이동이라 기다리는 끝이 없음, 부활
   `OnOwnerReborn`·소환물 모드 전환 `allyMode` 등 키트가 하는 사건)은 검사하지 않는다 — 끝은 늦어도 그 유닛의 다음 버프 틱. ③ `removeBuff`를 쓰는 키트 가운데
-  공식 끝이 `FinishBuffsById`·`FinishBuff`인데 끝 사건(소리·이펙트·다른 버프)을 그 자리에서 내는 것 — 위 둘 말고는 아직 옮기지 않았다(남은 일, bundles 줄:
-  방패가 깨질 때의 끝, 락락 S2 과부하 끝, 블레이즈 디 이그나이팅 스파크 재능 되살아남, 니어 더 래디언트 나이트 S2 철수, 크루스 더 킨 글린트 S2, 슈 S3, 적 템플릿).
+  공식 끝이 `FinishBuffsById`·`FinishBuff`인데 끝 사건(소리·이펙트·다른 버프)을 그 자리에서 내는 것 — 위 키트와 방패 말고는 아직 옮기지 않았다(남은 일, bundles 줄:
+  락락 S2 과부하 끝, 블레이즈 디 이그나이팅 스파크 재능 되살아남, 니어 더 래디언트 나이트 S2 철수, 크루스 더 킨 글린트 S2, 슈 S3, 적 템플릿).
 - golden(2026-12-12): roster-043(인형사 전환 끝의 HP 채움이 같은 틱의 다른 버프 피해 뒤로), hidden-boss_8-pair·coop2-ABYSS-10-boosted(보스 `downed` 끝 앞에
   같은 틱의 지속 피해 한 번) — 모두 시간이 다 된 버프의 끝이 버프 틱 끝으로 간 것. 같은 날 사건 검사 뒤: roster-043·hidden-boss_8-pair가 다시 움직임 —
   유닛의 버프 틱 안에서 다른 버프의 지속 피해가 그 유닛을 칠 때, 시간이 다 된 버프(인형사 전환, 보스 `stun`·`boss:downed`)가 피해 계산
   (`OnBeingCalculateDamage`) 자리에서 끝나 그 피해보다 먼저.
 - 재발 방지: `test/sim/remove-buff.test.js` 「finishBuff: off at once …」·「finishBuff: every event of the unit's buff container …」·「finishBuff from a finish …」·「a buff that runs out ends at
   the end of its unit's buff tick …」, `test/content/op_lmlee.test.js` 「S2 驱凶辟邪 bursts early」, `test/content/kits_t6.test.js` 「流明 应急处理 …」,
-  `test/content/op_morphs.test.js` 「S2 闹钟静悄悄 …」.
+  `test/content/op_morphs.test.js` 「S2 闹钟静悄悄 …」, `test/sim/remove-buff.test.js` 「a broken shield …」, `test/content/kits_alt_t4.test.js` 「泥岩 沃土予身 …」.
 
 ### 凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至의 새 (2026-12-11; 공중 적은 upstream PR #749 일부)
 

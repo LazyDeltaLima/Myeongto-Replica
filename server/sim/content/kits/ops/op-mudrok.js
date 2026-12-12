@@ -83,19 +83,27 @@ export default withDefaults({
             // mudrok_t_1[init] / [recharge]'s mudrok_buff_01_begin — render/fx/kitofficial.js)
             if (gain) battle.fx('stacks', { x: unit.x, y: unit.y, id: unit.id, buff: 'mudrok:layers', n, max: num(t0.max_times, 3) });
           };
-          battle.on('deploy', (c) => {
-            if (c.unit !== unit) return;
-            setLayers(Math.min(num(t0.max_times, 3), num(t0.times, 1)));
+          // the layer timer — the client's mudrok_t_1[recharge] (the talent's buff from deployment, one layer per
+          // `interval`): finished when the top layer comes (mudrok_t_1[shield_a] ON_BUFF_START), made anew when that layer
+          // breaks (its ON_BUFF_FINISH CreateBuff, at her buff check after the hit) — so the next layer after a break from
+          // full comes a whole `interval` later
+          const recharge = () => {
             unit.mem.layerTimer?.cancel();
             unit.mem.layerTimer = whileDeployed(battle, unit, num(t0.interval, 9), () => {
               if ((unit.mem.layers ?? 0) < num(t0.max_times, 3)) setLayers(Math.min(num(t0.max_times, 3), (unit.mem.layers ?? 0) + num(t0.times, 1)));
             });
+          };
+          battle.on('deploy', (c) => {
+            if (c.unit !== unit) return;
+            setLayers(Math.min(num(t0.max_times, 3), num(t0.times, 1)));
+            recharge();
           }, { owner: unit });
           battle.on('damaged', (c) => {
             if (c.target !== unit || !unit.alive) return;
             const left = /** @type {BuffRec | null} */ (unit.findBuff('mudrok:layers'))?.shieldHits ?? 0;
             const broken = (unit.mem.layers ?? 0) - left;
             if (broken <= 0) return;
+            if ((unit.mem.layers ?? 0) >= num(t0.max_times, 3)) recharge();
             unit.mem.layers = left;
             battle.heal(unit, unit, unit.s.maxHp * num(t0.hp_ratio, 0.2) * broken, { self: true });
             battle.fx('shieldBreak', { x: unit.x, y: unit.y, id: unit.id, left });

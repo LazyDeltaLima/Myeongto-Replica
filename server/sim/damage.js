@@ -388,6 +388,12 @@ export function leaderHitLimit(battle, target, amount) {
  * absorbs every type (PRTS 术语释义 屏障 "若无特殊说明，屏障可吸收全种类伤害"). Older shields first (buff order:
  * "优先消耗先生成的屏障"); a `shieldLast` one after all the others — the client runs buffs by priority, then by the order
  * they were gained (`Buff.CompareTo`), and such a barrier's priority is below theirs (斥罪's judge_t_1, −1000).
+ * A shield spent here (no hits and no amount left) is broken: a plain one (no mods, no flags) is marked finished —
+ * the official shield graph's `FinishBuff` after its BlockDamage —, so its status end and `onRemove` (the client's
+ * ON_BUFF_FINISH) wait for the target's next buff check: the one after this hit's ON_TAKE_DAMAGE (applyHpLoss), or
+ * the fatal one before it. Its `onBreak` — the nodes after the break in that same ON_TAKE_DAMAGE graph (“自在”'s
+ * InterruptEnemyAbility, 机械师's S2 burst) — runs here, once the walk is done (docs/rules/sim.md 「버프 끝 표시와 다음
+ * 버프 검사」).
  * @param {Battle} battle @param {Unit} target @param {number} amount @param {string | null} [type]
  * @param {{ key?: string } | null} [info]
  */
@@ -395,6 +401,8 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
   if (amount <= 0) return 0;
   let changed = false;
   let rest = amount;
+  /** @type {Buff[] | null} */
+  let broken = null;
   const absorbs = (/** @type {Buff} */ b) => !b.shieldType || (Array.isArray(b.shieldType) ? b.shieldType.includes(type) : b.shieldType === type);
   for (let i = 0; i < target.buffs.length && rest > 0; i++) {
     const b = /** @type {Buff} */ (target.buffs[i]);
@@ -405,7 +413,10 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
       // the client's block effect: BlockDamage.Execute cancels the hit, then plays the blackboard `effect`
       // (_specifyBlockEffect) or else common_buff_parry_01 on the holder (render/fxgame.js 'parry')
       battle.fx('parry', { x: target.x, y: target.y, id: target.id, buff: b.key });
-      if (b.shieldHits <= 0 && !(b.shield > 0) && !b.mods && !b.flags) { battle._removeBuffAt(target, i); i--; }
+      if (b.shieldHits <= 0 && !(b.shield > 0)) {
+        if (b.onBreak) (broken ??= []).push(b);
+        if (!b.mods && !b.flags) { battle._markFinished(target, i, false); i--; }
+      }
       changed = true;
       break;
     }
@@ -429,11 +440,15 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
       }
       if (b.shield <= 1e-9) {
         b.shield = 0;
-        if (!b.mods && !b.flags && !(b.shieldHits > 0)) { battle._removeBuffAt(target, i); i--; }
+        if (!(b.shieldHits > 0)) {
+          if (b.onBreak) (broken ??= []).push(b);
+          if (!b.mods && !b.flags) { battle._markFinished(target, i, false); i--; }
+        }
       }
     }
   }
   if (changed) target.markDirty();
+  if (broken) for (const b of broken) battle._safe(() => /** @type {NonNullable<Buff['onBreak']>} */ (b.onBreak)({ battle, unit: target, buff: b }), 'buff.onBreak', target);
   return rest;
 }
 

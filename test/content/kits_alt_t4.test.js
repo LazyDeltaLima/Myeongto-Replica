@@ -1005,6 +1005,26 @@ test('泥岩 module UNY-Y 沃土的愿景: ATK/DEF +8 % with no ally on the 8 ti
   assert.deepEqual([buffed('uniequip_003_mudrok', false), buffed('uniequip_003_mudrok', true), buffed(null, false)], [true, false, false]);
 });
 
+test('泥岩 沃土予身: a layer broken from full restarts the layer timer — the next one a whole interval later (mudrok_t_1[shield_a] ON_BUFF_FINISH → [recharge])', () => {
+  const id = 'chess_char_4_18_a', t0 = D(id, 0).talents[0].bb;
+  const h = battle([U(id, 10, 4, 0)]);
+  h.step();
+  const u = h.unit(id), dep = h.b.time;
+  assert.ok(h.runUntil(() => u.mem.layers === t0.max_times, t0.interval * t0.max_times + 1), 'full');
+  // break one layer 4 s into the timer's next period (full since dep + 2 × interval)
+  h.run(dep + 2 * t0.interval + 4 - h.b.time);
+  const hp0 = u.hp;
+  h.b.dealDamage(null, u, { amount: 1, type: 'true' });
+  const tb = h.b.time;
+  assert.equal(u.mem.layers, t0.max_times - 1, 'one layer broken');
+  assert.ok(u.hp >= hp0, 'the hit blocked');
+  h.run(t0.interval - 1);
+  assert.equal(u.mem.layers, t0.max_times - 1, `no layer ${t0.interval - 1} s after the break — the cause: the timer kept its phase from deployment (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」)`);
+  assert.ok(h.runUntil(() => u.mem.layers === t0.max_times, 1.5), 'the next layer an interval after the break');
+  approx(h.b.time - tb, t0.interval, 0.05 / t0.interval);
+  checkInvariants(h.b);
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // 焰尾 / 远牙 / 白面鸮 / 银灰
 
