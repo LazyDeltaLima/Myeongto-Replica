@@ -82,6 +82,21 @@ test('节日爵士乐手: a stun cuts the channel — no more hits, the cooldown
   assert.ok(casts[1] >= tCut + s.cooldown - 1e-6 && casts[1] <= tCut + s.cooldown + 5, `next cast ${(casts[1] - tCut).toFixed(2)} s after the cut`);
 });
 
+test('节日爵士乐手: a silence ends the channel at its next buff tick (enemy_cnvsax[cd] ON_BUFF_DISABLE FinishBuff), not at the next hit', () => {
+  // docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」
+  const h = arena([{ chessId: 't_wall', row: 10, col: 5 }]);
+  h.step();
+  const e = put(h, 'enemy_10034_cnvsax', [10, 5]);
+  const casts = castLog(h, e, 'fire');
+  stepUntil(h, () => casts.length >= 1, 30);
+  h.run(2.1);   // between two hits (every 0.5 s)
+  assert.ok(e.mem.jazzChannel, 'channelling');
+  h.b.applyStatus(e, 'silence', { duration: 3 });
+  assert.ok(e.mem.jazzChannel, 'not at the silence itself');
+  h.step();
+  assert.equal(e.mem.jazzChannel, null, 'over at its buff tick');
+});
+
 test('萨卡兹王庭军精锐术师 死亡之眼: casts the 8 s channel standing; a silence does not cut it (沉默反制); cooldown from its end', () => {
   const h = arena([{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall2', row: 10, col: 5 }]);
   h.step();

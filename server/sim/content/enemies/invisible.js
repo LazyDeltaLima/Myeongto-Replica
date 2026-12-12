@@ -157,7 +157,12 @@ function kitJazz(ab, e) {
       const t = byPriority(e2, targetsNear(b, e2, r))[0];
       const n = jazzTicks();
       if (!t || !n) return null;
-      const buff = b.addBuff(e2, { key: 'ab:channel', duration: dur, flags: { disarm: true } });
+      // the channel's buff enemy_cnvsax[cd] (silenceable): a silence turns it off in its owner's buff tick, and its
+      // ON_BUFF_DISABLE FinishBuff ends it — the channel stops (ON_BUFF_FINISH InterruptEnemyAbility) at the end of that
+      // tick (2026-12-12, 공식 클라에서 확인 — the buff template; until 2026-12-12 at the next 0.5 s hit)
+      const buff = b.addBuff(e2, { key: 'ab:channel', duration: dur, flags: { disarm: true },
+        onTick: (/** @type {BuffTick} */ { battle, unit, buff: self }) => { if (unit.s.flags.silence) battle.finishBuff(unit, self); },
+        onRemove: () => end() });
       let k = 0;
       const end = () => {
         if (e2.mem.jazzChannel !== ch) return;

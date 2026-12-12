@@ -106,7 +106,8 @@ test('隐秘核心铳: reaching a moving gun keeps pursuit, invulnerability and 
   assert.ok(spring.x > oldX, 'it keeps following the gun when the gun moves');
   assert.equal(spring.mem.ab.dash, d);
   assert.ok(spring.s.flags.invulnerable && spring.s.flags.disarm);
-  h.run(d.until - h.b.time - h.TICK * 2);
+  // (its end: the 5 s buff boss:dash running out, at the end of the spring's buff tick — achunt_dog_move's ON_BUFF_FINISH)
+  h.run(spring.findBuff('boss:dash').timeLeft - h.TICK * 2);
   assert.equal(spring.mem.ab.dash, d, 'still chasing just before the 5 s are over');
   assert.ok(spring.s.flags.invulnerable && spring.s.flags.disarm);
   h.run(h.TICK * 4);
@@ -133,7 +134,7 @@ test('隐秘核心铳: the other gun\'s call during a chase retargets every spri
   h.step(2);
   const second = spring.mem.ab.dash;
   assert.ok(second && second !== first && second.gun === right, 'the later call takes the spring at once');
-  assert.ok(Math.abs(second.until - h.b.time - 5) < h.TICK * 3, 'for a new 5 s');
+  assert.ok(Math.abs(spring.findBuff('boss:dash').timeLeft - 5) < h.TICK * 3, 'for a new 5 s');
   const oldX = spring.x;
   h.run(1);
   assert.ok(spring.x > oldX, 'it now runs to the right gun');
@@ -156,7 +157,7 @@ test('隐秘核心铳: with no gun left on the field the spring holds still, inv
   assert.deepEqual([spring.x, spring.y], at, 'no gun to follow: it stands');
   assert.equal(spring.mem.ab.dash, d, 'the chase is not over');
   assert.ok(spring.s.flags.invulnerable && spring.s.flags.disarm);
-  h.run(d.until - h.b.time + h.TICK * 2);
+  h.run(spring.findBuff('boss:dash').timeLeft + h.TICK * 2);
   assert.equal(spring.mem.ab.dash, null);
   assert.ok(!spring.s.flags.invulnerable);
   assert.equal(h.b.errorCount, 0);

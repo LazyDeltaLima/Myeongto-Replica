@@ -860,7 +860,11 @@ test(`${nm('enemy_9007_acelem')}: harder to target (taunt −1); parasitises its
   approx(w.elem.neural - n0, 100 * tb('enemy_9007_acelem', '1.ep_damage_scale'), 1e-9);
   approx(w.stats.taken, 2 * e.s.atk * tb('enemy_9007_acelem', '1.atk_scale'), 1e-6);
   killed(h, e, null);
-  assert.ok(!w.findBuff('ab:parasite'));
+  // to_parasitic's trigger finishes it once its source is dead: the end comes at the host's buff tick, not at the death
+  // (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」)
+  assert.ok(w.findBuff('ab:parasite'), 'still attached at the death itself');
+  h.step();
+  assert.ok(!w.findBuff('ab:parasite') && !w.findBuff('ab:parasiteCheck'), 'over at the host\'s next buff tick');
 });
 
 test(`${nm('enemy_9007_acelem')}: the Combat cast runs on when the block is lost (the COMBAT state waits while it casts); a stun interrupts it`, () => {
@@ -3413,6 +3417,9 @@ test(`${nm('enemy_1535_wlfmster')}: −${tb('enemy_1535_wlfmster', 'Passive.dama
   h.run(0.3);
   assert.equal(h.allies().filter((u) => u.findBuff('ab:fearCage')).length, fc.bb.max_target, 'not yet cured at 18 %');
   h.b.loseHp(e, e.s.maxHp * 0.03);
+  // enemy_wlfmster_damage_record checks as the HP change lands (ON_APPLIED_MODIFIER): the cages are marked finished then —
+  // off at once, their end at each operator's next buff check (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」)
+  assert.equal(h.allies().filter((u) => u.findBuff('ab:fearCage')).length, 0, 'cured as the 20 % lands');
   h.run(0.3);
   assert.equal(h.allies().filter((u) => u.findBuff('ab:fearCage')).length, 0, 'cured at 20 %');
   h.run(fc.bb.duration_wait - 0.7);

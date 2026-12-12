@@ -216,14 +216,13 @@ function ensureParasiteHook(b) {
  * (`CombatState.OnEnter`); while it runs the state waits (`OnTick` returns while the ability casts), so losing the block does
  * not cut it — it lands on the operator it started on, who must still be on the field; a stun switches the state and
  * `OnExit` interrupts it (so does a freeze, a levitation or the palsy halt).
- * @typedef {EnemyAbility & { host: Unit | null, next: number, checkBlock: boolean, castOn: Unit | null, castEnd: number }} ParasiteAb
+ * @typedef {EnemyAbility & { host: Unit | null, checkBlock: boolean, castOn: Unit | null, castEnd: number }} ParasiteAb
  * @type {AbKit}
  */
 function kitParasite(ab) {
   const scale = T(ab, '1.atk_scale') ?? 0, elMul = T(ab, '1.ep_damage_scale') ?? 1;
   const attach = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {ParasiteAb} */ a, /** @type {Unit} */ host) => {
     a.host = host;
-    a.next = b.time + CHECK_BLOCK_INTERVAL;
     ensureParasiteHook(b);
     // to_parasitic's BlinkNode (`_forceToMapPosition`, the host's grid from AssignGridPositionToBlackboard) → Enemy.Blink(grid):
     // onto a tile its motion can pass, it is let go by its blocker (ReleaseFromBlocker — the block slide ends) and set on the
@@ -249,12 +248,33 @@ function kitParasite(ab) {
       // "受到的元素损伤提高至130%": a 元素损伤 multiplier on the element hit (ensureParasiteHook), not 元素伤害
       key: 'ab:parasite', visible: true, interval: 1, data: { src: e, spread: PARASITE_SPREAD, epMul: elMul },
       onTick: (/** @type {BuffTick} */ { battle, unit }) => { if (e.alive) battle.dealDamage(e, unit, { amount: e.s.atk * scale, type: 'arts', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', 'parasite'] }); },
+      // to_parasitic's end (ON_BUFF_FINISH): this enemy back to mode Default — at the host's buff check after the mark
+      onRemove: (/** @type {{ battle: Battle }} */ { battle }) => { if (a.host === host) detach(battle, e, a); },
+    });
+    // the marks (2026-12-12, 공식 클라에서 확인 — buff templates enemy_acelem[to_parasitic] / [check_block]): to_parasitic's own
+    // trigger (0.03 s, ≤ one tick here) finishes it once this enemy is dead, and the derived check_block (0.2 s from the
+    // attachment, `waitFirstTriggerInterval`) once its host no longer blocks it — both FinishBuff / FinishBuffsById, so the
+    // attachment ends at the end of the host's buff tick (until 2026-12-12 at once: in this enemy's kit tick, at its death)
+    let next = b.time + CHECK_BLOCK_INTERVAL;
+    b.addBuff(host, {
+      key: 'ab:parasiteCheck',
+      onTick: (/** @type {BuffTick} */ { battle, unit }) => {
+        if (!e.alive) { battle.finishBuff(unit, 'ab:parasite'); return; }
+        if (!a.checkBlock) return;
+        while (battle.time >= next - 1e-9) {
+          next += CHECK_BLOCK_INTERVAL;
+          if (e.blockedBy !== unit) { battle.finishBuff(unit, 'ab:parasite'); return; }
+        }
+      },
     });
   };
   const detach = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {ParasiteAb} */ a) => {
-    b.removeBuff(a.host, 'ab:parasite');
-    b.removeBuff(e, 'ab:parasiteAttached');
+    const host = a.host;
     a.host = null;
+    b.removeBuff(host, 'ab:parasite');
+    b.removeBuff(host, 'ab:parasiteCheck');
+    b.removeBuff(e, 'ab:parasiteAttached');
+    if (!e.alive) return;
     // back to the prefab's mode Default (to_parasitic's ON_BUFF_FINISH SwitchMode 0); a silent 'phase' (render/fx/kinds.js)
     e.form = null;
     b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'detached', form: null });
@@ -264,10 +284,6 @@ function kitParasite(ab) {
       // the host leaving the field ends to_parasitic (INFINITY, on the host) at once: Entity.OnFinish → BuffContainer.Clear
       // finishes each of its buffs, and the finish switches this enemy back
       if (a.host && !(a.host.alive && a.host.deployed)) detach(b, e, a);
-      while (a.host && a.checkBlock && b.time >= a.next - 1e-9) {
-        a.next += CHECK_BLOCK_INTERVAL;
-        if (e.blockedBy !== a.host) detach(b, e, a);
-      }
       if (a.host) return;
       if (a.castOn) {
         const t = a.castOn;
@@ -282,7 +298,8 @@ function kitParasite(ab) {
       // the view plays the Combat's clip Parasitic while it casts (render/units.js FORMS 'cast'; null if the cast is cut)
       if (bl) { a.castOn = bl; a.castEnd = b.time + PARASITIC_CLIP; setForm(b, e, 'cast'); }
     },
-    death(c, b, e, a) { if (a.host) b.removeBuff(/** @type {Unit} */ (a.host), 'ab:parasite'); b.removeBuff(e, 'ab:parasiteAttached'); },
+    // (its death: the host's check ends the attachment — ab:parasiteCheck above)
+    death(c, b, e) { b.removeBuff(e, 'ab:parasiteAttached'); },
   }];
 }
 

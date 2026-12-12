@@ -1014,7 +1014,33 @@ function kitWolfLord(ab) {
   const P = { form2: false, caught: 0, waitUntil: -Infinity, cast: /** @type {EnemyAbility | null} */ (null) };
   const caught = (/** @type {Battle} */ b) => b.allies().some((u) => u.findBuff('ab:fearCage'));
   const cure = (/** @type {Battle} */ b) => { for (const u of b.allies()) { const d = u.findBuff('ab:fearCage'); if (d) b.removeBuff(u, d); } };
+  // afflicted units recover once 扎罗 lost hp_ratio_offset of its HP since the cast: its enemy_wlfmster_damage_record
+  // (ON_APPLIED_MODIFIER, as the damage lands — here its `taken`; the 0.1 s tick catches an HP loss) finishes itself, and its
+  // end gives every operator enemy_wlfmster_remove_cage, whose FinishBuffsById marks the cage: each cage ends at its
+  // operator's next buff check (2026-12-12, 공식 클라에서 확인 — buff templates; until 2026-12-12 at once, in the 0.1 s tick)
+  const released = (/** @type {Battle} */ b, /** @type {Unit} */ e) => {
+    if (!fc) return;
+    const cut = Math.abs(fc.bb.hp_ratio_offset ?? 0.2);
+    for (const u of b.allies()) {
+      const d = /** @type {BuffRec | null} */ (u.findBuff('ab:fearCage'));
+      if (d && d.data.src === e && e.hpRatio <= d.data.hp0 - cut + 1e-9) b.finishBuff(u, d);
+    }
+  };
   // 【远古威慑】 (a buff aura, auraAllies): no 隐匿 operator, the blocker included, an airborne 起飞 one still — as 深池伙友卫队's
+  // the cages still on (theirs): ended effects (cured, knocked out) give back sp each, the last one starts the 静默
+  const recount = (/** @type {Battle} */ b, /** @type {Unit} */ e) => {
+    let n = 0;
+    for (const u of b.allies()) {
+      const d = /** @type {BuffRec | null} */ (u.findBuff('ab:fearCage'));
+      if (d && d.data.src === e) n++;
+    }
+    if (P.cast && fc && n < P.caught) {
+      /** @type {number} */ (P.cast.left) -= (fc.bb.sp ?? 0) * (P.caught - n);
+      if (n === 0) P.waitUntil = b.time + (fc.bb.duration_wait ?? 0);
+    }
+    P.caught = n;
+    return n;
+  };
   const awe = (/** @type {Battle} */ b, /** @type {Unit} */ e) => { for (const u of auraAllies(b, e, e.x, e.y, WOLF_AWE_RADIUS)) auraBuff(b, u, 'ab:ancientAwe', 0.2, { aspd: WOLF_AWE_ASPD }, null, true); };
   return [{
     spawn(b, e, a, ab2) {
@@ -1027,23 +1053,11 @@ function kitWolfLord(ab) {
     tick(b, e, a, dt) {
       if (P.form2) { awe(b, e); return; }                      // 第二形态: 【远古威慑】生效
       if (!fc) return;
-      // afflicted units recover once 扎罗 lost hp_ratio_offset of its HP since the cast
-      const cut = Math.abs(fc.bb.hp_ratio_offset ?? 0.2);
-      let n = 0;
-      for (const u of b.allies()) {
-        const d = /** @type {BuffRec | null} */ (u.findBuff('ab:fearCage'));
-        if (!d || d.data.src !== e) continue;
-        if (e.hpRatio <= d.data.hp0 - cut + 1e-9) b.removeBuff(u, d); else n++;
-      }
-      if (P.cast) {
-        if (n < P.caught) {                                      // ended effects (cured, knocked out): +sp each
-          /** @type {number} */ (P.cast.left) -= (fc.bb.sp ?? 0) * (P.caught - n);
-          if (n === 0) P.waitUntil = b.time + (fc.bb.duration_wait ?? 0);
-        }
-        if (n > 0 || b.time < P.waitUntil) /** @type {number} */ (P.cast.left) += dt;    // 静默: its SP stands still
-      }
-      P.caught = n;
+      released(b, e);
+      const n = recount(b, e);
+      if (P.cast && (n > 0 || b.time < P.waitUntil)) /** @type {number} */ (P.cast.left) += dt;    // 静默: its SP stands still
     },
+    taken(c, b, e) { if (fc && !P.form2) { released(b, e); recount(b, e); } },
   },
   // 【溶血骇惧】 every spCost s (enemy SP +1/s [ASSUMED]), first form only, never during its 静默. Its cast's start names the
   // unit its channel turns to (`faceTo` — `_faceToTarget`: the input target, the first its trigger's selector

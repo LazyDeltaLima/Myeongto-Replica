@@ -886,6 +886,15 @@ function hatredFirst(b, pred) {
   return best;
 }
 
+/** 【末日布道】's chase ends on a “碎铳之簧” (achunt_dog_move's ON_BUFF_FINISH: SwitchMode 0, trace off). @param {Battle} b @param {Unit} sp */
+function endDash(b, sp) {
+  if (!sp.mem.ab || !sp.mem.ab.dash) return;
+  sp.mem.ab.dash = null;
+  if (!sp.alive) return;
+  enemyMode(b, sp, null);
+  if (sp.route) sp.route.pts = null;
+}
+
 /** @param {AbState} ab @param {Unit} e @param {Battle} b @returns {AbList} */
 function kitGun(ab, e, b) {
   const hidden = /_2$/.test(e.defId);
@@ -1058,11 +1067,15 @@ function kitGun(ab, e, b) {
         // a chase runs: PR #347's pair coordination is not taken, the data has neither)
         for (const sp of b2.enemies) {
           if (!sp.alive || !isSpring(sp) || !sp.mem.ab) continue;
-          sp.mem.ab.dash = { until: b2.time + (s2.bb.dog_duration ?? 0), mul: 1 + (s2.bb.move_speed ?? 0), gun: e2, hit: new Set() };
+          sp.mem.ab.dash = { mul: 1 + (s2.bb.move_speed ?? 0), gun: e2, hit: new Set() };
           // the client's MoveToHunter mode: its Ability0 buff achunt_dog_silence (IMMEDIATELY — the render flashes its effect once)
           enemyMode(b2, sp, 'MoveToHunter');   // (no attack ability; achunt_dog_move SwitchMode 1, 0 as it ends)
+          // the client's achunt_dog_move (`_activeBuffs` of Skills/2, LIMITED `dog_duration`): its end — ON_BUFF_FINISH
+          // SwitchMode 0 (restart) and the trace off — comes as it runs out, at the end of the spring's buff tick (`onExpire`;
+          // until 2026-12-12 the kit's own clock ended it, and a 失衡 spring kept chasing until the 失衡 was over). A later cast
+          // replaces it (a new 5 s, no end in between)
           b2.addBuff(sp, { key: 'boss:dash', duration: s2.bb.dog_duration ?? 0, visible: true, flags: { invulnerable: true, noMove: true, unblockable: true, disarm: true },
-            fxTag: 'buff:achunt_dog_silence' });
+            fxTag: 'buff:achunt_dog_silence', onExpire: (/** @type {{ battle: Battle, unit: Unit }} */ { battle, unit }) => endDash(battle, unit) });
           b2.fx('dash', { x: sp.x, y: sp.y, id: sp.id, tx: e2.x, ty: e2.y });
         }
         // the unit its channel turns to as the cast starts (`_faceToTarget`: the input target, the first its trigger takes —
@@ -1219,7 +1232,6 @@ function kitSpring(ab, e) {
         let n = 0;
         for (const u of areaAllies(b, e2, e2.x, e2.y, CHARGE_RADIUS)) if (!d.hit.has(u)) { d.hit.add(u); hurt(b, e2, u, e2.s.atk, 'phys'); n++; }
         if (n) b.fx('kitHit', { x: e2.x, y: e2.y, id: e2.id, k: 'actrp:dash', n });   // actrp*_s_1[damage] (audioSignal achunt_summonee.hit)
-        if (b.time >= d.until) { e2.mem.ab.dash = null; b.removeBuff(e2, 'boss:dash'); enemyMode(b, e2, null); if (e2.route) e2.route.pts = null; }
       },
     },
     sk && {
