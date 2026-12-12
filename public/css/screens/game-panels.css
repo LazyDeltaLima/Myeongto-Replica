@@ -947,6 +947,10 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .abadge.is-r2 { width: 76%; aspect-ratio: 1; background: #2a1404; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
 .abadge.is-r2 b { margin-top: 8%; font-size: .17rem; color: #f68a25; }
 .abadge.has-sprite { clip-path: none; background: var(--abadge) center / contain no-repeat; filter: drop-shadow(0 0 .04rem rgba(255, 200, 60, .8)); }
+/* the margins above lower the count to the CSS triangle's / star's centroid; the theme's sprites draw their shape centred,
+   and text_streak_count sits at the base's centre (rank_1, pos 0, 0) or 3.2 above it on the 68 × 68 star (rank_2) */
+.abadge.has-sprite b { margin-top: 0; }
+.abadge.is-r2.has-sprite b { position: relative; top: -4.7%; }
 .aglow { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .aglow i { position: absolute; display: block; }
 .aglow { --gu: var(--u, .015rem); }
