@@ -3476,6 +3476,16 @@ function attackModeIndex(charId, modes, i, skillMode) {
 const CLIPLESS_ATTACK_OPS = new Set(['char_4122_grabds', 'char_4194_rmixer']);
 
 /**
+ * The skin's mix rows (`mixFrom` {source clip: mix clip}) whose mix clip the skeleton lacks and that no swing reaches, per
+ * operator (opAttackAnim leaves them out; any other such row stops the build). 老鲤: the default skin's rows from S3's
+ * `Skill_3_Loop` / `Skill_3_Idle` back to Default name `Skill_End` (its skeletons, EN and CN, front and back, have `Skill_3_End`);
+ * S3 lasts until he leaves (duration −1, no ammo, no toggle; its mode buff `lmlee_s_3[switch]` ends with the skill), so the
+ * mode never returns to Default under him (docs/rules/sim.md 「일반 공격 타이밍」 스킨 믹스 클립).
+ * @type {Record<string, Record<string, string>>}
+ */
+const UNREACHED_MIX_ROWS = { char_322_lmlee: { Skill_3_Loop: 'Skill_End' } };
+
+/**
  * An operator's attack clips → chess.json / backups.json `attackAnim` { base, skills, signals? }: per attack mode (`base` = its
  * Default mode, `skills[i]` = the mode skill i switches to — shared/skill-modes.js skillModeIndex over the prefab's
  * `_modes`, null when the skill keeps the Default one) the clip its attack ability plays (`_animKey`, renamed by the
@@ -3533,9 +3543,14 @@ function opAttackAnim(ctx, charId, skillCount) {
       if (!(typeof d === 'number' && d > 0)) throw new Error(`${charId}: the mix clip ${n} of its attack clip ${clip} (local-attack-timing.json) is not in the skeleton`);
       return d;
     };
-    // (a row whose mix clip the skeleton lacks — 李's `Skill_End`, its skeleton has `Skill_3_End` — is left out, as the view
-    // leaves it: tools/assets/anim-keys.mjs; what the client does with it is not read)
-    const rows = Object.entries(ab?.mixFrom ?? {}).filter(([, n]) => sp.animations[n] > 0);
+    // a row whose mix clip the skeleton lacks is left out only when no swing reaches it (UNREACHED_MIX_ROWS, as the view
+    // leaves it: tools/assets/anim-keys.mjs); any other stops the build — the client does not filter it, and
+    // Spine.AnimationState.SetAnimation throws on a name its skeleton lacks (docs/rules/sim.md 「일반 공격 타이밍」 스킨 믹스 클립)
+    const rows = Object.entries(ab?.mixFrom ?? {}).filter(([src, n]) => {
+      if (sp.animations[n] > 0) return true;
+      if (UNREACHED_MIX_ROWS[charId]?.[src] === n) return false;
+      throw new Error(`${charId}: the skin's mix clip ${n} from ${src} into ${clip} is not in the skeleton — the client throws when a swing reaches it: find whether one does (UNREACHED_MIX_ROWS, docs/rules/sim.md 「일반 공격 타이밍」 스킨 믹스 클립)`);
+    });
     const from = rows.length ? { mixFrom: Object.fromEntries(rows.map(([src, n]) => [src, len(n) / (speed * speed)])) } : {};
     const end = mixesFrom && typeof ab?.end === 'string' && ab.end ? { end: ab.end } : {};
     if (typeof ab?.mix !== 'string' || !ab.mix) return { ...from, ...end };

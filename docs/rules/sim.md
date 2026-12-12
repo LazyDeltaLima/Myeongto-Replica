@@ -1575,8 +1575,16 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     (`char_499_kaitou`) S2 `Skill_Begin` 0.5초; 아스트젠(`char_135_halo`)·폰사이러스(`char_488_buildr`) S2와 아스트젠 더 라이트체이서(`char_1047_halo2`) S1은 끝날 때 휘두르던 중이면 `Skill_*_End`.
     스킬 상태로 시전하는 스킬(`_switchToState` 1: 아스트젠 S2 등)은 상태가 끝나면 늘 IDLE로 가(`SkillState`의 끝은 모두 상태 1) `IdleState.OnEnter`가 새 모드의 Idle을 트므로 위 쉬다가 하는 휘두름과 같다.
     데이터: `attack_timing.py`가 모드마다 끝 클립(`end`, `anim_keys.py`가 읽은 `_endAnimKey`)과 다른 모드의 공격·끝 클립에서 오는 줄(`mixFrom`) → `build-data.mjs opAttackAnim`(스켈레톤에 없는 믹스 클립은
-    뺌 — 리 `char_322_lmlee`의 `Skill_End`) → `ai.js`가 휘두름마다 트랙의 클립(`atkClip`, 끝난 뒤 `atkEnd`)을 적고 `attackTiming` `from`. 대체 시전·공격 그룹의 다른 능력이 남긴 클립은 모름(믹스 없음).
+    휘두름이 닿지 않는 줄만 뺌 — `UNREACHED_MIX_ROWS`, 그 밖은 빌드가 멈춤) → `ai.js`가 휘두름마다 트랙의 클립(`atkClip`, 끝난 뒤 `atkEnd`)을 적고 `attackTiming` `from`. 대체 시전·공격 그룹의 다른 능력이 남긴 클립은 모름(믹스 없음).
     프라마닉스 더 프레리타(`char_1046_sbell2`)는 Default 공격이 클립 없는 능력이라 트랙이 `Idle`로 남는데 우리 기록은 클립을 가져 이 길을 타지 않음(「클립 없는 공격」 결정 뒤). 'swing' 8번째 칸은 그대로(이 믹스는 begin 표시 없음) — 대신 14번째 칸에 믹스가 나온 트랙의 클립 이름(`attackTiming` `from`)을 실어 화면이 그 믹스 클립을 먼저 튼다(render.md 「Spine 클립 커버리지」 I). [화면 미확인]
+    **스켈레톤에 없는 믹스 클립** (2026-12-12, 공식 클라에서 확인): `TryApplyCustomMixAnimSettings`는 줄의 믹스 클립이 스켈레톤에 있는지 보지 않고 `Spine.AnimationState.SetAnimation(트랙, 이름, loop)`을 부르며,
+    그 함수는 `SkeletonData.FindAnimation`(이름이 똑같은 클립)이 없으면 트랙을 건드리기 전에 `ArgumentException`을 던진다(`PlayAnimation`도 먼저 거르지 않음). 풀에서 공격 클립으로
+    가는 그런 줄은 리(`char_322_lmlee`) 기본 스킨의 것뿐이다 — S3 모드의 `Skill_3_Idle`·`Skill_3_Loop` → Default의 `Idle`·`Attack` 넷이 `Skill_End`를 적는데 스켈레톤(EN·CN, 앞·뒤)에는 `Skill_3_End`만 있다.
+    이 줄은 S3 모드에서 Default로 돌아갈 때만 닿는데, S3는 지속 무한(표 `duration` −1, 탄약·끄기 없음)이라 리가 필드에 있는 동안 끝나지 않고 모드 버프 `lmlee_s_3[switch]`(수명 INFINITY,
+    스킬과 함께 끝남)도 남는다 — 전투에서 닿지 않으므로 빼도 공식과 같다(로고스 `char_4133_logos` S1의 `Skill_1_End` 줄도 같은 까닭으로 닿지 않음). 르무엔(`char_4193_lemuen`) S1의
+    `Skill_Down_1_Loop` → `Idle` 줄(`Skill_Down_1_End`, 앞 모델에도 뒤 모델에도 없음)은 탄약이 다해 Default로 돌아갈 때 닿는다 — 던진 예외를 무엇이 잡고 그 뒤 상태·트랙이 어떻게 되는지는 안 읽어,
+    시뮬(Idle로 가는 줄은 타격 시각에 들지 않음)과 화면 모두 그 줄이 없는 것처럼 둔다. 생성기 멈춤: `build-data.mjs opAttackAnim`은 공격 클립으로 가는 줄의 믹스 클립이 스켈레톤에 없으면
+    `UNREACHED_MIX_ROWS`(닿지 않는 까닭을 적은 목록)에 없는 한 멈춘다.
     재발 방지: `test/sim/mix-attack-begin.test.js` 「a mode switch mid-swing」.
   - **한 공격의 둘째 발부터는 그 공격과 함께 사라진다** (2026-12-12, 공식 클라에서 확인): `MultiRangedAttack`·`MultiMeleeAttack`의 발들은 능력 코루틴 하나가 `_triggerDelta` 간격으로 낸다 → 시전이 끊기면(기절 등, 缴械, 스킬
     상태로 들어감, 모드 전환 — 그 모드의 스킬이 끝날 때도, 퇴각) 남은 발은 안 나간다. 이미 떠난 투사체는 그대로. 키트가 둘째 발을 예약할 때는 `battle.after`가 아니라 `ai.js laterSpell`을 쓴다(공격이 끊긴 횟수 `castCuts`와 공격 모드가
