@@ -3482,7 +3482,7 @@ const CLIPLESS_ATTACK_OPS = new Set(['char_4122_grabds', 'char_4194_rmixer']);
  * mode's `_replaceAnimPairs`; tools/assets/local-attack-timing.json), its length and first OnAttack frame from the Front
  * skeleton (data/assets.json `animations` / `hits`; a key the skeleton lacks under that name, also as `<key>_Loop`, falls
  * back to the clip the renderer plays for that mode — `anims.attack` / `anims.skills[i]`), the ability's timing
- * (abilityTiming), `noClip` for the abilities of CLIPLESS_ATTACK_OPS, which play none (ai.js attackTiming), a ThreePart attack's first-attack begin (`begin` / `esc`, server/sim/ai.js attackTiming), its facing
+ * (abilityTiming), `noClip` for the abilities of CLIPLESS_ATTACK_OPS, which play none (ai.js attackTiming), a ThreePart attack's first-attack begin (`begin` / `esc`, server/sim/ai.js attackTiming), the skin's mix clip a swing from rest opens on (`mix` / `mixEnd`), its facing
  * (abilityFace) and, for a skill's mode, the switches that do not restart the state machine (`stay`). null when the client timing or the model is unknown (the sim then strikes as the swing starts).
  */
 function opAttackAnim(ctx, charId, skillCount) {
@@ -3513,10 +3513,24 @@ function opAttackAnim(ctx, charId, skillCount) {
         // an ability that plays no clip (`_animKey` empty: `clip` is the stance its skill holds, whose pose the shot leaves from — opMounts)
         // is timed by that stance clip, except CLIPLESS_ATTACK_OPS' (docs/rules/sim.md 「일반 공격 타이밍」)
         const noClip = CLIPLESS_ATTACK_OPS.has(charId) && ab?.anim === '' && (ab.wait === 0 || hit == null);
-        return { clip: n, dur, ...(hit != null ? { hit } : {}), ...(noClip ? { noClip: 1 } : {}), ...(speed !== 1 ? { speed } : {}), ...linkOf(ab), ...abilityTiming(ab), ...firstBegin(ab), ...abilityFace(ab), ...(ab?.det === 1 ? { det: 1 } : {}) };
+        return { clip: n, dur, ...(hit != null ? { hit } : {}), ...(noClip ? { noClip: 1 } : {}), ...(speed !== 1 ? { speed } : {}), ...linkOf(ab), ...abilityTiming(ab), ...firstBegin(ab), ...mixBegin(ab, n, speed), ...abilityFace(ab), ...(ab?.det === 1 ? { det: 1 } : {}) };
       }
     }
     return null;
+  };
+  // the skin's mix clip from the mode's Idle clip into the attack clip (`mix` seconds; local-attack-timing.json `mix`, the default
+  // skin's `_mixSettings`): SpineAnimator.PlayAnimation → TryApplyCustomMixAnimSettings plays it first and queues the attack clip
+  // after it (the skeleton's default mix is 0), at the swing's playback speed — the attack ability's key-table speed counts twice,
+  // as for the OnAttack frame —, so a swing from rest strikes that much later (ai.js attackTiming `rest`); `mixEnd` the one back
+  // to Idle, played at speed 1 as the unit leaves its attack state, during which a new swing follows it, not Idle
+  const mixBegin = (ab, clip, speed) => {
+    if (typeof ab?.mix !== 'string' || !ab.mix) return {};
+    const len = (n) => {
+      const d = sp.animations[n];
+      if (!(typeof d === 'number' && d > 0)) throw new Error(`${charId}: the mix clip ${n} of its attack clip ${clip} (local-attack-timing.json) is not in the skeleton`);
+      return d;
+    };
+    return { mix: len(ab.mix) / (speed * speed), ...(ab.mixEnd ? { mixEnd: len(ab.mixEnd) } : {}) };
   };
   // a ThreePart attack's first-attack begin clip (`begin` seconds, `esc` its `_escapeTime`): the key, else the clip the
   // renderer frames the attack with when the skin names it otherwise (德克萨斯: key Attack_Begin, clip Attack_Start)

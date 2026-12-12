@@ -3314,7 +3314,7 @@
       "hooks": [1,172,6514,673,673,1380,1317,0,36,168,14,14,0,10169,235,10,144,132,1,36,0,0,63],
       "events": {"atk":673,"deploy":25,"die":36,"dmg":1317,"engage":12,"face":230,"fx":466,"leak":132,"skill":28,"spawn":159,"status":210,"swing":715,"voidHit":118},
       "fx": {"aoe":42,"boomerangAhead":47,"bounce":174,"dodge":118,"drone":64,"droneLock":14,"drones":3,"explode":4},
-      "snaps": "f7580d4c d4595aa4 41edfb32 73f68e04 58e87084 d3df87a5 70c76e74 8f262747 589074f7 e9541a5a f3e66178 2b7bbada 4081b000 bbd1ea98 de2d3d20 49d79d45 ee7aa742 51131ae7 4dc7a72e 4fb20dc3 149c0813 c98a0c4a"
+      "snaps": "6a9f5c49 328b2115 3a928b17 4235625d a22b5dc9 bd3d5dcc cc6ec28d b41c73fa b8db327a 47792867 df1e191d c2decfcf d4e894b5 f47da40d d651b2fd 21e3308c 17345a9b b3be64f6 3e5760d3 8bd02b2e 29739c16 658dab5b"
     },
     "diy-077": {
       "about": "5_diy1_b=gdglow/S1/002_gdglow 5_diy2_b=gdglow/S2/002_gdglow 5_diy1_b=gdglow/S3/002_gdglow 5_diy2_b=gdglow/S1/003_gdglow 5_diy1_b=gdglow/S2/003_gdglow 5_diy2_b=gdglow/S3/003_gdglow 6_diy1_a=gdglow/S1 6_diy2_a=gdglow/S2 6_diy1_a=gdglow/S3 6_diy2_b=gdglow/S1 6_diy1_b=gdglow/S2 6_diy2_b=gdglow/S3",
@@ -3338,24 +3338,24 @@
       "units": [
         ["p1",1,"op","chess_char_5_diy1_b",0,"uniequip_002_gdglow",1595,1,3,20,24825,0,0,29,2],
         ["p1",2,"op","chess_char_5_diy2_b",1,"uniequip_002_gdglow",1595,1,4,7,87161,0,0,46,1],
-        ["p1",3,"op","chess_char_5_diy1_b",2,"uniequip_002_gdglow",1084.6,1,639,4,15057,3700,0,17,1],
-        ["p1",4,"op","chess_char_5_diy2_b",0,"uniequip_003_gdglow",0,0,536,1,10661,4488,0,19,1],
+        ["p1",3,"op","chess_char_5_diy1_b",2,"uniequip_002_gdglow",1084.6,1,635,3,14873,3700,0,16,1],
+        ["p1",4,"op","chess_char_5_diy2_b",0,"uniequip_003_gdglow",0,0,532,1,10661,4488,0,19,1],
         ["p1",5,"op","chess_char_5_diy1_b",1,"uniequip_003_gdglow",143,1,5,8,63356,1353,0,36,1],
-        ["p1",6,"op","chess_char_5_diy2_b",2,"uniequip_003_gdglow",0,0,518,19,80339,2992,0,41,1],
-        ["p1",7,"op","chess_char_6_diy1_a",0,null,0,0,559,0,5093,3709,0,7,1],
-        ["p1",8,"op","chess_char_6_diy2_a",1,null,0,0,500,0,3150,3709,0,6,0],
+        ["p1",6,"op","chess_char_5_diy2_b",2,"uniequip_003_gdglow",0,0,514,19,80339,2992,0,40,1],
+        ["p1",7,"op","chess_char_6_diy1_a",0,null,0,0,555,0,5093,3709,0,7,1],
+        ["p1",8,"op","chess_char_6_diy2_a",1,null,0,0,496,0,3150,3709,0,6,0],
         ["p1",9,"op","chess_char_6_diy1_a",2,null,0,0,9,4,39241,1236,0,32,1],
-        ["p1",10,"op","chess_char_6_diy2_b",0,"none",407,1,6,14,44321,1089,0,62,3],
-        ["p1",11,"op","chess_char_6_diy1_b",1,"none",0,0,7,10,51257,1496,0,43,1],
-        ["p1",12,"op","chess_char_6_diy2_b",2,"none",0,0,363,6,17907,2992,0,14,1],
+        ["p1",10,"op","chess_char_6_diy2_b",0,"none",407,1,6,15,44505,1089,0,62,3],
+        ["p1",11,"op","chess_char_6_diy1_b",1,"none",0,0,7,10,51257,1496,0,42,1],
+        ["p1",12,"op","chess_char_6_diy2_b",2,"none",0,0,359,6,17907,2992,0,14,1],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_1005_yokai":[33,33,0,0,25344],"enemy_1005_yokai_2":[48,48,0,6773,71424],"enemy_1005_yokai_3":[12,12,0,19993,345600]},
-      "hooks": [1,117,6099,503,503,1217,1217,0,110,110,14,11,0,20202,174,0,93,0,1,110,0,0,0],
-      "events": {"atk":503,"deploy":22,"die":110,"dmg":1217,"engage":12,"face":72,"fx":705,"skill":25,"spawn":107,"status":69,"swing":555},
+      "hooks": [1,117,6099,500,500,1217,1217,0,110,110,14,11,0,20202,174,0,93,0,1,110,0,0,0],
+      "events": {"atk":500,"deploy":22,"die":110,"dmg":1217,"engage":12,"face":70,"fx":705,"skill":25,"spawn":107,"status":69,"swing":558},
       "fx": {"drone":470,"droneLock":175,"drones":14,"explode":46},
-      "snaps": "e84ebd93 90a88bc8 d244d864 075b7709 c26d7e95 1eea88d0 c583134b 6afe25d4 65d43f11 1727b1ed b007fd3b 626b2593 85685358 dcf1caa7 2a3a86a1 5f40fb19 45fcb786 1e472c4f 404bb294 34ec920c dc0d4019"
+      "snaps": "27b855a5 2bf87660 6654ec25 4c1d4edf 60085952 2159b85f 12cb5173 a74493da 3a6885af 689031d2 bd74abff 64c6f606 9a259825 a3723552 477d8b56 35562f24 c49a7a1f 3d7424ab 1508c8d2 298905c9 045fa564"
     },
     "diy-078": {
       "about": "6_diy1_b=gdglow/S1/002_gdglow 6_diy2_b=gdglow/S2/002_gdglow 6_diy1_b=gdglow/S3/002_gdglow 6_diy2_b=gdglow/S1/003_gdglow 6_diy1_b=gdglow/S2/003_gdglow 6_diy2_b=gdglow/S3/003_gdglow 5_diy1_a=necras/S1 5_diy2_a=necras/S2 5_diy1_a=necras/S3 5_diy2_b=necras/S1 5_diy1_b=necras/S2 5_diy2_b=necras/S3",
@@ -3401,7 +3401,7 @@
       "hooks": [1,154,6712,301,301,482,482,1,38,150,10,10,0,11666,37,29,123,109,1,38,0,0,0],
       "events": {"atk":310,"castHit":2,"deploy":28,"die":41,"dmg":482,"endScale":2,"engage":14,"face":13,"fx":177,"leak":109,"skill":20,"spawn":142,"status":18,"swing":332,"voidHit":1},
       "fx": {"aoe":6,"drone":100,"droneLock":43,"drones":4,"explode":5,"grow":1,"kitHit":2,"necrasLink":6,"sleep":3,"summon":4,"tokenMode":3},
-      "snaps": "d6779037 9f18ed8d 7cab4dc6 7fc1d7d7 d2e3098d f8a3fb36 cda91b45 6dbd228f 7954de0b 77af2e58 d4f5c89d 6f7eefa8 43e3c780 a3df9eab fd6c8d2c 43583678 4b02e001 0caf5521 640f5e79 86dc4bb9 e22a63ff f76bbca1 c74abd3e"
+      "snaps": "d6779037 8259ca62 030e1659 9ba60009 a0df086f c41164c4 9bbcc43f 470d6bdd 235887ed b758a74e 457cf343 f32af5f6 52a6bfc6 762fe09d a4d47286 9d425a6a b925ad67 b47726a7 c20a084f 40ed83f7 b3426531 d44526db a5a50434"
     },
     "diy-079": {
       "about": "5_diy1_b=necras/S1/002_necras 5_diy2_b=necras/S2/002_necras 5_diy1_b=necras/S3/002_necras 6_diy1_a=necras/S1 6_diy2_a=necras/S2 6_diy1_a=necras/S3 6_diy2_b=necras/S1 6_diy1_b=necras/S2 6_diy2_b=necras/S3 6_diy1_b=necras/S1/002_necras 6_diy2_b=necras/S2/002_necras 6_diy1_b=necras/S3/002_necras",

@@ -861,7 +861,8 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     `Attack_Start`·`Attack_End`), 스킬 모드의 Idle 짝 ↔ 공격 줄을 스킬 역할의 `attackBegin`·`attackEnd`(골든글로우 S1 `Skill_Start`·`Skill_End`)로 주고,
     `spine.js _firstBegin`이 공격 모드 밖에서 `FIRST_ATTACK_GAP` 넘게 쉰 뒤의 휘두름에 begin을 앞에 붙이며(쉰 시간으로 고르는 것은 위 C의 `FIRST_ATTACK_GAP`과 같은 가정), 공격 모드가 끝날 때
     `end`·`attackEnd`를 튼다. 같은 줄로 맨 공격의 믹스 begin을 휘두름에 안 틀던 니어 더 래디언트 나이트(`char_1014_nearl2`)·파투스(`char_430_fartth`)
-    `Attack_Begin`도 쉬다가 하는 공격에 나온다. 시뮬은 믹스로 늦어지는 타격을 아직 안 셈 — begin은 시뮬의 전딜 안에 함께 압축된다(타격 시각 차이는 묶음 줄).
+    `Attack_Begin`도 쉬다가 하는 공격에 나온다. 시뮬도 믹스로 늦어지는 타격을 센다(2026-12-12, `sim.md` 「일반 공격 타이밍」 스킨 믹스 클립): 쉬다가 하는 첫 휘두름의 전딜이
+    (믹스 + `OnAttack`) × 배율이고 'swing' 8번째 칸 1로 알려, `_firstBegin`이 그 알림으로 begin을 붙인다(이 셋은 공격 상태 안의 휘두름에 믹스가 없음 — `_endAnimKey`가 없어 Idle로 안 돌아감).
     시험 `test/render/mix-attack-begin.test.js`, `anim-keys.test.js` 「澄闪」. 재발 방지: `test/render/clip-coverage.test.js`(목록에서 지운 넷). [화면 미확인]
   - **J** 스킨 키 표: chararts `SpineAnimator._animations`(키 → 클립 이름). 클라는 능력·모드의 **키**로만 튼다(`PlayAnimationInternal` → `GetAnimationData`).
     역할 추출(`anim-roles.mjs`, 이름 추측)은 이 표를 안 읽는다. 안젤리나·焰尾(`skills[]`가 한 칸 밀려 주 스킬 S3가 일반 공격 클립)·塞雷娅(S1·S2가 S3 钙质化

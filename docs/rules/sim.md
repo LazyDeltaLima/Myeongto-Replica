@@ -1555,6 +1555,18 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     `noRestart`(재시작 없이 들어가는 모드들, 0 = Default로 돌아갈 때) → `attackAnim.skills[i].stay`(1 시작·2 끝, 없으면 재시작) → `ai.js restartsFsm`. 시작 때 begin이 붙는 것: 켈시 에스페란타 S1, 르무엔 S2
     (헬라그 S3·스카디 S2·S3·이그제큐터 S2는 재시작하지 않아 쉬다가 휘두를 때만). 끝나고 Default의 begin이 붙는 것: 엑시아 더 뉴 커버넌트, 실버애쉬 더 레인프로스트 S3, 켈시 에스페란타, 르무엔 등; 리스캄·백파이프·스카디는 안 붙음.
     재발 방지: `test/sim/attack-timing.test.js` 「a mode switch that restarts the state machine…」.
+  - **스킨 믹스 클립: 쉬다가 하는 휘두름은 믹스 클립만큼 늦게 친다** (2026-12-12, 공식 클라에서 확인): `SpineAnimator.PlayAnimation` → `TryApplyCustomMixAnimSettings`는 지금 트랙의 클립이
+    스킨 `_mixSettings` 줄의 원천이고 새 클립이 그 대상이면 줄의 믹스 클립을 틀고(`SetAnimation`) 공격 클립을 그 뒤에 잇는다(`AddAnimation`, 지연 0 — 스켈레톤의 기본 믹스가 0이라 믹스 클립이
+    끝난 때). 재생 빠르기는 스켈레톤 전체의 것이라 믹스 클립도 공격의 1/배율로 돈다. 공격 능력의 타격은 그 뒤에 잇힌 클립의 `OnAttack` 사건(`_OnEvent`, 굽은 총구 제어를 쓰는 모델은
+    `BakeMuzzleController`가 `OnAddAnimation`의 지연을 지나 대상 클립의 사건을 냄)이라, 모드의 Idle 클립에서 하는 휘두름은 (믹스 + `OnAttack`) × 배율에 친다(휘두름 길이 `m_cachedDuration`을 넘으면 그때).
+    배율·휘두름 길이·쿨다운은 공격 클립의 것 그대로(`UpdatePlaybackSpeed`는 공격 클립 길이만 읽음). 언제 Idle 클립인가: 오퍼레이터 쪽에서 Idle을 트는 것은 `IdleState.OnEnter`와 공격 능력의
+    `_endAnimKey`(`AbstractAnimatedAbility.OnCastEnd` — 쿨다운이 남았거나 휘두름이 쿨다운보다 짧거나 `_escapeTime`이 있을 때)뿐이고 `AttackState`는 휘두름 사이에 클립을 안 튼다.
+    이 줄이 있는 오퍼레이터 셋 — 골든글로우(`char_377_gdglow`) Default `Attack_Start`·S1 `Skill_Start` 0.167초, 니어 더 래디언트 나이트(`char_1014_nearl2`) Default·S2 `Attack_Begin` 0.1초,
+    파투스(`char_430_fartth`) `Attack_Begin` 0.167초 — 은 모두 `_endAnimKey`가 없어, 공격 상태 안의 휘두름은 공격 클립을 잇고(줄 없음) 쉬다가 하는 첫 휘두름만 믹스로 연다. 공격 상태를 떠날 때
+    Idle로 가는 믹스 클립(`Attack_End` 등, 빠르기 1)이 도는 동안 다시 휘두르면 원천이 그 클립이라 믹스가 없다. 모드를 바꾸며 상태 기계를 다시 시작해도 휘두르던 중이면 클립이 공격 클립이라 없다.
+    데이터: `attack_timing.py`가 모드의 Idle 짝 → 공격 클립 줄을 `mix`·`mixEnd`로(ThreePart 공격은 begin을 제 컴포넌트가 틀어 제외) → `build-data.mjs opAttackAnim` 초 단위 → `ai.js attackTiming`
+    `rest`·`atkIdleAt`(쉬던 때부터, 공격 상태를 떠나면 `mixEnd` 뒤부터), 그 휘두름은 'swing' 8번째 칸 1(화면이 믹스 클립을 휘두름 안에 틂). 두 클라의 chararts 936개에 `acceptAllSource`·
+    `illegal*` 줄은 없음. 전에는 시뮬이 믹스를 안 세어 그 휘두름이 0.1~0.167 × 배율초 일찍 쳤다. 재발 방지: `test/sim/mix-attack-begin.test.js`(전수, 셋을 목록으로).
   - **한 공격의 둘째 발부터는 그 공격과 함께 사라진다** (2026-12-12, 공식 클라에서 확인): `MultiRangedAttack`·`MultiMeleeAttack`의 발들은 능력 코루틴 하나가 `_triggerDelta` 간격으로 낸다 → 시전이 끊기면(기절 등, 缴械, 스킬
     상태로 들어감, 모드 전환 — 그 모드의 스킬이 끝날 때도, 퇴각) 남은 발은 안 나간다. 이미 떠난 투사체는 그대로. 키트가 둘째 발을 예약할 때는 `battle.after`가 아니라 `ai.js laterSpell`을 쓴다(공격이 끊긴 횟수 `castCuts`와 공격 모드가
     그대로일 때만 냄): 팽 더 파이어 샤픈드 S1·올가 S1·팔라스 S1·헬라그 S1·S2·벨로네 S1·케이퍼 S2·오올헤약 S2·위셔델 S2 과부하·토가와 사키코. 전에는 쏘는 순간 움직일 수 있는지만 봐서, 짧은 기절이 그 사이 끝났거나

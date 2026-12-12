@@ -145,6 +145,7 @@ export class Unit {
     this.mode = /** @type {string | null} */ (null);           // ai.js enemyMode / allyMode: an enemy's or a summon's prefab mode after its first (its attack ability), null = the first (a summon's Default)
     this.atkSpell = 0;          // ai.js: the attack (1) / combat (2) state its swings run in, 0 none — the next is a first attack
     this.atkSpellExit = 0;      // ai.js endSpell: when a check with no target ends that state (last swing's end + _escapeTime)
+    this.atkIdleAt = /** @type {number | null} */ (0);   // ai.js: from when its mode's Idle clip plays (at rest: a swing then opens on the skin's mix clip), null while it attacks
     this.faceTgt = /** @type {Unit | null} */ (null);        // the main target its latest swing turned it to (ai.js holdFaceTarget)
     this.faced = false;         // a swing turned it from its deploy direction; 'face' turns it back (ai.js faceIdle)
     this.lastAttackAt = -Infinity;

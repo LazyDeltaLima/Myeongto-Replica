@@ -24,7 +24,8 @@ tools/assets/local-attack-timing.json, which tools/build-data.mjs folds into dat
     "tokens": { "token_10015_dusk_drgn": { "modes": ["Default"], "attack": [ { … } ] } } }
 
 `attack[i]` = the attack ability of mode i (null when the mode has none), its clip renamed by the mode's
-`_replaceAnimPairs`; a summon's the same, from its prefab in pkgrps/btl_pfb_tokens_*.ab (data/tokens.json and the summons of
+`_replaceAnimPairs` (`mix` / `mixEnd`: the default skin's `_mixSettings` clip from the mode's Idle clip into it / back, which a
+swing from rest plays first — main(), from `.cache/anim-keys.json`); a summon's the same, from its prefab in pkgrps/btl_pfb_tokens_*.ab (data/tokens.json and the summons of
 data/backups.json); an enemy's `combat` / `attack` = the abilities of
 its first mode used while blocked / unblocked — the abilities its UnitMode's `_combat` / `_attack` point at (either may be
 missing; `combat` null: no blocked swing of its own; `empty` 1: an EmptyAnimatedAbility, a swing that deals nothing) —, `emptyAttack` = the class of that mode's `_attack`
@@ -59,7 +60,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from char_modes import load_tree, pool_char_ids  # noqa: E402
 from char_points import token_files  # noqa: E402
-from client_path import skin_keys, skin_speeds  # noqa: E402
+from client_path import skin_keys, skin_mixes, skin_speeds  # noqa: E402
 from client_path import bundle, bundle_files, clients, earlier, enemy_keys, kept, kept_all  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -944,7 +945,7 @@ def main():
     # `clip`: the clip the key plays when it is not the key itself (the skin's key table; docs/rules/sim.md 「일반 공격 타이밍」).
     # The default model's table only: a skin model is display only and the battle is timed by the default model (the skin
     # models' own tables are anim_keys.py `skins`, for the view — docs/rules/render.md 「스킨 모델 소재」)
-    table, speeds = skin_keys(), skin_speeds()
+    table, speeds, mixes = skin_keys(), skin_speeds(), skin_mixes()
     for cid, row in ops.items():
         # the key table's playback speeds that are not 1 ({animKey: {clip, speed}} as an enemy's anim_speeds; tools/build-data.mjs
         # applies them to the attack abilities' keys and the skill casts' clips and stops on any other — docs/rules/render.md
@@ -952,13 +953,31 @@ def main():
         row.pop('animSpeed', None)
         if speeds.get(cid):
             row['animSpeed'] = {k: {'clip': table.get(cid, {}).get(k, k), 'speed': v} for k, v in sorted(speeds[cid].items())}
-        for ab in row.get('attack') or []:
+        names = row.get('modes') or []
+        for i, ab in enumerate(row.get('attack') or []):
+            # the mode's Idle clip (its `_replaceAnimPairs`, then the key table): the clip a unit at rest in that mode plays
+            pairs = (mixes.get(cid) or {}).get('pairs', {}).get(names[i] if i < len(names) else None) or {}
+            idle = table.get(cid, {}).get(pairs.get('Idle', 'Idle'), pairs.get('Idle', 'Idle'))
             for a in (ab, (ab or {}).get('ranged'), (ab or {}).get('combat')):
                 if not a or not a.get('anim'):
                     continue
                 key = a.pop('turn', None) or a['anim']
                 if table.get(cid, {}).get(key, key) != a['anim']:
                     a['clip'] = table.get(cid, {}).get(key, key)
+                # the skin's mix clip between that Idle and this attack's clip (`mix`) and back (`mixEnd`): SpineAnimator.PlayAnimation
+                # → TryApplyCustomMixAnimSettings plays it first when the clip playing now is the row's source and queues the asked
+                # clip after it, so a swing from rest strikes that much later (server/sim/ai.js attackTiming, docs/rules/sim.md
+                # 「일반 공격 타이밍」 스킨 믹스 클립)
+                a.pop('mix', None)
+                a.pop('mixEnd', None)
+                # (a ThreePart attack plays its begin clip itself — ThreePartOneshotAnimation —, so its clip never follows Idle)
+                clip, rows = a.get('clip') or a['anim'], (mixes.get(cid) or {}).get('mix') or []
+                into = None if a.get('begin') else next((m for src, dst, m in rows if m and src == idle and dst == clip), None)
+                if into:
+                    a['mix'] = into
+                    out = next((m for src, dst, m in rows if m and src == clip and dst == idle), None)
+                    if out:
+                        a['mixEnd'] = out
         # its 「Die」 key per mode (dead_keys) → the clip the skin's key table plays for it (a key the table does not name
         # plays itself, as the attack keys above)
         if isinstance(row.get('die'), dict) and cid in read:

@@ -196,7 +196,7 @@ function tickAlly(b, u, dt) {
   }
   if (u.blocking.length) enforceBlockCapacity(b, u);
   // (a stun / freeze / sleep also ends a Skill state — the client's `SkillState.OnTick`: no `canUseAbility` → IDLE)
-  if (!u.canAct || !u.profile) { cutAllySwing(u); u.skillStateUntil = 0; u.atkSpell = 0; return; }
+  if (!u.canAct || !u.profile) { cutAllySwing(u); u.skillStateUntil = 0; u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }
   // a rangeExtend change (buff added / expired) rebuilds the range — also for units that never attack (auras)
   if (b.rangeChanged(u)) b._refreshRange(u);
   const sk = u.skill;
@@ -204,6 +204,7 @@ function tickAlly(b, u, dt) {
   if (prof.noAttack || (prof.noAttackUnlessSkill && !(sk && sk.active)) || u.s.flags.disarm) {
     cutAllySwing(u);
     u.atkSpell = 0;
+    u.atkIdleAt ??= b.time;
     return;
   }
   syncAllyCombat(u);
@@ -214,12 +215,12 @@ function tickAlly(b, u, dt) {
   }
   // the born state of a deployment (constants.js BORN_TIME): the client's `BornState` goes to IDLE only when it ends, so
   // no attack starts before — the attack cooldown runs meanwhile
-  if (b.time < (u.bornUntil ?? -Infinity) - 1e-9) { u.atkSpell = 0; return; }
+  if (b.time < (u.bornUntil ?? -Infinity) - 1e-9) { u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }
   // the Skill state of a skill cast (skills.js _paceInstant, 'state'): no attack until its skill ability ends — the
   // attack cooldown keeps running meanwhile (and the unit has left its attack state)
   // (a stage of the cast still to come: on the clip's last tick the skill ticks after this — it may move the unit, skills.js _tickCast)
   // (a begin clip's last tick: the skill starts after this, in its tick — skills.js _tickBegin)
-  if (/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9 || (sk?._castStage && !sk._castStage.cut) || sk?._begin) { u.atkSpell = 0; return; }
+  if (/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9 || (sk?._castStage && !sk._castStage.cut) || sk?._begin) { u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }
   // entering the COMBAT state (from ATTACK, IDLE, or back from a state that left it: a stun, a skill, the born state)
   // casts a first attack only when the combat ability is ready right then (`Character.States.CombatState.OnEnter`: its
   // `get_combat.isReady` → `_NextCombatOrExit(true)`, else nothing — the swing waits for `OnTick`'s
@@ -243,7 +244,7 @@ function tickAlly(b, u, dt) {
   u.trait.hadTarget = true;
   if (sk && sk.onAboutToAttack()) {
     if (sk.replacing) { startReplacement(b, u, sk); return; }
-    if (/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9 || sk._begin) { u.atkSpell = 0; return; }   // a 'state' cast: no attack until its skill ability ends
+    if (/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9 || sk._begin) { u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }   // a 'state' cast: no attack until its skill ability ends
     prof = effectiveProfile(u);
     if (prof.noAttack || !u.alive) return;
     targets = acquireTargets(b, u, prof);
@@ -264,13 +265,17 @@ function tickAlly(b, u, dt) {
   const state = u.atkCombat ? 2 : 1;
   const mode = attackModeOf(u);   // (a skill cast at this check switched it: the cooldown is this mode's)
   const first = u.atkSpell !== state || (mode !== u.atkMode && u.atkMode !== undefined && restartsFsm(u, u.atkMode, mode));
-  const t = attackTiming(u, TIMING, first, prof._fortressMelee === false);
+  // a first swing from rest — its mode's Idle clip playing (`atkIdleAt`; not a state the switch of its mode restarted mid-attack,
+  // whose clip is still the attack's) — opens on the skin's mix clip (attackTiming `rest`)
+  const rest = first && u.atkIdleAt != null && b.time + 1e-9 >= u.atkIdleAt;
+  const t = attackTiming(u, TIMING, first, prof._fortressMelee === false, null, rest);
   // an attack a 'replace' cast took over that the kit plays as an attack override (spec.attack): `Character.get_attack` is
   // the registered replacement, the skill ability, so the swing is that ability's (replacementTiming) — not the attack's
   // clip, and no begin clip of the attack's ThreePart component; the cooldown stays the attack interval below
   const repl = replacementTiming(u, prof, sk);
   if (repl) { t.strike = repl.strike; t.action = repl.action; t.begun = false; t.scale = /** @type {number} */ (repl.scale); }
   u.atkSpell = state;
+  u.atkIdleAt = null;
   u.atkMode = mode;
   u.atkSpellExit = b.time + t.action + (attackClipOf(u)?.esc ?? 0);
   u.atkCd = Math.max(u.atkCd, u.s.interval);
@@ -360,6 +365,7 @@ function startReplacement(b, u, sk) {
   u.atkCd = Math.max(u.atkCd, u.s.interval);
   // (the cast takes the attack state's turn: the next normal attack is no first attack)
   u.atkSpell = u.atkSpell || (u.atkCombat ? 2 : 1);
+  u.atkIdleAt = null;
   u.atkSpellExit = b.time + t.action;
   noteAttackEnd(b, u);
   u.atkCast = true;   // (`Character.get_attack` is the replacement: the attack state's cast all the same)
@@ -420,6 +426,7 @@ function startTurn(b, u, turn) {
   const { strike, action } = attackTiming(u, TIMING, false, false, turn.clip ?? null);
   u.atkMode = attackModeOf(u);
   u.atkSpell = u.atkSpell || (u.atkCombat ? 2 : 1);
+  u.atkIdleAt = null;
   u.atkSpellExit = b.time + action;
   u.atkCd = Math.max(u.atkCd, u.s.interval);
   noteAttackEnd(b, u);
@@ -794,15 +801,21 @@ function restartsFsm(u, from, to) {
  * (`InitAnimation`: scale = attack time ÷ (begin + clip), bounded by its own `_maxAnimScale`), so that swing's strike
  * waits for the clip's OnAttack frame after the begin — (begin + OnAttack) × scale (`begun` true); its swings last the
  * attack interval. A 要塞's `ranged` swing times from `Body/Attack/RangedAttack`'s clip, the record's own from its melee child's.
+ * A swing from rest (`rest`: its mode's Idle clip plays — ai.js `atkIdleAt`) of an attack whose skin has a mix clip from that Idle
+ * into the attack clip (`mix`, data `attackAnim`: SpineAnimator.PlayAnimation → TryApplyCustomMixAnimSettings plays it first and
+ * queues the attack clip after it, the skeleton's default mix 0) waits for the OnAttack frame of the queued clip: the strike
+ * comes (mix + OnAttack) × scale in, at most the swing (`m_cachedDuration`), `begun` true; the scale and the swing stay the attack
+ * clip's (`UpdatePlaybackSpeed` reads its length only) — 澄闪, 耀骑士临光, 远牙.
  * @param {Unit} u
  * @param {AttackTiming} [out] the record it writes into and returns (a caller's scratch object)
  * @param {boolean} [first]
  * @param {boolean} [ranged]
  * @param {import('./simdata.js').AttackAnim | null} [clip] another ability's timing record in place of the attack's (startTurn)
+ * @param {boolean} [rest]
  * @returns {AttackTiming} game seconds into `out`; `sel` = `_selectTargetTiming`; `scale` (always written) = the swing's
  *   `m_animScale`, which also scales a MultiRangedAttack's `_triggerDelta`
  */
-export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false, clip = null) {
+export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false, clip = null, rest = false) {
   let a = clip ?? attackClipOf(u);
   if (ranged && a?.ranged) a = a.ranged;
   out.begun = false;
@@ -830,6 +843,10 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
     : Math.min(out.action, (lead + (a.pre > 0 ? a.pre : 0)) * scale);
   out.sel = Number.isInteger(a.sel) ? a.sel : 0;
   out.begun = lead > 0;
+  if (rest && !(a.begin > 0) && a.mix > 0 && a.wait !== false && a.wait !== 0 && Number.isFinite(a.hit)) {
+    out.strike = Math.min(out.action, (a.mix + Math.min(a.hit, a.dur)) * scale);
+    out.begun = true;
+  }
   return out;
 }
 
@@ -841,7 +858,10 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
  * @param {Battle} b @param {Unit} u
  */
 function endSpell(b, u) {
-  if (u.atkSpell && b.time + 1e-9 >= (u.atkSpellExit ?? 0)) u.atkSpell = 0;
+  if (!u.atkSpell || b.time + 1e-9 < (u.atkSpellExit ?? 0)) return;
+  u.atkSpell = 0;
+  // IDLE plays its Idle clip: after the skin's mix clip back from the attack clip (`mixEnd`, played at speed 1), when it has one
+  u.atkIdleAt = b.time + (attackClipOf(u)?.mixEnd ?? 0);
 }
 
 /**

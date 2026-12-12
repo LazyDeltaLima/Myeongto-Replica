@@ -72,6 +72,19 @@ def skin_keys():
     return {c: (v.get('skin') or {}).get('keys') or {} for c, v in ops.items()}
 
 
+def skin_mixes():
+    """{ charId: { 'mix': [[source clip, target clip, mix clip]], 'pairs': { mode name: { animKey: animKey } } } } of the operators'
+    default skins (`.cache/anim-keys.json`, anim_keys.py `skin.mix` — chararts `SpineAnimator._mixSettings` — and each mode's
+    `_replaceAnimPairs`; {} without it)."""
+    import json
+    path = ROOT / '.cache/anim-keys.json'
+    if not path.exists():
+        return {}
+    ops = json.loads(path.read_text(encoding='utf-8')).get('ops') or {}
+    return {c: {'mix': (v.get('skin') or {}).get('mix') or [], 'pairs': {m.get('name'): m.get('pairs') or {} for m in v.get('modes') or []}}
+            for c, v in ops.items()}
+
+
 def skin_speeds():
     """{ charId: { animKey: speed } } of the operators' skin key-table rows whose playback speed is not 1
     (`.cache/anim-keys.json` `skin.speed`, anim_keys.py; {} without it — docs/rules/render.md 「적 키 표의 재생 배율」)."""
