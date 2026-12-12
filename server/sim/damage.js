@@ -507,8 +507,11 @@ export function dealDamage(battle, source, target, dmgIn) {
   // a 无来源 hit still comes from its credited unit's selection — targeting.js outOfCategory)
   if (outOfCategory(source, target)) return 0;
   if (ts.flags.invulnerable || sleepBlocks(target, hs, dmg)) return voided(battle, hs, target, dmg, source, 'invulnerable');
-  if (battle._hooks.hit) {
-    battle.emit('hit', { source: hs, target, dmg, credit: source });
+  // the damage calculation (OnCalculateDamage of the source, OnBeingCalculateDamage of the target) ends with their buff checks
+  if (battle._hooks.hit || hs?._finishedBuffs || target._finishedBuffs) {
+    if (battle._hooks.hit) battle.emit('hit', { source: hs, target, dmg, credit: source });
+    battle._buffCheck(hs);
+    battle._buffCheck(target);
     if (!target.alive || !target.deployed) return 0;
     if (dmg.cancel) return voided(battle, hs, target, dmg, source, 'cancel');
     if (dmg.type === 'element') return applyElement(battle, source, target, dmg);
@@ -617,6 +620,7 @@ export function applyHpLoss(battle, source, target, amount, dmg) {
         battle.emit('fatal', fctx);
         if (fctx.prevented && target.alive) { if (target.hp < 1) target.hp = Math.min(1, target.s.maxHp); }
       }
+      battle._buffCheck(target);   // OnBeforeTrySetHpZero / OnPostTrySetHpZero
     }
     dealt = Math.max(0, before - Math.max(0, target.hp));
   }
@@ -640,6 +644,7 @@ export function applyHpLoss(battle, source, target, amount, dmg) {
   if (battle._hooks.damaged) battle.emit('damaged', { source: hs, target, amount, type: dmg ? dmg.type : 'true', dmg, credit: source });
   // BuffContainer.OnTakeDamage: the buffs' ON_TAKE_DAMAGE, then its buff check (battle/status.js _checkFinishedBuffs)
   if (target._finishedBuffs) battle._checkFinishedBuffs(target);
+  battle._buffCheck(hs);   // the source's OnAfterOutputDamage
   if (target.side === 'ally' && target.skill && dmg && !dmg.noSp && dmg.type !== 'element') battle._skills.onDamaged(target);
   const dead = target.bossPool ? target.bossPool.hp <= 0 : target.hp <= 0;
   if (dead && target.alive) battle.kill(target, source);
@@ -811,6 +816,8 @@ export function applyElement(battle, source, target, dmg) {
   battle._ev(ev);
   if (source) /** @type {{ elem?: number }} */ (source.stats).elem = (/** @type {{ elem?: number }} */ (source.stats).elem ?? 0) + amt;
   if (battle._hooks.damaged) battle.emit('damaged', { source, target, amount: amt, type: 'element', dmg });
+  battle._buffCheck(target);   // OnTakeEPDamage
+  battle._buffCheck(dmg.sourceless ? null : source);   // the source's OnAfterOutputElementDamage
   if (target.elem[el] >= max && target.alive) elementBurst(battle, source, target, el);
   return amt;
 }
@@ -841,6 +848,7 @@ function resolveBurst(battle, source, target, el) {
   const reset = () => { for (const k of ELEMENT_ORDER) if (k in target.elem) target.elem[k] = 0; };
   battle.fx('burst', { x: target.x, y: target.y, id: target.id, element: el });
   if (battle._hooks.elementBurst) battle.emit('elementBurst', { source, target, element: el });
+  battle._buffCheck(target);   // OnEPBreakStart
   if (!target.alive) { reset(); return; }
   BURST_OPEN.add(target);   // the effects below: the client's `_CreateBrokenBuff`, before its break state is set (header)
   const tags = ['burst', el];
@@ -855,6 +863,7 @@ function resolveBurst(battle, source, target, el) {
     cur.ended = true;
     openGap(battle, target);
     if (battle._hooks.elementBurstEnd) battle.emit('elementBurstEnd', { target, element: cur.el });
+    battle._buffCheck(target);   // OnEPBreakFinish
   };
   /** @type {Buff | null} */
   let made = null;
@@ -1038,5 +1047,7 @@ export function heal(battle, source, target, amount, optsIn = {}) {
     if (opts.k != null) ev.push(opts.k);   // the sounds this heal itself makes (SoundKeys)
     battle._ev(ev);
   }
+  battle._buffCheck(target);   // OnAppliedModifier
+  battle._buffCheck(source);   // the healer's OnAfterOutputHeal
   return actual;
 }

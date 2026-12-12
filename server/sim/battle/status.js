@@ -157,11 +157,11 @@ export class BattleStatus {
 
   /**
    * The unit's buff check — the client's `BuffContainer._CheckFinishedBuffs`: every buff marked finished ends now, the
-   * latest first (the client walks its list backwards; here by creation order), with its status end and its `onRemove`
-   * (`onExpire` for one that ran out). Called at the end of the unit's buff tick (`BuffContainer.Tick`), before a new buff
-   * on it (`NewBuff`), after a damage instance on it (`OnTakeDamage`: damage.js) and when it leaves the field
-   * (`OnOwnerFinish`: battle/deploy.js _remove). The client checks at some 30 more buff-container events (its attacks,
-   * skills, abilities, placement …), not here: a finish waits at most for the unit's next buff tick. Finishes marked by
+   * latest first (the client walks its list backwards — `SortedDoubleBufferedBuffList.Add` puts a buff after those of
+   * its `onEventPriority` or higher, so among equal priorities the list is creation order; here by creation order, `seq`),
+   * with its status end and its `onRemove` (`onExpire` for one that ran out). Called at the end of the unit's buff tick
+   * (`BuffContainer.Tick`), before a new buff on it (`NewBuff`), when it leaves the field (`OnOwnerFinish`:
+   * battle/deploy.js _remove) and after every engine event of the unit's buff container (_buffCheck). Finishes marked by
    * these callbacks wait for the next check.
    * @param {Unit} unit
    * @this {Battle}
@@ -180,6 +180,21 @@ export class BattleStatus {
       if (expired) { if (b.onExpire) this._safe(() => /** @type {NonNullable<Buff['onExpire']>} */ (b.onExpire)({ battle: this, unit, buff: b }), 'buff.onExpire', unit); }
       else if (b.onRemove) this._safe(() => /** @type {NonNullable<Buff['onRemove']>} */ (b.onRemove)({ battle: this, unit, buff: b }), 'buff.onRemove', unit);
     }
+  }
+
+  /**
+   * An event of `unit`'s buff container: every `BuffContainer.On…` of the client — some 90, the ones this mode reaches
+   * being its attacks (OnBeforeAttack, OnAfterAttack), skills (OnSkillStart, OnSkillFinish), the damage it deals or takes
+   * (OnCalculateDamage, OnBeingCalculateDamage, OnAfterOutputDamage, OnTakeDamage, OnBeforeTrySetHpZero), element damage
+   * (OnTakeEPDamage, OnAfterOutputElementDamage, OnEPBreakStart / Finish), heals (OnApplyingModifier, OnAfterOutputHeal),
+   * kills (OnTargetKilled), statuses (OnOwnerAbnormalFlagDirty), blocking (OnOwnerBlockeeChanged), 麻痹 (OnTriggerPalsy)
+   * and mode switches (OnUnitSwitchMode) — runs its buffs' graphs for the event and ends with the unit's buff check. The
+   * engine calls this after the event's hooks (the kits' graphs) ran: a buff marked finished there, or before, ends now.
+   * @param {Unit | null | undefined} unit
+   * @this {Battle}
+   */
+  _buffCheck(unit) {
+    if (unit && unit._finishedBuffs) this._checkFinishedBuffs(unit);
   }
 
   /**
@@ -381,6 +396,7 @@ export class BattleStatus {
     if (f && target.side === 'enemy' && (f.levitate || f.unblockable || f.fear || f.sleep)) this._unblock(target);
     if (f && target.side === 'ally' && f.noBlock) this.releaseBlocked(target);
     if (this._hooks.statusApplied) this.emit('statusApplied', { source, target, status: key, duration, value, entered });
+    this._buffCheck(target);   // BuffContainer.OnOtherResistableBuffStart / OnOwnerAbnormalFlagDirty
     return true;
   }
 

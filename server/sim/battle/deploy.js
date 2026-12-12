@@ -171,6 +171,7 @@ export class BattleDeploy {
     if (!unit || !unit.alive) return;
     unit.hp = 0;
     if (this._hooks.kill) this.emit('kill', { killer, victim: unit });
+    this._buffCheck(killer);   // the killer's OnTargetKilled (battle/status.js _buffCheck)
     // a nested kill/retreat inside the handlers already removed it: a later handler's hp write must not stick
     if (!unit.alive) { if (!unit.bossPool) unit.hp = 0; return; }
     if (unit.hp > 0 && !unit.bossPool) { // revived by a kill handler (clamped: a handler may write any number)

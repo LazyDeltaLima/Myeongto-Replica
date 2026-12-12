@@ -195,6 +195,7 @@ export class BattleBlocking {
     e.moving = false;
     this._moveToBlockPosition(e, uc + off.x, ur + off.y);
     if (this._hooks.blocked) this.emit('blocked', { blocker: u, enemy: e });
+    this._buffCheck(u);   // the blocker's OnOwnerBlockeeChanged (battle/status.js _buffCheck)
   }
 
   /**
@@ -305,6 +306,7 @@ export class BattleBlocking {
     if (i >= 0) bl.blocking.splice(i, 1);
     e.blockedBy = null;
     this._stealthSwitch(e);
+    this._buffCheck(bl);   // OnOwnerBlockeeChanged
   }
 
   /**
@@ -317,6 +319,7 @@ export class BattleBlocking {
     const was = u.blocking;
     u.blocking = [];
     for (const e of was) if (e.blockedBy === u) { e.blockedBy = null; this._stealthSwitch(e); }
+    this._buffCheck(u);   // OnOwnerBlockeeChanged
   }
 
   /**

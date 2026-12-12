@@ -692,7 +692,8 @@ mods, flags, onTick(ctx), interval, onExpire(ctx), onRemove(ctx), tags, shield, 
   another call — the same set the client removes (`BuffContainer.RemoveBuffs` only marks the matches finished; its next
   finished-buff check drops them). `removeBuff` ends them at once; `battle.finishBuff(unit, key|buff)` is the client's
   path: the buff is off at once (mods, flags, findBuff), its status end and `onRemove` wait for the unit's next buff check —
-  the end of its buff tick, a new buff on it, a damage instance on it, its leaving. A buff that runs out ends at that tick-end
+  the end of its buff tick, a new buff on it, its leaving, and every engine event of its buff container (its attacks,
+  skills, heals, kills, damage dealt or taken, statuses, blocking: `battle._buffCheck`). A buff that runs out ends at that tick-end
   check too (`onExpire` after the unit's other buffs ticked; docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」).
 
 **Mod keys** — additive: `atkFlat atkPct atkFinal defFlat defPct defFinal hpFlat hpPct resFlat aspd batPct blockCnt rangeExtend

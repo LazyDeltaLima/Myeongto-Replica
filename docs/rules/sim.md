@@ -3410,17 +3410,28 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   된 버프도 같다: `Buff.OnTick`이 `DecStackCntOrMarkFinish`로 끝 표시만 하고, 끝은 `BuffContainer.Tick` 끝의 검사 — 그 유닛의 다른 버프가 다 돈 뒤다.
 - 우리: `battle.finishBuff(unit, key|buff)`가 끝 표시 — 버프를 바로 목록에서 빼(수정자·깃발·`findBuff`가 같이 빠짐) 기다리는 줄에 두고, 끝(상태 끝 사건·`onRemove`)은
   `_checkFinishedBuffs`에서. 시간이 다 된 버프도 그 줄로 가 `onExpire`가 그 유닛의 버프 틱 끝에 돈다(전에는 틱 도중 그 자리에서 — 같은 틱의 뒤 버프보다 먼저).
-  검사 자리: 그 유닛의 버프 틱 끝(`Tick`), 새 버프 앞(`addBuff` = `NewBuff`), 피해 뒤(`damage.js` 'damaged'·'voidHit' 뒤 = `OnTakeDamage`; 원소 피해는 그 길이
-  아님), 필드를 떠날 때(`deploy.js _remove` = `OnOwnerFinish`). 떠난 유닛에 끝 표시하면 바로 끝난다. 끝 표시 쓰는 키트: 리(선발) S2 표식(diy.md 「선발 추가
-  슈·리·유넥티스·에벤홀츠」).
-- 남은 차이(공식 동작은 앎): ① `_CheckFinishedBuffs`를 부르는 나머지 버프 그릇 사건 30여(`OnAfterAttack`·`OnBeingCalculateDamage`·`OnAbility*`·`OnSkill*`·
-  `OnOwnerLocate` 등)는 검사하지 않는다 — 끝은 늦어도 그 유닛의 다음 버프 틱. ② 끝 순서는 목록 자리 대신 만든 차례(`seq`)의 역순 — `replace` 갱신은 새 버프를
-  옛 자리에 두므로 다를 수 있다. ③ `removeBuff`를 쓰는 키트 가운데 공식 끝이 `FinishBuffsById`·`FinishBuff`인데 끝 사건(소리·이펙트·다른 버프)을 그 자리에서
-  내는 것은 아직 옮기지 않았다(남은 일).
+  검사 자리: 그 유닛의 버프 틱 끝(`Tick`), 새 버프 앞(`addBuff` = `NewBuff`), 필드를 떠날 때(`deploy.js _remove` = `OnOwnerFinish`), 그리고 그 유닛 버프
+  그릇의 사건마다 — 공식 `BuffContainer.On…` 90여 개가 모두 그 사건의 버프 그래프를 돌린 뒤 `_CheckFinishedBuffs`를 부른다(2026-12-12, 공식 클라에서 확인:
+  `_CheckFinishedBuffs`를 부르는 곳 전수 — `OnAfterAttack`은 끝나지 않은 버프마다 `Buff.OnAfterAttack` 뒤 검사, 나머지는 부르는 자리가 함수 끝 바로 앞, `NewBuff`만 맨 앞). 우리는 엔진 사건의 훅(키트의 그래프) 뒤 `battle._buffCheck(unit)`:
+  공격 시작(`ai.js` 휘두름 = `OnAbilityStart`)·공격 앞(`beforeAttack` = `OnBeforeAttack`, 적은 `enemyAttackStart` 뒤도 = `OnBeforeAbilitySpellOn`)·공격 뒤
+  (`attack` = `OnAfterAttack`)·적 麻痹 끊김(`OnTriggerPalsy`)·적 모드 전환(`enemyMode` = `OnUnitSwitchMode`)·스킬 시작과 끝(`skills.js` = `OnSkillStart`·
+  `OnSkillFinish`)·피해 계산(`damage.js` `hit` 자리에서 주는 쪽과 받는 쪽 = `OnCalculateDamage`·`OnBeingCalculateDamage`)·받은 피해(`damaged`·`voidHit` =
+  `OnTakeDamage`)·준 피해(`OnAfterOutputDamage`)·HP가 0이 될 때(`fatal` = `OnBeforeTrySetHpZero`)·원소 손상(`OnTakeEPDamage`·`OnAfterOutputElementDamage`)·
+  원소 폭발의 시작과 끝(`OnEPBreakStart`·`Finish`)·치유(받는 쪽 `OnAppliedModifier`, 주는 쪽 `OnAfterOutputHeal`)·처치(처치한 쪽 `OnTargetKilled`)·상태 이상
+  (`applyStatus` = `OnOwnerAbnormalFlagDirty`)·저지 대상이 바뀔 때(막는 쪽 `OnOwnerBlockeeChanged`). 떠난 유닛에 끝 표시하면 바로 끝난다. 끝 표시 쓰는 키트:
+  리(선발) S2 표식(diy.md 「선발 추가 슈·리·유넥티스·에벤홀츠」).
+- 끝 순서: 검사는 목록을 뒤에서부터 돈다. 공식 목록(`SortedDoubleBufferedBuffList.Add`)은 새 버프를 `onEventPriority`가 같거나 높은 버프 뒤에 끼우므로
+  우선순위가 같으면 만든 차례 — 우리 `seq` 역순과 같다.
+- 남은 차이(공식 동작은 앎): ① 버프 템플릿의 `onEventPriority`를 우리 버프 목록이 갖지 않는다 — 우선순위가 다른 버프끼리의 틱·끝 순서(bundles 줄).
+  ② 엔진에 사건이 없는 버프 그릇 사건(배치·자리 이동 `OnOwnerBorn`·`OnOwnerLocate` — 새로 서는 유닛이나 버프를 다 지우는 이동이라 기다리는 끝이 없음, 부활
+  `OnOwnerReborn`·소환물 모드 전환 `allyMode` 등 키트가 하는 사건)은 검사하지 않는다 — 끝은 늦어도 그 유닛의 다음 버프 틱. ③ `removeBuff`를 쓰는 키트 가운데
+  공식 끝이 `FinishBuffsById`·`FinishBuff`인데 끝 사건(소리·이펙트·다른 버프)을 그 자리에서 내는 것은 아직 옮기지 않았다(남은 일).
 - golden(2026-12-12): roster-043(인형사 전환 끝의 HP 채움이 같은 틱의 다른 버프 피해 뒤로), hidden-boss_8-pair·coop2-ABYSS-10-boosted(보스 `downed` 끝 앞에
-  같은 틱의 지속 피해 한 번) — 모두 시간이 다 된 버프의 끝이 버프 틱 끝으로 간 것.
-- 재발 방지: `test/sim/remove-buff.test.js` 「finishBuff: off at once …」·「a buff that runs out ends at the end of its unit's buff tick …」, `test/content/op_lmlee.test.js`
-  「S2 驱凶辟邪 bursts early」.
+  같은 틱의 지속 피해 한 번) — 모두 시간이 다 된 버프의 끝이 버프 틱 끝으로 간 것. 같은 날 사건 검사 뒤: roster-043·hidden-boss_8-pair가 다시 움직임 —
+  유닛의 버프 틱 안에서 다른 버프의 지속 피해가 그 유닛을 칠 때, 시간이 다 된 버프(인형사 전환, 보스 `stun`·`boss:downed`)가 피해 계산
+  (`OnBeingCalculateDamage`) 자리에서 끝나 그 피해보다 먼저.
+- 재발 방지: `test/sim/remove-buff.test.js` 「finishBuff: off at once …」·「finishBuff: every event of the unit's buff container …」·「a buff that runs out ends at
+  the end of its unit's buff tick …」, `test/content/op_lmlee.test.js` 「S2 驱凶辟邪 bursts early」.
 
 ### 凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至의 새 (2026-12-11; 공중 적은 upstream PR #749 일부)
 

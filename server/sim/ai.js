@@ -338,6 +338,7 @@ function tickAlly(b, u, dt) {
       u.atkSpellExit = b.time + action + (attackClipOf(u)?.esc ?? 0);
     }
   }
+  b._buffCheck(u);   // its buff container's OnAbilityStart (battle/status.js _buffCheck)
   // the 10th field 1: this attack is the one an instant / charges skill waits for (`pending` — its kit strikes the skill's
   // cast as an attack: 鸿雪 S2, 塔露拉 S1, 塑心 S1, 妮芙 S2); the fields before it are filled (base, null, combat, first, signal).
   // A display field: the view sounds that strike as the cast's, a CastSkill without a mode's other attacks as the Default's
@@ -918,13 +919,15 @@ function storeEnergy(b, u, prof) {
  */
 export function enforceBlockCapacity(b, u) {
   const cap = u.alive && u.deployed ? u.s.blockCnt : 0;
-  let used = 0;
+  let used = 0, released = false;
   for (const e of u.blocking) used += e.blockWeight ?? 1;
   while (used > cap && u.blocking.length) {
     const e = /** @type {Unit} */ (u.blocking.pop());   // (the loop checks the length)
     if (e.blockedBy === u) { e.blockedBy = null; b._stealthSwitch(e); }   // a released 隐匿 enemy hides again later
     used -= e.blockWeight ?? 1;
+    released = true;
   }
+  if (released) b._buffCheck(u);   // OnOwnerBlockeeChanged (battle/status.js _buffCheck)
 }
 
 /**
@@ -1078,6 +1081,7 @@ export function performAttack(b, u, prof, targets, opts = null) {
     // ContinuouslyRangedHeal `_secondProjectileKey`) — its 'atk' events carry it, the swing (cast effects) does not
     if (typeof ctx.signal === 'string' && ctx.signal && !opts?.signal) opts = { ...opts, signal: ctx.signal };
   }
+  if (u._finishedBuffs) { b._buffCheck(u); if (!u.alive) return; }   // OnBeforeAttack (battle/status.js _buffCheck)
   u.lastAttackAt = b.time;
   u.stats.attacks++;
   const attackId = ++b._attackSeq; // every damage instance of this attack (all targets, splash, chain) carries it
@@ -1165,6 +1169,7 @@ export function performAttack(b, u, prof, targets, opts = null) {
     if (foe && prof.funnelMul) droneShots(b, u, prof, t, info);
   }
   if (b._hooks.attack) b.emit('attack', { attacker: u, targets, isSkill, spell: opts?.spell ?? 0 });
+  b._buffCheck(u);   // OnAfterAttack
   if (u.skill) u.skill.onAttackPerformed(targets, isSkill, !!(opts && opts.noAmmo));
   const afterAttack = prof.afterAttack;
   if (afterAttack) b._safe(() => afterAttack(b, /** @type {ProfiledUnit} */ (u), targets), 'profile.afterAttack', u);
@@ -2079,6 +2084,7 @@ export function enemyMode(b, e, mode = null, restartFsm = true) {
   if (e.swing) cutSwing(e);
   if (e.castSwing) { e.castLeft = 0; b._cutAttackStand(e); e.atkStandUntil = -Infinity; }
   e.castSwing = false;
+  b._buffCheck(e);   // OnUnitSwitchMode (battle/status.js _buffCheck)
   return true;
 }
 
@@ -2229,6 +2235,7 @@ function enemyStrike(b, e, radius, reach, own) {
     b.emit('enemyAttackStart', { enemy: e, targets });
     if (!e.alive || e.s.flags.stun) { cutSwing(e); return; }
   }
+  if (e._finishedBuffs) { b._buffCheck(e); if (!e.alive) return; }   // OnBeforeAbilitySpellOn (battle/status.js _buffCheck)
   // 麻痹 (ba.palsy): each stack interrupts one normal attack at its strike (the client's `Enemy.CanDoAbilitySpellOn` →
   // `FinishIfNot(PALSY)`: the cooldown runs on from the swing start). The `palsyTrigger` hook { enemy, buff, keep } fires
   // as it does (PRTS 真言 备注: "触发麻痹时" = the attack interrupted by 麻痹, not a stack gained): a handler may set `keep` —
@@ -2251,6 +2258,7 @@ function enemyStrike(b, e, radius, reach, own) {
     e.palsyUntil = b.time + PALSY_STOP;
     e.atkStandUntil = b.time + PALSY_STOP;
     b.fx('palsy', { x: e.x, y: e.y, id: e.id });
+    b._buffCheck(e);   // OnTriggerPalsy
     return;
   }
   if (b._hooks.beforeAttack) {
@@ -2259,6 +2267,7 @@ function enemyStrike(b, e, radius, reach, own) {
     targets = (ctx.targets || []).filter((t) => t && t.alive);
     if (!targets.length || !e.alive) return;
   }
+  if (e._finishedBuffs) { b._buffCheck(e); if (!e.alive) return; }   // OnBeforeAttack
   e.lastAttackAt = b.time;
   e.stats.attacks++;
   const attackId = ++b._attackSeq;
@@ -2289,6 +2298,7 @@ function enemyStrike(b, e, radius, reach, own) {
     } else hit(t);
   }
   if (b._hooks.attack) b.emit('attack', { attacker: e, targets, targetDeployments, isSkill: false });
+  b._buffCheck(e);   // OnAfterAttack
 }
 
 /**

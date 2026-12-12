@@ -1019,6 +1019,7 @@ export class SkillRuntime {
     if (this.cast && this.cast.mode !== 'replace' && this.cast.time != null) castFace(b, u, this.cast, this);
     this._call('onStart', { reason });
     if (b._hooks.skillStart) b.emit('skillStart', { unit: u, skill: this, reason });
+    b._buffCheck(u);   // OnSkillStart (battle/status.js _buffCheck)
     // bullets added in skillStart (拉特兰's round(ammo × (0.05 + 0.015 × layers)), 逃犯引渡手续, talents): the bar's full mark
     // (community report #35: the extra bullets sat above a full bar until fewer than the base count were left)
     if (this.active && this.ammoLeft > this.ammoMax) this.ammoMax = this.ammoLeft;
@@ -1269,6 +1270,7 @@ export class SkillRuntime {
     this._call('onStart', { reason: r.reason });
     if (this.spec.onStrike) this._call('onStrike', { reason: r.reason });
     if (b._hooks.skillStart) b.emit('skillStart', { unit: u, skill: this, reason: r.reason });
+    b._buffCheck(u);   // OnSkillStart
     if (this.active && !this.isTimed && !this.pending) this.end('instant');
     return true;
   }
@@ -1349,6 +1351,7 @@ export class SkillRuntime {
       if (t.action > 0) this._enterSkillState(t);
     }
     if (b._hooks.skillEnd) b.emit('skillEnd', { unit: u, skill: this, reason });
+    b._buffCheck(u);   // OnSkillFinish
     // (an instant cast with its effect still to come: the view's skill stays on until then — the impact of its hit is the skill's; _instantStrike)
     if (reason === 'instant' && this.spec.onStrike && this.cast?.mode === 'state' && this.cast.dur > 0) this._offPending = true;
     else if (this.kind !== 'passive') {

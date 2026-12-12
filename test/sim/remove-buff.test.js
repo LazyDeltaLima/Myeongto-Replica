@@ -110,6 +110,31 @@ test('finishBuff: off at once, its finish (status end, onRemove) at the unit\'s 
   checkInvariants(h.b);
 });
 
+test('finishBuff: every event of the unit\'s buff container ends a marked buff — the heal and damage it deals, a status on it, its kill (BuffContainer.On… → _CheckFinishedBuffs)', () => {
+  const h = makeBattle({
+    defs: { chess: { remove_a: chessRec({ id: 'remove_a', skill: null }), remove_b: chessRec({ id: 'remove_b', skill: null }) } },
+    units: [{ chessId: 'remove_a', row: 10, col: 4 }, { chessId: 'remove_b', row: 10, col: 5 }], content: 'none', autoFinish: false,
+  });
+  h.step();
+  const u = h.unit('remove_a'), v = h.unit('remove_b');
+  const ends = [];
+  // each case marks a buff on `u` and fires one event of u's buff container; the finish must come before any buff tick
+  const cases = [
+    ['heal it deals (OnAfterOutputHeal)', () => { v.hp = v.s.maxHp / 2; h.b.heal(u, v, 1); }],
+    ['damage it deals (OnCalculateDamage, OnAfterOutputDamage)', () => h.b.dealDamage(u, v, { amount: 1, type: 'true' })],
+    ['a status on it (OnOwnerAbnormalFlagDirty)', () => h.b.applyStatus(u, 'stun', { duration: 0.1, force: true })],
+    ['its kill (OnTargetKilled)', () => h.b.kill(v, u)],
+  ];
+  for (const [what, fire] of cases) {
+    h.b.addBuff(u, { key: 'test:mark', onRemove: () => ends.push(what) });
+    h.b.finishBuff(u, 'test:mark');
+    assert.equal(ends.at(-1) === what, false);
+    fire();
+    assert.equal(ends.at(-1), what, `${what} ends the marked buff at once — the cause: an engine event of the unit without _buffCheck (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」)`);
+  }
+  assert.deepEqual(h.b.errors, []);
+});
+
 test('a buff that runs out ends at the end of its unit\'s buff tick, after the other buffs ticked (Buff.OnTick → DecStackCntOrMarkFinish)', () => {
   const h = make(); h.step();
   const u = h.unit('remove_a');
