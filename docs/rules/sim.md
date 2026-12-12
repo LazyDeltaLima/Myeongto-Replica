@@ -1567,6 +1567,17 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     데이터: `attack_timing.py`가 모드의 Idle 짝 → 공격 클립 줄을 `mix`·`mixEnd`로(ThreePart 공격은 begin을 제 컴포넌트가 틀어 제외) → `build-data.mjs opAttackAnim` 초 단위 → `ai.js attackTiming`
     `rest`·`atkIdleAt`(쉬던 때부터, 공격 상태를 떠나면 `mixEnd` 뒤부터), 그 휘두름은 'swing' 8번째 칸 1(화면이 믹스 클립을 휘두름 안에 틂). 두 클라의 chararts 936개에 `acceptAllSource`·
     `illegal*` 줄은 없음. 전에는 시뮬이 믹스를 안 세어 그 휘두름이 0.1~0.167 × 배율초 일찍 쳤다. 재발 방지: `test/sim/mix-attack-begin.test.js`(전수, 셋을 목록으로).
+    **모드 전환도 트랙의 클립에서 믹스한다** (2026-12-12, 공식 클라에서 확인): 모드 전환은 클립을 틀지 않는다 — `UnitMode.OnActivate`·`OnInactivate`는 재능·능력만 붙이고 떼며, 모드 훅
+    (`SimpleUnitAnimatorHooker`)은 `PlayAnimation`이 부를 때 키를 바꾸고(`TryHookAnimation`) 막힌 짝(`_disableSwitchSettings`, `ValidateAnimSwitchable`)을 거를 뿐이다. 그래서 공격 상태에서 전환하면 트랙에는
+    지난 휘두름의 클립이 남아 있고 — 쿨다운보다 짧은 휘두름이 끝났으면 그 능력의 `_endAnimKey` 클립(`OnCastEnd`, 모드 훅을 거쳐 `Idle`·`Skill_2_Idle` 등) —, 새 모드의 첫 휘두름(재시작이면
+    `AttackState.OnEnter` → `_StartAttack(true)`, 아니면 다음 `OnTick`)이 그 클립에서 공격 클립으로 가는 스킨 줄의 믹스 클립을 먼저 튼다. 예: 아코르트(`char_4051_akkord`) S2 `Attack`·`Idle` →
+    `Skill_2_Loop` `Skill_2_Begin` 0.267초, 끝나면 `Skill_2_Loop`·`Skill_2_Idle` → `Attack` `Skill_2_End`; 치우바이(`char_4082_qiubai`) S3 `Attack` → `Skill_3_Loop` `Skill_3_Start`; 디아만테
+    (`char_499_kaitou`) S2 `Skill_Begin` 0.5초; 아스트젠(`char_135_halo`)·폰사이러스(`char_488_buildr`) S2와 아스트젠 더 라이트체이서(`char_1047_halo2`) S1은 끝날 때 휘두르던 중이면 `Skill_*_End`.
+    스킬 상태로 시전하는 스킬(`_switchToState` 1: 아스트젠 S2 등)은 상태가 끝나면 늘 IDLE로 가(`SkillState`의 끝은 모두 상태 1) `IdleState.OnEnter`가 새 모드의 Idle을 트므로 위 쉬다가 하는 휘두름과 같다.
+    데이터: `attack_timing.py`가 모드마다 끝 클립(`end`, `anim_keys.py`가 읽은 `_endAnimKey`)과 다른 모드의 공격·끝 클립에서 오는 줄(`mixFrom`) → `build-data.mjs opAttackAnim`(스켈레톤에 없는 믹스 클립은
+    뺌 — 리 `char_322_lmlee`의 `Skill_End`) → `ai.js`가 휘두름마다 트랙의 클립(`atkClip`, 끝난 뒤 `atkEnd`)을 적고 `attackTiming` `from`. 대체 시전·공격 그룹의 다른 능력이 남긴 클립은 모름(믹스 없음).
+    프라마닉스 더 프레리타(`char_1046_sbell2`)는 Default 공격이 클립 없는 능력이라 트랙이 `Idle`로 남는데 우리 기록은 클립을 가져 이 길을 타지 않음(「클립 없는 공격」 결정 뒤). 'swing' 8번째 칸은 그대로(이 믹스는 begin 표시 없음). [화면 미확인]
+    재발 방지: `test/sim/mix-attack-begin.test.js` 「a mode switch mid-swing」.
   - **한 공격의 둘째 발부터는 그 공격과 함께 사라진다** (2026-12-12, 공식 클라에서 확인): `MultiRangedAttack`·`MultiMeleeAttack`의 발들은 능력 코루틴 하나가 `_triggerDelta` 간격으로 낸다 → 시전이 끊기면(기절 등, 缴械, 스킬
     상태로 들어감, 모드 전환 — 그 모드의 스킬이 끝날 때도, 퇴각) 남은 발은 안 나간다. 이미 떠난 투사체는 그대로. 키트가 둘째 발을 예약할 때는 `battle.after`가 아니라 `ai.js laterSpell`을 쓴다(공격이 끊긴 횟수 `castCuts`와 공격 모드가
     그대로일 때만 냄): 팽 더 파이어 샤픈드 S1·올가 S1·팔라스 S1·헬라그 S1·S2·벨로네 S1·케이퍼 S2·오올헤약 S2·위셔델 S2 과부하·토가와 사키코. 전에는 쏘는 순간 움직일 수 있는지만 봐서, 짧은 기절이 그 사이 끝났거나

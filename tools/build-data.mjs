@@ -3523,14 +3523,23 @@ function opAttackAnim(ctx, charId, skillCount) {
   // after it (the skeleton's default mix is 0), at the swing's playback speed — the attack ability's key-table speed counts twice,
   // as for the OnAttack frame —, so a swing from rest strikes that much later (ai.js attackTiming `rest`); `mixEnd` the one back
   // to Idle, played at speed 1 as the unit leaves its attack state, during which a new swing follows it, not Idle
+  // `mixFrom` {source clip: s}: the same from another mode's attack or end clip, which a mode switch in the attack state leaves
+  // playing (ai.js attackTiming `from`); `end` the clip this attack leaves after a swing shorter than its cooldown (its
+  // `_endAnimKey`), kept only for an operator some record of which mixes from another mode's clip
+  const mixesFrom = (t.attack || []).some((ab) => ab?.mixFrom && Object.keys(ab.mixFrom).length);
   const mixBegin = (ab, clip, speed) => {
-    if (typeof ab?.mix !== 'string' || !ab.mix) return {};
     const len = (n) => {
       const d = sp.animations[n];
       if (!(typeof d === 'number' && d > 0)) throw new Error(`${charId}: the mix clip ${n} of its attack clip ${clip} (local-attack-timing.json) is not in the skeleton`);
       return d;
     };
-    return { mix: len(ab.mix) / (speed * speed), ...(ab.mixEnd ? { mixEnd: len(ab.mixEnd) } : {}) };
+    // (a row whose mix clip the skeleton lacks — 李's `Skill_End`, its skeleton has `Skill_3_End` — is left out, as the view
+    // leaves it: tools/assets/anim-keys.mjs; what the client does with it is not read)
+    const rows = Object.entries(ab?.mixFrom ?? {}).filter(([, n]) => sp.animations[n] > 0);
+    const from = rows.length ? { mixFrom: Object.fromEntries(rows.map(([src, n]) => [src, len(n) / (speed * speed)])) } : {};
+    const end = mixesFrom && typeof ab?.end === 'string' && ab.end ? { end: ab.end } : {};
+    if (typeof ab?.mix !== 'string' || !ab.mix) return { ...from, ...end };
+    return { mix: len(ab.mix) / (speed * speed), ...(ab.mixEnd ? { mixEnd: len(ab.mixEnd) } : {}), ...from, ...end };
   };
   // a ThreePart attack's first-attack begin clip (`begin` seconds, `esc` its `_escapeTime`): the key, else the clip the
   // renderer frames the attack with when the skin names it otherwise (德克萨斯: key Attack_Begin, clip Attack_Start)

@@ -978,6 +978,36 @@ def main():
                     out = next((m for src, dst, m in rows if m and src == clip and dst == idle), None)
                     if out:
                         a['mixEnd'] = out
+        # the clip a mode's attack leaves on the track (`end`: its `_endAnimKey`, renamed by the mode's pairs and the key table —
+        # AbstractAnimatedAbility.OnCastEnd plays it after a swing shorter than the cooldown) and the skin's mix clips into each
+        # mode's attack clip from another mode's attack or end clip (`mixFrom` {source clip: mix clip}): a mode switch in the
+        # attack state leaves that clip playing, so the new mode's swing opens on the mix (ai.js attackTiming `from`,
+        # docs/rules/sim.md 「일반 공격 타이밍」 스킨 믹스 클립)
+        rows = (mixes.get(cid) or {}).get('mix') or []
+        ends = (mixes.get(cid) or {}).get('ends') or {}
+        clips = []
+        for i, ab in enumerate(row.get('attack') or []):
+            if ab:
+                ab.pop('end', None)
+                ab.pop('mixFrom', None)
+            if not ab or not ab.get('anim'):
+                clips.append(None)
+                continue
+            name = names[i] if i < len(names) else None
+            pairs = (mixes.get(cid) or {}).get('pairs', {}).get(name) or {}
+            hooked = lambda k: table.get(cid, {}).get(pairs.get(k, k), pairs.get(k, k))  # noqa: E731
+            end = next((e for k, e in (ends.get(name) or {}).items() if k == ab['anim'] or pairs.get(k) == ab['anim']), None)
+            clips.append((ab.get('clip') or ab['anim'], hooked(end) if end else None))
+        for i, ab in enumerate(row.get('attack') or []):
+            if not clips[i] or ab.get('begin'):
+                continue
+            own = clips[i]
+            if own[1]:
+                ab['end'] = own[1]
+            other = {c for j, cj in enumerate(clips) if cj and j != i for c in cj if c} - set(own)
+            into = {src: m for src, dst, m in rows if m and dst == own[0] and src in other}
+            if into:
+                ab['mixFrom'] = dict(sorted(into.items()))
         # its 「Die」 key per mode (dead_keys) → the clip the skin's key table plays for it (a key the table does not name
         # plays itself, as the attack keys above)
         if isinstance(row.get('die'), dict) and cid in read:

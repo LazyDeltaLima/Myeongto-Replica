@@ -391,7 +391,7 @@ export function immuneSet(v, extra = null) {
 /**
  * normAttackAnim's record.
  * @typedef {{ dur: number, born?: number, hit: number | null, max: number, pre: number, wait: boolean, sel: number,
- *   face: number, begin: number, esc: number, mix?: number, mixEnd?: number, det: boolean, cont?: boolean, ranged?: AttackAnim | null, combat?: AttackAnim | null,
+ *   face: number, begin: number, esc: number, mix?: number, mixEnd?: number, mixFrom?: Record<string, number>, end?: string, clip?: string, det: boolean, cont?: boolean, ranged?: AttackAnim | null, combat?: AttackAnim | null,
  *   sub?: AttackAnim | null, noClip?: boolean, mode0?: any, modes?: Record<string, AttackAnim | null> }} AttackAnim
  */
 
@@ -429,6 +429,10 @@ export function normAttackAnim(a) {
     // the skin's mix clip (s) a swing from rest opens on and the one back to Idle (ai.js attackTiming `rest` / endSpell)
     ...(Number(a.mix) > 0 ? { mix: Number(a.mix) } : null),
     ...(Number(a.mixEnd) > 0 ? { mixEnd: Number(a.mixEnd) } : null),
+    // the mix clips (s) from another mode's attack / end clip a mode switch leaves playing, and this attack's end clip (ai.js attackTiming `from`)
+    ...(a.mixFrom && typeof a.mixFrom === 'object' ? { mixFrom: /** @type {Record<string, number>} */ (a.mixFrom) } : null),
+    ...(typeof a.end === 'string' && a.end ? { end: a.end } : null),
+    ...((a.mixFrom || a.end) && typeof a.clip === 'string' ? { clip: a.clip } : null),
     // a mode switch detaching the ability interrupts its cast (`_interruptAbilityOnDetach`; ai.js updateAlly)
     det: a.det === 1,
     // the switches of a skill's mode that do not restart the state machine: 1 into it, 2 back to Default (ai.js restartsFsm)

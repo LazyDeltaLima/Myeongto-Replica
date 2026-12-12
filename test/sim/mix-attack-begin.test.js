@@ -60,3 +60,38 @@ test('a swing from rest opens on the skin\'s mix clip and strikes that much late
   // (when an operator with such a row comes or goes, look at it: the rows are the skin's, tools/local-extract/attack_timing.py)
   assert.deepEqual([...new Set(seen)].sort(), ['char_1014_nearl2', 'char_377_gdglow', 'char_430_fartth'], 'the operators whose swing from rest opens on a mix clip');
 });
+
+// A mode switch in the attack state leaves the last swing's clip on the track (or its end clip, `_endAnimKey`, after a swing
+// shorter than its cooldown): the new mode's first swing opens on the skin's mix clip from it (data `attackAnim.*.mixFrom`).
+// 阿柯尔特 S2 (switch_mode, the state machine restarted: `AttackState.OnEnter` → `_StartAttack(true)`) cast mid-swing: `Attack`
+// → `Skill_2_Loop` through `Skill_2_Begin` — docs/rules/sim.md 「일반 공격 타이밍」 스킨 믹스 클립.
+test('a mode switch mid-swing: the new mode\'s first swing opens on the skin\'s mix clip from the cut swing\'s clip (阿柯尔特 S2)', () => {
+  const h = makeBattle({ defs: { enemies: { e_d: dummy } }, timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 }, captureNoisy: true,
+    units: [{ uid: 1, row: 10, col: 5, chessId: 'chess_char_2_15_a' }] });
+  h.step();
+  const u = h.unit(1);
+  for (let i = 0; i < Math.round(2 / h.b.dt); i++) h.step();
+  h.spawn('e_d', { pos: [10, 6] });
+  const next = () => {
+    for (let i = 0; i < Math.round(15 / h.b.dt); i++) {
+      h.events.splice(0);
+      h.step();
+      const e = h.events.find((x) => x[0] === 'swing' && x[1] === u.id);
+      if (e) return e;
+    }
+    return null;
+  };
+  assert.ok(next(), 'a Default swing');
+  for (let i = 0; i < Math.round(0.3 / h.b.dt); i++) h.step();
+  assert.ok(u.swing, 'mid-swing');
+  assert.ok(u.skill.activate('manual', { free: true }));
+  const rec = u.def.attackAnim.skills[1];
+  assert.ok(rec?.mixFrom?.Attack > 0, `the S2 mode's record mixes from the Default \`Attack\` (${JSON.stringify(rec?.mixFrom)})`);
+  const a = next(), iv = u.s.interval;
+  const scale = Math.min(Math.max(iv / rec.dur, 0.1), rec.max);
+  const want = Math.min(scale * rec.dur, (rec.mixFrom.Attack + rec.hit) * scale);
+  assert.ok(a && Math.abs(a[2] - want) < 0.0015,
+    `the first S2 swing strikes after the mix clip ${rec.mixFrom.Attack} s (${want} s, swung ${a?.[2]} s) — SpineAnimator.TryApplyCustomMixAnimSettings; server/sim/ai.js attackTiming \`from\`, docs/rules/sim.md 「일반 공격 타이밍」 스킨 믹스 클립`);
+  const b = next();
+  assert.ok(b && Math.abs(b[2] - Math.min(scale * rec.dur, rec.hit * scale)) < 0.0015, `the next S2 swing follows its own clip (${b?.[2]} s)`);
+});

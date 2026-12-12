@@ -146,6 +146,10 @@ export class Unit {
     this.atkSpell = 0;          // ai.js: the attack (1) / combat (2) state its swings run in, 0 none — the next is a first attack
     this.atkSpellExit = 0;      // ai.js endSpell: when a check with no target ends that state (last swing's end + _escapeTime)
     this.atkIdleAt = /** @type {number | null} */ (0);   // ai.js: from when its mode's Idle clip plays (at rest: a swing then opens on the skin's mix clip), null while it attacks
+    // ai.js: the clip its last swing left on the track — the attack clip, or its end clip (`_endAnimKey`) from `atkEndAt` —, from which a mode switch's swing may open on the skin's mix clip
+    this.atkClip = /** @type {string | null} */ (null);
+    this.atkEnd = /** @type {string | null} */ (null);
+    this.atkEndAt = /** @type {number | null} */ (null);
     this.faceTgt = /** @type {Unit | null} */ (null);        // the main target its latest swing turned it to (ai.js holdFaceTarget)
     this.faced = false;         // a swing turned it from its deploy direction; 'face' turns it back (ai.js faceIdle)
     this.lastAttackAt = -Infinity;

@@ -73,15 +73,18 @@ def skin_keys():
 
 
 def skin_mixes():
-    """{ charId: { 'mix': [[source clip, target clip, mix clip]], 'pairs': { mode name: { animKey: animKey } } } } of the operators'
-    default skins (`.cache/anim-keys.json`, anim_keys.py `skin.mix` — chararts `SpineAnimator._mixSettings` — and each mode's
-    `_replaceAnimPairs`; {} without it)."""
+    """{ charId: { 'mix': [[source clip, target clip, mix clip]], 'pairs': { mode name: { animKey: animKey } },
+    'ends': { mode name: { animKey: endAnimKey } } } } of the operators' default skins (`.cache/anim-keys.json`, anim_keys.py
+    `skin.mix` — chararts `SpineAnimator._mixSettings` —, each mode's `_replaceAnimPairs` and the `_endAnimKey` of its
+    abilities by their `_animKey`; {} without it)."""
     import json
     path = ROOT / '.cache/anim-keys.json'
     if not path.exists():
         return {}
     ops = json.loads(path.read_text(encoding='utf-8')).get('ops') or {}
-    return {c: {'mix': (v.get('skin') or {}).get('mix') or [], 'pairs': {m.get('name'): m.get('pairs') or {} for m in v.get('modes') or []}}
+    return {c: {'mix': (v.get('skin') or {}).get('mix') or [], 'pairs': {m.get('name'): m.get('pairs') or {} for m in v.get('modes') or []},
+                'ends': {m.get('name'): {a['key']: a['end'] for a in (m.get('abilities') or {}).values() if a.get('key') and a.get('end')}
+                         for m in v.get('modes') or []}}
             for c, v in ops.items()}
 
 

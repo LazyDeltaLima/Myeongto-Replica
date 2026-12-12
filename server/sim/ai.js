@@ -268,7 +268,11 @@ function tickAlly(b, u, dt) {
   // a first swing from rest — its mode's Idle clip playing (`atkIdleAt`; not a state the switch of its mode restarted mid-attack,
   // whose clip is still the attack's) — opens on the skin's mix clip (attackTiming `rest`)
   const rest = first && u.atkIdleAt != null && b.time + 1e-9 >= u.atkIdleAt;
-  const t = attackTiming(u, TIMING, first, prof._fortressMelee === false, null, rest);
+  // in its attack state the clip playing is the last swing's — its end clip once a swing shorter than the cooldown has played
+  // out (`atkEnd`, AbstractAnimatedAbility.OnCastEnd) —, which a mode switch leaves on the track: the new mode's swing opens on
+  // the skin's mix clip from it (attackTiming `from`)
+  const from = u.atkIdleAt == null ? (u.atkEnd && b.time + 1e-9 >= (u.atkEndAt ?? Infinity) ? u.atkEnd : u.atkClip) : null;
+  const t = attackTiming(u, TIMING, first, prof._fortressMelee === false, null, rest, from);
   // an attack a 'replace' cast took over that the kit plays as an attack override (spec.attack): `Character.get_attack` is
   // the registered replacement, the skill ability, so the swing is that ability's (replacementTiming) — not the attack's
   // clip, and no begin clip of the attack's ThreePart component; the cooldown stays the attack interval below
@@ -278,6 +282,11 @@ function tickAlly(b, u, dt) {
   u.atkIdleAt = null;
   u.atkMode = mode;
   u.atkSpellExit = b.time + t.action + (attackClipOf(u)?.esc ?? 0);
+  // the clip this swing leaves on the track (unknown — none — for a replace cast's, whose clip is the skill ability's)
+  const rec = repl ? null : attackClipOf(u);
+  u.atkClip = rec?.clip ?? null;
+  u.atkEnd = rec?.end && (t.action + 1e-9 < u.s.interval || rec.esc > 0) ? rec.end : null;
+  u.atkEndAt = b.time + t.action;
   u.atkCd = Math.max(u.atkCd, u.s.interval);
   const swingEv = ['swing', u.id, roundMs(t.strike), prof._fortressMelee ? 'none' : (prof.projectile || 'none')];
   const base = sk && sk.active && sk.spec?.baseClip ? 1 : 0;   // the Default clip while the skill is on (attackClipOf)
@@ -312,6 +321,7 @@ function tickAlly(b, u, dt) {
     }
     // that ability's own clip when it is not scaled to the attack interval (`_timeMode` FROM_ANIMATION): { strike, action, cooldown }, s
     if (c.timing) {
+      u.atkClip = null; u.atkEnd = null;
       strike = c.timing.strike; action = c.timing.action;
       swingEv[2] = roundMs(strike);
       offFrame = null;
@@ -366,6 +376,8 @@ function startReplacement(b, u, sk) {
   // (the cast takes the attack state's turn: the next normal attack is no first attack)
   u.atkSpell = u.atkSpell || (u.atkCombat ? 2 : 1);
   u.atkIdleAt = null;
+  u.atkClip = null;   // (another ability's clip: no mix is looked up from it — updateAlly `from`)
+  u.atkEnd = null;
   u.atkSpellExit = b.time + t.action;
   noteAttackEnd(b, u);
   u.atkCast = true;   // (`Character.get_attack` is the replacement: the attack state's cast all the same)
@@ -426,6 +438,8 @@ function startTurn(b, u, turn) {
   u.atkMode = attackModeOf(u);
   u.atkSpell = u.atkSpell || (u.atkCombat ? 2 : 1);
   u.atkIdleAt = null;
+  u.atkClip = null;   // (another ability's clip: no mix is looked up from it — updateAlly `from`)
+  u.atkEnd = null;
   u.atkSpellExit = b.time + action;
   u.atkCd = Math.max(u.atkCd, u.s.interval);
   noteAttackEnd(b, u);
@@ -811,10 +825,13 @@ function restartsFsm(u, from, to) {
  * @param {boolean} [ranged]
  * @param {import('./simdata.js').AttackAnim | null} [clip] another ability's timing record in place of the attack's (startTurn)
  * @param {boolean} [rest]
+ * @param {string | null} [from] the clip on the track in the attack state (updateAlly: the last swing's, or its end clip): a
+ *   swing whose clip the skin mixes into from it (`mixFrom` — another mode's attack or end clip a mode switch left playing)
+ *   strikes (mix + OnAttack) × scale in, at most the swing, as from rest; `begun` stays false (no begin of its own)
  * @returns {AttackTiming} game seconds into `out`; `sel` = `_selectTargetTiming`; `scale` (always written) = the swing's
  *   `m_animScale`, which also scales a MultiRangedAttack's `_triggerDelta`
  */
-export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false, clip = null, rest = false) {
+export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false, clip = null, rest = false, from = null) {
   let a = clip ?? attackClipOf(u);
   if (ranged && a?.ranged) a = a.ranged;
   out.begun = false;
@@ -845,6 +862,8 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
   if (rest && !(a.begin > 0) && a.mix > 0 && a.wait !== false && a.wait !== 0 && Number.isFinite(a.hit)) {
     out.strike = Math.min(out.action, (a.mix + Math.min(a.hit, a.dur)) * scale);
     out.begun = true;
+  } else if (from && !(a.begin > 0) && /** @type {number} */ (a.mixFrom?.[from]) > 0 && a.wait !== false && a.wait !== 0 && Number.isFinite(a.hit)) {
+    out.strike = Math.min(out.action, (/** @type {number} */ (a.mixFrom?.[from]) + Math.min(/** @type {number} */ (a.hit), a.dur)) * scale);
   }
   return out;
 }

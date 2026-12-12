@@ -2056,7 +2056,7 @@
       "hooks": [1,189,6900,2070,2070,2420,2605,34756,83,174,56,54,76,43174,0,119,129,51,1,83,0,9,81],
       "events": {"atk":2070,"deploy":57,"die":123,"dmg":2605,"engage":11,"face":55,"fx":730,"leak":51,"skill":110,"spawn":184,"status":9,"swing":2107,"voidHit":81},
       "fx": {"aoe":38,"burst":9,"dodge":81,"ebnhlzVolley":27,"haul":188,"kitHit":103,"mysticHeld":41,"mysticStore":107,"pull":96,"summon":40},
-      "snaps": "f1d41884 4c343dc1 694dfacc 6d255ed5 7b5d599c 9ea6d34c 45399644 774c42b1 462172b5 369a2b38 d7b7f097 b6f6a4b2 f5d7a4ec 30104e29 59eac8e0 fa47c6b4 cb6e3ce7 9ec8be6d 56f93fd8 b14d3992 d8a299de d9ce2151 49a9d2d3"
+      "snaps": "f1d41884 4c343dc1 694dfacc 6d255ed5 7b5d599c 0f087dbd fa9e8331 ec830b74 f3c076d8 f7d6b409 12f8f5f6 8e385127 cd140271 fba8a8f8 f2066c1d 6b7f3dd9 c66c33fe d8910048 3ba2e309 b711341b c2951013 c538d122 8d83ae80"
     },
     "diy-048": {
       "about": "5_diy1_b=jesca2/S1/002_jesca2 5_diy2_b=jesca2/S2/002_jesca2 5_diy1_b=jesca2/S3/002_jesca2 5_diy2_b=jesca2/S1/003_jesca2 5_diy1_b=jesca2/S2/003_jesca2 5_diy2_b=jesca2/S3/003_jesca2 6_diy1_a=jesca2/S1 6_diy2_a=jesca2/S2 6_diy1_a=jesca2/S3 6_diy2_b=jesca2/S1 6_diy1_b=jesca2/S2 6_diy2_b=jesca2/S3",
@@ -2143,7 +2143,7 @@
       "hooks": [1,191,6900,1354,1354,4289,4171,0,73,173,45,40,54,28904,0,64,168,100,1,78,0,0,8],
       "events": {"atk":1354,"deploy":23,"die":73,"dmg":4171,"engage":12,"face":32,"fx":135,"leak":100,"skill":85,"spawn":180,"status":5,"swing":1376,"voidHit":123},
       "fx": {"crit":23,"dodge":8,"ember":10,"shieldBreak":14,"summon":75,"telegraph":5},
-      "snaps": "242e9654 3c1f0b1a 83788a79 0e68c441 914b8da1 07cc1c9f 482b1a3c ee4d85d6 9939c2c8 a2dd56be a77d61cf 47c4299d 43828f3a 218039cc 0f1621fe adfe4f44 6ea55500 e27960d2 15a9d456 e62795e0 4ea863b7 25af1419 092384cb"
+      "snaps": "242e9654 3c1f0b1a 83788a79 0e68c441 914b8da1 49181a2e 3e329519 167a65d7 ee20d7b9 210fc82b f5d0401e a35b1e88 3fb1d267 689d6ef9 4c8f4c23 80a68a71 a5ffb641 fbf21ee7 a3f79a4b 882c371d 2b153702 6c2d175c 77d81006"
     },
     "diy-050": {
       "about": "5_diy1_b=bgsnow/S1/002_bgsnow 5_diy2_b=bgsnow/S2/002_bgsnow 5_diy1_b=bgsnow/S3/002_bgsnow 5_diy2_b=bgsnow/S1/003_bgsnow 5_diy1_b=bgsnow/S2/003_bgsnow 5_diy2_b=bgsnow/S3/003_bgsnow 6_diy1_a=bgsnow/S1 6_diy2_a=bgsnow/S2 6_diy1_a=bgsnow/S3 6_diy2_b=bgsnow/S1 6_diy1_b=bgsnow/S2 6_diy2_b=bgsnow/S3",
@@ -3672,7 +3672,7 @@
       "hooks": [1,133,6383,993,993,2832,2832,352,89,118,75,74,0,38909,99,0,72,29,1,89,0,0,0],
       "events": {"atk":1578,"castHit":56,"deploy":61,"die":89,"dmg":2728,"engage":12,"face":46,"fx":903,"heal":135,"leak":29,"skill":149,"spawn":128,"status":362,"swing":1043,"voidHit":443},
       "fx": {"aoe":56,"grow":248,"kitHit":456,"sleep":99,"summon":44},
-      "snaps": "56c5c1bd a8f6649f 53621575 1c95e16a 934f642a 3d4a186f ba24c9ad 6849740c 962a0b95 3f72078f 44525cb0 da3bc443 3fe5757a 563f9640 c79720a4 eecb5c33 9ebc5668 e65b28dd 65063b1f cfc0475e d47ec009 cbd6fce3"
+      "snaps": "56c5c1bd a8f6649f 53621575 1c95e16a 934f642a 2d94e8fe 9d38ff23 8de7955b 6a8744f2 6f5bd82c 381b3ed3 b9ef02a3 fb5fb7da 79fde5ff 6ec43d2b a212c5b8 401e765b afdf26ee d4a3cd00 527404f4 a64cb578 27b2713a"
     },
     "diy-083": {
       "about": "6_diy1_b=morphs/S1 6_diy2_b=morphs/S2 6_diy1_b=morphs/S3 6_diy2_b=morphs/S1/002_morphs 6_diy1_b=morphs/S2/002_morphs 6_diy2_b=morphs/S3/002_morphs",
@@ -3773,10 +3773,10 @@
         "enemy_1198_msfshu_2": [111,79,32,0,358],
         "enemy_9010_acpupp": [39,28,10,147425,484130]
       },
-      "hooks": [1,325,6900,1716,1716,5183,4008,949,244,310,37,35,0,18218,67,147,249,58,1,289,0,0,0],
-      "events": {"atk":2038,"castHit":27,"deploy":76,"die":252,"dmg":3821,"engage":40,"face":103,"fx":1923,"heal":326,"leak":58,"skill":72,"spawn":320,"status":475,"swing":1793,"voidHit":1505},
+      "hooks": [1,325,6900,1716,1716,5183,4008,949,244,310,37,35,0,18218,67,148,249,58,1,289,0,0,0],
+      "events": {"atk":2038,"castHit":27,"deploy":76,"die":252,"dmg":3821,"engage":40,"face":103,"fx":1923,"heal":326,"leak":58,"skill":72,"spawn":320,"status":476,"swing":1794,"voidHit":1505},
       "fx": {"aoe":38,"ember":82,"grow":762,"kitHit":485,"revive":14,"shieldBreak":213,"sleep":67,"summon":221,"telegraph":41},
-      "snaps": "e8375d9b bea33a54 36fd3057 51b84e1b 50c68b9a a8929fba 103c4808 be9f453c c4c7f30e 8824ea32 cfbde2cf dfe196a7 36537a7c 27a75684 bacd2c00 f2a5b1b4 a0cb7c64 d9a7fb13 f0c62bdb f73d0fe0 eaeedb18 165e23d1 b7fc0b8b"
+      "snaps": "e8375d9b bea33a54 36fd3057 51b84e1b 50c68b9a 1ea2b91c b4b3cde6 4e916cea fbb845b4 5d49260c 176198a9 f10d79b1 e34fbe00 f8e23a30 a70d12e4 cc01d950 96fbe6a0 53e6eed9 fb8f101d 50daf62a c1fccfa2 93b37ad3 15ed6abd"
     },
     "diy-summon-wang": {
       "about": "chen3/S1 wang/S3 token_10064_wang_stone1",
@@ -3995,7 +3995,7 @@
       "hooks": [1,87,5587,159,159,178,177,2,7,84,3,3,20,2216,19,11,78,75,1,7,0,0,1],
       "events": {"atk":159,"deploy":6,"die":9,"dmg":177,"engage":2,"fx":13,"leak":75,"skill":6,"spawn":84,"status":92,"swing":162,"voidHit":1},
       "fx": {"bombard":1,"bombardShell":1,"buff":2,"dodge":1,"evadeReady":2,"phase":1,"turnDir":5},
-      "snaps": "4050e248 912259f5 abf5448c 8e202f1b e28884e4 b74d9ade 5c5a3f47 a9799111 83d2c952 7165758d abd1e8b8 cbfc02db 05d3a594 0c826658 8933022c fdd6d27e 88c6a40d a66f1ea8 7b69c2b4"
+      "snaps": "4050e248 912259f5 abf5448c 8e202f1b e28884e4 1d19978b 4f873332 63d7e7f8 912b1c27 c71fad08 4e73adf9 89de24ee b5685c79 fb3fe775 bb6f2289 fa9de1c7 f0f27674 3b469bdd d1432379"
     },
     "diy-summon-bgsnow": {
       "about": "chen3/S1 bgsnow/S3 token_10026_bgsnow_subbow",
