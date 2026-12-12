@@ -33,7 +33,7 @@ import {
   ENEMY_FOLD_START, customMatchRows, CUSTOM_SP_FAMILIES, CUSTOM_SP_MIN_FAMILIES,
 } from '../../../shared/ruleset.js';
 import { BASE_LABELS, SP_SHORT, weightPct, fxVals } from './customSummary.js';
-import { borrowSeasons, fitCustomToSeason, lendableBoss, lendableStage, lendableType, sameField } from '../../../shared/seasonBorrow.js';
+import { borrowSeasons, fitCustomToSeason, lendableBoss, lendableEffect, lendableStage, lendableType, sameField } from '../../../shared/seasonBorrow.js';
 import { seasonInfo } from '../../../shared/seasons.js';
 import { modeIdFor, DIFFICULTIES, LARGE_SEATS, LARGE_MIN_PLAYERS, isGrade, gradeDifficulty, largeShareOf } from '../../../shared/constants.js';
 import { t, N_ } from '../../../shared/i18n.js';
@@ -178,10 +178,10 @@ const Sec = ({ title, sub, children }) => html`<section class="crx-sec">
 async function fitToSeason(rules, from) {
   const season = data.season();
   const lenders = borrowSeasons(season).map((sid) => [sid, data.seasonStore(sid)]).filter(([, st]) => st);
-  await Promise.all(lenders.flatMap(([, st]) => ['stages', 'factions', 'bosses'].map((n) => st.load(n))));
+  await Promise.all(lenders.flatMap(([, st]) => ['stages', 'factions', 'bosses', 'effects'].map((n) => st.load(n))));
   const own = Object.fromEntries(['bonds', 'bosses', 'stages', 'factions', 'config', 'effects'].map((n) => [n, data.getRaw(n)]));
-  /** @type {[string, { stages?: unknown, factions?: unknown, bosses?: unknown }][]} */
-  const foreign = lenders.map(([sid, st]) => [sid, { stages: st.getRaw('stages'), factions: st.getRaw('factions'), bosses: st.getRaw('bosses') }]);
+  /** @type {[string, { stages?: unknown, factions?: unknown, bosses?: unknown, effects?: unknown }][]} */
+  const foreign = lenders.map(([sid, st]) => [sid, { stages: st.getRaw('stages'), factions: st.getRaw('factions'), bosses: st.getRaw('bosses'), effects: st.getRaw('effects') }]);
   return fitCustomToSeason(rules, own, foreign, { season, from });
 }
 
@@ -417,11 +417,29 @@ const FX_FAMILIES = [
 ];
 
 /**
- * A season's ENEMY effect as the round editor shows it: its name, family, numeral and what it changes (the match's
- * own fold, shared/ruleset.js enemyEffectStep — `count`: its max_hp is a 补给线 share the 器物 hit-count keys skip).
- * @typedef {{ id: string, name: string, fam: string, roman: string, atk: number, hp: number, speed: number, aspdAdd: number, count: boolean }} FxInfo
+ * The ENEMY effects a round of the editor may take (effects.json as getRaw reads it): the season's own, then those only
+ * another public season has (maintainer request 2026-12-12, shared/seasonBorrow.js — marked `borrowed: <season>` as
+ * the match's data marks them once the room borrows them; their files are fetched, and the dialog re-renders when they
+ * arrive). An id both seasons have is the own season's record.
+ * @returns {Record<string, Bag>}
  */
-/** @param {unknown} raw effects.json as the data has it @returns {FxInfo[]} */
+function editorEffects() {
+  const out = { .../** @type {Record<string, Bag>} */ (data.getRaw('effects') || {}) };
+  for (const sid of borrowSeasons(data.season())) {
+    const st = data.seasonStore(sid);
+    st?.load('effects');
+    for (const [id, e] of Object.entries(st?.getRaw('effects') || {})) if (!Object.hasOwn(out, id) && lendableEffect(e)) out[id] = { ...e, borrowed: sid };
+  }
+  return out;
+}
+
+/**
+ * A season's ENEMY effect as the round editor shows it: its name, family, numeral and what it changes (the match's
+ * own fold, shared/ruleset.js enemyEffectStep — `count`: its max_hp is a 补给线 share the 器物 hit-count keys skip),
+ * and `season`, the season that lends it (null: the room's own).
+ * @typedef {{ id: string, name: string, fam: string, roman: string, atk: number, hp: number, speed: number, aspdAdd: number, count: boolean, season: string | null }} FxInfo
+ */
+/** @param {unknown} raw effects.json as the data has it (editorEffects) @returns {FxInfo[]} */
 function fxInfos(raw) {
   const buffs = enemyEffectBuffs(raw), supplyOf = enemySupplyBuff(raw);
   const all = raw && typeof raw === 'object' ? Object.entries(/** @type {Record<string, Bag>} */ (raw)) : [];
@@ -429,8 +447,10 @@ function fxInfos(raw) {
     const rawName = String(e.name ?? id);
     const fam = FX_FAMILIES.find((f) => rawName.startsWith(f.head)) ?? FX_FAMILIES[0];
     const f = enemyEffectStep(ENEMY_FOLD_START, id, buffs, supplyOf);
-    return { id, name: data.lookup('effects', id)?.name ?? rawName, fam: fam.id, roman: rawName.slice(fam.head.length).trim(),
-      atk: f.atk, hp: f.hp, speed: f.speed, aspdAdd: f.aspdAdd, count: fam.id === 'tac' && f.supplyHp !== 1 };
+    const season = typeof e.borrowed === 'string' ? e.borrowed : null;
+    const name = (season ? data.seasonStore(season)?.lookup('effects', id)?.name : null) ?? data.lookup('effects', id)?.name ?? rawName;
+    return { id, name, fam: fam.id, roman: rawName.slice(fam.head.length).trim(),
+      atk: f.atk, hp: f.hp, speed: f.speed, aspdAdd: f.aspdAdd, count: fam.id === 'tac' && f.supplyHp !== 1, season };
   });
 }
 
@@ -467,7 +487,7 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
   const [picking, setPicking] = useState(false);
   if (!mode) return null;
   const modes = config?.modes;
-  const rawFx = data.getRaw('effects');
+  const rawFx = editorEffects();
   const choices = data.get('choices');
   const schedule = data.getRaw('choices')?.schedule;
   const infos = fxInfos(rawFx);
@@ -715,7 +735,8 @@ function EffectPicker({ r, cur, infos, official, hasOfficial, prev, modes, onPic
   /** @param {FxInfo} f */
   const card = (f) => html`<button key=${f.id} type="button" class=${cx('crx-bond', 'crx-fxcard', cur === f.id && 'is-allow')} data-fx=${f.id}
       aria-pressed=${cur === f.id ? 'true' : 'false'} onClick=${() => onPick(f.id)}>
-    <span class="crx-bond__n">${f.name}${f.count ? html`<span class="crx-stage__tag">${t('计次型除外')}</span>` : null}</span><span class="crx-official">${fxVals(f)}</span>
+    <span class="crx-bond__n">${f.name}${f.count ? html`<span class="crx-stage__tag">${t('计次型除外')}</span>` : null}${f.season
+      ? html`<span class="crx-stage__tag" data-testid="custom-fx-season">${t(seasonInfo(f.season).name)}</span>` : null}</span><span class="crx-official">${fxVals(f)}</span>
   </button>`;
   const lead = html`<button type="button" class=${cx('crx-bond', 'crx-fxcard', cur === '' && 'is-allow')} data-fx="" aria-pressed=${cur === '' ? 'true' : 'false'} onClick=${() => onPick('')}>
       <span class="crx-bond__n">${t('无效果')}</span><span class="crx-official">${t('不加新效果')}</span></button>
@@ -752,7 +773,7 @@ function EffectPicker({ r, cur, infos, official, hasOfficial, prev, modes, onPic
  * @param {Rules} work @param {Bag} mode
  */
 function cumRows(work, mode) {
-  const modes = data.get('config')?.modes, effects = data.getRaw('effects');
+  const modes = data.get('config')?.modes, effects = editorEffects();
   return { off: customMatchRows(mode, modes, effects), cus: customMatchRows(mode, modes, effects, work.enemies, work.flow.rounds) };
 }
 

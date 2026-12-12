@@ -63,6 +63,7 @@ import { customDiffs, officialBans } from '../../../shared/ruleset.js';
 import { data, getMode } from '../data.js';
 import { pickedSeason, seasonFields, seasonName } from './season.js';
 import { seasonOf } from '../../../shared/seasons.js';
+import { customBorrowIds, lendableEffect } from '../../../shared/seasonBorrow.js';
 import { ModeCapsule, RoomSeats } from './modeCapsule.js';
 import { flashTitle, stopTitleFlash } from './titleFlash.js';
 
@@ -234,9 +235,13 @@ export function customFound(custom, difficulty, size, season) {
   const own = { stage: (/** @type {string} */ id) => st.lookup('stages', id), type: (/** @type {string} */ id) => st.get('factions')?.types?.[id] };
   /** @type {Record<string, (id: string) => { name?: string, hidden?: boolean } | null | undefined>} */
   const lookup = { bond: (id) => st.lookup('bonds', id), boss: (id) => st.lookup('bosses', id) ?? data.lendable('bosses', id),
-    stage: (id) => own.stage(id) ?? data.lendable('stages', id), type: (id) => own.type(id) ?? data.lendable('types', id), effect: (id) => st.lookup('effects', id) };
+    stage: (id) => own.stage(id) ?? data.lendable('stages', id), type: (id) => own.type(id) ?? data.lendable('types', id),
+    effect: (id) => st.lookup('effects', id) ?? data.lendable('effects', id) };
+  // a round's effect only another season has (shared/seasonBorrow.js): its record joins the room's for the values
+  const ownFx = st.getRaw('effects');
+  const lentFx = (customBorrowIds(custom)?.effects ?? []).filter((id) => !ownFx?.[id]).map((id) => [id, data.lendable('effects', id)]).filter(([, e]) => lendableEffect(e));
   const lines = customSummary(custom, { ...base, name: (kind, id) => lookup[kind](id)?.name || id, hidden: (id) => !!lookup.boss(id)?.hidden,
-    mode, modes: cfg?.modes, effects: st.getRaw('effects') });
+    mode, modes: cfg?.modes, effects: lentFx.length ? { ...Object.fromEntries(lentFx), ...ownFx } : ownFx });
   return { n: customDiffs(custom, base).length, lines: lines.map((l) => l.text), items: lines };
 }
 

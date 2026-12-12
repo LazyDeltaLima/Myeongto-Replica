@@ -33,7 +33,7 @@ test('the settings: bosses.extra names the leaders borrowed; one diff each; the 
   const c = sanitizeCustom({ bosses: { extra: ['boss_14', 'boss_11', 'bad id!', 'boss_11'] } });
   assert.deepEqual(c.bosses.extra, ['boss_11', 'boss_14']);
   assert.deepEqual(customDiffs(c), ['bosses.extra.boss_11', 'bosses.extra.boss_14']);
-  assert.deepEqual(customBorrowIds(c), { stages: [], types: [], bosses: ['boss_11', 'boss_14'] });
+  assert.deepEqual(customBorrowIds(c), { stages: [], types: [], bosses: ['boss_11', 'boss_14'], effects: [] });
   assert.equal(customBorrowIds(sanitizeCustom({})), null);
   assert.equal(borrowKey({ stages: ['a'], types: ['T'], bosses: [] }), 'a|T', 'no leaders: the key settings without them had');
   assert.equal(borrowKey(customBorrowIds(c)), '||boss_11,boss_14');

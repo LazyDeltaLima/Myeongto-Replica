@@ -1,12 +1,14 @@
 // shared/seasonBorrow.js — another season's battlefields, 特训敌人 types and leaders in a custom 规则 match (maintainer
 // request 2026-11-15: a 规程 match may draw 盟约's battlefields and the reverse; a 盟约 match may draw 规程's 特训敌人 types;
-// maintainer request 2026-11-25: the 最终攻势 / 隐秘核心 leaders one season lacks join the other's draw).
-// The settings name them (shared/ruleset.js `stages.extra`, `types.pick` 'allow' / 'force', `bosses.extra`); the match's data gets
+// maintainer request 2026-11-25: the 最终攻势 / 隐秘核心 leaders one season lacks join the other's draw; maintainer request
+// 2026-12-12: a round's enemy effect may be one only another season has — a 盟约 match may take 规程's ENEMY effects).
+// The settings name them (shared/ruleset.js `stages.extra`, `types.pick` 'allow' / 'force', `bosses.extra`, the rounds'
+// `enemies.rounds[r].fx`); the match's data gets
 // them from the public season that has them, through this one merge on both sides of a battle — the server's match
 // (server/match/Match.js) and the browser's data store and battle runner (public/js/data.js, battle/runner.js) — so
 // both simulate the same fields.
 //
-//   customBorrowIds(custom)                      what the settings ask for: { stages, types, bosses } or null
+//   customBorrowIds(custom)                      what the settings ask for: { stages, types, bosses, effects } or null
 //   borrowSeasons(season)                        the public seasons but `season`, the order they are searched in
 //   sameField(a, b)                              two stage records that play the same (the lists leave such a one out)
 //   borrowPlan(own, foreign, ids)                which season each asked id comes from (only the ids `own` lacks)
@@ -22,20 +24,23 @@
 // `bossId`: its field's routes, devices and escorts) and the enemies above; the match draws it beside the own leaders of
 // its group (server/match/gamedata.js bossWeights, roundCfg; its pool HP: bossBloodPoint). Borrowed battlefields, types
 // and leaders carry `borrowed: <season>`; a borrowed type never joins the own season's official draw
-// (server/match/waves.js keeps those to the own types).
+// (server/match/waves.js keeps those to the own types). A borrowed ENEMY effect is its season's effects.json record (its
+// season's numbers: an id both seasons have keeps the own record), folded as the own ones (shared/ruleset.js
+// customEnemyRows).
 
 import { SEASONS, seasonOf } from './seasons.js';
 import { sanitizeCustom, customBanLimits, CUSTOM_FIRST_HALF_STAGES } from './ruleset.js';
 
 /** The files a borrow changes. */
-export const BORROW_FILES = Object.freeze(['stages', 'enemies', 'factions', 'bosses', 'waves']);
+export const BORROW_FILES = Object.freeze(['stages', 'enemies', 'factions', 'bosses', 'waves', 'effects']);
 
 /** A data file or record read field by field. @typedef {Record<string, unknown>} Rec */
 /**
- * What custom settings borrow (customBorrowIds): stage ids, 特训敌人 type ids, leader ids (`bosses`: absent = none).
- * @typedef {{ stages: string[], types: string[], bosses?: string[] }} BorrowIds
+ * What custom settings borrow (customBorrowIds): stage ids, 特训敌人 type ids, leader ids, the rounds' ENEMY effect ids
+ * (`bosses`, `effects`: absent = none).
+ * @typedef {{ stages: string[], types: string[], bosses?: string[], effects?: string[] }} BorrowIds
  */
-/** A season's files a borrow plan reads (a file absent: nothing of its kind is borrowed from or for it). @typedef {{ stages?: unknown, factions?: unknown, bosses?: unknown }} PlanFiles */
+/** A season's files a borrow plan reads (a file absent: nothing of its kind is borrowed from or for it). @typedef {{ stages?: unknown, factions?: unknown, bosses?: unknown, effects?: unknown }} PlanFiles */
 
 /** @param {unknown} v @returns {v is Rec} */
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -51,24 +56,27 @@ export function borrowSeasons(season) {
 }
 
 /**
- * What custom settings ask of other seasons: the battlefields of `stages.extra`, the types picked 'allow' / 'force' and
- * the leaders of `bosses.extra` (one of the own season among them is left out by borrowPlan). Null when they ask for none.
+ * What custom settings ask of other seasons: the battlefields of `stages.extra`, the types picked 'allow' / 'force', the
+ * leaders of `bosses.extra` and the effects set on rounds (`enemies.rounds[r].fx`; one of the own season among them is
+ * left out by borrowPlan). Null when they ask for none.
  * @param {unknown} custom sanitized custom settings (shared/ruleset.js sanitizeCustom)
- * @returns {{ stages: string[], types: string[], bosses: string[] } | null}
+ * @returns {{ stages: string[], types: string[], bosses: string[], effects: string[] } | null}
  */
 export function customBorrowIds(custom) {
   const stages = strs(sub(custom, 'stages').extra).sort();
   const pick = sub(sub(custom, 'types'), 'pick');
   const types = Object.keys(pick).filter((k) => pick[k] === 'allow' || pick[k] === 'force').sort();
   const bosses = strs(sub(custom, 'bosses').extra).sort();
-  return stages.length || types.length || bosses.length ? { stages, types, bosses } : null;
+  const rounds = sub(sub(custom, 'enemies'), 'rounds');
+  const effects = [...new Set(strs(Object.values(rounds).map((o) => (isObj(o) ? o.fx : null))).filter((x) => x !== ''))].sort();
+  return stages.length || types.length || bosses.length || effects.length ? { stages, types, bosses, effects } : null;
 }
 
 /**
  * A string naming what `ids` asks for ('' = nothing): caches key on it (no leaders: the key of the settings before they
  * could borrow leaders). @param {BorrowIds | null} ids
  */
-export const borrowKey = (ids) => (ids ? `${ids.stages.join(',')}|${ids.types.join(',')}${ids.bosses?.length ? `|${ids.bosses.join(',')}` : ''}` : '');
+export const borrowKey = (ids) => (ids ? `${ids.stages.join(',')}|${ids.types.join(',')}${ids.bosses?.length ? `|${ids.bosses.join(',')}` : ''}${ids.effects?.length ? `|fx:${ids.effects.join(',')}` : ''}` : '');
 
 /**
  * A battlefield another season may lend: a field of a normal match (no 联防 `kind`) its own season draws (weight > 0),
@@ -130,17 +138,20 @@ export const lendableType = (t) => isObj(t) && t.involveRandom === true && !t.bo
  */
 export const lendableBoss = (b) => isObj(b) && typeof b.bossId === 'string' && Number(b.weight) > 0 && !b.borrowed;
 
+/** A round effect another season may lend: one of its ENEMY effects, never one it borrowed itself. @param {unknown} e an effects.json record */
+export const lendableEffect = (e) => isObj(e) && e.effectType === 'ENEMY' && Array.isArray(e.buffs) && !e.borrowed;
+
 /**
- * @typedef {{ stages: [string, string][], types: [string, string][], bosses: [string, string][], key: string }} BorrowPlan
- *   [id, the lending season] of each borrowed stage, type and leader; `key` names them all
+ * @typedef {{ stages: [string, string][], types: [string, string][], bosses: [string, string][], effects: [string, string][], key: string }} BorrowPlan
+ *   [id, the lending season] of each borrowed stage, type, leader and ENEMY effect; `key` names them all
  */
 
 /**
  * Which season lends each asked id the own season lacks: { stages: [[id, season]], types: [[type, season]], bosses:
- * [[leader, season]] }, the first season of `foreign` that has it — never a stage that plays as one of the own
- * (sameField); null when nothing is borrowed. Without an own bosses.json (`own.bosses`) no leader is borrowed: which
- * ones the own season has is unknown.
- * @param {PlanFiles} own the own season's stages.json / factions.json / bosses.json
+ * [[leader, season]], effects: [[effect, season]] }, the first season of `foreign` that has it — never a stage that
+ * plays as one of the own (sameField); null when nothing is borrowed. Without an own bosses.json (`own.bosses`) no
+ * leader is borrowed, without an own effects.json (`own.effects`) no effect: which ones the own season has is unknown.
+ * @param {PlanFiles} own the own season's stages.json / factions.json / bosses.json / effects.json
  * @param {[string, PlanFiles][]} foreign [season, files] in borrowSeasons order
  * @param {BorrowIds | null} ids customBorrowIds
  * @param {readonly string[]} [extraStages] lendableStage's extra ids
@@ -175,16 +186,27 @@ export function borrowPlan(own, foreign, ids, extraStages = []) {
       if (from) bosses.push([id, from[0]]);
     }
   }
-  if (!stages.length && !types.length && !bosses.length) return null;
+  /** @type {[string, string][]} */
+  const effects = [];
+  if (isObj(own?.effects)) {
+    const ownEffects = own.effects;
+    for (const id of ids.effects ?? []) {
+      if (Object.hasOwn(ownEffects, id)) continue;
+      const from = foreign.find(([, f]) => { const fe = sub(f, 'effects'); return Object.hasOwn(fe, id) && lendableEffect(fe[id]); });
+      if (from) effects.push([id, from[0]]);
+    }
+  }
+  if (!stages.length && !types.length && !bosses.length && !effects.length) return null;
   const list = (/** @type {[string, string][]} */ xs) => xs.map((x) => x.join('@')).join(',');
-  return { stages, types, bosses, key: `${list(stages)}|${list(types)}${bosses.length ? `|${list(bosses)}` : ''}` };
+  return { stages, types, bosses, effects,
+    key: `${list(stages)}|${list(types)}${bosses.length ? `|${list(bosses)}` : ''}${effects.length ? `|fx:${list(effects)}` : ''}` };
 }
 
 /**
  * One file of the own season with what `plan` borrows: `stages` gains the borrowed battlefields, `factions` the
  * borrowed types (and their entries), `bosses` the borrowed leaders, `waves` the lending seasons' wave templates of
  * those leaders (their `bossId`), `enemies` every record the own file lacks from the lending seasons (in `foreign`
- * order). Other files, and any file while `plan` is null, come back as they are; a changed file is a new object
+ * order), `effects` the borrowed ENEMY effects. Other files, and any file while `plan` is null, come back as they are; a changed file is a new object
  * (records shared, never written).
  * @param {string} name @param {unknown} ownFile @param {[string, unknown][]} foreignFiles [season, that season's same file]
  * @param {BorrowPlan | null} plan
@@ -205,6 +227,7 @@ export function borrowFile(name, ownFile, foreignFiles, plan) {
   };
   if (name === 'stages') return lent(plan.stages);
   if (name === 'bosses') return lent(plan.bosses);
+  if (name === 'effects') return lent(plan.effects);
   if (name === 'waves') {
     /** @type {Rec | null} */
     let out = null;
@@ -275,8 +298,8 @@ export function withBorrowed(own, foreign, ids, extraStages = []) {
  * within its range (customBanLimits); `stages.firstHalf` only where its data has those stages; `stages.extra` only
  * what another season lends it (borrowPlan: not its own, not one that plays as its own); `stages.ban` only its own
  * stages and those extra ones; `types.pick` 'ban' / 'force' of its own draw and 'allow' / 'force' of a type another
- * season lends; `enemies.rounds` effects (`fx`) only the season's ENEMY effects (shared/ruleset.js customEnemyRows), a
- * round left with no field dropped. `from` = the season the settings were made in (a share code says it): a type that season picked was its
+ * season lends; `enemies.rounds` effects (`fx`) only the season's ENEMY effects (shared/ruleset.js customEnemyRows)
+ * and those another season lends it (maintainer request 2026-12-12), a round left with no field dropped. `from` = the season the settings were made in (a share code says it): a type that season picked was its
  * own type, so another season does not turn it into a borrowed one — the pick is dropped, as the season's own types it
  * borrowed become its own picks ('force' kept, 'allow' = random). A file `own` lacks leaves its part as it is. The
  * match ignores whatever this drops (GameData keeps the ids its data knows and caps the ban counts), so a fitted ruleset
@@ -298,6 +321,7 @@ export function fitCustomToSeason(raw, own, foreign, { season, from = null } = {
   const stages = ownOf(own?.stages);
   const types = isObj(own?.factions) ? ownOf(own.factions.types) || {} : null;
   const ownBosses = ownOf(own?.bosses);
+  const effects = ownOf(own?.effects);
   const bonds = c.bonds;
   let { banCore, banAddon } = bonds;
   if (own?.config) {
@@ -310,11 +334,13 @@ export function fitCustomToSeason(raw, own, foreign, { season, from = null } = {
   const bondPick = isObj(ownBonds) ? Object.fromEntries(keep(Object.entries(bonds.pick), ([k]) => Object.hasOwn(ownBonds, k))) : bonds.pick;
   const bossBan = ownBosses ? keep(c.bosses.ban, (id) => Object.hasOwn(ownBosses, id)) : c.bosses.ban;
   // what another season lends: borrowPlan on the own records only (a room's borrowed ones are in a browser's view)
-  const lent = borrowPlan({ stages: stages || {}, factions: { types: types || {} }, ...(ownBosses ? { bosses: ownBosses } : {}) }, foreign,
-    { stages: c.stages.extra, types: Object.keys(c.types.pick).sort(), bosses: c.bosses.extra }, CUSTOM_FIRST_HALF_STAGES);
+  const fxIds = [...new Set(strs(Object.values(c.enemies.rounds).map((o) => o.fx)).filter((x) => x !== ''))].sort();
+  const lent = borrowPlan({ stages: stages || {}, factions: { types: types || {} }, ...(ownBosses ? { bosses: ownBosses } : {}), ...(effects ? { effects } : {}) }, foreign,
+    { stages: c.stages.extra, types: Object.keys(c.types.pick).sort(), bosses: c.bosses.extra, effects: fxIds }, CUSTOM_FIRST_HALF_STAGES);
   const lentStages = new Set((lent?.stages || []).map(([id]) => id));
   const lentTypes = new Set((lent?.types || []).map(([id]) => id));
   const lentBosses = new Set((lent?.bosses || []).map(([id]) => id));
+  const lentEffects = new Set((lent?.effects || []).map(([id]) => id));
   const bossExtra = ownBosses ? keep(c.bosses.extra, (id) => lentBosses.has(id)) : c.bosses.extra;
   const sameSeason = !from || !season || seasonOf(from) === seasonOf(season);
   let { firstHalf, extra, ban } = c.stages;
@@ -330,11 +356,10 @@ export function fitCustomToSeason(raw, own, foreign, { season, from = null } = {
       return sameSeason && lentTypes.has(k) && (v === 'allow' || v === 'force');
     }))
     : c.types.pick;
-  const effects = isObj(own?.effects) ? own.effects : null;
   /** @type {Record<string, import('./ruleset.js').CustomRound>} */
   const rounds = {};
   for (const [r, o] of Object.entries(c.enemies.rounds)) {
-    const ok = !effects || o.fx === undefined || o.fx === '' || (isObj(effects[o.fx]) && sub(effects, o.fx).effectType === 'ENEMY');
+    const ok = !effects || o.fx === undefined || o.fx === '' || (isObj(effects[o.fx]) && sub(effects, o.fx).effectType === 'ENEMY') || lentEffects.has(o.fx);
     if (!ok) dropped++;
     rounds[r] = ok ? o : Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'fx'));
   }

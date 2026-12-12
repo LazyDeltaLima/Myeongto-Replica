@@ -647,19 +647,25 @@ export function enemyEffectBuffs(effects) {
   };
 }
 
-/** A buff's enemy_exclude keys, sorted and joined. @param {EffectBuff | null | undefined} b */
-const excludeList = (b) => [...new Set(String(b?.bbStr?.enemy_exclude ?? '').split('|').filter(Boolean))].sort().join('|');
+/** A buff's enemy_exclude keys. @param {EffectBuff | null | undefined} b */
+const excludeKeys = (b) => new Set(String(b?.bbStr?.enemy_exclude ?? '').split('|').filter(Boolean));
 
 /**
- * Whether a max_hp buff of a season's effect is a 补给线 share (enemyEffectStep `supplyOf`): its enemy_exclude list is
- * the season's 补给线II (`aceffect_enemy_2_2`) one — the 器物 hit-count keys out (the engine takes the share back out of
- * them: archetypes.js `times`); without that effect, an HP-only buff.
+ * Whether a max_hp buff of a season's effect is a 补给线 share (enemyEffectStep `supplyOf`): its enemy_exclude list
+ * holds every key of the season's 补给线II (`aceffect_enemy_2_2`) one — the 器物 hit-count keys out (the engine takes the
+ * share back out of them: archetypes.js `times`); without that effect, an HP-only buff. Within a season the shares'
+ * lists are that list itself; another season's effect a custom match borrows (shared/seasonBorrow.js) lists its own
+ * season's 器物 too (规程's 补给线 lists 盟约's fifteen and six more).
  * @param {unknown} effects @returns {(b: EffectBuff) => boolean}
  */
 export function enemySupplyBuff(effects) {
   const ref = enemyEffectBuffs(effects)('aceffect_enemy_2_2').find((b) => b.key === 'enemy_attribute_mul' && b.bb?.max_hp != null);
-  const list = ref ? excludeList(ref) : null;
-  return (b) => (list == null ? b.bb?.atk == null : excludeList(b) === list);
+  const keys = ref ? [...excludeKeys(ref)] : null;
+  return (b) => {
+    if (keys == null) return b.bb?.atk == null;
+    const own = excludeKeys(b);
+    return keys.length ? keys.every((k) => own.has(k)) : own.size === 0;
+  };
 }
 
 /** A mode record as the round effects read it (config.json modes[id]). @typedef {{ type?: string, difficulty?: string, spRounds?: unknown, enemyScale?: Record<string, Record<string, number>>, enemyEffects?: Record<string, unknown> }} EffectMode */

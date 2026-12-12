@@ -185,7 +185,7 @@ export function createDataStore(opts = {}) {
   let seasonWork = Promise.resolve();
   /**
    * What the room's custom ruleset borrows from other seasons (setBorrow; shared/seasonBorrow.js): its BORROW_FILES
-   * (stages / enemies / factions / bosses / waves) read with the borrowed records, as the server's match reads them.
+   * (stages / enemies / factions / bosses / waves / effects) read with the borrowed records, as the server's match reads them.
    * Null = nothing.
    * @type {import('../../shared/seasonBorrow.js').BorrowIds | null}
    */
@@ -379,7 +379,7 @@ export function createDataStore(opts = {}) {
 
   /**
    * Another season's store (the same base, fetch and language; its own season's files and texts), created once; it
-   * tells this store's subscribers when its stages / enemies / factions arrive. Null inside a peer.
+   * tells this store's subscribers when its BORROW_FILES arrive. Null inside a peer.
    * @param {string} id
    */
   function seasonStore(id) {
@@ -418,13 +418,14 @@ export function createDataStore(opts = {}) {
     const seasons = borrowSeasons(season);
     const stores = seasons.map(seasonStore).filter(Boolean);
     const rawOf = (/** @type {string} */ n) => entries.get(n)?.value ?? null;
-    const inputs = [own, rawOf('stages'), rawOf('factions'), rawOf('bosses'), borrowKey(borrowIds), season,
-      ...stores.flatMap((st) => [st.getRaw('stages'), st.getRaw('factions'), st.getRaw('bosses'), raw ? st.getRaw(name) : st.get(name)])];
+    const inputs = [own, rawOf('stages'), rawOf('factions'), rawOf('bosses'), rawOf('effects'), borrowKey(borrowIds), season,
+      ...stores.flatMap((st) => [st.getRaw('stages'), st.getRaw('factions'), st.getRaw('bosses'), st.getRaw('effects'), raw ? st.getRaw(name) : st.get(name)])];
     const key = `${name}|${raw ? 1 : 0}`;
     const memo = borrowMemo.get(key);
     if (memo && memo.inputs.length === inputs.length && memo.inputs.every((v, i) => v === inputs[i])) return memo.value;
-    const plan = borrowPlan({ stages: rawOf('stages'), factions: rawOf('factions'), bosses: rawOf('bosses') },
-      stores.map((st, i) => [seasons[i], { stages: st.getRaw('stages'), factions: st.getRaw('factions'), bosses: st.getRaw('bosses') }]), borrowIds, CUSTOM_FIRST_HALF_STAGES);
+    const plan = borrowPlan({ stages: rawOf('stages'), factions: rawOf('factions'), bosses: rawOf('bosses'), effects: rawOf('effects') },
+      stores.map((st, i) => [seasons[i], { stages: st.getRaw('stages'), factions: st.getRaw('factions'), bosses: st.getRaw('bosses'), effects: st.getRaw('effects') }]),
+      borrowIds, CUSTOM_FIRST_HALF_STAGES);
     const value = borrowFile(name, own, stores.map((st, i) => [seasons[i], raw ? st.getRaw(name) : st.get(name)]), plan);
     borrowMemo.set(key, { inputs, value });
     return value;
@@ -586,8 +587,8 @@ export function createDataStore(opts = {}) {
      * @param {import('../../shared/seasonBorrow.js').BorrowIds | null} ids
      */
     setBorrow(ids) {
-      const next = ids && (ids.stages?.length || ids.types?.length || ids.bosses?.length)
-        ? { stages: [...ids.stages].sort(), types: [...ids.types].sort(), bosses: [...(ids.bosses ?? [])].sort() } : null;
+      const next = ids && (ids.stages?.length || ids.types?.length || ids.bosses?.length || ids.effects?.length)
+        ? { stages: [...ids.stages].sort(), types: [...ids.types].sort(), bosses: [...(ids.bosses ?? [])].sort(), effects: [...(ids.effects ?? [])].sort() } : null;
       if (borrowKey(next) === borrowKey(borrowIds)) return borrowWork;
       borrowIds = next;
       loadBorrowed();
@@ -608,10 +609,10 @@ export function createDataStore(opts = {}) {
     seasonStore,
     /**
      * What a custom ruleset may borrow, in the current locale: a stage record (`'stages'`), a 特训敌人 type (`'types'`,
-     * factions.json types) or a leader (`'bosses'`) of this season, else of the first other public season that has it
-     * (its files are fetched; the subscribers are told when they arrive) — the names of other seasons' battlefields,
-     * types and leaders outside a room that borrows them. Null while unknown.
-     * @param {'stages'|'types'|'bosses'} kind @param {string} id
+     * factions.json types), a leader (`'bosses'`) or a round's ENEMY effect (`'effects'`) of this season, else of the
+     * first other public season that has it (its files are fetched; the subscribers are told when they arrive) — the
+     * names of other seasons' battlefields, types, leaders and effects outside a room that borrows them. Null while unknown.
+     * @param {'stages'|'types'|'bosses'|'effects'} kind @param {string} id
      */
     lendable(kind, id) {
       const file = kind === 'types' ? 'factions' : kind;

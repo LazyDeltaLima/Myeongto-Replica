@@ -268,6 +268,7 @@ describe('custom round plan and curves', () => {
     const isSupply = enemySupplyBuff(effects);
     assert.equal(isSupply(fx('h2|a|h1')), true);
     assert.equal(isSupply(fx('a')), false, 'an HP-only buff the hit-count enemies take');
+    assert.equal(isSupply(fx('a|h1|h2|h9')), true, "another season's 补给线 (a borrowed effect) lists its own 器物 too");
     assert.equal(enemySupplyBuff({})(fx('a')), true, 'without 补给线II: every HP-only buff');
     assert.equal(enemySupplyBuff({})(fx('a', { atk: 1.1, max_hp: 1.2 })), false);
   });
