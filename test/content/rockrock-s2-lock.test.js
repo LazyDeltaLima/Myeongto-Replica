@@ -187,6 +187,7 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
     h.run(15);
     approx(scales.at(-1).scale, f.max * u.def.skill.bb.scale);
     u.skill.stop();
+    h.b._buffCheck(u);   // (the overload's finish: her next buff check after the skill's end — docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」)
     assert.deepEqual(u.profile.funnel, f);
     assert.ok(u.s.flags.stun, 'stopping during overload keeps the existing post-overload stun');
     done(h);

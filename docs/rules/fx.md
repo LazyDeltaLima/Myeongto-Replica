@@ -2620,8 +2620,9 @@
     `buff_01` + `[full_effect2]` `weapon_01` — 셋 다 스킬과 끝나는 파생 INFINITY 버프. 시뮬이 첫 상승·최대에 한 번씩 처치 타격에 `haini:up` / `haini:full`.
     전엔 스킬 버프 이름 규칙이 `buff_01`·`buff_02`를 스킬 시작부터 같이 틀었다 → `KIT_OWNED`. `life: 'skill'` 재생도 `tag`를 받아 뒤 계획의 `stop`이 끔.
   - 洛洛 S2: `rockr_s_2[overload]` ON_BUFF_FINISH가 그녀를 과부하 시간만큼 기절시키며 `rockr_stun_01`·`_02`를 만듦(스킬 설명 「技能结束后晕眩」 — 행의
-    IfTarget은 시뮬이 정함). `fxmap.js SKILL_EDGE`의 새 `if`: 계획의 스킬 깃발(`'overload'`의 `overDrones`)이 선 스킬의 끝에만, 그 키의 조건 뒤 행까지.
-    깃발은 `skill` off가 지우기 전에 읽음.
+    IfTarget은 시뮬이 정함). 2026-12-12부터 스킬 끝(`SKILL_EDGE`)이 아니라 그 버프의 끝 — 스킬 끝 다음 그녀의 버프 검사(`sim.md` 「버프 끝 표시와 다음
+    버프 검사」)에 시뮬이 내는 `kitHit` `rockr:ovf`(`kitofficial.js` `kitHit.rockr`, 소리 `rockr_overload_finish`도 같은 사건). `SKILL_EDGE`의 `if`(스킬 깃발이
+    선 스킬의 끝에만)는 쓰는 항목이 없어짐.
   - S9로 넘김: 流明 T2 준비 빛 `[enable]`(배치 순간·대기 끝 순간 둘 다 이벤트가 없음; 게다가 공식 charpack Talents/2의 `_passiveBuffs`가 배치 때
     `lumen_t_2[cooldown]`부터 붙여 첫 应急处理는 `duration` s 뒤 — 시뮬도 2026-10-24부터 그렇게, `sim.md` 「流明 应急处理는 배치마다 대기부터」; 준비 빛은 아래 아홉째 묶음), 引星棘刺 T1 心相 최대 연장(`projectile_extend` 4 =
     `_max` 4라 범위 안 다른 오퍼가 있는 동안 늘 — 주기 이벤트가 없어 보이는 버프로), 空弦 S2 튕김 꼬리(시뮬 투사체는 렌더에 안 보이고 튕길 때마다 비행

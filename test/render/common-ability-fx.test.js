@@ -13,6 +13,7 @@ import { castEnd, commonEffects, TALENT_ALWAYS, skillHeld, skillEdge } from '../
 import { PLAYS } from '../helpers/fxPlays.js';
 import { keyPlays } from '../helpers/fxBindings.js';
 import { liveOverCap } from '../../public/js/render/fxgame.js';
+import { kitOfficialPlan } from '../../public/js/render/fx/kitofficial.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MODES = JSON.parse(readFileSync(path.join(ROOT, 'tools/assets/local-char-modes.json'), 'utf8'));
@@ -120,12 +121,9 @@ test('fxgame.js starts them on deploy as pinned, non-buff entries ended by the u
   assert.match(SRC, /l\.tag === 'common' && l\.owner === id\) l\.inst\.stop\(true\)/);
 });
 
-test('洛洛 S2\'s end after an overload: rockr_stun_01 / _02 on her — only when the skill overloaded (SKILL_EDGE `if`, 2026-10-24, 묶음 S8)', () => {
+test('洛洛 S2\'s overload finish: rockr_stun_01 / _02 on her from its kitHit, not from the skill\'s end (2026-12-12; the finish is a buff check later)', () => {
   const plays = keyPlays();   // template rows
-  assert.deepEqual(skillEdge('char_4040_rockr', 1, 'end', null, plays), [], 'no overload: none');
-  assert.deepEqual(skillEdge('char_4040_rockr', 1, 'end', null, plays, new Set(['overDrones'])), ['rockr_stun_01', 'rockr_stun_02']);
-  assert.deepEqual(skillEdge('char_4040_rockr', 0, 'end', null, plays, new Set(['overDrones'])), [], 'S1 has none');
-  assert.deepEqual(skillEdge('char_4040_rockr', 1, 'end', ['rockr_stun_02'], plays, new Set(['overDrones'])), ['rockr_stun_02'], 'extracted only');
-  // the flags are read before the skill's end clears them
-  assert.match(SRC, /const flags = v\._fxSkillFlags\?\.size \? new Set\(v\._fxSkillFlags\) : null;/);
+  assert.deepEqual(skillEdge('char_4040_rockr', 1, 'end', null, plays, new Set(['overDrones'])), [], 'no skill-end edge');
+  assert.deepEqual(kitOfficialPlan('kitHit', { id: 1, k: 'rockr:ovf' }, 'rockr').play, [{ n: 'rockr_stun_01', on: 'op', life: 'once' }, { n: 'rockr_stun_02', on: 'op', life: 'once' }]);
+  assert.equal(kitOfficialPlan('kitHit', { id: 1, k: 'rockr:funnel' }, 'rockr'), null);
 });

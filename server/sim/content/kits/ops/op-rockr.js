@@ -29,8 +29,12 @@ export default {
   // progress when that interval changes, each hit with the trait's ramp
   // (MultiFunnelTrait.SetFunnelAtkScale: a new target starts over). Its `_maxHitNum` 1 is unused (`_hitNumType` 2, no limit).
   // 过载 (term ba.overdrive "技能进行到一半时触发额外效果"): the second half of the duration — ATK +atk and the funnel cap
-  // ×scale; when the skill ends she is stunned as long as the overload lasted. 立于磐石: ATK +atk per `interval` s on the
-  // field, up to max_stack_cnt stacks.
+  // ×scale (rockr_s_2[overload]). The skill's end finishes rockr_s_2[switch_mode] ('rockr:mode'), whose ON_BUFF_FINISH marks
+  // [overload] finished (FinishBuffsById: off at once); [overload] is the newer buff, so its own finish waits for her next
+  // buff check (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」) — there, if she stands (IfTarget), she is stunned as long
+  // as the overload existed up to its mark (AssignBuffExistingTimeIntoBlackboard: Buff.existingTime stops counting once
+  // finished), the funnel cap goes back, and rockr_stun_01 / _02 and rockr_overload_finish come (fx 'kitHit' 'rockr:ovf').
+  // 立于磐石: ATK +atk per `interval` s on the field, up to max_stack_cnt stacks.
   // S1 战术咏唱·γ型 (alt): ASPD +attack_speed; the target lock belongs to 自负此轭 only.
   char_4040_rockr: (bb, chess) => {
     const t = talentBb(chess, 0);
@@ -43,9 +47,21 @@ export default {
       d.rest = 0;
       unit.mem.rockLock = e;
     };
-    const endOverload = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
+    // rockr_s_2[overload] ON_BUFF_FINISH: ModifyFunnelMaxAtkScaleMultiplier back to 1, then (IfTarget alive) the stun for the
+    // time it existed and its effects / sound
+    const overloadFinish = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
       if (unit.mem.rockFunnel) { /** @type {Profile} */ (unit.profile).funnel = unit.mem.rockFunnel; unit.mem.rockFunnel = null; }
-      battle.removeBuff(unit, 'rockr:overload');
+      const over = unit.mem.rockOverFor;
+      unit.mem.rockOverFor = 0;
+      if (!unit.alive || !(over > 0)) return;
+      battle.applyStatus(unit, 'stun', { duration: over, source: unit });
+      battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'rockr:ovf' });   // rockr_stun_01 / _02, rockr_overload_finish
+    };
+    // rockr_s_2[switch_mode] ON_BUFF_FINISH: FinishBuffsById rockr_s_2[overload] — its existing time stops here
+    const modeFinish = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
+      if (!unit.findBuff('rockr:overload')) return;
+      unit.mem.rockOverFor = battle.time - unit.mem.rockOverAt;
+      battle.finishBuff(unit, 'rockr:overload');
     };
     const s2Sound = (/** @type {Unit} */ unit, /** @type {string} */ at) => (unit.mem.rockDrone && unit.skill?.active ? `rockr:${at}${unit.mem.rockOver ? 'o' : ''}` : null);
     return {
@@ -67,6 +83,7 @@ export default {
             unit.mem.rockDrone = { lock: null, at: 0, cd: 0, period: 0, rest: 0, key, mul,
               target: unit.trait.funnelTarget, scale: unit.trait.funnelScale };
             unit.mem.rockLock = null;
+            battle.addBuff(unit, { key: 'rockr:mode', onRemove: ({ battle: b, unit: u }) => modeFinish(b, u) });   // rockr_s_2[switch_mode]
           },
           onAttack({ battle, unit, targets }) {
             const d = unit.mem.rockDrone, t = targets?.[0];
@@ -78,7 +95,8 @@ export default {
               unit.mem.rockOver = true;
               const f = /** @type {Profile} */ (unit.profile).funnel;
               if (f) { unit.mem.rockFunnel = f; /** @type {Profile} */ (unit.profile).funnel = { ...f, max: f.max * num(bb.scale, 1) }; }
-              battle.addBuff(unit, { key: 'rockr:overload', mods: { atkPct: num(bb.atk) }, visible: true, tags: ['skill'] });
+              battle.addBuff(unit, { key: 'rockr:overload', mods: { atkPct: num(bb.atk) }, visible: true, tags: ['skill'],
+                onRemove: ({ battle: b, unit: u }) => overloadFinish(b, u) });
               battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id, k: 'rockr:ovs' }); // rockr_overload_start
             }
             const d = unit.mem.rockDrone;
@@ -108,12 +126,10 @@ export default {
               if (t) place(battle, unit, d, t, true);
             }
           },
-          endK: ({ unit }) => (unit.mem.rockOver ? 'rockr:ovf' : null),   // rockr_s_2[overload] ON_BUFF_FINISH → rockr_overload_finish
-          onEnd({ battle, unit, reason }) {
-            const over = unit.mem.rockOver ? battle.time - unit.mem.rockOverAt : 0;
+          onEnd({ battle, unit }) {
             const d = unit.mem.rockDrone;
             unit.mem.rockDrone = null;
-            endOverload(battle, unit);
+            battle.finishBuff(unit, 'rockr:mode');   // (its finish: the skill end's buff check, OnSkillFinish)
             if (d) {
               unit.trait.funnelTarget = d.target;
               unit.trait.funnelScale = d.scale;
@@ -121,7 +137,6 @@ export default {
             }
             unit.mem.rockOver = false;
             unit.mem.rockLock = null;
-            if (over > 0 && reason !== 'death' && unit.alive) battle.applyStatus(unit, 'stun', { duration: over, source: unit });
           },
         },
         'skcom_magic_rage[3]': { kind: 'duration', mods: { aspd: num(bb.attack_speed) } },

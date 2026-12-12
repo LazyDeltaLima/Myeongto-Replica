@@ -52,6 +52,31 @@ test('洛洛 S2 自负此轭: the data matches skill_table (lv 4 / 7), the stun 
   assert.equal(casts(), 2, 'recast 45 s after the end of the skill');
 });
 
+// docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」: the skill's end finishes rockr_s_2[switch_mode], whose ON_BUFF_FINISH marks the
+// newer rockr_s_2[overload] finished — off at once, its finish (stun, effects, sound) at her next buff check, not in the skill end
+test('洛洛 S2: the overload is off with the skill, its stun and rockr:ovf come at her next buff check (FinishBuffsById of a newer buff)', () => {
+  const h = makeBattle({
+    defs: { enemies: { e_dummy: dummy } }, units: [{ chessId: 'chess_char_2_10_a', row: 10, col: 4, carryState: { sp: 999 } }],
+    enemies: [{ key: 'e_dummy', pos: [10, 6] }], autoFinish: false, timeLimit: 200, hooks: ['statusApplied'],
+  });
+  const u = h.unit('chess_char_2_10_a');
+  h.runUntil(() => u.skill.active, 3);
+  h.runUntil(() => !!u.findBuff('rockr:overload'), 25);
+  const atk = u.s.atk;
+  h.runUntil(() => !u.skill.active, 25);
+  h.b.drainEvents();
+  const stuns = () => h.hooksOf('statusApplied').filter((c) => c.status === 'stun' && c.target === u);
+  assert.ok(!u.findBuff('rockr:overload'), 'the overload is off with the skill (marked finished)');
+  assert.ok(u.s.atk < atk, 'its ATK is gone at once');
+  assert.equal(stuns().length, 0, 'no stun in the skill end\'s own buff check');
+  h.b._buffCheck(u);
+  assert.equal(stuns().length, 1, 'stunned at her next buff check');
+  close(stuns()[0].duration, 20, 0.05, 'as long as the overload existed up to its mark');
+  const fx = h.b.drainEvents().filter((e) => e[0] === 'fx' && e[1] === 'kitHit' && e[4]?.k === 'rockr:ovf');
+  assert.equal(fx.length, 1, 'rockr_stun_01 / _02 and rockr_overload_finish with it');
+  assert.ok(!h.b.drainEvents().length && !u.findBuff('rockr:mode'));
+});
+
 test('frozen or stunned operators keep their natural SP recovery; 阻回 (noSp) still stops it; no cast while stunned', () => {
   const op = (id) => chessRec({ id, profession: 'SNIPER', rangeGrid: [[0, 0], [0, 1], [0, 2]], stats: { atk: 100 }, skill: { duration: 5, spCost: 30, initSp: 0, bb: { atk: 1 } } });
   const h = makeBattle({

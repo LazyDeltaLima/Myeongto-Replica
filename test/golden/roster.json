@@ -296,8 +296,8 @@
         "enemy_2010_csdcr": [1,1,0,1395,9600]
       },
       "hooks": [1,103,4136,663,663,1638,1608,831,83,90,38,37,0,27549,96,56,84,1,1,83,0,0,0],
-      "events": {"atk":835,"blk":1,"bounty":6,"castHit":3,"deploy":19,"die":89,"dmg":1539,"engage":7,"face":98,"fx":217,"heal":145,"leak":1,"skill":75,"spawn":97,"status":424,"swing":703,"voidHit":138},
-      "fx": {"counter":1,"drone":82,"enemySkill":7,"enemySkillEnd":1,"enemySkillHit":2,"explode":14,"expose":17,"overload":2,"parry":31,"phase":1,"shield":7,"shieldBreak":16,"sleep":8,"stacks":4,"summon":6,"telegraph":5,"zone":13},
+      "events": {"atk":835,"blk":1,"bounty":6,"castHit":3,"deploy":19,"die":89,"dmg":1539,"engage":7,"face":98,"fx":218,"heal":145,"leak":1,"skill":75,"spawn":97,"status":424,"swing":704,"voidHit":138},
+      "fx": {"counter":1,"drone":82,"enemySkill":7,"enemySkillEnd":1,"enemySkillHit":2,"explode":14,"expose":17,"kitHit":1,"overload":2,"parry":31,"phase":1,"shield":7,"shieldBreak":16,"sleep":8,"stacks":4,"summon":6,"telegraph":5,"zone":13},
       "snaps": "eeffb6f5 398f8e12 ea832a97 a05ef5e1 00e750e9 eae120ef 9152d8cc 1ca20f74 3e4fb182 69e15c6c e4513e2e f46a17cd 355ef064 cf3e7c58"
     },
     "roster-006": {

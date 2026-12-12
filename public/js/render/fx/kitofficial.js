@@ -779,6 +779,9 @@ export const KIT_OFFICIAL = {
     }),
   },
   kitHit: {
+    // (2026-12-12) 洛洛 S2: rockr_s_2[overload]'s finish (her buff check after the skill's end, when it overloaded and she
+    // stands — the sim's IfTarget) creates rockr_stun_01 / _02 on her (op-rockr.js 'rockr:ovf', also its sound)
+    rockr: cite('rockr_s_2[overload]', (o) => (o.k === 'rockr:ovf' ? { play: [once('rockr_stun_01'), once('rockr_stun_02')] } : null)),
     // (2026-11-12) 结城理 S3 俄耳甫斯: makoto[s3_heal_others] puts makoto_s3_2_be_healed (0.5 s, its heal ON_BUFF_FINISH) on each
     // ally it picks — ON_BUFF_START CreateEffect makoto_skill_03_p2_heal_01 on the ally (op-makoto.js 'makoto:heal', the first
     // entry of its `k`: the heal's sound follows it)

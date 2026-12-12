@@ -374,7 +374,7 @@ describe('buff and custom-trigger sounds (EN client buff templates → sfx.kit)'
     a.handleBattleEvents([['swing', 1, 0.3, 'bolt'], ['atk', 1, 2, 'bolt', null, null, null, null, 'rockr:atko'], ['dmg', 2, 50, 'arts', 0, 1, 0, 0, null, 'rockr:hito']]);
     for (const f of ['p_atk_elecwand_s.mp3', 'p_imp_elecwand_s.mp3']) assert.ok(a.played.some((p) => p.f === f), f);
     a.played.length = 0;
-    a.handleBattleEvents([['skill', 1, 0, null, null, 'rockr:ovf']]);
+    a.handleBattleEvents([['skill', 1, 0], ['fx', 'kitHit', 0, 0, { id: 1, k: 'rockr:ovf' }]]);   // (a buff check after the skill's end)
     assert.ok(a.played.some((p) => p.f === 'p_skill_elecwanddizzy.mp3'), 'overload finish');
   });
 
