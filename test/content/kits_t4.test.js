@@ -1217,18 +1217,23 @@ test('缄默德克萨斯: a kill by the deploy burst itself (redeploy) spends th
   checkInvariants(h.b);
 });
 
-test('寒芒克洛丝: dodged shots neither count towards the 40 hits nor stun', () => {
+// kroos2_s_2[warming] counts and kroos2_t_1[critical] stuns at the shooter's ON_CALCULATE_DAMAGE, which BattleFormula.CalculateDamage
+// runs before anything of the target (its dodge cancels the damage later): a dodged shot counts and its 中的 still stuns
+// (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」 크루스 더 킨 글린트)
+test('寒芒克洛丝: S2 counts a dodged shot towards the 40 hits, and its 中的 stuns as the damage is calculated', () => {
   const id = 'chess_char_4_06_a';
-  const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 60, hooks: ['statusApplied', 'dodge'], seed: 3 });
+  const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 60, hooks: ['statusApplied', 'dodge', 'damaged'], seed: 3 });
   h.step();
   const u = h.unit(id);
   const e = h.spawn('enemy_dummy', { pos: [10, 5] });
   h.b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1 } });
   assert.ok(u.skill.activate('test', { free: true }));
   h.run(6);
-  assert.ok(h.hooksOf('dodge').length >= 8, 'shots were fired and dodged');
-  assert.equal(u.mem.kroosHits ?? 0, 0);
-  assert.equal(h.hooksOf('statusApplied').filter((c) => c.status === 'stun').length, 0);
+  const dodged = h.hooksOf('dodge').length;
+  assert.ok(dodged >= 8, 'shots were fired and dodged');
+  assert.equal(u.mem.kroosHits, dodged, 'every dodged shot counted (kroos2_s_2[warming] ON_CALCULATE_DAMAGE)');
+  assert.ok(h.hooksOf('statusApplied').some((c) => c.status === 'stun' && c.target === e), 'a 中的 roll stuns though the shot is dodged');
+  assert.equal(h.hooksOf('damaged').filter((c) => c.source === u && c.target === e && c.amount > 0).length, 0, 'no shot landed');
 });
 
 test('星熊 战术装甲: blocks about a quarter of every damage type (hsguma_e_002_t `_filterDamageType` false)', () => {

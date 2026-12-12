@@ -70,13 +70,23 @@ function nearl2(bb, chess, def) {
         const hits = Math.floor(num(bb.times));
         if (hits > 0) battle.addBuff(unit, { key: 'nearl2:shield', shieldHits: hits, duration: dur, visible: true });
       },
+      // The withdraw is nearl2_s_2[withdraw] (or [withdraw][combo]), made at her deployment by the skill's extra ability
+      // (OccupyZero `nearl2_s_2[end]`, attached by BasicSkill.OnBorn before AppearSkill casts the skill buff): older than
+      // nearl2_s_2, so the skill buff's end marks it and it ends in that same buff check — at the skill's end. Its end
+      // (ON_BUFF_FINISH) is a card buff (CreateCardBuff UNTIL_NEXT_SPAWN, the ratio respawn_time) and then the Withdraw;
+      // leaving the field before that (a knock-out) ends it too (Entity.OnFinish → BuffContainer.Clear), so the card buff
+      // also lengthens that redeploy (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」)
       onEnd({ battle, unit, reason }) {
         battle.removeBuff(unit, 'nearl2:shield');
-        if (reason !== 'duration' || !live(unit)) return;
+        const leaving = reason === 'death';
+        if (reason !== 'duration' && !leaving) return;
+        if (!leaving && !live(unit)) return;
         const combo = unit.mem.nearl2Combo;
-        battle.retreat(unit, { reason: 'retreat', dying: true });
         const mul = combo ? num(bb['nearl2_s_2[withdraw][combo].respawn_time'], 1) : num(bb.respawn_time, 1);
-        if (Number.isFinite(unit.respawnAt) && mul !== 1) unit.respawnAt = battle.time + (unit.respawnAt - battle.time) * mul;
+        // the card buff: read as the redeploy timer starts (battle/deploy.js _remove), gone at her next deployment
+        if (mul !== 1) battle.addBuff(unit, { key: 'nearl2:respawn', mods: { redeployMul: Math.max(0, mul) }, persist: true, allowDead: true });
+        if (leaving) return;
+        battle.retreat(unit, { reason: 'retreat', dying: true });
         battle.fx('disappear', { x: unit.x, y: unit.y, id: unit.id, combo });
       },
     },
@@ -106,7 +116,11 @@ function nearl2(bb, chess, def) {
       },
     },
     install(battle, unit) {
-      if (sid === 'skchr_nearl2_2') lastOps.map = ensureDeployTracker(battle);
+      if (sid === 'skchr_nearl2_2') {
+        lastOps.map = ensureDeployTracker(battle);
+        // S2's card buff (UNTIL_NEXT_SPAWN) ends as she is deployed again
+        battle.on('deploy', ({ unit: u }) => { if (u === unit) battle.removeBuff(unit, 'nearl2:respawn'); }, { owner: unit });
+      }
       if (standVal > 0) {
         battle.on('deploy', ({ unit: u }) => { if (u === unit) unit.mem.nearlStood = false; }, { owner: unit });
         battle.on('fatal', (ctx) => {

@@ -3,6 +3,7 @@
 
 import { num, tbb, batFlat, skillActive, isSel, alt, withDefaults } from '../shared/tier4.js';
 /** @import { KitFns } from '../shared/tier1.js' */
+/** @import { Unit } from '../../../units.js' */
 
 export default withDefaults({
   // ===== 寒芒克洛丝 (fastshot) S2 封喉 — double shot → 4 shots after 40 hits; talent 中的 (20 % ×1.5 + 0.2 s stun)
@@ -31,12 +32,28 @@ export default withDefaults({
         },
       },
       talents: [{ install(battle, unit) {
-        // 中的: the ×1.5 is applied before mitigation; the stun (and the S2 "击中目标" count) only for shots that landed. Outside
-        // her skills it is the Default mode's talent ability (charpack Modes/Default/Body/Talents/1 `_isModeTalent`, `_probKey`
-        // prob: its own arrow projectile_chr_kroos2_2), which the client casts instead of the attack — rolled as the swing
-        // starts, the swing and its arrow carry 'T.1'; in her skill modes a buff template rolls it as the damage is calculated
-        // (kroos2_t_1[critical] ON_CALCULATE_DAMAGE Dice) — rolled at the hit
+        // 中的: the ×1.5 is applied before mitigation. Outside her skills it is the Default mode's talent ability (charpack
+        // Modes/Default/Body/Talents/1 `_isModeTalent`, `_probKey` prob: its own arrow projectile_chr_kroos2_2), which the
+        // client casts instead of the attack — rolled as the swing starts, the swing and its arrow carry 'T.1', the stun only
+        // for an arrow that landed; in her skill modes a buff template rolls it as the damage is calculated
+        // (kroos2_t_1[critical] ON_CALCULATE_DAMAGE: Dice → AtkScaleUp → CreateBuff stun and the effect on the target) — all at
+        // the hit, before the target's dodge or a cancel. S2's count is the same event: the S2 mode's passive buff
+        // kroos2_s_2[warming] (charpack Modes/S2 GeneralAbilities) adds a [warming_counter] stack at each ON_CALCULATE_DAMAGE,
+        // and the 40th switches to the 4-shot mode (CheckUnitCurrentMode 2 → SwitchMode 3) and ends [warming]
         const crits = new WeakSet();
+        /** @param {Unit} target */
+        const stunHit = (target) => {
+          if (target.alive) battle.applyStatus(target, 'stun', { duration: num(t0.stun, 0.2), source: unit });
+          // `by`: the shooter (docs/SIM.md; the sounds of a T.1 shot ride on its 'swing' / 'atk', `k` above)
+          battle.fx('crit', { x: target.x, y: target.y, id: target.id, by: unit.id });
+        };
+        /** S2: one more counted hit; the 40th turns the double shot into 4 shots */
+        const countHit = () => {
+          if (!S2 || !skillActive(unit) || (unit.mem.kroosHits ?? 0) >= need) return;
+          unit.mem.kroosHits = (unit.mem.kroosHits ?? 0) + 1;
+          // 4 shots from now: charpack mode S2_Sub (Skill_Loop_2), a model form ending with the skill (render/units.js FORMS)
+          if (unit.mem.kroosHits === need) { unit.atkSub = true; unit.form = 'quad'; battle.fx('quadShot', { x: unit.x, y: unit.y, id: unit.id, form: 'quad' }); }
+        };
         battle.on('swing', (c) => {
           if (c.unit !== unit || c.isSkill || !battle.rng.chance(num(t0.prob, 0.2))) return;
           c.signal = 'T.1';
@@ -46,20 +63,14 @@ export default withDefaults({
         }, { owner: unit });
         battle.on('hit', (c) => {
           if (c.source !== unit || !c.dmg.isAttack || c.target.side !== 'enemy') return;
-          if (c.dmg.signal === 'T.1' || (c.dmg.isSkill && battle.rng.chance(num(t0.prob, 0.2)))) { c.dmg.mul *= num(t0.atk_scale, 1.5); crits.add(c.dmg); }
+          if (c.dmg.signal === 'T.1') { c.dmg.mul *= num(t0.atk_scale, 1.5); crits.add(c.dmg); }
+          else if (c.dmg.isSkill && battle.rng.chance(num(t0.prob, 0.2))) { c.dmg.mul *= num(t0.atk_scale, 1.5); stunHit(c.target); }
+          countHit();
         }, { owner: unit });
         battle.on('damaged', (c) => {
-          if (c.source !== unit || !c.dmg || !c.dmg.isAttack || c.target.side !== 'enemy') return;
-          if (S2 && skillActive(unit)) {
-            unit.mem.kroosHits = (unit.mem.kroosHits ?? 0) + 1;
-            // 4 shots from now: charpack mode S2_Sub (Skill_Loop_2), a model form ending with the skill (render/units.js FORMS)
-            if (unit.mem.kroosHits === need) { unit.atkSub = true; unit.form = 'quad'; battle.fx('quadShot', { x: unit.x, y: unit.y, id: unit.id, form: 'quad' }); }
-          }
-          if (!crits.has(c.dmg)) return;
+          if (c.source !== unit || !c.dmg || !crits.has(c.dmg)) return;
           crits.delete(c.dmg);
-          if (c.target.alive) battle.applyStatus(c.target, 'stun', { duration: num(t0.stun, 0.2), source: unit });
-          // `by`: the shooter (docs/SIM.md; the sounds of a T.1 shot ride on its 'swing' / 'atk', `k` above)
-          battle.fx('crit', { x: c.target.x, y: c.target.y, id: c.target.id, by: unit.id });
+          stunHit(c.target);
         }, { owner: unit });
       } }],
     };

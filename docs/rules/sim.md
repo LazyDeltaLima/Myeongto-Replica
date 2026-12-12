@@ -3433,6 +3433,17 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   `AssignBuffExistingTimeIntoBlackboard`의 `Buff.existingTime`이라 끝 표시까지 있던 시간(`Buff.OnTick`은 끝난 버프의 시간을 더하지 않음, 공식 클라에서
   확인) —, 드론 상한 배율이 돌아가고(`ModifyFunnelMaxAtkScaleMultiplier`), `rockr_stun_01`·`_02`와 소리 `rockr_overload_finish`(`kitHit` `rockr:ovf`).
   전에는 모두 스킬 끝 그 자리에서(기절은 `onEnd`, 소리는 스킬 꺼짐 사건 `endK`, 이펙트는 렌더의 스킬 끝).
+  니어 더 래디언트 나이트(`char_1014_nearl2`) S2 철수 — 끝 표시 꼴이지만 시각은 그대로 스킬 끝이다: 철수 버프 `nearl2_s_2[withdraw]`(앞 오퍼레이터가
+  【카시미어】면 `[withdraw][combo]`)는 스킬 프리팹의 덧붙은 능력(`AppearSkill._extraAbilities` = `OccupyZero` 패시브 버프 `nearl2_s_2[end]`, 그 시작이 만듦)이
+  배치 때 `BasicSkill.OnBorn`에서 먼저 붙고, 스킬 버프 `nearl2_s_2`는 그 뒤 `AppearSkill.OnBorn`의 `UseSkill`이 붙인다(공식 클라에서 확인) — 철수 버프가 더
+  오래되어, 스킬 버프의 끝이 끝 표시하면 같은 검사에서 끝난다. 그 끝(ON_BUFF_FINISH)은 카드 버프(`CreateCardBuff` `UNTIL_NEXT_SPAWN`, 비율 `respawn_time`)
+  다음 `Withdraw`. 스킬 동안 쓰러져도 떠날 때(`Entity.OnFinish` → `BuffContainer.Clear`) 철수 버프의 끝이 돌아 카드 버프가 생기고, 재배치 타이머는 그 뒤
+  `Deck.Card.OnRecycle`에서 잡히므로 그 재배치도 ×1.25(연계면 ×1)다 — 우리 키트 버프 'nearl2:respawn'(`redeployMul`, 다음 배치 때 지움; 전에는 스킬 끝
+  철수에만 배율, 쓰러지면 ×1). 크루스 더 킨 글린트(`char_1021_kroos2`) S2 — 끝 표시(`[warming_counter]`의 `FinishBuffsById` `[warming]` → 그 끝이
+  `[warming_counter]`를 끝냄)는 끝 사건이 없는 셈 버프뿐이라 옮길 것이 없다. 대신 같은 템플릿에서: 40타 셈은 S2 모드의 패시브 버프 `kroos2_s_2[warming]`이
+  그녀의 ON_CALCULATE_DAMAGE마다 한 층, 스킬 모드의 「中的」(`kroos2_t_1[critical]`)도 ON_CALCULATE_DAMAGE에서 주사위 → 공격력 배율 → 대상 기절·이펙트 —
+  `BattleFormula.CalculateDamage`는 쏜 쪽의 `OnCalculateDamage`를 대상 쪽보다 먼저, 취소 여부를 보지 않고 부르므로(공식 클라에서 확인) 회피된 화살도
+  세고 기절시킨다(우리 `hit`; 전에는 맞은 화살만 `damaged`에서 — upstream 그대로). 스킬 밖 「中的」은 따로 고르는 공격 능력의 화살이라 그대로 맞은 화살만.
 - 방패가 깨질 때(2026-12-12, 공식 클라에서 확인 — 버프 템플릿의 ON_TAKE_DAMAGE `BlockDamage` → `FinishBuff`): 다 쓴 방패(남은 횟수·양이 0, 수정자·깃발 없음)는
   `damage.js absorbShields`가 끝 표시만 한다 — 상태 끝과 `onRemove`(ON_BUFF_FINISH)는 그 피해의 받은 피해 훅(`damaged` = `OnTakeDamage`) 뒤 검사에서
   (HP가 0이 되면 그 앞의 `fatal` 검사), 전에는 흡수하는 그 자리에서. 같은 그래프에서 깨진 뒤 바로 도는 노드는 버프의 `onBreak`(흡수가 끝난 뒤 그 자리):
@@ -3446,7 +3457,7 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   ② 엔진에 사건이 없는 버프 그릇 사건(배치·자리 이동 `OnOwnerBorn`·`OnOwnerLocate` — 새로 서는 유닛이나 버프를 다 지우는 이동이라 기다리는 끝이 없음, 부활
   `OnOwnerReborn`·소환물 모드 전환 `allyMode` 등 키트가 하는 사건)은 검사하지 않는다 — 끝은 늦어도 그 유닛의 다음 버프 틱. ③ `removeBuff`를 쓰는 키트 가운데
   공식 끝이 `FinishBuffsById`·`FinishBuff`인데 끝 사건(소리·이펙트·다른 버프)을 그 자리에서 내는 것 — 위 키트와 방패 말고는 아직 옮기지 않았다(남은 일, bundles 줄:
-  니어 더 래디언트 나이트 S2 철수, 크루스 더 킨 글린트 S2, 슈 S3, 적 템플릿). 블레이즈 디 이그나이팅 스파크 재능 되살아남의 기절은 끝 사건이 아니다 —
+  슈 S3, 적 템플릿). 블레이즈 디 이그나이팅 스파크 재능 되살아남의 기절은 끝 사건이 아니다 —
   `blaze2_t_2[reborn_state][trigger]`(HP 가득)가 능력 `blaze2[to_default_state]`를 바로 시전하고 그 블랙보드를 `CauseStun`에 넘김; 끝 사건은
   `blaze2_switchbegin[inv]`의 `OnRallyPointLikeReborn`(전역·덱 버프를 다시 붙임)뿐이고, 우리는 쓰러질 때 버프를 지우지 않아 다시 붙일 것이 없다(쓰러질 때의
   `ClearAllBuffs`는 bundles 줄).
@@ -3457,7 +3468,8 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
 - 재발 방지: `test/sim/remove-buff.test.js` 「finishBuff: off at once …」·「finishBuff: every event of the unit's buff container …」·「finishBuff from a finish …」·「a buff that runs out ends at
   the end of its unit's buff tick …」, `test/content/op_lmlee.test.js` 「S2 驱凶辟邪 bursts early」, `test/content/kits_t6.test.js` 「流明 应急处理 …」,
   `test/content/op_morphs.test.js` 「S2 闹钟静悄悄 …」, `test/sim/remove-buff.test.js` 「a broken shield …」, `test/content/kits_alt_t4.test.js` 「泥岩 沃土予身 …」,
-  `test/sim/feedback3-stunsp.test.js` 「洛洛 S2: the overload is off with the skill …」.
+  `test/sim/feedback3-stunsp.test.js` 「洛洛 S2: the overload is off with the skill …」, `test/content/kits_alt_t6.test.js` 「6_17 耀骑士临光 S2 …」(스킬 동안 쓰러짐),
+  `test/content/kits_t4.test.js` 「寒芒克洛丝: S2 counts a dodged shot …」.
 
 ### 凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至의 새 (2026-12-11; 공중 적은 upstream PR #749 일부)
 

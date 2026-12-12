@@ -1108,15 +1108,17 @@ test('6_17 耀骑士临光 S2 逐夜烁光: on deploy ATK + and 3 护盾 layers 
     approx(ku.respawnAt - k.b.time, ku.base.respawnTime, '卡西米尔 before her: no extension', 1e-3);
     done(k);
 
+    // knocked out during the skill: nearl2_s_2[withdraw] ends with her (BuffContainer.Clear runs its ON_BUFF_FINISH), so its
+    // card buff (×respawn_time) lengthens this redeploy too, and it is gone at her next deployment
     const dead = run({ units: [U(id, sid, 10, 4, { moduleId: 'none' })] });
     dead.step();
     const du = dead.unit(id);
     dead.b.kill(du);
     const respawnAt = du.respawnAt;
-    approx(respawnAt - dead.b.time, du.base.respawnTime, 'early death keeps ordinary redeployment');
+    approx(respawnAt - dead.b.time, du.base.respawnTime * bb.respawn_time, 'a knock-out during S2: this redeploy ×1.25 as well', 1e-3);
     assert.equal(du.findBuff('nearl2:shield'), null);
-    dead.run(dur + 1);
-    assert.equal(du.respawnAt, respawnAt, 'no delayed retreat or multiplier after death');
+    assert.ok(dead.runUntil(() => du.alive, du.base.respawnTime * bb.respawn_time + 2), 'redeployed');
+    assert.equal(du.findBuff('nearl2:respawn'), null, 'the card buff lasts until her next deployment');
     assert.deepEqual(dead.hooksOf('skillEnd').filter((c) => c.unit === du).map((c) => c.reason), ['death']);
     done(dead);
   }
