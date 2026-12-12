@@ -1160,13 +1160,13 @@
       "bossHpLeft": null,
       "rngDraws": 0,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":83,"total":111,"perfect":false,"leaks":28,"leaksUncounted":0,"coins":0,"dmg":1486237,"bossDmg":0,"heal":0,"deaths":6,"layerGains":{}}},
+      "players": {"p1":{"killed":83,"total":111,"perfect":false,"leaks":28,"leaksUncounted":0,"coins":0,"dmg":1492191,"bossDmg":0,"heal":0,"deaths":6,"layerGains":{}}},
       "units": [
-        ["p1",1,"op","chess_char_5_diy1_b",0,"uniequip_002_judge",4219.6,1,117,0,41041,4220,0,61,20],
-        ["p1",2,"op","chess_char_5_diy2_b",1,"uniequip_002_judge",135.7,1,4,12,230057,4084,0,63,4],
-        ["p1",3,"op","chess_char_5_diy1_b",2,"uniequip_002_judge",4219.6,1,118,3,25868,4220,0,82,0],
-        ["p1",4,"op","chess_char_5_diy2_b",0,"uniequip_003_judge",4054.6,1,106,5,82172,4055,0,88,30],
-        ["p1",5,"op","chess_char_5_diy1_b",1,"uniequip_003_judge",4054.6,1,10,28,703395,0,0,83,4],
+        ["p1",1,"op","chess_char_5_diy1_b",0,"uniequip_002_judge",4219.6,1,121,2,41812,4220,0,62,21],
+        ["p1",2,"op","chess_char_5_diy2_b",1,"uniequip_002_judge",135.7,1,4,11,235400,4084,0,63,4],
+        ["p1",3,"op","chess_char_5_diy1_b",2,"uniequip_002_judge",4219.6,1,117,3,25868,4220,0,82,0],
+        ["p1",4,"op","chess_char_5_diy2_b",0,"uniequip_003_judge",4054.6,1,106,5,79935,4055,0,87,30],
+        ["p1",5,"op","chess_char_5_diy1_b",1,"uniequip_003_judge",4054.6,1,10,28,705472,0,0,83,4],
         ["p1",6,"op","chess_char_5_diy2_b",2,"uniequip_003_judge",4054.6,1,11,32,375856,0,0,110,4],
         ["p1",7,"op","chess_char_6_diy1_a",0,null,0,0,122,1,27849,9768,0,44,10],
         ["p1",8,"op","chess_char_6_diy2_a",1,null,3256,1,1,0,0,0,0,0,0],
@@ -1175,11 +1175,11 @@
         ["p1",11,"op","chess_char_6_diy1_b",1,"none",4054.6,1,7,0,0,0,0,0,0],
         ["p1",12,"op","chess_char_6_diy2_b",2,"none",4054.6,1,9,0,0,0,0,0,0]
       ],
-      "enemies": {"enemy_1010_demon":[54,42,11,3193,682817],"enemy_1320_wdrrl_2":[18,5,12,23090,496062],"enemy_1422_lrsldr_2":[39,36,3,63,388178]},
-      "hooks": [1,128,6900,979,979,4762,4762,0,89,115,72,72,0,20154,2,83,111,26,1,89,0,0,0],
-      "events": {"atk":979,"deploy":17,"die":89,"dmg":4362,"engage":7,"face":3,"fx":1124,"leak":26,"skill":144,"spawn":123,"status":31,"swing":1003,"voidHit":400},
-      "fx": {"aoe":160,"crit":2,"explode":9,"kitHit":38,"parry":408,"shield":99,"thorns":408},
-      "snaps": "e1f6ed9a e0befb0d 447a8f5c 93ea0682 0be685f7 872f01dd 4b780670 0c2ba299 4e492db9 ff423f62 351768c8 d3854574 87f7dbfe fdae8670 118eec5f 307d204b 0909a9e2 599f62f6 0c32f1fa 12054f52 578acb6b 33103d25 c61a6c9c"
+      "enemies": {"enemy_1010_demon":[54,42,11,3193,682817],"enemy_1320_wdrrl_2":[18,5,12,23090,502486],"enemy_1422_lrsldr_2":[39,36,3,63,388178]},
+      "hooks": [1,128,6900,980,980,4783,4783,0,89,115,73,73,0,20283,2,83,111,26,1,89,0,0,0],
+      "events": {"atk":980,"deploy":17,"die":89,"dmg":4383,"engage":7,"face":3,"fx":1129,"leak":26,"skill":146,"spawn":123,"status":33,"swing":1005,"voidHit":400},
+      "fx": {"aoe":160,"crit":2,"explode":9,"kitHit":40,"parry":409,"shield":100,"thorns":409},
+      "snaps": "d546afaa f63b929d ab82277e a933dd4d 04922cff 17f6c781 d4f7f049 2af6bd66 216e53dc a7d0eecb 7bb1dc2d 02d88ebd 0aaa1c45 edae9b47 6bbb2af8 ddc52f3b 3d5b42db 72481109 5ee84171 41225e2b 473cd47f 1317daf1 81699454"
     },
     "diy-028": {
       "about": "6_diy1_b=judge/S1/002_judge 6_diy2_b=judge/S2/002_judge 6_diy1_b=judge/S3/002_judge 6_diy2_b=judge/S1/003_judge 6_diy1_b=judge/S2/003_judge 6_diy2_b=judge/S3/003_judge 5_diy1_a=logos/S1 5_diy2_a=logos/S2 5_diy1_a=logos/S3 5_diy2_b=logos/S1 5_diy1_b=logos/S2 5_diy2_b=logos/S3",
@@ -1218,7 +1218,7 @@
       "hooks": [1,170,6567,441,441,868,868,0,21,166,27,27,0,11865,44,31,147,145,1,22,0,0,0],
       "events": {"atk":443,"deploy":23,"die":21,"dmg":746,"engage":10,"face":1,"fx":351,"leak":145,"skill":54,"spawn":159,"status":608,"swing":451,"voidHit":122},
       "fx": {"aoe":20,"crit":1,"kitHit":66,"logosLexicon":44,"parry":129,"shield":9,"thorns":82},
-      "snaps": "a9228041 8a19f18e b4b6e2ee 43c0bf81 07684872 d65ac3c9 b427bc3c a864f1d2 a5f34c7a c34a1652 c83712c8 f07fdbdc cd9de0a8 941d806d bdb0b114 c4909094 f9464a78 2b46b601 e46adecd 10d00b67 7b692f95 1bc043b7"
+      "snaps": "7b20aa8f 1881df20 95a7b23c 6a1927cf 397e3dd6 3bb95064 61115e20 9d3450b6 42a39bde 68fc6f3e 09b99e14 a41d2690 58fdf3ec 1560dd91 bd63be38 8d22d360 bfffe1d4 03deffd5 27944569 a2c3ea5b 62292a71 c09fd6eb"
     },
     "diy-029": {
       "about": "5_diy1_b=logos/S1/002_logos 5_diy2_b=logos/S2/002_logos 5_diy1_b=logos/S3/002_logos 5_diy2_b=logos/S1/003_logos 5_diy1_b=logos/S2/003_logos 5_diy2_b=logos/S3/003_logos 6_diy1_a=logos/S1 6_diy2_a=logos/S2 6_diy1_a=logos/S3 6_diy2_b=logos/S1 6_diy1_b=logos/S2 6_diy2_b=logos/S3",

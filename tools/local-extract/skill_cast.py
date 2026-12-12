@@ -21,7 +21,9 @@ starts (`AbstractAnimatedAbility.DealWithFaceDirection`, docs/rules/render.md �
 into every skill record of data/chess.json / data/backups.json (`cast`). `word` 0 = the skill's `_playCharWordVoice` is
 off (no 作战中 line as it is cast; the record's `charWord: false`; any skill class). `own` (ReplacementSkill) = the
 events of its skill ability on which the root's owner-side components act (`_runActionOnEvent`: 2 ON_CAST_START, 4
-ON_SPELL_ON …; 伺夜 S1 / S2's DP and pack effects on 2 — the kits' onCastStart). `spClear` 1 = the skill's own start buffs
+ON_SPELL_ON …; 伺夜 S1 / S2's DP and pack effects on 2 — the kits' onCastStart); its ability's `full` (ReplacementSkill) = the
+clip its key plays in the mode the skill's full-SP toggle switches to, when that mode's hooker renames the key (full_mode;
+斥罪 S1 蓄力 Skill_1_Attack). `spClear` 1 = the skill's own start buffs
 empty the SP as it is cast (ClearCharacterSp: all the charges, not one — clears_sp; any skill class). `born` 0 = the cast is refused while the
 unit is in its born state after a deployment: `CastSkill.UseSkill` checks `_canSwitchDuringBorn` (`_switchToState` 1) or
 `_canCastDuringBorn` (0) against `Character.CheckIsBornState`; the other skill classes do not check it. `range` 0 = the
@@ -58,7 +60,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from attack_timing import link_fields, put_traces  # noqa: E402
 from char_modes import buff_templates, char_skill_prefabs, load_tree, skill_bundle  # noqa: E402
-from client_path import clients, earlier, kept, kept_all, skills_of, skin_keys  # noqa: E402
+from client_path import clients, earlier, kept, kept_all, skills_of, skin_keys, skin_mixes  # noqa: E402
 from char_audio import ABILITY_FIELD, Classes, hit_kind  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -592,14 +594,39 @@ def skill_entry(sid, comps3, templates, klass=None):
         if ab.get('link', {}).get('bare'):
             del ab['link']   # (a channel its kit times: skchr_bdhkgt_2, skchr_christ_2)
     elif ab is not None:
-        # an ability with a clip that waits for its projectiles, then only for what is left of its time (断崖 S1, W S1 …)
-        ab.update(link_fields(next(x for x in root if ability(x) is not None), root))
+        # an ability with a clip that waits for its projectiles, then only for what is left of its time (断崖 S1, W S1 …) — the
+        # root's own; one a group root picks (薇薇安娜 S1's S1_Attack) has no root ability to read it from
+        own_ab = next((x for x in root if ability(x) is not None), None)
+        if own_ab is not None:
+            ab.update(link_fields(own_ab, root))
     e['ability'] = ab
     e.update(group_subs(sid, comps3))
     hits = skill_hits(sid, comps3, klass) if klass is not None else {}
     if hits:
         e['hit'] = hits
     return e
+
+
+def full_mode(sid, comps3, templates):
+    """The `_modes` index a ReplacementSkill's full-SP toggle switches its unit to, or None: an `_extraAbilities` ability whose
+    `_checker` holds between SP ratio 1 and 1 (SpRatioToggleChecker) and that puts, as it turns on, a buff whose template
+    switches the mode named by the buff's blackboard `mode` (ToggleablePassiveBuffAbility `_unmanagedBuffsWhenToggleOn`, the
+    template's SwitchMode `_loadModeFromBlackboard` on ON_BUFF_START; 斥罪 S1 `judge_s_1[mode]`, 薇薇安娜 S1, 锏 S1). The buff
+    stays until the skill ends, so the attack the cast takes over swings in that mode exactly when the cast spent a full bar
+    (server/sim/skills.js castClip; docs/rules/sim.md 「즉발 스킬의 시전」 공격 덮어쓰기의 휘두름 시각)."""
+    by_pid = {pid: d for _gp, d, pid in comps3}
+    sk = next((d for gp, d, _pid in comps3 if gp == sid and '_maxTriggerTime' in d), None) or {}
+    for ref in sk.get('_extraAbilities') or []:
+        d = by_pid.get(ref.get('m_PathID')) if isinstance(ref, dict) else None
+        chk = by_pid.get(((d or {}).get('_checker') or {}).get('m_PathID')) if d else None
+        if not chk or num(chk.get('_minSpRatio')) != 1 or num(chk.get('_maxSpRatio')) != 1:
+            continue
+        for b in d.get('_unmanagedBuffsWhenToggleOn') or []:
+            mode = next((x.get('value') for x in (b or {}).get('blackboard') or [] if x.get('key') == 'mode'), None)
+            nodes = (templates.get((b or {}).get('templateKey')) or {}).get(0) or []   # (0: ON_BUFF_START)
+            if mode is not None and '"_loadModeFromBlackboard": true' in json.dumps(nodes):
+                return int(mode)
+    return None
 
 
 def resolve_clips(entry, keys):
@@ -654,12 +681,24 @@ def main():
     if not comps:
         sys.exit('no skill read')
     out = {}
-    table = skin_keys()
+    table, mixes = skin_keys(), skin_mixes()
     owner = {p: cid for cid, prefabs in char_skill_prefabs().items() for p in prefabs if p}
     for sid in sorted(comps):
         e = skill_entry(sid, comps[sid], templates, klass.get(sid))
         if e:
-            resolve_clips(e, table.get(owner.get(sid), {}))
+            keys = table.get(owner.get(sid), {})
+            # `full`: the clip the skill ability's key plays in the mode its full-SP toggle switches to, when that mode's
+            # hooker renames it (`UnitAnimator.GetAnimationTime` / the play by key go through the current mode's
+            # `_replaceAnimPairs`; 斥罪 S1 蓄力: Attack → Skill_1_Attack) — full_mode; the pairs come in `_modes` order
+            ab, n = e.get('ability'), full_mode(sid, comps[sid], templates) if e.get('cls') == 'replace' else None
+            pairs = list(((mixes.get(owner.get(sid)) or {}).get('pairs') or {}).values())
+            if isinstance(ab, dict) and ab.get('anim') and n is not None:
+                if not 0 < n < len(pairs):
+                    raise SystemExit(f'{sid}: its full-SP toggle switches to mode {n}, which .cache/anim-keys.json lacks for {owner.get(sid)} — run anim_keys.py first')
+                to = pairs[n].get(ab['anim'], ab['anim'])
+                if to != ab['anim']:
+                    ab['full'] = keys.get(to, to)
+            resolve_clips(e, keys)
             out[sid] = e
     put_lives(out, clients(args.client))
     put_traces([e['ability']['link'] for e in out.values() if (e.get('ability') or {}).get('link')], clients(args.client))

@@ -4014,6 +4014,13 @@ function skillCast(ctx, charId, s) {
     Object.assign(out, { clip: n, dur, ...(Array.isArray(h) && Number.isFinite(h[0]) ? { hit: Math.min(dur, Math.max(0, h[0])) } : {}) });
     break;
   }
+  // `full`: the clip a 'replace' cast's ability plays when the cast spent a full bar — its key renamed by the mode the skill's
+  // full-SP toggle switched the unit to (skill_cast.py full_mode; 斥罪 S1 蓄力 Skill_1_Attack; server/sim/skills.js castClip)
+  if (out.mode === 'replace' && typeof a.full === 'string' && a.full) {
+    const dur = sp?.animations?.[a.full], h = sp?.hits?.[a.full];
+    if (!(typeof dur === 'number' && dur > 0)) throw new Error(`skill ${s.skillId}: the clip ${a.full} its ability plays in its full-SP mode (local-skill-cast.json \`full\`) is not in the skeleton`);
+    out.full = { clip: a.full, dur, ...(Array.isArray(h) && Number.isFinite(h[0]) ? { hit: Math.min(dur, Math.max(0, h[0])) } : {}) };
+  }
   // a ThreePart component plays the clip (no `_animKey`): the begin + end (channel) or begin + oneshot clips scale together in the
   // ability's time, whose OnAttack frame the ability waits for; `hold` 1: the action lasts the ability's time (a channel's loop fills it)
   const len = (n) => (n && typeof sp?.animations?.[n] === 'number' ? sp.animations[n] : 0);

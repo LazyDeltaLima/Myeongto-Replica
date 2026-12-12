@@ -390,15 +390,14 @@ const REPL_T = { action: 0, strike: 0, cooldown: 0, scale: 1 };
  * (`AbstractAnimatedAbility.UpdatePlaybackSpeed`, `DoAttach`: SkillRuntime.castTiming — 伊芙利特 S2's 炎爆 `_timeMode` 1 plays
  * `Attack` 1.3 s at its own speed and strikes at `_preDelay` 1.25 s; 狡狐 S1's `Skill_1` 0.567 s frame). The cooldown is the
  * attack interval all the same (`ApplyModification` matched the skill ability's timer to the attack's — `UpdateCooldownToMatch`).
- * Null for any other swing, and for a skill whose cast enters an attack mode of its own (the data's `attackAnim.skills[i]`:
- * 斥罪 S1's 蓄力, 薇薇安娜 S1, 锏 S1), which keeps that mode's record [ASSUMED: the mode's `_replaceAnimPairs` may rename the
- * skill ability's clip key — not read].
+ * Also when the skill has an attack mode of its own (the data's `attackAnim.skills[i]`: 斥罪 S1, 薇薇安娜 S1, 锏 S1, whose
+ * full-SP toggle puts that mode): the swing is still the skill ability's, its key renamed only by the mode's hooker
+ * (SkillRuntime.castClip — 斥罪's 蓄力 `Attack` → `Skill_1_Attack`; 锏's `Skill_1` 1.333 s, not the mode's `Attack`). Null for
+ * any other swing.
  * @param {Unit} u @param {AttackProfile} prof @param {SkillRuntime | null | undefined} sk
  */
 function replacementTiming(u, prof, sk) {
   if (!prof.isSkill || !sk || !sk.active || sk.isTimed || !sk.pending || sk.cast?.mode !== 'replace' || sk.cast.time == null) return null;
-  const a = u.def?.attackAnim;
-  if (a && 'base' in a && attackRecordOf(u) !== a.base) return null;
   return sk.castTiming(REPL_T);
 }
 

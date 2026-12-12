@@ -172,13 +172,14 @@ export function normalizeSkill(rec) {
  * sim.md 「즉발 스킬의 시전」) → { mode: 'replace' | 'state' | 'free', begin, resetCd, bornWait, spClear, time, cd, dur, hit, max, pre, wait, face, …, close }, or
  * null when absent. `time` null = no skill ability (a buff cast); `dur` null = its clip is not known; `max` −1 → Infinity
  * (no bound), absent → 1 (normAttackAnim).
- * @param {Record<string, any> | null | undefined} c
+ * @param {{ mode?: unknown, time?: unknown, link?: unknown, trig?: unknown, aimBy?: unknown, full?: unknown, [key: string]: unknown } | null | undefined} c
  */
 export function normSkillCast(c) {
-  if (!c || typeof c !== 'object' || !['replace', 'state', 'free'].includes(c.mode)) return null;
+  if (!c || typeof c !== 'object' || (c.mode !== 'replace' && c.mode !== 'state' && c.mode !== 'free')) return null;
   const n = (/** @type {unknown} */ v) => (Number.isFinite(Number(v)) ? Number(v) : null);
   const dur = n(c.dur), hit = n(c.hit), max = n(c.max), cd = n(c.cd), pre = n(c.pre), begin = n(c.begin);
-  const time = Number.isInteger(c.time) ? c.time : null;
+  const time = Number.isInteger(c.time) ? /** @type {number} */ (c.time) : null;
+  const full = /** @type {{ dur?: unknown, hit?: unknown } | null | undefined} */ (c.full), fullDur = n(full?.dur), fullHit = n(full?.hit);
   return {
     mode: c.mode,
     // a 'state' cast's begin clip (s): the skill starts once it has played (skills.js beginTime)
@@ -193,19 +194,21 @@ export function normSkillCast(c) {
     cd: /** @type {number} */ (cd) > 0 ? cd : 0,
     dur: /** @type {number} */ (dur) > 0 ? dur : null,
     hit: /** @type {number} */ (dur) > 0 && hit != null ? Math.min(/** @type {number} */ (dur), Math.max(0, hit)) : null,
+    // the clip a 'replace' cast's ability plays when the cast spent a full bar (its full-SP mode renames its key: skills.js castClip)
+    full: c.mode === 'replace' && fullDur != null && fullDur > 0 ? { dur: fullDur, hit: fullHit != null ? Math.min(fullDur, Math.max(0, fullHit)) : null } : null,
     max: max == null ? 1 : max < 0 ? Infinity : Math.max(0.1, max),
     pre: /** @type {number} */ (pre) > 0 ? pre : 0,
     wait: c.wait !== 0 && c.wait !== false,
     // a ThreePart component plays the clip: the action lasts the ability's time (skills.js castTiming)
     hold: c.hold === 1,
     // the cast lasts until its projectiles are gone (linkcast.js)
-    link: normLink(c.link),
+    link: normLink(/** @type {Parameters<typeof normLink>[0]} */ (c.link)),
     // where the skill ability turns its unit as it is cast (ai.js castFace): as attackAnim `face`, absent = 1 its target
-    face: Number.isInteger(c.face) && c.face >= 0 && c.face <= 4 ? c.face : 1,
+    face: typeof c.face === 'number' && Number.isInteger(c.face) && c.face >= 0 && c.face <= 4 ? c.face : 1,
     // the skill ability is cast at the unit's own place (a CastSkill with no `_trigger`): `face` 1 turns nothing (ai.js castFace)
     aimSelf: c.aimSelf === 1,
     // the skill prefab's target trigger, which the automatic operations search before they cast it (skills.js _trigFound)
-    trig: normSkillTrig(c.trig),
+    trig: normSkillTrig(/** @type {Parameters<typeof normSkillTrig>[0]} */ (c.trig)),
     // an AbilitySelectableGroup root's config triggers, in order: the first that holds a target is the one its skill
     // ability is cast at (skills.js aimTarget → ai.js castFace)
     aimBy: Array.isArray(c.aimBy) && c.aimBy.length ? c.aimBy.map(normSkillTrig).filter(Boolean) : null,

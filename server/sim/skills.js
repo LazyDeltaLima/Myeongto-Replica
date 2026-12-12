@@ -1096,20 +1096,34 @@ export class SkillRuntime {
     const iv = this.unit.s?.interval > 0 ? this.unit.s.interval : 0;
     out.scale = 1;
     if (!c || c.time == null) { out.action = 0; out.strike = 0; out.cooldown = 0; return out; }
-    const t = c.time === 1 ? (c.dur ?? iv) : c.time === 2 || c.time === 3 ? c.cd : iv;
+    const k = this.castClip, dur = k ? k.dur : c.dur, hit = k ? k.hit : c.hit;
+    const t = c.time === 1 ? (dur ?? iv) : c.time === 2 || c.time === 3 ? c.cd : iv;
     let action = t, strike;
-    if (c.dur) {
-      let scale = t / c.dur;
+    if (dur) {
+      let scale = t / dur;
       if (!(scale >= MIN_ANIM_SCALE)) scale = MIN_ANIM_SCALE;
       if (scale > c.max) scale = c.max;
-      action = c.hold ? t : scale * c.dur;
-      strike = c.wait ? (c.hit != null ? c.hit * scale : action) : Math.min(action, c.pre * scale);
+      action = c.hold ? t : scale * dur;
+      strike = c.wait ? (hit != null ? hit * scale : action) : Math.min(action, c.pre * scale);
       out.scale = scale;
     } else strike = c.wait ? action : Math.min(action, c.pre);
     out.action = action;
     out.strike = strike;
     out.cooldown = t;
     return out;
+  }
+
+  /**
+   * The clip the skill ability plays when it is not the cast record's own (castTiming): `cast.full` — a 'replace' cast that
+   * spent a full bar (castCharges ≥ maxCharges) swings in the mode its full-SP toggle put the unit in, whose hooker renames
+   * the ability's key (`UnitAnimator.GetAnimationTime` / the play by key ask the current mode's `_replaceAnimPairs` first;
+   * the mode buff lasts until the skill ends): 斥罪 S1 蓄力 `Attack` → `Skill_1_Attack`. null otherwise (docs/rules/sim.md
+   * 「즉발 스킬의 시전」 공격 덮어쓰기의 휘두름 시각).
+   * @returns {{ dur: number, hit: number | null } | null}
+   */
+  get castClip() {
+    const f = this.cast?.full;
+    return f && this.castCharges >= this.maxCharges ? f : null;
   }
 
   /**

@@ -2627,6 +2627,7 @@
     "cd": 0,
     "cdKey": "duration",
     "face": 1,
+    "full": "Skill_1_Attack",
     "max": 1,
     "pre": 0,
     "time": 0,
