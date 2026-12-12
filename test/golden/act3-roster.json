@@ -1185,7 +1185,7 @@
       "hooks": [1,93,5636,944,1028,3044,3044,10009,75,75,32,27,0,27246,1429,74,74,0,1,96,23,0,0],
       "events": {"atk":1173,"bounty":7,"castHit":3,"deploy":17,"die":75,"dmg":3044,"endScale":4,"engage":9,"face":89,"fx":599,"heal":526,"layer":23,"skill":59,"spawn":88,"status":821,"swing":1008,"tplfx":68,"voidHit":2},
       "fx": {"anchor":2,"aoe":9,"bandage":8,"bombard":12,"bombardShell":12,"enemyShot":24,"enemySkill":5,"explode":1,"garrison":47,"garrisonGrant":1,"haul":46,"healField":2,"iceSpike":102,"kitHit":93,"lure":3,"phase":4,"pull":4,"snow":96,"spGift":49,"stacks":3,"summon":1,"tornado":4,"tornadoPulse":24,"zone":47},
-      "snaps": "0df96dd4 8a95091b c947f19a 57e92256 ed8a7e4e adb12933 87e3c8d8 e302affe 4c5e26c2 e192b5e8 95feaf09 1dcfd82d 16cdfacb 8916a19b ec2dbfce b891e407 d1311ddf 00d4ebd6 ce8efd54"
+      "snaps": "0df96dd4 8a95091b c947f19a 57e92256 ed8a7e4e adb12933 87e3c8d8 e302affe 7bd82c17 e8190945 cd7b42a4 bf91d16c 202cb91e 3e26758e d8bef103 0aa16abe beb95c7e 14719973 1b3672e9"
     },
     "roster-018": {
       "about": "pass 0 band 5: chess_char_5_17_a chess_char_5_16_a chess_char_5_11_a chess_char_5_13_a chess_char_5_14_a chess_char_5_19_a chess_char_5_12_a chess_char_5_15_a chess_char_5_18_a chess_char_5_20_a chess_char_5_21_a chess_char_5_23_a token_10050_monstr_prosts token_10066_closur_ourbase token_10026_bgsnow_subbow",
@@ -1336,7 +1336,7 @@
       "hooks": [1,137,6165,770,770,5547,5657,1978,125,125,29,26,0,16108,1357,39,125,0,1,158,19,0,0],
       "events": {"atk":1252,"bounty":7,"castHit":8,"deploy":12,"die":125,"dmg":5644,"endScale":1,"engage":9,"face":67,"fx":856,"heal":175,"layer":19,"skill":55,"spawn":137,"status":2071,"swing":823,"tplfx":643,"voidHit":18},
       "fx": {"aoe":465,"camouflage":1,"enemyShot":1,"enemySkill":5,"enemySkillEnd":1,"explode":5,"flame":3,"garrison":5,"garrisonGrant":1,"haul":34,"healField":1,"kitHit":158,"lure":3,"phase":3,"pull":1,"snow":129,"sp":11,"summon":4,"telegraph":7,"tockaFx":5,"tockaMove":4,"tornado":1,"tornadoPulse":6,"zone":2},
-      "snaps": "3500d1e6 50548a7b c589600c 4f26472e a8e46888 cdcbbf32 98e134b0 fd7db11f d90c2630 518a677e e37860b3 0cc79ef9 c5b8d88e f7199e3f a0e54f6e 2ff5e5ab dc008bbe e926f692 9f914841 74e03362 d2814122"
+      "snaps": "3500d1e6 50548a7b c589600c 4f26472e a8e46888 cdcbbf32 98e134b0 fd7db11f d90c2630 518a677e e37860b3 0cc79ef9 c5b8d88e f7199e3f a0e54f6e 2ff5e5ab dc008bbe e926f692 9f914841 0d0bd31b 0d14a5e3"
     },
     "roster-020": {
       "about": "pass 0 band 6: chess_char_5_17_b chess_char_5_10_b chess_char_5_16_b chess_char_5_11_b chess_char_5_13_b chess_char_5_14_b chess_char_5_19_b chess_char_5_12_b chess_char_5_15_b chess_char_5_18_b chess_char_5_20_b chess_char_5_21_b token_10066_closur_ourbase",

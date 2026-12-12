@@ -226,7 +226,7 @@ test('S3 离离枯荣 (SKILL_RANGE + an injured ally of x-2 — no enemy needed,
   }
 });
 
-test('S3 离离枯荣: a ground enemy on a sown tile ⇒ the operators of her range ATK +15 % / +20 % and ASPD +15 / +20 (no summon); a ground enemy entering a sown tile is put back there once it is max_distance (4 / 3) tiles away — until the skill ends', () => {
+test('S3 离离枯荣: a ground enemy that entered a sown tile ⇒ the operators of her range ATK +15 % / +20 % and ASPD +15 / +20 (a summon keeps what it read on entering the range); a ground enemy entering a sown tile is put back there once it is max_distance (4 / 3) tiles away — until the skill ends', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S3);
     const others = [{ uid: 2, chessId: 't_a', row: 11, col: 7 }, { uid: 3, chessId: 'chess_char_3_19_a', row: 12, col: 3 },
@@ -241,16 +241,27 @@ test('S3 离离枯荣: a ground enemy on a sown tile ⇒ the operators of her ra
     a.hp = a.s.maxHp * 0.5;
     u.skill.gainSp(999, 'init');
     assert.ok(h.runUntil(() => u.skill.active, 1), `T${tier}: cast`);
-    h.step();
-    assert.equal(a.findBuff('skill:shu:harvest'), null, `T${tier}: no enemy on a sown tile yet`);
+    h.step(2);   // the holder reads it at its next buff tick (ON_BUFF_LATE_ENABLE): a unit before her in the line, a step later
+    // the Aura's shu_s_3[in_range] is on every allied unit of her range from the start, at 0 while no enemy entered
+    const none = { atkPct: 0, aspd: 0 }, full = { atkPct: sk.bb.e_atk, aspd: sk.bb.e_attack_speed };
+    assert.deepEqual(a.findBuff('skill:shu:harvest')?.mods, none, `T${tier}: no enemy on a sown tile yet`);
+    assert.deepEqual(wolf.findBuff('skill:shu:harvest')?.mods, none, `T${tier}: a summon of her range holds it too`);
     const w = h.spawn('enemy_walk', { routeIndex: 0 });
     assert.ok(h.runUntil(() => sownOf(u).has(key(Math.round(w.y), Math.round(w.x))), 15), `T${tier}: it reaches the sown tiles`);
     h.step(2);
     const hb = a.findBuff('skill:shu:harvest');
     assert.ok(hb, `T${tier}: an operator of her range`);
-    assert.deepEqual(hb.mods, { atkPct: sk.bb.e_atk, aspd: sk.bb.e_attack_speed }, `T${tier}: +${sk.bb.e_atk * 100} % / +${sk.bb.e_attack_speed}`);
-    assert.ok(u.findBuff('skill:shu:harvest'), `T${tier}: herself`);
-    assert.equal(wolf.findBuff('skill:shu:harvest'), null, `T${tier}: not a summon`);
+    assert.deepEqual(hb.mods, full, `T${tier}: +${sk.bb.e_atk * 100} % / +${sk.bb.e_attack_speed}`);
+    assert.deepEqual(u.findBuff('skill:shu:harvest')?.mods, full, `T${tier}: herself`);
+    // [refresh][buff] reaches the operators only (professionMask without TOKEN): the summon keeps the 0 it read, and reads
+    // the stack anew only as it enters her range again (its ON_BUFF_LATE_ENABLE)
+    assert.deepEqual(wolf.findBuff('skill:shu:harvest')?.mods, none, `T${tier}: not refreshed on a summon`);
+    h.b.relocate(wolf, 12, 9);
+    h.step();
+    assert.equal(wolf.findBuff('skill:shu:harvest'), null, `T${tier}: gone as it leaves her range`);
+    h.b.relocate(wolf, 11, 4);
+    h.step(2);
+    assert.deepEqual(wolf.findBuff('skill:shu:harvest')?.mods, full, `T${tier}: read again on entering her range`);
     const mark = u.mem.shuMarks.get(w.id);
     assert.deepEqual([mark.r, mark.c], [9, 8], `T${tier}: marked with the first sown tile it entered`);
     let farthest = 8, ported = false;
@@ -266,6 +277,7 @@ test('S3 离离枯荣: a ground enemy on a sown tile ⇒ the operators of her ra
     assert.ok(h.eventsOf('fx').some((x) => x[1] === 'teleport'), `T${tier}: teleport fx`);
     // after the skill: no more teleports
     u.skill.end('test');
+    assert.equal(a.findBuff('skill:shu:harvest'), null, `T${tier}: the Aura's buff ends with the skill`);
     h.step();
     assert.equal(u.mem.shuMarks, null, `T${tier}: the marks end with the skill`);
     let reachedGoal = false;

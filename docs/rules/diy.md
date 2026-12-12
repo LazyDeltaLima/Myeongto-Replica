@@ -1039,6 +1039,19 @@
     표식 칸과의 거리를 보고(`FilterRootTileOffset` ≥ max_distance) 바로 되돌린다(`ForceSetToTilePosition`) — 적 자신의 이동 안이라, 그 적이 max_distance 칸에서
     한 틱을 끝내는 일이 없다. upstream은 슈의 스킬 틱에서 봤고, 유닛이 한 줄로 차례대로 도는 지금(`sim.md` 「유닛 틱 차례」)은 먼저 배치된 슈가 적보다 먼저 돌아
     한 틱 늦었다. 이제 표식 버프의 틱(적의 틱 안, 이동 뒤)에서.
+  - 슈 S3 우거진 성쇠의 「땅 위 적」 셈(2026-12-12, 공식 클라에서 확인): 공식은 수를 칸 사건으로 센다 — S3 모드의 `EnemyListener`(`BuffToEnemyTileListener`,
+    S3 시작에 `RefreshAttachListenerToTileAbility`가 씨 뿌린 칸을 `DoFarm`에서 옮겨 받고, 스킬 중 치유마다 그 칸에도 붙음)가 적의 기준 칸이 바뀔 때
+    (`Enemy._UpdateCurrentTile`: 옛 칸 `RemoveEnemy` → 새 칸 `AddEnemy`) 나갈 때 `[enemy][leave]`(`[enter]`에 끝 표시 — 그 끝이 수 −1), 들어올 때
+    UNIQUE `[enemy][enter]`(수 +1·표식)를 건다. 둘 다 그 순간 검사기(`_targetValidator`: 지상만 `WALK_ONLY`, 분류 DEFAULT — 소멸·은신은 안 봄)를 통과할
+    때만이라, 칸 위에서 떠오른 적은 그 칸을 떠나도 셈에 남는다(스킬 끝까지 또는 쓰러질 때까지). 새로 듣는 칸(S3 시작, 스킬 중 새 파종)은 그 위의 적에게
+    바로 `[enter]`(`AttachToTile` → `OnRefresh`). 수가 바뀌면 `[trigger]`가 슈의 다음 버프 틱에 `shu_s_3` ON_BUFF_TRIGGER — 층(min(수,
+    `e_max_stack_cnt`))이 바뀌었을 때만 범위 안 오퍼레이터(직업 마스크에 TOKEN·TRAP 없음)에 `[refresh][buff]`. 층 버프 `[in_range]`는 S3 `Aura`가 범위 안
+    모든 아군(소환물·고립 포함)에 들 때 붙이고 나갈 때·스킬 끝에 떼며, 값은 붙은 뒤 첫 버프 틱(ON_BUFF_LATE_ENABLE)에 읽는다 — 소환물은 다시 읽지 않아
+    범위에 들어올 때의 값을 지닌다. 우리 키트(`op-shu.js listen`·`harvest`)는 슈의 틱에서 적마다 지난번 칸과 비교해 같은 사건을 내므로, 줄에서 슈보다
+    먼저 도는 적은 그 틱에, 뒤에 도는 적은 다음 틱에 셈이 바뀐다(공식의 「다음 버프 틱」과 같음). 전에는 매 틱 씨 뿌린 칸의 지상·보이는 적을 세어 범위
+    오퍼레이터에만 0.1초 버프를 다시 붙여, 0이 되면 0.1초 남고, 스킬 끝에도 남고, 소환물은 받지 못했다. 소멸 중인 적도 이제 센다(`OnDisappearChanged`는
+    칸 목록에서 빼지 않음; 소멸 중 이동이 칸을 갱신하는지는 `UpdateCurrentTile`을 부르는 곳을 안 읽어 추론). 재발 방지:
+    `test/content/op_shu.test.js` 「S3 离离枯荣: a ground enemy that entered a sown tile …」.
   - 슈 S3 우거진 성쇠의 「공격 시 치료」(2026-12-07 플레이 제보 「S3 공격 때 회복을 안 함」, 공식 클라에서 확인): 적을 치는 공격마다 S3 범위에서 HP 비율이
     가장 낮은 부상 아군 하나를 공격력만큼 치료하고, **슈 자신도 후보**다. upstream 키트는 자신을 빼서, 슈만 다쳐 있을 때(적을 막는 가디언에게 흔함) 공격해도
     아무도 치료하지 않았다. 공식: S3 모드 공격 능력의 `BuffToOwner`가 `shu_s_3[heal_in_attack]`을 슈 자신에게 걸고, 그 `ON_BUFF_START`의

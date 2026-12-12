@@ -46,9 +46,10 @@
 //   (shu_s_3[heal_in_attack]: the attack's BuffToOwner gives it to her, and its CreateBuffUseAbilitySelector runs her Heal
 //   ability's selector from her — an AdvancedSelector, HP_RATIO_NOT_FULL_ASC, one target, no _excludeOwner — and heals
 //   what it finds through heal_on_start); with no enemy to attack her attack heals the same pick (the mode's
-//   Attack-else-Heal ability). While a ground enemy stands on a
-//   sown tile every allied operator of her range — 孤立 ones too — ATK +e_atk and ASPD +e_attack_speed (× min(enemies,
-//   e_max_stack_cnt)); a ground enemy that enters a sown tile is marked with that tile (once) and each time it then enters
+//   Attack-else-Heal ability). The ground enemies that entered a sown tile and have not left it (counted on tile
+//   changes: listen / harvest below) give the allied units of her range — 孤立 ones too — ATK +e_atk and ASPD
+//   +e_attack_speed (× min(enemies, e_max_stack_cnt); a summon keeps the value it read as it entered the range); a ground
+//   enemy that enters a sown tile is marked with that tile (once) and each time it then enters
 //   a tile at a Manhattan distance ≥ max_distance from it, it is put back on that tile's centre (unblocked, its route
 //   re-planned from there; waypoints already passed stay passed), stealth or 无敌 notwithstanding; a 消失 (hidden) enemy loses
 //   its mark and every mark ends with the skill (the client attaches it to shu_s_3). No enemy of the mode holds
@@ -181,6 +182,87 @@ export default {
     /** S3: the most injured healable allied unit of her current range, herself included (her Heal selector). @param {Battle} battle @param {Unit} unit */
     const healTarget = (battle, unit) => battle.injuredAlliesInKeys(unit.rangeKeySet || new Set(unit.rangeKeys || []), unit)[0] ?? null;
 
+    /** shu_s_3[enemy][mark] on enemy `e` entering sown tile `k` — not on a 消失 enemy (its ON_BUFF_START CheckEntityDisappeared
+     * finishes it at once), nor on one already marked by her. @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} k */
+    const mark = (battle, unit, e, k) => {
+      const marks = unit.mem.shuMarks ?? (unit.mem.shuMarks = new Map());
+      if (e.hidden || marks.has(e.id)) return;
+      const m = { r: Math.floor(k / COLS), c: k % COLS, last: k };
+      marks.set(e.id, m);
+      // a buff of the enemy whose ON_OWNER_ROOT_TILE_CHANGED (FilterRootTileOffset ≥ max_distance → ForceSetToTilePosition)
+      // puts it back: tested in the enemy's own tick right after its move, so it never ends a step max_distance away
+      battle.addBuff(e, { key: markKey(unit), source: unit, tags: ['skill'], onTick: ({ battle: b, unit: x }) => putBack(b, unit, x, m) });
+      // the mark's audioSignal as it starts on the enemy (public/js/audio.js; its put-back sounds with the 'teleport')
+      battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, tgt: e.id, k: 'shu:mark' });
+    };
+    /** The EnemyListener's validator (targetMotion WALK_ONLY, category DEFAULT; no 消失 / 隐匿 test). @param {Unit} e */
+    const listenable = (e) => !e.isFlying && !e.s.flags.trapCategory;
+    /**
+     * S3's EnemyListener (a BuffToEnemyTileListener on every sown tile): an enemy's root tile changing (Enemy._UpdateCurrentTile:
+     * Tile.RemoveEnemy of the old one, then AddEnemy of the new) gives it shu_s_3[enemy][leave] (FinishBuffsById [enter])
+     * on leaving a listened tile and the UNIQUE shu_s_3[enemy][enter] on entering one — each only if the validator passes at
+     * that moment, so an enemy that takes off on its tile stays counted. A tile newly listened (the S3 start's
+     * RefreshTileStatus, a sowing in the skill: AttachToTile → OnRefresh) gives [enter] to the enemies already on it; an enemy
+     * leaving the field ends its [enter] (Entity.OnFinish → Clear). Read in her own tick: an enemy that moved earlier in the
+     * line has entered / left by then (its [enter]'s finish at its own buff check), one later in the line has not, as in
+     * the client, where the count is read at her next buff tick (the [trigger] buff's ON_BUFF_LATE_ENABLE).
+     * @param {Battle} battle @param {Unit} unit
+     */
+    const listen = (battle, unit) => {
+      const st = unit.mem.shuS3;
+      if (!st) return;
+      /** @type {Set<number> | null} */
+      let fresh = null;
+      for (const k of sown(unit)) if (!st.listened.has(k)) { st.listened.add(k); (fresh ??= new Set()).add(k); }
+      for (const e of st.seen.keys()) if (!e.alive || e.removed) { st.seen.delete(e); st.entered.delete(e); }
+      for (const e of battle.enemies) {
+        if (!e.alive || e.removed) continue;
+        const k = tileKey(e), prev = st.seen.get(e);
+        if (prev === k && !fresh?.has(k)) continue;
+        st.seen.set(e, k);
+        if (prev !== undefined && prev !== k && st.listened.has(prev) && st.entered.has(e) && listenable(e)) st.entered.delete(e);
+        if (!st.listened.has(k) || st.entered.has(e) || !listenable(e)) continue;
+        st.entered.add(e);
+        mark(battle, unit, e, k);
+      }
+    };
+    /** shu_s_3[in_range]'s ATK multiplier / ASPD addition at `stacks`. @param {number} stacks */
+    const harvestMods = (stacks) => ({ atkPct: num(b3.e_atk) * stacks, aspd: num(b3.e_attack_speed) * stacks });
+    /**
+     * 有地面敌人处于播种地块时: S3's Aura holds shu_s_3[in_range] on every allied unit of her range (summons and 孤立 ones too;
+     * gone as it leaves the range or the skill ends), which reads shu_s_3's current_atk / current_attack_speed at its
+     * ON_BUFF_LATE_ENABLE (the holder's next buff tick). When the count changes, shu_s_3's ON_BUFF_TRIGGER sets
+     * current_stack = min(enemy_count, e_max_stack_cnt) and, if that changed, CreateBuffInRange [refresh][buff] makes the
+     * operators of her range (professionMask without TOKEN / TRAP) read them again — a summon keeps what it read.
+     * @param {Battle} battle @param {Unit} unit
+     */
+    const harvest = (battle, unit) => {
+      const st = unit.mem.shuS3;
+      if (!st) return;
+      const stacks = Math.min(st.entered.size, Math.max(1, Math.floor(num(b3.e_max_stack_cnt, 1))));
+      const changed = stacks !== st.stacks;
+      st.stacks = stacks;
+      const keys = unit.rangeKeySet || new Set(unit.rangeKeys || []);
+      for (const a of battle.allyUnits) {
+        const cur = /** @type {BuffRec | null} */ (a.findBuff(HARVEST));
+        const inRange = onField(a) && keys.has(a.tileR * COLS + a.tileC);
+        if (!inRange) { if (cur?.source === unit) battle.removeBuff(a, HARVEST); continue; }
+        if (!cur) {
+          battle.addBuff(a, { key: HARVEST, mods: {}, source: unit, tags: ['skill'], data: { late: true },
+            onTick: ({ unit: x, buff }) => {
+              if (!buff.data?.late) return;
+              buff.data.late = false;
+              buff.mods = harvestMods(unit.mem.shuS3?.stacks ?? 0);
+              x.markDirty();
+            } });
+        } else if (changed && cur.source === unit && a.kind === 'op') {
+          if (cur.data) cur.data.late = false;
+          cur.mods = harvestMods(stacks);
+          a.markDirty();
+        }
+      }
+    };
+
     return {
       skills: {
         [S1]: {
@@ -201,7 +283,13 @@ export default {
           kind: 'duration',
           mods: { atkPct: num(b3.atk) },
           targeting: { rangeGrid: g3 },
-          onStart({ unit }) { unit.mem.shuMarks = new Map(); },
+          onStart({ unit }) {
+            unit.mem.shuMarks = new Map();
+            // EnemyListener (shu_s_3's ON_BUFF_LATE_ENABLE syncs its tiles from DoFarm, then refreshes them): `listened` its
+            // tiles, `seen` each enemy's tile at the last look, `entered` the enemies holding shu_s_3[enemy][enter] (the
+            // count enemy_count), `stacks` the stack shu_s_3's ON_BUFF_TRIGGER last set
+            unit.mem.shuS3 = { listened: new Set(), seen: new Map(), entered: new Set(), stacks: 0 };
+          },
           onAttack({ battle, unit, targets }) {
             // shu_s_3[heal_in_attack]: an attack on an enemy also heals the most injured allied unit of her range, herself included
             if (!targets?.length || targets[0].side !== 'enemy') return;
@@ -210,32 +298,8 @@ export default {
           },
           onTick({ battle, unit }) {
             if (!up(unit)) return;
-            const tiles = sown(unit);
-            // 有地面敌人处于播种地块时: the allied operators of her range ATK / ASPD + (孤立 ones too)
-            let onSown = 0;
-            for (const e of battle.enemies) if (e.alive && !e.hidden && !e.isFlying && tiles.has(tileKey(e))) onSown++;
-            const stacks = Math.min(onSown, Math.max(1, Math.floor(num(b3.e_max_stack_cnt, 1))));
-            if (stacks > 0) {
-              const keys = unit.rangeKeySet || new Set(unit.rangeKeys || []);
-              for (const a of battle.allyUnits) {
-                if (a.kind !== 'op' || !onField(a) || !keys.has(a.tileR * COLS + a.tileC)) continue;
-                battle.addBuff(a, { key: HARVEST, duration: 0.1, mods: { atkPct: num(b3.e_atk) * stacks, aspd: num(b3.e_attack_speed) * stacks }, source: unit, tags: ['skill'] });
-              }
-            }
-            // 【播种标记】 (shu_s_3[enemy][mark]): a ground enemy entering a sown tile is marked with that tile (once). The mark is
-            // a buff of the enemy whose ON_OWNER_ROOT_TILE_CHANGED (FilterRootTileOffset ≥ max_distance → ForceSetToTilePosition)
-            // puts it back: tested in the enemy's own tick right after its move, so it never ends a step max_distance away
-            const marks = unit.mem.shuMarks ?? (unit.mem.shuMarks = new Map());
-            for (const e of battle.enemies) {
-              if (marks.has(e.id) || !e.alive || e.hidden || e.isFlying) continue;
-              const k = tileKey(e);
-              if (!tiles.has(k)) continue;
-              const m = { r: Math.round(e.y), c: Math.round(e.x), last: k };
-              marks.set(e.id, m);
-              battle.addBuff(e, { key: markKey(unit), source: unit, tags: ['skill'], onTick: ({ battle: b, unit: x }) => putBack(b, unit, x, m) });
-              // the mark's audioSignal as it starts on the enemy (public/js/audio.js; its put-back sounds with the 'teleport')
-              battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, tgt: e.id, k: 'shu:mark' });
-            }
+            listen(battle, unit);
+            harvest(battle, unit);
             // no enemy to attack: her attack heals the most injured allied unit of her range (herself included): the group's
             // Heal child, its own clip Skill_3_Attack_2 (the 'atk' signal)
             if (unit.atkCd > 0 || !unit.canAct || unit.s.flags.disarm || !unit.profile) return;
@@ -249,6 +313,9 @@ export default {
           onEnd({ battle, unit }) {
             for (const e of battle.enemies) if (unit.mem.shuMarks?.has(e.id)) battle.removeBuff(e, markKey(unit));
             unit.mem.shuMarks = null;
+            unit.mem.shuS3 = null;
+            // the Aura leaves with the S3 mode (_removeBuffWhenAbilityDetached)
+            for (const a of battle.allyUnits) if (/** @type {BuffRec | null} */ (a.findBuff(HARVEST))?.source === unit) battle.removeBuff(a, HARVEST);
           },
         },
       },

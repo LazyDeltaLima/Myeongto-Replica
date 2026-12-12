@@ -3457,7 +3457,7 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   ② 엔진에 사건이 없는 버프 그릇 사건(배치·자리 이동 `OnOwnerBorn`·`OnOwnerLocate` — 새로 서는 유닛이나 버프를 다 지우는 이동이라 기다리는 끝이 없음, 부활
   `OnOwnerReborn`·소환물 모드 전환 `allyMode` 등 키트가 하는 사건)은 검사하지 않는다 — 끝은 늦어도 그 유닛의 다음 버프 틱. ③ `removeBuff`를 쓰는 키트 가운데
   공식 끝이 `FinishBuffsById`·`FinishBuff`인데 끝 사건(소리·이펙트·다른 버프)을 그 자리에서 내는 것 — 위 키트와 방패 말고는 아직 옮기지 않았다(남은 일, bundles 줄:
-  슈 S3, 적 템플릿). 블레이즈 디 이그나이팅 스파크 재능 되살아남의 기절은 끝 사건이 아니다 —
+  적 템플릿). 슈(`char_2025_shu`) S3의 `[enemy][leave]` → `[enter]` 끝(수 −1)은 칸 사건 셈으로 옮김(diy.md 「선발 추가 슈·리·유넥티스·에벤홀츠」 「땅 위 적」 셈). 블레이즈 디 이그나이팅 스파크 재능 되살아남의 기절은 끝 사건이 아니다 —
   `blaze2_t_2[reborn_state][trigger]`(HP 가득)가 능력 `blaze2[to_default_state]`를 바로 시전하고 그 블랙보드를 `CauseStun`에 넘김; 끝 사건은
   `blaze2_switchbegin[inv]`의 `OnRallyPointLikeReborn`(전역·덱 버프를 다시 붙임)뿐이고, 우리는 쓰러질 때 버프를 지우지 않아 다시 붙일 것이 없다(쓰러질 때의
   `ClearAllBuffs`는 bundles 줄).
