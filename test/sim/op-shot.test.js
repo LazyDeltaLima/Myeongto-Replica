@@ -72,6 +72,16 @@ describe('operator shots (data/chess.json `shot`)', () => {
     assert.deepEqual([...new Set(unread)], [], 'ranged operators without `shot`');
   });
 
+  test('the attack the mode\'s UnitMode points at (`_attack` / `_combat`), not the one its name finds', () => {
+    // op_projectiles.py pointed(): 小满 S2's `Body/S2`, 蕾缪安 S2's group `Body/M2Attack` (its `Normal` child, as attack_timing
+    // times it), 仇白's `_combat` `Body/Combat` (children Attack_1 / Attack_2, no projectile) — names the old reader missed
+    const grabds = chess['chess_char_2_04_a'].shot.skills[1], lemuen = chess['chess_char_6_01_a'].shot.skills[1];
+    assert.equal(grabds?.key, 'projectile_chr_grabds_s2', '小满 S2 flies its own shot (was a mode with no attack read)');
+    assert.ok(grabds.speed > 0 && grabds.from?.F, '…from its muzzle in Skill_2_Loop');
+    assert.equal(lemuen?.key, 'projectile_chr_lemuen', '蕾缪安 S2: the group\'s Normal attack');
+    assert.equal(chess['chess_char_6_15_a'].shot.base.combat, 1, '仇白 strikes the enemy she blocks with Body/Combat: no projectile');
+  });
+
   test('a shot flies distance / its speed; no projectile = the hit at the strike; a skill mode its own', () => {
     for (const d of delays(INSIDE, 3)) assert.ok(lands(d, flight(INSIDE, 3) / 10), `隐现 3 tiles at 10/s, muzzle → hit point ${flight(INSIDE, 3)}: ${d}`);
     assert.ok(flight(INSIDE, 3) < 2.7, 'her muzzle is ahead of her: shorter than unit to unit');

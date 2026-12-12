@@ -2255,6 +2255,16 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **데이터**: `tools/local-extract/op_projectiles.py` → `tools/assets/local-op-projectiles.json`(커밋) → `tools/build-data.mjs opShot` → `data/chess.json`·
   `backups.json` `shot` { base, skills }(`attackAnim`과 같은 모드 색인, 형식은 `docs/DATA.md` §2). 공격 능력에 투사체가 없으면 키 없는 `{ move: 'NONE', speed: 0 }`,
   모드의 저지 공격(`Body/Combat`, 요새 `BlockedMeleeAttack`)에 투사체가 없으면 `combat: 1`. 144명 읽음(EN 클라에 없는 予愿安洁莉娜·克莱门莎 빼고).
+- **어느 능력의 투사체인가** (2026-12-12, 공식 클라에서 확인 — 프리팹 필드): 모드의 공격·저지 공격은 이름이 아니라 그 모드 `UnitMode`의 `_attack`·`_combat`이
+  가리키는 능력(`attack_timing.py mode_pointers`, 「일반 공격 타이밍」 「한 모드의 공격·저지 능력」과 같은 판독), 그룹이면 `attack_timing.py pick`이 고르는 자식
+  (그 휘두름의 시간을 재는 바로 그 능력)의 `_projectileKey`. 그 능력에 투사체가 없고 그 아래 능력들이 쏘면(澄闪 S3 깔때기, 寒檀 S2의 클립 없는
+  L/M/RAttack) 가장 얕은 것의 것. 요새의 공격 그룹은 이름에 Ranged가 든 자식(号角 `RangedAttack`)이 쏘고 `Blocked…` 자식이 저지 공격. 포인터가 모드 밖을 가리키면
+  추출이 멈춘다. 이전에는 이름(`Body/Attack`·`Attack`·`Body/Heal` …)으로 찾아 놓친 모드가 공격이 없는 것(OTHER, 종류별 속도)으로 남았다 — 小满 S2(`Body/S2`
+  `projectile_chr_grabds_s2` TRACE 10, 이전엔 발사와 함께 피해)·蕾缪安 S2(그룹 `Body/M2Attack`의 `Normal` `projectile_chr_lemuen` 12 — 조준 사격 `Aim`은
+  쿨다운 10초의 다른 자식)·维什戴尔 S3(`MainAttack` `projectile_chr_wisdel_s3` TRACE 10, 이전엔 `AimEff`를 골라 즉시)·涤火杰西卡 S3(`S3Attack`
+  `projectile_chr_jesca2_s3` 10, 이전엔 키트가 따로 쏘는 `ExtraBomb`의 5)·仇白(`_combat` `Body/Combat` 아래 `Attack_1`·`_2`에 투사체가 없어 저지한 적은
+  타격 순간 `combat: 1`), 琳琅诗怀雅 S1·S2(`Body/Trigger/Attack`, 투사체 없음 — 근접이라 동작 그대로). 재발 방지: 원인 제거 — `op_projectiles.py pointed()`가
+  `UnitMode` 포인터를 읽음, `test/sim/op-shot.test.js` 「the attack the mode's UnitMode points at」.
 - **시뮬** (`server/sim/ai.js opShot`): 지금 공격하는 모드의 shot — 스킬이 켜져 있고 그 스킬에 모드가 있으면 그것, 아니면 Default(`attackClipOf`와 같은 선택).
   `speed` > 0이면 그 속도로 추적(PARACURVE는 수평 거리 ÷ 속도 — 위 「비행 시간」; 거리는 2026-11-18부터 총구 → 명중점, 아래 「투사체의 출발·도착 점」), 0이면 타격 순간(AttachToTarget은 「투사체가 닿고 멈추는 때」의 차례). 저지 중인 적은
   `combat`이면 타격 순간. 데이터에 없는 유닛(토큰·장치·테스트 데이터)과 이동 behaviour를 못 읽은 투사체(`move` OTHER — 丰川祥子 음표 `projectile_chr_oblvns_*`,

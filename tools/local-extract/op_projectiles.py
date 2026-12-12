@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The official projectiles of the operators' normal attacks, per attack mode, from the local client.
 
-A mode's normal attack (`<id>/Modes/<mode>/Body/Attack`, a heal `Body/Heal`, a fortress' `Body/Attack/RangedAttack` …)
+A mode's normal attack (the ability its UnitMode's `_attack` points at — `<id>/Modes/<mode>/Body/Attack`, a heal `Body/Heal`, a
+fortress' `Body/Attack/RangedAttack`, 小满 S2's `Body/S2` …; pointed())
 names its projectile prefab in `_projectileKey` on the ability MonoBehaviour; an attack ability without one deals its
 hit at the strike (能天使's Default attack, 夕, 白面鸮's heal: no projectile — the client's attack event lands it). An
 operator that blocks attacks the enemies it blocks with its `Body/Combat` ability instead (CombatState; 拉普兰德's has no
@@ -45,23 +46,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from char_modes import load_tree, skills_tree, char_skill_prefabs, END_ABILITY  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of  # noqa: E402
-from attack_timing import mode_paths, all_char_ids, charpack, NOT_ATTACK  # noqa: E402
+from attack_timing import mode_paths, mode_pointers, under, pick, all_char_ids, charpack  # noqa: E402
 import enemy_projectiles as ep  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tools/assets/local-op-projectiles.json'
 
-# the abilities that make a mode's unblocked normal attack, by their path under the mode (first match with an ability
-# wins): the direct ones, then the children of Body/Attack named for a ranged attack (号角 RangedAttack), then any other
-# child of Body/Attack that is no melee / blocked one
-DIRECT = ('Body/Attack', 'Attack', 'Body/Heal', 'Heal')
-RANGED_CHILD = re.compile(r'^Body/Attack/[^/]*Ranged[^/]*$')
-OTHER_CHILD = re.compile(r'^Body/Attack/[^/]+$')
+# a 要塞's attack group: its ranged children before the blocked and point-blank ones (号角 S2 RangedAttack before
+# BlockedRangedAttack / SelfRangedAttack; ranged())
 MELEE_NAME = re.compile(r'Melee|Blocked|Combat|Self', re.I)
-# a blocked attack: CombatState's ability, or a fortress' blocked melee
-BLOCKED = re.compile(r'^(Body/Combat|Combat|Body/Attack/BlockedMelee[^/]*)$')
-# a fortress' blocked attack that fires a projectile of its own (号角 S2 BlockedRangedAttack)
-BLOCKED_SHOT = re.compile(r'^Body/Attack/Blocked[^/]*$')
 # a 驭械术师's attached drone: its own ability beside the attack (`[Funnel]`, which the trait's buff triggers, TriggerAbility) or
 # one of a MultiFunnelsNormalAttack's `_funnelActions` (荒芜拉普兰德's Default)
 DRONE = re.compile(r'(^|/)(Funnel\d*|Funnel_s\d+)$')
@@ -103,26 +96,58 @@ def shot_rec(key, d):
     return {'key': key, **({'mount': mount} if mount else {})}
 
 
-def ranged(ab):
-    """(found, key) of the mode's unblocked attack: key '' = it has no projectile."""
-    for rel in DIRECT:
-        if rel in ab and (ab[rel][1] or rel != 'Body/Attack' or not any(RANGED_CHILD.match(r) or OTHER_CHILD.match(r) for r in ab)):
-            return True, ab[rel][1]
-    # 号角 S2: RangedAttack before BlockedRangedAttack / SelfRangedAttack (the blocked and point-blank variants)
+def pointed(tree, p):
+    """(attack, combat, group) of mode GameObject `p`: attack and combat each the (path relative to `p`, projectile key or '') of the ability that
+    swings for its UnitMode's `_attack` / `_combat` (attack_timing.mode_pointers — the abilities the client attaches as the
+    mode's attack and blocked attack, never found by name), the one attack_timing.pick times (a group's child:
+    年's `Body/Attack/children/Attack_1`, 琳琅诗怀雅 S1 `Body/Trigger/Attack`, 蕾缪安 S2's `Body/M2Attack/Normal` beside its
+    aimed shot), None when the field is empty or names no animated ability (EmptyAbility, an aura heal: the kit attacks); a
+    `_combat` that is the `_attack` is None; `group` the path `_attack` points at ('' without one). A pointer that leads out of
+    the mode stops the run, as in attack_timing."""
+    ptrs = mode_pointers(tree, p)
+    if ptrs is None:
+        raise SystemExit(f'{p}: a mode without a UnitMode, or whose `_attack` / `_combat` lead out of it: read which ability attacks')
+    cands = under(tree, p)
+    at = {pid: (gp, d) for gp, d, pid in tree}
+
+    shots = sorted((gp[len(p) + 1:], d['_projectileKey']) for gp, d, _ in tree
+                   if gp.startswith(p + '/') and isinstance(d.get('_projectileKey'), str) and d['_projectileKey'])
+    shots.sort(key=lambda x: (x[0].count('/'), x[0]))
+
+    def below(rel):
+        """the first projectile of the abilities below `rel` (the shallowest, then by name)"""
+        return next((k for r, k in shots if r.startswith(rel + '/')), '')
+
+    def one(ptr):
+        a = pick(cands, ptr)
+        pid = next((k for k, v in cands.by_pid.items() if v is a), None) if a is not None else None
+        if pid is None:
+            # a group whose children shoot without a clip of their own (寒檀 S2's L/M/RAttack): their projectile
+            key = below(ptr[0]) if ptr else ''
+            return (ptr[0], key) if key else None
+        gp, d = at[pid]
+        rel = gp[len(p) + 1:]
+        key = d.get('_projectileKey')
+        # an attack without a projectile of its own whose children shoot (荒芜拉普兰德's / 澄闪 S3's funnels): theirs
+        return rel, (key if isinstance(key, str) and key else below(rel))
+    a = one(ptrs['attack'])
+    c = one(ptrs['combat']) if ptrs['combat'] and ptrs['combat'][1] != (ptrs['attack'] or (None, None))[1] else None
+    return a, c, (ptrs['attack'] or ('',))[0]
+
+
+def ranged(ab, attack, group):
+    """(found, key) of the mode's unblocked attack — `attack` of pointed(), key '' = it has no projectile. A 要塞's attack
+    group (`group`, the pointed GameObject, with children named for their range — 号角 `Body/Attack/RangedAttack`,
+    `BlockedRangedAttack`, `SelfRangedAttack`, `BlockedMeleeAttack`) shoots with its ranged child: attack_timing.modes_entry
+    times that one's clip too (`ranged`)."""
+    if attack is None:
+        return False, ''
     name = lambda r: r.rsplit('/', 1)[-1]
-    kids = sorted((r for r in ab if RANGED_CHILD.match(r)), key=lambda r: (bool(MELEE_NAME.search(name(r))), r))
-    kids += sorted((r for r in ab if OTHER_CHILD.match(r) and not MELEE_NAME.search(name(r)) and r not in kids), key=lambda r: r)
-    for r in kids:
-        return True, ab[r][1]
-    if 'Body/Attack' in ab:
-        return True, ab['Body/Attack'][1]
-    # any other ability of the mode named Attack (荒芜拉普兰德 `Body/M0FunnelsNormalAttack`, whose funnels shoot): its own
-    # projectile, else its children's first
-    other = sorted((r for r in ab if r.count('/') == 1 and re.search(r'attack', name(r), re.I) and not NOT_ATTACK.search(r)), key=lambda r: r)
-    for r in other:
-        kid = sorted(k for k in ab if k.startswith(r + '/') and ab[k][1])
-        return True, ab[r][1] or (ab[kid[0]][1] if kid else '')
-    return False, ''
+    kids = sorted((r for r in ab if r.startswith(group + '/') and r.count('/') == group.count('/') + 1 and 'Ranged' in name(r)),
+                  key=lambda r: (bool(MELEE_NAME.search(name(r))), r))
+    if kids:
+        return True, ab[kids[0]][1]
+    return True, attack[1]
 
 
 def op_entry(path):
@@ -136,11 +161,18 @@ def op_entry(path):
         d = next((d for gp, d, _ in tree if gp.startswith(p + '/') and d.get('_projectileKey') == key), {})
         return shot_rec(key, d)
     for i, p in enumerate(modes):
-        ab = abilities(tree, p) if p else {}
-        found, key = ranged(ab)
+        if not p:
+            raise SystemExit(f'{path}: a mode outside the file: read which ability attacks')
+        ab = abilities(tree, p)
+        a, c, group = pointed(tree, p)
+        found, key = ranged(ab, a, group)
         attack.append((rec(p, key) if key else None) if found else 'none')
-        combat.append(1 if any(BLOCKED.match(r) and not k for r, (_, k) in ab.items()) else 0)
-        near = sorted({k for r, (_, k) in ab.items() if BLOCKED_SHOT.match(r) and k and k != key})
+        # the blocked attack: the `_combat` ability, or a 要塞's blocked child in its attack group
+        blocked = {r: k for r, (_, k) in ab.items() if group and re.match(re.escape(group) + r'/Blocked[^/]*$', r)}
+        if c:
+            blocked[c[0]] = c[1]
+        combat.append(1 if any(not k and (r == (c or ('',))[0] or 'Melee' in r.rsplit('/', 1)[-1]) for r, k in blocked.items()) else 0)
+        near = sorted({k for k in blocked.values() if k and k != key})
         if len(near) > 1:
             raise SystemExit(f'{path} {p}: blocked attacks with several projectiles {near}')
         if near:
