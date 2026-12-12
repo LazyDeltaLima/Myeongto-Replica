@@ -70,7 +70,6 @@ const KIT_CAST = Object.freeze({
  */
 const OPEN = Object.freeze({
   // an attack-slot skill the kit plays as a plain attack, though the skill has its own clip and timing
-  'enemy_9040_accrit critical': 'kit kitCritic: always Attack_A, the skill Attack_B on an unmarked target it blocks',
   'enemy_9026_acltm sk1': 'an ally here (bonds/nation/lethania.js bigSkill): a second hit 0.234 s after a plain attack, the skill Skill 1.167 / 0.533 s',
   // a cast the kit does as an effect alone (no cast, no clip, no cast time)
   'enemy_10087_hlchgr foreverenhance': 'content/local-patch.js foreverEnhance: 0.5 s held, no Skill clip (1 s)',

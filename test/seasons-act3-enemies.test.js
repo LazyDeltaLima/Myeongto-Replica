@@ -986,14 +986,24 @@ test('假想敌：丛生: its first damage on each unit × 2 (accrit[critical-hi
   const key = 'enemy_9040_accrit', bb = E3[key].talents.bb, atk = E3[key].stats.atk;
   assert.deepEqual([bb['CriticalHit.damage_scale'], bb['CriticalHit.duration']], [2, 5]);
   const { h, hits } = waveField([key], [{ chessId: 't_wall', row: 9, col: 6 }]);
+  // Skills/Critical (Attack_B, the COMBAT family, cooldown 0): cast at the attack slot on the unmarked unit it blocks, in place
+  // of its Attack_A; the marked one gets the plain attack
+  const casts = [];
+  const fx0 = h.b.fx.bind(h.b);
+  h.b.fx = (kind, p) => { const r = fx0(kind, p); if (kind === 'enemySkill' && String(p?.ability).toLowerCase() === 'critical') casts.push({ at: h.b.time, p: r ?? p }); return r; };
   const e = put(h, key, [9, 9], { move: true, tag: null });
   const w = h.unit('t_wall');
   h.runUntil(() => hits.length >= 1, 30);
   const at = h.b.time;
   assert.ok(Math.abs(hits[0].n - atk * 2) < 1e-6, `first × 2 (${hits[0].n})`);
   assert.ok(w.s.flags.noHeal && w.s.flags.healFree, 'HEAL_FREE');
+  assert.equal(casts.length, 1, 'the first blocked attack is the Critical cast');
+  assert.equal(casts[0].p.face, w.id, 'turned to its blocker');
+  const k = E3[key].skillCast.critical, strikeAt = k.hit * Math.max(0.1, e.s.interval / k.dur);
+  assert.ok(Math.abs(at - casts[0].at - strikeAt) < 0.05, `strikes at Attack_B's OnAttack frame (${(at - casts[0].at).toFixed(3)} vs ${strikeAt.toFixed(3)})`);
   h.runUntil(() => hits.length >= 2, 30);
   assert.ok(Math.abs(hits[1].n - atk) < 1e-6, 'then plain');
+  assert.equal(casts.length, 1, 'a marked blocker: the plain attack, no cast');
   h.runUntil(() => h.b.time >= at + 5.2, 10);
   assert.ok(!w.s.flags.noHeal && !w.s.flags.healFree, 'HEAL_FREE for 5 s');
   assert.ok(e.alive);

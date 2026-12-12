@@ -585,14 +585,25 @@ function kitUbba(ab) {
  * 假想敌：丛生 (enemy_9040_accrit, 规程 精锐 type CRITIC, in the leader wave h08_05; official CN prefab battle/enm_pfb_37 and
  * the buff table's accrit[critical-hit]): every damage it deals (ON_OUTPUT_DAMAGE) to a unit without its own
  * accrit[critical-mark] is × `CriticalHit.damage_scale` and marks it for good, and that unit cannot be healed for
- * `CriticalHit.duration` s (accrit[heal-free], HEAL_FREE). Its Skills/Critical only swaps the clip (Attack_B) for an
- * unmarked target it blocks.
+ * `CriticalHit.duration` s (accrit[heal-free], HEAL_FREE). Its Skills/Critical (공식 클라에서 확인: a MeleeAttack playing
+ * Attack_B with an EnemySkill of the COMBAT family, cooldown 0, its own trigger — the unit it blocks (BlockedSelector) without
+ * this enemy's accrit[critical-mark] (`_buffKeyExcluded`, `_filterBuffSource`)) is cast at the attack slot in place of its
+ * blocked attack (Attack_A) on such a unit: its strike at the clip's OnAttack frame, ATK × `_atkScale` 1 physical, an attack
+ * (`_attackType` 1). Until 2026-12-13 every swing was the plain Attack_A.
  * @type {AbKit}
  */
 function kitCritic(ab) {
   const scale = T(ab, 'CriticalHit.damage_scale') ?? 1, dur = T(ab, 'CriticalHit.duration') ?? 0;
   const marked = new Set();
-  return [{
+  const s = ab.sk.Critical;
+  /** The unit it blocks when that one has no mark of its own. @param {Unit} e */
+  const unmarked = (e) => { const t = e.blockedBy; return t && t.alive && !marked.has(t) ? t : null; };
+  /** @type {Unit | null} */
+  let on = null;
+  return [skill(s, (_b, e) => { on = unmarked(e); return { faceTo: on }; }, {
+    cond: (_b, e) => !!unmarked(e),
+    atStrike: (b, e) => { if (on && on.alive && on.deployed) spSkillHit(b, e, on, s?.bb.atk_scale ?? 1); },
+  }), {
     hitOut(c, b) {
       const t = c.target;
       if (!t || t.side !== 'ally' || marked.has(t)) return;
