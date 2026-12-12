@@ -61,6 +61,7 @@ const KIT_CAST = Object.freeze({
   'enemy_2085_skzjxd show': 'enemies/leaders.js kitYuanzai, by its mode Shield_Back\'s own trigger (skzjxd_t[show_trigger])',
   'enemy_2085_skzjxd_2 show': '(as enemy_2085_skzjxd)',
   'enemy_2124_dyjsfg combataoe': 'bosses.js crushStart, by its own passive buff (enemy_dyjsfg_t[trigger_aoe])',
+  'enemy_9026_acltm sk1': 'a walking ally of the player (bonds/nation/lethania.js bigSkill): its walker\'s attack turn casts it at the attack slot',
 });
 
 /**
@@ -69,8 +70,6 @@ const KIT_CAST = Object.freeze({
  * @type {Readonly<Record<string, string>>}
  */
 const OPEN = Object.freeze({
-  // an attack-slot skill the kit plays as a plain attack, though the skill has its own clip and timing
-  'enemy_9026_acltm sk1': 'an ally here (bonds/nation/lethania.js bigSkill): a second hit 0.234 s after a plain attack, the skill Skill 1.167 / 0.533 s',
   // a cast the kit does as an effect alone (no cast, no clip, no cast time)
   'enemy_10087_hlchgr foreverenhance': 'content/local-patch.js foreverEnhance: 0.5 s held, no Skill clip (1 s)',
   'enemy_9037_aceel shieldgen': 'bosses.js kitEel setShield: no Skill2 cast (1.667 s)',

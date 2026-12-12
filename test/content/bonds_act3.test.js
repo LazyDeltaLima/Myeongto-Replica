@@ -13,6 +13,7 @@ import { PHASE } from '../../shared/constants.js';
 import { COLS } from '../../server/sim/constants.js';
 import { itemGrants } from '../../server/sim/content/items/battle.js';
 import { SAND_SLOW_FX, SAND_BIND_FX } from '../../server/sim/content/bonds/nation/sargon.js';
+import { SK1_TAG } from '../../server/sim/content/bonds/nation/lethania.js';
 import { bondEffectReplacements } from '../../server/sim/content/bonds/dispatch.js';
 import { spawnWalker } from '../../server/sim/content/bonds/walker.js';
 
@@ -1004,10 +1005,10 @@ test('规程 莱塔尼亚: an enemy knocked down summons a walking “一个小�
   assert.deepEqual(h.b.errors, []);
 });
 
-test('规程 莱塔尼亚 6: “一个乐部” at 0.3 + 0.001L (its aura: members ASPD +20 for each 乐部 — acltm[atk-spd] derived buffs; the 4th attack strikes twice), up to 20 summons, a member knocked down summons too', () => {
+test('规程 莱塔尼亚 6: “一个乐部” at 0.3 + 0.001L (its aura: members ASPD +20 for each 乐部 — acltm[atk-spd] derived buffs; after 3 attacks its Sk1 cast shoots twice), up to 20 summons, a member knocked down summons too', () => {
   const bb = Object.assign({}, ...ACT3.bonds.lethaniaShip.buffs.map((b) => b.bb));
   const L = 200;
-  // (its −15 % max HP a second taken away here: since 2026-12-02 a 乐部 falls before its 4th attack, which this test strikes)
+  // (its −15 % max HP a second taken away here: since 2026-12-02 a 乐部 falls before its Sk1 cast, which this test casts)
   const acltm = ACT3.enemies.enemy_9026_acltm;
   const lasting = { ...acltm, talents: { ...acltm.talents, bb: { ...acltm.talents.bb, 'Bleeding.hp_ratio': 0 } } };
   const h = fight(ids('l', 6).map((id) => [id, ['lethaniaShip']]), { lethaniaShip: bondOn(6, L) }, { enemies: [], seed: 7, defs: { enemies: { enemy_9026_acltm: lasting } } });
@@ -1027,17 +1028,67 @@ test('规程 莱塔尼亚 6: “一个乐部” at 0.3 + 0.001L (its aura: membe
   close(h.unit('l1_a').s.aspd, aspd0, 1e-9, 'the aura ends with the last 乐部');
   h.b.kill(h.unit('l0_a'), null);
   assert.equal(walkers().length, 1, 'a member\'s knock-out summons');
-  // a 乐部's 4th attack strikes twice
+  // a 乐部's Sk1: its 3 attacks fill the SP (INCREASE_WHEN_ATTACK, 3), the next attack slot casts the skill in place of the
+  // attack — its clip Skill over 1.167 s (`_timeMode` 1), a projectile_enemy_acltm_sk shot at each OnAttack frame (0.533 /
+  // 0.767 s), ATK × 1 each — and the main attack waits its whole interval from the cast's end (docs/rules/sim.md 「규정 맹약」)
   for (const u of walkers()) h.b.kill(u, null);
   let m = null;
   for (let i = 0; i < 60 && !m; i++) { const x = h.spawn('e_dummy', { pos: [9, 9] }); h.b.kill(x, null); m = walkers().find((u) => u.defId === 'enemy_9026_acltm') ?? null; for (const u of walkers()) if (u !== m) h.b.kill(u, null); }
   assert.ok(m, 'a 乐部');
+  /** @type {{ kind: string, t: number, o: Record<string, unknown> }[]} */
+  const fx = [];
+  const fx0 = h.b.fx.bind(h.b);
+  h.b.fx = (kind, o) => { const p = fx0(kind, o); if (o && o.id === m.id) fx.push({ kind, t: h.b.time, o: p ?? o }); return p; };
   const target = h.spawn('e_dummy', { pos: [9, 10] });
-  const hitAt = () => h.hooksOf('damaged').filter((c) => c.source === m && c.target === target && !(c.dmg?.tags || []).includes('hpLoss')).map((c) => c.t);
-  h.run(11);   // (its attacks every 3 s from 0.8 s: the 4th at 9.3 s, the 5th at 12.3 s)
-  const at = hitAt();
-  assert.equal(at.length, 5, `four attacks, the 4th a double: ${at}`);
-  assert.ok(at[4] - at[3] < 0.5, `the double follows the 4th at once: ${at}`);
+  const atk0 = m.stats.attacks;
+  const hits = () => h.hooksOf('damaged').filter((c) => c.source === m && c.target === target && !(c.dmg?.tags || []).includes('hpLoss'));
+  h.run(16);
+  const cast = fx.filter((f) => f.kind === 'enemySkill');
+  assert.equal(cast.length, 1, `one Sk1 cast: ${cast.map((f) => f.t)}`);
+  const c0 = cast[0];
+  assert.equal(c0.o.ability, 'Sk1');
+  close(Number(c0.o.len), acltm.skillCast.sk1.dur, 1e-9, 'its clip over the cast\'s 1.167 s');
+  assert.equal(c0.o.tgt, target.id, 'on the attack\'s target');
+  assert.equal(m.stats.attacks - atk0, 4, 'three attacks before the cast, one after it: the cast is no attack');
+  const plain = hits().filter((c) => !c.dmg.tags?.includes(SK1_TAG)), sk = hits().filter((c) => c.dmg.tags?.includes(SK1_TAG));
+  assert.equal(sk.length, 2, `two Sk1 shots: ${sk.map((c) => c.t)}`);
+  const shots = fx.filter((f) => f.kind === 'enemyShot').map((f) => f.t - c0.t);
+  assert.deepEqual(fx.filter((f) => f.kind === 'enemyShot').map((f) => f.o.key), ['projectile_enemy_acltm_sk', 'projectile_enemy_acltm_sk']);
+  assert.equal(shots.length, 2);
+  close(shots[0], 0.533, 0.034, `the first shot at the clip's first OnAttack: ${shots}`);
+  close(shots[1], 0.767, 0.034, `the second at its second: ${shots}`);
+  for (const c of sk) close(c.amount, m.s.atk, 1e-6, 'ATK × 1');
+  assert.ok(plain.slice(0, 3).every((c) => c.t < c0.t), 'three plain attacks before it');
+  const after = plain.filter((c) => c.t > c0.t)[0];
+  assert.ok(after, 'an attack after it');
+  // (its shot flies 0.1 s; its swing's strike is Attack's 0.633 s in)
+  close(after.t - c0.t, acltm.skillCast.sk1.dur + m.s.interval + 0.633 + 0.1, 0.1, `the next attack a whole interval after the cast: ${after.t - c0.t}`);
+  assert.deepEqual(h.b.errors, []);
+});
+
+test('规程 莱塔尼亚 6: a stun cuts “一个乐部”\'s Sk1 cast — no shot after it, its clip stops, the main attack waits its interval from the cut', () => {
+  const acltm = ACT3.enemies.enemy_9026_acltm;
+  const lasting = { ...acltm, talents: { ...acltm.talents, bb: { ...acltm.talents.bb, 'Bleeding.hp_ratio': 0 } } };
+  const h = fight(ids('l', 6).map((id) => [id, ['lethaniaShip']]), { lethaniaShip: bondOn(6, 200) }, { enemies: [], seed: 7, defs: { enemies: { enemy_9026_acltm: lasting } } });
+  const walkers = () => h.b.allyUnits.filter((u) => u.walks && u.alive);
+  let m = null;
+  for (let i = 0; i < 60 && !m; i++) { const x = h.spawn('e_dummy', { pos: [9, 9] }); h.b.kill(x, null); m = walkers().find((u) => u.defId === 'enemy_9026_acltm') ?? null; for (const u of walkers()) if (u !== m) h.b.kill(u, null); }
+  assert.ok(m, 'a 乐部');
+  /** @type {{ kind: string, t: number }[]} */
+  const fx = [];
+  const fx0 = h.b.fx.bind(h.b);
+  h.b.fx = (kind, o) => { const p = fx0(kind, o); if (o && o.id === m.id) fx.push({ kind, t: h.b.time }); return p; };
+  h.spawn('e_dummy', { pos: [9, 10] });
+  h.runUntil(() => fx.some((f) => f.kind === 'enemySkill'), 20);
+  const c0 = h.b.time;
+  h.run(0.6);   // (past the first shot at 0.533 s)
+  h.b.applyStatus(m, 'stun', { duration: 0.5 });
+  h.run(0.1);
+  assert.ok(fx.some((f) => f.kind === 'enemySkillEnd' && f.t > c0), 'the cut stops its clip');
+  const cut = h.b.time;
+  h.run(1);
+  assert.equal(fx.filter((f) => f.kind === 'enemyShot' && f.t > c0).length, 1, 'the second shot is cut');
+  close(m.atkCd, m.s.interval - (h.b.time - cut), 0.1, 'the main attack restarts its interval at the cut');
   assert.deepEqual(h.b.errors, []);
 });
 

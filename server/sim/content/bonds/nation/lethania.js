@@ -19,22 +19,27 @@
 //                                     acltm[atk-spd] gives every 莱塔尼亚 operator a derived acltm[atk-spd-core]
 //                                     (disableOverride, ended with its 乐部 — FinishDerivedBuff), so two 乐部 give +40; the
 //                                     core's stack term (attack_speed_per_stack) is 0 in the talent; its Sk1 (SP INCREASE_WHEN_ATTACK,
-//                                     3): after 3 attacks the next one strikes twice (「造成3次攻击后下一次攻击进行2连击」)
+//                                     3): after 3 attacks the next attack slot casts it — two shots (「造成3次攻击后下一次攻击
+//                                     进行2连击」), bigSkill
 // Numbers: the season's bonds.json `buffs[].bb`, every buff of the record together (shared.js recordBb).
-// [추정·CN: the aura is the summoning player's 莱塔尼亚 operators' (the node does not say whose); Sk1's second hit comes 0.234 s after the first (the two OnAttack frames of its Skill
-// clip, 0.533 / 0.767 s); a field shared by two 莱塔尼亚 players gives the enemies' summons to the first one installed]
+// [추정·CN: the aura is the summoning player's 莱塔尼亚 operators' (the node does not say whose); a field shared by two
+// 莱塔尼亚 players gives the enemies' summons to the first one installed; Sk1's target falling before a shot: that shot is
+// not fired and the cast plays on (as content/enemies.js castSkill's)]
 
 import * as S from '../../support/index.js';
 import { num, reached, fieldMaxLayers, standing } from '../shared.js';
 import { spawnWalker, nearestGroundTile } from '../walker.js';
+import { castLength, shoot } from '../../enemies/helpers.js';
+import { acquireTargets, effectiveProfile, laterSpell } from '../../../ai.js';
+import { normShot, normAttackAnim } from '../../../simdata.js';
 /** @import { Battle } from '../../../Battle.js' */
-/** @import { Unit } from '../../../units.js' */
+/** @import { Unit, AttackTurn } from '../../../units.js' */
 /** @import { BondInstaller, BondTemplate, BondBb } from '../shared.js' */
 /** @import { DeathEv } from '../../support/index.js' */
 
 const SMALL = 'enemy_9025_aclts', BIG = 'enemy_9026_acltm';
-/** The two OnAttack frames of “一个乐部”'s Skill clip (enemy spine `hits.Skill`): its Sk1 strikes twice, this far apart. */
-const BIG_SECOND_HIT = 0.767 - 0.533;
+/** The damage tag of “一个乐部”'s Sk1 shots. */
+export const SK1_TAG = 'bond:lethania:sk1';
 
 /**
  * The field's 莱塔尼亚 state: the player whose enemies' deaths summon, each player's live summons, its 乐部 and members.
@@ -71,22 +76,76 @@ function syncAura(battle, pid) {
   }
 }
 
-/** “一个乐部”'s Sk1: after 3 attacks the 4th strikes twice. @param {Battle} battle @param {Unit} u */
-function bigSkill(battle, u) {
-  let sp = 0, extra = false;
-  battle.on('attack', (/** @type {{ attacker: Unit, targets: Unit[] }} */ c) => {
-    if (c.attacker !== u || extra) return;
-    if (sp < 3) { sp++; return; }
-    sp = 0;
-    const targets = c.targets.slice();
-    battle.after(BIG_SECOND_HIT, () => {
-      if (!u.alive || !u.deployed) return;
-      const live = targets.filter((t) => t && t.alive);
-      if (!live.length) return;
-      extra = true;
-      try { battle.forceAttack(u, live); } finally { extra = false; }
-    }, { owner: u });
-  }, { owner: u });
+/**
+ * “一个乐部”'s Sk1 (its prefab `Skills/Sk1`: a MultiRangedAttack + EnemySkill, data `skills` / `skillCast.sk1` / `sp`), as
+ * the client's enemy attack slot casts an SP skill (content/enemies/archetypes.js spSkill, docs/rules/sim.md 「적 스킬 =
+ * 일반 공격 차례」 공격으로 차는 SP 스킬): every normal attack gives 1 SP (INCREASE_WHEN_ATTACK) up to its cost 3; with the
+ * SP full its next attack slot casts the skill instead of the attack (the walker's `attackTurn`, ai.js startTurn) on the
+ * attack's target, spending the SP: its own clip `Skill` over the cast's length (`_timeMode` 1: the clip's 1.167 s, not
+ * the attack interval — enemies/helpers.js castLength), a shot of `projectile_enemy_acltm_sk` at each OnAttack frame of
+ * the clip (`_additionalTimes` 1 with `_waitAttackEventForAllAttacks`: `skillCast.sk1.hits` 0.533 / 0.767 s), each ATK × 1
+ * of its damage type, an attack; the main attack's cooldown starts over, the whole interval, as the cast ends or is cut
+ * (`_resetMainAbilityCdWhenCastEnd`, `_resetCdWaitFirstPeriod`). A stun cuts the cast and the shot still to come
+ * (ai.js laterSpell). Returns the walker's turn and what binds the skill to the unit once it stands.
+ * @param {Battle} battle
+ * @returns {{ turn: (b: Battle, u: Unit) => AttackTurn | null, bind: (u: Unit) => void } | null}
+ */
+function bigSkill(battle) {
+  const rec = battle.data.rawEnemy?.(BIG);
+  const s = (rec?.skills || []).find((/** @type {{ prefabKey?: string } | null} */ x) => x && x.prefabKey === 'Sk1');
+  const cast = rec?.skillCast?.sk1;
+  const cost = num(s?.spCost, 0);
+  if (!s || !cast || !(cost > 0)) return null;
+  const shot = normShot(s.proj);
+  const scale = num(s.bb?.atk_scale, 1);
+  const st = { sp: Math.min(cost, num(rec.sp?.initSp, 0)), n: 0, cuts: 0, until: 0 };
+  /** @param {Battle} b @param {Unit} u @param {Unit} t */
+  const fire = (b, u, t) => {
+    if (!t.alive || t.hidden) return;
+    shoot(b, u, t, shot, (tg) => {
+      if (!tg || !tg.alive || !u.alive) return;
+      b.dealDamage(u, tg, { amount: u.s.atk * scale, type: u.def.dmgType === 'arts' ? 'arts' : 'phys', isAttack: true, isProjectile: true, tags: [SK1_TAG] });
+    }, { source: u });
+  };
+  return {
+    turn: (b, u) => {
+      if (st.sp < cost) return null;
+      const t = acquireTargets(b, u, effectiveProfile(u))[0];
+      if (!t) return null;
+      const len = castLength(u, cast, s.bb);
+      const k = cast.dur > 0 ? len / cast.dur : 1;
+      const hits = (Array.isArray(cast.hits) && cast.hits.length ? cast.hits : [cast.hit]).map((/** @type {unknown} */ h) => num(h, 0) * k);
+      return {
+        clip: normAttackAnim({ dur: len, hit: hits[0], max: 1 }),
+        start: () => {
+          st.sp -= cost;
+          // (its cast's own length and frame, whatever the interval: the swing startTurn set is the attack's scale)
+          u.castLeft = len;
+          if (u.swing) u.swing.left = hits[0];
+          u.atkCd = len + u.s.interval;
+          st.cuts = u.castCuts;
+          st.until = b.time + len;
+          b.fx('enemySkill', { x: u.x, y: u.y, id: u.id, ability: 'Sk1', n: ++st.n, len, tgt: t.id });
+        },
+        strike: () => {
+          fire(b, u, t);
+          for (let i = 1; i < hits.length; i++) laterSpell(b, u, hits[i] - hits[0], (bb) => fire(bb, u, t));
+        },
+      };
+    },
+    bind: (u) => {
+      battle.on('attack', (/** @type {{ attacker: Unit }} */ c) => { if (c.attacker === u && st.sp < cost) st.sp++; }, { owner: u });
+      // a cut cast (a stun): the main attack's cooldown starts over then, and the view's clip stops
+      battle.on('tick', () => {
+        if (!(st.until > 0)) return;
+        if (u.castCuts !== st.cuts || !u.alive) {
+          st.until = 0;
+          u.atkCd = u.s.interval;
+          if (u.alive) battle.fx('enemySkillEnd', { x: u.x, y: u.y, id: u.id, ability: 'Sk1' });
+        } else if (battle.time >= st.until - 1e-9) st.until = 0;
+      }, { owner: u });
+    },
+  };
 }
 
 /** [summoner] for player `pid` where `at` fell. @param {Battle} battle @param {string} pid @param {BondBb} bb @param {Unit} at */
@@ -103,7 +162,9 @@ function summon(battle, pid, bb, at) {
   const tile = nearestGroundTile(battle, at.x, at.y);
   if (!tile) return;
   const key = big ? BIG : SMALL;
+  const sk = big ? bigSkill(battle) : null;
   const u = spawnWalker(battle, pid, key, tile[0], tile[1], {
+    turn: sk ? sk.turn : null,
     onDeath: () => {
       st.live.set(pid, Math.max(0, (st.live.get(pid) ?? 0) - 1));
       if (big) { st.big.set(pid, Math.max(0, (st.big.get(pid) ?? 0) - 1)); syncAura(battle, pid); }
@@ -116,7 +177,7 @@ function summon(battle, pid, bb, at) {
   if (big) {
     st.big.set(pid, (st.big.get(pid) ?? 0) + 1);
     syncAura(battle, pid);
-    bigSkill(battle, u);
+    sk?.bind(u);
   }
 }
 

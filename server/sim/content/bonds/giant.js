@@ -52,8 +52,10 @@ const SWITCH_TAG = 'bond:kjerag:giant:switch', SNOWY_TAG = 'bond:kjerag:giant:sn
 /** x-5: the tile and its four neighbours, in the range's order. */
 const X5 = Object.freeze([[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]);
 
-const skillOf = (/** @type {Record<string, any>} */ rec, /** @type {string} */ key) => (rec.skills || []).find((/** @type {Record<string, any> | null} */ s) => s && s.prefabKey === key) ?? null;
-const castOf = (/** @type {Record<string, any>} */ rec, /** @type {string} */ key, /** @type {number} */ d) => num(rec.skillCast?.[key.toLowerCase()]?.dur, d);
+/** @typedef {{ prefabKey?: string, spCost?: unknown, bb?: Record<string, unknown> }} GiantSkill a skill of the giant's record, the fields read */
+/** @typedef {{ skills?: (GiantSkill | null)[], skillCast?: Record<string, { dur?: unknown } | undefined>, [key: string]: unknown }} GiantRec */
+const skillOf = (/** @type {GiantRec} */ rec, /** @type {string} */ key) => (rec.skills || []).find((s) => s && s.prefabKey === key) ?? null;
+const castOf = (/** @type {GiantRec} */ rec, /** @type {string} */ key, /** @type {number} */ d) => num(rec.skillCast?.[key.toLowerCase()]?.dur, d);
 const dist2 = (/** @type {{ x: number, y: number }} */ a, /** @type {{ x: number, y: number }} */ b) => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
 
 /** The player's last 谢拉格 operator on the field (deployed last), or null. @param {readonly Unit[]} members */
@@ -129,7 +131,7 @@ export function spawnGiant(battle, pid, r, c) {
   if (!u) return null;
   u.mode = GIANT_MODE;
   u.form = GIANT_MODE;
-  const giantProf = /** @type {Record<string, any>} */ (u.profile); // a walker's profile (spawnWalker)
+  const giantProf = /** @type {Record<string, unknown>} */ (u.profile); // a walker's profile (spawnWalker)
   giantProf.splashRadius = GIANT_SHOT_RADIUS;
   giantProf.splashScale = 1;
   giantProf.splashGroundOnly = true;
@@ -200,11 +202,12 @@ export function spawnGiant(battle, pid, r, c) {
     else if (kind === 'giant') setMode(GIANT_MODE);
   };
 
-  // PowerAttack: a swing of 覆雪坐定 on a FROZEN enemy within its range is that skill (the view plays its cast effects)
+  // PowerAttack: a swing of 覆雪坐定 on a FROZEN enemy within its range is that skill (the view plays its cast effects;
+  // `swing` 1: the swing draws its clip B_Attack, render/units.js onEnemySkill plays none)
   battle.on('swing', (/** @type {{ unit: Unit, targets?: Unit[] }} */ c) => {
     if (c.unit !== u || u.mode !== SNOWY_MODE || !(powerIn > 0)) return;
     const t = c.targets?.[0];
-    if (t && t.s.flags.freeze && !t.isFlying && dist2(t, u) <= powerIn * powerIn + 1e-9) battle.fx('enemySkill', { x: u.x, y: u.y, id: u.id, ability: 'PowerAttack', n: 1 });
+    if (t && t.s.flags.freeze && !t.isFlying && dist2(t, u) <= powerIn * powerIn + 1e-9) battle.fx('enemySkill', { x: u.x, y: u.y, id: u.id, ability: 'PowerAttack', n: 1, swing: 1 });
   }, { owner: u });
   // acsgnt[mode-timer]: an attack in 覆雪坐定 restarts the count
   battle.on('attack', (/** @type {{ attacker: Unit }} */ c) => { if (c.attacker === u && u.mode === SNOWY_MODE) st.timerAt = battle.time + interval; }, { owner: u });

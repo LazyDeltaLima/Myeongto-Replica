@@ -461,6 +461,18 @@ test('“碎铳之簧”\'s skill 1 plays its own clip (Skill_b / Skill_c): the 
   }
 });
 
+test('a walking ally on an enemy model plays its skill\'s one clip too: “一个乐部”\'s Sk1 Skill over the cast (server bonds/nation/lethania.js)', async () => {
+  const KEY = 'enemy_9026_acltm', rec = recOf(KEY);
+  assert.equal(rec.skillCast.sk1.clip, 'Skill');
+  const v = new UnitView(fakeViewCtx(fake.P, { assets: store(KEY), cam, lookupDef: () => rec }), { id: 51, side: 'ally', kind: 'token', walks: true, defId: KEY, spine: KEY, tier: 1, x: 8, y: 9, maxHp: 1000, facing: 1 });
+  await tick(); await tick();
+  assert.ok(v.actor && v.enemyModel && !v.isEnemy, 'an ally drawn as the enemy model');
+  v.sync({ x: 8, y: 9, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: 0, vx: 0 }, 0);
+  assert.equal(v.onEnemySkill('Sk1', 0, { len: rec.skillCast.sk1.dur }), true);
+  assert.equal(v.actor.current, 'Skill');
+  assert.equal(v.onEnemySkillEnd('Sk1'), true, 'a cut stops it');
+});
+
 test('假想敌：械 in WithArmor: SommonSquad plays its hooker\'s B_Skill_1 (data modeClips), A_Skill_1 otherwise', async () => {
   const KEY = 'enemy_9029_acfnc_2';
   assert.equal(recOf(KEY).skillCast.sommonsquad.clip, 'A_Skill_1');

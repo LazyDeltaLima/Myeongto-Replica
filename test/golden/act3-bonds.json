@@ -1018,8 +1018,8 @@
         "enemy_5601_entlec": [2,2,0,0,28]
       },
       "hooks": [1,164,2727,299,299,697,1223,15,139,152,24,20,0,10103,36,28,70,0,1,139,0,1,0],
-      "events": {"atk":301,"castHit":7,"deploy":91,"die":152,"dmg":752,"engage":67,"face":51,"fx":213,"skill":44,"spawn":164,"status":89,"swing":427},
-      "fx": {"aoe":31,"burst":1,"candle":2,"charges":6,"devour":2,"ebnhlzVolley":4,"haul":27,"kitHit":30,"link":1,"mysticHeld":6,"mysticStore":17,"pull":16,"stacks":8,"summon":60,"talent":2},
+      "events": {"atk":301,"castHit":7,"deploy":91,"die":152,"dmg":752,"engage":67,"face":51,"fx":214,"skill":44,"spawn":164,"status":89,"swing":426},
+      "fx": {"aoe":31,"burst":1,"candle":2,"charges":6,"devour":2,"ebnhlzVolley":4,"enemySkill":1,"haul":27,"kitHit":30,"link":1,"mysticHeld":6,"mysticStore":17,"pull":16,"stacks":8,"summon":60,"talent":2},
       "snaps": "efb5fa7e c01a9434 deb50e1b 76517617 f9f8abb5 91c63f94 578a82a3 10666531 df630094"
     },
     "bond-maniShip-low": {

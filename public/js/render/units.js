@@ -2248,7 +2248,8 @@ export class UnitView {
    * @param {unknown} ability @param {number} [late] @param {{ dur?: unknown, hold?: unknown, len?: unknown, clipAt?: unknown, clipLen?: unknown, swing?: unknown, aim?: { x: number, y: number } | null } | null} [o]
    */
   onEnemySkill(ability, late = 0, o = null) {
-    if (!this.isEnemy || !this.alive || !this.actor) return false;
+    // (a walking ally on an enemy model too — “一个乐部”'s Sk1, server content/bonds/nation/lethania.js; 2026-12-13)
+    if (!this.enemyModel || !this.alive || !this.actor) return false;
     const def = this.ctx.lookupDef ? this.ctx.lookupDef(this.info) : null;
     // (a normal attack that is a channel: the data's `attackAnim.chan`, named by its ability — “喷射罐”'s Flame)
     const ac = def?.attackAnim?.chan;

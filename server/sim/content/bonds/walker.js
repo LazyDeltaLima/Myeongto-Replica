@@ -87,12 +87,15 @@ function walkerDef(battle, key) {
 /**
  * Spawn the walking ally `key` (an enemy record) for player `pid` on tile (r, c); a ranged one attacks and traces flying
  * enemies when its record's attack takes them (walkerHitsFly); `opts.onDeath(unit)` runs once as
- * it leaves the field; `opts.rank(unit, enemies)` may reorder the enemies its range picks (the first is attacked).
+ * it leaves the field; `opts.rank(unit, enemies)` may reorder the enemies its range picks (the first is attacked);
+ * `opts.turn(battle, unit)` is its profile's `attackTurn` (ai.js startTurn): a skill of its record cast at its attack
+ * slot in place of the attack (“一个乐部”'s Sk1, bonds/nation/lethania.js).
  * Returns the unit or null.
  * @param {Battle} battle @param {string} pid @param {string} key @param {number} r @param {number} c
- * @param {{ onDeath?: ((u: Unit) => void) | null, rank?: ((u: Unit, enemies: Unit[]) => Unit[]) | null }} [opts]
+ * @param {{ onDeath?: ((u: Unit) => void) | null, rank?: ((u: Unit, enemies: Unit[]) => Unit[]) | null,
+ *   turn?: ((b: Battle, u: Unit) => import('../../units.js').AttackTurn | null) | null }} [opts]
  */
-export function spawnWalker(battle, pid, key, r, c, { onDeath = null, rank = null } = {}) {
+export function spawnWalker(battle, pid, key, r, c, { onDeath = null, rank = null, turn = null } = {}) {
   const w = walkerDef(battle, key);
   if (!w) return null;
   const { rec, def } = w;
@@ -114,6 +117,7 @@ export function spawnWalker(battle, pid, key, r, c, { onDeath = null, rank = nul
         const out = cands.filter((e) => self && (self.blocking.includes(e) || (e.x - self.x) * (e.x - self.x) + (e.y - self.y) * (e.y - self.y) <= r2));
         return rank && self ? rank(self, out) : out;
       },
+      ...(turn ? { attackTurn: turn } : {}),
     },
     install(/** @type {Battle} */ _battle, /** @type {Unit} */ unit) {
       self = unit;
