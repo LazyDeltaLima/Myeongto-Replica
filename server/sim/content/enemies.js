@@ -114,7 +114,7 @@
 //   leaders.js      bounty (悬赏) leaders: kitLeaderMisc (single form) and the multi-form kits
 // Every name this file exported before the split is still exported from here.
 
-import { TICK } from '../constants.js';
+import { TICK, BUFF_PRIO } from '../constants.js';
 import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
@@ -235,8 +235,9 @@ export function ensureInstalled(b) {
   st.installed = true;
   b.on('enemySpawn', ({ enemy }) => onSpawn(b, enemy), { priority: 100 });
   b.on('hit', (c) => onHitOut(b, c), { priority: 200 });
-  b.on('hit', (c) => chaliceShare(b, c), { priority: -400 });
   b.on('hit', (c) => onHitIn(b, c), { priority: -500 });
+  // the chalice's enemy_lrrook[dmgCore] runs at event priority LOWEST: after the hurt enemy's own ON_TAKE_DAMAGE graphs
+  b.on('hit', (c) => chaliceShare(b, c), { priority: BUFF_PRIO.LOWEST });
   b.on('damaged', (c) => onDamaged(b, c), { priority: 50 });
   b.on('beforeAttack', (c) => onBeforeAttack(b, c), { priority: 50 });
   b.on('attack', (c) => { if (c.attacker && c.attacker.side === 'enemy') dispatch(b, c.attacker, 'attack', c); }, { priority: 50 });
@@ -693,8 +694,11 @@ export const STATS_ONLY = Object.freeze({
 // the removed part to `delta_damage`) → FixedValueDamage PURE of |delta_damage| on the chalice): a ground enemy near a
 // living chalice keeps `share` (0.05) of the damage, the chalice takes the rest as true damage; the first chalice in
 // range takes it. Until upstream 0f88afbb the enemy kept 95 % and the chalice took 5 % of the same type.
-// [추정·엔진: the split is on the 'hit' amount, before DEF / RES — the stage of the other ON_TAKE_DAMAGE nodes here
-// (Evade, DamageScale), PRTS's priority −3000 not modelled]
+// Event priority LOWEST (−3000; the CreateBuff of enemy_lrook[dmgCtrl] and the chalice prefab override it — official
+// client): it runs after every other buff of the hurt enemy, and its DamageScale refuses a damage already cancelled — an
+// enemy's own evade / hit shield (onHitIn) comes first and leaves the chalice nothing.
+// [추정·엔진: the split is on the 'hit' amount, before DEF / RES and the hit's `mul` — the stage of the other ON_TAKE_DAMAGE
+// nodes here (Evade, DamageScale)]
 /** @param {Battle} b @param {HitEv} c */
 function chaliceShare(b, c) {
   const st = stOf(b);

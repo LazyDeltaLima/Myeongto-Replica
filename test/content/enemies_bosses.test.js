@@ -1825,6 +1825,15 @@ test(`${nm('enemy_1430_lrrook')}: nearby ground enemies keep ${tb('enemy_1430_lr
   h.b.dealDamage(null, o, { amount: 9999999, type: 'true', sourceless: true, tags: ['skill', 'execute'] });
   assert.equal(o.alive, false, 'the execute kills');
   approx(c.hp, c2, 1e-9, 'the chalice takes none of it');
+  // event priority LOWEST (enemy_lrook[dmgCtrl]'s CreateBuff, the chalice prefab): the hurt enemy's own hit shield comes
+  // first, and the chalice's DamageScale refuses the cancelled damage — docs/rules/sim.md 「후회하는 영혼의 성배」
+  const s = put(h, 'enemy_1249_lysdb_2', [10, 8]);
+  assert.ok(s.mem.ab.hitShield > 0, 'a hit shield of its own');
+  const c3 = c.hp, s3 = s.hp;
+  h.b.dealDamage(null, s, { amount: 100, type: 'arts' });
+  assert.ok(c.hp === c3 && s.hp === s3, 'its own hit shield takes it: the chalice takes nothing');
+  h.b.dealDamage(null, s, { amount: 100, type: 'true' });
+  approx(c3 - c.hp, 100 * (1 - share), 1e-9, 'the next one is shared');
 });
 
 test(`${nm('enemy_1025_reveng')}: ATK +${tb('enemy_1025_reveng', 'atkup.atk') * 100} % below half HP`, () => {

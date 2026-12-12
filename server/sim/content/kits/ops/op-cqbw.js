@@ -23,9 +23,10 @@
 //   ART-Y stage 3: 8 s, plus the hidden talent 2 (cqbw_e_003_t; PRTS 备注 "部署后每秒获得一层永久的攻击力提升效果（…3级时每层
 //   1.25%攻击力，上限16层），受到伤害时…清空攻击力提升效果"): one stack of ATK +atk (直接乘算) every second from her deployment,
 //   at most max_stack_cnt, all cleared by any damage she takes — cqbw_e_003_t ON_TAKE_DAMAGE `IfModifierTarget` (refuses a
-//   damage already cancelled) → FinishDerivedBuff. Its buff is gained at her deployment, so its graph runs before those of
-//   the buffs she gains later (same event priority ⇒ gained order): a hit a shield absorbs and a hit 设伏 dodges clear it;
-//   a 无敌 one (cancelled before any buff) does not; a 流失 and an element 损伤 (no ON_TAKE_DAMAGE) neither.
+//   damage already cancelled) → FinishDerivedBuff. The module part that gives it (cqbw_equip_2_*_p2) overrides its event
+//   priority to LOWEST (−3000), so its graph runs after every other buff of hers: a hit 设伏 (or any other dodge) evades, a
+//   hit a shield takes whole (BlockDamage cancels it) and a 无敌 one keep the stacks; a hit a shield takes only in part
+//   clears them; a 流失 and an element 损伤 (no ON_TAKE_DAMAGE) neither.
 // - T2 落井下石 "攻击范围内的敌人在被晕眩时受到的物理伤害+18%" (full potential: +21%; cqbw_t_2 on the enemies of her range:
 //   ON_TAKE_DAMAGE, STUNNED, DamageScale PHYSICAL): any physical damage, whoever deals it, on an enemy standing in her
 //   attack range while it is 晕眩 (the catalogue stun — not 冻结 / 浮空) ×damage_scale; two W keep the strongest (同名 buff).
@@ -284,14 +285,13 @@ export default {
             }
           }, { owner: unit });
           if (per > 0 && cap > 0) {
-            /** @param {{ target?: Unit | null, dmg?: DmgRec | null }} ctx */
+            // (a dodged or cancelled hit sends no 'damaged'; one the shields took whole lands 0)
+            /** @param {{ target?: Unit | null, dmg?: DmgRec | null, amount?: number }} ctx */
             const clear = (ctx) => {
-              if (ctx.target !== unit || ctx.dmg?.type === 'element' || isHpLoss(ctx.dmg)) return;
+              if (ctx.target !== unit || !(Number(ctx.amount) > 0) || ctx.dmg?.type === 'element' || isHpLoss(ctx.dmg)) return;
               if (unit.findBuff(RAMP_KEY)) battle.removeBuff(unit, RAMP_KEY);
             };
             battle.on('damaged', clear, { owner: unit });
-            // her own dodge (设伏's evade, gained after cqbw_e_003_t, so its graph sees the hit first) clears it too
-            battle.on('voidHit', (ctx) => { if (ctx.why === 'dodge') clear(ctx); }, { owner: unit });
           }
         } },
         { install(battle, unit) { // 落井下石 (+ ART-X stage 2+: SP on her projectiles' / mines' knock-outs)

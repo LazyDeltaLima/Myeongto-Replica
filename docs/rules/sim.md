@@ -3424,9 +3424,15 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   LOW −1000 · LOWER −2000 · LOWEST −3000 · TITI_DOZE −4000): 새 버프는 사건 우선순위(템플릿 `onEventPriority`, 버프 설정이 덮어쓰면 그 값)가 같거나 높은
   버프 바로 뒤에 들어간다 — 높은 것이 앞, 같으면 얻은 차례. 우리 버프의 `prio`(`constants.js BUFF_PRIO`, `addBuff`가 그 자리에 끼움): 버프 틱, 보호막이
   깎이는 차례(`damage.js absorbShields` — 휴머스 재능 再回收 보호막 `humus_t_1` +2000이 다른 보호막보다 먼저, 페넌스 재능 `judge_t_1`·산크타 믹사파라토
-  재능 `rmixer_t2`·사일런스 더 패러디그매틱 모듈 BLS-Y 보호막 `slent2_e_003_t2[shield]` −1000과 바르카리스 S2 보호막(PRTS 备注 −1000, 템플릿은 0)이 뒤에,
+  재능 `rmixer_t2`·사일런스 더 패러디그매틱 모듈 BLS-Y 보호막 `slent2_e_003_t2[shield]` −1000과 바르카리스 S2 보호막 `varkis_s2[shield_core]`(템플릿은 0, 아래 덮어쓰기 −1000)이 뒤에,
   로베르타 기계의 횟수 보호막 `robrta_mach_t` +1000), 끝 검사가 그 목록을 따른다(전에는 붙은 차례와 「나중에 깎는」 보호막 깃발 `shieldLast` 하나).
-  버프 템플릿 9325개 가운데 0이 아닌 것은 80개, BuffDB(`loadFromDB`) 108행은 모두 0. 이 모드 키트가 그 템플릿을 버프가 아닌 훅(`hit`·`fatal` 등)으로
+  버프 템플릿 9325개 가운데 0이 아닌 것은 80개, BuffDB(`loadFromDB`) 108행은 모두 0. 버프 설정의 덮어쓰기(`overrideOnEventPriority`, 2026-12-12 전수 —
+  오퍼레이터 charpack 451개·`battle/prefabs/[uc]*.ab` 일곱·적 `enm_pfb_*`·`activity/[uc]act2autochess`·`[uc]act3autochess`의 MonoBehaviour와 템플릿 안
+  `CreateBuff`의 `_buff`, EN·CN 클라)가 켜진 것 가운데 이 모드에 있는 것: 바르카리스 S2 `varkis_s2[shield]`(스킬 프리팹 `S2Passive`)·`[shield_core]`(템플릿의 `CreateBuff`) −1000,
+  W 모듈 ART-Y `cqbw_e_003_t`(모듈 파트 `cqbw_equip_2_*_p2`) −3000(diy.md 「선발 추가 W·오올헤약·클로저」), 후회하는 영혼의 성배 `enemy_lrrook[dmgCore]` −3000
+  (아래 「후회하는 영혼의 성배」), 그리고 키트가 훅으로 흉내 내며 그 차례를 이미 따르는 것 — 외드레르 모듈 `hodrer_e_003_t` +2000, 첸 더 던스트릭 재능 `chen3_t2[evade]` −1000 —
+  과 훅 차례로 갈라지는 경우가 없는 것 — 이그제큐터 디 엑스 포에데레 S2 `excu2_s_2` +2000(회피가 이미 보호막·회피 능력치보다 먼저), 가비알 디 인빈서블 S3 `gvial2_s_3`
+  −3000(미룬 피해를 들어간 피해에서 거꾸로 셈 = 맨 뒤 배율과 같은 값), 장비 패밀리 배지 `act2autochess_equip_acarm122_global_buff[end]` −3000(피해 뒤에 지움). 이 모드 키트가 그 템플릿을 버프가 아닌 훅(`hit`·`fatal` 등)으로
   흉내 내는 것은 훅의 `priority`가 차례다(치명타는 아래 「치명타 한 번에 도는 불사의 차례」 `FATAL_PRIO`가 같은 열거를 읽음).
 - 끝 순서: 검사는 목록을 뒤에서부터 돈다 — 우선순위가 낮은 것부터, 같으면 나중에 얻은 것부터(우리 `prio` 오름차순, 같으면 `seq` 역순). 검사는 도는 자리에서 `isFinished`를 읽으므로, 끝 사건(ON_BUFF_FINISH)의 `FinishBuffsById`가 더
   오래된 버프(아직 닿지 않은 자리 — 우선순위가 더 높은 것도)에 끝 표시하면 그 버프는 같은 검사에서 끝나고, 더 새 버프(이미 지난 자리)는 다음 검사에서 끝난다(2026-12-12 — `_checkFinishedBuffs`가 같은 차례).
@@ -4086,7 +4092,9 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
   받는다(`content/enemies.js chaliceShare`). 斩杀 피해(로고스 S1 `execute`)는 나누지 않는다. 한 적은 처음 닿는 성배 하나만. 전에는 거꾸로 곁의 적이 95 %, 성배가 같은 종류로 5 %를 받았다.
 - 근거: 공식 버프 `enemy_lrrook[dmgCore]` ON_TAKE_DAMAGE — `INSTANT_KILL_LIKE_DAMAGE`가 아니면 → 주인이 `WALK`인지 → `DamageScale`(`ANY_ATTACK`, 블랙보드 값을 곱하고 줄어든 양을
   `delta_damage`로) → 그 절댓값의 `FixedValueDamage` `PURE`를 성배에게(공식 클라 버프 템플릿에서 확인). PRTS 「受到的伤害降低至5%（优先级-3000，对斩杀伤害无效，不可对空），以此减少的伤害以真实伤害的形式由自身承担」.
-- [추정·엔진: 나누는 때는 우리 `hit` 훅(방어·저항 전) — 회피·`DamageScale` 같은 다른 ON_TAKE_DAMAGE 노드와 같은 단계로 봄, PRTS의 우선순위 −3000은 안 따짐]. 「消失 상태가 아닐 때」는
+- 차례(2026-12-12, 공식 클라에서 확인 — `enemy_lrook[dmgCtrl]`의 `CreateBuff`와 성배 프리팹이 사건 우선순위를 LOWEST −3000으로 덮어씀, `DamageScale`은 취소된 피해면 멈춤):
+  다친 적의 다른 버프가 모두 먼저 돈다 — 그 적의 회피·한 번 막는 보호막(`content/enemies.js onHitIn`)이 막은 타격은 성배가 받지 않는다(전에는 성배 몫을 먼저 떼어 성배가 95 %를 받았다).
+- [추정·엔진: 나누는 때는 우리 `hit` 훅(방어·저항과 그 타격의 배율 `mul` 전) — 회피·`DamageScale` 같은 다른 ON_TAKE_DAMAGE 노드와 같은 단계로 봄]. 「消失 상태가 아닐 때」는
   이 모드에 성배를 숨기는 수단이 없어 따로 두지 않음.
 - 테스트 `test/content/enemies_bosses.test.js` 「愧悔魂灵圣杯: nearby ground enemies keep 5 %…」, `test/sim/playtest5_elements.test.js` 「a 无来源 burst still passes on…」.
 

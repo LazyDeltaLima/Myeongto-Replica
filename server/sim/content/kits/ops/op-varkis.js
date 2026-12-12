@@ -15,7 +15,7 @@
 //   target it picked (her blocked ones) while it lives and she can act.
 // - S2 同胞的意志 (`_switchToState` 1, `_beginAnim` Skill_2_Begin S2_BEGIN s: it cuts her swing, no attack during it, the duration runs after it): attacks at attack@s2_atk_scale, each attack heals her
 //   attack@hp_ratio of max HP (ON_SPELL_ON, once per attack; PRTS 备注 "攻击必定进行治疗"). While it runs a heal on her, 生命复原 aside, may overflow into the 屏障 (ON_APPLYING_MODIFIER
-//   HEAL_CAN_GENERAL_SHIELD, ON_ES_OVER_ZERO), up to max_hp_ratio of max HP. The 屏障 is spent last (priority −1000, PRTS 备注) and stays after the skill: outside it −dynamic_dec_per_sec each second
+//   HEAL_CAN_GENERAL_SHIELD, ON_ES_OVER_ZERO), up to max_hp_ratio of max HP. The 屏障 is spent last (event priority LOW −1000: varkis_s2[shield]'s CreateBuff of [shield_core], and the skill prefab's S2Passive for [shield] — official client; PRTS 备注 the same) and stays after the skill: outside it −dynamic_dec_per_sec each second
 //   (trigger interval 1 s from her deployment).
 
 import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
