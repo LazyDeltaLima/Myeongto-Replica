@@ -254,10 +254,13 @@ test('S2 闹钟静悄悄: ATK / ASPD up, 4 targets, cap +3; her damage may put i
   assert.ok(ghosts(u).some((g) => g.tileR === 10 && g.tileC === 6) || ghosts(u).some((g) => g.tileR === 10 && g.tileC === 5), 'a 卡尔顿 on a 噩梦\'s tile');
   // waking: damage ≥ 40 % of its max HP since
   const wakeAt = byTag(h, u, 'morphs:wake').length;
-  h.b.dealDamage(u, e, { amount: 1e5, type: 'true', ignoreSleep: true });
+  h.b.dealDamage(u, e, { amount: e.s.maxHp * 0.5, type: 'true', ignoreSleep: true });
+  assert.ok(e.alive && !u.mem.morphs.nightmares.has(e), 'woke');
+  assert.equal(byTag(h, u, 'morphs:wake').length, wakeAt,
+    'no blast yet: it is the listener\'s finish, after the 0.01 s wake_burst ends (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」)');
+  h.step();
   const blast = byTag(h, u, 'morphs:wake').slice(wakeAt);
-  assert.ok(!u.mem.morphs.nightmares.has(e), 'woke');
-  assert.ok(blast.length >= 1, 'the blast');
+  assert.ok(blast.length >= 1, 'the blast at the enemy\'s next buff tick');
   assert.deepEqual(fxOf(h, 'aoe').filter((o) => o.skill === 'morphs:wake').map((o) => [o.tgt, o.k]), [[e.id, 'morphs:wake']], 'the wake names its enemy and sounds');
   done(h);
 });

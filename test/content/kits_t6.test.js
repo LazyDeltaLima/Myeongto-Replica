@@ -1655,8 +1655,10 @@ test('流明 应急处理: the first heal `duration` s after the deploy (lumen_t
   const heal = h.hooksOf('heal').slice(n0).find((c) => c.source === u && c.target === g);
   assert.ok(heal && near(heal.amount, u.s.atk * u.def.talents[1].bb.heal_scale, 1e-3), '应急处理');
   assert.equal(emergency().length, 1);
-  assert.ok(!u.findBuff('lumen:ready'));
-  assert.deepEqual(readyEv(), [1, 0], 'off with the heal');
+  assert.ok(!u.findBuff('lumen:ready'), 'off with the heal (lumen_t_2[enable] marked finished: FinishBuffsById)');
+  assert.deepEqual(readyEv(), [1], 'its end waits for her next buff check (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」)');
+  h.step();
+  assert.deepEqual(readyEv(), [1, 0], 'ended by her next buff check');
   const t0 = h.b.time;
   assert.ok(h.runUntil(() => u.findBuff('lumen:ready'), cd + 1));
   assert.ok(Math.abs(h.b.time - (t0 + cd)) < 0.1, 'ready again after the cooldown');

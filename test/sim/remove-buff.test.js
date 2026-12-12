@@ -110,6 +110,24 @@ test('finishBuff: off at once, its finish (status end, onRemove) at the unit\'s 
   checkInvariants(h.b);
 });
 
+test('finishBuff from a finish: an older buff ends in the same check, a newer one at the next (_CheckFinishedBuffs walks its list backwards)', () => {
+  const h = make(); h.step();
+  const u = h.unit('remove_a');
+  const ends = [];
+  const add = (key, onRemove) => h.b.addBuff(u, { key, onRemove: () => { ends.push(key); onRemove?.(); } });
+  add('test:old');
+  add('test:mid', () => { h.b.finishBuff(u, 'test:old'); h.b.finishBuff(u, 'test:new'); });
+  add('test:new');
+  h.b.finishBuff(u, 'test:mid');
+  h.b._buffCheck(u);
+  assert.deepEqual(ends, ['test:mid', 'test:old'], 'the older one, still ahead of the walk, ends with it (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」)');
+  assert.equal(u.findBuff('test:new'), null, 'the newer one is marked');
+  h.step();
+  assert.deepEqual(ends, ['test:mid', 'test:old', 'test:new'], 'and ends at the next check');
+  assert.deepEqual(h.b.errors, []);
+  checkInvariants(h.b);
+});
+
 test('finishBuff: every event of the unit\'s buff container ends a marked buff — the heal and damage it deals, a status on it, its kill (BuffContainer.On… → _CheckFinishedBuffs)', () => {
   const h = makeBattle({
     defs: { chess: { remove_a: chessRec({ id: 'remove_a', skill: null }), remove_b: chessRec({ id: 'remove_b', skill: null }) } },

@@ -140,23 +140,26 @@ function lumen(bb, chess, def) {
         // lumen_t_2[cooldown] (LIMITED `duration`), so the first heal waits `duration` s after the deploy; its end creates
         // lumen_t_2[enable] (overrideEffectKey lumen_buff_01_start — the sim's visible 'lumen:ready'), and the listener
         // (lumen_t_2[listener], only without [cooldown]) heals an ally under its hp_ratio 1.0 (not at full HP) and finishes
-        // [enable], whose end starts [cooldown] again
+        // [enable] (FinishBuffsById on her, after the heal and its effect), whose end — at her next buff check, the
+        // engine's finishBuff — starts [cooldown] again
         const sc = num(t1.heal_scale), cd = num(t1.duration, 12);
         /** @type {Scheduled | null} */
         let timer = null;
-        const arm = () => {
+        const arm = () => {   // (a deploy finds no 'lumen:ready': her buffs went when she left)
           timer?.cancel();
-          battle.removeBuff(unit, 'lumen:ready');
-          timer = battle.after(cd, () => { timer = null; if (live(unit)) battle.addBuff(unit, { key: 'lumen:ready', visible: true }); }, { owner: unit });
+          timer = battle.after(cd, () => {
+            timer = null;
+            if (live(unit)) battle.addBuff(unit, { key: 'lumen:ready', visible: true, onRemove: () => { if (live(unit)) arm(); } });
+          }, { owner: unit });
         };
         battle.on('deploy', ({ unit: u }) => { if (u === unit) arm(); }, { owner: unit });
         battle.on('statusApplied', (ctx) => {
           const t = ctx.target;
           if (!live(unit) || !t || t.side !== 'ally' || !ABNORMAL.has(ctx.status) || !unit.findBuff('lumen:ready') || !(sc > 0)) return;
           if (!unit.rangeKeySet?.has(t.tileR * COLS + t.tileC) || !(t.hpRatio < 1)) return;
-          arm();
           battle.heal(unit, t, unit.s.atk * sc);
           battle.fx('emergency', { x: t.x, y: t.y, id: t.id, src: unit.id });
+          battle.finishBuff(unit, 'lumen:ready');
         }, { owner: unit });
       } },
       { install(battle, unit) { // S2's charge stages

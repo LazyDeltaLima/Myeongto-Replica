@@ -63,6 +63,7 @@ import { hypot } from '../../../detmath.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Scheduled } from '../../../battle/hooks.js' */
+/** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { HitEv, DamagedEv } from '../../support/index.js' */
 /** @typedef {{ hint: number[] | null, anyRange: boolean }} MorphsQueued */
 /** @typedef {{ acc: number }} MorphsNightmare */
@@ -88,6 +89,8 @@ const NIGHTMARE_EVERY = 0.1;
 const WAKE_RATIO = 0.4;
 /** The wake blast's radius. */
 const WAKE_RADIUS = 1.0;
+/** morphs_s_2[wake_burst]: its lifetime (blackboard `duration`); its end sets the blast off. */
+const WAKE_KEY = 'morphs:wakeBurst', WAKE_BURST = 0.01;
 /** S3's splash radius around each target. */
 const S3_SPLASH_RADIUS = 1.5;
 /** The T2 rush's flight speed (tiles / s). */
@@ -390,18 +393,34 @@ export default {
           battle.setExtraRange(unit, uniq.length ? uniq : null);
         }, { owner: unit });
 
-        /** A 噩梦 wakes: the sleep ends, the blast around it. @param {Unit} e */
+        /** The wake blast around `e` (morphs_s_2[nightmare_listener]'s ON_BUFF_FINISH AOEDamage). @param {Unit} e @param {number} amount */
+        const blast = (e, amount) => {
+          if (!up(unit)) return;
+          const s2 = running(unit, S2);
+          for (const f of battle.foesInRadius(e.x, e.y, WAKE_RADIUS, true)) {
+            if (f.alive) battle.dealDamage(unit, f, { amount, type: 'arts', isSkill: true, ignoreSleep: s2, tags: ['skill', 'morphs:wake'] });
+          }
+        };
+        /**
+         * A 噩梦 wakes: the sleep ends and its wake effect plays (ON_NIGHTMARE_WAKE); the blast is the listener's finish — the
+         * wake creates morphs_s_2[wake_burst] (0.01 s) on the enemy, whose end (its next buff tick) finishes the listener in
+         * the same buff check (FinishBuffsById on an older buff), and that finish blasts. An enemy that leaves before blasts
+         * as it goes (Entity.OnFinish → BuffContainer.Clear finishes the listener). @param {Unit} e
+         */
         const wake = (e) => {
           st.nightmares.delete(e);
           if (e.alive && e.s.flags.sleep) battle.removeStatus(e, 'sleep');
           if (!up(unit)) return;
           const amount = st.s2Atk * num(b2['attack@wake_atk_scale']);
-          const s2 = running(unit, S2);
-          for (const f of battle.foesInRadius(e.x, e.y, WAKE_RADIUS, true)) {
-            if (f.alive) battle.dealDamage(unit, f, { amount, type: 'arts', isSkill: true, ignoreSleep: s2, tags: ['skill', 'morphs:wake'] });
-          }
+          const go = () => blast(e, amount);
+          battle.addBuff(e, { key: WAKE_KEY, duration: WAKE_BURST, refresh: 'independent', maxStacks: 99, source: unit, onExpire: go, onRemove: go });
           battle.fx('aoe', { x: e.x, y: e.y, radius: WAKE_RADIUS, id: unit.id, tgt: e.id, skill: 'morphs:wake', k: 'morphs:wake' });
         };
+        battle.on('death', (/** @type {DeathEv} */ ctx) => {
+          const e = ctx.unit;
+          if (e.side !== 'enemy') return;
+          for (const b of /** @type {BuffRec[]} */ ([...e.buffs])) if (b.key === WAKE_KEY && b.source === unit) battle.removeBuff(e, b);
+        }, { owner: unit });
         battle.on('damaged', (/** @type {DamagedEv} */ ctx) => {
           const t = ctx.target;
           if (!t || t.side !== 'enemy' || !(ctx.amount > 0)) return;
