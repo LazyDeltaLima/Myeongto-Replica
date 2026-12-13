@@ -1198,7 +1198,17 @@ test('凛御银灰 S3 变革已至 协同攻击: an operator deployed during the
     const on1 = first.filter((x) => x.target === e1).map((x) => x.t);
     assert.ok(on1[0] - t0 > 1.0 && on1[0] - t0 < 1.3, `${id}: the first one 1 s after it stands (${on1[0] - t0})`);
     assert.ok(Math.abs(on1[1] - on1[0] - u.s.interval) < 0.08, `${id}: then his attack interval (${on1[1] - on1[0]} vs ${u.s.interval})`);
+    // what the view draws and sounds (docs/rules/sim.md 「凛御银灰 S3 变革已至의 새」): the bird held on it, each send from it, each hit
+    const jfx = () => h.eventsOf('fx').filter((e) => e[1] === 'svashBird' && e[4].id === u.id).map((e) => e[4]);
+    assert.deepEqual(jfx().filter((o) => o.on != null).map((o) => [o.ally, o.on, o.k ?? null]), [[a.id, 1, 'svash2:s3born']], `${id}: the bird on it`);
+    const sends = jfx().filter((o) => o.send);
+    assert.ok(sends.length >= 2 && sends.every((o) => o.ally === a.id && o.dx > 0.9 && o.k === 'svash2:s3allyborn'), `${id}: each send, from it to the right`);
+    const hitEv = h.eventsOf('dmg').filter((e) => e[5] === u.id && Array.isArray(e[8]) && e[8].some((m) => m[0] === 'projectile_chr_svash2_s3_bird'));
+    assert.equal(hitEv.length, first.length, `${id}: each hit names the projectile`);
+    assert.ok(hitEv.every((e) => e[9] === 'svash2:s3allyhit'), `${id}: and sounds its HIT`);
     down(a);
+    h.step();
+    assert.deepEqual(jfx().filter((o) => o.on != null).map((o) => [o.ally, o.on]), [[a.id, 1], [a.id, 0]], `${id}: it leaves with the operator`);
     const t1 = h.b.time;
     up(b);
     h.run(4);
@@ -1219,6 +1229,7 @@ test('凛御银灰 S3 变革已至 协同攻击: an operator deployed during the
     h.run(2);
     assert.ok(birds(t3).length > 0, `${id}: nobody had it: the next one`);
     u.skill.end('test');
+    assert.deepEqual(jfx().filter((o) => o.on != null).at(-1), { ally: a.id, on: 0, id: u.id }, `${id}: and with the skill`);
     h.run(0.5);
     const t4 = h.b.time;
     h.run(3);

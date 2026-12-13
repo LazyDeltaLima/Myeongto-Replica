@@ -114,14 +114,22 @@ export default {
         battle.applyStatus(e, 'reveal', { duration: REVEAL_FOR, source: unit });
       }
     };
+    /** The bird leaves the operator it was on (render: its effects end). @param {Battle} battle @param {Unit} unit @param {JointBird} st */
+    const birdOff = (battle, unit, st) => {
+      if (st.on) battle.fx('svashBird', { x: st.on.x, y: st.on.y, id: unit.id, ally: st.on.id, on: 0 });
+      st.on = null;
+    };
     /** One turn of 【协同攻击】. @param {Battle} battle @param {Unit} unit @param {JointBird} st @param {number} dt */
     const jointTurn = (battle, unit, st, dt) => {
-      if (st.on && !(st.on.alive && st.on.deployed && st.on.deploySeq === st.seq)) { st.on = null; st.taken = st.once; }
+      if (st.on && !(st.on.alive && st.on.deployed && st.on.deploySeq === st.seq)) { birdOff(battle, unit, st); st.taken = st.once; }
       const got = st.next;
       st.next = null;
       if (got?.alive && got.deployed) {
         st.on = got; st.seq = got.deploySeq;
         st.left = JOINT.step; st.count = 0; st.need = JOINT.first; st.seen = new Map();
+        // svash2_s_3[target_bird_onuse] on it: its effect svash2_eagle_fly_01 while it lasts, and BirdAura cast on it — the aura
+        // projectile_chr_svash2_s3 (svash2_skill_03_range_01) and its BORN. Its audioSignal svash2_s_3[bird_attach] has no bank.
+        battle.fx('svashBird', { x: got.x, y: got.y, id: unit.id, ally: got.id, on: 1, k: 'svash2:s3born' });
       }
       st.look -= dt;
       if (st.look <= TIMER_EPS) {
@@ -142,7 +150,12 @@ export default {
       const t = trigFirst(battle, at, battle.enemiesInKeys(keys, unit, S3_PROFILE(unit)), 4);
       if (!t) return;
       st.count = 0; st.need = unit.s.interval;
-      throwPassShot(battle, unit, effectiveProfile(unit), t, { isSkill: true, index: 0, attackId: ++battle._attackSeq, energy: 0 }, at);
+      // BirdAttack_Ally → svash2_s_3[bird_on_target]: projectile_chr_svash2_s3_bird from `at` — its BORN, its trail along the flight
+      // (render/fxgame.js svashBird), its `_effectsWhenHit` and HIT on each enemy it hits
+      const dir = throwPassShot(battle, unit, effectiveProfile(unit), t,
+        { isSkill: true, index: 0, attackId: ++battle._attackSeq, energy: 0, k: 'svash2:s3allyhit', moment: 'projectile_chr_svash2_s3_bird', momentOnVoid: true }, at);
+      battle.fx('svashBird', { x: at.x, y: at.y, id: unit.id, ally: at.id, send: 1, dx: Math.round(dir.x * 1000) / 1000, dy: Math.round(dir.y * 1000) / 1000,
+        k: 'svash2:s3allyborn' });
     };
     return {
       skills: lazySkills({
@@ -207,7 +220,10 @@ export default {
             reveal(battle, unit, unit, unit.mem.svashReveal);
             jointTurn(battle, unit, unit.mem.svashJoint, dt);
           },
-          onEnd({ unit }) { unit.mem.svashJoint = null; },
+          onEnd({ battle, unit }) {
+            if (unit.mem.svashJoint) birdOff(battle, unit, unit.mem.svashJoint);
+            unit.mem.svashJoint = null;
+          },
         }),
         skchr_svash2_2: () => ({
           kind: 'charges', // DEFAULT (data): cast right before an attack on an enemy in his initial (melee) range

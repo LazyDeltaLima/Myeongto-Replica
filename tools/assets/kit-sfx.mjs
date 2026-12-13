@@ -114,6 +114,10 @@ export const KIT_HIT_BANKS = Object.freeze({
   'svash2:s2': 'battle.ON_ABILITY_ON.skchr_svash2_2',
   'svash2:s3born': 'battle.ON_PROJECTILE_BORN.projectile_chr_svash2_s3',
   'svash2:s3hit': 'battle.ON_PROJECTILE_HIT.projectile_chr_svash2_s3_bird_self',
+  // 2026-12-14: S3's 【协同攻击】 — the bird on another operator (BirdAttack_Ally → svash2_s_3[bird_on_target]) shoots
+  // projectile_chr_svash2_s3_bird from it: its BORN as it leaves, its HIT on each enemy (the aura there sounds 'svash2:s3born')
+  'svash2:s3allyborn': 'battle.ON_PROJECTILE_BORN.projectile_chr_svash2_s3_bird',
+  'svash2:s3allyhit': 'battle.ON_PROJECTILE_HIT.projectile_chr_svash2_s3_bird',
   // 2026-10-29: 薄绿 S2's end — her skill ability's ON_ABILITY_ATTACK_FINISH as the end clip starts (audio.js on the 'skill' off)
   'mint:s2end': 'battle.ON_ABILITY_ATTACK_FINISH.skchr_mint_2',
   // 2026-10-29: 歌蕾蒂娅 S3's Chant (the sequence's 2nd child) as it spells, one frame after the cast — kit fx 'kitHit'

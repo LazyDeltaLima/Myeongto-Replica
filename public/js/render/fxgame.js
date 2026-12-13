@@ -4564,9 +4564,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * (none in the blackboard: 3.0) — 10 tiles / s, `_lifeTime` 0.3 s. Its Svash2ProjectileEffectBehaviour (`Init`,
    * `_CreateAlignToProjectileEffect`, `OnProjectileStop`) creates `_effectsAlignToProjectileDirection`
    * svash2_skill_03_trail_02 at the start's foot point, turned along start → target, and finishes it when the projectile
-   * stops. (The bird on another operator — BirdAttack_Ally, projectile_chr_svash2_s3_bird: `…WhenDirRight` _trail_right_01
-   * when that direction's x > 0, else _trail_left_01 — needs the 战鹰 on a card, which the sim has not.) [추정: at the
-   * sim's strike]
+   * stops. [추정: at the sim's strike] 2026-12-14: the bird on another operator (S3's 【协同攻击】, kits/ops/op-svash2.js
+   * jointTurn) — BirdAttack_Ally's svash2_s_3[bird_on_target] fires projectile_chr_svash2_s3_bird from that operator
+   * (`_startPositionType` BUFF_OWNER), whose `_effectsAlignToProjectileDirectionWhenDirRight` svash2_skill_03_trail_right_01
+   * plays when its direction's x > 0, else `_effectsAlignToProjectileDirection` _trail_left_01: the sim's fx 'svashBird'
+   * { send: 1, ally, dx, dy } (svashAllyBird).
    */
   /**
    * 2026-10-21, official client (이펙트 묶음 D; upstream #633): a 秘术师's stored attack energies on its body. modes.json
@@ -4678,21 +4680,34 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     charges.delete(id);
     for (const h of rec.held) h.p.then((l) => { if (l) l.inst.stop(); });
   }
-  const SVASH_BIRD = { bundle: 'svash2', name: 'svash2_skill_03_trail_02', life: 0.3 };
-  /** @param {View} src @param {View | null | undefined} tgt */
-  function svashBird(src, tgt) {
-    const b = tgt && src?._fxSkillOn && skillIdx(src) === 2 ? pickOf(src, SVASH_BIRD.bundle) : null;
-    const n = pickName(b, SVASH_BIRD.name);
-    if (!n) return;
-    const dx = mx(/** @type {View} */ (tgt)) - mx(src), dy = /** @type {View} */ (tgt).y - src.y, d = Math.hypot(dx, dy);   // (tgt: `b` needs it)
-    if (!(d > 1e-6)) return;
+  const SVASH_BIRD = { bundle: 'svash2', name: 'svash2_skill_03_trail_02', right: 'svash2_skill_03_trail_right_01', left: 'svash2_skill_03_trail_left_01', life: 0.3 };
+  /**
+   * His bird's trail: from `from` (him, or the operator his bird is on) along `dir`, for the projectile's life.
+   * @param {View} src @param {View} from @param {{ x: number, y: number }} dir @param {string} name
+   */
+  function svashTrail(src, from, dir, name) {
+    const b = src?._fxSkillOn && skillIdx(src) === 2 ? pickOf(src, SVASH_BIRD.bundle) : null;
+    const n = pickName(b, name), d = Math.hypot(dir.x, dir.y);
+    if (!n || !(d > 1e-6)) return false;
     const t0 = clockS;
-    spawn(/** @type {FxBundle} */ (b).bundle, n, src, { owner: ownerOf(src), buff: false, tag: 'svashBird' }, { over: false, dir: { x: dx / d, y: dy / d } }).then((l) => {
+    spawn(/** @type {FxBundle} */ (b).bundle, n, from, { owner: ownerOf(src), buff: false, tag: 'svashBird' }, { over: false, dir: { x: dir.x / d, y: dir.y / d }, hook: src }).then((l) => {
       if (!l) return;
       l.until = Math.max(clockS, t0 + SVASH_BIRD.life);
       const fin = Number(l.inst.def?.finish);
       l.finishAt = l.until + (fin > 0 ? fin : 0);
     });
+    return true;
+  }
+  /** @param {View} src @param {View | null | undefined} tgt */
+  function svashBird(src, tgt) {
+    if (tgt) svashTrail(src, src, { x: mx(tgt) - mx(src), y: tgt.y - src.y }, SVASH_BIRD.name);
+  }
+  /** fx 'svashBird' { send: 1, id: him, ally, dx, dy }: the bird leaving the operator it is on. @param {Ev} e @param {Views} views */
+  function svashAllyBird(e, views) {
+    const o = /** @type {FxRec} */ (e[4]), src = views.get(o.id), from = views.get(o.ally);
+    if (!src || !from || failed || q() === 'low') return false;
+    const dir = { x: Number(o.dx) || 0, y: Number(o.dy) || 0 };
+    return svashTrail(src, from, dir, dir.x > 0 ? SVASH_BIRD.right : SVASH_BIRD.left);
   }
   // officialKitFx `slot` plays: `${operator}|${slot}` → { name, l: its live entry once loaded, done: loading finished }
   /** @type {Map<string, { name: string, l: LiveEntry | null, done: boolean }>} */
@@ -5248,6 +5263,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const o = /** @type {FxRec} */ (e[4]);
     if (!o || typeof o !== 'object') return false;
     if (pickFx(e, views)) return true;
+    if (e[1] === 'svashBird' && o.send) return svashAllyBird(e, views);   // 2026-12-14: 凛御银灰 S3's bird from another operator
     if (officialKitFx(e, views)) return true;
     if (e[1] === 'yanyouFlame' && ebreathFx(e, views)) return true;   // 2026-10-23: 炎佑's 祛恶之焰 (ebreathFx)
     const x = Number(e[2]), y = Number(e[3]);

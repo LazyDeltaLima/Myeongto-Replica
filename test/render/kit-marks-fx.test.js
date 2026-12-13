@@ -2,7 +2,8 @@
 // no binding played before —
 //  - 圣聆初雪 S2's frozen protection point: sbell2_tile_frozen while it stands, sbell2_tile_defrost where it stood as it goes
 //    (icetgt_a[effect] overrideEffectKey / ON_OWNER_FINISH);
-//  - 凛御银灰 S3's eagle: svash2_skill_03_trail_02 with each attack of the skill (Svash2ProjectileEffectBehaviour);
+//  - 凛御银灰 S3's eagle: svash2_skill_03_trail_02 with each attack of the skill (Svash2ProjectileEffectBehaviour); 2026-12-14:
+//    【协同攻击】's bird on another operator — its effect and aura there, the right / left trail by its direction, its hits;
 //  - 琳琅诗怀雅 S3's end: her S3_End mode's casts, coins or not;
 //  - 凯尔希·思衡托 S3: teleport_02 on the 待投放 operators, the head marks the selector would pick;
 //  - 克莱门莎 S2: her carriage mark _mark_01 → _mark_02 when full, ended at the stop;
@@ -44,7 +45,8 @@ const BINDS = { char_469_indigo: { modes: ['Default'], cast: [[]], hit: [[]], tr
 const files = {
   '/assets/local/fx/index.json': { bundles: {
     sbell2: ['sbell2_tile_frozen', 'sbell2_tile_defrost'],
-    svash2: ['svash2_skill_03_trail_02'],
+    svash2: ['svash2_skill_03_trail_02', 'svash2_skill_03_trail_right_01', 'svash2_skill_03_trail_left_01', 'svash2_eagle_fly_01',
+      'svash2_skill_03_range_01', 'svash2_skill_03_hit_01'],
     swire2: ['swire2_skill_03_start_03', 'swire2_skill_03_start_03_02', 'swire2_skill_03_range'],
     kalts2: ['kalts2_skill_03_teleport_02', 'kalts2_skill_03_indicator_head_01'],
     clemnt: ['clemnt_skill_02_bullet_01', 'clemnt_skill_02_bullet_range_01', 'clemnt_skill_02_mark_01', 'clemnt_skill_02_mark_02'],
@@ -90,6 +92,23 @@ test('凛御银灰: the eagle flies with each attack of his S3 only', () => with
   views.get(1).info.skillIndex = 1;
   layer.onEvent(['atk', 1, 9, 'melee'], views);
   assert.ok(!take().some((p) => p.includes('trail_02')), 'S2: none');
+}));
+
+test('凛御银灰 S3 【协同攻击】: the bird on another operator — held there until it leaves, a trail by its direction, a hit per enemy', () => withLayer(async ({ layer, unit, take }) => {
+  const views = new Map([[1, unit(1, 'ally', 'char_1045_svash2', 0, 2)], [4, unit(4, 'ally', 'char_x', 2)], [9, unit(9, 'enemy', 'enemy_x', 4)]]);
+  views.get(1)._fxSkillOn = true;
+  layer.onEvent(fxEvent('svashBird', { x: 2, y: 0, id: 1, ally: 4, on: 1, k: 'svash2:s3born' }), views);
+  await settle();
+  assert.deepEqual(take().filter((p) => p.includes('svash2')).sort(), ['spawn:svash2_eagle_fly_01@4', 'spawn:svash2_skill_03_range_01@4']);
+  layer.onEvent(fxEvent('svashBird', { x: 2, y: 0, id: 1, ally: 4, send: 1, dx: 1, dy: 0, k: 'svash2:s3allyborn' }), views);
+  layer.onEvent(fxEvent('svashBird', { x: 2, y: 0, id: 1, ally: 4, send: 1, dx: -0.6, dy: 0.8, k: 'svash2:s3allyborn' }), views);
+  await settle();
+  assert.deepEqual(take().filter((p) => p.includes('trail')), ['spawn:svash2_skill_03_trail_right_01@4', 'spawn:svash2_skill_03_trail_left_01@4']);
+  // its hits: the 'dmg' 9th field names the projectile (kits/ops/op-svash2.js jointTurn)
+  layer.onEvent(['dmg', 9, 100, 'phys', 0, 1, null, 0, [['projectile_chr_svash2_s3_bird', 1]]], views);
+  await settle();
+  assert.ok(take().includes('spawn:svash2_skill_03_hit_01@9'));
+  assert.deepEqual(kitOfficialPlan('svashBird', { id: 1, ally: 4, on: 0 }, 'svash2'), { stop: ['svashBird:4'], play: [], pass: true });
 }));
 
 test('琳琅诗怀雅 S3\'s end: the S3_End casts on her even without coins', () => withLayer(async ({ layer, unit, take }) => {

@@ -99,6 +99,7 @@ export const FX_KINDS = Object.freeze({
   // trail, nothing in the fallback
   aglnaFlight: { a: 'none', c: 0xffe6f0 },
   droneBack: { a: 'none', c: 0x8fe6ff }, // a released drone let go of a standing enemy (op-whitw2.js; render/fxgame.js brings it back)
+  svashBird: { a: 'none', c: 0xcfe8ff }, // 凛御银灰 S3's bird on another operator and its sends (op-svash2.js; kitofficial.js / fxgame.js svashAllyBird)
   oblvnsNote: { a: 'none', c: 0xffe6f0 }, // local patch: 丰川祥子's note flight (drawn by render/fxgame.js; the arrow stays the fallback)
   sonic: { a: 'wave', c: 0xc9a2ff, r: 1.5 }, pulse: { a: 'wave', c: 0x9ff0dc }, sermon: { a: 'wave', c: 0xffe28a, r: 1.5 }, ripple: { a: 'wave', c: 0x5fe0ff },
   tornadoPulse: { a: 'wave', c: 0xd8e8ff }, wake: { a: 'wave', c: 0x5fe0ff }, wolfShadow: { a: 'wave', c: 0x8fa0b0 }, wolfShadowLost: { a: 'vanish', c: 0x8fa0b0 }, wolfCount: { a: 'none', c: 0x8fa0b0 }, wolfTacEnd: { a: 'none', c: 0x8fa0b0 }, wolfSwitch: { a: 'none', c: 0x8fa0b0 },

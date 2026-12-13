@@ -20,8 +20,9 @@ export const MANUAL_STOP = /^ON_SKILL_SPECIAL_POINT\./;
 
 export const UNREACHED = {
   char_179_cgbird: {
-    // "bird" is also her 幻影's code (token_<n>_cgbird_bird); the file is 凛御银灰's kit key svash2:s3hit
+    // "bird" is also her 幻影's code (token_<n>_cgbird_bird); the files are 凛御银灰's kit keys svash2:s3hit / s3allyhit / s3allyborn
     'ON_PROJECTILE_HIT.projectile_chr_svash2_s3_bird': 'none: not hers — 凛御银灰 S3\'s bird (buff svash2_s_3[bird_on_target])',
+    'ON_PROJECTILE_BORN.projectile_chr_svash2_s3_bird': 'none: not hers — 凛御银灰 S3\'s bird from another operator (buff svash2_s_3[bird_on_target])',
     'ON_PROJECTILE_HIT.projectile_chr_svash2_s3_bird_self': 'none: not hers — 凛御银灰 S3\'s bird (buff svash2_s_3[bird_on_self])',
   },
   char_180_amgoat: {

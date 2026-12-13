@@ -3679,8 +3679,12 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   - 무엇: 붙은 뒤 1초, 그 뒤로는 실버애쉬 더 레인프로스트의 지금 공격 간격마다, 그 오퍼의 자리·방향의 스킬 범위(3-1)에 그가 고를 수 있는 적이 있으면 첫 적(위협도 순) 쪽으로 같은 새를 보낸다 — 공격력·취약·귀속은 그의 것
     (`ai.js throwPassShot`의 `at`). 적이 없으면 생길 때까지 차례마다 본다. 그 오퍼나 그의 기절·공격 불가는 막지 않는다. 세는 단위는 0.034초(`op-svash2.js JOINT`). 같은 범위의 은신도 그의 것과 같이 무효가 된다.
   - 끝: 스킬이 끝나거나 그가 쓰러지거나 그 오퍼가 떠나면. 손으로 놓는 风雪之眼로 옮기는 길은 이 모드에 없다.
-  - 【협동 공격】의 그림(새 궤적·손의 새·범위)과 붙는 소리는 아직 없다. [화면 미확인]
-  - 재발 방지: `test/content/kits_alt_t5.test.js` 「凛御银灰 S3 变革已至 协同攻击」.
+  - 그림·소리(2026-12-14, 공식 클라에서 확인 — 버프 템플릿 `svash2_s_3[target_bird_onuse]`·`[1f_delay_create_build]`·`[bird_on_target]`, 투사체 `projectile_chr_svash2_s3`·`_s3_bird`,
+    `audio_data`): 붙을 때 그 오퍼에게 `svash2_eagle_fly_01`(버프의 `overrideEffectKey`)과 오라 `svash2_skill_03_range_01`, 오라의 BORN(`svash2:s3born`)이 나고 새가 떠날 때까지 남는다.
+    새를 보낼 때마다 그 오퍼 자리에서 나는 방향 x > 0이면 `svash2_skill_03_trail_right_01`, 아니면 `_trail_left_01`(0.3초)과 BORN(`svash2:s3allyborn`), 맞은 적마다
+    `svash2_skill_03_hit_01`과 HIT(`svash2:s3allyhit`). 붙는 소리 `svash2_s_3[bird_attach]`는 공식 소리 표에 뱅크가 없어 안 난다. 키트가 fx `svashBird`(`on` 1·0, `send` 1 + 방향)와
+    피해의 순간 `projectile_chr_svash2_s3_bird`를 싣고, 렌더러는 `render/fx/kitofficial.js` `svashBird`·`hit`과 `fxgame.js svashAllyBird`가 그린다. [화면 미확인]
+  - 재발 방지: `test/content/kits_alt_t5.test.js` 「凛御银灰 S3 变革已至 协同攻击」(사건·소리 키·순간까지), `test/render/kit-marks-fx.test.js` 「凛御银灰 S3 【协同攻击】」.
 
 - 규칙: S3 동안 공격이 공중 적을 고르고, 새가 스친 공중 적도 맞는다(`kits/ops/op-svash2.js` 스킬 `targeting.canHitFly`,
   `beforeAttack`의 대상 고르기). 전에는 발동만 됐다 — 스킬 범위 발동은 이미 공중 적을 센다(`skills.js` `TRIGGER_PROFILE`) — 공중 적만 있으면 켜진 채

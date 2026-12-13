@@ -58,6 +58,7 @@ const FXGAME = {
   phatm2_skill_03_prison_01: 'token_phatm2_mndclv[passive]', token_encdool_skill_02_range_02: 'token_phatm2_encdool_kill',
   token_encdool_skill_02_debuff_01: 'token_phatm2_encdool_target',
   svash2_skill_03_trail_02: 'projectile_chr_svash2_s3_bird_self', archet_skill_02_trail_02: 'projectile_chr_archet_s2',
+  svash2_skill_03_trail_right_01: 'projectile_chr_svash2_s3_bird', svash2_skill_03_trail_left_01: 'projectile_chr_svash2_s3_bird',
   vigil_token_start: 'token_10028_vigil_wolf/Modes/Recharge/Body/Talents/1', vigil_token_ghost: 'token_10028_vigil_wolf/Modes/Recharge/Body/Talents/1',
   vigil_token_sub_start_1: 'vigil_wolf_t_1_enhance[holder]', vigil_token_sub_die_1: 'vigil_wolf_t_1[listener]',
   vigil_token_die: 'vigil_wolf_t_1[listener]', vigil_token_buff_1: 'vigil_wolf_t_1[block_cnt]',
@@ -141,8 +142,6 @@ const UNPLAYED = {
   // (BuffAoeTargetForPepeEquipSandbox, TresureTileSelector) — never reached in this mode
   'pepe_e_003_t[aoe]|pepe_skill_01_hit_01_optimize': 'unconditional',
   'pepe_e_003_t[aoe][finish]|pepe_skill_01_hit_01_optimize': 'unconditional',
-  // not reached (2026-10-24, 묶음 S5): the 战鹰 on another operator — 风雪之眼 deployed onto its card, which no one does in the auto battle
-  'svash2_s_3[target_bird_onuse]|svash2_eagle_fly_01': 'unconditional',
   // 森蚺 RA-A's skill range: its buff needs a 生息演算 food buff (SandboxCheckHasFoodBuff), so never on a roster here
   'zumama_e_4|zumama_equipment_range_01': 'unconditional',
   'bgsnow_s3[eff_up]|token_bgsnow_subbow_skill_03_buff_01_up': 'directional',          // 鸿雪 the typewriter's S3 copy

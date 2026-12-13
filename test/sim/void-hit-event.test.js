@@ -106,6 +106,7 @@ const VOID_MOMENTS = {
   'op-pianst.js': [0, 'pianst_t_1: its effect is the kitHit sent before the counter, not the moment'],
   'op-sbell2.js': [0, 'sbell2_t1[enemy_enter] / [s2_dot]: AdvancedApplyDamage → CreateEffect'],
   'op-snhunt.js': [1, 'T1 ability `_actions`: CreateEffect before AdvancedApplyDamage'],
+  'op-svash2.js': [1, 'S3 【协同攻击】 projectile_chr_svash2_s3_bird: MultiHitBehaviour → Projectile.DealHitTarget → `_effectsWhenHit`'],
   'op-thorn2.js': [0, 'thorn2_s2_damage / thorn2_s3_enemy_buff: NoSourceDamage → CreateEffectHookProjectileEffect'],
   'op-weedy.js': [1, 'S3 projectile_weedy_s3: `_effectsWhenReached` / `_effectsWhenHit`'],
   'op-yu.js': [0, 'yu_t_1[enemy]: ApplyElementDamage → AlwaysNext → AdvancedApplyDamage → CreateEffect'],

@@ -60,7 +60,7 @@ import { shotEnds } from '../../shared/shotFlight.js';
  * @typedef {Profile} AttackProfile
  * One hit of an attack (performAttack → resolveHit): its place in the attack and what the shot carries.
  * @typedef {{ isSkill?: boolean, index?: number, attackId?: number, energy?: number, signal?: string, k?: import('./damage.js').SoundKeys, spot?: boolean,
- *   cachedAtk?: { atk?: number, atkScaleMul?: number } }} HitInfo
+ *   moment?: string, momentOnVoid?: boolean, cachedAtk?: { atk?: number, atkScaleMul?: number } }} HitInfo
  * What a projectile's `onHit` is called with (projectiles.js).
  * @typedef {{ target: Unit | null, x: number, y: number, projectile?: { cachedAtk?: HitInfo['cachedAtk'] } }} ShotHit
  * A compiled route leg (compileRoute; portalPickup appends more).
@@ -1257,8 +1257,9 @@ export function performAttack(b, u, prof, targets, opts = null) {
  * stops in its life's last turn before it hits). Each turn it hits (resolveHit, this attack's profile) every enemy it touches
  * within `radius` that it has not hit yet (MultiHitBehaviour, `_keepAlreadyHitTime` −1) — docs/rules/sim.md 「투사체가 닿고
  * 멈추는 때」: 凛御银灰 S3's bird. `at`: the unit it leaves from when that is not `u` (his bird on another operator); the hits
- * are `u`'s either way.
+ * are `u`'s either way. Returns its direction (a unit vector).
  * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit} t @param {HitInfo} info @param {Unit} [at]
+ * @returns {{ x: number, y: number }}
  */
 export function throwPassShot(b, u, prof, t, info, at = u) {
   const { speed, life, radius } = /** @type {{ speed: number, life: number, radius: number }} */ (prof.passShot);
@@ -1270,6 +1271,7 @@ export function throwPassShot(b, u, prof, t, info, at = u) {
       for (const e of b.foesInRadius(p.x, p.y, radius)) if (!hit.has(e)) { hit.add(e); if (e.alive) resolveHit(b, u, fired, e, info, e.x, e.y); }
       return null;
     } });
+  return dir;
 }
 
 /**
@@ -1401,7 +1403,8 @@ export function resolveHit(b, u, prof, target, info, x, y) {
       /** @type {DamageIn} */
       const d = { amount: atk * scale * mulT, type: baseType, isAttack: true, isSkill: info.isSkill,
         tags: prof.tags || [], attackId, strike: h + (prof.strike0 ?? 0), signal: info.signal,
-        k: info.k ?? (h === 0 ? ownK : restK) };   // (a kit's hit that names its sound)
+        k: info.k ?? (h === 0 ? ownK : restK),   // (a kit's hit that names its sound)
+        ...(info.moment ? { moment: info.moment, momentOnVoid: !!info.momentOnVoid } : null) };   // (and its effect moment: the 'dmg' 9th field)
       if (split != null) { d.mul = split; if (h > 0) d.noSp = true; }
       dealtMain += b.dealDamage(u, target, d);
     }

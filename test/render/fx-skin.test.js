@@ -177,7 +177,7 @@ const NO_HOOK = {
   tplFx: [3, 'a mode template\'s CreateEffect: no skin pairs a template effect (skin-effects.json)'],
   palsyFx: [1, 'the sim\'s palsy names no applier'], burstFx: [1, 'the sim\'s element burst names no applier'],
   judgeShield: [1, OWNER], pendingHit: [1, OWNER], cabinMark: [1, OWNER], pickFx: [8, OWNER], officialKitFx: [1, OWNER],
-  chargeSync: [1, OWNER], chargeStore: [1, OWNER], svashBird: [1, OWNER], edgeLines: [1, OWNER], droneIdle: [1, OWNER],
+  chargeSync: [1, OWNER], chargeStore: [1, OWNER], edgeLines: [1, OWNER], droneIdle: [1, OWNER],
   kitFx: [1, OWNER], skillEnd: [1, OWNER], foeFx: [1, OWNER], tokenAura: [1, OWNER], flushDeploys: [1, OWNER],
   moduleFx: [1, OWNER], alwaysOn: [1, OWNER], defaultModeFx: [1, OWNER],
   exposeFx: [1, ENEMY], eplay: [1, ENEMY], emortarFx: [2, ENEMY], emortarLand: [1, ENEMY], dshellFx: [1, ENEMY],

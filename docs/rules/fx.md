@@ -2511,8 +2511,8 @@
     없어 제자리에서 0.5 s 뒤 끝난다(`fxgame.js` startFly — 이제 `spawn`이 `fly`가 있는 프리팹을 모두 날림, 전엔 RandomEmitter 사본만).
   - S3 끝: `svash2_s_3` ON_BUFF_FINISH `svash2_eagle_sit_01`(다시 팔 위, 같은 루프·같은 PauseEffectIf, OnPlayEmitter 번쩍임) → `SKILL_EDGE` `end`
     (`fxgame.js` skillEnd: 상시 이펙트처럼 `common` pinned — 재배치·`die`가 끝냄). 배치 때의 것과 둘 다 남는 것도 공식대로(같은 그림이 같은 자리).
-  - 도달 안 함: 다른 오퍼 위 战鹰(`svash2_s_3[target_bird_onuse]` `svash2_eagle_fly_01`, BirdAttack_Ally `projectile_chr_svash2_s3_bird` 좌우 꼬리) —
-    风雪之眼를 동료 카드에 배치할 때만인데 자동 전투에선 아무도 배치하지 않는다(시뮬 키트 「not modelled」). `UNPLAYED`에 이유 주석으로 남김.
+  - 다른 오퍼 위 战鹰(`svash2_s_3[target_bird_onuse]` `svash2_eagle_fly_01`, BirdAttack_Ally `projectile_chr_svash2_s3_bird` 좌우 꼬리): 2026-12-14부터 S3 【협동 공격】
+    (S3 동안 배치된 오퍼)에서 그림 — sim.md 「凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至의 새」. 전에 적은 「风雪之眼를 손으로 놓을 때만」은 틀렸다(템플릿 `[1f_delay_create_build]`이 배치된 카드에 줌).
   - 확인: 단위 `common-ability-fx`·`fx-pause`, `fx-bindings` `UNPLAYED` 4줄 지움. 이펙트 이벤트 골든 凛御银灰 16 시나리오만, 시뮬 골든 그대로(시뮬 안 고침).
     [화면 미확인: 팔 위 자리·S3 동안 숨음·끝의 번쩍임 — 공식 녹화 대조]
 - 연결 전수 나머지 넷째 묶음(2026-10-24, 클라 전용 능력 행 — 추출기가 안 읽던 필드와 이미 있는 키트 이벤트):

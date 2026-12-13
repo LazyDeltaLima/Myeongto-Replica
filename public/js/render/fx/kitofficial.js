@@ -258,10 +258,26 @@ export const KIT_OFFICIAL = {
     }),
   },
   emergency: { lumen: cite('lumen_t_2[listener]', () => ({ pass: true, play: [once('lumen_buff_01_hit', 'id')] })) },
+  // 2026-12-14: 凛御银灰 S3's 【协同攻击】 (kits/ops/op-svash2.js jointTurn; `id` him, `ally` the operator his bird is on).
+  // `on` 1: svash2_s_3[target_bird_onuse] (overrideEffectKey svash2_eagle_fly_01, INFINITY) goes on the ally and casts BirdAura
+  // there — the aura projectile_chr_svash2_s3, its `_effectsAlignToTargetDirection` svash2_skill_03_range_01; both last until
+  // the bird leaves (`on` 0: the ally left, the skill ended — 1f_delay_create_build finishes the buff and interrupts BirdAura —
+  // or he left). A send (`send` 1): the trail, fxgame.js svashBird.
+  svashBird: {
+    svash2: cite(['svash2_s_3[target_bird_onuse]', 'projectile_chr_svash2_s3'], (o) => {
+      if (o.send) return null;
+      const tag = `svashBird:${o.ally}`;
+      return Number(o.on) ? { play: ['svash2_eagle_fly_01', 'svash2_skill_03_range_01'].map((n) => ({ n, on: 'ally', life: 'tag', tag, leave: true })) }
+        : { stop: [tag], pass: true };
+    }),
+  },
   // (2026-10-24, 묶음 S3) the official effect moments of a hit / heal: the sim's 'dmg' 9th / 'heal' 5th field (damage.js
   // fxField) — `k` the moment's key, `src` its owner (the operator), `id` the unit hit / healed, `by` the attacker / healer,
   // `life` the sim's seconds. Each rule answers only its own keys.
   hit: {
+    // 2026-12-14: 凛御银灰 S3's bird from another operator (projectile_chr_svash2_s3_bird, kits/ops/op-svash2.js jointTurn): its
+    // `_effectsWhenHit` on each enemy it hits (his own bird's hits are his S3 attack's)
+    svash2: cite('projectile_chr_svash2_s3_bird', (o) => (o.k === 'projectile_chr_svash2_s3_bird' ? { play: [once('svash2_skill_03_hit_01', 'id')] } : null)),
     // (2026-11-12) 结城理's personas (kits/ops/op-makoto.js moments): S2 塔纳托斯's damage makoto_s2_fear_damage (ON_BUFF_START
     // AdvancedApplyDamage, CreateEffect makoto_skill_02_hit_01 on the enemy), its execute makoto_s2_fear_aura_inst_kill
     // (_hit_01_finish); S3 塔纳托斯's makoto_s3_1_attack_weak_effect (makoto_skill_03_p1_weak_01) with makoto_s3_1_standin's

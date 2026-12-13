@@ -19,6 +19,9 @@ const OVERLAP_OK = Object.freeze({
   // skchr_etlchi_2/Self `_buffs` hold etlchi_s_2[aoe] on her for the skill as /Ally `_activeBuffs` hold it on the other 血镰's
   // carrier: kitofficial.js aoe.etlchi draws the carrier's copy only (docs/rules/fx.md 「엔텔레키아 S2 혈낫의 이펙트」)
   'etlchi|S2|etlchi_skill_02_buff_01': 'ok: S2\'s own buff on her for the skill; the hand plan draws the same buff on the other carrier',
+  // his own aura BirdAura_Self (projectile_chr_svash2_s3, `_effectsAlignToTargetDirection` svash2_skill_03_range_01) is on him for the
+  // skill; kitofficial.js svashBird draws the same aura (BirdAura) on the operator his 【协同攻击】 bird is on (2026-12-14)
+  'svash2|S3|svash2_skill_03_range_01': 'ok: S3\'s own aura on him for the skill; the hand plan draws the same aura on the operator his bird is on',
 });
 
 const report = localWiringReport();
