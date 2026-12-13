@@ -666,11 +666,21 @@ test('淤困: attaching plays Parasitic once, then Idle_2 while attached; the bl
     v.setForm(null);
     v.sync(sample(), 3);
     assert.equal(clip(v), 'Idle');
+    // 2026-12-13: the attachment ending (form 'detached'): mode Default's Reborn plays Start once while it walks on
+    v.setForm('parasitic');
+    frames(v, 80);
+    v.setForm('detached');
+    v.sync(sample(0, ANIM.MOVE), 4);
+    assert.equal(clip(v), 'Start', 'Reborn\'s Start as it walks off');
+    frames(v, 70);                                   // Start is 1 s
+    assert.equal(clip(v), 'Move', 'then its walk');
   } finally { v.destroy(); }
+  const gone = await enemy(id, { form: 'detached' });
+  try { gone.sync(sample(), 1); assert.equal(clip(gone), 'Idle', 'a view built later: no Start of its own'); } finally { gone.destroy(); }
   const late = await enemy(id, { form: 'parasitic' });
   try { late.sync(sample(), 1); assert.equal(clip(late), 'Idle_2', 'a view built while attached'); } finally { late.destroy(); }
   const { fxSpec } = await import('../../public/js/render/fx/kinds.js');
   assert.equal(fxSpec('teleport', { kind: 'parasite', form: 'parasitic', id: 1 }).a, 'none', 'the client has no effect for the blink');
-  assert.equal(fxSpec('phase', { kind: 'detached', form: null, id: 1 }).a, 'none');
+  assert.equal(fxSpec('phase', { kind: 'detached', form: 'detached', id: 1 }).a, 'none');
   assert.notEqual(fxSpec('teleport', {}).a, 'none', 'other teleports keep their stand-in');
 });

@@ -1049,7 +1049,7 @@ upstream 새 버그 이슈와 거기 붙은 수정 PR 중 이식한 sim 쪽(관�
   `ab:parasiteAttached`(`noMove` + `selfBound` = 自缚)를 붙이고 fx `teleport` `{ id, fromX, fromY, kind: 'parasite' }`를 낸다(그 다음 기존 `beam`). 저지가 풀리거나
   (저지자 퇴각·사망·저지 해제 — 키트 틱 0.2초 안) 적이 죽으면 자박도 지운다 — 경로는 그 칸에서 다시 짠다. 자박라 余 S2 등 「자박 불가」 규칙도 그동안 따른다.
   클라는 `kind: 'parasite'`인 teleport만 짧은 거리라도 미끄러지지 않게 끊어 그린다(`render.md`). 부착 동안 폼 `parasitic`(클라 프리팹 모드 Parasitic, 관리자 결정
-  2026-10-15 「공식대로」), 풀리면 폼 null — 모습만이고 판정은 그대로(`render.md` 같은 절).
+  2026-10-15 「공식대로」), 풀리면 폼 `detached`(모드 Default, `Reborn`의 `Start`를 한 번 — 2026-12-13까지 null) — 모습만이고 판정은 그대로(`render.md` 같은 절, 「적 프리팹 모드의 클립」).
 - **부착 시점과 闪现**(2026-11-03, 공식 클라에서 확인 — 프리팹 `enemy_9007_acelem`·버프 템플릿): 가상적: 정체는 일반 공격이 없고(applyWay NONE, 기본 모드 `_attack` 없음)
   저지되면 기본 모드의 `Combat` 능력을 저지자에게 시전한다 — 클립 `Parasitic`(1.2초, `_timeMode` FROM_ANIMATION)에 공격 이벤트가 없어 시전은 클립 끝까지 기다린 뒤
   닿고(`_waitForAttackEvent`), 그때 천부 `Talents/1`(`PassiveAttachmentAbility`, 대상에게 `enemy_acelem[to_parasitic]`; `AbilityStandard.OnCastOnTarget` →

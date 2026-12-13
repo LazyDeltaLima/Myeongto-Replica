@@ -258,6 +258,11 @@ modelTest('假想敌：淤困: Parasitic while its Combat casts on its blocker, 
   assert.deepEqual(r2.forms, [['parasitic', 'Parasitic']], 'attached 1.2 s in: mode Parasitic\'s Anim plays it again');
   frames(v, clipLen(ID, 'Parasitic') + 0.05);
   assert.equal(v.actor.current, 'Idle_2');
+  // 2026-12-13 (공식 클라에서 확인): its host leaving ends the attachment — mode Default's Reborn plays Start once
+  const host = h.b.units.find((u) => u.alive && u.side !== e.side);
+  h.b.retreat(host, { reason: 'test' });
+  const r3 = play(h, e, v, 0.1);
+  assert.deepEqual(r3.forms, [['detached', 'Start']], 'the attachment over: Reborn\'s Start');
 });
 
 test('假想敌：淤困: a cast cut by a stun takes its form back', { skip: !haveModel('enemy_9007_acelem') && 'no model' }, async () => {

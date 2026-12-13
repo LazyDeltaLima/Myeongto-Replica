@@ -284,9 +284,12 @@ function kitParasite(ab) {
     b.removeBuff(host, 'ab:parasiteCheck');
     b.removeBuff(e, 'ab:parasiteAttached');
     if (!e.alive) return;
-    // back to the prefab's mode Default (to_parasitic's ON_BUFF_FINISH SwitchMode 0); a silent 'phase' (render/fx/kinds.js)
-    e.form = null;
-    b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'detached', form: null });
+    // back to the prefab's mode Default (to_parasitic's ON_BUFF_FINISH SwitchMode 0), whose Reborn then plays its clip
+    // Start once while it walks (2026-12-13, 공식 클라에서 확인: AbstractAnimatedAbility.OnCastStart plays `_animKey` from
+    // its start; Enemy.States.MoveState replays Move only as it is entered — the SwitchMode's restart comes before the
+    // cast — or as its move speed / slow changes): form 'detached' = mode Default after a Start (render/units.js FORMS),
+    // a silent 'phase' (render/fx/kinds.js); the form stays until the next one (its clips are mode Default's)
+    setForm(b, e, 'detached');
     a.rebornEnd = b.time + REBORN_CLIP;
   };
   return [taunt(-1), {

@@ -931,8 +931,8 @@ test(`${nm('enemy_9007_acelem')}: attaching from contact blinks to the blocker's
   h.b.retreat(host, { reason: 'test' });
   h.run(0.3);
   assert.ok(!e.s.flags.selfBound && !e.s.flags.noMove, 'attachment state ends after the block is released');
-  assert.equal(e.form, null, 'back to its plain clips');
-  assert.ok(h.eventsOf('fx').some((fx) => fx[1] === 'phase' && fx[4].id === e.id && fx[4].kind === 'detached' && fx[4].form === null));
+  assert.equal(e.form, 'detached', 'back to mode Default, its Reborn playing Start once (render/units.js FORMS)');
+  assert.ok(h.eventsOf('fx').some((fx) => fx[1] === 'phase' && fx[4].id === e.id && fx[4].kind === 'detached' && fx[4].form === 'detached'));
   assert.ok(e.x < host.tileC, 'the enemy resumes its route from the host tile');
   checkInvariants(h.b);
 });
@@ -956,7 +956,7 @@ test(`${nm('enemy_9007_acelem')}: a failed blink creates no block check — the 
   assert.ok(host.findBuff('ab:parasite') && e.s.flags.noMove, 'no block check: the attachment and 自缚 stay');
   h.b.retreat(host, { reason: 'test' });
   h.step();
-  assert.ok(!e.s.flags.noMove && e.form === null, 'the host leaving the field ends it on the spot');
+  assert.ok(!e.s.flags.noMove && e.form === 'detached', 'the host leaving the field ends it on the spot');
   checkInvariants(h.b);
 });
 
@@ -968,7 +968,7 @@ test(`${nm('enemy_9007_acelem')}: the host retreating ends the attachment on the
   h.run(1.5);
   assert.ok(host.findBuff('ab:parasite') && e.s.flags.selfBound, 'attached');
   h.b.retreat(host, { reason: 'test' });
-  assert.ok(!e.s.flags.selfBound && e.form === null, 'Entity.OnFinish clears the host\'s buffs: to_parasitic finishes at once');
+  assert.ok(!e.s.flags.selfBound && e.form === 'detached', 'Entity.OnFinish clears the host\'s buffs: to_parasitic finishes at once');
   checkInvariants(h.b);
 });
 
@@ -985,7 +985,7 @@ test(`${nm('enemy_9007_acelem')}: after an attachment ends, a cast on a new bloc
   assert.ok(host.findBuff('ab:parasite'), 'attached');
   h.b.addBuff(host, { key: 't:noBlock', flags: { noBlock: true } });
   h.b._unblock(e);
-  h.runUntil(() => e.form === null, 2);
+  h.runUntil(() => e.form === 'detached', 2);
   const t0 = h.b.time;
   h.b.removeBuff(host, 't:noBlock');   // blocked again at once
   h.runUntil(() => host.findBuff('ab:parasite'), 5);

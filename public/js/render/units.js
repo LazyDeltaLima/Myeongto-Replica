@@ -812,10 +812,12 @@ export const FORMS = Object.freeze({
     SpecialDie: Object.freeze({ change: null, roles: Object.freeze({ die: 'Die_2' }) }),
   }),
   // 2026-11-14: the Combat cast before it (server kitParasite → form 'cast', null if it is cut): mode Default's Combat
-  // `_animKey` Parasitic — the clip plays twice, once casting, once more as mode Parasitic's Anim on the attachment
+  // `_animKey` Parasitic — the clip plays twice, once casting, once more as mode Parasitic's Anim on the attachment;
+  // 2026-12-13: as the attachment ends (form 'detached') mode Default's Reborn plays Start once, the walk going on under it
   enemy_9007_acelem: Object.freeze({
     cast: Object.freeze({ change: 'Parasitic', roles: Object.freeze({}) }),
     parasitic: Object.freeze({ change: 'Parasitic', roles: Object.freeze({ idle: 'Idle_2', deploy: 'Idle_2' }) }),
+    detached: Object.freeze({ change: 'Start', roles: Object.freeze({}) }),
   }),
   // 假想敌：镜膜: the first silence stops its fan for good (server refraction → form 'stopped'): the B_* clip set
   // (upstream #481, upstream PR #613)
