@@ -33,6 +33,7 @@
 // waves · stages · bosses · config · validation · main.
 
 import { mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { realpathSync } from 'node:fs'; // local patch (script guard)
 import { dirname, join, resolve } from 'node:path';
@@ -61,7 +62,7 @@ import { composeStageLevel, isFrameLevel, levelDrift, placeWaveLevel, subLevelPa
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RESEARCH_DIR = join(ROOT, 'docs', 'research');
-const USAGE = 'usage: node tools/build-data.mjs [--refresh | --offline] [--season <id>] [--out <dir>] [--cache <dir>] [--report <file>] [--quiet] [--no-research] [--force]';
+const USAGE = 'usage: node tools/build-data.mjs [--refresh | --offline] [--season <id>] [--out <dir>] [--cache <dir>] [--report <file>] [--quiet] [--no-research] [--no-i18n] [--force]';
 
 /**
  * Parse the command line strictly (unknown options and missing values are errors, so a typo can
@@ -71,10 +72,10 @@ const USAGE = 'usage: node tools/build-data.mjs [--refresh | --offline] [--seaso
  */
 function parseArgs(argv) {
   const opts = {
-    refresh: false, offline: false, quiet: false, noResearch: false, force: false, season: DEFAULT_SEASON,
+    refresh: false, offline: false, quiet: false, noResearch: false, noI18n: false, force: false, season: DEFAULT_SEASON,
     out: null, cache: null, report: join(ROOT, '.cache', 'build-data-report.json'),
   };
-  const flags = { '--refresh': 'refresh', '--offline': 'offline', '--quiet': 'quiet', '--no-research': 'noResearch', '--force': 'force' };
+  const flags = { '--refresh': 'refresh', '--offline': 'offline', '--quiet': 'quiet', '--no-research': 'noResearch', '--no-i18n': 'noI18n', '--force': 'force' };
   const dirs = { '--out': 'out', '--cache': 'cache', '--report': 'report' };
   for (let i = 0; i < argv.length; i++) {
     const [name, inline] = argv[i].includes('=') ? [argv[i].slice(0, argv[i].indexOf('=')), argv[i].slice(argv[i].indexOf('=') + 1)] : [argv[i], null];
@@ -6724,6 +6725,34 @@ async function main() {
     console.error(`${errors.length} error(s):`);
     for (const e of errors) console.error(`  x ${e}`);
     process.exitCode = 1;
+  }
+  if (write && !OPTS.noI18n && OPTS.out === join(ROOT, 'data', seasonDataDir(SEASON))) rebuildTextOverlays();
+}
+
+/**
+ * The game-text overlays of every language pack (data/i18n/<lang>.json and the seasons' <lang>.<season>.json) are
+ * keyed by the texts of data/: a record this build added has no translation until they are rebuilt, and nothing
+ * else notices (test/i18n-data.test.js only finds a translation gone stale, not one missing). So a build that wrote
+ * the repository's data/ rebuilds them all at once (about ten seconds): en, ja and zh-TW from their official clients
+ * (tools/build-i18n.mjs), ko through its own pack builder (tools/i18n/build-ko-pack.mjs: the KR client plus our
+ * dictionaries — never build-i18n --lang ko alone). A build into another --out (the tests) leaves them alone;
+ * --no-i18n skips the step.
+ */
+function rebuildTextOverlays() {
+  const net = OPTS.offline ? ['--offline'] : [];
+  const quiet = OPTS.quiet ? ['--quiet'] : [];
+  const steps = [
+    ...['en', 'ja', 'zh-TW'].map((lang) => [join(ROOT, 'tools', 'build-i18n.mjs'), '--lang', lang, ...net, ...quiet]),
+    [join(ROOT, 'tools', 'i18n', 'build-ko-pack.mjs'), ...net, ...quiet],
+  ];
+  for (const args of steps) {
+    log(`text overlays: node ${args[0].slice(ROOT.length + 1)} ${args.slice(1).join(' ')}`);
+    const r = spawnSync(process.execPath, args, { stdio: 'inherit' });
+    if (r.status !== 0) {
+      console.error(`build-data: ${args[0].slice(ROOT.length + 1)} failed (exit ${r.status}): the language overlays are out of date`);
+      process.exitCode = 1;
+      return;
+    }
   }
 }
 

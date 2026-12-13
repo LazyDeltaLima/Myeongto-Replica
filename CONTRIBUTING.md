@@ -101,6 +101,7 @@ need not stay as a test, and a guard is deleted with its exception list when a l
 
 ```bash
 node tools/build-data.mjs --offline             # after changing tools/build-data.mjs: data/*.json is generated, diff the JSON
+                                                # (it then rebuilds every language's game-text overlay, data/i18n/)
 node tools/i18n/build-ko-pack.mjs --offline     # after adding UI strings: public/i18n/ko/*.json → public/i18n/ko.json
 node tools/build-browser-resources.mjs          # after changing assets or effects (the service worker manifest)
 ```

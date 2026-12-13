@@ -3023,6 +3023,16 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
 - 재발 방지: 원인 제거 — `build-i18n.mjs`가 `TRANSLATED_GAMEDATA`의 CN 표를 읽어 짝을 고른다; 시험 `test/i18n-data.test.js` 「a text the current CN
   tables rewrote under the same id is not paired」.
 
+## 데이터를 다시 만들면 모든 언어의 게임 문구 덧씌우기도 (2026-12-13)
+- 증상: `data/`에 새 기록(선발 오퍼레이터·새 모듈)이 들어간 커밋 뒤 영어·일본어·번체 화면에서 그 이름·스킬이 중국어로 보였다. 선발 넷을 넣을 때 한국어 팩만
+  다시 만들어 en·ja·zh-TW에서 그랬고, 이날 다시 만들자 모피어스(오퍼레이터, `char_4152_morphs`)와 기물 둘(`chess_char_5_15_b`·`chess_char_6_01_b`)의 새
+  모듈 특성이 네 언어 파일에 새로 들어왔다(빠진 칸만, 없어진 칸 0).
+- 원인: 덧씌우기(`data/i18n/<언어>.json`과 시즌 파일)는 `tools/build-i18n.mjs`(한국어는 `tools/i18n/build-ko-pack.mjs`)를 따로 돌려야 만들어지는데,
+  `test/i18n-data.test.js`는 번역의 중국어 원문이 바뀐 칸(낡은 칸)만 잡고 새 기록의 빠진 번역은 못 잡는다.
+- 지금: `tools/build-data.mjs`가 저장소의 `data/`에 쓴 뒤 en·ja·zh-TW 덧씌우기와 한국어 팩을 이어서 다시 만든다(약 10초, `--offline`·`--quiet`를 넘김;
+  다른 `--out`(시험)은 건드리지 않고, `--no-i18n`이면 건너뜀). 하나가 실패하면 build-data도 1로 끝난다.
+- 재발 방지: 원인 제거 — `tools/build-data.mjs rebuildTextOverlays`.
+
 ## upstream v0.4.0 규정 화면 작은 것들 (2026-11-15, 손 이식)
 
 upstream v0.4.0 대조에서 받은 화면 수정(`docs/rules/upstream.md` 「하드 포크 뒤 손 이식한 기능」).
