@@ -321,46 +321,107 @@ def trigger_entry(sk, comps3):
         if isinstance(rng.get('_rangeId'), str) and rng['_rangeId']:
             out['rangeId'] = rng['_rangeId']
     for d in sibs:
-        f = own_fields(d)
         if d is rng or '_targetOptions' in d:   # the range, a validator (FilterBuffTargetValidator)
             continue
-        if not f:
-            return {**out, 'sel': 'self'}
-        if '_tileSortType' in d:
-            # a TileSelector finds units the way every RangeSelector does (`RangeSelector.DoFindTargets_DISPOSE`: the range
-            # box by its own side / motion) and orders them HATRED_DES (`TileSelector.OnPostFilter(List<Entity>)`: FilterType
-            # 4, max 128) — its `_options` / `_filterType` choose tiles only (FindTiles)
-            e = {**out, 'sel': 'range', 'side': int(d.get('_targetSide') or 0), 'motion': int(d.get('_targetMotion') or 0),
-                 'post': 4, 'tile': 1}
-            if d.get('_needProfessionMask') or d.get('_checkUnitType'):
-                e['filter'] = 1
-            return e
-        if '_rangeSelectorsList' in d:
-            return {**out, 'sel': 'group'}
-        if '_checkHpRatioCondition' in d:
-            e = {**out, 'sel': 'selfIf'}
-            if d.get('_checkNotContainBuffs'):
-                e['notBuff'] = [k for k in d.get('_buffKeys') or [] if isinstance(k, str)]
-            if d.get('_checkHpRatioCondition'):
-                e['hpAtMost'] = num(d.get('_maxRatio') or 0)
-            if d.get('_checkContainBuffs') or d.get('_checkBuffStackCount'):
-                e['cond'] = 1
-            return e
-        if '_targetSide' in d:
-            e = {**out, 'sel': 'blocked' if '_limitedMaxTargetNumToBlockedCnt' in d else 'range',
-                 'side': int(d.get('_targetSide') or 0), 'motion': int(d.get('_targetMotion') or 0),
-                 'post': int(d.get('_postFilter') or 0)}
-            if any(k in d and d[k] not in (v, None) for k, v in SELECTOR_FILTERS.items()):
-                e['filter'] = 1
-            ally = ally_filters(d, comps3) if e['side'] == 1 else None
-            if ally is None and e['side'] == 1:
-                e['filter'] = 1
-            elif ally:
-                e.update(ally)
-            elif d.get('_needProfessionMask') or d.get('_buffKey') or d.get('_validatorFilterSettings'):
-                e['filter'] = 1   # an enemy selector's profession / buff filter: not read
-            return e
+        return selector_shape(d, out, comps3)
     return {**out, 'sel': '?'}
+
+
+def selector_shape(d, out, comps3):
+    """The selector part of a `trig` (trigger_entry) or `need` (need_entry) entry for the selector component `d`, added to
+    `out` (its `min` and range box)."""
+    if not own_fields(d):
+        return {**out, 'sel': 'self'}
+    if d.get('_alwaysAppendSelf'):
+        # a selector that adds the owner to whatever it finds (`_alwaysAppendSelf`): it never comes back empty
+        return {**out, 'sel': 'self'}
+    if '_tileSortType' in d:
+        # a TileSelector finds units the way every RangeSelector does (`RangeSelector.DoFindTargets_DISPOSE`: the range
+        # box by its own side / motion) and orders them HATRED_DES (`TileSelector.OnPostFilter(List<Entity>)`: FilterType
+        # 4, max 128) — its `_options` / `_filterType` choose tiles only (FindTiles)
+        e = {**out, 'sel': 'range', 'side': int(d.get('_targetSide') or 0), 'motion': int(d.get('_targetMotion') or 0),
+             'post': 4, 'tile': 1}
+        if d.get('_needProfessionMask') or d.get('_checkUnitType'):
+            e['filter'] = 1
+        return e
+    if '_rangeSelectorsList' in d:
+        return {**out, 'sel': 'group'}
+    if '_checkHpRatioCondition' in d:
+        e = {**out, 'sel': 'selfIf'}
+        if d.get('_checkNotContainBuffs'):
+            e['notBuff'] = [k for k in d.get('_buffKeys') or [] if isinstance(k, str)]
+        if d.get('_checkHpRatioCondition'):
+            e['hpAtMost'] = num(d.get('_maxRatio') or 0)
+        if d.get('_checkContainBuffs') or d.get('_checkBuffStackCount'):
+            e['cond'] = 1
+        return e
+    if '_targetSide' in d:
+        e = {**out, 'sel': 'blocked' if '_limitedMaxTargetNumToBlockedCnt' in d else 'range',
+             'side': int(d.get('_targetSide') or 0), 'motion': int(d.get('_targetMotion') or 0),
+             'post': int(d.get('_postFilter') or 0)}
+        if any(k in d and d[k] not in (v, None) for k, v in SELECTOR_FILTERS.items()):
+            e['filter'] = 1
+        ally = ally_filters(d, comps3) if e['side'] == 1 else None
+        if ally is None and e['side'] == 1:
+            e['filter'] = 1
+        elif ally:
+            e.update(ally)
+        elif d.get('_needProfessionMask') or d.get('_buffKey') or d.get('_validatorFilterSettings'):
+            e['filter'] = 1   # an enemy selector's profession / buff filter: not read
+        return e
+    return {**out, 'sel': '?'}
+
+
+# `Ability.SelectTargetTiming`: the targets are taken as the cast starts (0) or both then and as it strikes (2) — 1 takes
+# them at the strike only
+CAST_SELECTS = (0, 2)
+
+
+def need_entry(sid, comps3):
+    """`need` of a CastSkill with no `_trigger` (docs/rules/sim.md 「스킬 범위 발동」 대상 없는 시전): the selectors one of which
+    must find a target for the cast to go ahead, or None when nothing refuses it. `CastSkill.DoCast` casts its skill ability
+    `CastDirectly` and spends the SP only when that succeeds; `AbilityStandard.CastDirectly` with `_selectTargetTiming` 0 or 2
+    asks `UpdateTargets`, false with no target unless `_allowNoTarget` — the ability's `_selector` from the owner's place
+    (`_selectTargetSource` 1; another source: '?'). A root group: an `AbilitySequenceGroup` (`_alwaysNext`) casts its first
+    child `CastDirectly` and fails with it; an `AbilityParallelGroup` succeeds when one ready child does (`m_remainingJobCnt`),
+    so it refuses only when every child would. Each entry is shaped as `trig` (selector_shape) with `min` 1; its range box
+    is the ability's (no `_rangeId`: the skill's rangeId, else the unit's own range). An AbilitySelectableGroup root says
+    nothing (its `CastDirectly` is not read)."""
+    by_pid = {p: (gp, d) for gp, d, p in comps3}
+    root = [d for gp, d, _p in comps3 if gp == sid]
+
+    def one(d):
+        """[entry] when ability `d` refuses a cast without a target, [] when it does not, None for a group / unknown."""
+        if '_abilities' in d or '_abilityConfigs' in d:
+            return None
+        if '_selectTargetTiming' not in d:
+            return []   # (not an AbilityStandard: a buff ability, a mode switch — its cast takes no target)
+        if int(d.get('_selectTargetTiming') or 0) not in CAST_SELECTS or d.get('_allowNoTarget'):
+            return []
+        ref = (d.get('_selector') or {}).get('m_PathID')
+        if not ref or ref not in by_pid or int(d.get('_selectTargetSource') or 0) != 1:
+            return [{'sel': '?'}]
+        gp, sel = by_pid[ref]
+        out = {'min': 1}
+        rng = next((x for g, x, p in comps3 if g == gp and p != ref and '_extendable' in x), None)
+        if rng is not None:
+            out['extend'] = int(bool(rng.get('_extendable')))
+            if isinstance(rng.get('_rangeId'), str) and rng['_rangeId']:
+                out['rangeId'] = rng['_rangeId']
+        return [selector_shape(sel, out, comps3)]
+
+    ab = next((d for d in root if '_selectTargetTiming' in d), None)
+    if ab is not None:
+        return one(ab) or None
+    grp, kids = group_children(sid, comps3)
+    if grp is None or not kids or '_abilityConfigs' in grp:
+        return None
+    if '_alwaysNext' in grp:
+        return one(kids[0]) or None
+    each = [one(k) for k in kids]
+    if any(not x for x in each):
+        return None
+    return [e for x in each for e in x]
 
 
 def path_route(sid, comps3, path):
@@ -523,6 +584,10 @@ def skill_entry(sid, comps3, templates, klass=None):
             tr['noHeal'] = 1
         if tr:
             e['trig'] = tr
+        elif '_checkHasTargetBeforeDoCast' in sk:   # (CastSkill itself: its DoCast — not ToggleSkill / AppearSkill …)
+            need = need_entry(sid, comps3)
+            if need:
+                e['need'] = need
     else:
         return word or None
     clear = clears_sp(sid, comps3, templates)
@@ -588,7 +653,10 @@ def skill_entry(sid, comps3, templates, klass=None):
             if isinstance(ch, dict) and ch.get('beginAnim'):
                 ab['chan'] = {'begin': ch['beginAnim'], 'loop': ch.get('loopAnim') or '', 'end': ch.get('endAnim') or ''}
                 # (`link`: the cast lasts until its projectiles are gone — 崖心 S1 / S2, 歌蕾蒂娅 S1, 乌尔比安 S1)
-                ab.update({k: v for k, v in link_fields(next(x for x in root if ability(x) is not None), root).items() if k == 'link'})
+                # (a group root has no ability of its own to read it from: 王 S3)
+                own_ab = next((x for x in root if ability(x) is not None), None)
+                if own_ab is not None:
+                    ab.update({k: v for k, v in link_fields(own_ab, root).items() if k == 'link'})
             elif d.get('_oneshotAnim'):
                 ab['three'] = {'begin': d.get('_beginAnim') or '', 'oneshot': d['_oneshotAnim']}
         if ab.get('link', {}).get('bare'):
@@ -619,7 +687,8 @@ def full_mode(sid, comps3, templates):
     for ref in sk.get('_extraAbilities') or []:
         d = by_pid.get(ref.get('m_PathID')) if isinstance(ref, dict) else None
         chk = by_pid.get(((d or {}).get('_checker') or {}).get('m_PathID')) if d else None
-        if not chk or num(chk.get('_minSpRatio')) != 1 or num(chk.get('_maxSpRatio')) != 1:
+        # (another checker class — no SP ratios — is not the toggle)
+        if not chk or chk.get('_minSpRatio') is None or num(chk.get('_minSpRatio')) != 1 or num(chk.get('_maxSpRatio')) != 1:
             continue
         for b in d.get('_unmanagedBuffsWhenToggleOn') or []:
             mode = next((x.get('value') for x in (b or {}).get('blackboard') or [] if x.get('key') == 'mode'), None)

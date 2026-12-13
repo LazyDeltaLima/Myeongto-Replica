@@ -112,6 +112,9 @@ const trigModelled = (t) => (t.sel === 'range' || t.sel === 'blocked') && t.side
 /** An ally range selector the engine searches (_trigAllies): no filter it does not read, a `_postFilter` it sorts by. */
 /** @param {SkillTrig} t */
 const trigAllyModelled = (t) => t.sel === 'range' && t.side === 1 && !t.filter && ALLY_TRIG_SORTS.has(t.post);
+/** An ally range selector the engine can count (_trigFound): a modelled one, or HP_RATIO_NOT_FULL_ASC (3) — it drops a full ally. */
+/** @param {SkillTrig} t */
+const trigAllyCounted = (t) => trigAllyModelled(t) || (t.sel === 'range' && t.side === 1 && !t.filter && t.post === 3);
 
 /**
  * The 'skill' animation window the sim reports to the client: `unit.skillAnimUntil` (snapshot.js `animOf` → ANIM.SKILL,
@@ -542,7 +545,30 @@ export class SkillRuntime {
     // the skill prefab's `_trigger` finds no target — whatever the rule (SP_FULL too), and a blocked enemy alone does not
     // cast a skill whose trigger looks only in its range box
     if (!(this.spec.castCheck ? this._call('castCheck', {}) === true : this._trigFound())) return false;
+    // the skill ability finds no target to take as it is cast (_needFound): `CastSkill.DoCast` spends nothing. A 'state' cast
+    // has already switched its unit to its Skill state (`CastSkill.UseSkill` → `SwitchToSkillState`, true — the pass counts it
+    // as a cast and blocks the unit), whose start fails (`SkillState._StartSkill` → `BasicSkill.Cast` false → `_DoStartSkill`
+    // → IDLE): the swing in progress is cut and the unit leaves its attack state; any other cast is refused (`UseSkill` →
+    // `BasicSkill.Cast` false) and the pass goes on
+    if (!this._needFound()) {
+      if (this.cast?.mode !== 'state') return false;
+      this._enterSkillState({ action: 0 });
+      u.atkSpell = 0;
+      u.atkIdleAt ??= this.battle.time;
+      return true;
+    }
     return this.activate(TICK_RULES.has(this.rule) || this.rule === 'TAKE_DAMAGE' ? this.rule : 'DEFAULT');
+  }
+
+  /**
+   * The skill ability of a CastSkill with no `_trigger` finds a target to take as it is cast (data `cast.need`, skill_cast.py
+   * need_entry; docs/rules/sim.md 「스킬 범위 발동」 대상 없는 시전): `AbilityStandard.CastDirectly` with `_selectTargetTiming` 0 or
+   * 2 asks `UpdateTargets`, false with none unless `_allowNoTarget`. One of `need`'s selectors finds a target as _trigFound
+   * searches (its range box the skill ability's: the skill's rangeId, else the unit's own range); none: true.
+   */
+  _needFound() {
+    const need = this.cast?.need;
+    return !need || need.some((/** @type {SkillTrig} */ t) => this._trigFound(t));
   }
 
   /**
@@ -556,8 +582,8 @@ export class SkillRuntime {
    * allies of _trigAllies. The selectors the engine does not model say true (test/sim/skill-trigger.test.js lists them): a
    * filter it does not read, a group selector, another self condition.
    */
-  _trigFound() {
-    const t = this.cast && this.cast.trig;
+  /** @param {SkillTrig | null | undefined} [t] the skill's own trigger by default; a `need` selector (_needFound) */
+  _trigFound(t = this.cast?.trig) {
     if (!t) return true;
     const u = this.unit;
     if (t.sel === 'never') return false;
@@ -565,7 +591,7 @@ export class SkillRuntime {
       if (t.notBuff.some((/** @type {string} */ k) => u.findBuff(k))) return false;
       return !(t.hpAtMost != null && u.hpRatio > t.hpAtMost + 1e-9);
     }
-    if (trigAllyModelled(t)) return this._trigAllies(t).length >= Math.max(1, t.min);
+    if (trigAllyCounted(t)) return this._trigAllies(t).length >= Math.max(1, t.min);
     if (!trigModelled(t)) return true;
     const found = this.battle.enemiesInKeys(this._trigBoxKeys(t), u, trigProfile(t));
     if (found.length >= t.min) return true;
@@ -618,6 +644,7 @@ export class SkillRuntime {
       if (t.noHeal && (a.s.flags.noHeal || a.profile?.noHeal)) continue;
       if (t.notBuff.length && /** @type {Buff[]} */ (a.buffs).some((x) => t.notBuff.includes(x.key) && (!t.buffSrc || x.source === u))) continue;
       if (t.post === 38 && !(a.hp < a.s.maxHp - 1e-6) && !(elemTaken(a) > 0)) continue;
+      if (t.post === 3 && !(a.hp < a.s.maxHp - 1e-6)) continue;
       out.push(a);
     }
     return out;

@@ -74,6 +74,34 @@ test('the target gone, the unit stays in its attack state until its next ready a
   assert.equal(casts.length, n, 'no cast in IDLE with no enemy');
 });
 
+test('a cast without its state whose skill ability finds no target is refused: the pass goes on, nothing spent', () => {
+  // docs/rules/sim.md 「스킬 범위 발동」 대상 없는 시전: a `_switchToState` 0 CastSkill — `UseSkill` → `BasicSkill.Cast` false
+  const need = [{ sel: 'range', min: 1, side: 2, motion: 3, extend: 0, post: 4 }];
+  const rec = chessRec({
+    id: 't_shooter', profession: 'SNIPER', rangeGrid: LONG, stats: { atk: 10, bat: 4 },
+    skill: { skillType: 'MANUAL', durationType: 'NONE', duration: 0, spCost: 10, initSp: 0, trigger: { rule: 'DEFAULT', customRangeGrid: null }, cast: { mode: 'free', need } },
+  });
+  const h = makeBattle({
+    defs: { chess: { t_shooter: rec }, enemies: { enemy_dummy: dummy } },
+    units: [{ chessId: 't_shooter', row: 9, col: 3 }], enemies: [{ key: 'enemy_dummy', time: 0, route: 0 }],
+    autoFinish: false, timeLimit: 30,
+  });
+  const u = h.unit('t_shooter');
+  const casts = castsOf(h.b, 't_shooter');
+  let swung = false;
+  h.b.on('swing', (c) => { if (c.unit === u) swung = true; });
+  assert.ok(h.runUntil(() => swung, 3), 'a swing starts');
+  h.run(1);
+  for (const e of h.enemies()) h.b.dealDamage(null, e, { amount: 1e10, type: 'true' });
+  h.step();
+  u.skill.sp = u.skill.spCost;
+  h.run(0.5);
+  assert.ok(u.atkSpell > 0, 'still in her attack state');
+  assert.equal(casts.length, 0, `no cast: no enemy for its skill ability (${RULE})`);
+  assert.equal(u.skill.sp, u.skill.spCost, 'the SP stays');
+  assert.equal(u.skill.blockTicks, 0, 'refused: the pass does not count it');
+});
+
 test('遥 S1 is cast with only an ally without a bubble in her range (her attack trigger finds it)', () => {
   const h = makeBattle({
     units: [{ diy: { slot: 6, charId: 'char_4202_haruka', skillIndex: 0 }, row: 10, col: 4 }, { chessId: 'chess_char_1_12_a', row: 10, col: 5 }],

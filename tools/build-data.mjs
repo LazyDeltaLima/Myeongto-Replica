@@ -3944,16 +3944,17 @@ const TRIG_SELECTORS = new Set(['never', 'range', 'blocked', 'group', 'self', 's
  * `buffSrc` (skill_cast.py ally_filters; `noHeal` also for a Heal skill ability, skill_entry); a ConstBoxRange's own
  * `rangeId` becomes its `grid`.
  * Stops on a trigger or selector the extractor did not know (`sel` '?'), and on an enemy range selector whose `_postFilter`
- * the engine does not sort by (TRIG_SORTS) — a new shape is read before it is guessed.
+ * the engine does not sort by (TRIG_SORTS) — a new shape is read before it is guessed. `countOnly`: a selector the engine
+ * only counts (`cast.need`), whose order does not matter.
  */
-function skillTrig(ctx, s, t) {
+function skillTrig(ctx, s, t, countOnly = false) {
   if (!t || typeof t !== 'object') return null;
   if (!TRIG_SELECTORS.has(t.sel)) {
     throw new Error(`skill ${s.skillId}: its prefab's _trigger has a trigger or selector skill_cast.py does not know (sel ${JSON.stringify(t.sel)}) — read it (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」)`);
   }
   const out = { sel: t.sel };
   for (const k of ['min', 'side', 'motion', 'extend', 'filter', 'post', 'hpAtMost', 'cond', 'exclSelf', 'prof', 'noHeal', 'buffSrc']) if (Number.isFinite(t[k])) out[k] = t[k];
-  if ((t.sel === 'range' || t.sel === 'blocked') && t.side === 2 && !t.filter && !TRIG_SORTS.has(t.post ?? 0)) {
+  if (!countOnly && (t.sel === 'range' || t.sel === 'blocked') && t.side === 2 && !t.filter && !TRIG_SORTS.has(t.post ?? 0)) {
     throw new Error(`skill ${s.skillId}: its prefab's trigger selector sorts by _postFilter ${t.post}, which server/sim/targeting.js trigFirst does not model — read FilterUtil's filter for it (docs/rules/render.md 「공격 방향」)`);
   }
   if (Array.isArray(t.notBuff) && t.notBuff.length) out.notBuff = t.notBuff.slice();
@@ -4018,6 +4019,11 @@ function skillCast(ctx, charId, s) {
   if (c.cls === 'cast' && c.aim === 0) out.aimSelf = 1;
   const trig = c.cls === 'cast' ? skillTrig(ctx, s, c.trig) : null;
   if (trig) out.trig = trig;
+  // `need`: a CastSkill with no `_trigger` whose skill ability takes its targets as the cast starts and has none to take — no
+  // `_allowNoTarget` — is not cast (`AbilityStandard.CastDirectly` → `UpdateTargets`): one of these selectors must find a
+  // target (server/sim/skills.js _needFound, docs/rules/sim.md 「스킬 범위 발동」 대상 없는 시전)
+  const need = c.cls === 'cast' && Array.isArray(c.need) ? c.need.map((t) => skillTrig(ctx, s, t, true)).filter(Boolean) : [];
+  if (need.length) out.need = need;
   // `aimBy`: the skill ability an AbilitySelectableGroup root picks — each config's trigger in order, the first that holds a
   // target is the one it is cast at (server/sim/skills.js aimTarget → ai.js castFace)
   const aimBy = c.cls === 'cast' && Array.isArray(c.aimBy) ? c.aimBy.map((t) => skillTrig(ctx, s, t)).filter(Boolean) : [];

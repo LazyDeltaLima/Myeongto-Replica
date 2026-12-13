@@ -194,8 +194,10 @@ test('B5: hovering enemies are 失衡免疫 while they hover, dragged once groun
 // select an air unit; 钩索师 / 阵法术师 / casters "可对空", PRTS 分支特性信息/data), an area effect takes every enemy in it
 // unless its PRTS note says ground only (圣聆初雪 S1 "仅对地面单位产生推力") — checked as "hit" on the static drone and as
 // "moved" on a synthetic dynamic flyer (DYN_FLY: what a non-static air unit would do).
-//   [ASSUMED] (no PRTS note): 见行者 S2 "范围内所有敌人" and 歌蕾蒂娅 S3's tornado / 捕网 reach air units (阿消 S2's "可对空" is
-//   the analogue); 乌尔比安 S1's anchor 捕网 skips them (a melee crusher's throw; 雪雉's 捕网 "不对空").
+//   见行者 S2 "范围内所有敌人" takes ground enemies only (official client: both abilities of its parallel group select
+//   `_targetMotion` 1 — with none the cast is refused, docs/rules/sim.md 「스킬 범위 발동」 대상 없는 시전).
+//   [ASSUMED] (no PRTS note): 歌蕾蒂娅 S3's tornado / 捕网 reach air units (阿消 S2's "可对空" is the analogue); 乌尔比安 S1's
+//   anchor 捕网 skips them (a melee crusher's throw; 雪雉's 捕网 "不对空").
 
 const SOURCES = [
   // name, chessId, skillIndex, ground, air: the push / pull reaches it, air: hit (default: as the push)
@@ -203,7 +205,7 @@ const SOURCES = [
   ['崖心 S1 锁链勾爪', 'chess_char_2_03_a', 0, true, true],
   ['崖心 S2 束缚链', 'chess_char_2_03_a', 1, true, true],
   ['见行者 S1 护身射击', 'chess_char_3_07_a', 0, true, false],
-  ['见行者 S2 惊爆射击', 'chess_char_3_07_a', 1, true, true],
+  ['见行者 S2 惊爆射击', 'chess_char_3_07_a', 1, true, false],
   ['薄绿 S2 聚能涡旋', 'chess_char_3_08_a', 1, true, true],
   ['莫斯提马 S3 序时之匙', 'chess_char_4_02_a', 2, true, true],
   ['歌蕾蒂娅 S1', 'chess_char_4_12_a', 0, true, true],

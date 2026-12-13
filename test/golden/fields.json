@@ -1133,7 +1133,7 @@
         ["p2",16,"op","chess_char_4_06_b",1,"uniequip_002_kroos2",1717.1,1,539,3,902115,1925,208,174,3],
         ["p2",17,"op","chess_char_4_10_b",1,"uniequip_002_aroma",731.02,1,548,0,87926,6222,3292,74,3],
         ["p2",18,"op","chess_char_4_12_b",2,"uniequip_002_glady",0,0,2,0,25424,6792,4337,9,2],
-        ["p2",19,"op","chess_char_4_13_b",1,"uniequip_002_gnosis",0,0,498,0,12998,4666,290,20,8],
+        ["p2",19,"op","chess_char_4_13_b",1,"uniequip_002_gnosis",0,0,498,0,12998,4666,290,20,7],
         ["p2",20,"op","chess_char_4_14_b",1,"uniequip_002_lionhd",1788.6,1,496,0,201033,2285,497,66,13],
         ["p2",21,"token","token_10041_cathy_catsld",null,null,100,1,563,0,0,0,0,0,null],
         ["p2",22,"token","token_10041_cathy_catsld",null,null,100,1,566,0,0,0,0,0,null]
@@ -1147,8 +1147,8 @@
         "enemy_9015_acstmb": [3,2,0,12560,33467],
         "enemy_9016_acstmr": [6,6,0,0,55]
       },
-      "hooks": [1,80,6000,989,991,2939,3143,8288,56,60,85,82,8,31642,845,16,32,0,1,47,0,6,14],
-      "events": {"atk":1226,"castHit":36,"deploy":48,"die":60,"dmg":2939,"endScale":2,"engage":17,"face":77,"fx":810,"heal":21,"hide":8,"skill":167,"spawn":54,"status":685,"swing":1049,"tplfx":3,"voidHit":15},
+      "hooks": [1,80,6000,989,991,2939,3143,8288,56,60,84,81,8,31492,845,16,32,0,1,47,0,6,14],
+      "events": {"atk":1226,"castHit":35,"deploy":48,"die":60,"dmg":2939,"endScale":2,"engage":17,"face":77,"fx":807,"heal":21,"hide":8,"skill":165,"spawn":54,"status":685,"swing":1049,"tplfx":3,"voidHit":15},
       "fx": {
         "aoe": 19,
         "appear": 4,
@@ -1156,7 +1156,7 @@
         "blink": 13,
         "burst": 6,
         "charge": 8,
-        "charges": 23,
+        "charges": 21,
         "counter": 8,
         "crit": 106,
         "dilemma": 6,
@@ -1166,7 +1166,7 @@
         "enemySkillEnd": 3,
         "explode": 40,
         "explosion": 13,
-        "frostNova": 8,
+        "frostNova": 7,
         "haul": 2,
         "iceSpike": 5,
         "kitHit": 11,
@@ -1197,7 +1197,7 @@
         "weightless": 2,
         "zone": 181
       },
-      "snaps": "58980a66 bb4e11d1 c3ae37b3 d165e2e6 d358084a 40c4acfb 859b45f6 cf5e5dea 8e3c0602 c70f1bfb c331bd00 15db1447 2168980a 6f0334f0 613b45f5 5c092700 bc62b045 a4712d0c c47f0244 eca5ec11"
+      "snaps": "58980a66 bb4e11d1 c3ae37b3 d165e2e6 d358084a 40c4acfb 859b45f6 cf5e5dea 8e3c0602 c70f1bfb c331bd00 15db1447 2168980a 6f0334f0 8ff89a20 a1a976b2 ed36584f 8afab22e 9424881e 139c55d7"
     },
     "hidden-boss_8-solo": {
       "about": "假想敌：胄 solo pool 7200000: chess_char_4_17_b chess_char_4_18_b chess_char_4_23_b chess_char_4_19_b chess_char_4_22_b chess_char_4_20_b chess_char_4_21_b chess_char_4_24_b chess_char_4_25_b chess_char_4_26_b",

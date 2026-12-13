@@ -524,6 +524,16 @@
    "hit": {
     "": "shot"
    },
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 3,
+     "post": 4,
+     "sel": "range",
+     "side": 2
+    }
+   ],
    "reset": 0,
    "state": 1
   },
@@ -625,6 +635,13 @@
    },
    "aim": 0,
    "cls": "cast",
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "sel": "self"
+    }
+   ],
    "reset": 0,
    "state": 0
   },
@@ -1193,6 +1210,16 @@
    "hit": {
     "": "shot"
    },
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 3,
+     "post": 4,
+     "sel": "range",
+     "side": 2
+    }
+   ],
    "reset": 0,
    "state": 1
   },
@@ -1228,6 +1255,16 @@
    "hit": {
     "": "shot"
    },
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 3,
+     "post": 15,
+     "sel": "range",
+     "side": 2
+    }
+   ],
    "reset": 0,
    "state": 1
   },
@@ -1643,6 +1680,24 @@
    "hit": {
     ".2": "shot"
    },
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 1,
+     "post": 4,
+     "sel": "blocked",
+     "side": 2
+    },
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 1,
+     "post": 4,
+     "sel": "blocked",
+     "side": 2
+    }
+   ],
    "reset": 0,
    "state": 1,
    "subs": [
@@ -1881,6 +1936,16 @@
    "aim": 0,
    "born": 0,
    "cls": "cast",
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 3,
+     "post": 4,
+     "sel": "range",
+     "side": 2
+    }
+   ],
    "reset": 0,
    "spClear": 1,
    "state": 1
@@ -2621,6 +2686,29 @@
    "reset": 0,
    "state": 1
   },
+  "skchr_ju_1": {
+   "ability": {
+    "anim": "Skill_1",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 1,
+    "max": 1,
+    "pre": 0,
+    "time": 0,
+    "wait": 1
+   },
+   "cls": "replace",
+   "hit": {
+    "": "shot"
+   }
+  },
+  "skchr_ju_2": {
+   "ability": null,
+   "begin": "Skill_2_Begin",
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
   "skchr_judge_1": {
    "ability": {
     "anim": "Attack",
@@ -2842,6 +2930,16 @@
    },
    "aim": 0,
    "cls": "cast",
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 3,
+     "post": 4,
+     "sel": "range",
+     "side": 2
+    }
+   ],
    "reset": 0,
    "state": 1
   },
@@ -2963,6 +3061,16 @@
    },
    "aim": 0,
    "cls": "cast",
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 3,
+     "post": 3,
+     "sel": "range",
+     "side": 1
+    }
+   ],
    "reset": 0,
    "spClear": 1,
    "state": 1
@@ -3106,6 +3214,16 @@
    "hit": {
     "": "shot"
    },
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 3,
+     "post": 4,
+     "sel": "range",
+     "side": 2
+    }
+   ],
    "reset": 0,
    "state": 1
   },
@@ -3459,12 +3577,41 @@
    "hit": {
     "": "shot"
    },
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 3,
+     "post": 4,
+     "sel": "range",
+     "side": 2
+    }
+   ],
    "reset": 1,
    "state": 1
   },
   "skchr_necras_3": {
    "ability": null,
    "begin": "Skill_3_Begin",
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_nothin_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0,
+   "trig": {
+    "extend": 0,
+    "hpAtMost": 0.2,
+    "min": 1,
+    "sel": "selfIf"
+   }
+  },
+  "skchr_nothin_2": {
+   "ability": null,
+   "begin": "Skill_2_Begin",
    "cls": "cast",
    "reset": 0,
    "state": 1
@@ -3824,6 +3971,16 @@
    },
    "aim": 0,
    "cls": "cast",
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 3,
+     "post": 4,
+     "sel": "range",
+     "side": 2
+    }
+   ],
    "reset": 0,
    "state": 1
   },
@@ -4371,6 +4528,16 @@
    "hit": {
     "": "shot"
    },
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 3,
+     "post": 10,
+     "sel": "range",
+     "side": 2
+    }
+   ],
    "reset": 0,
    "state": 1
   },
@@ -4434,6 +4601,16 @@
    "hit": {
     "": "shot"
    },
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 3,
+     "post": 4,
+     "sel": "range",
+     "side": 2
+    }
+   ],
    "reset": 0,
    "state": 1
   },
@@ -5220,6 +5397,18 @@
    "aim": 0,
    "cls": "cast",
    "group": "seq",
+   "need": [
+    {
+     "extend": 0,
+     "filter": 1,
+     "min": 1,
+     "motion": 3,
+     "post": 19,
+     "prof": 639,
+     "sel": "range",
+     "side": 1
+    }
+   ],
    "reset": 0,
    "state": 1,
    "subs": [
@@ -5700,6 +5889,12 @@
    },
    "aim": 0,
    "cls": "cast",
+   "need": [
+    {
+     "min": 1,
+     "sel": "self"
+    }
+   ],
    "reset": 0,
    "state": 0
   },

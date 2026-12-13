@@ -348,8 +348,8 @@
   (적이 범위에 있어도) 켜지지 않고, 대상이 쓰러진 뒤 다음 공격 차례까지는 적이 없어도 켜지며, 공격 트리거가 적 말고 다른 것을 찾는 오퍼레이터는 그것만으로도
   켜진다 — 하루카(`char_4202_haruka`) S1·S2는 거품 없는 아군만 있어도(모드 `_attackTrigger` = 적 선택기 OR `haruka_t_1` 없는 아군 선택기 — 거품 주기가 그 공격),
   토가와 사키코(`char_4182_oblvns`) S1·S2는 적이 없어도(적 선택기 OR `AlwaysTrigger` — 지속 공격 음표), 스노우헌터(`char_4211_snhunt`)는 장전하는 동안에도(아래
-  「사냥꾼 장전」 — 탄이 0이고 적이 있을 때 S2가 이 갈래로 시전, 전에는 키트가 매 틱 따로 시전). 스노우헌터 S2는 적이 없으면 시전이
-  거절되고 SP는 그대로다(`AbilityStandard.CastDirectly`가 대상을 못 찾음 — 키트 `castCheck`). 엔진: `ai.js`의 유닛 `atkSpell`(휘두름·`startTurn`·대체 시전이 켜고
+  「사냥꾼 장전」 — 탄이 0이고 적이 있을 때 S2가 이 갈래로 시전, 전에는 키트가 매 틱 따로 시전). 스노우헌터 S2는 적이 없으면 시전되지
+  않는다(아래 대상 없는 시전). 엔진: `ai.js`의 유닛 `atkSpell`(휘두름·`startTurn`·대체 시전이 켜고
   `endSpell`과 BORN·Skill 상태·기절·공격 불가가 끔)을 `skills.js _autoDefault`가 읽는다. 키트 시험 범위(`addTriggerRange`)는
   rangeId 갈래와 SEARCH·TAKE_DAMAGE에서만 센다 — 그 범위의 적을 치는 유닛은 공격 상태라 따로 셀 일이 없다. 전에는 「초기 범위에 공격할 대상이 있음」(`_defaultCondition`)으로
   어림잡아 BORN·IDLE에도 켜졌고 하루카·사키코는 적이 있어야 켜졌다(golden 이동은 그 커밋). 적 없이 차례를 잡는 공격 묶음의 다른 자식(하루카 `ShieldOnly`, 사키코
@@ -360,6 +360,17 @@
   공격 간격 끝에 음표를 쏜다(아래 「일반 공격 타이밍」 클립을 틀지 않는 능력 — 그 능력이 시작에 `Idle`을 틀고 사키코의 Idle 클립에는 OnAttack이 없음). 그 전엔 두 키트가
   자동 시전 패스 뒤 `tick` 훅에서 공격이 준비된 순간 곧바로 거품·음표를 내고 상태를 켜(`kitAttackState`), 준비된 틱이 패스와 겹치면 그 패스는 상태가 꺼진 것으로 봤다.
   재발 방지: `test/sim/auto-attack-state.test.js`.
+- 대상 없는 시전(2026-12-13, 공식 클라에서 확인: `CastSkill.UseSkill`·`DoCast`, `AbilityStandard.CastDirectly`, `AbilitySequenceGroup`·`AbilityParallelGroup`의
+  `CastDirectly`, `SkillState._StartSkill`·`_DoStartSkill`): `_trigger`가 없는 CastSkill은 스킬 능력을 `CastDirectly`로 시전하고 그것이 성공해야 SP를 쓴다. 능력이
+  `_selectTargetTiming` 0·2(시전 때 대상을 고름)이고 `_allowNoTarget`이 아니면 `UpdateTargets`가 제 선택기(주인 자리, 범위 상자 = 스킬 rangeId, 없으면 유닛 범위)로
+  대상을 하나라도 찾아야 성공이다; 뿌리가 순서 묶음이면 첫 자식, 병렬 묶음이면 준비된 자식 하나라도 성공하면 성공. 실패하면 SP는 그대로이고, `_switchToState` 1
+  시전은 `UseSkill`이 이미 Skill 상태로 바꾸고 참을 돌려줬으므로 자동 패스가 시전으로 세어 그 패스가 끝나고 10패스 막히며, Skill 상태의 시작이 실패해 곧바로 IDLE
+  (휘두름이 끊기고 공격 상태가 꺼짐); `_switchToState` 0 시전은 거절되고 패스는 다음 캐릭터로. rangeId 없는 갈래는 대상이 쓰러진 뒤에도 공격 상태에서 켜지므로
+  여기서 갈린다 — 풀에서 걸리는 스킬: 파죰카 S2, W S1·S3, 노시스 S2, 레온하르트 S2, 루멘 S2(다친 아군 — 아군 선택기 `_postFilter` 3 HP_RATIO_NOT_FULL_ASC, 이름대로
+  가득 찬 아군을 뺌; 무게 함수는 안 읽음), 네크라스 S2, 파인콘 S1, 클리프하트 S2, 스노우헌터 S2, 인포서 S2(두 자식 모두 지상 적만, 막은 적 포함 — 키트도 공중 적을
+  고르지 않음), 벤델라 S2·와파린 S2(자기를 늘 찾음). 데이터: `tools/local-extract/skill_cast.py need_entry` → `cast.need`(선택기를 `trig` 꼴로) → `skills.js
+  autoTrigger`·`_needFound`; 선택 묶음 뿌리(실버애쉬 더 레인프로스트 S3)는 아직 안 읽음. 전에는 이 거절이 스노우헌터 S2 키트 `castCheck`뿐이었다.
+  재발 방지: `test/sim/hunter-reload.test.js`, `test/sim/auto-attack-state.test.js`.
 - TAKE_DAMAGE(12): 배치 때 버프 `autochess_trigger_skill[on_take_damage]`(`_OnUnitBorn`, 형 12일 때 `AddBuffById`)가 피격 순간 스킬을 켠다
   → 엔진 `onDamaged`가 그 자리에서 시전(패스를 기다리지 않음). 그리고 클라 패스는 12를 SEARCH(2)와 같은
   갈래(`_DoDefaultCheck` + `_TrySearchTarget`)로 보낸다. `_TrySearchTarget`은 스킬이 아니라 캐릭터의 **공격 트리거**를 묻는다:

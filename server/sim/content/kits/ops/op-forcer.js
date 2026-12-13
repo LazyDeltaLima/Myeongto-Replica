@@ -46,7 +46,9 @@ export default {
           kind: 'instant',
           onStart({ battle, unit, skill }) {   // (knock_back `_selectTargetTiming` 0)
             const keys = new Set(gridKeys(skillGrid ?? unit.rangeGrid, unit));
-            skill.castPick = battle.enemies.filter((e) => e.alive && !e.hidden && !e.s.flags.untargetable && onTiles(e, keys));
+            // (its selector takes ground enemies only — `_targetMotion` 1, both children of the skill's parallel group: with
+            // none the cast is refused, data `cast.need`)
+            skill.castPick = battle.enemies.filter((e) => e.alive && !e.hidden && !e.isFlying && !e.s.flags.untargetable && onTiles(e, keys));
           },
           onStrike({ battle, unit, skill }) {
             const victims = (skill.castPick ?? []).filter((/** @type {Unit} */ e) => e.alive);

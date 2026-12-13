@@ -124,6 +124,29 @@ test('the Reload is a cast of her attack state: every pass sees it, and her S2 i
   assert.equal(castTick % h.b._autoTriggerTicks, 0, 'by the automatic pass (every 0.2 s)');
 });
 
+test('her S2 finds no enemy for its skill ability: a pass in her Reload with no enemy casts nothing, spends nothing and cuts her to IDLE', () => {
+  // docs/rules/sim.md 「스킬 범위 발동」 대상 없는 시전: data `cast.need` (skill_cast.py need_entry) → skills.js _needFound. Her
+  // S2 is a `_switchToState` 1 CastSkill: `UseSkill` switches her to the Skill state and the pass counts it, `DoCast` refuses
+  const { h, u } = setup();
+  const sk = u.skill;
+  assert.ok(sk && sk.id === 'skchr_snhunt_2' && sk.cast?.mode === 'state' && sk.cast.need?.length, `${sk?.id}: a state cast with a need`);
+  u.trait.ammo = 0;
+  h.step();
+  assert.ok(u.trait.reloading && u.atkSpell > 0, 'reloading in her attack state, no enemy');
+  let casts = 0;
+  h.b.on('skillStart', (c) => { if (c.unit === u) casts++; });
+  sk.sp = sk.spCost * sk.maxCharges; sk.charges = sk.maxCharges; sk.blockTicks = 0;
+  const before = sk.charges;
+  h.runUntil(() => sk.blockTicks > 0, 1);
+  assert.ok(sk.blockTicks > 0, 'the pass took her (UseSkill true): her unit sits out the next passes');
+  assert.equal(casts, 0, 'no cast: no enemy for the skill ability to take (AbilityStandard.CastDirectly → UpdateTargets)');
+  assert.equal(sk.charges, before, 'the SP stays (CastSkill.DoCast spends only on a cast)');
+  assert.ok(!(u.atkSpell > 0), 'her Skill state failed to start: IDLE (SkillState._DoStartSkill)');
+  h.spawn('dummy', { pos: [10, 6] });
+  h.runUntil(() => casts > 0, 4);
+  assert.ok(casts > 0, 'with an enemy in her range the next pass casts it');
+});
+
 test('the attack after a Reload is a first attack (its group\'s _firstAttackIfAbilityChanged: ReloadAttack opens on Reload_Break)', () => {
   const { h, u } = setup();
   h.spawn('dummy', { pos: [10, 6] });
