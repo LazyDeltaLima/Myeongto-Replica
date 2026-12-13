@@ -30,8 +30,14 @@ export const NO_SP_TOKENS = Object.freeze(new Set(['enemy_9012_acloon']));
  * maintainer's account of the official game 2026-10-23 (render/units.js HP_FLASH: then gone at once, no fade; the time is [ASSUMED]).
  */
 export const FLASH_HP_TOKENS = Object.freeze(new Set(['enemy_9012_acloon']));
-/** Summons with no body of their own: only their effect is drawn. */
-export const BODYLESS_TOKENS = Object.freeze(new Set(['token_10071_aglna2_agairp']));
+// 刺胄之弹 (enemy_9016_acstmr, 假想敌：胄's shell; EN battle/enm_pfb_28.ab) is a BObjectFollowerEnemy with an EmptyAnimator and
+// no Spine and no Shadow node, but its UIMountPoint and no `_alwaysHideHp`: no model, avatar diamond or shadow, its HP bar
+// as any enemy's; what shows of it is the trail of the projectile that carries it, enemy_acstmr_move (render/fxgame.js
+// eshellRide) — the icon's missile in its diamond flew with it, pointing right whichever way the shell went
+// (2026-12-13, official client; maintainer report).
+
+/** Units with no body of their own: only their effect is drawn, no shadow; bars only by the lists above. */
+export const BODYLESS_TOKENS = Object.freeze(new Set(['token_10071_aglna2_agairp', 'enemy_9016_acstmr']));
 /**
  * Units with an empty body (EmptyAnimator, no Spine) that keep their shadow and bars: no model, no avatar diamond. 规程's
  * 盐坨子炮 (trap_196_cnnon) is here for another reason: its model is a mesh the 3D board draws (render/board3d), so the

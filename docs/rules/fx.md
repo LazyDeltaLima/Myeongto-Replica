@@ -1876,6 +1876,11 @@
 - 고친 것(W2b-2): `fx_extract.py body_still` → 투사체 `_mainEffect` 프리팹에 `still`(싣는 투사체가 모두 안 돎) 또는 `stillBy`(안 도는 투사체 키, 섞일 때),
   `--still-only`(이미 추출한 JSON에 이름만으로 씀). `render/fx/face.js bodyTurn`이 그 본체면 그룹을 돌리지 않고(`bodyStill`, 키는 `fxgame.js trailShot`의
   `shotKeyOf`), 아니면 모든 꼬리를 비행 − 90°로. 확인: `test/render/projectile-body-turn.test.js`. [화면 미확인]
+- 메시 꼬리 한 건 대조(2026-12-13, 사용자 제보 「'갑주를 꿰뚫는 탄환' 미사일이 위아래가 뒤집혀 날아감」): `enemy_acstmr_move`의 사각 메시 `bullet`
+  (`acstmr_07`, 텍스처 아래쪽 = uv v 0 = 뾰족한 탄두)은 루트 `mainRot` z 90°·노드 `1` z 90° 밑이라 탄두가 본체 +y = 비행 방향이다. 우리 `FxInstance` +
+  `bodyTurn`(3D 방향 판 위 네 방향·대각선, 숙임 포함)으로 그 노드의 탄두 축과 u 축을 세어 보니 모든 방향에서 탄두가 비행 쪽, 위에서 볼 때 거울 없음 —
+  Unity 쪽(`FaceTo3dUpwardMajor`: 본체 x = y × z, 위에서 본 화면 오른쪽 = +x)과 같다. 이 식은 메시 꼬리 일반에 같아 다른 꼬리도 뒤집히지 않는다(추론: 하나만 셈).
+  제보의 미사일은 탄 유닛의 아이콘 마름모였던 것으로 봄 → render.md 「규정 새 적 모델」 '갑주를 꿰뚫는 탄환'.
 
 ### 횟수형 护盾 이펙트 (2026-10-11, 사용자 제보 「켈시 에스페란타 실드가 HP 바 위 가는 흰 줄 — 아르케토 재능 실드와 같은 유형, 인게임대로」)
 

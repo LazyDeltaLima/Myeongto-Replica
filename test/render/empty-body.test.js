@@ -37,6 +37,18 @@ test('淤困之茧: no model, no diamond — its shadow and HP bar kept', async 
   assert.ok(!noHpBar('enemy_9036_acweb'), 'its HP bar as an enemy\'s (shown once damaged)');
 });
 
+test('刺胄之弹: no model, no diamond, no shadow — its HP bar kept (docs/rules/render.md 「규정 새 적 모델」)', async () => {
+  // EN battle/enm_pfb_28.ab enemy_9016_acstmr: EmptyAnimator, no Shadow node, a UIMountPoint, no `_alwaysHideHp` — what
+  // shows is its carrying projectile's trail (fxgame.js eshellRide); the icon's missile in a diamond is no part of it
+  assert.ok(bodyless('enemy_9016_acstmr') && !noHpBar('enemy_9016_acstmr'), 'shared/trap-tokens.js BODYLESS_TOKENS, its HP bar kept');
+  const v = enemy('enemy_9016_acstmr');
+  frames(v, 2);
+  await wait(450);
+  frames(v, 30);
+  assert.equal(v.fallback.visible, false, 'no avatar diamond');
+  assert.equal(v.shadow.alpha, 0, 'no shadow');
+});
+
 test('another enemy with no model still shows the placeholder diamond', async () => {
   const v = enemy('enemy_1007_slime');
   frames(v, 2);
