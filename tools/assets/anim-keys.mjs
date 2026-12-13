@@ -126,6 +126,8 @@ export function keyRoles(op, durations) {
     const e = (op?.skin?.mix || []).find((x) => x[0] === from && x[1] === to && has(x[2]));
     return e ? e[2] : null;
   };
+  // the skin's mix row from → to names a clip the skeleton lacks (no row at all: false)
+  const mixLost = (from, to) => (op?.skin?.mix || []).some((x) => x[0] === from && x[1] === to && !has(x[2]));
   const idle = J('Idle') ?? (has('Idle') ? 'Idle' : null);
   // the key table's playback speeds by the clip each row plays (`skin.speed`: key → its row's `speed`, the rows that are not
   // 1): the client's SpineAnimator.PlayAnimation plays a key's clip at the speed asked × that speed (docs/rules/render.md
@@ -314,7 +316,9 @@ export function keyRoles(op, durations) {
       if (ab && !c.attackBegin) c.attackBegin = ab;
       if (ae && !c.attackEnd) c.attackEnd = ae;
     }
-    if (!c.end) c.end = mix(c.loop, idle) ?? (c.idle ? mix(c.idle, idle) : null);
+    // (`endMix`: that end is the skin's mix clip back to Idle — the client plays it only as the unit goes to rest (IdleState.OnEnter
+    // → PlayAnimation Idle), so an attack that goes on as the skill ends plays over it: render/spine.js _endPlaying)
+    if (!c.end) { c.end = mix(c.loop, idle) ?? (c.idle ? mix(c.idle, idle) : null); if (c.end) c.endMix = c.end; }
     if (!c.begin && (c.idle || c.loop)) c.begin = mix(idle, c.idle ?? c.loop) ?? (c.idle && c.loop ? mix(idle, c.loop) : null);
     if (!c.loop && !c.begin && !c.idle) { why.push('attack'); c.via = 'attack'; }
     // no clip of its own for sure: no begin, no ability of its own with a clip but the plain attack's, and no mode or a mode
@@ -339,6 +343,11 @@ export function keyRoles(op, durations) {
       const ed = mix(c.down.map[c.idle], idle) ?? mix(c.down.map[c.loop], idle);
       if (ed) c.endDown = ed;
     }
+    // the skill's clips whose skin mix row back to Idle names a clip the skeleton lacks (蕾缪安 S1's Skill_Down_1_Loop → Idle row
+    // Skill_Down_1_End): SpineAnimator.PlayAnimation fails on that row and plays nothing, so a skill that ends on one leaves it on
+    // the track to play out and hold its last frame (render/spine.js setSkill; docs/rules/sim.md 「스켈레톤에 없는 믹스 클립」)
+    const holds = [c.loop, c.idle, ...Object.values(c.down?.map || {})].filter((n, k, all) => has(n) && all.indexOf(n) === k && mixLost(n, idle));
+    if (holds.length) c.endHold = holds;
     // the mode its buff switches to when the unit faces down (anim_keys.py down_modes: an IfElse on
     // CheckCharacterDefaultDirection / CheckFaceDirection DOWN before SwitchMode): that mode's roles, by `by`
     if (Number.isInteger(s?.downMode) && s.downMode > 0 && s.downMode !== m && modes[s.downMode]) {
@@ -567,18 +576,19 @@ export function overlayKeyRoles(anims, kr, charId = '') {
       c = { ...anims.attack, via: 'attack', index: Number(i), idle: null };
       if (k.begin) c.begin = k.begin;
       if (k.end && !k.clipless) c.end = k.end;
+      if (k.endMix && c.end === k.endMix) c.endMix = k.endMix;
       if (k.endProj && c.end === k.end) c.endProj = k.endProj;
       if (k.endAt && c.end === k.end) c.endAt = k.endAt;
       if (k.down) c.down = { by: c.down?.by ?? k.down.by, map: { ...k.down.map, ...c.down?.map } };
     } else {
       c = { begin: k.begin, loop: k.loop, end: k.end, idle: k.idle, index: Number(i) };
-      for (const f of ['firstAttackBegin', 'attackBegin', 'chanBegin', 'attackEnd', 'down', 'signals', 'modeAttack', 'endProj', 'endAt']) if (k[f]) c[f] = k[f];
+      for (const f of ['firstAttackBegin', 'attackBegin', 'chanBegin', 'attackEnd', 'down', 'signals', 'modeAttack', 'endProj', 'endAt', 'endMix']) if (k[f]) c[f] = k[f];
       // the mode attacks with no clip (anim-overrides.mjs applyModeAttacks reads the same from the attack timing file, which
       // has nothing where the mode's attack is not `Body/Attack`: 信仰搅拌机 Sk3, 小满 S2, 薄绿 S2)
       if (k.stance) c.stance = true;
     }
     // facing down: the skill prefab's begin, the mode its buff switches to (keyRoles)
-    for (const f of ['beginDown', 'endDown', 'downMode']) if (k[f]) c[f] = k[f];
+    for (const f of ['beginDown', 'endDown', 'downMode', 'endHold']) if (k[f]) c[f] = k[f];
     // the key-table speeds of the clips the skill opens and closes with (render/spine.js setSkill / _skillEnd play them at
     // it: 崖心 S1 / S2's channel Skill_Start / Skill_End, 安哲拉 S2's Skill2_Begin); an attack clip's is the sim's swing
     // (render/spine.js swing fits its OnAttack frame to the sim's strike)

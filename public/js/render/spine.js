@@ -66,6 +66,7 @@
  *   plainAttack?: unknown, via?: string, modeAttack?: unknown, firstAttackBegin?: string | null, firstBegin?: unknown,
  *   attackBegin?: string | null, chanBegin?: unknown, attackEnd?: string | null, variants?: Record<string, SpineRole>,
  *   downMode?: SpineRole & { by?: string }, beginDown?: string | null, endDown?: string | null, endProj?: number, endAt?: number,
+ *   endMix?: string | null, endHold?: readonly string[],
  *   stun?: string | null, die?: string | null, deploy?: string | null, deploys?: Record<string, string>, speed?: number,
  *   speeds?: Record<string, number>, [key: string]: unknown }} SpineRole
  * @typedef {{ idle?: string | readonly string[] | null, deploy?: string | null, die?: string | null, attack?: SpineRole | null,
@@ -965,7 +966,7 @@ export class SpineActor {
    * next normal attack does not cut it (it cut it at once: she struck with the plain Attack). The last clip of a row can be cut: the
    * sim holds the attacks for that row's ability (歌蕾蒂娅 S3's FinalAttack ends before its Skill_3_End does)
    */
-  _endPlaying() { return this.mode === 'skillEnd' && this.clock < /** @type {number} */ (this.skillEndUntil) && !(this.endRow && !this.endNext?.length); }
+  _endPlaying() { return this.mode === 'skillEnd' && this.clock < /** @type {number} */ (this.skillEndUntil) && !(this.endRow && !this.endNext?.length) && !this.endIsMix; }
 
   /**
    * An attack happened now. `interval` = seconds between attacks (game time already scaled to real); `once` = a one-off
@@ -1328,6 +1329,7 @@ export class SpineActor {
       // a skill that attacks with the plain attack clip and has no end of its own ends with the strike of its last
       // attack (能天使 S1: the 'skill' off comes in the same batch as the 'atk' events): that attack plays out
       if (this.mode === 'attack' && sk.via === 'attack' && !this._castOf(sk, 'end')) return;
+      if (this._holdOnEnd(sk)) return;
       if (!this._skillEnd(sk)) {
         this.mode = 'base';
         this._play(this._baseName(), true);
@@ -1378,6 +1380,28 @@ export class SpineActor {
   }
 
   /**
+   * The skill ends on a clip whose skin mix row back to Idle names a clip the skeleton lacks (anims skill `endHold`, tools/assets/
+   * anim-keys.mjs: 蕾缪安 S1's facing-down swing Skill_Down_1_Loop): the client's SpineAnimator.PlayAnimation fails on that row and
+   * plays nothing, so the clip on the track plays out at the speed of the Idle it was asked for (1), not the swing's, and holds its
+   * last frame until the next clip — a swing, a skill — replaces it (docs/rules/sim.md 「스켈레톤에 없는 믹스 클립」). True when it holds.
+   * @param {SpineRole} sk
+   */
+  _holdOnEnd(sk) {
+    const e = this.spine.state.tracks[0];
+    const name = e?.animation?.name;
+    if (!e || !name || !Array.isArray(sk.endHold) || !sk.endHold.includes(name)) return false;
+    e.timeScale = 1;
+    e.loop = false;
+    this.mode = 'base';
+    this.wound = false;
+    this.swingUntil = null;
+    this.windUntil = null;
+    this.lastAttackEnd = this.clock;
+    this.current = name;
+    return true;
+  }
+
+  /**
    * Close the skill on its End clip — or its clips one after another (an array: 歌蕾蒂娅 S3's closing FinalAttack
    * Skill_3_Begin → _Loop → _End) — in mode skillEnd; false when it has none. A row whose channel waits for its projectile
    * (anims skill `endProj`, tools/assets/anim-keys.mjs; docs/rules/render.md 「스킬 끝 채널의 루프」) loops its middle clip
@@ -1387,11 +1411,15 @@ export class SpineActor {
    * plays at 1/`endScale` too (a closing ability with `_timeMode` 0: 乌尔比安 / 贝洛内 S3's RespawnEnd). An end clip its
    * ability emits on its spell (anims skill `endAt`: Mon3tr S3's RespawnEnd, 0.05 s after the skill's off) starts that late —
    * the clip on the track plays on till then. Every clip also plays at its key-table speed (_keySpeed: 崖心's Skill_End at 2).
+   * An end that is the skin's mix clip back to Idle (anims skill `endMix`; a facing-down `endDown` always is) is the client's only as
+   * the unit goes to rest (IdleState.OnEnter → PlayAnimation Idle): the swing of an attack that goes on as the skill ends plays over
+   * it (_endPlaying; 蕾缪安 S1 with an enemy left: her Default attack, no Skill_1_End).
    * @param {SpineRole} sk
    */
   _skillEnd(sk) {
     const down = sk.endDown && this.has(sk.endDown) && this._facesDown(sk.down?.by) ? sk.endDown : null;   // (a mix table row: anim-keys.mjs)
-    const clips = this._changeClips((down ? [down] : [this._castOf(sk, 'end')].flat().map((n) => this._dn(sk, n))));
+    const raw = this._castOf(sk, 'end');
+    const clips = this._changeClips((down ? [down] : [raw].flat().map((n) => this._dn(sk, n))));
     if (!clips.length) return false;
     // (each clip at its key-table speed v: over its length ÷ v — _keySpeed)
     const vs = clips.map((n) => this._keySpeed(sk, n));
@@ -1414,6 +1442,7 @@ export class SpineActor {
       for (let i = 0; i < clips.length; i++) { durs[i] *= k; ts[i] = vs[i] / k; }
     }
     this.mode = 'skillEnd';
+    this.endIsMix = !!down || (clips.length === 1 && !(/** @type {number} */ (sk.endAt) > 0) && typeof raw === 'string' && raw === sk.endMix);
     const recs = clips.map((n, i) => ({ n, d: durs[i], loop: loops[i], ts: ts[i], v: vs[i] }));
     const wait = !down && /** @type {number} */ (sk.endAt) > 0 ? /** @type {number} */ (sk.endAt) : 0;
     const rest = wait ? recs.filter((c, i) => i === 0 || c.d > 0) : recs.slice(1).filter((c) => c.d > 0);

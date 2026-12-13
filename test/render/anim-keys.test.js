@@ -113,7 +113,7 @@ test('skills: a mode attack with its Idle pair, a channel on the skill, a clip-l
   };
   const r = keyRoles({ ...op, skills: [...op.skills, { id: 'common', abilities: {} }] },
     clips('Idle', 'Attack', 'Skill_1_Begin', 'Skill_1_Loop', 'Skill_1_End', 'Skill_1_Idle', 'Skill_2_Begin', 'Skill_2_Loop', 'Skill_2_End', 'Skill_3_Begin', 'Skill_3_Loop', 'Skill_3_End'));
-  assert.deepEqual(r.skills[0], { begin: 'Skill_1_Begin', loop: 'Skill_1_Loop', end: 'Skill_1_End', idle: 'Skill_1_Idle', index: 0 });
+  assert.deepEqual(r.skills[0], { begin: 'Skill_1_Begin', loop: 'Skill_1_Loop', end: 'Skill_1_End', idle: 'Skill_1_Idle', index: 0, endMix: 'Skill_1_End' }, 'its end is the skin mix back to Idle: endMix');
   assert.deepEqual(r.skills[1], { begin: 'Skill_2_Begin', loop: 'Skill_2_Loop', end: 'Skill_2_End', idle: null, index: 1 });
   assert.deepEqual(r.skills[2], { begin: 'Skill_3_Begin', loop: 'Skill_3_Loop', end: 'Skill_3_End', idle: null, index: 2 });
   assert.equal(r.skills[3].via, 'attack', 'a skill with no clip of its own and no mode attacks with the plain clip');

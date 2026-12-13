@@ -1641,7 +1641,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     예외는 위처럼 `PlayAnimation` 안에서 잡혀 상태는 IDLE로 들어가고(방향 돌리기·상태 바뀜 사건까지) 다음 틱부터 평소처럼 적을 찾는다 — 시뮬에는 차이가 없다(Idle로 가는 줄은 타격
     시각에 들지 않고, 르무엔의 공격 클립으로 가는 줄은 `Idle`·`Skill_Down_1_Loop` 어느 쪽에서도 없음). 트랙에는 `Skill_Down_1_Loop`가 남는다: 남은 휘두름은 Idle의 빠르기 1로 마저
     돌고(공격 배율이 아님), 키 표의 `loop`가 0이라 끝 자세로 멈춰 다음 클립(다음 공격·스킬의 시작)까지 선다. 위를 보고 끝난 휘두름(`Skill_1_Loop`)은 `Skill_1_End` → `Idle`, 적이 남아
-    공격 상태가 이어지면 Default 공격 클립 — 화면이 이 셋을 가르는 일은 render 쪽 일이다. [화면 미확인] 생성기 멈춤: `build-data.mjs opAttackAnim`은 공격 클립으로 가는 줄의 믹스 클립이 스켈레톤에 없으면
+    공격 상태가 이어지면 Default 공격 클립. 화면(2026-12-13): 역할 생성(`tools/assets/anim-keys.mjs`)이 스킬 클립 가운데 Idle로 가는 스킨 믹스 줄의 클립이 스켈레톤에 없는 것을 `endHold`로(르무엔 S1 앞 모델의 `Skill_Down_1_Loop`), 끝 클립이 Idle로 가는 스킨 믹스 클립이면 그 이름을 `endMix`로 넘기고, `render/spine.js`는 스킬이 꺼질 때 트랙의 클립이 `endHold`에 있으면 끝 클립도 Idle도 틀지 않고 그 클립을 빠르기 1로 마저 틀어 끝 자세로 세우며(`_holdOnEnd`), `endMix` 끝 클립(아래를 볼 때의 `endDown`도)은 다음 휘두름이 덮는다(`_endPlaying`) — 시뮬은 모드 전환 다음 틱에 휘두르므로 적이 남으면 End 없이 Default 공격(`Attack_Begin`·`Attack_Down_Begin`)이 돈다. 전에는 방향과 다음 상태를 보지 않고 늘 `Skill_1_End` → `Idle`이었고, End가 도는 동안 온 휘두름은 버려졌다(다른 스킬의 믹스 끝 클립도 같음). 재발 방지: `test/render/skill-end-mix-hold.test.js`. [화면 미확인] 생성기 멈춤: `build-data.mjs opAttackAnim`은 공격 클립으로 가는 줄의 믹스 클립이 스켈레톤에 없으면
     `UNREACHED_MIX_ROWS`(닿지 않는 까닭을 적은 목록)에 없는 한 멈춘다.
     재발 방지: `test/sim/mix-attack-begin.test.js` 「a mode switch mid-swing」.
   - **한 공격의 둘째 발부터는 그 공격과 함께 사라진다** (2026-12-12, 공식 클라에서 확인): `MultiRangedAttack`·`MultiMeleeAttack`의 발들은 능력 코루틴 하나가 `_triggerDelta` 간격으로 낸다 → 시전이 끊기면(기절 등, 缴械, 스킬
