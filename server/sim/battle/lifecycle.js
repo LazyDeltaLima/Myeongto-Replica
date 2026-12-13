@@ -126,7 +126,7 @@ export class BattleLifecycle {
     for (const u of this.allyUnits) {
       if (u.kind !== 'op' || u.alive || u.removed || u.removeReason !== FORCED_EXIT) continue;
       const left = u.carry && Number.isFinite(u.carry.respawnLeft) ? Math.max(0, u.carry.respawnLeft) : null;
-      u.respawnAt = u.deathAt + (left ?? Math.max(0, u.base.respawnTime * u.persist.redeployMul * u.s.redeployMul));
+      u.respawnAt = left != null ? u.deathAt + left : this.opRespawnAt(u, u.deathAt);
     }
   }
 

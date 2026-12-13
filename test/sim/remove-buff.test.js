@@ -214,10 +214,10 @@ test('event priority: the buff list keeps higher prio first, equal ones in the o
   checkInvariants(h.b);
 });
 
-// docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」 필드를 떠날 때: Entity.OnFinish → BuffContainer.Clear runs every buff's
-// ON_BUFF_FINISH (here onRemove) — an operator's before its `death` handlers (they may redeploy it), but its persistent
-// buffs; an enemy's after them (they read its buffs as the client's ON_OWNER_KILLED graphs do)
-test('leaving the field ends every buff with its finish, front to back — the ally\'s before `death`, the enemy\'s after', () => {
+// docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」 필드를 떠날 때: Entity.OnFinish → BuffContainer.OnOwnerFinish → Clear
+// runs every buff's ON_BUFF_FINISH (here onRemove) after the `death` handlers (they read the buffs as the client's
+// ON_OWNER_KILLED graphs do) — an operator's but its persistent buffs, an enemy's all
+test('leaving the field ends every buff with its finish, front to back, after the `death` handlers — ally and enemy', () => {
   const h = makeBattle({
     defs: { chess: { remove_a: chessRec({ id: 'remove_a', skill: null }) }, enemies: { remove_e: enemyRec({ key: 'remove_e', hp: 100, atk: 0, speed: 0 }) } },
     units: [{ chessId: 'remove_a', row: 10, col: 4 }], enemies: [{ key: 'remove_e', time: 0, pos: [10, 7] }],
@@ -232,12 +232,47 @@ test('leaving the field ends every buff with its finish, front to back — the a
   const seen = [];
   h.b.on('death', (c) => seen.push([c.unit === u ? 'ally' : 'enemy', ends.length, c.unit.buffs.map((b) => b.key)]));
   h.b.retreat(u, { dying: false });
-  assert.deepEqual(ends, ['test:a1', 'test:a2'], 'the operator\'s buffs end in the list\'s order (Clear walks it front to back)');
-  assert.deepEqual(seen[0], ['ally', 2, ['test:keep']], 'before its death handlers; the persistent one stays');
+  assert.deepEqual(seen[0], ['ally', 0, ['test:a1', 'test:a2', 'test:keep']], 'the operator\'s death handlers still see its buffs');
+  assert.deepEqual(ends, ['test:a1', 'test:a2'], 'which end after them in the list\'s order (Clear walks it front to back)');
+  assert.deepEqual(u.buffs.map((b) => b.key), ['test:keep'], 'the persistent one stays');
   h.b.kill(e, null);
   assert.deepEqual(seen[1], ['enemy', 2, ['test:e1', 'test:e2']], 'the enemy\'s death handlers still see its buffs');
   assert.deepEqual(ends.slice(2), ['test:e1', 'test:e2'], 'which end after them');
   assert.equal(e.buffs.length, 0);
   assert.ok(h.eventsOf('status').some((x) => x[1] === e.id && x[2] === 'test:e2' && x[3] === 0), 'with their status end');
+  assert.deepEqual(h.b.errors, []);
+});
+
+// the same: a `death` handler that deploys the operator again (不屈, 复活) ends the old character's buffs first; the redeploy
+// timer is read once the buffs ended (Deck.RecycleCard after Entity.OnFinish) — a card buff an ending buff or a `death`
+// handler gives counts in it
+test('a redeploy from a `death` handler ends the old buffs first; the redeploy timer counts the card buffs the leave gave', () => {
+  const h = makeBattle({
+    defs: { chess: { remove_r: chessRec({ id: 'remove_r', skill: null }) } },
+    units: [{ chessId: 'remove_r', row: 10, col: 4 }],
+    content: 'none', autoFinish: false,
+  });
+  h.step();
+  const u = h.unit('remove_r');
+  const base = u.base.respawnTime;
+  assert.ok(base > 0);
+  const ends = [];
+  h.b.addBuff(u, { key: 'test:old', onRemove: () => ends.push('test:old') });
+  let revive = true;
+  /** @type {string[][]} */
+  const atDeploy = [];
+  h.b.on('deploy', (c) => { if (c.unit === u) atDeploy.push(u.buffs.map((b) => b.key)); });
+  h.b.on('death', (c) => { if (c.unit === u && revive) h.b.redeploy(u, { free: true }); });
+  h.b.retreat(u, { dying: false });
+  assert.ok(u.alive, 'deployed again by the death handler');
+  assert.deepEqual(ends, ['test:old'], 'the old character\'s buff ended');
+  assert.deepEqual(atDeploy.at(-1), [], 'before the new one stands');
+  revive = false;
+  // an ending buff's card buff (耀骑士临光 S2's nearl2_s_2[end]) and a death handler's (伊内丝's module) both count
+  h.b.addBuff(u, { key: 'test:end', onRemove: ({ battle, unit }) => battle.addBuff(unit, { key: 'test:card1', mods: { redeployMul: 0.5 }, persist: true, allowDead: true }) });
+  h.b.on('death', (c) => { if (c.unit === u) h.b.addBuff(u, { key: 'test:card2', mods: { redeployMul: 0.5 }, persist: true, allowDead: true }); });
+  h.b.retreat(u, { dying: false });
+  assert.ok(!u.alive && h.b.isDown(u));
+  assert.ok(Math.abs(u.respawnAt - (h.b.time + base * 0.25)) < 1e-9, `redeploy timer ${u.respawnAt - h.b.time} = ${base} × 0.5 × 0.5`);
   assert.deepEqual(h.b.errors, []);
 });

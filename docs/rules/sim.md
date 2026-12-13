@@ -3524,13 +3524,19 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   리(선발) S2 표식(diy.md 「선발 추가 슈·리·유넥티스·에벤홀츠」).
 - 필드를 떠날 때(2026-12-13, 공식 클라에서 확인 — `Entity.OnFinish` → `BuffContainer.OnOwnerFinish`(버프마다 ON_OWNER_KILLED·ON_OWNER_FINISH, 끝에 검사) →
   `BuffContainer.Clear`(목록 사본을 앞에서부터 `_FinishBuff` = `MarkFinish` → `Buff.OnFinish`, ON_BUFF_FINISH는 한 번만), 쓰러짐·철수·출구·【移动】 모두): 남은 버프가
-  모두 끝(상태 끝 사건·`onRemove`)을 돈다 — `battle/status.js _finishAllBuffs` 하나로, `deploy.js _remove`와 `tiles.js moveRedeploy`가 부름. 오퍼레이터는
-  재배치 타이머 앞·`death` 훅 앞(그 훅이 다시 배치할 수 있어서; 남는 것은 `persist` 버프 — 새 캐릭터가 다시 받는 것), 적은 `death` 훅 뒤(킬 훅이 공식
-  ON_OWNER_KILLED처럼 적의 버프를 읽음). 전에는 끝 표시된 것만 끝을 돌고 나머지는 `onRemove` 없이 버려(적은 버프가 그대로 남음), 키트가 따로 지켜봤다 —
+  모두 끝(상태 끝 사건·`onRemove`)을 돈다 — `battle/status.js _finishAllBuffs` 하나로, `deploy.js _remove`와 `tiles.js moveRedeploy`가 부름. 아군·적
+  모두 `death` 훅 뒤(킬 훅이 공식 ON_OWNER_KILLED·ON_OWNER_FINISH처럼 버프를 읽음; 오퍼레이터에게 남는 것은 `persist` 버프 — 새 캐릭터가 다시 받는 것).
+  `death` 훅이 그 오퍼레이터를 다시 배치하면(不屈, 复活) `_deploy`가 옛 버프를 먼저 끝냄(공식은 옛 캐릭터가 끝난 뒤 새 캐릭터가 태어남). 재배치 타이머는
+  버프가 끝난 뒤 다시 셈(`BattleController.OnCharacterFinished` → `Deck.RecycleCard` → `Card.OnRecycle`가 그때의 카드 버프로 타이머를 잼 — `deploy.js
+  opRespawnAt`; `death` 훅 동안은 그 앞의 값으로 쓰러진 몸이 `isDown`): 끝나는 버프가 주는 카드 버프(니어 더 래디언트 나이트 S2)도, `death` 훅이 주는 것도
+  셈에 듦 — 그래서 `death` 훅에서 `respawnAt`을 고치던 키트 둘은 다음 배치까지의 `redeployMul` 버프로 바뀜(이네스 `char_4087_ines` 모듈의 첫 철수,
+  실버애쉬 더 레인프로스트 `char_1045_svash2` 재능 「오픈 게임」(开放性开局) — 이제 联防에 쓰러진 채 들어와 밀려난 오퍼레이터에게도
+  남음: 전에는 전투 시작에 타이머를 다시 읽는 `lifecycle.js`가 그 고친 값을 버렸다). 2026-12-13까지 오퍼레이터는 `death` 훅 앞이었다. 전에는 끝
+  표시된 것만 끝을 돌고 나머지는 `onRemove` 없이 버려(적은 버프가 그대로 남음), 키트가 따로 지켜봤다 —
   지금 엔진이 대신하는 것: 가상적: 淤困 `enemy_9007_acelem`의 기생(숙주가 떠나면 `to_parasitic` 끝), 모피어스 S2 악몽 깨어남의 폭발(적이 떠나면),
   리 S2 표식의 폭발(표식 받은 적이 떠나면), 니어 더 래디언트 나이트 S2의 철수 버프 `nearl2_s_2[end]`(`nearl2:end` — 스킬 끝의 검사 또는 떠날 때 끝나 카드
-  버프를 줌; 전에는 스킬 끝 이유 `death`로). 인형사 <대역> 버프의 끝은 그녀가 떠날 때 아무것도 안 함(쓰러짐은 `death` 훅이 그 모습으로 처리 — 오퍼레이터의
-  `death` 훅이 공식 ON_OWNER_FINISH보다 뒤라서). 재발 방지: `test/sim/remove-buff.test.js` 「leaving the field ends every buff…」.
+  버프를 줌; 전에는 스킬 끝 이유 `death`로). 인형사 <대역> 버프의 끝은 그녀가 떠날 때 아무것도 안 함(쓰러짐은 앞서 돈 `death` 훅이 그 모습으로
+  처리). 재발 방지: `test/sim/remove-buff.test.js` 「leaving the field ends every buff…」·「a redeploy from a `death` handler ends the old buffs first…」.
 - 버프 목록의 차례(2026-12-12, 공식 클라에서 확인 — `SortedDoubleBufferedBuffList.Add`, 열거 `BuffData.OnEventPriority` HIGHER 2000 · HIGH 1000 · DEFAULT 0 ·
   LOW −1000 · LOWER −2000 · LOWEST −3000 · TITI_DOZE −4000): 새 버프는 사건 우선순위(템플릿 `onEventPriority`, 버프 설정이 덮어쓰면 그 값)가 같거나 높은
   버프 바로 뒤에 들어간다 — 높은 것이 앞, 같으면 얻은 차례. 우리 버프의 `prio`(`constants.js BUFF_PRIO`, `addBuff`가 그 자리에 끼움): 버프 틱, 보호막이

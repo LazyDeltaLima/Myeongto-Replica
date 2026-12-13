@@ -93,6 +93,13 @@ export class BattleDeploy {
     if (!free && occ && occ !== u && occ.alive && occ.deployed) { this.log(`tile ${R0},${C0} occupied; ${u} not deployed`); return false; }
     // "倒地干员所在地块视为可部署，但所有我方单位在此处的部署行为将被阻止" (PRTS 卫戍协议/帮助 §作战阶段 单位部署)
     if (!u.walks && this.downOn(R0, C0, u)) { this.log(`a knocked-out operator lies on ${R0},${C0}; ${u} not deployed`); return false; }
+    // deployed again by a `death` handler of its own removal (不屈, 复活): the old character's buffs end first, as the
+    // client's old character is cleared before the new one is born (_remove)
+    if (u._clearOnLeave) {
+      u._clearOnLeave = false;
+      this._finishAllBuffs(u, (b) => !!b.persist);
+      if (u.alive || u.removed) return false;   // (a finish that deployed it, or took it off for good)
+    }
     const first = u.deploySeq === 0;
     u.alive = true;
     u.deployed = true;
@@ -232,15 +239,16 @@ export class BattleDeploy {
       this.releaseBlocked(unit);
       const k = unit.tileR * COLS + unit.tileC;
       if (this._occ[k] === unit) this._occ[k] = null;
-      // Entity.OnFinish → BuffContainer.Clear: every buff but the persistent ones ends, each with its finish (onRemove) —
-      // here, before the redeploy timer (a card buff an ending buff gives, 耀骑士临光 S2's, counts in it) and before the
-      // `death` handlers, which may redeploy the unit (battle/status.js _finishAllBuffs)
-      this._finishAllBuffs(unit, (b) => !!b.persist);
+      // Entity.OnFinish → BuffContainer.OnOwnerFinish → Clear: every buff but the persistent ones ends, each with its
+      // finish (onRemove), after the `death` handlers (the client's ON_OWNER_KILLED / ON_OWNER_FINISH graphs read them),
+      // as an enemy's — below; a `death` handler that deploys the unit again ends them first (_deploy). Marked here.
+      unit._clearOnLeave = true;
       unit.markDirty();
       if (unit.kind === 'op' && !permanent) {
         if (reason === 'killed') { const pp = this._pp(unit.ownerId); if (pp) pp.deaths++; }
-        const mul = unit.persist.redeployMul * unit.s.redeployMul;
-        unit.respawnAt = this.time + Math.max(0, unit.base.respawnTime * mul);
+        // the redeploy timer as it stands, so the `death` handlers find the body down (isDown); set again once its buffs
+        // ended, below (opRespawnAt)
+        unit.respawnAt = this.opRespawnAt(unit);
       } else {
         unit.removed = true;
       }
@@ -276,10 +284,30 @@ export class BattleDeploy {
     // `dying`): shared/protocol.js dieIsDeath
     if (reason !== 'leak') this._ev(dying && reason !== 'killed' ? ['die', unit.id, reason, 1] : ['die', unit.id, reason]);
     if (this._hooks.death) this.emit('death', { unit, reason, killer, dying: !!dying });
-    // an enemy's buffs end after the `death` handlers, which read them as the client's ON_OWNER_KILLED / ON_OWNER_FINISH
-    // graphs do (BuffContainer.OnOwnerFinish before Clear): every one with its finish (battle/status.js _finishAllBuffs)
+    // a unit's buffs end after the `death` handlers, which read them as the client's ON_OWNER_KILLED / ON_OWNER_FINISH
+    // graphs do (BuffContainer.OnOwnerFinish before Clear): every one with its finish (battle/status.js _finishAllBuffs) —
+    // an ally's but the persistent ones (what the next character gets again: talents, card buffs)
     if (unit.side !== 'ally' && !unit.alive) this._finishAllBuffs(unit);
+    else if (unit._clearOnLeave) {
+      unit._clearOnLeave = false;
+      this._finishAllBuffs(unit, (b) => !!b.persist);
+      unit.markDirty();
+      // then the card goes back to the deck (BattleController.OnCharacterFinished → Deck.RecycleCard → Card.OnRecycle:
+      // the redeploy timer from the card buffs as they stand) — a card buff an ending buff gives (耀骑士临光 S2's) or a
+      // `death` handler gives counts in it
+      if (unit.kind === 'op' && !unit.alive && !unit.removed && Number.isFinite(unit.respawnAt)) unit.respawnAt = this.opRespawnAt(unit);
+    }
     if (unit.removed) this._toRelease.push(unit);
+  }
+
+  /**
+   * When operator `u`, leaving the field now, may be deployed again: its redeploy time × the multipliers it carries
+   * (`persist.redeployMul`, the `redeployMul` of its buffs — the card buffs).
+   * @param {Unit} u @param {number} [from] when it left (default now)
+   * @this {Battle}
+   */
+  opRespawnAt(u, from) {
+    return (from ?? this.time) + Math.max(0, u.base.respawnTime * u.persist.redeployMul * u.s.redeployMul);
   }
 
   /**

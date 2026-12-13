@@ -228,15 +228,18 @@ export default {
             if (!on(unit) || !(sp > 0)) return;
             for (const a of battle.allies(unit.ownerId)) if (left(a) && a.skill) a.skill.gainSp(sp, 'talent');
           }, { owner: unit });
+          const cardKey = `svash2:respawn:${unit.id}`;
           battle.on('deploy', (c) => {
             const a = c.unit;
+            battle.removeBuff(a, cardKey);   // (the card buff below lasts until the next deployment)
             if (c.initial || !left(a) || !(a === unit || on(unit))) return;
             if (sp > 0 && a.skill) a.skill.gainSp(sp, 'talent');
           }, { owner: unit });
           battle.on('death', (c) => {
             const a = c.unit;
-            if (!left(a) || a.removed || !(a === unit || on(unit)) || !Number.isFinite(a.respawnAt) || !(mul > 0 && mul < 1)) return;
-            a.respawnAt = a.deathAt + (a.respawnAt - a.deathAt) * mul;
+            if (!left(a) || a.alive || a.removed || !(a === unit || on(unit)) || !(mul > 0 && mul < 1)) return;
+            // a card buff on this leave's redeploy time (read once its buffs ended, battle/deploy.js _remove)
+            battle.addBuff(a, { key: cardKey, mods: { redeployMul: mul }, persist: true, allowDead: true });
           }, { owner: unit });
         } },
         { install(battle, unit) { // 雪境先驱

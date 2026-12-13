@@ -109,6 +109,8 @@ export class Unit {
     // buffs marked finished, their finish waiting for the unit's next buff check (battle/status.js finishBuff)
     /** @type {{ buff: ReturnType<typeof import("./buffs.js").makeBuff>, expired: boolean }[] | null} */
     this._finishedBuffs = null;
+    // its buffs end after the `death` handlers of its removal (battle/deploy.js _remove), or as one deploys it again
+    this._clearOnLeave = false;
     this._dirty = true;
     this._s = null;
     this.hp = this.base.maxHp;

@@ -170,11 +170,14 @@ export default withDefaults({
         // module (elite): the first retreat's redeploy time is 35 % shorter
         const rt = num(tb.respawn_time, 0);
         if (!rt) return;
+        // a card buff on that leave's redeploy time (read once her buffs ended, battle/deploy.js _remove), gone as she is
+        // deployed again
         battle.on('death', (c) => {
-          if (c.unit !== unit || unit.mem.firstRetreatDone || !Number.isFinite(unit.respawnAt)) return;
+          if (c.unit !== unit || unit.mem.firstRetreatDone || unit.removed) return;
           unit.mem.firstRetreatDone = true;
-          unit.respawnAt = unit.deathAt + (unit.respawnAt - unit.deathAt) * Math.max(0, 1 + rt);
+          if (!unit.alive) battle.addBuff(unit, { key: 'ines:respawn', mods: { redeployMul: Math.max(0, 1 + rt) }, persist: true, allowDead: true });
         }, { owner: unit });
+        battle.on('deploy', (c) => { if (c.unit === unit) battle.removeBuff(unit, 'ines:respawn'); }, { owner: unit });
       },
     };
   },
