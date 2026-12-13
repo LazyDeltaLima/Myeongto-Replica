@@ -96,11 +96,31 @@ def ability(d):
     return out
 
 
+def group_kind(d):
+    """'seq' / 'par' / 'first' for a group ability that casts its `_abilities` (`AbilitySequenceGroup` `_alwaysNext`,
+    `AbilityParallelGroup` `_alsoInterruptSubAbilities`, `AbilityFirstSucceedGroup` `_fixAffectingAbilityParam`: the first
+    ready child whose cast succeeds), None for the `ExtraAbilities` behaviour (`_useExtraAbilitySignal`: its OnEvent only
+    attaches its `_abilities` to the owner as the root ability attaches — it casts none of them, so it is no group; 凛御银灰
+    S3's root is its ActiveBuffAbility). Stops on another holder of `_abilities` (a random / chargeable group …): a
+    group this tool does not know."""
+    if '_alwaysNext' in d:
+        return 'seq'
+    if '_alsoInterruptSubAbilities' in d:
+        return 'par'
+    if '_fixAffectingAbilityParam' in d:
+        return 'first'
+    if '_useExtraAbilitySignal' in d:
+        return None
+    raise SystemExit(f'skill_cast.py: a root `_abilities` holder of an unknown class ({sorted(k for k in d if k.startswith("_"))})'
+                     ' — read its cast in the client and add it to group_kind')
+
+
 def group_children(sid, comps):
-    """(group MonoBehaviour, [child MonoBehaviour in `_abilities` order]) of a skill whose root ability is a group, else
-    (None, [])."""
+    """(group MonoBehaviour, [child MonoBehaviour in `_abilities` order]) of a skill whose root ability is a group
+    (group_kind), else (None, [])."""
     by_pid = {pid: d for _gp, d, pid in comps}
-    grp = next((d for gp, d, _pid in comps if gp == sid and isinstance(d.get('_abilities'), list) and d['_abilities']), None)
+    grp = next((d for gp, d, _pid in comps if gp == sid and isinstance(d.get('_abilities'), list) and d['_abilities']
+                and group_kind(d)), None)
     if grp is None:
         return None, []
     kids = [by_pid.get(ref.get('m_PathID')) if isinstance(ref, dict) else None for ref in grp['_abilities']]
@@ -110,7 +130,8 @@ def group_children(sid, comps):
 def group_subs(sid, comps):
     """`group` / `subs` of a skill whose root ability is a group (`_abilities`): the children in that order, which number
     the ability's sound signals (`<skillId>.<i+1>`, the client's group `DoSetData`). `group` 'seq' = an `AbilitySequenceGroup`
-    (`_alwaysNext`: each child is cast as the one before it finishes), 'par' = the others (every child at once); a child is
+    (`_alwaysNext`: each child is cast as the one before it finishes), 'par' = an `AbilityParallelGroup` (every child at once),
+    'first' = an `AbilityFirstSucceedGroup` (the first ready child whose cast succeeds; 伊内丝 S3) — group_kind; a child is
     `{ anim: 0|1, wait: 0|1 }` (anim 1 = an animated ability with its own `_animKey`, 0 = no clip: a buff or a clip-less
     attack). A child whose GameObject plays its clips through a ThreePartChannelingAnimation (no `_animKey`: 歌蕾蒂娅 S3's
     closing `FinalAttack`) also carries `chan` (chan_sub): its timing comes from the channel, not from a clip of its own."""
@@ -124,7 +145,7 @@ def group_subs(sid, comps):
         sub = {'anim': int(bool(d.get('_animKey'))), 'wait': int(bool(d.get('_waitForAttackEvent')))}
         sub.update(chan_sub(d, [x for gp, x, _pid in comps if gp == at.get(pid)]))
         subs.append(sub)
-    return {'group': 'seq' if '_alwaysNext' in grp else 'par', 'subs': subs}
+    return {'group': group_kind(grp), 'subs': subs}
 
 
 def chan_sub(d, siblings):
@@ -384,9 +405,15 @@ def need_entry(sid, comps3):
     asks `UpdateTargets`, false with no target unless `_allowNoTarget` — the ability's `_selector` from the owner's place
     (`_selectTargetSource` 1; another source: '?'). A root group: an `AbilitySequenceGroup` (`_alwaysNext`) casts its first
     child `CastDirectly` and fails with it; an `AbilityParallelGroup` succeeds when one ready child does (`m_remainingJobCnt`),
-    so it refuses only when every child would. Each entry is shaped as `trig` (selector_shape) with `min` 1; its range box
-    is the ability's (no `_rangeId`: the skill's rangeId, else the unit's own range). An AbilitySelectableGroup root says
-    nothing (its `CastDirectly` is not read)."""
+    so it refuses only when every child would; so does an `AbilityFirstSucceedGroup` (the first ready child whose
+    `CastDirectly` succeeds). An `AbilitySelectableGroup` root (`_abilityConfigs`) casts through `_DoCastInternal`: each
+    config in order — with `_selectAbilitySequentially` only the current one — by `AbilityConfigs.TryCastDirectly` (its
+    ability `isReady`, with `_alwaysUseTrigger` also its `_trigger`'s search, then that ability's `CastDirectly`), the first
+    that succeeds being cast: it refuses only when every config would ('?' for a sequential pick or a config's own trigger
+    that could refuse it — not modelled). The `ExtraAbilities` behaviour is no group (group_kind): it casts nothing, and the
+    root's own ability decides (an ActiveBuffAbility's `allowNoTarget` is true: it never refuses). Each entry is shaped as
+    `trig` (selector_shape) with `min` 1; its range box is the ability's (no `_rangeId`: the skill's rangeId, else the unit's
+    own range)."""
     by_pid = {p: (gp, d) for gp, d, p in comps3}
     root = [d for gp, d, _p in comps3 if gp == sid]
 
@@ -413,8 +440,22 @@ def need_entry(sid, comps3):
     ab = next((d for d in root if '_selectTargetTiming' in d), None)
     if ab is not None:
         return one(ab) or None
+    pick = next((d for d in root if isinstance(d.get('_abilityConfigs'), list) and d['_abilityConfigs']), None)
+    if pick is not None:
+        seq = bool(pick.get('_selectAbilitySequentially'))
+        each = []
+        for c in pick['_abilityConfigs']:
+            c = c if isinstance(c, dict) else {}
+            hit = by_pid.get((c.get('_ability') or {}).get('m_PathID'))
+            x = one(hit[1]) if hit else None
+            each.append(None if x is not None and c.get('_alwaysUseTrigger') else x)
+        if all(x == [] for x in each) or (not seq and any(x == [] for x in each)):
+            return None
+        if seq or any(x is None for x in each):
+            return [{'sel': '?'}]
+        return [e for x in each for e in x]
     grp, kids = group_children(sid, comps3)
-    if grp is None or not kids or '_abilityConfigs' in grp:
+    if grp is None or not kids:
         return None
     if '_alwaysNext' in grp:
         return one(kids[0]) or None

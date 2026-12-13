@@ -360,16 +360,22 @@
   공격 간격 끝에 음표를 쏜다(아래 「일반 공격 타이밍」 클립을 틀지 않는 능력 — 그 능력이 시작에 `Idle`을 틀고 사키코의 Idle 클립에는 OnAttack이 없음). 그 전엔 두 키트가
   자동 시전 패스 뒤 `tick` 훅에서 공격이 준비된 순간 곧바로 거품·음표를 내고 상태를 켜(`kitAttackState`), 준비된 틱이 패스와 겹치면 그 패스는 상태가 꺼진 것으로 봤다.
   재발 방지: `test/sim/auto-attack-state.test.js`.
-- 대상 없는 시전(2026-12-13, 공식 클라에서 확인: `CastSkill.UseSkill`·`DoCast`, `AbilityStandard.CastDirectly`, `AbilitySequenceGroup`·`AbilityParallelGroup`의
-  `CastDirectly`, `SkillState._StartSkill`·`_DoStartSkill`): `_trigger`가 없는 CastSkill은 스킬 능력을 `CastDirectly`로 시전하고 그것이 성공해야 SP를 쓴다. 능력이
+- 대상 없는 시전(2026-12-13, 공식 클라에서 확인: `CastSkill.UseSkill`·`DoCast`, `AbilityStandard.CastDirectly`, `AbilitySequenceGroup`·`AbilityParallelGroup`·
+  `AbilityFirstSucceedGroup`·`AbilitySelectableGroup`의 `CastDirectly`, `AbilitySelectableGroup.AbilityConfigs.TryCastDirectly`, `ActiveBuffAbility.allowNoTarget`,
+  `ExtraAbilities.OnEvent`, `SkillState._StartSkill`·`_DoStartSkill`): `_trigger`가 없는 CastSkill은 스킬 능력을 `CastDirectly`로 시전하고 그것이 성공해야 SP를 쓴다. 능력이
   `_selectTargetTiming` 0·2(시전 때 대상을 고름)이고 `_allowNoTarget`이 아니면 `UpdateTargets`가 제 선택기(주인 자리, 범위 상자 = 스킬 rangeId, 없으면 유닛 범위)로
-  대상을 하나라도 찾아야 성공이다; 뿌리가 순서 묶음이면 첫 자식, 병렬 묶음이면 준비된 자식 하나라도 성공하면 성공. 실패하면 SP는 그대로이고, `_switchToState` 1
+  대상을 하나라도 찾아야 성공이다; 뿌리가 순서 묶음이면 첫 자식, 병렬 묶음이면 준비된 자식 하나라도 성공하면 성공, 첫 성공 묶음(이네스 S3)도 준비된 자식을 차례로
+  시도해 하나가 성공하면 성공. 선택 묶음은 설정을 차례로(`_selectAbilitySequentially`면 지금 차례의 것만) `TryCastDirectly` — 자식이 준비됐고(`_alwaysUseTrigger`면
+  제 트리거도 대상을 찾아야) 자식의 `CastDirectly`가 성공한 첫 설정을 시전 — 하니 모든 설정이 실패해야 실패다(풀에서 `_trigger` 없는 선택 묶음 뿌리는 토가와 사키코 S1
+  하나, 두 자식 모두 `_selectTargetTiming` 1·`_allowNoTarget`이라 거절 없음). 버프 능력 뿌리(`ActiveBuffAbility`)는 `allowNoTarget`이 늘 참이라 거절하지 않는다; 그 곁의
+  `ExtraAbilities`는 묶음이 아니라 뿌리 능력이 붙을 때 제 `_abilities`를 주인에게 붙이고 뗄 때 떼기만 한다(시전하지 않음 — 실버애쉬 더 레인프로스트 S3, 안젤리나 더
+  멜로우 위시 S3 등 아홉). 실패하면 SP는 그대로이고, `_switchToState` 1
   시전은 `UseSkill`이 이미 Skill 상태로 바꾸고 참을 돌려줬으므로 자동 패스가 시전으로 세어 그 패스가 끝나고 10패스 막히며, Skill 상태의 시작이 실패해 곧바로 IDLE
   (휘두름이 끊기고 공격 상태가 꺼짐); `_switchToState` 0 시전은 거절되고 패스는 다음 캐릭터로. rangeId 없는 갈래는 대상이 쓰러진 뒤에도 공격 상태에서 켜지므로
   여기서 갈린다 — 풀에서 걸리는 스킬: 파죰카 S2, W S1·S3, 노시스 S2, 레온하르트 S2, 루멘 S2(다친 아군 — 아군 선택기 `_postFilter` 3 HP_RATIO_NOT_FULL_ASC, 이름대로
   가득 찬 아군을 뺌; 무게 함수는 안 읽음), 네크라스 S2, 파인콘 S1, 클리프하트 S2, 스노우헌터 S2, 인포서 S2(두 자식 모두 지상 적만, 막은 적 포함 — 키트도 공중 적을
   고르지 않음), 벤델라 S2·와파린 S2(자기를 늘 찾음). 데이터: `tools/local-extract/skill_cast.py need_entry` → `cast.need`(선택기를 `trig` 꼴로) → `skills.js
-  autoTrigger`·`_needFound`; 선택 묶음 뿌리(실버애쉬 더 레인프로스트 S3)는 아직 안 읽음. 전에는 이 거절이 스노우헌터 S2 키트 `castCheck`뿐이었다.
+  autoTrigger`·`_needFound`(묶음 종류는 `group_kind` — 모르는 묶음이면 추출이 멈추고, 설정 자기 트리거·차례 고르기가 거절할 수 있으면 `build-data.mjs`가 멈춤). 전에는 이 거절이 스노우헌터 S2 키트 `castCheck`뿐이었다.
   재발 방지: `test/sim/hunter-reload.test.js`, `test/sim/auto-attack-state.test.js`.
 - TAKE_DAMAGE(12): 배치 때 버프 `autochess_trigger_skill[on_take_damage]`(`_OnUnitBorn`, 형 12일 때 `AddBuffById`)가 피격 순간 스킬을 켠다
   → 엔진 `onDamaged`가 그 자리에서 시전(패스를 기다리지 않음). 그리고 클라 패스는 12를 SEARCH(2)와 같은

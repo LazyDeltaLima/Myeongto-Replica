@@ -40,19 +40,8 @@
   "skchr_aglna2_3": {
    "ability": null,
    "cls": "cast",
-   "group": "par",
    "reset": 1,
-   "state": 0,
-   "subs": [
-    {
-     "anim": 0,
-     "wait": 0
-    },
-    {
-     "anim": 0,
-     "wait": 1
-    }
-   ]
+   "state": 0
   },
   "skchr_agoat2_1": {
    "ability": null,
@@ -1157,30 +1146,16 @@
    },
    "aim": 0,
    "cls": "cast",
-   "group": "par",
    "reset": 0,
-   "state": 0,
-   "subs": [
-    {
-     "anim": 0,
-     "wait": 0
-    }
-   ]
+   "state": 0
   },
   "skchr_closur_2": {
    "ability": null,
    "begin": "Skill_2_Begin",
    "beginDown": "Skill_Down_2_Begin",
    "cls": "cast",
-   "group": "par",
    "reset": 0,
-   "state": 1,
-   "subs": [
-    {
-     "anim": 0,
-     "wait": 0
-    }
-   ]
+   "state": 1
   },
   "skchr_closur_3": {
    "ability": null,
@@ -2524,7 +2499,7 @@
    },
    "aim": 0,
    "cls": "cast",
-   "group": "par",
+   "group": "first",
    "reset": 0,
    "state": 0,
    "subs": [
@@ -3143,15 +3118,8 @@
    "ability": null,
    "begin": "Skill_3_Begin",
    "cls": "cast",
-   "group": "par",
    "reset": 0,
-   "state": 1,
-   "subs": [
-    {
-     "anim": 0,
-     "wait": 0
-    }
-   ]
+   "state": 1
   },
   "skchr_mcnist_1": {
    "ability": null,
@@ -3686,15 +3654,8 @@
    "ability": null,
    "begin": "Skill_3_Begin",
    "cls": "cast",
-   "group": "par",
    "reset": 0,
-   "state": 1,
-   "subs": [
-    {
-     "anim": 0,
-     "wait": 0
-    }
-   ]
+   "state": 1
   },
   "skchr_oxi_1": {
    "ability": {
@@ -4692,15 +4653,8 @@
    },
    "aim": 0,
    "cls": "cast",
-   "group": "par",
    "reset": 0,
-   "state": 1,
-   "subs": [
-    {
-     "anim": 0,
-     "wait": 0
-    }
-   ]
+   "state": 1
   },
   "skchr_svash2_2": {
    "ability": {
@@ -4715,15 +4669,8 @@
    },
    "aim": 0,
    "cls": "cast",
-   "group": "par",
    "reset": 1,
-   "state": 1,
-   "subs": [
-    {
-     "anim": 0,
-     "wait": 0
-    }
-   ]
+   "state": 1
   },
   "skchr_svash2_3": {
    "ability": {
@@ -4739,43 +4686,8 @@
    "aim": 0,
    "begin": "Skill_3_Begin",
    "cls": "cast",
-   "group": "par",
    "reset": 0,
-   "state": 1,
-   "subs": [
-    {
-     "anim": 0,
-     "wait": 0
-    },
-    {
-     "anim": 0,
-     "wait": 0
-    },
-    {
-     "anim": 0,
-     "wait": 0
-    },
-    {
-     "anim": 0,
-     "wait": 0
-    },
-    {
-     "anim": 0,
-     "wait": 0
-    },
-    {
-     "anim": 0,
-     "wait": 0
-    },
-    {
-     "anim": 0,
-     "wait": 0
-    },
-    {
-     "anim": 0,
-     "wait": 1
-    }
-   ]
+   "state": 1
   },
   "skchr_svrash_1": {
    "ability": {
@@ -5148,15 +5060,8 @@
    "aim": 0,
    "begin": "Skill_2_Begin",
    "cls": "cast",
-   "group": "par",
    "reset": 0,
-   "state": 1,
-   "subs": [
-    {
-     "anim": 0,
-     "wait": 0
-    }
-   ]
+   "state": 1
   },
   "skchr_titi_3": {
    "ability": null,
