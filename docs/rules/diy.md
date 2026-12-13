@@ -34,14 +34,14 @@
       확인: `sktok_wang_1`·`_2`(ExplodeRow/Col/Cross)·`_3` 모두 `_runActionOnEvent` 5 = ON_SPELL_END에 `Withdraw {_withdrawSource: true,
       _switchToDeadState: false}` — 폭발이 끝나면 돌이 스스로 철수). 철수(손 철수·발동 소모 모두)에 DP 반환은 없다 — 공식 클라
       `Token.get_allowWithdrawGainCost`가 늘 false라 `Character.Withdraw`의 반환 분기를 타지 않는다(돌 프리팹
-      `token_10064_wang_stone1`의 `_withdrawCostRecoverRatio` 0.5는 Token이라 쓰이지 않는 값; 2026-10-10 확인). 놓았던 돌은 모드의 재배치와 같은 방식(`Battle.redeploy`, `tokens.js enableRespawn`)으로 돌아온다:
+      `token_10064_wang_stone1`의 `_withdrawCostRecoverRatio` 0.5는 Token이라 쓰이지 않는 값; 2026-10-10 확인). 놓았던 돌은 모드의 재배치와 같은 방식(엔진의 자동 배치 패스 `Battle.awaitRedeploy`, sim.md 「자동 배치는 0.2초 패스마다 한 말」)으로 돌아온다:
       재배치 시간(E2 2초) 뒤, 자기 칸에, DP(토큰 cost 3, VI 정예는 모듈로 2)만 내고, 그 칸에 적이 없을 때. 망이 필드에 없으면 기다린다
       (구조상 맞음 — 공식 클라 `AutoChessBattleUtil.DestroyEntityToDummy`가 퇴장한 말을 정비 위치의 더미로 남기고,
       `AutoChessBattleTrigger._TryDeployAvailableCharacter`가 0.2초 루프마다 다시 놓아 본다; 호스트 검사 내부는 안 읽음 [추론]).
-      **한 번에 하나씩, 0.2초 간격** (2026-10-11): 같은 루프는 한 번 돌 때 하나만 놓고 그 회차를 끝낸다(`AUTO_TRIGGER_INTERVAL` 0.2초) — 그래서
-      같은 때 돌아올 돌이 여럿이면 0.2초에 하나씩 차례로 돌아온다(`op-wang.js AUTO_TRIGGER_INTERVAL`, `redeployUsed`가 한 번에 하나). 그 전엔
-      0.25초마다 돌아올 수 있는 돌을 한꺼번에 돌려보냈다. [남은 차이: 클라 루프는 그 플레이어의 오퍼레이터 재배치와 같은 루프라 둘이 한 회차를
-      나눠 쓰는데, 오퍼레이터 재배치는 엔진 `Battle._checkRedeploys`가 매 틱 따로 한다.] 테스트 `test/local-patch-diy-wang.test.js` 「one per 0.2 s」.
+      **한 번에 하나씩, 0.2초 간격** (2026-10-11; 2026-12-13부터 오퍼레이터·다른 소환물과 한 패스): 같은 루프는 한 번 돌 때 필드 전체에서 말 하나만 놓고 그 회차를
+      끝낸다(`AUTO_TRIGGER_INTERVAL` 0.2초, 말 차례는 오퍼레이터 먼저, 그다음 열·위 행) — 그래서 같은 때 돌아올 돌이 여럿이면 0.2초에 하나씩 차례로 돌아오고, 그 사이에
+      돌아올 오퍼레이터가 있으면 그가 먼저다(`op-wang.js returnStone`). 2026-10-11 ~ 2026-12-13에는 돌끼리만 0.2초에 하나(쓴 지 오래된 것부터)이고 오퍼레이터 재배치는
+      엔진이 매 틱 따로 했으며, 그 전엔 0.25초마다 돌아올 수 있는 돌을 한꺼번에 돌려보냈다. 테스트 `test/local-patch-diy-wang.test.js` 「one per 0.2 s」.
       **돌아올 때 재고 하나를 쓴다**(관리자 결정 2026-11-11 「공식대로」, 2026-11-11 공식 클라에서 확인): 발동으로 철수한 돌의 카드 장수는 돌아오지
       않고(`Deck.RecycleCard` → `Card.OnRecycle`은 재배치 타이머만, `TokenCard.OnRecycle`은 필드 수만 — 「선발 추가 스테인리스·하루카·나이팅게일」
       소환물 복귀 줄), 자동 재배치는 `Card.Draw`(`freely` 거짓, 돌 프리팹은 무한 카드 아님)로 한 장을 쓴다. 재고가 0이면 S1/S2 「立即获得两枚棋子」·S3

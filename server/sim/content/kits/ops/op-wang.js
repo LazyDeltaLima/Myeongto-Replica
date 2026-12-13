@@ -108,12 +108,6 @@ const stoneSounds = (skill, follower) => [follower && skill === 2 ? 'wang:2fs' :
 export const STONE = STONE_ID;
 const ORTHO = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // up > right > down > left (row 0 = bottom), field coordinates
 /**
- * Her used stones come back one per AUTO_TRIGGER_INTERVAL (the client's AutoChessBattleTrigger.AutoTrigger, the
- * AUTO_TRIGGER_INTERVAL 0.2 s loop → _TryDeployAvailableCharacter: one successful deployment per pass;
- * 2026-10-11 — until then all those due in a 0.25 s pass at once).
- */
-const AUTO_TRIGGER_INTERVAL = 0.2;
-/**
  * Tiles no 跟子 may take (local patch 2026-10-06, user: "적 공격 포인트"): the client 跟子 selector has `exceptTileTypes`
  * with tileTypesMask 14. Client enum Torappu.Battle.TileTypesMask ([Flags]): NONE 0, DEFAULT 1, HOLE 2, END 4, START 8,
  * FAKE_HIGHLAND 16 (2026-10-10; until then guessed from the tileTypeDict order) → 14 = HOLE | END | START (the tile key
@@ -237,9 +231,6 @@ function wang(bb, chess, def) {
   const placed = (battle, unit) => stonesOf(battle, unit).filter((s) => !isFollower(s));
   /** @param {Battle} battle @param {Unit} unit */
   const followers = (battle, unit) => stonesOf(battle, unit).filter(isFollower);
-  /** Placed stones used up by a trigger, waiting to be redeployed on their own tile. @param {Battle} battle @param {Unit} unit */
-  const waitingOf = (battle, unit) => battle.allyUnits.filter((t) => t.kind === 'token' && t.defId === STONE_ID && t.ownerUnit === unit
-    && !t.alive && !t.removed && t.mem.wangUsed);
   /**
    * A consumed stone comes back on its own tile like any redeploy of the mode (tokens.js enableRespawn /
    * Battle.redeploy): after its respawnTime, paying its DP cost; the tile must be free of units and enemies (trait).
@@ -268,38 +259,43 @@ function wang(bb, chess, def) {
     if (/** @type {SkillRuntime} */ (unit.skill).ammoLeft <= 0) { /** @type {SkillRuntime} */ (unit.skill).end('ammo'); return true; }
     return false;
   };
-  /** One used stone back on its tile per call (AUTO_TRIGGER_INTERVAL: the client deploys one piece per 0.2 s pass). @param {Battle} battle @param {Unit} unit */
-  const redeployUsed = (battle, unit) => {
-    if (!live(unit)) return;
-    for (const t of waitingOf(battle, unit).sort((a, b) => a.mem.respawnAt - b.mem.respawnAt)) {
-      if (battle.time + 1e-9 < t.mem.respawnAt) continue;
-      // trait 「陷阱无法放置于敌人已在的格子中」: no return while a walking enemy stands on its tile — except during S3 on a
-      // tile of her range: 天下劫 「在攻击范围内手动部署棋子时可部署至敌人所在位置」 (maintainer decision 2026-10-07, W10: the
-      // return is her deployment of the stone in the mode, as below)
-      const s3 = unit.skill?.active && unit.skill.id === 'skchr_wang_3';
-      const s3Here = s3 && inHerRange(unit, t.homeR, t.homeC);
-      if (!s3Here && walkersOnTile(battle, t.homeR, t.homeC).length) continue;
-      // nor while a placed stone of hers stands there (S3 put one on its tile). A 跟子 there does not hold it: the return
-      // is a deployment on that tile, and PRTS 铸子 备注 「跟子所在格进行部署（或进行类似部署的行为）时，该跟子会随之消失」 —
-      // the `deploy` hook below removes the 跟子 (maintainer decision 2026-10-09, upstream 5a045731 (b); until then [추정]
-      // maintainer decision 2026-10-08: the stone waited for the 跟子 to go off)
-      const occupant = stoneAt(stonesOf(battle, unit), t.homeR, t.homeC);
-      if (occupant && !isFollower(occupant)) continue;
-      if (placed(battle, unit).length >= st(unit).fieldCap) break; // at the deploy limit nothing more is placed (Deck.TokenCard.readyToSpawn)
-      if (st(unit).stock <= 0) break; // the stock is out: wait for S1 / S2 / S3 to charge it
-      if (!battle.redeploy(t, { free: false })) continue;
-      st(unit).stock--;
-      Object.assign(t.mem, { wangUsed: false, active: false, armAt: 0, line: 0, axes: new Set() });
-      battle.fx('summon', { x: t.x, y: t.y, id: t.id });
-      // every stone birth brings its 跟子 (client wang_stone1_t_1[trigger] ON_OWNER_BORN)
-      // local patch (2026-10-06, user: "S3 ammo never drops"): while S3 runs, a used stone coming back IS her deployment
-      // of a stone in the mode (the client's only in-battle deployment) — it builds the S3 跟子 around it (s3Followers:
-      // the talent's one free + ≤ 3 extra, one ammo each)
-      const ammo = s3 ? Math.max(0, Math.floor(num(/** @type {SkillRuntime} */ (unit.skill).ammoLeft, 0))) : 0;
-      followAround(battle, unit, t, s3 ? s3Followers(ammo) : 1, s3);
-      syncSpLock(battle, unit);
-      return; // one a pass
-    }
+  /**
+   * A used stone's try in the engine's automatic deployment pass (Battle.awaitRedeploy: the client's
+   * AutoChessBattleTrigger._TryDeployAvailableCharacter, one piece of the field per 0.2 s pass, in the board pieces'
+   * order — her stones by their tiles, after every operator; 2026-10-11 – this change her stones alone went one per 0.2 s,
+   * the earliest used first, beside the operators' redeploys; until 2026-10-11 all those due in a 0.25 s pass at once).
+   * True when it came back.
+   * @param {Battle} battle @param {Unit} unit @param {Unit} t
+   */
+  const returnStone = (battle, unit, t) => {
+    if (!live(unit) || !t.mem.wangUsed) return false;
+    if (battle.time + 1e-9 < t.mem.respawnAt) return false;
+    // trait 「陷阱无法放置于敌人已在的格子中」: no return while a walking enemy stands on its tile — except during S3 on a
+    // tile of her range: 天下劫 「在攻击范围内手动部署棋子时可部署至敌人所在位置」 (maintainer decision 2026-10-07, W10: the
+    // return is her deployment of the stone in the mode, as below)
+    const s3 = unit.skill?.active && unit.skill.id === 'skchr_wang_3';
+    const s3Here = s3 && inHerRange(unit, t.homeR, t.homeC);
+    if (!s3Here && walkersOnTile(battle, t.homeR, t.homeC).length) return false;
+    // nor while a placed stone of hers stands there (S3 put one on its tile). A 跟子 there does not hold it: the return
+    // is a deployment on that tile, and PRTS 铸子 备注 「跟子所在格进行部署（或进行类似部署的行为）时，该跟子会随之消失」 —
+    // the `deploy` hook below removes the 跟子 (maintainer decision 2026-10-09, upstream 5a045731 (b); until then [추정]
+    // maintainer decision 2026-10-08: the stone waited for the 跟子 to go off)
+    const occupant = stoneAt(stonesOf(battle, unit), t.homeR, t.homeC);
+    if (occupant && !isFollower(occupant)) return false;
+    if (placed(battle, unit).length >= st(unit).fieldCap) return false; // at the deploy limit nothing more is placed (Deck.TokenCard.readyToSpawn)
+    if (st(unit).stock <= 0) return false; // the stock is out: wait for S1 / S2 / S3 to charge it
+    if (!battle.redeploy(t, { free: false })) return false;
+    st(unit).stock--;
+    Object.assign(t.mem, { wangUsed: false, active: false, armAt: 0, line: 0, axes: new Set() });
+    battle.fx('summon', { x: t.x, y: t.y, id: t.id });
+    // every stone birth brings its 跟子 (client wang_stone1_t_1[trigger] ON_OWNER_BORN)
+    // local patch (2026-10-06, user: "S3 ammo never drops"): while S3 runs, a used stone coming back IS her deployment
+    // of a stone in the mode (the client's only in-battle deployment) — it builds the S3 跟子 around it (s3Followers:
+    // the talent's one free + ≤ 3 extra, one ammo each)
+    const ammo = s3 ? Math.max(0, Math.floor(num(/** @type {SkillRuntime} */ (unit.skill).ammoLeft, 0))) : 0;
+    followAround(battle, unit, t, s3 ? s3Followers(ammo) : 1, s3);
+    syncSpLock(battle, unit);
+    return true;
   };
   /** 阻回 while the stock is full (S1 / S2). @param {Battle} battle @param {Unit} unit */
   const syncSpLock = (battle, unit) => {
@@ -486,7 +482,7 @@ function wang(bb, chess, def) {
           cast();
           // no stone of the hand goes on a new tile (maintainer decision 2026-10-11, the client's AutoChessBattleTrigger.
           // _TryDeployAvailableCharacter: the prep pieces only): her deployments during S3 are the used stones coming back
-          // (redeployUsed — on an enemy tile of her range too, with the S3 跟子 for ammo). It ends when stopped, out of
+          // (returnStone — on an enemy tile of her range too, with the S3 跟子 for ammo). It ends when stopped, out of
           // ammo, or out of stones with no 跟子 build pending (followAround — the client's WangS3CastSkillWithLimitTimes).
         },
         onEnd({ unit }) {
@@ -515,11 +511,10 @@ function wang(bb, chess, def) {
           s.prepPlaced = placed(battle, unit).length;
           refreshStock(unit);
           syncSpLock(battle, unit);
-          battle.every(AUTO_TRIGGER_INTERVAL, () => redeployUsed(battle, unit), { owner: unit }); // the used stones' returns
         }, { owner: unit });
         // 望 leaves the field (retreat / knock-out): every stone and 跟子 of hers dies (client die_to_kill_token,
         // ON_OWNER_FINISH → KillTokens). [ASSUMED] the placed stones are cards again and come back on their tiles,
-        // for DP, once she stands again (redeployUsed waits for her)
+        // for DP, once she stands again (returnStone waits for her)
         battle.on('death', (ctx) => {
           if (ctx.unit !== unit) return;
           for (const t of stonesOf(battle, unit)) {
@@ -541,7 +536,7 @@ function wang(bb, chess, def) {
           // the battle-start deployment of a placed stone is a birth like any other: its 跟子 (maintainer decision
           // 2026-10-11 — the client's automatic deployment spawns with `spawnManually: true`, AutoChessBattleTrigger.
           // _AutoDeploy; until then [decision 2026-10-07] none at the battle start). The returns build
-          // theirs in redeployUsed.
+          // theirs in returnStone.
           if (ctx.initial && a.kind === 'token' && a.defId === STONE_ID && a.ownerUnit === unit) followAround(battle, unit, a, 1);
         }, { owner: unit, priority: 50 });
         // a placed stone used up by its trigger waits for its redeploy (a 跟子 — a projectile — is simply gone)
@@ -550,6 +545,7 @@ function wang(bb, chess, def) {
           if (!t || t.kind !== 'token' || t.defId !== STONE_ID || t.ownerUnit !== unit || isFollower(t) || !t.mem.wangUsed || battle.finished) return;
           t.removed = false;
           t.mem.respawnAt = battle.time + Math.max(0, num(t.base.respawnTime, 2));
+          battle.awaitRedeploy(t, (b) => returnStone(b, unit, t));
         }, { owner: unit, priority: -10 });
       } },
     ],

@@ -161,7 +161,7 @@ test('S2 俯瞰视界 + 夜灯: ASPD +20 / +30 for 12 s; the placed 夜灯 deplo
     h.run(6);
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.active, 4));
-    h.step();
+    h.step(6);   // the next deployment pass (one piece every 0.2 s: battle/deploy.js _autoDeployPass)
     assert.ok(lamp.alive && lamp.tileR === 12 && lamp.tileC === 8, 'back on its tile');
     h.b.retreat(u);
     h.step();

@@ -91,8 +91,6 @@ const AURA = 0.2;
 const AURA_DUR = 0.25;
 /** 结构性原理's life when no source carries it (PRTS: 部署后持续30秒 at E2). */
 const LIFE_FALLBACK = 30;
-/** How often a waiting 结构性原理 tries to come back once ready. */
-const RETRY = 0.1;
 const TAG_CROSS = 'mcnist:cross';
 
 /** @param {KitChess} chess @param {string} id */
@@ -152,18 +150,13 @@ function chargeEnd(battle, t) {
 
 /**
  * A 结构性原理 that left the field comes back on its tile its respawnTime later (her (re)deployment: at once —
- * charge_token[born] sets readyAt), paying its cost, only while she stands; retried until it deploys.
+ * charge_token[born] sets readyAt), paying its cost, only while she stands — in the automatic deployment pass
+ * (Battle.awaitRedeploy: one piece of the field per 0.2 s).
  * @param {Battle} battle @param {Unit} owner @param {Unit} t
  */
 function scheduleReturn(battle, owner, t) {
   t.mem.readyAt = battle.time + Math.max(0, num(t.base.respawnTime));
-  if (t.mem.retry) return;
-  t.mem.retry = battle.every(RETRY, (b, sched) => {
-    const stop = () => { sched.cancel(); t.mem.retry = null; };
-    if (t.alive || t.removed || b.finished) { stop(); return; }
-    if (!up(owner) || b.time + 1e-9 < t.mem.readyAt) return;
-    if (b.redeploy(t, { free: false })) stop();
-  }, { owner: t });
+  battle.awaitRedeploy(t, (b) => up(owner) && b.time + 1e-9 >= t.mem.readyAt && b.redeploy(t, { free: false }));
 }
 
 /**

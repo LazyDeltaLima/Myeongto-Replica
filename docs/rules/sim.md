@@ -4144,6 +4144,18 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
   - 테스트 `test/sim/move-revive-home.test.js`, `test/sim/feedback1f-downed-tile.test.js` 「突袭 landing: the board position goes along…」. golden: 기습 착지나 처음 칸 밖에서 쓰러진 오퍼레이터가 있는 판만, 그 뒤부터 움직임(고치기 전 코드와 틱마다 견줌) — `roster` 047(엑시아 더 뉴 커버넌트 S3이 세운 니어 더 래디언트 나이트),
     `bonds` bond-raidShip-high, `fields` boss-boss_1·7-pair(유동체가 착지로 칸이 바뀐 말 대신 다른 말을 복사)·boss_2-pair, `matches` coop2-NORMAL-3·coop2-HARD-4·coop3-ABYSS-5·coop8-HARD-3, `standins` 01·05·06, `diy` 002(첸 더 던스트릭),
     `act3-roster` 011·035·049.
+- **자동 배치는 0.2초 패스마다 한 말**(2026-12-13 고침, 공식 클라에서 확인 — `AutoChessBattleTrigger.<AutoTrigger>d__8.MoveNext`·`_TryDeployAvailableCharacter`·
+  `_AutoDeploy`·`_TryUsingSkillTypeMlyssWtrman`): 자동 조작 코루틴은 0.2초를 기다린 뒤 패스마다 ① `m_disableDeployNextFrame`이 아니면 배치, ② 그 표시를 끄고, ③ 스킬 시전 검사를 한다.
+  배치는 전투의 말 목록 `battleChessInsts`(전투 준비 때 `ChessInst.CompareTo`로 한 번 정렬 — 오퍼레이터 먼저, 열, 위 행; 보스 필드는 경계 열에서 먼 쪽 먼저; 공유 필드는 모든 플레이어의 말)를
+  그 차례로 훑어, 카드가 준비됐고(`Card.get_readyToSpawn`: 재배치 시간·DP, 소환물 카드는 주인이 서 있고 필드 수 한도 아래) 제 칸 배치(`SpawnCharacterOrToken`, strict)에 성공한 **첫 말에서 패스를 끝낸다**.
+  소환물 말(재배치되는 소환물·바둑돌·장치·스킬 소환물의 놓인 말)도 같은 목록이다. 流形이 스킬을 켠 패스 다음 패스는 배치를 건너뛴다(`m_disableDeployNextFrame`, 복사 때가 아니라 시전 때).
+  엔진: `battle/deploy.js _autoDeployPass`(자동 시전 패스 `_autoTriggerPass` 바로 앞, `battle/lifecycle.js step`), 소환물 말은 키트가 `Battle.awaitRedeploy(말, 시도)`로 맡김
+  (`content/tokens.js enableRespawn`·스킬 소환물 `dockWait`, 망 `returnStone`, 메커니스트·제시카 더 리버레이티드·Mon3tr·파죰카·위디·나이팅게일·
+  스테인리스(`deviceReturn`, `op-nasti.js`도)·`kits/shared/summoner.js`), 차례는 `Battle.chessInstCompare`(流形의 복사 대상 고르기도 이것).
+  - 이전: 오퍼레이터는 매 틱 `allyUnits` 차례로 나갈 수 있는 것을 모두 한꺼번에 내보냈고, 소환물 말은 키트마다 따로 0.1·0.2·0.25·0.5초 간격으로 다시 시도했으며
+    (망의 돌만 0.2초에 하나, 쓴 지 오래된 것부터), 스킬 소환물은 스킬이 줄 때 그 자리에서 나왔다 — 지금은 다음 패스. 여럿이 같은 때 준비되면 배치 시각과 DP를 먼저 쓰는 차례가 달랐다.
+  - 테스트 `test/sim/auto-deploy-pass.test.js`(한 패스에 하나·판 차례, 실제 매치 경로 — 옛 코드에서 실패 확인). golden: 재배치·소환물 복귀가 있는 판 대부분이 움직임(커밋 메시지).
+  재발 방지: `test/sim/auto-deploy-pass.test.js`
 - 테스트 `test/sim/feedback3-ulpia-move.test.js` 「while he blocks: the 【移动】 still happens, where he stands…」·「no legal tile where the anchor fell nor one back from it…」, `test/content/kits_t5.test.js`
   「乌尔比安 S3 while he blocks…」·「lands one tile back from an occupied anchor tile, toward him…」(옛 코드에서 실패 확인). 이동 때: `test/sim/feedback3-ulpia-move.test.js` 「the unit the 【移动】 makes is born…」·
   「stunned after the throw, he still moves…」, `test/sim/skill-strike.test.js` 「乌尔比安 S3: the throw on the clip's OnAttack … the 【移动】 as it stops」(옛 코드에서 실패 확인). 다시 태어남: `test/sim/move-born.test.js`(【반환】·Mon3tr·벨로네·첸 더 던스트릭·켈시 에스페란타, 클립 상수 — 옛 코드에서 실패 확인).

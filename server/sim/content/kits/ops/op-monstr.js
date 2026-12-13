@@ -46,8 +46,8 @@
 //   3×3 but itself (checked every tick) (no 孤立 one) ATK +atk (0.2; XAH-X stage 3 0.3; 同名效果取最高). Gone (destroyed or withdrawn) ⇒ back on its
 //   tile its redeploy time (15 s) after, paying its cost (3 DP), only while she stands — her deployment (her S3 【移动】s too: a new
 //   character, born) readies a waiting one at once (monstr_t_1[born_charge]) — the 卫戍 return of a placed summon (PRTS 卫戍协议/帮助 "若召唤物在
-//   战斗期间退场，将在满足条件后立即原地再部署1个"; the client's AutoChessBattleTrigger tries every AUTO_TRIGGER_INTERVAL s, as
-//   望's 棋子 — docs/rules/diy.md); withdrawn when she leaves the field (not on her S3 moves).
+//   战斗期间退场，将在满足条件后立即原地再部署1个"; the engine's automatic deployment pass, one piece of the field every
+//   0.2 s — Battle.awaitRedeploy, the client's AutoChessBattleTrigger); withdrawn when she leaves the field (not on her S3 moves).
 // - T2 战术协同: every heal of hers (chain jumps included) gives its target and herself ASPD +attack_speed for buff_duration s —
 //   ×talent_scale (S2) for a heal made while S2 runs; one effect per unit, the strongest (同名效果取最高 — a weaker one that
 //   outlasts it resumes afterwards: Battle.applyStrongest); a new one refreshes it.
@@ -78,7 +78,7 @@
 //   （地块已不合法/标志物已不存在）自身将被击倒").
 
 import { num, talentBb, traitBb, skillRec, batMod, installAura, up } from '../shared/tier1.js';
-import { COLS, FATAL_PRIO, TICK, AUTO_TRIGGER_INTERVAL } from '../../../constants.js';
+import { COLS, FATAL_PRIO, TICK } from '../../../constants.js';
 import { chainHealNext } from '../../../ai.js';
 import { attachShot } from '../../../projectiles.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
@@ -125,8 +125,6 @@ const RETURN_UNDEAD = 1;
 export const RESPAWN_END = 0.4;
 /** monstr_respawn_end: INVINCIBLE, SP_RECOVER_STOPPED, SKILL_NOT_ACTIVATABLE, BLOCK_FREE, FORCE_DISARMED during that cast. */
 export const RETURN_GUARD_KEY = 'skill:monstr:respawnEnd';
-/** How often a waiting 重构体 tries to come back once ready (the client's AutoChessBattleTrigger loop). */
-const RETRY = AUTO_TRIGGER_INTERVAL;
 
 const T2_KEY = 'talent:monstr:aspd';
 const PROSTS_ATK_KEY = 'talent:monstr:prostsAtk';
@@ -211,13 +209,7 @@ function prostsKit(owner, { atk }) {
         if (c.unit !== t || battle.finished) return;
         t.removed = false;
         t.mem.readyAt = battle.time + Math.max(0, num(t.base.respawnTime));
-        if (t.mem.retry) return;
-        t.mem.retry = battle.every(RETRY, (b, sched) => {
-          const stop = () => { sched.cancel(); t.mem.retry = null; };
-          if (t.alive || t.removed || b.finished) { stop(); return; }
-          if (!up(owner) || b.time + 1e-9 < t.mem.readyAt) return;
-          if (b.redeploy(t, { free: false })) stop();
-        }, { owner: t });
+        battle.awaitRedeploy(t, (b) => up(owner) && b.time + 1e-9 >= t.mem.readyAt && b.redeploy(t, { free: false }));
       }, { owner: t, priority: -10 });
     },
   };

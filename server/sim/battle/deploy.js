@@ -1,6 +1,6 @@
 // server/sim/battle/deploy.js — Battle methods: deployment, death and redeploy: _deploy (home, landing or rest tile; 联防
 // carry), kill / retreat and the removal bookkeeping (_remove, hooks of removed units released at step end), redeploy /
-// automatic redeploys, leaks.
+// the automatic deployment pass (one piece a pass, in the board pieces' order), leaks.
 // Installed on Battle.prototype by server/sim/Battle.js (a method container: never instantiated; `this` is the battle).
 
 /** @import { Battle } from '../Battle.js' */
@@ -22,6 +22,9 @@ import { soundsOf } from '../damage.js';
 import { fin } from './util.js';
 import { roundHalfEven } from '../detmath.js';
 import { tickLinkCast } from '../linkcast.js';
+
+/** `AutoChessMapAreaManager.mapLRBoundaryCol` (`player_map_lr_boundary_col`, 10 on every act2autochess map): chessInstCompare. */
+const LR_BOUNDARY_COL = 10;
 
 /** A unit's `delayToRecycle` without a specific 「Die」 clip: the `Character` / `Enemy` constructors' 1 s. */
 const RECYCLE_DELAY = 1;
@@ -95,6 +98,7 @@ export class BattleDeploy {
     u.alive = true;
     u.deployed = true;
     u.removed = false;
+    u.redeployTry = null;   // on the field again, however it came: its wait in the deployment pass ends (awaitRedeploy)
     u.hidden = false;
     u.countdown = null; // a life bar starts anew in the deploy hook of the summon's content (content/tokens.js startCountdown)
     u.x = C0; u.y = R0; u.tileR = R0; u.tileC = C0;
@@ -370,26 +374,107 @@ export class BattleDeploy {
   }
 
   /**
-   * Automatic redeploys (DESIGN §5.5): an operator that left the field and whose timer is done comes back on its rest
-   * tile — where it lies ("满足再部署条件时，移除场上的该倒地干员并自动部署至该位置", PRTS 卫戍协议/帮助) — when that tile
-   * is free and its player has the DP.
+   * Hand a board summon piece that left the field to the automatic deployment (_autoDeployPass): `attempt(battle)` is
+   * asked in each pass, in the pieces' order, while the piece is off the field and not removed; it returns true when it
+   * deployed the piece (the pass ends there — one deployment a pass) and false while its card is not ready (its redeploy
+   * time, its operator off the field, its stock, the DP, a taken tile). `null` drops the wait; so does any deployment of
+   * the piece (_deploy). The kit's own conditions are the token card's readiness (`Deck.TokenCard.get_readyToSpawn`); an
+   * operator needs none — its timed redeploy is the pass's own (_redeployOp).
+   * @param {Unit} unit @param {((battle: Battle) => boolean) | null} attempt
    * @this {Battle}
    */
-  _checkRedeploys() {
-    for (const u of this.allyUnits) {
-      if (u.alive || u.removed || u.kind !== 'op') continue;
-      if (this.time + 1e-9 < u.respawnAt) continue;
-      // the DP first: an operator past its timer mostly waits for DP, and the tile checks scan every ally
-      const ps = this.getPlayer(u.ownerId);
-      const cost = u.base.cost;
-      if (!ps || ps.dp + 1e-9 < cost) continue;
-      const [r, c] = this.restTile(u);
-      const occ = this._occ[r * COLS + c];
-      if (occ && occ.alive && occ !== u) continue;
-      if (this.downOn(r, c, u)) continue;
-      ps.dp = Math.max(0, ps.dp - cost);
-      this._deploy(u, { initial: false });
+  awaitRedeploy(unit, attempt) {
+    if (unit) unit.redeployTry = attempt;
+  }
+
+  /**
+   * `ChessInst.CompareTo`, the order `AutoChessBattleDataModel._LoadBattleChessInsts` sorts `battleChessInsts` in
+   * (official client): characters before tokens, then by column — in a boss battle (`inBossBattleState`) the one farther
+   * from the field's left / right boundary column first, then — and otherwise — the lower column first, then the higher
+   * row (the top) first. The boundary column (`AutoChessMapAreaManager.mapLRBoundaryCol`, the level's
+   * `player_map_lr_boundary_col`: 10 on every act2autochess map) is the mirror axis of our boss field (battle/players.js:
+   * column c ↔ STAGE_COLS − 1 − c). Sorted once, before the battle: a position a 突袭 landing moves later
+   * (Battle.moveBoardPos) changes no order, so it reads prepR / prepC. < 0: `a` comes first. Read by the deployment pass
+   * (_autoDeployPass) and 流形's copy target (content/tokens.js manifoldCopyTarget).
+   * @param {Unit} a @param {Unit} b @returns {number}
+   * @this {Battle}
+   */
+  chessInstCompare(a, b) {
+    const ca = a.kind === 'op' ? 0 : 1, cb = b.kind === 'op' ? 0 : 1;
+    if (ca !== cb) return ca - cb;
+    if (a.prepC !== b.prepC) {
+      if (this.kind === 'boss' || this.kind === 'hidden') {
+        const da = Math.abs(a.prepC - LR_BOUNDARY_COL), db = Math.abs(b.prepC - LR_BOUNDARY_COL);
+        if (da !== db) return db - da;
+      }
+      return a.prepC - b.prepC;
     }
+    return b.prepR - a.prepR;
+  }
+
+  /**
+   * The automatic deployment of one pass (DESIGN §5.5; the client's `AutoChessBattleTrigger._TryDeployAvailableCharacter`,
+   * run by the `AutoTrigger` coroutine every AUTO_TRIGGER_INTERVAL s before the skill operations — lifecycle.js step):
+   * over the board pieces in `battleChessInsts` order (chessInstCompare — the battle's, every player's on a shared
+   * field), the first whose card is ready (`Card.get_readyToSpawn`: its redeploy time done, the DP) and whose deployment
+   * on its tile succeeds (`_AutoDeploy` → `Deck.SpawnCharacterOrToken`, strict) is deployed, and the pass ends there —
+   * one piece a pass, whoever's. An operator that left the field comes back on its rest tile — where it lies
+   * ("满足再部署条件时，移除场上的该倒地干员并自动部署至该位置", PRTS 卫戍协议/帮助) — paying its cost (_redeployOp); a summon
+   * piece through the wait its kit set (awaitRedeploy).
+   * @this {Battle}
+   */
+  _autoDeployPass() {
+    const list = this._deployCands;
+    list.length = 0;
+    for (const u of this.allyUnits) {
+      if (u.alive) continue;
+      if (u.removed) { u.redeployTry = null; continue; }
+      if (u.redeployTry) list.push(u);
+      else if (u.kind === 'op' && this._opRedeployReady(u)) list.push(u);
+    }
+    if (!list.length) return;
+    if (list.length > 1) list.sort((a, b) => this.chessInstCompare(a, b));
+    for (const u of list) {
+      let ok = false;
+      try {
+        const attempt = u.redeployTry;
+        ok = attempt ? attempt(this) === true : this._redeployOp(u);
+      } catch (err) { this._internalError('autoDeploy', err); }
+      if (ok) break;
+    }
+    list.length = 0;
+  }
+
+  /**
+   * An operator's card ready to deploy again (`Card.get_readyToSpawn`): its redeploy time done and its player has the DP.
+   * @param {Unit} u
+   * @this {Battle}
+   */
+  _opRedeployReady(u) {
+    if (this.time + 1e-9 < u.respawnAt) return false;
+    const ps = this.getPlayer(u.ownerId);
+    return !!ps && ps.dp + 1e-9 >= u.base.cost;
+  }
+
+  /**
+   * The operator's automatic redeploy on its rest tile (`_AutoDeploy` → `SpawnCharacterOrToken`, strict): refused while a
+   * living unit or another body is on that tile; pays its cost. True when it deployed.
+   * @param {Unit} u
+   * @this {Battle}
+   */
+  _redeployOp(u) {
+    const [r, c] = this.restTile(u);
+    const occ = this._occ[r * COLS + c];
+    if (occ && occ.alive && occ !== u) return false;
+    if (this.downOn(r, c, u)) return false;
+    const ps = this.getPlayer(u.ownerId);
+    if (!ps) return false;
+    const cost = u.base.cost;
+    const paid = Math.min(ps.dp, cost);
+    ps.dp = Math.max(0, ps.dp - cost);
+    if (this._deploy(u, { initial: false })) return true;
+    ps.dp = Math.min(this.flags.dpMax, ps.dp + paid);
+    return false;
   }
 
   /**

@@ -36,11 +36,8 @@ import { atPotential } from '../../../../../shared/potential.js';
 /** @import { Unit } from '../../../units.js' */
 /** @import { Bb } from './tier1.js' */
 /** @import { DeathEv, DeployEv } from '../../support/index.js' */
-/** @import { Scheduled } from '../../../battle/hooks.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
-/** Seconds between two tries of a piece waiting to come back (its owner off the field, timer, holding, DP, tile). */
-export const DECK_RETRY = 0.25;
 
 /**
  * Keep buff `key` with `mods` on `u` while `want` (replaced when the mods change, removed when not wanted) — the owner's
@@ -114,18 +111,16 @@ export function summonDeck(battle, owner, { tokenIds, charge, start = 0, trait =
   };
   owner.mem.summonDeck = deck;
 
-  /** The piece comes back on its tile once the conditions are met (see the header); one waiting loop per leave. */
+  /** The piece comes back on its tile once the conditions are met (see the header), in the automatic deployment pass
+   * (Battle.awaitRedeploy: one piece of the field per 0.2 s); a later leave replaces the wait. */
   const waitAndReturn = (/** @type {Unit} */ t) => {
-    const seq = (t.mem.deckSeq = (t.mem.deckSeq ?? 0) + 1);
-    battle.every(DECK_RETRY, (/** @type {Battle} */ b, /** @type {Scheduled} */ sched) => {
-      if (t.mem.deckSeq !== seq || t.alive || t.removed || b.finished) { sched.cancel(); return; }
-      if (!up(owner) || b.time + 1e-9 < t.mem.deckReadyAt || deck.held < 1) return;
-      if (deck.standing().length >= deck.maxDeployed) return;
-      if (b.redeploy(t, { free: false })) {
-        deck.held = Math.max(0, deck.held - 1);
-        sched.cancel();
-      }
-    }, { owner: t });
+    battle.awaitRedeploy(t, (b) => {
+      if (!up(owner) || b.time + 1e-9 < t.mem.deckReadyAt || deck.held < 1) return false;
+      if (deck.standing().length >= deck.maxDeployed) return false;
+      if (!b.redeploy(t, { free: false })) return false;
+      deck.held = Math.max(0, deck.held - 1);
+      return true;
+    });
   };
 
   for (const t of deck.pieces()) {

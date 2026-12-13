@@ -190,11 +190,8 @@ function typewriterKit(t, owner, chess) {
         unit.removed = false;
         const at = battle.time + Math.max(0, num(unit.base.respawnTime) * respawnMul);
         unit.mem.respawnAt = at;
-        battle.every(0.25, (b, sched) => {
-          if (unit.alive || unit.removed) { sched.cancel(); return; }
-          if (b.time + 1e-9 < at || !up(owner)) return;
-          if (b.redeploy(unit, { free: false })) sched.cancel();
-        }, { owner: unit });
+        // in the automatic deployment pass (Battle.awaitRedeploy: one piece of the field per 0.2 s)
+        battle.awaitRedeploy(unit, (b) => b.time + 1e-9 >= at && up(owner) && b.redeploy(unit, { free: false }));
       }, { owner: unit, priority: -10 });
     },
   };

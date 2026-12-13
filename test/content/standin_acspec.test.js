@@ -205,7 +205,7 @@ test('Misery S3 空间的归依 (山 / 锏): nothing at the battle start; knocke
     h.b.kill(u);
     const tk = h.b.time;
     assert.ok(h.runUntil(() => u.alive && u.deployed, 30), `${id}: redeployed`);
-    assert.ok(h.b.time - tk >= 18 - 1e-9 && h.b.time - tk <= 18 + 2 * TICK, `${id}: back after 18 s (${h.b.time - tk})`);
+    assert.ok(h.b.time - tk >= 18 - 1e-9 && h.b.time - tk <= 18 + 0.2 + 2 * TICK, `${id}: back after 18 s (the next 0.2 s deployment pass) (${h.b.time - tk})`);
     // the burst: three ground enemies around her (the held one included); no air unit, nothing two tiles away
     const burst = tagged(h, u, 'acspec:burst');
     assert.deepEqual(new Set(burst.map((c) => c.target)), new Set([diag, above, held]), `${id}: the enemies around her`);

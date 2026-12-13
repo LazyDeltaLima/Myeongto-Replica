@@ -85,16 +85,18 @@ export const RUPTURE_KEY = 'weedy:rupture';
 const RUPTURE_MAX_STEP = 4;
 /** 工程蓄水炮's life when the token carries no `duration` talent (E2: 20 s). */
 const LIFE_FALLBACK = 20;
-/** Seconds between two tries of a cannon to come back (tile busy, DP short, 温蒂 off the field). */
-const RETRY = 0.25;
 const TAG_NITRO = 'weedy:nitro';
 /** `projectile_weedy_s3` `_speed` (温蒂's and the cannon's 液氮炮). */
 const NITRO_SPEED = 8;
 
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** First talent of a normalised token def whose blackboard holds `key` (token talents keep no index). @param {Record<string, any> | null | undefined} def @param {string} key @param {string | null} [not] */
-const tokTalent = (def, key, not = null) => (def?.talents ?? []).find((/** @type {{ bb?: Record<string, any> } | null} */ t) => t && t.bb && t.bb[key] != null && (not == null || t.bb[not] == null)) ?? null;
+/**
+ * First talent of a normalised token def whose blackboard holds `key` (token talents keep no index).
+ * @typedef {{ bb?: Record<string, unknown> } | null} TokTalent
+ * @param {{ talents?: TokTalent[] | null } | null | undefined} def @param {string} key @param {string | null} [not]
+ */
+const tokTalent = (def, key, not = null) => (def?.talents ?? []).find((/** @type {TokTalent} */ t) => t && t.bb && t.bb[key] != null && (not == null || t.bb[not] == null)) ?? null;
 /** Push direction along a unit's facing (knockback[dir]). @param {Unit} u */
 const along = (u) => ({ x: u.fwd[1], y: u.fwd[0] });
 /** On one of the 4 tiles around (周围4格). @param {Unit} a @param {Unit} b */
@@ -239,16 +241,13 @@ function cannonKit(t, owner) {
         const seq = unit.deploySeq;
         battle.after(life, () => { if (unit.alive && unit.deploySeq === seq) battle.retreat(unit, { reason: 'expired', permanent: true, dying: true }); }, { owner: unit });
       }, { owner: unit });
-      // back on its tile after its redeploy time, paying its cost, while 温蒂 is on the field (the piece is kept)
+      // back on its tile after its redeploy time, paying its cost, while 温蒂 is on the field (the piece is kept) — in the
+      // automatic deployment pass (Battle.awaitRedeploy: one piece of the field per 0.2 s)
       battle.on('death', (ctx) => {
         if (ctx.unit !== unit || battle.finished) return;
         unit.removed = false;
         const at = battle.time + Math.max(0, num(unit.base.respawnTime));
-        battle.every(RETRY, (b, sched) => {
-          if (unit.alive || unit.removed) { sched.cancel(); return; }
-          if (b.time + 1e-9 < at || !up(owner)) return;
-          if (b.redeploy(unit, { free: false })) sched.cancel();
-        }, { owner: unit });
+        battle.awaitRedeploy(unit, (b) => b.time + 1e-9 >= at && up(owner) && b.redeploy(unit, { free: false }));
       }, { owner: unit, priority: -10 });
       // 蓄水炮强化 on 温蒂: +sp SP every `interval` s beside her; PUS-X stage 2+: her ATK +atk meanwhile
       let acc = 0;

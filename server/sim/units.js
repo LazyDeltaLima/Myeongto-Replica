@@ -164,6 +164,8 @@ export class Unit {
     this.deployedAt = -Infinity;
     this.deathAt = -Infinity;
     this.respawnAt = Infinity;
+    // a summon piece's wait in the automatic deployment pass (battle/deploy.js awaitRedeploy): true when it deployed it
+    this.redeployTry = /** @type {((battle: import('./Battle.js').Battle) => boolean) | null} */ (null);
     this.deploySeq = 0;         // deployment counter; also the identity of one deployment (content: `seq === u.deploySeq`)
     this.aggroSeq = 0;          // 仇恨 order (the later the more attacked): = deploySeq, except summons of the initial deployment
     this.spawnSeq = 0;

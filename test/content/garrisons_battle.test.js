@@ -615,7 +615,7 @@ test('respawnTimeByBond 144 has no 5% floor (#370): redeployMul is max(0, 1 + re
       assert.equal(u.alive, false);
       approx(u.respawnAt - u.deathAt, 100 * want, `${gid} timer @ ${layers}`);
       if (want === 0) {
-        h.step(2);
+        h.step(7);   // the next deployment pass (one every 0.2 s: battle/deploy.js _autoDeployPass)
         assert.ok(u.alive && u.deployed, `${gid} @ ${layers}: a 0 s timer brings it straight back`);
         assert.equal(h.b.errorCount, 0);
       }

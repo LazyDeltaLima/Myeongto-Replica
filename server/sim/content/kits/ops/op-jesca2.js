@@ -89,8 +89,6 @@ const BOMB_BLAST_FALLBACK = 1.7;
 /** Aura refresh period and buff life (s): the kits' aura convention (a unit leaving the tile loses it within one refresh). */
 const AURA = 0.2;
 const AURA_DUR = 0.25;
-/** How often a waiting shield tries to come back once ready (her on the field, its tile free, DP paid). */
-const RETRY = 0.1;
 const DEF_KEY = 'talent:jesca2:def';
 const SHIELD_SKILL_KEY = 'skill:jesca2:shield';
 const SHIELD_ABNORMAL_KEY = 'jesca2:shield:abnormal';
@@ -179,13 +177,8 @@ function shieldKit(owner, { s1Ext }) {
         t.removed = false;
         t.mem.readyAt = battle.time + Math.max(0, num(t.base.respawnTime) - num(t.mem.respawnCut));
         t.mem.respawnCut = 0;
-        if (t.mem.retry) return;
-        t.mem.retry = battle.every(RETRY, (b, sched) => {
-          const stop = () => { sched.cancel(); t.mem.retry = null; };
-          if (t.alive || t.removed || b.finished) { stop(); return; }
-          if (!up(owner) || b.time + 1e-9 < t.mem.readyAt) return;
-          if (b.redeploy(t, { free: false })) stop();
-        }, { owner: t });
+        // in the automatic deployment pass (Battle.awaitRedeploy: one piece of the field per 0.2 s)
+        battle.awaitRedeploy(t, (b) => up(owner) && b.time + 1e-9 >= t.mem.readyAt && b.redeploy(t, { free: false }));
       }, { owner: t, priority: -10 });
     },
   };

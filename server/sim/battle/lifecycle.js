@@ -149,10 +149,16 @@ export class BattleLifecycle {
       this._phase('units', () => this._tickUnits(dt));
       if (this._pulled.length) this._phase('pulls', () => this._tickPulls());   // battle/displacement.js
       this._compactEnemies();
-      // the automatic skill operations, one pass every AUTO_TRIGGER_INTERVAL s after the units' own ticks (skills.js
-      // autoTrigger; a cast there acts from the next tick, as a tick-rule cast did)
-      if (this.tickCount % this._autoTriggerTicks === 0) this._phase('autoTrigger', () => this._autoTriggerPass());
-      this._phase('redeploy', () => this._checkRedeploys());
+      // the automatic operations, one pass every AUTO_TRIGGER_INTERVAL s after the units' own ticks (the client's
+      // `AutoChessBattleTrigger.AutoTrigger`): first the deployment — one piece at most (battle/deploy.js _autoDeployPass),
+      // none in the pass after a 流形's cast (`m_disableDeployNextFrame`) — then the skills (skills.js autoTrigger; a cast
+      // there acts from the next tick, as a tick-rule cast did)
+      if (this.tickCount % this._autoTriggerTicks === 0) {
+        const skip = this._skipDeployPass;
+        this._skipDeployPass = false;
+        if (!skip) this._phase('redeploy', () => this._autoDeployPass());
+        this._phase('autoTrigger', () => this._autoTriggerPass());
+      }
       this._phase('boss', () => this._bossSync());
       if (this._hooks.tick) this._phase('tickHook', () => this.emit('tick', { dt }));
       this._compactEnemies();

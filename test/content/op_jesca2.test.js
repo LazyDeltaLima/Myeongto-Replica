@@ -192,8 +192,8 @@ test('T1 灵活应变: the shield lasts 50 s (SPT-X stage 3: 60 s), comes back o
     assert.ok(!t.alive, `${label(f)}: no shield while she is down`);
     assert.ok(h.runUntil(() => u.alive, 60), `${label(f)}: she redeploys`);
     const back = h.b.time;
-    assert.ok(h.runUntil(() => t.alive, 0.2), `${label(f)}: the shield with her (charge_token[born])`);
-    assert.ok(h.b.time - back < 0.15, `${label(f)}: at once`);
+    assert.ok(h.runUntil(() => t.alive, 0.3), `${label(f)}: the shield with her (charge_token[born])`);
+    assert.ok(h.b.time - back < 0.25, `${label(f)}: at once — the next deployment pass (one piece every 0.2 s)`);
     assert.equal(u.dir, 'UP');
     done(h);
   }

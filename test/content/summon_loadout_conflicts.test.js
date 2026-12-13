@@ -93,7 +93,7 @@ test('赫默: the medical drone lives its owner\'s withdraw duration (module var
     assert.ok(ops.every((u) => u.skill.activations === 0), 'no cast before the SP is full');
     assert.ok(h.runUntil(() => ops.every((u) => u.skill.activations === 1), 10), 'both cast at full SP');
     const drones = ops.map((u) => summons(h, u, DRONE)[0]);
-    assert.ok(drones.every((d) => d.alive), 'both drones back on the field');
+    assert.ok(h.runUntil(() => drones.every((d) => d.alive), 0.5), 'both drones back on the field (one per 0.2 s deployment pass)');
     assertLifetimes(h, drones, lo.map(life));
     done(h);
   }

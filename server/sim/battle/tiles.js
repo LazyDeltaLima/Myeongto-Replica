@@ -180,7 +180,7 @@ export class BattleTiles {
   }
 
   /**
-   * The tile an ally that left the field lies and comes back on (redeploy, _checkRedeploys): its home, its piece's board
+   * The tile an ally that left the field lies and comes back on (redeploy, _autoDeployPass): its home, its piece's board
    * position — wherever it fell. Checked against the official client: `AutoChessBattleUtil.DestroyEntityToDummy` puts the
    * 倒地干员 on the piece's `ChessInst.pos` and `AutoChessBattleTrigger._AutoDeploy` deploys on that dummy's tile. Only a
    * 突袭 landing moves the position (moveBoardPos); a 【移动】 does not, so an operator knocked out away from home after one
@@ -298,7 +298,7 @@ export class BattleTiles {
 
   /**
    * constants.js DOWN_STATE of a down operator: its timer runs, or it waits for its tile / the DP — the same checks as
-   * _checkRedeploys (a living unit or another body on its rest tile). No ally may take the tile it lies on (downOn), so
+   * _redeployOp (a living unit or another body on its rest tile). No ally may take the tile it lies on (downOn), so
    * WAIT_TILE is a safeguard only.
    * @param {Unit} u
    * @this {Battle}

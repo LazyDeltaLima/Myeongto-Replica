@@ -70,7 +70,8 @@
 // (`dockSkillSummons`; the tile stays reserved) and takes the field there each time the owner's skill gives one
 // (`releaseSkillSummon`; PRTS "若战场区初始部署有召唤物，若召唤物在战斗期间退场，将在满足条件后立即原地再部署1个"): one
 // in stock at most ("最多可库存1个"), after the token's redeploy time once it left, free [ASSUMED: no DP], never while
-// its owner is off the field — a stocked one deploys as soon as the owner is back. A skill's summon or a device
+// its owner is off the field — a stocked one deploys in the first deployment pass after the owner is back (every
+// return goes through the engine's automatic deployment, one piece of the field per 0.2 s pass: Battle.awaitRedeploy). A skill's summon or a device
 // (凯瑟琳) that was not placed never appears (the hidden 待部署区 deploys nothing by itself), nor does 海嗣; 缪尔赛思's
 // 流形 still comes as 援军 on a tactical point (above), while 伺夜's 狼群 comes only where the player placed it.
 // Fallbacks (only while the summoner still uses the generic kit — a hand-authored kit takes over): skill summons
@@ -325,7 +326,8 @@ function burst(battle, unit, { grid, amount = 0, type = 'phys', stun = 0, hits =
 
 /**
  * Redeploy a placeable token after it was killed (and optionally after it expired), like operators: `delay` s later,
- * on its own tile, paying its DP cost, while its operator stands. Tokens are otherwise removed for good by the engine — the piece is kept
+ * on its own tile, paying its DP cost, while its operator stands — in the automatic deployment pass (Battle.awaitRedeploy:
+ * one piece a pass, in the board pieces' order). Tokens are otherwise removed for good by the engine — the piece is kept
  * (`removed = false`) so its hooks survive and `battle.redeploy` accepts it.
  * @param {Battle} battle
  * @param {Unit} unit
@@ -341,14 +343,12 @@ function enableRespawn(battle, unit, { delay, onExpire = false, unlessManaged = 
     unit.removed = false;
     unit.mem.respawnAt = battle.time + d;
     unit.mem.cardBack = r === 'expired';   // a card in the hand again: it holds no tile (Battle.isReservedTile)
-    battle.every(0.25, (b, sched) => {
-      if (unit.alive || unit.removed) { sched.cancel(); return; }
+    battle.awaitRedeploy(unit, (b) => {
       // never while its operator is off the field: the card is out of the hand until the operator stands again (the client's
       // TokenCard `m_hostIsAlive`). `endsWithOwner`: a tactician's 援军, which her redeploy brings back (ensureReinforcement)
-      if (unit.ownerUnit && !unit.ownerUnit.alive) { if (endsWithOwner) sched.cancel(); return; }
-      if (b.time + 1e-9 < unit.mem.respawnAt) return;
-      if (b.redeploy(unit, { free: false })) sched.cancel();
-    }, { owner: unit });
+      if (unit.ownerUnit && !unit.ownerUnit.alive) { if (endsWithOwner) b.awaitRedeploy(unit, null); return false; }
+      return b.time + 1e-9 >= unit.mem.respawnAt && b.redeploy(unit, { free: false });
+    });
   }, { owner: unit, priority: -10 });
 }
 
@@ -375,8 +375,6 @@ function bindToOwnerSkill(battle, unit, { dying }) {
 // user settled after playtest #6, the placed piece of a skill's summon also deploys once, for free, at the battle
 // start; false = the playtest #4 reading (it comes with the skill). Re-exported for content and tests.
 export { SKILL_SUMMON_START_DEPLOY };
-/** Seconds between two tries of a docked piece whose tile is busy / whose redeploy time is still running. */
-const DOCK_RETRY = 0.5;
 
 /**
  * How the owner's loadout makes a board summon piece of a manually deployable summon (owner-loadout `sources`):
@@ -412,51 +410,45 @@ function dockSkillSummons(battle) {
       if (ctx.unit !== u || battle.finished) return;
       u.removed = false;
       u.mem.readyAt = battle.time + Math.max(0, num(u.base.respawnTime, 0));
-      deployDocked(battle, u);
+      dockWait(battle, u);
     }, { owner: u, priority: -10 });
-    // the owner back on the field with one in stock: the condition of the PRTS redeploy is met at once
-    battle.on('deploy', (ctx) => {
-      if (ctx.unit === u.ownerUnit && !battle.finished) deployDocked(battle, u);
-    }, { owner: u });
   }
 }
 
 /**
- * Deploy a docked piece on its tile when its owner holds one and it is ready; retried while it waits. Not while the
- * owner is off the field [ASSUMED: as in the base game, a summon is deployed only while its owner stands] — the stock
- * stays, and the piece deploys as soon as the owner is back (its `deploy` hook, dockSkillSummons).
+ * A docked piece off the field waits in the automatic deployment pass (Battle.awaitRedeploy — one piece a pass, the
+ * client's `_TryDeployAvailableCharacter`): it deploys on its tile, free, once its owner holds one and it is ready. Not
+ * while the owner is off the field [ASSUMED: as in the base game, a summon is deployed only while its owner stands] —
+ * the stock stays, and the piece deploys in the first pass after the owner is back.
  * @param {Battle} battle @param {Unit} u
  */
-function deployDocked(battle, u) {
-  const stock = u.ownerUnit?.mem.summonStock;
-  if (!stock || !(stock[u.defId] > 0) || u.alive || u.removed || battle.finished || !u.ownerUnit.alive) return false;
-  const wait = u.mem.readyAt - battle.time;
-  if (wait > 1e-9 || !battle.redeploy(u, { free: true })) {
-    if (!u.mem.dockRetry) {
-      u.mem.dockRetry = true;
-      battle.after(Math.max(wait, DOCK_RETRY), () => { u.mem.dockRetry = false; deployDocked(battle, u); }, { owner: u });
-    }
-    return false;
-  }
-  stock[u.defId]--;
-  battle.fx('summon', { x: u.x, y: u.y, id: u.id, token: u.defId });
-  return true;
+function dockWait(battle, u) {
+  // a kit that returns the piece its own way (白铁's devices: kits/ops/op-ironmn.js deviceReturn) keeps its wait
+  if (u.alive || u.removed || battle.finished || u.redeployTry) return;
+  battle.awaitRedeploy(u, (b) => {
+    const stock = u.ownerUnit?.mem.summonStock;
+    if (!stock || !(stock[u.defId] > 0) || !u.ownerUnit?.alive || b.time + 1e-9 < u.mem.readyAt) return false;
+    if (!b.redeploy(u, { free: true })) return false;
+    stock[u.defId]--;
+    b.fx('summon', { x: u.x, y: u.y, id: u.id, token: u.defId });
+    return true;
+  });
 }
 
 /**
  * The owner's skill gives it one `tokenId` ("获得一个医疗无人机"; at most `cap` in stock — "最多可库存1个"): its placed
- * piece takes the field on its own tile now, or as soon as it is ready (the previous one still up / just gone).
- * Returns the piece deployed now, else null — also when the player placed none (the summon then never appears).
+ * piece takes the field on its own tile in the next deployment pass (the card is ready: Battle._autoDeployPass, one
+ * piece a pass), or as soon as it is ready (the previous one still up / just gone). Nothing when the player placed none
+ * (the summon then never appears).
  * @param {Battle} battle @param {Unit | null} owner @param {string} tokenId @param {{ cap?: number }} [opts]
  */
 export function releaseSkillSummon(battle, owner, tokenId, { cap = 1 } = {}) {
-  if (!owner) return null;
+  if (!owner) return;
   const pieces = battle.allyUnits.filter((t) => t.kind === 'token' && t.defId === tokenId && t.ownerUnit === owner && t.mem.docked);
-  if (!pieces.length) return null;
+  if (!pieces.length) return;
   const stock = owner.mem.summonStock || (owner.mem.summonStock = {});
   stock[tokenId] = Math.min(Math.max(1, Math.floor(num(cap, 1))), (stock[tokenId] || 0) + 1);
-  for (const p of pieces) if (deployDocked(battle, p)) return p;
-  return null;
+  for (const p of pieces) if (!p.redeployTry) dockWait(battle, p);
 }
 
 /** @param {Battle} battle @param {number} r @param {number} c */
@@ -1034,30 +1026,7 @@ function wolfPack(bb, raw, def) {
  * `AutoChessBattleTrigger._GetMlyssTokenToGridPosPriority` (lower first): a board tile up / right of the 流形's tile by
  * its row and column distance, the column weighted by the row count; one down / left of it counts from the field's edge
  * (row + rows, column + columns) — formula as the client computes it.
- */
-/**
- * `AutoChessBattleDataModel._LoadBattleChessInsts` sorts `battleChessInsts` with `ChessInst.CompareTo` (official client):
- * characters before tokens, then by column — in a boss battle (`inBossBattleState`) the one farther from the field's
- * left / right boundary column first, then — and otherwise — the lower column first, then the higher row (the top) first:
- * our deployment order (battle/lifecycle.js). The boundary column (`AutoChessMapAreaManager.mapLRBoundaryCol`, the
- * level's `player_map_lr_boundary_col`: 10 on every act2autochess map) is the mirror axis of our boss field
- * (battle/players.js: column c ↔ STAGE_COLS − 1 − c). < 0: `a` comes first. Sorted once, before the battle: a position a
- * 突袭 landing moves later (Battle.moveBoardPos) changes no order, so it reads prepR / prepC.
- */
-const LR_BOUNDARY_COL = 10;
-/** @param {Unit} a @param {Unit} b @param {boolean} boss */
-function chessInstOrder(a, b, boss) {
-  if (a.prepC !== b.prepC) {
-    if (boss) {
-      const da = Math.abs(a.prepC - LR_BOUNDARY_COL), db = Math.abs(b.prepC - LR_BOUNDARY_COL);
-      if (da !== db) return db - da;
-    }
-    return a.prepC - b.prepC;
-  }
-  return b.prepR - a.prepR;
-}
-
-/** @param {number} tr @param {number} tc @param {number} r @param {number} c @param {number} rows @param {number} cols */
+ * @param {number} tr @param {number} tc @param {number} r @param {number} c @param {number} rows @param {number} cols */
 function manifoldPriority(tr, tc, r, c, rows, cols) {
   const x = tr - r > 0 ? r + rows : tr - r;
   const y = (tc - c > 0 ? c + cols : tc - c) * rows;
@@ -1069,7 +1038,7 @@ function manifoldPriority(tr, tc, r, c, rows, cols) {
  * _GetMlyssCopiedTargetInstId`): among the operators of the battle map (`battleChessInsts` characters — on the field
  * or not, knocked out, 缪尔赛思 herself too, and on a shared field every player's: the client filters no player), the one
  * whose board tile (`ChessInst.pos`: homeR / homeC) has the lowest manifoldPriority from the 流形's tile (the map's
- * width and height: a wide field's widened columns), the first in `battleChessInsts`' order on a tie; kept for that tile
+ * width and height: a wide field's widened columns), the first in `battleChessInsts`' order (Battle.chessInstCompare) on a tie; kept for that tile
  * for the whole battle (`mlyssCopiedChessUid2CopiedChessInstId`: a 流形 on that tile again copies the same one). Null
  * with no operator. The token's skill buff (`mlyss_wtrman_s_begin`, ON_ENTITY_WILL_OVERLAP) copies whatever card is
  * built on it, from the card's snapshot, with no filter — 缪尔赛思 too.
@@ -1080,12 +1049,11 @@ export function manifoldCopyTarget(battle, unit) {
   const key = unit.tileR * COLS + unit.tileC;
   if (memo.has(key)) return memo.get(key);
   const cols = battle.wide ? STAGE_COLS + wideShift(battle.wide) : STAGE_COLS;
-  const boss = battle.kind === 'boss' || battle.kind === 'hidden';
   let best = null, bp = Infinity;
   for (const a of battle.allyUnits) {
     if (a.kind !== 'op') continue;
     const p = manifoldPriority(unit.tileR, unit.tileC, a.homeR, a.homeC, ROWS, cols);
-    if (p < bp || (p === bp && chessInstOrder(a, /** @type {Unit} */ (best), boss) < 0)) { best = a; bp = p; }
+    if (p < bp || (p === bp && battle.chessInstCompare(a, /** @type {Unit} */ (best)) < 0)) { best = a; bp = p; }
   }
   if (best) memo.set(key, best);
   return best;
@@ -1209,15 +1177,19 @@ function manifold(bb, raw, def) {
       // autoTrigger): not running — cast as soon as it may, no condition (`_DoDefaultCheck` + `UseSkill`); running and not
       // copied yet (no `mlyssWtrmanTransformBuff`) — copy (`_TryUsingMlyssWtrmanSkill`: a dummy of the target's card built
       // on the 流形's tile), which counts as a cast. So the copy comes BLOCK_SKILL_TICK passes after the cast. The client
-      // also skips the next pass's deployment after the cast (`m_disableDeployNextFrame`): this engine deploys in the pass
-      // only 望's stones, not held back here.
+      // also skips the next pass's deployment after the cast (`m_disableDeployNextFrame`: Battle `_skipDeployPass`,
+      // battle/lifecycle.js step).
       // The skill lasts the data's `duration` (20 s: the skill buff mlyss_wtrman_s_begin is LIMITED, durationKey
       // `duration`) unless the copy's switch ends it first (MANIFOLD_SWITCH); a copied 流形 that casts again (its SP
       // refilled) copies nothing and runs out its 20 s.
       kind: 'duration', trigger: 'MLYSS_WTRMAN', spType: 'time', spCost, initSp,
       autoTrigger({ battle, unit, skill }) {
         if (unit.mem.noCopy || unit.mem.mlyssClone) return false;
-        if (!skill.active) return skill.canAutoCast && skill.activate('MLYSS_WTRMAN');
+        if (!skill.active) {
+          if (!(skill.canAutoCast && skill.activate('MLYSS_WTRMAN'))) return false;
+          battle._skipDeployPass = true;
+          return true;
+        }
         if (unit.mem.copy || unit.mem.mlyss) return false;
         const t = manifoldCopyTarget(battle, unit);
         if (!t) return false;

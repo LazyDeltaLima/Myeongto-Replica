@@ -561,7 +561,7 @@ test('fallbacks for generic summoners: 赫默 placed drone on skill, 夕 小自�
   assert.ok(h.runUntil(() => !h.unit(3).alive, 12), 'its 10 s');
   h.unit('test_guard').hp = 500;
   assert.ok(h.runUntil(() => hm.skill.activations >= 1, 40));
-  h.step();
+  h.step(6);   // the next deployment pass (one piece every 0.2 s: battle/deploy.js _autoDeployPass)
   assert.ok(h.b.allyUnits.some((u) => u.defId === TOKEN_IDS.healDrone && u.alive && u.ownerUnit === hm && u.tileR === 11 && u.tileC === 3), 'drone deployed on its tile');
   // 夕 (generic): 小自在 near the first target
   const h2 = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, kits: { chess_char_5_12_a: genericKit }, units: [{ chessId: 'chess_char_5_12_a', row: 10, col: 3 }], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }], autoFinish: false, timeLimit: 30 });

@@ -88,7 +88,7 @@ test('巫恋: the placed 诅咒娃娃 deploys once at the start, then appears on
   assert.equal(doll.alive, false, 'no second doll before S2');
   sh.skill.sp = sh.skill.spCost;
   sh.skill.activate('test', { free: true });
-  h.step();
+  h.step(6);   // the next deployment pass (one piece every 0.2 s: battle/deploy.js _autoDeployPass)
   assert.equal(doll.alive, true);
   assert.deepEqual([doll.tileR, doll.tileC], [10, 6]);
   const t0 = doll.deployedAt;
@@ -196,9 +196,9 @@ test('巫恋 leaves ⇒ her doll leaves (PRTS 诅咒娃娃 备注); 赫默 leave
   checkInvariants(g.b);
 });
 
-test('a stocked summon takes the field as soon as its owner is back (PRTS "满足条件后立即原地再部署1个"; playtest #6 review)', REAL, () => {
+test('a stocked summon takes the field in the first deployment pass after its owner is back (PRTS "满足条件后立即原地再部署1个"; playtest #6 review)', REAL, () => {
   const cast = (h, id) => { const u = h.unit(id); u.skill.sp = u.skill.spCost; u.skill.activate('test', { free: true }); h.step(); return u; };
-  // 赫默: S2 while the drone stands ⇒ one in stock; knocked out, the drone runs out; she redeploys ⇒ the drone at once
+  // 赫默: S2 while the drone stands ⇒ one in stock; knocked out, the drone runs out; she redeploys ⇒ the drone in the next pass
   const g = makeBattle({
     defs: { chess: { test_guard: guard() } },
     units: [{ chessId: SILENCE, row: 10, col: 3, uid: 1 }, { chessId: 'test_guard', row: 10, col: 4, uid: 2 }, { kind: 'token', tokenId: TOKEN_IDS.healDrone, ownerUid: 1, row: 11, col: 4, uid: 3 }],
@@ -215,8 +215,8 @@ test('a stocked summon takes the field as soon as its owner is back (PRTS "满�
   g.run(8);
   assert.equal(drone.alive, false, 'nothing while 赫默 is down');
   assert.ok(g.b.redeploy(hm, { free: true }), '赫默 back on her tile');
-  g.step();
-  assert.equal(drone.alive, true, 'the stocked drone deploys at once');
+  g.step(6);   // the next deployment pass (one piece every 0.2 s: battle/deploy.js _autoDeployPass)
+  assert.equal(drone.alive, true, 'the stocked drone deploys in the first pass after her return');
   assert.deepEqual([drone.tileR, drone.tileC], [11, 4]);
   assert.equal(hm.mem.summonStock[TOKEN_IDS.healDrone], 0, 'stock used');
   checkInvariants(g.b);
@@ -235,7 +235,7 @@ test('a stocked summon takes the field as soon as its owner is back (PRTS "满�
   assert.equal(doll.alive, false, 'the doll leaves with 巫恋');
   h.run(8);
   assert.ok(h.b.redeploy(sh, { free: true }));
-  h.step();
-  assert.equal(doll.alive, true, 'the stocked doll deploys as soon as 巫恋 is back');
+  h.step(6);   // the next deployment pass (one piece every 0.2 s: battle/deploy.js _autoDeployPass)
+  assert.equal(doll.alive, true, 'the stocked doll deploys in the first pass after 巫恋 is back');
   checkInvariants(h.b);
 });

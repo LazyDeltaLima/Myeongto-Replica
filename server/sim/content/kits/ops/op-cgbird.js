@@ -55,8 +55,6 @@ const S3 = 'skchr_cgbird_3';
 export const PHANTOM = 'token_10003_cgbird_bird';
 /** PRTS 转瞬即逝的幻影 备注 "幻影的持有上限为3个" (no blackboard key). */
 export const PHANTOM_HOLD_CAP = 3;
-/** Seconds between two tries of a fallen 幻影 to come back (tile busy, DP short, none held). */
-const RETRY = 0.25;
 
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
@@ -148,11 +146,13 @@ export default {
             if (!mine(t) || ctx.reason !== 'killed' || battle.finished) return;
             t.removed = false; // the piece stays (Battle.redeploy accepts it; its hooks are kept)
             const at = battle.time + Math.max(0, num(t.base.respawnTime));
-            battle.every(RETRY, (b, sched) => {
-              if (t.alive || t.removed || b.finished) { sched.cancel(); return; }
-              if (b.time + 1e-9 < at || !((unit.mem.phantomStock ?? 0) > 0) || !up(unit)) return;
-              if (b.redeploy(t, { free: false })) { unit.mem.phantomStock--; sched.cancel(); }
-            }, { owner: unit });
+            // in the automatic deployment pass (Battle.awaitRedeploy: one piece of the field per 0.2 s)
+            battle.awaitRedeploy(t, (b) => {
+              if (b.time + 1e-9 < at || !((unit.mem.phantomStock ?? 0) > 0) || !up(unit)) return false;
+              if (!b.redeploy(t, { free: false })) return false;
+              unit.mem.phantomStock--;
+              return true;
+            });
           }, { owner: unit });
         } },
       ],

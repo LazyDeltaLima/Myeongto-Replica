@@ -91,7 +91,8 @@ the players' fields deploy side by side: the i-th operators of all players come 
 the summons the same way, and the summons rank after the operators of all players **[ASSUMED]** (PRTS describes one
 field — units deploy one after another with a fixed delay from the battle start — and "两处阵地将前后拼接为一处阵地"). Register hooks before the first step (e.g. `opts.setup(battle)` or right after `new Battle`).
 
-**Tick order:** scheduled callbacks → spawns → DP → units → auto-trigger pass → auto-redeploys →
+**Tick order:** scheduled callbacks → spawns → DP → units → every 0.2 s the automatic operations (one piece's
+deployment, then the skill casts) →
 boss pool sync → `tick` hook → release hooks/timers of units removed this tick (§1.4) → `time += TICK` → end checks.
 The units phase is the official client's object tick (`BattleController.OnTick`: the tweens, then
 `ObjectManager.OnFixedUpdate`): first every enemy's block slide, then every unit alive as the pass starts — enemies,
@@ -105,7 +106,7 @@ each enemy after its own tick and as another unit pushes, pulls, teleports or hi
 **Knocked-out operators** (PRTS 卫戍协议/帮助 §作战阶段 单位部署; player report F5 after 0.1.0): "干员退场后…原地留下一个
 “倒地干员”…满足再部署条件时，移除场上的该倒地干员并自动部署至该位置" — an operator knocked out (`isDown`) lies on its home
 (`unit.homeR` / `homeC`, its piece's board position; `restTile`, b.snap `down` carries it), wherever it fell, and its redeploy
-— the timed one (`_checkRedeploys`: timer done, tile free, DP ≥ cost), 不屈's, 阿戈尔's — comes back there. Checked against the
+— the timed one (`_autoDeployPass`: timer done, tile free, DP ≥ cost — one piece per 0.2 s pass), 不屈's, 阿戈尔's — comes back there. Checked against the
 official client (`AutoChessBattleUtil.DestroyEntityToDummy` lays the body on `ChessInst.pos`, `AutoChessBattleTrigger._AutoDeploy`
 deploys on its tile). A 突袭 landing moves that position first (`Battle.moveBoardPos`, the client's
 `ChessMapInfo.ReqChangePositionInBattle`) — the body lies where the member landed, and the tile it left is free — unless the
@@ -145,11 +146,11 @@ its loadout's `skillIndex` / `moduleId` and no equipment (the copies' items went
 Token pieces: `{ kind:'token', tokenId, ownerUid, row, col, dir? }` — the manually deployable summons the player placed
 (data `placeable`, PRTS 卫戍协议/帮助 §战斗部署; user playtest #6). A piece marks the tile its summon deploys on: a talent
 summon the owner holds from the start (狼群, 海嗣, 流形, 凯瑟琳's 爬行号·防护单元 — facing the operator it shields) deploys
-with the board (望's 棋子 too: a used one comes back to its prep tile through the token redeploy, one per 0.2 s, and the stones in
+with the board (望's 棋子 too: a used one comes back to its prep tile through the deployment pass, one piece of the field per 0.2 s, and the stones in
 her hand only feed those returns — client `AutoChessBattleTrigger._TryDeployAvailableCharacter`, kits/ops/op-wang.js); a skill's summon (赫默 S2 医疗探机, 巫恋 S2 诅咒娃娃, "获得一个…") deploys once at the battle start, free
 and regardless of the holding (PRTS §作战阶段 "所有手动部署的召唤物，无视所属干员的持有状态…作战开始时立即部署一次"), then
-waits on its tile and takes the field there each time the skill gives one (stock ≤ 1, after the token's redeploy time
-once it left, free; never while its owner is off the field [ASSUMED] — a stocked one deploys as soon as the owner is
+waits on its tile and takes the field there (the next deployment pass) each time the skill gives one (stock ≤ 1, after the token's redeploy time
+once it left, free; never while its owner is off the field [ASSUMED] — a stocked one deploys in the first pass after the owner is
 back; the doll also leaves when 巫恋 leaves, the drone stays when 赫默 leaves: PRTS token 备注). The summons that
 "不会受到攻击" and leave after a fixed time (医疗探机, 诅咒娃娃, 海嗣) take no damage and no heal: their entity category
 TRAP_OR_ITEM (data `trapCategory`) keeps every enemy selection, tile and category-1 heal off them (targeting.js

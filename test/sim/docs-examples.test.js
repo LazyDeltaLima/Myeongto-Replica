@@ -87,7 +87,7 @@ test('SIM.md example 5: 赫默 brings her placed medical drone onto its tile; it
   assert.equal(drone.alive, false, 'its 10 s');
   h.unit('t_guard').hp = 1000;
   h.runUntil(() => u.skill.activations === 1, 60);
-  h.step();
+  h.step(6);   // the next deployment pass (one piece every 0.2 s: battle/deploy.js _autoDeployPass)
   assert.ok(drone.alive && drone.tileR === 11 && drone.tileC === 4);
   assert.equal(drone.profile.dmgType, 'heal');
   h.run(10.1);

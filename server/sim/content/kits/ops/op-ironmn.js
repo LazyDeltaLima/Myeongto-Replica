@@ -100,8 +100,6 @@ const CRAB_SPLASH = 1.1;
 const CRAB_SPEED = 10;
 /** Statuses 铁钳号·原型机 is immune to (PRTS 备注: 晕眩 寒冷 冻结 浮空 束缚 沉默 沉睡免疫). */
 const CRAB_IMMUNE = new Set(['stun', 'cold', 'freeze', 'levitate', 'bind', 'silence', 'sleep']);
-/** Seconds between two tries of a device waiting to come back (timer, stock, DP, tile). */
-const RETRY = 0.25;
 
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
@@ -176,25 +174,19 @@ export function deviceReturn(battle, dev, owner, { onLeave = null, costOf = null
     if (owner.alive && onLeave) onLeave(dev);
     dev.removed = false;   // the piece stays its tile's (content/tokens.js enableRespawn): back there later
     const at = battle.time + Math.max(0, num(dev.base.respawnTime));
-    const seq = (dev.mem.returnSeq ?? 0) + 1;
-    dev.mem.returnSeq = seq;
-    const tryBack = () => {
-      if (battle.finished || dev.alive || dev.removed || dev.mem.returnSeq !== seq) return;
+    // in the automatic deployment pass (Battle.awaitRedeploy: one piece of the field per 0.2 s)
+    battle.awaitRedeploy(dev, (b) => {
       const st = deviceState(owner);
-      if (battle.time + 1e-9 >= at && up(owner) && st.stock > 0) {
-        const cost = Math.max(0, costOf ? costOf(dev) : num(dev.base.cost));
-        const ps = battle.getPlayer(dev.ownerId);
-        if (ps && ps.dp + 1e-9 >= cost && battle.redeploy(dev, { free: true })) {
-          ps.dp = Math.max(0, ps.dp - cost);
-          st.stock--;
-          battle.fx('summon', { x: dev.x, y: dev.y, id: dev.id, src: owner.id });
-          if (onBack) onBack(dev);
-          return;
-        }
-      }
-      battle.after(Math.max(RETRY, at - battle.time), tryBack, { owner: dev });
-    };
-    battle.after(Math.max(0, at - battle.time), tryBack, { owner: dev });
+      if (b.time + 1e-9 < at || !up(owner) || !(st.stock > 0)) return false;
+      const cost = Math.max(0, costOf ? costOf(dev) : num(dev.base.cost));
+      const ps = b.getPlayer(dev.ownerId);
+      if (!ps || ps.dp + 1e-9 < cost || !b.redeploy(dev, { free: true })) return false;
+      ps.dp = Math.max(0, ps.dp - cost);
+      st.stock--;
+      b.fx('summon', { x: dev.x, y: dev.y, id: dev.id, src: owner.id });
+      if (onBack) onBack(dev);
+      return true;
+    });
   }, { owner: dev, priority: -10 });
 }
 

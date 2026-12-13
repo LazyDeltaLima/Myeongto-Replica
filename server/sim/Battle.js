@@ -186,6 +186,10 @@ export class Battle {
     this.allyUnits = [];
     /** @type {import('./units.js').Unit[]} deployed allies in the operations pass order (battle/lifecycle.js _autoTriggerPass) */
     this._chars = [];
+    /** @type {import('./units.js').Unit[]} battle/deploy.js _autoDeployPass's scratch list */
+    this._deployCands = [];
+    /** the client's `m_disableDeployNextFrame`: the next pass deploys nothing (a 流形 cast — content/tokens.js; lifecycle.js step) */
+    this._skipDeployPass = false;
     /** @type {import('./units.js').Unit[]} every unit in the client's `UnitManager._allUnits` order: appended as it is born,
      * taken out as it is recycled (battle/deploy.js _deploy, _unregister; spawns.js spawnEnemy, summons.js spawnDevice) */
     this._allUnits = [];
