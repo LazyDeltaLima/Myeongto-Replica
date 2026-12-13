@@ -11,6 +11,12 @@ export const UNPLAYED_LOCAL = Object.freeze({
   // fired only by the manual early close while overloaded (BurstCastSkill `_burstOnOverload`), which the auto battle never does
   ...Object.fromEntries(['02', '03', '04', '05'].flatMap((i) => [[`full_${i}`, `hit_02_02_${i}`], [`melee_${i}`, `hit_02_02_${i}`], [`full_${i}`, `trail_02_${i}`]]
     .map(([p, n]) => [`projectile_chr_horn_s2_${p}|horn_skill_02_${n}`, "ok: 号角 S2's Full Burst shot (rules/fx.md 「투사체 정지 이펙트·스킬 투사체 명중」): never in the auto battle"]))),
+  // 司霆惊蛰 (自选 pick, 2026-12-13)
+  'leizi2_t_0|leizi2_fengwei_buff_01': "todo: 司霆惊蛰 (a 2026-12-13 pick): her kit's events are not wired to this row yet (the maintainer's to-do list: the picks' effect pass) — her talent buff's effect",
+  'char_1043_leizi2/Modes/S2/Body/Attack|leizi2_skill_02_range_line': "todo: 司霆惊蛰 (a 2026-12-13 pick): her kit's events are not wired to this row yet (the maintainer's to-do list: the picks' effect pass) — S2's attack range line",
+  'projectile_char_leizi2_s3|leizi2_skill_03_hit_trail_up': "todo: 司霆惊蛰 (a 2026-12-13 pick): her kit's events are not wired to this row yet (the maintainer's to-do list: the picks' effect pass) — S3's current, its upward trail at the hit",
+  'projectile_char_leizi2_t_1[start]|leizi2_talent_02_hit_02': "todo: 司霆惊蛰 (a 2026-12-13 pick): her kit's events are not wired to this row yet (the maintainer's to-do list: the picks' effect pass) — 明断's strike as it starts",
+  'projectile_char_leizi2_t_1|leizi2_talent_02_hit': "todo: 司霆惊蛰 (a 2026-12-13 pick): her kit's events are not wired to this row yet (the maintainer's to-do list: the picks' effect pass) — 明断's strike as it lands",
 });
 
 // The client-only rows whose prefab is extracted nowhere (tools/fx-wiring-report.mjs `foreign`: it sits in another bundle or a

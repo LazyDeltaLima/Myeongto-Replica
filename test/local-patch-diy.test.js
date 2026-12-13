@@ -45,7 +45,9 @@ const PICKS = [...Object.values(CHAR), 'char_1052_kalts2', 'char_4231_clemnt', '
   // 娜仁图亚, 澄闪, 死芒, 伊芙利特 (2026-11-29): picks of both seasons
   'char_4138_narant', 'char_377_gdglow', 'char_450_necras', 'char_134_ifrit',
   // 莫菲丝 (2026-12-02): a pick of both seasons, CN-only so far
-  'char_4152_morphs'];
+  'char_4152_morphs',
+  // 司霆惊蛰, 止颂, 左乐 (2026-12-13): picks of both seasons
+  'char_1043_leizi2', 'char_4011_lessng', 'char_4121_zuole'];
 /** The picks 盟约 offers: PICKS less its own chess (test/helpers/seasonPicks.js). */
 const HERE = seasonPicks(CHESS);
 const STONE = 'token_10064_wang_stone1';

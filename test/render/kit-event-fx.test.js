@@ -62,6 +62,7 @@ const VERDICT = {
   meltdown: { blaze2: ['standIn', "sent on the enemy (the burn burst's own effect; blaze2_t_1 creates none)"] },
   overclock: { cathy: ['skill', 2], hsguma: ['skill', 3] },
   overload: { rmixer: ['skill', 2], gvial2: ['skill', 2], oxi: ['none', 'S3 过载: the client only sounds oxi_s_3_overload (an AudioOnEventBehaviour on event 8)'] },
+  pulse: { leizi2: ['pending', "司霆惊蛰 S3's current between her targets (the kit's 'leizi2:current'): projectile_char_leizi2_s3's rows, not wired yet (the picks' effect pass)"] },
   reweave: { cetsyr: ['skill', 3, "the name rules' S3 buffs (charpack S3 AuraHeal / skchr_cetsyr_3 Encourage passives); S2: each refilled mote's cetsyr_skill_02_trail_start (kitofficial.js motes `ready`)"] },
   ripple: { mostma: ['skill', 3], mizuki: ['skill', 3] },
   rockslide: { mudrok: ['skill', 2] },

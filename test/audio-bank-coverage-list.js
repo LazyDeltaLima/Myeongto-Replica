@@ -97,4 +97,18 @@ export const UNSOUNDED = {
     'ON_CUSTOM_TRIGGER.mcnist_shield_advance': "none: not hers — the enemy's 屏障 (buff enemy_mcnist_shield / _advance PlayAudio)",
     'ON_CUSTOM_TRIGGER.mcnist_shield_break_advance': "none: not hers — the enemy's 屏障 (buff enemy_mcnist_shield / _advance PlayAudio)",
   },
+  // 司霆惊蛰, 止颂, 左乐 (2026-12-13): joined with their effects; their sounds are wired in a pass of their own
+  char_1043_leizi2: {
+    'ON_PROJECTILE_STOP.projectile_char_leizi2_t_1': "todo: the 2026-12-13 picks' sound pass has not wired it yet (her kit's events carry no `k` for it): 明断's strike lands (op-leizi2.js cast 'lightning')",
+    'ON_BUFF_START.leizi2_t_1[s1]': "todo: the 2026-12-13 picks' sound pass has not wired it yet (her kit's events carry no `k` for it): S1's cast",
+    'ON_BUFF_START.leizi2_t_1[s2]': "todo: the 2026-12-13 picks' sound pass has not wired it yet (her kit's events carry no `k` for it): S2's cast",
+    'ON_CUSTOM_TRIGGER.leizi2_skill_03_hit[audio]': "todo: the 2026-12-13 picks' sound pass has not wired it yet (her kit's events carry no `k` for it): an S3 attack's hit",
+    'ON_BUFF_START.leizi2_s3_hit[audio]': "todo: the 2026-12-13 picks' sound pass has not wired it yet (her kit's events carry no `k` for it): an S3 attack's hit",
+  },
+  char_4011_lessng: {
+    'ON_BUFF_START.lessng_s3_special_audio': "todo: the 2026-12-13 picks' sound pass has not wired it yet (her kit's events carry no `k` for it): S3 cast under a 异常状态 (op-lessng.js S3 onStart)",
+  },
+  char_4121_zuole: {
+    'ON_BUFF_SHOW_EFFECT.zuole_skill_3_shield': "todo: the 2026-12-13 picks' sound pass has not wired it yet (her kit's events carry no `k` for it): S3's barrier (op-zuole.js gainS3Barrier)",
+  },
 };

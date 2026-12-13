@@ -176,4 +176,11 @@ export const UNPLAYED = {
   char_4165_ctrail: {
     Attack_Down: "none: her Default attack has no `_downAnimKey`; in S1 / S2 the `_downAnimKey` Attack_Down goes through the mode's pair to Skill_Down_Loop / Skill_Down_2_Loop, which the renderer plays",
   },
+  // 司霆惊蛰, 止颂 (the 2026-12-13 picks)
+  char_1043_leizi2: {
+    Skill_1_End: "todo: D — S1 has no mode of its own, only S1_Landing (Body/Attack Skill_1_Begin, the strike) and S1_TakeOff (Body/Attack `_animKey` Skill_1_End, the mode the skill ends in); the roles take the landing as S1's clip and nothing reaches the take-off (anim-keys.mjs keyRoles `side` looks for `<mode>_TakeOff` beside a mode S1 lacks)",
+  },
+  char_4011_lessng: {
+    Skill_2_End: "todo: I — the skin mix out of the S2 mode (Skill_2_Loop / Skill_2_Idle → Idle / Attack): S2 holds that mode from the deployment (skchr_lessng_2 `_defaultModeIndex` 1) for its duration, then lessng_s2[switch_mode] goes back to mode 0; the roles keep S2's clips as an equipped mode (anim-keys.mjs EQUIP_ROLES) and play no way out",
+  },
 };

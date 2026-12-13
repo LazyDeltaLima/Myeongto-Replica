@@ -231,7 +231,7 @@ test('DIY: no prototype picks on this server — prototypes / locked empty at bo
   assert.equal(diyRecordOf(chess.chess_char_5_01_a, { charId: 'char_2027_wang', skillIndex: 0 }, data), null, 'not a DIY slot');
 });
 
-test('DIY: the 47 owned 6★ picks (shared/local-diy.js) — a form at every slot status with all three skills, every module at stage 1 and 3, their summons', () => {
+test('DIY: the 50 owned 6★ picks (shared/local-diy.js) — a form at every slot status with all three skills, every module at stage 1 and 3, their summons', () => {
   const { ownedPool } = backups.diy;
   const picks = seasonPicks(chess);   // shared/local-diy.js less 盟约's own chess (test/helpers/seasonPicks.js)
   assert.deepEqual(ownedPool, picks, 'exactly our picks, in the picker\'s order');
@@ -295,7 +295,7 @@ test('DIY: the 47 owned 6★ picks (shared/local-diy.js) — a form at every slo
 test('DIY: the owned-6★ pool and the faction → bond rule (mainPower + every subPower vs powerIdList, else 协防干员)', () => {
   const { ownedPool, operators } = backups.diy;
   const roster = new Set(base.map((c) => c.charId).filter(Boolean));
-  assert.equal(ownedPool.length, 47);
+  assert.equal(ownedPool.length, 50);
   for (const id of ownedPool) {
     assert.ok(!roster.has(id), `${id}: a roster operator is never a pick`);
     assert.deepEqual([operators[id].rarity, operators[id].obtainable], [6, true], id);
@@ -322,7 +322,8 @@ test('DIY: the owned-6★ pool and the faction → bond rule (mainPower + every 
     char_4217_makoto: ['lateranoShip'],   // 结城理: subPower 拉特兰
     char_1031_slent2: ['emptyShip'], char_4088_hodrer: ['emptyShip'], char_4230_mcnist: ['emptyShip'],
     char_4138_narant: ['sargonShip'], char_377_gdglow: ['victoriaShip'], char_450_necras: ['victoriaShip'], char_134_ifrit: ['emptyShip'], char_4152_morphs: ['victoriaShip'],
-  }, '望 / 赤刃明霄陈 炎, 克莱门莎 阿戈尔, 予愿安洁莉娜 叙拉古, 酒神 维多利亚, the others 协防干员 (冻河, 塔露拉: 乌萨斯 has no core bond; 帕拉斯: 米诺斯 is in no core bond; 赫拉格: 乌萨斯; 真言 萨尔贡; 白铁 维多利亚; 遥: 东国 and 夜莺 are in no core bond; 斥罪 叙拉古; 逻各斯: 罗德岛 / 精英干员 / 巴别塔 are in no core bond; 薇薇安娜 卡西米尔; 贝洛内 叙拉古; 维伊, 怒潮凛冬: 乌萨斯; Mon3tr: 罗德岛 is in no core bond; 黍 炎; 老鲤 炎 (龙门); 森蚺 萨尔贡; 黑键: 莱塔尼亚 is in no core bond; 涤火杰西卡 维多利亚 (哥伦比亚 / 黑钢 / 维多利亚); 鸿雪 萨尔贡 (罗德岛 / 萨尔贡); 艾雅法拉: 莱塔尼亚; 棘刺, 艾丽妮: 伊比利亚 has no core bond yet; 温蒂: 罗德岛 / 伊比利亚; 国度: 乌萨斯 has no core bond; 淬羽赫默: 哥伦比亚 / 莱茵生命, 赫德雷: 巴别塔, 机械师: 罗德岛 / 精英干员 / 哥伦比亚 are in no core bond of 盟约; 娜仁图亚 萨尔贡; 澄闪 维多利亚; 死芒 维多利亚 (维多利亚 / 塔拉); 伊芙利特: 哥伦比亚 / 莱茵生命 are in no core bond)');
+    char_1043_leizi2: ['yanShip'], char_4011_lessng: ['emptyShip'], char_4121_zuole: ['yanShip'],
+  }, '望 / 赤刃明霄陈 炎, 克莱门莎 阿戈尔, 予愿安洁莉娜 叙拉古, 酒神 维多利亚, the others 协防干员 (冻河, 塔露拉: 乌萨斯 has no core bond; 帕拉斯: 米诺斯 is in no core bond; 赫拉格: 乌萨斯; 真言 萨尔贡; 白铁 维多利亚; 遥: 东国 and 夜莺 are in no core bond; 斥罪 叙拉古; 逻各斯: 罗德岛 / 精英干员 / 巴别塔 are in no core bond; 薇薇安娜 卡西米尔; 贝洛内 叙拉古; 维伊, 怒潮凛冬: 乌萨斯; Mon3tr: 罗德岛 is in no core bond; 黍 炎; 老鲤 炎 (龙门); 森蚺 萨尔贡; 黑键: 莱塔尼亚 is in no core bond; 涤火杰西卡 维多利亚 (哥伦比亚 / 黑钢 / 维多利亚); 鸿雪 萨尔贡 (罗德岛 / 萨尔贡); 艾雅法拉: 莱塔尼亚; 棘刺, 艾丽妮: 伊比利亚 has no core bond yet; 温蒂: 罗德岛 / 伊比利亚; 国度: 乌萨斯 has no core bond; 淬羽赫默: 哥伦比亚 / 莱茵生命, 赫德雷: 巴别塔, 机械师: 罗德岛 / 精英干员 / 哥伦比亚 are in no core bond of 盟约; 娜仁图亚 萨尔贡; 澄闪 维多利亚; 死芒 维多利亚 (维多利亚 / 塔拉); 伊芙利特: 哥伦比亚 / 莱茵生命 are in no core bond; 司霆惊蛰, 左乐 炎; 止颂: 莱塔尼亚 is in no core bond)');
 });
 
 test('DIY: powers and the owned pool re-derived from character_table', { skip: !HAS_CACHE && 'no .cache/gamedata' }, () => {

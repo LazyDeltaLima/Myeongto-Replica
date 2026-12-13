@@ -91,4 +91,12 @@ export const MODE_SWITCH_STATUS = Object.freeze({
     'S2 S2[Down]': 'ok: modes.json downMode (narant_s_2 switches by her direction): deployed facing down her S2 attacks are drawn in it — the same projectile, cast, hit and trail lists',
     'S3 S3[Down]': 'ok: modes.json downMode: deployed facing down her S3 attacks are drawn in it — the same projectile, cast, hit, trail and hitGroups lists',
   },
+  // 司霆惊蛰 (2026-12-13 pick): she rests in the air and each skill lands her, attacks, and takes off again (`skillEnd` the take-off)
+  char_1043_leizi2: {
+    'S1 S1_TakeOff': 'ok: no effects of its own (modes.json cast / hit / proj / attach empty for it): the take-off after S1\'s landing strike, a clip only',
+    'S2 S2_Landing': 'ok: no effects of its own (modes.json cast / hit / proj / attach empty for it): the landing before S2\'s attacks, a clip only',
+    'S2 S2_TakeOff': 'ok: no effects of its own (modes.json cast / hit / proj / attach empty for it): the take-off as S2 ends, a clip only',
+    'S3 S3_Landing': 'ok: no effects of its own (modes.json cast / hit / proj / attach empty for it): the landing before S3\'s attacks, a clip only',
+    'S3 S3_TakeOff': 'ok: no effects of its own (modes.json cast / hit / proj / attach empty for it): the take-off as S3 ends, a clip only',
+  },
 });

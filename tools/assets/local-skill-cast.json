@@ -2821,6 +2821,24 @@
    "reset": 0,
    "state": 1
   },
+  "skchr_leizi2_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_leizi2_2": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_leizi2_3": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
   "skchr_leizi_2": {
    "ability": null,
    "cls": "cast",
@@ -2846,6 +2864,31 @@
    "cls": "cast",
    "reset": 0,
    "state": 1
+  },
+  "skchr_lessng_1": {
+   "ability": {
+    "anim": "Attack",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 1,
+    "max": 1,
+    "pre": 0,
+    "time": 0,
+    "wait": 1
+   },
+   "cls": "replace"
+  },
+  "skchr_lessng_2": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_lessng_3": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
   },
   "skchr_leto_2": {
    "ability": null,
@@ -5756,6 +5799,42 @@
      "wait": 0
     }
    ]
+  },
+  "skchr_zuole_1": {
+   "ability": {
+    "anim": "",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 4,
+    "max": -1,
+    "pre": 0,
+    "time": 0,
+    "wait": 1
+   },
+   "cls": "replace"
+  },
+  "skchr_zuole_2": {
+   "ability": null,
+   "begin": "Skill_2_Begin",
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_zuole_3": {
+   "ability": {
+    "anim": "Skill_3",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 2,
+    "max": -1,
+    "pre": 0,
+    "time": 1,
+    "wait": 1
+   },
+   "aim": 0,
+   "cls": "cast",
+   "reset": 1,
+   "state": 1
   },
   "skcom_atk_up": {
    "ability": null,

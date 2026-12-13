@@ -4694,6 +4694,187 @@
    }
   ]
  },
+ "char_1043_leizi2": {
+  "modes": [
+   "Default",
+   "S1_Landing",
+   "S1_TakeOff",
+   "S2_Landing",
+   "S2",
+   "S2_TakeOff",
+   "S3_Landing",
+   "S3",
+   "S3_TakeOff"
+  ],
+  "proj": [
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [
+    "projectile_char_leizi2_s3"
+   ],
+   []
+  ],
+  "cast": [
+   [],
+   [
+    "leizi2_skill_01_start_01"
+   ],
+   [],
+   [],
+   [
+    "leizi2_skill_02_start"
+   ],
+   [],
+   [],
+   [
+    "leizi2_skill_03_start"
+   ],
+   []
+  ],
+  "hit": [
+   [],
+   [
+    "leizi2_skill_01_hit"
+   ],
+   [],
+   [],
+   [
+    "leizi2_skill_02_hit_attack"
+   ],
+   [],
+   [],
+   [
+    "leizi2_skill_03_hit"
+   ],
+   []
+  ],
+  "trail": [
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "attach": [
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [
+    "leizi2_skill_03_range"
+   ],
+   []
+  ],
+  "castOpt": [
+   {},
+   {
+    "leizi2_skill_01_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   },
+   {},
+   {},
+   {
+    "leizi2_skill_02_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    },
+    "leizi2_skill_02_start_down": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {},
+   {},
+   {
+    "leizi2_skill_03_hit": {
+     "s": 4,
+     "e": 3,
+     "o": 1,
+     "t": 3
+    },
+    "leizi2_skill_03_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {}
+  ],
+  "dirs": [
+   {
+    "t": 3,
+    "s": [
+     "leizi2_skill_02_start",
+     "leizi2_skill_02_start",
+     "leizi2_skill_02_start_down",
+     "leizi2_skill_02_start"
+    ]
+   }
+  ],
+  "skillEnd": [
+   2,
+   5,
+   8
+  ],
+  "switchTo": [
+   [
+    1,
+    2
+   ],
+   [
+    3,
+    5
+   ],
+   [
+    6,
+    8
+   ]
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "leizi2_skill_02_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "leizi2_skill_03_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
  "char_1045_svash2": {
   "modes": [
    "Default",
@@ -14158,6 +14339,114 @@
    }
   ]
  },
+ "char_4011_lessng": {
+  "modes": [
+   "Default",
+   "S2",
+   "S3"
+  ],
+  "proj": [
+   [],
+   [],
+   []
+  ],
+  "cast": [
+   [
+    "lessng_attack_start"
+   ],
+   [
+    "lessng_skill_02_start"
+   ],
+   [
+    "lessng_skill_03_start"
+   ]
+  ],
+  "hit": [
+   [
+    "lessng_attack_hit"
+   ],
+   [
+    "lessng_skill_02_hit"
+   ],
+   [
+    "lessng_skill_03_hit"
+   ]
+  ],
+  "trail": [
+   [],
+   [],
+   []
+  ],
+  "attach": [
+   [],
+   [],
+   []
+  ],
+  "castOpt": [
+   {
+    "lessng_attack_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "lessng_skill_02_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "lessng_skill_03_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   }
+  ],
+  "skillMode": [
+   null,
+   null,
+   2
+  ],
+  "switchTo": [
+   [],
+   [],
+   [
+    2
+   ]
+  ],
+  "skills": [
+   {
+    "cast": [
+     "lessng_skill_01_start"
+    ],
+    "castLoop": [],
+    "buff": [],
+    "target": [
+     "lessng_skill_01_hit"
+    ],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "lessng_skill_02_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
  "char_4013_kjera": {
   "modes": [
    "Default",
@@ -18919,6 +19208,160 @@
      "blkkgt_skill_02_start_04_h",
      "blkkgt_skill_02_start_04_v",
      "blkkgt_skill_02_start_04_h"
+    ]
+   }
+  ]
+ },
+ "char_4121_zuole": {
+  "modes": [
+   "Default",
+   "S2"
+  ],
+  "proj": [
+   [],
+   []
+  ],
+  "cast": [
+   [
+    "zuole_attack_start_02"
+   ],
+   [
+    "zuole_skill_02_start_01"
+   ]
+  ],
+  "hit": [
+   [
+    "zuole_attack_hit_01"
+   ],
+   [
+    "zuole_skill_02_hit_01"
+   ]
+  ],
+  "trail": [
+   [],
+   []
+  ],
+  "attach": [
+   [],
+   []
+  ],
+  "castOpt": [
+   {
+    "zuole_attack_start_02": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "zuole_skill_02_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   }
+  ],
+  "skillMode": [
+   null,
+   1,
+   null
+  ],
+  "switchTo": [
+   [],
+   [
+    1
+   ],
+   []
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [
+     "zuole_skill_01_start_02"
+    ],
+    "buff": [],
+    "target": [
+     "zuole_skill_01_hit_01"
+    ],
+    "targetBuff": [],
+    "hitGroups": {
+     "g": [
+      [
+       "zuole_skill_01_hit_01"
+      ],
+      [
+       "zuole_skill_01_hit_01"
+      ],
+      [
+       "zuole_skill_01_hit_01"
+      ]
+     ]
+    }
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "zuole_skill_02_buff_01",
+     "zuole_skill_02_buff_02"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [
+     "zuole_skill_03_range_01_right_01",
+     "zuole_skill_03_start_01_front_01",
+     "zuole_skill_03_start_02_right_01"
+    ],
+    "buff": [],
+    "target": [],
+    "targetBuff": [],
+    "hitGroups": {
+     "g": [
+      [
+       "zuole_skill_03_hit_01"
+      ],
+      [
+       "zuole_skill_03_hit_01"
+      ],
+      [
+       "zuole_skill_03_hit_01"
+      ],
+      [
+       "zuole_skill_03_hit_01"
+      ],
+      [
+       "zuole_skill_03_hit_01"
+      ],
+      [
+       "zuole_skill_03_hit_01"
+      ],
+      [
+       "zuole_skill_03_hit_02"
+      ]
+     ]
+    }
+   }
+  ],
+  "dirs": [
+   {
+    "t": 3,
+    "s": [
+     "zuole_skill_03_range_01_up_01",
+     "zuole_skill_03_range_01_right_01",
+     "zuole_skill_03_range_01_down_01",
+     "zuole_skill_03_range_01_left_01"
+    ]
+   },
+   {
+    "t": 3,
+    "s": [
+     "zuole_skill_03_start_02_up_01",
+     "zuole_skill_03_start_02_right_01",
+     "zuole_skill_03_start_02_down_01",
+     "zuole_skill_03_start_02_left_01"
     ]
    }
   ]

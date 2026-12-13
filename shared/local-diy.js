@@ -23,7 +23,8 @@ export const LOCAL_DIY_PICKS = Object.freeze(['char_2027_wang', 'char_1050_chen3
   'char_1031_slent2', 'char_4088_hodrer', 'char_4230_mcnist',
   'char_1020_reed2', 'char_1041_angel2', 'char_4056_titi',
   'char_4138_narant', 'char_377_gdglow', 'char_450_necras', 'char_134_ifrit',
-  'char_4152_morphs']);
+  'char_4152_morphs',
+  'char_1043_leizi2', 'char_4011_lessng', 'char_4121_zuole']);
 
 /** Whether `charId` may be picked for a 自选 slot here. @param {string} charId */
 export function isLocalDiyPick(charId) {

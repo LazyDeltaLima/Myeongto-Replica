@@ -1442,6 +1442,22 @@
 - 시험: `test/content/op_morphs.test.js`(10 — 모든 폼, 재능·스킬마다, 위 판정의 전제(홈 칸·누운 칸에 칼튼이 안 생김), 두 시즌 실제 대전 경로 하나씩). 선발 수 46 → 47명(폼 181 → 184), 선발 소환물 21 → 22. golden `diy-082`·`diy-083`(새 시나리오), 다른 가족 변화 없음.
 - 재발 방지: `test/content/op_morphs.test.js`
 
+## 선발 추가 레이즈 더 썬더브링어·레싱·좌락 (2026-12-13, 관리자 결정)
+- 관리자 결정 2026-12-13: 레이즈 더 썬더브링어 `char_1043_leizi2`(6성 가드 「解放者」, 염국; 모듈 LIB-X `uniequip_002_leizi2`)·레싱 `char_4011_lessng`(6성 가드 「无畏者」, 레이타니엔; 모듈 DRE-X·DRE-Y)·좌락 `char_4121_zuole`(6성 가드 「武者」, 염국; 모듈 SBL-X·SBL-Y)을 지금 시즌 둘(맹약 하반기·규정)의 선발로 넣는다(`LOCAL_DIY_PICKS` 끝). 셋 다 두 시즌에서 기물이 아니다. 폼은 다른 선발처럼 `2/1/4/0`·`2/60/7/1`·`2/60/7/3`. 맹약: 레이즈·좌락 염국, 레싱 협방(레이타니엔은 핵심 맹약에 없음).
+- 키트: upstream 커널 직전(`9a3a12ee9^`)의 키트·시험을 그대로 가져와(아래 묶음 C2 절차) 이 엔진에 맞췄다. 바꾼 것:
+  - 레이즈: S2의 「더 넓은 범위」 자동 발동(`addTriggerRange`, upstream 규칙)을 지움 — 발동은 데이터대로(활동 표 `skillTriggerDataList`의 해방자 분과 행 `SEARCH`가 S1·S2, 레이즈 행 skillIndex 2 `CUSTOM_RANGE_SEARCH_ENEMY` + `skillRangeDict` 2-1이 S3; `build-data.mjs resolveTriggerRule`). S1·S2는 초기 범위 1-2에 적이 있을 때. 스킬 중 첫 공격은 착지 0.5초 뒤 공격 클립(`Skill_2_Loop`)의 OnAttack 0.433초에 온다(엔진의 공격 타이밍; upstream 시험은 착지 끝에 바로 쳤다).
+  - 레싱: S2 「2연격」의 둘째 타격을 같은 공격의 둘째 OnAttack 프레임(`Skill_2_Loop` 0.300 / 0.567초 — 0.267초 뒤)에 같은 대상으로. S2 모드 공격은 MultiMeleeAttack(`_additionalTimes` 1, `_waitAttackEventForAllAttacks` 켜짐 — 공격 시간표 `times` 1·`allEv` 1)이라 헬라그 S1·S2와 같은 규칙(공식 클라에서 확인된 것: 둘째는 `_triggerDelta`가 아니라 클립의 다음 OnAttack). 창이 끝나 모드가 바뀌면 남은 둘째는 잃는다(`laterSpell`). upstream은 두 타격을 한 순간에 쳤다([ASSUMED]이던 것).
+  - 좌락: S3 「일곱 베기」를 `Skill_3` 클립(2초)의 OnAttack 일곱 프레임(0.2·0.5·0.6·0.7·0.8·0.9·1.2초 × 클립 배율)에 하나씩 — 스킬 능력이 그의 스킬 상태에서 `_timeMode` 1(FROM_ANIMATION)·`_waitForAttackEvent` 1로 시전한다(`skill_cast` 행 `state`). 첫째는 엔진의 `onStrike`, 나머지는 그 뒤를 따르고, 사이에 기절·퇴각·이동으로 스킬 상태가 끝나면 잃는다. upstream은 일곱을 시전 순간 한꺼번에 쳤다([ASSUMED]이던 것). S3 발동은 데이터 `DEFAULT` + 3-2 상자(주석의 SKILL_RANGE를 고침; `import.mjs`의 「발동 덮어쓰기」 보고는 그 주석에 걸린 오탐).
+  - 레싱 DRE-Y·좌락 SBL-Y의 쓰러짐 방지: 'fatal' 차례를 모듈 특성의 것(`FATAL_PRIO.trait`, 헬라그 SBL-Y와 같음)으로. 둘 다 不死가 붙어 있으면 쓰지 않는다(`_dontConsumeWhenUndeadable`, `holdsUndying`).
+  - 시험: 이 엔진에 없는 `OPERATOR_KITS` 대신 `KITS`; 저지 검색이 몇 틱마다라(`_blockSearchDue`) 한 틱 뒤 저지를 기대하던 곳은 기다림으로; 최대 체력 버프 뒤 HP는 능력치를 먼저 읽고(비율 유지가 읽을 때 일어남); 不死는 `undying` 깃발 버프로; `assert.equal`에 유닛을 넘기던 곳은 `assert.ok(a === b)`로(CONTRIBUTING §6).
+- 남은 추정(각 키트 주석의 [ASSUMED]):
+  - 레이즈: 그 판의 필드(`rect`) 밖 칸에는 낙뢰·S2 범위·S3 전류가 없다 [추정·엔진: 이 모드의 전투 지도를 그 판의 필드로 보는 엔진 관례]. 행동할 수 없는 동안 「명단(明断)」 계수가 멈춘다 [추정·미조사: thunder 능력이 기절·빙결 중 시전하지 않는지]. 「추책(追责)」 낙뢰가 시전 순간 시작한다 [추정·미조사: `leizi2_t_1[trigger]`가 착지 클립 시작 이벤트(≤ 0.17초)에 탐]. S3 첫 전류가 타격 순간, 전류가 스킬 뒤에도 남는다 [추정·미조사].
+  - 레싱: S3은 기절·빙결·수면 중 시전되지 않는다 [추정·엔진: MANUAL `DEFAULT`는 공격·COMBAT 상태를 요구 — 기절이 그 상태를 끝내는지 미확인]. 침묵 중에는 시전된다(PRTS 「可以无视异常状态开启」) — 공식 `BasicSkill.get_ownerCanUseSkill`이 `_canUseInAbnormalState`여도 침묵을 따로 막는지는 미확인 [추정·미조사].
+  - 좌락: S1 추가 타격은 같은 대상에, 시전 때의 HP로 정한다 [추정·미조사]. S3은 공중 적도 벤다 [추정·자료 없음: 대공 문구 없음 — docs/SIM.md §8].
+- 이펙트·시전·카드 그림·모델·소리 신호: CN 클라에서 뽑음(`char_points.py --id` → `build_direction.py --id` → build-data → `add_operator.py --id …` → `add_operator.py --finish`). [화면 미확인] 소리는 아직 잇지 않았다 — 공식 뱅크 일곱(레이즈 다섯·레싱·좌락 하나씩)이 `test/audio-bank-coverage-list.js`에, 실행이 닿지 않는 아홉이 `test/audio-pick-reach-list.js`에 `todo:`로 있다.
+- 시험: `test/content/op_leizi2.test.js`(12)·`op_lessng.test.js`(10)·`op_zuole.test.js`(10) — 모든 폼·모듈, 세 스킬, 재능. 선발 수 47 → 50명(폼 184 → 193), 선발 소환물 22 그대로. golden: `diy-084`~`diy-088` 새 시나리오, `diy-083`은 내용이 바뀜(그 판의 선발에 레이즈 더 썬더브링어가 들어옴 — 이펙트 golden 차이로 봄), 다른 가족 변화 없음.
+- 재발 방지: `test/content/op_leizi2.test.js`·`op_lessng.test.js`·`op_zuole.test.js`
+
 ## 안젤리나 더 멜로우 위시 S3 이동 · 「이따 봐!」 표식 (2026-10-11, 관리자 제보)
 - 제보 2건: ① S3로 공중 적에게 갈 때 처음 칸에 남는 「이따 봐!」(“一会儿见！”)가 대체 마름모로 보임, ② 공식은 공중 적에게 **직접 날아가는데** 우리는 그 칸에
   **배치**(낙하)됨.

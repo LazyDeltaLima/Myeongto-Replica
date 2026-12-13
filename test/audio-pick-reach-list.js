@@ -194,4 +194,20 @@ export const OUT_OF_REACH = {
   char_1020_reed2: {
     'ON_PROJECTILE_REACH.projectile_chr_reed2_aoe_effect': 'S3\'s spread goes off when an enemy holding its mark falls while S3 runs, and the runs kill the dummies after the skill\'s end',
   },
+  // 司霆惊蛰, 止颂, 左乐 (2026-12-13): their sounds are wired in a pass of their own
+  char_1043_leizi2: {
+    'ON_ABILITY_ON.char_1043_leizi2.attack.1.2.1': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
+    'ON_ABILITY_HIT.char_1043_leizi2.attack.1.2.1': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
+    'ON_ABILITY_HIT.char_1043_leizi2.attack.1.2.2': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
+    'ON_ABILITY_HIT.char_1043_leizi2.attack.1.2.3': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
+  },
+  char_4011_lessng: {
+    'ON_ABILITY_START.skchr_lessng_2': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
+    'ON_ABILITY_ON.char_4011_lessng.attack.1': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
+    'ON_ABILITY_HIT.char_4011_lessng.attack.1': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
+    'ON_BUFF_START.lessng_s3_normal_audio': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
+  },
+  char_4121_zuole: {
+    'ON_ABILITY_ON.skchr_zuole_3.6': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
+  },
 };

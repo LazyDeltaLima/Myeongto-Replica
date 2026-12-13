@@ -146,6 +146,17 @@ const UNPLAYED = {
   'zumama_e_4|zumama_equipment_range_01': 'unconditional',
   'bgsnow_s3[eff_up]|token_bgsnow_subbow_skill_03_buff_01_up': 'directional',          // 鸿雪 the typewriter's S3 copy
   'bgsnow_s3[eff_down]|token_bgsnow_subbow_skill_03_buff_01_down': 'directional',
+  // 司霆惊蛰, 止颂 and 左乐 (自选 picks, 2026-12-13): their kits' buffs and events are not wired to these template rows yet
+  // (the maintainer's to-do list: the picks' effect pass)
+  'leizi2_tr_effect[b]|leizi2_modao_buff_01': 'cond',
+  'leizi2_tr_effect[c]|leizi2_modao_buff_02': 'cond',
+  'leizi2_s_1[effect_3]|leizi2_skill_01_buff_03': 'condOther',
+  'lessng_t2[add_atk]|lessng_buff_01': 'unconditional',
+  'lessng_s1[eff]|lessng_skill_01_hint': 'condOther',
+  'zuole_s_2[shield_fx_1]|zuole_shield_front_01': 'unconditional',
+  'zuole_s_2[shield_fx_2]|zuole_shield_02': 'unconditional',
+  'zuole_s_3[shield_fx_1]|zuole_shield_front_01': 'condOther',
+  'zuole_s_3[shield_fx_2]|zuole_shield_02': 'condOther',
 };
 
 const entries = () => [
