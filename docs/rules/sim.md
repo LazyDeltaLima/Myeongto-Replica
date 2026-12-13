@@ -3123,7 +3123,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 
 ## 캐주얼 규칙 모드의 리더 피해 상한 완화 (2026-10-15, 관리자 결정)
 - 공식 限伤(보스전·숨겨진 핵심에서 리더에게 들어가는 `ceil(최종 피해) ≥ 300000`의 한 방은 통째로 무효, `server/sim/damage.js leaderHitLimit`, `docs/research/11-limits-official.md` §2)은 클래식 규칙 모드에서 그대로다.
-  캐주얼 규칙 모드는 이 상한을 무효 대신 절삭으로 바꾼다(관리자 결정 2026-10-15, `ui.md` 「규칙 모드 — 클래식·캐주얼」; 공식에는 없는 규칙): 보스전 spec의 `flags.bossHitClamp`(`shared/ruleset.js simRuleFlags`)가 있으면 `leaderHitLimit`가 그런 한 방을 `min(피해, 300000)`으로 들여보낸다 — 리더 HP·공유 풀에 300,000이 들어가고 공로·BOSS_HIT 방송도 그 값으로 센다. 30만 아래의 한 방은 그대로, `ceil`이 선에 닿는 299999.2 같은 값도 올리지 않는다. 판정 위치는 클래식과 같다(모든 배율 뒤, 보호막 앞; 부위가 넘기는 `loseHp`도 같음, 胄 드론 연결 몫은 예외). 무효가 아니므로 `hitCap` fx는 보내지 않는다.
+  캐주얼 규칙 모드는 이 상한을 무효 대신 절삭으로 바꾼다(관리자 결정 2026-10-15, `ui.md` 「규칙 모드 — 클래식·캐주얼」; 공식에는 없는 규칙): 보스전 spec의 `flags.bossHitClamp`(`shared/ruleset.js simRuleFlags`)가 있으면 `leaderHitLimit`가 그런 한 방을 `min(피해, 300000)`으로 들여보낸다 — 리더 HP·공유 풀에 300,000이 들어가고 공로·BOSS_HIT 방송도 그 값으로 센다. 30만 아래의 한 방은 그대로, `ceil`이 선에 닿는 299999.2 같은 값도 올리지 않는다. 판정 위치는 클래식과 같다(모든 배율 뒤, 보호막·`hpDamage` 뒤 — 2026-12-13 공식 클라에서 확인: 게임 모드 `OnEntityApplyModifier`는 대상의 ON_TAKE_DAMAGE 뒤, 전에는 보호막 앞으로 봤다 — 「후회하는 영혼의 성배」; 부위가 넘기는 `loseHp`도 같음, 胄 드론 연결 몫은 예외). 무효가 아니므로 `hitCap` fx는 보내지 않는다.
   같은 날 처음 구현은 상한을 아예 껐다(큰 한 방이 그대로 들어감); 관리자 결정으로 같은 릴리스 안에서 절삭으로 바꿨다.
 - 플래그는 공식 값과 다를 때만 붙어 클래식 보스전의 spec은 바뀌지 않는다. 브라우저 전투(`clientCombat`)와 서버 검증이 같은 spec을 읽는다.
 - 커스텀 규칙 모드(2026-10-18, 관리자 결정)는 상한 값(`flags.bossHitLimit`, 100,000–5,000,000)과 「제한 없음」(`bossHitLimit: 0`)을 더하고, 999중첩 상한도 풀 수 있다(`flags.noLayerCap`) — `shared/constants.js bossHitLimitOf`·`layerCapOf`, 규칙은 `ui.md` 「규칙 모드 — 커스텀」 전투.
@@ -4219,9 +4219,16 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
   `delta_damage`로) → 그 절댓값의 `FixedValueDamage` `PURE`를 성배에게(공식 클라 버프 템플릿에서 확인). PRTS 「受到的伤害降低至5%（优先级-3000，对斩杀伤害无效，不可对空），以此减少的伤害以真实伤害的形式由自身承担」.
 - 차례(2026-12-12, 공식 클라에서 확인 — `enemy_lrook[dmgCtrl]`의 `CreateBuff`와 성배 프리팹이 사건 우선순위를 LOWEST −3000으로 덮어씀, `DamageScale`은 취소된 피해면 멈춤):
   다친 적의 다른 버프가 모두 먼저 돈다 — 그 적의 회피·한 번 막는 보호막(`content/enemies.js onHitIn`)이 막은 타격은 성배가 받지 않는다(전에는 성배 몫을 먼저 떼어 성배가 95 %를 받았다).
-- [추정·엔진: 나누는 때는 우리 `hit` 훅(방어·저항과 그 타격의 배율 `mul` 전) — 회피·`DamageScale` 같은 다른 ON_TAKE_DAMAGE 노드와 같은 단계로 봄]. 「消失 상태가 아닐 때」는
-  이 모드에 성배를 숨기는 수단이 없어 따로 두지 않음.
-- 테스트 `test/content/enemies_bosses.test.js` 「愧悔魂灵圣杯: nearby ground enemies keep 5 %…」, `test/sim/playtest5_elements.test.js` 「a 无来源 burst still passes on…」.
+- 나누는 값(2026-12-13, 공식 클라에서 확인 — `Nodes.DamageScale.Execute`는 피해 조정값을 그 자리에서 곱하고 바뀐 양을 `delta_damage`에 더함, 템플릿 끝의
+  `AssignBuffBlackboard` `reset_damage`가 비움; 조정값은 계산 뒤에 만들어지고(방어·저항, 출처의 ON_CALCULATE_DAMAGE 공격력 배율, `Entity.ApplyModifier`가 출처
+  `OnOutputModifier`·ON_OUTPUT_DAMAGE 뒤에 대상 `_OnApplyingModifier` → ON_TAKE_DAMAGE), 우선순위가 더 높은 다친 적의 보호막 `Nodes.BlockDamage`가 그 값을 깎고 다
+  막으면 취소함): 방어·저항·그 타격의 배율(`mul`, 출처의 주는 피해·다친 적의 받는 피해 배율)과 다친 적의 보호막 뒤에 남은 값 — 엔진의 훅 `hpDamage`(`damage.js`). 그래서
+  공격력·피해 배율이 걸린 타격일수록 성배 몫도 크다(전에는 `hit` 훅의 배율·방어 전 값에서 나눠 배율·방어가 다친 적의 5 %에만 걸렸다). 限伤(게임 모드
+  `OnEntityApplyModifier`)은 그 뒤 — `ApplyModifier`가 ON_TAKE_DAMAGE 다음에 부름 — 남은 5 %에 걸린다(`damage.js leaderHitLimit`도 보호막·`hpDamage` 뒤로 옮김: 「캐주얼 규칙 모드의 리더 피해 상한 완화」).
+  성배의 진짜 피해는 같은 출처의 피해로 `dealDamage`를 지나 출처의 주는 피해 배율을 다시 받는다(`FixedValueDamage` `_damageSourceType` SOURCE — 그 조정값도 `ApplyModifier`의
+  출처 `OnOutputModifier`를 지남; 출처 버프마다의 거르기는 안 읽음 — 추론). 「消失 상태가 아닐 때」는 이 모드에 성배를 숨기는 수단이 없어 따로 두지 않음.
+- 테스트 `test/content/enemies_bosses.test.js` 「愧悔魂灵圣杯: nearby ground enemies keep 5 %…」(방어 뒤·배율 뒤·보호막 뒤 값), `test/sim/playtest5_elements.test.js` 「a 无来源 burst still passes on…」,
+  限伤 차례 `test/sim/playtest6_limits.test.js` 「限伤: checked after shields…」·「限伤 vs the real leader defences…」.
 
 ### 변종 맹글러비스트 α의 돌 방패 (2026-11-20, 공식 클라에서 확인 — 적 프리팹 `enemy_10127_rkmbst_2`, EN 클라 버프 템플릿)
 
@@ -5211,7 +5218,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   `value`는 100에서 시작해 폭발 동안 그 유닛이 공격·스킬 능력을 한 번 시전할 때마다 +50(이미 600이면 그대로 — 최대 600). 한 능력 안의 여러 타격(뒤 타격
   `spell`)은 한 번만 센다. 폭발마다 100부터 다시. 키트가 묻는 길 둘: 「원소 폭발 중인가 + 어느 원소」 = `damage.js burstElementOf(unit)`(폭발 냉각 중이거나
   처리 중인 원소, 아니면 null), 폭발이 끝날 때 훅 `elementBurstEnd`(ON_EP_BREAK_FINISH, 게이지를 비운 뒤) — 칼레이도(`char_4169_caledo`) 재능
-  「工匠的素养」의 「자기 원소 폭발 중, 광조면 큰 회복」. 피해 받기 훅 `takeDamage`: 방어·저항·받는 피해 배율(과 限伤) 뒤, 보호막 앞의 계산된 값 — 핸들러가
+  「工匠的素养」의 「자기 원소 폭발 중, 광조면 큰 회복」. 피해 받기 훅 `takeDamage`: 방어·저항·받는 피해 배율 뒤, 보호막·限伤 앞의 계산된 값 — 핸들러가
   줄이거나(`DamageScale`) 줄이기 전 값으로 원소 손상을 낼 수 있다(칼레이도 S2 `ApplyElementDamageBasedOnDamageValue` → 30% 감소).
 - 근거: 규정 템플릿 `ep_break_anger`(주인이 오퍼레이터·소환물·장치이고 아군 쪽이면 `ep_break_anger_char`, 아니면 `_enemy`)와 `ep_break_anger_char`
   (ON_BUFF_START 공격 속도 파생 버프; ON_BUFF_TRIGGER `NoSourceDamage` PURE `value`; ON_ABILITY_SPELL_ON 공격·스킬 계열이면 `[mark]` 파생 버프가 없을 때만

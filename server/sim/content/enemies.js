@@ -238,8 +238,9 @@ export function ensureInstalled(b) {
   b.on('enemySpawn', ({ enemy }) => onSpawn(b, enemy), { priority: 100 });
   b.on('hit', (c) => onHitOut(b, c), { priority: 200 });
   b.on('hit', (c) => onHitIn(b, c), { priority: -500 });
-  // the chalice's enemy_lrrook[dmgCore] runs at event priority LOWEST: after the hurt enemy's own ON_TAKE_DAMAGE graphs
-  b.on('hit', (c) => chaliceShare(b, c), { priority: BUFF_PRIO.LOWEST });
+  // the chalice's enemy_lrrook[dmgCore] runs at event priority LOWEST: after the hurt enemy's own ON_TAKE_DAMAGE graphs,
+  // its shields included — so on what passed them (hpDamage)
+  b.on('hpDamage', (c) => chaliceShare(b, c), { priority: BUFF_PRIO.LOWEST });
   b.on('damaged', (c) => onDamaged(b, c), { priority: 50 });
   b.on('beforeAttack', (c) => onBeforeAttack(b, c), { priority: 50 });
   b.on('attack', (c) => { if (c.attacker && c.attacker.side === 'enemy') dispatch(b, c.attacker, 'attack', c); }, { priority: 50 });
@@ -743,23 +744,25 @@ export const STATS_ONLY = Object.freeze({
 // range takes it. Until upstream 0f88afbb the enemy kept 95 % and the chalice took 5 % of the same type.
 // Event priority LOWEST (−3000; the CreateBuff of enemy_lrook[dmgCtrl] and the chalice prefab override it — official
 // client): it runs after every other buff of the hurt enemy, and its DamageScale refuses a damage already cancelled — an
-// enemy's own evade / hit shield (onHitIn) comes first and leaves the chalice nothing.
-// [추정·엔진: the split is on the 'hit' amount, before DEF / RES and the hit's `mul` — the stage of the other ON_TAKE_DAMAGE
-// nodes here (Evade, DamageScale)]
-/** @param {Battle} b @param {HitEv} c */
+// enemy's own evade / hit shield (onHitIn) or dodge comes first and leaves the chalice nothing. It scales the damage
+// modifier as the graphs before it left it (official client): built after the calculation (DEF / RES, the source's
+// ON_CALCULATE_DAMAGE ATK scale-ups and ON_OUTPUT_DAMAGE scales, the hurt enemy's taken multipliers — our `final`), then
+// cut by the hurt enemy's shields (BlockDamage, higher priority) — the hook `hpDamage`. 限伤 (the game mode's
+// OnEntityApplyModifier) comes after it, on the kept part.
+/** @param {Battle} b @param {{ source: Unit | null, target: Unit, amount: number, dmg: HitEv['dmg'], credit: Unit | null }} c */
 function chaliceShare(b, c) {
   const st = stOf(b);
   if (!(st.chalices != null && st.chalices > 0)) return;
   const t = c.target;
-  if (!t || t.side !== 'enemy' || t.isFlying || c.dmg.cancel || c.dmg.type === 'element') return;
+  if (!t || t.side !== 'enemy' || t.isFlying || !(c.amount > 0)) return;
   if (c.dmg.tags && (c.dmg.tags.includes('chalice') || c.dmg.tags.includes('execute'))) return; // (斩杀: 洛格斯 S1)
   for (const o of b.enemies) {
     if (!o.alive || o === t || o.defId !== 'enemy_1430_lrrook' || !o.mem.ab) continue;
     const a = o.mem.ab.list[0];
     if (!a || !(a.share > 0) || hypot(o.x - t.x, o.y - t.y) > a.r) continue;
-    const kept = c.dmg.amount * a.share;
-    const part = c.dmg.amount - kept;
-    c.dmg.amount = kept;
+    const kept = c.amount * a.share;
+    const part = c.amount - kept;
+    c.amount = kept;
     // a 无来源 burst's share stays 无来源, credited like the burst (damage.js)
     b.dealDamage(c.dmg.sourceless ? /** @type {Unit | null} */ (c.credit) : c.source, o, { amount: part, type: 'true', canDodge: false, sourceless: c.dmg.sourceless, tags: [...(c.dmg.tags || []), 'chalice'] });
     // enemy_lrrook[dmgCore] gives the hurt enemy enemy_lrrook[audio] (audioSignal enemy_lrrook_take_dmg) — a sound only

@@ -1913,6 +1913,24 @@ test(`${nm('enemy_1430_lrrook')}: nearby ground enemies keep ${tb('enemy_1430_lr
   h.b.dealDamage(null, o, { amount: 9999999, type: 'true', sourceless: true, tags: ['skill', 'execute'] });
   assert.equal(o.alive, false, 'the execute kills');
   approx(c.hp, c2, 1e-9, 'the chalice takes none of it');
+  // the share is of the damage modifier as the graphs before it left it (official DamageScale on the calculated value, its
+  // delta to the chalice): after DEF, after the hit's multipliers, after the hurt enemy's own shields —
+  // docs/rules/sim.md 「후회하는 영혼의 성배」 (until 2026-12-13 it was of the raw amount, before all three)
+  const g = put(h, 'enemy_1001_bigbo', [10, 6]);
+  assert.ok(g.s.def > 0, 'an enemy with DEF');
+  const calc = Math.max(1000 - g.s.def, 1000 * 0.05);
+  let c4 = c.hp, g4 = g.hp;
+  h.b.dealDamage(null, g, { amount: 1000, type: 'phys' });
+  approx(c4 - c.hp, calc * (1 - share), 1e-6, 'the chalice takes 95 % of the damage after DEF');
+  approx(g4 - g.hp, calc * share, 1e-6, 'the enemy keeps 5 % of it');
+  c4 = c.hp;
+  h.b.dealDamage(null, g, { amount: 100, type: 'true', mul: 2 });
+  approx(c4 - c.hp, 200 * (1 - share), 1e-6, 'the hit\'s multiplier counts');
+  c4 = c.hp; g4 = g.hp;
+  h.b.addBuff(g, { key: 'test:shield', shield: 60 });
+  h.b.dealDamage(null, g, { amount: 100, type: 'true' });
+  approx(c4 - c.hp, 40 * (1 - share), 1e-6, 'the enemy\'s shield absorbs first');
+  approx(g4 - g.hp, 40 * share, 1e-6);
   // event priority LOWEST (enemy_lrook[dmgCtrl]'s CreateBuff, the chalice prefab): the hurt enemy's own hit shield comes
   // first, and the chalice's DamageScale refuses the cancelled damage — docs/rules/sim.md 「후회하는 영혼의 성배」
   const s = put(h, 'enemy_1249_lysdb_2', [10, 8]);

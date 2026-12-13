@@ -5,13 +5,14 @@
 //   TRAP_OR_ITEM (no damage but its own side's — targeting.js outOfCategory) → 'hit' hook (mutable DamageInfo, may set cancel)
 //   → dodge (phys/arts, canDodge) → mitigation (phys: DEF, arts: RES, true: none)
 //   → × source dmgDealtMul (× phys/artsDealtMul) × target dmgTakenMul (not for 元素伤害) × type-taken mul × dmg.mul
-//   → 限伤 (leaders in boss / hidden battles: a hit of ceil(final) ≥ BOSS_HIT_LIMIT is cancelled — 休闲: lands as
-//   BOSS_HIT_LIMIT — see leaderHitLimit)
 //   → 'takeDamage' hook (the calculated value — after DEF / RES and the multipliers — that handlers may scale or read:
 //   the client's ON_TAKE_DAMAGE nodes on the damage modifier, DamageScale / ApplyElementDamageBasedOnDamageValue)
 //   → shields (hit-negating barriers first, then HP shields; a typed one — buff `shieldType` — only its damage type)
 //   → 'hpDamage' hook (what passed the shields; handlers may only lower `amount`: the 伤判效果 that act after a
-//   barrier — 煌's 紧急除颤 HP floor, 左乐's 庇护 re-applied after his 行险 barrier) → HP loss (boss pool routing)
+//   barrier — 煌's 紧急除颤 HP floor, 左乐's 庇护 re-applied after his 行险 barrier; 愧悔魂灵圣杯's share, the last of a
+//   hurt enemy's ON_TAKE_DAMAGE graphs) → 限伤 (leaders in boss / hidden battles: a hit of ceil(final) ≥ BOSS_HIT_LIMIT
+//   is cancelled — 休闲: lands as BOSS_HIT_LIMIT — see leaderHitLimit; the client's game-mode OnEntityApplyModifier,
+//   which Entity.ApplyModifier calls after the target's ON_TAKE_DAMAGE graphs) → HP loss (boss pool routing)
 //   → 'damaged' hook → SP-on-hurt / TAKE_DAMAGE trigger → fatal/kill.
 // Damage-dealt stats (the source's `stats.dmg`, the player's `damageDealt`) count only HP removed from the other side:
 // self and friendly damage (a 源石溶剂 drain, an operator's own 流失) is the target's `taken` and keeps the kill credit.
@@ -569,13 +570,6 @@ export function dealDamage(battle, source, target, dmgIn) {
   // local patch: official damage numbers (local-hud.js) — a crit is ≥ 1.5 × the expected damage (no 穿透, no multipliers)
   // (lpExpectDiv: a hit-time ATK rise a kit marks as not expected — 锏's 天生的武者 165 %, maintainer video 2026-10-07: every S3 slash red)
   dmg.lpNum = damageNumberFlag(dmg, ss, mitigate(dmg.amount / (dmg.lpExpectDiv || 1), type, ts, { elementalRes: type === 'elemental' ? (target.def?.epDamageResistance ?? 0) : 0 }), final);
-  // 限伤: a leader's hit of ≥ BOSS_HIT_LIMIT in a boss / hidden battle is cancelled before it reaches shields / HP — what
-  // ran before it (the attack, its SP, `hit` hook effects, separate element 损伤) stays; nothing after it happens.
-  // 休闲 (flags.bossHitClamp): it goes on as BOSS_HIT_LIMIT
-  if (final > 0) {
-    final = leaderHitLimit(battle, target, final);
-    if (!(final > 0)) return voided(battle, hs, target, dmg, source, 'limit');
-  }
   // ON_TAKE_DAMAGE on the calculated value (header): a handler may change `amount` (a DamageScale: 镜匠 S2's 30 % less)
   // or derive from it before it does (ApplyElementDamageBasedOnDamageValue: her S2's 狂躁 from the value before that cut)
   if (final > 0 && battle._hooks.takeDamage) {
@@ -593,6 +587,14 @@ export function dealDamage(battle, source, target, dmgIn) {
     const hctx = { source: hs, target, amount: final, dmg, credit: source };
     battle.emit('hpDamage', hctx);
     if (Number.isFinite(hctx.amount)) final = Math.max(0, Math.min(final, hctx.amount));
+  }
+  // 限伤 on what the ON_TAKE_DAMAGE graphs left (header; the client's game-mode OnEntityApplyModifier comes after the
+  // target's _OnApplyingModifier): a leader's hit of ≥ BOSS_HIT_LIMIT in a boss / hidden battle is cancelled before it
+  // reaches the HP — what ran before it (the attack, its SP, `hit` hook effects, shields, a 愧悔魂灵圣杯's share,
+  // separate element 损伤) stays; nothing after it happens. 休闲 (flags.bossHitClamp): it goes on as BOSS_HIT_LIMIT
+  if (final > 0) {
+    final = leaderHitLimit(battle, target, final);
+    if (!(final > 0)) return voided(battle, hs, target, dmg, source, 'limit');
   }
   return landHit(battle, source, target, final, dmg);
 }

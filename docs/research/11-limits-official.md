@@ -106,12 +106,15 @@ number in the client are `HttpWebRequest` / `FtpWebRequest` timeouts.
   unless the modifier carries an ignore-cancel mask for reason 0, the hit is dropped. So a hit worth 299999 lands, a hit
   worth 300000 deals **0**.
 - **The value checked is the hit about to be applied** (`modifier.value` at apply time: after DEF / RES and every
-  multiplier). [ASSUMED: before HP shields, after hit-negating blocks.] Only two leader defences in our data are
+  multiplier, and after the target's ON_TAKE_DAMAGE graphs: `Entity.ApplyModifier` calls the game mode's
+  `OnEntityApplyModifier` after `_OnApplyingModifier`, so the shields (`BlockDamage` nodes of those graphs) and
+  愧悔魂灵圣杯's share have cut it already — confirmed in the client 2026-12-13; until then the order was assumed the
+  other way, before HP shields). Only two leader defences in our data are
   affected by this order:
   - 阿利斯泰尔 (boss_6) gets an HP shield, the 5000-HP barrier of 莫非王土's shield equipment (`boss:vest`, skill
     `store` / `storeA` `dynamic` 5000 in data/enemies.json). The order decides only its hits within 5000 of the line:
-    with the limit first, a hit of 300000–304999 is cancelled and the barrier stays; with shields first, 5000 would be
-    absorbed and 295000–299999 would land. The vest's ×0.2 on hits from its side is a multiplier, so it counts before
+    the shields come first, so 5000 is absorbed and 295000–299999 lands (with the limit first, as assumed until
+    2026-12-13, a hit of 300000–304999 was cancelled and the barrier stayed). The vest's ×0.2 on hits from its side is a multiplier, so it counts before
     the check.
   - 假想敌：管 (boss_10, hidden template h08_03) can stand in 假想敌：再生's aura (`Aura.max_damage_block_cnt` 5), which
     negates a whole phys / arts hit in the `hit` step, before the limit. So a hit past the line spends one block
@@ -220,10 +223,11 @@ line is lost rather than clamped.
   reported gain by the room left from the bond's starting layers; `invariants.js` flags a bond above the cap. The dev
   tools write through the same helper: `tools/matchrun.mjs --layers N` (a raw boost, no milestones) and
   `tools/balance.mjs applyBoard` (any `--profile`) stop at 999 too.
-- 限伤: `sim/damage.js leaderHitLimit` in `dealDamage` (after DEF / RES and every multiplier, before shields) and in
+- 限伤: `sim/damage.js leaderHitLimit` in `dealDamage` (after DEF / RES and every multiplier; after the shields and the
+  `hpDamage` handlers since 2026-12-13, §2.2) and in
   `Battle.loseHp` (losses passed on to a leader): a leader (`isBoss`, the tag-'boss' units = §2.3) in a 'boss' / 'hidden'
-  battle with `ceil(amount) ≥ 300000` → the hit returns 0 before shields (阿利斯泰尔's 5000 `boss:vest` barrier stays
-  untouched; 再生's hit blocks act earlier, in the `hit` step, §2.2), HP / pool loss, stats, the damage number, the
+  battle with `ceil(amount) ≥ 300000` → the hit returns 0 (阿利斯泰尔's 5000 `boss:vest` barrier absorbs first;
+  再生's hit blocks act earlier, in the `hit` step, §2.2), HP / pool loss, stats, the damage number, the
   `damaged` / `fatal` hooks and the kill; what ran before it (the attack, its SP, the `hit` hook, separate element 损伤
   hits) stays. Element bursts (元素伤害) and DoT ticks are checked like any hit; element 损伤 (gauge fill) removes no HP
   and is not. The sim emits `['fx', 'hitCap', x, y, { id, n }]`; the client draws nothing for it (no number, like the

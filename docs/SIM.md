@@ -867,15 +867,15 @@ PRTS 异常效果: 无法选择 effects "仅在选择时生效"); checked before
 `max(A − max(0, D − defIgnoreFlat)×(1−defIgnorePct), 5 %A)`, arts `max(A×(1 − R′/100), 5 %A)` with `R′ = max(0, R − resIgnoreFlat)×(1−resIgnorePct)` (flat 穿透 first — client `BattleFormula.CalculateDamageInternal`), elemental
 `max(A×(1 − 元素抗性/100), 5 %A)`, true = A; source ignore mods are added) → × source `dmgDealtMul` (× phys/artsDealtMul)
 × target `dmgTakenMul` (not for elemental) × type-taken mul × `dmg.mul` (a `sourceless` hit skips every source term) →
-**限伤** (`leaderHitLimit`: on a leader — `isBoss`, the tag-'boss' units: data/bosses.json `enemyKey`, the official
+shields (a typed one — buff `shieldType` — only for its damage type) → **`hpDamage`** (what
+passed the shields; a handler may only lower `amount` — the 伤判效果 that act after a barrier: 煌's 紧急除颤 HP floor, PRTS
+备注 "该伤害减少(伤害值-煌当前生命值+煌最大生命值×50%)点"; 左乐's 庇护 re-applied after his 行险 barrier; never for a 流失; 愧悔魂灵圣杯's share, the last of a hurt enemy's ON_TAKE_DAMAGE graphs) → **限伤** (`leaderHitLimit`: on a leader — `isBoss`, the tag-'boss' units: data/bosses.json `enemyKey`, the official
 `IsBossEnemy` list, and their mirrored copies; never parts, escorts, drones — in a `'boss'` / `'hidden'` battle, a hit
-with `ceil(final) ≥ BOSS_HIT_LIMIT` (300000, shared/constants.js) is cancelled whole: returns 0 before shields (阿利斯泰尔's
-`boss:vest` barrier stays untouched; a `hit`-step block such as 假想敌：再生's aura acts earlier) [ASSUMED order], no HP /
+with `ceil(final) ≥ BOSS_HIT_LIMIT` (300000, shared/constants.js) is cancelled whole: returns 0 (阿利斯泰尔's
+`boss:vest` barrier absorbs first; a `hit`-step block such as 假想敌：再生's aura acts earlier — the client's game mode `OnEntityApplyModifier` runs after the target's ON_TAKE_DAMAGE graphs), no HP /
 pool loss, no credit or stats, no `dmg` event, no `damaged` / `fatal` / kill; an fx `hitCap` `{ id, n }` marks it and
 draws nothing; with the battle's `flags.bossHitClamp` — the casual ruleset, shared/ruleset.js, not in the official game — such a hit lands as
-the limit instead and no `hitCap` is sent; a 自定义 ruleset may set the limit (`flags.bossHitLimit`, 0 = none; `bossHitLimitOf`); research 11) → shields (a typed one — buff `shieldType` — only for its damage type) → **`hpDamage`** (what
-passed the shields; a handler may only lower `amount` — the 伤判效果 that act after a barrier: 煌's 紧急除颤 HP floor, PRTS
-备注 "该伤害减少(伤害值-煌当前生命值+煌最大生命值×50%)点"; 左乐's 庇护 re-applied after his 行险 barrier; never for a 流失) → HP loss
+the limit instead and no `hitCap` is sent; a 自定义 ruleset may set the limit (`flags.bossHitLimit`, 0 = none; `bossHitLimitOf`); research 11) → HP loss
 (boss units: routed to `sharedBoss.damage(playerId, amount)`; a pool left under 1 HP is emptied) → if HP ≤ 0: **`fatal`** (`ctx.prevented = true` keeps the
 unit at ≥ 1 HP) → **`damaged`** → SP-on-hurt / TAKE_DAMAGE → `kill` + `death`.
 
@@ -941,7 +941,7 @@ registration order. `battle.off(handle)` / `battle.off(name, fn)` / `battle.offO
 | `hit` | `{ source, target, dmg, credit }` | before mitigation; mutate `dmg` (not fired for gauge fills — see `elementHit`). `source` may be null (terrain; 无来源 `dmg.sourceless` bursts, whose `credit` names the unit credited) |
 | `elementHit` | `{ source, target, dmg }` | before a gauge fill (`dmg.type === 'element'`); mutate `dmg.amount`/`dmg.mul`, set `dmg.cancel` |
 | `damaged` | `{ source, target, amount, type, dmg, credit }` | after application (`amount` may be 0 when shielded); element fills too (with their source); 无来源: `source` null, `credit` set |
-| `takeDamage` | `{ source, target, amount, dmg, credit }` | a damage instance's calculated value — after DEF / RES and the damage multipliers (and 限伤), before the shields (§4; not 频次 units, not a 流失): change `amount` (the client's ON_TAKE_DAMAGE DamageScale) or read it first (ApplyElementDamageBasedOnDamageValue: 镜匠 S2 fills 狂躁 from the value before its own cut) |
+| `takeDamage` | `{ source, target, amount, dmg, credit }` | a damage instance's calculated value — after DEF / RES and the damage multipliers, before the shields and 限伤 (§4; not 频次 units, not a 流失): change `amount` (the client's ON_TAKE_DAMAGE DamageScale) or read it first (ApplyElementDamageBasedOnDamageValue: 镜匠 S2 fills 狂躁 from the value before its own cut) |
 | `hpDamage` | `{ source, target, amount, dmg, credit }` | a damage instance after shields, before the HP loss (§4; not a 流失): lower `amount` only (a raise is ignored) — HP floors / reductions ordered after a barrier (upstream's removed 自选 kits) |
 | `heal` | `{ source, target, amount, opts }` | mutable `amount` |
 | `fatal` | `{ unit, source, credit, dmg, amount, prevented }` | HP would reach 0 — set `prevented` (substitutes, kit savers, 不死 items; the 复活 — M3茧甲, 埃芒加德 — and 不屈 are `death` hooks). Fired by every HP loss of a unit without a boss pool — hits of any type, element bursts, 无来源 damage, `loseHp` 流失 — with `prevented` already set when the unit holds 不死: any buff with the flag `undying` (坚固维式重锤's 8 s, a skill that keeps HP ≥ 1, 淬羽赫默 S3's, a 傀儡师's switch), which keeps it at 1 HP. Order: `constants.js` `FATAL_PRIO`, the client's event priorities and, for equal ones, the order the unit gained the buffs (docs/rules/sim.md 「치명타 한 번에 도는 불사의 차례」): talents → items' 不死 (坚固维式重锤 — once per deployment: `items/battle.js deploymentOf`, a key every deploy changes, a 复活's redeploy too) → module traits → skills. 坚固维式重锤's lock is spent by the first lethal hit whoever else answers it. The 复活 act on the knock-out after this step (PRTS "复活" acts on a knock-out, which a 不死 prevents): `death`, below |

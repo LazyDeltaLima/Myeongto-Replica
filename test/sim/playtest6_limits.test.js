@@ -200,14 +200,18 @@ test('限伤: the value checked is the hit after DEF / RES and every multiplier 
   assert.equal(b.dealDamage(op, leader, { amount: 50000, type: 'true', mul: 2 }), 0, '50000 × 3 × 2');
 });
 
-test('限伤: checked before shields — a cancelled hit leaves the leader\'s shield untouched; a smaller hit is absorbed as usual', () => {
+test('限伤: checked after shields — the leader\'s shield absorbs first and the limit sees what is left (docs/rules/sim.md 「후회하는 영혼의 성배」: the game mode\'s OnEntityApplyModifier follows the ON_TAKE_DAMAGE graphs)', () => {
   const { b, leader, op } = hitField();
   b.addBuff(leader, { key: 'test:shield', shield: 100000 });
   const hp0 = leader.hp;
-  assert.equal(b.dealDamage(op, leader, { amount: 350000, type: 'true' }), 0);
-  assert.equal(leader.findBuff('test:shield').shield, 100000, 'shield untouched');
-  assert.equal(b.dealDamage(op, leader, { amount: 250000, type: 'true' }), 150000, '100000 absorbed, 150000 lands');
-  assert.equal(leader.hp, hp0 - 150000);
+  assert.equal(b.dealDamage(op, leader, { amount: 350000, type: 'true' }), 250000, '100000 absorbed, the 250000 under the line lands');
+  assert.equal(leader.hp, hp0 - 250000);
+  assert.equal(leader.findBuff('test:shield')?.shield ?? 0, 0, 'the shield is spent');
+  b._checkFinishedBuffs(leader);
+  b.addBuff(leader, { key: 'test:shield2', shield: 100000 });
+  assert.equal(b.dealDamage(op, leader, { amount: 450000, type: 'true' }), 0, '350000 past the shield: cancelled');
+  assert.equal(leader.findBuff('test:shield2')?.shield ?? 0, 0, 'the shield still took its part');
+  assert.equal(leader.hp, hp0 - 250000);
 });
 
 test('限伤: only leaders — a minion and a part in the same boss field take any hit', () => {
@@ -348,7 +352,7 @@ for (const [bossId, hidden] of [['boss_1', false], ['boss_5', false], ['boss_8',
   });
 }
 
-test('限伤 vs the real leader defences [ASSUMED order]: 阿利斯泰尔\'s 5000 vest barrier stays under a cancelled hit; a 再生 block acts first', () => {
+test('限伤 vs the real leader defences: 阿利斯泰尔\'s 5000 vest barrier absorbs before the limit; a 再生 block acts first', () => {
   // boss_6: the kit's own 莫非王土 animates a shield equipment lying on the field → the `boss:vest` HP shield (5000)
   const pool6 = new SharedBossPool(gd.boss('boss_6').bloodPoint.HARD);
   const { b: b6 } = realBossField('boss_6', false, pool6);
@@ -363,13 +367,13 @@ test('限伤 vs the real leader defences [ASSUMED order]: 阿利斯泰尔\'s 500
   const fx6 = b6.fx.bind(b6);
   b6.fx = (k, p) => { if (k === 'hitCap') caps6.push(p.id); return fx6(k, p); };
   const before = pool6.hp;
-  assert.equal(b6.dealDamage(null, lion, { amount: 302000, type: 'true', ignoreSleep: true }), 0, 'within 5000 of the line: still cancelled');
-  assert.equal(lion.findBuff('boss:vest')?.shield, 5000, 'the barrier is untouched (限伤 before shields)');
-  assert.equal(pool6.hp, before);
+  assert.equal(b6.dealDamage(null, lion, { amount: 302000, type: 'true', ignoreSleep: true }), 297000, 'within 5000 of the line: 5000 absorbed, the rest is under it and lands');
+  assert.equal(lion.findBuff('boss:vest')?.shield ?? 0, 0, 'the barrier is spent (shields before 限伤)');
+  assert.equal(pool6.hp, before - 297000);
+  assert.deepEqual(caps6, []);
+  assert.equal(b6.dealDamage(null, lion, { amount: 300000, type: 'true', ignoreSleep: true }), 0, 'no barrier left: cancelled');
+  assert.equal(pool6.hp, before - 297000);
   assert.deepEqual(caps6, [lion.id]);
-  assert.equal(b6.dealDamage(null, lion, { amount: 299999, type: 'true', ignoreSleep: true }), 294999, 'under the line: 5000 absorbed, the rest lands');
-  assert.equal(pool6.hp, before - 294999);
-  assert.equal(lion.findBuff('boss:vest'), null, 'the barrier is spent');
 
   // boss_10 (hidden): a 假想敌：再生 aura block (`hit` step) negates the hit before the limit sees it
   const pool10 = new SharedBossPool(gd.boss('boss_10').bloodPoint.HARD);
