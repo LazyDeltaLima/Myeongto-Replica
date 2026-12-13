@@ -3194,6 +3194,21 @@
     `_range_04`는 머리가 돌아와 투사체가 멈출 때 `Effect.FinishMe`처럼 끝낸다(`zoneEnd`: 첫 시스템 멈춤, `_delayToFinish` 0.5초 뒤 사라짐) —
     2026-10-23(관리자 아레나 확인 「歌蕾蒂娅 S3 끝에 작살로 끌어온 회오리가 조금 오래 남음」)까지는 방출만 멈춰 10초 입자가 머리가 돌아온 뒤
     2초쯤 남았다. 뒤 아레나: 작살 시작 1.7초 뒤 입자 700 → 150(전엔 2.2초에도 450).
+    - 捕网마다가 아니라 따라갈 적의 것 하나, 그 捕网이 멈출 때까지 (2026-12-14, 공식 클라에서 확인 — `SnsantSkill2ProjectileEffectBehaviour`
+      `Init`·`_HarpoonInit`·`OnProjectileReached`·`OnTick`·`_DoEffectMovement`·`OnProjectileStop`, `NetCatcherProjectile.GetEffectFollowTarget`):
+      시뮬은 잡힌 적마다 捕网을 하나씩 던지지만, 그리는 것은 「따라갈 적」(던질 때 잡힌 적 가운데 살아 있는 것의 차례대로 그녀의 저지 범위에 든
+      첫 적, 없으면 가장 가까운 적)에 붙은 捕网 하나뿐이다 — 다른 捕网은 `_mainEffect`를 끄고 아무것도 안 만든다. 그 捕网은 닿을 때(던진 다음
+      스텝, `AttachToTarget` `_immediatelyReach`) `_effectsWhenReached` `_range_05`와 `_movingEffectsWhenReached` `_range_04`를 捕网 자리
+      (`firstPullBackDestination`, 땅)에 만들고, 줄 `glady_skill_03_line`은 그녀의 Muzzle에서 `_range_04`까지 이어진다. `_range_04`는 첫 부분
+      (`_firstPartTime` 0.3초) 동안 그 자리에 있다가 둘째 부분부터 따라갈 적(그때마다 다시 고름 — 쓰러지면 다음 적) + FOUR_WAYS[그녀 방향] ×
+      `_adjustRangeEffectOffset` −0.05로 가되, 그녀에게 전보다 가까워질 때만 옮긴다. 그 捕网이 멈추면(끝까지 당김·저지 범위에 듦·기절·침묵·
+      그녀가 떠남, 그 적이 쓰러졌는데 다른 적이 살아 있으면 `_secondPartTime`만큼 더) 셋 모두 `FinishMe`. 잡힌 적이 없으면(빈 捕网) 아무것도
+      안 그린다. 전에는 머리가 0.3초 나가 1초 그녀의 총구로 돌아오고 줄이 늘 1.3초였다. → 시뮬 `op-glady.js harpoonFollow`가 따라갈 적을 고르고
+      'pull'에 잡힌 적 `foes`(차례대로)와 저지 범위 `br`(`PULL_STOP_RADIUS`)를 싣고, 그 捕网이 멈출 때 fx `netStop`을 낸다(`netToFront`의
+      `onStop`; 닿을 때 그 적이 이미 쓰러졌어도 `netToFront`가 다른 적이 살아 있는 동안 남긴다 — 전엔 바로 멈췄다). 화면 `fxgame.js
+      planHarpoon`이 따라갈 적을 매 프레임 같은 규칙으로 다시 고르고, `harpoonStop`이 셋을 끝낸다. 그 스텝 하나(닿기 전, 줄이 그 적 발에)는 안
+      그린다. 재발 방지: `test/content/kits_t4.test.js` 「歌蕾蒂娅 S3: the 捕网 the screen draws is the one on its follow target …」(시뮬 사건),
+      `test/render/skill-shot-load.test.js`·`talent-side-fx.test.js`(화면 쪽 문장). [화면 미확인]
   - 밧줄: 歌蕾蒂娅 S1 `projectile_chr_glady_s1`·崖心 `projectile_slchan_s1`/`_s2`의 둘째 선 컴포넌트(`_mainEffect` `_line`, `_throwEffect`)와
     `_linkDuration` 1 s, 溯光星源 S2는 따로 나가는 `projectile_chr_halo2_s2_link`(1000칸/s, `_onlyUpdateEnd`) [추정: 컴포넌트 클래스의 동작은 확인 안 함 —
     필드로 보아 쏜 이에서 날아가는 머리까지 이어지는 선].

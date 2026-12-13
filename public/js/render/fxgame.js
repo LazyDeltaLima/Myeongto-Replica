@@ -4390,7 +4390,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         }
         continue;
       }
-      if (p.harpoon) { flight = Math.max(flight, planHarpoon(pb, name, /** @type {View} */ (op), p.harpoon, x, y)); n++; continue; }
+      if (p.harpoon) { flight = Math.max(flight, planHarpoon(pb, name, /** @type {View} */ (op), p.harpoon, x, y, o, views)); n++; continue; }
       if (p.fly && (p.to || p.from)) { flight = Math.max(flight, planShots(pb, name, /** @type {View} */ (op), p, o, x, y, views)); n++; continue; }
       if (p.fly) { // a projectile's `_mainEffect` from the operator to the event's point at `fly` tiles / s, along its flight
         // (2026-11-06) `start` [x, y]: a shot that leaves from a ground point of its own (오올헤약 S3's lanes), not the operator;
@@ -4531,33 +4531,94 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     return longest;
   }
   /**
-   * 2026-10-21: a plan's harpoon (render/fx/kitofficial.js `harpoon` { out, back }: 歌蕾蒂娅 S3's 捕网, projectile_chr_glady_s3_3
-   * `_harpoonEffect` glady_skill_03_line — `_firstPartTime` out to the event's point, `_secondPartTime` pulled back): the line
-   * from her muzzle to a head that goes out and comes back; `moving` plays on that head from its arrival (`_movingEffectsWhenReached`).
-   * The out time (s: the plan's `after: 'fly'` plays at the arrival).
+   * 2026-12-14, official client (SnsantSkill2ProjectileEffectBehaviour `Init` / `_HarpoonInit` / `OnProjectileReached` /
+   * `OnTick` / `_DoEffectMovement` / `OnProjectileStop`, NetCatcherProjectile.GetEffectFollowTarget): a plan's harpoon
+   * (render/fx/kitofficial.js `harpoon` { first, second, offset, moving, reached, follow }: 歌蕾蒂娅 S3's 捕网
+   * projectile_chr_glady_s3_3). The sim
+   * throws one net per enemy caught (the event's `follow` field: their ids in the cast's order), but only the net on the
+   * effect's follow target draws — of them still alive, the first within her block range (BattleUtil.CheckTargetWithinBlockRange:
+   * the event's `br`, the sim's PULL_STOP_RADIUS), else the nearest. Its `_harpoonEffect` line runs from her muzzle
+   * (`_hookedStartPointType` 2) to the net, which reaches its enemy the step after the throw (AttachToTarget
+   * `_immediatelyReach` — that one step, the line on the net's enemy, is not drawn); there it makes its `_effectsWhenReached` and its `_movingEffectsWhenReached` on the net's place
+   * (`firstPullBackDestination`: the event's point), and the line ends at the moving effect from then on. That one stays put for
+   * the first part (`_firstPartTime`), then goes to the follow target (as it is now: another when it falls) + FOUR_WAYS[her
+   * direction] × `_adjustRangeEffectOffset` (`offset`), only ever nearer to her. All of them are finished (FinishMe) as that net
+   * stops — the sim's 'netStop' (harpoonStop) — not after a fixed time: a stun, a silence or an early stop ends them sooner.
+   * Before 2026-12-14 a head went out to the point in 0.3 s and back to her muzzle in 1 s, the line always 1.3 s.
+   * The flight time the plan's `after: 'fly'` plays wait for (0).
    * @param {FxBundle} pb
    * @param {string} name
    * @param {View} op
-   * @param {{ out?: unknown, back?: unknown, moving?: string }} h
+   * @param {{ first?: unknown, second?: unknown, offset?: unknown, moving?: string, reached?: string[], follow?: string }} h
    * @param {number} x
    * @param {number} y
+   * @param {FxRec} o
+   * @param {Views} views
    */
-  function planHarpoon(pb, name, op, h, x, y) {
+  function planHarpoon(pb, name, op, h, x, y, o, views) {
     if (!camRef) return 0;
-    const out = Math.max(0.04, Number(h.out) || 0.3), backT = Math.max(0.04, Number(h.back) || 1), t0 = clockS;
-    const o0 = shotFrom(op, null);
-    const at = () => {
-      const t = clockS - t0, k = t < out ? t / out : Math.max(0, 1 - (t - out) / backT);
-      return [o0.x + (x - o0.x) * k, o0.y + (y - o0.y) * k, o0.z * (1 - k)];
+    const ids = h.follow && Array.isArray(o[h.follow]) ? /** @type {unknown[]} */ (o[h.follow]) : [], blockR = Number(o.br) || 0;
+    // GetEffectFollowTarget over the cast's targets, as they stand now
+    const follow = () => {
+      let best = null, bd = Infinity;
+      for (const id of ids) {
+        const v = views.get(id);
+        if (!v || v.alive === false) continue;
+        const d = Math.hypot(Number(v.x) - Number(op.x), Number(v.y) - Number(op.y));
+        if (d <= blockR) return v;
+        if (d < bd) { best = v; bd = d; }
+      }
+      return best;
     };
-    const head = { id: `rope:${++ropeSeq}`, alive: true, get x() { return at()[0]; }, get y() { return at()[1]; }, get z() { return at()[2]; } };
-    startLine(pb.bundle, name, op, head, out + backT, { sMount: 2, eMount: 7 });
-    const mv = h.moving ? pickName(pb, h.moving) : null;
-    // 2026-10-23 (maintainer arena check 「歌蕾蒂娅 S3 끝에 작살로 끌어온 회오리가 조금 오래 남음」): ended as the projectile stops, the
-    // client's FinishMe (zoneEnd: gone `_delayToFinish` later) — a plain `until` only stopped emitting, and range_04's 10 s
-    // particles stayed about 2 s after the head was back
-    if (mv) castsDelayed.push({ t: clockS + out, run: () => spawn(pb.bundle, mv, head, { owner: null, buff: false, until: clockS + backT }, { over: false, hook: op }).then((l) => { if (l) zoneEnd(l, /** @type {number} */ (l.until), true); }) });
-    return out;
+    const mark = follow();
+    if (!mark) return 0;   // (none: no net draws — `m_targetIsMarkedEnemy` false on each)
+    const opId = ownerOf(op), first = Math.max(0, Number(h.first) || 0), t0 = clockS, off = Number(h.offset) || 0;
+    // (none heard: its longest — the first part, the second, and the second again when its enemy falls while another lives)
+    const maxS = first + 2 * Math.max(0, Number(h.second) || 0) + 0.5;
+    const dir4 = WAY4[facingDir(op)] || { x: 0, y: 0 };
+    const pos = { x, y, z: 0 };   // the moving effect's place
+    let near = Infinity, seen = -1;
+    // (once a frame: the three getters below read it, and nothing is made on a frame that has it)
+    const at = () => {
+      if (seen === clockS) return pos;
+      seen = clockS;
+      if (clockS - t0 < first) return pos;
+      const v = follow();
+      if (!v) return pos;
+      const px = mx(v) + dir4.x * off, py = Number(v.y) + dir4.y * off, d = (px - op.x) ** 2 + (py - op.y) ** 2;
+      if (d < near) { near = d; pos.x = px; pos.y = py; pos.z = Number(v.z) || 0; }
+      return pos;
+    };
+    const head = { id: `rope:${++ropeSeq}`, alive: true, get x() { return at().x; }, get y() { return at().y; }, get z() { return at().z; } };
+    harpoonStop({ id: opId });   // (an earlier one of hers still drawn)
+    /** @type {Promise<LiveEntry | null>[]} */
+    const made = [];
+    nets.set(opId, made);
+    startLine(pb.bundle, name, op, head, maxS, { sMount: 2, eMount: 7 }, { tag: 'harpoon', owner: opId, hook: op });
+    for (const n of [...(h.reached || []), h.moving]) {
+      const nm = n ? pickName(pb, n) : null;
+      if (!nm) continue;
+      const moving = n === h.moving;
+      // (its own end: 2026-10-23, maintainer arena check 「歌蕾蒂娅 S3 끝에 작살로 끌어온 회오리가 조금 오래 남음」 — FinishMe, gone
+      // `_delayToFinish` later, not a plain `until` that only stops emitting)
+      made.push(spawn(pb.bundle, nm, moving ? head : { x, y, z: 0 }, { owner: null, buff: false, until: moving ? t0 + maxS : null }, { over: false, hook: op })
+        .then((l) => { if (l && moving) zoneEnd(l, /** @type {number} */ (l.until), true); return l; }));
+    }
+    return 0;
+  }
+  /** Her net's effects still drawn (planHarpoon), by her id. @type {Map<unknown, Promise<LiveEntry | null>[]>} */
+  const nets = new Map();
+  /**
+   * Her drawn net stops (the sim's 'netStop' { id }: the net on the follow target, however it ended): its line, its reach effects
+   * and its moving effect are finished (SnsantSkill2ProjectileEffectBehaviour.OnProjectileStop: FinishMe on each).
+   * @param {FxRec} o
+   */
+  function harpoonStop(o) {
+    const made = nets.get(o.id);
+    if (!made) return;
+    nets.delete(o.id);
+    for (const l of elines.values()) if (l.tag === 'harpoon' && l.owner === o.id) l.until = Math.min(l.until, clockS);
+    for (const p of made) p.then((l) => { if (l && live.includes(l)) finishMe(l); });
   }
   /**
    * 2026-10-21, official client (이펙트 묶음 D): 凛御银灰 S3's eagle. Each attack of his S3 mode triggers BirdAttack
@@ -10468,6 +10529,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (standInOff(e, views)) ownFx.add(e); // local patch: no old procedural stand-in for an operator with official effects
           if (e[1] === 'drone' && e[4] && lockDroneFx(e, views)) return;   // 2026-10-21: 耶拉 / 洛洛 S2's locked drones
           if (e[1] === 'droneBack' && e[4]) { droneBackFx(e, views); return; }
+          if (e[1] === 'netStop' && e[4]) { harpoonStop(/** @type {FxRec} */ (e[4])); ownFx.add(e); return; }   // 2026-12-14: 歌蕾蒂娅 S3's 捕网 stops (planHarpoon)
           if (e[1] === 'explode' && e[4]?.skill === 'gdglow:blast' && droneBlastFx(e, views)) return;   // 2026-11-29: 澄闪 T1's blast
           // 2026-11-29: a lock drone's lock draws nothing of its own — its hide and first hit are the 'drone' that follows (澄闪)
           if (e[1] === 'droneLock' && e[4] && lockByFx(views.get(/** @type {FxRec} */ (e[4]).src)) && bundleOf(views.get(/** @type {FxRec} */ (e[4]).src))) { ownFx.add(e); return; }

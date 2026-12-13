@@ -257,10 +257,10 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
   assert.equal(kitOfficialPlan('coin', { id: 1, n: 3 }, 'swire2'), null);
   assert.deepEqual(kitOfficialPlan('coin', { id: 1, n: 0, skill: 'swire2_3', targets: [] }, 'swire2', { plays: FIXED }).play, ends);
   assert.deepEqual(kitOfficialPlan('coin', { id: 1, n: 0, skill: 'swire2_3', targets: [5] }, 'swire2').play, [], 'without the plays: none');
-  // 歌蕾蒂娅 S3's end: the 捕网 harpoon out 0.3 s and back 1 s, its reach effect where it lands
-  const gp = kitOfficialPlan('pull', { id: 1 }, 'glady');
-  assert.deepEqual(gp.play[0], { n: 'glady_skill_03_line', harpoon: { out: 0.3, back: 1, moving: 'glady_skill_03_range_04' } });
-  assert.deepEqual(gp.play[1], { n: 'glady_skill_03_range_05', on: 'point', life: 'once', after: 'fly' });
+  // 歌蕾蒂娅 S3's end: the 捕网 on the follow target of the enemies caught — its line, its reach and moving effects (2026-12-14,
+  // SnsantSkill2ProjectileEffectBehaviour: ended by the sim's 'netStop', not after a fixed 1.3 s)
+  const gp = kitOfficialPlan('pull', { id: 1, foes: [5] }, 'glady');
+  assert.deepEqual(gp.play, [{ n: 'glady_skill_03_line', harpoon: { first: 0.3, second: 1, offset: -0.05, follow: 'foes', moving: 'glady_skill_03_range_04', reached: ['glady_skill_03_range_05'] } }]);
   // 烛煌: downed loops until she stands (and gone with her), then the end cast
   const dn = kitOfficialPlan('downed', { id: 1 }, 'blaze2', { plays: FIXED });
   assert.ok(dn.pass && dn.play.length === 2 && dn.play.every((x) => x.tag === 'blazeDown' && x.leave));

@@ -49,8 +49,9 @@ import { whenPlays } from './conds.js';
  * 2026-10-21: a flight with `to` (the event's field naming units) is a projectile at each unit from the operator's muzzle,
  * `gap` s apart, followed, playing `hit` [names] on it as it lands; one with `from: 'point'` flies from the event's point
  * back to the operator; either may carry `rope` (a line from the operator to the flying head) and `pass` { n, on } (`n` on
- * each unit of field `on` as the head passes it). A `harpoon` { out, back, moving? } play is a line from the operator to
- * a head going out to the event's point in `out` s and back in `back` s (`moving` on the head from its arrival).
+ * each unit of field `on` as the head passes it). A `harpoon` { first, second, offset, follow, moving?, reached? } play
+ * (2026-12-14) is a net's line from the operator to its `moving` effect, made with `reached` on the event's point; the moving
+ * effect follows the follow target of field `follow` after `first` s, and all end with the sim's 'netStop' (fxgame.js planHarpoon).
  * A `slot` play holds one effect per operator and slot until the operator leaves: a later play of the same prefab in that
  * slot keeps it running, another prefab replaces it, `{ slot, off: true }` ends it (AttachListenerToTileAbility
  * `_HoldCastedEffectOnTile` with `_dontCreateNewEffectWhenCastedTimesSame`); on a 'point' (or `at`) or on / circling a
@@ -1028,10 +1029,12 @@ export const KIT_OFFICIAL = {
   tornado: { glady: cite('glady_s3[effect]', () => ({ play: [{ tpl: 'glady_s3[effect]', on: 'tgt', life: 'skill' }] })) },
   // 歌蕾蒂娅 S3: each pull of the tornado (projectile_chr_glady_s3_2 `_interval`: `_castEffect` glady_skill_03_range_03)
   tornadoPulse: { glady: cite('projectile_chr_glady_s3_2', () => ({ play: [{ n: 'glady_skill_03_range_03', on: 'point', life: 'once' }] })) },
-  // 歌蕾蒂娅 S3's end, the 捕网 (2026-10-21): projectile_chr_glady_s3_3 hooked to her muzzle (`_hookedStartPointType` 2) —
-  // `_harpoonEffect` glady_skill_03_line out to the tornado's point in `_firstPartTime` 0.3 s and pulled back in
-  // `_secondPartTime` 1 s; `_effectsWhenReached` glady_skill_03_range_05 where it lands, `_movingEffectsWhenReached`
-  // glady_skill_03_range_04 on the head coming back [추정: the moving effect rides the head]
+  // 歌蕾蒂娅 S3's end, the 捕网 (2026-10-21; 2026-12-14 official client: SnsantSkill2ProjectileEffectBehaviour): of the nets
+  // projectile_chr_glady_s3_3 the sim throws, one per enemy caught (`foes`), the one on the effect's follow target draws its
+  // `_harpoonEffect` glady_skill_03_line from her muzzle (`_hookedStartPointType` 2) to its `_movingEffectsWhenReached`
+  // glady_skill_03_range_04, made with its `_effectsWhenReached` glady_skill_03_range_05 on the net's place; range_04 waits
+  // there for `_firstPartTime` 0.3 s, then follows that enemy as it is pulled (`_adjustRangeEffectOffset` −0.05); all end as that
+  // net stops (fxgame.js planHarpoon / harpoonStop: the sim's 'netStop'). `second`: its `_secondPartTime` 1 s (the longest it lasts)
   // (2026-10-24, 묶음 S11) 余 S2 厚礼上宾: yu_s_2[try_tp] puts each reachable ground enemy on his tile (ForceSetToTilePosition)
   // and creates yu_skill2_teleport_02 on it
   // (2026-11-03) 贝洛内 S3 清算: each 【移动】 (FlyToTarget / FlyToTargetSecond) and the 【返回】 (RespawnEnd, in place too) carry
@@ -1138,8 +1141,7 @@ export const KIT_OFFICIAL = {
   ] } : null)) },
   pull: {
     glady: cite('projectile_chr_glady_s3_3', () => ({ play: [
-      { n: 'glady_skill_03_line', harpoon: { out: 0.3, back: 1, moving: 'glady_skill_03_range_04' } },
-      { n: 'glady_skill_03_range_05', on: 'point', life: 'once', after: 'fly' },
+      { n: 'glady_skill_03_line', harpoon: { first: 0.3, second: 1, offset: -0.05, follow: 'foes', moving: 'glady_skill_03_range_04', reached: ['glady_skill_03_range_05'] } },
     ] })),
   },
 };

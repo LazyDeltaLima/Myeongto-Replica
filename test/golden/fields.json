@@ -203,7 +203,7 @@
       ],
       "enemies": {"enemy_1005_yokai_2":[6,6,0,3494,62190],"enemy_1430_lrrook":[2,2,0,0,802449],"enemy_9017_achunt":[2,0,0,84720,654976]},
       "hooks": [1,53,6000,1356,1363,2543,2596,4969,20,34,105,99,32,35183,859,0,10,0,1,21,0,21,4],
-      "events": {"atk":1389,"castHit":54,"deploy":43,"die":34,"dmg":2582,"endScale":2,"engage":17,"face":136,"fx":921,"heal":84,"hide":4,"skill":204,"spawn":32,"status":542,"swing":1367,"tplfx":9,"voidHit":18},
+      "events": {"atk":1389,"castHit":54,"deploy":43,"die":34,"dmg":2582,"endScale":2,"engage":17,"face":136,"fx":923,"heal":84,"hide":4,"skill":204,"spawn":32,"status":542,"swing":1367,"tplfx":9,"voidHit":18},
       "fx": {
         "aoe": 30,
         "appear": 2,
@@ -222,6 +222,7 @@
         "garrisonGrant": 1,
         "iceSpike": 13,
         "kitHit": 173,
+        "netStop": 2,
         "overclock": 2,
         "pull": 2,
         "quadShot": 3,
@@ -536,7 +537,7 @@
       ],
       "enemies": {"enemy_1010_demon":[4,4,0,3096,200612],"enemy_1438_dspred":[10,10,0,20320,882694],"enemy_1521_dslily":[1,0,0,91585,1438182],"trap_039_dstnta":[4,4,0,0,12000]},
       "hooks": [1,59,6000,1345,1476,3495,3616,11301,38,49,124,122,17,43446,1510,14,19,0,1,41,0,43,1],
-      "events": {"atk":1546,"castHit":50,"deploy":40,"die":49,"dmg":3597,"endScale":5,"engage":17,"face":94,"fx":1153,"heal":140,"hide":14,"skill":246,"spawn":41,"status":1037,"swing":1396,"tplfx":8,"voidHit":20},
+      "events": {"atk":1546,"castHit":50,"deploy":40,"die":49,"dmg":3597,"endScale":5,"engage":17,"face":94,"fx":1158,"heal":140,"hide":14,"skill":246,"spawn":41,"status":1037,"swing":1396,"tplfx":8,"voidHit":20},
       "fx": {
         "aoe": 21,
         "appear": 7,
@@ -557,6 +558,7 @@
         "haul": 58,
         "iceSpike": 171,
         "kitHit": 9,
+        "netStop": 5,
         "overclock": 1,
         "phase": 9,
         "pull": 5,
@@ -860,7 +862,7 @@
         "trap_185_vtlntw": [1,1,0,298,8000]
       },
       "hooks": [1,51,6000,1277,1304,2396,2421,3077,25,31,114,112,0,38461,1357,6,14,0,1,21,0,8,0],
-      "events": {"atk":1354,"castHit":48,"deploy":37,"die":31,"dmg":2411,"endScale":6,"engage":15,"face":68,"fx":840,"heal":1,"hide":8,"skill":226,"spawn":36,"status":1234,"swing":1335,"tplfx":11,"voidHit":10},
+      "events": {"atk":1354,"castHit":48,"deploy":37,"die":31,"dmg":2411,"endScale":6,"engage":15,"face":68,"fx":846,"heal":1,"hide":8,"skill":226,"spawn":36,"status":1234,"swing":1335,"tplfx":11,"voidHit":10},
       "fx": {
         "aoe": 39,
         "appear": 4,
@@ -879,6 +881,7 @@
         "haul": 40,
         "iceSpike": 62,
         "kitHit": 8,
+        "netStop": 6,
         "overclock": 1,
         "pull": 6,
         "quadShot": 2,
@@ -1149,7 +1152,7 @@
         "enemy_9016_acstmr": [6,6,0,0,55]
       },
       "hooks": [1,80,6000,989,991,2939,3143,8288,56,60,84,81,8,31492,845,16,32,0,1,47,0,6,14],
-      "events": {"atk":1226,"castHit":35,"deploy":48,"die":60,"dmg":2939,"endScale":2,"engage":17,"face":77,"fx":807,"heal":21,"hide":8,"skill":165,"spawn":54,"status":716,"swing":1049,"tplfx":3,"voidHit":15},
+      "events": {"atk":1226,"castHit":35,"deploy":48,"die":60,"dmg":2939,"endScale":2,"engage":17,"face":77,"fx":809,"heal":21,"hide":8,"skill":165,"spawn":54,"status":716,"swing":1049,"tplfx":3,"voidHit":15},
       "fx": {
         "aoe": 19,
         "appear": 4,
@@ -1172,6 +1175,7 @@
         "iceSpike": 5,
         "kitHit": 11,
         "levitate": 1,
+        "netStop": 2,
         "palsy": 2,
         "phase": 4,
         "pull": 2,
@@ -1506,7 +1510,7 @@
         "enemy_9023_acdums": [12,10,0,85864,721]
       },
       "hooks": [1,67,6000,1176,1245,4046,4770,14497,40,48,89,86,30,34193,1467,22,18,0,1,43,0,34,11],
-      "events": {"atk":1312,"castHit":33,"deploy":47,"die":48,"dmg":4390,"endScale":3,"engage":19,"face":88,"fx":2033,"heal":367,"hide":16,"skill":175,"spawn":42,"status":1039,"swing":1220,"tplfx":3,"voidHit":408},
+      "events": {"atk":1312,"castHit":33,"deploy":47,"die":48,"dmg":4390,"endScale":3,"engage":19,"face":88,"fx":2036,"heal":367,"hide":16,"skill":175,"spawn":42,"status":1039,"swing":1220,"tplfx":3,"voidHit":408},
       "fx": {
         "aoe": 16,
         "appear": 8,
@@ -1533,6 +1537,7 @@
         "iceSpike": 90,
         "kitHit": 7,
         "levitate": 6,
+        "netStop": 3,
         "overclock": 1,
         "phase": 83,
         "pull": 3,

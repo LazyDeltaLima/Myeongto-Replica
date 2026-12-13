@@ -11,7 +11,7 @@ import { hasPower } from '../shared/powers.js';
 import { canUseAttack } from '../shared/funnel.js';
 import { hypot } from '../../../detmath.js';
 import { attachShot, lifeTurns, pulseTurns } from '../../../projectiles.js';
-import { TICK } from '../../../constants.js';
+import { PULL_STOP_RADIUS, TICK } from '../../../constants.js';
 import { linkShot } from '../../../linkcast.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -52,11 +52,29 @@ export default withDefaults({
     // selector has no `_limitTargetNum`, so `_maxNum` 3 does not cap it: AdvancedSelector.SetData takes 128; docs/rules/sim.md
     // 「글래디아 S3 시작 순서」): attached to the enemy (it reaches it the step after), it pulls it to the net's place for
     // `_firstPartTime` 0.3 s, then to her front for `_secondPartTime` 1 s (Battle.netToFront)
-    const netPull = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {{ x: number, y: number }} */ at, /** @type {Unit[]} */ foes) => {
+    // `onStop()`: once as that net stops, however it ends (the one the render draws: harpoonFollow)
+    const netPull = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {{ x: number, y: number }} */ at, /** @type {Unit[]} */ foes, /** @type {(() => void) | undefined} */ onStop) => {
       const f = selfForce(unit, e, force);
       linkShot(unit, attachShot(battle, unit, e, null, () => {
-        if (e.alive && unit.alive) linkShot(unit, battle.netToFront(e, unit, f, { at, firstTime: 0.3, time: 1, foes, ...dragDamage(battle, unit, e, tb) }));
+        // (an enemy fallen meanwhile too: AttachToTarget reaches it all the same, and its net stays on while another lives —
+        // netToFront)
+        if (unit.alive) linkShot(unit, battle.netToFront(e, unit, f, { at, firstTime: 0.3, time: 1, foes, onStop, ...dragDamage(battle, unit, e, tb) }));
+        else onStop?.();
       }));
+    };
+    // 2026-12-14, official client: of the nets, only the one on the effect's follow target (NetCatcherProjectile
+    // .GetEffectFollowTarget as it is thrown: of the caught enemies alive, the first within her block range — the pull's 急停
+    // radius, BattleUtil.CheckTargetWithinBlockRange —, else the nearest, the first of equals) draws its line and effects
+    // (SnsantSkill2ProjectileEffectBehaviour), and they end as it stops: fx 'netStop' then (render/fxgame.js harpoonStop)
+    const harpoonFollow = (/** @type {Unit} */ unit, /** @type {Unit[]} */ foes) => {
+      let best = null, bd = Infinity;
+      for (const e of foes) {
+        if (!e.alive) continue;
+        const d = hypot(e.x - unit.x, e.y - unit.y);
+        if (d <= PULL_STOP_RADIUS) return e;
+        if (d < bd) { best = e; bd = d; }
+      }
+      return best;
     };
     // one hit of the S3 tornado (projectile_chr_glady_s3_2 VortexMultiHitBehaviour, every `interval`): 85 % ATK arts to each enemy
     // in it and "小力地拖拽至中心" — a pull to the marked point; its
@@ -136,13 +154,16 @@ export default withDefaults({
             if (reason === 'death' || !unit.alive || !canUseAttack(unit)) return;
             const net = () => {
               if (!N) return;
-              const foes = battle.foesInRadius(N.x, N.y, NET_R);
-              for (const e of foes) netPull(battle, unit, e, N, foes);   // the 捕网
+              const foes = battle.foesInRadius(N.x, N.y, NET_R), mark = harpoonFollow(unit, foes);
+              const stop = () => battle.fx('netStop', { x: N.x, y: N.y, id: unit.id });
+              for (const e of foes) netPull(battle, unit, e, N, foes, e === mark ? stop : undefined);   // the 捕网
               // none there: one is put at the place all the same (`_emitToInputPosWhenTargetIsInvalid`), holds nobody and lives its
               // `_lifeTime` out, and the step its empty second part takes (NetCatcherProjectile.ExtraCheckToFinish)
               const life = skill.cast?.close?.life ?? 0;
               if (!foes.length && life > 0) linkShot(unit, attachShot(battle, unit, N, null, () => {}, { turns: lifeTurns(life) + 1 }));
-              battle.fx('pull', { x: N.x, y: N.y, id: unit.id, kn: 'glady:s3net', kc: foes.length });   // `kn`: its projectile's HIT on each
+              // `kn`: its projectile's HIT on each; `foes` (render): the enemies caught, in the cast's order, `br` the block range its
+              // follow target is picked by (harpoonFollow). None caught: nothing drawn, nothing heard
+              if (mark) battle.fx('pull', { x: N.x, y: N.y, id: unit.id, kn: 'glady:s3net', kc: foes.length, foes: foes.map((e) => e.id), br: PULL_STOP_RADIUS });
             };
             // it throws the 捕网 on Skill_3_Begin's OnAttack and keeps her in the Skill state until they let go (linkcast.js)
             if (reason === 'duration') skill.closeCast(net);

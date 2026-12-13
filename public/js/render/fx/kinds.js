@@ -35,6 +35,7 @@ export const FX_KINDS = Object.freeze({
   vest: { a: 'shield', c: 0xdfe8ff }, sleepGuard: { a: 'shield', c: 0xa8b6ff }, truesilver: { a: 'shield', c: 0xfff3b8 }, shieldBreak: { a: 'shatter', c: 0xdfe8ff },
   turnDir: { a: 'none', c: 0xdfe8ff }, // a kit's mid-battle turn: state for the view, nothing drawn (shared/protocol.js fxDir)
   haul: { a: 'none', c: 0xffffff }, // a pull's time on an enemy: the view keeps its facing (app.js), the pull's own fx shows it
+  netStop: { a: 'none', c: 0xffffff }, // 歌蕾蒂娅 S3's drawn 捕网 stops: its official effects end (render/fxgame.js harpoonStop)
   parry: { a: 'none', c: 0xdfe8ff }, // a 护盾 layer's block: the official common_buff_parry_01 only (render/fxgame.js parryFx)
   evadeReady: { a: 'none', c: 0xdfe8ff }, // a held dodge again (赤刃明霄陈 T2): its official effects only (render/fx/kitofficial.js)
   // (2026-10-21) marks only the official effects draw: 凯尔希·思衡托 S3's 待投放 head marks, 克莱门莎 S2's full carriage

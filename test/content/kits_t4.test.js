@@ -567,6 +567,40 @@ test('歌蕾蒂娅 S3: the closing 捕网 pulls to 0.5 + random 0–0.3 tiles in
   }
 });
 
+test('歌蕾蒂娅 S3: the 捕网 the screen draws is the one on its follow target, ended as that net stops — not after a fixed 1.3 s (SnsantSkill2ProjectileEffectBehaviour, docs/rules/fx.md 「다른 필드 투사체」)', () => {
+  const id = 'chess_char_4_12_a';
+  for (const caught of [2, 0]) {
+    const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy({ mass: 0 }) } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false });
+    h.step();
+    const u = h.unit(id);
+    const far = h.spawn('enemy_dummy', { pos: [10, 6] });
+    h.step();
+    assert.ok(u.skill.activate('test', { free: true }));
+    h.run(0.15);
+    const foes = caught ? [far, h.spawn('enemy_dummy', { pos: [10, 6] })] : [];
+    if (caught) { foes[1].x = 5.3; foes[1].y = 10; } else far.x = far.y = 99;   // (the second nearer to her; none: no one in the net)
+    h.step();
+    h.events.splice(0);
+    u.skill.end('test');
+    let pull = null, stop = null;
+    const t0 = h.b.time;
+    for (let i = 0; i < 90; i++) {
+      h.step();
+      for (const e of h.events.splice(0)) {
+        if (e[0] === 'fx' && e[4]?.id === u.id && e[1] === 'pull') pull = e[4];
+        if (e[0] === 'fx' && e[4]?.id === u.id && e[1] === 'netStop') { assert.equal(stop, null, 'one netStop'); stop = { t: h.b.time - t0, d: Math.hypot(foes[1].x - u.x, foes[1].y - u.y) }; }
+      }
+    }
+    if (!caught) { assert.equal(pull, null, 'no one caught: no net drawn'); assert.equal(stop, null); continue; }
+    // (its follow target: the nearest to her of those caught, none in her block range as it is thrown — NetCatcherProjectile.GetEffectFollowTarget)
+    assert.deepEqual(pull.foes.slice().sort(), foes.map((e) => e.id).sort());
+    assert.ok(pull.br > 0.6 && pull.br < 0.7, 'the block range its follow target is picked by');
+    assert.ok(stop && stop.t < 1.25, `it stopped as its enemy reached her, before the 1.3 s it was always drawn: ${stop?.t}`);
+    assert.ok(stop.d < 0.95, `its enemy (the nearer one) at her front: ${stop.d}`);
+    checkInvariants(h.b);
+  }
+});
+
 test('歌蕾蒂娅 S3: no closing FinalAttack while she cannot use her attack (缴械: _checkCanUseAbilityFlag) — no 捕网, no hold', () => {
   const id = 'chess_char_4_12_a';
   const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false });

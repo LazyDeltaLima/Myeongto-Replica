@@ -52,10 +52,12 @@ test('modePart: the talent of the signal replaces; the side child adds; nothing 
   assert.equal(modePart(bind, pre, 1, null, null), null, 'no target: no side');
 });
 
-test('fxgame: a skill shot\'s rope runs from her to the flying head (ropeLine), the harpoon out and back (planHarpoon)', () => {
+test('fxgame: a skill shot\'s rope runs from her to the flying head (ropeLine), the net\'s line to its moving effect (planHarpoon)', () => {
   assert.match(SRC, /if \(shot && mode === -1\) \{ const line = shotLine\(src, name\); if \(line\) ropeLine\(b\.bundle, line, src, rec\); \}/);
   assert.match(SRC, /startLine\(bundle, name, src, head, rec\.dur \+ link, \{ sMount: 2, eMount: 7 \}\);/);
-  assert.match(SRC, /const t = clockS - t0, k = t < out \? t \/ out : Math\.max\(0, 1 - \(t - out\) \/ backT\);/);
+  // (2026-12-14) the moving effect waits on the net's place for the first part, then follows the follow target, only nearer to her
+  assert.match(SRC, /if \(clockS - t0 < first\) return pos;/);
+  assert.match(SRC, /if \(d < near\) \{ near = d; pos\.x = px; pos\.y = py;/);
 });
 
 const BIND = (id) => Object.fromEntries(['modes', 'skillMode', 'cast', 'castOpt', 'hit', 'trail', 'skills', 'talentAtk', 'sideFx'].filter((k) => k in MODES[id]).map((k) => [k, MODES[id][k]]));

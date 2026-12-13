@@ -157,8 +157,8 @@
       ],
       "enemies": {"enemy_1005_yokai_2":[4,4,0,106,5357],"enemy_1005_yokai_3":[2,2,0,767,69120],"enemy_9009_acfort":[2,2,0,588,55296]},
       "hooks": [1,21,2899,200,200,327,327,1988,8,8,14,11,0,11379,44,0,8,0,1,7,0,0,0],
-      "events": {"atk":201,"castHit":5,"deploy":10,"die":8,"dmg":327,"endScale":1,"engage":5,"face":30,"fx":57,"heal":72,"skill":25,"spawn":21,"status":75,"swing":212},
-      "fx": {"beam":2,"counter":13,"enemyShot":1,"enemySkill":2,"haul":14,"kitHit":1,"pull":1,"slippery":2,"taunt":4,"tornado":1,"tornadoPulse":6,"zone":10},
+      "events": {"atk":201,"castHit":5,"deploy":10,"die":8,"dmg":327,"endScale":1,"engage":5,"face":30,"fx":58,"heal":72,"skill":25,"spawn":21,"status":75,"swing":212},
+      "fx": {"beam":2,"counter":13,"enemyShot":1,"enemySkill":2,"haul":14,"kitHit":1,"netStop":1,"pull":1,"slippery":2,"taunt":4,"tornado":1,"tornadoPulse":6,"zone":10},
       "snaps": "4afdd304 c49353f0 d44b41ad 133e84b6 1ebe4205 c3fe8ecd c0bab03d 37666bfc e5f17702 edeead4d"
     },
     "bond-egirShip-low": {
@@ -914,8 +914,8 @@
       ],
       "enemies": {"enemy_1249_lysdb_2":[5,5,0,0,27000],"enemy_1251_lysyta":[15,15,0,0,37125],"enemy_1328_cbjedi":[1,1,0,0,9000]},
       "hooks": [1,34,1530,66,66,126,121,0,21,21,9,7,0,6394,23,1,21,0,1,21,2,0,0],
-      "events": {"atk":86,"deploy":10,"die":21,"dmg":121,"endScale":1,"engage":5,"face":14,"fx":87,"layer":2,"skill":16,"spawn":34,"status":53,"swing":75,"voidHit":5},
-      "fx": {"charge":4,"dilemma":2,"garrison":2,"haul":39,"kitHit":1,"levitate":11,"mysticStore":3,"pull":1,"shadowWeave":6,"shieldBreak":5,"slippery":1,"splash":4,"stealth":1,"tornado":1,"tornadoPulse":6},
+      "events": {"atk":86,"deploy":10,"die":21,"dmg":121,"endScale":1,"engage":5,"face":14,"fx":88,"layer":2,"skill":16,"spawn":34,"status":53,"swing":75,"voidHit":5},
+      "fx": {"charge":4,"dilemma":2,"garrison":2,"haul":39,"kitHit":1,"levitate":11,"mysticStore":3,"netStop":1,"pull":1,"shadowWeave":6,"shieldBreak":5,"slippery":1,"splash":4,"stealth":1,"tornado":1,"tornadoPulse":6},
       "snaps": "d5befc35 8516725c ddf705b2 d16ee890 c165d464 ba27d47a"
     },
     "bond-preciShip-high": {
@@ -954,8 +954,8 @@
       ],
       "enemies": {"enemy_1019_jshoot_2":[7,7,0,2571,21773],"enemy_1299_ymkilr_2":[3,3,0,4204,38016],"enemy_1422_lrsldr_2":[14,14,0,0,88704]},
       "hooks": [1,37,2175,65,65,130,130,734,26,26,7,6,0,4860,84,11,24,0,1,26,0,0,0],
-      "events": {"atk":66,"castHit":2,"deploy":10,"die":26,"dmg":130,"endScale":1,"engage":5,"face":27,"fx":45,"skill":13,"spawn":37,"status":12,"swing":79},
-      "fx": {"charges":7,"crit":2,"frostNova":2,"haul":7,"kitHit":2,"levitate":4,"mysticStore":11,"overclock":1,"pull":1,"slippery":1,"tornado":1,"tornadoPulse":6},
+      "events": {"atk":66,"castHit":2,"deploy":10,"die":26,"dmg":130,"endScale":1,"engage":5,"face":27,"fx":46,"skill":13,"spawn":37,"status":12,"swing":79},
+      "fx": {"charges":7,"crit":2,"frostNova":2,"haul":7,"kitHit":2,"levitate":4,"mysticStore":11,"netStop":1,"overclock":1,"pull":1,"slippery":1,"tornado":1,"tornadoPulse":6},
       "snaps": "db149bb0 be52eff5 235499ed 7b610792 f67c3b4e 65b05db6 5b3447cd 5e7e9078"
     },
     "bond-raidShip-low": {
@@ -1573,8 +1573,8 @@
       ],
       "enemies": {"enemy_1010_demon":[7,7,0,706,60480],"enemy_1422_lrsldr_2":[14,14,0,0,88704],"enemy_1425_lrcmra_2":[3,3,0,5764,86400]},
       "hooks": [1,34,2900,255,255,572,572,300,26,26,38,34,66,3610,101,8,24,0,1,26,0,0,0],
-      "events": {"atk":293,"deploy":10,"die":26,"dmg":558,"endScale":1,"engage":7,"face":14,"fx":201,"skill":72,"spawn":34,"status":182,"swing":278,"tplfx":35,"voidHit":14},
-      "fx": {"charge":23,"crit":44,"dilemma":3,"garrisonGrant":1,"haul":46,"kitHit":2,"levitate":24,"pull":1,"quadShot":2,"slippery":2,"sp":32,"splash":8,"tornado":2,"tornadoPulse":11},
+      "events": {"atk":293,"deploy":10,"die":26,"dmg":558,"endScale":1,"engage":7,"face":14,"fx":202,"skill":72,"spawn":34,"status":182,"swing":278,"tplfx":35,"voidHit":14},
+      "fx": {"charge":23,"crit":44,"dilemma":3,"garrisonGrant":1,"haul":46,"kitHit":2,"levitate":24,"netStop":1,"pull":1,"quadShot":2,"slippery":2,"sp":32,"splash":8,"tornado":2,"tornadoPulse":11},
       "snaps": "7e45b2ad 05ef5d68 1bb692f1 f1656531 a0e11ced 0bace9f5 94b83eee efa5d2a1 acbc5ba7 26632354"
     },
     "bond-victoriaShip-low": {

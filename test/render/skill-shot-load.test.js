@@ -31,7 +31,10 @@ test("an operator's skill shot list is loaded at its deploy (warmShot)", () => {
 });
 
 test("a harpoon's moving effect ends as its projectile stops (歌蕾蒂娅 S3's range_04: FinishMe, not just the emission)", () => {
-  assert.match(body('planHarpoon'), /\.then\(\(l\) => \{ if \(l\) zoneEnd\(l, (?:\/\*\* @type \{number\} \*\/ \()?l\.until\)?, true\); \}\)/);
+  assert.match(body('planHarpoon'), /\.then\(\(l\) => \{ if \(l && moving\) zoneEnd\(l, (?:\/\*\* @type \{number\} \*\/ \()?l\.until\)?, true\); return l; \}\)/);
+  // (2026-12-14) and all its effects as the sim's 'netStop' says the net stopped (SnsantSkill2ProjectileEffectBehaviour.OnProjectileStop)
+  assert.match(body('harpoonStop'), /if \(l && live\.includes\(l\)\) finishMe\(l\);/);
+  assert.match(SRC, /if \(e\[1\] === 'netStop' && e\[4\]\) \{ harpoonStop\(/);
 });
 
 test('a flying shot is moved by its trail record, not pinned to where it left, and stays while it flies', () => {

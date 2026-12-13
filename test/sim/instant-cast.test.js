@@ -460,6 +460,8 @@ for (const [aspd, k] of [[0, 1], [80, 1 / 1.8], [-50, 1]]) {
     let swing = null, net = null, gone = null, action = Infinity;
     while (b.time < t1 + Math.min(action, 5) + 1) {
       b.step();
+      // (the throw: the closing cast's `fire` taken, linkcast.js — an empty 捕网 sends no 'pull' fx since 2026-12-14)
+      if (net == null && u.linkCast?.close && u.linkCast.close.fire == null) net = b.time - t1;
       for (const e of evs.splice(0)) {
         if (e[0] === 'endScale' && e[1] === u.id) {
           gone = b.time - b.dt - t1;
@@ -467,7 +469,6 @@ for (const [aspd, k] of [[0, 1], [80, 1 / 1.8], [-50, 1]]) {
           close(/** @type {number} */ (e[2]), k, 1e-4, "the end clip's scale");
         }
         if (e[0] === 'swing' && e[1] === u.id && swing == null) swing = b.time - t1;
-        if (e[0] === 'fx' && e[1] === 'pull' && net == null) net = b.time - t1;
       }
     }
     assert.ok(net != null && gone != null && gone >= net - b.dt, `the end clip after the throw: ${gone}`);
@@ -523,8 +524,9 @@ for (const [from, to] of [[0, 80], [80, 0]]) {
     let net = null, scaled = null;
     while (b.time < t1 + 4) {
       b.step();
+      // (the throw: the closing cast's `fire` taken, linkcast.js — an empty 捕网 sends no 'pull' fx since 2026-12-14)
+      if (net == null && u.linkCast?.close && u.linkCast.close.fire == null) net = b.time - t1;
       for (const e of evs.splice(0)) {
-        if (e[0] === 'fx' && e[1] === 'pull' && net == null) net = b.time - t1;
         if (e[0] === 'endScale' && e[1] === u.id) { assert.equal(scaled, null, 'one endScale event'); scaled = { t: b.time - b.dt - t1, k: e[2], until: /** @type {number} */ (u.skillStateUntil) - t1 }; }
       }
     }
