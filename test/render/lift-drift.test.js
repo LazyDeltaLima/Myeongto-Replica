@@ -69,8 +69,8 @@ test('fxgame: body / head effects, status effects, shot ends, orbits and line en
   assert.match(FXGAME, /const shotTo = \(t\) => onModel\(t, specialPoint\(t, hitAt, 'hit'\) \|\| bodyPoint\(camRef, t, SPAWN_FRAC\[2\], mx\(t\), hitAt\)\);/);
   assert.doesNotMatch(FXGAME, /tz: shotTo\(|z: shotTo\([\w.]+\) \}/, 'no shot end on the target\'s z only');
   assert.doesNotMatch(FXGAME, /bodyZ\(camRef, (src|t|from|v), (SHOT_HEIGHT|SPAWN_FRAC)[^)]*\) \}/, 'no z-only body point left');
-  // gliders at a body height: both ends lifted
-  assert.equal((FXGAME.match(/glider\(liftX\(camRef, [^;]+, liftX\(camRef, /g) || []).length, 2);
+  // gliders at a body height: both ends lifted (2026-12-14: the third, a flown net's `_mainEffect` — planHarpoon)
+  assert.equal((FXGAME.match(/glider\(liftX\(camRef, [^;]+, liftX\(camRef, /g) || []).length, 3);
   // a line end without its point
   assert.match(FXGAME, /else if \(!p\) Object\.assign\(out, onModel\(v, bodyPoint\(camRef, v, SPAWN_FRAC\[2\], mx\(v\), out\)\)\);/);
 });

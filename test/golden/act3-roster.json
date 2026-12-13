@@ -2866,8 +2866,8 @@
         "enemy_2034_sythef_2": [1,1,0,85,10156]
       },
       "hooks": [1,103,5392,745,745,2100,2548,5653,87,88,73,70,0,32083,77,101,87,1,1,113,21,5,0],
-      "events": {"atk":746,"bounty":4,"castHit":19,"deploy":13,"die":87,"dmg":2503,"engage":9,"face":63,"fx":454,"heal":317,"layer":21,"leak":1,"skill":143,"spawn":102,"status":255,"swing":813,"tplfx":65},
-      "fx": {"anchor":2,"aoe":5,"bloodBattle":1,"burst":5,"camouflage":2,"enemySkill":5,"explode":3,"frostNova":12,"garrison":22,"garrisonGrant":1,"haul":91,"healField":3,"kitHit":151,"parry":1,"snow":140,"spGift":4,"summon":6},
+      "events": {"atk":746,"bounty":4,"castHit":19,"deploy":13,"die":87,"dmg":2503,"engage":9,"face":63,"fx":456,"heal":317,"layer":21,"leak":1,"skill":143,"spawn":102,"status":255,"swing":813,"tplfx":65},
+      "fx": {"anchor":2,"aoe":5,"bloodBattle":1,"burst":5,"camouflage":2,"enemySkill":5,"explode":3,"frostNova":12,"garrison":22,"garrisonGrant":1,"haul":91,"healField":3,"kitHit":151,"netStop":2,"parry":1,"snow":140,"spGift":4,"summon":6},
       "snaps": "52cd4b5f e0d4baee 33c86d44 bd87e448 bffd94b5 eac41574 46759107 00e5cde0 95f698b6 3be93c24 1651d9f5 75e3bd43 e966a2d1 47073abe 7783bb66 0225a275 de0b9c94 115ecfde"
     },
     "roster-042": {
@@ -2991,8 +2991,8 @@
         "enemy_9036_acweb": [1,1,0,0,156728]
       },
       "hooks": [1,110,6900,1458,1458,2831,2821,14975,52,93,192,191,0,31300,1156,55,81,41,1,82,5,0,39],
-      "events": {"atk":1538,"bounty":2,"castHit":101,"deploy":26,"die":52,"dmg":2771,"engage":11,"face":56,"fx":1120,"heal":1066,"layer":5,"leak":41,"skill":383,"spawn":96,"status":1427,"swing":1513,"tplfx":159,"voidHit":64},
-      "fx": {"anchor":32,"aoe":7,"blessing":1,"blink":1,"dodge":39,"dp":5,"enemySkill":17,"explode":2,"expose":1,"frostNova":55,"garrison":151,"garrisonGrant":1,"haul":346,"healField":4,"kitHit":244,"palsy":9,"parry":30,"riposte":7,"snow":123,"sp":4,"stacks":9,"summon":21,"tockaFx":8,"vvanaCharge":3},
+      "events": {"atk":1538,"bounty":2,"castHit":101,"deploy":26,"die":52,"dmg":2771,"engage":11,"face":56,"fx":1152,"heal":1066,"layer":5,"leak":41,"skill":383,"spawn":96,"status":1427,"swing":1513,"tplfx":159,"voidHit":64},
+      "fx": {"anchor":32,"aoe":7,"blessing":1,"blink":1,"dodge":39,"dp":5,"enemySkill":17,"explode":2,"expose":1,"frostNova":55,"garrison":151,"garrisonGrant":1,"haul":346,"healField":4,"kitHit":244,"netStop":32,"palsy":9,"parry":30,"riposte":7,"snow":123,"sp":4,"stacks":9,"summon":21,"tockaFx":8,"vvanaCharge":3},
       "snaps": "74ea4456 2a11e250 1a139dde 63035339 ab20b38d aec310fb 75b035f6 57da2c46 2afb9704 7a84d37a d9fecb6d d044f390 89abc0ca 8f30ebd3 18aa0c7e ffde5b83 c766bb62 7b7dcae6 7f3a16ed b9cb57e1 e6a82d30 fbb798f3 c4376722"
     },
     "roster-044": {

@@ -102,14 +102,15 @@ export function attachTurns(p) {
  * runs as it hits, in its `turns`-th turn — by default its reach (docs/rules/sim.md 「투사체가 닿고 멈추는 때」: attachTurns, the step
  * after it leaves at the soonest), for one that hits only as it stops the end of its life (lifeTurns) — and returns the units
  * it hit. `onTrace(unit)`: the hit of one with `_alwaysHitTraceTargetInTheEnd` as its life ends (`shot.life`) on the unit it was put
- * on, when that one lives and `onHit` did not take it. Returns the projectile.
+ * on, when that one lives and `onHit` did not take it. `onWipe()`: it is stopped before it hits — the cast that waits for it
+ * cut (linkcast.js stopLinked: ProjectileSystem.cut, then wipe). Returns the projectile.
  * @param {Battle} b @param {Unit} e @param {Unit | { x: number, y: number }} at @param {AttachRec | null | undefined} shot
- * @param {(x: number, y: number) => Unit[] | void} onHit @param {{ turns?: number, onTrace?: (u: Unit) => void }} [opts]
+ * @param {(x: number, y: number) => Unit[] | void} onHit @param {{ turns?: number, onTrace?: (u: Unit) => void, onWipe?: () => void }} [opts]
  */
-export function attachShot(b, e, at, shot, onHit, { turns = attachTurns(shot ?? {}), onTrace } = {}) {
+export function attachShot(b, e, at, shot, onHit, { turns = attachTurns(shot ?? {}), onTrace, onWipe } = {}) {
   const unit = 'alive' in at ? at : null;
   const put = { visual: 'none', source: e, fixed: true, noWipe: true };
-  return b.addProjectile({ ...put, from: at, ...(unit ? { target: unit, hitDead: true } : { to: { x: at.x, y: at.y } }), turns, onHit: (c) => {
+  return b.addProjectile({ ...put, from: at, ...(unit ? { target: unit, hitDead: true } : { to: { x: at.x, y: at.y } }), turns, ...(onWipe ? { onWipe } : null), onHit: (c) => {
     const hit = onHit(c.x, c.y) || [], left = lifeTurns(shot?.life ?? 0) - turns;
     if (onTrace && c.target && left > 0 && !hit.includes(c.target)) b.addProjectile({ ...put, from: c.target, target: c.target, turns: left, onHit: (end) => { if (end.target) onTrace(end.target); } });
   } });

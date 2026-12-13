@@ -9,6 +9,7 @@
 // { F: [du, dv], B?: [du, dv] } (tools/build-data.mjs opMounts / opHitAt / enemyHitAt; docs/rules/sim.md
 // 「투사체의 출발·도착 점」). The sim (server/sim/ai.js) and the view (render/fxgame.js trailShot) both take the flight
 // from here, so the hit lands as the drawn shot arrives. Map axes as the sim's: x = column, y = row (UP = +y).
+// Also the follow target of a 捕网's effects (netFollow), which the sim and the view pick alike.
 // Pure: no Node API, no wall clock, no Math.random (the sim imports it).
 
 /** cos 30°: the board share of a model point's height (the Graphic's X −30°). */
@@ -70,15 +71,19 @@ export function boardOffset(m, face) {
   return [p[0] * (face.lr < 0 ? -1 : 1), p[1] * MODEL_PLANE_COS];
 }
 
+/** A model point of a unit: { F: [du, dv], B?: [du, dv] } (boardOffset). @typedef {{ F?: number[], B?: number[] }} ModelPoint */
+
 /**
  * A unit's hit point in its attack mode `mode` (an enemy's `hitAt.modes`: 守墓石像 `Fly`), else its own.
- * @param {any} hitAt
+ * @param {unknown} hitAt its data `hitAt` (a ModelPoint with `modes` { [mode]: ModelPoint })
  * @param {string|null|undefined} mode
+ * @returns {ModelPoint | null}
  */
 export function hitMountOf(hitAt, mode) {
   if (!hitAt || typeof hitAt !== 'object') return null;
-  const m = typeof mode === 'string' && hitAt.modes && typeof hitAt.modes === 'object' ? hitAt.modes[mode] : null;
-  return m && typeof m === 'object' ? m : hitAt;
+  const modes = /** @type {{ modes?: unknown }} */ (hitAt).modes;
+  const m = typeof mode === 'string' && modes && typeof modes === 'object' ? /** @type {Record<string, unknown>} */ (modes)[mode] : null;
+  return /** @type {ModelPoint} */ (m && typeof m === 'object' ? m : hitAt);
 }
 
 /**
@@ -86,13 +91,39 @@ export function hitMountOf(hitAt, mode) {
  * target's }, each [0, 0] where the data has no point (an extract-less build: unit to unit as before). `shot`: the
  * shooter's shot record (its `from`); `t.hitAt` / `t.mode`: the target's hit points and attack mode. The target stands
  * on its own deploy side (a summon's / an enemy's `dir`; only four enemies' hit points are off their middle).
- * @param {{from?: any}|null|undefined} shot
+ * @param {{from?: unknown}|null|undefined} shot its `from`: a ModelPoint
  * @param {{x: number, y: number, dir?: string}} s
- * @param {{x: number, y: number, dir?: string|null, hitAt?: any, mode?: string|null}} t
+ * @param {{x: number, y: number, dir?: string|null, hitAt?: unknown, mode?: string|null}} t
  * @returns {{ from: number[], to: number[] }}
  */
 export function shotEnds(shot, s, t) {
-  const from = boardOffset(shot?.from, shotFacing(s.dir, t.x - s.x, t.y - s.y)) || [0, 0];
+  const from = boardOffset(/** @type {ModelPoint | null | undefined} */ (shot?.from), shotFacing(s.dir, t.x - s.x, t.y - s.y)) || [0, 0];
   const to = boardOffset(hitMountOf(t.hitAt, t.mode), shotFacing(t.dir)) || [0, 0];
   return { from, to };
+}
+
+/**
+ * The follow target of a 捕网 / anchor's effects (official client: NetCatcherProjectile.GetEffectFollowTarget, read by its
+ * SnsantSkill2ProjectileEffectBehaviour — 歌蕾蒂娅 S3's closing 捕网, 乌尔比安 S1's anchors): of the enemies its cast caught,
+ * in the cast's order, those alive, the first within the thrower's block range (BattleUtil.CheckTargetWithinBlockRange:
+ * `blockR`, the sim's PULL_STOP_RADIUS), else the nearest to her — the first of equals. Only the net on that enemy draws.
+ * The sim picks the net whose stop it tells (kits op-glady.js / op-ulpia.js: fx 'netStop'), the view picks again each frame
+ * (render/fxgame.js planHarpoon: `get` maps its ids to views). Distances squared, as the client's `mapPosition` ones.
+ * @template T, U
+ * @param {number} ox @param {number} oy the thrower's place
+ * @param {readonly T[]} foes @param {number} blockR
+ * @param {(f: T) => U | null | undefined} [get] what each entry stands for (default itself)
+ * @returns {U | null}
+ */
+export function netFollow(ox, oy, foes, blockR, get = (f) => /** @type {U} */ (/** @type {unknown} */ (f))) {
+  let best = null, bd = Infinity;
+  const r2 = blockR * blockR;
+  for (const f of foes) {
+    const e = /** @type {{ x: number, y: number, alive?: boolean } | null | undefined} */ (/** @type {unknown} */ (get(f)));
+    if (!e || e.alive === false) continue;
+    const dx = Number(e.x) - ox, dy = Number(e.y) - oy, d = dx * dx + dy * dy;
+    if (d <= r2) return /** @type {U} */ (/** @type {unknown} */ (e));
+    if (d < bd) { best = e; bd = d; }
+  }
+  return /** @type {U | null} */ (/** @type {unknown} */ (best));
 }

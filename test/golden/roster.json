@@ -2096,8 +2096,8 @@
         "enemy_2025_syufo": [1,0,1,5869,15324]
       },
       "hooks": [1,98,5700,855,855,3250,3497,3965,76,84,102,101,18,29325,566,91,80,8,1,85,12,6,0],
-      "events": {"atk":1299,"bounty":2,"castHit":35,"deploy":15,"die":76,"dmg":3407,"engage":10,"face":86,"fx":487,"heal":1199,"layer":12,"leak":8,"skill":203,"spawn":95,"status":473,"swing":886,"voidHit":18},
-      "fx": {"anchor":26,"aoe":7,"bloodBattle":5,"burst":6,"camouflage":2,"charges":14,"explode":8,"extraAttack":12,"garrison":12,"garrisonGrant":1,"haul":40,"kitHit":60,"meltdown":3,"mote":51,"motes":95,"shell":4,"spGift":56,"stacks":77,"talent":4,"zone":4},
+      "events": {"atk":1299,"bounty":2,"castHit":35,"deploy":15,"die":76,"dmg":3407,"engage":10,"face":86,"fx":513,"heal":1199,"layer":12,"leak":8,"skill":203,"spawn":95,"status":473,"swing":886,"voidHit":18},
+      "fx": {"anchor":26,"aoe":7,"bloodBattle":5,"burst":6,"camouflage":2,"charges":14,"explode":8,"extraAttack":12,"garrison":12,"garrisonGrant":1,"haul":40,"kitHit":60,"meltdown":3,"mote":51,"motes":95,"netStop":26,"shell":4,"spGift":56,"stacks":77,"talent":4,"zone":4},
       "snaps": "0c51fb59 a1cc47d3 45f19e6c 5f02087e 29b49250 f15e21e1 c053b7f1 451310dd eac10ca1 bdd7282d 6433c772 ca65b733 1a0126a3 7831e1eb bce24480 75e40e12 a56a65b1 a0d67de6 753af696"
     },
     "roster-033": {

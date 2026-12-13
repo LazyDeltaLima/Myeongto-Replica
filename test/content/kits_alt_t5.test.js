@@ -406,6 +406,40 @@ test('乌尔比安 S1 必须促成的接触: the anchor flies to the farthest en
 
 const ULPIA_S1_RULE = 'docs/rules/sim.md 「끌어당김은 시간에 걸친다」 날아가는 작살·닻';
 
+test('乌尔比安 S1: the anchor the screen draws is the one on its follow target, ended as that anchor stops (SnsantSkill2ProjectileEffectBehaviour, docs/rules/fx.md 「다른 필드 투사체」)', () => {
+  for (const id of pair('05')) {
+    const h = run({
+      defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+      units: [entry(id, 'skchr_ulpia_1', { row: 10, col: 3 })],
+      enemies: [{ key: 'enemy_dummy', pos: [10, 4] }, { key: 'enemy_dummy', pos: [10, 6] }, { key: 'enemy_dummy', pos: [10, 5.3] }],
+    });
+    const u = sel(h, id, 'skchr_ulpia_1');
+    const [, far, side] = h.b.enemies;   // (the one before him in his range, as the first test: caught are the other two)
+    h.step();
+    h.events.splice(0);
+    cast(h, u);
+    let anchor = null, stop = null;
+    const stops = [];
+    for (let i = 0; i < 120; i++) {
+      h.step();
+      for (const e of h.events.splice(0)) {
+        if (e[0] !== 'fx' || e[4]?.id !== u.id) continue;
+        if (e[1] === 'anchor') anchor = e[4];
+        if (e[1] === 'kitHit' && e[4].k === 'ulpia:s1stop') stops.push(h.b.time);
+        if (e[1] === 'netStop') { assert.equal(stop, null, 'one netStop'); stop = { t: h.b.time, sideHeld: !!side.pulled, farHeld: !!far.pulled }; }
+      }
+    }
+    assert.ok(anchor, "the 'anchor' event");
+    assert.deepEqual(anchor.foes.slice().sort(), [far.id, side.id].sort(), 'the enemies caught');
+    assert.ok(anchor.br > 0.6 && anchor.br < 0.7, 'the block range its follow target is picked by');
+    assert.equal(stops.length, 2, 'each anchor still stops with its sound');
+    // (its follow target: the nearer of those caught, none in his block range as they leave — NetCatcherProjectile.GetEffectFollowTarget)
+    assert.ok(stop && stops.includes(stop.t), `netStop with the stop of an anchor: ${stop?.t} in ${stops}`);
+    assert.ok(!stop.sideHeld && stop.farHeld, `it is the anchor on the nearer enemy that stopped, the other still pulling: ${JSON.stringify(stop)}`);
+    done(h);
+  }
+});
+
 test('乌尔比安 S1: the caught enemies are chosen as the cast starts — the target fallen before the throw, the anchor still catches the other where it stood', () => {
   for (const id of pair('05')) {
     const h = run({

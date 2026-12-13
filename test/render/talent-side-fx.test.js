@@ -56,8 +56,17 @@ test('fxgame: a skill shot\'s rope runs from her to the flying head (ropeLine), 
   assert.match(SRC, /if \(shot && mode === -1\) \{ const line = shotLine\(src, name\); if \(line\) ropeLine\(b\.bundle, line, src, rec\); \}/);
   assert.match(SRC, /startLine\(bundle, name, src, head, rec\.dur \+ link, \{ sMount: 2, eMount: 7 \}\);/);
   // (2026-12-14) the moving effect waits on the net's place for the first part, then follows the follow target, only nearer to her
-  assert.match(SRC, /if \(clockS - t0 < first\) return pos;/);
+  // (from its reach: a flown one's — 乌尔比安 S1's anchor — the event's `flight` after the throw)
+  assert.match(SRC, /if \(clockS - reach < first\) return pos;/);
   assert.match(SRC, /if \(d < near\) \{ near = d; pos\.x = px; pos\.y = py;/);
+  // (2026-12-14) a flown net (`fly`: no line) makes its reach effects as it lands, unless it stopped before (SnsantSkill2ProjectileEffectBehaviour
+  // .OnProjectileReached); `init`: the flown `_mainEffect` is turned off and the moving one takes its turn (`_initMovingEffectWithMainEffect`)
+  assert.match(SRC, /if \(dur > 0\) castsDelayed\.push\(\{ t: reach, run: land \}\); else land\(\);/);
+  assert.match(SRC, /if \(nets\.get\(opId\) !== made\) return;/);
+  assert.match(SRC, /f\.then\(\(l\) => \{ if \(l && live\.includes\(l\)\) l\.inst\.stop\(true\); \}\);/);
+  assert.match(SRC, /if \(h\.init\) bodyTurn\(l\.inst, .*, turn\);/);
+  // the follow target as the sim picks it (shared/shotFlight.js netFollow)
+  assert.match(SRC, /const follow = \(\) => netFollow\(/);
 });
 
 const BIND = (id) => Object.fromEntries(['modes', 'skillMode', 'cast', 'castOpt', 'hit', 'trail', 'skills', 'talentAtk', 'sideFx'].filter((k) => k in MODES[id]).map((k) => [k, MODES[id][k]]));

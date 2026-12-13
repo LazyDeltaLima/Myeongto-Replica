@@ -261,6 +261,9 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
   // SnsantSkill2ProjectileEffectBehaviour: ended by the sim's 'netStop', not after a fixed 1.3 s)
   const gp = kitOfficialPlan('pull', { id: 1, foes: [5] }, 'glady');
   assert.deepEqual(gp.play, [{ n: 'glady_skill_03_line', harpoon: { first: 0.3, second: 1, offset: -0.05, follow: 'foes', moving: 'glady_skill_03_range_04', reached: ['glady_skill_03_range_05'] } }]);
+  // 乌尔比安 S1's anchors, the same class: the follow target's one flown (no line), its trail made the moving effect as it reaches
+  assert.deepEqual(kitOfficialPlan('anchor', { id: 1, foes: [5] }, 'ulpia', { skill: 0 }).play, [{ n: 'ulpia_skill_01_trail_01', harpoon: { fly: 10, init: true, first: 0, second: 1.3, offset: -0.05, follow: 'foes', moving: 'ulpia_skill_01_trail_01', reached: ['ulpia_skill_01_range_02'] } }]);
+  assert.equal(kitOfficialPlan('anchor', { id: 1 }, 'ulpia', { skill: 2 }), null, 'S3\'s anchor: not this one');
   // 烛煌: downed loops until she stands (and gone with her), then the end cast
   const dn = kitOfficialPlan('downed', { id: 1 }, 'blaze2', { plays: FIXED });
   assert.ok(dn.pass && dn.play.length === 2 && dn.play.every((x) => x.tag === 'blazeDown' && x.leave));

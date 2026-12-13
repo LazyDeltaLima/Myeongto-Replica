@@ -3209,6 +3209,22 @@
       planHarpoon`이 따라갈 적을 매 프레임 같은 규칙으로 다시 고르고, `harpoonStop`이 셋을 끝낸다. 그 스텝 하나(닿기 전, 줄이 그 적 발에)는 안
       그린다. 재발 방지: `test/content/kits_t4.test.js` 「歌蕾蒂娅 S3: the 捕网 the screen draws is the one on its follow target …」(시뮬 사건),
       `test/render/skill-shot-load.test.js`·`talent-side-fx.test.js`(화면 쪽 문장). [화면 미확인]
+    - 던진 그 스텝에 끊긴 捕网도 `netStop` (2026-12-14): 닿기 전(던진 다음 스텝) 기절로 채널이 끊기면(`linkcast.js stopLinked` → 붙는
+      투사체를 자름) 공식은 `OnProjectileStop`에서 바로 `FinishMe`인데, 시뮬의 붙는 투사체(`projectiles.js attachShot`)에 잘릴 때 부를 것이
+      없어 `netStop`이 안 나고 줄·`_range_04`가 화면의 상한(약 2.8초)까지 남았다. 이제 `attachShot`의 `onWipe`로 그 捕网의 `onStop`을 부른다.
+      재발 방지: `test/sim/instant-cast.test.js` 「歌蕾蒂娅 S3 through the real match path: a 捕网 cut in the step it is thrown …」(실제 판 경로).
+    - 울피아누스(`char_4145_ulpia`) S1 닻도 같은 클래스 (2026-12-14, 공식 클라에서 확인 — `projectile_chr_ulpia_s1`의
+      `SnsantSkill2ProjectileEffectBehaviour`, 위와 같은 함수들): 닻은 잡힌 적마다 날지만 따라갈 적의 닻만 `_mainEffect`
+      `ulpia_skill_01_trail_01`을 켜고(`OnProjectileBorn`), 줄(`_harpoonEffect`)은 없다. 그 닻이 닿으면(`NetCatcherMovement`, 초속 10칸)
+      `_effectsWhenReached` `ulpia_skill_01_range_02`를 그 자리(땅)에, `_movingEffectsWhenReached` `ulpia_skill_01_trail_01`을 날던 꼬리의
+      회전으로(`_initMovingEffectWithMainEffect` — 날던 것은 끔) 같은 자리에 만들고, 첫 부분이 없어(`_firstPartTime` 0) 곧 따라갈 적 +
+      FOUR_WAYS[그의 방향] × −0.05로 그에게 가까워질 때만 옮기며, 그 닻이 멈추면 둘 다 `FinishMe`. 전에는 꼬리가 던진 자리까지만 날고
+      `_range_02`는 그의 몸에 한 번이었다(닻이 끌려오는 그림 없음). → 시뮬 `op-ulpia.js skchr_ulpia_1`이 따라갈 적을 골라(글래디아와 같은
+      `shared/shotFlight.js netFollow` — 화면도 이것으로 매 프레임 다시 고름) 'anchor'에 `foes`·`br`를 싣고 그 닻의 멈춤에 `netStop`(닻마다의
+      멈춤음 kitHit `ulpia:s1stop`은 그대로); 화면 `fx/kitofficial.js` `anchor`의 `harpoon` { fly, init, … } → `fxgame.js planHarpoon`의
+      줄 없는 갈래(날린 꼬리, 닿을 때 — 그 전에 멈췄으면 없음 — 닿은 이펙트와 움직이는 꼬리). 재발 방지: `test/content/kits_alt_t5.test.js`
+      「乌尔比安 S1: the anchor the screen draws is the one on its follow target …」(시뮬 사건), `test/render/kit-event-fx.test.js`(계획),
+      `talent-side-fx.test.js`(화면 쪽 문장). [화면 미확인]
   - 밧줄: 歌蕾蒂娅 S1 `projectile_chr_glady_s1`·崖心 `projectile_slchan_s1`/`_s2`의 둘째 선 컴포넌트(`_mainEffect` `_line`, `_throwEffect`)와
     `_linkDuration` 1 s, 溯光星源 S2는 따로 나가는 `projectile_chr_halo2_s2_link`(1000칸/s, `_onlyUpdateEnd`) [추정: 컴포넌트 클래스의 동작은 확인 안 함 —
     필드로 보아 쏜 이에서 날아가는 머리까지 이어지는 선].

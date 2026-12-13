@@ -539,6 +539,57 @@ for (const [from, to] of [[0, 80], [80, 0]]) {
   });
 }
 
+// A stun in the step the 捕网 is thrown cuts it before it reaches (linkcast.js stopLinked: ProjectileSystem.cut → wipe): the net the
+// screen draws stops there, so the sim says so at once — fx 'netStop' (projectiles.js attachShot `onWipe`; the official
+// OnProjectileStop finishes its effects then) — not leaving its line and moving effect to the screen's cap (docs/rules/fx.md
+// 「다른 필드 투사체」 歌蕾蒂娅 S3 끝)
+test('歌蕾蒂娅 S3 through the real match path: a 捕网 cut in the step it is thrown still sends its netStop', async () => {
+  const { makeMatch, give } = await import('../match/harness.js');
+  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
+  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
+  h.toPrep(1);
+  h.setStage('act2autochess_m04');
+  const m = h.m, ps = h.ps('p_0');
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  const p = give(m, ps, 'chess_char_4_12_a', 'hand');
+  assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 9, col: 4 }, dir: 'RIGHT' }).ok, 'on the board');
+  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
+  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  /** @type {unknown[][]} */
+  const evs = [];
+  const ev = b._ev.bind(b);
+  b._ev = (e) => { evs.push(e); return ev(e); };
+  b.start();
+  const u = b.allyUnits.find((x) => x.kind === 'op' && x.def.charId === 'char_474_glady');
+  assert.ok(u, '歌蕾蒂娅 on the field');
+  let tries = 0;
+  while (!(u.skill.id === 'skchr_glady_3' && u.skill.active) && tries++ < Math.round(60 / b.dt)) {
+    b.step();
+    if (u.skill.id === 'skchr_glady_3' && !u.skill.active && b.enemiesInKeys(u.rangeKeys, u, u.profile).length) u.skill.activate('test', { free: true });
+  }
+  assert.ok(u.skill.active, 'her S3 runs');
+  // (the enemies in the net live through the tornado)
+  for (const e of b.enemies) b.addBuff(e, { key: 'test:tough', duration: Infinity, flags: { invulnerable: true } });
+  while (u.skill.active) b.step();
+  evs.length = 0;
+  for (let i = 0; i < Math.round(2 / b.dt) && !(u.linkCast?.close && u.linkCast.close.fire == null); i++) b.step();
+  assert.ok(u.linkCast?.close && u.linkCast.close.fire == null, 'the 捕网 thrown');
+  const pull = evs.find((e) => e[0] === 'fx' && e[1] === 'pull' && /** @type {{ id?: number }} */ (e[4])?.id === u.id);
+  assert.ok(pull, 'a 捕网 drawn (an enemy caught)');
+  assert.ok(!evs.some((e) => e[0] === 'fx' && e[1] === 'netStop'), 'not stopped yet');
+  const t0 = b.time;
+  b.applyStatus(u, 'stun', { duration: 2, source: null });
+  let stop = null;
+  while (stop == null && b.time < t0 + 1) {
+    b.step();
+    if (evs.some((e) => e[0] === 'fx' && e[1] === 'netStop' && /** @type {{ id?: number }} */ (e[4])?.id === u.id)) stop = b.time - t0;
+  }
+  assert.ok(stop != null && stop <= 2 * b.dt + 1e-9, `netStop as the cut net stops, not later: ${stop}`);
+  assert.equal(b.errors.length, 0, JSON.stringify(b.errors[0]));
+});
+
 test('锏 S3: no attack through Skill_3_End after her slashes, 1.567 s from the end of the skill', () => {
   const dummy = enemyRec({ key: 'e_d', hp: 1e9, atk: 0, speed: 0, mass: 0, def: 0, res: 0 });
   const h = makeBattle({ defs: { enemies: { e_d: dummy } }, timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 }, captureNoisy: true,

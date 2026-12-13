@@ -52,6 +52,9 @@ import { whenPlays } from './conds.js';
  * each unit of field `on` as the head passes it). A `harpoon` { first, second, offset, follow, moving?, reached? } play
  * (2026-12-14) is a net's line from the operator to its `moving` effect, made with `reached` on the event's point; the moving
  * effect follows the follow target of field `follow` after `first` s, and all end with the sim's 'netStop' (fxgame.js planHarpoon).
+ * With `fly` (tiles / s; the event's `flight` when it has one) it has no line: `n` is the net's own effect flown from the
+ * operator to the point, where `reached` and `moving` are made as it lands — `init`: the moving one in the flown one's turn,
+ * the flown one off.
  * A `slot` play holds one effect per operator and slot until the operator leaves: a later play of the same prefab in that
  * slot keeps it running, another prefab replaces it, `{ slot, off: true }` ends it (AttachListenerToTileAbility
  * `_HoldCastedEffectOnTile` with `_dontCreateNewEffectWhenCastedTimesSame`); on a 'point' (or `at`) or on / circling a
@@ -1135,9 +1138,15 @@ export const KIT_OFFICIAL = {
     oxi: cite('char_4247_oxi/Others/Direction/CommonAbilities/oxi_fire_field_lease', (o) => ({ play: [{ n: 'oxi_buff_01', on: 'point',
       life: Math.max(0.1, Number(o.dur) || 4), slot: `oxiTile:${o.tile}` }] })),
   },
-  // 乌尔比安 S1's anchor (its NetCatcherRenderer: `_effectsWhenReached` where the net comes down, the sim's hits with it)
+  // 乌尔比安 S1's anchors (2026-12-14 official client: projectile_chr_ulpia_s1's SnsantSkill2ProjectileEffectBehaviour, the
+  // class of 歌蕾蒂娅 S3's 捕网 below): of those the sim throws, one per enemy caught (`foes`), the one on the effect's follow
+  // target draws — its `_mainEffect` ulpia_skill_01_trail_01 flown to the point (NetCatcherMovement `_speed` 10, the sim's
+  // `flight`), no line; as it reaches, its `_effectsWhenReached` ulpia_skill_01_range_02 there and its
+  // `_movingEffectsWhenReached` ulpia_skill_01_trail_01 in the flown one's place and turn (`_initMovingEffectWithMainEffect`),
+  // which follows that enemy at once (no `_firstPartTime`) as it is dragged (`_adjustRangeEffectOffset` −0.05); all end as that
+  // anchor stops (the sim's 'netStop'). `second`: its `_secondPartTime` 1.3 s
   anchor: { ulpia: cite('projectile_chr_ulpia_s1', (o, c) => (c.skill === 0 ? { play: [
-    { n: 'ulpia_skill_01_trail_01', fly: 10 }, { ...once('ulpia_skill_01_range_02'), after: 'fly' },
+    { n: 'ulpia_skill_01_trail_01', harpoon: { fly: 10, init: true, first: 0, second: 1.3, offset: -0.05, follow: 'foes', moving: 'ulpia_skill_01_trail_01', reached: ['ulpia_skill_01_range_02'] } },
   ] } : null)) },
   pull: {
     glady: cite('projectile_chr_glady_s3_3', () => ({ play: [

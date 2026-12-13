@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-ulpia.js — 乌尔比安 (char_4145_ulpia) kit, tier 5.
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
-import { COLS } from '../../../constants.js';
+import { COLS, PULL_STOP_RADIUS } from '../../../constants.js';
 import { linkShot } from '../../../linkcast.js';
 import { frontOf } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
@@ -11,6 +11,7 @@ import {
   permBuff,
 } from '../shared/tier5.js';
 import { thrownShot, shotPath } from '../shared/tier1.js';
+import { netFollow } from '../../../../../shared/shotFlight.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -162,18 +163,25 @@ export default {
             const { at } = net, force = num(bb.force, 1), seq = unit.deploySeq;
             // projectile_chr_ulpia_s1 (NetCatcherProjectile): its NetCatcherMovement flies to where the target stood as the cast began, not to its own enemy
             const { speed, ends, flight } = shotPath(unit, def?.shot?.skills?.[0], at);
-            battle.fx('anchor', { x: at.x, y: at.y, id: unit.id, fromX: unit.x, fromY: unit.y, r: NET_REACH, flight });
+            // 2026-12-14, official client (SnsantSkill2ProjectileEffectBehaviour, docs/rules/fx.md 「다른 필드 투사체」): of the
+            // anchors, only the one on the effect's follow target (netFollow, as they leave) draws — its `_mainEffect` flown, then
+            // its reach effects — until it stops: fx 'netStop' then (render/fxgame.js planHarpoon / harpoonStop). `foes`
+            // (render): the enemies caught, in the cast's order, `br` the block range that follow target is picked by
+            const mark = netFollow(unit.x, unit.y, net.foes, PULL_STOP_RADIUS);
+            battle.fx('anchor', { x: at.x, y: at.y, id: unit.id, fromX: unit.x, fromY: unit.y, r: NET_REACH, flight,
+              foes: net.foes.map((/** @type {Unit} */ e) => e.id), br: PULL_STOP_RADIUS });
             // each anchor's ON_PROJECTILE_STOP, however it ends (docs/rules/audio.md 「스킬·재능 투사체 소리」)
             const gone = () => battle.fx('kitHit', { x: at.x, y: at.y, id: unit.id, k: 'ulpia:s1stop' });
+            const drawnGone = () => { gone(); battle.fx('netStop', { x: at.x, y: at.y, id: unit.id }); };
             for (const e of net.foes) {
               if (!e.alive) continue;
-              const eseq = e.deploySeq;
-              linkShot(unit, battle.addProjectile({ from: unit, to: at, speed, ends, visual: 'none', source: unit, fixed: true, onWipe: gone, onHit: () => {
+              const eseq = e.deploySeq, stop = e === mark ? drawnGone : gone;
+              linkShot(unit, battle.addProjectile({ from: unit, to: at, speed, ends, visual: 'none', source: unit, fixed: true, onWipe: stop, onHit: () => {
                 // (`stopWhenSourceInvalid`; one whose enemy fell in its flight stops as it reaches: NetCatcherMovement, nothing hit)
-                if (!unit.alive || unit.deploySeq !== seq || !e.alive || e.deploySeq !== eseq) { gone(); return; }
+                if (!unit.alive || unit.deploySeq !== seq || !e.alive || e.deploySeq !== eseq) { stop(); return; }
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchorPull'] });
                 // "中等力度地拖拽至面前": no `_firstPartTime` and a `_secondPartTime` of 1.3 s
-                linkShot(unit, battle.netToFront(e, unit, force, { at, firstTime: 0, time: 1.3, foes: net.foes, onStop: gone }));
+                linkShot(unit, battle.netToFront(e, unit, force, { at, firstTime: 0, time: 1.3, foes: net.foes, onStop: stop }));
               } }));
             }
           },
